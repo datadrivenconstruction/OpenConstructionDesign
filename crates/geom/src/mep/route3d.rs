@@ -58,6 +58,12 @@ impl Obstacle {
             tag,
         }
     }
+    /// A segment of radius `rad` enters the prism.
+    pub fn hit(&self, a: V3, b: V3, rad: f64) -> bool {
+        a.z.max(b.z) > self.z0 - rad
+            && a.z.min(b.z) < self.z1 + rad
+            && seg_ring_dist(&self.ring, v2(a.x, a.y), v2(b.x, b.y)) < rad - 1e-6
+    }
     fn bbox(&self) -> (V2, V2) {
         let mut lo = v2(f64::INFINITY, f64::INFINITY);
         let mut hi = v2(f64::NEG_INFINITY, f64::NEG_INFINITY);
