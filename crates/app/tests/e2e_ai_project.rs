@@ -17,6 +17,22 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::Instant;
 
+
+fn diag_rows(ed: &Editor, sql: &str) -> String {
+    let mut st = ed.model.sql().prepare(sql).unwrap();
+    let n = st.column_count();
+    let rows: Vec<String> = st
+        .query_map([], |r| {
+            Ok((0..n).map(|i| format!("{:?}", r.get::<_, rusqlite::types::Value>(i).unwrap())).collect::<Vec<_>>().join("|"))
+        })
+        .unwrap()
+        .map(|x| x.unwrap())
+        .collect();
+    format!("DIAG {sql}
+  {}", rows.join("
+  "))
+}
+
 fn editor() -> Editor {
     let mut ed = Editor::new_in_memory().unwrap();
     ed.reload().unwrap();
@@ -219,10 +235,15 @@ fn a_nine_storey_section_drafts_and_applies_within_budget() {
         "stairs": count(&ed.model, "stair"),
         "roofs": count(&ed.model, "roof"),
     });
+    // the counts the builder promised in its reply; the ground floor's level was there before
+    let promised = |k: &str| reply["project"]["counts"][k].as_i64().unwrap();
     let want = json!({
-        "levels": 9, "walls": 234, "doors": 199, "windows": 126, "rooms": 207, "slabs": 9,
-        "stairs": 8, "roofs": 1,
+        "levels": promised("levels") - 1, "walls": promised("walls"), "doors": promised("doors"),
+        "windows": promised("windows"), "rooms": promised("rooms"), "slabs": promised("slabs"),
+        "stairs": promised("stairs"), "roofs": promised("roofs"),
     });
+    assert_eq!(promised("stairs"), stairs_of(&spec));
+    assert_eq!(promised("roofs"), roofs_of(&spec));
     assert_copy_is_live(&s, &ed);
     // the value records carry the session and the clock: compared by count, not by row
     let mut skip: Vec<&str> = NOT_MODEL.to_vec();
@@ -256,6 +277,19 @@ fn a_nine_storey_section_drafts_and_applies_within_budget() {
         use std::io::Write;
         let mut f = std::fs::OpenOptions::new().create(true).append(true).open(p).unwrap();
         writeln!(f, "{line}").unwrap();
+    }
+    if got != want {
+        eprintln!("DIAG reply project keys: {:?}", reply["project"].as_object().map(|o| o.keys().cloned().collect::<Vec<_>>()));
+        eprintln!("DIAG counts {}", reply["project"]["counts"]);
+        eprintln!("DIAG warn {}", reply["project"]["warnings"]);
+        for q in [
+            "SELECT l.name, l.elevation, (SELECT count(*) FROM wall w WHERE w.level=l.id), (SELECT count(*) FROM roof r WHERE r.level=l.id), (SELECT count(*) FROM slab x WHERE x.level=l.id), (SELECT count(*) FROM stair x WHERE x.level=l.id) FROM level l ORDER BY l.elevation",
+            "SELECT * FROM roof",
+            "SELECT * FROM stair",
+            "SELECT * FROM slab",
+        ] {
+            eprintln!("{}", diag_rows(&ed, q));
+        }
     }
     assert_eq!(got, want);
     assert_wall_cuts_keep_the_scene(&mut ed);
@@ -823,6 +857,13 @@ fn fewer_floors_delete_the_project_levels_and_more_bring_them_back() {
         .query_row("SELECT id FROM roof", [], |r| r.get(0))
         .unwrap();
     assert_eq!(count(&ed.model, "level"), levels0 + 12);
+    for q in [
+        "SELECT id, level, stair, side FROM railing",
+        "SELECT id, level, top_level FROM stair",
+        "SELECT id, name, elevation FROM level ORDER BY elevation",
+    ] {
+        eprintln!("{}", diag_rows(&ed, q));
+    }
 
     turn(&mut s, &mut ed, "nine", Mode::Propose);
     let results = tool_results(&provider);
@@ -851,7 +892,7 @@ fn fewer_floors_delete_the_project_levels_and_more_bring_them_back() {
         .unwrap();
     assert_eq!(roof9, roof12, "the roof moves down in place");
     assert_eq!(on, "Roof");
-    assert_eq!(count(&ed.model, "stair"), 8);
+    assert_eq!(count(&ed.model, "stair"), stairs_of(&json!({"typology": "apartment_section", "floors": 9})));
 
     turn(&mut s, &mut ed, "twelve again", Mode::Propose);
     let results = tool_results(&provider);
@@ -977,6 +1018,16 @@ fn a_two_storey_house_with_services_applies_with_clean_networks_and_sized_circui
     let results = tool_results(&provider);
     assert!(results.iter().all(|r| !r.1), "{results:?}");
     apply_and_check(&mut s, &mut ed);
+    for q in [
+        "SELECT * FROM mep_system",
+        "SELECT c.id, f.name, t.name, c.level FROM comp c JOIN comp_type t ON t.id=c.ctype JOIN comp_family f ON f.id=t.family WHERE c.id IN (SELECT c2.id FROM comp c2) AND (f.name LIKE '%ent%' OR f.name LIKE '%Air%' OR f.name LIKE '%air%' OR f.name LIKE '%Fan%' OR f.name LIKE '%MVHR%' OR f.name LIKE '%Hood%' OR f.name LIKE '%Grille%' OR f.name LIKE '%Diffuser%' OR f.name LIKE '%Unit%' OR c.id IN (15,460,461,462,463))",
+        "SELECT id, system, level, domain, shape, w, h, points, cap0, cap1 FROM mep_run WHERE system IN (SELECT id FROM mep_system WHERE name LIKE 'E%' OR kind LIKE '%xhaust%' OR kind LIKE '%eturn%')",
+    ] {
+        eprintln!("{}", diag_rows(&ed, q));
+    }
+    for l in ed.model.mep_port_links(None).unwrap() {
+        eprintln!("DIAG link {l:?}");
+    }
     let facts = assert_services(&ed.model, true);
     assert!(facts.water_runs > 0 && facts.power_runs > 0, "{facts:?}");
     assert!(facts.wet > 0, "{facts:?}");

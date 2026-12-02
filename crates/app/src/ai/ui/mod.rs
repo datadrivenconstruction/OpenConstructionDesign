@@ -493,7 +493,9 @@ pub struct PanelUi {
     shown_rev: u64,
     /// The card revision the assistant already pressed Apply for (`ai.autonomy`): once per card.
     auto_rev: Option<u64>,
-    pub sent:sent::SentLog,
+    /// The revision whose card was drawn in this frame and in the one before; `None`: not drawn.
+    card_rev: [Option<u64>; 2],
+    pub sent: sent::SentLog,
     pub sent_view: sent::SentView,
     pub sent_open: bool,
     /// The steps of the last request (`ddc_ai::journal`) and whether its feed is open.
@@ -1889,6 +1891,11 @@ impl PanelUi {
         self.open || self.modes.cur.is_some()
     }
 
+    /// Card revision `rev` is on screen: an AI tab draws it later in the frame than the panel.
+    fn card_shown(&self, rev: u64) -> bool {
+        self.card_rev.contains(&Some(rev))
+    }
+
     fn set_open(&mut self, app: &mut EditorApp, on: bool) {
         self.open = on;
         if app.prefs.ai_panel_open != on {
@@ -2009,6 +2016,7 @@ pub fn show(app: &mut EditorApp, ctx: &egui::Context) {
     }
     let facts = Facts::read();
     st.shown_rev = facts.plan_rev;
+    st.card_rev = [None, st.card_rev[0]];
     st.auto_apply(app, &facts);
     st.retry_step(app, ctx, facts.plan.is_some() || !facts.proposals.is_empty());
     if !facts.busy {
@@ -2254,6 +2262,29 @@ fn act(a: &mut EditorApp, action: Action) {
     });
 }
 
+/// The waiting draft's card is drawn, at the revision an Apply would write.
+pub fn card_on_screen() -> bool {
+    let rev = Facts::read().plan_rev;
+    with(|st| st.card_shown(rev))
+}
+
+/// Apply from a command, a key or the palette. A card that is not on screen is opened and nothing
+/// is written: the person applies what they see, with the next call.
+pub(super) fn apply_command(a: &mut EditorApp) {
+    let waiting = Facts::read().plan.is_some_and(|p| !p.items.is_empty());
+    if !waiting || card_on_screen() {
+        act(a, Action::Apply);
+        return;
+    }
+    a.wake();
+    with(|st| {
+        st.init(a);
+        st.modes.leave();
+        st.tab = 0;
+        st.open = true;
+    });
+}
+
 /// Takes back the changeset of journal row `seq` if it is still the newest undo step.
 fn undo_audit(app: &mut EditorApp, shown: &mut Vec<(i64, i64, AuditEntry)>, seq: i64) {
     let m = &app.ed.model;
@@ -2343,7 +2374,7 @@ pub fn register(a: &mut EditorApp) {
     a.register_command("data.check", h_check);
     a.register_command("ai.settings", |a| act(a, Action::OpenSettings));
     a.register_command("ai.what_sent", |a| act(a, Action::OpenSent));
-    a.register_command("ai.apply", |a| act(a, Action::Apply));
+    a.register_command("ai.apply", apply_command);
     a.register_command("ai.reject", |a| {
         let f = Facts::read();
         if plan_card::reject_command(f.plan.as_deref(), f.plan_rev) {
