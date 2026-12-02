@@ -39,6 +39,8 @@ const TRUNCATED: &str = "…[truncated]";
 /// Sent once when a step brings neither text nor a tool call.
 /// Sent before the last step a turn has: a turn cut by the step limit left no answer at all.
 const LAST_STEP_NOTE: &str = "This is your last step in this turn. Do not call more tools: give the final answer now, saying what was done, what is not done, and why.";
+/// Sent before the last step that fits the turn's tokens: the person gets an answer, not a cut.
+const TOKENS_NOTE: &str = "The token limit of this turn is almost reached and this is its last step. Do not call more tools: say in the person's language what is done, what is not done, and offer to continue.";
 /// What makes two refusals the same: the typed refusal's code, else the start of the text.
 fn refusal_sig(text: &str) -> String {
     serde_json::from_str::<J>(text)
@@ -210,6 +212,10 @@ pub trait ToolHost {
     fn take_side_steps(&mut self) -> Vec<SideStep> {
         Vec::new()
     }
+    /// `undo_last`: queues taking back the assistant's own last applied change.
+    fn undo_last(&mut self) -> ToolOutcome {
+        ToolOutcome::error("undo is not available here")
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -303,6 +309,14 @@ pub struct Conversation {
     side: Vec<SideStep>,
     /// Cost of the chat's own last step: what the next one will likely cost.
     last_step_cost: f64,
+    /// Tokens of that step, the same way.
+    last_step_tokens: u64,
+    /// Estimated tokens of the request in flight.
+    sent_est: u64,
+    /// Reported input over the estimate, from the last step: a server may count more.
+    count_ratio: f64,
+    /// Offers `undo_last` (a run without a window).
+    undo_tool: bool,
 }
 
 /// Where a turn stands between two model steps.
@@ -586,7 +600,7 @@ fn settle_part(p: &mut Part) -> bool {
 }
 
 fn tool_label(name: &str) -> &str {
-    if catalog::find(name).is_some() || toolset::is_meta(name) {
+    if catalog::find(name).is_some() || toolset::is_meta(name) || name == toolset::UNDO_LAST {
         name
     } else {
         UNKNOWN_TOOL
@@ -727,7 +741,25 @@ impl Conversation {
             open: None,
             side: Vec::new(),
             last_step_cost: 0.0,
+            last_step_tokens: 0,
+            sent_est: 0,
+            count_ratio: 1.0,
+            undo_tool: false,
         }
+    }
+
+    pub fn set_undo_tool(&mut self, on: bool) {
+        self.undo_tool = on;
+    }
+
+    fn schemas(&self, mode: Mode) -> (Vec<ToolSchema>, u64) {
+        let (mut tools, mut tokens) = schemas_for(mode, self.profile.images, &self.loaded);
+        if self.undo_tool && mode == Mode::Propose {
+            let u = toolset::undo_schema();
+            tokens += text_tokens(&u.name) + text_tokens(&u.description) + text_tokens(&u.input_schema.to_string());
+            tools.push(u);
+        }
+        (tools, tokens)
     }
 
     /// The journal of the last turn (of the one in flight while it runs).
@@ -912,7 +944,7 @@ impl Conversation {
                 self.loaded.insert(g.to_string());
             }
         }
-        let (tools, tools_tokens) = schemas_for(mode, self.profile.images, &self.loaded);
+        let (tools, tools_tokens) = self.schemas(mode);
         let sent_groups = self.loaded.len();
         // once a turn, so the cached prefix breaks at most here; within a turn it only grows
         for p in self.messages.iter_mut().flat_map(|m| m.parts.iter_mut()) {
@@ -973,6 +1005,7 @@ impl Conversation {
             mut repeats,
             mut stopped_calls,
         } = st;
+        let mut tokens_note = false;
         loop {
             deadline = self.refresh_limits(deadline);
             if let Some(end) = self.budget_end(steps, turn, deadline) {
@@ -983,6 +1016,15 @@ impl Conversation {
                 && self.messages.last().is_some_and(|m| m.role == Role::Tool)
             {
                 self.messages.push(Message::text(Role::User, LAST_STEP_NOTE));
+            } else if steps > 0
+                && self.last_tokens_step(turn)
+                && self.messages.last().is_some_and(|m| m.role == Role::Tool)
+            {
+                self.messages.push(Message::text(Role::User, TOKENS_NOTE));
+                tokens_note = true;
+            }
+            if turn.total() >= self.limits.max_turn_tokens / 4 {
+                self.settle_turn(turn_start);
             }
             self.compact(tools_tokens, turn_start);
             // the planner reads the request and plans; the steps after a tool round execute
@@ -1094,6 +1136,7 @@ impl Conversation {
                 return Ok(match finish {
                     Some(FinishReason::Length) => TurnEnd::LimitHit("output"),
                     Some(FinishReason::Filtered) => TurnEnd::LimitHit("filtered"),
+                    _ if tokens_note => TurnEnd::LimitHit("tokens"),
                     _ => TurnEnd::Answered,
                 });
             }
@@ -1162,6 +1205,8 @@ impl Conversation {
                         "[not run: {label} was refused {n} times in a row for the same reason in this turn. \
                          Use another tool or approach, or give the person a final answer that says what is blocked and why]"
                     ))
+                } else if self.undo_tool && mode == Mode::Propose && c.name == toolset::UNDO_LAST {
+                    host.undo_last()
                 } else if toolset::is_meta(&c.name) {
                     let a = args.as_ref().ok();
                     toolset::meta_call(&c.name, a, mode, self.profile.images, &mut self.loaded)
@@ -1235,7 +1280,7 @@ impl Conversation {
             }
             // a loaded group joins the next request; the list stays put otherwise (cache)
             if self.loaded.len() != sent_groups {
-                (tools, tools_tokens) = schemas_for(mode, self.profile.images, &self.loaded);
+                (tools, tools_tokens) = self.schemas(mode);
                 sent_groups = self.loaded.len();
             }
         }
@@ -1291,6 +1336,24 @@ impl Conversation {
     fn last_affordable_step(&self, turn: Usage, steps: u32) -> bool {
         let next = self.next_step_cost(steps);
         next > 0.0 && self.turn_cost(turn).is_some_and(|(cost, max)| cost + 2.0 * next > max)
+    }
+
+    /// One more step like the last fits under the token limit, two do not: it goes to the answer.
+    fn last_tokens_step(&self, turn: Usage) -> bool {
+        let two = self.last_step_tokens.saturating_mul(2);
+        two > 0 && turn.total().saturating_add(two) > self.limits.max_turn_tokens
+    }
+
+    /// Results of this turn the model has read keep their head and ids; the newest stay whole.
+    fn settle_turn(&mut self, turn_start: usize) {
+        let Some(newest) = self.messages.iter().rposition(|m| m.role == Role::Tool) else {
+            return;
+        };
+        for m in self.messages.iter_mut().take(newest).skip(turn_start) {
+            m.parts.iter_mut().for_each(|p| {
+                settle_part(p);
+            });
+        }
     }
 
     fn budget_end(&self, steps: u32, turn: Usage, deadline: Instant) -> Option<TurnEnd> {
@@ -1362,6 +1425,10 @@ impl Conversation {
             tools: step.calls.iter().map(|c| tool_label(&c.name).to_string()).collect(),
         };
         self.last_step_cost = rec.cost.unwrap_or(0.0);
+        self.last_step_tokens = u.total();
+        if step.usage.is_some_and(|x| x.input_tokens > 0) && self.sent_est > 0 {
+            self.count_ratio = (u.input_tokens as f64 / self.sent_est as f64).clamp(1.0, 4.0);
+        }
         self.journal.steps.push(rec.clone());
         ev(ConvoEvent::Step(rec));
     }
@@ -1515,10 +1582,14 @@ impl Conversation {
     /// results of this turn stay: the model has not read them yet. A result from an
     /// earlier turn has been read, and keeping it could block every later request.
     fn compact(&mut self, tools_tokens: u64, turn_start: usize) {
-        let limit = context_budget(self.profile.context_tokens);
-        if limit == 0 {
-            return;
+        let limit = (context_budget(self.profile.context_tokens) as f64 / self.count_ratio) as u64;
+        if limit > 0 {
+            self.compact_to(limit, tools_tokens, turn_start);
         }
+        self.sent_est = estimate_tokens(&self.messages) + tools_tokens;
+    }
+
+    fn compact_to(&mut self, limit: u64, tools_tokens: u64, turn_start: usize) {
         let mut est = estimate_tokens(&self.messages) + tools_tokens;
         if est <= limit {
             return;
@@ -1530,7 +1601,7 @@ impl Conversation {
             .filter(|&i| i >= turn_start);
         for (i, m) in self.messages.iter_mut().enumerate() {
             if Some(i) == newest {
-                return;
+                break;
             }
             for p in &mut m.parts {
                 let before = part_tokens(p);
@@ -1539,6 +1610,22 @@ impl Conversation {
                 if est <= limit {
                     return;
                 }
+            }
+        }
+        // the newest results are cut to the room that is left, when the fixed part leaves any
+        let Some(new) = newest else {
+            return;
+        };
+        let held: u64 = self.messages[new].parts.iter().map(part_tokens).sum();
+        let room = limit.saturating_sub(est.saturating_sub(held));
+        if room == 0 {
+            return;
+        }
+        let parts = &mut self.messages[new].parts;
+        let each = (room as usize * 4 / parts.len().max(1)).max(500);
+        for p in parts {
+            if let Part::ToolResult { content, .. } = p {
+                *content = cap_chars(std::mem::take(content), each);
             }
         }
     }
@@ -2359,6 +2446,68 @@ mod tests {
             turn(&mut c, Mode::ReadOnly, &mut Host::default()).0,
             Ok(TurnEnd::Answered)
         );
+    }
+
+    #[test]
+    fn the_last_step_under_the_token_limit_goes_to_the_answer() {
+        let used = Usage { input_tokens: 600, output_tokens: 400, ..Usage::default() };
+        let p = ScriptedProvider::with_usage(vec![vec![tool("get_context", json!({}))], vec![text("done so far")]], used);
+        let mut c = conv(&p, Limits { max_turn_tokens: 2500, ..Limits::default() });
+        assert_eq!(turn(&mut c, Mode::ReadOnly, &mut Host::default()).0, Ok(TurnEnd::LimitHit("tokens")));
+        let asked = format!("{:?}", p.requests()[1].messages);
+        assert!(asked.contains("offer to continue"), "{asked}");
+        let last = format!("{:?}", c.messages().last());
+        assert!(last.contains("done so far"), "{last}");
+    }
+
+    #[test]
+    fn old_results_of_a_long_turn_shrink_and_the_newest_stays_whole() {
+        let used = Usage { input_tokens: 600, output_tokens: 400, ..Usage::default() };
+        let mut script = calls_forever(3);
+        script.push(vec![text("a")]);
+        let p = ScriptedProvider::with_usage(script, used);
+        let mut c = conv(&p, Limits { max_turn_tokens: 8000, ..Limits::default() });
+        let mut host = Host { reply: "x".repeat(9000), ..Host::default() };
+        assert_eq!(turn(&mut c, Mode::ReadOnly, &mut host).0, Ok(TurnEnd::Answered));
+        let reqs = p.requests();
+        let long = |i: usize| results(&reqs[i].messages).iter().filter(|r| r.1.len() > 8000).count();
+        assert_eq!((long(1), long(2), long(3)), (1, 1, 1));
+    }
+
+    #[test]
+    fn one_tool_is_loaded_without_its_group_and_undo_is_offered_only_when_on() {
+        let p = ScriptedProvider::new(vec![
+            vec![tool("load_tools", json!({ "tools": ["rotate_elements"] }))],
+            vec![text("ok")],
+            vec![tool("undo_last", json!({}))],
+            vec![text("ok")],
+        ]);
+        let mut c = conv(&p, Limits::default());
+        turn(&mut c, Mode::Propose, &mut Host::default()).0.unwrap();
+        let reqs = p.requests();
+        assert!(sent(&reqs[1], "rotate_elements") && !sent(&reqs[1], "move_elements"));
+        assert!(!sent(&reqs[1], "undo_last"));
+        c.set_undo_tool(true);
+        turn(&mut c, Mode::Propose, &mut Host::default()).0.unwrap();
+        assert!(sent(&p.requests()[2], "undo_last"));
+        assert!(format!("{:?}", c.messages()).contains("undo is not available here"));
+    }
+
+    #[test]
+    fn the_context_limit_counts_what_the_server_reports() {
+        let run = |input_tokens: u64| {
+            let mut script = calls_forever(3);
+            script.push(vec![text("a")]);
+            let p = ScriptedProvider::with_usage(script, Usage { input_tokens, output_tokens: 10, ..Usage::default() });
+            let mut prof = profile();
+            prof.context_tokens = 30_000;
+            let limits = Limits { max_turn_tokens: 10_000_000, ..Limits::default() };
+            let mut c = Conversation::new(p.clone(), prof, limits, CancelToken::new());
+            let mut host = Host { reply: "x".repeat(16_000), ..Host::default() };
+            turn(&mut c, Mode::ReadOnly, &mut host).0.unwrap();
+            p.requests().last().map_or(0, |r| estimate_tokens(&r.messages))
+        };
+        assert!(run(40_000) < run(1), "a server that counts more gets a smaller request");
     }
 
     #[test]

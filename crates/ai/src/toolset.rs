@@ -19,6 +19,8 @@ use std::sync::OnceLock;
 
 pub const LOAD_TOOLS: &str = "load_tools";
 pub const HELP: &str = "help";
+/// Takes back the assistant's own last applied change; offered only where the host runs it.
+pub const UNDO_LAST: &str = "undo_last";
 
 const DATA: &str = include_str!("../data/tool_groups.json");
 
@@ -287,8 +289,8 @@ fn load_tools_schema() -> ToolSchema {
         ),
         input_schema: json!({
             "type": "object",
-            "properties": {"groups": {"type": "array", "items": {"type": "string", "enum": names}}},
-            "required": ["groups"],
+            "properties": {"groups": {"type": "array", "items": {"type": "string", "enum": names}},
+                           "tools": {"type": "array", "items": {"type": "string"}, "description": "single tools by name"}},
             "additionalProperties": false
         }),
     }
@@ -459,7 +461,21 @@ pub fn chat_schemas(mode: Mode, images: bool, loaded: &BTreeSet<String>) -> Vec<
         let of_g = |s: &&ToolSpec| g.tools.iter().any(|t| t == s.name);
         out.extend(catalog::catalog().iter().filter(ok).filter(of_g).map(wire));
     }
+    // single tools come last: a loaded one only appends
+    let single = |s: &&ToolSpec| loaded.contains(s.name) && group_of(s.name).is_some_and(|g| !loaded.contains(g));
+    out.extend(catalog::catalog().iter().filter(ok).filter(single).map(wire));
     out
+}
+
+/// The schema of `undo_last`; not part of the catalog, so agents outside never see it.
+pub fn undo_schema() -> ToolSchema {
+    ToolSchema {
+        name: UNDO_LAST.to_string(),
+        description: "Take back the last applied change of the model, only when the assistant made it. \
+                      The program does it at the end of the run and lists what came back."
+            .to_string(),
+        input_schema: json!({"type": "object", "properties": {}, "additionalProperties": false}),
+    }
 }
 
 pub fn is_meta(name: &str) -> bool {
@@ -484,10 +500,25 @@ pub fn meta_call(
     if name == LOAD_TOOLS {
         let active = active_groups();
         let known: Vec<&str> = active.iter().map(|g| g.name.as_str()).collect();
-        let Some(list) = a["groups"].as_array() else {
-            return err(format!("groups: expected a list of {}", known.join(", ")));
+        let singles: Vec<&str> = a["tools"].as_array().into_iter().flatten().filter_map(J::as_str).collect();
+        let none = Vec::new();
+        let list = match a["groups"].as_array() {
+            Some(l) => l,
+            None if !singles.is_empty() => &none,
+            None => return err(format!("groups: expected a list of {}", known.join(", "))),
         };
         let (mut added, mut tools) = (Vec::new(), Vec::new());
+        for t in singles {
+            let usable = catalog::find(t)
+                .filter(|s| catalog::allowed(s, mode, images) && tool_on(s.name) && group_of(s.name).is_some());
+            let Some(s) = usable else {
+                return err(format!("no tool '{t}' to load; groups: {}", known.join(", ")));
+            };
+            if loaded.insert(s.name.to_string()) {
+                added.push(s.name);
+            }
+            tools.push(s.name);
+        }
         for g in list {
             let Some(grp) = g.as_str().and_then(|n| active.iter().copied().find(|x| x.name == n)) else {
                 return err(format!("unknown group {g}; known: {}", known.join(", ")));
