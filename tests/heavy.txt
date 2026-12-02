@@ -19,3 +19,6 @@ ddc-app e2e_ai_tool_fuzz::
 ddc-io mutated_fixtures_never_panic
 ddc-io patch_big_
 ddc-io corpus_500_mutations_never_panic
+
+# 2026-12-02: a 10000-wall wall-clock measurement; 61 s on the runner.
+ddc-io ten_thousand_walls_timing

@@ -86,7 +86,9 @@ jobs:
           - {crate: ddc-geom}
           - {crate: ddc-solver}
           # link adds the elements.parquet writer and the contract check to the run
-          - {crate: ddc-io, features: link}
+          - {crate: ddc-io, features: link, shard: 1/3}
+          - {crate: ddc-io, features: link, shard: 2/3}
+          - {crate: ddc-io, features: link, shard: 3/3}
           - {crate: ddc-render}
           - {crate: ddc-ui}
           - {crate: ddc-ai}
