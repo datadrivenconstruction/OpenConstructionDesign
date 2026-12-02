@@ -13046,7 +13046,7 @@
                   "type": "array"
                 },
                 "use": {
-                  "description": "living, bedroom, kitchen, bath, office, corridor, ...",
+                  "description": "living, bath, office, ...",
                   "maxLength": 40,
                   "type": "string"
                 },

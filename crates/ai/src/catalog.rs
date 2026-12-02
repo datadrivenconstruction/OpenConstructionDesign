@@ -819,7 +819,7 @@ fn author_scene() -> Schema {
                 obj(vec![
                     ("level", lv()),
                     ("name", opt(str_max(80))),
-                    ("use", opt(desc("living, bedroom, kitchen, bath, office, corridor, ...", str_max(40)))),
+                    ("use", opt(desc("living, bath, office, ...", str_max(40)))),
                     ("polygon", ring()),
                     ("height", opt(num())),
                     ("doors", opening()),
