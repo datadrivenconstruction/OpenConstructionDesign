@@ -53,6 +53,12 @@ pub fn from_bytes(bytes: &[u8]) -> Result<ImageData, String> {
     small_png(w, h, rgba)
 }
 
+/// A picture with its long side at most `side`, for a model that has to read small print.
+pub fn picture(bytes: &[u8], side: u32) -> Result<ImageData, String> {
+    let (w, h, rgba) = decode_image(bytes).ok_or("not a PNG or JPEG picture")?;
+    png_of(fit(w, h, rgba, side))
+}
+
 /// One page (0-based) of a PDF as a small PNG image.
 pub fn pdf_page(bytes: &[u8], page: usize) -> Result<ImageData, String> {
     let (w, h, rgba) = raster_pdf(bytes, page)?;
@@ -60,7 +66,10 @@ pub fn pdf_page(bytes: &[u8], page: usize) -> Result<ImageData, String> {
 }
 
 fn small_png(w: u32, h: u32, rgba: Vec<u8>) -> Result<ImageData, String> {
-    let (w, h, rgba) = fit(w, h, rgba);
+    png_of(fit(w, h, rgba, MAX_SIDE))
+}
+
+fn png_of((w, h, rgba): (u32, u32, Vec<u8>)) -> Result<ImageData, String> {
     let png = encode_png(&rgba, w, h)?;
     Ok(ImageData {
         mime: "image/png",
@@ -70,13 +79,13 @@ fn small_png(w: u32, h: u32, rgba: Vec<u8>) -> Result<ImageData, String> {
     })
 }
 
-/// Box-filter downscale so the long side is at most `MAX_SIDE`.
-fn fit(w: u32, h: u32, rgba: Vec<u8>) -> (u32, u32, Vec<u8>) {
+/// Box-filter downscale so the long side is at most `side`.
+fn fit(w: u32, h: u32, rgba: Vec<u8>, side: u32) -> (u32, u32, Vec<u8>) {
     let long = w.max(h);
-    if long <= MAX_SIDE || w == 0 || h == 0 {
+    if long <= side || w == 0 || h == 0 {
         return (w, h, rgba);
     }
-    let k = MAX_SIDE as f64 / long as f64;
+    let k = side as f64 / long as f64;
     let (nw, nh) = (((w as f64 * k).round() as u32).max(1), ((h as f64 * k).round() as u32).max(1));
     let mut out = vec![0u8; (nw * nh * 4) as usize];
     for y in 0..nh {

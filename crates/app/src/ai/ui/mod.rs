@@ -230,6 +230,8 @@ pub enum Action {
     AttachPreview(Option<u32>),
     /// Place an attached drawing as an underlay on the current level.
     AttachUnderlay(u32),
+    /// Read the file as a floor plan.
+    AttachReadPlan(u32),
     /// The person confirmed the project requirements card.
     ReqConfirm,
     /// A drafted value corrected on the card: the draft changes, the model does not.
@@ -527,6 +529,9 @@ pub struct PanelUi {
     pub deliver_seen: Option<crate::deliver::Outputs>,
     /// Files attached to the chat and the requirements card.
     pub attach: attach_ui::AttachState,
+    /// The file the next submitted turn reads as a plan, then the one of the pending turn.
+    plan_next: Option<u32>,
+    plan_file: Option<u32>,
 }
 
 thread_local! {
@@ -1056,11 +1061,13 @@ impl PanelUi {
             }
         }
         let point = self.point.take_block();
+        let plan_file = self.plan_file;
         let text = text + &crate::ai::attach::context_block(&files, &self.attach.req);
         let r = with_session(|s| {
             s.as_mut().map(|u| {
                 u.set_attachments(files, facts);
                 u.set_point(point);
+                u.set_plan_file(plan_file);
                 u.set_limits(connect::turn_limits(&app.ed.model), connect::reach_of(&app.ed.model));
                 u.send_turn(&app.ed, text, view, mode)
             })
@@ -1073,6 +1080,7 @@ impl PanelUi {
             }
             Some(Ok(())) => {
                 self.pending = None;
+                self.plan_file = None;
                 self.starting = false;
                 stream_status::push(
                     &mut self.stream,
@@ -1090,6 +1098,7 @@ impl PanelUi {
         if text.is_empty() {
             return;
         }
+        self.plan_file = self.plan_next.take();
         self.error = None;
         self.limit = None;
         self.plan_cut = false;
@@ -1402,6 +1411,15 @@ impl PanelUi {
             Action::AttachRemove(id) => self.attach.remove(id),
             Action::AttachShare(id) => self.attach.toggle_share(id),
             Action::AttachPreview(id) => self.attach.preview = id,
+            Action::AttachReadPlan(id) => {
+                if let Some(name) = self.attach.get(id).map(|a| a.name.clone()) {
+                    self.attach.preview = None;
+                    self.tab = 0;
+                    self.plan_next = Some(id);
+                    let cat = ddc_ui::Catalog::new(ddc_ui::i18n::current());
+                    self.submit(app, cat.tf("ai.att.plan_ask", &[("name", &name)]), Mode::Propose);
+                }
+            }
             Action::ReqConfirm => self.attach.req.confirmed = true,
             Action::AttachUnderlay(id) => {
                 if let Some(path) = self.attach.get(id).and_then(|a| a.path.clone()) {

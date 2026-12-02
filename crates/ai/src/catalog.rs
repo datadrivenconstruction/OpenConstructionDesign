@@ -960,13 +960,25 @@ fn underlay_trace() -> Schema {
 
 pub const PLAN_FROM_IMAGE: &str = "plan_from_image";
 
-const PLAN_FROM_IMAGE_HELP: &str = "Plan: read an attached floor plan picture (png, jpg) or PDF page into walls with thickness, doors, windows and room labels, drafted on a level. The geometry comes from a deterministic read of the drawing (lines, wall pairs, gaps, door swings), never from guessing: do not invent walls it did not find. A picture needs its scale one way: px_per_m, dpi with scale (N of 1:N), calibrate [x1, y1, x2, y2] in pixels with length_m (a dimension you can read), or width_m / height_m of the drawn plan. A PDF uses the sheet scale found or `scale`. You may add room labels you read on the picture as rooms [{name, number, at: [x, y] in pixels, or sheet mm for a PDF}]. Reads below min_confidence come back as `check`, to show the person. Draft only: nothing reaches the model before Apply.";
+const PLAN_FROM_IMAGE_HELP: &str = "Plan: read an attached floor plan picture (png, jpg), dxf, dwg or PDF page into walls with thickness, doors, windows and room labels, drafted on a level. The geometry comes from a deterministic read of the drawing (lines, wall pairs, gaps, door swings), never from guessing: do not invent walls it did not find. When the plan prints its dimensions and you see the picture, pass your own reading as plan instead and no scale: it is repaired locally (walls snap to the printed dimensions, corners close, openings go onto their wall) and what does not fit comes back as check. A picture needs its scale one way: px_per_m, dpi with scale (N of 1:N), calibrate [x1, y1, x2, y2] in pixels with length_m (a dimension you can read), or width_m / height_m of the drawn plan. A PDF uses the sheet scale found or `scale`. You may add room labels you read on the picture as rooms [{name, number, at: [x, y] in pixels, or sheet mm for a PDF}]. Reads below min_confidence come back as `check`, to show the person. Draft only: nothing reaches the model before Apply.";
+
+fn plan_reading() -> Schema {
+    let list = |what, item| opt(desc(what, arr_max(item, 400)));
+    let chains = || opt(arr_max(arr_max(num(), 100), 8));
+    obj(vec![
+        ("walls", desc("[x0, y0, x1, y1, thickness] along wall axes; a wall runs on through its openings", arr_max(arr_max(num(), 5), 400))),
+        ("doors", list("[x, y, width]: centre on the wall axis", arr_max(num(), 3))),
+        ("windows", list("[x, y, width]: centre on the wall axis", arr_max(num(), 3))),
+        ("rooms", list("[name, x, y]", arr_max(one_of(vec![str_max(100), num()]), 3))),
+        ("dims", opt(desc("Printed dimension chains between wall axes that start at the origin, each a list of mm", obj(vec![("x", chains()), ("y", chains())])))),
+    ])
+}
 
 fn plan_from_image() -> Schema {
     obj(vec![
         ("title", title()),
         ("why", why()),
-        ("id", desc("Attachment id of a png, jpg or pdf", int())),
+        ("id", desc("Attachment id of a png, jpg, pdf, dxf or dwg", int())),
         ("page", opt(desc("PDF page, 1-based", int_range(1, 100_000)))),
         ("scale", opt(desc("N of the scale 1:N: the PDF sheet scale, or with dpi for a scanned picture", num()))),
         ("dpi", opt(desc("Picture resolution in dots per inch; needs scale", num()))),
@@ -975,6 +987,7 @@ fn plan_from_image() -> Schema {
         ("length_m", opt(desc("The length between the calibrate points, metres", num()))),
         ("width_m", opt(desc("Width of the drawn plan (its ink, left to right), metres", num()))),
         ("height_m", opt(desc("Height of the drawn plan (its ink, top to bottom), metres", num()))),
+        ("plan", opt(desc("Your reading, in metres: origin at the axis of the lower-left outer corner, x right, y up", plan_reading()))),
         ("rooms", opt(desc(
             "Room labels read on the picture",
             arr_max(obj(vec![("name", str_max(100)), ("number", opt(str_max(20))), ("at", arr_max(num(), 2))]), 200),
@@ -2047,7 +2060,7 @@ static CATALOG: &[ToolSpec] = &[
     propose("replace_type", "Plan: change the type of a target.", replace_type).plan_item().with_effect(Effect::Overwrites),
     propose("create_elements", "Plan: create elements of one category. Call describe_category first.", create_elements).plan_item().at_version(2),
     propose(UNDERLAY_TRACE, UNDERLAY_TRACE_HELP, underlay_trace).plan_item(),
-    propose(PLAN_FROM_IMAGE, PLAN_FROM_IMAGE_HELP, plan_from_image).plan_item(),
+    propose(PLAN_FROM_IMAGE, PLAN_FROM_IMAGE_HELP, plan_from_image).plan_item().at_version(2),
     propose("delete_elements", "Plan: delete a target.", delete_elements).plan_item().with_effect(Effect::Overwrites),
     propose("create_type", "Plan: add a type to a category with a name and optional fields. Check list_types first so a copy is not made.", create_type).plan_item(),
     propose("add_param", "Plan: add a parameter.", add_param).plan_item(),
