@@ -359,6 +359,13 @@ pub const ELEMENT_TABLES: [&str; 14] = [
     "mesh",
 ];
 
+/// Tables the receipt counts besides `ELEMENT_TABLES`: geometry rows a person sees as
+/// elements but that the card, checkpoints and queries list by their own paths.
+pub const GEOMETRY_TABLES: [&str; 2] = ["solid", "shell_elem"];
+
+/// Rows of a lattice that stand for its nodes and members in the receipt.
+pub const LATTICE_ROWS: [&str; 2] = ["gridshell_node", "gridshell_bar"];
+
 const TYPE_COLS: [(&str, &str, &str); 7] = [
     ("wall", "wtype", "wall_type"),
     ("slab", "stype", "slab_type"),
