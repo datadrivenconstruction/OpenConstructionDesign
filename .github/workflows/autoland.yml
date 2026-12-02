@@ -1,0 +1,49 @@
+name: autoland
+# Marking a branch ready: open a pull request from fix/<topic> and add the label `ready`.
+# Every hour the ready branches whose latest ci run passed their own new tests are merged into
+# train/auto-<n>, gated, and put on main as one commit when no test turns red by name (tools/autoland.py).
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "print the plan; push, tag and comment nothing"
+        type: boolean
+        default: true
+      branches:
+        description: "comma separated fix/* branches instead of the ready pull requests"
+        default: ""
+permissions:
+  contents: write
+  actions: write
+  issues: write
+  pull-requests: write
+concurrency:
+  group: autoland
+  cancel-in-progress: false
+jobs:
+  autoland:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: main health
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          AUTOLAND_BASE_RUN: ${{ vars.AUTOLAND_BASE_RUN }}
+        run: python tools/autoland.py health ${{ inputs.dry_run && '--dry-run' || '' }}
+      - name: land
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          AUTOLAND_BASE_RUN: ${{ vars.AUTOLAND_BASE_RUN }}
+          BRANCHES: ${{ inputs.branches }}
+        run: python tools/autoland.py land ${{ inputs.dry_run && '--dry-run' || '' }} ${BRANCHES:+--branches "$BRANCHES"}

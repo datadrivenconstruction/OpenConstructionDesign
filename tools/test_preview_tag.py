@@ -63,6 +63,15 @@ class PreviewTag(unittest.TestCase):
         self.assertEqual(p.decide("1.5.0", [], [], at(16, 25))[1], "")
         self.assertEqual(p.decide("1.5.0", [], [], at(7, 35))[1], "")
 
+    def test_stable_is_base_first_then_next_patch(self):
+        self.assertEqual(p.next_stable("1.5.0", ["v1.4.1", "v1.5.0-preview.3"]), "v1.5.0")
+        self.assertEqual(p.next_stable("1.5.0", ["v1.4.1", "v1.5.0", "v1.5.1", "v1.5.0-preview.3"]), "v1.5.2")
+
+    def test_stable_respects_window_and_existing_tag(self):
+        self.assertEqual(p.decide_stable("1.5.0", [], [], at(12, 0))[1], "outside the publish window 16:25-07:35 Europe/Berlin")
+        self.assertEqual(p.decide_stable("1.5.0", ["v1.5.0"], ["v1.5.0"], NIGHT)[1], "commit already has a stable tag")
+        self.assertEqual(p.decide_stable("1.5.0", ["v1.5.0"], ["v1.5.0-preview.2"], NIGHT), ("v1.5.1", ""))
+
 
 if __name__ == "__main__":
     unittest.main()

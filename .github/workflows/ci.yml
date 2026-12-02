@@ -21,6 +21,10 @@ on:
         description: "print the preview tag that would be created; create nothing"
         type: boolean
         default: false
+      stable:
+        description: "on main: run the full suite and, if the gate is green inside the window, tag the next stable version"
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -45,7 +49,7 @@ jobs:
       - id: t
         shell: bash
         run: |
-          if [ "${{ github.event_name }}" = schedule ] || [ "${{ inputs.tier }}" = full ]; then
+          if [ "${{ github.event_name }}" = schedule ] || [ "${{ inputs.tier }}" = full ] || [ "${{ inputs.stable }}" = true ]; then
             echo "full=true" >> "$GITHUB_OUTPUT"
             echo 'os=["windows-latest","ubuntu-latest"]' >> "$GITHUB_OUTPUT"
           else
@@ -68,6 +72,7 @@ jobs:
       - run: python tools/test_known_tests.py
       - run: python tools/test_ci_skip.py
       - run: python tools/test_preview_tag.py
+      - run: python tools/test_autoland.py
 
   # The required tests: everything except ddc-gen, the generator tests of tests/generator.txt and
   # the heavy and timing tests of tests/heavy.txt. tools/ci_shard.py splits ddc-app into shards.
@@ -293,6 +298,7 @@ jobs:
           done
 
   # Nightly preview: only a scheduled run on main (or a dry run by hand, which creates nothing).
+  # A dispatch on main with stable=true tags v<base> or the next patch instead (never scheduled).
   # Needs the gate green and a commit without a preview tag; then takes the next free
   # v<base>-preview.N and hands it to release.yml as a prerelease.
   preview-plan:
@@ -301,7 +307,8 @@ jobs:
     if: >-
       always() && (
         (github.event_name == 'schedule' && github.ref == 'refs/heads/main')
-        || (github.event_name == 'workflow_dispatch' && inputs.dry_run))
+        || (github.event_name == 'workflow_dispatch' && inputs.dry_run)
+        || (github.event_name == 'workflow_dispatch' && inputs.stable && github.ref == 'refs/heads/main'))
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -323,11 +330,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GATE: ${{ needs.gate-ok.result }}
           DRY: ${{ inputs.dry_run }}
+          STABLE: ${{ inputs.stable }}
         run: |
           git fetch -q --force --tags origin
           # a dry run on a branch looks at main, a real run at the commit the gate ran on
           if [ "$DRY" = true ]; then sha=$(git rev-parse origin/main); else sha=$GITHUB_SHA; fi
-          out=$(python3 tools/preview_tag.py "$PREVIEW_BASE" "$sha")
+          # stable only by hand (stable=true) after this full run's gate passed
+          if [ "$STABLE" = true ]; then kind=stable; else kind=preview; fi
+          out=$(python3 tools/preview_tag.py "$PREVIEW_BASE" "$sha" $([ "$STABLE" = true ] && echo --stable))
           tag=$(echo "$out" | sed -n 's/^tag=//p')
           skip=$(echo "$out" | sed -n 's/^skip=//p')
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
@@ -338,7 +348,7 @@ jobs:
           else why="would create"; create=true; fi
           echo "create=$create" >> "$GITHUB_OUTPUT"
           [ "$DRY" = true ] || why=${why#would }
-          msg="preview $tag at ${sha:0:8}: $why (gate: $GATE)"
+          msg="$kind $tag at ${sha:0:8}: $why (gate: $GATE)"
           echo "$msg"; echo "$msg" >> "$GITHUB_STEP_SUMMARY"
           if [ "$create" = true ] && [ "$DRY" != true ]; then
             # a tag made with the job token starts no workflow; a taken name fails here

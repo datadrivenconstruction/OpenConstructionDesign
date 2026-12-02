@@ -104,6 +104,9 @@ is the only thing the project has to work with.
 4. Make sure formatting, clippy, tests and `cargo deny check` pass.
 5. At least one maintainer of the affected area reviews the change (see `CODEOWNERS`).
 6. Pull requests are squash-merged; the squashed message follows the commit style above.
+7. To have a `fix/*` branch landed automatically, open its pull request and add the label `ready`.
+   The hourly `autoland` workflow takes it once its latest ci run passes its own new tests, gates it
+   together with other ready branches and squashes it onto `main` if no test turns red by name.
 
 ## Releases
 
