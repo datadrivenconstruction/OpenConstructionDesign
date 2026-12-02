@@ -452,7 +452,7 @@ fn a_value_on_the_card_is_corrected_in_the_draft_or_refused_with_its_reason() {
             .expect("a wall's length is editable");
         let units = ed.tool.units;
         let shown = value_edit::shown(len, units, DecimalMark::for_lang(lang));
-        let s = drv.settle(&ed, &f);
+        let s = opened(&mut drv, &ed, &f, &shown);
         let _ = drv.click(&ed, &f, text_pos(&s, &shown));
         // valid: one draft edit, the model untouched
         drv.type_text(&ed, &f, "7");
@@ -546,11 +546,19 @@ fn lengthened(ed: &Editor) -> Arc<PlanView> {
     plan_of(ed, vec![first, wall_item(2)])
 }
 
+/// The card with the first item's fields open: they wait behind its disclosure until asked for.
+fn opened(drv: &mut Drv, ed: &Editor, f: &Facts, shown: &str) -> Shot {
+    let s = drv.settle(ed, f);
+    assert!(!drawn(&s, shown), "{:?}: a closed row shows no field", drv.lang);
+    drv.st.expanded.insert(1);
+    drv.settle(ed, f)
+}
+
 /// "7" typed into the first wall's length while a request runs: held, said, not sent.
 fn hold_seven(drv: &mut Drv, ed: &Editor, busy: &Facts, shown: &str) {
     let lang = drv.lang;
     let cat = drv.cat();
-    let s = drv.settle(ed, busy);
+    let s = opened(drv, ed, busy, shown);
     let _ = drv.click(ed, busy, text_pos(&s, shown));
     drv.type_text(ed, busy, "7");
     let s = drv.key(ed, busy, egui::Key::Enter, egui::Modifiers::NONE);

@@ -137,8 +137,12 @@ fn view_tabs(ui: &mut Ui, th: &ddc_ui::Theme, names: &[&str], sel: &mut usize) {
         return;
     }
     ui.add_space(space::XXS);
-    if let Some(i) = widgets::segmented(ui, th, names, *sel) {
-        *sel = i;
+    // the first view stands where reading starts
+    let rtl = ddc_ui::i18n::rtl();
+    let turn = |i: usize| if rtl { names.len() - 1 - i } else { i };
+    let order: Vec<&str> = (0..names.len()).map(|i| names[turn(i)]).collect();
+    if let Some(i) = kit::row(ui, |ui| widgets::segmented(ui, th, &order, turn(*sel))) {
+        *sel = turn(i);
     }
 }
 
@@ -599,8 +603,12 @@ fn body(
         ui.add_space(space::SM);
         // a new draft opens at its counts line, also under a long conversation
         let seen = egui::Id::new("ddc.ai.plan_top_rev");
-        if ui.data(|d| d.get_temp::<u64>(seen)) != Some(f.plan_rev) {
-            ui.data_mut(|d| d.insert_temp(seen, f.plan_rev));
+        // asked for a few frames: the first one does not know the card's height yet
+        let (rev, left) = ui.data(|d| d.get_temp::<(u64, u8)>(seen)).unwrap_or((u64::MAX, 0));
+        let left = if rev == f.plan_rev { left } else { PLAN_TOP_FRAMES };
+        if left > 0 {
+            ui.data_mut(|d| d.insert_temp(seen, (f.plan_rev, left - 1)));
+            ui.ctx().request_repaint();
             card_top = Some(egui::Rect::from_min_size(ui.cursor().min, egui::vec2(1.0, 1.0)));
         }
         plan_card::card(ui, st, cx, p, f, acts, hot);
@@ -630,6 +638,8 @@ fn body(
         ui.scroll_to_rect_animation(r, Some(egui::Align::TOP), now);
     }
 }
+
+const PLAN_TOP_FRAMES: u8 = 3;
 
 /// While an answer is on its way: what happens now, how long it took so far, and grey lines
 /// where the answer will stand.
@@ -1702,7 +1712,7 @@ fn status_line(
     if status_text.is_empty() && !row.incomplete && !more {
         return;
     }
-    ui.horizontal(|ui| {
+    kit::row(ui, |ui| {
         if f.busy && !in_card {
             kit::spinner(ui, th);
         }
@@ -1742,7 +1752,7 @@ fn status_line(
                 kit::caption(ui, th, &cat.t("ai.stream.incomplete"));
             }
         }
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+        ui.with_layout(sides().0, |ui| {
             if !more {
                 return;
             }
