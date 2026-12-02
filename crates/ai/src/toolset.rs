@@ -230,6 +230,13 @@ fn lean(v: &mut J, top: bool) {
     if o.get("additionalProperties") == Some(&J::Bool(false)) {
         o.remove("additionalProperties");
     }
+    // sizes are validated by the catalog and stated in the tool text; an enum implies its type
+    for k in ["maxLength", "maxItems", "minItems"] {
+        o.remove(k);
+    }
+    if o.contains_key("enum") && o.get("type").and_then(J::as_str) == Some("string") {
+        o.remove("type");
+    }
     if let Some(p) = o.get_mut("properties").and_then(J::as_object_mut) {
         for (k, x) in p.iter_mut() {
             if top && (k == "title" || k == "why") {
@@ -770,7 +777,10 @@ mod tests {
             if t.name == LOAD_TOOLS || t.name == HELP {
                 continue;
             }
-            assert!(!t.input_schema.to_string().contains("additionalProperties"), "{}", t.name);
+            let text = t.input_schema.to_string();
+            for k in ["additionalProperties", "maxLength", "maxItems", "minItems"] {
+                assert!(!text.contains(k), "{} {k}", t.name);
+            }
         }
         // the catalog itself still closes every object and validates the call
         let spec = catalog::find("create_elements").unwrap();
