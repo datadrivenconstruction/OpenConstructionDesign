@@ -328,7 +328,16 @@ impl Model {
     /// "Only this one as a new type": copies the element's type under `name` and moves the
     /// element to the copy, as one undo step. The copy's reference.
     pub fn duplicate_type_and_reassign(&mut self, table: &str, id: i64, name: &str) -> Result<TypeRef, Error> {
-        self.atomic("elem_type_split", |m| m.split_type(table, id, name))
+        self.one_step(|m| m.split_type(table, id, name))
+    }
+
+    // a plan applies its items inside its own transaction, which is then the one step
+    fn one_step<T>(&mut self, f: impl FnOnce(&mut Model) -> Result<T, Error>) -> Result<T, Error> {
+        if self.db.is_autocommit() {
+            self.atomic("elem_type_split", f)
+        } else {
+            f(self)
+        }
     }
 
     fn split_type(&mut self, table: &str, id: i64, name: &str) -> Result<TypeRef, Error> {
@@ -429,7 +438,7 @@ impl Model {
                 }
                 write(self, None)
             }
-            Scope::NewType(name) => self.atomic("elem_type_split", |m| {
+            Scope::NewType(name) => self.one_step(|m| {
                 let t = m.split_type(table, id, name)?;
                 write(m, Some(t.id))
             }),
