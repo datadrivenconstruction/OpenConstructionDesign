@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! Where a value comes from (schema 57): a citation per value — url, page, quote, confidence and
-//! an attached document — keyed like `value_src` (table of the row, row id, value name), so a
+//! Where a value comes from (schema 57): a citation per value (url, page, quote, confidence and
+//! an attached document), keyed like `value_src` (table of the row, row id, value name), so a
 //! native property and a project parameter alike can carry one. Attached documents (PDF and
 //! others) live in the project file (`attachment`). `value_src` says who set a value; this says
 //! what it was read from. Every write is one undo step.
