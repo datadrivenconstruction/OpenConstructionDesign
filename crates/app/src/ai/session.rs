@@ -2178,7 +2178,7 @@ pub struct UiSession {
     events: VecDeque<UiEvent>,
     snapshots: VecDeque<SnapshotRequest>,
     /// Questions of the assistant not yet answered, the oldest first.
-    asks: VecDeque<Box<super::ask_tool::AskReq>>,
+    questions: VecDeque<Box<super::ask_tool::AskReq>>,
     paths: Option<(PathBuf, PathBuf)>,
     join: Option<thread::JoinHandle<Option<()>>>,
     /// Disconnects when the worker thread returns, panics included.
@@ -2340,7 +2340,7 @@ impl UiSession {
             alive: true,
             events: VecDeque::new(),
             snapshots: VecDeque::new(),
-            asks: VecDeque::new(),
+            questions: VecDeque::new(),
             paths: None,
             join,
             done: Some(done_rx),
@@ -2472,14 +2472,14 @@ impl UiSession {
 
     /// The question the person has to answer now.
     pub fn pending_question(&self) -> Option<&super::ask_tool::AskReq> {
-        self.asks.front().map(|q| &**q)
+        self.questions.front().map(|q| &**q)
     }
 
     /// The person's answer (or Skip) to the oldest question. A pack or standards answer is
     /// also written to the project, as one undo step.
     pub fn answer_question(&mut self, ed: &mut Editor, ans: super::ask_tool::AskAnswer) {
         use super::ask_tool::{AskAnswer, POLICY_STANDARDS, SAVE_PACK, SAVE_STANDARDS};
-        let Some(q) = self.asks.pop_front() else { return };
+        let Some(q) = self.questions.pop_front() else { return };
         if let AskAnswer::Text(t) = &ans {
             let t = t.trim().to_string();
             match q.save_as.as_deref() {
@@ -3403,7 +3403,7 @@ impl UiSession {
                 self.force_sync = true;
             }
             FromWorker::Snapshot { max_px, reply } => self.snapshots.push_back((max_px, reply)),
-            FromWorker::Ask(q) => self.asks.push_back(q),
+            FromWorker::Ask(q) => self.questions.push_back(q),
             FromWorker::AgentDrafts { list, ack } => {
                 self.agent_acked = ack;
                 // a picture older than the person's last Apply or Discard would bring it back

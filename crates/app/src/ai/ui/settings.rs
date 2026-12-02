@@ -1273,7 +1273,7 @@ fn norms_rows(ui: &mut Ui, s: &mut Settings, cx: &Cx<'_>, acts: &mut Vec<Action>
     let stored = m.norm_locale().map(|l| l.pack).unwrap_or_default();
     let auto = m.effective_norm_pack(&set, cat.lang.code(), None).unwrap_or_default();
     let mut items = vec![cat.tf("ai.settings.country_auto", &[("pack", &auto)])];
-    items.extend(set.ids());
+    items.extend(set.ids().into_iter().map(String::from));
     let mut i = set.ids().iter().position(|p| *p == stored).map_or(0, |i| i + 1);
     let was = i;
     egui::Grid::new("ddc.ai.settings_norms").num_columns(2).spacing([space::SM, space::XS]).show(ui, |ui| {
