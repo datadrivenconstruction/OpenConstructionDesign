@@ -16498,17 +16498,19 @@
             "type": "object"
           },
           "systems": {
-            "description": "Systems to add: sprinkler (heads by coverage, branches, mains, risers), furnish (furniture and fittings by room kind), water (cold, hot and drain to the wet fixtures), electrical (boards, lighting and sockets)",
+            "description": "Systems to add: sprinkler (heads by coverage, branches, mains, risers), furnish (furniture and fittings by room kind), water (cold, hot and drain to the wet fixtures), electrical (boards, lighting and sockets), heating (radiators by room heat load with supply and return pipes), hvac (units, diffusers and ducts; storeys without a corridor are routed through the ceiling void with wall sleeves)",
             "items": {
               "enum": [
                 "sprinkler",
                 "furnish",
                 "water",
-                "electrical"
+                "electrical",
+                "heating",
+                "hvac"
               ],
               "type": "string"
             },
-            "maxItems": 4,
+            "maxItems": 6,
             "type": "array"
           },
           "title": {
@@ -16587,7 +16589,7 @@
       "summary": "Plan: add generator systems to the open model however it was built (by hand, by the assistant, imported): the model is read as plan semantics (storeys, rooms by kind, walls, slabs, shafts) and the systems are laid on it by the generator's rules. Rooms of any outline, no corridor needed. Run again, it brings the same item to the model as it is now and keeps element ids.",
       "surface": "all",
       "text": "api.cmd.add_services",
-      "version": 1
+      "version": 2
     },
     {
       "destructive": false,
@@ -16990,6 +16992,7 @@
         "properties": {
           "a": {
             "additionalProperties": false,
+            "description": "Stays in place",
             "properties": {
               "connector": {
                 "description": "Connector name of that component, e.g. Discharge, Inlet",
@@ -17006,11 +17009,11 @@
               "elem",
               "connector"
             ],
-            "type": "object",
-            "description": "Stays in place"
+            "type": "object"
           },
           "b": {
             "additionalProperties": false,
+            "description": "Moves and turns so its connector meets a's",
             "properties": {
               "connector": {
                 "description": "Connector name of that component, e.g. Discharge, Inlet",
@@ -17027,8 +17030,7 @@
               "elem",
               "connector"
             ],
-            "type": "object",
-            "description": "Moves and turns so its connector meets a's"
+            "type": "object"
           },
           "title": {
             "description": "Short plan item title, shown to the person",
@@ -17356,6 +17358,103 @@
       "summary": "Definition text of a project family, to edit it as a draft.",
       "surface": "all",
       "text": "api.cmd.family_read",
+      "version": 1
+    },
+    {
+      "destructive": false,
+      "id": "family_find",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "category": {
+            "description": "Family category, e.g. plumbing, equipment",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "dn": {
+            "description": "Connector nominal size in mm",
+            "maximum": 5000,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "limit": {
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "query": {
+            "description": "Words, e.g. pump DN80 or WC sanitary",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "system": {
+            "description": "Connector system, e.g. cold_water, sanitary, heating",
+            "maxLength": 80,
+            "type": "string"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "kind": "query",
+      "read_only": true,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Find types of the project's loaded families with their connectors (kind, system, DN, direction). query words match family, type, category, IFC class and connector system or kind; a word like DN80 filters by connector size. Source is always the project.",
+      "surface": "all",
+      "text": "api.cmd.family_find",
       "version": 1
     },
     {

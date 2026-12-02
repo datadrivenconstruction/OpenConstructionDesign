@@ -28,5 +28,6 @@
   "api.cmd.elem_describe": "List every parameter of one element with kind, unit and value",
   "api.cmd.elem_set": "Set one parameter of one element",
   "api.cmd.elem_set_type": "Give one element another type or a copy of its type",
+  "api.cmd.family_find": "Find a family by words, system or connector size",
   "api.cmd.mate_connectors": "Join two components at their connectors, moving the second"
 }
