@@ -313,6 +313,7 @@ pub(crate) struct Rig {
     pub(crate) size: (u32, u32),
     quality: Quality,
     style: VisualStyle,
+    _soft: Option<crate::soft_device::Hold>,
 }
 
 /// Instance, adapter, device and offscreen targets of `(w, h)`.
@@ -334,6 +335,7 @@ pub(crate) async fn rig(
         })
         .await
         .map_err(|e| format!("no adapter: {e}"))?;
+    let soft = crate::soft_device::hold(&adapter.get_info());
     let (device, queue) = adapter
         .request_device(&wgpu::DeviceDescriptor::default())
         .await
@@ -367,6 +369,7 @@ pub(crate) async fn rig(
         size: (w, h),
         quality,
         style,
+        _soft: soft,
     })
 }
 

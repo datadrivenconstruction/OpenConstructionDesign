@@ -190,6 +190,7 @@ pub struct TimelineRender<'a> {
     size: (u32, u32),
     frame: u32,
     aa: u32,
+    _soft: Option<crate::soft_device::Hold>,
 }
 
 #[cfg(feature = "gpu")]
@@ -209,6 +210,7 @@ pub fn render_timeline<'a>(
             .request_adapter(&wgpu::RequestAdapterOptions::default())
             .await
             .map_err(|e| format!("no adapter: {e}"))?;
+        let soft = crate::soft_device::hold(&adapter.get_info());
         let (device, queue) = adapter
             .request_device(&wgpu::DeviceDescriptor::default())
             .await
@@ -241,7 +243,7 @@ pub fn render_timeline<'a>(
             scene,
         );
         renderer.chunks.build_all(&device);
-        Ok(TimelineRender { device, queue, renderer, color, views, tl, cams, size, frame: 0, aa: 1 })
+        Ok(TimelineRender { device, queue, renderer, color, views, tl, cams, size, frame: 0, aa: 1, _soft: soft })
     })
 }
 

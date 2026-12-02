@@ -90,6 +90,7 @@ async fn run_async(
         })
         .await
         .map_err(|e| format!("no adapter: {e}"))?;
+    let _soft = crate::soft_device::hold(&adapter.get_info());
     let (device, queue) = adapter
         .request_device(&wgpu::DeviceDescriptor::default())
         .await
@@ -297,6 +298,7 @@ pub fn render_rgba(
             })
             .await
             .map_err(|e| format!("no adapter: {e}"))?;
+        let _soft = crate::soft_device::hold(&adapter.get_info());
         let (device, queue) = adapter
             .request_device(&wgpu::DeviceDescriptor::default())
             .await
@@ -489,6 +491,7 @@ mod tests {
         size: (u32, u32),
         targets: Vec<(wgpu::Texture, wgpu::TextureView, wgpu::TextureView)>,
         class: crate::perf::GpuClass,
+        _soft: Option<crate::soft_device::Hold>,
     }
 
     impl Views {
@@ -504,6 +507,7 @@ mod tests {
                     .await
                     .map_err(|e| format!("no adapter: {e}"))?;
                 let class = crate::perf::GpuClass::of(adapter.get_info().device_type);
+                let soft = crate::soft_device::hold(&adapter.get_info());
                 let (device, queue) = adapter
                     .request_device(&wgpu::DeviceDescriptor::default())
                     .await
@@ -542,7 +546,7 @@ mod tests {
                 );
                 r.set_adapter(&adapter.get_info());
                 r.chunks.build_all(&device);
-                Ok(Views { device, queue, r, size, targets, class })
+                Ok(Views { device, queue, r, size, targets, class, _soft: soft })
             })
         }
 
