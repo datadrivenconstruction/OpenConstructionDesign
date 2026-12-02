@@ -1,0 +1,16 @@
+[
+ {"id": "t1", "steps": [["get_context", {}], ["list_types", {"cat": "wall"}]]},
+ {"id": "t2", "steps": [["get_context", {}], ["list_types", {"cat": "wall"}], ["load_tools", {"groups": ["modify"]}], ["model_summary", {}], ["list_levels", {}], ["list_materials", {}]]},
+ {"id": "t3", "steps": [["get_context", {}], ["list_types", {"cat": "wall"}], ["load_tools", {"groups": ["modify"]}], ["model_summary", {}], ["list_levels", {}], ["list_materials", {}], ["describe_category", {"cat": "wall"}], ["quantities", {}], ["get_plan", {}], ["get_context", {}]]},
+ {"id": "t4", "steps": [["get_context", {}], ["list_types", {"cat": "wall"}], ["load_tools", {"groups": ["modify"]}], ["model_summary", {}], ["list_levels", {}], ["list_materials", {}]]},
+ {"id": "t5", "steps": [["get_context", {}], ["list_types", {"cat": "wall"}], ["load_tools", {"groups": ["modify"]}], ["model_summary", {}], ["list_levels", {}], ["list_materials", {}], ["describe_category", {"cat": "wall"}], ["quantities", {}], ["get_plan", {}], ["get_context", {}]]},
+ {"id": "t6", "steps": [["get_context", {}], ["list_types", {"cat": "wall"}], ["load_tools", {"groups": ["modify"]}], ["model_summary", {}], ["list_levels", {}], ["list_materials", {}]]},
+ {"id": "t7", "steps": [["get_context", {}], ["list_types", {"cat": "wall"}], ["load_tools", {"groups": ["modify"]}], ["model_summary", {}], ["list_levels", {}], ["list_materials", {}], ["describe_category", {"cat": "wall"}]]},
+ {"id": "t8", "steps": [["get_context", {}], ["list_types", {"cat": "wall"}], ["load_tools", {"groups": ["modify"]}], ["model_summary", {}], ["list_levels", {}], ["list_materials", {}], ["describe_category", {"cat": "wall"}]]},
+ {"id": "t9", "steps": [["get_context", {}], ["list_types", {"cat": "wall"}], ["load_tools", {"groups": ["modify"]}], ["model_summary", {}], ["list_levels", {}], ["list_materials", {}], ["describe_category", {"cat": "wall"}], ["quantities", {}], ["get_plan", {}]]},
+ {"id": "t10", "steps": [["get_context", {}], ["list_types", {"cat": "wall"}], ["load_tools", {"groups": ["modify"]}], ["model_summary", {}], ["list_levels", {}], ["list_materials", {}], ["describe_category", {"cat": "wall"}], ["quantities", {}], ["get_plan", {}], ["get_context", {}]]},
+ {"id": "t11", "steps": [["get_context", {}], ["list_types", {"cat": "wall"}]]},
+ {"id": "t12", "steps": []},
+ {"id": "t13", "steps": [["get_context", {}]]},
+ {"id": "t14", "steps": [["get_context", {}], ["list_types", {"cat": "wall"}], ["model_summary", {}]]}
+]
