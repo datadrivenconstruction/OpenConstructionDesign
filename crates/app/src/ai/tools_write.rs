@@ -610,8 +610,14 @@ pub(super) fn create_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Do
     if let Ok(table) = plan::type_table(word) {
         return super::create_more::create_types(c, a, table, cx);
     }
-    let (_, added) = create_raw(c, a, cx)?;
-    Ok(reply(c, &added))
+    let (slot0, added) = create_raw(c, a, cx)?;
+    let mut done = reply(c, &added);
+    let n = a["items"].as_array().map_or(0, Vec::len) as u32;
+    let ids: Vec<Option<i64>> = (slot0..slot0 + n).map(|s| c.plan.slots.get(&s).copied()).collect();
+    if let Some(r) = super::achieved::check_create(&c.ed.model, a, &ids) {
+        done.reply.text = super::achieved::flag(&done.reply.text, &r);
+    }
+    Ok(done)
 }
 
 /// One create item of elements of `cat`: its first new slot (`cat:n<slot0>` is the first item)
