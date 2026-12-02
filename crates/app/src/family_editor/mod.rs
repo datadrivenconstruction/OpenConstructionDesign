@@ -104,6 +104,17 @@ pub struct Eval {
     pub built: Option<Built>,
 }
 
+/// The error with each bad line, its reason and its fix.
+fn named(text: &str, e: ddc_geom::component::FamilyError) -> String {
+    let notes = ddc_geom::component::repair::repair(text).notes;
+    let l: Vec<String> = notes.iter().take(5).map(|n| n.to_string()).collect();
+    if l.is_empty() {
+        e.to_string()
+    } else {
+        l.join("\n")
+    }
+}
+
 impl Eval {
     pub fn compute(text: &str, ty: Option<&str>) -> Eval {
         let mut e = Eval {
@@ -114,7 +125,12 @@ impl Eval {
         let f = match Family::parse(text) {
             Ok(f) => f,
             Err(x) => {
-                e.error = Some(x.to_string());
+                e.error = Some(named(text, x));
+                let r = ddc_geom::component::repair::sound(text).and_then(|(f, _)| {
+                    let tv = f.types.first().map(|t| t.values.clone()).unwrap_or_default();
+                    f.build_lenient(&f.resolve(&tv, &[]).ok()?, Lod::Medium).ok()
+                });
+                e.built = r.map(|b| b.0);
                 return e;
             }
         };
@@ -131,7 +147,10 @@ impl Eval {
                 }
                 match f.build(&r, Lod::Medium) {
                     Ok(b) => e.built = Some(b),
-                    Err(x) => e.error = Some(x.to_string()),
+                    Err(x) => {
+                        e.error = Some(named(text, x));
+                        e.built = f.build_lenient(&r, Lod::Medium).ok().map(|b| b.0);
+                    }
                 }
                 e.resolved = Some(r);
             }
@@ -287,6 +306,20 @@ impl Session {
         if self.eval.text != self.doc.text() || self.eval.ty != self.ty {
             self.eval = Eval::compute(self.doc.text(), self.ty.as_deref());
         }
+    }
+
+    /// Takes the local repair of the text as one undo step and names every change.
+    pub fn repair(&mut self) {
+        let fixed = ddc_geom::component::repair::repair(self.doc.text());
+        let said: Vec<String> = fixed.notes.iter().map(|n| n.to_string()).collect();
+        self.msg = Some(match self.doc.set_text(fixed.text) {
+            Ok(()) => (!fixed.ok, said.join("\n")),
+            Err(e) => (true, e.to_string()),
+        });
+        if let Some(m) = &mut self.ai {
+            m.touched();
+        }
+        self.refresh();
     }
 
     /// Result of a document edit: an error stays in the message line, the document is unchanged.
@@ -989,6 +1022,9 @@ fn body(
     }
     if let Some(e) = &s.eval.error {
         kit::warn_note(ui, cat.tf("fe.err.family", &[("msg", e)]));
+        if Button::quiet(&cat.t("clash.fixes")).show(ui, th).clicked() {
+            s.repair();
+        }
     }
     ai_draft::panel(ui, th, cat, s);
     ui.separator();
@@ -1358,6 +1394,16 @@ mod tests {
         assert!((e.built.unwrap().volume - 1.0).abs() < 1e-9);
         let e = Eval::compute("family A\nnonsense\n", None);
         assert!(e.error.is_some() && e.family.is_none());
+        let t = "family A\nextrude B rect(0, 0, 1m, 1m) z(0, 1m)\nextrude C rect(0, 0, 1m, 1m) z(1m, 1m)\n";
+        let mut s = Session::new(FamDoc::new(t), None);
+        s.refresh();
+        let e = s.eval.error.clone().unwrap();
+        assert!(e.contains("line 3, C"), "{e}");
+        assert!((s.eval.built.as_ref().unwrap().volume - 1.0).abs() < 1e-9, "the sound body shows");
+        s.repair();
+        assert!(s.eval.error.is_none() && s.msg.as_ref().unwrap().1.contains("line 3, C"), "{:?}", s.msg);
+        s.doc.undo();
+        assert_eq!(s.doc.text(), t, "one undo step");
         assert!((parse_num("2 * 150mm").unwrap() - 0.3).abs() < 1e-12);
         assert!(parse_num("Width").is_err());
     }

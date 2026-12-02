@@ -100,7 +100,7 @@ fn cross(a: V2, b: V2, c: V2) -> f64 {
     (b - a).cross(c - a)
 }
 
-fn simple(p: &[V2]) -> bool {
+pub(super) fn simple(p: &[V2]) -> bool {
     let n = p.len();
     for i in 0..n {
         let (a, b) = (p[i], p[(i + 1) % n]);
@@ -864,6 +864,42 @@ fn inside(a: &[V3; 2], b: &[V3; 2]) -> bool {
         && a[1].z <= b[1].z + e
 }
 
+fn apart(a: &[V3; 2], b: &[V3; 2]) -> bool {
+    let e = 1e-9;
+    a[0].x >= b[1].x - e
+        || a[0].y >= b[1].y - e
+        || a[0].z >= b[1].z - e
+        || a[1].x <= b[0].x + e
+        || a[1].y <= b[0].y + e
+        || a[1].z <= b[0].z + e
+}
+
+/// A member `build_lenient` left out.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Fault {
+    /// Nested families from the outside in, as their definitions are named.
+    pub family: Vec<String>,
+    /// Solid, cut or nest; `symbol` for a plan symbol.
+    pub name: String,
+    pub msg: String,
+    /// Which plan symbol of the family.
+    pub symbol: Option<usize>,
+    /// Box of the family's solids, for a cut that leaves it.
+    pub bbox: Option<[V3; 2]>,
+    /// The cut does not touch that box at all.
+    pub miss: bool,
+}
+
+impl Fault {
+    pub(super) fn of(name: &str, e: FamilyError) -> Fault {
+        let msg = match e {
+            FamilyError::Geometry { msg, .. } => msg,
+            e => e.to_string(),
+        };
+        Fault { family: vec![], name: name.into(), msg, symbol: None, bbox: None, miss: false }
+    }
+}
+
 fn bounds(m: &Mb) -> [V3; 2] {
     let mut b = [
         v3(f64::MAX, f64::MAX, f64::MAX),
@@ -879,6 +915,38 @@ fn bounds(m: &Mb) -> [V3; 2] {
 impl Family {
     /// Body from the resolved values (`resolve`) at level of detail `lod`.
     pub fn build(&self, r: &Resolved, lod: Lod) -> Result<Built, FamilyError> {
+        self.build_in(r, lod, None)
+    }
+
+    /// Body without the solids, cuts, symbols and nests that cannot be built, each reported.
+    /// An error only when nothing is left to show.
+    pub fn build_lenient(&self, r: &Resolved, lod: Lod) -> Result<(Built, Vec<Fault>), FamilyError> {
+        let first = match self.build(r, lod) {
+            Ok(b) => return Ok((b, vec![])),
+            Err(e) => e,
+        };
+        let mut faults = vec![];
+        let b = self.build_in(r, lod, Some(&mut faults))?;
+        if b.mesh.triangles.is_empty() && b.plan.is_empty() {
+            return Err(first);
+        }
+        Ok((b, faults))
+    }
+
+    /// What `build_lenient` leaves out, also when nothing is left to show.
+    pub(super) fn faults(&self, r: &Resolved, lod: Lod) -> Result<Vec<Fault>, FamilyError> {
+        let mut faults = vec![];
+        self.build_in(r, lod, Some(&mut faults))?;
+        Ok(faults)
+    }
+
+    /// `faults`: bad members are reported there and left out, not refused.
+    pub(super) fn build_in(
+        &self,
+        r: &Resolved,
+        lod: Lod,
+        mut faults: Option<&mut Vec<Fault>>,
+    ) -> Result<Built, FamilyError> {
         let mut mesh = Mesh::default();
         let (mut volume, mut surface) = (0.0, 0.0);
         let mut bbox: Option<[V3; 2]> = None;
@@ -890,11 +958,21 @@ impl Family {
             if r.hidden.contains(&s.name) {
                 continue;
             }
-            let (m0, v, outline0) = shape(&s.shape, r, lod, &s.name)?;
-            let tfs = placements(&s.pattern, r, &s.name)?;
-            if !s.pattern.is_empty() && parts.len() + tfs.len() > MAX_BUILT {
-                return Err(gerr(&s.name, format!("patterns make more than {MAX_BUILT} bodies")));
-            }
+            let made = shape(&s.shape, r, lod, &s.name).and_then(|(m, v, o)| {
+                let tfs = placements(&s.pattern, r, &s.name)?;
+                if !s.pattern.is_empty() && parts.len() + tfs.len() > MAX_BUILT {
+                    return Err(gerr(&s.name, format!("patterns make more than {MAX_BUILT} bodies")));
+                }
+                Ok((m, v, o, tfs))
+            });
+            let (m0, v, outline0, tfs) = match (made, faults.as_mut()) {
+                (Ok(x), _) => x,
+                (Err(e), Some(f)) => {
+                    f.push(Fault::of(&s.name, e));
+                    continue;
+                }
+                (Err(e), None) => return Err(e),
+            };
             for tf in tfs {
             let (m, outline) = placed(&m0, &outline0, &tf);
             // a bare tree has no foliage: the part stays, empty, with its plan outline
@@ -921,7 +999,12 @@ impl Family {
             // shade, light and streak organs are tone skins over the crown and bark: no volume of their own
             let tone = !s.void && v == 0.0 && matches!(s.shape, Shape::Plant { organ, .. } if organ.is_tone());
             if !v.is_finite() || (v <= 0.0 && !surface_only && !tone) {
-                return Err(gerr(&s.name, "solid has no volume"));
+                let e = gerr(&s.name, "solid has no volume");
+                match faults.as_mut() {
+                    Some(f) => f.push(Fault::of(&s.name, e)),
+                    None => return Err(e),
+                }
+                break;
             }
             let visible = !s.void && s.vis & MODEL != 0 && s.vis & lod.bit() != 0;
             let b = bounds(&m);
@@ -930,7 +1013,7 @@ impl Family {
                 if self.hosting != Hosting::Wall {
                     volume -= v;
                 }
-                voids.push((s.name.clone(), b));
+                voids.push((s.name.clone(), b, v, parts.len()));
             } else {
                 if !s.alt {
                     volume += v;
@@ -993,17 +1076,39 @@ impl Family {
             }
         }
         let bbox = bbox.unwrap_or([v3(0.0, 0.0, 0.0); 2]);
-        for (name, b) in voids {
-            if self.hosting != Hosting::Wall && !inside(&b, &bbox) {
-                return Err(gerr(&name, "void reaches outside the solids"));
+        voids.retain(|_| self.hosting != Hosting::Wall);
+        let mut kept = vec![];
+        for (name, b, v, k) in voids {
+            if inside(&b, &bbox) {
+                kept.push((name, v, k));
+                continue;
             }
+            let e = gerr(&name, "void reaches outside the solids");
+            let Some(f) = faults.as_mut() else { return Err(e) };
+            let miss = apart(&b, &bbox);
+            f.push(Fault { bbox: Some(bbox), miss, ..Fault::of(&name, e) });
+            volume += v;
+            parts[k].volume = 0.0;
         }
         if volume < -1e-12 {
-            return Err(gerr(&self.name, "voids exceed the solids"));
+            let Some(f) = faults.as_mut() else {
+                return Err(gerr(&self.name, "voids exceed the solids"));
+            };
+            kept.sort_by(|a, b| a.1.total_cmp(&b.1));
+            while volume < -1e-12 {
+                let Some((name, v, k)) = kept.pop() else { break };
+                f.push(Fault::of(&name, gerr(&name, "void cuts away more than the solids hold")));
+                volume += v;
+                parts[k].volume = 0.0;
+            }
+            volume = volume.max(0.0);
         }
-        for sym in &self.symbols {
+        for (k, sym) in self.symbols.iter().enumerate() {
             if sym.vis & PLAN != 0 && sym.vis & lod.bit() != 0 {
-                symbol_lines(&sym.shape, r, lod, &mut plan)?;
+                if let Err(e) = symbol_lines(&sym.shape, r, lod, &mut plan) {
+                    let Some(f) = faults.as_mut() else { return Err(e) };
+                    f.push(Fault { symbol: Some(k), ..Fault::of("symbol", e) });
+                }
             }
         }
         let mut b = Built {
@@ -1014,7 +1119,7 @@ impl Family {
             parts,
             plan,
         };
-        self.ext.finish_build(r, lod, &mut b)?;
+        self.ext.finish_build(r, lod, &mut b, faults)?;
         Ok(b)
     }
 

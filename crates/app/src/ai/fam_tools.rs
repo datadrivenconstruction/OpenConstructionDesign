@@ -74,6 +74,8 @@ fn family_validate(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
     if report["ok"] == true {
         let id = c.fam_repair.state(cx.actor, web_time::Instant::now()).passed(text);
         o.put("draft_id", &json!(id));
+    } else if let Some(r) = c.fam_repair.state(cx.actor, web_time::Instant::now()).offer(text) {
+        o.put("auto_repair", &r);
     }
     Ok(o.finish().into())
 }

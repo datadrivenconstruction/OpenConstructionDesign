@@ -1,0 +1,14 @@
+family WC
+category plumbing
+host wall
+ifc IfcSanitaryTerminal TOILETPAN
+param FrameH length type 1120mm
+param RimZ length type 400mm
+param PanProj length type 540mm
+param TileT length type 25mm
+type "Standard"
+nest ToiletPan Part type(Standard) at(0, 0, 0) set(RimZ=RimZ, PanProj=PanProj)
+nest WallFrame Part type(Standard) at(0, 0, 0) set(FrameH=FrameH, RimZ=RimZ)
+nest FlushPlate Part type(Standard) at(0, 0, 0) set(FrameH=FrameH)
+extrude Tile rect(-600mm, 0, 600mm, TileT) z(0, 1200mm) mat("White tile") show(medium, fine, 3d)
+symbol rect(-180mm, 0, 180mm, PanProj) show(coarse, medium, fine, plan)

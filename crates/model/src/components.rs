@@ -14,10 +14,10 @@
 
 use std::sync::atomic::Ordering;
 use std::collections::HashMap;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use ddc_geom::arc::ArcAxis;
-use ddc_geom::component::{ddcf, Built, Family, Hosting, Kind, Lod, Resolved, Value};
+use ddc_geom::component::{ddcf, repair, Built, Family, FamilyError, Hosting, Kind, Lod, Resolved, Value};
 use ddc_geom::mesh::Mesh;
 use ddc_geom::{v2, Tol};
 use rusqlite::{params, Connection, OptionalExtension};
@@ -417,6 +417,74 @@ fn fam_err(e: impl std::fmt::Display) -> Error {
     Error::Invalid(format!("component: {e}"))
 }
 
+/// Refusal of a whole definition text: the error, then each bad line with its reason and fix.
+pub(crate) fn def_err(def: &str, e: FamilyError) -> Error {
+    let notes: Vec<String> = repair::repair(def).notes.iter().take(5).map(|n| n.to_string()).collect();
+    match notes.is_empty() {
+        true => fam_err(e),
+        false => fam_err(format!("{e}; {}", notes.join("; "))),
+    }
+}
+
+type Kept = HashMap<u64, Arc<Vec<String>>>;
+
+/// What is left out of one family with given values; kept, since the report is asked for often.
+fn left_out(def: &str, tv: &str, iv: &str) -> Arc<Vec<String>> {
+    use std::hash::{Hash, Hasher};
+    static KEPT: Mutex<Option<Kept>> = Mutex::new(None);
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    (def, tv, iv).hash(&mut h);
+    let key = h.finish();
+    let lock = || KEPT.lock().unwrap_or_else(|p| p.into_inner());
+    if let Some(v) = lock().get_or_insert_with(HashMap::new).get(&key) {
+        return v.clone();
+    }
+    let v = Arc::new(repair::left_out(def, tv, iv));
+    let mut kept = lock();
+    let map = kept.get_or_insert_with(HashMap::new);
+    if map.len() >= 4096 {
+        map.clear();
+    }
+    map.insert(key, v.clone());
+    v
+}
+
+/// One warning per instance whose family shows without some of its lines.
+pub(crate) fn warnings(db: &Connection) -> Result<Vec<crate::ElementWarning>, Error> {
+    let mut st = db.prepare_cached("SELECT id, ctype, vals FROM comp ORDER BY id")?;
+    let mut rs = st.query([])?;
+    let mut seen: HashMap<(i64, String), Arc<Vec<String>>> = HashMap::new();
+    let mut out = vec![];
+    while let Some(r) = rs.next()? {
+        let (id, ctype, vals): (i64, i64, String) = (r.get(0)?, r.get(1)?, r.get(2)?);
+        let key = (ctype, vals);
+        let l = match seen.get(&key) {
+            Some(l) => l.clone(),
+            None => {
+                let text: Option<(String, String)> = db
+                    .query_row(
+                        "SELECT f.def, t.vals FROM comp_type t JOIN comp_family f ON f.id=t.family WHERE t.id=?1",
+                        [ctype],
+                        |r| Ok((r.get(0)?, r.get(1)?)),
+                    )
+                    .optional()?;
+                let l = text.map(|(def, tv)| left_out(&def, &tv, &key.1)).unwrap_or_default();
+                seen.insert(key, l.clone());
+                l
+            }
+        };
+        if let Some(first) = l.first() {
+            let more = if l.len() > 1 { format!(" (and {} more)", l.len() - 1) } else { String::new() };
+            out.push(crate::ElementWarning {
+                table: "comp",
+                id,
+                message: format!("family shown without {} bad line(s): {first}{more}", l.len()),
+            });
+        }
+    }
+    Ok(out)
+}
+
 fn exists(db: &Connection, table: &str, id: i64) -> Result<bool, Error> {
     Ok(db.query_row(
         &format!("SELECT count(*) FROM {table} WHERE id=?1"),
@@ -444,7 +512,9 @@ impl Cache {
             })
             .optional()?
             .ok_or_else(|| Error::Invalid(format!("no component family {id}")))?;
-        let f = Arc::new(Family::parse(&def).map_err(fam_err)?);
+        // a text the parser refuses still shows what is sound in it
+        let f = Family::parse(&def).or_else(|e| repair::sound(&def).map(|s| s.0).ok_or(e));
+        let f = Arc::new(f.map_err(fam_err)?);
         self.fams.insert(id, f.clone());
         Ok(f)
     }
@@ -676,7 +746,7 @@ fn write_qty(db: &Connection, rs: Vec<Row>) -> Result<(), Error> {
                 let b = match cache.resolve(db, r.ctype, &r.vals) {
                     Ok(Some(res)) => {
                         let (f, _) = cache.ctype(db, r.ctype)?;
-                        f.build(&res, Lod::Medium).ok().map(Arc::new)
+                        f.build_lenient(&res, Lod::Medium).ok().map(|x| Arc::new(x.0))
                     }
                     _ => None,
                 };
@@ -956,13 +1026,13 @@ impl Model {
     /// Loads a family from definition text with all its types; the name must be new.
     pub fn load_family(&mut self, def: &str) -> Result<i64, Error> {
         let def = &ddc_geom::component::parts::embed(def);
-        let f = Family::parse(def).map_err(fam_err)?;
+        let f = Family::parse(def).map_err(|e| def_err(def, e))?;
         if self.family_id(&f.name)?.is_some() {
             return invalid(format!("component family {} already exists", f.name));
         }
         for t in &f.types {
-            let r = f.resolve(&t.values, &[]).map_err(fam_err)?;
-            f.build(&r, Lod::Medium).map_err(fam_err)?;
+            let r = f.resolve(&t.values, &[]).map_err(|e| def_err(def, e))?;
+            f.build(&r, Lod::Medium).map_err(|e| def_err(def, e))?;
         }
         self.op("comp_family_add", |db| {
             let id = family_into(db, def)?;
@@ -988,7 +1058,7 @@ impl Model {
     /// existing ones are kept; all instances must still build.
     pub fn reload_family(&mut self, id: i64, def: &str) -> Result<(), Error> {
         let def = &ddc_geom::component::parts::embed(def);
-        let f = Family::parse(def).map_err(fam_err)?;
+        let f = Family::parse(def).map_err(|e| def_err(def, e))?;
         let old: String = self
             .db
             .query_row("SELECT name FROM comp_family WHERE id=?1", [id], |r| {
@@ -1514,8 +1584,8 @@ impl Model {
                                 None => {
                                     let (f, _) = cache.ctype(&self.db, ctype)?;
                                     let lod = if is_plant(&f) { crowd } else { lod };
-                                    match f.build(&r, lod) {
-                                        Ok(b) => {
+                                    match f.build_lenient(&r, lod) {
+                                        Ok((b, _)) => {
                                             scene.materials.push(b.parts.iter().map(|p| p.material.clone()).collect());
                                             scene.lods.push(coarser(&f, &r, lod, &b));
                                             scene.meshes.push(Arc::new(b.mesh));
@@ -1588,9 +1658,9 @@ impl Model {
                         Some(r) => {
                             let f = cache.ctype(&self.db, ctype)?.0;
                             let lod = if is_plant(&f) { crowd } else { lod };
-                            f.build(&r, lod)
+                            f.build_lenient(&r, lod)
                             .ok()
-                            .map(|b| Arc::new(b.plan))
+                            .map(|(b, _)| Arc::new(b.plan))
                         }
                         None => None,
                     };
@@ -1662,7 +1732,7 @@ impl Model {
         let (f, tv) = cache.ctype(&self.db, ctype)?;
         let iv = f.assignments(&vals).map_err(fam_err)?;
         let r = f.resolve(&tv, &iv).map_err(fam_err)?;
-        let b = f.build(&r, lod).map_err(fam_err)?;
+        let (b, _) = f.build_lenient(&r, lod).map_err(fam_err)?;
         Ok(((*f).clone(), r, b))
     }
 }
