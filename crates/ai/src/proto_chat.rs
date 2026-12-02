@@ -10,7 +10,17 @@ use crate::provider::{
 use crate::sse::SseEvent;
 use serde_json::{json, Value as J};
 
-pub(crate) struct ChatWire;
+#[derive(Default)]
+pub(crate) struct ChatWire {
+    /// The model gateway takes a nested `reasoning` object; every other server the flat field.
+    nested_reasoning: bool,
+}
+
+impl ChatWire {
+    pub fn for_base(base: &str) -> Self {
+        ChatWire { nested_reasoning: crate::gateway::is_gateway(base) }
+    }
+}
 
 impl Wire for ChatWire {
     fn path(&self) -> &'static str {
@@ -30,6 +40,13 @@ impl Wire for ChatWire {
         }
         if let Some(t) = req.temperature {
             body["temperature"] = json!((f64::from(t) * 1000.0).round() / 1000.0);
+        }
+        if let Some(e) = req.effort.wire() {
+            if self.nested_reasoning {
+                body["reasoning"] = json!({ "effort": e });
+            } else {
+                body["reasoning_effort"] = json!(e);
+            }
         }
         body
     }
@@ -691,8 +708,9 @@ data: [DONE]
             tools: &tools,
             max_output_tokens: 7,
             temperature: Some(0.2),
+            effort: Default::default(),
         };
-        let b = ChatWire.encode(&req);
+        let b = ChatWire::default().encode(&req);
         assert_eq!(b["stream"], true);
         assert_eq!(b["max_tokens"], 7);
         assert_eq!(b["temperature"], 0.2);
@@ -702,9 +720,10 @@ data: [DONE]
         let no_tools = ChatRequest {
             tools: &[],
             temperature: None,
+            effort: Default::default(),
             ..req
         };
-        let b = ChatWire.encode(&no_tools);
+        let b = ChatWire::default().encode(&no_tools);
         assert!(b.get("tools").is_none() && b.get("temperature").is_none());
     }
 
@@ -724,5 +743,26 @@ data: [DONE]
         let e = encode_assistant(&m.parts);
         assert_eq!(e["content"], "x");
         assert_eq!(e["tool_calls"][0]["function"]["arguments"], "{\"k\":1}");
+    }
+
+    /// Hosted and local servers take the flat field, the gateway a nested one.
+    #[test]
+    fn effort_field_follows_the_server() {
+        let req = ChatRequest {
+            model: "m",
+            messages: &[],
+            tools: &[],
+            max_output_tokens: 7,
+            temperature: None,
+            effort: crate::provider::Effort::Low,
+        };
+        let g = ChatWire::for_base(crate::gateway::GATEWAY_URL).encode(&req);
+        assert_eq!(g["reasoning"]["effort"], "low");
+        assert!(g.get("reasoning_effort").is_none());
+        for base in ["https://models.example.com/v1beta/chat", "http://localhost:11434/v1", ""] {
+            let b = ChatWire::for_base(base).encode(&req);
+            assert_eq!(b["reasoning_effort"], "low", "{base}");
+            assert!(b.get("reasoning").is_none());
+        }
     }
 }

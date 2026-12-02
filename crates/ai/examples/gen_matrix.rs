@@ -330,6 +330,7 @@ fn main() {
         price_out_per_mtok: Some(prices.output),
         executor: None,
         reach: None,
+        effort: Default::default(),
     };
     let guard = EgressGuard { local_only: false, consented_host: Some(host_name) };
     let provider = build_provider(&profile, Some(Secret::new(key)), guard).expect("provider");
