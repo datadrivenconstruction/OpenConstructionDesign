@@ -365,3 +365,55 @@ fn the_model_tells_layers_and_whether_it_stands_before_and_after() {
     assert_eq!(at(new, Some(new)), (Some(false), Some(false)), "temporary");
     assert_eq!(f.m.scope_known(&Subject::project()).unwrap(), Known::default());
 }
+
+/// Fourteen everyday requests: the same tables hold every one, whatever the words are.
+#[test]
+fn fourteen_cases_come_back_as_written() {
+    let cases: Vec<serde_json::Value> = serde_json::from_str(include_str!("scope_cases.json")).unwrap();
+    assert_eq!(cases.len(), 14);
+    let p = std::env::temp_dir().join(format!("ddc_scope_cases_{}.ddc", std::process::id()));
+    let _ = std::fs::remove_file(&p);
+    let path = p.to_str().unwrap().to_string();
+    let mut m = Model::open(&path).unwrap();
+    let mut places = vec![];
+    for c in &cases {
+        let place = Subject::new(PLACE, m.add_place(c["name"].as_str().unwrap()).unwrap());
+        work(&mut m, c["text"].as_str().unwrap(), place.clone());
+        for f in c["facts"].as_array().unwrap() {
+            let t = |i: usize| f[i].as_str().unwrap();
+            m.set_fact(&FactSpec::new(place.clone(), t(0), t(1), t(2))).unwrap();
+        }
+        places.push(place);
+    }
+    drop(m);
+    let m = Model::open(&path).unwrap();
+    for (c, place) in cases.iter().zip(&places) {
+        assert_eq!(texts(&m, place), [c["text"].as_str().unwrap()]);
+        let e = m.scope_effective(place).unwrap();
+        let got: std::collections::BTreeSet<[&str; 3]> =
+            e.facts.iter().map(|f| [f.value.spec.name.as_str(), &f.value.spec.value, &f.value.spec.unit]).collect();
+        let want: std::collections::BTreeSet<[&str; 3]> =
+            c["facts"].as_array().unwrap().iter().map(|f| [0, 1, 2].map(|i| f[i].as_str().unwrap())).collect();
+        assert_eq!(got, want, "{}", c["name"]);
+    }
+    drop(m);
+    let _ = std::fs::remove_file(&p);
+}
+
+#[test]
+fn the_document_is_the_same_twice_and_names_things_by_lasting_ids() {
+    let mut f = fx();
+    let t = f.m.ensure_type_uid("wall_type", f.wtype).unwrap();
+    work(&mut f.m, "repaint", Subject::new("wall_type", f.wtype));
+    work(&mut f.m, "clean", wall(f.walls[0]));
+    f.m.set_fact(&FactSpec::new(wall(f.walls[0]), "coats", "2", "")).unwrap();
+    let d = f.m.scope_doc().unwrap();
+    assert_eq!(d.to_string(), f.m.scope_doc().unwrap().to_string());
+    assert_eq!(d["schema"], "ddc-scope/1");
+    let on: Vec<&str> =
+        d["intents"].as_array().unwrap().iter().map(|i| i["on"][0]["key"].as_str().unwrap()).collect();
+    assert!(on.contains(&t.as_str()), "{on:?}");
+    let key = d["facts"][0]["subject"]["key"].as_str().unwrap();
+    assert!(on.contains(&key) && key.starts_with("x/wall/"), "{key}");
+    assert!(d["intents"][0].get("id").is_none());
+}
