@@ -395,6 +395,17 @@ pub struct Conn {
     pub mats: Vec<Mat>,
 }
 
+impl ConnKind {
+    /// Families whose members must be notched, while the notch is not modelled.
+    pub fn cut_not_made(self) -> Option<&'static str> {
+        match self {
+            ConnKind::HalfLap => Some("cut not made: the half-lap notches are not cut in the members"),
+            ConnKind::MortiseTenon => Some("cut not made: the mortise and tenon are not cut in the members"),
+            _ => None,
+        }
+    }
+}
+
 impl Conn {
     pub fn mat(&self, i: usize) -> Mat {
         self.mats.get(i).copied().unwrap_or(Mat::Steel)

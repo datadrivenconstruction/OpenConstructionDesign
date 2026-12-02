@@ -18,9 +18,6 @@ pub const HANDLERS: &[(&str, Handler)] = &[
     ("check_connections", check_connections),
 ];
 
-/// Findings listed per call at most.
-const MAX_FINDINGS: usize = 200;
-
 /// `column:3`, `beam:7`, `brace:2` as (kind, id).
 pub(super) fn member_ref(s: &str) -> Result<(String, i64), String> {
     let (cat, id) = s.split_once(':').ok_or("members are references like column:3")?;
@@ -92,6 +89,9 @@ fn suggest_connections(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, St
             match &s.spec {
                 Some(sp) => {
                     o["type"] = json!(sp.kind.key());
+                    if let Some(why) = sp.kind.cut_not_made() {
+                        o["blocked"] = json!(why);
+                    }
                     o["params"] = json!(sp.params.text());
                     o["materials"] = json!(sp.params.mat.as_ref().map(|m| m.iter().map(|x| x.key()).collect::<Vec<_>>()));
                 }
@@ -178,7 +178,7 @@ fn check_connections(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, Stri
             "type": r.spec.kind.key(),
             "members": refs_text(&r.spec.members),
             "parts": r.conn.as_ref().map_or(0, |c| c.parts.len()),
-            "findings": r.findings.iter().take(MAX_FINDINGS).map(|f| finding_json(f, r)).collect::<Vec<_>>(),
+            "findings": r.findings.iter().map(|f| finding_json(f, r)).collect::<Vec<_>>(),
         });
         if let Some(e) = &r.error {
             o["error"] = json!(e);

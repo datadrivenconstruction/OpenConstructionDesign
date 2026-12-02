@@ -66,7 +66,9 @@ pub(crate) fn sound(kind: ConnKind, ms: &[Member], p: &Params) -> Conn {
         .filter(|x| x.rule.is_error())
         .map(|x| &x.text)
         .collect();
-    assert_eq!(errors(&f), 0, "{}: {bad:#?}", kind.key());
+    let uncut = f.iter().filter(|x| x.rule == super::check::Rule::CutNotMade).count();
+    assert_eq!(uncut, usize::from(kind.cut_not_made().is_some()), "{}", kind.key());
+    assert_eq!(errors(&f), uncut, "{}: {bad:#?}", kind.key());
     c
 }
 

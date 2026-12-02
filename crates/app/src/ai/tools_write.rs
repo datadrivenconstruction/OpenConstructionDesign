@@ -824,6 +824,13 @@ fn connect_members(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
             params,
         }]
     };
+    for i in &items {
+        if let NewElem::SteelConn { kind, .. } = i {
+            if let Some(why) = ConnKind::parse(kind).and_then(|k| k.cut_not_made()) {
+                return Err(format!("{why}; nothing was placed"));
+            }
+        }
+    }
     let item = c.next_item_id();
     let slot0 = c.plan.reserve_slots(items.len() as u32, item);
     let created: Vec<String> =

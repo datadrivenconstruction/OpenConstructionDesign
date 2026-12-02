@@ -131,6 +131,9 @@ fn steel_conn(c: &Core, o: &J) -> Result<NewElem, String> {
     use ddc_geom::steel::ConnKind;
     let word = o["type"].as_str().or(o["kind"].as_str()).ok_or("type must name a connection")?;
     let kind = ConnKind::parse(word.trim()).ok_or_else(|| format!("unknown type {}", fmt::text(word)))?;
+    if let Some(why) = kind.cut_not_made() {
+        return Err(why.into());
+    }
     let members = o["members"]
         .as_array()
         .ok_or("members must be a list of column, beam and brace references")?

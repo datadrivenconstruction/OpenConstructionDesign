@@ -41,20 +41,17 @@ impl Mat {
             .find(|m| m.key() == s)
     }
 
-    /// Class of a material name (`GL24h`, `Concrete C30/37`, `S355`, `дерево`); steel otherwise.
+    /// Class of a material name (`GL24h`, `Concrete C30/37`, `S355`); steel otherwise. The words
+    /// of every language are in `data/material_words.tsv`.
     pub fn of_material(name: &str) -> Mat {
         let s = name.to_lowercase();
-        let has = |w: &[&str]| w.iter().any(|x| s.contains(x));
-        if has(&[
-            "timber", "wood", "glulam", "gl24", "gl28", "gl32", "c16", "c24", "lvl", "clt", "pine",
-            "spruce", "oak", "larch", "lumber", "дерев", "древ", "брус", "сосн", "клеен", "holz",
-        ]) {
-            Mat::Timber
-        } else if has(&["concrete", "beton", "бетон", "/37", "/30", "/45", "/25", "precast", "жб"]) {
-            Mat::Concrete
-        } else {
-            Mat::Steel
-        }
+        include_str!("../../data/material_words.tsv")
+            .lines()
+            .filter(|l| !l.starts_with('#'))
+            .filter_map(|l| l.trim_end().split_once('\t'))
+            .find(|(_, w)| s.contains(w))
+            .and_then(|(m, _)| Mat::parse_key(m))
+            .unwrap_or(Mat::Steel)
     }
 }
 

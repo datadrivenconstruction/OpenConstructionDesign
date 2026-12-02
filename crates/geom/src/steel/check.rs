@@ -33,6 +33,8 @@ pub enum Rule {
     ConcreteEdge,
     /// Fasteners too close in concrete.
     ConcreteSpacing,
+    /// The joint needs members cut and the model does not cut them.
+    CutNotMade,
     /// Plate thin for its fastener (a warning).
     PlateBolt,
 }
@@ -52,6 +54,7 @@ impl Rule {
             Rule::TimberSpacing => "timber_spacing",
             Rule::ConcreteEdge => "concrete_edge",
             Rule::ConcreteSpacing => "concrete_spacing",
+            Rule::CutNotMade => "cut_not_made",
             Rule::PlateBolt => "plate_bolt",
         }
     }
@@ -71,6 +74,7 @@ impl Rule {
             Rule::TimberSpacing => "fewer rows or cols, or a smaller pin (params pin)",
             Rule::ConcreteEdge => "a smaller dowel (params pin) or a wider member",
             Rule::ConcreteSpacing => "one dowel instead of two, or a smaller one (params pin)",
+            Rule::CutNotMade => "use a family that needs no cut (beam_bracket, post_cap)",
             Rule::PlateBolt => "a thicker plate (params plate) or a smaller pin",
         }
     }
@@ -92,6 +96,9 @@ pub struct Finding {
 /// All findings; `members` are the joined members the connection was built on.
 pub fn check(c: &Conn, members: &[Member]) -> Vec<Finding> {
     let mut out = vec![];
+    if let Some(text) = c.kind.cut_not_made() {
+        out.push(Finding { rule: Rule::CutNotMade, part: 0, text: text.to_string() });
+    }
     bolt_rules(c, &mut out);
     plate_rules(c, &mut out);
     // members as the detail leaves them: a trimmed end no longer holds what sits past it

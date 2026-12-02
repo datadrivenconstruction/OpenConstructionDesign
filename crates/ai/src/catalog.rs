@@ -2580,6 +2580,8 @@ mod tests {
             "elem_describe",
             "render_sheet",
             "mark_checkpoint",
+            "suggest_connections",
+            "check_connections",
             "panel_schedule",
             "get_context",
             "list_levels",

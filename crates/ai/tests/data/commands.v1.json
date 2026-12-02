@@ -16611,6 +16611,7 @@
         "properties": {
           "a": {
             "additionalProperties": false,
+            "description": "Stays in place",
             "properties": {
               "connector": {
                 "description": "Connector name of that component, e.g. Discharge, Inlet",
@@ -16627,11 +16628,11 @@
               "elem",
               "connector"
             ],
-            "type": "object",
-            "description": "Stays in place"
+            "type": "object"
           },
           "b": {
             "additionalProperties": false,
+            "description": "Moves and turns so its connector meets a's",
             "properties": {
               "connector": {
                 "description": "Connector name of that component, e.g. Discharge, Inlet",
@@ -16648,8 +16649,7 @@
               "elem",
               "connector"
             ],
-            "type": "object",
-            "description": "Moves and turns so its connector meets a's"
+            "type": "object"
           },
           "title": {
             "description": "Short plan item title, shown to the person",
