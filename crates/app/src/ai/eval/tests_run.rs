@@ -212,7 +212,6 @@ fn mass_deletion_is_held_back_but_a_large_plan_is_not() {
 /// ("slab hole outside the slab") passes every count.
 #[test]
 fn hospital_brief_builds_air_water_and_power_through_the_tool() {
-    ddc_ai::toolset::set_generator_tools(true); // this scenario drives the generator
     let c = Case::parse(
         "id = \"h12\"\ntier = \"hard\"\nlang = \"de\"\n[[turn]]\nsay = \"Krankenhausfluegel, vier Geschosse, komplette Lueftung, Wasser und Strom.\"\n\
          [[oracle.count]]\nspec = \"sysk:supply\"\nmin = 1.0\n\
