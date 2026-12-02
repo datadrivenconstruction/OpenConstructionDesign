@@ -75,12 +75,14 @@ pub fn parse_model_infos(doc: &J) -> Vec<ModelInfo> {
                 id: id.to_string(),
                 context_tokens: m
                     .get("context_length")
+                    .or_else(|| m.get("max_input_tokens"))
                     .and_then(J::as_u64)
                     .and_then(|n| u32::try_from(n).ok())
                     .filter(|&n| n > 0),
                 max_output_tokens: m
                     .get("top_provider")
                     .and_then(|t| t.get("max_completion_tokens"))
+                    .or_else(|| m.get("max_tokens"))
                     .and_then(J::as_u64)
                     .and_then(|n| u32::try_from(n).ok())
                     .filter(|&n| n > 0),
@@ -184,6 +186,13 @@ mod tests {
             (None, None)
         );
         assert_eq!(m[3], ModelInfo::named("d/plain"));
+    }
+
+    #[test]
+    fn a_plain_model_list_gives_sizes() {
+        let doc = json!({"data": [{"type": "model", "id": "small-1", "max_input_tokens": 1000000, "max_tokens": 128000}]});
+        let m = parse_model_infos(&doc);
+        assert_eq!((m[0].context_tokens, m[0].max_output_tokens), (Some(1_000_000), Some(128_000)));
     }
 
     #[test]
