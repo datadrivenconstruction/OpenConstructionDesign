@@ -1,0 +1,8 @@
+{
+ "ai_effort.depth": "思考の深さ",
+ "ai_effort.depth_tip": "モデルが回答前に考える時間です。深いほど遅く、費用も増えます。サービスが対応していない場合、この設定は無視されます。",
+ "ai_effort.depth.auto": "自動",
+ "ai_effort.depth.low": "低",
+ "ai_effort.depth.medium": "中",
+ "ai_effort.depth.high": "高"
+}

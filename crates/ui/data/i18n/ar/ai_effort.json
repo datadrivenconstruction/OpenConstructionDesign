@@ -1,0 +1,8 @@
+{
+ "ai_effort.depth": "عمق التفكير",
+ "ai_effort.depth_tip": "مدة تفكير النموذج قبل الإجابة. كلما زاد العمق زاد الوقت والتكلفة. إذا كانت الخدمة لا تدعم ذلك فلن يكون للإعداد أي تأثير.",
+ "ai_effort.depth.auto": "تلقائي",
+ "ai_effort.depth.low": "منخفض",
+ "ai_effort.depth.medium": "متوسط",
+ "ai_effort.depth.high": "عالٍ"
+}
