@@ -113,6 +113,7 @@ fn too_large(text: &str) -> Result<(), Refusal> {
 /// `family_validate`: the report of a text, nothing kept.
 pub fn check(text: &str) -> Result<J, Refusal> {
     too_large(text)?;
+    let text = &ddc_geom::component::parts::embed(text);
     Ok(report_at(text, &validate(text, &Limits::default())))
 }
 
@@ -153,7 +154,8 @@ pub fn draft(args: &J, project: &dyn Fn(&str) -> Option<String>) -> Result<Draft
         if seen.contains(&fam) {
             break;
         }
-        let Some(def) = project(&fam) else {
+        let part = || ddc_geom::component::parts::source(&fam).map(str::to_string);
+        let Some(def) = project(&fam).or_else(part) else {
             return Err(Refusal::UnknownFamily(fam));
         };
         text = format!("{}\nbegin\n{}\nend\n", text.trim_end(), def.trim());

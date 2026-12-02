@@ -53,6 +53,7 @@ pub fn grey_parts(m: &Model, def: &str) -> Result<Vec<(String, String)>, String>
 fn family_read(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
     let name = a["name"].as_str().ok_or("name must be text")?;
     let text = project_def(&c.ed.model, name)
+        .or_else(|| ddc_geom::component::parts::source(name).map(str::to_string))
         .ok_or_else(|| fd::Refusal::UnknownFamily(name.to_string()).wire())?;
     let mut o = Out::new(c.max_chars);
     o.put("name", &json!(name)).put_text("text", &text);

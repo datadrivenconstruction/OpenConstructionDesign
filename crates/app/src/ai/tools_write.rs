@@ -984,7 +984,7 @@ fn load_family(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
             })?,
         (None, None) => return Err("load_family needs def or draft".into()),
     };
-    let def = with_type(def);
+    let def = with_type(ddc_geom::component::parts::embed(&def));
     if !a["place"].is_null() {
         return place_family(c, a, &def, cx);
     }

@@ -955,6 +955,7 @@ fn write(
 impl Model {
     /// Loads a family from definition text with all its types; the name must be new.
     pub fn load_family(&mut self, def: &str) -> Result<i64, Error> {
+        let def = &ddc_geom::component::parts::embed(def);
         let f = Family::parse(def).map_err(fam_err)?;
         if self.family_id(&f.name)?.is_some() {
             return invalid(format!("component family {} already exists", f.name));
@@ -986,6 +987,7 @@ impl Model {
     /// Replaces a family definition (same name); types from the new text are added,
     /// existing ones are kept; all instances must still build.
     pub fn reload_family(&mut self, id: i64, def: &str) -> Result<(), Error> {
+        let def = &ddc_geom::component::parts::embed(def);
         let f = Family::parse(def).map_err(fam_err)?;
         let old: String = self
             .db
