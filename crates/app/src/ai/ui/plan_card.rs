@@ -160,7 +160,7 @@ fn summary(
     let (c, ch, d) = crate::ai::plan::counts(&plan.diff);
     ui.horizontal_wrapped(|ui| {
         ui.label(
-            RichText::new(cat.t("ai.plan.title"))
+            RichText::new(ddc_ui::rtl::display(&cat.t("ai.plan.title")).into_owned())
                 .font(th.font(Role::Section))
                 .color(th.c("text.secondary")),
         );
@@ -191,7 +191,13 @@ fn summary(
         .collect();
     let said = super::stream_status::made_text(cat, &made);
     if !said.is_empty() && !said.contains("ai.stream.made") {
-        kit::say(ui, th, &said, Role::BodyStrong, "text.primary");
+        let r = kit::say(ui, th, &said, Role::BodyStrong, "text.primary");
+        // what the plan used is there for those who look for it
+        if let Some(t) = total {
+            r.on_hover_text(ddc_ui::rtl::display(t).into_owned());
+        }
+    } else if let Some(t) = total {
+        kit::caption(ui, th, t);
     }
     let units = cx.ed.tool.units;
     for q in logic::headline_qty(&plan.qty, QTY_LINES) {
@@ -199,9 +205,6 @@ fn summary(
     }
     if let Some(line) = cost_line(cx, plan, units) {
         kit::caption(ui, th, &line);
-    }
-    if let Some(t) = total {
-        kit::caption(ui, th, t);
     }
 }
 

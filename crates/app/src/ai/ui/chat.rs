@@ -155,8 +155,12 @@ pub(super) fn header(
 ) {
     let (th, cat) = (cx.th, cx.cat);
     let parts = header_parts(!st.profiles.is_empty(), st.active_ready());
+    let (far, near) = sides();
+    let gutter = ui.spacing().scroll.allocated_width();
     ui.horizontal(|ui| {
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+        // the conversation under it ends before its scroll bar: so does the row
+        ui.set_max_width(ui.available_width() - gutter);
+        ui.with_layout(far, |ui| {
             if widgets::icon_button(ui, icons, th, "settings", false, &cat.t("cmd.ai.settings"))
                 .clicked()
             {
@@ -193,7 +197,7 @@ pub(super) fn header(
                     });
                 });
             }
-            ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+            ui.with_layout(near, |ui| {
                 let title = RichText::new(ddc_ui::rtl::display(title).into_owned())
                     .font(th.font(Role::BodyStrong))
                     .color(th.c("text.primary"));
@@ -203,6 +207,19 @@ pub(super) fn header(
     });
     // the answer mode is chosen where the request is typed: see `answer_settings`
     let _ = parts.mode;
+}
+
+/// Layouts of a row's end and of its start, in reading order.
+fn sides() -> (egui::Layout, egui::Layout) {
+    let (ltr, rtl) = (
+        egui::Layout::left_to_right(egui::Align::Center),
+        egui::Layout::right_to_left(egui::Align::Center),
+    );
+    if ddc_ui::i18n::rtl() {
+        (ltr, rtl)
+    } else {
+        (rtl, ltr)
+    }
 }
 
 /// Every option of the answer behind one quiet entry: the answer mode (answers only, or drafts),
@@ -596,6 +613,17 @@ fn body(
     if connect && connect_card(ui, cx, true, acts) {
         acts.push(Action::OpenSettings);
     }
+    // a request just sent shows its waiting lines, wherever the person had scrolled to
+    let sent = egui::Id::new("ddc.ai.sent_seen");
+    let waits = (state == PanelState::Streaming || state == PanelState::Preparing).then_some(st.log.len());
+    if ui.data(|d| d.get_temp::<Option<usize>>(sent)).flatten() != waits {
+        ui.data_mut(|d| d.insert_temp(sent, waits));
+        if waits.is_some() && card_top.is_none() && ask_top.is_none() {
+            let end = egui::Rect::from_min_size(ui.cursor().min, egui::vec2(1.0, 1.0));
+            let now = egui::style::ScrollAnimation::none();
+            ui.scroll_to_rect_animation(end, Some(egui::Align::BOTTOM), now);
+        }
+    }
     // asked last: a scroll area that ends first (rows, proposals) would take the request
     if let Some(r) = card_top.or(ask_top) {
         let now = egui::style::ScrollAnimation::none();
@@ -624,10 +652,10 @@ fn waiting_rows(ui: &mut Ui, th: &ddc_ui::Theme, what: &str, secs: &str) {
     ui.add_space(space::XS);
     kit::row(ui, |ui| {
         kit::spinner(ui, th);
+        kit::say(ui, th, what, Role::Label, "text.primary");
         if !secs.is_empty() {
             kit::caption(ui, th, secs);
         }
-        kit::say(ui, th, what, Role::Label, "text.primary");
     });
     let wide = ui.available_width();
     let calm = th.reduced_motion || ui.ctx().style().animation_time <= 0.0;
@@ -1354,14 +1382,14 @@ fn log(
 /// The assistant's name over its reply: the spark in the accent, then the name in a caption.
 fn author(ui: &mut Ui, cx: &Cx<'_>, icons: &mut IconCache) {
     let th = cx.th;
-    ui.horizontal(|ui| {
+    kit::row(ui, |ui| {
         ui.spacing_mut().item_spacing.x = space::XS;
         let s = icon_size::SM;
         let (rect, _) = ui.allocate_exact_size(egui::vec2(s, s), egui::Sense::hover());
         icons.paint(ui, "spark", s as u32, rect, th.c("accent"));
         ui.add(
             egui::Label::new(
-                RichText::new(cx.cat.t("ai.panel.title"))
+                RichText::new(ddc_ui::rtl::display(&cx.cat.t("ai.panel.title")).into_owned())
                     .font(th.font(Role::Caption))
                     .color(th.c("text.secondary")),
             )
@@ -1493,6 +1521,7 @@ fn composer(
                     .desired_width(f32::INFINITY)
                     .margin(composer_margin())
                     .frame(false)
+                    .horizontal_align(ddc_ui::i18n::text_align())
                     .hint_text(RichText::new(ddc_ui::rtl::display(&hint).into_owned()).color(th.c("text.secondary")))
                     .font(th.font(Role::Body))
                     .return_key(Some(KeyboardShortcut::new(Modifiers::SHIFT, Key::Enter))),
@@ -1523,7 +1552,7 @@ fn composer(
     };
     send = enter && can_send;
     // the toolbar inside the surface: attach and reference on the left, Send (or Stop) on the right
-    ui.horizontal(|ui| {
+    kit::row(ui, |ui| {
         if !f.busy && !st.starting {
             if widgets::icon_button(ui, icons, th, "plus", false, &cat.t("ai.att.attach_tip")).clicked() {
                 acts.push(Action::AttachFiles);
@@ -1533,7 +1562,7 @@ fn composer(
             }
             answer_settings(ui, st, cx, icons, can_send, acts);
         }
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+        ui.with_layout(sides().0, |ui| {
         if f.busy || st.starting {
             let label = cat.t("ai.common.stop");
             let tip = cat.t("cmd.ai.cancel");
