@@ -34,6 +34,19 @@ fn put(ed: &mut Editor, family: &str, ty: &str, x: f64, z: f64) -> i64 {
     m.add_component(&s).unwrap()
 }
 
+/// A two-storey office drawn by hand, with rooms.
+fn office() -> Editor {
+    use std::io::Read;
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data/s1_hand_office.zip");
+    let mut z = zip::ZipArchive::new(std::fs::File::open(path).unwrap()).unwrap();
+    let mut bytes = vec![];
+    z.by_name("s1.ddc").unwrap().read_to_end(&mut bytes).unwrap();
+    let mut ed = Editor::new_in_memory().unwrap();
+    ed.replace_model(ddc_model::Model::from_bytes(&bytes).unwrap()).unwrap();
+    ed.reload().unwrap();
+    ed
+}
+
 /// `walls()` with a WC and a washbasin, a distribution board and three sockets.
 fn rooms_with_fixtures() -> (Editor, i64) {
     let mut ed = walls();
@@ -51,6 +64,7 @@ fn rooms_with_fixtures() -> (Editor, i64) {
 fn fixture(id: &str) -> (Editor, i64) {
     match id {
         "route_mep" | "supply_fixtures" | "power_devices" => rooms_with_fixtures(),
+        "add_services" => (office(), 0),
         "mate_connectors" => {
             let (mut ed, _) = rooms_with_fixtures();
             let washer = put(&mut ed, "Washing Machine", "600", 5.0, 0.0);
@@ -130,7 +144,6 @@ const APPLY_ELSEWHERE: &[(&str, &str)] = &[
     ("create_room", "e2e_ai_room: a_rectangular_room_is_one_undo_step"),
     ("place_footings", "e2e_ai_levels: place_footings"),
     ("create_terrain", "e2e_ai_levels: create_terrain"),
-    ("add_services", "e2e_add_services: sprinklers_and_furniture_go_into_a_hand_drawn_building"),
 ];
 /// Edit commands that do not write the model in an undo step: they save a card, an option copy
 /// or a requirement set the person confirms on its own.
@@ -229,6 +242,7 @@ fn scenario(id: &str, ed: &Editor, panel: i64) -> Vec<Script> {
             "supply_fixtures",
             json!({"title": "Water", "riser": [8.0, 4.0]}),
         )],
+        "add_services" => vec![tool("add_services", json!({"title": "Services", "systems": ["sprinkler", "furnish"]}))],
         "power_devices" => vec![tool(
             "power_devices",
             json!({"title": "Power", "panel": format!("comp:{panel}")}),

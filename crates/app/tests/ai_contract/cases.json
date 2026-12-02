@@ -677,6 +677,23 @@
   "writes": true
  },
  {
+  "id": "add_services",
+  "base": "office",
+  "calls": [
+   {
+    "tool": "add_services",
+    "args": {
+     "title": "Services",
+     "systems": [
+      "sprinkler",
+      "furnish"
+     ]
+    }
+   }
+  ],
+  "writes": true
+ },
+ {
   "id": "set_value_source",
   "base": "walls",
   "calls": [

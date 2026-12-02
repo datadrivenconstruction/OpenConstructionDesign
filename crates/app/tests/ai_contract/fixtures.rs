@@ -39,6 +39,19 @@ fn put(ed: &mut Editor, family: &str, ty: &str, x: f64, z: f64) -> i64 {
     m.add_component(&s).unwrap()
 }
 
+/// A two-storey office drawn by hand, with rooms.
+fn office() -> Editor {
+    use std::io::Read;
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data/s1_hand_office.zip");
+    let mut z = zip::ZipArchive::new(std::fs::File::open(path).unwrap()).unwrap();
+    let mut bytes = vec![];
+    z.by_name("s1.ddc").unwrap().read_to_end(&mut bytes).unwrap();
+    let mut ed = Editor::new_in_memory().unwrap();
+    ed.replace_model(ddc_model::Model::from_bytes(&bytes).unwrap()).unwrap();
+    ed.reload().unwrap();
+    ed
+}
+
 /// `walls()` with a WC and a washbasin, a distribution board and three sockets; the board's id.
 fn rooms_with_fixtures() -> (Editor, i64) {
     let mut ed = walls();
@@ -56,6 +69,7 @@ pub fn open(base: &str) -> (Editor, BTreeMap<&'static str, String>) {
     let mut extra = BTreeMap::new();
     let (ed, panel) = match base {
         "walls" => (walls(), 0),
+        "office" => (office(), 0),
         "house" => {
             let (ed, door, upper) = house();
             extra.insert("door", door.to_string());
