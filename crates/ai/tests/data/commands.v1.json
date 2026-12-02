@@ -15089,7 +15089,7 @@
       "version": 1
     },
     {
-      "destructive": false,
+      "destructive": true,
       "id": "scope_set_intent",
       "input": {
         "additionalProperties": false,
