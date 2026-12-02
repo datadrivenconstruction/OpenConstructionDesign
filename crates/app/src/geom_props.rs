@@ -243,7 +243,7 @@ macro_rules! type_field {
     };
 }
 
-fn wall_edit(m: &mut Model, id: i64, f: impl FnOnce(&mut WallSpec)) -> Result<(), Error> {
+pub(crate) fn wall_edit(m: &mut Model, id: i64, f: impl FnOnce(&mut WallSpec)) -> Result<(), Error> {
     let mut spec = wall_spec(m, id)?;
     f(&mut spec);
     let bulge = m.wall_bulge(id)?;
@@ -267,13 +267,13 @@ fn slab_edit(m: &mut Model, id: i64, f: impl FnOnce(&mut i64, &mut f64)) -> Resu
     }])
 }
 
-fn ceiling_edit(m: &mut Model, id: i64, f: impl FnOnce(&mut CeilingSpec)) -> Result<(), Error> {
+pub(crate) fn ceiling_edit(m: &mut Model, id: i64, f: impl FnOnce(&mut CeilingSpec)) -> Result<(), Error> {
     let mut s = ceiling_spec(m, id)?;
     f(&mut s);
     m.update_ceiling(id, &s)
 }
 
-fn curtain_edit(
+pub(crate) fn curtain_edit(
     m: &mut Model,
     id: i64,
     f: impl FnOnce(&mut CurtainSpec) -> Result<(), Error>,
@@ -301,7 +301,7 @@ fn rect(w: f64, d: f64) -> MullionSection {
     MullionSection::Rect { w, d }
 }
 
-fn room_spec(m: &Model, id: i64) -> Result<RoomSpec, Error> {
+pub(crate) fn room_spec(m: &Model, id: i64) -> Result<RoomSpec, Error> {
     Ok(m.sql().query_row(
         "SELECT level, name, number, px, py, height FROM room WHERE id=?1",
         [id],
@@ -1466,7 +1466,8 @@ fn edit_row(ui: &mut egui::Ui, ed: &Editor, r: &Row, id: i64, known: Option<f64>
                     g
                 }
             };
-            got?
+            // NaN: the parts of one element differ, there is no one value to show
+            got.filter(|v| !v.is_nan())?
         }
     };
     let label = tr(r.key, &[]);
@@ -1569,10 +1570,7 @@ pub fn commit(ed: &mut Editor, r: &Row, id: i64, v: f64) {
 
 /// Panel rows of this element kind.
 pub fn show(ui: &mut egui::Ui, ed: &mut Editor, kind: &str, id: i64) {
-    let rows: Vec<Row> = rows()
-        .into_iter()
-        .filter(|r| r.kind == kind && r.in_panel)
-        .collect();
+    let rows = multi_rows(kind);
     if rows.is_empty() {
         return;
     }
@@ -1599,6 +1597,45 @@ pub fn show(ui: &mut egui::Ui, ed: &mut Editor, kind: &str, id: i64) {
     if let Some((r, v)) = pending {
         commit(ed, &r, id, v);
     }
+    // the kinds whose own panel has no material field
+    if matches!(kind, "stair" | "railing") {
+        material_row(ui, ed, kind, id, kw);
+    }
+}
+
+/// Text of the material, set by the property the AI tools set.
+fn material_row(ui: &mut egui::Ui, ed: &mut Editor, kind: &str, id: i64, kw: f32) {
+    let Some(f) = crate::elem::fields::of(kind).find(|f| f.name == "material") else {
+        return;
+    };
+    let rk = ed.cache_key();
+    let key = egui::Id::new(("geom_props.material", f.table, id));
+    let mut text = match ui.data(|d| d.get_temp::<((u64, u64), String)>(key)).filter(|c| c.0 == rk) {
+        Some(c) => c.1,
+        None => match (f.get)(&ed.model, id) {
+            Ok(t) => t,
+            Err(_) => return,
+        },
+    };
+    let mut done = false;
+    ui_kit::props_at(ui, &format!("geom.{kind}.{id}.material"), kw, |ui| {
+        ui_kit::kv_widget(ui, &tr("sp.material", &[]), |ui| {
+            let r = ui.add(egui::TextEdit::singleline(&mut text).id(key.with("edit")));
+            done = r.lost_focus() && !ui.input(|i| i.key_pressed(egui::Key::Escape));
+        });
+    });
+    if done && (f.get)(&ed.model, id).is_ok_and(|now| now != text.trim()) {
+        commit_text(ed, f, id, text.clone());
+    }
+    ui.data_mut(|d| d.insert_temp(key, (rk, text)));
+}
+
+pub(crate) fn commit_text(ed: &mut Editor, f: &'static crate::elem::fields::Field, id: i64, text: String) {
+    let op = OpFn(Arc::new(move |m: &mut Model| (f.set)(m, id, &text)));
+    ed.status = Some(match ed.run_op(op) {
+        Ok(()) => tr("geom.changed", &[]),
+        Err(e) => tr("geom.not_changed", &[("e", e.to_string().as_str())]),
+    });
 }
 
 /// Stairs and railings have no `Sel` yet: a 3D click leaves them in the grip focus only.
@@ -1817,7 +1854,7 @@ fn no_slope() -> Error {
 }
 
 /// Radians; NaN when the sloped edges of this roof differ.
-fn roof_slope_get(m: &Model, id: i64) -> Result<f64, Error> {
+pub(crate) fn roof_slope_get(m: &Model, id: i64) -> Result<f64, Error> {
     let s = m.roof(id)?;
     let ddc_model::RoofKind::Footprint { slopes, .. } = &s.kind else {
         return Err(no_slope());
@@ -1831,7 +1868,7 @@ fn roof_slope_get(m: &Model, id: i64) -> Result<f64, Error> {
     })
 }
 
-fn roof_slope_set(m: &mut Model, id: i64, v: f64) -> Result<(), Error> {
+pub(crate) fn roof_slope_set(m: &mut Model, id: i64, v: f64) -> Result<(), Error> {
     let mut s = m.roof(id)?;
     let ddc_model::RoofKind::Footprint { slopes, .. } = &mut s.kind else {
         return Err(no_slope());

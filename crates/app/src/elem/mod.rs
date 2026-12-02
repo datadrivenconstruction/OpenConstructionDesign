@@ -52,6 +52,8 @@ pub mod caps;
 
 pub mod api;
 
+pub mod fields;
+
 pub mod multi;
 
 pub mod zone_shaft;

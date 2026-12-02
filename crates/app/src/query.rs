@@ -659,7 +659,7 @@ fn qnum_mark(key: &str, v: &str, u: Units, mark: DecimalMark) -> Option<f64> {
 }
 
 /// [`qnum`] for the text source of `src`.
-fn qnum_in(key: &str, v: &str, u: Units, src: NumIn) -> Option<f64> {
+pub(crate) fn qnum_in(key: &str, v: &str, u: Units, src: NumIn) -> Option<f64> {
     match src {
         NumIn::Typed(m) => qnum_mark(key, v, u, m),
         NumIn::Stored => qnum_mark(key, &stored_text(v)?, u, DecimalMark::Point),

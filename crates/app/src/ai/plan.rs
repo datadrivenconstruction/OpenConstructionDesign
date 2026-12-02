@@ -1404,20 +1404,15 @@ fn compile_assign(
     for a in mats {
         compile_material(cx, &keys, a, out)?;
     }
+    let (fields, routed) = route_fields(cx, &keys, fields, out)?;
     if !fields.is_empty() {
         let mut sels = Vec::with_capacity(keys.len());
         for k in &keys {
-            let Some(s) = rows::sel_of(*k) else { continue };
-            if !matches!(
-                k.table(),
-                "wall" | "opening" | "slab" | "room" | "curtain_wall"
-            ) {
-                return Err(PlanError(format!(
-                    "field {} cannot be set on {}: use a parameter or change its type",
-                    super::fmt::text(&fields[0].key),
-                    k.cat
-                )));
+            if !matches!(k.table(), "wall" | "opening" | "slab" | "room" | "curtain_wall") {
+                let Some(a) = fields.iter().find(|a| !routed.contains(&(k.el(), a.key.clone()))) else { continue };
+                return Err(PlanError(not_settable(&cx.ed.model, k, &a.key)));
             }
+            let Some(s) = rows::sel_of(*k) else { continue };
             sels.push(s);
             cx.declared.insert(k.el());
         }
@@ -1466,6 +1461,87 @@ fn compile_assign(
     Ok(())
 }
 
+/// Fields the typed edits below take for a table; every other one goes through the element API.
+fn typed_field(table: &str, key: &str) -> bool {
+    match table {
+        "wall" => matches!(key, "type" | "height" | "offset" | "lean" | "top_scale"),
+        "opening" => matches!(key, "type" | "width" | "height" | "sill"),
+        "slab" => matches!(key, "type" | "offset"),
+        "room" => matches!(key, "name" | "mark" | "height"),
+        _ => false,
+    }
+}
+
+fn not_settable(m: &ddc_model::Model, k: &Key, key: &str) -> String {
+    let field = super::fmt::text(key);
+    if let Some(why) = crate::elem::fields::derived(k.table(), key) {
+        return format!("field {field} cannot be set on {}: {why}", k.cat);
+    }
+    let rows = crate::elem::api::describe(m, k.table(), k.id).unwrap_or_default();
+    let have: Vec<String> = rows.iter().filter(|r| r.editable).map(|r| super::fmt::text(&r.name)).collect();
+    format!("field {field} cannot be set on {}: use one of {}", k.cat, have.join(", "))
+}
+
+type Routed = HashSet<(ElKey, String)>;
+
+/// Sets the fields the element API holds, one step per element and field; the rest is returned.
+fn route_fields<'a>(
+    cx: &mut CompileCx<'_>,
+    keys: &[Key],
+    fields: Vec<&'a query::Assign>,
+    out: &mut Vec<ModelStep>,
+) -> Result<(Vec<&'a query::Assign>, Routed), PlanError> {
+    let mut routed = Routed::new();
+    let mut left = vec![];
+    for a in fields {
+        let mut rest = false;
+        for k in keys {
+            let table = k.table();
+            let row = match typed_field(table, &a.key) {
+                true => None,
+                false => crate::elem::api::own_name(&cx.ed.model, table, k.id, &a.key),
+            };
+            let Some(row) = row else {
+                rest = true;
+                continue;
+            };
+            let query::Val::Lit(text) = &a.val else {
+                return Err(PlanError(format!(
+                    "field {} takes the new value itself; it is now {}",
+                    super::fmt::text(&row.name),
+                    super::fmt::text(row.value.as_deref().unwrap_or("empty"))
+                )));
+            };
+            // plain lengths arrive as project unit text
+            let metres = (row.kind == "length")
+                .then(|| query::qnum_in(&a.key, text, cx.ed.tool.units, query::NumIn::Tool))
+                .flatten()
+                .filter(|_| matches!(a.key.as_str(), "width" | "height" | "sill" | "length" | "thickness" | "offset"));
+            let value = metres.map_or_else(|| text.clone(), |v| ((v * 1e9).round() / 1e9).to_string());
+            elem_step(cx, table, k.id, row.name, value, out)?;
+            cx.declared.insert(k.el());
+            routed.insert((k.el(), a.key.clone()));
+        }
+        if rest {
+            left.push(a);
+        }
+    }
+    Ok((left, routed))
+}
+
+fn elem_step(
+    cx: &mut CompileCx<'_>,
+    table: &'static str,
+    id: i64,
+    name: String,
+    value: String,
+    out: &mut Vec<ModelStep>,
+) -> Result<(), PlanError> {
+    let step = super::modify_plan::ToolStep::ElemSet { table, id, name, value, scope: ddc_model::TypeScope::Auto };
+    push(cx, out, ModelStep::Tool { step, expect: vec![] })?;
+    Ok(())
+}
+
 /// `material=` on any element whose material lives in its type (walls, floors, roofs,
 /// ceilings, columns, beams, braces): each type used by the targets is replaced by one that
 /// differs only in the material of its main layer (the thickest; a member type has one). An
@@ -1488,6 +1564,11 @@ fn compile_material(
     let mut groups: Vec<(TypeRef, Vec<(&'static str, i64)>)> = vec![];
     for k in keys {
         let table = k.table();
+        if let Some(row) = crate::elem::api::own_name(&cx.ed.model, table, k.id, "material") {
+            elem_step(cx, table, k.id, row.name, mat.clone(), out)?;
+            cx.declared.insert(k.el());
+            continue;
+        }
         let Some(t) = cx.ed.model.type_ref(table, k.id)? else {
             return Err(PlanError(format!(
                 "{} has no type to take a material from: use a parameter or its own fields",

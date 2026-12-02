@@ -336,6 +336,11 @@ fn dedup_points(s: &RunSpec) -> Result<RunSpec, Error> {
 }
 
 fn check_spec(db: &Connection, s: &RunSpec) -> Result<(), Error> {
+    check_edit(db, s, None)
+}
+
+/// The same for run `cur` edited into `s`.
+fn check_edit(db: &Connection, s: &RunSpec, cur: Option<&RunSpec>) -> Result<(), Error> {
     let kind: Option<String> = db
         .query_row("SELECT kind FROM mep_system WHERE id=?1", [s.system], |r| {
             r.get(0)
@@ -344,13 +349,20 @@ fn check_spec(db: &Connection, s: &RunSpec) -> Result<(), Error> {
     let Some(kind) = kind else {
         return invalid(format!("no such system {}", s.system));
     };
-    let kind = SystemKind::parse(&kind).ok_or_else(|| Error::Invalid("bad system kind".into()))?;
-    if !kind.domains().contains(&s.section.domain) {
-        return invalid(format!(
-            "{} system cannot carry {}",
-            kind.name(),
-            s.section.domain.name()
-        ));
+    // a run that keeps its system and domain is not refused for what the file says of them
+    let kept = cur.is_some_and(|c| c.system == s.system && c.section.domain == s.section.domain);
+    match SystemKind::parse(&kind) {
+        _ if kept => {}
+        Some(k) if k.domains().contains(&s.section.domain) => {}
+        Some(k) => return invalid(format!("{} system cannot carry {}", k.name(), s.section.domain.name())),
+        None => {
+            let known: Vec<&str> = SystemKind::ALL.iter().map(|k| k.name()).collect();
+            return invalid(format!(
+                "bad system kind '{kind}' of system {}: choose another system; the kinds are {}",
+                s.system,
+                known.join(", ")
+            ));
+        }
     }
     if db.query_row("SELECT count(*) FROM level WHERE id=?1", [s.level], |r| {
         r.get::<_, i64>(0)
@@ -644,6 +656,13 @@ impl Model {
         Ok(out)
     }
 
+    fn system_kinds(&self) -> Result<Vec<(i64, SystemKind)>, Error> {
+        let mut st = self.db.prepare("SELECT id, kind FROM mep_system")?;
+        let rows = st.query_map([], |r| Ok((r.get(0)?, r.get::<_, String>(1)?)))?;
+        let all: Vec<(i64, String)> = rows.collect::<Result<_, _>>()?;
+        Ok(all.into_iter().filter_map(|(id, k)| Some((id, SystemKind::parse(&k)?))).collect())
+    }
+
     /// Deletes a system together with its runs.
     pub fn delete_mep_system(&mut self, id: i64) -> Result<(), Error> {
         self.op("mep_system_delete", |db| {
@@ -691,7 +710,8 @@ impl Model {
 
     pub fn update_mep_run(&mut self, id: i64, s: &RunSpec) -> Result<(), Error> {
         let s = &dedup_points(s)?;
-        check_spec(&self.db, s)?;
+        let cur = read_run(&self.db, id).ok();
+        check_edit(&self.db, s, cur.as_ref())?;
         self.op("mep_run_edit", |db| {
             let inv = Inv::default().restore(db, "mep_run", "id", id)?;
             // REPLACE in place, no DELETE: the delete trigger would drop the run's clash statuses
