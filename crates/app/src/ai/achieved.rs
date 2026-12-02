@@ -187,7 +187,7 @@ fn fetch(m: &Model, sql: &str, id: i64) -> Option<Vec<Vec<(String, J)>>> {
     rows.collect::<rusqlite::Result<_>>().ok()
 }
 
-fn one_row(m: &Model, table: &str, id: i64) -> Option<HashMap<String, J>> {
+pub(super) fn one_row(m: &Model, table: &str, id: i64) -> Option<HashMap<String, J>> {
     let row = fetch(m, &format!("SELECT * FROM {table} WHERE id=?1"), id)?.into_iter().next()?;
     Some(row.into_iter().collect())
 }

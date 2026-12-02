@@ -859,7 +859,7 @@ pub fn differences(m: &Model, s: &Scene, slots: &HashMap<u32, i64>) -> Vec<Probl
     for (i, e) in items.iter().enumerate() {
         let what = format!("{} {i}", e.cat());
         let id = slots.get(&(s.slot0 + i as u32)).copied();
-        let row = id.and_then(|id| super::achieved::read_row(m, cat_table(e), id));
+        let row = id.and_then(|id| super::achieved::one_row(m, cat_table(e), id));
         let (Some(id), Some(row)) = (id, row) else {
             out.push((what, "not in the model".into()));
             continue;

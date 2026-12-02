@@ -1451,7 +1451,7 @@ impl PanelUi {
                     self.tab = 0;
                     self.plan_next = Some(id);
                     let cat = ddc_ui::Catalog::new(ddc_ui::i18n::current());
-                    self.submit(app, cat.tf("ai.att.plan_ask", &[("name", &name)]), Mode::Propose);
+                    self.submit(app, cat.tf("ai.att.plan_ask", &[("name", &name)]), Mode::Propose, false);
                 }
             }
             Action::ReqConfirm => self.attach.req.confirmed = true,
