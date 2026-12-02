@@ -2145,6 +2145,9 @@ pub(super) fn resolve_group(
             NewElem::SteelConn { level, kind, members, params } => {
                 let kind = ddc_geom::steel::ConnKind::parse(kind)
                     .ok_or_else(|| PlanError(format!("unknown connection type {kind}")))?;
+                if let Some(why) = kind.cut_not_made() {
+                    return Err(PlanError(why.into()));
+                }
                 let members = members
                     .iter()
                     .map(|r| Ok((r.cat.clone(), id_of(cx.slots, r)?)))

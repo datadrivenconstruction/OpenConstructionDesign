@@ -53,6 +53,7 @@ pub mod form_cmds;
 pub mod mcp_bridge;
 pub mod mep_gate;
 pub mod mep_plan;
+pub mod conn_tools;
 pub mod mep_tools;
 pub mod opt_merge;
 pub mod option_exec;

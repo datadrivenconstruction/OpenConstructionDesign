@@ -201,6 +201,7 @@ pub mod source;
 mod stairs;
 mod stats;
 mod steel_conn;
+mod conn_suggest;
 mod steel_frame;
 mod gridshell;
 mod struct_ext;
@@ -252,7 +253,7 @@ pub mod feature_tl;
 pub mod joints;
 pub mod elem_types;
 pub use elem_types::{put_elem_type, put_elem_type_of, ElemType};
-pub use joints::{AsmDof, JointRow, JointSpec};
+pub use joints::{AsmDof, JointRow, JointSpec, MatePlan};
 pub use value_src::{SrcKind, ValueSrc};
 mod views3d;
 mod walls;
@@ -534,6 +535,7 @@ pub use stats::{
 };
 pub use struct_ext::{density, StructBody, StructQty, TakeoffRow, STRUCT_KINDS};
 pub use struct_views::{StructClass, StructPrim};
+pub use conn_suggest::{ConnSuggestion, SUGGEST_MAX};
 pub use steel_conn::{steel_conn_rebuilds, ConnSkip, SteelConnReport, SteelConnSpec, STEEL_MEMBER_KINDS};
 pub use steel_frame::SteelFrameIds;
 pub use gridshell::{
@@ -603,6 +605,9 @@ pub(crate) fn derives(kind: &str) -> bool {
         "footing",
         "solid",
         "steel_conn",
+        // both move instances
+        "joint_drive",
+        "mate_connectors",
         "material_edit",
         "material_replace",
     ]

@@ -51,6 +51,11 @@ fn rooms_with_fixtures() -> (Editor, i64) {
 fn fixture(id: &str) -> (Editor, i64) {
     match id {
         "route_mep" | "supply_fixtures" | "power_devices" => rooms_with_fixtures(),
+        "mate_connectors" => {
+            let (mut ed, _) = rooms_with_fixtures();
+            let washer = put(&mut ed, "Washing Machine", "600", 5.0, 0.0);
+            (ed, washer)
+        }
         "edit_mass" | "mass_to_family" | "make_family" => {
             let (ed, plain, _) = masses();
             (ed, plain)
@@ -226,6 +231,12 @@ fn scenario(id: &str, ed: &Editor, panel: i64) -> Vec<Script> {
         "power_devices" => vec![tool(
             "power_devices",
             json!({"title": "Power", "panel": format!("comp:{panel}")}),
+        )],
+        // the washbasin is wall-hosted and stays; the free-standing washer moves to its cold connector
+        "mate_connectors" => vec![tool(
+            "mate_connectors",
+            json!({"title": "Join", "a": {"elem": format!("comp:{}", panel - 5), "connector": "Cold"},
+                   "b": {"elem": format!("comp:{panel}"), "connector": "Cold"}}),
         )],
         "measure_save" => vec![tool(
             id,

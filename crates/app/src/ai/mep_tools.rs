@@ -6,6 +6,8 @@
 
 use super::fmt::{self, Out};
 use super::mep_plan::{plan_of, MepOp};
+use super::modify_cmds::add_op;
+use super::modify_plan::ToolAct;
 use super::plan::{ElRef, IdOrNew, PlanOp};
 use super::session::{Core, Done, Handler};
 use super::tools_write::why_of;
@@ -23,6 +25,7 @@ pub const HANDLERS: &[(&str, Handler)] = &[
     ("supply_fixtures", supply_fixtures),
     ("power_devices", power_devices),
     ("panel_schedule", panel_schedule),
+    ("mate_connectors", mate_connectors),
 ];
 
 /// Fixtures placed per item at most.
@@ -65,6 +68,23 @@ fn port_ref(s: &str) -> Result<(i64, Option<String>), String> {
         Some((c, n)) => Ok((comp_of(c)?, Some(n.trim().to_string()))),
         None => Ok((comp_of(s)?, None)),
     }
+}
+
+/// `{elem: "comp:12", connector: "Discharge"}`: the instance and the connector name.
+fn mate_end(a: &J, k: &str) -> Result<(i64, String), String> {
+    let e = &a[k];
+    let comp = comp_of(e["elem"].as_str().ok_or_else(|| format!("{k}.elem must be a ref such as comp:12"))?)?;
+    let name = e["connector"].as_str().map(str::trim).filter(|s| !s.is_empty());
+    let name = name.ok_or_else(|| format!("{k}.connector must name a connector, e.g. Discharge"))?;
+    Ok((comp, name.to_string()))
+}
+
+/// Plan: instance b moves and turns so its connector meets a's, axes opposed. Kind, system and
+/// size must match; a size mismatch names the types that would fit.
+fn mate_connectors(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
+    let (ea, eb) = (mate_end(a, "a")?, mate_end(a, "b")?);
+    c.ed.model.mate_solve((ea.0, &ea.1), (eb.0, &eb.1)).map_err(|e| e.to_string())?;
+    add_op(c, a, cx, PlanOp::Tool(ToolAct::Mate { a: ea, b: eb }))
 }
 
 pub fn kind_of(s: &str) -> Result<SystemKind, String> {

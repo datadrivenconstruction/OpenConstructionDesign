@@ -417,6 +417,27 @@
   "writes": true
  },
  {
+  "id": "mate_connectors",
+  "base": "mate",
+  "calls": [
+   {
+    "tool": "mate_connectors",
+    "args": {
+     "title": "Join",
+     "a": {
+      "elem": "comp:{basin}",
+      "connector": "Cold"
+     },
+     "b": {
+      "elem": "comp:{washer}",
+      "connector": "Cold"
+     }
+    }
+   }
+  ],
+  "writes": true
+ },
+ {
   "id": "move_elements",
   "base": "walls",
   "calls": [

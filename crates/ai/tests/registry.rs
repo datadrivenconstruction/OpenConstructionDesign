@@ -98,9 +98,10 @@ fn the_schema_matches_its_snapshot() {
     let saved = std::fs::read_to_string(&path)
         .unwrap_or_else(|e| panic!("{SNAPSHOT} is missing ({e}): bless it with DDC_BLESS_SCHEMA=1"))
         .replace("\r\n", "\n");
+    let first = saved.lines().zip(now.lines()).enumerate().find(|(_, (a, b))| a != b);
     assert!(
         saved == now,
-        "{SNAPSHOT} differs from the registry; rerun with DDC_BLESS_SCHEMA=1, review the diff \
+        "first difference {first:?}; {SNAPSHOT} differs from the registry; rerun with DDC_BLESS_SCHEMA=1, review the diff \
          and bump the version of every command whose input or result changed"
     );
 }

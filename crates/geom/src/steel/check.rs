@@ -23,6 +23,20 @@ pub enum Rule {
     SpacingMax,
     PlateThin,
     Clash,
+    /// Fastener too near a timber member end (EN 1995-1-1 a3).
+    TimberEnd,
+    /// Fastener too near a timber member edge (a4).
+    TimberEdge,
+    /// Fasteners too close in a timber member (a1 along, a2 across the grain).
+    TimberSpacing,
+    /// Fastener too near a concrete edge or end.
+    ConcreteEdge,
+    /// Fasteners too close in concrete.
+    ConcreteSpacing,
+    /// The joint needs members cut and the model does not cut them.
+    CutNotMade,
+    /// Plate thin for its fastener (a warning).
+    PlateBolt,
 }
 
 impl Rule {
@@ -35,12 +49,39 @@ impl Rule {
             Rule::SpacingMax => "spacing_max",
             Rule::PlateThin => "plate_thin",
             Rule::Clash => "clash",
+            Rule::TimberEnd => "timber_end",
+            Rule::TimberEdge => "timber_edge",
+            Rule::TimberSpacing => "timber_spacing",
+            Rule::ConcreteEdge => "concrete_edge",
+            Rule::ConcreteSpacing => "concrete_spacing",
+            Rule::CutNotMade => "cut_not_made",
+            Rule::PlateBolt => "plate_bolt",
+        }
+    }
+
+    /// What usually fixes the finding, for the agent to act on.
+    pub fn hint(self) -> &'static str {
+        match self {
+            Rule::BoltSeries => "give a bolt of the series (12, 16, 20, 22, 24, 27, 30, 36 mm)",
+            Rule::Hole => "keep the catalogue hole for the bolt",
+            Rule::Edge => "fewer rows or cols, a smaller bolt, or a larger plate",
+            Rule::Pitch => "fewer rows or cols or a smaller bolt",
+            Rule::SpacingMax => "add a row or a thicker plate",
+            Rule::PlateThin => "a thicker plate (params plate)",
+            Rule::Clash => "fewer rows or cols, a smaller bolt or pin, or side=-1",
+            Rule::TimberEnd => "fewer cols, a smaller pin, or keep more member past the joint",
+            Rule::TimberEdge => "fewer rows or a smaller pin (params pin, rows)",
+            Rule::TimberSpacing => "fewer rows or cols, or a smaller pin (params pin)",
+            Rule::ConcreteEdge => "a smaller dowel (params pin) or a wider member",
+            Rule::ConcreteSpacing => "one dowel instead of two, or a smaller one (params pin)",
+            Rule::CutNotMade => "use a family that needs no cut (beam_bracket, post_cap)",
+            Rule::PlateBolt => "a thicker plate (params plate) or a smaller pin",
         }
     }
 
     /// Errors make the detail wrong; warnings ask for a look.
     pub fn is_error(self) -> bool {
-        !matches!(self, Rule::SpacingMax)
+        !matches!(self, Rule::SpacingMax | Rule::PlateBolt)
     }
 }
 
@@ -55,6 +96,9 @@ pub struct Finding {
 /// All findings; `members` are the joined members the connection was built on.
 pub fn check(c: &Conn, members: &[Member]) -> Vec<Finding> {
     let mut out = vec![];
+    if let Some(text) = c.kind.cut_not_made() {
+        out.push(Finding { rule: Rule::CutNotMade, part: 0, text: text.to_string() });
+    }
     bolt_rules(c, &mut out);
     plate_rules(c, &mut out);
     // members as the detail leaves them: a trimmed end no longer holds what sits past it
@@ -66,6 +110,7 @@ pub fn check(c: &Conn, members: &[Member]) -> Vec<Finding> {
     }
     let bars: Vec<Bar> = bars.into_iter().flatten().collect();
     clashes(c, &bars, &mut out);
+    super::joinery::pin_rules(c, members, &mut out);
     out
 }
 

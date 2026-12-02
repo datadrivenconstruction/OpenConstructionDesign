@@ -470,6 +470,7 @@ fn handler(name: &str) -> Option<Handler> {
         .chain(tools_write::HANDLERS.iter())
         .chain(super::view_tools::HANDLERS.iter())
         .chain(super::mep_tools::HANDLERS.iter())
+        .chain(super::conn_tools::HANDLERS.iter())
         .chain(super::project_tools::HANDLERS.iter())
         .chain(super::gen_tools::HANDLERS.iter())
         .chain(super::norm_tools::HANDLERS.iter())
