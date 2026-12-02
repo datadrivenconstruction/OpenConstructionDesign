@@ -7,7 +7,8 @@
   python tools/ci_shard.py run   <crate> <k>/<n>   run shard k (every unit, failures collected)
   python tools/ci_shard.py check <crate> <n>       assert the n shards cover every target once
 
-`plan`, `build` and `run` take `--tier fast|generator|heavy|all` (default all), see tools/ci_tiers.py.
+`plan`, `build` and `run` take `--tier fast|generator|heavy|all` (default all), see tools/ci_tiers.py,
+and `--features <list>` for a crate that CI tests with extra features.
 
 Targets come from `cargo metadata`, so a new test file is always picked up. The lib of a crate
 listed in LIB_GROUPS is cut by test-name filters; its rest unit skips the same strings, so the
@@ -24,6 +25,8 @@ import sys
 import ci_tiers
 import known_tests
 
+FEATURES = []  # extra cargo features of the run (--features)
+
 # Minutes per target on a 4-core CI runner (debug build); unlisted targets weigh DEFAULT_MIN.
 WEIGHTS = {
     "ddc-gen": {
@@ -37,21 +40,22 @@ WEIGHTS = {
         "h05_defaults": 0.1, "hangar": 0.1, "longspan": 0.1,
     },
     "ddc-app": {
-        # a lib unit carries 3 min for building the lib tests; an entry for a tests/<dir>/main.rs
-        # binary replaces the sum of its members; app_ai_b and lib:ai_tower end in 1800 s timeouts
-        "lib:qa": 14.7, "lib:layout": 12.5, "lib:ai": 15, "lib:ai_eval": 8, "lib:ai_tower": 33, "lib:rest": 9, "lib:tools": 5, "lib:shell": 5,
-        "app_ai_a": 1, "app_ai_b": 30.2, "app_ai_c": 1.5, "app_ai_d": 3, "app_ai_e": 1.5,
-        "app_ai_f": 3.4, "app_ai_g": 6, "app_e2e_a": 0.6, "app_e2e_b": 4.6, "app_e2e_c": 1.6,
-        "command_invariants": 3, "e2e_ai_project": 5, "e2e_goal": 1, "e2e_ai_checkpoints": 0.6,
-        "e2e_ai_invariants": 0.6, "e2e_ai_live": 0.4, "e2e_ai_flow": 0.3, "ai_contract": 0.1, "aifam_eval": 0.1, "big_bodies": 0.1,
-        "ai_limits_commands": 0.1, "big_model": 0.1, "big_model_rows": 0.1, "conn_bench": 0.1,
-        "detail_bench": 0.1, "e2e_ai_erp_brief": 0.2, "e2e_ai_palette": 0.1, "e2e_ai_script": 0.1,
-        "e2e_ai_stepped": 0.1, "e2e_ix_scripts": 0.1, "frame_budget": 0.1, "fuzz_units": 0.1,
-        "idle_repaint": 0.1, "offscreen_3d": 0.2, "perf_gate": 0.1, "plan_hover_cost": 0.1,
-        "qa_app_input": 0.1, "session_teardown": 0.1, "view_only_reads": 0.1,
+        # minutes on a 4-core CI runner from the gate run of 2026-12-02: run time of the unit, a lib
+        # unit adds 3 min for building the lib tests; an entry for a tests/<dir>/main.rs binary
+        # replaces the sum of its members; qa, layout, ai_tower and app_ai_b are heavy-tier units
+        "lib:qa": 14.7, "lib:layout": 12.5, "lib:ai_tower": 33, "app_ai_b": 30.2,
+        "lib:ai": 5.1, "lib:ai_eval": 4.3, "lib:shell": 6.6, "lib:tools": 4.8,
+        "lib:ui1": 5.3, "lib:ui2": 5.0, "lib:rest": 7.7,
+        "app_e2e_b": 0.9, "app_ai_d": 1.2, "app_ai_e": 1.1, "app_ai_g": 1.0, "e2e_ai_flow": 1.0,
+        "app_ai_f": 0.9, "app_ai_c": 0.9, "app_e2e_c": 0.9, "e2e_ai_checkpoints": 0.8,
+        "app_ai_a": 0.7, "e2e_ai_invariants": 0.6, "app_e2e_a": 0.5, "e2e_ai_project": 0.4,
+    },
+    "ddc-io": {
+        "lib:ifc": 4.7, "lib:xlsx": 4.8, "lib:rest": 4.4, "showcase_xlsx": 0.9,
+        "plan_image_bench": 0.6, "qa_io": 0.6, "ifc_patch_golden": 0.5,
     },
 }
-DEFAULT_MIN = {"ddc-gen": 3.0, "ddc-app": 1.5}
+DEFAULT_MIN = {"ddc-gen": 3.0, "ddc-app": 0.3, "ddc-io": 0.15}
 
 # Lib test-name filters (substring match, as libtest does); one unit per group plus a rest unit.
 # A group skips the filters of other groups that are longer forms of its own.
@@ -64,7 +68,10 @@ LIB_GROUPS = {
         "lib:ai_tower": ["ai::eval::tests_h01::"],
         "lib:tools": ["tools::"],
         "lib:shell": ["shell::"],
+        "lib:ui1": ["elem::", "edit3d::", "interact::"],
+        "lib:ui2": ["editor::scoped", "drawing::", "project_ui::", "save::"],
     },
+    "ddc-io": {"lib:ifc": ["ifc::"], "lib:xlsx": ["xlsx::"]},
 }
 
 
@@ -78,7 +85,7 @@ def metadata(crate):
 
 
 def default_features(pkg):
-    feats, on, todo = pkg.get("features", {}), set(), ["default"]
+    feats, on, todo = pkg.get("features", {}), set(), ["default", *FEATURES]
     while todo:
         f = todo.pop()
         if f in on or f not in feats:
@@ -167,7 +174,7 @@ def assign(pkg, n, tier="all"):
 
 
 def commands(crate, shard, build, tier="all"):
-    base = ["cargo", "test", "-p", crate, "--locked", "--no-fail-fast"]
+    base = ["cargo", "test", "-p", crate, "--locked", "--no-fail-fast"] + (["--features", ",".join(FEATURES)] if FEATURES else [])
     cut = ci_tiers.skips(crate, tier)  # a fast run leaves out the tests of the other tiers
     cmds, targets = [], []
     for _, kind, arg in shard:
@@ -190,7 +197,7 @@ def commands(crate, shard, build, tier="all"):
         tgt = ["--tests"] if any(k == "filtered" for _, k, _ in shard) else (["--lib"] if libs else []) + targets
         cmds = [c for c in cmds if c[1] == "build"]
         if tgt:
-            cmds.insert(0, ["cargo", "test", "-p", crate, "--locked", "--no-run"] + tgt)
+            cmds.insert(0, base[:5] + base[6:] + ["--no-run"] + tgt)
     return cmds
 
 
@@ -214,6 +221,10 @@ def main(argv):
         argv = argv[:i] + argv[i + 2:]
         if tier not in ci_tiers.TIERS:
             sys.exit(f"ci_shard: bad tier {tier!r}")
+    if "--features" in argv:
+        i = argv.index("--features")
+        FEATURES.extend(x for x in (argv[i + 1] if i + 1 < len(argv) else "").split(",") if x)
+        argv = argv[:i] + argv[i + 2:]
     if len(argv) != 4 or argv[1] not in ("plan", "build", "run", "check"):
         sys.exit(__doc__)
     mode, crate, spec = argv[1:]
