@@ -102,6 +102,8 @@
  "mep.issue.rule_insulation": "เส้นทาง {run}: ฉนวน {value} mm, ต้องมีอย่างน้อย {limit} mm ({cite}).",
  "mep.issue.rule_slope": "เส้นทาง {run}: ความลาด {value} %, ต้องมีอย่างน้อย {limit} % ({cite}).",
  "mep.issue.rule_speed": "เส้นทาง {run}: ความเร็ว {value} m/s, อนุญาตไม่เกิน {limit} m/s ({cite}).",
+ "mep.issue.rule_wall": "เส้นทาง {run}: แกนท่อถึงผนัง {value} mm, ต้องมีอย่างน้อย {limit} mm ({cite}).",
+ "mep.issue.run_close": "เส้นทาง {run}: เหลือที่ว่างถึงเส้นทาง {other} ข้างกันเพียง {gap} มม. ให้ขยับห่างกัน.",
  "mep.issue.slope_low": "เส้นทาง {run} มีความลาด {pct} % ค่าแนะนำอย่างน้อย {min} %",
  "mep.issue.slope_reverse": "เส้นทาง {run} ลาดผิดทาง ใช้ปลายเปิดที่ต่ำที่สุดของหน้าตัดที่ใหญ่ที่สุดเป็นทางออก"
 }

@@ -102,6 +102,8 @@
  "mep.issue.rule_insulation": "المسار {run}: العزل {value} mm, المطلوب على الأقل {limit} mm ({cite}).",
  "mep.issue.rule_slope": "المسار {run}: الميل {value} %, المطلوب على الأقل {limit} % ({cite}).",
  "mep.issue.rule_speed": "المسار {run}: السرعة {value} m/s, المسموح به كحد أقصى {limit} m/s ({cite}).",
+ "mep.issue.rule_wall": "المسار {run}: من محور الأنبوب إلى الجدار {value} mm, المطلوب على الأقل {limit} mm ({cite}).",
+ "mep.issue.run_close": "المسار {run}: الفراغ إلى المسار المجاور {other} هو {gap} مم فقط؛ أبعدهما.",
  "mep.issue.slope_low": "ميل المسار {run} هو {pct} %، والقيمة الإرشادية {min} % على الأقل.",
  "mep.issue.slope_reverse": "المسار {run} يميل في الاتجاه الخاطئ، وقد اعتُمد أدنى طرف مفتوح لأكبر مقطع مخرجًا."
 }

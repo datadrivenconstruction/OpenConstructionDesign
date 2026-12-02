@@ -102,6 +102,8 @@
  "mep.issue.rule_insulation": "Трасса {run}: жылуулоо {value} mm, кеминде талап кылынат {limit} mm ({cite}).",
  "mep.issue.rule_slope": "Трасса {run}: эңкейиш {value} %, кеминде талап кылынат {limit} % ({cite}).",
  "mep.issue.rule_speed": "Трасса {run}: ылдамдык {value} m/s, эң көп уруксат {limit} m/s ({cite}).",
+ "mep.issue.rule_wall": "Трасса {run}: түтүк огунан дубалга чейин {value} mm, кеминде талап кылынат {limit} mm ({cite}).",
+ "mep.issue.run_close": "Трасса {run}: жанаша {other} трассасына чейин бош орун болгону {gap} мм; алыстатыңыз.",
  "mep.issue.slope_low": "{run} трассасынын эңкейиши {pct} %, колдонмо маани кеминде {min} %.",
  "mep.issue.slope_reverse": "{run} трассасы туура эмес тарапка эңкейет: чыгуу катары эң чоң кесимдин эң төмөнкү ачык учу алынат."
 }

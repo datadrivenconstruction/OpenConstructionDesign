@@ -102,6 +102,8 @@
  "mep.issue.rule_insulation": "배관 {run}: 보온 {value} mm, 최소 요구값 {limit} mm ({cite}).",
  "mep.issue.rule_slope": "배관 {run}: 경사 {value} %, 최소 요구값 {limit} % ({cite}).",
  "mep.issue.rule_speed": "배관 {run}: 유속 {value} m/s, 최대 허용값 {limit} m/s ({cite}).",
+ "mep.issue.rule_wall": "배관 {run}: 관 축에서 벽까지 {value} mm, 최소 요구값 {limit} mm ({cite}).",
+ "mep.issue.run_close": "배관 {run}: 옆 배관 {other}까지 여유가 {gap} mm뿐입니다. 간격을 벌리세요.",
  "mep.issue.slope_low": "배관 {run}의 경사는 {pct} %이며, 기준값은 최소 {min} %입니다.",
  "mep.issue.slope_reverse": "배관 {run}의 경사 방향이 반대입니다. 가장 큰 단면의 가장 낮은 열린 끝을 출구로 삼았습니다."
 }

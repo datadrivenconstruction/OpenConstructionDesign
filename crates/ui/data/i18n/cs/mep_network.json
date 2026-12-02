@@ -102,6 +102,8 @@
  "mep.issue.rule_insulation": "Trasa {run}: izolace {value} mm, požaduje se alespoň {limit} mm ({cite}).",
  "mep.issue.rule_slope": "Trasa {run}: spád {value} %, požaduje se alespoň {limit} % ({cite}).",
  "mep.issue.rule_speed": "Trasa {run}: rychlost {value} m/s, povoleno nejvýše {limit} m/s ({cite}).",
+ "mep.issue.rule_wall": "Trasa {run}: osa trubky od stěny {value} mm, požaduje se alespoň {limit} mm ({cite}).",
+ "mep.issue.run_close": "Trasa {run}: jen {gap} mm volného místa k vedlejší trase {other}; oddalte je.",
  "mep.issue.slope_low": "Trasa {run} má spád {pct} %, orientační hodnota je alespoň {min} %.",
  "mep.issue.slope_reverse": "Trasa {run} má spád opačným směrem; výtokem je nejnižší otevřený konec největšího průřezu."
 }

@@ -102,6 +102,8 @@
  "mep.issue.rule_insulation": "रन {run}: इन्सुलेशन {value} mm, कम से कम आवश्यक {limit} mm ({cite}).",
  "mep.issue.rule_slope": "रन {run}: ढलान {value} %, कम से कम आवश्यक {limit} % ({cite}).",
  "mep.issue.rule_speed": "रन {run}: वेग {value} m/s, अधिकतम अनुमत {limit} m/s ({cite}).",
+ "mep.issue.rule_wall": "रन {run}: पाइप अक्ष से दीवार {value} mm, कम से कम आवश्यक {limit} mm ({cite}).",
+ "mep.issue.run_close": "रन {run}: पास के रन {other} तक केवल {gap} मिमी खाली जगह; इन्हें दूर करें.",
  "mep.issue.slope_low": "रन {run} की ढलान {pct} % है, मार्गदर्शक मान कम से कम {min} % है।",
  "mep.issue.slope_reverse": "रन {run} उल्टी दिशा में ढलान रखता है; निकास के रूप में सबसे बड़े खंड का सबसे निचला खुला सिरा लिया गया।"
 }

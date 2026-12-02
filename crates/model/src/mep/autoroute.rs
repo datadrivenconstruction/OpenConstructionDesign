@@ -301,9 +301,9 @@ fn layer_drop(kind: SystemKind) -> f64 {
     match kind {
         SystemKind::Power => 0.0,
         SystemKind::Sprinkler => 0.1,
-        SystemKind::ColdWater => 0.3,
-        SystemKind::HotWater => 0.2,
-        SystemKind::Heating => 0.4,
+        SystemKind::HotWater => 0.3,
+        SystemKind::Heating => 0.2,
+        SystemKind::ColdWater => 0.4,
         SystemKind::ChilledWater => 0.45,
         SystemKind::Sanitary => 0.0,
         SystemKind::SupplyAir => 0.5,

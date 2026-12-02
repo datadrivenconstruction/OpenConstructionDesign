@@ -102,6 +102,8 @@
  "mep.issue.rule_insulation": "管段 {run}: 保温 {value} mm, 至少要求 {limit} mm ({cite}).",
  "mep.issue.rule_slope": "管段 {run}: 坡度 {value} %, 至少要求 {limit} % ({cite}).",
  "mep.issue.rule_speed": "管段 {run}: 流速 {value} m/s, 最多允许 {limit} m/s ({cite}).",
+ "mep.issue.rule_wall": "管段 {run}: 管轴到墙 {value} mm, 至少要求 {limit} mm ({cite}).",
+ "mep.issue.run_close": "管段 {run}: 与旁边管段 {other} 的空隙仅 {gap} mm,请拉开距离.",
  "mep.issue.slope_low": "管段 {run} 坡度为 {pct} %,参考值至少为 {min} %。",
  "mep.issue.slope_reverse": "管段 {run} 坡向错误:以最大截面最低的开口端作为出口。"
 }
