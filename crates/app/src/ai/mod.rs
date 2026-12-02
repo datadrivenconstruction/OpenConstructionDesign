@@ -16,15 +16,21 @@ pub mod fam_tools;
 pub mod fix;
 pub mod fmt;
 pub mod freeze;
+#[cfg(feature = "generator")]
 pub mod gen_arcs;
+#[cfg(feature = "generator")]
 pub mod gen_import;
+#[cfg(feature = "generator")]
 pub mod gen_map;
+#[cfg(feature = "generator")]
 pub mod gen_rules;
+#[cfg(feature = "generator")]
 pub mod gen_tools;
 pub mod headless;
 pub mod conflict;
 pub mod replan;
 pub mod create_more;
+#[cfg(feature = "generator")]
 pub mod station_tool;
 pub mod critic_hook;
 mod geo_args;
@@ -51,6 +57,7 @@ pub mod mep_tools;
 pub mod opt_merge;
 pub mod option_exec;
 pub mod option_freeze;
+#[cfg(feature = "generator")]
 pub mod options_gen;
 pub mod options_keep;
 pub mod plan;
@@ -60,11 +67,16 @@ pub mod pose;
 pub mod snapshot;
 pub mod storey_lock;
 pub mod preview;
+#[cfg(feature = "generator")]
 pub mod project_plan;
+#[cfg(feature = "generator")]
 pub mod shell_plan;
+#[cfg(feature = "generator")]
 pub mod project_tools;
 pub mod pin_toast;
+#[cfg(feature = "generator")]
 pub mod plant_plan;
+#[cfg(feature = "generator")]
 pub mod plant_tools;
 pub mod norm_tools;
 pub mod qrel;

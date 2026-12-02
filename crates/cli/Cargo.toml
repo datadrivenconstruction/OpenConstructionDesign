@@ -21,7 +21,7 @@ dxf-export = ["ddc-io/dxf-write"]
 # ERP link commands (`ddc gen`, `ddc publish`); pulls in the editor crate, off by default
 link = ["dep:ddc-app", "ddc-app/link"]
 # `ddc ai`: the editor's assistant without the window; pulls in the editor crate
-ai = ["dep:ddc-app"]
+ai = ["dep:ddc-app", "ddc-app/generator"]
 
 [dependencies]
 web-time.workspace = true

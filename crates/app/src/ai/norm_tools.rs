@@ -9,6 +9,7 @@ use super::session::{Core, Done, Handler};
 use super::tools_read::scope_of;
 use ddc_ai::CallCx;
 use ddc_model::checks::norm_kinds::{run_pack, PackCtx};
+#[cfg(feature = "generator")]
 use ddc_gen::project::presets::{self, Preset};
 use ddc_model::checks::norm_pack::{NormPack, PackCheck, PackSet, Programme, Variant};
 use ddc_model::checks::Severity;
@@ -40,10 +41,12 @@ fn pack_of(c: &Core, a: &J) -> Result<(PackSet, NormPack), String> {
 /// The generator rules a pack sets, as the spec's `norms`: `{rule: {value, cite}}`. The cite
 /// names pack, document and clause, and says `unverified` for a number not checked against
 /// its source; a number outside the rule's range is left to the layers below.
+#[cfg(feature = "generator")]
 pub fn rule_norms(p: &NormPack) -> J {
     ddc_gen::project::rules::norms_from(|k| p.dim_cite(k))
 }
 
+#[cfg(feature = "generator")]
 /// The spec with the norms of the chosen pack: `pack` when given, else the project's stored
 /// choice; a spec that already carries `norms`, or a project without a choice, stays as is.
 pub fn with_pack_norms(c: &Core, pack: Option<&str>, mut spec: J) -> Result<J, String> {
@@ -239,16 +242,29 @@ fn norms_check(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
 /// A pack programme by typology, or by the name or alias of a built-in preset, which is built
 /// as its base typology and so answers with that typology's norm. The error names what the
 /// pack offers, so the caller picks instead of guessing.
-fn programme_of<'a>(p: &'a NormPack, typ: &str) -> Result<(&'a Programme, Option<&'static Preset>), String> {
+/// A built-in generator preset; none without feature `generator`.
+#[cfg(feature = "generator")]
+type PresetRef = &'static Preset;
+#[cfg(not(feature = "generator"))]
+type PresetRef = std::convert::Infallible;
+
+fn programme_of<'a>(p: &'a NormPack, typ: &str) -> Result<(&'a Programme, Option<PresetRef>), String> {
     if let Some(g) = p.programme(typ) {
         return Ok((g, None));
     }
+    #[cfg(feature = "generator")]
     let preset = presets::find(typ);
+    #[cfg(not(feature = "generator"))]
+    let preset: Option<PresetRef> = None;
+    #[cfg(feature = "generator")]
     if let Some(g) = preset.and_then(|t| p.programme(t.base.name())) {
         return Ok((g, preset));
     }
     let have: Vec<&str> = p.programmes.iter().map(|g| g.typology.as_str()).collect();
+    #[cfg(feature = "generator")]
     let built = preset.map(|t| format!(" (preset {} is built as {})", t.name, t.base.name())).unwrap_or_default();
+    #[cfg(not(feature = "generator"))]
+    let built = String::new();
     Err(format!("pack {} has no programme for {typ:?}{built}; it has: {}", p.id, have.join(", ")))
 }
 
@@ -260,6 +276,9 @@ fn norms_programme(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String
     let mut o = Out::new(c.max_chars);
     head(&mut o, &p);
     o.put("typology", &json!(prog.typology));
+    #[cfg(not(feature = "generator"))]
+    let _ = preset;
+    #[cfg(feature = "generator")]
     if let Some(t) = preset {
         o.put(
             "preset",
@@ -285,7 +304,7 @@ fn norms_programme(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String
     Ok(o.finish().into())
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "generator"))]
 mod tests {
     use super::*;
     use ddc_gen::project::{nav, parse_spec, rules::Layer};
