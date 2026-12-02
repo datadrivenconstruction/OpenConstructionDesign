@@ -441,6 +441,12 @@ fn assemble(
         return Err(PubError { kind: "qa", msg, details: Some(json!(stop)) });
     }
     step("qa", t, steps, progress);
+    let n = |e: ddc_model::Error| internal(e.to_string());
+    let wanted = ed.model.intents().map_err(n)?.len() + ed.model.facts().map_err(n)?.len();
+    if wanted > 0 {
+        // the contract has no role for `scope.json` yet
+        notes.push(json!({"step": "scope", "what": format!("intent not sent: {wanted} entries stay in the model, the ERP does not announce scope/1")}));
+    }
     let (items, rows) = parts(ed, steps, notes, progress)?;
     let t = Instant::now();
     let mut parquet = vec![];
