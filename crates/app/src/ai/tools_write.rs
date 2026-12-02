@@ -953,6 +953,12 @@ fn detailing(c: &Core, level: i64, kind: ddc_geom::steel::ConnKind, refs: &[ElRe
 fn delete_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let target = target_of(c, &a["target"])?;
     let asked: Vec<ddc_model::ElKey> = c.resolve_target(&target).map(|k| k.iter().map(Key::el).collect()).unwrap_or_default();
+    let deleted = |v: &super::plan::PlanView| -> Vec<(ddc_model::ElKey, String)> {
+        let gone = v.diff.iter().filter(|e| e.kind == ddc_model::RowKind::Deleted);
+        gone.map(|e| (e.key.clone(), e.label.clone())).collect()
+    };
+    // what other items already delete is not this item's
+    let earlier = if c.plan.items.is_empty() { vec![] } else { c.build_view(false).map(|v| deleted(&v)).unwrap_or_default() };
     let added = c.add_item(title_of(a), why_of(a), PlanOp::Delete { target }, cx.actor)?;
     let done = reply(c, &added_of(added, vec![]));
     // a wall takes its doors, windows and hung components along: name them before the Apply
@@ -963,11 +969,11 @@ fn delete_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
     let Ok(view) = c.build_view(false) else {
         return Ok(done);
     };
-    let also: Vec<String> = view
-        .diff
+    // an element taken along belongs to no item of the plan
+    let also: Vec<String> = deleted(&view)
         .iter()
-        .filter(|e| e.kind == ddc_model::RowKind::Deleted && e.item == Some(added.0) && !asked.contains(&e.key))
-        .map(|e| format!("{} ({}:{})", fmt::text(&e.label), e.key.0, e.key.1))
+        .filter(|(k, _)| !asked.contains(k) && !earlier.iter().any(|e| e.0 == *k))
+        .map(|(k, label)| format!("{} ({}:{})", fmt::text(label), k.0, k.1))
         .collect();
     let mut o = Out::new(c.max_chars);
     o.put("item", &json!(added.0));
