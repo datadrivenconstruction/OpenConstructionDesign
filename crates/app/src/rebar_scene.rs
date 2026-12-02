@@ -487,7 +487,7 @@ mod tests {
         assert!(!REBAR_TABLES.contains(&"door") && !AN_TABLES.contains(&"rebar_set"));
         let r = RebarProvider::default();
         assert_eq!(r.tables(), REBAR_TABLES);
-        assert_eq!(AnalyticalProvider::default().tables(), AN_TABLES);
+        assert_eq!(AnalyticalProvider.tables(), AN_TABLES);
     }
 
     #[test]
