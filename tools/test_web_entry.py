@@ -91,14 +91,11 @@ class WebEntry(unittest.TestCase):
         reply = self.runs["edit"]["reply"]
         self.assertEqual(reply["bridge"], "ddc-web-bridge/1")
         self.assertIn("brief version 4", reply["text"])
-        # a confirmed brief is drafted the desktop assistant's way: a tool call, then preview and Apply
-        self.assertEqual(reply["finish"], "tool_calls")
-        self.assertEqual([c["name"] for c in reply["tool_calls"]], ["generate_project"])
-        self.assertEqual(self.calls("edit", "brief_tool_call"), [[None]], "built by the editor from the ERP brief")
-        after = self.runs["edit"]["after"]
-        self.assertEqual((after["finish"], after["tool_calls"]), ("stop", []))
-        self.assertIn("Apply", after["text"])
-        self.assertEqual(self.runs["edit"]["asks"], 1, "the tool result does not ask the ERP again")
+        # a confirmed brief is drafted by the editor's own generator: the assistant runs no tool for it
+        self.assertEqual((reply["finish"], reply["tool_calls"]), ("stop", []))
+        self.assertIn("Drafting it for review", reply["text"])
+        self.assertEqual(self.calls("edit", "draft_brief"), [["ddc-brief/1"]], "built by the editor from the ERP brief")
+        self.assertEqual(self.runs["edit"]["asks"], 1, "the ERP is asked once")
 
     def test_refused_shows_the_note_and_ignores_open(self):
         r = self.runs["refused"]

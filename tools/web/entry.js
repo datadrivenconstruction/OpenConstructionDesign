@@ -19,7 +19,6 @@ const NARROW_PX = 900;
 // the editor's AI panel speaks this wire to its provider; the ERP answers it with brief_from_text
 const AI_WIRE = "ddc-web-bridge/1";
 // save errors that another try does not cure
-const CALL_PREFIX = "erp-brief-";
 const FINAL = new Set(["no_permission", "too_large", "rejected", "integrity", "version"]);
 
 const NOTE_CSS = "position:absolute;inset:auto 16px 16px 16px;padding:12px;background:#fff;color:#222;border:1px solid #c33;font:14px sans-serif";
@@ -66,22 +65,16 @@ function lastUserText(req) {
   return "";
 }
 
-/** The tool result the AI panel sends back after the drafting call this page made, if it is one. */
-function draftResult(req) {
-  const last = (req.messages || []).at(-1);
-  return (last?.parts || []).find((p) => p.type === "tool_result" && String(p.id).startsWith(CALL_PREFIX));
-}
-
-/** ai_result -> the AI panel's provider reply. A confirmed brief comes back as the tool call that
- * drafts it (the desktop assistant's path: plan item, preview, Apply); `call` is that call or an error. */
-function aiReply(m, call, tools) {
+/** ai_result -> the AI panel's provider reply. A confirmed brief is drafted by the editor's own
+ * generator (preview, then Apply); `call` names the started command or holds an error. */
+function aiReply(m, call) {
   const n = (m.confirmed || []).length;
   switch (m.status) {
     case "confirmed": {
       const said = `The ERP saved ${n} confirmed brief value(s) as brief version ${m.brief_version ?? "?"}.`;
-      if (call?.name && tools.has(call.name)) {
-        const id = `${CALL_PREFIX}${m.brief_version ?? 0}-${Date.now()}`;
-        return { bridge: AI_WIRE, text: `${said} Drafting it for review.`, tool_calls: [{ id, name: call.name, args: call.args }], finish: "tool_calls" };
+      // the editor's own generator drafts it; the assistant runs no tool for it
+      if (call?.name) {
+        return { bridge: AI_WIRE, text: `${said} Drafting it for review.`, tool_calls: [], finish: "stop" };
       }
       const why = call?.error ? ` It was not drafted: ${call.error}` : "";
       return { bridge: AI_WIRE, text: said + why, tool_calls: [], finish: "stop" };
@@ -352,11 +345,6 @@ export async function mount(element, host) {
   ed.set_ai_host(async (reqText) => {
     const req = JSON.parse(reqText);
     if (req.op === "models") return JSON.stringify({ bridge: AI_WIRE, models: ["erp"] });
-    const done = draftResult(req);
-    if (done) {
-      const text = done.is_error ? `The brief was not drafted: ${String(done.content).slice(0, 500)}` : "Drafted from the ERP brief: check the preview, then press Apply.";
-      return JSON.stringify({ bridge: AI_WIRE, text, tool_calls: [], finish: "stop" });
-    }
     if (!st.open?.ai?.available) return JSON.stringify(aiReply({ status: "unavailable" }));
     const text = lastUserText(req);
     if (!text) return JSON.stringify({ bridge: AI_WIRE, error: { kind: "blocked", message: "Describe the building in words: the ERP turns the text into brief values." } });
@@ -364,12 +352,12 @@ export async function mount(element, host) {
     let call = null;
     if (r.status === "confirmed" && r.brief && !st.gone) {
       try {
-        call = JSON.parse(ed.brief_tool_call(JSON.stringify(r.brief)));
+        call = { name: ed.draft_brief(JSON.stringify(r.brief)) };
       } catch (e) {
         call = { error: String(e).slice(0, 300) };
       }
     }
-    return JSON.stringify(aiReply(r, call, new Set((req.tools || []).map((t) => t.name))));
+    return JSON.stringify(aiReply(r, call));
   });
   const onResize = () => st.open && !st.loading && applyMode();
   window.addEventListener("resize", onResize);

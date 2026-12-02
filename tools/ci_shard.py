@@ -38,8 +38,8 @@ WEIGHTS = {
     },
     "ddc-app": {
         # a lib unit carries 3 min for building the lib tests; an entry for a tests/<dir>/main.rs
-        # binary replaces the sum of its members; app_ai_b and lib:ai_tower end in 1800 s timeouts
-        "lib:qa": 14.7, "lib:layout": 12.5, "lib:ai": 15, "lib:ai_eval": 8, "lib:ai_tower": 33, "lib:rest": 9, "lib:tools": 5, "lib:shell": 5,
+        # binary replaces the sum of its members; app_ai_b ends in 1800 s timeouts
+        "lib:qa": 14.7, "lib:layout": 12.5, "lib:ai": 15, "lib:ai_eval": 8, "lib:rest": 9, "lib:tools": 5, "lib:shell": 5,
         "app_ai_a": 1, "app_ai_b": 30.2, "app_ai_c": 1.5, "app_ai_d": 3, "app_ai_e": 1.5,
         "app_ai_f": 3.4, "app_ai_g": 6, "app_e2e_a": 0.6, "app_e2e_b": 4.6, "app_e2e_c": 1.6,
         "command_invariants": 3, "e2e_ai_project": 5, "e2e_goal": 1, "e2e_ai_checkpoints": 0.6,
@@ -61,7 +61,6 @@ LIB_GROUPS = {
         "lib:layout": ["layout_contract::", "layout_fold::", "layout_looks_tests::"],
         "lib:ai": ["ai::"],
         "lib:ai_eval": ["ai::eval::"],
-        "lib:ai_tower": ["ai::eval::tests_h01::"],
         "lib:tools": ["tools::"],
         "lib:shell": ["shell::"],
     },

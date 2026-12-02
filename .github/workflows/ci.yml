@@ -203,6 +203,37 @@ jobs:
           python tools/test_bundle_manifest.py
           python tools/test_web_entry.py
 
+  no-generator:
+    name: assistant and io without the generator (required)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: toolchain
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
+          rustup default "$RUST_TOOLCHAIN"
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: no-generator
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      # ddc-gen is the offline generator: the assistant builds through editor tools only
+      - name: no ddc-gen in the dependency trees
+        run: |
+          for c in ddc-ai ddc-io; do
+            if cargo tree --locked -p "$c" -e normal,dev --prefix none | grep -q '^ddc-gen '; then
+              echo "$c depends on ddc-gen"; exit 1
+            fi
+          done
+      - name: check
+        run: cargo check --locked -p ddc-ai -p ddc-io --all-targets
+      # the generator's own AI tools still pass with the feature on (the menu build)
+      - name: ddc-ai with the generator
+        run: cargo test --locked -q -p ddc-ai --features generator
+      # ddc-io's plan reader on generated floors
+      - name: plan-from-image bench
+        run: cargo test --locked -q -p ddc-gen --test plan_image_bench
+
   fmt:
     name: fmt (advisory)
     runs-on: ubuntu-latest
@@ -284,12 +315,12 @@ jobs:
   gate-ok:
     name: gate ok
     if: always()
-    needs: [plan, names, test, clippy, supply, wasm]
+    needs: [plan, names, test, clippy, supply, wasm, no-generator]
     runs-on: ubuntu-latest
     steps:
       - shell: bash
         run: |
-          for r in "${{ needs.plan.result }}" "${{ needs.names.result }}" "${{ needs.test.result }}"                    "${{ needs.clippy.result }}" "${{ needs.supply.result }}" "${{ needs.wasm.result }}"; do
+          for r in "${{ needs.plan.result }}" "${{ needs.names.result }}" "${{ needs.test.result }}"                    "${{ needs.clippy.result }}" "${{ needs.supply.result }}" "${{ needs.wasm.result }}" "${{ needs.no-generator.result }}"; do
             [ "$r" = success ] || { echo "gate: $r"; exit 1; }
           done
 

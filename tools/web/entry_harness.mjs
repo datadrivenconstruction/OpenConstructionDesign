@@ -19,7 +19,7 @@ export class WebEditor {
   set_parent_model(id, b) { this.#c("set_parent_model", id, b.length); }
   set_parent_rows(id, b) { this.#c("set_parent_rows", id, b.length); }
   clear_parent() { this.#c("clear_parent"); }
-  brief_tool_call(j) { this.#c("brief_tool_call", JSON.parse(j).name); return JSON.stringify({ name: "generate_project", args: { spec: { typology: "apartment_section" }, why: "w" } }); }
+  draft_brief(j) { this.#c("draft_brief", JSON.parse(j).schema); return "generate_project"; }
   save_package(pid, name, draft, depth) { this.#c("save_package", pid, draft ?? null); if (this.noPackage) throw new Error("qa: 1 check finding"); return new Uint8Array(100).fill(7); }
   set_locale(l) { this.#c("set_locale", l); }
   set_theme(t) { this.#c("set_theme", t); }
@@ -144,10 +144,6 @@ out.push(await run(mount, "edit", 1400, async ({ h, ed, posted, last }) => {
   const ask = last("ai_request");
   h.post({ bridge: 1, type: "ai_result", request_id: ask?.request_id, status: "confirmed", brief_version: 4, brief: { schema: "ddc-brief/1" }, confirmed: ["/massing/floors_above"] });
   const reply = JSON.parse(await pending);
-  const call = reply.tool_calls?.[0];
-  const after = JSON.parse(await ed.ai(JSON.stringify({ bridge: "ddc-web-bridge/1", op: "chat", tools, messages: [...user,
-    { role: "assistant", parts: [{ type: "tool_call", id: call?.id, name: call?.name, args: call?.args }] },
-    { role: "tool", parts: [{ type: "tool_result", id: call?.id, content: "{\"item\": 1}", is_error: false }] }] })));
   const asks = posted.filter((m) => m.type === "ai_request").length;
   window.innerWidth = 800;
   for (const f of listeners) f();
@@ -155,7 +151,7 @@ out.push(await run(mount, "edit", 1400, async ({ h, ed, posted, last }) => {
   await sleep(5);
   const afterNarrow = posted.length;
   h.unmount();
-  return { loaded, dirtyAt, digest, reply, after, asks, afterNarrow };
+  return { loaded, dirtyAt, digest, reply, asks, afterNarrow };
 }));
 
 out.push(await run(mount, "edit_no_rows", 1400, async ({ h, ed, posted }) => {
