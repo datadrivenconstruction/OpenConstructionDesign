@@ -469,10 +469,10 @@ pub fn generate(brief: &Value, out: &Path) -> Result<Report, GenError> {
     Ok(report)
 }
 
-/// The assistant tool call that drafts `brief` as a plan item for the person's review (preview,
-/// then Apply), as the desktop assistant does: `generate_project` on a model without a generated
+/// The generator command that drafts `brief` as a plan item for the person's review (preview,
+/// then Apply): `generate_project` on a model without a generated
 /// project, else `revise_project` of the newest stored one. Unconfirmed fields are named in `why`.
-pub fn brief_tool_call(m: &ddc_model::Model, brief: &Value) -> Result<Value, GenError> {
+pub fn brief_command(m: &ddc_model::Model, brief: &Value) -> Result<Value, GenError> {
     ddc_io::contract::validate(ddc_io::contract::Doc::Brief, brief).map_err(GenError::Schema)?;
     let mapped = map_brief(brief)?;
     let open = unconfirmed(brief, &mapped.mapped);

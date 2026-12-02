@@ -303,11 +303,16 @@ impl WebEditor {
         Ok(n as u32)
     }
 
-    /// The assistant tool call `{name, args}` that drafts a brief confirmed in the ERP as a plan
-    /// item (preview, then Apply), JSON; the page hands it to the AI panel as its model's answer.
-    pub fn brief_tool_call(&self, brief_json: &str) -> Result<String, JsValue> {
+    /// Drafts a brief confirmed in the ERP with the offline generator (preview, then Apply); the
+    /// assistant takes no part. Returns the command that was started.
+    pub fn draft_brief(&self, brief_json: &str) -> Result<String, JsValue> {
         let brief: serde_json::Value = serde_json::from_str(brief_json).map_err(err)?;
-        self.with(|a| crate::link::gen::brief_tool_call(&a.ed.model, &brief).map(|c| c.to_string()))?.map_err(err)
+        self.with(|a| {
+            let call = crate::link::gen::brief_command(&a.ed.model, &brief).map_err(|e| e.to_string())?;
+            crate::ai::ui::draft_generated(a, "erp-brief", &call)?;
+            Ok::<_, String>(call["name"].as_str().unwrap_or_default().to_string())
+        })?
+        .map_err(err)
     }
 
     /// UI language by locale code (`de`, `ru-RU`; unknown gives English). A language other than
