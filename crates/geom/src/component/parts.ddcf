@@ -1,0 +1,120 @@
+family BoltSet
+# Widths: ISO 4014 (head), ISO 4032 (nut), ISO 7089 (washers). Clamped plates lie between z = 0 and Grip.
+category generic
+param D length type 16mm
+param S length type 24mm      # across flats
+param K length type 10mm      # head height
+param M length type 14.8mm    # nut height
+param W length type 30mm      # washer diameter
+param Hole length type 17mm   # washer hole
+param H length type 3mm       # washer thickness
+param Grip length type 30mm
+param Tail length type 5mm    # shank past the nut, preset
+param Steel material type "Steel"
+type "M8" D=8mm, S=13mm, K=5.3mm, M=6.8mm, W=16mm, Hole=8.4mm, H=1.6mm
+type "M10" D=10mm, S=16mm, K=6.4mm, M=8.4mm, W=20mm, Hole=10.5mm, H=2mm
+type "M12" D=12mm, S=18mm, K=7.5mm, M=10.8mm, W=24mm, Hole=13mm, H=2.5mm
+type "M16" D=16mm, S=24mm, K=10mm, M=14.8mm, W=30mm, Hole=17mm, H=3mm
+type "M20" D=20mm, S=30mm, K=12.5mm, M=18mm, W=37mm, Hole=21mm, H=3mm
+type "M24" D=24mm, S=36mm, K=15mm, M=21.5mm, W=44mm, Hole=25mm, H=4mm
+type "M30" D=30mm, S=46mm, K=18.7mm, M=25.6mm, W=56mm, Hole=31mm, H=4mm
+extrude Shank circle(0, 0, D / 2) z(-H - M - Tail, Grip + H) mat(Steel)
+extrude Head poly(S / 2, -S * 0.288675, S / 2, S * 0.288675, 0, S * 0.57735, -S / 2, S * 0.288675, -S / 2, -S * 0.288675, 0, -S * 0.57735) z(Grip + H, Grip + H + K) mat(Steel)
+extrude Nut poly(S / 2, -S * 0.288675, S / 2, S * 0.288675, 0, S * 0.57735, -S / 2, S * 0.288675, -S / 2, -S * 0.288675, 0, -S * 0.57735) z(-H - M, -H) mat(Steel)
+extrude NutBore circle(0, 0, D / 2) z(-H - M, -H) void
+revolve TopWasher poly(Hole / 2, Grip, W / 2, Grip, W / 2, Grip + H, Hole / 2, Grip + H) axis(0, 0) mat(Steel)
+revolve NutWasher poly(Hole / 2, -H, W / 2, -H, W / 2, 0, Hole / 2, 0) axis(0, 0) mat(Steel)
+---
+family ThreadedRod
+# Nominal diameters: ISO 261. The thread is drawn as a plain cylinder; length is a preset.
+category generic
+param D length type 12mm
+param L length type 300mm
+param Steel material type "Steel"
+type "M8" D=8mm
+type "M10" D=10mm
+type "M12" D=12mm
+type "M16" D=16mm
+type "M20" D=20mm
+type "M24" D=24mm
+type "M30" D=30mm
+extrude Rod circle(0, 0, D / 2) z(0, L) mat(Steel)
+---
+family PipeElbow
+# 90 degree long radius elbow: R from ASME B16.9, D and T (standard wall) from ASME B36.10M.
+category generic
+param D length type 60.3mm
+param T length type 3.91mm
+param R length type 76mm      # centre to face
+param Steel material type "Steel"
+type "DN25" D=33.4mm, T=3.38mm, R=38mm
+type "DN50" D=60.3mm, T=3.91mm, R=76mm
+type "DN80" D=88.9mm, T=5.49mm, R=114mm
+type "DN100" D=114.3mm, T=6.02mm, R=152mm
+type "DN150" D=168.3mm, T=7.11mm, R=229mm
+revolve Body circle(R, 0, D / 2) axis(0, 0) angle(90deg) mat(Steel)
+revolve Bore circle(R, 0, D / 2 - T) axis(0, 0) angle(90deg) void
+---
+family PipeTee
+# Straight tee: C from ASME B16.9, D from ASME B36.10M. Solid; the branch overlaps the run, so the volume reads high.
+category generic
+param D length type 60.3mm
+param C length type 64mm      # centre to face
+param Steel material type "Steel"
+type "DN25" D=33.4mm, C=38mm
+type "DN50" D=60.3mm, C=64mm
+type "DN80" D=88.9mm, C=86mm
+type "DN100" D=114.3mm, C=105mm
+type "DN150" D=168.3mm, C=143mm
+extrude Run circle(0, 0, D / 2) dir(x) z(-C, C) mat(Steel)
+extrude Branch circle(0, 0, D / 2) dir(y) z(0, C) mat(Steel)
+---
+family FlushPlate
+# preset sizes
+category generic
+param W length type 246mm
+param H length type 164mm
+param T length type 12mm
+param Finish material type "Steel"
+extrude Plate rrect(-W / 2, -H / 2, W / 2, H / 2, 12mm) dir(y) z(-T, 0) round(3mm, 0) mat(Finish)
+extrude Big ellipse(-W * 0.14, 0, H * 0.3, H * 0.3) dir(y) z(-T - 4mm, -T) mat(Finish)
+extrude Small ellipse(W * 0.24, 0, H * 0.18, H * 0.18) dir(y) z(-T - 4mm, -T) mat(Finish)
+---
+family AngleValve
+# preset sizes
+category generic
+param D length type 22mm
+param L length type 55mm
+param Finish material type "Steel"
+extrude Rose ellipse(0, 0, 27mm, 27mm) dir(y) z(-6mm, 0) round(2mm, 0) mat(Finish)
+extrude Inlet circle(0, 0, D / 2) dir(y) z(-L, -6mm) mat(Finish)
+extrude Outlet circle(0, -L, D / 2) z(0, L * 0.7) mat(Finish)
+extrude Handle superellipse(0, 0, D * 0.8, D * 0.45, 3) dir(y) z(-L - 30mm, -L - D / 2) round(1mm) mat(Finish)
+---
+family Hinge
+# preset sizes
+category generic
+param H length type 80mm
+param W length type 35mm
+param T length type 3mm
+param Steel material type "Steel"
+extrude LeafA rrect(6mm, 0, W, H, 4mm) dir(y) z(-T, 0) mat(Steel)
+extrude LeafB rrect(-W, 0, -6mm, H, 4mm) dir(y) z(-T, 0) mat(Steel)
+extrude Pin ellipse(0, -T / 2, 6mm, 6mm) z(0, H) round(1mm) mat(Steel)
+---
+family FloorFoot
+# preset sizes
+category generic
+param H length type 40mm
+param D length type 50mm
+param Steel material type "Steel"
+extrude Pad ellipse(0, 0, D / 2, D / 2) z(0, 10mm) round(2mm) mat(Steel)
+extrude Stem circle(0, 0, 5mm) z(10mm, H) mat(Steel)
+---
+family WeldFillet
+# preset sizes; the corner runs along x at y = 0, z = 0
+category generic
+param A length type 6mm       # leg
+param L length type 100mm
+param Steel material type "Steel"
+extrude Bead poly(0, 0, A, 0, 0, A) dir(x) z(0, L) mat(Steel)

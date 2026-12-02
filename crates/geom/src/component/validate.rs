@@ -147,7 +147,7 @@ fn finding(
     }
 }
 
-const SOLID_HEADS: [&str; 6] = ["extrude", "revolve", "sweep", "blend", "mesh", "feature"];
+const SOLID_HEADS: [&str; 7] = ["extrude", "revolve", "sweep", "blend", "loft", "mesh", "feature"];
 
 fn is_unknown(msg: &str) -> bool {
     ["unknown name", "unknown or solved name", "unknown plane", "unknown parameter"]

@@ -1000,8 +1000,47 @@ fn add_param(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     Ok(reply(c, &added_of(added, vec![])))
 }
 
+/// Library look for a material name the resolver does not know; `None`: ask the person.
+fn look_for(name: &str) -> Option<&'static str> {
+    let n = name.to_lowercase();
+    [
+        ("steel", &["chrom", "steel", "inox", "nickel"][..]),
+        ("ceramic", &["ceram", "porcel", "faience", "enamel"]),
+        ("glass", &["glass", "mirror", "crystal"]),
+        ("timber", &["wood", "oak", "walnut", "ash", "maple", "veneer"]),
+        ("plastic", &["plast", "polym", "nylon", "abs", "melamine"]),
+    ]
+    .into_iter()
+    .find(|(_, stems)| n.split(|c: char| !c.is_alphabetic()).any(|w| stems.iter().any(|s| w.starts_with(s))))
+    .map(|x| x.0)
+}
+
+/// A family without types gets one, so it can be placed.
+fn with_type(def: String) -> String {
+    use ddc_geom::component::Family;
+    if !Family::parse(&def).is_ok_and(|f| f.types.is_empty()) {
+        return def;
+    }
+    match ddc_ai::family_repair::apply_patch(&def, &json!(["type \"Default\""])) {
+        Ok(t) if Family::parse(&t).is_ok() => t,
+        _ => def,
+    }
+}
+
 fn load_family(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
-    let def = a["def"].as_str().ok_or("def must be text")?.to_string();
+    let def = match (a["def"].as_str(), a["draft"].as_str()) {
+        (Some(d), _) => d.to_string(),
+        (None, Some(id)) => c
+            .fam_repair
+            .state(cx.actor, web_time::Instant::now())
+            .drafted(id)
+            .map(str::to_string)
+            .ok_or_else(|| {
+                CmdError::wire(ErrorCode::NotFound, format!("no checked draft {}: send def", fmt::text(id)))
+            })?,
+        (None, None) => return Err("load_family needs def or draft".into()),
+    };
+    let def = with_type(ddc_geom::component::parts::embed(&def));
     if !a["place"].is_null() {
         return place_family(c, a, &def, cx);
     }
@@ -1032,6 +1071,13 @@ fn place_family(c: &mut Core, a: &J, def: &str, cx: &CallCx<'_>) -> Result<Done,
         .draft(&args, &|n| super::fam_tools::project_def(&c.ed.model, n));
     c.fam_repair = book;
     let d = d?;
+    if ddc_geom::component::Family::parse(&d.text).is_ok_and(|f| f.hosting == ddc_geom::component::Hosting::Wall) {
+        return Err(CmdError::wire(
+            ErrorCode::InvalidArgs,
+            "a host wall family cannot use place: call load_family without place to save it, then place it \
+             with create_elements cat comp and host \"wall:<id>\"",
+        ));
+    }
     let grey = super::fam_tools::grey_parts(&c.ed.model, &d.text)?;
     if !grey.is_empty() {
         let named: Vec<String> = grey
@@ -1041,12 +1087,32 @@ fn place_family(c: &mut Core, a: &J, def: &str, cx: &CallCx<'_>) -> Result<Done,
                 m => format!("{} (material {} has no look)", fmt::text(part), fmt::text(m)),
             })
             .collect();
+        let mut mats: Vec<&str> = grey.iter().map(|g| g.1.trim()).filter(|m| !m.is_empty()).collect();
+        mats.sort_unstable();
+        mats.dedup();
+        let calls: Vec<String> = mats
+            .iter()
+            .map(|m| {
+                match look_for(m) {
+                    Some(k) => {
+                        let a = json!({ "title": "Material look", "why": "family", "name": m, "look": k });
+                        format!("set_material {a}")
+                    }
+                    None => format!("ask the person which look {} has", fmt::text(m)),
+                }
+            })
+            .collect();
+        let looks = match calls.is_empty() {
+            true => String::new(),
+            false => format!("; or first: {}", calls.join("; ")),
+        };
         return Err(CmdError::wire(
             ErrorCode::InvalidArgs,
             format!(
                 "bodies without a material look: {}; give each mat(...) a material with a look, \
-                 such as oak, steel, glass or concrete (list_materials shows them)",
-                named.join(", ")
+                 such as oak, steel, glass or concrete (list_materials shows them){}",
+                named.join(", "),
+                looks
             ),
         ));
     }

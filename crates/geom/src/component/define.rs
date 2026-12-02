@@ -79,6 +79,8 @@ pub struct FormDef {
     pub void: bool,
     /// Material parameter name.
     pub material: Option<String>,
+    /// Repeat clauses as in the text: `grid(2, 4, 100mm, 80mm)`, `array(..)`, `polar(..)`.
+    pub pattern: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -431,6 +433,10 @@ impl FormDef {
         }
         if let Some(m) = &self.material {
             s.push_str(&format!(" mat({m})"));
+        }
+        if let Some(p) = &self.pattern {
+            s.push(' ');
+            s.push_str(p.trim());
         }
         s
     }

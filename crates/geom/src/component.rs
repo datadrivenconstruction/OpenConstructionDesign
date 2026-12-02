@@ -1,34 +1,31 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! Parametric components ("families") v0: named parameters (type/instance, formulas
-//! with units, dependency ordering, cycles are errors), reference planes, bodies built from primitives
-//! (extrude, revolve, sweep along a path, loft, cut), visibility by detail level and view,
-//! a 2D plan symbol. The definition is text (one instruction per line, `#` starts a comment):
+//! Parametric families, one statement per line:
 //!
 //! ```text
 //! family Table
 //! category furniture            # furniture generic casework plumbing lighting equipment air_terminal electrical
 //! host none                     # none wall floor ceiling face
-//! ifc IfcFurniture TABLE        # optional: class and PredefinedType
+//! ifc IfcFurniture TABLE        # optional
 //! param Width length type 1600mm
 //! param LegH length type = Height - Top      # formula
 //! param Material material type "Oak"
-//! ref Left x = -Width / 2       # reference plane x = …; coordinates that reference it are "locked"
+//! ref Left x = -Width / 2       # reference plane
 //! type "1600x800" Width=1600mm, Depth=800mm
-//! extrude Top rect(Left, Front, Right, Back) z(Height - Top, Height) mat(Material) show(medium, fine, 3d)
+//! extrude Top rect(Left, Front, Right, Back) z(LegH, Height) mat(Material) show(medium, fine, 3d)
 //! revolve Bowl poly(0,0, 250mm,0, 250mm,180mm) axis(0, 0) angle(360deg)
 //! sweep Rail circle(0, 0, 15mm) path(0,0,0, 1m,0,0, 1m,1m,0)
 //! blend Leg rect(-30mm,-30mm,30mm,30mm) rect(-20mm,-20mm,20mm,20mm) z(0, LegH)
 //! symbol rect(Left, Front, Right, Back) show(coarse, medium, fine, plan)
-//! connector Waste pipe sanitary at(0, 100mm, 0) dir(0, 0, -1) size(50mm)   # network connection
-//! mesh Body data(eJx...) scale(Width / 900mm, 1, 1) mat("Oak") show(medium, fine, 3d)  # mesh
-//! feature Body data(eJx...)     # feature timeline; its parameters follow the family's
+//! connector Waste pipe sanitary at(0, 100mm, 0) dir(0, 0, -1) size(50mm)
+//! mesh Body data(eJx...) scale(Width / 900mm, 1, 1) mat("Oak") # mesh
+//! feature Body data(eJx...)     # feature timeline
 //! plant Crown part(foliage) form(Form) height(H) crown(W) trunk(D) clear(C) leaf(1) seed(Seed) mat(Leaves)
-//!                               # procedural tree: part(wood | foliage), form round oval conical columnar
-//!                               # weeping palm vase spreading (or its index), see `plant`
+//!                               # tree: part(wood | foliage), form round oval conical columnar
+//!                               # weeping palm vase spreading
 //! ```
 //!
-//! Coordinates are relative to the insertion point: x right, y into the depth, z up. `void` on a body subtracts its volume.
+//! `void` on a body subtracts its volume.
 
 mod build;
 pub mod catalog;
@@ -53,7 +50,13 @@ mod gen_tests;
 pub mod kernel;
 pub mod meshbody;
 pub mod plant;
+pub mod parts;
 pub mod rig;
+mod smooth;
+#[cfg(test)]
+mod smooth_tests;
+#[cfg(test)]
+mod pattern_tests;
 #[cfg(test)]
 mod tests;
 pub mod thumb;
@@ -304,17 +307,19 @@ pub enum Profile {
     /// cx, cy, r.
     Circle([Expr; 3]),
     Poly(Vec<[Expr; 2]>),
+    /// Formula outline and its values, see `smooth::Curve`.
+    Curve(smooth::Curve, Vec<Expr>),
 }
 
 /// Solid statements; `Family::parse` routes exactly these to `solid`.
 pub(crate) const SOLID_HEADS: &[&str] =
-    &["extrude", "revolve", "sweep", "blend", "mesh", "feature", "plant"];
+    &["extrude", "revolve", "sweep", "blend", "loft", "mesh", "feature", "plant"];
 
 /// Core statement heads `Family::parse` accepts (besides `ext::STMTS`); any other head is
 /// rejected before the match, so this list and the parser cannot diverge.
 pub(crate) const HEADS: &[&str] = &[
     "family", "category", "host", "ifc", "param", "ref", "type", "symbol", "limit", "ddcf",
-    "version", "uid", "kind", "status", "connector", "extrude", "revolve", "sweep", "blend", "mesh",
+    "version", "uid", "kind", "status", "connector", "extrude", "revolve", "sweep", "blend", "loft", "mesh",
     "feature", "plant",
 ];
 
@@ -343,6 +348,16 @@ pub enum Shape {
         top: Profile,
         range: [Expr; 2],
         dir: Axis,
+    },
+    /// Smooth body through sections of one kind at growing heights; a rounded or hollow
+    /// `extrude` is a loft of two equal sections.
+    Loft {
+        sections: Vec<Profile>,
+        at: Vec<Expr>,
+        dir: Axis,
+        /// Cap edge radius: both ends, or first and last.
+        round: Vec<Expr>,
+        shell: Option<Expr>,
     },
     /// Free-form mesh from the insertion point; `scale(sx, sy, sz)` (numbers, usually
     /// `Width / 900mm`) stretches it about the insertion point.
@@ -394,6 +409,34 @@ pub struct Solid {
     pub alt: bool,
     pub material: Option<MatRef>,
     pub vis: Vis,
+    /// Repeats of the body; several clauses multiply (an array of arrays).
+    pub pattern: Vec<Pattern>,
+}
+
+/// Repeat clause of a solid; counts and steps are formulas.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Pattern {
+    /// `array(n, dx, dy, dz)`: n copies, each moved by the step.
+    Array([Expr; 4]),
+    /// `grid(nx, ny, dx, dy)`: nx × ny copies in plan.
+    Grid([Expr; 4]),
+    /// `polar(n, cx, cy, sweep)`: n copies turned about the vertical axis through (cx, cy);
+    /// 360deg spreads them evenly, a smaller sweep puts the last copy at its end.
+    Polar([Expr; 4]),
+}
+
+/// Most bodies a family may build once its patterns are expanded.
+pub const MAX_BUILT: usize = 5000;
+
+/// Most copies one solid may expand to.
+pub const MAX_PATTERN: usize = 2000;
+
+impl Pattern {
+    pub fn exprs(&self) -> &[Expr; 4] {
+        match self {
+            Pattern::Array(a) | Pattern::Grid(a) | Pattern::Polar(a) => a,
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -555,7 +598,7 @@ fn connector(rest: &str) -> Result<Connector, String> {
             ("at", Some(a)) => at = Some(exprs::<3>("at", a)?),
             ("dir", Some(a)) => dir = Some(exprs::<3>("dir", a)?),
             ("size", Some(a)) => size = Some(ex(a)?),
-            (o, Some(_)) => return Err(format!("unknown clause {o}()")),
+            (o, Some(_)) => return Err(format!("unknown clause {o}(); use at, dir, size")),
         }
     }
     Ok(Connector {
@@ -732,7 +775,14 @@ fn profile(w: &str, a: &str) -> Result<Option<Profile>, String> {
             }
             Profile::Poly(p)
         }
-        _ => return Ok(None),
+        w => {
+            let Some(c) = smooth::Curve::parse(w) else { return Ok(None) };
+            let v = split_top(a);
+            if v.len() != c.arity() {
+                return Err(format!("use {}", c.usage()));
+            }
+            Profile::Curve(c, v.iter().map(|s| ex(s)).collect::<Result<_, _>>()?)
+        }
     }))
 }
 
@@ -867,11 +917,11 @@ impl Family {
                 "family" => f.name = unquote(rest).unwrap_or_else(|| rest.to_string()),
                 "category" => {
                     f.category = Category::parse(rest)
-                        .ok_or_else(|| pe(format!("unknown category '{rest}'")))?
+                        .ok_or_else(|| pe(format!("unknown category '{rest}'; one of {}", Category::ALL.map(|c| c.name()).join(", "))))?
                 }
                 "host" => {
                     f.hosting =
-                        Hosting::parse(rest).ok_or_else(|| pe(format!("unknown host '{rest}'")))?
+                        Hosting::parse(rest).ok_or_else(|| pe(format!("unknown host '{rest}'; one of none, wall, floor, ceiling, face")))?
                 }
                 "ifc" => {
                     let w: Vec<&str> = rest.split_whitespace().collect();
@@ -889,7 +939,7 @@ impl Family {
                     })?;
                     let (kind, r2) = split1(r);
                     let kind =
-                        Kind::parse(kind).ok_or_else(|| pe(format!("unknown kind '{kind}'")))?;
+                        Kind::parse(kind).ok_or_else(|| pe(format!("unknown kind '{kind}'; one of length, angle, area, volume, number, int, bool, material, text, familytype")))?;
                     let (scope, r3) = split1(r2);
                     let instance = match scope {
                         "type" => false,
@@ -988,7 +1038,7 @@ impl Family {
                     f.connectors.push(c);
                 }
                 h if ext::STMTS.contains(&h) => f.ext.stmt(h, rest).map_err(pe)?,
-                o => return Err(pe(format!("unknown statement '{o}'"))),
+                o => return Err(pe(format!("unknown statement '{o}'; one of {}", HEADS.join(", ")))),
             }
         }
         if f.name.is_empty() {
@@ -1196,6 +1246,12 @@ impl Family {
         Ok(order)
     }
 
+    /// Parameters and planes for a refusal, at most 30.
+    fn known_names(&self) -> String {
+        let all = self.params.iter().map(|p| p.name.as_str()).chain(self.refs.iter().map(|r| r.name.as_str()));
+        all.take(30).collect::<Vec<_>>().join(", ")
+    }
+
     /// Every name in formulas and geometry is a parameter or a plane.
     fn check_names(&self) -> Result<(), FamilyError> {
         let known = |s: &str| {
@@ -1207,7 +1263,7 @@ impl Family {
             if let Some(bad) = v.iter().find(|s| !known(s)) {
                 return Err(FamilyError::Param {
                     name: owner.into(),
-                    msg: format!("unknown name '{bad}'"),
+                    msg: format!("unknown name '{bad}'; known: {}", self.known_names()),
                 });
             }
             Ok(())
@@ -1350,13 +1406,14 @@ impl Profile {
             Profile::Rect(a) => a.iter().collect(),
             Profile::Circle(a) => a.iter().collect(),
             Profile::Poly(p) => p.iter().flatten().collect(),
+            Profile::Curve(_, v) => v.iter().collect(),
         }
     }
 }
 
 impl Solid {
     fn exprs(&self) -> Vec<&Expr> {
-        match &self.shape {
+        let v: Vec<&Expr> = match &self.shape {
             Shape::Extrude { profile, range, .. } => {
                 let mut v = profile.exprs();
                 v.extend(range.iter());
@@ -1385,6 +1442,11 @@ impl Solid {
                 v.extend(range.iter());
                 v
             }
+            Shape::Loft { sections, at, round, shell, .. } => {
+                let mut v: Vec<&Expr> = sections.iter().flat_map(|p| p.exprs()).collect();
+                v.extend(at.iter().chain(round).chain(shell));
+                v
+            }
             Shape::Mesh { scale, .. } => scale.iter().flatten().collect(),
             Shape::Feature { .. } => vec![],
             Shape::Plant { form, dims, leaf, seed, .. } => {
@@ -1392,7 +1454,10 @@ impl Solid {
                 v.extend([form, leaf, seed]);
                 v
             }
-        }
+        };
+        v.into_iter()
+        .chain(self.pattern.iter().flat_map(|p| p.exprs().iter()))
+        .collect()
     }
 }
 
@@ -1415,9 +1480,11 @@ fn solid(head: &str, rest: &str) -> Result<Solid, String> {
     let (mut profs, mut range, mut dir, mut ax, mut angle, mut path) =
         (vec![], None, Axis::Z, None, None, None);
     let (mut data, mut scale, mut tl) = (None, None, None);
+    let (mut heights, mut round, mut shell) = (vec![], vec![], None);
     let mut pl = PlantClauses::default();
     let (mut void, mut material, mut v) = (false, None, ALL_LOD | PLAN | MODEL | ELEV);
     let mut alt = false;
+    let mut pattern = vec![];
     for (w, a) in &it[1..] {
         match (w.as_str(), a) {
             ("void", None) => void = true,
@@ -1428,6 +1495,16 @@ fn solid(head: &str, rest: &str) -> Result<Solid, String> {
                     continue;
                 }
                 match w {
+                    "z" | "range" if head == "loft" => {
+                        heights = split_top(a).iter().map(|s| ex(s)).collect::<Result<_, _>>()?
+                    }
+                    "round" if matches!(head, "extrude" | "loft") => {
+                        round = split_top(a).iter().map(|s| ex(s)).collect::<Result<_, _>>()?;
+                        if !(1..=2).contains(&round.len()) {
+                            return Err("use round(r) or round(first, last)".into());
+                        }
+                    }
+                    "shell" if matches!(head, "extrude" | "loft") => shell = Some(ex(a)?),
                     "z" | "range" => range = Some(exprs::<2>(w, a)?),
                     "dir" => dir = axis(a)?,
                     "axis" => ax = Some(exprs::<2>(w, a)?),
@@ -1446,6 +1523,16 @@ fn solid(head: &str, rest: &str) -> Result<Solid, String> {
                         })
                     }
                     "show" => v = vis(a)?,
+                    "array" => pattern.push(Pattern::Array(exprs::<4>(w, a)?)),
+                    "grid" => pattern.push(Pattern::Grid(exprs::<4>(w, a)?)),
+                    "polar" => {
+                        let mut e: Vec<Expr> = split_top(a).iter().map(|s| ex(s)).collect::<Result<_, _>>()?;
+                        if e.len() == 3 {
+                            e.push(Expr::Num(expr::q(std::f64::consts::TAU, ANGLE)));
+                        }
+                        let e: [Expr; 4] = e.try_into().map_err(|_| "polar(n, cx, cy[, sweep])".to_string())?;
+                        pattern.push(Pattern::Polar(e));
+                    }
                     "data" if head == "mesh" => {
                         data = Some(std::sync::Arc::new(meshbody::MeshBody::decode(a)?))
                     }
@@ -1458,13 +1545,15 @@ fn solid(head: &str, rest: &str) -> Result<Solid, String> {
                     {
                         pl.set(w, a)?
                     }
-                    o => return Err(format!("unknown clause {o}()")),
+                    o => return Err(format!("unknown clause {o}(); one of rect, circle, poly, ellipse, superellipse, egg, rrect, z, round and shell (extrude, loft), dir, axis, angle, path, mat, show, array, grid, polar")),
                 }
             }
-            (o, None) => return Err(format!("unexpected '{o}'")),
+            (o, None) => return Err(format!("unexpected '{o}'; the only bare words here are void, alt")),
         }
     }
     let need = match head {
+        "loft" if profs.len() < 2 => return Err("loft needs at least 2 outlines: loft <name> egg(...) egg(...) z(0, h)".into()),
+        "loft" => profs.len(),
         "blend" => 2,
         "mesh" | "feature" | "plant" => 0,
         _ => 1,
@@ -1478,6 +1567,18 @@ fn solid(head: &str, rest: &str) -> Result<Solid, String> {
     let mut pr = profs.into_iter();
     let mut p = || pr.next().expect("profile");
     let shape = match head {
+        "loft" => {
+            let sections: Vec<Profile> = (0..need).map(|_| p()).collect();
+            if heights.len() != need {
+                return Err(format!("loft needs one height per outline: z() has {}, outlines {need}", heights.len()));
+            }
+            Shape::Loft { sections, at: heights, dir, round, shell }
+        }
+        "extrude" if !round.is_empty() || shell.is_some() => {
+            let s = p();
+            let at = range.ok_or("extrude needs z(a, b)")?.to_vec();
+            Shape::Loft { sections: vec![s.clone(), s], at, dir, round, shell }
+        }
         "extrude" => Shape::Extrude {
             profile: p(),
             dir,
@@ -1522,6 +1623,7 @@ fn solid(head: &str, rest: &str) -> Result<Solid, String> {
         alt,
         material,
         vis: v,
+        pattern,
     })
 }
 

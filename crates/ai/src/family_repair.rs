@@ -44,6 +44,10 @@ pub struct RepairState {
     pub rounds: u32,
     pub tokens: u64,
     last: Option<Vec<String>>,
+    /// The last text drafted (accepted or refused): the base a `patch` edits.
+    pub text: Option<String>,
+    /// Last text that passed, by draft id: `load_family` takes it without the text.
+    pub good: Option<(String, String)>,
 }
 
 /// What the host tells the model after a refused draft.
@@ -152,7 +156,7 @@ impl RepairState {
             None => Step::Fix(json!({
                 "repair": progress,
                 "findings": body,
-                "note": "Fix these findings and call family_draft again with the full corrected text.",
+                "note": "Fix these findings: call family_draft with patch: [only the corrected statement lines]; the rest of the text is kept.",
             })),
             Some(why) => {
                 let mut asks: Vec<&str> = body
@@ -172,15 +176,55 @@ impl RepairState {
         }
     }
 
+    /// A text `family_validate` passed, kept for `load_family`; its id is the family name.
+    pub fn passed(&mut self, text: &str) -> String {
+        let id = family_name(text);
+        self.text = Some(text.to_string());
+        self.good = Some((id.clone(), text.to_string()));
+        id
+    }
+
+    pub fn drafted(&self, id: &str) -> Option<&str> {
+        self.good.as_ref().filter(|g| g.0 == id).map(|g| g.1.as_str())
+    }
+
     /// `family_draft` with the loop: the failure text is the wire text of the host.
     pub fn draft(
         &mut self,
         args: &J,
         project: &dyn Fn(&str) -> Option<String>,
     ) -> Result<Drafted, String> {
+        let patched;
+        let args = match args.get("patch") {
+            Some(p) => {
+                let base = match args["text"].as_str() {
+                    Some(t) => t.to_string(),
+                    None => {
+                        let fam = args["base_family"].as_str();
+                        // a text of another family is never the base
+                        self.text
+                            .clone()
+                            .filter(|t| fam.is_none_or(|n| family_name(t) == n))
+                            .or_else(|| fam.and_then(project))
+                    }
+                        .ok_or("patch edits the last family_draft text or base_family; send text first")?,
+                };
+                let mut a = args.clone();
+                a["text"] = J::String(apply_patch(&base, p)?);
+                patched = a;
+                &patched
+            }
+            None => args,
+        };
+        if args["text"].as_str().is_none() {
+            return Err("family_draft needs text, or patch".into());
+        }
+        self.text = args["text"].as_str().map(str::to_string);
         match draft(args, project) {
             Ok(d) => {
                 self.reset();
+                self.text = Some(d.text.clone());
+                self.good = Some((d.name.clone(), d.text.clone()));
                 Ok(d)
             }
             Err(Refusal::DraftInvalid(report)) => {
@@ -193,6 +237,53 @@ impl RepairState {
             Err(other) => Err(other.wire()),
         }
     }
+}
+
+fn family_name(text: &str) -> String {
+    ddc_geom::component::doc::stmts(text)
+        .into_iter()
+        .find(|s| s.head == "family")
+        .map(|s| s.text[6..].trim().trim_matches('"').to_string())
+        .unwrap_or_default()
+}
+
+/// Statements whose head alone names them.
+const SINGLE: [&str; 5] = ["family", "category", "host", "ifc", "origin"];
+
+/// Applies `patch` (statement lines) to a definition text: a line replaces the statement with
+/// the same head and name, `-head name` removes one, any other line is added before `begin`.
+pub fn apply_patch(base: &str, patch: &J) -> Result<String, String> {
+    use ddc_geom::component::doc::stmts;
+    let items = patch.as_array().ok_or("patch must be a list of statement lines")?;
+    let mut lines: Vec<String> = base.lines().map(str::to_string).collect();
+    for it in items {
+        let line = it.as_str().ok_or("patch items are statement lines (text)")?.trim();
+        if line.contains('\n') {
+            return Err("a patch item is one statement on one line".into());
+        }
+        let text = lines.join("\n");
+        let all = stmts(&text);
+        let (remove, body) = match line.strip_prefix('-') {
+            Some(r) => (true, r.trim()),
+            None => (false, line),
+        };
+        let Some(key) = stmts(body).into_iter().next() else { continue };
+        let hit = all.iter().find(|s| {
+            s.head == key.head && (SINGLE.contains(&key.head.as_str()) || s.name == key.name)
+        });
+        match (hit, remove) {
+            (Some(s), true) => drop(lines.drain(s.first..=s.last)),
+            (Some(s), false) => drop(lines.splice(s.first..=s.last, [body.to_string()])),
+            (None, true) => return Err(format!("patch: no statement '{body}' to remove")),
+            (None, false) => {
+                let at = all.iter().find(|s| s.head == "begin").map_or(lines.len(), |s| s.first);
+                lines.insert(at, body.to_string());
+            }
+        }
+    }
+    let mut out = lines.join("\n");
+    out.push('\n');
+    Ok(out)
 }
 
 /// Repair state per actor: an agent over MCP and the in-app assistant do not share rounds, and a
@@ -212,6 +303,8 @@ impl RepairBook {
             .or_insert_with(|| (RepairState::default(), now));
         if now.saturating_duration_since(e.1) > IDLE {
             e.0.reset();
+            e.0.text = None;
+            e.0.good = None;
         }
         e.1 = now;
         &mut e.0
@@ -225,6 +318,34 @@ impl RepairBook {
 #[cfg(test)]
 mod book_tests {
     use super::*;
+
+    #[test]
+    fn patch_replaces_adds_and_removes_statements() {
+        let base = "family Desk\ncategory furniture\nparam W length type 1200mm\nextrude Top rect(0, 0, W, 600mm) z(700mm, 740mm)\nextrude Leg rect(0, 0, 40mm, 40mm) z(0, 700mm)\n";
+        let p = json!(["param W length type 1600mm", "category generic", "-extrude Leg", "extrude Bolt circle(0, 0, 5mm) z(0, 9mm) grid(2, 2, 1m, 0.5m)"]);
+        let t = apply_patch(base, &p).unwrap();
+        assert_eq!(t, "family Desk\ncategory generic\nparam W length type 1600mm\nextrude Top rect(0, 0, W, 600mm) z(700mm, 740mm)\nextrude Bolt circle(0, 0, 5mm) z(0, 9mm) grid(2, 2, 1m, 0.5m)\n");
+        assert!(apply_patch(base, &json!(["-extrude Ghost"])).is_err());
+        assert!(apply_patch(base, &json!("x")).is_err());
+    }
+
+    #[test]
+    fn draft_patch_edits_the_last_text() {
+        let mut st = RepairState::default();
+        let none = |_: &str| None;
+        let bad = json!({ "text": "family Desk\ncategory furniture\nparam W length type 1200mm\nextrude Top rect(0, 0, Wx, 600mm) z(700mm, 740mm) mat(\"Oak\")\n" });
+        assert!(st.draft(&bad, &none).is_err());
+        let fix = json!({ "patch": ["extrude Top rect(0, 0, W, 600mm) z(700mm, 740mm) mat(\"Oak\")"] });
+        let d = st.draft(&fix, &none).unwrap();
+        assert!(d.text.contains("rect(0, 0, W, 600mm)") && !d.text.contains("Wx"), "{}", d.text);
+        assert!(RepairState::default().draft(&fix, &none).is_err(), "no base");
+        assert_eq!(st.drafted("Desk"), Some(d.text.as_str()));
+        assert!(st.drafted("Ghost").is_none());
+        assert!(st.draft(&json!({}), &none).is_err());
+        let table = |n: &str| (n == "Table").then(|| d.text.replace("Desk", "Table"));
+        let t = st.draft(&json!({ "base_family": "Table", "patch": ["param W length type 900mm"] }), &table).unwrap();
+        assert!(t.text.contains("family Table") && t.text.contains("900mm"), "{}", t.text);
+    }
 
     #[test]
     fn actors_do_not_share_and_idle_resets() {

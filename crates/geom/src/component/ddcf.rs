@@ -295,7 +295,7 @@ pub(super) fn rank(head: &str) -> u8 {
         "ref" => 12,
         "refline" | "dim" | "eq" | "align" | "angle" => 13,
         "type" => 14,
-        "extrude" | "revolve" | "sweep" | "blend" | "mesh" | "feature" | "plant" => 15,
+        "extrude" | "revolve" | "sweep" | "blend" | "loft" | "mesh" | "feature" | "plant" => 15,
         "symbol" => 16,
         "connector" => 17,
         "visible" | "origin" | "nest" => 18,

@@ -1,23 +1,21 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! Family editor: reference planes solved by a sketch, parameter-driven dimensions,
-//! equalities, alignments, angle parameters, text conditions, per-parameter solid visibility,
-//! insertion point and nested families. Extends the definition text:
+//! Planes solved by a sketch, conditions and nesting:
 //!
 //! ```text
-//! ref Center x = 0                 # pinned plane (as before)
-//! ref Left x ~ -400mm              # free: the sketch solves its position, ~ is the initial value
-//! refline Diag at(0, 0) angle(~30deg)   # reference line; the angle is a formula or ~free
+//! ref Center x = 0                 # pinned plane
+//! ref Left x ~ -400mm              # free: solved by the sketch
+//! refline Diag at(0, 0) angle(~30deg)   # angle: a formula or ~free
 //! dim Width Left Right             # Right − Left = Width (dimension tied to a parameter)
 //! eq Left Center Right             # equal spacing
 //! align Shelf Top                  # planes coincide (alignment lock)
 //! angle Tilt Front Diag            # counter-clockwise angle from Front to Diag = Tilt
 //! param Finish material type = if(Width > 1200mm, "Steel", "Oak")   # text condition
 //! param Legs familytype type "Leg:Round"   # nested family type
-//! visible Shelf HasShelf and Height > 600mm  # solid/nest is visible only when true
-//! origin Left Front 0              # insertion point (expressions and planes allowed)
+//! visible Shelf HasShelf and Height > 600mm  # shown only when true
+//! origin Left Front 0              # insertion point
 //! nest LegA Leg type(Round) at(Left, Front, 0) rot(0deg) set(Height = LegH, Mat = Finish)
-//! nest LegB of(Legs) at(Right, Front, 0)     # family and type come from the familytype parameter
+//! nest LegB of(Legs) at(Right, Front, 0)     # from the familytype parameter
 //! begin                            # nested definition up to `end` (after the family line)
 //! family Leg
 //! ...

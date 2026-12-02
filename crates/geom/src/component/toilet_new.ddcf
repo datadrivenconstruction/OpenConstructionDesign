@@ -1,0 +1,10 @@
+family Toilet
+category plumbing
+param W length type 360mm
+param L length type 500mm
+param H length type 400mm
+param China material type "Ceramic"
+loft Bowl egg(0, 0, W * 0.6, L * 0.72, 0.2) egg(0, 0, W * 0.56, L * 0.7, 0.2) egg(0, 0, W * 0.92, L * 0.94, 0.2) egg(0, 0, W * 1, L * 1, 0.2) z(0mm, H * 0.4, H * 0.8, H) mat(China)
+extrude Seat egg(0, 0, W * 1, L * 1, 0.2) z(H, H + 20mm) mat(China)
+extrude Lid egg(0, 0, W * 1, L * 1, 0.2) z(H + 22mm, H + 36mm) mat(China)
+extrude Tank rrect(-190mm, 240mm, 190mm, 420mm, 30mm) z(H, H + 350mm) mat(China)
