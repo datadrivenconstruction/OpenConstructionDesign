@@ -13,6 +13,7 @@
   "api.cmd.edit_level": "Rename a level or change its elevation",
   "api.cmd.delete_level": "Delete a level",
   "api.cmd.place_rooms": "Place a room in every closed region of a level",
+  "api.cmd.create_room": "Create a room with its walls, floor, doors and windows in one step",
   "api.cmd.join_elements": "Join, unjoin or switch geometry joins",
   "api.cmd.place_footings": "Place a footing under every column of a level",
   "api.cmd.create_terrain": "Create a terrain from survey points or a sloped plane",

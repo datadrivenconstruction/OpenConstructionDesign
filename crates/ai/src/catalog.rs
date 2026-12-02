@@ -779,6 +779,31 @@ fn place_rooms() -> Schema {
     ])
 }
 
+fn create_room() -> Schema {
+    let opening = |what: &'static str, presets: &'static str| {
+        obj(vec![
+            ("wall_side", opt(desc("Boundary side that hosts it: the edge facing that way (+y north); the longest of equals", enum_(&["north", "south", "east", "west"])))),
+            ("wall_index", opt(desc("Instead of wall_side: the edge from point i to point i+1 of the outline (rect: 0 south, 1 east, 2 north, 3 west)", int_range(0, 63)))),
+            ("preset", opt(desc(presets, str_max(20)))),
+            ("width", opt(desc("Width in metres instead of the preset's", num()))),
+            ("offset", opt(desc(what, num()))),
+        ])
+    };
+    let at = "Centre distance in metres from the edge's first point; default the edge's middle; kept 0.25 m clear of both corners";
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("level", level_ref()),
+        ("polygon", opt(desc("Room outline [[x, y], ...] m, wall axes, either winding, 3 to 64 points", arr_max(xy("Point"), 64)))),
+        ("rect", opt(desc("Instead of polygon: [x0, y0, x1, y1] m, opposite corners", arr_max(num(), 4)))),
+        ("height", opt(desc("Wall and room height in metres; default the storey height", num()))),
+        ("name", opt(desc("Room name; default the room word and its number", str_max(80)))),
+        ("use", opt(desc("Room kind, stored as its RoomKind property: office, living, bedroom, kitchen, bath, wc, corridor, storage, ...", str_max(40)))),
+        ("doors", opt(desc("Doors", arr_max(opening(at, "single (0.9 x 2.1, default), narrow, entry, double, sliding"), 32)))),
+        ("windows", opt(desc("Windows", arr_max(opening(at, "standard (1.2 x 1.4, sill 0.9, default), wide, tall, small, ribbon"), 32)))),
+    ])
+}
+
 fn plan_semantics() -> Schema {
     obj(vec![("title", opt(title()))])
 }
@@ -1028,6 +1053,8 @@ pub const MASS_EDITS: [&str; 8] =
     ["push_pull", "push_region", "draft", "shell", "fillet", "chamfer", "offset", "split_face"];
 /// Face sides of `edit_mass` and the `mass:ID@side` pin; north is +y.
 pub const MASS_SIDES: [&str; 6] = ["top", "bottom", "north", "south", "east", "west"];
+const CREATE_ROOM_HELP: &str = "Plan: one whole room as one undo step: boundary walls joined at the corners (an edge an existing wall of the level already covers reuses that wall), the floor slab, the room and its doors and windows from presets, centred on their edge unless offset is given and kept clear of the corners. Give polygon or rect.";
+
 const EDIT_MASS_HELP: &str = "Plan: one history step on a mass, as the Forms tab adds it. push_pull moves one face by distance (outward positive); push_region pushes an outline drawn on one face by distance (default 1); draft tilts the side faces by angle about the top or bottom face picked with them (default the base); shell hollows it to distance thickness (default 0.3) with the faces given left open; fillet (default 0.5) or chamfer (default 0.3) rounds the edges between face pairs (faces 1 and 2, 3 and 4 ...); offset moves faces outward by distance (default 0.5); split_face splits one face through its centre. Name a face by its tag, its side or a point on it. The mass keeps its id.";
 
 fn edit_mass() -> Schema {
@@ -2114,6 +2141,7 @@ static CATALOG: &[ToolSpec] = &[
     propose("edit_level", "Plan: rename a level or move it to a new elevation in metres.", edit_level).plan_item().with_effect(Effect::Overwrites),
     propose("delete_level", "Plan: delete a level; the last level is refused.", delete_level).plan_item().with_effect(Effect::Overwrites),
     propose("place_rooms", "Plan: a room in every closed wall region of a level that has no room yet; numbers continue the level's sequence; kind sets the room kind. None free: no_effect.", place_rooms).plan_item().at_version(2),
+    propose("create_room", CREATE_ROOM_HELP, create_room).plan_item(),
     propose("place_footings", "Plan: a concrete pad footing 1.2 x 1.2 x 0.5 m under every column of a level that has none. None free: no_effect.", place_footings).plan_item(),
     propose("set_material", "Plan: set how a material looks in 3D: a library class (look), a colour #RRGGBB, a built-in texture with its tile in metres, and surface values roughness, metallic, opacity and ior. A new name becomes a project material. Assign it to elements by name in layers, create_geometry parts and fields. Already so: no_effect.", set_material).plan_item().with_effect(Effect::Overwrites).at_version(2),
     propose(ELEM_SET, ELEM_SET_HELP, elem_set).plan_item().with_effect(Effect::Overwrites),
@@ -2637,6 +2665,7 @@ mod tests {
             "edit_level",
             "delete_level",
             "place_rooms",
+            "create_room",
             "place_footings",
             "create_terrain",
             "set_material",

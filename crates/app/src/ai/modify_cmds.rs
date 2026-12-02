@@ -18,11 +18,11 @@ pub fn max_copies() -> usize {
     ddc_ai::limits::COPIES.get_us()
 }
 
-fn bad(path: &str, why: &str) -> String {
+pub(super) fn bad(path: &str, why: &str) -> String {
     format!("args.{path}: {why}")
 }
 
-fn finite(v: &J) -> Option<f64> {
+pub(super) fn finite(v: &J) -> Option<f64> {
     v.as_f64().filter(|x| x.is_finite())
 }
 
@@ -30,7 +30,7 @@ fn numbers(v: &J) -> Option<Vec<f64>> {
     v.as_array()?.iter().map(finite).collect()
 }
 
-fn pair(v: &J) -> Option<P2> {
+pub(super) fn pair(v: &J) -> Option<P2> {
     match numbers(v)?.as_slice() {
         [x, y] => Some((*x, *y)),
         _ => None,
@@ -41,7 +41,7 @@ fn point(a: &J, k: &str) -> Result<P2, String> {
     pair(&a[k]).ok_or_else(|| bad(k, "needs [x, y] in metres"))
 }
 
-fn number(a: &J, k: &str, unit: &str) -> Result<f64, String> {
+pub(super) fn number(a: &J, k: &str, unit: &str) -> Result<f64, String> {
     finite(&a[k]).ok_or_else(|| bad(k, &format!("needs a number in {unit}")))
 }
 
@@ -85,7 +85,7 @@ fn add(c: &mut Core, a: &J, cx: &CallCx<'_>, act: ModifyAct) -> Result<Done, Str
 }
 
 /// A level argument: `level:3` or the exact name.
-fn level_arg(c: &Core, a: &J, k: &str) -> Result<i64, String> {
+pub(super) fn level_arg(c: &Core, a: &J, k: &str) -> Result<i64, String> {
     let s = a[k].as_str().map(str::trim).ok_or_else(|| bad(k, "needs level:ID or a name"))?;
     let all = levels(&c.ed.model).map_err(|e| e.to_string())?;
     let id = match s.strip_prefix("level:") {
@@ -98,7 +98,7 @@ fn level_arg(c: &Core, a: &J, k: &str) -> Result<i64, String> {
     })
 }
 
-fn name_arg(a: &J, k: &str) -> Result<Option<String>, String> {
+pub(super) fn name_arg(a: &J, k: &str) -> Result<Option<String>, String> {
     match &a[k] {
         J::Null => Ok(None),
         v => match v.as_str().map(str::trim) {
@@ -171,7 +171,7 @@ pub fn delete_level(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String
 
 /// The height of `level`'s storey: up to the next level above it, else the editor's storey
 /// height. The editor's height alone let rooms of a low storey reach through the roof.
-fn storey_height(c: &Core, level: i64) -> Result<f64, String> {
+pub(super) fn storey_height(c: &Core, level: i64) -> Result<f64, String> {
     let all = levels(&c.ed.model).map_err(|e| e.to_string())?;
     let z = all.iter().find(|l| l.0 == level).map_or(0.0, |l| l.2);
     let next = all.iter().map(|l| l.2).filter(|&e| e > z + 1e-6).fold(f64::INFINITY, f64::min);

@@ -122,6 +122,7 @@ const APPLY_ELSEWHERE: &[(&str, &str)] = &[
     ("flip_openings", "e2e_ai_levels: flips"),
     ("delete_level", "e2e_ai_levels: delete_level"),
     ("place_rooms", "e2e_ai_levels: place_rooms"),
+    ("create_room", "e2e_ai_room: a_rectangular_room_is_one_undo_step"),
     ("place_footings", "e2e_ai_levels: place_footings"),
     ("create_terrain", "e2e_ai_levels: create_terrain"),
 ];
