@@ -10,7 +10,7 @@ use serde_json::Value as J;
 pub(super) const FORMS: &str = "a catalogue name such as HEA 200, or text in metres: rect b h, circ d, i h b tw tf, c h b tw tf, l h b t, t h b tw tf, pipe d t, tube h b t (rect 0.3 0.3); or a shape word with the same sizes as fields";
 
 /// No section is larger: a bigger number is a size in millimetres.
-const MAX_SIZE: f64 = 5.0;
+const MAX_SIZE: f64 = ddc_ai::limits::SECTION_SIZE.f();
 
 fn key(s: &str) -> String {
     s.chars().filter(|c| !c.is_whitespace()).collect::<String>().to_lowercase()
