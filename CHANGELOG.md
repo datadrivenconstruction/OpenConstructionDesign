@@ -20,7 +20,7 @@
 - Detail lines take typed lengths and angles; scaling a wall scales its profile; projects open on the ground level.
 - Lua scripts report plain errors with file and line, read the model with `model.levels()` and `model.elements{...}`, and build end plate, fin plate and gusset connections.
 - IFC: GlobalIds survive IFC to ddc to IFC, columns and beams carry their material, and import lists every class it could not map.
-- Excel reports add a Meshes sheet, solid and mesh rows and the wall exterior/interior flag.
+- xlsx reports add a Meshes sheet, solid and mesh rows and the wall exterior/interior flag.
 - Settings are kept between launches on every system; long toasts and paths are cut with the full text on hover.
 - Command line: `ddc open` exports PDF and GLB and adds a plan sheet per level; `ddc info` reports units, extent and categories; JSON and script inputs accept UTF-8 BOM and UTF-16.
 
