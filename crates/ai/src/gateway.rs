@@ -11,6 +11,12 @@ use serde_json::Value as J;
 /// Default address of the model gateway preset: one key, many models.
 pub const GATEWAY_URL: &str = "https://openrouter.ai/api/v1";
 
+/// The address is on the gateway's host.
+pub(crate) fn is_gateway(base: &str) -> bool {
+    let host = |u: &str| u.split("://").nth(1).and_then(|r| r.split('/').next()).map(str::to_ascii_lowercase);
+    host(base).is_some() && host(base) == host(GATEWAY_URL)
+}
+
 /// One entry of a model list. Prices are per million tokens in the server's billing currency.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct ModelInfo {

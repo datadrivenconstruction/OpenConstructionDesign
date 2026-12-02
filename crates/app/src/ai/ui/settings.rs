@@ -699,6 +699,7 @@ fn ping(p: &Profile, typed: Option<Secret>, local_only: bool) -> JobMsg {
         tools: &tools,
         max_output_tokens: PING_OUTPUT_TOKENS,
         temperature: None,
+        effort: Default::default(),
     };
     let mut tool = false;
     let r = provider.stream(&req, &mut |e| {

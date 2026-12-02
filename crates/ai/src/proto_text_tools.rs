@@ -62,6 +62,7 @@ impl Provider for TextToolsProvider {
             tools: &[],
             max_output_tokens: req.max_output_tokens,
             temperature: req.temperature,
+            effort: req.effort,
         };
         let mut parser = BlockParser::new(&self.next_id);
         // Bound to a local: the closure borrows `parser` and must die before it.
@@ -538,6 +539,7 @@ mod tests {
             tools: &tools,
             max_output_tokens: 5,
             temperature: None,
+            effort: Default::default(),
         };
         let mut got = Vec::new();
         let r = wrapped.stream(&req, &mut |e| {
@@ -611,6 +613,7 @@ mod tests {
             tools: &[],
             max_output_tokens: 5,
             temperature: None,
+            effort: Default::default(),
         };
         let r = wrapped.stream(&req, &mut |_| Flow::Stop);
         assert_eq!(r, Err(ProviderError::Cancelled));

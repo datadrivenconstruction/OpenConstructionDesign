@@ -49,6 +49,9 @@ impl Wire for BlocksWire {
         if let Some(t) = req.temperature {
             body["temperature"] = json!((f64::from(t) * 1000.0).round() / 1000.0);
         }
+        if let Some(e) = req.effort.wire() {
+            body["output_config"] = json!({ "effort": e });
+        }
         body
     }
 
@@ -565,6 +568,7 @@ mod tests {
             tools: &tools,
             max_output_tokens: 7,
             temperature: None,
+            effort: Default::default(),
         };
         let b = BlocksWire.encode(&req);
         assert_eq!(b["system"][0]["text"], "s");

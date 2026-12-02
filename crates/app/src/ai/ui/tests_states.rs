@@ -67,6 +67,7 @@ fn profile() -> Profile {
         price_out_per_mtok: None,
         executor: None,
         reach: None,
+        effort: Default::default(),
     }
 }
 

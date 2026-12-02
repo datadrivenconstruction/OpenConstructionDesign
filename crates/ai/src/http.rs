@@ -6,18 +6,18 @@
 
 use crate::egress::{is_local_url, EgressGuard};
 use crate::profile::{header_is_secret, AuthKind, Profile};
-use crate::provider::{
+use crate::provider::{Effort, 
     image_base64, image_note, images_of, ChatRequest, Flow, Provider, ProviderError, StreamEvent,
 };
 use crate::gateway::{parse_model_infos, Balance, ModelInfo};
 use crate::secret::Secret;
 use crate::sse::{SseEvent, SseParser};
 use serde_json::Value as J;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::io::{self, Read};
 use std::net::{SocketAddr, ToSocketAddrs};
 use std::sync::mpsc::{self, RecvTimeoutError, SyncSender};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, OnceLock};
 use std::thread;
 use std::time::Duration;
 
@@ -185,6 +185,25 @@ impl HttpCfg {
 pub(crate) struct HttpProvider {
     cfg: Arc<HttpCfg>,
     wire: Box<dyn Wire>,
+    no_effort: NoEffort,
+}
+
+/// Models of one connection that refused the thinking setting.
+type NoEffort = Arc<Mutex<HashSet<String>>>;
+
+/// Kept for the run of the program: a provider is built anew for each conversation.
+fn no_effort_of(profile: &str, base: &str) -> NoEffort {
+    static ALL: OnceLock<Mutex<HashMap<(String, String), NoEffort>>> = OnceLock::new();
+    let all = ALL.get_or_init(Default::default);
+    match all.lock() {
+        Ok(mut m) => m.entry((profile.to_string(), base.to_string())).or_default().clone(),
+        Err(_) => NoEffort::default(),
+    }
+}
+
+fn names_effort(body: &str) -> bool {
+    let b = body.to_ascii_lowercase();
+    ["effort", "reasoning", "output_config", "thinking"].iter().any(|w| b.contains(w))
 }
 
 impl HttpProvider {
@@ -206,6 +225,7 @@ impl HttpProvider {
             || !header_secrets.is_empty()
             || crate::profile::split_url_secret(&base).is_some();
         let agent = build_agent(is_local_url(&base), sends_secret)?;
+        let no_effort = no_effort_of(&p.id, &base);
         let cfg = HttpCfg {
             agent,
             base,
@@ -219,6 +239,7 @@ impl HttpProvider {
         Ok(HttpProvider {
             cfg: Arc::new(cfg),
             wire,
+            no_effort,
         })
     }
 
@@ -519,7 +540,21 @@ impl Provider for HttpProvider {
         req: &ChatRequest<'_>,
         sink: &mut dyn FnMut(StreamEvent) -> Flow,
     ) -> Result<(), ProviderError> {
-        self.stream_inner(req, sink).map_err(|e| self.cfg.clean(e))
+        let plain = ChatRequest { effort: Effort::Auto, ..*req };
+        let asks = !req.effort.is_auto();
+        let known = asks && self.no_effort.lock().is_ok_and(|s| s.contains(req.model));
+        let first = if known { &plain } else { req };
+        let res = match self.stream_inner(first, sink) {
+            Err(ProviderError::Http { status: 400, body }) if asks && !known && names_effort(&body) => {
+                // this model does not take the setting: ask again without it, and remember
+                if let Ok(mut s) = self.no_effort.lock() {
+                    s.insert(req.model.to_string());
+                }
+                self.stream_inner(&plain, sink)
+            }
+            r => r,
+        };
+        res.map_err(|e| self.cfg.clean(e))
     }
 
     fn list_models(&self) -> Result<Vec<String>, ProviderError> {
@@ -640,6 +675,7 @@ mod tests {
             tools: &tools,
             max_output_tokens: 100,
             temperature: None,
+            effort: Default::default(),
         };
         let mut events = Vec::new();
         let r = p.stream(&req, &mut |e| {
@@ -662,6 +698,7 @@ mod tests {
             tools,
             max_output_tokens: 100,
             temperature: None,
+            effort: Default::default(),
         };
         let mut sent = Vec::new();
         let r = p.stream(&req, &mut |e| {
@@ -684,6 +721,80 @@ mod tests {
             description: "finds x".to_string(),
             input_schema: serde_json::json!({ "type": "object" }),
         }]
+    }
+
+    /// Answers the first request with `first`, the later ones with `then`.
+    fn serve_two(first: Vec<u8>, then: Vec<u8>) -> Server {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let hits = Arc::new(AtomicUsize::new(0));
+        let seen = Arc::new(Mutex::new(Vec::new()));
+        let (h, sn) = (hits.clone(), seen.clone());
+        thread::spawn(move || {
+            for conn in listener.incoming() {
+                let Ok(mut s) = conn else { return };
+                let n = h.fetch_add(1, Ordering::SeqCst);
+                let req = read_request(&mut s);
+                sn.lock().unwrap().push(req);
+                let _ = s.write_all(if n == 0 { &first } else { &then });
+                let _ = s.flush();
+            }
+        });
+        Server { base: format!("http://127.0.0.1:{port}/v1"), hits, seen }
+    }
+
+    fn run_effort(p: &dyn Provider, effort: Effort) -> Result<(), ProviderError> {
+        let msgs = vec![Message::text(Role::User, "hi")];
+        let req = ChatRequest { model: "m", messages: &msgs, tools: &[], max_output_tokens: 100, temperature: None, effort };
+        p.stream(&req, &mut |_| Flow::Continue)
+    }
+
+    fn body(srv: &Server, i: usize) -> J {
+        let seen = srv.seen.lock().unwrap();
+        serde_json::from_str(seen[i].split_once("\r\n\r\n").unwrap().1).unwrap()
+    }
+
+    const EFFORT_CASES: [(Protocol, &[u8], &str); 2] = [
+        (Protocol::ChatCompletions, include_bytes!("../tests/data/chat_text.sse"), "/reasoning_effort"),
+        (Protocol::ContentBlocks, include_bytes!("../tests/data/blocks_text.sse"), "/output_config/effort"),
+    ];
+
+    #[test]
+    fn effort_goes_out_in_each_protocol_and_auto_sends_nothing() {
+        for (protocol, stream, at) in EFFORT_CASES {
+            for e in Effort::ALL {
+                let srv = serve(response("200 OK", "", stream), 0);
+                let p = provider(&srv.base, protocol);
+                assert_eq!(run_effort(p.as_ref(), e), Ok(()));
+                assert_eq!(body(&srv, 0).pointer(at).and_then(J::as_str), e.wire());
+                if e.is_auto() {
+                    let b = body(&srv, 0);
+                    assert!(["reasoning", "reasoning_effort", "output_config"].iter().all(|k| b.get(*k).is_none()), "{b}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_refused_effort_is_dropped_once_and_remembered() {
+        for (protocol, stream, at) in EFFORT_CASES {
+            let msg = format!("{{\"error\":{{\"message\":\"Unknown field {}\"}}}}", at.trim_start_matches('/'));
+            let srv = serve_two(response("400 Bad Request", "", msg.as_bytes()), response("200 OK", "", stream));
+            assert_eq!(run_effort(provider(&srv.base, protocol).as_ref(), Effort::High), Ok(()));
+            assert!(body(&srv, 0).pointer(at).is_some() && body(&srv, 1).pointer(at).is_none());
+            // a new provider of the same connection does not ask again
+            assert_eq!(run_effort(provider(&srv.base, protocol).as_ref(), Effort::Low), Ok(()));
+            assert_eq!(srv.hits.load(Ordering::SeqCst), 3);
+            assert!(body(&srv, 2).pointer(at).is_none());
+        }
+    }
+
+    #[test]
+    fn another_400_is_not_repeated() {
+        let srv = serve(response("400 Bad Request", "", b"bad messages"), 0);
+        let p = provider(&srv.base, Protocol::ChatCompletions);
+        assert!(run_effort(p.as_ref(), Effort::High).is_err());
+        assert_eq!(srv.hits.load(Ordering::SeqCst), 1);
     }
 
     #[test]
@@ -853,11 +964,11 @@ mod tests {
         let mut p = crate::fake::profile();
         p.auth = AuthKind::Bearer;
         p.base_url = "http://h.test/v1?key=fake-SECRET-r111".into();
-        let w = Box::new(crate::proto_chat::ChatWire);
+        let w = Box::new(crate::proto_chat::ChatWire::default());
         let h = HttpProvider::new(&p, None, EgressGuard::default(), w).unwrap();
         assert!(h.cfg.sends_secret);
         p.base_url = "http://h.test/v1".into();
-        let w = Box::new(crate::proto_chat::ChatWire);
+        let w = Box::new(crate::proto_chat::ChatWire::default());
         let h = HttpProvider::new(&p, None, EgressGuard::default(), w).unwrap();
         assert!(!h.cfg.sends_secret, "no key, no secret");
     }
@@ -1195,6 +1306,7 @@ mod tests {
             tools: &[],
             max_output_tokens: 10,
             temperature: None,
+            effort: Default::default(),
         };
         let cancel_at = Instant::now() + Duration::from_millis(300);
         let r = p.stream(&req, &mut |_| {

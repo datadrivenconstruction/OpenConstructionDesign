@@ -453,6 +453,7 @@ pub fn profile() -> Profile {
         price_out_per_mtok: None,
         executor: None,
         reach: None,
+        effort: Default::default(),
     }
 }
 
@@ -470,6 +471,7 @@ mod tests {
             tools: &[],
             max_output_tokens: 3,
             temperature: Some(0.5),
+            effort: Default::default(),
         };
         let mut got = Vec::new();
         let r = p.stream(&req, &mut |e| {
@@ -485,7 +487,7 @@ mod tests {
     fn the_fingerprint_ignores_the_context_nonce_but_not_the_words() {
         let fp = |t: &str| {
             let msgs = vec![Message::text(Role::User, t)];
-            let req = ChatRequest { model: "m", messages: &msgs, tools: &[], max_output_tokens: 3, temperature: None };
+            let req = ChatRequest { model: "m", messages: &msgs, tools: &[], max_output_tokens: 3, temperature: None, effort: Default::default() };
             request_fingerprint(&req)
         };
         let note = |n: &str, w: &str| format!("[context {n}]\nselected=0\n[/context {n}]\n{w}");
@@ -552,6 +554,7 @@ mod tests {
             tools: &[],
             max_output_tokens: 3,
             temperature: None,
+            effort: Default::default(),
         };
         assert_eq!(
             p.stream(&req, &mut |_| Flow::Stop),
