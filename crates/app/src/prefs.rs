@@ -20,6 +20,8 @@ pub struct Prefs {
     pub ai_panel_w: f32,
     pub ai_panel_open: bool,
     pub ai_profile: String,
+    /// The connection of the quick family; empty: the chat's own.
+    pub ai_quick_profile: String,
     /// `ai.generator_tools`: the assistant and the menus reach the project generator. Off by default.
     pub ai_generator_tools: bool,
     pub area_decimals: usize,
@@ -173,6 +175,7 @@ impl Default for Prefs {
             ai_panel_w: 360.0,
             ai_panel_open: false,
             ai_profile: String::new(),
+            ai_quick_profile: String::new(),
             ai_generator_tools: false,
             area_decimals: AREA_DECIMALS,
             volume_decimals: VOLUME_DECIMALS,
@@ -270,6 +273,7 @@ impl Prefs {
                 "ai_panel_w" => p.ai_panel_w = v.parse().unwrap_or(p.ai_panel_w),
                 "ai_panel_open" => p.ai_panel_open = v == "1",
                 "ai_profile" => p.ai_profile = v.to_string(),
+                "ai_quick_profile" => p.ai_quick_profile = v.to_string(),
                 "ai.generator_tools" => p.ai_generator_tools = v == "1",
                 "area_decimals" => p.area_decimals = v.parse().unwrap_or(p.area_decimals),
                 "frac_denominator" => {
@@ -437,10 +441,11 @@ impl Prefs {
             self.layout,
             u8::from(self.first_run_done)
         ) + &format!(
-            "\nai_panel_w={:.0}\nai_panel_open={}\nai_profile={}\nai.generator_tools={}\nxlsx_open_after={}\nhint_card={}\n",
+            "\nai_panel_w={:.0}\nai_panel_open={}\nai_profile={}\nai_quick_profile={}\nai.generator_tools={}\nxlsx_open_after={}\nhint_card={}\n",
             self.ai_panel_w,
             u8::from(self.ai_panel_open),
             self.ai_profile,
+            self.ai_quick_profile,
             u8::from(self.ai_generator_tools),
             u8::from(self.xlsx_open_after),
             u8::from(self.hint_card)
@@ -548,6 +553,7 @@ fn prefs_round_trip_and_clamp() {
         ai_panel_w: 420.0,
         ai_panel_open: true,
         ai_profile: "p2".into(),
+        ai_quick_profile: "p3".into(),
         ai_generator_tools: true,
         ai_reach: "large".into(),
         area_decimals: 1,

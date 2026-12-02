@@ -1242,7 +1242,7 @@ fn load_family() -> Schema {
         ("title", title()),
         ("why", why()),
         ("def", opt(desc("Family definition text", str_()))),
-        ("draft", opt(desc("Instead of def: a draft_id", str_max(MAX_FAMILY_NAME)))),
+        ("draft", opt(desc("The draft_id of a reply: its checked text is loaded instead of def", str_max(MAX_FAMILY_NAME)))),
         (
             "place",
             opt(desc(
@@ -2093,7 +2093,15 @@ fn family_draft() -> Schema {
     ])
 }
 
-const LOAD_FAMILY_HELP: &str = "Plan: load a family definition. First family_find: a known family needs only numbers. For a new one read family_reference once, make what varies a parameter, call with place; every visible body needs mat(...) with a look. From a photo, first answer with sizes and a part list to correct.";
+fn family_quick() -> Schema {
+    obj(vec![
+        ("brief", desc("What the family is: overall sizes, parts, materials, what should vary", str_())),
+        ("base_family", opt(desc("A project family to change", str_max(MAX_FAMILY_NAME)))),
+        ("target", opt(desc("References of the elements the family is for", arr_max(str_(), 40)))),
+    ])
+}
+
+const LOAD_FAMILY_HELP: &str = "Plan: load a family definition. First family_find: a known family needs only numbers. For a new one call family_quick and pass its draft_id as draft. If that fails, or from a photo, read family_reference once, make what varies a parameter, call with place; every visible body needs mat(...) with a look. From a photo, first answer with sizes and a part list to correct.";
 
 // A slice, not a fixed-size array: the count can never drift from the entries.
 static CATALOG: &[ToolSpec] = &[
@@ -2251,6 +2259,7 @@ static CATALOG: &[ToolSpec] = &[
     read("family_reference", "Family text reference: statements, units, findings codes. Read once first.", no_args),
     read("family_validate", "Check a definition: report with codes and lines.", family_text_only),
     draft("family_draft", "Offer a checked definition as a draft in the family editor; an invalid text is refused with the report: then send only patch lines. Only the person loads it.", family_draft).at_version(2),
+    draft("family_quick", "Make a family from a brief at low cost: one separate model request writes the text, the program checks it and it becomes a draft as with family_draft. Answers draft_id for load_family. Use it first; if it fails, write the text yourself.", family_quick),
     propose("load_requirements", "Read information requirements from a workbook path or from rows and offer them to the person, who saves them as the project's requirements. Every refused cell is listed with sheet, row and column; nothing is saved while any is refused.", load_requirements),
 ];
 
@@ -2767,7 +2776,7 @@ mod tests {
         for n in writes {
             assert_eq!(spec(n).access, Access::Propose, "{n}");
         }
-        let drafts = ["family_draft"];
+        let drafts = ["family_draft", "family_quick"];
         for n in drafts {
             assert_eq!(spec(n).access, Access::Draft, "{n}");
         }
@@ -3171,8 +3180,8 @@ mod tests {
         let reads = catalog().iter().filter(|s| s.access == Access::Read).count();
         let names: HashSet<_> = catalog().iter().map(|s| s.name).collect();
         assert_eq!(names.len(), catalog().len(), "duplicate tool name");
-        assert_eq!((reads, catalog().len() - reads), (60, 67));
-        assert_eq!(catalog().len(), 127);
+        assert_eq!((reads, catalog().len() - reads), (60, 68));
+        assert_eq!(catalog().len(), 128);
     }
 
     #[test]

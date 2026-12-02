@@ -5,6 +5,7 @@
 //! the next request would otherwise be rejected as malformed.
 
 use crate::catalog;
+use crate::family_quick::SideStep;
 use crate::registry::{self, CmdError, ErrorCode};
 use crate::toolset;
 use crate::journal::{StepRecord, TaskJournal};
@@ -204,6 +205,11 @@ pub fn request_text() -> String {
 
 pub trait ToolHost {
     fn call(&mut self, name: &str, args: &J, cx: &CallCx<'_>) -> ToolOutcome;
+    /// Model requests the last call made by itself (`family_quick`): they join the turn's
+    /// journal, tokens and cost.
+    fn take_side_steps(&mut self) -> Vec<SideStep> {
+        Vec::new()
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -284,6 +290,10 @@ pub struct Conversation {
     step_started: Option<Instant>,
     /// A turn waiting for the host page's answer (browser build): `resume_turn` goes on with it.
     open: Option<OpenTurn>,
+    /// Requests made before the next turn that count in it.
+    side: Vec<SideStep>,
+    /// Cost of the chat's own last step: what the next one will likely cost.
+    last_step_cost: f64,
 }
 
 /// Where a turn stands between two model steps.
@@ -315,7 +325,7 @@ fn schemas_for(mode: Mode, images: bool, loaded: &std::collections::BTreeSet<Str
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Stop {
+pub(crate) enum Stop {
     Cancelled,
     Wall,
     Output,
@@ -332,22 +342,22 @@ impl Stop {
 }
 
 #[derive(Default)]
-struct PendingCall {
+pub(crate) struct PendingCall {
     id: String,
     name: String,
     args: String,
 }
 
 #[derive(Default)]
-struct StepAcc {
-    text: String,
+pub(crate) struct StepAcc {
+    pub(crate) text: String,
     calls: Vec<PendingCall>,
-    usage: Option<Usage>,
-    finish: Option<FinishReason>,
-    any: bool,
-    sent: bool,
+    pub(crate) usage: Option<Usage>,
+    pub(crate) finish: Option<FinishReason>,
+    pub(crate) any: bool,
+    pub(crate) sent: bool,
     bytes: usize,
-    stop: Option<Stop>,
+    pub(crate) stop: Option<Stop>,
 }
 
 impl StepAcc {
@@ -362,7 +372,7 @@ impl StepAcc {
     }
 }
 
-fn priced((price_in, price_out): (Option<f64>, Option<f64>), u: Usage) -> Option<f64> {
+pub(crate) fn priced((price_in, price_out): (Option<f64>, Option<f64>), u: Usage) -> Option<f64> {
     if price_in.is_none() && price_out.is_none() {
         return None;
     }
@@ -609,7 +619,7 @@ fn sleep_or_stop(wait: Duration, cancel: &CancelToken, deadline: Instant) -> Opt
     }
 }
 
-fn stream_once(
+pub(crate) fn stream_once(
     provider: &dyn Provider,
     req: &ChatRequest<'_>,
     cancel: &CancelToken,
@@ -706,6 +716,8 @@ impl Conversation {
             journal: TaskJournal::default(),
             step_started: None,
             open: None,
+            side: Vec::new(),
+            last_step_cost: 0.0,
         }
     }
 
@@ -814,6 +826,11 @@ impl Conversation {
         host: &mut dyn ToolHost,
         ev: &mut dyn FnMut(ConvoEvent),
     ) -> Result<TurnEnd, ProviderError> {
+        self.turn_delta = 0.0;
+        let mut turn = Usage::default();
+        for s in std::mem::take(&mut self.side) {
+            self.account_side(s, &mut turn, ev);
+        }
         if self.cancel.is_cancelled() {
             return Ok(TurnEnd::Cancelled);
         }
@@ -844,7 +861,6 @@ impl Conversation {
             parts,
         });
 
-        self.turn_delta = 0.0;
         let st = OpenTurn {
             mode,
             deadline,
@@ -852,7 +868,7 @@ impl Conversation {
             tools_tokens,
             sent_groups,
             turn_start,
-            turn: Usage::default(),
+            turn,
             steps: 0,
             tool_calls: 0,
             empty_replies: 0,
@@ -1084,6 +1100,9 @@ impl Conversation {
                     }
                     self.dispatch(&c.name, args, mode, host)
                 };
+                for s in host.take_side_steps() {
+                    self.account_side(s, &mut turn, ev);
+                }
                 ev(ConvoEvent::ToolEnd {
                     name: label.to_string(),
                     is_error: outcome.is_error,
@@ -1187,7 +1206,7 @@ impl Conversation {
         if steps == 0 {
             return 0.0;
         }
-        self.journal.steps.last().and_then(|s| s.cost).unwrap_or(0.0)
+        self.last_step_cost
     }
 
     /// Checked before a step: one that would pass the cap is not sent at all.
@@ -1270,8 +1289,64 @@ impl Conversation {
                 .map_or(0, |t| t.elapsed().as_millis().min(u128::from(u64::MAX)) as u64),
             tools: step.calls.iter().map(|c| tool_label(&c.name).to_string()).collect(),
         };
+        self.last_step_cost = rec.cost.unwrap_or(0.0);
         self.journal.steps.push(rec.clone());
         ev(ConvoEvent::Step(rec));
+    }
+
+    /// A request made beside the conversation, at its own prices.
+    fn account_side(&mut self, s: SideStep, turn: &mut Usage, ev: &mut dyn FnMut(ConvoEvent)) {
+        turn.add(s.usage);
+        self.session.add(s.usage);
+        let delta = s.cost.unwrap_or(0.0) - cost_of(&self.profile, s.usage).unwrap_or(0.0);
+        self.exec_delta += delta;
+        self.turn_delta += delta;
+        ev(ConvoEvent::Usage(UsageTotals {
+            session: self.session,
+            turn: *turn,
+            cost: self.session_cost(),
+        }));
+        let rec = StepRecord {
+            n: self.journal.steps.len() as u32 + 1,
+            role: StepRole::Executor,
+            model: s.model,
+            tokens_in: s.usage.input_tokens,
+            tokens_cached: s.usage.cache_read_tokens,
+            tokens_out: s.usage.output_tokens,
+            cost: s.cost,
+            charged: s.usage.charged(),
+            ms: s.ms,
+            tools: Vec::new(),
+        };
+        self.journal.steps.push(rec.clone());
+        ev(ConvoEvent::Step(rec));
+    }
+
+    /// The token the person's Stop sets.
+    pub fn cancel_token(&self) -> CancelToken {
+        self.cancel.clone()
+    }
+
+    /// Requests made before the next turn (a quick family that failed): they count in it.
+    pub fn queue_side(&mut self, steps: Vec<SideStep>) {
+        self.side.extend(steps);
+    }
+
+    /// A turn answered without the loop: its requests are accounted, and the chat keeps the
+    /// request and the reply so a follow-up can refer to them.
+    pub fn answer_aside(&mut self, user: String, steps: Vec<SideStep>, reply: &str, ev: &mut dyn FnMut(ConvoEvent)) -> TurnEnd {
+        self.journal = TaskJournal::new(&user);
+        self.open = None;
+        self.turn_delta = 0.0;
+        let mut turn = Usage::default();
+        for s in steps {
+            self.account_side(s, &mut turn, ev);
+        }
+        self.messages.push(Message::text(Role::User, user));
+        self.messages.push(Message::text(Role::Assistant, reply));
+        ev(ConvoEvent::Text(reply.to_string()));
+        self.journal.end = Some("answered".to_string());
+        TurnEnd::Answered
     }
 
     fn stream_with_retries(

@@ -138,6 +138,10 @@ impl Core {
             }
             return busy_because("changeset_open");
         }
+        // it would spend the person's model key
+        if spec.name == "family_quick" {
+            return CmdError::new(ErrorCode::NotAllowed, super::super::quick_family::AGENT_NOTE).outcome();
+        }
         if spec.name == "family_draft" {
             return self.family_draft_agent(&args, actor);
         }

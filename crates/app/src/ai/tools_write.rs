@@ -1042,16 +1042,18 @@ fn with_type(def: String) -> String {
 
 fn load_family(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let def = match (a["def"].as_str(), a["draft"].as_str()) {
-        (Some(d), _) => d.to_string(),
-        (None, Some(id)) => c
-            .fam_repair
-            .state(cx.actor, web_time::Instant::now())
-            .drafted(id)
-            .map(str::to_string)
-            .ok_or_else(|| {
+        (Some(d), None) => d.to_string(),
+        (None, Some(id)) => {
+            let repaired = c
+                .fam_repair
+                .state(cx.actor, web_time::Instant::now())
+                .drafted(id)
+                .map(str::to_string);
+            repaired.or_else(|| c.kept_draft(id)).ok_or_else(|| {
                 CmdError::wire(ErrorCode::NotFound, format!("no checked draft {}: send def", fmt::text(id)))
-            })?,
-        (None, None) => return Err("load_family needs def or draft".into()),
+            })?
+        }
+        _ => return Err(CmdError::wire(ErrorCode::InvalidArgs, "give either def or draft")),
     };
     let def = with_type(ddc_geom::component::parts::embed(&def));
     if !a["place"].is_null() {

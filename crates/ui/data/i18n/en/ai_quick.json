@@ -1,0 +1,15 @@
+{
+ "ai.quick.tip": "Quick family: one short request to the model instead of a long chat",
+ "ai.quick.create": "Make a family from this text",
+ "ai.quick.model": "Model for quick families",
+ "ai.quick.same": "Same as the chat",
+ "ai.quick.note_current": "The chosen model for quick families is not available for this project; the chat's model is used.",
+ "ai.quick.done": "The family {name} is ready as a draft. Press Apply to load it.",
+ "ai.quick.fallback": "The quick way did not work: {why}. Going on the normal way.",
+ "ai.quick.why.cancelled": "it was stopped",
+ "ai.quick.why.no_answer": "the model did not answer",
+ "ai.quick.why.cut": "the answer was too long and got cut off",
+ "ai.quick.why.invalid": "the family still had errors after one repair",
+ "ai.quick.why.not_here": "it is not available in the browser",
+ "api.cmd.family_quick": "Make a family from a brief with one model request"
+}

@@ -538,6 +538,18 @@ pub fn spawn_estimate(
     rx
 }
 
+/// The connection of the quick family: `None` when it may not be used without asking.
+pub fn quick_link(m: &Model, p: &Profile, once: Option<&str>) -> Option<ddc_ai::family_quick::Link> {
+    if uses_page(p, ON_WEB) {
+        return None;
+    }
+    let Gate::Ready { host } = gate(m, Some(p), once) else {
+        return None;
+    };
+    let provider = direct_provider(m, p, host).ok()?;
+    Some(ddc_ai::family_quick::Link { provider, profile: p.clone() })
+}
+
 fn direct_provider(
     m: &Model,
     p: &Profile,

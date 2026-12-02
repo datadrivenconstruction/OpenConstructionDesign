@@ -5304,7 +5304,7 @@
             "type": "string"
           },
           "draft": {
-            "description": "Instead of def: a draft_id",
+            "description": "The draft_id of a reply: its checked text is loaded instead of def",
             "maxLength": 80,
             "type": "string"
           },
@@ -5458,7 +5458,7 @@
           }
         ]
       },
-      "summary": "Plan: load a family definition. First family_find: a known family needs only numbers. For a new one read family_reference once, make what varies a parameter, call with place; every visible body needs mat(...) with a look. From a photo, first answer with sizes and a part list to correct.",
+      "summary": "Plan: load a family definition. First family_find: a known family needs only numbers. For a new one call family_quick and pass its draft_id as draft. If that fails, or from a photo, read family_reference once, make what varies a parameter, call with place; every visible body needs mat(...) with a look. From a photo, first answer with sizes and a part list to correct.",
       "surface": "all",
       "text": "api.cmd.load_family",
       "version": 3
@@ -17432,6 +17432,96 @@
       "surface": "all",
       "text": "api.cmd.family_draft",
       "version": 2
+    },
+    {
+      "destructive": false,
+      "id": "family_quick",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "base_family": {
+            "description": "A project family to change",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "brief": {
+            "description": "What the family is: overall sizes, parts, materials, what should vary",
+            "type": "string"
+          },
+          "target": {
+            "description": "References of the elements the family is for",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 40,
+            "type": "array"
+          }
+        },
+        "required": [
+          "brief"
+        ],
+        "type": "object"
+      },
+      "kind": "session",
+      "read_only": false,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Make a family from a brief at low cost: one separate model request writes the text, the program checks it and it becomes a draft as with family_draft. Answers draft_id for load_family. Use it first; if it fails, write the text yourself.",
+      "surface": "all",
+      "text": "api.cmd.family_quick",
+      "version": 1
     },
     {
       "destructive": false,

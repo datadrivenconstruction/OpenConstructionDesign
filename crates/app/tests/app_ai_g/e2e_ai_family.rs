@@ -82,3 +82,121 @@ fn draft_writes_no_journal() {
     assert_eq!(live_hash(&ed.model), hash);
     assert_eq!(ed.model.journal_len().unwrap(), ops);
 }
+
+const OAK_DESK: &str = "family Desk
+category furniture
+param Width length type 1200mm
+type \"Desk\" Width=1200mm
+extrude Board rect(0, 0, Width, 600mm) z(0, 40mm) mat(\"Oak\")
+";
+
+fn priced(provider: std::sync::Arc<ddc_ai::fake::ScriptedProvider>) -> ddc_app::ai::SessionCfg {
+    let mut c = cfg(provider);
+    c.profile.price_in_per_mtok = Some(1.0);
+    c.profile.price_out_per_mtok = Some(5.0);
+    c
+}
+
+fn say(t: &str) -> Vec<ddc_ai::fake::Script> {
+    vec![ddc_ai::fake::Script::Text(t.to_string())]
+}
+
+fn families(ed: &Editor) -> Vec<String> {
+    ed.model.families().unwrap().into_iter().map(|f| f.1).collect()
+}
+
+/// (text shown, journal steps) of the turn.
+fn shown(s: &mut ddc_app::ai::UiSession) -> (String, usize) {
+    let (mut text, mut steps) = (String::new(), 0);
+    for e in s.drain_events() {
+        match e {
+            UiEvent::Text(t) => text.push_str(&t),
+            UiEvent::Step(_) => steps += 1,
+            _ => {}
+        }
+    }
+    (text, steps)
+}
+
+/// The chat model hands the brief over and loads the checked draft by its id.
+#[test]
+fn the_chat_delegates_a_quick_family_and_loads_it_by_id() {
+    let mut ed = editor();
+    let p = ddc_ai::fake::ScriptedProvider::new(vec![
+        vec![tool("family_quick", json!({ "brief": "a desk" }))],
+        say(OAK_DESK),
+        vec![tool("load_family", json!({ "title": "Desk", "draft": "Desk" }))],
+        say("done"),
+    ]);
+    let mut s = start(&mut ed, priced(p.clone()));
+    turn(&mut s, &mut ed, "a desk", ddc_ai::Mode::Propose);
+    let r = tool_results(&p);
+    assert!(r.len() == 2 && r.iter().all(|x| !x.1), "{r:?}");
+    let req = &p.requests()[1];
+    assert!(req.tools.is_empty() && req.messages.len() == 2, "a bare request: {req:?}");
+    assert_eq!(shown(&mut s).1, 4, "the quick request is in the journal");
+    apply_and_check(&mut s, &mut ed);
+    assert_eq!(families(&ed), ["Desk"]);
+}
+
+/// The button: one request, a card, Apply as one undo step.
+#[test]
+fn the_button_makes_a_family_with_one_request() {
+    let mut ed = editor();
+    let p = ddc_ai::fake::ScriptedProvider::new(vec![say(OAK_DESK)]);
+    let mut s = start(&mut ed, priced(p.clone()));
+    s.set_quick(None, true);
+    turn(&mut s, &mut ed, "a desk", ddc_ai::Mode::Propose);
+    assert_eq!(p.requests().len(), 1);
+    assert_eq!(shown(&mut s).1, 1);
+    assert!(families(&ed).is_empty(), "nothing before Apply");
+    apply_and_check(&mut s, &mut ed);
+    assert_eq!(families(&ed), ["Desk"]);
+}
+
+/// The cheaper connection answers the quick request; the chat's own is not asked.
+#[test]
+fn the_button_uses_the_chosen_cheap_connection() {
+    let mut ed = editor();
+    let own = ddc_ai::fake::ScriptedProvider::new(vec![]);
+    let cheap = ddc_ai::fake::ScriptedProvider::new(vec![say(OAK_DESK)]);
+    let mut s = start(&mut ed, cfg(own.clone()));
+    let link = ddc_ai::family_quick::Link { provider: cheap.clone(), profile: ddc_ai::fake::profile() };
+    s.set_quick(Some(link), true);
+    turn(&mut s, &mut ed, "a desk", ddc_ai::Mode::Propose);
+    assert_eq!((own.requests().len(), cheap.requests().len()), (0, 1));
+}
+
+/// Two bad answers: the reason is said and the normal chat goes on with both requests counted.
+#[test]
+fn a_failed_quick_family_goes_on_in_the_chat_and_says_why() {
+    let mut ed = editor();
+    let p = ddc_ai::fake::ScriptedProvider::new(vec![
+        say(&OAK_DESK.replace("40mm)", "Thick)")),
+        say("sorry"),
+        say("the chat answers"),
+    ]);
+    let mut s = start(&mut ed, priced(p.clone()));
+    s.set_quick(None, true);
+    turn(&mut s, &mut ed, "a desk", ddc_ai::Mode::Propose);
+    assert_eq!(p.requests().len(), 3);
+    assert!(!p.requests()[2].tools.is_empty(), "the normal chat has its tools");
+    let (text, steps) = shown(&mut s);
+    let why = ddc_ui::Catalog::new(ddc_ui::i18n::current()).t("ai.quick.why.invalid");
+    assert!(text.contains(&why) && text.contains("the chat answers"), "{text}");
+    assert_eq!(steps, 3);
+}
+
+/// A body without a look is refused by the check and repaired once.
+#[test]
+fn a_body_without_a_look_is_repaired() {
+    let mut ed = editor();
+    let edit = "<<<<\nextrude Board rect(0, 0, Width, 600mm) z(0, 40mm) mat(\"Qqzx\")\n====\nextrude Board rect(0, 0, Width, 600mm) z(0, 40mm) mat(\"Oak\")\n>>>>";
+    let p = ddc_ai::fake::ScriptedProvider::new(vec![say(&OAK_DESK.replace("Oak", "Qqzx")), say(edit)]);
+    let mut s = start(&mut ed, cfg(p.clone()));
+    s.set_quick(None, true);
+    turn(&mut s, &mut ed, "a desk", ddc_ai::Mode::Propose);
+    assert_eq!(p.requests().len(), 2);
+    apply_and_check(&mut s, &mut ed);
+    assert_eq!(families(&ed), ["Desk"]);
+}
