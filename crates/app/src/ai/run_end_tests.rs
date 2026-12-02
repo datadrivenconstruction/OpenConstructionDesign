@@ -205,3 +205,30 @@ fn the_answer_language_follows_the_request_and_the_version_is_readable() {
     assert!(sent.contains("answer_language=English"), "{sent}");
     assert!(sent.contains(env!("CARGO_PKG_VERSION")), "{sent}");
 }
+
+/// Fourteen scripted tasks with the step counts of the logged runs. v1.6.0-preview.2 sends
+/// 1 192 094 tokens on the same file (wire JSON / 4), most of it tool lists repeated per step.
+#[test]
+fn replay_of_the_live_tasks_sends_fewer_tokens() {
+    let size = |r: &ddc_ai::fake::RecordedRequest| {
+        let tools: Vec<J> = r.tools.iter().map(|t| json!([t.name, t.description, t.input_schema])).collect();
+        let text: usize = r.messages.iter().map(|m| format!("{:?}", m.parts).len()).sum();
+        (json!(tools).to_string().len() + text) / 4
+    };
+    let tasks: Vec<J> = serde_json::from_str(include_str!("replay_tasks.json")).unwrap();
+    assert_eq!(tasks.len(), 14);
+    let mut total = 0;
+    for t in &tasks {
+        let steps = t["steps"].as_array().unwrap();
+        let mut turns: Vec<_> = steps.iter().map(|s| call(s[0].as_str().unwrap(), s[1].clone())).collect();
+        turns.push(say("done"));
+        let (q, p) = req("go", turns);
+        let r = run_with(&mut editor(), &q, Extras::default());
+        assert_eq!((r.limit, r.failed.as_deref()), (None, None), "{}", t["id"]);
+        let sent: usize = p.requests().iter().map(size).sum();
+        println!("replay {} steps {} tokens {sent}", t["id"], p.requests().len());
+        total += sent;
+    }
+    println!("replay total {total}");
+    assert!(total < 900_000, "{total}");
+}
