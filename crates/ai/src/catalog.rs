@@ -804,6 +804,60 @@ fn place_rooms() -> Schema {
     ])
 }
 
+fn walls_along_outline() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("level", level_ref()),
+        ("points", opt(desc("Axis corners [[x, y], ...] in metres, in order", arr_max(arr_max(num(), 2), 200)))),
+        ("from", opt(desc("Instead of points: the outline of floor:ID or room:ID (wall:n refs of this chat work)", str_max(40)))),
+        ("closed", opt(desc("A wall from the last corner back to the first (default true)", bool_()))),
+        ("height", opt(desc("Metres; default the storey height", num()))),
+        ("base_offset", opt(desc("Metres above the level (default 0)", num()))),
+        ("type", opt(desc("Wall type ref or name", str_max(80)))),
+    ])
+}
+
+fn slab_from_walls() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("level", opt(desc("level:ID or name; alone: a slab on the outer faces of each wall group of the level", str_max(80)))),
+        ("walls", opt(desc("Wall refs (wall:12, wall:n3) closing one loop: the slab follows their axes", arr_max(str_max(40), 100)))),
+        ("room", opt(desc("room:ID: the slab fills the room's boundary", str_max(40)))),
+        ("offset", opt(desc("Metres above the level (default 0)", num()))),
+        ("type", opt(desc("Slab type ref or name", str_max(80)))),
+    ])
+}
+
+fn openings_along() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("walls", desc("Wall refs (wall:12, wall:n3); each gets its own openings", arr_max(str_max(40), 100))),
+        ("kind", enum_(&["door", "window"])),
+        ("count", opt(desc("Openings per wall, evenly spread", int_range(1, 50)))),
+        ("spacing", opt(desc("Instead of count: metres between centres, centred on each wall", num()))),
+        ("width", opt(desc("Metres; door 0.9, window 1.2", num()))),
+        ("height", opt(desc("Metres; door 2.1, window 1.4", num()))),
+        ("sill", opt(desc("Metres; door 0, window 0.9", num()))),
+        ("margin", opt(desc("Metres kept free at each wall end (default 0.6)", num()))),
+    ])
+}
+
+fn copy_storey() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("from_level", level_ref()),
+        ("to_levels", opt(desc("Existing levels (level:ID or names) that take the copy", arr_max(str_max(80), 50)))),
+        ("count", opt(desc("Instead of to_levels: storeys above, new levels made where none stands", int_range(1, 50)))),
+        ("elevation_step", opt(desc("Metres between the storeys; default the storey height", num()))),
+        ("name_prefix", opt(desc("Names of new levels: prefix and a number (default Level)", str_max(60)))),
+        ("include", opt(desc("Categories to copy: wall, floor, column, beam, room, ceiling, stair, railing, comp, curtain, roof; default all but roof. Doors and windows come with their walls", arr_max(str_max(20), 11)))),
+    ])
+}
+
 fn plan_semantics() -> Schema {
     obj(vec![("title", opt(title()))])
 }
@@ -2165,6 +2219,10 @@ static CATALOG: &[ToolSpec] = &[
     propose("delete_level", "Plan: delete a level; the last level is refused.", delete_level).plan_item().with_effect(Effect::Overwrites),
     propose("set_value_source", "Plan: record where a value comes from: link, page, quote, confidence 0..1, attached document; clear removes it. Needs url, quote or attachment. In a family text use the source statement instead.", set_value_source).plan_item().with_effect(Effect::Overwrites),
     propose("place_rooms", "Plan: a room in every closed wall region of a level that has no room yet; numbers continue the level's sequence; kind sets the room kind. None free: no_effect.", place_rooms).plan_item().at_version(2),
+    propose("walls_along_outline", "Plan: walls along a polyline or closed outline (points, or a floor or room outline) in one item. `created` lists the walls in order.", walls_along_outline).plan_item(),
+    propose("slab_from_walls", "Plan: a floor slab from walls closing a loop, a room, or every wall group of a level. `created` lists the slabs.", slab_from_walls).plan_item(),
+    propose("openings_along", "Plan: doors or windows on several walls, a count per wall or a spacing, skipping places that clash. `created` lists them, `skipped` what did not fit.", openings_along).plan_item(),
+    propose("copy_storey", "Plan: copy a storey's elements onto other levels, or onto count new storeys above; levels are made where missing. `created` lists levels and copies.", copy_storey).plan_item(),
     propose("place_footings", "Plan: a concrete pad footing 1.2 x 1.2 x 0.5 m under every column of a level that has none. None free: no_effect.", place_footings).plan_item(),
     propose("set_material", "Plan: set how a material looks in 3D: a library class (look), a colour #RRGGBB, a built-in texture with its tile in metres, and surface values roughness, metallic, opacity and ior. A new name becomes a project material. Assign it to elements by name in layers, create_geometry parts and fields. Already so: no_effect.", set_material).plan_item().with_effect(Effect::Overwrites).at_version(2),
     propose(ELEM_SET, ELEM_SET_HELP, elem_set).plan_item().with_effect(Effect::Overwrites),
@@ -2735,6 +2793,10 @@ mod tests {
             "set_value_source",
             "place_rooms",
             "place_footings",
+            "walls_along_outline",
+            "slab_from_walls",
+            "openings_along",
+            "copy_storey",
             "create_terrain",
             "set_material",
             "elem_set",
@@ -2762,6 +2824,30 @@ mod tests {
             assert_eq!(spec(n).access, Access::Draft, "{n}");
         }
         assert_eq!(catalog().len(), reads.len() + writes.len() + drafts.len());
+    }
+
+    /// The batch build tools take their documented arguments and refuse a missing level.
+    #[test]
+    fn batch_build_tools_take_their_arguments() {
+        let ok = [
+            ("walls_along_outline", json!({"title": "W", "level": "level:1", "points": [[0, 0], [12, 0], [12, 10], [0, 10]], "height": 3.0})),
+            ("slab_from_walls", json!({"title": "S", "walls": ["wall:n1", "wall:n2"]})),
+            ("openings_along", json!({"title": "O", "walls": ["wall:n1"], "kind": "window", "spacing": 3.0})),
+            ("copy_storey", json!({"title": "C", "from_level": "Level 1", "count": 2, "include": ["wall", "floor"]})),
+        ];
+        for (name, args) in ok {
+            let s = spec(name);
+            assert_eq!(s.access, Access::Propose, "{name}");
+            (s.input)().validate(&args).unwrap_or_else(|e| panic!("{name}: {e}"));
+        }
+        let bad = [
+            ("walls_along_outline", json!({"title": "W", "points": [[0, 0], [1, 0]]})),
+            ("openings_along", json!({"title": "O", "walls": ["wall:1"], "kind": "skylight"})),
+            ("copy_storey", json!({"title": "C", "count": 2})),
+        ];
+        for (name, args) in bad {
+            assert!((spec(name).input)().validate(&args).is_err(), "{name}: {args}");
+        }
     }
 
     #[test]
@@ -3162,8 +3248,8 @@ mod tests {
         let reads = catalog().iter().filter(|s| s.access == Access::Read).count();
         let names: HashSet<_> = catalog().iter().map(|s| s.name).collect();
         assert_eq!(names.len(), catalog().len(), "duplicate tool name");
-        assert_eq!((reads, catalog().len() - reads), (61, 66));
-        assert_eq!(catalog().len(), 127);
+        assert_eq!((reads, catalog().len() - reads), (61, 70));
+        assert_eq!(catalog().len(), 131);
     }
 
     #[test]

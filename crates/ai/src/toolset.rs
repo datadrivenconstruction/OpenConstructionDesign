@@ -717,6 +717,18 @@ mod tests {
         assert!(groups().len() >= 8 && data().recipes.len() >= 6);
     }
 
+    /// The batch build tools sit in one group the prompt points to, so a build costs few calls.
+    #[test]
+    fn the_prompt_prefers_the_batch_build_tools() {
+        let sys = include_str!("../data/system.md");
+        let build = groups().iter().find(|g| g.name == "build").expect("build group");
+        for t in ["walls_along_outline", "slab_from_walls", "openings_along", "copy_storey"] {
+            assert!(build.tools.iter().any(|x| x == t), "{t} not in build");
+            assert!(sys.contains(&format!("`{t}`")), "system prompt does not name {t}");
+            assert!(catalog::find(t).is_some(), "{t} is not a tool");
+        }
+    }
+
     #[test]
     fn the_chat_sends_far_less_than_the_catalog_and_keeps_the_core() {
         let _on = generator_tools_scope(true);

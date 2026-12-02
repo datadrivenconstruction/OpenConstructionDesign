@@ -42,6 +42,7 @@ pub mod applied_glow;
 pub mod ghost;
 pub mod lower;
 pub mod materials;
+pub mod batch_cmds;
 pub mod modify_cmds;
 pub mod modify_plan;
 pub mod form_cmds;

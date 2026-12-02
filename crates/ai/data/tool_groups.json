@@ -14,6 +14,8 @@
                "array_elements", "offset_wall", "split_wall", "pin_elements", "flip_openings", "join_elements",
                "create_level", "edit_level", "delete_level", "set_value_source", "place_rooms", "place_footings", "create_terrain", "set_material", "elem_describe", "elem_set", "elem_set_type", "create_grids",
                "create_type", "add_param", "edit_wall_type", "copy_types_from", "underlay_trace", "edit_mass", "mass_to_family", "make_family", "plan_from_image"]},
+    {"name": "build", "about": "build a building step by step in few calls: walls along an outline, a slab from walls, doors and windows along walls, a storey copied up",
+     "tools": ["walls_along_outline", "slab_from_walls", "openings_along", "copy_storey"]},
     {"name": "view", "about": "select similar, isolate, colour by a property, reset the view",
      "tools": ["select_similar", "isolate_elements", "color_by", "reset_view"]},
     {"name": "data", "about": "schedules, spatial and relation queries, clashes, check checkpoints, saved measures, norms, requirements, rules, issues",

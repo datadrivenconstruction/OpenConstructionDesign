@@ -123,6 +123,10 @@ const APPLY_ELSEWHERE: &[(&str, &str)] = &[
     ("delete_level", "e2e_ai_levels: delete_level"),
     ("place_rooms", "e2e_ai_levels: place_rooms"),
     ("place_footings", "e2e_ai_levels: place_footings"),
+    ("walls_along_outline", "e2e_ai_batch: a_two_storey_house_is_built_in_five_calls"),
+    ("slab_from_walls", "e2e_ai_batch: a_two_storey_house_is_built_in_five_calls"),
+    ("openings_along", "e2e_ai_batch: a_two_storey_house_is_built_in_five_calls"),
+    ("copy_storey", "e2e_ai_batch: a_two_storey_house_is_built_in_five_calls"),
     ("create_terrain", "e2e_ai_levels: create_terrain"),
 ];
 /// Edit commands that do not write the model in an undo step: they save a card, an option copy
