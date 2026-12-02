@@ -79,19 +79,15 @@ const LANES: [&str; 17] = [
 ];
 
 /// Lower it whenever a gap goes; never raise it.
-const GAPS_CEILING: usize = 24;
+const GAPS_CEILING: usize = 5;
 
 /// (table, probe, group). Seeded from reading the code, before any run: the first build replaces it
 /// once with the output of `print_gaps`, after which it can only shrink.
 #[rustfmt::skip]
 pub(super) const GAPS: &[(&str, &str, &str)] = &[
     ("mesh", "rotate", "D5"),
-    ("opening", "grips", "B1"), ("opening", "array", "B1"),
-    ("mep_run", "plan", "A1"), ("mep_run", "move", "A1"), ("mep_run", "copy", "A1"), ("mep_run", "rotate", "A1"), ("mep_run", "mirror", "A1"), ("mep_run", "array", "A1"),
-    ("comp", "plan", "E4"),
-    ("rebar_set", "plan", "E6"),
-    ("analytical_adj", "plan", "E6"), ("analytical_adj", "3d", "E6"), ("analytical_adj", "props", "E6"), ("analytical_adj", "schedule", "E6"),
-    ("solid", "plan", "E7"), ("solid", "move", "E7"), ("solid", "copy", "E7"), ("solid", "rotate", "E7"), ("solid", "mirror", "E7"), ("solid", "array", "E7"),
+    // the axis lies on its member's centreline: a click takes the member, Tab reaches the axis
+    ("analytical_adj", "plan", "E6"), ("analytical_adj", "3d", "E6"),
     ("anno", "3d", "E8"), ("anno", "grips", "E8"),
 ];
 
@@ -465,8 +461,15 @@ fn has_key(key: &str) -> bool {
         .all(|l| catalog().table(l).contains_key(key))
 }
 
+/// An axis is selected by its scene id, not by the id of its adjustment row.
+fn sel_key(c: &Ctx, f: &Family) -> i64 {
+    super::rebar::axis_key(&c.ed.model, c.id)
+        .filter(|_| f.table == "analytical_adj")
+        .unwrap_or(c.id)
+}
+
 pub(super) fn plan(c: &mut Ctx, f: &Family) -> Probe {
-    let sel = f.sel(c.id).ok_or("no selection")?;
+    let sel = f.sel(sel_key(c, f)).ok_or("no selection")?;
     let rings = outlines(&c.ed, sel);
     let ring = rings.iter().find(|r| r.len() >= 2).ok_or("no plan outline")?;
     let n = ring.len() as f64;
@@ -675,9 +678,7 @@ fn delete(c: &mut Ctx, f: &Family) -> Probe {
     if let Cap::No(r) = f.xf.delete {
         return no_route(r);
     }
-    // an axis is selected by its scene id, not by the id of its adjustment row
-    let key = super::rebar::axis_key(&c.ed.model, c.id).filter(|_| f.table == "analytical_adj");
-    let sel = f.sel(key.unwrap_or(c.id)).ok_or("no selection")?;
+    let sel = f.sel(sel_key(c, f)).ok_or("no selection")?;
     let (table, id, wall) = (f.table, c.id, c.free_wall);
     let items = [(table, id)];
     let before = snap(c, &items);
