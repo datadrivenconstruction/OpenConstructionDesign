@@ -3499,6 +3499,85 @@
     },
     {
       "destructive": false,
+      "id": "check_layout",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "level": {
+            "description": "Level id; default every level",
+            "type": "integer"
+          },
+          "min_width": {
+            "description": "Narrowest allowed room in metres, 0.1 to 20; default 1.2",
+            "type": "number"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "kind": "query",
+      "read_only": true,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Layout findings: doors whose swing or landing is blocked by walls, furniture or columns, rooms no chain of doors links to an entrance (or a stair), rooms narrower than min_width. Each finding has rule, severity, refs and text. Read-only; it covers only these rules.",
+      "surface": "all",
+      "text": "api.cmd.check_layout",
+      "version": 1
+    },
+    {
+      "destructive": false,
       "id": "get_plan",
       "input": {
         "additionalProperties": false,

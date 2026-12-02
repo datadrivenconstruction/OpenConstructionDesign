@@ -249,6 +249,7 @@
  "ai.tool.add_param": "Preparing a parameter",
  "ai.tool.apply_fix": "Preparing a fix",
  "ai.tool.clash": "Looking for clashes",
+ "ai.tool.check_layout": "Checking doors and circulation",
  "ai.tool.create_elements": "Preparing new elements",
  "ai.tool.create_type": "Preparing a new type",
  "ai.tool.define_rule": "Writing a rule",
