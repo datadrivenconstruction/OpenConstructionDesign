@@ -4,7 +4,7 @@
 //! second registry of model operations, and no tool for settings, tokens, files, the network or SQL.
 
 use crate::catalog::{self, propose, read, Effect, Kind, ToolSpec};
-use crate::schema::{bool_, desc, int_range, map, obj, opt, str_, str_max, Schema};
+use crate::schema::{bool_, desc, enum_, int_range, map, obj, opt, str_, str_max, Schema};
 use crate::J;
 use serde_json::json;
 use std::sync::OnceLock;
