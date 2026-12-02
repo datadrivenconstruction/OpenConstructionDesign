@@ -621,6 +621,7 @@ fn fix_solid(s: &Stmt, x: &Fault, r: &Resolved) -> Option<(String, String)> {
 /// Sizes written without a unit. Read as millimetres only when one of them is too big for metres.
 fn in_mm(c: &mut Clauses) -> Option<String> {
     const SIZES: [&str; 7] = ["rect", "circle", "poly", "z", "range", "path", "axis"];
+    // num-lint: numbers of a family text, always dot-decimal
     let bare = |s: &str| s.trim().parse::<f64>().ok().filter(|v| v.is_finite() && *v != 0.0);
     let mut most: f64 = 0.0;
     for k in 0..c.it.len() {
