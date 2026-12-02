@@ -1,0 +1,8 @@
+{
+ "ai_effort.depth": "Thinking depth",
+ "ai_effort.depth_tip": "How long the model thinks before it answers. Deeper thinking is slower and costs more. If the service does not support it, the setting has no effect.",
+ "ai_effort.depth.auto": "Auto",
+ "ai_effort.depth.low": "Low",
+ "ai_effort.depth.medium": "Medium",
+ "ai_effort.depth.high": "High"
+}
