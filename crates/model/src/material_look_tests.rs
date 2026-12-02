@@ -326,3 +326,13 @@ fn a_new_solid_gets_its_material_row_and_undo_removes_it() {
     let e = m.add_solid(&long).unwrap_err().to_string();
     assert!(e.contains("201 characters") && e.contains("limit is 200"), "{e}");
 }
+
+#[test]
+fn plain_finishes_use_the_calm_texture_with_a_small_tile() {
+    use crate::material_look::look_by_key;
+    for k in ["paint", "fabric", "render", "plaster", "plastic", "floor"] {
+        let l = look_by_key(k).unwrap();
+        assert_eq!(l.texture, "plaster", "{k}");
+        assert!(l.tile_m <= 1.0, "{k} tile {}", l.tile_m);
+    }
+}
