@@ -3,6 +3,12 @@ on:
   push:
     # browser releases (v*-web.N) are built by web-erp-release.yml, not here
     tags: ['v*', '!v*-web*']
+  # Called by ci.yml for a nightly preview: the tag exists, the release is made here.
+  workflow_call:
+    inputs:
+      tag: {type: string, required: true}
+      new_release: {type: boolean, default: true}
+      macos: {type: boolean, default: true}
   # Rebuild assets of an existing release, e.g. targets: '["ubuntu-22.04"]'.
   workflow_dispatch:
     inputs:
@@ -19,14 +25,14 @@ env:
 jobs:
   create:
     name: create release
-    if: github.event_name == 'push'
+    if: github.event_name == 'push' || inputs.new_release
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - name: draft notes and release
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
+          TAG: ${{ inputs.tag || github.ref_name }}
         run: |
           pre=""
           notes="Release $TAG."
@@ -134,7 +140,7 @@ jobs:
   build-macos:
     name: build macOS beta ${{ matrix.arch }}
     needs: create
-    if: ${{ !cancelled() && (needs.create.result == 'success' || (github.event_name == 'workflow_dispatch' && inputs.macos)) }}
+    if: ${{ !cancelled() && (needs.create.result == 'success' || (github.event_name != 'push' && inputs.macos)) }}
     runs-on: macos-latest
     env:
       TAG: ${{ inputs.tag || github.ref_name }}
