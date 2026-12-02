@@ -277,6 +277,8 @@ limits! {
         tools: [], doc: "", src: ["app/src/ai/create_more.rs::MAX_TYPES_PER_CALL"];
     DELETE_NAMED = "delete_named", 300, Count, G, "a reply names what a delete takes along up to here; more is counted",
         tools: [], doc: "", src: ["app/src/ai/tools_write.rs::MAX_NAMED_GONE"];
+    SECTION_SIZE = "section_size", 5, Metres, G, "a larger section is a size in millimetres",
+        tools: [], doc: "", src: ["app/src/ai/section_text.rs::MAX_SIZE"];
     CRITIC_LISTED = "critic_listed", 12, Count, G, "findings listed per review cycle; the rest are counted",
         tools: [], doc: "", src: ["app/src/ai/critic_hook.rs::MAX_LISTED"];
     REPAIR_SHOWN = "repair_shown", 5, Count, G, "findings shown per family repair; the rest are counted",
