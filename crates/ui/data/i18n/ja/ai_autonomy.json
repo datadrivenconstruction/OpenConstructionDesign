@@ -1,0 +1,10 @@
+{
+ "ai.autonomy.title": "AIが自動で適用する範囲",
+ "ai.autonomy.ask": "確認",
+ "ai.autonomy.small": "小規模",
+ "ai.autonomy.auto": "自動",
+ "ai.autonomy.ask_hint": "すべてのプランは Apply を待ちます。",
+ "ai.autonomy.small_hint": "削除・タイプ・レベルを含まない小さなプランは自動で適用され、それ以外は Apply を待ちます。1回で元に戻せます。",
+ "ai.autonomy.auto_hint": "すべてのプランが自動で適用され、1回で元に戻せます。多数の要素を削除するプランは Apply を待ちます。",
+ "ai.autonomy.small_max": "小規模とは最大"
+}

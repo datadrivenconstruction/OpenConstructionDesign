@@ -1,0 +1,10 @@
+{
+ "ai.autonomy.title": "What the AI applies by itself",
+ "ai.autonomy.ask": "Ask",
+ "ai.autonomy.small": "Small",
+ "ai.autonomy.auto": "Auto",
+ "ai.autonomy.ask_hint": "Every plan waits for your Apply.",
+ "ai.autonomy.small_hint": "A small plan without deletions, types or levels is applied alone; the rest wait for Apply. Each is one undo step.",
+ "ai.autonomy.auto_hint": "Every plan is applied alone, as one undo step. A plan deleting many elements still waits for Apply.",
+ "ai.autonomy.small_max": "Small means at most"
+}

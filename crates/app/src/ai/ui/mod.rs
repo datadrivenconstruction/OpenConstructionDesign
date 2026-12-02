@@ -210,6 +210,8 @@ pub enum Action {
     ContinueTurn { raise: bool },
     /// Continue by itself after a stop at steps, calls, tokens or time.
     AutoContinue(bool),
+    /// The project's autonomy mode (`ai.autonomy`).
+    SetAutonomy(ddc_ai::catalog::Autonomy),
     /// Play the build of an applied plan, camera following.
     PlayBuild(Vec<ElKey>),
     /// The mode chip: how far one turn may go in this project.
@@ -489,6 +491,8 @@ pub struct PanelUi {
     pub snapshots: Arc<AtomicBool>,
     /// The card revision last drawn; an Apply or "Got it" acts on that one only.
     shown_rev: u64,
+    /// The card revision the assistant already pressed Apply for (`ai.autonomy`): once per card.
+    auto_rev: Option<u64>,
     /// The revision whose card was drawn in this frame and in the one before; `None`: not drawn.
     card_rev: [Option<u64>; 2],
     pub sent: sent::SentLog,
@@ -1157,6 +1161,24 @@ impl PanelUi {
         }
     }
 
+    /// Presses Apply for a card the project's `ai.autonomy` lets the assistant apply alone: the
+    /// same Apply as the person's, so one undo step and the same receipt. Once per card revision.
+    fn auto_apply(&mut self, app: &mut EditorApp, facts: &Facts) {
+        let Some(plan) = facts.plan.as_ref().filter(|_| facts.can_apply && !facts.busy) else {
+            return;
+        };
+        if self.auto_rev == Some(facts.plan_rev) || crate::ai::apply_job::busy() {
+            return;
+        }
+        let m = &app.ed.model;
+        let mode = crate::ai::autonomy::read(m);
+        if !crate::ai::autonomy::applies_alone(mode, &crate::ai::autonomy::Gate::of(plan), crate::ai::autonomy::small_max(m)) {
+            return;
+        }
+        self.auto_rev = Some(facts.plan_rev);
+        self.apply(app);
+    }
+
     /// The person's Apply: the write runs on a worker while the window shows its progress
     /// (`apply_job`), the rest when the model is back ([`applied`]).
     fn apply(&mut self, app: &mut EditorApp) {
@@ -1363,6 +1385,9 @@ impl PanelUi {
             }
             Action::AutoContinue(on) => {
                 let _ = app.ed.model.set_ai_policy(connect::AUTO_CONTINUE_KEY, if on { "1" } else { "0" });
+            }
+            Action::SetAutonomy(a) => {
+                let _ = crate::ai::autonomy::set(&app.ed.model, a);
             }
             Action::SetReach(r) => {
                 if app.ed.set_reach(r).is_ok() {
@@ -1992,6 +2017,7 @@ pub fn show(app: &mut EditorApp, ctx: &egui::Context) {
     let facts = Facts::read();
     st.shown_rev = facts.plan_rev;
     st.card_rev = [None, st.card_rev[0]];
+    st.auto_apply(app, &facts);
     st.retry_step(app, ctx, facts.plan.is_some() || !facts.proposals.is_empty());
     if !facts.busy {
         st.starting = false;
@@ -2936,3 +2962,6 @@ pub fn answer_family_offer(ctx: &egui::Context) {
 pub fn take_family_drafts() -> Vec<(String, String, Option<String>, (u32, u64))> {
     with(|p| std::mem::take(&mut p.family_drafts))
 }
+
+#[cfg(test)]
+mod tests_autonomy;

@@ -114,8 +114,9 @@ pub struct Settings {
     /// The money cap of the whole project and the size that asks for "Allow large".
     project_cost: String,
     plan_confirm: String,
+    auto_small: String,
     /// Refusal of the last typed cost / token limit (catalog key); the typed text stays.
-    limit_err: [Option<&'static str>; 5],
+    limit_err: [Option<&'static str>; 6],
     consents: Vec<String>,
     /// Set by the hosted preset: the address field takes focus on the next frame.
     focus_url: bool,
@@ -275,7 +276,8 @@ impl Settings {
         self.max_wall = stored_text(m.ai_policy("limits.max_wall_s").ok().flatten(), mark);
         self.project_cost = stored_text(m.ai_policy(connect::PROJECT_COST_KEY).ok().flatten(), mark);
         self.plan_confirm = stored_text(m.ai_policy(validate::PlanCaps::KEYS[0]).ok().flatten(), mark);
-        self.limit_err = [None; 5];
+        self.auto_small = stored_text(m.ai_policy(crate::ai::autonomy::SMALL_KEY).ok().flatten(), mark);
+        self.limit_err = [None; 6];
         self.consents = consents_of(m);
         self.load_form();
     }
@@ -1291,6 +1293,8 @@ fn project(ui: &mut Ui, s: &mut Settings, cx: &Cx<'_>, acts: &mut Vec<Action>) {
         let _ = m.set_ai_policy(connect::PLAY_BUILD_KEY, if play { "1" } else { "0" });
     }
     kit::caption(ui, th, &cat.t("ai.settings.play_build_hint"));
+    kit::section_title(ui, th, &cat.t("ai.autonomy.title"));
+    super::depth_chip::autonomy_picker(ui, cx, acts);
     let mut web = connect::policy_flag(m, crate::ai::doc_tools::WEB_KEY, false);
     if kit::checkbox(ui, th, &mut web, &cat.t("ai.settings.web")).changed() {
         let _ = m.set_ai_policy(crate::ai::doc_tools::WEB_KEY, if web { "1" } else { "0" });
@@ -1355,6 +1359,16 @@ fn project(ui: &mut Ui, s: &mut Settings, cx: &Cx<'_>, acts: &mut Vec<Action>) {
                 "ai.settings.unit_items",
                 &mut s.plan_confirm,
                 &mut s.limit_err[4],
+                acts,
+            );
+            limit_field(
+                ui,
+                cx,
+                &cat.t("ai.autonomy.small_max"),
+                crate::ai::autonomy::SMALL_KEY,
+                "ai.settings.unit_items",
+                &mut s.auto_small,
+                &mut s.limit_err[5],
                 acts,
             );
         });

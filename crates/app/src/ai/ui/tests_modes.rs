@@ -115,6 +115,8 @@ pub(crate) fn connect() {
 
 /// A real `generate_project` draft from the scripted model, waiting in the session.
 pub(crate) fn draft(app: &mut EditorApp) {
+    // the tests press Apply themselves: the default mode would apply the card alone
+    crate::ai::autonomy::set(&app.ed.model, ddc_ai::catalog::Autonomy::Ask).unwrap();
     let spec = serde_json::json!({"spec": {"typology": "house", "floors": 2}});
     let turns = vec![
         vec![Script::Tool { name: "generate_project".to_string(), args: spec }],

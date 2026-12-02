@@ -1,0 +1,10 @@
+{
+ "ai.autonomy.title": "Что ИИ применяет сам",
+ "ai.autonomy.ask": "Спрашивать",
+ "ai.autonomy.small": "Малое",
+ "ai.autonomy.auto": "Авто",
+ "ai.autonomy.ask_hint": "Каждый план ждёт вашего Apply.",
+ "ai.autonomy.small_hint": "Небольшой план без удалений, типов и уровней применяется сам, остальные ждут Apply. Каждый план это один шаг отмены.",
+ "ai.autonomy.auto_hint": "Любой план применяется сам одним шагом отмены. План с массовым удалением всё равно ждёт Apply.",
+ "ai.autonomy.small_max": "Малое: не более"
+}

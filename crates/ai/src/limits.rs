@@ -201,6 +201,8 @@ limits! {
         tools: [], doc: "", src: ["app/src/ai/validate.rs::LARGE_PLAN"];
     PLAN_DELETE = "plan_delete", 50, Count, project(1, 10_000_000), "a plan deleting more elements asks for Allow large",
         tools: [], doc: "", src: ["app/src/ai/validate.rs::LARGE_DELETE"];
+    AUTO_SMALL = "auto_small", 20, Count, project(1, 10_000), "a plan changing more elements waits for Apply even when the assistant applies small plans itself",
+        tools: [], doc: "", src: ["app/src/ai/autonomy.rs::SMALL_MAX"];
 
     // guards: memory and loop safety
     APPLY_PART = "apply_part", 50_000, Count, G, "an Apply of any size reports its progress after this many written rows",

@@ -90,6 +90,21 @@ pub fn reach_picker(ui: &mut Ui, cx: &Cx<'_>, acts: &mut Vec<Action>) {
     super::kit::caption(ui, cx.th, &cx.cat.t(hint));
 }
 
+/// "Ask / Small / Auto": which plans the assistant applies without waiting for Apply, as the
+/// settings show it. A mass delete asks in every mode.
+pub fn autonomy_picker(ui: &mut Ui, cx: &Cx<'_>, acts: &mut Vec<Action>) {
+    use ddc_ai::catalog::Autonomy;
+    let cur = crate::ai::autonomy::read(&cx.ed.model);
+    let name = |a: Autonomy| format!("ai.autonomy.{}", a.key());
+    let labels: Vec<String> = Autonomy::ALL.iter().map(|a| cx.cat.t(&name(*a))).collect();
+    let items: Vec<&str> = labels.iter().map(String::as_str).collect();
+    let sel = Autonomy::ALL.iter().position(|a| *a == cur).unwrap_or(0);
+    if let Some(i) = widgets::segmented(ui, cx.th, &items, sel) {
+        acts.push(Action::SetAutonomy(Autonomy::ALL[i]));
+    }
+    super::kit::caption(ui, cx.th, &cx.cat.t(&format!("{}_hint", name(cur))));
+}
+
 fn reach_chip(ui: &mut Ui, cx: &Cx<'_>, acts: &mut Vec<Action>) {
     let (th, cat) = (cx.th, cx.cat);
     let cur = super::connect::reach_of(&cx.ed.model);
