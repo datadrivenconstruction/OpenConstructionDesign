@@ -20,9 +20,13 @@ fn spec(cat: Cat, lang: Lang) -> (Vec<Col>, &'static str) {
                 col("vol", tl(lang, "sched.col.volume"), K::Vol, E::No),
                 col("surf", tl(lang, "sched.col.surface"), K::Area, E::No),
             ],
-            "SELECT c.id, t.name, CASE WHEN c.structural THEN 'yes' ELSE 'no' END, \
-             q.length, q.volume, q.surface FROM col c JOIN member_type t ON t.id=c.mtype \
-             LEFT JOIN member_qty q ON q.kind='column' AND q.ref=c.id WHERE c.level=?1 ORDER BY c.id",
+            concat!(
+                "SELECT c.id, t.name, CASE WHEN c.structural THEN 'yes' ELSE 'no' END, ",
+                "q.length, q.volume, q.surface FROM col c JOIN member_type t ON t.id=c.mtype ",
+                "LEFT JOIN member_qty q ON q.kind='",
+                ddc_model::kind_column!(),
+                "' AND q.ref=c.id WHERE c.level=?1 ORDER BY c.id"
+            ),
         ),
         Cat::Beams => (
             vec![
