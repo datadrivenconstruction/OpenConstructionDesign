@@ -57,8 +57,6 @@ windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_Securit
 
 [dev-dependencies]
 ddc-io = { path = ".", features = ["dxf-write"] }
-# sample floors for the plan-from-image bench (tests/plan_image_bench.rs)
-ddc-gen = { path = "../gen" }
 proptest = { version = "1", default-features = false, features = ["std"] }
 roxmltree = "0.20"
 # the browser codec is tested on desktop too
