@@ -22,7 +22,7 @@ fn spec(cat: Cat, lang: Lang) -> (Vec<Col>, &'static str) {
             ],
             "SELECT c.id, t.name, CASE WHEN c.structural THEN 'yes' ELSE 'no' END, \
              q.length, q.volume, q.surface FROM col c JOIN member_type t ON t.id=c.mtype \
-             LEFT JOIN member_qty q ON q.kind='col' AND q.ref=c.id WHERE c.level=?1 ORDER BY c.id",
+             LEFT JOIN member_qty q ON q.kind='column' AND q.ref=c.id WHERE c.level=?1 ORDER BY c.id",
         ),
         Cat::Beams => (
             vec![
@@ -637,5 +637,31 @@ mod tests {
             let en = super::super::build_in(&e, Cat::Columns, false);
             assert_eq!(en.rows[0].vals[2], Val::T("Yes".into()));
         }
+    }
+
+    #[test]
+    fn column_schedule_carries_the_quantities_of_the_member() {
+        let mut e = Editor::new_in_memory().unwrap();
+        let mt = e
+            .model
+            .add_member_type("C2", &ddc_model::MemberShape::Rect { b: 0.4, h: 0.4 }, "Concrete")
+            .unwrap();
+        e.model
+            .add_column(&ddc_model::ColumnSpec {
+                level: e.level,
+                top_level: None,
+                member_type: mt,
+                structural: true,
+                at: (1.0, 1.0),
+                base_offset: 0.0,
+                top_offset: 3.0,
+                rotation: 0.0,
+                top_at: None,
+            })
+            .unwrap();
+        e.reload().unwrap();
+        let tb = super::super::build(&e, Cat::Columns);
+        assert!(matches!(tb.rows[0].vals[3], Val::N(l) if (l - 3.0).abs() < 1e-9), "{:?}", tb.rows[0].vals[3]);
+        assert!(matches!(tb.rows[0].vals[4], Val::N(v) if (v - 0.48).abs() < 1e-9), "{:?}", tb.rows[0].vals[4]);
     }
 }

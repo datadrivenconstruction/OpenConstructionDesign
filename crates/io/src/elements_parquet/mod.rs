@@ -18,13 +18,15 @@ mod rows;
 mod writer;
 
 #[cfg(test)]
+mod qty_tests;
+#[cfg(test)]
 mod tests;
 
 pub use crate::takeoff::{
     collect_layers, layer_function, layers_json, quantity_for_unit, CostItem, CostMatch, CostSuggestion, CostTable, LayerRow, MatchBy,
     LAYERS_FORMAT, LAYERS_PROP,
 };
-pub use rows::{collect, glb_box, short_hash, slug, Collected, Geo, GeoMap, GEOMETRY_NONE};
+pub use rows::{collect, glb_box, missing_reason, QTY_REASON_PREFIX, short_hash, slug, Collected, Geo, GeoMap, GEOMETRY_NONE};
 pub use writer::{read_parquet, write_parquet, COLUMNS, ROW_GROUP_MAX};
 #[cfg(test)]
 use writer::write_parquet_with;

@@ -120,6 +120,16 @@ pub const STRUCT_KINDS: [&str; 6] = [
     "beam_system",
 ];
 
+/// `kind` under which the derived quantity tables (`member_qty`, `struct_qty`) hold the rows of
+/// an element table; every reader of those tables takes the kind from here.
+pub fn quantity_kind(table: &str) -> &str {
+    match table {
+        "col" => "column",
+        "iso_footing" => "footing",
+        o => o,
+    }
+}
+
 /// Element table by kind.
 pub(crate) fn table_of(kind: &str) -> Option<&'static str> {
     Some(match kind {

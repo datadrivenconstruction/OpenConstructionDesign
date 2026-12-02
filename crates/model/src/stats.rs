@@ -352,7 +352,7 @@ impl Model {
                 "SELECT q.length, q.volume, q.material FROM struct_qty q JOIN \"{table}\" e \
                  ON e.id=q.ref WHERE q.kind=?1 AND e.level=?2"
             ))?;
-            let rows = st.query_map(params![table, level], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?;
+            let rows = st.query_map(params![crate::struct_ext::quantity_kind(table), level], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?;
             for r in rows {
                 let (l, v, m): (f64, f64, String) = r?;
                 add(key, 0, l, 0.0, v, &m);

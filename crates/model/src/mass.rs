@@ -1187,11 +1187,7 @@ fn write(db: &Connection, s: &MassSpec, id: Option<i64>) -> Result<i64, Error> {
 }
 
 fn member_kind(kind: &str) -> &str {
-    if kind == "col" {
-        "column"
-    } else {
-        kind
-    }
+    crate::struct_ext::quantity_kind(kind)
 }
 
 /// Part of an element solid: the layer position in the type (material and quantities follow it) and the solid in

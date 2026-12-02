@@ -208,9 +208,9 @@ const SPECS: &[Spec] = &[
         disc: "structure",
         tkey: "footing/isolated",
         sql: "SELECT f.id, f.level, 'Footing', 'isolated', f.material, \
-              (SELECT SUM(q.length) FROM struct_qty q WHERE q.kind='iso_footing' AND q.ref=f.id), \
-              (SELECT SUM(q.area) FROM struct_qty q WHERE q.kind='iso_footing' AND q.ref=f.id), NULL, \
-              (SELECT SUM(q.volume) FROM struct_qty q WHERE q.kind='iso_footing' AND q.ref=f.id), NULL, \
+              (SELECT SUM(q.length) FROM struct_qty q WHERE q.kind='footing' AND q.ref=f.id), \
+              (SELECT SUM(q.area) FROM struct_qty q WHERE q.kind='footing' AND q.ref=f.id), NULL, \
+              (SELECT SUM(q.volume) FROM struct_qty q WHERE q.kind='footing' AND q.ref=f.id), NULL, \
               NULL,NULL,NULL,NULL,NULL,NULL FROM iso_footing f ORDER BY f.id",
     },
     Spec {
@@ -339,17 +339,30 @@ fn pos(v: &[Value], k: usize) -> Option<f64> {
     v.get(k).and_then(f)
 }
 
+/// Length of a run axis: the text the model stores ("x y z;x y z"), else a JSON array of points.
 fn run_length(points: &str) -> Option<f64> {
-    let j: serde_json::Value = serde_json::from_str(points).ok()?;
-    let p: Vec<[f64; 3]> = j
-        .as_array()?
-        .iter()
-        .map(|q| {
-            let a = q.as_array()?;
-            Some([a.first()?.as_f64()?, a.get(1)?.as_f64()?, a.get(2).and_then(|z| z.as_f64()).unwrap_or(0.0)])
-        })
-        .collect::<Option<_>>()?;
-    Some(p.windows(2).map(|w| ((w[1][0] - w[0][0]).powi(2) + (w[1][1] - w[0][1]).powi(2) + (w[1][2] - w[0][2]).powi(2)).sqrt()).sum())
+    let p: Vec<(f64, f64, f64)> = match ddc_model::parse_points(points) {
+        Some(p) => p,
+        None => {
+            let j: serde_json::Value = serde_json::from_str(points).ok()?;
+            j.as_array()?
+                .iter()
+                .map(|q| {
+                    let a = q.as_array()?;
+                    Some((a.first()?.as_f64()?, a.get(1)?.as_f64()?, a.get(2).and_then(|z| z.as_f64()).unwrap_or(0.0)))
+                })
+                .collect::<Option<_>>()?
+        }
+    };
+    (p.len() >= 2).then(|| {
+        p.windows(2).map(|w| ((w[1].0 - w[0].0).powi(2) + (w[1].1 - w[0].1).powi(2) + (w[1].2 - w[0].2).powi(2)).sqrt()).sum()
+    })
+}
+
+/// Mass of an element of one material: volume times the density of the material, when both are known.
+fn weight_of(material: Option<&str>, volume: Option<f64>) -> Option<f64> {
+    let w = ddc_model::density(material?)? * volume?;
+    w.is_finite().then_some(w)
 }
 
 fn in_ring(r: &[(f64, f64)], x: f64, y: f64) -> bool {
@@ -591,7 +604,11 @@ pub fn collect(m: &mut Model, geo: &GeoMap) -> Result<Collected, String> {
                     area_gross_m2: gross,
                     volume_m3: vol,
                     volume_gross_m3: vgross,
-                    weight_kg: None,
+                    weight_kg: if matches!(sp.cat, "wall" | "slab" | "roof" | "ceiling") {
+                        None // layered: no single material
+                    } else {
+                        weight_of(s(&v[4]).as_deref(), vol)
+                    },
                     count: Some(1),
                     bbox,
                     props: props_json(m, &prov, sp.table, sp.cat, id, &[])?,
@@ -635,7 +652,16 @@ pub fn collect(m: &mut Model, geo: &GeoMap) -> Result<Collected, String> {
             .into_iter()
             .filter_map(|r| Some((i(&r[0])?, r)))
             .collect();
+        // the fill of a door or window opening is that opening, which is exported already
+        let filled: std::collections::HashSet<i64> = if has_table(m, "opening_comp") {
+            run(m, "SELECT comp FROM opening_comp").unwrap_or_default().iter().filter_map(|r| i(&r[0])).collect()
+        } else {
+            Default::default()
+        };
         for r in recs {
+            if filled.contains(&r.id) {
+                continue;
+            }
             let key = key_of(m, "comp", "component", r.id)?;
             let q = qty.get(&r.id);
             let storey = levels.get(&r.level).map(|l| l.0.clone());
@@ -696,7 +722,57 @@ pub fn collect(m: &mut Model, geo: &GeoMap) -> Result<Collected, String> {
         }
     }
     add_derived_props(m, &seen, &mut out.rows)?;
+    for r in out.rows.iter_mut() {
+        note_missing(r);
+    }
     Ok(out)
+}
+
+/// Prefix of the props that say why a quantity is empty: `DDC_QtyReason.<column>` is one of
+/// `no_geometry`, `not_applicable`, `open_shell`, `no_density`. A filled quantity has none.
+pub const QTY_REASON_PREFIX: &str = "DDC_QtyReason.";
+
+/// Why an empty quantity of `r` is empty; `None` when the column is filled.
+pub fn missing_reason(r: &ElementRow, column: &str) -> Option<&'static str> {
+    let filled = match column {
+        "length_m" => r.length_m,
+        "area_m2" => r.area_m2,
+        "volume_m3" => r.volume_m3,
+        "weight_kg" => r.weight_kg,
+        _ => return None,
+    };
+    if filled.is_some() {
+        return None;
+    }
+    let kind = r.element_type.as_str();
+    Some(match column {
+        "length_m" if matches!(kind, "Slab" | "Roof" | "Ceiling" | "Room" | "Mass" | "Mesh" | "Toposolid" | "Solid" | "Ramp") => "not_applicable",
+        "area_m2" if matches!(kind, "MepRun" | "Mass" | "Mesh") => "not_applicable",
+        "volume_m3" if matches!(kind, "Opening" | "Door" | "Window" | "CurtainWall") => "not_applicable",
+        "volume_m3" if matches!(kind, "Mesh" | "Mass") => "open_shell",
+        "weight_kg" if r.volume_m3.is_none() => return missing_reason(r, "volume_m3").or(Some("no_geometry")),
+        "weight_kg" => "no_density",
+        _ => "no_geometry",
+    })
+}
+
+fn note_missing(r: &mut ElementRow) {
+    let reasons: Vec<(&str, &str)> = ["length_m", "area_m2", "volume_m3", "weight_kg"]
+        .into_iter()
+        .filter_map(|c| missing_reason(r, c).map(|x| (c, x)))
+        .collect();
+    if reasons.is_empty() {
+        return;
+    }
+    let mut o = r
+        .props
+        .as_deref()
+        .and_then(|p| serde_json::from_str::<serde_json::Map<String, serde_json::Value>>(p).ok())
+        .unwrap_or_default();
+    for (c, x) in reasons {
+        o.insert(format!("{QTY_REASON_PREFIX}{c}"), serde_json::json!(x));
+    }
+    r.props = Some(serde_json::Value::Object(o).to_string());
 }
 
 /// Values the model derives rather than stores as properties: the exterior flag of a wall
