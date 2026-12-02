@@ -11875,6 +11875,15 @@
             "description": "Four elevations with level marks; default true",
             "type": "boolean"
           },
+          "ifc_schema": {
+            "description": "IFC version of the ifc output; default IFC4X3",
+            "enum": [
+              "IFC4X3",
+              "IFC4",
+              "IFC2X3"
+            ],
+            "type": "string"
+          },
           "language": {
             "description": "Locale of the words on the sheets; default the person's interface language",
             "enum": [
@@ -11925,6 +11934,18 @@
               "zh"
             ],
             "type": "string"
+          },
+          "outputs": {
+            "description": "Files written after the person's Apply: pdf (the set in one file), ifc",
+            "items": {
+              "enum": [
+                "pdf",
+                "ifc"
+              ],
+              "type": "string"
+            },
+            "maxItems": 2,
+            "type": "array"
           },
           "paper": {
             "description": "Sheet size, landscape; default the smallest that fits",
@@ -12095,7 +12116,7 @@
       "summary": "Plan: a printable drawing set of the whole model on numbered sheets: floor plans with axes, dimension chains and room, door and window tags (alike floors share one typical floor plan); two sections; four elevations; room, door and window schedules split over sheets; title blocks filled from the project information; the sheet list on the first sheet. Running it again updates the same sheets. After Apply, open each sheet with render_sheet and fix what is cut, overlapping or empty.",
       "surface": "all",
       "text": "api.cmd.create_drawing_set",
-      "version": 3
+      "version": 4
     },
     {
       "destructive": false,
@@ -13924,6 +13945,15 @@
             "description": "Plain file name ending in .ifc, no folders. It is written into the project's exports folder",
             "maxLength": 120,
             "type": "string"
+          },
+          "ifc_schema": {
+            "description": "IFC version; default IFC4",
+            "enum": [
+              "IFC4X3",
+              "IFC4",
+              "IFC2X3"
+            ],
+            "type": "string"
           }
         },
         "required": [
@@ -13990,7 +14020,7 @@
       "summary": "Write the project as an IFC file into the project's exports folder (next to the saved project). Only a plain file name is accepted; the model does not change.",
       "surface": "agent",
       "text": "api.cmd.export_ifc",
-      "version": 1
+      "version": 2
     }
   ],
   "error": {
