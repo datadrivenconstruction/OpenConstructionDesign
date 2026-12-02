@@ -991,7 +991,7 @@ pub(super) fn plan_type(
     cx: &CallCx<'_>,
 ) -> Result<((u32, (usize, usize, usize)), Vec<String>), String> {
     let word = a["cat"].as_str().ok_or("cat must be text")?;
-    let cat = norm_cat(word).ok_or_else(|| format!("unknown category: {}", fmt::text(word)))?;
+    let cat = plan::type_cat(word).ok_or_else(|| format!("unknown category: {}", fmt::text(word)))?;
     let table = match cat {
         "wall" => "wall_type",
         "floor" | "roof" | "ceiling" => "slab_type",

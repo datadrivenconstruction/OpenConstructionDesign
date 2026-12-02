@@ -267,7 +267,7 @@ fn list_types(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
     let tables: Vec<&str> = match a["cat"].as_str() {
         None => vec!["wall_type", "slab_type", "member_type", "comp_type"],
         Some(w) => {
-            match norm_cat(w).ok_or_else(|| format!("unknown category: {}", fmt::text(w)))? {
+            match plan::type_cat(w).ok_or_else(|| format!("unknown category: {}", fmt::text(w)))? {
                 "wall" => vec!["wall_type"],
                 "floor" | "roof" | "ceiling" => vec!["slab_type"],
                 "column" | "beam" => vec!["member_type"],
