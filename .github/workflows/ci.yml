@@ -74,7 +74,9 @@ jobs:
   test:
     name: test ${{ matrix.unit.crate }}${{ matrix.unit.shard && format(' {0}', matrix.unit.shard) || '' }} (${{ matrix.os }})
     needs: plan
-    runs-on: ${{ matrix.os }}
+    # shards marked pc run on the owner's PC runner while the repository variable PC_RUNNER is 'on'
+    # (set it to anything else when the PC is off); otherwise they use the hosted runner
+    runs-on: ${{ (matrix.unit.pc && matrix.os == 'windows-latest' && vars.PC_RUNNER == 'on') && fromJSON('["self-hosted","ocd-pc"]') || matrix.os }}
     timeout-minutes: 40
     strategy:
       fail-fast: false
@@ -103,8 +105,8 @@ jobs:
           - {crate: ddc-app, shard: 4/8}
           - {crate: ddc-app, shard: 5/8}
           - {crate: ddc-app, shard: 6/8}
-          - {crate: ddc-app, shard: 7/8}
-          - {crate: ddc-app, shard: 8/8}
+          - {crate: ddc-app, shard: 7/8, pc: true}
+          - {crate: ddc-app, shard: 8/8, pc: true}
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/crate-test
