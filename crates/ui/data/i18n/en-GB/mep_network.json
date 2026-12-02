@@ -102,6 +102,8 @@
  "mep.issue.rule_insulation": "Run {run}: insulation {value} mm, required at least {limit} mm ({cite}).",
  "mep.issue.rule_slope": "Run {run}: slope {value} %, required at least {limit} % ({cite}).",
  "mep.issue.rule_speed": "Run {run}: speed {value} m/s, allowed at most {limit} m/s ({cite}).",
+ "mep.issue.rule_wall": "Run {run}: pipe axis to wall {value} mm, required at least {limit} mm ({cite}).",
+ "mep.issue.run_close": "Run {run}: only {gap} mm of free space to run {other} beside it; move them apart.",
  "mep.issue.slope_low": "Run {run} slopes {pct} %, the guide value is at least {min} %.",
  "mep.issue.slope_reverse": "Run {run} slopes the wrong way, taking the lowest open end of the largest section as the outlet."
 }

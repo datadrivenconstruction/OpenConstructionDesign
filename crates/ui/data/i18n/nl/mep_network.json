@@ -102,6 +102,8 @@
  "mep.issue.rule_insulation": "Tracé {run}: isolatie {value} mm, vereist minstens {limit} mm ({cite}).",
  "mep.issue.rule_slope": "Tracé {run}: verval {value} %, vereist minstens {limit} % ({cite}).",
  "mep.issue.rule_speed": "Tracé {run}: snelheid {value} m/s, toegestaan hoogstens {limit} m/s ({cite}).",
+ "mep.issue.rule_wall": "Tracé {run}: buisas tot wand {value} mm, vereist minstens {limit} mm ({cite}).",
+ "mep.issue.run_close": "Tracé {run}: slechts {gap} mm vrije ruimte tot het tracé {other} ernaast; zet ze verder uiteen.",
  "mep.issue.slope_low": "Tracé {run} heeft een verval van {pct} %, de richtwaarde is minstens {min} %.",
  "mep.issue.slope_reverse": "Tracé {run} loopt de verkeerde kant op; het laagste open einde van de grootste doorsnede is als uitlaat genomen."
 }

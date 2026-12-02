@@ -19,6 +19,7 @@ use crate::{Error, Model};
 pub const DRAIN_SLOPE: &str = "drain.slope_min";
 pub const DRAIN_TURN: &str = "drain.turn_max_deg";
 pub const WATER_SPEED: &str = "water.speed_max";
+pub const WALL_AXIS: &str = "pipe.wall_axis_mm";
 pub const INS_WARM: &str = "pipe.insulation_warm";
 pub const INS_COLD: &str = "pipe.insulation_cold";
 /// The international base.

@@ -102,6 +102,8 @@
  "mep.issue.rule_insulation": "Шугам {run}: дулаалга {value} mm, дор хаяж шаардлагатай {limit} mm ({cite}).",
  "mep.issue.rule_slope": "Шугам {run}: налуу {value} %, дор хаяж шаардлагатай {limit} % ({cite}).",
  "mep.issue.rule_speed": "Шугам {run}: хурд {value} m/s, дээд тал нь зөвшөөрөх {limit} m/s ({cite}).",
+ "mep.issue.rule_wall": "Шугам {run}: хоолойн тэнхлэгээс хана хүртэл {value} mm, дор хаяж шаардлагатай {limit} mm ({cite}).",
+ "mep.issue.run_close": "Шугам {run}: хажуугийн {other} шугам хүртэл ердөө {gap} мм зайтай; холдуулна уу.",
  "mep.issue.slope_low": "{run} шугамын налуу {pct} %, удаанаар зөвлөсөн утга дор хаяж {min} % байна.",
  "mep.issue.slope_reverse": "{run} шугам буруу чиглэлд налуутай: хамгийн том хэсгийн нэвтрэх доод нээлттэй төгсгөлийг гаралт гэж авав."
 }

@@ -102,6 +102,8 @@
  "mep.issue.rule_insulation": "Reitti {run}: eristys {value} mm, vaaditaan vähintään {limit} mm ({cite}).",
  "mep.issue.rule_slope": "Reitti {run}: kaltevuus {value} %, vaaditaan vähintään {limit} % ({cite}).",
  "mep.issue.rule_speed": "Reitti {run}: nopeus {value} m/s, sallitaan enintään {limit} m/s ({cite}).",
+ "mep.issue.rule_wall": "Reitti {run}: putken akseli seinästä {value} mm, vaaditaan vähintään {limit} mm ({cite}).",
+ "mep.issue.run_close": "Reitti {run}: vain {gap} mm vapaata tilaa viereiseen reittiin {other}; siirrä kauemmas.",
  "mep.issue.slope_low": "Reitin {run} kaltevuus on {pct} %, ohjearvo on vähintään {min} %.",
  "mep.issue.slope_reverse": "Reitin {run} kaltevuus on väärään suuntaan: poistoaukoksi on otettu suurimman leikkauksen matalin avoin pää."
 }

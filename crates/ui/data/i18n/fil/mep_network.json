@@ -102,6 +102,8 @@
  "mep.issue.rule_insulation": "Run {run}: insulasyon {value} mm, kailangan ay hindi bababa sa {limit} mm ({cite}).",
  "mep.issue.rule_slope": "Run {run}: dalisdis {value} %, kailangan ay hindi bababa sa {limit} % ({cite}).",
  "mep.issue.rule_speed": "Run {run}: bilis {value} m/s, pinapayagan ay hanggang {limit} m/s ({cite}).",
+ "mep.issue.rule_wall": "Run {run}: gitna ng tubo hanggang dingding {value} mm, kailangan ay hindi bababa sa {limit} mm ({cite}).",
+ "mep.issue.run_close": "Run {run}: {gap} mm lang ang puwang sa katabing run {other}; paglayuin sila.",
  "mep.issue.slope_low": "Ang dalisdis ng run {run} ay {pct} %, ang gabay ay hindi bababa sa {min} %.",
  "mep.issue.slope_reverse": "Mali ang direksyon ng dalisdis ng run {run}; ang pinakamababang bukas na dulo ng pinakamalaking seksyon ang ginawang labasan."
 }

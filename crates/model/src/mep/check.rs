@@ -110,6 +110,12 @@ pub enum MepIssue {
         run: i64,
         other: i64,
     },
+    /// A run of another system is laid beside this one with no working space; gap in m.
+    RunClose {
+        run: i64,
+        other: i64,
+        gap: f64,
+    },
 }
 
 /// At most two decimals, no trailing zeros: 2.083 % must not read as 2.1 %.
@@ -149,6 +155,7 @@ impl MepIssue {
             MepIssue::SlopeReverse { .. } => "mep.issue.slope_reverse",
             MepIssue::RuleFail { rule, .. } => *rule,
             MepIssue::HotBelowCold { .. } => "mep.issue.hot_below_cold",
+            MepIssue::RunClose { .. } => "mep.issue.run_close",
         }
     }
     /// Message substitutions.
@@ -227,6 +234,13 @@ impl MepIssue {
             MepIssue::HotBelowCold { run, other } => {
                 vec![("run", run.to_string()), ("other", other.to_string())]
             }
+            MepIssue::RunClose { run, other, gap } => {
+                vec![
+                    ("run", run.to_string()),
+                    ("other", other.to_string()),
+                    ("gap", format!("{:.0}", gap * 1000.0)),
+                ]
+            }
         }
     }
     /// Error: the network is broken or geometrically wrong. Exceeding guidelines is a remark.
@@ -252,6 +266,7 @@ impl MepIssue {
             | MepIssue::SlopeLow { run, .. }
             | MepIssue::RuleFail { run, .. }
             | MepIssue::HotBelowCold { run, .. }
+            | MepIssue::RunClose { run, .. }
             | MepIssue::SlopeReverse { run } => Some(*run),
             _ => None,
         }
@@ -541,7 +556,11 @@ impl Model {
         self.mep_systems()?
             .into_iter()
             .map(|s| self.check_with(s, &ports))
-            .collect()
+            .collect::<Result<Vec<_>, Error>>()
+            .and_then(|mut all| {
+                self.add_distances(&mut all)?;
+                Ok(all)
+            })
     }
 
     /// Checks a system. A graph that cannot be built is a finding, not a call error.
@@ -551,7 +570,10 @@ impl Model {
             .into_iter()
             .find(|s| s.id == system)
             .ok_or_else(|| Error::Invalid(format!("no such system {system}")))?;
-        self.check_with(sys, &self.component_ports(None)?)
+        let mut one = [self.check_with(sys, &self.component_ports(None)?)?];
+        self.add_distances(&mut one)?;
+        let [c] = one;
+        Ok(c)
     }
 
     /// `mep_check` with the connector list already at hand.
