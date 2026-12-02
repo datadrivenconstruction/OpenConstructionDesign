@@ -3259,13 +3259,8 @@ mod tests {
         let reads = catalog().iter().filter(|s| s.access == Access::Read).count();
         let names: HashSet<_> = catalog().iter().map(|s| s.name).collect();
         assert_eq!(names.len(), catalog().len(), "duplicate tool name");
-<<<<<<< HEAD
-        assert_eq!((reads, catalog().len() - reads), (61, 70));
-        assert_eq!(catalog().len(), 131);
-=======
-        assert_eq!((reads, catalog().len() - reads), (61, 67));
-        assert_eq!(catalog().len(), 128);
->>>>>>> origin/fix/svc-onmodel
+        assert_eq!((reads, catalog().len() - reads), (61, 71));
+        assert_eq!(catalog().len(), 132);
     }
 
     #[test]
