@@ -45,7 +45,7 @@ CREATE TABLE IF NOT EXISTS steel_conn_part (
 pub const STEEL_MEMBER_KINDS: [&str; 3] = ["column", "beam", "brace"];
 
 /// Columns and beams after their joins, then the braces.
-fn conn_members(db: &Connection) -> Result<Vec<Built>, Error> {
+pub(crate) fn conn_members(db: &Connection) -> Result<Vec<Built>, Error> {
     let mut v = crate::structure::build_all(db)?;
     v.extend(crate::framing::brace_members(db)?);
     Ok(v)
@@ -558,6 +558,9 @@ pub(crate) fn part_ifc(role: Role) -> Option<SolidIfc> {
         r if r.is_plate() => ("IfcPlate", None),
         Role::Bolt => ("IfcMechanicalFastener", Some("BOLT")),
         Role::Anchor => ("IfcMechanicalFastener", Some("ANCHORBOLT")),
+        Role::Screw => ("IfcMechanicalFastener", Some("SCREW")),
+        Role::Dowel => ("IfcMechanicalFastener", Some("DOWEL")),
+        Role::Corbel => ("IfcMember", None),
         r if r.is_fastener_piece() => ("IfcMechanicalFastener", None),
         _ => return None,
     };
@@ -599,7 +602,7 @@ fn remove(db: &Connection, id: i64) -> Result<Inv, Error> {
 }
 
 /// Endpoints of a straight member's axis.
-fn ends(m: &Member) -> Option<(V3, V3)> {
+pub(crate) fn ends(m: &Member) -> Option<(V3, V3)> {
     match m.path {
         Path::Line { a, b } => Some((a, b)),
         Path::Arc { .. } => None,
@@ -979,6 +982,11 @@ impl Model {
         if ss.is_empty() {
             return Ok(vec![]);
         }
+        let mut filled = ss.to_vec();
+        for s in &mut filled {
+            crate::conn_suggest::fill_mats(&self.db, s)?;
+        }
+        let ss = &filled[..];
         let prep = crate::perf::span("steel_conn.index");
         let built = conn_members(&self.db)?;
         let idx = index(&built);
@@ -1088,6 +1096,9 @@ impl Model {
     }
 
     pub fn update_steel_conn(&mut self, id: i64, s: &SteelConnSpec) -> Result<(), Error> {
+        let mut s = s.clone();
+        crate::conn_suggest::fill_mats(&self.db, &mut s)?;
+        let s = &s;
         spec_check(&self.db, s, Some(id))?;
         self.op("steel_conn_edit", |db| {
             if rows(db, Some(id))?.is_empty() {
@@ -1137,7 +1148,8 @@ impl Model {
 
     /// A connection of `spec` built on the current members without storing it: what
     /// [`Self::steel_conn_report`] would say once it is added.
-    pub fn steel_conn_preview(&self, spec: SteelConnSpec) -> Result<SteelConnReport, Error> {
+    pub fn steel_conn_preview(&self, mut spec: SteelConnSpec) -> Result<SteelConnReport, Error> {
+        crate::conn_suggest::fill_mats(&self.db, &mut spec)?;
         let built = conn_members(&self.db)?;
         Ok(match build_on(&index(&built), &spec) {
             Ok((c, ms)) => SteelConnReport {

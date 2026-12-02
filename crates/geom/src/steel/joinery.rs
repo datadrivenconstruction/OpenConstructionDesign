@@ -119,7 +119,7 @@ pub fn spacing(m: Mat, k: PinKind, d: f64) -> Option<Spacing> {
             // Table 8.5 (dowels); screws over 6 mm follow the bolt or dowel rules (8.7.1)
             PinKind::Dowel => s(5.0, 3.0, (7.0 * d).max(0.08), 3.0, "EN 1995-1-1 Table 8.5"),
             // carpentry practice for hardwood pegs (no Eurocode table)
-            PinKind::Peg => s(4.0, 3.0, 2.0 * d, 2.0, "timber framing practice"),
+            PinKind::Peg => s(4.0, 3.0, 2.0 * d, 2.0, "preset for hardwood pegs"),
             // Table 8.4 (bolts), loaded end a3,t and unloaded edge a4,c
             PinKind::Screw | PinKind::Bolt | PinKind::Bar => {
                 s(5.0, 4.0, (7.0 * d).max(0.08), 3.0, "EN 1995-1-1 Table 8.4")
@@ -132,7 +132,7 @@ pub fn spacing(m: Mat, k: PinKind, d: f64) -> Option<Spacing> {
                 a2: (5.0 * d).max(0.05),
                 a3: c,
                 a4: c,
-                source: "EN 1992-4 minimum spacing and edge distance (product-free)",
+                source: "preset 5d spacing, 4d edge, 50 mm least (anchor product data governs)",
             })
         }
     }
@@ -268,7 +268,7 @@ pub(super) fn post_cap(k: &mut Kit, post: &Bar, beam: &Bar) -> Result<(), ConnEr
     }
     // beam flaps: rows across the grain (up), columns along it; a beam ending on the cap
     // keeps its columns on its own side, the end distance clear
-    let (bd, be) = fb.map_or((0.012, 0.02), |x| (x.1, hole(x.1).1));
+    let (_, be) = fb.map_or((0.012, 0.02), |x| (x.1, hole(x.1).1));
     let sb = fb.and_then(|(kd, d)| spacing(mb, kd, d));
     let (a1, a2, a3, a4) = sb.map_or((0.06, 0.05, 0.08, 0.03), |s| (s.a1, s.a2, s.a3, s.a4));
     let rows = k.p.rows.unwrap_or(if 2.0 * bh >= a4 * 2.0 + a2 + 2.0 * be { 2 } else { 1 });
@@ -290,8 +290,7 @@ pub(super) fn post_cap(k: &mut Kit, post: &Bar, beam: &Bar) -> Result<(), ConnEr
     // seat
     let sw = (bw + t).max(py);
     let fs = frame_from(top, up, bx);
-    let seat = k.plate(Role::Plate, fs, rect2(x_lo, -sw, x_hi, sw), vec![], t, 0.0);
-    let _ = seat;
+    k.plate(Role::Plate, fs, rect2(x_lo, -sw, x_hi, sw), vec![], t, 0.0);
     let pen_b = (0.45 * 2.0 * bw).min(0.16);
     for s in [1.0, -1.0] {
         let o = top + up * t + ay * (s * bw);
@@ -307,7 +306,7 @@ pub(super) fn post_cap(k: &mut Kit, post: &Bar, beam: &Bar) -> Result<(), ConnEr
         k.weld(o + bx * x_lo, bx, x_hi - x_lo, ay * s, up, leg);
     }
     // post flaps: rows along the post grain from the loaded top end, columns across
-    let (pd, pe) = fp.map_or((0.012, 0.02), |x| (x.1, hole(x.1).1));
+    let (_, pe) = fp.map_or((0.012, 0.02), |x| (x.1, hole(x.1).1));
     let sp = fp.and_then(|(kd, d)| spacing(mp, kd, d));
     let (p1, p2, p3, p4) = sp.map_or((0.06, 0.05, 0.08, 0.03), |s| (s.a1, s.a2, s.a3, s.a4));
     let prow = k.p.rows.unwrap_or(2);
@@ -316,7 +315,6 @@ pub(super) fn post_cap(k: &mut Kit, post: &Bar, beam: &Bar) -> Result<(), ConnEr
     let pys: Vec<f64> = layout(prow, p3.max(pe), p1);
     let ph = pys[prow - 1] + pe;
     let pen_p = (0.45 * 2.0 * py).min(0.16);
-    let _ = (pd, bd);
     for s in [1.0, -1.0] {
         let o = top + ay * (s * py);
         let f = Frame { o, x: bx * s, y: -up, z: ay * s };
@@ -389,13 +387,11 @@ pub(super) fn bracket(k: &mut Kit, sup: &Bar, beam: &Bar) -> Result<(), ConnErro
     }
     // seat under the member
     let fseat = frame_from(fp - up * bh, -up, n);
-    let fy = fseat.y.dot(ay);
-    let _ = fy;
     k.plate(Role::Plate, fseat, rect2(0.0, -(bw + t), lf, bw + t), vec![], t, 0.0);
     // back plate on the face with a wing each side for the support fasteners
     let se = fs.map_or(0.0, |x| hole(x.1).1);
     let ss = fs.and_then(|(kd, d)| spacing(ms, kd, d));
-    let (s1, _, s3, _) = ss.map_or((0.06, 0.05, 0.08, 0.03), |s| (s.a1, s.a2, s.a3, s.a4));
+    let (s1, _, _, _) = ss.map_or((0.06, 0.05, 0.08, 0.03), |s| (s.a1, s.a2, s.a3, s.a4));
     let wing = if fs.is_some() { 2.0 * se } else { 0.0 };
     let fb_ = frame_from(fp - n * 0.0, n, ay);
     let flipb = fb_.y.dot(up);
@@ -422,8 +418,7 @@ pub(super) fn bracket(k: &mut Kit, sup: &Bar, beam: &Bar) -> Result<(), ConnErro
     let pen_s = (0.8 * wf.wall).min(if ms == Mat::Concrete { 0.08 } else { 0.12 });
     // the plate lies on the face; its pins go back into the support
     let holes: Vec<(V2, f64)> = fs.map_or(vec![], |(_, d)| pts.iter().map(|p| (*p, hole(d).0)).collect());
-    let bp = k.plate(Role::Plate, fb_, outline, holes, t, 0.0);
-    let _ = bp;
+    k.plate(Role::Plate, fb_, outline, holes, t, 0.0);
     if let Some((kind, d)) = fs {
         for p in &pts {
             add_pin(k, kind, fb_.at(v3(p.x, p.y, t)), -n, t + pen_s, d, ms);
@@ -434,7 +429,6 @@ pub(super) fn bracket(k: &mut Kit, sup: &Bar, beam: &Bar) -> Result<(), ConnErro
         }
         k.note("the back plate is welded to the steel support".to_string());
     }
-    let _ = s3;
     let (end, _, _) = beam.end_near(k.node);
     k.trim(1, end, t);
     Ok(())
@@ -821,9 +815,9 @@ pub fn propose_base(col: &Joined) -> Proposal {
     let (kind, topo, reason) = match col.mat {
         Mat::Steel => (Some(ConnKind::BasePlate), Topo::Base, "steel column foot: base plate with anchor rods"),
         Mat::Timber => (
-            Some(ConnKind::BasePlate),
+            None,
             Topo::Base,
-            "timber post foot: steel base plate with anchors, keep the end grain clear of the floor",
+            "timber post foot: needs a post shoe that keeps the end grain clear of the floor; no such family yet",
         ),
         Mat::Concrete => (
             None,
