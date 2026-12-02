@@ -1,10 +1,15 @@
 name: ci
 on:
   # Pull requests and manual runs get the required gate: Windows only, no generator, no heavy or
-  # timing tests. The full suite (every test, Windows and Linux, macOS) runs at night; the
-  # generator and the heavy tests also report there without blocking anything.
+  # timing tests. The full suite (every test, Windows and Linux, macOS) runs every 3 hours; the
+  # generator and the heavy tests also report there without blocking anything. Pushes to main run
+  # the same gate. After a green scheduled run on main a preview tag and release are made, only
+  # inside the publish window (see tools/preview_tag.py).
   schedule:
-    - cron: '0 2 * * *'
+    - cron: '0 */3 * * *'
+  push:
+    branches: [main]
+    paths-ignore: ['**.md', 'docs/**', 'site/**']
   pull_request:
     paths-ignore: ['**.md', 'docs/**', 'site/**']
   workflow_dispatch:
@@ -12,6 +17,10 @@ on:
       tier:
         description: "gate (default) or full"
         default: gate
+      dry_run:
+        description: "print the preview tag that would be created; create nothing"
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -22,6 +31,7 @@ env:
   CARGO_TERM_COLOR: always
   CARGO_INCREMENTAL: "0"
   RUST_TOOLCHAIN: "1.95.0"
+  PREVIEW_BASE: "1.5.0"
 
 jobs:
   plan:
@@ -57,6 +67,7 @@ jobs:
       - run: python tools/readme_paths.py
       - run: python tools/test_known_tests.py
       - run: python tools/test_ci_skip.py
+      - run: python tools/test_preview_tag.py
 
   # The required tests: everything except ddc-gen, the generator tests of tests/generator.txt and
   # the heavy and timing tests of tests/heavy.txt. tools/ci_shard.py splits ddc-app into shards.
@@ -280,3 +291,70 @@ jobs:
           for r in "${{ needs.plan.result }}" "${{ needs.names.result }}" "${{ needs.test.result }}"                    "${{ needs.clippy.result }}" "${{ needs.supply.result }}" "${{ needs.wasm.result }}"; do
             [ "$r" = success ] || { echo "gate: $r"; exit 1; }
           done
+
+  # Nightly preview: only a scheduled run on main (or a dry run by hand, which creates nothing).
+  # Needs the gate green and a commit without a preview tag; then takes the next free
+  # v<base>-preview.N and hands it to release.yml as a prerelease.
+  preview-plan:
+    name: preview plan
+    needs: gate-ok
+    if: >-
+      always() && (
+        (github.event_name == 'schedule' && github.ref == 'refs/heads/main')
+        || (github.event_name == 'workflow_dispatch' && inputs.dry_run))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    concurrency:
+      group: preview-tag
+      cancel-in-progress: false
+    outputs:
+      tag: ${{ steps.p.outputs.tag }}
+      create: ${{ steps.p.outputs.create }}
+      sha: ${{ steps.p.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: p
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GATE: ${{ needs.gate-ok.result }}
+          DRY: ${{ inputs.dry_run }}
+        run: |
+          git fetch -q --force --tags origin
+          # a dry run on a branch looks at main, a real run at the commit the gate ran on
+          if [ "$DRY" = true ]; then sha=$(git rev-parse origin/main); else sha=$GITHUB_SHA; fi
+          out=$(python3 tools/preview_tag.py "$PREVIEW_BASE" "$sha")
+          tag=$(echo "$out" | sed -n 's/^tag=//p')
+          skip=$(echo "$out" | sed -n 's/^skip=//p')
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          create=false
+          if [ -n "$skip" ]; then why="skip: $skip"
+          elif [ "$GATE" != success ]; then why="skip: gate is $GATE"
+          else why="would create"; create=true; fi
+          echo "create=$create" >> "$GITHUB_OUTPUT"
+          [ "$DRY" = true ] || why=${why#would }
+          msg="preview $tag at ${sha:0:8}: $why (gate: $GATE)"
+          echo "$msg"; echo "$msg" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$create" = true ] && [ "$DRY" != true ]; then
+            # a tag made with the job token starts no workflow; a taken name fails here
+            gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$tag" -f sha="$sha" > /dev/null
+          fi
+          if [ "$DRY" = true ]; then echo "dry run: nothing created"; echo "create=false" >> "$GITHUB_OUTPUT"; fi
+
+  preview-release:
+    name: preview release
+    needs: preview-plan
+    if: needs.preview-plan.outputs.create == 'true'
+    permissions:
+      contents: write
+    uses: ./.github/workflows/release.yml
+    with:
+      tag: ${{ needs.preview-plan.outputs.tag }}
+      new_release: true
+      macos: true
+    secrets: inherit

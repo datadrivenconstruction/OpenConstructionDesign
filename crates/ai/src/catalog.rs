@@ -775,6 +775,7 @@ fn place_rooms() -> Schema {
         ("level", level_ref()),
         ("height", opt(desc("Room height in metres; default the storey height", num()))),
         ("name", opt(desc("Name of every room; default the room word and its number", str_max(80)))),
+        ("kind", opt(desc("Room kind of every room, stored as its RoomKind property: office, living, bedroom, kitchen, bath, wc, corridor, stair, lobby, storage, technical, ...", str_max(40)))),
     ])
 }
 
@@ -830,6 +831,10 @@ fn copy_storey() -> Schema {
         ("name_prefix", opt(desc("Names of new levels: prefix and a number (default Level)", str_max(60)))),
         ("include", opt(desc("Categories to copy: wall, floor, column, beam, room, ceiling, stair, railing, comp, curtain, roof; default all but roof. Doors and windows come with their walls", arr_max(str_max(20), 11)))),
     ])
+}
+
+fn plan_semantics() -> Schema {
+    obj(vec![("title", opt(title()))])
 }
 
 fn place_footings() -> Schema {
@@ -922,6 +927,43 @@ fn add_param() -> Schema {
         ("per_type", opt(bool_())),
         ("unit", opt(str_())),
         ("group", opt(str_())),
+    ])
+}
+
+pub const ELEM_DESCRIBE: &str = "elem_describe";
+pub const ELEM_SET: &str = "elem_set";
+pub const ELEM_SET_TYPE: &str = "elem_set_type";
+const ELEM_DESCRIBE_HELP: &str = "Every parameter of one element of any kind, as the properties panel lists it: name, kind (length, angle, area, volume, number, int, yesno, text, material, choice, type), unit, instance or type value, editable, formula, origin (type, native, family, project, column) and the value as text. Lengths in metres, areas in m2, volumes in m3; native angles in degrees, family angles in radians. Also the types the element may take, how many elements share its type, and whether its family opens by parts.";
+const ELEM_SET_HELP: &str = "Plan: set one parameter of one element of any kind, by its name from elem_describe, to a value in the listed unit. A type value that other elements share needs the person's choice: scope all changes every element of the type, scope new_type with new_type_name moves only this element to a copy of its type first. A formula or column value is refused with the reason.";
+const ELEM_SET_TYPE_HELP: &str = "Plan: give one element another type of its kind (type: name or id from elem_describe), or with new_type_name a copy of its current type that only this element uses. A kind without types is refused.";
+
+fn elem_ref() -> Schema {
+    desc("Element reference such as wall:12, door:5 or comp:n3 (new in the plan)", str_max(80))
+}
+
+fn elem_describe() -> Schema {
+    obj(vec![("ref", elem_ref())])
+}
+
+fn elem_set() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("ref", elem_ref()),
+        ("name", desc("Parameter name exactly as elem_describe lists it", str_max(120))),
+        ("value", desc("Value as text in the listed unit; empty clears a project parameter", str_max(400))),
+        ("scope", opt(enum_(&["auto", "all", "new_type"]))),
+        ("new_type_name", opt(desc("Name of the new type for scope new_type", str_max(120)))),
+    ])
+}
+
+fn elem_set_type() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("ref", elem_ref()),
+        ("type", opt(desc("Type name or id from elem_describe", str_max(120)))),
+        ("new_type_name", opt(desc("A copy of the current type under this name, for this element only", str_max(120)))),
     ])
 }
 
@@ -2027,6 +2069,7 @@ static CATALOG: &[ToolSpec] = &[
     read(RENDER_3D, "Offscreen 3D image of a target or the whole model from a chosen camera (not the screen), with a legend mapping numbered labels to element references.", render_3d),
     read(RENDER_SHEET, "Offscreen image of one drawing sheet as it prints (not the screen): paper, title block, views and schedules. Look at every sheet of a drawing set with it and fix what is cut, overlapping, empty or unreadable.", render_sheet),
     read("get_element", "All fields and parameters of one element.", get_element),
+    read(ELEM_DESCRIBE, ELEM_DESCRIBE_HELP, elem_describe),
     read("get_card", "One line about one element, at most 400 characters: type, size with units, level, host, room, changes by the AI.", get_element),
     read("model_summary", "The model in a size you choose: levels, categories with counts, rooms, types, bounds. Says what it cut. Same model, same text.", model_summary),
     read("quantities", "Area and volume totals of a target, grouped.", quantities).at_version(2),
@@ -2077,6 +2120,7 @@ static CATALOG: &[ToolSpec] = &[
     propose("set_rule", "Plan: change generation rules, range-checked, all or none; the project is rebuilt around its locks. A brief that cannot build is refused with its conflict.", set_rule).with_effect(Effect::Overwrites),
     propose("lock", "Plan: lock rules, storeys, rooms or zones of a project as built now; later changes keep them.", lock).with_effect(Effect::Overwrites),
     propose("unlock", "Plan: release locks of a project.", unlock).with_effect(Effect::Overwrites),
+    read("plan_semantics", "What generator stages read of the open model, however it was made: storeys and roof, spaces with kind and unit, walls by role, openings, shafts by kind, stairs, fixtures. Kinds come from the RoomKind property, else the room name in any listed language; unresolved lists rooms of unknown kind, unmatched the components outside the built-in library.", plan_semantics),
     read("explain", "Why a part, rule, score or element came out so: rule, value, source layer, effect.", explain),
     read("conflicts", "Why a project or a change cannot build: the smallest conflicting set of rules, rows and locks, and in-range relaxations as set_rule patches.", conflicts),
     read("compare_variants", "Up to four deliberately different variants: rules, penalty per tier, differences from the best and why each ranks lower. Changes nothing.", compare_variants).at_version(2),
@@ -2123,13 +2167,15 @@ static CATALOG: &[ToolSpec] = &[
     propose("create_level", "Plan: a new level with a unique name at an elevation in metres; the answer names it as level:ID.", create_level).plan_item(),
     propose("edit_level", "Plan: rename a level or move it to a new elevation in metres.", edit_level).plan_item().with_effect(Effect::Overwrites),
     propose("delete_level", "Plan: delete a level; the last level is refused.", delete_level).plan_item().with_effect(Effect::Overwrites),
-    propose("place_rooms", "Plan: a room in every closed wall region of a level that has no room yet; numbers continue the level's sequence. None free: no_effect.", place_rooms).plan_item(),
+    propose("place_rooms", "Plan: a room in every closed wall region of a level that has no room yet; numbers continue the level's sequence; kind sets the room kind. None free: no_effect.", place_rooms).plan_item().at_version(2),
     propose("walls_along_outline", "Plan: walls along a polyline or closed outline (points, or a floor or room outline) in one item. `created` lists the walls in order.", walls_along_outline).plan_item(),
     propose("slab_from_walls", "Plan: a floor slab from walls closing a loop, a room, or every wall group of a level. `created` lists the slabs.", slab_from_walls).plan_item(),
     propose("openings_along", "Plan: doors or windows on several walls, a count per wall or a spacing, skipping places that clash. `created` lists them, `skipped` what did not fit.", openings_along).plan_item(),
     propose("copy_storey", "Plan: copy a storey's elements onto other levels, or onto count new storeys above; levels are made where missing. `created` lists levels and copies.", copy_storey).plan_item(),
     propose("place_footings", "Plan: a concrete pad footing 1.2 x 1.2 x 0.5 m under every column of a level that has none. None free: no_effect.", place_footings).plan_item(),
     propose("set_material", "Plan: set how a material looks in 3D: a library class (look), a colour #RRGGBB, a built-in texture with its tile in metres, and surface values roughness, metallic, opacity and ior. A new name becomes a project material. Assign it to elements by name in layers, create_geometry parts and fields. Already so: no_effect.", set_material).plan_item().with_effect(Effect::Overwrites).at_version(2),
+    propose(ELEM_SET, ELEM_SET_HELP, elem_set).plan_item().with_effect(Effect::Overwrites),
+    propose(ELEM_SET_TYPE, ELEM_SET_TYPE_HELP, elem_set_type).plan_item().with_effect(Effect::Overwrites),
     propose("create_terrain", "Plan: a terrain (toposolid) through survey points, or a plane over an outline at a height with a slope; the answer names it as toposolid:ID. generate_project with site.terrain \"model\" then sets the building on it.", create_terrain).plan_item().at_version(3),
     propose(MEASURE_SAVE, MEASURE_SAVE_HELP, measure_save).plan_item(),
     propose(EDIT_MASS, EDIT_MASS_HELP, edit_mass).plan_item().with_effect(Effect::Overwrites),
@@ -2477,6 +2523,9 @@ mod tests {
             "delete_level",
             // a material change replaces the look of what is there
             "set_material",
+            // a parameter or type change replaces the value that was there
+            "elem_set",
+            "elem_set_type",
             // a mass edit replaces the mass's form
             "edit_mass",
             // the selection is replaced by one instance of the new family
@@ -2501,6 +2550,28 @@ mod tests {
     }
 
     #[test]
+    fn elem_tools_read_and_plan_with_their_access() {
+        let d = spec(ELEM_DESCRIBE);
+        assert!(d.read_only() && d.access == Access::Read);
+        for n in [ELEM_SET, ELEM_SET_TYPE] {
+            let s = spec(n);
+            assert_eq!(s.access, Access::Propose, "{n}");
+            assert!(s.destructive() && !s.read_only(), "{n}");
+            assert!(!allowed(s, Mode::ReadOnly, true), "{n}");
+            assert!(allowed(s, Mode::Propose, true), "{n}");
+        }
+        let props = |n: &str| -> Vec<String> {
+            let v = (spec(n).input)().to_json();
+            let mut k: Vec<String> = v["properties"].as_object().unwrap().keys().cloned().collect();
+            k.sort();
+            k
+        };
+        assert_eq!(props(ELEM_DESCRIBE), ["ref"]);
+        assert_eq!(props(ELEM_SET), ["name", "new_type_name", "ref", "scope", "title", "value", "why"]);
+        assert_eq!(props(ELEM_SET_TYPE), ["new_type_name", "ref", "title", "type", "why"]);
+    }
+
+    #[test]
     fn list_options_description_mentions_accepted() {
         let d = spec("list_options").summary;
         assert!(d.contains("accepted"));
@@ -2514,6 +2585,7 @@ mod tests {
     #[test]
     fn contract_tools_are_all_present_with_their_access() {
         let reads = [
+            "elem_describe",
             "render_sheet",
             "mark_checkpoint",
             "panel_schedule",
@@ -2538,6 +2610,7 @@ mod tests {
             "norms_lookup",
             "norms_check",
             "norms_programme",
+            "plan_semantics",
             "list_rules",
             "get_rule",
             "explain",
@@ -2629,6 +2702,8 @@ mod tests {
             "copy_storey",
             "create_terrain",
             "set_material",
+            "elem_set",
+            "elem_set_type",
             "measure_save",
             "edit_mass",
             "mass_to_family",
@@ -2897,6 +2972,11 @@ mod tests {
         );
         ok("list_options", json!({}));
         ok("list_options", json!({ "set": "generated" }));
+        ok("elem_describe", json!({ "ref": "wall:12" }));
+        ok("elem_set", json!({ "title": "t", "ref": "comp:4", "name": "Width", "value": "0.9" }));
+        ok("elem_set", json!({ "title": "t", "ref": "wall:2", "name": "Fire", "value": "EI60", "scope": "new_type", "new_type_name": "W EI60" }));
+        ok("elem_set_type", json!({ "title": "t", "ref": "col:7", "type": "C 400x400" }));
+        ok("elem_set_type", json!({ "title": "t", "ref": "col:7", "new_type_name": "C 400x400 b" }));
         ok("discard_option", json!({ "id": 3 }));
     }
 
@@ -2904,6 +2984,10 @@ mod tests {
     fn bad_calls_are_rejected() {
         let bad = |n: &str, v: J| assert!(validate(spec(n), &v).is_err(), "{n} {v}");
         bad("get_context", json!({ "x": 1 }));
+        bad("elem_describe", json!({}));
+        bad("elem_set", json!({ "title": "t", "ref": "wall:2", "name": "Fire" }));
+        bad("elem_set", json!({ "title": "t", "ref": "wall:2", "name": "Fire", "value": "x", "scope": "some" }));
+        bad("elem_set_type", json!({ "title": "t", "type": "A" }));
         bad("discard_option", json!({}));
         bad("load_requirements", json!({ "text": "t", "rows": [{ "category": "door" }] }));
         bad("requirements_report", json!({ "limit": 500 }));
@@ -3052,8 +3136,8 @@ mod tests {
         let reads = catalog().iter().filter(|s| s.access == Access::Read).count();
         let names: HashSet<_> = catalog().iter().map(|s| s.name).collect();
         assert_eq!(names.len(), catalog().len(), "duplicate tool name");
-        assert_eq!((reads, catalog().len() - reads), (57, 68));
-        assert_eq!(catalog().len(), 125);
+        assert_eq!((reads, catalog().len() - reads), (59, 70));
+        assert_eq!(catalog().len(), 129);
     }
 
     #[test]

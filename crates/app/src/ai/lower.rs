@@ -112,6 +112,8 @@ fn lower_tool(act: &ToolAct) -> Result<Vec<Op>, String> {
         ToolAct::MassEdit { .. } => return Err("a mass history step has no v1 form yet".into()),
         ToolAct::TimelineFamily { .. } => return Err("a timeline family has no v1 form yet".into()),
         ToolAct::CopyStorey { .. } => return Err("a storey copy has no v1 form yet".into()),
+        ToolAct::ElemSet { .. } => return Err("an element parameter edit has no v1 form yet".into()),
+        ToolAct::ElemType { .. } => return Err("an element type change has no v1 form yet".into()),
     })
 }
 
@@ -598,6 +600,7 @@ fn lower_elem(slot: u32, e: &NewElem) -> Result<Op, String> {
             point,
             // the height goes in the `set` that follows the create
             height: _,
+            kind: _,
         } => NewEl::Room {
             level: level(*l),
             at: at2(*point),
@@ -1540,6 +1543,7 @@ fn lift_elem(op: &Op, slots: &HashMap<u32, String>) -> Result<(u32, NewElem), St
             point: xy(at)?,
             // the `set` after the create gives the height; without one the executor default
             height: ROOM_HEIGHT,
+            kind: String::new(),
         },
         NewEl::Column {
             level,
@@ -1616,6 +1620,7 @@ fn lift_generic(
             number: f.text("number")?,
             point: nth(at, 0)?,
             height: f.num("height")?,
+            kind: String::new(),
         },
         Cat::Column => NewElem::Column {
             level,

@@ -94,7 +94,8 @@ pub enum ToolAct {
     EditLevel { id: i64, name: Option<String>, elevation: Option<f64> },
     DeleteLevel { id: i64 },
     /// A room in every closed region of the level with no room in it.
-    PlaceRooms { level: i64, height: f64, name: String },
+    /// `kind`: spec word of the room kind written as the `RoomKind` property; empty for none.
+    PlaceRooms { level: i64, height: f64, name: String, kind: String },
     /// The default footing under every column of the level that has none.
     FootingsUnderColumns { level: i64 },
     /// A toposolid through survey points, as the terrain tool makes it.
@@ -117,6 +118,10 @@ pub enum ToolAct {
         texture: Option<(String, Option<f64>)>,
         surface: ddc_model::MaterialSurface,
     },
+    /// One parameter of one element through the element API (`elem::api`).
+    ElemSet { table: &'static str, id: i64, name: String, value: String, scope: ddc_model::TypeScope },
+    /// Another type for one element, or with `new_name` a copy of its type for it alone.
+    ElemType { table: &'static str, id: i64, to: Option<i64>, new_name: Option<String> },
 }
 
 /// A target level of `CopyStorey`.
@@ -155,7 +160,8 @@ pub enum ToolStep {
     AddLevel { name: String, elevation: f64 },
     EditLevel { id: i64, name: String, elevation: f64 },
     DeleteLevel(i64),
-    AddRooms(Vec<RoomSpec>),
+    /// The rooms, and the kind word each takes as its `RoomKind` property (empty: none).
+    AddRooms(Vec<RoomSpec>, String),
     Footings { columns: Vec<i64>, spec: FootingSpec },
     AddTerrain(TopoSpec),
     AddMeasure(MeasureSpec),
@@ -169,6 +175,8 @@ pub enum ToolStep {
         texture: Option<ddc_model::MaterialTexture>,
         surface: ddc_model::MaterialSurface,
     },
+    ElemSet { table: &'static str, id: i64, name: String, value: String, scope: ddc_model::TypeScope },
+    ElemType { table: &'static str, id: i64, to: Option<i64>, new_name: Option<String> },
 }
 
 /// The model target of a plan key; `None` for a category the modify tools do not change.
@@ -319,8 +327,21 @@ pub fn run(m: &mut Model, s: &ToolStep) -> Result<Made, Error> {
             m.delete_level(*id)?;
             Ok(vec![])
         }
-        ToolStep::AddRooms(specs) => {
-            Ok(m.add_rooms(specs)?.into_iter().map(|id| ("room", id)).collect())
+        ToolStep::AddRooms(specs, kind) => {
+            let ids = m.add_rooms(specs)?;
+            if !kind.is_empty() {
+                let sets: Vec<ddc_model::PropWrite<'_>> = ids
+                    .iter()
+                    .map(|id| ddc_model::PropWrite {
+                        kind: "room",
+                        id: *id,
+                        key: super::gen_import::ROOM_KIND,
+                        value: Some((rusqlite::types::Value::Text(kind.clone()), "")),
+                    })
+                    .collect();
+                m.set_props(&sets)?;
+            }
+            Ok(ids.into_iter().map(|id| ("room", id)).collect())
         }
         ToolStep::Footings { columns, spec } => Ok(m
             .footings_under_columns(columns, spec)?
@@ -353,6 +374,20 @@ pub fn run(m: &mut Model, s: &ToolStep) -> Result<Made, Error> {
             }
             if let Some(t) = texture {
                 m.set_material_texture(&spec.name, Some((t.clone(), None)))?;
+            }
+            Ok(vec![])
+        }
+        ToolStep::ElemSet { table, id, name, value, scope } => {
+            crate::elem::api::set(m, table, *id, name, value, scope)?;
+            Ok(vec![])
+        }
+        ToolStep::ElemType { table, id, to, new_name } => {
+            match (to, new_name) {
+                (_, Some(n)) => {
+                    m.duplicate_type_and_reassign(table, *id, n)?;
+                }
+                (Some(t), None) => crate::elem::api::set_type(m, table, *id, *t)?,
+                (None, None) => return Err(Error::Invalid("no type to set".into())),
             }
             Ok(vec![])
         }
@@ -581,7 +616,7 @@ pub fn compile_tool(
             cx.declared.insert(("level".to_string(), *id));
             ToolStep::DeleteLevel(*id)
         }
-        ToolAct::PlaceRooms { level: lv, height, name } => {
+        ToolAct::PlaceRooms { level: lv, height, name, kind } => {
             level(*lv)?;
             let base = crate::tr("tool.room.name", &[]);
             let m = &cx.ed.model;
@@ -608,7 +643,7 @@ pub fn compile_tool(
                 }
                 return Err(PlanError(CmdError::wire(ErrorCode::NoEffect, why)));
             }
-            ToolStep::AddRooms(specs)
+            ToolStep::AddRooms(specs, kind.clone())
         }
         ToolAct::FootingsUnderColumns { level: lv } => {
             level(*lv)?;
@@ -669,6 +704,14 @@ pub fn compile_tool(
         }
         ToolAct::SetMaterial { name, look, color, texture, surface } => {
             material_step(&cx.ed.model, name, look.as_deref(), *color, texture.as_ref(), surface)?
+        }
+        ToolAct::ElemSet { table, id, name, value, scope } => {
+            cx.declared.insert((table.to_string(), *id));
+            ToolStep::ElemSet { table: *table, id: *id, name: name.clone(), value: value.clone(), scope: scope.clone() }
+        }
+        ToolAct::ElemType { table, id, to, new_name } => {
+            cx.declared.insert((table.to_string(), *id));
+            ToolStep::ElemType { table: *table, id: *id, to: *to, new_name: new_name.clone() }
         }
     };
     step(cx, s, out)

@@ -5,6 +5,7 @@
  "api.cmd.get_rule": "Citește o regulă: valoare, interval, strat și descriere",
  "api.cmd.list_rules": "Listează regulile unui proiect generat, pe grupuri",
  "api.cmd.lock": "Fixează reguli, etaje, încăperi sau zone împotriva regenerării",
+ "api.cmd.plan_semantics": "Citește semantica clădirii din model: niveluri, spații, pereți, puțuri",
  "api.cmd.regenerate": "Regenerează proiectul în jurul fixărilor",
  "api.cmd.set_rule": "Setează valorile, greutățile sau nivelurile regulilor în intervalele lor",
  "api.cmd.unlock": "Eliberează fixările proiectului generat",

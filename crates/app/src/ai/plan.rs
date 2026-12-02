@@ -182,6 +182,9 @@ pub enum NewElem {
         number: String,
         point: (f64, f64),
         height: f64,
+        /// Spec word of the room kind (`office`, `corridor`), written as its `RoomKind`
+        /// property; empty for none.
+        kind: String,
     },
     Column {
         level: i64,
@@ -1793,6 +1796,23 @@ pub(super) fn compile_create(
                 group.len()
             )));
         }
+        // a room's kind word is its `RoomKind` property, as the project builder writes it
+        let kinds: Vec<super::exec::PropSet> = group
+            .iter()
+            .zip(&ids)
+            .filter_map(|(e, id)| match e {
+                NewElem::Room { kind, .. } if !kind.is_empty() => Some(super::exec::PropSet {
+                    kind: "room".to_string(),
+                    id: *id,
+                    key: super::gen_import::ROOM_KIND.to_string(),
+                    value: Some((rusqlite::types::Value::Text(kind.clone()), String::new())),
+                }),
+                _ => None,
+            })
+            .collect();
+        if !kinds.is_empty() {
+            push(cx, out, ModelStep::Props(kinds))?;
+        }
         for (k, id) in ids.iter().enumerate() {
             cx.slots.insert(slot0 + (start + k) as u32, *id);
             cx.declared
@@ -1955,6 +1975,7 @@ pub(super) fn resolve_group(
                 number,
                 point,
                 height,
+                ..
             } => rooms.push(RoomSpec {
                 level: *level,
                 name: name.clone(),
@@ -2653,7 +2674,7 @@ impl ItemTally {
     pub fn add(&mut self, diff: &ModelDiff) {
         for e in group_diff(diff)
             .into_iter()
-            .filter(|e| rows::ELEMENT_TABLES.contains(&e.key.0.as_str()))
+            .filter(|e| counted(&e.key.0))
         {
             let bit = match e.kind {
                 RowKind::Created => 1,
@@ -2671,6 +2692,24 @@ impl ItemTally {
                 RowKind::Deleted => self.c.2 += 1,
             }
         }
+        // a lattice counts by its nodes and members, one each
+        for r in d_rows(diff).filter(|r| rows::LATTICE_ROWS.contains(&r.table.as_str())) {
+            let bit = match r.kind {
+                RowKind::Created => 1,
+                RowKind::Changed => 2,
+                RowKind::Deleted => 4,
+            };
+            let had = self.seen.entry((r.table.clone(), r.rowid)).or_default();
+            if *had & bit != 0 {
+                continue;
+            }
+            *had |= bit;
+            match r.kind {
+                RowKind::Created if r.owner.as_ref().is_none_or(|o| self.own.contains(o)) => self.c.0 += 1,
+                RowKind::Created | RowKind::Changed => self.c.1 += 1,
+                RowKind::Deleted => self.c.2 += 1,
+            }
+        }
     }
 
     pub fn finish(self, st: &PlanState, touched: &ddc_model::Changes) -> (usize, usize, usize) {
@@ -2680,7 +2719,7 @@ impl ItemTally {
             c.2 += earlier
                 .iter()
                 .filter(|k| {
-                    rows::ELEMENT_TABLES.contains(&k.0.as_str())
+                    counted(&k.0)
                         && !self.seen.contains_key(*k)
                         && touched.rows.get(&k.0).is_some_and(|ids| ids.contains(&k.1))
                 })
@@ -2688,6 +2727,15 @@ impl ItemTally {
         }
         c
     }
+}
+
+/// Whether the receipt counts rows of this table as elements.
+fn counted(table: &str) -> bool {
+    rows::ELEMENT_TABLES.contains(&table) || rows::GEOMETRY_TABLES.contains(&table)
+}
+
+fn d_rows(d: &ModelDiff) -> impl Iterator<Item = &ddc_model::RowDiff> {
+    d.rows.iter()
 }
 
 /// `diff_from` reads a reused id as one changed row; the person should see one gone, one new.

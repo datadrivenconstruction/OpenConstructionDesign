@@ -26,5 +26,8 @@
   "api.cmd.measure_save": "Save a measurement into a view",
   "api.cmd.edit_mass": "Add a history step to a mass: push, draft, shell, fillet, chamfer, offset or split",
   "api.cmd.mass_to_family": "Make a component family from a mass timeline",
-  "api.cmd.make_family": "Make a component family from the target; the target becomes one instance"
+  "api.cmd.make_family": "Make a component family from the target; the target becomes one instance",
+  "api.cmd.elem_describe": "List every parameter of one element with kind, unit and value",
+  "api.cmd.elem_set": "Set one parameter of one element",
+  "api.cmd.elem_set_type": "Give one element another type or a copy of its type"
 }

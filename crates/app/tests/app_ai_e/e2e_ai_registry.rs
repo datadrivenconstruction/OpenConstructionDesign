@@ -260,6 +260,14 @@ fn scenario(id: &str, ed: &Editor, panel: i64) -> Vec<Script> {
             id,
             json!({"title": "Steel", "name": "steel S355", "look": "steel", "color": "#7a8088"}),
         )],
+        "elem_set" => vec![tool(
+            id,
+            json!({"title": "Taller", "ref": format!("wall:{wall}"), "name": "height", "value": "3.5"}),
+        )],
+        "elem_set_type" => vec![tool(
+            id,
+            json!({"title": "Own type", "ref": format!("wall:{wall}"), "new_type_name": "Wall own"}),
+        )],
         _ => modify_scenario(id, wall, ed.level),
     }
 }

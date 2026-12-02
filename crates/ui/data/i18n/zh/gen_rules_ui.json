@@ -5,6 +5,7 @@
  "api.cmd.get_rule": "读取一条规则：值、范围、图层和说明",
  "api.cmd.list_rules": "按组列出已生成项目的规则",
  "api.cmd.lock": "将规则、楼层、房间或区域锁定，防止重新生成",
+ "api.cmd.plan_semantics": "读取模型中的建筑语义：楼层、空间、墙体、竖井",
  "api.cmd.regenerate": "在保留锁定项的前提下重新生成项目",
  "api.cmd.set_rule": "在范围内设置规则的值、权重或等级",
  "api.cmd.unlock": "解除已生成项目的锁定",

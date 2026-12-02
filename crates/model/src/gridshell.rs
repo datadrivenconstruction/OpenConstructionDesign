@@ -632,9 +632,39 @@ fn bar_role(kind: GridKind, r: BarRole) -> &'static str {
 }
 
 /// Parts of one grid: members first (part = bar index), then nodes (part = bars + node).
+/// One built node connection in the node frame (origin at the node).
+struct NodeConn {
+    meshes: Vec<ddc_geom::mesh::Mesh>,
+    volume: f64,
+    area: f64,
+    material: String,
+    /// (member index at the node, at its start, setback)
+    trims: Vec<(usize, bool, f64)>,
+}
+
+#[derive(Default)]
+struct NodeCache {
+    nodes: HashMap<Vec<i64>, Result<NodeConn, String>>,
+    clamps: HashMap<(u64, u64), (Option<ddc_geom::mesh::Mesh>, f64)>,
+    /// Connections actually built (the rest were copies).
+    builds: usize,
+}
+
+/// `m` with every point carried by `at` (a rigid map, so faces keep their winding).
+fn place(m: &ddc_geom::mesh::Mesh, at: &dyn Fn(V3) -> V3) -> ddc_geom::mesh::Mesh {
+    let mut o = m.clone();
+    o.positions.iter_mut().for_each(|q| *q = at(*q));
+    o
+}
+
 fn build_one(db: &Connection, id: i64, s: &GridShellSpec, g: &Grid, _elev: f64) -> Result<Vec<Part>, Error> {
+    build_counted(db, id, s, g).map(|r| r.0)
+}
+
+/// [`build_one`] and the number of node details it built from scratch.
+fn build_counted(db: &Connection, id: i64, s: &GridShellSpec, g: &Grid) -> Result<(Vec<Part>, usize), Error> {
     let (Some((msh, mmat)), edge) = (shape_of(db, s.member_type)?, s.edge_type) else {
-        return Ok(vec![]);
+        return Ok((vec![], 0));
     };
     let (esh, emat) = match edge {
         Some(t) => shape_of(db, t)?.unwrap_or((msh.clone(), mmat.clone())),
@@ -660,73 +690,117 @@ fn build_one(db: &Connection, id: i64, s: &GridShellSpec, g: &Grid, _elev: f64) 
     // (bar, at its start)
     let mut setback: HashMap<(usize, bool), f64> = HashMap::new();
     let mut node_parts: Vec<Part> = vec![];
+    let mut cache = NodeCache::default();
     for (i, nd) in g.nodes.iter().enumerate() {
         let mut p = Part::new("gridshell", id, s.level, "node", &mmat);
         p.part = (nb + i) as i64;
         let mut meshes = vec![];
         let mut volume = 0.0;
         let mut built = false;
+        let [fx, fy, fz] = g.node_frame(i, &adj);
+        let at = |q: V3| nd.p + fx * q.x + fy * q.y + fz * q.z;
         if s.kind == GridKind::Diagrid && adj[i].len() >= 2 {
+            // The connection depends only on the members seen from the node frame, so nodes
+            // with the same valence, angles and sections share one build.
+            let loc = |q: V3| v3((q - nd.p).dot(fx), (q - nd.p).dot(fy), (q - nd.p).dot(fz));
+            let dir = |q: V3| v3(q.dot(fx), q.dot(fy), q.dot(fz));
+            let mut key: Vec<i64> = vec![];
             let members: Vec<Member> = adj[i]
                 .iter()
                 .map(|&k| {
                     let b = &g.bars[k as usize];
-                    let (a, c) = (g.nodes[b.a as usize].p, g.nodes[b.b as usize].p);
-                    line_member(sec(b).0, a, c, g.bar_up(k as usize))
+                    let (a, c) = (loc(g.nodes[b.a as usize].p), loc(g.nodes[b.b as usize].p));
+                    let up = dir(g.bar_up(k as usize));
+                    key.push((b.role == BarRole::Edge) as i64);
+                    key.extend([a, c, up].iter().flat_map(|q| [q.x, q.y, q.z]).map(|x| (x * 1e6).round() as i64));
+                    line_member(sec(b).0, a, c, up)
                 })
                 .collect();
             let prm = Params {
                 ball: (s.node_d > 0.0).then_some(s.node_d),
                 ..Params::default()
             };
-            match steel::build(ConnKind::SphereNode, &members, &prm) {
-                Ok(conn) => {
-                    for q in &conn.parts {
-                        if let Ok(m) = gsolid::mesh(&q.form, &q.frame, gsolid::VIEW_SAG) {
-                            meshes.push(m);
+            let hit = match cache.nodes.get(&key) {
+                Some(h) => h,
+                None => {
+                    cache.builds += 1;
+                    let h = match steel::build(ConnKind::SphereNode, &members, &prm) {
+                        Ok(conn) => {
+                            let mut meshes = vec![];
+                            let mut volume = 0.0;
+                            for q in &conn.parts {
+                                if let Ok(m) = gsolid::mesh(&q.form, &q.frame, gsolid::VIEW_SAG) {
+                                    meshes.push(m);
+                                }
+                                volume += gsolid::quantities(&q.form).map_or(0.0, |x| x.volume);
+                            }
+                            Ok(NodeConn {
+                                area: meshes.iter().map(mesh_area).sum(),
+                                meshes,
+                                volume,
+                                trims: conn.trims.iter().map(|t| (t.member, t.end == End::Start, t.setback)).collect(),
+                                material: conn
+                                    .parts
+                                    .first()
+                                    .map_or(mmat.clone(), |q| q.material.split(';').next().unwrap_or("").to_string()),
+                            })
                         }
-                        volume += gsolid::quantities(&q.form).map_or(0.0, |x| x.volume);
+                        Err(e) => Err(e.0),
+                    };
+                    cache.nodes.entry(key).or_insert(h)
+                }
+            };
+            match hit {
+                Ok(h) => {
+                    meshes = h.meshes.iter().map(|m| place(m, &at)).collect();
+                    volume = h.volume;
+                    for &(member, start, back) in &h.trims {
+                        setback.insert((adj[i][member] as usize, start), back);
                     }
-                    for t in &conn.trims {
-                        let k = adj[i][t.member] as usize;
-                        setback.insert((k, t.end == End::Start), t.setback);
-                    }
-                    p.material = conn
-                        .parts
-                        .first()
-                        .map_or(mmat.clone(), |q| q.material.split(';').next().unwrap_or("").to_string());
+                    p.material = h.material.clone();
+                    p.volume = volume;
+                    p.area = h.area;
                     built = true;
                 }
-                Err(e) => warn[i].push(format!("node {i}: {}", e.0)),
+                Err(e) => warn[i].push(format!("node {i}: {e}")),
             }
         }
         if !built {
             // clamp: a cylinder along the normal through the node
             let d = if s.node_d > 0.0 { s.node_d } else { 2.5 * rmax };
             let hgt = 4.0 * rmax.max(d / 4.0);
-            let [x, y, z] = g.node_frame(i, &adj);
-            let fr = gsolid::Frame {
-                o: nd.p - z * (hgt / 2.0),
-                x,
-                y,
-                z,
-            };
-            let form = Form::Extrusion {
-                profile: Section {
-                    outer: circle(d),
-                    holes: vec![],
-                },
-                start: 0.0,
-                end: hgt,
-            };
-            if let Ok(m) = gsolid::mesh(&form, &fr, gsolid::VIEW_SAG) {
-                meshes.push(m);
+            let k = (d.to_bits(), hgt.to_bits());
+            if !cache.clamps.contains_key(&k) {
+                cache.builds += 1;
+                let fr = gsolid::Frame {
+                    o: v3(0.0, 0.0, -hgt / 2.0),
+                    x: v3(1.0, 0.0, 0.0),
+                    y: v3(0.0, 1.0, 0.0),
+                    z: v3(0.0, 0.0, 1.0),
+                };
+                let form = Form::Extrusion {
+                    profile: Section {
+                        outer: circle(d),
+                        holes: vec![],
+                    },
+                    start: 0.0,
+                    end: hgt,
+                };
+                let m = gsolid::mesh(&form, &fr, gsolid::VIEW_SAG).ok();
+                let vol = gsolid::quantities(&form).map_or(0.0, |x| x.volume);
+                cache.clamps.insert(k, (m, vol));
             }
-            volume = gsolid::quantities(&form).map_or(0.0, |x| x.volume);
+            let (m, vol) = &cache.clamps[&k];
+            if let Some(m) = m {
+                meshes.push(place(m, &at));
+            }
+            volume = *vol;
             p.size = [d, d, hgt];
         }
         p.volume = volume;
-        p.area = meshes.iter().map(mesh_area).sum();
+        if !built {
+            p.area = meshes.iter().map(mesh_area).sum();
+        }
         node_parts.push(hull_part(p, meshes));
     }
     let (clash_d, sleeve_r) = match s.kind {
@@ -784,7 +858,7 @@ fn build_one(db: &Connection, id: i64, s: &GridShellSpec, g: &Grid, _elev: f64) 
         p.warn = w;
         out.push(p);
     }
-    Ok(out)
+    Ok((out, cache.builds))
 }
 
 fn mesh_area(m: &ddc_geom::mesh::Mesh) -> f64 {

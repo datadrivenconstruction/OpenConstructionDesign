@@ -188,7 +188,8 @@ pub fn place_rooms(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
         return Err(bad("height", "needs a height above zero"));
     }
     let name = name_arg(a, "name")?.unwrap_or_default();
-    add_op(c, a, cx, PlanOp::Tool(ToolAct::PlaceRooms { level, height, name }))
+    let kind = super::gen_import::kind_arg(a, "kind")?;
+    add_op(c, a, cx, PlanOp::Tool(ToolAct::PlaceRooms { level, height, name, kind }))
 }
 
 pub fn place_footings(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {

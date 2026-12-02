@@ -18,6 +18,7 @@ fn spec(n: &str) -> &'static catalog::ToolSpec {
 
 #[test]
 fn the_gen_group_is_complete_and_within_its_token_budget() {
+    let _on = toolset::generator_tools_scope(true);
     let g = toolset::groups().iter().find(|g| g.name == "gen").expect("a gen group");
     let mut want: Vec<&str> = READS.iter().chain(WRITES.iter()).copied().collect();
     let mut have: Vec<&str> = g.tools.iter().map(String::as_str).collect();
