@@ -14,6 +14,7 @@ fn main() {
     };
     let (text, code) = match p.cmd {
         Cmd::Help => (help(), 0),
+        Cmd::Usage(t) => (t.to_string(), 0),
         Cmd::Version => (format!("ddc {}\n", env!("CARGO_PKG_VERSION")), 0),
         Cmd::Open { file, exports, force } => {
             let job = cmd::Job {
