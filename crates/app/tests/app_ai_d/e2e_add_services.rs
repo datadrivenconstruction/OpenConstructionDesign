@@ -53,11 +53,29 @@ fn in_rooms(ed: &Editor, families: &[&str]) -> (usize, usize) {
     let mut inside = 0;
     let mut outside = 0;
     for id in comps_of(&ed.model, families) {
-        let (level, x, y): (i64, f64, f64) = ed
+        let (level, x, y, wall): (i64, f64, f64, Option<i64>) = ed
             .model
             .sql()
-            .query_row("SELECT level, x, y FROM comp WHERE id=?1", [id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+            .query_row("SELECT level, x, y, host_wall FROM comp WHERE id=?1", [id], |r| {
+                Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))
+            })
             .unwrap();
+        // a wall-hosted piece stores its distance along the wall axis and its offset to the left
+        let (x, y) = match wall {
+            Some(w) => {
+                let (ax, ay, bx, by): (f64, f64, f64, f64) = ed
+                    .model
+                    .sql()
+                    .query_row("SELECT ax, ay, bx, by FROM wall WHERE id=?1", [w], |r| {
+                        Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))
+                    })
+                    .unwrap();
+                let len = (bx - ax).hypot(by - ay);
+                let (tx, ty) = ((bx - ax) / len, (by - ay) / len);
+                (ax + tx * x - ty * y, ay + ty * x + tx * y)
+            }
+            None => (x, y),
+        };
         let k = sem.levels.iter().position(|l| *l == level).expect("a comp on a storey level");
         let s = sem.project.storeys.get(k).or_else(|| sem.project.basements.get(k - sem.project.storeys.len())).unwrap();
         let hit = s.layout.rooms.iter().any(|r| contains(&r.polygon, (x, y)));

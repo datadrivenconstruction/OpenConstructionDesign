@@ -1035,7 +1035,7 @@ fn read_pdf() -> Schema {
     obj(vec![
         ("id", opt(desc("Attachment id of a PDF from attachments_list", int()))),
         ("path", opt(desc("Path of a PDF file on this machine (instead of `id`)", str_()))),
-        ("pages", opt(desc("A page number or [from, to], 1-based; the first pages when left out", arr_max(int(), 2)))),
+        ("pages", opt(desc("A page number or [from, to], 1-based; the first pages when left out", one_of(vec![int(), arr_max(int(), 2)])))),
     ])
 }
 
@@ -2156,7 +2156,7 @@ static CATALOG: &[ToolSpec] = &[
     read(GET_REFERENCE, GET_REFERENCE_HELP, no_args),
     read(ATTACHMENTS_LIST, ATTACHMENTS_LIST_HELP, no_args),
     read(ATTACHMENTS_READ, ATTACHMENTS_READ_HELP, attachments_read),
-    read(READ_PDF, READ_PDF_HELP, read_pdf),
+    read(READ_PDF, READ_PDF_HELP, read_pdf).at_version(2),
     read(READ_WEB, READ_WEB_HELP, read_web),
     read("query_relations", "Relations of one element: hosted_by, hosts, joined_to (L/T/X with end), bounds_room, in_room, on_grid, constrained_with. Lengths in metres. Rows sorted by category then id, cut to limit (default 20); `more` counts the rest.", query_relations).at_version(2),
     read("query_topology", "Wall graph of one level (nodes, edges, open ends) and room adjacency through shared walls. Lengths in metres. Each list is cut to limit (default 50); `*_more` counts the rest.", query_topology),

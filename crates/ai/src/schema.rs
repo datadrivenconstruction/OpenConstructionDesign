@@ -259,8 +259,11 @@ impl Schema {
             }
             Schema::Enum(values) => match v.as_str() {
                 Some(s) if values.iter().any(|x| *x == s) => Ok(()),
-                Some(s) => Err(format!("{path}: expected one of {}, got {s:?}", values.join(", "))),
-                None => Err(format!("{path}: expected one of {}", values.join(", "))),
+                // a short value is named; a long one is not echoed back
+                Some(s) if s.chars().count() <= 40 => {
+                    Err(format!("{path}: expected one of {}, got {s:?}", values.join(", ")))
+                }
+                _ => Err(format!("{path}: expected one of {}", values.join(", "))),
             },
             Schema::Arr { item, max } => {
                 let Some(items) = v.as_array() else {

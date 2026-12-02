@@ -68,7 +68,7 @@ pub fn find_types(m: &Model, a: &J) -> Result<Vec<J>, String> {
     let mut dn = a["dn"].as_f64();
     let mut words: Vec<String> = vec![];
     for w in q.split(|c: char| !c.is_alphanumeric() && c != '_').filter(|w| !w.is_empty()) {
-        match w.strip_prefix("dn").and_then(|n| n.parse::<f64>().ok()) {
+        match w.strip_prefix("dn").and_then(|n| n.parse::<u32>().ok()).map(f64::from) {
             Some(n) => dn = dn.or(Some(n)),
             None => words.push(w.to_string()),
         }

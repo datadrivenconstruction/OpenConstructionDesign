@@ -16,6 +16,7 @@ const CASES: &str = include_str!("../ai_contract/cases.json");
 /// Write commands the table leaves to their own suites: they need a generator, a rule set or a
 /// script host that the two fixture projects do not carry.
 const ELSEWHERE: &[(&str, &str)] = &[
+    ("add_services", "e2e_add_services"),
     ("generate_project", "e2e_ai_project"),
     ("revise_project", "e2e_ai_project"),
     ("generate_block", "e2e_ai_block"),

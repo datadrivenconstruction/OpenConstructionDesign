@@ -11,5 +11,16 @@
  "ai.settings.play_build": "Aufbau nach dem Anwenden abspielen",
  "ai.settings.play_build_hint": "Zeigt, wie die neuen Elemente aufgebaut werden, die Kamera folgt. Standardmäßig aus.",
  "ai.settings.web": "KI darf auf das Internet zugreifen",
- "ai.settings.web_hint": "Erlaubt dem Assistenten, Webseiten und PDFs per Adresse zu lesen, um eine Quelle zu nennen. Nur die Adresse wird gesendet, keine Cookies. Bis zu Ihrer Antwort fragt er nach."
+ "ai.settings.web_hint": "Erlaubt dem Assistenten, Webseiten und PDFs per Adresse zu lesen, um eine Quelle zu nennen. Nur die Adresse wird gesendet, keine Cookies. Bis zu Ihrer Antwort fragt er nach.",
+ "ai.ask.title": "Der KI-Assistent fragt",
+ "ai.ask.skip": "Überspringen",
+ "ai.ask.other": "Oder eigene Antwort eingeben",
+ "ai.ask.send": "Senden",
+ "ai.ask.skip_uses": "Überspringen verwendet: {value}",
+ "ai.settings.ask": "KI-Assistent stellt Rückfragen",
+ "ai.settings.ask_hint": "Aus: Der KI-Assistent nimmt die Standardwerte und listet sie auf.",
+ "ai.settings.country": "Land der Normen",
+ "ai.settings.country_auto": "Aus der Sprache der Oberfläche ({pack})",
+ "ai.settings.standards": "Normen",
+ "ai.settings.standards_hint": "Zum Beispiel Eurocode, DIN. Der KI-Assistent berücksichtigt sie."
 }

@@ -11,5 +11,16 @@
  "ai.settings.play_build": "適用後に施工を再生",
  "ai.settings.play_build_hint": "新しい要素が作られる様子をカメラが追従して表示します。初期設定ではオフです。",
  "ai.settings.web": "AIによるインターネットへのアクセスを許可",
- "ai.settings.web_hint": "出典を示すため、アシスタントがアドレスからウェブページやPDFを読めるようにします。送信するのはアドレスのみで、Cookieは送りません。回答するまでは確認します。"
+ "ai.settings.web_hint": "出典を示すため、アシスタントがアドレスからウェブページやPDFを読めるようにします。送信するのはアドレスのみで、Cookieは送りません。回答するまでは確認します。",
+ "ai.ask.title": "AIアシスタントからの質問",
+ "ai.ask.skip": "スキップ",
+ "ai.ask.other": "または回答を入力",
+ "ai.ask.send": "送信",
+ "ai.ask.skip_uses": "スキップ時の値: {value}",
+ "ai.settings.ask": "AIアシスタントが確認の質問をする",
+ "ai.settings.ask_hint": "オフ: AIアシスタントは既定値を使い、それを一覧にします。",
+ "ai.settings.country": "規準の国",
+ "ai.settings.country_auto": "インターフェースの言語から ({pack})",
+ "ai.settings.standards": "規格",
+ "ai.settings.standards_hint": "例: Eurocode、DIN。AIアシスタントはこれを考慮します。"
 }
