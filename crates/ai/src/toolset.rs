@@ -19,6 +19,8 @@ use std::sync::OnceLock;
 
 pub const LOAD_TOOLS: &str = "load_tools";
 pub const HELP: &str = "help";
+/// Takes back the assistant's own last applied change; offered only where the host runs it.
+pub const UNDO_LAST: &str = "undo_last";
 
 const DATA: &str = include_str!("../data/tool_groups.json");
 
@@ -460,6 +462,17 @@ pub fn chat_schemas(mode: Mode, images: bool, loaded: &BTreeSet<String>) -> Vec<
         out.extend(catalog::catalog().iter().filter(ok).filter(of_g).map(wire));
     }
     out
+}
+
+/// The schema of `undo_last`; not part of the catalog, so agents outside never see it.
+pub fn undo_schema() -> ToolSchema {
+    ToolSchema {
+        name: UNDO_LAST.to_string(),
+        description: "Take back the last applied change of the model, only when the assistant made it. \
+                      The program does it at the end of the run and lists what came back."
+            .to_string(),
+        input_schema: json!({"type": "object", "properties": {}, "additionalProperties": false}),
+    }
 }
 
 pub fn is_meta(name: &str) -> bool {
