@@ -27,5 +27,10 @@
  "ai.receipt.promote_failed": "تعذر جعل العائلة فعّالة",
  "cmd.ai.receipt_undo": "التراجع عن آخر خطة للذكاء",
  "ai.receipt.play": "تشغيل البناء",
- "ai.receipt.play.tip": "شاهد هذا التطبيق وهو يُبنى مع تتبع الكاميرا"
+ "ai.receipt.play.tip": "شاهد هذا التطبيق وهو يُبنى مع تتبع الكاميرا",
+ "ai.receipt.keep_family": "عائلة جديدة: {name}",
+ "ai.receipt.keep": "احتفظ بها في مكتبتي",
+ "ai.receipt.keep.tip": "احفظ هذه العائلة في مجلد مكتبتك، فيكفي ضبط أرقامها في المشروع التالي",
+ "ai.receipt.kept": "العائلة في مكتبتك",
+ "ai.receipt.keep_failed": "لم تُحفظ العائلة: {why}"
 }

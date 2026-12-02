@@ -206,6 +206,7 @@ fn talk(st: &mut PanelUi) {
         ids: vec![("wall".to_string(), 1), ("opening".to_string(), 2)],
         undone: false,
         drafts: vec![],
+        keep: vec![],
     }));
 }
 
@@ -224,6 +225,7 @@ pub(crate) fn layout_probe_draft_receipt(lang: ddc_ui::Lang) -> crate::layout_co
         ids: vec![("comp".to_string(), 1)],
         undone: false,
         drafts: vec!["RuralToilet".to_string()],
+        keep: vec![],
     }));
     let mut icons = IconCache::default();
     let mut hot = None;

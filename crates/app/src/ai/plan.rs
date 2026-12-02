@@ -418,6 +418,8 @@ pub struct NewType {
     pub material: String,
     pub family: Option<String>,
     pub values: Vec<(String, ParamValue)>,
+    /// Text of a library family, loaded first when the model lacks the family.
+    pub def: Option<String>,
 }
 
 /// A family text loaded and one instance of it placed (`load_family` with `place`): the
@@ -2363,6 +2365,10 @@ fn compile_type(
                 .ok_or("a family type needs a family name")?
                 .trim()
                 .to_lowercase();
+            let have = cx.ed.model.families()?.iter().any(|f| f.1.to_lowercase() == want);
+            if let (Some(def), false) = (&t.def, have) {
+                push(cx, out, ModelStep::Family { def: def.clone(), overwrite: false })?;
+            }
             let fam = cx
                 .ed
                 .model

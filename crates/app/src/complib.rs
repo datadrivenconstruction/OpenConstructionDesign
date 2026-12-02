@@ -143,6 +143,48 @@ pub fn user_dir() -> Option<PathBuf> {
 /// Families of the `*.ddcf` files of `dir` (sorted by file name), and the files or families
 /// that could not be read, each with its reason.
 pub fn read_user_dir(dir: &Path) -> (Vec<Entry>, Vec<String>) {
+    let (found, bad) = user_families(dir);
+    let entry = |(f, src, p): (Family, String, PathBuf)| Entry::new(f, Source::User, Arc::from(src), Some(p));
+    (found.into_iter().map(entry).collect(), bad)
+}
+
+/// Writes a family text as a new file of the library folder `dir`. A family the folder already
+/// holds by that name is never replaced.
+pub fn keep_in_user_dir(dir: &Path, def: &str) -> Result<PathBuf, String> {
+    let text = def.replace("\r\n", "\n");
+    let f = Family::parse(&text).map_err(|e| e.to_string())?;
+    if format!("\n{text}").contains("\n---") {
+        return Err("the text holds a family separator".into());
+    }
+    let low = f.name.to_lowercase();
+    if user_families(dir).0.iter().any(|e| e.0.name.to_lowercase() == low) {
+        return Err(format!("{} is already in the library", f.name));
+    }
+    std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    let stem: String = f.name.chars().map(|c| if c.is_alphanumeric() { c } else { '_' }).take(60).collect();
+    for n in 1..1000 {
+        // the prefix keeps names the system reserves (con, nul) usable
+        let file = if n == 1 { format!("fam_{stem}.ddcf") } else { format!("fam_{stem}_{n}.ddcf") };
+        let path = dir.join(file);
+        match std::fs::OpenOptions::new().write(true).create_new(true).open(&path) {
+            Ok(mut out) => {
+                let done = std::io::Write::write_all(&mut out, text.as_bytes());
+                drop(out);
+                if let Err(e) = done {
+                    let _ = std::fs::remove_file(&path);
+                    return Err(e.to_string());
+                }
+                return Ok(path);
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
+            Err(e) => return Err(e.to_string()),
+        }
+    }
+    Err("no free file name".into())
+}
+
+/// As `read_user_dir`, the texts only: no body is built.
+pub fn user_families(dir: &Path) -> (Vec<(Family, String, PathBuf)>, Vec<String>) {
     let mut out = vec![];
     let mut bad = vec![];
     let Ok(rd) = std::fs::read_dir(dir) else {
@@ -168,7 +210,7 @@ pub fn read_user_dir(dir: &Path) -> (Vec<Entry>, Vec<String>) {
             .filter(|s| s.lines().any(|l| l.trim_start().starts_with("family ")))
         {
             match Family::parse(src) {
-                Ok(f) => out.push(Entry::new(f, Source::User, Arc::from(src), Some(p.clone()))),
+                Ok(f) => out.push((f, src.to_string(), p.clone())),
                 Err(e) => bad.push(format!("{}: {e}", p.display())),
             }
         }

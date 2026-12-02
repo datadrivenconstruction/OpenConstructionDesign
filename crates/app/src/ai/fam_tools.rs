@@ -11,7 +11,8 @@ use ddc_ai::CallCx;
 use ddc_model::Model;
 use serde_json::{json, Value as J};
 
-pub const HANDLERS: [(&str, Handler); 4] = [
+pub const HANDLERS: [(&str, Handler); 5] = [
+    ("family_find", super::fam_find::family_find),
     ("family_reference", family_reference),
     ("family_read", family_read),
     ("family_validate", family_validate),

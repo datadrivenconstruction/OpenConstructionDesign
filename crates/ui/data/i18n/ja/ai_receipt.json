@@ -23,5 +23,10 @@
  "ai.receipt.promote_failed": "ファミリを作業用にできませんでした",
  "cmd.ai.receipt_undo": "直前のAIプランを元に戻す",
  "ai.receipt.play": "施工を再生",
- "ai.receipt.play.tip": "この適用が作られる様子を見る(カメラが追従)"
+ "ai.receipt.play.tip": "この適用が作られる様子を見る(カメラが追従)",
+ "ai.receipt.keep_family": "新しいファミリ: {name}",
+ "ai.receipt.keep": "マイライブラリに保存",
+ "ai.receipt.keep.tip": "このファミリをライブラリフォルダに保存します。次のプロジェクトでは数値を設定するだけで済みます",
+ "ai.receipt.kept": "ファミリをライブラリに保存しました",
+ "ai.receipt.keep_failed": "ファミリを保存できませんでした: {why}"
 }

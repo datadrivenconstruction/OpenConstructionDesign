@@ -1,0 +1,23 @@
+{
+ "synonyms": [
+  ["wc", "toilet", "lavatory", "унитаз", "туалет", "toilette", "klosett", "トイレ", "مرحاض"],
+  ["washbasin", "basin", "lavabo", "умывальник", "раковина", "waschbecken", "waschtisch"],
+  ["sink", "мойка", "spüle", "spülbecken"],
+  ["shelf", "shelves", "shelving", "rack", "bookcase", "полка", "стеллаж", "regal", "bücherregal"],
+  ["wardrobe", "closet", "шкаф", "гардероб", "kleiderschrank"],
+  ["cabinet", "cupboard", "шкафчик", "schrank"],
+  ["sofa", "couch", "диван"],
+  ["desk", "schreibtisch"],
+  ["pump", "насос", "pumpe", "ポンプ", "مضخة"],
+  ["valve", "задвижка", "клапан", "вентиль", "ventil", "schieber"],
+  ["chair", "стул", "stuhl"],
+  ["table", "стол", "tisch"],
+  ["refrigerator", "fridge", "холодильник", "kühlschrank"],
+  ["cooker", "stove", "плита", "herd"],
+  ["light", "lamp", "luminaire", "светильник", "лампа", "leuchte", "lampe"],
+  ["socket", "outlet", "розетка", "steckdose"],
+  ["radiator", "heater", "радиатор", "батарея", "heizkörper"],
+  ["tank", "vessel", "бак", "резервуар", "ёмкость", "behälter"]
+ ],
+ "stop": ["a", "an", "the", "of", "for", "with", "and", "in", "on", "new", "family", "type", "unit", "для", "с", "и", "на", "в", "семейство", "тип", "der", "die", "das", "ein", "eine", "mit", "und", "fur", "familie", "typ"]
+}
