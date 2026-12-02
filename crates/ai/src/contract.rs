@@ -86,7 +86,9 @@ pub fn repair(schema: &Schema, args: &J, err: &str) -> Option<Repair> {
         let Schema::Enum(values) = schema_at(schema, &segs)? else {
             return None;
         };
-        let given = value_at(args, &segs).and_then(J::as_str).unwrap_or_default();
+        let given = value_at(args, &segs)
+            .and_then(J::as_str)
+            .unwrap_or_default();
         let pick = closest_name(given, values).or_else(|| values.first().copied())?;
         return Some(Repair {
             hint: format!("set {field} to one of: {list} (nearest: {pick})"),
@@ -103,7 +105,10 @@ pub fn repair(schema: &Schema, args: &J, err: &str) -> Option<Repair> {
         };
         let mut fixed = args.clone();
         let renamed = match slot(&mut fixed, &segs).and_then(J::as_object_mut) {
-            Some(o) => o.remove(bad).map(|v| o.insert(good.to_string(), v)).is_some(),
+            Some(o) => o
+                .remove(bad)
+                .map(|v| o.insert(good.to_string(), v))
+                .is_some(),
             None => false,
         };
         let fixed = renamed.then_some(fixed);
@@ -123,7 +128,9 @@ pub fn repair(schema: &Schema, args: &J, err: &str) -> Option<Repair> {
             let Some(Seg::Key(k)) = last.first() else {
                 return None;
             };
-            slot(&mut fixed, parent)?.as_object_mut()?.insert(k.clone(), p);
+            slot(&mut fixed, parent)?
+                .as_object_mut()?
+                .insert(k.clone(), p);
             Some(fixed)
         });
         return Some(Repair {
@@ -156,7 +163,10 @@ mod tests {
     fn schema() -> Schema {
         obj(vec![
             ("cat", enum_(&["wall", "door", "window"])),
-            ("items", arr(obj(vec![("height", opt(num())), ("name", opt(str_()))]))),
+            (
+                "items",
+                arr(obj(vec![("height", opt(num())), ("name", opt(str_()))])),
+            ),
         ])
     }
 
@@ -164,7 +174,11 @@ mod tests {
         let err = schema().validate(&args).unwrap_err();
         let r = repair(&schema(), &args, &err).expect("a repair");
         if let Some(fixed) = &r.args {
-            assert_eq!(schema().validate(fixed), Ok(()), "the suggestion passes: {fixed}");
+            assert_eq!(
+                schema().validate(fixed),
+                Ok(()),
+                "the suggestion passes: {fixed}"
+            );
         }
         (err, r)
     }
@@ -172,7 +186,11 @@ mod tests {
     #[test]
     fn a_bad_enum_suggests_the_nearest_value() {
         let (_, r) = check(json!({"cat": "wal", "items": []}));
-        assert!(r.hint.contains("cat") && r.hint.contains("wall"), "{}", r.hint);
+        assert!(
+            r.hint.contains("cat") && r.hint.contains("wall"),
+            "{}",
+            r.hint
+        );
         assert_eq!(r.args, Some(json!({"cat": "wall", "items": []})));
     }
 
@@ -180,13 +198,19 @@ mod tests {
     fn a_misspelled_field_is_renamed_in_place() {
         let (_, r) = check(json!({"cat": "door", "items": [{"heigth": 2.1}]}));
         assert_eq!(r.hint, "rename field heigth to height");
-        assert_eq!(r.args, Some(json!({"cat": "door", "items": [{"height": 2.1}]})));
+        assert_eq!(
+            r.args,
+            Some(json!({"cat": "door", "items": [{"height": 2.1}]}))
+        );
     }
 
     #[test]
     fn a_number_in_a_string_and_a_missing_field() {
         let (_, r) = check(json!({"cat": "door", "items": [{"height": "2.1"}]}));
-        assert_eq!(r.args, Some(json!({"cat": "door", "items": [{"height": 2.1}]})));
+        assert_eq!(
+            r.args,
+            Some(json!({"cat": "door", "items": [{"height": 2.1}]}))
+        );
         let (_, r) = check(json!({"items": []}));
         assert_eq!(r.args, Some(json!({"items": [], "cat": "wall"})));
         assert!(r.hint.contains("required field cat"), "{}", r.hint);
