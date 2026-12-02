@@ -10,6 +10,8 @@ use crate::export::Format;
 #[derive(Debug)]
 pub enum Cmd {
     Help,
+    /// The help of one command.
+    Usage(&'static str),
     Version,
     Open {
         file: PathBuf,
@@ -49,6 +51,10 @@ pub fn parse(argv: &[OsString]) -> Result<Parsed, String> {
         Some("ai-profile") => {
             let (a, json, quiet) = crate::ai_profile::parse(&argv[1..])?;
             return Ok(Parsed { cmd: Cmd::AiProfile(a), json, quiet });
+        }
+        #[cfg(feature = "ai")]
+        Some("ai") if argv[1..].iter().any(|w| w == "--help" || w == "-h") => {
+            return Ok(Parsed { cmd: Cmd::Usage(crate::ai::USAGE), json: false, quiet: false });
         }
         #[cfg(feature = "ai")]
         Some("ai") => {
