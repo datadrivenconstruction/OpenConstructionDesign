@@ -345,5 +345,6 @@
  "ai.ask.send": "Javoblarni yuborish",
  "ai.ask.start": "Boshlang, men uchun tanlang",
  "ai.ask.start_msg": "Boshlang. Hal boʻlmaganini oʻzingiz tanlab, nimani taxmin qilganingizni ayting.",
- "ai.plan.show_build": "Bosqichma-bosqich koʻrsatish"
+ "ai.plan.show_build": "Bosqichma-bosqich koʻrsatish",
+ "ai.ask.best": "Tavsiya etiladi"
 }

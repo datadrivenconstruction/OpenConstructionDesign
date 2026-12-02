@@ -345,5 +345,6 @@
  "ai.ask.send": "Envoyer les réponses",
  "ai.ask.start": "Commencer, choisir pour moi",
  "ai.ask.start_msg": "Commencez. Choisissez ce qui reste ouvert et dites-moi ce que vous avez supposé.",
- "ai.plan.show_build": "Montrer étape par étape"
+ "ai.plan.show_build": "Montrer étape par étape",
+ "ai.ask.best": "Recommandé"
 }

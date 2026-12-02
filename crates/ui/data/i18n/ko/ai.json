@@ -345,5 +345,6 @@
  "ai.ask.send": "답변 보내기",
  "ai.ask.start": "바로 시작, 대신 선택",
  "ai.ask.start_msg": "바로 시작하세요. 정해지지 않은 것은 직접 고르고 가정한 내용을 알려 주세요.",
- "ai.plan.show_build": "단계별로 보기"
+ "ai.plan.show_build": "단계별로 보기",
+ "ai.ask.best": "추천"
 }

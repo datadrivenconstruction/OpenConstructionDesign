@@ -146,21 +146,12 @@ pub fn values(
     let mark = DecimalMark::for_lang(cat.lang);
     let units = cx.ed.tool.units;
     // a held value is never behind the disclosure: it may need the person's pick
-    let held_past = all
-        .iter()
-        .skip(value_edit::SHOWN)
-        .any(|e| st.values.held(it.id, &e.field).is_some());
-    let open = st.expanded.contains(&it.id) || held_past;
-    let n = if open { all.len() } else { all.len().min(value_edit::SHOWN) };
+    let held = all.iter().any(|e| st.values.held(it.id, &e.field).is_some());
     let many = matches!(&it.op, PlanOp::Create { items, .. } if items.len() > 1);
-    for e in &all[..n] {
-        one(ui, st, cx, it, e, many, (units, mark), acts);
-    }
-    if n < all.len() {
-        let more = (all.len() - n).to_string();
-        indented(ui, cx, |ui| {
-            kit::caption(ui, th, &cat.tf("ai.value.more", &[("n", &more)]));
-        });
+    if st.expanded.contains(&it.id) || held {
+        for e in &all {
+            one(ui, st, cx, it, e, many, (units, mark), acts);
+        }
     }
     if let Some((_, why)) = st.values.refused.as_ref().filter(|(i, _)| *i == it.id) {
         kit::warn_note(ui, th, &cat.tf("ai.value.refused", &[("why", why)]));

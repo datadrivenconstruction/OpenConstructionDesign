@@ -345,5 +345,6 @@
  "ai.ask.send": "Invia risposte",
  "ai.ask.start": "Inizia, scegli per me",
  "ai.ask.start_msg": "Inizia. Scegli ciò che è ancora aperto e dimmi cosa hai ipotizzato.",
- "ai.plan.show_build": "Mostra passo per passo"
+ "ai.plan.show_build": "Mostra passo per passo",
+ "ai.ask.best": "Consigliato"
 }

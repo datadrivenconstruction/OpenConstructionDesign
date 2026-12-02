@@ -345,5 +345,6 @@
  "ai.ask.send": "Válaszok küldése",
  "ai.ask.start": "Kezdje el, válasszon helyettem",
  "ai.ask.start_msg": "Kezdje el. Döntse el a nyitott kérdéseket, és mondja el, mit feltételezett.",
- "ai.plan.show_build": "Lépésenként mutat"
+ "ai.plan.show_build": "Lépésenként mutat",
+ "ai.ask.best": "Ajánlott"
 }

@@ -345,5 +345,6 @@
  "ai.ask.send": "Skicka svar",
  "ai.ask.start": "Bara börja, välj åt mig",
  "ai.ask.start_msg": "Bara börja. Välj själv det som är öppet och berätta vad du antog.",
- "ai.plan.show_build": "Visa steg för steg"
+ "ai.plan.show_build": "Visa steg för steg",
+ "ai.ask.best": "Rekommenderas"
 }

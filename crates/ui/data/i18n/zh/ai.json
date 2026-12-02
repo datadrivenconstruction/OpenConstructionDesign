@@ -345,5 +345,6 @@
  "ai.ask.send": "发送回答",
  "ai.ask.start": "直接开始，替我选择",
  "ai.ask.start_msg": "直接开始。未定的请自行选择，并告诉我你的假设。",
- "ai.plan.show_build": "逐步显示"
+ "ai.plan.show_build": "逐步显示",
+ "ai.ask.best": "推荐"
 }

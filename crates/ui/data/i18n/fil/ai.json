@@ -345,5 +345,6 @@
  "ai.ask.send": "Ipadala ang mga sagot",
  "ai.ask.start": "Simulan na, ikaw ang pumili",
  "ai.ask.start_msg": "Simulan na. Ikaw ang pumili sa hindi pa tiyak at sabihin kung ano ang inakala mo.",
- "ai.plan.show_build": "Ipakita nang paunti-unti"
+ "ai.plan.show_build": "Ipakita nang paunti-unti",
+ "ai.ask.best": "Inirerekomenda"
 }

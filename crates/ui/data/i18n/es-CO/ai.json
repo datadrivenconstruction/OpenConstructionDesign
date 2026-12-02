@@ -329,5 +329,6 @@
  "ai.ask.send": "Enviar respuestas",
  "ai.ask.start": "Empezar, elija por mí",
  "ai.ask.start_msg": "Empiece. Elija lo que falta y dígame qué ha supuesto.",
- "ai.plan.show_build": "Mostrar paso a paso"
+ "ai.plan.show_build": "Mostrar paso a paso",
+ "ai.ask.best": "Recomendado"
 }
