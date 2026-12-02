@@ -978,3 +978,28 @@ extrude Top rect(0, 0, Width, 400mm) z(0, 40mm)
     assert_eq!(live_hash(&r.ed.model), before);
     assert_eq!(count(&r.ed.model, "op"), ops);
 }
+
+/// A value an agent's draft set is marked as the assistant's and unverified; undo takes the mark.
+#[test]
+fn an_agents_values_wait_for_a_persons_check() {
+    let mut r = Rig::new();
+    let wall = r.wall;
+    r.call("add_param", json!({"title": "Param", "name": "Rating", "ptype": "text", "cats": ["wall"]}));
+    let set = json!({"title": "Set", "target": {"filter": "wall"}, "set": {"Rating": "A"}});
+    let (reply, _) = r.call("update_elements", set);
+    assert_eq!(reply["status"], "pending_user", "{reply}");
+    let number = r.draft_of(ACTOR).number;
+    assert!(r.ed.model.unverified_ai().unwrap().is_empty());
+
+    r.apply(ACTOR).unwrap();
+    let marked = r.ed.model.unverified_ai().unwrap();
+    assert_eq!(marked.len(), 1, "{marked:?}");
+    let (cell, src) = &marked[0];
+    assert_eq!((cell.0.as_str(), cell.1, cell.2.as_str()), ("wall", wall, "Rating"));
+    assert!(src.needs_review());
+    assert_eq!(src.session.as_deref(), Some(r.session.session_id()));
+    assert_eq!(src.request, Some(format!("{ACTOR}#{number}")));
+
+    r.ed.undo();
+    assert!(r.ed.model.unverified_ai().unwrap().is_empty(), "one undo takes the mark too");
+}

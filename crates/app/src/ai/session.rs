@@ -2971,7 +2971,15 @@ impl UiSession {
             ..AuditEntry::default()
         };
         let ru = crate::ui_is_ru();
-        match super::apply_verify::apply_verified(ed, &p.compiled, None, &shown, &audit, ru) {
+        // the agent's own prompt never reaches the app: the record names the draft instead
+        let src = ddc_model::ValueSrc::ai(
+            src_kind(&p.items),
+            ddc_model::value_src::now_s(),
+            &self.session,
+            &format!("{actor}#{}", d.number),
+            "",
+        );
+        match super::apply_verify::apply_verified_src(ed, &p.compiled, None, Some(src), &shown, &audit, ru) {
             Ok(None) => {}
             Ok(Some(e)) => self.events.push_back(UiEvent::Failed(e)),
             Err(e) => {
