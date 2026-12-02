@@ -1,3 +1,4 @@
 {
- "elem.no.anno_schedule": "A megjegyzések a nézetükhöz tartoznak, nem szerepelnek a kimutatásokban. A nézet megjegyzés-eszközeivel keresse meg és szerkessze őket."
+ "elem.no.anno_schedule": "A megjegyzések a nézetükhöz tartoznak, nem szerepelnek a kimutatásokban. A nézet megjegyzés-eszközeivel keresse meg és szerkessze őket.",
+ "elem.no.anno_3d": "A megjegyzések csak a saját 2D nézetükben jelennek meg, és nincs 3D testük. Abban a nézetben szerkessze őket, ahol elhelyezték."
 }

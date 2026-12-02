@@ -1,3 +1,4 @@
 {
- "elem.no.anno_schedule": "Les annotations appartiennent à leur vue et ne figurent pas dans les métrés. Utilisez les outils d'annotation de la vue pour les trouver et les modifier."
+ "elem.no.anno_schedule": "Les annotations appartiennent à leur vue et ne figurent pas dans les métrés. Utilisez les outils d'annotation de la vue pour les trouver et les modifier.",
+ "elem.no.anno_3d": "Les annotations sont dessinées uniquement dans leur vue 2D et n'ont pas de corps 3D. Modifiez-les dans la vue où elles ont été placées."
 }

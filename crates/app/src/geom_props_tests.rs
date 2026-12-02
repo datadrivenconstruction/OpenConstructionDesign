@@ -466,7 +466,7 @@ pub(crate) fn scene_fp(ed: &mut Editor, c: &mut Cache) -> Vec<String> {
 /// Everything the plan draws, including what `Layer` derives for tool elements.
 pub(crate) fn plan_sig(ed: &Editor) -> String {
     let mut layer = crate::tools::Layer::default();
-    layer.sync(&ed.model, ed.level, ed.revision);
+    layer.sync(&ed.model, ed.level, ed.revision, ed.hosted);
     let slabs: Vec<_> = ed
         .slabs
         .iter()

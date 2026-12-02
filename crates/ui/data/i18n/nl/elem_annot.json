@@ -1,3 +1,4 @@
 {
- "elem.no.anno_schedule": "Annotaties horen bij hun weergave en staan niet in lijsten. Gebruik de annotatiegereedschappen van de weergave om ze te vinden en te bewerken."
+ "elem.no.anno_schedule": "Annotaties horen bij hun weergave en staan niet in lijsten. Gebruik de annotatiegereedschappen van de weergave om ze te vinden en te bewerken.",
+ "elem.no.anno_3d": "Annotaties worden alleen in hun 2D-weergave getekend en hebben geen 3D-lichaam. Bewerk ze in de weergave waarin ze zijn geplaatst."
 }

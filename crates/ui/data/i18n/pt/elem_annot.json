@@ -1,3 +1,4 @@
 {
- "elem.no.anno_schedule": "As anotações pertencem à sua vista e não aparecem nos mapas de quantidades. Use as ferramentas de anotação da vista para as localizar e editar."
+ "elem.no.anno_schedule": "As anotações pertencem à sua vista e não aparecem nos mapas de quantidades. Use as ferramentas de anotação da vista para as localizar e editar.",
+ "elem.no.anno_3d": "As anotações são desenhadas apenas na sua vista 2D e não têm corpo 3D. Edite-as na vista onde foram colocadas."
 }

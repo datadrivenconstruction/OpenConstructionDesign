@@ -344,7 +344,7 @@ fn ramp_shows_in_layer_selection_and_props() {
     assert_eq!(category_of(code), "ramp");
     assert!(e.struct_fp.contains(code, id));
     let mut l = Layer::default();
-    l.sync(&e.model, e.level, 1);
+    l.sync(&e.model, e.level, 1, e.hosted);
     assert!(l.polys.iter().any(|p| p.0 == Cls::Stair && p.2));
     assert_eq!(l.labels.len(), 1);
     let mut v = crate::struct_props::values(&e.model, "ramp", id).unwrap();
@@ -392,7 +392,7 @@ fn room_separator_props_and_snap_layer() {
     e.reload().unwrap();
     assert!(e.struct_fp.contains(code_of("room_sep").unwrap(), id));
     let mut l = Layer::default();
-    l.sync(&e.model, e.level, 1);
+    l.sync(&e.model, e.level, 1, e.hosted);
     assert_eq!(l.seps.len(), 1);
     assert!(l.polys.iter().any(|p| p.0 == Cls::RoomSep));
     let v = crate::struct_props::values(&e.model, "room_sep", id).unwrap();
@@ -440,7 +440,7 @@ fn zone_shows_in_layer_and_can_be_deleted() {
     e.reload().unwrap();
     assert!(e.struct_fp.contains(code_of("zone").unwrap(), id));
     let mut l = Layer::default();
-    l.sync(&e.model, e.level, 1);
+    l.sync(&e.model, e.level, 1, e.hosted);
     assert!(l.labels.iter().any(|x| x.1 == "Fire 1"));
     assert_eq!(
         crate::struct_props::values(&e.model, "zone", id).unwrap(),

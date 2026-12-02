@@ -1,3 +1,4 @@
 {
- "elem.no.anno_schedule": "Anotace patří ke svému pohledu a do výkazů se nezahrnují. K vyhledání a úpravě použijte nástroje anotací pohledu."
+ "elem.no.anno_schedule": "Anotace patří ke svému pohledu a do výkazů se nezahrnují. K vyhledání a úpravě použijte nástroje anotací pohledu.",
+ "elem.no.anno_3d": "Anotace se kreslí pouze ve svém 2D pohledu a nemají 3D těleso. Upravujte je v pohledu, kde byly umístěny."
 }

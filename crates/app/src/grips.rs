@@ -58,6 +58,8 @@ pub enum Kind {
     Room,
     /// Room separator: move and both ends.
     RoomSep,
+    /// Annotation of a 2D view: its anchors and a move grip (`elem::anno_fam`).
+    Anno,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -619,7 +621,8 @@ pub fn grips_in(m: &Model, kind: Kind, id: i64, view: &str) -> Result<Vec<Grip>,
         | Kind::Shaft
         | Kind::Zone
         | Kind::Room
-        | Kind::RoomSep => {
+        | Kind::RoomSep
+        | Kind::Anno => {
             let from = out.len();
             crate::elem::struct_grips::grips_of(m, kind, id, &mut out)?;
             for x in &mut out[from..] {
@@ -1095,7 +1098,8 @@ fn compute_raw(m: &Model, g: &Grip, to: V2) -> Result<Change, Error> {
         | Kind::Shaft
         | Kind::Zone
         | Kind::Room
-        | Kind::RoomSep => Change::Struct(crate::elem::struct_grips::compute(m, g, to)?),
+        | Kind::RoomSep
+        | Kind::Anno => Change::Struct(crate::elem::struct_grips::compute(m, g, to)?),
         Kind::Mep => {
             let mut s = m.mep_run(id)?;
             match g.role {

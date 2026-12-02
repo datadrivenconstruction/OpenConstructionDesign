@@ -1,3 +1,4 @@
 {
- "elem.no.anno_schedule": "Las anotaciones pertenecen a su vista y no aparecen en las tablas. Use las herramientas de anotación de la vista para encontrarlas y editarlas."
+ "elem.no.anno_schedule": "Las anotaciones pertenecen a su vista y no aparecen en las tablas. Use las herramientas de anotación de la vista para encontrarlas y editarlas.",
+ "elem.no.anno_3d": "Las anotaciones se dibujan solo en su vista 2D y no tienen cuerpo 3D. Edítelas en la vista donde se colocaron."
 }

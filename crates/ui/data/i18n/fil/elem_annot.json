@@ -1,3 +1,4 @@
 {
- "elem.no.anno_schedule": "Nakatali ang mga annotation sa kanilang view at hindi nakalista sa mga schedule. Gamitin ang annotation tool ng view para hanapin at i-edit ang mga ito."
+ "elem.no.anno_schedule": "Nakatali ang mga annotation sa kanilang view at hindi nakalista sa mga schedule. Gamitin ang annotation tool ng view para hanapin at i-edit ang mga ito.",
+ "elem.no.anno_3d": "Iginuguhit lamang ang mga annotation sa kanilang 2D view at walang 3D na katawan. I-edit ang mga ito sa view kung saan inilagay."
 }
