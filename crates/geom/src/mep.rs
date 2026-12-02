@@ -441,6 +441,16 @@ impl PipeMaterial {
 }
 
 /// «1-1/4» → 1.25.
+/// Manning roughness of plastic drain pipe.
+pub const MANNING_PVC: f64 = 0.013;
+
+/// Half-full capacity of a gravity drain of inner diameter `d` (m) at `slope_pct` fall, by
+/// Manning, l/s.
+pub fn drain_capacity(d: f64, slope_pct: f64) -> f64 {
+    let a = std::f64::consts::PI * d * d / 8.0;
+    a * (d / 4.0).powf(2.0 / 3.0) * (slope_pct / 100.0).sqrt() / MANNING_PVC * 1000.0
+}
+
 pub fn nps_inches(s: &str) -> f64 {
     let frac = |f: &str| -> f64 {
         match f.split_once('/') {
