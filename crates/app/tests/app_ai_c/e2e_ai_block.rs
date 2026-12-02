@@ -43,18 +43,18 @@ fn block_args() -> J {
 fn a_twelve_plot_block_is_drafted_and_applied_in_one_step() {
     let mut ed = editor();
     let t = Instant::now();
-    let (mut s, provider) = run(&mut ed, vec![tool("generate_block", block_args())]);
+    let (mut s, provider) = run_gen(&mut ed, vec![tool("generate_block", block_args())]);
     let drafted = t.elapsed().as_secs_f64();
-    let results = tool_results(&provider);
+    let results = gen_results(&provider);
     assert!(results.iter().all(|r| !r.1), "{results:?}");
     let r = parsed(&results[0].0);
     assert_eq!(r["buildings"], 12, "{r}");
     assert_eq!(r["block"]["passed"], true, "{r}");
     assert!(r["block"]["min_gap_m"].as_f64().unwrap() >= r["block"]["rules"]["block.spacing"].as_f64().unwrap());
-    assert_eq!(plan_of(&s).items.len(), 12, "one item per building");
+    assert_eq!(gen_plan(&s).items.len(), 12, "one item per building");
     assert_eq!(count(&ed.model, "wall"), 0, "a draft never touches the model");
     let t = Instant::now();
-    apply_and_check(&mut s, &mut ed);
+    apply_gen(&mut s, &mut ed);
     eprintln!(
         "e2e block 12 plots: draft {drafted:.2} s (tool ms {}), apply+undo+redo {:.2} s",
         r["ms"],
@@ -70,11 +70,11 @@ fn a_block_that_breaks_its_rules_drafts_nothing() {
     let mut ed = editor();
     let mut args = block_args();
     args["rules"]["block.spacing"] = json!(59);
-    let (s, provider) = run(&mut ed, vec![tool("generate_block", args)]);
-    let results = tool_results(&provider);
+    let (s, provider) = run_gen(&mut ed, vec![tool("generate_block", args)]);
+    let results = gen_results(&provider);
     assert!(results[0].1, "{results:?}");
     assert!(results[0].0.contains("block."), "{}", results[0].0);
-    assert!(s.plan().map_or(true, |p| p.items.is_empty()));
+    assert!(gen_draft(&s).map_or(true, |p| p.items.is_empty()));
 }
 
 /// The live city-block scenario as one call: four buildings with the storeys the brief asks,
@@ -102,8 +102,8 @@ fn city_block_args() -> J {
 #[test]
 fn the_city_block_brief_is_one_call_with_the_asked_storeys_and_gaps() {
     let mut ed = editor();
-    let (mut s, provider) = run(&mut ed, vec![tool("generate_block", city_block_args())]);
-    let results = tool_results(&provider);
+    let (mut s, provider) = run_gen(&mut ed, vec![tool("generate_block", city_block_args())]);
+    let results = gen_results(&provider);
     assert_eq!(results.len(), 1, "one tool call for the block");
     assert!(!results[0].1, "{}", results[0].0);
     let r = parsed(&results[0].0);
@@ -117,7 +117,7 @@ fn the_city_block_brief_is_one_call_with_the_asked_storeys_and_gaps() {
         .collect();
     let want: Vec<(String, u64)> = [("N", 9), ("E", 6), ("SW", 3), ("M", 2)].iter().map(|x| (x.0.to_string(), x.1)).collect();
     assert_eq!(floors, want, "{r}");
-    apply_and_check(&mut s, &mut ed);
+    apply_gen(&mut s, &mut ed);
     assert_eq!(project_plan::stored(&ed.model).unwrap().len(), 4);
     // nine storeys of the tallest building plus its roof
     assert!(count(&ed.model, "level") >= 10, "levels {}", count(&ed.model, "level"));
@@ -136,22 +136,22 @@ fn a_project_on_top_of_another_is_refused_with_a_free_origin() {
     let office = json!({"spec": {"typology": "office", "floors": 2}});
     let school = json!({"spec": {"typology": "school", "floors": 2}});
     // both at the default origin: the second would stand inside the first
-    let (mut s, provider) = run(&mut ed, vec![tool("generate_project", office), tool("generate_project", school.clone())]);
-    let results = tool_results(&provider);
+    let (mut s, provider) = run_gen(&mut ed, vec![tool("generate_project", office), tool("generate_project", school.clone())]);
+    let results = gen_results(&provider);
     assert!(!results[0].1, "{}", results[0].0);
     assert!(results[1].1, "{}", results[1].0);
     assert!(results[1].0.contains("overlaps P1") && results[1].0.contains("block.spacing"), "{}", results[1].0);
-    assert_eq!(plan_of(&s).items.len(), 1);
-    apply_and_check(&mut s, &mut ed);
+    assert_eq!(gen_plan(&s).items.len(), 1);
+    apply_gen(&mut s, &mut ed);
     // the applied project is a neighbour too
-    let (_, provider) = run(&mut ed, vec![tool("generate_project", school.clone())]);
-    let results = tool_results(&provider);
+    let (_, provider) = run_gen(&mut ed, vec![tool("generate_project", school.clone())]);
+    let results = gen_results(&provider);
     assert!(results[0].1 && results[0].0.contains("overlaps P1"), "{}", results[0].0);
     let mut moved = school;
     moved["spec"]["origin"] = origin_in(&results[0].0);
-    let (mut s, provider) = run(&mut ed, vec![tool("generate_project", moved)]);
-    let results = tool_results(&provider);
+    let (mut s, provider) = run_gen(&mut ed, vec![tool("generate_project", moved)]);
+    let results = gen_results(&provider);
     assert!(!results[0].1, "{}", results[0].0);
-    apply_and_check(&mut s, &mut ed);
+    apply_gen(&mut s, &mut ed);
     assert_eq!(project_plan::stored(&ed.model).unwrap().len(), 2);
 }

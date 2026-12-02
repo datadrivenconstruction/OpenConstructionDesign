@@ -21,10 +21,10 @@ fn editor() -> Editor {
 /// Drafts the brief with `generate_project`, applies it and lists the elements without a look.
 fn gaps_of(spec: J) -> Vec<String> {
     let mut ed = editor();
-    let (mut s, provider) = run(&mut ed, vec![tool("generate_project", json!({"spec": spec}))]);
-    let res = tool_results(&provider);
+    let (mut s, provider) = run_gen(&mut ed, vec![tool("generate_project", json!({"spec": spec}))]);
+    let res = gen_results(&provider);
     assert!(res.iter().all(|r| !r.1), "{res:?}");
-    apply_and_check(&mut s, &mut ed);
+    apply_gen(&mut s, &mut ed);
     drop(s);
     let uses = ed.model.material_uses().unwrap();
     assert!(uses.len() > 50, "the brief built too little: {}", uses.len());
@@ -96,10 +96,10 @@ fn built(calls: Vec<ddc_ai::fake::Script>) -> Editor {
 }
 
 fn built_in(mut ed: Editor, calls: Vec<ddc_ai::fake::Script>) -> Editor {
-    let (mut s, provider) = run(&mut ed, calls);
-    let res = tool_results(&provider);
+    let (mut s, provider) = run_gen(&mut ed, calls);
+    let res = gen_results(&provider);
     assert!(res.iter().all(|r| !r.1), "{res:?}");
-    apply_and_check(&mut s, &mut ed);
+    apply_gen(&mut s, &mut ed);
     drop(s);
     ed
 }
@@ -178,7 +178,6 @@ fn ventilated_hospital_h02() -> Editor {
 fn hospital_calls() -> Vec<ddc_ai::fake::Script> {
     let mut calls = vec![
         tool("generate_project", json!({"spec": {"typology": "hospital_wing", "floors": 4}})),
-        tool("load_tools", json!({"groups": ["mep"]})),
     ];
     for kind in ["supply_air", "return_air", "exhaust_air"] {
         let args = json!({"title": kind, "why": "ventilation", "kind": kind, "from": {"riser": [1.0, 1.0]}, "friction_pa_m": 1.0});

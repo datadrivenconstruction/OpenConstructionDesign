@@ -17,10 +17,10 @@ use serde_json::{json, Value as J};
 fn applied(spec: J, pack: &str) -> Editor {
     let mut ed = Editor::new_in_memory().unwrap();
     ed.reload().unwrap();
-    let (mut s, provider) = run(&mut ed, vec![tool("generate_project", json!({"spec": spec, "pack": pack}))]);
-    let results = tool_results(&provider);
+    let (mut s, provider) = run_gen(&mut ed, vec![tool("generate_project", json!({"spec": spec, "pack": pack}))]);
+    let results = gen_results(&provider);
     assert!(results.iter().all(|r| !r.1), "{pack}: {results:?}");
-    apply_and_check(&mut s, &mut ed);
+    apply_gen(&mut s, &mut ed);
     ed
 }
 

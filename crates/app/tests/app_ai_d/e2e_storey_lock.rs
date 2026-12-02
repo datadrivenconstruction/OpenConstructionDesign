@@ -59,6 +59,9 @@ struct Outcome {
 
 /// One tool call of the assistant and the person's Apply of whatever it drafted.
 fn attempt(ed: &mut Editor, call: Script) -> Outcome {
+    if matches!(&call, Script::Tool { name, .. } if ddc_ai::catalog::find_menu(name).is_some()) {
+        return attempt_menu(ed, call);
+    }
     let (mut s, provider) = run(ed, vec![call]);
     let mut says: Vec<String> = tool_results(&provider).into_iter().map(|r| r.0).collect();
     if s.redraft().is_some() {
@@ -80,6 +83,23 @@ fn attempt(ed: &mut Editor, call: Script) -> Outcome {
         assert!(s.wait_idle(ed, WAIT));
     }
     Outcome { applied, says: says.join("\n") }
+}
+
+/// One command of the rules window and the person's Apply of its draft.
+fn attempt_menu(ed: &mut Editor, call: Script) -> Outcome {
+    let (mut s, g) = run_gen(ed, vec![call]);
+    let mut says: Vec<String> = gen_results(&g).into_iter().map(|r| r.0).collect();
+    if let Some(p) = gen_draft(&s) {
+        says.extend(p.issues.iter().map(|i| format!("{i:?}")));
+        says.extend(p.items.iter().filter_map(|i| i.conflict.clone()));
+    }
+    let applied = gen_can_apply(&s);
+    if applied {
+        gen_apply(&mut s, ed);
+        assert!(s.wait_idle(ed, WAIT));
+    }
+    Outcome { applied, says: says.join("
+") }
 }
 
 fn names_the_lock(says: &str) -> bool {

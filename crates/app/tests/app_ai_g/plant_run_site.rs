@@ -23,13 +23,12 @@ fn plant_run_folder_is_rebuilt_from_its_brief() {
     ed.model.add_member_type("HEA 200", &hea, "S355").unwrap();
     ed.reload().unwrap();
     let calls = vec![
-        tool("load_tools", json!({"groups": ["plant"]})),
         tool("design_plant", json!({"why": "process plant of the brief", "brief": brief})),
     ];
-    let (mut s, provider) = run(&mut ed, calls);
-    let res = tool_results(&provider);
+    let (mut s, provider) = run_gen(&mut ed, calls);
+    let res = gen_results(&provider);
     assert!(res.iter().all(|r| !r.1), "{res:?}");
-    apply_and_check(&mut s, &mut ed);
+    apply_gen(&mut s, &mut ed);
     drop(s);
     let out = dir.join("plant.ddc");
     let _ = std::fs::remove_file(&out);

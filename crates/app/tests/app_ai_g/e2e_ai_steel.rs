@@ -132,14 +132,14 @@ fn a_hangar_is_generated_with_its_outfit_and_applied() {
     add_level(&mut ed, "L0", 0.0);
     let levels = count(&ed.model, "level");
     let params = json!({"kind": "truss_hall", "span": 80, "height": 20, "bays": 10, "spacing": 10, "outfit": "hangar"});
-    let (mut s, p) = run(
+    let (mut s, p) = run_gen(
         &mut ed,
         vec![tool("run_generator", json!({"id": "steel_frame", "params": params, "variants": 1}))],
     );
-    let r = tool_results(&p);
+    let r = gen_results(&p);
     assert!(r.iter().all(|x| !x.1), "{r:?}");
     assert_eq!(count(&ed.model, "roof"), 0, "nothing before Apply");
-    apply_and_check(&mut s, &mut ed);
+    apply_gen(&mut s, &mut ed);
     assert!(count(&ed.model, "beam") + count(&ed.model, "brace") >= 300);
     assert_eq!(count(&ed.model, "roof"), 1, "the roof cladding");
     assert_eq!(count(&ed.model, "opening"), 1, "the hangar door");

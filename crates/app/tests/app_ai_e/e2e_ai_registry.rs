@@ -97,7 +97,6 @@ fn an_edit_is_a_draft_and_apply_is_one_undo_step() {
 
 /// Edit commands whose Apply is proved in another suite, with the test that proves it.
 const APPLY_ELSEWHERE: &[(&str, &str)] = &[
-    ("run_generator", "e2e_ai_create: generate"),
     ("apply_fix", "e2e_ai_flow: Cap::Check"),
     ("define_rule", "e2e_ai_checks"),
     ("ops_propose", "e2e_ai_mcp"),
@@ -105,19 +104,9 @@ const APPLY_ELSEWHERE: &[(&str, &str)] = &[
     ("create_geometry", "e2e_ai_geometry: a_rural_toilet_is_defined_placed_and_applied"),
     ("run_script", "e2e_ai_script: a_script_is_a_draft_and_its_rerun_touches_only_its_own"),
     ("rerun_recipe", "e2e_ai_script: a_script_is_a_draft_and_its_rerun_touches_only_its_own"),
-    ("generate_project", "e2e_ai_project: a_nine_storey_section_is_drafted_applied"),
-    ("revise_project", "e2e_ai_project: a_revision_rebuilds_the_same_item_and_applies_once"),
-    ("generate_block", "e2e_ai_block: a_twelve_plot_block_is_drafted_and_applied_in_one_step"),
-    ("plan_station", "e2e_ai_station: a_deep_station_is_planned_on_new_levels_and_applied"),
-    ("design_plant", "e2e_ai_plant: a_boiler_house_is_applied_in_one_step_with_every_port_joined"),
     ("underlay_trace", "e2e_ai_attach: walls_are_traced_from_a_dxf_underlay_and_applied"),
     ("plan_from_image", "e2e_ai_scenarios: house_from_plan_image"),
     ("create_drawing_set", "e2e_ai_drawing_set: drawing_set_is_previewed_applied_and_regenerated_in_place"),
-    ("deliver_project", "e2e_ai_deliver: one_call_drafts_the_building_and_its_sheets_then_writes_the_files"),
-    ("set_rule", "e2e_ai_rules: rules_are_set_locked_explained_and_applied_in_one_step"),
-    ("lock", "e2e_ai_rules: rules_are_set_locked_explained_and_applied_in_one_step"),
-    ("unlock", "e2e_ai_rules: rules_are_set_locked_explained_and_applied_in_one_step"),
-    ("regenerate", "e2e_ai_rules: a_change_a_storey_lock_forbids_is_reported_not_applied"),
     ("connect_members", "e2e_ai_steel: every_gazebo_node_is_placed_in_one_request"),
     ("flip_openings", "e2e_ai_levels: flips"),
     ("delete_level", "e2e_ai_levels: delete_level"),

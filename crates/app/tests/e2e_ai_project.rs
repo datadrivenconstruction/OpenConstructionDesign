@@ -7,8 +7,7 @@
 mod e2e_ai_common;
 mod e2e_common;
 
-use ddc_ai::fake::{Script, ScriptedProvider};
-use ddc_ai::Mode;
+use ddc_ai::fake::Script;
 use ddc_app::editor::Editor;
 use e2e_ai_common::*;
 use e2e_common::{count, dump_except, hash_of, ids};
@@ -71,12 +70,12 @@ fn a_nine_storey_section_is_drafted_applied_in_one_step_and_exported() {
     let levels0 = count(&ed.model, "level");
     let spec = json!({"typology": "apartment_section", "floors": 9, "lang": "ru"});
     let t = Instant::now();
-    let (mut s, provider) = run(
+    let (mut s, provider) = run_gen(
         &mut ed,
         vec![tool("generate_project", json!({"spec": spec}))],
     );
     let draft_ms = t.elapsed().as_secs_f64() * 1000.0;
-    let results = tool_results(&provider);
+    let results = gen_results(&provider);
     assert!(results.iter().all(|r| !r.1), "{results:?}");
     let reply = parsed(&results[0].0);
     assert_eq!(
@@ -85,7 +84,7 @@ fn a_nine_storey_section_is_drafted_applied_in_one_step_and_exported() {
         "nothing reaches the model before Apply"
     );
     let t = Instant::now();
-    apply_and_check(&mut s, &mut ed);
+    apply_gen(&mut s, &mut ed);
     let apply_ms = t.elapsed().as_secs_f64() * 1000.0;
     // the ground floor is the current level; eight storeys and the roof are new
     assert_eq!(count(&ed.model, "level"), levels0 + 9);
@@ -198,25 +197,20 @@ fn a_nine_storey_section_drafts_and_applies_within_budget() {
     let levels0 = count(&ed.model, "level");
     let spec = json!({"typology": "apartment_section", "floors": 9, "lang": "ru"});
     let t = Instant::now();
-    let (mut s, provider) = run(
+    let (mut s, provider) = run_gen(
         &mut ed,
         vec![tool("generate_project", json!({"spec": spec}))],
     );
     let turn_ms = ms_since(t);
     let draft = ddc_model::perf::take();
-    let results = tool_results(&provider);
+    let results = gen_results(&provider);
     assert!(results.iter().all(|r| !r.1), "{results:?}");
     let reply = parsed(&results[0].0);
     let tool_ms = reply["ms"]["draft"].as_f64().unwrap();
-    if !s.can_apply() {
-        // over the size cap: applied the way the card offers it, after "Allow large"
-        s.allow_large(true);
-        assert!(s.wait_idle(&mut ed, WAIT));
-    }
-    assert!(s.can_apply(), "cannot apply: {:?}", plan_of(&s).issues);
+    assert!(gen_can_apply(&s), "cannot apply: {:?}", gen_plan(&s).issues);
     ddc_model::perf::take();
     let t = Instant::now();
-    s.apply(&mut ed).unwrap();
+    gen_apply(&mut s, &mut ed);
     let apply_ms = ms_since(t);
     let applied = ddc_model::perf::take();
     let t = Instant::now();
@@ -302,7 +296,7 @@ fn a_nine_storey_section_drafts_and_applies_within_budget() {
 #[test]
 fn a_revision_rebuilds_the_same_item_and_applies_once() {
     let mut ed = editor();
-    let (mut s, provider) = run(
+    let (mut s, provider) = run_gen(
         &mut ed,
         vec![
             tool(
@@ -315,15 +309,15 @@ fn a_revision_rebuilds_the_same_item_and_applies_once() {
             ),
         ],
     );
-    let results = tool_results(&provider);
+    let results = gen_results(&provider);
     assert!(results.iter().all(|r| !r.1), "{results:?}");
     let rev = parsed(&results[1].0);
     assert_eq!(rev["item"], 1);
-    assert_eq!(plan_of(&s).items.len(), 1, "the revision is the same item");
+    assert_eq!(gen_plan(&s).items.len(), 1, "the revision is the same item");
     let before = rev["created_before"]["wall"].as_i64().unwrap();
     let after = rev["created_after"]["wall"].as_i64().unwrap();
     assert!(after > before, "{before} -> {after}");
-    apply_and_check(&mut s, &mut ed);
+    apply_gen(&mut s, &mut ed);
     assert_eq!(count(&ed.model, "wall"), after);
     let width: f64 = ed
         .model
@@ -338,10 +332,10 @@ fn an_office_with_vav_applies_its_mechanical_design_as_connected_elements() {
     use ddc_model::SystemKind;
     let mut ed = editor();
     let spec = json!({"typology": "office", "floors": 3, "rules": {"mep.hvac.system": "vav"}});
-    let (mut s, provider) = run(&mut ed, vec![tool("generate_project", json!({"spec": spec}))]);
-    let results = tool_results(&provider);
+    let (mut s, provider) = run_gen(&mut ed, vec![tool("generate_project", json!({"spec": spec}))]);
+    let results = gen_results(&provider);
     assert!(results.iter().all(|r| !r.1), "{results:?}");
-    apply_and_check(&mut s, &mut ed);
+    apply_gen(&mut s, &mut ed);
     let m = &ed.model;
     let boxes = comps_of(m, &["HVAC VAV Box HW"]);
     let ahu = comps_of(m, &["HVAC Air Handling Unit CHW HW"]);
@@ -394,13 +388,13 @@ fn every_typology_applies_and_exports() {
     for (t, floors) in [("house", 2), ("office", 2), ("school", 2)] {
         let mut ed = editor();
         let spec = json!({"typology": t, "floors": floors});
-        let (mut s, provider) = run(
+        let (mut s, provider) = run_gen(
             &mut ed,
             vec![tool("generate_project", json!({"spec": spec}))],
         );
-        let results = tool_results(&provider);
+        let results = gen_results(&provider);
         assert!(results.iter().all(|r| !r.1), "{t}: {results:?}");
-        apply_and_check(&mut s, &mut ed);
+        apply_gen(&mut s, &mut ed);
         let classes = ifc_classes(&ed);
         for c in ["IFCWALL", "IFCDOOR", "IFCWINDOW", "IFCSLAB", "IFCSPACE"] {
             assert!(has(&classes, c) > 0, "{t}: {c} missing");
@@ -426,18 +420,18 @@ fn arc_walls(ed: &Editor) -> Vec<i64> {
 fn a_curved_facade_applies_as_one_arc_wall_per_storey_exports_and_undoes() {
     let curves = |ed: &Editor| has(&ifc_classes(ed), "IFCTRIMMEDCURVE");
     let mut flat = editor();
-    let (mut s, _) = run(
+    let (mut s, _) = run_gen(
         &mut flat,
         vec![tool("generate_project", json!({"spec": {"typology": "office", "floors": 2}}))],
     );
-    apply_and_check(&mut s, &mut flat);
+    apply_gen(&mut s, &mut flat);
     let mut ed = editor();
     let spec = json!({"typology": "office", "floors": 2, "design": {"curve": 2.5}});
-    let (mut s, provider) = run(&mut ed, vec![tool("generate_project", json!({"spec": spec}))]);
-    let results = tool_results(&provider);
+    let (mut s, provider) = run_gen(&mut ed, vec![tool("generate_project", json!({"spec": spec}))]);
+    let results = gen_results(&provider);
     assert!(results.iter().all(|r| !r.1), "{results:?}");
     let walls0 = count(&ed.model, "wall");
-    apply_and_check(&mut s, &mut ed);
+    apply_gen(&mut s, &mut ed);
     // one arc wall bows out the south facade of each storey, the chords are gone
     let arcs = arc_walls(&ed);
     assert_eq!(arcs.len(), 2, "{arcs:?}");
@@ -456,16 +450,16 @@ fn a_curved_facade_applies_as_one_arc_wall_per_storey_exports_and_undoes() {
 fn a_bad_spec_is_refused_with_every_problem_and_no_item() {
     let mut ed = editor();
     let spec = json!({"typology": "office", "flors": 3, "rooms": [{"kind": "ofice", "area": 30}]});
-    let (s, provider) = run(
+    let (s, provider) = run_gen(
         &mut ed,
         vec![tool("generate_project", json!({"spec": spec}))],
     );
-    let results = tool_results(&provider);
+    let results = gen_results(&provider);
     assert!(results[0].1, "refused");
     let text = &results[0].0;
     assert!(text.contains("did you mean 'floors'"), "{text}");
     assert!(text.contains("did you mean 'office'"), "{text}");
-    assert!(s.plan().map_or(true, |p| p.items.is_empty()));
+    assert!(gen_draft(&s).map_or(true, |p| p.items.is_empty()));
 }
 
 /// Stairs a project of `spec` holds: the flights of every storey, as the fire rules size them
@@ -485,9 +479,9 @@ fn roofs_of(spec: &serde_json::Value) -> i64 {
     1 + p.extra_roofs.len() as i64
 }
 
-fn two_turns(first: Script, second: Script) -> Arc<ScriptedProvider> {
+fn two_turns(first: Script, second: Script) -> Arc<GenScript> {
     let done = || vec![Script::Text("done".to_string())];
-    ScriptedProvider::new(vec![vec![first], done(), vec![second], done()])
+    GenScript::new(vec![vec![first], done(), vec![second], done()])
 }
 
 fn prop_count(ed: &Editor, key: &str, value: i64) -> i64 {
@@ -503,13 +497,13 @@ fn prop_count(ed: &Editor, key: &str, value: i64) -> i64 {
 #[test]
 fn rated_walls_get_their_own_types_and_their_doors_a_rating() {
     let mut ed = editor();
-    let provider = ScriptedProvider::new(vec![
+    let provider = GenScript::new(vec![
         vec![tool("generate_project", json!({"spec": {"typology": "office", "floors": 8}}))],
         vec![Script::Text("done".to_string())],
     ]);
-    let mut s = start(&mut ed, cfg(provider));
-    turn(&mut s, &mut ed, "make it", Mode::Propose);
-    apply_and_check(&mut s, &mut ed);
+    let mut s = start_gen(&mut ed, provider);
+    turn_gen(&mut s, &mut ed);
+    apply_gen(&mut s, &mut ed);
     let sql = ed.model.sql();
     let rated_types: i64 = sql
         .query_row("SELECT count(*) FROM wall_type WHERE name LIKE 'Gen % Wall EI%'", [], |r| r.get(0))
@@ -557,16 +551,16 @@ fn standpipes_and_sprinklers_survive_each_others_sync() {
         tool("generate_project", json!({"spec": {"typology": "office", "floors": 11}})),
         tool("revise_project", json!({"changes": {"floors": 12}})),
     );
-    let mut s = start(&mut ed, cfg(provider.clone()));
-    turn(&mut s, &mut ed, "make it", Mode::Propose);
-    apply_and_check(&mut s, &mut ed);
+    let mut s = start_gen(&mut ed, provider.clone());
+    turn_gen(&mut s, &mut ed);
+    apply_gen(&mut s, &mut ed);
     let first = fire_systems(&ed);
     let pipes = |m: &BTreeMap<String, i64>| m.iter().filter(|(n, _)| n.starts_with("Standpipe")).map(|x| *x.1).collect::<Vec<i64>>();
     let sp1 = pipes(&first);
     assert!(!sp1.is_empty() && sp1.iter().all(|n| *n > 0), "{first:?}");
     assert!(first.values().all(|n| *n > 0), "a fire system lost its pipes: {first:?}");
-    turn(&mut s, &mut ed, "twelve floors", Mode::Propose);
-    apply_and_check(&mut s, &mut ed);
+    turn_gen(&mut s, &mut ed);
+    apply_gen(&mut s, &mut ed);
     let second = fire_systems(&ed);
     let sp2 = pipes(&second);
     assert_eq!(sp1.len(), sp2.len(), "{first:?} -> {second:?}");
@@ -584,9 +578,9 @@ fn an_applied_project_is_revised_by_a_diff_and_undone_in_one_step() {
         tool("generate_project", json!({"spec": spec})),
         tool("revise_project", json!({"changes": {"floors": 12}})),
     );
-    let mut s = start(&mut ed, cfg(provider.clone()));
-    turn(&mut s, &mut ed, "make it", Mode::Propose);
-    apply_and_check(&mut s, &mut ed);
+    let mut s = start_gen(&mut ed, provider.clone());
+    turn_gen(&mut s, &mut ed);
+    apply_gen(&mut s, &mut ed);
     let walls9 = ids(&ed.model, "wall");
     let kept9: Vec<(&str, Vec<i64>)> = ["stair", "shaft", "grid", "roof", "room", "opening"]
         .into_iter()
@@ -610,14 +604,14 @@ fn an_applied_project_is_revised_by_a_diff_and_undone_in_one_step() {
     }
 
     let t = Instant::now();
-    turn(&mut s, &mut ed, "twelve floors", Mode::Propose);
-    let results = tool_results(&provider);
+    turn_gen(&mut s, &mut ed);
+    let results = gen_results(&provider);
     let (last, err) = results.last().unwrap();
     assert!(!err, "{last}");
     let reply = parsed(last);
     assert_eq!(reply["project_id"], "P1", "{reply}");
     let deleted = reply["changes"]["deleted"].as_i64().unwrap();
-    apply_and_check(&mut s, &mut ed);
+    apply_gen(&mut s, &mut ed);
     eprintln!(
         "gen1 timing e2e: revise 9 -> 12 storeys {:.0} ms, changes {}",
         t.elapsed().as_secs_f64() * 1000.0,
@@ -672,9 +666,9 @@ fn a_hand_edit_is_kept_and_named_when_the_revision_would_change_it() {
         ),
         tool("revise_project", json!({"changes": {"lang": "ru"}})),
     );
-    let mut s = start(&mut ed, cfg(provider.clone()));
-    turn(&mut s, &mut ed, "make it", Mode::Propose);
-    apply_and_check(&mut s, &mut ed);
+    let mut s = start_gen(&mut ed, provider.clone());
+    turn_gen(&mut s, &mut ed);
+    apply_gen(&mut s, &mut ed);
     let room = ids(&ed.model, "room")[0];
     let spec = ed
         .model
@@ -696,8 +690,8 @@ fn a_hand_edit_is_kept_and_named_when_the_revision_would_change_it() {
     let edit = ddc_model::Edit::Room { id: room, spec };
     ed.model.apply_edits(&[edit]).unwrap();
     ed.reload().unwrap();
-    turn(&mut s, &mut ed, "in Russian", Mode::Propose);
-    let results = tool_results(&provider);
+    turn_gen(&mut s, &mut ed);
+    let results = gen_results(&provider);
     let (last, err) = results.last().unwrap();
     assert!(!err, "{last}");
     let reply = parsed(last);
@@ -709,7 +703,7 @@ fn a_hand_edit_is_kept_and_named_when_the_revision_would_change_it() {
         kept.iter().any(|k| k["element"] == format!("room {room}")),
         "{reply}"
     );
-    apply_and_check(&mut s, &mut ed);
+    apply_gen(&mut s, &mut ed);
     let name: String = ed
         .model
         .sql()
@@ -733,9 +727,9 @@ fn a_hand_edited_room_is_pinned_and_a_revision_keeps_it() {
         tool("generate_project", json!({"spec": {"typology": "house", "floors": 1, "rooms": rooms(3)}})),
         tool("revise_project", json!({"changes": {"rooms": rooms(2)}})),
     );
-    let mut s = start(&mut ed, cfg(provider.clone()));
-    turn(&mut s, &mut ed, "make it", Mode::Propose);
-    apply_and_check(&mut s, &mut ed);
+    let mut s = start_gen(&mut ed, provider.clone());
+    turn_gen(&mut s, &mut ed);
+    apply_gen(&mut s, &mut ed);
     assert!(project_plan::hand_edited(&ed.model).unwrap().is_empty(), "nothing edited yet");
     let room: i64 = ed
         .model
@@ -760,13 +754,13 @@ fn a_hand_edited_room_is_pinned_and_a_revision_keeps_it() {
     project_plan::pin(&mut ed.model, &pid, &at).unwrap();
     assert_eq!(locks::of_brief(&input(&ed)).unwrap().len(), 1);
 
-    turn(&mut s, &mut ed, "two bedrooms", Mode::Propose);
-    let results = tool_results(&provider);
+    turn_gen(&mut s, &mut ed);
+    let results = gen_results(&provider);
     let (last, err) = results.last().unwrap();
     assert!(!err, "{last}");
     let reply = parsed(last);
     assert!(reply["refused_by_locks"].is_null(), "{reply}");
-    apply_and_check(&mut s, &mut ed);
+    apply_gen(&mut s, &mut ed);
     let now = input(&ed);
     let b = project_plan::build(&now).unwrap();
     assert!(pinned[0].holds(&now, &b.spec, &b.project), "{now}");
@@ -785,9 +779,9 @@ fn stairs_shafts_grids_and_the_roof_change_in_place() {
             json!({"changes": {"floor_height": 3.3, "roof": {"slope": 35}}}),
         ),
     );
-    let mut s = start(&mut ed, cfg(provider.clone()));
-    turn(&mut s, &mut ed, "make it", Mode::Propose);
-    apply_and_check(&mut s, &mut ed);
+    let mut s = start_gen(&mut ed, provider.clone());
+    turn_gen(&mut s, &mut ed);
+    apply_gen(&mut s, &mut ed);
     let tables = ["stair", "shaft", "grid", "roof"];
     let before: Vec<Vec<i64>> = tables.iter().map(|t| ids(&ed.model, t)).collect();
     let rows = |ed: &Editor, t: &str| -> Vec<String> {
@@ -805,13 +799,13 @@ fn stairs_shafts_grids_and_the_roof_change_in_place() {
         .unwrap()
     };
     let rows_before: Vec<Vec<String>> = tables.iter().map(|t| rows(&ed, t)).collect();
-    turn(&mut s, &mut ed, "taller floors", Mode::Propose);
-    let results = tool_results(&provider);
+    turn_gen(&mut s, &mut ed);
+    let results = gen_results(&provider);
     let (last, err) = results.last().unwrap();
     assert!(!err, "{last}");
     let reply = parsed(last);
     assert_eq!(reply["changes"]["deleted"], 0, "{reply}");
-    apply_and_check(&mut s, &mut ed);
+    apply_gen(&mut s, &mut ed);
     for (k, t) in tables.iter().enumerate() {
         assert_eq!(ids(&ed.model, t), before[k], "{t} ids");
     }
@@ -839,7 +833,7 @@ fn fewer_floors_delete_the_project_levels_and_more_bring_them_back() {
     let spec = json!({"typology": "apartment_section", "floors": 12});
     let done = || vec![Script::Text("done".to_string())];
     let revise = |n: u32| tool("revise_project", json!({"changes": {"floors": n}}));
-    let provider = ScriptedProvider::new(vec![
+    let provider = GenScript::new(vec![
         vec![tool("generate_project", json!({"spec": spec}))],
         done(),
         vec![revise(9)],
@@ -847,9 +841,9 @@ fn fewer_floors_delete_the_project_levels_and_more_bring_them_back() {
         vec![revise(12)],
         done(),
     ]);
-    let mut s = start(&mut ed, cfg(provider.clone()));
-    turn(&mut s, &mut ed, "twelve", Mode::Propose);
-    apply_and_check(&mut s, &mut ed);
+    let mut s = start_gen(&mut ed, provider.clone());
+    turn_gen(&mut s, &mut ed);
+    apply_gen(&mut s, &mut ed);
     let names12 = level_names(&ed);
     let roof12: i64 = ed
         .model
@@ -865,11 +859,11 @@ fn fewer_floors_delete_the_project_levels_and_more_bring_them_back() {
         eprintln!("{}", diag_rows(&ed, q));
     }
 
-    turn(&mut s, &mut ed, "nine", Mode::Propose);
-    let results = tool_results(&provider);
+    turn_gen(&mut s, &mut ed);
+    let results = gen_results(&provider);
     let (last, err) = results.last().unwrap();
     assert!(!err, "{last}");
-    apply_and_check(&mut s, &mut ed);
+    apply_gen(&mut s, &mut ed);
     let names9 = level_names(&ed);
     assert_eq!(count(&ed.model, "level"), levels0 + 9, "{names9:?}");
     assert_eq!(
@@ -894,11 +888,11 @@ fn fewer_floors_delete_the_project_levels_and_more_bring_them_back() {
     assert_eq!(on, "Roof");
     assert_eq!(count(&ed.model, "stair"), stairs_of(&json!({"typology": "apartment_section", "floors": 9})));
 
-    turn(&mut s, &mut ed, "twelve again", Mode::Propose);
-    let results = tool_results(&provider);
+    turn_gen(&mut s, &mut ed);
+    let results = gen_results(&provider);
     let (last, err) = results.last().unwrap();
     assert!(!err, "{last}");
-    apply_and_check(&mut s, &mut ed);
+    apply_gen(&mut s, &mut ed);
     assert_eq!(
         level_names(&ed),
         names12,
@@ -922,25 +916,25 @@ fn a_fortieth_floor_tower_gets_a_forty_first_in_place_and_undoes() {
     let mut ed = editor();
     let spec = json!({"typology": "office", "floors": 40, "floor_height": 3.6});
     let done = || vec![Script::Text("done".to_string())];
-    let provider = ScriptedProvider::new(vec![
+    let provider = GenScript::new(vec![
         vec![tool("generate_project", json!({"spec": spec}))],
         done(),
         vec![tool("revise_project", json!({"changes": {"floors": 41}}))],
         done(),
     ]);
-    let mut s = start(&mut ed, cfg(provider.clone()));
-    turn(&mut s, &mut ed, "a tower", Mode::Propose);
-    apply_and_check(&mut s, &mut ed);
+    let mut s = start_gen(&mut ed, provider.clone());
+    turn_gen(&mut s, &mut ed);
+    apply_gen(&mut s, &mut ed);
     let (levels40, walls40, roofs40, z40) =
         (count(&ed.model, "level"), ids(&ed.model, "wall"), ids(&ed.model, "roof"), roof_z(&ed));
     let names40 = level_names(&ed);
     let keys40 = generator_keys(&ed);
 
-    turn(&mut s, &mut ed, "one more floor", Mode::Propose);
-    let results = tool_results(&provider);
+    turn_gen(&mut s, &mut ed);
+    let results = gen_results(&provider);
     let (last, err) = results.last().unwrap();
     assert!(!err, "the 41st floor is refused: {last}");
-    apply_and_check(&mut s, &mut ed);
+    apply_gen(&mut s, &mut ed);
     assert_eq!(count(&ed.model, "level"), levels40 + 1);
     assert_eq!(ids(&ed.model, "roof"), roofs40, "the roof keeps its elements");
     let z41 = roof_z(&ed);
@@ -989,13 +983,13 @@ fn gallery_projects_are_drafted_applied_and_saved() {
             Some(id) => tool("run_generator", json!({"id": id, "params": spec["params"], "variants": 1})),
             None => tool("generate_project", json!({"spec": spec})),
         };
-        let (mut s, provider) = run(&mut ed, vec![call]);
-        let results = tool_results(&provider);
+        let (mut s, provider) = run_gen(&mut ed, vec![call]);
+        let results = gen_results(&provider);
         if results.iter().any(|r| r.1) {
             eprintln!("gallery {name}: REFUSED {}", results[0].0);
             continue;
         }
-        apply_and_check(&mut s, &mut ed);
+        apply_gen(&mut s, &mut ed);
         let ms = t.elapsed().as_secs_f64() * 1000.0;
         let target = std::path::Path::new(&out).join(format!("{name}.ddc"));
         let _ = std::fs::remove_file(&target);
@@ -1014,10 +1008,10 @@ fn gallery_projects_are_drafted_applied_and_saved() {
 fn a_two_storey_house_with_services_applies_with_clean_networks_and_sized_circuits() {
     let mut ed = editor();
     let spec = json!({"typology": "house", "floors": 2, "services": true});
-    let (mut s, provider) = run(&mut ed, vec![tool("generate_project", json!({"spec": spec}))]);
-    let results = tool_results(&provider);
+    let (mut s, provider) = run_gen(&mut ed, vec![tool("generate_project", json!({"spec": spec}))]);
+    let results = gen_results(&provider);
     assert!(results.iter().all(|r| !r.1), "{results:?}");
-    apply_and_check(&mut s, &mut ed);
+    apply_gen(&mut s, &mut ed);
     for q in [
         "SELECT * FROM mep_system",
         "SELECT c.id, f.name, t.name, c.level FROM comp c JOIN comp_type t ON t.id=c.ctype JOIN comp_family f ON f.id=t.family WHERE c.id IN (SELECT c2.id FROM comp c2) AND (f.name LIKE '%ent%' OR f.name LIKE '%Air%' OR f.name LIKE '%air%' OR f.name LIKE '%Fan%' OR f.name LIKE '%MVHR%' OR f.name LIKE '%Hood%' OR f.name LIKE '%Grille%' OR f.name LIKE '%Diffuser%' OR f.name LIKE '%Unit%' OR c.id IN (15,460,461,462,463))",
@@ -1061,15 +1055,15 @@ fn a_split_level_project_on_the_model_terrain_drafts_and_applies() {
     // a corridor wide enough for a platform lift beside each half-level flight
     let spec = json!({"typology": "office", "floors": 3, "roof": {"kind": "flat"}, "corridor": 2.6,
         "site": {"terrain": "model"}});
-    let (mut s, provider) = run(&mut ed, vec![tool("generate_project", json!({"spec": spec}))]);
-    let results = tool_results(&provider);
+    let (mut s, provider) = run_gen(&mut ed, vec![tool("generate_project", json!({"spec": spec}))]);
+    let results = gen_results(&provider);
     assert!(results.iter().all(|r| !r.1), "{results:?}");
     let reply = parsed(&results[0].0);
     let metrics = &reply["project"]["metrics"];
     assert!(metrics["split_drop"].as_f64().is_some(), "{metrics}");
     assert!(metrics["split_platform_lifts"].as_f64().is_some_and(|n| n >= 1.0), "{metrics}");
     assert!(metrics["cut_m3"].as_f64().is_some_and(|c| c > 0.0), "{metrics}");
-    apply_and_check(&mut s, &mut ed);
+    apply_gen(&mut s, &mut ed);
     // two storeys and the roof above the current level, and a lower level under each storey
     assert_eq!(count(&ed.model, "level"), levels0 + 2 + 1 + 3);
     let names = level_names(&ed);
@@ -1086,10 +1080,10 @@ fn a_split_level_project_on_the_model_terrain_drafts_and_applies() {
 fn a_curtain_facade_exports_plates_and_mullions_with_the_spandrel_row_solid() {
     let mut ed = editor();
     let spec = json!({"typology": "office", "floors": 4, "features": ["curtain_wall"]});
-    let (mut s, provider) = run(&mut ed, vec![tool("generate_project", json!({"spec": spec}))]);
-    let results = tool_results(&provider);
+    let (mut s, provider) = run_gen(&mut ed, vec![tool("generate_project", json!({"spec": spec}))]);
+    let results = gen_results(&provider);
     assert!(results.iter().all(|r| !r.1), "{results:?}");
-    apply_and_check(&mut s, &mut ed);
+    apply_gen(&mut s, &mut ed);
     let walls = ids(&ed.model, "curtain_wall");
     assert!(!walls.is_empty(), "the brief asked for a curtain wall and none was written");
     // the spandrel row is solid, the rows above are glass
@@ -1115,7 +1109,7 @@ fn a_tower_grows_from_40_to_41_to_64_storeys_with_two_stairs_per_storey() {
     let mut ed = editor();
     let spec = json!({"typology": "office", "floors": 40, "floor_height": 3.6});
     let done = || vec![Script::Text("done".to_string())];
-    let provider = ScriptedProvider::new(vec![
+    let provider = GenScript::new(vec![
         vec![tool("generate_project", json!({"spec": spec}))],
         done(),
         vec![tool("revise_project", json!({"changes": {"floors": 41}}))],
@@ -1123,14 +1117,14 @@ fn a_tower_grows_from_40_to_41_to_64_storeys_with_two_stairs_per_storey() {
         vec![tool("revise_project", json!({"changes": {"floors": 64}}))],
         done(),
     ]);
-    let mut s = start(&mut ed, cfg(provider.clone()));
-    turn(&mut s, &mut ed, "a tower", Mode::Propose);
-    apply_and_check(&mut s, &mut ed);
+    let mut s = start_gen(&mut ed, provider.clone());
+    turn_gen(&mut s, &mut ed);
+    apply_gen(&mut s, &mut ed);
     for floors in [41, 64] {
-        turn(&mut s, &mut ed, "more floors", Mode::Propose);
-        let (last, err) = tool_results(&provider).last().cloned().unwrap();
+        turn_gen(&mut s, &mut ed);
+        let (last, err) = gen_results(&provider).last().cloned().unwrap();
         assert!(!err, "{floors} floors refused: {last}");
-        apply_and_check(&mut s, &mut ed);
+        apply_gen(&mut s, &mut ed);
         let spec = json!({"typology": "office", "floors": floors, "floor_height": 3.6});
         let stairs = count(&ed.model, "stair");
         assert_eq!(stairs, stairs_of(&spec), "{floors} floors: stairs follow the fire rules");
@@ -1141,16 +1135,16 @@ fn a_tower_grows_from_40_to_41_to_64_storeys_with_two_stairs_per_storey() {
 #[test]
 fn a_lattice_tower_gets_its_200_m_platform_through_run_generator() {
     let mut ed = editor();
-    let (mut s, provider) = run(
+    let (mut s, provider) = run_gen(
         &mut ed,
         vec![
             tool("run_generator", json!({"id": "steel_frame", "params": {"kind": "lattice_tower_300"}, "variants": 1})),
             tool("run_generator", json!({"id": "steel_frame", "params": {"kind": "tower_platform", "at": 200}, "variants": 1})),
         ],
     );
-    let results = tool_results(&provider);
+    let results = gen_results(&provider);
     assert!(results.iter().all(|r| !r.1), "{results:?}");
-    apply_and_check(&mut s, &mut ed);
+    apply_gen(&mut s, &mut ed);
     let top: f64 = ed
         .model
         .sql()
@@ -1165,10 +1159,10 @@ fn a_lattice_tower_gets_its_200_m_platform_through_run_generator() {
 fn a_clt_office_brief_builds_a_timber_structure() {
     let mut ed = editor();
     let spec = json!({"typology": "office", "floors": 6, "features": ["clt", "glulam"]});
-    let (mut s, provider) = run(&mut ed, vec![tool("generate_project", json!({"spec": spec}))]);
-    let results = tool_results(&provider);
+    let (mut s, provider) = run_gen(&mut ed, vec![tool("generate_project", json!({"spec": spec}))]);
+    let results = gen_results(&provider);
     assert!(results.iter().all(|r| !r.1), "{results:?}");
-    apply_and_check(&mut s, &mut ed);
+    apply_gen(&mut s, &mut ed);
     let names = |q: &str| -> Vec<String> {
         let mut st = ed.model.sql().prepare(q).unwrap();
         st.query_map([], |r| r.get(0)).unwrap().collect::<Result<_, _>>().unwrap()
@@ -1213,10 +1207,10 @@ fn h09_a_ten_storey_timber_building_is_timber_above_ground() {
     let mut ed = editor();
     let spec = json!({"typology": "apartment_section", "floors": 10, "design": {"balconies": "balcony"},
         "features": ["glulam", "clt", "balconies"]});
-    let (mut s, provider) = run(&mut ed, vec![tool("generate_project", json!({"spec": spec}))]);
-    let results = tool_results(&provider);
+    let (mut s, provider) = run_gen(&mut ed, vec![tool("generate_project", json!({"spec": spec}))]);
+    let results = gen_results(&provider);
     assert!(results.iter().all(|r| !r.1), "{results:?}");
-    apply_and_check(&mut s, &mut ed);
+    apply_gen(&mut s, &mut ed);
     let q = |sql: &str| -> i64 { ed.model.sql().query_row(sql, [], |r| r.get(0)).unwrap() };
     let timber = "LOWER(l.material) LIKE '%timber%' OR LOWER(l.material) LIKE '%clt%' OR LOWER(l.material) LIKE '%wood%'";
     let walls = q("SELECT COUNT(*) FROM wall");
@@ -1257,9 +1251,9 @@ fn a_gable_house_in_a_garden_is_trimmed_and_its_trees_keep_clear() {
     let mut ed = editor();
     let spec = json!({"typology": "house", "floors": 2, "roof": {"kind": "gable", "slope": 35, "overhang": 0.5},
                       "design": {"trees": 12, "paving": 1.5}});
-    let (mut s, provider) = run(&mut ed, vec![tool("generate_project", json!({"spec": spec}))]);
-    assert!(tool_results(&provider).iter().all(|r| !r.1), "{:?}", tool_results(&provider));
-    apply_and_check(&mut s, &mut ed);
+    let (mut s, provider) = run_gen(&mut ed, vec![tool("generate_project", json!({"spec": spec}))]);
+    assert!(gen_results(&provider).iter().all(|r| !r.1), "{:?}", gen_results(&provider));
+    apply_gen(&mut s, &mut ed);
     let m = &ed.model;
     let walls: Vec<(i64, (f64, f64), (f64, f64))> = {
         let mut st = m.sql().prepare("SELECT id, ax, ay, bx, by FROM wall ORDER BY id").unwrap();

@@ -7,8 +7,7 @@
 
 use crate::e2e_ai_common;
 
-use ddc_ai::fake::{Script, ScriptedProvider};
-use ddc_ai::Mode;
+use ddc_ai::fake::Script;
 use ddc_app::editor::Editor;
 use e2e_ai_common::*;
 use serde_json::json;
@@ -43,15 +42,15 @@ fn a_theatre_added_on_one_storey_leaves_the_other_levels_alone() {
     let spec = json!({"typology": "hospital_wing", "floors": 4});
     let theatre = json!({"name": "Operating theatre", "kind": "technical", "area": 48, "tags": ["operating"]});
     let done = || vec![Script::Text("done".to_string())];
-    let provider = ScriptedProvider::new(vec![
+    let provider = GenScript::new(vec![
         vec![tool("generate_project", json!({"spec": spec}))],
         done(),
         vec![tool("revise_project", json!({"changes": {"storey_rooms": {STOREY.to_string(): [theatre]}}}))],
         done(),
     ]);
-    let mut s = start(&mut ed, cfg(provider.clone()));
-    turn(&mut s, &mut ed, "hospital wing, four floors", Mode::Propose);
-    apply_and_check(&mut s, &mut ed);
+    let mut s = start_gen(&mut ed, provider.clone());
+    turn_gen(&mut s, &mut ed);
+    apply_gen(&mut s, &mut ed);
     // the storey's level by its name, not by where its elevation falls in the list
     let level: i64 = ed
         .model
@@ -67,11 +66,11 @@ fn a_theatre_added_on_one_storey_leaves_the_other_levels_alone() {
     assert!(!runs0.is_empty(), "the wing has runs on other levels");
     let rooms0: i64 = ed.model.sql().query_row("SELECT count(*) FROM room WHERE level = ?1", [level], |r| r.get(0)).unwrap();
 
-    turn(&mut s, &mut ed, "one more operating theatre on the third floor, leave the rest", Mode::Propose);
-    let results = tool_results(&provider);
+    turn_gen(&mut s, &mut ed);
+    let results = gen_results(&provider);
     let (last, err) = results.last().unwrap();
     assert!(!err, "{last}");
-    apply_and_check(&mut s, &mut ed);
+    apply_gen(&mut s, &mut ed);
 
     for (k, t) in TABLES.iter().enumerate() {
         assert_eq!(ids_off(&ed, t, level), before[k], "{t}: ids of the other levels");

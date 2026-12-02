@@ -35,14 +35,14 @@ fn all_ok(res: &[(String, bool)], n: usize) {
 /// H02 as its own test builds it: the hospital wing, then supply, return and exhaust air.
 fn h02(ed: &mut Editor) {
     let spec = json!({"typology": "hospital_wing", "floors": 4});
-    let mut calls = vec![tool("generate_project", json!({"spec": spec})), tool("load_tools", json!({"groups": ["mep"]}))];
+    let mut calls = vec![tool("generate_project", json!({"spec": spec}))];
     for kind in ["supply_air", "return_air", "exhaust_air"] {
         let args = json!({"title": kind, "why": "ventilation of the wing", "kind": kind, "from": {"riser": [1.0, 1.0]}, "friction_pa_m": 1.0});
         calls.push(tool("route_mep", args));
     }
-    let (mut s, provider) = run(ed, calls);
-    all_ok(&tool_results(&provider), 5);
-    apply(&mut s, ed, "H02_hospital_hvac", &mut vec![]);
+    let (mut s, provider) = run_gen(ed, calls);
+    all_ok(&gen_results(&provider), 4);
+    apply_gen(&mut s, ed);
 }
 
 /// A point of the box `b` (inset 0.4 m) at least `gap` from every component of the level and

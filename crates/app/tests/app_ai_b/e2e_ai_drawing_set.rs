@@ -65,6 +65,23 @@ fn drawing_set_is_previewed_applied_and_regenerated_in_place() {
     assert!(again["item"].is_null(), "{again}");
     assert!(s.plan().is_none_or(|p| p.items.is_empty()), "no card");
     assert_eq!(live_hash(&ed.model), live, "nothing written");
+    drop(s);
+    // files asked of a set already up to date: no card, the person is asked for them
+    let mut with_files = call();
+    if let ddc_ai::fake::Script::Tool { args, .. } = &mut with_files {
+        args["outputs"] = json!(["pdf", "ifc"]);
+        args["ifc_schema"] = json!("IFC2X3");
+    }
+    let (mut s, p) = run(&mut ed, vec![with_files]);
+    let results = tool_results(&p);
+    assert!(results.iter().all(|r| !r.1), "{results:?}");
+    let asked = s.drain_events().into_iter().find_map(|e| match e {
+        ddc_app::ai::UiEvent::FilesAsked(o) => Some(o),
+        _ => None,
+    });
+    let asked = asked.expect("the person is asked for the files");
+    assert!(asked.pdf && asked.ifc && asked.schema_name() == "IFC2X3", "{asked:?}");
+    assert!(s.plan().is_none_or(|p| p.items.is_empty()), "no card");
     assert_eq!(set_ids(&ed), first, "the same sheets, updated");
     assert_eq!(
         ed.model.tags(made.levels[0]).unwrap().len(),

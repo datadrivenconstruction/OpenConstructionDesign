@@ -7,20 +7,15 @@
 
 use crate::{e2e_ai_common, e2e_common};
 
-use ddc_ai::fake::{Script, ScriptedProvider};
-use ddc_ai::Mode;
 use ddc_app::ai::eval::case::{evals_dir, Case};
 use ddc_app::ai::eval::facts::Facts;
 use ddc_app::ai::eval::oracle::{evaluate, in_range, EvalCx};
 use ddc_app::ai::receipt::WriteReceipt;
-use ddc_app::ai::session::UiEvent;
 use ddc_app::editor::Editor;
 use e2e_ai_common::*;
 use serde_json::json;
-use std::time::Duration;
 
 /// A 40-storey tower with its services takes minutes in a debug build.
-const LONG: Duration = Duration::from_secs(1800);
 const ANSWER: &str = "Built a 40-storey office tower on a 45 x 45 m plate around a reinforced concrete core \
                       with 8 lifts (one serves the fire brigade) and a glazed curtain wall.\n\
                       Egress: 2 protected stairs on every storey, far apart in the core, each in its own rated \
@@ -32,7 +27,6 @@ const ANSWER: &str = "Built a 40-storey office tower on a 45 x 45 m plate around
 #[test]
 fn h05_tower_through_the_tools_meets_every_oracle() {
     let case = Case::load(&evals_dir().join("cases").join("H05_tower40_core_fire.toml")).unwrap();
-    let brief = &case.turns[0].say;
     let spec = json!({
         "typology": "office",
         "floors": 40,
@@ -43,37 +37,18 @@ fn h05_tower_through_the_tools_meets_every_oracle() {
         "features": ["curtain wall", "sprinklers"]
     });
     let calls = vec![
-        tool("help", json!({"topic": "building_brief"})),
         tool("generate_project", json!({"title": "40-storey office tower", "spec": spec})),
     ];
-    let mut turns: Vec<Vec<Script>> = calls.into_iter().map(|t| vec![t]).collect();
-    turns.push(vec![Script::Text(ANSWER.into())]);
-    let p = ScriptedProvider::new(turns);
-
     let mut ed = Editor::new_in_memory().unwrap();
     ed.reload().unwrap();
-    let mut s = start(&mut ed, cfg(p.clone()));
-    let view = view_of(&ed);
-    s.send_turn(&mut ed, brief.clone(), view, Mode::Propose).unwrap();
-    assert!(s.wait_idle(&mut ed, LONG), "the turn did not finish");
-    let mut answer = String::new();
-    let mut refused = vec![];
-    for e in s.drain_events() {
-        match e {
-            UiEvent::Text(x) => answer.push_str(&x),
-            UiEvent::Tool { name, ok: Some(false), err, .. } => refused.push((name, err)),
-            _ => {}
-        }
-    }
-    assert!(refused.is_empty(), "{refused:?}");
-    let results = tool_results(&p);
-    assert_eq!(results.len(), 2, "{results:?}");
+    let (mut s, p) = run_gen(&mut ed, calls);
+    let results = gen_results(&p);
+    assert_eq!(results.len(), 1, "{results:?}");
     assert!(results.iter().all(|r| !r.1), "{results:?}");
-    assert!(results[0].0.contains("typology"), "{}", results[0].0);
 
-    let plan = plan_of(&s);
+    let plan = gen_plan(&s);
     let issues: Vec<_> = plan.issues.iter().chain(&plan.main_issues).cloned().collect();
-    let seq = apply_and_check(&mut s, &mut ed);
+    let seq = apply_gen(&mut s, &mut ed);
     let receipts = vec![WriteReceipt::build(&plan.diff, &plan.qty, &issues, seq as u64, true, &case.id)];
     drop(s);
 
@@ -119,7 +94,7 @@ fn h05_tower_through_the_tools_meets_every_oracle() {
         ed: &ed,
         facts: &facts,
         before: None,
-        answer: &answer,
+        answer: ANSWER,
         ifc: ifc.as_deref(),
         errors_before: 0,
         receipts: &receipts,

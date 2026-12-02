@@ -38,10 +38,10 @@ fn off_wall(ed: &Editor) -> Vec<(i64, i64, f64, f64)> {
 
 fn drafts_and_applies(spec: J) -> Editor {
     let mut ed = editor();
-    let (mut s, provider) = run(&mut ed, vec![tool("generate_project", json!({"spec": spec}))]);
-    let results = tool_results(&provider);
+    let (mut s, provider) = run_gen(&mut ed, vec![tool("generate_project", json!({"spec": spec}))]);
+    let results = gen_results(&provider);
     assert!(results.iter().all(|r| !r.1), "{spec}: {results:?}");
-    apply_and_check(&mut s, &mut ed);
+    apply_gen(&mut s, &mut ed);
     assert!(count(&ed.model, "wall") > 0);
     assert!(off_wall(&ed).is_empty(), "{spec}: {:?}", off_wall(&ed));
     ed

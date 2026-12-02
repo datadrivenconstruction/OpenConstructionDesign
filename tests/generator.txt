@@ -4,7 +4,6 @@
 
 # 2026-12-01: the generator is frozen and its pinned outputs are red on main.
 ddc-model the_300_m_tower_takes_gussets_at_its_brace_nodes
-ddc-app ai::eval::tests_h01::
 ddc-app ai::eval::tests_roof_trim::
 ddc-app a_split_project_parts_its_slabs_and_roof_on_the_line
 ddc-app project::furnish_tests::
@@ -81,7 +80,6 @@ ddc-app generate_edit_publish_and_the_ai_key_stays_in_memory
 ddc-app generate_options_never_touches_project_file
 ddc-app generated_elements_carry_their_build_ups_and_a_colder_pack_thickens_the_wall
 ddc-app generated_recipes_go_through_the_freeze_gate_unchanged
-ddc-app hospital_brief_builds_air_water_and_power_through_the_tool
 ddc-app live_hard_tasks
 ddc-app main_model_untouched_after_generating
 ddc-app n_capped_by_disk_check
@@ -99,7 +97,6 @@ ddc-app storey_room_locks_come_out_and_other_locks_stay
 ddc-app t01_tower_scene_composes_within_budget
 ddc-app the_live_base_office_drafts_and_applies
 ddc-app the_same_parameters_give_the_same_model
-ddc-app the_same_tool_args_give_the_same_project_in_every_language
 ddc-app tropical_words_plant_palms_and_a_named_mix_wins
 ddc-app unknown_generator_is_refused
 ddc-app walls_under_the_shell_roof_reach_its_underside

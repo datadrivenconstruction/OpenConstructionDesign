@@ -37,14 +37,14 @@ fn one_call_drafts_the_building_and_its_sheets_then_writes_the_files() {
             "ifc_schema": "IFC4"
         }),
     );
-    let (mut s, p) = run(&mut ed, vec![call]);
-    let results = tool_results(&p);
+    let (mut s, p) = run_gen(&mut ed, vec![call]);
+    let results = gen_results(&p);
     assert!(results.iter().all(|r| !r.1), "{results:?}");
     let reply = parsed(&results[0].0);
     assert_eq!(reply["outputs"], json!(["pdf", "ifc"]));
     assert_eq!(reply["ifc_schema"], "IFC4");
     assert!(reply["project"].is_object() && reply["drawings"].is_object(), "{reply}");
-    let plan = plan_of(&s);
+    let plan = gen_plan(&s);
     let want = Outputs {
         pdf: true,
         ifc: true,
@@ -55,7 +55,7 @@ fn one_call_drafts_the_building_and_its_sheets_then_writes_the_files() {
     assert_eq!(count(&ed.model, "wall"), 0, "nothing reaches the model before Apply");
     assert!(ed.model.sheets().unwrap().is_empty());
 
-    apply_and_check(&mut s, &mut ed);
+    apply_gen(&mut s, &mut ed);
     assert!(count(&ed.model, "wall") > 0);
     let sheets = ed.model.drawing_set_sheets().unwrap();
     assert!(sheets.len() >= 5, "{} sheets", sheets.len());
@@ -97,10 +97,10 @@ fn drawings_default_on_and_files_only_without_outputs() {
         "deliver_project",
         json!({"why": "drawings only", "spec": spec(), "outputs": []}),
     );
-    let (s, p) = run(&mut ed, vec![call]);
-    let results = tool_results(&p);
+    let (s, p) = run_gen(&mut ed, vec![call]);
+    let results = gen_results(&p);
     assert!(results.iter().all(|r| !r.1), "{results:?}");
-    let plan = plan_of(&s);
+    let plan = gen_plan(&s);
     assert_eq!(plan.items.len(), 2, "the drawing set is on by default");
     assert_eq!(plan.deliver, None, "no files: a plain card");
 }
@@ -119,12 +119,12 @@ fn contradictions_are_refused_and_leave_no_draft() {
             "pdf, ifc",
         ),
     ] {
-        let (s, p) = run(&mut ed, vec![tool("deliver_project", args)]);
-        let results = tool_results(&p);
+        let (s, p) = run_gen(&mut ed, vec![tool("deliver_project", args)]);
+        let results = gen_results(&p);
         assert!(results[0].1, "refused: {results:?}");
         assert!(results[0].0.contains(needle), "{}", results[0].0);
         // a refused call leaves no plan at all, or an empty one
-        let draft = s.plan().is_some_and(|p| !p.items.is_empty() || p.deliver.is_some());
+        let draft = gen_draft(&s).is_some_and(|p| !p.items.is_empty() || p.deliver.is_some());
         assert!(!draft, "no draft");
     }
 }
