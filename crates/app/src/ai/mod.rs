@@ -66,6 +66,7 @@ pub mod project_tools;
 pub mod pin_toast;
 pub mod plant_plan;
 pub mod plant_tools;
+pub mod doc_tools;
 pub mod norm_tools;
 pub mod ask_tool;
 pub mod qrel;

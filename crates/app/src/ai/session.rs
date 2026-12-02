@@ -153,6 +153,8 @@ pub enum ToWorker {
     SetChecked(Vec<(u32, bool)>),
     SetVariant(u32),
     AllowLarge(bool),
+    /// Headless with `--apply`: a checked family draft joins the plan as a `load_family` item.
+    AutoLoadFamily(bool),
     /// The limits of the next turn and the mode the plan caps follow; sent before each turn.
     SetLimits(Limits, ddc_ai::limits::Reach),
     /// Images the person attached for comparison (a picture, or the first page of a PDF).
@@ -472,6 +474,7 @@ fn handler(name: &str) -> Option<Handler> {
         .chain(super::gen_tools::HANDLERS.iter())
         .chain(super::norm_tools::HANDLERS.iter())
         .chain(super::ask_tool::HANDLERS.iter())
+        .chain(super::doc_tools::HANDLERS.iter())
         .chain(super::fam_tools::HANDLERS.iter())
         .chain(super::plant_tools::HANDLERS.iter())
         .chain(super::station_tool::HANDLERS.iter())
@@ -556,6 +559,8 @@ pub struct Core {
     pub fam_repair: ddc_ai::family_repair::RepairBook,
     /// Set while an external agent's `family_draft` runs: the draft is queued for the person.
     pub fam_from_agent: bool,
+    /// Headless run that applies its plan: a checked family draft is planned for loading at once.
+    pub fam_auto_load: bool,
     /// Values the `measure` tool returned this turn, each with its source.
     pub measured: Vec<(f64, &'static str)>,
     /// What read tools saw since the last item: it joins the next item of this turn.
@@ -1824,6 +1829,7 @@ impl Core {
                     self.refresh();
                 }
             }
+            ToWorker::AutoLoadFamily(on) => self.fam_auto_load = on,
             ToWorker::AllowLarge(on) => {
                 self.ack += 1;
                 self.plan.allow_large = on;
@@ -2022,6 +2028,7 @@ fn open_core(init: WorkerInit) -> Result<(Core, Conversation), AiError> {
         critic_left: 0,
         fam_repair: Default::default(),
         fam_from_agent: false,
+        fam_auto_load: false,
         measured: Vec::new(),
         reads: Default::default(),
         last_mode: None,
@@ -2611,6 +2618,11 @@ impl UiSession {
     pub fn set_limits(&mut self, l: Limits, reach: ddc_ai::limits::Reach) {
         self.live.set(l.clone());
         self.send(ToWorker::SetLimits(l, reach));
+    }
+
+    /// Plans a checked family draft for loading instead of leaving it a proposal (headless apply).
+    pub fn auto_load_family(&mut self, on: bool) {
+        self.send(ToWorker::AutoLoadFamily(on));
     }
 
     pub fn allow_large(&mut self, on: bool) {
