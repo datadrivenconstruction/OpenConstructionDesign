@@ -1032,7 +1032,7 @@ fn elem_set() -> Schema {
         ("why", why()),
         ("ref", elem_ref()),
         ("name", desc("Parameter name exactly as elem_describe lists it", str_max(120))),
-        ("value", desc("Value as text in the listed unit; empty clears a project parameter", str_max(400))),
+        ("value", desc("Value as text in the listed unit; empty clears a project parameter", str_max(6000))),
         ("scope", opt(enum_(&["auto", "all", "new_type"]))),
         ("new_type_name", opt(desc("Name of the new type for scope new_type", str_max(120)))),
     ])
@@ -2372,7 +2372,7 @@ static CATALOG: &[ToolSpec] = &[
     propose("create_room", CREATE_ROOM_HELP, create_room).plan_item(),
     propose("place_footings", "Plan: a concrete pad footing 1.2 x 1.2 x 0.5 m under every column of a level that has none. None free: no_effect.", place_footings).plan_item(),
     propose("set_material", "Plan: set how a material looks in 3D: a library class (look), a colour #RRGGBB, a built-in texture with its tile in metres, and surface values roughness, metallic, opacity and ior. A new name becomes a project material. Assign it to elements by name in layers, create_geometry parts and fields. Already so: no_effect.", set_material).plan_item().with_effect(Effect::Overwrites).at_version(2),
-    propose(ELEM_SET, ELEM_SET_HELP, elem_set).plan_item().with_effect(Effect::Overwrites),
+    propose(ELEM_SET, ELEM_SET_HELP, elem_set).plan_item().with_effect(Effect::Overwrites).at_version(2),
     propose(ELEM_SET_TYPE, ELEM_SET_TYPE_HELP, elem_set_type).plan_item().with_effect(Effect::Overwrites),
     propose("create_terrain", "Plan: a terrain (toposolid) through survey points, or a plane over an outline at a height with a slope; the answer names it as toposolid:ID. generate_project with site.terrain \"model\" then sets the building on it.", create_terrain).plan_item().at_version(3),
     propose(MEASURE_SAVE, MEASURE_SAVE_HELP, measure_save).plan_item(),
