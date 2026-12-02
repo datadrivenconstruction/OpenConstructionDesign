@@ -52,7 +52,7 @@ pub(super) fn chip(ui: &mut Ui, th: &Theme, k: RowKind, n: usize, tip: &str) -> 
     });
     // the pill is one control: hover, pressed and keyboard focus read on its whole area
     let pill = inner.response.rect.expand2(Vec2::new(space::XS, 2.0));
-    let r = ui.interact(pill, ui.id().with(("ai.chip", tip)), Sense::click());
+    let r = ui.interact(pill, inner.response.id.with(("ai.chip", tip)), Sense::click());
     let name = format!("{tip} {text}");
     r.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, &name));
     let fill = if r.is_pointer_button_down_on() {

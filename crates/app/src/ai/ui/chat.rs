@@ -135,15 +135,6 @@ pub(super) fn header(
     let (th, cat) = (cx.th, cx.cat);
     let parts = header_parts(!st.profiles.is_empty(), st.active_ready());
     ui.horizontal(|ui| {
-        ui.add(
-            egui::Label::new(
-                RichText::new(title)
-                    .font(th.font(Role::Title))
-                    .color(th.c("text.primary")),
-            )
-            .selectable(false)
-            .truncate(),
-        );
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             if widgets::icon_button(ui, icons, th, "settings", false, &cat.t("cmd.ai.settings"))
                 .clicked()
@@ -156,27 +147,31 @@ pub(super) fn header(
                     acts.push(Action::ClosePanel);
                 }
             }
+            if parts.picker {
+                // the name the person gave the connection and where it runs; vendors are never named
+                let names: Vec<String> = st
+                    .profiles
+                    .iter()
+                    .map(|p| {
+                        let key = if connect::is_local(p) { "ai.conn.local" } else { "ai.conn.cloud" };
+                        ddc_ui::rtl::display(&format!("{} · {}", p.name, cat.t(key))).into_owned()
+                    })
+                    .collect();
+                let names: Vec<&str> = names.iter().map(String::as_str).collect();
+                let mut i = st.profile;
+                let width = (ui.available_width() * 0.6).min(200.0);
+                if kit::dropdown(ui, th, "ddc.ai.profile", &mut i, &names, width) {
+                    acts.push(Action::SetProfile(i));
+                }
+            }
+            ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                let title = RichText::new(ddc_ui::rtl::display(title).into_owned())
+                    .font(th.font(Role::Title))
+                    .color(th.c("text.primary"));
+                ui.add(egui::Label::new(title).selectable(false).truncate());
+            });
         });
     });
-    if parts.picker {
-        // the name the person gave the connection; vendors are never named by the product
-        ui.horizontal(|ui| {
-            let names: Vec<&str> = st.profiles.iter().map(|p| p.name.as_str()).collect();
-            let mut i = st.profile;
-            let width = (ui.available_width() * 0.7).max(th.d().control * 3.0);
-            if kit::dropdown(ui, th, "ddc.ai.profile", &mut i, &names, width) {
-                acts.push(Action::SetProfile(i));
-            }
-            if let Some(p) = st.profiles.get(st.profile) {
-                let (key, tone) = if connect::is_local(p) {
-                    ("ai.conn.local", kit::Tone::Success)
-                } else {
-                    ("ai.conn.cloud", kit::Tone::Accent)
-                };
-                kit::badge(ui, th, &cat.t(key), tone);
-            }
-        });
-    }
     // the answer mode is chosen where the request is typed: see `answer_settings`
     let _ = parts.mode;
 }
@@ -339,6 +334,8 @@ pub(super) fn dialog(
             .frame(Frame::new().inner_margin(Margin {
                 top: if pending.is_some() { 0 } else { space::XS as i8 },
                 bottom: space::XS as i8,
+                // the conversation keeps this gutter for its bar: one right edge for both
+                right: ui.spacing().scroll.allocated_width() as i8,
                 ..Margin::ZERO
             }))
             .show_separator_line(false)
@@ -375,6 +372,7 @@ pub(super) fn dialog(
     egui::CentralPanel::default()
         .frame(Frame::new())
         .show_inside(ui, |ui| {
+            let text_w = ui.available_width() - ui.spacing().scroll.allocated_width();
             // a draft is read from its headline down: only the conversation follows its end
             egui::ScrollArea::vertical()
                 .auto_shrink([false, false])
@@ -382,7 +380,7 @@ pub(super) fn dialog(
                     pending.is_none() && !st.log.is_empty() && super::asks::waiting(&st.log).is_empty(),
                 )
                 .kit_show(ui, |ui| {
-                    ui.set_width(ui.available_width());
+                    ui.set_width(ui.available_width().min(text_w));
                     body(ui, st, cx, icons, state, f, acts, hot);
                 });
         });
@@ -1601,13 +1599,11 @@ fn status_line(
 /// The end of the plan card: always in view, joined to the list that scrolls above it.
 fn plan_foot(ui: &mut Ui, th: &ddc_ui::Theme, add: impl FnOnce(&mut Ui)) {
     let r = th.radius("lg").round().clamp(0.0, 255.0) as u8;
-    let gutter = ui.spacing().scroll.allocated_width();
     Frame::new()
         .fill(th.c("bg.panel"))
         .stroke(egui::Stroke::new(ddc_ui::sem::stroke::HAIRLINE, th.c("border.subtle")))
         .corner_radius(egui::CornerRadius { nw: 0, ne: 0, sw: r, se: r })
         .inner_margin(Margin::same(space::MD as i8))
-        .outer_margin(Margin { right: gutter as i8, ..Margin::ZERO })
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
             add(ui);
