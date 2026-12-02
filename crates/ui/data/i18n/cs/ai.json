@@ -134,7 +134,7 @@
  "ai.plan.reject": "Zamítnout",
  "ai.plan.rejected": "Plán byl zamítnut; model se nezměnil.",
  "ai.plan.secondary": "Ovlivněno přepočtem: {n}",
- "ai.plan.show_all": "Zobrazit vše",
+ "ai.plan.show_all": "Ukázat na výkresu",
  "ai.plan.show_less": "Zobrazit méně",
  "ai.plan.stale": "Model se změnil po výpočtu tohoto plánu: přepočítává se a Použít je zatím vypnuto.",
  "ai.plan.title": "PLÁN",
@@ -334,5 +334,16 @@
  "start.ai.title": "Popište projekt",
  "start.ai.sub": "Požádejte AI, aby prostými slovy vytvořil, změnil nebo zkontroloval model.",
  "start.ai.hint": "např. kancelářská budova o 3 podlažích, 20 x 40 m, betonový skelet",
- "start.ai.go": "Zeptat se AI"
+ "start.ai.go": "Zeptat se AI",
+ "ai.answer.settings": "Nastavení odpovědi",
+ "ai.composer.hint_first": "Co postavit, kde, jak velké, přání…",
+ "ai.start.hint": "Popište projekt vlastními slovy.",
+ "ai.start.attach": "Připojit plán",
+ "ai.start.ex1": "Dvoupodlažní rodinný dům na úzkém pozemku, asi 140 m², hodně světla a malá terasa",
+ "ai.start.ex2": "Malá dílna 12 krát 8 m, velká vrata, kancelář a umývárna",
+ "ai.ask.own": "Vlastní odpověď",
+ "ai.ask.send": "Odeslat odpovědi",
+ "ai.ask.start": "Začít, vyberte za mě",
+ "ai.ask.start_msg": "Začněte. Vyberte sami, co je otevřené, a řekněte, co jste předpokládali.",
+ "ai.plan.show_build": "Ukázat po krocích"
 }

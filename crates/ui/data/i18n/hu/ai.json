@@ -134,7 +134,7 @@
  "ai.plan.reject": "Elutasítás",
  "ai.plan.rejected": "A tervet elutasították; a modell nem változott.",
  "ai.plan.secondary": "Az újraszámítás érinti: {n}",
- "ai.plan.show_all": "Összes megjelenítése",
+ "ai.plan.show_all": "Megmutatás a rajzon",
  "ai.plan.show_less": "Kevesebb megjelenítése",
  "ai.plan.stale": "A modell megváltozott a terv kiszámítása után: a terv újraszámítás alatt van, az Alkalmaz gomb egyelőre inaktív.",
  "ai.plan.title": "TERV",
@@ -334,5 +334,16 @@
  "start.ai.title": "Írja le a projektet",
  "start.ai.sub": "Kérje meg az MI-t, hogy egyszerű szavakkal építsen, módosítson vagy ellenőrizzen egy modellt.",
  "start.ai.hint": "pl. 3 szintes iroda, 20 x 40 m, betonvázas",
- "start.ai.go": "Kérdezés az MI-től"
+ "start.ai.go": "Kérdezés az MI-től",
+ "ai.answer.settings": "Válasz beállításai",
+ "ai.composer.hint_first": "Mit, hol, mekkorát, milyen kívánságokkal…",
+ "ai.start.hint": "Írja le a projektet saját szavaival.",
+ "ai.start.attach": "Alaprajz csatolása",
+ "ai.start.ex1": "Kétszintes családi ház keskeny telken, körülbelül 140 m², sok fénnyel és kis terasszal",
+ "ai.start.ex2": "Kis műhely, 12 x 8 m, nagy kapu, iroda és mosdó",
+ "ai.ask.own": "Saját válasz",
+ "ai.ask.send": "Válaszok küldése",
+ "ai.ask.start": "Kezdje el, válasszon helyettem",
+ "ai.ask.start_msg": "Kezdje el. Döntse el a nyitott kérdéseket, és mondja el, mit feltételezett.",
+ "ai.plan.show_build": "Lépésenként mutat"
 }

@@ -134,7 +134,7 @@
  "ai.plan.reject": "Avvis",
  "ai.plan.rejected": "Planen ble avvist; modellen er ikke endret.",
  "ai.plan.secondary": "Berørt av omberegning: {n}",
- "ai.plan.show_all": "Vis alle",
+ "ai.plan.show_all": "Vis på tegningen",
  "ai.plan.show_less": "Vis færre",
  "ai.plan.stale": "Modellen ble endret etter at denne planen ble beregnet: den beregnes på nytt, og Bruk er av inntil videre.",
  "ai.plan.title": "PLANTEGNING",
@@ -334,5 +334,16 @@
  "start.ai.title": "Beskriv prosjektet",
  "start.ai.sub": "Be AI bygge, endre eller kontrollere en modell med vanlige ord.",
  "start.ai.hint": "f.eks. kontorbygg i 3 etasjer, 20 x 40 m, betongstomme",
- "start.ai.go": "Spør AI"
+ "start.ai.go": "Spør AI",
+ "ai.answer.settings": "Svarinnstillinger",
+ "ai.composer.hint_first": "Hva, hvor, hvor stort, hvilke ønsker…",
+ "ai.start.hint": "Beskriv prosjektet med egne ord.",
+ "ai.start.attach": "Legg ved en plan",
+ "ai.start.ex1": "Et familiehus i to etasjer på en smal tomt, omtrent 140 m², mye lys og en liten terrasse",
+ "ai.start.ex2": "Et lite verksted på 12 ganger 8 m, en stor port, et kontor og et vaskerom",
+ "ai.ask.own": "Eget svar",
+ "ai.ask.send": "Send svar",
+ "ai.ask.start": "Bare start, velg for meg",
+ "ai.ask.start_msg": "Bare start. Velg selv det som er åpent, og si hva du antok.",
+ "ai.plan.show_build": "Vis trinn for trinn"
 }

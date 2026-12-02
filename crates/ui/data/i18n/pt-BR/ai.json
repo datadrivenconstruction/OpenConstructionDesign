@@ -130,7 +130,7 @@
  "ai.plan.reject": "Rejeitar",
  "ai.plan.rejected": "O plano foi rejeitado; o modelo não foi alterado.",
  "ai.plan.secondary": "Afetados pelo recálculo: {n}",
- "ai.plan.show_all": "Mostrar tudo",
+ "ai.plan.show_all": "Mostrar no desenho",
  "ai.plan.show_less": "Mostrar menos",
  "ai.plan.stale": "O modelo mudou depois de este plano ser calculado: está a ser recalculado e Aplicar está desativado por agora.",
  "ai.plan.title": "PLANO",
@@ -324,5 +324,16 @@
  "start.ai.title": "Descreva o projeto",
  "start.ai.sub": "Peça à IA que construa, altere ou verifique um modelo em linguagem simples.",
  "start.ai.hint": "p. ex. escritório de 3 pisos, 20 x 40 m, estrutura de betão",
- "start.ai.go": "Perguntar à IA"
+ "start.ai.go": "Perguntar à IA",
+ "ai.answer.settings": "Ajustes da resposta",
+ "ai.composer.hint_first": "O que construir, onde, tamanho, desejos…",
+ "ai.start.hint": "Descreva o projeto com suas palavras.",
+ "ai.start.attach": "Anexar uma planta",
+ "ai.start.ex1": "Uma casa de dois andares em um lote estreito, cerca de 140 m², muita luz e um pequeno terraço",
+ "ai.start.ex2": "Uma pequena oficina de 12 por 8 m, um portão grande, um escritório e um lavabo",
+ "ai.ask.own": "Resposta própria",
+ "ai.ask.send": "Enviar respostas",
+ "ai.ask.start": "Começar, escolha por mim",
+ "ai.ask.start_msg": "Comece. Escolha o que falta e me diga o que você assumiu.",
+ "ai.plan.show_build": "Mostrar passo a passo"
 }

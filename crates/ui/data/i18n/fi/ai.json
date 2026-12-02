@@ -134,7 +134,7 @@
  "ai.plan.reject": "Hylkää",
  "ai.plan.rejected": "Suunnitelma hylättiin; malli ei muuttunut.",
  "ai.plan.secondary": "Laskennan vaikuttama: {n}",
- "ai.plan.show_all": "Näytä kaikki",
+ "ai.plan.show_all": "Näytä piirustuksessa",
  "ai.plan.show_less": "Näytä vähemmän",
  "ai.plan.stale": "Malli muuttui suunnitelman laskemisen jälkeen: sitä lasketaan uudelleen, ja Käytä on toistaiseksi pois käytöstä.",
  "ai.plan.title": "SUUNNITELMA",
@@ -334,5 +334,16 @@
  "start.ai.title": "Kuvaile projekti",
  "start.ai.sub": "Pyydä tekoälyä rakentamaan, muuttamaan tai tarkistamaan malli selkokielellä.",
  "start.ai.hint": "esim. 3-kerroksinen toimisto, 20 x 40 m, betonirunko",
- "start.ai.go": "Kysy tekoälyltä"
+ "start.ai.go": "Kysy tekoälyltä",
+ "ai.answer.settings": "Vastauksen asetukset",
+ "ai.composer.hint_first": "Mitä, minne, minkä kokoinen, toiveet…",
+ "ai.start.hint": "Kuvaile hanke omin sanoin.",
+ "ai.start.attach": "Liitä pohjapiirros",
+ "ai.start.ex1": "Kaksikerroksinen omakotitalo kapealle tontille, noin 140 m², paljon valoa ja pieni terassi",
+ "ai.start.ex2": "Pieni verstas, 12 x 8 m, suuri ovi, toimisto ja pesutila",
+ "ai.ask.own": "Oma vastaus",
+ "ai.ask.send": "Lähetä vastaukset",
+ "ai.ask.start": "Aloita, valitse puolestani",
+ "ai.ask.start_msg": "Aloita. Valitse itse avoimet asiat ja kerro, mitä oletit.",
+ "ai.plan.show_build": "Näytä vaiheittain"
 }

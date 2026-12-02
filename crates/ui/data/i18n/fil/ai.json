@@ -134,7 +134,7 @@
  "ai.plan.reject": "Tanggihan",
  "ai.plan.rejected": "Tinanggihan ang plan; hindi nagbago ang model.",
  "ai.plan.secondary": "Apektado ng recalculation: {n}",
- "ai.plan.show_all": "Ipakita lahat",
+ "ai.plan.show_all": "Ipakita sa drowing",
  "ai.plan.show_less": "Ipakita nang mas kaunti",
  "ai.plan.stale": "Nagbago ang model pagkatapos makalkula ang plan na ito: muling kinakalkula ito at naka-off ang Apply sa ngayon.",
  "ai.plan.title": "PLANO",
@@ -334,5 +334,16 @@
  "start.ai.title": "Ilarawan ang proyekto",
  "start.ai.sub": "Magtanong sa AI na gumawa, magbago o mag-check ng model sa simpleng salita.",
  "start.ai.hint": "hal. 3-palapag na opisina, 20 x 40 m, concrete frame",
- "start.ai.go": "Magtanong sa AI"
+ "start.ai.go": "Magtanong sa AI",
+ "ai.answer.settings": "Mga setting ng sagot",
+ "ai.composer.hint_first": "Ano ang itatayo, saan, gaano kalaki, mga nais…",
+ "ai.start.hint": "Ilarawan ang proyekto sa sarili mong salita.",
+ "ai.start.attach": "Ikabit ang plano",
+ "ai.start.ex1": "Bahay-pamilya na may dalawang palapag sa makitid na lote, mga 140 m², maliwanag at may maliit na terasa",
+ "ai.start.ex2": "Maliit na talyer na 12 por 8 m, isang malaking gate, opisina at palikuran",
+ "ai.ask.own": "Sariling sagot",
+ "ai.ask.send": "Ipadala ang mga sagot",
+ "ai.ask.start": "Simulan na, ikaw ang pumili",
+ "ai.ask.start_msg": "Simulan na. Ikaw ang pumili sa hindi pa tiyak at sabihin kung ano ang inakala mo.",
+ "ai.plan.show_build": "Ipakita nang paunti-unti"
 }

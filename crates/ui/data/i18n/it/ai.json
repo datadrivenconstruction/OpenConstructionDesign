@@ -134,7 +134,7 @@
  "ai.plan.reject": "Rifiuta",
  "ai.plan.rejected": "Il piano è stato rifiutato; il modello non è cambiato.",
  "ai.plan.secondary": "Coinvolti dal ricalcolo: {n}",
- "ai.plan.show_all": "Mostra tutto",
+ "ai.plan.show_all": "Mostra sul disegno",
  "ai.plan.show_less": "Mostra meno",
  "ai.plan.stale": "Il modello è cambiato dopo il calcolo di questo piano: viene ricalcolato e per ora Applica è disattivato.",
  "ai.plan.title": "PIANO",
@@ -334,5 +334,16 @@
  "start.ai.title": "Descrivi il progetto",
  "start.ai.sub": "Chiedi all'IA di costruire, modificare o controllare un modello con parole semplici.",
  "start.ai.hint": "es. ufficio su 3 piani, 20 x 40 m, struttura in calcestruzzo",
- "start.ai.go": "Chiedi all'IA"
+ "start.ai.go": "Chiedi all'IA",
+ "ai.answer.settings": "Impostazioni risposta",
+ "ai.composer.hint_first": "Cosa costruire, dove, dimensioni, desideri…",
+ "ai.start.hint": "Descriva il progetto con parole sue.",
+ "ai.start.attach": "Allega una pianta",
+ "ai.start.ex1": "Una casa familiare a due piani su un lotto stretto, circa 140 m², molta luce e una piccola terrazza",
+ "ai.start.ex2": "Una piccola officina di 12 per 8 m, un grande portone, un ufficio e un bagno",
+ "ai.ask.own": "Risposta propria",
+ "ai.ask.send": "Invia risposte",
+ "ai.ask.start": "Inizia, scegli per me",
+ "ai.ask.start_msg": "Inizia. Scegli ciò che è ancora aperto e dimmi cosa hai ipotizzato.",
+ "ai.plan.show_build": "Mostra passo per passo"
 }

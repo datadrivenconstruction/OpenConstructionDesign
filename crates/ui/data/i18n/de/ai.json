@@ -134,7 +134,7 @@
  "ai.plan.reject": "Ablehnen",
  "ai.plan.rejected": "Der Plan wurde abgelehnt; das Modell blieb unverändert.",
  "ai.plan.secondary": "Durch Neuberechnung betroffen: {n}",
- "ai.plan.show_all": "Alle anzeigen",
+ "ai.plan.show_all": "In der Zeichnung zeigen",
  "ai.plan.show_less": "Weniger anzeigen",
  "ai.plan.stale": "Das Modell wurde nach der Berechnung dieses Plans geändert: Er wird neu berechnet, Anwenden ist vorerst aus.",
  "ai.plan.title": "PLAN",
@@ -335,5 +335,16 @@
  "start.ai.sub": "Den KI-Assistenten in einfachen Worten bitten, ein Modell zu bauen, zu ändern oder zu prüfen.",
  "start.ai.hint": "z. B. 3-geschossiges Bürogebäude, 20 × 40 m, Betonskelett",
  "start.ai.go": "KI fragen",
- "ai.export.path": "Datei: {path}"
+ "ai.export.path": "Datei: {path}",
+ "ai.answer.settings": "Antwort einstellen",
+ "ai.composer.hint_first": "Was, wo, wie groß, welche Wünsche…",
+ "ai.start.hint": "Beschreiben Sie das Projekt mit eigenen Worten.",
+ "ai.start.attach": "Plan anhängen",
+ "ai.start.ex1": "Ein zweigeschossiges Einfamilienhaus auf schmalem Grundstück, etwa 140 m², viel Licht und eine kleine Terrasse",
+ "ai.start.ex2": "Eine kleine Werkstatt, 12 mal 8 m, ein großes Tor, ein Büro und ein Waschraum",
+ "ai.ask.own": "Eigene Antwort",
+ "ai.ask.send": "Antworten senden",
+ "ai.ask.start": "Einfach starten, für mich wählen",
+ "ai.ask.start_msg": "Einfach starten. Wählen Sie alles Offene selbst und nennen Sie Ihre Annahmen.",
+ "ai.plan.show_build": "Schritt für Schritt zeigen"
 }

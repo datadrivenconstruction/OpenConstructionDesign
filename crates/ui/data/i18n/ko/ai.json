@@ -134,7 +134,7 @@
  "ai.plan.reject": "거부",
  "ai.plan.rejected": "계획이 거부되었습니다; 모델은 변경되지 않음.",
  "ai.plan.secondary": "재계산의 영향을 받음: {n}",
- "ai.plan.show_all": "모두 보기",
+ "ai.plan.show_all": "도면에 표시",
  "ai.plan.show_less": "간단히 보기",
  "ai.plan.stale": "이 계획을 계산한 후 모델이 변경되었습니다: 다시 계산 중이며 지금은 적용할 수 없습니다.",
  "ai.plan.title": "계획",
@@ -334,5 +334,16 @@
  "start.ai.title": "프로젝트 설명",
  "start.ai.sub": "AI에 평이한 말로 모델을 만들고, 바꾸고, 검사하도록 요청하세요.",
  "start.ai.hint": "예: 3층 사무실, 20 x 40 m, 콘크리트 골조",
- "start.ai.go": "AI에 질문"
+ "start.ai.go": "AI에 질문",
+ "ai.answer.settings": "답변 설정",
+ "ai.composer.hint_first": "무엇을, 어디에, 얼마나 크게, 원하는 점…",
+ "ai.start.hint": "프로젝트를 자신의 말로 설명하세요.",
+ "ai.start.attach": "평면도 첨부",
+ "ai.start.ex1": "좁은 대지의 2층 단독주택, 약 140 m², 채광이 좋고 작은 테라스가 있는 집",
+ "ai.start.ex2": "12 x 8 m 작은 작업장, 큰 문 하나, 사무실과 세면실",
+ "ai.ask.own": "직접 답변",
+ "ai.ask.send": "답변 보내기",
+ "ai.ask.start": "바로 시작, 대신 선택",
+ "ai.ask.start_msg": "바로 시작하세요. 정해지지 않은 것은 직접 고르고 가정한 내용을 알려 주세요.",
+ "ai.plan.show_build": "단계별로 보기"
 }

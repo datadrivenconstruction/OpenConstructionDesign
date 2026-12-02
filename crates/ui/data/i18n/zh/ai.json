@@ -134,7 +134,7 @@
  "ai.plan.reject": "拒绝",
  "ai.plan.rejected": "计划已被拒绝；模型未更改。",
  "ai.plan.secondary": "受重新计算影响：{n}",
- "ai.plan.show_all": "显示全部",
+ "ai.plan.show_all": "在图上显示",
  "ai.plan.show_less": "收起",
  "ai.plan.stale": "计划计算后模型已更改：正在重新计算，暂时无法应用。",
  "ai.plan.title": "计划",
@@ -334,5 +334,16 @@
  "start.ai.title": "描述项目",
  "start.ai.sub": "用简单的语言请 AI 创建、修改或检查模型。",
  "start.ai.hint": "例如：3 层办公楼，20 x 40 m，混凝土框架",
- "start.ai.go": "询问 AI"
+ "start.ai.go": "询问 AI",
+ "ai.answer.settings": "回答设置",
+ "ai.composer.hint_first": "建什么、在哪里、多大、有何要求…",
+ "ai.start.hint": "用自己的话描述项目。",
+ "ai.start.attach": "附上平面图",
+ "ai.start.ex1": "窄地块上的两层住宅，约 140 m²，采光好，带小露台",
+ "ai.start.ex2": "12 x 8 m 的小车间，一扇大门、一间办公室和洗手间",
+ "ai.ask.own": "自己的回答",
+ "ai.ask.send": "发送回答",
+ "ai.ask.start": "直接开始，替我选择",
+ "ai.ask.start_msg": "直接开始。未定的请自行选择，并告诉我你的假设。",
+ "ai.plan.show_build": "逐步显示"
 }

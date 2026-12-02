@@ -4,6 +4,7 @@
 //! draw with the whole app in hand, so no widget ever holds the model across a change.
 
 pub mod agent_draft_card;
+pub mod asks;
 pub mod attach_ui;
 pub mod audit_ui;
 pub mod budget;
@@ -509,6 +510,10 @@ pub struct PanelUi {
     /// The steps of the last request (`ddc_ai::journal`) and whether its feed is open.
     pub journal: ddc_ai::TaskJournal,
     pub journal_open: bool,
+    /// Answers being picked for the questions of the last reply.
+    pub asks: asks::AskState,
+    /// The docked panel: its context chips sit with the input.
+    pub chips_at_input: bool,
     pub audit_open: bool,
     pub audit: Vec<(i64, i64, AuditEntry)>,
     pub audit_ui: audit_ui::AuditUi,

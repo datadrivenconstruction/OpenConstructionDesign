@@ -134,7 +134,7 @@
  "ai.plan.reject": "Từ chối",
  "ai.plan.rejected": "Kế hoạch đã bị từ chối; mô hình không thay đổi.",
  "ai.plan.secondary": "Bị ảnh hưởng bởi tính lại: {n}",
- "ai.plan.show_all": "Hiện tất cả",
+ "ai.plan.show_all": "Xem trên bản vẽ",
  "ai.plan.show_less": "Hiện bớt",
  "ai.plan.stale": "Mô hình đã thay đổi sau khi kế hoạch này được tính: đang tính lại và tạm thời tắt Áp dụng.",
  "ai.plan.title": "KẾ HOẠCH",
@@ -334,5 +334,16 @@
  "start.ai.title": "Mô tả dự án",
  "start.ai.sub": "Yêu cầu AI xây dựng, thay đổi hoặc kiểm tra mô hình bằng lời thường.",
  "start.ai.hint": "ví dụ: văn phòng 3 tầng, 20 x 40 m, khung bê tông",
- "start.ai.go": "Hỏi AI"
+ "start.ai.go": "Hỏi AI",
+ "ai.answer.settings": "Cài đặt trả lời",
+ "ai.composer.hint_first": "Xây gì, ở đâu, lớn bao nhiêu, mong muốn…",
+ "ai.start.hint": "Hãy mô tả dự án bằng lời của bạn.",
+ "ai.start.attach": "Đính kèm mặt bằng",
+ "ai.start.ex1": "Nhà gia đình hai tầng trên lô đất hẹp, khoảng 140 m², nhiều ánh sáng và sân nhỏ",
+ "ai.start.ex2": "Xưởng nhỏ 12 x 8 m, một cổng lớn, phòng làm việc và phòng vệ sinh",
+ "ai.ask.own": "Câu trả lời khác",
+ "ai.ask.send": "Gửi câu trả lời",
+ "ai.ask.start": "Cứ bắt đầu, chọn giúp tôi",
+ "ai.ask.start_msg": "Cứ bắt đầu. Hãy tự chọn phần còn mở và cho tôi biết bạn đã giả định gì.",
+ "ai.plan.show_build": "Xem từng bước"
 }

@@ -134,7 +134,7 @@
  "ai.plan.reject": "Rad etish",
  "ai.plan.rejected": "Reja rad etildi; model o'zgarmadi.",
  "ai.plan.secondary": "Qayta hisoblash ta'sirida: {n}",
- "ai.plan.show_all": "Hammasini ko'rsatish",
+ "ai.plan.show_all": "Chizmada koʻrsatish",
  "ai.plan.show_less": "Kamroq ko'rsatish",
  "ai.plan.stale": "Bu reja hisoblangandan keyin model o'zgardi: u qayta hisoblanmoqda va hozircha Qo'llash o'chirilgan.",
  "ai.plan.title": "REJA",
@@ -334,5 +334,16 @@
  "start.ai.title": "Loyihani tasvirlang",
  "start.ai.sub": "AI yordamchisidan modelni oddiy so'zlar bilan qurishni, o'zgartirishni yoki tekshirishni so'rang.",
  "start.ai.hint": "masalan: 3 qavatli ofis, 20 x 40 m, betonli karkas",
- "start.ai.go": "AI ga so'rash"
+ "start.ai.go": "AI ga so'rash",
+ "ai.answer.settings": "Javob sozlamalari",
+ "ai.composer.hint_first": "Nima qurish, qayerda, hajmi, istaklar…",
+ "ai.start.hint": "Loyihani oʻz soʻzingiz bilan tasvirlang.",
+ "ai.start.attach": "Reja biriktirish",
+ "ai.start.ex1": "Tor yer uchastkasidagi ikki qavatli oilaviy uy, taxminan 140 m², yorugʻ va kichik terrasali",
+ "ai.start.ex2": "12 x 8 m kichik ustaxona, katta darvoza, idora va yuvinish xonasi",
+ "ai.ask.own": "Oʻz javobim",
+ "ai.ask.send": "Javoblarni yuborish",
+ "ai.ask.start": "Boshlang, men uchun tanlang",
+ "ai.ask.start_msg": "Boshlang. Hal boʻlmaganini oʻzingiz tanlab, nimani taxmin qilganingizni ayting.",
+ "ai.plan.show_build": "Bosqichma-bosqich koʻrsatish"
 }

@@ -136,7 +136,7 @@
  "ai.plan.reject": "Reject",
  "ai.plan.rejected": "The plan was rejected; the model did not change.",
  "ai.plan.secondary": "Affected by recalculation: {n}",
- "ai.plan.show_all": "Show all",
+ "ai.plan.show_all": "Show on the drawing",
  "ai.plan.show_less": "Show less",
  "ai.plan.stale": "The model changed after this plan was computed: it is being recomputed and Apply is off for now.",
  "ai.plan.title": "PLAN",
@@ -337,5 +337,16 @@
  "start.ai.title": "Describe the project",
  "start.ai.sub": "Ask AI to build, change or check a model in plain words.",
  "start.ai.hint": "e.g. 3-storey office, 20 x 40 m, concrete frame",
- "start.ai.go": "Ask AI"
+ "start.ai.go": "Ask AI",
+ "ai.answer.settings": "Answer settings",
+ "ai.composer.hint_first": "What to build, where, what size, your wishes…",
+ "ai.start.hint": "Describe the project in your own words.",
+ "ai.start.attach": "Attach a plan",
+ "ai.start.ex1": "A two-storey family house for a narrow plot, about 140 m², lots of light and a small terrace",
+ "ai.start.ex2": "A small workshop, 12 by 8 m, one large gate, an office and a washroom",
+ "ai.ask.own": "Own answer",
+ "ai.ask.send": "Send answers",
+ "ai.ask.start": "Just start, choose for me",
+ "ai.ask.start_msg": "Just start. Choose what is still open yourself and tell me what you assumed.",
+ "ai.plan.show_build": "Show step by step"
 }
