@@ -3,6 +3,7 @@
 //! Neutral chat types and the provider trait; wire formats live in `proto_*`.
 
 pub use crate::gateway::{Balance, ModelInfo};
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Value as J};
 use std::collections::hash_map::RandomState;
 use std::fmt;
@@ -82,6 +83,35 @@ pub struct ToolSchema {
     pub input_schema: J,
 }
 
+/// How long a model thinks before it answers; `Auto` sends nothing, so the server decides.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Effort {
+    #[default]
+    Auto,
+    Low,
+    Medium,
+    High,
+}
+
+impl Effort {
+    pub const ALL: [Effort; 4] = [Effort::Auto, Effort::Low, Effort::Medium, Effort::High];
+
+    pub fn is_auto(&self) -> bool {
+        *self == Effort::Auto
+    }
+
+    /// The word on the wire; `None` for `Auto`.
+    pub fn wire(self) -> Option<&'static str> {
+        match self {
+            Effort::Auto => None,
+            Effort::Low => Some("low"),
+            Effort::Medium => Some("medium"),
+            Effort::High => Some("high"),
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug)]
 pub struct ChatRequest<'a> {
     pub model: &'a str,
@@ -89,6 +119,7 @@ pub struct ChatRequest<'a> {
     pub tools: &'a [ToolSchema],
     pub max_output_tokens: u32,
     pub temperature: Option<f32>,
+    pub effort: Effort,
 }
 
 /// An empty `TextDelta` is a heartbeat: a stalled connection still gets the sink polled

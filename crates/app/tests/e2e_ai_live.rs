@@ -305,6 +305,7 @@ fn live_hard_tasks() {
         price_out_per_mtok: Some(prices.output),
         executor: None,
         reach: None,
+        effort: Default::default(),
     };
     let guard = EgressGuard { local_only: false, consented_host: Some(host) };
     let provider = build_provider(&profile, Some(Secret::new(key)), guard).expect("provider");

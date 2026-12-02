@@ -250,6 +250,7 @@ fn request(
         tools: &[],
         max_output_tokens: link.profile.max_output_tokens,
         temperature: None,
+        effort: link.profile.effort,
     };
     let t0 = Instant::now();
     let mut acc = StepAcc::default();

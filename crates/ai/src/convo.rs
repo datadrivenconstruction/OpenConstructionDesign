@@ -1497,6 +1497,7 @@ impl Conversation {
                 tools,
                 max_output_tokens: self.profile.max_output_tokens,
                 temperature: None,
+                effort: self.profile.effort,
             };
             let mut acc = StepAcc::default();
             let res = stream_once(&*self.provider, &req, &self.cancel, deadline, &mut acc, ev);

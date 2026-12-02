@@ -296,7 +296,7 @@ mod tests {
         let host = Arc::new(Canned(Mutex::new(vec![]), reply));
         let p = HostProvider::new(host.clone());
         let (msgs, tools) = req_parts();
-        let req = ChatRequest { model: "m", messages: &msgs, tools: &tools, max_output_tokens: 100, temperature: None };
+        let req = ChatRequest { model: "m", messages: &msgs, tools: &tools, max_output_tokens: 100, temperature: None, effort: Default::default() };
         let mut ev = vec![];
         let r = p.stream(&req, &mut |e| {
             ev.push(e);
@@ -355,7 +355,7 @@ mod tests {
         let m = Arc::new(Mailbox::default());
         let p = HostProvider::new(m.clone());
         let (msgs, tools) = req_parts();
-        let req = ChatRequest { model: "m", messages: &msgs, tools: &tools, max_output_tokens: 100, temperature: None };
+        let req = ChatRequest { model: "m", messages: &msgs, tools: &tools, max_output_tokens: 100, temperature: None, effort: Default::default() };
         let mut ev: Vec<StreamEvent> = vec![];
         let mut sink = |e: StreamEvent| {
             ev.push(e);
