@@ -107,6 +107,44 @@ fn a_finding_is_fixed_through_the_plan_and_the_check_then_passes() {
     assert!(again.is_empty());
 }
 
+/// An audit by a custom rule over many doors reports every finding and writes nothing.
+#[test]
+fn an_audit_by_a_custom_rule_reports_and_writes_nothing() {
+    let mut ed = Editor::new_in_memory().unwrap();
+    let level = ed.level;
+    let wall = add_wall(&mut ed, level, (0.0, 0.0), (40.0, 0.0));
+    let mut narrow = 0;
+    for i in 0..12 {
+        let along = 1.5 + 3.0 * i as f64;
+        let d = add_door(&mut ed, wall, along);
+        if i % 3 == 0 {
+            let spec = ddc_model::OpeningSpec {
+                along,
+                width: 0.65,
+                sill: 0.0,
+                height: 2.1,
+                kind: "door".to_string(),
+            };
+            ed.model.update_opening(d, &spec).unwrap();
+            narrow += 1;
+        }
+    }
+    ed.reload().unwrap();
+    let (before, ops) = (live_hash(&ed.model), count(&ed.model, "op"));
+    let provider = ScriptedProvider::new(script(vec![tool(
+        "run_checks",
+        json!({"rules": ["test.narrow_door"]}),
+    )]));
+    let mut s = start(&mut ed, with_rules(cfg(provider.clone()), vec![&NARROW]));
+    turn(&mut s, &mut ed, "audit the doors", Mode::Propose);
+    let results = tool_results(&provider);
+    assert!(results.iter().all(|r| !r.1), "{results:?}");
+    assert_eq!(parsed(&results[0].0)["total"], json!(narrow));
+    let wrote = (live_hash(&ed.model) != before) as i64 + (count(&ed.model, "op") - ops);
+    assert_eq!(wrote, 0, "an audit writes nothing");
+    assert!(s.plan().is_none(), "an audit leaves no plan");
+}
+
 #[test]
 fn an_unknown_finding_is_refused() {
     let (mut ed, _) = model();
