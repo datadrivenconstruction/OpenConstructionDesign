@@ -275,7 +275,7 @@ Plan and 3D in one window. Whatever the AI proposes, you can open, edit and fini
 <td width="50%"><img src="docs/images/editor-mep-services.webp" alt="Housing block in four layers: architecture, supply air, supply and extract air, fixtures and appliances" width="100%"><br><sub><b>MEP services.</b> Ducts, pipes and fixtures run through the same model, layer by layer.</sub></td>
 </tr>
 <tr>
-<td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/editor-ai-generate-dark.webp"><img src="docs/images/editor-ai-generate-light.webp" alt="The Generate panel: a short brief, building type, storeys and floor height, with the steps Generate, Check and apply, Drawings, Files" width="100%"></picture><br><sub><b>AI generate and review.</b> The AI builds a preview from a brief. Nothing changes until you press Apply.</sub></td>
+<td><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/editor-ai-generate-dark.webp"><img src="docs/images/editor-ai-generate-light.webp" alt="The Generate tab with a built-in demo conversation: a drafted house as a preview on the plan, the list of changes and the Apply button" width="100%"></picture><br><sub><b>AI generate and review.</b> The AI builds a preview from a brief. Nothing changes until you press Apply.</sub></td>
 <td><img src="docs/images/editor-drawings.webp" alt="Generated floor plan sheet of the housing block with rooms, dimensions and services" width="100%"><br><sub><b>Drawings.</b> Plans, sections and sheets come out of the model and stay in sync.</sub></td>
 </tr>
 </table>
@@ -338,7 +338,7 @@ directly, or nothing with a local model.
 
 <table>
 <tr>
-<td width="50%"><img src="docs/images/ui2-ai.webp" alt="AI assistant settings: connection set to a local model on this computer, design depth D1 to D5 per discipline" width="100%"></td>
+<td width="50%"><img src="docs/images/ui2-ai.webp" alt="AI assistant settings: connection, attachment limits, model wait times" width="100%"></td>
 <td width="50%" valign="top">
 
 | Connection | What you set |
