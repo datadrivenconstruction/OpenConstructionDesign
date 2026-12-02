@@ -528,6 +528,7 @@ pub(crate) fn tab_in(lang: Lang, m: AiMode, state: State) -> Shell {
 /// Every tab in every state at every size: no control leaves the app window or the screen, no
 /// control's text is cut, and the state's own controls are there.
 pub(crate) fn contract(lang: Lang) {
+    ddc_ai::toolset::set_generator_tools(true); // the Build tab is on offer
     let cat = Catalog::new(lang);
     let states = [State::Setup, State::Idle, State::Draft, State::Applied, State::Checked];
     let mut fails: Vec<String> = vec![];
