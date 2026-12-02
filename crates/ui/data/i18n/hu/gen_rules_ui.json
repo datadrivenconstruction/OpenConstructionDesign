@@ -5,6 +5,7 @@
  "api.cmd.get_rule": "Egy szabály olvasása: érték, tartomány, réteg és leírás",
  "api.cmd.list_rules": "A generált projekt szabályainak listázása csoportonként",
  "api.cmd.lock": "Szabályok, szintek, helyiségek vagy zónák rögzítése az újragenerálás ellen",
+ "api.cmd.plan_semantics": "Az épület szemantikájának kiolvasása a modellből: szintek, terek, falak, aknák",
  "api.cmd.regenerate": "Projekt újragenerálása a rögzítésekkel",
  "api.cmd.set_rule": "Szabályértékek, súlyok vagy szintek beállítása a tartományukon belül",
  "api.cmd.unlock": "A generált projekt rögzítéseinek feloldása",

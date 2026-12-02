@@ -5,6 +5,7 @@
  "api.cmd.get_rule": "Odczytaj jedną regułę: wartość, zakres, warstwę i opis",
  "api.cmd.list_rules": "Wylistuj reguły wygenerowanego projektu według grup",
  "api.cmd.lock": "Zablokuj reguły, kondygnacje, pomieszczenia lub strefy przed regeneracją",
+ "api.cmd.plan_semantics": "Odczytaj semantykę budynku z modelu: kondygnacje, przestrzenie, ściany, szyby",
  "api.cmd.regenerate": "Wygeneruj projekt ponownie z uwzględnieniem blokad",
  "api.cmd.set_rule": "Ustaw wartości, wagi lub poziomy reguł w ich zakresach",
  "api.cmd.unlock": "Zwolnij blokady wygenerowanego projektu",

@@ -5,6 +5,7 @@
  "api.cmd.get_rule": "Basahin ang isang rule: halaga, saklaw, layer at paglalarawan",
  "api.cmd.list_rules": "Ilista ang mga rule ng nabuong proyekto ayon sa grupo",
  "api.cmd.lock": "I-lock ang mga rule, palapag, kuwarto o zone laban sa muling pagbuo",
+ "api.cmd.plan_semantics": "Basahin ang semantika ng gusali sa model: mga palapag, espasyo, pader, shaft",
  "api.cmd.regenerate": "Muling buuin ang proyekto kasama ang mga lock nito",
  "api.cmd.set_rule": "Itakda ang mga halaga, timbang o antas ng rule sa loob ng kanilang saklaw",
  "api.cmd.unlock": "Alisin ang mga lock ng nabuong proyekto",

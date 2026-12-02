@@ -134,11 +134,15 @@ pub struct Baseline {
     /// Overlapping opening pairs (lower id first) that already exist in the base model, with the
     /// geometry of both: a pair is tolerated only while neither opening has changed.
     pub overlaps: HashMap<(i64, i64), [Box4; 2]>,
+    /// Openings already outside their wall in the base model, keyed by id, with their geometry
+    /// and the wall's length and height: tolerated only while none of them has changed.
+    pub outside: HashMap<i64, [f64; 6]>,
 }
 
 impl Baseline {
     pub fn capture(m: &Model) -> Result<Baseline, Error> {
         let mut overlaps = HashMap::new();
+        let mut outside = HashMap::new();
         let walls: Vec<i64> = {
             let mut st = m.sql().prepare("SELECT DISTINCT wall FROM opening")?;
             let rows = st.query_map([], |r| r.get::<_, i64>(0))?;
@@ -146,6 +150,11 @@ impl Baseline {
         };
         for w in walls {
             let ops = read_openings(m, w)?;
+            for (id, o) in &ops {
+                if m.opening_fits(w, o).is_err() {
+                    outside.insert(*id, outside_print(m, w, o)?);
+                }
+            }
             for (a, b) in overlap_pairs(&ops) {
                 if let (Some(x), Some(y)) = (box4_of(&ops, a), box4_of(&ops, b)) {
                     let (lo, hi) = pair_key(a, b);
@@ -155,6 +164,7 @@ impl Baseline {
         }
         Ok(Baseline {
             overlaps,
+            outside,
             issues: m.check_integrity()?,
             wall_warn: m.wall_warnings()?,
             cut_warn: m.cut_warnings()?,
@@ -193,7 +203,7 @@ fn new_warnings(
 fn opening_issues(
     m: &Model,
     diff: &[ElemDiff],
-    base_overlaps: &HashMap<(i64, i64), [Box4; 2]>,
+    base: &Baseline,
     out: &mut Vec<PlanIssue>,
 ) -> Result<(), Error> {
     let mut walls: HashSet<i64> = HashSet::new();
@@ -224,8 +234,14 @@ fn opening_issues(
             let key = ("opening".to_string(), *id);
             let item = item_of.get(&key).copied().flatten();
             if let Err(e) = m.opening_fits(w, o) {
+                // a misfit the plan did not cause is the model's own: told, not blocking
+                let inherited = base.outside.get(id).is_some_and(|was| {
+                    outside_print(m, w, o)
+                        .is_ok_and(|now| now.iter().zip(was).all(|(u, v)| (u - v).abs() < 1e-6))
+                });
+                let level = if inherited { IssueLevel::Warn } else { IssueLevel::Block };
                 out.push(issue(
-                    IssueLevel::Block,
+                    level,
                     item,
                     Some(key.clone()),
                     "ai.issue.opening_outside",
@@ -234,7 +250,7 @@ fn opening_issues(
             }
         }
         for (a, b) in overlap_pairs(&ops) {
-            if unchanged_baseline_pair(base_overlaps, &ops, a, b) {
+            if unchanged_baseline_pair(&base.overlaps, &ops, a, b) {
                 continue;
             }
             // Blame the opening the plan touched (the other one is named in the args).
@@ -257,6 +273,14 @@ fn opening_issues(
         }
     }
     Ok(())
+}
+
+/// The opening's own box with the length and height of its wall.
+fn outside_print(m: &Model, wall: i64, o: &OpeningSpec) -> Result<[f64; 6], Error> {
+    let h: f64 = m
+        .sql()
+        .query_row("SELECT height FROM wall WHERE id=?1", [wall], |r| r.get(0))?;
+    Ok([o.along, o.width, o.sill, o.height, m.wall_length(wall)?, h])
 }
 
 /// along, width, sill, height of an opening.
@@ -440,7 +464,7 @@ pub fn validate_page(ed: &Editor, base: &Baseline, diff: &[ElemDiff]) -> Vec<Pla
 
 fn row_issues(m: &Model, base: &Baseline, diff: &[ElemDiff]) -> Vec<PlanIssue> {
     let mut out = reused_id_issues(m, base, diff);
-    if let Err(e) = opening_issues(m, diff, &base.overlaps, &mut out) {
+    if let Err(e) = opening_issues(m, diff, base, &mut out) {
         out.push(issue(
             IssueLevel::Block,
             None,
@@ -937,6 +961,45 @@ mod tests {
                 .any(|i| i.level == IssueLevel::Block && i.text_key == "ai.issue.opening_outside"),
             "{got:?}"
         );
+    }
+
+    fn outside_blocks(got: &[PlanIssue]) -> bool {
+        got.iter()
+            .any(|i| i.level == IssueLevel::Block && i.text_key == "ai.issue.opening_outside")
+    }
+
+    #[test]
+    fn an_inherited_opening_above_the_wall_top_only_warns() {
+        let (ed, w) = wall_ed();
+        let o = put(&ed, w, 1.0, 1.0, 2.5, 1.0);
+        let base = Baseline::capture(&ed.model).unwrap();
+        // an unrelated edit of the same wall
+        ed.model.sql().execute("UPDATE wall SET base_offset=0.0 WHERE id=?1", [w]).unwrap();
+        let got = validate(&ed, &base, &[elem("wall", w, RowKind::Changed)]);
+        assert!(!outside_blocks(&got), "{got:?}");
+        assert!(
+            got.iter().any(|i| i.level == IssueLevel::Warn
+                && i.text_key == "ai.issue.opening_outside"
+                && i.el == Some(("opening".to_string(), o))),
+            "the inherited error stays visible: {got:?}"
+        );
+    }
+
+    #[test]
+    fn a_plan_that_worsens_an_inherited_opening_error_blocks() {
+        let (ed, w) = wall_ed();
+        let o = put(&ed, w, 1.0, 1.0, 2.5, 1.0);
+        let base = Baseline::capture(&ed.model).unwrap();
+        ed.model.sql().execute("UPDATE opening SET height=1.5 WHERE id=?1", [o]).unwrap();
+        let got = validate(&ed, &base, &[elem("opening", o, RowKind::Changed)]);
+        assert!(outside_blocks(&got), "{got:?}");
+        // a lower wall makes a fitting opening a new misfit
+        let (ed, w) = wall_ed();
+        put(&ed, w, 1.0, 1.0, 1.0, 1.5);
+        let base = Baseline::capture(&ed.model).unwrap();
+        ed.model.sql().execute("UPDATE wall SET height=2.0 WHERE id=?1", [w]).unwrap();
+        let got = validate(&ed, &base, &[elem("wall", w, RowKind::Changed)]);
+        assert!(outside_blocks(&got), "{got:?}");
     }
 
     fn wall_ed() -> (Editor, i64) {

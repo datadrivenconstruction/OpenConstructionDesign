@@ -5,6 +5,7 @@
  "api.cmd.get_rule": "Eine Regel lesen: Wert, Bereich, Ebene und Beschreibung",
  "api.cmd.list_rules": "Regeln eines erzeugten Projekts nach Gruppen auflisten",
  "api.cmd.lock": "Regeln, Geschosse, Räume oder Zonen vor erneuter Erzeugung sperren",
+ "api.cmd.plan_semantics": "Gebäudesemantik des Modells lesen: Geschosse, Räume, Wände, Schächte",
  "api.cmd.regenerate": "Projekt unter Berücksichtigung der Sperren neu erzeugen",
  "api.cmd.set_rule": "Werte, Gewichte oder Stufen der Regeln innerhalb ihrer Bereiche setzen",
  "api.cmd.unlock": "Sperren eines erzeugten Projekts aufheben",

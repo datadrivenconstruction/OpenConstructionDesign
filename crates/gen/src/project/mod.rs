@@ -239,6 +239,16 @@ impl RoomKind {
         })
     }
 
+    /// The kind a spec word or a stored `RoomKind` property names, the core kinds included.
+    pub fn from_key(s: &str) -> Option<RoomKind> {
+        match s.trim().to_lowercase().as_str() {
+            "corridor" => Some(RoomKind::Corridor),
+            "stair" => Some(RoomKind::Stair),
+            "lift" => Some(RoomKind::Lift),
+            w => RoomKind::parse(w),
+        }
+    }
+
     /// The spec word of a kind; the core kinds have their own.
     pub fn key(self) -> &'static str {
         use RoomKind::*;

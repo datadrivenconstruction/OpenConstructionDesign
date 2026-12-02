@@ -5,6 +5,7 @@
  "api.cmd.get_rule": "Přečíst jedno pravidlo: hodnotu, rozsah, vrstvu a popis",
  "api.cmd.list_rules": "Seznam pravidel vygenerovaného projektu podle skupin",
  "api.cmd.lock": "Zamknout pravidla, podlaží, místnosti nebo zóny před přegenerováním",
+ "api.cmd.plan_semantics": "Načíst sémantiku budovy z modelu: podlaží, prostory, stěny, šachty",
  "api.cmd.regenerate": "Přegenerovat projekt se zohledněním zámků",
  "api.cmd.set_rule": "Nastavit hodnoty, váhy nebo úrovně pravidel v jejich rozsahu",
  "api.cmd.unlock": "Uvolnit zámky vygenerovaného projektu",

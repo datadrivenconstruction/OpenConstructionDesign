@@ -5,6 +5,7 @@
  "api.cmd.get_rule": "Lue yksi sääntö: arvo, alue, taso ja kuvaus",
  "api.cmd.list_rules": "Listaa luodun hankkeen säännöt ryhmittäin",
  "api.cmd.lock": "Lukitse säännöt, kerrokset, tilat tai vyöhykkeet uudelleenluonnista",
+ "api.cmd.plan_semantics": "Lue mallin rakennussemantiikka: kerrokset, tilat, seinät, kuilut",
  "api.cmd.regenerate": "Luo hanke uudelleen lukitusten mukaan",
  "api.cmd.set_rule": "Aseta säännön arvot, painot tai tasot niiden alueiden sisällä",
  "api.cmd.unlock": "Vapauta luodun hankkeen lukitukset",

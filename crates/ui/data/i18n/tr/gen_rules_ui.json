@@ -5,6 +5,7 @@
  "api.cmd.get_rule": "Bir kuralı oku: değer, aralık, katman ve açıklama",
  "api.cmd.list_rules": "Üretilmiş bir projenin kurallarını gruplara göre listele",
  "api.cmd.lock": "Kuralları, katları, odaları veya bölgeleri yeniden üretime karşı sabitle",
+ "api.cmd.plan_semantics": "Modeldeki bina anlamını oku: katlar, mekânlar, duvarlar, şaftlar",
  "api.cmd.regenerate": "Bir projeyi sabitlemeleriyle birlikte yeniden üret",
  "api.cmd.set_rule": "Kural değerlerini, ağırlıklarını veya düzeylerini aralıkları içinde ayarla",
  "api.cmd.unlock": "Üretilmiş bir projenin sabitlemelerini kaldır",
