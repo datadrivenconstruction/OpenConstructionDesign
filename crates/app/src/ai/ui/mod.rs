@@ -869,6 +869,8 @@ impl PanelUi {
                 UiEvent::IssueDraft(topic) => {
                     self.log.push(Entry::Issue { topic, saved: None })
                 }
+                // the panel has its own Undo on the receipt; the tool is not offered here
+                UiEvent::UndoAsked(_) => {}
                 UiEvent::Req(offer) => self.log.push(Entry::Req { offer, done: false }),
                 UiEvent::ProposalApplied {
                     result,
