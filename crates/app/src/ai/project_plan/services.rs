@@ -21,6 +21,14 @@ pub struct ServicesOp {
     pub pid: String,
 }
 
+/// Whether the project's family of this name hangs on a wall.
+fn wall_hosted(m: &ddc_model::Model, name: &str) -> bool {
+    use ddc_geom::component::{Family, Hosting};
+    super::super::fam_tools::project_def(m, name)
+        .and_then(|d| Family::parse(&d).ok())
+        .is_some_and(|f| f.hosting == Hosting::Wall)
+}
+
 /// The systems of an input, checked against what the stages take.
 pub fn systems_of(input: &J) -> Result<Vec<String>, String> {
     let all = input["systems"].as_array().ok_or("systems: a list such as [\"sprinkler\", \"furnish\"]")?;
@@ -101,6 +109,7 @@ pub fn compile(cx: &mut CompileCx<'_>, op: &ServicesOp, out: &mut Vec<ModelStep>
     let n = p.storeys.len();
     sy.storeys.extend(levels.iter().enumerate().map(|(k, id)| (*id, k.to_string())));
     let mut fam_types = BTreeMap::new();
+    let mut on_wall: BTreeMap<&'static str, bool> = BTreeMap::new();
     let mut groups = vec![];
     let mut asked = BTreeSet::new();
     for (k, s) in p.storeys.iter().chain(&p.basements).enumerate() {
@@ -120,8 +129,13 @@ pub fn compile(cx: &mut CompileCx<'_>, op: &ServicesOp, out: &mut Vec<ModelStep>
         for (i, (f, t)) in new.iter().zip(types).enumerate() {
             let rel = slots::fixture_base(block) + (had[k] + i) as u32;
             asked.insert(rel);
-            // a hosted family stands on its wall: along it, off its axis, turned from it
-            let on = f.wall.and_then(|w| Some((s.layout.walls.get(w)?, *walls.get(k)?.get(w)?)));
+            // a wall-hosted family stands on its wall: along it, off its axis, turned from it;
+            // a floor family beside a wall keeps its plan point
+            let hosted = *on_wall.entry(f.family).or_insert_with(|| wall_hosted(&cx.ed.model, f.family));
+            let on = f
+                .wall
+                .filter(|_| hosted)
+                .and_then(|w| Some((s.layout.walls.get(w)?, *walls.get(k)?.get(w)?)));
             let (at, rotation, host) = match on {
                 Some((w, id)) => {
                     let along = w.along(f.at);

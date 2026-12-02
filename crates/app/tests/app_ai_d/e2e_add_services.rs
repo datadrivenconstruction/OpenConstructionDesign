@@ -48,6 +48,10 @@ fn add(ed: &mut Editor) -> J {
     j
 }
 
+/// Plan point of a comp; a wall-hosted one stores x, y along its wall and stands on the face,
+/// so its point is taken 5 cm into the room it looks into.
+const PLAN_POINT: &str = "SELECT c.level, q.wx, q.wy, q.wrot, c.host_wall IS NOT NULL      FROM comp c JOIN comp_qty q ON q.comp=c.id WHERE c.id=?1";
+
 /// Comps on each level whose point lies in a room of that level, and those outside every room.
 fn in_rooms(ed: &Editor, families: &[&str]) -> (usize, usize) {
     let sem = gen_import::import(&ed.model).unwrap();
@@ -57,7 +61,11 @@ fn in_rooms(ed: &Editor, families: &[&str]) -> (usize, usize) {
         let (level, x, y): (i64, f64, f64) = ed
             .model
             .sql()
-            .query_row("SELECT level, x, y FROM comp WHERE id=?1", [id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+            .query_row(PLAN_POINT, [id], |r| {
+                let (x, y, rot): (f64, f64, f64) = (r.get(1)?, r.get(2)?, r.get(3)?);
+                let d = if r.get::<_, bool>(4)? { 0.05 } else { 0.0 };
+                Ok((r.get(0)?, x - d * rot.sin(), y + d * rot.cos()))
+            })
             .unwrap();
         let k = sem.levels.iter().position(|l| *l == level).expect("a comp on a storey level");
         let s = sem.project.storeys.get(k).or_else(|| sem.project.basements.get(k - sem.project.storeys.len())).unwrap();
