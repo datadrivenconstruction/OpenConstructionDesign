@@ -524,7 +524,7 @@ impl PlanView {
             self.b.vis.gfx = g;
         }
         let key = edges_stamp(ed, &self.b.vis);
-        ed.tool.layer.sync(&ed.model, ed.level, ed.revision);
+        ed.tool.layer.sync(&ed.model, ed.level, ed.revision, ed.hosted);
         let total_before = crate::plan_empty::drawn(ed);
         let stash = self.b.vis.stash_cached(ed, key, &mut self.stash_masks);
         if let Some(h) = hover {

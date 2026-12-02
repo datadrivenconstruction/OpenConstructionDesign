@@ -62,6 +62,11 @@ pub(crate) fn xf_mesh(
     Ok(())
 }
 
+/// True when the inverse of `m` restores every coordinate bit for bit: entries 0 or ±1.
+pub(crate) fn exact_inverse(m: M2) -> bool {
+    m.iter().flatten().all(|v| *v == 0.0 || v.abs() == 1.0)
+}
+
 /// Journal entry that undoes `xf_mesh(id, m, t, dz)`: the inverse transform, a few numbers
 /// instead of the body (a move of thousands of meshes stays a small log row).
 pub(crate) fn xf_inverse(
@@ -253,5 +258,31 @@ mod tests {
             assert!((f(a) - f(b)).abs() < 1e-12);
         }
         assert!(xf_inverse(1, [[0.0, 0.0], [0.0, 0.0]], (0.0, 0.0), 0.0).is_err());
+    }
+    #[test]
+    fn rotate_off_axis_undoes_bit_for_bit() {
+        let mut m = Model::open(":memory:").unwrap();
+        let pb: Vec<u8> = [[0.1f64, 0.3, 0.0], [1.7, 0.2, 0.0], [0.4, 1.9, 2.0]]
+            .iter()
+            .flatten()
+            .flat_map(|v| v.to_le_bytes())
+            .collect();
+        let ib: Vec<u8> = [0u32, 1, 2].iter().flat_map(|i| i.to_le_bytes()).collect();
+        m.sql()
+            .execute(
+                "INSERT INTO mesh(level,category,name,positions,indices) VALUES (NULL,'x','x',?1,?2)",
+                params![pb, ib],
+            )
+            .unwrap();
+        let body = |m: &Model| -> Vec<u8> {
+            m.sql()
+                .query_row("SELECT positions FROM mesh WHERE id=1", [], |r| r.get(0))
+                .unwrap()
+        };
+        m.rotate_elements(&[crate::Target::Mesh(1)], (0.0, 0.0), 0.5, false)
+            .unwrap();
+        assert_ne!(body(&m), pb);
+        m.undo().unwrap();
+        assert_eq!(body(&m), pb);
     }
 }

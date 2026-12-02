@@ -30,6 +30,8 @@ pub enum StructChange {
     ZoneShaft(super::zone_shaft::ZsChange),
     /// Room and room separator (`elem::room_fam`).
     RoomFam(super::room_fam::RfChange),
+    /// Annotation (`elem::anno_fam`).
+    Anno(super::anno_fam::AnChange),
 }
 
 fn pv((x, y): (f64, f64)) -> V2 {
@@ -262,6 +264,7 @@ pub fn grips_of(m: &Model, kind: Kind, id: i64, out: &mut Vec<Grip>) -> Result<(
         }
         Kind::Shaft | Kind::Zone => return super::zone_shaft::grips_of(m, kind, id, out),
         Kind::Room | Kind::RoomSep => return super::room_fam::grips_of(m, kind, id, out),
+        Kind::Anno => return super::anno_fam::grips_of(m, kind, id, out),
         _ => return Err(bad()),
     }
     Ok(())
@@ -378,6 +381,7 @@ pub fn compute(m: &Model, g: &Grip, to: V2) -> Result<StructChange, Error> {
         }
         Kind::Shaft | Kind::Zone => StructChange::ZoneShaft(super::zone_shaft::compute(m, g, to)?),
         Kind::Room | Kind::RoomSep => StructChange::RoomFam(super::room_fam::compute(m, g, to)?),
+        Kind::Anno => StructChange::Anno(super::anno_fam::compute(m, g, to)?),
         _ => return Err(bad()),
     })
 }
@@ -394,6 +398,7 @@ impl StructChange {
             StructChange::Ramp(id, s) => m.update_ramp(*id, s),
             StructChange::ZoneShaft(c) => c.write(m),
             StructChange::RoomFam(c) => c.write(m),
+            StructChange::Anno(c) => c.write(m),
         }
     }
 
@@ -421,6 +426,7 @@ impl StructChange {
             StructChange::Ramp(_, s) => vec![s.path.iter().map(|&p| pv(p)).collect()],
             StructChange::ZoneShaft(c) => c.outline(),
             StructChange::RoomFam(c) => c.outline(),
+            StructChange::Anno(c) => c.outline(),
         }
     }
 }
@@ -464,6 +470,7 @@ pub fn plan_z(
         }
         Kind::Shaft | Kind::Zone => return super::zone_shaft::plan_z(m, g, elev),
         Kind::Room | Kind::RoomSep => return super::room_fam::plan_z(m, g, elev),
+        Kind::Anno => return super::anno_fam::plan_z(m, g, elev),
         _ => 0.0,
     })
 }

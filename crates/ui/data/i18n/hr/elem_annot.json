@@ -1,3 +1,4 @@
 {
- "elem.no.anno_schedule": "Napomene pripadaju svom pogledu i nisu navedene u tablicama. Za pronalaženje i uređivanje koristite alate za napomene pogleda."
+ "elem.no.anno_schedule": "Napomene pripadaju svom pogledu i nisu navedene u tablicama. Za pronalaženje i uređivanje koristite alate za napomene pogleda.",
+ "elem.no.anno_3d": "Napomene se crtaju samo u svom 2D pogledu i nemaju 3D tijelo. Uređujte ih u pogledu u kojem su postavljene."
 }

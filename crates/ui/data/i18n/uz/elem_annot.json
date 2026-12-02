@@ -1,3 +1,4 @@
 {
- "elem.no.anno_schedule": "Izohlar o'z ko'rinishiga tegishli va jadvallarda ko'rsatilmaydi. Ularni topish va tahrirlash uchun ko'rinishning izoh vositalaridan foydalaning."
+ "elem.no.anno_schedule": "Izohlar o'z ko'rinishiga tegishli va jadvallarda ko'rsatilmaydi. Ularni topish va tahrirlash uchun ko'rinishning izoh vositalaridan foydalaning.",
+ "elem.no.anno_3d": "Izohlar faqat o'z 2D ko'rinishida chiziladi va 3D tanasi yo'q. Ularni joylashtirilgan ko'rinishda tahrirlang."
 }

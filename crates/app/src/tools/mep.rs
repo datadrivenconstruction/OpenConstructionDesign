@@ -184,7 +184,7 @@ fn op(
                     &[("what", &a.t(&format!("tool.{}", a.kind.key())))],
                 )
             });
-            ed.tool.layer.sync(&ed.model, ed.level, ed.revision);
+            ed.tool.layer.sync(&ed.model, ed.level, ed.revision, ed.hosted);
             true
         }
         Err(e) => {

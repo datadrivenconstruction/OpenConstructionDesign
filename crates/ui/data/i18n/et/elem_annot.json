@@ -1,3 +1,4 @@
 {
- "elem.no.anno_schedule": "Märkused kuuluvad oma vaatele ega ole loendites. Nende leidmiseks ja muutmiseks kasuta vaate märkimistööriistu."
+ "elem.no.anno_schedule": "Märkused kuuluvad oma vaatele ega ole loendites. Nende leidmiseks ja muutmiseks kasuta vaate märkimistööriistu.",
+ "elem.no.anno_3d": "Märkused joonistatakse ainult nende 2D-vaates ja neil pole 3D-keha. Muuda neid vaates, kuhu need paigutati."
 }

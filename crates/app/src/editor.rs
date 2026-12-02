@@ -353,6 +353,8 @@ pub struct Editor {
     pub topo: crate::topo::State,
     /// Structural outlines of the level (schema 26) for picking in plan.
     pub struct_fp: structx::StructFp,
+    /// Rebar and analytical layers shown in this editor's views.
+    pub hosted: crate::rebar_scene::Shown,
     /// The running heavy edit: computed on a worker, applied here as one undo step.
     pub heavy: Option<crate::heavy::Heavy>,
     /// Heavy edits run on a worker; off (browser build, assistant, headless tests) they run in
@@ -523,6 +525,7 @@ impl Editor {
             big: Default::default(),
             topo: Default::default(),
             struct_fp: Default::default(),
+            hosted: Default::default(),
             heavy: None,
             bg: false,
             undo: vec![],
