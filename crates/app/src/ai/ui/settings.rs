@@ -103,6 +103,8 @@ pub struct Settings {
     save_error: Option<String>,
     local_only: bool,
     snapshots: bool,
+    ask: bool,
+    standards: String,
     auto_snap: bool,
     critic: bool,
     refine: bool,
@@ -266,6 +268,8 @@ impl Settings {
         self.local_only = connect::policy_flag(m, "egress.local_only", false);
         self.snapshots = connect::snapshots_on(m);
         self.auto_snap = connect::policy_flag(m, "ai.auto_snapshots", true);
+        self.ask = crate::ai::ask_tool::ask_on(m);
+        self.standards = crate::ai::ask_tool::standards(m);
         self.critic = connect::policy_flag(m, "ai.critic", true);
         self.refine = connect::policy_flag(m, crate::ai::project_tools::POLICY_REFINE, true);
         self.mep_auto = crate::ai::mep_gate::is_on_now(m);
@@ -1259,6 +1263,40 @@ fn limit_field(
     });
 }
 
+/// Country of the norms, the standards in words, and the switch of the assistant's questions.
+fn norms_rows(ui: &mut Ui, s: &mut Settings, cx: &Cx<'_>, acts: &mut Vec<Action>) {
+    use crate::ai::ask_tool::{POLICY_ASK, POLICY_STANDARDS};
+    let (th, cat, m) = (cx.th, cx.cat, &cx.ed.model);
+    if kit::checkbox(ui, th, &mut s.ask, &cat.t("ai.settings.ask")).changed() {
+        set_flag(m, POLICY_ASK, s.ask, acts);
+    }
+    kit::caption(ui, th, &cat.t("ai.settings.ask_hint"));
+    let set = ddc_model::checks::norm_pack::PackSet::embedded();
+    let stored = m.norm_locale().map(|l| l.pack).unwrap_or_default();
+    let auto = m.effective_norm_pack(&set, cat.lang.code(), None).unwrap_or_default();
+    let mut items = vec![cat.tf("ai.settings.country_auto", &[("pack", &auto)])];
+    items.extend(set.ids().into_iter().map(String::from));
+    let mut i = set.ids().iter().position(|p| *p == stored).map_or(0, |i| i + 1);
+    let was = i;
+    egui::Grid::new("ddc.ai.settings_norms").num_columns(2).spacing([space::SM, space::XS]).show(ui, |ui| {
+        row(ui, cx, &cat.t("ai.settings.country"), |ui| {
+            let names: Vec<&str> = items.iter().map(String::as_str).collect();
+            pick(ui, cx, "ddc.ai.settings_country", &mut i, &names, 1.0);
+        });
+        row(ui, cx, &cat.t("ai.settings.standards"), |ui| {
+            let r = ui.add(egui::TextEdit::singleline(&mut s.standards).desired_width(ui.available_width()));
+            if r.lost_focus() && s.standards.trim() != crate::ai::ask_tool::standards(m) {
+                let _ = m.set_ai_policy(POLICY_STANDARDS, s.standards.trim());
+                acts.push(Action::RestartSession);
+            }
+        });
+    });
+    kit::caption(ui, th, &cat.t("ai.settings.standards_hint"));
+    if i != was {
+        acts.push(Action::SetNormPack((i > 0).then(|| items[i].clone())));
+    }
+}
+
 fn project(ui: &mut Ui, s: &mut Settings, cx: &Cx<'_>, acts: &mut Vec<Action>) {
     let (th, cat, m) = (cx.th, cx.cat, &cx.ed.model);
     if kit::checkbox(ui, th, &mut s.local_only, &cat.t("ai.settings.local_only")).changed() {
@@ -1277,6 +1315,7 @@ fn project(ui: &mut Ui, s: &mut Settings, cx: &Cx<'_>, acts: &mut Vec<Action>) {
         set_flag(m, "ai.critic", s.critic, acts);
     }
     kit::caption(ui, th, &cat.t("ai.settings.critic_hint"));
+    norms_rows(ui, s, cx, acts);
     if kit::checkbox(ui, th, &mut s.refine, &cat.t("ai.settings.refine")).changed() {
         set_flag(m, crate::ai::project_tools::POLICY_REFINE, s.refine, acts);
     }

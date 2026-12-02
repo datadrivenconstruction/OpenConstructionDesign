@@ -267,6 +267,8 @@ pub enum FromWorker {
         head: u64,
     },
     NeedSync,
+    /// The assistant asks the person a question; the answer goes back on `reply`.
+    Ask(Box<super::ask_tool::AskReq>),
     Snapshot {
         max_px: u32,
         reply: mpsc::Sender<Result<ImageData, String>>,
@@ -471,6 +473,7 @@ fn handler(name: &str) -> Option<Handler> {
         .chain(super::project_tools::HANDLERS.iter())
         .chain(super::gen_tools::HANDLERS.iter())
         .chain(super::norm_tools::HANDLERS.iter())
+        .chain(super::ask_tool::HANDLERS.iter())
         .chain(super::doc_tools::HANDLERS.iter())
         .chain(super::fam_tools::HANDLERS.iter())
         .chain(super::plant_tools::HANDLERS.iter())
@@ -2181,6 +2184,8 @@ pub struct UiSession {
     alive: bool,
     events: VecDeque<UiEvent>,
     snapshots: VecDeque<SnapshotRequest>,
+    /// Questions of the assistant not yet answered, the oldest first.
+    questions: VecDeque<Box<super::ask_tool::AskReq>>,
     paths: Option<(PathBuf, PathBuf)>,
     join: Option<thread::JoinHandle<Option<()>>>,
     /// Disconnects when the worker thread returns, panics included.
@@ -2342,6 +2347,7 @@ impl UiSession {
             alive: true,
             events: VecDeque::new(),
             snapshots: VecDeque::new(),
+            questions: VecDeque::new(),
             paths: None,
             join,
             done: Some(done_rx),
@@ -2469,6 +2475,39 @@ impl UiSession {
 
     pub fn drain_events(&mut self) -> Vec<UiEvent> {
         self.events.drain(..).collect()
+    }
+
+    /// The question the person has to answer now.
+    pub fn pending_question(&self) -> Option<&super::ask_tool::AskReq> {
+        self.questions.front().map(|q| &**q)
+    }
+
+    /// The person's answer (or Skip) to the oldest question. A pack or standards answer is
+    /// also written to the project, as one undo step.
+    pub fn answer_question(&mut self, ed: &mut Editor, ans: super::ask_tool::AskAnswer) {
+        use super::ask_tool::{AskAnswer, POLICY_STANDARDS, SAVE_PACK, SAVE_STANDARDS};
+        let Some(q) = self.questions.pop_front() else { return };
+        if let AskAnswer::Text(t) = &ans {
+            let t = t.trim().to_string();
+            match q.save_as.as_deref() {
+                Some(SAVE_PACK) => {
+                    let id = t.to_lowercase();
+                    if ddc_model::checks::norm_pack::PackSet::embedded().has(&id) {
+                        let f = move |m: &mut Model| {
+                            let mut p = m.norm_locale()?;
+                            p.pack = id.clone();
+                            m.set_norm_locale(&p).map(|_| ())
+                        };
+                        let _ = ed.run_op(crate::editor::OpFn(Arc::new(f)));
+                    }
+                }
+                Some(SAVE_STANDARDS) => {
+                    let _ = ed.model.set_ai_policy(POLICY_STANDARDS, &t);
+                }
+                _ => {}
+            }
+        }
+        let _ = q.reply.send(ans);
     }
 
     pub fn take_snapshot_requests(&mut self) -> Vec<SnapshotRequest> {
@@ -3376,6 +3415,7 @@ impl UiSession {
                 self.force_sync = true;
             }
             FromWorker::Snapshot { max_px, reply } => self.snapshots.push_back((max_px, reply)),
+            FromWorker::Ask(q) => self.questions.push_back(q),
             FromWorker::AgentDrafts { list, ack } => {
                 self.agent_acked = ack;
                 // a picture older than the person's last Apply or Discard would bring it back

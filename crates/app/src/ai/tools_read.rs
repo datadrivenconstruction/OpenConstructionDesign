@@ -178,6 +178,7 @@ fn get_context(c: &mut Core, _a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
     o.put("now", &c.ed.ix.describe(&c.ed));
     let depth = c.ed.model.depth_settings().map_err(|e| e.to_string())?;
     o.put("depth", &crate::depth_ui::settings_json(&depth));
+    o.put("norms", &super::ask_tool::norms_state(&c.ed.model, c.lang));
     let big = selection_summary(&sel);
     if let Some((by_cat, more)) = &big {
         // a big selection goes as counts and a frozen set: the ids stay out of the context

@@ -2417,6 +2417,110 @@
     },
     {
       "destructive": false,
+      "id": "ask_user",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "allow_skip": {
+            "description": "Show the Skip button (default true)",
+            "type": "boolean"
+          },
+          "default": {
+            "description": "What you will use when the person skips; default: the first option",
+            "maxLength": 100,
+            "type": "string"
+          },
+          "options": {
+            "description": "Answers to pick from, at most 8 (canonical ids when save_as is set)",
+            "items": {
+              "maxLength": 100,
+              "type": "string"
+            },
+            "maxItems": 8,
+            "type": "array"
+          },
+          "question": {
+            "description": "One short question in the person's language",
+            "maxLength": 300,
+            "type": "string"
+          },
+          "save_as": {
+            "description": "Also store the answer in the project: norms.pack (option = pack id such as de, ru, us) or norms.standards (text)",
+            "enum": [
+              "norms.pack",
+              "norms.standards"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "question"
+        ],
+        "type": "object"
+      },
+      "kind": "session",
+      "read_only": true,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Ask the person one clarifying question with options and a Skip button; waits for the answer. Returns {answer, skipped}: a skipped question, or a project with questions switched off, answers with `default`, which you then list among your assumptions. Use it for the country and standards before a build when get_context shows norms.pack_set false and norms.ask true.",
+      "surface": "all",
+      "text": "api.cmd.ask_user",
+      "version": 1
+    },
+    {
+      "destructive": false,
       "id": "design_plant",
       "input": {
         "additionalProperties": false,

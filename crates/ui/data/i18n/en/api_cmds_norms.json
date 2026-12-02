@@ -4,5 +4,6 @@
  "api.cmd.norms_programme": "Typical room programme of the project's country for a building type",
  "api.cmd.select_similar": "Select every element like this one: same type or category, on this level or in the whole project",
  "api.cmd.create_drawing_set": "Draft a printable drawing set: plans, sections, elevations, schedules and title blocks",
- "api.cmd.deliver_project": "From a brief to files in one step: the project and its drawing set, exported after Apply"
+ "api.cmd.deliver_project": "From a brief to files in one step: the project and its drawing set, exported after Apply",
+ "api.cmd.ask_user": "Ask the person a clarifying question with options and a Skip button"
 }
