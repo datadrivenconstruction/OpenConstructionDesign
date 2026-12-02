@@ -307,3 +307,53 @@ fn bad_grids_are_refused_and_delete_takes_the_tables() {
     assert_eq!(m.gridshell_bars(id).unwrap().len(), 80);
     assert_eq!(m.struct_parts("gridshell", id).unwrap().len(), 120);
 }
+
+/// Centroid and half extent of a mesh.
+fn spread(m: &ddc_geom::mesh::Mesh) -> (ddc_geom::V3, ddc_geom::V3) {
+    let n = m.positions.len() as f64;
+    let c = m.positions.iter().fold(v3(0.0, 0.0, 0.0), |s, q| s + *q) * (1.0 / n);
+    let h = m.positions.iter().fold(v3(0.0, 0.0, 0.0), |s, q| {
+        v3(s.x.max((q.x - c.x).abs()), s.y.max((q.y - c.y).abs()), s.z.max((q.z - c.z).abs()))
+    });
+    (c, h)
+}
+
+#[test]
+fn equal_nodes_share_one_connection_and_keep_the_geometry() {
+    let (mut m, l0, t) = setup();
+    let mut s = spec(l0, t, GridKind::Diagrid, dome(), GridPattern::Diagrid);
+    s.nu = 48;
+    s.nv = 16;
+    let id = m.add_gridshell(&s).unwrap();
+    let (s, g) = stored_grid(&m.db, id, 0.0).unwrap();
+    let (parts, builds) = build_counted(&m.db, id, &s, &g).unwrap();
+    assert!(builds * 4 < g.nodes.len(), "{builds} builds for {} nodes", g.nodes.len());
+    // every node detail equals the connection built directly on the world members
+    let (sh, _) = shape_of(&m.db, t).unwrap().unwrap();
+    let adj = g.adjacency();
+    let nb = g.bars.len();
+    for (i, _) in g.nodes.iter().enumerate().filter(|(i, _)| adj[*i].len() >= 2) {
+        let ms: Vec<Member> = adj[i]
+            .iter()
+            .map(|&k| {
+                let b = &g.bars[k as usize];
+                line_member(&sh, g.nodes[b.a as usize].p, g.nodes[b.b as usize].p, g.bar_up(k as usize))
+            })
+            .collect();
+        let conn = steel::build(ConnKind::SphereNode, &ms, &Params::default()).unwrap();
+        let part = parts.iter().find(|p| p.part == (nb + i) as i64 && p.role == "node").unwrap();
+        let want: Vec<_> = conn
+            .parts
+            .iter()
+            .filter_map(|q| gsolid::mesh(&q.form, &q.frame, gsolid::VIEW_SAG).ok())
+            .collect();
+        assert_eq!(part.meshes.len(), want.len(), "node {i}");
+        for (a, b) in part.meshes.iter().zip(&want) {
+            assert_eq!(a.positions.len(), b.positions.len(), "node {i}");
+            // the ball seam may sit elsewhere: compare size and place, not vertex order
+            let (da, db) = (spread(a), spread(b));
+            assert!((da.0 - db.0).len() < 1e-6 && (da.1 - db.1).len() < 5e-3, "node {i} moved");
+            assert!((mesh_area(a) / mesh_area(b) - 1.0).abs() < 1e-3, "node {i} area");
+        }
+    }
+}

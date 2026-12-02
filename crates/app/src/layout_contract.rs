@@ -72,6 +72,9 @@ pub(crate) struct Probe {
     pub canvas: Vec<egui::Rect>,
     /// Top layer at each control's centre (same order as `controls`); empty when not measured.
     pub ctl_top: Vec<Option<egui::LayerId>>,
+    /// Another layer covers the control's centre (same order as `controls`): it does not show
+    /// there, and the text at that place is the cover's.
+    pub covered: Vec<bool>,
     /// A person's own names drawn with a whole-text tooltip (`ui_kit::user_text_tip`): the
     /// only captions an ellipsis may cut.
     pub user: Vec<String>,
@@ -294,6 +297,11 @@ pub(crate) fn pass_on(
                 .map(|r| r.id.value())
                 .collect()
         });
+        let layers: std::collections::HashMap<u64, (egui::LayerId, egui::Rect)> = ctx.viewport(|v| {
+            let w = &v.prev_pass.widgets;
+            let of = |l: egui::LayerId| w.get_layer(l).map(move |r| (r.id.value(), (l, r.interact_rect)));
+            w.layer_ids().flat_map(of).collect()
+        });
         if let Some(update) = out.platform_output.accesskit_update {
             seen.dangling = dangling_labels(&update.nodes);
             for (node_id, node) in update.nodes {
@@ -340,6 +348,13 @@ pub(crate) fn pass_on(
             l.hidden = fills.iter().any(|(n, r)| *n > i && r.contains(c));
         }
         seen.ctl_top = seen.controls.iter().map(|c| ctx.layer_id_at(c.rect.center())).collect();
+        seen.covered = std::iter::zip(&seen.controls, &seen.ctl_top)
+            .map(|(c, top)| {
+                layers.get(&c.id).is_some_and(|(own, shown)| {
+                    top.is_some_and(|t| t != *own) || !shown.contains(c.rect.center())
+                })
+            })
+            .collect();
     }
     seen
 }
@@ -503,6 +518,9 @@ pub(crate) fn row_faults(p: &Probe, all_text: bool) -> Vec<String> {
         // toggles and sliders of a form row; buttons hold icons over captions (ribbon
         // tiles) and steppers inside fields, so they are measured by their own contract
         let line_ctl = matches!(c.role, Role::CheckBox | Role::RadioButton | Role::Slider);
+        if p.covered.get(i).is_some_and(|c| *c) {
+            continue;
+        }
         if !(field || line_ctl) || r.height() > MAX_ROW_H || c.clipped_out {
             continue;
         }
@@ -567,7 +585,7 @@ pub(crate) fn row_faults(p: &Probe, all_text: bool) -> Vec<String> {
             let field = matches!(f.role, Role::TextInput | Role::MultilineTextInput);
             field && f.rect.expand(1.0).contains(c)
         });
-        let drawn = p.canvas.iter().any(|v| v.contains(c) && l.view.contains_rect(v.shrink(1.0)));
+        let drawn = p.canvas.iter().any(|v| v.intersects(l.rect) && l.view.contains_rect(v.shrink(1.0)));
         // a wide table scrolls sideways: text cut at the side of its viewport scrolls into view
         // (the clip less egui's margin is what lines up with the viewport). egui clips a
         // sideways area only at its sides, the clip keeps its parent's top and bottom (a totals
@@ -3015,6 +3033,7 @@ fn data_window(lang: Lang, which: &str) {
         lines: vec![],
         canvas: vec![],
         ctl_top: vec![],
+        covered: vec![],
         user: vec![],
         scrolls: vec![],
         hscrolls: vec![],
@@ -6972,6 +6991,8 @@ fn app_text_rows(lang: Lang) {
         if !sh.app.run(id) {
             continue;
         }
+        // twice: the quick bar still fades in when the first pass over the surface ends
+        sh.settle();
         let p = sh.settle();
         check(id, &p);
         for _ in 0..2 {
