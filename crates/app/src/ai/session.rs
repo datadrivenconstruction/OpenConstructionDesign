@@ -2968,7 +2968,16 @@ impl UiSession {
             ..AuditEntry::default()
         };
         let ru = crate::ui_is_ru();
-        match super::apply_verify::apply_verified(ed, &p.compiled, None, &shown, &audit, ru) {
+        // an agent's values start unverified, as the chat's do; the agent sends no prompt of a person
+        let src = ddc_model::ValueSrc::ai(
+            src_kind(&p.items),
+            ddc_model::value_src::now_s(),
+            &self.session,
+            &format!("{actor}#{}", d.number),
+            "",
+        );
+        let c = &p.compiled;
+        match super::apply_verify::apply_verified_src(ed, c, None, Some(src), &shown, &audit, ru) {
             Ok(None) => {}
             Ok(Some(e)) => self.events.push_back(UiEvent::Failed(e)),
             Err(e) => {

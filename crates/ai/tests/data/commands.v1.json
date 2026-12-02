@@ -13068,7 +13068,7 @@
             "type": "string"
           },
           "title": {
-            "description": "Short plan item title, shown to the person",
+            "description": "Item title, shown to the person",
             "maxLength": 200,
             "type": "string"
           },
@@ -13078,7 +13078,7 @@
             "type": "string"
           },
           "why": {
-            "description": "Optional one-sentence reason for this change, shown in the history",
+            "description": "One-sentence reason, for the history",
             "maxLength": 300,
             "type": "string"
           }
