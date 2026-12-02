@@ -3,7 +3,7 @@
 Generated from `crates/ai/data/ui_coverage.tsv` by `crates/ai/tests/ui_coverage.rs`;
 edit the table, then run that test with `DDC_BLESS_COVERAGE=1`.
 
-576 commands: 127 with an API tool, 318 UI-only, 131 model edits without an API form yet.
+576 commands: 127 with an API tool, 314 UI-only, 135 model edits without an API form yet.
 
 | Kind | Meaning | Commands |
 |---|---|---|
@@ -12,10 +12,10 @@ edit the table, then run that test with `DDC_BLESS_COVERAGE=1`.
 | nav | UI-only: moves around the project: views, levels, tabs | 36 |
 | dialog | UI-only: opens a window; its edits are their own commands | 84 |
 | select | UI-only: changes the selection, which the API names by reference instead | 14 |
-| file | UI-only: opens, saves or exchanges files on the person's disk | 29 |
+| file | UI-only: opens, saves or exchanges files on the person's disk | 25 |
 | session | UI-only: drives the editor session: tool state, undo, chat, panels | 45 |
 | clipboard | UI-only: the system clipboard, which the API replaces with copy_elements | 3 |
-| gap | edits the model, no API form yet | 131 |
+| gap | edits the model, no API form yet | 135 |
 
 | Command | Kind | API tool or model call | Note |
 |---|---|---|---|
@@ -157,9 +157,9 @@ edit the table, then run that test with `DDC_BLESS_COVERAGE=1`.
 | `data.export_3mf` | file |  | exports 3MF file |
 | `data.export_gltf` | file |  | exports glTF file |
 | `data.export_ifc` | api | `export_ifc` | exports IFC copy |
-| `data.export_ifc2x3` | file |  | exports IFC2X3 file |
-| `data.export_ifc4` | file |  | exports IFC4 file |
-| `data.export_ifc4x3` | file |  | exports IFC4x3 file |
+| `data.export_ifc2x3` | gap |  | exports IFC2X3 file |
+| `data.export_ifc4` | gap |  | exports IFC4 file |
+| `data.export_ifc4x3` | gap |  | exports IFC4x3 file |
 | `data.export_obj` | file |  | exports OBJ file with MTL |
 | `data.export_pdf` | file |  | prints sheets to PDF |
 | `data.export_step` | file |  | exports STEP file |
@@ -222,7 +222,7 @@ edit the table, then run that test with `DDC_BLESS_COVERAGE=1`.
 | `edit.select_all` | select |  | select all visible |
 | `edit.undo` | session |  | undo history |
 | `elem.panel_select_wall` | select |  | selects host wall of curtain panel |
-| `file.deliver` | file |  | delivery package window; writes the files |
+| `file.deliver` | gap |  | delivery package window; writes the files |
 | `file.ifc_replace_original` | file |  | toggle save-over-original target |
 | `file.import` | file |  | pick file, import as new project |
 | `file.import_again` | file |  | rebuild project from changed source |

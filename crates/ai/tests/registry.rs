@@ -84,10 +84,21 @@ fn a_changed_contract_needs_a_higher_version() {
 
 #[test]
 fn the_schema_matches_its_snapshot() {
-    // the contract is the editor's: the generator's own tools (feature `generator`) are not in it
     let mut export = registry::export();
-    if let Some(cmds) = export["commands"].as_array_mut() {
-        cmds.retain(|c| !c["id"].as_str().is_some_and(|id| ddc_ai::toolset::GENERATOR_TOOLS.contains(&id)));
+    let cmds = export["commands"].as_array_mut().unwrap();
+    let (generator, rest): (Vec<J>, Vec<J>) = std::mem::take(cmds)
+        .into_iter()
+        .partition(|c| c["id"].as_str().is_some_and(|id| ddc_ai::toolset::GENERATOR_TOOLS.contains(&id)));
+    *cmds = rest;
+    // the generator's own commands exist only with the feature and keep their own snapshot
+    if cfg!(feature = "generator") {
+        let saved: J = serde_json::from_str(include_str!("data/generator_commands.v1.json")).unwrap();
+        let generator = json!({ "commands": generator });
+        let bad = unbumped(&saved, &generator);
+        assert!(bad.is_empty(), "generator contract changed without a version bump: {bad:#?}");
+        assert_eq!(saved, generator);
+    } else {
+        assert!(generator.is_empty(), "generator commands without the feature");
     }
     let now = serde_json::to_string_pretty(&export).unwrap() + "\n";
     let path = manifest().join(SNAPSHOT);

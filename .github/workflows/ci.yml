@@ -229,6 +229,9 @@ jobs:
       # the generator's own AI tools still pass with the feature on (the menu build)
       - name: ddc-ai with the generator
         run: cargo test --locked -q -p ddc-ai --features generator
+      # ddc-io's plan reader on generated floors
+      - name: plan-from-image bench
+        run: cargo test --locked -q -p ddc-gen --test plan_image_bench
 
   fmt:
     name: fmt (advisory)
