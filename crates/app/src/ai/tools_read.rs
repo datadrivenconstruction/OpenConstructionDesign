@@ -162,6 +162,7 @@ fn get_context(c: &mut Core, _a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
     let sel = c.selection_keys();
     let mut o = out(c);
     o.put("view", &json!(c.view.view));
+    o.put("program", &json!({"name": "OpenConstructionDesign", "version": env!("CARGO_PKG_VERSION")}));
     o.put(
         "level",
         &json!({"id": c.view.level, "name": level_name(c, c.view.level)}),

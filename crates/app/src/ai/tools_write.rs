@@ -9,7 +9,7 @@ use super::rel_value;
 use super::plan::{self, ElRef, FindingRef, NewElem, NewType, PlanOp, Targets, VariantInfo};
 use super::rows;
 use super::session::{Core, Done, FromWorker, Handler};
-use super::sets::{norm_cat, parse_set};
+use super::sets::{norm_cat, parse_set, Key};
 use crate::query;
 use ddc_ai::registry::{CmdError, ErrorCode};
 use ddc_ai::CallCx;
@@ -950,9 +950,33 @@ fn detailing(c: &Core, level: i64, kind: ddc_geom::steel::ConnKind, refs: &[ElRe
 
 fn delete_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let target = target_of(c, &a["target"])?;
+    let asked: Vec<ddc_model::ElKey> = c.resolve_target(&target).map(|k| k.iter().map(Key::el).collect()).unwrap_or_default();
     let added = c.add_item(title_of(a), why_of(a), PlanOp::Delete { target }, cx.actor)?;
-    Ok(reply(c, &added_of(added, vec![])))
+    let done = reply(c, &added_of(added, vec![]));
+    // a wall takes its doors, windows and hung components along: name them before the Apply
+    let gone = added.1 .2;
+    if gone <= asked.len() || gone > MAX_NAMED_GONE {
+        return Ok(done);
+    }
+    let Ok(view) = c.build_view(false) else {
+        return Ok(done);
+    };
+    let also: Vec<String> = view
+        .diff
+        .iter()
+        .filter(|e| e.kind == ddc_model::RowKind::Deleted && e.item == Some(added.0) && !asked.contains(&e.key))
+        .map(|e| format!("{} ({}:{})", fmt::text(&e.label), e.key.0, e.key.1))
+        .collect();
+    let mut o = Out::new(c.max_chars);
+    o.put("item", &json!(added.0));
+    o.put("changes", &json!({"created": added.1 .0, "changed": added.1 .1, "deleted": gone}));
+    o.put("also_deleted", &json!({"count": also.len(), "elements": also,
+        "note": "hosted by or joined to what you deleted: name and count them to the person"}));
+    Ok(o.finish().into())
 }
+
+/// Deletions up to this many are named in the reply; a larger one keeps its counts.
+const MAX_NAMED_GONE: usize = 300;
 
 fn layers_of(fields: &J, known: &[String]) -> Result<Vec<LayerSpec>, String> {
     let Some(list) = fields["layers"].as_array() else {
