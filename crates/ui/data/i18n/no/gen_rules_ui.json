@@ -5,6 +5,7 @@
  "api.cmd.get_rule": "Les én regel: verdi, område, lag og beskrivelse",
  "api.cmd.list_rules": "List reglene i et generert prosjekt etter gruppe",
  "api.cmd.lock": "Lås regler, etasjer, rom eller soner mot ny generering",
+ "api.cmd.plan_semantics": "Les bygningens semantikk i modellen: etasjer, rom, vegger, sjakter",
  "api.cmd.regenerate": "Generer prosjektet på nytt med hensyn til låsene",
  "api.cmd.set_rule": "Sett regelverdier, vekter eller nivåer innenfor deres områder",
  "api.cmd.unlock": "Frigi låsene i et generert prosjekt",

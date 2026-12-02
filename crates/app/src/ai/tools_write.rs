@@ -443,6 +443,7 @@ fn new_elem(c: &Core, cat: &str, o: &J) -> Result<NewElem, String> {
             number: text_field(o, "number"),
             point: p2(&o["point"], "point")?,
             height: pos(o, "height", STOREY)?,
+            kind: super::gen_import::kind_arg(o, "kind")?,
         },
         "column" => NewElem::Column {
             level,

@@ -284,7 +284,7 @@ fn plan_station(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
         });
     }
     for (i, r) in s.rooms.iter().enumerate() {
-        items.push(NewElem::Room { level: id(r.level), name: pick(r.name), number: format!("S{}", i + 1), point: at(r.point), height: r.height });
+        items.push(NewElem::Room { level: id(r.level), name: pick(r.name), number: format!("S{}", i + 1), point: at(r.point), height: r.height, kind: String::new() });
     }
 
     for (lvl, ctype, p, rotation) in comps {

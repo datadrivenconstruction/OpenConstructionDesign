@@ -124,6 +124,7 @@ pub fn layout_items(l: &GLayout, level: i64, slot0: u32, b: &Bound) -> Vec<NewEl
             number,
             point: r.point,
             height,
+            kind: String::new(),
         });
     }
     let mut taken = b.taken_grids.clone();

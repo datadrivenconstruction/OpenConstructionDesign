@@ -5,6 +5,7 @@
  "api.cmd.get_rule": "Pročitaj jedno pravilo: vrijednost, raspon, sloj i opis",
  "api.cmd.list_rules": "Popis pravila generiranog projekta po grupama",
  "api.cmd.lock": "Zaključaj pravila, etaže, prostorije ili zone od ponovnog generiranja",
+ "api.cmd.plan_semantics": "Pročitaj semantiku zgrade u modelu: etaže, prostori, zidovi, okna",
  "api.cmd.regenerate": "Ponovno generiraj projekt uz poštivanje zaključavanja",
  "api.cmd.set_rule": "Postavi vrijednosti, težine ili razine pravila unutar njihovih raspona",
  "api.cmd.unlock": "Otpusti zaključavanja generiranog projekta",

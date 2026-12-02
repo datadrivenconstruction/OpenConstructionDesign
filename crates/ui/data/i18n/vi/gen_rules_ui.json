@@ -5,6 +5,7 @@
  "api.cmd.get_rule": "Đọc một quy tắc: giá trị, khoảng, lớp và mô tả",
  "api.cmd.list_rules": "Liệt kê các quy tắc của dự án đã tạo theo nhóm",
  "api.cmd.lock": "Khóa quy tắc, tầng, phòng hoặc khu vực trước khi tạo lại",
+ "api.cmd.plan_semantics": "Đọc ngữ nghĩa công trình trong mô hình: tầng, không gian, tường, hộp kỹ thuật",
  "api.cmd.regenerate": "Tạo lại dự án theo các phần đã khóa",
  "api.cmd.set_rule": "Đặt giá trị, trọng số hoặc mức của quy tắc trong khoảng cho phép",
  "api.cmd.unlock": "Mở khóa của dự án đã tạo",
