@@ -210,6 +210,7 @@ mod structure;
 mod topo;
 mod type_catalog;
 mod types;
+pub mod elem_api;
 mod underlay_store;
 mod view_gfx;
 mod views;
@@ -546,6 +547,7 @@ pub use topo::{
     TopoPiece, TopoRegion, TopoSpec,
 };
 pub use type_catalog::TypeEntry;
+pub use elem_api::{Origin as ParamOrigin, ParamRow, Scope as TypeScope, TYPE_ROW};
 pub use types::{copy_type_data, MepResize, TypeInfo, TypeKind, TypeRef, TypeTable};
 pub use view_gfx::{
     prim_ref, rule_number, rule_quantity, CatGfx, DetailLevel, ElemPaint, FilterRule, FilterUse,
@@ -652,6 +654,13 @@ pub enum Error {
     Stage(stage_err::StageErr),
     #[error("model file is damaged: {0}")]
     Corrupt(String),
+    /// The element kind cannot do this operation; the text names the operation, kind and why.
+    #[error("unsupported: {0}")]
+    Unsupported(String),
+    /// A type value change reaches other elements: the caller asks "all or only this one as a
+    /// new type" (`elem_api::Scope`).
+    #[error("type '{name}' is used by {users} elements: change all of them or only this one as a new type")]
+    SharedType { name: String, users: usize },
     /// The work was stopped by its cancel token (`ddc_geom::cancel`); nothing was written.
     #[error("cancelled")]
     Cancelled,
