@@ -2028,6 +2028,18 @@ mod tests {
         let _ = std::fs::remove_dir_all(&root);
     }
 
+    /// Off Windows: a file in the shared temp folder or a system file is refused.
+    #[cfg(not(windows))]
+    #[test]
+    fn agent_path_outside_project_and_home_is_refused() {
+        let f = std::env::temp_dir().join(format!("ddc-refuse-{}.ddc", std::process::id()));
+        std::fs::write(&f, b"x").unwrap();
+        let tmp_refused = local_file_arg(&f.to_string_lossy(), None).is_err();
+        let _ = std::fs::remove_file(&f);
+        assert!(tmp_refused);
+        assert!(local_file_arg("/etc/passwd", None).is_err());
+    }
+
     #[test]
     fn the_call_level_fills_only_solids_without_one() {
         let lvl = json!({"by": "id", "cat": "level", "id": 3});

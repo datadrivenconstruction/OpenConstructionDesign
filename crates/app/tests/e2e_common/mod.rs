@@ -177,6 +177,20 @@ pub fn temp_file(name: &str) -> PathBuf {
     p
 }
 
+/// Like [`temp_file`], but under the user's home: agent file tools accept only the project
+/// folder or home off Windows, as for a real user's file.
+pub fn home_file(name: &str) -> PathBuf {
+    let home = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE")).map(PathBuf::from);
+    let Some(home) = home.filter(|h| h.is_dir()) else { return temp_file(name) };
+    let dir = home.join(".ddc_e2e");
+    std::fs::create_dir_all(&dir).unwrap();
+    static N: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let n = N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let p = dir.join(format!("{}_{n}_{name}", std::process::id()));
+    let _ = std::fs::remove_file(&p);
+    p
+}
+
 pub fn exists(p: &Path) -> bool {
     p.is_file() && std::fs::metadata(p).map(|m| m.len() > 0).unwrap_or(false)
 }
