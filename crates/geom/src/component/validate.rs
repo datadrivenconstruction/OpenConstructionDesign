@@ -588,7 +588,7 @@ fn standard(run: &mut Run, f: &Family, built: &[(String, Built, bool)]) {
             sev,
             head.clone(),
             format!("missing: {}", miss.join(", ")),
-            "Add the header lines and the type data: Description, Manufacturer, CostUnit and a Classification.<system> code.",
+            "Header lines: `ddcf 2` first, then `version 1.0.0`, `uid <8-64 hex digits>`, `kind generic|product`. Type data: text parameters `param Description text type \"...\"`, `Manufacturer`, `CostUnit`, and `Classification.<system>` (e.g. `Classification.Uniclass`) with a non-empty value.",
         ));
     }
     if !nested_any(f, &|g| g.symbols.iter().any(|s| s.vis & PLAN != 0 && s.vis & COARSE != 0)) {

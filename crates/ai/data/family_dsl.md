@@ -65,3 +65,30 @@ end
 
 Parameter formulas cannot reference free planes and lines (the sketch solves them
 after the parameters); solids, nests and the insertion point can.
+
+## Connectors: kinds, systems, units
+
+`connector <name> <kind> [system] at(x,y,z) dir(dx,dy,dz) size(d)`; `dir` points outward, `size` is the
+nominal size (DN for pipes, width for ducts and trays, diameter for conduits). The kind is one of
+`pipe`, `duct`, `cable_tray`, `conduit`. The system is one of `supply_air`, `return_air`, `exhaust_air`,
+`cold_water`, `hot_water`, `sanitary`, `heating`, `chilled_water`, `sprinkler`, `power`, `medical_gas`.
+`water` is not a system: use `cold_water` or `hot_water`.
+
+```text
+connector Inlet pipe cold_water at(0, 0, 0) dir(0, -1, 0) size(20mm)          # supply pipe
+connector Waste pipe sanitary at(0, 100mm, 0) dir(0, 0, -1) size(100mm)       # drain
+connector Flow pipe heating at(0, 0, 300mm) dir(1, 0, 0) size(DN)             # heating, chilled_water, hot_water, sprinkler, medical_gas alike
+connector Supply duct supply_air at(0, 0, 2m) dir(0, 0, 1) size(300mm)        # also return_air, exhaust_air
+connector Tray cable_tray power at(0, 0, 2.5m) dir(1, 0, 0) size(200mm)       # cable tray, width
+connector Feed conduit power at(0, 0, 300mm) dir(-1, 0, 0) size(20mm)         # conduit, diameter
+```
+
+## Mass
+
+There is no Mass parameter kind: declare mass as `param Mass number type 85` and read it as a Number in
+kilograms. Do not give it a length unit.
+
+## Finding families
+
+`family_find{query, category?, system?, dn?, limit?}` lists types of the families loaded in the project with
+their connectors (kind, system, DN in mm, direction); `pump DN80` finds a pump type with an 80 mm connector.

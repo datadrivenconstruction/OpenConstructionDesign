@@ -1941,6 +1941,16 @@ fn family_text_only() -> Schema {
     )])
 }
 
+fn family_find() -> Schema {
+    obj(vec![
+        ("query", opt(desc("Words, e.g. pump DN80 or WC sanitary", str_max(MAX_FAMILY_NAME)))),
+        ("category", opt(desc("Family category, e.g. plumbing, equipment", str_max(MAX_FAMILY_NAME)))),
+        ("system", opt(desc("Connector system, e.g. cold_water, sanitary, heating", str_max(MAX_FAMILY_NAME)))),
+        ("dn", opt(desc("Connector nominal size in mm", int_range(1, 5000)))),
+        ("limit", opt(int_range(1, 100))),
+    ])
+}
+
 fn family_name_only() -> Schema {
     obj(vec![("name", desc("A project family name", str_max(MAX_FAMILY_NAME)))])
 }
@@ -2105,6 +2115,7 @@ static CATALOG: &[ToolSpec] = &[
     propose("power_devices", "Plan: feed devices (sockets, lights, switches) from a panel: conduits routed, devices grouped into circuits within the breaker, voltage drop checked. Replies with the circuits.", power_devices),
     read("panel_schedule", "Circuits of a panel: devices, load, current, breaker, cable, length, voltage drop and findings, with totals and a table in the person's language.", panel_schedule).at_version(2),
     read("family_read", "Definition text of a project family, to edit it as a draft.", family_name_only),
+    read("family_find", "Find types of the project's loaded families with their connectors (kind, system, DN, direction). query words match family, type, category, IFC class and connector system or kind; a word like DN80 filters by connector size. Source is always the project.", family_find),
     read("family_reference", "The family definition text reference: statements, units, the findings codes. Read it once before the first family_draft.", no_args),
     read("family_validate", "Check a family definition text without keeping it: returns the report with stable codes and line numbers.", family_text_only),
     draft("family_draft", "Offer a family definition as a draft in the family editor. The text is checked first; an invalid text is refused with the report. Nothing reaches the project until the person loads the draft.", family_draft),
@@ -2512,6 +2523,7 @@ mod tests {
             "requirements_report",
             "family_read",
             "family_validate",
+            "family_find",
             "family_reference",
         ];
         let writes = [

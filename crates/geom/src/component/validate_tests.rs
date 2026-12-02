@@ -369,3 +369,22 @@ fn validate_small_body_coarse() {
     let mid = mid.replace("mat(Wood)", "mat(Wood) show(medium, fine)");
     assert!(!validate(&format!("{}{mid}", complete()), &lim()).has("small_body_coarse"));
 }
+
+#[test]
+fn missing_meta_hint_names_keys_and_format() {
+    let r = validate(DESK, &lim());
+    let h = &r.find("missing_meta").expect("missing_meta").hint;
+    assert!(h.contains("ddcf 2") && h.contains("uid") && h.contains("Classification.<system>"), "{h}");
+}
+
+#[test]
+fn connector_parse_error_lists_systems_and_kinds() {
+    let t = "family X
+category plumbing
+connector P pipe water at(0,0,0) dir(1,0,0) size(20mm)
+";
+    let r = validate(t, &lim());
+    assert!(!r.ok, "{r:?}");
+    let e = crate::component::ddcf::check(t).unwrap_err().msg;
+    assert!(e.contains("cold_water") && e.contains("cable_tray") && e.contains("medical_gas"), "{e}");
+}
