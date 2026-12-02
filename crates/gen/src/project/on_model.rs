@@ -6,11 +6,11 @@
 
 use super::fit_rules::rules_for;
 use super::furnish::{furnish, RoomIn};
-use super::{assembly, rules, svc, GProject, ProjectSpec};
+use super::{assembly, rules, svc, GProject, ProjectSpec, RoomKind};
 use std::collections::HashSet;
 
 /// The systems a model's semantics take, in the order they run.
-pub const SYSTEMS: [&str; 4] = ["furnish", "water", "electrical", "sprinkler"];
+pub const SYSTEMS: [&str; 6] = ["furnish", "water", "electrical", "sprinkler", "heating", "hvac"];
 
 /// Runs the named systems on `p` in [`SYSTEMS`] order; an unknown name is refused before any
 /// runs. Fixtures are appended after those `p` already has.
@@ -38,6 +38,13 @@ pub fn add_services(spec: &ProjectSpec, p: &mut GProject, systems: &[String]) ->
             if on("electrical") {
                 super::elec::wire(spec, p);
             }
+            if on("heating") {
+                p.services.heat_name = super::names::tr(spec.lang, "", "Heating");
+                super::heating::heat(spec, p)?;
+            }
+            if on("hvac") {
+                hvac(spec, p).map_err(|e| e.to_string())?;
+            }
             if on("sprinkler") {
                 if p.storeys[0].layout.slab.len() < 3 {
                     return Err("the ground storey has no floor slab: sprinkler risers stand on its plate".to_string());
@@ -48,6 +55,21 @@ pub fn add_services(spec: &ProjectSpec, p: &mut GProject, systems: &[String]) ->
             Ok(())
         })
     })
+}
+
+/// Ventilation: the corridor design where every storey has a corridor to hang the mains on, else
+/// units and terminals in the rooms with ducts routed through the ceiling void.
+fn hvac(spec: &ProjectSpec, p: &mut GProject) -> Result<(), crate::GenError> {
+    let corridor = |s: &super::PStorey| s.rooms.iter().any(|r| r.kind == RoomKind::Corridor);
+    if p.storeys.iter().all(corridor) {
+        let mut q = p.clone();
+        let ok = super::hvac::ventilate(spec, &mut q).is_ok() && !q.hvac.ducts.is_empty();
+        if ok {
+            *p = q;
+            return Ok(());
+        }
+    }
+    super::hvac::ventilate_free(spec, p)
 }
 
 /// Fits out every room of every storey in its usable rectangle, by the spec's fit-out rules.
@@ -95,6 +117,6 @@ mod tests {
         let has = |sys: SvcSys| p.services.links.iter().any(|l| l.sys == sys);
         assert!(has(SvcSys::Cold) && has(SvcSys::Sanitary), "water on the model");
         assert!(has(SvcSys::Power), "power on the model");
-        assert!(super::add_services(&spec, &mut p, &["hvac".into()]).is_err());
+        assert!(super::add_services(&spec, &mut p, &["teleport".into()]).is_err());
     }
 }

@@ -1918,7 +1918,7 @@ fn add_services() -> Schema {
     obj(vec![
         ("title", title()),
         ("why", why()),
-        ("systems", desc("Systems to add: sprinkler (heads by coverage, branches, mains, risers), furnish (furniture and fittings by room kind), water (cold, hot and drain to the wet fixtures), electrical (boards, lighting and sockets)", arr_max(enum_(&["sprinkler", "furnish", "water", "electrical"]), 4))),
+        ("systems", desc("Systems to add: sprinkler (heads by coverage, branches, mains, risers), furnish (furniture and fittings by room kind), water (cold, hot and drain to the wet fixtures), electrical (boards, lighting and sockets), heating (radiators by room heat load with supply and return pipes), hvac (units, diffusers and ducts; storeys without a corridor are routed through the ceiling void with wall sleeves)", arr_max(enum_(&["sprinkler", "furnish", "water", "electrical", "heating", "hvac"]), 6))),
         ("rules", opt(desc("{rule id: value} over the built-in generation rules, e.g. fire.head_spacing", map()))),
     ])
 }

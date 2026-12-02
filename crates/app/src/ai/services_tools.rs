@@ -23,7 +23,7 @@ const HEAD: &str = "Sprinkler Head";
 fn add_services(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let input = json!({"systems": a["systems"], "rules": a["rules"]});
     // what the item will place, read now so a model the stages cannot take is refused here
-    let (p, _, had) = services::staged(&c.ed.model, &input, &own(c)?)?;
+    let (p, _, had, _) = services::staged(&c.ed.model, &input, &own(c)?)?;
     let mut by_family: BTreeMap<&str, usize> = BTreeMap::new();
     for (s, h) in p.storeys.iter().chain(&p.basements).zip(&had) {
         for f in &s.layout.fixtures[*h..] {

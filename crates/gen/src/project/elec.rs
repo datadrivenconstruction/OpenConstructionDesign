@@ -1814,7 +1814,7 @@ fn wall_fixture(l: &crate::GLayout, sd: &svc::Side, s: f64, family: &'static str
     let at = sd.at(s, 0.0);
     let line_at = if sd.horiz { at.0 } else { at.1 };
     let band = rule("services.elec.wall_band");
-    let wall = svc::wall_at(l, sd.horiz, sd.line, line_at - band, line_at + band);
+    let wall = if sd.axis { svc::wall_at(l, sd.horiz, sd.line, line_at - band, line_at + band) } else { sd.wall };
     GFixture { scale: 1.0, min_clear: 0.0, family, ty, at, rotation: sd.wall_rot(), wall, z }
 }
 

@@ -79,6 +79,8 @@ pub struct Imported {
     pub project: GProject,
     /// Model level of each storey, then of each basement.
     pub levels: Vec<i64>,
+    /// Model wall ids of each of those levels, in the order of the layout's walls.
+    pub walls: Vec<Vec<i64>>,
     /// The roof level, when the model has one.
     pub roof_level: Option<i64>,
     /// Typology from the `Typology` property of the project, else `house`.
@@ -392,6 +394,7 @@ pub fn import_except(m: &Model, skip: &BTreeSet<i64>) -> Result<Imported, String
     units.dedup();
 
     let mut out = Imported {
+        walls: vec![],
         project: GProject {
             storeys: vec![],
             roof: PRoof {
@@ -721,6 +724,7 @@ pub fn import_except(m: &Model, skip: &BTreeSet<i64>) -> Result<Imported, String
         out.levels.push(level);
         out.project.basements.push(s);
     }
+    out.walls = out.levels.iter().map(|lv| walls_of.get(lv).map(|w| w.iter().map(|x| x.id).collect()).unwrap_or_default()).collect();
     if bbox.0 <= bbox.2 {
         out.project.footprint = (bbox.2 - bbox.0, bbox.3 - bbox.1);
     }

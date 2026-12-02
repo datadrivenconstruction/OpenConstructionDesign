@@ -40,9 +40,12 @@ pub fn systems_of(input: &J) -> Result<Vec<String>, String> {
     Ok(out)
 }
 
+/// The project, the model levels, the fixture counts and the wall ids of [`staged`].
+pub type Staged = (GProject, Vec<i64>, Vec<usize>, Vec<Vec<i64>>);
+
 /// The model read back with the stages run on it: the project, each storey's model level
 /// (storeys, then basements) and how many fixtures each storey had before the stages.
-pub fn staged(m: &Model, input: &J, skip: &BTreeSet<i64>) -> Result<(GProject, Vec<i64>, Vec<usize>), String> {
+pub fn staged(m: &Model, input: &J, skip: &BTreeSet<i64>) -> Result<Staged, String> {
     let systems = systems_of(input)?;
     let mut i = gen_import::import_except(m, skip)?;
     let p = &mut i.project;
@@ -67,7 +70,7 @@ pub fn staged(m: &Model, input: &J, skip: &BTreeSet<i64>) -> Result<(GProject, V
     p.roof.elevation -= e0;
     let had: Vec<usize> = p.storeys.iter().chain(&p.basements).map(|s| s.layout.fixtures.len()).collect();
     on_model::add_services(&spec, p, &systems)?;
-    Ok((i.project, i.levels, had))
+    Ok((i.project, i.levels, had, i.walls))
 }
 
 /// Components the stored services placed.
@@ -80,7 +83,7 @@ pub fn placed(m: &Model) -> Result<BTreeSet<i64>, PlanError> {
 pub fn compile(cx: &mut CompileCx<'_>, op: &ServicesOp, out: &mut Vec<ModelStep>) -> Result<(), PlanError> {
     let prev = load(&cx.ed.model, &op.pid)?;
     let own: BTreeSet<i64> = prev.recs.values().filter(|r| r.table == "comp").map(|r| r.id).collect();
-    let (p, levels, had) = staged(&cx.ed.model, &op.input, &own).map_err(PlanError)?;
+    let (p, levels, had, walls) = staged(&cx.ed.model, &op.input, &own).map_err(PlanError)?;
     let mut sy = Sync {
         slot0: op.slot0,
         prev,
@@ -140,6 +143,7 @@ pub fn compile(cx: &mut CompileCx<'_>, op: &ServicesOp, out: &mut Vec<ModelStep>
         sync_group(cx, out, &mut sy, g)?;
     }
     sync_services(cx, out, &mut sy, &p, &levels)?;
+    sync_added(cx, out, &mut sy, &p, &levels, &walls)?;
     for rel in sy.fresh.clone() {
         if let Some(r) = sy.recs.get_mut(&rel) {
             r.row = row_hash(&cx.ed.model, &r.table, r.id)?.unwrap_or(0);

@@ -44,6 +44,8 @@ mod gates;
 pub mod feature_words;
 pub mod kinds;
 pub mod landscape;
+mod free_route;
+mod heating;
 mod hvac;
 mod keys;
 pub mod locks;
@@ -971,6 +973,8 @@ pub enum SvcSys {
     Cold,
     Hot,
     Sanitary,
+    /// Radiator circuits (supply and return) of the heating added to a model.
+    Heat,
     /// The sprinkler system; not one of the four building services of [`SvcSys::ALL`].
     Fire,
 }
@@ -985,6 +989,7 @@ impl SvcSys {
             SvcSys::Cold => K::ColdWater,
             SvcSys::Hot => K::HotWater,
             SvcSys::Sanitary => K::Sanitary,
+            SvcSys::Heat => K::Heating,
             SvcSys::Fire => K::Sprinkler,
         }
     }
@@ -1131,10 +1136,28 @@ pub struct GTrace {
     pub points: Vec<(f64, f64, f64)>,
 }
 
+/// A void cut in a wall where a run crosses it: `along` the wall from its start, `sill` above the
+/// storey level.
+#[derive(Clone, Debug, PartialEq)]
+pub struct GSleeve {
+    pub storey: usize,
+    pub wall: usize,
+    pub along: f64,
+    pub width: f64,
+    pub sill: f64,
+    pub height: f64,
+}
+
 /// Electrical and water services: runs by system, connector links and circuits.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Default, PartialEq)]
 pub struct GServices {
     pub elec: Vec<GRun>,
+    /// Heating pipes added to a model, supply and return.
+    pub heat: Vec<GRun>,
+    /// Name of the heating system added to a model.
+    pub heat_name: String,
+    /// Voids the added runs need in walls they cross.
+    pub sleeves: Vec<GSleeve>,
     pub water: Vec<GRun>,
     pub links: Vec<GSvcLink>,
     pub circuits: Vec<GCircuit>,
@@ -1149,6 +1172,28 @@ pub struct GServices {
     pub names: Vec<String>,
     /// Use class the supply pipes are sized for at peak flow; empty sizes them for the sum.
     pub water_use: String,
+}
+
+/// Prints the fields that came first, then the added ones only when they hold something, so
+/// project hashes pinned before heating and sleeves existed stay put.
+impl std::fmt::Debug for GServices {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut d = f.debug_struct("GServices");
+        d.field("elec", &self.elec)
+            .field("water", &self.water)
+            .field("links", &self.links)
+            .field("circuits", &self.circuits)
+            .field("boards", &self.boards)
+            .field("wires", &self.wires)
+            .field("traces", &self.traces)
+            .field("issues", &self.issues)
+            .field("names", &self.names)
+            .field("water_use", &self.water_use);
+        if !self.heat.is_empty() || !self.sleeves.is_empty() || !self.heat_name.is_empty() {
+            d.field("heat", &self.heat).field("heat_name", &self.heat_name).field("sleeves", &self.sleeves);
+        }
+        d.finish()
+    }
 }
 
 /// The two air systems of a project.
@@ -1336,7 +1381,10 @@ pub mod slots {
     pub const TIMBER_PANELS_MAX: u32 = 4096;
     /// Storeys, the roof block, the fixture blocks, the plant, the ducts, the services, the
     /// mechanical design, the data centre, the shell, the columns past a storey's block, the guard rails, then the timber frame.
-    pub const TOTAL: u32 = TIMBER_PANELS + TIMBER_PANELS_MAX;
+    /// Heating pipes of the services added to a model, after the timber frame.
+    pub const HEAT: u32 = TIMBER_PANELS + TIMBER_PANELS_MAX;
+    pub const HEAT_MAX: u32 = 4096;
+    pub const TOTAL: u32 = HEAT + HEAT_MAX;
 
     /// Slot of column `i` of storey block `k`.
     pub fn column(k: u32, i: u32) -> u32 {

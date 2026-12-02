@@ -19,6 +19,7 @@ use ddc_geom::mep::duct_sizing::{
 use std::f64::consts::PI;
 
 mod flat;
+mod free;
 
 /// The design numbers the layout reads on its hot paths, read once per design from the rules.
 #[derive(Clone, Copy, Debug)]
@@ -1723,6 +1724,12 @@ fn best_design(
         }
     }
     Ok(best)
+}
+
+/// The ventilation of a model whose storeys have no corridor to hang mains on: units and
+/// terminals placed in the rooms, ducts routed through the ceiling void.
+pub(crate) fn ventilate_free(spec: &ProjectSpec, p: &mut GProject) -> Result<(), GenError> {
+    free::ventilate(spec, p)
 }
 
 /// Adds the ventilation to a built project: terminals to the storeys' fixtures, the shaft to

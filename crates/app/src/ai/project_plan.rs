@@ -1780,6 +1780,8 @@ fn sync_ducts(
     levels: &[i64],
     roof_level: i64,
     mech: Option<&project::mech::model::Content>,
+    sleeves: Vec<(i64, ddc_model::OpeningSpec)>,
+    added: bool,
 ) -> Result<(), PlanError> {
     use ddc_gen::project::AirSys;
     use ddc_model::{MepBuild, MepDomain, MepSection, MepShape, RunSpec, SysRef, SystemKind};
@@ -1857,9 +1859,12 @@ fn sync_ducts(
         spec.bend = *bend;
         runs.push((SysRef::New(*sys), spec));
     }
+    let unused = added && h.ducts.is_empty() && h.links.is_empty();
     let build = MepBuild {
+        sleeves,
         systems: std::iter::once(&h.names)
-            .chain(&h.nets)
+            .take(usize::from(!unused))
+            .chain(h.nets.iter().take(usize::from(!unused) * h.nets.len()))
             .enumerate()
             // with a dedicated unit the general extract is the return air, the dedicated one is exhausted
             .flat_map(|(i, n)| {
@@ -2018,6 +2023,56 @@ fn sync_services(
     sync_mep(cx, out, sy, [slots::STANDPIPE, slots::CIRCUITS], build)
 }
 
+/// The services a model is given that the project plan has no stage for: heating pipes and the
+/// ducts of the ventilation of a storey without a corridor, with the wall voids their runs
+/// cross. The voids go with the first network written.
+fn sync_added(
+    cx: &mut CompileCx<'_>,
+    out: &mut Vec<ModelStep>,
+    sy: &mut Sync,
+    p: &GProject,
+    levels: &[i64],
+    walls: &[Vec<i64>],
+) -> Result<(), PlanError> {
+    use ddc_gen::project::SvcSys;
+    use ddc_model::{MepBuild, OpeningSpec, RunSpec, SysRef};
+    let sv = &p.services;
+    let base = elevation_of(cx, levels[0])?;
+    let slot0 = sy.slot0;
+    let mut voids: Vec<(i64, OpeningSpec)> = vec![];
+    for s in &sv.sleeves {
+        let Some(&id) = walls.get(s.storey).and_then(|w| w.get(s.wall)) else { continue };
+        let spec = OpeningSpec { along: s.along, width: s.width, sill: s.sill, height: s.height, kind: "void".into() };
+        voids.push((id, spec));
+    }
+    let ducts = !p.hvac.ducts.is_empty() || !p.hvac.links.is_empty();
+    let mut build = MepBuild::default();
+    if !sv.heat.is_empty() {
+        build.systems.push((sv.heat_name.clone(), SvcSys::Heat.kind()));
+        for r in &sv.heat {
+            let level = *levels.get(r.storey).ok_or_else(|| PlanError(format!("a heating run names storey {}", r.storey)))?;
+            let pts: Vec<(f64, f64, f64)> = r.points.iter().map(|q| (q.0, q.1, base + q.2)).collect();
+            let mut spec = match r.pipe {
+                Some((material, dn)) => RunSpec::pipe(0, level, material, dn, pts)?,
+                None => RunSpec::new(0, level, r.section.clone(), pts),
+            };
+            spec.bend = r.bend;
+            spec.caps = r.caps;
+            build.runs.push((SysRef::New(0), spec));
+        }
+        for l in sv.links.iter().filter(|l| l.sys == SvcSys::Heat) {
+            let rel = slots::fixture_base(slots::storey_block(l.storey, p.basements.len())) + l.fixture as u32;
+            let c = cx.slots.get(&(slot0 + rel)).copied().ok_or_else(|| PlanError(format!("radiator {} of storey {} was not placed", l.fixture, l.storey)))?;
+            build.links.push((c, l.connector.to_string(), SysRef::New(0)));
+        }
+        if !ducts {
+            build.sleeves = std::mem::take(&mut voids);
+        }
+    }
+    sync_mep(cx, out, sy, [slots::HEAT, slots::CIRCUITS], build)?;
+    sync_ducts(cx, out, sy, p, levels, levels[0], None, voids, true)
+}
+
 /// The water circuits of the mechanical design: four systems, the pipes cut at the pumps, and
 /// every unit port a pipe reaches joined. Without the design its stored pipes go.
 #[allow(clippy::too_many_arguments)]
@@ -2073,6 +2128,7 @@ fn sync_mep(
         slots::SPRINKLER => slots::SPRINKLER_RUNS,
         slots::STANDPIPE => slots::STANDPIPE_MAX,
         slots::MECH_PIPES => slots::MECH_PIPES_MAX,
+        slots::HEAT => slots::HEAT_MAX,
         _ => slots::ELEC_MAX,
     };
     // only the electrical build owns circuit slots
@@ -2476,7 +2532,7 @@ pub fn compile(
         lower_units(split, &mut wants);
         sync_group(cx, out, &mut sy, wants)?;
     }
-    sync_ducts(cx, out, &mut sy, p, &levels, roof_level, mech.as_ref())?;
+    sync_ducts(cx, out, &mut sy, p, &levels, roof_level, mech.as_ref(), vec![], false)?;
     sync_services(cx, out, &mut sy, p, &levels)?;
     sync_mech_pipes(cx, out, &mut sy, p, spec.ru, &levels, roof_level, mech.as_ref())?;
     dc_plan::sync(cx, out, &mut sy, spec, &dc, &levels)?;
