@@ -102,6 +102,8 @@
  "mep.issue.rule_insulation": "Tubagem {run}: isolamento {value} mm, exigido pelo menos {limit} mm ({cite}).",
  "mep.issue.rule_slope": "Tubagem {run}: declive {value} %, exigido pelo menos {limit} % ({cite}).",
  "mep.issue.rule_speed": "Tubagem {run}: velocidade {value} m/s, admitido no máximo {limit} m/s ({cite}).",
+ "mep.issue.rule_wall": "Tubagem {run}: eixo do tubo à parede {value} mm, exigido pelo menos {limit} mm ({cite}).",
+ "mep.issue.run_close": "Tubagem {run}: apenas {gap} mm livres até à tubagem {other} ao lado; afaste-as.",
  "mep.issue.slope_low": "A tubagem {run} tem um declive de {pct} %; o valor de referência é de pelo menos {min} %.",
  "mep.issue.slope_reverse": "A tubagem {run} tem o declive no sentido errado; a saída considerada é a extremidade aberta mais baixa da secção maior."
 }

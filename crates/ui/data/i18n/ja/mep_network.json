@@ -102,6 +102,8 @@
  "mep.issue.rule_insulation": "配管 {run}: 保温材 {value} mm, 必要な最小値 {limit} mm ({cite}).",
  "mep.issue.rule_slope": "配管 {run}: 勾配 {value} %, 必要な最小値 {limit} % ({cite}).",
  "mep.issue.rule_speed": "配管 {run}: 流速 {value} m/s, 許容される最大値 {limit} m/s ({cite}).",
+ "mep.issue.rule_wall": "配管 {run}: 管軸から壁まで {value} mm, 必要な最小値 {limit} mm ({cite}).",
+ "mep.issue.run_close": "配管 {run}: 隣の配管 {other} との空きが {gap} mm しかありません。離してください.",
  "mep.issue.slope_low": "配管 {run} の勾配は {pct} % で、目安値は {min} % 以上です。",
  "mep.issue.slope_reverse": "配管 {run} の勾配の向きが逆です。最も大きい断面の最も低い開いた端部を排出口として扱っています。"
 }

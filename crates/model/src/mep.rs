@@ -1662,6 +1662,7 @@ pub use manual::{
 };
 
 mod autoroute;
+mod std_check;
 mod std_rules;
 pub(crate) use std_rules::write_country;
 pub use std_rules::{

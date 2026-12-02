@@ -102,6 +102,8 @@
  "mep.issue.rule_insulation": "Ділянка {run}: ізоляція {value} mm, потрібно не менше {limit} mm ({cite}).",
  "mep.issue.rule_slope": "Ділянка {run}: ухил {value} %, потрібно не менше {limit} % ({cite}).",
  "mep.issue.rule_speed": "Ділянка {run}: швидкість {value} m/s, дозволено не більше {limit} m/s ({cite}).",
+ "mep.issue.rule_wall": "Ділянка {run}: від осі труби до стіни {value} mm, потрібно не менше {limit} mm ({cite}).",
+ "mep.issue.run_close": "Ділянка {run}: до сусідньої ділянки {other} лише {gap} мм; розсуньте їх.",
  "mep.issue.slope_low": "Ділянка {run} має ухил {pct} %, орієнтовне значення не менше {min} %.",
  "mep.issue.slope_reverse": "Ділянка {run} має ухил у зворотний бік: вихідним вважається найнижчий вільний кінець найбільшого перерізу."
 }

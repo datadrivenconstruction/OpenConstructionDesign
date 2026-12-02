@@ -102,6 +102,8 @@
  "mep.issue.rule_insulation": "Vezeték {run}: szigetelés {value} mm, legalább szükséges {limit} mm ({cite}).",
  "mep.issue.rule_slope": "Vezeték {run}: lejtés {value} %, legalább szükséges {limit} % ({cite}).",
  "mep.issue.rule_speed": "Vezeték {run}: sebesség {value} m/s, legfeljebb megengedett {limit} m/s ({cite}).",
+ "mep.issue.rule_wall": "Vezeték {run}: csőtengely a faltól {value} mm, legalább szükséges {limit} mm ({cite}).",
+ "mep.issue.run_close": "Vezeték {run}: csak {gap} mm szabad hely a szomszédos {other} vezetékig; távolítsa el őket.",
  "mep.issue.slope_low": "A(z) {run} vezeték {pct} %-os lejtésű, az irányérték legalább {min} %.",
  "mep.issue.slope_reverse": "A(z) {run} vezeték rossz irányban lejt: a legnagyobb szelvény legalacsonyabb nyitott végét tekinti kifolyónak."
 }

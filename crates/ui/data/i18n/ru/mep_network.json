@@ -102,6 +102,8 @@
  "mep.issue.rule_insulation": "Участок {run}: изоляция {value} mm, требуется не менее {limit} mm ({cite}).",
  "mep.issue.rule_slope": "Участок {run}: уклон {value} %, требуется не менее {limit} % ({cite}).",
  "mep.issue.rule_speed": "Участок {run}: скорость {value} m/s, допускается не более {limit} m/s ({cite}).",
+ "mep.issue.rule_wall": "Участок {run}: от оси трубы до стены {value} mm, требуется не менее {limit} mm ({cite}).",
+ "mep.issue.run_close": "Участок {run}: до соседнего участка {other} всего {gap} мм; раздвиньте их.",
  "mep.issue.slope_low": "Уклон участка {run} {pct} %, ориентир — не меньше {min} %.",
  "mep.issue.slope_reverse": "Участок {run} идёт в обратный уклон, если выпуск — самый низкий открытый конец наибольшего сечения."
 }

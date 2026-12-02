@@ -102,6 +102,8 @@
  "mep.issue.rule_insulation": "Γραμμή {run}: μόνωση {value} mm, απαιτείται τουλάχιστον {limit} mm ({cite}).",
  "mep.issue.rule_slope": "Γραμμή {run}: κλίση {value} %, απαιτείται τουλάχιστον {limit} % ({cite}).",
  "mep.issue.rule_speed": "Γραμμή {run}: ταχύτητα {value} m/s, επιτρέπεται το πολύ {limit} m/s ({cite}).",
+ "mep.issue.rule_wall": "Γραμμή {run}: άξονας σωλήνα από τοίχο {value} mm, απαιτείται τουλάχιστον {limit} mm ({cite}).",
+ "mep.issue.run_close": "Γραμμή {run}: μόνο {gap} mm ελεύθερος χώρος ως τη διπλανή γραμμή {other}· απομακρύνετέ τις.",
  "mep.issue.slope_low": "Η γραμμή {run} έχει κλίση {pct} %, η ενδεικτική τιμή είναι τουλάχιστον {min} %.",
  "mep.issue.slope_reverse": "Η γραμμή {run} έχει λάθος κατεύθυνση κλίσης· ως έξοδος θεωρήθηκε το χαμηλότερο ανοιχτό άκρο της μεγαλύτερης διατομής."
 }

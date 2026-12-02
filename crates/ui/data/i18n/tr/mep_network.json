@@ -102,6 +102,8 @@
  "mep.issue.rule_insulation": "Hat {run}: yalıtım {value} mm, gereken en az {limit} mm ({cite}).",
  "mep.issue.rule_slope": "Hat {run}: eğim {value} %, gereken en az {limit} % ({cite}).",
  "mep.issue.rule_speed": "Hat {run}: hız {value} m/s, izin verilen en çok {limit} m/s ({cite}).",
+ "mep.issue.rule_wall": "Hat {run}: boru ekseninden duvara {value} mm, gereken en az {limit} mm ({cite}).",
+ "mep.issue.run_close": "Hat {run}: yandaki {other} hattına yalnızca {gap} mm boşluk var; aralarını açın.",
  "mep.issue.slope_low": "{run} hattının eğimi %{pct}, kılavuz değer en az %{min}.",
  "mep.issue.slope_reverse": "{run} hattı ters yöne eğimli; en büyük kesitin en düşük açık ucu çıkış olarak alınıyor."
 }

@@ -102,6 +102,8 @@
  "mep.issue.rule_insulation": "Strækning {run}: isolering {value} mm, krævet mindst {limit} mm ({cite}).",
  "mep.issue.rule_slope": "Strækning {run}: fald {value} %, krævet mindst {limit} % ({cite}).",
  "mep.issue.rule_speed": "Strækning {run}: hastighed {value} m/s, tilladt højst {limit} m/s ({cite}).",
+ "mep.issue.rule_wall": "Strækning {run}: rørakse til væg {value} mm, krævet mindst {limit} mm ({cite}).",
+ "mep.issue.run_close": "Strækning {run}: kun {gap} mm fri plads til nabostrækningen {other}; flyt dem fra hinanden.",
  "mep.issue.slope_low": "Strækning {run} har et fald på {pct} %, vejledningsværdien er mindst {min} %.",
  "mep.issue.slope_reverse": "Strækning {run} har fald den forkerte vej; den laveste åbne ende af det største snit tages som udløb."
 }

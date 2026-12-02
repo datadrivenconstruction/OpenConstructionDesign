@@ -102,6 +102,8 @@
  "mep.issue.rule_insulation": "رن {run}: موصلیت {value} mm, کم از کم درکار {limit} mm ({cite}).",
  "mep.issue.rule_slope": "رن {run}: ڈھلوان {value} %, کم از کم درکار {limit} % ({cite}).",
  "mep.issue.rule_speed": "رن {run}: رفتار {value} m/s, زیادہ سے زیادہ اجازت {limit} m/s ({cite}).",
+ "mep.issue.rule_wall": "رن {run}: پائپ کے محور سے دیوار {value} mm, کم از کم درکار {limit} mm ({cite}).",
+ "mep.issue.run_close": "رن {run}: ساتھ والے رن {other} تک صرف {gap} ملی میٹر خالی جگہ ہے؛ انہیں دور کریں.",
  "mep.issue.slope_low": "رن {run} کی ڈھلوان {pct} % ہے، رہنمائی قدر کم از کم {min} % ہے۔",
  "mep.issue.slope_reverse": "رن {run} الٹی سمت میں ڈھلوان ہے؛ بڑے سیکشن کے سب سے نچلے کھلے سرے کو آؤٹ لیٹ مانا گیا۔"
 }

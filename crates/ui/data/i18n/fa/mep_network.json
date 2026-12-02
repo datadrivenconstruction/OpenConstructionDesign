@@ -102,6 +102,8 @@
  "mep.issue.rule_insulation": "مسیر {run}: عایق {value} mm, حداقل لازم {limit} mm ({cite}).",
  "mep.issue.rule_slope": "مسیر {run}: شیب {value} %, حداقل لازم {limit} % ({cite}).",
  "mep.issue.rule_speed": "مسیر {run}: سرعت {value} m/s, حداکثر مجاز {limit} m/s ({cite}).",
+ "mep.issue.rule_wall": "مسیر {run}: محور لوله تا دیوار {value} mm, حداقل لازم {limit} mm ({cite}).",
+ "mep.issue.run_close": "مسیر {run}: فاصله آزاد تا مسیر کناری {other} فقط {gap} میلی‌متر است؛ از هم دور کنید.",
  "mep.issue.slope_low": "مسیر {run} با شیب {pct} % است، در حالی که مقدار راهنما حداقل {min} % است.",
  "mep.issue.slope_reverse": "مسیر {run} در جهت اشتباه شیب دارد؛ پایین‌ترین انتهای باز بزرگ‌ترین مقطع به‌عنوان خروجی در نظر گرفته شد."
 }
