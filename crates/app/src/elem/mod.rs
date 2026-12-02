@@ -374,8 +374,10 @@ pub const FAMILIES: &[Family] = &[
     Family {
         table: "opening",
         cat3d: Some(Cat::Opening),
+        grips: Cap::Yes(grips::Kind::Opening),
         target: target(Target::Opening),
-        xf: XF_HOSTED,
+        // a row of doors or windows along the host is an ordinary array
+        xf: XfCaps { array: Cap::Yes(()), ..XF_HOSTED },
         schedule: Cap::Yes(schedule::Cat::Windows),
         sheet: Cap::Yes("Openings"),
         snap: crate::snap::SnapProfile::ALL,
@@ -552,6 +554,8 @@ pub const FAMILIES: &[Family] = &[
         grips: Cap::No(AXIS_HOST),
         xf: hosted_only(AXIS_HOST),
         panel_extra: Some(rebar::panel_axis),
+        // an axis is not counted on its own: its member is in the member's schedule
+        schedule: Cap::No(AXIS_HOST),
         ..LEGACY
     },
     Family {

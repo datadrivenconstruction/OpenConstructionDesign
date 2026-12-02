@@ -788,6 +788,16 @@ mod tests {
     }
 
     #[test]
+    fn a_click_on_a_bar_takes_the_bar_and_off_it_the_host() {
+        let c = super::super::matrix::ctx("rebar_set");
+        let ring = c.ed.struct_fp.rings(EXT_REBAR, c.id)[0].clone();
+        let on = (ring[0] + ring[1]) * 0.5;
+        assert_eq!(c.ed.pick_at(on, &|_| true), Some(Sel::Ext(EXT_REBAR, c.id)));
+        let off = on + ddc_geom::v2(0.0, c.ed.tool.radius * 0.75);
+        assert_ne!(c.ed.pick_at(off, &|_| true), Some(Sel::Ext(EXT_REBAR, c.id)));
+    }
+
+    #[test]
     fn hosted_families_refuse_transforms_with_their_reason() {
         let set = Sel::Ext(EXT_REBAR, 1);
         let why = super::super::hosted_refusal(&[Sel::Wall(1), set]).unwrap();
