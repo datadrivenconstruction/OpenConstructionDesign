@@ -4693,6 +4693,7 @@
                     "type": "array"
                   }
                 },
+                "required": [],
                 "type": "object"
               },
               "doors": {

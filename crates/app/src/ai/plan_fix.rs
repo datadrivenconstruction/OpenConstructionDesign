@@ -18,7 +18,7 @@ const SAME_THICKNESS: f64 = 0.03;
 const MIN_WALL: f64 = 0.2;
 const DEFAULT_THICKNESS: f64 = 0.2;
 /// Coordinates above this are not metres.
-const MAX_EXTENT: f64 = 1000.0;
+const MAX_EXTENT: f64 = ddc_ai::limits::PLAN_EXTENT.f();
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Wall {
