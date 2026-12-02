@@ -242,3 +242,57 @@ fn a_russian_pipe_keeps_off_the_wall_and_the_base_claims_nothing() {
         assert_eq!(fails(&m, s, "mep.issue.rule_wall").len(), n, "{c} {y}");
     }
 }
+
+#[test]
+fn a_repair_insulates_in_one_undo_step() {
+    let pts = vec![(0.0, 0.0, 2.5), (4.0, 0.0, 2.5)];
+    let (mut m, s, r) = one(SystemKind::Heating, PipeMaterial::Steel, 20, pts);
+    m.set_mep_country("de").unwrap();
+    let before = m.journal_len().unwrap();
+    let done = m.mep_repair_run(r).unwrap();
+    assert_eq!(done.fixed, ["mep.issue.rule_insulation"]);
+    assert_eq!(m.journal_len().unwrap(), before + 1);
+    assert!(fails(&m, s, "mep.issue.rule_insulation").is_empty());
+    m.undo().unwrap();
+    assert_eq!(fails(&m, s, "mep.issue.rule_insulation").len(), 1);
+}
+
+#[test]
+fn a_repair_raises_the_fall_and_keeps_the_low_end() {
+    let (mut m, s, r) = drain(50, 1.0);
+    m.set_mep_country("us").unwrap();
+    let low = m.mep_run(r).unwrap().points[1];
+    assert_eq!(m.mep_repair_run(r).unwrap().fixed, ["mep.issue.rule_slope"]);
+    assert!(fails(&m, s, "mep.issue.rule_slope").is_empty());
+    let now = m.mep_run(r).unwrap().points;
+    assert!((now[1].2 - low.2).abs() < 1e-6, "the low end stays: {now:?}");
+    assert!(now[0].2 > now[1].2);
+}
+
+#[test]
+fn a_repair_that_would_part_the_network_is_refused_and_changes_nothing() {
+    let (mut m, s, r) = drain(50, 1.0);
+    let l = m.level_list().unwrap()[0].0;
+    // both ends are held by drains that stand level with them
+    for (x0, z, x1, dz) in [(-3.0, 1.0, 0.0, 0.1), (4.0, 0.96, 7.0, -0.1)] {
+        let pts = if x1 == 0.0 {
+            vec![(x0, 0.0, z + dz), (x1, 0.0, z)]
+        } else {
+            vec![(x0, 0.0, z), (x1, 0.0, z + dz)]
+        };
+        m.add_mep_run(&RunSpec::pipe(s, l, PipeMaterial::Pvc, 50, pts).unwrap()).unwrap();
+    }
+    m.set_mep_country("us").unwrap();
+    let (held, n) = (m.mep_run(r).unwrap(), m.journal_len().unwrap());
+    let e = m.mep_repair_run(r).unwrap_err().to_string();
+    assert!(e.contains("mep.err.repair"), "{e}");
+    assert_eq!(m.mep_run(r).unwrap(), held);
+    assert_eq!(m.journal_len().unwrap(), n);
+    assert_eq!(fails(&m, s, "mep.issue.rule_slope").len(), 1);
+}
+
+#[test]
+fn a_repair_claims_nothing_without_a_country() {
+    let (mut m, _, r) = drain(50, 0.5);
+    assert!(m.mep_repair_run(r).is_err());
+}
