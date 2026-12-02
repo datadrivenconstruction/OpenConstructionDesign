@@ -3504,11 +3504,9 @@
         "additionalProperties": false,
         "properties": {
           "level": {
-            "description": "Level id; default every level",
             "type": "integer"
           },
           "min_width": {
-            "description": "Narrowest allowed room in metres, 0.1 to 20; default 1.2",
             "type": "number"
           }
         },
@@ -3571,7 +3569,7 @@
           }
         ]
       },
-      "summary": "Layout findings: doors whose swing or landing is blocked by walls, furniture or columns, rooms no chain of doors links to an entrance (or a stair), rooms narrower than min_width. Each finding has rule, severity, refs and text. Read-only; it covers only these rules.",
+      "summary": "Layout findings: doors blocked by walls or furniture, rooms unreachable from an entrance, narrow rooms. Metres.",
       "surface": "all",
       "text": "api.cmd.check_layout",
       "version": 1

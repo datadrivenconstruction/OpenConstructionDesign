@@ -57,10 +57,10 @@ fn rules(r: &J) -> Vec<String> {
         .unwrap_or_default()
 }
 
-fn wc_at(ed: &mut Editor, x: f64, y: f64) -> i64 {
+fn table_at(ed: &mut Editor, x: f64, y: f64) -> i64 {
     let m = &mut ed.model;
-    let fam = m.load_library_family("WC").unwrap();
-    let ct = m.comp_type_id(fam, "Floor 650").unwrap().unwrap();
+    let fam = m.load_library_family("Table").unwrap();
+    let ct = m.comp_types(fam).unwrap()[0].0;
     let id = m.add_component(&CompSpec::at(ed.level, ct, x, y)).unwrap();
     ed.reload().unwrap();
     id
@@ -69,7 +69,7 @@ fn wc_at(ed: &mut Editor, x: f64, y: f64) -> i64 {
 #[test]
 fn a_clean_layout_has_no_findings() {
     let mut f = flat(true);
-    wc_at(&mut f.ed, 2.0, 4.5);
+    table_at(&mut f.ed, 2.0, 4.5);
     let r = check(&mut f.ed, json!({}));
     assert_eq!(r["total"], json!(0), "{r}");
     assert!(rules(&r).is_empty());
@@ -87,13 +87,13 @@ fn a_room_behind_no_door_is_unreachable() {
 #[test]
 fn furniture_in_front_of_a_door_blocks_it() {
     let mut f = flat(true);
-    let wc = wc_at(&mut f.ed, 1.5, 0.6);
+    let table = table_at(&mut f.ed, 1.4, 0.5);
     let level = f.ed.level;
     let r = check(&mut f.ed, json!({ "level": level }));
     assert_eq!(rules(&r), vec!["door_blocked"], "{r}");
     let refs = r["findings"][0]["refs"].as_array().unwrap().clone();
     assert!(refs.contains(&json!(format!("door:{}", f.entrance))), "{refs:?}");
-    assert!(refs.contains(&json!(format!("comp:{wc}"))), "{refs:?}");
+    assert!(refs.contains(&json!(format!("comp:{table}"))), "{refs:?}");
 }
 
 #[test]
