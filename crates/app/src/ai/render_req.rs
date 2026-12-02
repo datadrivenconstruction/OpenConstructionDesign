@@ -61,7 +61,11 @@ pub fn resolve_level(arg: &J, levels: &[(i64, String, f64)]) -> Result<i64, Stri
     };
     let found = match arg {
         J::Number(n) => n.as_i64().and_then(|id| levels.iter().find(|l| l.0 == id)),
-        J::String(s) => levels.iter().find(|l| l.1 == *s),
+        // a name first; then the id as text or as a `level:<id>` reference
+        J::String(s) => levels.iter().find(|l| l.1 == *s).or_else(|| {
+            let id = s.trim().strip_prefix("level:").unwrap_or(s.trim()).parse::<i64>().ok()?;
+            levels.iter().find(|l| l.0 == id)
+        }),
         _ => return Err("level must be a level id or a level name".to_string()),
     };
     found
@@ -413,6 +417,15 @@ mod tests {
         assert!((h as f64 - 778.0).abs() <= 1.0, "{h}");
         let (w, h) = sheet_size((841.0, 1189.0), 1280);
         assert!(h <= MAX_SIDE && w as u64 * h as u64 <= MAX_PIXELS);
+    }
+
+    #[test]
+    fn a_level_id_given_as_text_or_reference_resolves() {
+        let levels = vec![(1, "Ground".to_string(), 0.0), (2, "Upper".to_string(), 3.0)];
+        assert_eq!(resolve_level(&J::from("1"), &levels), Ok(1));
+        assert_eq!(resolve_level(&J::from("level:2"), &levels), Ok(2));
+        assert_eq!(resolve_level(&J::from("Upper"), &levels), Ok(2));
+        assert!(resolve_level(&J::from("7"), &levels).is_err());
     }
 
     #[test]

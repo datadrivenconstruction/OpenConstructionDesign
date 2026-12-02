@@ -2323,12 +2323,22 @@ pub(super) fn compile_delete(
     Ok(())
 }
 
+/// The category of a new type; the type tables' own names (`wall_type`, `member_type`) count.
+fn type_cat(w: &str) -> Option<&'static str> {
+    let w = w.trim();
+    let base = w.strip_suffix("_type").unwrap_or(w);
+    match base {
+        "member" | "frame" => Some("beam"),
+        _ => norm_cat(base),
+    }
+}
+
 fn compile_type(
     cx: &mut CompileCx<'_>,
     t: &NewType,
     out: &mut Vec<ModelStep>,
 ) -> Result<(), PlanError> {
-    let cat = norm_cat(&t.cat)
+    let cat = type_cat(&t.cat)
         .ok_or_else(|| PlanError(format!("unknown category: {}", super::fmt::text(&t.cat))))?;
     let (elem, table) = match cat {
         "wall" => (
@@ -2914,6 +2924,15 @@ pub fn param_type(key: &str) -> Option<ParamType> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_type_category_may_be_named_by_its_table() {
+        assert_eq!(type_cat("wall_type"), Some("wall"));
+        assert_eq!(type_cat("member_type"), Some("beam"));
+        assert_eq!(type_cat("slab_type"), Some("floor"));
+        assert_eq!(type_cat("column"), Some("column"));
+        assert_eq!(type_cat("nonsense_type"), None);
+    }
     use ddc_model::{CellDiff, RowDiff};
 
     #[test]
