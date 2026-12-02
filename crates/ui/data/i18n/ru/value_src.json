@@ -40,5 +40,11 @@
  "origin.unknown": "нет в истории",
  "origin.held": "Изменён вручную: повторный прогон рецепта его не трогает",
  "origin.rebuilt": "Повторный прогон рецепта перестроит его; правка вручную сохранит его как есть",
- "origin.ai_values": "Значений от ИИ: {n}, не проверено: {open}"
+ "origin.ai_values": "Значений от ИИ: {n}, не проверено: {open}",
+ "value_source.badge": "ист.",
+ "value_source.tip.title": "Источник значения",
+ "value_source.tip.page": "Страница {n}",
+ "value_source.tip.conf": "Уверенность {p}%",
+ "value_source.tip.att": "Вложенный документ №{id}",
+ "value_source.precise": "Точный режим: семейства от ИИ указывают источник каждого размера"
 }

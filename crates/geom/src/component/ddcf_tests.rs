@@ -419,3 +419,55 @@ fn ddcf_replace_uid_top_level_only() {
     assert_eq!(plain(f), plain(check(&nested).unwrap()));
     assert_eq!(ddcf::replace_uid("family A\n", "bbbbbbbb"), None);
 }
+
+const SRC: &str = "family Desk\nparam Width length type 1200mm\nparam Height length type 740mm\nparam H2 length type = Height * 2\ntype \"Big\" Width=1600mm\nsource Width url=\"https://ex.com/a(1)#p\" page=12 quote=\"W %22=%22 1200 %28mm%29\" conf=0.9 att=3\nsource Height type=\"Big\" quote=\"h\" conf=0.5\n";
+
+#[test]
+fn ddcf_source_round_trip() {
+    use super::source::{parse, Source};
+    let f = check(SRC).unwrap();
+    let w = f.source_of("Width", None).unwrap();
+    assert_eq!(w.url.as_deref(), Some("https://ex.com/a(1)#p"));
+    assert_eq!(w.quote.as_deref(), Some("W \"=\" 1200 (mm)"));
+    assert_eq!((w.page, w.confidence, w.attachment), (Some(12), Some(0.9), Some(3)));
+    assert!(f.source_of("Height", None).is_none());
+    assert_eq!(f.source_of("Height", Some("Big")).unwrap().quote.as_deref(), Some("h"));
+    for s in &f.sources {
+        assert_eq!(&parse(s.to_string().strip_prefix("source").unwrap()).unwrap(), s);
+    }
+    let c = fmt(SRC).unwrap();
+    assert_eq!(check(&c).unwrap().sources, f.sources);
+    // set, replace and remove through the text
+    let s = Source { quote: Some("x # (y)".into()), confidence: Some(1.0), ..Source::default() };
+    let t = super::source::set_in_text(SRC, "Width", None, Some(&s));
+    let g = check(&t).unwrap();
+    assert_eq!(g.source_of("Width", None), Some(&s));
+    assert_eq!(g.sources.len(), 2);
+    let t = super::source::set_in_text(&t, "Width", None, None);
+    assert!(check(&t).unwrap().source_of("Width", None).is_none());
+}
+
+#[test]
+fn ddcf_source_errors() {
+    for (bad, want) in [
+        ("source Nope quote=\"a\"", "unknown parameter"),
+        ("source W conf=1.5 quote=\"a\"", "confidence"),
+        ("source W page=2", "needs url"),
+        ("source W quote=\"a\" quote=\"b\"", "duplicate"),
+        ("source W type=\"T\" quote=\"a\"", "unknown type"),
+        ("source W colour=\"a\"", "unknown source field"),
+    ] {
+        let t = format!("family A\nparam W length type 1m\n{bad}\n");
+        let e = check(&t).unwrap_err().to_string();
+        assert!(e.contains(want), "{bad}: {e}");
+    }
+}
+
+#[test]
+fn ddcf_unsourced_dimensions() {
+    let f = check(SRC).unwrap();
+    // H2 is a formula; Height is sourced for type Big only, which is every type
+    assert!(f.unsourced_dimensions().is_empty());
+    let f = check("family A\nparam W length type 1m\nparam D length type 1m\nparam N int type 2\nsource D url=\"u\"\n").unwrap();
+    assert_eq!(f.unsourced_dimensions(), vec!["W".to_string()]);
+}
