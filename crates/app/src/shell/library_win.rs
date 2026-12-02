@@ -296,7 +296,7 @@ fn side_w(ui: &egui::Ui, th: &Theme, cat: &Catalog, entries: &[Entry]) -> f32 {
         .map(|s| cat.t(s.key()))
         .chain(entries.iter().map(|e| category_label(cat, e.fam.category.name())));
     let widest = names
-        .map(|n| ui.painter().layout_no_wrap(n, font.clone(), egui::Color32::WHITE).size().x)
+        .map(|n| ui.painter().layout_no_wrap(n, font.clone(), th.c("text.primary")).size().x)
         .fold(0.0, f32::max);
     let need = widest + COUNT_W + 2.0 * space::LG + space::SM;
     need.clamp(SIDE_W, (ui.available_width() / 3.0).max(SIDE_W))
