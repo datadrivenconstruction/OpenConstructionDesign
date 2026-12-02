@@ -1394,11 +1394,6 @@ impl Conversation {
         ev(ConvoEvent::Step(rec));
     }
 
-    /// The token the person's Stop sets.
-    pub fn cancel_token(&self) -> CancelToken {
-        self.cancel.clone()
-    }
-
     /// Requests made before the next turn (a quick family that failed): they count in it.
     pub fn queue_side(&mut self, steps: Vec<SideStep>) {
         self.side.extend(steps);
