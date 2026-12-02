@@ -4024,3 +4024,22 @@ pub(crate) fn import_check_note(m: &ddc_model::Model) -> Option<String> {
         ],
     ))
 }
+
+#[cfg(test)]
+mod services_country_tests {
+    use super::Editor;
+    use ddc_model::Model;
+    use ddc_ui::i18n::Lang;
+
+    #[test]
+    fn a_new_project_takes_the_country_of_its_language() {
+        let id = |l| {
+            let e = Editor::seeded_lang(Model::open(":memory:").unwrap(), l).unwrap();
+            e.model.mep_profile().unwrap().id
+        };
+        assert_eq!(id(Lang::De), "de");
+        assert_eq!(id(Lang::EnUs), "us");
+        assert_eq!(id(Lang::En), "eu");
+        assert_eq!(id(Lang::Es), "eu");
+    }
+}
