@@ -168,6 +168,27 @@ fn metrics_json(p: &MepPlanned) -> J {
     })
 }
 
+/// The numbers the routes follow: the country, its rules for these kinds and their sources.
+fn rules_json(m: &ddc_model::Model, kinds: &[SystemKind]) -> J {
+    let Ok(p) = m.mep_profile() else { return J::Null };
+    let mut rules: Vec<J> = vec![];
+    for r in kinds.iter().flat_map(|k| p.brief(*k)) {
+        let status = if p.claim(&r.key).is_some() { "enforced" } else { "advice" };
+        let v = json!({"rule": r.key, "by_size": r.table, "source": r.cite(), "status": status});
+        if !rules.contains(&v) {
+            rules.push(v);
+        }
+    }
+    let mut out = json!({"country": p.id, "rules": rules});
+    if !p.national {
+        out["notice"] = json!(match p.asked.as_str() {
+            "" => "no country chosen: international base, no national code is claimed".to_string(),
+            c => format!("no services profile for {c}: international base, no national code is claimed"),
+        });
+    }
+    out
+}
+
 fn added(c: &mut Core, a: &J, title: String, op: MepOp, cx: &CallCx<'_>) -> Result<J, String> {
     let r = c.add_item(title, why_of(a), PlanOp::Mep(op), cx.actor)?;
     Ok(json!({"item": r.0, "changes": {"created": r.1 .0, "changed": r.1 .1, "deleted": r.1 .2}}))
@@ -305,6 +326,7 @@ fn route_mep(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     out.put("item", &o["item"]);
     out.put("changes", &o["changes"]);
     out.put("chosen", &json!(pick));
+    out.put("rules", &rules_json(&c.ed.model, &[kind]));
     out.put(
         "criteria",
         &json!(["0 shortest", "1 fewest fittings", "2 along grid axes, fewest crossings"]),
@@ -347,6 +369,7 @@ fn supply_fixtures(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
     if reqs.is_empty() {
         return Err("no fixture connectors of these systems on the level".into());
     }
+    let kinds: Vec<SystemKind> = reqs.iter().map(|q| q.kind).collect();
     let op = MepOp::Route(reqs);
     let p = plan_of(&c.ed.model, &op).map_err(|e| e.0)?;
     let m = metrics_json(&p);
@@ -354,6 +377,7 @@ fn supply_fixtures(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
     let mut out = Out::new(c.max_chars);
     out.put("item", &o["item"]);
     out.put("changes", &o["changes"]);
+    out.put("rules", &rules_json(&c.ed.model, &kinds));
     out.put("metrics", &m);
     Ok(out.finish().into())
 }
