@@ -144,7 +144,8 @@ impl ReadSet {
         compared(e, &mut fields);
         for f in fields {
             match f.as_str() {
-                "level" => self.table("level"),
+                // only the levels of the hits are read (`keys` notes them), not the whole table
+                "level" => {}
                 // a type named in a filter: renaming another type may bring new hits
                 "type" => TYPE_TABLES.iter().for_each(|t| self.table(*t)),
                 f if BUILTIN.contains(&f) => {}
