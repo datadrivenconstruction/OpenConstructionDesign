@@ -418,7 +418,7 @@
  },
  {
   "id": "mate_connectors",
-  "base": "mep",
+  "base": "mate",
   "calls": [
    {
     "tool": "mate_connectors",
@@ -429,7 +429,7 @@
       "connector": "Cold"
      },
      "b": {
-      "elem": "comp:{wc}",
+      "elem": "comp:{washer}",
       "connector": "Cold"
      }
     }

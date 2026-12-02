@@ -605,6 +605,9 @@ pub(crate) fn derives(kind: &str) -> bool {
         "footing",
         "solid",
         "steel_conn",
+        // both move instances
+        "joint_drive",
+        "mate_connectors",
         "material_edit",
         "material_replace",
     ]

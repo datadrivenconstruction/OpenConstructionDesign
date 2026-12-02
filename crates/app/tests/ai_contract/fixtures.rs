@@ -62,14 +62,14 @@ pub fn open(base: &str) -> (Editor, BTreeMap<&'static str, String>) {
             extra.insert("upper", upper.to_string());
             (ed, 0)
         }
-        "mep" => {
-            let (ed, panel) = rooms_with_fixtures();
-            let nth = |n: i64| -> String {
-                let q = "SELECT id FROM comp ORDER BY id LIMIT 1 OFFSET ?1";
-                ed.model.sql().query_row(q, [n], |r| r.get::<_, i64>(0)).unwrap().to_string()
-            };
-            extra.insert("wc", nth(0));
-            extra.insert("basin", nth(1));
+        "mep" => rooms_with_fixtures(),
+        "mate" => {
+            let (mut ed, panel) = rooms_with_fixtures();
+            let washer = put(&mut ed, "Washing Machine", "600", 5.0, 0.0);
+            let q = "SELECT id FROM comp ORDER BY id LIMIT 1 OFFSET 1";
+            let basin: i64 = ed.model.sql().query_row(q, [], |r| r.get(0)).unwrap();
+            extra.insert("washer", washer.to_string());
+            extra.insert("basin", basin.to_string());
             (ed, panel)
         }
         "mass" => {
