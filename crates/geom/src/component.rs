@@ -55,6 +55,8 @@ pub mod meshbody;
 pub mod plant;
 pub mod rig;
 #[cfg(test)]
+mod pattern_tests;
+#[cfg(test)]
 mod tests;
 pub mod thumb;
 pub mod validate;
@@ -394,6 +396,34 @@ pub struct Solid {
     pub alt: bool,
     pub material: Option<MatRef>,
     pub vis: Vis,
+    /// Repeats of the body; several clauses multiply (an array of arrays).
+    pub pattern: Vec<Pattern>,
+}
+
+/// Repeat clause of a solid; counts and steps are formulas.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Pattern {
+    /// `array(n, dx, dy, dz)`: n copies, each moved by the step.
+    Array([Expr; 4]),
+    /// `grid(nx, ny, dx, dy)`: nx × ny copies in plan.
+    Grid([Expr; 4]),
+    /// `polar(n, cx, cy, sweep)`: n copies turned about the vertical axis through (cx, cy);
+    /// 360deg spreads them evenly, a smaller sweep puts the last copy at its end.
+    Polar([Expr; 4]),
+}
+
+/// Most bodies a family may build once its patterns are expanded.
+pub const MAX_BUILT: usize = 5000;
+
+/// Most copies one solid may expand to.
+pub const MAX_PATTERN: usize = 2000;
+
+impl Pattern {
+    pub fn exprs(&self) -> &[Expr; 4] {
+        match self {
+            Pattern::Array(a) | Pattern::Grid(a) | Pattern::Polar(a) => a,
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -1340,7 +1370,7 @@ impl Profile {
 
 impl Solid {
     fn exprs(&self) -> Vec<&Expr> {
-        match &self.shape {
+        let v: Vec<&Expr> = match &self.shape {
             Shape::Extrude { profile, range, .. } => {
                 let mut v = profile.exprs();
                 v.extend(range.iter());
@@ -1376,7 +1406,10 @@ impl Solid {
                 v.extend([form, leaf, seed]);
                 v
             }
-        }
+        };
+        v.into_iter()
+        .chain(self.pattern.iter().flat_map(|p| p.exprs().iter()))
+        .collect()
     }
 }
 
@@ -1402,6 +1435,7 @@ fn solid(head: &str, rest: &str) -> Result<Solid, String> {
     let mut pl = PlantClauses::default();
     let (mut void, mut material, mut v) = (false, None, ALL_LOD | PLAN | MODEL | ELEV);
     let mut alt = false;
+    let mut pattern = vec![];
     for (w, a) in &it[1..] {
         match (w.as_str(), a) {
             ("void", None) => void = true,
@@ -1430,6 +1464,16 @@ fn solid(head: &str, rest: &str) -> Result<Solid, String> {
                         })
                     }
                     "show" => v = vis(a)?,
+                    "array" => pattern.push(Pattern::Array(exprs::<4>(w, a)?)),
+                    "grid" => pattern.push(Pattern::Grid(exprs::<4>(w, a)?)),
+                    "polar" => {
+                        let mut e: Vec<Expr> = split_top(a).iter().map(|s| ex(s)).collect::<Result<_, _>>()?;
+                        if e.len() == 3 {
+                            e.push(Expr::Num(expr::q(std::f64::consts::TAU, ANGLE)));
+                        }
+                        let e: [Expr; 4] = e.try_into().map_err(|_| "polar(n, cx, cy[, sweep])".to_string())?;
+                        pattern.push(Pattern::Polar(e));
+                    }
                     "data" if head == "mesh" => {
                         data = Some(std::sync::Arc::new(meshbody::MeshBody::decode(a)?))
                     }
@@ -1506,6 +1550,7 @@ fn solid(head: &str, rest: &str) -> Result<Solid, String> {
         alt,
         material,
         vis: v,
+        pattern,
     })
 }
 

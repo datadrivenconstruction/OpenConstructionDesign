@@ -1,0 +1,27 @@
+family EndPlateJoint
+category generic
+ifc IfcMember
+param Steel material type "S355"
+param Bolts material type "Steel 8.8"
+param ColH length type 3000mm
+param BeamL length type 1000mm
+param BeamZ length type 2500mm
+param Pitch length type 70mm
+param Gauge length type 110mm
+# column HEA 200 (flanges face x)
+extrude ColFlangeA rect(-100mm, -100mm, -90mm, 100mm) z(0, ColH) mat(Steel)
+extrude ColFlangeB rect(90mm, -100mm, 100mm, 100mm) z(0, ColH) mat(Steel)
+extrude ColWeb rect(-90mm, -3.25mm, 90mm, 3.25mm) z(0, ColH) mat(Steel)
+# end plate and beam IPE 300 along x
+extrude Plate rect(-100mm, BeamZ - 40mm, 100mm, BeamZ + 340mm) z(100mm, 120mm) dir(x) mat(Steel)
+extrude BeamBot rect(-75mm, BeamZ, 75mm, BeamZ + 10.7mm) z(120mm, 120mm + BeamL) dir(x) mat(Steel)
+extrude BeamTop rect(-75mm, BeamZ + 289.3mm, 75mm, BeamZ + 300mm) z(120mm, 120mm + BeamL) dir(x) mat(Steel)
+extrude BeamWeb rect(-3.55mm, BeamZ + 10.7mm, 3.55mm, BeamZ + 289.3mm) z(120mm, 120mm + BeamL) dir(x) mat(Steel)
+extrude Bolt circle(-55mm, BeamZ + 45mm, 10mm) z(72mm, 137mm) dir(x) mat(Bolts) array(2, 0, Gauge, 0) array(4, 0, 0, Pitch)
+extrude Head circle(-55mm, BeamZ + 45mm, 16mm) z(124mm, 137mm) dir(x) mat(Bolts) array(2, 0, Gauge, 0) array(4, 0, 0, Pitch)
+extrude WasherH circle(-55mm, BeamZ + 45mm, 18.5mm) z(120mm, 124mm) dir(x) mat(Bolts) array(2, 0, Gauge, 0) array(4, 0, 0, Pitch)
+extrude WasherN circle(-55mm, BeamZ + 45mm, 18.5mm) z(86mm, 90mm) dir(x) mat(Bolts) array(2, 0, Gauge, 0) array(4, 0, 0, Pitch)
+extrude Nut circle(-55mm, BeamZ + 45mm, 16mm) z(70mm, 86mm) dir(x) mat(Bolts) array(2, 0, Gauge, 0) array(4, 0, 0, Pitch)
+extrude Stiff rect(-90mm, -100mm, 90mm, -3.25mm) z(BeamZ, BeamZ + 10.7mm) mat(Steel) array(2, 0, 103.25mm, 0) array(2, 0, 0, 289.3mm)
+extrude WeldFl rect(-75mm, BeamZ - 8mm, 75mm, BeamZ) z(120mm, 128mm) dir(x) mat(Steel) array(2, 0, 0, 308mm)
+extrude WeldWeb rect(-9.55mm, BeamZ + 10.7mm, -3.55mm, BeamZ + 289.3mm) z(120mm, 126mm) dir(x) mat(Steel) array(2, 0, 13.1mm, 0)

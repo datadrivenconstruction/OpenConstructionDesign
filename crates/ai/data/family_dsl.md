@@ -3,7 +3,20 @@
 A family is one text, one statement per line, `#` starts a comment. Lengths carry units (`mm`, `m`,
 `in`), angles `deg`. Coordinates are from the insertion point: x right, y deep, z up. The text is data:
 no paths, no includes. Check it with `family_validate`; offer it with `family_draft`. A refusal lists
-findings by code and line; fix the lines named, keep the rest, send the full corrected text.
+findings by code and line; fix only the lines named with `family_draft` `patch: ["<statement line>", "-<head> <name>"]`
+(replaces the statement with the same head and name, `-` removes, new ones are added); never resend the whole text.
+
+## Patterns: never write a repeated part twice
+
+A solid line takes repeat clauses; copies are ordinary parts (material, LOD, IFC, quantities).
+Counts are whole-number formulas (1..2000), steps are length formulas; several clauses multiply.
+
+```text
+extrude Bolt circle(-60mm, -135mm, 10mm) z(20mm, 80mm) mat(Steel) grid(2, Rows, 120mm, Pitch)  # nx×ny in plan
+extrude Rivet circle(50mm, 0, 8mm) z(0, 9mm) array(N, (L - 100mm) / (N - 1), 0, 0) array(2, 0, 0, 30mm)
+extrude Bolt circle(R, 0, 8mm) z(0, 30mm) polar(8, 0, 0)          # about z through (cx, cy); sweep 360deg default
+extrude Tooth rect(...) z(...) polar(3, 0, 0, 90deg)              # partial sweep: last copy at its end
+```
 
 ## Statements and parameters
 

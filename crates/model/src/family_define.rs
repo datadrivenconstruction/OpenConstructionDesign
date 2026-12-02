@@ -269,6 +269,12 @@ fn form(v: &J, path: &str) -> Result<FormDef, Rejection> {
         shape,
         void: o.get("void").and_then(|v| v.as_bool()).unwrap_or(false),
         material: opt_text(o.get("mat"), &p("mat"))?,
+        pattern: match opt_text(o.get("pattern"), &p("pattern"))? {
+            Some(t) if t.contains(['\n', '\r', '#']) || !["array(", "grid(", "polar("].iter().any(|k| t.trim_start().starts_with(k)) => {
+                return Err(rej(&p("pattern"), "pattern is array(n, dx, dy, dz), grid(nx, ny, dx, dy) or polar(n, cx, cy, sweep) clauses on one line"));
+            }
+            t => t,
+        },
     })
 }
 
@@ -414,5 +420,24 @@ mod tests {
         let r = m.define_family_json(r#"{"name": "X", "params": [{"name": "W"}]}"#).unwrap().unwrap_err();
         assert_eq!(r.path, "/params/0/type");
         assert!(m.families().unwrap().is_empty());
+    }
+
+    #[test]
+    fn json_form_pattern_expands_into_parts() {
+        let src = r#"{"name": "BoltPlate", "category": "generic",
+          "params": [{"name": "Rows", "type": "number", "default": 4}],
+          "forms": [{"name": "Plate", "extrude": {"rect": ["0mm", "0mm", "200mm", "400mm"]}, "z": ["0mm", "20mm"]},
+                    {"name": "Bolt", "extrude": {"circle": ["40mm", "65mm", "10mm"]}, "z": ["20mm", "80mm"],
+                     "pattern": "grid(2, Rows, 120mm, 90mm)"}]}"#;
+        let d = family_def_from_json(src).unwrap();
+        let f = ddc_geom::component::Family::parse(&d.to_text().unwrap()).unwrap();
+        let b = f.build(&f.resolve(&[], &[]).unwrap(), ddc_geom::component::Lod::Medium).unwrap();
+        assert_eq!(b.parts.iter().filter(|p| p.name == "Bolt").count(), 8);
+        let mut m = Model::open(":memory:").unwrap();
+        assert!(m.define_family_json(src).unwrap().is_ok());
+        let bad = src.replace("grid(2, Rows, 120mm, 90mm)", "grid(2, 2, 1m, 1m)\\nhost wall");
+        assert_eq!(family_def_from_json(&bad).unwrap_err().path, "/forms/1/pattern");
+        let zero = src.replace("grid(2, Rows", "grid(0, Rows").replace("BoltPlate", "Zero");
+        assert!(m.define_family_json(&zero).unwrap().is_err());
     }
 }

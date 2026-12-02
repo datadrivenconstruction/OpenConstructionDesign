@@ -5466,7 +5466,7 @@
         "additionalProperties": false,
         "properties": {
           "family": {
-            "description": "{name, category, host, params:[{name, type, scope, unit, default, min, max, formula}], refs:[{name, axis, at|free}], constraints:[{eq|dim|angle|align}], forms:[{name, extrude|revolve|sweep|blend, z, mat, void}], types:[{name, values}], tests:[{param: value}]}",
+            "description": "{name, category, host, params:[{name, type, scope, unit, default, min, max, formula}], refs:[{name, axis, at|free}], constraints:[{eq|dim|angle|align}], forms:[{name, extrude|revolve|sweep|blend, z, mat, void, pattern}], types:[{name, values}], tests:[{param: value}]}",
             "type": "object"
           },
           "title": {
@@ -5582,7 +5582,7 @@
           }
         ]
       },
-      "summary": "Plan: define a parametric family from structured JSON; it lands as a DRAFT family the person promotes, and nothing reaches the model before Apply. Every length, area, volume and angle parameter has a unit, and every literal length in planes, forms and constraints is text with a unit (\"500mm\") or a formula of parameters. Formulas and the flex check under `tests` (parameter sets) run before the item exists; a refusal names the path. Voids (`\"void\": true`) make holes. Place instances with create_type (cat comp, fields.family) and create_elements (cat comp).",
+      "summary": "Plan: define a parametric family from structured JSON; it lands as a DRAFT family the person promotes, and nothing reaches the model before Apply. Every length, area, volume and angle parameter has a unit, and every literal length in planes, forms and constraints is text with a unit (\"500mm\") or a formula of parameters. Formulas and the flex check under `tests` (parameter sets) run before the item exists; a refusal names the path. Voids (`\"void\": true`) make holes. Repeat a form with `\"pattern\"`: \"grid(nx, ny, dx, dy)\", \"array(n, dx, dy, dz)\" (chainable), \"polar(n, cx, cy[, sweep])\"; counts and steps are formulas: never list bolts or rivets one by one. Place instances with create_type (cat comp, fields.family) and create_elements (cat comp).",
       "surface": "all",
       "text": "api.cmd.define_family",
       "version": 1
@@ -16766,14 +16766,19 @@
             "maxLength": 80,
             "type": "string"
           },
+          "patch": {
+            "description": "Instead of resending text: statement lines that replace the ones with the same head and name, `-head name` removes, others are added; edits the last drafted text or base_family",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "text": {
             "description": "The family definition text, at most 200 KB; nest takes project families or begin … end blocks only",
             "type": "string"
           }
         },
-        "required": [
-          "text"
-        ],
+        "required": [],
         "type": "object"
       },
       "kind": "session",
@@ -16832,10 +16837,10 @@
           }
         ]
       },
-      "summary": "Offer a family definition as a draft in the family editor. The text is checked first; an invalid text is refused with the report. Nothing reaches the project until the person loads the draft.",
+      "summary": "Offer a family definition as a draft in the family editor. The text is checked first; an invalid text is refused with the report. To fix or change a draft send only patch lines, never the whole text again. Nothing reaches the project until the person loads the draft.",
       "surface": "all",
       "text": "api.cmd.family_draft",
-      "version": 1
+      "version": 2
     },
     {
       "destructive": false,

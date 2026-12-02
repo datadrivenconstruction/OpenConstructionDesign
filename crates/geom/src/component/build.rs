@@ -7,7 +7,8 @@
 use super::expr::{Dim, ANGLE, LENGTH, NUMBER};
 use super::plant;
 use super::{
-    Axis, Expr, Family, FamilyError, Hosting, Profile, Resolved, Shape, SymShape, Vis,
+    Axis, Expr, Family, FamilyError, Hosting, Pattern, Profile, Resolved, Shape, SymShape, Vis, MAX_BUILT,
+    MAX_PATTERN,
     COARSE, FINE, MEDIUM, MODEL, PLAN,
 };
 use crate::math::{v2, v3, V2, V3};
@@ -181,6 +182,82 @@ fn prof(p: &Profile, r: &Resolved, lod: Lod, what: &str) -> Result<Prof, FamilyE
             })
         }
     }
+}
+
+/// Placement of one pattern copy: turn by `rot` about the origin, then move by `t`.
+#[derive(Clone, Copy)]
+struct Tf {
+    rot: f64,
+    t: V3,
+}
+
+impl Tf {
+    const ID: Tf = Tf { rot: 0.0, t: V3 { x: 0.0, y: 0.0, z: 0.0 } };
+    fn p2(&self, p: V2) -> V2 {
+        let (s, c) = self.rot.sin_cos();
+        v2(c * p.x - s * p.y + self.t.x, s * p.x + c * p.y + self.t.y)
+    }
+    fn p3(&self, p: V3) -> V3 {
+        let q = self.p2(v2(p.x, p.y));
+        v3(q.x, q.y, p.z + self.t.z)
+    }
+    /// `self` after `a`.
+    fn after(&self, a: &Tf) -> Tf {
+        let q = self.p3(a.t);
+        Tf { rot: self.rot + a.rot, t: q }
+    }
+}
+
+/// Copies of a solid's pattern clauses (one identity placement without any).
+fn placements(pat: &[Pattern], r: &Resolved, name: &str) -> Result<Vec<Tf>, FamilyError> {
+    let count = |e: &Expr| -> Result<usize, FamilyError> {
+        let n = num(e, r, NUMBER, name)?;
+        if !n.is_finite() || n < 0.5 || (n - n.round()).abs() > 1e-6 || n.round() as usize > MAX_PATTERN {
+            return Err(gerr(name, format!("pattern count must be a whole number from 1 to {MAX_PATTERN}, got {n}")));
+        }
+        Ok(n.round() as usize)
+    };
+    let l = |e: &Expr| num(e, r, LENGTH, name);
+    let mut out = vec![Tf::ID];
+    for p in pat {
+        let a = p.exprs();
+        let step: Vec<Tf> = match p {
+            Pattern::Array(_) => {
+                let d = v3(l(&a[1])?, l(&a[2])?, l(&a[3])?);
+                (0..count(&a[0])?).map(|k| Tf { rot: 0.0, t: d * k as f64 }).collect()
+            }
+            Pattern::Grid(_) => {
+                let (nx, ny, dx, dy) = (count(&a[0])?, count(&a[1])?, l(&a[2])?, l(&a[3])?);
+                (0..ny)
+                    .flat_map(|j| (0..nx).map(move |i| Tf { rot: 0.0, t: v3(dx * i as f64, dy * j as f64, 0.0) }))
+                    .collect()
+            }
+            Pattern::Polar(_) => {
+                let (n, c) = (count(&a[0])?, v2(l(&a[1])?, l(&a[2])?));
+                let sweep = num(&a[3], r, ANGLE, name)?;
+                let d = if sweep.abs() >= TAU - 1e-9 { sweep / n as f64 } else { sweep / (n.max(2) - 1) as f64 };
+                (0..n)
+                    .map(|k| {
+                        let turn = Tf { rot: d * k as f64, t: v3(0.0, 0.0, 0.0) };
+                        let back = turn.p2(c);
+                        Tf { rot: turn.rot, t: v3(c.x - back.x, c.y - back.y, 0.0) }
+                    })
+                    .collect()
+            }
+        };
+        out = out.iter().flat_map(|a| step.iter().map(move |s| s.after(a))).collect();
+        if out.len() > MAX_PATTERN {
+            return Err(gerr(name, format!("pattern makes {} copies, limit {MAX_PATTERN}", out.len())));
+        }
+    }
+    Ok(out)
+}
+
+fn placed(m: &Mb, outline: &[(V2, V2)], tf: &Tf) -> (Mb, Vec<(V2, V2)>) {
+    (
+        Mb { pos: m.pos.iter().map(|p| tf.p3(*p)).collect(), tris: m.tris.clone() },
+        outline.iter().map(|(a, b)| (tf.p2(*a), tf.p2(*b))).collect(),
+    )
 }
 
 /// Mesh accumulator for a single body.
@@ -735,7 +812,13 @@ impl Family {
             if r.hidden.contains(&s.name) {
                 continue;
             }
-            let (m, v, outline) = shape(&s.shape, r, lod, &s.name)?;
+            let (m0, v, outline0) = shape(&s.shape, r, lod, &s.name)?;
+            let tfs = placements(&s.pattern, r, &s.name)?;
+            if !s.pattern.is_empty() && parts.len() + tfs.len() > MAX_BUILT {
+                return Err(gerr(&s.name, format!("patterns make more than {MAX_BUILT} bodies")));
+            }
+            for tf in tfs {
+            let (m, outline) = placed(&m0, &outline0, &tf);
             // a bare tree has no foliage: the part stays, empty, with its plan outline
             if m.pos.is_empty() && matches!(s.shape, Shape::Plant { .. }) {
                 if !s.void && s.vis & PLAN != 0 && s.vis & lod.bit() != 0 {
@@ -804,6 +887,7 @@ impl Family {
                 visible,
                 size: (b[1].x - b[0].x).max(b[1].y - b[0].y).max(b[1].z - b[0].z),
             });
+            }
         }
         // A model cut into open pieces (one per material) bounds a volume together when the
         // pieces close along their shared edges: the volume is then the sum of signed volumes.
@@ -861,12 +945,15 @@ impl Family {
     pub fn void_meshes(&self, r: &Resolved, lod: Lod) -> Result<Vec<Mesh>, FamilyError> {
         let mut out = vec![];
         for s in self.solids.iter().filter(|s| s.void && !r.hidden.contains(&s.name)) {
-            let (m, _, _) = shape(&s.shape, r, lod, &s.name)?;
-            out.push(Mesh {
-                face_of: vec![0; m.tris.len()],
-                positions: m.pos,
-                triangles: m.tris,
-            });
+            let (m0, _, _) = shape(&s.shape, r, lod, &s.name)?;
+            for tf in placements(&s.pattern, r, &s.name)? {
+                let (m, _) = placed(&m0, &[], &tf);
+                out.push(Mesh {
+                    face_of: vec![0; m.tris.len()],
+                    positions: m.pos,
+                    triangles: m.tris,
+                });
+            }
         }
         Ok(out)
     }
