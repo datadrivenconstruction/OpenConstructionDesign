@@ -98,11 +98,13 @@ use crate::Error;
 /// `gridshell`/`gridshell_node`/`gridshell_bar` (additive, `migrate_54_freeform`).
 /// 56 - saved measurements `measure` with derived `measure_geo`/`measure_ref` (additive,
 /// `measure::migrate`).
+/// 57 - value citations `value_source` and project documents `attachment` (additive,
+/// `value_source::migrate`).
 /// Steps added by parallel branches merge here; each additive migration checks presence rather than `found < N`.
 pub(crate) const STEPS: &[i64] = &[
     1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26,
     27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47,
-    48, 49, 50, 51, 52, 53, 54, 56,
+    48, 49, 50, 51, 52, 53, 54, 56, 57,
 ];
 pub(crate) const VERSION: i64 = max_step(STEPS);
 
@@ -451,6 +453,7 @@ pub(crate) fn upgrade(db: &mut Connection, path: Option<&str>) -> Result<(), Err
     crate::calc_store::migrate(&tx)?;
     crate::topics::migrate(&tx)?;
     crate::value_src::migrate(&tx)?;
+    crate::value_source::migrate(&tx)?;
     crate::recipe::migrate(&tx)?;
     crate::mep::migrate_circuits(&tx)?;
     crate::depth::migrate(&tx)?;

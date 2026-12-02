@@ -803,13 +803,15 @@ pub(crate) fn shown(
 }
 
 /// Value of one parameter on the element, the key of its lock, whether it is locked and the
-/// value its type holds (for the «differs from type» marker), and who set the value.
+/// value its type holds (for the «differs from type» marker), who set the value and what it
+/// was read from.
 type PRow = (
     Option<ddc_model::PVal>,
     Option<lockui::LockKey>,
     bool,
     Option<ddc_model::PVal>,
     Option<ddc_model::ValueSrc>,
+    Option<ddc_model::value_source::Source>,
 );
 
 fn prow(ed: &Editor, d: &ParamDef, kind: &str, id: i64) -> PRow {
@@ -830,7 +832,10 @@ fn prow(ed: &Editor, d: &ParamDef, kind: &str, id: i64) -> PRow {
     let src = lk
         .as_ref()
         .and_then(|k| ed.model.value_src(&k.0, k.1, &k.2).ok().flatten());
-    (v, lk, locked, prop_head::type_value(ed, d, kind, id), src)
+    let cite = lk
+        .as_ref()
+        .and_then(|k| ed.model.value_source(&k.0, k.1, &k.2).ok().flatten());
+    (v, lk, locked, prop_head::type_value(ed, d, kind, id), src, cite)
 }
 
 /// Selected element properties: values of the project parameters for its category.
@@ -881,6 +886,9 @@ pub fn props(ui: &mut egui::Ui, ed: &mut Editor, ru: bool) {
                         if crate::value_src_ui::badge(ui, s, ru) {
                             verify = row.1.clone();
                         }
+                    }
+                    if let Some(c) = &row.5 {
+                        crate::value_src_ui::cite_marker(ui, c, ru);
                     }
                 };
                 let ov = v.is_some() && prop_head::overridden(v.as_ref(), row.3.as_ref());

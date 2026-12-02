@@ -164,6 +164,29 @@ pub fn edit_level(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
     add_op(c, a, cx, PlanOp::Tool(ToolAct::EditLevel { id, name, elevation }))
 }
 
+/// `set_value_source`: where a value comes from — link, page, quote, confidence, attachment.
+pub fn set_value_source(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
+    let r = a["ref"].as_str().map(str::trim).ok_or_else(|| bad("ref", "needs table:id, wall:5"))?;
+    let (table, id) = super::qspatial::parse_ref(r).map_err(|e| bad("ref", &e))?;
+    let name = name_arg(a, "name")?.ok_or_else(|| bad("name", "needs the value name"))?;
+    let text = |k: &str| a[k].as_str().map(str::trim).filter(|s| !s.is_empty()).map(str::to_string);
+    let src = if flag(a, "clear", false)? {
+        None
+    } else {
+        let s = ddc_model::value_source::Source {
+            url: text("url"),
+            page: a["page"].as_u64().map(|p| p as u32),
+            quote: text("quote"),
+            confidence: finite(&a["confidence"]),
+            attachment: a["attachment"].as_i64(),
+        };
+        s.check().map_err(|e| bad("source", &e))?;
+        Some(s)
+    };
+    let act = ToolAct::SetValueSource { table: table.to_string(), id, name, src };
+    add_op(c, a, cx, PlanOp::Tool(act))
+}
+
 pub fn delete_level(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let id = level_arg(c, a, "level")?;
     add_op(c, a, cx, PlanOp::Tool(ToolAct::DeleteLevel { id }))

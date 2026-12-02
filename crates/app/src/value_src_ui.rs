@@ -57,6 +57,59 @@ pub fn tip(s: &ValueSrc, ru: bool) -> String {
     lines.join("\n")
 }
 
+/// The project's precise mode: AI family drafts must cite every dimension. One undo step.
+pub fn precise_toggle(ui: &mut egui::Ui, ed: &mut Editor, ru: bool) {
+    let th = ddc_ui::theme::of(ui.ctx());
+    let mut on = ed.model.precise_sources();
+    let label = crate::tr_str(ru, "value_source.precise");
+    if ddc_ui::widgets::checkbox(ui, &th, &mut on, &label).changed() {
+        set_precise(ed, on);
+    }
+}
+
+pub fn set_precise(ed: &mut Editor, on: bool) {
+    let f = move |m: &mut Model| m.set_precise_sources(on);
+    if let Err(e) = ed.run_op(OpFn(Arc::new(f))) {
+        ed.status = Some(e.to_string());
+    }
+}
+
+/// The tooltip of a citation: link, page, quote and confidence, one per line.
+pub fn cite_tip(s: &ddc_model::value_source::Source, ru: bool) -> String {
+    let mut lines = vec![crate::tr_str(ru, "value_source.tip.title").to_string()];
+    if let Some(u) = &s.url {
+        lines.push(u.clone());
+    }
+    if let Some(p) = s.page {
+        lines.push(crate::tr_lang(ru, "value_source.tip.page", &[("n", &p.to_string())]));
+    }
+    if let Some(q) = &s.quote {
+        lines.push(format!("\u{201c}{q}\u{201d}"));
+    }
+    if let Some(c) = s.confidence {
+        let p = format!("{:.0}", c * 100.0);
+        lines.push(crate::tr_lang(ru, "value_source.tip.conf", &[("p", &p)]));
+    }
+    if let Some(a) = s.attachment {
+        lines.push(crate::tr_lang(ru, "value_source.tip.att", &[("id", &a.to_string())]));
+    }
+    lines.join("\n")
+}
+
+/// The small source marker beside a value; a link opens on click.
+pub fn cite_marker(ui: &mut egui::Ui, s: &ddc_model::value_source::Source, ru: bool) {
+    let th = ddc_ui::theme::of(ui.ctx());
+    let low = s.confidence.is_some_and(|c| c < 0.5);
+    let color = if low { th.c("warning") } else { crate::ui_kit::weak(ui) };
+    let text = th.rich(Role::Caption, crate::tr_str(ru, "value_source.badge")).color(color);
+    let r = ui
+        .add(egui::Label::new(text).sense(egui::Sense::click()))
+        .on_hover_text(cite_tip(s, ru));
+    if let (true, Some(u)) = (r.clicked(), &s.url) {
+        ui.ctx().open_url(egui::OpenUrl::new_tab(u));
+    }
+}
+
 /// The badge beside a value; `true` when the person asked to mark it verified (a click on an
 /// unverified one, or the menu item).
 pub fn badge(ui: &mut egui::Ui, s: &ValueSrc, ru: bool) -> bool {
@@ -220,6 +273,28 @@ pub(crate) fn test_editor() -> (Editor, i64, i64) {
 mod tests {
     use super::*;
     use ddc_model::{Edit, PVal, ParamSpec, ParamType};
+
+    #[test]
+    fn citation_tip_and_precise_toggle() {
+        let s = ddc_model::value_source::Source {
+            url: Some("https://maker.example/a.pdf".into()),
+            page: Some(7),
+            quote: Some("W 1200".into()),
+            confidence: Some(0.85),
+            attachment: Some(2),
+        };
+        let en = cite_tip(&s, false);
+        for want in ["https://maker.example/a.pdf", "7", "W 1200", "85%", "#2"] {
+            assert!(en.contains(want), "{want}: {en}");
+        }
+        assert_ne!(cite_tip(&s, true), en, "ru text");
+        let (mut ed, _, _) = editor();
+        assert!(!ed.model.precise_sources());
+        set_precise(&mut ed, true);
+        assert!(ed.model.precise_sources());
+        ed.model.undo().unwrap();
+        assert!(!ed.model.precise_sources());
+    }
 
     const T0: i64 = 1_700_000_000;
 
