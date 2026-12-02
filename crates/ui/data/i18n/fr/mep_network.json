@@ -102,6 +102,8 @@
  "mep.issue.rule_insulation": "Tronçon {run}: isolation {value} mm, minimum exigé {limit} mm ({cite}).",
  "mep.issue.rule_slope": "Tronçon {run}: pente {value} %, minimum exigé {limit} % ({cite}).",
  "mep.issue.rule_speed": "Tronçon {run}: vitesse {value} m/s, maximum admis {limit} m/s ({cite}).",
+ "mep.issue.rule_wall": "Tronçon {run}: axe du tube au mur {value} mm, minimum exigé {limit} mm ({cite}).",
+ "mep.issue.run_close": "Tronçon {run}: seulement {gap} mm libres jusqu'au tronçon voisin {other} ; écartez-les.",
  "mep.issue.slope_low": "Le tronçon {run} a une pente de {pct} %, la valeur de référence est d'au moins {min} %.",
  "mep.issue.slope_reverse": "Le tronçon {run} a une pente dans le mauvais sens ; l'extrémité ouverte la plus basse de la plus grande section est prise comme sortie."
 }

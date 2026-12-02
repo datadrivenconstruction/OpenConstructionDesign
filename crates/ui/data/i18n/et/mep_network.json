@@ -102,6 +102,8 @@
  "mep.issue.rule_insulation": "Trass {run}: isolatsioon {value} mm, nõutav vähemalt {limit} mm ({cite}).",
  "mep.issue.rule_slope": "Trass {run}: kalle {value} %, nõutav vähemalt {limit} % ({cite}).",
  "mep.issue.rule_speed": "Trass {run}: kiirus {value} m/s, lubatud kõige rohkem {limit} m/s ({cite}).",
+ "mep.issue.rule_wall": "Trass {run}: toru telg seinast {value} mm, nõutav vähemalt {limit} mm ({cite}).",
+ "mep.issue.run_close": "Trass {run}: kõrvaltrassini {other} on vaid {gap} mm vaba ruumi; nihutage eemale.",
  "mep.issue.slope_low": "Trassi {run} kalle on {pct} %, suunav väärtus on vähemalt {min} %.",
  "mep.issue.slope_reverse": "Trassi {run} kalle on vale suunaga; väljavooluna võetakse suurima lõike madalaim vaba ots."
 }

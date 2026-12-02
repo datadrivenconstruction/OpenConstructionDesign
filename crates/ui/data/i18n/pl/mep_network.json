@@ -102,6 +102,8 @@
  "mep.issue.rule_insulation": "Trasa {run}: izolacja {value} mm, wymagane co najmniej {limit} mm ({cite}).",
  "mep.issue.rule_slope": "Trasa {run}: spadek {value} %, wymagane co najmniej {limit} % ({cite}).",
  "mep.issue.rule_speed": "Trasa {run}: prędkość {value} m/s, dopuszczalne najwyżej {limit} m/s ({cite}).",
+ "mep.issue.rule_wall": "Trasa {run}: oś rury od ściany {value} mm, wymagane co najmniej {limit} mm ({cite}).",
+ "mep.issue.run_close": "Trasa {run}: tylko {gap} mm wolnego miejsca do sąsiedniej trasy {other}; odsuń je.",
  "mep.issue.slope_low": "Trasa {run} ma spadek {pct} %, wartość orientacyjna to co najmniej {min} %.",
  "mep.issue.slope_reverse": "Trasa {run} ma spadek w złą stronę; jako wypływ przyjęto najniższy otwarty koniec największego przekroju."
 }

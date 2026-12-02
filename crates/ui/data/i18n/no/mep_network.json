@@ -102,6 +102,8 @@
  "mep.issue.rule_insulation": "Løp {run}: isolasjon {value} mm, krevd minst {limit} mm ({cite}).",
  "mep.issue.rule_slope": "Løp {run}: fall {value} %, krevd minst {limit} % ({cite}).",
  "mep.issue.rule_speed": "Løp {run}: hastighet {value} m/s, tillatt høyst {limit} m/s ({cite}).",
+ "mep.issue.rule_wall": "Løp {run}: rørakse til vegg {value} mm, krevd minst {limit} mm ({cite}).",
+ "mep.issue.run_close": "Løp {run}: bare {gap} mm fri plass til naboløpet {other}; flytt dem fra hverandre.",
  "mep.issue.slope_low": "Løp {run} har et fall på {pct} %, veiledende verdi er minst {min} %.",
  "mep.issue.slope_reverse": "Løp {run} har fall i feil retning; den laveste åpne enden av det største snittet regnes som utløp."
 }
