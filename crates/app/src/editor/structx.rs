@@ -104,7 +104,7 @@ pub struct StructFp {
 }
 
 impl StructFp {
-    pub fn load(m: &Model, level: i64) -> StructFp {
+    pub fn load(m: &Model, level: i64, shown: crate::rebar_scene::Shown) -> StructFp {
         let mut fp = StructFp::default();
         let core = crate::tools::core_footprints(m, level);
         let own = m.struct_footprints(level).unwrap_or_default();
@@ -123,8 +123,8 @@ impl StructFp {
             fp.items.push((crate::scene_ids::EXT_FITTING, key, rings));
         }
         let hosted = [
-            (EXT_REBAR, crate::rebar_scene::pick_sets(m, level)),
-            (EXT_ANALYTICAL, crate::rebar_scene::pick_members(m, level)),
+            (EXT_REBAR, crate::rebar_scene::pick_sets(m, level, shown)),
+            (EXT_ANALYTICAL, crate::rebar_scene::pick_members(m, level, shown)),
         ];
         for (c, items) in hosted {
             for (id, rings) in items {
@@ -237,7 +237,7 @@ pub fn level_parts(ed: &Editor, level: i64) -> Parts {
 impl Editor {
     /// Level outlines and a selection without vanished elements (called from `reload`).
     pub(super) fn struct_reload(&mut self) {
-        self.struct_fp = StructFp::load(&self.model, self.level);
+        self.struct_fp = StructFp::load(&self.model, self.level, self.hosted);
         let fp = &self.struct_fp;
         self.selection.retain(|s| {
             !matches!(s, Sel::Ext(c, id)

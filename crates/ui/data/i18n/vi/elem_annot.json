@@ -1,3 +1,4 @@
 {
- "elem.no.anno_schedule": "Chú thích thuộc về góc nhìn của nó và không được liệt kê trong bảng thống kê. Hãy dùng công cụ chú thích của góc nhìn để tìm và sửa chúng."
+ "elem.no.anno_schedule": "Chú thích thuộc về góc nhìn của nó và không được liệt kê trong bảng thống kê. Hãy dùng công cụ chú thích của góc nhìn để tìm và sửa chúng.",
+ "elem.no.anno_3d": "Chú thích chỉ được vẽ trong góc nhìn 2D của nó và không có khối 3D. Hãy sửa chúng trong góc nhìn nơi chúng được đặt."
 }

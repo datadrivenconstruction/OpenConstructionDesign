@@ -1,3 +1,4 @@
 {
- "elem.no.anno_schedule": "Anmerkungen gehören zu ihrer Ansicht und sind nicht in Listen aufgeführt. Zum Suchen und Bearbeiten die Anmerkungswerkzeuge der Ansicht nutzen."
+ "elem.no.anno_schedule": "Anmerkungen gehören zu ihrer Ansicht und sind nicht in Listen aufgeführt. Zum Suchen und Bearbeiten die Anmerkungswerkzeuge der Ansicht nutzen.",
+ "elem.no.anno_3d": "Anmerkungen werden nur in ihrer 2D-Ansicht gezeichnet und haben keinen 3D-Körper. Bearbeiten Sie sie in der Ansicht, in der sie platziert wurden."
 }

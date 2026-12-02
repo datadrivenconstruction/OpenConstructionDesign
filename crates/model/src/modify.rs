@@ -862,8 +862,9 @@ pub(crate) fn apply(
                 crate::datum_xf::detach(db, t, n)?;
             }
             n
-        } else if let Target::Mesh(m) = t {
-            // the body is not snapshot: undo re-applies the inverse transform
+        } else if let (Target::Mesh(m), true) = (t, crate::meshes::exact_inverse(xf.m)) {
+            // the body is not snapshot: undo re-applies the inverse transform; a turn off the
+            // axes does not round-trip exactly, so it snapshots the body instead
             let (sql, args) = crate::meshes::xf_inverse(m, xf.m, xf.t, 0.0)?;
             s.push_front(&sql, args);
             id0

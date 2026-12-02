@@ -170,7 +170,7 @@ impl State {
             *out.lock().unwrap() = m.mep_draw(&name, kind, &spec)?;
             Ok(())
         })))?;
-        ed.tool.layer.sync(&ed.model, ed.level, ed.revision);
+        ed.tool.layer.sync(&ed.model, ed.level, ed.revision, ed.hosted);
         self.clear();
         let id = *id.lock().unwrap();
         Ok(id)
