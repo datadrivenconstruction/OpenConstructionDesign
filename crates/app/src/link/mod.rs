@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Editor side of the ERP link: `ddc gen` (brief to model) and `ddc publish` (model to revision).
 //! Nothing here runs unless a command asks for it; the editor does not depend on it.
-//! `erp` + `panel`: the windowed editor's linked session and "Publish to ERP" (E5).
+//! `erp` + `panel`: the windowed editor's linked session and "Publish to ERP".
 //! `gen` and `foundation` build without the `link` feature (the browser build generates too).
 
 #[cfg(feature = "link")]

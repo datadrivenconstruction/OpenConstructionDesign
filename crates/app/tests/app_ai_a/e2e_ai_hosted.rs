@@ -47,7 +47,7 @@ fn drafts_and_applies(spec: J) -> Editor {
     ed
 }
 
-/// S08 of the live run: the villa on a 3 m fall to the north, placed on its plot.
+/// S08: the villa on a 3 m fall to the north, placed on its plot.
 #[test]
 fn the_sloped_villa_with_hip_roof_and_terrain_applies() {
     let ed = drafts_and_applies(json!({"typology": "house", "floors": 2, "floor_height": 3.0,
@@ -62,7 +62,7 @@ fn the_sloped_villa_with_hip_roof_and_terrain_applies() {
     assert!(count(&ed.model, "toposolid") >= 1);
 }
 
-/// S12 of the live run: seven storeys, shops below offices, U round a court, curtain wall.
+/// S12: seven storeys, shops below offices, U round a court, curtain wall.
 #[test]
 fn the_u_shaped_mixed_use_block_applies() {
     for width in [30, 36] {

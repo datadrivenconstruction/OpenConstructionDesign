@@ -231,12 +231,12 @@ pub fn arrow_at(c: Pos2, s: Step) -> Pos2 {
 /// Tooltip key of a step arrow.
 pub fn arrow_tip(s: Step) -> &'static str {
     match s {
-        Step::Up => "view_cube.cube.up",
-        Step::Down => "view_cube.cube.down",
-        Step::Left => "view_cube.cube.left",
-        Step::Right => "view_cube.cube.right",
-        Step::TurnCw => "view_cube.cube.cw",
-        Step::TurnCcw => "view_cube.cube.ccw",
+        Step::Up => "orient_cube.cube.up",
+        Step::Down => "orient_cube.cube.down",
+        Step::Left => "orient_cube.cube.left",
+        Step::Right => "orient_cube.cube.right",
+        Step::TurnCw => "orient_cube.cube.cw",
+        Step::TurnCcw => "orient_cube.cube.ccw",
     }
 }
 
@@ -325,7 +325,7 @@ pub fn show(
     let th = ddc_ui::theme::of(ui.ctx());
     let tone = ddc_ui::theme::sem(v.dark);
     let (ink, edge, hot) = (tone.cube_ink, tone.cube_edge, tone.hover);
-    let cube_id = ui.id().with("viewcube");
+    let cube_id = ui.id().with("orient_cube");
     let resp = ui.interact(
         egui::Rect::from_center_size(c, egui::Vec2::splat(RING_OUT * 2.0)),
         cube_id,
@@ -619,10 +619,10 @@ pub fn show(
     // right click: projection (the view bar's switch), home and fit
     let persp = !v.camera.ortho;
     let rows: Vec<(MenuAct, String, bool, bool)> = [
-        (MenuAct::Persp, "view_cube.cube.persp", persp, true),
-        (MenuAct::Ortho, "view_cube.cube.ortho", !persp, true),
-        (MenuAct::Home, "view_cube.cube.home", false, true),
-        (MenuAct::Fit, "view_cube.cube.fit", false, extents.is_some()),
+        (MenuAct::Persp, "orient_cube.cube.persp", persp, true),
+        (MenuAct::Ortho, "orient_cube.cube.ortho", !persp, true),
+        (MenuAct::Home, "orient_cube.cube.home", false, true),
+        (MenuAct::Fit, "orient_cube.cube.fit", false, extents.is_some()),
         (MenuAct::SetHome, "v3d.home.set", false, true),
         (MenuAct::ResetHome, "v3d.home.reset", false, v.nav.home.is_some()),
     ]
@@ -852,10 +852,10 @@ mod tests {
             ddc_ui::Catalog::new(ddc_ui::Lang::Ru),
         );
         let menu = [
-            "view_cube.cube.persp",
-            "view_cube.cube.ortho",
-            "view_cube.cube.home",
-            "view_cube.cube.fit",
+            "orient_cube.cube.persp",
+            "orient_cube.cube.ortho",
+            "orient_cube.cube.home",
+            "orient_cube.cube.fit",
         ];
         for k in Step::ALL.map(arrow_tip).into_iter().chain(menu) {
             assert!(super::super::LABEL_KEYS.contains(&k), "{k}");

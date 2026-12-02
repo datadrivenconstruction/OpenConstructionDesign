@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Every event script in `tests/ix/*.ixs` replays on an empty editor without a window and
-//! its checks hold (INTERACTIONS.md §2).
+//! its checks hold.
 use ddc_app::editor::Editor;
 use ddc_app::interact::script::{parse, run};
 use std::time::{Duration, Instant};

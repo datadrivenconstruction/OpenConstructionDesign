@@ -813,7 +813,7 @@ mod tests {
     }
 }
 
-/// Screens of each mode, light and dark, at 1x and 2x, into `C:/tmp/ui_mode_shots` (or
+/// Screens of each mode, light and dark, at 1x and 2x, into `ui_mode_shots` of the temp folder (or
 /// `$DDC_SHOTS`): `cargo test -p ddc-app --lib ui_mode_shots -- --ignored`.
 #[cfg(all(test, feature = "gui"))]
 mod shots {
@@ -826,7 +826,7 @@ mod shots {
         let (pick, desc) = crate::gfx::choose(&crate::gfx::candidates(None, false), &mut |_| {})
             .expect("graphics adapter");
         let rs = crate::shot::render_state(pick).unwrap();
-        let dir = std::env::var("DDC_SHOTS").unwrap_or_else(|_| "C:/tmp/ui_mode_shots".into());
+        let dir = std::env::var("DDC_SHOTS").map_or_else(|_| std::env::temp_dir().join("ui_mode_shots"), std::path::PathBuf::from);
         std::fs::create_dir_all(&dir).unwrap();
         for mode in UiMode::ALL {
             for theme in ["light", "dark"] {
@@ -859,8 +859,8 @@ mod shots {
                     let size = ((1280.0 * scale) as u32, (800.0 * scale) as u32);
                     let ctx = egui::Context::default();
                     let px = crate::shot::frame(&rs, &ctx, size, scale, 12, None, |c, _| app.ui(c, Some(&rs)));
-                    let f = format!("{dir}/{}_{theme}_{scale:.0}x.png", mode.key());
-                    crate::shot::save_png(std::path::Path::new(&f), size, &px).unwrap();
+                    let f = dir.join(format!("{}_{theme}_{scale:.0}x.png", mode.key()));
+                    crate::shot::save_png(&f, size, &px).unwrap();
                 }
             }
         }

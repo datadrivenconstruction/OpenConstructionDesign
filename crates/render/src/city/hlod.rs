@@ -4,7 +4,7 @@
 //! triangle-box overlap), enclosed empty space is filled from outside, and the exposed faces are
 //! merged into quads per label. Every proxy surface point lies within `error` metres of the
 //! geometry it was built from; a proxy built from another proxy adds the errors, so the error grows
-//! monotonically up the tree. Contract: `docs/CITY1.md`.
+//! monotonically up the tree.
 
 use crate::chunks::Instanced;
 use crate::scene::{is_translucent, mesh_box, tag_rgb, Aabb, SceneMesh};

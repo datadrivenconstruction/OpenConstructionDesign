@@ -160,7 +160,7 @@ fn the_3d_plane_reaches_the_editor_only_when_the_user_set_one() {
     sync(&mut a);
     let s = a.ed.work_plane.clone().expect("shown");
     assert!((s.plane.origin - w.origin).length() < 1e-5);
-    assert_eq!(s.name, a.sh.cat.t("view_cube.wp.face"));
+    assert_eq!(s.name, a.sh.cat.t("orient_cube.wp.face"));
     assert!(crate::edit3d::wp_win::save(&mut a, "Gable"));
     sync(&mut a);
     assert_eq!(a.ed.work_plane.as_ref().unwrap().name, "Gable");

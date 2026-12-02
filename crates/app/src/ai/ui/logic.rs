@@ -11,7 +11,7 @@ use ddc_model::{ElKey, RowKind};
 use ddc_ui::Catalog;
 use std::collections::HashSet;
 
-/// Every state the panel can be in, each with its own face (§11).
+/// Every state the panel can be in, each with its own face.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PanelState {
     NoProfile,

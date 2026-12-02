@@ -23,7 +23,7 @@ for line in sec.splitlines():
                  "surfaces": where.split(), "stage": stage})
     ru[cid] = label
 
-# §5.9 universal commands: expanded by hand from the table (multi-id rows); ru labels in tools/data/commands_ru.json.
+# Universal commands, expanded by hand (multi-id rows); ru labels in tools/data/commands_ru.json.
 UNIV = [
         ("app.palette", ["Ctrl+K", "Ctrl+Shift+P"]),
         ("app.where_is", ["Ctrl+Shift+K"]),

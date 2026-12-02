@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! `create` of doors, windows, rooms, slabs, roofs and columns (docs/design/AI_NATIVE.md, "Lowering").
+//! `create` of doors, windows, rooms, slabs, roofs and columns.
 //!
 //! Each kind runs the model function the editor tools use (`add_opening_with`, `add_room`,
 //! `add_slab`, `add_column`). Field names are the ones the XLSX adapter emits, so an envelope

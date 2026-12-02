@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! Toasts offer Undo or Redo only for the exact history entry they report (audit item 9).
+//! Toasts offer Undo or Redo only for the exact history entry they report.
 use super::EditorApp;
 use crate::editor::{Editor, Sel};
 use ddc_ui::notify::STEP_CMDS;

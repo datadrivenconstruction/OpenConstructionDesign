@@ -64,12 +64,12 @@ impl Layout {
 
     pub fn key(self) -> &'static str {
         match self {
-            Layout::One => "view_cube.layout.one",
-            Layout::Cols2 => "view_cube.layout.cols2",
-            Layout::Rows2 => "view_cube.layout.rows2",
-            Layout::Left3 => "view_cube.layout.left3",
-            Layout::Top3 => "view_cube.layout.top3",
-            Layout::Quad => "view_cube.layout.quad",
+            Layout::One => "orient_cube.layout.one",
+            Layout::Cols2 => "orient_cube.layout.cols2",
+            Layout::Rows2 => "orient_cube.layout.rows2",
+            Layout::Left3 => "orient_cube.layout.left3",
+            Layout::Top3 => "orient_cube.layout.top3",
+            Layout::Quad => "orient_cube.layout.quad",
         }
     }
 }
@@ -563,19 +563,19 @@ pub fn src_label(ed: &Editor, panes: &Panes, cat: &Catalog, s: Src) -> String {
     match s {
         Src::Plan(l) => {
             let name = ed.levels().into_iter().find(|x| x.0 == l).map(|x| x.1).unwrap_or_default();
-            cat.tf("view_cube.src.plan", &[("level", &name)])
+            cat.tf("orient_cube.src.plan", &[("level", &name)])
         }
-        Src::D3(k) if !panes.cam_exists(k) => cat.t("view_cube.src.d3new"),
+        Src::D3(k) if !panes.cam_exists(k) => cat.t("orient_cube.src.d3new"),
         Src::D3(k) => {
             let many = (0..CAMS).filter(|&j| panes.cam_exists(j)).count() > 1;
             if many {
-                cat.tf("view_cube.src.d3n", &[("n", &(k + 1).to_string())])
+                cat.tf("orient_cube.src.d3n", &[("n", &(k + 1).to_string())])
             } else {
-                cat.t("view_cube.src.d3")
+                cat.t("orient_cube.src.d3")
             }
         }
         Src::View(id) => ed.view_spec(id).map(display_name).unwrap_or_default(),
-        Src::Empty => cat.t("view_cube.src.pick"),
+        Src::Empty => cat.t("orient_cube.src.pick"),
     }
 }
 
@@ -644,11 +644,11 @@ fn header(ui: &mut egui::Ui, th: &ddc_ui::Theme, i: usize, head: Rect, many: boo
     let cur = cx.panes.panes[i].src;
     let closed = label(cur);
     let max_tip = cx.cat.t(if cx.panes.max.is_some() {
-        "view_cube.pane.restore"
+        "orient_cube.pane.restore"
     } else {
-        "view_cube.pane.max"
+        "orient_cube.pane.max"
     });
-    let menu_tip = cx.cat.t("view_cube.pane.menu");
+    let menu_tip = cx.cat.t("orient_cube.pane.menu");
     let inner = head.shrink2(egui::vec2(space::XS, space::XS));
     let mut pick = None;
     let mut max = false;
@@ -668,7 +668,7 @@ fn header(ui: &mut egui::Ui, th: &ddc_ui::Theme, i: usize, head: Rect, many: boo
             let r = widgets::field::dropdown_shown(
                 ui,
                 th,
-                ("view_cube.src", i),
+                ("orient_cube.src", i),
                 &mut sel,
                 &refs,
                 Some(w),
@@ -729,7 +729,7 @@ fn menu(ui: &mut egui::Ui, th: &ddc_ui::Theme, cx: &Cx<'_>, i: usize) -> Option<
             ui.close();
         }
     };
-    widgets::menu::menu_section(ui, th, &cx.cat.t("view_cube.menu.style"));
+    widgets::menu::menu_section(ui, th, &cx.cat.t("orient_cube.menu.style"));
     match pane.src {
         Src::D3(_) => {
             for s in VisualStyle::ALL {
@@ -738,7 +738,7 @@ fn menu(ui: &mut egui::Ui, th: &ddc_ui::Theme, cx: &Cx<'_>, i: usize) -> Option<
             }
         }
         Src::View(_) => {
-            let label = cx.cat.t("view_cube.detail.template");
+            let label = cx.cat.t("orient_cube.detail.template");
             row(ui, &label, pane.detail.is_none(), true, Pick::Detail(None));
             for d in DetailLevel::ALL {
                 let label = cx.cat.t(&format!("view_gfx.detail.{}", d.key()));
@@ -746,19 +746,19 @@ fn menu(ui: &mut egui::Ui, th: &ddc_ui::Theme, cx: &Cx<'_>, i: usize) -> Option<
             }
         }
         Src::Plan(_) | Src::Empty => {
-            let label = cx.cat.t("view_cube.detail.plan");
+            let label = cx.cat.t("orient_cube.detail.plan");
             row(ui, &label, false, false, Pick::Detail(None));
         }
     }
     widgets::menu_divider(ui, th);
-    widgets::menu::menu_section(ui, th, &cx.cat.t("view_cube.menu.layout"));
+    widgets::menu::menu_section(ui, th, &cx.cat.t("orient_cube.menu.layout"));
     for l in Layout::ALL {
         let label = cx.cat.t(l.key());
         let on = cx.panes.max.is_none() && cx.panes.layout == l;
         row(ui, &label, on, true, Pick::Layout(l));
     }
     widgets::menu_divider(ui, th);
-    let label = cx.cat.t("view_cube.menu.off");
+    let label = cx.cat.t("orient_cube.menu.off");
     row(ui, &label, false, true, Pick::Off);
     pick
 }
@@ -832,9 +832,9 @@ fn pane_body(ui: &mut egui::Ui, th: &ddc_ui::Theme, i: usize, body: Rect, cx: &m
             }
             ui.scope_builder(egui::UiBuilder::new().max_rect(card), |ui| {
                 let (title, hint, action) = (
-                    cx.cat.t("view_cube.empty.title"),
-                    cx.cat.t("view_cube.empty.hint"),
-                    cx.cat.t("view_cube.empty.action"),
+                    cx.cat.t("orient_cube.empty.title"),
+                    cx.cat.t("orient_cube.empty.hint"),
+                    cx.cat.t("orient_cube.empty.action"),
                 );
                 if widgets::empty_state(ui, th, None, &title, &hint, Some(&action)) {
                     out.compass = true;
@@ -852,16 +852,16 @@ fn say(a: &mut EditorApp, key: &str) {
 fn h_panes(a: &mut EditorApp) {
     if a.panes.on {
         a.panes.on = false;
-        say(a, "view_cube.panes.off");
+        say(a, "orient_cube.panes.off");
     } else {
         a.panes.enable(&a.ed, a.view.nav.style);
-        say(a, "view_cube.panes.on");
+        say(a, "orient_cube.panes.on");
     }
 }
 
 fn h_pane_max(a: &mut EditorApp) {
     if !a.panes.on {
-        return say(a, "view_cube.max.no_panes");
+        return say(a, "orient_cube.max.no_panes");
     }
     a.panes.toggle_max();
 }

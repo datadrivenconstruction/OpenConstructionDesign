@@ -1564,7 +1564,7 @@ impl EditorApp {
         let ru = self.sh.cat.lang == Lang::Ru;
         let line = self.sh.theme.c("border.strong");
         // the same words as the view header: prefix, separator and order from the catalog
-        let plan_title = self.sh.cat.tf("view_cube.src.plan", &[("level", &self.ed.level_name())]);
+        let plan_title = self.sh.cat.tf("orient_cube.src.plan", &[("level", &self.ed.level_name())]);
         let (plan, view, scene, ed, sview, panes) = (
             &mut self.plan,
             &mut self.view,

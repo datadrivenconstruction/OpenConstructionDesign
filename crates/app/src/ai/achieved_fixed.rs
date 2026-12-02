@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Phrases of `achieved` that tests fix word for word, and those tests.
-//! The idea follows pascalorg/editor `packages/core/src/agent-operations/achieved.ts`
-//! (MIT License, Copyright (c) Pascal).
 
 pub(super) fn count(asked: usize, made: usize) -> String {
     format!("asked for {asked} elements, the model holds {made}")

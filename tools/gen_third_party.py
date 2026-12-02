@@ -12,7 +12,7 @@ import json, os, re, subprocess, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TARGETS = ["x86_64-pc-windows-msvc", "x86_64-apple-darwin", "aarch64-apple-darwin", "x86_64-unknown-linux-gnu"]
-# Source of truth: legal/LICENSE_POLICY.md; keep in sync with deny.toml.
+# Keep in sync with deny.toml.
 ALLOWED = {"MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "ISC", "Zlib", "Unicode-3.0", "BSL-1.0",
            "CC0-1.0", "OFL-1.1", "Ubuntu-font-1.0", "MIT-0", "0BSD", "Unlicense"}
 # Allowed only when the crate is shipped unmodified; always reported.

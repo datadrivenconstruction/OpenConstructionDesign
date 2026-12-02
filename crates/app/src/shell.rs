@@ -173,7 +173,7 @@ pub const REGISTER: &[fn(&mut EditorApp)] = &[
     crate::script_rec::register,
 ];
 
-/// Status-bar hint key `hint.<tool>.<step>` (TOOLS_UI §7).
+/// Status-bar hint key `hint.<tool>.<step>`.
 pub fn hint_key(tool: &str, step: &str) -> String {
     format!("hint.{tool}.{step}")
 }

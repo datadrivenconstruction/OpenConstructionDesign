@@ -10,7 +10,7 @@ use ddc_geom::{v2, v3, Tol, V2, V3};
 /// Chord sag of an arc band, m.
 const SAG: f64 = 0.01;
 
-/// Colour role of a primitive; canvas tokens `preview` and `error` (DESIGN_SYSTEM.md).
+/// Colour role of a primitive; canvas tokens `preview` and `error`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Style {
     Line,

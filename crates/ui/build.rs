@@ -53,7 +53,7 @@ fn arr(name: &str, files: &[String]) -> String {
 }
 
 /// The generated icon set `icons_v4/<direction>/<master>/<name>.svg` keyed
-/// `direction/master/name` (tools/icons/gen.py writes it; ICONS_V4.md).
+/// `direction/master/name` (tools/icons/gen.py writes it).
 fn icons_v4(root: &str) -> String {
     let mut items: Vec<(String, String)> = Vec::new();
     for dir in ["outline", "duotone", "filled"] {
@@ -73,7 +73,7 @@ fn icons_v4(root: &str) -> String {
 }
 
 /// The ribbon set `assets/icons3/<master>/<name>.svg` keyed `master/name`
-/// (tools/icons/ribbon.py writes it; ICONS_V4.md).
+/// (tools/icons/ribbon.py writes it).
 fn icons_ribbon(root: &str) -> String {
     let mut body = String::new();
     for px in ["16", "20", "24"] {

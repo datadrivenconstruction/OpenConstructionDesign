@@ -1945,7 +1945,7 @@ pub(crate) fn snap_text(sn: crate::snap::Snap, all: &[crate::snap::Snap], idx: u
     }
 }
 
-/// Plan snap glyph (shape distinguishable without color, INTERACTIONS §1.4).
+/// Plan snap glyph (shape distinguishable without color).
 pub(crate) fn snap_glyph(k: SnapKind) -> SnapGlyph {
     match k {
         SnapKind::Endpoint => SnapGlyph::Square,

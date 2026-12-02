@@ -334,7 +334,7 @@ fn run_stadium(ed: &mut Editor) {
 
 /// `meta.project_uid`, `phase_current` and `schema_version` are INTEGER in files the app made:
 /// run_script read the uid as text and failed with "Invalid column type Integer at index: 0,
-/// name: value" on every call (H04, 12 failures).
+/// name: value" on every call.
 #[test]
 fn run_script_works_on_a_file_whose_meta_values_are_integers() {
     let mut ed = Editor::new_in_memory().unwrap();

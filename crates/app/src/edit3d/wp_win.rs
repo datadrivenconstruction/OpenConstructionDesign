@@ -112,12 +112,12 @@ pub fn entries(ed: &Editor, cat: &Catalog) -> Vec<Entry> {
         .collect();
     v.extend(ed.levels().into_iter().map(|(id, name, z)| Entry {
         source: Source::Level(id, 0.0),
-        name: cat.tf("view_cube.wp.level_plane", &[("level", &name)]),
+        name: cat.tf("orient_cube.wp.level_plane", &[("level", &name)]),
         plane: level_plane(z),
     }));
     for g in ed.model.grids().unwrap_or_default() {
         if let Some(plane) = grid_plane(&g) {
-            let name = cat.tf("view_cube.wp.grid", &[("name", &g.name)]);
+            let name = cat.tf("orient_cube.wp.grid", &[("name", &g.name)]);
             v.push(Entry { source: Source::Grid(g.id), name, plane });
         }
     }
@@ -141,19 +141,19 @@ pub fn resolve(ed: &Editor, source: Source) -> Option<World> {
 /// Short name of the current plane for the trace labels in plan and section views.
 pub fn label(e: &Edit3d, ed: &Editor, cat: &Catalog) -> String {
     match e.plane.source {
-        Source::Named(id) => named(ed, id).map_or_else(|| cat.t("view_cube.wp.face"), |p| p.name),
+        Source::Named(id) => named(ed, id).map_or_else(|| cat.t("orient_cube.wp.face"), |p| p.name),
         Source::Grid(id) => match ed.model.grids().unwrap_or_default().into_iter().find(|g| g.id == id) {
-            Some(g) => cat.tf("view_cube.wp.grid", &[("name", &g.name)]),
-            None => cat.t("view_cube.wp.face"),
+            Some(g) => cat.tf("orient_cube.wp.grid", &[("name", &g.name)]),
+            None => cat.t("orient_cube.wp.face"),
         },
         Source::Ref(id) => ref_name(ed, id, cat),
         Source::Level(..) if e.plane.is_horizontal() => {
             let (id, off) = level_of(e, ed);
             let name = ed.levels().into_iter().find(|l| l.0 == id).map(|l| l.1).unwrap_or_default();
             let off = crate::units::display_length(off, ed.tool.units);
-            cat.tf("view_cube.wp.level", &[("level", &name), ("offset", &off)])
+            cat.tf("orient_cube.wp.level", &[("level", &name), ("offset", &off)])
         }
-        _ => cat.t("view_cube.wp.face"),
+        _ => cat.t("orient_cube.wp.face"),
     }
 }
 
@@ -188,7 +188,7 @@ pub fn describe(e: &Edit3d, ed: &Editor, cat: &Catalog) -> String {
         Source::Ref(id) => {
             cat.tf("wpw.now.ref", &[("name", &ref_name(ed, id, cat))])
         }
-        Source::Named(_) | Source::Grid(_) => cat.tf("view_cube.wp.now_named", &[("name", &label(e, ed, cat))]),
+        Source::Named(_) | Source::Grid(_) => cat.tf("orient_cube.wp.now_named", &[("name", &label(e, ed, cat))]),
         _ => cat.t("wpw.now.face"),
     }
 }
@@ -243,7 +243,7 @@ pub fn apply(a: &mut EditorApp, w: &Win, act: Act) -> bool {
         Act::Named => {
             let list = entries(&a.ed, &a.sh.cat);
             let Some(p) = list.get(w.named) else {
-                a.ed.status = Some(a.sh.cat.t("view_cube.wp.none"));
+                a.ed.status = Some(a.sh.cat.t("orient_cube.wp.none"));
                 return false;
             };
             a.view.e3.set_world_plane(&p.plane, p.source, a.ed.elevation);
@@ -259,7 +259,7 @@ pub fn apply(a: &mut EditorApp, w: &Win, act: Act) -> bool {
             }));
             if let Err(e) = a.ed.run_op(op) {
                 let e = e.to_string();
-                a.ed.status = Some(a.sh.cat.tf("view_cube.wp.failed", &[("e", &e)]));
+                a.ed.status = Some(a.sh.cat.tf("orient_cube.wp.failed", &[("e", &e)]));
                 return false;
             }
             // the plane stays where it is; it only loses its name
@@ -267,7 +267,7 @@ pub fn apply(a: &mut EditorApp, w: &Win, act: Act) -> bool {
             if e3.plane.source == Source::Named(id) {
                 e3.plane.source = Source::Face;
             }
-            a.ed.status = Some(a.sh.cat.t("view_cube.wp.deleted"));
+            a.ed.status = Some(a.sh.cat.t("orient_cube.wp.deleted"));
             return true;
         }
     }
@@ -282,14 +282,14 @@ pub fn save(a: &mut EditorApp, name: &str) -> bool {
     let pl = e.world_plane().unwrap_or_else(|| e.plane.to_world(a.ed.elevation));
     let (o, u, n) = (pl.origin.to_array(), pl.u.to_array(), pl.n.to_array());
     let Some(p) = ddc_model::NamedPlane::new(0, name, o, u, n) else {
-        a.ed.status = Some(a.sh.cat.t("view_cube.wp.need_name"));
+        a.ed.status = Some(a.sh.cat.t("orient_cube.wp.need_name"));
         return false;
     };
     let key = p.name.to_lowercase();
     let op = OpFn(Arc::new(move |m: &mut ddc_model::Model| m.save_work_plane(&p).map(|_| ())));
     if let Err(e) = a.ed.run_op(op) {
         let e = e.to_string();
-        a.ed.status = Some(a.sh.cat.tf("view_cube.wp.failed", &[("e", &e)]));
+        a.ed.status = Some(a.sh.cat.tf("orient_cube.wp.failed", &[("e", &e)]));
         return false;
     }
     let list = a.ed.model.work_planes().unwrap_or_default();
@@ -297,7 +297,7 @@ pub fn save(a: &mut EditorApp, name: &str) -> bool {
         return false;
     };
     a.view.e3.set_world_plane(&pl, Source::Named(p.id), a.ed.elevation);
-    a.ed.status = Some(a.sh.cat.tf("view_cube.wp.saved", &[("name", &p.name)]));
+    a.ed.status = Some(a.sh.cat.tf("orient_cube.wp.saved", &[("name", &p.name)]));
     true
 }
 
@@ -343,29 +343,29 @@ pub fn body(ui: &mut egui::Ui, w: &mut Win, e: &Edit3d, ed: &Editor, cat: &Catal
         }
     }
     ui.add_space(space::SM);
-    kit::section_title(ui, cat.t("view_cube.wp.named"));
+    kit::section_title(ui, cat.t("orient_cube.wp.named"));
     let list = entries(ed, cat);
     if list.is_empty() {
-        kit::empty_note(ui, cat.t("view_cube.wp.none"), Some(&cat.t("view_cube.wp.none_hint")));
+        kit::empty_note(ui, cat.t("orient_cube.wp.none"), Some(&cat.t("orient_cube.wp.none_hint")));
     } else {
         let items: Vec<&str> = list.iter().map(|p| p.name.as_str()).collect();
         w.named = w.named.min(items.len() - 1);
-        kit::labeled_row(ui, &cat.t("view_cube.wp.plane"), |ui| {
+        kit::labeled_row(ui, &cat.t("orient_cube.wp.plane"), |ui| {
             widgets::dropdown(ui, &th, "wpw.named", &mut w.named, &items, None);
         });
         // levels and grid axes come from the model: only saved planes are deleted here
         let saved = list[w.named].saved();
         ui.horizontal_wrapped(|ui| {
-            if kit::secondary_button(ui, cat.t("view_cube.wp.use")).clicked() {
+            if kit::secondary_button(ui, cat.t("orient_cube.wp.use")).clicked() {
                 act = Some(Act::Named);
             }
-            if kit::danger_button(ui, cat.t("view_cube.wp.delete"), saved).clicked() {
+            if kit::danger_button(ui, cat.t("orient_cube.wp.delete"), saved).clicked() {
                 act = Some(Act::Delete);
             }
         });
     }
-    let name = cat.t("view_cube.wp.name");
-    let hint = cat.t("view_cube.wp.name_hint");
+    let name = cat.t("orient_cube.wp.name");
+    let hint = cat.t("orient_cube.wp.name_hint");
     kit::labeled_row_id(ui, &name, |ui, lid| {
         widgets::TextField::new(&mut w.name)
             .id_salt("wpw.name")
@@ -374,7 +374,7 @@ pub fn body(ui: &mut egui::Ui, w: &mut Win, e: &Edit3d, ed: &Editor, cat: &Catal
             .show(ui, &th);
     });
     let can = !w.name.trim().is_empty();
-    if ui.add_enabled_ui(can, |ui| kit::secondary_button(ui, cat.t("view_cube.wp.save"))).inner.clicked() {
+    if ui.add_enabled_ui(can, |ui| kit::secondary_button(ui, cat.t("orient_cube.wp.save"))).inner.clicked() {
         act = Some(Act::Save);
     }
     ui.add_space(space::SM);
@@ -622,11 +622,11 @@ mod tests {
     fn named_plane_strings_exist_in_both_languages() {
         let (en, ru) = (Catalog::new(ddc_ui::Lang::En), Catalog::new(ddc_ui::Lang::Ru));
         for k in [
-            "view_cube.wp.named", "view_cube.wp.none", "view_cube.wp.none_hint", "view_cube.wp.plane",
-            "view_cube.wp.use", "view_cube.wp.delete", "view_cube.wp.name", "view_cube.wp.name_hint",
-            "view_cube.wp.save", "view_cube.wp.saved", "view_cube.wp.deleted", "view_cube.wp.need_name",
-            "view_cube.wp.failed", "view_cube.wp.face", "view_cube.wp.level", "view_cube.wp.now_named",
-            "view_cube.wp.level_plane", "view_cube.wp.grid",
+            "orient_cube.wp.named", "orient_cube.wp.none", "orient_cube.wp.none_hint", "orient_cube.wp.plane",
+            "orient_cube.wp.use", "orient_cube.wp.delete", "orient_cube.wp.name", "orient_cube.wp.name_hint",
+            "orient_cube.wp.save", "orient_cube.wp.saved", "orient_cube.wp.deleted", "orient_cube.wp.need_name",
+            "orient_cube.wp.failed", "orient_cube.wp.face", "orient_cube.wp.level", "orient_cube.wp.now_named",
+            "orient_cube.wp.level_plane", "orient_cube.wp.grid",
             "snap.work_plane",
         ] {
             assert_ne!(en.t(k), k, "{k}");

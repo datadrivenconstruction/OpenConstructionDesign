@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! Event scripts (INTERACTIONS.md §2): `parse` text into steps, `run` them on an
+//! Event scripts: `parse` text into steps, `run` them on an
 //! `Editor` without a window and compare the checks, `record` a live session back into text.
 //! Deterministic: time comes only from `tick`/`hover`, no clock, no randomness.
 use super::input::{Btn, Input, Key, Mods};
@@ -13,7 +13,7 @@ use crate::wall_tool::Mode;
 use ddc_geom::{v2, V2};
 use std::fmt;
 
-/// Snap radius in screen px of a mouse (INTERACTIONS §0.6): `zoom=` turns it into metres.
+/// Snap radius in screen px of a mouse: `zoom=` turns it into metres.
 const CAPTURE_PX: f64 = 12.0;
 /// Moves between press and release of `drag`.
 const DRAG_MOVES: usize = 8;
@@ -535,7 +535,7 @@ const MOD_OPS: [crate::modify_tools::Op; 12] = {
     [Move, Copy, Rotate, Mirror, MirrorDraw, Array, Offset, Trim, Extend, Split, Align, Scale]
 };
 
-/// Arm a tool by hotkey (INTERACTIONS §0.1) or ribbon command id.
+/// Arm a tool by hotkey or ribbon command id.
 /// Arm a tool by hotkey or command id without the app shell (scripts, 3D creation on the
 /// level plane); `false` for an unknown tool.
 pub fn arm(ed: &mut Editor, name: &str) -> bool {

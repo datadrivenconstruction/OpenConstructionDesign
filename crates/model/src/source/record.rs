@@ -3,7 +3,7 @@
 //! The change record: one per-element list of what differs from the imported source, keyed by the
 //! source's stable id. Derived from `src_base` against the current model (`local_changes`), never
 //! logged, so an undone edit leaves no trace. Runs on a read-only snapshot.
-//! Its JSON form, `ddc-change-package/1`, is documented in docs/plugins/CHANGE_PACKAGE.md.
+//! Its JSON form is `ddc-change-package/1`.
 
 use std::collections::BTreeMap;
 

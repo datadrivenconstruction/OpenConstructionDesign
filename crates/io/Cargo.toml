@@ -18,7 +18,7 @@ test = false
 test-hooks = ["ddc-model/test-hooks"]
 # DXF text writer, kept for test fixtures only; product builds leave it off
 dxf-write = []
-# revision package for the ERP link: elements.parquet writer (E2); off by default
+# revision package for the ERP link: elements.parquet writer; off by default
 link = ["dep:parquet", "dep:bytes"]
 
 [dependencies]

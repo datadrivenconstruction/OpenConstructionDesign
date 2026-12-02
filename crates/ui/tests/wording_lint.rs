@@ -486,7 +486,7 @@ const RU_TYPE_SIZE: &str = "\u{442}\u{438}\u{43f}\u{43e}\u{440}\u{430}\u{437}\u{
 const RU_AI_PREFIX: &str =
     "\u{418}\u{418}: \u{441}\u{43f}\u{440}\u{43e}\u{441}\u{438}\u{442}\
     \u{44c}";
-const RU_AI_MODEL: &str = "\u{41c}\u{43e}\u{434}\u{435}\u{43b}\u{44c} \u{418}\u{418}: gpt";
+const RU_AI_MODEL: &str = "\u{41c}\u{43e}\u{434}\u{435}\u{43b}\u{44c} \u{418}\u{418}: model-x";
 const RU_EDIT_WALL: &str =
     "\u{41f}\u{440}\u{430}\u{432}\u{43a}\u{430} \u{441}\u{442}\u{435}\
     \u{43d}\u{44b}";

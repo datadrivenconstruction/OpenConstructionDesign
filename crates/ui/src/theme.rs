@@ -13,7 +13,7 @@ pub use crate::sem::{
 /// Radius token of every control: one corner for fields, dropdowns and buttons alike.
 pub const CONTROL_RADIUS: &str = "sm";
 pub const TOKENS_JSON: &str = include_str!("../../../docs/design/tokens.json");
-/// UI scale steps from ONBOARDING_FEEDBACK §4.4.
+/// UI scale steps.
 pub const SCALE_STEPS: [f32; 8] = [0.75, 0.9, 1.0, 1.1, 1.25, 1.5, 1.75, 2.0];
 
 #[derive(Debug, Clone, Deserialize)]
@@ -39,7 +39,7 @@ pub struct Breakpoints {
 
 pub use crate::typo::{Role, Spec, Weight};
 
-/// Width class of the window in points (DESIGN_SYSTEM "Breakpoints").
+/// Width class of the window in points.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Width {
     Compact,
@@ -570,7 +570,7 @@ impl Theme {
         };
         self.tokens.radius.get(name).copied().unwrap_or(0.0) * k
     }
-    /// Font for a type role (docs/design/TYPOGRAPHY.md).
+    /// Font for a type role.
     pub fn font(&self, role: Role) -> FontId {
         let f = crate::typo::font(role);
         if (self.text_scale - 1.0).abs() < 1e-3 || !self.text_scale.is_finite() {

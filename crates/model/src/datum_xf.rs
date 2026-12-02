@@ -3,7 +3,7 @@
 //! Plan transforms of stairs, railings, grids and reference planes, the helper behind the
 //! matching `Target`s. A railing on a stair rides along with it; a grid moves in place, so
 //! dimensions that reference it stay attached, and only columns placed on its intersections
-//! follow it (see `docs/design/ELEMENT_CONTRACT.md`).
+//! follow it.
 
 use crate::modify::{ModifyError, Target};
 use crate::ops::Snapshots;

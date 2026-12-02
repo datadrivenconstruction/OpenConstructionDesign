@@ -313,7 +313,7 @@ fn commands_toggle_panes_and_maximize() {
     assert!(!a.panes.on);
     assert!(a.run("view.pane_max"));
     assert_eq!(a.panes.max, None, "nothing to maximize without panes");
-    assert_eq!(a.ed.status, Some(a.sh.cat.t("view_cube.max.no_panes")));
+    assert_eq!(a.ed.status, Some(a.sh.cat.t("orient_cube.max.no_panes")));
     let before = a.ed.revision;
     assert!(a.run("view.panes"));
     assert!(a.panes.on);
@@ -331,24 +331,24 @@ fn pane_strings_exist_in_both_languages() {
     let (en, ru) = (Catalog::new(ddc_ui::Lang::En), Catalog::new(ddc_ui::Lang::Ru));
     let mut keys: Vec<&str> = Layout::ALL.iter().map(|l| l.key()).collect();
     keys.extend([
-        "view_cube.src.pick",
-        "view_cube.src.plan",
-        "view_cube.src.d3n",
-        "view_cube.src.d3new",
-        "view_cube.pane.max",
-        "view_cube.pane.restore",
-        "view_cube.pane.menu",
-        "view_cube.menu.style",
-        "view_cube.menu.layout",
-        "view_cube.menu.off",
-        "view_cube.detail.template",
-        "view_cube.detail.plan",
-        "view_cube.empty.title",
-        "view_cube.empty.hint",
-        "view_cube.empty.action",
-        "view_cube.panes.on",
-        "view_cube.panes.off",
-        "view_cube.max.no_panes",
+        "orient_cube.src.pick",
+        "orient_cube.src.plan",
+        "orient_cube.src.d3n",
+        "orient_cube.src.d3new",
+        "orient_cube.pane.max",
+        "orient_cube.pane.restore",
+        "orient_cube.pane.menu",
+        "orient_cube.menu.style",
+        "orient_cube.menu.layout",
+        "orient_cube.menu.off",
+        "orient_cube.detail.template",
+        "orient_cube.detail.plan",
+        "orient_cube.empty.title",
+        "orient_cube.empty.hint",
+        "orient_cube.empty.action",
+        "orient_cube.panes.on",
+        "orient_cube.panes.off",
+        "orient_cube.max.no_panes",
         "cmd.view.panes",
         "cmd.view.pane_max",
     ]);

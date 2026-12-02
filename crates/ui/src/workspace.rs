@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! Switchable workspaces (docs/design/LAYOUTS.md): layouts are data, `arrange()` is a pure
+//! Switchable workspaces: layouts are data, `arrange()` is a pure
 //! placement function, persistence is `layout=` in prefs.txt plus `workspaces.json`.
 use crate::theme::{Breakpoints, Mode};
 use egui::{pos2, vec2, Rect};
@@ -338,7 +338,7 @@ impl Placement {
 }
 
 /// Pure layout: screen in points (already divided by UI scale) → panel rectangles.
-/// Degradation (LAYOUTS §5): <1600 narrow inspector/table, <compact_below browser rail,
+/// Degradation: <1600 narrow inspector/table, <compact_below browser rail,
 /// <compact_below split → tabs, <icons_below icon-only ribbon.
 pub fn arrange(ws: &Workspace, screen: Rect, bp: &Breakpoints) -> Placement {
     let w = screen.width();
@@ -508,7 +508,7 @@ pub fn arrange(ws: &Workspace, screen: Rect, bp: &Breakpoints) -> Placement {
 
 // ---------- tokens ----------
 
-/// Theme resolution (LAYOUTS §2.4): explicit user choice > layout default > system.
+/// Theme resolution: explicit user choice > layout default > system.
 pub fn resolve_mode(ws: &Workspace, user: ThemeMode, system: Mode) -> Mode {
     match (user, ws.tokens.theme) {
         (ThemeMode::Light, _) => Mode::Light,

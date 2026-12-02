@@ -4,9 +4,10 @@
 """Name lint: third-party product, company and AI-vendor names must not appear in the tree.
 
 The term list is kept as SHA-256 digests (tools/name_lint/terms.txt) so the repository does
-not itself carry the names. A line is split into words ([A-Za-z0-9]+); runs of up to four words
-joined by one space, "-", "_" (written as " ") or "." (kept) are lower-cased and hashed, and only
-whole runs count (not preceded or followed by a letter, digit or "_").
+not itself carry the names. A line is split into words (Latin and Cyrillic letters, digits); runs of
+up to four words joined by one space, "-", "_" (written as " ") or "." (kept) are lower-cased and hashed, and only
+whole runs count (not preceded or followed by a letter, digit or "_"; scripts written without
+spaces, from U+2E80 on, do not join a word).
 Format names (.rvt, .dwg, ...) and open standards are not on the list.
 
 Usage: python tools/name_lint.py [paths...]   (default: every file tracked by git)
@@ -21,7 +22,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 HERE = ROOT / "tools" / "name_lint"
-WORD = re.compile(r"[A-Za-z0-9]+")
+WORD = re.compile(r"[A-Za-z0-9Ѐ-ӿ]+")
 JOIN = re.compile(r"^[ ._-]?$")
 MAX_WORDS = 4
 SKIP_EXT = {".png", ".jpg", ".jpeg", ".gif", ".ico", ".ttf", ".otf", ".woff", ".woff2", ".pdf",
@@ -71,7 +72,7 @@ def load_allow():
 
 def hits_in_line(text, exact, prefix):
     words = [(m.start(), m.end(), m.group().lower()) for m in WORD.finditer(text)]
-    bound = lambda k: k < 0 or k >= len(text) or not (text[k].isalnum() or text[k] == "_")
+    bound = lambda k: k < 0 or k >= len(text) or text[k] >= "⺀" or not (text[k].isalnum() or text[k] == "_")
     out = []
     for i in range(len(words)):
         if not bound(words[i][0] - 1):

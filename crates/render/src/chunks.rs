@@ -6,7 +6,7 @@
 //! level of detail by screen size (edges only on large chunks, none below a pixel).
 //! Repeated bodies are instanced: one mesh, matrices and the element number in the instance buffer.
 //! Large model: background builds, frame budgets, proxy boxes, eviction from GPU memory
-//! (`perf`, `chunk_build`; goals and measurement — `docs/design/PERF_3D.md`).
+//! (`perf`, `chunk_build`).
 
 #[cfg(feature = "gpu")]
 use crate::chunk_build::{

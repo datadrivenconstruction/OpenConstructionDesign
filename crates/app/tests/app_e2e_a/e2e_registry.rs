@@ -50,7 +50,7 @@ fn e2e_registry_fragment_commands_have_handler_i18n_icon() {
                 ));
             }
         }
-        // an empty icon means "not drawn yet" (docs/design/ICONS_V4.md), a wrong name is a typo
+        // an empty icon means "not drawn yet", a wrong name is a typo
         if !c.icon.is_empty() && ddc_ui::icons::source(&c.icon).is_none() {
             bad.push(format!("{file}: {} icon '{}' not embedded", c.id, c.icon));
         }
@@ -113,7 +113,7 @@ fn e2e_registry_handlers_are_registry_commands_with_icons() {
     for id in ids {
         match a.sh.reg.get(id) {
             None => bad.push(format!("handler {id} is not in the registry")),
-            // empty = not drawn yet (docs/design/ICONS_V4.md); a wrong name still fails
+            // empty = not drawn yet; a wrong name still fails
             Some(c) if !c.icon.is_empty() && ddc_ui::icons::source(&c.icon).is_none() => {
                 bad.push(format!("{id}: icon '{}' not embedded", c.icon))
             }

@@ -4,7 +4,7 @@
 //! (surface R). Button size, collapse priority, split variants and group launchers come from the
 //! commands json; geometry is the pure `ribbon_layout`. Commands the host has not implemented stay
 //! in place, greyed, with a "coming soon" tooltip; a selection adds the accent-tinted contextual
-//! tab "Modify | <category>" (TOOLS_UI section 6). Alt alone shows key tips.
+//! tab "Modify | <category>". Alt alone shows key tips.
 use super::ribbon_layout::{self as rl, GroupIn, ItemIn, KeyTips, Size, SplitState, Stage};
 use super::ribbon_layout::{TipHit, TipLevel};
 use crate::px;

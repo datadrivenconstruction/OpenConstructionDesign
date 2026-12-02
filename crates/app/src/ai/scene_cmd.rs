@@ -6,9 +6,6 @@
 //! Levels match by name: `merge` adds to an existing level, `replace` clears it first.
 //! Room outlines are wall axes; edges of neighbouring rooms on one line become one set of
 //! walls split where another wall meets them, so a shared edge is one wall.
-//! The idea follows pascalorg/editor `packages/core/src/agent-tools/author-scene.ts`,
-//! `agent-operations/author-scene-checks.ts` and `authored-scene-merge.ts`
-//! (MIT License, Copyright (c) Pascal); no code of it is ported.
 
 use super::modify_plan::{levels, ToolAct, P2};
 use super::plan::{ElRef, IdOrNew, NewElem, PlanOp};

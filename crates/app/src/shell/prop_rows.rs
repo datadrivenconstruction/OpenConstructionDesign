@@ -235,7 +235,7 @@ pub fn group_props<T: Clone>(rows: &[(String, T)]) -> Vec<(String, Vec<(String, 
     out
 }
 
-// ---- parameter value lock (docs/design/PANELS.md 1.5)
+// ---- parameter value lock
 
 /// A lockable parameter value: (table of the row, row id, parameter name).
 pub type LockKey = (String, i64, String);

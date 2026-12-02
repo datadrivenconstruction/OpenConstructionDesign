@@ -5,7 +5,6 @@
 //! lines are rewritten by GlobalId, deleted ones leave their relations, new ones are appended above
 //! the highest id. Anything uncertain returns [`PatchError::Doubt`] with no output kept: the caller
 //! rewrites to a copy instead and says so. A doubt never replaces the source itself.
-//! Contract: docs/design/OPEN_SAVE.md, section 6.3.
 
 mod graft;
 mod lines;

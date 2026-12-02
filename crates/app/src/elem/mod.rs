@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! The element contract (`docs/design/ELEMENT_CONTRACT.md`): one row per family, plain data and
-//! fn pointers. C0 lists today's families as legacy rows and changes no behaviour; nothing reads
-//! this table outside its tests until a family migrates, except the XLSX sheets (`sheets`).
+//! The element contract: one row per family, plain data and
+//! fn pointers. Families that still use their own code are legacy rows; outside the tests
+//! only the XLSX sheets (`sheets`) read those.
 
 use crate::edit3d::pick::Cat;
 use crate::editor::bodies::BodyKind;
