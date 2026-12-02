@@ -931,6 +931,37 @@
   "writes": true
  },
  {
+  "id": "create_room",
+  "base": "house",
+  "calls": [
+   {
+    "tool": "create_room",
+    "args": {
+     "title": "Room",
+     "level": "level:{ground}",
+     "rect": [
+      50,
+      50,
+      55,
+      54
+     ],
+     "doors": [
+      {
+       "wall_side": "south"
+      }
+     ],
+     "windows": [
+      {
+       "wall_side": "north",
+       "preset": "wide"
+      }
+     ]
+    }
+   }
+  ],
+  "writes": true
+ },
+ {
   "id": "place_rooms",
   "base": "house",
   "calls": [

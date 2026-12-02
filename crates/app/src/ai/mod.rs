@@ -48,6 +48,8 @@ pub mod lower;
 pub mod materials;
 pub mod modify_cmds;
 pub mod modify_plan;
+pub mod room_cmd;
+mod room_fixed;
 pub mod scene_cmd;
 pub mod form_cmds;
 pub mod mcp_bridge;

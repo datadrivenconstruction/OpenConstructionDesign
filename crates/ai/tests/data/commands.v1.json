@@ -13592,6 +13592,252 @@
     },
     {
       "destructive": false,
+      "id": "create_room",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "doors": {
+            "description": "Doors",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "offset": {
+                  "description": "Centre distance in metres from the edge's first point; default the edge's middle; kept 0.25 m clear of both corners",
+                  "type": "number"
+                },
+                "preset": {
+                  "description": "single (0.9 x 2.1, default), narrow, entry, double, sliding",
+                  "maxLength": 20,
+                  "type": "string"
+                },
+                "wall_index": {
+                  "description": "Instead of wall_side: the edge from point i to point i+1 of the outline (rect: 0 south, 1 east, 2 north, 3 west)",
+                  "maximum": 63,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "wall_side": {
+                  "description": "Boundary side that hosts it: the edge facing that way (+y north); the longest of equals",
+                  "enum": [
+                    "north",
+                    "south",
+                    "east",
+                    "west"
+                  ],
+                  "type": "string"
+                },
+                "width": {
+                  "description": "Width in metres instead of the preset's",
+                  "type": "number"
+                }
+              },
+              "required": [],
+              "type": "object"
+            },
+            "maxItems": 32,
+            "type": "array"
+          },
+          "height": {
+            "description": "Wall and room height in metres; default the storey height",
+            "type": "number"
+          },
+          "level": {
+            "description": "level:ID or the exact level name",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "name": {
+            "description": "Room name; default the room word and its number",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "polygon": {
+            "description": "Room outline [[x, y], ...] m, wall axes, either winding, 3 to 64 points",
+            "items": {
+              "description": "Point",
+              "items": {
+                "type": "number"
+              },
+              "maxItems": 2,
+              "type": "array"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
+          "rect": {
+            "description": "Instead of polygon: [x0, y0, x1, y1] m, opposite corners",
+            "items": {
+              "type": "number"
+            },
+            "maxItems": 4,
+            "type": "array"
+          },
+          "title": {
+            "description": "Short plan item title, shown to the person",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "use": {
+            "description": "Room kind, stored as its RoomKind property: office, living, bedroom, kitchen, bath, wc, corridor, storage, ...",
+            "maxLength": 40,
+            "type": "string"
+          },
+          "why": {
+            "description": "Optional one-sentence reason for this change, shown in the history",
+            "maxLength": 300,
+            "type": "string"
+          },
+          "windows": {
+            "description": "Windows",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "offset": {
+                  "description": "Centre distance in metres from the edge's first point; default the edge's middle; kept 0.25 m clear of both corners",
+                  "type": "number"
+                },
+                "preset": {
+                  "description": "standard (1.2 x 1.4, sill 0.9, default), wide, tall, small, ribbon",
+                  "maxLength": 20,
+                  "type": "string"
+                },
+                "wall_index": {
+                  "description": "Instead of wall_side: the edge from point i to point i+1 of the outline (rect: 0 south, 1 east, 2 north, 3 west)",
+                  "maximum": 63,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "wall_side": {
+                  "description": "Boundary side that hosts it: the edge facing that way (+y north); the longest of equals",
+                  "enum": [
+                    "north",
+                    "south",
+                    "east",
+                    "west"
+                  ],
+                  "type": "string"
+                },
+                "width": {
+                  "description": "Width in metres instead of the preset's",
+                  "type": "number"
+                }
+              },
+              "required": [],
+              "type": "object"
+            },
+            "maxItems": 32,
+            "type": "array"
+          }
+        },
+        "required": [
+          "title",
+          "level"
+        ],
+        "type": "object"
+      },
+      "kind": "edit",
+      "read_only": false,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "changes": {
+                "properties": {
+                  "changed": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "created": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "deleted": {
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "created",
+                  "changed",
+                  "deleted"
+                ],
+                "type": "object"
+              },
+              "created": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "item": {
+                "minimum": 1,
+                "type": "integer"
+              },
+              "skipped": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "item",
+              "changes"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Plan: one whole room as one undo step: boundary walls joined at the corners (an edge an existing wall of the level already covers reuses that wall), the floor slab, the room and its doors and windows from presets, centred on their edge unless offset is given and kept clear of the corners. Give polygon or rect.",
+      "surface": "all",
+      "text": "api.cmd.create_room",
+      "version": 1
+    },
+    {
+      "destructive": false,
       "id": "place_footings",
       "input": {
         "additionalProperties": false,

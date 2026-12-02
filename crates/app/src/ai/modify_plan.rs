@@ -98,6 +98,8 @@ pub enum ToolAct {
     PlaceRooms { level: i64, height: f64, name: String, kind: String },
     /// A whole described scene (`scene_cmd`): new levels, cleared levels, then its elements.
     AuthorScene(Box<super::scene_cmd::Scene>),
+    /// A whole room: boundary walls, floor slab, room, doors and windows (`room_cmd`).
+    CreateRoom(super::room_cmd::RoomArgs),
     /// The default footing under every column of the level that has none.
     FootingsUnderColumns { level: i64 },
     /// A toposolid through survey points, as the terrain tool makes it.
@@ -135,6 +137,7 @@ pub enum ToolStep {
     DeleteLevel(i64),
     /// The rooms, and the kind word each takes as its `RoomKind` property (empty: none).
     AddRooms(Vec<RoomSpec>, String),
+    Room(super::room_cmd::RoomBuild),
     Footings { columns: Vec<i64>, spec: FootingSpec },
     AddTerrain(TopoSpec),
     AddMeasure(MeasureSpec),
@@ -314,6 +317,50 @@ pub fn run(m: &mut Model, s: &ToolStep) -> Result<Made, Error> {
                 m.set_props(&sets)?;
             }
             Ok(ids.into_iter().map(|id| ("room", id)).collect())
+        }
+        ToolStep::Room(b) => {
+            use super::room_cmd::Host;
+            let specs: Vec<ddc_model::WallSpec> = b
+                .walls
+                .iter()
+                .map(|w| ddc_model::WallSpec {
+                    a: w.0,
+                    b: w.1,
+                    level: b.level,
+                    base_offset: 0.0,
+                    height: b.height,
+                    wall_type: b.wall_type,
+                    offset0: None,
+                })
+                .collect();
+            let walls = if specs.is_empty() { vec![] } else { m.add_walls(&specs)? };
+            let mut made: Made = walls.iter().map(|id| ("wall", *id)).collect();
+            let slab_type = match b.slab_type {
+                Some(t) => t,
+                None => {
+                    let layer = ddc_model::LayerSpec { material: "Concrete".to_string(), thickness: 0.2 };
+                    let t = m.add_slab_type(super::room_cmd::FLOOR_TYPE, &[layer])?;
+                    made.push(("slab_type", t));
+                    t
+                }
+            };
+            let slab = ddc_model::SlabSpec {
+                level: b.level,
+                slab_type,
+                offset: 0.0,
+                outer: b.outline.clone(),
+                holes: vec![],
+            };
+            made.push(("slab", m.add_slab(&slab)?));
+            made.extend(run(m, &ToolStep::AddRooms(vec![b.room.clone()], b.kind.clone()))?);
+            for (host, spec) in &b.openings {
+                let wall = match host {
+                    Host::New(i) => walls[*i],
+                    Host::Existing(id) => *id,
+                };
+                made.push(("opening", m.add_opening(wall, spec)?));
+            }
+            Ok(made)
         }
         ToolStep::Footings { columns, spec } => Ok(m
             .footings_under_columns(columns, spec)?
@@ -591,6 +638,27 @@ pub fn compile_tool(
                 return Err(PlanError(CmdError::wire(ErrorCode::NoEffect, why)));
             }
             ToolStep::AddRooms(specs, kind.clone())
+        }
+        ToolAct::CreateRoom(args) => {
+            level(args.level)?;
+            let m = &cx.ed.model;
+            let first = |table: &str| -> Result<i64, PlanError> {
+                m.sql()
+                    .query_row(&format!("SELECT min(id) FROM {table}"), [], |r| r.get::<_, Option<i64>>(0))
+                    .map_err(|e| PlanError(e.to_string()))?
+                    .ok_or_else(|| PlanError(format!("no {table} in the model: create one first")))
+            };
+            let wt = first("wall_type")?;
+            let st = m
+                .sql()
+                .query_row("SELECT min(id) FROM slab_type", [], |r| r.get::<_, Option<i64>>(0))
+                .map_err(|e| PlanError(e.to_string()))?;
+            let base = crate::tr("tool.room.name", &[]);
+            let build = super::room_cmd::resolve(m, args, wt, st, &base).map_err(PlanError)?;
+            for id in &build.reused {
+                cx.declared.insert(("wall".to_string(), *id));
+            }
+            ToolStep::Room(build)
         }
         ToolAct::FootingsUnderColumns { level: lv } => {
             level(*lv)?;
