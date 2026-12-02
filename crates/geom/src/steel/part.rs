@@ -33,6 +33,12 @@ pub enum Role {
     Ball,
     Sleeve,
     Cone,
+    /// Wood screw or concrete screw anchor.
+    Screw,
+    /// Smooth dowel, hardwood peg or dowel bar.
+    Dowel,
+    /// Cast concrete bracket under a seated member.
+    Corbel,
 }
 
 impl Role {
@@ -52,6 +58,9 @@ impl Role {
             Role::Ball => "ball",
             Role::Sleeve => "sleeve",
             Role::Cone => "cone",
+            Role::Screw => "screw",
+            Role::Dowel => "dowel",
+            Role::Corbel => "corbel",
         }
     }
 
@@ -251,7 +260,7 @@ pub fn plate(
     }
 }
 
-fn piece(role: Role, frame: Frame, form: Form, material: String, mark: String) -> Part {
+pub(super) fn piece(role: Role, frame: Frame, form: Form, material: String, mark: String) -> Part {
     let volume = crate::gsolid::quantities(&form).map_or(0.0, |q| q.volume);
     Part {
         role,

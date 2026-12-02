@@ -14,6 +14,7 @@ pub mod detail;
 pub mod forces;
 pub mod gridshell;
 mod gusset;
+pub mod joinery;
 mod kit;
 mod moment;
 pub mod part;
@@ -48,11 +49,14 @@ mod tests_hier;
 mod tests_outfit;
 #[cfg(test)]
 mod tests_rolled;
+#[cfg(test)]
+mod tests_joinery;
 
 use crate::math::V3;
 use crate::member::Member;
 
 pub use bar::{Bar, End};
+pub use joinery::{Mat, Pin, PinKind};
 pub use part::{BoltInfo, Part, PartQty, Role};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -89,10 +93,20 @@ pub enum ConnKind {
     PurlinCleat,
     StairStringer,
     SphereNode,
+    /// Saddle on a post top: seat, side flaps up the beam and down the post, fasteners by material.
+    PostCap,
+    /// Hanger or bracket on a support face: back plate, seat and side flaps.
+    BeamBracket,
+    /// Two timbers lapped where they cross or overlap, through-bolted.
+    HalfLap,
+    /// Tenon in a mortise of the support, held by hardwood pegs.
+    MortiseTenon,
+    /// Precast concrete seat: bearing pad and dowel bars on a column top or a corbel.
+    DowelSeat,
 }
 
 impl ConnKind {
-    pub const ALL: [ConnKind; 10] = [
+    pub const ALL: [ConnKind; 15] = [
         ConnKind::BasePlate,
         ConnKind::Pinned,
         ConnKind::RigidEndPlate,
@@ -103,6 +117,11 @@ impl ConnKind {
         ConnKind::PurlinCleat,
         ConnKind::StairStringer,
         ConnKind::SphereNode,
+        ConnKind::PostCap,
+        ConnKind::BeamBracket,
+        ConnKind::HalfLap,
+        ConnKind::MortiseTenon,
+        ConnKind::DowelSeat,
     ];
 
     pub fn key(self) -> &'static str {
@@ -117,6 +136,11 @@ impl ConnKind {
             ConnKind::PurlinCleat => "purlin_cleat",
             ConnKind::StairStringer => "stair_stringer",
             ConnKind::SphereNode => "sphere_node",
+            ConnKind::PostCap => "post_cap",
+            ConnKind::BeamBracket => "beam_bracket",
+            ConnKind::HalfLap => "half_lap",
+            ConnKind::MortiseTenon => "mortise_tenon",
+            ConnKind::DowelSeat => "dowel_seat",
         }
     }
 
@@ -133,7 +157,12 @@ impl ConnKind {
             | ConnKind::BeamSplice
             | ConnKind::ColumnSplice
             | ConnKind::PurlinCleat
-            | ConnKind::StairStringer => (2, 2),
+            | ConnKind::StairStringer
+            | ConnKind::PostCap
+            | ConnKind::BeamBracket
+            | ConnKind::HalfLap
+            | ConnKind::MortiseTenon
+            | ConnKind::DowelSeat => (2, 2),
             ConnKind::TrussGusset => (2, 8),
             ConnKind::BracingGusset => (2, 5),
             ConnKind::SphereNode => (2, 16),
@@ -152,7 +181,24 @@ impl ConnKind {
             ConnKind::PurlinCleat => "rafter, purlin",
             ConnKind::StairStringer => "support beam, stringer",
             ConnKind::SphereNode => "members meeting at the ball",
+            ConnKind::PostCap => "post (column below), beam resting on it",
+            ConnKind::BeamBracket => "support (column or girder), beam",
+            ConnKind::HalfLap => "the two lapped members",
+            ConnKind::MortiseTenon => "support with the mortise, member with the tenon",
+            ConnKind::DowelSeat => "supporting column or girder, seated beam",
         }
+    }
+
+    /// Families for timber, concrete and mixed members (fasteners chosen by member material).
+    pub fn is_joinery(self) -> bool {
+        matches!(
+            self,
+            ConnKind::PostCap
+                | ConnKind::BeamBracket
+                | ConnKind::HalfLap
+                | ConnKind::MortiseTenon
+                | ConnKind::DowelSeat
+        )
     }
 }
 
@@ -180,9 +226,13 @@ pub struct Params {
     pub gap: Option<f64>,
     /// Anchor embedment below the grout, m.
     pub embed: Option<f64>,
+    /// Material class of each member in order; None: all steel.
+    pub mat: Option<Vec<Mat>>,
+    /// Screw, dowel, peg or bar diameter of the joinery families, m.
+    pub pin: Option<f64>,
 }
 
-const PARAM_KEYS: [&str; 13] = [
+const PARAM_KEYS: [&str; 15] = [
     "bolt",
     "class",
     "rows",
@@ -196,6 +246,8 @@ const PARAM_KEYS: [&str; 13] = [
     "ball",
     "gap",
     "embed",
+    "mat",
+    "pin",
 ];
 
 impl Params {
@@ -226,6 +278,13 @@ impl Params {
         put("ball", self.ball.map(mm));
         put("gap", self.gap.map(mm));
         put("embed", self.embed.map(mm));
+        put(
+            "mat",
+            self.mat
+                .as_ref()
+                .map(|m| m.iter().map(|x| x.key()).collect::<Vec<_>>().join(",")),
+        );
+        put("pin", self.pin.map(mm));
         v.join(";")
     }
 
@@ -291,6 +350,14 @@ impl Params {
             "ball" => self.ball = Some(mm(v)?),
             "gap" => self.gap = Some(mm(v)?),
             "embed" => self.embed = Some(mm(v)?),
+            "mat" => {
+                let m = v
+                    .split(',')
+                    .map(|x| Mat::parse_key(x.trim()).ok_or_else(bad))
+                    .collect::<Result<Vec<_>, _>>()?;
+                self.mat = Some(m);
+            }
+            "pin" => self.pin = Some(mm(v)?),
             other => {
                 return Err(format!(
                     "unknown parameter {other:?}; known: {}",
@@ -322,6 +389,16 @@ pub struct Conn {
     /// What the detail had to give up (English, for the agent and the issue list).
     pub notes: Vec<String>,
     pub trims: Vec<Trim>,
+    /// Screws, dowels, pegs and bars; `part` indices point into `parts`.
+    pub pins: Vec<Pin>,
+    /// Material class of each joined member (steel when the params do not say).
+    pub mats: Vec<Mat>,
+}
+
+impl Conn {
+    pub fn mat(&self, i: usize) -> Mat {
+        self.mats.get(i).copied().unwrap_or(Mat::Steel)
+    }
 }
 
 /// Builds a connection of `kind` on `members` (in [`ConnKind::members_hint`] order).
@@ -358,6 +435,11 @@ pub fn build(kind: ConnKind, members: &[Member], p: &Params) -> Result<Conn, Con
         ConnKind::TrussGusset => gusset::truss(&mut k, &bars)?,
         ConnKind::BracingGusset => gusset::bracing(&mut k, &bars)?,
         ConnKind::SphereNode => sphere::ball(&mut k, &bars)?,
+        ConnKind::PostCap => joinery::post_cap(&mut k, &bars[0], &bars[1])?,
+        ConnKind::BeamBracket => joinery::bracket(&mut k, &bars[0], &bars[1])?,
+        ConnKind::HalfLap => joinery::half_lap(&mut k, &bars[0], &bars[1])?,
+        ConnKind::MortiseTenon => joinery::mortise(&mut k, &bars[0], &bars[1])?,
+        ConnKind::DowelSeat => joinery::dowel_seat(&mut k, &bars[0], &bars[1])?,
     }
     Ok(k.finish())
 }

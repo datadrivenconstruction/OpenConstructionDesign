@@ -21,6 +21,8 @@ pub(super) struct Kit {
     pub bolts: Vec<(usize, BoltInfo)>,
     pub notes: Vec<String>,
     pub trims: Vec<Trim>,
+    pub pins: Vec<super::Pin>,
+    pub mats: Vec<super::Mat>,
 }
 
 impl Kit {
@@ -42,6 +44,8 @@ impl Kit {
             bolts: vec![],
             notes: vec![],
             trims: vec![],
+            pins: vec![],
+            mats: p.mat.clone().unwrap_or_default(),
         })
     }
 
@@ -53,6 +57,8 @@ impl Kit {
             bolts: self.bolts,
             notes: self.notes,
             trims: self.trims,
+            pins: self.pins,
+            mats: self.mats,
         }
     }
 
