@@ -1,4 +1,5 @@
 {
+ "api.cmd.add_services": "Sprinklers en meubilair aan het open model toevoegen volgens de generatorregels",
  "api.cmd.compare_variants": "Bouw en vergelijk verschillende varianten van een project",
  "api.cmd.conflicts": "Zoek het conflict in het programma van eisen en de regelcorrecties die het oplossen",
  "api.cmd.explain": "Verklaar een element of de score aan de hand van de regels erachter",

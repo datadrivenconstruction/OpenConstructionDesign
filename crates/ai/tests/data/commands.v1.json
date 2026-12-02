@@ -16750,6 +16750,108 @@
     },
     {
       "destructive": false,
+      "id": "add_services",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "rules": {
+            "description": "{rule id: value} over the built-in generation rules, e.g. fire.head_spacing",
+            "type": "object"
+          },
+          "systems": {
+            "description": "Systems to add: sprinkler (heads by coverage, branches, mains, risers), furnish (furniture and fittings by room kind), water (cold, hot and drain to the wet fixtures), electrical (boards, lighting and sockets)",
+            "items": {
+              "enum": [
+                "sprinkler",
+                "furnish",
+                "water",
+                "electrical"
+              ],
+              "type": "string"
+            },
+            "maxItems": 4,
+            "type": "array"
+          },
+          "title": {
+            "description": "Short plan item title, shown to the person",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "why": {
+            "description": "Optional one-sentence reason for this change, shown in the history",
+            "maxLength": 300,
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "systems"
+        ],
+        "type": "object"
+      },
+      "kind": "edit",
+      "read_only": false,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Plan: add generator systems to the open model however it was built (by hand, by the assistant, imported): the model is read as plan semantics (storeys, rooms by kind, walls, slabs, shafts) and the systems are laid on it by the generator's rules. Rooms of any outline, no corridor needed. Run again, it brings the same item to the model as it is now and keeps element ids.",
+      "surface": "all",
+      "text": "api.cmd.add_services",
+      "version": 1
+    },
+    {
+      "destructive": false,
       "id": "route_mep",
       "input": {
         "additionalProperties": false,

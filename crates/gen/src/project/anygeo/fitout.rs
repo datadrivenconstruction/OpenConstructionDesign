@@ -77,7 +77,7 @@ fn ccw(mut r: Vec<P>) -> Vec<P> {
 
 /// The room's usable rectangle in the turned storey: inside its wall faces, each side that
 /// lies against a wall carried out to the wall's centre line.
-fn rect(l: &GLayout, ring: &[P]) -> Option<[f64; 4]> {
+pub(crate) fn rect(l: &GLayout, ring: &[P]) -> Option<[f64; 4]> {
     let half = WallRole::Exterior.thickness() / 2.0;
     let face = largest(offset::inset(&Region { outer: ccw(ring.to_vec()), holes: vec![] }, half))?;
     let u = usable_rect(&face.outer, (1.0, 0.0), rule("grid.min_usable"))?;

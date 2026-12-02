@@ -1,4 +1,5 @@
 {
+ "api.cmd.add_services": "Magdagdag ng sprinkler at muwebles sa bukas na modelo ayon sa mga patakaran ng generator",
  "api.cmd.compare_variants": "Bumuo at ihambing ang magkakaibang variant ng proyekto",
  "api.cmd.conflicts": "Hanapin ang salungatan ng brief at ang mga pag-aayos ng rule na lulutas dito",
  "api.cmd.explain": "Ipaliwanag ang elemento o ang score ayon sa mga rule sa likod nito",

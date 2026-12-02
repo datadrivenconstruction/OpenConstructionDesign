@@ -1,4 +1,5 @@
 {
+ "api.cmd.add_services": "Ajouter sprinklers et mobilier au modèle ouvert selon les règles du générateur",
  "api.cmd.compare_variants": "Construire et comparer des variantes distinctes d'un projet",
  "api.cmd.conflicts": "Trouver le conflit du cahier des charges et les corrections de règles qui le résolvent",
  "api.cmd.explain": "Expliquer un élément ou le score par les règles qui le sous-tendent",

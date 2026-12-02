@@ -1,4 +1,5 @@
 {
+ "api.cmd.add_services": "Dodaj sprinklere i namještaj u otvoreni model prema pravilima generatora",
  "api.cmd.compare_variants": "Izradi i usporedi različite varijante projekta",
  "api.cmd.conflicts": "Pronađi sukob zadatka i ispravke pravila koje ga rješavaju",
  "api.cmd.explain": "Objasni element ili ocjenu pravilima koja stoje iza njih",

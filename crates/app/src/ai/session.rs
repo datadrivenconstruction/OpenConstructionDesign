@@ -477,6 +477,7 @@ fn handler(name: &str) -> Option<Handler> {
         .chain(super::doc_tools::HANDLERS.iter())
         .chain(super::fam_tools::HANDLERS.iter())
         .chain(super::plant_tools::HANDLERS.iter())
+        .chain(super::services_tools::HANDLERS.iter())
         .chain(super::station_tool::HANDLERS.iter())
         .find(|h| h.0 == name)
         .map(|h| h.1)
@@ -2239,7 +2240,7 @@ pub(crate) fn src_kind(items: &[plan::PlanItem]) -> ddc_model::SrcKind {
     use ddc_model::SrcKind;
     let on: Vec<&plan::PlanItem> = items.iter().filter(|i| i.checked).collect();
     let built = |op: &plan::PlanOp| {
-        matches!(op, plan::PlanOp::Generate { .. } | plan::PlanOp::Project(_) | plan::PlanOp::Plant(_))
+        matches!(op, plan::PlanOp::Generate { .. } | plan::PlanOp::Project(_) | plan::PlanOp::Plant(_) | plan::PlanOp::Services(_))
     };
     if on.iter().any(|i| built(&i.op)) {
         SrcKind::Generator

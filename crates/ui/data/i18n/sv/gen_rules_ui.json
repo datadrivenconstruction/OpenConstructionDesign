@@ -1,4 +1,5 @@
 {
+ "api.cmd.add_services": "Lägg till sprinkler och möbler i den öppna modellen enligt generatorns regler",
  "api.cmd.compare_variants": "Bygg och jämför olika varianter av ett projekt",
  "api.cmd.conflicts": "Hitta konflikten i ett underlag och de regelrättelser som löser den",
  "api.cmd.explain": "Förklara ett element eller poängen med reglerna bakom den",
