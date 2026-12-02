@@ -209,7 +209,7 @@ fn scenario(id: &str, ed: &Editor, panel: i64) -> Vec<Script> {
         "copy_types_from" => {
             let mut src = Editor::new_in_memory().unwrap();
             src.model.add_wall_type("Imported W", &concrete(0.35)).unwrap();
-            let path = e2e_common::temp_file("types_src.ddc");
+            let path = e2e_common::home_file("types_src.ddc");
             src.model.snapshot_to(&path).unwrap();
             vec![tool(
                 "copy_types_from",
