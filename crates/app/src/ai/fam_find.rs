@@ -27,32 +27,20 @@ const KEEP: f64 = 0.45;
 const LANGS: [Lang; 5] = [Lang::En, Lang::Ru, Lang::De, Lang::Ja, Lang::Ar];
 
 /// Words for one thing across languages; a family whose name holds one answers to all.
-const SYNONYMS: &[&[&str]] = &[
-    &["wc", "toilet", "lavatory", "унитаз", "туалет", "toilette", "klosett", "トイレ", "مرحاض"],
-    &["washbasin", "basin", "lavabo", "умывальник", "раковина", "waschbecken", "waschtisch"],
-    &["sink", "мойка", "spüle", "spülbecken"],
-    &["shelf", "shelves", "shelving", "rack", "bookcase", "полка", "стеллаж", "regal", "bücherregal"],
-    &["wardrobe", "closet", "шкаф", "гардероб", "kleiderschrank"],
-    &["cabinet", "cupboard", "шкафчик", "schrank"],
-    &["sofa", "couch", "диван"],
-    &["desk", "schreibtisch"],
-    &["pump", "насос", "pumpe", "ポンプ", "مضخة"],
-    &["valve", "задвижка", "клапан", "вентиль", "ventil", "schieber"],
-    &["chair", "стул", "stuhl"],
-    &["table", "стол", "tisch"],
-    &["refrigerator", "fridge", "холодильник", "kühlschrank"],
-    &["cooker", "stove", "плита", "herd"],
-    &["light", "lamp", "luminaire", "светильник", "лампа", "leuchte", "lampe"],
-    &["socket", "outlet", "розетка", "steckdose"],
-    &["radiator", "heater", "радиатор", "батарея", "heizkörper"],
-    &["tank", "vessel", "бак", "резервуар", "ёмкость", "behälter"],
-];
+/// `stop`: words that name nothing.
+#[derive(serde::Deserialize)]
+struct Words {
+    synonyms: Vec<Vec<String>>,
+    stop: Vec<String>,
+}
 
-/// Words that name nothing.
-const STOP: &[&str] = &[
-    "a", "an", "the", "of", "for", "with", "and", "in", "on", "new", "family", "type", "unit", "для", "с", "и", "на",
-    "в", "семейство", "тип", "der", "die", "das", "ein", "eine", "mit", "und", "fur", "familie", "typ",
-];
+fn lexicon() -> &'static Words {
+    static W: std::sync::OnceLock<Words> = std::sync::OnceLock::new();
+    W.get_or_init(|| {
+        serde_json::from_str(include_str!("../../data/family_words.json")).expect("family_words.json")
+    })
+}
+
 
 #[derive(Clone, Debug)]
 pub struct Known {
@@ -96,7 +84,7 @@ fn fold(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     for c in s.to_lowercase().chars() {
         match c {
-            'ё' => out.push('е'),
+            '\u{451}' => out.push('\u{435}'),
             'ä' => out.push('a'),
             'ö' => out.push('o'),
             'ü' => out.push('u'),
@@ -157,7 +145,7 @@ fn terms(k: &Known) -> Vec<(String, f64)> {
     let f = &k.fam;
     let own: Vec<String> = names(f).iter().flat_map(|n| words(n)).collect();
     let mut out: Vec<(String, f64)> = own.iter().map(|w| (w.clone(), 10.0)).collect();
-    for set in SYNONYMS {
+    for set in &lexicon().synonyms {
         let set: Vec<String> = set.iter().map(|s| fold(s)).collect();
         if set.iter().any(|s| own.contains(s)) {
             out.extend(set.into_iter().map(|s| (s, 9.5)));
@@ -187,7 +175,7 @@ fn settable(f: &Family, p: &Param) -> bool {
 /// The best `TOP` families for `query`, best first. Words met only as parameter or type names
 /// find nothing by themselves.
 pub fn rank(all: Vec<Known>, query: &str, category: Option<&str>, host: Option<&str>) -> Vec<Known> {
-    let q: Vec<String> = words(query).into_iter().filter(|w| !STOP.contains(&w.as_str())).collect();
+    let q: Vec<String> = words(query).into_iter().filter(|w| !lexicon().stop.contains(w)).collect();
     let pool: Vec<(Known, Vec<(String, f64)>)> = all
         .into_iter()
         .filter(|k| category.map_or(true, |c| same(c, k.fam.category.name()) || same(c, &k.fam.ifc.0)))
