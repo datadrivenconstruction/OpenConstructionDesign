@@ -8,7 +8,7 @@ use super::{connect, keys, logic, Action, Cx, PanelUi};
 use crate::ai::{validate, AiError};
 use ddc_ai::gateway::ModelInfo;
 use ddc_ai::{
-    build_provider, consent_key, AuthKind, ChatRequest, EgressGuard, Executor, Flow, Message, Profile,
+    build_provider, consent_key, AuthKind, ChatRequest, Effort, EgressGuard, Executor, Flow, Message, Profile,
     Protocol, Role, Secret, SecretStore, StreamEvent, ToolCalling, ToolSchema,
 };
 use crate::units::{self, DecimalMark, NumError};
@@ -180,6 +180,14 @@ fn adopt_output(p: &mut Profile, m: &ModelInfo) {
 /// What a new connection starts with: sizes that came from no list and no person.
 const STOCK_OUTPUT: u32 = 4096;
 const STOCK_CONTEXT: u32 = 128_000;
+
+/// Names of `Effort::ALL`, in its order.
+const EFFORT_KEYS: [&str; 4] = [
+    "ai_effort.depth.auto",
+    "ai_effort.depth.low",
+    "ai_effort.depth.medium",
+    "ai_effort.depth.high",
+];
 
 /// The cap on a default taken from the model list: the model may allow more than a reply needs.
 const MAX_OUTPUT_DEFAULT: u32 = ddc_ai::limits::OUTPUT_DEFAULT_CAP.u32v();
@@ -974,6 +982,15 @@ fn form(ui: &mut Ui, s: &mut Settings, cx: &Cx<'_>, ctx: &egui::Context) {
                         } else {
                             ToolCalling::Native
                         };
+                    }
+                });
+                let tip = cat.t("ai_effort.depth_tip");
+                row_tip(ui, cx, &cat.t("ai_effort.depth"), Some(&tip), |ui| {
+                    let names = EFFORT_KEYS.map(|k| cat.t(k));
+                    let names = names.each_ref().map(|n| n.as_str());
+                    let mut i = Effort::ALL.iter().position(|e| *e == p.effort).unwrap_or(0);
+                    if pick(ui, cx, "ddc.ai.effort", &mut i, &names, 1.0) {
+                        p.effort = Effort::ALL[i];
                     }
                 });
                 row(ui, cx, &cat.t("ai.settings.images"), |ui| {
@@ -1896,6 +1913,18 @@ mod tests {
         }
         fn remove(&self, _: &str) -> Result<(), ddc_ai::SecretError> {
             Ok(())
+        }
+    }
+
+    #[test]
+    fn every_thinking_depth_has_its_own_name_in_the_shipped_texts() {
+        for lang in [ddc_ui::Lang::En, ddc_ui::Lang::Ru] {
+            let cat = ddc_ui::Catalog::new(lang);
+            let names: std::collections::BTreeSet<String> = EFFORT_KEYS.iter().map(|k| cat.t(k)).collect();
+            assert_eq!(names.len(), Effort::ALL.len());
+            for k in EFFORT_KEYS.iter().chain(&["ai_effort.depth", "ai_effort.depth_tip"]) {
+                assert_ne!(cat.t(k), *k, "{k} in {lang:?}");
+            }
         }
     }
 

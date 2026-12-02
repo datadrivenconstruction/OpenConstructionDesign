@@ -40,7 +40,7 @@ pub use egress::{consent_key, EgressGuard};
 pub use journal::{StepRecord, TaskJournal};
 pub use profile::{build_provider, AuthKind, Executor, Profile, Protocol, StepRole, ToolCalling};
 pub use provider::{
-    ChatRequest, FinishReason, Flow, ImageData, Message, Part, Provider, ProviderError, Role,
+    ChatRequest, Effort, FinishReason, Flow, ImageData, Message, Part, Provider, ProviderError, Role,
     StreamEvent, ToolSchema, Usage,
 };
 pub use secret::{MemoryStore, OsStore, Secret, SecretError, SecretStore};

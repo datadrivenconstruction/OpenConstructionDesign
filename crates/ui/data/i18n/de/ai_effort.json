@@ -1,0 +1,8 @@
+{
+ "ai_effort.depth": "Denktiefe",
+ "ai_effort.depth_tip": "Wie lange das Modell vor der Antwort nachdenkt. Mehr Tiefe ist langsamer und teurer. Unterstützt der Dienst das nicht, hat die Einstellung keine Wirkung.",
+ "ai_effort.depth.auto": "Auto",
+ "ai_effort.depth.low": "Niedrig",
+ "ai_effort.depth.medium": "Mittel",
+ "ai_effort.depth.high": "Hoch"
+}

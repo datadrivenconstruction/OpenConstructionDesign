@@ -1,0 +1,8 @@
+{
+ "ai_effort.depth": "Глубина размышлений",
+ "ai_effort.depth_tip": "Сколько модель думает перед ответом. Чем глубже, тем медленнее и дороже. Если сервис этого не умеет, настройка ни на что не влияет.",
+ "ai_effort.depth.auto": "Авто",
+ "ai_effort.depth.low": "Низкая",
+ "ai_effort.depth.medium": "Средняя",
+ "ai_effort.depth.high": "Высокая"
+}
