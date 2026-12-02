@@ -35,6 +35,9 @@ pub struct AiArgs {
     pub apply_partial: bool,
     pub apply: bool,
     pub allow_large: bool,
+    /// Loads the family drafts of the run, and with the second flag also their unasked changes.
+    pub accept_family: bool,
+    pub accept_unasked: bool,
     pub timeout_s: u64,
 }
 
@@ -42,6 +45,7 @@ pub const USAGE: &str = "\
   ddc ai \"<request>\" --profile <file|id|name> [--project <in.ddc>] [--out <out.ddc>]
       [--budget-usd <N>] [--max-tokens <N>] [--max-time-s <N>] [--ai-unlimited]
       [--auto-continue <N>] [--apply] [--apply-partial] [--allow-large] [--timeout-s <N>]
+      [--accept-family] [--accept-unasked]
       The editor's assistant without the window. The plan is printed; with --apply it is applied
       as one undo step and the project saved to --out (the input is never overwritten).
       --profile: a connection file (as in ai_profiles.json) or a stored connection
@@ -53,6 +57,9 @@ pub const USAGE: &str = "\
       the --budget-usd cap and the confirmation of mass deletes stay.
       --auto-continue N goes on up to N times after a stop at a limit. A plan that a limit cut
       short is not applied unless --apply-partial is given.
+      --accept-family loads a family the assistant drafted; its changes are listed. Changes to
+      types, parameters or bodies the request does not name are refused without --accept-unasked.
+      With --apply the assistant can take back its own last change; what came back is listed.
       Before the run the cost of one step at most and the balance (when the server reports it)
       are printed.
 ";
@@ -82,6 +89,8 @@ pub fn parse(rest: &[OsString]) -> Result<(AiArgs, bool, bool), String> {
             "--apply-partial" => a.apply_partial = true,
             "--apply" => a.apply = true,
             "--allow-large" => a.allow_large = true,
+            "--accept-family" => a.accept_family = true,
+            "--accept-unasked" => a.accept_unasked = true,
             "--timeout-s" => a.timeout_s = number(it, "--timeout-s")? as u64,
             f if f.starts_with("--") => return Err(format!("unknown option {f} for ai")),
             _ => words.push(w),
@@ -96,6 +105,12 @@ pub fn parse(rest: &[OsString]) -> Result<(AiArgs, bool, bool), String> {
     }
     if a.apply && a.out.is_none() {
         return Err("--apply needs --out: the input project is never overwritten".into());
+    }
+    if a.accept_family && a.out.is_none() {
+        return Err("--accept-family needs --out: the input project is never overwritten".into());
+    }
+    if a.accept_unasked && !a.accept_family {
+        return Err("--accept-unasked needs --accept-family".into());
     }
     if a.budget_usd.is_some_and(|b| b.is_nan() || b <= 0.0) {
         return Err("--budget-usd needs a positive number".into());
@@ -200,7 +215,7 @@ pub fn estimate_lines(r: &Report, budget: Option<f64>) -> Vec<String> {
 pub fn exit_of(r: &Report, apply: bool) -> i32 {
     if r.failed.is_some() {
         EXIT_FAILED
-    } else if (apply && r.applied.is_none()) || r.over_budget || r.limit.is_some() || r.held_partial {
+    } else if (apply && !r.changed()) || r.over_budget || r.limit.is_some() || r.held_partial {
         EXIT_PARTIAL
     } else {
         EXIT_OK
@@ -263,10 +278,19 @@ pub fn render(a: &AiArgs, r: &Report, lang: &str) -> String {
         t.push_str(&limit_line(a, l));
         t.push('\n');
     }
-    match (&r.failed, r.applied, &a.out) {
+    for d in &r.drafts {
+        t.push_str(&format!("family draft {}\n", d.name));
+        for l in &d.diff {
+            t.push_str(&format!("  {l}\n"));
+        }
+        for u in &d.unasked {
+            t.push_str(&format!("  not asked for: {u}\n"));
+        }
+    }
+    match (&r.failed, r.changed().then_some(()), &a.out) {
         (Some(e), _, _) => t.push_str(&format!("error: {}\n", ddc_ai::secret::scrub_known(e))),
         (None, Some(_), Some(out)) => {
-            t.push_str(&format!("ok: applied, saved {}\n", out.display()))
+            t.push_str(&format!("ok: saved {}\n", out.display()))
         }
         (None, None, _) if r.held_partial => t.push_str(
             "not applied: the plan is incomplete, a limit stopped the run; add --auto-continue N, raise the limit or use --ai-unlimited, or --apply-partial to apply it as it is
@@ -288,8 +312,11 @@ pub fn report_json(a: &AiArgs, r: &Report, code: i32) -> serde_json::Value {
         "answer": r.answer, "items": r.items,
         "blocked": headless::issue_lines(r, "en"),
         "tokens_in": r.tokens_in, "tokens_out": r.tokens_out, "cost": r.cost,
+        "result": r.result, "undone": r.undone,
+        "drafts": r.drafts.iter().map(|d| json!({"name": d.name, "diff": d.diff, "unasked": d.unasked,
+            "accepted": d.accepted, "refused": d.refused})).collect::<Vec<_>>(),
         "over_budget": r.over_budget, "limit": r.limit, "partial_held": r.held_partial, "applied": r.applied.is_some(),
-        "out": a.out.as_ref().filter(|_| r.applied.is_some()).map(|p| p.to_string_lossy().into_owned()),
+        "out": a.out.as_ref().filter(|_| r.changed()).map(|p| p.to_string_lossy().into_owned()),
         "error": r.failed.as_deref().map(ddc_ai::secret::scrub_known),
     })
 }
@@ -334,10 +361,11 @@ pub fn run(a: &AiArgs, json_out: bool, quiet: bool) -> (String, i32) {
         &format!("asking {} ({})", profile.name, profile.model),
     );
     let req = request(a, profile, provider);
-    let r = headless::run_project(
+    let r = headless::run_project_with(
         a.project.as_deref(),
-        a.out.as_deref().filter(|_| a.apply),
+        a.out.as_deref().filter(|_| a.apply || a.accept_family),
         &req,
+        headless::Extras { accept_family: a.accept_family, accept_unasked: a.accept_unasked },
     );
     let code = exit_of(&r, a.apply);
     if json_out {
@@ -372,6 +400,21 @@ mod tests {
         assert!(text.contains("not applied: the plan is incomplete"), "{text}");
         assert!(text.contains("--auto-continue"), "{text}");
         assert!(report_json(&a, &held, EXIT_PARTIAL)["partial_held"].as_bool().unwrap());
+    }
+
+    #[test]
+    fn the_help_of_ai_names_every_limit_and_the_accept_step_needs_an_output() {
+        let p = crate::args::parse(&os(&["ai", "--help"])).unwrap();
+        let crate::args::Cmd::Usage(t) = p.cmd else {
+            panic!("ai --help shows its own help");
+        };
+        for f in ["--max-tokens", "--max-time-s", "--accept-family", "--accept-unasked"] {
+            assert!(t.contains(f) && crate::help().contains(f), "{f}");
+        }
+        assert!(parse(&os(&["x", "--profile", "p", "--accept-family"])).is_err());
+        assert!(parse(&os(&["x", "--profile", "p", "--accept-unasked"])).is_err());
+        let (a, _, _) = parse(&os(&["x", "--profile", "p", "--accept-family", "--out", "o.ddc"])).unwrap();
+        assert!(a.accept_family && !a.accept_unasked && !a.apply);
     }
 
     #[test]
