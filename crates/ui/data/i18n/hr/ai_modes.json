@@ -50,7 +50,6 @@
  "ai_modes.build.safe": "Projekt dolazi kao nacrt: ništa se u modelu ne mijenja dok ga ne primijeniš.",
  "ai_modes.build.generate": "Skiciraj projekt",
  "ai_modes.build.generate_tip": "Šalje zadatak modelu; zgrada se vraća kao nacrt s pregledom.",
- "ai_modes.build.prompt": "Izradi nacrt zgrade za ovaj zadatak alatom generate_project, kao jednu stavku. Zadatak: {brief}. Koristi ove vrijednosti specifikacije: {spec}. Popuni prostorije prema zadatku.",
  "ai_modes.build.fix_remarks": "Ispravi napomene",
  "ai_modes.build.fix_prompt": "Revidiraj nacrt tako da se riješe napomene njegovih provjera; sve ostalo ostavi kako jest.",
  "ai_modes.build.drawings.title": "Primijenjeno. Sljedeće: nacrti",

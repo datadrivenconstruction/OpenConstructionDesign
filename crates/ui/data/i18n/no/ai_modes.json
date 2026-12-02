@@ -50,7 +50,6 @@
  "ai_modes.build.safe": "Prosjektet kommer som et utkast: ingenting i modellen endres før du bruker det.",
  "ai_modes.build.generate": "Skisser prosjektet",
  "ai_modes.build.generate_tip": "Sender oppdraget til modellen; bygningen kommer tilbake som et utkast med forhåndsvisning.",
- "ai_modes.build.prompt": "Lag et utkast til en bygning for dette oppdraget med verktøyet generate_project, som ett element. Oppdrag: {brief}. Bruk disse spesifikasjonsverdiene: {spec}. Fyll rommene fra oppdraget.",
  "ai_modes.build.fix_remarks": "Løs merknadene",
  "ai_modes.build.fix_prompt": "Revider utkastet slik at merknadene fra kontrollene løses; behold alt annet som det er.",
  "ai_modes.build.drawings.title": "Brukt. Neste: tegningene",

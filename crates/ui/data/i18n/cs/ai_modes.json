@@ -50,7 +50,6 @@
  "ai_modes.build.safe": "Projekt přichází jako návrh: nic v modelu se nezmění, dokud jej nepoužijete.",
  "ai_modes.build.generate": "Navrhnout projekt",
  "ai_modes.build.generate_tip": "Odešle zadání modelu; budova se vrátí jako návrh s náhledem.",
- "ai_modes.build.prompt": "Navrhněte budovu pro toto zadání nástrojem generate_project jako jednu položku. Zadání: {brief}. Použijte tyto hodnoty specifikace: {spec}. Místnosti vyplňte podle zadání.",
  "ai_modes.build.fix_remarks": "Opravit připomínky",
  "ai_modes.build.fix_prompt": "Upravte návrh tak, aby byly vyřešeny připomínky jeho kontrol; vše ostatní ponechte beze změny.",
  "ai_modes.build.drawings.title": "Použito. Dále: výkresy",

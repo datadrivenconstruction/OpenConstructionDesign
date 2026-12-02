@@ -72,6 +72,8 @@ pub struct AgentDraftView {
     pub rev: u64,
     pub ops: Vec<AgentOp>,
     pub plan: Arc<PlanView>,
+    /// Only the app's own windows wrote to it, no outside agent.
+    pub by_window: bool,
 }
 
 impl AgentDraftView {
@@ -129,6 +131,8 @@ pub(super) struct AgentDraft {
 #[derive(Default)]
 pub(super) struct AgentDrafts {
     open: BTreeMap<String, AgentDraft>,
+    /// Drafts only the app's own windows wrote to: their cards offer "Allow large".
+    windows: std::collections::BTreeSet<String>,
     ended: BTreeMap<String, (u32, &'static str)>,
     next_number: u32,
     next_group: u32,
@@ -280,6 +284,7 @@ impl Core {
                             rev: self.drafts.rev,
                             ops: ops_of(&v.items, &v.diff),
                             plan: Arc::new(v),
+                            by_window: self.drafts.windows.contains(actor),
                         }));
                     }
                     Err(e) => self.send(FromWorker::Failed(e)),
@@ -307,6 +312,11 @@ impl Core {
         args: &J,
         actor: &str,
     ) -> ToolOutcome {
+        if self.drafts.windows.remove(actor) {
+            if let Some(d) = self.drafts.open.get_mut(actor) {
+                d.plan.allow_large = false;
+            }
+        }
         let res = self.on_draft(actor, true, |c| {
             let before = c.plan.next_item;
             let cancel = c.stop.clone();
@@ -325,6 +335,33 @@ impl Core {
                 .map(|i| i.id)
                 .collect();
             (out, ids)
+        });
+        match res {
+            Err(e) => crate::ai::refusals::outcome(e),
+            Ok((out, ids)) if out.is_error || ids.is_empty() => out,
+            Ok((out, ids)) => self.queued(actor, &ids, out, None),
+        }
+    }
+
+    /// The same for a command of one of the app's own windows.
+    #[cfg(feature = "generator")]
+    pub(super) fn draft_write_by(
+        &mut self,
+        actor: &str,
+        run: impl FnOnce(&mut Core, &CallCx<'_>) -> ToolOutcome,
+    ) -> ToolOutcome {
+        let res = self.on_draft(actor, true, |c| {
+            let before = c.plan.next_item;
+            let cancel = c.stop.clone();
+            let cx = CallCx {
+                mode: Mode::Propose,
+                cancel: &cancel,
+                actor,
+                lang: c.lang,
+            };
+            let out = run(c, &cx);
+            let new = c.plan.items.iter().filter(|i| i.id > before);
+            (out, new.map(|i| i.id).collect::<Vec<u32>>())
         });
         match res {
             Err(e) => crate::ai::refusals::outcome(e),
@@ -498,6 +535,44 @@ impl Core {
         if let Err(e) = res.and_then(|r| r) {
             self.send(FromWorker::Failed(e));
             self.send_drafts();
+        }
+    }
+
+    /// Another variant of the draft's generated layout.
+    pub(super) fn draft_variant(&mut self, actor: &str, v: u32) {
+        self.draft_changed(actor, |c| {
+            c.set_variant(v);
+            c.replan()
+        });
+    }
+
+    /// The person's "Allow large": only on a draft no outside agent wrote to.
+    pub(super) fn draft_allow_large(&mut self, actor: &str, on: bool) {
+        let own = self.drafts.windows.contains(actor);
+        self.draft_changed(actor, |c| {
+            c.plan.allow_large = on && own;
+            Ok(())
+        });
+    }
+
+    fn draft_changed(&mut self, actor: &str, f: impl FnOnce(&mut Core) -> Result<(), AiError>) {
+        self.drafts.ack += 1;
+        if !self.drafts.open.contains_key(actor) {
+            self.send_drafts();
+            return;
+        }
+        let res = self.on_draft(actor, true, f);
+        if let Err(e) = res.and_then(|r| r) {
+            self.send(FromWorker::Failed(e));
+            self.send_drafts();
+        }
+    }
+
+    /// A window starts writing: a draft it opens itself is its own.
+    #[cfg(feature = "generator")]
+    pub(super) fn draft_of_window(&mut self, actor: &str) {
+        if !self.drafts.open.contains_key(actor) {
+            self.drafts.windows.insert(actor.to_string());
         }
     }
 

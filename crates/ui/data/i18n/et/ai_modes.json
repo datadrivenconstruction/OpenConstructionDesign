@@ -50,7 +50,6 @@
  "ai_modes.build.safe": "Projekt tuleb mustandina: mudelis ei muutu midagi enne, kui selle rakendad.",
  "ai_modes.build.generate": "Visandda projekt",
  "ai_modes.build.generate_tip": "Saadab lähteülesande mudelile; hoone tuleb tagasi mustandina eelvaatega.",
- "ai_modes.build.prompt": "Koosta selle lähteülesande järgi hoone mustand generate_project tööriistaga ühe üksusena. Lähteülesanne: {brief}. Kasuta neid spetsifikatsiooni väärtusi: {spec}. Täida ruumid lähteülesande järgi.",
  "ai_modes.build.fix_remarks": "Paranda märkused",
  "ai_modes.build.fix_prompt": "Muuda mustandit nii, et tema kontrollide märkused oleksid lahendatud; ülejäänu jäta samaks.",
  "ai_modes.build.drawings.title": "Rakendatud. Järgmisena: joonised",

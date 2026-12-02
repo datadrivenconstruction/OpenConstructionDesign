@@ -128,6 +128,21 @@ pub fn after_apply(app: &mut EditorApp, o: Outputs) {
     });
 }
 
+/// Asks the person for files of the model as it is: the review with the drawing set left alone.
+/// A run still going keeps the window.
+pub fn ask(app: &mut EditorApp, o: Outputs) {
+    let mut r = Review::new(app, app.sh.cat.lang == Lang::Ru);
+    r.drawings = false;
+    r.outputs = o;
+    with(|s| {
+        if s.run.as_ref().is_none_or(Run::finished) {
+            s.run = None;
+            s.review = Some(r);
+        }
+        s.shown = true;
+    });
+}
+
 /// Every frame: the run moves on whether or not the window is shown.
 pub fn frame(ctx: &egui::Context, app: &mut EditorApp) {
     let ru = app.sh.cat.lang == Lang::Ru;

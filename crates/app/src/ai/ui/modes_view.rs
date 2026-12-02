@@ -390,7 +390,12 @@ fn build(
                 .id_salt("aiux1.build.form")
                 .max_height(ui.available_height() * 0.6)
                 .auto_shrink([false, true])
-                .show(ui, |ui| brief_card(ui, st, cx))
+                .show(ui, |ui| {
+                    let send = brief_card(ui, st, cx);
+                    ui.add_space(space::SM);
+                    quick_card(ui, st, cx, f, acts);
+                    send
+                })
                 .inner;
             // the primary stays in view when the brief is taller than its share and scrolls
             ui.add_space(space::XS);
@@ -454,8 +459,7 @@ fn stepper(ui: &mut Ui, cx: &Cx<'_>, step: BuildStep) {
     });
 }
 
-/// The brief: description, type, floors, floor height, the files to make (when the delivery
-/// tool is there) and examples. True when Ctrl+Enter in the description asks to send it.
+/// The brief: description and examples. True when Ctrl+Enter in the description asks to send it.
 fn brief_card(ui: &mut Ui, st: &mut PanelUi, cx: &Cx<'_>) -> bool {
     let (th, cat) = (cx.th, cx.cat);
     let id = egui::Id::new(BRIEF_ID);
@@ -483,15 +487,6 @@ fn brief_card(ui: &mut Ui, st: &mut PanelUi, cx: &Cx<'_>) -> bool {
                 send = true;
             }
             ui.add_space(space::SM);
-            form_fields(ui, st, cx);
-            ui.add_space(space::SM);
-            label(ui, th, &cat.t("ai_modes.build.outputs"));
-            ui.horizontal_wrapped(|ui| {
-                for (i, (key, _)) in OUTPUTS.iter().enumerate() {
-                    widgets::checkbox(ui, th, &mut st.modes.form.outputs[i], &cat.t(key));
-                }
-            });
-            ui.add_space(space::SM);
             kit::caption(ui, th, &cat.t("ai_modes.build.examples"));
             for key in EXAMPLES {
                 let text = cat.t(key);
@@ -505,6 +500,34 @@ fn brief_card(ui: &mut Ui, st: &mut PanelUi, cx: &Cx<'_>) -> bool {
         });
     });
     send
+}
+
+/// The generator's own form: its button runs it on the fields, without a model or a connection.
+fn quick_card(ui: &mut Ui, st: &mut PanelUi, cx: &Cx<'_>, f: &Facts, acts: &mut Vec<Action>) {
+    let (th, cat) = (cx.th, cx.cat);
+    centered(ui, |ui| {
+        kit::card(ui, th, |ui| {
+            ui.set_width(ui.available_width());
+            label(ui, th, &cat.t("ai_modes.build.quick"));
+            kit::caption(ui, th, &cat.t("ai_modes.build.quick_hint"));
+            ui.add_space(space::SM);
+            form_fields(ui, st, cx);
+            ui.add_space(space::SM);
+            label(ui, th, &cat.t("ai_modes.build.outputs"));
+            ui.horizontal_wrapped(|ui| {
+                for (i, (key, _)) in OUTPUTS.iter().enumerate() {
+                    widgets::checkbox(ui, th, &mut st.modes.form.outputs[i], &cat.t(key));
+                }
+            });
+            ui.add_space(space::SM);
+            let go = Button::secondary(&cat.t("ai_modes.build.quick_run"))
+                .enabled(st.modes.quick.is_none() && !f.busy && !st.starting)
+                .show(ui, th);
+            if go.clicked() {
+                acts.push(Action::QuickGenerate(st.modes.form.command()));
+            }
+        });
+    });
 }
 
 /// The one primary that sends the brief, under its card.
@@ -527,11 +550,8 @@ fn brief_send(
             .clicked()
     });
     if (by_key || clicked) && ready && has {
-        let spec = st.modes.form.spec_line();
-        let text = cat.tf(
-            "ai_modes.build.prompt",
-            &[("brief", st.modes.brief.trim()), ("spec", &spec)],
-        );
+        // the words go to the normal chat: the assistant builds with editor tools
+        let text = st.modes.brief.trim().to_string();
         st.modes.fresh = false;
         acts.push(Action::Send(text, Mode::Propose));
     }

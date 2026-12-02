@@ -50,7 +50,6 @@
  "ai_modes.build.safe": "הפרויקט מגיע כטיוטה: שום דבר במודל לא משתנה עד שתחיל אותו.",
  "ai_modes.build.generate": "שרטט את הפרויקט",
  "ai_modes.build.generate_tip": "שולח את התיאור למודל; הבניין חוזר כטיוטה עם תצוגה מקדימה.",
- "ai_modes.build.prompt": "נסח טיוטה של בניין לתיאור הזה בעזרת הכלי generate_project, כפריט אחד. תיאור: {brief}. השתמש בערכי המפרט האלה: {spec}. מלא את החדרים לפי התיאור.",
  "ai_modes.build.fix_remarks": "תקן את ההערות",
  "ai_modes.build.fix_prompt": "עדכן את הטיוטה כך שההערות של הבדיקות שלה ייפתרו; השאר הכול כמות שהוא.",
  "ai_modes.build.drawings.title": "הוחל. הבא: השרטוטים",

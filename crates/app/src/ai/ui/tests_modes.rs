@@ -113,11 +113,13 @@ pub(crate) fn connect() {
     with(|st| st.profiles = vec![fake::profile()]);
 }
 
-/// A real `generate_project` draft from the scripted model, waiting in the session.
+/// A draft of one item (four walls) from the scripted model, waiting in the session.
 pub(crate) fn draft(app: &mut EditorApp) {
-    let spec = serde_json::json!({"spec": {"typology": "house", "floors": 2}});
+    let c = [[0, 0], [8, 0], [8, 6], [0, 6]];
+    let items: Vec<_> = (0..4).map(|i| serde_json::json!({"a": c[i], "b": c[(i + 1) % 4]})).collect();
+    let args = serde_json::json!({"title": "Outer walls", "cat": "wall", "items": items});
     let turns = vec![
-        vec![Script::Tool { name: "generate_project".to_string(), args: spec }],
+        vec![Script::Tool { name: "create_elements".to_string(), args }],
         vec![Script::Text(REPLY.to_string())],
     ];
     let cfg = SessionCfg {
@@ -200,7 +202,6 @@ fn apply_label(cat: &Catalog) -> String {
 /// name; the three never share one mark (a hand-drawn spark on each read as "+").
 #[test]
 fn every_ai_tab_has_its_own_icon_from_the_set() {
-    ddc_ai::toolset::set_generator_tools(true); // this scenario drives the generator
     let names: Vec<&str> = AiMode::ALL.iter().map(|m| m.icon()).collect();
     for n in &names {
         assert!(ddc_ui::icons::names().contains(n), "{n}: not in the icon set");
@@ -257,7 +258,6 @@ fn the_build_entry_stays_in_the_menus_whatever_the_ai_setting() {
 
 #[test]
 fn tabs_open_from_the_bar_commands_and_leave_for_a_view() {
-    ddc_ai::toolset::set_generator_tools(true); // this scenario drives the generator
     let mut sh = Shell::new(Lang::En, SIZES[1]);
     let cat = Catalog::new(Lang::En);
     let p = sh.settle();
@@ -301,7 +301,6 @@ fn tabs_open_from_the_bar_commands_and_leave_for_a_view() {
 /// holds the three modes and nothing else, so they do not read as three more documents.
 #[test]
 fn ai_modes_are_one_segment_apart_from_the_view_tabs() {
-    ddc_ai::toolset::set_generator_tools(true); // this scenario drives the generator
     for lang in [Lang::En, Lang::Ru] {
         let cat = Catalog::new(lang);
         let mut sh = Shell::new(lang, SIZES[1]);
@@ -346,7 +345,6 @@ fn ai_modes_are_one_segment_apart_from_the_view_tabs() {
 /// name, not three cards that each ask to connect.
 #[test]
 fn one_setup_card_for_the_whole_panel() {
-    ddc_ai::toolset::set_generator_tools(true); // this scenario drives the generator
     for lang in [Lang::En, Lang::Ru] {
         let cat = Catalog::new(lang);
         let mut cards = vec![];
@@ -371,7 +369,6 @@ fn one_setup_card_for_the_whole_panel() {
 
 #[test]
 fn one_conversation_for_every_tab_and_the_quick_panel() {
-    ddc_ai::toolset::set_generator_tools(true); // this scenario drives the generator
     let mut sh = Shell::new(Lang::En, SIZES[2]);
     connect();
     draft(&mut sh.app);
@@ -390,7 +387,6 @@ fn one_conversation_for_every_tab_and_the_quick_panel() {
 
 #[test]
 fn apply_and_undo_from_each_tab_is_one_step() {
-    ddc_ai::toolset::set_generator_tools(true); // this scenario drives the generator
     for m in AiMode::ALL {
         let mut sh = Shell::new(Lang::Ru, SIZES[2]);
         let cat = Catalog::new(Lang::Ru);
@@ -418,14 +414,16 @@ fn apply_and_undo_from_each_tab_is_one_step() {
 
 #[test]
 fn the_build_form_reaches_the_generator_within_its_limits() {
-    ddc_ai::toolset::set_generator_tools(true); // this scenario drives the generator
     let max = ddc_gen::project::slots::MAX_STOREYS;
     let mut f = modes::BuildForm { kind: 1, floors: max + 99, floor_h: 1.0, outputs: [true; 2] };
-    let line = f.spec_line();
-    assert!(line.contains("typology=apartment_section"), "{line}");
-    assert!(line.contains(&format!("floors={max}")), "{line}");
+    let args = f.command();
+    let s = &args["spec"];
+    assert_eq!(s["typology"], "apartment_section");
+    assert_eq!(s["floors"], max);
     let lo = ddc_gen::project::limits::FLOOR_HEIGHT.min;
-    assert!(line.contains(&format!("floor_height={lo:.2}")), "{line}");
+    assert!((s["floor_height"].as_f64().unwrap() - lo).abs() < 0.005, "{args}");
+    let spec = ddc_ai::catalog::find_menu("generate_project").unwrap();
+    assert_eq!(ddc_ai::catalog::validate(spec, &args), Ok(()));
     assert_eq!(f.output_cmds().count(), 2);
     f.outputs = [false, true];
     let ids: Vec<_> = f.output_cmds().collect();
@@ -437,11 +435,45 @@ fn the_build_form_reaches_the_generator_within_its_limits() {
     }
 }
 
+/// The scripted demo's house still comes as a draft, though the AI has no generator tool.
+#[test]
+fn the_build_demo_drafts_its_house() {
+    let mut app = app_in(Lang::En);
+    end_session();
+    let before = walls(&app);
+    super::demo::seed(&mut app, "build").unwrap();
+    assert_eq!(walls(&app), before, "nothing is written before Apply");
+    end_session();
+}
+
+/// The quick generator says it uses no AI, and its button drafts a building with no connection.
+#[test]
+fn the_quick_generator_is_labelled_no_ai_and_drafts_without_a_connection() {
+    for (lang, words) in [(Lang::En, ["no AI", "offline"]), (Lang::Ru, ["\u{431}\u{435}\u{437} \u{418}\u{418}", "\u{43e}\u{444}\u{43b}\u{430}\u{439}\u{43d}"])] {
+        let cat = Catalog::new(lang);
+        let label = cat.t("ai_modes.build.quick");
+        assert!(words.iter().all(|w| label.contains(w)), "{label}");
+        let mut sh = tab_in(lang, AiMode::Build, State::Idle);
+        let p = sh.settle();
+        assert!(has_text(&p, &label), "{lang:?}: the label is not on the tab");
+        assert!(control(&p, &cat.t("ai_modes.build.quick_run")).is_some(), "{lang:?}: no button");
+    }
+    let mut app = app_in(Lang::En);
+    end_session();
+    with(|st| st.profiles.clear());
+    let before = walls(&app);
+    act(&mut app, Action::QuickGenerate(modes::BuildForm::default().command()));
+    let rx = with(|st| st.modes.quick.take()).expect("the command was sent");
+    let out = rx.recv_timeout(WAIT).expect("an answer");
+    assert!(!out.is_error && out.text.contains("pending_user"), "{}", out.text);
+    assert_eq!(walls(&app), before, "nothing is written before Apply");
+    end_session();
+}
+
 /// The build form is one form: type, storeys and floor height start at one x with one width,
 /// each label ends before the fields and the unit sits after the field.
 #[test]
 fn build_form_fields_share_one_column() {
-    ddc_ai::toolset::set_generator_tools(true); // this scenario drives the generator
     use egui::accesskit::Role;
     let cat = Catalog::new(Lang::En);
     let mut sh = tab_in(Lang::En, AiMode::Build, State::Idle);
@@ -479,7 +511,6 @@ fn build_form_fields_share_one_column() {
 
 #[test]
 fn build_steps_follow_the_conversation() {
-    ddc_ai::toolset::set_generator_tools(true); // this scenario drives the generator
     use super::modes::{build_step, BuildStep as S};
     use super::Entry;
     let user = Entry::User("x".into());

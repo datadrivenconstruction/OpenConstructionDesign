@@ -50,7 +50,6 @@
  "ai_modes.build.safe": "Proyek datang sebagai draf: tidak ada yang berubah di model sampai Anda menerapkannya.",
  "ai_modes.build.generate": "Buat sketsa proyek",
  "ai_modes.build.generate_tip": "Mengirim brief ke model; bangunan kembali sebagai draf dengan pratinjau.",
- "ai_modes.build.prompt": "Buat draf bangunan untuk brief ini dengan alat generate_project, sebagai satu item. Brief: {brief}. Gunakan nilai spesifikasi ini: {spec}. Isi ruang dari brief.",
  "ai_modes.build.fix_remarks": "Perbaiki catatan",
  "ai_modes.build.fix_prompt": "Revisi draf agar catatan dari pemeriksaannya terselesaikan; pertahankan yang lain apa adanya.",
  "ai_modes.build.drawings.title": "Diterapkan. Berikutnya: gambar",

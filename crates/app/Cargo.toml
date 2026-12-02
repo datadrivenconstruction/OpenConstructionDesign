@@ -83,7 +83,7 @@ desktop = ["gui", "generator", "ddc-script/lua", "dep:rfd", "dep:arboard"]
 # browser build (wasm32-unknown-unknown): the JS entry in `web`; see docs/BROWSER.md
 web = ["gui", "generator", "ddc-ui/external-assets"]
 # the offline generator: works without AI; the assistant builds through editor tools only
-generator = ["dep:ddc-gen"]
+generator = ["dep:ddc-gen", "ddc-ai/generator"]
 # SQL statement counter of the model for tests/frame_budget.rs
 test-hooks = ["ddc-model/test-hooks"]
 # ERP link commands (`ddc gen`, `ddc publish`); off by default

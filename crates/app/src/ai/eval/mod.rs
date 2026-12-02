@@ -36,8 +36,6 @@ mod tests_design;
 #[cfg(test)]
 mod tests_fire;
 #[cfg(test)]
-mod tests_h01;
-#[cfg(test)]
 mod tests_form;
 #[cfg(test)]
 mod tests_gscript;

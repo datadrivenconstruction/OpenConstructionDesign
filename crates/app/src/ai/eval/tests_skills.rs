@@ -25,7 +25,7 @@ fn skills_trigger_cases_min() {
     }
     // the card's own pair: a lattice mast reads the structure guide, painting walls reads none
     let st = sets.iter().find(|s| s.skill == "structure").unwrap();
-    let (yes, no) = (super::tests_h01::ru("structure_yes"), super::tests_h01::ru("structure_no"));
+    let (yes, no) = (ru("structure_yes"), ru("structure_no"));
     assert!(st.yes.iter().any(|p| p.contains(&yes)));
     assert!(st.no.iter().any(|p| p.contains(&no)));
     for s in &sets {
@@ -120,4 +120,11 @@ fn nightly_gate_against_the_last_line() {
     assert_eq!(last_line(&ledger, "live", "hard").unwrap()["pass_rate"], json!(0.6), "the newest of the same provider and tier");
     assert!(last_line(&ledger, "live", "edit").is_none(), "the first line of a tier is the base");
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// Russian text of the scripted runs (`tests/data/eval_ru.json`).
+fn ru(key: &str) -> String {
+    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data/eval_ru.json");
+    let all: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    all[key].as_str().unwrap_or_else(|| panic!("eval_ru.json: no {key}")).to_string()
 }

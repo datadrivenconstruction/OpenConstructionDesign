@@ -206,28 +206,3 @@ fn mass_deletion_is_held_back_but_a_large_plan_is_not() {
     warn.level = IssueLevel::Warn;
     assert_eq!(super::run::held_back([&warn].into_iter()), None);
 }
-
-/// H12 through the tool path: a German hospital-wing brief, built by `generate_project` with
-/// services, gives air, water and power in the model; the run that once built no MEP
-/// ("slab hole outside the slab") passes every count.
-#[test]
-fn hospital_brief_builds_air_water_and_power_through_the_tool() {
-    let c = Case::parse(
-        "id = \"h12\"\ntier = \"hard\"\nlang = \"de\"\n[[turn]]\nsay = \"Krankenhausfluegel, vier Geschosse, komplette Lueftung, Wasser und Strom.\"\n\
-         [[oracle.count]]\nspec = \"sysk:supply\"\nmin = 1.0\n\
-         [[oracle.count]]\nspec = \"mep:duct\"\nmin = 10.0\n\
-         [[oracle.count]]\nspec = \"mep:pipe\"\nmin = 5.0\n\
-         [[oracle.count]]\nspec = \"mep:conduit|cable_tray\"\nmin = 5.0\n",
-    )
-    .unwrap();
-    let provider = ScriptedProvider::new(vec![
-        vec![Script::Tool {
-            name: "generate_project".into(),
-            args: json!({"title": "Krankenhausfluegel", "spec": {"typology": "hospital", "floors": 4, "services": true}}),
-        }],
-        vec![Script::Text("fertig".into())],
-    ]);
-    let m = run_case(&c, &Made { provider, replay: None, rec: None }, &opts(0.0), None);
-    assert_eq!(m.status, Status::Pass, "{m:?}");
-    assert!(m.oracles.iter().all(|o| o.pass), "{:?}", m.oracles);
-}

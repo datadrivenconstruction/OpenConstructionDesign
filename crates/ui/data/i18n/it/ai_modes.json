@@ -50,7 +50,6 @@
  "ai_modes.build.safe": "Il progetto arriva come bozza: nulla nel modello cambia finché non lo applichi.",
  "ai_modes.build.generate": "Abbozza il progetto",
  "ai_modes.build.generate_tip": "Invia il brief al modello; l'edificio torna come bozza con anteprima.",
- "ai_modes.build.prompt": "Abbozza un edificio per questo brief con lo strumento generate_project, come un unico elemento. Brief: {brief}. Usa questi valori di specifica: {spec}. Riempi i locali a partire dal brief.",
  "ai_modes.build.fix_remarks": "Correggi le osservazioni",
  "ai_modes.build.fix_prompt": "Rivedi la bozza in modo che siano risolte le osservazioni dei suoi controlli; mantieni tutto il resto com'è.",
  "ai_modes.build.drawings.title": "Applicato. Poi: i disegni",

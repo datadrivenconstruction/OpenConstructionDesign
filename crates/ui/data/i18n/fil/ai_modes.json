@@ -50,7 +50,6 @@
  "ai_modes.build.safe": "Dumarating ang proyekto bilang draft: walang magbabago sa model hangga't hindi mo ito ina-apply.",
  "ai_modes.build.generate": "I-sketch ang proyekto",
  "ai_modes.build.generate_tip": "Ipinapadala ang brief sa model; ibabalik ang gusali bilang draft na may preview.",
- "ai_modes.build.prompt": "Gumawa ng draft ng gusali para sa brief na ito gamit ang generate_project tool, bilang isang item. Brief: {brief}. Gamitin ang mga spec value na ito: {spec}. Punan ang mga kuwarto mula sa brief.",
  "ai_modes.build.fix_remarks": "Ayusin ang mga puna",
  "ai_modes.build.fix_prompt": "Baguhin ang draft para maresolba ang mga puna ng check nito; panatilihin ang lahat ng iba pa.",
  "ai_modes.build.drawings.title": "Na-apply. Susunod: ang mga drawing",

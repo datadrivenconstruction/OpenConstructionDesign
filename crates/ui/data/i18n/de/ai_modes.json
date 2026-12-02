@@ -50,7 +50,6 @@
  "ai_modes.build.safe": "Das Projekt kommt als Entwurf: Am Modell ändert sich nichts, bis Sie es anwenden.",
  "ai_modes.build.generate": "Projekt skizzieren",
  "ai_modes.build.generate_tip": "Schickt den Auftrag an das Modell; das Gebäude kommt als Entwurf mit Vorschau zurück.",
- "ai_modes.build.prompt": "Entwerfen Sie für diesen Auftrag mit dem Werkzeug generate_project ein Gebäude als einen Punkt. Auftrag: {brief}. Diese Vorgabewerte verwenden: {spec}. Die Räume aus dem Auftrag füllen.",
  "ai_modes.build.fix_remarks": "Hinweise beheben",
  "ai_modes.build.fix_prompt": "Den Entwurf so überarbeiten, dass die Hinweise seiner Prüfungen erledigt sind; alles andere unverändert lassen.",
  "ai_modes.build.drawings.title": "Angewendet. Als Nächstes: die Pläne",

@@ -50,7 +50,6 @@
  "ai_modes.build.safe": "A projekt vázlatként érkezik: a modellben semmi nem változik, amíg nem alkalmazza.",
  "ai_modes.build.generate": "Projekt vázlatolása",
  "ai_modes.build.generate_tip": "A megbízást elküldi a modellnek; az épület vázlatként, előnézettel tér vissza.",
- "ai_modes.build.prompt": "Vázoljon egy épületet ehhez a megbízáshoz a generate_project eszközzel, egy tételként. Megbízás: {brief}. Használja ezeket a specifikációs értékeket: {spec}. A helyiségeket a megbízás alapján töltse ki.",
  "ai_modes.build.fix_remarks": "Megjegyzések javítása",
  "ai_modes.build.fix_prompt": "Dolgozza át a vázlatot úgy, hogy az ellenőrzések megjegyzései megoldódjanak; mindent mást hagyjon úgy, ahogy van.",
  "ai_modes.build.drawings.title": "Alkalmazva. Következő: a rajzok",

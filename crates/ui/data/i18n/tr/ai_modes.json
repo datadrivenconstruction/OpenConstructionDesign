@@ -50,7 +50,6 @@
  "ai_modes.build.safe": "Proje taslak olarak gelir: siz uygulayana kadar modelde hiçbir şey değişmez.",
  "ai_modes.build.generate": "Projeyi taslak olarak çiz",
  "ai_modes.build.generate_tip": "Brifi modele gönderir; bina önizlemeyle birlikte taslak olarak geri gelir.",
- "ai_modes.build.prompt": "Bu brif için generate_project aracıyla tek öğe olarak bir bina taslağı hazırla. Brif: {brief}. Bu belirtim değerlerini kullan: {spec}. Odaları brifden doldur.",
  "ai_modes.build.fix_remarks": "Notları düzelt",
  "ai_modes.build.fix_prompt": "Taslağın denetimlerindeki notlar çözülecek şekilde taslağı revize et; diğer her şeyi olduğu gibi bırak.",
  "ai_modes.build.drawings.title": "Uygulandı. Sırada: çizimler",

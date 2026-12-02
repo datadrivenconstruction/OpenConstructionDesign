@@ -50,7 +50,6 @@
  "ai_modes.build.safe": "Le projet arrive sous forme d’ébauche : rien dans le modèle ne change tant que vous ne l’appliquez pas.",
  "ai_modes.build.generate": "Esquisser le projet",
  "ai_modes.build.generate_tip": "Envoie le cahier des charges au modèle ; le bâtiment revient sous forme d’ébauche avec un aperçu.",
- "ai_modes.build.prompt": "Esquissez un bâtiment pour ce cahier des charges avec l’outil generate_project, en un seul élément. Cahier des charges : {brief}. Utilisez ces valeurs de spécification : {spec}. Remplissez les locaux à partir du cahier des charges.",
  "ai_modes.build.fix_remarks": "Corriger les remarques",
  "ai_modes.build.fix_prompt": "Révisez l’ébauche pour résoudre les remarques de ses contrôles ; ne changez rien d’autre.",
  "ai_modes.build.drawings.title": "Appliqué. Suite : les plans",

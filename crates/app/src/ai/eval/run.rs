@@ -154,8 +154,6 @@ fn cost(o: &Opts, tin: u64, tout: u64) -> f64 {
 
 /// One case against one provider. `cap_usd` stops the session when its cost reaches it.
 pub fn run_case(case: &Case, made: &Made, o: &Opts, cap_usd: Option<f64>) -> CaseMetrics {
-    // eval scenarios drive the generator tools, which the chat offers only when asked for
-    ddc_ai::toolset::set_generator_tools(true);
     let t0 = Instant::now();
     let mut m = CaseMetrics::new(&case.id);
     let fail = |mut m: CaseMetrics, status: Status, why: String, t0: Instant| {

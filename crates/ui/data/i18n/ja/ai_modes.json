@@ -50,7 +50,6 @@
  "ai_modes.build.safe": "プロジェクトはドラフトとして提供されます: 適用するまでモデルは変わりません。",
  "ai_modes.build.generate": "プロジェクトをスケッチ",
  "ai_modes.build.generate_tip": "概要をモデルに送信します。建物はプレビュー付きのドラフトとして戻ります。",
- "ai_modes.build.prompt": "generate_project ツールを使い、この概要に基づいて建物を 1 項目としてドラフトしてください。概要: {brief}。次のスペックの値を使用: {spec}。部屋は概要に沿って配置してください。",
  "ai_modes.build.fix_remarks": "指摘を修正",
  "ai_modes.build.fix_prompt": "ドラフトのチェックの指摘が解決されるよう修正してください。それ以外はそのままにしてください。",
  "ai_modes.build.drawings.title": "適用しました。次は図面",

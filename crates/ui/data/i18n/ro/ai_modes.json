@@ -50,7 +50,6 @@
  "ai_modes.build.safe": "Proiectul vine ca ciornă: nimic din model nu se schimbă până nu îl aplici.",
  "ai_modes.build.generate": "Schițează proiectul",
  "ai_modes.build.generate_tip": "Trimite cerințele modelului; clădirea revine ca ciornă cu previzualizare.",
- "ai_modes.build.prompt": "Schițează o clădire pentru această cerință cu unealta generate_project, ca un singur element. Cerință: {brief}. Folosește aceste valori de specificație: {spec}. Completează încăperile din cerință.",
  "ai_modes.build.fix_remarks": "Rezolvă observațiile",
  "ai_modes.build.fix_prompt": "Revizuiește ciorna astfel încât observațiile verificărilor ei să fie rezolvate; păstrează restul așa cum este.",
  "ai_modes.build.drawings.title": "Aplicat. Urmează: planșele",

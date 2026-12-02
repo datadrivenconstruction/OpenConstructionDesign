@@ -50,7 +50,6 @@
  "ai_modes.build.safe": "The project comes as a draft: nothing in the model changes until you apply it.",
  "ai_modes.build.generate": "Sketch the project",
  "ai_modes.build.generate_tip": "Sends the brief to the model; the building comes back as a draft with a preview.",
- "ai_modes.build.prompt": "Draft a building for this brief with the generate_project tool, as one item. Brief: {brief}. Use these spec values: {spec}. Fill the rooms from the brief.",
  "ai_modes.build.fix_remarks": "Fix the remarks",
  "ai_modes.build.fix_prompt": "Revise the draft so that the remarks of its checks are resolved; keep everything else as it is.",
  "ai_modes.build.drawings.title": "Applied. Next: the drawings",

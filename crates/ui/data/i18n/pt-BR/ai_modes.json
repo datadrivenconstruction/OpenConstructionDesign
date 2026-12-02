@@ -50,7 +50,6 @@
  "ai_modes.build.safe": "O projeto chega como rascunho: nada no modelo muda até você aplicá-lo.",
  "ai_modes.build.generate": "Esboçar o projeto",
  "ai_modes.build.generate_tip": "Envia o briefing ao modelo; o edifício retorna como rascunho com uma pré-visualização.",
- "ai_modes.build.prompt": "Elabore um rascunho de edifício para este briefing com a ferramenta generate_project, como um único item. Briefing: {brief}. Use estes valores de especificação: {spec}. Preencha os ambientes a partir do briefing.",
  "ai_modes.build.fix_remarks": "Corrigir as observações",
  "ai_modes.build.fix_prompt": "Revise o rascunho para resolver as observações das verificações; mantenha o restante como está.",
  "ai_modes.build.drawings.title": "Aplicado. Próximo: os desenhos",

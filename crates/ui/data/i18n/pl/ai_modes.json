@@ -50,7 +50,6 @@
  "ai_modes.build.safe": "Projekt przychodzi jako szkic: nic w modelu się nie zmienia, dopóki go nie zastosujesz.",
  "ai_modes.build.generate": "Naszkicuj projekt",
  "ai_modes.build.generate_tip": "Wysyła opis do modelu; budynek wraca jako szkic z podglądem.",
- "ai_modes.build.prompt": "Przygotuj budynek dla tego opisu narzędziem generate_project, jako jedną pozycję. Opis: {brief}. Użyj tych wartości specyfikacji: {spec}. Wypełnij pomieszczenia według opisu.",
  "ai_modes.build.fix_remarks": "Popraw uwagi",
  "ai_modes.build.fix_prompt": "Popraw szkic tak, aby uwagi z jego kontroli zostały rozwiązane; resztę zostaw bez zmian.",
  "ai_modes.build.drawings.title": "Zastosowano. Dalej: rysunki",

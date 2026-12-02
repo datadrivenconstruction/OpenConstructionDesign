@@ -50,7 +50,6 @@
  "ai_modes.build.safe": "El proyecto llega como borrador: nada del modelo cambia hasta que lo aplique.",
  "ai_modes.build.generate": "Esbozar el proyecto",
  "ai_modes.build.generate_tip": "Envía el encargo al modelo; el edificio vuelve como borrador con vista previa.",
- "ai_modes.build.prompt": "Redacte un borrador de edificio para este encargo con la herramienta generate_project, como un solo elemento. Encargo: {brief}. Use estos valores de especificación: {spec}. Complete los espacios a partir del encargo.",
  "ai_modes.build.fix_remarks": "Corregir las observaciones",
  "ai_modes.build.fix_prompt": "Revise el borrador para resolver las observaciones de sus comprobaciones; mantenga lo demás tal como está.",
  "ai_modes.build.drawings.title": "Aplicado. Siguiente: los planos",

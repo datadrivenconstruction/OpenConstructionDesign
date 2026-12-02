@@ -103,3 +103,7 @@ mod paged_checks_tests;
 #[cfg(test)]
 #[path = "geo_receipt_tests.rs"]
 mod geo_receipt_tests;
+
+#[cfg(all(test, feature = "generator"))]
+#[path = "menu_tests.rs"]
+mod menu_tests;

@@ -50,7 +50,6 @@
  "ai_modes.build.safe": "Dự án đến dưới dạng bản nháp: không có gì trong mô hình thay đổi cho đến khi bạn áp dụng.",
  "ai_modes.build.generate": "Phác thảo dự án",
  "ai_modes.build.generate_tip": "Gửi yêu cầu tới mô hình; công trình trở lại dưới dạng bản nháp kèm xem trước.",
- "ai_modes.build.prompt": "Soạn bản nháp công trình cho yêu cầu này bằng công cụ generate_project, như một mục. Yêu cầu: {brief}. Dùng các giá trị thông số này: {spec}. Điền các phòng theo yêu cầu.",
  "ai_modes.build.fix_remarks": "Sửa các nhận xét",
  "ai_modes.build.fix_prompt": "Sửa bản nháp để các nhận xét của kiểm tra được giải quyết; giữ mọi thứ khác nguyên vẹn.",
  "ai_modes.build.drawings.title": "Đã áp dụng. Tiếp theo: bản vẽ",

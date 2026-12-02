@@ -50,7 +50,6 @@
  "ai_modes.build.safe": "Projektet kommer som et udkast: intet i modellen ændres, før du anvender det.",
  "ai_modes.build.generate": "Skitsér projektet",
  "ai_modes.build.generate_tip": "Sender briefet til modellen; bygningen kommer tilbage som et udkast med en forhåndsvisning.",
- "ai_modes.build.prompt": "Lav et udkast til en bygning for dette brief med værktøjet generate_project som ét punkt. Brief: {brief}. Brug disse specifikationsværdier: {spec}. Udfyld rummene ud fra briefet.",
  "ai_modes.build.fix_remarks": "Ret bemærkningerne",
  "ai_modes.build.fix_prompt": "Revidér udkastet, så bemærkningerne fra dets kontroller løses; behold alt andet, som det er.",
  "ai_modes.build.drawings.title": "Anvendt. Næste: tegningerne",

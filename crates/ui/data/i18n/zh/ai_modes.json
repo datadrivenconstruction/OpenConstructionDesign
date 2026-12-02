@@ -50,7 +50,6 @@
  "ai_modes.build.safe": "项目以草稿形式提供：在您应用之前，模型中的任何内容都不会更改。",
  "ai_modes.build.generate": "生成项目草图",
  "ai_modes.build.generate_tip": "将简报发送至模型；建筑将以带预览的草稿返回。",
- "ai_modes.build.prompt": "使用 generate_project 工具，依据此简报作为一个项目起草建筑。简报：{brief}。采用以下规格值：{spec}。根据简报布置房间。",
  "ai_modes.build.fix_remarks": "修复问题",
  "ai_modes.build.fix_prompt": "修改草稿，解决其检查中的问题；其余内容保持不变。",
  "ai_modes.build.drawings.title": "已应用。下一步：图纸",
