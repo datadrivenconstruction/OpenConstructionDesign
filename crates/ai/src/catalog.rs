@@ -881,6 +881,7 @@ pub const ELEM_SET: &str = "elem_set";
 pub const ELEM_SET_TYPE: &str = "elem_set_type";
 const ELEM_DESCRIBE_HELP: &str = "Every parameter of one element of any kind, as the properties panel lists it: name, kind (length, angle, area, volume, number, int, yesno, text, material, choice, type), unit, instance or type value, editable, formula, origin (type, native, family, project, column) and the value as text. Lengths in metres, areas in m2, volumes in m3; native angles in degrees, family angles in radians. Also the types the element may take, how many elements share its type, and whether its family opens by parts.";
 const ELEM_SET_HELP: &str = "Plan: set one parameter of one element of any kind, by its name from elem_describe, to a value in the listed unit. A type value that other elements share needs the person's choice: scope all changes every element of the type, scope new_type with new_type_name moves only this element to a copy of its type first. A formula or column value is refused with the reason.";
+const MATE_CONNECTORS_HELP: &str = "Plan: join two components at their connectors. Component b moves and turns so its connector meets a's with the axes opposed (a pump's Discharge to a valve's Inlet), and a rigid assembly joint ties them. Connector kind, system and size must match; a size mismatch is refused with the types of b's family that fit.";
 const ELEM_SET_TYPE_HELP: &str = "Plan: give one element another type of its kind (type: name or id from elem_describe), or with new_type_name a copy of its current type that only this element uses. A kind without types is refused.";
 
 fn elem_ref() -> Schema {
@@ -1916,6 +1917,22 @@ fn supply_fixtures() -> Schema {
     ])
 }
 
+fn mate_end() -> Schema {
+    obj(vec![
+        ("elem", desc("Placed component, comp:12", str_max(80))),
+        ("connector", desc("Connector name of that component, e.g. Discharge, Inlet", str_max(120))),
+    ])
+}
+
+fn mate_connectors() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("a", desc("Stays in place", mate_end())),
+        ("b", desc("Moves and turns so its connector meets a's", mate_end())),
+    ])
+}
+
 fn power_devices() -> Schema {
     obj(vec![
         ("title", title()),
@@ -2149,6 +2166,7 @@ static CATALOG: &[ToolSpec] = &[
     propose("route_mep", "Plan: route a whole network from a source to target connectors. The router keeps clear of structure and other runs, cuts sleeves and slab holes, gives drains their fall, sizes every piece by flow and adds the fittings. Replies with the metrics of three variants. State the intent: never hand-place points. Air ducts: friction_pa_m sizes by equal friction and the metrics carry the critical path loss.", route_mep).at_version(3),
     propose("supply_fixtures", "Plan: cold water, hot water and waste from a riser group to every plumbing fixture of a level or room, as one item.", supply_fixtures),
     propose("power_devices", "Plan: feed devices (sockets, lights, switches) from a panel: conduits routed, devices grouped into circuits within the breaker, voltage drop checked. Replies with the circuits.", power_devices),
+    propose("mate_connectors", MATE_CONNECTORS_HELP, mate_connectors).plan_item().with_effect(Effect::Overwrites),
     read("panel_schedule", "Circuits of a panel: devices, load, current, breaker, cable, length, voltage drop and findings, with totals and a table in the person's language.", panel_schedule).at_version(2),
     read("family_read", "Definition text of a project family, to edit it as a draft.", family_name_only),
     read("family_reference", "The family definition text reference: statements, units, the findings codes. Read it once before the first family_draft.", no_args),
@@ -2472,6 +2490,8 @@ mod tests {
             "edit_mass",
             // the selection is replaced by one instance of the new family
             "make_family",
+            // the second component is moved onto the first
+            "mate_connectors",
         ];
         let marked: Vec<&str> =
             catalog().iter().filter(|s| s.destructive()).map(|s| s.name).collect();
@@ -2653,6 +2673,7 @@ mod tests {
             "route_mep",
             "supply_fixtures",
             "power_devices",
+            "mate_connectors",
         ];
         for n in reads {
             assert_eq!(spec(n).access, Access::Read, "{n}");
@@ -3050,8 +3071,8 @@ mod tests {
         let reads = catalog().iter().filter(|s| s.access == Access::Read).count();
         let names: HashSet<_> = catalog().iter().map(|s| s.name).collect();
         assert_eq!(names.len(), catalog().len(), "duplicate tool name");
-        assert_eq!((reads, catalog().len() - reads), (59, 66));
-        assert_eq!(catalog().len(), 125);
+        assert_eq!((reads, catalog().len() - reads), (59, 67));
+        assert_eq!(catalog().len(), 126);
     }
 
     #[test]

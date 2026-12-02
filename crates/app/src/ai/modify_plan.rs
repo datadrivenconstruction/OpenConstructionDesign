@@ -119,6 +119,8 @@ pub enum ToolAct {
     ElemSet { table: &'static str, id: i64, name: String, value: String, scope: ddc_model::TypeScope },
     /// Another type for one element, or with `new_name` a copy of its type for it alone.
     ElemType { table: &'static str, id: i64, to: Option<i64>, new_name: Option<String> },
+    /// Instance b moved so its connector meets the one of a (component, connector name).
+    Mate { a: (i64, String), b: (i64, String) },
 }
 
 /// A resolved step: every value fixed on the copy, so Apply replays exactly the preview.
@@ -144,6 +146,7 @@ pub enum ToolStep {
     },
     ElemSet { table: &'static str, id: i64, name: String, value: String, scope: ddc_model::TypeScope },
     ElemType { table: &'static str, id: i64, to: Option<i64>, new_name: Option<String> },
+    Mate { a: (i64, String), b: (i64, String) },
 }
 
 /// The model target of a plan key; `None` for a category the modify tools do not change.
@@ -348,6 +351,10 @@ pub fn run(m: &mut Model, s: &ToolStep) -> Result<Made, Error> {
                 (Some(t), None) => crate::elem::api::set_type(m, table, *id, *t)?,
                 (None, None) => return Err(Error::Invalid("no type to set".into())),
             }
+            Ok(vec![])
+        }
+        ToolStep::Mate { a, b } => {
+            m.mate_connectors((a.0, &a.1), (b.0, &b.1))?;
             Ok(vec![])
         }
     }
@@ -621,6 +628,11 @@ pub fn compile_tool(
         ToolAct::ElemType { table, id, to, new_name } => {
             cx.declared.insert((table.to_string(), *id));
             ToolStep::ElemType { table: *table, id: *id, to: *to, new_name: new_name.clone() }
+        }
+        ToolAct::Mate { a, b } => {
+            cx.ed.model.mate_solve((a.0, &a.1), (b.0, &b.1))?;
+            cx.declared.insert(("comp".to_string(), b.0));
+            ToolStep::Mate { a: a.clone(), b: b.clone() }
         }
     };
     step(cx, s, out)

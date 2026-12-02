@@ -16395,6 +16395,173 @@
       "version": 1
     },
     {
+      "destructive": true,
+      "id": "mate_connectors",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "a": {
+            "additionalProperties": false,
+            "properties": {
+              "connector": {
+                "description": "Connector name of that component, e.g. Discharge, Inlet",
+                "maxLength": 120,
+                "type": "string"
+              },
+              "elem": {
+                "description": "Placed component, comp:12",
+                "maxLength": 80,
+                "type": "string"
+              }
+            },
+            "required": [
+              "elem",
+              "connector"
+            ],
+            "type": "object",
+            "description": "Stays in place"
+          },
+          "b": {
+            "additionalProperties": false,
+            "properties": {
+              "connector": {
+                "description": "Connector name of that component, e.g. Discharge, Inlet",
+                "maxLength": 120,
+                "type": "string"
+              },
+              "elem": {
+                "description": "Placed component, comp:12",
+                "maxLength": 80,
+                "type": "string"
+              }
+            },
+            "required": [
+              "elem",
+              "connector"
+            ],
+            "type": "object",
+            "description": "Moves and turns so its connector meets a's"
+          },
+          "title": {
+            "description": "Short plan item title, shown to the person",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "why": {
+            "description": "Optional one-sentence reason for this change, shown in the history",
+            "maxLength": 300,
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "a",
+          "b"
+        ],
+        "type": "object"
+      },
+      "kind": "edit",
+      "read_only": false,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "changes": {
+                "properties": {
+                  "changed": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "created": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "deleted": {
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "created",
+                  "changed",
+                  "deleted"
+                ],
+                "type": "object"
+              },
+              "created": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "item": {
+                "minimum": 1,
+                "type": "integer"
+              },
+              "skipped": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "item",
+              "changes"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Plan: join two components at their connectors. Component b moves and turns so its connector meets a's with the axes opposed (a pump's Discharge to a valve's Inlet), and a rigid assembly joint ties them. Connector kind, system and size must match; a size mismatch is refused with the types of b's family that fit.",
+      "surface": "all",
+      "text": "api.cmd.mate_connectors",
+      "version": 1
+    },
+    {
       "destructive": false,
       "id": "panel_schedule",
       "input": {

@@ -252,7 +252,7 @@ pub mod feature_tl;
 pub mod joints;
 pub mod elem_types;
 pub use elem_types::{put_elem_type, put_elem_type_of, ElemType};
-pub use joints::{AsmDof, JointRow, JointSpec};
+pub use joints::{AsmDof, JointRow, JointSpec, MatePlan};
 pub use value_src::{SrcKind, ValueSrc};
 mod views3d;
 mod walls;
