@@ -2376,7 +2376,7 @@ static CATALOG: &[ToolSpec] = &[
     propose(ELEM_SET_TYPE, ELEM_SET_TYPE_HELP, elem_set_type).plan_item().with_effect(Effect::Overwrites),
     propose("create_terrain", "Plan: a terrain (toposolid) through survey points, or a plane over an outline at a height with a slope; the answer names it as toposolid:ID. generate_project with site.terrain \"model\" then sets the building on it.", create_terrain).plan_item().at_version(3),
     propose(MEASURE_SAVE, MEASURE_SAVE_HELP, measure_save).plan_item(),
-    propose(SCOPE_SET_INTENT, SCOPE_SET_INTENT_HELP, scope_set_intent).plan_item(),
+    propose(SCOPE_SET_INTENT, SCOPE_SET_INTENT_HELP, scope_set_intent).plan_item().with_effect(Effect::Overwrites),
     propose(SCOPE_SET_FACT, SCOPE_SET_FACT_HELP, scope_set_fact).plan_item().with_effect(Effect::Overwrites),
     propose(EDIT_MASS, EDIT_MASS_HELP, edit_mass).plan_item().with_effect(Effect::Overwrites),
     propose(MASS_TO_FAMILY, MASS_TO_FAMILY_HELP, mass_to_family).plan_item(),
@@ -2740,6 +2740,9 @@ mod tests {
             // a parameter or type change replaces the value that was there
             "elem_set",
             "elem_set_type",
+            // a place may lose its own setting; a fact replaces the one before
+            "scope_set_intent",
+            "scope_set_fact",
             // a mass edit replaces the mass's form
             "edit_mass",
             // the selection is replaced by one instance of the new family
