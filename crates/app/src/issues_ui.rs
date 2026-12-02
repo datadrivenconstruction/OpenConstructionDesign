@@ -148,7 +148,7 @@ fn mark_dirty() {
     ST.with(|s| s.borrow_mut().dirty = true);
 }
 
-fn author() -> String {
+pub(crate) fn author() -> String {
     std::env::var("USERNAME")
         .or_else(|_| std::env::var("USER"))
         .unwrap_or_default()
