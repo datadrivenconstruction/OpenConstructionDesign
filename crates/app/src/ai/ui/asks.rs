@@ -156,6 +156,7 @@ pub(super) fn card(ui: &mut Ui, st: &mut PanelUi, cx: &Cx<'_>, mode: ddc_ai::Mod
         TextEdit::singleline(&mut st.asks.own[i])
             .id(egui::Id::new(("ddc.ai.ask.own", i)))
             .desired_width(f32::INFINITY)
+            .horizontal_align(ddc_ui::i18n::text_align())
             .margin(egui::Margin::symmetric(space::MD as i8, space::SM as i8))
             .hint_text(RichText::new(ddc_ui::rtl::display(&hint).into_owned()).color(th.c("text.secondary")))
             .font(th.font(Role::Body)),
@@ -248,7 +249,9 @@ pub(super) fn actions(
     let at = if fresh { st.asks.at.min(asks.len().saturating_sub(1)) } else { 0 };
     let last = at + 1 >= asks.len();
     let mut send = None;
-    ui.horizontal_wrapped(|ui| {
+    let layout = ddc_ui::i18n::layout_dir().with_main_wrap(true);
+    let size = egui::vec2(ui.available_width(), ui.spacing().interact_size.y);
+    ui.allocate_ui_with_layout(size, layout, |ui| {
         let label = if last { cat.t("ai.ask.send") } else { cat.t("onb.next") };
         let b = if main { Button::primary(&label) } else { Button::secondary(&label) };
         if b.enabled(!last || !ready.is_empty()).show(ui, th).clicked() {
