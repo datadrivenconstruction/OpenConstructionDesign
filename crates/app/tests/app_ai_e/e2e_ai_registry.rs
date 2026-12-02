@@ -441,3 +441,21 @@ fn air_route_sizes_by_friction_and_reports_the_critical_path() {
         ddc_model::MepShape::Round { d } if (d - 0.315).abs() < 1e-9)), "{runs:?}");
     assert!(runs.iter().all(|r| (r.section.insulation - 0.025).abs() < 1e-12));
 }
+
+#[test]
+fn the_lattice_help_names_the_editor_tools_and_no_generator() {
+    let text = help_text("lattice_frame");
+    for t in ["connect_members", "run_script", "tiered_frame", "create_elements"] {
+        assert!(text.contains(t), "{t}: {text}");
+    }
+    assert!(!text.contains("steel_frame") && !text.contains("run_generator"), "{text}");
+}
+
+#[test]
+fn the_building_help_names_the_editor_tools_and_no_generator() {
+    let text = help_text("building_brief");
+    for t in ["Read the brief", "create_level", "create_elements", "run_checks"] {
+        assert!(text.contains(t), "{t}: {text}");
+    }
+    assert!(!text.contains("generate_project") && !text.contains("run_generator"), "{text}");
+}

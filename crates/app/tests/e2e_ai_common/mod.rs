@@ -104,6 +104,17 @@ pub fn run(ed: &mut Editor, tools: Vec<Script>) -> (UiSession, Arc<ScriptedProvi
     (s, provider)
 }
 
+/// What `help` answers the assistant in the chat about a topic.
+pub fn help_text(topic: &str) -> String {
+    let mut ed = Editor::new_in_memory().unwrap();
+    ed.reload().unwrap();
+    let (_s, p) = run(&mut ed, vec![tool("help", serde_json::json!({"topic": topic}))]);
+    let results = tool_results(&p);
+    assert_eq!(results.len(), 1, "{results:?}");
+    assert!(!results[0].1, "{results:?}");
+    results[0].0.clone()
+}
+
 pub fn plan_of(s: &UiSession) -> Arc<PlanView> {
     s.plan().expect("a plan").clone()
 }
