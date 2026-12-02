@@ -117,3 +117,23 @@ extrude Body rect(-200mm, -200mm, 200mm, 200mm) z(0mm, 400mm) show(3d, elev)
     crate::family_inplace::finish_op(&mut ed, &ses, &[], &PartScope::All).unwrap();
     assert_eq!(ed.model.component(b).unwrap().ctype, ct, "all stay on the family, which changed");
 }
+
+#[test]
+fn by_hand_a_type_parameter_names_the_types_and_offers_the_current_one() {
+    let (mut ed, _, a, b) = fx();
+    let ta = ed.model.elem_type_ref("comp", a).unwrap().unwrap();
+    let tb = ed.model.duplicate_type_ref(ta, "B").unwrap();
+    ed.model.set_instances_type("comp", &[b], tb).unwrap();
+    let c = Change { driven: Driven::ChangeParam, ..change(a, "Body", "rect", 2, 0.8) };
+    let q = attempt(&mut ed, &c).unwrap();
+    assert_eq!(q, Some(Ask::Param { param: "W".into(), types: "A, B".into() }));
+    let text = crate::tr("fam_part.ask_param", &[("param", "W"), ("types", "A, B")]);
+    assert!(text.contains("A, B"), "{text}");
+    let depth = ed.undo_depth();
+    let one = Change { scope: PartScope::ThisType, ..c.clone() };
+    assert_eq!(attempt(&mut ed, &one).unwrap(), None);
+    assert_eq!(ed.undo_depth(), depth + 1);
+    assert!((size(&ed, &c, a) - 0.8).abs() < 1e-9 && (size(&ed, &c, b) - 0.6).abs() < 1e-9);
+    ed.undo();
+    assert!((size(&ed, &c, a) - 0.6).abs() < 1e-9);
+}

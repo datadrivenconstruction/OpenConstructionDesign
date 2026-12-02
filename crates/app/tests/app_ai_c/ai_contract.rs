@@ -121,7 +121,58 @@ fn executors() -> Vec<Box<dyn Executor>> {
 fn ai_contract_all_executors_agree() {
     let all = cases();
     assert!(all.len() >= 30, "{} cases", all.len());
-    for case in &all {
+    agree(&all);
+}
+
+/// The family part questions on their own: a failure of another case cannot hide them.
+#[test]
+fn ai_contract_family_part_cases_agree() {
+    let mut own = cases();
+    own.retain(|c| c.id.starts_with("family_part_"));
+    assert_eq!(own.len(), 8);
+    agree(&own);
+}
+
+/// Each question reaches the model with its choices, and with the affected types.
+#[test]
+fn family_part_questions_name_the_choices() {
+    let all = cases();
+    for (id, words) in [
+        ("family_part_asks_all_or_one", &["2 instances", "this_as_new_type"][..]),
+        ("family_part_asks_formula", &["change_param", "fix_number"][..]),
+        ("family_part_asks_types", &["same value on every type", "this_type"][..]),
+    ] {
+        let case = all.iter().find(|c| c.id == id).unwrap();
+        let text = executors::pure_reply(&case.base, &case.calls[0]);
+        for w in words {
+            assert!(text.contains(w), "{id}: {text}");
+        }
+    }
+}
+
+/// Read only hides the tool. Propose drafts every answer: nothing is written before the person's
+/// Apply, which is one step that one undo takes back.
+#[test]
+fn family_part_set_follows_the_chat_mode() {
+    use ddc_ai::Mode;
+    let spec = catalog::find("family_part_set").unwrap();
+    assert!(!catalog::allowed(spec, Mode::ReadOnly, false));
+    assert!(catalog::allowed(spec, Mode::Propose, false));
+    let all = cases();
+    for id in [
+        "family_part_all",
+        "family_part_this_as_new_type",
+        "family_part_this_type",
+        "family_part_keeps_formula",
+        "family_part_fixes_number",
+    ] {
+        let case = all.iter().find(|c| c.id == id).unwrap();
+        executors::chat_draft_apply_undo(&case.base, &case.calls[0]);
+    }
+}
+
+fn agree(all: &[Case]) {
+    for case in all {
         let outs: Vec<(&'static str, Outcome)> = executors()
             .iter_mut()
             .map(|e| (e.name(), e.run(&case.base, &case.calls)))

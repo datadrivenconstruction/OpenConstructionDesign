@@ -138,6 +138,9 @@ impl Model {
         if self.component(s.inst).is_err() {
             return invalid("family: the edited instance was deleted; cancel the edit");
         }
+        if *scope == PartScope::ThisType {
+            return Err(Error::Invalid("family: the parts belong to the whole family, not to one type".into()));
+        }
         if *scope == PartScope::Ask {
             let users = self.family_edit_users(s)?;
             if users > 1 {

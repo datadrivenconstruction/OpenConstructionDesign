@@ -242,3 +242,28 @@ impl Executor for Wire {
         finish(&mut rig.ed, top, &before, refusals, applied)
     }
 }
+
+/// The text one call answers on the pure path.
+pub fn pure_reply(base: &str, call: &Call) -> String {
+    let (ed, _) = fixtures::open(base);
+    let path = temp_file("contract_pure_reply.ddc");
+    ed.model.snapshot_to(&path).unwrap();
+    let c = cfg(ScriptedProvider::new(vec![]));
+    let mut run = PureRun::open(c, &path, ed.model.change_head(), view_of(&ed)).unwrap();
+    run.call(&call.tool, &call.args).text.to_string()
+}
+
+/// A chat edit leaves the model alone until Apply; Apply is one step and one undo takes it back.
+pub fn chat_draft_apply_undo(base: &str, call: &Call) {
+    let (mut ed, _) = fixtures::open(base);
+    let before = dump_except(&ed.model, NOT_MODEL);
+    let top = ed.model.op_top().unwrap();
+    let provider = ScriptedProvider::new(script(vec![tool(&call.tool, call.args.clone())]));
+    let mut s = start(&mut ed, cfg(provider));
+    turn(&mut s, &mut ed, "go", ddc_ai::Mode::Propose);
+    assert_eq!(ed.model.op_top().unwrap(), top, "a draft writes nothing");
+    apply_and_check(&mut s, &mut ed);
+    assert!(dump_except(&ed.model, NOT_MODEL) != before, "Apply changes the project");
+    ed.undo();
+    assert_same(&dump_except(&ed.model, NOT_MODEL), &before, "one undo restores the project");
+}

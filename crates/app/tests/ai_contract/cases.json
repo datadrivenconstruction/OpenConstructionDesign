@@ -1287,5 +1287,47 @@
    }
   ],
   "writes": true
+ },
+ {
+  "id": "family_part_asks_types",
+  "base": "shelf",
+  "calls": [
+   {
+    "tool": "family_part_set",
+    "args": {
+     "title": "Shelf",
+     "ref": "comp:{shelf}",
+     "part": "Body",
+     "clause": "rect",
+     "arg": 2,
+     "value": "0.8",
+     "driven": "change_param"
+    }
+   }
+  ],
+  "refused": [
+   "needs_confirmation"
+  ],
+  "writes": false
+ },
+ {
+  "id": "family_part_this_type",
+  "base": "shelf",
+  "calls": [
+   {
+    "tool": "family_part_set",
+    "args": {
+     "title": "Shelf",
+     "ref": "comp:{shelf}",
+     "part": "Body",
+     "clause": "rect",
+     "arg": 2,
+     "value": "0.8",
+     "scope": "this_type",
+     "driven": "change_param"
+    }
+   }
+  ],
+  "writes": true
  }
 ]

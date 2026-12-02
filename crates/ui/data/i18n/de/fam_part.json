@@ -9,5 +9,8 @@
  "fam_part.this_one": "Nur dieses, als neuer Typ:",
  "fam_part.ask_driven": "Dieses Maß ist die Formel {formula} aus {params}. Formel behalten und Parameter ändern oder Formel durch die Zahl ersetzen?",
  "fam_part.change_param": "Formel behalten, Parameter ändern",
- "fam_part.fix_number": "Durch Zahl ersetzen"
+ "fam_part.fix_number": "Durch Zahl ersetzen",
+ "fam_part.ask_param": "{param} gehört zum Typ. Eine Änderung für alle gibt jedem Typ der Familie denselben Wert: {types}. Wo soll geändert werden?",
+ "fam_part.all_types": "Derselbe Wert für jeden Typ",
+ "fam_part.this_type": "Nur der aktuelle Typ"
 }

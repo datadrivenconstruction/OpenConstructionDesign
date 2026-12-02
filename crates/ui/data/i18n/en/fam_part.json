@@ -9,5 +9,8 @@
  "fam_part.this_one": "Only this one, as a new type:",
  "fam_part.ask_driven": "This size is the formula {formula} of {params}. Keep the formula and change the parameter, or replace the formula with the number?",
  "fam_part.change_param": "Keep the formula, change the parameter",
- "fam_part.fix_number": "Replace with the number"
+ "fam_part.fix_number": "Replace with the number",
+ "fam_part.ask_param": "{param} belongs to the type. Changing it for all sets the same value on every type of the family: {types}. Where should it change?",
+ "fam_part.all_types": "The same value on every type",
+ "fam_part.this_type": "Only the current type"
 }

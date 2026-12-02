@@ -9,5 +9,8 @@
  "fam_part.this_one": "هذه فقط، كنوع جديد:",
  "fam_part.ask_driven": "هذا المقاس هو الصيغة {formula} من {params}. هل تبقى الصيغة ويتغير المعامل أم تستبدل الصيغة بالرقم؟",
  "fam_part.change_param": "إبقاء الصيغة وتغيير المعامل",
- "fam_part.fix_number": "الاستبدال بالرقم"
+ "fam_part.fix_number": "الاستبدال بالرقم",
+ "fam_part.ask_param": "{param} يخص النوع. تغييره للكل يضع القيمة نفسها على كل نوع في العائلة: {types}. أين يتغير؟",
+ "fam_part.all_types": "القيمة نفسها لكل الأنواع",
+ "fam_part.this_type": "النوع الحالي فقط"
 }

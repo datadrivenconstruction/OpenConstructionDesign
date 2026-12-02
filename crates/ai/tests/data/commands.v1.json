@@ -13634,6 +13634,7 @@
           "scope": {
             "enum": [
               "all",
+              "this_type",
               "this_as_new_type"
             ],
             "type": "string"
@@ -13760,7 +13761,7 @@
           }
         ]
       },
-      "summary": "Plan: change one size of a part of the family of a component (ref comp:ID, or the door or window that holds it): argument arg (0-based) of clause (rect, z, ...) of solid part, as family_read shows the text, to value (metres, or with a unit such as 900mm). Two answers come from the person, never guessed: when the family has other instances, scope all changes every instance and scope this_as_new_type with new_type_name moves only this one to a new type; when the size is a parameter formula, driven change_param keeps the formula and changes the parameter, driven fix_number replaces it with the number. Without an answer the call is refused with needs_confirmation naming the question to ask.",
+      "summary": "Plan: change one size of a part of the family of a component (ref comp:ID, or the door or window that holds it): argument arg (0-based) of clause (rect, z, ...) of solid part, as family_read shows the text, to value (metres, or with a unit such as 900mm). Two answers come from the person, never guessed: when the family has other instances, scope all changes every instance and scope this_as_new_type with new_type_name moves only this one to a new type; when the size is a parameter formula, driven change_param keeps the formula and changes the parameter (scope all then sets the same value on every type, scope this_type only on the current type), driven fix_number replaces it with the number. Without an answer the call is refused with needs_confirmation naming the question to ask.",
       "surface": "all",
       "text": "api.cmd.family_part_set",
       "version": 1

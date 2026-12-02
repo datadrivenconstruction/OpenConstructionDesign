@@ -106,3 +106,35 @@ fn a_formula_size_replaced_with_a_number() {
     m.undo().unwrap();
     assert!(m.family_def(fam).unwrap().contains("rect(0, 0, W, 300mm)"));
 }
+
+#[test]
+fn a_type_parameter_asks_with_the_types_and_can_change_the_current_type_only() {
+    let mut m = Model::open(":memory:").unwrap();
+    let lv = m.add_level("L1", 0.0).unwrap();
+    let fam = m.load_family(&SHELF.replace("W=600mm\n", "W=600mm\ntype \"B\" W=700mm\n")).unwrap();
+    let ct = |m: &Model, n: &str| m.comp_types(fam).unwrap().into_iter().find(|t| t.1 == n).unwrap().0;
+    let (ta, tb) = (ct(&m, "A"), ct(&m, "B"));
+    let a = m.add_component(&CompSpec::at(lv, ta, 0.0, 0.0)).unwrap();
+    // one instance, yet the second type would change too
+    let e = m.family_part_set(a, &width(), 0.8, &PartScope::Ask, Driven::ChangeParam).unwrap_err();
+    let Error::SharedParam { param, types, users } = &e else { panic!("{e}") };
+    assert_eq!((param.as_str(), types.len(), *users), ("W", 2, 1));
+    assert!(types.contains(&"A".to_string()) && types.contains(&"B".to_string()), "{types:?}");
+    let c = m.add_component(&CompSpec::at(lv, tb, 6.0, 0.0)).unwrap();
+    let t0 = m.op_top().unwrap();
+    m.family_part_set(a, &width(), 0.8, &PartScope::ThisType, Driven::ChangeParam).unwrap();
+    assert_eq!(m.op_top().unwrap(), t0 + 1);
+    assert!((size(&m, a, &width()) - 0.8).abs() < 1e-9);
+    assert!((size(&m, c, &width()) - 0.7).abs() < 1e-9, "the other type stays");
+    m.undo().unwrap();
+    assert!((size(&m, a, &width()) - 0.6).abs() < 1e-9);
+    m.family_part_set(a, &width(), 0.8, &PartScope::All, Driven::ChangeParam).unwrap();
+    assert!((size(&m, c, &width()) - 0.8).abs() < 1e-9, "every type of the family");
+    m.undo().unwrap();
+    assert!((size(&m, c, &width()) - 0.7).abs() < 1e-9);
+    // a number in the family text belongs to every type
+    for (d, driven) in [(top(), Driven::Ask), (width(), Driven::FixNumber)] {
+        let e = m.family_part_set(a, &d, 0.5, &PartScope::ThisType, driven).unwrap_err();
+        assert!(matches!(e, Error::Invalid(_)), "{e}");
+    }
+}

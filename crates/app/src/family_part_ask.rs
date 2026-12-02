@@ -22,6 +22,8 @@ use crate::ui_kit::dialog::{Dialog, DialogSize};
 pub enum Ask {
     Scope { users: usize },
     Driven { formula: String, params: String },
+    /// A type parameter: the types that would all take the same value.
+    Param { param: String, types: String },
 }
 
 /// What a change does after the answers so far: done, or one more question.
@@ -30,6 +32,9 @@ pub fn ask_of(e: &Error) -> Option<Ask> {
         Error::SharedType { users, .. } => Some(Ask::Scope { users: *users }),
         Error::DrivenPart { params, formula, .. } => {
             Some(Ask::Driven { formula: formula.clone(), params: params.join(", ") })
+        }
+        Error::SharedParam { param, types, .. } => {
+            Some(Ask::Param { param: param.clone(), types: types.join(", ") })
         }
         _ => None,
     }
@@ -143,6 +148,22 @@ pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
                             ui.text_edit_singleline(name);
                         });
                     }
+                    Ask::Param { param, types } => {
+                        ui.label(crate::tr("fam_part.ask_param", &[("param", param.as_str()), ("types", types.as_str())]));
+                        if Button::primary(&t("fam_part.this_type")).show(ui, th).clicked() {
+                            act = Some((Change { scope: PartScope::ThisType, ..c.clone() }, name.clone()));
+                        }
+                        if Button::secondary(&t("fam_part.all_types")).show(ui, th).clicked() {
+                            act = Some((Change { scope: PartScope::All, ..c.clone() }, name.clone()));
+                        }
+                        ui.horizontal(|ui| {
+                            if Button::secondary(&t("fam_part.this_one")).show(ui, th).clicked() {
+                                let scope = PartScope::ThisAsNewType(name.clone());
+                                act = Some((Change { scope, ..c.clone() }, name.clone()));
+                            }
+                            ui.text_edit_singleline(name);
+                        });
+                    }
                     Ask::Driven { formula, params } => {
                         ui.label(crate::tr("fam_part.ask_driven", &[("formula", formula.as_str()), ("params", params.as_str())]));
                         if Button::primary(&t("fam_part.change_param")).show(ui, th).clicked() {
@@ -195,7 +216,8 @@ pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
     }
 }
 
-/// The window over two shelves: the list (0), the scope question (1), the formula question (2).
+/// The window over two shelves: the list (0), the scope question (1), the formula question
+/// (2), the type parameter question (3).
 #[cfg(test)]
 pub(crate) fn test_open(a: &mut EditorApp, question: usize) {
     let inst = tests::shelves(&mut a.ed).1;
@@ -203,7 +225,8 @@ pub(crate) fn test_open(a: &mut EditorApp, question: usize) {
     let c = match question {
         0 => return,
         1 => tests::change(inst, "Top", "z", 1, 0.45),
-        _ => tests::change(inst, "Body", "rect", 2, 0.8),
+        2 => tests::change(inst, "Body", "rect", 2, 0.8),
+        _ => Change { driven: Driven::ChangeParam, ..tests::change(inst, "Body", "rect", 2, 0.8) },
     };
     let name = new_type_name(&a.ed.model, inst);
     go(a, c, name);

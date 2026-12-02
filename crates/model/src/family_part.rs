@@ -25,10 +25,12 @@ pub struct PartDim {
 /// Which instances a part change reaches.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum PartScope {
-    /// Refuses with `Error::SharedType` when other instances would change.
+    /// Refuses with `Error::SharedType` or `Error::SharedParam` when others would change.
     Ask,
     /// Every instance of the family.
     All,
+    /// The current type only; for a change of a type parameter.
+    ThisType,
     /// Only this instance: it moves to a new type with this name.
     ThisAsNewType(String),
 }
@@ -130,6 +132,46 @@ impl Model {
         Ok(family_instances(self, fid)?.len())
     }
 
+    /// The question that is still open for this change, as its error.
+    pub fn family_part_question(
+        &self,
+        inst: i64,
+        dim: &PartDim,
+        scope: &PartScope,
+        driven: Driven,
+    ) -> Result<(), Error> {
+        let info = self.family_part_dim(inst, dim)?;
+        let (fid, f, _) = self.part_family(inst)?;
+        let users = family_instances(self, fid)?.len();
+        let driven = if info.params.is_empty() { Driven::FixNumber } else { driven };
+        if driven == Driven::Ask {
+            return Err(Error::DrivenPart {
+                part: dim.solid.clone(),
+                params: info.params,
+                formula: info.text,
+            });
+        }
+        let by_type = match (driven, info.params.as_slice()) {
+            (Driven::ChangeParam, [p]) => f.param(p).filter(|p| !p.instance),
+            _ => None,
+        };
+        if *scope == PartScope::ThisType && by_type.is_none() {
+            return invalid("family: only a change of a type parameter can go to the current type alone");
+        }
+        if *scope != PartScope::Ask {
+            return Ok(());
+        }
+        if let Some(p) = by_type {
+            let types: Vec<String> = self.comp_types(fid)?.into_iter().map(|t| t.1).collect();
+            if users > 1 || types.len() > 1 {
+                return Err(Error::SharedParam { param: p.name.clone(), types, users });
+            }
+        } else if users > 1 {
+            return Err(Error::SharedType { name: f.name, users });
+        }
+        Ok(())
+    }
+
     /// Sets size `dim` of the family of `inst` to `value` (m), in one undo step. Returns the
     /// instance (it keeps its id; with `ThisAsNewType` it moves to the new type).
     pub fn family_part_set(
@@ -143,20 +185,10 @@ impl Model {
         if !value.is_finite() {
             return invalid("family: the size must be a number");
         }
+        self.family_part_question(inst, dim, scope, driven)?;
         let info = self.family_part_dim(inst, dim)?;
-        let (fid, f, def) = self.part_family(inst)?;
-        let users = family_instances(self, fid)?.len();
+        let (fid, _, def) = self.part_family(inst)?;
         let driven = if info.params.is_empty() { Driven::FixNumber } else { driven };
-        if driven == Driven::Ask {
-            return Err(Error::DrivenPart {
-                part: dim.solid.clone(),
-                params: info.params.clone(),
-                formula: info.text.clone(),
-            });
-        }
-        if *scope == PartScope::Ask && users > 1 {
-            return Err(Error::SharedType { name: f.name.clone(), users });
-        }
         if driven == Driven::ChangeParam {
             return self.part_by_param(inst, dim, &info, value, scope);
         }
@@ -270,6 +302,7 @@ impl Model {
                     m.set_instances_type("comp", &[inst], new)?;
                     vec![new.id]
                 }
+                PartScope::ThisType => vec![m.component(inst)?.ctype],
                 _ => m.comp_types(fid)?.into_iter().map(|t| t.0).collect(),
             };
             for t in ctypes {

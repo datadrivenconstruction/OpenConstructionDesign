@@ -882,7 +882,7 @@ pub const ELEM_SET_TYPE: &str = "elem_set_type";
 pub const FAMILY_PART_SET: &str = "family_part_set";
 const ELEM_DESCRIBE_HELP: &str = "Every parameter of one element of any kind, as the properties panel lists it: name, kind (length, angle, area, volume, number, int, yesno, text, material, choice, type), unit, instance or type value, editable, formula, origin (type, native, family, project, column) and the value as text. Lengths in metres, areas in m2, volumes in m3; native angles in degrees, family angles in radians. Also the types the element may take, how many elements share its type, and whether its family opens by parts.";
 const ELEM_SET_HELP: &str = "Plan: set one parameter of one element of any kind, by its name from elem_describe, to a value in the listed unit. A type value that other elements share needs the person's choice: scope all changes every element of the type, scope new_type with new_type_name moves only this element to a copy of its type first. A formula or column value is refused with the reason.";
-const FAMILY_PART_SET_HELP: &str = "Plan: change one size of a part of the family of a component (ref comp:ID, or the door or window that holds it): argument arg (0-based) of clause (rect, z, ...) of solid part, as family_read shows the text, to value (metres, or with a unit such as 900mm). Two answers come from the person, never guessed: when the family has other instances, scope all changes every instance and scope this_as_new_type with new_type_name moves only this one to a new type; when the size is a parameter formula, driven change_param keeps the formula and changes the parameter, driven fix_number replaces it with the number. Without an answer the call is refused with needs_confirmation naming the question to ask.";
+const FAMILY_PART_SET_HELP: &str = "Plan: change one size of a part of the family of a component (ref comp:ID, or the door or window that holds it): argument arg (0-based) of clause (rect, z, ...) of solid part, as family_read shows the text, to value (metres, or with a unit such as 900mm). Two answers come from the person, never guessed: when the family has other instances, scope all changes every instance and scope this_as_new_type with new_type_name moves only this one to a new type; when the size is a parameter formula, driven change_param keeps the formula and changes the parameter (scope all then sets the same value on every type, scope this_type only on the current type), driven fix_number replaces it with the number. Without an answer the call is refused with needs_confirmation naming the question to ask.";
 const ELEM_SET_TYPE_HELP: &str = "Plan: give one element another type of its kind (type: name or id from elem_describe), or with new_type_name a copy of its current type that only this element uses. A kind without types is refused.";
 
 fn elem_ref() -> Schema {
@@ -914,7 +914,7 @@ fn family_part_set() -> Schema {
         ("clause", desc("Clause of the solid holding the size, such as rect or z", str_max(40))),
         ("arg", desc("0-based argument index in the clause", int_range(0, 16))),
         ("value", desc("New size in metres, or with a unit such as 900mm", str_max(80))),
-        ("scope", opt(enum_(&["all", "this_as_new_type"]))),
+        ("scope", opt(enum_(&["all", "this_type", "this_as_new_type"]))),
         ("new_type_name", opt(desc("Name of the new type for scope this_as_new_type", str_max(120)))),
         ("driven", opt(enum_(&["change_param", "fix_number"]))),
     ])

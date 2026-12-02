@@ -666,6 +666,10 @@ pub enum Error {
     /// the parameter, or replace it with a number" (`family_part::Driven`).
     #[error("{part}: the size is the formula '{formula}' of {}: change the parameter or replace it with a number", .params.join(", "))]
     DrivenPart { part: String, params: Vec<String>, formula: String },
+    /// A part size changes through a type parameter: the caller asks "the same value on every
+    /// type, only the current type, or only this one as a new type" (`family_part::PartScope`).
+    #[error("{param} is a type parameter of {}: set the same value on every type, only on the current type, or on a new type for this one", .types.join(", "))]
+    SharedParam { param: String, types: Vec<String>, users: usize },
     /// The work was stopped by its cancel token (`ddc_geom::cancel`); nothing was written.
     #[error("cancelled")]
     Cancelled,
