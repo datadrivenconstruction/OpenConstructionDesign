@@ -185,6 +185,8 @@ pub(super) const EXCLUDED: &[(&str, &str)] = &[
     ("el_pin", "a copy is not pinned"),
     ("param_lock", "a copy is not locked"),
     ("value_src", "a pasted value is a new edit, not the source's"),
+    ("value_source", "a pasted value is a new edit, not the source's"),
+    ("attachment", "project documents, never copied as rows"),
     ("elem_depth", "a pasted element is worked out again by the run that deepens it"),
     ("depth_cfg", "project level"),
     ("element", "model service"),

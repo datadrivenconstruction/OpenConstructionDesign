@@ -40,5 +40,11 @@
  "origin.unknown": "not in the history",
  "origin.held": "Edited by hand: a rerun of the recipe leaves it as it is",
  "origin.rebuilt": "A rerun of the recipe rebuilds it; edit it by hand to keep it as it is",
- "origin.ai_values": "Values filled by AI: {n}, not verified: {open}"
+ "origin.ai_values": "Values filled by AI: {n}, not verified: {open}",
+ "value_source.badge": "src",
+ "value_source.tip.title": "Source of the value",
+ "value_source.tip.page": "Page {n}",
+ "value_source.tip.conf": "Confidence {p}%",
+ "value_source.tip.att": "Attached document #{id}",
+ "value_source.precise": "Precise mode: AI families must cite every dimension"
 }

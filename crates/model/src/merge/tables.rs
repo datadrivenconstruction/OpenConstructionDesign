@@ -150,6 +150,8 @@ fn skipped(n: &str) -> bool {
                 | "param_lock"
                 // who set a value and its check stay with this side's values
                 | "value_src"
+                | "value_source"
+                | "attachment"
                 // depth marks and the setting stay with this side's elements
                 | "elem_depth"
                 | "depth_cfg"
