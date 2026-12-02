@@ -41,6 +41,7 @@ pub mod datum;
 pub mod roof;
 pub mod history;
 pub mod joints_ui;
+pub mod anno_fam;
 pub mod room_fam;
 pub mod struct_grips;
 pub mod struct_rows;
@@ -92,6 +93,8 @@ pub struct Family {
     /// None: no pick target yet (mass and topography number their own scene ids; annotation is
     /// plan only).
     pub cat3d: Option<Cat>,
+    /// No: the family has no 3D body by design (the reason says where it is edited instead).
+    pub body3d: Cap<()>,
     pub pick: Pick,
     pub footprints: fn(&Model, i64) -> Result<Vec<(i64, Rings)>, Error>,
     pub grips: Cap<grips::Kind>,
@@ -156,6 +159,8 @@ pub const REBAR_HOST: &str = "elem.no.rebar_host";
 pub const AXIS_HOST: &str = "elem.no.axis_host";
 /// Annotations are view graphics, not counted elements: a design refusal, not a gap.
 pub const ANNO_SCHEDULE: &str = "elem.no.anno_schedule";
+/// Annotations are drawn in their 2D view only: no 3D body and no 3D grips, by design.
+pub const ANNO_3D: &str = "elem.no.anno_3d";
 
 const fn hosted_only(why: &'static str) -> XfCaps {
     XfCaps {
@@ -198,6 +203,7 @@ const LEGACY: Family = Family {
     table: "",
     code: None,
     cat3d: None,
+    body3d: Cap::Yes(()),
     pick: Pick::Solid,
     footprints: no_footprints,
     grips: Cap::No(NOT_YET),
@@ -601,6 +607,8 @@ pub const FAMILIES: &[Family] = &[
         sheet: Cap::Yes("Annotations"),
         snap: crate::snap::SnapProfile::ALL,
         pick: Pick::EdgeOnly,
+        body3d: Cap::No(ANNO_3D),
+        grips: Cap::Yes(grips::Kind::Anno),
         target: target(Target::Anno),
         xf: XF_ALL,
         schedule: Cap::No(ANNO_SCHEDULE),

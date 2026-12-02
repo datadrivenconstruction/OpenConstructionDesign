@@ -79,16 +79,12 @@ const LANES: [&str; 17] = [
 ];
 
 /// Lower it whenever a gap goes; never raise it.
-const GAPS_CEILING: usize = 5;
+const GAPS_CEILING: usize = 0;
 
 /// (table, probe, group). Seeded from reading the code, before any run: the first build replaces it
 /// once with the output of `print_gaps`, after which it can only shrink.
 #[rustfmt::skip]
 pub(super) const GAPS: &[(&str, &str, &str)] = &[
-    ("mesh", "rotate", "D5"),
-    // the axis lies on its member's centreline: a click takes the member, Tab reaches the axis
-    ("analytical_adj", "plan", "E6"), ("analytical_adj", "3d", "E6"),
-    ("anno", "3d", "E8"), ("anno", "grips", "E8"),
 ];
 
 /// Tables of the clip registry that are not elements of their own.
@@ -395,6 +391,8 @@ pub(super) fn ctx(table: &str) -> Ctx {
     spec.a = (0.0, 100.0);
     spec.b = (6.0, 100.0);
     let free_wall = fx.ed.model.add_wall(&spec).unwrap();
+    // an axis is edited with the analytical model shown, as in the app
+    fx.ed.hosted.analytical = table == "analytical_adj";
     fx.ed.reload().unwrap();
     fx.ed.set_mode(Mode::Select);
     Ctx {
@@ -522,9 +520,16 @@ pub(super) fn plan(c: &mut Ctx, f: &Family) -> Probe {
 }
 
 pub(super) fn three_d(c: &mut Ctx, f: &Family) -> Probe {
+    if let Cap::No(r) = f.body3d {
+        return match f.cat3d {
+            Some(_) => Err("a family without a 3D body has a 3D category".into()),
+            None => no_route(r),
+        };
+    }
     let cat = f.cat3d.ok_or("no 3D category")?;
-    let sel = f.sel(c.id).ok_or("no selection")?;
-    let t = Pick3d::new(cat, c.id);
+    let key = sel_key(c, f);
+    let sel = f.sel(key).ok_or("no selection")?;
+    let t = Pick3d::new(cat, key);
     if t.sel() != Some(sel) || Pick3d::from_sel(sel) != Some(t) {
         return Err("Target -> Sel -> Target is not identity".into());
     }
@@ -564,7 +569,8 @@ fn grip_probe(c: &mut Ctx, f: &Family) -> Probe {
         .cloned()
         .ok_or("no draggable plan grip")?;
     // stands in for the 3D provider until the generic one lands in D1
-    if f.cat3d.and_then(|cat| Pick3d::new(cat, c.id).grip_kind()) != Some(kind) {
+    let has3d = matches!(f.body3d, Cap::Yes(()));
+    if has3d && f.cat3d.and_then(|cat| Pick3d::new(cat, c.id).grip_kind()) != Some(kind) {
         return Err("no 3D grips".into());
     }
     let items = [(f.table, c.id)];
@@ -982,6 +988,9 @@ fn every_reason_key_exists_in_both_locales() {
             reasons.push(r);
         }
         if let Cap::No(r) = f.sheet {
+            reasons.push(r);
+        }
+        if let Cap::No(r) = f.body3d {
             reasons.push(r);
         }
         for r in reasons {

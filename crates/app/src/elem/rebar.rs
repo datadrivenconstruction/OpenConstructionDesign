@@ -32,12 +32,12 @@ fn to_rings(v: Outlines) -> Vec<(i64, Rings)> {
 
 /// Plan outlines of the rebar sets drawn on a level.
 pub fn set_footprints(m: &Model, level: i64) -> Result<Vec<(i64, Rings)>, Error> {
-    Ok(to_rings(crate::rebar_scene::pick_sets(m, level)))
+    Ok(to_rings(crate::rebar_scene::pick_sets(m, level, crate::rebar_scene::Shown::ALL)))
 }
 
 /// Plan outlines of the analytical members of a level, keyed by the member id of the 3D scene.
 pub fn member_footprints(m: &Model, level: i64) -> Result<Vec<(i64, Rings)>, Error> {
-    Ok(to_rings(crate::rebar_scene::pick_members(m, level)))
+    Ok(to_rings(crate::rebar_scene::pick_members(m, level, crate::rebar_scene::Shown::ALL)))
 }
 
 /// The host kind and id behind an analytical selection id; None for other families.
@@ -836,5 +836,44 @@ mod tests {
         ed.undo();
         assert_eq!(adjustment_row(&ed.model, "beam", beam), Some(row));
         assert!(axis_key(&ed.model, row + 1000).is_none());
+    }
+    #[test]
+    fn every_scene_cache_sees_a_deleted_set_go() {
+        // a provider used to keep one fingerprint for the process: the first cache to build
+        // after an edit took the change and every other cache kept the stale body
+        use crate::edit3d::scene3d::Cache;
+        use crate::geom_props::tests::scene_fp;
+        let mut c = super::super::matrix::ctx("rebar_set");
+        let (mut a, mut b) = (Cache::default(), Cache::default());
+        let before = scene_fp(&mut c.ed, &mut a);
+        assert_eq!(scene_fp(&mut c.ed, &mut b), before);
+        let id = c.id;
+        // the first edit rebuilds from scratch, the later ones compare each cache's fingerprints
+        for _ in 0..2 {
+            super::super::matrix::op(&mut c.ed, move |m| {
+                m.delete_items("t", &[("rebar_set", id)]).map(|_| ())
+            })
+            .unwrap();
+            let gone = scene_fp(&mut c.ed, &mut a);
+            assert_ne!(gone, before, "first cache drops the set");
+            assert_eq!(scene_fp(&mut c.ed, &mut b), gone, "second cache drops it too");
+            c.ed.undo();
+            assert_eq!(scene_fp(&mut c.ed, &mut b), before);
+            assert_eq!(scene_fp(&mut c.ed, &mut a), before);
+        }
+    }
+
+    #[test]
+    fn showing_the_analytical_model_is_per_editor() {
+        let mut shown = super::super::matrix::ctx("analytical_adj");
+        let hidden = super::super::matrix::ctx("rebar_set");
+        assert!(shown.ed.hosted.analytical && !hidden.ed.hosted.analytical);
+        let lv = hidden.ed.level;
+        assert!(crate::rebar_scene::pick_members(&hidden.ed.model, lv, hidden.ed.hosted).is_empty());
+        let key = axis_key(&shown.ed.model, shown.id).unwrap();
+        assert!(!shown.ed.struct_fp.rings(EXT_ANALYTICAL, key).is_empty());
+        shown.ed.hosted.analytical = false;
+        shown.ed.reload().unwrap();
+        assert!(shown.ed.struct_fp.rings(EXT_ANALYTICAL, key).is_empty());
     }
 }

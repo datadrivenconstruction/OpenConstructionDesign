@@ -1,3 +1,4 @@
 {
- "elem.no.anno_schedule": "Adnotacje należą do swojego widoku i nie są wymieniane w zestawieniach. Użyj narzędzi adnotacji tego widoku, aby je znaleźć i edytować."
+ "elem.no.anno_schedule": "Adnotacje należą do swojego widoku i nie są wymieniane w zestawieniach. Użyj narzędzi adnotacji tego widoku, aby je znaleźć i edytować.",
+ "elem.no.anno_3d": "Adnotacje są rysowane tylko w swoim widoku 2D i nie mają bryły 3D. Edytuj je w widoku, w którym zostały umieszczone."
 }

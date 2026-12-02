@@ -456,7 +456,8 @@ fn plan_z(m: &Model, g: &crate::grips::Grip) -> Result<f64, Error> {
         | Kind::Shaft
         | Kind::Zone
         | Kind::Room
-        | Kind::RoomSep => crate::elem::struct_grips::plan_z(m, g, &|lv| elev(m, lv))?,
+        | Kind::RoomSep
+        | Kind::Anno => crate::elem::struct_grips::plan_z(m, g, &|lv| elev(m, lv))?,
         Kind::Mep
         | Kind::Grid
         | Kind::RefPlane

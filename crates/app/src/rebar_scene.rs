@@ -9,7 +9,6 @@
 use std::collections::hash_map::DefaultHasher;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::hash::{Hash, Hasher};
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use ddc_geom::mesh::Mesh;
@@ -17,7 +16,7 @@ use ddc_geom::{v2, V2, V3};
 use ddc_model::Model;
 
 use crate::edit3d::pick::{Cat, Target};
-use crate::edit3d::scene3d::{self, Part, SceneProvider};
+use crate::edit3d::scene3d::{self, Part, SceneProvider, Seen};
 use crate::editor::Editor;
 use crate::scene_ids::{EXT_ANALYTICAL, EXT_REBAR};
 
@@ -29,23 +28,22 @@ pub const PLAN_CUT: f64 = 1.2;
 /// Radius of the analytical axis tube in 3D, m.
 const AXIS_R: f64 = 0.02;
 
-static SHOW_REBAR: AtomicBool = AtomicBool::new(true);
-static SHOW_ANALYTICAL: AtomicBool = AtomicBool::new(false);
-
-pub fn rebar_shown() -> bool {
-    SHOW_REBAR.load(Ordering::Relaxed)
+/// What an editor shows of the hosted layers. It belongs to the editor, not the process: two
+/// editors (or two tests) never see each other's toggles.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Shown {
+    pub rebar: bool,
+    pub analytical: bool,
 }
 
-pub fn set_rebar_shown(on: bool) {
-    SHOW_REBAR.store(on, Ordering::Relaxed);
+impl Default for Shown {
+    fn default() -> Self {
+        Shown { rebar: true, analytical: false }
+    }
 }
 
-pub fn analytical_shown() -> bool {
-    SHOW_ANALYTICAL.load(Ordering::Relaxed)
-}
-
-pub fn set_analytical_shown(on: bool) {
-    SHOW_ANALYTICAL.store(on, Ordering::Relaxed);
+impl Shown {
+    pub const ALL: Shown = Shown { rebar: true, analytical: true };
 }
 
 fn tag(c: [u8; 3]) -> u32 {
@@ -121,8 +119,6 @@ fn changed_levels(old: &Sigs, old_k: usize, new: &Sigs, k: usize) -> Vec<i64> {
 /// Level bars: one part per set (a 3D pick selects the whole set).
 #[derive(Default)]
 struct RebarProvider {
-    /// Fingerprints and face count at the previous check.
-    seen: Mutex<(Sigs, usize)>,
     /// Set bodies: set -> (fingerprint, face count, body).
     memo: Mutex<HashMap<i64, (u64, usize, Arc<Mesh>)>>,
 }
@@ -133,7 +129,7 @@ impl SceneProvider for RebarProvider {
     }
 
     fn parts(&self, ed: &Editor, level: i64) -> Vec<Part> {
-        if !rebar_shown() {
+        if !ed.hosted.rebar {
             return vec![];
         }
         let Ok(b) = ed.model.rebar_built() else {
@@ -173,17 +169,18 @@ impl SceneProvider for RebarProvider {
         REBAR_TABLES
     }
 
-    fn dirty_levels(&self, ed: &Editor) -> Option<Vec<i64>> {
+    fn dirty_levels(&self, ed: &Editor, seen: &mut Seen) -> Option<Vec<i64>> {
         // hidden bars are not built: toggling visibility resets the scene cache
-        if !rebar_shown() {
+        if !ed.hosted.rebar {
             return Some(vec![]);
         }
         let b = ed.model.rebar_built().ok()?;
         let k = ddc_geom::rebar::lod_sides(b.bars.len());
-        let mut seen = self.seen.lock().unwrap_or_else(|e| e.into_inner());
-        let out = changed_levels(&seen.0, seen.1, &b.sigs, k);
-        *seen = (b.sigs.clone(), k);
-        Some(out)
+        let now = (b.sigs.clone(), k);
+        let old = seen.replace(Box::new(now.clone()));
+        // no fingerprints of this cache yet: a vanished set could not be found, rebuild all
+        let old = old?.downcast::<(Sigs, usize)>().ok()?;
+        Some(changed_levels(&old.0, old.1, &now.0, now.1))
     }
 }
 
@@ -234,10 +231,7 @@ fn an_sigs(a: &ddc_model::Analytical) -> Sigs {
 }
 
 /// Bar axes and analytical plate outlines of a level (one part per element).
-#[derive(Default)]
-struct AnalyticalProvider {
-    seen: Mutex<Sigs>,
-}
+struct AnalyticalProvider;
 
 impl SceneProvider for AnalyticalProvider {
     fn key(&self) -> &'static str {
@@ -245,7 +239,7 @@ impl SceneProvider for AnalyticalProvider {
     }
 
     fn parts(&self, ed: &Editor, level: i64) -> Vec<Part> {
-        if !analytical_shown() {
+        if !ed.hosted.analytical {
             return vec![];
         }
         let Ok(a) = ed.model.analytical() else {
@@ -280,24 +274,23 @@ impl SceneProvider for AnalyticalProvider {
         AN_TABLES
     }
 
-    fn dirty_levels(&self, ed: &Editor) -> Option<Vec<i64>> {
+    fn dirty_levels(&self, ed: &Editor, seen: &mut Seen) -> Option<Vec<i64>> {
         // hidden analytics is not computed: toggling visibility resets the scene cache
-        if !analytical_shown() {
+        if !ed.hosted.analytical {
             return Some(vec![]);
         }
         let a = ed.model.analytical().ok()?;
         let now = an_sigs(&a);
-        let mut seen = self.seen.lock().unwrap_or_else(|e| e.into_inner());
-        let out = changed_levels(&seen, 0, &now, 0);
-        *seen = now;
-        Some(out)
+        let old = seen.replace(Box::new(now.clone()));
+        let old = old?.downcast::<Sigs>().ok()?;
+        Some(changed_levels(&old, 0, &now, 0))
     }
 }
 
 /// Register the providers (a repeated call replaces the same ones).
 pub fn register() {
     scene3d::register(Arc::new(RebarProvider::default()));
-    scene3d::register(Arc::new(AnalyticalProvider::default()));
+    scene3d::register(Arc::new(AnalyticalProvider));
 }
 
 fn p2(v: V3) -> V2 {
@@ -305,9 +298,9 @@ fn p2(v: V3) -> V2 {
 }
 
 /// Level plan outlines for `tools::layer::Layer`: (axis is dashed, color, points, closed).
-pub fn plan_polys(m: &Model, level: i64) -> Vec<(bool, [u8; 3], Vec<V2>, bool)> {
+pub fn plan_polys(m: &Model, level: i64, shown: Shown) -> Vec<(bool, [u8; 3], Vec<V2>, bool)> {
     let mut out = vec![];
-    if rebar_shown() {
+    if shown.rebar {
         for p in m.rebar_plan(level, PLAN_CUT).unwrap_or_default() {
             for l in p.lines {
                 out.push((false, REBAR_RGB, l, false));
@@ -322,7 +315,7 @@ pub fn plan_polys(m: &Model, level: i64) -> Vec<(bool, [u8; 3], Vec<V2>, bool)> 
             }
         }
     }
-    if analytical_shown() {
+    if shown.analytical {
         if let Ok(a) = m.analytical() {
             for mb in a.members.iter().filter(|x| x.level == level) {
                 let pts: Vec<V2> = mb.nodes.iter().map(|n| p2(a.nodes[*n])).collect();
@@ -362,8 +355,8 @@ thread_local! {
 /// lines, bars above it as hidden lines, bars crossing it as closed small polygons. Empty while
 /// the rebar is hidden. Reused while the geometry signatures of the level's sets stay equal, so
 /// a reload after an unrelated edit does not walk every bar again.
-pub(crate) fn pick_sets(m: &Model, level: i64) -> Vec<(i64, Vec<Vec<V2>>)> {
-    if !rebar_shown() {
+pub(crate) fn pick_sets(m: &Model, level: i64, shown: Shown) -> Vec<(i64, Vec<Vec<V2>>)> {
+    if !shown.rebar {
         return vec![];
     }
     let Ok(b) = m.rebar_built() else {
@@ -401,8 +394,8 @@ pub(crate) fn pick_sets(m: &Model, level: i64) -> Vec<(i64, Vec<Vec<V2>>)> {
 
 /// Plan outlines of the analytical members of a level, keyed by [`an_id`]. Empty while the
 /// analytical model is hidden.
-pub(crate) fn pick_members(m: &Model, level: i64) -> Vec<(i64, Vec<Vec<V2>>)> {
-    if !analytical_shown() {
+pub(crate) fn pick_members(m: &Model, level: i64, shown: Shown) -> Vec<(i64, Vec<Vec<V2>>)> {
+    if !shown.analytical {
         return vec![];
     }
     let Ok(a) = m.analytical() else {

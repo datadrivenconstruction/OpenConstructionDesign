@@ -1,3 +1,4 @@
 {
- "elem.no.anno_schedule": "Adnotările aparțin vederii lor și nu sunt listate în grafice. Folosiți uneltele de adnotare ale vederii pentru a le găsi și edita."
+ "elem.no.anno_schedule": "Adnotările aparțin vederii lor și nu sunt listate în grafice. Folosiți uneltele de adnotare ale vederii pentru a le găsi și edita.",
+ "elem.no.anno_3d": "Adnotările sunt desenate doar în vederea lor 2D și nu au corp 3D. Editați-le în vederea în care au fost plasate."
 }

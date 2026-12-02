@@ -857,7 +857,7 @@ fn datum_lines(ed: &Editor) -> Vec<(V2, V2, SnapKind)> {
 }
 
 fn track(ed: &mut Editor, a: &mut Active, p: V2) {
-    ed.tool.layer.sync(&ed.model, ed.level, ed.revision);
+    ed.tool.layer.sync(&ed.model, ed.level, ed.revision, ed.hosted);
     let z = ed.tool.snap_state.z;
     ed.tool.track_chain(p, crate::wall_tool::Chain::of(&a.pts, z, false));
     let extra = snap::datum_candidates(&datum_lines(ed), p, ed.tool.radius);
@@ -1148,7 +1148,7 @@ fn commit(ed: &mut Editor, a: &Active, r: Result<Rec, String>) -> bool {
                 "tool.done",
                 &[("what", &a.t(&format!("tool.{}", a.kind.key())))],
             ));
-            ed.tool.layer.sync(&ed.model, ed.level, ed.revision);
+            ed.tool.layer.sync(&ed.model, ed.level, ed.revision, ed.hosted);
             true
         }
         Err(e) => {

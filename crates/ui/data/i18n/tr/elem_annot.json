@@ -1,3 +1,4 @@
 {
- "elem.no.anno_schedule": "Açıklamalar bağlı oldukları görünüme aittir ve metrajlarda listelenmez. Bulmak ve düzenlemek için görünümün açıklama araçlarını kullanın."
+ "elem.no.anno_schedule": "Açıklamalar bağlı oldukları görünüme aittir ve metrajlarda listelenmez. Bulmak ve düzenlemek için görünümün açıklama araçlarını kullanın.",
+ "elem.no.anno_3d": "Açıklamalar yalnızca kendi 2B görünümlerinde çizilir ve 3B gövdeleri yoktur. Onları yerleştirildikleri görünümde düzenleyin."
 }
