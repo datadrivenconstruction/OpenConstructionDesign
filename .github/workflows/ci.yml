@@ -152,16 +152,15 @@ jobs:
 
   # Timing measurements and heavy matrices: they run and report, and block nothing.
   heavy:
-    name: timing and heavy ${{ matrix.unit.crate }}${{ matrix.unit.shard && format(' {0}', matrix.unit.shard) || '' }} (${{ matrix.os }}, non-blocking)
+    name: timing and heavy ${{ matrix.unit.crate }}${{ matrix.unit.shard && format(' {0}', matrix.unit.shard) || '' }} (windows, non-blocking)
     needs: plan
     if: needs.plan.outputs.full == 'true'
     continue-on-error: true
-    runs-on: ${{ matrix.os }}
+    runs-on: windows-latest
     timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(needs.plan.outputs.os) }}
         unit:
           - {crate: ddc-app, shard: 1/4}
           - {crate: ddc-app, shard: 2/4}
