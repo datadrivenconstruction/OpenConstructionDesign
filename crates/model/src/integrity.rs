@@ -64,6 +64,7 @@ const REFS: [(&str, &str, &str); 104] = [
     ("ramp", "top_level", "level"),
     ("zone_room", "zone", "zone"),
     ("zone_room", "room", "room"),
+    ("scope_on", "intent", "scope_intent"),
     ("stair", "level", "level"),
     ("mep_run", "level", "level"),
     ("mep_run", "system", "mep_system"),
@@ -126,7 +127,8 @@ pub(crate) fn all_refs() -> Vec<(&'static str, &'static str, &'static str)> {
 }
 
 /// Children that are deleted together with their owner and therefore do not block deletion.
-const OWNED: [&str; 39] = [
+const OWNED: [&str; 40] = [
+    "scope_on",
     "zone_room",
     "topo_point",
     "topo_region",

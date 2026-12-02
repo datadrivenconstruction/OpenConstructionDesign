@@ -83,6 +83,8 @@ pub(crate) static CHILDREN: &[Child] = &[
     poly("mass_host", "kind", "ref", None),
     poly("ext_ref", "kind", "ref", Some("guid")),
     poly("option_member", "kind", "ref", None),
+    poly("scope_type_uid", "kind", "ref", None),
+    col("scope_on", "intent", "scope_intent"),
 ];
 
 /// References missing from `integrity::REFS`.
@@ -104,6 +106,8 @@ const POLY_REFS: &[(&str, &str, &str)] = &[
     ("host_opening", "host_kind", "host"),
     ("solid_host", "kind", "ref"),
     ("datum_extent", "kind", "ref"),
+    ("scope_on", "kind", "ref"),
+    ("scope_fact", "kind", "ref"),
 ];
 
 fn skipped(n: &str) -> bool {
