@@ -34,6 +34,7 @@ pub mod feature;
 /// Assembly joints between rigid parts: equations, DOF by Jacobian rank, drive (param1).
 pub mod joint;
 pub mod label;
+pub mod locale;
 pub mod layered;
 pub mod mass;
 pub mod math;
