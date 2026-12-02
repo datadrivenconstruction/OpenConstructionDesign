@@ -3,6 +3,7 @@
 //! One request against a project without a window: the panel's own session (`UiSession`) driven
 //! until it is idle, its plan applied only when asked. `ddc ai` and the eval runner use it.
 
+use crate::ai::run_end;
 use crate::ai::session::{UiEvent, CONFIRM_TTL};
 use crate::ai::{AiError, SessionCfg, UiSession, ViewCtx};
 use crate::editor::Editor;
@@ -155,12 +156,30 @@ pub struct Report {
     pub held_partial: bool,
     /// The undo step of the applied plan.
     pub applied: Option<i64>,
+    /// What really happened, read from the model after the run; it heads `answer`.
+    pub result: Vec<String>,
+    /// What `undo_last` took back; empty when nothing was undone.
+    pub undone: Vec<String>,
+    pub drafts: Vec<run_end::Draft>,
     pub failed: Option<String>,
+}
+
+/// What a person grants besides the Apply.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Extras {
+    /// Loads the family drafts of the run into the project.
+    pub accept_family: bool,
+    /// Also the drafts that change types, parameters or bodies the request does not name.
+    pub accept_unasked: bool,
 }
 
 /// Opens a copy of `project` (never the file itself), runs `req` on it and, when the plan was
 /// applied, saves the result to `out`. `None` project: an empty one.
 pub fn run_project(project: Option<&Path>, out: Option<&Path>, req: &Request) -> Report {
+    run_project_with(project, out, req, Extras::default())
+}
+
+pub fn run_project_with(project: Option<&Path>, out: Option<&Path>, req: &Request, extras: Extras) -> Report {
     let mut r = Report::default();
     let mut ed = match open(project) {
         Ok(e) => e,
@@ -169,13 +188,20 @@ pub fn run_project(project: Option<&Path>, out: Option<&Path>, req: &Request) ->
             return r;
         }
     };
-    let mut r = run(&mut ed, req);
-    if let (Some(out), Some(_)) = (out, r.applied) {
+    let mut r = run_with(&mut ed, req, extras);
+    if let (Some(out), true) = (out, r.changed()) {
         if let Err(e) = ed.save_project_as(out) {
             r.failed = Some(format!("{}: {e:?}", out.display()));
         }
     }
     r
+}
+
+impl Report {
+    /// The project differs from the input: an Apply, an undo or an accepted family.
+    pub fn changed(&self) -> bool {
+        self.applied.is_some() || !self.undone.is_empty() || self.drafts.iter().any(|d| d.accepted)
+    }
 }
 
 fn open(project: Option<&Path>) -> Result<Editor, String> {
@@ -207,6 +233,10 @@ pub fn issue_lines(r: &Report, lang: &str) -> Vec<String> {
 
 /// The request in a session on `ed`. A spent balance stops it before anything is sent.
 pub fn run(ed: &mut Editor, req: &Request) -> Report {
+    run_with(ed, req, Extras::default())
+}
+
+pub fn run_with(ed: &mut Editor, req: &Request, extras: Extras) -> Report {
     let mut r = Report::default();
     let local_only = crate::ai::ui::connect::policy_flag(&ed.model, "egress.local_only", false);
     if local_only && !ddc_ai::egress::is_local_url(&req.profile.base_url) {
@@ -261,6 +291,9 @@ pub fn run(ed: &mut Editor, req: &Request) -> Report {
         return r;
     }
     s.set_limits(limits, reach);
+    s.set_run(req.apply, run_end::own_last(&ed.model));
+    let undo_at = std::cell::Cell::new(None::<i64>);
+    let mut found: Vec<(String, String)> = vec![];
     let budget = req.budget;
     let (failed_at, mut over) = (std::cell::RefCell::new(None::<String>), false);
     let limit_hit = std::cell::Cell::new(None::<&'static str>);
@@ -278,6 +311,11 @@ pub fn run(ed: &mut Editor, req: &Request) -> Report {
             }
             UiEvent::Failed(e) => *failed_at.borrow_mut() = Some(e.to_string()),
             UiEvent::TurnDone(ddc_ai::TurnEnd::LimitHit(l)) => limit_hit.set(Some(l)),
+            UiEvent::UndoAsked(seq) => undo_at.set(Some(seq)),
+            UiEvent::FamilyDraft { name, text, .. } => {
+                found.retain(|f| f.0 != name);
+                found.push((name, text));
+            }
             _ => {}
         }
         true
@@ -300,6 +338,7 @@ pub fn run(ed: &mut Editor, req: &Request) -> Report {
     }
     let limit_end = limit_hit.get();
     let mut failed = failed_at.into_inner();
+    let mut deletes = run_end::Deletes::default();
     r.over_budget = over;
     r.limit = limit_end;
     if let Some(p) = s.plan() {
@@ -317,6 +356,9 @@ pub fn run(ed: &mut Editor, req: &Request) -> Report {
         r.held_partial = true;
     } else if req.apply && failed.is_none() && !over && !r.items.is_empty() {
         if ready_to_apply(&mut s, ed, req.turn_timeout, req.allow_large) {
+            if let Some(p) = s.plan() {
+                deletes = run_end::deletes(&ed.model, p);
+            }
             match s.apply(ed) {
                 Ok(op) => {
                     r.applied = Some(op);
@@ -328,8 +370,69 @@ pub fn run(ed: &mut Editor, req: &Request) -> Report {
             failed = Some("the plan cannot be applied as it is".into());
         }
     }
+    // an incomplete or failed run takes nothing back and loads no family
+    let clean = failed.is_none() && !over && limit_end.is_none();
+    if let Some(seq) = undo_at.get().filter(|_| clean && req.apply && r.items.is_empty()) {
+        match run_end::undo(ed, seq) {
+            Ok(l) => r.undone = l,
+            Err(e) => failed = Some(format!("undo: {e}")),
+        }
+    }
+    for (name, text) in found {
+        let mut d = run_end::draft(&ed.model, name, text, &req.prompt);
+        if extras.accept_family && clean && failed.is_none() {
+            if let Err(e) = run_end::accept(ed, &mut d, extras.accept_unasked) {
+                failed = Some(format!("family {}: {e}", d.name));
+            }
+        }
+        r.drafts.push(d);
+    }
+    r.result = result_lines(&r, failed.as_deref(), undo_at.get().is_some(), &deletes.lines(&ed.model));
+    let said = std::mem::take(&mut r.answer);
+    let mut text = r.result.join("\n");
+    if !said.trim().is_empty() {
+        if r.applied.is_some() || !r.undone.is_empty() {
+            text.push_str("\n\nThe assistant's words, written before that:");
+        }
+        text.push('\n');
+        text.push_str(said.trim());
+    }
+    r.answer = text.trim().to_string();
     r.failed = failed;
     r
+}
+
+/// The result in plain words; empty for a plain answer that changed and planned nothing.
+fn result_lines(r: &Report, failed: Option<&str>, undo: bool, deleted: &[String]) -> Vec<String> {
+    let mut out = vec![];
+    let titles = r.items.join("; ");
+    if r.applied.is_some() {
+        out.push(format!("Applied, {} item(s): {titles}", r.items.len()));
+        out.extend(deleted.iter().cloned());
+    } else if !r.items.is_empty() {
+        let why = if failed.is_some() { "refused" } else { "only planned" };
+        out.push(format!("Not applied ({why}), {} item(s): {titles}", r.items.len()));
+    }
+    out.extend(r.undone.iter().cloned());
+    if undo && r.undone.is_empty() {
+        out.push("Nothing was undone: an undo needs --apply --out, no other changes, and a run that ends on its own".into());
+    }
+    for d in &r.drafts {
+        out.push(if d.accepted {
+            format!("Family {} is loaded into the project", d.name)
+        } else if let Some(e) = &d.refused {
+            format!("Family {} is not loaded: {e}", d.name)
+        } else {
+            format!("Family {} is a draft, not in the project: add --accept-family --out <file> to load it", d.name)
+        });
+    }
+    if let Some(l) = r.limit {
+        if r.items.is_empty() {
+            out.push("Nothing was changed".into());
+        }
+        out.push(format!("The run stopped at the limit '{l}' before it was finished. To go on, ask again or add --auto-continue N"));
+    }
+    out
 }
 
 /// What one catalog tool call did.
