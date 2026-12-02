@@ -105,6 +105,26 @@ fn turns(which: &str) -> Option<(&'static str, Vec<Vec<Script>>, ddc_ai::Mode)> 
     }
 }
 
+/// A description and a reply with open questions, in the interface language.
+fn asking(lang: &str, long: bool) -> (String, Vec<Vec<Script>>) {
+    let all: serde_json::Value = serde_json::from_str(include_str!("demo_texts.json")).unwrap_or_default();
+    let d = all.get(lang).unwrap_or(&all["en"]);
+    let s = |k: &str| d[k].as_str().unwrap_or_default().to_string();
+    let mut reply = s("reply");
+    if long {
+        let word = "Level_03_Architecture_Walls_Exterior_Concrete_Insulated_Type_B_300";
+        let code = format!("wall.layers = [\"{word}\", \"{word}\", \"{word}\"]");
+        reply = format!("{} {word}\n\n```\n{code}\n```\n\n{reply}", s("long"));
+        for _ in 0..4 {
+            reply = reply.replacen("\n```choices\n", &format!("\n- {word}\n\n```choices\n"), 1);
+        }
+        let extra: String = (1..5).map(|i| format!("- {i}. {word} | {}\n", s("long"))).collect();
+        reply = reply.replacen("\n? ", &format!("\n{extra}? "), 3).replacen(&extra, "", 1);
+    }
+    let prompt = if long { format!("{} {}", s("prompt"), s("long")) } else { s("prompt") };
+    (prompt, vec![vec![Script::Text(reply)]])
+}
+
 /// The scripted model at a reading pace, so frames catch the turn while it runs.
 struct Paced(Arc<ScriptedProvider>, Duration);
 
@@ -135,10 +155,31 @@ pub fn seed(app: &mut EditorApp, which: &str) -> Result<(), String> {
         });
         return Ok(());
     }
-    let (prompt, script, mode) = turns(which).ok_or("ai-demo chat|read|build|steps|grow|empty")?;
-    let grow = which == "grow";
+    let (prompt, script, mode) = match which {
+        "ask" | "ask-long" => {
+            let (p, s) = asking(app.sh.cat.lang.code(), which == "ask-long");
+            (p, s, ddc_ai::Mode::Propose)
+        }
+        "stream" => {
+            let (p, s) = asking(app.sh.cat.lang.code(), false);
+            (p, s, ddc_ai::Mode::Propose)
+        }
+        "error" => {
+            let (p, _) = asking(app.sh.cat.lang.code(), true);
+            let e = ddc_ai::ProviderError::Auth;
+            (p, vec![vec![Script::Err(e)]], ddc_ai::Mode::Propose)
+        }
+        _ => {
+            let (p, s, m) = turns(which)
+                .ok_or("ai-demo chat|read|build|steps|grow|ask|ask-long|stream|error|empty")?;
+            (p.to_string(), s, m)
+        }
+    };
+    let prompt = prompt.as_str();
+    // these run on while the script takes frames
+    let grow = which == "grow" || which == "stream";
     let provider: Arc<dyn ddc_ai::Provider> = if grow {
-        Arc::new(Paced(ScriptedProvider::new(script), Duration::from_millis(700)))
+        Arc::new(Paced(ScriptedProvider::new(script), Duration::from_millis(if which == "stream" { 20_000 } else { 700 })))
     } else {
         ScriptedProvider::new(script)
     };

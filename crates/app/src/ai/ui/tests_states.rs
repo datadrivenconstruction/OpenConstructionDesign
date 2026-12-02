@@ -239,6 +239,21 @@ pub(crate) fn layout_probe_draft_receipt(lang: ddc_ui::Lang) -> crate::layout_co
     })
 }
 
+/// A reply with `n` open questions of eight answers each.
+fn asking(n: usize, long: bool) -> PanelUi {
+    let mut st = base(true);
+    let word = if long { LONG_WORD } else { "Short" };
+    let mut t = String::from("Understood: a house.\n\n```choices\n");
+    for q in 0..n {
+        t.push_str(&format!("? Question {q} {word}\n"));
+        (0..8).for_each(|a| t.push_str(&format!("- Answer {a} {word} | about {a} min {word}\n")));
+    }
+    t.push_str("```");
+    st.log.push(Entry::User(format!("A house {word}")));
+    st.log.push(Entry::Assistant(t));
+    st
+}
+
 fn cases(ed: &Editor) -> Vec<Case> {
     let mut v: Vec<Case> = vec![];
     let mut add = |name, st, f, want| v.push(Case { name, st, f, want });
@@ -253,6 +268,10 @@ fn cases(ed: &Editor) -> Vec<Case> {
     talk(&mut st);
     add("idle_with_log", st, Facts::default(), PanelState::Idle);
 
+    for (name, n, long) in [("asks_one", 1, false), ("asks_many", 9, false), ("asks_long", 3, true)] {
+        add(name, asking(n, long), Facts::default(), PanelState::Idle);
+    }
+    add("asks_with_plan", asking(2, true), facts(plan(ed, 3, false, false), true, false), PanelState::PlanReady);
     let mut st = base(true);
     st.local_wait = true;
     add("local_only_blocked", st, Facts::default(), PanelState::LocalOnlyBlocked);
@@ -1249,53 +1268,83 @@ fn not_connected_examples_each_answer_by_hand() {
     }
 }
 
-/// The depth chip sits right above the input, inside the panel, at both widths; the full
-/// label at the wide panel, the project depth at least at the narrow one. Not connected: none.
-fn depth_chip_above_the_input(lang: ddc_ui::Lang) {
+/// Before any words no picker shows: no depth, reach or mode selector, one quiet settings entry
+/// in the input (an icon where its words do not fit). Answers-only mode is named there, and every
+/// option is in what the entry opens. Not connected: none.
+fn settings_wait_behind_one_entry(lang: ddc_ui::Lang) {
     let mut ed = Editor::new_in_memory().unwrap();
     let s = ddc_model::DepthSettings { project: 3, ..Default::default() };
     crate::depth_ui::apply(&mut ed, s).unwrap();
     let cat = ddc_ui::Catalog::new(lang);
-    let full = format!("{} \u{25be}", crate::depth_ui::chip_text(&cat, &s));
+    let entry = cat.t("ai.answer.settings");
     for mode in [ddc_ui::Mode::Light, ddc_ui::Mode::Dark] {
         for w in [PANEL_W.0, PANEL_W.1] {
-            let tag = format!("depth chip {lang:?} {mode:?} {w}px");
+            let tag = format!("answer settings {lang:?} {mode:?} {w}px");
             let mut st = base(true);
+            st.propose = true;
             let o = render_at(&ed, &mut st, &Facts::default(), lang, mode, egui::vec2(w, 900.0));
             assert!(o.acts.is_empty(), "{tag}: an idle frame emitted an action");
             assert_eq!(o.head_before, o.head_after, "{tag}: the model changed");
-            let field = o.field.unwrap_or_else(|| panic!("{tag}: no input drawn"));
-            let chip = o
-                .buttons
-                .iter()
-                .find(|b| b.label.ends_with('\u{25be}'))
-                .unwrap_or_else(|| panic!("{tag}: no depth chip"));
-            assert!(chip.label.contains("D3"), "{tag}: {chip:?}");
-            assert!(!chip.primary, "{tag}: the chip is not a primary");
-            assert!(chip.right <= w + EPS, "{tag}: chip past the panel edge");
-            let gap = field.top() - chip.bottom;
-            assert!(gap >= -EPS, "{tag}: chip overlaps the input ({gap})");
-            assert!(gap <= space::MD, "{tag}: chip floats {gap} px over the input");
+            let pickers: Vec<_> = o.buttons.iter().filter(|b| b.label.ends_with('\u{25be}')).collect();
+            assert!(pickers.is_empty(), "{tag}: {pickers:?}");
+            assert!(!has_text(&o, &crate::depth_ui::chip_text(&cat, &s)), "{tag}: depth shown");
+            for r in ddc_ai::limits::Reach::ALL {
+                assert_eq!(count_text(&o, &super::depth_chip::reach_label(&cat, r)), 0, "{tag}");
+            }
+            let found: Vec<_> = o.buttons.iter().filter(|b| b.label == entry).collect();
+            assert!(found.len() <= 1 && found.iter().all(|b| !b.primary && b.right <= w + EPS), "{tag}: {found:?}");
             if w >= PANEL_W.1 {
-                assert_eq!(chip.label, full, "{tag}: the wide panel shows the whole chip");
+                assert_eq!(found.len(), 1, "{tag}: the entry is named where it fits");
+                st.propose = false;
+                let o = render_at(&ed, &mut st, &Facts::default(), lang, mode, egui::vec2(w, 900.0));
+                assert!(has_text(&o, &cat.t("ai.mode.read_only")), "{tag}: answers-only mode is said");
             }
         }
     }
     let o = render(&ed, &mut base(false), &Facts::default(), lang, ddc_ui::Mode::Light);
-    assert!(
-        !o.buttons.iter().any(|b| b.label.ends_with('\u{25be}')),
-        "{lang:?}: no chip without a connection"
-    );
+    assert_eq!(count_text(&o, &entry), 0, "{lang:?}: no entry without a connection");
+    // what the entry opens holds every option
+    let th = ddc_ui::Theme::new(ddc_ui::Mode::Light, ddc_ui::Density::Compact);
+    let ctx = egui::Context::default();
+    ddc_ui::theme::install_fonts(&ctx);
+    let _ = ctx.run(Default::default(), |_| {});
+    let mut st = base(true);
+    st.propose = true;
+    let (mut acts, mut texts) = (vec![], vec![]);
+    for _ in 0..3 {
+        acts.clear();
+        let out = ctx.run(Default::default(), |ctx| {
+            let cx = Cx { th: &th, cat: &cat, ed: &ed, view3d: false, palette_open: false };
+            egui::SidePanel::left("answer.settings.test").exact_width(PANEL_W.0).resizable(false).show(ctx, |ui| {
+                chat::answer_settings_body(ui, &mut st, &cx, true, &mut acts);
+            });
+        });
+        texts.clear();
+        for c in &out.shapes {
+            collect(&c.shape, c.clip_rect, &mut texts);
+        }
+    }
+    assert!(acts.is_empty(), "{lang:?}: idle settings emitted {}", acts.len());
+    let has = |s: &str| texts.iter().any(|(t, _, _)| t.contains(s));
+    for s in [
+        cat.t("ai.mode.read_only"),
+        cat.t("ai.mode.propose"),
+        crate::depth_ui::chip_text(&cat, &s),
+        super::depth_chip::reach_label(&cat, ddc_ai::limits::Reach::Large),
+        cat.t("ai.quick.create"),
+    ] {
+        assert!(has(&s), "{lang:?}: {s:?} is not reachable");
+    }
 }
 
 #[test]
-fn depth_chip_above_the_input_in_english() {
-    depth_chip_above_the_input(ddc_ui::Lang::En);
+fn settings_wait_behind_one_entry_in_english() {
+    settings_wait_behind_one_entry(ddc_ui::Lang::En);
 }
 
 #[test]
-fn depth_chip_above_the_input_in_russian() {
-    depth_chip_above_the_input(ddc_ui::Lang::Ru);
+fn settings_wait_behind_one_entry_in_russian() {
+    settings_wait_behind_one_entry(ddc_ui::Lang::Ru);
 }
 
 /// The chip's popup body alone in the narrowest panel: in place, no action without input.
@@ -1339,4 +1388,55 @@ fn depth_popup_body_fits_and_stays_idle() {
             assert!(r.right() <= PANEL_W.0 + EPS, "{lang:?}: {t:?} past the panel");
         }
     }
+}
+
+/// Every state in more languages, right-to-left among them, at narrow, default and wide panels:
+/// nothing leaves the panel and no button of the plan footer or the questions lies on another.
+#[test]
+fn every_panel_state_fits_at_all_widths_in_more_languages() {
+    let ed = Editor::new_in_memory().unwrap();
+    for lang in [ddc_ui::Lang::De, ddc_ui::Lang::Ja, ddc_ui::Lang::Ar, ddc_ui::Lang::Ru] {
+        for (i, size) in [(PANEL_W.0, 640.0), (360.0, 800.0), (PANEL_W.1, 900.0)].into_iter().enumerate() {
+            let mode = if i == 1 { ddc_ui::Mode::Dark } else { ddc_ui::Mode::Light };
+            for mut c in cases(&ed) {
+                let tag = format!("{} {lang:?} {}px", c.name, size.0);
+                let o = render_at(&ed, &mut c.st, &c.f, lang, mode, egui::vec2(size.0, size.1));
+                assert!(o.acts.is_empty(), "{tag}: a frame without input emitted an action");
+                assert!(o.buttons.iter().filter(|b| b.primary).count() <= 1, "{tag}: primaries");
+                for b in &o.buttons {
+                    assert!(b.right <= size.0 + EPS, "{tag}: button {b:?} past the panel edge");
+                }
+                for (text, r, clip) in &o.texts {
+                    assert!(!looks_like_key(text), "{tag}: missing translation {text:?}");
+                    assert!(
+                        r.left() >= -EPS && r.right() <= size.0 + EPS,
+                        "{tag}: text {text:?} spans {}..{}",
+                        r.left(),
+                        r.right()
+                    );
+                    if r.intersects(*clip) {
+                        assert!(
+                            r.left() >= clip.left() - EPS && r.right() <= clip.right() + EPS,
+                            "{tag}: text {text:?} is cut sideways"
+                        );
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Open questions never block typing: the input stays live and the answers are in view.
+#[test]
+fn questions_leave_the_input_free() {
+    let ed = Editor::new_in_memory().unwrap();
+    let cat = ddc_ui::Catalog::new(ddc_ui::Lang::En);
+    let mut st = asking(1, false);
+    let o = render(&ed, &mut st, &Facts::default(), ddc_ui::Lang::En, ddc_ui::Mode::Light);
+    assert!(o.field.is_some(), "the input is there");
+    for k in ["ai.ask.send", "ai.ask.start"] {
+        assert!(o.buttons.iter().any(|b| b.label == cat.t(k)), "{k}");
+    }
+    assert!(!has_text(&o, "choices"), "the block is not shown as code");
+    assert!(!has_text(&o, &cat.t("ai.next.sources")), "no follow-up beside an open question");
 }

@@ -134,7 +134,7 @@
  "ai.plan.reject": "Respinge",
  "ai.plan.rejected": "Planul a fost respins; modelul nu s-a schimbat.",
  "ai.plan.secondary": "Afectate de recalculare: {n}",
- "ai.plan.show_all": "Arată tot",
+ "ai.plan.show_all": "Arată pe desen",
  "ai.plan.show_less": "Arată mai puțin",
  "ai.plan.stale": "Modelul s-a schimbat după ce a fost calculat acest plan: se recalculează, iar Aplică este dezactivat deocamdată.",
  "ai.plan.title": "PLAN",
@@ -334,5 +334,16 @@
  "start.ai.title": "Descrie proiectul",
  "start.ai.sub": "Cere asistentului AI să construiască, să modifice sau să verifice un model cu cuvinte simple.",
  "start.ai.hint": "de ex. birou pe 3 niveluri, 20 x 40 m, structură din beton",
- "start.ai.go": "Întreabă AI"
+ "start.ai.go": "Întreabă AI",
+ "ai.answer.settings": "Setări răspuns",
+ "ai.composer.hint_first": "Ce construim, unde, ce mărime, dorințe…",
+ "ai.start.hint": "Descrieți proiectul cu cuvintele dvs.",
+ "ai.start.attach": "Atașați un plan",
+ "ai.start.ex1": "O casă de familie cu două niveluri pe un teren îngust, circa 140 m², multă lumină și o terasă mică",
+ "ai.start.ex2": "Un atelier mic de 12 pe 8 m, o poartă mare, un birou și o baie",
+ "ai.ask.own": "Răspuns propriu",
+ "ai.ask.send": "Trimite răspunsurile",
+ "ai.ask.start": "Începe, alege pentru mine",
+ "ai.ask.start_msg": "Începe. Alege ce a rămas deschis și spune-mi ce ai presupus.",
+ "ai.plan.show_build": "Arată pas cu pas"
 }

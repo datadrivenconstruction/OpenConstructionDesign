@@ -134,7 +134,7 @@
  "ai.plan.reject": "Avvisa",
  "ai.plan.rejected": "Planen avvisades; modellen ändrades inte.",
  "ai.plan.secondary": "Påverkade av omräkning: {n}",
- "ai.plan.show_all": "Visa alla",
+ "ai.plan.show_all": "Visa på ritningen",
  "ai.plan.show_less": "Visa färre",
  "ai.plan.stale": "Modellen ändrades efter att planen beräknades: den räknas om och Tillämpa är avstängd tills vidare.",
  "ai.plan.title": "PLANVY",
@@ -334,5 +334,16 @@
  "start.ai.title": "Beskriv projektet",
  "start.ai.sub": "Be AI bygga, ändra eller kontrollera en modell med egna ord.",
  "start.ai.hint": "t.ex. kontorsbyggnad i tre plan, 20 x 40 m, betongstomme",
- "start.ai.go": "Fråga AI"
+ "start.ai.go": "Fråga AI",
+ "ai.answer.settings": "Svarsinställningar",
+ "ai.composer.hint_first": "Vad, var, hur stort, vilka önskemål…",
+ "ai.start.hint": "Beskriv projektet med egna ord.",
+ "ai.start.attach": "Bifoga en plan",
+ "ai.start.ex1": "Ett familjehus i två våningar på en smal tomt, cirka 140 m², mycket ljus och en liten terrass",
+ "ai.start.ex2": "En liten verkstad på 12 gånger 8 m, en stor port, ett kontor och ett tvättrum",
+ "ai.ask.own": "Eget svar",
+ "ai.ask.send": "Skicka svar",
+ "ai.ask.start": "Bara börja, välj åt mig",
+ "ai.ask.start_msg": "Bara börja. Välj själv det som är öppet och berätta vad du antog.",
+ "ai.plan.show_build": "Visa steg för steg"
 }

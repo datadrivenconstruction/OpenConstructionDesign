@@ -134,7 +134,7 @@
  "ai.plan.reject": "Reddet",
  "ai.plan.rejected": "Plan reddedildi; model değişmedi.",
  "ai.plan.secondary": "Yeniden hesaplamadan etkilenen: {n}",
- "ai.plan.show_all": "Tümünü göster",
+ "ai.plan.show_all": "Çizimde göster",
  "ai.plan.show_less": "Daha azını göster",
  "ai.plan.stale": "Bu plan hesaplandıktan sonra model değişti: yeniden hesaplanıyor ve Uygula şimdilik kapalı.",
  "ai.plan.title": "PLAN",
@@ -334,5 +334,16 @@
  "start.ai.title": "Projeyi anlatın",
  "start.ai.sub": "Yapay zekadan sade bir dille model kurmasını, değiştirmesini veya denetlemesini isteyin.",
  "start.ai.hint": "ör. 3 katlı ofis, 20 x 40 m, betonarme karkas",
- "start.ai.go": "Yapay zekaya sor"
+ "start.ai.go": "Yapay zekaya sor",
+ "ai.answer.settings": "Yanıt ayarları",
+ "ai.composer.hint_first": "Ne, nerede, ne kadar büyük, istekler…",
+ "ai.start.hint": "Projeyi kendi sözlerinizle anlatın.",
+ "ai.start.attach": "Plan ekle",
+ "ai.start.ex1": "Dar bir arsada iki katlı aile evi, yaklaşık 140 m², bol ışık ve küçük bir teras",
+ "ai.start.ex2": "12 x 8 m küçük bir atölye, büyük bir kapı, ofis ve lavabo",
+ "ai.ask.own": "Kendi yanıtım",
+ "ai.ask.send": "Yanıtları gönder",
+ "ai.ask.start": "Başla, benim için seç",
+ "ai.ask.start_msg": "Başla. Açık kalanları kendin seç ve neleri varsaydığını söyle.",
+ "ai.plan.show_build": "Adım adım göster"
 }

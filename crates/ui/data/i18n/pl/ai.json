@@ -134,7 +134,7 @@
  "ai.plan.reject": "Odrzuć",
  "ai.plan.rejected": "Plan odrzucono; model się nie zmienił.",
  "ai.plan.secondary": "Zmienione przez przeliczenie: {n}",
- "ai.plan.show_all": "Pokaż wszystkie",
+ "ai.plan.show_all": "Pokaż na rysunku",
  "ai.plan.show_less": "Pokaż mniej",
  "ai.plan.stale": "Model zmienił się po wyliczeniu tego planu: trwa przeliczanie i Zastosuj jest na razie wyłączone.",
  "ai.plan.title": "PLAN",
@@ -334,5 +334,16 @@
  "start.ai.title": "Opisz projekt",
  "start.ai.sub": "Poproś AI, by zbudowało, zmieniło lub sprawdziło model zwykłymi słowami.",
  "start.ai.hint": "np. biurowiec 3-kondygnacyjny, 20 x 40 m, szkielet żelbetowy",
- "start.ai.go": "Zapytaj AI"
+ "start.ai.go": "Zapytaj AI",
+ "ai.answer.settings": "Ustawienia odpowiedzi",
+ "ai.composer.hint_first": "Co zbudować, gdzie, jak duże, życzenia…",
+ "ai.start.hint": "Opisz projekt własnymi słowami.",
+ "ai.start.attach": "Dołącz plan",
+ "ai.start.ex1": "Piętrowy dom rodzinny na wąskiej działce, około 140 m², dużo światła i mały taras",
+ "ai.start.ex2": "Mały warsztat 12 na 8 m, duża brama, biuro i umywalnia",
+ "ai.ask.own": "Własna odpowiedź",
+ "ai.ask.send": "Wyślij odpowiedzi",
+ "ai.ask.start": "Zacznij, wybierz za mnie",
+ "ai.ask.start_msg": "Zacznij. Wybierz sam to, co nieustalone, i powiedz, co założono.",
+ "ai.plan.show_build": "Pokaż krok po kroku"
 }

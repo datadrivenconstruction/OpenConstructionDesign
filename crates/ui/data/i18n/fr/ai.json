@@ -134,7 +134,7 @@
  "ai.plan.reject": "Rejeter",
  "ai.plan.rejected": "Le plan a été rejeté ; le modèle est inchangé.",
  "ai.plan.secondary": "Touchés par le recalcul : {n}",
- "ai.plan.show_all": "Tout afficher",
+ "ai.plan.show_all": "Montrer sur le dessin",
  "ai.plan.show_less": "Afficher moins",
  "ai.plan.stale": "Le modèle a changé après le calcul de ce plan : il est en cours de recalcul et Appliquer est désactivé pour l'instant.",
  "ai.plan.title": "PLAN",
@@ -334,5 +334,16 @@
  "start.ai.title": "Décrivez le projet",
  "start.ai.sub": "Demandez à l'IA de construire, modifier ou vérifier un modèle en langage courant.",
  "start.ai.hint": "p. ex. bureaux sur 3 niveaux, 20 x 40 m, ossature béton",
- "start.ai.go": "Demander à l'IA"
+ "start.ai.go": "Demander à l'IA",
+ "ai.answer.settings": "Réglages de réponse",
+ "ai.composer.hint_first": "Quoi construire, où, quelle taille, vos souhaits…",
+ "ai.start.hint": "Décrivez le projet avec vos mots.",
+ "ai.start.attach": "Joindre un plan",
+ "ai.start.ex1": "Une maison familiale à deux niveaux sur une parcelle étroite, environ 140 m², très lumineuse, avec une petite terrasse",
+ "ai.start.ex2": "Un petit atelier de 12 sur 8 m, une grande porte, un bureau et un sanitaire",
+ "ai.ask.own": "Votre réponse",
+ "ai.ask.send": "Envoyer les réponses",
+ "ai.ask.start": "Commencer, choisir pour moi",
+ "ai.ask.start_msg": "Commencez. Choisissez ce qui reste ouvert et dites-moi ce que vous avez supposé.",
+ "ai.plan.show_build": "Montrer étape par étape"
 }

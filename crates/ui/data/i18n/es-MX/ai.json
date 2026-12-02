@@ -130,7 +130,7 @@
  "ai.plan.reject": "Rechazar",
  "ai.plan.rejected": "El plan se rechazó; el modelo no cambió.",
  "ai.plan.secondary": "Afectados por el recálculo: {n}",
- "ai.plan.show_all": "Mostrar todo",
+ "ai.plan.show_all": "Mostrar en el plano",
  "ai.plan.show_less": "Mostrar menos",
  "ai.plan.stale": "El modelo cambió después de calcular este plan: se está recalculando y Aplicar está desactivado por ahora.",
  "ai.plan.title": "PLANTA",
@@ -322,5 +322,16 @@
  "start.ai.title": "Describa el proyecto",
  "start.ai.sub": "Pida al asistente de IA que construya, cambie o compruebe un modelo en lenguaje sencillo.",
  "start.ai.hint": "p. ej.: oficina de 3 plantas, 20 x 40 m, estructura de hormigón",
- "start.ai.go": "Preguntar a la IA"
+ "start.ai.go": "Preguntar a la IA",
+ "ai.answer.settings": "Ajustes de respuesta",
+ "ai.composer.hint_first": "Qué construir, dónde, tamaño, deseos…",
+ "ai.start.hint": "Describa el proyecto con sus palabras.",
+ "ai.start.attach": "Adjuntar un plano",
+ "ai.start.ex1": "Una casa familiar de dos plantas en una parcela estrecha, unos 140 m², mucha luz y una terraza pequeña",
+ "ai.start.ex2": "Un taller pequeño de 12 por 8 m, un portón grande, una oficina y un aseo",
+ "ai.ask.own": "Respuesta propia",
+ "ai.ask.send": "Enviar respuestas",
+ "ai.ask.start": "Empezar, elija por mí",
+ "ai.ask.start_msg": "Empiece. Elija lo que falta y dígame qué ha supuesto.",
+ "ai.plan.show_build": "Mostrar paso a paso"
 }

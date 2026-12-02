@@ -1,0 +1,27 @@
+{
+ "en": {
+  "prompt": "A house for a family of four near a lake, about 140 m², lots of light, wood and a big kitchen. The plot is narrow.",
+  "long": "I have thought about this for a long time and want to explain every detail of what matters to us in daily life.",
+  "reply": "Understood: a light family house of about 140 m² on a narrow plot, with a big kitchen and a lot of wood.\n\n```choices\n? How detailed should it be?\n- Simple | walls, rooms, doors and windows\n- Normal | also roof, stairs and furniture\n- Very detailed | also layers, pipes and drawings; takes the longest\n? How wide is the plot?\n- Up to 12 m\n- 12 to 16 m\n```"
+ },
+ "ru": {
+  "prompt": "Дом для семьи из четырёх человек у озера, около 140 м², много света, дерево и большая кухня. Участок узкий.",
+  "long": "Мы долго думали об этом и хотим подробно рассказать обо всём, что важно нам в обычной жизни.",
+  "reply": "Понял: светлый семейный дом около 140 м² на узком участке, с большой кухней и деревом в отделке.\n\n```choices\n? Насколько подробно?\n- Просто | стены, комнаты, двери и окна\n- Обычно | ещё крыша, лестница и мебель\n- Очень подробно | ещё слои стен, трубы и чертежи; дольше всего\n? Какой ширины участок?\n- До 12 м\n- От 12 до 16 м\n```"
+ },
+ "de": {
+  "prompt": "Ein Haus für vier Personen am See, etwa 140 m², viel Licht, Holz und eine große Küche. Das Grundstück ist schmal.",
+  "long": "Wir haben lange darüber nachgedacht und möchten alles genau erklären, was uns im Alltag wichtig ist.",
+  "reply": "Verstanden: ein helles Familienhaus mit etwa 140 m² auf schmalem Grundstück, mit großer Küche und viel Holz.\n\n```choices\n? Wie genau soll es werden?\n- Einfach | Wände, Räume, Türen und Fenster\n- Normal | dazu Dach, Treppe und Möbel\n- Sehr genau | dazu Schichten, Leitungen und Zeichnungen; dauert am längsten\n? Wie breit ist das Grundstück?\n- Bis 12 m\n- 12 bis 16 m\n```"
+ },
+ "ja": {
+  "prompt": "湖の近くに4人家族の家。約140 m²、明るく、木を使い、大きな台所。敷地は細長いです。",
+  "long": "長い間考えてきたので、毎日の暮らしで大切なことをすべて詳しく説明したいと思います。",
+  "reply": "承知しました。細長い敷地に建つ約140 m²の明るい住宅で、大きな台所と木の仕上げですね。\n\n```choices\n? どのくらい詳しく作りますか。\n- 簡単 | 壁、部屋、ドア、窓\n- 普通 | 屋根、階段、家具も\n- とても詳しく | 壁の層、配管、図面も。いちばん時間がかかります\n? 敷地の幅は。\n- 12 m まで\n- 12 から 16 m\n```"
+ },
+ "ar": {
+  "prompt": "منزل لعائلة من أربعة أفراد قرب بحيرة، نحو 140 م²، إضاءة وفيرة وخشب ومطبخ كبير. الأرض ضيقة.",
+  "long": "فكرنا في هذا طويلاً ونريد أن نشرح كل ما يهمنا في حياتنا اليومية بالتفصيل.",
+  "reply": "مفهوم: منزل عائلي مضيء بمساحة نحو 140 م² على أرض ضيقة، مع مطبخ كبير وكثير من الخشب.\n\n```choices\n? ما مستوى التفصيل؟\n- بسيط | الجدران والغرف والأبواب والنوافذ\n- عادي | مع السقف والدرج والأثاث\n- مفصل جداً | مع الطبقات والأنابيب والرسومات، ويستغرق أطول وقت\n? ما عرض الأرض؟\n- حتى 12 م\n- من 12 إلى 16 م\n```"
+ }
+}

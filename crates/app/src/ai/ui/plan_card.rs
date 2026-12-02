@@ -905,8 +905,11 @@ pub fn actions(
                     acts.push(Action::Reject);
                 }
             }
+        });
+        // looking comes on a row of its own: nothing in it decides anything
+        ui.horizontal_wrapped(|ui| {
             show_all_button(ui, st, cx, acts);
-            if Button::quiet(&cat.t("collab_diff.reveal.start")).show(ui, th).clicked() {
+            if Button::quiet(&cat.t("ai.plan.show_build")).small().show(ui, th).clicked() {
                 let groups = super::provenance::reveal_groups(cat, &st.log, super::provenance::Prov::of(plan));
                 crate::reveal::request_groups(groups, true);
             }
@@ -937,7 +940,7 @@ fn show_all_button(ui: &mut Ui, st: &PanelUi, cx: &Cx<'_>, acts: &mut Vec<Action
         } else {
             "ai.plan.show_all"
         });
-        if Button::quiet(&all).show(ui, th).clicked() {
+        if Button::quiet(&all).small().show(ui, th).clicked() {
             acts.push(Action::ZoomAll);
         }
     }

@@ -134,7 +134,7 @@
  "ai.plan.reject": "Afwijzen",
  "ai.plan.rejected": "Het plan is afgewezen; het model is niet gewijzigd.",
  "ai.plan.secondary": "Beïnvloed door herberekening: {n}",
- "ai.plan.show_all": "Alles tonen",
+ "ai.plan.show_all": "Op de tekening tonen",
  "ai.plan.show_less": "Minder tonen",
  "ai.plan.stale": "Het model is gewijzigd nadat dit plan is berekend: het wordt opnieuw berekend en Toepassen is voorlopig uit.",
  "ai.plan.title": "PLANNING",
@@ -334,5 +334,16 @@
  "start.ai.title": "Beschrijf het project",
  "start.ai.sub": "Vraag de AI om in gewone woorden een model te bouwen, te wijzigen of te controleren.",
  "start.ai.hint": "bijv. kantoor van 3 lagen, 20 x 40 m, betonskelet",
- "start.ai.go": "Aan AI vragen"
+ "start.ai.go": "Aan AI vragen",
+ "ai.answer.settings": "Antwoordinstellingen",
+ "ai.composer.hint_first": "Wat, waar, hoe groot, welke wensen…",
+ "ai.start.hint": "Beschrijf het project in uw eigen woorden.",
+ "ai.start.attach": "Plattegrond toevoegen",
+ "ai.start.ex1": "Een gezinswoning met twee lagen op een smal perceel, ongeveer 140 m², veel licht en een klein terras",
+ "ai.start.ex2": "Een kleine werkplaats van 12 bij 8 m, een grote poort, een kantoor en een wasruimte",
+ "ai.ask.own": "Eigen antwoord",
+ "ai.ask.send": "Antwoorden sturen",
+ "ai.ask.start": "Begin maar, kies voor mij",
+ "ai.ask.start_msg": "Begin maar. Kies zelf wat nog open is en vertel wat u hebt aangenomen.",
+ "ai.plan.show_build": "Stap voor stap tonen"
 }

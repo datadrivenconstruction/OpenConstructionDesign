@@ -134,7 +134,7 @@
  "ai.plan.reject": "Tolak",
  "ai.plan.rejected": "Rencana ditolak; model tidak berubah.",
  "ai.plan.secondary": "Terdampak perhitungan ulang: {n}",
- "ai.plan.show_all": "Tampilkan semua",
+ "ai.plan.show_all": "Tampilkan di gambar",
  "ai.plan.show_less": "Tampilkan lebih sedikit",
  "ai.plan.stale": "Model berubah setelah rencana ini dihitung: sedang dihitung ulang dan Terapkan dinonaktifkan sementara.",
  "ai.plan.title": "RENCANA",
@@ -334,5 +334,16 @@
  "start.ai.title": "Jelaskan proyek",
  "start.ai.sub": "Minta AI membangun, mengubah, atau memeriksa model dengan kata-kata biasa.",
  "start.ai.hint": "mis. kantor 3 lantai, 20 x 40 m, rangka beton",
- "start.ai.go": "Tanya AI"
+ "start.ai.go": "Tanya AI",
+ "ai.answer.settings": "Setelan jawaban",
+ "ai.composer.hint_first": "Apa yang dibangun, di mana, ukuran, keinginan…",
+ "ai.start.hint": "Jelaskan proyek dengan kata-kata Anda.",
+ "ai.start.attach": "Lampirkan denah",
+ "ai.start.ex1": "Rumah keluarga dua lantai di lahan sempit, sekitar 140 m², banyak cahaya dan teras kecil",
+ "ai.start.ex2": "Bengkel kecil 12 x 8 m, satu pintu besar, kantor dan kamar mandi",
+ "ai.ask.own": "Jawaban sendiri",
+ "ai.ask.send": "Kirim jawaban",
+ "ai.ask.start": "Mulai saja, pilihkan untuk saya",
+ "ai.ask.start_msg": "Mulai saja. Pilih sendiri yang belum pasti dan sebutkan asumsi Anda.",
+ "ai.plan.show_build": "Tampilkan per langkah"
 }

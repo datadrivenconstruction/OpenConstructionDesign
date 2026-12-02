@@ -134,7 +134,7 @@
  "ai.plan.reject": "Lükka tagasi",
  "ai.plan.rejected": "Plaan lükati tagasi; mudel ei muutunud.",
  "ai.plan.secondary": "Ümberarvutuse mõjutatud: {n}",
- "ai.plan.show_all": "Näita kõiki",
+ "ai.plan.show_all": "Näita joonisel",
  "ai.plan.show_less": "Näita vähem",
  "ai.plan.stale": "Mudelit muudeti pärast selle plaani arvutamist: seda arvutatakse uuesti ja Rakenda on praegu välja lülitatud.",
  "ai.plan.title": "PLAAN",
@@ -334,5 +334,16 @@
  "start.ai.title": "Kirjelda projekti",
  "start.ai.sub": "Palu tehisintellektil ehitada, muuta või kontrollida mudelit lihtsas keeles.",
  "start.ai.hint": "nt 3-korruseline kontor, 20 x 40 m, betoonkarkass",
- "start.ai.go": "Küsi AI-lt"
+ "start.ai.go": "Küsi AI-lt",
+ "ai.answer.settings": "Vastuse seaded",
+ "ai.composer.hint_first": "Mida, kuhu, kui suur, millised soovid…",
+ "ai.start.hint": "Kirjeldage projekti oma sõnadega.",
+ "ai.start.attach": "Lisa plaan",
+ "ai.start.ex1": "Kahekorruseline pereelamu kitsal krundil, umbes 140 m², palju valgust ja väike terrass",
+ "ai.start.ex2": "Väike töökoda 12 x 8 m, suur värav, kontor ja pesuruum",
+ "ai.ask.own": "Oma vastus",
+ "ai.ask.send": "Saada vastused",
+ "ai.ask.start": "Alusta, vali minu eest",
+ "ai.ask.start_msg": "Alusta. Vali lahtised asjad ise ja ütle, mida eeldasid.",
+ "ai.plan.show_build": "Näita sammhaaval"
 }

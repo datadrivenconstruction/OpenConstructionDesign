@@ -20,8 +20,10 @@ use crate::ui_kit::KitScroll;
 const COMPOSER_ROWS: f32 = 6.0;
 const BUBBLE_SHARE: f32 = 0.85;
 const COMPOSER_MIN_ROWS: usize = 2;
-/// Widest answer-mode menu, in panel pixels.
-const MODE_MENU_W: f32 = 280.0;
+/// Widest answer settings popup, in panel pixels.
+const SETTINGS_W: f32 = 340.0;
+/// Rows of the empty input before the first words.
+const FIRST_ROWS: usize = 3;
 /// Most width Send may take beside the attach and reference icons, in control rows.
 #[cfg(test)]
 const SEND_RESERVE_ROWS: f32 = 4.0;
@@ -33,7 +35,7 @@ fn composer_margin() -> Margin {
 }
 
 /// The composer surface's inset; with the field's own the text sits 16 px in from the ring.
-/// Thin top and bottom keep the depth chip above and the key hint below close to the field.
+/// Thin top and bottom keep the chips above and the key hint below close to the field.
 fn surface_margin() -> Margin {
     let (x, top, bottom) = (space::MD as i8, space::XXS as i8, space::XS as i8);
     Margin { left: x, right: x, top, bottom }
@@ -97,7 +99,6 @@ pub fn panel(
         dialog(ui, st, cx, icons, f, acts, hot, true, None);
         return;
     }
-    super::ctx_chips::strip(ui, st, cx, hot, acts);
     let labels = [
         cx.cat.t("ai.tab.dialog"),
         cx.cat.t("ai.tab.checks"),
@@ -106,12 +107,17 @@ pub fn panel(
     let names = [labels[0].as_str(), labels[1].as_str(), labels[2].as_str()];
     kit::tab_bar(ui, cx.th, &names, &mut st.tab);
     ui.add_space(space::XS);
+    if st.tab != 0 {
+        super::ctx_chips::strip(ui, st, cx, hot, acts);
+    }
     if st.tab == 2 {
         compare::tab(ui, &mut st.cmp, cx, acts);
     } else if st.tab == 1 {
         checks::tab(ui, st, cx, acts, hot);
     } else {
+        st.chips_at_input = true;
         dialog(ui, st, cx, icons, f, acts, hot, true, None);
+        st.chips_at_input = false;
     }
 }
 
@@ -171,88 +177,126 @@ pub(super) fn header(
             }
         });
     }
-    // the answer mode is chosen where the request is typed: see `mode_chip`
+    // the answer mode is chosen where the request is typed: see `answer_settings`
     let _ = parts.mode;
 }
 
-/// The answer mode beside the attach icons: the current mode, and a menu that says what each does.
-fn mode_chip(ui: &mut Ui, st: &PanelUi, cx: &Cx<'_>, acts: &mut Vec<Action>) {
+/// Every option of the answer behind one quiet entry: the answer mode (answers only, or drafts),
+/// the depth and disciplines, how far one request may go, and the quick family.
+fn answer_settings(
+    ui: &mut Ui,
+    st: &mut PanelUi,
+    cx: &Cx<'_>,
+    icons: &mut IconCache,
+    can_send: bool,
+    acts: &mut Vec<Action>,
+) {
     let (th, cat) = (cx.th, cx.cat);
-    let now = mode_of(st);
-    let label = format!("{} \u{25be}", cat.t(logic::mode_key(now)));
-    let resp = Button::quiet(&label).small().tooltip(&cat.t("ai.mode.pick_tip"), "").show(ui, th);
+    let read = mode_of(st) == Mode::ReadOnly;
+    // the safe mode is never hidden: the entry names it
+    let label = if read { cat.t(logic::mode_key(Mode::ReadOnly)) } else { cat.t("ai.answer.settings") };
+    let tip = cat.t("ai.answer.settings");
+    let send_w = Button::primary(&cat.t("ai.common.send")).small().width(ui, th);
+    let button = Button::quiet(&label).small().tooltip(&tip, "");
+    let fits = button.width(ui, th) + send_w + 2.0 * ui.spacing().item_spacing.x <= ui.available_width();
+    let resp = if fits {
+        button.show(ui, th)
+    } else {
+        widgets::icon_button(ui, icons, th, "properties", read, &label)
+    };
     egui::Popup::menu(&resp)
-        .close_behavior(egui::PopupCloseBehavior::CloseOnClick)
+        .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
         .show(|ui| {
-            ui.set_max_width(MODE_MENU_W.min(ui.ctx().screen_rect().width() - 2.0 * space::MD));
-            for (m, desc) in [(Mode::ReadOnly, "ai.mode.read_only.desc"), (Mode::Propose, "ai.mode.propose.desc")] {
-                let on = m == now;
-                let r = Frame::new()
-                    .fill(if on { th.c("bg.selected") } else { egui::Color32::TRANSPARENT })
-                    .corner_radius(th.radius("md"))
-                    .inner_margin(Margin::symmetric(space::SM as i8, space::XS as i8))
-                    .show(ui, |ui| {
-                        ui.set_width(ui.available_width());
-                        ui.label(
-                            RichText::new(cat.t(logic::mode_key(m)))
-                                .font(th.font(Role::BodyStrong))
-                                .color(th.c("text.primary")),
-                        );
-                        ui.add(
-                            egui::Label::new(
-                                RichText::new(cat.t(desc))
-                                    .font(th.font(Role::Caption))
-                                    .color(th.c("text.secondary")),
-                            )
-                            .wrap(),
-                        );
-                    })
-                    .response
-                    .interact(egui::Sense::click());
-                if r.hovered() && !on {
-                    kit::row_highlight(ui, th, r.rect, false);
-                }
-                if r.clicked() && !on {
-                    acts.push(Action::SetPropose(m == Mode::Propose));
-                }
-            }
+            let screen = ui.ctx().screen_rect();
+            ui.set_width(SETTINGS_W.min(screen.width() - 4.0 * space::MD));
+            egui::ScrollArea::vertical()
+                .id_salt("ddc.ai.answer_settings")
+                .max_height(screen.height() * 0.6)
+                .kit_show(ui, |ui| answer_settings_body(ui, st, cx, can_send, acts));
         });
 }
 
-/// The quick family: make one from the text in the field, and which connection writes it.
-fn quick_menu(ui: &mut Ui, st: &mut PanelUi, cx: &Cx<'_>, icons: &mut IconCache, can_send: bool, acts: &mut Vec<Action>) {
+/// What the entry opens; also drawn alone by the layout tests.
+pub(super) fn answer_settings_body(
+    ui: &mut Ui,
+    st: &mut PanelUi,
+    cx: &Cx<'_>,
+    can_send: bool,
+    acts: &mut Vec<Action>,
+) {
     let (th, cat) = (cx.th, cx.cat);
-    let resp = widgets::icon_button(ui, icons, th, "context-menu", false, &cat.t("ai.quick.tip"));
-    egui::Popup::menu(&resp)
-        .close_behavior(egui::PopupCloseBehavior::CloseOnClick)
-        .show(|ui| {
-            ui.set_max_width(MODE_MENU_W.min(ui.ctx().screen_rect().width() - 2.0 * space::MD));
-            let label = cat.t("ai.quick.create");
-            if Button::primary(&label)
-                .small()
-                .enabled(can_send)
-                .tooltip(&cat.t("ai.quick.tip"), "")
-                .show(ui, th)
-                .clicked()
-            {
-                st.recall.reset();
-                acts.push(Action::QuickFamily(std::mem::take(&mut st.input)));
-                st.focus_input = true;
-            }
-            ui.label(
-                RichText::new(cat.t("ai.quick.model"))
-                    .font(th.font(Role::Caption))
-                    .color(th.c("text.secondary")),
-            );
-            let mut rows = vec![(String::new(), cat.t("ai.quick.same"))];
-            rows.extend(st.profiles.iter().enumerate().filter(|(i, _)| *i != st.profile).map(|(_, p)| (p.id.clone(), p.name.clone())));
-            for (id, name) in rows {
-                let b = if id == st.quick_profile { Button::secondary(&name) } else { Button::quiet(&name) };
-                if b.small().show(ui, th).clicked() {
-                    acts.push(Action::SetQuickProfile(id));
-                }
+    let head = |ui: &mut Ui, text: String| {
+        ui.add(
+            egui::Label::new(RichText::new(text).font(th.font(Role::BodyStrong)).color(th.c("text.primary")))
+                .selectable(false)
+                .wrap(),
+        );
+    };
+    head(ui, cat.t("ai.mode.pick_tip"));
+    mode_rows(ui, st, cx, acts);
+    ui.add_space(space::MD);
+    let s = super::depth_chip::settings(st, cx);
+    head(ui, crate::depth_ui::chip_text(cat, &s));
+    super::depth_chip::popup(ui, cx, s, acts);
+    ui.add_space(space::MD);
+    head(ui, cat.t("ai.reach.chip_tip"));
+    super::depth_chip::reach_picker(ui, cx, acts);
+    if !cfg!(target_arch = "wasm32") && mode_of(st) == Mode::Propose {
+        ui.add_space(space::MD);
+        quick_rows(ui, st, cx, can_send, acts);
+    }
+}
+
+fn mode_rows(ui: &mut Ui, st: &PanelUi, cx: &Cx<'_>, acts: &mut Vec<Action>) {
+    let (th, cat) = (cx.th, cx.cat);
+    let now = mode_of(st);
+    for (m, desc) in [(Mode::ReadOnly, "ai.mode.read_only.desc"), (Mode::Propose, "ai.mode.propose.desc")] {
+        let name = cat.t(logic::mode_key(m));
+        let on = m == now;
+        let r = widgets::card_button(ui, th, on, |ui| {
+            ui.set_width(ui.available_width());
+            for (text, role, color) in [
+                (name.clone(), Role::Label, "text.primary"),
+                (cat.t(desc), Role::Caption, "text.secondary"),
+            ] {
+                ui.add(
+                    egui::Label::new(RichText::new(text).font(th.font(role)).color(th.c(color)))
+                        .selectable(false)
+                        .wrap(),
+                );
             }
         });
+        r.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Button, true, on, &name));
+        if r.clicked() && !on {
+            acts.push(Action::SetPropose(m == Mode::Propose));
+        }
+        ui.add_space(space::XS);
+    }
+}
+
+/// The quick family: make one from the text in the field, and which connection writes it.
+fn quick_rows(ui: &mut Ui, st: &mut PanelUi, cx: &Cx<'_>, can_send: bool, acts: &mut Vec<Action>) {
+    let (th, cat) = (cx.th, cx.cat);
+    if Button::secondary(&cat.t("ai.quick.create"))
+        .small()
+        .enabled(can_send)
+        .tooltip(&cat.t("ai.quick.tip"), "")
+        .show(ui, th)
+        .clicked()
+    {
+        st.recall.reset();
+        acts.push(Action::QuickFamily(std::mem::take(&mut st.input)));
+        st.focus_input = true;
+    }
+    kit::caption(ui, th, &cat.t("ai.quick.model"));
+    let mut rows = vec![(String::new(), cat.t("ai.quick.same"))];
+    rows.extend(st.profiles.iter().enumerate().filter(|(i, _)| *i != st.profile).map(|(_, p)| (p.id.clone(), p.name.clone())));
+    for (id, name) in rows {
+        let b = if id == st.quick_profile { Button::secondary(&name) } else { Button::quiet(&name) };
+        if b.small().show(ui, th).clicked() {
+            acts.push(Action::SetQuickProfile(id));
+        }
+    }
 }
 
 /// The conversation: log and cards scrolling, the plan's actions and (with `with_composer`) the
@@ -291,7 +335,10 @@ pub(super) fn dialog(
             .resizable(false)
             .show_inside(ui, |ui| {
                 if let Some(p) = pending {
-                    plan_card::actions(ui, st, cx, p, f, acts);
+                    kit::card(ui, cx.th, |ui| {
+                        ui.set_width(ui.available_width());
+                        plan_card::actions(ui, st, cx, p, f, acts);
+                    });
                     ui.add_space(space::XS);
                 }
                 // an AI tab's own row (quick requests) sits between the card and the composer
@@ -303,6 +350,10 @@ pub(super) fn dialog(
                     if !f.busy && !st.starting {
                         super::attach_ui::chips(ui, st, cx, acts);
                         super::attach_ui::req_card(ui, st, cx, acts);
+                        ui.add_space(space::XS);
+                    }
+                    if st.chips_at_input && pending.is_none() && !f.busy {
+                        super::ctx_chips::strip(ui, st, cx, hot, acts);
                         ui.add_space(space::XS);
                     }
                     composer(ui, st, cx, icons, f, acts);
@@ -423,7 +474,10 @@ fn body(
         acts,
         hot,
     );
-    if state == PanelState::Idle && f.plan.is_none() {
+    let asks = !f.busy && !st.starting && !super::asks::waiting(&st.log).is_empty();
+    if asks {
+        super::asks::card(ui, st, cx, mode_of(st), acts);
+    } else if state == PanelState::Idle && f.plan.is_none() {
         follow_ups(ui, st, cx, acts);
     }
     let mut card_top = None;
@@ -659,41 +713,55 @@ fn prompt_row(
     r.clicked()
 }
 
+/// Before the first words: an invitation, the plan attachment and examples. A tap on an example
+/// only fills the input, for the person to change and send.
 fn suggestions(
     ui: &mut Ui,
-    st: &PanelUi,
+    st: &mut PanelUi,
     cx: &Cx<'_>,
     icons: &mut IconCache,
     acts: &mut Vec<Action>,
 ) {
     let (th, cat) = (cx.th, cx.cat);
-    widgets::empty_state(
-        ui,
-        th,
-        Some((&mut *icons, "spark")),
-        &cat.t("ai.state.idle"),
-        &cat.t("ai.state.idle.hint"),
-        None,
-    );
+    let room = ui.clip_rect().height();
+    let hint = format!("{} {}", cat.t("ai.start.hint"), cat.t("ai.state.idle.hint"));
+    widgets::empty_state(ui, th, Some((&mut *icons, "spark")), &cat.t("ai.state.idle"), &hint, None);
+    ui.vertical_centered(|ui| {
+        if Button::secondary(&cat.t("ai.start.attach"))
+            .small()
+            .tooltip(&cat.t("ai.att.attach_tip"), "")
+            .show(ui, th)
+            .clicked()
+        {
+            acts.push(Action::AttachFiles);
+        }
+    });
     // the rows sit right above the composer: the room above them is last frame's leftover
     let hid = egui::Id::new("ddc.ai.prompts_h");
     let known: f32 = ui.data(|d| d.get_temp(hid)).unwrap_or(0.0);
-    let room = ui.clip_rect().bottom() - ui.cursor().top();
-    if room.is_finite() {
-        ui.add_space((room - known - 1.0).max(space::MD));
+    let left = ui.clip_rect().bottom() - ui.cursor().top();
+    if left.is_finite() {
+        ui.add_space((left - known - 1.0).max(space::MD));
     }
     let y0 = ui.cursor().top();
     let with_selection = !cx.ed.selection.is_empty() && st.use_selection;
-    for (key, mode) in suggestion_keys(with_selection) {
+    let described: &[&'static str] = if room < SHORT_ROOM || with_selection { &[] } else { &START_EXAMPLES };
+    for key in described.iter().copied().chain(suggestion_keys(with_selection).into_iter().map(|k| k.0)) {
         let text = cat.t(key);
         if prompt_row(ui, th, icons, key, &text) {
-            acts.push(Action::Send(text, mode));
+            st.input = text;
+            st.focus_input = true;
         }
         ui.add_space(space::XS);
     }
     let h = ui.cursor().top() - y0;
     ui.data_mut(|d| d.insert_temp(hid, h));
 }
+
+/// Free descriptions of a project, as a person could write them.
+const START_EXAMPLES: [&str; 2] = ["ai.start.ex1", "ai.start.ex2"];
+/// Under this height the conversation has no room for them.
+const SHORT_ROOM: f32 = 320.0;
 
 fn local_blocked(ui: &mut Ui, cx: &Cx<'_>, acts: &mut Vec<Action>) {
     let (th, cat) = (cx.th, cx.cat);
@@ -888,7 +956,8 @@ fn log(
                 if i == 0 || matches!(items[i - 1], Entry::User(_)) {
                     author(ui, cx, icons);
                 }
-                super::md::answer(ui, cx, text, i);
+                let open = i + 1 == items.len() && !busy;
+                super::md::answer(ui, cx, &super::asks::shown(text, open), i);
                 if let Some(r) = super::md::take_pill_click(ui.ctx()) {
                     acts.extend(super::md::pill_action(&r));
                 }
@@ -1181,10 +1250,6 @@ fn composer(
     }
     let focused = ui.memory(|m| m.has_focus(id));
     st.composer_focused = focused;
-    if !off {
-        // the depth the next run works to, right above where the request is typed
-        super::depth_chip::show(ui, st, cx, acts);
-    }
     let idle = st.consent.is_none() && !f.busy && !st.starting;
     super::recall::keys(ui, id, &mut st.input, &mut st.recall, &st.log, focused && idle);
     let focused = ui.memory(|m| m.has_focus(id));
@@ -1194,8 +1259,11 @@ fn composer(
         && ui.input_mut(|i| {
             !i.modifiers.shift && !i.modifiers.command && i.consume_key(Modifiers::NONE, Key::Enter)
         });
+    let first = !off && st.log.is_empty() && f.plan.is_none();
     let hint = cat.t(if off {
         "ai.composer.hint_off"
+    } else if first && st.propose {
+        "ai.composer.hint_first"
     } else if st.propose {
         "ai.composer.hint_propose"
     } else {
@@ -1219,7 +1287,7 @@ fn composer(
                 TextEdit::multiline(&mut st.input)
                     .id(id)
                     .interactive(!off)
-                    .desired_rows(COMPOSER_MIN_ROWS)
+                    .desired_rows(if first { FIRST_ROWS } else { COMPOSER_MIN_ROWS })
                     .desired_width(f32::INFINITY)
                     .margin(composer_margin())
                     .frame(false)
@@ -1261,10 +1329,7 @@ fn composer(
             if widgets::icon_button(ui, icons, th, "reference", false, &cat.t("ai.ref.attach_tip")).clicked() {
                 acts.push(Action::AttachReference);
             }
-            mode_chip(ui, st, cx, acts);
-            if !cfg!(target_arch = "wasm32") && mode_of(st) == Mode::Propose {
-                quick_menu(ui, st, cx, icons, can_send, acts);
-            }
+            answer_settings(ui, st, cx, icons, can_send, acts);
         }
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
         if f.busy || st.starting {
@@ -1379,7 +1444,7 @@ fn status_line(
     let diverges = used.as_ref().is_some_and(|u| u.diverges);
     let usage_text = (detail != super::cost_view::Detail::Off).then(|| {
         let line = used.map(|u| u.text).unwrap_or_default();
-        let est = (!f.busy).then(|| usual_turn(ui.ctx(), &cx.ed.model, cat)).flatten();
+        let est = (!f.busy && st.journal_open).then(|| usual_turn(ui.ctx(), &cx.ed.model, cat)).flatten();
         with_balance(cat, line, step, left, est)
     }).filter(|t| !t.is_empty());
     let status_text = if f.busy && row.live() {

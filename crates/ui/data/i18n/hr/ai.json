@@ -134,7 +134,7 @@
  "ai.plan.reject": "Odbij",
  "ai.plan.rejected": "Plan je odbijen; model se nije promijenio.",
  "ai.plan.secondary": "Zahvaćeno ponovnim izračunom: {n}",
- "ai.plan.show_all": "Prikaži sve",
+ "ai.plan.show_all": "Prikaži na crtežu",
  "ai.plan.show_less": "Prikaži manje",
  "ai.plan.stale": "Model se promijenio nakon izračuna ovog plana: ponovno se računa i Primijeni je za sada isključeno.",
  "ai.plan.title": "PLAN",
@@ -334,5 +334,16 @@
  "start.ai.title": "Opiši projekt",
  "start.ai.sub": "Pitaj AI da izradi, promijeni ili provjeri model običnim riječima.",
  "start.ai.hint": "npr. uredski objekt s 3 etaže, 20 x 40 m, betonski okvir",
- "start.ai.go": "Pitaj AI"
+ "start.ai.go": "Pitaj AI",
+ "ai.answer.settings": "Postavke odgovora",
+ "ai.composer.hint_first": "Što graditi, gdje, koliko, želje…",
+ "ai.start.hint": "Opišite projekt svojim riječima.",
+ "ai.start.attach": "Priloži tlocrt",
+ "ai.start.ex1": "Obiteljska kuća na dvije etaže na uskoj parceli, oko 140 m², puno svjetla i mala terasa",
+ "ai.start.ex2": "Mala radionica 12 puta 8 m, velika vrata, ured i umivaonica",
+ "ai.ask.own": "Vlastiti odgovor",
+ "ai.ask.send": "Pošalji odgovore",
+ "ai.ask.start": "Počni, odaberi za mene",
+ "ai.ask.start_msg": "Počni. Sam odaberi što je otvoreno i reci što si pretpostavio.",
+ "ai.plan.show_build": "Prikaži korak po korak"
 }
