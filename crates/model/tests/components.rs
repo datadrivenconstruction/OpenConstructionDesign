@@ -686,3 +686,37 @@ fn trees_of_one_type_share_a_mesh_and_carry_their_scale() {
         near(ext * i.scale, full[1].x, 1e-6);
     }
 }
+
+/// A family whose text went bad in the file shows what is sound and names the bad line.
+#[test]
+fn bad_line_never_hides_the_family() {
+    let dir = std::env::temp_dir().join(format!("ocd_bad_line_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let good = "family Box\ntype \"S\"\nextrude A rect(0, 0, 1m, 1m) z(0, 1m)\nextrude B rect(0, 0, 1m, 1m) z(1m, 2m)\n";
+    for (k, line) in ["extrude B rect(0, 0, 1m, 1m) z(1m, 1m)", "extrude B rect(0, 0, Ghost, 1m) z(1m, 2m)"].iter().enumerate() {
+        let path = dir.join(format!("{k}.ddc"));
+        let _ = std::fs::remove_file(&path);
+        let path = path.to_str().unwrap();
+        let mut m = Model::open(path).unwrap();
+        let level = m.add_level("L1", 0.0).unwrap();
+        let fam = m.load_family(good).unwrap();
+        let t = m.comp_types(fam).unwrap()[0].0;
+        let id = m.add_component(&CompSpec::at(level, t, 0.0, 0.0)).unwrap();
+        assert!(m.cut_warnings().unwrap().is_empty());
+        drop(m);
+        let bad = good.replace("extrude B rect(0, 0, 1m, 1m) z(1m, 2m)", line);
+        let db = rusqlite::Connection::open(path).unwrap();
+        db.execute("UPDATE comp_family SET def=?1", [&bad]).unwrap();
+        drop(db);
+        let m = Model::open(path).unwrap();
+        let s = m.component_scene(Lod::Medium, None).unwrap();
+        assert_eq!(s.instances.len(), 1);
+        assert!(!s.meshes[0].triangles.is_empty());
+        let w = m.cut_warnings().unwrap();
+        assert!(w.len() == 1 && w[0].id == id && w[0].message.contains("line 4, B"), "{w:?}");
+        let mut m2 = Model::open(":memory:").unwrap();
+        let e = m2.load_family(&bad).unwrap_err().to_string();
+        assert!(e.contains("line 4, B"), "a load of a bad text names the line: {e}");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}

@@ -184,6 +184,24 @@ impl RepairState {
         id
     }
 
+    /// A local repair of a refused text, when one passes: kept for `load_family` by draft id, with
+    /// every change named. Nothing is applied until that call.
+    pub fn offer(&mut self, text: &str) -> Option<J> {
+        use ddc_geom::component::{parts, repair, validate};
+        let fixed = repair::repair(&parts::embed(text));
+        if fixed.notes.is_empty() || !validate::validate(&fixed.text, &validate::Limits::default()).ok {
+            return None;
+        }
+        let id = family_name(&fixed.text);
+        self.good = Some((id.clone(), fixed.text.clone()));
+        let changes: Vec<String> = fixed.notes.iter().map(|n| n.to_string()).collect();
+        Some(json!({
+            "draft_id": id,
+            "changes": changes,
+            "note": "A repaired copy is kept. To take it: load_family with draft, and tell the person every change. Or patch the lines yourself.",
+        }))
+    }
+
     pub fn drafted(&self, id: &str) -> Option<&str> {
         self.good.as_ref().filter(|g| g.0 == id).map(|g| g.1.as_str())
     }
@@ -229,7 +247,12 @@ impl RepairState {
             }
             Err(Refusal::DraftInvalid(report)) => {
                 let text = args["text"].as_str().unwrap_or_default();
-                Err(match self.refused(text, &report) {
+                let offer = self.offer(text);
+                let mut step = self.refused(text, &report);
+                if let (Step::Fix(m) | Step::Stop(m), Some(o)) = (&mut step, offer) {
+                    m["auto_repair"] = o;
+                }
+                Err(match step {
                     Step::Fix(m) => refusal::wire(&refusal::of(RefusalCode::DraftInvalid).detail(m.to_string())),
                     Step::Stop(m) => refusal::wire(&refusal::of(RefusalCode::RepairStopped).detail(m.to_string())),
                 })
@@ -364,5 +387,15 @@ y
 ", &rep);
         b.reset_all();
         assert_eq!(b.state("agent_a", later).rounds, 0);
+    }
+
+    #[test]
+    fn a_refused_text_comes_with_a_local_repair() {
+        let t = "family Desk\nextrude A rect(0, 0, 1m, 1m) z(0, 1m)\nextrude B rect(0, 0, 1m, 1m) z(2m, 2m)\n";
+        let mut s = RepairState::new(RepairPolicy::default());
+        let e = s.draft(&json!({ "text": t }), &|_| None).unwrap_err();
+        assert!(e.contains("auto_repair") && e.contains("line 3, B"), "{e}");
+        assert!(s.drafted("Desk").unwrap().contains("2m + 10mm"));
+        assert_eq!(s.text.as_deref(), Some(t), "the text itself stays as it was sent");
     }
 }

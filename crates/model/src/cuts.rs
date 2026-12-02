@@ -971,6 +971,7 @@ impl Model {
             }
         }
         out.extend(stale_walls(db)?);
+        out.extend(crate::components::warnings(db)?);
         out.sort_by_key(|w| (w.table, w.id));
         out.dedup();
         Ok(out)

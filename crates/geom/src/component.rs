@@ -51,6 +51,9 @@ pub mod kernel;
 pub mod meshbody;
 pub mod plant;
 pub mod parts;
+pub mod repair;
+#[cfg(test)]
+mod repair_tests;
 pub mod rig;
 mod smooth;
 #[cfg(test)]
@@ -69,7 +72,7 @@ mod validate_tests;
 use std::collections::{BTreeMap, HashMap};
 use std::fmt;
 
-pub use build::{plant_of, plant_part, Built, Lod, Part};
+pub use build::{plant_of, plant_part, Built, Fault, Lod, Part};
 use expr::{Dim, Expr, ANGLE, AREA, LENGTH, NUMBER, Q, VOLUME};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
