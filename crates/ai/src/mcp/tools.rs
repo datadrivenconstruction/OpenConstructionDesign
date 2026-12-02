@@ -78,13 +78,16 @@ const fn session(name: &'static str, summary: &'static str, input: fn() -> Schem
 }
 
 fn export_args() -> Schema {
-    obj(vec![(
-        "file",
-        desc(
-            "Plain file name ending in .ifc, no folders. It is written into the project's exports folder",
-            str_max(120),
+    obj(vec![
+        (
+            "file",
+            desc(
+                "Plain file name ending in .ifc, no folders. It is written into the project's exports folder",
+                str_max(120),
+            ),
         ),
-    )])
+        ("ifc_schema", opt(desc("IFC version; default IFC4", enum_(&["IFC4X3", "IFC4", "IFC2X3"])))),
+    ])
 }
 
 static ONLY_HERE: [ToolSpec; 11] = [
@@ -99,7 +102,7 @@ static ONLY_HERE: [ToolSpec; 11] = [
     propose(OPS_DRY_RUN, "Run an ops envelope on a throwaway copy of the project and answer the diff, rejections with JSON paths, findings and a preview. Nothing reaches the model, whatever the policy.", envelope).as_kind(Kind::Query).with_effect(Effect::Nothing),
     propose(OPS_PROPOSE, "Dry-run an ops envelope and leave it on a plan card for the person. It is applied only when the person presses Apply; this tool never writes. Follow it with plan_status.", envelope),
     read(PROJECT_INFO, "Project file name, units, levels with element counts, and model totals.", status),
-    propose(EXPORT_IFC, "Write the project as an IFC file into the project's exports folder (next to the saved project). Only a plain file name is accepted; the model does not change.", export_args).as_kind(Kind::Export),
+    propose(EXPORT_IFC, "Write the project as an IFC file into the project's exports folder (next to the saved project). Only a plain file name is accepted; the model does not change.", export_args).as_kind(Kind::Export).at_version(2),
 ];
 
 pub fn only_here() -> &'static [ToolSpec] {
@@ -214,8 +217,6 @@ mod tests {
         assert_eq!(hints("create_elements"), (false, false));
         assert_eq!(hints(OPS_PROPOSE), (false, false));
         assert_eq!(hints("delete_elements"), (false, true));
-        #[cfg(feature = "generator")]
-        assert_eq!(hints("discard_option"), (false, true));
         assert_eq!(hints(CHANGESET_COMMIT), (false, true));
         assert_eq!(hints(DRAFT_STATUS), (true, false));
         assert_eq!(hints(DISCARD_DRAFT), (true, false), "the model is never touched");

@@ -128,9 +128,9 @@ data.export_gltf	file	-	exports glTF file
 data.export_stl	file	-	exports STL file
 data.export_obj	file	-	exports OBJ file with MTL
 data.export_ifc	api	export_ifc	exports IFC copy
-data.export_ifc2x3	gap	-	exports IFC2X3 file
-data.export_ifc4	gap	-	exports IFC4 file
-data.export_ifc4x3	gap	-	exports IFC4x3 file
+data.export_ifc2x3	api	export_ifc	exports IFC2X3 file
+data.export_ifc4	api	export_ifc	exports IFC4 file
+data.export_ifc4x3	api	export_ifc	exports IFC4x3 file
 data.export_pdf	file	-	prints sheets to PDF
 data.export_xlsx	api	export_schedule	exports XLSX book
 data.import_xlsx	api	update_elements	applies XLSX edits to model
@@ -489,7 +489,7 @@ ai.mode_build	session	-	AI panel in build mode
 ai.mode_review	session	-	AI panel in review mode
 mass.push_region	api	edit_mass:push_region	mass tool; push an outlined face region
 mass.draft	api	edit_mass:draft	mass tool; draft angle on picked faces
-file.deliver	gap	-	delivery package window; writes the files
+file.deliver	api	create_drawing_set	delivery package window; writes the files
 ui.ribbon.toggle	view	-	collapse or expand the ribbon
 ui.bar.options	view	-	show or hide the options bar
 ui.bar.status	view	-	show or hide the status bar

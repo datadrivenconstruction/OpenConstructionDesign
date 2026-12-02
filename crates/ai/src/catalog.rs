@@ -493,7 +493,18 @@ fn create_grids() -> Schema {
 }
 
 fn create_drawing_set() -> Schema {
-    let mut f = vec![("title", title()), ("why", why())];
+    let mut f = vec![
+        ("title", title()),
+        ("why", why()),
+        (
+            "outputs",
+            opt(desc(
+                "Files written after the person's Apply: pdf (the set in one file), ifc",
+                arr_max(enum_(&["pdf", "ifc"]), 2),
+            )),
+        ),
+        ("ifc_schema", opt(desc("IFC version of the ifc output; default IFC4X3", enum_(&["IFC4X3", "IFC4", "IFC2X3"])))),
+    ];
     f.extend(dset_fields());
     obj(f)
 }
@@ -1555,8 +1566,6 @@ static CATALOG: &[ToolSpec] = &[
     read("norms_lookup", "Country norm pack (read only): rules with document, clause, value and unit, or the pack's dims, programme, assemblies, drawing settings, sources with licences, or the list of packs. The pack is the one stored in the project, else the nearest to `lang`/`region`. `verified: false` marks a number not yet checked against its source: advice, not a requirement.", norms_lookup),
     read("norms_check", "Run a country norm pack on the model: formula, ratio, adjacency, stack, travel distance and room programme checks plus the pack's parameter rules. Findings carry document, clause, measured and required values; `hard: false` findings come from numbers not verified against the source and are advice only. Not proof of code compliance.", norms_check),
     read("norms_programme", "Room programme of a typology from the country pack: the variant for a number of rooms (rooms with kinds, minimum areas, allowed kinds, circulation and storage limits, source and clause). Use it to fill a brief before generate_project.", norms_programme),
-    #[cfg(feature = "generator")]
-    propose("design_plant", "Design a process plant from a brief by rules and draft it: boiler house, pumping station, water treatment or process line; or a standalone vertical storage tank with cone roof, nozzles, manway, caged ladder and ring foundation. Places units with nozzle connectors, valves, reducers and gauges on the nozzles, routed pipes with fittings and supports, platforms, ladders, stairs and flues; Apply writes it as one undo step, plant_id revises it in place. Gives N+1 pumps, hall, checks for clashes, clearances and valve reach, line list with totals, and the reason of every decision. A schematic starting point, not a checked design.", design_plant).at_version(2),
     read("query_spatial", "Spatial query, one of near, inside, intersects, on_level, ray. Lengths in metres. Hits are refs sorted by distance then id, cut to limit (default 20); `more` counts the rest.", query_spatial).at_version(2),
     read(MEASURE, MEASURE_HELP, measure),
     read(MEASURE_LIST, MEASURE_LIST_HELP, no_args),
@@ -1567,13 +1576,7 @@ static CATALOG: &[ToolSpec] = &[
     read("query_relations", "Relations of one element: hosted_by, hosts, joined_to (L/T/X with end), bounds_room, in_room, on_grid, constrained_with. Lengths in metres. Rows sorted by category then id, cut to limit (default 20); `more` counts the rest.", query_relations).at_version(2),
     read("query_topology", "Wall graph of one level (nodes, edges, open ends) and room adjacency through shared walls. Lengths in metres. Each list is cut to limit (default 50); `*_more` counts the rest.", query_topology),
     read("get_plan", "The current plan: items, exact differences, issues.", no_args).as_kind(Kind::Session),
-    #[cfg(feature = "generator")]
-    read("list_generators", "Available generators. Their results are schematic starting points with valid geometry, never a checked or code-compliant design.", no_args),
-    #[cfg(feature = "generator")]
-    read("describe_generator", "Parameters of one generator.", describe_generator),
     read("script_recipes", "Building blocks for run_script (towers, gridshells, bridges, membranes, vaults, fins, ramps, perforated screens) and a few worked scripts of techniques to compose them. Without name: the block reference and the recipe list; with name: that recipe's script.", script_recipes),
-    #[cfg(feature = "generator")]
-    read("list_options", "Design options drafted by generate_options: id, name, status, whether the model moved past their base, metric names and the stated reason. Draft options have not reached the model; an accepted option has, and is listed with that status.", list_options),
     read("list_issues", "Saved issues: id, title, status, priority, assignee, element count. Says `N of M` when cut to limit (default 20).", list_issues),
     propose("update_elements", "Plan: set fields or parameters on a target.", update_elements).plan_item().with_effect(Effect::Overwrites),
     propose("replace_type", "Plan: change the type of a target.", replace_type).plan_item().with_effect(Effect::Overwrites),
@@ -1588,39 +1591,7 @@ static CATALOG: &[ToolSpec] = &[
     propose("create_geometry", CREATE_GEOMETRY_HELP, create_geometry).plan_item(),
     propose("run_script", RUN_SCRIPT_HELP, run_script).at_version(2),
     propose("rerun_recipe", RERUN_RECIPE_HELP, rerun_recipe).with_effect(Effect::Overwrites).at_version(2),
-    #[cfg(feature = "generator")]
-    propose("run_generator", "Plan: run a generator as up to three variants to choose from, each with its stated criterion. The result is a schematic starting point: do not claim it meets any code or is a finished design.", run_generator),
-    #[cfg(feature = "generator")]
-    propose("generate_project", GENERATE_PROJECT_HELP, generate_project).at_version(3),
-    #[cfg(feature = "generator")]
-    propose("revise_project", "Plan: change a project by a merge patch on its spec (e.g. {\"floors\": 12}). A drafted project is rebuilt in place; an applied one (its spec is stored in the model) gets a new item that changes, adds and deletes only what differs, keeping element ids. To add a room to one floor and keep the others, send changes.storey_rooms {\"<floor from 0>\": [rooms]}: only that floor is re-planned, the other floors keep their elements. Elements edited by hand are kept and listed as skipped.", revise_project).with_effect(Effect::Overwrites),
-    #[cfg(feature = "generator")]
-    propose("generate_block", GENERATE_BLOCK_HELP, generate_block),
-    #[cfg(feature = "generator")]
-    propose("plan_station", "Plan: an underground station from the station.* rules: the levels below ground it lacks, diaphragm wall, slab and column types, and one item with the box walls, slabs, escalator, stair, lift, entrance and ventilation shafts, stairs, columns and rooms. The reply has metrics, the reasons per rule, failed checks and the escalator axes. It draws nothing above ground: follow it with create_terrain for the street over the box and entrance pavilions over the entrance wells (walls and a roof with vault per pavilion via create_elements) when the brief asks for the surface.", plan_station).at_version(2),
-    #[cfg(feature = "generator")]
-    read("list_rules", "Generation rules of a project: value, range, source layer, goal tier and weight, lock, cost now. No filter: the groups and the rules that limit, changed or locked.", list_rules),
-    #[cfg(feature = "generator")]
-    read("get_rule", "One generation rule: range, default, goal cost and the decisions it drives.", get_rule),
-    #[cfg(feature = "generator")]
-    propose("set_rule", "Plan: change generation rules, range-checked, all or none; the project is rebuilt around its locks. A brief that cannot build is refused with its conflict.", set_rule).with_effect(Effect::Overwrites),
-    #[cfg(feature = "generator")]
-    propose("lock", "Plan: lock rules, storeys, rooms or zones of a project as built now; later changes keep them.", lock).with_effect(Effect::Overwrites),
-    #[cfg(feature = "generator")]
-    propose("unlock", "Plan: release locks of a project.", unlock).with_effect(Effect::Overwrites),
     read("plan_semantics", "What generator stages read of the open model, however it was made: storeys and roof, spaces with kind and unit, walls by role, openings, shafts by kind, stairs, fixtures. Kinds come from the RoomKind property, else the room name in any listed language; unresolved lists rooms of unknown kind, unmatched the components outside the built-in library.", plan_semantics),
-    #[cfg(feature = "generator")]
-    read("explain", "Why a part, rule, score or element came out so: rule, value, source layer, effect.", explain),
-    #[cfg(feature = "generator")]
-    read("conflicts", "Why a project or a change cannot build: the smallest conflicting set of rules, rows and locks, and in-range relaxations as set_rule patches.", conflicts),
-    #[cfg(feature = "generator")]
-    read("compare_variants", "Up to four deliberately different variants: rules, penalty per tier, differences from the best and why each ranks lower. Changes nothing.", compare_variants).at_version(2),
-    #[cfg(feature = "generator")]
-    propose("regenerate", "Plan: rebuild a project around its locks from a spec patch or a compare_variants variant; lists what a lock refused.", regenerate).with_effect(Effect::Overwrites).at_version(2),
-    #[cfg(feature = "generator")]
-    propose("generate_options", "Draft up to eight design options of one generator, varying parameters by grid, Latin hypercube or random sampling. Each option is stored as a draft recipe on its own copy; nothing reaches the model until the person applies one. Refused with the reason when free disk or memory is low.", generate_options),
-    #[cfg(feature = "generator")]
-    propose("discard_option", "Drop a draft design option: its recipe stays marked rejected and its copy is moved to an archive folder, never deleted. Refused for an option the person already accepted.", discard_option).with_effect(Effect::Overwrites),
     propose("apply_fix", "Plan: apply the fixes of check findings.", apply_fix).with_effect(Effect::Overwrites),
     propose("define_rule", "Plan: save a company rule as parameters of the rule engine.", define_rule).with_effect(Effect::Overwrites).at_version(2),
     propose("create_issue", "Draft an issue (BCF topic) about elements: title, description, priority, assignee, linked elements. Nothing is saved until the person confirms the card.", create_issue),
@@ -1682,18 +1653,7 @@ static CATALOG: &[ToolSpec] = &[
          first sheet. Running it again updates the same sheets. After Apply, open each sheet with render_sheet and fix what is cut, overlapping or empty.",
         create_drawing_set,
     )
-    .at_version(3),
-    #[cfg(feature = "generator")]
-    propose(
-        "deliver_project",
-        "Plan: a building from a brief through to files, in one call. Drafts the project as \
-         generate_project does and its drawing set as create_drawing_set does, as two items on \
-         one card; after the person's Apply the chosen outputs (PDF, IFC) are \
-         written in the background to the project's folder. Use it when the person wants \
-         drawings or files of a new building.",
-        deliver_project,
-    )
-    .at_version(6),
+    .at_version(4),
     propose("place_fixtures", "Plan: place fixtures and devices from the library (WC, Washbasin, Bathtub, Sink, Radiator, Supply Diffuser, Exhaust Grille, Ceiling Light, Socket Outlet, Light Switch, Distribution Board, Air Handling Unit) with their connectors. Replies with the new comp refs.", place_fixtures),
     propose("route_mep", "Plan: route a whole network from a source to target connectors. The router keeps clear of structure and other runs, cuts sleeves and slab holes, gives drains their fall, sizes every piece by flow and adds the fittings. Replies with the metrics of three variants. State the intent: never hand-place points. Air ducts: friction_pa_m sizes by equal friction and the metrics carry the critical path loss.", route_mep).at_version(3),
     propose("supply_fixtures", "Plan: cold water, hot water and waste from a riser group to every plumbing fixture of a level or room, as one item.", supply_fixtures),
@@ -1705,6 +1665,53 @@ static CATALOG: &[ToolSpec] = &[
     draft("family_draft", "Offer a family definition as a draft in the family editor. The text is checked first; an invalid text is refused with the report. Nothing reaches the project until the person loads the draft.", family_draft),
     propose("load_requirements", "Read information requirements from a workbook path or from rows and offer them to the person, who saves them as the project's requirements. Every refused cell is listed with sheet, row and column; nothing is saved while any is refused.", load_requirements),
 ];
+
+/// Commands of the offline generator for its own windows. Not part of `catalog()`: no chat,
+/// agent or gateway lists, finds or runs them.
+#[cfg(feature = "generator")]
+static MENU: &[ToolSpec] = &[
+    propose("design_plant", "Design a process plant from a brief by rules and draft it: boiler house, pumping station, water treatment or process line; or a standalone vertical storage tank with cone roof, nozzles, manway, caged ladder and ring foundation. Places units with nozzle connectors, valves, reducers and gauges on the nozzles, routed pipes with fittings and supports, platforms, ladders, stairs and flues; Apply writes it as one undo step, plant_id revises it in place. Gives N+1 pumps, hall, checks for clashes, clearances and valve reach, line list with totals, and the reason of every decision. A schematic starting point, not a checked design.", design_plant).at_version(2),
+    read("list_generators", "Available generators. Their results are schematic starting points with valid geometry, never a checked or code-compliant design.", no_args),
+    read("describe_generator", "Parameters of one generator.", describe_generator),
+    read("list_options", "Design options drafted by generate_options: id, name, status, whether the model moved past their base, metric names and the stated reason. Draft options have not reached the model; an accepted option has, and is listed with that status.", list_options),
+    propose("run_generator", "Plan: run a generator as up to three variants to choose from, each with its stated criterion. The result is a schematic starting point: do not claim it meets any code or is a finished design.", run_generator),
+    propose("generate_project", GENERATE_PROJECT_HELP, generate_project).at_version(3),
+    propose("revise_project", "Plan: change a project by a merge patch on its spec (e.g. {\"floors\": 12}). A drafted project is rebuilt in place; an applied one (its spec is stored in the model) gets a new item that changes, adds and deletes only what differs, keeping element ids. To add a room to one floor and keep the others, send changes.storey_rooms {\"<floor from 0>\": [rooms]}: only that floor is re-planned, the other floors keep their elements. Elements edited by hand are kept and listed as skipped.", revise_project).with_effect(Effect::Overwrites),
+    propose("generate_block", GENERATE_BLOCK_HELP, generate_block),
+    propose("plan_station", "Plan: an underground station from the station.* rules: the levels below ground it lacks, diaphragm wall, slab and column types, and one item with the box walls, slabs, escalator, stair, lift, entrance and ventilation shafts, stairs, columns and rooms. The reply has metrics, the reasons per rule, failed checks and the escalator axes. It draws nothing above ground: follow it with create_terrain for the street over the box and entrance pavilions over the entrance wells (walls and a roof with vault per pavilion via create_elements) when the brief asks for the surface.", plan_station).at_version(2),
+    read("list_rules", "Generation rules of a project: value, range, source layer, goal tier and weight, lock, cost now. No filter: the groups and the rules that limit, changed or locked.", list_rules),
+    read("get_rule", "One generation rule: range, default, goal cost and the decisions it drives.", get_rule),
+    propose("set_rule", "Plan: change generation rules, range-checked, all or none; the project is rebuilt around its locks. A brief that cannot build is refused with its conflict.", set_rule).with_effect(Effect::Overwrites),
+    propose("lock", "Plan: lock rules, storeys, rooms or zones of a project as built now; later changes keep them.", lock).with_effect(Effect::Overwrites),
+    propose("unlock", "Plan: release locks of a project.", unlock).with_effect(Effect::Overwrites),
+    read("explain", "Why a part, rule, score or element came out so: rule, value, source layer, effect.", explain),
+    read("conflicts", "Why a project or a change cannot build: the smallest conflicting set of rules, rows and locks, and in-range relaxations as set_rule patches.", conflicts),
+    read("compare_variants", "Up to four deliberately different variants: rules, penalty per tier, differences from the best and why each ranks lower. Changes nothing.", compare_variants).at_version(2),
+    propose("regenerate", "Plan: rebuild a project around its locks from a spec patch or a compare_variants variant; lists what a lock refused.", regenerate).with_effect(Effect::Overwrites).at_version(2),
+    propose("generate_options", "Draft up to eight design options of one generator, varying parameters by grid, Latin hypercube or random sampling. Each option is stored as a draft recipe on its own copy; nothing reaches the model until the person applies one. Refused with the reason when free disk or memory is low.", generate_options),
+    propose("discard_option", "Drop a draft design option: its recipe stays marked rejected and its copy is moved to an archive folder, never deleted. Refused for an option the person already accepted.", discard_option).with_effect(Effect::Overwrites),
+    propose(
+        "deliver_project",
+        "Plan: a building from a brief through to files, in one call. Drafts the project as \
+         generate_project does and its drawing set as create_drawing_set does, as two items on \
+         one card; after the person's Apply the chosen outputs (PDF, IFC) are \
+         written in the background to the project's folder. Use it when the person wants \
+         drawings or files of a new building.",
+        deliver_project,
+    )
+    .at_version(6),
+];
+
+/// The generator menu commands.
+#[cfg(feature = "generator")]
+pub fn menu() -> &'static [ToolSpec] {
+    MENU
+}
+
+#[cfg(feature = "generator")]
+pub fn find_menu(name: &str) -> Option<&'static ToolSpec> {
+    MENU.iter().find(|s| s.name == name)
+}
 
 pub fn catalog() -> &'static [ToolSpec] {
     CATALOG
@@ -1938,12 +1945,20 @@ mod tests {
     use std::collections::HashSet;
 
     fn spec(name: &str) -> &'static ToolSpec {
-        find(name).unwrap_or_else(|| panic!("no tool {name}"))
+        everything().find(|s| s.name == name).unwrap_or_else(|| panic!("no tool {name}"))
     }
 
-    /// A tool of this build: the generator's own tools exist only with feature `generator`.
+    /// The catalog and, with feature `generator`, the menu commands: both keep their contract.
+    fn everything() -> impl Iterator<Item = &'static ToolSpec> {
+        #[cfg(feature = "generator")]
+        let menu = menu();
+        #[cfg(not(feature = "generator"))]
+        let menu: &[ToolSpec] = &[];
+        catalog().iter().chain(menu)
+    }
+
     fn built(name: &str) -> bool {
-        crate::toolset::in_build(name)
+        cfg!(feature = "generator") || crate::toolset::in_build(name)
     }
 
     #[test]
@@ -2029,9 +2044,11 @@ mod tests {
             // the selection is replaced by one instance of the new family
             "make_family",
         ];
-        let marked: Vec<&str> =
-            catalog().iter().filter(|s| s.destructive()).map(|s| s.name).collect();
-        let destructive: Vec<&str> = destructive.into_iter().filter(|n| built(n)).collect();
+        let mut marked: Vec<&str> =
+            everything().filter(|s| s.destructive()).map(|s| s.name).collect();
+        let mut destructive: Vec<&str> = destructive.into_iter().filter(|n| built(n)).collect();
+        marked.sort_unstable();
+        destructive.sort_unstable();
         assert_eq!(marked, destructive);
         for name in destructive {
             let s = spec(name);
@@ -2223,7 +2240,7 @@ mod tests {
             assert_eq!(spec(n).access, Access::Draft, "{n}");
         }
         let n = reads.iter().chain(&writes).chain(&drafts).filter(|n| built(n)).count();
-        assert_eq!(catalog().len(), n);
+        assert_eq!(everything().count(), n);
     }
 
     #[test]
@@ -2606,10 +2623,15 @@ mod tests {
     }
 
     #[test]
-    fn without_the_generator_feature_no_generator_tool_is_in_the_catalog() {
+    fn no_generator_tool_is_in_the_catalog_with_the_feature_or_without() {
         for t in crate::toolset::GENERATOR_TOOLS {
-            assert_eq!(find(t).is_some(), cfg!(feature = "generator"), "{t}");
+            assert!(find(t).is_none(), "{t}");
+            assert!(crate::registry::find(t).is_none(), "{t}");
+            #[cfg(feature = "generator")]
+            assert!(find_menu(t).is_some(), "{t}");
         }
+        #[cfg(feature = "generator")]
+        assert_eq!(menu().len(), crate::toolset::GENERATOR_TOOLS.len());
     }
 
     #[test]
@@ -2617,9 +2639,7 @@ mod tests {
         let reads = catalog().iter().filter(|s| s.access == Access::Read).count();
         let names: HashSet<_> = catalog().iter().map(|s| s.name).collect();
         assert_eq!(names.len(), catalog().len(), "duplicate tool name");
-        // the generator's own 21 tools (8 reads) come with feature `generator`
-        let (r, w) = if cfg!(feature = "generator") { (59, 66) } else { (51, 53) };
-        assert_eq!((reads, catalog().len() - reads), (r, w));
+        assert_eq!((reads, catalog().len() - reads), (51, 53));
     }
 
     #[test]

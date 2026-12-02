@@ -20,9 +20,9 @@ use web_time::{Duration, Instant};
 
 const SYSTEM_RAW: &str = include_str!("../data/system.md");
 
-/// The system prompt as the setting `ai.generator_tools` has it.
+/// The system prompt: the assistant builds with editor tools only.
 fn system_base() -> String {
-    toolset::system_text(SYSTEM_RAW, toolset::generator_tools())
+    toolset::system_text(SYSTEM_RAW, false)
 }
 
 /// The system prompt with the person's interface locale it falls back to and names things in.

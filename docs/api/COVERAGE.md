@@ -157,9 +157,9 @@ edit the table, then run that test with `DDC_BLESS_COVERAGE=1`.
 | `data.export_3mf` | file |  | exports 3MF file |
 | `data.export_gltf` | file |  | exports glTF file |
 | `data.export_ifc` | api | `export_ifc` | exports IFC copy |
-| `data.export_ifc2x3` | gap |  | exports IFC2X3 file |
-| `data.export_ifc4` | gap |  | exports IFC4 file |
-| `data.export_ifc4x3` | gap |  | exports IFC4x3 file |
+| `data.export_ifc2x3` | api | `export_ifc` | exports IFC2X3 file |
+| `data.export_ifc4` | api | `export_ifc` | exports IFC4 file |
+| `data.export_ifc4x3` | api | `export_ifc` | exports IFC4x3 file |
 | `data.export_obj` | file |  | exports OBJ file with MTL |
 | `data.export_pdf` | file |  | prints sheets to PDF |
 | `data.export_step` | file |  | exports STEP file |
@@ -222,7 +222,7 @@ edit the table, then run that test with `DDC_BLESS_COVERAGE=1`.
 | `edit.select_all` | select |  | select all visible |
 | `edit.undo` | session |  | undo history |
 | `elem.panel_select_wall` | select |  | selects host wall of curtain panel |
-| `file.deliver` | gap |  | delivery package window; writes the files |
+| `file.deliver` | api | `create_drawing_set` | delivery package window; writes the files |
 | `file.ifc_replace_original` | file |  | toggle save-over-original target |
 | `file.import` | file |  | pick file, import as new project |
 | `file.import_again` | file |  | rebuild project from changed source |

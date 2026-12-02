@@ -14,12 +14,11 @@ const WRITES: [&str; 4] = ["set_rule", "lock", "unlock", "regenerate"];
 const MAX_TOKENS: u64 = 1500;
 
 fn spec(n: &str) -> &'static catalog::ToolSpec {
-    catalog::find(n).unwrap_or_else(|| panic!("{n} is not in the catalog"))
+    catalog::find_menu(n).unwrap_or_else(|| panic!("{n} is not a menu command"))
 }
 
 #[test]
 fn the_gen_group_is_complete_and_within_its_token_budget() {
-    let _on = toolset::generator_tools_scope(true);
     let g = toolset::groups().iter().find(|g| g.name == "gen").expect("a gen group");
     let mut want: Vec<&str> = READS.iter().chain(WRITES.iter()).copied().collect();
     let mut have: Vec<&str> = g.tools.iter().map(String::as_str).collect();
@@ -30,10 +29,8 @@ fn the_gen_group_is_complete_and_within_its_token_budget() {
     let t = toolset::tokens_est(&wire);
     eprintln!("gen group: {} tools ~{t} tokens", wire.len());
     assert!(t <= MAX_TOKENS, "gen group {t} tokens > {MAX_TOKENS}");
-    assert!(toolset::intent_groups("Lock the grid rule and explain the core").contains("gen"));
-    // Russian: "lock the storey and explain"
-    let ru = "\u{437}\u{430}\u{43a}\u{440}\u{435}\u{43f}\u{438} \u{44d}\u{442}\u{430}\u{436} \u{438} \u{43e}\u{431}\u{44a}\u{44f}\u{441}\u{43d}\u{438}";
-    assert!(toolset::intent_groups(ru).contains("gen"));
+    // the chat never loads the group
+    assert!(!toolset::intent_groups("Lock the grid rule and explain the core").contains("gen"));
 }
 
 #[test]
