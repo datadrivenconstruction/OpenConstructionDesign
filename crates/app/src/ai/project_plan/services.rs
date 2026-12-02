@@ -120,15 +120,26 @@ pub fn compile(cx: &mut CompileCx<'_>, op: &ServicesOp, out: &mut Vec<ModelStep>
         for (i, (f, t)) in new.iter().zip(types).enumerate() {
             let rel = slots::fixture_base(block) + (had[k] + i) as u32;
             asked.insert(rel);
+            // a hosted family stands on its wall: along it, off its axis, turned from it
+            let on = f.wall.and_then(|w| Some((s.layout.walls.get(w)?, *walls.get(k)?.get(w)?)));
+            let (at, rotation, host) = match on {
+                Some((w, id)) => {
+                    let along = w.along(f.at);
+                    let (o, (tx, ty)) = (w.at(along), w.tangent(along));
+                    let (px, py) = (f.at.0 - o.0, f.at.1 - o.1);
+                    ((along, py * tx - px * ty, f.z), f.rotation - ty.atan2(tx), Some(type_ref("wall", id)))
+                }
+                None => ((f.at.0, f.at.1, f.z), f.rotation, None),
+            };
             g.push(Want {
                 rel,
                 table: "comp",
                 elem: NewElem::Comp {
                     level: levels[k],
                     ctype: type_ref("comp_type", t),
-                    at: (f.at.0, f.at.1, f.z),
-                    rotation: f.rotation,
-                    host: None,
+                    at,
+                    rotation,
+                    host,
                     scale: f.scale,
                     min_clear: f.min_clear,
                 },

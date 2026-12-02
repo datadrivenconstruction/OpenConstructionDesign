@@ -91,7 +91,7 @@ pub fn repair(schema: &Schema, args: &J, err: &str) -> Option<Repair> {
             .unwrap_or_default();
         let pick = closest_name(given, values).or_else(|| values.first().copied())?;
         return Some(Repair {
-            hint: format!("set {field} to one of: {list} (nearest: {pick})"),
+            hint: format!("set {field} to one of: {list} (got: {}, nearest: {pick})", given.chars().take(60).collect::<String>()),
             args: set(&segs, J::from(pick)),
         });
     }

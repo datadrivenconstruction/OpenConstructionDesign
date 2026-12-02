@@ -39,6 +39,7 @@ const ELSEWHERE: &[(&str, &str)] = &[
     ("create_drawing_set", "e2e_ai_drawing_set"),
     ("deliver_project", "e2e_ai_deliver"),
     ("design_plant", "e2e_ai_plant"),
+    ("add_services", "e2e_add_services"),
     ("plan_station", "e2e_ai_station"),
     ("replan_items", "e2e_ai_readset: needs items of an earlier chat turn"),
     ("underlay_trace", "e2e_ai_attach: needs an attached drawing of the chat"),

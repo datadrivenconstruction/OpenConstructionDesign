@@ -130,6 +130,7 @@ const APPLY_ELSEWHERE: &[(&str, &str)] = &[
     ("create_room", "e2e_ai_room: a_rectangular_room_is_one_undo_step"),
     ("place_footings", "e2e_ai_levels: place_footings"),
     ("create_terrain", "e2e_ai_levels: create_terrain"),
+    ("add_services", "e2e_add_services: sprinklers_and_furniture_go_into_a_hand_drawn_building"),
 ];
 /// Edit commands that do not write the model in an undo step: they save a card, an option copy
 /// or a requirement set the person confirms on its own.

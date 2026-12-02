@@ -576,7 +576,13 @@ connector Drain pipe cold_water at(0, 0, 0) dir(0, 0, -1) size(PipeD)
             vec![Script::Text("done".into())],
         ];
         let mut ed = editor();
-        let r = run(&mut ed, &req(ScriptedProvider::new(script), apply));
+        let p = ScriptedProvider::new(script);
+        let r = run(&mut ed, &req(p.clone(), apply));
+        for x in p.requests().iter().flat_map(|q| &q.messages).flat_map(|m| &m.parts) {
+            if let ddc_ai::Part::ToolResult { content, .. } = x {
+                println!("{content}");
+            }
+        }
         (ed, r)
     }
 
