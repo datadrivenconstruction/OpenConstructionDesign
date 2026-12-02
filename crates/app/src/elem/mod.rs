@@ -11,7 +11,7 @@ use crate::scene_ids::{
     EXT_ANALYTICAL, EXT_CORE_BASE, EXT_MASS, EXT_REBAR, EXT_SOLID, EXT_STRUCT_BASE, EXT_TOPO,
 };
 use crate::{grips, schedule};
-use ddc_model::{Error, Model, Target};
+use ddc_model::{Error, InPlace, Model, ParamRow, Target, TypeScope};
 use std::sync::Arc;
 
 pub(crate) mod stairs;
@@ -28,6 +28,8 @@ mod delete_tests;
 mod delete_probe_tests;
 #[cfg(test)]
 pub(crate) mod matrix;
+#[cfg(test)]
+mod matrix_elem;
 #[cfg(test)]
 mod lifecycle;
 pub mod sheets;
@@ -47,6 +49,8 @@ pub mod topo_fam;
 pub mod panel_rule;
 
 pub mod caps;
+
+pub mod api;
 
 pub mod multi;
 
@@ -100,6 +104,12 @@ pub struct Family {
     pub sheet: Cap<&'static str>,
     /// Snap kinds the family offers and whether its hits can be pinned.
     pub snap: crate::snap::SnapProfile,
+    /// Every parameter as one list: type, the kind's own values, family and project values.
+    pub params: Cap<fn(&Model, &str, i64) -> Result<Vec<ParamRow>, Error>>,
+    pub set_param: Cap<fn(&mut Model, &str, i64, &str, &str, &TypeScope) -> Result<(), Error>>,
+    pub set_type: Cap<fn(&mut Model, &str, i64, i64) -> Result<(), Error>>,
+    /// Opens the element's family by parts in place.
+    pub edit_parts: Cap<fn(&mut Model, &str, i64) -> Result<InPlace, Error>>,
 }
 
 /// A gap on a legacy row, never a design decision: the matrix treats it as a failing probe, so it
@@ -197,6 +207,10 @@ const LEGACY: Family = Family {
     schedule: Cap::No(NOT_YET),
     sheet: Cap::No(NOT_YET),
     snap: crate::snap::SnapProfile::ALL,
+    params: Cap::Yes(api::describe),
+    set_param: Cap::Yes(api::set),
+    set_type: Cap::No(NOT_YET),
+    edit_parts: Cap::No(NOT_YET),
 };
 
 const fn ext(i: u16) -> Option<Cat> {
@@ -221,6 +235,7 @@ pub const FAMILIES: &[Family] = &[
         xf: XF_ALL,
         panel_extra: Some(roof::panel),
         schedule: Cap::Yes(schedule::Cat::Roofs),
+        set_type: Cap::Yes(api::set_type),
         ..LEGACY
     },
     Family {
@@ -234,6 +249,7 @@ pub const FAMILIES: &[Family] = &[
         target: target(Target::Stair),
         xf: XF_ALL,
         schedule: Cap::Yes(schedule::Cat::Stairs),
+        set_type: Cap::Yes(api::set_type),
         ..LEGACY
     },
     Family {
@@ -249,6 +265,7 @@ pub const FAMILIES: &[Family] = &[
         target: target(Target::Railing),
         xf: XF_ALL,
         schedule: Cap::Yes(schedule::Cat::Railings),
+        set_type: Cap::Yes(api::set_type),
         ..LEGACY
     },
     Family {
@@ -316,6 +333,7 @@ pub const FAMILIES: &[Family] = &[
         target: target(Target::Column),
         xf: XF_ALL,
         schedule: Cap::Yes(schedule::Cat::Columns),
+        set_type: Cap::Yes(api::set_type),
         ..LEGACY
     },
     Family {
@@ -327,6 +345,7 @@ pub const FAMILIES: &[Family] = &[
         target: target(Target::Beam),
         xf: XF_ALL,
         schedule: Cap::Yes(schedule::Cat::Beams),
+        set_type: Cap::Yes(api::set_type),
         ..LEGACY
     },
     Family {
@@ -338,6 +357,7 @@ pub const FAMILIES: &[Family] = &[
         target: target(Target::Ceiling),
         xf: XF_ALL,
         schedule: Cap::Yes(schedule::Cat::Ceilings),
+        set_type: Cap::Yes(api::set_type),
         ..LEGACY
     },
     Family {
@@ -359,6 +379,8 @@ pub const FAMILIES: &[Family] = &[
         schedule: Cap::Yes(schedule::Cat::Windows),
         sheet: Cap::Yes("Openings"),
         snap: crate::snap::SnapProfile::ALL,
+        set_type: Cap::Yes(api::set_type),
+        edit_parts: Cap::Yes(api::edit_parts),
         ..LEGACY
     },
     Family {
@@ -370,6 +392,7 @@ pub const FAMILIES: &[Family] = &[
         schedule: Cap::Yes(schedule::Cat::Slabs),
         sheet: Cap::Yes("Slabs"),
         snap: crate::snap::SnapProfile::ALL,
+        set_type: Cap::Yes(api::set_type),
         ..LEGACY
     },
     Family {
@@ -381,6 +404,7 @@ pub const FAMILIES: &[Family] = &[
         schedule: Cap::Yes(schedule::Cat::Walls),
         sheet: Cap::Yes("Walls"),
         snap: crate::snap::SnapProfile::ALL,
+        set_type: Cap::Yes(api::set_type),
         ..LEGACY
     },
     Family {
@@ -392,6 +416,7 @@ pub const FAMILIES: &[Family] = &[
         schedule: Cap::Yes(schedule::Cat::Curtains),
         sheet: Cap::Yes("Curtain walls"),
         snap: crate::snap::SnapProfile::ALL,
+        set_type: Cap::Yes(api::set_type),
         ..LEGACY
     },
     Family {
@@ -415,6 +440,8 @@ pub const FAMILIES: &[Family] = &[
         xf: XF_ALL,
         schedule: Cap::Yes(schedule::Cat::Components),
         panel_extra: Some(joints_ui::panel),
+        set_type: Cap::Yes(api::set_type),
+        edit_parts: Cap::Yes(api::edit_parts),
         ..LEGACY
     },
     Family {
@@ -463,6 +490,7 @@ pub const FAMILIES: &[Family] = &[
         target: target(Target::Brace),
         xf: XF_ALL,
         schedule: Cap::Yes(schedule::Cat::Braces),
+        set_type: Cap::Yes(api::set_type),
         ..LEGACY
     },
     Family {

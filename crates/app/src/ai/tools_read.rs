@@ -56,6 +56,7 @@ pub const HANDLERS: &[(&str, Handler)] = &[
     (catalog::RENDER_3D, render_3d),
     (catalog::RENDER_SHEET, render_sheet),
     ("get_element", get_element),
+    (ddc_ai::catalog::ELEM_DESCRIBE, super::elem_tools::elem_describe),
     ("quantities", quantities),
     ("schedule", schedule),
     ("export_schedule", export_schedule),

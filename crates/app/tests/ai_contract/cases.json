@@ -1025,6 +1025,37 @@
   "writes": true
  },
  {
+  "id": "elem_set",
+  "base": "walls",
+  "calls": [
+   {
+    "tool": "elem_set",
+    "args": {
+     "title": "Taller",
+     "ref": "wall:{wall1}",
+     "name": "height",
+     "value": "3.5"
+    }
+   }
+  ],
+  "writes": true
+ },
+ {
+  "id": "elem_set_type",
+  "base": "walls",
+  "calls": [
+   {
+    "tool": "elem_set_type",
+    "args": {
+     "title": "Own type",
+     "ref": "wall:{wall1}",
+     "new_type_name": "Wall own"
+    }
+   }
+  ],
+  "writes": true
+ },
+ {
   "id": "measure_save",
   "base": "walls",
   "calls": [
