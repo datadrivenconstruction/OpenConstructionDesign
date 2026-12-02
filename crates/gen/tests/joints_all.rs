@@ -5,7 +5,7 @@
 
 use ddc_gen::{registry, GenOut};
 use ddc_model::Model;
-use rusqlite::types::Value;
+use ddc_model::source::SqlValue as Value;
 use serde_json::json;
 use std::time::Instant;
 

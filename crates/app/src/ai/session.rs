@@ -471,7 +471,6 @@ fn handler(name: &str) -> Option<Handler> {
         .chain(super::project_tools::HANDLERS.iter())
         .chain(super::gen_tools::HANDLERS.iter())
         .chain(super::norm_tools::HANDLERS.iter())
-        .chain(super::doc_tools::HANDLERS.iter())
         .chain(super::fam_tools::HANDLERS.iter())
         .chain(super::plant_tools::HANDLERS.iter())
         .chain(super::services_tools::HANDLERS.iter())
