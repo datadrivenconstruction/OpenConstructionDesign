@@ -1411,9 +1411,11 @@ fn components(
     let label = |v: &str| format!("IFCLABEL({})", text(v));
     let ftext = |v: &str| format!("IFCTEXT({})", text(v));
     let num = |v: f64| format!("{v:?}");
+    // components are exported at the detail the 3D view shows
+    let lod = model.view_lod(ddc_model::ViewKey::ThreeD).unwrap_or(ddc_model::Lod::Medium);
     for w in rows {
         let (fam, res, mut built) = model
-            .component_built(w.id, ddc_model::Lod::Medium)
+            .component_built(w.id, lod)
             .map_err(|e| e.to_string())?;
         let key = (w.ctype, w.vals.clone());
         let plant = fam.solids.iter().any(|s| matches!(s.shape, ddc_geom::component::Shape::Plant { .. }));

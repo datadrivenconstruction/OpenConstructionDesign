@@ -341,6 +341,7 @@ fn pane_strings_exist_in_both_languages() {
         "orient_cube.menu.style",
         "orient_cube.menu.layout",
         "orient_cube.menu.off",
+        "orient_cube.menu.detail",
         "orient_cube.detail.template",
         "orient_cube.detail.plan",
         "orient_cube.empty.title",

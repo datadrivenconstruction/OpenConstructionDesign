@@ -26,6 +26,7 @@
  "orient_cube.menu.style": "Стиль отображения",
  "orient_cube.menu.layout": "Раскладка",
  "orient_cube.menu.off": "Вернуться к одному виду",
+ "orient_cube.menu.detail": "Уровень детализации",
  "orient_cube.detail.template": "Как в шаблоне вида",
  "orient_cube.detail.plan": "Задаётся шаблоном вида плана",
  "orient_cube.empty.title": "Для этой панели нет фасада",

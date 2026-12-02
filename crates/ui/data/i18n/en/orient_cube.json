@@ -26,6 +26,7 @@
  "orient_cube.menu.style": "Display style",
  "orient_cube.menu.layout": "Layout",
  "orient_cube.menu.off": "Back to one view",
+ "orient_cube.menu.detail": "Level of detail",
  "orient_cube.detail.template": "As the view template",
  "orient_cube.detail.plan": "Set by the plan's view template",
  "orient_cube.empty.title": "No elevation for this pane",

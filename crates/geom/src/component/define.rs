@@ -81,6 +81,8 @@ pub struct FormDef {
     pub material: Option<String>,
     /// Repeat clauses as in the text: `grid(2, 4, 100mm, 80mm)`, `array(..)`, `polar(..)`.
     pub pattern: Option<String>,
+    /// Levels of detail the part shows at (`coarse`, `medium`, `fine`); empty: all of them.
+    pub detail: Vec<String>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -437,6 +439,9 @@ impl FormDef {
         if let Some(p) = &self.pattern {
             s.push(' ');
             s.push_str(p.trim());
+        }
+        if !self.detail.is_empty() {
+            s.push_str(&format!(" show({})", self.detail.join(", ")));
         }
         s
     }
