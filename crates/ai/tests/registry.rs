@@ -84,7 +84,11 @@ fn a_changed_contract_needs_a_higher_version() {
 
 #[test]
 fn the_schema_matches_its_snapshot() {
-    let export = registry::export();
+    // the contract is the editor's: the generator's own tools (feature `generator`) are not in it
+    let mut export = registry::export();
+    if let Some(cmds) = export["commands"].as_array_mut() {
+        cmds.retain(|c| !c["id"].as_str().is_some_and(|id| ddc_ai::toolset::GENERATOR_TOOLS.contains(&id)));
+    }
     let now = serde_json::to_string_pretty(&export).unwrap() + "\n";
     let path = manifest().join(SNAPSHOT);
     if let Ok(text) = std::fs::read_to_string(&path) {
