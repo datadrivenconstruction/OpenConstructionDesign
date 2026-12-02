@@ -117,6 +117,43 @@ pub fn check(text: &str) -> Result<J, Refusal> {
     Ok(report_at(text, &validate(text, &Limits::default())))
 }
 
+/// Precise mode: every dimension value needs a `source`; the missing ones become error
+/// findings of `report` (true when any is missing).
+fn precise_refuses(text: &str, report: &mut J) -> bool {
+    let Ok(f) = ddcf::check(text) else {
+        return false;
+    };
+    let missing = f.unsourced_dimensions();
+    if missing.is_empty() {
+        return false;
+    }
+    let line_of = |p: &str| {
+        text.lines()
+            .position(|l| {
+                let mut w = l.split_whitespace();
+                w.next() == Some("param") && w.next() == Some(p)
+            })
+            .map_or(vec![], |i| vec![i + 1])
+    };
+    let found: Vec<J> = missing
+        .iter()
+        .map(|p| {
+            json!({
+                "code": "missing_source",
+                "severity": "error",
+                "lines": line_of(p),
+                "msg": format!("precise mode: dimension '{p}' has no source"),
+                "hint": format!("add: source {p} url=\"<link>\" page=<n> quote=\"<text>\" conf=<0..1>"),
+            })
+        })
+        .collect();
+    report["ok"] = json!(false);
+    if let Some(a) = report["findings"].as_array_mut() {
+        a.extend(found);
+    }
+    true
+}
+
 /// An accepted draft.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Drafted {
@@ -163,8 +200,11 @@ pub fn draft(args: &J, project: &dyn Fn(&str) -> Option<String>) -> Result<Draft
         seen.push(fam);
     }
     let rep = validate(&text, &Limits::default());
-    let report = report_at(&text, &rep);
+    let mut report = report_at(&text, &rep);
     if !rep.ok {
+        return Err(Refusal::DraftInvalid(report));
+    }
+    if args["precise"].as_bool() == Some(true) && precise_refuses(&text, &mut report) {
         return Err(Refusal::DraftInvalid(report));
     }
     let own = ddcf::check(&text).map(|f| f.name).unwrap_or_default();
@@ -204,6 +244,25 @@ mod tests {
         let d = draft(&json!({ "text": DESK }), &none).unwrap();
         assert_eq!((d.name.as_str(), d.report["ok"].clone()), ("Desk", json!(true)));
         assert_eq!(d.text, DESK);
+    }
+
+    #[test]
+    fn precise_mode_refuses_unsourced_dimensions() {
+        assert!(draft(&json!({ "text": DESK, "precise": false }), &none).is_ok());
+        let Err(Refusal::DraftInvalid(r)) = draft(&json!({ "text": DESK, "precise": true }), &none)
+        else {
+            panic!("precise draft without sources must be refused");
+        };
+        assert_eq!(r["ok"], false);
+        let codes: Vec<&str> = r["findings"].as_array().unwrap().iter()
+            .filter(|f| f["code"] == "missing_source").filter_map(|f| f["msg"].as_str()).collect();
+        assert_eq!(codes.len(), 3, "{r}");
+        assert!(codes[0].contains("Width"));
+        let src = |p: &str| format!("source {p} url=\"https://ex.com/desk.pdf\" page=2 quote=\"{p}\" conf=0.9
+");
+        let cited = format!("{DESK}{}{}{}", src("Width"), src("Depth"), src("Height"));
+        let d = draft(&json!({ "text": cited, "precise": true }), &none).unwrap();
+        assert_eq!(ddcf::check(&d.text).unwrap().sources.len(), 3);
     }
 
     #[test]

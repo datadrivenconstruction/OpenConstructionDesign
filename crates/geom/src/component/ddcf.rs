@@ -291,7 +291,7 @@ pub(super) fn rank(head: &str) -> u8 {
         "host" => 6,
         "ifc" => 7,
         "param" => 10,
-        "limit" => 11,
+        "limit" | "source" => 11,
         "ref" => 12,
         "refline" | "dim" | "eq" | "align" | "angle" => 13,
         "type" => 14,

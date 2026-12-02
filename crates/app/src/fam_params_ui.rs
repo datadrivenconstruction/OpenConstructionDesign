@@ -22,6 +22,8 @@ use crate::ui_kit;
 struct View {
     fid: i64,
     ctype: i64,
+    /// Name of the instance's type: a type's own `source` wins over the family's.
+    type_name: Option<String>,
     family: Family,
     type_vals: Vec<(String, Value)>,
     inst_vals: Vec<(String, Value)>,
@@ -40,6 +42,12 @@ fn read(m: &Model, id: i64) -> Option<View> {
     Some(View {
         fid,
         ctype: s.ctype,
+        type_name: m
+            .comp_types(fid)
+            .ok()?
+            .into_iter()
+            .find(|t| t.0 == s.ctype)
+            .map(|t| t.1),
         family: m.family(fid).ok()?,
         type_vals: m.comp_type_values(s.ctype).ok()?,
         inst_vals: s.values,
@@ -190,6 +198,9 @@ fn params(ui: &mut egui::Ui, ed: &mut Editor, v: &View, id: i64, rk: (u64, u64),
             // Enter or leaving an untouched field writes nothing
             if let Some(t) = ui_kit::kv_edit(ui, &p.name, &mut b, "", tip).filter(|t| t.trim() != was.trim()) {
                 todo = Some((p.name.clone(), t));
+            }
+            if let Some(s) = f.source_of(&p.name, v.type_name.as_deref()) {
+                crate::value_src_ui::cite_marker(ui, s, ru);
             }
             ui.data_mut(|d| d.insert_temp(bid, b));
         }

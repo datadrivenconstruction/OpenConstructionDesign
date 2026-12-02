@@ -12,6 +12,7 @@
   "api.cmd.create_level": "Create a level at an elevation in metres",
   "api.cmd.edit_level": "Rename a level or change its elevation",
   "api.cmd.delete_level": "Delete a level",
+  "api.cmd.set_value_source": "Record where a value comes from",
   "api.cmd.place_rooms": "Place a room in every closed region of a level",
   "api.cmd.author_scene": "Build a described scene of levels, rooms, openings, floors, roofs and structure in one step",
   "api.cmd.create_room": "Create a room with its walls, floor, doors and windows in one step",
