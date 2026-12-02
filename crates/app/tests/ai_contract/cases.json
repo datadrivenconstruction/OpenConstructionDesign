@@ -865,7 +865,7 @@
   "writes": true,
   "refused": [
    "",
-   "unknown_target"
+   "no_effect"
   ]
  },
  {
