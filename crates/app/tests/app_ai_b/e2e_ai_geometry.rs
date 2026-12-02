@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! The chat defines a family and creates geometry without MCP: a rural toilet with its
+//! The chat defines a family and creates geometry without MCP: a parametric box with its
 //! parameters, three placed instances and a flex check; everything waits in the draft.
 
 use crate::{e2e_ai_common, e2e_common};
@@ -12,22 +12,18 @@ use e2e_ai_common::*;
 use e2e_common::count;
 use serde_json::{json, Value as J};
 
-fn toilet() -> J {
+fn param_box() -> J {
     json!({
-        "name": "RuralToilet", "category": "generic", "host": "none",
+        "name": "ParamBox", "category": "generic", "host": "none",
         "params": [
             {"name": "Length", "type": "length", "scope": "type", "unit": "mm",
              "default": 1200, "min": 900, "max": 3000},
             {"name": "Depth", "type": "length", "scope": "type", "unit": "mm", "default": 1200},
             {"name": "Height", "type": "length", "scope": "type", "unit": "mm", "default": 2200},
-            {"name": "Overhang", "type": "length", "scope": "type", "unit": "mm",
+            {"name": "Lip", "type": "length", "scope": "type", "unit": "mm",
              "default": 150, "min": 0, "max": 400},
             {"name": "Wall", "type": "length", "scope": "type", "unit": "mm",
-             "default": 100, "min": 50, "max": 200},
-            {"name": "HoleD", "type": "length", "scope": "type", "unit": "mm",
-             "default": 300, "min": 150, "max": 400},
-            {"name": "DoorW", "type": "length", "scope": "type", "unit": "mm",
-             "default": 700, "min": 500, "max": 900}
+             "default": 100, "min": 50, "max": 200}
         ],
         "forms": [
             {"name": "Shell", "extrude": {"rect": ["0", "0", "Length", "Depth"]},
@@ -35,34 +31,31 @@ fn toilet() -> J {
             {"name": "Cavity", "void": true,
              "extrude": {"rect": ["Wall", "Wall", "Length - Wall", "Depth - Wall"]},
              "z": ["Wall", "Height"]},
-            {"name": "SeatHole", "void": true,
-             "extrude": {"circle": ["Length / 2", "Depth / 2", "HoleD / 2"]}, "z": ["0", "Wall"]},
-            {"name": "Roof",
-             "extrude": {"rect": ["-Overhang", "-Overhang", "Length + Overhang", "Depth + Overhang"]},
-             "z": ["Height", "Height + 100mm"]},
-            {"name": "DoorLeaf",
-             "extrude": {"rect": ["Length / 2 - DoorW / 2", "-20mm", "Length / 2 + DoorW / 2", "0"]},
-             "z": ["100mm", "2000mm"]}
+            {"name": "Port", "void": true,
+             "extrude": {"circle": ["Length / 2", "Depth / 2", "Wall"]}, "z": ["0", "Wall"]},
+            {"name": "Lid",
+             "extrude": {"rect": ["-Lip", "-Lip", "Length + Lip", "Depth + Lip"]},
+             "z": ["Height", "Height + 100mm"]}
         ],
-        "tests": [{"Length": 900}, {"Length": 3000, "Overhang": 400}, {"HoleD": 150, "Wall": 200}]
+        "tests": [{"Length": 900}, {"Length": 3000, "Lip": 400}, {"Wall": 200}]
     })
 }
 
 fn define(def: J) -> Script {
-    tool("define_family", json!({"title": "Rural toilet", "family": def}))
+    tool("define_family", json!({"title": "Parametric box", "family": def}))
 }
 
 fn placed() -> Vec<Script> {
     vec![
-        define(toilet()),
+        define(param_box()),
         tool(
             "create_type",
             json!({"title": "Type", "cat": "comp", "name": "Std",
-                   "fields": {"family": "RuralToilet"}}),
+                   "fields": {"family": "ParamBox"}}),
         ),
         tool(
             "create_elements",
-            json!({"title": "Three toilets", "cat": "comp", "items": [
+            json!({"title": "Three boxes", "cat": "comp", "items": [
                 {"type": "comp_type:n1", "at": [0, 0, 0]},
                 {"type": "comp_type:n1", "at": [4, 0, 0]},
                 {"type": "comp_type:n1", "at": [8, 0, 0], "rotation": std::f64::consts::FRAC_PI_2}
@@ -81,13 +74,13 @@ fn draft_ids(ed: &Editor) -> Vec<(i64, bool)> {
 }
 
 #[test]
-fn a_rural_toilet_is_defined_placed_and_applied_without_mcp() {
+fn a_parametric_family_is_defined_placed_and_applied_without_mcp() {
     let mut ed = Editor::new_in_memory().unwrap();
     let before = live_hash(&ed.model);
     let (mut s, provider) = run(&mut ed, placed());
     let results = tool_results(&provider);
     assert!(results.iter().all(|r| !r.1), "{results:?}");
-    assert_eq!(parsed(&results[0].0)["created"], json!(["family:RuralToilet"]));
+    assert_eq!(parsed(&results[0].0)["created"], json!(["family:ParamBox"]));
     assert_eq!(live_hash(&ed.model), before, "0 writes to the live model before Apply");
     assert_eq!(count(&ed.model, "comp"), 0);
     assert_eq!(plan_of(&s).items.len(), 3);
@@ -101,7 +94,7 @@ fn a_rural_toilet_is_defined_placed_and_applied_without_mcp() {
     // the person's one button: a working family, one undo step
     let ops = count(&ed.model, "op");
     let drafted = live_hash(&ed.model);
-    promote_family(&mut ed, "RuralToilet").unwrap();
+    promote_family(&mut ed, "ParamBox").unwrap();
     assert!(!draft_ids(&ed)[0].1);
     assert_eq!(count(&ed.model, "op"), ops + 1);
     ed.undo();
@@ -112,7 +105,7 @@ fn a_rural_toilet_is_defined_placed_and_applied_without_mcp() {
 #[test]
 fn the_flex_check_runs_before_the_item_exists() {
     let mut ed = Editor::new_in_memory().unwrap();
-    let mut def = toilet();
+    let mut def = param_box();
     def["tests"] = json!([{"Length": 5000}]);
     let (s, provider) = run(&mut ed, vec![define(def)]);
     let results = tool_results(&provider);
@@ -125,7 +118,7 @@ fn the_flex_check_runs_before_the_item_exists() {
 #[test]
 fn a_broken_formula_is_refused_with_its_path() {
     let mut ed = Editor::new_in_memory().unwrap();
-    let mut def = toilet();
+    let mut def = param_box();
     def["forms"][1]["z"] = json!(["Wall", "Nothing + 1mm"]);
     let (s, provider) = run(&mut ed, vec![define(def)]);
     let results = tool_results(&provider);
@@ -137,9 +130,9 @@ fn a_broken_formula_is_refused_with_its_path() {
 #[test]
 fn units_are_required() {
     let mut ed = Editor::new_in_memory().unwrap();
-    let mut no_unit = toilet();
+    let mut no_unit = param_box();
     no_unit["params"][0].as_object_mut().unwrap().remove("unit");
-    let mut bare = toilet();
+    let mut bare = param_box();
     bare["forms"][0]["z"] = json!(["0", 2200]);
     let (s, provider) = run(&mut ed, vec![define(no_unit), define(bare)]);
     let results = tool_results(&provider);
@@ -223,7 +216,7 @@ fn changing_a_parameter_regenerates_all_three_placed_instances_in_one_undo() {
     let (mut s, provider) = run(&mut ed, placed());
     assert!(tool_results(&provider).iter().all(|r| !r.1));
     apply_and_check(&mut s, &mut ed);
-    let family = ed.model.family_id("RuralToilet").unwrap().unwrap();
+    let family = ed.model.family_id("ParamBox").unwrap().unwrap();
     let ctype = ed.model.comp_type_id(family, "Std").unwrap().unwrap();
     let before = extents(&ed);
     assert_eq!(before.len(), 3);
