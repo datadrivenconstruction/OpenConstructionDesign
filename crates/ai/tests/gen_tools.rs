@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! The generation-rules tools: a compact group on the wire, reads that change nothing, writes
 //! that are plan edits, and argument checks before any handler runs.
+#![cfg(feature = "generator")]
 
 use ddc_ai::catalog::{self, Access};
 use ddc_ai::toolset;

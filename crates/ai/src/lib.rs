@@ -4,6 +4,8 @@
 //! No UI, no model access: tool execution lives behind `convo::ToolHost`.
 
 pub mod catalog;
+#[cfg(feature = "generator")]
+mod catalog_gen;
 pub mod convo;
 pub mod egress;
 pub mod fake;

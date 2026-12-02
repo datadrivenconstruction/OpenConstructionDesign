@@ -724,7 +724,7 @@ impl Conversation {
     pub fn set_lang(&mut self, tag: &str) {
         self.lang = crate::refusal::lang(tag);
         if let Some(m) = self.messages.first_mut().filter(|m| m.role == Role::System) {
-            *m = Message::text(Role::System, system_prompt(ddc_gen::project::names::locale(tag)));
+            *m = Message::text(Role::System, system_prompt(ddc_geom::locale::locale(tag)));
         }
     }
 

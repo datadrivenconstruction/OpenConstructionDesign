@@ -214,6 +214,7 @@ mod tests {
         assert_eq!(hints("create_elements"), (false, false));
         assert_eq!(hints(OPS_PROPOSE), (false, false));
         assert_eq!(hints("delete_elements"), (false, true));
+        #[cfg(feature = "generator")]
         assert_eq!(hints("discard_option"), (false, true));
         assert_eq!(hints(CHANGESET_COMMIT), (false, true));
         assert_eq!(hints(DRAFT_STATUS), (true, false));

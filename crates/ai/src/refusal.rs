@@ -242,7 +242,7 @@ fn has(l: &str) -> Option<&'static str> {
 /// A language tag (`de`, `de-AT`, `pt_BR`, `RU`) as a UI locale with refusal texts: the
 /// locale itself, else its base language; unknown or empty: `en`.
 pub fn lang(tag: &str) -> &'static str {
-    let loc = ddc_gen::project::names::locale(tag);
+    let loc = ddc_geom::locale::locale(tag);
     has(loc).or_else(|| has(loc.split('-').next().unwrap_or_default())).unwrap_or("en")
 }
 
