@@ -3,8 +3,8 @@
 use ddc_geom::mep::PipeMaterial;
 
 use super::*;
+use crate::checks::NormLocale;
 use crate::mep::MepIssue;
-use crate::NormLocale;
 
 /// A model with one run of `kind`.
 fn one(kind: SystemKind, mat: PipeMaterial, dn: u32, pts: Vec<(f64, f64, f64)>) -> (Model, i64, i64) {
