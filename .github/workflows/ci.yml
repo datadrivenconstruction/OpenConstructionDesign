@@ -17,6 +17,10 @@ on:
       tier:
         description: "gate (default) or full"
         default: gate
+      gen:
+        description: "also run the generator job"
+        type: boolean
+        default: false
       dry_run:
         description: "print the preview tag that would be created; create nothing"
         type: boolean
@@ -120,8 +124,8 @@ jobs:
   generator:
     name: generator ${{ matrix.unit.crate }}${{ matrix.unit.shard && format(' {0}', matrix.unit.shard) || '' }} (non-blocking)
     needs: plan
-    # nightly, a full manual run, or a pull request with the label `gen`
-    if: needs.plan.outputs.full == 'true' || contains(github.event.pull_request.labels.*.name, 'gen')
+    # only a manual run with gen=true or a pull request with the label `gen`
+    if: inputs.gen == true || contains(github.event.pull_request.labels.*.name, 'gen')
     continue-on-error: true
     runs-on: windows-latest
     timeout-minutes: 120
