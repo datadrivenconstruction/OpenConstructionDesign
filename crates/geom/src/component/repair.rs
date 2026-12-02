@@ -591,6 +591,8 @@ fn fix_solid(s: &Stmt, x: &Fault, r: &Resolved) -> Option<(String, String)> {
         a[2] = format!("-({})", a[2]);
         c.set(k, &a);
         "made the radius positive".into()
+    } else if m.contains("expected length, got number") {
+        in_mm(&mut c)?
     } else if m.contains("vertex count") {
         even(&mut c, &outlines, r)?
     } else if m.contains("crosses itself") {
@@ -614,6 +616,27 @@ fn fix_solid(s: &Stmt, x: &Fault, r: &Resolved) -> Option<(String, String)> {
         return None;
     };
     Some((c.text(), what))
+}
+
+/// Sizes written without a unit. Read as millimetres only when one of them is too big for metres.
+fn in_mm(c: &mut Clauses) -> Option<String> {
+    const SIZES: [&str; 7] = ["rect", "circle", "poly", "z", "range", "path", "axis"];
+    let bare = |s: &str| s.trim().parse::<f64>().ok().filter(|v| v.is_finite() && *v != 0.0);
+    let mut most: f64 = 0.0;
+    for k in 0..c.it.len() {
+        if c.it[k].1.is_none() || !SIZES.contains(&c.it[k].0.as_str()) {
+            continue;
+        }
+        let mut a = c.args(k);
+        for s in &mut a {
+            if let Some(v) = bare(s) {
+                most = most.max(v.abs());
+                *s = format!("{}mm", s.trim());
+            }
+        }
+        c.set(k, &a);
+    }
+    (most >= 5.0).then(|| "read the sizes without a unit as mm".into())
 }
 
 /// A simple outline from a crossing one: four points by angle, else one stray point dropped.

@@ -170,7 +170,14 @@ fn lenient_build_reports_and_keeps_the_rest() {
     assert!(f.build_lenient(&f.resolve(&[], &[]).unwrap(), Lod::Medium).is_err());
 }
 
+#[test]
+fn sizes_without_a_unit_are_millimetres_when_too_big_for_metres() {
+    near(fixed("extrude B rect(0, 0, 1000, 1000) z(2000, 3000)"), 2.0);
+    off("extrude B rect(0, 0, 1, 1) z(2, 3)");
+}
+
 /// Real answers of models, as they came: shown by the strict build, with no model call.
+/// Answer 5 was sound; each of the others showed nothing.
 #[test]
 fn model_answers_become_visible() {
     let all = [
@@ -189,9 +196,12 @@ fn model_answers_become_visible() {
         let r = repair(t);
         let now = r.ok && strict(&r.text).is_ok_and(|b| !b.mesh.triangles.is_empty());
         let notes: Vec<String> = r.notes.iter().map(|n| n.to_string()).collect();
-        table.push((k + 1, strict(t).err(), now, notes));
+        let dropped = r.notes.iter().filter(|n| n.action == Action::Disabled).count();
+        table.push((k + 1, strict(t).err(), now, notes, dropped));
     }
     let shown = table.iter().filter(|r| r.2).count();
     let was = table.iter().filter(|r| r.1.is_none()).count();
-    assert_eq!((was, shown), (0, 9), "{table:#?}");
+    assert_eq!((was, shown), (1, 9), "{table:#?}");
+    let dropped: Vec<usize> = table.iter().map(|r| r.4).collect();
+    assert_eq!(dropped, [0, 1, 2, 1, 0, 0, 3, 3, 2], "{table:#?}");
 }
