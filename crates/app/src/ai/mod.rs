@@ -44,6 +44,7 @@ pub mod materials;
 pub mod modify_cmds;
 pub mod modify_plan;
 pub mod room_cmd;
+mod room_fixed;
 pub mod form_cmds;
 pub mod mcp_bridge;
 pub mod mep_gate;
