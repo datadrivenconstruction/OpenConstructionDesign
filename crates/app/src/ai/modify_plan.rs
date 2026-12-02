@@ -648,7 +648,11 @@ fn compile_scene(
     }
     let mut keys = vec![];
     for lv in &s.replace {
-        for table in ["wall", "slab", "room", "col", "beam", "roof", "comp"] {
+        // an earlier item of the plan may have put more on the level since the call
+        if let Some(why) = super::scene_cmd::cannot_clear(&cx.ed.model, *lv)? {
+            return Err(PlanError(why));
+        }
+        for table in super::scene_cmd::CLEARED {
             let q = format!("SELECT id FROM {table} WHERE level=?1 ORDER BY id");
             let mut st = cx.ed.model.sql().prepare(&q)?;
             let rows = st.query_map([lv], |r| r.get::<_, i64>(0))?;

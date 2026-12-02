@@ -165,3 +165,82 @@ fn replace_clears_the_level_first() {
     apply_and_check(&mut s, &mut ed);
     assert_eq!((count(&ed, "wall"), count(&ed, "room")), (4, 1));
 }
+
+#[test]
+fn replace_refuses_a_level_it_cannot_clear_whole() {
+    let mut ed = Editor::new_in_memory().unwrap();
+    let level: String = ed.model.sql().query_row("SELECT name FROM level WHERE id=?1", [ed.level], |r| r.get(0)).unwrap();
+    let a = json!({"title": "A", "rooms": [{"level": level, "name": "A", "polygon": rect(0.0, 0.0, 4.0, 4.0)}]});
+    let (mut s, reply, err) = call(&mut ed, a);
+    assert!(!err, "{reply}");
+    apply_and_check(&mut s, &mut ed);
+    let top = ed.model.add_level("Stair top", 3.0).unwrap();
+    ed.model.add_stair(&ddc_model::StairSpec::straight(ed.level, top, (20.0, 20.0), 0.0)).unwrap();
+    let before = counts(&ed);
+    let b = json!({"title": "B", "levels": [{"name": level, "mode": "replace"}],
+        "rooms": [{"name": "B", "polygon": rect(0.0, 0.0, 5.0, 3.0)}]});
+    let (_s, reply, err) = call(&mut ed, b);
+    let text = reply.to_string();
+    assert!(err && text.contains("args.levels[0].mode") && text.contains("stair (1)"), "{text}");
+    assert_eq!(counts(&ed), before, "nothing is cleared");
+}
+
+#[test]
+fn the_final_check_names_every_difference() {
+    use ddc_app::ai::plan::{ElRef, IdOrNew, NewElem};
+    use ddc_app::ai::scene_cmd::{differences, Scene};
+    let mut ed = Editor::new_in_memory().unwrap();
+    let lv = ed.level;
+    let wt: i64 = ed.model.sql().query_row("SELECT min(id) FROM wall_type", [], |r| r.get(0)).unwrap();
+    let wall = |b: (f64, f64)| ddc_model::WallSpec {
+        a: (0.0, 0.0),
+        b,
+        level: lv,
+        base_offset: 0.0,
+        height: 3.0,
+        wall_type: wt,
+        offset0: None,
+    };
+    let ws = ed.model.add_walls(&[wall((5.0, 0.0)), wall((0.0, 5.0))]).unwrap();
+    let door = ddc_model::OpeningSpec { along: 1.0, width: 0.9, sill: 0.0, height: 2.1, kind: "door".into() };
+    let o = ed.model.add_opening(ws[0], &door).unwrap();
+    let item = |level, b, height| NewElem::Wall {
+        level,
+        a: (0.0, 0.0),
+        b,
+        bulge: 0.0,
+        base_offset: 0.0,
+        height,
+        wtype: None,
+    };
+    let open = |slot| NewElem::Opening {
+        wall: ElRef { cat: "wall".into(), id: IdOrNew::New(slot) },
+        along: 1.0,
+        width: 0.9,
+        height: 2.1,
+        sill: 0.0,
+        kind: "door".into(),
+    };
+    let slots = [(1, ws[0]), (2, ws[1]), (3, o)].into_iter().collect();
+    let mut s = Scene {
+        new_levels: vec![],
+        replace: vec![],
+        slot0: 1,
+        items: vec![item(lv, (5.0, 0.0), 3.0), item(lv, (0.0, 5.0), 3.0), open(1)],
+    };
+    assert_eq!(differences(&ed.model, &s, &slots), vec![]);
+    s.items = vec![
+        item(lv, (6.0, 0.0), 3.0),
+        item(lv + 1, (0.0, 5.0), 2.5),
+        open(2),
+        item(lv, (9.0, 9.0), 3.0),
+    ];
+    let got: Vec<String> = differences(&ed.model, &s, &slots).into_iter().map(|d| d.0).collect();
+    for want in ["wall 0.bx", "wall 1.height", "wall 1.level", "2.wall", "wall 3"] {
+        assert!(got.iter().any(|g| g.ends_with(want)), "{want} in {got:?}");
+    }
+    s.items.truncate(1);
+    s.replace = vec![lv];
+    let got = differences(&ed.model, &s, &slots);
+    assert!(got.iter().any(|d| d.0 == format!("level:{lv} wall")), "{got:?}");
+}

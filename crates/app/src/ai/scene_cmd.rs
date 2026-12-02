@@ -17,8 +17,8 @@ use super::tools_write::{added_of, reply, title_of, why_of};
 use ddc_ai::refusal::{self, RefusalCode};
 use ddc_ai::CallCx;
 use ddc_model::Model;
-use serde_json::{json, Map, Value as J};
-use std::collections::HashSet;
+use serde_json::Value as J;
+use std::collections::{HashMap, HashSet};
 
 /// Free wall between an opening and a wall end, metres.
 pub const END_CLEARANCE: f64 = 0.1;
@@ -28,6 +28,32 @@ pub const STOREY: f64 = 3.0;
 pub const PROBLEMS_MOST: usize = 60;
 const ON_LINE: f64 = 1e-3;
 const EPS: f64 = 1e-6;
+
+/// What replace deletes; openings go with their walls.
+pub const CLEARED: [&str; 7] = ["wall", "slab", "room", "col", "beam", "roof", "comp"];
+
+/// Why replace cannot clear `level` whole: the element types it holds that replace does not
+/// delete, with their counts. `None`: everything on it can go.
+pub fn cannot_clear(m: &Model, level: i64) -> Result<Option<String>, ddc_model::Error> {
+    let mut held = vec![];
+    for t in super::storey_lock::ON_LEVEL.iter().copied() {
+        if CLEARED.contains(&t) {
+            continue;
+        }
+        let here = "SELECT count(*) FROM sqlite_master WHERE type='table' AND name=?1";
+        if m.sql().query_row(here, [t], |r| r.get::<_, i64>(0))? == 0 {
+            continue;
+        }
+        let q = format!("SELECT count(*) FROM {t} WHERE level=?1");
+        let n: i64 = m.sql().query_row(&q, [level], |r| r.get(0))?;
+        if n > 0 {
+            held.push(format!("{t} ({n})"));
+        }
+    }
+    Ok((!held.is_empty()).then(|| {
+        format!("replace cannot clear {} on this level: delete them first or use merge", held.join(", "))
+    }))
+}
 
 /// One problem of the description: argument path and what is wrong.
 pub type Problem = (String, String);
@@ -429,6 +455,13 @@ pub fn scene_of(c: &Core, a: &J, slot0: u32) -> Result<Scene, Vec<Problem>> {
                 if z.is_some_and(|z| (z - x.2).abs() > 1e-6) {
                     p.add(format!("{path}.elevation"), format!("level {name:?} stands at {} m; edit_level moves it", x.2));
                 }
+                if replace {
+                    match cannot_clear(m, x.0) {
+                        Ok(None) => {}
+                        Ok(Some(why)) => p.add(format!("{path}.mode"), why),
+                        Err(e) => p.add(format!("{path}.mode"), e.to_string()),
+                    }
+                }
                 (Lv::Old(x.0), x.2)
             }
             None => {
@@ -803,13 +836,141 @@ fn cat_table(e: &NewElem) -> &'static str {
     }
 }
 
-/// What each item asked, as the achieved check reads it back.
-fn asked(e: &NewElem) -> J {
+/// Every difference between the scene and what the model holds, element by element: that it
+/// is there, its level, sizes, position and, for an opening, its wall; then the counts of every
+/// replaced level.
+pub fn differences(m: &Model, s: &Scene, slots: &HashMap<u32, i64>) -> Vec<Problem> {
+    let mut out: Vec<Problem> = vec![];
+    let mut ids = vec![];
+    let all = levels(m).unwrap_or_default();
+    for (name, z) in &s.new_levels {
+        let got = all.iter().find(|l| &l.1 == name);
+        ids.push(got.map_or(0, |l| l.0));
+        if !got.is_some_and(|l| (l.2 - z).abs() < EPS) {
+            out.push((format!("level {name}"), format!("asked at {z} m, the model holds {:?}", got.map(|l| l.2))));
+        }
+    }
+    let items = with_levels(&s.items, &ids);
+    let points = |sql: &str, id: i64| -> Vec<P2> {
+        let Ok(mut st) = m.sql().prepare(sql) else { return vec![] };
+        let rows = st.query_map([id], |r| Ok((r.get(0)?, r.get(1)?)));
+        rows.map(|r| r.flatten().collect()).unwrap_or_default()
+    };
+    for (i, e) in items.iter().enumerate() {
+        let what = format!("{} {i}", e.cat());
+        let id = slots.get(&(s.slot0 + i as u32)).copied();
+        let row = id.and_then(|id| super::achieved::read_row(m, cat_table(e), id));
+        let (Some(id), Some(row)) = (id, row) else {
+            out.push((what, "not in the model".into()));
+            continue;
+        };
+        let mut nums: Vec<(&str, f64)> = vec![];
+        let mut words: Vec<(&str, &str)> = vec![];
+        let mut outline: Option<(Vec<P2>, Vec<P2>)> = None;
+        if let Some(l) = level_of_item(e) {
+            nums.push(("level", l as f64));
+        }
+        match e {
+            NewElem::Wall { a, b, base_offset, height, .. } => {
+                nums.extend([("ax", a.0), ("ay", a.1), ("bx", b.0), ("by", b.1)]);
+                nums.extend([("base_offset", *base_offset), ("height", *height)]);
+            }
+            NewElem::Opening { wall, along, width, height, sill, kind } => {
+                let host = match wall.id {
+                    IdOrNew::Id(id) => Some(id),
+                    IdOrNew::New(n) => slots.get(&n).copied(),
+                };
+                nums.extend([("wall", host.unwrap_or(0) as f64), ("along", *along)]);
+                nums.extend([("width", *width), ("height", *height), ("sill", *sill)]);
+                words.push(("kind", kind));
+            }
+            NewElem::Slab { offset, outer, .. } => {
+                nums.push(("offset", *offset));
+                outline = Some((outer.clone(), points("SELECT x, y FROM slab_vertex WHERE slab=?1 AND ring=0", id)));
+            }
+            NewElem::Room { name, number, point, height, .. } => {
+                nums.extend([("px", point.0), ("py", point.1), ("height", *height)]);
+                words.extend([("name", name.as_str()), ("number", number.as_str())]);
+            }
+            NewElem::Column { top_level, at, base_offset, top_offset, .. } => {
+                nums.extend([("x", at.0), ("y", at.1), ("base_offset", *base_offset), ("top_offset", *top_offset)]);
+                nums.extend(top_level.map(|t| ("top_level", t as f64)));
+            }
+            NewElem::Beam { a, b, .. } => {
+                nums.extend([("ax", a.0), ("ay", a.1), ("az", a.2), ("bx", b.0), ("by", b.1), ("bz", b.2)]);
+            }
+            NewElem::Roof { offset, overhang, ring, slope, .. } => {
+                nums.push(("offset", *offset));
+                // a flat roof is written as its outline with the overhang already in it
+                let want = match slope {
+                    Some(_) => {
+                        nums.push(("overhang", *overhang));
+                        ring.clone()
+                    }
+                    None => ddc_gen::project::outset_ring(ring, *overhang),
+                };
+                outline = Some((want, points("SELECT x, y FROM roof_vertex WHERE roof=?1", id)));
+                if let Some(d) = slope {
+                    let got = match m.roof(id).map(|r| r.kind) {
+                        Ok(ddc_model::RoofKind::Footprint { slopes, .. }) => slopes.into_iter().flatten().next(),
+                        _ => None,
+                    };
+                    if !got.is_some_and(|g| (g - d).abs() < EPS) {
+                        out.push((format!("{what}.slope"), format!("asked {d}, the model holds {got:?}")));
+                    }
+                }
+            }
+            NewElem::Comp { at, rotation, .. } => {
+                nums.extend([("x", at.0), ("y", at.1), ("rotation", *rotation)]);
+            }
+            NewElem::Grid { name, a, b } => {
+                nums.extend([("ax", a.0), ("ay", a.1), ("bx", b.0), ("by", b.1)]);
+                words.push(("name", name));
+            }
+            _ => {}
+        }
+        for (k, want) in nums {
+            let got = row.get(k).and_then(J::as_f64);
+            if !got.is_some_and(|g| (g - want).abs() < EPS) {
+                out.push((format!("{what}.{k}"), format!("asked {want}, the model holds {got:?}")));
+            }
+        }
+        for (k, want) in words {
+            let got = row.get(k).and_then(J::as_str);
+            if got != Some(want) {
+                out.push((format!("{what}.{k}"), format!("asked {want:?}, the model holds {got:?}")));
+            }
+        }
+        if let Some((want, got)) = outline {
+            let held = |q: &P2| got.iter().any(|x| dist(*x, *q) < EPS);
+            if want.len() != got.len() || !want.iter().all(held) {
+                out.push((format!("{what}.polygon"), format!("asked {want:?}, the model holds {got:?}")));
+            }
+        }
+    }
+    for lv in &s.replace {
+        for t in CLEARED {
+            let want = items.iter().filter(|e| cat_table(e) == t && level_of_item(e) == Some(*lv)).count() as i64;
+            let q = format!("SELECT count(*) FROM {t} WHERE level=?1");
+            let got: i64 = m.sql().query_row(&q, [lv], |r| r.get(0)).unwrap_or(-1);
+            if got != want {
+                out.push((format!("level:{lv} {t}"), format!("asked for {want}, the model holds {got}")));
+            }
+        }
+    }
+    out
+}
+
+fn level_of_item(e: &NewElem) -> Option<i64> {
     match e {
-        NewElem::Wall { height, .. } => json!({ "height": height }),
-        NewElem::Opening { width, height, sill, .. } => json!({ "width": width, "height": height, "sill": sill }),
-        NewElem::Room { name, number, .. } => json!({ "name": name, "number": number }),
-        _ => json!({}),
+        NewElem::Wall { level, .. }
+        | NewElem::Slab { level, .. }
+        | NewElem::Room { level, .. }
+        | NewElem::Column { level, .. }
+        | NewElem::Beam { level, .. }
+        | NewElem::Roof { level, .. }
+        | NewElem::Comp { level, .. } => Some(*level),
+        _ => None,
     }
 }
 
@@ -821,20 +982,15 @@ pub fn author_scene(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String
     let scene = scene_of(c, a, slot0).map_err(|p| refusal::wire(&refusal_of(&p)))?;
     let mut created: Vec<String> = (0..scene.new_levels.len()).map(|k| format!("level:new{}", k + 1)).collect();
     created.extend(scene.items.iter().enumerate().map(|(i, e)| format!("{}:n{}", e.cat(), slot0 + i as u32)));
-    let items = scene.items.clone();
-    let r = c.add_item(title_of(a), why_of(a), PlanOp::Tool(ToolAct::AuthorScene(Box::new(scene))), cx.actor)?;
+    let r = c.add_item(title_of(a), why_of(a), PlanOp::Tool(ToolAct::AuthorScene(Box::new(scene.clone()))), cx.actor)?;
     let mut done = reply(c, &added_of(r, created));
-    // achieved: every element the scene asked for is in the model with its asked values
-    let rows: Vec<Option<Map<String, J>>> = items
-        .iter()
-        .enumerate()
-        .map(|(i, e)| {
-            let id = c.plan.slots.get(&(slot0 + i as u32)).copied()?;
-            super::achieved::read_row(&c.ed.model, cat_table(e), id)
-        })
-        .collect();
-    let want: Vec<J> = items.iter().map(asked).collect();
-    if let Some(r) = super::achieved::check_items(&want, &rows) {
+    let diffs = differences(&c.ed.model, &scene, &c.plan.slots);
+    if let Some((field, _)) = diffs.first() {
+        let text: Vec<String> = diffs.iter().take(PROBLEMS_MOST).map(|(f, w)| format!("{f}: {w}")).collect();
+        let r = refusal::of(RefusalCode::NoEffect)
+            .arg("path", field.clone())
+            .arg("n", diffs.len().to_string())
+            .detail(format!("not achieved: {}", text.join("; ")));
         done.reply.text = super::achieved::flag(&done.reply.text, &r);
     }
     Ok(done)
