@@ -21,9 +21,9 @@ pub const CORNER_CLEARANCE: f64 = 0.25;
 /// Slab type made for the floor when the model has none.
 pub const FLOOR_TYPE: &str = "Floor 200";
 /// Most outline points one call takes.
-pub const MAX_POINTS: usize = 64;
+pub const POINTS_MOST: usize = 64;
 /// Most doors plus windows one call takes.
-pub const MAX_OPENINGS: usize = 32;
+pub const OPENINGS_MOST: usize = 32;
 const EPS: f64 = 1e-6;
 /// A wall this close to an edge's line lies on it, metres.
 const ON_LINE: f64 = 1e-3;
@@ -125,11 +125,11 @@ fn segments_cross(a: P2, b: P2, c: P2, d: P2) -> bool {
     d1 * d2 < 0.0 && d3 * d4 < 0.0
 }
 
-/// A closed simple outline of 3..=MAX_POINTS points with no zero edge and some area.
+/// A closed simple outline of 3..=POINTS_MOST points with no zero edge and some area.
 pub fn check_polygon(p: &[P2]) -> Result<(), String> {
     let n = p.len();
-    if !(3..=MAX_POINTS).contains(&n) {
-        return Err(format!("needs 3..={MAX_POINTS} [x, y] points in metres"));
+    if !(3..=POINTS_MOST).contains(&n) {
+        return Err(format!("needs 3..={POINTS_MOST} [x, y] points in metres"));
     }
     for i in 0..n {
         if dist(p[i], p[(i + 1) % n]) < 0.01 {
@@ -418,8 +418,8 @@ pub fn room_args(c: &Core, a: &J) -> Result<RoomArgs, String> {
     let mut openings = vec![];
     openings_arg(a, "doors", "door", DOOR_PRESETS, &polygon, &mut openings)?;
     openings_arg(a, "windows", "window", WINDOW_PRESETS, &polygon, &mut openings)?;
-    if openings.len() > MAX_OPENINGS {
-        return Err(bad("doors", &format!("at most {MAX_OPENINGS} doors and windows together")));
+    if openings.len() > OPENINGS_MOST {
+        return Err(bad("doors", &format!("at most {OPENINGS_MOST} doors and windows together")));
     }
     let name = name_arg(a, "name")?.unwrap_or_default();
     let kind = super::gen_import::kind_arg(a, "use")?;

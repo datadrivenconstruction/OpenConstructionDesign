@@ -3079,8 +3079,8 @@ mod tests {
         let reads = catalog().iter().filter(|s| s.access == Access::Read).count();
         let names: HashSet<_> = catalog().iter().map(|s| s.name).collect();
         assert_eq!(names.len(), catalog().len(), "duplicate tool name");
-        assert_eq!((reads, catalog().len() - reads), (59, 66));
-        assert_eq!(catalog().len(), 125);
+        assert_eq!((reads, catalog().len() - reads), (59, 67));
+        assert_eq!(catalog().len(), 126);
     }
 
     #[test]

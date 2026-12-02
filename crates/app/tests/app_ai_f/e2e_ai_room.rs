@@ -50,14 +50,18 @@ fn room_area(ed: &Editor) -> Vec<f64> {
 #[test]
 fn a_rectangular_room_is_one_undo_step() {
     let mut ed = Editor::new_in_memory().unwrap();
+    let lv = level(&ed);
     let before = counts(&ed);
-    let args = json!({"title": "Office", "level": level(&ed), "rect": [0, 0, 6, 4], "height": 3.0,
+    let args = json!({"title": "Office", "level": lv, "rect": [0, 0, 6, 4], "height": 3.0,
         "use": "office", "doors": [{"wall_side": "south"}], "windows": [{"wall_side": "north", "preset": "wide"}]});
     let reply = build(&mut ed, args);
     assert_eq!(counts(&ed), [before[0] + 4, before[1] + 1, before[2] + 1, before[3] + 2], "{reply}");
     // the walls chain: each ends where the next starts
-    let mut st = ed.model.sql().prepare("SELECT ax, ay, bx, by FROM wall ORDER BY id").unwrap();
-    let w: Vec<[f64; 4]> = st.query_map([], |r| Ok([r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?])).unwrap().map(Result::unwrap).collect();
+    let w: Vec<[f64; 4]> = {
+        let mut st = ed.model.sql().prepare("SELECT ax, ay, bx, by FROM wall ORDER BY id").unwrap();
+        let rows = st.query_map([], |r| Ok([r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?])).unwrap();
+        rows.map(Result::unwrap).collect()
+    };
     for i in 0..4 {
         let (a, b) = (w[i], w[(i + 1) % 4]);
         assert!((a[2] - b[0]).abs() < 1e-9 && (a[3] - b[1]).abs() < 1e-9, "wall {i} ends apart: {w:?}");
@@ -74,8 +78,9 @@ fn a_rectangular_room_is_one_undo_step() {
 #[test]
 fn an_l_shaped_room_gets_six_walls_and_its_own_area() {
     let mut ed = Editor::new_in_memory().unwrap();
+    let lv = level(&ed);
     let poly = json!([[0, 0], [6, 0], [6, 3], [3, 3], [3, 6], [0, 6]]);
-    build(&mut ed, json!({"title": "L", "level": level(&ed), "polygon": poly, "height": 3.0,
+    build(&mut ed, json!({"title": "L", "level": lv, "polygon": poly, "height": 3.0,
         "doors": [{"wall_index": 3}]}));
     assert_eq!(counts(&ed), [6, 1, 1, 1]);
     assert!((room_area(&ed)[0] - 27.0).abs() < 0.5, "{:?}", room_area(&ed));
@@ -84,9 +89,10 @@ fn an_l_shaped_room_gets_six_walls_and_its_own_area() {
 #[test]
 fn a_neighbour_reuses_the_shared_wall_and_hosts_its_door_on_it() {
     let mut ed = Editor::new_in_memory().unwrap();
-    build(&mut ed, json!({"title": "A", "level": level(&ed), "rect": [0, 0, 4, 4], "height": 3.0}));
+    let lv = level(&ed);
+    build(&mut ed, json!({"title": "A", "level": lv, "rect": [0, 0, 4, 4], "height": 3.0}));
     let shared: i64 = ed.model.sql().query_row("SELECT id FROM wall WHERE ax=4 AND bx=4", [], |r| r.get(0)).unwrap();
-    build(&mut ed, json!({"title": "B", "level": level(&ed), "rect": [4, 0, 8, 4], "height": 3.0,
+    build(&mut ed, json!({"title": "B", "level": lv, "rect": [4, 0, 8, 4], "height": 3.0,
         "doors": [{"wall_side": "west"}]}));
     assert_eq!(counts(&ed), [7, 2, 2, 1], "three new walls, the shared one is kept");
     let ops = openings(&ed);
@@ -98,7 +104,8 @@ fn a_neighbour_reuses_the_shared_wall_and_hosts_its_door_on_it() {
 #[test]
 fn a_door_asked_at_a_corner_is_clamped_clear_of_it() {
     let mut ed = Editor::new_in_memory().unwrap();
-    build(&mut ed, json!({"title": "Store", "level": level(&ed), "rect": [0, 0, 4, 3], "height": 3.0,
+    let lv = level(&ed);
+    build(&mut ed, json!({"title": "Store", "level": lv, "rect": [0, 0, 4, 3], "height": 3.0,
         "doors": [{"wall_side": "south", "offset": 0}, {"wall_side": "east", "offset": 10, "preset": "narrow"}]}));
     let ops = openings(&ed);
     let clear = ddc_app::ai::room_cmd::CORNER_CLEARANCE;
