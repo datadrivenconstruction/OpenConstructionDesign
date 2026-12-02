@@ -1,0 +1,115 @@
+{
+ "corridor": [
+  "corridor",
+  "hallway",
+  "passage"
+ ],
+ "stair": [
+  "stair",
+  "staircase",
+  "stairwell"
+ ],
+ "lift": [
+  "lift",
+  "elevator"
+ ],
+ "living": [
+  "living",
+  "lounge",
+  "family room"
+ ],
+ "bedroom": [
+  "bedroom",
+  "bed room"
+ ],
+ "kitchen": [
+  "kitchen",
+  "kitchenette"
+ ],
+ "bath": [
+  "bath",
+  "bathroom",
+  "shower",
+  "en suite"
+ ],
+ "wc": [
+  "wc",
+  "toilet",
+  "restroom",
+  "lavatory",
+  "washroom"
+ ],
+ "hall": [
+  "hall",
+  "entry"
+ ],
+ "storage": [
+  "storage",
+  "store room",
+  "storeroom",
+  "closet",
+  "janitor",
+  "cleaner"
+ ],
+ "office": [
+  "office",
+  "study",
+  "workroom"
+ ],
+ "meeting": [
+  "meeting",
+  "conference",
+  "boardroom"
+ ],
+ "classroom": [
+  "classroom"
+ ],
+ "lab": [
+  "lab",
+  "laboratory"
+ ],
+ "staff": [
+  "staff",
+  "break room"
+ ],
+ "lobby": [
+  "lobby",
+  "vestibule",
+  "reception",
+  "foyer"
+ ],
+ "technical": [
+  "technical",
+  "plant room",
+  "mechanical",
+  "electrical",
+  "boiler",
+  "server",
+  "utility"
+ ],
+ "parking": [
+  "parking",
+  "garage"
+ ],
+ "retail": [
+  "retail",
+  "shop"
+ ],
+ "dining": [
+  "dining",
+  "canteen",
+  "cafeteria",
+  "cafe"
+ ],
+ "workshop": [
+  "workshop"
+ ],
+ "ward": [
+  "ward",
+  "patient room"
+ ],
+ "gym": [
+  "gym",
+  "fitness"
+ ]
+}

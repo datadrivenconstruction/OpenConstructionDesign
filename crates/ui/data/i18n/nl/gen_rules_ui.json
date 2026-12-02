@@ -5,6 +5,7 @@
  "api.cmd.get_rule": "Lees één regel: waarde, bereik, laag en beschrijving",
  "api.cmd.list_rules": "Toon de regels van een gegenereerd project per groep",
  "api.cmd.lock": "Vergrendel regels, lagen, ruimten of zones tegen opnieuw genereren",
+ "api.cmd.plan_semantics": "Lees de gebouwsemantiek van het model: verdiepingen, ruimten, wanden, schachten",
  "api.cmd.regenerate": "Genereer een project opnieuw met inachtneming van de vergrendelingen",
  "api.cmd.set_rule": "Stel regelwaarden, gewichten of niveaus binnen hun bereik in",
  "api.cmd.unlock": "Hef de vergrendelingen van een gegenereerd project op",

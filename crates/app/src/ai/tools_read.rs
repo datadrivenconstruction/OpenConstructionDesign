@@ -310,7 +310,7 @@ pub(super) fn category_fields(cat: &str) -> Option<J> {
         "wall" => json!({"create": ["a [x,y]", "b [x,y]", level, "height (3.0)", "base_offset (0)", "type wall_type ref or name"], "edit": ["type", "level", "height", "offset", "name", "lean (degrees toward the wall's left, straight flat-topped walls)", "top_scale (top/base thickness ratio)"]}),
         "door" | "window" => json!({"create": ["wall ref, may be wall:nK", "along: from the wall start", "width", "height", "sill"], "edit": ["width", "height", "sill"], "note": "doors and windows in walls have no types: change sizes or a parameter"}),
         "floor" => json!({"create": ["outer [[x,y],...]", "holes", level, "offset", "type slab_type ref or name"], "edit": ["type", "level", "offset"]}),
-        "room" => json!({"create": ["point [x,y] inside the room", "name", "number", "height", level], "edit": ["name", "mark", "height"]}),
+        "room" => json!({"create": ["point [x,y] inside the room", "name", "number", "height", "kind (office, living, corridor, stair, wc, technical, ...)", level], "edit": ["name", "mark", "height"]}),
         "column" => json!({"create": ["at [x,y]", "type member_type ref or name", level, "top_level", "base_offset", "top_offset", "rotation", "structural", "top_at [x,y] top point of a slanted (V, raked) column"], "edit": ["parameters and replace_type only"]}),
         "beam" => json!({"create": ["a [x,y,z]", "b [x,y,z]", "type member_type ref or name", level], "edit": ["parameters and replace_type only"]}),
         "comp" => json!({"create": ["type comp_type ref", "at [x,y,z]", "rotation", "host wall/floor/ceiling ref", level], "edit": ["parameters and replace_type only"]}),

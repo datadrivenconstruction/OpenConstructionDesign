@@ -5,6 +5,7 @@
  "api.cmd.get_rule": "Leer una regla: valor, rango, capa y descripción",
  "api.cmd.list_rules": "Listar las reglas de un proyecto generado por grupos",
  "api.cmd.lock": "Fijar reglas, plantas, espacios o zonas frente a la regeneración",
+ "api.cmd.plan_semantics": "Leer la semántica del edificio en el modelo: niveles, espacios, muros, ductos",
  "api.cmd.regenerate": "Regenerar un proyecto respetando sus fijaciones",
  "api.cmd.set_rule": "Establecer valores, pesos o niveles de reglas dentro de sus rangos",
  "api.cmd.unlock": "Liberar las fijaciones de un proyecto generado",

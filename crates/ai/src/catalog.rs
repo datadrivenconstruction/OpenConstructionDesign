@@ -775,7 +775,12 @@ fn place_rooms() -> Schema {
         ("level", level_ref()),
         ("height", opt(desc("Room height in metres; default the storey height", num()))),
         ("name", opt(desc("Name of every room; default the room word and its number", str_max(80)))),
+        ("kind", opt(desc("Room kind of every room, stored as its RoomKind property: office, living, bedroom, kitchen, bath, wc, corridor, stair, lobby, storage, technical, ...", str_max(40)))),
     ])
+}
+
+fn plan_semantics() -> Schema {
+    obj(vec![("title", opt(title()))])
 }
 
 fn place_footings() -> Schema {
@@ -2023,6 +2028,7 @@ static CATALOG: &[ToolSpec] = &[
     propose("set_rule", "Plan: change generation rules, range-checked, all or none; the project is rebuilt around its locks. A brief that cannot build is refused with its conflict.", set_rule).with_effect(Effect::Overwrites),
     propose("lock", "Plan: lock rules, storeys, rooms or zones of a project as built now; later changes keep them.", lock).with_effect(Effect::Overwrites),
     propose("unlock", "Plan: release locks of a project.", unlock).with_effect(Effect::Overwrites),
+    read("plan_semantics", "What generator stages read of the open model, however it was made: storeys and roof, spaces with kind and unit, walls by role, openings, shafts by kind, stairs, fixtures. Kinds come from the RoomKind property, else the room name in any listed language; unresolved lists rooms of unknown kind, unmatched the components outside the built-in library.", plan_semantics),
     read("explain", "Why a part, rule, score or element came out so: rule, value, source layer, effect.", explain),
     read("conflicts", "Why a project or a change cannot build: the smallest conflicting set of rules, rows and locks, and in-range relaxations as set_rule patches.", conflicts),
     read("compare_variants", "Up to four deliberately different variants: rules, penalty per tier, differences from the best and why each ranks lower. Changes nothing.", compare_variants).at_version(2),
@@ -2069,7 +2075,7 @@ static CATALOG: &[ToolSpec] = &[
     propose("create_level", "Plan: a new level with a unique name at an elevation in metres; the answer names it as level:ID.", create_level).plan_item(),
     propose("edit_level", "Plan: rename a level or move it to a new elevation in metres.", edit_level).plan_item().with_effect(Effect::Overwrites),
     propose("delete_level", "Plan: delete a level; the last level is refused.", delete_level).plan_item().with_effect(Effect::Overwrites),
-    propose("place_rooms", "Plan: a room in every closed wall region of a level that has no room yet; numbers continue the level's sequence. None free: no_effect.", place_rooms).plan_item(),
+    propose("place_rooms", "Plan: a room in every closed wall region of a level that has no room yet; numbers continue the level's sequence; kind sets the room kind. None free: no_effect.", place_rooms).plan_item().at_version(2),
     propose("place_footings", "Plan: a concrete pad footing 1.2 x 1.2 x 0.5 m under every column of a level that has none. None free: no_effect.", place_footings).plan_item(),
     propose("set_material", "Plan: set how a material looks in 3D: a library class (look), a colour #RRGGBB, a built-in texture with its tile in metres, and surface values roughness, metallic, opacity and ior. A new name becomes a project material. Assign it to elements by name in layers, create_geometry parts and fields. Already so: no_effect.", set_material).plan_item().with_effect(Effect::Overwrites).at_version(2),
     propose("create_terrain", "Plan: a terrain (toposolid) through survey points, or a plane over an outline at a height with a slope; the answer names it as toposolid:ID. generate_project with site.terrain \"model\" then sets the building on it.", create_terrain).plan_item().at_version(3),
@@ -2521,6 +2527,7 @@ mod tests {
             "norms_lookup",
             "norms_check",
             "norms_programme",
+            "plan_semantics",
             "list_rules",
             "get_rule",
             "explain",
@@ -3022,8 +3029,8 @@ mod tests {
         let reads = catalog().iter().filter(|s| s.access == Access::Read).count();
         let names: HashSet<_> = catalog().iter().map(|s| s.name).collect();
         assert_eq!(names.len(), catalog().len(), "duplicate tool name");
-        assert_eq!((reads, catalog().len() - reads), (57, 64));
-        assert_eq!(catalog().len(), 121);
+        assert_eq!((reads, catalog().len() - reads), (58, 64));
+        assert_eq!(catalog().len(), 122);
     }
 
     #[test]

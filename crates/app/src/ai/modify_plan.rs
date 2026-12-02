@@ -94,7 +94,8 @@ pub enum ToolAct {
     EditLevel { id: i64, name: Option<String>, elevation: Option<f64> },
     DeleteLevel { id: i64 },
     /// A room in every closed region of the level with no room in it.
-    PlaceRooms { level: i64, height: f64, name: String },
+    /// `kind`: spec word of the room kind written as the `RoomKind` property; empty for none.
+    PlaceRooms { level: i64, height: f64, name: String, kind: String },
     /// The default footing under every column of the level that has none.
     FootingsUnderColumns { level: i64 },
     /// A toposolid through survey points, as the terrain tool makes it.
@@ -124,7 +125,8 @@ pub enum ToolStep {
     AddLevel { name: String, elevation: f64 },
     EditLevel { id: i64, name: String, elevation: f64 },
     DeleteLevel(i64),
-    AddRooms(Vec<RoomSpec>),
+    /// The rooms, and the kind word each takes as its `RoomKind` property (empty: none).
+    AddRooms(Vec<RoomSpec>, String),
     Footings { columns: Vec<i64>, spec: FootingSpec },
     AddTerrain(TopoSpec),
     AddMeasure(MeasureSpec),
@@ -286,8 +288,21 @@ pub fn run(m: &mut Model, s: &ToolStep) -> Result<Made, Error> {
             m.delete_level(*id)?;
             Ok(vec![])
         }
-        ToolStep::AddRooms(specs) => {
-            Ok(m.add_rooms(specs)?.into_iter().map(|id| ("room", id)).collect())
+        ToolStep::AddRooms(specs, kind) => {
+            let ids = m.add_rooms(specs)?;
+            if !kind.is_empty() {
+                let sets: Vec<ddc_model::PropWrite<'_>> = ids
+                    .iter()
+                    .map(|id| ddc_model::PropWrite {
+                        kind: "room",
+                        id: *id,
+                        key: super::gen_import::ROOM_KIND,
+                        value: Some((rusqlite::types::Value::Text(kind.clone()), "")),
+                    })
+                    .collect();
+                m.set_props(&sets)?;
+            }
+            Ok(ids.into_iter().map(|id| ("room", id)).collect())
         }
         ToolStep::Footings { columns, spec } => Ok(m
             .footings_under_columns(columns, spec)?
@@ -518,7 +533,7 @@ pub fn compile_tool(
             cx.declared.insert(("level".to_string(), *id));
             ToolStep::DeleteLevel(*id)
         }
-        ToolAct::PlaceRooms { level: lv, height, name } => {
+        ToolAct::PlaceRooms { level: lv, height, name, kind } => {
             level(*lv)?;
             let base = crate::tr("tool.room.name", &[]);
             let m = &cx.ed.model;
@@ -545,7 +560,7 @@ pub fn compile_tool(
                 }
                 return Err(PlanError(CmdError::wire(ErrorCode::NoEffect, why)));
             }
-            ToolStep::AddRooms(specs)
+            ToolStep::AddRooms(specs, kind.clone())
         }
         ToolAct::FootingsUnderColumns { level: lv } => {
             level(*lv)?;
