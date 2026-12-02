@@ -251,6 +251,8 @@ pub enum Action {
     RollbackApplied(i64),
     /// "Make working": the draft families the apply with undo-log row `op_seq` wrote.
     PromoteFamilies(i64),
+    /// "Keep in my library": the families the apply with undo-log row `op_seq` wrote.
+    KeepFamilies(i64),
     /// "Edit in place" on a placed family item: its text opens in the family editor and the
     /// item leaves Apply, so the two paths never both land.
     EditFamily(u32),
@@ -1242,8 +1244,16 @@ impl PanelUi {
                             _ => None,
                         })
                         .collect();
-                    receipt::Receipt::summarize(op_seq, &p.diff, &checked).map(|mut r| {
+                    let ops = p.items.iter().filter(|i| i.checked).map(|i| &i.op);
+                    let keep = crate::ai::fam_find::to_keep(
+                        ops.filter_map(made_family).collect(),
+                        crate::complib::user_dir().as_deref(),
+                    );
+                    let made = receipt::Receipt::summarize(op_seq, &p.diff, &checked)
+                        .or_else(|| receipt::Receipt::of_families(op_seq, keep.len()));
+                    made.map(|mut r| {
                         r.drafts = drafts;
+                        r.keep = keep;
                         r.of_head(head)
                     })
                 });
@@ -1544,18 +1554,22 @@ impl PanelUi {
                     Entry::Applied(r) if r.op_seq == seq && !r.undone => Some(r.drafts.clone()),
                     _ => None,
                 });
-                let mut left = vec![];
+                let (mut left, mut made) = (vec![], vec![]);
                 for name in names.unwrap_or_default() {
                     if crate::ai::geo_tools::promote_family(&mut app.ed, &name).is_err() {
                         left.push(name);
+                    } else {
+                        made.push(name);
                     }
                 }
+                let made = crate::ai::fam_find::to_keep(made, crate::complib::user_dir().as_deref());
                 let ok = left.is_empty();
                 if let Some(r) = self.log.iter_mut().rev().find_map(|e| match e {
                     Entry::Applied(r) if r.op_seq == seq => Some(r),
                     _ => None,
                 }) {
                     r.drafts = left;
+                    r.keep.extend(made);
                 }
                 self.chat_dirty = true;
                 let (level, key) = if ok {
@@ -1564,6 +1578,27 @@ impl PanelUi {
                     (Level::Warning, "ai.receipt.promote_failed")
                 };
                 app.sh.toasts.push(level, crate::tr(key, &[]), None);
+            }
+            Action::KeepFamilies(seq) => {
+                let mut why = None;
+                if let Some(r) = self.log.iter_mut().rev().find_map(|e| match e {
+                    Entry::Applied(r) if r.op_seq == seq && !r.undone => Some(r),
+                    _ => None,
+                }) {
+                    r.keep.retain(|name| match keep_family(&app.ed.model, name) {
+                        Ok(()) => false,
+                        Err(e) => {
+                            why = Some(e);
+                            true
+                        }
+                    });
+                }
+                self.chat_dirty = true;
+                let (level, text) = match why {
+                    None => (Level::Info, crate::tr("ai.receipt.kept", &[])),
+                    Some(e) => (Level::Warning, crate::tr("ai.receipt.keep_failed", &[("why", e.as_str())])),
+                };
+                app.sh.toasts.push(level, text, None);
             }
             Action::ConsentProject { snapshots } => {
                 if let Some(host) = self.consent.take() {
@@ -2699,6 +2734,7 @@ mod tests {
             ids: vec![("wall".to_string(), 1), ("opening".to_string(), 2)],
             undone: false,
             drafts: vec![],
+            keep: vec![],
         }
     }
 
@@ -2914,6 +2950,25 @@ mod tests {
         st.run(&mut a, Action::DiscardOption(id));
         assert_eq!(status(&a, id), OptionStatus::Accepted, "an accepted option is not rejected");
     }
+}
+
+/// The family a plan item brings whose text the assistant wrote; a library family is none.
+fn made_family(op: &crate::ai::plan::PlanOp) -> Option<String> {
+    use crate::ai::plan::PlanOp;
+    match op {
+        PlanOp::PlaceFamily(f) => Some(f.name.clone()),
+        PlanOp::LoadFamily { def } if !ddc_model::library_sources().iter().any(|s| s.trim() == def.trim()) => {
+            ddc_geom::component::Family::parse(def).ok().map(|f| f.name)
+        }
+        _ => None,
+    }
+}
+
+/// The project's text of the family, as it stands now, into the person's library folder.
+fn keep_family(m: &ddc_model::Model, name: &str) -> Result<(), String> {
+    let def = crate::ai::fam_tools::project_def(m, name).ok_or_else(|| name.to_string())?;
+    let dir = crate::complib::user_dir().ok_or("no data folder")?;
+    crate::complib::keep_in_user_dir(&dir, &def).map(|_| ())
 }
 
 /// Family drafts the assistant offered since the last call; the family editor opens them.

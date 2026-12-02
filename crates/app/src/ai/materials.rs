@@ -234,6 +234,7 @@ mod tests {
                 material: String::new(),
                 family: None,
                 values: vec![],
+                def: None,
             }),
             checked: true,
             depends_on: vec![],

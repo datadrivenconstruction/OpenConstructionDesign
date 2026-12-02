@@ -52,6 +52,8 @@ pub struct Receipt {
     pub undone: bool,
     /// Draft families this apply wrote; the person's "Make working" promotes them.
     pub drafts: Vec<String>,
+    /// Families this apply wrote that the person may keep in the own library.
+    pub keep: Vec<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -96,6 +98,21 @@ impl Receipt {
             ids,
             undone: false,
             drafts: Vec::new(),
+            keep: Vec::new(),
+        })
+    }
+
+    /// The receipt of an apply that only loaded families; `None` when it loaded none.
+    pub fn of_families(op_seq: i64, n: usize) -> Option<Receipt> {
+        (n > 0).then(|| Receipt {
+            op_seq,
+            stamp: 0,
+            n,
+            cats: vec![],
+            ids: vec![],
+            undone: false,
+            drafts: vec![],
+            keep: vec![],
         })
     }
 
@@ -132,6 +149,7 @@ impl Receipt {
         serde_json::json!({
             "v": 1, "seq": self.op_seq, "stamp": self.stamp, "n": self.n,
             "cats": cats, "ids": ids, "undone": self.undone, "drafts": self.drafts,
+            "keep": self.keep,
         })
         .to_string()
     }
@@ -158,13 +176,17 @@ impl Receipt {
             cats,
             ids,
             undone: v.get("undone")?.as_bool()?,
-            drafts: v
-                .get("drafts")
-                .and_then(|d| d.as_array())
-                .map(|d| d.iter().filter_map(|n| n.as_str().map(str::to_string)).collect())
-                .unwrap_or_default(),
+            drafts: texts(&v, "drafts"),
+            keep: texts(&v, "keep"),
         })
     }
+}
+
+fn texts(v: &serde_json::Value, key: &str) -> Vec<String> {
+    v.get(key)
+        .and_then(|d| d.as_array())
+        .map(|d| d.iter().filter_map(|n| n.as_str().map(str::to_string)).collect())
+        .unwrap_or_default()
 }
 
 /// Selection for the elements that have one (roofs, stairs and railings pick no row).
@@ -401,6 +423,19 @@ pub fn card(
                 .clicked()
             {
                 acts.push(Action::PromoteFamilies(r.op_seq));
+            }
+        }
+        if !r.keep.is_empty() {
+            kit::caption(ui, th, &cat.tf("ai.receipt.keep_family", &[("name", &r.keep.join(", "))]));
+            let tip = cat.t("ai.receipt.keep.tip");
+            if Button::secondary(&cat.t("ai.receipt.keep"))
+                .small()
+                .enabled(!r.undone)
+                .tooltip(&tip, "")
+                .show(ui, th)
+                .clicked()
+            {
+                acts.push(Action::KeepFamilies(r.op_seq));
             }
         }
     });

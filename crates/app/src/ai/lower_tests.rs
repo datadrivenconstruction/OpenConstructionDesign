@@ -246,6 +246,7 @@ fn every_op() -> Vec<PlanOp> {
             material: String::new(),
             family: None,
             values: vec![],
+            def: None,
         }),
         PlanOp::NewParam(ParamSpec {
             name: "Fire rating".into(),
@@ -492,6 +493,7 @@ fn model_plan() -> PlanState {
                 material: String::new(),
                 family: None,
                 values: vec![],
+                def: None,
             }),
             vec![],
         ),

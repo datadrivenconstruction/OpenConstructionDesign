@@ -134,6 +134,17 @@ pub fn panel(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut Session) {
         if ddc_ui::widgets::Button::secondary(&cat.t("fe.ai.check_values")).show(ui, th).clicked() {
             s.tab = Tab::Flex;
         }
+        // loaded into the project: the person may keep it for the next one
+        if s.family.is_some() && report.ok {
+            let b = ddc_ui::widgets::Button::secondary(&cat.t("ai.receipt.keep")).show(ui, th);
+            if b.on_hover_text(cat.t("ai.receipt.keep.tip")).clicked() {
+                let dir = crate::complib::user_dir().ok_or_else(|| "no data folder".to_string());
+                s.msg = Some(match dir.and_then(|d| crate::complib::keep_in_user_dir(&d, &text)) {
+                    Ok(_) => (false, cat.t("ai.receipt.kept")),
+                    Err(e) => (true, cat.tf("ai.receipt.keep_failed", &[("why", &e)])),
+                });
+            }
+        }
     });
     for f in &report.findings {
         let tag = if f.severity == Severity::Error { "!" } else { "~" };

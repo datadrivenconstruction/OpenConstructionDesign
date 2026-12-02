@@ -2,5 +2,7 @@
  "api.cmd.family_read": "Read a project family's definition text",
  "api.cmd.family_validate": "Check a family definition text",
  "api.cmd.family_reference": "Read the family definition text reference",
- "api.cmd.family_draft": "Offer a family definition as a draft in the family editor"
+ "api.cmd.family_draft": "Offer a family definition as a draft in the family editor",
+ "api.cmd.family_find": "Look up a known family",
+ "ai.fam_find.exact": "{name} is a known family: only its numbers were set, no model was asked."
 }

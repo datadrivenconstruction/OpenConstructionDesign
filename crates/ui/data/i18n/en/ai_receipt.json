@@ -23,5 +23,10 @@
  "ai.receipt.promote_failed": "The family could not be made working",
  "cmd.ai.receipt_undo": "Undo last AI plan",
  "ai.receipt.play": "Play build",
- "ai.receipt.play.tip": "Watch this apply being built, the camera follows"
+ "ai.receipt.play.tip": "Watch this apply being built, the camera follows",
+ "ai.receipt.keep_family": "New family: {name}",
+ "ai.receipt.keep": "Keep in my library",
+ "ai.receipt.keep.tip": "Save this family to your library folder, so the next project only sets its numbers",
+ "ai.receipt.kept": "The family is in your library",
+ "ai.receipt.keep_failed": "The family was not kept: {why}"
 }

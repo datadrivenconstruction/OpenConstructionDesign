@@ -896,6 +896,18 @@ pub(super) fn plan_type(
         })
         .unwrap_or_default();
     let known = materials::names(&c.ed.model);
+    // read and checked before the slot is reserved: a refusal leaves nothing behind
+    let of = match (cat, fields["family"].as_str()) {
+        ("comp", Some(fam)) => {
+            let all = super::fam_find::known(&c.ed.model, crate::complib::user_dir().as_deref());
+            super::fam_find::type_values(&all, fam, &fields["values"])?
+        }
+        _ => None,
+    };
+    let (family, values, def) = match of {
+        Some(x) => (Some(x.family), x.values, x.def),
+        None => (fields["family"].as_str().map(str::to_string), values, None),
+    };
     let item = c.next_item_id();
     let slot = c.plan.reserve_slots(1, item);
     let t = NewType {
@@ -908,8 +920,9 @@ pub(super) fn plan_type(
             &known,
             &fmt::visible(fields["material"].as_str().unwrap_or("concrete")),
         ),
-        family: fields["family"].as_str().map(str::to_string),
+        family,
         values,
+        def,
     };
     let added = c.add_item(title_of(a), why_of(a), PlanOp::NewType(t), cx.actor)?;
     Ok((added, vec![format!("{table}:n{slot}")]))

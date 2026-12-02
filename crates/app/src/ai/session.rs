@@ -1570,12 +1570,17 @@ impl Core {
         self.measured.clear();
         self.reads = Default::default();
         let kept = self.keep_text.then(|| fmt::clip(&text, TEXT_KEPT));
+        let asked = text.clone();
         let text = match self.point.take() {
             Some(b) => format!("{b}{text}"),
             None => text,
         };
         self.turn_t0 = Some(Instant::now());
         self.partial_begin();
+        if self.exact_family(&asked, mode) {
+            self.after_turn(Ok(TurnEnd::Answered), kept, None);
+            return;
+        }
         let res = {
             let mut on_event = turn_events(
                 self.tx.clone(),
@@ -1586,6 +1591,26 @@ impl Core {
             conv.run_turn(text, note, mode, &mut *self, &mut on_event)
         };
         self.after_turn(res, kept, last);
+    }
+
+    /// A request that only names a known family and its values becomes the plan item without a
+    /// model; anything else, or a type the plan refuses, goes to the model.
+    fn exact_family(&mut self, text: &str, mode: Mode) -> bool {
+        if mode != Mode::Propose || !text.contains('=') {
+            return false;
+        }
+        let all = super::fam_find::known(&self.ed.model, crate::complib::user_dir().as_deref());
+        let Some(args) = super::fam_find::exact(&all, text) else {
+            return false;
+        };
+        let cancel = self.stop.clone();
+        let cx = CallCx { mode, cancel: &cancel, actor: "chat", lang: self.lang };
+        if self.call("create_elements", &args, &cx).is_error {
+            return false;
+        }
+        let name = args["title"].as_str().unwrap_or_default();
+        self.send(FromWorker::Text(crate::tr("ai.fam_find.exact", &[("name", name)])));
+        true
     }
 
     /// Goes on with a turn that waited for the host page (browser build).

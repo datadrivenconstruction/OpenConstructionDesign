@@ -23,5 +23,10 @@
  "ai.receipt.promote_failed": "Die Familie konnte nicht arbeitsfähig gemacht werden",
  "cmd.ai.receipt_undo": "Letzten KI-Plan rückgängig machen",
  "ai.receipt.play": "Aufbau abspielen",
- "ai.receipt.play.tip": "Sieh zu, wie diese Anwendung aufgebaut wird, die Kamera folgt"
+ "ai.receipt.play.tip": "Sieh zu, wie diese Anwendung aufgebaut wird, die Kamera folgt",
+ "ai.receipt.keep_family": "Neue Familie: {name}",
+ "ai.receipt.keep": "In meiner Bibliothek behalten",
+ "ai.receipt.keep.tip": "Diese Familie im Bibliotheksordner speichern; das nächste Projekt setzt nur noch ihre Werte",
+ "ai.receipt.kept": "Die Familie ist in Ihrer Bibliothek",
+ "ai.receipt.keep_failed": "Die Familie wurde nicht gespeichert: {why}"
 }

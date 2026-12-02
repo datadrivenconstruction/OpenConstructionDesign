@@ -2,5 +2,7 @@
  "api.cmd.family_read": "プロジェクトファミリの定義テキストを読み取る",
  "api.cmd.family_validate": "ファミリ定義テキストを検証",
  "api.cmd.family_reference": "ファミリ定義テキストのリファレンスを読み取る",
- "api.cmd.family_draft": "ファミリ定義をファミリエディタに下書きとして提案"
+ "api.cmd.family_draft": "ファミリ定義をファミリエディタに下書きとして提案",
+ "api.cmd.family_find": "既知のファミリを探す",
+ "ai.fam_find.exact": "{name} は既知のファミリです。数値だけを設定し、モデルには問い合わせていません。"
 }

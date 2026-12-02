@@ -13,6 +13,7 @@ pub mod deliver_tool;
 pub mod dset_tool;
 pub mod eval;
 pub mod exec;
+pub mod fam_find;
 pub mod fam_tools;
 pub mod fix;
 pub mod fmt;

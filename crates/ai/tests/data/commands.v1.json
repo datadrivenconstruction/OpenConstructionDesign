@@ -5305,7 +5305,7 @@
           },
           "place": {
             "additionalProperties": false,
-            "description": "Also place one instance, shown as a draft in the model: Apply places it, Edit in place opens the family to change first",
+            "description": "Also place one instance, a draft in the model: Apply places it, Edit in place opens the family first",
             "properties": {
               "at": {
                 "description": "Insertion point [x, y] or [x, y, z] in metres",
@@ -5454,7 +5454,7 @@
           }
         ]
       },
-      "summary": "Plan: load a family definition. To make a family from a phrase or a photo, read family_reference once, write the text with parameters for what should vary, then call this with place: it is checked like family_draft and every visible body needs a material with a look (mat(...)). From a photo, first answer with the overall sizes and a part list, let the person correct them, then call.",
+      "summary": "Plan: load a family definition. First family_find: a known family needs only numbers. For a new one read family_reference once, make what varies a parameter, call with place; every visible body needs mat(...) with a look. From a photo, first answer with sizes and a part list to correct.",
       "surface": "all",
       "text": "api.cmd.load_family",
       "version": 2
@@ -16527,6 +16527,97 @@
     },
     {
       "destructive": false,
+      "id": "family_find",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "category": {
+            "maxLength": 80,
+            "type": "string"
+          },
+          "host": {
+            "enum": [
+              "none",
+              "wall",
+              "floor",
+              "ceiling",
+              "face"
+            ],
+            "type": "string"
+          },
+          "query": {
+            "maxLength": 80,
+            "type": "string"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "type": "object"
+      },
+      "kind": "query",
+      "read_only": true,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Look here before a new family: known ones and parameters; then only set numbers.",
+      "surface": "all",
+      "text": "api.cmd.family_find",
+      "version": 1
+    },
+    {
+      "destructive": false,
       "id": "family_read",
       "input": {
         "additionalProperties": false,
@@ -16598,7 +16689,7 @@
           }
         ]
       },
-      "summary": "Definition text of a project family, to edit it as a draft.",
+      "summary": "Text of a project family, to edit as a draft.",
       "surface": "all",
       "text": "api.cmd.family_read",
       "version": 1
@@ -16668,7 +16759,7 @@
           }
         ]
       },
-      "summary": "The family definition text reference: statements, units, the findings codes. Read it once before the first family_draft.",
+      "summary": "Family text reference: statements, units, findings codes. Read once first.",
       "surface": "all",
       "text": "api.cmd.family_reference",
       "version": 1
@@ -16745,7 +16836,7 @@
           }
         ]
       },
-      "summary": "Check a family definition text without keeping it: returns the report with stable codes and line numbers.",
+      "summary": "Check a definition: report with codes and lines.",
       "surface": "all",
       "text": "api.cmd.family_validate",
       "version": 1
@@ -16832,7 +16923,7 @@
           }
         ]
       },
-      "summary": "Offer a family definition as a draft in the family editor. The text is checked first; an invalid text is refused with the report. Nothing reaches the project until the person loads the draft.",
+      "summary": "Offer a checked definition as a draft in the family editor; only the person loads it.",
       "surface": "all",
       "text": "api.cmd.family_draft",
       "version": 1

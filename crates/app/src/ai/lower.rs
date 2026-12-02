@@ -224,9 +224,9 @@ pub fn lower_op_in(
         PlanOp::Delete { target } => vec![Op::Delete {
             target: lower_targets(target, sets)?,
         }],
-        PlanOp::NewType(t) => vec![lower_type(t)?],
+        PlanOp::NewType(t) if t.def.is_none() => vec![lower_type(t)?],
         PlanOp::NewParam(p) => vec![lower_param(p)?],
-        PlanOp::LoadFamily { .. } | PlanOp::PlaceFamily(_) => {
+        PlanOp::NewType(_) | PlanOp::LoadFamily { .. } | PlanOp::PlaceFamily(_) => {
             return Err("family text has no v1 form: family.define takes structured \
                         parameters, planes and forms"
                 .into())
@@ -1799,6 +1799,7 @@ fn lift_type(slot: u32, name: &str, fields: &[Field]) -> Result<NewType, String>
         material: f.opt_text("material")?.unwrap_or_default(),
         family: f.opt_text("family")?,
         values,
+        def: None,
     })
 }
 

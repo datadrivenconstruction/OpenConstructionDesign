@@ -1163,7 +1163,7 @@ fn load_family() -> Schema {
         (
             "place",
             opt(desc(
-                "Also place one instance, shown as a draft in the model: Apply places it, Edit in place opens the family to change first",
+                "Also place one instance, a draft in the model: Apply places it, Edit in place opens the family first",
                 obj(vec![
                     ("at", desc("Insertion point [x, y] or [x, y, z] in metres", arr_max(num(), 3))),
                     ("level", opt(desc("Level id or full level name; default the current level", one_of(vec![int(), str_()])))),
@@ -1983,6 +1983,14 @@ fn family_text_only() -> Schema {
     )])
 }
 
+fn family_find() -> Schema {
+    obj(vec![
+        ("query", str_max(MAX_FAMILY_NAME)),
+        ("category", opt(str_max(MAX_FAMILY_NAME))),
+        ("host", opt(enum_(&["none", "wall", "floor", "ceiling", "face"]))),
+    ])
+}
+
 fn family_name_only() -> Schema {
     obj(vec![("name", desc("A project family name", str_max(MAX_FAMILY_NAME)))])
 }
@@ -1998,7 +2006,7 @@ fn family_draft() -> Schema {
     ])
 }
 
-const LOAD_FAMILY_HELP: &str = "Plan: load a family definition. To make a family from a phrase or a photo, read family_reference once, write the text with parameters for what should vary, then call this with place: it is checked like family_draft and every visible body needs a material with a look (mat(...)). From a photo, first answer with the overall sizes and a part list, let the person correct them, then call.";
+const LOAD_FAMILY_HELP: &str = "Plan: load a family definition. First family_find: a known family needs only numbers. For a new one read family_reference once, make what varies a parameter, call with place; every visible body needs mat(...) with a look. From a photo, first answer with sizes and a part list to correct.";
 
 // A slice, not a fixed-size array: the count can never drift from the entries.
 static CATALOG: &[ToolSpec] = &[
@@ -2150,10 +2158,11 @@ static CATALOG: &[ToolSpec] = &[
     propose("supply_fixtures", "Plan: cold water, hot water and waste from a riser group to every plumbing fixture of a level or room, as one item.", supply_fixtures),
     propose("power_devices", "Plan: feed devices (sockets, lights, switches) from a panel: conduits routed, devices grouped into circuits within the breaker, voltage drop checked. Replies with the circuits.", power_devices),
     read("panel_schedule", "Circuits of a panel: devices, load, current, breaker, cable, length, voltage drop and findings, with totals and a table in the person's language.", panel_schedule).at_version(2),
-    read("family_read", "Definition text of a project family, to edit it as a draft.", family_name_only),
-    read("family_reference", "The family definition text reference: statements, units, the findings codes. Read it once before the first family_draft.", no_args),
-    read("family_validate", "Check a family definition text without keeping it: returns the report with stable codes and line numbers.", family_text_only),
-    draft("family_draft", "Offer a family definition as a draft in the family editor. The text is checked first; an invalid text is refused with the report. Nothing reaches the project until the person loads the draft.", family_draft),
+    read("family_find", "Look here before a new family: known ones and parameters; then only set numbers.", family_find),
+    read("family_read", "Text of a project family, to edit as a draft.", family_name_only),
+    read("family_reference", "Family text reference: statements, units, findings codes. Read once first.", no_args),
+    read("family_validate", "Check a definition: report with codes and lines.", family_text_only),
+    draft("family_draft", "Offer a checked definition as a draft in the family editor; only the person loads it.", family_draft),
     propose("load_requirements", "Read information requirements from a workbook path or from rows and offer them to the person, who saves them as the project's requirements. Every refused cell is listed with sheet, row and column; nothing is saved while any is refused.", load_requirements),
 ];
 
@@ -2583,6 +2592,7 @@ mod tests {
             "find_missing",
             "check_requirements",
             "requirements_report",
+            "family_find",
             "family_read",
             "family_validate",
             "family_reference",
@@ -2665,6 +2675,20 @@ mod tests {
             assert_eq!(spec(n).access, Access::Draft, "{n}");
         }
         assert_eq!(catalog().len(), reads.len() + writes.len() + drafts.len());
+    }
+
+    /// The size is that of the family tools before `family_find` joined them.
+    #[test]
+    fn looking_a_family_up_costs_no_more_prompt_than_before() {
+        let chars = |n: &str| {
+            let s = spec(n);
+            n.len() + s.summary.chars().count() + (s.input)().to_json().to_string().chars().count()
+        };
+        let tools =
+            ["family_find", "family_read", "family_reference", "family_validate", "family_draft", "load_family"];
+        let now: usize = tools.into_iter().map(chars).sum();
+        assert!(now <= 2805, "{now} characters");
+        assert!(spec("load_family").summary.contains("First family_find"));
     }
 
     #[test]
@@ -3050,8 +3074,8 @@ mod tests {
         let reads = catalog().iter().filter(|s| s.access == Access::Read).count();
         let names: HashSet<_> = catalog().iter().map(|s| s.name).collect();
         assert_eq!(names.len(), catalog().len(), "duplicate tool name");
-        assert_eq!((reads, catalog().len() - reads), (59, 66));
-        assert_eq!(catalog().len(), 125);
+        assert_eq!((reads, catalog().len() - reads), (60, 66));
+        assert_eq!(catalog().len(), 126);
     }
 
     #[test]
