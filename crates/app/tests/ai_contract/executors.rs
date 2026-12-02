@@ -92,16 +92,30 @@ fn finish(ed: &mut Editor, top: i64, before: &[TableRows], refusals: Vec<String>
             .map(|x| x.unwrap())
             .collect()
     };
-    let data = dump_except(&ed.model, NOT_MODEL);
+    let data = dump(&ed.model);
     if applied {
         let now = live_hash(&ed.model);
         ed.undo();
-        assert_same(&dump_except(&ed.model, NOT_MODEL), before, "one undo restores the project");
+        assert_same(&dump(&ed.model), before, "one undo restores the project");
         ed.redo();
         assert_eq!(live_hash(&ed.model), now, "redo brings the same state back");
     }
     let receipt = receipt_of(before, &data);
     Outcome { refusals, journal, data, receipt }
+}
+
+/// The project's tables; a value record keeps its cell (table, id, parameter): who, when and in
+/// which session differ between the executors by design.
+fn dump(m: &ddc_model::Model) -> Vec<TableRows> {
+    let mut d = dump_except(m, NOT_MODEL);
+    for (t, rows) in &mut d {
+        if t == "value_src" {
+            for r in rows.iter_mut() {
+                *r = r.splitn(4, '|').take(3).collect::<Vec<_>>().join("|");
+            }
+        }
+    }
+    d
 }
 
 pub struct Pure;
@@ -115,7 +129,7 @@ impl Executor for Pure {
         let (mut ed, _) = fixtures::open(base);
         let path = temp_file("contract_pure_base.ddc");
         ed.model.snapshot_to(&path).unwrap();
-        let before = dump_except(&ed.model, NOT_MODEL);
+        let before = dump(&ed.model);
         let top = ed.model.op_top().unwrap();
         let c = cfg(ScriptedProvider::new(vec![]));
         let mut run = PureRun::open(c, &path, ed.model.change_head(), view_of(&ed)).unwrap();
@@ -129,7 +143,10 @@ impl Executor for Pure {
         let steps = run.compiled();
         let applied = wrote(calls, &refusals) && !steps.steps.is_empty();
         if applied {
-            exec::apply(&mut ed, &steps).unwrap();
+            // the session records the assistant as the source of the values it sets
+            let src = ddc_model::ValueSrc::ai(ddc_model::SrcKind::Ai, 0, "", "", "");
+            let no_check = &mut |_: &mut Editor, _: i64| Ok(());
+            exec::apply_merge_verified_src(&mut ed, &steps, None, Some(src), no_check).unwrap();
         }
         finish(&mut ed, top, &before, refusals, applied)
     }
@@ -144,7 +161,7 @@ impl Executor for Chat {
 
     fn run(&mut self, base: &str, calls: &[Call]) -> Outcome {
         let (mut ed, _) = fixtures::open(base);
-        let before = dump_except(&ed.model, NOT_MODEL);
+        let before = dump(&ed.model);
         let top = ed.model.op_top().unwrap();
         let tools = calls.iter().map(|c| tool(&c.tool, c.args.clone())).collect();
         // one model step per call: the turn's limits fit every call (the bad-args case calls each write tool)
@@ -225,7 +242,7 @@ impl Executor for Wire {
 
     fn run(&mut self, base: &str, calls: &[Call]) -> Outcome {
         let (mut ed, _) = fixtures::open(base);
-        let before = dump_except(&ed.model, NOT_MODEL);
+        let before = dump(&ed.model);
         let top = ed.model.op_top().unwrap();
         let store: Arc<dyn SecretStore> = Arc::new(MemoryStore::new());
         let bridge = McpBridge::start(0, store.clone()).unwrap();
