@@ -275,6 +275,8 @@ limits! {
         tools: [], doc: "", src: ["app/src/ai/ui/settings.rs::MAX_OUTPUT_DEFAULT"];
     TYPES_PER_CALL = "types_per_call", 24, Count, G, "one plan item per type stays reviewable",
         tools: [], doc: "", src: ["app/src/ai/create_more.rs::MAX_TYPES_PER_CALL"];
+    DELETE_NAMED = "delete_named", 300, Count, G, "a reply names what a delete takes along up to here; more is counted",
+        tools: [], doc: "", src: ["app/src/ai/tools_write.rs::MAX_NAMED_GONE"];
     CRITIC_LISTED = "critic_listed", 12, Count, G, "findings listed per review cycle; the rest are counted",
         tools: [], doc: "", src: ["app/src/ai/critic_hook.rs::MAX_LISTED"];
     REPAIR_SHOWN = "repair_shown", 5, Count, G, "findings shown per family repair; the rest are counted",
