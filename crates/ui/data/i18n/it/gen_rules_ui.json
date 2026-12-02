@@ -1,4 +1,5 @@
 {
+ "api.cmd.add_services": "Aggiungere sprinkler e arredi al modello aperto secondo le regole del generatore",
  "api.cmd.compare_variants": "Costruisci e confronta varianti diverse di un progetto",
  "api.cmd.conflicts": "Trova il conflitto del brief e le correzioni delle regole che lo risolvono",
  "api.cmd.explain": "Spiega un elemento o il punteggio tramite le regole che lo determinano",

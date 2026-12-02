@@ -1,0 +1,74 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+//! Stages of the generator on the semantics of any model: a project read back from a model
+//! (storeys, rooms with outline, kind and owner, walls, slabs, shafts) gets the systems the
+//! build would give it, under the spec's rules and structure. Nothing of the layout is read.
+
+use super::fit_rules::rules_for;
+use super::furnish::{furnish, RoomIn};
+use super::{assembly, rules, svc, GProject, ProjectSpec};
+use std::collections::HashSet;
+
+/// The systems a model's semantics take, in the order they run.
+pub const SYSTEMS: [&str; 2] = ["furnish", "sprinkler"];
+
+/// Runs the named systems on `p` in [`SYSTEMS`] order; an unknown name is refused before any
+/// runs. Fixtures are appended after those `p` already has.
+pub fn add_services(spec: &ProjectSpec, p: &mut GProject, systems: &[String]) -> Result<(), String> {
+    if let Some(s) = systems.iter().find(|s| !SYSTEMS.contains(&s.as_str())) {
+        return Err(format!("unknown system {s}; known: {}", SYSTEMS.join(", ")));
+    }
+    if p.storeys.is_empty() {
+        return Err("the model has no storey with rooms".into());
+    }
+    let on = |s: &str| systems.iter().any(|x| x == s);
+    p.services.names = ["power", "cold", "hot", "sanitary"]
+        .iter()
+        .map(|k| svc::text(&["systems", k], spec.lang))
+        .collect();
+    assembly::with_structure(spec.design.structure, assembly::project_rating(spec), || {
+        rules::scoped(&spec.rules, || {
+            if on("furnish") {
+                fit_all(spec, p)?;
+            }
+            if on("sprinkler") {
+                if p.storeys[0].layout.slab.len() < 3 {
+                    return Err("the ground storey has no floor slab: sprinkler risers stand on its plate".to_string());
+                }
+                p.fire.name = super::names::tr(spec.lang, "", "Sprinklers");
+                super::sprinkler::sprinklers(p);
+            }
+            Ok(())
+        })
+    })
+}
+
+/// Fits out every room of every storey in its usable rectangle, by the spec's fit-out rules.
+fn fit_all(spec: &ProjectSpec, p: &mut GProject) -> Result<(), String> {
+    let rules = rules_for(spec.furnish.as_ref()).map_err(|e| e.join("; "))?;
+    let mut dwell = HashSet::new();
+    for s in p.storeys.iter_mut().chain(p.basements.iter_mut()) {
+        let l = &s.layout;
+        let mut index = vec![];
+        let mut rooms = vec![];
+        for (i, (g, r)) in l.rooms.iter().zip(&s.rooms).enumerate() {
+            let Some(rect) = super::anygeo::fitout::rect(l, &g.polygon) else { continue };
+            index.push(i);
+            rooms.push(RoomIn {
+                rect,
+                kind: r.kind,
+                owner: r.owner,
+                name: &g.name,
+                tags: spec.room_tags.of(r.kind, &g.name),
+                keep: vec![],
+            });
+        }
+        let (fx, fit) = furnish(l, &rooms, s.height, (spec.typology, spec.traits.one_household), &rules, &mut dwell);
+        s.layout.fixtures.extend(fx);
+        s.fit.extend(fit.into_iter().map(|mut f| {
+            f.room = index[f.room];
+            f
+        }));
+    }
+    Ok(())
+}

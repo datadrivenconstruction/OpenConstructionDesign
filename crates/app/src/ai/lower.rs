@@ -78,6 +78,7 @@ pub fn op_kind(op: &PlanOp) -> &'static str {
         PlanOp::Mep(_) => "mep",
         PlanOp::Project(_) => "project",
         PlanOp::Plant(_) => "plant",
+        PlanOp::Services(_) => "services",
         PlanOp::DrawingSet(..) => "drawing_set",
         PlanOp::Modify { .. } => "modify",
         PlanOp::Tool(_) => "tool",
@@ -260,6 +261,7 @@ pub fn lower_op_in(
                 .into())
         }
         PlanOp::Plant(_) => return Err("a plant is built when the plan compiles: lower the elements it produced".into()),
+        PlanOp::Services(_) => return Err("services are built when the plan compiles: lower the elements they produced".into()),
         PlanOp::DrawingSet(..) => return Err("a drawing set has no v1 form yet".into()),
         PlanOp::Modify { target, act } => lower_modify(lower_targets(target, sets)?, act)?,
         PlanOp::Tool(act) => lower_tool(act)?,

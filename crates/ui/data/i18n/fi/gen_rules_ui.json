@@ -1,4 +1,5 @@
 {
+ "api.cmd.add_services": "Lisää sprinklerit ja kalusteet avoimeen malliin generaattorin sääntöjen mukaan",
  "api.cmd.compare_variants": "Luo ja vertaile hankkeen eri vaihtoehtoja",
  "api.cmd.conflicts": "Etsi tehtävän ristiriita ja sääntömuutokset, jotka sen ratkaisevat",
  "api.cmd.explain": "Selitä elementti tai pistemäärä sen taustalla olevilla säännöillä",

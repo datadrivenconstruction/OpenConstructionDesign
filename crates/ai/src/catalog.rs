@@ -1840,6 +1840,15 @@ fn place_fixtures() -> Schema {
     ])
 }
 
+fn add_services() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("systems", desc("Systems to add: sprinkler (heads by coverage, branches, mains, risers), furnish (furniture and fittings by room kind)", arr_max(enum_(&["sprinkler", "furnish"]), 2))),
+        ("rules", opt(desc("{rule id: value} over the built-in generation rules, e.g. fire.head_spacing", map()))),
+    ])
+}
+
 fn route_mep() -> Schema {
     obj(vec![
         ("title", title()),
@@ -2106,6 +2115,7 @@ static CATALOG: &[ToolSpec] = &[
     )
     .at_version(6),
     propose("place_fixtures", "Plan: place fixtures and devices from the library (WC, Washbasin, Bathtub, Sink, Radiator, Supply Diffuser, Exhaust Grille, Ceiling Light, Socket Outlet, Light Switch, Distribution Board, Air Handling Unit) with their connectors. Replies with the new comp refs.", place_fixtures),
+    propose("add_services", "Plan: add generator systems to the open model however it was built (by hand, by the assistant, imported): the model is read as plan semantics (storeys, rooms by kind, walls, slabs, shafts) and the systems are laid on it by the generator's rules. Rooms of any outline, no corridor needed. Run again, it brings the same item to the model as it is now and keeps element ids.", add_services),
     propose("route_mep", "Plan: route a whole network from a source to target connectors. The router keeps clear of structure and other runs, cuts sleeves and slab holes, gives drains their fall, sizes every piece by flow and adds the fittings. Replies with the metrics of three variants. State the intent: never hand-place points. Air ducts: friction_pa_m sizes by equal friction and the metrics carry the critical path loss.", route_mep).at_version(3),
     propose("supply_fixtures", "Plan: cold water, hot water and waste from a riser group to every plumbing fixture of a level or room, as one item.", supply_fixtures),
     propose("power_devices", "Plan: feed devices (sockets, lights, switches) from a panel: conduits routed, devices grouped into circuits within the breaker, voltage drop checked. Replies with the circuits.", power_devices),
@@ -2582,6 +2592,7 @@ mod tests {
             "create_drawing_set",
             "deliver_project",
             "place_fixtures",
+            "add_services",
             "route_mep",
             "supply_fixtures",
             "power_devices",
@@ -2973,8 +2984,8 @@ mod tests {
         let reads = catalog().iter().filter(|s| s.access == Access::Read).count();
         let names: HashSet<_> = catalog().iter().map(|s| s.name).collect();
         assert_eq!(names.len(), catalog().len(), "duplicate tool name");
-        assert_eq!((reads, catalog().len() - reads), (58, 64));
-        assert_eq!(catalog().len(), 122);
+        assert_eq!((reads, catalog().len() - reads), (58, 65));
+        assert_eq!(catalog().len(), 123);
     }
 
     #[test]

@@ -29,6 +29,7 @@ use std::collections::{BTreeMap, BTreeSet};
 mod dc_plan;
 mod net;
 mod same;
+pub mod services;
 mod timber_plan;
 
 /// `prop.kind` of the stored projects.
@@ -360,7 +361,7 @@ fn load(m: &Model, pid: &str) -> Result<Stored, PlanError> {
         let Some(rest) = key.strip_prefix(&format!("{pid}|")) else {
             continue;
         };
-        if rest == "spec" {
+        if rest == "spec" || rest == services::HEAD {
             s.head = serde_json::from_str(&value).unwrap_or(J::Null);
         } else if let Some(b) = rest.strip_prefix('b').and_then(|b| b.parse().ok()) {
             for (rel, r) in value.lines().filter_map(Rec::parse) {
@@ -1411,12 +1412,9 @@ fn key_props(m: &Model, sy: &Sync, keys: &BTreeMap<u32, String>) -> Vec<PropSet>
 /// Records by storey block; only blocks whose text changed are written.
 fn recipe_props(sy: &Sync, pid: &str, head: &J) -> Vec<PropSet> {
     let text = |v: String| Some(Value::Text(v));
-    let mut out = vec![prop(
-        RECIPE,
-        0,
-        &format!("{pid}|spec"),
-        text(head.to_string()),
-    )];
+    // the stored services keep their head apart, so they never read as a project
+    let key = if pid == services::SERVICES_ID { services::HEAD } else { "spec" };
+    let mut out = vec![prop(RECIPE, 0, &format!("{pid}|{key}"), text(head.to_string()))];
     let mut blocks: BTreeMap<u32, String> = BTreeMap::new();
     for (rel, r) in &sy.recs {
         let b = blocks.entry(rel / slots::PER_STOREY).or_default();

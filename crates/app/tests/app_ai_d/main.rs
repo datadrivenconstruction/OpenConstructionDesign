@@ -8,6 +8,7 @@ mod e2e_ai_common;
 #[path = "../e2e_common/mod.rs"]
 mod e2e_common;
 
+mod e2e_add_services;
 mod e2e_ai_h04_stadium;
 mod e2e_ai_h05_tower;
 mod e2e_ai_h10;

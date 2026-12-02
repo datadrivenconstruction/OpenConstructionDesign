@@ -1,4 +1,5 @@
 {
+ "api.cmd.add_services": "Tilføj sprinklere og møbler til den åbne model efter generatorens regler",
  "api.cmd.compare_variants": "Byg og sammenlign forskellige varianter af et projekt",
  "api.cmd.conflicts": "Find konflikten i et program og de regelrettelser, der løser den",
  "api.cmd.explain": "Forklar et element eller scoren ud fra de regler, der ligger bag",

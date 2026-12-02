@@ -9,7 +9,7 @@
 //! T, Y and ring plans are the same operation. Every decision number is a rule.
 
 mod curves;
-mod fitout;
+pub(crate) mod fitout;
 pub(crate) mod grid;
 mod roof;
 pub(crate) mod shape;

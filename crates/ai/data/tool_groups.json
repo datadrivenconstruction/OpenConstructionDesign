@@ -27,7 +27,7 @@
     {"name": "steel", "about": "steel connections: plates, bolts, welds",
      "tools": ["connect_members"]},
     {"name": "mep", "about": "fixtures, routed ducts and pipes, water supply, power circuits, panel schedules",
-     "tools": ["place_fixtures", "route_mep", "supply_fixtures", "power_devices", "panel_schedule"]},
+     "tools": ["place_fixtures", "add_services", "route_mep", "supply_fixtures", "power_devices", "panel_schedule"]},
     {"name": "drawings", "about": "a printable drawing set",
      "tools": ["create_drawing_set", "render_sheet"]},
     {"name": "delivery", "about": "a new building from a brief through to PDF and IFC files",

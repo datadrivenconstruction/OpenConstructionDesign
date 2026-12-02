@@ -289,6 +289,12 @@ fn kind_of_fixtures(fams: &[&str]) -> Option<RoomKind> {
 
 /// Reads the plan semantics of every level of the model.
 pub fn import(m: &Model) -> Result<Imported, String> {
+    import_except(m, &BTreeSet::new())
+}
+
+/// [`import`] as if the components in `skip` were not there: what an earlier run of the
+/// stages placed is not read back as the building's own.
+pub fn import_except(m: &Model, skip: &BTreeSet<i64>) -> Result<Imported, String> {
     let levels: Vec<(i64, String, f64)> = query(
         m,
         "SELECT id, name, elevation FROM level ORDER BY elevation, id",
@@ -354,6 +360,7 @@ pub fn import(m: &Model) -> Result<Imported, String> {
             ))
         },
     )?;
+    let comps: Vec<_> = comps.into_iter().filter(|c| !skip.contains(&c.0)).collect();
     let has_rooms: BTreeSet<i64> = rooms.iter().map(|r| r.1).collect();
     let roof_like = |id: i64| {
         !has_rooms.contains(&id)
