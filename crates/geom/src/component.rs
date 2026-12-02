@@ -536,7 +536,12 @@ fn connector(rest: &str) -> Result<Connector, String> {
                 } else if let Some(s) = crate::mep::SystemKind::parse(w) {
                     system = Some(s);
                 } else {
-                    return Err(format!("unexpected '{w}'"));
+                    let names = |v: Vec<&str>| v.join(", ");
+                    return Err(format!(
+                        "unexpected '{w}': kind is one of {}; system is one of {}",
+                        names(crate::mep::Domain::ALL.iter().map(|d| d.name()).collect()),
+                        names(crate::mep::SystemKind::ALL.iter().map(|d| d.name()).collect()),
+                    ));
                 }
             }
             ("at", Some(a)) => at = Some(exprs::<3>("at", a)?),
