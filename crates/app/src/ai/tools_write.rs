@@ -978,7 +978,7 @@ fn delete_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
 }
 
 /// Deletions up to this many are named in the reply; a larger one keeps its counts.
-const MAX_NAMED_GONE: usize = 300;
+const MAX_NAMED_GONE: usize = ddc_ai::limits::DELETE_NAMED.us();
 
 fn layers_of(fields: &J, known: &[String]) -> Result<Vec<LayerSpec>, String> {
     let Some(list) = fields["layers"].as_array() else {
