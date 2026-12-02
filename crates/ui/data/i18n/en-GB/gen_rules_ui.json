@@ -5,6 +5,7 @@
  "api.cmd.get_rule": "Read one rule: value, range, layer and description",
  "api.cmd.list_rules": "List the rules of a generated project by group",
  "api.cmd.lock": "Lock rules, storeys, rooms or zones against regeneration",
+ "api.cmd.plan_semantics": "Read the building semantics of the model: storeys, spaces, walls, shafts",
  "api.cmd.regenerate": "Regenerate a project around its locks",
  "api.cmd.set_rule": "Set rule values, weights or tiers within their ranges",
  "api.cmd.unlock": "Release locks of a generated project",

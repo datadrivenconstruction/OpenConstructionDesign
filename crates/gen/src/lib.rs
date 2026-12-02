@@ -72,6 +72,24 @@ pub enum WallRole {
 }
 
 impl WallRole {
+    pub const ALL: [WallRole; 5] = [WallRole::Exterior, WallRole::Party, WallRole::Partition, WallRole::Corridor, WallRole::Retaining];
+
+    /// The word a model property stores for this role.
+    pub fn key(self) -> &'static str {
+        match self {
+            WallRole::Exterior => "exterior",
+            WallRole::Party => "party",
+            WallRole::Partition => "partition",
+            WallRole::Corridor => "corridor",
+            WallRole::Retaining => "retaining",
+        }
+    }
+
+    pub fn parse(s: &str) -> Option<WallRole> {
+        let s = s.trim().to_lowercase();
+        Self::ALL.into_iter().find(|r| r.key() == s)
+    }
+
     /// The thickness of the build-up the rules in force give this role
     /// ([`project::assembly`]); outside a build, under the built-in rules.
     pub fn thickness(self) -> f64 {
@@ -337,6 +355,25 @@ pub enum ShaftKind {
     Duct,
     Riser,
     Electrical,
+}
+
+impl ShaftKind {
+    pub const ALL: [ShaftKind; 4] = [ShaftKind::Lift, ShaftKind::Duct, ShaftKind::Riser, ShaftKind::Electrical];
+
+    /// The word a model property stores for this kind.
+    pub fn key(self) -> &'static str {
+        match self {
+            ShaftKind::Lift => "lift",
+            ShaftKind::Duct => "duct",
+            ShaftKind::Riser => "riser",
+            ShaftKind::Electrical => "electrical",
+        }
+    }
+
+    pub fn parse(s: &str) -> Option<ShaftKind> {
+        let s = s.trim().to_lowercase();
+        Self::ALL.into_iter().find(|k| k.key() == s)
+    }
 }
 
 impl GShaft {

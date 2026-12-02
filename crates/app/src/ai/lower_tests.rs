@@ -92,6 +92,7 @@ fn every_elem() -> Vec<NewElem> {
             number: "101".into(),
             point: (1.0, 1.0),
             height: 2.7,
+            kind: String::new(),
         },
         NewElem::Column {
             level: 1,
@@ -750,6 +751,7 @@ fn an_ai_room_and_column_are_made_in_one_step_with_the_room_height() {
             number: "101".into(),
             point: (1.0, 1.0),
             height: 2.7,
+            kind: String::new(),
         },
         NewElem::Column {
             level: lvl,
@@ -809,6 +811,7 @@ fn an_ai_slab_with_a_bad_outline_changes_nothing() {
             number: String::new(),
             point: (1.0, 1.0),
             height: 2.7,
+            kind: String::new(),
         },
         NewElem::Slab {
             level: lvl,

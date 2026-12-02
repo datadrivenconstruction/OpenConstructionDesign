@@ -70,6 +70,71 @@ pub fn parse(word: &str) -> Option<(RoomKind, Option<&'static KindDef>)> {
     }
 }
 
+/// Kinds a room name may name, in the order a tie between equally long stems is broken.
+const NAMED: [RoomKind; 23] = [
+    RoomKind::Corridor,
+    RoomKind::Stair,
+    RoomKind::Lift,
+    RoomKind::Living,
+    RoomKind::Bedroom,
+    RoomKind::Kitchen,
+    RoomKind::Bath,
+    RoomKind::Wc,
+    RoomKind::Hall,
+    RoomKind::Storage,
+    RoomKind::Office,
+    RoomKind::Meeting,
+    RoomKind::Classroom,
+    RoomKind::Lab,
+    RoomKind::Staff,
+    RoomKind::Lobby,
+    RoomKind::Technical,
+    RoomKind::Parking,
+    RoomKind::Retail,
+    RoomKind::Dining,
+    RoomKind::Workshop,
+    RoomKind::Ward,
+    RoomKind::Gym,
+];
+
+/// Lower case, one space between words, the Cyrillic yo read as ye.
+fn plain(s: &str) -> String {
+    let low: String = s
+        .trim()
+        .to_lowercase()
+        .replace('\u{451}', "\u{435}")
+        .chars()
+        .map(|c| if c.is_alphanumeric() { c } else { ' ' })
+        .collect();
+    low.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// The kind a room's name says, in any language: the whole name as a kind word, else the
+/// longest stem of the room name lists (`data/lang/<locale>/room_names.json`) that starts a
+/// word of the name, else one of its words as a kind word. `None` when nothing matches.
+pub fn of_name(name: &str) -> Option<RoomKind> {
+    let joined = plain(name);
+    let word_kind = |w: &str| parse(w).map(|k| k.0).or_else(|| RoomKind::from_key(w));
+    if let Some(k) = word_kind(&joined) {
+        return Some(k);
+    }
+    let padded = format!(" {joined}");
+    let mut best: Option<(usize, RoomKind)> = None;
+    for k in NAMED {
+        for stem in crate::lang::words("room_names", k.key()) {
+            let stem = plain(stem);
+            if stem.is_empty() || !padded.contains(&format!(" {stem}")) {
+                continue;
+            }
+            let n = stem.chars().count();
+            if best.is_none_or(|b| n > b.0) {
+                best = Some((n, k));
+            }
+        }
+    }
+    best.map(|b| b.1).or_else(|| joined.split(' ').find_map(word_kind))
+}
+
 /// Every word a brief may use, for the hints of a wrong one.
 pub fn words() -> Vec<&'static str> {
     let mut w: Vec<&'static str> = RoomKind::ASKED.to_vec();
@@ -108,4 +173,27 @@ pub fn check(asked: &[Asked], rules: &RuleSet, multi_storey: bool, notes: &mut V
         }
     }
     bad
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn room_names_of_any_listed_language_give_their_kind() {
+        let cases = [
+            ("\u{41a}\u{430}\u{431}\u{438}\u{43d}\u{435}\u{442}", Some(RoomKind::Office)),
+            ("\u{41b}\u{435}\u{441}\u{442}\u{43d}\u{438}\u{447}\u{43d}\u{430}\u{44f} \u{43a}\u{43b}\u{435}\u{442}\u{43a}\u{430}", Some(RoomKind::Stair)),
+            ("\u{421}\u{430}\u{43d}\u{443}\u{437}\u{435}\u{43b} \u{43c}\u{443}\u{436}.", Some(RoomKind::Wc)),
+            ("\u{42d}\u{43b}\u{435}\u{43a}\u{442}\u{440}\u{43e}\u{449}\u{438}\u{442}\u{43e}\u{432}\u{430}\u{44f}", Some(RoomKind::Technical)),
+            ("Bathroom 2", Some(RoomKind::Bath)),
+            ("Hallway", Some(RoomKind::Corridor)),
+            ("corridor", Some(RoomKind::Corridor)),
+            ("Office 101", Some(RoomKind::Office)),
+            ("Room 7", None),
+        ];
+        for (name, kind) in cases {
+            assert_eq!(of_name(name), kind, "{name}");
+        }
+    }
 }

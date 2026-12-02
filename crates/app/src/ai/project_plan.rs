@@ -7,6 +7,7 @@
 //! An element changed or deleted by hand since is left alone and listed as a skip.
 
 use super::exec::{ModelStep, NewResolved, PropSet};
+use super::gen_import;
 use super::gen_map::{free_grid, layout_items, level_taken, new_level, new_type, type_ref, Bound};
 use super::plan::{
     compile_create, push, resolve_group, CompileCx, ElRef, IdOrNew, NewElem, PlanError, RoofVault,
@@ -637,6 +638,9 @@ struct Sync {
     /// Slots created or changed now: their rows are hashed at the end.
     fresh: BTreeSet<u32>,
     roles: BTreeMap<u32, WallRole>,
+    /// Plan semantics of the room and shaft slots as properties (`RoomKind`, `Unit`, `ShaftKind`):
+    /// what an importer reads back; `None` clears a stale value.
+    sem: BTreeMap<u32, Vec<(&'static str, Option<String>)>>,
     /// Type, mark, swing and ratings of every opening slot the builder asks for.
     opens: BTreeMap<u32, ddc_gen::GOpeningType>,
     /// Fire resistance in minutes of the rated walls, by slot.
@@ -752,6 +756,7 @@ fn update(
             number,
             point,
             height,
+            ..
         } => vec![Edit::Room {
             id,
             spec: RoomSpec {
@@ -1317,6 +1322,13 @@ fn structure_props(sy: &Sync, fire: &str, slab_fire: Option<u32>, ids: &[(u32, &
                     None => bearing.then(|| Value::Text(fire.to_string())),
                 };
                 out.push(prop("wall", r.id, WALL_FIRE, f));
+                let role = sy.roles.get(rel).map(|x| Value::Text(x.key().to_string()));
+                out.push(prop("wall", r.id, gen_import::WALL_ROLE, role));
+            }
+            "room" | "shaft" => {
+                for (key, v) in sy.sem.get(rel).into_iter().flatten() {
+                    out.push(prop(&r.table, r.id, key, v.clone().map(Value::Text)));
+                }
             }
             "opening" => {
                 if let Some(min) = sy.door_fires.get(rel) {
@@ -2242,6 +2254,7 @@ pub fn compile(
         recs: BTreeMap::new(),
         fresh: BTreeSet::new(),
         roles: BTreeMap::new(),
+        sem: BTreeMap::new(),
         opens: BTreeMap::new(),
         fires: BTreeMap::new(),
         door_fires: BTreeMap::new(),
@@ -2350,6 +2363,17 @@ pub fn compile(
             if let Some(f) = w.fire {
                 sy.fires.insert(first + slots::WALLS + i as u32, f.minutes);
             }
+        }
+        for (i, r) in s.rooms.iter().enumerate() {
+            let unit = match r.owner {
+                project::PRole::Apartment(a) => Some(a.to_string()),
+                project::PRole::Public => None,
+            };
+            let sem = vec![(gen_import::ROOM_KIND, Some(r.kind.key().to_string())), (gen_import::UNIT, unit)];
+            sy.sem.insert(first + slots::ROOMS + i as u32, sem);
+        }
+        for (i, h) in s.layout.shafts.iter().enumerate() {
+            sy.sem.insert(first + slots::SHAFTS + i as u32, vec![(gen_import::SHAFT_KIND, Some(h.kind.key().to_string()))]);
         }
         for (i, o) in s.layout.openings.iter().enumerate().filter(|(_, o)| o.door) {
             if let Some(f) = s.layout.walls.get(o.wall).and_then(|w| w.fire) {

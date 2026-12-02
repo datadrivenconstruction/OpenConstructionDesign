@@ -42,6 +42,7 @@ fn step(
         recs: BTreeMap::new(),
         fresh: BTreeSet::new(),
         roles: BTreeMap::new(),
+        sem: BTreeMap::new(),
         opens: BTreeMap::new(),
         fires: BTreeMap::new(),
         door_fires: BTreeMap::new(),

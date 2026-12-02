@@ -5,6 +5,7 @@
  "api.cmd.get_rule": "Baca satu aturan: nilai, rentang, lapisan, dan deskripsi",
  "api.cmd.list_rules": "Daftar aturan proyek yang dihasilkan per grup",
  "api.cmd.lock": "Kunci aturan, lantai, ruangan, atau zona dari pembangkitan ulang",
+ "api.cmd.plan_semantics": "Baca semantik bangunan pada model: lantai, ruang, dinding, shaft",
  "api.cmd.regenerate": "Bangun ulang proyek dengan mempertahankan kunci",
  "api.cmd.set_rule": "Atur nilai, bobot, atau tingkat aturan dalam rentangnya",
  "api.cmd.unlock": "Lepas kunci proyek yang dihasilkan",
