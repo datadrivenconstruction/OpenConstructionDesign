@@ -1288,16 +1288,16 @@ fn load_family() -> Schema {
         ("title", title()),
         ("why", why()),
         ("def", opt(desc("Family definition text", str_()))),
-        ("draft", opt(desc("The draft_id of a reply: its checked text is loaded instead of def", str_max(MAX_FAMILY_NAME)))),
+        ("draft", opt(desc("Instead of def: a draft_id", str_max(MAX_FAMILY_NAME)))),
         (
             "place",
             opt(desc(
-                "Also place one instance, a draft in the model: Apply places it, Edit in place opens the family first",
+                "Also place one draft instance; Apply places it",
                 obj(vec![
-                    ("at", desc("Insertion point [x, y] or [x, y, z] in metres", arr_max(num(), 3))),
-                    ("level", opt(desc("Level id or full level name; default the current level", one_of(vec![int(), str_()])))),
-                    ("rotation", opt(desc("Rotation about z, degrees", num()))),
-                    ("type", opt(desc("Type name of the family; default its first type", str_max(MAX_FAMILY_NAME)))),
+                    ("at", desc("[x, y] or [x, y, z] in metres", arr_max(num(), 3))),
+                    ("level", opt(desc("Level id or name; default current", one_of(vec![int(), str_()])))),
+                    ("rotation", opt(desc("Degrees about z", num()))),
+                    ("type", opt(desc("Type; default the first", str_max(MAX_FAMILY_NAME)))),
                 ]),
             )),
         ),
@@ -2167,14 +2167,14 @@ fn family_draft() -> Schema {
     obj(vec![
         (
             "text",
-            opt(desc("The family definition text, at most 200 KB", str_())),
+            opt(desc("Definition text, at most 200 KB", str_())),
         ),
         (
             "patch",
             opt(desc("Instead of text: lines that replace the same head and name; `-head name` removes", arr(str_()))),
         ),
-        ("name", opt(desc("Draft name; default: the family name in the text", str_max(MAX_FAMILY_NAME)))),
-        ("base_family", opt(desc("A project family this draft edits", str_max(MAX_FAMILY_NAME)))),
+        ("name", opt(desc("Default: the family name", str_max(MAX_FAMILY_NAME)))),
+        ("base_family", opt(desc("Project family to edit", str_max(MAX_FAMILY_NAME)))),
     ])
 }
 
@@ -2186,7 +2186,7 @@ fn family_quick() -> Schema {
     ])
 }
 
-const LOAD_FAMILY_HELP: &str = "Plan: load a family definition. First family_find: a known family needs only numbers. For a new one call family_quick and pass its draft_id as draft. If that fails, or from a photo, read family_reference once, make what varies a parameter, call with place; every visible body needs mat(...) with a look. From a photo, first answer with sizes and a part list to correct.";
+const LOAD_FAMILY_HELP: &str = "Plan: load a family. First family_find: known ones need only numbers. New: family_quick, then its draft_id as draft. If that fails, or for a photo: read family_reference, make what varies a parameter, use place; visible bodies need mat(...) with a look. Photo: first answer sizes and parts to correct.";
 
 // A slice, not a fixed-size array: the count can never drift from the entries.
 static CATALOG: &[ToolSpec] = &[
@@ -2343,11 +2343,11 @@ static CATALOG: &[ToolSpec] = &[
     read("check_connections", "Rule findings of placed connections (ids, a level or all) or of one proposed connection (type, members, params): bolt and fastener spacing, end and edge distances (EN 1993-1-8, EN 1995-1-1, concrete minimums), plate thickness against fastener size and clashes, each with rule, severity, part and a hint to fix it. Geometry only, no force check.", check_connections),
     propose("mate_connectors", MATE_CONNECTORS_HELP, mate_connectors).plan_item().with_effect(Effect::Overwrites),
     read("panel_schedule", "Circuits of a panel: devices, load, current, breaker, cable, length, voltage drop and findings, with totals and a table in the person's language.", panel_schedule).at_version(2),
-    read("family_find", "Look here before a new family: known ones and parameters; then only set numbers.", family_find),
+    read("family_find", "Look here first: known families and parameters.", family_find),
     read("family_read", "Text of a project family, to edit as a draft.", family_name_only),
     read("family_reference", "Family text reference: statements, units, findings codes. Read once first.", no_args),
     read("family_validate", "Check a definition: report with codes and lines.", family_text_only),
-    draft("family_draft", "Offer a checked definition as a draft in the family editor; an invalid text is refused with the report: then send only patch lines. Only the person loads it.", family_draft).at_version(2),
+    draft("family_draft", "Offer a checked draft to the family editor; after a refusal send only patch lines. Only the person loads it.", family_draft).at_version(2),
     draft("family_quick", "Make a family from a brief at low cost: one separate model request writes the text, the program checks it and it becomes a draft as with family_draft. Answers draft_id for load_family. Use it first; if it fails, write the text yourself.", family_quick),
     propose("load_requirements", "Read information requirements from a workbook path or from rows and offer them to the person, who saves them as the project's requirements. Every refused cell is listed with sheet, row and column; nothing is saved while any is refused.", load_requirements),
 ];
