@@ -33,15 +33,21 @@ pub(crate) fn mats(db: &Connection) -> Result<HashMap<(String, i64), Mat>, Error
 /// Sets the member materials of a spec that does not name them (joinery families always,
 /// steel families when a member is not steel).
 pub(crate) fn fill_mats(db: &Connection, s: &mut SteelConnSpec) -> Result<(), Error> {
-    if s.params.mat.is_some() {
-        return Ok(());
+    if s.params.mat.is_none() {
+        fill_from(&mats(db)?, s);
     }
-    let m = mats(db)?;
+    Ok(())
+}
+
+/// [`fill_mats`] with the materials already read.
+pub(crate) fn fill_from(m: &HashMap<(String, i64), Mat>, s: &mut SteelConnSpec) {
+    if s.params.mat.is_some() {
+        return;
+    }
     let v: Vec<Mat> = s.members.iter().map(|k| m.get(k).copied().unwrap_or(Mat::Steel)).collect();
     if s.kind.is_joinery() || v.iter().any(|x| *x != Mat::Steel) {
         s.params.mat = Some(v);
     }
-    Ok(())
 }
 
 /// A proposed connection: its topology, the spec to place (None when the materials take no

@@ -234,6 +234,9 @@ fn spec_check_on(
     have: &Have,
     s: &SteelConnSpec,
 ) -> Result<(), Error> {
+    if let Some(why) = s.kind.cut_not_made() {
+        return Err(Error::Invalid(format!("steel_conn: {why}")));
+    }
     if let Some(&(id, kind)) = have.get(&sorted(&s.members)) {
         return Err(taken(id, kind));
     }
@@ -983,8 +986,9 @@ impl Model {
             return Ok(vec![]);
         }
         let mut filled = ss.to_vec();
+        let mats = crate::conn_suggest::mats(&self.db)?;
         for s in &mut filled {
-            crate::conn_suggest::fill_mats(&self.db, s)?;
+            crate::conn_suggest::fill_from(&mats, s);
         }
         let ss = &filled[..];
         let prep = crate::perf::span("steel_conn.index");

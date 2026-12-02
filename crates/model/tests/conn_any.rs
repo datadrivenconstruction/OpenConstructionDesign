@@ -66,6 +66,13 @@ fn timber_and_concrete_nodes_are_proposed_placed_and_undone_in_one_step() {
         .filter(|s| s.kind != ConnKind::BasePlate)
         .collect();
     assert_eq!(specs.len(), 2);
+    // a joint whose timber is not cut is refused here too, not only by the assistant tools
+    for kind in [ConnKind::HalfLap, ConnKind::MortiseTenon] {
+        let uncut = ddc_model::SteelConnSpec { kind, ..specs[0].clone() };
+        let e = m.add_steel_conn(&uncut).unwrap_err().to_string();
+        assert!(e.contains("cut not made"), "{e}");
+    }
+    assert!(m.steel_conns().unwrap().is_empty());
     let solids0 = m.solids(None).unwrap().len();
     let ids = m.add_steel_conns(&specs).unwrap();
     let mut parts = 0;
