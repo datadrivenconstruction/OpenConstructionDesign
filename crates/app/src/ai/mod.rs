@@ -6,6 +6,8 @@
 pub mod card;
 pub mod agent_view;
 pub mod achieved;
+mod achieved_fixed;
+mod advice;
 pub mod apply_job;
 pub mod apply_verify;
 pub mod attach;

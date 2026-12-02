@@ -517,6 +517,18 @@ pub struct Port {
     pub size: f64,
 }
 
+/// The refusal of an unknown statement head: the heads there are, and where `void` belongs.
+fn unknown_statement(head: &str) -> String {
+    if matches!(head, "void" | "cut" | "subtract" | "opening") {
+        return format!(
+            "unknown statement '{head}': a cut is a body with the word void, such as \
+             extrude Cut void rect(-0.5m, 0m, 0.5m, 0.1m) z(0m, 2m)"
+        );
+    }
+    let all: Vec<&str> = HEADS.iter().chain(ext::STMTS.iter()).copied().collect();
+    format!("unknown statement '{head}'; statements: {}", all.join(", "))
+}
+
 fn connector(rest: &str) -> Result<Connector, String> {
     let it = items(rest)?;
     let usage =
@@ -533,7 +545,11 @@ fn connector(rest: &str) -> Result<Connector, String> {
                 } else if let Some(s) = crate::mep::SystemKind::parse(w) {
                     system = Some(s);
                 } else {
-                    return Err(format!("unexpected '{w}'"));
+                    return Err(format!(
+                        "unexpected '{w}': give one of {}, then if wanted a system: {}",
+                        crate::mep::Domain::ALL.map(|d| d.name()).join(", "),
+                        crate::mep::SystemKind::ALL.map(|k| k.name()).join(", "),
+                    ));
                 }
             }
             ("at", Some(a)) => at = Some(exprs::<3>("at", a)?),
@@ -845,7 +861,7 @@ impl Family {
             let (head, rest) = st.split_once(char::is_whitespace).unwrap_or((&st, ""));
             let rest = rest.trim();
             if !HEADS.contains(&head) && !ext::STMTS.contains(&head) {
-                return Err(pe(format!("unknown statement '{head}'")));
+                return Err(pe(unknown_statement(head)));
             }
             match head {
                 "family" => f.name = unquote(rest).unwrap_or_else(|| rest.to_string()),

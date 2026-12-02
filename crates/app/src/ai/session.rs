@@ -1516,7 +1516,11 @@ impl Core {
                 }
             }
             Err(e) => {
-                let r = fmt::error(&e);
+                let r = fmt::error_with(&e, || {
+                    let mut r = super::advice::advise(self, name, args)?;
+                    r.args = r.args.filter(|a| catalog::validate(spec, a).is_ok());
+                    Some(r)
+                });
                 self.flagged += r.flagged;
                 ToolOutcome {
                     text: r.text,

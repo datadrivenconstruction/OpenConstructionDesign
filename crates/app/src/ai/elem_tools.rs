@@ -106,7 +106,11 @@ pub fn elem_set(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let row = rows
         .iter()
         .find(|r| r.name == name)
-        .ok_or_else(|| format!("{}:{id} has no parameter {}; elem_describe lists them", f.table, fmt::text(&name)))?;
+        .ok_or_else(|| {
+            let have: Vec<String> = rows.iter().filter(|r| r.editable).map(|r| fmt::text(&r.name)).collect();
+            let have = ddc_ai::contract::words(&have);
+            format!("{}:{id} has no parameter {}; elem_describe lists them: {have}", f.table, fmt::text(&name))
+        })?;
     if !row.editable {
         let why = if row.formula { "it is computed by a family formula" } else { "it is edited by the kind's own tools" };
         return Err(format!("{} cannot be set: {why}", fmt::text(&name)));
@@ -139,7 +143,11 @@ pub fn elem_set_type(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Strin
             let hit = types
                 .iter()
                 .find(|x| x.name == t || t.parse::<i64>().ok() == Some(x.r.id))
-                .ok_or_else(|| format!("no type {} for {}:{id}; elem_describe lists them", fmt::text(t), f.table))?;
+                .ok_or_else(|| {
+                    let have: Vec<String> = types.iter().map(|x| fmt::text(&x.name)).collect();
+                    let have = ddc_ai::contract::words(&have);
+                    format!("no type {} for {}:{id}; elem_describe lists them: {have}", fmt::text(t), f.table)
+                })?;
             Some(hit.r.id)
         }
     };
