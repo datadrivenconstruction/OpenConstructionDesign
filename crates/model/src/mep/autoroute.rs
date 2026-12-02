@@ -418,7 +418,7 @@ fn critical(
 
 /// Replaces level square corners by two 45 degree bends `c` from the corner, where both legs
 /// keep `keep` of straight, no branch joins near and `free` allows the new piece.
-fn ease_turns(
+pub(super) fn ease_turns(
     pts: &mut Vec<V3>,
     c: f64,
     keep: f64,

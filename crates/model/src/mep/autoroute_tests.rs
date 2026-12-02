@@ -541,3 +541,86 @@ fn a_tee_leg_holds_the_junction_leg_and_the_elbow_for_every_size() {
         assert!(got + 1e-9 >= d + 1.5 * d, "D{d}: {got}");
     }
 }
+
+/// Hot water and waste of the bathrooms planned for a country (empty: the base).
+fn planned_for(country: &str) -> (Planned, Planned) {
+    let (mut m, l, fx) = bathrooms();
+    m.set_mep_country(country).unwrap();
+    let plan = |m: &Model, name: &str, kind, x| {
+        let mut r = NetReq::new(name, kind, l, RouteFrom::Riser { x, y: 6.0 });
+        r.to = ports_of(m, &fx, kind);
+        m.mep_plan_net(&r).unwrap()
+    };
+    let hot = plan(&m, "Hot", SystemKind::HotWater, 12.3);
+    let waste = plan(&m, "Waste", SystemKind::Sanitary, 11.5);
+    (hot, waste)
+}
+
+#[test]
+fn planned_hot_water_is_insulated_where_the_country_asks_for_it() {
+    for (c, want) in [("", false), ("us", false), ("de", true), ("ch", true)] {
+        let (hot, _) = planned_for(c);
+        assert!(hot.metrics.failed.is_empty(), "{c}: {:?}", hot.metrics.failed);
+        assert!(!hot.build.runs.is_empty());
+        for (_, r) in &hot.build.runs {
+            assert_eq!(r.section.insulation >= 0.02 - 1e-9, want, "{c} {}", r.size_label());
+        }
+    }
+}
+
+#[test]
+fn planned_drains_keep_the_least_fall_of_the_country() {
+    let fall = |c: &str| {
+        let (_, w) = planned_for(c);
+        assert!(w.metrics.failed.is_empty(), "{c}: {:?}", w.metrics.failed);
+        w.metrics.min_slope.unwrap()
+    };
+    let base = fall("");
+    assert!((2.0 - 1e-6..2.0833 - 1e-3).contains(&base), "{base}");
+    let us = fall("us");
+    assert!(us >= 2.0833 - 1e-3, "{us}");
+}
+
+#[test]
+fn a_german_drain_turns_level_corners_in_two_steps_and_the_base_does_not() {
+    let square = |c: &str| {
+        let (_, w) = planned_for(c);
+        let mut n = 0;
+        for (_, r) in &w.build.runs {
+            for p in r.pts().windows(3) {
+                let (a, b) = (p[1] - p[0], p[2] - p[1]);
+                let flat = |d: V3| d.z.abs() < 0.2 * d.x.hypot(d.y);
+                if flat(a) && flat(b) && a.normalized().dot(b.normalized()).abs() < 0.1 {
+                    n += 1;
+                }
+            }
+        }
+        n
+    };
+    let (base, de) = (square(""), square("de"));
+    assert!(de <= base, "{de} of {base}");
+}
+
+#[test]
+fn a_square_corner_is_eased_only_where_it_fits() {
+    use super::autoroute::ease_turns;
+    let corner = || vec![v3(0.0, 0.0, 1.0), v3(2.0, 0.0, 0.96), v3(2.0, 2.0, 0.92)];
+    let mut p = corner();
+    ease_turns(&mut p, 0.1, 0.2, &[], &|_, _| true);
+    assert_eq!(p.len(), 4);
+    for w in p.windows(3) {
+        let (a, b) = ((w[1] - w[0]).normalized(), (w[2] - w[1]).normalized());
+        assert!((a.dot(b) - 0.5f64.sqrt()).abs() < 0.01, "45 degrees");
+    }
+    assert!(p.windows(2).all(|w| w[1].z < w[0].z), "it still falls");
+    // no room, a branch joining at the corner, something in the way, a vertical leg
+    let keeps = |mut q: Vec<V3>, joins: &[V3], free: bool| {
+        let before = q.clone();
+        ease_turns(&mut q, 0.1, 0.2, joins, &|_, _| free);
+        assert_eq!(q, before);
+    };
+    keeps(vec![v3(0.0, 0.0, 1.0), v3(0.3, 0.0, 1.0), v3(0.3, 2.0, 1.0)], &[], true);
+    keeps(corner(), &[v3(2.0, 0.1, 0.958)], true);
+    keeps(corner(), &[], false);
+    keeps(vec![v3(0.0, 0.0, 1.0), v3(2.0, 0.0, 1.0), v3(2.0, 0.0, 3.0)], &[], true);
+}

@@ -852,7 +852,7 @@ fn root_scores(
 
 /// Findings by the verified numbers of the project country. A broken one stands in for the
 /// guideline remark of the same run.
-fn country_checks(
+pub(super) fn country_checks(
     r: &MepRunFlow,
     s: &RunSpec,
     kind: SystemKind,
