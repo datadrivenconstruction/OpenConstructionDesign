@@ -98,6 +98,10 @@
  "mep.issue.overload": "Trass {run}: umbes {amps} A on suunavast väärtusest {limit} A suurem.",
  "mep.issue.port_size": "Trass {run} ({size} mm) on väiksem seadme {comp} ühendusest {connector} ({port} mm).",
  "mep.issue.port_approach": "Trass {run} ühendub seadme {comp} ühendusega {connector} oma teljelt kõrvale või nurga all. Kontrolli trassi.",
+ "mep.issue.hot_below_cold": "Trass {run}: soe vesi on otse külma trassi {other} all; viige see kõrgemale.",
+ "mep.issue.rule_insulation": "Trass {run}: isolatsioon {value} mm, nõutav vähemalt {limit} mm ({cite}).",
+ "mep.issue.rule_slope": "Trass {run}: kalle {value} %, nõutav vähemalt {limit} % ({cite}).",
+ "mep.issue.rule_speed": "Trass {run}: kiirus {value} m/s, lubatud kõige rohkem {limit} m/s ({cite}).",
  "mep.issue.slope_low": "Trassi {run} kalle on {pct} %, suunav väärtus on vähemalt {min} %.",
  "mep.issue.slope_reverse": "Trassi {run} kalle on vale suunaga; väljavooluna võetakse suurima lõike madalaim vaba ots."
 }

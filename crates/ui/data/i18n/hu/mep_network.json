@@ -98,6 +98,10 @@
  "mep.issue.overload": "A(z) {run} vezeték: kb. {amps} A meghaladja a {limit} A irányértéket.",
  "mep.issue.port_size": "A(z) {run} vezeték ({size} mm) kisebb, mint a(z) {comp} eszköz {connector} csatlakozója ({port} mm).",
  "mep.issue.port_approach": "A(z) {run} vezeték a(z) {comp} eszköz {connector} csatlakozójához a tengelyén kívül vagy szögben csatlakozik. Ellenőrizze az útvonalat.",
+ "mep.issue.hot_below_cold": "Vezeték {run}: a melegvíz közvetlenül a(z) {other} hideg vezeték alatt van; helyezze fölé.",
+ "mep.issue.rule_insulation": "Vezeték {run}: szigetelés {value} mm, legalább szükséges {limit} mm ({cite}).",
+ "mep.issue.rule_slope": "Vezeték {run}: lejtés {value} %, legalább szükséges {limit} % ({cite}).",
+ "mep.issue.rule_speed": "Vezeték {run}: sebesség {value} m/s, legfeljebb megengedett {limit} m/s ({cite}).",
  "mep.issue.slope_low": "A(z) {run} vezeték {pct} %-os lejtésű, az irányérték legalább {min} %.",
  "mep.issue.slope_reverse": "A(z) {run} vezeték rossz irányban lejt: a legnagyobb szelvény legalacsonyabb nyitott végét tekinti kifolyónak."
 }

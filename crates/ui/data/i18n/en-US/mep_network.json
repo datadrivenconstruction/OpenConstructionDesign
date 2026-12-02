@@ -98,6 +98,10 @@
  "mep.issue.overload": "Run {run}: about {amps} A is above the {limit} A guide value.",
  "mep.issue.port_size": "Run {run} ({size} mm) is smaller than connector {connector} of device {comp} ({port} mm).",
  "mep.issue.port_approach": "Run {run} meets connector {connector} of device {comp} off its axis or at an angle. Check the route.",
+ "mep.issue.hot_below_cold": "Run {run}: hot water lies directly below cold run {other}; move it above.",
+ "mep.issue.rule_insulation": "Run {run}: insulation {value} mm, required at least {limit} mm ({cite}).",
+ "mep.issue.rule_slope": "Run {run}: slope {value} %, required at least {limit} % ({cite}).",
+ "mep.issue.rule_speed": "Run {run}: speed {value} m/s, allowed at most {limit} m/s ({cite}).",
  "mep.issue.slope_low": "Run {run} slopes {pct} %, the guide value is at least {min} %.",
  "mep.issue.slope_reverse": "Run {run} slopes the wrong way, taking the lowest open end of the largest section as the outlet."
 }

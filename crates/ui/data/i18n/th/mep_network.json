@@ -98,6 +98,10 @@
  "mep.issue.overload": "เส้นทาง {run}: ประมาณ {amps} A เกินค่าแนะนำ {limit} A",
  "mep.issue.port_size": "เส้นทาง {run} ({size} mm) เล็กกว่าขั้วต่อ {connector} ของอุปกรณ์ {comp} ({port} mm)",
  "mep.issue.port_approach": "เส้นทาง {run} พบขั้วต่อ {connector} ของอุปกรณ์ {comp} นอกแนวแกนหรือทำมุม ตรวจสอบเส้นทาง",
+ "mep.issue.hot_below_cold": "เส้นทาง {run}: น้ำร้อนอยู่ใต้เส้นทางน้ำเย็น {other} โดยตรง ให้ย้ายขึ้นด้านบน.",
+ "mep.issue.rule_insulation": "เส้นทาง {run}: ฉนวน {value} mm, ต้องมีอย่างน้อย {limit} mm ({cite}).",
+ "mep.issue.rule_slope": "เส้นทาง {run}: ความลาด {value} %, ต้องมีอย่างน้อย {limit} % ({cite}).",
+ "mep.issue.rule_speed": "เส้นทาง {run}: ความเร็ว {value} m/s, อนุญาตไม่เกิน {limit} m/s ({cite}).",
  "mep.issue.slope_low": "เส้นทาง {run} มีความลาด {pct} % ค่าแนะนำอย่างน้อย {min} %",
  "mep.issue.slope_reverse": "เส้นทาง {run} ลาดผิดทาง ใช้ปลายเปิดที่ต่ำที่สุดของหน้าตัดที่ใหญ่ที่สุดเป็นทางออก"
 }

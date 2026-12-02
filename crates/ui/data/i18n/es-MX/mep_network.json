@@ -98,6 +98,10 @@
  "mep.issue.overload": "Tramo {run}: unos {amps} A superan el valor orientativo de {limit} A.",
  "mep.issue.port_size": "El tramo {run} ({size} mm) es menor que el conector {connector} del equipo {comp} ({port} mm).",
  "mep.issue.port_approach": "El tramo {run} llega al conector {connector} del equipo {comp} fuera de su eje o con ángulo. Revise el recorrido.",
+ "mep.issue.hot_below_cold": "Tramo {run}: el agua caliente va justo debajo del tramo frío {other}; pásela por encima.",
+ "mep.issue.rule_insulation": "Tramo {run}: aislamiento {value} mm, se exige al menos {limit} mm ({cite}).",
+ "mep.issue.rule_slope": "Tramo {run}: pendiente {value} %, se exige al menos {limit} % ({cite}).",
+ "mep.issue.rule_speed": "Tramo {run}: velocidad {value} m/s, se admite como máximo {limit} m/s ({cite}).",
  "mep.issue.slope_low": "El tramo {run} tiene una pendiente del {pct} %; el valor orientativo es de al menos el {min} %.",
  "mep.issue.slope_reverse": "El tramo {run} tiene la pendiente en sentido contrario; se toma como salida el extremo abierto más bajo de la sección mayor."
 }

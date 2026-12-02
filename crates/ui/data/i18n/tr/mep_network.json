@@ -98,6 +98,10 @@
  "mep.issue.overload": "{run} hattı: yaklaşık {amps} A, {limit} A kılavuz değerin üzerinde.",
  "mep.issue.port_size": "{run} hattı ({size} mm), {comp} cihazının {connector} bağlantı noktasından ({port} mm) küçük.",
  "mep.issue.port_approach": "{run} hattı, {comp} cihazının {connector} bağlantı noktasına eksenine dik ya da açılı geliyor. Rotayı kontrol edin.",
+ "mep.issue.hot_below_cold": "Hat {run}: sıcak su, soğuk {other} hattının hemen altında; üstüne taşıyın.",
+ "mep.issue.rule_insulation": "Hat {run}: yalıtım {value} mm, gereken en az {limit} mm ({cite}).",
+ "mep.issue.rule_slope": "Hat {run}: eğim {value} %, gereken en az {limit} % ({cite}).",
+ "mep.issue.rule_speed": "Hat {run}: hız {value} m/s, izin verilen en çok {limit} m/s ({cite}).",
  "mep.issue.slope_low": "{run} hattının eğimi %{pct}, kılavuz değer en az %{min}.",
  "mep.issue.slope_reverse": "{run} hattı ters yöne eğimli; en büyük kesitin en düşük açık ucu çıkış olarak alınıyor."
 }

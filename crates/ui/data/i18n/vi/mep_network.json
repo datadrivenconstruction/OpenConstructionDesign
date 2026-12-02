@@ -98,6 +98,10 @@
  "mep.issue.overload": "Tuyến {run}: khoảng {amps} A vượt giá trị tham khảo {limit} A.",
  "mep.issue.port_size": "Tuyến {run} ({size} mm) nhỏ hơn đầu nối {connector} của thiết bị {comp} ({port} mm).",
  "mep.issue.port_approach": "Tuyến {run} gặp đầu nối {connector} của thiết bị {comp} lệch trục hoặc nghiêng. Hãy kiểm tra tuyến.",
+ "mep.issue.hot_below_cold": "Tuyến {run}: nước nóng nằm ngay dưới tuyến lạnh {other}; hãy chuyển lên trên.",
+ "mep.issue.rule_insulation": "Tuyến {run}: cách nhiệt {value} mm, yêu cầu tối thiểu {limit} mm ({cite}).",
+ "mep.issue.rule_slope": "Tuyến {run}: độ dốc {value} %, yêu cầu tối thiểu {limit} % ({cite}).",
+ "mep.issue.rule_speed": "Tuyến {run}: vận tốc {value} m/s, cho phép tối đa {limit} m/s ({cite}).",
  "mep.issue.slope_low": "Tuyến {run} có độ dốc {pct} %, giá trị tham khảo tối thiểu là {min} %.",
  "mep.issue.slope_reverse": "Tuyến {run} dốc ngược chiều; lấy đầu hở thấp nhất của tiết diện lớn nhất làm đầu ra."
 }

@@ -98,6 +98,10 @@
  "mep.issue.overload": "رن {run}: تقریباً {amps} A، رہنمائی قدر {limit} A سے زیادہ ہے۔",
  "mep.issue.port_size": "رن {run} ({size} mm) ڈیوائس {comp} کے کنیکٹر {connector} ({port} mm) سے چھوٹا ہے۔",
  "mep.issue.port_approach": "رن {run} ڈیوائس {comp} کے کنیکٹر {connector} سے اپنے محور سے ہٹ کر یا زاویے پر ملتا ہے۔ راستہ جانچیں۔",
+ "mep.issue.hot_below_cold": "رن {run}: گرم پانی ٹھنڈے رن {other} کے عین نیچے ہے؛ اسے اوپر منتقل کریں.",
+ "mep.issue.rule_insulation": "رن {run}: موصلیت {value} mm, کم از کم درکار {limit} mm ({cite}).",
+ "mep.issue.rule_slope": "رن {run}: ڈھلوان {value} %, کم از کم درکار {limit} % ({cite}).",
+ "mep.issue.rule_speed": "رن {run}: رفتار {value} m/s, زیادہ سے زیادہ اجازت {limit} m/s ({cite}).",
  "mep.issue.slope_low": "رن {run} کی ڈھلوان {pct} % ہے، رہنمائی قدر کم از کم {min} % ہے۔",
  "mep.issue.slope_reverse": "رن {run} الٹی سمت میں ڈھلوان ہے؛ بڑے سیکشن کے سب سے نچلے کھلے سرے کو آؤٹ لیٹ مانا گیا۔"
 }

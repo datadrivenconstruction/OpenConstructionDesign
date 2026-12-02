@@ -98,6 +98,10 @@
  "mep.issue.overload": "Tratta {run}: circa {amps} A superano il valore di riferimento di {limit} A.",
  "mep.issue.port_size": "La tratta {run} ({size} mm) è più piccola del connettore {connector} del dispositivo {comp} ({port} mm).",
  "mep.issue.port_approach": "La tratta {run} incontra il connettore {connector} del dispositivo {comp} fuori asse o con un angolo. Verifica il percorso.",
+ "mep.issue.hot_below_cold": "Tratta {run}: l'acqua calda passa subito sotto la tratta fredda {other}; spostarla sopra.",
+ "mep.issue.rule_insulation": "Tratta {run}: isolamento {value} mm, richiesto almeno {limit} mm ({cite}).",
+ "mep.issue.rule_slope": "Tratta {run}: pendenza {value} %, richiesto almeno {limit} % ({cite}).",
+ "mep.issue.rule_speed": "Tratta {run}: velocità {value} m/s, ammesso al massimo {limit} m/s ({cite}).",
  "mep.issue.slope_low": "La tratta {run} ha una pendenza del {pct} %, il valore di riferimento è almeno del {min} %.",
  "mep.issue.slope_reverse": "La tratta {run} ha la pendenza nel verso sbagliato: l'uscita è stata assunta nell'estremità aperta più bassa della sezione maggiore."
 }

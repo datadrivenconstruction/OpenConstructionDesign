@@ -98,6 +98,10 @@
  "mep.issue.overload": "Γραμμή {run}: περίπου {amps} A είναι πάνω από την ενδεικτική τιμή {limit} A.",
  "mep.issue.port_size": "Η γραμμή {run} ({size} mm) είναι μικρότερη από τον σύνδεσμο {connector} της συσκευής {comp} ({port} mm).",
  "mep.issue.port_approach": "Η γραμμή {run} συναντά τον σύνδεσμο {connector} της συσκευής {comp} εκτός άξονα ή υπό γωνία. Ελέγξτε τη διαδρομή.",
+ "mep.issue.hot_below_cold": "Γραμμή {run}: το ζεστό νερό βρίσκεται ακριβώς κάτω από την κρύα γραμμή {other}· μεταφέρετέ το από πάνω.",
+ "mep.issue.rule_insulation": "Γραμμή {run}: μόνωση {value} mm, απαιτείται τουλάχιστον {limit} mm ({cite}).",
+ "mep.issue.rule_slope": "Γραμμή {run}: κλίση {value} %, απαιτείται τουλάχιστον {limit} % ({cite}).",
+ "mep.issue.rule_speed": "Γραμμή {run}: ταχύτητα {value} m/s, επιτρέπεται το πολύ {limit} m/s ({cite}).",
  "mep.issue.slope_low": "Η γραμμή {run} έχει κλίση {pct} %, η ενδεικτική τιμή είναι τουλάχιστον {min} %.",
  "mep.issue.slope_reverse": "Η γραμμή {run} έχει λάθος κατεύθυνση κλίσης· ως έξοδος θεωρήθηκε το χαμηλότερο ανοιχτό άκρο της μεγαλύτερης διατομής."
 }

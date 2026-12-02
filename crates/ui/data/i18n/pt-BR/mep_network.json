@@ -98,6 +98,10 @@
  "mep.issue.overload": "Tubagem {run}: cerca de {amps} A estão acima do valor de referência de {limit} A.",
  "mep.issue.port_size": "A tubagem {run} ({size} mm) é menor do que o conector {connector} do dispositivo {comp} ({port} mm).",
  "mep.issue.port_approach": "A tubagem {run} encontra o conector {connector} do dispositivo {comp} fora do seu eixo ou em ângulo. Verifique o percurso.",
+ "mep.issue.hot_below_cold": "Tubagem {run}: a água quente passa logo abaixo da tubagem fria {other}; coloque-a por cima.",
+ "mep.issue.rule_insulation": "Tubagem {run}: isolamento {value} mm, exigido pelo menos {limit} mm ({cite}).",
+ "mep.issue.rule_slope": "Tubagem {run}: declive {value} %, exigido pelo menos {limit} % ({cite}).",
+ "mep.issue.rule_speed": "Tubagem {run}: velocidade {value} m/s, admitido no máximo {limit} m/s ({cite}).",
  "mep.issue.slope_low": "A tubagem {run} tem um declive de {pct} %; o valor de referência é de pelo menos {min} %.",
  "mep.issue.slope_reverse": "A tubagem {run} tem o declive no sentido errado; a saída considerada é a extremidade aberta mais baixa da seção maior."
 }

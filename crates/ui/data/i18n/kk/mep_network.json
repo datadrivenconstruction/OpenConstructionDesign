@@ -98,6 +98,10 @@
  "mep.issue.overload": "{run} желісі: шамамен {amps} А, бұл {limit} А анықтамалық мәннен жоғары.",
  "mep.issue.port_size": "{run} желісі ({size} мм) {comp} құрылғысының {connector} коннекторынан ({port} мм) кіші.",
  "mep.issue.port_approach": "{run} желісі {comp} құрылғысының {connector} коннекторына өз осінен тыс немесе бұрышпен келеді. Маршрутты тексеріңіз.",
+ "mep.issue.hot_below_cold": "Желі {run}: ыстық су {other} суық желісінің дәл астында; оны жоғары көтеріңіз.",
+ "mep.issue.rule_insulation": "Желі {run}: оқшаулау {value} mm, кемінде талап етіледі {limit} mm ({cite}).",
+ "mep.issue.rule_slope": "Желі {run}: еңіс {value} %, кемінде талап етіледі {limit} % ({cite}).",
+ "mep.issue.rule_speed": "Желі {run}: жылдамдық {value} m/s, ең көп рұқсат етіледі {limit} m/s ({cite}).",
  "mep.issue.slope_low": "{run} желісінің еңісі {pct} %, анықтамалық мән кемінде {min} %.",
  "mep.issue.slope_reverse": "{run} желісінің еңісі кері бағытта: ең үлкен қиманың ең төменгі ашық ұшы шығыс ретінде алынды."
 }

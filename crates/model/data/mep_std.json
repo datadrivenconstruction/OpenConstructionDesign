@@ -1,0 +1,501 @@
+{
+ "note": "Routing numbers by country. A table row is [largest size, value], size 0 is every larger one; by is dn or inner (inner diameter, mm). verified=false is advice and never a compliance claim. Only numbers and our own words.",
+ "profiles": {
+  "eu": {
+   "country": "",
+   "name": "EN/ISO base",
+   "parent": null,
+   "rules": [
+    {
+     "key": "water.speed_max",
+     "table": [
+      [
+       0,
+       2.0
+      ]
+     ],
+     "standard": "EN 806-3",
+     "clause": "4.4",
+     "url": "https://cdn.standards.iteh.ai/samples/6923/4e8830667c884db49575919ffa3613d7/SIST-EN-806-3-2006.pdf",
+     "verified": true,
+     "read": "2026-12-02",
+     "note": "drinking water: [largest DN, highest speed in m/s]; headers, risers and floor pipes; up to 4 m/s only on the pipe to one tap",
+     "by": "dn"
+    },
+    {
+     "key": "drain.slope_min",
+     "table": [
+      [
+       0,
+       0.5
+      ]
+     ],
+     "standard": "EN 12056-2",
+     "clause": "annex B systems",
+     "url": "",
+     "verified": false,
+     "read": null,
+     "note": "not confirmed from a primary or reputable text; advice only",
+     "by": "dn"
+    }
+   ]
+  },
+  "de": {
+   "country": "DE",
+   "name": "Germany",
+   "parent": "eu",
+   "rules": [
+    {
+     "key": "drain.slope_min",
+     "table": [
+      [
+       0,
+       0.5
+      ]
+     ],
+     "standard": "DIN 1986-100",
+     "clause": "collecting pipes in buildings",
+     "url": "https://www.baunetzwissen.de/drucken/sammelleitung-8332360",
+     "verified": true,
+     "read": "2026-12-02",
+     "note": "gravity drain: [largest DN, least fall in percent]; quoted by a trade reference; unventilated branches need more",
+     "by": "dn"
+    },
+    {
+     "key": "drain.slope_branch",
+     "table": [
+      [
+       0,
+       1.0
+      ]
+     ],
+     "standard": "DIN 1986-100 / DIN EN 12056-2",
+     "clause": "unventilated branches",
+     "url": "",
+     "verified": false,
+     "read": null,
+     "note": "not confirmed from a primary or reputable text; advice only",
+     "by": "dn"
+    },
+    {
+     "key": "drain.turn_max_deg",
+     "table": [
+      [
+       0,
+       45
+      ]
+     ],
+     "standard": "DIN 1986-100",
+     "clause": "turns in lying pipes",
+     "url": "",
+     "verified": false,
+     "read": null,
+     "note": "not confirmed from a primary or reputable text; advice only",
+     "by": "dn"
+    },
+    {
+     "key": "pipe.insulation_warm",
+     "table": [
+      [
+       22,
+       20
+      ],
+      [
+       35,
+       30
+      ],
+      [
+       100,
+       0
+      ],
+      [
+       0,
+       100
+      ]
+     ],
+     "standard": "GEG",
+     "clause": "annex 8 no. 1 a) aa to dd",
+     "url": "https://www.gesetze-im-internet.de/geg/anlage_8.html",
+     "verified": true,
+     "read": "2026-12-02",
+     "note": "[largest inner diameter in mm, least insulation in mm; 0 means as thick as the inner diameter], conductivity 0.035 W/(m K); halved at crossings and in walls, not asked inside one heated flat",
+     "by": "inner"
+    },
+    {
+     "key": "pipe.insulation_cold",
+     "table": [
+      [
+       22,
+       9
+      ],
+      [
+       0,
+       19
+      ]
+     ],
+     "standard": "GEG",
+     "clause": "annex 8 no. 2",
+     "url": "https://www.gesetze-im-internet.de/geg/anlage_8.html",
+     "verified": true,
+     "read": "2026-12-02",
+     "note": "[largest inner diameter in mm, least insulation in mm], cooling pipes",
+     "by": "inner"
+    }
+   ]
+  },
+  "at": {
+   "country": "AT",
+   "name": "Austria",
+   "parent": "eu",
+   "rules": [
+    {
+     "key": "drain.slope_min",
+     "table": [
+      [
+       200,
+       1.0
+      ]
+     ],
+     "standard": "OENORM B 2501",
+     "clause": "ground and collecting pipes up to DN 200",
+     "url": "https://www.graz.at/cms/dokumente/10368632_7754738/e64ba725/Abwasserentsorgung%20im%20Bauverfahren_Planung.pdf",
+     "verified": true,
+     "read": "2026-12-02",
+     "note": "gravity drain: [largest DN, least fall in percent]; city building authority guide",
+     "by": "dn"
+    }
+   ]
+  },
+  "ch": {
+   "country": "CH",
+   "name": "Switzerland",
+   "parent": "eu",
+   "rules": [
+    {
+     "key": "drain.slope_min",
+     "table": [
+      [
+       0,
+       1.0
+      ]
+     ],
+     "standard": "SN 592000",
+     "clause": "",
+     "url": "",
+     "verified": false,
+     "read": null,
+     "note": "not confirmed from a primary or reputable text; advice only",
+     "by": "dn"
+    },
+    {
+     "key": "pipe.insulation_warm",
+     "table": [
+      [
+       15,
+       40
+      ],
+      [
+       32,
+       50
+      ],
+      [
+       50,
+       60
+      ],
+      [
+       80,
+       80
+      ],
+      [
+       150,
+       100
+      ],
+      [
+       200,
+       120
+      ]
+     ],
+     "standard": "Energy ordinance of canton Basel-Stadt (MuKEn)",
+     "clause": "annex 9 table A9.1",
+     "url": "https://gesetzessammlung.bs.ch/api/de/annex_document_dictionaries/4061",
+     "verified": true,
+     "read": "2026-12-02",
+     "note": "[largest DN, least insulation in mm], conductivity above 0.03 to 0.05 W/(m K), up to 90 C; other cantons may differ",
+     "by": "dn"
+    }
+   ]
+  },
+  "uk": {
+   "country": "GB",
+   "name": "United Kingdom",
+   "parent": null,
+   "rules": [
+    {
+     "key": "water.speed_max",
+     "table": [
+      [
+       0,
+       2.0
+      ]
+     ],
+     "standard": "BS EN 806-3",
+     "clause": "4.4",
+     "url": "https://cdn.standards.iteh.ai/samples/6923/4e8830667c884db49575919ffa3613d7/SIST-EN-806-3-2006.pdf",
+     "verified": true,
+     "read": "2026-12-02",
+     "note": "drinking water: [largest DN, highest speed in m/s]; headers, risers and floor pipes; up to 4 m/s only on the pipe to one tap",
+     "by": "dn"
+    },
+    {
+     "key": "drain.slope_min",
+     "table": [
+      [
+       65,
+       1.8
+      ],
+      [
+       100,
+       0.9
+      ]
+     ],
+     "standard": "Approved Document H (England)",
+     "clause": "table 2 and note 2",
+     "url": "https://assets.publishing.service.gov.uk/media/5a80cf9ded915d74e33fc8ae/BR_PDF_AD_H_2015.pdf",
+     "verified": true,
+     "read": "2026-12-02",
+     "note": "gravity drain: [largest DN, least fall in percent]; 0.9 only on long runs with several WCs",
+     "by": "dn"
+    },
+    {
+     "key": "drain.slope_branch",
+     "table": [
+      [
+       100,
+       1.8
+      ]
+     ],
+     "standard": "Approved Document H (England)",
+     "clause": "table 2",
+     "url": "https://assets.publishing.service.gov.uk/media/5a80cf9ded915d74e33fc8ae/BR_PDF_AD_H_2015.pdf",
+     "verified": true,
+     "read": "2026-12-02",
+     "note": "gravity drain: [largest DN, least fall in percent]",
+     "by": "dn"
+    }
+   ]
+  },
+  "us": {
+   "country": "US",
+   "name": "United States",
+   "parent": null,
+   "rules": [
+    {
+     "key": "drain.slope_min",
+     "table": [
+      [
+       65,
+       2.0833
+      ],
+      [
+       150,
+       1.0417
+      ],
+      [
+       0,
+       0.5208
+      ]
+     ],
+     "standard": "IPC",
+     "clause": "table 704.1",
+     "url": "https://www.iccsafe.org/wp-content/uploads/2018_ipc_ess_p61.pdf",
+     "verified": true,
+     "read": "2026-12-02",
+     "note": "gravity drain: [largest DN, least fall in percent]; 1/4, 1/8 and 1/16 inch per foot; states may amend",
+     "by": "dn"
+    },
+    {
+     "key": "drain.turn_max_deg",
+     "table": [
+      [
+       0,
+       45
+      ]
+     ],
+     "standard": "IPC",
+     "clause": "table 706.3",
+     "url": "",
+     "verified": false,
+     "read": null,
+     "note": "not confirmed from a primary or reputable text; advice only",
+     "by": "dn"
+    }
+   ]
+  },
+  "fr": {
+   "country": "FR",
+   "name": "France",
+   "parent": "eu",
+   "rules": [
+    {
+     "key": "drain.slope_min",
+     "table": [
+      [
+       0,
+       1.0
+      ]
+     ],
+     "standard": "NF DTU 60.11 P2",
+     "clause": "waste connections and collectors",
+     "url": "https://www.capeb.fr/www/capeb/media//herault/document/Calepin%20-%20plomberie.pdf",
+     "verified": true,
+     "read": "2026-12-02",
+     "note": "gravity drain: [largest DN, least fall in percent]; trade federation guide",
+     "by": "dn"
+    }
+   ]
+  },
+  "ru": {
+   "country": "RU",
+   "name": "Russia",
+   "parent": null,
+   "rules": [
+    {
+     "key": "water.speed_max",
+     "table": [
+      [
+       0,
+       1.5
+      ]
+     ],
+     "standard": "SP 30.13330.2020",
+     "clause": "speed by noise level, public buildings above 40 dB",
+     "url": "https://polus-user-doc.readthedocs.io/ru/latest/_downloads/093ee82c814cedadb27b3931b55310b6/",
+     "verified": true,
+     "read": "2026-12-02",
+     "note": "drinking water: [largest DN, highest speed in m/s]; office and industrial buildings allow more, quiet rooms less",
+     "by": "dn"
+    },
+    {
+     "key": "drain.slope_min",
+     "table": [
+      [
+       50,
+       2.0
+      ],
+      [
+       75,
+       1.333
+      ],
+      [
+       100,
+       1.0
+      ],
+      [
+       110,
+       0.909
+      ],
+      [
+       150,
+       0.667
+      ]
+     ],
+     "standard": "SP 30.13330.2020",
+     "clause": "19.1, sections not calculated: slope 1/d",
+     "url": "https://polus-user-doc.readthedocs.io/ru/latest/_downloads/093ee82c814cedadb27b3931b55310b6/",
+     "verified": true,
+     "read": "2026-12-02",
+     "note": "gravity drain: [largest DN, least fall in percent]; calculated sections are judged by speed and filling instead",
+     "by": "dn"
+    },
+    {
+     "key": "pipe.support",
+     "table": [
+      [
+       15,
+       2.5
+      ],
+      [
+       20,
+       3.0
+      ],
+      [
+       25,
+       3.5
+      ],
+      [
+       32,
+       4.0
+      ],
+      [
+       40,
+       4.5
+      ],
+      [
+       50,
+       5.0
+      ],
+      [
+       80,
+       6.0
+      ],
+      [
+       100,
+       6.0
+      ],
+      [
+       125,
+       7.0
+      ],
+      [
+       150,
+       8.0
+      ]
+     ],
+     "standard": "SP 73.13330.2016",
+     "clause": "table 2",
+     "url": "https://polus-user-doc.readthedocs.io/ru/latest/_downloads/aa61cfd0f723ee201bd3cf3e1da08605/",
+     "verified": true,
+     "read": "2026-12-02",
+     "note": "steel pipe: [largest DN, largest support spacing in m], bare; insulated pipes closer",
+     "by": "dn"
+    },
+    {
+     "key": "pipe.wall_axis_mm",
+     "table": [
+      [
+       32,
+       35
+      ],
+      [
+       50,
+       50
+      ]
+     ],
+     "standard": "SP 73.13330.2016",
+     "clause": "open laying of bare pipes",
+     "url": "https://polus-user-doc.readthedocs.io/ru/latest/_downloads/aa61cfd0f723ee201bd3cf3e1da08605/",
+     "verified": true,
+     "read": "2026-12-02",
+     "note": "[largest DN, least distance from wall finish to pipe axis in mm]",
+     "by": "dn"
+    },
+    {
+     "key": "pipe.sleeve_above_floor_mm",
+     "table": [
+      [
+       0,
+       30
+      ]
+     ],
+     "standard": "SP 73.13330.2016",
+     "clause": "6.1.14",
+     "url": "https://polus-user-doc.readthedocs.io/ru/latest/_downloads/aa61cfd0f723ee201bd3cf3e1da08605/",
+     "verified": true,
+     "read": "2026-12-02",
+     "note": "sleeve end above the clean floor, mm",
+     "by": "dn"
+    }
+   ]
+  }
+ }
+}

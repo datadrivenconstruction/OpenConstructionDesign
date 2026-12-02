@@ -98,6 +98,10 @@
  "mep.issue.overload": "Reitti {run}: noin {amps} A on yli ohjearvon {limit} A.",
  "mep.issue.port_size": "Reitti {run} ({size} mm) on pienempi kuin laitteen {comp} liitin {connector} ({port} mm).",
  "mep.issue.port_approach": "Reitti {run} kohtaa laitteen {comp} liittimen {connector} akselistaan poikkeavasti tai kulmassa. Tarkista reitti.",
+ "mep.issue.hot_below_cold": "Reitti {run}: lämmin vesi on suoraan kylmän reitin {other} alla; siirrä se yläpuolelle.",
+ "mep.issue.rule_insulation": "Reitti {run}: eristys {value} mm, vaaditaan vähintään {limit} mm ({cite}).",
+ "mep.issue.rule_slope": "Reitti {run}: kaltevuus {value} %, vaaditaan vähintään {limit} % ({cite}).",
+ "mep.issue.rule_speed": "Reitti {run}: nopeus {value} m/s, sallitaan enintään {limit} m/s ({cite}).",
  "mep.issue.slope_low": "Reitin {run} kaltevuus on {pct} %, ohjearvo on vähintään {min} %.",
  "mep.issue.slope_reverse": "Reitin {run} kaltevuus on väärään suuntaan: poistoaukoksi on otettu suurimman leikkauksen matalin avoin pää."
 }

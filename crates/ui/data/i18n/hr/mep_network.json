@@ -98,6 +98,10 @@
  "mep.issue.overload": "Trasa {run}: oko {amps} A iznad je orijentacijske vrijednosti {limit} A.",
  "mep.issue.port_size": "Trasa {run} ({size} mm) manja je od priključka {connector} uređaja {comp} ({port} mm).",
  "mep.issue.port_approach": "Trasa {run} dolazi na priključak {connector} uređaja {comp} izvan osi ili pod kutom. Provjerite trasu.",
+ "mep.issue.hot_below_cold": "Trasa {run}: topla voda je točno ispod hladne trase {other}; premjestite je iznad.",
+ "mep.issue.rule_insulation": "Trasa {run}: izolacija {value} mm, traži se najmanje {limit} mm ({cite}).",
+ "mep.issue.rule_slope": "Trasa {run}: nagib {value} %, traži se najmanje {limit} % ({cite}).",
+ "mep.issue.rule_speed": "Trasa {run}: brzina {value} m/s, dopušteno najviše {limit} m/s ({cite}).",
  "mep.issue.slope_low": "Trasa {run} ima nagib {pct} %, orijentacijska vrijednost je najmanje {min} %.",
  "mep.issue.slope_reverse": "Trasa {run} ima nagib u krivom smjeru: za izlaz uzima se najniži otvoreni kraj najvećeg presjeka."
 }

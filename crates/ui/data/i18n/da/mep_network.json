@@ -98,6 +98,10 @@
  "mep.issue.overload": "Strækning {run}: ca. {amps} A er over vejledningsværdien på {limit} A.",
  "mep.issue.port_size": "Strækning {run} ({size} mm) er mindre end tilslutning {connector} på enheden {comp} ({port} mm).",
  "mep.issue.port_approach": "Strækning {run} møder tilslutning {connector} på enheden {comp} uden for sin akse eller i en vinkel. Kontrollér ruten.",
+ "mep.issue.hot_below_cold": "Strækning {run}: varmt vand ligger lige under den kolde strækning {other}; flyt det over.",
+ "mep.issue.rule_insulation": "Strækning {run}: isolering {value} mm, krævet mindst {limit} mm ({cite}).",
+ "mep.issue.rule_slope": "Strækning {run}: fald {value} %, krævet mindst {limit} % ({cite}).",
+ "mep.issue.rule_speed": "Strækning {run}: hastighed {value} m/s, tilladt højst {limit} m/s ({cite}).",
  "mep.issue.slope_low": "Strækning {run} har et fald på {pct} %, vejledningsværdien er mindst {min} %.",
  "mep.issue.slope_reverse": "Strækning {run} har fald den forkerte vej; den laveste åbne ende af det største snit tages som udløb."
 }

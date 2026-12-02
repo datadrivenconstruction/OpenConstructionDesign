@@ -98,6 +98,10 @@
  "mep.issue.overload": "Ledning {run}: ungefär {amps} A är över riktvärdet {limit} A.",
  "mep.issue.port_size": "Ledning {run} ({size} mm) är mindre än anslutning {connector} på enhet {comp} ({port} mm).",
  "mep.issue.port_approach": "Ledning {run} möter anslutning {connector} på enhet {comp} utanför axeln eller i vinkel. Kontrollera dragningen.",
+ "mep.issue.hot_below_cold": "Ledning {run}: varmvatten ligger rakt under den kalla ledningen {other}; flytta det ovanför.",
+ "mep.issue.rule_insulation": "Ledning {run}: isolering {value} mm, kräver minst {limit} mm ({cite}).",
+ "mep.issue.rule_slope": "Ledning {run}: lutning {value} %, kräver minst {limit} % ({cite}).",
+ "mep.issue.rule_speed": "Ledning {run}: hastighet {value} m/s, tillåter högst {limit} m/s ({cite}).",
  "mep.issue.slope_low": "Ledning {run} har lutning {pct} %, riktvärdet är minst {min} %.",
  "mep.issue.slope_reverse": "Ledning {run} lutar åt fel håll; den lägsta öppna änden av största sektionen används som utlopp."
 }

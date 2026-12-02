@@ -98,6 +98,10 @@
  "mep.issue.overload": "रन {run}: लगभग {amps} A, मार्गदर्शक मान {limit} A से अधिक है।",
  "mep.issue.port_size": "रन {run} ({size} mm) उपकरण {comp} के कनेक्टर {connector} ({port} mm) से छोटा है।",
  "mep.issue.port_approach": "रन {run} उपकरण {comp} के कनेक्टर {connector} से अपनी धुरी से हटकर या कोण पर मिलता है। मार्ग जाँचें।",
+ "mep.issue.hot_below_cold": "रन {run}: गर्म पानी ठंडे रन {other} के ठीक नीचे है; इसे ऊपर ले जाएँ.",
+ "mep.issue.rule_insulation": "रन {run}: इन्सुलेशन {value} mm, कम से कम आवश्यक {limit} mm ({cite}).",
+ "mep.issue.rule_slope": "रन {run}: ढलान {value} %, कम से कम आवश्यक {limit} % ({cite}).",
+ "mep.issue.rule_speed": "रन {run}: वेग {value} m/s, अधिकतम अनुमत {limit} m/s ({cite}).",
  "mep.issue.slope_low": "रन {run} की ढलान {pct} % है, मार्गदर्शक मान कम से कम {min} % है।",
  "mep.issue.slope_reverse": "रन {run} उल्टी दिशा में ढलान रखता है; निकास के रूप में सबसे बड़े खंड का सबसे निचला खुला सिरा लिया गया।"
 }
