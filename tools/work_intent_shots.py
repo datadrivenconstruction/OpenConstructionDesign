@@ -10,23 +10,10 @@ EXE = os.path.abspath("target/debug/ddc-app.exe")
 
 def run(name, size, lang, theme, scale):
     w, h = (int(v) / scale for v in size.split("x"))
-    body = f"size {size}
-scale {scale}
-lang {lang}
-theme {theme}
-scope-demo x
-frames 8
-shot {name}_props.png
-"
+    body = f"size {size}\nscale {scale}\nlang {lang}\ntheme {theme}\nscope-demo x\nframes 8\nshot {name}_props.png\n"
     for i in range(1, 5):
-        body += f"scroll {w - 120:.0f},{h / 2:.0f} 0,-350
-frames 4
-shot {name}_props{i}.png
-"
-    body += f"run mgr.scope
-frames 8
-shot {name}_window.png
-"
+        body += f"scroll {w - 120:.0f},{h / 2:.0f} 0,-350\nframes 4\nshot {name}_props{i}.png\n"
+    body += f"run mgr.scope\nframes 8\nshot {name}_window.png\n"
     f = f"shots/{name}.txt"
     open(f, "w", encoding="utf8").write(body)
     try:
