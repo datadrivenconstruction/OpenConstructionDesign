@@ -253,7 +253,7 @@ fn quantities_of_the_kinds_the_editor_makes() {
     };
 
     println!("not created: {failed:?}");
-    println!("rebar sets in the model: {rebar_sets}; rows named rebar in the package: {}", rows.iter().filter(|r| r.element_type.to_lowercase().contains("rebar")).count());
+    println!("rebar sets in the model: {rebar_sets}");
     println!("{:<14} {:>4}  {:<10} {:<10} {:<10} {:<10}", "type", "n", "length", "area", "volume", "weight");
     let mut by: BTreeMap<&str, Vec<&ElementRow>> = BTreeMap::new();
     for r in &rows {
@@ -278,6 +278,10 @@ fn quantities_of_the_kinds_the_editor_makes() {
     }
     assert!(failed.is_empty(), "not created: {failed:?}");
     assert!(bad.is_empty(), "{} problems, first: {:?}", bad.len(), &bad[..bad.len().min(12)]);
+    let rebar = by.get("RebarSet").and_then(|v| v.first()).expect("the rebar set has a row");
+    assert_eq!(rebar.count, Some(2), "two bars");
+    assert!(rebar.length_m.is_some_and(|l| l > 0.0) && rebar.weight_kg.is_some_and(|w| w > 0.0), "{rebar:?}");
+    assert!(props(rebar).get("DDC_RebarHost").is_some_and(|h| h.is_string()), "the host element key: {:?}", rebar.props);
     let mesh = by.get("Mesh").and_then(|v| v.first()).expect("the imported body has a row");
     assert!(mesh.volume_m3.is_some_and(|v| (v - 1.0).abs() < 1e-6), "imported cube: {:?}", mesh.volume_m3);
 }
