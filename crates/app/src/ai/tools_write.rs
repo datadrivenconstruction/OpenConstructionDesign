@@ -1389,7 +1389,9 @@ fn resolve_arg(p: &str, base: Option<&std::path::Path>) -> Result<std::path::Pat
 #[cfg(not(windows))]
 fn resolve_arg(p: &str, base: Option<&std::path::Path>) -> Result<std::path::PathBuf, String> {
     let home = std::env::var_os("HOME").map(std::path::PathBuf::from);
-    resolve_posix(p, base, home.as_deref())
+    // the temp folder is as local as home (on Windows it lies inside the profile)
+    let tmp = std::env::temp_dir();
+    resolve_posix(p, base, home.as_deref()).or_else(|e| resolve_posix(p, base, Some(&tmp)).map_err(|_| e))
 }
 
 /// The rules off Windows: no control characters, no `..` step; a relative path joins the
@@ -1817,6 +1819,19 @@ mod tests {
             assert!(resolve_posix("out/a.xlsx", pb, hb).is_err());
         }
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// Off Windows: a file in the temp folder is local even with no project and a foreign HOME.
+    #[cfg(not(windows))]
+    #[test]
+    fn agent_path_in_temp_folder_is_accepted() {
+        let f = std::env::temp_dir().join(format!("ddc-tmp-arg-{}.ddc", std::process::id()));
+        std::fs::write(&f, b"x").unwrap();
+        let want = std::fs::canonicalize(&f).unwrap();
+        let got = local_file_arg(&f.to_string_lossy(), None);
+        let _ = std::fs::remove_file(&f);
+        assert_eq!(got.unwrap(), want);
+        assert!(local_file_arg("/etc/passwd", None).is_err());
     }
 
     #[test]
