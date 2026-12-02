@@ -19,6 +19,7 @@ use ddc_geom::mep::{Domain, PipeMaterial, Section, Shape, SystemKind};
 use super::build::{MepBuild, SysRef};
 use super::duct_sizing;
 use super::circuit::{CircuitDevice, CircuitKind, CircuitSpec};
+use super::std_rules::{StdRule, DRAIN_SLOPE, DRAIN_TURN};
 use super::riser_join::{join_riser, stack_of, Join, Stack};
 use super::{arc_len, arc_points, invalid, read_run, RunSpec, WorldPort};
 use crate::{Error, Model, OpeningSpec};
@@ -108,6 +109,10 @@ pub struct NetReq {
     /// Ceiling plenum (top of the suspended ceiling, underside of beams/slab), absolute z, m:
     /// horizontal runs stay inside it, terminals below are reached by drops.
     pub plenum: Option<(f64, f64)>,
+    /// Pipe insulation of the project country; set by the planner.
+    pub(crate) pipe_ins: Option<&'static StdRule>,
+    /// Level drain turns are two 45 degree bends; set by the planner.
+    pub(crate) easy_turns: bool,
 }
 
 impl NetReq {
@@ -126,6 +131,8 @@ impl NetReq {
             v_max: 8.0,
             insulation: 0.0,
             plenum: None,
+            pipe_ins: None,
+            easy_turns: false,
         }
     }
 }
@@ -292,8 +299,8 @@ fn layer_drop(kind: SystemKind) -> f64 {
     match kind {
         SystemKind::Power => 0.0,
         SystemKind::Sprinkler => 0.1,
-        SystemKind::ColdWater => 0.2,
-        SystemKind::HotWater => 0.3,
+        SystemKind::ColdWater => 0.3,
+        SystemKind::HotWater => 0.2,
         SystemKind::Heating => 0.4,
         SystemKind::ChilledWater => 0.45,
         SystemKind::Sanitary => 0.0,
@@ -409,6 +416,37 @@ fn critical(
     Ok(best)
 }
 
+/// Replaces level square corners by two 45 degree bends `c` from the corner, where both legs
+/// keep `keep` of straight, no branch joins near and `free` allows the new piece.
+fn ease_turns(
+    pts: &mut Vec<V3>,
+    c: f64,
+    keep: f64,
+    joins: &[V3],
+    free: &dyn Fn(V3, V3) -> bool,
+) {
+    let mut out: Vec<V3> = vec![];
+    for i in 0..pts.len() {
+        let p = pts[i];
+        if i == 0 || i + 1 == pts.len() {
+            out.push(p);
+            continue;
+        }
+        let (u, w) = (pts[i - 1] - p, pts[i + 1] - p);
+        let level = |d: V3| d.z.abs() < 0.2 * d.x.hypot(d.y);
+        let square = u.normalized().dot(w.normalized()).abs() < 0.1;
+        let room = u.len().min(w.len()) > 2.0 * c + keep;
+        let alone = joins.iter().all(|j| (*j - p).len() > c + keep);
+        let (a, b) = (p + u.normalized() * c, p + w.normalized() * c);
+        if level(u) && level(w) && square && room && alone && free(a, b) {
+            out.extend([a, b]);
+        } else {
+            out.push(p);
+        }
+    }
+    *pts = out;
+}
+
 /// The section of a piece carrying `l`.
 fn size_for(req: &NetReq, l: Load) -> Result<(Section, Option<PipeMaterial>, Option<u32>), Error> {
     let domain = domain_of(req.kind);
@@ -436,6 +474,10 @@ fn size_for(req: &NetReq, l: Load) -> Result<(Section, Option<PipeMaterial>, Opt
             })?;
             let mut sec = Section::new(Domain::Pipe, Shape::Round { d: x.od });
             sec.wall = x.wall;
+            if let Some(rule) = req.pipe_ins {
+                let s = spec_of(req.level, (sec, Some(m), Some(x.dn)), &[]);
+                sec.insulation = rule.of_run(&s).unwrap_or(0.0) / 1000.0;
+            }
             Ok((sec, Some(m), Some(x.dn)))
         }
         Domain::Duct => {
@@ -765,6 +807,7 @@ impl Model {
 
     fn plan_site(&self, reqs: &[NetReq], mut site: Site) -> Result<Planned, Error> {
         let mut out = Planned::default();
+        let reqs = &self.by_country(&site, reqs)?;
         // every riser asked for is known before any system routes: an earlier system's branches
         // must not take the point a later one rises at
         for req in reqs {
@@ -785,6 +828,34 @@ impl Model {
         }
         finish(&site, &mut out);
         Ok(out)
+    }
+
+    /// The requests with the numbers of the project country: pipe insulation, and a fall not
+    /// under the verified least one of any size in the network.
+    fn by_country(&self, site: &Site, reqs: &[NetReq]) -> Result<Vec<NetReq>, Error> {
+        let p = self.mep_profile()?;
+        reqs.iter()
+            .map(|r| {
+                let mut q = r.clone();
+                q.pipe_ins = p.insulation(q.kind);
+                if q.kind != SystemKind::Sanitary {
+                    return Ok(q);
+                }
+                q.easy_turns = p.national && p.rule(DRAIN_TURN).is_some();
+                let Some(rule) = p.claim(DRAIN_SLOPE) else { return Ok(q) };
+                let Ok((_, loads)) = self.terminals(site, r) else { return Ok(q) };
+                let total = loads.iter().fold(Load::default(), |a, l| a.plus(*l));
+                for l in loads.iter().chain([&total]) {
+                    let s = spec_of(r.level, size_for(r, *l)?, &[]);
+                    if let Some(min) = rule.of_run(&s) {
+                        if q.slope.is_finite() && q.slope >= 0.0 {
+                            q.slope = q.slope.max(min);
+                        }
+                    }
+                }
+                Ok(q)
+            })
+            .collect()
     }
 
     /// The request's terminals (port point and direction) and what each carries.
@@ -1049,6 +1120,22 @@ impl Model {
                 break;
             }
             layer -= zmax - top + 0.02;
+        }
+        if req.easy_turns {
+            let c = (0.6 * r_trunk).max(0.06);
+            let joins: Vec<V3> = tree.branches.iter().map(|b| b.join).collect();
+            for b in &mut tree.branches {
+                ease_turns(&mut b.points, c, tee.max(r_trunk), &joins, &|p, q| {
+                    base_others.clear(p, q, clearance, None)
+                        && !ix.obstacles.iter().any(|o| {
+                            o.pass != Pass::Slab
+                                && p.z.max(q.z) > o.z0 - clearance
+                                && p.z.min(q.z) < o.z1 + clearance
+                                && route3d::seg_ring_dist(&o.ring, v2(p.x, p.y), v2(q.x, q.y))
+                                    < clearance
+                        })
+                });
+            }
         }
         // pieces: each branch split where others join it, sized by what flows downstream
         let n = tree.branches.len();
