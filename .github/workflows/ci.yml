@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: [parallel, single]
+        mode: [a, b]
     steps:
       - run: git config --global core.autocrlf false
       - uses: actions/checkout@v4
@@ -48,33 +48,29 @@ jobs:
         shell: pwsh
         run: |
           $exe = (Get-ChildItem target\debug\deps\ddc_render-*.exe)[0].FullName
-          cd crates\render
-          $a = @('--skip', 'frame_with_timeline_costs_at_most_a_tenth_more')
-          if ('${{ matrix.mode }}' -eq 'single') { $a += '--test-threads=1' }
-          $bad = 0
-          foreach ($i in 1..25) {
-            $t = Get-Date
-            & $exe @a > out.txt 2>&1
-            $rc = $LASTEXITCODE
-            if ($rc -ne 0) { $bad++ }
-            "RUN $i rc=$('{0:x}' -f $rc) ok=$((Select-String -Path out.txt -Pattern '\.\.\. ok').Count) s=$([int]((Get-Date)-$t).TotalSeconds) last=$((Get-Content out.txt)[-1])"
-            if (((Get-Date) - (Get-Process -Id $PID).StartTime).TotalMinutes -gt 38) { break }
-          }
-          "TOTAL ${{ matrix.mode }} $bad of $i"
-          exit 0
-      - name: stacks
-        shell: pwsh
-        run: |
           $c = 'C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\cdb.exe'
-          $n = 0
-          foreach ($d in (Get-ChildItem C:\dumps\*.dmp)) {
-            $n++
-            "== DUMP $($d.Name) $($d.Length)"
-            $cmd = '.symopt+0x10;.ecxr;r;u @rip-10 L8;k 60;lm;!uniqstack -p;q'
-            if ($n -gt 1) { $cmd = '.ecxr;r;k 40;~*k 14;q' }
-            & $c -z $d.FullName -y 'srv*C:\sym*https://msdl.microsoft.com/download/symbols;target\debug\deps' -c $cmd | Out-File "cdb$n.txt"
-            Get-Content "cdb$n.txt" | Select-Object -First 90
+          $deps = "$PWD\target\debug\deps"
+          Set-Content C:\cmd.txt @"
+          .symopt+0x10
+          sxn -c2 ".symopt-0x4;.echo CRASHHERE;.exr -1;r;u @rip L3;k 60;.echo ALLTHREADS;~*k 30;.echo MODULES;lm;.kill;q" av
+          g
+          "@
+          cd crates\render
+          $bad = 0
+          foreach ($i in 1..22) {
+            & $c -hd -lines -G -y "srv*C:\sym*https://msdl.microsoft.com/download/symbols;$deps" -cf C:\cmd.txt $exe --skip frame_with_timeline_costs_at_most_a_tenth_more > out.txt 2>&1
+            $hit = [bool](Select-String -Path out.txt -Pattern '^CRASHHERE' -Quiet)
+            "RUN $i crash=$hit"
+            if ($hit) {
+              $bad++
+              Copy-Item out.txt "..\..\cdb$bad.txt"
+              $n = (Select-String -Path out.txt -Pattern '^CRASHHERE').LineNumber[0]
+              if ($bad -le 2) { Get-Content out.txt | Select-Object -Skip ($n-1) -First 420 } else { Get-Content out.txt | Select-Object -Skip ($n-1) -First 60 }
+              if ($bad -ge 4) { break }
+            }
+            if ($i -eq 1 -and -not $hit) { Get-Content out.txt | Select-Object -Last 25 }
           }
+          "TOTAL $bad of $i"
           exit 0
       - uses: actions/upload-artifact@v4
         with: {name: "cdb-${{ matrix.mode }}", path: "cdb*.txt", if-no-files-found: ignore}
