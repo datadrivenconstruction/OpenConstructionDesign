@@ -188,14 +188,17 @@ impl Rig {
     fn calls(&mut self, calls: &[Call]) -> Vec<(J, bool)> {
         let client = self.client.clone();
         let list: Vec<(String, J)> = calls.iter().map(|c| (c.tool.clone(), c.args.clone())).collect();
+        let (done, finished) = std::sync::mpsc::channel();
         let job = std::thread::spawn(move || {
-            list.into_iter().map(|(n, a)| client.tool(&n, a)).collect::<Vec<_>>()
+            let r = list.into_iter().map(|(n, a)| client.tool(&n, a)).collect::<Vec<_>>();
+            let _ = done.send(());
+            r
         });
         let until = Instant::now() + WAIT;
-        while !job.is_finished() {
+        // the answer is awaited on the channel; each timeout slice is one tick of the editor
+        while finished.recv_timeout(Duration::from_millis(2)) == Err(std::sync::mpsc::RecvTimeoutError::Timeout) {
             self.tick();
             assert!(Instant::now() < until, "the agent got no answer");
-            std::thread::sleep(Duration::from_millis(2));
         }
         self.tick();
         job.join().expect("the agent's calls")
@@ -211,7 +214,7 @@ impl Rig {
                 break d.rev;
             }
             assert!(Instant::now() < until, "no draft card");
-            std::thread::sleep(Duration::from_millis(2));
+            std::thread::park_timeout(Duration::from_millis(2));
         };
         self.session.apply_agent_draft(&mut self.ed, ACTOR, rev).unwrap();
         assert!(self.session.wait_idle(&mut self.ed, WAIT));

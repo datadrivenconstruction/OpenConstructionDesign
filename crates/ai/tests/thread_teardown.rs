@@ -9,7 +9,7 @@ use ddc_ai::Secret;
 use std::net::{Ipv4Addr, TcpListener};
 use std::process::{Command, Stdio};
 use std::sync::mpsc;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 const CHILD: &str = "DDC_THREAD_TEARDOWN_CHILD";
 
@@ -28,18 +28,25 @@ fn a_server_left_in_a_thread_local_ends_with_its_thread() {
         .stdin(Stdio::null())
         .spawn()
         .unwrap();
-    let until = Instant::now() + Duration::from_secs(60);
-    loop {
-        if let Some(st) = c.try_wait().unwrap() {
+    let (tx, rx) = mpsc::channel();
+    let mut waiter = c;
+    let id = waiter.id();
+    let w = std::thread::spawn(move || {
+        let st = waiter.wait().unwrap();
+        let _ = tx.send(st);
+        waiter
+    });
+    match rx.recv_timeout(Duration::from_secs(60)) {
+        Ok(st) => {
+            w.join().unwrap();
             assert!(st.success(), "the child failed: {st}");
-            return;
         }
-        if Instant::now() > until {
-            c.kill().unwrap();
-            c.wait().unwrap();
+        Err(_) => {
+            let _ = std::process::Command::new(if cfg!(windows) { "taskkill" } else { "kill" })
+                .args(if cfg!(windows) { vec!["/F".into(), "/PID".into(), id.to_string()] } else { vec![id.to_string()] })
+                .status();
             panic!("the thread that held the server never ended");
         }
-        std::thread::sleep(Duration::from_millis(20));
     }
 }
 

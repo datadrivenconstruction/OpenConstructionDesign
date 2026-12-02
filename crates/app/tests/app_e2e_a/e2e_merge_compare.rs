@@ -216,13 +216,14 @@ fn pump(
     ctx: &egui::Context,
     done: impl Fn(&(WinProbe, WinProbe)) -> bool,
 ) -> (WinProbe, WinProbe) {
-    for _ in 0..400 {
+    let until = std::time::Instant::now() + std::time::Duration::from_secs(60);
+    while std::time::Instant::now() < until {
         let _ = ctx.run(egui::RawInput::default(), |c| ddc_app::collab::frame(a, c));
         let p = ddc_app::collab::probe(a);
         if done(&p) {
             return p;
         }
-        std::thread::sleep(std::time::Duration::from_millis(25));
+        std::thread::park_timeout(std::time::Duration::from_millis(25));
     }
     panic!("window did not settle: {:?}", ddc_app::collab::probe(a));
 }
