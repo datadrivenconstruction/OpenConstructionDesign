@@ -227,6 +227,30 @@ fn a_new_type_can_be_used_by_the_next_item() {
 }
 
 #[test]
+fn a_type_table_word_is_taken_as_the_type_category() {
+    let mut ed = editor();
+    let (mut s, provider) = run(
+        &mut ed,
+        vec![
+            tool("list_types", json!({"cat": "member_type"})),
+            tool(
+                "create_type",
+                json!({"title": "Type", "cat": "member_type", "name": "R300", "fields": {"section": "rect 0.3 0.3", "material": "Concrete"}}),
+            ),
+        ],
+    );
+    let results = tool_results(&provider);
+    assert!(results.iter().all(|r| !r.1), "{results:?}");
+    apply_and_check(&mut s, &mut ed);
+    let n: i64 = ed
+        .model
+        .sql()
+        .query_row("SELECT count(*) FROM member_type WHERE name='R300'", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(n, 1);
+}
+
+#[test]
 fn a_negative_size_is_refused_before_it_reaches_the_plan() {
     let mut ed = Editor::new_in_memory().unwrap();
     let level = ed.level;
