@@ -43,6 +43,7 @@ pub const HANDLERS: [(&str, Handler); 52] = [
     ("create_level", super::modify_cmds::create_level),
     ("edit_level", super::modify_cmds::edit_level),
     ("delete_level", super::modify_cmds::delete_level),
+    ("set_value_source", super::modify_cmds::set_value_source),
     ("place_rooms", super::modify_cmds::place_rooms),
     ("place_footings", super::modify_cmds::place_footings),
     ("create_terrain", super::modify_cmds::create_terrain),

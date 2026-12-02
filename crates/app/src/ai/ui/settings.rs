@@ -1291,6 +1291,11 @@ fn project(ui: &mut Ui, s: &mut Settings, cx: &Cx<'_>, acts: &mut Vec<Action>) {
         let _ = m.set_ai_policy(connect::PLAY_BUILD_KEY, if play { "1" } else { "0" });
     }
     kit::caption(ui, th, &cat.t("ai.settings.play_build_hint"));
+    let mut web = connect::policy_flag(m, crate::ai::doc_tools::WEB_KEY, false);
+    if kit::checkbox(ui, th, &mut web, &cat.t("ai.settings.web")).changed() {
+        let _ = m.set_ai_policy(crate::ai::doc_tools::WEB_KEY, if web { "1" } else { "0" });
+    }
+    kit::caption(ui, th, &cat.t("ai.settings.web_hint"));
     kit::section_title(ui, th, &cat.t("ai.settings.limits"));
     super::depth_chip::reach_picker(ui, cx, acts);
     let mut auto = connect::policy_flag(m, connect::AUTO_CONTINUE_KEY, false);

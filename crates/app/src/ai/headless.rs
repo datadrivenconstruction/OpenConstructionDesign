@@ -261,6 +261,7 @@ pub fn run(ed: &mut Editor, req: &Request) -> Report {
         return r;
     }
     s.set_limits(limits, reach);
+    s.auto_load_family(req.apply);
     let budget = req.budget;
     let (failed_at, mut over) = (std::cell::RefCell::new(None::<String>), false);
     let limit_hit = std::cell::Cell::new(None::<&'static str>);
@@ -553,6 +554,44 @@ mod tests {
         q.auto_continue = 1;
         let r = run(&mut ed, &q);
         assert_eq!((r.limit, r.items.len()), (None, 30), "{r:?}");
+    }
+
+    const VALVE: &str = "family Gate Valve
+category equipment
+host floor
+param Body length type 200mm
+param PipeD length type 50mm
+type \"DN50\" PipeD=50mm
+extrude Housing rect(-Body / 2, -Body / 2, Body / 2, Body / 2) z(0, Body) mat(steel)
+extrude Stem rect(-10mm, -10mm, 10mm, 10mm) z(Body, Body + 150mm) mat(steel)
+symbol rect(-Body / 2, -Body / 2, Body / 2, Body / 2)
+connector In pipe cold_water at(-Body / 2, 0, 100mm) dir(-1, 0, 0) size(PipeD)
+connector Out pipe cold_water at(Body / 2, 0, 100mm) dir(1, 0, 0) size(PipeD)
+connector Drain pipe cold_water at(0, 0, 0) dir(0, 0, -1) size(PipeD)
+";
+
+    fn valve_run(apply: bool) -> (Editor, Report) {
+        let script = vec![
+            vec![Script::Tool { name: "family_draft".into(), args: json!({ "text": VALVE }) }],
+            vec![Script::Text("done".into())],
+        ];
+        let mut ed = editor();
+        let r = run(&mut ed, &req(ScriptedProvider::new(script), apply));
+        (ed, r)
+    }
+
+    #[test]
+    fn a_checked_family_draft_is_loaded_headless_with_apply() {
+        let (ed, r) = valve_run(true);
+        assert_eq!(r.failed, None, "{r:?}");
+        assert!(r.applied.is_some(), "{r:?}");
+        let def = crate::ai::fam_tools::project_def(&ed.model, "Gate Valve").expect("family in the project");
+        let f = ddc_geom::component::Family::parse(&def).unwrap();
+        assert_eq!(f.connectors.len(), 3);
+        // without apply it stays a proposal: nothing is loaded and no plan item is queued
+        let (ed, r) = valve_run(false);
+        assert!(r.items.is_empty() && r.applied.is_none(), "{r:?}");
+        assert!(crate::ai::fam_tools::project_def(&ed.model, "Gate Valve").is_none());
     }
 
     #[test]
