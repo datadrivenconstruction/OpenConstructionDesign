@@ -271,6 +271,7 @@ mgr.params	dialog	-	parameters panel
 mgr.phases	dialog	-	phases window
 mgr.project_info	dialog	-	project info window
 mgr.project_params	dialog	-	project parameters window
+mgr.scope	dialog	-	work wanted window; the assistant uses scope_get, scope_set_intent, scope_set_fact
 mgr.purge	dialog	-	purge list dialog; purge_unused data_ui.rs:956 inside
 mgr.record	session	-	no handler; record actions to script
 mgr.scripts	dialog	-	no handler; scripts window

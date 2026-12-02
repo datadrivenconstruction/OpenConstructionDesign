@@ -580,6 +580,8 @@ pub struct Core {
     pub run_lang: &'static str,
     /// Values the `measure` tool returned this turn, each with its source.
     pub measured: Vec<(f64, &'static str)>,
+    /// What the person wrote in this chat; quotes are checked against it.
+    pub user_words: Vec<String>,
     /// What read tools saw since the last item: it joins the next item of this turn.
     pub reads: super::readset::ReadSet,
     /// The mode of the person's last turn; an automatic turn needs a dialog to follow, and
@@ -1617,6 +1619,7 @@ impl Core {
         self.measured.clear();
         self.reads = Default::default();
         let kept = self.keep_text.then(|| fmt::clip(&text, TEXT_KEPT));
+        super::scope_tools::remember(&mut self.user_words, &text);
         let asked = text.clone();
         let text = match self.point.take() {
             Some(b) => format!("{b}{text}"),
@@ -2142,6 +2145,7 @@ fn open_core(init: WorkerInit) -> Result<(Core, Conversation), AiError> {
         run_own: Err("undo is not available here".into()),
         run_lang: "the language of the request",
         measured: Vec::new(),
+        user_words: Vec::new(),
         reads: Default::default(),
         last_mode: None,
         auto_replan: cfg.auto_replan,
