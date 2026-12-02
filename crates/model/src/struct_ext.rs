@@ -120,12 +120,27 @@ pub const STRUCT_KINDS: [&str; 6] = [
     "beam_system",
 ];
 
+/// The `kind` of a column in `member_qty` and of an isolated footing in `struct_qty`, as literals
+/// for SQL text built with `concat!`.
+#[macro_export]
+macro_rules! kind_column {
+    () => {
+        "column"
+    };
+}
+#[macro_export]
+macro_rules! kind_footing {
+    () => {
+        "footing"
+    };
+}
+
 /// `kind` under which the derived quantity tables (`member_qty`, `struct_qty`) hold the rows of
 /// an element table; every reader of those tables takes the kind from here.
 pub fn quantity_kind(table: &str) -> &str {
     match table {
-        "col" => "column",
-        "iso_footing" => "footing",
+        "col" => kind_column!(),
+        "iso_footing" => kind_footing!(),
         o => o,
     }
 }

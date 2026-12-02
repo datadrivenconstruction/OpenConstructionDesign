@@ -10,6 +10,7 @@ use ddc_model::Model;
 use rusqlite::types::Value;
 use sha2::{Digest, Sha256};
 
+use super::measure::{MeasureMap, Shell};
 use super::{key_ok, ElementRow, Note};
 use crate::takeoff::{f, has_table, i, run, s};
 
@@ -171,10 +172,13 @@ const SPECS: &[Spec] = &[
         ifc: "IfcColumn",
         disc: "structure",
         tkey: "column",
-        sql: "SELECT c.id, c.level, t.name, t.name, t.material, q.length, NULL, q.surface, q.volume, NULL, \
-              NULL,NULL,NULL,NULL,NULL,NULL, c.x, c.y \
-              FROM col c JOIN member_type t ON t.id=c.mtype \
-              LEFT JOIN member_qty q ON q.kind='column' AND q.ref=c.id ORDER BY c.id",
+        sql: concat!(
+            "SELECT c.id, c.level, t.name, t.name, t.material, q.length, NULL, q.surface, q.volume, NULL, ",
+            "NULL,NULL,NULL,NULL,NULL,NULL, c.x, c.y FROM col c JOIN member_type t ON t.id=c.mtype ",
+            "LEFT JOIN member_qty q ON q.kind='",
+            ddc_model::kind_column!(),
+            "' AND q.ref=c.id ORDER BY c.id"
+        ),
     },
     Spec {
         cat: "beam",
@@ -207,11 +211,13 @@ const SPECS: &[Spec] = &[
         ifc: "IfcFooting",
         disc: "structure",
         tkey: "footing/isolated",
-        sql: "SELECT f.id, f.level, 'Footing', 'isolated', f.material, \
-              (SELECT SUM(q.length) FROM struct_qty q WHERE q.kind='footing' AND q.ref=f.id), \
-              (SELECT SUM(q.area) FROM struct_qty q WHERE q.kind='footing' AND q.ref=f.id), NULL, \
-              (SELECT SUM(q.volume) FROM struct_qty q WHERE q.kind='footing' AND q.ref=f.id), NULL, \
-              NULL,NULL,NULL,NULL,NULL,NULL FROM iso_footing f ORDER BY f.id",
+        sql: concat!(
+            "SELECT f.id, f.level, 'Footing', 'isolated', f.material, ",
+            "(SELECT SUM(q.length) FROM struct_qty q WHERE q.kind='", ddc_model::kind_footing!(), "' AND q.ref=f.id), ",
+            "(SELECT SUM(q.area) FROM struct_qty q WHERE q.kind='", ddc_model::kind_footing!(), "' AND q.ref=f.id), NULL, ",
+            "(SELECT SUM(q.volume) FROM struct_qty q WHERE q.kind='", ddc_model::kind_footing!(), "' AND q.ref=f.id), NULL, ",
+            "NULL,NULL,NULL,NULL,NULL,NULL FROM iso_footing f ORDER BY f.id"
+        ),
     },
     Spec {
         cat: "strip_footing",
@@ -436,6 +442,13 @@ fn key_of(m: &mut Model, table: &str, cat: &str, id: i64) -> Result<String, Stri
 /// element without an entry gets a model-derived box where the model holds one (rooms, components,
 /// solids) and none otherwise, which is noted.
 pub fn collect(m: &mut Model, geo: &GeoMap) -> Result<Collected, String> {
+    collect_with(m, geo, &MeasureMap::new())
+}
+
+/// [`collect`] with the measured bodies of the elements: an element the model holds no volume
+/// for takes the volume of its closed body (`DDC_QtyBy.volume_m3` = `mesh`), and its weight
+/// from the density of its material.
+pub fn collect_with(m: &mut Model, geo: &GeoMap, meas: &MeasureMap) -> Result<Collected, String> {
     let mut out = Collected::default();
     let levels: HashMap<i64, (String, f64)> =
         m.level_list().map_err(err)?.into_iter().map(|(id, n, z)| (id, (n, z))).collect();
@@ -723,7 +736,16 @@ pub fn collect(m: &mut Model, geo: &GeoMap) -> Result<Collected, String> {
     }
     add_derived_props(m, &seen, &mut out.rows)?;
     for r in out.rows.iter_mut() {
-        note_missing(r);
+        let shell = seen.get(&r.key).and_then(|t| meas.get(t)).copied();
+        let mut by_mesh = false;
+        if let (None, Some(Shell::Closed(v))) = (r.volume_m3, shell) {
+            r.volume_m3 = Some(v);
+            by_mesh = true;
+            if r.weight_kg.is_none() {
+                r.weight_kg = weight_of(r.material.as_deref(), r.volume_m3);
+            }
+        }
+        note_missing(r, shell, by_mesh);
     }
     Ok(out)
 }
@@ -733,7 +755,7 @@ pub fn collect(m: &mut Model, geo: &GeoMap) -> Result<Collected, String> {
 pub const QTY_REASON_PREFIX: &str = "DDC_QtyReason.";
 
 /// Why an empty quantity of `r` is empty; `None` when the column is filled.
-pub fn missing_reason(r: &ElementRow, column: &str) -> Option<&'static str> {
+pub fn missing_reason(r: &ElementRow, column: &str, shell: Option<Shell>) -> Option<&'static str> {
     let filled = match column {
         "length_m" => r.length_m,
         "area_m2" => r.area_m2,
@@ -749,19 +771,19 @@ pub fn missing_reason(r: &ElementRow, column: &str) -> Option<&'static str> {
         "length_m" if matches!(kind, "Slab" | "Roof" | "Ceiling" | "Room" | "Mass" | "Mesh" | "Toposolid" | "Solid" | "Ramp") => "not_applicable",
         "area_m2" if matches!(kind, "MepRun" | "Mass" | "Mesh") => "not_applicable",
         "volume_m3" if matches!(kind, "Opening" | "Door" | "Window" | "CurtainWall") => "not_applicable",
-        "volume_m3" if matches!(kind, "Mesh" | "Mass") => "open_shell",
-        "weight_kg" if r.volume_m3.is_none() => return missing_reason(r, "volume_m3").or(Some("no_geometry")),
+        "volume_m3" if shell == Some(Shell::Open) => "open_shell",
+        "weight_kg" if r.volume_m3.is_none() => return missing_reason(r, "volume_m3", shell).or(Some("no_geometry")),
         "weight_kg" => "no_density",
         _ => "no_geometry",
     })
 }
 
-fn note_missing(r: &mut ElementRow) {
+fn note_missing(r: &mut ElementRow, shell: Option<Shell>, by_mesh: bool) {
     let reasons: Vec<(&str, &str)> = ["length_m", "area_m2", "volume_m3", "weight_kg"]
         .into_iter()
-        .filter_map(|c| missing_reason(r, c).map(|x| (c, x)))
+        .filter_map(|c| missing_reason(r, c, shell).map(|x| (c, x)))
         .collect();
-    if reasons.is_empty() {
+    if reasons.is_empty() && !by_mesh {
         return;
     }
     let mut o = r
@@ -771,6 +793,9 @@ fn note_missing(r: &mut ElementRow) {
         .unwrap_or_default();
     for (c, x) in reasons {
         o.insert(format!("{QTY_REASON_PREFIX}{c}"), serde_json::json!(x));
+    }
+    if by_mesh {
+        o.insert("DDC_QtyBy.volume_m3".into(), serde_json::json!("mesh"));
     }
     r.props = Some(serde_json::Value::Object(o).to_string());
 }

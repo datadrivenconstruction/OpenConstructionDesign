@@ -14,6 +14,7 @@
 //! per layer inside `DDC_Layers`, per element without layers as `DDC_CostCode`, `DDC_CostName`,
 //! `DDC_CostUnit`, `DDC_CostBy`, `DDC_CostQty` in `props`.
 
+mod measure;
 mod rows;
 mod writer;
 
@@ -26,7 +27,10 @@ pub use crate::takeoff::{
     collect_layers, layer_function, layers_json, quantity_for_unit, CostItem, CostMatch, CostSuggestion, CostTable, LayerRow, MatchBy,
     LAYERS_FORMAT, LAYERS_PROP,
 };
-pub use rows::{collect, glb_box, missing_reason, QTY_REASON_PREFIX, short_hash, slug, Collected, Geo, GeoMap, GEOMETRY_NONE};
+pub use measure::{measure_body, MeasureMap, Shell};
+pub use rows::{
+    collect, collect_with, glb_box, missing_reason, short_hash, slug, Collected, Geo, GeoMap, GEOMETRY_NONE, QTY_REASON_PREFIX,
+};
 pub use writer::{read_parquet, write_parquet, COLUMNS, ROW_GROUP_MAX};
 #[cfg(test)]
 use writer::write_parquet_with;
