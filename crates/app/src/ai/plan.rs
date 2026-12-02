@@ -182,6 +182,9 @@ pub enum NewElem {
         number: String,
         point: (f64, f64),
         height: f64,
+        /// Spec word of the room kind (`office`, `corridor`), written as its `RoomKind`
+        /// property; empty for none.
+        kind: String,
     },
     Column {
         level: i64,
@@ -1793,6 +1796,23 @@ pub(super) fn compile_create(
                 group.len()
             )));
         }
+        // a room's kind word is its `RoomKind` property, as the project builder writes it
+        let kinds: Vec<super::exec::PropSet> = group
+            .iter()
+            .zip(&ids)
+            .filter_map(|(e, id)| match e {
+                NewElem::Room { kind, .. } if !kind.is_empty() => Some(super::exec::PropSet {
+                    kind: "room".to_string(),
+                    id: *id,
+                    key: super::gen_import::ROOM_KIND.to_string(),
+                    value: Some((rusqlite::types::Value::Text(kind.clone()), String::new())),
+                }),
+                _ => None,
+            })
+            .collect();
+        if !kinds.is_empty() {
+            push(cx, out, ModelStep::Props(kinds))?;
+        }
         for (k, id) in ids.iter().enumerate() {
             cx.slots.insert(slot0 + (start + k) as u32, *id);
             cx.declared
@@ -1955,6 +1975,7 @@ pub(super) fn resolve_group(
                 number,
                 point,
                 height,
+                ..
             } => rooms.push(RoomSpec {
                 level: *level,
                 name: name.clone(),

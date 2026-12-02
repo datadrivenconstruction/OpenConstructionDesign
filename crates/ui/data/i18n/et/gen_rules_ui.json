@@ -5,6 +5,7 @@
  "api.cmd.get_rule": "Loe üks reegel: väärtus, vahemik, kiht ja kirjeldus",
  "api.cmd.list_rules": "Loetle genereeritud projekti reeglid rühmade kaupa",
  "api.cmd.lock": "Lukusta reeglid, korrused, ruumid või tsoonid uuesti genereerimise vastu",
+ "api.cmd.plan_semantics": "Loe mudelist hoone semantika: korrused, ruumid, seinad, šahtid",
  "api.cmd.regenerate": "Genereeri projekt uuesti lukustuste arvestamisega",
  "api.cmd.set_rule": "Määra reeglite väärtused, kaalud või tasemed nende vahemikes",
  "api.cmd.unlock": "Vabasta genereeritud projekti lukustused",

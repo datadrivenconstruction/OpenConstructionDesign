@@ -7682,6 +7682,82 @@
     },
     {
       "destructive": false,
+      "id": "plan_semantics",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "title": {
+            "description": "Short plan item title, shown to the person",
+            "maxLength": 200,
+            "type": "string"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "kind": "query",
+      "read_only": true,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "What generator stages read of the open model, however it was made: storeys and roof, spaces with kind and unit, walls by role, openings, shafts by kind, stairs, fixtures. Kinds come from the RoomKind property, else the room name in any listed language; unresolved lists rooms of unknown kind, unmatched the components outside the built-in library.",
+      "surface": "all",
+      "text": "api.cmd.plan_semantics",
+      "version": 1
+    },
+    {
+      "destructive": false,
       "id": "explain",
       "input": {
         "additionalProperties": false,
@@ -12702,6 +12778,11 @@
             "description": "Room height in metres; default the storey height",
             "type": "number"
           },
+          "kind": {
+            "description": "Room kind of every room, stored as its RoomKind property: office, living, bedroom, kitchen, bath, wc, corridor, stair, lobby, storage, technical, ...",
+            "maxLength": 40,
+            "type": "string"
+          },
           "level": {
             "description": "level:ID or the exact level name",
             "maxLength": 80,
@@ -12825,10 +12906,10 @@
           }
         ]
       },
-      "summary": "Plan: a room in every closed wall region of a level that has no room yet; numbers continue the level's sequence. None free: no_effect.",
+      "summary": "Plan: a room in every closed wall region of a level that has no room yet; numbers continue the level's sequence; kind sets the room kind. None free: no_effect.",
       "surface": "all",
       "text": "api.cmd.place_rooms",
-      "version": 1
+      "version": 2
     },
     {
       "destructive": false,

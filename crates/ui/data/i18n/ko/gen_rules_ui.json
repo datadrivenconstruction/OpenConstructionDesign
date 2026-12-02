@@ -5,6 +5,7 @@
  "api.cmd.get_rule": "규칙 하나 읽기: 값, 범위, 레이어, 설명",
  "api.cmd.list_rules": "생성된 프로젝트의 규칙을 그룹별로 나열하기",
  "api.cmd.lock": "재생성 시 바뀌지 않도록 규칙, 층, 실, 구역 고정하기",
+ "api.cmd.plan_semantics": "모델의 건물 의미 정보 읽기: 층, 공간, 벽, 샤프트",
  "api.cmd.regenerate": "고정 항목을 유지하며 프로젝트 다시 생성하기",
  "api.cmd.set_rule": "규칙의 값, 가중치 또는 등급을 허용 범위 안에서 설정하기",
  "api.cmd.unlock": "생성된 프로젝트의 고정 해제하기",

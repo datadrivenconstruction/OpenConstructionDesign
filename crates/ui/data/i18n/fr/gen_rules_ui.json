@@ -5,6 +5,7 @@
  "api.cmd.get_rule": "Lire une règle : valeur, plage, calque et description",
  "api.cmd.list_rules": "Lister les règles d'un projet généré par groupe",
  "api.cmd.lock": "Verrouiller des règles, étages, locaux ou zones contre la régénération",
+ "api.cmd.plan_semantics": "Lire la sémantique du bâtiment dans la maquette : niveaux, espaces, murs, gaines",
  "api.cmd.regenerate": "Régénérer un projet en tenant compte des verrous",
  "api.cmd.set_rule": "Définir les valeurs, poids ou niveaux des règles dans leurs plages",
  "api.cmd.unlock": "Retirer les verrous d'un projet généré",

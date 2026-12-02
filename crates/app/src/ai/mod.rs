@@ -17,6 +17,7 @@ pub mod fix;
 pub mod fmt;
 pub mod freeze;
 pub mod gen_arcs;
+pub mod gen_import;
 pub mod gen_map;
 pub mod gen_rules;
 pub mod gen_tools;

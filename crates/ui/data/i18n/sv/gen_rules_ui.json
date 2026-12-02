@@ -5,6 +5,7 @@
  "api.cmd.get_rule": "Läs en regel: värde, intervall, lager och beskrivning",
  "api.cmd.list_rules": "Lista reglerna i ett genererat projekt per grupp",
  "api.cmd.lock": "Lås regler, våningar, rum eller zoner mot ny generering",
+ "api.cmd.plan_semantics": "Läs byggnadens semantik i modellen: våningar, rum, väggar, schakt",
  "api.cmd.regenerate": "Generera om projektet med hänsyn till låsningarna",
  "api.cmd.set_rule": "Ange regelvärden, vikter eller nivåer inom deras intervall",
  "api.cmd.unlock": "Släpp låsningarna i ett genererat projekt",

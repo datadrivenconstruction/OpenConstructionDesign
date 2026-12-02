@@ -5,6 +5,7 @@
  "api.cmd.get_rule": "規則を1つ読み取る: 値、範囲、レイヤー、説明",
  "api.cmd.list_rules": "生成されたプロジェクトの規則をグループ別に一覧表示",
  "api.cmd.lock": "規則、階、部屋、ゾーンを再生成から固定",
+ "api.cmd.plan_semantics": "モデルから建物の意味情報を読む：階、空間、壁、シャフト",
  "api.cmd.regenerate": "固定を考慮してプロジェクトを再生成",
  "api.cmd.set_rule": "規則の値、重み、レベルをその範囲内で設定",
  "api.cmd.unlock": "生成されたプロジェクトの固定を解除",

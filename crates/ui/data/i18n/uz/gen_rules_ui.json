@@ -5,6 +5,7 @@
  "api.cmd.get_rule": "Bitta qoidani o'qish: qiymat, diapazon, qatlam va tavsif",
  "api.cmd.list_rules": "Yaratilgan loyiha qoidalarini guruhlar bo'yicha ro'yxatlash",
  "api.cmd.lock": "Qoidalar, qavatlar, xonalar yoki zonalarni qayta yaratishdan mahkamlash",
+ "api.cmd.plan_semantics": "Modeldagi bino semantikasini o'qish: qavatlar, xonalar, devorlar, shaxtalar",
  "api.cmd.regenerate": "Loyihani mahkamlangan elementlar bilan qayta yaratish",
  "api.cmd.set_rule": "Qoida qiymatlari, vaznlari yoki darajalarini ularning diapazonida belgilash",
  "api.cmd.unlock": "Yaratilgan loyihaning mahkamlashlarini bo'shatish",
