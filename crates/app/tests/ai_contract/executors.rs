@@ -146,14 +146,24 @@ impl Executor for Chat {
         let (mut ed, _) = fixtures::open(base);
         let before = dump_except(&ed.model, NOT_MODEL);
         let top = ed.model.op_top().unwrap();
-        let tools = calls.iter().map(|c| tool(&c.tool, c.args.clone())).collect();
-        // one model step per call: the turn's limits fit every call (the bad-args case calls each write tool)
-        let provider = ScriptedProvider::new(script(tools));
+        // one model step per call, in turns of at most CHUNK calls: a turn stops at 64 calls
+        const CHUNK: usize = 32;
+        let mut chunks: Vec<&[Call]> = calls.chunks(CHUNK).collect();
+        if chunks.is_empty() {
+            chunks.push(&[]);
+        }
+        let steps = chunks
+            .iter()
+            .flat_map(|ch| script(ch.iter().map(|c| tool(&c.tool, c.args.clone())).collect()))
+            .collect();
+        let provider = ScriptedProvider::new(steps);
         let mut c = cfg(provider.clone());
-        let n = calls.len() as u32;
-        c.limits.max_steps = c.limits.max_steps.max(n + 1);
-        c.limits.max_tool_calls = c.limits.max_tool_calls.max(n);        let mut s = start(&mut ed, c);
-        turn(&mut s, &mut ed, "go", ddc_ai::Mode::Propose);
+        c.limits.max_steps = c.limits.max_steps.max(CHUNK as u32 + 1);
+        c.limits.max_tool_calls = c.limits.max_tool_calls.max(CHUNK as u32);
+        let mut s = start(&mut ed, c);
+        for _ in &chunks {
+            turn(&mut s, &mut ed, "go", ddc_ai::Mode::Propose);
+        }
         let results = tool_results(&provider);
         assert_eq!(results.len(), calls.len(), "{results:?}");
         let refusals: Vec<String> = results.iter().map(|(t, e)| code(t, *e)).collect();
