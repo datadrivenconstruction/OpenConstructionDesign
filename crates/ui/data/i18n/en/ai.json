@@ -324,7 +324,7 @@
  "ai.settings.preset.cloud_sub": "An AI service on the internet. Needs its address and a key.",
  "ai.settings.preset.custom": "Custom",
  "ai.settings.preset.custom_sub": "Set every field yourself.",
- "ai.settings.preset.local": "On this computer",
+ "ai.settings.preset.local": "Local server, port 11434",
  "ai.settings.preset.local_sub": "A local AI server. No key; nothing leaves the computer.",
  "ai.settings.price_tip": "In the currency of your plan. Used only to estimate the cost shown in the panel.",
  "ai.settings.protocol_tip": "Most services use chat messages. Switch to content blocks only if the service's documentation says so or the test cannot read the answer.",

@@ -1,0 +1,8 @@
+{
+ "ai.settings.preset.local_1234": "Local server, port 1234",
+ "ai.settings.preset.local_1234_sub": "Local AI server on this computer. No key; nothing leaves the computer.",
+ "ai.settings.preset.local_8080": "Local server, port 8080",
+ "ai.settings.preset.local_8080_sub": "Local AI server on this computer. No key; nothing leaves the computer.",
+ "ai.local.unreachable": "No local AI server answers at this address",
+ "ai.local.unreachable.hint": "Start the local AI server first, then check the address and port in the connection settings."
+}

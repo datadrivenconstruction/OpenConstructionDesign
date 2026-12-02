@@ -127,6 +127,10 @@ pub fn build_provider(
     };
     let provider: Arc<dyn Provider> = Arc::new(http);
     if p.tool_calling == ToolCalling::Native {
+        if crate::egress::is_local_url(&p.base_url) {
+            let text = Arc::new(TextToolsProvider::new(provider.clone()));
+            return Ok(Arc::new(crate::local::AutoToolsProvider::new(provider, text)));
+        }
         return Ok(provider);
     }
     let wrapped: Arc<dyn Provider> = Arc::new(TextToolsProvider::new(provider));

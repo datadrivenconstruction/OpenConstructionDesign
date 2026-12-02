@@ -135,7 +135,18 @@ pub fn build(a: &AddArgs, existing: &[Profile]) -> Result<Profile, String> {
             p.base_url = "http://localhost:11434/v1".into();
             p.auth = AuthKind::None;
         }
-        Some(o) => return Err(format!("unknown preset {o}: gateway or local")),
+        Some(o) => match ddc_ai::local::LocalKind::from_key(o) {
+            Some(k) => {
+                p.base_url = k.default_url().into();
+                p.auth = AuthKind::None;
+                p.images = false;
+            }
+            None => {
+                return Err(format!(
+                    "unknown preset {o}: gateway, local, local-1234 or local-8080"
+                ))
+            }
+        },
     }
     if let Some(u) = &a.url {
         p.base_url = u.trim().to_string();

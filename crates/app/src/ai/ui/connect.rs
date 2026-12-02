@@ -179,6 +179,10 @@ pub fn blank_profile(id: String, name: String) -> Profile {
 pub enum Preset {
     /// A server on this computer: address filled, no key.
     Local,
+    /// A local server on port 1234: the same, without a key.
+    Alt,
+    /// A local server on port 8080: the same, without a key.
+    Plain,
     /// A hosted service: needs its address and a key.
     Hosted,
     /// A model gateway speaking chat completions: one key, many models; address filled, models and prices
@@ -189,12 +193,21 @@ pub enum Preset {
 }
 
 impl Preset {
-    pub const ALL: [Preset; 4] = [Preset::Local, Preset::Gateway, Preset::Hosted, Preset::Custom];
+    pub const ALL: [Preset; 6] = [
+        Preset::Local,
+        Preset::Alt,
+        Preset::Plain,
+        Preset::Gateway,
+        Preset::Hosted,
+        Preset::Custom,
+    ];
 
     /// Menu title key; the subtitle key is this plus `_sub`.
     pub const fn key(self) -> &'static str {
         match self {
             Preset::Local => "ai.settings.preset.local",
+            Preset::Alt => "ai.settings.preset.local_1234",
+            Preset::Plain => "ai.settings.preset.local_8080",
             Preset::Hosted => "ai.settings.preset.cloud",
             Preset::Gateway => "ai.settings.preset.gateway",
             Preset::Custom => "ai.settings.preset.custom",
@@ -213,6 +226,8 @@ pub fn preset_profile(preset: Preset, id: String, name: String) -> Profile {
             p.auth = AuthKind::None;
             p.protocol = Protocol::ChatCompletions;
         }
+        Preset::Alt => return ddc_ai::local::profile(ddc_ai::local::LocalKind::Alt, p.id, p.name),
+        Preset::Plain => return ddc_ai::local::profile(ddc_ai::local::LocalKind::Plain, p.id, p.name),
         Preset::Hosted => p.auth = AuthKind::Bearer,
         Preset::Gateway => {
             p.base_url = ddc_ai::gateway::GATEWAY_URL.to_string();
@@ -723,6 +738,16 @@ mod tests {
         assert_eq!(p.protocol, Protocol::ChatCompletions);
         assert!(is_local(&p));
         assert_eq!(missing(&p, false), vec!["ai.settings.need_model"]);
+    }
+
+    #[test]
+    fn alt_port_presets_fill_their_ports_without_a_key() {
+        for (preset, port) in [(Preset::Alt, ":1234/v1"), (Preset::Plain, ":8080/v1")] {
+            let p = preset_profile(preset, "a".into(), "n".into());
+            assert!(p.base_url.ends_with(port), "{}", p.base_url);
+            assert_eq!(p.auth, AuthKind::None);
+            assert!(is_local(&p));
+        }
     }
 
     #[test]

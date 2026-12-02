@@ -672,17 +672,35 @@ fn provider_for(
 }
 
 fn fetch_models(p: &Profile, typed: Option<Secret>, local_only: bool) -> JobMsg {
-    match provider_for(p, typed, local_only).and_then(|x| x.list_model_infos()) {
+    let list = if connect::is_local(p) {
+        let guard = EgressGuard { local_only, consented_host: None };
+        ddc_ai::local::list_models(&p.base_url, &guard)
+    } else {
+        provider_for(p, typed, local_only).and_then(|x| x.list_model_infos())
+    };
+    match list {
         Ok(list) => JobMsg::Models(list),
-        Err(e) => failed(&e),
+        Err(e) => failed_for(p, &e),
     }
+}
+
+/// A server on this computer that does not answer is named with its address and the way to
+/// start it, instead of the generic network error.
+fn failed_for(p: &Profile, e: &ddc_ai::ProviderError) -> JobMsg {
+    if connect::is_local(p) && matches!(e, ddc_ai::ProviderError::Network(_)) {
+        return JobMsg::Failed {
+            key: "ai.local.unreachable",
+            detail: Some(ddc_ai::local::origin(&p.base_url)),
+        };
+    }
+    failed(e)
 }
 
 /// One line of text and one tool on offer: tells apart "answers" from "can call tools".
 fn ping(p: &Profile, typed: Option<Secret>, local_only: bool) -> JobMsg {
     let provider = match provider_for(p, typed, local_only) {
         Ok(x) => x,
-        Err(e) => return failed(&e),
+        Err(e) => return failed_for(p, &e),
     };
     let messages = [Message::text(
         Role::User,
@@ -711,7 +729,7 @@ fn ping(p: &Profile, typed: Option<Secret>, local_only: bool) -> JobMsg {
             // a server without a model list is no failure of the test
             models: provider.list_model_infos().ok(),
         },
-        Err(e) => failed(&e),
+        Err(e) => failed_for(p, &e),
     }
 }
 

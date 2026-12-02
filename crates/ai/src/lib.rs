@@ -15,6 +15,7 @@ pub mod host_bridge;
 mod http;
 pub mod journal;
 pub mod limits;
+pub mod local;
 pub mod mcp;
 pub mod profile;
 mod proto_blocks;
