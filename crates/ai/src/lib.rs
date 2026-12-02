@@ -5,6 +5,7 @@
 
 pub mod catalog;
 pub mod contract;
+mod contract_fixed;
 pub mod convo;
 pub mod egress;
 pub mod fake;

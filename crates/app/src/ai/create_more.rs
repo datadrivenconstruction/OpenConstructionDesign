@@ -212,7 +212,8 @@ pub(super) fn create_types(c: &mut Core, a: &J, table: &str, cx: &CallCx<'_>) ->
     out.put("items", &json!(items));
     out.put("created", &json!(created));
     out.put("note", &json!("each type is its own plan item; use the refs as `type` of elements"));
-    Ok(out.finish().into())
+    let slots: Vec<u32> = created.iter().filter_map(|r: &String| ElRef::parse(r).ok()?.slot()).collect();
+    Ok(super::tools_write::read_back(c, out.finish().into(), a, slots))
 }
 
 #[cfg(test)]

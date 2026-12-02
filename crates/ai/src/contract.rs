@@ -1,218 +1,251 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! The refusal contract of a tool failure: `{code, reason, field, hint, suggested_args}`, so the
-//! model retries with a corrected call instead of guessing from free text.
-//! The idea follows pascalorg/editor `packages/core/src/agent-tools/refusal.ts`
-//! (MIT License, Copyright (c) Pascal): a refusal is information for the model, not a crash.
+//! Turns a schema refusal into a call that passes. Every fault of the call is mended in turn, so
+//! one refusal names all of them; the mended call is offered only when the schema takes it, and
+//! only when it is short enough to be worth its tokens.
 
+use crate::contract_fixed as fixed;
 use crate::schema::{closest_name, Schema};
-use serde_json::Value as J;
+use serde_json::{Number, Value as J};
 
-/// What a schema failure asks the model to change, and the arguments with that change made.
+/// Longest ready call a refusal carries; a longer one is described by the hint alone.
+pub const SUGGEST_MAX: usize = 1200;
+/// Words of a list a hint shows.
+pub const WORDS_SHOWN: usize = 16;
+/// Faults mended in one call.
+const ROUNDS: usize = 8;
+
+/// Advice for the next call: what to change, and the call with it changed.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Repair {
     pub hint: String,
     pub args: Option<J>,
 }
 
-#[derive(Clone, Debug, PartialEq)]
-enum Seg {
-    Key(String),
-    At(usize),
-}
-
-/// `args.items[2].cat` as segments below `args`.
-fn segments(path: &str) -> Option<Vec<Seg>> {
-    let rest = path.strip_prefix("args")?;
-    let mut out = Vec::new();
-    for part in rest.split('.').filter(|p| !p.is_empty()) {
-        let mut it = part.split('[');
-        let key = it.next().unwrap_or_default();
-        if !key.is_empty() {
-            out.push(Seg::Key(key.to_string()));
-        }
-        for idx in it {
-            out.push(Seg::At(idx.trim_end_matches(']').parse().ok()?));
-        }
-    }
-    Some(out)
-}
-
-fn inner(s: &Schema) -> &Schema {
-    match s {
-        Schema::Opt(i) | Schema::Desc(_, i) | Schema::Shown(i) => inner(i),
-        other => other,
+/// Up to `WORDS_SHOWN` words of a list; the rest are counted.
+pub fn words<S: AsRef<str>>(list: &[S]) -> String {
+    let shown: Vec<&str> = list.iter().take(WORDS_SHOWN).map(AsRef::as_ref).collect();
+    match list.len().saturating_sub(WORDS_SHOWN) {
+        0 => shown.join(", "),
+        n => format!("{}, +{n} more", shown.join(", ")),
     }
 }
 
-fn schema_at<'a>(s: &'a Schema, segs: &[Seg]) -> Option<&'a Schema> {
-    let Some((first, rest)) = segs.split_first() else {
-        return Some(inner(s));
-    };
-    match (inner(s), first) {
-        (Schema::Obj(fields), Seg::Key(k)) => {
-            schema_at(&fields.iter().find(|(n, _)| *n == k.as_str())?.1, rest)
+/// The call when it is short enough to send back.
+pub fn sendable(args: J) -> Option<J> {
+    (args.to_string().len() <= SUGGEST_MAX).then_some(args)
+}
+
+/// `args.items[2].cat` as the JSON pointer `/items/2/cat`.
+fn pointer(path: &str) -> Option<String> {
+    let rest = path.strip_prefix("args")?.replace('[', "/").replace(']', "").replace('.', "/");
+    (rest.is_empty() || rest.starts_with('/')).then_some(rest)
+}
+
+fn bare(mut s: &Schema) -> &Schema {
+    while let Schema::Opt(i) | Schema::Desc(_, i) | Schema::Shown(i) = s {
+        s = i;
+    }
+    s
+}
+
+/// The schema of the value a pointer names.
+fn node<'a>(root: &'a Schema, ptr: &str) -> Option<&'a Schema> {
+    let mut at = bare(root);
+    for key in ptr.split('/').skip(1) {
+        at = bare(match at {
+            Schema::Obj(fields) => &fields.iter().find(|f| f.0 == key)?.1,
+            Schema::Arr { item, .. } => item,
+            _ => return None,
+        });
+    }
+    Some(at)
+}
+
+/// `v` read as the JSON kind the schema wants, when it plainly says that value.
+fn coerce(v: &J, want: &str) -> Option<J> {
+    let text = v.as_str().map(str::trim);
+    match want {
+        "number" => {
+            let x: f64 = text?.parse().ok()?; // num-lint: JSON number text from the model, invariant dot form
+            Number::from_f64(x).map(J::Number)
         }
-        (Schema::Arr { item, .. }, Seg::At(_)) => schema_at(item, rest),
+        "integer" => match text {
+            Some(t) => t.parse::<i64>().ok().map(J::from), // num-lint: JSON number text from the model, invariant dot form
+            None => v.as_f64().filter(|x| x.fract() == 0.0 && x.abs() < 1e15).map(|x| J::from(x as i64)),
+        },
+        "boolean" => match text?.to_ascii_lowercase().as_str() {
+            "true" | "yes" => Some(J::Bool(true)),
+            "false" | "no" => Some(J::Bool(false)),
+            _ => None,
+        },
+        "string" => v.as_number().map(|n| J::from(n.to_string())),
+        "object" => serde_json::from_str::<J>(text?).ok().filter(J::is_object),
+        "array" => match text.and_then(|t| serde_json::from_str::<J>(t).ok()) {
+            Some(list) if list.is_array() => Some(list),
+            _ if v.is_null() => None,
+            _ => Some(J::Array(vec![v.clone()])),
+        },
         _ => None,
     }
 }
 
-fn slot<'a>(v: &'a mut J, segs: &[Seg]) -> Option<&'a mut J> {
-    segs.iter().try_fold(v, |v, s| match s {
-        Seg::Key(k) => v.as_object_mut()?.get_mut(k),
-        Seg::At(i) => v.as_array_mut()?.get_mut(*i),
-    })
+fn advice(hint: String, args: Option<J>) -> Option<Repair> {
+    Some(Repair { hint, args })
 }
 
-fn value_at<'a>(v: &'a J, segs: &[Seg]) -> Option<&'a J> {
-    segs.iter().try_fold(v, |v, s| match s {
-        Seg::Key(k) => v.get(k),
-        Seg::At(i) => v.get(*i),
-    })
-}
-
-/// The hint and corrected arguments for a validator message `"<path>: <what>"`.
-pub fn repair(schema: &Schema, args: &J, err: &str) -> Option<Repair> {
+/// One fault: what to say, and the call without it when the mend is certain.
+fn mend(schema: &Schema, args: &J, err: &str) -> Option<Repair> {
     let (path, what) = err.split_once(": ")?;
-    let segs = segments(path)?;
+    let ptr = pointer(path)?;
     let field = path.strip_prefix("args.").unwrap_or(path);
-    let set = |segs: &[Seg], value: J| {
-        let mut fixed = args.clone();
-        *slot(&mut fixed, segs)? = value;
-        Some(fixed)
+    let given = args.pointer(&ptr);
+    let spec = node(schema, &ptr);
+    let set = |v: J| {
+        let mut call = args.clone();
+        *call.pointer_mut(&ptr)? = v;
+        Some(call)
     };
-    if let Some(list) = what.strip_prefix("expected one of ") {
-        let Schema::Enum(values) = schema_at(schema, &segs)? else {
-            return None;
+
+    if let Some(Schema::Enum(list)) = spec {
+        let all = words(list);
+        if what == "required" {
+            let (up, key) = ptr.rsplit_once('/')?;
+            let mut call = args.clone();
+            let first = J::from(*list.first()?);
+            call.pointer_mut(up)?.as_object_mut()?.insert(key.to_string(), first);
+            return advice(format!("{}: {all}", fixed::missing(field)), Some(call));
+        }
+        return match given.and_then(J::as_str).and_then(|g| closest_name(g, list)) {
+            Some(w) => advice(format!("{field}: use {w}; valid: {all}"), set(J::from(w))),
+            None => advice(format!("{field}: valid: {all}"), None),
         };
-        let given = value_at(args, &segs)
-            .and_then(J::as_str)
-            .unwrap_or_default();
-        let pick = closest_name(given, values).or_else(|| values.first().copied())?;
-        return Some(Repair {
-            hint: format!("set {field} to one of: {list} (nearest: {pick})"),
-            args: set(&segs, J::from(pick)),
-        });
-    }
-    if let Some(rest) = what.strip_prefix("unknown field ") {
-        let (bad, tail) = rest.split_once(';').unwrap_or((rest, ""));
-        let Some(good) = tail.trim().strip_prefix("did you mean ") else {
-            return Some(Repair {
-                hint: format!("remove field {bad} from {field}{tail}"),
-                args: None,
-            });
-        };
-        let mut fixed = args.clone();
-        let renamed = match slot(&mut fixed, &segs).and_then(J::as_object_mut) {
-            Some(o) => o
-                .remove(bad)
-                .map(|v| o.insert(good.to_string(), v))
-                .is_some(),
-            None => false,
-        };
-        let fixed = renamed.then_some(fixed);
-        return Some(Repair {
-            hint: format!("rename field {bad} to {good}"),
-            args: fixed,
-        });
     }
     if what == "required" {
-        let pick = match schema_at(schema, &segs) {
-            Some(Schema::Enum(values)) => values.first().map(|v| J::from(*v)),
-            _ => None,
+        let kind = match spec {
+            Some(Schema::Num) => " (number)",
+            Some(Schema::Int { .. }) => " (integer)",
+            Some(Schema::Arr { .. }) => " (list)",
+            Some(Schema::Obj(_) | Schema::Map) => " (object)",
+            _ => "",
         };
-        let (parent, last) = segs.split_at(segs.len().saturating_sub(1));
-        let fixed = pick.and_then(|p| {
-            let mut fixed = args.clone();
-            let Some(Seg::Key(k)) = last.first() else {
+        return advice(format!("{}{kind}", fixed::missing(field)), None);
+    }
+    if let Some(rest) = what.strip_prefix("unknown field ") {
+        let (bad, note) = rest.split_once("; ").unwrap_or((rest, ""));
+        let Some(good) = note.strip_prefix("did you mean ") else {
+            return advice(format!("{field}: drop {bad}; {note}"), None);
+        };
+        let mut call = args.clone();
+        let moved = call.pointer_mut(&ptr).and_then(J::as_object_mut).and_then(|o| {
+            if o.contains_key(good) {
                 return None;
-            };
-            slot(&mut fixed, parent)?
-                .as_object_mut()?
-                .insert(k.clone(), p);
-            Some(fixed)
+            }
+            let v = o.remove(bad)?;
+            o.insert(good.to_string(), v);
+            Some(())
         });
-        return Some(Repair {
-            hint: format!("add the required field {field}"),
-            args: fixed,
-        });
+        return advice(fixed::rename(bad, good), moved.map(|_| call));
     }
-    if what == "expected number" {
-        let n = value_at(args, &segs)
-            .and_then(J::as_str)
-            .and_then(|s| s.trim().parse::<f64>().ok()) // num-lint: JSON number text from the model, invariant dot form
-            .and_then(serde_json::Number::from_f64);
-        return Some(Repair {
-            hint: format!("give {field} as a JSON number"),
-            args: n.and_then(|n| set(&segs, J::Number(n))),
-        });
+    if let (Some(Schema::Int { min, max }), true) = (spec, what.ends_with("out of range")) {
+        let n = given.and_then(J::as_i64)?;
+        let best = n.max(min.unwrap_or(i64::MIN)).min(max.unwrap_or(i64::MAX));
+        let side = |v: &Option<i64>| v.map_or_else(|| "any".to_string(), |x| x.to_string());
+        return advice(format!("{field}: {}..{}", side(min), side(max)), set(J::from(best)));
     }
-    Some(Repair {
-        hint: format!("fix {field}: {what}"),
-        args: None,
-    })
+    if let Some(want) = what.strip_prefix("expected ") {
+        let v = given.and_then(|g| coerce(g, want));
+        let hint = match &v {
+            Some(v) if v.to_string().len() <= 40 => format!("{field}: send {v} ({want})"),
+            _ => format!("{field}: send JSON {want}"),
+        };
+        return advice(hint, v.and_then(set));
+    }
+    advice(format!("{field}: {what}"), None)
+}
+
+/// What to change in a call the schema refused with `err` (`<path>: <what>`).
+pub fn repair(schema: &Schema, args: &J, err: &str) -> Option<Repair> {
+    let mut step = mend(schema, args, err)?;
+    let mut hints = vec![step.hint.clone()];
+    for _ in 0..ROUNDS {
+        let Some(call) = step.args.take() else { break };
+        let Err(next) = schema.validate(&call) else {
+            return advice(hints.join("; "), sendable(call));
+        };
+        let Some(s) = mend(schema, &call, &next) else { break };
+        step = s;
+        if !hints.contains(&step.hint) {
+            hints.push(step.hint.clone());
+        }
+    }
+    advice(hints.join("; "), None)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::schema::{arr, enum_, num, obj, opt, str_};
+    use crate::schema::{arr, bool_, enum_, int_range, num, obj, opt, str_};
     use serde_json::json;
 
-    fn schema() -> Schema {
+    fn node_call() -> Schema {
         obj(vec![
-            ("cat", enum_(&["wall", "door", "window"])),
-            (
-                "items",
-                arr(obj(vec![("height", opt(num())), ("name", opt(str_()))])),
-            ),
+            ("title", str_()),
+            ("kind", enum_(&["pinned", "base_plate", "beam_splice"])),
+            ("rows", opt(int_range(1, 8))),
+            ("stiffeners", opt(bool_())),
+            ("members", opt(arr(str_()))),
+            ("spans", opt(arr(obj(vec![("length", num())])))),
         ])
     }
 
-    fn check(args: J) -> (String, Repair) {
-        let err = schema().validate(&args).unwrap_err();
-        let r = repair(&schema(), &args, &err).expect("a repair");
-        if let Some(fixed) = &r.args {
-            assert_eq!(
-                schema().validate(fixed),
-                Ok(()),
-                "the suggestion passes: {fixed}"
-            );
-        }
-        (err, r)
+    fn mended(args: J) -> Repair {
+        let err = node_call().validate(&args).unwrap_err();
+        repair(&node_call(), &args, &err).expect("advice")
     }
 
     #[test]
-    fn a_bad_enum_suggests_the_nearest_value() {
-        let (_, r) = check(json!({"cat": "wal", "items": []}));
-        assert!(
-            r.hint.contains("cat") && r.hint.contains("wall"),
+    fn all_faults_of_a_call_are_mended_at_once() {
+        let r = mended(json!({"title": "N", "kind": "base_plat", "rows": 40, "stiffeners": "true",
+            "members": "column:3", "spans": [{"lenght": "6.5"}]}));
+        assert_eq!(
+            r.args,
+            Some(json!({"title": "N", "kind": "base_plate", "rows": 8, "stiffeners": true,
+                "members": ["column:3"], "spans": [{"length": 6.5}]})),
             "{}",
             r.hint
         );
-        assert_eq!(r.args, Some(json!({"cat": "wall", "items": []})));
+        for want in ["base_plate", "rows: 1..8", "lenght", "spans[0].length"] {
+            assert!(r.hint.contains(want), "{want} in {}", r.hint);
+        }
     }
 
     #[test]
-    fn a_misspelled_field_is_renamed_in_place() {
-        let (_, r) = check(json!({"cat": "door", "items": [{"heigth": 2.1}]}));
-        assert_eq!(r.hint, "rename field heigth to height");
-        assert_eq!(
-            r.args,
-            Some(json!({"cat": "door", "items": [{"height": 2.1}]}))
-        );
+    fn a_word_near_nothing_lists_the_valid_ones_and_guesses_none() {
+        let r = mended(json!({"title": "N", "kind": "glued together"}));
+        assert_eq!(r.hint, "kind: valid: pinned, base_plate, beam_splice");
+        assert_eq!(r.args, None);
     }
 
     #[test]
-    fn a_number_in_a_string_and_a_missing_field() {
-        let (_, r) = check(json!({"cat": "door", "items": [{"height": "2.1"}]}));
-        assert_eq!(
-            r.args,
-            Some(json!({"cat": "door", "items": [{"height": 2.1}]}))
-        );
-        let (_, r) = check(json!({"items": []}));
-        assert_eq!(r.args, Some(json!({"items": [], "cat": "wall"})));
-        assert!(r.hint.contains("required field cat"), "{}", r.hint);
+    fn a_call_that_still_fails_is_not_offered_and_names_both_faults() {
+        let r = mended(json!({"title": "N", "kind": "pined", "spans": [{}]}));
+        assert_eq!(r.args, None);
+        assert!(r.hint.contains("spans[0].length (number)") && r.hint.contains("use pinned"), "{}", r.hint);
+    }
+
+    #[test]
+    fn a_long_call_is_described_not_repeated() {
+        let spans: Vec<J> = (0..200).map(|i| json!({"length": i})).collect();
+        let r = mended(json!({"title": "N", "kind": "pined", "spans": spans}));
+        assert_eq!(r.args, None);
+        assert!(r.hint.contains("use pinned") && r.hint.len() < 200, "{}", r.hint);
+    }
+
+    #[test]
+    fn a_rename_never_overwrites_a_field_that_is_there() {
+        let r = mended(json!({"title": "N", "kind": "pinned", "memberz": ["beam:1"], "members": ["beam:2"]}));
+        assert_eq!(r.args, None, "{}", r.hint);
+        assert!(r.hint.contains("memberz"), "{}", r.hint);
     }
 }

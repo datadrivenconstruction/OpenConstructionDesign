@@ -239,15 +239,40 @@ fn update_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
     for (k, v) in set_arg {
         set.push(assign_of(c, &defs, k, v)?);
     }
+    // elements named one by one are read back; a filter may stop matching once it is applied
+    let named: Vec<ElRef> = match &target {
+        Targets::Refs(l) => l.clone(),
+        _ => vec![],
+    };
+    let own: serde_json::Map<String, J> = set_arg
+        .iter()
+        .filter(|(k, _)| plan::find_param(&defs, k).is_none())
+        .map(|(k, v)| (k.clone(), v.clone()))
+        .collect();
     let added = c.add_item(title_of(a), why_of(a), PlanOp::Assign { target, set }, cx.actor)?;
     let mut out = added_of(added, vec![]);
+    let left: Vec<i64> = c.plan.skips.get(&out.id).map(|l| l.iter().map(|s| s.id).collect()).unwrap_or_default();
+    let elems: Vec<(String, i64)> = named
+        .into_iter()
+        .filter_map(|r| {
+            let id = match r.id {
+                plan::IdOrNew::Id(n) => n,
+                plan::IdOrNew::New(s) => *c.plan.slots.get(&s)?,
+            };
+            (!left.contains(&id)).then_some((r.cat, id))
+        })
+        .collect();
     out.skipped = c
         .plan
         .skips
         .get(&out.id)
         .map(|l| l.iter().map(|s| format!("{}:{}: {}", s.cat, s.id, fmt::text(&s.why))).collect())
         .unwrap_or_default();
-    Ok(reply(c, &out))
+    let mut done = reply(c, &out);
+    if let Some(r) = super::achieved::check_set(&c.ed.model, &elems, &own, ask(c)) {
+        done.reply.text = super::achieved::flag(&done.reply.text, &r);
+    }
+    Ok(done)
 }
 
 fn replace_type(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
@@ -611,13 +636,23 @@ pub(super) fn create_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Do
         return super::create_more::create_types(c, a, table, cx);
     }
     let (slot0, added) = create_raw(c, a, cx)?;
-    let mut done = reply(c, &added);
     let n = a["items"].as_array().map_or(0, Vec::len) as u32;
-    let ids: Vec<Option<i64>> = (slot0..slot0 + n).map(|s| c.plan.slots.get(&s).copied()).collect();
-    if let Some(r) = super::achieved::check_create(&c.ed.model, a, &ids) {
+    let done = reply(c, &added);
+    Ok(read_back(c, done, a, slot0..slot0 + n))
+}
+
+/// How the calls of this session are read back.
+pub(super) fn ask(c: &Core) -> super::achieved::Ask<'_> {
+    super::achieved::Ask { units: c.ed.tool.units, slots: Some(&c.plan.slots) }
+}
+
+/// The reply of a step, flagged when its new elements differ from the call's `cat` and `items`.
+pub(super) fn read_back(c: &Core, mut done: Done, call: &J, slots: impl IntoIterator<Item = u32>) -> Done {
+    let ids: Vec<Option<i64>> = slots.into_iter().map(|s| c.plan.slots.get(&s).copied()).collect();
+    if let Some(r) = super::achieved::check_made(&c.ed.model, call, &ids, ask(c)) {
         done.reply.text = super::achieved::flag(&done.reply.text, &r);
     }
-    Ok(done)
+    done
 }
 
 /// One create item of elements of `cat`: its first new slot (`cat:n<slot0>` is the first item)
@@ -663,6 +698,10 @@ fn create_grids(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
             fmt::text(&l.name)
         ));
     }
+    let asked: Vec<J> = lines
+        .iter()
+        .map(|l| json!({"name": l.name, "a": [l.a.0, l.a.1], "b": [l.b.0, l.b.1]}))
+        .collect();
     let items: Vec<NewElem> = lines
         .into_iter()
         .map(|l| NewElem::Grid { name: l.name, a: l.a, b: l.b })
@@ -672,7 +711,9 @@ fn create_grids(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let created: Vec<String> =
         (0..items.len() as u32).map(|i| format!("grid:n{}", slot0 + i)).collect();
     let added = c.add_item(title_of(a), why_of(a), PlanOp::Create { slot0, items }, cx.actor)?;
-    Ok(reply(c, &added_of(added, created)))
+    let done = reply(c, &added_of(added, created));
+    let n = asked.len() as u32;
+    Ok(read_back(c, done, &json!({"cat": "grid", "items": asked}), slot0..slot0 + n))
 }
 
 /// `{k: v}` as catalogue parameter text; numbers are millimetres.
@@ -781,6 +822,16 @@ fn connect_members(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
             params,
         }]
     };
+    let asked: Vec<J> = items
+        .iter()
+        .filter_map(|e| match e {
+            NewElem::SteelConn { level, kind, members, .. } => {
+                let refs: Vec<String> = members.iter().map(ElRef::text).collect();
+                Some(json!({"type": kind, "level": level, "members": refs}))
+            }
+            _ => None,
+        })
+        .collect();
     let item = c.next_item_id();
     let slot0 = c.plan.reserve_slots(items.len() as u32, item);
     let created: Vec<String> =
@@ -795,7 +846,8 @@ fn connect_members(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
         o.put("detailing", &s);
     }
     o.put("note", &json!("connections are not checked by analysis until member forces exist"));
-    Ok(o.finish().into())
+    let n = asked.len() as u32;
+    Ok(read_back(c, o.finish().into(), &json!({"cat": "steel_conn", "items": asked}), slot0..slot0 + n))
 }
 
 /// The detailing sheet of a connection on existing members, built without storing it:
@@ -864,7 +916,10 @@ fn layers_of(fields: &J, known: &[String]) -> Result<Vec<LayerSpec>, String> {
 
 fn create_type(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let (added, created) = plan_type(c, a, cx)?;
-    Ok(reply(c, &added_of(added, created)))
+    let call = json!({"cat": created[0].split(':').next(), "items": [{"name": a["name"], "fields": a["fields"]}]});
+    let slots: Vec<u32> = created.iter().filter_map(|r| ElRef::parse(r).ok()?.slot()).collect();
+    let done = reply(c, &added_of(added, created));
+    Ok(read_back(c, done, &call, slots))
 }
 
 /// One new type as its own plan item: the item and the type's reference.
@@ -1011,7 +1066,12 @@ fn place_family(c: &mut Core, a: &J, def: &str, cx: &CallCx<'_>) -> Result<Done,
     };
     let op = PlanOp::PlaceFamily(Box::new(place));
     let added = c.add_item(title_of(a), why_of(a), op, cx.actor)?;
-    Ok(reply(c, &added_of(added, vec![format!("comp:n{slot}")])))
+    let done = reply(c, &added_of(added, vec![format!("comp:n{slot}")]));
+    let mut asked = json!({"at": [at.0, at.1, at.2]});
+    if let Some(t) = p["type"].as_str() {
+        asked["type"] = json!(t);
+    }
+    Ok(read_back(c, done, &json!({"cat": "comp", "items": [asked]}), [slot]))
 }
 
 /// A family from structured JSON. It lands as a draft: the person promotes it.

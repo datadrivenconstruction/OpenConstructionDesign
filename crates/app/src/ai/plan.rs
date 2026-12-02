@@ -1125,7 +1125,13 @@ fn compile_place_family(
     .map(|t| t.0)
     .ok_or_else(|| {
         let have: Vec<&str> = types.iter().map(|t| t.1.as_str()).collect();
-        PlanError(format!("family {} has no type {:?}; it has {have:?}", p.name, p.ty))
+        let name = super::fmt::text(&p.name);
+        let have = ddc_ai::contract::words(&have);
+        PlanError(match &p.ty {
+            _ if have.is_empty() => format!("family {name} has no types: add a line such as type \"Standard\" to def"),
+            Some(t) => format!("family {name} has no type {}; give type one of: {have}", super::fmt::text(t)),
+            None => format!("family {name}: give type one of: {have}"),
+        })
     })?;
     let mut spec = CompSpec::at(p.level, ctype, p.at.0, p.at.1);
     spec.at = p.at;

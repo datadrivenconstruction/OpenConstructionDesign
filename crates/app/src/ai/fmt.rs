@@ -124,7 +124,19 @@ pub fn looks_like_command(s: &str) -> bool {
 /// A tool failure: its text can carry project names, so it crosses the same data boundary.
 /// It always carries a registry error code, so no failure reaches a caller as plain prose.
 pub fn error(e: &str) -> Reply {
+    error_with(e, || None)
+}
+
+/// `error` with advice for a call that can be corrected: arguments or a target it named wrong.
+pub fn error_with(e: &str, advice: impl FnOnce() -> Option<ddc_ai::contract::Repair>) -> Reply {
+    use ddc_ai::registry::ErrorCode as C;
     let mut coded = ddc_ai::registry::CmdError::from_text(e);
+    if coded.refusal.is_none() && matches!(coded.code, C::InvalidArgs | C::NotFound | C::Failed) {
+        if let Some(r) = advice() {
+            coded.hint = Some(clip(&r.hint, ERROR_MAX));
+            coded.suggested = r.args;
+        }
+    }
     coded.message = clip(&coded.message, ERROR_MAX);
     Reply {
         text: coded.to_text(),

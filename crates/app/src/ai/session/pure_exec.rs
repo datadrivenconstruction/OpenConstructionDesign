@@ -107,3 +107,7 @@ mod geo_receipt_tests;
 #[cfg(test)]
 #[path = "refusal_contract_tests.rs"]
 mod refusal_contract_tests;
+
+#[cfg(test)]
+#[path = "own_contract_tests.rs"]
+mod own_contract_tests;
