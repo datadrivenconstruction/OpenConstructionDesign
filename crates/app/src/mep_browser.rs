@@ -424,6 +424,12 @@ fn detail(ui: &mut egui::Ui, cx: &Cx, w: &mut MepBrowser, c: &MepSystemCheck, ac
                         acts.push(Act::ShowComp(comp));
                     }
                 }
+                if let MepIssue::RuleFail { run, rule, .. } = *i {
+                    let by_itself = ["mep.issue.rule_insulation", "mep.issue.rule_slope"];
+                    if by_itself.contains(&rule) && quiet(ui, cat.t("mep.browser.repair")) {
+                        acts.push(op(move |m| m.mep_repair_run(run).map(|_| ())));
+                    }
+                }
                 if let MepIssue::OpenEnd { run, end } = *i {
                     if quiet(ui, cat.t("mep.browser.cap")) {
                         acts.push(op(move |m| m.mep_cap_end(run, end, true)));
