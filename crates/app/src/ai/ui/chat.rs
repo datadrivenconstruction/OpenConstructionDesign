@@ -416,6 +416,7 @@ fn body(
         }
         plan_card::card(ui, st, cx, p, f, acts, hot);
     }
+    super::ask_card::card(ui, cx, f, acts);
     proposal_card::cards(ui, cx, f, acts, hot);
     super::agent_draft_card::cards(ui, cx, f, acts, hot);
     family_offers(ui, st, cx);

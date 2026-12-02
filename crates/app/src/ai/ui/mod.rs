@@ -5,6 +5,7 @@
 
 pub mod agent_draft_card;
 pub mod attach_ui;
+pub mod ask_card;
 pub mod audit_ui;
 pub mod budget;
 pub mod cost_view;
@@ -190,6 +191,10 @@ pub enum Entry {
 
 /// What the frame decided; run after the draw.
 pub enum Action {
+    /// The person's answer to the assistant's question, or Skip.
+    AnswerAsk(crate::ai::ask_tool::AskAnswer),
+    /// The country pack of the project (`None`: follow the interface language).
+    SetNormPack(Option<String>),
     Send(String, Mode),
     Retry,
     /// Skip the automatic wait and resend now.
@@ -350,6 +355,8 @@ pub struct Facts {
     /// The ghost of the running turn so far: drawn instead of the card's until the turn ends.
     pub partial: Option<Arc<crate::ai::PreviewSet>>,
     pub has_session: bool,
+    /// The assistant's open question.
+    pub ask: Option<crate::ai::ask_tool::AskView>,
     pub busy: bool,
     pub stale: bool,
     pub can_apply: bool,
@@ -393,6 +400,7 @@ impl Facts {
                 f.proposal_applying = u.proposal_applying();
                 f.agents = u.agent_drafts().to_vec();
                 f.agent_ready = u.agent_ready();
+                f.ask = u.pending_question().map(|q| q.view());
             }
             f
         })
@@ -1783,6 +1791,25 @@ impl PanelUi {
                 if let Some(Err(e)) = r {
                     self.error = Some(e);
                 }
+            }
+            Action::AnswerAsk(ans) => {
+                with_session(|s| {
+                    if let Some(u) = s.as_mut() {
+                        u.answer_question(&mut app.ed, ans);
+                    }
+                });
+                self.chat_dirty = true;
+            }
+            Action::SetNormPack(id) => {
+                let f = move |m: &mut Model| {
+                    let mut p = m.norm_locale()?;
+                    p.pack = id.clone().unwrap_or_default();
+                    m.set_norm_locale(&p).map(|_| ())
+                };
+                if let Err(e) = app.ed.run_op(crate::editor::OpFn(Arc::new(f))) {
+                    self.error = Some(AiError::Internal(e.to_string()));
+                }
+                self.end_session();
             }
             Action::RejectProposal(id) => {
                 // the note comes with the worker's answer

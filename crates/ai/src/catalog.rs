@@ -337,6 +337,16 @@ fn norms_programme() -> Schema {
     obj(f)
 }
 
+fn ask_user() -> Schema {
+    obj(vec![
+        ("question", desc("One short question in the person's language", str_max(300))),
+        ("options", opt(desc("Answers to pick from, at most 8 (canonical ids when save_as is set)", arr_max(str_max(100), 8)))),
+        ("allow_skip", opt(desc("Show the Skip button (default true)", bool_()))),
+        ("default", opt(desc("What you will use when the person skips; default: the first option", str_max(100)))),
+        ("save_as", opt(desc("Also store the answer in the project: norms.pack (option = pack id such as de, ru, us) or norms.standards (text)", enum_(&["norms.pack", "norms.standards"])))),
+    ])
+}
+
 fn design_plant() -> Schema {
     let brief = obj(vec![
         ("kind", opt(enum_(&["boiler_house", "pumping_station", "water_treatment", "process_line", "storage_tank"]))),
@@ -1989,6 +1999,7 @@ static CATALOG: &[ToolSpec] = &[
     read("norms_lookup", "Country norm pack (read only): rules with document, clause, value and unit, or the pack's dims, programme, assemblies, drawing settings, sources with licences, or the list of packs. The pack is the one stored in the project, else the nearest to `lang`/`region`. `verified: false` marks a number not yet checked against its source: advice, not a requirement.", norms_lookup),
     read("norms_check", "Run a country norm pack on the model: formula, ratio, adjacency, stack, travel distance and room programme checks plus the pack's parameter rules. Findings carry document, clause, measured and required values; `hard: false` findings come from numbers not verified against the source and are advice only. Not proof of code compliance.", norms_check),
     read("norms_programme", "Room programme of a typology from the country pack: the variant for a number of rooms (rooms with kinds, minimum areas, allowed kinds, circulation and storage limits, source and clause). Use it to fill a brief before generate_project.", norms_programme),
+    read("ask_user", "Ask the person one clarifying question with options and a Skip button; waits for the answer. Returns {answer, skipped}: a skipped question, or a project with questions switched off, answers with `default`, which you then list among your assumptions. Use it for the country and standards before a build when get_context shows norms.pack_set false and norms.ask true.", ask_user).as_kind(Kind::Session),
     propose("design_plant", "Design a process plant from a brief by rules and draft it: boiler house, pumping station, water treatment or process line; or a standalone vertical storage tank with cone roof, nozzles, manway, caged ladder and ring foundation. Places units with nozzle connectors, valves, reducers and gauges on the nozzles, routed pipes with fittings and supports, platforms, ladders, stairs and flues; Apply writes it as one undo step, plant_id revises it in place. Gives N+1 pumps, hall, checks for clashes, clearances and valve reach, line list with totals, and the reason of every decision. A schematic starting point, not a checked design.", design_plant).at_version(2),
     read("query_spatial", "Spatial query, one of near, inside, intersects, on_level, ray. Lengths in metres. Hits are refs sorted by distance then id, cut to limit (default 20); `more` counts the rest.", query_spatial).at_version(2),
     read(MEASURE, MEASURE_HELP, measure),
@@ -2486,6 +2497,7 @@ mod tests {
             "norms_lookup",
             "norms_check",
             "norms_programme",
+            "ask_user",
             "plan_semantics",
             "list_rules",
             "get_rule",
