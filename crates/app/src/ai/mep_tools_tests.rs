@@ -47,6 +47,27 @@ fn sched() -> PanelSchedule {
 }
 
 #[test]
+fn route_replies_name_the_country_and_say_when_it_is_the_base() {
+    let mut m = ddc_model::Model::open(":memory:").unwrap();
+    let kinds = [SystemKind::Sanitary, SystemKind::HotWater];
+    let j = super::rules_json(&m, &kinds);
+    assert_eq!(j["country"], "eu");
+    assert!(j["notice"].as_str().unwrap().contains("no country chosen"), "{j}");
+    assert!(j["rules"].as_array().unwrap().iter().all(|r| r["status"] == "advice"));
+    m.set_mep_country("de").unwrap();
+    let j = super::rules_json(&m, &kinds);
+    assert_eq!(j["country"], "de");
+    assert!(j["notice"].is_null());
+    let status = |k: &str| {
+        let all = j["rules"].as_array().unwrap();
+        all.iter().find(|r| r["rule"] == k).unwrap()["status"].clone()
+    };
+    assert_eq!(status("pipe.insulation_warm"), "enforced");
+    assert_eq!(status("drain.turn_max_deg"), "advice");
+    assert!(j.to_string().len() < 2000, "{} bytes", j.to_string().len());
+}
+
+#[test]
 fn schedule_table_in_every_language_has_no_raw_keys() {
     let s = sched();
     for lang in Lang::ALL.iter().copied() {
@@ -120,25 +141,4 @@ fn pump_discharge_mates_valve_inlet_at_equal_dn_and_refuses_another_with_a_size_
     let dot = a.dir.0 * b.dir.0 + a.dir.1 * b.dir.1 + a.dir.2 * b.dir.2;
     assert!((dot + 1.0).abs() < 1e-9, "axes must be opposed: {dot}");
     assert_eq!(m.joints().unwrap().len(), 1);
-}
-
-#[test]
-fn route_replies_name_the_country_and_say_when_it_is_the_base() {
-    let mut m = ddc_model::Model::open(":memory:").unwrap();
-    let kinds = [SystemKind::Sanitary, SystemKind::HotWater];
-    let j = super::rules_json(&m, &kinds);
-    assert_eq!(j["country"], "eu");
-    assert!(j["notice"].as_str().unwrap().contains("no country chosen"), "{j}");
-    assert!(j["rules"].as_array().unwrap().iter().all(|r| r["status"] == "advice"));
-    m.set_mep_country("de").unwrap();
-    let j = super::rules_json(&m, &kinds);
-    assert_eq!(j["country"], "de");
-    assert!(j["notice"].is_null());
-    let status = |k: &str| {
-        let all = j["rules"].as_array().unwrap();
-        all.iter().find(|r| r["rule"] == k).unwrap()["status"].clone()
-    };
-    assert_eq!(status("pipe.insulation_warm"), "enforced");
-    assert_eq!(status("drain.turn_max_deg"), "advice");
-    assert!(j.to_string().len() < 2000, "{} bytes", j.to_string().len());
 }
