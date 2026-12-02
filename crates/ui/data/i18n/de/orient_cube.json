@@ -26,6 +26,7 @@
  "orient_cube.menu.style": "Darstellungsstil",
  "orient_cube.menu.layout": "Layout",
  "orient_cube.menu.off": "Zurück zu einer Ansicht",
+ "orient_cube.menu.detail": "Detailgrad",
  "orient_cube.detail.template": "Wie die Ansichtsvorlage",
  "orient_cube.detail.plan": "Durch die Ansichtsvorlage des Grundrisses festgelegt",
  "orient_cube.empty.title": "Keine Ansicht für diesen Bereich",

@@ -26,6 +26,7 @@
  "orient_cube.menu.style": "نمط العرض",
  "orient_cube.menu.layout": "التخطيط",
  "orient_cube.menu.off": "العودة إلى عرض واحد",
+ "orient_cube.menu.detail": "مستوى التفصيل",
  "orient_cube.detail.template": "كقالب العرض",
  "orient_cube.detail.plan": "يحدده قالب عرض المسقط",
  "orient_cube.empty.title": "لا يوجد منظر واجهة لهذه اللوحة",

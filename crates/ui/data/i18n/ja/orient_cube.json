@@ -26,6 +26,7 @@
  "orient_cube.menu.style": "表示スタイル",
  "orient_cube.menu.layout": "レイアウト",
  "orient_cube.menu.off": "1 画面に戻す",
+ "orient_cube.menu.detail": "詳細レベル",
  "orient_cube.detail.template": "ビューテンプレートに従う",
  "orient_cube.detail.plan": "平面図のビューテンプレートで設定",
  "orient_cube.empty.title": "このペインには立面図がありません",
