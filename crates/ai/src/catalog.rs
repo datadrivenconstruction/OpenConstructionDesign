@@ -10,7 +10,10 @@ use crate::schema::{
     str_max, Schema,
 };
 #[cfg(feature = "generator")]
-use crate::catalog_gen::*;
+#[path = "catalog_gen.rs"]
+mod gen;
+#[cfg(feature = "generator")]
+use gen::*;
 use serde_json::Value as J;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -2600,6 +2603,13 @@ mod tests {
             ceiling(Client::Mcp, Mode::ReadOnly, on, Target::Draft),
             Tier::T0Read
         );
+    }
+
+    #[test]
+    fn without_the_generator_feature_no_generator_tool_is_in_the_catalog() {
+        for t in crate::toolset::GENERATOR_TOOLS {
+            assert_eq!(find(t).is_some(), cfg!(feature = "generator"), "{t}");
+        }
     }
 
     #[test]

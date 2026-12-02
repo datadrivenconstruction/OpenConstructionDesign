@@ -725,7 +725,7 @@ mod tests {
         }
         seen.retain(|t, _| crate::toolset::in_build(t));
         assert!(seen.is_empty(), "not in the catalog: {seen:?}");
-        for k in data().short.keys() {
+        for k in data().short.keys().filter(|k| in_build(k)) {
             assert!(catalog::find(k).is_some(), "short for unknown {k}");
         }
         assert!(groups().len() >= 8 && data().recipes.len() >= 6);
