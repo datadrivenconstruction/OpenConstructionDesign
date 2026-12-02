@@ -62,6 +62,7 @@ pub const HANDLERS: &[(&str, Handler)] = &[
     ("export_schedule", export_schedule),
     ("run_checks", run_checks),
     ("clash", clash),
+    ("check_layout", check_layout),
     ("get_plan", get_plan),
     ("list_generators", list_generators),
     ("describe_generator", describe_generator),
@@ -1647,6 +1648,34 @@ fn clash(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let mut o = out(c);
     o.put("total", &json!(hits.len()));
     o.list("hits", &list);
+    Ok(o.finish().into())
+}
+
+fn check_layout(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
+    use super::layout_check as lc;
+    let level = a["level"].as_i64();
+    if let Some(l) = level.filter(|l| !c.ed.levels().iter().any(|x| x.0 == *l)) {
+        return Err(format!("no level {l}"));
+    }
+    let min = match a.get("min_width") {
+        None | Some(J::Null) => lc::MIN_WIDTH,
+        Some(v) => v.as_f64().filter(|w| (0.1..=20.0).contains(w)).ok_or("min_width must be 0.1 to 20 metres")?,
+    };
+    let plan = lc::plan_of(&c.ed)?;
+    let found = lc::check(&plan, level, min);
+    let mut by_rule: BTreeMap<&str, usize> = BTreeMap::new();
+    for f in &found {
+        *by_rule.entry(f.rule).or_default() += 1;
+    }
+    let list: Vec<J> = found.iter().take(MAX_FINDINGS).map(lc::Finding::json).collect();
+    let mut o = out(c);
+    o.put("units", &json!({"length": "m"}));
+    o.put("total", &json!(found.len()));
+    o.put("by_rule", &json!(by_rule));
+    o.list("findings", &list);
+    if found.is_empty() {
+        o.put_own("note", &json!("no layout findings; this covers only door clearance, entrance reachability and room width"));
+    }
     Ok(o.finish().into())
 }
 
