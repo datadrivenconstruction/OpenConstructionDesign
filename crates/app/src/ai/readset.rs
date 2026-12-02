@@ -25,6 +25,9 @@ pub struct ReadSet {
     pub rows: HashMap<&'static str, BTreeSet<i64>>,
     /// Reads by predicate: any change in the table touches them.
     pub tables: BTreeSet<&'static str>,
+    /// Level names a filter looked up, folded ([`level_key`]): another level that comes to bear
+    /// one of them brings new hits.
+    pub level_names: BTreeSet<String>,
     /// Project settings (units, phase) were read.
     pub meta: bool,
 }
@@ -64,7 +67,7 @@ impl ReadSet {
     }
 
     pub fn is_empty(&self) -> bool {
-        !self.meta && self.tables.is_empty() && self.rows.is_empty()
+        !self.meta && self.tables.is_empty() && self.rows.is_empty() && self.level_names.is_empty()
     }
 
     /// The row is in the set, by itself or through its whole table.
@@ -74,6 +77,7 @@ impl ReadSet {
 
     pub fn merge(&mut self, o: ReadSet) {
         self.meta |= o.meta;
+        self.level_names.extend(o.level_names);
         for t in o.tables {
             self.table(t);
         }
@@ -144,9 +148,11 @@ impl ReadSet {
         compared(e, &mut fields);
         for (f, named) in fields {
             match f.as_str() {
-                "level" => match named.map(|n| levels_named(conn, &n)) {
-                    // names are unique: only a change of these rows moves the hits
-                    Some(ids) if !ids.is_empty() => ids.into_iter().for_each(|id| self.row("level", id)),
+                "level" => match named.map(|n| (levels_named(conn, &n), n)) {
+                    Some((ids, n)) if !ids.is_empty() => {
+                        ids.into_iter().for_each(|id| self.row("level", id));
+                        self.level_names.insert(level_key(&n));
+                    }
                     _ => self.table("level"),
                 },
                 // a type named in a filter: renaming another type may bring new hits
@@ -306,17 +312,22 @@ fn compared(e: &Expr, out: &mut Vec<(String, Option<String>)>) {
     }
 }
 
+/// A level name as the query compares it: the letter case and outer spaces do not count.
+pub fn level_key(name: &str) -> String {
+    name.trim().to_lowercase()
+}
+
 /// Levels with this full name, as the query resolves one (`Env::resolve`); none when the value is
 /// an ordinal or an elevation, which any level can come to match.
 fn levels_named(conn: &Connection, name: &str) -> Vec<i64> {
-    let want = name.trim().to_lowercase();
+    let want = level_key(name);
     let read = || -> rusqlite::Result<Vec<(i64, String)>> {
         conn.prepare("SELECT id, name FROM level")?
             .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
             .collect()
     };
     let all = read().unwrap_or_default();
-    all.into_iter().filter(|(_, n)| n.trim().to_lowercase() == want).map(|(id, _)| id).collect()
+    all.into_iter().filter(|(_, n)| level_key(n) == want).map(|(id, _)| id).collect()
 }
 
 /// Element, type and level tables: rows people edit. Other tables hold derived data, rebuilt

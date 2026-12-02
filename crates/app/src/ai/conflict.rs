@@ -6,7 +6,7 @@
 //! a gap in the sets and turns into a conflict as well.
 
 use super::plan::{replaced_key, PlanItem, PlanState};
-use super::readset::{model_table, ReadSet};
+use super::readset::{level_key, model_table, ReadSet};
 use super::sets::{Key, Sets};
 use ddc_ai::refusal::{self, RefusalCode};
 use ddc_model::Changes;
@@ -112,6 +112,17 @@ pub fn conflicts(
     ch: &Changes,
     gone: &dyn Fn(&str, i64) -> bool,
 ) -> Vec<(u32, Conflict)> {
+    conflicts_named(items, ch, gone, &|_| None)
+}
+
+/// [`conflicts`] that knows what the changed levels are called now: one that took a name a filter
+/// looked up touches the items of that filter.
+pub fn conflicts_named(
+    items: &[PlanItem],
+    ch: &Changes,
+    gone: &dyn Fn(&str, i64) -> bool,
+    level_name: &dyn Fn(i64) -> Option<String>,
+) -> Vec<(u32, Conflict)> {
     let mut out: Vec<(u32, Conflict)> = vec![];
     if ch.is_empty() {
         return out;
@@ -126,6 +137,11 @@ pub fn conflicts(
             Touched { t: t.as_str(), ids, sorted, whole: ch.whole(t), model: model_table(t) }
         })
         .collect();
+    let renamed: Vec<(i64, String)> = if ch.all {
+        vec![]
+    } else {
+        ch.ids("level").filter_map(|id| Some((id, level_key(&level_name(id)?)))).collect()
+    };
     let mut hit: HashSet<u32> = HashSet::new();
     for it in items.iter().filter(|i| i.checked) {
         let c = if ch.all {
@@ -137,7 +153,7 @@ pub fn conflicts(
                 all: true,
             })
         } else {
-            direct(&it.sets.reads, &it.sets.writes, ch, &touched, gone)
+            direct(&it.sets.reads, &it.sets.writes, ch, &touched, &renamed, gone)
         };
         let c = c.or_else(|| {
             it.depends_on.iter().find(|d| hit.contains(d)).map(|d| Conflict {
@@ -171,10 +187,16 @@ fn direct(
     writes: &ReadSet,
     ch: &Changes,
     touched: &[Touched<'_>],
+    renamed: &[(i64, String)],
     gone: &dyn Fn(&str, i64) -> bool,
 ) -> Option<Conflict> {
     let mut rows: BTreeSet<(&str, i64)> = BTreeSet::new();
     let mut tables: Vec<&str> = vec![];
+    for (id, name) in renamed {
+        if reads.level_names.contains(name) {
+            rows.insert(("level", *id));
+        }
+    }
     // a table written whole: its rows changed, whether or not any were added
     let mut whole = false;
     for &Touched { t, ids, ref sorted, whole: all_rows, model: w } in touched {
@@ -240,6 +262,11 @@ pub fn row_gone(conn: &Connection, table: &str, id: i64) -> bool {
     conn.prepare_cached(&sql)
         .and_then(|mut st| st.query_row([id], |r| r.get::<_, bool>(0)))
         .map_or(true, |e| !e)
+}
+
+/// The name of a level in `conn`'s model.
+pub fn level_name(conn: &Connection, id: i64) -> Option<String> {
+    conn.query_row("SELECT name FROM level WHERE id=?1", [id], |r| r.get(0)).ok()
 }
 
 /// The content of the rows an item writes, as it left them: the same after a replay unless

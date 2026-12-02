@@ -426,3 +426,29 @@ fn the_automatic_turn_drafts_whatever_the_last_mode() {
     assert_eq!(live_hash(&ed.model), edited, "nothing applied without the person");
     assert_eq!(plan_of(&s).items.iter().map(|i| i.id).collect::<Vec<_>>(), vec![2]);
 }
+
+/// The filter ignores letter case: a level renamed to "l2" joins `level=L2`, so the item is hit.
+/// A rename to any other name leaves it alone.
+#[test]
+fn a_level_renamed_to_a_case_variant_touches_the_item() {
+    let mut ed = ddc_app::editor::Editor::new_in_memory().unwrap();
+    let l1 = ed.level;
+    let l2 = add_level(&mut ed, "L2", 3.0);
+    let w1 = add_wall(&mut ed, l1, (0.0, 0.0), (10.0, 0.0));
+    add_door(&mut ed, w1, 2.0);
+    let w2 = add_wall(&mut ed, l2, (0.0, 0.0), (10.0, 0.0));
+    add_door(&mut ed, w2, 2.0);
+    let (mut s, _) = run(&mut ed, vec![doors_wider()]);
+
+    ed.model.update_level(l1, "Ground", 0.0).unwrap();
+    ed.reload().unwrap();
+    assert!(s.wait_idle(&mut ed, WAIT));
+    let p = plan_of(&s);
+    assert!(p.items[0].conflict.is_none(), "{:?}", p.items);
+
+    ed.model.update_level(l1, "l2", 0.0).unwrap();
+    ed.reload().unwrap();
+    assert!(s.wait_idle(&mut ed, WAIT));
+    let c = plan_of(&s).items[0].conflict.clone().unwrap_or_default();
+    assert!(c.contains("plan_conflict") && c.contains(&format!("level:{l1}")), "{c}");
+}

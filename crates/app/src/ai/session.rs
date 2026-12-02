@@ -1361,9 +1361,12 @@ impl Core {
                 // only the items the change touched conflict; the rest replay as they were
                 Some(ch) if !ch.all => {
                     let conn = self.ed.model.sql();
-                    let hit = super::conflict::conflicts(&self.plan.items, &ch, &|t, id| {
-                        super::conflict::row_gone(conn, t, id)
-                    });
+                    let hit = super::conflict::conflicts_named(
+                        &self.plan.items,
+                        &ch,
+                        &|t, id| super::conflict::row_gone(conn, t, id),
+                        &|id| super::conflict::level_name(conn, id),
+                    );
                     super::conflict::hold(&mut self.plan, hit, &self.sets);
                     plan::replay_checked(
                         &mut self.plan,
