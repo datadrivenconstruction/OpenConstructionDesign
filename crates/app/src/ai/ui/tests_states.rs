@@ -223,7 +223,7 @@ pub(crate) fn layout_probe_draft_receipt(lang: ddc_ui::Lang) -> crate::layout_co
         cats: vec![("comp".to_string(), 3)],
         ids: vec![("comp".to_string(), 1)],
         undone: false,
-        drafts: vec!["RuralToilet".to_string()],
+        drafts: vec!["ParamBox".to_string()],
     }));
     let mut icons = IconCache::default();
     let mut hot = None;
