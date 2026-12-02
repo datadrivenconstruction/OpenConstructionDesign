@@ -80,7 +80,10 @@ pub fn family_draft(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String
     let mut book = std::mem::take(&mut c.fam_repair);
     let repair = book.state(cx.actor, web_time::Instant::now());
     let before = (repair.rounds, repair.tokens);
-    let d = repair.draft(a, &|n| project_def(&c.ed.model, n));
+    // the project's precise mode decides, not the caller
+    let mut a = a.clone();
+    a["precise"] = json!(c.ed.model.precise_sources());
+    let d = repair.draft(&a, &|n| project_def(&c.ed.model, n));
     let (rounds, tokens) = if d.is_ok() { before } else { (repair.rounds, repair.tokens) };
     c.fam_repair = book;
     let d = d?;
