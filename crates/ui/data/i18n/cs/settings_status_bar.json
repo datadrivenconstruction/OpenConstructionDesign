@@ -4,6 +4,9 @@
  "settings.axes_full": "Osy",
  "settings.axes_full_desc": "Osy půdorysu jako celé čáry přes list. Podržením F9 se rychle podíváte.",
  "settings.axes_full_on": "Zobrazit celé osy",
+ "settings.rooms3d": "Místnosti ve 3D",
+ "settings.rooms3d_desc": "Vykreslí každou místnost ve 3D jako zelenou plochu se sloupkem. Při vypnutí lze místnosti stále vybírat.",
+ "settings.rooms3d_on": "Zobrazit místnosti ve 3D",
  "plan.hud.axes_tip": "Podržte {key} pro zobrazení celých os",
  "status.axes_full.on": "Celé osy zapnuty",
  "status.axes_full.off": "Celé osy vypnuty"

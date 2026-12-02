@@ -4,6 +4,9 @@
  "settings.axes_full": "O'qlar",
  "settings.axes_full_desc": "Plan o'qlari varaq bo'ylab to'liq chiziq sifatida. Tez ko'rish uchun F9 ni bosib turing.",
  "settings.axes_full_on": "To'liq o'qlarni ko'rsatish",
+ "settings.rooms3d": "3D dagi xonalar",
+ "settings.rooms3d_desc": "Har bir xonani 3D da ustunli yashil taxta sifatida chizadi. O'chirilganda ham xonalarni tanlash mumkin.",
+ "settings.rooms3d_on": "Xonalarni 3D da ko'rsatish",
  "plan.hud.axes_tip": "To'liq o'qlarni ko'rish uchun {key} ni bosib turing",
  "status.axes_full.on": "To'liq o'qlar yoqilgan",
  "status.axes_full.off": "To'liq o'qlar o'chirilgan"

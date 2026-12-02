@@ -4,6 +4,9 @@
  "settings.axes_full": "অক্ষ",
  "settings.axes_full_desc": "শিটজুড়ে প্ল্যানের অক্ষ পূর্ণ রেখা হিসেবে। দ্রুত দেখতে F9 ধরে রাখুন।",
  "settings.axes_full_on": "পূর্ণ অক্ষ দেখান",
+ "settings.rooms3d": "3D-তে কক্ষ",
+ "settings.rooms3d_desc": "প্রতিটি কক্ষকে 3D-তে খুঁটিসহ সবুজ প্যাড হিসেবে আঁকে। বন্ধ থাকলেও কক্ষ নির্বাচন করা যায়।",
+ "settings.rooms3d_on": "3D-তে কক্ষ দেখান",
  "plan.hud.axes_tip": "পূর্ণ অক্ষ দেখতে {key} ধরে রাখুন",
  "status.axes_full.on": "পূর্ণ অক্ষ চালু",
  "status.axes_full.off": "পূর্ণ অক্ষ বন্ধ"

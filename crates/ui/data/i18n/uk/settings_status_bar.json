@@ -4,6 +4,9 @@
  "settings.axes_full": "Осі",
  "settings.axes_full_desc": "Осі плану як повні лінії на аркуші. F9 для швидкого перегляду.",
  "settings.axes_full_on": "Показувати повні осі",
+ "settings.rooms3d": "Приміщення в 3D",
+ "settings.rooms3d_desc": "Малює кожне приміщення в 3D зеленим майданчиком зі стійкою. Коли вимкнено, приміщення все одно можна вибирати.",
+ "settings.rooms3d_on": "Показувати приміщення в 3D",
  "plan.hud.axes_tip": "Утримуйте {key}, щоб показати повні осі",
  "status.axes_full.on": "Повні осі увімкнено",
  "status.axes_full.off": "Повні осі вимкнено"

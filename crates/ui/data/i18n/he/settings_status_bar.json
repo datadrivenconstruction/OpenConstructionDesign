@@ -4,6 +4,9 @@
  "settings.axes_full": "צירים",
  "settings.axes_full_desc": "צירי התוכנית כקווים מלאים לאורך הדף. החזק את F9 להצצה מהירה.",
  "settings.axes_full_on": "הצג צירים מלאים",
+ "settings.rooms3d": "חדרים בתלת־ממד",
+ "settings.rooms3d_desc": "מצייר כל חדר בתלת־ממד כמשטח ירוק עם עמוד. החדרים נשארים ניתנים לבחירה כשהאפשרות כבויה.",
+ "settings.rooms3d_on": "הצג חדרים בתלת־ממד",
  "plan.hud.axes_tip": "החזק {key} כדי להציג צירים מלאים",
  "status.axes_full.on": "צירים מלאים פעילים",
  "status.axes_full.off": "צירים מלאים כבויים"

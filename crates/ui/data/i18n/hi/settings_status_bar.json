@@ -4,6 +4,9 @@
  "settings.axes_full": "अक्ष",
  "settings.axes_full_desc": "शीट के पार पूरी रेखाओं के रूप में प्लान अक्ष। त्वरित देखने के लिए F9 दबाए रखें।",
  "settings.axes_full_on": "पूर्ण अक्ष दिखाएँ",
+ "settings.rooms3d": "3D में कमरे",
+ "settings.rooms3d_desc": "हर कमरे को 3D में खंभे वाले हरे पैड के रूप में बनाता है। बंद होने पर भी कमरे चुने जा सकते हैं।",
+ "settings.rooms3d_on": "3D में कमरे दिखाएँ",
  "plan.hud.axes_tip": "पूर्ण अक्ष देखने के लिए {key} दबाए रखें",
  "status.axes_full.on": "पूर्ण अक्ष चालू",
  "status.axes_full.off": "पूर्ण अक्ष बंद"

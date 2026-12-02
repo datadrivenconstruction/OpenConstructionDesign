@@ -4,6 +4,9 @@
  "settings.axes_full": "Axlar",
  "settings.axes_full_desc": "Planens axlar som hela linjer över arket. Håll F9 för en snabb titt.",
  "settings.axes_full_on": "Visa fullständiga axlar",
+ "settings.rooms3d": "Rum i 3D",
+ "settings.rooms3d_desc": "Ritar varje rum i 3D som en grön platta med en stolpe. Rum kan fortfarande väljas när det är av.",
+ "settings.rooms3d_on": "Visa rum i 3D",
  "plan.hud.axes_tip": "Håll {key} för att visa fullständiga axlar",
  "status.axes_full.on": "Fullständiga axlar på",
  "status.axes_full.off": "Fullständiga axlar av"

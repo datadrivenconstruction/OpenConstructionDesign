@@ -4,6 +4,9 @@
  "settings.axes_full": "Assen",
  "settings.axes_full_desc": "Assen van de plattegrond als volledige lijnen over het blad. Houd F9 ingedrukt voor een snelle blik.",
  "settings.axes_full_on": "Volledige assen tonen",
+ "settings.rooms3d": "Ruimten in 3D",
+ "settings.rooms3d_desc": "Tekent elke ruimte in 3D als groen vlak met een paal. Ruimten blijven selecteerbaar als het uit staat.",
+ "settings.rooms3d_on": "Ruimten in 3D tonen",
  "plan.hud.axes_tip": "Houd {key} ingedrukt om volledige assen te tonen",
  "status.axes_full.on": "Volledige assen aan",
  "status.axes_full.off": "Volledige assen uit"

@@ -4,6 +4,9 @@
  "settings.axes_full": "แกน",
  "settings.axes_full_desc": "แกนแปลนเป็นเส้นเต็มตลอดแผ่นงาน กด F9 ค้างไว้เพื่อดูอย่างรวดเร็ว",
  "settings.axes_full_on": "แสดงแกนเต็มความยาว",
+ "settings.rooms3d": "ห้องใน 3D",
+ "settings.rooms3d_desc": "วาดแต่ละห้องใน 3D เป็นแผ่นสีเขียวพร้อมเสา เมื่อปิดอยู่ยังเลือกห้องได้",
+ "settings.rooms3d_on": "แสดงห้องใน 3D",
  "plan.hud.axes_tip": "กด {key} ค้างไว้เพื่อแสดงแกนเต็มความยาว",
  "status.axes_full.on": "เปิดแกนเต็มความยาวแล้ว",
  "status.axes_full.off": "ปิดแกนเต็มความยาวแล้ว"

@@ -4,6 +4,9 @@
  "settings.axes_full": "Osi",
  "settings.axes_full_desc": "Osi tlocrta kao pune linije preko lista. Držite F9 za brzi pregled.",
  "settings.axes_full_on": "Prikaži pune osi",
+ "settings.rooms3d": "Prostorije u 3D-u",
+ "settings.rooms3d_desc": "Crta svaku prostoriju u 3D-u kao zelenu ploču sa stupićem. Prostorije se i dalje mogu odabrati kada je isključeno.",
+ "settings.rooms3d_on": "Prikaži prostorije u 3D-u",
  "plan.hud.axes_tip": "Držite {key} za prikaz punih osi",
  "status.axes_full.on": "Pune osi uključene",
  "status.axes_full.off": "Pune osi isključene"

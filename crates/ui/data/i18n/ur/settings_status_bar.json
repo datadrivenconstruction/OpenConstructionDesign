@@ -4,6 +4,9 @@
  "settings.axes_full": "محور",
  "settings.axes_full_desc": "شیٹ پر نقشے کے محور مکمل لکیروں کے طور پر۔ فوری دیکھنے کے لیے F9 دبائے رکھیں۔",
  "settings.axes_full_on": "مکمل محور دکھائیں",
+ "settings.rooms3d": "3D میں کمرے",
+ "settings.rooms3d_desc": "ہر کمرے کو 3D میں کھمبے کے ساتھ سبز پیڈ کے طور پر بناتا ہے۔ بند ہونے پر بھی کمرے منتخب کیے جا سکتے ہیں۔",
+ "settings.rooms3d_on": "3D میں کمرے دکھائیں",
  "plan.hud.axes_tip": "مکمل محور دیکھنے کے لیے {key} دبائے رکھیں",
  "status.axes_full.on": "مکمل محور آن",
  "status.axes_full.off": "مکمل محور بند"

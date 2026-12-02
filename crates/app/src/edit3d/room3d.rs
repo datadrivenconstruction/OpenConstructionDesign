@@ -19,7 +19,7 @@ const POST: f64 = 0.06;
 const POST_MAX: f64 = 0.6;
 
 pub(super) fn pads(ed: &Editor, level: i64) -> Vec<Part> {
-    if level != ed.level {
+    if level != ed.level || !ed.rooms3d_pref {
         return vec![];
     }
     let m = &ed.model;
@@ -79,4 +79,45 @@ pub(super) fn seps(ed: &Editor, level: i64) -> Vec<Part> {
         out.push(p);
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ddc_model::{LayerSpec, RoomSpec, WallSpec};
+
+    fn boxed_room() -> Editor {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let lv = ed.level;
+        let wt = ed
+            .model
+            .add_wall_type("W", &[LayerSpec { material: "B".into(), thickness: 0.2 }])
+            .unwrap();
+        let c = [(0.0, 0.0), (6.0, 0.0), (6.0, 4.0), (0.0, 4.0)];
+        let walls: Vec<WallSpec> = (0..4)
+            .map(|k| WallSpec {
+                a: c[k],
+                b: c[(k + 1) % 4],
+                level: lv,
+                base_offset: 0.0,
+                height: 3.0,
+                wall_type: wt,
+                offset0: Some(0.0),
+            })
+            .collect();
+        ed.model.add_walls(&walls).unwrap();
+        let room = RoomSpec { level: lv, name: "R".into(), number: "1".into(), point: (3.0, 2.0), height: 2.7 };
+        ed.model.add_room(&room).unwrap();
+        ed.reload().unwrap();
+        ed
+    }
+
+    #[test]
+    fn room_pads_are_off_in_3d_until_asked() {
+        let mut ed = boxed_room();
+        assert!(!ed.rooms.is_empty());
+        assert!(pads(&ed, ed.level).is_empty(), "off by default");
+        ed.rooms3d_pref = true;
+        assert_eq!(pads(&ed, ed.level).len(), ed.rooms.len());
+    }
 }

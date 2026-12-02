@@ -4,6 +4,9 @@
  "settings.axes_full": "Akselit",
  "settings.axes_full_desc": "Pohjapiirroksen akselit viivoina koko arkin yli. Pidä F9 painettuna nopeaa katselua varten.",
  "settings.axes_full_on": "Näytä koko akselit",
+ "settings.rooms3d": "Huoneet 3D:ssä",
+ "settings.rooms3d_desc": "Piirtää jokaisen huoneen 3D:ssä vihreänä levynä ja tolppana. Huoneet pysyvät valittavina, kun asetus on pois.",
+ "settings.rooms3d_on": "Näytä huoneet 3D:ssä",
  "plan.hud.axes_tip": "Pidä {key} painettuna, jos haluat näyttää koko akselit",
  "status.axes_full.on": "Koko akselit päällä",
  "status.axes_full.off": "Koko akselit pois"

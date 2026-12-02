@@ -4,6 +4,9 @@
  "settings.axes_full": "Axes",
  "settings.axes_full_desc": "Plan axes as full lines across the sheet. Hold F9 for a quick look.",
  "settings.axes_full_on": "Show full axes",
+ "settings.rooms3d": "Rooms in 3D",
+ "settings.rooms3d_desc": "Draws each room in 3D as a green pad with a post. Rooms stay selectable when it is off.",
+ "settings.rooms3d_on": "Show rooms in 3D",
  "plan.hud.axes_tip": "Hold {key} to show full axes",
  "status.axes_full.on": "Full axes on",
  "status.axes_full.off": "Full axes off"

@@ -4,6 +4,9 @@
  "settings.axes_full": "축",
  "settings.axes_full_desc": "시트 전체에 걸친 평면 축선. F9를 누르면 잠깐 볼 수 있습니다.",
  "settings.axes_full_on": "전체 축 표시",
+ "settings.rooms3d": "3D 방",
+ "settings.rooms3d_desc": "각 방을 3D에서 기둥이 있는 녹색 패드로 그립니다. 꺼져 있어도 방은 선택할 수 있습니다.",
+ "settings.rooms3d_on": "3D에서 방 표시",
  "plan.hud.axes_tip": "{key}를 누르고 있으면 전체 축 표시",
  "status.axes_full.on": "전체 축 켜짐",
  "status.axes_full.off": "전체 축 꺼짐"

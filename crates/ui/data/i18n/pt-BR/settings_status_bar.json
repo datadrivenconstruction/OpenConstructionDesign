@@ -4,6 +4,9 @@
  "settings.axes_full": "Eixos",
  "settings.axes_full_desc": "Eixos da planta como linhas completas na prancha. Mantenha F9 pressionada para uma visualização rápida.",
  "settings.axes_full_on": "Mostrar eixos completos",
+ "settings.rooms3d": "Ambientes em 3D",
+ "settings.rooms3d_desc": "Desenha cada ambiente em 3D como uma placa verde com um poste. Os ambientes continuam selecionáveis quando desativado.",
+ "settings.rooms3d_on": "Mostrar ambientes em 3D",
  "plan.hud.axes_tip": "Mantenha {key} pressionada para mostrar os eixos completos",
  "status.axes_full.on": "Eixos completos ativados",
  "status.axes_full.off": "Eixos completos desativados"

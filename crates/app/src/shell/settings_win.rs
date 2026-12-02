@@ -266,6 +266,7 @@ const LAYOUT_SAVED: K = K("theme.layout.saved", "theme.layout.saved_desc");
 const LAYOUT_FILE: K = K("theme.layout.file", "theme.layout.file_desc");
 const XLSX: K = K("settings.spreadsheet", "settings.spreadsheet_desc");
 const AXES: K = K("settings.axes_full", "settings.axes_full_desc");
+const ROOMS3D: K = K("settings.rooms3d", "settings.rooms3d_desc");
 const START: K = K("settings.start_screen", "settings.start_screen_desc");
 const RESET_PANELS: K = K("settings.reset_panels", "settings.reset_panels_desc");
 const SNAP: K = K("snap_refine.settings.snap_px", "snap_refine.settings.snap_px_desc");
@@ -320,6 +321,7 @@ const ALL_ROWS: &[K] = &[
     RIBBON,
     XLSX,
     AXES,
+    ROOMS3D,
     START,
     RESET_PANELS,
     SNAP,
@@ -562,6 +564,9 @@ fn appearance(app: &mut EditorApp, ui: &mut egui::Ui, f: &mut Form, out: &mut Ve
     });
     row_k(ui, th, c, f, AXES, |ui| {
         widgets::toggle_bare(ui, th, &mut p.full_axes, &c.t("settings.axes_full_on"));
+    });
+    row_k(ui, th, c, f, ROOMS3D, |ui| {
+        widgets::toggle_bare(ui, th, &mut p.rooms_3d, &c.t("settings.rooms3d_on"));
     });
     row_k(ui, th, c, f, START, |ui| {
         widgets::toggle_bare(ui, th, &mut p.start_screen, &c.t("settings.start_screen_on"));

@@ -1438,6 +1438,10 @@ impl EditorApp {
         // snap switch and family profile reach both views even without the status bar
         super::status_bar::sync(self);
         // the 3D view extends the base scene and hands the result to the GPU and selection index itself
+        if self.ed.rooms3d_pref != self.prefs.rooms_3d {
+            self.ed.rooms3d_pref = self.prefs.rooms_3d;
+            self.ed.revision += 1;
+        }
         crate::view3d::sync(self, rs, t);
         self.ed.axes_pref = self.prefs.full_axes;
         let (view, ed) = (&mut self.view, &self.ed);

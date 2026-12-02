@@ -4,6 +4,9 @@
  "settings.axes_full": "軸線",
  "settings.axes_full_desc": "平面の軸線をシート全体に全長線で表示します。F9 の長押しで一時的に確認できます。",
  "settings.axes_full_on": "全長の軸線を表示",
+ "settings.rooms3d": "3Dの部屋",
+ "settings.rooms3d_desc": "各部屋を3Dで支柱付きの緑のパッドとして描画します。オフでも部屋は選択できます。",
+ "settings.rooms3d_on": "3Dで部屋を表示",
  "plan.hud.axes_tip": "{key} を押し続けると全長の軸線を表示",
  "status.axes_full.on": "全長の軸線: オン",
  "status.axes_full.off": "全長の軸線: オフ"

@@ -4,6 +4,9 @@
  "settings.axes_full": "Achsen",
  "settings.axes_full_desc": "Grundrissachsen als durchgehende Linien über das Blatt. F9 halten für einen kurzen Blick.",
  "settings.axes_full_on": "Vollständige Achsen anzeigen",
+ "settings.rooms3d": "Räume in 3D",
+ "settings.rooms3d_desc": "Zeichnet jeden Raum in 3D als grüne Fläche mit einem Pfosten. Räume bleiben auswählbar, wenn es aus ist.",
+ "settings.rooms3d_on": "Räume in 3D anzeigen",
  "plan.hud.axes_tip": "{key} halten, um vollständige Achsen anzuzeigen",
  "status.axes_full.on": "Vollständige Achsen an",
  "status.axes_full.off": "Vollständige Achsen aus"

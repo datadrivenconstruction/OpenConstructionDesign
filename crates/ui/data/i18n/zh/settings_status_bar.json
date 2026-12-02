@@ -4,6 +4,9 @@
  "settings.axes_full": "轴线",
  "settings.axes_full_desc": "以贯穿图纸的完整线条显示平面轴线。按住 F9 可快速查看。",
  "settings.axes_full_on": "显示全长轴线",
+ "settings.rooms3d": "3D 中的房间",
+ "settings.rooms3d_desc": "在 3D 中将每个房间绘制为带立柱的绿色垫板。关闭时仍可选择房间。",
+ "settings.rooms3d_on": "在 3D 中显示房间",
  "plan.hud.axes_tip": "按住 {key} 显示全长轴线",
  "status.axes_full.on": "已开启全长轴线",
  "status.axes_full.off": "已关闭全长轴线"

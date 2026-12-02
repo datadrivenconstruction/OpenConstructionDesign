@@ -4,6 +4,9 @@
  "settings.axes_full": "Eksenler",
  "settings.axes_full_desc": "Pafta boyunca tam çizgi olarak plan eksenleri. Hızlıca bakmak için F9 tuşunu basılı tutun.",
  "settings.axes_full_on": "Tam eksenleri göster",
+ "settings.rooms3d": "3D'de odalar",
+ "settings.rooms3d_desc": "Her odayı 3D'de direkli yeşil bir levha olarak çizer. Kapalıyken odalar yine de seçilebilir.",
+ "settings.rooms3d_on": "Odaları 3D'de göster",
  "plan.hud.axes_tip": "Tam eksenleri göstermek için {key} tuşunu basılı tutun",
  "status.axes_full.on": "Tam eksenler açık",
  "status.axes_full.off": "Tam eksenler kapalı"

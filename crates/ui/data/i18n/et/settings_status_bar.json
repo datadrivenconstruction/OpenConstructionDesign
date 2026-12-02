@@ -4,6 +4,9 @@
  "settings.axes_full": "Teljed",
  "settings.axes_full_desc": "Plaani teljed täisjoontena üle joonise. Hoia F9 all kiireks vaateks.",
  "settings.axes_full_on": "Näita telgi täisjooni",
+ "settings.rooms3d": "Ruumid 3D-s",
+ "settings.rooms3d_desc": "Joonistab iga ruumi 3D-s rohelise plaadina koos postiga. Ruume saab väljalülitatuna ikka valida.",
+ "settings.rooms3d_on": "Näita ruume 3D-s",
  "plan.hud.axes_tip": "Hoia {key} all, et näidata telgi täisjoontena",
  "status.axes_full.on": "Telgede täisjooned sisse lülitatud",
  "status.axes_full.off": "Telgede täisjooned välja lülitatud"

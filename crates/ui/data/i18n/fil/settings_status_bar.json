@@ -4,6 +4,9 @@
  "settings.axes_full": "Mga axis",
  "settings.axes_full_desc": "Mga plan axis bilang buong linya sa sheet. Pindutin nang matagal ang F9 para sa mabilisang tingin.",
  "settings.axes_full_on": "Ipakita ang buong axes",
+ "settings.rooms3d": "Mga silid sa 3D",
+ "settings.rooms3d_desc": "Iginuguhit ang bawat silid sa 3D bilang berdeng pad na may poste. Napipili pa rin ang mga silid kapag naka-off.",
+ "settings.rooms3d_on": "Ipakita ang mga silid sa 3D",
  "plan.hud.axes_tip": "Pindutin nang matagal ang {key} para ipakita ang buong axes",
  "status.axes_full.on": "Naka-on ang buong axes",
  "status.axes_full.off": "Naka-off ang buong axes"

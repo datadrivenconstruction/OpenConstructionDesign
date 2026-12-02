@@ -4,6 +4,9 @@
  "settings.axes_full": "Axes",
  "settings.axes_full_desc": "Axes du plan en lignes continues sur toute la feuille. Maintenez F9 pour un aperçu rapide.",
  "settings.axes_full_on": "Afficher les axes en pleine longueur",
+ "settings.rooms3d": "Pièces en 3D",
+ "settings.rooms3d_desc": "Dessine chaque pièce en 3D comme une plaque verte avec un poteau. Les pièces restent sélectionnables quand c'est désactivé.",
+ "settings.rooms3d_on": "Afficher les pièces en 3D",
  "plan.hud.axes_tip": "Maintenez {key} pour afficher les axes en pleine longueur",
  "status.axes_full.on": "Axes en pleine longueur activés",
  "status.axes_full.off": "Axes en pleine longueur désactivés"

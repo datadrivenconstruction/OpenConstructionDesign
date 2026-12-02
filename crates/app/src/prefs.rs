@@ -112,6 +112,8 @@ pub struct Prefs {
     pub thin_lines: bool,
     /// Plan axes drawn as full lines; F9 shows them while held either way.
     pub full_axes: bool,
+    /// Rooms drawn in 3D as a green pad with a post; off until asked.
+    pub rooms_3d: bool,
     /// The user turned the ERP link on (opens `.ddclink` files); off until asked.
     pub erp_link: bool,
     /// Assistant limits the person changed (Settings > AI), by `ddc_ai::limits` key; others keep
@@ -226,6 +228,7 @@ impl Default for Prefs {
             snap_px: crate::snap_refine::SNAP_PX_DEFAULT,
             thin_lines: false,
             full_axes: false,
+            rooms_3d: false,
             erp_link: false,
             ai_limits: Default::default(),
             ai_reach: String::new(),
@@ -296,6 +299,7 @@ impl Prefs {
                 "hint_card" => p.hint_card = v != "0",
                 "thin_lines" => p.thin_lines = v == "1",
                 "full_axes" => p.full_axes = v == "1",
+                "rooms_3d" => p.rooms_3d = v == "1",
                 "erp_link" => p.erp_link = v == "1",
                 "browser_width" => p.browser_width = v.parse().unwrap_or(p.browser_width),
                 "panel.browser_open" => p.browser_open = v != "0",
@@ -454,6 +458,7 @@ impl Prefs {
             self.gfx_level, self.gfx_probe
         ) + &format!("snap.px={}\nthin_lines={}\n", self.snap_px, u8::from(self.thin_lines))
           + &format!("full_axes={}\n", u8::from(self.full_axes))
+          + &format!("rooms_3d={}\n", u8::from(self.rooms_3d))
           + &format!("erp_link={}\n", u8::from(self.erp_link))
           + &(if self.ai_reach.is_empty() { String::new() } else { format!("ai.reach={}
 ", self.ai_reach) })
@@ -621,6 +626,7 @@ fn prefs_round_trip_and_clamp() {
         snap_px: 20.0,
         thin_lines: true,
         full_axes: true,
+        rooms_3d: true,
         erp_link: true,
         ai_limits: [("copies".to_string(), 400)].into(),
         path: None,
@@ -789,6 +795,17 @@ fn thin_lines_pref_roundtrips() {
 }
 
 #[cfg(test)]
+#[test]
+fn rooms_in_3d_pref_roundtrips_and_defaults_off() {
+    let on = Prefs {
+        rooms_3d: true,
+        ..Prefs::default()
+    };
+    assert!(Prefs::parse(&on.text()).rooms_3d);
+    assert!(!Prefs::parse(&Prefs::default().text()).rooms_3d);
+    assert!(!Prefs::parse("lang=en\n").rooms_3d);
+}
+
 #[test]
 fn full_axes_pref_roundtrips_and_defaults_off() {
     let on = Prefs {

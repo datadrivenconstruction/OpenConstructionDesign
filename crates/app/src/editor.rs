@@ -380,6 +380,8 @@ pub struct Editor {
     pub thin_pref: bool,
     /// Full plan axes preference, copied from `Prefs` every frame.
     pub axes_pref: bool,
+    /// Rooms are drawn in 3D (copied from `Prefs` every frame); the pick body stays either way.
+    pub rooms3d_pref: bool,
     /// Interaction spine: the scope and the running tool session (`interact`).
     pub ix: crate::interact::Interaction,
 }
@@ -537,6 +539,7 @@ impl Editor {
             view_thin_rev: 0,
             thin_pref: false,
             axes_pref: false,
+            rooms3d_pref: false,
             ix: Default::default(),
             status_cmd: None,
             status_entry: None,

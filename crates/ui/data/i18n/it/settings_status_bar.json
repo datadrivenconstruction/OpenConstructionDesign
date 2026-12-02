@@ -4,6 +4,9 @@
  "settings.axes_full": "Assi",
  "settings.axes_full_desc": "Assi della pianta come linee intere sul foglio. Tieni premuto F9 per una rapida occhiata.",
  "settings.axes_full_on": "Mostra assi completi",
+ "settings.rooms3d": "Locali in 3D",
+ "settings.rooms3d_desc": "Disegna ogni locale in 3D come una piastra verde con un montante. I locali restano selezionabili quando è disattivato.",
+ "settings.rooms3d_on": "Mostra i locali in 3D",
  "plan.hud.axes_tip": "Tieni premuto {key} per mostrare gli assi completi",
  "status.axes_full.on": "Assi completi attivi",
  "status.axes_full.off": "Assi completi disattivati"

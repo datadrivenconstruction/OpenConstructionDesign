@@ -4,6 +4,9 @@
  "settings.axes_full": "Tengelyek",
  "settings.axes_full_desc": "Az alaprajzi tengelyek teljes vonalként a lapon át. Gyors megtekintéshez tartsa lenyomva az F9 billentyűt.",
  "settings.axes_full_on": "Teljes tengelyek megjelenítése",
+ "settings.rooms3d": "Helyiségek 3D-ben",
+ "settings.rooms3d_desc": "Minden helyiséget zöld lapként rajzol meg oszloppal 3D-ben. Kikapcsolva a helyiségek továbbra is kijelölhetők.",
+ "settings.rooms3d_on": "Helyiségek megjelenítése 3D-ben",
  "plan.hud.axes_tip": "Tartsa lenyomva a {key} billentyűt a teljes tengelyek megjelenítéséhez",
  "status.axes_full.on": "Teljes tengelyek bekapcsolva",
  "status.axes_full.off": "Teljes tengelyek kikapcsolva"

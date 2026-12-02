@@ -4,6 +4,9 @@
  "settings.axes_full": "Osie",
  "settings.axes_full_desc": "Osie rzutu jako pełne linie na arkuszu. Przytrzymaj F9, aby szybko podejrzeć.",
  "settings.axes_full_on": "Pokaż pełne osie",
+ "settings.rooms3d": "Pomieszczenia w 3D",
+ "settings.rooms3d_desc": "Rysuje każde pomieszczenie w 3D jako zieloną płytkę ze słupkiem. Po wyłączeniu pomieszczenia nadal można zaznaczać.",
+ "settings.rooms3d_on": "Pokaż pomieszczenia w 3D",
  "plan.hud.axes_tip": "Przytrzymaj {key}, aby pokazać pełne osie",
  "status.axes_full.on": "Pełne osie włączone",
  "status.axes_full.off": "Pełne osie wyłączone"

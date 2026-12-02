@@ -4,6 +4,9 @@
  "settings.axes_full": "Ejes",
  "settings.axes_full_desc": "Ejes de planta como líneas completas en la hoja. Mantenga F9 para una vista rápida.",
  "settings.axes_full_on": "Mostrar ejes completos",
+ "settings.rooms3d": "Habitaciones en 3D",
+ "settings.rooms3d_desc": "Dibuja cada habitación en 3D como una placa verde con un poste. Las habitaciones siguen siendo seleccionables si está desactivado.",
+ "settings.rooms3d_on": "Mostrar habitaciones en 3D",
  "plan.hud.axes_tip": "Mantenga {key} para mostrar los ejes completos",
  "status.axes_full.on": "Ejes completos activados",
  "status.axes_full.off": "Ejes completos desactivados"

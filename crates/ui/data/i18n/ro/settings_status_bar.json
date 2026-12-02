@@ -4,6 +4,9 @@
  "settings.axes_full": "Axe",
  "settings.axes_full_desc": "Axele planului ca linii complete pe toată foaia. Ține apăsat F9 pentru o verificare rapidă.",
  "settings.axes_full_on": "Afișează axele complete",
+ "settings.rooms3d": "Camere în 3D",
+ "settings.rooms3d_desc": "Desenează fiecare cameră în 3D ca o placă verde cu un stâlp. Camerele rămân selectabile când este dezactivat.",
+ "settings.rooms3d_on": "Afișează camerele în 3D",
  "plan.hud.axes_tip": "Ține apăsat {key} pentru a afișa axele complete",
  "status.axes_full.on": "Axe complete activate",
  "status.axes_full.off": "Axe complete dezactivate"

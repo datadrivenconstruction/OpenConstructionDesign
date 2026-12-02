@@ -4,6 +4,9 @@
  "settings.axes_full": "Sumbu",
  "settings.axes_full_desc": "Sumbu denah sebagai garis penuh di seluruh lembar. Tahan F9 untuk melihat sekilas.",
  "settings.axes_full_on": "Tampilkan sumbu penuh",
+ "settings.rooms3d": "Ruangan di 3D",
+ "settings.rooms3d_desc": "Menggambar setiap ruangan di 3D sebagai bantalan hijau dengan tiang. Ruangan tetap dapat dipilih saat dimatikan.",
+ "settings.rooms3d_on": "Tampilkan ruangan di 3D",
  "plan.hud.axes_tip": "Tahan {key} untuk menampilkan sumbu penuh",
  "status.axes_full.on": "Sumbu penuh aktif",
  "status.axes_full.off": "Sumbu penuh nonaktif"
