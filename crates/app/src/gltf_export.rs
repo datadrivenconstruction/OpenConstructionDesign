@@ -302,10 +302,13 @@ fn err(e: impl std::fmt::Display) -> String {
 /// selection and revision back, also when a level fails.
 pub fn build(ed: &mut Editor, name: &str) -> Result<Export, String> {
     let (level, sel, rev) = (ed.level, ed.selection.clone(), ed.revision);
-    let (under, providers) = (ed.underlay_on, ed.scene_providers);
+    let (under, providers, pads) = (ed.underlay_on, ed.scene_providers, ed.rooms3d_pref);
     ed.underlay_on = false;
     ed.scene_providers = true;
+    // the export carries every room, whatever the viewport shows
+    ed.rooms3d_pref = true;
     let out = build_all(ed, name);
+    ed.rooms3d_pref = pads;
     ed.level = level;
     ed.underlay_on = under;
     ed.scene_providers = providers;
