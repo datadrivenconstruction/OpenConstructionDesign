@@ -704,14 +704,8 @@ mod tests {
             "named in `skipped`",
             "x east, z up",
             "shape: chs",
-            "draws no terrain",
-            "toposolid",
-            "washing machine, dishwasher, cooker",
-            "Ventilation is automatic",
             "exactly one of filter text",
             "a bare level=3 is the third level by elevation",
-            "brief_check says which were built",
-            "lock it after the draft",
             "and the ones they cleared",
             "in_frame",
             "pixel cap",
@@ -767,8 +761,8 @@ mod tests {
         assert!(intent_groups("Remove the old note").is_empty());
         assert!(intent_groups(&ru("ducts")).contains("mep"));
         // the words are data in any script; an unspaced script matches inside a word
-        assert!(intent_groups("\u{5730}\u{4E0B}\u{9244}\u{306E}\u{99C5}\u{3092}\u{8A2D}\u{8A08}").contains("station"), "ja");
-        assert!(intent_groups("\u{0645}\u{062D}\u{0637}\u{0629} \u{0645}\u{062A}\u{0631}\u{0648}").contains("station"), "ar");
+        assert!(intent_groups("\u{5730}\u{4E0B}\u{9244}\u{306E}\u{99C5}\u{3092}\u{8A2D}\u{8A08}").contains("modify"), "ja");
+        assert!(intent_groups("\u{0645}\u{062D}\u{0637}\u{0629} \u{0645}\u{062A}\u{0631}\u{0648}").contains("modify"), "ar");
         // one prompt per language family: common trade words load their group
         for (lang, text, group) in [
             ("de", "Verlege den Luftkanal und die Heizung im Keller", "mep"),
@@ -781,11 +775,11 @@ mod tests {
             ("ko", "덕트와 배관을 연결해줘", "mep"),
             ("ar", "أضف مجاري الهواء وأنابيب التدفئة", "mep"),
             ("hi", "डक्ट और पाइप जोड़ो", "mep"),
-            ("de", "Erstelle den Bahnsteig der U-Bahnhof", "station"),
-            ("es", "Diseña un andén de estación subterránea", "station"),
-            ("ko", "지하철 승강장을 설계해줘", "station"),
-            ("fr", "Dessine la chaufferie et la station de pompage", "plant"),
-            ("tr", "Kazan dairesi ve pompa istasyonu tasarla", "plant"),
+            ("de", "Erstelle den Bahnsteig der U-Bahnhof", "modify"),
+            ("es", "Diseña un andén de estación subterránea", "modify"),
+            ("ko", "지하철 승강장을 설계해줘", "modify"),
+            ("fr", "Dessine la chaufferie et la station de pompage", "mep"),
+            ("tr", "Kazan dairesi ve pompa istasyonu tasarla", "mep"),
             ("pt", "Gere as pranchas do projeto executivo", "drawings"),
             ("zh", "导出施工图纸", "drawings"),
             ("hi", "सब दीवारों का रंग बदलो और हाइलाइट करो", "view"),

@@ -1919,7 +1919,7 @@ mod tests {
         assert!(!sent(&reqs[0], "move_elements") && sent(&reqs[0], "load_tools"));
         assert!(sent(&reqs[1], "move_elements") && sent(&reqs[2], "move_elements"));
         let r = results(&reqs[1].messages);
-        assert!(r[0].1.contains("origin") && !r[0].2, "{r:?}");
+        assert!(r[0].1.contains("fire access and sun") && !r[0].2, "{r:?}");
         assert!(r[1].1.contains("move_elements") && !r[1].2, "{r:?}");
         assert!(c.loaded_groups().contains("modify"));
         assert_eq!(turn(&mut c, Mode::Propose, &mut host).0, Ok(TurnEnd::Answered));

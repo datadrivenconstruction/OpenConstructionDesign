@@ -86,7 +86,7 @@ fn export_args() -> Schema {
                 str_max(120),
             ),
         ),
-        ("ifc_schema", opt(desc("IFC version; default IFC4", enum_(&["IFC4X3", "IFC4", "IFC2X3"])))),
+        ("ifc_schema", opt(desc("IFC version; default IFC4X3", enum_(&["IFC4X3", "IFC4", "IFC2X3"])))),
     ])
 }
 
