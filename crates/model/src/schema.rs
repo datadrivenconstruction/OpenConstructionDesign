@@ -98,11 +98,13 @@ use crate::Error;
 /// `gridshell`/`gridshell_node`/`gridshell_bar` (additive, `migrate_54_freeform`).
 /// 56 - saved measurements `measure` with derived `measure_geo`/`measure_ref` (additive,
 /// `measure::migrate`).
+/// 57 - work wanted `scope_intent`/`scope_on`/`scope_fact`/`scope_place`, lasting type ids
+/// `scope_type_uid` (additive, `scope::migrate`).
 /// Steps added by parallel branches merge here; each additive migration checks presence rather than `found < N`.
 pub(crate) const STEPS: &[i64] = &[
     1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26,
     27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47,
-    48, 49, 50, 51, 52, 53, 54, 56,
+    48, 49, 50, 51, 52, 53, 54, 56, 57,
 ];
 pub(crate) const VERSION: i64 = max_step(STEPS);
 
@@ -459,6 +461,7 @@ pub(crate) fn upgrade(db: &mut Connection, path: Option<&str>) -> Result<(), Err
     crate::joints::migrate(&tx)?;
     crate::elem_types::migrate(&tx)?;
     crate::measure::migrate(&tx)?;
+    crate::scope::migrate(&tx)?;
     tx.execute(
         // no write when unchanged: a copy opened for a staged Add stays row for row its source
         "INSERT INTO meta(key, value) VALUES ('schema_version', ?1) \

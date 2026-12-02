@@ -224,6 +224,7 @@ mod zones;
 pub use wall_edit::WallChange;
 pub mod value_src;
 pub mod depth;
+pub mod scope;
 pub use depth::{DepthSettings, Discipline, ElemDepth};
 pub mod recipe;
 pub use recipe::{Recipe, RecipeHeld, RecipePart};
