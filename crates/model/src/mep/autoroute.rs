@@ -1123,7 +1123,9 @@ impl Model {
                             .filter(|s| s.level == req.level)
                             .map(|s| s.z0)
                             .fold(zl, f64::min);
-                        (lowest - 0.4, top)
+                        // deep enough to meet the riser that ends in this layer a storey below
+                        let dip = (layer_drop(req.kind) + clearance + 0.1).max(0.4);
+                        (lowest - dip, top)
                     };
                     let near = table.riser_join_m;
                     let (at, moved) = free_riser_spot(
