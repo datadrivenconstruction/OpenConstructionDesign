@@ -91,7 +91,7 @@ fn w32() -> f64 {
 }
 
 fn circulation(k: RoomKind) -> bool {
-    matches!(k, RoomKind::Corridor | RoomKind::Hall | RoomKind::Lobby | RoomKind::Stair)
+    k.circulation() || k == RoomKind::Stair
 }
 
 /// Rooms that take power: every lit room, and stores and plant rooms for their socket.
@@ -556,7 +556,9 @@ struct Board {
 /// Where the floor boards go: the same wall stretch of a circulation room on every storey,
 /// the riser beside them. Returns every such stretch in order of preference, per storey the
 /// room index (in `svc::rooms`) and side.
-fn floor_boards(p: &GProject, rooms: &[Vec<Room>], fps: &[Vec<svc::R>]) -> Vec<Vec<Board>> {
+/// With `core`, a storey whose walls do not repeat the first storey's takes the fitting spot
+/// of its circulation rooms nearest the shaft: the shaft stubs join boards that do not stack.
+fn floor_boards(p: &GProject, rooms: &[Vec<Room>], fps: &[Vec<svc::R>], core: Option<(f64, f64)>) -> Vec<Vec<Board>> {
     let mut found = vec![];
     let r0 = &rooms[0];
     let cand = |r: &Room| circulation(r.kind) && r.owner == PRole::Public;
@@ -593,6 +595,26 @@ fn floor_boards(p: &GProject, rooms: &[Vec<Room>], fps: &[Vec<svc::R>]) -> Vec<V
                                 let ss = o.s_of(w);
                                 (same && fits_side(r, jj, ss, &fps[k])).then_some(Board { room: r.idx, j: jj, s: ss })
                             })
+                        });
+                        let hit = hit.or_else(|| {
+                            let c = core?;
+                            let mut best: Option<(f64, Board)> = None;
+                            for r in rooms[k].iter().filter(|r| cand(r)) {
+                                for jj in 0..4 {
+                                    let mut ss = rule("services.elec.board_first");
+                                    while ss + after < r.sides[jj].len {
+                                        if fits_side(r, jj, ss, &fps[k]) {
+                                            let q = r.sides[jj].at(ss, 0.0);
+                                            let d = (q.0 - c.0).hypot(q.1 - c.1);
+                                            if best.as_ref().is_none_or(|b| d < b.0 - EPS) {
+                                                best = Some((d, Board { room: r.idx, j: jj, s: ss }));
+                                            }
+                                        }
+                                        ss += board_step;
+                                    }
+                                }
+                            }
+                            best.map(|b| b.1)
                         });
                         match hit {
                             Some(b) => boards.push(b),
@@ -827,7 +849,6 @@ pub(crate) fn wire(spec: &ProjectSpec, p: &mut GProject) -> usize {
     let n_st = p.storeys.len();
     let rooms: Vec<Vec<Room>> = p.storeys.iter().map(svc::rooms).collect();
     let fps: Vec<Vec<svc::R>> = p.storeys.iter().map(|s| footprints(&s.layout.fixtures)).collect();
-    let stacks = floor_boards(p, &rooms, &fps);
     let ducts: Vec<[f64; 6]> = svc::obstacles(p).into_iter().filter(|o| matches!(o.1, "duct" | "air terminal neck")).map(|o| o.0).collect();
     // a unit board stands on no wall a shaft covers
     let shafts: Vec<[f64; 6]> = svc::obstacles(p).into_iter().filter(|o| o.1.starts_with("shaft")).map(|o| o.0).collect();
@@ -880,6 +901,10 @@ pub(crate) fn wire(spec: &ProjectSpec, p: &mut GProject) -> usize {
         .into_iter()
         .find(|r| (r.2 - r.0).min(r.3 - r.1) >= tray().0 + rule("services.elec.tray_clear"))
         .map(|r| ((r.0 + r.2) / 2.0, (r.1 + r.3) / 2.0));
+    // boards on one stretch through every storey first; on a shaft, boards need not stack
+    let stacks = Some(floor_boards(p, &rooms, &fps, None))
+        .filter(|s| !s.is_empty() || core_xy.is_none())
+        .unwrap_or_else(|| floor_boards(p, &rooms, &fps, core_xy));
     let spine_at = |floor: &[Board], k: usize| {
         let b = floor[k];
         let r = rooms[k].iter().find(|r| r.idx == b.room).unwrap();

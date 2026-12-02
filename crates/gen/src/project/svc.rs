@@ -490,16 +490,34 @@ impl Room {
     }
 }
 
-/// Rooms of a storey whose outline is a rectangle, with their sides and openings.
+/// A room outline's working rectangle on the wall axes: the outline itself when it is a
+/// rectangle, else the largest axis-aligned rectangle inscribed in an orthogonal outline.
+fn working_rect(poly: &[(f64, f64)]) -> Option<R> {
+    let r = bbox(poly);
+    let a = (r[2] - r[0]) * (r[3] - r[1]);
+    if poly.len() == 4 && (super::massing::ring_area(poly) - a).abs() <= 1e-3 {
+        return Some(r);
+    }
+    let n = poly.len();
+    let ortho = n >= 4
+        && (0..n).all(|i| {
+            let (p, q) = (poly[i], poly[(i + 1) % n]);
+            (p.0 - q.0).abs() < EPS || (p.1 - q.1).abs() < EPS
+        });
+    if !ortho {
+        return None;
+    }
+    let u = super::anygeo::usable::usable_rect(poly, (1.0, 0.0), 0.0)?;
+    (u.w > 0.6 && u.h > 0.6).then_some([u.lo.0, u.lo.1, u.lo.0 + u.w, u.lo.1 + u.h])
+}
+
+/// Rooms of a storey with their working rectangle, its sides and openings; orthogonal
+/// non-rectangular outlines are served through their largest inscribed rectangle.
 pub(crate) fn rooms(st: &super::PStorey) -> Vec<Room> {
     let l = &st.layout;
     let mut out = vec![];
     for (i, (pr, gr)) in st.rooms.iter().zip(&l.rooms).enumerate() {
-        let r = bbox(&gr.polygon);
-        let a = (r[2] - r[0]) * (r[3] - r[1]);
-        if gr.polygon.len() != 4 || (super::massing::ring_area(&gr.polygon) - a).abs() > 1e-3 {
-            continue;
-        }
+        let Some(r) = working_rect(&gr.polygon) else { continue };
         let half = |horiz: bool, line: f64, a: f64, b: f64| {
             let mid = (a + b) / 2.0;
             wall_at(l, horiz, line, mid, mid)
