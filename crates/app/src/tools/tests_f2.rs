@@ -625,7 +625,7 @@ fn broken_ramp_stays_selectable_and_names_itself_when_blocking_a_level() {
     let code = code_of("ramp").unwrap();
     assert!(e.struct_fp.contains(code, id), "footprint from the axis");
     let mut l = Layer::default();
-    l.sync(&e.model, e.level, 99);
+    l.sync(&e.model, e.level, 99, e.hosted);
     assert!(l.polys.iter().any(|p| p.0 == Cls::Stair && p.2));
     assert_eq!(l.labels.len(), 1, "marked in the plan");
     assert_eq!(l.labels[0].1, crate::tr("core_tools.ramp.broken_mark", &[]));
