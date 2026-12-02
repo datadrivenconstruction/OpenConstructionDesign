@@ -21,15 +21,21 @@ pub mod quick_family;
 pub mod fix;
 pub mod fmt;
 pub mod freeze;
+#[cfg(feature = "generator")]
 pub mod gen_arcs;
+#[cfg(feature = "generator")]
 pub mod gen_import;
+#[cfg(feature = "generator")]
 pub mod gen_map;
+#[cfg(feature = "generator")]
 pub mod gen_rules;
+#[cfg(feature = "generator")]
 pub mod gen_tools;
 pub mod headless;
 pub mod conflict;
 pub mod replan;
 pub mod create_more;
+#[cfg(feature = "generator")]
 pub mod station_tool;
 pub mod critic_hook;
 mod geo_args;
@@ -60,6 +66,7 @@ pub mod mep_tools;
 pub mod opt_merge;
 pub mod option_exec;
 pub mod option_freeze;
+#[cfg(feature = "generator")]
 pub mod options_gen;
 pub mod options_keep;
 pub mod plan;
@@ -70,11 +77,16 @@ pub mod pose;
 pub mod snapshot;
 pub mod storey_lock;
 pub mod preview;
+#[cfg(feature = "generator")]
 pub mod project_plan;
+#[cfg(feature = "generator")]
 pub mod shell_plan;
+#[cfg(feature = "generator")]
 pub mod project_tools;
 pub mod pin_toast;
+#[cfg(feature = "generator")]
 pub mod plant_plan;
+#[cfg(feature = "generator")]
 pub mod plant_tools;
 pub mod norm_tools;
 pub mod layout_check;
@@ -169,5 +181,16 @@ impl From<ddc_model::Error> for AiError {
 impl From<PlanError> for AiError {
     fn from(e: PlanError) -> Self {
         AiError::Model(e.0)
+    }
+}
+
+#[cfg(test)]
+mod no_generator_tools {
+    /// The assistant builds through editor tools: the editor's catalog has no generator tool.
+    #[test]
+    fn the_ai_catalog_has_no_generator_tool() {
+        for t in ddc_ai::toolset::GENERATOR_TOOLS {
+            assert!(ddc_ai::catalog::find(t).is_none(), "{t} is in the AI catalog");
+        }
     }
 }

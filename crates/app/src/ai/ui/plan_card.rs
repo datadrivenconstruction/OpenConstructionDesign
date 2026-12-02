@@ -249,7 +249,13 @@ pub fn qty_line(cat: &Catalog, q: &QtyDelta, u: Units) -> String {
     format!("{} {sign}{value}", cat.t(&format!("ai.qty.{}", q.key)))
 }
 
-fn variants(ui: &mut Ui, cx: &Cx<'_>, plan: &PlanView, acts: &mut Vec<Action>) {
+pub(super) fn variants(
+    ui: &mut Ui,
+    cx: &Cx<'_>,
+    plan: &PlanView,
+    acts: &mut Vec<Action>,
+    pick: impl Fn(u32) -> Action,
+) {
     if plan.variants.len() < 2 {
         return;
     }
@@ -267,7 +273,7 @@ fn variants(ui: &mut Ui, cx: &Cx<'_>, plan: &PlanView, acts: &mut Vec<Action>) {
         .unwrap_or(0);
     if let Some(i) = widgets::segmented(ui, th, &names, sel) {
         if i != sel {
-            acts.push(Action::SetVariant(plan.variants[i].id));
+            acts.push(pick(plan.variants[i].id));
         }
     }
     if let Some(v) = plan.variants.get(sel) {
@@ -731,7 +737,7 @@ pub fn card(
         } else if st.recomputed {
             kit::caption(ui, th, &cat.t("ai.plan.recomputed"));
         }
-        variants(ui, cx, plan, acts);
+        variants(ui, cx, plan, acts, Action::SetVariant);
         cut_note(ui, st, cx, acts);
         if fills_values(&plan.items) {
             kit::warn_note(ui, th, &cat.t("value_src.ai_fill_note"));
@@ -802,9 +808,13 @@ fn deliver_row(ui: &mut Ui, st: &mut PanelUi, cx: &Cx<'_>, plan: &PlanView) {
         st.deliver_seen = plan.deliver;
         st.deliver = plan.deliver;
     }
-    let Some(o) = st.deliver.as_mut() else {
-        return;
-    };
+    if let Some(o) = st.deliver.as_mut() {
+        files_row(ui, cx, o);
+    }
+}
+
+/// The ticks of the files and the folder they go to.
+pub(super) fn files_row(ui: &mut Ui, cx: &Cx<'_>, o: &mut crate::deliver::Outputs) {
     let (th, cat) = (cx.th, cx.cat);
     ui.add_space(space::XS);
     kit::caption(ui, th, &cat.t("deliver.card.after"));

@@ -48,10 +48,6 @@ fn turns(which: &str) -> Option<(&'static str, Vec<Vec<Script>>, ddc_ai::Mode)> 
         "build" => Some((
             "A two-storey family house, 140 m², three bedrooms and a gable roof",
             vec![
-                vec![Script::Tool {
-                    name: "generate_project".to_string(),
-                    args: serde_json::json!({"spec": {"typology": "house", "floors": 2}}),
-                }],
                 text(
                     "Drafted the house as one item: two storeys, three bedrooms, a gable roof.\n\n\
                      Check it in the preview, then **Apply** to put it in the model.",
@@ -144,7 +140,6 @@ impl ddc_ai::Provider for Paced {
 
 /// Sends the demo prompt through the panel and waits for the reply; `Err` names what failed.
 pub fn seed(app: &mut EditorApp, which: &str) -> Result<(), String> {
-    ddc_ai::toolset::set_generator_tools(true);
     if which == "empty" {
         app.prefs.ai_panel_open = true;
         with(|st| {
@@ -221,5 +216,16 @@ pub fn seed(app: &mut EditorApp, which: &str) -> Result<(), String> {
         return Err("the demo turn did not finish".into());
     }
     with_session(|x| *x = Some(s));
+    if which == "build" {
+        // the generator itself draws the house; the scripted words only sit beside it
+        let call = serde_json::json!({"name": "generate_project",
+            "args": {"spec": {"typology": "house", "floors": 2}, "why": "Demo"}});
+        super::draft_generated(app, "quick-generator", &call)?;
+        let rx = with(|st| st.modes.quick.take()).ok_or("the demo draft was not sent")?;
+        let out = rx.recv_timeout(WAIT).map_err(|_| "the demo draft did not finish")?;
+        if out.is_error {
+            return Err(out.text);
+        }
+    }
     Ok(())
 }

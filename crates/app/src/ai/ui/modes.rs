@@ -157,7 +157,7 @@ pub const OUTPUTS: [(&str, &str); 2] = [
     ("ai_modes.build.out.ifc", "data.export_ifc"),
 ];
 
-/// The typed part of the build brief; it goes to the model as the spec's own field values.
+/// The fields of the quick generator; they go straight to it, no AI takes part.
 #[derive(Clone, Debug, PartialEq)]
 pub struct BuildForm {
     /// Index into `ddc_gen::project::Typology::NAMES`.
@@ -179,13 +179,17 @@ impl Default for BuildForm {
 }
 
 impl BuildForm {
-    /// The fields as the generator spec names them, kept inside its limits.
-    pub fn spec_line(&self) -> String {
+    /// The generator command of the fields, kept inside its limits.
+    pub fn command(&self) -> serde_json::Value {
         use ddc_gen::project::{limits::FLOOR_HEIGHT, slots::MAX_STOREYS, Typology};
         let kind = Typology::NAMES[self.kind.min(Typology::NAMES.len() - 1)];
         let floors = self.floors.clamp(1, MAX_STOREYS);
         let h = self.floor_h.clamp(FLOOR_HEIGHT.min, FLOOR_HEIGHT.max);
-        format!("typology={kind}, floors={floors}, floor_height={h:.2}")
+        let h = (h * 100.0).round() / 100.0;
+        serde_json::json!({
+            "spec": {"typology": kind, "floors": floors, "floor_height": h},
+            "why": "Quick generator",
+        })
     }
 
     /// The export commands of the ticked outputs, in form order.
@@ -212,6 +216,10 @@ pub struct Modes {
     pub focus_brief: bool,
     /// "New brief" after a finished build: the brief step until the next request.
     pub fresh: bool,
+    /// The answer the quick generator still owes.
+    pub quick: Option<std::sync::mpsc::Receiver<ddc_ai::ToolOutcome>>,
+    /// Files asked for with nothing to apply: the delivery window opens on them.
+    pub files: Option<crate::deliver::Outputs>,
 }
 
 impl Default for Modes {
@@ -226,6 +234,8 @@ impl Default for Modes {
             form: BuildForm::default(),
             focus_brief: false,
             fresh: false,
+            quick: None,
+            files: None,
         }
     }
 }

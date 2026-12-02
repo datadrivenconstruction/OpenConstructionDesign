@@ -113,7 +113,8 @@ impl Core {
             return refuse("a file with this name already exists");
         }
         let tmp = dir.join(format!(".{file}.part"));
-        let done = ddc_io::ifc::export_ifc_file(&self.ed.model, &tmp, file, None)
+        let written = write_ifc(&self.ed.model, &tmp, file, args["ifc_schema"].as_str());
+        let done = written
             .and_then(|_| std::fs::rename(&tmp, &target).map_err(|e| e.to_string()));
         if let Err(e) = done {
             let _ = std::fs::remove_file(&tmp);
@@ -129,9 +130,39 @@ impl Core {
     }
 }
 
+/// The IFC file in the asked version; without one, the version every export has by default.
+fn write_ifc(m: &ddc_model::Model, tmp: &Path, file: &str, schema: Option<&str>) -> Result<(), String> {
+    let Some(name) = schema else {
+        return ddc_io::ifc::export_ifc_file(m, tmp, file, None).map(|_| ());
+    };
+    let known = crate::deliver::SCHEMAS.iter().find(|s| s.1 == name);
+    let (schema, _) = known.ok_or("unknown ifc_schema: use IFC4X3, IFC4 or IFC2X3")?;
+    let opts = ddc_io::ifc::IfcOptions { schema: *schema, ..Default::default() };
+    ddc_io::ifc::export_ifc_file_with(m, tmp, file, None, &opts).map(|_| ())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_ifc_file_has_the_asked_version() {
+        let ed = crate::editor::Editor::new_in_memory().unwrap();
+        let tmp = std::env::temp_dir().join(format!("ddc_ifc_version_{}.ifc", std::process::id()));
+        for (asked, head) in [
+            (None, "'IFC4X3"),
+            (Some("IFC2X3"), "'IFC2X3'"),
+            (Some("IFC4"), "'IFC4'"),
+            (Some("IFC4X3"), "'IFC4X3"),
+        ] {
+            write_ifc(&ed.model, &tmp, "a.ifc", asked).unwrap();
+            let text = std::fs::read_to_string(&tmp).unwrap();
+            let line = text.lines().find(|l| l.starts_with("FILE_SCHEMA")).unwrap_or_default();
+            assert!(line.contains(head), "{asked:?}: {line}");
+        }
+        let _ = std::fs::remove_file(&tmp);
+        assert!(write_ifc(&ed.model, &tmp, "a.ifc", Some("IFC9")).is_err());
+    }
 
     #[test]
     fn only_a_plain_ifc_name_stays_inside_the_folder() {

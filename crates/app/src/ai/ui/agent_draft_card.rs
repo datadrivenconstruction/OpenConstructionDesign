@@ -6,7 +6,7 @@
 
 use super::kit::{self, space, Button};
 use super::plan_card::{apply_armed, chip, draft_stale, reason_note, reject_confirm, reject_step};
-use super::plan_card::{Ask, Tone};
+use super::plan_card::{files_row, variants, Ask, Tone};
 use super::{Action, Cx, Facts};
 use crate::ai::session::{AgentDraftView, AgentOp};
 use ddc_model::{ElKey, RowKind};
@@ -41,6 +41,16 @@ fn op_keys(d: &AgentDraftView, item: u32) -> Vec<ElKey> {
         .filter(|e| e.item == Some(item))
         .map(|e| e.key.clone())
         .collect()
+}
+
+fn files_id(d: &AgentDraftView) -> egui::Id {
+    egui::Id::new(("ag7.card.files", d.number, d.plan.deliver.map(|o| (o.pdf, o.ifc, o.schema_name()))))
+}
+
+/// The card's files as the person ticked them.
+fn ticked(ui: &Ui, d: &AgentDraftView) -> Option<crate::deliver::Outputs> {
+    let asked = d.plan.deliver?;
+    Some(ui.ctx().data(|m| m.get_temp(files_id(d))).unwrap_or(asked))
 }
 
 fn ask_id() -> egui::Id {
@@ -128,6 +138,7 @@ fn buttons(
                 acts.push(Action::ApplyAgentDraft {
                     actor: d.actor.clone(),
                     rev: d.rev,
+                    files: ticked(ui, d),
                 });
             }
             // the outline of the draft is on the canvas while the pointer is on the button
@@ -228,6 +239,18 @@ fn one(
         ui.add_space(space::XS);
         for op in &d.ops {
             ui.push_id(("ag7.op", op.item), |ui| op_row(ui, cx, d, op, acts, hot));
+        }
+        variants(ui, cx, &d.plan, acts, |id| Action::SetAgentVariant { actor: d.actor.clone(), id });
+        let p = &d.plan;
+        if d.by_window && super::logic::allow_large_offer(&p.issues, &p.main_issues, p.allow_large) {
+            let mut on = p.allow_large;
+            if kit::checkbox(ui, th, &mut on, &cat.t("ai.plan.limit_allow")).changed() {
+                acts.push(Action::AllowAgentLarge { actor: d.actor.clone(), on });
+            }
+        }
+        if let Some(mut o) = ticked(ui, d) {
+            files_row(ui, cx, &mut o);
+            ui.ctx().data_mut(|m| m.insert_temp(files_id(d), o));
         }
         ui.add_space(space::XS);
         buttons(ui, cx, d, ready, acts, hot);

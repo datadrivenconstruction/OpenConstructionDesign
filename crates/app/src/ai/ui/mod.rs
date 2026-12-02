@@ -196,6 +196,8 @@ pub enum Action {
     QuickFamily(String),
     /// The connection id of the quick family; empty: the chat's own.
     SetQuickProfile(String),
+    /// The quick generator's command; runs without a model.
+    QuickGenerate(serde_json::Value),
     Retry,
     /// Skip the automatic wait and resend now.
     RetryNow,
@@ -327,6 +329,16 @@ pub enum Action {
     ApplyAgentDraft {
         actor: String,
         rev: u64,
+        /// The files to write after it, as the person ticked them.
+        files: Option<crate::deliver::Outputs>,
+    },
+    SetAgentVariant {
+        actor: String,
+        id: u32,
+    },
+    AllowAgentLarge {
+        actor: String,
+        on: bool,
     },
     DiscardAgentDraft(String),
     /// The model moved since the draft was compiled: compile it again before Apply.
@@ -852,6 +864,7 @@ impl PanelUi {
                     self.open = true;
                     self.log.push(Entry::Note("agent_draft.card.asked"));
                 }
+                UiEvent::FilesAsked(o) => self.modes.files = Some(o),
                 UiEvent::DraftEmptied => self.log.push(Entry::Note("ai.redraft.emptied")),
                 UiEvent::ValueRefused { item, why } => self.values.refused(item, why),
                 // already in the status row above
@@ -991,6 +1004,10 @@ impl PanelUi {
 
     /// Shows the queued proposal outcomes as toasts.
     fn flush_toasts(&mut self, app: &mut EditorApp) {
+        self.quick_reply(app);
+        if let Some(o) = self.modes.files.take() {
+            crate::deliver::ui::ask(app, o);
+        }
         for r in std::mem::take(&mut self.toasts) {
             let (level, text) = proposal_toast(&app.sh.cat, &r, app.ed.undo_len());
             app.sh.toasts.push(level, text, None);
@@ -1373,6 +1390,46 @@ impl PanelUi {
         }
     }
 
+    /// Runs a generator command into a draft for review; no AI is asked.
+    fn menu_draft(
+        &mut self,
+        app: &EditorApp,
+        window: &'static str,
+        name: &str,
+        args: serde_json::Value,
+    ) -> Result<(), String> {
+        crate::ai::mcp_bridge::ensure_tool_session(app)?;
+        let (tx, rx) = std::sync::mpsc::channel();
+        let call = crate::ai::session::MenuCall {
+            window,
+            name: name.to_string(),
+            args,
+            reply: tx,
+        };
+        with_session(|s| {
+            if let Some(u) = s.as_mut() {
+                u.menu_call(&app.ed, call);
+            }
+        });
+        self.modes.quick = Some(rx);
+        Ok(())
+    }
+
+    /// Says what the generator refused; a draft shows itself on its card.
+    fn quick_reply(&mut self, app: &mut EditorApp) {
+        let Some(rx) = &self.modes.quick else {
+            return;
+        };
+        match rx.try_recv() {
+            Err(std::sync::mpsc::TryRecvError::Empty) => return,
+            Ok(o) if o.is_error => {
+                app.sh.toasts.push(Level::Warning, crate::gen_rules_ui::note_of(&o), None);
+            }
+            _ => {}
+        }
+        self.modes.quick = None;
+    }
+
     fn run(&mut self, app: &mut EditorApp, a: Action) {
         match a {
             Action::Send(text, mode) => self.submit(app, text, mode, false),
@@ -1381,6 +1438,11 @@ impl PanelUi {
                 self.quick_profile = id.clone();
                 app.prefs.ai_quick_profile = id;
                 app.prefs.save();
+            }
+            Action::QuickGenerate(args) => {
+                if let Err(e) = self.menu_draft(app, "quick-generator", "generate_project", args) {
+                    app.sh.toasts.push(Level::Warning, e, None);
+                }
             }
             Action::Retry => {
                 self.retry.reset();
@@ -1881,13 +1943,26 @@ impl PanelUi {
                 receipt::show(app, &keys);
             }
             Action::FoundView(cmd) => self.view(app, &cmd),
-            Action::ApplyAgentDraft { actor, rev } => {
+            Action::SetAgentVariant { actor, id } => with_session(|s| {
+                if let Some(u) = s.as_mut() {
+                    u.set_agent_variant(&actor, id);
+                }
+            }),
+            Action::AllowAgentLarge { actor, on } => with_session(|s| {
+                if let Some(u) = s.as_mut() {
+                    u.allow_agent_large(&actor, on);
+                }
+            }),
+            Action::ApplyAgentDraft { actor, rev, files } => {
                 let ed = &mut app.ed;
                 let r = with_session(|s| s.as_mut().map(|u| u.apply_agent_draft(ed, &actor, rev)));
                 match r {
                     Some(Ok(_)) => {
                         let text = app.sh.cat.t("agent_draft.applied");
                         app.sh.toasts.push(Level::Success, text, None);
+                        if let Some(o) = files.filter(crate::deliver::Outputs::any) {
+                            crate::deliver::ui::after_apply(app, o);
+                        }
                     }
                     Some(Err(e)) => self.error = Some(e),
                     None => {}
@@ -2302,6 +2377,12 @@ fn h_check(a: &mut EditorApp) {
 }
 
 /// The bar's "Review": opens the panel on the dialog, where the waiting card is.
+/// Drafts `{name, args}` (a generator command) for the person's review, without any AI.
+pub fn draft_generated(a: &EditorApp, window: &'static str, call: &serde_json::Value) -> Result<(), String> {
+    let name = call["name"].as_str().unwrap_or_default();
+    with(|st| st.menu_draft(a, window, name, call["args"].clone()))
+}
+
 pub fn open_panel(a: &mut EditorApp) {
     act(a, Action::OpenPanel);
 }

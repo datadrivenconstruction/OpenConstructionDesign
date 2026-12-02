@@ -52,6 +52,8 @@ const JOIN_WAIT: Duration = Duration::from_secs(2);
 mod agent_draft;
 mod lifecycle;
 mod mcp_core;
+#[cfg(feature = "generator")]
+mod menu_core;
 mod mcp_info;
 mod mcp_ops;
 #[doc(hidden)]
@@ -87,6 +89,8 @@ pub fn apply_note(proposers: &[String]) -> Option<String> {
 }
 
 pub use agent_draft::{ops_of, queued_note, AgentDraftView, AgentOp};
+#[cfg(feature = "generator")]
+pub use menu_core::MenuCall;
 pub use mcp_core::{ACTOR_PREFIX, AWAITING_APPLY, AWAITING_CARD_SAVE, POLICY_KEY};
 pub use mcp_ops::{
     join_runner, DryRun, EnvelopeRunner, Proposal, ProposalCard, ProposalState, Proposals, Rejection,
@@ -193,6 +197,10 @@ pub enum ToWorker {
     Mcp {
         call: McpCall,
     },
+    #[cfg(feature = "generator")]
+    Menu {
+        call: MenuCall,
+    },
     /// Access was revoked: open groups are dropped; the drafts stay for the person.
     McpCut,
     /// The person's Discard of a connection's draft.
@@ -209,6 +217,14 @@ pub enum ToWorker {
     AgentChecked {
         actor: String,
         list: Vec<(u32, bool)>,
+    },
+    AgentVariant {
+        actor: String,
+        id: u32,
+    },
+    AgentAllowLarge {
+        actor: String,
+        on: bool,
     },
     /// The person's Apply of draft `number` went into the live model.
     AgentApplied {
@@ -280,6 +296,8 @@ pub enum FromWorker {
         ack: u64,
     },
     McpDone,
+    /// Files asked for with nothing left to apply: the person is asked directly.
+    FilesAsked(crate::deliver::Outputs),
     /// An agent's `request_apply`: the card is put before the person; only they apply.
     AgentApplyAsked {
         actor: String,
@@ -378,6 +396,8 @@ pub enum UiEvent {
     AgentExpired,
     /// An agent asked the person to review its draft; the panel opens on the card.
     AgentApplyAsked(String),
+    /// Files asked for with nothing left to apply.
+    FilesAsked(crate::deliver::Outputs),
     /// A follow-up removed every item of the card on show.
     DraftEmptied,
     /// A corrected value did not compile with its item; the card keeps the old value.
@@ -471,14 +491,23 @@ fn handler(name: &str) -> Option<Handler> {
         .chain(super::view_tools::HANDLERS.iter())
         .chain(super::mep_tools::HANDLERS.iter())
         .chain(super::conn_tools::HANDLERS.iter())
-        .chain(super::project_tools::HANDLERS.iter())
-        .chain(super::gen_tools::HANDLERS.iter())
+        .chain(super::gen_tools::AI_HANDLERS.iter())
         .chain(super::norm_tools::HANDLERS.iter())
         .chain(super::fam_tools::HANDLERS.iter())
-        .chain(super::plant_tools::HANDLERS.iter())
-        .chain(super::station_tool::HANDLERS.iter())
         .find(|h| h.0 == name)
         .map(|h| h.1)
+}
+
+/// The handlers of the generator's menu commands (`catalog::menu`); no AI call looks here.
+#[cfg(feature = "generator")]
+fn menu_handlers() -> impl Iterator<Item = &'static (&'static str, Handler)> {
+    super::project_tools::HANDLERS
+        .iter()
+        .chain(super::gen_tools::HANDLERS.iter())
+        .chain(super::plant_tools::HANDLERS.iter())
+        .chain(super::station_tool::HANDLERS.iter())
+        .chain(tools_read::MENU_HANDLERS.iter())
+        .chain(tools_write::MENU_HANDLERS.iter())
 }
 
 pub(crate) fn open_editor(path: &Path, units: Units) -> Result<Editor, AiError> {
@@ -1513,6 +1542,18 @@ impl Core {
         let Some(run) = handler(name) else {
             return CmdError::from_text(&format!("unknown tool: {}", name.chars().take(64).collect::<String>())).outcome();
         };
+        self.run_tool(name, args, cx, images, run)
+    }
+
+    /// Runs a handler whose call is already checked and shapes its answer.
+    fn run_tool(
+        &mut self,
+        name: &str,
+        args: &J,
+        cx: &CallCx<'_>,
+        images: bool,
+        run: Handler,
+    ) -> ToolOutcome {
         let can_see = images;
         match run(self, args, cx) {
             Ok(Done { reply, mut images }) => {
@@ -1904,6 +1945,8 @@ impl Core {
             }
             ToWorker::View(view) => self.set_view(view),
             ToWorker::Mcp { call } => self.on_mcp(call),
+            #[cfg(feature = "generator")]
+            ToWorker::Menu { call } => self.on_menu(call),
             ToWorker::McpCut => self.drop_groups("revoked"),
             ToWorker::AgentDiscard(actor) => {
                 self.drafts.ack += 1;
@@ -1916,6 +1959,8 @@ impl Core {
                 self.rebase = None;
             }
             ToWorker::AgentChecked { actor, list } => self.draft_checked(&actor, &list),
+            ToWorker::AgentVariant { actor, id } => self.draft_variant(&actor, id),
+            ToWorker::AgentAllowLarge { actor, on } => self.draft_allow_large(&actor, on),
             ToWorker::AgentApplied { actor, number } => {
                 self.drafts.ack += 1;
                 self.draft_applied(&actor, number);
@@ -2688,6 +2733,17 @@ impl UiSession {
         self.mcp(ed, call);
     }
 
+    /// A generator command the person gave in one of the app's own windows: no AI takes part.
+    /// Its draft waits for the person's Apply like any other.
+    #[cfg(feature = "generator")]
+    pub fn menu_call(&mut self, ed: &Editor, call: MenuCall) {
+        if ed.model.plan_stale(self.head) && !self.sync_out {
+            self.send_sync(ed);
+        }
+        self.agent_out += 1;
+        self.send(ToWorker::Menu { call });
+    }
+
     pub fn mcp_cut(&self) {
         self.send(ToWorker::McpCut);
     }
@@ -3064,6 +3120,14 @@ impl UiSession {
             actor: actor.to_string(),
             list,
         });
+    }
+
+    pub fn set_agent_variant(&mut self, actor: &str, id: u32) {
+        self.agent_send(ToWorker::AgentVariant { actor: actor.to_string(), id });
+    }
+
+    pub fn allow_agent_large(&mut self, actor: &str, on: bool) {
+        self.agent_send(ToWorker::AgentAllowLarge { actor: actor.to_string(), on });
     }
 
     pub fn cancel(&self) {
@@ -3467,6 +3531,7 @@ impl UiSession {
                     self.agent_drafts = list;
                 }
             }
+            FromWorker::FilesAsked(o) => self.events.push_back(UiEvent::FilesAsked(o)),
             FromWorker::AgentApplyAsked { actor } => {
                 self.events.push_back(UiEvent::AgentApplyAsked(actor))
             }
@@ -3928,12 +3993,21 @@ mod tests {
             .iter()
             .chain(tools_write::HANDLERS.iter())
             .chain(super::super::norm_tools::HANDLERS.iter())
-            .chain(super::super::plant_tools::HANDLERS.iter())
         {
             assert!(
                 catalog::find(name).is_some(),
                 "{name} is not in the catalog"
             );
+        }
+        #[cfg(feature = "generator")]
+        {
+            for s in catalog::menu() {
+                assert!(menu_handlers().any(|h| h.0 == s.name), "no handler for {}", s.name);
+            }
+            for (name, _) in menu_handlers() {
+                assert!(catalog::find_menu(name).is_some(), "{name} is not a menu command");
+                assert!(handler(name).is_none(), "{name} answers the AI");
+            }
         }
     }
 
@@ -3948,11 +4022,22 @@ mod tests {
                 "{name}"
             );
         }
-        for (name, _) in tools_write::HANDLERS.iter().chain(super::super::plant_tools::HANDLERS.iter()) {
+        for (name, _) in tools_write::HANDLERS.iter() {
             assert!(
                 !matches!(catalog::find(name).unwrap().access, Access::Read),
                 "{name}"
             );
+        }
+        #[cfg(feature = "generator")]
+        {
+            let read = |n: &str| matches!(catalog::find_menu(n).unwrap().access, Access::Read);
+            for (name, _) in tools_read::MENU_HANDLERS.iter() {
+                assert!(read(name), "{name}");
+            }
+            let plant = super::super::plant_tools::HANDLERS.iter();
+            for (name, _) in tools_write::MENU_HANDLERS.iter().chain(plant) {
+                assert!(!read(name), "{name}");
+            }
         }
     }
 

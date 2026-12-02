@@ -8,7 +8,7 @@ use crate::ai::gen_rules::{self, RuleRow};
 use crate::editor::{Editor, Sel};
 use crate::shell::EditorApp;
 use crate::ui_kit as kit;
-use ddc_ai::mcp::McpCall;
+use crate::ai::session::MenuCall;
 use ddc_ai::ToolOutcome;
 use ddc_gen::project::rules::{self, RuleDef, Tier};
 use ddc_gen::project::why::{RuleFix, Why};
@@ -683,10 +683,10 @@ fn send_next(a: &mut EditorApp, w: &mut Win) {
     }
     let (name, args) = w.queue.remove(0);
     let (tx, rx) = mpsc::channel();
-    let call = McpCall::new(CLIENT, name, args, tx);
+    let call = MenuCall { window: CLIENT, name, args, reply: tx };
     crate::ai::session::with_session(|s| {
         if let Some(u) = s.as_mut() {
-            u.mcp_call(&a.ed, call, None);
+            u.menu_call(&a.ed, call);
         }
     });
     w.reply = Some(rx);
@@ -791,7 +791,7 @@ mod tests {
         assert!(c.iter().all(|c| c.1["project"] == "P1"));
         // each call passes the argument check of its tool
         for (n, args) in &c {
-            let spec = ddc_ai::catalog::find(n).unwrap();
+            let spec = ddc_ai::catalog::find_menu(n).unwrap();
             assert_eq!(ddc_ai::catalog::validate(spec, args), Ok(()), "{n} {args}");
         }
         assert!(calls("P1", &BTreeMap::new(), &BTreeMap::new()).is_empty());

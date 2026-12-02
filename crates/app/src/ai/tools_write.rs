@@ -22,7 +22,7 @@ const LENGTH_FIELDS: [&str; 6] = ["width", "height", "sill", "length", "thicknes
 const DEFAULT_VARIANTS: u64 = 3;
 const STOREY: f64 = 3.0;
 
-pub const HANDLERS: [(&str, Handler); 55] = [
+pub const HANDLERS: [(&str, Handler); 51] = [
     ("define_family", define_family),
     ("create_geometry", create_geometry),
     ("run_script", super::script_tools::run_script),
@@ -67,9 +67,6 @@ pub const HANDLERS: [(&str, Handler); 55] = [
     ("create_type", create_type),
     ("add_param", add_param),
     ("load_family", load_family),
-    ("run_generator", run_generator),
-    ("generate_options", generate_options),
-    ("discard_option", discard_option),
     ("apply_fix", apply_fix),
     ("define_rule", define_rule),
     ("create_issue", create_issue),
@@ -77,6 +74,14 @@ pub const HANDLERS: [(&str, Handler); 55] = [
     ("replan_items", super::replan::replan_items),
     ("load_requirements", load_requirements),
     ("create_drawing_set", super::dset_tool::create_drawing_set),
+];
+
+/// Generator commands of the app's own windows.
+#[cfg(feature = "generator")]
+pub const MENU_HANDLERS: [(&str, Handler); 4] = [
+    ("run_generator", run_generator),
+    ("generate_options", generate_options),
+    ("discard_option", discard_option),
     ("deliver_project", super::deliver_tool::deliver_project),
 ];
 
@@ -789,7 +794,7 @@ fn connect_members(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
         let found =
             c.ed.model.steel_conn_candidates(kind, level).map_err(|e| e.to_string())?;
         if found.is_empty() {
-            return Err("no free node of that type: every one already has a connection (run_generator places them itself for a steel_frame with joints, e.g. a lattice tower at detail 2 or 3; list steel_conn to see them)".into());
+            return Err("no free node of that type: every one already has a connection (list steel_conn to see them)".into());
         }
         found
             .into_iter()

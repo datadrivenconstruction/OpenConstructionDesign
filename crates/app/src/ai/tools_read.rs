@@ -64,14 +64,19 @@ pub const HANDLERS: &[(&str, Handler)] = &[
     ("clash", clash),
     ("check_layout", check_layout),
     ("get_plan", get_plan),
-    ("list_generators", list_generators),
-    ("describe_generator", describe_generator),
     ("script_recipes", script_recipes),
-    ("list_options", list_options),
     ("list_issues", list_issues),
     ("find_missing", find_missing),
     ("check_requirements", check_requirements),
     ("requirements_report", requirements_report),
+];
+
+/// Generator commands of the app's own windows.
+#[cfg(feature = "generator")]
+pub const MENU_HANDLERS: [(&str, Handler); 3] = [
+    ("list_generators", list_generators),
+    ("describe_generator", describe_generator),
+    ("list_options", list_options),
 ];
 
 /// "N of M lack X": the gaps as refs and a frozen set, which the fill targets as `{"set": id}`.
@@ -1772,7 +1777,7 @@ fn script_recipes(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String>
             // own text, never clipped like model fields: the AI writes its script from it
             o.list("recipes", &items);
             o.put_own("blocks", &json!(recipes::BLOCKS));
-            o.put_own("not_scripts", &json!({"lattice_frame": "an open steel lattice on legs (bracing in tiers, platforms, joints) is one run_generator call: script_recipes name lattice_frame"}));
+            o.put_own("not_scripts", &json!({"lattice_frame": "an open steel lattice on legs (bracing in tiers, platforms, joints) is script_recipes name tiered_frame (run_script)"}));
         }
     }
     Ok(o.finish().into())

@@ -20,7 +20,8 @@ ddc-render = { path = "../render", default-features = false }
 ddc-model = { path = "../model" }
 ddc-ops = { path = "../ops" }
 ddc-ai = { path = "../ai" }
-ddc-gen = { path = "../gen" }
+# the offline generator (menu Quick generator and its own AI tools), feature `generator`
+ddc-gen = { path = "../gen", optional = true }
 # Lua interpreter (C) only with `desktop`; without it every script run answers "desktop only"
 ddc-script = { path = "../script", default-features = false }
 serde.workspace = true
@@ -78,13 +79,15 @@ default = ["desktop"]
 # window and GPU (desktop and browser); off for the headless `ddc` CLI
 gui = ["dep:eframe", "dep:pollster", "ddc-render/gpu"]
 # the full desktop product: window, scripts, OS dialogs, clipboard key wiping
-desktop = ["gui", "ddc-script/lua", "dep:rfd", "dep:arboard"]
+desktop = ["gui", "generator", "ddc-script/lua", "dep:rfd", "dep:arboard"]
 # browser build (wasm32-unknown-unknown): the JS entry in `web`; see docs/BROWSER.md
-web = ["gui", "ddc-ui/external-assets"]
+web = ["gui", "generator", "ddc-ui/external-assets"]
+# the offline generator: works without AI; the assistant builds through editor tools only
+generator = ["dep:ddc-gen", "ddc-ai/generator"]
 # SQL statement counter of the model for tests/frame_budget.rs
 test-hooks = ["ddc-model/test-hooks"]
 # ERP link commands (`ddc gen`, `ddc publish`); off by default
-link = ["ddc-io/link", "dep:getrandom", "dep:zip", "dep:ddc-link"]
+link = ["generator", "ddc-io/link", "dep:getrandom", "dep:zip", "dep:ddc-link"]
 # the editor's link tests against the in-process ERP of ddc-link
 link-mock = ["link", "ddc-link/mock-erp"]
 # DXF export (menu-less: headless --export .dxf); off in the public build

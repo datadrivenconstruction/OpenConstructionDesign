@@ -70,6 +70,10 @@ pub fn options_for(m: &ddc_model::Model, a: &J, ui: &str) -> Result<(DsetOptions
 
 pub fn create_drawing_set(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let (opt, lang) = options_for(&c.ed.model, a, cx.lang)?;
+    let files = match &a["outputs"] {
+        J::Null => None,
+        _ => Some(crate::deliver::Outputs::from_json(a)?).filter(|o| o.any()),
+    };
     let title = fmt::text(a["title"].as_str().unwrap_or_default());
     // doors and windows the set marks by type, counted before its item changes the model
     let marks = crate::sheet_view::marks_to_assign(&c.ed)?;
@@ -77,6 +81,14 @@ pub fn create_drawing_set(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, 
     let added = c.add_item(title, why_of(a), PlanOp::DrawingSet(opt, lang), cx.actor)?;
     // the set already is as asked: nothing to draft, which is the answer
     let unchanged = c.take_back_unchanged(added.0)?;
+    if let Some(f) = files {
+        // files follow the card's Apply; an unchanged set has no card, so the person is asked
+        if unchanged && c.plan.items.is_empty() {
+            c.send(super::session::FromWorker::FilesAsked(f));
+        } else {
+            c.plan.deliver = Some(f);
+        }
+    }
     let m = &c.ed.model;
     let mut sheets = vec![];
     for (id, _) in m.drawing_set_sheets().map_err(|e| e.to_string())? {
@@ -86,6 +98,9 @@ pub fn create_drawing_set(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, 
     sheets.sort_by(|a, b| natural(&a.0).cmp(&natural(&b.0)));
     let stamp = stamp_report(m, &standard);
     let mut o = Out::new(c.max_chars);
+    if files.is_some() {
+        o.put("files", &json!("written once the person confirms"));
+    }
     if unchanged {
         o.put("unchanged", &json!(true));
     } else {

@@ -16,7 +16,7 @@ use ddc_ai::CallCx;
 use ddc_gen::project::{merge_patch, rules, variants};
 use serde_json::{json, Value as J};
 
-pub const HANDLERS: [(&str, Handler); 10] = [
+pub const HANDLERS: [(&str, Handler); 9] = [
     ("list_rules", list_rules),
     ("get_rule", get_rule),
     ("set_rule", set_rule),
@@ -26,8 +26,10 @@ pub const HANDLERS: [(&str, Handler); 10] = [
     ("conflicts", conflicts),
     ("compare_variants", compare_variants),
     ("regenerate", regenerate),
-    ("plan_semantics", super::gen_import::plan_semantics),
 ];
+
+/// Not a generator command: reads the open model, so the assistant keeps it.
+pub const AI_HANDLERS: [(&str, Handler); 1] = [("plan_semantics", super::gen_import::plan_semantics)];
 
 /// The project a tool works on: a drafted item, else a project stored by Apply.
 pub struct Current {
