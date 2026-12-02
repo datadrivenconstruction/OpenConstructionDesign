@@ -12848,6 +12848,502 @@
     },
     {
       "destructive": false,
+      "id": "author_scene",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "families": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "at": {
+                  "items": {
+                    "type": "number"
+                  },
+                  "maxItems": 2,
+                  "type": "array"
+                },
+                "family": {
+                  "maxLength": 80,
+                  "type": "string"
+                },
+                "level": {
+                  "maxLength": 80,
+                  "type": "string"
+                },
+                "rotation": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "family",
+                "at"
+              ],
+              "type": "object"
+            },
+            "maxItems": 400,
+            "type": "array"
+          },
+          "grids": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "a": {
+                  "items": {
+                    "type": "number"
+                  },
+                  "maxItems": 2,
+                  "type": "array"
+                },
+                "b": {
+                  "items": {
+                    "type": "number"
+                  },
+                  "maxItems": 2,
+                  "type": "array"
+                },
+                "name": {
+                  "maxLength": 8,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name",
+                "a",
+                "b"
+              ],
+              "type": "object"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
+          "levels": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "elevation": {
+                  "type": "number"
+                },
+                "height": {
+                  "description": "Storey height m",
+                  "type": "number"
+                },
+                "mode": {
+                  "description": "merge, replace",
+                  "maxLength": 20,
+                  "type": "string"
+                },
+                "name": {
+                  "maxLength": 80,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name"
+              ],
+              "type": "object"
+            },
+            "maxItems": 16,
+            "type": "array"
+          },
+          "roofs": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "kind": {
+                  "description": "gable, hip, flat",
+                  "maxLength": 20,
+                  "type": "string"
+                },
+                "level": {
+                  "maxLength": 80,
+                  "type": "string"
+                },
+                "offset": {
+                  "type": "number"
+                },
+                "overhang": {
+                  "type": "number"
+                },
+                "polygon": {
+                  "items": {
+                    "items": {
+                      "type": "number"
+                    },
+                    "maxItems": 2,
+                    "type": "array"
+                  },
+                  "maxItems": 64,
+                  "type": "array"
+                },
+                "slope": {
+                  "description": "Degrees, default 30",
+                  "type": "number"
+                }
+              },
+              "required": [
+                "polygon"
+              ],
+              "type": "object"
+            },
+            "maxItems": 16,
+            "type": "array"
+          },
+          "rooms": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "doors": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "edge": {
+                        "maximum": 63,
+                        "minimum": 0,
+                        "type": "integer"
+                      },
+                      "height": {
+                        "type": "number"
+                      },
+                      "offset": {
+                        "type": "number"
+                      },
+                      "sill": {
+                        "type": "number"
+                      },
+                      "width": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "edge"
+                    ],
+                    "type": "object"
+                  },
+                  "maxItems": 16,
+                  "type": "array"
+                },
+                "height": {
+                  "type": "number"
+                },
+                "level": {
+                  "maxLength": 80,
+                  "type": "string"
+                },
+                "name": {
+                  "maxLength": 80,
+                  "type": "string"
+                },
+                "polygon": {
+                  "items": {
+                    "items": {
+                      "type": "number"
+                    },
+                    "maxItems": 2,
+                    "type": "array"
+                  },
+                  "maxItems": 64,
+                  "type": "array"
+                },
+                "use": {
+                  "description": "living, bath, office, ...",
+                  "maxLength": 40,
+                  "type": "string"
+                },
+                "windows": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "edge": {
+                        "maximum": 63,
+                        "minimum": 0,
+                        "type": "integer"
+                      },
+                      "height": {
+                        "type": "number"
+                      },
+                      "offset": {
+                        "type": "number"
+                      },
+                      "sill": {
+                        "type": "number"
+                      },
+                      "width": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "edge"
+                    ],
+                    "type": "object"
+                  },
+                  "maxItems": 16,
+                  "type": "array"
+                }
+              },
+              "required": [
+                "polygon"
+              ],
+              "type": "object"
+            },
+            "maxItems": 200,
+            "type": "array"
+          },
+          "slabs": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "level": {
+                  "maxLength": 80,
+                  "type": "string"
+                },
+                "offset": {
+                  "type": "number"
+                },
+                "polygon": {
+                  "items": {
+                    "items": {
+                      "type": "number"
+                    },
+                    "maxItems": 2,
+                    "type": "array"
+                  },
+                  "maxItems": 64,
+                  "type": "array"
+                }
+              },
+              "required": [
+                "polygon"
+              ],
+              "type": "object"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
+          "structure": {
+            "additionalProperties": false,
+            "properties": {
+              "beams": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "a": {
+                      "items": {
+                        "type": "number"
+                      },
+                      "maxItems": 2,
+                      "type": "array"
+                    },
+                    "b": {
+                      "items": {
+                        "type": "number"
+                      },
+                      "maxItems": 2,
+                      "type": "array"
+                    },
+                    "level": {
+                      "maxLength": 80,
+                      "type": "string"
+                    },
+                    "z": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "a",
+                    "b"
+                  ],
+                  "type": "object"
+                },
+                "maxItems": 400,
+                "type": "array"
+              },
+              "columns": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "at": {
+                      "items": {
+                        "type": "number"
+                      },
+                      "maxItems": 2,
+                      "type": "array"
+                    },
+                    "level": {
+                      "maxLength": 80,
+                      "type": "string"
+                    },
+                    "top_level": {
+                      "maxLength": 80,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "at"
+                  ],
+                  "type": "object"
+                },
+                "maxItems": 400,
+                "type": "array"
+              }
+            },
+            "required": [],
+            "type": "object"
+          },
+          "title": {
+            "description": "Short plan item title, shown to the person",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "walls": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "a": {
+                  "items": {
+                    "type": "number"
+                  },
+                  "maxItems": 2,
+                  "type": "array"
+                },
+                "b": {
+                  "items": {
+                    "type": "number"
+                  },
+                  "maxItems": 2,
+                  "type": "array"
+                },
+                "height": {
+                  "type": "number"
+                },
+                "level": {
+                  "maxLength": 80,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "a",
+                "b"
+              ],
+              "type": "object"
+            },
+            "maxItems": 200,
+            "type": "array"
+          },
+          "why": {
+            "description": "Optional one-sentence reason for this change, shown in the history",
+            "maxLength": 300,
+            "type": "string"
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "type": "object"
+      },
+      "kind": "edit",
+      "read_only": false,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "changes": {
+                "properties": {
+                  "changed": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "created": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "deleted": {
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "created",
+                  "changed",
+                  "deleted"
+                ],
+                "type": "object"
+              },
+              "created": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "item": {
+                "minimum": 1,
+                "type": "integer"
+              },
+              "skipped": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "item",
+              "changes"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Plan: a whole building or a part of it in one call, one undo step. Levels match by name: an existing one merges (mode replace clears it first), a new one needs elevation. Items name their level; default the only level given. Room outlines are wall axes; neighbours share one wall. A door or window sits on room edge i (point i to i+1), offset its centre from point i (default the middle). The whole call is checked first: every problem comes back with its path and nothing is written.",
+      "surface": "all",
+      "text": "api.cmd.author_scene",
+      "version": 1
+    },
+    {
+      "destructive": false,
       "id": "place_rooms",
       "input": {
         "additionalProperties": false,

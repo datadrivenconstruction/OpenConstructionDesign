@@ -360,6 +360,12 @@ fn renumber(op: &mut PlanOp, by: u32) {
             shift_targets(target, by);
             shift(to, by);
         }
+        PlanOp::Tool(super::modify_plan::ToolAct::AuthorScene(s)) => {
+            s.slot0 += by;
+            for e in &mut s.items {
+                e.refs_mut().into_iter().for_each(|r| shift(r, by));
+            }
+        }
         PlanOp::Create { slot0, items } => {
             *slot0 += by;
             for e in items.iter_mut() {

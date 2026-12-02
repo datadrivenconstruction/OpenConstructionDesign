@@ -891,6 +891,25 @@
   ]
  },
  {
+  "id": "author_scene",
+  "base": "house",
+  "calls": [
+   {
+    "tool": "author_scene",
+    "args": {
+     "title": "Annex",
+     "levels": [{"name": "Annex", "elevation": 40}],
+     "rooms": [
+      {"name": "Studio", "use": "office", "polygon": [[50, 50], [55, 50], [55, 54], [50, 54]],
+       "doors": [{"edge": 0}], "windows": [{"edge": 2}]}
+     ],
+     "slabs": [{"polygon": [[50, 50], [55, 50], [55, 54], [50, 54]]}]
+    }
+   }
+  ],
+  "writes": true
+ },
+ {
   "id": "place_rooms",
   "base": "house",
   "calls": [

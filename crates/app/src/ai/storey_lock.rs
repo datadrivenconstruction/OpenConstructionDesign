@@ -9,7 +9,7 @@ use rusqlite::types::Value;
 use std::collections::{BTreeMap, HashSet};
 
 /// Tables whose rows lie on the storey of their `level`.
-const ON_LEVEL: &[&str] = &[
+pub(super) const ON_LEVEL: &[&str] = &[
     "wall", "room_sep", "slab", "curtain_wall", "mesh", "col", "beam", "roof", "shaft", "ceiling",
     "stair", "railing", "comp", "mep_run", "ramp", "sweep", "freeform", "gridshell", "mass", "solid",
     "shell_elem", "steel_conn", "iso_footing", "strip_footing", "raft", "brace", "truss",

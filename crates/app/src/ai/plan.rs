@@ -884,6 +884,9 @@ pub fn named_keys(op: &PlanOp, sets: &Sets) -> Vec<ElKey> {
             PlanOp::Create { items, .. } => {
                 names.extend(items.iter().flat_map(NewElem::refs).filter_map(raw_name))
             }
+            PlanOp::Tool(super::modify_plan::ToolAct::AuthorScene(s)) => {
+                names.extend(s.items.iter().flat_map(NewElem::refs).filter_map(raw_name))
+            }
             PlanOp::Fix(f) => names.extend(f.elements.iter().cloned()),
             PlanOp::WallType(super::type_lib_plan::WallTypeOp::Layer { ty, .. }) => {
                 names.push(("wall_type".to_string(), *ty))
@@ -2268,7 +2271,7 @@ fn add(elem: NewResolved) -> Result<ModelStep, PlanError> {
     })
 }
 
-fn compile_delete(
+pub(super) fn compile_delete(
     cx: &mut CompileCx<'_>,
     keys: &[ElKey],
     out: &mut Vec<ModelStep>,
