@@ -1663,6 +1663,8 @@ pub use manual::{
 
 mod autoroute;
 mod std_check;
+mod std_repair;
+pub use std_repair::MepRepair;
 mod std_rules;
 pub(crate) use std_rules::write_country;
 pub use std_rules::{
