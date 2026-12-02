@@ -12832,6 +12832,649 @@
     },
     {
       "destructive": false,
+      "id": "walls_along_outline",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "base_offset": {
+            "description": "Metres above the level (default 0)",
+            "type": "number"
+          },
+          "closed": {
+            "description": "A wall from the last corner back to the first (default true)",
+            "type": "boolean"
+          },
+          "from": {
+            "description": "Instead of points: the outline of floor:ID or room:ID (wall:n refs of this chat work)",
+            "maxLength": 40,
+            "type": "string"
+          },
+          "height": {
+            "description": "Metres; default the storey height",
+            "type": "number"
+          },
+          "level": {
+            "description": "level:ID or the exact level name",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "points": {
+            "description": "Axis corners [[x, y], ...] in metres, in order",
+            "items": {
+              "items": {
+                "type": "number"
+              },
+              "maxItems": 2,
+              "type": "array"
+            },
+            "maxItems": 200,
+            "type": "array"
+          },
+          "title": {
+            "description": "Short plan item title, shown to the person",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "type": {
+            "description": "Wall type ref or name",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "why": {
+            "description": "Optional one-sentence reason for this change, shown in the history",
+            "maxLength": 300,
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "level"
+        ],
+        "type": "object"
+      },
+      "kind": "edit",
+      "read_only": false,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "changes": {
+                "properties": {
+                  "changed": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "created": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "deleted": {
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "created",
+                  "changed",
+                  "deleted"
+                ],
+                "type": "object"
+              },
+              "created": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "item": {
+                "minimum": 1,
+                "type": "integer"
+              },
+              "skipped": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "item",
+              "changes"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Plan: walls along a polyline or closed outline (points, or a floor or room outline) in one item. `created` lists the walls in order.",
+      "surface": "all",
+      "text": "api.cmd.walls_along_outline",
+      "version": 1
+    },
+    {
+      "destructive": false,
+      "id": "slab_from_walls",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "level": {
+            "description": "level:ID or name; alone: a slab on the outer faces of each wall group of the level",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "offset": {
+            "description": "Metres above the level (default 0)",
+            "type": "number"
+          },
+          "room": {
+            "description": "room:ID: the slab fills the room's boundary",
+            "maxLength": 40,
+            "type": "string"
+          },
+          "title": {
+            "description": "Short plan item title, shown to the person",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "type": {
+            "description": "Slab type ref or name",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "walls": {
+            "description": "Wall refs (wall:12, wall:n3) closing one loop: the slab follows their axes",
+            "items": {
+              "maxLength": 40,
+              "type": "string"
+            },
+            "maxItems": 100,
+            "type": "array"
+          },
+          "why": {
+            "description": "Optional one-sentence reason for this change, shown in the history",
+            "maxLength": 300,
+            "type": "string"
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "type": "object"
+      },
+      "kind": "edit",
+      "read_only": false,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "changes": {
+                "properties": {
+                  "changed": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "created": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "deleted": {
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "created",
+                  "changed",
+                  "deleted"
+                ],
+                "type": "object"
+              },
+              "created": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "item": {
+                "minimum": 1,
+                "type": "integer"
+              },
+              "skipped": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "item",
+              "changes"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Plan: a floor slab from walls closing a loop, a room, or every wall group of a level. `created` lists the slabs.",
+      "surface": "all",
+      "text": "api.cmd.slab_from_walls",
+      "version": 1
+    },
+    {
+      "destructive": false,
+      "id": "openings_along",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "count": {
+            "description": "Openings per wall, evenly spread",
+            "maximum": 50,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "height": {
+            "description": "Metres; door 2.1, window 1.4",
+            "type": "number"
+          },
+          "kind": {
+            "enum": [
+              "door",
+              "window"
+            ],
+            "type": "string"
+          },
+          "margin": {
+            "description": "Metres kept free at each wall end (default 0.6)",
+            "type": "number"
+          },
+          "sill": {
+            "description": "Metres; door 0, window 0.9",
+            "type": "number"
+          },
+          "spacing": {
+            "description": "Instead of count: metres between centres, centred on each wall",
+            "type": "number"
+          },
+          "title": {
+            "description": "Short plan item title, shown to the person",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "walls": {
+            "description": "Wall refs (wall:12, wall:n3); each gets its own openings",
+            "items": {
+              "maxLength": 40,
+              "type": "string"
+            },
+            "maxItems": 100,
+            "type": "array"
+          },
+          "why": {
+            "description": "Optional one-sentence reason for this change, shown in the history",
+            "maxLength": 300,
+            "type": "string"
+          },
+          "width": {
+            "description": "Metres; door 0.9, window 1.2",
+            "type": "number"
+          }
+        },
+        "required": [
+          "title",
+          "walls",
+          "kind"
+        ],
+        "type": "object"
+      },
+      "kind": "edit",
+      "read_only": false,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "changes": {
+                "properties": {
+                  "changed": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "created": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "deleted": {
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "created",
+                  "changed",
+                  "deleted"
+                ],
+                "type": "object"
+              },
+              "created": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "item": {
+                "minimum": 1,
+                "type": "integer"
+              },
+              "skipped": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "item",
+              "changes"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Plan: doors or windows on several walls, a count per wall or a spacing, skipping places that clash. `created` lists them, `skipped` what did not fit.",
+      "surface": "all",
+      "text": "api.cmd.openings_along",
+      "version": 1
+    },
+    {
+      "destructive": false,
+      "id": "copy_storey",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "count": {
+            "description": "Instead of to_levels: storeys above, new levels made where none stands",
+            "maximum": 50,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "elevation_step": {
+            "description": "Metres between the storeys; default the storey height",
+            "type": "number"
+          },
+          "from_level": {
+            "description": "level:ID or the exact level name",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "include": {
+            "description": "Categories to copy: wall, floor, column, beam, room, ceiling, stair, railing, comp, curtain, roof; default all but roof. Doors and windows come with their walls",
+            "items": {
+              "maxLength": 20,
+              "type": "string"
+            },
+            "maxItems": 11,
+            "type": "array"
+          },
+          "name_prefix": {
+            "description": "Names of new levels: prefix and a number (default Level)",
+            "maxLength": 60,
+            "type": "string"
+          },
+          "title": {
+            "description": "Short plan item title, shown to the person",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "to_levels": {
+            "description": "Existing levels (level:ID or names) that take the copy",
+            "items": {
+              "maxLength": 80,
+              "type": "string"
+            },
+            "maxItems": 50,
+            "type": "array"
+          },
+          "why": {
+            "description": "Optional one-sentence reason for this change, shown in the history",
+            "maxLength": 300,
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "from_level"
+        ],
+        "type": "object"
+      },
+      "kind": "edit",
+      "read_only": false,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "changes": {
+                "properties": {
+                  "changed": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "created": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "deleted": {
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "created",
+                  "changed",
+                  "deleted"
+                ],
+                "type": "object"
+              },
+              "created": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "item": {
+                "minimum": 1,
+                "type": "integer"
+              },
+              "skipped": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "item",
+              "changes"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Plan: copy a storey's elements onto other levels, or onto count new storeys above; levels are made where missing. `created` lists levels and copies.",
+      "surface": "all",
+      "text": "api.cmd.copy_storey",
+      "version": 1
+    },
+    {
+      "destructive": false,
       "id": "place_footings",
       "input": {
         "additionalProperties": false,

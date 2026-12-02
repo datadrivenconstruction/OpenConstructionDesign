@@ -978,6 +978,87 @@
   "writes": true
  },
  {
+  "id": "walls_along_outline",
+  "base": "walls",
+  "calls": [
+   {
+    "tool": "walls_along_outline",
+    "args": {
+     "title": "walls_along_outline",
+     "level": "level:{ground}",
+     "points": [
+      [
+       20.0,
+       0.0
+      ],
+      [
+       26.0,
+       0.0
+      ],
+      [
+       26.0,
+       4.0
+      ],
+      [
+       20.0,
+       4.0
+      ]
+     ]
+    }
+   }
+  ],
+  "writes": true
+ },
+ {
+  "id": "slab_from_walls",
+  "base": "house",
+  "calls": [
+   {
+    "tool": "slab_from_walls",
+    "args": {
+     "title": "slab_from_walls",
+     "level": "level:{ground}"
+    }
+   }
+  ],
+  "writes": true
+ },
+ {
+  "id": "openings_along",
+  "base": "house",
+  "calls": [
+   {
+    "tool": "openings_along",
+    "args": {
+     "title": "openings_along",
+     "walls": [
+      "wall:{wall2}"
+     ],
+     "kind": "window",
+     "count": 2
+    }
+   }
+  ],
+  "writes": true
+ },
+ {
+  "id": "copy_storey",
+  "base": "house",
+  "calls": [
+   {
+    "tool": "copy_storey",
+    "args": {
+     "title": "copy_storey",
+     "from_level": "level:{ground}",
+     "to_levels": [
+      "level:{upper}"
+     ]
+    }
+   }
+  ],
+  "writes": true
+ },
+ {
   "id": "place_footings",
   "base": "house",
   "calls": [

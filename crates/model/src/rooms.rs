@@ -923,6 +923,13 @@ impl Model {
         self.add_slabs(&specs)
     }
 
+    /// The outer outline of each wall group of a level (outer faces), as `slabs_from_outline`
+    /// lays its slabs.
+    pub fn wall_outlines(&self, level: i64) -> Result<Vec<Vec<(f64, f64)>>, Error> {
+        let a = arrangement(&self.db, level)?;
+        Ok(a.outlines.iter().map(|o| o.iter().map(|p| (p.x, p.y)).collect()).collect())
+    }
+
     /// A slab on the outer outline of each wall group of a level (outer faces).
     pub fn slabs_from_outline(
         &mut self,

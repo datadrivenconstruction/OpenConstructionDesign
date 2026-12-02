@@ -22,7 +22,11 @@ const LENGTH_FIELDS: [&str; 6] = ["width", "height", "sill", "length", "thicknes
 const DEFAULT_VARIANTS: u64 = 3;
 const STOREY: f64 = 3.0;
 
-pub const HANDLERS: [(&str, Handler); 50] = [
+pub const HANDLERS: [(&str, Handler); 54] = [
+    ("walls_along_outline", super::batch_cmds::walls_along_outline),
+    ("slab_from_walls", super::batch_cmds::slab_from_walls),
+    ("openings_along", super::batch_cmds::openings_along),
+    ("copy_storey", super::batch_cmds::copy_storey),
     ("define_family", define_family),
     ("create_geometry", create_geometry),
     ("run_script", super::script_tools::run_script),
@@ -180,7 +184,7 @@ pub(super) struct Added {
     pub(super) created: Vec<String>,
     pub(super) counts: (usize, usize, usize),
     /// Elements the item left out, "door:7: reason".
-    skipped: Vec<String>,
+    pub(super) skipped: Vec<String>,
 }
 
 /// `cat:n1`, `cat:n2`, `cat:n3` become `cat:n1..n3`: three or more neighbours of one

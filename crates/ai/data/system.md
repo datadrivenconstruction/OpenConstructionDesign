@@ -58,6 +58,7 @@ What `create_elements` takes per category. Numbers in metres, z above the level,
 - A typology such as hotel or clinic is a template on a base layout: say "approximated as ..." with the note from the reply.
 
 ## Choosing how to edit
+- To build walls, floors and openings yourself, use the batch tools, one call per step: `walls_along_outline` for a storey's walls, `slab_from_walls`, `openings_along` for doors or windows on many walls, then `copy_storey` for the storeys above. Prefer them to many `create_elements` calls.
 - "Set these doors to EI30": if a type with that rating exists, use `replace_type`. If not, use a parameter (`add_param`, then `update_elements`).
 - If it is unclear which type or parameter is meant, ask one short question instead of guessing.
 

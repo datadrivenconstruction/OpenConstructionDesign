@@ -105,6 +105,9 @@ pub enum ToolAct {
     MassEdit { mass: i64, args: MassEditArgs },
     /// A component family from the mass's feature timeline.
     TimelineFamily { mass: i64, name: Option<String> },
+    /// Every element of the kinds' tables on `from` copied onto each target level, new levels
+    /// made first: one plan item.
+    CopyStorey { from: i64, to: Vec<StoreyTo>, tables: Vec<&'static str> },
     /// A material's look: library class (`material_look::LOOKS` key), colour 0xRRGGBB, built-in
     /// texture with tile size in metres. `None` keeps what the material has.
     SetMaterial {
@@ -115,6 +118,34 @@ pub enum ToolAct {
         surface: ddc_model::MaterialSurface,
     },
 }
+
+/// A target level of `CopyStorey`.
+#[derive(Clone, Debug, PartialEq)]
+pub enum StoreyTo {
+    Level(i64),
+    New { name: String, elevation: f64 },
+}
+
+/// Tables a storey copy may take, by category word; openings ride along with their walls.
+pub const STOREY_TABLES: [(&str, &str); 11] = [
+    ("wall", "wall"),
+    ("floor", "slab"),
+    ("column", "col"),
+    ("beam", "beam"),
+    ("room", "room"),
+    ("ceiling", "ceiling"),
+    ("stair", "stair"),
+    ("railing", "railing"),
+    ("comp", "comp"),
+    ("curtain", "curtain_wall"),
+    ("roof", "roof"),
+];
+
+/// Tables a paste may report, so a step's rows keep static names.
+const PASTED: [&str; 14] = [
+    "wall", "slab", "col", "beam", "room", "ceiling", "stair", "railing", "comp", "curtain_wall",
+    "roof", "opening", "host_opening", "iso_footing",
+];
 
 /// A resolved step: every value fixed on the copy, so Apply replays exactly the preview.
 #[derive(Clone, Debug)]
@@ -130,6 +161,8 @@ pub enum ToolStep {
     AddMeasure(MeasureSpec),
     MassForm { mass: i64, edit: FormEdit },
     TimelineFamily { mass: i64, name: String },
+    /// A snapshot of `items` pasted onto every level of `levels`, as the paste-to-levels tool.
+    PasteLevels { items: Vec<(&'static str, i64)>, levels: Vec<i64> },
     /// The material row as it will be written, and its texture slot when one is set.
     SetMaterial {
         spec: ddc_model::MaterialSpec,
@@ -305,6 +338,14 @@ pub fn run(m: &mut Model, s: &ToolStep) -> Result<Made, Error> {
         ToolStep::TimelineFamily { mass, name } => {
             Ok(vec![("comp_family", crate::elem::history::to_family(m, *mass, name)?.0)])
         }
+        ToolStep::PasteLevels { items, levels } => {
+            let clip = m.clip_copy(items)?;
+            let r = m.clip_paste_levels(&clip, levels)?;
+            Ok(r.created
+                .iter()
+                .map(|(t, id)| (PASTED.iter().find(|p| **p == t.as_str()).copied().unwrap_or("row"), *id))
+                .collect())
+        }
         ToolStep::SetMaterial { spec, texture, surface } => {
             m.set_material(&spec.name, spec)?;
             if !surface.is_default() {
@@ -475,6 +516,28 @@ fn walls_per_level(m: &Model) -> Result<Vec<(i64, String, usize)>, Error> {
     Ok(rows.collect::<Result<_, _>>()?)
 }
 
+/// Rows of `tables` standing on `level`, in table then id order; tables with no level column
+/// are left out.
+fn storey_items(m: &Model, level: i64, tables: &[&'static str]) -> Result<Vec<(&'static str, i64)>, Error> {
+    let mut out = vec![];
+    for t in tables {
+        let has_level: i64 = m.sql().query_row(
+            &format!("SELECT count(*) FROM pragma_table_info('{t}') WHERE name='level'"),
+            [],
+            |r| r.get(0),
+        )?;
+        if has_level == 0 {
+            continue;
+        }
+        let mut st = m.sql().prepare(&format!("SELECT id FROM {t} WHERE level=?1 ORDER BY id"))?;
+        let ids = st.query_map([level], |r| r.get::<_, i64>(0))?;
+        for id in ids {
+            out.push((*t, id?));
+        }
+    }
+    Ok(out)
+}
+
 /// (id, name, elevation) of every level, lowest first.
 pub fn levels(m: &Model) -> Result<Vec<(i64, String, f64)>, Error> {
     let mut st = m.sql().prepare("SELECT id, name, elevation FROM level ORDER BY elevation, id")?;
@@ -575,6 +638,34 @@ pub fn compile_tool(
             };
             let name = crate::elem::history::family_name(m, &base)?;
             ToolStep::TimelineFamily { mass: *mass, name }
+        }
+        ToolAct::CopyStorey { from, to, tables } => {
+            let (_, from_name, _) = level(*from)?;
+            let items = storey_items(&cx.ed.model, *from, tables)?;
+            if items.is_empty() {
+                let why = format!("nothing to copy: level {from_name} holds none of the kinds asked");
+                return Err(PlanError(CmdError::wire(ErrorCode::NoEffect, why)));
+            }
+            let mut ids = vec![];
+            for t in to {
+                match t {
+                    StoreyTo::Level(id) => {
+                        level(*id)?;
+                        ids.push(*id);
+                    }
+                    StoreyTo::New { name, elevation } => {
+                        let s = ToolStep::AddLevel { name: name.clone(), elevation: *elevation };
+                        step(cx, s, out)?;
+                        let made = out.last().map(super::exec::created_keys).unwrap_or_default();
+                        let id = made.iter().find(|k| k.0 == "level").map(|k| k.1);
+                        ids.push(id.ok_or_else(|| PlanError(format!("level {name} was not made")))?);
+                    }
+                }
+            }
+            for (t, id) in &items {
+                cx.declared.insert((t.to_string(), *id));
+            }
+            ToolStep::PasteLevels { items, levels: ids }
         }
         ToolAct::SetMaterial { name, look, color, texture, surface } => {
             material_step(&cx.ed.model, name, look.as_deref(), *color, texture.as_ref(), surface)?
