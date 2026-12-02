@@ -6657,7 +6657,6 @@ en_ru!(explain_win, explain_win_en, explain_win_ru);
 /// Generation rules on a two-storey office: every tab on the three desktop screens, and the
 /// note a model without a generated project gets.
 fn gen_rules_win(lang: Lang) {
-    ddc_ai::toolset::set_generator_tools(true);
     let office = serde_json::json!({"typology": "office", "floors": 2});
     for screen in DESK_SCREENS {
         for tab in 0..4 {

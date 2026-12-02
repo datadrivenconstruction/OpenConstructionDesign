@@ -247,6 +247,15 @@ fn every_ai_tab_has_its_own_icon_from_the_set() {
 }
 
 #[test]
+fn the_build_entry_stays_in_the_menus_whatever_the_ai_setting() {
+    let reg = ddc_ui::Registry::builtin();
+    for id in ["ai.mode_build", "gen.rules"] {
+        assert!(reg.get(id).is_some(), "{id}");
+    }
+    assert!(AiMode::ALL.contains(&AiMode::Build));
+}
+
+#[test]
 fn tabs_open_from_the_bar_commands_and_leave_for_a_view() {
     ddc_ai::toolset::set_generator_tools(true); // this scenario drives the generator
     let mut sh = Shell::new(Lang::En, SIZES[1]);

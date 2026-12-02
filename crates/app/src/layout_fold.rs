@@ -480,7 +480,6 @@ fn folds_survive_a_restart() {
 
 /// On an AI tab both folds work, and with both sides open the preview keeps at least 560 px.
 fn ai_tab_folds(lang: Lang) {
-    ddc_ai::toolset::set_generator_tools(true); // the Build tab is on offer
     use crate::ai::ui::modes::{self, AiMode};
     for screen in SCREENS {
         for f in [AiFold::Open, AiFold::Work, AiFold::Preview] {
@@ -565,7 +564,6 @@ fn covering(ctx: &egui::Context, l: LayerId, r: egui::Rect) -> Vec<String> {
 /// tab and its preview shown. The dialog closes the band, nothing covers it, it is all inside
 /// the window.
 fn dialogs_on_top(lang: Lang) {
-    ddc_ai::toolset::set_generator_tools(true); // the Build tab is on offer
     use crate::ai::ui::modes::{self, AiMode};
     for screen in SCREENS {
         for cmd in ["ai.settings", "ai.what_sent", "ai.audit", "ai.mcp_settings", "settings"] {

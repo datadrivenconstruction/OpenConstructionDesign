@@ -26,11 +26,6 @@ pub enum AiMode {
 impl AiMode {
     pub const ALL: [AiMode; 3] = [AiMode::Chat, AiMode::Build, AiMode::Review];
 
-    /// The tabs on offer: Build runs the project generator, so it needs `ai.generator_tools`.
-    pub fn shown() -> Vec<AiMode> {
-        Self::ALL.into_iter().filter(|m| *m != AiMode::Build || ddc_ai::toolset::generator_tools()).collect()
-    }
-
     pub fn label_key(self) -> &'static str {
         match self {
             AiMode::Chat => "ai_modes.tab.chat",
@@ -349,9 +344,6 @@ pub fn current() -> Option<AiMode> {
 
 /// Opens tab `m`: the chat takes the keyboard at once, the build tab its brief.
 pub fn enter(app: &mut EditorApp, m: AiMode) {
-    if m == AiMode::Build && !ddc_ai::toolset::generator_tools() {
-        return;
-    }
     let base = base_of(app);
     super::with(|st| {
         st.init(app);
@@ -373,8 +365,9 @@ pub fn tabs_width(ui: &Ui, cat: &Catalog) -> f32 {
     let font = ddc_ui::typo::font(Role::Tab);
     let mark = ddc_ui::sem::icon_size::SM + space::XS;
     let gap = space::XXS;
-    let sum: f32 = AiMode::shown()
-        .iter()        .map(|m| {
+    let sum: f32 = AiMode::ALL
+        .iter()
+        .map(|m| {
             let g = ui
                 .painter()
                 .layout_no_wrap(cat.t(m.label_key()), font.clone(), egui::Color32::PLACEHOLDER);
@@ -408,8 +401,9 @@ pub fn paint_tabs(
         egui::Stroke::new(stroke::HAIRLINE, th.c("border.subtle")),
     );
     // The modes are one segmented switch, not more document tabs beside the views
-    let widths: Vec<f32> = AiMode::shown()
-        .iter()        .map(|m| {
+    let widths: Vec<f32> = AiMode::ALL
+        .iter()
+        .map(|m| {
             let g = p.layout_no_wrap(cat.t(m.label_key()), font.clone(), egui::Color32::PLACEHOLDER);
             g.size().x + mark + space::XS + 2.0 * space::MD
         })
@@ -427,7 +421,7 @@ pub fn paint_tabs(
     );
     let mut x = left;
     let mut out = None;
-    for (m, w) in AiMode::shown().into_iter().zip(widths) {
+    for (m, w) in AiMode::ALL.into_iter().zip(widths) {
         let name = cat.t(m.label_key());
         let r = egui::Rect::from_min_size(egui::pos2(x, strip.top()), egui::vec2(w, h));
         x += w + gap;

@@ -729,27 +729,8 @@ pub fn open_for_layout(brief: Option<J>, tab: usize) {
     });
 }
 
-/// Commands that run the project generator: gone from the menus while `ai.generator_tools` is off.
-pub const GENERATOR_COMMANDS: [&str; 2] = ["gen.rules", "ai.mode_build"];
-
-/// Keeps the command registry in step with the setting.
-fn sync_commands(a: &mut EditorApp) {
-    thread_local!(static SEEN: std::cell::Cell<Option<bool>> = const { std::cell::Cell::new(None) });
-    let on = ddc_ai::toolset::generator_tools();
-    if SEEN.with(|s| s.replace(Some(on))) == Some(on) {
-        return;
-    }
-    let reg = ddc_ui::Registry::builtin();
-    a.sh.reg = if on { reg } else { reg.without(&GENERATOR_COMMANDS) };
-}
-
 /// Called every frame.
 pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
-    sync_commands(a);
-    if !ddc_ai::toolset::generator_tools() {
-        WIN.with(|w| w.borrow_mut().open = false);
-        return;
-    }
     let mut w = WIN.with(|w| std::mem::take(&mut *w.borrow_mut()));
     if !w.open {
         return;
