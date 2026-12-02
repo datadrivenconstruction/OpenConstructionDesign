@@ -239,6 +239,15 @@ pub enum TurnEnd {
     Cancelled,
 }
 
+/// Why `ask_aside` brought no answer.
+#[derive(Clone, Debug, PartialEq)]
+pub enum AsideEnd {
+    Cancelled,
+    /// Cut off by the output limit or another limit of the turn.
+    Cut,
+    NoAnswer(String),
+}
+
 /// `cost` covers the session and is None without prices in the profile.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct UsageTotals {
@@ -816,6 +825,69 @@ impl Conversation {
             Ok(TurnEnd::Cancelled) => "cancelled".to_string(),
             Err(_) => "failed".to_string(),
         });
+    }
+
+    /// A turn of exactly one model request with its own messages and no tools, at the chat's
+    /// prices and limits. The chat's own messages are not sent; `end_aside` closes the turn.
+    pub fn ask_aside(
+        &mut self,
+        user: &str,
+        messages: Vec<Message>,
+        ev: &mut dyn FnMut(ConvoEvent),
+    ) -> Result<String, AsideEnd> {
+        REQUEST.with(|r| *r.borrow_mut() = user.to_string());
+        self.journal = TaskJournal::new(user);
+        self.open = None;
+        self.turn_delta = 0.0;
+        let deadline = Instant::now() + Duration::from_secs(u64::from(self.limits.max_wall_s));
+        let mut turn = Usage::default();
+        match self.budget_end(0, turn, deadline) {
+            Some(TurnEnd::Cancelled) => return Err(AsideEnd::Cancelled),
+            Some(_) => return Err(AsideEnd::Cut),
+            None => {}
+        }
+        self.role = StepRole::Executor;
+        self.step_started = Some(Instant::now());
+        let own = std::mem::replace(&mut self.messages, messages);
+        // the answer is data for the program: only progress is shown
+        let mut quiet = |e: ConvoEvent| {
+            if !matches!(e, ConvoEvent::Text(_)) {
+                ev(e);
+            }
+        };
+        let res = self.stream_with_retries(&[], deadline, &mut quiet);
+        if let Ok(acc) = &res {
+            if acc.stop.is_none() || acc.any || acc.sent {
+                self.account(acc, &mut turn, &mut quiet);
+            }
+        }
+        self.messages = own;
+        let acc = match res {
+            Ok(acc) => acc,
+            Err(ProviderError::Cancelled) => return Err(AsideEnd::Cancelled),
+            Err(e) => return Err(AsideEnd::NoAnswer(e.to_string())),
+        };
+        match acc.stop {
+            Some(Stop::Cancelled) => Err(AsideEnd::Cancelled),
+            Some(_) => Err(AsideEnd::Cut),
+            None if matches!(acc.finish, Some(FinishReason::Length)) => Err(AsideEnd::Cut),
+            None if acc.text.trim().is_empty() => Err(AsideEnd::NoAnswer("empty reply".into())),
+            None => Ok(acc.text),
+        }
+    }
+
+    /// Closes a turn answered beside the chat: the chat keeps the request and the reply.
+    pub fn end_aside(&mut self, user: String, reply: &str, ev: &mut dyn FnMut(ConvoEvent)) -> TurnEnd {
+        self.messages.push(Message::text(Role::User, user));
+        self.messages.push(Message::text(Role::Assistant, reply));
+        ev(ConvoEvent::Text(reply.to_string()));
+        self.end_journal(&Ok(TurnEnd::Answered));
+        TurnEnd::Answered
+    }
+
+    /// The token the person's Stop sets.
+    pub fn cancel_token(&self) -> CancelToken {
+        self.cancel.clone()
     }
 
     fn turn_steps(

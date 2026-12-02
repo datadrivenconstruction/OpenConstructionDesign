@@ -226,7 +226,7 @@ pub fn preview(ctx: &egui::Context, st: &mut PanelUi, cx: &Cx<'_>, host: &str, a
             for n in &a.ex.notes {
                 kit::caption(ui, th, n);
             }
-            ui.horizontal(|ui| {
+            ui.horizontal_wrapped(|ui| {
                 let share = if a.shared { "ai.att.keep_local" } else { "ai.att.share" };
                 if Button::secondary(&cat.t(share)).small().show(ui, th).clicked() {
                     acts.push(Action::AttachShare(id));
@@ -239,6 +239,16 @@ pub fn preview(ctx: &egui::Context, st: &mut PanelUi, cx: &Cx<'_>, host: &str, a
                         .clicked()
                 {
                     acts.push(Action::AttachUnderlay(id));
+                }
+                if a.shared
+                    && a.bytes.is_some()
+                    && Button::quiet(&cat.t("ai.att.plan"))
+                        .small()
+                        .tooltip(&cat.t("ai.att.plan_tip"), "")
+                        .show(ui, th)
+                        .clicked()
+                {
+                    acts.push(Action::AttachReadPlan(id));
                 }
             });
             ui.separator();

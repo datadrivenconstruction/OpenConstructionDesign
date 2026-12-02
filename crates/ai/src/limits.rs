@@ -349,6 +349,8 @@ limits! {
         tools: ["view_snapshot"], doc: "highlight at most {n}", src: ["app/src/ai/pose.rs::MAX_HIGHLIGHT"];
     LABELS = "labels", 100, Count, G, "labels stay readable in one picture",
         tools: ["view_snapshot"], doc: "label at most {n}", src: ["app/src/ai/pose.rs::MAX_LABELS"];
+    PLAN_EXTENT = "plan_extent", 1000, Metres, G, "a plan reading further out is not in metres",
+        tools: [], doc: "", src: ["app/src/ai/plan_fix.rs::MAX_EXTENT"];
     POSE_GAP = "pose_gap", 50, Metres, G, "the camera stays near the model",
         tools: [], doc: "", src: ["app/src/ai/pose.rs::MAX_GAP"];
     HATCH_FRAME = "hatch_frame", 20_000, Count, G, "hatch strokes drawn per preview frame",

@@ -4633,7 +4633,7 @@
             "type": "number"
           },
           "id": {
-            "description": "Attachment id of a png, jpg or pdf",
+            "description": "Attachment id of a png, jpg, pdf, dxf or dwg",
             "type": "integer"
           },
           "length_m": {
@@ -4661,6 +4661,102 @@
             "maximum": 100000,
             "minimum": 1,
             "type": "integer"
+          },
+          "plan": {
+            "additionalProperties": false,
+            "description": "Your reading, in metres: origin at the axis of the lower-left outer corner, x right, y up",
+            "properties": {
+              "dims": {
+                "additionalProperties": false,
+                "description": "Printed dimension chains between wall axes that start at the origin, each a list of mm",
+                "properties": {
+                  "x": {
+                    "items": {
+                      "items": {
+                        "type": "number"
+                      },
+                      "maxItems": 100,
+                      "type": "array"
+                    },
+                    "maxItems": 8,
+                    "type": "array"
+                  },
+                  "y": {
+                    "items": {
+                      "items": {
+                        "type": "number"
+                      },
+                      "maxItems": 100,
+                      "type": "array"
+                    },
+                    "maxItems": 8,
+                    "type": "array"
+                  }
+                },
+                "required": [],
+                "type": "object"
+              },
+              "doors": {
+                "description": "[x, y, width]: centre on the wall axis",
+                "items": {
+                  "items": {
+                    "type": "number"
+                  },
+                  "maxItems": 3,
+                  "type": "array"
+                },
+                "maxItems": 400,
+                "type": "array"
+              },
+              "rooms": {
+                "description": "[name, x, y]",
+                "items": {
+                  "items": {
+                    "oneOf": [
+                      {
+                        "maxLength": 100,
+                        "type": "string"
+                      },
+                      {
+                        "type": "number"
+                      }
+                    ]
+                  },
+                  "maxItems": 3,
+                  "type": "array"
+                },
+                "maxItems": 400,
+                "type": "array"
+              },
+              "walls": {
+                "description": "[x0, y0, x1, y1, thickness] along wall axes; a wall runs on through its openings",
+                "items": {
+                  "items": {
+                    "type": "number"
+                  },
+                  "maxItems": 5,
+                  "type": "array"
+                },
+                "maxItems": 400,
+                "type": "array"
+              },
+              "windows": {
+                "description": "[x, y, width]: centre on the wall axis",
+                "items": {
+                  "items": {
+                    "type": "number"
+                  },
+                  "maxItems": 3,
+                  "type": "array"
+                },
+                "maxItems": 400,
+                "type": "array"
+              }
+            },
+            "required": [
+              "walls"
+            ],
+            "type": "object"
           },
           "px_per_m": {
             "description": "Picture pixels per metre of the building",
@@ -4817,10 +4913,10 @@
           }
         ]
       },
-      "summary": "Plan: read an attached floor plan picture (png, jpg) or PDF page into walls with thickness, doors, windows and room labels, drafted on a level. The geometry comes from a deterministic read of the drawing (lines, wall pairs, gaps, door swings), never from guessing: do not invent walls it did not find. A picture needs its scale one way: px_per_m, dpi with scale (N of 1:N), calibrate [x1, y1, x2, y2] in pixels with length_m (a dimension you can read), or width_m / height_m of the drawn plan. A PDF uses the sheet scale found or `scale`. You may add room labels you read on the picture as rooms [{name, number, at: [x, y] in pixels, or sheet mm for a PDF}]. Reads below min_confidence come back as `check`, to show the person. Draft only: nothing reaches the model before Apply.",
+      "summary": "Plan: read an attached floor plan picture (png, jpg), dxf, dwg or PDF page into walls with thickness, doors, windows and room labels, drafted on a level. The geometry comes from a deterministic read of the drawing (lines, wall pairs, gaps, door swings), never from guessing: do not invent walls it did not find. When the plan prints its dimensions and you see the picture, pass your own reading as plan instead and no scale: it is repaired locally (walls snap to the printed dimensions, corners close, openings go onto their wall) and what does not fit comes back as check. A picture needs its scale one way: px_per_m, dpi with scale (N of 1:N), calibrate [x1, y1, x2, y2] in pixels with length_m (a dimension you can read), or width_m / height_m of the drawn plan. A PDF uses the sheet scale found or `scale`. You may add room labels you read on the picture as rooms [{name, number, at: [x, y] in pixels, or sheet mm for a PDF}]. Reads below min_confidence come back as `check`, to show the person. Draft only: nothing reaches the model before Apply.",
       "surface": "all",
       "text": "api.cmd.plan_from_image",
-      "version": 1
+      "version": 2
     },
     {
       "destructive": true,

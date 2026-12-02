@@ -161,6 +161,8 @@ pub enum ToWorker {
     SetPoint(Option<String>),
     /// The cheaper connection of the quick family, and whether the next turn starts with one.
     SetQuick(Option<ddc_ai::family_quick::Link>, bool),
+    /// The next turn reads this attached file as a floor plan.
+    SetPlanFile(Option<u32>),
     /// Attached files and the requirements the person confirmed; replaces the last ones.
     SetAttachments(Vec<Arc<super::attach::AttachData>>, Vec<ddc_io::attach::facts::Fact>),
     /// The person corrected one drafted value on the card; only the draft changes.
@@ -520,7 +522,7 @@ pub struct Core {
     pub(crate) diff_page: usize,
     pub max_chars: usize,
     pub allow_snapshots: Arc<AtomicBool>,
-    images: bool,
+    pub(crate) images: bool,
     session: String,
     endpoint: String,
     model_name: String,
@@ -579,6 +581,8 @@ pub struct Core {
     pub reference: Vec<ddc_ai::ImageData>,
     /// The pointed-at context that goes before the text of the next turn only.
     point: Option<String>,
+    /// The attached file the next turn reads as a floor plan.
+    plan_file: Option<u32>,
     /// Files attached to the chat; tools read only the shared ones.
     pub attachments: Vec<Arc<super::attach::AttachData>>,
     /// Requirements the person confirmed on the card.
@@ -1589,10 +1593,11 @@ impl Core {
             Some(b) => format!("{b}{text}"),
             None => text,
         };
+        let plan_file = self.plan_file.take().filter(|_| mode == Mode::Propose);
         self.turn_t0 = Some(Instant::now());
         self.partial_begin();
         let quick = std::mem::take(&mut self.quick_next) && mode == Mode::Propose;
-        if self.exact_family(&asked, mode) {
+        if plan_file.is_none() && self.exact_family(&asked, mode) {
             self.after_turn(Ok(TurnEnd::Answered), kept, None);
             return;
         }
@@ -1603,9 +1608,12 @@ impl Core {
                 self.step_link.clone(),
                 &mut last,
             );
-            match quick.then(|| super::quick_family::turn(self, conv, &text, &mut on_event)).flatten() {
-                Some(end) => Ok(end),
-                None => conv.run_turn(text, note, mode, &mut *self, &mut on_event),
+            match plan_file {
+                Some(id) => Ok(super::plan_read::turn(self, conv, id, text, &mut on_event)),
+                None => match quick.then(|| super::quick_family::turn(self, conv, &text, &mut on_event)).flatten() {
+                    Some(end) => Ok(end),
+                    None => conv.run_turn(text, note, mode, &mut *self, &mut on_event),
+                },
             }
         };
         self.after_turn(res, kept, last);
@@ -1856,6 +1864,9 @@ impl Core {
                 self.quick.cheap = link;
                 self.quick_next = next;
             }
+            ToWorker::SetPlanFile(id) => {
+                self.plan_file = id;
+            }
             ToWorker::SetAttachments(files, facts) => {
                 self.attachments = files;
                 self.requirements = facts;
@@ -2083,6 +2094,7 @@ fn open_core(init: WorkerInit) -> Result<(Core, Conversation), AiError> {
         rebase: None,
         reference: Vec::new(),
         point: None,
+        plan_file: None,
         attachments: Vec::new(),
         requirements: Vec::new(),
         checkpoints: Default::default(),
@@ -2618,6 +2630,11 @@ impl UiSession {
     /// Goes before the turn on the same channel; the block is used by that turn only.
     pub fn set_point(&mut self, block: Option<String>) {
         self.send(ToWorker::SetPoint(block));
+    }
+
+    /// Goes before the turn on the same channel: that turn reads the file as a floor plan.
+    pub fn set_plan_file(&mut self, id: Option<u32>) {
+        self.send(ToWorker::SetPlanFile(id));
     }
 
     /// Goes before the turn on the same channel, so the turn's tools see these files.

@@ -60,6 +60,7 @@ pub mod option_freeze;
 pub mod options_gen;
 pub mod options_keep;
 pub mod plan;
+pub mod plan_fix;
 pub mod plan_read;
 pub mod point;
 pub mod pose;
