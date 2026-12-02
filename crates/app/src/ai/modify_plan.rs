@@ -106,6 +106,8 @@ pub enum ToolAct {
     Terrain(TopoSpec),
     /// A saved measurement; the pins resolve on the copy.
     Measure { kind: MeasureKind, view: ViewKey, anchors: Vec<MeasureAnchor>, label: String },
+    /// The work wanted or a fact it needs (`scope_tools`).
+    Scope(super::scope_tools::ScopeEdit),
     /// One history step on a mass; the faces resolve on the copy.
     MassEdit { mass: i64, args: MassEditArgs },
     /// A component family from the mass's feature timeline.
@@ -141,6 +143,7 @@ pub enum ToolStep {
     Footings { columns: Vec<i64>, spec: FootingSpec },
     AddTerrain(TopoSpec),
     AddMeasure(MeasureSpec),
+    Scope(super::scope_tools::ScopeEdit),
     MassForm { mass: i64, edit: FormEdit },
     TimelineFamily { mass: i64, name: String },
     /// The material row as it will be written, and its texture slot when one is set.
@@ -370,6 +373,10 @@ pub fn run(m: &mut Model, s: &ToolStep) -> Result<Made, Error> {
         ToolStep::AddTerrain(spec) => Ok(vec![("toposolid", m.add_toposolid(spec)?)]),
         ToolStep::AddMeasure(spec) => {
             Ok(m.add_measures(std::slice::from_ref(spec))?.into_iter().map(|id| ("measure", id)).collect())
+        }
+        ToolStep::Scope(edit) => {
+            edit.run(m)?;
+            Ok(vec![])
         }
         ToolStep::MassForm { mass, edit } => {
             m.edit_mass_form(*mass, |b| edit.form(b))?;
@@ -675,6 +682,7 @@ pub fn compile_tool(
             let pins = cx.ed.model.measure_pins(anchors)?;
             ToolStep::AddMeasure(MeasureSpec { kind: *kind, view: *view, pins, label: label.clone() })
         }
+        ToolAct::Scope(edit) => ToolStep::Scope(edit.clone()),
         ToolAct::MassEdit { mass, args } => {
             let edit = args.resolve(&cx.ed.model, *mass).map_err(PlanError)?;
             cx.declared.insert(("mass".to_string(), *mass));
