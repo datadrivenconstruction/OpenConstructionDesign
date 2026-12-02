@@ -141,7 +141,7 @@ pub fn repair(schema: &Schema, args: &J, err: &str) -> Option<Repair> {
     if what == "expected number" {
         let n = value_at(args, &segs)
             .and_then(J::as_str)
-            .and_then(|s| s.trim().parse::<f64>().ok())
+            .and_then(|s| s.trim().parse::<f64>().ok()) // num-lint: JSON number text from the model, invariant dot form
             .and_then(serde_json::Number::from_f64);
         return Some(Repair {
             hint: format!("give {field} as a JSON number"),
