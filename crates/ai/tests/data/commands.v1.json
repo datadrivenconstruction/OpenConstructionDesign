@@ -13029,6 +13029,169 @@
       "version": 1
     },
     {
+      "destructive": true,
+      "id": "set_value_source",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "attachment": {
+            "description": "Id of a document attached to the project",
+            "type": "integer"
+          },
+          "clear": {
+            "description": "true removes the source",
+            "type": "boolean"
+          },
+          "confidence": {
+            "description": "How sure the value is, 0..1",
+            "type": "number"
+          },
+          "name": {
+            "description": "The value: a parameter or property name",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "page": {
+            "description": "Page in the source",
+            "maximum": 100000,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "quote": {
+            "description": "The words of the source that give the value, at most 300 characters",
+            "maxLength": 300,
+            "type": "string"
+          },
+          "ref": {
+            "description": "The row that holds the value: wall:5, level:2, a type row",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "title": {
+            "description": "Short plan item title, shown to the person",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "url": {
+            "description": "Link to the source document",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "why": {
+            "description": "Optional one-sentence reason for this change, shown in the history",
+            "maxLength": 300,
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "ref",
+          "name"
+        ],
+        "type": "object"
+      },
+      "kind": "edit",
+      "read_only": false,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "changes": {
+                "properties": {
+                  "changed": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "created": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "deleted": {
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "created",
+                  "changed",
+                  "deleted"
+                ],
+                "type": "object"
+              },
+              "created": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "item": {
+                "minimum": 1,
+                "type": "integer"
+              },
+              "skipped": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "item",
+              "changes"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Plan: record where a value comes from: link, page, quote, confidence 0..1, attached document; clear removes it. Needs url, quote or attachment. In a family text use the source statement instead.",
+      "surface": "all",
+      "text": "api.cmd.set_value_source",
+      "version": 1
+    },
+    {
       "destructive": false,
       "id": "author_scene",
       "input": {
