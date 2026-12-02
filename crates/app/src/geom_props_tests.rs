@@ -495,8 +495,15 @@ pub(crate) fn plan_sig(ed: &Editor) -> String {
         .into_iter()
         .map(|a| (a.id, a.shape))
         .collect();
+    // network runs and components are drawn from their plan outlines
+    let big: Vec<_> = ed
+        .big
+        .plan_sels(ed.level)
+        .into_iter()
+        .map(|s| (s, ed.big.outlines(s)))
+        .collect();
     format!(
-        "{:?}|{:?}|{slabs:?}|{bodies:?}|{:?}|{:?}|{:?}|{:?}|{:?}|{:?}|{rooms:?}|{annos:?}|{:?}",
+        "{:?}|{:?}|{slabs:?}|{bodies:?}|{:?}|{:?}|{:?}|{:?}|{:?}|{:?}|{rooms:?}|{annos:?}|{big:?}|{:?}",
         ed.plan,
         ed.openings,
         layer.polys,
@@ -664,6 +671,8 @@ fn every_spec_field_has_a_row_or_a_reason() {
             ),
         ),
         ("room_sep", format!("{:#?}", m.room_sep(id("room_sep")).unwrap())),
+        // an axis offset edits as three lengths per end in the axis panel
+        ("analytical_adj", format!("{:#?}", ddc_model::AnalyticalAdj::default())),
         // the detail line of the element matrix fixture; it has no panel rows
         (
             "anno",

@@ -132,6 +132,15 @@ impl StructFp {
                 fp.items.push((c, id, rings));
             }
         }
+        // a solid is picked in plan by the hull of its body
+        for (id, _) in m.solids(Some(level)).unwrap_or_default() {
+            let Ok(mesh) = m.solid_mesh(id) else { continue };
+            let ring = crate::editor::bodies::hull(mesh.positions.iter().map(|p| v2(p.x, p.y)).collect());
+            if ring.len() >= 3 {
+                fp.index.insert((crate::scene_ids::EXT_SOLID, id), fp.items.len());
+                fp.items.push((crate::scene_ids::EXT_SOLID, id, vec![ring]));
+            }
+        }
         // terrains belong to the site: one outline on every level
         for (id, ring) in crate::elem::topo_fam::outlines(m) {
             fp.index.insert((EXT_TOPO, id), fp.items.len());
@@ -250,6 +259,12 @@ impl Editor {
     /// and its bars are reached where nothing else is hit, or by Tab.
     pub(super) fn hosted_pick(&self, p: V2) -> Option<(Sel, f64)> {
         self.fp_pick(p, true)
+    }
+
+    /// A rebar line within half the pick radius: close enough to mean the bar, not its host.
+    pub(super) fn bar_pick(&self, p: V2) -> Option<(Sel, f64)> {
+        self.hosted_pick(p)
+            .filter(|(s, d)| matches!(s, Sel::Ext(c, _) if *c == EXT_REBAR) && *d <= self.tool.radius * 0.5)
     }
 
     fn fp_pick(&self, p: V2, hosted: bool) -> Option<(Sel, f64)> {
@@ -380,6 +395,32 @@ mod tests {
         assert_eq!(kind_of(STRUCT_BASE - 1), None);
         assert_eq!(kind_of(STRUCT_BASE + STRUCT_KINDS.len() as u16), None);
         assert_eq!(of_sel(Sel::Wall(1)), None);
+    }
+
+    #[test]
+    fn solid_is_picked_in_plan_by_its_hull() {
+        use ddc_model::{SolidForm, SolidFrame, SolidSection, SolidSpec};
+        let mut e = Editor::new_in_memory().unwrap();
+        let ring = vec![v2(10.0, 0.0), v2(12.0, 0.0), v2(12.0, 2.0), v2(10.0, 2.0)];
+        let id = e
+            .model
+            .add_solid(&SolidSpec {
+                level: e.level,
+                name: "s".into(),
+                void: false,
+                material: "Concrete".into(),
+                ifc: None,
+                frame: SolidFrame::default(),
+                form: SolidForm::Extrusion { profile: SolidSection::polygon(ring), start: 0.0, end: 3.0 },
+            })
+            .unwrap();
+        e.reload().unwrap();
+        let c = crate::scene_ids::EXT_SOLID;
+        assert_eq!(e.struct_pick(v2(11.0, 1.0)).map(|x| x.0), Some(Sel::Ext(c, id)));
+        e.model.move_elements(&[ddc_model::Target::Solid(id)], (5.0, 0.0)).unwrap();
+        e.reload().unwrap();
+        assert_eq!(e.struct_pick(v2(16.0, 1.0)).map(|x| x.0), Some(Sel::Ext(c, id)));
+        assert!(e.struct_pick(v2(11.0, 1.0)).is_none());
     }
 
     #[test]
