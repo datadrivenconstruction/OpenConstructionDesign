@@ -1426,6 +1426,60 @@ fn every_panel_state_fits_at_all_widths_in_more_languages() {
     }
 }
 
+/// A real click on the entry opens the settings, and they stay open.
+#[test]
+fn a_click_opens_the_answer_settings() {
+    let ed = Editor::new_in_memory().unwrap();
+    let cat = ddc_ui::Catalog::new(ddc_ui::Lang::En);
+    let (entry, want) = (cat.t("ai.answer.settings"), cat.t("ai.mode.pick_tip"));
+    let mut th = ddc_ui::Theme::new(ddc_ui::Mode::Light, ddc_ui::Density::Compact);
+    let ctx = egui::Context::default();
+    ddc_ui::theme::install_fonts(&ctx);
+    let _ = ctx.run(Default::default(), |_| {});
+    let mut icons = IconCache::default();
+    let (mut st, mut hot, mut acts) = (base(true), None, vec![]);
+    st.propose = true;
+    let mut at = None;
+    for i in 0..12 {
+        let mut raw = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(360.0, 900.0))),
+            time: Some(f64::from(i) * 0.016),
+            ..egui::RawInput::default()
+        };
+        let pos: Option<egui::Pos2> = at;
+        if let Some(pos) = pos.filter(|_| (4..7).contains(&i)) {
+            raw.events.push(if i == 4 {
+                egui::Event::PointerMoved(pos)
+            } else {
+                egui::Event::PointerButton {
+                    pos,
+                    button: egui::PointerButton::Primary,
+                    pressed: i == 5,
+                    modifiers: egui::Modifiers::NONE,
+                }
+            });
+        }
+        let out = ctx.run(raw, |ctx| {
+            let _ = th.apply(ctx);
+            let cx = Cx { th: &th, cat: &cat, ed: &ed, view3d: false, palette_open: false };
+            egui::CentralPanel::default().frame(egui::Frame::new()).show(ctx, |ui| {
+                chat::panel(ui, &mut st, &cx, &mut icons, &Facts::default(), &mut acts, &mut hot);
+            });
+        });
+        let mut texts = vec![];
+        for c in &out.shapes {
+            collect(&c.shape, c.clip_rect, &mut texts);
+        }
+        if i == 3 {
+            at = texts.iter().find(|(t, _, _)| *t == entry).map(|(_, r, _)| r.center());
+            assert!(at.is_some(), "the entry is on screen");
+        }
+        if i == 11 {
+            assert!(texts.iter().any(|(t, _, _)| t.contains(&want)), "the settings are not open");
+        }
+    }
+}
+
 /// Open questions never block typing: the input stays live and the answers are in view.
 #[test]
 fn questions_leave_the_input_free() {

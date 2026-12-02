@@ -349,7 +349,11 @@ pub(super) fn dialog(
                         super::attach_ui::req_card(ui, st, cx, acts);
                         ui.add_space(space::XS);
                     }
-                    if st.chips_at_input && pending.is_none() && !f.busy {
+                    let idle = !f.busy && !st.starting;
+                    if idle && !super::asks::waiting(&st.log).is_empty() {
+                        super::asks::actions(ui, st, cx, mode_of(st), acts);
+                        ui.add_space(space::XS);
+                    } else if st.chips_at_input && pending.is_none() && !f.busy {
                         super::ctx_chips::strip(ui, st, cx, hot, acts);
                         ui.add_space(space::XS);
                     }
@@ -743,10 +747,12 @@ fn suggestions(
 ) {
     let (th, cat) = (cx.th, cx.cat);
     let room = ui.clip_rect().height();
+    let hint = format!("{} {}", cat.t("ai.start.hint"), cat.t("ai.state.idle.hint"));
     if room < SHORT_ROOM {
         widgets::empty_state_compact(ui, th, &cat.t("ai.state.idle"), &cat.t("ai.start.hint"));
+    } else if room < ICON_ROOM {
+        widgets::empty_state_compact(ui, th, &cat.t("ai.state.idle"), &hint);
     } else {
-        let hint = format!("{} {}", cat.t("ai.start.hint"), cat.t("ai.state.idle.hint"));
         widgets::empty_state(ui, th, Some((&mut *icons, "spark")), &cat.t("ai.state.idle"), &hint, None);
     }
     ui.vertical_centered(|ui| {
@@ -785,6 +791,8 @@ fn suggestions(
 const START_EXAMPLES: [&str; 2] = ["ai.start.ex1", "ai.start.ex2"];
 /// Under this height the conversation has no room for them.
 const SHORT_ROOM: f32 = 320.0;
+/// From this height on the greeting has room for its icon.
+const ICON_ROOM: f32 = 560.0;
 
 fn local_blocked(ui: &mut Ui, cx: &Cx<'_>, acts: &mut Vec<Action>) {
     let (th, cat) = (cx.th, cx.cat);
