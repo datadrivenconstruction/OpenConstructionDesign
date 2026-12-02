@@ -114,8 +114,10 @@ const HELP_TAIL: &str = "\n  ddc tool <name> [<json>|@file.json] [--project <in.
       sees, on a copy of the project: no window, no model, no key. A read prints its answer.
       A write is queued; with --out it is applied as one undo step and saved to --out.
 
-  ddc ai\"<request>\" --profile <file|id|name> [--project <in.ddc>] [--out <out.ddc>]
-         [--budget-usd N] [--apply] [--allow-large] [--timeout-s N]
+  ddc ai \"<request>\" --profile <file|id|name> [--project <in.ddc>] [--out <out.ddc>]
+         [--budget-usd N] [--max-tokens N] [--max-time-s N] [--auto-continue N] [--ai-unlimited]
+         [--apply] [--apply-partial] [--allow-large] [--accept-family] [--accept-unasked]
+         [--timeout-s N]
       (build with --features ai) The editor's assistant without the window, the same session
       as the panel. Prints the cost of one step at most and the balance (when the server reports
       it), then the plan; with --apply the plan is applied as one undo step and saved to --out
