@@ -6,10 +6,14 @@
 use crate::convo::Mode;
 use crate::provider::ToolSchema;
 use crate::schema::{
-    arr, arr_max, bool_, desc, enum_, int, int_range, map, num, obj, one_of, opt, shown, str_,
+    arr, arr_max, bool_, desc, enum_, int, int_range, map, num, obj, one_of, opt, str_,
     str_max, Schema,
 };
-use ddc_gen::project::{self, limits::*};
+#[cfg(feature = "generator")]
+#[path = "catalog_gen.rs"]
+mod gen;
+#[cfg(feature = "generator")]
+use gen::*;
 use serde_json::Value as J;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -337,6 +341,7 @@ fn norms_programme() -> Schema {
     obj(f)
 }
 
+#[cfg(feature = "generator")]
 fn design_plant() -> Schema {
     let brief = obj(vec![
         ("kind", opt(enum_(&["boiler_house", "pumping_station", "water_treatment", "process_line", "storage_tank"]))),
@@ -442,6 +447,7 @@ fn query_topology() -> Schema {
     obj(vec![("level", int()), ("limit", opt(int()))])
 }
 
+#[cfg(feature = "generator")]
 fn describe_generator() -> Schema {
     obj(vec![("id", str_())])
 }
@@ -494,37 +500,20 @@ fn create_grids() -> Schema {
 }
 
 fn create_drawing_set() -> Schema {
-    let mut f = vec![("title", title()), ("why", why())];
-    f.extend(dset_fields());
-    obj(f)
-}
-
-fn deliver_project() -> Schema {
-    let out = enum_(&["pdf", "ifc"]);
-    obj(vec![
-        ("title", opt(title())),
+    let mut f = vec![
+        ("title", title()),
         ("why", why()),
-        ("spec", project_spec()),
-        (
-            "drawings",
-            opt(desc(
-                "Drawing set options as in create_drawing_set, or false for no sheets; \
-                 default all sheets",
-                one_of(vec![bool_(), obj(dset_fields())]),
-            )),
-        ),
         (
             "outputs",
-            desc(
+            opt(desc(
                 "Files written after the person's Apply: pdf (the set in one file), ifc",
-                arr_max(out, 2),
-            ),
+                arr_max(enum_(&["pdf", "ifc"]), 2),
+            )),
         ),
-        (
-            "ifc_schema",
-            opt(desc("IFC schema; default IFC4X3", enum_(&["IFC4X3", "IFC4", "IFC2X3"]))),
-        ),
-    ])
+        ("ifc_schema", opt(desc("IFC version of the ifc output; default IFC4X3", enum_(&["IFC4X3", "IFC4", "IFC2X3"])))),
+    ];
+    f.extend(dset_fields());
+    obj(f)
 }
 
 fn dset_fields() -> Vec<(&'static str, Schema)> {
@@ -577,7 +566,7 @@ fn dset_fields() -> Vec<(&'static str, Schema)> {
 
 /// A UI locale for the words a tool writes; left out, the person's interface language.
 fn words_lang(what: &str) -> Schema {
-    opt(desc(format!("{what}; default the person's interface language"), enum_(project::names::locales())))
+    opt(desc(format!("{what}; default the person's interface language"), enum_(ddc_geom::locale::locales())))
 }
 
 /// Connection type keys of the catalogue (steel, timber, concrete, mixed), plus `auto`.
@@ -1326,456 +1315,6 @@ fn load_family() -> Schema {
     ])
 }
 
-fn run_generator() -> Schema {
-    obj(vec![
-        ("id", str_()),
-        ("params", map()),
-        ("variants", opt(int_range(1, 3))),
-    ])
-}
-
-fn room_reqs() -> Schema {
-    arr_max(
-        obj(vec![
-            ("name", opt(str_max(MAX_TEXT_CHARS))),
-            ("kind", enum_(&project::kinds::words())),
-            ("area", desc(format!("m2 on wall centre lines, {}", ROOM_AREA.range()), num())),
-            ("count", opt(int_range(1, i64::from(MAX_ROOM_COUNT)))),
-            (
-                "tags",
-                opt(desc(
-                    "Qualifiers the fit-out follows; the name never decides",
-                    arr_max(enum_(&project::RoomTags::IDS), project::RoomTags::IDS.len()),
-                )),
-            ),
-        ]),
-        MAX_ROOMS_PER_FLOOR as usize,
-    )
-}
-
-/// A number of the spec, its range printed from the table the reader checks against.
-fn ranged(what: &str, p: &ParamDef) -> Schema {
-    let default = p.default.map(|d| format!("; default {d}")).unwrap_or_default();
-    opt(desc(format!("{what}, {}{default}", p.range()), num()))
-}
-
-/// The building program; every field has a typology default, so a short brief is enough.
-fn project_spec() -> Schema {
-    let floors = format!("Storeys above ground: {}", floors_text());
-    let depth = format!(
-        "m, two room bands of {} plus the corridor ({}): {}; the stair may need more, named",
-        BAND_DEPTH.range(),
-        CORRIDOR.range(),
-        DEPTH.range()
-    );
-    use project::footprint as fpd;
-    let point = || arr_max(num(), 3);
-    let ring = |what: &str| {
-        opt(desc(
-            format!(
-                "{what}: [[x, y] or [x, y, bulge], ...] m, either winding; \
-                 bulge = tan(arc angle / 4) to the next point (0 straight, 1 half circle)"
-            ),
-            arr_max(point(), fpd::MAX_VERTICES),
-        ))
-    };
-    let footprint = obj(vec![
-        (
-            "width",
-            ranged("m; default from the program, too small names the width needed; sizes a shape", &WIDTH),
-        ),
-        ("depth", opt(desc(format!("{depth}; sizes a shape"), num()))),
-        ("polygon", ring("Any outline instead of the bar: angled sides, arcs")),
-        ("holes", opt(desc(format!("Convex courtyards inside the polygon, at most {}", fpd::MAX_HOLES), arr_max(arr_max(point(), fpd::MAX_VERTICES), fpd::MAX_HOLES)))),
-        (
-            "plot",
-            opt(desc(
-                "Site boundary from the map, points as in polygon; the building fills it less plot_setback",
-                arr_max(point(), fpd::MAX_VERTICES),
-            )),
-        ),
-        ("plot_setback", ranged("Distance from the plot boundary, m", &fpd::PLOT_SETBACK)),
-        ("shape", opt(desc("Outline template sized by width/depth (angle, sides, top, thickness, arm)", enum_(&fpd::SHAPES)))),
-        ("angle", ranged("l/u: angle between the wings, degrees", &fpd::ARM_ANGLE)),
-        ("sides", ranged("regular: number of sides", &fpd::SIDES)),
-        ("top", opt(desc("trapezoid: the short side, m", num()))),
-        ("thickness", opt(desc("crescent: widest cross-section, m", num()))),
-        ("arm", opt(desc("l/u/courtyard: wing depth, m", num()))),
-        ("rotation", ranged("Turn of the outline, degrees counter-clockwise", &fpd::ROTATION)),
-        ("tolerance", ranged("Arc chord sag, m", &fpd::TOLERANCE)),
-    ]);
-    let text = || opt(str_max(MAX_TEXT_CHARS));
-    let apartment = obj(vec![
-        ("name", text()),
-        ("count", opt(int_range(1, i64::from(MAX_APARTMENTS_PER_FLOOR)))),
-        ("rooms", room_reqs()),
-    ]);
-    let roof = obj(vec![
-        (
-            "kind",
-            opt(desc(
-                "pitched/hip slope every edge; gable: long sides slope; shed: one plane; barrel: a vault along the long axis",
-                enum_(&["flat", "pitched", "hip", "gable", "shed", "barrel"]),
-            )),
-        ),
-        ("slope", ranged("Degrees", &ROOF_SLOPE)),
-        ("overhang", ranged("Eaves beyond the walls, m", &ROOF_OVERHANG)),
-    ]);
-    let stair = obj(vec![
-        ("width", ranged("Flight width, m", &STAIR_WIDTH)),
-        ("max_riser", ranged("Highest riser, m", &MAX_RISER)),
-    ]);
-    let max_floors = i64::from(project::slots::MAX_STOREYS);
-    obj(vec![
-        ("typology", enum_(&project::typology_names())),
-        ("name", text()),
-        (
-            "lang",
-            opt(desc(
-                "Locale of default room and level names: the person's language",
-                enum_(project::names::locales()),
-            )),
-        ),
-        ("floors", opt(desc(floors, int_range(1, max_floors)))),
-        ("floor_height", ranged("Floor to floor, m", &FLOOR_HEIGHT)),
-        (
-            "storey_heights",
-            opt(desc(
-                "Floor to floor per storey from the ground up, m, when they differ: [8, 4, 4]. More: help field_notes",
-                arr_max(num(), 200),
-            )),
-        ),
-        (
-            "footprint",
-            opt(desc(
-                "Outline, m: width/depth for the bar, or one of polygon, shape, plot for any \
-                 footprint (rooms, core, corridor and roof follow it)",
-                footprint,
-            )),
-        ),
-        ("band_depth", ranged("Room depth each side of the corridor, m", &BAND_DEPTH)),
-        ("corridor", ranged("Corridor width, m", &CORRIDOR)),
-        ("grid", ranged("Largest grid span along the facade, m", &GRID)),
-        ("stair", opt(stair)),
-        ("lift", opt(bool_())),
-        (
-            "lifts",
-            opt(desc(
-                "Lift cars side by side in the core; default from traffic and lift rules",
-                int_range(1, 12),
-            )),
-        ),
-        (
-            "sprinklers",
-            opt(desc(
-                "Sprinklers with risers, mains and branches on every storey; default by the height rule",
-                bool_(),
-            )),
-        ),
-        (
-            "basements",
-            opt(desc(
-                "Parking storeys below ground; stairs, lifts and corridors run down",
-                int_range(0, i64::from(project::limits::max_basements())),
-            )),
-        ),
-        ("rooms", opt(desc("Rooms of a typical floor, not apartments", room_reqs()))),
-        ("ground_rooms", opt(desc("Ground floor rooms when they differ", room_reqs()))),
-        (
-            "apartments",
-            opt(desc(
-                "apartment_section only, per typical floor; the builder sizes the hall",
-                arr_max(apartment, MAX_APARTMENTS_PER_FLOOR as usize),
-            )),
-        ),
-        ("roof", opt(roof)),
-        (
-            "params",
-            opt(obj(vec![
-                ("fire_rating", text()),
-                ("floor_finish", text()),
-                ("wall_finish", text()),
-                ("ceiling_finish", text()),
-            ])),
-        ),
-        (
-            "services",
-            opt(desc(
-                "Power, lighting, water and drainage with risers: true for all, or choose; boards per apartment (unit) or floor. More: help field_notes",
-                one_of(vec![
-                    bool_(),
-                    obj(vec![
-                        ("electrical", opt(bool_())),
-                        ("water", opt(bool_())),
-                        ("appliances", opt(bool_())),
-                        ("boards", opt(enum_(&project::Boards::NAMES))),
-                    ]),
-                ]),
-            )),
-        ),
-        ("origin", opt(desc("[x, y] of the south-west corner, m", arr_max(num(), 2)))),
-        ("design", opt(desc("Architectural intent; fill it for a contemporary result; field notes: help design_fields", design()))),
-        (
-            "features",
-            opt(desc(
-                "Feature words of the brief (l_shape, balcony, setback, atrium, curved...). Organic or wave-like: include \"free-form\" (any language)",
-                arr_max(str_max(40), 24),
-            )),
-        ),
-        (
-            "rules",
-            opt(desc(
-                "The person's rules above the built-in set: {rule id: value | {value, weight, tier}}; list_rules names them",
-                map(),
-            )),
-        ),
-        (
-            "program",
-            opt(desc(
-                "Room programme instead of the typology's: {spaces: [{id, kind, name, area: m2 | {min, max}, count, floor, light}], floors, basements, features}",
-                map(),
-            )),
-        ),
-        (
-            "site",
-            opt(desc(
-                "Plot and zoning: plot, setbacks, build_to, max_storeys, max_height, coverage_max, far_max; terrain {slope, downhill, z} | {points} | \"model\"; ground, pad_margin, split_slope, split_lift. Terrain notes: help field_notes",
-                map(),
-            )),
-        ),
-    ])
-}
-
-/// Design intent of a brief: every field optional, the reader supplies the rest.
-fn design() -> Schema {
-    use ddc_gen::project::{limits, Balconies, FacadeSystem, Massing, Structure};
-    use ddc_gen::project::footprint as fpd;
-    // Longer notes live in the help topic `design_fields`; these keep the ranges the reader checks.
-    let num_in = |what: &str, p: &limits::ParamDef| opt(desc(format!("{what} {}", p.range()), num()));
-    let level = obj(vec![
-        ("from", int()),
-        ("setback", num_in("Inset, m", &fpd::LEVEL_SETBACK)),
-        ("offset", opt(desc(format!("[dx, dy] m {}", fpd::LEVEL_OFFSET.range()), arr_max(num(), 2)))),
-        ("rotation", opt(num())),
-    ]);
-    obj(vec![
-        ("twist", num_in("Footprint: deg per storey", &fpd::TWIST)),
-        ("taper", num_in("Footprint: inset per storey, m", &fpd::TAPER)),
-        ("levels", opt(arr_max(level, fpd::MAX_LEVELS))),
-        ("massing", opt(enum_(&Massing::NAMES))),
-        ("upper_from", opt(int())),
-        ("setback", num_in("Upper inset, m", &limits::SETBACK)),
-        ("cantilever", num_in("Upper overhang, m", &limits::CANTILEVER)),
-        ("facade", opt(enum_(&FacadeSystem::NAMES))),
-        ("rhythm", num_in("Panel spacing, m", &limits::RHYTHM)),
-        ("balconies", opt(enum_(&Balconies::NAMES))),
-        ("terrace", opt(bool_())),
-        ("atrium", opt(bool_())),
-        ("curve", num_in("South bow, m", &limits::CURVE)),
-        ("curve_north", num_in("North bow, m", &limits::CURVE_NORTH)),
-        ("shell", opt(bool_())),
-        ("structure", opt(enum_(&Structure::NAMES))),
-        ("canopy", opt(bool_())),
-        ("paving", num_in("Paving band, m", &limits::PAVING)),
-        ("trees", opt(int_range(0, i64::from(limits::max_trees())))),
-    ])
-}
-
-const GENERATE_PROJECT_HELP: &str = "Plan: a whole building from a brief. Fill the typed spec; deterministic code builds levels, grid, typed walls, slabs, core, doors, windows by daylight, numbered rooms, roof, fire rating and finishes as one item. Never place the geometry yourself. \
-Typologies: house; apartment_section (apartments of rooms); office; school. Templates on them: hotel (guest rooms, reception, restaurant), clinic (consulting rooms, wards), warehouse (storage halls, office corner), mixed_use (shops below, offices above), school_campus (canteen, sports hall), residential (apartment section). A template is an approximation: say \"approximated as ...\" with the reply's note. \
-design examples: {\"massing\": \"u\", \"facade\": \"curtain\", \"balconies\": \"balcony\", \"terrace\": true}; {\"massing\": \"tower_podium\", \"upper_from\": 2, \"setback\": 4}; {\"cantilever\": 2}. Setback and cantilever step a bar or tower_podium, never l/u/courtyard wings. \
-Data centre: tag rooms data_hall, ups_room, battery_room, cooling_plant (or name them so) and size each data hall at about dc.hall_m2_rack (3) m2 per rack; help equipment_fitout gives the fit-out. Put the brief's features in features. Room areas are built within 2 % of the asked: for a minimum, ask a little more. A total area is not a field: compare brief_check.gross_floor_area_m2 and resize rooms or the footprint. Replies with counts, metrics, gates, brief_check (with a repair patch for revise_project) and why (the rule id and value behind each decision); refused with every spec problem listed. A schematic starting point, not a checked design.";
-
-fn generate_project() -> Schema {
-    obj(vec![
-        ("title", opt(title())),
-        ("why", why()),
-        ("spec", shown(project_spec())),
-        (
-            "pack",
-            opt(desc(
-                "Norm pack id such as de, default the stored one; sets egress, light, access, fire limits",
-                str_(),
-            )),
-        ),
-    ])
-}
-
-fn revise_project() -> Schema {
-    obj(vec![
-        ("title", opt(title())),
-        ("why", why()),
-        ("item", opt(desc("Plan item of a drafted project; default the last one", int()))),
-        (
-            "project",
-            opt(desc(
-                "Id of an applied project such as P1; default the last drafted, else applied",
-                str_(),
-            )),
-        ),
-        (
-            "changes",
-            desc(
-                "Merge patch on the spec: only what changes; null resets a field; a list is replaced whole (get_context shows each spec)",
-                map(),
-            ),
-        ),
-    ])
-}
-
-const GENERATE_BLOCK_HELP: &str = "Plan: a block of buildings, one on each plot, from shared site rules: set-backs to streets (block.street_setback) and to neighbours (block.side_setback), clear spacing (block.spacing), sun spacing as a share of the taller height (block.sun_ratio), reach from a street (block.fire_access), storeys from the floor-area target (block.far_target, block.storeys_min, block.storeys_max) and the program by street exposure (block.corner_program, block.street_program). \
-Plots and streets are rings [[x, y], ...] in metres in one frame; streets are areas. overrides is a spec merge patch for one plot (typology, floors, design); spec is the shared brief without footprint or origin; rules sets shared rules. \
-Plots need not touch: a plot nearer than the clear distance pushes the facing edges back. Storeys set in overrides are kept; a plot they leave too narrow is refused with the rule. Give the streets around the block; an inner building reached across a yard needs a larger block.fire_access. \
-Every plot is built in parallel by the same builder and gates as generate_project and becomes its own project (P1, P2...) and plan item; Apply writes the block in one step. Use one call for all the buildings of a site, not one generate_project each. Refused with every plot's reason when one does not build or the block breaks a rule; nothing is drafted then. revise_project changes one building afterwards.";
-
-fn plan_station() -> Schema {
-    obj(vec![
-        ("title", opt(title())),
-        ("why", why()),
-        ("rules", opt(desc("{station.* rule id: value}: depth, platform, flows, escalators, walls; see list_rules group station", map()))),
-        ("origin", opt(desc("[x, y] m of the inner corner of the box; default [0, 0]", arr(num())))),
-        ("lang", words_lang("Locale of the names of new levels and rooms")),
-    ])
-}
-
-fn generate_block() -> Schema {
-    let ring = || arr_max(arr_max(num(), 2), 64);
-    let plot = obj(vec![
-        ("id", opt(desc("Plot name such as A3; default its number", str_()))),
-        ("ring", desc("Plot outline [[x, y], ...] m", ring())),
-        ("overrides", opt(desc("Spec merge patch for this plot only", map()))),
-    ]);
-    obj(vec![
-        ("title", opt(title())),
-        ("why", why()),
-        ("plots", arr_max(plot, 200)),
-        ("streets", opt(desc("Street areas, rings [[x, y], ...] m", arr_max(ring(), 64)))),
-        ("spec", opt(desc("Shared brief as generate_project takes it, without footprint and origin", map()))),
-        ("rules", opt(desc("{rule id: value} for every plot: block.* and any generation rule", map()))),
-        (
-            "pack",
-            opt(desc("Norm pack id such as de, default the stored one", str_())),
-        ),
-    ])
-}
-
-// ---- generation rules (group gen): the model writes rules and locks, never geometry ----
-
-fn gen_project() -> (&'static str, Schema) {
-    ("project", opt(desc("Project id such as P1; default the last drafted, else applied", str_())))
-}
-
-fn gen_vary() -> Schema {
-    arr_max(enum_(&["massing.form", "grid.span", "depth.band", "facade.system"]), 4)
-}
-
-fn list_rules() -> Schema {
-    obj(vec![
-        ("group", opt(str_())),
-        ("q", opt(desc("Words of the rule id", str_()))),
-        ("changed", opt(desc("Only rules set above the built-in set", bool_()))),
-        gen_project(),
-    ])
-}
-
-fn get_rule() -> Schema {
-    obj(vec![("id", str_()), gen_project()])
-}
-
-fn set_rule() -> Schema {
-    obj(vec![
-        ("title", opt(title())),
-        ("why", why()),
-        ("rules", desc("{rule id: value | {value, weight, tier} | null to reset}", map())),
-        gen_project(),
-    ])
-}
-
-fn lock_targets() -> Schema {
-    let t = obj(vec![
-        ("rule", opt(str_())),
-        ("storey", opt(int_range(0, 39))),
-        ("room", opt(desc("Room number on the storey", str_()))),
-        ("zone", opt(desc("[[x, y], ...] m on the storey", arr_max(arr_max(num(), 2), 64)))),
-        ("keep", opt(enum_(&["geometry", "program"]))),
-    ]);
-    arr_max(t, 20)
-}
-
-fn lock() -> Schema {
-    obj(vec![("title", opt(title())), ("why", why()), ("targets", lock_targets()), gen_project()])
-}
-
-fn unlock() -> Schema {
-    obj(vec![
-        ("title", opt(title())),
-        ("why", why()),
-        ("targets", opt(lock_targets())),
-        ("all", opt(bool_())),
-        gen_project(),
-    ])
-}
-
-fn explain() -> Schema {
-    obj(vec![
-        ("ref", opt(desc("massing, grid, core, facade, rooms, storey:N, basement, site, a rule id, or score", str_()))),
-        ("element", opt(desc("wall:12 or selection", str_()))),
-        gen_project(),
-    ])
-}
-
-fn conflicts() -> Schema {
-    obj(vec![("changes", opt(desc("Spec merge patch to test first", map()))), gen_project()])
-}
-
-fn compare_variants() -> Schema {
-    obj(vec![("n", opt(int_range(1, crate::limits::VARIANTS.hi() as i64))), ("seed", opt(int())), ("vary", opt(gen_vary())), gen_project()])
-}
-
-fn regenerate() -> Schema {
-    obj(vec![
-        ("title", opt(title())),
-        ("why", why()),
-        ("changes", opt(desc("Spec merge patch", map()))),
-        ("variant", opt(desc("From compare_variants, same seed and vary", int_range(1, crate::limits::VARIANTS.hi() as i64)))),
-        ("seed", opt(int())),
-        ("vary", opt(gen_vary())),
-        gen_project(),
-    ])
-}
-
-fn list_options() -> Schema {
-    obj(vec![("set", opt(str_()))])
-}
-
-fn discard_option() -> Schema {
-    obj(vec![("id", int())])
-}
-
-fn generate_options() -> Schema {
-    obj(vec![
-        (
-            "request",
-            obj(vec![
-                ("generator", str_()),
-                ("params", opt(map())),
-                ("level", opt(int())),
-            ]),
-        ),
-        ("n", opt(int_range(1, 8))),
-        (
-            "vary",
-            opt(desc(
-                "Parameters to vary: {name: {min, max}} or {name: [values]}",
-                map(),
-            )),
-        ),
-        ("sampler", opt(enum_(&["grid", "lhs", "random"]))),
-        ("seed", opt(int())),
-        ("set", opt(str_())),
-    ])
-}
-
 fn apply_fix() -> Schema {
     obj(vec![(
         "findings",
@@ -2237,7 +1776,6 @@ static CATALOG: &[ToolSpec] = &[
     read("norms_lookup", "Country norm pack (read only): rules with document, clause, value and unit, or the pack's dims, programme, assemblies, drawing settings, sources with licences, or the list of packs. The pack is the one stored in the project, else the nearest to `lang`/`region`. `verified: false` marks a number not yet checked against its source: advice, not a requirement.", norms_lookup),
     read("norms_check", "Run a country norm pack on the model: formula, ratio, adjacency, stack, travel distance and room programme checks plus the pack's parameter rules. Findings carry document, clause, measured and required values; `hard: false` findings come from numbers not verified against the source and are advice only. Not proof of code compliance.", norms_check),
     read("norms_programme", "Room programme of a typology from the country pack: the variant for a number of rooms (rooms with kinds, minimum areas, allowed kinds, circulation and storage limits, source and clause). Use it to fill a brief before generate_project.", norms_programme),
-    propose("design_plant", "Design a process plant from a brief by rules and draft it: boiler house, pumping station, water treatment or process line; or a standalone vertical storage tank with cone roof, nozzles, manway, caged ladder and ring foundation. Places units with nozzle connectors, valves, reducers and gauges on the nozzles, routed pipes with fittings and supports, platforms, ladders, stairs and flues; Apply writes it as one undo step, plant_id revises it in place. Gives N+1 pumps, hall, checks for clashes, clearances and valve reach, line list with totals, and the reason of every decision. A schematic starting point, not a checked design.", design_plant).at_version(2),
     read("query_spatial", "Spatial query, one of near, inside, intersects, on_level, ray. Lengths in metres. Hits are refs sorted by distance then id, cut to limit (default 20); `more` counts the rest.", query_spatial).at_version(2),
     read(MEASURE, MEASURE_HELP, measure),
     read(MEASURE_LIST, MEASURE_LIST_HELP, no_args),
@@ -2249,10 +1787,7 @@ static CATALOG: &[ToolSpec] = &[
     read("query_topology", "Wall graph of one level (nodes, edges, open ends) and room adjacency through shared walls. Lengths in metres. Each list is cut to limit (default 50); `*_more` counts the rest.", query_topology),
     read("check_layout", "Layout findings: doors blocked by walls or furniture, rooms unreachable from an entrance, narrow rooms. Metres.", check_layout),
     read("get_plan", "The current plan: items, exact differences, issues.", no_args).as_kind(Kind::Session),
-    read("list_generators", "Available generators. Their results are schematic starting points with valid geometry, never a checked or code-compliant design.", no_args),
-    read("describe_generator", "Parameters of one generator.", describe_generator),
     read("script_recipes", "Building blocks for run_script (towers, gridshells, bridges, membranes, vaults, fins, ramps, perforated screens) and a few worked scripts of techniques to compose them. Without name: the block reference and the recipe list; with name: that recipe's script.", script_recipes),
-    read("list_options", "Design options drafted by generate_options: id, name, status, whether the model moved past their base, metric names and the stated reason. Draft options have not reached the model; an accepted option has, and is listed with that status.", list_options),
     read("list_issues", "Saved issues: id, title, status, priority, assignee, element count. Says `N of M` when cut to limit (default 20).", list_issues),
     propose("update_elements", "Plan: set fields or parameters on a target.", update_elements).plan_item().with_effect(Effect::Overwrites),
     propose("replace_type", "Plan: change the type of a target.", replace_type).plan_item().with_effect(Effect::Overwrites),
@@ -2267,23 +1802,7 @@ static CATALOG: &[ToolSpec] = &[
     propose("create_geometry", CREATE_GEOMETRY_HELP, create_geometry).plan_item(),
     propose("run_script", RUN_SCRIPT_HELP, run_script).at_version(2),
     propose("rerun_recipe", RERUN_RECIPE_HELP, rerun_recipe).with_effect(Effect::Overwrites).at_version(2),
-    propose("run_generator", "Plan: run a generator as up to three variants to choose from, each with its stated criterion. The result is a schematic starting point: do not claim it meets any code or is a finished design.", run_generator),
-    propose("generate_project", GENERATE_PROJECT_HELP, generate_project).at_version(3),
-    propose("revise_project", "Plan: change a project by a merge patch on its spec (e.g. {\"floors\": 12}). A drafted project is rebuilt in place; an applied one (its spec is stored in the model) gets a new item that changes, adds and deletes only what differs, keeping element ids. To add a room to one floor and keep the others, send changes.storey_rooms {\"<floor from 0>\": [rooms]}: only that floor is re-planned, the other floors keep their elements. Elements edited by hand are kept and listed as skipped.", revise_project).with_effect(Effect::Overwrites),
-    propose("generate_block", GENERATE_BLOCK_HELP, generate_block),
-    propose("plan_station", "Plan: an underground station from the station.* rules: the levels below ground it lacks, diaphragm wall, slab and column types, and one item with the box walls, slabs, escalator, stair, lift, entrance and ventilation shafts, stairs, columns and rooms. The reply has metrics, the reasons per rule, failed checks and the escalator axes. It draws nothing above ground: follow it with create_terrain for the street over the box and entrance pavilions over the entrance wells (walls and a roof with vault per pavilion via create_elements) when the brief asks for the surface.", plan_station).at_version(2),
-    read("list_rules", "Generation rules of a project: value, range, source layer, goal tier and weight, lock, cost now. No filter: the groups and the rules that limit, changed or locked.", list_rules),
-    read("get_rule", "One generation rule: range, default, goal cost and the decisions it drives.", get_rule),
-    propose("set_rule", "Plan: change generation rules, range-checked, all or none; the project is rebuilt around its locks. A brief that cannot build is refused with its conflict.", set_rule).with_effect(Effect::Overwrites),
-    propose("lock", "Plan: lock rules, storeys, rooms or zones of a project as built now; later changes keep them.", lock).with_effect(Effect::Overwrites),
-    propose("unlock", "Plan: release locks of a project.", unlock).with_effect(Effect::Overwrites),
     read("plan_semantics", "What generator stages read of the open model, however it was made: storeys and roof, spaces with kind and unit, walls by role, openings, shafts by kind, stairs, fixtures. Kinds come from the RoomKind property, else the room name in any listed language; unresolved lists rooms of unknown kind, unmatched the components outside the built-in library.", plan_semantics),
-    read("explain", "Why a part, rule, score or element came out so: rule, value, source layer, effect.", explain),
-    read("conflicts", "Why a project or a change cannot build: the smallest conflicting set of rules, rows and locks, and in-range relaxations as set_rule patches.", conflicts),
-    read("compare_variants", "Up to four deliberately different variants: rules, penalty per tier, differences from the best and why each ranks lower. Changes nothing.", compare_variants).at_version(2),
-    propose("regenerate", "Plan: rebuild a project around its locks from a spec patch or a compare_variants variant; lists what a lock refused.", regenerate).with_effect(Effect::Overwrites).at_version(2),
-    propose("generate_options", "Draft up to eight design options of one generator, varying parameters by grid, Latin hypercube or random sampling. Each option is stored as a draft recipe on its own copy; nothing reaches the model until the person applies one. Refused with the reason when free disk or memory is low.", generate_options),
-    propose("discard_option", "Drop a draft design option: its recipe stays marked rejected and its copy is moved to an archive folder, never deleted. Refused for an option the person already accepted.", discard_option).with_effect(Effect::Overwrites),
     propose("apply_fix", "Plan: apply the fixes of check findings.", apply_fix).with_effect(Effect::Overwrites),
     propose("define_rule", "Plan: save a company rule as parameters of the rule engine.", define_rule).with_effect(Effect::Overwrites).at_version(2),
     propose("create_issue", "Draft an issue (BCF topic) about elements: title, description, priority, assignee, linked elements. Nothing is saved until the person confirms the card.", create_issue),
@@ -2348,17 +1867,7 @@ static CATALOG: &[ToolSpec] = &[
          first sheet. Running it again updates the same sheets. After Apply, open each sheet with render_sheet and fix what is cut, overlapping or empty.",
         create_drawing_set,
     )
-    .at_version(3),
-    propose(
-        "deliver_project",
-        "Plan: a building from a brief through to files, in one call. Drafts the project as \
-         generate_project does and its drawing set as create_drawing_set does, as two items on \
-         one card; after the person's Apply the chosen outputs (PDF, IFC) are \
-         written in the background to the project's folder. Use it when the person wants \
-         drawings or files of a new building.",
-        deliver_project,
-    )
-    .at_version(6),
+    .at_version(4),
     propose("place_fixtures", "Plan: place fixtures and devices from the library (WC, Washbasin, Bathtub, Sink, Radiator, Supply Diffuser, Exhaust Grille, Ceiling Light, Socket Outlet, Light Switch, Distribution Board, Air Handling Unit) with their connectors. Replies with the new comp refs.", place_fixtures),
     propose("route_mep", "Plan: route a whole network from a source to target connectors. The router keeps clear of structure and other runs, cuts sleeves and slab holes, gives drains their fall, sizes every piece by flow and adds the fittings. Replies with the metrics of three variants. State the intent: never hand-place points. Air ducts: friction_pa_m sizes by equal friction and the metrics carry the critical path loss.", route_mep).at_version(3),
     propose("supply_fixtures", "Plan: cold water, hot water and waste from a riser group to every plumbing fixture of a level or room, as one item.", supply_fixtures),
@@ -2375,6 +1884,53 @@ static CATALOG: &[ToolSpec] = &[
     draft("family_quick", "Make a family from a brief at low cost: one separate model request, checked, kept as a draft. Answers draft_id for load_family. Use it first; if it fails, write the text yourself.", family_quick),
     propose("load_requirements", "Read information requirements from a workbook path or from rows and offer them to the person, who saves them as the project's requirements. Every refused cell is listed with sheet, row and column; nothing is saved while any is refused.", load_requirements),
 ];
+
+/// Commands of the offline generator for its own windows. Not part of `catalog()`: no chat,
+/// agent or gateway lists, finds or runs them.
+#[cfg(feature = "generator")]
+static MENU: &[ToolSpec] = &[
+    propose("design_plant", "Design a process plant from a brief by rules and draft it: boiler house, pumping station, water treatment or process line; or a standalone vertical storage tank with cone roof, nozzles, manway, caged ladder and ring foundation. Places units with nozzle connectors, valves, reducers and gauges on the nozzles, routed pipes with fittings and supports, platforms, ladders, stairs and flues; Apply writes it as one undo step, plant_id revises it in place. Gives N+1 pumps, hall, checks for clashes, clearances and valve reach, line list with totals, and the reason of every decision. A schematic starting point, not a checked design.", design_plant).at_version(2),
+    read("list_generators", "Available generators. Their results are schematic starting points with valid geometry, never a checked or code-compliant design.", no_args),
+    read("describe_generator", "Parameters of one generator.", describe_generator),
+    read("list_options", "Design options drafted by generate_options: id, name, status, whether the model moved past their base, metric names and the stated reason. Draft options have not reached the model; an accepted option has, and is listed with that status.", list_options),
+    propose("run_generator", "Plan: run a generator as up to three variants to choose from, each with its stated criterion. The result is a schematic starting point: do not claim it meets any code or is a finished design.", run_generator),
+    propose("generate_project", GENERATE_PROJECT_HELP, generate_project).at_version(3),
+    propose("revise_project", "Plan: change a project by a merge patch on its spec (e.g. {\"floors\": 12}). A drafted project is rebuilt in place; an applied one (its spec is stored in the model) gets a new item that changes, adds and deletes only what differs, keeping element ids. To add a room to one floor and keep the others, send changes.storey_rooms {\"<floor from 0>\": [rooms]}: only that floor is re-planned, the other floors keep their elements. Elements edited by hand are kept and listed as skipped.", revise_project).with_effect(Effect::Overwrites),
+    propose("generate_block", GENERATE_BLOCK_HELP, generate_block),
+    propose("plan_station", "Plan: an underground station from the station.* rules: the levels below ground it lacks, diaphragm wall, slab and column types, and one item with the box walls, slabs, escalator, stair, lift, entrance and ventilation shafts, stairs, columns and rooms. The reply has metrics, the reasons per rule, failed checks and the escalator axes. It draws nothing above ground: follow it with create_terrain for the street over the box and entrance pavilions over the entrance wells (walls and a roof with vault per pavilion via create_elements) when the brief asks for the surface.", plan_station).at_version(2),
+    read("list_rules", "Generation rules of a project: value, range, source layer, goal tier and weight, lock, cost now. No filter: the groups and the rules that limit, changed or locked.", list_rules),
+    read("get_rule", "One generation rule: range, default, goal cost and the decisions it drives.", get_rule),
+    propose("set_rule", "Plan: change generation rules, range-checked, all or none; the project is rebuilt around its locks. A brief that cannot build is refused with its conflict.", set_rule).with_effect(Effect::Overwrites),
+    propose("lock", "Plan: lock rules, storeys, rooms or zones of a project as built now; later changes keep them.", lock).with_effect(Effect::Overwrites),
+    propose("unlock", "Plan: release locks of a project.", unlock).with_effect(Effect::Overwrites),
+    read("explain", "Why a part, rule, score or element came out so: rule, value, source layer, effect.", explain),
+    read("conflicts", "Why a project or a change cannot build: the smallest conflicting set of rules, rows and locks, and in-range relaxations as set_rule patches.", conflicts),
+    read("compare_variants", "Up to four deliberately different variants: rules, penalty per tier, differences from the best and why each ranks lower. Changes nothing.", compare_variants).at_version(2),
+    propose("regenerate", "Plan: rebuild a project around its locks from a spec patch or a compare_variants variant; lists what a lock refused.", regenerate).with_effect(Effect::Overwrites).at_version(2),
+    propose("generate_options", "Draft up to eight design options of one generator, varying parameters by grid, Latin hypercube or random sampling. Each option is stored as a draft recipe on its own copy; nothing reaches the model until the person applies one. Refused with the reason when free disk or memory is low.", generate_options),
+    propose("discard_option", "Drop a draft design option: its recipe stays marked rejected and its copy is moved to an archive folder, never deleted. Refused for an option the person already accepted.", discard_option).with_effect(Effect::Overwrites),
+    propose(
+        "deliver_project",
+        "Plan: a building from a brief through to files, in one call. Drafts the project as \
+         generate_project does and its drawing set as create_drawing_set does, as two items on \
+         one card; after the person's Apply the chosen outputs (PDF, IFC) are \
+         written in the background to the project's folder. Use it when the person wants \
+         drawings or files of a new building.",
+        deliver_project,
+    )
+    .at_version(6),
+];
+
+/// The generator menu commands.
+#[cfg(feature = "generator")]
+pub fn menu() -> &'static [ToolSpec] {
+    MENU
+}
+
+#[cfg(feature = "generator")]
+pub fn find_menu(name: &str) -> Option<&'static ToolSpec> {
+    MENU.iter().find(|s| s.name == name)
+}
 
 pub fn catalog() -> &'static [ToolSpec] {
     CATALOG
@@ -2608,7 +2164,20 @@ mod tests {
     use std::collections::HashSet;
 
     fn spec(name: &str) -> &'static ToolSpec {
-        find(name).unwrap_or_else(|| panic!("no tool {name}"))
+        everything().find(|s| s.name == name).unwrap_or_else(|| panic!("no tool {name}"))
+    }
+
+    /// The catalog and, with feature `generator`, the menu commands: both keep their contract.
+    fn everything() -> impl Iterator<Item = &'static ToolSpec> {
+        #[cfg(feature = "generator")]
+        let menu = menu();
+        #[cfg(not(feature = "generator"))]
+        let menu: &[ToolSpec] = &[];
+        catalog().iter().chain(menu)
+    }
+
+    fn built(name: &str) -> bool {
+        cfg!(feature = "generator") || crate::toolset::in_build(name)
     }
 
     #[test]
@@ -2620,6 +2189,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "generator")]
     fn the_design_part_of_the_project_schema_stays_compact() {
         let d = design().to_json().to_string().len();
         let all = generate_project().to_json().to_string().len();
@@ -2633,6 +2203,7 @@ mod tests {
 
     /// The person's rules, programme and site travel in the brief itself.
     #[test]
+    #[cfg(feature = "generator")]
     fn a_brief_carries_rules_programme_and_site() {
         let v = json!({ "spec": { "typology": "office",
             "rules": { "massing.floor_height": 3.3, "goal.daylight": { "value": 0.15, "weight": 3 } },
@@ -2703,8 +2274,11 @@ mod tests {
             // the second component is moved onto the first
             "mate_connectors",
         ];
-        let marked: Vec<&str> =
-            catalog().iter().filter(|s| s.destructive()).map(|s| s.name).collect();
+        let mut marked: Vec<&str> =
+            everything().filter(|s| s.destructive()).map(|s| s.name).collect();
+        let mut destructive: Vec<&str> = destructive.into_iter().filter(|n| built(n)).collect();
+        marked.sort_unstable();
+        destructive.sort_unstable();
         assert_eq!(marked, destructive);
         for name in destructive {
             let s = spec(name);
@@ -2744,6 +2318,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "generator")]
     fn list_options_description_mentions_accepted() {
         let d = spec("list_options").summary;
         assert!(d.contains("accepted"));
@@ -2892,17 +2467,18 @@ mod tests {
             "power_devices",
             "mate_connectors",
         ];
-        for n in reads {
+        for n in reads.into_iter().filter(|n| built(n)) {
             assert_eq!(spec(n).access, Access::Read, "{n}");
         }
-        for n in writes {
+        for n in writes.into_iter().filter(|n| built(n)) {
             assert_eq!(spec(n).access, Access::Propose, "{n}");
         }
         let drafts = ["family_draft", "family_quick"];
-        for n in drafts {
+        for n in drafts.into_iter().filter(|n| built(n)) {
             assert_eq!(spec(n).access, Access::Draft, "{n}");
         }
-        assert_eq!(catalog().len(), reads.len() + writes.len() + drafts.len());
+        let n = reads.iter().chain(&writes).chain(&drafts).filter(|n| built(n)).count();
+        assert_eq!(everything().count(), n);
     }
 
     /// The size is that of the family tools before `family_find` joined them.
@@ -2990,8 +2566,8 @@ mod tests {
 
     #[test]
     fn typical_calls_validate() {
-        let ok = |n: &str, v: J| assert_eq!(validate(spec(n), &v), Ok(()), "{n} {v}");
-        let bad = |n: &str, v: J| assert!(validate(spec(n), &v).is_err(), "{n} {v}");
+        let ok = |n: &str, v: J| if built(n) { assert_eq!(validate(spec(n), &v), Ok(()), "{n} {v}") };
+        let bad = |n: &str, v: J| if built(n) { assert!(validate(spec(n), &v).is_err(), "{n} {v}") };
         ok("get_context", json!({}));
         ok("list_types", json!({}));
         ok("list_types", json!({ "cat": "door" }));
@@ -3148,7 +2724,7 @@ mod tests {
 
     #[test]
     fn bad_calls_are_rejected() {
-        let bad = |n: &str, v: J| assert!(validate(spec(n), &v).is_err(), "{n} {v}");
+        let bad = |n: &str, v: J| if built(n) { assert!(validate(spec(n), &v).is_err(), "{n} {v}") };
         bad("get_context", json!({ "x": 1 }));
         bad("elem_describe", json!({}));
         bad("elem_set", json!({ "title": "t", "ref": "wall:2", "name": "Fire" }));
@@ -3180,6 +2756,7 @@ mod tests {
         );
         bad("generate_project", json!({ "spec": 3 }));
         // the spec itself is checked by the reader, which names every problem at once
+        #[cfg(feature = "generator")]
         for s in [
             json!({ "typology": "castle" }),
             json!({ "floors": 3 }),
@@ -3187,7 +2764,7 @@ mod tests {
         ] {
             let v = json!({ "spec": s.clone() });
             assert_eq!(validate(spec("generate_project"), &v), Ok(()), "{v}");
-            assert!(project::parse_spec(&s).is_err(), "{s}");
+            assert!(ddc_gen::project::parse_spec(&s).is_err(), "{s}");
         }
         bad("revise_project", json!({ "item": 1 }));
         bad(
@@ -3298,18 +2875,30 @@ mod tests {
     }
 
     #[test]
+    fn no_generator_tool_is_in_the_catalog_with_the_feature_or_without() {
+        for t in crate::toolset::GENERATOR_TOOLS {
+            assert!(find(t).is_none(), "{t}");
+            assert!(crate::registry::find(t).is_none(), "{t}");
+            #[cfg(feature = "generator")]
+            assert!(find_menu(t).is_some(), "{t}");
+        }
+        #[cfg(feature = "generator")]
+        assert_eq!(menu().len(), crate::toolset::GENERATOR_TOOLS.len());
+    }
+
+    #[test]
     fn catalog_len_matches_entries() {
         let reads = catalog().iter().filter(|s| s.access == Access::Read).count();
         let names: HashSet<_> = catalog().iter().map(|s| s.name).collect();
         assert_eq!(names.len(), catalog().len(), "duplicate tool name");
-        assert_eq!((reads, catalog().len() - reads), (63, 71));
-        assert_eq!(catalog().len(), 134);
+        assert_eq!((reads, catalog().len() - reads), (55, 58));
+        assert_eq!(catalog().len(), 113);
     }
 
     #[test]
     fn view_tools_are_reads_in_both_modes_and_validate() {
-        let ok = |n: &str, v: J| assert_eq!(validate(spec(n), &v), Ok(()), "{n} {v}");
-        let bad = |n: &str, v: J| assert!(validate(spec(n), &v).is_err(), "{n} {v}");
+        let ok = |n: &str, v: J| if built(n) { assert_eq!(validate(spec(n), &v), Ok(()), "{n} {v}") };
+        let bad = |n: &str, v: J| if built(n) { assert!(validate(spec(n), &v).is_err(), "{n} {v}") };
         for n in ["show_elements", "select_similar", "isolate_elements", "color_by", "reset_view"] {
             assert_eq!(spec(n).access, Access::Read, "{n}");
             assert!(names(Mode::ReadOnly, false).contains(n), "{n}");

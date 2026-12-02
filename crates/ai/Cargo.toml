@@ -11,7 +11,8 @@ description = "AI assistant core: providers, wire protocols, conversation loop, 
 [dependencies]
 web-time.workspace = true
 base64.workspace = true
-ddc-gen = { path = "../gen" }
+# the offline generator's own tools only (feature `generator`); the assistant builds through editor tools
+ddc-gen = { path = "../gen", optional = true }
 ddc-geom = { path = "../geom" }
 ddc-model = { path = "../model" }
 ddc-ops = { path = "../ops" }
@@ -21,6 +22,13 @@ getrandom.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
+
+[features]
+generator = ["dep:ddc-gen"]
+
+[[example]]
+name = "gen_matrix"
+required-features = ["generator"]
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 native-tls.workspace = true

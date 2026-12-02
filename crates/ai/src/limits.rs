@@ -663,7 +663,7 @@ mod tests {
     #[test]
     fn every_tool_named_exists() {
         for l in ALL {
-            for t in l.tools {
+            for t in l.tools.iter().filter(|t| crate::toolset::in_build(t)) {
                 assert!(crate::catalog::find(t).is_some(), "{}: no tool {t}", l.key);
             }
         }

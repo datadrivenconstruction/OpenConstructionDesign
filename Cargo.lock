@@ -1172,6 +1172,7 @@ name = "ddc-gen"
 version = "1.4.1"
 dependencies = [
  "ddc-geom",
+ "ddc-io",
  "ddc-model",
  "serde_json",
  "sha2 0.10.9",
@@ -1201,7 +1202,6 @@ dependencies = [
  "bytes",
  "calamine",
  "ddc-bridge-proto",
- "ddc-gen",
  "ddc-geom",
  "ddc-io",
  "ddc-model",

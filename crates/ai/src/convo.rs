@@ -21,9 +21,9 @@ use web_time::{Duration, Instant};
 
 const SYSTEM_RAW: &str = include_str!("../data/system.md");
 
-/// The system prompt as the setting `ai.generator_tools` has it.
+/// The system prompt: the assistant builds with editor tools only.
 fn system_base() -> String {
-    toolset::system_text(SYSTEM_RAW, toolset::generator_tools())
+    toolset::system_text(SYSTEM_RAW, false)
 }
 
 /// The system prompt with the person's interface locale it falls back to and names things in.
@@ -745,7 +745,7 @@ impl Conversation {
     pub fn set_lang(&mut self, tag: &str) {
         self.lang = crate::refusal::lang(tag);
         if let Some(m) = self.messages.first_mut().filter(|m| m.role == Role::System) {
-            *m = Message::text(Role::System, system_prompt(ddc_gen::project::names::locale(tag)));
+            *m = Message::text(Role::System, system_prompt(ddc_geom::locale::locale(tag)));
         }
     }
 
@@ -2061,7 +2061,7 @@ mod tests {
         assert!(!sent(&reqs[0], "move_elements") && sent(&reqs[0], "load_tools"));
         assert!(sent(&reqs[1], "move_elements") && sent(&reqs[2], "move_elements"));
         let r = results(&reqs[1].messages);
-        assert!(r[0].1.contains("origin") && !r[0].2, "{r:?}");
+        assert!(r[0].1.contains("fire access and sun") && !r[0].2, "{r:?}");
         assert!(r[1].1.contains("move_elements") && !r[1].2, "{r:?}");
         assert!(c.loaded_groups().contains("modify"));
         assert_eq!(turn(&mut c, Mode::Propose, &mut host).0, Ok(TurnEnd::Answered));

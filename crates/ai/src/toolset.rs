@@ -85,8 +85,8 @@ fn data() -> &'static Data {
     })
 }
 
-/// The tools that run the project generator. Off by default (setting `ai.generator_tools`):
-/// the chat neither offers nor runs them, the code stays.
+/// Commands of the offline generator. They run from the app's own windows only: no setting
+/// gives them to the assistant.
 pub const GENERATOR_TOOLS: [&str; 21] = [
     "generate_project", "revise_project", "list_generators", "describe_generator", "run_generator",
     "generate_options", "list_options", "discard_option", "deliver_project", "generate_block",
@@ -123,9 +123,14 @@ impl Drop for GeneratorToolsScope {
     }
 }
 
-/// A tool the chat may offer and run under the current setting.
+/// A tool the assistant can have: the generator's own commands are never among them.
+pub fn in_build(name: &str) -> bool {
+    !GENERATOR_TOOLS.contains(&name)
+}
+
+/// A tool the chat may offer and run.
 pub fn tool_on(name: &str) -> bool {
-    generator_tools() || !GENERATOR_TOOLS.contains(&name)
+    in_build(name)
 }
 
 /// Every group, whatever the setting.
@@ -326,24 +331,12 @@ pub fn topics() -> &'static [Topic] {
                 out.push(Topic { name: name.to_string(), kind: "block", summary: short(&l[name.len()..]) });
             }
         }
-        for g in ddc_gen::registry() {
-            out.push(Topic { name: g.id().to_string(), kind: "generator", summary: short(g.summary()) });
-        }
-        for t in ddc_gen::project::Typology::NAMES {
-            let summary = "a generate_project typology".to_string();
-            out.push(Topic { name: t.to_string(), kind: "typology", summary });
-        }
         out
     })
 }
 
-/// Generator and typology topics belong to the generator tools.
-fn shown(t: &&Topic) -> bool {
-    generator_tools() || !matches!(t.kind, "generator" | "typology")
-}
-
 fn names_of(kind: &str) -> String {
-    let v: Vec<&str> = topics().iter().filter(shown).filter(|t| t.kind == kind).map(|t| t.name.as_str()).collect();
+    let v: Vec<&str> = topics().iter().filter(|t| t.kind == kind).map(|t| t.name.as_str()).collect();
     v.join(", ")
 }
 
@@ -351,11 +344,10 @@ fn help_schema() -> ToolSchema {
     ToolSchema {
         name: HELP.to_string(),
         description: format!(
-            "Full description and input of any tool, or how to build something. Topics (ask in any language, the names are English): notes: {}; worked scripts for run_script: {}; script blocks: {}{}. A topic \"all\" lists them with summaries.",
+            "Full description and input of any tool, or how to build something. Topics (ask in any language, the names are English): notes: {}; worked scripts for run_script: {}; script blocks: {}. A topic \"all\" lists them with summaries.",
             names_of("note"),
             names_of("recipe"),
             names_of("block"),
-            if generator_tools() { format!("; generators: {}", names_of("generator")) } else { String::new() },
         ),
         input_schema: json!({
             "type": "object",
@@ -377,7 +369,7 @@ fn normal(topic: &str) -> String {
 fn index_text() -> String {
     topics()
         .iter()
-        .filter(shown)
+
         .map(|t| format!("{} [{}]: {}", t.name, t.kind, t.summary))
         .collect::<Vec<_>>()
         .join("\n")
@@ -393,7 +385,7 @@ fn close_to(topic: &str) -> Vec<&'static Topic> {
         .collect();
     topics()
         .iter()
-        .filter(shown)
+
         .filter(|t| {
             let hay = format!("{} {}", t.name, t.summary).to_lowercase();
             words.iter().any(|w| hay.contains(w.as_str()))
@@ -413,16 +405,6 @@ fn topic_answer(t: &str) -> Option<ToolOutcome> {
         });
         return Some(ToolOutcome::ok(out.to_string()));
     }
-    if let Some(g) = ddc_gen::registry().iter().find(|g| generator_tools() && g.id() == t) {
-        let params: Vec<J> = g
-            .params()
-            .iter()
-            .map(|p| json!({"name": p.name, "min": p.min, "max": p.max, "default": p.default, "help": p.help}))
-            .collect();
-        let out = json!({"generator": t, "kind": "generator", "summary": g.summary(),
-                         "variants": g.variants(), "params": params});
-        return Some(ToolOutcome::ok(out.to_string()));
-    }
     let blocks = ddc_script::recipes::block_lines(t);
     if !blocks.is_empty() {
         let with: Vec<&str> = ddc_script::recipes::RECIPES
@@ -433,11 +415,6 @@ fn topic_answer(t: &str) -> Option<ToolOutcome> {
         let out = json!({"block": t, "kind": "script block", "options": blocks,
                          "worked_scripts": with,
                          "note": "a block is called inside run_script as name{options}; script_recipes lists them all"});
-        return Some(ToolOutcome::ok(out.to_string()));
-    }
-    if generator_tools() && ddc_gen::project::Typology::NAMES.contains(&t) {
-        let out = json!({"typology": t, "kind": "typology",
-                         "next": "generate_project with spec.typology; norms_programme gives its room programme"});
         return Some(ToolOutcome::ok(out.to_string()));
     }
     None
@@ -544,39 +521,6 @@ pub fn tokens_est(tools: &[ToolSchema]) -> u64 {
 mod tests {
     use super::*;
 
-    #[test]
-    fn lattice_frame_note_names_a_real_generator_and_its_params() {
-        let r = recipe("lattice_frame").unwrap();
-        let g = ddc_gen::registry().iter().find(|g| g.id() == "steel_frame").expect("steel_frame generator");
-        assert!(r.contains("run_generator") && r.contains("connect_members"), "{r}");
-        for p in ["kind", "pattern", "tower_height", "base_width", "platform_1", "platform_2", "platform_3", "detail"] {
-            assert!(r.contains(&format!("\"{p}\"")), "recipe lacks {p}");
-            assert!(g.params().iter().any(|d| d.name == p), "steel_frame has no param {p}");
-        }
-        for t in ["run_generator", "connect_members"] {
-            assert!(catalog::find(t).is_some(), "no tool {t}");
-        }
-        assert!(r.contains("lattice_tower_300") && r.find("run_generator") < r.find("run_script"), "{r}");
-    }
-
-    /// A request for a tower "at excellent detail" in one line: the recipe must say which detail
-    /// that is and that the same call joins the nodes, and the system prompt must send a tower to the recipe.
-    #[test]
-    fn a_detailed_tower_brief_finds_detail_3_and_the_joints() {
-        let r = recipe("lattice_frame").unwrap();
-        assert!(r.contains("detail 3 when the brief asks for high, fine, excellent or full detail"), "{r}");
-        assert!(r.contains("a detailed tower is a single run_generator call: do not call connect_members after it"), "{r}");
-        assert!(r.contains("\"joints\": \"all\""), "{r}");
-        let g = ddc_gen::registry().iter().find(|g| g.id() == "steel_frame").expect("steel_frame generator");
-        assert!(g.params().iter().any(|d| d.name == "joints"), "steel_frame has no joints param");
-        let sys = include_str!("../data/system.md");
-        assert!(sys.contains("An open steel lattice on legs") && sys.contains("`help` lattice_frame"));
-        // the prompt teaches primitives: no object is routed to a template
-        for gone in ["300 m kind", "nearest recipe", "landmark"] {
-            assert!(!sys.contains(gone), "system prompt still says {gone}");
-        }
-    }
-
     /// A hard-case brief in any of five languages preloads the group its recipe needs, the
     /// recipe (or tool) exists, and the system prompt names it for that subject.
     /// A Russian prompt from the test data file (a string, or a list of strings).
@@ -619,23 +563,6 @@ mod tests {
     }
 
     #[test]
-    fn h08_metro_station_brief_finds_its_recipe() {
-        let _on = generator_tools_scope(true);
-        routes(
-            [
-                "Underground metro station 18 m below ground",
-                "Eine U-Bahn-Station 18 m unter der Erde",
-                "Una estación de metro subterránea a 18 m",
-                ru("metro").as_str(),
-                "地下18米的地铁车站",
-            ],
-            "station",
-            "plan_station",
-            "an underground box of levels",
-        );
-    }
-
-    #[test]
     fn h10_arch_bridge_brief_finds_its_recipe() {
         routes(
             [
@@ -670,7 +597,7 @@ mod tests {
     #[test]
     fn h14_tower_platform_brief_finds_its_recipe() {
         let r = recipe("lattice_frame").unwrap();
-        assert!(r.contains("One more platform on a built tower") && r.contains("never rerun the generator"), "{r}");
+        assert!(r.contains("One more platform on a built tower") && r.contains("never rebuild the tower"), "{r}");
         routes(
             [
                 "Add one more viewing platform at 200 m on the lattice tower",
@@ -701,17 +628,6 @@ mod tests {
         );
     }
 
-    /// A transmission pylon asked for in any of the three languages finds the power_line service.
-    #[test]
-    fn the_tower_recipe_names_the_power_line_pylon_in_every_language() {
-        let r = recipe("lattice_frame").unwrap();
-        for w in [ru("pylon").as_str(), "power pylon", "Strommast", "\"service\": \"power_line\""] {
-            assert!(r.contains(w), "recipe lacks {w}");
-        }
-        let g = ddc_gen::registry().iter().find(|g| g.id() == "steel_frame").expect("steel_frame generator");
-        assert!(g.params().iter().any(|d| d.name == "service"), "steel_frame has no service param");
-    }
-
     #[test]
     fn every_catalog_tool_is_core_or_in_exactly_one_group() {
         let mut seen: BTreeMap<&str, usize> = BTreeMap::new();
@@ -721,8 +637,9 @@ mod tests {
         for s in catalog::catalog() {
             assert_eq!(seen.remove(s.name), Some(1), "{}", s.name);
         }
+        seen.retain(|t, _| crate::toolset::in_build(t));
         assert!(seen.is_empty(), "not in the catalog: {seen:?}");
-        for k in data().short.keys() {
+        for k in data().short.keys().filter(|k| in_build(k)) {
             assert!(catalog::find(k).is_some(), "short for unknown {k}");
         }
         assert!(groups().len() >= 8 && data().recipes.len() >= 6);
@@ -738,10 +655,9 @@ mod tests {
         let all: BTreeSet<String> = groups().iter().map(|g| g.name.clone()).collect();
         let every = chat_schemas(Mode::Propose, true, &all);
         let everything = tokens_est(&every);
-        let gp = core.iter().find(|t| t.name == "generate_project").map(|t| tokens_est(std::slice::from_ref(t)));
         eprintln!(
             "tool schemas: catalog {} tools ~{before} tokens; chat core {} tools ~{after}; \
-             all groups {} tools ~{everything}; generate_project ~{gp:?}",
+             all groups {} tools ~{everything}",
             full.len(),
             core.len(),
             every.len()
@@ -761,7 +677,7 @@ mod tests {
         let with = chat_schemas(Mode::Propose, true, &data);
         assert_eq!(names(&with[..core.len()]), names(&core));
         assert!(with.len() > core.len());
-        for t in ["generate_project", "revise_project", "create_geometry", "query_elements"] {
+        for t in ["generate_project", "revise_project", "create_geometry", "query_elements"].into_iter().filter(|t| crate::toolset::in_build(t)) {
             assert!(core.iter().any(|x| x.name == t), "{t}");
         }
         assert!(core.iter().all(|t| t.name != "move_elements" && t.name != "deliver_project"));
@@ -793,21 +709,11 @@ mod tests {
     fn the_long_tool_texts_moved_out_of_the_chat_are_in_help() {
         let mut loaded = BTreeSet::new();
         let mut ask = |t: &str| meta_call(HELP, Some(&json!({"topic": t})), Mode::Propose, true, &mut loaded).text;
-        let gp = ask("generate_project");
-        for hint in [
-            "guest rooms, reception, restaurant",
-            "tower_podium",
-            "Setback and cantilever step a bar",
-            "Data centre: tag rooms data_hall",
-            "help equipment_fitout",
-        ] {
-            assert!(gp.contains(hint), "generate_project: {hint}");
-        }
         let cg = ask("create_geometry");
         for hint in ["{by: network", "planarize: rounds", "{shape: hypar", "kind: roof|slab", "keep_tool"] {
             assert!(cg.contains(hint), "create_geometry: {hint}");
         }
-        for (tool, pointer) in [("generate_project", "help generate_project"), ("create_geometry", "help create_geometry")] {
+        for (tool, pointer) in [("generate_project", "help generate_project"), ("create_geometry", "help create_geometry")].into_iter().filter(|(t, _)| crate::toolset::in_build(t)) {
             let w = wire(catalog::find(tool).unwrap()).description;
             assert!(w.contains(pointer), "{tool}: {w}");
             assert!(w.len() < catalog::find(tool).unwrap().summary.len() / 2, "{tool} still long");
@@ -828,29 +734,16 @@ mod tests {
             "named in `skipped`",
             "x east, z up",
             "shape: chs",
-            "draws no terrain",
             "toposolid",
-            "washing machine, dishwasher, cooker",
-            "Ventilation is automatic",
             "exactly one of filter text",
             "a bare level=3 is the third level by elevation",
-            "brief_check says which were built",
-            "lock it after the draft",
-            "norms_programme gives one",
-            "ends vertical",
-            "roof.vault_*",
-            "passenger traffic",
-            "building height rule",
-            "a list such as rooms is replaced whole",
             "and the ones they cleared",
             "in_frame",
             "pixel cap",
-            "the IFC storeys follow the sum of the heights below",
         ] {
             assert!(notes.contains(hint), "field_notes: {hint}");
         }
         for (tool, phrase) in [
-            ("revise_project", "gets a new item that changes, adds and deletes only what differs"),
             ("norms_programme", "allowed kinds"),
             ("view_snapshot", "taken offscreen"),
             ("render_plan", "Capped in pixels"),
@@ -868,39 +761,13 @@ mod tests {
             let long = crate::limits::with_limits(tool, s.summary);
             assert!(wire(s).description.len() < long.len(), "{tool} chat text is not shorter");
         }
-        for tool in ["create_geometry", "create_elements", "update_elements", "generate_project"] {
+        for tool in ["create_geometry", "create_elements", "update_elements", "generate_project"].into_iter().filter(|t| in_build(t)) {
             let w = wire(catalog::find(tool).unwrap());
             assert!(w.input_schema.to_string().contains("help field_notes"), "{tool}: no pointer to field_notes");
         }
         let data = group_of("clash");
         assert_eq!((data, group_of("norms_programme")), (Some("data"), Some("data")));
         assert!(intent_groups("find the clashes between the beams").contains("data"));
-    }
-
-    /// Notes trimmed from the design schema stay reachable through help.
-    #[test]
-    fn the_design_notes_moved_out_of_the_schema_are_in_help() {
-        let t = recipe("design_fields").expect("design_fields note");
-        for hint in [
-            "footprint only",
-            "negative grows",
-            "core stays put",
-            "wings round corner halls",
-            "first storey (ground 0)",
-            "planters on flat and podium roofs",
-            "roofed courtyard, floor on the ground slab",
-            "plain bar only",
-            "outline must be seen whole from one inner point",
-            "bearing walls",
-            "columns on every grid crossing",
-            "concrete corridor spine",
-            "default concrete",
-            "default true",
-            "default 3",
-        ] {
-            assert!(t.contains(hint), "{hint}");
-        }
-        assert!(topics().iter().any(|x| x.name == "design_fields"));
     }
 
     #[test]
@@ -925,8 +792,8 @@ mod tests {
         assert!(intent_groups("Remove the old note").is_empty());
         assert!(intent_groups(&ru("ducts")).contains("mep"));
         // the words are data in any script; an unspaced script matches inside a word
-        assert!(intent_groups("\u{5730}\u{4E0B}\u{9244}\u{306E}\u{99C5}\u{3092}\u{8A2D}\u{8A08}").contains("station"), "ja");
-        assert!(intent_groups("\u{0645}\u{062D}\u{0637}\u{0629} \u{0645}\u{062A}\u{0631}\u{0648}").contains("station"), "ar");
+        assert!(intent_groups("\u{5730}\u{4E0B}\u{9244}\u{306E}\u{99C5}\u{3092}\u{8A2D}\u{8A08}").contains("modify"), "ja");
+        assert!(intent_groups("\u{0645}\u{062D}\u{0637}\u{0629} \u{0645}\u{062A}\u{0631}\u{0648}").contains("modify"), "ar");
         // one prompt per language family: common trade words load their group
         for (lang, text, group) in [
             ("de", "Verlege den Luftkanal und die Heizung im Keller", "mep"),
@@ -939,11 +806,11 @@ mod tests {
             ("ko", "덕트와 배관을 연결해줘", "mep"),
             ("ar", "أضف مجاري الهواء وأنابيب التدفئة", "mep"),
             ("hi", "डक्ट और पाइप जोड़ो", "mep"),
-            ("de", "Erstelle den Bahnsteig der U-Bahnhof", "station"),
-            ("es", "Diseña un andén de estación subterránea", "station"),
-            ("ko", "지하철 승강장을 설계해줘", "station"),
-            ("fr", "Dessine la chaufferie et la station de pompage", "plant"),
-            ("tr", "Kazan dairesi ve pompa istasyonu tasarla", "plant"),
+            ("de", "Erstelle den Bahnsteig der U-Bahnhof", "modify"),
+            ("es", "Diseña un andén de estación subterránea", "modify"),
+            ("ko", "지하철 승강장을 설계해줘", "modify"),
+            ("fr", "Dessine la chaufferie et la station de pompage", "mep"),
+            ("tr", "Kazan dairesi ve pompa istasyonu tasarla", "mep"),
             ("pt", "Gere as pranchas do projeto executivo", "drawings"),
             ("zh", "导出施工图纸", "drawings"),
             ("hi", "सब दीवारों का रंग बदलो और हाइलाइट करो", "view"),
@@ -1014,7 +881,7 @@ mod tests {
     }
 
     #[test]
-    fn a_stadium_roof_ring_on_masts_loads_the_generators_in_every_language() {
+    fn a_stadium_roof_ring_on_masts_loads_the_scripts_in_every_language() {
         for b in [
             "A bowl with tribunes and a roof ring on masts",
             ru("stadium_ring").as_str(),
@@ -1023,9 +890,9 @@ mod tests {
         ] {
             assert!(intent_groups(b).contains("scripts"), "{b}");
         }
-        assert!(groups().iter().any(|g| g.name == "scripts" && g.tools.iter().any(|t| t == "run_generator")));
+        assert!(groups().iter().any(|g| g.name == "scripts" && g.tools.iter().any(|t| t == "run_script")));
         let r = meta_call(HELP, Some(&json!({"topic": "raked_tiers"})), Mode::Propose, true, &mut BTreeSet::new());
-        assert!(!r.is_error && r.text.contains("stadium_ring"), "{}", r.text);
+        assert!(!r.is_error && r.text.contains("roof ring on masts"), "{}", r.text);
     }
 
     #[test]
@@ -1051,7 +918,7 @@ mod tests {
         let _on = generator_tools_scope(true);
         let mut loaded = BTreeSet::new();
         let mut ask = |t: &str| meta_call(HELP, Some(&json!({"topic": t})), Mode::Propose, true, &mut loaded);
-        for (topic, kind) in [("long_span_roof", "truss_hall"), ("arch_span", "arch_bridge"), ("cantilever_ring", "cantilever_ring")] {
+        for (topic, kind) in [("long_span_roof", "plane trusses"), ("arch_span", "twin arches"), ("cantilever_ring", "cantilever trusses")] {
             let r = ask(topic);
             assert!(!r.is_error && r.text.contains(kind), "{topic}: {}", r.text);
         }
@@ -1060,27 +927,24 @@ mod tests {
             assert!(!r.is_error && r.text.contains("\"script\""), "{name}: {}", r.text);
         }
         let hall = ask("long_span_roof").text;
-        for w in ["outfit", "roof", "sliding door", "crane runway", "rooms"] {
+        for w in ["purlins", "roof", "sliding door", "crane runway", "rooms"] {
             assert!(hall.contains(w), "the hangar recipe names the {w}");
         }
         let bridge = ask("arch_span").text;
-        assert!(bridge.contains("deck_freq_hz"), "the bridge recipe names the vibration metrics");
+        assert!(bridge.contains("No vibration or deflection check"), "the bridge recipe says what is not checked");
         let r = ask("arches_and_vaults");
         assert!(r.text.contains("param(\\\"length\\\""), "params are listed: {}", r.text);
         for b in ["tower", "arch", "bridge", "space_frame", "run_script space_frame", "Space Frame", "surf.dome"] {
             let r = ask(b);
             assert!(!r.is_error && r.text.contains("script block"), "{b}: {}", r.text);
         }
-        for g in ddc_gen::registry() {
-            let r = ask(g.id());
-            assert!(!r.is_error && r.text.contains("\"generator\""), "{}: {}", g.id(), r.text);
-        }
         assert!(!ask("run_script").is_error);
         // a miss lists everything with summaries and names the near ones
         let miss = ask("qwerty flange");
         assert!(miss.is_error && miss.text.contains("tiered_frame") && miss.text.contains("arches_and_vaults"), "{}", miss.text);
         let all = ask("all");
-        assert!(!all.is_error && all.text.contains("long_span_grid") && all.text.contains("typical_floor"), "{}", all.text);
+        assert!(!all.is_error && all.text.contains("long_span_grid"), "{}", all.text);
+        assert!(!all.text.contains("typical_floor"), "a generator is still a topic: {}", all.text);
         // topics are techniques: no help topic is a named object
         for gone in ["lattice_tower", "stadium_ring", "stadium_bowl", "metro_station", "pagoda_tiers", "tied_arch_bridge", "ferris_wheel"] {
             assert!(!all.text.contains(&format!("{gone} [")), "{gone} is still a topic");
@@ -1093,9 +957,6 @@ mod tests {
         let d = help_schema().description;
         for (name, _) in ddc_script::recipes::RECIPES {
             assert!(d.contains(name), "{name} missing from the help description");
-        }
-        for g in ddc_gen::registry() {
-            assert!(d.contains(g.id()), "{}", g.id());
         }
         for b in ["tower", "space_frame", "bridge", "arch"] {
             assert!(d.contains(b), "{b}");
@@ -1118,9 +979,19 @@ mod tests {
         assert!(load.is_error);
         let sys = system_text(include_str!("../data/system.md"), false);
         assert!(!sys.contains("generator") && !sys.contains("generate_project") && !sys.contains("{gen}"));
-        let on = system_text(include_str!("../data/system.md"), true);
-        assert!(on.contains("## Building briefs") && !on.contains("{nogen}"));
+        // the old setting gives the assistant nothing back
         let _on = generator_tools_scope(true);
-        assert!(chat_schemas(Mode::Propose, true, &BTreeSet::new()).iter().any(|t| t.name == "generate_project"));
+        let sent = chat_schemas(Mode::Propose, true, &all);
+        assert!(sent.iter().all(|t| !GENERATOR_TOOLS.contains(&t.name.as_str())));
+    }
+
+    /// No help text the assistant can open sends it to a generator command.
+    #[test]
+    fn help_texts_name_no_generator_command() {
+        for (name, text) in &data().recipes {
+            for t in GENERATOR_TOOLS.iter().filter(|t| t.contains('_')).chain(&["steel_frame", "spec.design", "design.s"]) {
+                assert!(!text.contains(t), "{name} names {t}");
+            }
+        }
     }
 }

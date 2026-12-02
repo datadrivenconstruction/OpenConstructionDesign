@@ -85,6 +85,8 @@ fn a_changed_contract_needs_a_higher_version() {
 #[test]
 fn the_schema_matches_its_snapshot() {
     let export = registry::export();
+    let cmds = export["commands"].as_array().unwrap();
+    assert!(cmds.iter().all(|c| !c["id"].as_str().is_some_and(|id| ddc_ai::toolset::GENERATOR_TOOLS.contains(&id))));
     let now = serde_json::to_string_pretty(&export).unwrap() + "\n";
     let path = manifest().join(SNAPSHOT);
     if let Ok(text) = std::fs::read_to_string(&path) {
@@ -630,5 +632,20 @@ fn the_prompt_sends_every_sum_through_a_tool() {
         assert!(sys.contains(&format!("`{name}`")), "{name} is not named");
         let s = catalog::find(name).unwrap_or_else(|| panic!("{name} is not a tool"));
         assert!(s.read_only(), "{name} must only read");
+    }
+}
+
+/// The generator's menu commands keep their saved input, though no AI lists them.
+#[test]
+#[cfg(feature = "generator")]
+fn the_menu_commands_match_their_snapshot() {
+    let saved: J = serde_json::from_str(include_str!("data/generator_commands.v1.json")).unwrap();
+    let saved = saved["commands"].as_array().unwrap();
+    assert_eq!(saved.len(), catalog::menu().len());
+    for c in saved {
+        let id = c["id"].as_str().unwrap();
+        let s = catalog::find_menu(id).unwrap_or_else(|| panic!("{id} is gone"));
+        assert_eq!(c["version"], s.version, "{id}");
+        assert_eq!(c["input"], (s.input)().to_json(), "{id}: input changed without a version bump");
     }
 }
