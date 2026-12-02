@@ -251,6 +251,31 @@ fn a_type_table_word_is_taken_as_the_type_category() {
 }
 
 #[test]
+fn a_member_type_may_be_a_catalogue_section() {
+    let mut ed = editor();
+    let (mut s, provider) = run(
+        &mut ed,
+        vec![
+            tool(
+                "create_elements",
+                json!({"title": "Types", "cat": "member_type", "items": [{"name": "Post", "fields": {"shape": "HEA 360", "material": "Steel"}}]}),
+            ),
+            tool("suggest_connections", json!({"members": ["column:n3"]})),
+        ],
+    );
+    let results = tool_results(&provider);
+    assert!(!results[0].1, "{results:?}");
+    assert!(results[1].1 && results[1].0.contains("connect_members"), "{results:?}");
+    apply_and_check(&mut s, &mut ed);
+    let shape: String = ed
+        .model
+        .sql()
+        .query_row("SELECT shape FROM member_type WHERE name='Post'", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(shape, "i 0.35 0.3 0.01 0.0175");
+}
+
+#[test]
 fn a_negative_size_is_refused_before_it_reaches_the_plan() {
     let mut ed = Editor::new_in_memory().unwrap();
     let level = ed.level;
