@@ -1,0 +1,235 @@
+[
+ {
+  "name": "new wall",
+  "text": "Построить эту наружную стену.",
+  "facts": [
+   [
+    "wall_length",
+    "10",
+    "m"
+   ],
+   [
+    "wall_height",
+    "3",
+    "m"
+   ],
+   [
+    "openings_area",
+    "6.6",
+    "m2"
+   ],
+   [
+    "plaster_thickness",
+    "15",
+    "mm"
+   ],
+   [
+    "insulation_thickness",
+    "160",
+    "mm"
+   ],
+   [
+    "block_thickness",
+    "365",
+    "mm"
+   ]
+  ]
+ },
+ {
+  "name": "plaster repair",
+  "text": "Knock off the loose plaster and restore it. 20 mm thick. Only where it is loose.",
+  "facts": [
+   [
+    "wall_net_area",
+    "23.4",
+    "m2"
+   ]
+  ]
+ },
+ {
+  "name": "stucco cornice",
+  "text": "Вернуть профиль лепного карниза в зале, здание под охраной.",
+  "facts": [
+   [
+    "cornice_length",
+    "38",
+    "m"
+   ]
+  ]
+ },
+ {
+  "name": "opening in load wall",
+  "text": "Make a doorway in this wall, it carries the floor above.",
+  "facts": [
+   [
+    "opening_width",
+    "1.0",
+    "m"
+   ],
+   [
+    "opening_height",
+    "2.1",
+    "m"
+   ],
+   [
+    "wall_thickness",
+    "240",
+    "mm"
+   ]
+  ]
+ },
+ {
+  "name": "riser, people live",
+  "text": "Заменить канализационный стояк по этажам, люди живут в доме.",
+  "facts": [
+   [
+    "riser_length",
+    "15",
+    "m"
+   ],
+   [
+    "floors",
+    "5",
+    "pcs"
+   ]
+  ]
+ },
+ {
+  "name": "facade insulation",
+  "text": "Fassade mit 160 mm Mineralwolle dämmen, Fenster bleiben.",
+  "facts": [
+   [
+    "facade_net_area",
+    "410",
+    "m2"
+   ],
+   [
+    "opening_edges_length",
+    "186",
+    "m"
+   ],
+   [
+    "facade_height",
+    "11",
+    "m"
+   ]
+  ]
+ },
+ {
+  "name": "demolition, asbestos?",
+  "text": "Demolish the shed. The roof sheets may contain asbestos.",
+  "facts": [
+   [
+    "shed_volume",
+    "240",
+    "m3"
+   ],
+   [
+    "roof_area",
+    "85",
+    "m2"
+   ]
+  ]
+ },
+ {
+  "name": "crack injection",
+  "text": "Закачать смолу в трещины стены подвала, местами мокро.",
+  "facts": [
+   [
+    "wall_thickness",
+    "300",
+    "mm"
+   ]
+  ]
+ },
+ {
+  "name": "new roof",
+  "text": "Перекрыть крышу, утеплитель оставить, если он сухой.",
+  "facts": [
+   [
+    "slope_area",
+    "132",
+    "m2"
+   ],
+   [
+    "eaves_length",
+    "24",
+    "m"
+   ],
+   [
+    "ridge_length",
+    "12",
+    "m"
+   ]
+  ]
+ },
+ {
+  "name": "potholes",
+  "text": "Patch 3 potholes on the access road, the road must stay open.",
+  "facts": []
+ },
+ {
+  "name": "old stone cleaning",
+  "text": "Почистить старый каменный фасад, не повредить.",
+  "facts": [
+   [
+    "stone_area",
+    "95",
+    "m2"
+   ],
+   [
+    "listed",
+    "yes",
+    ""
+   ]
+  ]
+ },
+ {
+  "name": "move partition",
+  "text": "Trennwand 1,2 m nach links versetzen, Tür wiederverwenden.",
+  "facts": [
+   [
+    "wall_length",
+    "4.2",
+    "m"
+   ],
+   [
+    "wall_height",
+    "2.7",
+    "m"
+   ],
+   [
+    "door_count",
+    "1",
+    "pcs"
+   ]
+  ]
+ },
+ {
+  "name": "scaffold",
+  "text": "Доступ к фасаду для маляров на 6 недель, рядом тротуар и соседи.",
+  "facts": [
+   [
+    "facade_length",
+    "28",
+    "m"
+   ],
+   [
+    "facade_height",
+    "14",
+    "m"
+   ]
+  ]
+ },
+ {
+  "name": "boiler care",
+  "text": "Service the gas boiler once a year for 5 years.",
+  "facts": [
+   [
+    "boiler_count",
+    "1",
+    "pcs"
+   ]
+  ]
+ }
+]
