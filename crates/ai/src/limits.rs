@@ -235,6 +235,16 @@ limits! {
         tools: ["read_web"], doc: "at most {n} characters of a page; `truncated` says there is more", src: ["app/src/ai/doc_tools.rs::WEB_TEXT_MAX"];
     WEB_BYTES_MAX = "web_bytes_max", 8 * 1024 * 1024, Bytes, G, "a page or PDF is read in memory",
         tools: ["read_web"], doc: "at most {n} bytes are downloaded", src: ["app/src/ai/doc_tools.rs::WEB_BYTES_MAX"];
+    ASK_OPTIONS = "ask_options", 8, Count, G, "a question with more options is not one question",
+        tools: [], doc: "", src: ["app/src/ai/ask_tool.rs::MAX_OPTIONS"];
+    BATCH_POINTS = "batch_points", 200, Count, G, "one call stays small enough to check",
+        tools: [], doc: "", src: ["app/src/ai/batch_cmds.rs::MAX_POINTS"];
+    BATCH_WALLS = "batch_walls", 100, Count, G, "one call stays small enough to check",
+        tools: [], doc: "", src: ["app/src/ai/batch_cmds.rs::MAX_WALLS"];
+    BATCH_OPENINGS = "batch_openings", 200, Count, G, "one call stays small enough to check",
+        tools: [], doc: "", src: ["app/src/ai/batch_cmds.rs::MAX_OPENINGS"];
+    BATCH_STOREYS = "batch_storeys", 50, Count, G, "a building has a bounded number of storeys",
+        tools: [], doc: "", src: ["app/src/ai/batch_cmds.rs::MAX_STOREYS"];
     CARD_CHARS = "card_chars", 400, Chars, G, "an element card is a summary",
         tools: [], doc: "", src: ["app/src/ai/card.rs::CARD_MAX"];
     CARD_PART = "card_part", 80, Chars, G, "one card field is a summary",

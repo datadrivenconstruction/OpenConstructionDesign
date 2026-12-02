@@ -10,7 +10,7 @@ use ddc_ai::CallCx;
 use ddc_model::Model;
 use serde_json::{json, Value as J};
 use std::sync::mpsc;
-use std::time::{Duration, Instant};
+use web_time::{Duration, Instant};
 
 pub const HANDLERS: [(&str, Handler); 1] = [("ask_user", ask_user)];
 
@@ -25,7 +25,7 @@ pub const SAVE_STANDARDS: &str = "norms.standards";
 /// How long one question waits for the person before it counts as skipped.
 const WAIT: Duration = Duration::from_secs(30 * 60);
 const POLL: Duration = Duration::from_millis(100);
-const MAX_OPTIONS: usize = 8;
+const MAX_OPTIONS: usize = ddc_ai::limits::ASK_OPTIONS.us();
 
 pub fn ask_on(m: &Model) -> bool {
     super::ui::logic::policy_on(m.ai_policy(POLICY_ASK).ok().flatten().as_deref(), true)

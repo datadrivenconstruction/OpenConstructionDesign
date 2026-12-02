@@ -339,11 +339,11 @@ fn norms_programme() -> Schema {
 
 fn ask_user() -> Schema {
     obj(vec![
-        ("question", desc("One short question in the person's language", str_max(300))),
-        ("options", opt(desc("Answers to pick from, at most 8 (canonical ids when save_as is set)", arr_max(str_max(100), 8)))),
-        ("allow_skip", opt(desc("Show the Skip button (default true)", bool_()))),
-        ("default", opt(desc("What you will use when the person skips; default: the first option", str_max(100)))),
-        ("save_as", opt(desc("Also store the answer in the project: norms.pack (option = pack id such as de, ru, us) or norms.standards (text)", enum_(&["norms.pack", "norms.standards"])))),
+        ("question", desc("Short, in the person's language", str_max(300))),
+        ("options", opt(desc("Answers (ids with save_as)", arr_max(str_max(100), 8)))),
+        ("allow_skip", opt(desc("Skip button, default true", bool_()))),
+        ("default", opt(desc("Used on skip; else the first option", str_max(100)))),
+        ("save_as", opt(desc("Store the answer: norms.pack (a pack id) or norms.standards (text)", enum_(&["norms.pack", "norms.standards"])))),
     ])
 }
 
@@ -3271,7 +3271,7 @@ mod tests {
         let reads = catalog().iter().filter(|s| s.access == Access::Read).count();
         let names: HashSet<_> = catalog().iter().map(|s| s.name).collect();
         assert_eq!(names.len(), catalog().len(), "duplicate tool name");
-        assert_eq!((reads, catalog().len() - reads), (62, 73));
+        assert_eq!((reads, catalog().len() - reads), (63, 72));
         assert_eq!(catalog().len(), 135);
     }
 

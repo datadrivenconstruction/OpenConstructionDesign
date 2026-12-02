@@ -15,10 +15,10 @@ use ddc_ai::registry::{CmdError, ErrorCode};
 use ddc_ai::CallCx;
 use serde_json::Value as J;
 
-const MAX_POINTS: usize = 200;
-const MAX_WALLS: usize = 100;
-const MAX_OPENINGS: usize = 200;
-const MAX_STOREYS: u64 = 50;
+const MAX_POINTS: usize = ddc_ai::limits::BATCH_POINTS.us();
+const MAX_WALLS: usize = ddc_ai::limits::BATCH_WALLS.us();
+const MAX_OPENINGS: usize = ddc_ai::limits::BATCH_OPENINGS.us();
+const MAX_STOREYS: u64 = ddc_ai::limits::BATCH_STOREYS.value;
 /// Endpoints closer than this are one point (a millimetre).
 const JOIN: f64 = 1e-3;
 

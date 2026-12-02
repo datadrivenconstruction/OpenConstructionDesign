@@ -66,7 +66,8 @@ fn truss_hall_detail_3_lands_with_plates_bolts_and_its_report() {
     assert_eq!(prop(&m, anchor, "steel_frame.connections"), int(conns.len()));
     assert_eq!(prop(&m, anchor, "steel_frame.skipped_nodes"), int(skips.len()));
     let list = prop(&m, anchor, "steel_frame.skipped");
-    assert_eq!(list.matches("\n").count() + usize::from(!skips.is_empty()), skips.len(), "{list}");
+    // `prop` is the Debug text of the value: a line break reads as the two characters \n
+    assert_eq!(list.matches("\\n").count() + usize::from(!skips.is_empty()), skips.len(), "{list}");
     assert!(skips.iter().all(|s| !s.reason.is_empty() && s.at.iter().all(|c| c.is_finite())));
     // bounded: nothing like the 500k bolts of the first tower
     assert!(bolts <= 20 * metric(&metrics, "rivets") as i64 + 1000, "bolts {bolts}");

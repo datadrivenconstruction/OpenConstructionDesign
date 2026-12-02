@@ -259,7 +259,8 @@ impl Schema {
             }
             Schema::Enum(values) => match v.as_str() {
                 Some(s) if values.iter().any(|x| *x == s) => Ok(()),
-                _ => Err(format!("{path}: expected one of {}", values.join(", "))),
+                Some(s) => Err(format!("{path}: expected one of {}, got {s:?}", values.join(", "))),
+                None => Err(format!("{path}: expected one of {}", values.join(", "))),
             },
             Schema::Arr { item, max } => {
                 let Some(items) = v.as_array() else {
@@ -381,7 +382,7 @@ mod tests {
         );
         assert_eq!(
             err(json!({ "name": "x", "mode": "z" })),
-            "args.mode: expected one of a, b"
+            "args.mode: expected one of a, b, got \"z\""
         );
         assert_eq!(
             err(json!({ "name": "x", "mode": "a", "limit": 0 })),

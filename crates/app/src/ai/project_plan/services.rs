@@ -113,19 +113,37 @@ pub fn compile(cx: &mut CompileCx<'_>, op: &ServicesOp, out: &mut Vec<ModelStep>
         }
         let only = ddc_gen::GLayout { fixtures: new.to_vec(), ..Default::default() };
         let types = fixture_types(cx, out, &mut fam_types, &only)?;
+        // the import lists a level's walls by id, so a fixture's wall index names a model wall
+        let mut st = cx.ed.model.sql().prepare("SELECT id FROM wall WHERE level=?1 ORDER BY id").map_err(|e| PlanError(e.to_string()))?;
+        let wall_ids: Vec<i64> = st
+            .query_map(rusqlite::params![levels[k]], |r| r.get(0))
+            .and_then(|r| r.collect())
+            .map_err(|e| PlanError(e.to_string()))?;
+        drop(st);
         let mut g = vec![];
         for (i, (f, t)) in new.iter().zip(types).enumerate() {
             let rel = slots::fixture_base(block) + (had[k] + i) as u32;
             asked.insert(rel);
+            let hosted = f.wall.and_then(|w| Some((s.layout.walls.get(w)?, *wall_ids.get(w)?)));
+            let (at, rotation, host) = match hosted {
+                // a hosted family takes its point along the wall axis and its turn off the wall
+                Some((w, id)) => {
+                    let along = w.along(f.at);
+                    let (o, (tx, ty)) = (w.at(along), w.tangent(along));
+                    let (px, py) = (f.at.0 - o.0, f.at.1 - o.1);
+                    ((along, py * tx - px * ty, 0.0), f.rotation - ty.atan2(tx), Some(type_ref("wall", id)))
+                }
+                None => ((f.at.0, f.at.1, f.z), f.rotation, None),
+            };
             g.push(Want {
                 rel,
                 table: "comp",
                 elem: NewElem::Comp {
                     level: levels[k],
                     ctype: type_ref("comp_type", t),
-                    at: (f.at.0, f.at.1, f.z),
-                    rotation: f.rotation,
-                    host: None,
+                    at,
+                    rotation,
+                    host,
                     scale: f.scale,
                     min_clear: f.min_clear,
                 },
