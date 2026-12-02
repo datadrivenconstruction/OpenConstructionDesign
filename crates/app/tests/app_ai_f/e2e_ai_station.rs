@@ -24,15 +24,15 @@ fn a_deep_station_is_planned_on_new_levels_and_applied() {
     let levels_before = count(&ed.model, "level");
     let rules = json!({"station.peak_flow": 18000, "station.rail_depth": 18});
     let args = json!({"title": "Station", "why": "the line needs a station here", "rules": rules, "lang": "ru"});
-    let (mut s, provider) = run(&mut ed, vec![tool("plan_station", args)]);
-    let res = tool_results(&provider);
+    let (mut s, provider) = run_gen(&mut ed, vec![tool("plan_station", args)]);
+    let res = gen_results(&provider);
     assert_eq!(res.len(), 1, "{res:?}");
     let (text, err) = &res[0];
     assert!(!err, "{text}");
     for k in ["escalator_axes", "station.escalator_capacity", "excavation_depth", "gen.why.e.station_dwall"] {
         assert!(text.contains(k), "{k}: {text}");
     }
-    apply_and_check(&mut s, &mut ed);
+    apply_gen(&mut s, &mut ed);
 
     let mut rs = RuleSet::new();
     rs.set(Layer::Brief, "station.peak_flow", 18000.0).unwrap();
@@ -71,8 +71,8 @@ fn a_station_that_cannot_be_built_is_refused_by_its_rules() {
         (json!({"rules": {"massing.floors": 3}}), "only station.* rules"),
         (json!({"rules": {"station.peak_flow": 999999}}), "station.peak_flow"),
     ];
-    let (_s, provider) = run(&mut ed, cases.iter().map(|c| tool("plan_station", c.0.clone())).collect());
-    let res = tool_results(&provider);
+    let (_s, provider) = run_gen(&mut ed, cases.iter().map(|c| tool("plan_station", c.0.clone())).collect());
+    let res = gen_results(&provider);
     assert_eq!(res.len(), cases.len(), "{res:?}");
     for ((_, want), (text, err)) in cases.iter().zip(&res) {
         assert!(*err && text.contains(want), "want {want}: {text}");

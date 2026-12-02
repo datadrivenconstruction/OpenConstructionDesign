@@ -31,11 +31,11 @@ fn the_h07_data_centre_meets_every_oracle_after_apply() {
         "rules": {"dc.racks": 600}
     });
     let runs0 = count(&ed.model, "mep_run");
-    let (mut s, provider) = run(&mut ed, vec![tool("generate_project", json!({"spec": spec}))]);
-    let results = tool_results(&provider);
+    let (mut s, provider) = run_gen(&mut ed, vec![tool("generate_project", json!({"spec": spec}))]);
+    let results = gen_results(&provider);
     assert!(results.iter().all(|r| !r.1), "{results:?}");
     assert_eq!(count(&ed.model, "mep_run"), runs0, "nothing reaches the model before Apply");
-    apply_and_check(&mut s, &mut ed);
+    apply_gen(&mut s, &mut ed);
     assert!(count(&ed.model, "mep_run") > runs0);
 
     let facts = Facts::read(&ed.model).unwrap_or_else(|e| panic!("{e}"));

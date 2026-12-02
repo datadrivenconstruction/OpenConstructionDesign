@@ -3,6 +3,11 @@
 //! The assistant end to end: a real worker thread, a scripted model, no network.
 #![allow(dead_code)]
 
+#[cfg(feature = "generator")]
+mod menu;
+#[cfg(feature = "generator")]
+pub use menu::*;
+
 use crate::e2e_common::{assert_same, count, dump_except, hash_of, temp_file};
 use ddc_ai::fake::{self, Script, ScriptedProvider};
 use ddc_ai::{Limits, Mode, Part};
@@ -78,8 +83,6 @@ pub fn live_hash(m: &Model) -> u64 {
 }
 
 pub fn start(ed: &mut Editor, c: SessionCfg) -> UiSession {
-    // these scenarios drive the generator tools, which the chat offers only when asked for
-    ddc_ai::toolset::set_generator_tools(true);
     let view = view_of(ed);
     let mut s = UiSession::start(ed, c, view).unwrap();
     assert!(s.wait_idle(ed, WAIT), "the session did not open");
@@ -99,6 +102,17 @@ pub fn run(ed: &mut Editor, tools: Vec<Script>) -> (UiSession, Arc<ScriptedProvi
     let mut s = start(ed, cfg(provider.clone()));
     turn(&mut s, ed, "go", Mode::Propose);
     (s, provider)
+}
+
+/// What `help` answers the assistant in the chat about a topic.
+pub fn help_text(topic: &str) -> String {
+    let mut ed = Editor::new_in_memory().unwrap();
+    ed.reload().unwrap();
+    let (_s, p) = run(&mut ed, vec![tool("help", serde_json::json!({"topic": topic}))]);
+    let results = tool_results(&p);
+    assert_eq!(results.len(), 1, "{results:?}");
+    assert!(!results[0].1, "{results:?}");
+    results[0].0.clone()
 }
 
 pub fn plan_of(s: &UiSession) -> Arc<PlanView> {
@@ -470,15 +484,16 @@ pub fn water_run_ids(m: &Model) -> Vec<i64> {
 
 /// Applies the session's plan, then holds the applied model to every oracle of the named case
 /// file, each count oracle reported with its number.
-pub fn meets_every_oracle(case_file: &str, s: &mut UiSession, ed: &mut Editor, answer: &str) {
+#[cfg(feature = "generator")]
+pub fn meets_every_oracle(case_file: &str, s: &mut GenSession, ed: &mut Editor, answer: &str) {
     use ddc_app::ai::eval::case::{evals_dir, Case};
     use ddc_app::ai::eval::facts::Facts;
     use ddc_app::ai::eval::oracle::{evaluate, in_range, EvalCx};
     use ddc_app::ai::receipt::WriteReceipt;
     let case = Case::load(&evals_dir().join("cases").join(case_file)).unwrap();
-    let plan = plan_of(s);
+    let plan = gen_plan(s);
     let issues: Vec<_> = plan.issues.iter().chain(&plan.main_issues).cloned().collect();
-    let seq = apply_and_check(s, ed);
+    let seq = apply_gen(s, ed);
     let receipts = vec![WriteReceipt::build(&plan.diff, &plan.qty, &issues, seq as u64, true, &case.id)];
     let facts = Facts::read(&ed.model).unwrap();
     let mut short = vec![];

@@ -30,14 +30,14 @@ fn h12_german_hospital_through_the_tools_meets_every_oracle() {
                       "features": ["Lüftung", "Brandschutzklappen", "Isolierzimmer"]});
     let mut ed = Editor::new_in_memory().unwrap();
     ed.reload().unwrap();
-    let (mut s, provider) = run(&mut ed, vec![tool("generate_project", json!({"title": "Krankenhausflügel", "spec": spec}))]);
-    let res = tool_results(&provider);
+    let (mut s, provider) = run_gen(&mut ed, vec![tool("generate_project", json!({"title": "Krankenhausflügel", "spec": spec}))]);
+    let res = gen_results(&provider);
     assert!(res.len() == 1 && !res[0].1, "{res:?}");
     assert!(res[0].0.contains("hospital_wing"), "the word Krankenhaus finds the hospital wing: {}", res[0].0);
 
-    let plan = plan_of(&s);
+    let plan = gen_plan(&s);
     let issues: Vec<_> = plan.issues.iter().chain(&plan.main_issues).cloned().collect();
-    let seq = apply_and_check(&mut s, &mut ed);
+    let seq = apply_gen(&mut s, &mut ed);
     let receipts = vec![WriteReceipt::build(&plan.diff, &plan.qty, &issues, seq as u64, true, &case.id)];
     drop(s);
 

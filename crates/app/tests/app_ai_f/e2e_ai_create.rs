@@ -5,7 +5,7 @@
 
 use crate::{e2e_ai_common, e2e_common};
 
-use ddc_ai::fake::ScriptedProvider;
+use ddc_ai::fake::{Script, ScriptedProvider};
 use ddc_ai::Mode;
 use ddc_app::editor::Editor;
 use ddc_gen::{
@@ -65,13 +65,14 @@ fn editor() -> Editor {
     ed
 }
 
-fn generate(ed: &mut Editor) -> ddc_app::ai::UiSession {
-    let provider = ScriptedProvider::new(script(vec![tool(
+fn generate(ed: &mut Editor) -> GenSession {
+    let g = GenScript::new(script(vec![tool(
         "run_generator",
         json!({"id": "test.room", "params": {"width": 6.0}, "variants": 2}),
     )]));
-    let mut s = start(ed, with_generators(cfg(provider), vec![&ROOM_BOX]));
-    turn(&mut s, ed, "a room 6 m wide", Mode::Propose);
+    let c = with_generators(cfg(ScriptedProvider::new(vec![])), vec![&ROOM_BOX]);
+    let mut s = start_gen_with(ed, c, g);
+    turn_gen(&mut s, ed);
     s
 }
 
@@ -79,14 +80,14 @@ fn generate(ed: &mut Editor) -> ddc_app::ai::UiSession {
 fn a_generated_layout_is_previewed_and_applied_exactly() {
     let mut ed = editor();
     let mut s = generate(&mut ed);
-    let plan = plan_of(&s);
+    let plan = gen_plan(&s);
     assert_eq!(plan.variants.len(), 2);
     assert_eq!(
         count(&ed.model, "wall"),
         0,
         "nothing reaches the live model before Apply"
     );
-    apply_and_check(&mut s, &mut ed);
+    apply_gen(&mut s, &mut ed);
     assert_eq!(count(&ed.model, "wall"), 4);
     assert_eq!(count(&ed.model, "opening"), 1);
     assert_eq!(count(&ed.model, "room"), 1);
@@ -97,10 +98,9 @@ fn a_generated_layout_is_previewed_and_applied_exactly() {
 fn another_variant_replaces_the_first_one_on_the_scratch_copy() {
     let mut ed = editor();
     let mut s = generate(&mut ed);
-    s.set_variant(1);
-    assert!(s.wait_idle(&mut ed, WAIT));
-    assert_eq!(plan_of(&s).variant, 1);
-    apply_and_check(&mut s, &mut ed);
+    gen_variant(&mut s, &mut ed, 1);
+    assert_eq!(gen_plan(&s).variant, 1);
+    apply_gen(&mut s, &mut ed);
     assert_eq!(
         count(&ed.model, "wall"),
         4,
@@ -117,7 +117,7 @@ fn another_variant_replaces_the_first_one_on_the_scratch_copy() {
 #[test]
 fn another_variant_unticks_what_was_built_on_the_first_one() {
     let mut ed = editor();
-    let provider = ScriptedProvider::new(script(vec![
+    let provider = GenScript::new(script(vec![
         tool(
             "run_generator",
             json!({"id": "test.room", "params": {"width": 6.0}, "variants": 2}),
@@ -127,18 +127,15 @@ fn another_variant_unticks_what_was_built_on_the_first_one() {
             json!({"title": "Door", "cat": "door", "items": [{"wall": "wall:n2", "along": 1.0}]}),
         ),
     ]));
-    let mut s = start(
-        &mut ed,
-        with_generators(cfg(provider.clone()), vec![&ROOM_BOX]),
-    );
-    turn(&mut s, &mut ed, "a room and a door", Mode::Propose);
-    let results = tool_results(&provider);
+    let c = with_generators(cfg(ScriptedProvider::new(vec![])), vec![&ROOM_BOX]);
+    let mut s = start_gen_with(&mut ed, c, provider.clone());
+    turn_gen(&mut s, &mut ed);
+    let results = gen_results(&provider);
     assert!(results.iter().all(|r| !r.1), "{results:?}");
-    assert_eq!(plan_of(&s).items[1].depends_on, vec![1]);
+    assert_eq!(gen_plan(&s).items[1].depends_on, vec![1]);
 
-    s.set_variant(1);
-    assert!(s.wait_idle(&mut ed, WAIT));
-    let plan = plan_of(&s);
+    gen_variant(&mut s, &mut ed, 1);
+    let plan = gen_plan(&s);
     assert!(
         !plan.items[1].checked,
         "the door was placed on the old layout"
@@ -147,7 +144,7 @@ fn another_variant_unticks_what_was_built_on_the_first_one() {
         plan.items[1].conflict.is_some(),
         "the reason must stay on the card"
     );
-    apply_and_check(&mut s, &mut ed);
+    apply_gen(&mut s, &mut ed);
     assert_eq!(
         count(&ed.model, "opening"),
         1,
@@ -159,10 +156,27 @@ fn another_variant_unticks_what_was_built_on_the_first_one() {
 fn choosing_the_same_variant_changes_nothing() {
     let mut ed = editor();
     let mut s = generate(&mut ed);
-    s.set_variant(0);
-    assert!(s.wait_idle(&mut ed, WAIT));
-    assert!(plan_of(&s).items[0].checked);
-    assert_eq!(plan_of(&s).variant, 0);
+    gen_variant(&mut s, &mut ed, 0);
+    assert!(gen_plan(&s).items[0].checked);
+    assert_eq!(gen_plan(&s).variant, 0);
+}
+
+/// "Allow large" is for drafts of the app's own windows: an agent that joins one takes it away.
+#[test]
+fn a_window_draft_takes_allow_large_until_an_agent_writes_to_it() {
+    let mut ed = editor();
+    let room = tool("run_generator", json!({"id": "test.room", "params": {"width": 6.0}, "variants": 1}));
+    let wall = tool("create_elements", json!({"title": "Wall", "cat": "wall", "items": [{"a": [0, 20], "b": [5, 20]}]}));
+    let done = || vec![Script::Text("done".to_string())];
+    let g = GenScript::new(vec![vec![room], done(), vec![wall], done()]);
+    let c = with_generators(cfg(ScriptedProvider::new(vec![])), vec![&ROOM_BOX]);
+    let mut s = start_gen_with(&mut ed, c, g.clone());
+    turn_gen(&mut s, &mut ed);
+    assert!(gen_allow_large(&mut s, &mut ed), "the window's own draft");
+    turn_gen(&mut s, &mut ed);
+    assert!(gen_results(&g).iter().all(|r| !r.1), "{:?}", gen_results(&g));
+    assert!(!gen_plan(&s).allow_large, "an agent wrote to it");
+    assert!(!gen_allow_large(&mut s, &mut ed), "and it stays off");
 }
 
 #[test]
@@ -333,23 +347,19 @@ fn every_generator_gives_a_sound_model_across_its_parameters() {
         for params in parameter_sets(*g, &base_params(g.id())) {
             let what = format!("{} {params}", g.id());
             let mut ed = editor();
-            let provider = ScriptedProvider::new(script(vec![tool(
-                "run_generator",
-                json!({"id": g.id(), "params": params, "variants": 3}),
-            )]));
-            let mut s = start(&mut ed, cfg(provider.clone()));
-            turn(&mut s, &mut ed, "make it", Mode::Propose);
-            if tool_results(&provider)[0].1 {
-                assert!(s.plan().is_none(), "{what}");
+            let args = json!({"id": g.id(), "params": params, "variants": 3});
+            let (mut s, script) = run_gen(&mut ed, vec![tool("run_generator", args)]);
+            if gen_results(&script)[0].1 {
+                assert!(gen_draft(&s).is_none(), "{what}");
                 continue;
             }
-            let variants = plan_of(&s).variants.len();
+            let variants = gen_plan(&s).variants.len();
             assert!((1..=3).contains(&variants), "{what}");
             let work =
                 ddc_model::Model::open_copy(&s.work_path().unwrap().to_string_lossy()).unwrap();
             assert_sound(&work, &what);
             drop(work);
-            apply_and_check(&mut s, &mut ed);
+            apply_gen(&mut s, &mut ed);
             assert_sound(&ed.model, &what);
             applied += 1;
         }
@@ -365,13 +375,9 @@ fn the_same_parameters_give_the_same_model() {
     for g in ddc_gen::registry() {
         let hash = || {
             let mut ed = editor();
-            let provider = ScriptedProvider::new(script(vec![tool(
-                "run_generator",
-                json!({"id": g.id(), "params": base_params(g.id())}),
-            )]));
-            let mut s = start(&mut ed, cfg(provider));
-            turn(&mut s, &mut ed, "make it", Mode::Propose);
-            s.apply(&mut ed).unwrap();
+            let args = json!({"id": g.id(), "params": base_params(g.id())});
+            let (mut s, _) = run_gen(&mut ed, vec![tool("run_generator", args)]);
+            gen_apply(&mut s, &mut ed);
             live_hash(&ed.model)
         };
         assert_eq!(hash(), hash(), "{}", g.id());

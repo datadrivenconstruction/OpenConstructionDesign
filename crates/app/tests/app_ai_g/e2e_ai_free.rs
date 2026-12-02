@@ -46,12 +46,12 @@ fn judge(id: &str, shell: bool) {
     let mut ed = Editor::new_in_memory().unwrap();
     ed.reload().unwrap();
     let errors_before = 0;
-    let (mut s, provider) = run(&mut ed, vec![tool("generate_project", json!({"spec": museum_spec(shell)}))]);
-    let results = tool_results(&provider);
+    let (mut s, provider) = run_gen(&mut ed, vec![tool("generate_project", json!({"spec": museum_spec(shell)}))]);
+    let results = gen_results(&provider);
     assert!(results.iter().all(|r| !r.1), "{results:?}");
-    let pv = plan_of(&s);
+    let pv = gen_plan(&s);
     let issues: Vec<_> = pv.issues.iter().chain(&pv.main_issues).cloned().collect();
-    let op = apply_and_check(&mut s, &mut ed);
+    let op = apply_gen(&mut s, &mut ed);
     let receipt = WriteReceipt::build(&pv.diff, &pv.qty, &issues, op.max(0) as u64, true, id);
     drop(s);
     let facts = Facts::read(&ed.model).unwrap();
@@ -130,9 +130,9 @@ fn shell_uv(s: &ddc_geom::nurbs::Surface, p: (f64, f64)) -> Option<(f64, f64)> {
 fn h06_walls_under_the_free_form_shell_reach_its_underside() {
     let mut ed = Editor::new_in_memory().unwrap();
     ed.reload().unwrap();
-    let (mut s, provider) = run(&mut ed, vec![tool("generate_project", json!({"spec": museum_spec(true)}))]);
-    assert!(tool_results(&provider).iter().all(|r| !r.1));
-    apply_and_check(&mut s, &mut ed);
+    let (mut s, provider) = run_gen(&mut ed, vec![tool("generate_project", json!({"spec": museum_spec(true)}))]);
+    assert!(gen_results(&provider).iter().all(|r| !r.1));
+    apply_gen(&mut s, &mut ed);
     drop(s);
     let m = &ed.model;
     let shells = m.shell_elems(None).unwrap();

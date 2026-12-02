@@ -48,13 +48,13 @@ fn semantics(p: &GProject) -> Vec<(Tally, Tally, Tally)> {
 fn a_generated_project_reads_back_as_it_was_built() {
     let mut ed = editor();
     let spec = json!({"typology": "office", "floors": 3, "footprint": {"polygon": [[0, 0], [36, 0], [30, 16], [6, 16]]}});
-    let (mut s, provider) = run(
+    let (mut s, provider) = run_gen(
         &mut ed,
         vec![tool("generate_project", json!({ "spec": spec }))],
     );
-    let r = tool_results(&provider);
+    let r = gen_results(&provider);
     assert!(!r[0].1, "{}", r[0].0);
-    apply_and_check(&mut s, &mut ed);
+    apply_gen(&mut s, &mut ed);
     let input = project_plan::stored(&ed.model)
         .unwrap()
         .last()
@@ -94,11 +94,11 @@ fn a_generated_project_reads_back_as_it_was_built() {
     );
 
     // the tool answers the same reading
-    let (_s, provider) = run(
+    let (_s, provider) = run_gen(
         &mut ed,
         vec![tool("plan_semantics", json!({"title": "dump"}))],
     );
-    let r = tool_results(&provider);
+    let r = gen_results(&provider);
     assert!(!r[0].1, "{}", r[0].0);
     let j = parsed(&r[0].0);
     assert_eq!(j["floors"], json!(want.storeys.len()), "{j}");

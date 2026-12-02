@@ -12,8 +12,7 @@
 mod e2e_ai_common;
 mod e2e_common;
 
-use ddc_ai::fake::{Script, ScriptedProvider};
-use ddc_ai::Mode;
+use ddc_ai::fake::Script;
 use ddc_app::editor::Editor;
 use ddc_app::sheet_view::schedule_table;
 use ddc_io::ifc::{export_ifc_file_with, validate_ifc, IfcOptions, IfcSchema};
@@ -90,8 +89,8 @@ fn ms(t: Instant) -> f64 {
     t.elapsed().as_secs_f64() * 1000.0
 }
 
-fn tool_ok(p: &ScriptedProvider, step: &str) -> J {
-    let results = tool_results(p);
+fn tool_ok(p: &GenScript, step: &str) -> J {
+    let results = gen_results(p);
     let (last, err) = results.last().unwrap_or_else(|| panic!("{step}: no tool result"));
     assert!(!err, "{step}: {last}");
     let v = parsed(last);
@@ -452,7 +451,7 @@ fn goal(c: &Case) {
     assert_eq!(count(&ed.model, "level"), 1, "a new project has its ground level");
     let spec = json!({"typology": t, "floors": c.floors, "lang": lang});
     let done = || vec![Script::Text("done".to_string())];
-    let provider = ScriptedProvider::new(vec![
+    let provider = GenScript::new(vec![
         vec![tool("generate_project", json!({"spec": spec}))],
         done(),
         vec![tool("revise_project", json!({"changes": {"floors": c.floors + 1}}))],
@@ -461,18 +460,18 @@ fn goal(c: &Case) {
         done(),
     ]);
     let mut steps: Vec<(&str, f64)> = vec![];
-    let mut s = start(&mut ed, cfg(provider.clone()));
+    let mut s = start_gen(&mut ed, provider.clone());
 
     // brief -> a drafted project, nothing in the model yet
     let t0 = Instant::now();
-    turn(&mut s, &mut ed, c.brief, Mode::Propose);
+    turn_gen(&mut s, &mut ed);
     steps.push(("draft", ms(t0)));
     let reply = tool_ok(&provider, "generate_project");
     assert_eq!(reply["project"]["typology"], t, "{reply}");
     assert_eq!(count(&ed.model, "wall"), 0, "{t}: nothing reaches the model before Apply");
-    assert_eq!(plan_of(&s).items.len(), 1, "{t}: one plan item");
+    assert_eq!(gen_plan(&s).items.len(), 1, "{t}: one plan item");
     let t0 = Instant::now();
-    apply_and_check(&mut s, &mut ed);
+    apply_gen(&mut s, &mut ed);
     steps.push(("apply", ms(t0)));
     let first = assert_counts(&ed, &reply, &format!("{t} generate"));
     assert_eq!(first["levels"], i64::from(c.floors) + 1, "{t}: storeys and the roof level");
@@ -480,12 +479,12 @@ fn goal(c: &Case) {
     // one floor more: the applied project changes in place
     let walls0 = e2e_common::ids(&ed.model, "wall");
     let t0 = Instant::now();
-    turn(&mut s, &mut ed, "Add one more floor.", Mode::Propose);
+    turn_gen(&mut s, &mut ed);
     steps.push(("revise", ms(t0)));
     let rev = tool_ok(&provider, "revise_project");
     assert_eq!(rev["changes"]["deleted"], 0, "{t}: {rev}");
     let t0 = Instant::now();
-    apply_and_check(&mut s, &mut ed);
+    apply_gen(&mut s, &mut ed);
     steps.push(("revise_apply", ms(t0)));
     let counts = assert_counts(&ed, &rev, &format!("{t} revise"));
     assert_eq!(counts["levels"], first["levels"] + 1, "{t}: one level more");
@@ -495,12 +494,12 @@ fn goal(c: &Case) {
 
     // the drawing set, drafted on the copy and applied as one step
     let t0 = Instant::now();
-    turn(&mut s, &mut ed, "Make the drawing set.", Mode::Propose);
+    turn_gen(&mut s, &mut ed);
     steps.push(("dset_draft", ms(t0)));
     let ds = tool_ok(&provider, "create_drawing_set");
     assert!(ed.model.sheets().unwrap().is_empty(), "{t}: no sheet before Apply");
     let t0 = Instant::now();
-    apply_and_check(&mut s, &mut ed);
+    apply_gen(&mut s, &mut ed);
     steps.push(("dset_apply", ms(t0)));
     let ids = set_sheets(&ed);
     assert_eq!(ids.len() as i64, ds["sheets"].as_i64().unwrap(), "{t}: sheets as drafted");
@@ -567,9 +566,9 @@ fn ddc_run_scripts_a_generated_project_into_a_new_file() {
     let _one = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
     let mut ed = editor();
     let spec = json!({"typology": "house", "floors": 2});
-    let (mut s, provider) = run(&mut ed, vec![tool("generate_project", json!({"spec": spec}))]);
+    let (mut s, provider) = run_gen(&mut ed, vec![tool("generate_project", json!({"spec": spec}))]);
     tool_ok(&provider, "generate_project");
-    apply_and_check(&mut s, &mut ed);
+    apply_gen(&mut s, &mut ed);
     let out = Outputs::new("cli");
     let proj = out.path("house.ddc");
     ed.model.save_project_to(&proj, &mut |_, _| Ok(())).unwrap();

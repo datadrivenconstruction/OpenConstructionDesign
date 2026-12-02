@@ -20,10 +20,10 @@ fn planted(climate: Option<&str>, rules: serde_json::Value) -> Vec<String> {
     if let Some(c) = climate {
         spec["site"] = json!({"climate": c});
     }
-    let (mut s, provider) = run(&mut ed, vec![tool("generate_project", json!({"spec": spec}))]);
-    let results = tool_results(&provider);
+    let (mut s, provider) = run_gen(&mut ed, vec![tool("generate_project", json!({"spec": spec}))]);
+    let results = gen_results(&provider);
     assert!(results.iter().all(|r| !r.1), "{results:?}");
-    apply_and_check(&mut s, &mut ed);
+    apply_gen(&mut s, &mut ed);
     let mut st = ed
         .model
         .sql()
@@ -75,9 +75,9 @@ fn each_planted_tree_carries_its_seeded_scale() {
     let mut ed = Editor::new_in_memory().unwrap();
     ed.reload().unwrap();
     let spec = json!({"typology": "office", "floors": 3, "design": {"trees": 12, "paving": 3.0}});
-    let (mut s, provider) = run(&mut ed, vec![tool("generate_project", json!({"spec": spec}))]);
-    assert!(tool_results(&provider).iter().all(|r| !r.1));
-    apply_and_check(&mut s, &mut ed);
+    let (mut s, provider) = run_gen(&mut ed, vec![tool("generate_project", json!({"spec": spec}))]);
+    assert!(gen_results(&provider).iter().all(|r| !r.1));
+    apply_gen(&mut s, &mut ed);
     let ids = comps_of(&ed.model, &["Tree"]);
     assert!(ids.len() >= 6, "{ids:?}");
     let scales: Vec<f64> = ids
@@ -118,10 +118,10 @@ fn landscape_on(brief: &str, rules: serde_json::Value) -> Site {
     let mut ed = Editor::new_in_memory().unwrap();
     ed.reload().unwrap();
     let spec = json!({"typology": "office", "floors": 3, "design": {"trees": 14, "paving": 3.0}, "site": {"brief": brief}, "rules": rules});
-    let (mut s, provider) = run(&mut ed, vec![tool("generate_project", json!({"spec": spec}))]);
-    let results = tool_results(&provider);
+    let (mut s, provider) = run_gen(&mut ed, vec![tool("generate_project", json!({"spec": spec}))]);
+    let results = gen_results(&provider);
     assert!(results.iter().all(|r| !r.1), "{brief}: {results:?}");
-    apply_and_check(&mut s, &mut ed);
+    apply_gen(&mut s, &mut ed);
     let rows = |family: &str| -> Vec<(String, f64, f64, f64, Vec<(String, ddc_geom::component::Value)>)> {
         let mut st = ed
             .model

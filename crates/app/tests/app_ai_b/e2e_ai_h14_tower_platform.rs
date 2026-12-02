@@ -24,17 +24,16 @@ fn h14_added_platform_through_the_tools_meets_every_oracle() {
     let mut ed = Editor::new_in_memory().unwrap();
 
     // the base: the tower as H01 builds it
-    let (mut s, p) = run(
+    let (mut s, p) = run_gen(
         &mut ed,
         vec![
-            tool("load_tools", json!({"groups": ["scripts"]})),
             tool("run_generator", json!({"id": "steel_frame", "variants": 1, "params": {"kind": "lattice_tower_300"}})),
         ],
     );
-    let res = tool_results(&p);
-    assert_eq!(res.len(), 2, "{res:?}");
+    let res = gen_results(&p);
+    assert_eq!(res.len(), 1, "{res:?}");
     assert!(res.iter().all(|r| !r.1), "{res:?}");
-    apply_and_check(&mut s, &mut ed);
+    apply_gen(&mut s, &mut ed);
     drop(s);
     let before = Facts::read(&ed.model).unwrap();
     let count = |ed: &Editor, t: &str| -> i64 { ed.model.sql().query_row(&format!("SELECT count(*) FROM {t}"), [], |r| r.get(0)).unwrap() };
@@ -43,17 +42,16 @@ fn h14_added_platform_through_the_tools_meets_every_oracle() {
 
     // the edit: the platform with its deck slab and railing, all from the generator
     let calls = vec![
-        tool("load_tools", json!({"groups": ["scripts"]})),
         tool("run_generator", json!({"id": "steel_frame", "variants": 1, "params": {"kind": "tower_platform", "at": 200}})),
     ];
     let n = calls.len();
-    let (mut s, p) = run(&mut ed, calls);
-    let res = tool_results(&p);
+    let (mut s, p) = run_gen(&mut ed, calls);
+    let res = gen_results(&p);
     assert_eq!(res.len(), n, "{res:?}");
     assert!(res.iter().all(|r| !r.1), "{res:?}");
-    let plan = plan_of(&s);
+    let plan = gen_plan(&s);
     let issues: Vec<_> = plan.issues.iter().chain(&plan.main_issues).cloned().collect();
-    let seq = apply_and_check(&mut s, &mut ed);
+    let seq = apply_gen(&mut s, &mut ed);
     let receipts = vec![WriteReceipt::build(&plan.diff, &plan.qty, &issues, seq as u64, true, &case.id)];
     drop(s);
     assert_eq!(count(&ed, "slab") - slabs0, 1, "the deck slab");

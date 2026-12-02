@@ -6,7 +6,6 @@
 
 use crate::{e2e_ai_common, e2e_common};
 
-use ddc_ai::Mode;
 use ddc_app::ai::eval::case::{evals_dir, load_dir};
 use ddc_app::ai::eval::facts::Facts;
 use ddc_app::ai::eval::oracle::{blocking_findings, evaluate, EvalCx};
@@ -24,21 +23,19 @@ fn h10_footbridge_meets_every_oracle_of_its_case() {
     }
     let errors_before = blocking_findings(&ed.model).unwrap();
     let (mut s, provider) = {
-        let provider = ddc_ai::fake::ScriptedProvider::new(script(vec![
-            tool("help", json!({"topic": "arch_span"})),
-            tool("load_tools", json!({"groups": ["scripts"]})),
+        let provider = GenScript::new(script(vec![
             tool("run_generator", json!({"id": "steel_frame", "params": {"kind": "arch_bridge", "span": 90.0, "rise": 15.0, "deck_z": 6.0, "width": 4.0}})),
         ]));
-        let mut s = start(&mut ed, cfg(provider.clone()));
-        turn(&mut s, &mut ed, &case.turns[0].say, Mode::Propose);
+        let mut s = start_gen(&mut ed, provider.clone());
+        turn_gen(&mut s, &mut ed);
         (s, provider)
     };
-    let results = tool_results(&provider);
+    let results = gen_results(&provider);
     assert!(results.iter().all(|r| !r.1), "{results:?}");
     let (help, generated) = (&results[0].0, &results[2].0);
     assert!(help.contains("arch_bridge") && help.contains("approach") && help.contains("guard"), "the recipe names the approach and the guards: {help}");
     assert!(generated.contains("deck_freq_hz"), "the vibration check is reported: {generated}");
-    apply_and_check(&mut s, &mut ed);
+    apply_gen(&mut s, &mut ed);
 
     // the answer is what the generator reported
     let answer = format!("Deck vibration and deflection checked.\n{generated}");

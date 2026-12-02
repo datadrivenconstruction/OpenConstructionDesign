@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! H08, the 18 m deep metro station, through the chat: `load_tools` station, then `plan_station` with the case's depth and
+//! H08, the 18 m deep metro station, through the generator command `plan_station` with the case's depth and
 //! flow, Apply once, then every oracle of the case on the applied model.
 
 use crate::{e2e_ai_common, e2e_common};
@@ -15,10 +15,10 @@ fn h08_metro_station_through_the_tools_meets_every_oracle() {
     let args = json!({"title": "Metro station", "why": "island platform 18 m below ground with a concourse above",
                       "rules": {"station.rail_depth": 18, "station.peak_flow": 18000}, "lang": "en"});
     // plan_station alone: box, vaults over the tracks and platform, ground, escalators, lifts, shafts
-    let calls = vec![tool("load_tools", json!({"groups": ["station"]})), tool("plan_station", args)];
+    let calls = vec![tool("plan_station", args)];
     let n = calls.len();
-    let (mut s, provider) = run(&mut ed, calls);
-    let res = tool_results(&provider);
+    let (mut s, provider) = run_gen(&mut ed, calls);
+    let res = gen_results(&provider);
     assert!(res.len() == n && res.iter().all(|r| !r.1), "{res:?}");
     meets_every_oracle("H08_metro_station.toml", &mut s, &mut ed, "Station planned: platform at 18 m, concourse above, six escalators, two lifts, two shafts.");
 }
@@ -32,10 +32,10 @@ fn station_vault_roofs_sit_on_the_platform_under_the_concourse_slab() {
     use ddc_model::RoofKind;
     let mut ed = Editor::new_in_memory().unwrap();
     let args = json!({"title": "Metro station", "why": "vault check", "rules": {"station.rail_depth": 18}, "lang": "en"});
-    let (mut s, provider) = run(&mut ed, vec![tool("load_tools", json!({"groups": ["station"]})), tool("plan_station", args)]);
-    let res = tool_results(&provider);
-    assert!(res.len() == 2 && res.iter().all(|r| !r.1), "{res:?}");
-    apply_and_check(&mut s, &mut ed);
+    let (mut s, provider) = run_gen(&mut ed, vec![tool("plan_station", args)]);
+    let res = gen_results(&provider);
+    assert!(res.len() == 1 && res.iter().all(|r| !r.1), "{res:?}");
+    apply_gen(&mut s, &mut ed);
     let levels = ed.model.level_list().unwrap();
     let z_of = |name: &str| levels.iter().find(|l| l.1 == name).unwrap_or_else(|| panic!("{name} in {levels:?}"));
     let (platform, concourse) = (z_of("Platform level"), z_of("Concourse level"));

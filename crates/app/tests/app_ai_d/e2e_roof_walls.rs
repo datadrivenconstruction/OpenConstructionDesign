@@ -21,8 +21,8 @@ fn check(kind: &str) {
     let mut ed = Editor::new_in_memory().unwrap();
     ed.reload().unwrap();
     let spec = json!({"typology": "house", "floors": 2, "roof": {"kind": kind}, "lang": "en"});
-    let (mut s, _p) = run(&mut ed, vec![tool("generate_project", json!({"spec": spec}))]);
-    apply_and_check(&mut s, &mut ed);
+    let (mut s, _p) = run_gen(&mut ed, vec![tool("generate_project", json!({"spec": spec}))]);
+    apply_gen(&mut s, &mut ed);
     let m = &ed.model;
     let roofs: Vec<_> = ids(m, "roof")
         .into_iter()

@@ -15,10 +15,10 @@ use serde_json::{json, Value as J};
 fn applied(spec: J) -> Editor {
     let mut ed = Editor::new_in_memory().unwrap();
     ed.reload().unwrap();
-    let (mut s, provider) = run(&mut ed, vec![tool("generate_project", json!({"spec": spec}))]);
-    let results = tool_results(&provider);
+    let (mut s, provider) = run_gen(&mut ed, vec![tool("generate_project", json!({"spec": spec}))]);
+    let results = gen_results(&provider);
     assert!(results.iter().all(|r| !r.1), "{results:?}");
-    apply_and_check(&mut s, &mut ed);
+    apply_gen(&mut s, &mut ed);
     ed
 }
 
@@ -101,15 +101,14 @@ fn generator_keys(ed: &Editor) -> Vec<((String, i64), String)> {
 
 #[test]
 fn a_regenerated_tower_updates_its_spline_walls_by_key() {
-    use ddc_ai::fake::{Script, ScriptedProvider};
-    use ddc_ai::Mode;
+    use ddc_ai::fake::Script;
     let floors = 2usize;
     let spec = json!({
         "typology": "office", "floors": floors,
         "footprint": {"shape": "ellipse", "width": 50, "depth": 34}
     });
     let done = || vec![Script::Text("done".to_string())];
-    let provider = ScriptedProvider::new(vec![
+    let provider = GenScript::new(vec![
         vec![tool("generate_project", json!({"spec": spec}))],
         done(),
         // nothing of the facade changes: the spline walls stay as they are
@@ -121,25 +120,25 @@ fn a_regenerated_tower_updates_its_spline_walls_by_key() {
     ]);
     let mut ed = Editor::new_in_memory().unwrap();
     ed.reload().unwrap();
-    let mut s = start(&mut ed, cfg(provider.clone()));
-    let step = |s: &mut ddc_app::ai::UiSession, ed: &mut Editor, text: &str| {
-        turn(s, ed, text, Mode::Propose);
-        let results = tool_results(&provider);
+    let mut s = start_gen(&mut ed, provider.clone());
+    let step = |s: &mut GenSession, ed: &mut Editor| {
+        turn_gen(s, ed);
+        let results = gen_results(&provider);
         let (last, err) = results.last().unwrap();
         assert!(!err, "{last}");
-        apply_and_check(s, ed);
+        apply_gen(s, ed);
     };
-    step(&mut s, &mut ed, "an elliptical tower");
+    step(&mut s, &mut ed);
     assert_ellipse_tower(&mut ed, floors, 25.0, 17.0);
     let first = ed.model.spline_walls(None).unwrap();
     let openings0 = ids(&ed.model, "opening");
 
-    step(&mut s, &mut ed, "in Russian");
+    step(&mut s, &mut ed);
     let same = ed.model.spline_walls(None).unwrap();
     assert_eq!(same, first, "an unchanged facade keeps its spline walls");
     assert_eq!(ids(&ed.model, "opening"), openings0, "and every opening");
 
-    step(&mut s, &mut ed, "slimmer");
+    step(&mut s, &mut ed);
     assert_ellipse_tower(&mut ed, floors, 25.0, 15.0);
     let now = ed.model.spline_walls(None).unwrap();
     assert!(now.iter().all(|x| !first.iter().any(|f| f.1.axis == x.1.axis)), "the axes are new");

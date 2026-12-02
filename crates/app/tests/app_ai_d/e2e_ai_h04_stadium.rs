@@ -21,8 +21,6 @@ fn ring(r: f64, n: usize) -> J {
 fn h04_stadium_through_the_tools_meets_every_oracle() {
     let mut ed = Editor::new_in_memory().unwrap();
     let mut calls = vec![
-        tool("help", json!({"topic": "cantilever_ring"})),
-        tool("load_tools", json!({"groups": ["scripts"]})),
         tool(
             "run_generator",
             json!({"id": "steel_frame", "variants": 1, "params": {"kind": "cantilever_ring", "span": 200,
@@ -66,8 +64,8 @@ fn h04_stadium_through_the_tools_meets_every_oracle() {
         .collect();
     calls.push(tool("create_elements", json!({"title": "Roof membrane", "cat": "roof", "items": membrane})));
     let n = calls.len();
-    let (mut s, provider) = run(&mut ed, calls);
-    let res = tool_results(&provider);
+    let (mut s, provider) = run_gen(&mut ed, calls);
+    let res = gen_results(&provider);
     assert_eq!(res.len(), n, "{res:?}");
     assert!(res.iter().all(|r| !r.1), "{res:?}");
     meets_every_oracle(

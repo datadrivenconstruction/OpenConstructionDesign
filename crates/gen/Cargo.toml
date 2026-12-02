@@ -16,5 +16,7 @@ thiserror.workspace = true
 sha2 = "0.10"
 
 [dev-dependencies]
+# the plan-from-image bench reads our sample floors back (tests/plan_image_bench.rs)
+ddc-io = { path = "../io" }
 # country norm packs for the per-country generation test (tests/world.rs)
 ddc-model = { path = "../model" }

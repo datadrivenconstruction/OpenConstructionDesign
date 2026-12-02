@@ -25,19 +25,17 @@ fn g15_storage_tank_through_the_tools_meets_every_oracle() {
     let mut ed = Editor::new_in_memory().unwrap();
     ed.reload().unwrap();
     let calls = vec![
-        tool("help", json!({"topic": "design_plant"})),
-        tool("load_tools", json!({"groups": ["plant"]})),
         tool("design_plant", json!({"why": "storage tank with nozzles", "brief": brief})),
     ];
     let n = calls.len();
-    let (mut s, provider) = run(&mut ed, calls);
-    let res = tool_results(&provider);
+    let (mut s, provider) = run_gen(&mut ed, calls);
+    let res = gen_results(&provider);
     assert_eq!(res.len(), n, "{res:?}");
     assert!(res.iter().all(|r| !r.1), "{res:?}");
 
-    let plan = plan_of(&s);
+    let plan = gen_plan(&s);
     let issues: Vec<_> = plan.issues.iter().chain(&plan.main_issues).cloned().collect();
-    let seq = apply_and_check(&mut s, &mut ed);
+    let seq = apply_gen(&mut s, &mut ed);
     let receipts = vec![WriteReceipt::build(&plan.diff, &plan.qty, &issues, seq as u64, true, &case.id)];
     drop(s);
 

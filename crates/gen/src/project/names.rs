@@ -80,25 +80,13 @@ pub(crate) fn word_files() -> &'static [(&'static str, &'static str, &'static st
     WORD_FILES
 }
 
-/// Every UI locale code; a spec's `lang` is one of them.
-pub fn locales() -> &'static [&'static str] {
-    LOCALES
-}
+pub use ddc_geom::locale::{locale, locales};
+// the generated folder list is only checked against the shared one
+const _: &[&str] = LOCALES;
 
-/// The UI locale of a BCP-47 tag (`pt_BR`, `de-AT`, `iw`): the exact tag, then its language;
-/// anything else is `en`.
-pub fn locale(tag: &str) -> &'static str {
-    let norm = tag.trim().split(['.', '@']).next().unwrap_or("").replace('_', "-");
-    let hit = |c: &str| LOCALES.iter().copied().find(|l| l.eq_ignore_ascii_case(c));
-    if let Some(l) = hit(&norm) {
-        return l;
-    }
-    match norm.split('-').next().unwrap_or("").to_ascii_lowercase().as_str() {
-        "nb" | "nn" => "no",
-        "tl" => "fil",
-        "iw" => "he",
-        p => hit(p).unwrap_or("en"),
-    }
+#[test]
+fn the_shared_locale_list_is_every_ui_locale_folder() {
+    assert_eq!(LOCALES, ddc_geom::locale::LOCALES.as_slice());
 }
 
 fn tables() -> &'static std::collections::BTreeMap<&'static str, serde_json::Map<String, serde_json::Value>> {

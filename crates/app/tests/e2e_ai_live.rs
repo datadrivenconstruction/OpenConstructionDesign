@@ -200,14 +200,14 @@ fn footprint_tasks() -> Vec<J> {
     ]
 }
 
-/// The office the HVAC and question tasks work on: drafted by the generator through a scripted
-/// call and applied, so every run starts from the same model.
+/// The office the HVAC and question tasks work on: drafted by the generator command
+/// and applied, so every run starts from the same model.
 fn draft_base_office(ed: &mut Editor) {
     let spec = json!({"typology": "office", "floors": 12, "lift": true, "lang": "en", "name": "Live base office"});
-    let (mut s, provider) = run(ed, vec![tool("generate_project", json!({"spec": spec}))]);
-    let results = tool_results(&provider);
+    let (mut s, provider) = run_gen(ed, vec![tool("generate_project", json!({"spec": spec}))]);
+    let results = gen_results(&provider);
     assert!(results.iter().all(|r| !r.1), "base office: {results:?}");
-    apply_and_check(&mut s, ed);
+    apply_gen(&mut s, ed);
 }
 
 fn fresh_editor() -> Editor {

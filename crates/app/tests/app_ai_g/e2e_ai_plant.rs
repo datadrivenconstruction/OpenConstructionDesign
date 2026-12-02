@@ -23,8 +23,8 @@ const BRIEF: &str = "Boiler house 2 MW with 3 boilers";
 fn a_boiler_house_is_applied_in_one_step_with_every_port_joined() {
     let mut ed = editor();
     let (comps0, runs0) = (count(&ed.model, "comp"), count(&ed.model, "mep_run"));
-    let (mut s, provider) = run(&mut ed, vec![tool("design_plant", json!({"why": "plant", "brief": BRIEF}))]);
-    let results = tool_results(&provider);
+    let (mut s, provider) = run_gen(&mut ed, vec![tool("design_plant", json!({"why": "plant", "brief": BRIEF}))]);
+    let results = gen_results(&provider);
     assert!(results.iter().all(|r| !r.1), "{results:?}");
     let reply = parsed(&results[0].0);
     assert_eq!(reply["plant_id"], "K1", "{reply}");
@@ -32,7 +32,7 @@ fn a_boiler_house_is_applied_in_one_step_with_every_port_joined() {
     assert_eq!(count(&ed.model, "mep_run"), runs0);
 
     // one journal row, the preview is what was applied, one undo restores the rows exactly
-    apply_and_check(&mut s, &mut ed);
+    apply_gen(&mut s, &mut ed);
 
     let el = &reply["elements"];
     let placed = count(&ed.model, "comp") - comps0;
@@ -62,8 +62,8 @@ fn a_boiler_house_is_applied_in_one_step_with_every_port_joined() {
 
     drop(s);
     // the same plant designed again: everything stays, ids and all
-    let (_s2, provider) = run(&mut ed, vec![tool("design_plant", json!({"why": "again", "brief": BRIEF, "plant_id": "K1"}))]);
-    let results = tool_results(&provider);
+    let (_s2, provider) = run_gen(&mut ed, vec![tool("design_plant", json!({"why": "again", "brief": BRIEF, "plant_id": "K1"}))]);
+    let results = gen_results(&provider);
     assert!(results.iter().all(|r| !r.1), "{results:?}");
     let again = parsed(&results[0].0);
     assert_eq!(again["plant_id"], "K1");
@@ -76,8 +76,8 @@ const H03: &str = "Small chemical process plant outdoors: a jacketed reactor, tw
 #[test]
 fn a_chemical_plant_gets_frame_walls_slopes_and_a_reply_with_sizes() {
     let mut ed = editor();
-    let (mut s, provider) = run(&mut ed, vec![tool("design_plant", json!({"why": "plant", "brief": H03}))]);
-    let results = tool_results(&provider);
+    let (mut s, provider) = run_gen(&mut ed, vec![tool("design_plant", json!({"why": "plant", "brief": H03}))]);
+    let results = gen_results(&provider);
     assert!(results.iter().all(|r| !r.1), "{results:?}");
     let text = &results[0].0;
     let size = regex_lite_size(text);
@@ -85,7 +85,7 @@ fn a_chemical_plant_gets_frame_walls_slopes_and_a_reply_with_sizes() {
     let reply = parsed(text);
     assert!(reply["lines"].as_array().is_some_and(|l| l.len() >= 10), "{reply}");
     let (c0, b0, w0) = (count(&ed.model, "col"), count(&ed.model, "beam"), count(&ed.model, "wall"));
-    apply_and_check(&mut s, &mut ed);
+    apply_gen(&mut s, &mut ed);
     let (cols, beams) = (count(&ed.model, "col") - c0, count(&ed.model, "beam") - b0);
     assert!(cols + beams >= 20, "{cols} columns, {beams} beams");
     assert!(count(&ed.model, "wall") - w0 >= 4, "the bund");
