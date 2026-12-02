@@ -734,6 +734,66 @@ pub fn collect_with(m: &mut Model, geo: &GeoMap, meas: &MeasureMap) -> Result<Co
             );
         }
     }
+    // rebar sets: one row per set; quantities from the built bars (count, total length, mass by
+    // diameter and grade), the host element's key and place
+    if has_table(m, "rebar_set") {
+        let sets = m.rebar_set_schedule(None).map_err(err)?;
+        let built = m.rebar_built().map_err(err)?;
+        let level_of: HashMap<i64, i64> = built.bars.iter().map(|b| (b.set, b.level)).collect();
+        let by_id: HashMap<(String, i64), String> = seen.iter().map(|(k, (t, i))| ((t.clone(), *i), k.clone())).collect();
+        for st in sets {
+            let host_table = match st.host_kind {
+                "column" => "col",
+                "footing" => "iso_footing",
+                o => o,
+            };
+            let host_key = by_id.get(&(host_table.to_string(), st.host)).cloned();
+            let host_row = host_key.as_ref().and_then(|k| out.rows.iter().find(|r| &r.key == k));
+            let (bbox, hash, space) = match host_row {
+                Some(h) => (h.bbox, short_hash(format!("rebar|{}|{}", st.set, h.geometry_hash).as_bytes()), h.space.clone()),
+                None => {
+                    out.notes.push(Note { key: format!("rebar_set/{}", st.set), field: "bbox", what: "host has no row".into() });
+                    ([0.0; 6], GEOMETRY_NONE.to_string(), None)
+                }
+            };
+            let key = key_of(m, "rebar_set", "rebar_set", st.set)?;
+            let area = std::f64::consts::PI * st.d * st.d / 4.0;
+            let mut props = props_json(m, &prov, "rebar_set", "rebar_set", st.set, &[])?
+                .and_then(|p| serde_json::from_str::<serde_json::Map<String, serde_json::Value>>(&p).ok())
+                .unwrap_or_default();
+            props.insert("DDC_RebarHost".into(), serde_json::json!(host_key));
+            props.insert("DDC_RebarMarks".into(), serde_json::json!(st.marks));
+            props.insert("DDC_RebarDiameter [m]".into(), serde_json::json!(st.d));
+            let storey = level_of.get(&st.set).and_then(|l| levels.get(l)).map(|l| l.0.clone());
+            push!(
+                ElementRow {
+                    key,
+                    element_type: "RebarSet".into(),
+                    ifc_class: "IfcReinforcingBar".into(),
+                    type_key: format!("rebar/d{}-{}", (st.d * 1000.0).round(), slug(&st.grade)),
+                    name: format!("Rebar {}", st.marks.join(", ")).trim().to_string(),
+                    storey,
+                    space,
+                    discipline: "structure".into(),
+                    material: Some(st.grade.clone()).filter(|g| !g.is_empty()),
+                    phase: None,
+                    space_usage: None,
+                    geometry_hash: hash,
+                    length_m: Some(st.total_length).filter(|x| x.is_finite() && *x > 0.0),
+                    area_m2: None,
+                    area_gross_m2: None,
+                    volume_m3: Some(area * st.total_length).filter(|x| x.is_finite() && *x > 0.0),
+                    volume_gross_m3: None,
+                    weight_kg: Some(st.weight).filter(|x| x.is_finite() && *x > 0.0),
+                    count: i64::try_from(st.count).ok(),
+                    bbox,
+                    props: Some(serde_json::Value::Object(props).to_string()),
+                },
+                "rebar_set",
+                st.set
+            );
+        }
+    }
     add_derived_props(m, &seen, &mut out.rows)?;
     for r in out.rows.iter_mut() {
         let shell = seen.get(&r.key).and_then(|t| meas.get(t)).copied();
@@ -769,7 +829,7 @@ pub fn missing_reason(r: &ElementRow, column: &str, shell: Option<Shell>) -> Opt
     let kind = r.element_type.as_str();
     Some(match column {
         "length_m" if matches!(kind, "Slab" | "Roof" | "Ceiling" | "Room" | "Mass" | "Mesh" | "Toposolid" | "Solid" | "Ramp") => "not_applicable",
-        "area_m2" if matches!(kind, "MepRun" | "Mass" | "Mesh") => "not_applicable",
+        "area_m2" if matches!(kind, "MepRun" | "Mass" | "Mesh" | "RebarSet") => "not_applicable",
         "volume_m3" if matches!(kind, "Opening" | "Door" | "Window" | "CurtainWall") => "not_applicable",
         "volume_m3" if shell == Some(Shell::Open) => "open_shell",
         "weight_kg" if r.volume_m3.is_none() => return missing_reason(r, "volume_m3", shell).or(Some("no_geometry")),
