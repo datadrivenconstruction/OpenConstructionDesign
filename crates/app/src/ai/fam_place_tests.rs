@@ -262,6 +262,34 @@ fn a_second_item_does_not_replace_the_family_of_the_first() {
     assert_eq!(s.plan().unwrap().items.len(), 1);
 }
 
+#[test]
+fn a_validated_draft_without_types_is_placed_by_its_id() {
+    let plain: String = SHELVING.lines().filter(|l| !l.starts_with("type ")).map(|l| format!("{l}\n")).collect();
+    let mut place = place_args("", None);
+    place.as_object_mut().unwrap().remove("def");
+    place["draft"] = json!("Shelving");
+    let mut ed = editor();
+    let mut s = session(&mut ed, calls(vec![("family_validate", json!({ "text": plain })), ("load_family", place)]));
+    let failed = turn(&mut s, &mut ed);
+    assert!(failed.is_empty(), "{failed:?}");
+    let plan = s.plan().expect("a plan card").clone();
+    let crate::ai::plan::PlanOp::PlaceFamily(f) = &plan.items[0].op else { panic!("{:?}", plan.items) };
+    assert!(f.def.contains("type \"Default\""), "{}", f.def);
+    assert!(plan.items[0].conflict.is_none());
+}
+
+#[test]
+fn a_wall_family_is_refused_with_the_way_to_place_it() {
+    let said = refusal(&mut editor(), &SHELVING.replace("category furniture", "category furniture\nhost wall"));
+    assert!(said.contains("without place") && said.contains("wall:<id>"), "{said}");
+}
+
+#[test]
+fn an_unknown_material_comes_with_the_call_that_fixes_it() {
+    let said = refusal(&mut editor(), &SHELVING.replace("\"Oak\"", "\"Zzqx\""));
+    assert!(said.contains("set_material") && said.contains("Zzqx"), "{said}");
+}
+
 /// Every replay compiles the item again, also on a model that got a family of that name
 /// meanwhile: the item is a conflict there, and the loaded definition stays as it is.
 #[test]

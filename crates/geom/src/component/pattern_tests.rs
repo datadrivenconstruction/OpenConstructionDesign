@@ -112,6 +112,29 @@ fn pattern_text_round_trips() {
 }
 
 #[test]
+fn refusals_list_the_allowed_words() {
+    let e = |line: &str| Family::parse(&format!("{PLATE}{line}\n")).unwrap_err().to_string();
+    let c = e("connector Inlet pipe water at(0, 0, 0) dir(0, 0, 1) size(15mm)");
+    assert!(c.contains("cold_water") && c.contains("cable_tray"), "{c}");
+    assert!(Family::parse(&format!("{PLATE}connector Inlet pipe cold_water at(0, 0, 0) dir(0, 0, 1) size(15mm)\n")).is_ok());
+    assert!(e("param Q lenght type 1mm").contains("length, angle"));
+    assert!(e("extrude Z rect(0, 0, Pich, 1mm) z(0, 1mm)").contains("Pitch"));
+    assert!(e("extrude Z rect(0, 0, 1mm, 1mm) z(0, 1mm) color(1)").contains("mat"));
+}
+
+#[test]
+fn guide_examples_parse() {
+    for line in [
+        "param Lid bool type true",
+        "blend Hole rect(-9mm, -9mm, 9mm, 9mm) rect(-5mm, -5mm, 5mm, 5mm) z(0, 20mm) void",
+        "type \"Default\"",
+    ] {
+        let t = format!("{PLATE}{line}\n");
+        assert!(built(&t).is_ok(), "{line}: {:?}", built(&t).err());
+    }
+}
+
+#[test]
 fn bad_counts_are_refused() {
     for bad in ["grid(0, 4, 1mm, 1mm)", "grid(2.5, 4, 1mm, 1mm)", "grid(-2, 4, 1mm, 1mm)", "array(5000, 1mm, 0, 0)", "grid(Pitch, 4, 1mm, 1mm)"] {
         let t = PLATE.replace("grid(2, Rows, 120mm, Pitch)", bad);

@@ -458,13 +458,22 @@ pub fn view3d(src: &Editor, units: Units, req: &Render3d) -> Result<View3dOut, S
             [(w.a.x + w.b.x) / 2.0, (w.a.y + w.b.y) / 2.0, z],
         ));
     }
+    for key in refs.iter().flatten() {
+        let Some(id) = key.strip_prefix("comp:").and_then(|s| s.parse::<i64>().ok()) else { continue };
+        let Ok(q) = ed.model.component_quantities(id) else { continue };
+        let [a, z] = q.bbox.map(|p| Vec3::new(p.0 as f32, p.1 as f32, p.2 as f32));
+        let b = Aabb { min: a, max: z };
+        target = Some(target.map_or(b, |t| union(t, b)));
+        let at = [0, 1, 2].map(|k| (a[k] + z[k]) as f64 / 2.0);
+        items.push((key.clone(), "comp".to_string(), at));
+    }
     if let Some(r) = &refs {
         if let Some(bad) = r
             .iter()
             .find(|k| !items.iter().any(|i: &(String, String, [f64; 3])| &i.0 == *k))
         {
             return Err(format!(
-                "cannot frame {bad}: render_3d targets wall refs on the current level (all frames the whole model)"
+                "cannot frame {bad}: render_3d targets wall refs on the current level and comp refs (all frames the whole model)"
             ));
         }
     }

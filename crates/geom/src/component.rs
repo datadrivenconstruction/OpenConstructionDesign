@@ -563,13 +563,17 @@ fn connector(rest: &str) -> Result<Connector, String> {
                 } else if let Some(s) = crate::mep::SystemKind::parse(w) {
                     system = Some(s);
                 } else {
-                    return Err(format!("unexpected '{w}'"));
+                    return Err(format!(
+                        "unexpected '{w}'; network: {}; system: {}",
+                        crate::mep::Domain::ALL.map(|d| d.name()).join(", "),
+                        crate::mep::SystemKind::ALL.map(|s| s.name()).join(", ")
+                    ));
                 }
             }
             ("at", Some(a)) => at = Some(exprs::<3>("at", a)?),
             ("dir", Some(a)) => dir = Some(exprs::<3>("dir", a)?),
             ("size", Some(a)) => size = Some(ex(a)?),
-            (o, Some(_)) => return Err(format!("unknown clause {o}()")),
+            (o, Some(_)) => return Err(format!("unknown clause {o}(); use at, dir, size")),
         }
     }
     Ok(Connector {
@@ -881,11 +885,11 @@ impl Family {
                 "family" => f.name = unquote(rest).unwrap_or_else(|| rest.to_string()),
                 "category" => {
                     f.category = Category::parse(rest)
-                        .ok_or_else(|| pe(format!("unknown category '{rest}'")))?
+                        .ok_or_else(|| pe(format!("unknown category '{rest}'; one of {}", Category::ALL.map(|c| c.name()).join(", "))))?
                 }
                 "host" => {
                     f.hosting =
-                        Hosting::parse(rest).ok_or_else(|| pe(format!("unknown host '{rest}'")))?
+                        Hosting::parse(rest).ok_or_else(|| pe(format!("unknown host '{rest}'; one of none, wall, floor, ceiling, face")))?
                 }
                 "ifc" => {
                     let w: Vec<&str> = rest.split_whitespace().collect();
@@ -903,7 +907,7 @@ impl Family {
                     })?;
                     let (kind, r2) = split1(r);
                     let kind =
-                        Kind::parse(kind).ok_or_else(|| pe(format!("unknown kind '{kind}'")))?;
+                        Kind::parse(kind).ok_or_else(|| pe(format!("unknown kind '{kind}'; one of length, angle, area, volume, number, int, bool, material, text, familytype")))?;
                     let (scope, r3) = split1(r2);
                     let instance = match scope {
                         "type" => false,
@@ -1002,7 +1006,7 @@ impl Family {
                     f.connectors.push(c);
                 }
                 h if ext::STMTS.contains(&h) => f.ext.stmt(h, rest).map_err(pe)?,
-                o => return Err(pe(format!("unknown statement '{o}'"))),
+                o => return Err(pe(format!("unknown statement '{o}'; one of {}", HEADS.join(", ")))),
             }
         }
         if f.name.is_empty() {
@@ -1210,6 +1214,12 @@ impl Family {
         Ok(order)
     }
 
+    /// Parameters and planes for a refusal, at most 30.
+    fn known_names(&self) -> String {
+        let all = self.params.iter().map(|p| p.name.as_str()).chain(self.refs.iter().map(|r| r.name.as_str()));
+        all.take(30).collect::<Vec<_>>().join(", ")
+    }
+
     /// Every name in formulas and geometry is a parameter or a plane.
     fn check_names(&self) -> Result<(), FamilyError> {
         let known = |s: &str| {
@@ -1221,7 +1231,7 @@ impl Family {
             if let Some(bad) = v.iter().find(|s| !known(s)) {
                 return Err(FamilyError::Param {
                     name: owner.into(),
-                    msg: format!("unknown name '{bad}'"),
+                    msg: format!("unknown name '{bad}'; known: {}", self.known_names()),
                 });
             }
             Ok(())
@@ -1486,10 +1496,10 @@ fn solid(head: &str, rest: &str) -> Result<Solid, String> {
                     {
                         pl.set(w, a)?
                     }
-                    o => return Err(format!("unknown clause {o}()")),
+                    o => return Err(format!("unknown clause {o}(); one of rect, circle, poly, z, dir, axis, angle, path, mat, show, array, grid, polar")),
                 }
             }
-            (o, None) => return Err(format!("unexpected '{o}'")),
+            (o, None) => return Err(format!("unexpected '{o}'; the only bare words here are void, alt")),
         }
     }
     let need = match head {

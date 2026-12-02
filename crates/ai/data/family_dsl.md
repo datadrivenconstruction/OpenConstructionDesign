@@ -50,6 +50,10 @@ plant Crown part(foliage) form(Form) height(H) crown(W) trunk(D) clear(C) leaf(1
 
 Coordinates are relative to the insertion point: x right, y into the depth, z up. `void` on a body subtracts its volume.
 
+Connector networks: pipe, duct, cable_tray, conduit; systems: supply_air return_air exhaust_air cold_water
+hot_water sanitary heating chilled_water sprinkler power medical_gas. Yes/no: `param Lid bool type true`.
+Both `blend` outlines need the same point count; a cut is the word `void` at the end of the line.
+
 ## Reference planes, constraints, nesting
 
 Family editor: reference planes solved by a sketch, parameter-driven dimensions,

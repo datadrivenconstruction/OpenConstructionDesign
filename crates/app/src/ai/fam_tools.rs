@@ -65,11 +65,15 @@ fn family_reference(c: &mut Core, _a: &J, _cx: &CallCx<'_>) -> Result<Done, Stri
     Ok(o.finish().into())
 }
 
-fn family_validate(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
+fn family_validate(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let text = a["text"].as_str().ok_or("text must be text")?;
     let report = fd::check(text).map_err(|r| r.wire())?;
     let mut o = Out::new(c.max_chars);
     o.put("report", &report);
+    if report["ok"] == true {
+        let id = c.fam_repair.state(cx.actor, web_time::Instant::now()).passed(text);
+        o.put("draft_id", &json!(id));
+    }
     Ok(o.finish().into())
 }
 

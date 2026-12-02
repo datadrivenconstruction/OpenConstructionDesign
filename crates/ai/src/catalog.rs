@@ -189,7 +189,7 @@ fn render_3d() -> Schema {
         ("pitch", opt(desc("Degrees, -89 to 89", num()))),
     ]);
     obj(vec![
-        ("target", opt(desc("\"all\" or {\"refs\": [\"wall:12\"]}: what the frame must contain", one_of(vec![
+        ("target", opt(desc("\"all\" or {\"refs\": [\"wall:12\", \"comp:3\"]}: what the frame must contain", one_of(vec![
             enum_(&["all"]),
             obj(vec![("refs", arr_max(str_(), 50))]),
         ])))),
@@ -1159,7 +1159,8 @@ fn load_family() -> Schema {
     obj(vec![
         ("title", title()),
         ("why", why()),
-        ("def", desc("Family definition text", str_())),
+        ("def", opt(desc("Family definition text", str_()))),
+        ("draft", opt(desc("Instead of def: draft_id of family_validate or family_draft", str_max(MAX_FAMILY_NAME)))),
         (
             "place",
             opt(desc(
@@ -2055,7 +2056,7 @@ static CATALOG: &[ToolSpec] = &[
     propose("delete_elements", "Plan: delete a target.", delete_elements).plan_item().with_effect(Effect::Overwrites),
     propose("create_type", "Plan: add a type to a category with a name and optional fields. Check list_types first so a copy is not made.", create_type).plan_item(),
     propose("add_param", "Plan: add a parameter.", add_param).plan_item(),
-    propose("load_family", LOAD_FAMILY_HELP, load_family).plan_item().at_version(2),
+    propose("load_family", LOAD_FAMILY_HELP, load_family).plan_item().at_version(3),
     propose("define_family", DEFINE_FAMILY_HELP, define_family).plan_item(),
     propose("create_geometry", CREATE_GEOMETRY_HELP, create_geometry).plan_item(),
     propose("run_script", RUN_SCRIPT_HELP, run_script).at_version(2),
@@ -2683,7 +2684,7 @@ mod tests {
         assert!(!allowed(d, Mode::ReadOnly, true));
         assert!(allowed(d, Mode::Propose, true));
         assert_eq!(validate(d, &json!({ "text": "family A" })), Ok(()));
-        assert!(validate(d, &json!({})).is_err());
+        assert_eq!(validate(d, &json!({ "patch": ["category generic"] })), Ok(()));
         assert!(validate(d, &json!({ "text": "f", "path": "C:/x" })).is_err());
         assert!(validate(spec("family_read"), &json!({ "name": "Table" })).is_ok());
     }

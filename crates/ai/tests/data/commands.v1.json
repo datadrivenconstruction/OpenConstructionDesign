@@ -904,7 +904,7 @@
             "type": "integer"
           },
           "target": {
-            "description": "\"all\" or {\"refs\": [\"wall:12\"]}: what the frame must contain",
+            "description": "\"all\" or {\"refs\": [\"wall:12\", \"comp:3\"]}: what the frame must contain",
             "oneOf": [
               {
                 "enum": [
@@ -5303,6 +5303,11 @@
             "description": "Family definition text",
             "type": "string"
           },
+          "draft": {
+            "description": "Instead of def: draft_id of family_validate or family_draft",
+            "maxLength": 80,
+            "type": "string"
+          },
           "place": {
             "additionalProperties": false,
             "description": "Also place one instance, shown as a draft in the model: Apply places it, Edit in place opens the family to change first",
@@ -5353,8 +5358,7 @@
           }
         },
         "required": [
-          "title",
-          "def"
+          "title"
         ],
         "type": "object"
       },
@@ -5457,7 +5461,7 @@
       "summary": "Plan: load a family definition. To make a family from a phrase or a photo, read family_reference once, write the text with parameters for what should vary, then call this with place: it is checked like family_draft and every visible body needs a material with a look (mat(...)). From a photo, first answer with the overall sizes and a part list, let the person correct them, then call.",
       "surface": "all",
       "text": "api.cmd.load_family",
-      "version": 2
+      "version": 3
     },
     {
       "destructive": false,

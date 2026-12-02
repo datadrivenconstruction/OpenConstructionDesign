@@ -46,6 +46,8 @@ pub struct RepairState {
     last: Option<Vec<String>>,
     /// The last text drafted (accepted or refused): the base a `patch` edits.
     pub text: Option<String>,
+    /// Last text that passed, by draft id: `load_family` takes it without the text.
+    pub good: Option<(String, String)>,
 }
 
 /// What the host tells the model after a refused draft.
@@ -174,6 +176,18 @@ impl RepairState {
         }
     }
 
+    /// A text `family_validate` passed, kept for `load_family`; its id is the family name.
+    pub fn passed(&mut self, text: &str) -> String {
+        let id = family_name(text);
+        self.text = Some(text.to_string());
+        self.good = Some((id.clone(), text.to_string()));
+        id
+    }
+
+    pub fn drafted(&self, id: &str) -> Option<&str> {
+        self.good.as_ref().filter(|g| g.0 == id).map(|g| g.1.as_str())
+    }
+
     /// `family_draft` with the loop: the failure text is the wire text of the host.
     pub fn draft(
         &mut self,
@@ -202,10 +216,15 @@ impl RepairState {
             }
             None => args,
         };
+        if args["text"].as_str().is_none() {
+            return Err("family_draft needs text, or patch".into());
+        }
         self.text = args["text"].as_str().map(str::to_string);
         match draft(args, project) {
             Ok(d) => {
                 self.reset();
+                self.text = Some(d.text.clone());
+                self.good = Some((d.name.clone(), d.text.clone()));
                 Ok(d)
             }
             Err(Refusal::DraftInvalid(report)) => {
@@ -285,6 +304,7 @@ impl RepairBook {
         if now.saturating_duration_since(e.1) > IDLE {
             e.0.reset();
             e.0.text = None;
+            e.0.good = None;
         }
         e.1 = now;
         &mut e.0
@@ -319,6 +339,9 @@ mod book_tests {
         let d = st.draft(&fix, &none).unwrap();
         assert!(d.text.contains("rect(0, 0, W, 600mm)") && !d.text.contains("Wx"), "{}", d.text);
         assert!(RepairState::default().draft(&fix, &none).is_err(), "no base");
+        assert_eq!(st.drafted("Desk"), Some(d.text.as_str()));
+        assert!(st.drafted("Ghost").is_none());
+        assert!(st.draft(&json!({}), &none).is_err());
         let table = |n: &str| (n == "Table").then(|| d.text.replace("Desk", "Table"));
         let t = st.draft(&json!({ "base_family": "Table", "patch": ["param W length type 900mm"] }), &table).unwrap();
         assert!(t.text.contains("family Table") && t.text.contains("900mm"), "{}", t.text);
