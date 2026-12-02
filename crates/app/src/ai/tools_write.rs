@@ -22,7 +22,7 @@ const LENGTH_FIELDS: [&str; 6] = ["width", "height", "sill", "length", "thicknes
 const DEFAULT_VARIANTS: u64 = 3;
 const STOREY: f64 = 3.0;
 
-pub const HANDLERS: [(&str, Handler); 50] = [
+pub const HANDLERS: [(&str, Handler); 52] = [
     ("define_family", define_family),
     ("create_geometry", create_geometry),
     ("run_script", super::script_tools::run_script),
@@ -47,6 +47,8 @@ pub const HANDLERS: [(&str, Handler); 50] = [
     ("place_footings", super::modify_cmds::place_footings),
     ("create_terrain", super::modify_cmds::create_terrain),
     ("set_material", super::modify_cmds::set_material),
+    (ddc_ai::catalog::ELEM_SET, super::elem_tools::elem_set),
+    (ddc_ai::catalog::ELEM_SET_TYPE, super::elem_tools::elem_set_type),
     (ddc_ai::catalog::MEASURE_SAVE, super::form_cmds::measure_save),
     (ddc_ai::catalog::EDIT_MASS, super::form_cmds::edit_mass),
     (ddc_ai::catalog::MASS_TO_FAMILY, super::form_cmds::mass_to_family),
@@ -1035,11 +1037,11 @@ fn create_geometry(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
     super::geo_tools::check_ops(1, &ops)?;
     let item = c.next_item_id();
     let slot0 = c.plan.reserve_slots(ops.len() as u32, item);
-    let created: Vec<String> = ops
+    let created: Vec<String> = super::geo_tools::geo_ops(slot0, &ops)?
         .iter()
         .enumerate()
-        .filter_map(|(i, o)| match o["action"].as_str() {
-            Some(k @ ("solid" | "mass")) => Some(format!("{k}:n{}", slot0 + i as u32)),
+        .filter_map(|(i, o)| match o {
+            ddc_ops::Op::Geometry(g) => Some(format!("{}:n{}", g.made_cat()?.key(), slot0 + i as u32)),
             _ => None,
         })
         .collect();

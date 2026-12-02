@@ -115,6 +115,10 @@ pub enum ToolAct {
         texture: Option<(String, Option<f64>)>,
         surface: ddc_model::MaterialSurface,
     },
+    /// One parameter of one element through the element API (`elem::api`).
+    ElemSet { table: &'static str, id: i64, name: String, value: String, scope: ddc_model::TypeScope },
+    /// Another type for one element, or with `new_name` a copy of its type for it alone.
+    ElemType { table: &'static str, id: i64, to: Option<i64>, new_name: Option<String> },
 }
 
 /// A resolved step: every value fixed on the copy, so Apply replays exactly the preview.
@@ -138,6 +142,8 @@ pub enum ToolStep {
         texture: Option<ddc_model::MaterialTexture>,
         surface: ddc_model::MaterialSurface,
     },
+    ElemSet { table: &'static str, id: i64, name: String, value: String, scope: ddc_model::TypeScope },
+    ElemType { table: &'static str, id: i64, to: Option<i64>, new_name: Option<String> },
 }
 
 /// The model target of a plan key; `None` for a category the modify tools do not change.
@@ -327,6 +333,20 @@ pub fn run(m: &mut Model, s: &ToolStep) -> Result<Made, Error> {
             }
             if let Some(t) = texture {
                 m.set_material_texture(&spec.name, Some((t.clone(), None)))?;
+            }
+            Ok(vec![])
+        }
+        ToolStep::ElemSet { table, id, name, value, scope } => {
+            crate::elem::api::set(m, table, *id, name, value, scope)?;
+            Ok(vec![])
+        }
+        ToolStep::ElemType { table, id, to, new_name } => {
+            match (to, new_name) {
+                (_, Some(n)) => {
+                    m.duplicate_type_and_reassign(table, *id, n)?;
+                }
+                (Some(t), None) => crate::elem::api::set_type(m, table, *id, *t)?,
+                (None, None) => return Err(Error::Invalid("no type to set".into())),
             }
             Ok(vec![])
         }
@@ -593,6 +613,14 @@ pub fn compile_tool(
         }
         ToolAct::SetMaterial { name, look, color, texture, surface } => {
             material_step(&cx.ed.model, name, look.as_deref(), *color, texture.as_ref(), surface)?
+        }
+        ToolAct::ElemSet { table, id, name, value, scope } => {
+            cx.declared.insert((table.to_string(), *id));
+            ToolStep::ElemSet { table: *table, id: *id, name: name.clone(), value: value.clone(), scope: scope.clone() }
+        }
+        ToolAct::ElemType { table, id, to, new_name } => {
+            cx.declared.insert((table.to_string(), *id));
+            ToolStep::ElemType { table: *table, id: *id, to: *to, new_name: new_name.clone() }
         }
     };
     step(cx, s, out)
