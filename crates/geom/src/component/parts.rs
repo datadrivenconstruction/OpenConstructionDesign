@@ -8,7 +8,7 @@ const PARTS: &str = include_str!("parts.ddcf");
 
 pub fn sources() -> Vec<(&'static str, &'static str)> {
     PARTS
-        .split("\n---\n")
+        .split("\n---")
         .filter_map(|s| {
             let s = s.trim();
             Some((s.lines().next()?.strip_prefix("family ")?.trim(), s))
