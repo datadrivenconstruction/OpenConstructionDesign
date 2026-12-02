@@ -1,9 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! Parametric components ("families") v0: named parameters (type/instance, formulas
-//! with units, dependency ordering, cycles are errors), reference planes, bodies built from primitives
-//! (extrude, revolve, sweep along a path, loft, cut), visibility by detail level and view,
-//! a 2D plan symbol. The definition is text (one instruction per line, `#` starts a comment):
+//! Parametric families, one statement per line:
 //!
 //! ```text
 //! family Table
@@ -28,7 +25,7 @@
 //!                               # weeping palm vase spreading (or its index), see `plant`
 //! ```
 //!
-//! Coordinates are relative to the insertion point: x right, y into the depth, z up. `void` on a body subtracts its volume.
+//! `void` on a body subtracts its volume.
 
 mod build;
 pub mod catalog;

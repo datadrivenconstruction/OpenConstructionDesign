@@ -944,6 +944,21 @@ fn add_param(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     Ok(reply(c, &added_of(added, vec![])))
 }
 
+/// Library look for a material name the resolver does not know; `None`: ask the person.
+fn look_for(name: &str) -> Option<&'static str> {
+    let n = name.to_lowercase();
+    [
+        ("steel", &["chrom", "steel", "inox", "nickel"][..]),
+        ("ceramic", &["ceram", "porcel", "faience", "enamel"]),
+        ("glass", &["glass", "mirror", "crystal"]),
+        ("timber", &["wood", "oak", "walnut", "ash", "maple", "veneer"]),
+        ("plastic", &["plast", "polym", "nylon", "abs", "melamine"]),
+    ]
+    .into_iter()
+    .find(|(_, stems)| n.split(|c: char| !c.is_alphabetic()).any(|w| stems.iter().any(|s| w.starts_with(s))))
+    .map(|x| x.0)
+}
+
 /// A family without types gets one, so it can be placed.
 fn with_type(def: String) -> String {
     use ddc_geom::component::Family;
@@ -1022,13 +1037,18 @@ fn place_family(c: &mut Core, a: &J, def: &str, cx: &CallCx<'_>) -> Result<Done,
         let calls: Vec<String> = mats
             .iter()
             .map(|m| {
-                let a = json!({ "title": "Material look", "why": "family", "name": m, "look": "steel" });
-                format!("set_material {a}")
+                match look_for(m) {
+                    Some(k) => {
+                        let a = json!({ "title": "Material look", "why": "family", "name": m, "look": k });
+                        format!("set_material {a}")
+                    }
+                    None => format!("ask the person which look {} has", fmt::text(m)),
+                }
             })
             .collect();
         let looks = match calls.is_empty() {
             true => String::new(),
-            false => format!("; or first (choose look): {}", calls.join(" ")),
+            false => format!("; or first: {}", calls.join("; ")),
         };
         return Err(CmdError::wire(
             ErrorCode::InvalidArgs,

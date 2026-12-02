@@ -1,29 +1,12 @@
 # Family definition text (reference for family_draft)
 
-A family is one text, one statement per line, `#` starts a comment. Lengths carry units (`mm`, `m`,
-`in`), angles `deg`. Coordinates are from the insertion point: x right, y deep, z up. The text is data:
-no paths, no includes. Check it with `family_validate`; offer it with `family_draft`. A refusal lists
-findings by code and line; fix only the lines named with `family_draft` `patch: ["<statement line>", "-<head> <name>"]`
-(replaces the statement with the same head and name, `-` removes, new ones are added); never resend the whole text.
-
-## Patterns: never write a repeated part twice
-
-A solid line takes repeat clauses; copies are ordinary parts (material, LOD, IFC, quantities).
-Counts are whole-number formulas (1..2000), steps are length formulas; several clauses multiply.
-
-```text
-extrude Bolt circle(-60mm, -135mm, 10mm) z(20mm, 80mm) mat(Steel) grid(2, Rows, 120mm, Pitch)  # nx×ny in plan
-extrude Rivet circle(50mm, 0, 8mm) z(0, 9mm) array(N, (L - 100mm) / (N - 1), 0, 0) array(2, 0, 0, 30mm)
-extrude Bolt circle(R, 0, 8mm) z(0, 30mm) polar(8, 0, 0)          # about z through (cx, cy); sweep 360deg default
-extrude Tooth rect(...) z(...) polar(3, 0, 0, 90deg)              # partial sweep: last copy at its end
-```
+`#` starts a comment. Lengths carry units (`mm`, `m`, `in`), angles `deg`. Origin is the insertion point:
+x right, y deep, z up. Check with `family_validate`, offer with `family_draft`. After a refusal send only
+`patch: ["<line>", "-<head> <name>"]`: same head and name is replaced, `-` removes, others are added.
 
 ## Statements and parameters
 
-Parametric components ("families") v0: named parameters (type/instance, formulas
-with units, dependency ordering, cycles are errors), reference planes, bodies built from primitives
-(extrude, revolve, sweep along a path, loft, cut), visibility by detail level and view,
-a 2D plan symbol. The definition is text (one instruction per line, `#` starts a comment):
+Parametric families, one statement per line:
 
 ```text
 family Table
@@ -48,17 +31,22 @@ plant Crown part(foliage) form(Form) height(H) crown(W) trunk(D) clear(C) leaf(1
                               # weeping palm vase spreading (or its index), see `plant`
 ```
 
-Coordinates are relative to the insertion point: x right, y into the depth, z up. `void` on a body subtracts its volume.
+`void` on a body subtracts its volume.
 
-Connector networks: pipe, duct, cable_tray, conduit; systems: supply_air return_air exhaust_air cold_water
-hot_water sanitary heating chilled_water sprinkler power medical_gas. Yes/no: `param Lid bool type true`.
-Both `blend` outlines need the same point count; a cut is the word `void` at the end of the line.
+Systems: supply_air return_air exhaust_air cold_water hot_water sanitary heating chilled_water sprinkler power
+medical_gas; networks: pipe duct cable_tray conduit. Yes/no: `param Lid bool type true`. `blend` outlines need
+equal point counts; a cut ends with the word `void`.
+Repeat a body, never list copies (counts and steps are formulas, clauses multiply):
+
+```text
+extrude Bolt circle(0, 0, 9mm) z(0, 60mm) grid(2, Rows, 120mm, Pitch)   # nx, ny, dx, dy
+extrude Rivet circle(0, 0, 8mm) z(0, 9mm) array(N, L / N, 0, 0)         # n, dx, dy, dz
+extrude Stud circle(R, 0, 8mm) z(0, 30mm) polar(8, 0, 0)                # n, cx, cy[, sweep]
+```
 
 ## Reference planes, constraints, nesting
 
-Family editor: reference planes solved by a sketch, parameter-driven dimensions,
-equalities, alignments, angle parameters, text conditions, per-parameter solid visibility,
-insertion point and nested families. Extends the definition text:
+Planes solved by a sketch, conditions and nesting:
 
 ```text
 ref Center x = 0                 # pinned plane (as before)

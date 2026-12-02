@@ -1068,7 +1068,7 @@ fn make_family() -> Schema {
     ])
 }
 
-const DEFINE_FAMILY_HELP: &str = "Plan: define a parametric family from structured JSON; it lands as a DRAFT family the person promotes, and nothing reaches the model before Apply. Every length, area, volume and angle parameter has a unit, and every literal length in planes, forms and constraints is text with a unit (\"500mm\") or a formula of parameters. Formulas and the flex check under `tests` (parameter sets) run before the item exists; a refusal names the path. Voids (`\"void\": true`) make holes. Repeat a form with `\"pattern\"`: \"grid(nx, ny, dx, dy)\", \"array(n, dx, dy, dz)\" (chainable), \"polar(n, cx, cy[, sweep])\"; counts and steps are formulas: never list bolts or rivets one by one. Place instances with create_type (cat comp, fields.family) and create_elements (cat comp).";
+const DEFINE_FAMILY_HELP: &str = "Plan: define a parametric family from structured JSON, a DRAFT the person promotes. Every length, area, volume and angle parameter has a unit, and every literal length in planes, forms and constraints is text with a unit (\"500mm\") or a formula of parameters. Formulas and `tests` (parameter sets) are checked first; a refusal names the path. Voids (`\"void\": true`) make holes. Repeats: `pattern` \"grid(nx, ny, dx, dy)\", \"array(n, dx, dy, dz)\" or \"polar(n, cx, cy)\". Place instances with create_type (cat comp, fields.family) and create_elements (cat comp).";
 
 const CREATE_GEOMETRY_HELP: &str = "Plan: create real geometry with geometry operations: {action: solid|mass|boolean|void|reshape|convert|freeform|edit_point|thicken|trim|rebuild|panelize|surface_shell|gridshell|member|plate, ...} or {op: pattern, ...}. Forms are extrude, revolve, sweep, loft, swept_blend of profiles (rect, circle, ring, polygon, I, H, tube...). A freeform NURBS surface or shell (roof, canopy, facade) is {action: freeform, level, surface: {by: loft, curves: [{pts: [P3...], fit: through|control|polyline, degree}]} | {by: ruled, a, b} | {by: revolve, profile, axis_a, axis_b, angle} | {by: points, rows: [[P3...]...]} | {by: network, u_curves, v_curves, degree, tolerance} (every u-curve crosses every v-curve) | {by: dome, center, radius, rise} | {by: vault, a, b, span, rise}, thickness, side: normal|reverse|center, trim: {outer, holes} in 0..1 uv}; edit_point moves control point i, j; thicken sets the shell; trim cuts it; rebuild {target, count_u, count_v, degree_u, degree_v} gives a new control net and reports the deviation. A curtain system on a freeform surface is {action: panelize, host, columns, rows, pattern: quad|triangle|diamond, planarize: rounds, mullion: {width, depth}, glass, flat, cold}; columns and rows are {by: count, n} | {by: equal, n} (equal length) | {by: width, width}, rows also {by: heights, heights: [...]} (floor lines); the receipt reports flat, cold-bent and hot-bent panels. A roof or slab on a freeform surface is {action: surface_shell, host, kind: roof|slab, layers: [{thickness, material, name}], side: normal|reverse|center, openings: [[P2...]] (plan polygons cut through)}; it follows later host edits. A diagrid, gridshell or cable net is {action: gridshell, level, host: {shape: dome, center, radius, rise, oculus} | {shape: vault, a, b, span, rise} | {shape: hypar, center, lx, ly, rise, angle} | {shape: plane, corner, w, h, angle} | {shape: paraboloid, vertex, radius, depth, hub, tilt, azimuth} (dish, antenna reflector; stands on its hub ring), kind: diagrid|gridshell|cable_net, pattern: diagrid|triangular|quad_braced|quad, count_u, count_v, supports: base|edges|corners, member: \"CHS 88.9x5\" (catalogue section), edge, node (ball diameter)}. A real beam or brace row is {action: member, level, start, end, section: \"CHS 88.9x5\", role: beam|brace, rotation}; a plate is {action: plate, level, outline: [P3...], thickness, openings: [[P3...]], material}: flat ones become slabs with holes, upright rectangular ones walls with a void opening per opening. Write lengths as bare numbers in metres and points as [x, y, z] (shortest); an angle is {v, unit}. Repeat a part with {op: pattern} instead of writing it again. A boolean works on masses and keeps both operands (`keep_tool` true): it adds a linked result mass, so make the operand with action mass, not solid. Later operations of the call name the solid, mass, freeform, panelize, surface_shell, gridshell, member or plate op i of `ops` as {by: new, slot: i}. Draft only: nothing reaches the model before Apply.";
 
@@ -1160,11 +1160,11 @@ fn load_family() -> Schema {
         ("title", title()),
         ("why", why()),
         ("def", opt(desc("Family definition text", str_()))),
-        ("draft", opt(desc("Instead of def: draft_id of family_validate or family_draft", str_max(MAX_FAMILY_NAME)))),
+        ("draft", opt(desc("Instead of def: a draft_id", str_max(MAX_FAMILY_NAME)))),
         (
             "place",
             opt(desc(
-                "Also place one instance, shown as a draft in the model: Apply places it, Edit in place opens the family to change first",
+                "Also place one instance as a draft; Apply places it",
                 obj(vec![
                     ("at", desc("Insertion point [x, y] or [x, y, z] in metres", arr_max(num(), 3))),
                     ("level", opt(desc("Level id or full level name; default the current level", one_of(vec![int(), str_()])))),
@@ -1992,18 +1992,18 @@ fn family_draft() -> Schema {
     obj(vec![
         (
             "text",
-            opt(desc("The family definition text, at most 200 KB; nest takes project families or begin … end blocks only", str_())),
+            opt(desc("The family definition text, at most 200 KB", str_())),
         ),
         (
             "patch",
-            opt(desc("Instead of resending text: statement lines that replace the ones with the same head and name, `-head name` removes, others are added; edits the last drafted text or base_family", arr(str_()))),
+            opt(desc("Instead of text: lines that replace the same head and name; `-head name` removes", arr(str_()))),
         ),
         ("name", opt(desc("Draft name; default: the family name in the text", str_max(MAX_FAMILY_NAME)))),
         ("base_family", opt(desc("A project family this draft edits", str_max(MAX_FAMILY_NAME)))),
     ])
 }
 
-const LOAD_FAMILY_HELP: &str = "Plan: load a family definition. To make a family from a phrase or a photo, read family_reference once, write the text with parameters for what should vary, then call this with place: it is checked like family_draft and every visible body needs a material with a look (mat(...)). From a photo, first answer with the overall sizes and a part list, let the person correct them, then call.";
+const LOAD_FAMILY_HELP: &str = "Plan: load a family definition. To make a family, read family_reference once, write the text with parameters for what varies, then call this with place: every visible body needs mat(...) with a look. From a photo, first answer with the overall sizes and a part list, let the person correct them, then call.";
 
 // A slice, not a fixed-size array: the count can never drift from the entries.
 static CATALOG: &[ToolSpec] = &[
@@ -2158,7 +2158,7 @@ static CATALOG: &[ToolSpec] = &[
     read("family_read", "Definition text of a project family, to edit it as a draft.", family_name_only),
     read("family_reference", "The family definition text reference: statements, units, the findings codes. Read it once before the first family_draft.", no_args),
     read("family_validate", "Check a family definition text without keeping it: returns the report with stable codes and line numbers.", family_text_only),
-    draft("family_draft", "Offer a family definition as a draft in the family editor. The text is checked first; an invalid text is refused with the report. To fix or change a draft send only patch lines, never the whole text again. Nothing reaches the project until the person loads the draft.", family_draft).at_version(2),
+    draft("family_draft", "Offer a family definition as a draft in the family editor. An invalid text is refused with the report: then send only patch lines. The person loads the draft.", family_draft).at_version(2),
     propose("load_requirements", "Read information requirements from a workbook path or from rows and offer them to the person, who saves them as the project's requirements. Every refused cell is listed with sheet, row and column; nothing is saved while any is refused.", load_requirements),
 ];
 

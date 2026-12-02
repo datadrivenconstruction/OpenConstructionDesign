@@ -5304,13 +5304,13 @@
             "type": "string"
           },
           "draft": {
-            "description": "Instead of def: draft_id of family_validate or family_draft",
+            "description": "Instead of def: a draft_id",
             "maxLength": 80,
             "type": "string"
           },
           "place": {
             "additionalProperties": false,
-            "description": "Also place one instance, shown as a draft in the model: Apply places it, Edit in place opens the family to change first",
+            "description": "Also place one instance as a draft; Apply places it",
             "properties": {
               "at": {
                 "description": "Insertion point [x, y] or [x, y, z] in metres",
@@ -5458,7 +5458,7 @@
           }
         ]
       },
-      "summary": "Plan: load a family definition. To make a family from a phrase or a photo, read family_reference once, write the text with parameters for what should vary, then call this with place: it is checked like family_draft and every visible body needs a material with a look (mat(...)). From a photo, first answer with the overall sizes and a part list, let the person correct them, then call.",
+      "summary": "Plan: load a family definition. To make a family, read family_reference once, write the text with parameters for what varies, then call this with place: every visible body needs mat(...) with a look. From a photo, first answer with the overall sizes and a part list, let the person correct them, then call.",
       "surface": "all",
       "text": "api.cmd.load_family",
       "version": 3
@@ -5586,7 +5586,7 @@
           }
         ]
       },
-      "summary": "Plan: define a parametric family from structured JSON; it lands as a DRAFT family the person promotes, and nothing reaches the model before Apply. Every length, area, volume and angle parameter has a unit, and every literal length in planes, forms and constraints is text with a unit (\"500mm\") or a formula of parameters. Formulas and the flex check under `tests` (parameter sets) run before the item exists; a refusal names the path. Voids (`\"void\": true`) make holes. Repeat a form with `\"pattern\"`: \"grid(nx, ny, dx, dy)\", \"array(n, dx, dy, dz)\" (chainable), \"polar(n, cx, cy[, sweep])\"; counts and steps are formulas: never list bolts or rivets one by one. Place instances with create_type (cat comp, fields.family) and create_elements (cat comp).",
+      "summary": "Plan: define a parametric family from structured JSON, a DRAFT the person promotes. Every length, area, volume and angle parameter has a unit, and every literal length in planes, forms and constraints is text with a unit (\"500mm\") or a formula of parameters. Formulas and `tests` (parameter sets) are checked first; a refusal names the path. Voids (`\"void\": true`) make holes. Repeats: `pattern` \"grid(nx, ny, dx, dy)\", \"array(n, dx, dy, dz)\" or \"polar(n, cx, cy)\". Place instances with create_type (cat comp, fields.family) and create_elements (cat comp).",
       "surface": "all",
       "text": "api.cmd.define_family",
       "version": 1
@@ -16771,14 +16771,14 @@
             "type": "string"
           },
           "patch": {
-            "description": "Instead of resending text: statement lines that replace the ones with the same head and name, `-head name` removes, others are added; edits the last drafted text or base_family",
+            "description": "Instead of text: lines that replace the same head and name; `-head name` removes",
             "items": {
               "type": "string"
             },
             "type": "array"
           },
           "text": {
-            "description": "The family definition text, at most 200 KB; nest takes project families or begin … end blocks only",
+            "description": "The family definition text, at most 200 KB",
             "type": "string"
           }
         },
@@ -16841,7 +16841,7 @@
           }
         ]
       },
-      "summary": "Offer a family definition as a draft in the family editor. The text is checked first; an invalid text is refused with the report. To fix or change a draft send only patch lines, never the whole text again. Nothing reaches the project until the person loads the draft.",
+      "summary": "Offer a family definition as a draft in the family editor. An invalid text is refused with the report: then send only patch lines. The person loads the draft.",
       "surface": "all",
       "text": "api.cmd.family_draft",
       "version": 2

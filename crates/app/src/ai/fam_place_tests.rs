@@ -287,7 +287,9 @@ fn a_wall_family_is_refused_with_the_way_to_place_it() {
 #[test]
 fn an_unknown_material_comes_with_the_call_that_fixes_it() {
     let said = refusal(&mut editor(), &SHELVING.replace("\"Oak\"", "\"Zzqx\""));
-    assert!(said.contains("set_material") && said.contains("Zzqx"), "{said}");
+    assert!(said.contains("ask the person which look Zzqx") && !said.contains("set_material"), "{said}");
+    let said = refusal(&mut editor(), &SHELVING.replace("\"Oak\"", "\"Chromed\""));
+    assert!(said.contains("set_material") && said.contains("\"look\":\"steel\""), "{said}");
 }
 
 /// Every replay compiles the item again, also on a model that got a family of that name
