@@ -5,6 +5,7 @@
 //! The contract and its refusals live in `ddc_ai::family_draft`; this file lends it the project.
 
 use super::fmt::Out;
+use super::plan::PlanOp;
 use super::session::{Core, Done, FromWorker, Handler};
 use ddc_ai::family_draft as fd;
 use ddc_ai::CallCx;
@@ -83,6 +84,19 @@ pub fn family_draft(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String
     let (rounds, tokens) = if d.is_ok() { before } else { (repair.rounds, repair.tokens) };
     c.fam_repair = book;
     let d = d?;
+    if c.fam_auto_load {
+        // headless apply: no person to open the editor, so the checked text is planned as a load
+        let title = format!("Load family {}", d.name);
+        let op = PlanOp::LoadFamily { def: d.text.clone() };
+        c.add_item(title, "family draft passed the validator".into(), op, cx.actor)?;
+        let mut o = Out::new(c.max_chars);
+        o.put("draft_id", &json!(d.name))
+            .put("status", &json!("loaded"))
+            .put("in_project", &json!(true))
+            .put("report", &d.report)
+            .put("repair", &json!({ "rounds_used": rounds, "tokens": tokens }));
+        return Ok(o.finish().into());
+    }
     c.send(FromWorker::FamilyDraft {
         name: d.name.clone(),
         text: d.text.clone(),
