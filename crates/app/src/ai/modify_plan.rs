@@ -423,15 +423,20 @@ fn material_step(
     let cur = m.material(name)?;
     let mut spec = cur.spec.clone();
     spec.name = name.to_string();
+    // only a name given: the look its words name, keeping a colour the row already has
+    let named = look.is_none() && color.is_none() && texture.is_none();
     let class = match look {
         Some(k) => Some(look_by_key(k).ok_or_else(|| {
             let keys: Vec<&str> = LOOKS.iter().map(|l| l.key).collect();
             PlanError(format!("look `{k}` is not in the library: {}", keys.join(", ")))
         })?),
+        None if named => look_of(name),
         None => None,
     };
     if let Some(l) = class {
-        spec.color = Some(l.rgb);
+        if look.is_some() || cur.spec.color.is_none() {
+            spec.color = Some(l.rgb);
+        }
     }
     if let Some(c) = color {
         spec.color = Some(c);
@@ -445,7 +450,13 @@ fn material_step(
             let tile = scale.unwrap_or_else(|| class.or_else(|| look_of(name)).map_or(1.0, |l| l.tile_m as f64));
             Some(ddc_model::MaterialTexture::builtin(key, tile))
         }
-        None => None,
+        // a look without a texture of its own takes the class texture, once
+        None => match class {
+            Some(l) if !m.material_textures()?.iter().any(|t| t.material == name) => {
+                Some(ddc_model::MaterialTexture::builtin(l.texture, l.tile_m as f64))
+            }
+            _ => None,
+        },
     };
     // values not given keep what the row has
     let held = m.material_surface(name)?;

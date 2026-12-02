@@ -310,3 +310,20 @@ fn the_check_finds_an_unknown_material_and_a_run_of_a_grey_system() {
     assert!(gaps.iter().any(|g| g.table == "mep_run"), "{gaps:?}");
     assert!(gaps.iter().any(|g| g.table == "wall" && g.material == "XYZ"), "{gaps:?}");
 }
+
+#[test]
+fn set_material_with_only_a_name_takes_the_look_and_texture_of_that_name() {
+    let mut ed = editor();
+    let (mut s, provider) = run(&mut ed, vec![tool("set_material", json!({"title": "Wall paint", "name": "white paint"}))]);
+    let res = tool_results(&provider);
+    assert!(res.iter().all(|r| !r.1), "{res:?}");
+    apply_and_check(&mut s, &mut ed);
+    drop(s);
+    assert!(ed.model.material("white paint").unwrap().spec.color.is_some());
+    let slot = ed.model.material_textures().unwrap();
+    assert!(slot.iter().any(|t| t.material == "white paint"), "{slot:?}");
+
+    let (_s, provider) = run(&mut ed, vec![tool("set_material", json!({"title": "Nothing", "name": "Zzqx"}))]);
+    let res = tool_results(&provider);
+    assert!(res.iter().any(|r| r.1 && r.0.contains("look")), "{res:?}");
+}

@@ -326,8 +326,8 @@ pub fn set_material(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String
         ior: opt("ior", "1 to 3")?,
     };
     surface.check().map_err(|e| bad("surface", &e.to_string()))?;
-    if look.is_none() && color.is_none() && texture.is_none() && surface.is_default() {
-        return Err(bad("look", "give look, color, texture or a surface value"));
+    if look.is_none() && color.is_none() && texture.is_none() && surface.is_default() && ddc_model::material_look::look_of(&name).is_none() {
+        return Err(bad("look", "give look, color, texture or a surface value (or a name that names a library look)"));
     }
     add_op(c, a, cx, PlanOp::Tool(ToolAct::SetMaterial { name, look, color, texture, surface }))
 }
