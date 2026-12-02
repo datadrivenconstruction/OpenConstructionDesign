@@ -228,6 +228,7 @@ const BUDGETS: &[(&str, u64, f64)] = &[
     ("canopies_4", 40_000, 0.10),
     ("canopies_4_one_by_one", 400_000, 0.40),
     ("family_type_instances", 60_000, 0.20),
+    ("family_type_instances_one_by_one", 400_000, 0.40),
     ("audit_custom_rules", 30_000, 0.10),
     ("house_from_plan_outline", 30_000, 0.10),
 ];
@@ -334,7 +335,8 @@ fn family_type_instances(batched: bool) {
             {"type": "comp_type:n1", "at": [8, 0, 0], "rotation": 90}]})),
     ];
     let replies = if batched { vec![tools] } else { one_by_one(tools) };
-    let m = scenario("family_type_instances", &mut ed, replies);
+    let name = if batched { "family_type_instances" } else { "family_type_instances_one_by_one" };
+    let m = scenario(name, &mut ed, replies);
     assert_eq!(count(&ed.model, "comp"), 3);
     assert_eq!(m.plan_items, 3);
     let turned: i64 = ed
@@ -687,7 +689,7 @@ pub(crate) fn floor_run(bathrooms: usize) -> FloorRun {
     let before = live_hash(&ed.model);
     let ops = count(&ed.model, "op");
     let t0 = Instant::now();
-    let riser = [bathrooms as f64 * BATH_CELL / 2.0, 2.5];
+    let riser = [(bathrooms / 2) as f64 * BATH_CELL, 2.5];
     let (mut s, provider) = run(
         &mut ed,
         vec![tool("supply_fixtures", json!({"title": "Water and drains", "riser": riser}))],
@@ -713,5 +715,5 @@ pub(crate) fn floor_run(bathrooms: usize) -> FloorRun {
 
 #[test]
 fn a_floor_of_bathrooms_gets_water_and_drains_in_one_draft() {
-    floor_run(3);
+    floor_run(4);
 }
