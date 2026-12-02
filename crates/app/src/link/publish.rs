@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use web_time::Instant;
 
 use ddc_io::contract::{validate, Doc};
-use ddc_io::elements_parquet::{collect, read_parquet, write_parquet, ElementRow, Geo, GeoMap, GEOMETRY_NONE};
+use ddc_io::elements_parquet::{collect_with, measure_body, read_parquet, write_parquet, ElementRow, Geo, GeoMap, MeasureMap, GEOMETRY_NONE};
 use serde_json::{json, Map, Value};
 
 use super::glb::{self, Body, Item};
@@ -375,12 +375,14 @@ fn parts(ed: &mut Editor, steps: &mut Vec<Value>, notes: &mut Vec<Value>, progre
     let bodies = regroup(ed, notes)?;
     let mut glb_of: HashMap<(String, i64), (String, Body)> = HashMap::new();
     let mut geo = GeoMap::new();
+    let mut meas = MeasureMap::new();
     for ((table, id), body) in bodies {
         if !body.usable() {
             notes.push(json!({"step": "geometry", "what": format!("{table} {id}: no usable triangles")}));
             continue;
         }
         let (key, _) = ed.model.ensure_element_key(&table, id).map_err(|e| internal(format!("{table} {id}: {e}")))?;
+        meas.insert((table.clone(), id), measure_body(&body.positions, &body.tris));
         geo.insert((table.clone(), id), Geo { bbox: body.bbox(), hash: glb::geometry_hash(&body.positions, &body.tris) });
         glb_of.insert((table, id), (key, body));
     }
@@ -388,7 +390,7 @@ fn parts(ed: &mut Editor, steps: &mut Vec<Value>, notes: &mut Vec<Value>, progre
 
     // rows
     let t = Instant::now();
-    let col = collect(&mut ed.model, &geo).map_err(|e| internal(format!("elements: {e}")))?;
+    let col = collect_with(&mut ed.model, &geo, &meas).map_err(|e| internal(format!("elements: {e}")))?;
     for n in &col.notes {
         notes.push(json!({"step": "elements", "key": n.key, "field": n.field, "what": n.what}));
     }
