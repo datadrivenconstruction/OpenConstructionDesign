@@ -383,6 +383,11 @@ pub(super) fn ctx(table: &str) -> Ctx {
     // the app registers its 3D providers at start; without them the scene has no tool bodies
     crate::edit3d::struct3d::register();
     crate::edit3d::ramp3d::register();
+    // the shell registers bars (rebar_ui): no app built earlier in the process, no bars. Only
+    // once: a new provider forgets the fingerprints a parallel test's scene relies on
+    if !crate::edit3d::scene3d::provided("rebar") {
+        crate::rebar_scene::register();
+    }
     let mut fx = fixture();
     let id = spawn(table, &mut fx.ed, &fx.ids);
     // the fixture solid and mass cover the square where other families are spawned and are
