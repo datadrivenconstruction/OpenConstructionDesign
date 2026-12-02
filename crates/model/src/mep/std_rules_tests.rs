@@ -171,3 +171,33 @@ fn hot_under_cold_is_found_and_hot_over_cold_is_not() {
         assert_eq!(c.issues.iter().filter(|i| **i == hit).count(), n, "{z}");
     }
 }
+
+/// Findings by the country for a cold water pipe running at `speed`.
+fn speed_findings(country: &str, speed: f64) -> Vec<MepIssue> {
+    use crate::mep::check::country_checks;
+    let pts = vec![(0.0, 0.0, 2.5), (4.0, 0.0, 2.5)];
+    let s = RunSpec::pipe(1, 1, PipeMaterial::Copper, 20, pts).unwrap();
+    let r = crate::MepRunFlow {
+        run: 7,
+        size: String::new(),
+        length: 4.0,
+        flow: 0.0,
+        speed: Some(speed),
+        insulation: 0.0,
+    };
+    let low = MepIssue::Undersized { run: 7, speed, limit: 1.5, suggest: String::new() };
+    let mut out = vec![low];
+    country_checks(&r, &s, SystemKind::ColdWater, &MepProfile::named(country), &mut out);
+    out
+}
+
+#[test]
+fn water_speed_is_judged_by_each_country() {
+    for (c, good, bad) in [("ru", 1.4, 1.6), ("uk", 1.9, 2.1), ("de", 1.9, 2.1)] {
+        let hit = |v| matches!(speed_findings(c, v)[..], [MepIssue::RuleFail { .. }]);
+        assert!(!hit(good), "{c}");
+        assert!(hit(bad), "{c}: the finding replaces the guideline remark");
+    }
+    assert!(matches!(speed_findings("", 9.0)[..], [MepIssue::Undersized { .. }]));
+    assert!(matches!(speed_findings("us", 9.0)[..], [MepIssue::Undersized { .. }]));
+}
