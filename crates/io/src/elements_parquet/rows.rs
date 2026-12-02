@@ -722,6 +722,7 @@ pub fn collect(m: &mut Model, geo: &GeoMap) -> Result<Collected, String> {
         }
     }
     add_derived_props(m, &seen, &mut out.rows)?;
+    super::facts::add(m, &seen, &mut out.rows)?;
     for r in out.rows.iter_mut() {
         note_missing(r);
     }
