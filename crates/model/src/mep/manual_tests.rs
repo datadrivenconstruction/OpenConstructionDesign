@@ -1177,3 +1177,28 @@ fn a_device_type_without_the_connector_is_refused_while_a_run_sits_on_it() {
     assert_eq!(e.to_string(), Error::Invalid("mep.err.follow_port_lost".into()).to_string());
     assert_eq!(m.mep_run(stub).unwrap(), before);
 }
+
+#[test]
+fn a_manual_route_goes_round_equipment() {
+    let (mut m, l) = model();
+    let sa = m.add_mep_system("SA", SystemKind::SupplyAir).unwrap();
+    let spec = |from: (f64, f64), to: (f64, f64)| RouteSpec {
+        from: RouteEnd::Free { x: from.0, y: from.1 },
+        to: RouteEnd::Free { x: to.0, y: to.1 },
+        z: 0.5,
+        slope: 0.0,
+        level: l,
+        system: Some(sa),
+        template: Some(round_duct(0, l, 0.2, vec![])),
+    };
+    let first = m.mep_route(&spec((0.0, 0.0), (8.0, 6.0))).unwrap();
+    let corner = m.mep_run(first).unwrap().points[1];
+    m.undo().unwrap();
+    // a unit standing on that corner sends the route the other way
+    m.mep_place(&device("Air Handling Unit", "2000x1000", l, (corner.0, corner.1, 0.0), None)).unwrap();
+    let bodies = m.route_bodies().unwrap();
+    assert_eq!(bodies.len(), 1);
+    let run = m.mep_route(&spec((0.0, 0.0), (8.0, 6.0))).unwrap();
+    let p = m.mep_run(run).unwrap().pts();
+    assert!(p.windows(2).all(|w| !bodies[0].1.hit(w[0], w[1], 0.1)), "{p:?}");
+}

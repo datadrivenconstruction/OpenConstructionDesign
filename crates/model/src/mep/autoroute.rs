@@ -247,6 +247,8 @@ struct SlabInfo {
 #[derive(Clone)]
 struct Site {
     obstacles: Vec<Obstacle>,
+    /// Equipment (by its component) and stairs: routes go round them.
+    bodies: Vec<(Option<i64>, Obstacle)>,
     walls: Vec<WallInfo>,
     slabs: Vec<SlabInfo>,
     /// Segments of runs in the model and of runs planned so far.
@@ -586,6 +588,90 @@ fn slice(p: &[V3], s0: f64, s1: f64) -> Vec<V3> {
 }
 
 impl Model {
+    /// World boxes of equipment and stairs. A run never passes through them by itself.
+    pub(super) fn route_bodies(&self) -> Result<Vec<(Option<i64>, Obstacle)>, Error> {
+        let mut out = vec![];
+        {
+            let mut st = self.db.prepare(
+                "SELECT q.comp,q.x0,q.y0,q.z0,q.x1,q.y1,q.z1 FROM comp_qty q \
+                 JOIN comp c ON c.id=q.comp JOIN comp_type t ON t.id=c.ctype \
+                 JOIN comp_family f ON f.id=t.family WHERE f.category='equipment' ORDER BY q.comp",
+            )?;
+            let rows = st.query_map([], |r| {
+                Ok((
+                    r.get::<_, i64>(0)?,
+                    v3(r.get(1)?, r.get(2)?, r.get(3)?),
+                    v3(r.get(4)?, r.get(5)?, r.get(6)?),
+                ))
+            })?;
+            for x in rows {
+                let (id, lo, hi) = x?;
+                out.push((Some(id), Obstacle::aabb(lo, hi, Pass::Block, id)));
+            }
+        }
+        for l in self.level_list()? {
+            for id in self.stairs(l.0)? {
+                let Ok(ms) = self.stair_meshes(id) else { continue };
+                let pts: Vec<V3> = ms.iter().flat_map(|m| m.positions.iter().copied()).collect();
+                if !pts.is_empty() {
+                    let b = clash::Aabb::of(pts);
+                    out.push((None, Obstacle::aabb(b.min, b.max, Pass::Block, id)));
+                }
+            }
+        }
+        Ok(out)
+    }
+
+    /// The bodies a request keeps clear of: not its own components, nor one its ends are in.
+    fn bodies_of(&self, site: &Site, req: &NetReq) -> Vec<Obstacle> {
+        let mut own: Vec<i64> = req.to.iter().map(|t| t.0).collect();
+        let mut ends: Vec<V3> = vec![];
+        if let RouteFrom::Port { comp, .. } = &req.from {
+            own.push(*comp);
+        }
+        for ((c, _), p) in &site.ports {
+            if own.contains(c) {
+                ends.push(pv(p.at));
+            }
+        }
+        let holds = |o: &Obstacle, p: &V3| {
+            let (lo, hi) = (o.ring[0], o.ring[2]);
+            (lo.x..=hi.x).contains(&p.x)
+                && (lo.y..=hi.y).contains(&p.y)
+                && (o.z0..=o.z1).contains(&p.z)
+        };
+        site.bodies
+            .iter()
+            .filter(|(c, o)| {
+                c.is_none_or(|c| !own.contains(&c)) && !ends.iter().any(|p| holds(o, p))
+            })
+            .map(|(_, o)| o.clone())
+            .collect()
+    }
+
+    /// One network kept clear of equipment and stairs. Where no such way exists the old one is
+    /// taken, and what it hits is counted in the clashes.
+    fn plan_one(&self, site: &mut Site, req: &NetReq) -> Result<(MepBuild, RouteMetrics), Error> {
+        let bodies = self.bodies_of(site, req);
+        if bodies.is_empty() {
+            return self.plan_clear(site, req, &[], &[]);
+        }
+        let mut tried = site.clone();
+        let clear = self.plan_clear(&mut tried, req, &bodies, &bodies);
+        if clear.as_ref().is_ok_and(|r| r.1.failed.is_empty()) {
+            *site = tried;
+            return clear;
+        }
+        let through = self.plan_clear(site, req, &[], &bodies)?;
+        match clear {
+            Ok(c) if c.1.failed.len() <= through.1.failed.len() => {
+                *site = tried;
+                Ok(c)
+            }
+            _ => Ok(through),
+        }
+    }
+
     fn read_site(&self) -> Result<Site, Error> {
         let mut obstacles = vec![];
         let mut walls = vec![];
@@ -771,6 +857,7 @@ impl Model {
         }
         Ok(Site {
             obstacles,
+            bodies: self.route_bodies()?,
             walls,
             slabs,
             others,
@@ -890,7 +977,14 @@ impl Model {
         Ok((targets, loads))
     }
 
-    fn plan_one(&self, site: &mut Site, req: &NetReq) -> Result<(MepBuild, RouteMetrics), Error> {
+    /// `avoid` blocks the way, `seen` is counted when hit.
+    fn plan_clear(
+        &self,
+        site: &mut Site,
+        req: &NetReq,
+        avoid: &[Obstacle],
+        seen: &[Obstacle],
+    ) -> Result<(MepBuild, RouteMetrics), Error> {
         if req.to.is_empty() {
             return invalid("mep.err.no_targets");
         }
@@ -995,7 +1089,7 @@ impl Model {
         let mut joints: (Option<V3>, Option<V3>) = (None, None);
         let mut shifted: Option<(f64, f64)> = None;
         let table = route_table();
-        let ix = Index::new(site.obstacles.clone());
+        let ix = Index::new(site.obstacles.iter().chain(avoid).cloned().collect());
         let mut base_others = RoutedIndex::new(site.others.clone());
         for (name, level, at, r) in &site.reserved {
             if *level == req.level && *name != req.name {
@@ -1228,6 +1322,7 @@ impl Model {
         let ix = Index::new(
             site.obstacles
                 .iter()
+                .chain(seen)
                 .filter(|o| o.pass == Pass::Block)
                 .cloned()
                 .collect(),
