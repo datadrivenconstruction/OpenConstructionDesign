@@ -1,0 +1,94 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+//! A family with parts per level of detail: plan and 3D draw the parts of their own view's
+//! level, and the choice survives a save.
+
+use ddc_model::{CompSpec, DetailLevel, Lod, Model, ViewKey};
+
+/// One part at coarse, two at medium, three at fine.
+pub const LODBOX: &str = "family LodBox\ncategory generic\nhost none\nparam W length type 1m\n\
+extrude Block rect(0, 0, W, W) z(0, 1m) show(coarse)\n\
+extrude FrameA rect(0, 0, W, 100mm) z(0, 1m) show(medium, fine)\n\
+extrude FrameB rect(0, 900mm, W, W) z(0, 1m) show(medium, fine)\n\
+extrude Glass rect(0, 400mm, W, 500mm) z(0, 1m) show(fine)\n\
+type \"A\" W=1m\n";
+
+fn tris(m: &Model, lod: Lod) -> usize {
+    m.component_scene(lod, None)
+        .unwrap()
+        .meshes
+        .iter()
+        .map(|x| x.triangles.len())
+        .sum()
+}
+
+fn set(m: &mut Model, v: ViewKey, d: DetailLevel) {
+    m.edit_view_gfx(v, |g| g.detail = d).unwrap();
+}
+
+fn scene_tris(m: &Model) -> usize {
+    tris(m, m.view_lod(ViewKey::ThreeD).unwrap())
+}
+
+fn plan_edges(m: &Model, level: i64) -> usize {
+    m.components_plan(level, m.view_lod(ViewKey::Plan(level)).unwrap())
+        .unwrap()
+        .len()
+}
+
+fn project() -> (Model, i64) {
+    let mut m = Model::open(":memory:").unwrap();
+    let level = m.add_level("L1", 3.0).unwrap();
+    let f = m.load_family_def(LODBOX, false).unwrap().family;
+    let t = m.comp_type_id(f, "A").unwrap().unwrap();
+    m.add_component(&CompSpec::at(level, t, 0.0, 0.0)).unwrap();
+    (m, level)
+}
+
+#[test]
+fn plan_and_3d_show_the_parts_of_their_own_level() {
+    let (mut m, level) = project();
+    set(&mut m, ViewKey::Plan(level), DetailLevel::Coarse);
+    set(&mut m, ViewKey::ThreeD, DetailLevel::Fine);
+    let (c, f) = (plan_edges(&m, level), scene_tris(&m));
+    assert!(c > 0 && f > 0);
+    set(&mut m, ViewKey::Plan(level), DetailLevel::Medium);
+    set(&mut m, ViewKey::ThreeD, DetailLevel::Coarse);
+    // coarse 3D is the one block, fine 3D the three bars; medium plan the two frames
+    assert_eq!(scene_tris(&m) * 3, f);
+    assert_eq!(plan_edges(&m, level), 2 * c);
+    set(&mut m, ViewKey::Plan(level), DetailLevel::Fine);
+    set(&mut m, ViewKey::ThreeD, DetailLevel::Medium);
+    assert_eq!(plan_edges(&m, level), 3 * c);
+    assert_eq!(scene_tris(&m) * 3, f * 2);
+}
+
+#[test]
+fn the_levels_survive_a_save() {
+    let dir = std::env::temp_dir().join(format!("ddc_fam_detail_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("p.ddc");
+    let path = path.to_str().unwrap();
+    let _ = std::fs::remove_file(path);
+    let level = {
+        let mut m = Model::open(path).unwrap();
+        let level = m.add_level("L1", 3.0).unwrap();
+        let f = m.load_family_def(LODBOX, false).unwrap().family;
+        let t = m.comp_type_id(f, "A").unwrap().unwrap();
+        m.add_component(&CompSpec::at(level, t, 0.0, 0.0)).unwrap();
+        set(&mut m, ViewKey::ThreeD, DetailLevel::Coarse);
+        set(&mut m, ViewKey::Plan(level), DetailLevel::Fine);
+        level
+    };
+    let m = Model::open(path).unwrap();
+    assert_eq!(m.view_lod(ViewKey::ThreeD).unwrap(), Lod::Coarse);
+    assert_eq!(m.view_lod(ViewKey::Plan(level)).unwrap(), Lod::Fine);
+    assert_eq!(scene_tris(&m) * 3, tris(&m, Lod::Fine));
+    let id = m.family_id("LodBox").unwrap().unwrap();
+    let f = ddc_geom::component::Family::parse(&m.family_def(id).unwrap()).unwrap();
+    let names: Vec<usize> = f.parts_by_level().iter().map(|p| p.1.len()).collect();
+    assert_eq!(names, [1, 2, 3]);
+    assert!(f.has_levels());
+    drop(m);
+    let _ = std::fs::remove_dir_all(dir);
+}

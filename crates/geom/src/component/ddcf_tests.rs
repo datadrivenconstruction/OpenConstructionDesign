@@ -419,3 +419,19 @@ fn ddcf_replace_uid_top_level_only() {
     assert_eq!(plain(f), plain(check(&nested).unwrap()));
     assert_eq!(ddcf::replace_uid("family A\n", "bbbbbbbb"), None);
 }
+
+#[test]
+fn part_detail_levels_survive_formatting_and_upgrade() {
+    let v1 = "family T
+extrude A rect(0, 0, 1m, 1m) z(0, 1m) show(coarse)
+extrude B rect(0, 0, 1m, 1m) z(0, 1m) show(medium, fine)
+extrude C rect(0, 0, 1m, 1m) z(0, 1m)
+";
+    let want = Family::parse(v1).unwrap().parts_by_level();
+    assert_eq!(want[0].1, ["A", "C"]);
+    assert_eq!(want[1].1, ["B", "C"]);
+    assert_eq!(want[2].1, ["B", "C"]);
+    for text in [fmt(v1).unwrap(), upgrade(v1).unwrap()] {
+        assert_eq!(Family::parse(&text).unwrap().parts_by_level(), want);
+    }
+}

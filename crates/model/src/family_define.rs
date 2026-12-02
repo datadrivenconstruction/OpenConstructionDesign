@@ -12,7 +12,8 @@
 //!  "refs": [{"name": "Mid", "axis": "x", "at": "0"}, {"name": "Left", "axis": "x", "free": "-500mm"}],
 //!  "constraints": [{"eq": ["Left", "Mid", "Right"]}, {"dim": "Width", "a": "Left", "b": "Right"}],
 //!  "forms": [{"name": "Board", "extrude": {"rect": ["Left", "Front", "Right", "Back"]},
-//!             "z": ["Height - Top", "Height"], "mat": "Finish"}],
+//!             "z": ["Height - Top", "Height"], "mat": "Finish",
+//!             "detail": ["medium", "fine"]}],
 //!  "types": [{"name": "1600x800", "values": {"Width": 1600}}],
 //!  "tests": [{"Width": 900}]}
 //! ```
@@ -217,6 +218,31 @@ fn constraint(v: &J, path: &str) -> Result<ConsDef, Rejection> {
     Err(rej(path, "constraint must be dim, angle, eq or align"))
 }
 
+/// Levels of detail of a part: a name or a list of names; absent means all levels.
+fn detail(v: Option<&J>, path: &str) -> Result<Vec<String>, Rejection> {
+    let names: Vec<String> = match v {
+        None | Some(J::Null) => return Ok(vec![]),
+        Some(J::String(s)) => vec![s.clone()],
+        Some(J::Array(a)) => a
+            .iter()
+            .enumerate()
+            .map(|(i, x)| text(Some(x), &format!("{path}/{i}")))
+            .collect::<Result<_, _>>()?,
+        Some(_) => return Err(rej(path, "detail is a level or a list of levels")),
+    };
+    let mut out: Vec<String> = vec![];
+    for n in names {
+        let n = n.trim().to_lowercase();
+        if !matches!(n.as_str(), "coarse" | "medium" | "fine") {
+            return Err(rej(path, format!("unknown level of detail '{n}': use coarse, medium or fine")));
+        }
+        if !out.contains(&n) {
+            out.push(n);
+        }
+    }
+    Ok(out)
+}
+
 fn form(v: &J, path: &str) -> Result<FormDef, Rejection> {
     let o = obj(v, path)?;
     let p = |k: &str| format!("{path}/{k}");
@@ -269,6 +295,7 @@ fn form(v: &J, path: &str) -> Result<FormDef, Rejection> {
         shape,
         void: o.get("void").and_then(|v| v.as_bool()).unwrap_or(false),
         material: opt_text(o.get("mat"), &p("mat"))?,
+        detail: detail(o.get("detail"), &p("detail"))?,
     })
 }
 
@@ -414,5 +441,27 @@ mod tests {
         let r = m.define_family_json(r#"{"name": "X", "params": [{"name": "W"}]}"#).unwrap().unwrap_err();
         assert_eq!(r.path, "/params/0/type");
         assert!(m.families().unwrap().is_empty());
+    }
+
+    #[test]
+    fn json_define_takes_a_detail_per_part() {
+        let two = TABLE.replace(
+            r#""z": ["Height - 40mm", "Height"]}],"#,
+            r#""z": ["Height - 40mm", "Height"], "detail": "coarse"},
+                {"name": "Top", "extrude": {"rect": ["Left", 0, "Right", "Depth"]},
+                 "z": ["Height - 40mm", "Height"], "detail": ["medium", "fine"]}],"#,
+        );
+        let mut m = Model::open(":memory:").unwrap();
+        let (id, _) = m.define_family_json(&two).unwrap().unwrap();
+        let f = Family::parse(&m.family_def(id).unwrap()).unwrap();
+        let by: Vec<(String, Vec<String>)> =
+            f.parts_by_level().into_iter().map(|(l, p)| (format!("{l:?}"), p)).collect();
+        assert_eq!(by[0], ("Coarse".into(), vec!["Board".into()]));
+        assert_eq!(by[1], ("Medium".into(), vec!["Top".into()]));
+        assert_eq!(by[2], ("Fine".into(), vec!["Top".into()]));
+        assert!(f.has_levels());
+        let bad = TABLE.replace(r#""z": ["Height - 40mm", "Height"]}],"#, r#""z": ["Height - 40mm", "Height"], "detail": ["rough"]}],"#);
+        let r = m.define_family_json(&bad).unwrap().unwrap_err();
+        assert_eq!(r.path, "/forms/0/detail");
     }
 }

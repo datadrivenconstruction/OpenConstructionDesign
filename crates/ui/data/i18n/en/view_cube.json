@@ -25,6 +25,7 @@
  "view_cube.pane.menu": "Display style and layout",
  "view_cube.menu.style": "Display style",
  "view_cube.menu.layout": "Layout",
+ "view_cube.menu.detail": "Level of detail",
  "view_cube.menu.off": "Back to one view",
  "view_cube.detail.template": "As the view template",
  "view_cube.detail.plan": "Set by the plan's view template",

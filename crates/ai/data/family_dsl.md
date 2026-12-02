@@ -65,3 +65,5 @@ end
 
 Parameter formulas cannot reference free planes and lines (the sketch solves them
 after the parameters); solids, nests and the insertion point can.
+
+Levels of detail: `show(coarse, medium, fine)` on a body or symbol picks the levels it is drawn at (default: all three); a window can be a box at coarse, frame and glass at medium, full profiles at fine. In `define_family` JSON a form takes `"detail": ["medium", "fine"]` (or one level). `family_read` reports the parts of each level in `detail_levels`.

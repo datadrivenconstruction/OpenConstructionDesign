@@ -441,6 +441,7 @@ fn form_def(f: &FamilyForm) -> Result<FormDef, String> {
         },
         void: false,
         material: f.material.clone(),
+        detail: vec![],
     })
 }
 
