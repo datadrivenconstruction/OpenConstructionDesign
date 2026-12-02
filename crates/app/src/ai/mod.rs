@@ -172,3 +172,14 @@ impl From<PlanError> for AiError {
         AiError::Model(e.0)
     }
 }
+
+#[cfg(test)]
+mod no_generator_tools {
+    /// The assistant builds through editor tools: the editor's catalog has no generator tool.
+    #[test]
+    fn the_ai_catalog_has_no_generator_tool() {
+        for t in ddc_ai::toolset::GENERATOR_TOOLS {
+            assert!(ddc_ai::catalog::find(t).is_none(), "{t} is in the AI catalog");
+        }
+    }
+}
