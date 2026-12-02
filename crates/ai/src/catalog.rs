@@ -807,7 +807,7 @@ fn author_scene() -> Schema {
                     ("name", str_max(80)),
                     ("elevation", opt(num())),
                     ("height", opt(desc("Storey height m", num()))),
-                    ("mode", opt(enum_(&["merge", "replace"]))),
+                    ("mode", opt(desc("merge, replace", str_max(20)))),
                 ]),
                 16,
             )),
@@ -836,7 +836,7 @@ fn author_scene() -> Schema {
                 obj(vec![
                     ("level", lv()),
                     ("polygon", ring()),
-                    ("kind", opt(enum_(&["gable", "hip", "flat"]))),
+                    ("kind", opt(desc("gable, hip, flat", str_max(20)))),
                     ("slope", opt(desc("Degrees, default 30", num()))),
                     ("overhang", opt(num())),
                     ("offset", opt(num())),

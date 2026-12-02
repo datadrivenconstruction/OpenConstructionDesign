@@ -12929,10 +12929,8 @@
                   "type": "number"
                 },
                 "mode": {
-                  "enum": [
-                    "merge",
-                    "replace"
-                  ],
+                  "description": "merge, replace",
+                  "maxLength": 20,
                   "type": "string"
                 },
                 "name": {
@@ -12953,11 +12951,8 @@
               "additionalProperties": false,
               "properties": {
                 "kind": {
-                  "enum": [
-                    "gable",
-                    "hip",
-                    "flat"
-                  ],
+                  "description": "gable, hip, flat",
+                  "maxLength": 20,
                   "type": "string"
                 },
                 "level": {
