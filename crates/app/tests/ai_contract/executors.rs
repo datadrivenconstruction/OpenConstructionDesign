@@ -152,11 +152,7 @@ impl Executor for Chat {
         let mut c = cfg(provider.clone());
         let n = calls.len() as u32;
         c.limits.max_steps = c.limits.max_steps.max(n + 1);
-        c.limits.max_tool_calls = c.limits.max_tool_calls.max(n);
-        // every step resends the history: past ~64 calls the token and time budgets end the turn
-        c.limits.max_turn_tokens = u64::MAX;
-        c.limits.max_wall_s = c.limits.max_wall_s.max(3600);
-        let mut s = start(&mut ed, c);
+        c.limits.max_tool_calls = c.limits.max_tool_calls.max(n);        let mut s = start(&mut ed, c);
         turn(&mut s, &mut ed, "go", ddc_ai::Mode::Propose);
         let results = tool_results(&provider);
         assert_eq!(results.len(), calls.len(), "{results:?}");
