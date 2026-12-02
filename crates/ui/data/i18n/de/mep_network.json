@@ -98,6 +98,10 @@
  "mep.issue.overload": "Leitung {run}: etwa {amps} A liegen über dem Richtwert von {limit} A.",
  "mep.issue.port_size": "Leitung {run} ({size} mm) ist kleiner als Anschluss {connector} von Gerät {comp} ({port} mm).",
  "mep.issue.port_approach": "Leitung {run} trifft Anschluss {connector} von Gerät {comp} außerhalb der Achse oder im Winkel. Trasse prüfen.",
+ "mep.issue.hot_below_cold": "Leitung {run}: Warmwasser liegt direkt unter der Kaltleitung {other}; darüber verlegen.",
+ "mep.issue.rule_insulation": "Leitung {run}: Dämmung {value} mm, gefordert mindestens {limit} mm ({cite}).",
+ "mep.issue.rule_slope": "Leitung {run}: Gefälle {value} %, gefordert mindestens {limit} % ({cite}).",
+ "mep.issue.rule_speed": "Leitung {run}: Geschwindigkeit {value} m/s, zulässig höchstens {limit} m/s ({cite}).",
  "mep.issue.slope_low": "Leitung {run} hat {pct} % Gefälle, der Richtwert liegt bei mindestens {min} %.",
  "mep.issue.slope_reverse": "Leitung {run} hat das Gefälle in die falsche Richtung; als Ablauf gilt das tiefste offene Ende des größten Querschnitts."
 }

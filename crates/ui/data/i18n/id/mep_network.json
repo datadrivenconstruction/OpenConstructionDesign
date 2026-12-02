@@ -98,6 +98,10 @@
  "mep.issue.overload": "Jalur {run}: sekitar {amps} A di atas nilai panduan {limit} A.",
  "mep.issue.port_size": "Jalur {run} ({size} mm) lebih kecil dari konektor {connector} pada perangkat {comp} ({port} mm).",
  "mep.issue.port_approach": "Jalur {run} bertemu konektor {connector} pada perangkat {comp} tidak sejajar sumbu atau dengan sudut. Periksa rutenya.",
+ "mep.issue.hot_below_cold": "Jalur {run}: air panas tepat di bawah jalur dingin {other}; pindahkan ke atasnya.",
+ "mep.issue.rule_insulation": "Jalur {run}: insulasi {value} mm, wajib minimal {limit} mm ({cite}).",
+ "mep.issue.rule_slope": "Jalur {run}: kemiringan {value} %, wajib minimal {limit} % ({cite}).",
+ "mep.issue.rule_speed": "Jalur {run}: kecepatan {value} m/s, diizinkan maksimal {limit} m/s ({cite}).",
  "mep.issue.slope_low": "Jalur {run} memiliki kemiringan {pct} %, nilai panduannya minimal {min} %.",
  "mep.issue.slope_reverse": "Jalur {run} memiliki kemiringan ke arah yang salah; ujung terbuka terendah dari potongan terbesar dipakai sebagai outlet."
 }

@@ -98,6 +98,10 @@
  "mep.issue.overload": "管段 {run}:约 {amps} A 超过 {limit} A 参考值。",
  "mep.issue.port_size": "管段 {run}({size} mm)小于设备 {comp} 的连接件 {connector}({port} mm)。",
  "mep.issue.port_approach": "管段 {run} 与设备 {comp} 的连接件 {connector} 偏离轴线或成角度相交。请检查路径。",
+ "mep.issue.hot_below_cold": "管段 {run}: 热水位于冷水管段 {other} 正下方,请移到上方.",
+ "mep.issue.rule_insulation": "管段 {run}: 保温 {value} mm, 至少要求 {limit} mm ({cite}).",
+ "mep.issue.rule_slope": "管段 {run}: 坡度 {value} %, 至少要求 {limit} % ({cite}).",
+ "mep.issue.rule_speed": "管段 {run}: 流速 {value} m/s, 最多允许 {limit} m/s ({cite}).",
  "mep.issue.slope_low": "管段 {run} 坡度为 {pct} %,参考值至少为 {min} %。",
  "mep.issue.slope_reverse": "管段 {run} 坡向错误:以最大截面最低的开口端作为出口。"
 }

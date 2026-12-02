@@ -98,6 +98,10 @@
  "mep.issue.overload": "Tronçon {run} : environ {amps} A dépasse la valeur de référence de {limit} A.",
  "mep.issue.port_size": "Le tronçon {run} ({size} mm) est plus petit que le raccord {connector} de l'appareil {comp} ({port} mm).",
  "mep.issue.port_approach": "Le tronçon {run} rejoint le raccord {connector} de l'appareil {comp} hors de son axe ou en biais. Vérifiez le tracé.",
+ "mep.issue.hot_below_cold": "Tronçon {run}: l'eau chaude passe juste sous le tronçon froid {other} ; placez-la au-dessus.",
+ "mep.issue.rule_insulation": "Tronçon {run}: isolation {value} mm, minimum exigé {limit} mm ({cite}).",
+ "mep.issue.rule_slope": "Tronçon {run}: pente {value} %, minimum exigé {limit} % ({cite}).",
+ "mep.issue.rule_speed": "Tronçon {run}: vitesse {value} m/s, maximum admis {limit} m/s ({cite}).",
  "mep.issue.slope_low": "Le tronçon {run} a une pente de {pct} %, la valeur de référence est d'au moins {min} %.",
  "mep.issue.slope_reverse": "Le tronçon {run} a une pente dans le mauvais sens ; l'extrémité ouverte la plus basse de la plus grande section est prise comme sortie."
 }

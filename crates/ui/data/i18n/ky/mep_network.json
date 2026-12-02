@@ -98,6 +98,10 @@
  "mep.issue.overload": "{run} трассасы: болжол менен {amps} А, колдонмо маани {limit} А жогору.",
  "mep.issue.port_size": "{run} трассасы ({size} мм) {comp} жабдуусунун {connector} коннекторуна ({port} мм) караганда кичирээк.",
  "mep.issue.port_approach": "{run} трассасы {comp} жабдуусунун {connector} коннекторуна октон четтеп же бурч менен келет. Маршрутту текшериңиз.",
+ "mep.issue.hot_below_cold": "Трасса {run}: ысык суу {other} муздак трассасынын түз астында; аны өйдө жылдырыңыз.",
+ "mep.issue.rule_insulation": "Трасса {run}: жылуулоо {value} mm, кеминде талап кылынат {limit} mm ({cite}).",
+ "mep.issue.rule_slope": "Трасса {run}: эңкейиш {value} %, кеминде талап кылынат {limit} % ({cite}).",
+ "mep.issue.rule_speed": "Трасса {run}: ылдамдык {value} m/s, эң көп уруксат {limit} m/s ({cite}).",
  "mep.issue.slope_low": "{run} трассасынын эңкейиши {pct} %, колдонмо маани кеминде {min} %.",
  "mep.issue.slope_reverse": "{run} трассасы туура эмес тарапка эңкейет: чыгуу катары эң чоң кесимдин эң төмөнкү ачык учу алынат."
 }

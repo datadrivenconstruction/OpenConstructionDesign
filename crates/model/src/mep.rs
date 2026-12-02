@@ -1662,6 +1662,12 @@ pub use manual::{
 };
 
 mod autoroute;
+mod std_rules;
+pub(crate) use std_rules::write_country;
+pub use std_rules::{
+    mep_country_for_lang, mep_std_profiles, MepProfile, StdProfile, StdRule, DRAIN_SLOPE,
+    DRAIN_TURN, INS_COLD, INS_WARM, WATER_SPEED,
+};
 mod riser_join;
 pub use ddc_geom::mep::duct_sizing;
 mod build;

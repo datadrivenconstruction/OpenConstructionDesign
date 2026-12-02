@@ -451,6 +451,10 @@ pub use mep::{
 pub use mep::{CableInput, CableRules, Conductor, RuleFinding, Standard};
 pub use mep::{auto_size, preview_rules, CableSized, Feeder, SingleLine};
 pub use mep::{take_follow_problems, FollowGhost};
+pub use mep::{
+    mep_country_for_lang, mep_std_profiles, MepProfile, StdProfile, StdRule, DRAIN_SLOPE,
+    DRAIN_TURN, INS_COLD, INS_WARM, WATER_SPEED,
+};
 pub use mep::{run_axis_length, NewSize as MepNewSize};
 pub use mep::{
     cable_mesh, wire_bow, Built as MepBuilt, CABLE_DRAWN_R, CableTrace, Circuit, CircuitDevice, CircuitWire, CircuitIssue, CircuitKind, CircuitReport,

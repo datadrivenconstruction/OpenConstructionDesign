@@ -1,0 +1,173 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+use ddc_geom::mep::PipeMaterial;
+
+use super::*;
+use crate::mep::MepIssue;
+use crate::NormLocale;
+
+/// A model with one run of `kind`.
+fn one(kind: SystemKind, mat: PipeMaterial, dn: u32, pts: Vec<(f64, f64, f64)>) -> (Model, i64, i64) {
+    let mut m = Model::open(":memory:").unwrap();
+    let l = m.add_level("L1", 0.0).unwrap();
+    let s = m.add_mep_system("S", kind).unwrap();
+    let r = m
+        .add_mep_run(&RunSpec::pipe(s, l, mat, dn, pts).unwrap())
+        .unwrap();
+    (m, s, r)
+}
+
+fn drain(dn: u32, pct: f64) -> (Model, i64, i64) {
+    let z = 1.0 - 4.0 * pct / 100.0;
+    one(SystemKind::Sanitary, PipeMaterial::Pvc, dn, vec![(0.0, 0.0, 1.0), (4.0, 0.0, z)])
+}
+
+fn fails(m: &Model, s: i64, key: &str) -> Vec<String> {
+    m.mep_check(s)
+        .unwrap()
+        .issues
+        .iter()
+        .filter(|i| i.key() == key && matches!(i, MepIssue::RuleFail { .. }))
+        .map(|i| i.args().last().unwrap().1.clone())
+        .collect()
+}
+
+#[test]
+fn every_verified_number_has_a_source_and_a_day() {
+    for (id, p) in mep_std_profiles() {
+        for r in &p.rules {
+            assert!(!r.table.is_empty() && !r.standard.is_empty(), "{id} {}", r.key);
+            assert!(r.by == "dn" || r.by == "inner", "{id} {}", r.key);
+            if r.verified {
+                let sourced = r.url.starts_with("https://") && r.read.is_some();
+                assert!(sourced, "{id} {}", r.key);
+            }
+        }
+    }
+}
+
+#[test]
+fn drain_fall_is_judged_by_each_country() {
+    // (country, DN, fall that passes, fall that fails)
+    for (c, dn, good, bad) in [
+        ("de", 100, 0.6, 0.4),
+        ("at", 100, 1.1, 0.9),
+        ("fr", 100, 1.1, 0.9),
+        ("uk", 50, 1.9, 1.7),
+        ("us", 50, 2.1, 2.0),
+        ("ru", 50, 2.1, 1.9),
+    ] {
+        let (mut m, s, _) = drain(dn, good);
+        m.set_mep_country(c).unwrap();
+        assert!(fails(&m, s, "mep.issue.rule_slope").is_empty(), "{c} good");
+        let (mut m, s, _) = drain(dn, bad);
+        m.set_mep_country(c).unwrap();
+        let f = fails(&m, s, "mep.issue.rule_slope");
+        assert_eq!(f.len(), 1, "{c} bad");
+        assert!(f[0].contains(&MepProfile::named(c).claim(DRAIN_SLOPE).unwrap().standard), "{f:?}");
+    }
+}
+
+#[test]
+fn an_unverified_number_is_never_a_claim() {
+    let p = MepProfile::named("ch");
+    assert!(p.rule(DRAIN_SLOPE).is_some_and(|r| !r.verified));
+    assert!(p.claim(DRAIN_SLOPE).is_none());
+    let (mut m, s, _) = drain(100, 0.1);
+    m.set_mep_country("ch").unwrap();
+    assert!(fails(&m, s, "mep.issue.rule_slope").is_empty());
+    let low = m.mep_check(s).unwrap();
+    assert!(low.issues.iter().any(|i| matches!(i, MepIssue::SlopeLow { .. })));
+}
+
+#[test]
+fn changing_the_country_changes_the_result() {
+    let (mut m, s, _) = drain(50, 2.0);
+    for (c, n) in [("us", 1), ("ru", 0), ("us", 1), ("", 0)] {
+        m.set_mep_country(c).unwrap();
+        assert_eq!(fails(&m, s, "mep.issue.rule_slope").len(), n, "{c}");
+    }
+}
+
+#[test]
+fn a_country_without_a_profile_gets_the_base_and_no_claim() {
+    for c in ["es", "jp", "generic", "eu", "zz", ""] {
+        let p = MepProfile::named(c);
+        assert_eq!((p.id.as_str(), p.national), ("eu", false), "{c}");
+        assert_eq!(p.asked, c);
+        assert!(p.claim(WATER_SPEED).is_none() && p.claim(DRAIN_SLOPE).is_none());
+    }
+    for id in ["uk", "us", "ru"] {
+        assert!(MepProfile::named(id).rule(INS_WARM).is_none(), "{id} inherits nothing");
+    }
+}
+
+#[test]
+fn a_language_names_a_country_only_when_it_has_one() {
+    for (l, c) in [
+        ("de", Some("de")),
+        ("de-AT", Some("at")),
+        ("de-CH", Some("ch")),
+        ("fr", Some("fr")),
+        ("ru", Some("ru")),
+        ("en-GB", Some("uk")),
+        ("en-US", Some("us")),
+        ("en", None),
+        ("es", None),
+        ("ar", None),
+        ("pt-BR", None),
+    ] {
+        assert_eq!(mep_country_for_lang(l), c, "{l}");
+    }
+}
+
+#[test]
+fn choosing_the_project_country_hands_it_over_in_one_step() {
+    let (mut m, _, _) = drain(50, 2.0);
+    m.set_mep_country("de").unwrap();
+    let pick = |p: &str| NormLocale { pack: p.into(), ..NormLocale::default() };
+    m.set_norm_locale(&pick("us")).unwrap();
+    assert_eq!(m.mep_profile().unwrap().id, "us");
+    m.undo().unwrap();
+    assert_eq!(m.mep_profile().unwrap().id, "de");
+    m.set_norm_locale(&pick("es")).unwrap();
+    let p = m.mep_profile().unwrap();
+    assert_eq!((p.id.as_str(), p.national, p.asked.as_str()), ("eu", false, "es"));
+}
+
+#[test]
+fn german_warm_pipes_need_insulation_and_the_base_does_not_claim_it() {
+    let pts = vec![(0.0, 0.0, 2.5), (4.0, 0.0, 2.5)];
+    let (mut m, s, _) = one(SystemKind::Heating, PipeMaterial::Steel, 20, pts);
+    assert!(fails(&m, s, "mep.issue.rule_insulation").is_empty());
+    m.set_mep_country("de").unwrap();
+    assert_eq!(fails(&m, s, "mep.issue.rule_insulation").len(), 1);
+    m.mep_set_system_insulation(s, 0.03).unwrap();
+    assert!(fails(&m, s, "mep.issue.rule_insulation").is_empty());
+}
+
+#[test]
+fn german_insulation_follows_the_inner_diameter() {
+    let r = MepProfile::named("de").claim(INS_WARM).unwrap();
+    assert_eq!(r.at(22.0), Some(20.0));
+    assert_eq!(r.at(35.0), Some(30.0));
+    assert_eq!(r.at(80.0), Some(0.0));
+    assert_eq!(r.at(120.0), Some(100.0));
+}
+
+#[test]
+fn hot_under_cold_is_found_and_hot_over_cold_is_not() {
+    for (z, n) in [(2.3, 1), (2.7, 0)] {
+        let pts = vec![(0.0, 0.0, 2.5), (4.0, 0.0, 2.5)];
+        let (mut m, _, cold) = one(SystemKind::ColdWater, PipeMaterial::Copper, 20, pts);
+        let l = m.level_list().unwrap()[0].0;
+        let h = m.add_mep_system("H", SystemKind::HotWater).unwrap();
+        let pts = vec![(0.0, 0.0, z), (4.0, 0.0, z)];
+        let run = m
+            .add_mep_run(&RunSpec::pipe(h, l, PipeMaterial::Copper, 20, pts).unwrap())
+            .unwrap();
+        let c = m.mep_check(h).unwrap();
+        let hit = MepIssue::HotBelowCold { run, other: cold };
+        assert_eq!(c.issues.iter().filter(|i| **i == hit).count(), n, "{z}");
+    }
+}

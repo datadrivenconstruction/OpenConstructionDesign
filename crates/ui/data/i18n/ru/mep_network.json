@@ -98,6 +98,10 @@
  "mep.issue.overload": "Участок {run}: ток около {amps} А выше ориентира {limit} А.",
  "mep.issue.port_size": "Участок {run} ({size} мм) меньше подключения {connector} прибора {comp} ({port} мм).",
  "mep.issue.port_approach": "Участок {run} подходит к подключению {connector} прибора {comp} не по его оси или наискось. Проверьте трассу.",
+ "mep.issue.hot_below_cold": "Участок {run}: горячая вода лежит прямо под холодным участком {other}; перенесите её выше.",
+ "mep.issue.rule_insulation": "Участок {run}: изоляция {value} mm, требуется не менее {limit} mm ({cite}).",
+ "mep.issue.rule_slope": "Участок {run}: уклон {value} %, требуется не менее {limit} % ({cite}).",
+ "mep.issue.rule_speed": "Участок {run}: скорость {value} m/s, допускается не более {limit} m/s ({cite}).",
  "mep.issue.slope_low": "Уклон участка {run} {pct} %, ориентир — не меньше {min} %.",
  "mep.issue.slope_reverse": "Участок {run} идёт в обратный уклон, если выпуск — самый низкий открытый конец наибольшего сечения."
 }

@@ -98,6 +98,10 @@
  "mep.issue.overload": "Run {run}: humigit-kumulang {amps} A, higit sa gabay na {limit} A.",
  "mep.issue.port_size": "Mas maliit ang run {run} ({size} mm) kaysa connector {connector} ng device na {comp} ({port} mm).",
  "mep.issue.port_approach": "Lumalapit ang run {run} sa connector {connector} ng device na {comp} na wala sa axis nito o may anggulo. Suriin ang ruta.",
+ "mep.issue.hot_below_cold": "Run {run}: nasa ilalim mismo ng malamig na run {other} ang mainit na tubig; ilipat ito sa itaas.",
+ "mep.issue.rule_insulation": "Run {run}: insulasyon {value} mm, kailangan ay hindi bababa sa {limit} mm ({cite}).",
+ "mep.issue.rule_slope": "Run {run}: dalisdis {value} %, kailangan ay hindi bababa sa {limit} % ({cite}).",
+ "mep.issue.rule_speed": "Run {run}: bilis {value} m/s, pinapayagan ay hanggang {limit} m/s ({cite}).",
  "mep.issue.slope_low": "Ang dalisdis ng run {run} ay {pct} %, ang gabay ay hindi bababa sa {min} %.",
  "mep.issue.slope_reverse": "Mali ang direksyon ng dalisdis ng run {run}; ang pinakamababang bukas na dulo ng pinakamalaking seksyon ang ginawang labasan."
 }

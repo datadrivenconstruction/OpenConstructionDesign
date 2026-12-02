@@ -98,6 +98,10 @@
  "mep.issue.overload": "مسیر {run}: حدود {amps} A از مقدار راهنمای {limit} A بیشتر است.",
  "mep.issue.port_size": "مسیر {run} ({size} mm) از اتصال‌دهنده {connector} دستگاه {comp} ({port} mm) کوچک‌تر است.",
  "mep.issue.port_approach": "مسیر {run} به اتصال‌دهنده {connector} دستگاه {comp} خارج از محور یا با زاویه می‌رسد. مسیر را بررسی کنید.",
+ "mep.issue.hot_below_cold": "مسیر {run}: آب گرم درست زیر مسیر سرد {other} است؛ آن را بالاتر ببرید.",
+ "mep.issue.rule_insulation": "مسیر {run}: عایق {value} mm, حداقل لازم {limit} mm ({cite}).",
+ "mep.issue.rule_slope": "مسیر {run}: شیب {value} %, حداقل لازم {limit} % ({cite}).",
+ "mep.issue.rule_speed": "مسیر {run}: سرعت {value} m/s, حداکثر مجاز {limit} m/s ({cite}).",
  "mep.issue.slope_low": "مسیر {run} با شیب {pct} % است، در حالی که مقدار راهنما حداقل {min} % است.",
  "mep.issue.slope_reverse": "مسیر {run} در جهت اشتباه شیب دارد؛ پایین‌ترین انتهای باز بزرگ‌ترین مقطع به‌عنوان خروجی در نظر گرفته شد."
 }

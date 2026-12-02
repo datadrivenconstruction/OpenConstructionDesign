@@ -98,6 +98,10 @@
  "mep.issue.overload": "المسار {run}: نحو {amps} أمبير أعلى من القيمة الإرشادية {limit} أمبير.",
  "mep.issue.port_size": "المسار {run} ({size} مم) أصغر من موصل {connector} للجهاز {comp} ({port} مم).",
  "mep.issue.port_approach": "المسار {run} يلتقي بموصل {connector} للجهاز {comp} خارج محوره أو بزاوية. راجع المسار.",
+ "mep.issue.hot_below_cold": "المسار {run}: الماء الساخن يقع مباشرة تحت مسار الماء البارد {other}؛ انقله إلى الأعلى.",
+ "mep.issue.rule_insulation": "المسار {run}: العزل {value} mm, المطلوب على الأقل {limit} mm ({cite}).",
+ "mep.issue.rule_slope": "المسار {run}: الميل {value} %, المطلوب على الأقل {limit} % ({cite}).",
+ "mep.issue.rule_speed": "المسار {run}: السرعة {value} m/s, المسموح به كحد أقصى {limit} m/s ({cite}).",
  "mep.issue.slope_low": "ميل المسار {run} هو {pct} %، والقيمة الإرشادية {min} % على الأقل.",
  "mep.issue.slope_reverse": "المسار {run} يميل في الاتجاه الخاطئ، وقد اعتُمد أدنى طرف مفتوح لأكبر مقطع مخرجًا."
 }

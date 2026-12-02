@@ -98,6 +98,10 @@
  "mep.issue.overload": "배관 {run}: 약 {amps} A로 기준값 {limit} A를 넘습니다.",
  "mep.issue.port_size": "배관 {run}({size} mm)이 장치 {comp}의 커넥터 {connector}({port} mm)보다 작습니다.",
  "mep.issue.port_approach": "배관 {run}이 장치 {comp}의 커넥터 {connector}에 축에서 벗어나거나 각도를 두고 닿습니다. 경로를 확인하세요.",
+ "mep.issue.hot_below_cold": "배관 {run}: 온수관이 냉수 배관 {other} 바로 아래에 있습니다. 위로 옮기세요.",
+ "mep.issue.rule_insulation": "배관 {run}: 보온 {value} mm, 최소 요구값 {limit} mm ({cite}).",
+ "mep.issue.rule_slope": "배관 {run}: 경사 {value} %, 최소 요구값 {limit} % ({cite}).",
+ "mep.issue.rule_speed": "배관 {run}: 유속 {value} m/s, 최대 허용값 {limit} m/s ({cite}).",
  "mep.issue.slope_low": "배관 {run}의 경사는 {pct} %이며, 기준값은 최소 {min} %입니다.",
  "mep.issue.slope_reverse": "배관 {run}의 경사 방향이 반대입니다. 가장 큰 단면의 가장 낮은 열린 끝을 출구로 삼았습니다."
 }

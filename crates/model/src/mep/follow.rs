@@ -164,6 +164,7 @@ fn structural(i: &MepIssue) -> bool {
             | MepIssue::WrongSystem { .. }
             | MepIssue::SlopeLow { .. }
             | MepIssue::SlopeReverse { .. }
+            | MepIssue::RuleFail { rule: "mep.issue.rule_slope", .. }
             | MepIssue::PortApproach { .. }
     )
 }

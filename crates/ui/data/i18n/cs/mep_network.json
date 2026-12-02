@@ -98,6 +98,10 @@
  "mep.issue.overload": "Trasa {run}: přibližně {amps} A je nad orientační hodnotou {limit} A.",
  "mep.issue.port_size": "Trasa {run} ({size} mm) je menší než přípojka {connector} zařízení {comp} ({port} mm).",
  "mep.issue.port_approach": "Trasa {run} ústí do přípojky {connector} zařízení {comp} mimo její osu nebo pod úhlem. Zkontrolujte trasu.",
+ "mep.issue.hot_below_cold": "Trasa {run}: teplá voda leží přímo pod studenou trasou {other}; přesuňte ji nad ni.",
+ "mep.issue.rule_insulation": "Trasa {run}: izolace {value} mm, požaduje se alespoň {limit} mm ({cite}).",
+ "mep.issue.rule_slope": "Trasa {run}: spád {value} %, požaduje se alespoň {limit} % ({cite}).",
+ "mep.issue.rule_speed": "Trasa {run}: rychlost {value} m/s, povoleno nejvýše {limit} m/s ({cite}).",
  "mep.issue.slope_low": "Trasa {run} má spád {pct} %, orientační hodnota je alespoň {min} %.",
  "mep.issue.slope_reverse": "Trasa {run} má spád opačným směrem; výtokem je nejnižší otevřený konec největšího průřezu."
 }

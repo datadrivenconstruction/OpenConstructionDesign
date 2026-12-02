@@ -98,6 +98,10 @@
  "mep.issue.overload": "קו {run}: כ-{amps} A גבוה מערך ההנחיה {limit} A.",
  "mep.issue.port_size": "קו {run} ({size} mm) קטן מהמחבר {connector} של המכשיר {comp} ({port} mm).",
  "mep.issue.port_approach": "קו {run} פוגש את המחבר {connector} של המכשיר {comp} לא בציר שלו או בזווית. בדוק את המסלול.",
+ "mep.issue.hot_below_cold": "קו {run}: מים חמים נמצאים ישירות מתחת לקו הקר {other}; העבירו אותם מעליו.",
+ "mep.issue.rule_insulation": "קו {run}: בידוד {value} mm, נדרש לפחות {limit} mm ({cite}).",
+ "mep.issue.rule_slope": "קו {run}: שיפוע {value} %, נדרש לפחות {limit} % ({cite}).",
+ "mep.issue.rule_speed": "קו {run}: מהירות {value} m/s, מותר לכל היותר {limit} m/s ({cite}).",
  "mep.issue.slope_low": "קו {run} משופע ב-{pct} %, ערך ההנחיה הוא לפחות {min} %.",
  "mep.issue.slope_reverse": "קו {run} משופע בכיוון הפוך, תוך לקיחת הקצה הפתוח הנמוך ביותר של החתך הגדול ביותר כיציאה."
 }

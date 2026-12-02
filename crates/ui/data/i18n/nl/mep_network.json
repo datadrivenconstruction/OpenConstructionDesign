@@ -98,6 +98,10 @@
  "mep.issue.overload": "Tracé {run}: ongeveer {amps} A is hoger dan de richtwaarde van {limit} A.",
  "mep.issue.port_size": "Tracé {run} ({size} mm) is kleiner dan aansluiting {connector} van apparaat {comp} ({port} mm).",
  "mep.issue.port_approach": "Tracé {run} sluit niet recht of onder een hoek aan op aansluiting {connector} van apparaat {comp}. Controleer de route.",
+ "mep.issue.hot_below_cold": "Tracé {run}: warm water ligt recht onder het koude tracé {other}; leg het erboven.",
+ "mep.issue.rule_insulation": "Tracé {run}: isolatie {value} mm, vereist minstens {limit} mm ({cite}).",
+ "mep.issue.rule_slope": "Tracé {run}: verval {value} %, vereist minstens {limit} % ({cite}).",
+ "mep.issue.rule_speed": "Tracé {run}: snelheid {value} m/s, toegestaan hoogstens {limit} m/s ({cite}).",
  "mep.issue.slope_low": "Tracé {run} heeft een verval van {pct} %, de richtwaarde is minstens {min} %.",
  "mep.issue.slope_reverse": "Tracé {run} loopt de verkeerde kant op; het laagste open einde van de grootste doorsnede is als uitlaat genomen."
 }

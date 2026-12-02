@@ -98,6 +98,10 @@
  "mep.issue.overload": "Трасе {run}: около {amps} A е над ориентировъчната стойност от {limit} A.",
  "mep.issue.port_size": "Трасе {run} ({size} mm) е по-малко от присъединител {connector} на уред {comp} ({port} mm).",
  "mep.issue.port_approach": "Трасе {run} навлиза в присъединител {connector} на уред {comp} извън оста си или под ъгъл. Проверете трасето.",
+ "mep.issue.hot_below_cold": "Трасе {run}: топлата вода е точно под студеното трасе {other}; преместете я отгоре.",
+ "mep.issue.rule_insulation": "Трасе {run}: изолация {value} mm, изисква се поне {limit} mm ({cite}).",
+ "mep.issue.rule_slope": "Трасе {run}: наклон {value} %, изисква се поне {limit} % ({cite}).",
+ "mep.issue.rule_speed": "Трасе {run}: скорост {value} m/s, допуска се най-много {limit} m/s ({cite}).",
  "mep.issue.slope_low": "Трасе {run} има наклон {pct} %, ориентировъчната стойност е поне {min} %.",
  "mep.issue.slope_reverse": "Трасе {run} е с наклон в грешна посока; за изход е прието най-ниският отворен край на най-големия участък."
 }

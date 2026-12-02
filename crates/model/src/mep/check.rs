@@ -2,14 +2,16 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! System check: graph from the source, accumulated flow per run, velocity and capacity with
 //! size selection, connectivity, drainage slope. The result is structured; message text is
-//! produced by the view from `key` and `args`. Limits and flows are guidelines: no codes are
-//! applied and simultaneity is ignored, so exceeding a guideline is a remark, not an error.
+//! produced by the view from `key` and `args`. Limits and flows are guidelines and simultaneity
+//! is ignored, so exceeding one is a remark, not an error. Verified numbers of the project
+//! country are cited (`std_rules`).
 
 use std::collections::HashMap;
 
 use ddc_geom::math::{v3, V3};
 use ddc_geom::mep::{Domain, PipeMaterial, Shape, SystemKind};
 
+use super::std_rules::{MepProfile, StdRule, DRAIN_SLOPE, WATER_SPEED};
 use super::{nearest_on, read_run, MepNetwork, MepSystem, RunSpec, WorldPort, PORT_TOL};
 use crate::{Error, Model};
 
@@ -95,6 +97,25 @@ pub enum MepIssue {
     SlopeReverse {
         run: i64,
     },
+    /// A verified number of the project country is not kept. `rule` is the message key.
+    RuleFail {
+        run: i64,
+        rule: &'static str,
+        value: f64,
+        limit: f64,
+        cite: String,
+    },
+    /// A hot water pipe lies under a cold one and near it.
+    HotBelowCold {
+        run: i64,
+        other: i64,
+    },
+}
+
+/// At most two decimals, no trailing zeros: 2.083 % must not read as 2.1 %.
+fn f2(v: f64) -> String {
+    let s = format!("{v:.2}");
+    s.trim_end_matches('0').trim_end_matches('.').to_string()
 }
 
 fn f1(v: f64) -> String {
@@ -126,6 +147,8 @@ impl MepIssue {
             MepIssue::PortApproach { .. } => "mep.issue.port_approach",
             MepIssue::SlopeLow { .. } => "mep.issue.slope_low",
             MepIssue::SlopeReverse { .. } => "mep.issue.slope_reverse",
+            MepIssue::RuleFail { rule, .. } => *rule,
+            MepIssue::HotBelowCold { .. } => "mep.issue.hot_below_cold",
         }
     }
     /// Message substitutions.
@@ -195,6 +218,15 @@ impl MepIssue {
                 ("pct", f1(*pct)),
                 ("min", f1(*min)),
             ],
+            MepIssue::RuleFail { run, value, limit, cite, .. } => vec![
+                ("run", run.to_string()),
+                ("value", f2(*value)),
+                ("limit", f2(*limit)),
+                ("cite", cite.clone()),
+            ],
+            MepIssue::HotBelowCold { run, other } => {
+                vec![("run", run.to_string()), ("other", other.to_string())]
+            }
         }
     }
     /// Error: the network is broken or geometrically wrong. Exceeding guidelines is a remark.
@@ -218,6 +250,8 @@ impl MepIssue {
             | MepIssue::PortSize { run, .. }
             | MepIssue::PortApproach { run, .. }
             | MepIssue::SlopeLow { run, .. }
+            | MepIssue::RuleFail { run, .. }
+            | MepIssue::HotBelowCold { run, .. }
             | MepIssue::SlopeReverse { run } => Some(*run),
             _ => None,
         }
@@ -413,6 +447,38 @@ fn min_slope(pts: &[(f64, f64, f64)]) -> Option<f64> {
         }
     }
     out
+}
+
+/// A level leg of `a` runs along a level leg of `b`, right under it.
+fn lies_below(a: &[V3], b: &[V3]) -> bool {
+    let level = |w: &[V3]| (w[1].x - w[0].x).hypot(w[1].y - w[0].y) > 10.0 * (w[1].z - w[0].z).abs();
+    a.windows(2).filter(|w| level(w)).any(|p| {
+        b.windows(2).filter(|w| level(w)).any(|q| {
+            let (dx, dy) = (p[1].x - p[0].x, p[1].y - p[0].y);
+            let len = dx.hypot(dy);
+            let local = |t: V3| {
+                let (x, y) = (t.x - p[0].x, t.y - p[0].y);
+                ((x * dx + y * dy) / len, (x * dy - y * dx) / len)
+            };
+            let (c, d) = (local(q[0]), local(q[1]));
+            let gap = (q[0].z + q[1].z - p[0].z - p[1].z) / 2.0;
+            let over = c.0.max(d.0).min(len) - c.0.min(d.0).max(0.0);
+            c.1.abs() < 0.1 && d.1.abs() < 0.1 && over > 0.3 && gap > 0.02 && gap < 0.5
+        })
+    })
+}
+
+/// A run breaks a verified minimum by more than `tol`.
+fn under(r: i64, s: &RunSpec, key: &'static str, rule: Option<&StdRule>, value: f64, tol: f64) -> Option<MepIssue> {
+    let x = rule?;
+    let limit = x.of_run(s)?;
+    (value + tol < limit).then(|| MepIssue::RuleFail {
+        run: r,
+        rule: key,
+        value,
+        limit,
+        cite: x.cite(),
+    })
 }
 
 /// Least fall of a run in percent: gravity drains need one, other systems none.
@@ -717,9 +783,20 @@ impl Model {
                 MepIssue::NoFlow
             });
         }
+        let profile = self.mep_profile()?;
         for r in &mut runs {
             let s = &specs[&r.run];
-            run_checks(r, s, sys.kind, &mut issues);
+            run_checks(r, s, sys.kind, &profile, &mut issues);
+        }
+        if sys.kind == SystemKind::HotWater {
+            for cold in self.mep_systems()?.iter().filter(|c| c.kind == SystemKind::ColdWater) {
+                for other in self.mep_runs(Some(cold.id))? {
+                    let c = read_run(&self.db, other)?;
+                    for &run in ids.iter().filter(|i| lies_below(&specs[*i].pts(), &c.pts())) {
+                        issues.push(MepIssue::HotBelowCold { run, other });
+                    }
+                }
+            }
         }
         Ok(MepSystemCheck {
             system,
@@ -772,8 +849,24 @@ fn root_scores(
         .collect()
 }
 
-fn run_checks(r: &mut MepRunFlow, s: &RunSpec, kind: SystemKind, out: &mut Vec<MepIssue>) {
+fn run_checks(
+    r: &mut MepRunFlow,
+    s: &RunSpec,
+    kind: SystemKind,
+    profile: &MepProfile,
+    out: &mut Vec<MepIssue>,
+) {
     let area = s.section.inner().area();
+    if s.section.domain == Domain::Pipe {
+        out.extend(under(
+            r.run,
+            s,
+            "mep.issue.rule_insulation",
+            profile.insulation(kind),
+            s.section.insulation * 1000.0,
+            0.5,
+        ));
+    }
     match kind {
         SystemKind::SupplyAir | SystemKind::ReturnAir | SystemKind::ExhaustAir => {
             let v = r.flow / 3600.0 / area;
@@ -808,7 +901,11 @@ fn run_checks(r: &mut MepRunFlow, s: &RunSpec, kind: SystemKind, out: &mut Vec<M
         SystemKind::Sanitary => {
             let min = min_fall(kind, s);
             if let Some(pct) = min_slope(&s.points) {
-                if pct + 1e-6 < min {
+                let rule = profile.claim(DRAIN_SLOPE);
+                let broken = under(r.run, s, "mep.issue.rule_slope", rule, pct, 0.01);
+                if broken.is_some() {
+                    out.extend(broken);
+                } else if pct + 1e-6 < min {
                     out.push(MepIssue::SlopeLow {
                         run: r.run,
                         pct,
@@ -834,13 +931,23 @@ fn run_checks(r: &mut MepRunFlow, s: &RunSpec, kind: SystemKind, out: &mut Vec<M
         _ => {
             let v = r.flow / 1000.0 / area;
             r.speed = Some(v);
-            if v > WATER_MAX {
-                out.push(MepIssue::Undersized {
+            let drinking = matches!(kind, SystemKind::ColdWater | SystemKind::HotWater);
+            let rule = profile.claim(WATER_SPEED).filter(|_| drinking);
+            match rule.and_then(|x| x.of_run(s).map(|l| (x, l))) {
+                Some((x, limit)) if v > limit + 0.005 => out.push(MepIssue::RuleFail {
+                    run: r.run,
+                    rule: "mep.issue.rule_speed",
+                    value: v,
+                    limit,
+                    cite: x.cite(),
+                }),
+                _ if v > WATER_MAX => out.push(MepIssue::Undersized {
                     run: r.run,
                     speed: v,
                     limit: WATER_MAX,
                     suggest: suggest(s, r.flow / 1000.0 / WATER_MAX),
-                });
+                }),
+                _ => {}
             }
         }
     }

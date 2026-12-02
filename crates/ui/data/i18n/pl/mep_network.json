@@ -98,6 +98,10 @@
  "mep.issue.overload": "Trasa {run}: około {amps} A przekracza wartość orientacyjną {limit} A.",
  "mep.issue.port_size": "Trasa {run} ({size} mm) jest mniejsza niż przyłącze {connector} urządzenia {comp} ({port} mm).",
  "mep.issue.port_approach": "Trasa {run} dochodzi do przyłącza {connector} urządzenia {comp} poza osią albo pod kątem. Sprawdź trasę.",
+ "mep.issue.hot_below_cold": "Trasa {run}: ciepła woda biegnie tuż pod zimną trasą {other}; przenieś ją wyżej.",
+ "mep.issue.rule_insulation": "Trasa {run}: izolacja {value} mm, wymagane co najmniej {limit} mm ({cite}).",
+ "mep.issue.rule_slope": "Trasa {run}: spadek {value} %, wymagane co najmniej {limit} % ({cite}).",
+ "mep.issue.rule_speed": "Trasa {run}: prędkość {value} m/s, dopuszczalne najwyżej {limit} m/s ({cite}).",
  "mep.issue.slope_low": "Trasa {run} ma spadek {pct} %, wartość orientacyjna to co najmniej {min} %.",
  "mep.issue.slope_reverse": "Trasa {run} ma spadek w złą stronę; jako wypływ przyjęto najniższy otwarty koniec największego przekroju."
 }

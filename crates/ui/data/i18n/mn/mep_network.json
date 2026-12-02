@@ -98,6 +98,10 @@
  "mep.issue.overload": "{run} шугам: ойролцоогоор {amps} А нь {limit} А удаанаар зөвлөсөн утгаас их байна.",
  "mep.issue.port_size": "{run} шугам ({size} мм) нь {comp} төхөөрөмжийн {connector} холбогчоос ({port} мм) жижиг байна.",
  "mep.issue.port_approach": "{run} шугам {comp} төхөөрөмжийн {connector} холбогчид тэнхлэгээс гадуур эсвэл өнцгөөр тулгарч байна. Маршрутыг шалгана уу.",
+ "mep.issue.hot_below_cold": "Шугам {run}: халуун ус {other} хүйтэн шугамын яг доор байна; дээш нь шилжүүлнэ үү.",
+ "mep.issue.rule_insulation": "Шугам {run}: дулаалга {value} mm, дор хаяж шаардлагатай {limit} mm ({cite}).",
+ "mep.issue.rule_slope": "Шугам {run}: налуу {value} %, дор хаяж шаардлагатай {limit} % ({cite}).",
+ "mep.issue.rule_speed": "Шугам {run}: хурд {value} m/s, дээд тал нь зөвшөөрөх {limit} m/s ({cite}).",
  "mep.issue.slope_low": "{run} шугамын налуу {pct} %, удаанаар зөвлөсөн утга дор хаяж {min} % байна.",
  "mep.issue.slope_reverse": "{run} шугам буруу чиглэлд налуутай: хамгийн том хэсгийн нэвтрэх доод нээлттэй төгсгөлийг гаралт гэж авав."
 }

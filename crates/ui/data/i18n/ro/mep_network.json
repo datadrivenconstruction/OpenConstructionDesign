@@ -98,6 +98,10 @@
  "mep.issue.overload": "Traseul {run}: circa {amps} A depășesc valoarea orientativă de {limit} A.",
  "mep.issue.port_size": "Traseul {run} ({size} mm) este mai mic decât conectorul {connector} al aparatului {comp} ({port} mm).",
  "mep.issue.port_approach": "Traseul {run} întâlnește conectorul {connector} al aparatului {comp} în afara axei sale sau sub un unghi. Verificați traseul.",
+ "mep.issue.hot_below_cold": "Traseu {run}: apa caldă este chiar sub traseul rece {other}; mutați-o deasupra.",
+ "mep.issue.rule_insulation": "Traseu {run}: izolație {value} mm, se cere cel puțin {limit} mm ({cite}).",
+ "mep.issue.rule_slope": "Traseu {run}: pantă {value} %, se cere cel puțin {limit} % ({cite}).",
+ "mep.issue.rule_speed": "Traseu {run}: viteză {value} m/s, se admite cel mult {limit} m/s ({cite}).",
  "mep.issue.slope_low": "Traseul {run} are o pantă de {pct} %, valoarea orientativă este de cel puțin {min} %.",
  "mep.issue.slope_reverse": "Traseul {run} are panta în sens greșit; ca ieșire s-a luat capătul deschis cel mai jos al secțiunii celei mai mari."
 }

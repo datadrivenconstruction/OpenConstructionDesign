@@ -151,6 +151,10 @@ impl Model {
         let vals: Vec<String> = p.values().iter().map(|s| s.to_string()).collect();
         self.op("norm_locale", |db| {
             let mut inv = Inv::default();
+            // the services router reads no pack: the chosen country is handed to it
+            if !vals[0].is_empty() {
+                inv = crate::mep::write_country(db, &vals[0])?.then(inv);
+            }
             for (k, v) in LOCALE_KEYS.iter().zip(&vals) {
                 inv = crate::imported::prop_restore(db, KIND, 0, k)?.then(inv);
                 db.execute(

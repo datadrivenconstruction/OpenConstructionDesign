@@ -455,6 +455,10 @@ impl Editor {
                 thickness: 0.2,
             }],
         )?;
+        // a new project starts with the country its language names; switching later changes nothing
+        if let Some(id) = ddc_model::mep_country_for_lang(lang.code()) {
+            m.set_mep_country(id)?;
+        }
         Ok(level)
     }
 

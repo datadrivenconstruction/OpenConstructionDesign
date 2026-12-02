@@ -98,6 +98,10 @@
  "mep.issue.overload": "Ділянка {run}: близько {amps} А перевищує орієнтовне значення {limit} А.",
  "mep.issue.port_size": "Ділянка {run} ({size} мм) менша за патрубок {connector} приладу {comp} ({port} мм).",
  "mep.issue.port_approach": "Ділянка {run} зустрічає патрубок {connector} приладу {comp} не по осі або під кутом. Перевірте трасу.",
+ "mep.issue.hot_below_cold": "Ділянка {run}: гаряча вода лежить прямо під холодною ділянкою {other}; перенесіть її вище.",
+ "mep.issue.rule_insulation": "Ділянка {run}: ізоляція {value} mm, потрібно не менше {limit} mm ({cite}).",
+ "mep.issue.rule_slope": "Ділянка {run}: ухил {value} %, потрібно не менше {limit} % ({cite}).",
+ "mep.issue.rule_speed": "Ділянка {run}: швидкість {value} m/s, дозволено не більше {limit} m/s ({cite}).",
  "mep.issue.slope_low": "Ділянка {run} має ухил {pct} %, орієнтовне значення не менше {min} %.",
  "mep.issue.slope_reverse": "Ділянка {run} має ухил у зворотний бік: вихідним вважається найнижчий вільний кінець найбільшого перерізу."
 }
