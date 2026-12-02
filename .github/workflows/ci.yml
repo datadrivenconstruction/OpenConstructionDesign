@@ -191,6 +191,29 @@ jobs:
           python tools/test_bundle_manifest.py
           python tools/test_web_entry.py
 
+  uq:
+    name: uq quality bench (advisory)
+    runs-on: windows-latest
+    timeout-minutes: 90
+    # Reports the AI build quality score; a low score never blocks.
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - name: toolchain
+        shell: bash
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
+          rustup default "$RUST_TOOLCHAIN"
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: test-windows-latest-ddc-app
+          save-if: false
+      - name: bench
+        shell: bash
+        run: |
+          UQ_LEDGER="$RUNNER_TEMP/uq.jsonl" cargo test -p ddc-app --test app_ai_c --locked uq_bench -- --nocapture 2>&1 | grep -E "^UQ |test result" | tee uq.txt
+          { echo '```'; cat uq.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
   fmt:
     name: fmt (advisory)
     runs-on: ubuntu-latest
