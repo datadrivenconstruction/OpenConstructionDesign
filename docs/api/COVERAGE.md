@@ -3,14 +3,14 @@
 Generated from `crates/ai/data/ui_coverage.tsv` by `crates/ai/tests/ui_coverage.rs`;
 edit the table, then run that test with `DDC_BLESS_COVERAGE=1`.
 
-576 commands: 131 with an API tool, 314 UI-only, 131 model edits without an API form yet.
+577 commands: 131 with an API tool, 315 UI-only, 131 model edits without an API form yet.
 
 | Kind | Meaning | Commands |
 |---|---|---|
 | api | an API tool does the same | 131 |
 | view | UI-only: changes the view or the display, not the model | 107 |
 | nav | UI-only: moves around the project: views, levels, tabs | 36 |
-| dialog | UI-only: opens a window; its edits are their own commands | 84 |
+| dialog | UI-only: opens a window; its edits are their own commands | 85 |
 | select | UI-only: changes the selection, which the API names by reference instead | 14 |
 | file | UI-only: opens, saves or exchanges files on the person's disk | 25 |
 | session | UI-only: drives the editor session: tool state, undo, chat, panels | 45 |
@@ -323,6 +323,7 @@ edit the table, then run that test with `DDC_BLESS_COVERAGE=1`.
 | `mgr.purge` | dialog |  | purge list dialog; purge_unused data_ui.rs:956 inside |
 | `mgr.record` | session |  | no handler; record actions to script |
 | `mgr.schedules` | dialog |  | schedules window |
+| `mgr.scope` | dialog |  | work wanted window; the assistant uses scope_get, scope_set_intent, scope_set_fact |
 | `mgr.scripts` | dialog |  | no handler; scripts window |
 | `mgr.settings` | dialog |  | settings window |
 | `mgr.snaps` | view |  | snap toggle (alias view.snap_toggle) |
