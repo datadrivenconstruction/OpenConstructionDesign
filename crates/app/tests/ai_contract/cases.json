@@ -1237,6 +1237,25 @@
   "writes": true
  },
  {
+  "id": "set_value_source",
+  "base": "walls",
+  "calls": [
+   {
+    "tool": "set_value_source",
+    "args": {
+     "title": "set_value_source",
+     "ref": "level:{level}",
+     "name": "elevation",
+     "url": "https://example.com/survey.pdf",
+     "page": 3,
+     "quote": "FFL 0.00",
+     "confidence": 0.9
+    }
+   }
+  ],
+  "writes": true
+ },
+ {
   "id": "check_layout_reads_only",
   "base": "house",
   "calls": [
