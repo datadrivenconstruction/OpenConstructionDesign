@@ -2223,6 +2223,47 @@ impl TierPolicy {
     }
 }
 
+/// How much of the main model's Apply the assistant may press itself, per project.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Autonomy {
+    /// Every plan waits for the person's Apply.
+    #[default]
+    Ask,
+    /// Small plans without deletions or type/level changes apply alone; the rest ask.
+    Small,
+    /// Every plan applies alone, as one undo step. A mass delete still asks.
+    Auto,
+}
+
+impl Autonomy {
+    pub const KEY: &'static str = "ai.autonomy";
+    pub const ALL: [Autonomy; 3] = [Autonomy::Ask, Autonomy::Small, Autonomy::Auto];
+
+    pub const fn key(self) -> &'static str {
+        match self {
+            Autonomy::Ask => "ask",
+            Autonomy::Small => "small",
+            Autonomy::Auto => "auto",
+        }
+    }
+
+    /// A missing or unknown value is `Ask`.
+    pub fn from_setting(value: Option<&str>) -> Autonomy {
+        let v = value.map(|v| v.trim().to_ascii_lowercase());
+        Autonomy::ALL.into_iter().find(|a| Some(a.key()) == v.as_deref()).unwrap_or_default()
+    }
+
+    /// `ai.autonomy`, else the older `ai.tier3` ("on" meant the assistant may apply by itself,
+    /// read as the cautious `Small`).
+    pub fn from_settings(autonomy: Option<&str>, legacy_tier3: Option<&str>) -> Autonomy {
+        match autonomy {
+            Some(_) => Autonomy::from_setting(autonomy),
+            None if legacy_tier3 == Some("on") => Autonomy::Small,
+            None => Autonomy::Ask,
+        }
+    }
+}
+
 /// What a session writes into. Only a draft (an option's own copy) takes writes without a click;
 /// the person's main model always waits for Apply.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -2937,6 +2978,19 @@ mod tests {
         assert_eq!(ceiling(Client::Mcp, Mode::Propose, on, d), Tier::T3Auto);
         assert_eq!(ceiling(Client::Chat, Mode::Propose, on, d), Tier::T2Apply);
         assert_eq!(ceiling(Client::Mcp, Mode::ReadOnly, on, d), Tier::T0Read);
+    }
+
+    #[test]
+    fn autonomy_setting_reads_three_modes_and_the_old_tier3() {
+        assert_eq!(Autonomy::from_setting(None), Autonomy::Ask);
+        assert_eq!(Autonomy::from_setting(Some("yes")), Autonomy::Ask);
+        for a in Autonomy::ALL {
+            assert_eq!(Autonomy::from_setting(Some(a.key())), a);
+        }
+        assert_eq!(Autonomy::from_settings(None, Some("on")), Autonomy::Small);
+        assert_eq!(Autonomy::from_settings(None, Some("off")), Autonomy::Ask);
+        assert_eq!(Autonomy::from_settings(Some("ask"), Some("on")), Autonomy::Ask);
+        assert_eq!(Autonomy::from_settings(Some("auto"), None), Autonomy::Auto);
     }
 
     #[test]
