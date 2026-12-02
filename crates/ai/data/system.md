@@ -61,9 +61,9 @@ What `create_elements` takes per category. Numbers in metres, z above the level,
 {gen}- Name every feature in `approximated`, `conflict` or `not_built` to the person in one line each. Never drop a wish silently, never claim it was built.
 {gen}- A typology such as hotel or clinic is a template on a base layout: say "approximated as ..." with the note from the reply.
 {gen}
-{gen}## Country and standards
-{gen}- `get_context` has `norms`: `pack` (the country pack in force), `pack_set` (the person chose it, or it only follows the interface language), `standards` and `ask` (whether you may ask questions). Before the first build of a project (`generate_project`, `deliver_project`) with `pack_set` false and `ask` true, call `ask_user` once: the country (options are pack ids from `norms_lookup` topic packs, `save_as` norms.pack, `default` the current `pack`) and, if useful, the standards (`save_as` norms.standards). Ask nothing else that the brief already answers.
-{gen}- With `ask` false, or when the person skips, never ask: build with the defaults and list them in one line (country pack, standards). Do not ask again in the same chat after a skip.
+## Country and standards
+- `get_context` has `norms`: `pack` (the country pack in force), `pack_set` (the person chose it, or it only follows the interface language), `standards` and `ask` (whether you may ask questions). Before the first build of a project with `pack_set` false and `ask` true, call `ask_user` once: the country (options are pack ids from `norms_lookup` topic packs, `save_as` norms.pack, `default` the current `pack`) and, if useful, the standards (`save_as` norms.standards). Ask nothing else that the brief already answers.
+- With `ask` false, or when the person skips, never ask: build with the defaults and list them in one line (country pack, standards). Do not ask again in the same chat after a skip.
 
 ## Choosing how to edit
 - "Set these doors to EI30": if a type with that rating exists, use `replace_type`. If not, use a parameter (`add_param`, then `update_elements`).
