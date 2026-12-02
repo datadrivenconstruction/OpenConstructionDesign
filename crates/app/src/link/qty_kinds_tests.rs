@@ -1,0 +1,220 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+//! Quantities of the exported rows for kinds made with the editor tools, as the ERP package
+//! reads them: the table of what is filled is printed first, then every empty quantity must
+//! have a reason (`DDC_QtyReason.<column>`).
+use std::collections::BTreeMap;
+
+use ddc_geom::mesh::Mesh;
+use ddc_geom::{v2, v3};
+use ddc_io::elements_parquet::ElementRow;
+use ddc_model::{
+    CeilingSpec, CompSpec, CurtainSpec, GridLines, LayerSpec, MemberShape, MullionSection, OpeningSpec, RaftSpec,
+    RailingHost, RailingSpec, RampSpec, SlabSpec, SolidForm, SolidFrame, SolidSection, SolidSpec, StripFootingSpec,
+    Swing, WallSpec,
+};
+
+use crate::editor::Editor;
+
+const COLUMNS: [&str; 4] = ["length_m", "area_m2", "volume_m3", "weight_kg"];
+const PREFIX: &str = "DDC_QtyReason.";
+
+fn get(r: &ElementRow, c: &str) -> Option<f64> {
+    match c {
+        "length_m" => r.length_m,
+        "area_m2" => r.area_m2,
+        "volume_m3" => r.volume_m3,
+        _ => r.weight_kg,
+    }
+}
+
+fn props(r: &ElementRow) -> serde_json::Map<String, serde_json::Value> {
+    r.props.as_deref().and_then(|p| serde_json::from_str(p).ok()).unwrap_or_default()
+}
+
+fn cube() -> Mesh {
+    let p = [(0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0), (0, 0, 1), (1, 0, 1), (1, 1, 1), (0, 1, 1)];
+    Mesh {
+        positions: p.iter().map(|&(x, y, z)| v3(x as f64, y as f64, z as f64)).collect(),
+        triangles: vec![
+            [0, 2, 1],
+            [0, 3, 2],
+            [4, 5, 6],
+            [4, 6, 7],
+            [0, 1, 5],
+            [0, 5, 4],
+            [3, 7, 6],
+            [3, 6, 2],
+            [0, 4, 7],
+            [0, 7, 3],
+            [1, 2, 6],
+            [1, 6, 5],
+        ],
+        face_of: vec![],
+    }
+}
+
+#[test]
+fn quantities_of_the_kinds_the_editor_makes() {
+    let mut ed = Editor::new_in_memory().unwrap();
+    let lv = ed.level;
+    let mut failed: Vec<String> = vec![];
+    macro_rules! make {
+        ($name:expr, $e:expr) => {
+            if let Err(e) = $e {
+                failed.push(format!("{}: {e}", $name));
+            }
+        };
+    }
+    let m = &mut ed.model;
+    let wt = m.add_wall_type("W200", &[LayerSpec { material: "Brick".into(), thickness: 0.2 }]).unwrap();
+    let st = m.add_slab_type("C200", &[LayerSpec { material: "Concrete".into(), thickness: 0.2 }]).unwrap();
+    let mt = m.add_member_type("S1", &MemberShape::Rect { b: 0.3, h: 0.3 }, "Steel").unwrap();
+    let w = m
+        .add_wall(&WallSpec { a: (0.0, 0.0), b: (8.0, 0.0), level: lv, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: None })
+        .unwrap();
+    let ring = vec![(0.0, 0.0), (6.0, 0.0), (6.0, 5.0), (0.0, 5.0)];
+    make!("slab", m.add_slab(&SlabSpec { level: lv, slab_type: st, offset: 0.0, outer: ring.clone(), holes: vec![] }));
+    make!("ceiling", m.add_ceiling(&CeilingSpec { level: lv, slab_type: st, height: 2.7, outer: ring.clone(), holes: vec![] }));
+    make!(
+        "raft",
+        m.add_raft(&RaftSpec {
+            level: lv,
+            ring: ring.clone(),
+            thickness: 0.4,
+            edge_width: 0.5,
+            edge_depth: 0.3,
+            top_offset: 0.0,
+            material: "Concrete".into()
+        })
+    );
+    make!(
+        "strip footing",
+        m.add_strip_footings(&[StripFootingSpec {
+            level: lv,
+            wall: None,
+            a: (0.0, 8.0),
+            b: (6.0, 8.0),
+            bulge: 0.0,
+            width: 0.6,
+            depth: 0.4,
+            ecc: 0.0,
+            top_offset: 0.0,
+            material: "Concrete".into()
+        }])
+    );
+    make!(
+        "ramp",
+        m.add_ramp(&RampSpec {
+            level: lv,
+            top_level: None,
+            base_offset: 0.0,
+            top_offset: 1.0,
+            width: 2.0,
+            slope: 0.1,
+            thickness: 0.2,
+            landing: 1.5,
+            max_run: 9.0,
+            path: vec![(10.0, 0.0), (20.0, 0.0)],
+            material: "Concrete".into()
+        })
+    );
+    make!(
+        "railing",
+        m.add_railing(&RailingSpec {
+            level: lv,
+            host: RailingHost::Path(vec![(0.0, 10.0, 0.0), (4.0, 10.0, 0.0)]),
+            height: 1.0,
+            post_spacing: 1.2,
+            baluster_spacing: 0.12,
+            post: 0.05,
+            baluster: 0.02,
+            rail: (0.05, 0.04),
+            material: "Steel".into()
+        })
+    );
+    let sec = MullionSection::Rect { w: 0.05, d: 0.15 };
+    make!(
+        "curtain wall",
+        m.add_curtain_wall(&CurtainSpec {
+            level: lv,
+            name: "Storefront".into(),
+            a: (0.0, 12.0),
+            b: (6.0, 12.0),
+            bulge: 0.0,
+            base_offset: 0.0,
+            height: 3.0,
+            u: GridLines::Spacing(1.5),
+            v: GridLines::Spacing(1.0),
+            interior: sec,
+            border: sec,
+            lines: Default::default(),
+            top: vec![]
+        })
+    );
+    make!(
+        "free solid",
+        m.add_solid(&SolidSpec {
+            level: lv,
+            name: "block".into(),
+            void: false,
+            material: "Steel".into(),
+            frame: SolidFrame::default(),
+            form: SolidForm::Extrusion {
+                profile: SolidSection::polygon(vec![v2(0.0, 0.0), v2(1.0, 0.0), v2(1.0, 1.0), v2(0.0, 1.0)]),
+                start: 0.0,
+                end: 2.0
+            },
+            ifc: None,
+        })
+    );
+    make!("imported body", m.add_mesh(Some(lv), "import", "box", &cube()));
+    make!(
+        "brace",
+        m.add_brace(&ddc_model::BraceSpec { level: lv, member_type: mt, a: (0.0, 14.0, 0.0), b: (3.0, 14.0, 3.0), start: None, end: None, rotation: 0.0 })
+    );
+    make!(
+        "door with component",
+        m.add_opening_typed(w, &OpeningSpec { along: 1.0, width: 0.9, sill: 0.0, height: 2.1, kind: "door".into() }, Swing::default(), None)
+    );
+    for lib in ["Table", "Wardrobe"] {
+        match m.load_library_family(lib) {
+            Ok(f) => match m.comp_types(f) {
+                Ok(t) if !t.is_empty() => make!(lib, m.add_component(&CompSpec::at(lv, t[0].0, 3.0, 3.0))),
+                _ => failed.push(format!("{lib}: no type")),
+            },
+            Err(e) => failed.push(format!("{lib}: {e}")),
+        }
+    }
+    let rows = match super::publish::parts(&mut ed, &mut vec![], &mut vec![], &mut |_| {}) {
+        Ok((_, rows)) => rows,
+        Err(e) => panic!("parts: {}", e.msg),
+    };
+
+    println!("not created: {failed:?}");
+    println!("{:<14} {:>4}  {:<10} {:<10} {:<10} {:<10}", "type", "n", "length", "area", "volume", "weight");
+    let mut by: BTreeMap<&str, Vec<&ElementRow>> = BTreeMap::new();
+    for r in &rows {
+        by.entry(r.element_type.as_str()).or_default().push(r);
+    }
+    for (k, rs) in &by {
+        let cnt = |c: &str| format!("{}/{}", rs.iter().filter(|r| get(r, c).is_some()).count(), rs.len());
+        println!("{k:<14} {:>4}  {:<10} {:<10} {:<10} {:<10}", rs.len(), cnt("length_m"), cnt("area_m2"), cnt("volume_m3"), cnt("weight_kg"));
+    }
+
+    let mut bad = vec![];
+    for r in &rows {
+        let p = props(r);
+        for c in COLUMNS {
+            let why = p.get(&format!("{PREFIX}{c}")).and_then(|v| v.as_str());
+            match (get(r, c), why) {
+                (Some(_), Some(w)) => bad.push(format!("{} {c}: filled but says {w}", r.key)),
+                (None, None) => bad.push(format!("{} {} {c}: null without a reason", r.element_type, r.key)),
+                _ => {}
+            }
+        }
+    }
+    assert!(bad.is_empty(), "{} problems, first: {:?}", bad.len(), &bad[..bad.len().min(12)]);
+    let mesh = by.get("Mesh").and_then(|v| v.first()).expect("the imported body has a row");
+    assert!(mesh.volume_m3.is_some_and(|v| (v - 1.0).abs() < 1e-6), "imported cube: {:?}", mesh.volume_m3);
+}

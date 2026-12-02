@@ -369,7 +369,7 @@ struct Packed {
 
 /// Geometry regrouped per element (keys minted where missing), then the element rows; the GLB
 /// items are the keyed bodies that have a row and are not spaces.
-fn parts(ed: &mut Editor, steps: &mut Vec<Value>, notes: &mut Vec<Value>, progress: &mut dyn FnMut(&str)) -> Result<(Vec<Item>, Vec<ElementRow>), PubError> {
+pub(super) fn parts(ed: &mut Editor, steps: &mut Vec<Value>, notes: &mut Vec<Value>, progress: &mut dyn FnMut(&str)) -> Result<(Vec<Item>, Vec<ElementRow>), PubError> {
     let internal = |m: String| PubError { kind: "internal", msg: m, details: None };
     let t = Instant::now();
     let bodies = regroup(ed, notes)?;
