@@ -2086,6 +2086,19 @@ pub fn extras(ed: &Editor, q: &str, ru: bool) -> (Vec<Extra>, bool) {
             icon: "warning".into(),
         }),
     }
+    // library families by name, in the language of the UI and by synonym ("bed")
+    if t.chars().count() >= 2 {
+        let lang = if ru { ddc_ui::Lang::Ru } else { ddc_ui::Lang::En };
+        let known = crate::ai::fam_find::known(&ed.model, crate::complib::user_dir().as_deref());
+        for k in crate::ai::fam_find::rank(known, t, None, None).into_iter().take(2) {
+            v.push(Extra {
+                key: format!("@fam:{}", k.fam.name),
+                label: crate::fam_label::family(lang, &k.fam.name),
+                detail: k.fam.category.name().to_string(),
+                icon: "wall".into(),
+            });
+        }
+    }
     let mut places: Vec<(String, Extra)> = env
         .levels
         .iter()
@@ -2264,6 +2277,14 @@ pub fn palette_pick(app: &mut EditorApp, key: &str) -> bool {
             }
         }
         "help" => crate::help::search(arg),
+        "fam" => {
+            let entries = crate::complib::gather(&app.ed.model, crate::complib::user_dir().as_deref()).0;
+            let e = entries.iter().find(|e| e.fam.name == arg);
+            if let Some(p) = e.and_then(|e| crate::shell::panels::library_win::pick_of(e, None)) {
+                crate::tools::component::arm_with(&mut app.ed, &p, app.sh.cat.lang);
+                app.ed.status = Some(app.sh.cat.tf("complib.armed", &[("name", p.label().as_str())]));
+            }
+        }
         "el" => {
             if let Some(s) = sel_from(arg) {
                 select(app, vec![s]);
@@ -2722,6 +2743,16 @@ mod tests {
         assert_eq!(ex[0].key, rt("@sq:{doors} {width}>900"));
         assert_eq!(sel_from(&sel_key(Sel::Room(7))), Some(Sel::Room(7)));
         assert_eq!(summary(&[], true), "");
+    }
+
+    #[test]
+    fn the_palette_finds_a_family_by_its_name_or_its_russian_name() {
+        let ed = scene();
+        let (ex, _) = extras(&ed, "bed", false);
+        assert!(ex.iter().any(|e| e.key == "@fam:Bed"), "{:?}", ex.iter().map(|e| &e.key).collect::<Vec<_>>());
+        let ru = crate::fam_label::family(ddc_ui::Lang::Ru, "Bed");
+        let (ex, _) = extras(&ed, &ru, true);
+        assert!(ex.iter().any(|e| e.key == "@fam:Bed"), "{ru}");
     }
 
     #[test]
