@@ -795,6 +795,7 @@ pub fn collect_with(m: &mut Model, geo: &GeoMap, meas: &MeasureMap) -> Result<Co
         }
     }
     add_derived_props(m, &seen, &mut out.rows)?;
+    super::facts::add(m, &seen, &mut out.rows)?;
     for r in out.rows.iter_mut() {
         let shell = seen.get(&r.key).and_then(|t| meas.get(t)).copied();
         let mut by_mesh = false;
