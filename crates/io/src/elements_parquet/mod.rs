@@ -14,10 +14,13 @@
 //! per layer inside `DDC_Layers`, per element without layers as `DDC_CostCode`, `DDC_CostName`,
 //! `DDC_CostUnit`, `DDC_CostBy`, `DDC_CostQty` in `props`.
 
+mod facts;
 mod measure;
 mod rows;
 mod writer;
 
+#[cfg(test)]
+mod facts_tests;
 #[cfg(test)]
 mod qty_tests;
 #[cfg(test)]
