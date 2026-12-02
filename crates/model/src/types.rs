@@ -453,6 +453,11 @@ pub struct TypeInfo {
     pub family: Option<i64>,
 }
 
+/// The column of `table` that holds its type, if its rows take one.
+pub(crate) fn type_column(table: &str) -> Option<&'static str> {
+    INSTANCE_TYPES.iter().find(|r| r.0 == table).map(|r| r.1)
+}
+
 fn type_col(table: &str) -> Result<(&'static str, TypeKind), Error> {
     INSTANCE_TYPES
         .iter()
