@@ -12,7 +12,9 @@ use ddc_ai::provider::{Part, Role};
 use ddc_ai::Mode;
 use ddc_app::ai::attach::{self, AttachData};
 use ddc_app::editor::Editor;
-use ddc_model::checks::CheckScope;
+use ddc_app::schedule::{build_in, Cat};
+use ddc_model::checks::{CheckRule, CheckScope, Finding, Fix, Severity};
+use ddc_model::{Error, MemberShape, Model};
 use e2e_ai_common::*;
 use e2e_common::count;
 use serde_json::{json, Value as J};
@@ -223,7 +225,10 @@ impl Metrics {
 /// Per-scenario budget of the replay: input tokens over all requests and the cost with the
 /// cache (plan g12). Lowered as the product gets cheaper, never raised.
 const BUDGETS: &[(&str, u64, f64)] = &[
+    ("canopies_4", 40_000, 0.10),
+    ("canopies_4_one_by_one", 400_000, 0.40),
     ("family_type_instances", 60_000, 0.20),
+    ("audit_custom_rules", 30_000, 0.10),
     ("house_from_plan_outline", 30_000, 0.10),
 ];
 
@@ -348,6 +353,174 @@ fn family_type_instances_in_one_reply_are_one_draft_one_apply_one_undo() {
 #[test]
 fn family_type_instances_one_call_per_reply_give_the_same_model() {
     family_type_instances(false);
+}
+
+const SIDE: f64 = 4.0;
+const H: f64 = 2.6;
+
+fn corners(x0: f64) -> [(f64, f64); 4] {
+    [(x0, 0.0), (x0 + SIDE, 0.0), (x0 + SIDE, SIDE), (x0, SIDE)]
+}
+
+fn ring(x0: f64, grow: f64) -> Vec<J> {
+    corners(x0)
+        .iter()
+        .zip([(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)])
+        .map(|(c, d)| json!([c.0 + d.0 * grow, c.1 + d.1 * grow]))
+        .collect()
+}
+
+/// Floor and roof as elements, so every gazebo has schedulable rows.
+fn deck_and_roof(title: &str, x0: f64) -> Script {
+    tool(
+        "create_elements",
+        json!({"title": title, "cat": "floor", "items": [
+            {"outer": ring(x0, 0.0)}]}),
+    )
+}
+
+fn roof(title: &str, x0: f64) -> Script {
+    tool(
+        "create_elements",
+        json!({"title": title, "cat": "roof", "items": [
+            {"ring": ring(x0, 0.4), "offset": H + 0.2, "slope": 20}]}),
+    )
+}
+
+fn schedule(cat: &str) -> Script {
+    tool("create_schedule", json!({"title": cat, "cat": cat, "columns": ["id"]}))
+}
+
+fn timber(x0: f64) -> Vec<Script> {
+    let posts: Vec<J> = corners(x0)
+        .iter()
+        .map(|c| json!({"at": [c.0, c.1], "top_offset": H}))
+        .collect();
+    let beams: Vec<J> = (0..4)
+        .map(|i| {
+            let (a, b) = (corners(x0)[i], corners(x0)[(i + 1) % 4]);
+            json!({"a": [a.0, a.1, H], "b": [b.0, b.1, H]})
+        })
+        .collect();
+    vec![
+        tool("create_elements", json!({"title": "Timber posts", "cat": "column", "items": posts})),
+        tool("create_elements", json!({"title": "Timber beams", "cat": "beam", "items": beams})),
+        deck_and_roof("Timber deck", x0),
+        roof("Timber roof", x0),
+    ]
+}
+
+/// Four timber canopies: posts, beams, a deck and a roof each, and the schedules of them.
+fn canopies(batched: bool) {
+    let mut ed = Editor::new_in_memory().unwrap();
+    // the project's own type library: the elements take their types from it
+    let post = MemberShape::Rect { b: 0.2, h: 0.2 };
+    ed.model.add_member_type("Timber 200", &post, "Timber").unwrap();
+    ed.model.add_slab_type("Deck 150", &e2e_ai_common::concrete(0.15)).unwrap();
+    ed.reload().unwrap();
+    let mut calls = vec![];
+    for k in 0..4 {
+        calls.extend(timber(k as f64 * 8.0));
+    }
+    for cat in ["column", "beam", "floor", "roof"] {
+        calls.push(schedule(cat));
+    }
+    let replies = if batched { vec![calls] } else { one_by_one(calls) };
+    let name = if batched { "canopies_4" } else { "canopies_4_one_by_one" };
+    let m = scenario(name, &mut ed, replies);
+    // schedule counts equal the model
+    let rows = |c| build_in(&ed, c, false).rows.len();
+    assert_eq!(rows(Cat::Columns), 16, "posts");
+    assert_eq!(rows(Cat::Beams), 16, "beams");
+    assert_eq!(rows(Cat::Slabs), 4, "a deck each");
+    assert_eq!(rows(Cat::Roofs), 4, "a roof each");
+    assert!(m.elements >= 16 + 16 + 4 + 4, "{}", m.elements);
+}
+
+#[test]
+fn four_canopies_one_draft_one_apply_one_undo() {
+    canopies(true);
+}
+
+#[test]
+fn four_canopies_one_call_per_reply_give_the_same_model() {
+    canopies(false);
+}
+
+/// Doors narrower than the company's 0.8 m: the audit of scenario 6.
+struct DoorWidth;
+
+impl CheckRule for DoorWidth {
+    fn id(&self) -> &'static str {
+        "company.door_width"
+    }
+    fn run(&self, m: &Model, _: &CheckScope, out: &mut Vec<Finding>) -> Result<(), Error> {
+        let mut st = m.sql().prepare("SELECT id FROM opening WHERE kind='door' AND width<0.8")?;
+        for id in st.query_map([], |r| r.get::<_, i64>(0))? {
+            out.push(Finding {
+                rule: "company.door_width",
+                severity: Severity::Error,
+                elements: vec![("opening".to_string(), id?)],
+                at: None,
+                measure: None,
+                msg_key: "company.narrow",
+                args: vec![],
+                fix: Fix::None,
+            });
+        }
+        Ok(())
+    }
+}
+
+static DOOR_WIDTH: DoorWidth = DoorWidth;
+
+#[test]
+fn audit_by_custom_rules_reports_and_writes_nothing() {
+    let mut ed = Editor::new_in_memory().unwrap();
+    let level = ed.level;
+    let wall = add_wall(&mut ed, level, (0.0, 0.0), (40.0, 0.0));
+    let mut narrow = 0;
+    for i in 0..12 {
+        let d = add_door(&mut ed, wall, 1.5 + 3.0 * i as f64);
+        if i % 3 == 0 {
+            let spec = ddc_model::OpeningSpec {
+                along: 1.5 + 3.0 * i as f64,
+                width: 0.65,
+                sill: 0.0,
+                height: 2.1,
+                kind: "door".to_string(),
+            };
+            ed.model.update_opening(d, &spec).unwrap();
+            narrow += 1;
+        }
+    }
+    ed.reload().unwrap();
+    let tools = vec![tool("run_checks", json!({"rules": ["company.door_width"]}))];
+    let chars = script_chars(&tools);
+    let (before, ops) = (live_hash(&ed.model), count(&ed.model, "op"));
+    let provider = ScriptedProvider::new(script(tools));
+    let mut s = start(&mut ed, with_rules(cfg(provider.clone()), vec![&DOOR_WIDTH]));
+    let t0 = Instant::now();
+    turn(&mut s, &mut ed, "audit the doors", Mode::Propose);
+    let draft_ms = t0.elapsed().as_millis();
+    let results = tool_results(&provider);
+    assert!(results.iter().all(|r| !r.1), "{results:?}");
+    assert_eq!(parsed(&results[0].0)["total"], json!(narrow));
+    let wrote = (live_hash(&ed.model) != before) as i64 + (count(&ed.model, "op") - ops);
+    assert_eq!(wrote, 0, "an audit writes nothing");
+    assert!(s.plan().is_none(), "an audit leaves no plan");
+    let spend = spend(&provider, chars);
+    let m = Metrics {
+        scenario: "audit_custom_rules".to_string(),
+        draft_ms,
+        spend,
+        elements: element_count(&ed),
+        check_findings: narrow as usize,
+        critic_findings: critic_findings(&ed),
+        ..Metrics::default()
+    };
+    record(&m.line());
+    m.within_budget();
 }
 
 /// Plan g9: an 8 x 6 m house drawn as a PNG (filled walls, swings, glass lines) is attached;
