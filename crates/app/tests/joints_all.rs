@@ -5,7 +5,6 @@
 
 use ddc_gen::{registry, GenOut};
 use ddc_model::Model;
-use rusqlite::types::Value;
 use serde_json::json;
 use std::time::Instant;
 
@@ -13,8 +12,13 @@ fn metric(m: &[(&'static str, f64)], k: &str) -> usize {
     m.iter().find(|x| x.0 == k).unwrap_or_else(|| panic!("no metric {k}")).1 as usize
 }
 
-fn prop(m: &Model, id: i64, k: &str) -> Value {
-    m.props("col", id).unwrap().into_iter().find(|p| p.0 == k).unwrap_or_else(|| panic!("no prop {k}")).1
+fn prop(m: &Model, id: i64, k: &str) -> String {
+    let v = m.props("col", id).unwrap().into_iter().find(|p| p.0 == k).unwrap_or_else(|| panic!("no prop {k}")).1;
+    format!("{v:?}")
+}
+
+fn int(n: usize) -> String {
+    format!("Integer({n})")
 }
 
 #[test]
@@ -57,12 +61,12 @@ fn truss_hall_detail_3_lands_with_plates_bolts_and_its_report() {
     assert!(plates > 0 && bolts > 0, "plates {plates}, bolts {bolts}");
     // the saved report is the metrics' numbers, and the model's own counts beside them
     let anchor = ids.columns.first().copied().expect("a column");
-    assert_eq!(prop(&m, anchor, "steel_frame.joints"), Value::Integer(metric(&metrics, "joints") as i64));
-    assert_eq!(prop(&m, anchor, "steel_frame.rivets"), Value::Integer(metric(&metrics, "rivets") as i64));
-    assert_eq!(prop(&m, anchor, "steel_frame.connections"), Value::Integer(conns.len() as i64));
-    assert_eq!(prop(&m, anchor, "steel_frame.skipped_nodes"), Value::Integer(skips.len() as i64));
-    let Value::Text(list) = prop(&m, anchor, "steel_frame.skipped") else { panic!() };
-    assert_eq!(list.lines().count(), skips.len());
+    assert_eq!(prop(&m, anchor, "steel_frame.joints"), int(metric(&metrics, "joints")));
+    assert_eq!(prop(&m, anchor, "steel_frame.rivets"), int(metric(&metrics, "rivets")));
+    assert_eq!(prop(&m, anchor, "steel_frame.connections"), int(conns.len()));
+    assert_eq!(prop(&m, anchor, "steel_frame.skipped_nodes"), int(skips.len()));
+    let list = prop(&m, anchor, "steel_frame.skipped");
+    assert_eq!(list.matches("\n").count() + usize::from(!skips.is_empty()), skips.len(), "{list}");
     assert!(skips.iter().all(|s| !s.reason.is_empty() && s.at.iter().all(|c| c.is_finite())));
     // bounded: nothing like the 500k bolts of the first tower
     assert!(bolts <= 20 * metric(&metrics, "rivets") as i64 + 1000, "bolts {bolts}");
