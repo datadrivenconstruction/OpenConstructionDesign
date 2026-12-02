@@ -714,6 +714,14 @@ fn phases(ru: bool) {
     assert_contract(if ru { "phases ru" } else { "phases en" }, &p, false);
 }
 
+fn scope(ru: bool) {
+    let mut ed = Editor::new_in_memory().unwrap();
+    crate::schedule::test_room(&mut ed);
+    crate::scope_ui::open_window();
+    let p = probe("scope", |ctx| crate::scope_ui::window(ctx, &mut ed, ru));
+    assert_contract(if ru { "scope ru" } else { "scope en" }, &p, false);
+}
+
 fn links(lang: Lang) {
     let mut app = app_in(lang);
     app.links.open = true;
@@ -2209,6 +2217,16 @@ fn phases_en() {
 #[test]
 fn phases_ru() {
     phases(true);
+}
+
+#[test]
+fn scope_en() {
+    scope(false);
+}
+
+#[test]
+fn scope_ru() {
+    scope(true);
 }
 
 #[test]
