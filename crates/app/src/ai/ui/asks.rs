@@ -11,8 +11,8 @@ use ddc_ui::widgets;
 use egui::{self, RichText, TextEdit, Ui};
 
 const FENCE: &str = "```choices";
-const MAX_ASKS: usize = 3;
-const MAX_OPTIONS: usize = 6;
+const MAX_ASKS: usize = ddc_ai::limits::ASK_COUNT.us();
+const MAX_OPTIONS: usize = ddc_ai::limits::ASK_OPTIONS.us();
 
 #[derive(Clone, Debug, PartialEq, Default)]
 pub struct Ask {
@@ -156,7 +156,8 @@ pub(super) fn card(ui: &mut Ui, st: &mut PanelUi, cx: &Cx<'_>, mode: ddc_ai::Mod
             TextEdit::singleline(&mut st.asks.own[i])
                 .id(egui::Id::new(("ddc.ai.ask.own", i)))
                 .desired_width(f32::INFINITY)
-                .hint_text(RichText::new(hint).color(th.c("text.secondary")))
+                .margin(egui::Margin::symmetric(space::SM as i8, space::XS as i8))
+                .hint_text(RichText::new(ddc_ui::rtl::display(&hint).into_owned()).color(th.c("text.secondary")))
                 .font(th.font(Role::Body)),
         );
         if r.lost_focus() && ui.input(|k| k.key_pressed(egui::Key::Enter)) && asks.len() == 1 {

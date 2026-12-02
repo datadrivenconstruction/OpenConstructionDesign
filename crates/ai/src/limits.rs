@@ -415,6 +415,10 @@ limits! {
         tools: [], doc: "", src: ["app/src/ai/ui/point_marks.rs::MAX_MARKS"];
     RECEIPT_IDS = "receipt_ids", 500, Count, G, "ids kept per receipt card",
         tools: [], doc: "", src: ["app/src/ai/ui/receipt.rs::IDS_CAP"];
+    ASK_COUNT = "ask_count", 3, Count, G, "open questions shown under one reply",
+        tools: [], doc: "", src: ["app/src/ai/ui/asks.rs::MAX_ASKS"];
+    ASK_OPTIONS = "ask_options", 6, Count, G, "answers offered to one open question",
+        tools: [], doc: "", src: ["app/src/ai/ui/asks.rs::MAX_OPTIONS"];
     REQ_MANUAL = "req_manual", 50, Count, G, "manual requirements shown",
         tools: [], doc: "", src: ["app/src/ai/ui/requirements.rs::MANUAL_MAX"];
     REQ_ERRORS = "req_errors", 20, Count, G, "requirement errors shown",
