@@ -592,10 +592,22 @@ mod tests {
     }
 
     /// Every triangle comes out the same: same corners in the same winding (to compression
-    /// precision), the provoking vertex normal is the face normal; for both provoking-vertex conventions.
-    fn same_triangles(m: &SceneMesh, wide: bool) -> Stream {
+    /// precision), the provoking vertex normal of a flat face is the face normal, every corner of
+    /// a smooth mesh (shared corners, no hard edge) has the mean normal of its faces; for both
+    /// provoking-vertex conventions. Expected normals come from the mesh, not from `tri_vertices`.
+    fn same_triangles(m: &SceneMesh, wide: bool, smooth: bool) -> Stream {
         let mut v = vec![];
         tri_vertices(m, &mut v);
+        let cross = |t: &[u32; 3]| {
+            let p = t.map(|i| Vec3::from(m.positions[i as usize]).as_dvec3());
+            (p[1] - p[0]).cross(p[2] - p[0])
+        };
+        let mut mean = vec![glam::DVec3::ZERO; m.positions.len()];
+        for t in &m.triangles {
+            for &i in t {
+                mean[i as usize] += cross(t);
+            }
+        }
         let b = bounds(&v);
         let deq = Deq::of(&b);
         // per axis: half a step plus the f32 rounding of the world coordinate (as in
@@ -607,6 +619,7 @@ mod tests {
             let s = pack_tris(&v, deq, wide, last);
             let got = unpack(&s, deq);
             assert_eq!(got.len() * 3, v.len());
+            assert_eq!(got.len(), m.triangles.len());
             for (t, (p, n)) in got.iter().enumerate() {
                 let want = &v[t * 3..t * 3 + 3];
                 let i = (0..3)
@@ -616,10 +629,20 @@ mod tests {
                     let d = (p[(i + k) % 3] - Vec3::from(want[k].pos)).length();
                     assert!(d <= tol, "tri {t} corner {k}: {d} > {tol}");
                 }
-                let wn = Vec3::from(want[0].normal);
-                if wn != Vec3::ZERO {
-                    let a = angle_deg(*n, wn);
-                    assert!(a < 0.01, "tri {t}: {a}");
+                let src = &m.triangles[t];
+                if smooth {
+                    for k in 0..3 {
+                        let id = s.vertex_of((t * 3 + (i + k) % 3) as u32) as usize;
+                        let wn = mean[src[k] as usize].normalize().as_vec3();
+                        let a = angle_deg(unoct(s.v[id].n), wn);
+                        assert!(a < 0.01, "tri {t} corner {k}: {a}");
+                    }
+                } else {
+                    let wn = cross(src).normalize_or_zero().as_vec3();
+                    if wn != Vec3::ZERO {
+                        let a = angle_deg(*n, wn);
+                        assert!(a < 0.01, "tri {t}: {a}");
+                    }
                 }
             }
             for k in 0..s.count() {
@@ -635,15 +658,35 @@ mod tests {
 
     #[test]
     fn welding_keeps_every_triangle_corner_order_and_face_normal() {
-        let m = grid_mesh(40, 16.0, Vec3::new(100.0, -50.0, 3.0));
-        let s = same_triangles(&m, false);
+        let mut m = grid_mesh(40, 16.0, Vec3::new(100.0, -50.0, 3.0));
+        // a plain face tag on a shallow wave is shaded smooth: the corners are shared
+        let s = same_triangles(&m, false, true);
+        assert!(s.v.iter().all(|v| crate::scene::is_smooth(v.tag)));
+        assert!(s.v.len() <= m.triangles.len() + m.positions.len(), "{}", s.v.len());
+        // the stored normals follow the wave itself
+        let deq = {
+            let mut v = vec![];
+            tri_vertices(&m, &mut v);
+            Deq::of(&bounds(&v))
+        };
+        for x in &s.v {
+            let q = deq.pos(unpack_q(x.q)) - Vec3::new(100.0, -50.0, 3.0);
+            let (a, b) = (q.x / 16.0 * 7.0, q.y / 16.0 * 5.0);
+            let dx = 0.3 * 7.0 / 16.0 * a.cos() * b.cos();
+            let dy = -0.3 * 5.0 / 16.0 * a.sin() * b.sin();
+            let e = angle_deg(unoct(x.n), Vec3::new(-dx, -dy, 1.0).normalize());
+            assert!(e < 2.0, "{e}");
+        }
+        // a colour tag keeps flat faces
+        m.tag = crate::scene::tag_rgb([200, 10, 10], false);
+        let s = same_triangles(&m, false, false);
         // flat fill of the wave: no more vertices than triangles, and fewer than three per triangle
         assert!(
             s.v.len() <= m.triangles.len() + m.positions.len(),
             "{}",
             s.v.len()
         );
-        let s = same_triangles(&m, true);
+        let s = same_triangles(&m, true, false);
         assert!(matches!(s.idx, Idx::U32(_)));
     }
 
@@ -657,7 +700,7 @@ mod tests {
             3,
             9,
         );
-        let s = same_triangles(&b, false);
+        let s = same_triangles(&b, false, false);
         assert!(s.v.len() <= 10, "{}", s.v.len());
         // 12 triangles: 96 → at most 10 × 20 + 36 × 2 bytes
         assert!(s.bytes() <= 272, "{}", s.bytes());
