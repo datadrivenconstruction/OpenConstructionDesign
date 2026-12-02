@@ -345,5 +345,6 @@
  "ai.ask.send": "Gửi câu trả lời",
  "ai.ask.start": "Cứ bắt đầu, chọn giúp tôi",
  "ai.ask.start_msg": "Cứ bắt đầu. Hãy tự chọn phần còn mở và cho tôi biết bạn đã giả định gì.",
- "ai.plan.show_build": "Xem từng bước"
+ "ai.plan.show_build": "Xem từng bước",
+ "ai.ask.best": "Đề xuất"
 }

@@ -179,6 +179,20 @@ fn summary(
             }
         }
     });
+    // in words first: what will be there, and how many
+    let mut made: std::collections::BTreeMap<&str, u32> = Default::default();
+    for e in plan.diff.iter().filter(|e| e.kind == RowKind::Created && e.item.is_some()) {
+        *made.entry(e.key.0.as_str()).or_default() += 1;
+    }
+    let made: Vec<(String, u32)> = made
+        .into_iter()
+        .filter(|(t, _)| crate::ai::rows::ELEMENT_TABLES.contains(t))
+        .map(|(t, n)| (t.to_string(), n))
+        .collect();
+    let said = super::stream_status::made_text(cat, &made);
+    if !said.is_empty() && !said.contains("ai.stream.made") {
+        kit::say(ui, th, &said, Role::BodyStrong, "text.primary");
+    }
     let units = cx.ed.tool.units;
     for q in logic::headline_qty(&plan.qty, QTY_LINES) {
         kit::caption(ui, th, &qty_line(cat, q, units));
@@ -189,6 +203,76 @@ fn summary(
     if let Some(t) = total {
         kit::caption(ui, th, t);
     }
+}
+
+/// From how many rows on the card groups them, and how many of one kind make a group.
+const GROUP_FROM: usize = 9;
+const GROUP_OF: usize = 3;
+
+/// Table of the elements an item creates: the kind it is grouped under.
+fn made_table(plan: &PlanView, id: u32) -> Option<&str> {
+    plan.diff
+        .iter()
+        .find(|d| d.item == Some(id) && d.kind == RowKind::Created)
+        .map(|d| d.key.0.as_str())
+}
+
+/// Neighbouring items that create the same kind: first row to (table, row after the last).
+fn runs(plan: &PlanView) -> std::collections::HashMap<usize, (String, usize)> {
+    let mut out = std::collections::HashMap::new();
+    if plan.items.len() < GROUP_FROM {
+        return out;
+    }
+    let kinds: Vec<Option<&str>> = plan.items.iter().map(|i| made_table(plan, i.id)).collect();
+    let mut a = 0;
+    while a < kinds.len() {
+        let b = (a..kinds.len()).find(|&k| kinds[k] != kinds[a]).unwrap_or(kinds.len());
+        if let Some(t) = kinds[a].filter(|_| b - a >= GROUP_OF && b - a < kinds.len()) {
+            out.insert(a, (t.to_string(), b));
+        }
+        a = b;
+    }
+    out
+}
+
+/// Head of a group: what it makes in all, and its arrow. True when its rows are shown.
+fn run_head(
+    ui: &mut Ui,
+    cx: &Cx<'_>,
+    plan: &PlanView,
+    members: &[crate::ai::plan::PlanItem],
+    table: &str,
+    at_cursor: bool,
+    first: bool,
+) -> bool {
+    let (th, cat) = (cx.th, cx.cat);
+    let id = egui::Id::new(("ai.plan.run", members[0].id, members.len()));
+    let mut open = ui.data(|d| d.get_temp(id)).unwrap_or(first) || at_cursor;
+    let ids: std::collections::HashSet<u32> = members.iter().map(|m| m.id).collect();
+    let n = plan
+        .diff
+        .iter()
+        .filter(|d| d.kind == RowKind::Created && d.item.is_some_and(|i| ids.contains(&i)))
+        .count();
+    let key = format!("ai.stream.made.{table}");
+    let said = cat.plural(&key, n as u64);
+    let text = if said.contains("ai.stream.made") { cat.plural("ai.stream.made.total", n as u64) } else { said };
+    ui.push_id(id, |ui| {
+        kit::row(ui, |ui| {
+            let tip = cat.t(if open { "ai.items.collapse" } else { "ai.items.expand" });
+            let arrow = widgets::shell_kit::disclosure(ui, th, open, &tip).clicked();
+            let label = egui::Label::new(
+                RichText::new(ddc_ui::rtl::display(&text).into_owned())
+                    .font(th.font(Role::BodyStrong))
+                    .color(th.c("text.primary")),
+            );
+            if arrow || ui.add(label.truncate().sense(Sense::click())).clicked() {
+                open = !open;
+                ui.data_mut(|d| d.insert_temp(id, open));
+            }
+        });
+    });
+    open
 }
 
 /// `Area +12 m² · Cost +3 400 EUR`; the cost part needs a price table, the line a change.
@@ -525,12 +609,18 @@ fn item_row(
             acts.push(Action::SetChecked(logic::toggled(&plan.items, it.id)));
         }
         let open = st.expanded.contains(&it.id);
-        if counts.total() > 0 {
-            let tip = cat.t(if open {
-                "ai.items.collapse"
+        let values = match open {
+            true => 0,
+            false => super::super::value_edit::editables(cx.ed, &plan.items, it).len(),
+        };
+        if open || counts.total() > 0 || values > 0 {
+            let tip = if open {
+                cat.t("ai.items.collapse")
+            } else if values > 0 {
+                cat.tf("ai.value.more", &[("n", &values.to_string())])
             } else {
-                "ai.items.expand"
-            });
+                cat.t("ai.items.expand")
+            };
             if widgets::shell_kit::disclosure(ui, th, open, &tip).clicked() {
                 flip_open(&mut st.expanded, it.id);
             }
@@ -743,8 +833,20 @@ pub fn card(
         }
         review_bar(ui, cx, plan, acts);
         all_row(ui, cx, plan, acts);
+        let heads = runs(plan);
+        let mut shut = false;
         for i in 0..plan.items.len() {
             let id = plan.items[i].id;
+            if let Some((table, upto)) = heads.get(&i) {
+                let members = &plan.items[i..*upto];
+                let at = st.cursor.is_some_and(|c| members.iter().any(|m| m.id == c));
+                shut = !run_head(ui, cx, plan, members, table, at, i == 0);
+            } else if heads.values().any(|h| h.1 == i) {
+                shut = false;
+            }
+            if shut {
+                continue;
+            }
             let fresh = f.redraft.iter().chain(&f.rebased).any(|d| d.marks(id));
             item_row(ui, st, cx, plan, i, fresh, acts, hot);
         }
@@ -1001,6 +1103,10 @@ fn blocked_bar(ui: &mut Ui, cx: &Cx<'_>, plan: &PlanView, acts: &mut Vec<Action>
 fn plan_card_footer(ui: &mut Ui, cx: &Cx<'_>, plan: &PlanView) {
     let (th, cat) = (cx.th, cx.cat);
     let (n, m) = review::accepted(&plan.items);
+    // everything is ticked: the button already says the number
+    if n == m && blocking(plan).is_empty() {
+        return;
+    }
     // a blocked plan applies nothing: "13 of 13 will be applied" under it was a promise it broke
     let text = if blocking(plan).is_empty() {
         cat.tf(

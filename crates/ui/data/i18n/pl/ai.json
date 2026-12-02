@@ -345,5 +345,6 @@
  "ai.ask.send": "Wyślij odpowiedzi",
  "ai.ask.start": "Zacznij, wybierz za mnie",
  "ai.ask.start_msg": "Zacznij. Wybierz sam to, co nieustalone, i powiedz, co założono.",
- "ai.plan.show_build": "Pokaż krok po kroku"
+ "ai.plan.show_build": "Pokaż krok po kroku",
+ "ai.ask.best": "Zalecane"
 }

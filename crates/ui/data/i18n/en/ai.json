@@ -349,5 +349,6 @@
  "ai.ask.send": "Send answers",
  "ai.ask.start": "Just start, choose for me",
  "ai.ask.start_msg": "Just start. Choose what is still open yourself and tell me what you assumed.",
- "ai.plan.show_build": "Show step by step"
+ "ai.plan.show_build": "Show step by step",
+ "ai.ask.best": "Recommended"
 }
