@@ -231,6 +231,10 @@ limits! {
         tools: ["attachments_read", "read_pdf"], doc: "at most {n} pages per call; ask for the next", src: ["app/src/ai/attach.rs::MAX_READ_PAGES"];
     ATTACH_READ_ROWS = "attach_read_rows", 500, Count, G, "one reply stays small enough to read",
         tools: ["attachments_read"], doc: "at most {n} sheet rows per call; ask for the next", src: ["app/src/ai/attach.rs::MAX_READ_ROWS"];
+    WEB_TEXT_MAX = "web_text_max", 24_000, Chars, G, "one reply stays small enough to read",
+        tools: ["read_web"], doc: "at most {n} characters of a page; `truncated` says there is more", src: ["app/src/ai/doc_tools.rs::WEB_TEXT_MAX"];
+    WEB_BYTES_MAX = "web_bytes_max", 8 * 1024 * 1024, Bytes, G, "a page or PDF is read in memory",
+        tools: ["read_web"], doc: "at most {n} bytes are downloaded", src: ["app/src/ai/doc_tools.rs::WEB_BYTES_MAX"];
     CARD_CHARS = "card_chars", 400, Chars, G, "an element card is a summary",
         tools: [], doc: "", src: ["app/src/ai/card.rs::CARD_MAX"];
     CARD_PART = "card_part", 80, Chars, G, "one card field is a summary",

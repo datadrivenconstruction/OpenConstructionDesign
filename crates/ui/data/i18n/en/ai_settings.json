@@ -22,5 +22,5 @@
  "ai.settings.standards": "Standards",
  "ai.settings.standards_hint": "For example Eurocode, DIN. The assistant takes them into account.",
  "ai.settings.web": "AI may access the internet",
- "ai.settings.web_hint": "Lets the assistant read web pages and PDFs by address to cite a source. Only the address is sent, no cookies. Until you answer, it asks."
+ "ai.settings.web_hint": "Lets the AI assistant read web pages and PDFs by address to cite a source. Only the address is sent, no cookies. Until you answer, it asks."
 }

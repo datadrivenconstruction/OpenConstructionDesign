@@ -40,5 +40,9 @@
  "api.cmd.attachments_read": "Read a page range, table rows or the picture of an attached file",
  "api.cmd.underlay_trace": "Draft walls traced from an attached drawing",
  "ai.tool.plan_from_image": "Reading a plan from a picture",
- "api.cmd.plan_from_image": "Draft walls, doors, windows and rooms read from an attached plan picture or PDF page"
+ "api.cmd.plan_from_image": "Draft walls, doors, windows and rooms read from an attached plan picture or PDF page",
+ "api.cmd.read_pdf": "Read the text of a PDF page by page, with page numbers",
+ "api.cmd.read_web": "Read a web page or PDF by address as text, when the person allowed internet access",
+ "ai.tool.read_pdf": "Reading a PDF",
+ "ai.tool.read_web": "Reading a web page"
 }

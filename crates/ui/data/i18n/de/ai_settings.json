@@ -9,5 +9,7 @@
  "ai.settings.unit_price": "pro 1 Mio. Tokens",
  "ai.settings.limits_hint": "0 bedeutet keine Grenze. Ein abgelehnter Wert lässt die vorherige Grenze bestehen.",
  "ai.settings.play_build": "Aufbau nach dem Anwenden abspielen",
- "ai.settings.play_build_hint": "Zeigt, wie die neuen Elemente aufgebaut werden, die Kamera folgt. Standardmäßig aus."
+ "ai.settings.play_build_hint": "Zeigt, wie die neuen Elemente aufgebaut werden, die Kamera folgt. Standardmäßig aus.",
+ "ai.settings.web": "KI darf auf das Internet zugreifen",
+ "ai.settings.web_hint": "Erlaubt dem Assistenten, Webseiten und PDFs per Adresse zu lesen, um eine Quelle zu nennen. Nur die Adresse wird gesendet, keine Cookies. Bis zu Ihrer Antwort fragt er nach."
 }

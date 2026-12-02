@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! `read_pdf` and `fetch_url`: the text of a PDF page by page, and of a web page, so a
+//! `read_pdf` and `read_web`: the text of a PDF page by page, and of a web page, so a
 //! value can be cited as url or file + page + quote. The web tool runs only when the
 //! person allowed it (`egress.web`); unanswered, it asks.
 
@@ -10,15 +10,15 @@ use ddc_ai::CallCx;
 use ddc_io::attach::{self, Extracted, Kind};
 use serde_json::{json, Value as J};
 
-pub const HANDLERS: [(&str, Handler); 2] = [("read_pdf", read_pdf), ("fetch_url", fetch_url)];
+pub const HANDLERS: [(&str, Handler); 2] = [("read_pdf", read_pdf), ("read_web", read_web)];
 
 /// Project policy: "1" the AI may read the internet, "0" never, unset asks.
 pub const WEB_KEY: &str = "egress.web";
 
 const PAGES_PER_CALL: usize = ddc_ai::limits::ATTACH_READ_PAGES.us();
 /// Characters of a web page text handed to the model; the rest is reported as cut.
-const WEB_TEXT_MAX: usize = 24_000;
-const WEB_BYTES_MAX: usize = 8 << 20;
+const WEB_TEXT_MAX: usize = ddc_ai::limits::WEB_TEXT_MAX.us();
+const WEB_BYTES_MAX: usize = ddc_ai::limits::WEB_BYTES_MAX.us();
 const WEB_SECS: u64 = 20;
 const WEB_HOPS: usize = 5;
 const NO_TEXT: &str = "(no text on this page: a scan or a drawing)";
@@ -117,7 +117,7 @@ fn pages_reply(max_chars: usize, source: &str, ex: &Extracted, range: &J) -> Res
     })
 }
 
-// ---- fetch_url -----------------------------------------------------------------------
+// ---- read_web -----------------------------------------------------------------------
 
 /// What the person's settings allow: `local_only` is the project's switch for keeping
 /// everything on the machine, `web` the answer to "AI may access the internet".
@@ -132,7 +132,7 @@ pub fn web_gate(local_only: bool, web: Option<&str>) -> Result<(), String> {
     }
 }
 
-fn fetch_url(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
+fn read_web(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
     let url = a["url"].as_str().ok_or("`url` is required")?;
     let local_only = super::ui::connect::policy_flag(&c.ed.model, "egress.local_only", false);
     web_gate(local_only, c.ed.model.ai_policy(WEB_KEY).ok().flatten().as_deref())?;
@@ -196,7 +196,7 @@ pub struct Fetched {
 
 #[cfg(target_arch = "wasm32")]
 pub fn fetch(_url: &str, _lim: &WebLimits) -> Result<Fetched, String> {
-    Err("fetch_url is not available in the browser build: a page cannot read other sites (CORS). Use the desktop editor, or attach the document".into())
+    Err("read_web is not available in the browser build: a page cannot read other sites (CORS). Use the desktop editor, or attach the document".into())
 }
 
 /// The target must be http(s) on a public host, at every redirect.
@@ -343,7 +343,7 @@ pub fn html_to_text(html: &str) -> (Option<String>, String) {
         let tag = lower[i + 1..i + gt].trim_start_matches('/');
         let name: String = tag.chars().take_while(|c| c.is_ascii_alphanumeric()).collect();
         i += gt + 1;
-        if matches!(name.as_str(), "script" | "style" | "noscript" | "svg" | "head" | "template") && !lower[..i].ends_with("/>") {
+        if matches!(name.as_str(), "script" | "style" | "title" | "noscript" | "svg" | "head" | "template") && !lower[..i].ends_with("/>") {
             let close = format!("</{name}");
             i = lower[i..].find(&close).map_or(html.len(), |e| i + e);
             i = html[i..].find('>').map_or(html.len(), |e| i + e + 1);
