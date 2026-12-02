@@ -132,6 +132,13 @@ impl MepProfile {
     pub fn claim(&self, key: &str) -> Option<&'static StdRule> {
         self.rule(key).filter(|r| r.verified && self.national)
     }
+    /// The fall a drain is laid with: `pct`, or the verified least one when that is steeper.
+    pub fn drain_fall(&self, kind: SystemKind, s: &RunSpec, pct: f64) -> f64 {
+        let least = self
+            .claim(DRAIN_SLOPE)
+            .filter(|_| kind == SystemKind::Sanitary);
+        least.and_then(|r| r.of_run(s)).map_or(pct, |m| pct.max(m))
+    }
     /// The insulation rule of a kind of system.
     pub fn insulation(&self, kind: SystemKind) -> Option<&'static StdRule> {
         match kind {
