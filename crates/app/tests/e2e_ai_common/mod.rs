@@ -78,6 +78,8 @@ pub fn live_hash(m: &Model) -> u64 {
 }
 
 pub fn start(ed: &mut Editor, c: SessionCfg) -> UiSession {
+    // these scenarios drive the generator tools, which the chat offers only when asked for
+    ddc_ai::toolset::set_generator_tools(true);
     let view = view_of(ed);
     let mut s = UiSession::start(ed, c, view).unwrap();
     assert!(s.wait_idle(ed, WAIT), "the session did not open");
@@ -105,20 +107,22 @@ pub fn plan_of(s: &UiSession) -> Arc<PlanView> {
 
 /// The results of every tool the model called, in order.
 pub fn tool_results(p: &ScriptedProvider) -> Vec<(String, bool)> {
-    let reqs = p.requests();
-    let Some(last) = reqs.last() else {
-        return vec![];
-    };
-    last.messages
-        .iter()
-        .flat_map(|m| m.parts.iter())
-        .filter_map(|x| match x {
-            Part::ToolResult {
-                content, is_error, ..
-            } => Some((content.clone(), *is_error)),
-            _ => None,
-        })
-        .collect()
+    // a long turn compacts its history, so the last request alone may miss early results
+    let mut seen = std::collections::HashSet::new();
+    let mut out = vec![];
+    for req in p.requests() {
+        for x in req.messages.iter().flat_map(|m| m.parts.iter()) {
+            if let Part::ToolResult {
+                id, content, is_error, ..
+            } = x
+            {
+                if seen.insert(id.clone()) {
+                    out.push((content.clone(), *is_error));
+                }
+            }
+        }
+    }
+    out
 }
 
 /// The core of every scenario: the preview is what Apply did, in one undo step, undone exactly.

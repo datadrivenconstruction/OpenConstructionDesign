@@ -99,3 +99,7 @@ impl PureRun {
 #[cfg(test)]
 #[path = "paged_checks_tests.rs"]
 mod paged_checks_tests;
+
+#[cfg(test)]
+#[path = "geo_receipt_tests.rs"]
+mod geo_receipt_tests;

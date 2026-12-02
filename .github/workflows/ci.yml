@@ -1,11 +1,12 @@
 name: ci
 on:
   # Pull requests and manual runs get the required gate: Windows only, no generator, no heavy or
-  # timing tests. The full suite (every test, Windows and Linux, macOS) runs at night; the
+  # timing tests. The full suite (every test, Windows and Linux, macOS) runs every 3 hours; the
   # generator and the heavy tests also report there without blocking anything. Pushes to main run
-  # the same gate. After a green nightly run on main a preview tag and release are made.
+  # the same gate. After a green scheduled run on main a preview tag and release are made, only
+  # inside the publish window (see tools/preview_tag.py).
   schedule:
-    - cron: '0 2 * * *'
+    - cron: '0 */3 * * *'
   push:
     branches: [main]
     paths-ignore: ['**.md', 'docs/**', 'site/**']

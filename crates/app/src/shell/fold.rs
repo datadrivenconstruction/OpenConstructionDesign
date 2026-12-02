@@ -410,7 +410,7 @@ impl EditorApp {
 
     /// Leaves the clean screen; true when it was on, so the caller shows what was asked for
     /// instead of toggling it off.
-    pub(super) fn wake(&mut self) -> bool {
+    pub(crate) fn wake(&mut self) -> bool {
         std::mem::take(&mut self.chrome.fold.clean)
     }
 

@@ -47,14 +47,87 @@ struct Sheet {
 }
 
 impl Sheet {
-    fn free(&self, b: Box4, placed: &[Box4]) -> bool {
+    /// Inside the drawing and clear of texts, marks and the tags placed before.
+    fn clear(&self, b: Box4, placed: &[Box4]) -> bool {
         let o = self.bound;
         let inside = b[0] >= o[0] && b[1] >= o[1] && b[2] <= o[2] && b[3] <= o[3];
         let g = grown(b, CLEAR);
-        inside
-            && !self.boxes.iter().any(|o| hits(g, *o))
-            && !placed.iter().any(|o| hits(g, *o))
-            && !self.lines.iter().any(|s| crosses(s, b))
+        inside && !self.boxes.iter().any(|o| hits(g, *o)) && !placed.iter().any(|o| hits(g, *o))
+    }
+
+    /// Clear, and off the dimension lines and the walls too.
+    fn free(&self, b: Box4, placed: &[Box4]) -> bool {
+        self.clear(b, placed) && !self.lines.iter().any(|s| crosses(s, b))
+    }
+}
+
+/// A tag looking for a place: its host on paper, the way it looks first (an opening's tag keeps
+/// the side its head was given), and whether it is a room's tag.
+struct Seek {
+    at: [f64; 2],
+    from: Option<f64>,
+    room: bool,
+    step: f64,
+}
+
+impl Seek {
+    /// The nearest place about the host that `ok` takes, on rings `fine` times closer; a room's
+    /// tag `inside` its room has no wall between the room point and its head.
+    fn nearest(
+        &self,
+        sh: &Sheet,
+        fine: usize,
+        inside: bool,
+        ok: impl Fn([f64; 2]) -> bool,
+    ) -> Option<[f64; 2]> {
+        let n = PER_RING * fine;
+        for r in 1..=RINGS * fine {
+            for j in 0..n {
+                let k = if self.from.is_some() {
+                    ((j + 1) / 2) as f64 * if j % 2 == 1 { 1.0 } else { -1.0 }
+                } else {
+                    j as f64
+                };
+                let a = self.from.unwrap_or(0.0) + std::f64::consts::TAU * k / n as f64;
+                let d = r as f64 * self.step / fine as f64;
+                let c = [self.at[0] + d * a.cos(), self.at[1] + d * a.sin()];
+                if ok(c) && !(inside && sh.walls.iter().any(|w| seg_cross(*w, (self.at, c)))) {
+                    return Some(c);
+                }
+            }
+        }
+        None
+    }
+
+    /// A place clear of everything; else one that only runs over lines, looked for closer; a
+    /// room too small for its tag sends it out with a leader. A tag that only runs over lines
+    /// where it is stays: a text on a text is what nobody can read.
+    fn place(
+        &self,
+        sh: &Sheet,
+        placed: &[Box4],
+        head: [f64; 2],
+        at_c: impl Fn([f64; 2]) -> Box4,
+    ) -> Option<[f64; 2]> {
+        let free = |c: [f64; 2]| sh.free(at_c(c), placed);
+        let clear = |c: [f64; 2]| sh.clear(at_c(c), placed);
+        if let Some(c) = self.nearest(sh, 1, self.room, free) {
+            return Some(c);
+        }
+        if clear(head) {
+            return None;
+        }
+        self.nearest(sh, 3, self.room, clear)
+            .or_else(|| {
+                self.room
+                    .then(|| self.nearest(sh, 1, false, free))
+                    .flatten()
+            })
+            .or_else(|| {
+                self.room
+                    .then(|| self.nearest(sh, 3, false, clear))
+                    .flatten()
+            })
     }
 }
 
@@ -145,13 +218,21 @@ pub(super) fn settle_tags(
     let sh = sheet_of(&dr.marks);
     let (sc, mc, s) = dr.transforms[0];
     let tf = |p: (f64, f64)| [sc[0] + (p.0 - mc[0]) / s, sc[1] + (p.1 - mc[1]) / s];
+    eprintln!("PROBE_S {title} scale{scale} sc{sc:?} mc{mc:?} s{s}");
+    for (v, m) in &dr.marks {
+        if let Mark::Text { pos, h, rot, s: t, layer } = m {
+            eprintln!("PROBE_ST {t:?} L{layer} vp{v:?} h{h:.2} r{rot:.0} p[{:.2},{:.2}]", pos[0], pos[1]);
+        }
+    }
     let th = weights(standard, scale)?.tag;
     let st = &data()["standards"][standard];
     let (unit, sep) = (area_unit(ctx), text(st, "decimal"));
     let mut placed: Vec<Box4> = vec![];
     let mut out = vec![];
     for t in tags {
-        let show = st["tag_finish_max_scale"].as_f64().is_some_and(|m| scale <= m);
+        let show = st["tag_finish_max_scale"]
+            .as_f64()
+            .is_some_and(|m| scale <= m);
         let lines = tag_lines(t, &unit, &sep, show);
         let (hw, hh) = tag_half(&lines, th);
         let wing = if t.cat == TagCat::Window {
@@ -161,45 +242,36 @@ pub(super) fn settle_tags(
         };
         let at_c = |c: [f64; 2]| [c[0] - hw - wing, c[1] - hh, c[0] + hw + wing, c[1] + hh];
         let (head, at) = (tf(t.head), tf(t.anchor));
+        eprintln!("PROBE_TAG {lines:?} {:?} head{head:?} at{at:?} free{}", t.cat, sh.free(at_c(head), &placed));
         if sh.free(at_c(head), &placed) {
             placed.push(at_c(head));
             continue;
         }
         let step = th * 1.2;
-        let mut best = None;
         // a door or window tag keeps the side its head was given (the outside of the wall):
         // the ring is walked from that direction outwards to both sides
         let hosted = matches!(t.cat, TagCat::Door | TagCat::Window);
-        let a0 = if hosted && (head[0] - at[0]).hypot(head[1] - at[1]) > 1e-9 {
-            (head[1] - at[1]).atan2(head[0] - at[0])
-        } else {
-            0.0
-        };
-        'rings: for r in 1..=RINGS {
-            for j in 0..PER_RING {
-                let k = if hosted { ((j + 1) / 2) as f64 * if j % 2 == 1 { 1.0 } else { -1.0 } } else { j as f64 };
-                let a = if hosted { a0 } else { 0.0 } + std::f64::consts::TAU * k / PER_RING as f64;
-                let c = [
-                    at[0] + r as f64 * step * a.cos(),
-                    at[1] + r as f64 * step * a.sin(),
-                ];
-                let b = at_c(c);
-                if !sh.free(b, &placed) {
-                    continue;
-                }
-                // a room's tag stays in its room: no wall between the room point and the head
-                if t.cat == TagCat::Room && sh.walls.iter().any(|w| seg_cross(*w, (at, c))) {
-                    continue;
-                }
-                best = Some(c);
-                break 'rings;
+        let away = (head[0] - at[0]).hypot(head[1] - at[1]) > 1e-9;
+        let from = hosted.then(|| {
+            if away {
+                (head[1] - at[1]).atan2(head[0] - at[0])
+            } else {
+                0.0
             }
-        }
+        });
+        let seek = Seek {
+            at,
+            from,
+            room: t.cat == TagCat::Room,
+            step,
+        };
+        let best = seek.place(&sh, &placed, head, at_c);
         let Some(c) = best else {
             placed.push(at_c(head));
             continue;
         };
         let b = at_c(c);
+        eprintln!("PROBE_MOVE {lines:?} to{c:?}");
         placed.push(b);
         let off = [(c[0] - at[0]) * s, (c[1] - at[1]) * s];
         let leader = !(at[0] >= b[0] && at[0] <= b[2] && at[1] >= b[1] && at[1] <= b[3]);
@@ -221,4 +293,53 @@ fn seg_cross(p: ([f64; 2], [f64; 2]), q: ([f64; 2], [f64; 2])) -> bool {
     let (d1, d2) = (o(q.0, q.1, p.0), o(q.0, q.1, p.1));
     let (d3, d4) = (o(p.0, p.1, q.0), o(p.0, p.1, q.1));
     d1 * d2 < 0.0 && d3 * d4 < 0.0
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A room 12 x 8 mm on paper with a dimension figure over its middle and dimension lines
+    /// that leave no place off every line inside it.
+    fn room() -> Sheet {
+        let walls = vec![
+            ([0.0, 0.0], [12.0, 0.0]),
+            ([12.0, 0.0], [12.0, 8.0]),
+            ([12.0, 8.0], [0.0, 8.0]),
+            ([0.0, 8.0], [0.0, 0.0]),
+        ];
+        let mut lines = walls.clone();
+        lines.extend((1..8).map(|y| ([0.0, f64::from(y)], [12.0, f64::from(y)])));
+        Sheet {
+            boxes: vec![[3.0, 3.0, 9.0, 5.0]],
+            lines,
+            walls,
+            bound: [-50.0, -50.0, 50.0, 50.0],
+        }
+    }
+
+    #[test]
+    fn a_tag_on_a_figure_moves_onto_a_line_and_a_room_too_small_sends_it_out() {
+        let sh = room();
+        let at = [6.0, 4.0];
+        let small = |c: [f64; 2]| [c[0] - 3.0, c[1] - 0.8, c[0] + 3.0, c[1] + 0.8];
+        let seek = Seek {
+            at,
+            from: None,
+            room: true,
+            step: 3.0,
+        };
+        let c = seek.place(&sh, &[], at, small).expect("a place");
+        assert!(sh.clear(small(c), &[]), "{c:?} is on the figure");
+        assert!(
+            c[0] > 0.0 && c[0] < 12.0 && c[1] > 0.0 && c[1] < 8.0,
+            "{c:?} left the room"
+        );
+        // a tag that only runs over lines stays where it is
+        assert_eq!(seek.place(&sh, &[], [6.0, 1.5], small), None);
+        // a tag wider than the room leaves it for a place off every text and line
+        let wide = |c: [f64; 2]| [c[0] - 8.0, c[1] - 3.0, c[0] + 8.0, c[1] + 3.0];
+        let c = seek.place(&sh, &[], at, wide).expect("a place");
+        assert!(sh.free(wide(c), &[]), "{c:?}");
+    }
 }
