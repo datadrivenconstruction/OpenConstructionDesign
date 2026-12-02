@@ -588,3 +588,29 @@ fn merge_keeps_locked_parameter_value() {
     assert_eq!(rep.locked, 1);
     assert!(mine.param_locked("wall", c.walls[0], "Fire").unwrap());
 }
+
+#[test]
+fn work_wanted_by_the_colleague_arrives_with_its_place_and_fact() {
+    use crate::scope::{FactSpec, IntentSpec, Subject};
+    let d = Dir::new();
+    let (mut mine, mut theirs, c) = start(&d);
+    let add = |m: &mut Model, text: &str, wall: i64| {
+        let on = vec![Subject::new("wall", wall)];
+        m.add_intent(&IntentSpec { text: text.into(), author: "Ann".into(), at: 1, on, ..Default::default() }).unwrap();
+    };
+    add(&mut mine, "keep", c.walls[0]);
+    add(&mut theirs, "repaint", c.walls[1]);
+    theirs.set_fact(&FactSpec::new(Subject::new("wall", c.walls[1]), "coats", "2", "")).unwrap();
+    drop(theirs);
+    let p = prepare(&mine, &d);
+    let plan = mine.merge_preview(&p).unwrap();
+    mine.merge_apply(&p, &plan, &[]).unwrap();
+    for (wall, text) in [(c.walls[0], "keep"), (c.walls[1], "repaint")] {
+        let e = mine.scope_effective(&Subject::new("wall", wall)).unwrap();
+        let got: Vec<&str> = e.intents.iter().map(|i| i.value.text.as_str()).collect();
+        assert_eq!(got, [text]);
+    }
+    let e = mine.scope_effective(&Subject::new("wall", c.walls[1])).unwrap();
+    assert_eq!(e.facts[0].value.spec.value, "2");
+    mine.assert_integrity();
+}
