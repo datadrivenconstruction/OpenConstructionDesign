@@ -9,7 +9,7 @@ use crate::ops::Inv;
 use crate::{Error, Model};
 
 /// (child table, column, parent table)
-const REFS: [(&str, &str, &str); 104] = [
+const REFS: [(&str, &str, &str); 105] = [
     ("wall", "level", "level"),
     ("curtain_wall", "level", "level"),
     ("curtain_panel", "cw", "curtain_wall"),
