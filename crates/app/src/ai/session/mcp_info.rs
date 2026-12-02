@@ -150,7 +150,7 @@ mod tests {
         let ed = crate::editor::Editor::new_in_memory().unwrap();
         let tmp = std::env::temp_dir().join(format!("ddc_ifc_version_{}.ifc", std::process::id()));
         for (asked, head) in [
-            (None, "'IFC4'"),
+            (None, "'IFC4X3"),
             (Some("IFC2X3"), "'IFC2X3'"),
             (Some("IFC4"), "'IFC4'"),
             (Some("IFC4X3"), "'IFC4X3"),

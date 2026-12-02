@@ -454,7 +454,24 @@ fn the_quick_generator_is_labelled_no_ai_and_drafts_without_a_connection() {
         let label = cat.t("ai_modes.build.quick");
         assert!(words.iter().all(|w| label.contains(w)), "{label}");
         let mut sh = tab_in(lang, AiMode::Build, State::Idle);
-        let p = sh.settle();
+        // the card is under the brief: the person scrolls the form to it
+        let mut p = sh.settle();
+        let title = cat.t("ai_modes.build.brief_title");
+        let at = p.spans.iter().find(|(t, _)| t.contains(&title)).expect("the brief card").1.center();
+        for _ in 0..20 {
+            if has_text(&p, &label) {
+                break;
+            }
+            sh.pass(vec![
+                egui::Event::PointerMoved(at),
+                egui::Event::MouseWheel {
+                    unit: egui::MouseWheelUnit::Point,
+                    delta: egui::vec2(0.0, -60.0),
+                    modifiers: egui::Modifiers::NONE,
+                },
+            ]);
+            p = sh.settle();
+        }
         assert!(has_text(&p, &label), "{lang:?}: the label is not on the tab");
         assert!(control(&p, &cat.t("ai_modes.build.quick_run")).is_some(), "{lang:?}: no button");
     }

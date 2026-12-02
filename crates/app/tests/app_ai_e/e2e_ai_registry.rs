@@ -117,8 +117,6 @@ const APPLY_ELSEWHERE: &[(&str, &str)] = &[
 /// Edit commands that do not write the model in an undo step: they save a card, an option copy
 /// or a requirement set the person confirms on its own.
 const NOT_AN_UNDO_STEP: &[&str] = &[
-    "generate_options",
-    "discard_option",
     "create_issue",
     "load_requirements",
 ];
