@@ -1068,6 +1068,22 @@ impl Model {
             }
             paths.push(clean(&pts));
         }
+        // a way round equipment and stairs comes before one through them
+        let ends: Vec<i64> = [&a, &b]
+            .iter()
+            .filter_map(|e| e.port.as_ref().map(|p| p.comp))
+            .collect();
+        let bodies = self.route_bodies()?;
+        let rad = spec.section.envelope().wh().0 / 2.0;
+        paths.sort_by_key(|p: &Vec<V3>| {
+            bodies
+                .iter()
+                .filter(|(c, o)| {
+                    c.is_none_or(|c| !ends.contains(&c))
+                        && p.windows(2).any(|w| o.hit(w[0], w[1], rad))
+                })
+                .count()
+        });
         // the leg that would lie along the target run goes last
         if let RouteEnd::Run { run, at } = &r.to {
             let along = read_run(&self.db, *run)?.pts();

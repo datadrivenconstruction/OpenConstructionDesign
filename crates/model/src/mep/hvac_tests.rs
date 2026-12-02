@@ -225,3 +225,43 @@ fn library_has_air_equipment_with_flows() {
     assert!((m.mep_port_flow(fcu, "Supply").unwrap() - 680.0).abs() < 1e-9);
     assert!((m.mep_port_flow(fcu, "Return").unwrap() - 680.0).abs() < 1e-9);
 }
+
+#[test]
+fn a_planned_duct_goes_round_equipment_in_its_way() {
+    let (mut m, l, ahu, d) = office();
+    let free = m.mep_plan_net(&req(l, ahu, &d)).unwrap();
+    assert!(free.metrics.failed.is_empty());
+    // a unit hung in the plenum on the longest level leg
+    let (a, b) = free
+        .build
+        .runs
+        .iter()
+        .flat_map(|(_, r)| r.pts().windows(2).map(|w| (w[0], w[1])).collect::<Vec<_>>())
+        .filter(|(a, b)| (a.z - b.z).abs() < 1e-6)
+        .max_by(|x, y| (x.1 - x.0).len().total_cmp(&(y.1 - y.0).len()))
+        .unwrap();
+    let mid = (a + b) * 0.5;
+    let mut place = CompSpec::at(l, 0, mid.x, mid.y);
+    place.at.2 = mid.z - 0.1;
+    m.mep_place(&DeviceSpec {
+        family: "Fan Coil Unit".into(),
+        ty: "FC-04".into(),
+        place,
+        system: None,
+        flow: None,
+    })
+    .unwrap();
+    let bodies = m.route_bodies().unwrap();
+    let last = &bodies[bodies.len() - 1].1;
+    assert!(last.hit(a, b, 0.05), "the unit stands in the way");
+    let round = m.mep_plan_net(&req(l, ahu, &d)).unwrap();
+    assert!(round.metrics.failed.is_empty(), "{:?}", round.metrics.failed);
+    let hits = round
+        .build
+        .runs
+        .iter()
+        .flat_map(|(_, r)| r.pts().windows(2).map(|w| last.hit(w[0], w[1], 0.05)).collect::<Vec<_>>())
+        .filter(|h| *h)
+        .count();
+    assert!(hits == 0 || round.metrics.clashes > 0, "a hit is never silent: {hits}");
+}
