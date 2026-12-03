@@ -82,7 +82,7 @@ fn own(f: &HvacField) -> Option<&HvacValue> {
 
 fn own_text(f: &HvacField, cx: &Cx) -> String {
     let u = hvac_units::of(f.field.unit, cx.units);
-    own(f).map_or_else(String::new, |v| u.num(v.value, cx.cat.lang))
+    own(f).map_or_else(String::new, |v| u.exact(v.value, &v.bound, cx.cat.lang))
 }
 
 pub fn window(app: &mut EditorApp, ctx: &egui::Context) {
@@ -282,15 +282,15 @@ fn typed(text: &str, f: &HvacField, unit: &HvacUnit, cx: &Cx) -> Result<Option<A
             "hvac_values.bad",
             &[
                 ("name", &cx.cat.t(&format!("hvac_values.f.{key}"))),
-                ("min", &unit.num(lo, cx.cat.lang)),
-                ("max", &unit.num(hi, cx.cat.lang)),
+                ("min", &unit.exact(lo, ">=", cx.cat.lang)),
+                ("max", &unit.exact(hi, "<=", cx.cat.lang)),
                 ("unit", &unit.name(cx.cat)),
             ],
         )
     };
     let v = field::parse_number(t, NumberFormat::for_lang(cx.cat.lang)).ok_or_else(range)?;
     let v = unit.stored(v);
-    // the shown limits are rounded, so a limit typed as shown is the limit
+    // a limit typed as shown is the limit
     let slack = 1e-6 * (hi - lo);
     if !v.is_finite() || v < lo - slack || v > hi + slack {
         return Err(range());
@@ -310,15 +310,24 @@ fn sign(v: &HvacValue) -> &'static str {
     }
 }
 
+/// The number and the upper end of a range. Without a sign, outdoor air is a least amount and any
+/// other range a band to stay in.
+fn numbers(v: &HvacValue, unit: &HvacUnit, cat: &Catalog) -> (String, Option<String>) {
+    let (lo, hi) = match (v.to, v.bound.as_str()) {
+        (_, "") if v.unit.starts_with("m3") => (">=", ">="),
+        (Some(_), "") => (">=", "<="),
+        (_, b) => (b, b),
+    };
+    let n = unit.exact(v.value, lo, cat.lang);
+    (n, v.to.map(|t| unit.exact(t, hi, cat.lang)))
+}
+
 fn value_text(v: &HvacValue, unit: &HvacUnit, cat: &Catalog) -> String {
-    let n = unit.num(v.value, cat.lang);
+    let (n, to) = numbers(v, unit, cat);
     let name = unit.name(cat);
     let sign = sign(v);
-    match v.to {
-        Some(t) => cat.tf(
-            "hvac_values.range",
-            &[("a", &n), ("b", &unit.num(t, cat.lang)), ("unit", &name)],
-        ),
+    match to {
+        Some(t) => cat.tf("hvac_values.range", &[("a", &n), ("b", &t), ("unit", &name)]),
         None => format!("{sign}{n}\u{a0}{name}"),
     }
 }
@@ -354,9 +363,9 @@ fn head_pieces(v: &HvacValue, unit: &HvacUnit, cat: &Catalog) -> Vec<String> {
             None => head,
         }];
     }
-    let n = unit.num(v.value, cat.lang);
-    let n = match v.to {
-        Some(t) => format!("{n}\u{2013}{}", unit.num(t, cat.lang)),
+    let (n, to) = numbers(v, unit, cat);
+    let n = match to {
+        Some(t) => format!("{n}\u{2013}{t}"),
         None => format!("{}{n}", sign(v)),
     };
     let name = unit.name(cat);

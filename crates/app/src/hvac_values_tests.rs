@@ -15,6 +15,10 @@ fn cx<'a>(cat: &'a Catalog, th: &'a Theme, units: Units) -> Cx<'a> {
     Cx { cat, th, units }
 }
 
+fn field_of(country: &str, key: &str) -> HvacField {
+    hvac::shipped(country, hvac::FIELDS.iter().find(|f| f.key == key).unwrap())
+}
+
 fn run(app: &mut EditorApp, act: Act) {
     match act {
         Act::Op(f) => app.ed.run_op(f).unwrap(),
@@ -246,4 +250,82 @@ fn drawing_the_window_changes_nothing() {
         let _ = ctx.run(egui::RawInput::default(), |c| window(&mut app, c));
     }
     assert!(app.hvac_values.open && app.ed.revision == rev);
+}
+
+#[test]
+fn a_legal_minimum_is_shown_as_the_law_has_it() {
+    let f = field_of("nl", "vent.per_person");
+    let head = |lang: Lang| -> Vec<String> {
+        let unit = hvac_units::of(f.field.unit, Units::Metric);
+        f.values.iter().map(|v| head_pieces(v, &unit, &Catalog::new(lang)).concat()).collect()
+    };
+    for (lang, want) in [
+        (Lang::En, ["23.4", "30.6", "14.4"]),
+        (Lang::De, ["23,4", "30,6", "14,4"]),
+        (Lang::Es, ["23,4", "30,6", "14,4"]),
+        (Lang::Ar, ["23.4", "30.6", "14.4"]),
+    ] {
+        let got = head(lang);
+        assert_eq!(got.len(), want.len(), "{lang:?}");
+        for (g, w) in got.iter().zip(want) {
+            assert!(g.starts_with(&format!("\u{2265}\u{a0}{w}")), "{lang:?} {g}");
+        }
+    }
+}
+
+#[test]
+fn a_whole_number_has_no_closing_zero_and_an_own_value_keeps_its_digits() {
+    let mut app = app();
+    let th = ddc_ui::theme::of(&ddc_ui::theme::headless_ctx());
+    for (v, en, de, ar) in [
+        (25.0, "25", "25", "25"),
+        (23.4, "23.4", "23,4", "23.4"),
+        (12.25, "12.25", "12,25", "12.25"),
+    ] {
+        let set = move |m: &mut Model| m.set_hvac_value("vent.per_person", Some(v)).map(|_| ());
+        app.ed.run_op(OpFn(Arc::new(set))).unwrap();
+        let f = app.ed.model.hvac_field("vent.per_person").unwrap();
+        for (lang, want) in [(Lang::En, en), (Lang::De, de), (Lang::Ar, ar)] {
+            let cat = Catalog::new(lang);
+            assert_eq!(own_text(&f, &cx(&cat, &th, Units::Metric)), want, "{lang:?}");
+        }
+        // what a calculation gets is the stored number
+        assert_eq!(app.ed.model.hvac_value("vent.per_person").unwrap().unwrap().value, v);
+    }
+    let unit = hvac_units::of("m3/h", Units::Metric);
+    let cz = field_of("cz", "vent.per_person");
+    let t = value_text(&cz.values[0], &unit, &Catalog::new(Lang::En));
+    assert_eq!(t, "25\u{a0}m³/h");
+}
+
+/// Metric: what is read is what is stored. Imperial: a limit never reads looser than it is.
+#[test]
+fn no_shipped_value_is_rounded_past_its_limit() {
+    let (mut exact, mut limits) = (0, 0);
+    for lang in [Lang::En, Lang::De, Lang::Es, Lang::Ar, Lang::Ja] {
+        let cat = Catalog::new(lang);
+        let read = |t: &str| field::parse_number(t, NumberFormat::for_lang(lang)).expect("a number");
+        for id in hvac::countries() {
+            for f in hvac::FIELDS.iter() {
+                for v in hvac::shipped(id, f).values {
+                    let (n, to) = numbers(&v, &hvac_units::of(f.unit, Units::Metric), &cat);
+                    assert!((read(&n) - v.value).abs() < 1e-6, "{id} {} {n}", f.key);
+                    if let (Some(a), Some(b)) = (&to, v.to) {
+                        assert!((read(a) - b).abs() < 1e-6, "{id} {} {a}", f.key);
+                    }
+                    exact += 1;
+                    let u = hvac_units::of(f.unit, Units::Imperial);
+                    let (shown, want) = (read(&numbers(&v, &u, &cat).0), u.shown(v.value));
+                    match v.bound.as_str() {
+                        "" if f.unit.starts_with("m3") => assert!(shown >= want - 1e-6, "{id} {shown}"),
+                        ">=" | ">" => assert!(shown >= want - 1e-6, "{id} {} {shown} {want}", f.key),
+                        "<=" | "<" => assert!(shown <= want + 1e-6, "{id} {} {shown} {want}", f.key),
+                        _ => continue,
+                    }
+                    limits += 1;
+                }
+            }
+        }
+    }
+    assert!(exact > 300 && limits > 50, "{exact} {limits}");
 }
