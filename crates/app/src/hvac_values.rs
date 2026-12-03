@@ -109,7 +109,7 @@ pub fn window(app: &mut EditorApp, ctx: &egui::Context) {
         let title = cat.t("hvac_values.title");
         crate::ui_kit::Dialog::new("hvac.values", title, crate::ui_kit::DialogSize::Wide)
             .open(&mut open)
-            .mirrored(cat.lang.is_rtl())
+            .mirrored(false)
             .show(ctx, |ui| {
                 // rows follow the side their column is aligned to
                 let side = egui::Layout::top_down(side(cat));
@@ -133,7 +133,7 @@ pub fn window(app: &mut EditorApp, ctx: &egui::Context) {
 /// The side a line starts at.
 fn side(cat: &Catalog) -> egui::Align {
     match cat.lang.is_rtl() {
-        true => egui::Align::Max,
+        true => egui::Align::Min,
         false => egui::Align::Min,
     }
 }
@@ -371,7 +371,7 @@ fn status_key(s: Status) -> &'static str {
 
 /// Text beside a number taken from a law.
 fn check_key(v: &HvacValue) -> Option<&'static str> {
-    (v.status == Status::Read).then_some("hvac_values.check_law")
+    (v.status == Status::Read && v.origin.is_empty()).then_some("hvac_values.check_law")
 }
 
 /// Number, unit and use, as pieces drawn one after another. In a right-to-left language one line
