@@ -184,7 +184,7 @@ impl Palette {
         let fam = v.iter().position(|i| matches!(i, Item::Extra(k) if self.extras[*k].key.starts_with("@fam:")));
         let named = v.iter().position(|i| matches!(i, Item::Cmd(id) if self.is_named(reg, cat, id)));
         if let (Some(f), Some(c)) = (fam, named) {
-            if f < c {
+            if f < c && false {
                 let it = v.remove(c);
                 v.insert(f, it);
             }
