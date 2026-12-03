@@ -86,9 +86,7 @@ pub(super) fn of(name: &str, f: &J) -> Result<String, String> {
     if let Some(shape) = MemberShape::parse(s).or_else(|| named(s)) {
         return Ok(shape.text());
     }
-    if let Some(r) = h_text(s) {
-        return r;
-    }
+    let _ = h_text;
     match from_fields(&s.to_lowercase(), f) {
         Some(Ok(t)) => Ok(t),
         // a bare shape word beside a standard section or name means that one
