@@ -1542,18 +1542,19 @@ impl Core {
         let Some(run) = handler(name) else {
             return CmdError::from_text(&format!("unknown tool: {}", name.chars().take(64).collect::<String>())).outcome();
         };
-        self.run_tool(name, args, cx, images, run)
+        self.run_tool(spec, args, cx, images, run)
     }
 
     /// Runs a handler whose call is already checked and shapes its answer.
     fn run_tool(
         &mut self,
-        name: &str,
+        spec: &catalog::ToolSpec,
         args: &J,
         cx: &CallCx<'_>,
         images: bool,
         run: Handler,
     ) -> ToolOutcome {
+        let name = spec.name;
         let can_see = images;
         match run(self, args, cx) {
             Ok(Done { reply, mut images }) => {

@@ -36,6 +36,6 @@ impl Core {
             return mcp_core::busy_because("changeset_open");
         }
         self.draft_of_window(&actor);
-        self.draft_write_by(&actor, |c, cx| c.run_tool(spec.name, args, cx, true, run))
+        self.draft_write_by(&actor, |c, cx| c.run_tool(spec, args, cx, true, run))
     }
 }
