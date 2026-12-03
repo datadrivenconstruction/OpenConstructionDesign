@@ -156,6 +156,7 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context) {
             panel::Act::Run(id) => {
                 app.run(&id);
             }
+            panel::Act::Open(url) => ctx.open_url(egui::OpenUrl::new_tab(url)),
         }
     }
 }

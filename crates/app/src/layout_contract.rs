@@ -3205,6 +3205,35 @@ fn help_window(lang: Lang, query: &str) {
     search_window(&format!("help {query:?} {lang:?}"), &p, lang);
 }
 
+/// The help window leads on to the guide, the questions and the bug form, and says when its
+/// topics are shown in English for want of a translation.
+#[test]
+fn help_leads_to_people_and_names_its_language() {
+    use crate::help::panel::{show, Panel, LINKS};
+    let support = include_str!("../../../SUPPORT.md");
+    for lang in [Lang::En, Lang::De, Lang::Es, Lang::Ja] {
+        let app = app_neutral(lang);
+        let c = &app.sh.cat;
+        let lib = ddc_ui::help::Library::builtin(lang);
+        let mut panel = Panel::default();
+        panel.open = true;
+        let mut acts = vec![];
+        let p = probe("help", |ctx| show(ctx, &mut panel, &lib, c, &app.sh.reg, &mut acts));
+        let tag = format!("help links {lang:?}");
+        for (key, url) in LINKS {
+            let t = c.t(key);
+            assert!(t != key, "{tag}: {key} has no text");
+            assert!(p.text.iter().any(|x| *x == t), "{tag}: no button {t:?}");
+            let page = url.split("/blob/main/").last().unwrap();
+            assert!(support.contains(page), "{tag}: {page} is not in SUPPORT.md");
+        }
+        // a wrapped line is one galley here: compare without the line breaks
+        let note = c.t("help_nav.help.english_only");
+        let shown = p.text.iter().any(|x| x.replace('\n', " ") == note);
+        assert_eq!(shown, !ddc_ui::help::has_help(lang), "{tag}: language note");
+    }
+}
+
 fn help_news(lang: Lang) {
     let app = app_neutral(lang);
     let (mut open, mut acts) = (true, vec![]);

@@ -14,6 +14,21 @@ use crate::ui_kit::KitScroll;
 /// Shortcut shown in the back button tooltip; the key itself is handled in `show`.
 const BACK_KEYS: &str = "Alt+Left";
 const SEARCH_ID: &str = "ddc.help.search";
+/// Places outside the program (the same as in SUPPORT.md): text key and address.
+pub(crate) const LINKS: [(&str, &str); 3] = [
+    (
+        "help_nav.help.guide",
+        "https://github.com/datadrivenconstruction/OpenConstructionDesign/blob/main/docs/USER_GUIDE.md",
+    ),
+    (
+        "help_nav.help.ask",
+        "https://github.com/datadrivenconstruction/OpenConstructionDesign/discussions",
+    ),
+    (
+        "help_nav.help.bug",
+        "https://github.com/datadrivenconstruction/OpenConstructionDesign/issues/new/choose",
+    ),
+];
 
 #[derive(Default)]
 pub struct Panel {
@@ -31,6 +46,8 @@ pub struct Panel {
 #[derive(Debug, PartialEq)]
 pub enum Act {
     Run(String),
+    /// Open a web page in the browser.
+    Open(&'static str),
 }
 
 impl Panel {
@@ -230,7 +247,22 @@ pub fn show(
                         acts.push(Act::Run(id.into()));
                     }
                 }
+                for (key, url) in LINKS {
+                    let parts = ChipParts {
+                        icon: "help".into(),
+                        label: cat.t(key),
+                        keys: String::new(),
+                        enabled: true,
+                        reason: String::new(),
+                    };
+                    if chip(ui, &th, &parts) {
+                        acts.push(Act::Open(url));
+                    }
+                }
             });
+            if !ddc_ui::help::has_help(cat.lang) {
+                ui.label(th.rich(Role::Caption, &cat.t("help_nav.help.english_only")));
+            }
             ui.separator();
             let h = ui.available_height();
             let list_w = layout::PROP_KEY_MAX + layout::PROP_KEY_MIN;

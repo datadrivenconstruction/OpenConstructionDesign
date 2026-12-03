@@ -1184,7 +1184,8 @@ impl Painter<'_> {
                     },
                     dot: None,
                     label: (n > 0).then(|| {
-                        self.text(ui, &n.to_string(), Role::Numeric, "text.primary")
+                        let s = format!("{} {n}", c.t("messages.title"));
+                        self.text(ui, &s, Role::Body, "text.primary")
                     }),
                     extra: None,
                     chevron: false,
