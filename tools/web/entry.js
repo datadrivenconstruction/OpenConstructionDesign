@@ -214,6 +214,7 @@ export async function mount(element, host) {
       if (st.gone) return;
       if (r.ok) {
         tell("");
+        ed.mark_saved?.();
         // the project may have been opened on a new revision meanwhile: its draft keeps its own id
         if (r.draft?.revision_id && st.draftId === id) st.draftId = r.draft.revision_id;
         // an edit while the save was out keeps it dirty and saves again

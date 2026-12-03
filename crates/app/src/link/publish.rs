@@ -273,7 +273,15 @@ pub fn package_draft(ed: &mut Editor, d: DraftArgs) -> Result<(Vec<u8>, Vec<Elem
         Some(r) => r,
         None => new_uuid().map_err(|e| PubError { kind: "internal", msg: e, details: None })?,
     };
-    let p = assemble(ed, &a, &mut steps, &mut notes, &mut |_| {}, None, &depth, None, brief, d.parent, &revision_id, &now_iso())?;
+    // minted keys are journal entries: left in, the person's next undo would take one of them
+    // instead of the edit. The key follows from the element's id, so the next draft mints the same.
+    let internal = |e: ddc_model::Error| PubError { kind: "internal", msg: e.to_string(), details: None };
+    let top = ed.model.op_top().map_err(internal)?;
+    let built = assemble(ed, &a, &mut steps, &mut notes, &mut |_| {}, None, &depth, None, brief, d.parent, &revision_id, &now_iso());
+    if ed.model.op_top().map_err(internal)? > top {
+        ed.model.rollback_to(top).map_err(internal)?;
+    }
+    let p = built?;
     package::verify_bytes(&p.zip).map_err(|e| PubError { kind: "internal", msg: format!("the package does not match its manifest: {e}"), details: None })?;
     Ok((p.zip, p.rows))
 }

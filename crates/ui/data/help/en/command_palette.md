@@ -6,8 +6,6 @@
 
 The `Ctrl+K` palette finds everything: commands, views, levels, elements, parameters and queries. It shows each command's ribbon path and key.
 
-**Not available yet:** repeat last command. Its ribbon button is inactive.
-
 ## steps
 1. Press `Ctrl+K` ([[cmd:app.palette]]) or click the search field in the top bar and start typing a name: any word is enough.
 2. Pick a result with the arrows, `Enter` runs it. The command runs with the current selection.

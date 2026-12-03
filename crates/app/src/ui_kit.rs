@@ -213,13 +213,15 @@ pub fn heading_keyed(ui: &mut egui::Ui, state_key: &str, text: &str, count: Opti
         Stroke::new(1.25, col),
     ));
     let mut job = egui::text::LayoutJob::default();
+    // joined letters must touch, so right-to-left text gets no extra spacing
+    let spacing = if ddc_ui::rtl::contains_rtl(text) { 0.0 } else { 0.4 };
     job.append(
-        &text.to_uppercase(),
+        &ddc_ui::rtl::display(&text.to_uppercase()),
         0.0,
         egui::TextFormat {
             font_id: f,
             color: col,
-            extra_letter_spacing: 0.4,
+            extra_letter_spacing: spacing,
             ..Default::default()
         },
     );
@@ -812,7 +814,7 @@ fn unit_cell(ui: &mut egui::Ui, unit: &str) {
         UNIT_W,
         egui::Layout::left_to_right(egui::Align::Center),
         |ui| {
-            ui.label(RichText::new(unit).color(c));
+            ui.label(RichText::new(ddc_ui::rtl::display(unit)).color(c));
         },
     );
 }
@@ -826,8 +828,9 @@ pub fn kv(ui: &mut egui::Ui, k: &str, v: impl Into<String>) {
     let font = egui::TextStyle::Body.resolve(ui.style());
     let col = ui.visuals().text_color();
     let max = VAL_W + GAP + UNIT_W + key_w(ui) * 0.5;
-    let mut job =
-        egui::text::LayoutJob::single_section(v.into(), egui::TextFormat::simple(font, col));
+    let v: String = v.into();
+    let shown = ddc_ui::rtl::display(&v).into_owned();
+    let mut job = egui::text::LayoutJob::single_section(shown, egui::TextFormat::simple(font, col));
     job.wrap = egui::text::TextWrapping::truncate_at_width(max);
     let g = ui.fonts(|f| f.layout_job(job));
     let right = r.right() + GAP + UNIT_W;

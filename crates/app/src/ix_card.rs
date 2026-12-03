@@ -24,9 +24,20 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context) {
     let labels: Vec<String> =
         offer.as_ref().map(|o| o.fixes.iter().map(|f| fix_label(f, &app.sh.cat)).collect()).unwrap_or_default();
     let mut chosen = None;
-    egui::Area::new(egui::Id::new("ix_hint_card"))
+    let id = egui::Id::new("ix_hint_card");
+    // in the corner of the view, above its bottom row and the recent commands
+    let canvas = app.chrome.tasks.canvas.filter(|r| r.is_positive()).unwrap_or(ctx.screen_rect());
+    let last = ctx.memory(|m| m.area_rect(id)).map_or(egui::vec2(ddc_ui::hint_card::MAX_W, 0.0), |r| r.size());
+    let at = canvas.left_bottom() + egui::vec2(crate::quick::hud::EDGE, -crate::quick::hud::EDGE);
+    let mut taken = crate::foot::rects(ctx);
+    taken.extend(app.sbar.recent.rect());
+    let want = egui::Rect::from_min_size(at - egui::vec2(0.0, last.y), last);
+    let bottom = crate::foot::bottom_for(want, &taken);
+    egui::Area::new(id)
         .order(egui::Order::Foreground)
-        .anchor(egui::Align2::LEFT_BOTTOM, egui::vec2(12.0, -40.0))
+        .pivot(egui::Align2::LEFT_BOTTOM)
+        .fixed_pos(egui::pos2(at.x, bottom))
+        .constrain_to(canvas)
         .interactable(offer.is_some())
         .show(ctx, |ui| {
             ui.vertical(|ui| {

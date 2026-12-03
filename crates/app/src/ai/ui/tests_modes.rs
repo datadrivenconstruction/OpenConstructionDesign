@@ -222,7 +222,8 @@ fn every_ai_tab_has_its_own_icon_from_the_set() {
         let p = sh.settle();
         let mut seen = vec![];
         for m in AiMode::ALL {
-            let name = cat.t(m.label_key());
+            // the tab is drawn joined, as a reader sees it
+            let name = ddc_ui::rtl::display_for(&cat.t(m.label_key()), lang.is_rtl()).into_owned();
             let r = p
                 .spans
                 .iter()

@@ -160,7 +160,7 @@ pub struct Big {
     runs: Slots,
     cslots: Slots,
     aslots: ArchSlots,
-    /// Panel and message language (set by the shell; None means Russian).
+    /// Panel and message language (set by the shell; None follows the interface).
     pub lang: Option<Lang>,
     plan: Mutex<Option<((u64, usize), Arc<crate::spatial::Plan2>)>>,
     /// How many times the plan index was rebuilt.
@@ -217,7 +217,7 @@ impl Big {
     }
 
     fn lang(&self) -> Lang {
-        self.lang.unwrap_or(Lang::Ru)
+        self.lang.unwrap_or_else(crate::ui_lang)
     }
 
     /// Pick scene elements (`scene` scenes); None means the number is not from here.

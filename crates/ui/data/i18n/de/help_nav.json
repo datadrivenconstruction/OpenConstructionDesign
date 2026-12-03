@@ -1,5 +1,9 @@
 {
  "help_nav.help.back_tip": "Zurück",
  "help_nav.help.unknown_cmd": "Dieser Befehl ist in dieser Version nicht verfügbar",
- "help_nav.help.search_label": "Hilfethemen durchsuchen"
+ "help_nav.help.search_label": "Hilfethemen durchsuchen",
+ "help_nav.help.guide": "Benutzerhandbuch",
+ "help_nav.help.ask": "Frage stellen",
+ "help_nav.help.bug": "Problem melden",
+ "help_nav.help.english_only": "Die Hilfethemen sind auf Englisch; sie sind noch nicht übersetzt."
 }

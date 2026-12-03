@@ -1,6 +1,6 @@
 {
  "cmd.file.save_ifc": "コピーを IFC として保存",
- "cmd.file.save_ifc_as": "コピーを IFC として保存…",
+ "cmd.file.save_ifc_as": "IFC のコピーを別の場所に保存…",
  "save.job.save": "IFC に保存中",
  "save.stage.snapshot": "スナップショットを作成中",
  "save.stage.write": "ファイルを書き込み中",

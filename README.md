@@ -49,21 +49,21 @@
 <p align="center">
   <a href="https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/latest"><picture>
       <source media="(prefers-color-scheme: dark)" srcset="docs/images/download-windows-dark.webp">
-      <img src="docs/images/download-windows-light.webp" alt="Download for Windows (zip, 62 MB)" width="300"></picture></a>
+      <img src="docs/images/download-windows-light.webp" alt="Download for Windows (zip)" width="300"></picture></a>
   <a href="https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/latest"><picture>
       <source media="(prefers-color-scheme: dark)" srcset="docs/images/download-linux-dark.webp">
-      <img src="docs/images/download-linux-light.webp" alt="Download for Linux (tar.gz, 71 MB)" width="300"></picture></a>
+      <img src="docs/images/download-linux-light.webp" alt="Download for Linux (tar.gz)" width="300"></picture></a>
 </p>
 
 <p align="center">
-  <b>v1.6.1</b> · Windows 10/11 x64 · Linux x64 · macOS (beta) · 8 GB RAM · works offline · no account
+  <b>v1.6.2</b> · Windows 10/11 x64 · Linux x64 · macOS (beta) · 8 GB RAM · works offline · no account
 </p>
 
 | Platform | Get it | Notes |
 |---|---|---|
 | **Windows 10/11 x64** | [**Download the zip**](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/latest) | Full editor. Unzip and run `ddc-app.exe`. |
 | **Browser** | [**Open the online demo**](https://openconstructiondesign.com/demo/) | Full editor in a browser tab with sample projects, nothing to install. Register with your email, then the editor opens right away. |
-| **Linux x64** | [**Download the tar.gz**](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/latest) (71 MB) | Editor `ddc-app` and `ddc` CLI. Ubuntu 22.04+, Debian 12+ (glibc 2.35), X11 or Wayland. |
+| **Linux x64** | [**Download the tar.gz**](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/latest) (`…-linux-x64.tar.gz`) | Editor `ddc-app` and `ddc` CLI. Ubuntu 22.04+, Debian 12+ (glibc 2.35), X11 or Wayland. |
 | **macOS, Apple silicon (beta)** | [**Download the tar.gz**](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/latest) (`…-macos-arm64-beta`) | Editor `ddc-app` and `ddc` CLI. Built by CI, not tested on a Mac, not signed. If macOS blocks it, run `xattr -dr com.apple.quarantine <folder>`. |
 | **macOS, Intel (beta)** | [**Download the tar.gz**](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/latest) (`…-macos-x64-beta`) | Same as above. |
 
@@ -90,13 +90,13 @@ or run a local model on your own computer. The model and its full change history
 file on your machine, and IFC goes in and out.
 
 > [!NOTE]
-> The latest release is **v1.6.1**. The project file format, the APIs and the interface
+> The latest release is **v1.6.2**. The project file format, the APIs and the interface
 > can still change between releases. Keep the original of every model you open and keep an IFC
 > export for long-term storage. See [Current limits](#current-limits).
 
 ## Install in 60 seconds
 
-1. **Download** [the Windows zip (`…-windows-x64.zip`)](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/latest) (62 MB).
+1. **Download** [the Windows zip (`…-windows-x64.zip`)](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/latest).
 2. **Unzip anywhere and run `ddc-app.exe`.** Nothing is installed in the system and no account is
    needed. The build is not code-signed yet, so Windows SmartScreen may warn once: choose
    **More info → Run anyway**, and check the SHA-256 on the release page if you want to be sure.

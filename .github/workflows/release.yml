@@ -35,12 +35,10 @@ jobs:
           TAG: ${{ inputs.tag || github.ref_name }}
         run: |
           pre=""
-          notes="Release $TAG."
           case "$TAG" in
-            *-*) pre="--prerelease"
-                 notes="Test build $TAG for trying the editor. Not every automated test passes yet; please report problems you find." ;;
+            *-*) pre="--prerelease" ;;
           esac
-          printf '%s\n\nDownloads: Windows (zip) and Linux (tar.gz) builds of the editor (ddc-app) and the command line tool (ddc).\n\nmacOS build is beta: built by CI, not tested on a Mac. The macos-beta archives (arm64 for Apple silicon, x64 for Intel) are not signed; if macOS blocks them, run: xattr -dr com.apple.quarantine <folder>\n' "$notes" > notes.md
+          python3 tools/release_notes.py "$TAG" > notes.md
           gh release create "$TAG" $pre --title "OpenConstructionDesign $TAG" --notes-file notes.md --generate-notes
 
   build:

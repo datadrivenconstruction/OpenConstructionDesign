@@ -1,6 +1,6 @@
 {
  "welcome.lead": "Ein Modell erstellen, ein Projekt öffnen oder eine Datei importieren.",
- "welcome.new_sub": "Einheiten und Vorlage",
+ "welcome.new_sub": "Leeres Modell, metrisch oder imperial",
  "welcome.open_sub": "Projektdatei",
  "welcome.import": "Importieren",
  "welcome.tutorial": "Erste Schritte: eine kurze Anleitung",
@@ -16,7 +16,7 @@
  "plan.hint.click": "Klicken Sie auf den ersten Punkt, dann auf die nächsten",
  "plan.hint.typed": "Länge eingeben und Enter drücken; für eine Richtung <Winkel anfügen (6000 <0)",
  "plan.hint.keys": "Tab: nächster Fang · C: Umriss schließen · Esc: beenden",
- "plan.hint.room": "Oder beschreiben Sie das Projekt im Tab „Erzeugen“ oder „Chat“, und die KI baut das Modell",
+ "plan.hint.room": "Neu hier? Hilfe, Erste Schritte führt von der ersten Wand bis zum Dach",
  "plan.hint.nav": "Rad: zoomen · Mitteltaste: verschieben · Strg+K: alle Befehle",
  "start.tutorial": "Erste Schritte",
  "start.tutorial_sub": "Eine kurze Anleitung: Ihre ersten Wände",

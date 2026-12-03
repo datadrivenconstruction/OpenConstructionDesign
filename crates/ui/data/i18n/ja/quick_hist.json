@@ -12,7 +12,7 @@
  "cmd.app.hud": "カーソル位置のプロパティ",
  "cmd.app.recent_bar": "最近使ったコマンドのバー",
  "cmd.set.theme": "テーマを切り替え (ライト / ダーク)",
- "cmd.set.lang": "言語を切り替え (RU / EN)",
+ "cmd.set.lang": "言語を切り替え",
  "tip.palette.title": "コマンドパレット",
  "tip.palette.text": "Space または Ctrl+K で、数文字入力するだけでどのコマンドも見つかります。よく使うコマンドは上位に表示されます。",
  "tip.args.title": "値を指定するコマンド",

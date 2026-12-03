@@ -1614,4 +1614,28 @@ mod tests {
             assert!(t.contains("\"start.tpl.metric\"") && t.contains("\"start.tpl.imperial\""));
         }
     }
+
+    /// What an empty project shows promises only what it has: one level, files instead of a
+    /// printer, and a guide that works without an AI model.
+    #[test]
+    fn start_texts_promise_only_what_is_there() {
+        use ddc_ui::{Catalog, Lang};
+        let mut m = ddc_model::Model::open(":memory:").unwrap();
+        crate::editor::Editor::seed_model_lang(&mut m, Lang::En).unwrap();
+        assert_eq!(m.level_list().unwrap().len(), 1, "a new project has one level");
+        let en = Catalog::new(Lang::En);
+        assert!(en.t("start.new_sub").contains("one level"));
+        assert!(!en.t("welcome.new_sub").to_lowercase().contains("template"));
+        let print = en.t("cmd.view.print_sheets.desc");
+        assert!(print.contains("PDF") && !print.to_lowercase().contains("printer"), "{print}");
+        for lang in [Lang::En, Lang::De, Lang::Es, Lang::Ar, Lang::Ja, Lang::Ru] {
+            let c = Catalog::new(lang);
+            let (tab, guide) = (c.t("ai_modes.tab.build"), c.t("cmd.help.tutorial"));
+            for k in ["empty.totals.hint", "plan.hint.room"] {
+                let s = c.t(k);
+                assert!(!s.contains(&tab), "{lang:?} {k} sends to the AI tab: {s}");
+                assert!(s.contains(&guide), "{lang:?} {k} does not name the guide: {s}");
+            }
+        }
+    }
 }

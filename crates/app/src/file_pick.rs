@@ -92,6 +92,23 @@ thread_local! {
     static FAKE_HERE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
+thread_local! {
+    /// The browser was asked for a system dialog since the last frame.
+    static REFUSED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// No system dialog in a page: remembered so the next frame says so.
+fn refuse_in_browser() {
+    if crate::web_files::in_browser() {
+        REFUSED.with(|r| r.set(true));
+        if let Ok(w) = WAKE.lock() {
+            if let Some(c) = w.as_ref() {
+                c.request_repaint();
+            }
+        }
+    }
+}
+
 /// The screenshot gate for a new dialog (`shot_press::native_blocked`, with the test seam).
 pub fn native_blocked() -> bool {
     #[cfg(test)]
@@ -114,7 +131,7 @@ impl Dlg {
 
     /// Explicit gate, for tests that must not flip the global screenshot flag.
     pub fn with_blocked(blocked: bool) -> Self {
-        Self { inner: FileDialog::new(), blocked: blocked || cfg!(not(feature = "desktop")) }
+        Self { inner: FileDialog::new(), blocked: blocked || cfg!(not(feature = "desktop")) || crate::web_files::in_browser() }
     }
 
     pub fn add_filter(mut self, name: impl Into<String>, exts: &[impl ToString]) -> Self {
@@ -141,6 +158,7 @@ impl Dlg {
         if let Some(p) = scripted() {
             return p;
         }
+        refuse_in_browser();
         let Self { inner, blocked } = self;
         crate::shot_press::guarded(blocked, || match fake_os() {
             Some(r) => r.and_then(|v| v.into_iter().next()),
@@ -152,6 +170,7 @@ impl Dlg {
         if scripted().is_some() {
             return None;
         }
+        refuse_in_browser();
         let Self { inner, blocked } = self;
         crate::shot_press::guarded(blocked, || match fake_os() {
             Some(r) => r,
@@ -163,6 +182,7 @@ impl Dlg {
         if scripted().is_some() {
             return None;
         }
+        refuse_in_browser();
         let Self { inner, blocked } = self;
         crate::shot_press::guarded(blocked, || match fake_os() {
             Some(r) => r.and_then(|v| v.into_iter().next()),
@@ -174,6 +194,7 @@ impl Dlg {
         if scripted().is_some() {
             return None;
         }
+        refuse_in_browser();
         let Self { inner, blocked } = self;
         crate::shot_press::guarded(blocked, || inner.pick_folder())
     }
@@ -200,6 +221,9 @@ pub fn frame(app: &mut crate::shell::EditorApp, ctx: &egui::Context) {
             *w = Some(ctx.clone());
         }
     }
+    if REFUSED.with(|r| r.take()) {
+        app.ed.status = Some(app.sh.cat.t(crate::web_files::DESKTOP));
+    }
     let done = INBOX.lock().map(|mut q| std::mem::take(&mut *q)).unwrap_or_default();
     for f in done {
         f(app);
@@ -220,6 +244,7 @@ fn later<T: Send + 'static>(
     if let Some(r) = scripted {
         return then(app, r);
     }
+    refuse_in_browser();
     if blocked {
         return then(app, None);
     }

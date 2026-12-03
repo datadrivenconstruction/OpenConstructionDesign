@@ -38,6 +38,8 @@
  "mep.err.wrong_system": "Denne tilkoblingen passer ikke til systemet.",
  "mep.err.two_systems": "Traséendene tilhører forskjellige systemer.",
  "mep.err.repair": "Kan ikke rettes trygt: en skjøt ville løsne eller løpet ville treffe noe. Flytt det for hånd.",
+ "mep.err.repair_height": "Det er ingen høyde igjen til fallet: begge endene av røret ligger fast. Hev apparatet eller senk avløpet.",
+ "mep.err.repair_climb": "Røret stiger mot strømmen, så vannet ville bli stående. Legg det på nytt for hånd.",
  "mep.err.bad_route": "Ugyldig traséhøyde eller fall.",
  "mep.err.not_connected": "Denne tilkoblingen er ikke tilkoblet.",
  "mep.err.already_connected": "Denne tilkoblingen er allerede tilkoblet. Koble den fra først.",

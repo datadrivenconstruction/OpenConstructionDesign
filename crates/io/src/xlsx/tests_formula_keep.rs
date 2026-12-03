@@ -355,3 +355,90 @@ fn formula_texts_have_en_and_ru() {
     // never read as the user-cell item of a column
     assert!(match_template("{} cells of column '{}' on sheet '{}'", &item).is_none());
 }
+
+/// One array formula over column `c` of the three wall rows; `res` are its stored results.
+fn array_over_walls(g: &Grid, walls: [i64; 3], ws: &mut Worksheet, c: u16, f: &str, res: [f64; 3]) {
+    let mut rows = walls.map(|w| row_of(g, w));
+    rows.sort_unstable();
+    assert_eq!(rows[2] - rows[0], 2, "the rows stand together");
+    let f = Formula::new(f).set_result(res[0].to_string());
+    ws.write_array_formula(rows[0], c, rows[2], c, f).unwrap();
+    for (r, x) in rows.into_iter().zip(res).skip(1) {
+        ws.write_number(r, c, x).unwrap();
+    }
+}
+
+#[test]
+fn array_formula_over_several_heights_is_left_alone_in_every_cell() {
+    let mut fx = fixture();
+    let walls = fx.walls;
+    let p0 = first(&fx.m, "xs19_arr0");
+    let p1 = edited(&p0, "xs19_arr1", false, move |n, g, ws| {
+        if n == WALLS {
+            array_over_walls(g, walls, ws, col_of(g, "height"), "{=TRANSPOSE({4,5,6})}", [4.0, 5.0, 6.0]);
+        }
+    });
+    let rep = import_xlsx(&mut fx.m, &p1).unwrap();
+    let left = rep.ignored.iter().filter(|i| i.reason == msg::FORMULA_LEFT.1).count();
+    assert_eq!(left, 3, "{:?}", rep.ignored);
+    for id in walls {
+        assert_eq!(height(&fx.m, id), 3.0, "wall {id}: a formula result is no edit");
+    }
+}
+
+#[test]
+fn reexport_never_repeats_an_array_formula_in_its_other_cells() {
+    let fx = fixture();
+    let walls = fx.walls;
+    let p0 = first(&fx.m, "xs19_arrk0");
+    let p1 = edited(&p0, "xs19_arrk1", false, move |n, g, ws| {
+        if n == WALLS {
+            let uc = g[0].len() as u16;
+            ws.write_string(0, uc, "split").unwrap();
+            array_over_walls(g, walls, ws, uc, "{=TRANSPOSE({7,8,9})}", [7.0, 8.0, 9.0]);
+            array_over_walls(g, walls, ws, col_of(g, "height"), "{=TRANSPOSE({3,3,3})}", [3.0; 3]);
+        }
+    });
+    let (p2, _) = reexport(&fx.m, &p1, "xs19_arrk2");
+    let g = grid(&p2, WALLS);
+    let mut rows = walls.map(|w| row_of(&g, w));
+    rows.sort_unstable();
+    let mut bad = vec![];
+    for (head, want) in [("split", [7.0, 8.0, 9.0]), ("height", [3.0; 3])] {
+        let c = col_of(&g, head);
+        for (r, x) in rows.into_iter().zip(want).skip(1) {
+            // alone in a cell the formula gives its first result after a recalculation
+            if let Some(f) = formula_at(&p2, WALLS, r, c) {
+                bad.push(format!("{head} row {}: formula {f}", r + 1));
+            }
+            let v = g[r as usize][c as usize].as_f64();
+            if v != Some(x) {
+                bad.push(format!("{head} row {}: value {v:?}, want {x}", r + 1));
+            }
+        }
+    }
+    assert!(bad.is_empty(), "{bad:#?}");
+}
+
+#[test]
+fn empty_cell_of_an_array_formula_is_refused_by_name() {
+    let mut fx = fixture();
+    let walls = fx.walls;
+    let p0 = first(&fx.m, "xs19_arre0");
+    let p1 = edited(&p0, "xs19_arre1", false, move |n, g, ws| {
+        if n == WALLS {
+            let c = col_of(g, "height");
+            array_over_walls(g, walls, ws, c, "{=TRANSPOSE({4,5,6})}", [4.0, 5.0, 6.0]);
+            let r = walls.map(|w| row_of(g, w)).into_iter().max().unwrap();
+            ws.write_blank(r, c, &rust_xlsxwriter::Format::new().set_bold()).unwrap();
+        }
+    });
+    let g = grid(&p0, WALLS);
+    let row = walls.map(|w| row_of(&g, w)).into_iter().max().unwrap() + 1;
+    let rep = import_xlsx(&mut fx.m, &p1).unwrap();
+    let bad: Vec<_> = rep.rejected.iter().filter(|r| match_template(msg::NO_CALC.1, &r.reason).is_some()).collect();
+    assert_eq!(bad.len(), 1, "{:?}", rep.rejected);
+    assert_eq!((bad[0].sheet.as_str(), bad[0].row), (WALLS, row));
+    assert!(bad[0].reason.contains("=TRANSPOSE({4,5,6})"), "{}", bad[0].reason);
+    assert_eq!(height(&fx.m, walls[2]), 3.0);
+}

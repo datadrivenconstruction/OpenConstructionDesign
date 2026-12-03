@@ -1683,6 +1683,7 @@ pub use manual::{
 
 mod autoroute;
 mod std_check;
+mod std_fall;
 mod std_repair;
 pub use std_repair::MepRepair;
 mod std_rules;

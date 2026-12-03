@@ -421,6 +421,7 @@ impl PlanView {
                 bar_label_w: plan_hud::text_w(&hud_p, &bar_text, t.text),
             },
         );
+        crate::foot::note(ui.ctx(), &hud);
         if plan_hud::shown(hud.scale) {
             let r = ui.interact(hud.scale, resp.id.with("hud.scale"), Sense::hover());
             r.on_hover_text(crate::tr(

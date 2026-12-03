@@ -410,7 +410,7 @@ fn mark_of(ed: &Editor, id: i64) -> String {
 }
 
 pub fn build(ed: &Editor, cat: Cat) -> Table {
-    build_in(ed, cat, true)
+    build_in(ed, cat, crate::start_lang())
 }
 
 /// Same, with shared columns (phases, parameters) in the UI language (`ru`).

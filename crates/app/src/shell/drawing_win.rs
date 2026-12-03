@@ -778,11 +778,7 @@ impl EditorApp {
             }
             if let Some(rc) = &mut ds.recog {
                 ui.separator();
-                let nf = NumberFormat::for_lang(if crate::ui_is_ru() {
-                    ddc_ui::i18n::Lang::Ru
-                } else {
-                    ddc_ui::i18n::Lang::En
-                });
+                let nf = NumberFormat::for_lang(crate::ui_lang());
                 let mut shown = 0;
                 for c in Class::ALL {
                     let (on, all) = rc.count_on(c);
@@ -1084,10 +1080,15 @@ pub(crate) fn add_level_above(ed: &mut crate::editor::Editor) -> Option<i64> {
 }
 
 fn unique_level_name<'a>(names: impl Iterator<Item = &'a str> + Clone, start: usize) -> String {
+    let text = crate::tr_lang(crate::ui_lang_now(), "level.auto_name", &[]);
+    let name = |n: usize| match text.contains("{n}") {
+        true => text.replace("{n}", &n.to_string()),
+        false => format!("{text} {n}"),
+    };
     (start..)
-        .map(|n| format!("\u{42d}\u{442}\u{430}\u{436} {n}"))
+        .map(name)
         .find(|c| !names.clone().any(|n| n == c))
-        .unwrap_or_else(|| "\u{42d}\u{442}\u{430}\u{436}".into())
+        .unwrap_or_else(|| name(start))
 }
 
 /// Drawing extensions this build can read: .dwg only when the `io::dwg` module is present.
@@ -1271,6 +1272,23 @@ mod tests {
             unique_level_name(other.iter().map(|s| s.as_str()), 2),
             fx("level_floor2")
         );
+    }
+
+    #[test]
+    fn a_new_level_is_named_in_the_interface_language() {
+        use ddc_ui::i18n::Lang;
+        for (l, second, third) in [(Lang::En, "Level 2", "Level 3"), (Lang::De, "Geschoss 2", "Geschoss 3")] {
+            let mut ed = Editor::new_in_memory_in(l).unwrap();
+            for want in [second, third] {
+                let id = crate::with_test_locale(l, || add_level_above(&mut ed)).expect("level");
+                assert_eq!(ed.levels().iter().find(|x| x.0 == id).expect("new level").1, want);
+            }
+        }
+        // only the exact text counts as taken
+        let taken = ["Geschoss 2", "Level 3"];
+        let next = || unique_level_name(taken.iter().copied(), 2);
+        assert_eq!(crate::with_test_locale(Lang::De, next), "Geschoss 3");
+        assert_eq!(crate::with_test_locale(Lang::En, next), "Level 2");
     }
 
     #[test]

@@ -37,7 +37,8 @@ impl std::fmt::Display for PlanError {
 
 impl From<ddc_model::Error> for PlanError {
     fn from(e: ddc_model::Error) -> Self {
-        PlanError(e.to_string())
+        // `mep.err.*` keys become sentences
+        PlanError(crate::elem::mep::explain(&e))
     }
 }
 

@@ -38,6 +38,8 @@
  "mep.err.wrong_system": "Questo connettore non è compatibile con il sistema.",
  "mep.err.two_systems": "Le estremità del percorso appartengono a sistemi diversi.",
  "mep.err.repair": "Correzione sicura impossibile: un giunto si staccherebbe o la tratta urterebbe qualcosa. Spostarla a mano.",
+ "mep.err.repair_height": "Manca altezza per la pendenza: entrambe le estremità sono fisse. Alzare l'apparecchio o abbassare lo scarico.",
+ "mep.err.repair_climb": "Il tubo sale contro il flusso e l'acqua ristagnerebbe. Posarlo di nuovo a mano.",
  "mep.err.bad_route": "Altezza o pendenza del percorso non valide.",
  "mep.err.not_connected": "Questo connettore non è collegato.",
  "mep.err.already_connected": "Questo connettore è già collegato. Scollegalo prima.",

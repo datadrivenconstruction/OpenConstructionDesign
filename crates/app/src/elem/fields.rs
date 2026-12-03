@@ -8,8 +8,9 @@
 use crate::edit3d::grips::{ceiling_spec, opening_row, wall_spec};
 use crate::geom_props::{ceiling_edit, curtain_edit, room_spec, wall_edit};
 use ddc_model::{
-    AnnoShape, BeamJoin, BeamLayout, CompHost, Error, FootingStep, Just, MepShape, Model, RailingHost, RoofKind,
-    SlabSlope, SolidIfc, StairShape, Swing, TrussChord, TrussWeb, WallSpec,
+    AnnoShape, BeamJoin, BeamLayout, CompHost, Error, FootingStep, Just, MepShape, Model, RailingHost, RebarFaces,
+    RebarHook, RebarLayout, RebarPath, RebarPos, RebarShape, RoofKind, SlabSlope, SolidIfc, StairShape, Swing,
+    TrussChord, TrussWeb, WallSpec,
 };
 use serde_json::{json, Value as J};
 
@@ -353,6 +354,115 @@ fn rebar_r(m: &Model, id: i64) -> Result<ddc_model::RebarSetSpec, Error> {
     m.rebar_set(id)?.ok_or_else(|| Error::Invalid(format!("no such rebar set {id}")))
 }
 
+fn rebar_get(m: &Model, id: i64, f: impl Fn(&RebarLayout) -> Option<String>) -> Result<String, Error> {
+    f(&rebar_r(m, id)?.layout).map_or_else(|| none("this kind of set has no such value"), Ok)
+}
+
+/// `f` is false when this kind of set has no such value.
+fn rebar_set(m: &mut Model, id: i64, f: impl FnOnce(&mut RebarLayout) -> Result<bool, Error>) -> Result<(), Error> {
+    let mut s = rebar_r(m, id)?;
+    if !f(&mut s.layout)? {
+        return none("this kind of set has no such value");
+    }
+    m.update_rebar_set(id, &s)
+}
+
+const BAR_SHAPES: &[RebarShape] = &[RebarShape::Straight, RebarShape::L, RebarShape::U];
+
+fn hook_get(m: &Model, id: i64, end: bool) -> Result<String, Error> {
+    rebar_get(m, id, |l| match l {
+        RebarLayout::Long { hooks, .. } | RebarLayout::Free { hooks, .. } => {
+            Some(if end { hooks.1 } else { hooks.0 }.deg().text())
+        }
+        RebarLayout::Stirrup { hook, .. } => Some(hook.deg().text()),
+        RebarLayout::Area { .. } => None,
+    })
+}
+
+fn hook_set(m: &mut Model, id: i64, t: &str, end: bool) -> Result<(), Error> {
+    let deg: i64 = read(bare(t, &["deg", "\u{b0}"]))?;
+    let Some(h) = RebarHook::from_deg(deg) else {
+        return bad("a hook is 0 (none), 90, 135 or 180 degrees");
+    };
+    rebar_set(m, id, |l| {
+        match l {
+            RebarLayout::Long { hooks, .. } | RebarLayout::Free { hooks, .. } => {
+                *(if end { &mut hooks.1 } else { &mut hooks.0 }) = h;
+            }
+            RebarLayout::Stirrup { hook, .. } => *hook = h,
+            RebarLayout::Area { .. } => return Ok(false),
+        }
+        Ok(true)
+    })
+}
+
+fn rule_text(r: RebarPath) -> String {
+    match r {
+        RebarPath::Fixed(n) => format!("fixed {n}"),
+        RebarPath::MaxSpacing(s) => format!("max {}", s.text()),
+        RebarPath::Spacing(s) => format!("spacing {}", s.text()),
+        RebarPath::Zones { end, end_s, mid_s } => format!("zones {} {} {}", end.text(), end_s.text(), mid_s.text()),
+    }
+}
+
+fn rule_read(t: &str) -> Result<RebarPath, Error> {
+    let w: Vec<&str> = t.split_whitespace().collect();
+    match w.as_slice() {
+        ["fixed", n] => Ok(RebarPath::Fixed(read(n)?)),
+        ["max", s] => Ok(RebarPath::MaxSpacing(read(s)?)),
+        ["spacing", s] => Ok(RebarPath::Spacing(read(s)?)),
+        ["zones", e, es, ms] => Ok(RebarPath::Zones { end: read(e)?, end_s: read(es)?, mid_s: read(ms)? }),
+        _ => bad("a rule is max STEP, spacing STEP, fixed COUNT or zones LENGTH END_STEP MIDDLE_STEP, in metres"),
+    }
+}
+
+/// A value of one layout: `$v` is matched on the layout, `$x` is the value inside.
+macro_rules! bars {
+    ($n:expr, $k:expr, $u:expr, [$($c:expr),*], $v:pat => $x:ident) => {
+        field!("rebar_set", $n, $k, $u, [$($c),*],
+            |m, id| rebar_get(m, id, |l| match l { $v => Some($x.text()), _ => None }),
+            |m, id, t| {
+                let v = read(t)?;
+                rebar_set(m, id, |l| Ok(match l { $v => { *$x = v; true } _ => false }))
+            })
+    };
+}
+
+fn wall_roof_set(m: &mut Model, id: i64, t: &str) -> Result<(), Error> {
+    let to: Option<i64> = read(t.trim().strip_prefix("roof:").unwrap_or(t))?;
+    let was = m.wall_top_roof(id)?;
+    if to == was {
+        return Ok(());
+    }
+    match to {
+        None => m.detach_wall_top(id),
+        Some(r) if m.roof(r).is_err() => bad(format!("no roof {r}: give the id of a roof, or none for a flat top")),
+        Some(r) => m.attach_wall_top(id, r),
+    }
+}
+
+fn stair_spiral_get(m: &Model, id: i64) -> Result<String, Error> {
+    Ok(match &m.stair(id)?.shape {
+        StairShape::Spiral { radius, core, turn } => {
+            let deg = (turn.to_degrees() * 1e9).round() / 1e9;
+            J::Array(vec![radius.put(), core.put(), deg.put()]).to_string()
+        }
+        _ => "none".into(),
+    })
+}
+
+fn stair_spiral_set(m: &mut Model, id: i64, t: &str) -> Result<(), Error> {
+    let mut s = m.stair(id)?;
+    let v: Option<Vec<f64>> = read(t)?;
+    s.shape = match v.as_deref() {
+        None if !matches!(s.shape, StairShape::Spiral { .. }) => return Ok(()),
+        None => return bad("set stair_shape to make a spiral stair straight, L or U"),
+        Some([radius, core, deg]) => StairShape::Spiral { radius: *radius, core: *core, turn: deg.to_radians() },
+        Some(_) => return bad("spiral is [radius m, core m, turn deg]"),
+    };
+    m.update_stair(id, &s)
+}
+
 fn comp_w(m: &mut Model, id: i64, s: &ddc_model::CompSpec) -> Result<(), Error> {
     m.mep_update_device(id, s).map_err(|e| Error::Invalid(super::mep::explain(&e)))
 }
@@ -685,6 +795,7 @@ pub static FIELDS: &[Field] = &[
         }),
     material!("stair", Model::stair, Model::update_stair),
     plain!("stair", "stringer", "point", "m, [width,height] or none", ["stringer_w", "stringer_h"], Model::stair, Model::update_stair, stringer),
+    field!("stair", "spiral", "list", "[radius m, core m, turn deg], none if not a spiral", [], stair_spiral_get, stair_spiral_set),
     field!("stair", "first", "int", "steps before the landing, none to share evenly", ["first"], stair_first_get, stair_first_set),
     inside!("stair", "gap", "length", "m", ["gap"], Model::stair, Model::update_stair, shape, StairShape::U { gap, .. } => gap),
     inside!("stair", "radius", "length", "m", ["spiral_r"], Model::stair, Model::update_stair, shape, StairShape::Spiral { radius, .. } => radius),
@@ -712,6 +823,8 @@ pub static FIELDS: &[Field] = &[
     field!("wall", "bulge", "number", ARC, ["bulge", "axis_kind"],
         |m, id| Ok(m.wall_bulge(id)?.text()),
         |m, id, t| m.set_wall_bulge(id, read(t)?)),
+    field!("wall", "top_roof", "int", "roof id, none for a flat top", ["top_roof"],
+        |m, id| Ok(m.wall_top_roof(id)?.text()), wall_roof_set),
     plain!("wall", "offset0", "length", "m", ["offset0"], wall_spec, wall_w, offset0),
     field!("wall", "top_profile", "path", "m, [along,height]", ["top_profile"],
         |m, id| Ok(m.wall_top_profile(id)?.text()),
@@ -929,7 +1042,59 @@ pub static FIELDS: &[Field] = &[
             comp_w(m, id, &s)
         }),
     plain!("comp", "mirror", "yesno", "", ["mirror"], Model::component, comp_w, mirror),
+    plain!("rebar_set", "rtype", "int", "bar type id", ["rtype"], rebar_r, Model::update_rebar_set, rtype),
     plain!("rebar_set", "mark", "text", "", ["mark"], rebar_r, Model::update_rebar_set, mark),
+    field!("rebar_set", "shape", "choice", "00 straight, 11 L, 21 U", ["shape"],
+        |m, id| rebar_get(m, id, |l| match l {
+            RebarLayout::Long { shape, .. } => Some(shape.code().to_string()),
+            _ => None,
+        }),
+        |m, id, t| {
+            let v = word(t, BAR_SHAPES, |x| x.code())?;
+            rebar_set(m, id, |l| Ok(match l { RebarLayout::Long { shape, .. } => { *shape = v; true } _ => false }))
+        }),
+    field!("rebar_set", "hook_a", "int", "deg: 0, 90, 135 or 180", ["hook_a"],
+        |m, id| hook_get(m, id, false), |m, id, t| hook_set(m, id, t, false)),
+    field!("rebar_set", "hook_b", "int", "deg: 0, 90, 135 or 180", ["hook_b"],
+        |m, id| hook_get(m, id, true), |m, id, t| hook_set(m, id, t, true)),
+    field!("rebar_set", "pos", "choice", "bars: bottom, top, sides, corners, perimeter; mesh: both, top, bottom", ["pos"],
+        |m, id| rebar_get(m, id, |l| match l {
+            RebarLayout::Long { pos, .. } => Some(pos.name().to_string()),
+            RebarLayout::Area { faces, .. } => Some(faces.name().to_string()),
+            _ => None,
+        }),
+        |m, id, t| rebar_set(m, id, |l| {
+            match l {
+                RebarLayout::Long { pos, .. } => *pos = word(t, &RebarPos::ALL, |x| x.name())?,
+                RebarLayout::Area { faces, .. } => *faces = word(t, &RebarFaces::ALL, |x| x.name())?,
+                _ => return Ok(false),
+            }
+            Ok(true)
+        })),
+    bars!("leg", "length", "m, 0 is the full height", ["leg"], RebarLayout::Long { leg: x, .. } => x),
+    field!("rebar_set", "rule", "text", "max STEP, spacing STEP, fixed COUNT or zones LENGTH END_STEP MIDDLE_STEP, m",
+        ["rule", "end_zone", "end_spacing"],
+        |m, id| rebar_get(m, id, |l| match l {
+            RebarLayout::Stirrup { rule, .. } => Some(rule_text(*rule)),
+            _ => None,
+        }),
+        |m, id, t| {
+            let v = rule_read(t)?;
+            rebar_set(m, id, |l| Ok(match l { RebarLayout::Stirrup { rule, .. } => { *rule = v; true } _ => false }))
+        }),
+    field!("rebar_set", "angle", "angle", "deg", ["angle"],
+        |m, id| rebar_get(m, id, |l| match l {
+            RebarLayout::Area { angle, .. } => Some(degrees(*angle)),
+            _ => None,
+        }),
+        |m, id, t| {
+            let v: f64 = read(bare(t, &["deg", "\u{b0}"]))?;
+            rebar_set(m, id, |l| Ok(match l { RebarLayout::Area { angle, .. } => { *angle = v.to_radians(); true } _ => false }))
+        }),
+    bars!("rtype2", "int", "bar type id of the second direction", ["rtype2"], RebarLayout::Area { minor_type: x, .. } => x),
+    bars!("spacing2", "length", "m", ["spacing2"], RebarLayout::Area { minor_spacing: x, .. } => x),
+    bars!("a", "point", "m, in the axes of the host", ["ax", "ay", "az"], RebarLayout::Free { a: x, .. } => x),
+    bars!("b", "point", "m, in the axes of the host", ["bx", "by", "bz"], RebarLayout::Free { b: x, .. } => x),
     field!("anno", "points", "path", "m", ["pts"], anno_pts_get, anno_pts_set),
     field!("anno", "closed", "yesno", "", ["closed"], anno_closed_get, anno_closed_set),
 ];
@@ -950,13 +1115,15 @@ pub const COVERED: &[(&str, &[&str], &str)] = &[
     ("mep_run", &["h"], "height"),
     ("beam_system", &["z"], "struct_rows.ref_z"),
     ("strip_footing", &["ecc"], "offset"),
-    ("rebar_set", &["rule"], "rebar_spacing"),
 ];
 
 const HOSTED: &str = "a component stays on its host: use move_elements, or place it on the other host";
 const FOLLOWS: &str = "the end follows its member: move that member";
 const IMPORTED: &str = "imported geometry: make it editable first";
-const REBAR: &str = "bars of a set are shaped together: use the rebar tools";
+const LONG: &str = "only a set of long bars has it";
+const STIRRUP: &str = "only a set of stirrups has it: in other sets set rebar_spacing or rebar_count";
+const AREA: &str = "only an area mesh has it";
+const FREE: &str = "only a free bar has it";
 const STYLE: &str = "use the style list of the note";
 
 /// Stored values that are not set on their own: the reason, and what to do instead.
@@ -966,8 +1133,7 @@ pub const DERIVED: &[(&str, &str, &str)] = &[
     ("railing", "stair", "the railing follows its stair: edit the stair"),
     ("railing", "side", "the railing follows its stair: delete it and place it on the other side"),
     ("railing", "host", "set path; a railing on a stair follows the stair"),
-    ("wall", "top_roof", "computed from the roof above: set top_profile to shape the top by hand"),
-    ("wall", "top_auto", "computed: says whether the top follows the roof; set top_profile to shape it by hand"),
+    ("wall", "top_auto", "computed: says whether the top follows the roof; set top_roof, or top_profile to shape it by hand"),
     ("wall", "top_core", "computed from top_profile"),
     ("opening", "wall", "an opening stays on its wall: set along, or delete it and place it on the other wall"),
     ("opening", "kind", "a door stays a door: delete it and place the other kind"),
@@ -975,9 +1141,9 @@ pub const DERIVED: &[(&str, &str, &str)] = &[
     ("opening", "swing_hinge", "only a door has a leaf"),
     ("stair", "first", "only a stair with a landing has it: set stair_shape"),
     ("stair", "gap", "only a U stair has it: set stair_shape"),
-    ("stair", "spiral_r", "only a spiral stair has it"),
-    ("stair", "spiral_core", "only a spiral stair has it"),
-    ("stair", "spiral_turn", "only a spiral stair has it"),
+    ("stair", "spiral_r", "only a spiral stair has it: set spiral"),
+    ("stair", "spiral_core", "only a spiral stair has it: set spiral"),
+    ("stair", "spiral_turn", "only a spiral stair has it: set spiral"),
     ("roof", "ax", "only an extruded or arrow roof has it"),
     ("roof", "ay", "only an extruded or arrow roof has it"),
     ("roof", "bx", "only an extruded or arrow roof has it"),
@@ -1021,7 +1187,24 @@ pub const DERIVED: &[(&str, &str, &str)] = &[
     ("analytical_adj", "*", "use the analysis panel of the member"),
     ("rebar_set", "host_kind", "bars stay in their host: place a new set in the other element"),
     ("rebar_set", "host", "bars stay in their host: place a new set in the other element"),
-    ("rebar_set", "*", REBAR),
+    ("rebar_set", "layout", "a set keeps its kind: place a new set of the other kind"),
+    ("rebar_set", "shape", LONG),
+    ("rebar_set", "leg", LONG),
+    ("rebar_set", "pos", "only long bars and an area mesh have it"),
+    ("rebar_set", "hook_a", "only bars and stirrups have it"),
+    ("rebar_set", "hook_b", "only bars and stirrups have it"),
+    ("rebar_set", "rule", STIRRUP),
+    ("rebar_set", "end_zone", STIRRUP),
+    ("rebar_set", "end_spacing", STIRRUP),
+    ("rebar_set", "angle", AREA),
+    ("rebar_set", "rtype2", AREA),
+    ("rebar_set", "spacing2", AREA),
+    ("rebar_set", "ax", FREE),
+    ("rebar_set", "ay", FREE),
+    ("rebar_set", "az", FREE),
+    ("rebar_set", "bx", FREE),
+    ("rebar_set", "by", FREE),
+    ("rebar_set", "bz", FREE),
     ("anno", "view_kind", "a note stays in its view: draw it in the other view"),
     ("anno", "view_id", "a note stays in its view: draw it in the other view"),
     ("anno", "kind", "a note keeps its kind: draw the other one"),

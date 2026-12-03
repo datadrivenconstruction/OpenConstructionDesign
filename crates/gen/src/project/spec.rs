@@ -595,7 +595,7 @@ pub fn parse_spec_with(v: &J, pg: Option<&Programme>) -> Result<ProjectSpec, Spe
         J::Null => "en",
         J::String(s) => super::names::locale(s),
         _ => {
-            rd.bad("lang", "a locale code such as en, ru, de, ja, pt-BR");
+            rd.bad("lang", "a locale code such as ar, de, en, ja, pt-BR");
             "en"
         }
     };

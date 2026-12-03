@@ -2156,7 +2156,8 @@ impl EditorApp {
             act
         };
         if pv.synced {
-            let bottom = self.sh.theme.d().row + self.chrome.tasks.window_h;
+            let tasks = &self.chrome.tasks;
+            let bottom = (self.sh.theme.d().row + tasks.window_h).max(tasks.toast_base);
             let toast_rows = self.sh.toasts.visible().len();
             let toast_more = self.sh.toasts.overflow() > 0;
             let stack = ddc_ui::widgets::toasts::stack_height_in(ctx, toast_rows, toast_more);

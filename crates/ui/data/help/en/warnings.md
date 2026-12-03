@@ -6,8 +6,6 @@
 
 The editor does not bury you in modal dialogs: problems are collected in the warnings window, and the status bar shows the total - ✓, ⚠ N or ✖ N.
 
-**Not available yet:** the checks panel (`Ctrl+Alt+I`), `WW` and the rules (`data.check`). The ribbon buttons of these commands are inactive.
-
 ## steps
 1. Click the check counter in the status bar or open [[cmd:view.warnings]] (`WG`).
 2. The list is grouped by type: unclosed rooms, orphaned bindings, import warnings, etc.
