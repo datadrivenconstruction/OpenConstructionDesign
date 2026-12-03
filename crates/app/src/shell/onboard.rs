@@ -314,6 +314,15 @@ impl EditorApp {
         }
     }
 
+    /// The units to mark: those of the open project; on the start screen those of the next one.
+    pub(super) fn ob_units(&self) -> Units {
+        if true {
+            super::start_win::units_of_pref(&self.prefs.start_units)
+        } else {
+            self.ed.tool.units
+        }
+    }
+
     fn ob_set(&mut self, f: impl FnOnce(&mut crate::prefs::Prefs)) {
         f(&mut self.prefs);
         self.sh.theme.set_scale(self.prefs.ui_scale);
@@ -408,6 +417,37 @@ impl EditorApp {
         }
     }
 
+<<<<<<< HEAD
+=======
+    /// Language and units: the two choices every later screen depends on.
+    fn ob_basics(&self, ui: &mut egui::Ui, act: &mut Option<Act>) {
+        use crate::units::Units;
+        let (th, c) = (&self.sh.theme, &self.sh.cat);
+        let head = |ui: &mut egui::Ui, key: &str| {
+            ui.label(th.rich(Role::BodyStrong, &c.t(key)).color(th.c("text.primary")));
+            ui.add_space(space::XXS);
+        };
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing.x = space::XL;
+            ui.vertical(|ui| {
+                head(ui, "settings.lang");
+                if let Some(l) = super::settings_win::lang_pick(ui, th, c, "onboard.lang", &self.prefs.lang) {
+                    *act = Some(Act::Lang(l));
+                }
+            });
+            ui.vertical(|ui| {
+                head(ui, "settings.units");
+                let (m, i) = (c.t("settings.units.metric"), c.t("settings.units.imperial"));
+                let sel = usize::from(self.ob_units() == Units::Imperial);
+                if let Some(k) = widgets::segmented(ui, th, &[m.as_str(), i.as_str()], sel) {
+                    *act = Some(Act::Units(if k == 1 { Units::Imperial } else { Units::Metric }));
+                }
+            });
+        });
+        ui.add_space(space::LG);
+    }
+
+>>>>>>> 32cb0e418 (Keep the start screen when the first start changes the language)
     fn ob_focus(&mut self, ui: &mut egui::Ui, fresh: bool, act: &mut Option<Act>) {
         let th = &self.sh.theme;
         let c = &self.sh.cat;
