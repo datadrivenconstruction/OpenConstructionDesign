@@ -999,31 +999,9 @@ impl<'a> Filter<'a> {
         }
     }
     pub fn test(&self, r: &Row) -> bool {
-        self.eval(&self.p, r) == Some(true)
+        self.eval(&self.p, r)
     }
-    /// `None`: a level is asked of an element that has none, so neither `level=X` nor
-    /// `level!=X` nor `not level=X` takes it.
-    fn eval(&self, p: &Pred, r: &Row) -> Option<bool> {
-        let all = |v: &[Pred], stop: bool| {
-            let mut out = Some(!stop);
-            for x in v {
-                match self.eval(x, r) {
-                    Some(b) if b == stop => return Some(stop),
-                    Some(_) => {}
-                    None => out = None,
-                }
-            }
-            out
-        };
-        match p {
-            Pred::And(v) => all(v, false),
-            Pred::Or(v) => all(v, true),
-            Pred::Not(x) => self.eval(x, r).map(|b| !b),
-            Pred::Level { .. } if r.level == 0 => None,
-            _ => Some(self.leaf(p, r)),
-        }
-    }
-    fn leaf(&self, p: &Pred, r: &Row) -> bool {
+    fn eval(&self, p: &Pred, r: &Row) -> bool {
         let env = self.env;
         match p {
             Pred::Cat(c) => cat_is(r, c),
@@ -1035,7 +1013,9 @@ impl<'a> Filter<'a> {
                     || builtin_type_names(r.cat).iter().any(|a| lower(a).contains(t.as_str()))
                     || r.props.iter().any(|p| lower(&p.1) == *t)
             }
-            Pred::And(_) | Pred::Or(_) | Pred::Not(_) => self.eval(p, r) == Some(true),
+            Pred::And(v) => v.iter().all(|x| self.eval(x, r)),
+            Pred::Or(v) => v.iter().any(|x| self.eval(x, r)),
+            Pred::Not(x) => !self.eval(x, r),
             Pred::Level { op, hits, has } => match op {
                 Op::Eq => hits.iter().any(|h| h.0 == r.level),
                 Op::Ne => !hits.iter().any(|h| h.0 == r.level),

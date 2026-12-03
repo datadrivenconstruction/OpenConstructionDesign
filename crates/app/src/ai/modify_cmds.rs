@@ -8,7 +8,7 @@ use super::exec::ModelStep;
 use super::modify_plan::{cat_of_table, levels, JoinMode, ModifyAct, ToolAct, P2};
 use super::plan::PlanOp;
 use super::session::{Core, Done};
-use super::tools_write::{added_of, note_skips, reply, target_of, title_of, why_of};
+use super::tools_write::{added_of, reply, target_of, title_of, why_of};
 use ddc_ai::registry::{CmdError, ErrorCode};
 use ddc_ai::CallCx;
 use serde_json::Value as J;
@@ -76,9 +76,7 @@ pub(super) fn add_op(c: &mut Core, a: &J, cx: &CallCx<'_>, op: PlanOp) -> Result
         .flatten()
         .map(|(table, id)| format!("{}:{id}", cat_of_table(table)))
         .collect();
-    let mut out = added_of(r, created);
-    note_skips(c, &mut out);
-    Ok(reply(c, &out))
+    Ok(reply(c, &added_of(r, created)))
 }
 
 fn add(c: &mut Core, a: &J, cx: &CallCx<'_>, act: ModifyAct) -> Result<Done, String> {
