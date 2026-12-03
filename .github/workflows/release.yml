@@ -88,6 +88,8 @@ jobs:
           ! target/release/ddc gen 2>&1 | grep -q "no ERP link"
           ! target/release/ddc ai 2>&1 | grep -q "no assistant"
           target/release/ddc-app --help > /dev/null
+          # the shipped window must have the ERP link: the request header of the link client
+          grep -qsa "X-DDC-Link" target/release/ddc-app target/release/ddc-app.exe
           if [ "$RUNNER_OS" = "Linux" ]; then
             for b in ddc ddc-app; do
               v=$(objdump -T "target/release/$b" | grep -o 'GLIBC_2\.[0-9]*' | sort -t. -k2 -n -u | tail -1)
@@ -179,6 +181,7 @@ jobs:
           ! "$out/ddc" gen 2>&1 | grep -q "no ERP link"
           ! "$out/ddc" ai 2>&1 | grep -q "no assistant"
           "$out/ddc-app" --help > /dev/null
+          grep -qa "X-DDC-Link" "$out/ddc-app"
       - name: package and upload
         env:
           GH_TOKEN: ${{ github.token }}
