@@ -1362,7 +1362,7 @@ mod tests {
         crate::set_ui_lang(ddc_ui::i18n::Lang::Ru);
         let mut e = Editor::new_in_memory().unwrap();
         room(&mut e);
-        let tb = build(&e, Cat::Walls);
+        let tb = build_in(&e, Cat::Walls, ddc_ui::i18n::Lang::Ru);
         assert_eq!(tb.rows.len(), 4, "four walls");
         let len = tb.cols.iter().position(|c| c.key == "len").unwrap();
         let ord = order(&tb, &[], Some((len, false)), Units::Metric);

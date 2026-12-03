@@ -636,7 +636,7 @@ mod tests {
             e.model.add_column(&spec).unwrap();
             e.reload().unwrap();
             assert_eq!(count(&e, Cat::Columns), 1);
-            let tb = super::super::build(&e, Cat::Columns);
+            let tb = super::super::build_in(&e, Cat::Columns, ddc_ui::i18n::Lang::Ru);
             assert_eq!(tb.rows.len(), 1);
             assert_eq!(tb.rows[0].vals[2], Val::T("\u{414}\u{430}".into()));
             let en = super::super::build_in(&e, Cat::Columns, false);

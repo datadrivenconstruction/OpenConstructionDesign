@@ -2373,6 +2373,7 @@ mod tests {
     fn aliases_handlers_and_context_tab() {
         crate::set_ui_lang(ddc_ui::i18n::Lang::Ru);
         let mut a = app();
+        a.set_lang(ddc_ui::i18n::Lang::Ru);
         assert!(
             a.run("str.level"),
             "alias of arch.level; outside a section opens the dialog"
@@ -2481,6 +2482,7 @@ mod tests {
     fn autosave_flush_and_label() {
         crate::set_ui_lang(ddc_ui::i18n::Lang::Ru);
         let mut a = app();
+        a.set_lang(ddc_ui::i18n::Lang::Ru);
         let d = std::env::temp_dir().join(format!("ddc-app-as-{}", std::process::id()));
         a.prefs.autosave_dir = d.display().to_string();
         assert_eq!(a.autosave_label().0, crate::app2_fx::fx("shell_no_changes"));
