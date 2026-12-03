@@ -8,7 +8,7 @@
 use crate::layout_contract::{app_in, font_ctx};
 use crate::shell::EditorApp;
 use ddc_ui::{Density, Lang, Mode, Theme};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 const SCREEN: (f32, f32) = (1400.0, 900.0);
 const NARROW: (f32, f32) = (1024.0, 700.0);
@@ -53,6 +53,19 @@ fn app_with_wall() -> EditorApp {
 
 /// Texts of the last of `frames` frames.
 fn draw(app: &mut EditorApp, th: &mut Theme, ctx: &egui::Context, screen: (f32, f32), frames: usize) -> Vec<String> {
+    let mut sink = BTreeSet::new();
+    draw_seen(app, th, ctx, screen, frames, &mut sink)
+}
+
+/// As `draw`; `seen` takes the loose texts still standing in the layers the pass walks.
+fn draw_seen(
+    app: &mut EditorApp,
+    th: &mut Theme,
+    ctx: &egui::Context,
+    screen: (f32, f32),
+    frames: usize,
+    seen: &mut BTreeSet<String>,
+) -> Vec<String> {
     let mut out = vec![];
     for _ in 0..frames {
         let raw = egui::RawInput {
@@ -63,6 +76,17 @@ fn draw(app: &mut EditorApp, th: &mut Theme, ctx: &egui::Context, screen: (f32, 
         let run = ctx.run(raw, |ctx| {
             let _ = th.apply(ctx);
             app.ui(ctx, None);
+            let mut layers: Vec<egui::LayerId> = ctx.memory(|m| m.layer_ids().collect());
+            layers.push(egui::LayerId::background());
+            let mut here = vec![];
+            ctx.graphics(|g| {
+                for l in &layers {
+                    for cs in g.get(*l).into_iter().flat_map(|p| p.all_entries()) {
+                        texts(&cs.shape, &mut here);
+                    }
+                }
+            });
+            seen.extend(here.into_iter().filter(|t| loose(t)));
         });
         out.clear();
         for c in &run.shapes {
@@ -86,6 +110,7 @@ fn arabic_every_window_has_joined_letters_only() {
             .collect()
     };
     let mut bad: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    let mut seen: BTreeSet<String> = BTreeSet::new();
     let mut panicked = vec![];
     let mut note = |state: &str, got: Vec<String>| {
         for t in got.into_iter().filter(|t| loose(t)) {
@@ -100,18 +125,18 @@ fn arabic_every_window_has_joined_letters_only() {
         let mut th = Theme::new(Mode::Dark, Density::Compact);
         for (name, screen) in [("plan", SCREEN), ("plan narrow", NARROW)] {
             let mut app = app_with_wall();
-            let got = draw(&mut app, &mut th, &ctx, screen, 4);
+            let got = draw_seen(&mut app, &mut th, &ctx, screen, 4, &mut seen);
             note(name, got);
         }
         let mut app = app_with_wall();
         app.run("view.3d");
-        let got = draw(&mut app, &mut th, &ctx, SCREEN, 4);
+        let got = draw_seen(&mut app, &mut th, &ctx, SCREEN, 4, &mut seen);
         note("3d", got);
         for id in &ids {
             let run = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                 let mut app = app_with_wall();
                 app.run(id);
-                draw(&mut app, &mut th, &ctx, SCREEN, 3)
+                draw_seen(&mut app, &mut th, &ctx, SCREEN, 3, &mut seen)
             }));
             match run {
                 Ok(got) => note(id, got),
@@ -122,7 +147,10 @@ fn arabic_every_window_has_joined_letters_only() {
     if !panicked.is_empty() {
         eprintln!("commands that panicked while drawn (not judged): {panicked:?}");
     }
-    let list: Vec<String> = bad.iter().map(|(t, s)| format!("{t:?} in {s:?}")).collect();
+    let list: Vec<String> = bad
+        .iter()
+        .map(|(t, s)| format!("{t:?} in {s:?}{}", if seen.contains(t) { " [layer walked]" } else { " [no layer]" }))
+        .collect();
     assert!(list.is_empty(), "{} loose texts:\n{}", list.len(), list.join("\n"));
 }
 
@@ -188,7 +216,7 @@ fn long_arabic_name_is_cut_at_its_logical_end() {
             egui::CentralPanel::default().show(ctx, |ui| {
                 let th = ddc_ui::theme::of(ui.ctx());
                 let f = th.font(ddc_ui::theme::Role::Caption);
-                let col = egui::Color32::WHITE;
+                let col = th.c("text.primary");
                 let a = ddc_ui::rtl::with_rtl(true, || ddc_ui::widgets::shell_kit::elided(ui, name, f.clone(), col, 120.0));
                 let b = ddc_ui::rtl::with_rtl(true, || ddc_ui::widgets::elide(ui, name, f, col, 120.0));
                 got = vec![a, b];
