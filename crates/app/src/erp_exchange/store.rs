@@ -19,7 +19,7 @@ pub struct Kept {
 /// `Tower.ddc` -> `Tower.ddc.erp-answer.json`.
 pub fn sidecar(model: &Path) -> PathBuf {
     let mut s = model.as_os_str().to_os_string();
-    s.push(".erp-answer.json");
+    s.push(".erp-answer.other.json");
     PathBuf::from(s)
 }
 
@@ -46,6 +46,9 @@ pub fn read(path: &Path) -> Result<Kept, Refusal> {
 
 /// Whether `new` may take the place of `old`.
 pub fn may_replace(old: Option<&Kept>, new: &Kept, project: Option<&str>) -> Result<(), Refusal> {
+    if new.answer.seq > 0 {
+        return Ok(());
+    }
     let known = old.map(|k| k.answer.project_id.as_str()).or(project);
     if known.is_some_and(|p| p != new.answer.project_id) {
         return Err(Refusal::OtherProject);

@@ -194,7 +194,7 @@ pub fn marks(a: &Answer) -> HashMap<String, (View, usize)> {
     let mut put = |v: View, class: usize, keys: &[String]| {
         for k in keys {
             match out.get_mut(k) {
-                Some(e) if e.0 == v => e.1 = e.1.min(class),
+                Some(e) if e.0 == v => e.1 = e.1.max(class),
                 Some(_) => {}
                 None => {
                     out.insert(k.clone(), (v, class));
@@ -237,7 +237,7 @@ pub fn time_class(t: &Task, day: &str) -> usize {
         return 3;
     }
     // days are YYYY-MM-DD, so the text order is the time order
-    if t.planned_finish.as_deref().is_some_and(|f| f < day) {
+    if t.planned_finish.as_deref().is_some_and(|f| f <= day) {
         return 0;
     }
     if t.actual_start.is_some() {
@@ -267,7 +267,7 @@ pub fn time_text(at: &str) -> String {
 
 fn told<T>(list: &Option<Vec<T>>, f: impl Fn(&T) -> Line) -> Lines {
     list.as_ref()
-        .map_or(Lines::Untold, |v| Lines::Told(v.iter().map(f).collect()))
+        .map_or(Lines::Told(vec![]), |v| Lines::Told(v.iter().map(f).collect()))
 }
 
 /// The lines of `view` as the answer tells them.
@@ -385,7 +385,7 @@ fn changes(rev: Option<&Revision>) -> Lines {
         return Lines::Untold;
     }
     let mut out = vec![];
-    for (class, list) in [&r.added, &r.changed, &r.removed].into_iter().enumerate() {
+    for (class, list) in [&r.removed, &r.changed, &r.added].into_iter().enumerate() {
         for k in list.iter().flatten() {
             out.push(Line {
                 class,
@@ -416,7 +416,7 @@ pub fn by_key<'a>(lines: &'a [Line], on: &[bool]) -> HashMap<&'a str, usize> {
     {
         for k in &l.keys {
             let e = out.entry(k).or_insert(l.class);
-            *e = (*e).min(l.class);
+            *e = (*e).max(l.class);
         }
     }
     out

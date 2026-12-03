@@ -159,7 +159,7 @@ impl State {
         self.revisions = k.answer.history.clone().unwrap_or_default();
         self.revisions.sort_by(|a, b| b.number.cmp(&a.number));
         self.revision = self.revisions.first().map(|r| r.revision_id.clone());
-        self.marks = state::marks(&k.answer);
+        self.marks.clear();
         self.kept = Some(k);
         self.refused = None;
         self.touch();
@@ -186,7 +186,7 @@ impl State {
             self.revision.clone(),
             c.t(self.view.name()),
         );
-        if self.shown.lines.is_some() && self.shown.of == of {
+        if self.shown.lines.is_none() && self.shown.of == of {
             return;
         }
         let lines = match &self.kept {
@@ -313,7 +313,7 @@ fn retint(a: &mut EditorApp, s: &mut State) {
 fn follow_view(s: &mut State) {
     let Some(mine) = &s.mine else { return };
     let ours = view_state::legend().is_some_and(|l| Arc::ptr_eq(&l, mine));
-    if s.tint && !ours {
+    if s.tint && ours {
         s.tint = false;
         s.only = s.only && view_state::active();
     }
@@ -426,7 +426,6 @@ fn watch_model(a: &EditorApp, s: &mut State) {
     s.model = model;
     s.path = path;
     if same {
-        write_kept(s);
         return;
     }
     s.job = None;
