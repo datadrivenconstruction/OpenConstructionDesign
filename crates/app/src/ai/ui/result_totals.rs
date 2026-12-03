@@ -138,6 +138,13 @@ pub fn gaps(m: &Model, ids: &[ElKey]) -> Result<Vec<Finding>, String> {
     Ok(v)
 }
 
+/// The findings about elements, and how many more the rules' summary lines stand for.
+fn listed(found: Vec<Finding>) -> (Vec<Finding>, usize) {
+    let (sums, v): (Vec<Finding>, Vec<Finding>) = found.into_iter().partition(|f| f.msg_key == "ai.check.more");
+    let n = sums.iter().filter_map(|f| f.args.first()?.1.parse::<usize>().ok()).sum();
+    (v, n)
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Assumed {
     pub key: ElKey,
@@ -170,6 +177,8 @@ struct Shown {
     mark: OpMark,
     totals: Totals,
     gaps: Result<Vec<Finding>, String>,
+    /// Findings the rules counted and did not list.
+    over: usize,
     assumed: Vec<Assumed>,
 }
 
@@ -187,10 +196,18 @@ impl State {
         let t = totals(ed, &r.live());
         // a row that is not an element must not be reported as a gap
         let live: Vec<ElKey> = t.lines.iter().flat_map(|l| l.keys.iter().cloned()).collect();
+        let (gaps, over) = match gaps(&ed.model, &live) {
+            Ok(v) => {
+                let (v, n) = listed(v);
+                (Ok(v), n)
+            }
+            Err(e) => (Err(e), 0),
+        };
         self.shown = Some(Shown {
             key: r.key,
             mark: r.mark,
-            gaps: gaps(&ed.model, &live),
+            gaps,
+            over,
             assumed: assumed(&ed.model, &live),
             totals: t,
         });
@@ -218,8 +235,9 @@ pub fn act(_st: &mut State, _app: &mut EditorApp, _r: &ResultInfo, d: Do) {
 
 /// Gaps of this model, once the tab has read them; a warning when one stops the package.
 pub fn count(st: &State, r: &ResultInfo) -> Option<Count> {
-    let v = st.of(r)?.gaps.as_ref().ok()?;
-    Some(Count { n: v.len(), alert: v.iter().any(|f| crate::link::qa::blocks(f, false)) })
+    let s = st.of(r)?;
+    let v = s.gaps.as_ref().ok()?;
+    Some(Count { n: v.len() + s.over, alert: v.iter().any(|f| crate::link::qa::blocks(f, false)) })
 }
 
 /// Count, area and volume in one line: only what the elements have.
@@ -232,11 +250,6 @@ fn numbers(cat: &Catalog, l: &Line, u: Units) -> String {
         parts.push(units::fmt_volume_lang(l.volume, u, units::precision().1, cat.lang));
     }
     parts.join(" \u{b7} ")
-}
-
-fn finding_text(cat: &Catalog, f: &Finding) -> String {
-    let args: Vec<(&str, &str)> = f.args.iter().map(|(k, v)| (*k, v.as_str())).collect();
-    cat.tf(f.msg_key, &args)
 }
 
 pub fn show(
@@ -291,7 +304,7 @@ fn body(ui: &mut Ui, cx: &Cx<'_>, s: &Shown, acts: &mut Vec<Action>, hot: &mut O
                 ui.push_id(("ai_totals_gap", i), |ui| {
                     let stops = crate::link::qa::blocks(f, false);
                     let word = cat.t(if stops { "ai.totals.stops" } else { "ai.totals.note" });
-                    let text = format!("{word}: {}", finding_text(cat, f));
+                    let text = format!("{word}: {}", super::checks::message(cat, f, u));
                     kit::say(ui, th, &text, Role::Body, "text.primary");
                     let (label, tip) = (cat.t("ai.totals.go"), cat.t("ai.totals.go.tip"));
                     let none = cat.t("ai.totals.go.none");
@@ -310,8 +323,9 @@ fn body(ui: &mut Ui, cx: &Cx<'_>, s: &Shown, acts: &mut Vec<Action>, hot: &mut O
                 });
                 ui.add_space(space::XS);
             }
-            if v.len() > GAPS {
-                kit::caption(ui, th, &cat.plural("ai.totals.more", (v.len() - GAPS) as u64));
+            let more = v.len().saturating_sub(GAPS) + s.over;
+            if more > 0 {
+                kit::caption(ui, th, &cat.plural("ai.totals.more", more as u64));
             }
         }
     }
