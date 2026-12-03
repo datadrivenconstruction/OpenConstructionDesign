@@ -580,6 +580,11 @@ pub fn chat_drop_hint(ctx: &egui::Context) -> bool {
     with(|p| p.open && at.zip(p.attach.rect).is_some_and(|(a, r)| r.contains(a)))
 }
 
+#[cfg(test)]
+pub(crate) fn panel_open() -> bool {
+    with(|st| st.open)
+}
+
 fn with<R>(f: impl FnOnce(&mut PanelUi) -> R) -> R {
     PANEL.with(|p| f(&mut p.borrow_mut()))
 }
