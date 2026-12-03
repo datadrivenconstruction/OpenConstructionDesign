@@ -274,7 +274,7 @@ impl Editor {
     /// An analytical column, beam or brace within half the pick radius. Its line runs inside the
     /// member's body, so it is asked before any body; panels are left to [`Self::hosted_pick`].
     pub(super) fn axis_pick(&self, p: V2) -> Option<(Sel, f64)> {
-        if !self.hosted.analytical {
+        if !self.hosted.analytical || self.level != i64::MIN {
             return None;
         }
         let line = |id| {

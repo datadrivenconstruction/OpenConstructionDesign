@@ -19,36 +19,35 @@ use crate::{Error, Model};
 pub(crate) const PINNED_MSG: &str = "element is pinned";
 
 /// Element position: when these columns change, a pinned element rejects the edit.
-/// Heights that regeneration or a host may adjust are left out; heights only a hand edits are held.
-/// `frot` is the real turn of a footing.
+/// Heights and vertical constraints are excluded: regeneration may adjust them.
 const PIN_TABLES: &[(&str, &[&str])] = &[
-    ("wall", &["ax", "ay", "bx", "by", "bulge", "base_offset", "level"]),
-    ("curtain_wall", &["ax", "ay", "bx", "by", "bulge", "base_offset", "level"]),
+    ("wall", &["ax", "ay", "bx", "by", "level"]),
+    ("curtain_wall", &["ax", "ay", "bx", "by", "level"]),
     ("room_sep", &["ax", "ay", "bx", "by", "level"]),
-    ("col", &["x", "y", "tx", "ty", "rotation", "base_offset", "level"]),
-    ("beam", &["ax", "ay", "az", "bx", "by", "bz", "bulge", "rotation", "level"]),
+    ("col", &["x", "y", "rotation", "level"]),
+    ("beam", &["ax", "ay", "bx", "by", "level"]),
     ("comp", &["x", "y", "rotation", "mirror", "level"]),
     ("room", &["px", "py", "level"]),
     ("mep_run", &["points", "level"]),
-    ("roof", &["ax", "ay", "bx", "by", "offset", "level"]),
-    ("stair", &["x", "y", "angle", "base_offset", "level"]),
+    ("roof", &["ax", "ay", "bx", "by", "level"]),
+    ("stair", &["x", "y", "angle", "level"]),
     ("opening", &["along", "wall"]),
     ("solid", &["plane", "level"]),
     ("mesh", &["positions", "level"]),
     ("mass", &["form", "level"]),
-    ("grid", &["ax", "ay", "bx", "by", "bulge"]),
+    ("grid", &["ax", "ay", "bx", "by"]),
     ("level", &["elevation"]),
     ("ref_plane", &["ax", "ay", "bx", "by"]),
-    ("iso_footing", &["x", "y", "frot", "level"]),
-    ("strip_footing", &["ax", "ay", "bx", "by", "bulge", "level"]),
-    ("brace", &["ax", "ay", "az", "bx", "by", "bz", "rotation", "level"]),
-    ("truss", &["ax", "ay", "az", "bx", "by", "bz", "level"]),
-    ("slab", &["offset", "level"]),
-    ("ceiling", &["height", "level"]),
-    ("shaft", &["base_offset", "level"]),
-    ("raft", &["top_offset", "level"]),
+    ("iso_footing", &["x", "y", "level"]),
+    ("strip_footing", &["ax", "ay", "bx", "by", "level"]),
+    ("brace", &["ax", "ay", "bx", "by", "level"]),
+    ("truss", &["ax", "ay", "bx", "by", "level"]),
+    ("slab", &["level"]),
+    ("ceiling", &["level"]),
+    ("shaft", &["level"]),
+    ("raft", &["level"]),
     ("railing", &["level"]),
-    ("beam_system", &["z", "level"]),
+    ("beam_system", &["level"]),
     ("toposolid", &["boundary"]),
     ("topo_region", &["ring"]),
     ("topo_pad", &["outline"]),
@@ -59,11 +58,6 @@ const PIN_TABLES: &[(&str, &[&str])] = &[
     ("d_text", &["x", "y"]),
     ("d_insert", &["x", "y"]),
 ];
-/// (table, column, host reference): while the reference is set the host moves the column.
-const PIN_FOLLOWS: &[(&str, &str, &str)] = &[("brace", "az", "ref_a"), ("brace", "bz", "ref_b")];
-/// An edit that rewrites the whole row (INSERT OR REPLACE) fires no update trigger, so an insert
-/// trigger holds the place too. Not for runs: the merge of an import decides about their place.
-const PIN_FREE_REWRITE: &str = "mep_run";
 /// Contours: (vertices, parent column, parent table).
 const PIN_VERTICES: &[(&str, &str, &str)] = &[
     ("slab_vertex", "slab", "slab"),
@@ -144,13 +138,6 @@ fn table_cols(db: &Connection, t: &str) -> Result<Vec<String>, Error> {
     Ok(v)
 }
 
-/// Trigger condition: a held column leaves the value it had in row `was`.
-fn place_changed(table: &str, col: &str, was: &str) -> String {
-    let host = PIN_FOLLOWS.iter().find(|f| f.0 == table && f.1 == col);
-    let free = host.map_or(String::new(), |f| format!(" AND {was}.{} IS NULL", f.2));
-    format!("(NEW.{col} IS NOT {was}.{col}{free})")
-}
-
 /// Per-connection triggers: without them pinning has no effect; with them the file hash is unchanged.
 pub(crate) fn pin_triggers(db: &Connection) -> Result<(), Error> {
     let mut sql = String::new();
@@ -169,7 +156,7 @@ pub(crate) fn pin_triggers(db: &Connection) -> Result<(), Error> {
         if !cols.is_empty() {
             let changed = cols
                 .iter()
-                .map(|c| place_changed(t, c, "OLD"))
+                .map(|c| format!("NEW.{c} IS NOT OLD.{c}"))
                 .collect::<Vec<_>>()
                 .join(" OR ");
             sql += &format!(
@@ -177,18 +164,6 @@ pub(crate) fn pin_triggers(db: &Connection) -> Result<(), Error> {
                  WHEN ({changed}) AND {pinned} {raise}",
                 cols.join(",")
             );
-            if *t != PIN_FREE_REWRITE {
-                let moved = cols
-                    .iter()
-                    .map(|c| place_changed(t, c, "o"))
-                    .collect::<Vec<_>>()
-                    .join(" OR ");
-                sql += &format!(
-                    "CREATE TEMP TRIGGER IF NOT EXISTS ddc_pin_{t}_i BEFORE INSERT ON main.{t} \
-                     WHEN EXISTS(SELECT 1 FROM el_pin WHERE kind='{t}' AND ref=NEW.id) AND \
-                     EXISTS(SELECT 1 FROM main.{t} o WHERE o.id=NEW.id AND ({moved})) {raise}"
-                );
-            }
         }
         sql += &format!(
             "CREATE TEMP TRIGGER IF NOT EXISTS ddc_pin_{t}_d BEFORE DELETE ON main.{t} \
