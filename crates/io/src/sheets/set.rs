@@ -534,16 +534,22 @@ pub(super) fn view_title(pen: &mut Pen, rect: [f64; 4], detail: &str, title: &st
 /// Finished floor levels of a plan relative to ±0.000, in a frame (GOST 21.501, GOST 21.101),
 /// on the title line at the right edge of the view, or past the title when the view is narrow.
 /// A typical floor plan lists the levels it stands for, one per line downwards; past
-/// [`MARK_LINES`] the first ones, an ellipsis and the last.
+/// [`MARK_LINES`] the first ones, an ellipsis and the last. Returns the right end of the line.
 pub(super) fn plan_level_mark(
     pen: &mut Pen,
     rect: [f64; 4],
     standard: &str,
     title: &str,
     zs: &[f64],
-) {
+) -> f64 {
+    let (tx, cy) = title_line(rect);
+    let after_title = if title.is_empty() {
+        rect[0]
+    } else {
+        tx + text_w(title, TITLE_H) + MARK_GAP
+    };
     if zs.is_empty() {
-        return;
+        return after_title.max(rect[0] + rect[2]);
     }
     let sep = super::data()["standards"][standard]["decimal"]
         .as_str()
@@ -561,12 +567,6 @@ pub(super) fn plan_level_mark(
     }
     let (th, pad) = (TITLE_H, MARK_PAD);
     let w = lines.iter().map(|s| text_w(s, th)).fold(0.0, f64::max) + 2.0 * pad;
-    let (tx, cy) = title_line(rect);
-    let after_title = if title.is_empty() {
-        rect[0]
-    } else {
-        tx + text_w(title, TITLE_H) + MARK_GAP
-    };
     let x = (rect[0] + rect[2] - w).max(after_title);
     let base = cy + TITLE_LIFT;
     let low = base - MARK_STEP * (lines.len() - 1) as f64;
@@ -577,6 +577,7 @@ pub(super) fn plan_level_mark(
     for (k, s) in lines.iter().enumerate() {
         pen.text([x + pad, base - MARK_STEP * k as f64], th, 0.0, s, LEVELS);
     }
+    x + w
 }
 
 /// What a plan shows beside its title: the floor levels it stands for and, on a typical
@@ -585,6 +586,8 @@ pub(super) fn plan_level_mark(
 pub struct PlanMarks {
     pub levels: Vec<f64>,
     pub note: Option<String>,
+    /// The north arrow, where the project's country asks for one.
+    pub north: Option<super::North>,
 }
 
 /// The level mark of a plan and its room number note, under the title and the mark.
@@ -595,7 +598,11 @@ pub(super) fn plan_annotations(
     title: &str,
     pm: &PlanMarks,
 ) {
-    plan_level_mark(pen, rect, standard, title, &pm.levels);
+    let right = plan_level_mark(pen, rect, standard, title, &pm.levels);
+    if let Some(n) = &pm.north {
+        let note = pm.note.as_ref().map_or(0.0, |s| title_line(rect).0 + text_w(s, SCALE_H));
+        super::dset_country::draw_north(pen, right.max(note), rect[1], n);
+    }
     let Some(note) = &pm.note else {
         return;
     };
@@ -858,6 +865,10 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
             &own
         }
     };
+    let north = match vps.iter().any(|v| matches!(v.1.view, ViewRef::Plan { .. })) {
+        true => super::North::of(m, &s.standard, ctx)?,
+        false => None,
+    };
     let details = m.viewport_details(id).map_err(me)?;
     let area = DrawArea::of(&s.standard, dr.width, dr.height);
     for (k, ((vid, v), d)) in vps.iter().zip(&views).enumerate() {
@@ -888,6 +899,7 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
             let pm = PlanMarks {
                 levels: plan_marks(&s, level, &levels),
                 note: notes[k].clone(),
+                north: north.clone(),
             };
             plan_annotations(&mut pen, below, &s.standard, &v.title, &pm);
         }
