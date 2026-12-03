@@ -29,10 +29,9 @@ concurrency:
   group: branch-check-${{ inputs.branch || github.ref }}
   cancel-in-progress: true
 env:
-  CARGO_TERM_COLOR: never
+  # the same values as in ci.yml: rust-cache hashes them, other values never find the cache of main
+  CARGO_TERM_COLOR: always
   CARGO_INCREMENTAL: "0"
-  CARGO_PROFILE_DEV_DEBUG: "0"
-  CARGO_PROFILE_TEST_DEBUG: "0"
   RUST_TOOLCHAIN: "1.95.0"
 
 jobs:
@@ -80,6 +79,9 @@ jobs:
         run: python tools/name_lint.py 2>&1 | tee -a check.log
       - name: tests
         shell: bash
+        env:
+          # the log is read by line patterns
+          CARGO_TERM_COLOR: never
         run: |
           for p in $pkgs; do
             case $p in
