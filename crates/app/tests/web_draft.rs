@@ -64,6 +64,44 @@ fn a_draft_built_in_memory_passes_the_contract_and_diffs_against_the_tip() {
     assert!(diff["removed"].as_array().unwrap().iter().any(|k| k == key.as_str()), "{key} in {}", diff["removed"]);
 }
 
+#[test]
+fn no_part_of_the_package_carries_a_price() {
+    use ddc_model::{MaterialRate, Model};
+    fn names(v: &Value, out: &mut Vec<String>) {
+        match v {
+            Value::Object(o) => o.iter().for_each(|(k, x)| {
+                out.push(k.to_lowercase());
+                names(x, out);
+            }),
+            Value::Array(a) => a.iter().for_each(|x| names(x, out)),
+            Value::String(t) if t.starts_with(['{', '[']) => {
+                if let Ok(x) = serde_json::from_str(t) {
+                    names(&x, out);
+                }
+            }
+            _ => {}
+        }
+    }
+    let mut ed = example();
+    let material = ed.model.sql().query_row("SELECT material FROM wall_type_layer LIMIT 1", [], |r| r.get::<_, String>(0)).unwrap();
+    let rate = MaterialRate { value: 200.0, unit: "m3".into() };
+    ed.model.set_material_rate(&material, Some(&rate)).unwrap();
+    let (manifest, files) = draft(&mut ed, None);
+    let mut n = vec![];
+    names(&manifest, &mut n);
+    for r in read_parquet(files["elements.parquet"].clone()).unwrap() {
+        names(&ddc_app::link::publish::row_json(&r), &mut n);
+    }
+    let glb = &files["geometry.glb"];
+    let len = u32::from_le_bytes(glb[12..16].try_into().unwrap()) as usize;
+    names(&serde_json::from_slice(&glb[20..20 + len]).unwrap(), &mut n);
+    assert!(n.iter().any(|k| k == "ddc_layers"), "the layers are read");
+    let bad: Vec<_> = n.iter().filter(|k| k.contains("price") || k.contains("cost") || k.split('_').any(|p| p == "rate")).collect();
+    assert!(bad.is_empty(), "{bad:?}");
+    assert_eq!(Model::from_bytes(&files["model.ddc"]).unwrap().material_rate(&material).unwrap(), None);
+    assert_eq!(ed.model.material_rate(&material).unwrap(), Some(rate));
+}
+
 /// The demo stand's tip revision: the DE example's package, written to `DDC_DEMO_DDCREV`.
 /// `cargo test -p ddc-app --features link --test web_draft -- --ignored demo`
 #[test]
