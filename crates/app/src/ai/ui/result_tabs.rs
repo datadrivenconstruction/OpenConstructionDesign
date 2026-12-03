@@ -338,6 +338,10 @@ fn standing(l: &mut Loaded, ed: &Editor, receipt: i64, key: ModelKey) -> Result<
 
 /// Runs what a tab asked for.
 pub fn act(st: &mut State, app: &mut EditorApp, d: Do) {
+    if crate::ai::apply_job::away() {
+        // the model is not here: nothing to look at, nothing to write to
+        return;
+    }
     match d {
         Do::Toggle(id) => {
             st.open = if st.open == Some(id) { None } else { Some(id) };

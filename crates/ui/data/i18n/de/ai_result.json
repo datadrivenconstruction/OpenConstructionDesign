@@ -30,5 +30,25 @@
  "ai_result.checks.more": {
   "one": "# weiterer wird nicht aufgeführt",
   "other": "# weitere werden nicht aufgeführt"
- }
+ },
+ "ai_result.changed.created": "Erstellt ({n})",
+ "ai_result.changed.changed": "Geändert ({n})",
+ "ai_result.changed.deleted": "Gelöscht ({n})",
+ "ai_result.changed.tick.tip": "Häkchen entfernen, um es unten zu löschen",
+ "ai_result.changed.row.tip": "Auswählen und heranzoomen",
+ "ai_result.changed.row_changed.tip": "Auswählen und heranzoomen. Es war vorher da und kann hier nicht entfernt werden.",
+ "ai_result.changed.row_deleted.tip": "Gelöscht, daher gibt es nichts zu zeigen",
+ "ai_result.changed.remove": {
+  "one": "# ohne Häkchen entfernen",
+  "other": "# ohne Häkchen entfernen"
+ },
+ "ai_result.changed.remove.tip": "Löscht diese Elemente. Ein Schritt zum Rückgängigmachen.",
+ "ai_result.changed.remove_none": "Ohne Häkchen entfernen",
+ "ai_result.changed.remove_none.tip": "Entfernen Sie zuerst das Häkchen bei einem erstellten Element",
+ "ai_result.changed.along": "Wird mit entfernt: {list}",
+ "ai_result.changed.tick_all": "Alle ankreuzen",
+ "ai_result.changed.tick_all.tip": "Alle erstellten Elemente behalten",
+ "ai_result.changed.back": "Vor diesen Schritt zurück",
+ "ai_result.changed.back.tip": "Nimmt dieses Ergebnis und alles danach zurück",
+ "ai_result.changed.back_off.tip": "Dieser Schritt lässt sich von hier nicht mehr zurücknehmen"
 }

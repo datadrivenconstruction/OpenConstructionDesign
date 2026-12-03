@@ -38,5 +38,29 @@
   "few": "# أخرى غير معروضة",
   "many": "# أخرى غير معروضة",
   "other": "# أخرى غير معروضة"
- }
+ },
+ "ai_result.changed.created": "أُنشئ ({n})",
+ "ai_result.changed.changed": "غُيّر ({n})",
+ "ai_result.changed.deleted": "حُذف ({n})",
+ "ai_result.changed.tick.tip": "أزل العلامة لحذفه من الأسفل",
+ "ai_result.changed.row.tip": "تحديد وتكبير",
+ "ai_result.changed.row_changed.tip": "تحديد وتكبير. كان موجودًا من قبل، لذا لا يمكن حذفه هنا.",
+ "ai_result.changed.row_deleted.tip": "حُذف، فلا شيء لعرضه",
+ "ai_result.changed.remove": {
+  "zero": "إزالة # غير محدد",
+  "one": "إزالة عنصر غير محدد",
+  "two": "إزالة عنصرين غير محددين",
+  "few": "إزالة # غير محددة",
+  "many": "إزالة # غير محدد",
+  "other": "إزالة # غير محدد"
+ },
+ "ai_result.changed.remove.tip": "يحذف هذه العناصر. خطوة تراجع واحدة.",
+ "ai_result.changed.remove_none": "إزالة غير المحدد",
+ "ai_result.changed.remove_none.tip": "أزل العلامة عن عنصر منشأ أولًا",
+ "ai_result.changed.along": "سيُحذف معها أيضًا: {list}",
+ "ai_result.changed.tick_all": "تحديد الكل",
+ "ai_result.changed.tick_all.tip": "الاحتفاظ بكل العناصر المنشأة",
+ "ai_result.changed.back": "العودة إلى ما قبل هذه الخطوة",
+ "ai_result.changed.back.tip": "يتراجع عن هذه النتيجة وكل ما تلاها",
+ "ai_result.changed.back_off.tip": "لم يعد ممكنًا التراجع عن هذه الخطوة من هنا"
 }

@@ -34,5 +34,27 @@
   "few": "Ещё # не показаны",
   "many": "Ещё # не показано",
   "other": "Ещё # не показаны"
- }
+ },
+ "ai_result.changed.created": "Создано ({n})",
+ "ai_result.changed.changed": "Изменено ({n})",
+ "ai_result.changed.deleted": "Удалено ({n})",
+ "ai_result.changed.tick.tip": "Снимите отметку, чтобы убрать элемент ниже",
+ "ai_result.changed.row.tip": "Выбрать и приблизить",
+ "ai_result.changed.row_changed.tip": "Выбрать и приблизить. Элемент был до результата, поэтому здесь его не убрать.",
+ "ai_result.changed.row_deleted.tip": "Удалено, показать нечего",
+ "ai_result.changed.remove": {
+  "one": "Убрать # без отметки",
+  "few": "Убрать # без отметки",
+  "many": "Убрать # без отметки",
+  "other": "Убрать # без отметки"
+ },
+ "ai_result.changed.remove.tip": "Удаляет эти элементы. Один шаг отмены.",
+ "ai_result.changed.remove_none": "Убрать без отметки",
+ "ai_result.changed.remove_none.tip": "Сначала снимите отметку с созданного элемента",
+ "ai_result.changed.along": "Вместе с ними удалится: {list}",
+ "ai_result.changed.tick_all": "Отметить все",
+ "ai_result.changed.tick_all.tip": "Оставить все созданные элементы",
+ "ai_result.changed.back": "Вернуться до этого шага",
+ "ai_result.changed.back.tip": "Отменяет этот результат и всё, что сделано после",
+ "ai_result.changed.back_off.tip": "Отсюда этот шаг уже не отменить"
 }
