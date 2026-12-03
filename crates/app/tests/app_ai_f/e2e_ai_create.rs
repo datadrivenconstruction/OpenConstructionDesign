@@ -445,7 +445,7 @@ fn a_spiral_stair_that_climbs_too_little_per_turn_is_refused() {
                 "shape": "spiral",
                 "radius": 1.1,
                 "core": 0.3,
-                "turn": 9.5,
+                "turn": 544.3,
                 "width": 0.8,
                 "max_riser": 0.15,
                 "landing": 1.2
