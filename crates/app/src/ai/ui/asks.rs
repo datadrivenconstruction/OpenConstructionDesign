@@ -143,12 +143,15 @@ pub(super) fn card(ui: &mut Ui, st: &mut PanelUi, cx: &Cx<'_>, mode: ddc_ai::Mod
     words(ui, &a.question, th.font(Role::BodyStrong), th.c("text.primary"));
     ui.add_space(space::XS);
     let digit = if st.card.in_card { typed_digit(ui) } else { None };
+    let mut ids = Vec::with_capacity(a.options.len());
     for (k, (label, note)) in a.options.iter().enumerate() {
         let on = st.asks.answers[i] == *label && st.asks.own[i].trim().is_empty();
         let best = k == 0 && a.options.len() > 1;
         let cap = st.card.in_card.then_some(k).filter(|k| *k < 9);
         let by_key = digit == Some(k);
-        if option_row(ui, cx, (i, k), on, label, note, best, cap) || by_key {
+        let (clicked, oid) = option_row(ui, cx, (i, k), on, label, note, best, cap);
+        ids.push(oid);
+        if clicked || by_key {
             st.asks.own[i].clear();
             st.asks.answers[i] = if on { String::new() } else { label.clone() };
             if asks.len() == 1 && !on {
@@ -156,6 +159,16 @@ pub(super) fn card(ui: &mut Ui, st: &mut PanelUi, cx: &Cx<'_>, mode: ddc_ai::Mod
             }
         }
         ui.add_space(space::XS);
+    }
+    if st.card.in_card && !ui.ctx().wants_keyboard_input() {
+        // arrows walk the answers, Enter on the focused one picks it
+        if let Some(at) = ids.iter().position(|id| ui.memory(|m| m.has_focus(*id))) {
+            for (key, down) in [(egui::Key::ArrowDown, true), (egui::Key::ArrowUp, false)] {
+                if ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, key)) {
+                    ui.memory_mut(|m| m.request_focus(ids[super::card::next_option(ids.len(), at, down)]));
+                }
+            }
+        }
     }
     let hint = cat.t("ai.ask.own");
     let r = ui.add(
@@ -191,7 +204,7 @@ fn option_row(
     note: &str,
     best: bool,
     cap: Option<usize>,
-) -> bool {
+) -> (bool, egui::Id) {
     let (th, cat) = (cx.th, cx.cat);
     let rtl = ddc_ui::i18n::rtl();
     let r = ui
@@ -248,7 +261,7 @@ fn option_row(
         let ring = egui::Stroke::new(2.0, th.c("accent"));
         ui.painter().rect_stroke(r.rect, th.radius("lg"), ring, egui::StrokeKind::Inside);
     }
-    r.clicked()
+    (r.clicked(), r.id)
 }
 
 /// Side of the round mark in front of an answer.

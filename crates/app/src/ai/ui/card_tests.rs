@@ -393,7 +393,8 @@ fn elements_under_the_card_get_a_tag_at_the_free_edge_and_close_ones_merge() {
     let pane = Rect::from_min_size(pos2(0.0, 0.0), vec2(1000.0, 600.0));
     let card = Rect::from_min_size(pos2(612.0, 200.0), vec2(376.0, 388.0));
     let free = free_of(pane, card);
-    let under = [pos2(700.0, 300.0), pos2(705.0, 310.0), pos2(900.0, 500.0)];
+    let w = [0.0; 3];
+    let under = [(pos2(700.0, 300.0), w), (pos2(705.0, 310.0), w), (pos2(900.0, 500.0), w)];
     let t = tags(pane, free, under);
     assert!(!t.is_empty() && t.iter().map(|t| t.n).sum::<usize>() == 3, "{t:?}");
     for tag in &t {
@@ -401,7 +402,7 @@ fn elements_under_the_card_get_a_tag_at_the_free_edge_and_close_ones_merge() {
     }
     assert!(t.len() < 3, "two near ones merge: {t:?}");
     // an element on the free part, or off the pane, needs no tag
-    assert!(tags(pane, free, [pos2(100.0, 100.0), pos2(-50.0, 10.0), pos2(5000.0, 10.0)]).is_empty());
+    assert!(tags(pane, free, [(pos2(100.0, 100.0), w), (pos2(-50.0, 10.0), w), (pos2(5000.0, 10.0), w)]).is_empty());
     // nothing is covered when the whole pane is free
     assert!(tags(pane, pane, under).is_empty());
 }
@@ -424,4 +425,66 @@ fn a_run_of_the_same_finished_step_is_one_line_and_a_failure_stands_alone() {
     let refs: Vec<&Step> = run.iter().collect();
     assert_eq!(super::steps::grouped(&refs), vec![(0, 3), (3, 1), (4, 1), (5, 1), (6, 1)]);
     assert_eq!(super::steps::grouped(&[]), vec![]);
+}
+
+#[test]
+fn a_tag_remembers_where_its_first_element_is() {
+    let pane = Rect::from_min_size(pos2(0.0, 0.0), vec2(1000.0, 600.0));
+    let free = free_of(pane, Rect::from_min_size(pos2(612.0, 200.0), vec2(376.0, 388.0)));
+    let t = tags(pane, free, [(pos2(700.0, 300.0), [1.0, 2.0, 3.0]), (pos2(702.0, 302.0), [9.0, 9.0, 9.0])]);
+    assert_eq!((t.len(), t[0].n, t[0].to), (1, 2, [1.0, 2.0, 3.0]));
+}
+
+#[test]
+fn answers_walk_with_the_arrows_and_stop_at_the_ends() {
+    assert_eq!(next_option(3, 0, true), 1);
+    assert_eq!(next_option(3, 2, true), 2);
+    assert_eq!(next_option(3, 1, false), 0);
+    assert_eq!(next_option(3, 0, false), 0);
+    assert_eq!(next_option(0, 0, true), 0);
+}
+
+#[test]
+fn ctrl_j_opens_then_focuses_then_folds() {
+    assert_eq!(ctrl_j(false, false, false), JKey::Open);
+    assert_eq!(ctrl_j(false, true, true), JKey::Open);
+    assert_eq!(ctrl_j(true, true, false), JKey::Expand);
+    assert_eq!(ctrl_j(true, false, false), JKey::FocusInput);
+    assert_eq!(ctrl_j(true, false, true), JKey::Collapse);
+}
+
+#[test]
+fn esc_closes_the_menu_then_the_preview_then_stops_then_leaves_and_never_clears_or_folds() {
+    use Esc::*;
+    assert_eq!(esc_step(true, true, true, true), CloseMenu);
+    assert_eq!(esc_step(false, true, true, true), ClosePreview);
+    assert_eq!(esc_step(false, false, true, true), Stop);
+    assert_eq!(esc_step(false, false, false, true), Blur);
+    assert_eq!(esc_step(false, false, false, false), Nothing);
+    // the card stays open and the draft stays: Esc only ever changes focus or stops a turn
+    let mut st = PanelUi::default();
+    st.card.prefs = CardPrefs::fresh();
+    st.input = "keep me".into();
+    let mode = st.card.prefs.mode;
+    let _ = esc_step(false, false, false, true);
+    assert_eq!((st.input.as_str(), st.card.prefs.mode), ("keep me", mode));
+}
+
+#[test]
+fn the_card_fill_is_solid_and_text_on_it_passes_aa_over_any_line() {
+    use ddc_ui::theme::{contrast, over_rgba};
+    for mode in [ddc_ui::Mode::Light, ddc_ui::Mode::Dark] {
+        let th = ddc_ui::Theme::new(mode, ddc_ui::Density::Compact);
+        let fill = solid_fill(&th);
+        assert_eq!(fill.a(), 255);
+        for fg in ["text.primary", "text.secondary", "error", "ai.accent"] {
+            let r = contrast(over_rgba(th.c(fg), fill), fill);
+            assert!(r >= 4.5, "{mode:?} {fg} on the solid fill: {r:.2}");
+        }
+    }
+    // the translucent overlay over a white line was below AA in the dark theme
+    let th = ddc_ui::Theme::new(ddc_ui::Mode::Dark, ddc_ui::Density::Compact);
+    let white = egui::Color32::WHITE;
+    let thin = over_rgba(th.c("bg.overlay"), white);
+    assert!(contrast(over_rgba(th.c("error"), thin), thin) < 4.5);
 }
