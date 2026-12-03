@@ -34,8 +34,10 @@ fn link(erp: &MockErp, dir: &Path) -> PathBuf {
     f
 }
 
+/// Connections and requests that reached the server.
 fn asks(erp: &MockErp) -> usize {
-    erp.state().requests.len()
+    let st = erp.state();
+    st.connections + st.requests.len()
 }
 
 /// Frames for a while: a worker started by mistake gets its time.
