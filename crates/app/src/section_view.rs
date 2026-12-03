@@ -57,31 +57,23 @@ pub fn mat_class(m: &str) -> usize {
     ddc_model::material_look::look_of(m).map_or(5, |l| ddc_model::material_hatch::poche_class(l.key))
 }
 
-/// Drawing element -> editor selection.
+/// Drawing element -> editor selection. The model names most drawn elements by their table and
+/// the structural bodies by their kind ("footing").
 pub fn sel_of(table: &str, element: i64) -> Option<Sel> {
-    match table {
-        "wall" => Some(Sel::Wall(element)),
-        "opening" => Some(Sel::Opening(element)),
-        "slab" => Some(Sel::Slab(element)),
-        "curtain_wall" => Some(Sel::Curtain(element)),
-        "mep_run" => Some(Sel::Mep(element)),
-        "comp" => Some(Sel::Comp(element)),
-        "ramp" => crate::editor::structx::sel("ramp", element),
-        _ => None,
+    match crate::elem::by_table(table) {
+        Some(f) => f.sel(element),
+        None => crate::editor::structx::sel(table, element),
     }
 }
 
 fn selected(ed: &Editor, table: &str, element: i64) -> bool {
-    ed.selection.iter().any(|s| match (*s, table) {
-        (Sel::Wall(i), "wall") | (Sel::Opening(i), "opening") | (Sel::Slab(i), "slab") => {
-            i == element
-        }
-        (Sel::Curtain(i), "curtain_wall") | (Sel::Panel(i, _), "curtain_wall") => i == element,
-        (Sel::Mep(i), "mep_run") | (Sel::Comp(i), "comp") => i == element,
-        (Sel::Ext(c, i), "ramp") => {
-            i == element && crate::editor::structx::kind_of(c) == Some("ramp")
-        }
-        _ => false,
+    if ed.selection.is_empty() {
+        return false;
+    }
+    let own = sel_of(table, element);
+    ed.selection.iter().any(|s| match *s {
+        Sel::Panel(i, _) => table == "curtain_wall" && i == element,
+        s => own == Some(s),
     })
 }
 
@@ -1020,6 +1012,50 @@ mod tests {
         assert_eq!(mat_class("Glass"), 3);
         assert_eq!(mat_class("Door"), 4);
         assert_eq!(mat_class("gypsum"), 5);
+    }
+
+    /// Every element a cut through the whole fixture draws is selected by a click and shows it.
+    #[test]
+    fn every_drawn_kind_is_selectable_in_a_section() {
+        let fx = crate::geom_props::tests::fixture();
+        let mut ed = fx.ed;
+        let [x0, y0, x1, y1] = ed.model.plan_bbox().unwrap().unwrap();
+        let (mx, my) = ((x0 + x1) / 2.0, (y0 + y1) / 2.0);
+        let spec = |a, b, depth| ddc_model::SectionSpec {
+            kind: ddc_model::ViewKind::Section,
+            name: "S".into(),
+            a,
+            b,
+            depth,
+            far_clip: false,
+        };
+        let mut drawn = std::collections::BTreeMap::new();
+        for s in [
+            spec((x0 - 1.0, y0 - 1.0), (x1 + 1.0, y0 - 1.0), y1 - y0 + 2.0),
+            spec((x0 - 1.0, my), (x1 + 1.0, my), y1 - y0),
+            spec((mx, y0 - 1.0), (mx, y1 + 1.0), x1 - x0),
+        ] {
+            for p in ed.model.section_view(&s, &[]).unwrap().prims {
+                if let ViewPrim::SectionCut { table, element, .. } | ViewPrim::Edge { table, element, .. } = p {
+                    drawn.insert(table, element);
+                }
+            }
+        }
+        // the kinds a click used to miss are really in the drawing
+        for t in ["col", "beam", "stair", "roof", "footing"] {
+            assert!(drawn.contains_key(t), "{t} is not drawn: {:?}", drawn.keys());
+        }
+        for (t, id) in drawn {
+            let s = sel_of(t, id).unwrap_or_else(|| panic!("{t} cannot be selected in a section"));
+            ed.selection = vec![s];
+            assert!(selected(&ed, t, id), "{t}: the selected element is not marked");
+            let f = crate::elem::of_sel(s).map(|f| f.table);
+            assert_eq!(f, Some(if t == "footing" { "iso_footing" } else { t }), "{t}");
+            ed.selection.clear();
+            assert!(!selected(&ed, t, id), "{t}");
+        }
+        ed.selection = vec![Sel::Panel(5, 0)];
+        assert!(selected(&ed, "curtain_wall", 5) && !selected(&ed, "curtain_wall", 6));
     }
 
     #[test]
