@@ -162,18 +162,28 @@ pub fn hover_all(ctx: &egui::Context, seqs: &[u32]) {
 /// The step under the pointer: marked this frame or the one before, so the step card drawn above
 /// the plan card still lights from a plan row.
 pub fn is_lit(ctx: &egui::Context, seq: u32) -> bool {
+    lit_steps(ctx).contains(&seq)
+}
+
+/// The first of them.
+#[cfg(test)]
+pub fn lit(ctx: &egui::Context) -> Option<u32> {
+    lit_steps(ctx).first().copied()
+}
+
+fn lit_steps(ctx: &egui::Context) -> Vec<u32> {
     let now = ctx.cumulative_pass_nr();
     let Some((pass, seqs)) = ctx.data(|d| d.get_temp::<(u64, Vec<u32>)>(hot_id())) else {
-        return false;
+        return vec![];
     };
-    if pass + 1 < now || !seqs.contains(&seq) {
-        return false;
+    if pass + 1 < now {
+        return vec![];
     }
     if pass < now {
         // one more frame clears it once the pointer has left
         ctx.request_repaint();
     }
-    true
+    seqs
 }
 
 #[cfg(test)]
