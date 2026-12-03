@@ -170,7 +170,32 @@ pub fn set_mac(on: bool) {
 
 /// Key names as the keyboard in use prints them; for showing only, never for parsing.
 pub fn os_keys(s: &str) -> String {
-    keys_for(s, MAC.load(std::sync::atomic::Ordering::Relaxed))
+    let (mac, lang) = keyboard();
+    keys_in(s, mac, lang)
+}
+
+/// Mac keyboard or not, and the interface language.
+fn keyboard() -> (bool, crate::Lang) {
+    #[cfg(test)]
+    if let Some(k) = KEYBOARD_HERE.with(std::cell::Cell::get) {
+        return k;
+    }
+    (MAC.load(std::sync::atomic::Ordering::Relaxed), crate::i18n::current())
+}
+
+#[cfg(test)]
+thread_local! {
+    /// A test's own keyboard, so that tests running beside it keep theirs.
+    pub(crate) static KEYBOARD_HERE: std::cell::Cell<Option<(bool, crate::Lang)>> = const { std::cell::Cell::new(None) };
+}
+
+/// German keyboards print Strg where others print Ctrl; a Mac has Cmd in every language.
+fn keys_in(s: &str, mac: bool, lang: crate::Lang) -> String {
+    let t = keys_for(s, mac);
+    if !mac && lang == crate::Lang::De {
+        return t.replace("Ctrl", "Strg");
+    }
+    t
 }
 
 fn keys_for(s: &str, mac: bool) -> String {
