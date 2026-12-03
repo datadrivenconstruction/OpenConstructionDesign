@@ -14,7 +14,7 @@ for lang in ("en", "de", "ar", "es"):
             lines += [f"fam-part {n}", "frames 8", f"shot {name}_{n}.png"]
             at = {0: "688,214", 1: "410,250", 4: "688,214", 5: "450,278"}.get(n)
             if at:
-                lines += [f"hover {at}", "frames 90", f"shot {name}_{n}h.png", "hover 640,700", "frames 8"]
+                lines += [f"point {at}", "frames 90", f"shot {name}_{n}h.png", "point 640,700", "frames 8"]
         body = chr(10).join(lines) + chr(10)
         f = f"shots/{name}.txt"
         open(f, "w", encoding="utf8").write(body)
