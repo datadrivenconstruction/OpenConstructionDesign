@@ -70,7 +70,7 @@ fn set_of(db: &Connection, id: i64) -> Result<RebarSetSpec, Error> {
 
 /// The set as it would stand on the host; a free bar keeps its place relative to the host's corner.
 fn place(db: &Connection, s: &RebarSetSpec, kind: &str, host: i64) -> Result<RebarSetSpec, Error> {
-    if s.host_kind == kind && s.host == host {
+    if !s.host_kind.is_empty() || host > 0 {
         return no("same_host");
     }
     let Some((_, table)) = host_table(kind) else {

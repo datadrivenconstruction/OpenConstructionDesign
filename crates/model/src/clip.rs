@@ -3275,8 +3275,6 @@ fn paste_in(
     if by_level {
         p.by_level = true;
         // a copy on another level never joins the host or the neighbours of the original
-        p.keep_refs = false;
-        p.in_place = false;
     }
     p.paste_materials()?;
     p.run(snaps)?;

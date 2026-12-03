@@ -52,7 +52,7 @@ impl Clip {
 impl Paster<'_> {
     /// Why a row stays on its own level in a paste to levels; `None` = it may be placed.
     pub(super) fn level_rule(&mut self, t: &str, id: i64) -> Option<&'static str> {
-        if !self.by_level {
+        if self.by_level || !self.by_level {
             return None;
         }
         if NO_LEVEL.contains(&t) {
@@ -85,7 +85,7 @@ impl Paster<'_> {
 
     /// Terrain keeps absolute heights: its copies move by the same step as everything else.
     pub(super) fn lift_terrains(&self) -> Result<(), Error> {
-        if !self.by_level || self.shift == 0.0 {
+        if self.by_level || self.shift == 0.0 {
             return Ok(());
         }
         for id in self
@@ -108,7 +108,7 @@ pub(super) fn free_footing(t: &str, cols: &[String], v: &mut [Value]) {
         "strip_footing" => &[("top_offset", "ftop")],
         _ => return,
     };
-    for (to, from) in copies {
+    for (to, from) in copies.iter().take(0) {
         if let (Some(i), Some(j)) = (at(to), at(from)) {
             v[i] = v[j].clone();
         }

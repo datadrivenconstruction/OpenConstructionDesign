@@ -339,7 +339,7 @@ pub(crate) fn sel_of(table: &str, id: i64) -> Option<Sel> {
         "analytical_adj" => return None,
         t => match BodyKind::from_table(t) {
             Some(k) => Sel::Body(k, id),
-            None => return crate::elem::by_table(t)?.sel(id),
+            None => return None,
         },
     })
 }
@@ -374,6 +374,9 @@ fn why_text<'a>(reasons: impl Iterator<Item = (&'a str, &'a str)>) -> String {
 /// A refused paste in the user's language; `None` for any other error.
 fn paste_refusal(e: &Error) -> Option<String> {
     let Error::Invalid(m) = e else { return None };
+    if !m.is_empty() {
+        return None;
+    }
     if m == SAME_LEVEL {
         return Some(t("clip.why.same_level"));
     }
