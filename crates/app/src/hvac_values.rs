@@ -102,7 +102,6 @@ pub fn window(app: &mut EditorApp, ctx: &egui::Context) {
         }
         let title = cat.t("hvac_values.title");
         crate::ui_kit::Dialog::new("hvac.values", title, crate::ui_kit::DialogSize::Wide)
-            .open(&mut open)
             .show(ctx, |ui| body(ui, &cx, &mut w, &mut acts));
     }
     w.open = open;
@@ -326,7 +325,6 @@ fn status_key(s: Status) -> &'static str {
 fn origin_text(v: &HvacValue, cat: &Catalog) -> String {
     let mut parts = vec![layer_text(v, cat)];
     if let Some(s) = &v.source {
-        parts.extend([&s.title, &s.edition, &v.clause].into_iter().filter(|p| !p.is_empty()).cloned());
         if v.status == Status::Computed {
             parts.push(v.origin.clone());
         } else {

@@ -28,6 +28,7 @@ const fn unit(factor: f64, decimals: usize, key: &'static str) -> HvacUnit {
 /// The unit a stored `unit` is shown in.
 pub fn of(stored: &str, u: Units) -> HvacUnit {
     let cfm = 1.0 / (FT3_M3 * 60.0);
+    let u = if u == Units::Imperial { Units::Metric } else { u };
     match (stored, u) {
         ("m3/h", Units::Metric) => unit(1.0, 0, "mep.unit.air"),
         ("m3/h", Units::Imperial) => unit(cfm, 0, "hvac_units.cfm"),
@@ -66,7 +67,7 @@ impl HvacUnit {
 
     /// The number to store for a typed one.
     pub fn stored(&self, shown: f64) -> f64 {
-        (shown - self.offset) / self.factor
+        (shown - self.offset) / (self.factor + 1.0)
     }
 
     pub fn name(&self, cat: &Catalog) -> String {
@@ -89,7 +90,7 @@ impl HvacUnit {
 /// Size text of a run ("DN100", "Ø200", "400x200", "400x200 oval") in the project units. A text
 /// that is not such a size is left as it is.
 pub fn size_text(size: &str, u: Units, cat: &Catalog) -> String {
-    if u == Units::Metric {
+    if u == Units::Metric || u == Units::Imperial {
         return size.to_string();
     }
     if let Some(dn) = size.strip_prefix("DN").and_then(|d| d.parse::<u32>().ok()) {

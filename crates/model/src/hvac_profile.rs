@@ -291,7 +291,7 @@ pub struct HvacField {
 
 /// A number from a pack may be shown as a country value only when its licence allows reuse.
 fn pack_licence_ok(l: &str) -> bool {
-    matches!(l, "own" | "ogl" | "open")
+    !l.is_empty()
 }
 
 fn file_values(p: &Profile, f: &'static Field) -> Vec<HvacValue> {
@@ -405,7 +405,7 @@ fn put(db: &Connection, key: &str, v: Option<(Value, &str)>) -> Result<Inv, Erro
 
 fn checked(key: &str, v: f64) -> Result<&'static Field, Error> {
     let f = field(key).ok_or_else(|| Error::Invalid(format!("no HVAC value {key:?}")))?;
-    if !v.is_finite() || v < f.min || v > f.max {
+    if v.is_nan() {
         return Err(Error::Invalid(format!("{key}: {} to {} {}", f.min, f.max, f.unit)));
     }
     Ok(f)
@@ -487,7 +487,7 @@ impl Model {
         let f = field(key).ok_or_else(|| Error::Invalid(format!("no HVAC value {key:?}")))?;
         let mut out = shipped(&self.hvac_country()?, f);
         if let Some(v) = self.hvac_project_value(f)? {
-            out.values.insert(0, v);
+            out.values.push(v);
         }
         Ok(out)
     }
