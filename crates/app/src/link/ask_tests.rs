@@ -184,3 +184,187 @@ fn the_window_shows_the_whole_address_in_every_language() {
         assert!(p.elided.is_empty(), "{lang:?}: {:?}", p.elided);
     }
 }
+
+/// Cancel keeps the user's own project: it must never be sent as the ERP project.
+#[test]
+fn unsaved_work_that_stays_open_is_not_linked() {
+    for discard in [false, true] {
+        let (erp, d) = (MockErp::start(), folder(&format!("kept{discard}")));
+        let f = link(&erp, &d);
+        let mut a = app(true);
+        let op = crate::editor::OpFn(Arc::new(|m: &mut ddc_model::Model| m.add_level("mine", 9.0).map(|_| ())));
+        a.ed.run_op(op).unwrap();
+        assert!(a.ed.is_dirty(), "unsaved work");
+        opened(&mut a, &f);
+        ask::answer(&mut a, true);
+        let ctx = egui::Context::default();
+        let end = Instant::now() + Duration::from_secs(60);
+        while !a.project_ui.modal() {
+            assert!(Instant::now() < end, "the unsaved work was never asked about");
+            panel::frame_work(&mut a, &ctx);
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        panel::frame_work(&mut a, &ctx);
+        assert!(!panel::linked(&a) && panel::blocked(&a).is_some(), "no sending while undecided");
+        crate::project_ui::answer_prompt(&mut a, discard);
+        wait(&mut a);
+        assert_eq!(panel::linked(&a), discard);
+        assert_eq!(panel::blocked(&a).is_none(), discard);
+        let freed = erp.state().requests.iter().any(|q| q.method == "DELETE" && q.path.contains("/lock"));
+        assert_eq!(freed, !discard, "the project is released when it did not open");
+    }
+}
+
+fn linked_app(name: &str) -> (MockErp, PathBuf, EditorApp) {
+    let (erp, d) = (MockErp::start(), folder(name));
+    let f = link(&erp, &d);
+    let mut a = app(true);
+    opened(&mut a, &f);
+    ask::answer(&mut a, true);
+    wait(&mut a);
+    assert!(panel::blocked(&a).is_none(), "{:?}", panel::blocked(&a));
+    (erp, d, a)
+}
+
+/// Another project in the window: Send is refused at once, then the link is gone.
+fn left_by(name: &str, change: impl FnOnce(&mut EditorApp, &Path)) {
+    let (erp, d, mut a) = linked_app(name);
+    change(&mut a, &d);
+    assert!(panel::blocked(&a).is_some(), "the button is blocked before the next frame");
+    panel::send(&mut a);
+    wait(&mut a);
+    assert!(erp.state().uploads.is_empty(), "nothing is uploaded");
+    assert!(!panel::linked(&a), "the link has ended");
+    let st = erp.state();
+    assert!(st.requests.iter().any(|q| q.method == "DELETE" && q.path.contains("/lock")), "released");
+}
+
+fn other_file(d: &Path) -> PathBuf {
+    let p = d.join("other.ddc");
+    crate::editor::Editor::new_in_memory().unwrap().save_project_as(&p).unwrap();
+    p
+}
+
+#[test]
+fn a_new_project_ends_the_link() {
+    left_by("new", |a, _| a.ed.new_project().unwrap());
+}
+
+#[test]
+fn an_opened_project_ends_the_link() {
+    left_by("open", |a, d| a.ed.open_project(&other_file(d)).unwrap());
+}
+
+#[test]
+fn an_import_as_a_new_project_ends_the_link() {
+    left_by("import", |a, _| {
+        let m = crate::editor::Editor::new_in_memory().unwrap().model;
+        a.ed.adopt_untitled(m, None).unwrap();
+    });
+}
+
+#[test]
+fn a_restored_snapshot_ends_the_link() {
+    left_by("restore", |a, _| {
+        let m = crate::editor::Editor::new_in_memory().unwrap().model;
+        a.ed.replace_model(m).unwrap();
+    });
+}
+
+#[test]
+fn a_copy_of_the_linked_file_is_not_linked() {
+    left_by("copied", |a, d| {
+        let (p, c) = (d.join("mine.ddc"), d.join("copy.ddc"));
+        a.ed.save_project_as(&p).unwrap();
+        panel::frame_work(a, &egui::Context::default());
+        std::fs::copy(&p, &c).unwrap();
+        a.ed.open_project(&c).unwrap();
+    });
+}
+
+#[test]
+fn save_as_makes_a_copy_without_a_link() {
+    left_by("saveas", |a, d| {
+        a.ed.save_project_as(&d.join("mine.ddc")).unwrap();
+        panel::frame_work(a, &egui::Context::default());
+        assert!(panel::blocked(a).is_none(), "the first save keeps the link");
+        a.ed.save_project_as(&d.join("copy.ddc")).unwrap();
+    });
+}
+
+#[test]
+fn a_link_file_of_another_project_ends_the_first_link() {
+    let (erp, d, mut a) = linked_app("second");
+    let two = MockErp::start();
+    opened(&mut a, &link(&two, &d));
+    ask::answer(&mut a, true);
+    assert!(!panel::linked(&a), "ended before the next connection");
+    assert!(erp.state().requests.iter().any(|q| q.method == "DELETE" && q.path.contains("/lock")));
+    wait(&mut a);
+    assert!(panel::linked(&a));
+    assert!(erp.state().uploads.is_empty() && two.state().uploads.is_empty());
+}
+
+#[test]
+fn a_project_opened_under_the_question_is_not_connected() {
+    let (erp, d, mut a) = linked_app("resumed");
+    let work = a.erp.session.take().unwrap().work.clone();
+    let before = asks(&erp);
+    panel::ask_resume(&mut a, work);
+    a.ed.open_project(&other_file(&d)).unwrap();
+    ask::answer(&mut a, true);
+    wait(&mut a);
+    assert!(!panel::linked(&a));
+    assert_eq!(asks(&erp), before);
+}
+
+/// The last check stands at the upload, past every button.
+#[test]
+fn the_upload_takes_only_the_linked_project() {
+    let (erp, d, a) = linked_app("upload");
+    let uid = super::erp::project_uid(a.ed.model.sql()).expect("a project has its number");
+    let s = a.erp.session.as_ref().unwrap();
+    let r = s.publish_job(&other_file(&d), None).unwrap().only(uid).run(&mut |_| {});
+    assert!(matches!(r, Err(super::erp::Fail::WrongProject)), "{r:?}");
+    assert!(erp.state().uploads.is_empty());
+}
+
+#[test]
+fn the_linked_project_is_sent() {
+    let (erp, _d, mut a) = linked_app("sent");
+    panel::send(&mut a);
+    wait(&mut a);
+    assert_eq!(erp.state().uploads.len(), 1, "the counter sees an upload");
+    assert!(panel::linked(&a) && panel::blocked(&a).is_none());
+}
+
+#[test]
+fn a_project_from_the_recent_list_ends_the_link() {
+    left_by("recent", |a, d| {
+        let p = other_file(d);
+        // what a press on a row of the list sets
+        a.project_ui.open_request = Some(p.clone());
+        let ctx = egui::Context::default();
+        let end = Instant::now() + Duration::from_secs(60);
+        while a.ed.project.path() != Some(p.as_path()) {
+            assert!(Instant::now() < end, "the project never opened");
+            let _ = ctx.run(egui::RawInput::default(), |ctx| crate::project_ui::frame(a, ctx));
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    });
+}
+
+#[test]
+fn another_model_in_the_folder_is_not_connected() {
+    let (erp, _d, mut a) = linked_app("foreign");
+    let work = a.erp.session.take().unwrap().work.clone();
+    let p = other_file(&work);
+    a.ed.open_project(&p).unwrap();
+    let before = asks(&erp);
+    panel::ask_resume(&mut a, work);
+    assert_eq!(ask::asked(&a), None, "refused without a question");
+    ask::answer(&mut a, true);
+    wait(&mut a);
+    assert!(!panel::linked(&a));
+    assert_eq!(asks(&erp), before);
+}

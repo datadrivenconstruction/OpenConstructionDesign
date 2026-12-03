@@ -168,6 +168,11 @@ impl State {
         self.job.is_some() || self.built.is_some()
     }
 
+    /// Whether a requested project replaces the open one is not settled yet.
+    pub fn undecided(&self) -> bool {
+        self.modal() || self.busy() || self.after_save.is_some() || self.after_drafts.is_some()
+    }
+
     /// The title the window has right now (the native title bar is looked up by it).
     pub fn applied_title(&self) -> &str {
         if self.applied.is_empty() {
@@ -1076,6 +1081,17 @@ fn act_of(main: Act, c: crate::unsaved::Choice) -> Act {
         Choice::Apply => main,
         Choice::Cancel => Act::Cancel,
         Choice::Discard => Act::Discard,
+    }
+}
+
+/// Test seam: answers the unsaved-work question with Discard (`true`) or Cancel.
+#[cfg(test)]
+pub(crate) fn answer_prompt(a: &mut EditorApp, discard: bool) {
+    let p = a.project_ui.prompt.take().expect("a question is open");
+    if discard {
+        proceed(a, p);
+    } else {
+        forget_pending(a);
     }
 }
 

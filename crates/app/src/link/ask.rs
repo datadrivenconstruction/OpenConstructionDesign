@@ -65,7 +65,7 @@ pub(super) fn window(a: &mut EditorApp, ctx: &egui::Context) {
     let (mut yes, mut no) = (false, false);
     let r = crate::ui_kit::modal_dialog("erp.consent", ctx, |ui| {
         ui.set_width(440.0);
-        ui.heading(ddc_ui::rtl::display(&c.t("erp.consent.title")).into_owned());
+        say(ui, &th, Role::DialogTitle, &c.t("erp.consent.title"), None);
         ui.add_space(ddc_ui::sem::space::SM);
         say(ui, &th, Role::Caption, &c.t("erp_ask.address"), Some(th.c("text.secondary")));
         ui.add(egui::Label::new(egui::RichText::new(&q.address).monospace().strong()).wrap());

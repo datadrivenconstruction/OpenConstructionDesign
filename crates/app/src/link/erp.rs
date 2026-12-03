@@ -24,6 +24,8 @@ pub enum Fail {
     Io(String),
     /// The revision (its number) is a converter model wrapped by the ERP: nothing to open or diff against.
     Imported(u32),
+    /// The file is not the project this link was made for.
+    WrongProject,
 }
 
 impl std::fmt::Display for Fail {
@@ -31,6 +33,7 @@ impl std::fmt::Display for Fail {
         match self {
             Fail::Link(e) => e.fmt(f),
             Fail::Generate(m) | Fail::Publish(m) | Fail::Io(m) => f.write_str(m),
+            Fail::WrongProject => f.write_str("not the project this link was made for"),
             Fail::Imported(n) => write!(f, "revision {n} is an imported model: the editor cannot build on it"),
         }
     }
@@ -95,7 +98,8 @@ impl Session {
         let ctx = linked.client.context(&linked.project_id)?;
         let work = work_dir(base, &linked.erp, &linked.project_id);
         std::fs::create_dir_all(work.join("revs")).map_err(|e| io(&work, e))?;
-        let meta = json!({"schema": "ddc-link-work/1", "erp_url": linked.erp.base, "project_id": linked.project_id,
+        let uid = work_uid(&work);
+        let meta = json!({"schema": "ddc-link-work/1", "project_uid": uid, "erp_url": linked.erp.base, "project_id": linked.project_id,
                           "project_name": ctx.project.name});
         let p = work.join("link.json");
         std::fs::write(&p, serde_json::to_vec_pretty(&meta).unwrap_or_default()).map_err(|e| io(&p, e))?;
@@ -186,6 +190,7 @@ impl Session {
             file: file.to_path_buf(),
             work: self.work.clone(),
             message,
+            only: None,
         })
     }
 
@@ -256,6 +261,21 @@ pub fn work_link(work: &Path) -> Result<(ErpUrl, String), Fail> {
     Ok((erp, meta["project_id"].as_str().unwrap_or_default().to_string()))
 }
 
+/// The number of the project the work folder was linked for.
+pub fn work_uid(work: &Path) -> Option<i64> {
+    let meta: Value = serde_json::from_slice(&std::fs::read(work.join("link.json")).ok()?).ok()?;
+    meta["project_uid"].as_i64()
+}
+
+/// Writes down which project the work folder is linked for.
+pub fn bind_work(work: &Path, uid: i64) -> Result<(), Fail> {
+    let p = work.join("link.json");
+    let mut meta: Value = serde_json::from_slice(&std::fs::read(&p).map_err(|e| io(&p, e))?)
+        .map_err(|e| Fail::Io(format!("{}: {e}", p.display())))?;
+    meta["project_uid"] = json!(uid);
+    std::fs::write(&p, serde_json::to_vec_pretty(&meta).unwrap_or_default()).map_err(|e| io(&p, e))
+}
+
 /// The work folder holding `file`, when `file` came from an ERP project.
 pub fn work_of(file: &Path) -> Option<PathBuf> {
     let d = file.parent()?;
@@ -306,11 +326,33 @@ pub struct PublishJob {
     file: PathBuf,
     work: PathBuf,
     message: Option<String>,
+    only: Option<i64>,
+}
+
+/// The project's own number (`meta.project_uid`), kept through saving.
+pub fn project_uid(db: &rusqlite::Connection) -> Option<i64> {
+    db.query_row("SELECT value FROM meta WHERE key='project_uid'", [], |r| r.get(0)).ok()
 }
 
 impl PublishJob {
+    /// Sends only a file that holds this project.
+    pub fn only(mut self, uid: i64) -> PublishJob {
+        self.only = Some(uid);
+        self
+    }
+
+    fn check(&self) -> Result<(), Fail> {
+        let Some(uid) = self.only else { return Ok(()) };
+        let db = rusqlite::Connection::open_with_flags(&self.file, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY);
+        match db.ok().and_then(|d| project_uid(&d)) {
+            Some(u) if u == uid => Ok(()),
+            _ => Err(Fail::WrongProject),
+        }
+    }
+
     /// Builds the package against the chain tip, uploads it, keeps it as the next parent.
     pub fn run(self, progress: &mut dyn FnMut(&str)) -> Result<RevisionView, Fail> {
+        self.check()?;
         progress("tip");
         let tip = self.client.chain_tip(&self.project_id)?;
         let parent = match &tip {
@@ -337,6 +379,10 @@ impl PublishJob {
             ..PublishArgs::default()
         };
         publish::publish(&args, progress).map_err(|e| Fail::Publish(format!("{}: {}", e.kind, e.msg)))?;
+        if let Err(e) = self.check() {
+            let _ = std::fs::remove_file(&out);
+            return Err(e);
+        }
         progress("upload");
         let up = self.client.upload(&self.project_id, &out);
         let v = match up {

@@ -480,6 +480,9 @@ fn another_module_adds_a_section_and_a_badge() {
     }
     let mut a = house(Lang::En);
     a.prefs.erp_hello_closed = true;
+    let ids = |a: &EditorApp| a.erp_page.sections.iter().map(|s| s.id).collect::<Vec<_>>();
+    let (mut want, badges) = (ids(&a), a.erp_page.badges.len());
+    want.push("test");
     add_section(&mut a, Section { id: "test", draw });
     add_badge(&mut a, badge);
     a.ed.selection = vec![Sel::Wall(a.ed.walls[0].id)];
@@ -487,7 +490,10 @@ fn another_module_adds_a_section_and_a_badge() {
     show(&mut a);
     assert!(Screen::new(1280.0).settle(&mut a).has("SECTION OF ANOTHER MODULE"));
     a.erp_page.forget(None);
-    assert_eq!((a.erp_page.sections.len(), a.erp_page.badges.len()), (1, 1), "another project keeps them");
+    assert_eq!((ids(&a), a.erp_page.badges.len()), (want, badges + 1), "another project keeps them");
+    assert!(mark::view(&a).unwrap().badges.iter().any(|b| b.text == "BADGE"), "the badge of this module");
+    show(&mut a);
+    assert!(Screen::new(1280.0).settle(&mut a).has("SECTION OF ANOTHER MODULE"), "the section is drawn again");
 }
 
 #[test]
