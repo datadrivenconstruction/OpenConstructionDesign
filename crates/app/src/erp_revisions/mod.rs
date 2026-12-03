@@ -524,6 +524,7 @@ fn demo(a: &mut EditorApp, s: &mut State) {
         return;
     }
     a.prefs.erp_link = true;
+    a.prefs.erp_hello_closed = true;
     if s.base.is_none() || DONE.get() || !a.erp_page.shown {
         return;
     }
