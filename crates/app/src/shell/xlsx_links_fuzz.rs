@@ -330,3 +330,32 @@ fn links_fuzz_reopen_keeps_record() {
         w.done();
     }
 }
+
+#[test]
+fn links_diag_undo_repeat() {
+    let bad = std::sync::Mutex::new(Vec::<String>::new());
+    std::thread::scope(|sc| {
+        for t in 0..8u64 {
+            let bad = &bad;
+            sc.spawn(move || {
+                for i in 0..60u64 {
+                    let mut w = world(&format!("diag{t}"), 1 + i % 3, [0, 0, 0]);
+                    let lim = limit(&w);
+                    w.apply().unwrap();
+                    assert_eq!(counts(&w.ed.model), lim);
+                    w.ed.undo();
+                    let pv = XlsxPreview::load(&mut w.ed.model, &w.book, false).unwrap();
+                    let added = pv.report.counts().added;
+                    if added != 3 {
+                        let rej: Vec<String> = pv.report.rejected.iter().map(|r| format!("{}:{}:{}", r.sheet, r.row, r.reason)).collect();
+                        let made = super::xlsx_links::load(&w.ed.model, &w.book).len();
+                        bad.lock().unwrap().push(format!("t{t} i{i} added {added} made {made} rejected {rej:?}"));
+                    }
+                    w.done();
+                }
+            });
+        }
+    });
+    let bad = bad.into_inner().unwrap();
+    assert!(bad.is_empty(), "{} of 480 runs: {:?}", bad.len(), bad);
+}
