@@ -553,6 +553,107 @@ fn goal_school() {
     goal(&CASES[3]);
 }
 
+/// Every run of the model: system, storey, section and route.
+fn probe_runs(ed: &Editor) -> BTreeMap<i64, String> {
+    let sql = "SELECT r.id, y.name||' | '||l.name||' | '||r.shape||' '||r.w||'x'||r.h||' | '||r.points \
+               FROM mep_run r JOIN mep_system y ON y.id=r.system JOIN level l ON l.id=r.level";
+    let mut st = ed.model.sql().prepare(sql).unwrap();
+    let rows = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
+    rows.collect::<Result<_, _>>().unwrap()
+}
+
+fn probe_marks(ed: &Editor) -> BTreeMap<i64, String> {
+    let sql = "SELECT ref, value FROM prop WHERE kind='mep_run' AND key='ProbeNote'";
+    let mut st = ed.model.sql().prepare(sql).unwrap();
+    let rows = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
+    rows.collect::<Result<_, _>>().unwrap()
+}
+
+fn probe_phases(ed: &Editor) -> BTreeMap<i64, (i64, i64)> {
+    let sql = "SELECT ref, rowid, created FROM elem_phase WHERE kind='mep_run'";
+    let mut st = ed.model.sql().prepare(sql).unwrap();
+    let rows = st.query_map([], |r| Ok((r.get(0)?, (r.get(1)?, r.get(2)?)))).unwrap();
+    rows.collect::<Result<_, _>>().unwrap()
+}
+
+fn probe(c: &Case) {
+    let _one = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+    let t = c.typology;
+    let mut ed = editor();
+    let spec = json!({"typology": t, "floors": c.floors, "lang": "en"});
+    let done = || vec![Script::Text("done".to_string())];
+    let provider = ScriptedProvider::new(vec![
+        vec![tool("generate_project", json!({"spec": spec}))],
+        done(),
+        vec![tool("revise_project", json!({"changes": {"floors": c.floors + 1}}))],
+        done(),
+    ]);
+    let mut s = start(&mut ed, cfg(provider.clone()));
+    turn(&mut s, &mut ed, c.brief, Mode::Propose);
+    apply_and_check(&mut s, &mut ed);
+    let runs0 = probe_runs(&ed);
+    for (id, what) in &runs0 {
+        let note = rusqlite::types::Value::Text(format!("by hand on {id}: {what}"));
+        ed.model.set_prop("mep_run", *id, "ProbeNote", Some((note, ""))).unwrap();
+    }
+    ed.reload().unwrap();
+    let phases0 = probe_phases(&ed);
+    assert_eq!(probe_marks(&ed).len(), runs0.len());
+    turn(&mut s, &mut ed, "Add one more floor.", Mode::Propose);
+    let rev = tool_ok(&provider, "revise_project");
+    println!("PROBE {t} reply {rev}");
+    let plan = plan_of(&s);
+    for i in &plan.issues {
+        println!("PROBE {t} issue {i:?}");
+    }
+    for e in plan.diff.iter().filter(|e| e.key.0 == "mep_run" && [13, 14, 16, 157].contains(&e.key.1)) {
+        println!("PROBE {t} card {:?} {:?} {}", e.key, e.kind, e.cells.iter().map(|c| c.col.clone()).collect::<Vec<_>>().join(","));
+    }
+    apply_and_check(&mut s, &mut ed);
+    let (runs1, marks) = (probe_runs(&ed), probe_marks(&ed));
+    let phases1 = probe_phases(&ed);
+    let (mut lost, mut wrong, mut same) = (0, 0, 0);
+    for (id, was) in &runs0 {
+        let now = runs1.get(id).map_or("GONE", String::as_str);
+        let sys = |x: &str| x.split(" | ").take(2).collect::<Vec<_>>().join(" | ");
+        let note = marks.get(id).is_some();
+        match (now, note) {
+            (n, true) if n == was => same += 1,
+            (_, false) => {
+                lost += 1;
+                println!("PROBE {t} note LOST {id}: was {was} => now {now}");
+            }
+            (n, true) => {
+                let tag = if sys(n) == sys(was) { "moved" } else { wrong += 1; "ON ANOTHER SYSTEM OR STOREY" };
+                println!("PROBE {t} note {tag} {id}: was {was} => now {now}");
+            }
+        }
+    }
+    println!("PROBE {t} runs {} lost {lost} other-system-or-storey {wrong} untouched {same}", runs0.len());
+    println!("PROBE {t} reply names a kept edit: {}", rev.get("kept_hand_edits").is_some());
+    for (id, p) in &phases0 {
+        if phases1.get(id) != Some(p) && runs1.contains_key(id) {
+            println!("PROBE {t} stage {id}: {p:?} -> {:?}", phases1.get(id));
+        }
+    }
+    panic!("probe only");
+}
+
+#[test]
+fn probe_revise_house() {
+    probe(&CASES[0]);
+}
+
+#[test]
+fn probe_revise_office() {
+    probe(&CASES[2]);
+}
+
+#[test]
+fn probe_revise_school() {
+    probe(&CASES[3]);
+}
+
 const COLUMNS: &str = "local n = param('n', 2)
 local p = profile.rect(0.3, 0.3)
 for i = 1, n do
