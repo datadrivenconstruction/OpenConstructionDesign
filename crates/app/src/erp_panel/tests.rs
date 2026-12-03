@@ -184,13 +184,13 @@ fn a_lack_is_named_only_where_the_model_could_hold_the_fact() {
     assert_eq!(ready::lacks_of(&r, "comp", false), [Lack::Material]);
     r.volume_m3 = Some(1.0);
     r.material = Some("Brick".into());
-    assert_eq!(ready::lacks_of(&r, "wall", false), []);
+    assert!(ready::lacks_of(&r, "wall", false).is_empty());
     r.ifc_class = "IfcDoor".into();
     r.material = None;
-    assert_eq!(ready::lacks_of(&r, "opening", false), [], "a door row reads no material");
+    assert!(ready::lacks_of(&r, "opening", false).is_empty(), "a door row reads no material");
     r.ifc_class = "IfcSpace".into();
     r.volume_m3 = None;
-    assert_eq!(ready::lacks_of(&r, "room", true), []);
+    assert!(ready::lacks_of(&r, "room", true).is_empty());
 }
 
 #[test]
