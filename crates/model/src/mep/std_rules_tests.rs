@@ -296,3 +296,26 @@ fn a_repair_claims_nothing_without_a_country() {
     let (mut m, _, r) = drain(50, 0.5);
     assert!(m.mep_repair_run(r).is_err());
 }
+
+#[test]
+fn a_repair_that_would_crowd_another_system_is_refused() {
+    let repair = |gap_y: f64| {
+        let pts = vec![(0.0, 0.0, 2.5), (4.0, 0.0, 2.5)];
+        let (mut m, s, r) = one(SystemKind::Heating, PipeMaterial::Steel, 20, pts);
+        let l = m.level_list().unwrap()[0].0;
+        let cold = m.add_mep_system("C", SystemKind::ColdWater).unwrap();
+        let beside = vec![(0.0, gap_y, 2.5), (4.0, gap_y, 2.5)];
+        m.add_mep_run(&RunSpec::pipe(cold, l, PipeMaterial::Copper, 20, beside).unwrap()).unwrap();
+        m.set_mep_country("de").unwrap();
+        let done = m.mep_repair_run(r).is_ok();
+        let all = m.mep_check_all().unwrap();
+        let close = all
+            .iter()
+            .flat_map(|c| &c.issues)
+            .filter(|i| matches!(i, MepIssue::RunClose { .. }))
+            .count();
+        (done, close, fails(&m, s, "mep.issue.rule_insulation").len())
+    };
+    assert_eq!(repair(0.3), (true, 0, 0), "room for the insulation");
+    assert_eq!(repair(0.07), (false, 0, 1), "no room: left as it is");
+}
