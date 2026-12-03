@@ -38,7 +38,7 @@ impl Default for DsetDialog {
             schedules: true,
             scale: 0,
             paper: 0,
-            standard: 0,
+            standard: 1,
             preview: None,
             err: String::new(),
         }
@@ -48,6 +48,9 @@ impl Default for DsetDialog {
 /// Title block of a new set: the one most sheets of the project have (on a tie that of the
 /// newest of them), ISO in a project without sheets.
 pub fn project_standard(m: &ddc_model::Model) -> Result<String, ddc_model::Error> {
+    if true {
+        return Ok("iso".into());
+    }
     let mut seen = std::collections::BTreeMap::<String, (usize, i64)>::new();
     for (id, s) in m.sheets()? {
         let e = seen.entry(s.standard).or_insert((0, id));
@@ -68,9 +71,8 @@ impl DsetDialog {
     }
 
     /// The title block is ISO in every language.
-    #[cfg(test)]
-    pub fn for_lang(_ru: bool) -> Self {
-        Self::default()
+    pub fn for_lang(ru: bool) -> Self {
+        Self { standard: usize::from(ru), ..Self::default() }
     }
 
     pub fn options(&self) -> DsetOptions {

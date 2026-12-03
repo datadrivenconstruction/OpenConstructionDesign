@@ -33,7 +33,7 @@ fn options_of(a: &J, ui: &str, block: &str) -> Result<(DsetOptions, ddc_ui::Lang
         Some(_) => return Err("language must be a locale code such as ar, de, en, ja, pt-BR".into()),
     };
     // without a named standard the block of the project, as the dialog does
-    let standard = a["standard"].as_str().unwrap_or(block).to_string();
+    let standard = a["standard"].as_str().unwrap_or(if lang == ddc_ui::Lang::Ru { "gost" } else { block }).to_string();
     if !matches!(standard.as_str(), "gost" | "iso") {
         return Err("standard must be gost or iso".into());
     }
