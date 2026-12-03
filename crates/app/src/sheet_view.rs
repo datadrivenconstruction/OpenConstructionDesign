@@ -2858,7 +2858,8 @@ pub(crate) fn build_demo(
         author: names.revision_author.clone(),
     }];
     op(ed, move |m| m.set_revisions(a, &revs))?;
-    let s2 = SheetDef::new("A-102", &names.site_plan);
+    let mut s2 = SheetDef::new("A-102", &names.site_plan);
+    s2.standard = "gost".into();
     op(ed, move |m| m.add_sheet(&s2).map(|_| ()))?;
     let b = ed
         .model
