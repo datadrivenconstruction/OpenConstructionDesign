@@ -483,13 +483,14 @@ fn doc_lang_row(ui: &mut egui::Ui, th: &ddc_ui::Theme, cat: &ddc_ui::Catalog, fo
     let name = cat.t("data_export.info.doc_lang");
     form.row(ui, th, &name, |ui, _, w| {
         let mut names = vec![cat.t("data_export.info.doc_lang_ui")];
-        names.extend(Lang::ALL.iter().map(|l| l.native_name().to_string()));
+        let langs = Lang::by_name();
+        names.extend(langs.iter().map(|l| l.native_name().to_string()));
         let items: Vec<&str> = names.iter().map(String::as_str).collect();
         let mut sel = v
             .as_deref()
-            .map_or(0, |c| Lang::ALL.iter().position(|l| *l == Lang::from_code(c)).map_or(0, |i| i + 1));
+            .map_or(0, |c| langs.iter().position(|l| *l == Lang::from_code(c)).map_or(0, |i| i + 1));
         if widgets::dropdown(ui, th, "data_export.info.doc_lang", &mut sel, &items, Some(w)).changed() {
-            *v = sel.checked_sub(1).map(|i| Lang::ALL[i].code().to_string());
+            *v = sel.checked_sub(1).map(|i| langs[i].code().to_string());
         }
     });
 }
