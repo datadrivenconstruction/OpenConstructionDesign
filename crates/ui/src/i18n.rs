@@ -411,6 +411,16 @@ mod tests {
         }
     }
 
+    /// The line tools take line elements too: a regional copy must not name walls only.
+    #[test]
+    fn the_pick_prompt_of_the_line_tools_is_the_same_in_the_regional_languages() {
+        let key = "modify_ops.op.pick_wall";
+        for lang in [Lang::EnUs, Lang::EnGb, Lang::EsCl, Lang::EsCo, Lang::EsMx] {
+            let base = lang.parent().unwrap();
+            assert_eq!(Catalog::new(lang).t(key), Catalog::new(base).t(key), "{lang:?}");
+        }
+    }
+
     #[test]
     fn ru_plurals() {
         let c = Catalog::new(Lang::Ru);

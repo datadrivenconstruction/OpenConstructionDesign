@@ -4,7 +4,7 @@
  "modify_ops.op.select_first": "Seleccione primero elementos",
  "modify_ops.op.nothing_selected": "Nada seleccionado",
  "modify_ops.op.pick_axis": "Elija un eje: un muro o una línea",
- "modify_ops.op.pick_wall": "Elija un muro",
+ "modify_ops.op.pick_wall": "Elija un muro o un elemento lineal, por ejemplo una viga, un tubo o un eje",
  "modify_ops.op.zero_axis": "El eje tiene longitud cero",
  "modify_ops.op.count_min": "El número de copias debe ser al menos 2",
  "modify_ops.op.not_angle": "No es un ángulo: {text}",

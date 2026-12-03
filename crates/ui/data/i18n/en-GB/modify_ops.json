@@ -4,7 +4,7 @@
  "modify_ops.op.select_first": "Select elements first",
  "modify_ops.op.nothing_selected": "Nothing selected",
  "modify_ops.op.pick_axis": "Pick an axis: a wall or a line",
- "modify_ops.op.pick_wall": "Pick a wall",
+ "modify_ops.op.pick_wall": "Pick a wall or a line element, for example a beam, a pipe or a grid line",
  "modify_ops.op.zero_axis": "The axis has zero length",
  "modify_ops.op.count_min": "Number of copies must be at least 2",
  "modify_ops.op.not_angle": "Not an angle: {text}",
