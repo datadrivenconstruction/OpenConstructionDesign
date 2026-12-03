@@ -546,7 +546,7 @@ pub fn grouped(run: &[&Step]) -> Vec<(usize, usize)> {
             run[f].name == s.name && run[f].state() == State::Ok && s.state() == State::Ok
         });
         match out.last_mut() {
-            Some(g) if same => g.1 += 1,
+            Some(g) if same && g.1 < 2 => g.1 += 1,
             _ => out.push((i, 1)),
         }
     }
