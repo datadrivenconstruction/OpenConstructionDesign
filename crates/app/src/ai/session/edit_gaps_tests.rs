@@ -172,3 +172,52 @@ fn an_opening_position_takes_a_step_as_its_size_does() {
     assert!((along(&r.core.ed.model) - was - 0.1).abs() < 1e-9);
     assert_eq!(along(&fx.ed.model), was);
 }
+
+/// Throwaway: prints every stored property that the universal tool refuses to set to its own value.
+#[test]
+fn probe_not_editable() {
+    use crate::elem::{api, fields};
+    let fx = fixture();
+    let mut kinds: Vec<_> = fx.ids.iter().map(|(t, id)| (*t, *id)).collect();
+    kinds.sort_unstable();
+    let (mut tried, mut refused) = (0, 0);
+    for (table, id) in kinds {
+        let m = &fx.ed.model;
+        let rows = match api::describe(m, table, id) {
+            Ok(r) => r,
+            Err(e) => {
+                println!("PROBE {table} NO LIST {e}");
+                continue;
+            }
+        };
+        let mut st = m.sql().prepare("SELECT name FROM pragma_table_info(?1)").unwrap();
+        let cols: Vec<String> = st.query_map([table], |r| r.get(0)).unwrap().map(|x| x.unwrap()).collect();
+        let mut names: std::collections::BTreeMap<String, String> = rows
+            .iter()
+            .filter(|r| !r.editable)
+            .map(|r| (r.name.clone(), r.value.clone().unwrap_or_default()))
+            .collect();
+        for c in cols.iter().filter(|c| *c != "id") {
+            if fields::stands_for(table, c).is_some() || rows.iter().any(|r| r.name == *c && r.editable) {
+                continue;
+            }
+            let q = format!("SELECT CAST({c} AS TEXT) FROM {table} WHERE id=?1");
+            let v: Option<String> = m.sql().query_row(&q, [id], |r| r.get(0)).unwrap_or(None);
+            names.insert(c.clone(), v.unwrap_or_default());
+        }
+        println!("PROBE {table} listed {} editable {}", rows.len(), rows.iter().filter(|r| r.editable).count());
+        for (n, v) in names {
+            tried += 1;
+            let mut r = PureRun::of_editor(&fx.ed, "probe");
+            let o = r.call("elem_set", &json!({"title": "t", "ref": format!("{table}:{id}"), "name": n, "value": v}));
+            if o.is_error {
+                refused += 1;
+                println!("PROBE {table}.{n} = {v:.40}: {}", o.text.replace('
+', " "));
+            } else {
+                println!("PROBE {table}.{n} accepted");
+            }
+        }
+    }
+    panic!("PROBE tried {tried} refused {refused}");
+}
