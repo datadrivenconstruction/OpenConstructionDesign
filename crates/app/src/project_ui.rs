@@ -832,6 +832,7 @@ fn start_save(a: &mut EditorApp, target: Option<PathBuf>) -> bool {
 fn finish_save(a: &mut EditorApp, target: &Path, lock: Option<ProjectLock>, mark: SaveMark) {
     let sketches = std::mem::take(&mut a.project_ui.sketches_after_save);
     if a.ed.project_saved(target, lock, mark) {
+        crate::help::tutorial::note_wrote(crate::help::tutorial::Wrote::Project);
         if sketches {
             drafts::saved();
         }

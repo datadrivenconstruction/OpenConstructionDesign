@@ -729,6 +729,28 @@ mod tests {
     }
 
     #[test]
+    fn svg_files_alone_are_not_a_pdf() {
+        let (ed, a, _) = two_sheets();
+        let dir = temp("svg-only");
+        let run = |pdf: bool, target: &Path| {
+            let mut p = Print::new(None);
+            p.pdf = pdf;
+            p.svg = true;
+            let plan = plan_outputs(&ed, &p, &[a], target);
+            let mut job = PrintJob::start(plan, p.paper.clone(), p.landscape);
+            while !job.step(&ed, Duration::from_millis(20)) {
+                std::thread::sleep(Duration::from_millis(1));
+            }
+            let o = job.into_outcome();
+            assert!(o.files > 0 && !o.cancelled);
+            super::super::print::wrote_pdf(&p, &o)
+        };
+        assert!(!run(false, &dir), "SVG files were counted as a PDF");
+        assert!(run(true, &dir.join("set.pdf")));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn svg_per_sheet_with_or_without_the_pdf() {
         let (ed, a, b) = two_sheets();
         let dir = temp("svg");
