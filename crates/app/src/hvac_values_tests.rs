@@ -329,3 +329,52 @@ fn no_shipped_value_is_rounded_past_its_limit() {
     }
     assert!(exact > 300 && limits > 50, "{exact} {limits}");
 }
+
+fn drawn(lang: Lang, country: &'static str) -> crate::layout_contract::Probe {
+    let mut app = app();
+    app.sh.cat = Catalog::new(lang);
+    set_country(&mut app, country);
+    app.hvac_values.open = true;
+    crate::layout_contract::probe("hvac.values", |c| window(&mut app, c))
+}
+
+#[test]
+fn every_number_of_a_law_says_to_check_it_and_has_its_page() {
+    let mut undated = 0;
+    for id in hvac::countries() {
+        for f in hvac::FIELDS.iter() {
+            for v in hvac::shipped(id, f).values.iter().filter(|v| v.status == Status::Read) {
+                assert_eq!(check_key(v), Some("hvac_values.check_law"), "{id} {}", f.key);
+                let url = v.source.as_ref().and_then(|s| s.url.as_deref()).unwrap_or("");
+                assert!(url.starts_with("https://"), "{id} {} {url}", f.key);
+                undated += usize::from(v.valid_from.is_none());
+            }
+        }
+    }
+    assert!(undated >= 10, "{undated}");
+    let cat = Catalog::new(Lang::En);
+    let note = cat.t("hvac_values.check_law");
+    assert_eq!(note, "Check against the text in force");
+    let p = drawn(Lang::En, "jp");
+    let n = |t: &str| p.text.iter().filter(|x| x.as_str() == t).count();
+    let read = n(&cat.t("hvac_values.status.read"));
+    assert!(read >= 2 && n(&note) == read, "{read} numbers, {} notes", n(&note));
+}
+
+/// Arabic reads from the right: names stand right of their fields, values left of them.
+#[test]
+fn the_arabic_window_is_mirrored() {
+    for (lang, rtl) in [(Lang::En, false), (Lang::Ar, true)] {
+        let cat = Catalog::new(lang);
+        let p = drawn(lang, "jp");
+        let x = |key: &str| {
+            let t = ddc_ui::rtl::display(&cat.t(key)).into_owned();
+            p.spans.iter().find(|s| s.0 == t).unwrap_or_else(|| panic!("{lang:?} {key}")).1.center().x
+        };
+        let (name, hint) = (x("hvac_values.country_label"), x("hvac_values.own_hint"));
+        let (value, title) = (x("hvac_values.check_law"), x("hvac_values.title"));
+        assert_eq!(name > hint, rtl, "{lang:?} {name} {hint}");
+        assert_eq!(hint > value, rtl, "{lang:?} {hint} {value}");
+        assert_eq!(title > hint, rtl, "{lang:?} {title} {hint}");
+    }
+}

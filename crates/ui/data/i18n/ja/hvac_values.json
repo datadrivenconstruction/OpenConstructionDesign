@@ -17,6 +17,7 @@
  "hvac_values.from": "{date} から有効",
  "hvac_values.from_unknown": "施行日は未確認",
  "hvac_values.read_on": "{date} に確認",
+ "hvac_values.check_law": "現行の条文で確認してください",
  "hvac_values.ask_rule": "公式文書に値がありますが、プログラムには収録できません。ページを開いて値を入力してください。",
  "hvac_values.ask_document": "文書に値がありますが、プログラムには収録できません。お手元の文書から入力してください。",
  "hvac_values.ask_unknown": "既知の値はありません。入力してください。",

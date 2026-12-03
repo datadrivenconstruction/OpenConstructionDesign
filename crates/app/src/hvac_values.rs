@@ -109,7 +109,12 @@ pub fn window(app: &mut EditorApp, ctx: &egui::Context) {
         let title = cat.t("hvac_values.title");
         crate::ui_kit::Dialog::new("hvac.values", title, crate::ui_kit::DialogSize::Wide)
             .open(&mut open)
-            .show(ctx, |ui| body(ui, &cx, &mut w, &mut acts));
+            .mirrored(cat.lang.is_rtl())
+            .show(ctx, |ui| {
+                // rows follow the side their column is aligned to
+                let side = egui::Layout::top_down(side(cat));
+                ui.with_layout(side, |ui| body(ui, &cx, &mut w, &mut acts));
+            });
     }
     w.open = open;
     for act in acts {
@@ -123,6 +128,14 @@ pub fn window(app: &mut EditorApp, ctx: &egui::Context) {
         }
     }
     app.hvac_values = w;
+}
+
+/// The side a line starts at.
+fn side(cat: &Catalog) -> egui::Align {
+    match cat.lang.is_rtl() {
+        true => egui::Align::Max,
+        false => egui::Align::Min,
+    }
 }
 
 fn body(ui: &mut egui::Ui, cx: &Cx, w: &mut HvacValues, acts: &mut Vec<Act>) {
@@ -210,11 +223,11 @@ fn row(
     let name = cat.t(&format!("hvac_values.f.{}", f.field.key));
     ui.horizontal_top(|ui| {
         let top = ((row - ui.text_style_height(&egui::TextStyle::Body)) * 0.5).max(0.0);
-        let lr = column(ui, row * NAME_W, |ui| {
+        let lr = column(ui, side(cat), row * NAME_W, |ui| {
             ui.add_space(top);
             cx.text(ui, &name, th.sem().text_primary)
         });
-        column(ui, row * VALUE_W, |ui| {
+        column(ui, side(cat), row * VALUE_W, |ui| {
             let hint = cat.t("hvac_values.own_hint");
             let uname = unit.name(cat);
             let out = TextField::new(text)
@@ -247,7 +260,7 @@ fn row(
             }
         });
         ui.add_space(space::SM);
-        ui.vertical(|ui| {
+        ui.with_layout(egui::Layout::top_down(side(cat)), |ui| {
             if f.values.is_empty() {
                 ui.add_space(top);
             }
@@ -257,8 +270,13 @@ fn row(
 }
 
 /// A column of fixed width whose content starts at the top.
-fn column<R>(ui: &mut egui::Ui, w: f32, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
-    let layout = egui::Layout::top_down(egui::Align::Min);
+fn column<R>(
+    ui: &mut egui::Ui,
+    side: egui::Align,
+    w: f32,
+    add: impl FnOnce(&mut egui::Ui) -> R,
+) -> R {
+    let layout = egui::Layout::top_down(side);
     ui.allocate_ui_with_layout(egui::vec2(w, 0.0), layout, |ui| {
         ui.set_width(w);
         add(ui)
@@ -349,6 +367,11 @@ fn status_key(s: Status) -> &'static str {
         Status::Computed => "hvac_values.status.computed",
         Status::User => "hvac_values.status.user",
     }
+}
+
+/// Text beside a number taken from a law.
+fn check_key(v: &HvacValue) -> Option<&'static str> {
+    (v.status == Status::Read).then_some("hvac_values.check_law")
 }
 
 /// Number, unit and use, as pieces drawn one after another. In a right-to-left language one line
@@ -462,6 +485,9 @@ fn known(ui: &mut egui::Ui, cx: &Cx, f: &HvacField, unit: &HvacUnit, acts: &mut 
                     link(ui, cx, src, acts);
                 }
             });
+            if let Some(key) = check_key(v) {
+                cx.text(ui, &cat.t(key), s.warning);
+            }
             for l in origin_lines(v, cat) {
                 cx.text(ui, &l, s.text_secondary);
             }

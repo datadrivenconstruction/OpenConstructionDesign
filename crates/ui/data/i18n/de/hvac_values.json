@@ -17,6 +17,7 @@
  "hvac_values.from": "gültig seit {date}",
  "hvac_values.from_unknown": "Beginn der Gültigkeit nicht gelesen",
  "hvac_values.read_on": "gelesen am {date}",
+ "hvac_values.check_law": "Mit der geltenden Fassung abgleichen",
  "hvac_values.ask_rule": "Der amtliche Text nennt einen Wert, das Programm darf ihn aber nicht mitliefern. Die Seite öffnen und den Wert eintragen.",
  "hvac_values.ask_document": "Das Dokument nennt einen Wert, das Programm darf ihn aber nicht mitliefern. Bitte aus dem eigenen Exemplar eintragen.",
  "hvac_values.ask_unknown": "Kein Wert bekannt. Bitte eintragen.",

@@ -17,6 +17,7 @@
  "hvac_values.from": "in force since {date}",
  "hvac_values.from_unknown": "start date not read",
  "hvac_values.read_on": "read on {date}",
+ "hvac_values.check_law": "Check against the text in force",
  "hvac_values.ask_rule": "The official text has a value, but the program may not ship it. Open the page and enter the value.",
  "hvac_values.ask_document": "The document has a value, but the program may not ship it. Enter it from your copy.",
  "hvac_values.ask_unknown": "No value is known. Enter your own.",

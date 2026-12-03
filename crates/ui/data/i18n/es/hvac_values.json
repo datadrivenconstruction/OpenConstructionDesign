@@ -17,6 +17,7 @@
  "hvac_values.from": "en vigor desde {date}",
  "hvac_values.from_unknown": "fecha de inicio no leída",
  "hvac_values.read_on": "leído el {date}",
+ "hvac_values.check_law": "Compruébelo con el texto vigente",
  "hvac_values.ask_rule": "El texto oficial da un valor, pero el programa no puede incluirlo. Abra la página y escriba el valor.",
  "hvac_values.ask_document": "El documento da un valor, pero el programa no puede incluirlo. Escríbalo desde su copia.",
  "hvac_values.ask_unknown": "No se conoce ningún valor. Escriba el suyo.",
