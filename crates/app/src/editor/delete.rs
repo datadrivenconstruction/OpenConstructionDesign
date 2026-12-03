@@ -108,7 +108,7 @@ impl Editor {
     }
 
     /// `confirmed`: the user already saw the dependents, so no dialog comes up.
-    pub(super) fn delete_checked(&mut self, mut extra: Extra, confirmed: bool) -> bool {
+    pub(super) fn delete_checked(&mut self, extra: Extra, confirmed: bool) -> bool {
         let asked = extra.clone();
         if crate::topo::delete(self) {
             return false;
@@ -116,14 +116,6 @@ impl Editor {
         let visible = crate::annot_text::deletable(self);
         self.selection
             .retain(|s| !matches!(s, Sel::Anno(id) if !visible.contains(id)));
-        let solid = if self.selection.is_empty() {
-            crate::solid_tools::selected()
-        } else {
-            None
-        };
-        if let Some(id) = solid {
-            extra.items.push(("solid".to_string(), id));
-        }
         let Extra {
             items,
             panels,
@@ -166,9 +158,6 @@ impl Editor {
             Sel::Panel(..) => panels.contains(s),
             _ => sel_item(*s).is_none(),
         });
-        if solid.is_some() {
-            crate::solid_tools::select(None);
-        }
         let reloaded = if crate::mep3d::only_mep(&self.model, head) {
             self.revision += 1;
             // fittings follow their runs
