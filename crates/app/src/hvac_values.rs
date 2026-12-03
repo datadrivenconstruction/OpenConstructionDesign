@@ -178,7 +178,7 @@ fn station_pick(ui: &mut egui::Ui, cx: &Cx, d: &Data, acts: &mut Vec<Act>) {
     items.extend(list.iter().map(|s| s.name.clone()));
     let refs: Vec<&str> = items.iter().map(String::as_str).collect();
     let now = d.fields.first().and_then(own).map_or("", |v| v.origin.as_str());
-    let mut sel = list.iter().position(|s| s.id == now).map_or(0, |k| k + 1);
+    let mut sel = list.iter().position(|s| s.name == now).map_or(0, |k| k + 1);
     ui.label(RichText::new(cx.cat.t("hvac_values.station")).color(cx.th.sem().text_secondary));
     let w = field::dropdown_want(ui, cx.th, &refs, cx.th.d().row * PICK_W);
     let r = widgets::dropdown(ui, cx.th, "hvac_station", &mut sel, &refs, Some(w))
@@ -322,18 +322,13 @@ fn status_key(s: Status) -> &'static str {
     }
 }
 
-fn station_name(id: &str) -> String {
-    let all = hvac::countries().into_iter().flat_map(hvac::stations);
-    all.into_iter().find(|s| s.id == id).map_or_else(|| id.to_string(), |s| s.name.clone())
-}
-
 /// The second line of a value: place, document, clause, start date, how far it was checked.
 fn origin_text(v: &HvacValue, cat: &Catalog) -> String {
     let mut parts = vec![layer_text(v, cat)];
     if let Some(s) = &v.source {
         parts.extend([&s.title, &s.edition, &v.clause].into_iter().filter(|p| !p.is_empty()).cloned());
         if v.status == Status::Computed {
-            parts.push(station_name(&v.origin));
+            parts.push(v.origin.clone());
         } else {
             parts.push(match &v.valid_from {
                 Some(d) => cat.tf("hvac_values.from", &[("date", d)]),
