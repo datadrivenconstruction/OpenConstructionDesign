@@ -1,0 +1,58 @@
+{
+ "ai.totals.openings_out": "Avad on maha arvatud",
+ "ai.totals.openings_in": "Avad on arvestatud",
+ "ai.totals.count": {
+  "one": "# kirje",
+  "other": "# kirjet"
+ },
+ "ai.totals.not_measured": {
+  "one": "# kirjel pole pindala ega mahtu",
+  "other": "# kirjel pole pindala ega mahtu"
+ },
+ "ai.totals.empty": "Selle tulemuse ühtegi elementi pole praegu mudelis",
+ "ai.totals.erp": "Puudub ERP jaoks",
+ "ai.totals.erp_ok": "ERP kontroll ei leidnud siin midagi puuduvat",
+ "ai.totals.stops": "Peatab paketi",
+ "ai.totals.note": "Märkus",
+ "ai.totals.go": "Mine elementide juurde",
+ "ai.totals.go.tip": "Valib selle leiuga elemendid ja suumib neile",
+ "ai.totals.go.none": "Neid elemente ei saa vaadetes valida",
+ "ai.totals.more": {
+  "one": "# veel",
+  "other": "# veel"
+ },
+ "ai.totals.assumed": "AI eeldus, kinnitamata",
+ "ai.params.empty": "Neil elementidel pole siin muudetavat väärtust",
+ "ai.params.many": "Selles tulemuses on siin muutmiseks liiga palju elemente. Piir on {n}",
+ "ai.params.hint": "Eelvaate nägemiseks liiguta liugurit. Mudel jääb samaks",
+ "ai.params.layer": "{type}: kiht {material}",
+ "ai.params.refused": "Redaktor lükkab tagasi: {e}",
+ "ai.params.waiting": "Eelvaade uueneb",
+ "ai.params.unwritten": "Ainult eelvaade. Mudelisse ei kirjutatud",
+ "ai.params.apply": "Rakenda",
+ "ai.params.apply.tip": "Kirjutab need väärtused mudelisse ühe tagasivõtmise sammuna",
+ "ai.params.apply.none": "Liiguta kõigepealt liugurit",
+ "ai.params.apply.choose": "Vali kõigepealt, mis juhtub teiste seintega",
+ "ai.params.apply.refused": "Redaktor lükkab selle väärtuse tagasi. Muuda seda või lähtesta",
+ "ai.params.reset": "Lähtesta",
+ "ai.params.reset.tip": "Loobub nendest väärtustest ja eelvaatest",
+ "ai.params.slider.tip": "Lohista või kasuta nooleklahve",
+ "ai.params.varies": "Erinevad väärtused",
+ "ai.params.varies.tip": "Elementidel on erinevad väärtused. Sisesta väljale üks, et määrata see kõigile",
+ "ai.params.bad_number": "Pole arv",
+ "ai.params.field.tip": "Sisesta väärtus ja vajuta Enter",
+ "ai.params.ai_set": "AI komplekt: {v}",
+ "ai.params.shared": {
+  "one": "# teisel seinal on see tüüp ja see muutuks samuti",
+  "other": "# teisel seinal on see tüüp ja need muutuksid samuti"
+ },
+ "ai.params.shared_stacks": {
+  "one": "# kihilise seina tüüp kasutab seda tüüpi ja see muutuks samuti",
+  "other": "# kihilise seina tüüpi kasutab seda tüüpi ja need muutuksid samuti"
+ },
+ "ai.params.share_all": "Muuda kõik",
+ "ai.params.share_all.tip": "Muudab tüüpi ennast: iga selle tüübi sein saab uue paksuse",
+ "ai.params.share_new": "Uus tüüp nendele",
+ "ai.params.share_new.tip": "Teeb tüübist koopia selle tulemuse seintele. Teised seinad jäävad samaks",
+ "ai.params.stale": "Mudel muutus. Kontrolli väärtusi ja rakenda uuesti"
+}

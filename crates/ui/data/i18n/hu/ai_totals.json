@@ -1,0 +1,58 @@
+{
+ "ai.totals.openings_out": "A nyílások levonásra kerülnek",
+ "ai.totals.openings_in": "A nyílások beleszámítanak",
+ "ai.totals.count": {
+  "one": "# elem",
+  "other": "# elem"
+ },
+ "ai.totals.not_measured": {
+  "one": "# elemnek nincs területe vagy térfogata",
+  "other": "# elemnek nincs területe vagy térfogata"
+ },
+ "ai.totals.empty": "Az eredmény egyik eleme sincs most a modellben",
+ "ai.totals.erp": "Hiányzik az ERP-hez",
+ "ai.totals.erp_ok": "Az ERP-ellenőrzés itt nem talált hiányt",
+ "ai.totals.stops": "Megállítja a csomagot",
+ "ai.totals.note": "Megjegyzés",
+ "ai.totals.go": "Ugrás az elemekhez",
+ "ai.totals.go.tip": "Kijelöli és ráközelít a leletet tartalmazó elemekre",
+ "ai.totals.go.none": "Ezek az elemek nem jelölhetők ki a nézetekben",
+ "ai.totals.more": {
+  "one": "# további",
+  "other": "# további"
+ },
+ "ai.totals.assumed": "Az MI feltételezte, nincs megerősítve",
+ "ai.params.empty": "Ezeknek az elemeknek nincs itt módosítható értékük",
+ "ai.params.many": "Ennek az eredménynek túl sok eleme van az itteni módosításhoz. A korlát {n}",
+ "ai.params.hint": "Az előnézethez mozgasson egy csúszkát. A modell változatlan marad",
+ "ai.params.layer": "{type}: {material} réteg",
+ "ai.params.refused": "A szerkesztő elutasítja: {e}",
+ "ai.params.waiting": "Előnézet frissítése",
+ "ai.params.unwritten": "Csak előnézet. Nincs a modellbe írva",
+ "ai.params.apply": "Alkalmaz",
+ "ai.params.apply.tip": "Ezeket az értékeket egyetlen visszavonási lépésként írja a modellbe",
+ "ai.params.apply.none": "Először mozgasson egy csúszkát",
+ "ai.params.apply.choose": "Először válassza ki, mi legyen a többi fallal",
+ "ai.params.apply.refused": "A szerkesztő elutasítja ezt az értéket. Módosítsa vagy állítsa vissza",
+ "ai.params.reset": "Visszaállítás",
+ "ai.params.reset.tip": "Elveti ezeket az értékeket és az előnézetet",
+ "ai.params.slider.tip": "Húzza, vagy használja a nyílbillentyűket",
+ "ai.params.varies": "Eltérő értékek",
+ "ai.params.varies.tip": "Az elemek értékei eltérnek. Írjon be egyet a mezőbe, hogy mindegyiket beállítsa",
+ "ai.params.bad_number": "Nem szám",
+ "ai.params.field.tip": "Írjon be egy értéket, és nyomjon Entert",
+ "ai.params.ai_set": "MI-érték: {v}",
+ "ai.params.shared": {
+  "one": "# másik fal ilyen típusú, és az is változna",
+  "other": "# másik fal ilyen típusú, és az is változna"
+ },
+ "ai.params.shared_stacks": {
+  "one": "# összetett faltípus használja ezt a típust, és az is változna",
+  "other": "# összetett faltípus használja ezt a típust, és az is változna"
+ },
+ "ai.params.share_all": "Mindegyik módosítása",
+ "ai.params.share_all.tip": "Magát a típust módosítja: az ilyen típusú összes fal megkapja az új vastagságot",
+ "ai.params.share_new": "Új típus ezeknek",
+ "ai.params.share_new.tip": "Másolatot készít a típusról az eredmény falaihoz. A többi fal változatlan marad",
+ "ai.params.stale": "A modell megváltozott. Ellenőrizze az értékeket, és alkalmazza újra"
+}

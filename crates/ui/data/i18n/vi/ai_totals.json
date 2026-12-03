@@ -1,0 +1,58 @@
+{
+ "ai.totals.openings_out": "Đã trừ ô cửa",
+ "ai.totals.openings_in": "Đã tính cả ô cửa",
+ "ai.totals.count": {
+  "one": "# mục",
+  "other": "# mục"
+ },
+ "ai.totals.not_measured": {
+  "one": "# mục không có diện tích hoặc thể tích",
+  "other": "# mục không có diện tích hoặc thể tích"
+ },
+ "ai.totals.empty": "Hiện không có phần tử nào của kết quả này trong mô hình",
+ "ai.totals.erp": "Còn thiếu cho ERP",
+ "ai.totals.erp_ok": "Kiểm tra ERP không thấy thiếu gì ở đây",
+ "ai.totals.stops": "Chặn gói dữ liệu",
+ "ai.totals.note": "Ghi chú",
+ "ai.totals.go": "Đến các phần tử",
+ "ai.totals.go.tip": "Chọn và phóng to các phần tử có phát hiện này",
+ "ai.totals.go.none": "Không thể chọn các phần tử này trong các khung nhìn",
+ "ai.totals.more": {
+  "one": "thêm #",
+  "other": "thêm #"
+ },
+ "ai.totals.assumed": "AI giả định, chưa xác nhận",
+ "ai.params.empty": "Các phần tử này không có giá trị nào để đổi ở đây",
+ "ai.params.many": "Kết quả này có quá nhiều phần tử để đổi ở đây. Giới hạn là {n}",
+ "ai.params.hint": "Kéo thanh trượt để xem trước. Mô hình giữ nguyên",
+ "ai.params.layer": "{type}: lớp {material}",
+ "ai.params.refused": "Trình chỉnh sửa từ chối: {e}",
+ "ai.params.waiting": "Đang cập nhật bản xem trước",
+ "ai.params.unwritten": "Chỉ xem trước. Chưa ghi vào mô hình",
+ "ai.params.apply": "Áp dụng",
+ "ai.params.apply.tip": "Ghi các giá trị này vào mô hình như một bước hoàn tác",
+ "ai.params.apply.none": "Hãy kéo thanh trượt trước",
+ "ai.params.apply.choose": "Trước tiên hãy chọn việc xảy ra với các tường khác",
+ "ai.params.apply.refused": "Trình chỉnh sửa từ chối giá trị này. Hãy đổi hoặc đặt lại",
+ "ai.params.reset": "Đặt lại",
+ "ai.params.reset.tip": "Hủy các giá trị này và bản xem trước",
+ "ai.params.slider.tip": "Kéo hoặc dùng phím mũi tên",
+ "ai.params.varies": "Các giá trị khác nhau",
+ "ai.params.varies.tip": "Các phần tử có giá trị khác nhau. Nhập một giá trị vào ô để đặt cho tất cả",
+ "ai.params.bad_number": "Không phải số",
+ "ai.params.field.tip": "Nhập giá trị rồi nhấn Enter",
+ "ai.params.ai_set": "AI đặt: {v}",
+ "ai.params.shared": {
+  "one": "Có # tường khác cùng loại này cũng sẽ thay đổi",
+  "other": "Có # tường khác cùng loại này cũng sẽ thay đổi"
+ },
+ "ai.params.shared_stacks": {
+  "one": "Có # loại tường nhiều lớp dùng loại này cũng sẽ thay đổi",
+  "other": "Có # loại tường nhiều lớp dùng loại này cũng sẽ thay đổi"
+ },
+ "ai.params.share_all": "Đổi tất cả",
+ "ai.params.share_all.tip": "Đổi chính loại này: mọi tường thuộc loại này sẽ có độ dày mới",
+ "ai.params.share_new": "Loại mới cho các tường này",
+ "ai.params.share_new.tip": "Tạo bản sao của loại cho các tường trong kết quả này. Các tường khác giữ nguyên",
+ "ai.params.stale": "Mô hình đã thay đổi. Hãy kiểm tra giá trị rồi áp dụng lại"
+}

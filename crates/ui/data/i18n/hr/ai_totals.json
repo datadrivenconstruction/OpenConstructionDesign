@@ -1,0 +1,63 @@
+{
+ "ai.totals.openings_out": "Otvori su izuzeti",
+ "ai.totals.openings_in": "Otvori su uključeni",
+ "ai.totals.count": {
+  "one": "# stavka",
+  "few": "# stavke",
+  "other": "# stavki"
+ },
+ "ai.totals.not_measured": {
+  "one": "# stavka nema površinu ni volumen",
+  "few": "# stavke nemaju površinu ni volumen",
+  "other": "# stavki nema površinu ni volumen"
+ },
+ "ai.totals.empty": "Nijedan element ovog rezultata trenutno nije u modelu",
+ "ai.totals.erp": "Nedostaje za ERP",
+ "ai.totals.erp_ok": "ERP provjera ovdje nije našla ništa što nedostaje",
+ "ai.totals.stops": "Zaustavlja paket",
+ "ai.totals.note": "Napomena",
+ "ai.totals.go": "Idi na elemente",
+ "ai.totals.go.tip": "Odabire i zumira elemente s ovim nalazom",
+ "ai.totals.go.none": "Ovi se elementi ne mogu odabrati u prikazima",
+ "ai.totals.more": {
+  "one": "još #",
+  "few": "još #",
+  "other": "još #"
+ },
+ "ai.totals.assumed": "AI je pretpostavio, nije potvrđeno",
+ "ai.params.empty": "Ovi elementi nemaju vrijednost koju se ovdje može mijenjati",
+ "ai.params.many": "Ovaj rezultat ima previše elemenata za promjenu ovdje. Ograničenje je {n}",
+ "ai.params.hint": "Pomaknite klizač za pregled. Model ostaje kakav jest",
+ "ai.params.layer": "{type}: sloj {material}",
+ "ai.params.refused": "Uređivač odbija: {e}",
+ "ai.params.waiting": "Osvježavanje pregleda",
+ "ai.params.unwritten": "Samo pregled. Nije upisano u model",
+ "ai.params.apply": "Primijeni",
+ "ai.params.apply.tip": "Upisuje ove vrijednosti u model kao jedan korak poništavanja",
+ "ai.params.apply.none": "Prvo pomaknite klizač",
+ "ai.params.apply.choose": "Prvo odaberite što će se dogoditi s ostalim zidovima",
+ "ai.params.apply.refused": "Uređivač odbija ovu vrijednost. Promijenite je ili poništite",
+ "ai.params.reset": "Poništi",
+ "ai.params.reset.tip": "Odbaci ove vrijednosti i pregled",
+ "ai.params.slider.tip": "Povucite ili koristite tipke sa strelicama",
+ "ai.params.varies": "Različite vrijednosti",
+ "ai.params.varies.tip": "Elementi imaju različite vrijednosti. Upišite jednu u polje da postavite sve",
+ "ai.params.bad_number": "Nije broj",
+ "ai.params.field.tip": "Upišite vrijednost i pritisnite Enter",
+ "ai.params.ai_set": "Postavio AI: {v}",
+ "ai.params.shared": {
+  "one": "# drugi zid ima ovaj tip i također bi se promijenio",
+  "few": "# druga zida imaju ovaj tip i također bi se promijenila",
+  "other": "# drugih zidova ima ovaj tip i također bi se promijenilo"
+ },
+ "ai.params.shared_stacks": {
+  "one": "# složeni tip zida koristi ovaj tip i također bi se promijenio",
+  "few": "# složena tipa zida koriste ovaj tip i također bi se promijenila",
+  "other": "# složenih tipova zida koristi ovaj tip i također bi se promijenilo"
+ },
+ "ai.params.share_all": "Promijeni sve",
+ "ai.params.share_all.tip": "Mijenja sam tip: svaki zid ovog tipa dobiva novu debljinu",
+ "ai.params.share_new": "Novi tip za ove",
+ "ai.params.share_new.tip": "Izrađuje kopiju tipa za zidove ovog rezultata. Ostali zidovi ostaju kakvi jesu",
+ "ai.params.stale": "Model se promijenio. Provjerite vrijednosti i primijenite ponovno"
+}

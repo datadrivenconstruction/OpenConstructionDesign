@@ -1,0 +1,58 @@
+{
+ "ai.totals.openings_out": "Teshiklar ayirilgan",
+ "ai.totals.openings_in": "Teshiklar hisobga olingan",
+ "ai.totals.count": {
+  "one": "# ta element",
+  "other": "# ta element"
+ },
+ "ai.totals.not_measured": {
+  "one": "# ta elementda yuza yoki hajm yo'q",
+  "other": "# ta elementda yuza yoki hajm yo'q"
+ },
+ "ai.totals.empty": "Bu natijaning hech bir elementi hozir modelda yo'q",
+ "ai.totals.erp": "ERP uchun yetishmaydi",
+ "ai.totals.erp_ok": "ERP tekshiruvi bu yerda yetishmaydigan narsa topmadi",
+ "ai.totals.stops": "Paketni to'xtatadi",
+ "ai.totals.note": "Izoh",
+ "ai.totals.go": "Elementlarga o'tish",
+ "ai.totals.go.tip": "Bu topilmali elementlarni tanlash va yaqinlashtirish",
+ "ai.totals.go.none": "Bu elementlarni ko'rinishlarda tanlab bo'lmaydi",
+ "ai.totals.more": {
+  "one": "yana #",
+  "other": "yana #"
+ },
+ "ai.totals.assumed": "AI taxmin qilgan, tasdiqlanmagan",
+ "ai.params.empty": "Bu elementlarda bu yerda o'zgartiriladigan qiymat yo'q",
+ "ai.params.many": "Bu natijada bu yerda o'zgartirish uchun elementlar juda ko'p. Chegara: {n}",
+ "ai.params.hint": "Ko'rib chiqish uchun slayderni siljiting. Model o'zgarmaydi",
+ "ai.params.layer": "{type}: qatlam {material}",
+ "ai.params.refused": "Muharrir qabul qilmadi: {e}",
+ "ai.params.waiting": "Ko'rib chiqish yangilanmoqda",
+ "ai.params.unwritten": "Faqat ko'rib chiqish. Modelga yozilmagan",
+ "ai.params.apply": "Qo'llash",
+ "ai.params.apply.tip": "Bu qiymatlarni modelga bitta bekor qilish qadami sifatida yozadi",
+ "ai.params.apply.none": "Avval slayderni siljiting",
+ "ai.params.apply.choose": "Avval boshqa devorlarga nima bo'lishini tanlang",
+ "ai.params.apply.refused": "Muharrir bu qiymatni qabul qilmaydi. O'zgartiring yoki tiklang",
+ "ai.params.reset": "Tiklash",
+ "ai.params.reset.tip": "Bu qiymatlar va ko'rib chiqishni bekor qilish",
+ "ai.params.slider.tip": "Sudrang yoki strelka tugmalaridan foydalaning",
+ "ai.params.varies": "Turli qiymatlar",
+ "ai.params.varies.tip": "Elementlarning qiymatlari turlicha. Hammasiga o'rnatish uchun maydonga bittasini kiriting",
+ "ai.params.bad_number": "Raqam emas",
+ "ai.params.field.tip": "Qiymatni kiriting va Enter bosing",
+ "ai.params.ai_set": "AI belgilagan: {v}",
+ "ai.params.shared": {
+  "one": "Bu turdagi yana # ta devor ham o'zgaradi",
+  "other": "Bu turdagi yana # ta devor ham o'zgaradi"
+ },
+ "ai.params.shared_stacks": {
+  "one": "Bu turdan foydalanadigan yana # ta qatlamli devor turi ham o'zgaradi",
+  "other": "Bu turdan foydalanadigan yana # ta qatlamli devor turi ham o'zgaradi"
+ },
+ "ai.params.share_all": "Hammasini o'zgartirish",
+ "ai.params.share_all.tip": "Turning o'zini o'zgartirish: bu turdagi har bir devor yangi qalinlikni oladi",
+ "ai.params.share_new": "Bular uchun yangi tur",
+ "ai.params.share_new.tip": "Shu natijadagi devorlar uchun turning nusxasini yaratadi. Boshqa devorlar o'zgarmaydi",
+ "ai.params.stale": "Model o'zgardi. Qiymatlarni tekshirib, qayta qo'llang"
+}

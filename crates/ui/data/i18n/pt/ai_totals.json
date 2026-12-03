@@ -1,0 +1,58 @@
+{
+ "ai.totals.openings_out": "Os vãos foram descontados",
+ "ai.totals.openings_in": "Os vãos estão incluídos",
+ "ai.totals.count": {
+  "one": "# item",
+  "other": "# itens"
+ },
+ "ai.totals.not_measured": {
+  "one": "# item não tem área nem volume",
+  "other": "# itens não têm área nem volume"
+ },
+ "ai.totals.empty": "Nenhum elemento deste resultado está agora no modelo",
+ "ai.totals.erp": "Em falta para o ERP",
+ "ai.totals.erp_ok": "A verificação do ERP não encontrou nada em falta aqui",
+ "ai.totals.stops": "Pára o pacote",
+ "ai.totals.note": "Nota",
+ "ai.totals.go": "Ir para os elementos",
+ "ai.totals.go.tip": "Selecionar e ampliar os elementos com esta anomalia",
+ "ai.totals.go.none": "Estes elementos não podem ser selecionados nas vistas",
+ "ai.totals.more": {
+  "one": "# mais",
+  "other": "# mais"
+ },
+ "ai.totals.assumed": "Assumido pela IA, não confirmado",
+ "ai.params.empty": "Estes elementos não têm aqui nenhum valor para alterar",
+ "ai.params.many": "Este resultado tem demasiados elementos para alterar aqui. O limite é {n}",
+ "ai.params.hint": "Mova um cursor para ver uma pré-visualização. O modelo fica como está",
+ "ai.params.layer": "{type}: camada {material}",
+ "ai.params.refused": "O editor recusa: {e}",
+ "ai.params.waiting": "A atualizar a pré-visualização",
+ "ai.params.unwritten": "Só pré-visualização. Não escrito no modelo",
+ "ai.params.apply": "Aplicar",
+ "ai.params.apply.tip": "Escreve estes valores no modelo como um único passo de anulação",
+ "ai.params.apply.none": "Mova primeiro um cursor",
+ "ai.params.apply.choose": "Escolha primeiro o que acontece às outras paredes",
+ "ai.params.apply.refused": "O editor recusa este valor. Altere-o ou reponha",
+ "ai.params.reset": "Repor",
+ "ai.params.reset.tip": "Descartar estes valores e a pré-visualização",
+ "ai.params.slider.tip": "Arraste, ou use as teclas de seta",
+ "ai.params.varies": "Valores diferentes",
+ "ai.params.varies.tip": "Os elementos têm valores diferentes. Escreva um no campo para definir todos",
+ "ai.params.bad_number": "Não é um número",
+ "ai.params.field.tip": "Escreva um valor e prima Enter",
+ "ai.params.ai_set": "Definido pela IA: {v}",
+ "ai.params.shared": {
+  "one": "# outra parede tem este tipo e também mudaria",
+  "other": "# outras paredes têm este tipo e também mudariam"
+ },
+ "ai.params.shared_stacks": {
+  "one": "# tipo de parede composta usa este tipo e também mudaria",
+  "other": "# tipos de parede composta usam este tipo e também mudariam"
+ },
+ "ai.params.share_all": "Alterar todas",
+ "ai.params.share_all.tip": "Altera o próprio tipo: todas as paredes deste tipo ficam com a nova espessura",
+ "ai.params.share_new": "Novo tipo para estas",
+ "ai.params.share_new.tip": "Cria uma cópia do tipo para as paredes deste resultado. As outras paredes ficam como estão",
+ "ai.params.stale": "O modelo mudou. Verifique os valores e aplique de novo"
+}

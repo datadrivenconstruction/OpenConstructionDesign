@@ -1,0 +1,21 @@
+{
+ "ai.card.collapse": "收起 AI 助手",
+ "ai.card.expand": "打开 AI 助手",
+ "ai.card.pin": "固定到侧边",
+ "ai.card.unpin": "取消固定并悬浮在图纸上方",
+ "ai.card.menu": "卡片位置",
+ "ai.card.left": "移到左侧",
+ "ai.card.right": "移到右侧",
+ "ai.card.reset": "重置位置和大小",
+ "ai.card.pill": "第 {k} 步，共 {n} 步 · {name}",
+ "ai.card.pill_wait": "等待模型",
+ "ai.card.unread": {
+  "one": "# 条新消息",
+  "other": "# 条新消息"
+ },
+ "ai.card.error": "出错了：打开 AI 助手查看详情",
+ "ai.card.jump": "跳到最新",
+ "ai.card.jump_new": "{n} 条新消息",
+ "ai.card.tag": "将此元素带入视野",
+ "ai.card.new": "新对话"
+}

@@ -1,0 +1,53 @@
+{
+ "ai.totals.openings_out": "Bukaan dikurangi",
+ "ai.totals.openings_in": "Bukaan disertakan",
+ "ai.totals.count": {
+  "other": "# item"
+ },
+ "ai.totals.not_measured": {
+  "other": "# item tanpa luas atau volume"
+ },
+ "ai.totals.empty": "Tidak ada elemen hasil ini di model saat ini",
+ "ai.totals.erp": "Kurang untuk ERP",
+ "ai.totals.erp_ok": "Pemeriksaan ERP tidak menemukan yang kurang di sini",
+ "ai.totals.stops": "Menghentikan paket",
+ "ai.totals.note": "Catatan",
+ "ai.totals.go": "Ke elemen",
+ "ai.totals.go.tip": "Pilih dan zoom ke elemen dengan temuan ini",
+ "ai.totals.go.none": "Elemen ini tidak bisa dipilih di tampilan",
+ "ai.totals.more": {
+  "other": "# lagi"
+ },
+ "ai.totals.assumed": "Diasumsikan AI, belum dikonfirmasi",
+ "ai.params.empty": "Elemen ini tidak punya nilai yang bisa diubah di sini",
+ "ai.params.many": "Hasil ini punya terlalu banyak elemen untuk diubah di sini. Batasnya {n}",
+ "ai.params.hint": "Geser slider untuk melihat pratinjau. Model tetap seperti semula",
+ "ai.params.layer": "{type}: lapisan {material}",
+ "ai.params.refused": "Editor menolak: {e}",
+ "ai.params.waiting": "Memperbarui pratinjau",
+ "ai.params.unwritten": "Hanya pratinjau. Belum ditulis ke model",
+ "ai.params.apply": "Terapkan",
+ "ai.params.apply.tip": "Menulis nilai ini ke model sebagai satu langkah urung",
+ "ai.params.apply.none": "Geser slider dulu",
+ "ai.params.apply.choose": "Pilih dulu apa yang terjadi pada dinding lainnya",
+ "ai.params.apply.refused": "Editor menolak nilai ini. Ubah atau atur ulang",
+ "ai.params.reset": "Atur ulang",
+ "ai.params.reset.tip": "Buang nilai ini dan pratinjaunya",
+ "ai.params.slider.tip": "Seret, atau gunakan tombol panah",
+ "ai.params.varies": "Nilai berbeda",
+ "ai.params.varies.tip": "Elemen punya nilai berbeda. Ketik satu nilai di kolom untuk mengatur semuanya",
+ "ai.params.bad_number": "Bukan angka",
+ "ai.params.field.tip": "Ketik nilai lalu tekan Enter",
+ "ai.params.ai_set": "Diatur AI: {v}",
+ "ai.params.shared": {
+  "other": "# dinding lain bertipe ini dan akan ikut berubah"
+ },
+ "ai.params.shared_stacks": {
+  "other": "# tipe dinding bertumpuk memakai tipe ini dan akan ikut berubah"
+ },
+ "ai.params.share_all": "Ubah semuanya",
+ "ai.params.share_all.tip": "Mengubah tipenya sendiri: setiap dinding bertipe ini mendapat ketebalan baru",
+ "ai.params.share_new": "Tipe baru untuk ini",
+ "ai.params.share_new.tip": "Membuat salinan tipe untuk dinding hasil ini. Dinding lain tetap seperti semula",
+ "ai.params.stale": "Model berubah. Periksa nilainya lalu terapkan lagi"
+}

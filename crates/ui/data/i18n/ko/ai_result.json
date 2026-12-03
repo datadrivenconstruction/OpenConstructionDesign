@@ -1,0 +1,51 @@
+{
+ "ai_result.tab.changed": "변경됨",
+ "ai_result.tab.params": "매개변수",
+ "ai_result.tab.checks": "검사",
+ "ai_result.tab.totals": "합계",
+ "ai_result.tip.changed": "이 결과가 생성, 변경, 삭제한 것",
+ "ai_result.tip.params": "이 결과에서 바꿀 수 있는 값",
+ "ai_result.tip.checks": "이 결과가 추가했거나 악화시킨 문제",
+ "ai_result.tip.totals": "이 결과 전후의 수량",
+ "ai_result.checks.idle": "마지막 변경 이후 검사하지 않았습니다.",
+ "ai_result.checks.clean": "검사에서 이 요소의 새로운 문제를 찾지 못했습니다.",
+ "ai_result.checks.note": "검사를 통과해도 건축 법규 준수가 증명되지는 않습니다.",
+ "ai_result.checks.run": "다시 검사",
+ "ai_result.checks.run.tip": "이 결과의 요소 검사",
+ "ai_result.checks.new": "새 항목",
+ "ai_result.checks.worse": "악화",
+ "ai_result.checks.show": "보기",
+ "ai_result.checks.show.tip": "선택하고 확대",
+ "ai_result.checks.fix": "수정",
+ "ai_result.checks.fix.tip": "실행 취소 한 단계",
+ "ai_result.checks.ask": "AI에 요청",
+ "ai_result.checks.ask.tip": "AI가 수정안을 작성합니다. 적용하기 전에는 아무것도 바뀌지 않습니다.",
+ "ai_result.checks.ask_busy.tip": "AI가 끝날 때까지 기다리세요",
+ "ai_result.checks.fixed": "수정됨",
+ "ai_result.checks.not_fixed": "수정 안 됨: {e}",
+ "ai_result.checks.title": {
+  "other": "새 발견 #건"
+ },
+ "ai_result.checks.more": {
+  "other": "#개는 목록에 없음"
+ },
+ "ai_result.changed.created": "생성됨 ({n})",
+ "ai_result.changed.changed": "변경됨 ({n})",
+ "ai_result.changed.deleted": "삭제됨 ({n})",
+ "ai_result.changed.tick.tip": "체크를 해제하면 아래에서 제거됩니다",
+ "ai_result.changed.row.tip": "선택하고 확대",
+ "ai_result.changed.row_changed.tip": "선택하고 확대. 이전부터 있던 요소라 여기서 제거할 수 없습니다.",
+ "ai_result.changed.row_deleted.tip": "삭제되어 표시할 것이 없습니다",
+ "ai_result.changed.remove": {
+  "other": "체크 해제 #개 제거"
+ },
+ "ai_result.changed.remove.tip": "이 요소를 삭제합니다. 실행 취소 한 단계입니다.",
+ "ai_result.changed.remove_none": "체크 해제한 항목 제거",
+ "ai_result.changed.remove_none.tip": "먼저 생성된 요소의 체크를 해제하세요",
+ "ai_result.changed.along": "함께 삭제됨: {list}",
+ "ai_result.changed.tick_all": "모두 체크",
+ "ai_result.changed.tick_all.tip": "생성된 요소를 모두 유지",
+ "ai_result.changed.back": "이 단계 이전으로 되돌리기",
+ "ai_result.changed.back.tip": "이 결과와 이후에 한 모든 작업을 되돌립니다",
+ "ai_result.changed.back_off.tip": "이 단계는 여기서 더 이상 되돌릴 수 없습니다"
+}

@@ -1,0 +1,51 @@
+{
+ "ai_result.tab.changed": "เปลี่ยนแล้ว",
+ "ai_result.tab.params": "พารามิเตอร์",
+ "ai_result.tab.checks": "การตรวจสอบ",
+ "ai_result.tab.totals": "ยอดรวม",
+ "ai_result.tip.changed": "สิ่งที่ผลลัพธ์นี้สร้าง เปลี่ยน และลบ",
+ "ai_result.tip.params": "ค่าของผลลัพธ์นี้ที่คุณเปลี่ยนได้",
+ "ai_result.tip.checks": "ปัญหาที่ผลลัพธ์นี้เพิ่มหรือทำให้แย่ลง",
+ "ai_result.tip.totals": "ปริมาณก่อนและหลังผลลัพธ์นี้",
+ "ai_result.checks.idle": "ยังไม่ได้ตรวจสอบตั้งแต่การเปลี่ยนแปลงล่าสุด",
+ "ai_result.checks.clean": "การตรวจสอบไม่พบสิ่งใหม่ในองค์ประกอบเหล่านี้",
+ "ai_result.checks.note": "การตรวจสอบที่ผ่านไม่ได้พิสูจน์ว่าเป็นไปตามกฎหมายอาคาร",
+ "ai_result.checks.run": "ตรวจสอบอีกครั้ง",
+ "ai_result.checks.run.tip": "ตรวจสอบองค์ประกอบของผลลัพธ์นี้",
+ "ai_result.checks.new": "ใหม่",
+ "ai_result.checks.worse": "แย่ลง",
+ "ai_result.checks.show": "แสดง",
+ "ai_result.checks.show.tip": "เลือกและซูม",
+ "ai_result.checks.fix": "แก้ไข",
+ "ai_result.checks.fix.tip": "หนึ่งขั้นตอนเลิกทำ",
+ "ai_result.checks.ask": "ถาม AI",
+ "ai_result.checks.ask.tip": "AI ร่างวิธีแก้ไข ไม่มีอะไรเปลี่ยนจนกว่าคุณจะนำไปใช้",
+ "ai_result.checks.ask_busy.tip": "รอจนกว่า AI จะเสร็จ",
+ "ai_result.checks.fixed": "แก้ไขแล้ว",
+ "ai_result.checks.not_fixed": "ยังไม่ได้แก้ไข: {e}",
+ "ai_result.checks.title": {
+  "other": "ผลการตรวจสอบใหม่ # รายการ"
+ },
+ "ai_result.checks.more": {
+  "other": "ไม่ได้แสดงอีก # รายการ"
+ },
+ "ai_result.changed.created": "สร้างแล้ว ({n})",
+ "ai_result.changed.changed": "เปลี่ยนแล้ว ({n})",
+ "ai_result.changed.deleted": "ลบแล้ว ({n})",
+ "ai_result.changed.tick.tip": "เลิกติ๊กเพื่อลบด้านล่าง",
+ "ai_result.changed.row.tip": "เลือกและซูม",
+ "ai_result.changed.row_changed.tip": "เลือกและซูม มีอยู่ก่อนแล้ว จึงลบที่นี่ไม่ได้",
+ "ai_result.changed.row_deleted.tip": "ลบแล้ว จึงไม่มีอะไรให้แสดง",
+ "ai_result.changed.remove": {
+  "other": "ลบ # รายการที่ไม่ได้ติ๊ก"
+ },
+ "ai_result.changed.remove.tip": "ลบองค์ประกอบเหล่านี้ หนึ่งขั้นตอนเลิกทำ",
+ "ai_result.changed.remove_none": "ลบรายการที่ไม่ติ๊ก",
+ "ai_result.changed.remove_none.tip": "เลิกติ๊กองค์ประกอบที่สร้างก่อน",
+ "ai_result.changed.along": "ลบออกด้วย: {list}",
+ "ai_result.changed.tick_all": "ติ๊กทั้งหมด",
+ "ai_result.changed.tick_all.tip": "เก็บองค์ประกอบที่สร้างทั้งหมดไว้",
+ "ai_result.changed.back": "กลับไปก่อนขั้นตอนนี้",
+ "ai_result.changed.back.tip": "ย้อนผลลัพธ์นี้และทุกอย่างที่ทำหลังจากนั้น",
+ "ai_result.changed.back_off.tip": "ย้อนขั้นตอนนี้จากที่นี่ไม่ได้อีกแล้ว"
+}

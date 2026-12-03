@@ -1,0 +1,21 @@
+{
+ "ai.card.collapse": "AI সহকারী গুটিয়ে নিন",
+ "ai.card.expand": "AI সহকারী খুলুন",
+ "ai.card.pin": "পাশে আটকান",
+ "ai.card.unpin": "আটকানো খুলে ড্রয়িংয়ের ওপর ভাসান",
+ "ai.card.menu": "কার্ডের অবস্থান",
+ "ai.card.left": "বাঁয়ে সরান",
+ "ai.card.right": "ডানে সরান",
+ "ai.card.reset": "অবস্থান ও আকার রিসেট করুন",
+ "ai.card.pill": "ধাপ {k}/{n} · {name}",
+ "ai.card.pill_wait": "মডেলের জন্য অপেক্ষা চলছে",
+ "ai.card.unread": {
+  "one": "#টি নতুন বার্তা",
+  "other": "#টি নতুন বার্তা"
+ },
+ "ai.card.error": "কিছু একটা ব্যর্থ হয়েছে: কী হয়েছে দেখতে AI সহকারী খুলুন",
+ "ai.card.jump": "সর্বশেষে যান",
+ "ai.card.jump_new": "{n}টি নতুন",
+ "ai.card.tag": "এই উপাদানটি দৃশ্যে আনুন",
+ "ai.card.new": "নতুন কথোপকথন"
+}

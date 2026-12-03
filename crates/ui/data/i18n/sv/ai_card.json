@@ -1,0 +1,21 @@
+{
+ "ai.card.collapse": "Fäll ihop AI-assistenten",
+ "ai.card.expand": "Öppna AI-assistenten",
+ "ai.card.pin": "Fäst vid sidan",
+ "ai.card.unpin": "Lossa och låt flyta över ritningen",
+ "ai.card.menu": "Kortets position",
+ "ai.card.left": "Flytta till vänster",
+ "ai.card.right": "Flytta till höger",
+ "ai.card.reset": "Återställ position och storlek",
+ "ai.card.pill": "Steg {k} av {n} · {name}",
+ "ai.card.pill_wait": "Väntar på modellen",
+ "ai.card.unread": {
+  "one": "# nytt meddelande",
+  "other": "# nya meddelanden"
+ },
+ "ai.card.error": "Något gick fel: öppna AI-assistenten för att se vad",
+ "ai.card.jump": "Till senaste",
+ "ai.card.jump_new": "{n} nya",
+ "ai.card.tag": "Visa detta element",
+ "ai.card.new": "Ny konversation"
+}

@@ -1,0 +1,63 @@
+{
+ "ai.totals.openings_out": "Otvory jsou odečteny",
+ "ai.totals.openings_in": "Otvory jsou zahrnuty",
+ "ai.totals.count": {
+  "one": "# položka",
+  "few": "# položky",
+  "other": "# položek"
+ },
+ "ai.totals.not_measured": {
+  "one": "# položka nemá plochu ani objem",
+  "few": "# položky nemají plochu ani objem",
+  "other": "# položek nemá plochu ani objem"
+ },
+ "ai.totals.empty": "Žádný prvek tohoto výsledku už v modelu není",
+ "ai.totals.erp": "Chybí pro ERP",
+ "ai.totals.erp_ok": "Kontrola ERP tu nenašla nic chybějícího",
+ "ai.totals.stops": "Zastavuje balíček",
+ "ai.totals.note": "Poznámka",
+ "ai.totals.go": "Přejít na prvky",
+ "ai.totals.go.tip": "Vybere a přiblíží prvky s tímto nálezem",
+ "ai.totals.go.none": "Tyto prvky nelze vybrat v pohledech",
+ "ai.totals.more": {
+  "one": "# další",
+  "few": "# další",
+  "other": "# dalších"
+ },
+ "ai.totals.assumed": "Předpoklad AI, nepotvrzeno",
+ "ai.params.empty": "Tyto prvky tu nemají hodnotu ke změně",
+ "ai.params.many": "Tento výsledek má příliš mnoho prvků na změnu zde. Limit je {n}",
+ "ai.params.hint": "Pro náhled posuňte jezdec. Model zůstane beze změny",
+ "ai.params.layer": "{type}: vrstva {material}",
+ "ai.params.refused": "Editor odmítá: {e}",
+ "ai.params.waiting": "Náhled se aktualizuje",
+ "ai.params.unwritten": "Jen náhled. Nezapsáno do modelu",
+ "ai.params.apply": "Použít",
+ "ai.params.apply.tip": "Zapíše tyto hodnoty do modelu jako jeden krok zpět",
+ "ai.params.apply.none": "Nejprve posuňte jezdec",
+ "ai.params.apply.choose": "Nejprve vyberte, co se stane s ostatními stěnami",
+ "ai.params.apply.refused": "Editor tuto hodnotu odmítá. Změňte ji nebo obnovte",
+ "ai.params.reset": "Obnovit",
+ "ai.params.reset.tip": "Zahodí tyto hodnoty a náhled",
+ "ai.params.slider.tip": "Táhněte nebo použijte šipky",
+ "ai.params.varies": "Různé hodnoty",
+ "ai.params.varies.tip": "Prvky mají různé hodnoty. Zadejte jednu do pole a nastavíte je všem",
+ "ai.params.bad_number": "Není číslo",
+ "ai.params.field.tip": "Zadejte hodnotu a stiskněte Enter",
+ "ai.params.ai_set": "Sada AI: {v}",
+ "ai.params.shared": {
+  "one": "# další stěna má tento typ a také by se změnila",
+  "few": "# další stěny mají tento typ a také by se změnily",
+  "other": "# dalších stěn má tento typ a také by se změnilo"
+ },
+ "ai.params.shared_stacks": {
+  "one": "# skladba stěny používá tento typ a také by se změnila",
+  "few": "# skladby stěn používají tento typ a také by se změnily",
+  "other": "# skladeb stěn používá tento typ a také by se změnilo"
+ },
+ "ai.params.share_all": "Změnit všechny",
+ "ai.params.share_all.tip": "Změní samotný typ: každá stěna tohoto typu dostane novou tloušťku",
+ "ai.params.share_new": "Nový typ pro tyto",
+ "ai.params.share_new.tip": "Vytvoří kopii typu pro stěny tohoto výsledku. Ostatní stěny zůstanou beze změny",
+ "ai.params.stale": "Model se změnil. Zkontrolujte hodnoty a použijte je znovu"
+}

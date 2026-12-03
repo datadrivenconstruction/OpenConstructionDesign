@@ -1,0 +1,58 @@
+{
+ "ai.totals.openings_out": "Öppningar är avdragna",
+ "ai.totals.openings_in": "Öppningar ingår",
+ "ai.totals.count": {
+  "one": "# post",
+  "other": "# poster"
+ },
+ "ai.totals.not_measured": {
+  "one": "# post saknar yta eller volym",
+  "other": "# poster saknar yta eller volym"
+ },
+ "ai.totals.empty": "Inget element i detta resultat finns i modellen nu",
+ "ai.totals.erp": "Saknas för ERP",
+ "ai.totals.erp_ok": "ERP-kontrollen hittade inget som saknas här",
+ "ai.totals.stops": "Stoppar paketet",
+ "ai.totals.note": "Anmärkning",
+ "ai.totals.go": "Gå till elementen",
+ "ai.totals.go.tip": "Markera och zooma till elementen med detta fynd",
+ "ai.totals.go.none": "Dessa element kan inte markeras i vyerna",
+ "ai.totals.more": {
+  "one": "# till",
+  "other": "# till"
+ },
+ "ai.totals.assumed": "Antaget av AI, inte bekräftat",
+ "ai.params.empty": "Dessa element har inget värde att ändra här",
+ "ai.params.many": "Resultatet har för många element för att ändras här. Gränsen är {n}",
+ "ai.params.hint": "Flytta ett reglage för att se en förhandsvisning. Modellen förblir som den är",
+ "ai.params.layer": "{type}: skikt {material}",
+ "ai.params.refused": "Redigeraren avvisar: {e}",
+ "ai.params.waiting": "Uppdaterar förhandsvisningen",
+ "ai.params.unwritten": "Endast förhandsvisning. Inte skrivet till modellen",
+ "ai.params.apply": "Tillämpa",
+ "ai.params.apply.tip": "Skriv dessa värden till modellen som ett enda ångrasteg",
+ "ai.params.apply.none": "Flytta först ett reglage",
+ "ai.params.apply.choose": "Välj först vad som händer med de andra väggarna",
+ "ai.params.apply.refused": "Redigeraren avvisar värdet. Ändra det eller återställ",
+ "ai.params.reset": "Återställ",
+ "ai.params.reset.tip": "Förkasta dessa värden och förhandsvisningen",
+ "ai.params.slider.tip": "Dra, eller använd piltangenterna",
+ "ai.params.varies": "Olika värden",
+ "ai.params.varies.tip": "Elementen har olika värden. Skriv ett i fältet för att ställa in alla",
+ "ai.params.bad_number": "Inte ett tal",
+ "ai.params.field.tip": "Skriv ett värde och tryck Enter",
+ "ai.params.ai_set": "Satt av AI: {v}",
+ "ai.params.shared": {
+  "one": "# annan vägg har denna typ och skulle också ändras",
+  "other": "# andra väggar har denna typ och skulle också ändras"
+ },
+ "ai.params.shared_stacks": {
+  "one": "# skiktad väggtyp använder denna typ och skulle också ändras",
+  "other": "# skiktade väggtyper använder denna typ och skulle också ändras"
+ },
+ "ai.params.share_all": "Ändra alla",
+ "ai.params.share_all.tip": "Ändra själva typen: varje vägg av denna typ får den nya tjockleken",
+ "ai.params.share_new": "Ny typ för dessa",
+ "ai.params.share_new.tip": "Skapa en kopia av typen för väggarna i detta resultat. De andra väggarna förblir som de är",
+ "ai.params.stale": "Modellen har ändrats. Kontrollera värdena och tillämpa igen"
+}

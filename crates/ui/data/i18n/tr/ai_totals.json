@@ -1,0 +1,58 @@
+{
+ "ai.totals.openings_out": "Boşluklar düşüldü",
+ "ai.totals.openings_in": "Boşluklar dahil",
+ "ai.totals.count": {
+  "one": "# kalem",
+  "other": "# kalem"
+ },
+ "ai.totals.not_measured": {
+  "one": "# kalemin alanı veya hacmi yok",
+  "other": "# kalemin alanı veya hacmi yok"
+ },
+ "ai.totals.empty": "Bu sonucun hiçbir elemanı şu an modelde değil",
+ "ai.totals.erp": "ERP için eksik",
+ "ai.totals.erp_ok": "ERP kontrolü burada eksik bir şey bulmadı",
+ "ai.totals.stops": "Paketi durdurur",
+ "ai.totals.note": "Not",
+ "ai.totals.go": "Elemanlara git",
+ "ai.totals.go.tip": "Bu bulguya sahip elemanları seçer ve yakınlaştırır",
+ "ai.totals.go.none": "Bu elemanlar görünümlerde seçilemez",
+ "ai.totals.more": {
+  "one": "# daha",
+  "other": "# daha"
+ },
+ "ai.totals.assumed": "AI varsaydı, onaylanmadı",
+ "ai.params.empty": "Bu elemanların burada değiştirilecek değeri yok",
+ "ai.params.many": "Bu sonuçta burada değiştirilemeyecek kadar çok eleman var. Sınır {n}",
+ "ai.params.hint": "Önizleme için bir sürgüyü oynatın. Model olduğu gibi kalır",
+ "ai.params.layer": "{type}: katman {material}",
+ "ai.params.refused": "Düzenleyici reddediyor: {e}",
+ "ai.params.waiting": "Önizleme güncelleniyor",
+ "ai.params.unwritten": "Yalnızca önizleme. Modele yazılmadı",
+ "ai.params.apply": "Uygula",
+ "ai.params.apply.tip": "Bu değerleri modele tek bir geri alma adımı olarak yazar",
+ "ai.params.apply.none": "Önce bir sürgüyü oynatın",
+ "ai.params.apply.choose": "Önce diğer duvarlara ne olacağını seçin",
+ "ai.params.apply.refused": "Düzenleyici bu değeri reddediyor. Değiştirin veya sıfırlayın",
+ "ai.params.reset": "Sıfırla",
+ "ai.params.reset.tip": "Bu değerleri ve önizlemeyi at",
+ "ai.params.slider.tip": "Sürükleyin veya ok tuşlarını kullanın",
+ "ai.params.varies": "Farklı değerler",
+ "ai.params.varies.tip": "Elemanların değerleri farklı. Hepsini ayarlamak için alana bir değer yazın",
+ "ai.params.bad_number": "Sayı değil",
+ "ai.params.field.tip": "Bir değer yazın ve Enter'a basın",
+ "ai.params.ai_set": "AI ayarı: {v}",
+ "ai.params.shared": {
+  "one": "Bu türe sahip # duvar daha var ve o da değişir",
+  "other": "Bu türe sahip # duvar daha var ve onlar da değişir"
+ },
+ "ai.params.shared_stacks": {
+  "one": "Bu türü kullanan # katmanlı duvar türü daha var ve o da değişir",
+  "other": "Bu türü kullanan # katmanlı duvar türü daha var ve onlar da değişir"
+ },
+ "ai.params.share_all": "Hepsini değiştir",
+ "ai.params.share_all.tip": "Türün kendisini değiştirir: bu türdeki her duvar yeni kalınlığı alır",
+ "ai.params.share_new": "Bunlar için yeni tür",
+ "ai.params.share_new.tip": "Bu sonucun duvarları için türün bir kopyasını oluşturur. Diğer duvarlar olduğu gibi kalır",
+ "ai.params.stale": "Model değişti. Değerleri kontrol edip yeniden uygulayın"
+}

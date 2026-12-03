@@ -1,0 +1,53 @@
+{
+ "ai.totals.openings_out": "개구부 제외",
+ "ai.totals.openings_in": "개구부 포함",
+ "ai.totals.count": {
+  "other": "항목 #개"
+ },
+ "ai.totals.not_measured": {
+  "other": "면적이나 부피가 없는 항목 #개"
+ },
+ "ai.totals.empty": "이 결과의 요소가 지금 모델에 없습니다",
+ "ai.totals.erp": "ERP에 없음",
+ "ai.totals.erp_ok": "ERP 검사에서 여기에 누락된 것이 없습니다",
+ "ai.totals.stops": "패키지를 막음",
+ "ai.totals.note": "참고",
+ "ai.totals.go": "요소로 이동",
+ "ai.totals.go.tip": "이 결과가 있는 요소를 선택하고 확대",
+ "ai.totals.go.none": "이 요소는 뷰에서 선택할 수 없습니다",
+ "ai.totals.more": {
+  "other": "#개 더"
+ },
+ "ai.totals.assumed": "AI가 가정함, 확정 아님",
+ "ai.params.empty": "이 요소에는 여기서 바꿀 값이 없습니다",
+ "ai.params.many": "이 결과는 요소가 너무 많아 여기서 바꿀 수 없습니다. 한도는 {n}개입니다",
+ "ai.params.hint": "슬라이더를 움직이면 미리 볼 수 있습니다. 모델은 그대로입니다",
+ "ai.params.layer": "{type}: {material} 레이어",
+ "ai.params.refused": "편집기가 거부했습니다: {e}",
+ "ai.params.waiting": "미리보기 갱신 중",
+ "ai.params.unwritten": "미리보기 전용입니다. 모델에 쓰지 않았습니다",
+ "ai.params.apply": "적용",
+ "ai.params.apply.tip": "이 값들을 실행 취소 한 단계로 모델에 씁니다",
+ "ai.params.apply.none": "먼저 슬라이더를 움직이세요",
+ "ai.params.apply.choose": "먼저 다른 벽을 어떻게 할지 선택하세요",
+ "ai.params.apply.refused": "편집기가 이 값을 거부합니다. 값을 바꾸거나 초기화하세요",
+ "ai.params.reset": "초기화",
+ "ai.params.reset.tip": "이 값과 미리보기 버리기",
+ "ai.params.slider.tip": "끌거나 화살표 키를 사용하세요",
+ "ai.params.varies": "값이 다름",
+ "ai.params.varies.tip": "요소마다 값이 다릅니다. 필드에 값을 입력하면 모두 설정됩니다",
+ "ai.params.bad_number": "숫자가 아닙니다",
+ "ai.params.field.tip": "값을 입력하고 Enter를 누르세요",
+ "ai.params.ai_set": "AI 설정: {v}",
+ "ai.params.shared": {
+  "other": "다른 벽 #개가 이 유형이며 함께 바뀝니다"
+ },
+ "ai.params.shared_stacks": {
+  "other": "겹층 벽 유형 #개가 이 유형을 사용하며 함께 바뀝니다"
+ },
+ "ai.params.share_all": "모두 변경",
+ "ai.params.share_all.tip": "유형 자체를 바꿉니다. 이 유형의 모든 벽에 새 두께가 적용됩니다",
+ "ai.params.share_new": "이 벽용 새 유형",
+ "ai.params.share_new.tip": "이 결과의 벽용으로 유형 사본을 만듭니다. 다른 벽은 그대로입니다",
+ "ai.params.stale": "모델이 바뀌었습니다. 값을 확인하고 다시 적용하세요"
+}

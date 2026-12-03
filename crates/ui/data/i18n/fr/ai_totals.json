@@ -1,0 +1,58 @@
+{
+ "ai.totals.openings_out": "Les ouvertures sont déduites",
+ "ai.totals.openings_in": "Les ouvertures sont incluses",
+ "ai.totals.count": {
+  "one": "# élément",
+  "other": "# éléments"
+ },
+ "ai.totals.not_measured": {
+  "one": "# élément sans surface ni volume",
+  "other": "# éléments sans surface ni volume"
+ },
+ "ai.totals.empty": "Aucun élément de ce résultat n'est dans le modèle maintenant",
+ "ai.totals.erp": "Manquant pour l'ERP",
+ "ai.totals.erp_ok": "Le contrôle ERP n'a rien trouvé de manquant ici",
+ "ai.totals.stops": "Bloque le paquet",
+ "ai.totals.note": "Remarque",
+ "ai.totals.go": "Aller aux éléments",
+ "ai.totals.go.tip": "Sélectionne et zoome sur les éléments avec cette constatation",
+ "ai.totals.go.none": "Ces éléments ne peuvent pas être sélectionnés dans les vues",
+ "ai.totals.more": {
+  "one": "# de plus",
+  "other": "# de plus"
+ },
+ "ai.totals.assumed": "Supposé par l'IA, non confirmé",
+ "ai.params.empty": "Ces éléments n'ont aucune valeur à modifier ici",
+ "ai.params.many": "Ce résultat a trop d'éléments pour être modifié ici. La limite est {n}",
+ "ai.params.hint": "Déplacez un curseur pour voir un aperçu. Le modèle reste inchangé",
+ "ai.params.layer": "{type} : couche {material}",
+ "ai.params.refused": "L'éditeur refuse : {e}",
+ "ai.params.waiting": "Mise à jour de l'aperçu",
+ "ai.params.unwritten": "Aperçu seulement. Rien n'est écrit dans le modèle",
+ "ai.params.apply": "Appliquer",
+ "ai.params.apply.tip": "Écrit ces valeurs dans le modèle en une seule étape d'annulation",
+ "ai.params.apply.none": "Déplacez d'abord un curseur",
+ "ai.params.apply.choose": "Choisissez d'abord ce qui arrive aux autres murs",
+ "ai.params.apply.refused": "L'éditeur refuse cette valeur. Modifiez-la ou réinitialisez",
+ "ai.params.reset": "Réinitialiser",
+ "ai.params.reset.tip": "Abandonner ces valeurs et l'aperçu",
+ "ai.params.slider.tip": "Faites glisser ou utilisez les flèches",
+ "ai.params.varies": "Valeurs différentes",
+ "ai.params.varies.tip": "Les éléments ont des valeurs différentes. Saisissez-en une pour toutes les définir",
+ "ai.params.bad_number": "Pas un nombre",
+ "ai.params.field.tip": "Saisissez une valeur et appuyez sur Entrée",
+ "ai.params.ai_set": "Défini par l'IA : {v}",
+ "ai.params.shared": {
+  "one": "# autre mur a ce type et changerait aussi",
+  "other": "# autres murs ont ce type et changeraient aussi"
+ },
+ "ai.params.shared_stacks": {
+  "one": "# type de mur composé utilise ce type et changerait aussi",
+  "other": "# types de murs composés utilisent ce type et changeraient aussi"
+ },
+ "ai.params.share_all": "Tout modifier",
+ "ai.params.share_all.tip": "Modifie le type lui-même : chaque mur de ce type reçoit la nouvelle épaisseur",
+ "ai.params.share_new": "Nouveau type pour ceux-ci",
+ "ai.params.share_new.tip": "Crée une copie du type pour les murs de ce résultat. Les autres murs restent inchangés",
+ "ai.params.stale": "Le modèle a changé. Vérifiez les valeurs et appliquez à nouveau"
+}

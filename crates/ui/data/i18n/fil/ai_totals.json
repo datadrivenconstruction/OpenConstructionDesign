@@ -1,0 +1,58 @@
+{
+ "ai.totals.openings_out": "Hindi kasama ang mga butas",
+ "ai.totals.openings_in": "Kasama ang mga butas",
+ "ai.totals.count": {
+  "one": "# item",
+  "other": "# item"
+ },
+ "ai.totals.not_measured": {
+  "one": "# item ang walang area o volume",
+  "other": "# item ang walang area o volume"
+ },
+ "ai.totals.empty": "Walang elemento ng resultang ito sa model ngayon",
+ "ai.totals.erp": "Kulang para sa ERP",
+ "ai.totals.erp_ok": "Walang nakitang kulang ang ERP check dito",
+ "ai.totals.stops": "Hinihinto ang package",
+ "ai.totals.note": "Tala",
+ "ai.totals.go": "Pumunta sa mga elemento",
+ "ai.totals.go.tip": "Pipiliin at i-zoom ang mga elementong may finding na ito",
+ "ai.totals.go.none": "Hindi mapipili ang mga elementong ito sa mga view",
+ "ai.totals.more": {
+  "one": "# pa",
+  "other": "# pa"
+ },
+ "ai.totals.assumed": "Ipinagpalagay ng AI, hindi kinumpirma",
+ "ai.params.empty": "Walang value ang mga elementong ito na mababago rito",
+ "ai.params.many": "Masyadong marami ang elemento ng resultang ito para baguhin dito. Ang limitasyon ay {n}",
+ "ai.params.hint": "Igalaw ang slider para makita ang preview. Hindi magbabago ang model",
+ "ai.params.layer": "{type}: layer {material}",
+ "ai.params.refused": "Tinatanggihan ng editor: {e}",
+ "ai.params.waiting": "Ina-update ang preview",
+ "ai.params.unwritten": "Preview lang. Hindi isinulat sa model",
+ "ai.params.apply": "I-apply",
+ "ai.params.apply.tip": "Isusulat ang mga value na ito sa model bilang isang undo step",
+ "ai.params.apply.none": "Igalaw muna ang isang slider",
+ "ai.params.apply.choose": "Piliin muna kung ano ang mangyayari sa ibang mga pader",
+ "ai.params.apply.refused": "Tinatanggihan ng editor ang value na ito. Baguhin ito o i-reset",
+ "ai.params.reset": "I-reset",
+ "ai.params.reset.tip": "Itapon ang mga value na ito at ang preview",
+ "ai.params.slider.tip": "I-drag, o gamitin ang mga arrow key",
+ "ai.params.varies": "Magkakaibang value",
+ "ai.params.varies.tip": "Magkakaiba ang value ng mga elemento. Mag-type ng isa sa field para itakda silang lahat",
+ "ai.params.bad_number": "Hindi numero",
+ "ai.params.field.tip": "Mag-type ng value at pindutin ang Enter",
+ "ai.params.ai_set": "Itinakda ng AI: {v}",
+ "ai.params.shared": {
+  "one": "# pang pader ang may type na ito at mababago rin",
+  "other": "# pang pader ang may type na ito at mababago rin"
+ },
+ "ai.params.shared_stacks": {
+  "one": "# stacked wall type ang gumagamit ng type na ito at mababago rin",
+  "other": "# stacked wall type ang gumagamit ng type na ito at mababago rin"
+ },
+ "ai.params.share_all": "Baguhin silang lahat",
+ "ai.params.share_all.tip": "Babaguhin ang mismong type: lahat ng pader ng type na ito ay makakakuha ng bagong kapal",
+ "ai.params.share_new": "Bagong type para sa mga ito",
+ "ai.params.share_new.tip": "Gagawa ng kopya ng type para sa mga pader ng resultang ito. Mananatili ang ibang pader",
+ "ai.params.stale": "Nagbago ang model. Suriin ang mga value at mag-apply muli"
+}

@@ -1,0 +1,58 @@
+{
+ "ai.totals.openings_out": "Openingen zijn eraf getrokken",
+ "ai.totals.openings_in": "Openingen zijn inbegrepen",
+ "ai.totals.count": {
+  "one": "# item",
+  "other": "# items"
+ },
+ "ai.totals.not_measured": {
+  "one": "# item heeft geen oppervlakte of volume",
+  "other": "# items hebben geen oppervlakte of volume"
+ },
+ "ai.totals.empty": "Geen enkel element van dit resultaat zit nu in het model",
+ "ai.totals.erp": "Ontbreekt voor het ERP",
+ "ai.totals.erp_ok": "De ERP-controle vond hier niets ontbrekends",
+ "ai.totals.stops": "Stopt het pakket",
+ "ai.totals.note": "Opmerking",
+ "ai.totals.go": "Naar de elementen",
+ "ai.totals.go.tip": "De elementen met deze bevinding selecteren en erop inzoomen",
+ "ai.totals.go.none": "Deze elementen kunnen niet in de weergaven worden geselecteerd",
+ "ai.totals.more": {
+  "one": "# meer",
+  "other": "# meer"
+ },
+ "ai.totals.assumed": "Aangenomen door de AI, niet bevestigd",
+ "ai.params.empty": "Deze elementen hebben hier geen waarde om te wijzigen",
+ "ai.params.many": "Dit resultaat heeft te veel elementen om hier te wijzigen. De limiet is {n}",
+ "ai.params.hint": "Beweeg een schuif voor een voorbeeld. Het model blijft zoals het is",
+ "ai.params.layer": "{type}: laag {material}",
+ "ai.params.refused": "De editor weigert: {e}",
+ "ai.params.waiting": "Voorbeeld wordt bijgewerkt",
+ "ai.params.unwritten": "Alleen voorbeeld. Niet naar het model geschreven",
+ "ai.params.apply": "Toepassen",
+ "ai.params.apply.tip": "Schrijft deze waarden naar het model als één ongedaanmakingsstap",
+ "ai.params.apply.none": "Beweeg eerst een schuif",
+ "ai.params.apply.choose": "Kies eerst wat er met de andere wanden gebeurt",
+ "ai.params.apply.refused": "De editor weigert deze waarde. Wijzig haar of herstel",
+ "ai.params.reset": "Herstellen",
+ "ai.params.reset.tip": "Deze waarden en het voorbeeld verwerpen",
+ "ai.params.slider.tip": "Sleep, of gebruik de pijltoetsen",
+ "ai.params.varies": "Verschillende waarden",
+ "ai.params.varies.tip": "De elementen hebben verschillende waarden. Typ er één in het veld om ze allemaal in te stellen",
+ "ai.params.bad_number": "Geen getal",
+ "ai.params.field.tip": "Typ een waarde en druk op Enter",
+ "ai.params.ai_set": "Door AI ingesteld: {v}",
+ "ai.params.shared": {
+  "one": "# andere wand heeft dit type en zou ook veranderen",
+  "other": "# andere wanden hebben dit type en zouden ook veranderen"
+ },
+ "ai.params.shared_stacks": {
+  "one": "# gestapeld wandtype gebruikt dit type en zou ook veranderen",
+  "other": "# gestapelde wandtypen gebruiken dit type en zouden ook veranderen"
+ },
+ "ai.params.share_all": "Alle wijzigen",
+ "ai.params.share_all.tip": "Het type zelf wijzigen: elke wand van dit type krijgt de nieuwe dikte",
+ "ai.params.share_new": "Nieuw type hiervoor",
+ "ai.params.share_new.tip": "Maakt een kopie van het type voor de wanden van dit resultaat. De andere wanden blijven zoals ze zijn",
+ "ai.params.stale": "Het model is gewijzigd. Controleer de waarden en pas opnieuw toe"
+}

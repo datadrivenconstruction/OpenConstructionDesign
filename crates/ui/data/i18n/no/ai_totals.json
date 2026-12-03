@@ -1,0 +1,58 @@
+{
+ "ai.totals.openings_out": "Åpninger er trukket fra",
+ "ai.totals.openings_in": "Åpninger er regnet med",
+ "ai.totals.count": {
+  "one": "# element",
+  "other": "# elementer"
+ },
+ "ai.totals.not_measured": {
+  "one": "# element har ikke areal eller volum",
+  "other": "# elementer har ikke areal eller volum"
+ },
+ "ai.totals.empty": "Ingen element fra dette resultatet finnes nå i modellen",
+ "ai.totals.erp": "Mangler for ERP",
+ "ai.totals.erp_ok": "ERP-kontrollen fant ingenting som mangler her",
+ "ai.totals.stops": "Stopper pakken",
+ "ai.totals.note": "Merknad",
+ "ai.totals.go": "Gå til elementene",
+ "ai.totals.go.tip": "Velg og zoom til elementene med dette funnet",
+ "ai.totals.go.none": "Disse elementene kan ikke velges i visningene",
+ "ai.totals.more": {
+  "one": "# til",
+  "other": "# til"
+ },
+ "ai.totals.assumed": "Antatt av AI-en, ikke bekreftet",
+ "ai.params.empty": "Disse elementene har ingen verdi som kan endres her",
+ "ai.params.many": "Dette resultatet har for mange elementer til å endres her. Grensen er {n}",
+ "ai.params.hint": "Flytt en glidebryter for å se en forhåndsvisning. Modellen forblir som den er",
+ "ai.params.layer": "{type}: lag {material}",
+ "ai.params.refused": "Editoren avviser: {e}",
+ "ai.params.waiting": "Oppdaterer forhåndsvisningen",
+ "ai.params.unwritten": "Bare forhåndsvisning. Ikke skrevet til modellen",
+ "ai.params.apply": "Bruk",
+ "ai.params.apply.tip": "Skriver disse verdiene til modellen som ett angretrinn",
+ "ai.params.apply.none": "Flytt først en glidebryter",
+ "ai.params.apply.choose": "Velg først hva som skjer med de andre veggene",
+ "ai.params.apply.refused": "Editoren avviser denne verdien. Endre den eller tilbakestill",
+ "ai.params.reset": "Tilbakestill",
+ "ai.params.reset.tip": "Forkast disse verdiene og forhåndsvisningen",
+ "ai.params.slider.tip": "Dra, eller bruk piltastene",
+ "ai.params.varies": "Ulike verdier",
+ "ai.params.varies.tip": "Elementene har ulike verdier. Skriv inn én i feltet for å sette alle",
+ "ai.params.bad_number": "Ikke et tall",
+ "ai.params.field.tip": "Skriv inn en verdi og trykk Enter",
+ "ai.params.ai_set": "Satt av AI: {v}",
+ "ai.params.shared": {
+  "one": "# annen vegg har denne typen og ville også endret seg",
+  "other": "# andre vegger har denne typen og ville også endret seg"
+ },
+ "ai.params.shared_stacks": {
+  "one": "# sammensatt veggtype bruker denne typen og ville også endret seg",
+  "other": "# sammensatte veggtyper bruker denne typen og ville også endret seg"
+ },
+ "ai.params.share_all": "Endre alle",
+ "ai.params.share_all.tip": "Endre selve typen: hver vegg av denne typen får den nye tykkelsen",
+ "ai.params.share_new": "Ny type for disse",
+ "ai.params.share_new.tip": "Lager en kopi av typen for veggene i dette resultatet. De andre veggene forblir som de er",
+ "ai.params.stale": "Modellen er endret. Kontroller verdiene og bruk dem på nytt"
+}

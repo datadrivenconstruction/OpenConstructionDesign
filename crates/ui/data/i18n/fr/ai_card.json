@@ -1,0 +1,21 @@
+{
+ "ai.card.collapse": "Réduire l'assistant IA",
+ "ai.card.expand": "Ouvrir l'assistant IA",
+ "ai.card.pin": "Épingler sur le côté",
+ "ai.card.unpin": "Détacher et flotter sur le dessin",
+ "ai.card.menu": "Position de la carte",
+ "ai.card.left": "Déplacer à gauche",
+ "ai.card.right": "Déplacer à droite",
+ "ai.card.reset": "Réinitialiser position et taille",
+ "ai.card.pill": "Étape {k} sur {n} · {name}",
+ "ai.card.pill_wait": "En attente du modèle",
+ "ai.card.unread": {
+  "one": "# nouveau message",
+  "other": "# nouveaux messages"
+ },
+ "ai.card.error": "Une erreur est survenue : ouvrez l'assistant IA pour voir laquelle",
+ "ai.card.jump": "Aller au dernier",
+ "ai.card.jump_new": "{n} nouveaux",
+ "ai.card.tag": "Afficher cet élément",
+ "ai.card.new": "Nouvelle conversation"
+}

@@ -1,0 +1,58 @@
+{
+ "ai.totals.openings_out": "已扣除洞口",
+ "ai.totals.openings_in": "包含洞口",
+ "ai.totals.count": {
+  "one": "# 项",
+  "other": "# 项"
+ },
+ "ai.totals.not_measured": {
+  "one": "# 项没有面积或体积",
+  "other": "# 项没有面积或体积"
+ },
+ "ai.totals.empty": "此结果的元素目前都不在模型中",
+ "ai.totals.erp": "ERP 缺少的内容",
+ "ai.totals.erp_ok": "ERP 检查未发现此处有缺项",
+ "ai.totals.stops": "阻止数据包",
+ "ai.totals.note": "备注",
+ "ai.totals.go": "转到元素",
+ "ai.totals.go.tip": "选择并缩放到有此发现的元素",
+ "ai.totals.go.none": "无法在视图中选择这些元素",
+ "ai.totals.more": {
+  "one": "另有 #",
+  "other": "另有 #"
+ },
+ "ai.totals.assumed": "AI 假定，未确认",
+ "ai.params.empty": "这些元素没有可在此更改的值",
+ "ai.params.many": "此结果的元素过多，无法在此更改。上限为 {n}",
+ "ai.params.hint": "移动滑块以预览。模型保持不变",
+ "ai.params.layer": "{type}：层 {material}",
+ "ai.params.refused": "编辑器拒绝：{e}",
+ "ai.params.waiting": "正在更新预览",
+ "ai.params.unwritten": "仅预览。未写入模型",
+ "ai.params.apply": "应用",
+ "ai.params.apply.tip": "将这些值作为一个撤销步骤写入模型",
+ "ai.params.apply.none": "请先移动滑块",
+ "ai.params.apply.choose": "请先选择其他墙体如何处理",
+ "ai.params.apply.refused": "编辑器拒绝此值。请修改或重置",
+ "ai.params.reset": "重置",
+ "ai.params.reset.tip": "放弃这些值和预览",
+ "ai.params.slider.tip": "拖动或使用方向键",
+ "ai.params.varies": "数值不一",
+ "ai.params.varies.tip": "各元素的值不同。在输入框中输入一个值即可全部设置",
+ "ai.params.bad_number": "不是数字",
+ "ai.params.field.tip": "输入数值后按 Enter",
+ "ai.params.ai_set": "AI 设定：{v}",
+ "ai.params.shared": {
+  "one": "另有 # 面墙使用此类型，也会随之更改",
+  "other": "另有 # 面墙使用此类型，也会随之更改"
+ },
+ "ai.params.shared_stacks": {
+  "one": "另有 # 种叠层墙类型使用此类型，也会随之更改",
+  "other": "另有 # 种叠层墙类型使用此类型，也会随之更改"
+ },
+ "ai.params.share_all": "全部更改",
+ "ai.params.share_all.tip": "更改类型本身：此类型的每面墙都会采用新厚度",
+ "ai.params.share_new": "为这些墙新建类型",
+ "ai.params.share_new.tip": "为此结果中的墙复制一个类型。其他墙保持不变",
+ "ai.params.stale": "模型已更改。请检查数值后重新应用"
+}

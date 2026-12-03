@@ -1,0 +1,58 @@
+{
+ "ai.totals.openings_out": "Le aperture sono escluse",
+ "ai.totals.openings_in": "Le aperture sono incluse",
+ "ai.totals.count": {
+  "one": "# elemento",
+  "other": "# elementi"
+ },
+ "ai.totals.not_measured": {
+  "one": "# elemento non ha area né volume",
+  "other": "# elementi non hanno area né volume"
+ },
+ "ai.totals.empty": "Nessun elemento di questo risultato è ora nel modello",
+ "ai.totals.erp": "Manca per l'ERP",
+ "ai.totals.erp_ok": "Il controllo ERP non ha trovato nulla di mancante qui",
+ "ai.totals.stops": "Blocca il pacchetto",
+ "ai.totals.note": "Nota",
+ "ai.totals.go": "Vai agli elementi",
+ "ai.totals.go.tip": "Seleziona e zooma sugli elementi con questo rilievo",
+ "ai.totals.go.none": "Questi elementi non si possono selezionare nelle viste",
+ "ai.totals.more": {
+  "one": "# altro",
+  "other": "# altri"
+ },
+ "ai.totals.assumed": "Ipotizzato dall'AI, non confermato",
+ "ai.params.empty": "Questi elementi non hanno valori modificabili qui",
+ "ai.params.many": "Questo risultato ha troppi elementi per essere modificato qui. Il limite è {n}",
+ "ai.params.hint": "Muovi un cursore per vedere l'anteprima. Il modello resta com'è",
+ "ai.params.layer": "{type}: strato {material}",
+ "ai.params.refused": "L'editor rifiuta: {e}",
+ "ai.params.waiting": "Aggiornamento dell'anteprima",
+ "ai.params.unwritten": "Solo anteprima. Non scritto nel modello",
+ "ai.params.apply": "Applica",
+ "ai.params.apply.tip": "Scrive questi valori nel modello come un unico passo di annullamento",
+ "ai.params.apply.none": "Muovi prima un cursore",
+ "ai.params.apply.choose": "Scegli prima cosa fare con gli altri muri",
+ "ai.params.apply.refused": "L'editor rifiuta questo valore. Cambialo o ripristina",
+ "ai.params.reset": "Ripristina",
+ "ai.params.reset.tip": "Scarta questi valori e l'anteprima",
+ "ai.params.slider.tip": "Trascina, oppure usa i tasti freccia",
+ "ai.params.varies": "Valori diversi",
+ "ai.params.varies.tip": "Gli elementi hanno valori diversi. Digita un valore nel campo per impostarli tutti",
+ "ai.params.bad_number": "Non è un numero",
+ "ai.params.field.tip": "Digita un valore e premi Invio",
+ "ai.params.ai_set": "Impostato dall'AI: {v}",
+ "ai.params.shared": {
+  "one": "# altro muro ha questo tipo e cambierebbe anch'esso",
+  "other": "# altri muri hanno questo tipo e cambierebbero anch'essi"
+ },
+ "ai.params.shared_stacks": {
+  "one": "# tipo di muro stratificato usa questo tipo e cambierebbe anch'esso",
+  "other": "# tipi di muro stratificati usano questo tipo e cambierebbero anch'essi"
+ },
+ "ai.params.share_all": "Cambia tutti",
+ "ai.params.share_all.tip": "Cambia il tipo stesso: ogni muro di questo tipo riceve il nuovo spessore",
+ "ai.params.share_new": "Nuovo tipo per questi",
+ "ai.params.share_new.tip": "Crea una copia del tipo per i muri di questo risultato. Gli altri muri restano come sono",
+ "ai.params.stale": "Il modello è cambiato. Controlla i valori e applica di nuovo"
+}

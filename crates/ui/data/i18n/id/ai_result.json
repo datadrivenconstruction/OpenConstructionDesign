@@ -1,0 +1,51 @@
+{
+ "ai_result.tab.changed": "Diubah",
+ "ai_result.tab.params": "Parameter",
+ "ai_result.tab.checks": "Pemeriksaan",
+ "ai_result.tab.totals": "Total",
+ "ai_result.tip.changed": "Apa yang dibuat, diubah, dan dihapus hasil ini",
+ "ai_result.tip.params": "Nilai hasil ini yang bisa Anda ubah",
+ "ai_result.tip.checks": "Masalah yang ditambahkan atau diperburuk hasil ini",
+ "ai_result.tip.totals": "Kuantitas sebelum dan sesudah hasil ini",
+ "ai_result.checks.idle": "Belum diperiksa sejak perubahan terakhir.",
+ "ai_result.checks.clean": "Pemeriksaan tidak menemukan hal baru pada elemen ini.",
+ "ai_result.checks.note": "Pemeriksaan yang lolos tidak membuktikan kepatuhan pada peraturan bangunan.",
+ "ai_result.checks.run": "Periksa lagi",
+ "ai_result.checks.run.tip": "Periksa elemen hasil ini",
+ "ai_result.checks.new": "Baru",
+ "ai_result.checks.worse": "Lebih buruk",
+ "ai_result.checks.show": "Tampilkan",
+ "ai_result.checks.show.tip": "Pilih dan zoom",
+ "ai_result.checks.fix": "Perbaiki",
+ "ai_result.checks.fix.tip": "Satu langkah urung",
+ "ai_result.checks.ask": "Tanya AI",
+ "ai_result.checks.ask.tip": "AI menyusun perbaikan. Tidak ada yang berubah sebelum Anda menerapkannya.",
+ "ai_result.checks.ask_busy.tip": "Tunggu sampai AI selesai",
+ "ai_result.checks.fixed": "Diperbaiki",
+ "ai_result.checks.not_fixed": "Tidak diperbaiki: {e}",
+ "ai_result.checks.title": {
+  "other": "# temuan baru"
+ },
+ "ai_result.checks.more": {
+  "other": "# lagi tidak ditampilkan"
+ },
+ "ai_result.changed.created": "Dibuat ({n})",
+ "ai_result.changed.changed": "Diubah ({n})",
+ "ai_result.changed.deleted": "Dihapus ({n})",
+ "ai_result.changed.tick.tip": "Hapus centang untuk menghapusnya di bawah",
+ "ai_result.changed.row.tip": "Pilih dan zoom",
+ "ai_result.changed.row_changed.tip": "Pilih dan zoom. Sudah ada sebelumnya, jadi tidak bisa dihapus di sini.",
+ "ai_result.changed.row_deleted.tip": "Dihapus, jadi tidak ada yang ditampilkan",
+ "ai_result.changed.remove": {
+  "other": "Hapus # yang tidak dicentang"
+ },
+ "ai_result.changed.remove.tip": "Menghapus elemen ini. Satu langkah urung.",
+ "ai_result.changed.remove_none": "Hapus yang tidak dicentang",
+ "ai_result.changed.remove_none.tip": "Hapus centang elemen yang dibuat dulu",
+ "ai_result.changed.along": "Ikut dihapus: {list}",
+ "ai_result.changed.tick_all": "Centang semua",
+ "ai_result.changed.tick_all.tip": "Pertahankan semua elemen yang dibuat",
+ "ai_result.changed.back": "Kembali ke sebelum langkah ini",
+ "ai_result.changed.back.tip": "Membatalkan hasil ini dan semua yang dilakukan sesudahnya",
+ "ai_result.changed.back_off.tip": "Langkah ini tidak bisa lagi dibatalkan dari sini"
+}

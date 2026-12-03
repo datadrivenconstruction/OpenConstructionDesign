@@ -1,0 +1,63 @@
+{
+ "ai.totals.openings_out": "Otwory są odjęte",
+ "ai.totals.openings_in": "Otwory są wliczone",
+ "ai.totals.count": {
+  "one": "# pozycja",
+  "few": "# pozycje",
+  "many": "# pozycji"
+ },
+ "ai.totals.not_measured": {
+  "one": "# pozycja nie ma pola ani objętości",
+  "few": "# pozycje nie mają pola ani objętości",
+  "many": "# pozycji nie ma pola ani objętości"
+ },
+ "ai.totals.empty": "Żaden element tego wyniku nie jest teraz w modelu",
+ "ai.totals.erp": "Brakuje dla ERP",
+ "ai.totals.erp_ok": "Kontrola ERP nie znalazła tu braków",
+ "ai.totals.stops": "Zatrzymuje pakiet",
+ "ai.totals.note": "Uwaga",
+ "ai.totals.go": "Przejdź do elementów",
+ "ai.totals.go.tip": "Zaznacz i przybliż elementy z tym znaleziskiem",
+ "ai.totals.go.none": "Tych elementów nie można zaznaczyć w widokach",
+ "ai.totals.more": {
+  "one": "# więcej",
+  "few": "# więcej",
+  "many": "# więcej"
+ },
+ "ai.totals.assumed": "Założone przez AI, niepotwierdzone",
+ "ai.params.empty": "Te elementy nie mają tu wartości do zmiany",
+ "ai.params.many": "Ten wynik ma zbyt wiele elementów, by zmieniać je tutaj. Limit to {n}",
+ "ai.params.hint": "Przesuń suwak, aby zobaczyć podgląd. Model pozostaje bez zmian",
+ "ai.params.layer": "{type}: warstwa {material}",
+ "ai.params.refused": "Edytor odrzuca: {e}",
+ "ai.params.waiting": "Odświeżanie podglądu",
+ "ai.params.unwritten": "Tylko podgląd. Nie zapisano w modelu",
+ "ai.params.apply": "Zastosuj",
+ "ai.params.apply.tip": "Zapisuje te wartości w modelu jako jeden krok cofania",
+ "ai.params.apply.none": "Najpierw przesuń suwak",
+ "ai.params.apply.choose": "Najpierw wybierz, co stanie się z pozostałymi ścianami",
+ "ai.params.apply.refused": "Edytor odrzuca tę wartość. Zmień ją lub zresetuj",
+ "ai.params.reset": "Resetuj",
+ "ai.params.reset.tip": "Odrzuć te wartości i podgląd",
+ "ai.params.slider.tip": "Przeciągnij lub użyj klawiszy strzałek",
+ "ai.params.varies": "Różne wartości",
+ "ai.params.varies.tip": "Elementy mają różne wartości. Wpisz jedną w polu, aby ustawić je wszystkie",
+ "ai.params.bad_number": "To nie jest liczba",
+ "ai.params.field.tip": "Wpisz wartość i naciśnij Enter",
+ "ai.params.ai_set": "Ustawione przez AI: {v}",
+ "ai.params.shared": {
+  "one": "# inna ściana ma ten typ i też by się zmieniła",
+  "few": "# inne ściany mają ten typ i też by się zmieniły",
+  "many": "# innych ścian ma ten typ i też by się zmieniło"
+ },
+ "ai.params.shared_stacks": {
+  "one": "# warstwowy typ ściany używa tego typu i też by się zmienił",
+  "few": "# warstwowe typy ścian używają tego typu i też by się zmieniły",
+  "many": "# warstwowych typów ścian używa tego typu i też by się zmieniło"
+ },
+ "ai.params.share_all": "Zmień wszystkie",
+ "ai.params.share_all.tip": "Zmień sam typ: każda ściana tego typu dostanie nową grubość",
+ "ai.params.share_new": "Nowy typ dla tych",
+ "ai.params.share_new.tip": "Tworzy kopię typu dla ścian z tego wyniku. Pozostałe ściany zostają bez zmian",
+ "ai.params.stale": "Model się zmienił. Sprawdź wartości i zastosuj ponownie"
+}

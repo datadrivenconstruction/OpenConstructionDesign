@@ -1,0 +1,63 @@
+{
+ "ai.totals.openings_out": "הפתחים מנוכים",
+ "ai.totals.openings_in": "הפתחים כלולים",
+ "ai.totals.count": {
+  "one": "פריט אחד",
+  "two": "# פריטים",
+  "other": "# פריטים"
+ },
+ "ai.totals.not_measured": {
+  "one": "פריט אחד ללא שטח או נפח",
+  "two": "# פריטים ללא שטח או נפח",
+  "other": "# פריטים ללא שטח או נפח"
+ },
+ "ai.totals.empty": "אף אלמנט של התוצאה הזאת אינו במודל כרגע",
+ "ai.totals.erp": "חסר עבור ה-ERP",
+ "ai.totals.erp_ok": "בדיקת ה-ERP לא מצאה כאן חוסרים",
+ "ai.totals.stops": "עוצר את החבילה",
+ "ai.totals.note": "הערה",
+ "ai.totals.go": "עבור לאלמנטים",
+ "ai.totals.go.tip": "בוחר ומתמקד באלמנטים עם הממצא הזה",
+ "ai.totals.go.none": "אי אפשר לבחור את האלמנטים האלה בתצוגות",
+ "ai.totals.more": {
+  "one": "עוד אחד",
+  "two": "עוד #",
+  "other": "עוד #"
+ },
+ "ai.totals.assumed": "הנחת ה-AI, לא אושר",
+ "ai.params.empty": "לאלמנטים האלה אין כאן ערך לשינוי",
+ "ai.params.many": "בתוצאה הזאת יש יותר מדי אלמנטים לשינוי כאן. המגבלה היא {n}",
+ "ai.params.hint": "הזז מחוון כדי לראות תצוגה מקדימה. המודל נשאר כפי שהוא",
+ "ai.params.layer": "{type}: שכבה {material}",
+ "ai.params.refused": "העורך דוחה: {e}",
+ "ai.params.waiting": "מעדכן את התצוגה המקדימה",
+ "ai.params.unwritten": "תצוגה מקדימה בלבד. לא נכתב למודל",
+ "ai.params.apply": "החל",
+ "ai.params.apply.tip": "כותב את הערכים האלה למודל כשלב ביטול אחד",
+ "ai.params.apply.none": "הזז קודם מחוון",
+ "ai.params.apply.choose": "בחר קודם מה יקרה לשאר הקירות",
+ "ai.params.apply.refused": "העורך דוחה את הערך הזה. שנה אותו או אפס",
+ "ai.params.reset": "אפס",
+ "ai.params.reset.tip": "בטל את הערכים האלה ואת התצוגה המקדימה",
+ "ai.params.slider.tip": "גרור או השתמש במקשי החצים",
+ "ai.params.varies": "ערכים שונים",
+ "ai.params.varies.tip": "לאלמנטים יש ערכים שונים. הקלד ערך בשדה כדי להגדיר אותו לכולם",
+ "ai.params.bad_number": "לא מספר",
+ "ai.params.field.tip": "הקלד ערך ולחץ Enter",
+ "ai.params.ai_set": "הוגדר על ידי AI: {v}",
+ "ai.params.shared": {
+  "one": "קיר אחר מסוג זה ישתנה גם הוא",
+  "two": "# קירות אחרים מסוג זה ישתנו גם הם",
+  "other": "# קירות אחרים מסוג זה ישתנו גם הם"
+ },
+ "ai.params.shared_stacks": {
+  "one": "סוג קיר רב-שכבתי אחד משתמש בסוג הזה וישתנה גם הוא",
+  "two": "# סוגי קיר רב-שכבתיים משתמשים בסוג הזה וישתנו גם הם",
+  "other": "# סוגי קיר רב-שכבתיים משתמשים בסוג הזה וישתנו גם הם"
+ },
+ "ai.params.share_all": "שנה את כולם",
+ "ai.params.share_all.tip": "משנה את הסוג עצמו: כל קיר מהסוג הזה יקבל את העובי החדש",
+ "ai.params.share_new": "סוג חדש עבורם",
+ "ai.params.share_new.tip": "יוצר עותק של הסוג עבור קירות התוצאה הזאת. שאר הקירות נשארים כפי שהם",
+ "ai.params.stale": "המודל השתנה. בדוק את הערכים והחל שוב"
+}

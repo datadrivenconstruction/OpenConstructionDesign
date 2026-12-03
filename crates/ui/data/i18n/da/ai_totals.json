@@ -1,0 +1,58 @@
+{
+ "ai.totals.openings_out": "Åbninger er trukket fra",
+ "ai.totals.openings_in": "Åbninger er medregnet",
+ "ai.totals.count": {
+  "one": "# post",
+  "other": "# poster"
+ },
+ "ai.totals.not_measured": {
+  "one": "# post har intet areal eller volumen",
+  "other": "# poster har intet areal eller volumen"
+ },
+ "ai.totals.empty": "Intet element fra dette resultat er i modellen nu",
+ "ai.totals.erp": "Mangler til ERP",
+ "ai.totals.erp_ok": "ERP-kontrollen fandt intet manglende her",
+ "ai.totals.stops": "Stopper pakken",
+ "ai.totals.note": "Bemærkning",
+ "ai.totals.go": "Gå til elementerne",
+ "ai.totals.go.tip": "Vælger og zoomer til elementerne med dette fund",
+ "ai.totals.go.none": "Disse elementer kan ikke vælges i visningerne",
+ "ai.totals.more": {
+  "one": "# mere",
+  "other": "# mere"
+ },
+ "ai.totals.assumed": "Antaget af AI, ikke bekræftet",
+ "ai.params.empty": "Disse elementer har ingen værdi, der kan ændres her",
+ "ai.params.many": "Dette resultat har for mange elementer til at blive ændret her. Grænsen er {n}",
+ "ai.params.hint": "Flyt en skyder for at se et eksempel. Modellen forbliver uændret",
+ "ai.params.layer": "{type}: lag {material}",
+ "ai.params.refused": "Editoren afviser: {e}",
+ "ai.params.waiting": "Opdaterer eksemplet",
+ "ai.params.unwritten": "Kun eksempel. Ikke skrevet til modellen",
+ "ai.params.apply": "Anvend",
+ "ai.params.apply.tip": "Skriver disse værdier til modellen som ét fortrydelsestrin",
+ "ai.params.apply.none": "Flyt først en skyder",
+ "ai.params.apply.choose": "Vælg først, hvad der sker med de andre vægge",
+ "ai.params.apply.refused": "Editoren afviser denne værdi. Ret den eller nulstil",
+ "ai.params.reset": "Nulstil",
+ "ai.params.reset.tip": "Kasserer disse værdier og eksemplet",
+ "ai.params.slider.tip": "Træk, eller brug piletasterne",
+ "ai.params.varies": "Forskellige værdier",
+ "ai.params.varies.tip": "Elementerne har forskellige værdier. Skriv én i feltet for at sætte dem alle",
+ "ai.params.bad_number": "Ikke et tal",
+ "ai.params.field.tip": "Skriv en værdi og tryk på Enter",
+ "ai.params.ai_set": "AI-sæt: {v}",
+ "ai.params.shared": {
+  "one": "# anden væg har denne type og ville også blive ændret",
+  "other": "# andre vægge har denne type og ville også blive ændret"
+ },
+ "ai.params.shared_stacks": {
+  "one": "# lagdelt vægtype bruger denne type og ville også blive ændret",
+  "other": "# lagdelte vægtyper bruger denne type og ville også blive ændret"
+ },
+ "ai.params.share_all": "Ret dem alle",
+ "ai.params.share_all.tip": "Ændrer selve typen: hver væg af denne type får den nye tykkelse",
+ "ai.params.share_new": "Ny type til disse",
+ "ai.params.share_new.tip": "Laver en kopi af typen til væggene i dette resultat. De andre vægge forbliver uændrede",
+ "ai.params.stale": "Modellen er ændret. Kontrollér værdierne og anvend igen"
+}

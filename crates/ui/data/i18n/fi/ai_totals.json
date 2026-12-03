@@ -1,0 +1,58 @@
+{
+ "ai.totals.openings_out": "Aukot vähennetään",
+ "ai.totals.openings_in": "Aukot sisältyvät",
+ "ai.totals.count": {
+  "one": "# kohde",
+  "other": "# kohdetta"
+ },
+ "ai.totals.not_measured": {
+  "one": "# kohteella ei ole pinta-alaa eikä tilavuutta",
+  "other": "# kohteella ei ole pinta-alaa eikä tilavuutta"
+ },
+ "ai.totals.empty": "Tämän tuloksen elementtejä ei ole nyt mallissa",
+ "ai.totals.erp": "Puuttuu ERP:stä",
+ "ai.totals.erp_ok": "ERP-tarkistus ei löytänyt täältä puutteita",
+ "ai.totals.stops": "Pysäyttää paketin",
+ "ai.totals.note": "Huomautus",
+ "ai.totals.go": "Siirry elementteihin",
+ "ai.totals.go.tip": "Valitsee ja zoomaa elementteihin, joissa on tämä havainto",
+ "ai.totals.go.none": "Näitä elementtejä ei voi valita näkymissä",
+ "ai.totals.more": {
+  "one": "# lisää",
+  "other": "# lisää"
+ },
+ "ai.totals.assumed": "Tekoälyn olettama, ei vahvistettu",
+ "ai.params.empty": "Näillä elementeillä ei ole tässä muutettavaa arvoa",
+ "ai.params.many": "Tässä tuloksessa on liian monta elementtiä muutettavaksi tässä. Raja on {n}",
+ "ai.params.hint": "Siirrä liukusäädintä nähdäksesi esikatselun. Malli pysyy ennallaan",
+ "ai.params.layer": "{type}: kerros {material}",
+ "ai.params.refused": "Editori hylkää: {e}",
+ "ai.params.waiting": "Päivitetään esikatselua",
+ "ai.params.unwritten": "Vain esikatselu. Ei kirjoitettu malliin",
+ "ai.params.apply": "Käytä",
+ "ai.params.apply.tip": "Kirjoittaa nämä arvot malliin yhtenä kumoamisvaiheena",
+ "ai.params.apply.none": "Siirrä ensin liukusäädintä",
+ "ai.params.apply.choose": "Valitse ensin, mitä muille seinille tapahtuu",
+ "ai.params.apply.refused": "Editori hylkää tämän arvon. Muuta sitä tai nollaa",
+ "ai.params.reset": "Nollaa",
+ "ai.params.reset.tip": "Hylkää nämä arvot ja esikatselu",
+ "ai.params.slider.tip": "Vedä tai käytä nuolinäppäimiä",
+ "ai.params.varies": "Eri arvoja",
+ "ai.params.varies.tip": "Elementeillä on eri arvot. Kirjoita yksi kenttään asettaaksesi ne kaikille",
+ "ai.params.bad_number": "Ei ole luku",
+ "ai.params.field.tip": "Kirjoita arvo ja paina Enter",
+ "ai.params.ai_set": "Tekoälyn asettama: {v}",
+ "ai.params.shared": {
+  "one": "# toisella seinällä on tämä tyyppi ja se muuttuisi myös",
+  "other": "# muulla seinällä on tämä tyyppi ja ne muuttuisivat myös"
+ },
+ "ai.params.shared_stacks": {
+  "one": "# kerrostettu seinätyyppi käyttää tätä tyyppiä ja muuttuisi myös",
+  "other": "# kerrostettua seinätyyppiä käyttää tätä tyyppiä ja ne muuttuisivat myös"
+ },
+ "ai.params.share_all": "Muuta kaikkia",
+ "ai.params.share_all.tip": "Muuttaa itse tyyppiä: jokainen tämän tyypin seinä saa uuden paksuuden",
+ "ai.params.share_new": "Uusi tyyppi näille",
+ "ai.params.share_new.tip": "Tekee tyypistä kopion tämän tuloksen seinille. Muut seinät pysyvät ennallaan",
+ "ai.params.stale": "Malli muuttui. Tarkista arvot ja käytä uudelleen"
+}

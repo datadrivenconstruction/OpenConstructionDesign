@@ -1,0 +1,20 @@
+{
+ "ai.card.collapse": "AI 어시스턴트 접기",
+ "ai.card.expand": "AI 어시스턴트 열기",
+ "ai.card.pin": "옆에 고정",
+ "ai.card.unpin": "고정 해제하고 도면 위에 띄우기",
+ "ai.card.menu": "카드 위치",
+ "ai.card.left": "왼쪽으로 이동",
+ "ai.card.right": "오른쪽으로 이동",
+ "ai.card.reset": "위치와 크기 초기화",
+ "ai.card.pill": "{n}단계 중 {k}단계 · {name}",
+ "ai.card.pill_wait": "모델 대기 중",
+ "ai.card.unread": {
+  "other": "새 메시지 #개"
+ },
+ "ai.card.error": "문제가 생겼습니다. AI 어시스턴트를 열어 확인하세요",
+ "ai.card.jump": "최신으로 이동",
+ "ai.card.jump_new": "새 {n}개",
+ "ai.card.tag": "이 요소 보기",
+ "ai.card.new": "새 대화"
+}

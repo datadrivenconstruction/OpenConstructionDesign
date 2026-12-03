@@ -1,0 +1,63 @@
+{
+ "ai.totals.openings_out": "Golurile sunt scăzute",
+ "ai.totals.openings_in": "Golurile sunt incluse",
+ "ai.totals.count": {
+  "one": "# element",
+  "few": "# elemente",
+  "other": "# de elemente"
+ },
+ "ai.totals.not_measured": {
+  "one": "# element nu are arie sau volum",
+  "few": "# elemente nu au arie sau volum",
+  "other": "# de elemente nu au arie sau volum"
+ },
+ "ai.totals.empty": "Niciun element din acest rezultat nu mai este în model",
+ "ai.totals.erp": "Lipsește pentru ERP",
+ "ai.totals.erp_ok": "Verificarea ERP nu a găsit nimic lipsă aici",
+ "ai.totals.stops": "Oprește pachetul",
+ "ai.totals.note": "Notă",
+ "ai.totals.go": "Mergi la elemente",
+ "ai.totals.go.tip": "Selectează și mărește elementele cu această constatare",
+ "ai.totals.go.none": "Aceste elemente nu pot fi selectate în vizualizări",
+ "ai.totals.more": {
+  "one": "încă #",
+  "few": "încă #",
+  "other": "încă #"
+ },
+ "ai.totals.assumed": "Presupus de AI, neconfirmat",
+ "ai.params.empty": "Aceste elemente nu au aici nicio valoare de schimbat",
+ "ai.params.many": "Rezultatul are prea multe elemente pentru a fi schimbate aici. Limita este {n}",
+ "ai.params.hint": "Mișcă un glisor ca să vezi o previzualizare. Modelul rămâne neschimbat",
+ "ai.params.layer": "{type}: strat {material}",
+ "ai.params.refused": "Editorul refuză: {e}",
+ "ai.params.waiting": "Se actualizează previzualizarea",
+ "ai.params.unwritten": "Doar previzualizare. Nu este scris în model",
+ "ai.params.apply": "Aplică",
+ "ai.params.apply.tip": "Scrie aceste valori în model ca un singur pas de anulare",
+ "ai.params.apply.none": "Mișcă mai întâi un glisor",
+ "ai.params.apply.choose": "Alege mai întâi ce se întâmplă cu ceilalți pereți",
+ "ai.params.apply.refused": "Editorul refuză această valoare. Schimb-o sau resetează",
+ "ai.params.reset": "Resetează",
+ "ai.params.reset.tip": "Renunță la aceste valori și la previzualizare",
+ "ai.params.slider.tip": "Trage sau folosește tastele săgeți",
+ "ai.params.varies": "Valori diferite",
+ "ai.params.varies.tip": "Elementele au valori diferite. Introdu una în câmp ca să le setezi pe toate",
+ "ai.params.bad_number": "Nu este un număr",
+ "ai.params.field.tip": "Introdu o valoare și apasă Enter",
+ "ai.params.ai_set": "Setat de AI: {v}",
+ "ai.params.shared": {
+  "one": "# alt perete are acest tip și s-ar schimba și el",
+  "few": "# alți pereți au acest tip și s-ar schimba și ei",
+  "other": "# de alți pereți au acest tip și s-ar schimba și ei"
+ },
+ "ai.params.shared_stacks": {
+  "one": "# tip de perete stratificat folosește acest tip și s-ar schimba și el",
+  "few": "# tipuri de perete stratificat folosesc acest tip și s-ar schimba și ele",
+  "other": "# de tipuri de perete stratificat folosesc acest tip și s-ar schimba și ele"
+ },
+ "ai.params.share_all": "Schimbă-le pe toate",
+ "ai.params.share_all.tip": "Schimbă tipul în sine: fiecare perete de acest tip primește noua grosime",
+ "ai.params.share_new": "Tip nou pentru acestea",
+ "ai.params.share_new.tip": "Creează o copie a tipului pentru pereții acestui rezultat. Ceilalți pereți rămân cum sunt",
+ "ai.params.stale": "Modelul s-a schimbat. Verifică valorile și aplică din nou"
+}

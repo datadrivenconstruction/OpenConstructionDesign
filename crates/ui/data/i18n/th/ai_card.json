@@ -1,0 +1,20 @@
+{
+ "ai.card.collapse": "ย่อผู้ช่วย AI",
+ "ai.card.expand": "เปิดผู้ช่วย AI",
+ "ai.card.pin": "ปักหมุดไว้ด้านข้าง",
+ "ai.card.unpin": "เลิกปักหมุดและลอยเหนือแบบ",
+ "ai.card.menu": "ตำแหน่งของการ์ด",
+ "ai.card.left": "ย้ายไปทางซ้าย",
+ "ai.card.right": "ย้ายไปทางขวา",
+ "ai.card.reset": "รีเซ็ตตำแหน่งและขนาด",
+ "ai.card.pill": "ขั้นที่ {k} จาก {n} · {name}",
+ "ai.card.pill_wait": "กำลังรอโมเดล",
+ "ai.card.unread": {
+  "other": "ข้อความใหม่ # ข้อความ"
+ },
+ "ai.card.error": "มีบางอย่างล้มเหลว: เปิดผู้ช่วย AI เพื่อดูรายละเอียด",
+ "ai.card.jump": "ไปข้อความล่าสุด",
+ "ai.card.jump_new": "ใหม่ {n}",
+ "ai.card.tag": "นำองค์ประกอบนี้เข้ามาในมุมมอง",
+ "ai.card.new": "การสนทนาใหม่"
+}
