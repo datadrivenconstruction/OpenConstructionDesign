@@ -230,7 +230,7 @@ pub fn scope_set_intent(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, St
     let text = a["text"].as_str().map(str::trim).filter(|t| !t.is_empty());
     let edit = match (a["intent"].as_i64(), text) {
         (Some(id), None) => {
-            c.ed.model.intent(id).map_err(|_| {
+            let have = c.ed.model.intent(id).map_err(|_| {
                 CmdError::wire(ErrorCode::NotFound, format!("no intent {id}; scope_get lists them"))
             })?;
             let wanted = match a["state"].as_str().unwrap_or("wanted") {
@@ -239,6 +239,9 @@ pub fn scope_set_intent(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, St
                 "inherit" => None,
                 _ => return Err(bad("state", "needs wanted, not_here or inherit")),
             };
+            if wanted != Some(true) && have.on.iter().all(|s| on.contains(s)) {
+                return Err(bad("on", "is the only place of this work; set another place first"));
+            }
             ScopeEdit::On { intent: id, on, wanted }
         }
         (None, Some(text)) => {
