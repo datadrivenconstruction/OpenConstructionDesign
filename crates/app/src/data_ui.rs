@@ -420,10 +420,7 @@ fn info_window(a: &mut EditorApp, ctx: &egui::Context) {
             let stored = a.ed.model.project_country().unwrap_or_default();
             country_row(ui, th, cat, &form, &stored);
             form.row(ui, th, "", |ui, _, _| {
-                let (label, tip) = (cat.t("country.open"), cat.t("country.open_tip"));
-                if widgets::Button::secondary(&label).tooltip(&tip, "").show(ui, th).clicked() {
-                    open_values = true;
-                }
+                open_values = crate::country_values::open_button(ui, th, cat);
             });
             ui.separator();
             ui_kit::section_title(ui, cat.t("data_export.info.site"));
@@ -537,9 +534,13 @@ fn country_row(ui: &mut egui::Ui, th: &ddc_ui::Theme, cat: &ddc_ui::Catalog, for
     let name = cat.t("hvac_values.country_label");
     form.row(ui, th, &name, |ui, _, w| {
         let now = picked_country().unwrap_or_else(|| stored.to_string());
-        if let Some(id) = crate::country_values::pick(ui, th, cat, "data_export.info.country", &now, w) {
-            COUNTRY.with(|c| c.replace(Some(id)));
-        }
+        ui.scope(|ui| {
+            // a long name must not widen this field past the others
+            ui.set_max_width(w);
+            if let Some(id) = crate::country_values::pick(ui, th, cat, "data_export.info.country", &now, w) {
+                COUNTRY.with(|c| c.replace(Some(id)));
+            }
+        });
     });
 }
 
