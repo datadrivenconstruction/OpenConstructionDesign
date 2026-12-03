@@ -732,3 +732,42 @@ fn an_instruction_the_cursor_would_cut_reads_whole_without_the_cursor() {
     // nothing to gain: the cursor stays
     assert_eq!(instruction_whole(1920.0, &need(300.0), Some(200.0)), fit(1920.0, &need(300.0)));
 }
+
+/// Every Arabic word painted on the bar has joined letters: none of the stored code points is left.
+#[test]
+fn arabic_bar_paints_joined_letters_only() {
+    fn walk(s: &egui::Shape, out: &mut Vec<String>) {
+        match s {
+            egui::Shape::Text(t) => out.push(t.galley.text().to_string()),
+            egui::Shape::Vec(v) => v.iter().for_each(|x| walk(x, out)),
+            _ => {}
+        }
+    }
+    let mut a = app();
+    a.sh.cat = Catalog::new(Lang::Ar);
+    let ctx = font_ctx();
+    let mut texts = vec![];
+    for _ in 0..2 {
+        let input = egui::RawInput {
+            screen_rect: Some(Rect::from_min_size(egui::Pos2::ZERO, Vec2::new(1920.0, 400.0))),
+            ..Default::default()
+        };
+        let run = ctx.run(input, |ctx| {
+            a.hint = Some(("select".into(), "idle".into()));
+            egui::TopBottomPanel::bottom("ar.sb")
+                .exact_height(BAR_H)
+                .frame(egui::Frame::NONE)
+                .show(ctx, |ui| show(&mut a, ui));
+        });
+        texts.clear();
+        run.shapes.iter().for_each(|c| walk(&c.shape, &mut texts));
+    }
+    let arabic: Vec<&String> = texts.iter().filter(|t| ddc_ui::rtl::contains_rtl(t)).collect();
+    let now = gather(&mut a, 0.0).save;
+    let save = save_text(&a.sh.cat, &now);
+    let want = ddc_ui::rtl::display(&save).into_owned();
+    assert!(texts.contains(&want), "no save state {want:?} in {texts:?}");
+    let loose = |t: &str| t.chars().any(|c| ('\u{621}'..='\u{63a}').contains(&c) || ('\u{641}'..='\u{64a}').contains(&c));
+    let bad: Vec<_> = arabic.iter().filter(|t| loose(t)).collect();
+    assert!(bad.is_empty(), "loose letters: {bad:?}");
+}
