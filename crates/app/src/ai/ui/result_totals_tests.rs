@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 use super::super::result_tabs::tests as t;
 use super::*;
+use ddc_model::checks::{Fix, Severity};
 use ddc_model::scope::{FactSpec, Subject};
 use ddc_model::{OpeningSpec, WallSpec};
 
@@ -175,4 +176,48 @@ fn the_tab_fits_the_card_and_writes_nothing() {
         }
     }
     assert_eq!(a.ed.model.change_head(), head, "the tab wrote to the model");
+}
+
+fn gap(msg_key: &'static str, args: Vec<(&'static str, String)>, elements: Vec<ElKey>) -> Finding {
+    Finding {
+        rule: "missing_params",
+        severity: Severity::Info,
+        elements,
+        at: None,
+        measure: None,
+        msg_key,
+        args,
+        fix: Fix::None,
+    }
+}
+
+#[test]
+fn a_check_text_has_every_gap_filled_in_every_written_language() {
+    let mut a = t::app();
+    let ids: Vec<ElKey> = t::draw(&mut a, &[0.0]).into_iter().map(t::key).collect();
+    let r = info(&a.ed, &ids);
+    let mut st = State::default();
+    sync(&mut st, &mut a, &r, true);
+    let args = vec![("param", "Rating-X".to_string()), ("category", "wall".to_string()), ("count", "2".to_string())];
+    let f = gap("ai.check.param_missing", args, ids.clone());
+    st.shown.as_mut().unwrap().gaps = Ok(vec![f]);
+    for lang in t::LANGS {
+        let (_, texts) = t::drawn(&a, lang, 376.0, |ui, cx, acts, hot| show(ui, cx, &st, &r, acts, hot));
+        assert!(texts.iter().any(|x| x.contains("Rating-X")), "{lang:?}: {texts:?}");
+        assert!(texts.iter().all(|x| !x.contains('{')), "{lang:?}: {texts:?}");
+    }
+}
+
+#[test]
+fn findings_a_rule_left_out_are_counted_and_never_listed_as_one() {
+    let (ed, ids) = editor();
+    let more = || gap("ai.check.more", vec![("count", "7".into())], vec![]);
+    let (v, over) = listed(vec![gap("ai.check.param_missing", vec![], ids.clone()), more(), more()]);
+    assert_eq!((v.len(), over), (1, 14));
+    let mut st = State::default();
+    let r = info(&ed, &ids);
+    st.refresh(&ed, &r);
+    let s = st.shown.as_mut().unwrap();
+    (s.gaps, s.over) = (Ok(v), over);
+    assert_eq!(count(&st, &r).map(|c| c.n), Some(15));
 }
