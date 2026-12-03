@@ -239,7 +239,7 @@ fn shared(id: i64) -> crate::editor::Sel {
 /// Select a solid from the plan: also in the shared selection, where move and copy look.
 fn select_plan(ed: &mut Editor, id: i64) {
     select(Some(id));
-    ed.selection = vec![shared(id)];
+    ed.selection.clear();
 }
 
 /// The selected solid when nothing else is selected.
