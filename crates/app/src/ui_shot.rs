@@ -345,7 +345,8 @@ pub fn run(
     if let Some(l) = lang {
         crate::set_ui_lang(l);
     }
-    let fresh = || -> Result<EditorApp, String> {
+    // boxed: a debug build keeps a slot of this big value for every move
+    let fresh = || -> Result<Box<EditorApp>, String> {
         let ed = match &open {
             Some(p) => {
                 let mut ed = crate::editor::Editor::start_project().map_err(|e| e.to_string())?;
@@ -354,7 +355,7 @@ pub fn run(
             }
             None => crate::editor::Editor::new_in_memory().map_err(|e| e.to_string())?,
         };
-        let mut app = EditorApp::new(ed, Some(rs), backend.clone());
+        let mut app = Box::new(EditorApp::new(ed, Some(rs), backend.clone()));
         app.ed.status = None;
         app.prefs.theme = theme.clone();
         app.chrome.onboard.quiet = true;
@@ -673,7 +674,7 @@ pub fn run(
                 crate::sheet_view::with(|st| *st = Default::default());
                 // the old editor lets go of the project before it is opened again
                 let blank = crate::editor::Editor::new_in_memory().map_err(|e| e.to_string())?;
-                drop(std::mem::replace(&mut app, EditorApp::new(blank, Some(rs), backend.clone())));
+                *app = EditorApp::new(blank, Some(rs), backend.clone());
                 app = fresh()?;
                 r.pass(&mut app, vec![], 2);
             }
