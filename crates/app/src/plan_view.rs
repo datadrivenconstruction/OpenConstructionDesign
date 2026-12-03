@@ -419,8 +419,13 @@ impl PlanView {
         let scale_txt = plan_hud::view_scale_text(denom, self.scale);
         let fit_txt = crate::tr("plan.hud.fit", &[]);
         // the scale chips stand at the corner of what the assistant card leaves free
+        let hud_area = {
+            let f = crate::ai::ui::card::free_part(rect);
+            let lift = crate::ai::ui::card::hud_lift(f);
+            Rect::from_min_max(f.min, egui::pos2(f.max.x, f.max.y - lift))
+        };
         let hud = plan_hud::layout(
-            crate::ai::ui::card::free_part(rect),
+            hud_area,
             plan_hud::HudIn {
                 name_w: plan_hud::text_w(&hud_p, &view_name, t.text_dim),
                 scale_w: plan_hud::text_w(&hud_p, &scale_txt, t.text_dim),
