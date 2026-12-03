@@ -24,6 +24,7 @@ type CacheKey = (usize, u64, u64);
 
 thread_local! {
     static CACHE: RefCell<Option<(CacheKey, Rc<Vec<Row>>)>> = const { RefCell::new(None) };
+    static LISTED: RefCell<Option<(CacheKey, Rc<Vec<Row>>)>> = const { RefCell::new(None) };
 }
 
 fn cache_key(ed: &Editor) -> CacheKey {
@@ -53,6 +54,47 @@ pub fn rows(ed: &Editor) -> Rc<Vec<Row>> {
     r
 }
 
+/// `rows` and one row per element of every other kind ([`MORE_TABLES`], the category is the
+/// table): what filters and queries search. Model totals stay with `rows`.
+pub fn listed(ed: &Editor) -> Rc<Vec<Row>> {
+    let key = cache_key(ed);
+    if let Some(r) = LISTED.with(|c| c.borrow().as_ref().filter(|x| x.0 == key).map(|x| x.1.clone())) {
+        return r;
+    }
+    let mut more = vec![];
+    for (table, sql) in MORE_SQL {
+        let Some(f) = crate::elem::by_table(table) else { continue };
+        let kind = ddc_model::quantity_kind(table);
+        more.extend(sql_rows(&ed.model, sql, |r| {
+            let id: i64 = r.get("id")?;
+            let Some(sel) = f.sel(id) else { return Ok(None) };
+            let level = r.get::<_, Option<i64>>("level")?.unwrap_or(0);
+            let mut x = row(sel, f.table, level, r.get("ty")?, r.get("name")?, vec![]);
+            x.mark = r.get::<_, Option<String>>("mark")?.unwrap_or_default();
+            Ok(Some(x))
+        }).into_iter().flatten());
+        let sums = format!(
+            "SELECT ref, sum(volume), sum(area), sum(length) FROM struct_qty WHERE kind='{kind}' GROUP BY ref"
+        );
+        let qty: HashMap<i64, [f64; 3]> = sql_rows(&ed.model, &sums, |r| {
+            Ok((r.get(0)?, [r.get(1)?, r.get(2)?, r.get(3)?]))
+        })
+        .into_iter()
+        .collect();
+        for x in more.iter_mut().filter(|x: &&mut Row| x.cat == f.table) {
+            if let Some(q) = qty.get(&x.id()) {
+                x.nums = vec![("volume", q[0]), ("area", q[1]), ("length", q[2])];
+            }
+        }
+    }
+    merge_params(&ed.model, &mut more);
+    let mut out: Vec<Row> = rows(ed).iter().cloned().collect();
+    out.extend(more);
+    let r = Rc::new(out);
+    LISTED.with(|c| *c.borrow_mut() = Some((key, r.clone())));
+    r
+}
+
 pub fn key_of(r: &Row) -> Key {
     Key {
         cat: r.cat,
@@ -70,7 +112,7 @@ pub fn mark_of(r: &Row) -> u32 {
 }
 
 pub fn marks(ed: &Editor) -> Marks {
-    rows(ed)
+    listed(ed)
         .iter()
         .map(|r| ((key_of(r).table(), r.id()), (r.cat, mark_of(r))))
         .collect()
@@ -95,7 +137,7 @@ pub fn sel_of(k: Key) -> Option<Sel> {
         "railing" => Sel::Ext(EXT_RAILING, k.id),
         "solid" => Sel::Ext(EXT_SOLID, k.id),
         "mass" => Sel::Mass(k.id),
-        _ => return None,
+        other => return crate::elem::by_table(other).and_then(|f| f.sel(k.id)),
     })
 }
 
@@ -359,6 +401,53 @@ pub const ELEMENT_TABLES: [&str; 14] = [
     "mesh",
 ];
 
+/// Every other element kind, listed by filters and queries.
+pub const MORE_TABLES: [&str; 16] = [
+    "shaft",
+    "zone",
+    "grid",
+    "ref_plane",
+    "iso_footing",
+    "strip_footing",
+    "raft",
+    "brace",
+    "truss",
+    "beam_system",
+    "ramp",
+    "rebar_set",
+    "analytical_adj",
+    "toposolid",
+    "anno",
+    "room_sep",
+];
+
+/// A row per element of `MORE_TABLES`: id, level, ty, name, mark. What spans levels or follows a
+/// host has no level, so a level filter for a move does not catch it.
+const MORE_SQL: [(&str, &str); 16] = [
+    ("shaft", "SELECT id, level, '' ty, '' name, NULL mark FROM shaft ORDER BY id"),
+    ("zone", "SELECT id, NULL level, '' ty, name, NULL mark FROM zone ORDER BY id"),
+    ("grid", "SELECT id, NULL level, '' ty, name, NULL mark FROM grid ORDER BY id"),
+    ("ref_plane", "SELECT id, NULL level, '' ty, name, NULL mark FROM ref_plane ORDER BY id"),
+    ("iso_footing", "SELECT id, level, material ty, '' name, NULL mark FROM iso_footing ORDER BY id"),
+    ("strip_footing", "SELECT id, level, material ty, '' name, NULL mark FROM strip_footing ORDER BY id"),
+    ("raft", "SELECT id, level, material ty, '' name, NULL mark FROM raft ORDER BY id"),
+    ("brace", "SELECT e.id, e.level, t.name ty, '' name, NULL mark FROM brace e
+        JOIN member_type t ON t.id=e.mtype ORDER BY e.id"),
+    ("truss", "SELECT e.id, e.level, t.name ty, '' name, NULL mark FROM truss e
+        JOIN member_type t ON t.id=e.chord_type ORDER BY e.id"),
+    ("beam_system", "SELECT e.id, e.level, t.name ty, '' name, NULL mark FROM beam_system e
+        JOIN member_type t ON t.id=e.mtype ORDER BY e.id"),
+    ("ramp", "SELECT id, level, material ty, '' name, NULL mark FROM ramp ORDER BY id"),
+    ("rebar_set", "SELECT e.id, NULL level, t.name ty, e.host_kind || ' ' || e.host name, e.mark
+        FROM rebar_set e JOIN rebar_type t ON t.id=e.rtype ORDER BY e.id"),
+    ("analytical_adj", "SELECT id, NULL level, kind ty, kind || ' ' || ref name, NULL mark
+        FROM analytical_adj ORDER BY id"),
+    ("toposolid", "SELECT id, NULL level, material ty, name, NULL mark FROM toposolid ORDER BY id"),
+    ("anno", "SELECT id, CASE view_kind WHEN 'plan' THEN view_id END level, kind ty, '' name, NULL mark
+        FROM anno ORDER BY id"),
+    ("room_sep", "SELECT id, level, '' ty, '' name, NULL mark FROM room_sep ORDER BY id"),
+];
+
 /// Tables the receipt counts besides `ELEMENT_TABLES`: geometry rows a person sees as
 /// elements but that the card, checkpoints and queries list by their own paths.
 pub const GEOMETRY_TABLES: [&str; 2] = ["solid", "shell_elem"];
@@ -424,7 +513,7 @@ fn merge_params(m: &Model, out: &mut [Row]) {
                     out[i].props.push((key.clone(), text.clone()));
                 }
             }
-        } else if let Some(t) = ELEMENT_TABLES.iter().find(|t| **t == kind) {
+        } else if let Some(t) = ELEMENT_TABLES.iter().chain(&MORE_TABLES).find(|t| **t == kind) {
             if let Some(&i) = at.get(&(*t, id)) {
                 out[i].props.push((key, text));
             }
