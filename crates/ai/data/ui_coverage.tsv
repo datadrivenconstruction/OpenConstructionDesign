@@ -183,6 +183,7 @@ edit.redo	session	-	redo history
 edit.select_all	select	-	select all visible
 edit.undo	session	-	undo history
 elem.panel_select_wall	select	-	selects host wall of curtain panel
+erp.answer	dialog	-	opens the list of what the ERP gave back
 file.ifc_replace_original	file	-	toggle save-over-original target
 file.import	file	-	pick file, import as new project
 file.import_again	file	-	rebuild project from changed source
