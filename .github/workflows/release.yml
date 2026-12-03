@@ -16,28 +16,30 @@ on:
       targets: {description: 'JSON list of runners', default: '["windows-latest", "ubuntu-22.04"]'}
       macos: {description: 'also build the macOS beta (Apple silicon and Intel)', type: boolean, default: true}
       dry_run: {description: 'build and check everything, publish nothing', type: boolean, default: false}
+# Read only for every build and check. Only `create` and `publish-macos` may write, and a dry run skips
+# both jobs as a whole, so it has no token that could make a tag or a release.
 permissions:
-  contents: write
+  contents: read
 env:
   CARGO_TERM_COLOR: never
   CARGO_INCREMENTAL: "0"
   RUST_TOOLCHAIN: "1.95.0"
 
 jobs:
-  # The only job that publishes. It waits for every build and every smoke test; a job may be skipped
-  # on purpose (no macOS, no browser build), but a failed or cancelled one stops the release.
+  # Publishes Windows and Linux after the builds and checks of both. A failed macOS beta or browser
+  # build does not stop it; that failure keeps the run red.
   create:
     name: publish
-    needs: [build, package, build-macos, package-macos, web-version, web]
-    if: >-
-      !cancelled() && !inputs.dry_run && needs.package.result == 'success'
-      && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
+    needs: package
+    if: ${{ !cancelled() && !inputs.dry_run && needs.package.result == 'success' }}
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          pattern: package-*
+          pattern: desktop-*
           merge-multiple: true
           path: assets
       - name: assets of an existing release
@@ -207,7 +209,7 @@ jobs:
           echo "ASSET=$asset" >> "$GITHUB_ENV"
       - uses: actions/upload-artifact@v4
         with:
-          name: package-${{ matrix.os }}
+          name: desktop-${{ matrix.os }}
           path: ${{ env.ASSET }}
           if-no-files-found: error
           retention-days: 14
@@ -258,7 +260,8 @@ jobs:
   package-macos:
     name: check and pack macOS beta ${{ matrix.arch }}
     needs: build-macos
-    if: ${{ !cancelled() && needs.build-macos.result == 'success' }}
+    # also after a failed build: the architecture without its programs stops at the unpack step, the other goes on
+    if: ${{ !cancelled() && needs.build-macos.result != 'skipped' }}
     runs-on: macos-latest
     env:
       TAG: ${{ inputs.tag || github.ref_name }}
@@ -303,11 +306,44 @@ jobs:
           echo "ASSET=$asset" >> "$GITHUB_ENV"
       - uses: actions/upload-artifact@v4
         with:
-          name: package-macos-${{ matrix.arch }}
+          name: macos-${{ matrix.arch }}-beta
           path: ${{ env.ASSET }}
           if-no-files-found: error
           retention-days: 14
           compression-level: 0
+
+  # Adds the macOS beta files that passed their checks. The artifact of a failed architecture does not
+  # exist, so its job stops red at the download.
+  publish-macos:
+    name: publish macOS beta ${{ matrix.arch }}
+    needs: [create, package-macos]
+    if: >-
+      ${{ !cancelled() && !inputs.dry_run && needs.package-macos.result != 'skipped'
+      && (needs.create.result == 'success' || (github.event_name != 'push' && !inputs.new_release)) }}
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [arm64, x64]
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: macos-${{ matrix.arch }}-beta
+          path: assets
+      - name: add to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag || github.ref_name }}
+          BY_HAND: ${{ github.event_name != 'push' && !inputs.new_release }}
+        run: |
+          if [ "$BY_HAND" = true ] && ! gh release view "$TAG" > /dev/null 2>&1; then
+            echo "no release $TAG; asset kept as a workflow artifact only"
+          else
+            gh release upload "$TAG" assets/* --clobber
+          fi
 
   # The browser editor of a full release, built beside the desktop programs. Nothing is signed or
   # published here: web-erp-release.yml signs it by hand after the acceptance run (bundle_run).
