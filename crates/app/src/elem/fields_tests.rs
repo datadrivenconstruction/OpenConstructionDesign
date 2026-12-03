@@ -59,6 +59,7 @@ fn every_stored_property_is_editable_or_has_a_reason() {
 
 #[test]
 fn a_column_shown_under_another_name_is_really_listed() {
+    assert!(COVERED.contains(&("strip_footing", &["ecc"], "offset")));
     for (table, cols, name) in COVERED {
         let c = ctx(table);
         let rows = api::describe(&c.ed.model, table, c.id).unwrap();
@@ -68,12 +69,13 @@ fn a_column_shown_under_another_name_is_really_listed() {
 
 #[test]
 fn every_property_takes_its_own_text_back_and_undoes() {
-    let mut failed = vec![];
+    let (mut failed, mut seen) = (vec![], 0);
     for table in FIELDS.iter().map(|f| f.table).collect::<std::collections::BTreeSet<_>>() {
         let mut c = ctx(table);
         let (id, m) = (c.id, &mut c.ed.model);
         for f in of(table) {
             let Ok(text) = (f.get)(m, id) else { continue };
+            seen += 1;
             let (before, top) = (rows_text(m, table, id), m.op_top().unwrap());
             if let Err(e) = set(m, table, id, f.name, &text) {
                 failed.push(format!("{table}.{} = {text}: {e}", f.name));
@@ -87,6 +89,7 @@ fn every_property_takes_its_own_text_back_and_undoes() {
         }
     }
     assert!(failed.is_empty(), "{failed:#?}");
+    assert!(seen >= 100, "only {seen} properties were tried");
 }
 
 #[test]
