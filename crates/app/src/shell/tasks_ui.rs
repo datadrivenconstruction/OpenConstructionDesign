@@ -16,7 +16,7 @@ use web_time::{Duration, Instant};
 pub const PILL_AFTER: f64 = CALM_SHOW_AFTER;
 pub const WINDOW_AFTER: f64 = 10.0;
 const FOLD_W: f32 = 36.0;
-const CANCEL_W: f32 = 96.0;
+pub(super) const CANCEL_W: f32 = 96.0;
 
 #[derive(Default)]
 pub struct TasksUi {
@@ -208,6 +208,7 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context, overlay: bool) -> bool {
             ctx.request_repaint();
         }
     }
+    let overlay = overlay || super::tasks_list::is_open(ctx);
     if !running(app) || overlay || ctx.memory(|m| m.focused().is_some()) {
         return false;
     }
@@ -218,7 +219,7 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context, overlay: bool) -> bool {
     esc
 }
 
-fn percent(v: &JobView) -> String {
+pub(super) fn percent(v: &JobView) -> String {
     if v.indeterminate {
         String::new()
     } else {
@@ -226,10 +227,11 @@ fn percent(v: &JobView) -> String {
     }
 }
 
-/// Pill at the right of the status bar. The layout is right-to-left there.
-pub fn pill(ui: &mut egui::Ui, th: &Theme, c: &Catalog, v: &JobView) -> Option<PillAct> {
+/// Pill at the right of the status bar. The layout is right-to-left there; `keep` is the room
+/// left free after the text.
+pub fn pill(ui: &mut egui::Ui, th: &Theme, c: &Catalog, v: &JobView, keep: f32) -> Option<PillAct> {
     if let Some(end) = &v.end {
-        return end_pill(ui, th, c, v, end);
+        return end_pill(ui, th, c, v, end, keep);
     }
     let mut act = None;
     if v.cancellable
@@ -260,7 +262,7 @@ pub fn pill(ui: &mut egui::Ui, th: &Theme, c: &Catalog, v: &JobView) -> Option<P
         &text,
         th.font(Role::Caption),
         th.c("text.primary"),
-        170.0,
+        text_room(ui, 170.0, keep),
     );
     let (r, resp) = ui.allocate_exact_size(g.size(), Sense::click());
     let col = th.c("text.primary");
@@ -276,6 +278,15 @@ pub fn pill(ui: &mut egui::Ui, th: &Theme, c: &Catalog, v: &JobView) -> Option<P
     act
 }
 
+/// Width of the pill text: its usual `max`, less when something has to stand after it.
+fn text_room(ui: &egui::Ui, max: f32, keep: f32) -> f32 {
+    if keep > 0.0 {
+        max.min(ui.available_width() - keep)
+    } else {
+        max
+    }
+}
+
 /// A failed or cancelled job: its own state, reason on hover, Retry where the job can repeat.
 fn end_pill(
     ui: &mut egui::Ui,
@@ -283,6 +294,7 @@ fn end_pill(
     c: &Catalog,
     v: &JobView,
     end: &JobEnd,
+    keep: f32,
 ) -> Option<PillAct> {
     let mut act = None;
     if let Some(cmd) = end.retry {
@@ -301,7 +313,7 @@ fn end_pill(
     if let Some(f) = &v.file {
         text = format!("{text} · {f}");
     }
-    let g = shell_kit::elided(ui, &text, th.font(Role::Caption), col, 220.0);
+    let g = shell_kit::elided(ui, &text, th.font(Role::Caption), col, text_room(ui, 220.0, keep));
     let (r, resp) = ui.allocate_exact_size(g.size(), Sense::hover());
     ui.painter().galley(r.min, g, col);
     let tip = match &end.reason {
