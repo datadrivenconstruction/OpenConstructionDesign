@@ -2144,7 +2144,11 @@ fn empty_hint(painter: &egui::Painter, rect: egui::Rect, t: &Tokens, select: boo
     let title = egui::FontId::proportional(ddc_ui::theme::type_size::TITLE);
     let body = egui::FontId::proportional(ddc_ui::theme::type_size::BODY);
     let w = 520.0f32.min(rect.width() - 32.0);
-    let h = 28.0 + 20.0 * lines.len() as f32 + 16.0;
+    // a long line wraps inside the card
+    let lines: Vec<_> =
+        lines.into_iter().map(|l| painter.layout(l, body.clone(), t.text_dim, w - 32.0)).collect();
+    let step = |g: &egui::Galley| 20.0 + (g.rows.len() as f32 - 1.0) * g.size().y / g.rows.len() as f32;
+    let h = 28.0 + lines.iter().map(|g| step(g)).sum::<f32>() + 16.0;
     let card = egui::Rect::from_min_size(
         egui::pos2(rect.center().x - w / 2.0, rect.top() + 24.0),
         Vec2::new(w, h),
@@ -2165,15 +2169,10 @@ fn empty_hint(painter: &egui::Painter, rect: egui::Rect, t: &Tokens, select: boo
         t.text,
     );
     y += 28.0;
-    for l in lines {
-        painter.text(
-            egui::pos2(card.left() + 16.0, y),
-            egui::Align2::LEFT_TOP,
-            l.as_str(),
-            body.clone(),
-            t.text_dim,
-        );
-        y += 20.0;
+    for g in lines {
+        let d = step(&g);
+        painter.galley(egui::pos2(card.left() + 16.0, y), g, t.text_dim);
+        y += d;
     }
 }
 

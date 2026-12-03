@@ -14,6 +14,7 @@ struct Win {
     size: egui::Vec2,
     t: f64,
     named: Vec<(String, Rect)>,
+    shapes: Vec<egui::Shape>,
 }
 
 impl Win {
@@ -24,7 +25,7 @@ impl Win {
         a.chrome.onboard.quiet = true;
         let ctx = egui::Context::default();
         ctx.enable_accesskit();
-        let mut w = Win { a, ctx, size: vec2(size.0, size.1), t: 0.0, named: vec![] };
+        let mut w = Win { a, ctx, size: vec2(size.0, size.1), t: 0.0, named: vec![], shapes: vec![] };
         w.idle();
         assert!(w.a.plan.welcome, "{size:?}: the card is drawn on an empty plan");
         w
@@ -40,6 +41,7 @@ impl Win {
         };
         let a = &mut self.a;
         let out = self.ctx.run(input, |c| a.ui(c, None));
+        self.shapes = out.shapes.into_iter().map(|c| c.shape).collect();
         if let Some(u) = out.platform_output.accesskit_update {
             let named = u.nodes.iter().filter_map(|(_, n)| {
                 if n.role() != egui::accesskit::Role::Button {
@@ -224,4 +226,34 @@ fn the_card_is_no_taller_in_any_language() {
         }
     }
     assert!(tall.is_empty(), "{tall:?}");
+}
+
+/// The hint box that stands while the card is hidden: every line stays inside it.
+#[test]
+fn the_hint_box_holds_its_lines_in_every_language() {
+    for size in SIZES {
+        let mut w = Win::new(size);
+        assert!(w.a.run("arch.wall"));
+        for &lang in ddc_ui::Lang::ALL {
+            w.a.sh.cat = ddc_ui::i18n::Catalog::new(lang);
+            w.idle();
+            // the box is the only filled rectangle 520 px wide
+            let card = w.shapes.iter().find_map(|s| match s {
+                egui::Shape::Rect(r) if (r.rect.width() - 520.0).abs() < 1.0 => Some(r.rect),
+                _ => None,
+            });
+            let card = card.unwrap_or_else(|| panic!("{size:?} {lang:?}: no hint box"));
+            let mut lines = 0;
+            for s in &w.shapes {
+                if let egui::Shape::Text(t) = s {
+                    if (t.pos.x - card.left() - 16.0).abs() < 1.0 && card.y_range().contains(t.pos.y) {
+                        lines += 1;
+                        let r = t.visual_bounding_rect();
+                        assert!(card.shrink(8.0).contains_rect(r), "{size:?} {lang:?}: {:?} {r:?} {card:?}", t.galley.text());
+                    }
+                }
+            }
+            assert!(lines >= 6, "{size:?} {lang:?}: {lines} lines");
+        }
+    }
 }
