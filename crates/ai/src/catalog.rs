@@ -1032,7 +1032,7 @@ fn elem_set() -> Schema {
         ("why", why()),
         ("ref", elem_ref()),
         ("name", desc("Parameter name exactly as elem_describe lists it", str_max(120))),
-        ("value", desc("Value as text in the listed unit; empty clears a project parameter", str_max(6000))),
+        ("value", desc("Value as text in the listed unit; empty clears a project parameter", str_max(crate::limits::ELEM_VALUE.us()))),
         ("scope", opt(enum_(&["auto", "all", "new_type"]))),
         ("new_type_name", opt(desc("Name of the new type for scope new_type", str_max(120)))),
     ])

@@ -14,8 +14,7 @@ use ddc_ai::CallCx;
 use ddc_model::{ParamOrigin, ParamRow, TypeScope};
 use serde_json::{json, Value as J};
 
-/// An outline is read whole, so it can be sent back changed.
-const VALUE_MAX: usize = 6000;
+const ELEM_VALUE_MAX: usize = ddc_ai::limits::ELEM_VALUE.us();
 
 /// `wall:12`, `door:5` or `n3` style references of any family: the family and the row id.
 pub(super) fn elem_of(c: &Core, a: &J) -> Result<(&'static Family, i64), String> {
@@ -64,7 +63,7 @@ pub fn elem_describe(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, Stri
                 "editable": r.editable,
                 "formula": r.formula,
                 "origin": origin_word(r.origin),
-                "value": r.value.as_deref().map(|v| fmt::clip(v, VALUE_MAX)),
+                "value": r.value.as_deref().map(|v| fmt::clip(v, ELEM_VALUE_MAX)),
             })
         })
         .collect();
