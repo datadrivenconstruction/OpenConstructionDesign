@@ -238,7 +238,6 @@ impl EditorApp {
 
     pub(super) fn focus_fault(&mut self, f: &Fault) {
         if !alive(&self.ed, f.table, f.id) {
-            self.say_gone();
             return;
         }
         select_fault(&mut self.ed, f);

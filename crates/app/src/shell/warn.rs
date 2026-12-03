@@ -376,7 +376,6 @@ impl EditorApp {
     /// "Show": switch to the element's level, select it and center the view on it.
     pub fn show_warning(&mut self, table: &str, id: i64) {
         if !super::faults::alive(&self.ed, table, id) {
-            self.say_gone();
             return;
         }
         if table == "ramp" || table == "zone" {
