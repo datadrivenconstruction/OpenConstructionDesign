@@ -2134,12 +2134,13 @@ pub(crate) fn drag_origin(resp: &egui::Response) -> Option<Pos2> {
 }
 
 fn empty_hint(painter: &egui::Painter, rect: egui::Rect, t: &Tokens, select: bool) {
+    let tr = |k: &str| crate::tr_lang(crate::ui_is_ru(), k, &[]);
     let lines = [
-        crate::tr(if select { "plan.hint.select" } else { "plan.hint.click" }, &[]),
-        crate::tr("plan.hint.typed", &[]),
-        crate::tr("plan.hint.keys", &[]),
-        crate::tr("plan.hint.room", &[]),
-        crate::tr("plan.hint.nav", &[]),
+        tr(if select { "plan.hint.select" } else { "plan.hint.click" }),
+        tr("plan.hint.typed"),
+        tr("plan.hint.keys"),
+        tr("plan.hint.room"),
+        tr("plan.hint.nav"),
     ];
     let title = egui::FontId::proportional(ddc_ui::theme::type_size::TITLE);
     let body = egui::FontId::proportional(ddc_ui::theme::type_size::BODY);
@@ -2164,7 +2165,7 @@ fn empty_hint(painter: &egui::Painter, rect: egui::Rect, t: &Tokens, select: boo
     painter.text(
         egui::pos2(card.left() + 16.0, y),
         egui::Align2::LEFT_TOP,
-        crate::tr("plan.hint.title", &[]),
+        tr("plan.hint.title"),
         title,
         t.text,
     );
