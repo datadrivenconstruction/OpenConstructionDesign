@@ -39,8 +39,7 @@ cargo run   --release -p ddc-cli -- info model.ifc
 # Windowless editor run on a file: import, export, JSON report
 cargo run --release -p ddc-app -- --file model.ifc --export model.glb
 
-# Optional features
-cargo build --release -p ddc-app --features link     # project server link
+# The editor has the project server link by default; the CLI takes it as a feature
 cargo build --release -p ddc-cli --features link     # `ddc gen`, `ddc publish`
 ```
 
