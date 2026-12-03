@@ -19,26 +19,30 @@ pub const HANDLERS: &[(&str, Handler)] = &[
 ];
 
 /// `column:3`, `beam:7`, `brace:2` as (kind, id).
-pub(super) fn member_ref(s: &str) -> Result<(String, i64), String> {
+fn member_ref(c: &Core, s: &str) -> Result<(String, i64), String> {
     let (cat, id) = s.split_once(':').ok_or("members are references like column:3")?;
     let cat = cat.trim();
     let cat = norm_cat(cat).or((cat == "brace").then_some("brace")).unwrap_or("");
     if !STEEL_MEMBER_KINDS.contains(&cat) {
         return Err(format!("{}: only columns, beams and braces connect", fmt::text(s)));
     }
-    if id.trim().starts_with('n') {
-        return Err(format!("{}: still only in the plan; name it in connect_members, this tool reads placed members", fmt::text(s)));
+    if let Some(slot) = id.trim().strip_prefix('n').and_then(|n| n.parse::<u32>().ok()) {
+        // the copy already holds what the plan creates
+        let id = c.plan.slots.get(&slot).copied().ok_or_else(|| {
+            format!("{}: not in this plan; connect_members and this tool take the refs create_elements returned", fmt::text(s))
+        })?;
+        return Ok((cat.to_string(), id));
     }
     let id = id.trim().parse::<i64>().map_err(|_| format!("bad id in {}", fmt::text(s)))?;
     Ok((cat.to_string(), id))
 }
 
-fn members_of(v: &J) -> Result<Option<Vec<(String, i64)>>, String> {
+fn members_of(c: &Core, v: &J) -> Result<Option<Vec<(String, i64)>>, String> {
     match v {
         J::Null => Ok(None),
         J::Array(l) => l
             .iter()
-            .map(|x| member_ref(x.as_str().ok_or("members must be references like column:3")?))
+            .map(|x| member_ref(c, x.as_str().ok_or("members must be references like column:3")?))
             .collect::<Result<Vec<_>, _>>()
             .map(Some),
         _ => Err("members must be a list".into()),
@@ -51,7 +55,7 @@ fn refs_text(m: &[(String, i64)]) -> Vec<String> {
 
 /// The members named, else the selected columns, beams and braces when `selection` is true.
 fn scope(c: &Core, a: &J) -> Result<Option<Vec<(String, i64)>>, String> {
-    if let Some(m) = members_of(&a["members"])? {
+    if let Some(m) = members_of(c, &a["members"])? {
         return Ok(Some(m));
     }
     if a["selection"].as_bool() == Some(true) {
@@ -131,7 +135,7 @@ fn check_connections(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, Stri
     let mut reports: Vec<(Option<i64>, SteelConnReport)> = vec![];
     if let Some(t) = a["type"].as_str() {
         let kind = ConnKind::parse(t).ok_or_else(|| format!("unknown type {}", fmt::text(t)))?;
-        let members = members_of(&a["members"])?.ok_or("a proposed connection needs members")?;
+        let members = members_of(c, &a["members"])?.ok_or("a proposed connection needs members")?;
         let params = Params::parse(&steel_params(&a["params"])?)?;
         let level = match level_arg(a)? {
             Some(l) => l,
