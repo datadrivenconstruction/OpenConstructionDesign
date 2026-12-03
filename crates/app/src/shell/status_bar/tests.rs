@@ -458,6 +458,35 @@ fn messages_chip_hidden_when_empty() {
     assert!(!v.rows[0].1.is_empty(), "time is shown");
 }
 
+/// The number of new messages stands beside the word, never alone beside an icon.
+#[test]
+fn message_chip_says_what_it_counts() {
+    for lang in [Lang::En, Lang::De, Lang::Es, Lang::Ar, Lang::Ja] {
+        let mut a = app();
+        a.sh.cat = Catalog::new(lang);
+        a.sh.toasts.push(ddc_ui::notify::Level::Error, "bad", None);
+        let ctx = font_ctx();
+        let _ = ctx.run(Default::default(), |ctx| {
+            egui::CentralPanel::default().show(ctx, |ui| {
+                let v = gather(&mut a, 0.0);
+                let mut acts = Vec::new();
+                let sh = &mut a.sh;
+                let p = Painter {
+                    th: &sh.theme,
+                    c: &sh.cat,
+                    icons: &mut sh.icons,
+                    acts: &mut acts,
+                };
+                let items = p.right_items(ui, &v);
+                let chip = items.iter().find(|(i, _)| *i == Item::Messages).unwrap();
+                let label = chip.1.as_ref().unwrap().label.as_ref().expect("a label");
+                let want = format!("{} 1", sh.cat.t("messages.title"));
+                assert_eq!(label.text(), want, "{lang:?}");
+            });
+        });
+    }
+}
+
 #[test]
 fn messages_popover_lists_the_newest_fifty() {
     let mut t = ddc_ui::notify::Toasts::default();
