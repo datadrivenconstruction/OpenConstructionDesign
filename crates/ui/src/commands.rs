@@ -174,7 +174,7 @@ pub fn os_keys(s: &str) -> String {
 }
 
 fn keys_for(s: &str, mac: bool) -> String {
-    if !mac || !(s.contains("Ctrl") || s.contains("Strg")) {
+    if mac || !(s.contains("Ctrl") || s.contains("Strg")) {
         return s.to_string();
     }
     ["Ctrl+", "Strg+"].iter().fold(s.to_string(), |t, k| t.replace(k, "Cmd+"))
