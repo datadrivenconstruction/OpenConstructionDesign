@@ -2028,4 +2028,52 @@ mod tests {
         let rows = stored(&e, id);
         assert!(rows.iter().all(|r| r.0 != 3), "the new last layer has no row: {rows:?}");
     }
+
+    /// Marks layer 1 with a region that ends at 2 m; returns the id of the type.
+    fn with_region(e: &mut Editor) -> i64 {
+        let (id, _) = typed(e);
+        let mut st = e.model.wall_structure(id, 3.0).unwrap();
+        st.regions[1].z1 = 2.0;
+        e.model.set_wall_structure(id, &st).unwrap();
+        id
+    }
+
+    fn marked_layer(e: &Editor, id: i64) -> Option<usize> {
+        let st = e.model.wall_structure(id, 3.0).unwrap();
+        st.regions.iter().find(|r| (r.z1 - 2.0).abs() < 1e-9).map(|r| r.layer)
+    }
+
+    #[test]
+    fn region_follows_its_layer_when_moved() {
+        let mut e = ed();
+        let u = e.tool.units;
+        let id = with_region(&mut e);
+        assert_eq!(marked_layer(&e, id), Some(1));
+        let mut d = TypeDraft::load(&e.model, Fam::Wall, id, u);
+        d.move_layer(1, true);
+        assert!(apply(&mut e, &mut d, true));
+        assert_eq!(marked_layer(&e, id), Some(0));
+        e.undo();
+        assert_eq!(marked_layer(&e, id), Some(1));
+    }
+
+    #[test]
+    fn region_follows_its_layer_when_another_is_removed_or_added() {
+        let mut e = ed();
+        let u = e.tool.units;
+        let id = with_region(&mut e);
+        let mut d = TypeDraft::load(&e.model, Fam::Wall, id, u);
+        assert!(d.delete_layer(0));
+        assert!(apply(&mut e, &mut d, true));
+        assert_eq!(marked_layer(&e, id), Some(0));
+        let mut d = TypeDraft::load(&e.model, Fam::Wall, id, u);
+        assert!(d.insert_layer(0));
+        assert!(apply(&mut e, &mut d, true));
+        assert_eq!(marked_layer(&e, id), Some(0), "the new layer is below the marked one");
+        let mut d = TypeDraft::load(&e.model, Fam::Wall, id, u);
+        assert!(d.insert_layer(0));
+        d.move_layer(1, true);
+        assert!(apply(&mut e, &mut d, true));
+        assert_eq!(marked_layer(&e, id), Some(1), "a layer added above pushes it down");
+    }
 }
