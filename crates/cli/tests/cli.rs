@@ -798,7 +798,7 @@ fn tool_errors_name_the_valid_tools_and_fields() {
     assert!(t.contains("filter") && t.contains("fields:") && t.contains("ddc tool show query_elements"), "{t}");
     let o = ddc(&["tool", "query_elements", "{}"]);
     assert_eq!(o.status.code(), Some(2));
-    assert!(text_of(&o).contains("fields: filter"), "{}", text_of(&o));
+    assert!(text_of(&o).contains("args.filter: required") && text_of(&o).contains("fields: fields, filter, limit"), "{}", text_of(&o));
 }
 
 #[test]
