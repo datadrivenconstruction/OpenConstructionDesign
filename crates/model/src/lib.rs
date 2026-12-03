@@ -149,6 +149,7 @@ mod meshcache;
 mod meshes;
 mod modify;
 mod names;
+mod op_fate;
 mod op_revert;
 mod ops;
 mod opening_comp;
@@ -303,6 +304,7 @@ pub use calc_store::{
     LoadCombo, MatMech, CALC_KEEP_UNPINNED, CALC_TABLES, COMBO_STATES, LOAD_CATEGORIES,
     LOAD_FRAMES, LOAD_KINDS, RUN_STATUSES,
 };
+pub use op_fate::{OpFate, OpMark};
 pub use op_revert::RevertCheck;
 pub use underlay_store::{saved_underlays, UnderlayRow};
 pub use ai_revert::{AiBatch, MadeBy, Refusal, RevertError};
