@@ -38,6 +38,22 @@ pub struct CountryValues {
 struct Data {
     country: String,
     fields: Vec<CountryField>,
+    /// Key of the line that says what the section lacks.
+    note: Option<&'static str>,
+}
+
+/// What a section without any number says about itself: norms are named, or nothing is known. Read
+/// off the values, so it goes when a number is added; the user's own values do not count.
+fn lack_note(country: &str, topic: Topic, fields: &[CountryField]) -> Option<&'static str> {
+    if country.is_empty() || topic != Topic::Structure {
+        return None;
+    }
+    let mut known = fields.iter().flat_map(|f| &f.values).filter(|v| v.layer != Layer::Project).peekable();
+    let named = known.peek().is_some() || fields.iter().any(|f| !f.links.is_empty());
+    if known.any(|v| matches!(v.value, Val::Num(_))) {
+        return None;
+    }
+    Some(if named { "country.norms_only" } else { "country.no_norms" })
 }
 
 /// Name of a country or state the program has rules for.
@@ -151,10 +167,11 @@ fn own_text(f: &CountryField, cx: &Cx) -> String {
 }
 
 fn load(m: &Model, topic: Topic) -> Result<Data, ddc_model::Error> {
-    let mut d = Data { country: m.project_country()?, fields: vec![] };
+    let mut d = Data { country: m.project_country()?, ..Data::default() };
     for f in topic.fields() {
         d.fields.push(m.country_field(f.key)?);
     }
+    d.note = lack_note(&d.country, topic, &d.fields);
     Ok(d)
 }
 
@@ -225,6 +242,10 @@ fn body(ui: &mut egui::Ui, cx: &Cx, w: &mut CountryValues, acts: &mut Vec<Act>) 
     cx.text(ui, &cx.cat.t("hvac_values.intro"), s.text_secondary);
     if data.country.is_empty() {
         cx.text(ui, &cx.cat.t("country.no_country"), s.text_secondary);
+    }
+    if let Some(k) = data.note {
+        let section = cx.cat.t(&format!("country.topic.{}", Topic::Structure.name()));
+        cx.text(ui, &cx.cat.tf(k, &[("section", &section)]), s.warning);
     }
     ui.separator();
     egui::ScrollArea::vertical().id_salt(("country_values", w.topic)).auto_shrink([false, false]).show(ui, |ui| {
