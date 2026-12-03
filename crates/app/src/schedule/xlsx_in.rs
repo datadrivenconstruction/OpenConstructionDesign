@@ -838,6 +838,9 @@ pub fn say(o: &Outcome) -> (String, bool) {
 }
 
 #[cfg(test)]
+mod lang_tests;
+
+#[cfg(test)]
 mod safety_tests;
 
 #[cfg(test)]

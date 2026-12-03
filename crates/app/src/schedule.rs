@@ -1328,6 +1328,9 @@ pub fn edit_text(v: &Val, k: Kind, u: Units) -> String {
     }
 }
 
+#[cfg(test)]
+mod lang_p2_tests;
+
 /// A four-wall room for other modules' tests.
 #[cfg(test)]
 pub(crate) fn test_room(e: &mut Editor) {
