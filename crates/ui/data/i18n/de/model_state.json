@@ -1,0 +1,44 @@
+{
+ "ms.title": "Modellstatus",
+ "ms.faults": "Modellfehler",
+ "ms.checks": "Prüfungen",
+ "ms.ai": "Nicht bestätigte KI-Werte",
+ "ms.erp": "Verhindert die Übergabe ans ERP",
+ "ms.none": "Keine",
+ "ms.never": "Noch nicht geprüft",
+ "ms.running": "Prüfung läuft…",
+ "ms.at": "Geprüft {time}",
+ "ms.old": "Geprüft {time}. Das Modell wurde seitdem geändert.",
+ "ms.failed": "Die Prüfungen konnten nicht ausgeführt werden.",
+ "ms.run": "Modell prüfen",
+ "ms.again": "Erneut prüfen",
+ "ms.stop": "Abbrechen",
+ "ms.stop.tip": "Prüfungen beenden; das letzte Ergebnis bleibt",
+ "ms.run.tip": "Alle Prüfungen für den jetzigen Stand des Modells ausführen",
+ "ms.show": "Zeigen",
+ "ms.show.tip": "Liste der Befunde öffnen",
+ "ms.show.never": "Noch nichts zu zeigen: zuerst das Modell prüfen",
+ "ms.show.none": "Nichts gefunden",
+ "ms.show.old": "Das Modell wurde geändert: zuerst erneut prüfen",
+ "ms.errors": {
+  "one": "# Fehler",
+  "other": "# Fehler"
+ },
+ "ms.warnings": {
+  "one": "# Warnung",
+  "other": "# Warnungen"
+ },
+ "ms.notes": {
+  "one": "# Hinweis",
+  "other": "# Hinweise"
+ },
+ "ms.values": {
+  "one": "# Wert",
+  "other": "# Werte"
+ },
+ "ms.findings": {
+  "one": "# Befund",
+  "other": "# Befunde"
+ },
+ "job.title.checks": "Modell wird geprüft"
+}

@@ -81,6 +81,7 @@ pub mod load_win;
 mod tree_ux;
 mod browser_rows;
 pub(crate) mod faults;
+mod model_state;
 pub(crate) mod warn;
 mod warn_bg;
 #[cfg(test)]
@@ -309,6 +310,7 @@ pub struct EditorApp {
     /// Number of warnings last found, for the toast about new ones.
     warn_seen: usize,
     faults: faults::State,
+    model_state: model_state::State,
     level_totals: Vec<ddc_model::LevelTotals>,
     /// "Model" block: all levels (otherwise the current one).
     totals_all: bool,
@@ -548,6 +550,7 @@ impl EditorApp {
             warn_serial: 0,
             warn_seen: 0,
             faults: Default::default(),
+            model_state: Default::default(),
             level_totals: vec![],
             totals_all: true,
             xlsx: None,
@@ -1203,6 +1206,7 @@ impl EditorApp {
             ctx.request_repaint_after(d);
         }
         self.refresh_faults();
+        self.poll_model_state(ctx);
         if self.faults.open {
             self.faults_window(ctx);
         }
