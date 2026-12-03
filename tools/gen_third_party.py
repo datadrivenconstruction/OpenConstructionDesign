@@ -49,6 +49,7 @@ MANUAL = [
     ("Noto Sans interface fallback fonts", "subsets", "OFL-1.1",
      "Subsets of Noto Sans Arabic, Hebrew, Devanagari, Bengali, Thai, Latin (Vietnamese), Symbols 2,\n"
      "Math, Mono (block elements), Noto Emoji, and Noto Sans SC / JP / KR (crates/ui/assets/fonts/i18n/, built by\n"
+     "NotoNames.ttf is the union of the letters of the language names taken from those faces (`build_i18n_fonts.py names`).\n"
      "tools/build_i18n_fonts.py from\n"
      "github.com/google/fonts). Copyright 2022 The Noto Project Authors (https://github.com/notofonts).\n"
      "Noto Sans Math: Copyright 2022 Google LLC. Noto Emoji: Copyright 2013 Google LLC.\n"
