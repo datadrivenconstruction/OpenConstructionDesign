@@ -459,6 +459,9 @@ pub(super) fn dialog(
                 }
             });
         composer_h = foot.response.rect.height();
+        if !connect {
+            card::set_input(foot.response.rect);
+        }
     }
     let talk = egui::CentralPanel::default()
         .frame(Frame::new())
@@ -473,12 +476,15 @@ pub(super) fn dialog(
                 area = area.min_scrolled_height(0.0);
             }
             // with room for the row alone there would be no talk left to read
-            if st.card.in_card && card::jump_shown(ui.ctx()) && ui.available_height() >= JUMP_ROOM {
+            let jump = card::jump_shown(ui.ctx());
+            let deciding = pending.is_some() || !super::asks::waiting(&st.log).is_empty();
+            let undo = if deciding { None } else { card::undo_wanted(ui.ctx(), &st.log, super::receipt::undo_head(cx.ed)) };
+            if st.card.in_card && (jump || undo.is_some()) && ui.available_height() >= JUMP_ROOM {
                 egui::TopBottomPanel::bottom("ddc.ai.card.jump_row")
                     .frame(Frame::new().inner_margin(Margin { top: space::XS as i8, right: ui.spacing().scroll.allocated_width() as i8, ..Margin::ZERO }))
                     .show_separator_line(false)
                     .resizable(false)
-                    .show_inside(ui, |ui| card::jump_pill(ui, cx, st.log.len()));
+                    .show_inside(ui, |ui| card::jump_row(ui, cx, st.log.len(), jump, undo, acts));
             }
             if st.card.in_card && card::jump_wanted(ui.ctx()) {
                 area = area.vertical_scroll_offset(1.0e9);
@@ -1097,7 +1103,11 @@ fn suggestions(
     // a low card keeps its examples: the hint goes, and the plus under the input attaches too
     let low = st.card.in_card && room < SHORT_ROOM;
     if low {
-        widgets::empty_state_compact(ui, th, &cat.t("ai.state.idle"), "");
+        ui.vertical_centered(|ui| {
+            ui.add_space(space::XS);
+            widgets::text::state_label(ui, &cat.t("ai.state.idle"), th.font(Role::BodyStrong), th.c("text.primary"));
+            ui.add_space(space::SM);
+        });
     } else if room < SHORT_ROOM {
         widgets::empty_state_compact(ui, th, &cat.t("ai.state.idle"), &cat.t("ai.start.hint"));
     } else if room < ICON_ROOM {
@@ -1112,10 +1122,9 @@ fn suggestions(
     let hid = egui::Id::new("ddc.ai.prompts_h");
     let known: f32 = ui.data(|d| d.get_temp(hid)).unwrap_or(0.0);
     let left = ui.clip_rect().bottom() - ui.cursor().top();
-    if low {
-        ui.add_space(space::XS);
-    } else if st.card.in_card {
-        ui.add_space(space::MD);
+    // in a low card the title's own room is enough
+    if st.card.in_card {
+        ui.add_space(if low { 0.0 } else { space::MD });
     } else if left.is_finite() {
         ui.add_space((left - known - 1.0).max(space::MD));
     }
@@ -1625,7 +1634,10 @@ fn composer(
     let id = composer_id();
     // nothing to answer with: the field stays in place but cannot take input or send
     let off = !st.active_ready();
-    if st.focus_input && !off {
+    // a new card is drawn disabled in its first frame, and a disabled field drops the keyboard
+    if st.focus_input && !off && !ui.is_enabled() && ui.is_sizing_pass() {
+        ui.ctx().request_repaint();
+    } else if st.focus_input && !off {
         ui.memory_mut(|m| m.request_focus(id));
         st.focus_input = false;
     }

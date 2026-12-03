@@ -1316,7 +1316,7 @@ impl EditorApp {
             // the window is shot for the assistant: the toasts stay, out of this one frame
             None
         } else {
-            widgets::toasts::show(ctx, &s.theme, &s.cat, &mut s.toasts, bottom)
+            widgets::toasts::show_clear(ctx, &s.theme, &s.cat, &mut s.toasts, bottom, &crate::ai::ui::card::toast_keep())
         };
         let entry = s.toasts.fired_entry.take();
         match clicked.as_deref() {
