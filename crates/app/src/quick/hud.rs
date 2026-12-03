@@ -267,9 +267,8 @@ impl Ui {
                 return s.at;
             }
         }
-        let mut first = keep_clear::of(marks, &[Mark::Row, Mark::Dim, Mark::Cursor], inner);
-        let view = inner.expand(EDGE);
-        first.extend(self.from.iter().flat_map(|p| crate::cursor_labels::stack(*p, &HINTS, view)));
+        let first = keep_clear::of(marks, &[Mark::Row, Mark::Dim, Mark::Cursor], inner);
+
         let pick = self.from.map(|p| egui::Rect::from_center_size(p, 2.0 * PICK));
         let with = |m: &[egui::Rect]| [m, pick.as_slice()].concat();
         let sets = [with(&first), with(&firm), firm, row];
