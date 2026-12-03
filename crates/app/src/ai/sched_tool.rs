@@ -217,8 +217,9 @@ mod tests {
         let (en, ru) = (table(schedule::Cat::Roofs, false), table(schedule::Cat::Roofs, true));
         let a = json!({"cat": "roof", "columns": ["area"]});
         assert_eq!(preset_of(&en, &ru, &a).unwrap().columns, ["area"]);
-        let (en, ru) = (table(schedule::Cat::Doors, false), table(schedule::Cat::Doors, true));
-        assert!(preset_of(&en, &ru, &json!({"cat": "door", "columns": ["area"]})).is_err());
+        let (en, ru) = (table(schedule::Cat::Curtains, false), table(schedule::Cat::Curtains, true));
+        let e = preset_of(&en, &ru, &json!({"cat": "curtain", "columns": ["area"]})).unwrap_err();
+        assert!(e.contains("unknown column: area"), "{e}");
     }
 
     #[test]
