@@ -165,8 +165,7 @@ fn assign_of(
     let val = match v {
         // a length takes metres as a JSON number; a text value stays in project units
         J::Number(n) if query::is_length(&k) => {
-            let x = n.as_f64().ok_or("bad number")?;
-            query::Val::Lit(plan::length_text(x, c.ed.tool.units))
+            query::Val::Metres(n.as_f64().ok_or("bad number")?)
         }
         J::String(s) => {
             let s = fmt::visible(s);
