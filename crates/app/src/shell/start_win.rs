@@ -54,7 +54,7 @@ fn units_index(u: Units) -> usize {
 pub struct StartUi {
     pub open: bool,
     /// Model revision at opening: any change means a project is in, the screen closes.
-    rev0: u64,
+    pub(super) rev0: u64,
     /// Read once per opening: it touches the disk for every file.
     recent: Option<Vec<RecentProject>>,
     thumbs: HashMap<PathBuf, Option<egui::TextureHandle>>,
