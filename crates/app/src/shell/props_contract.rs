@@ -571,6 +571,9 @@ fn a_long_name_stays_inside_the_panel() {
 /// Languages of the open work section: two scripts wider than Latin, one right to left.
 const WORK_LANGS: [Lang; 5] = [Lang::En, Lang::Ru, Lang::De, Lang::Ja, Lang::Ar];
 
+/// Works that hold on the wall of `work_app`: the third one is switched off there.
+const WORK_COUNT: usize = 2;
+
 /// The wall panel with work and facts of every kind, so the work section is open.
 fn work_app(lang: Lang) -> EditorApp {
     use ddc_model::scope::{FactSource, FactSpec, IntentSpec, Subject};
@@ -680,6 +683,13 @@ fn draw_work(lang: Lang, width: f32, height: f32) -> (Drawn, Vec<String>) {
     (out, elided)
 }
 
+/// A text drawn exactly as the joined title of the work section, alone or with its count.
+fn has_joined_title(d: &Drawn, title: &str) -> bool {
+    let title = title.to_uppercase();
+    let forms = [title.clone(), format!("{title}  {WORK_COUNT}")].map(|t| ddc_ui::rtl::display(&t).into_owned());
+    d.texts.iter().any(|(t, _)| forms.contains(t))
+}
+
 /// The open work section keeps the panel at its width, with and without the scroll bar.
 #[test]
 fn the_open_work_section_keeps_the_panel_width() {
@@ -688,11 +698,12 @@ fn the_open_work_section_keeps_the_panel_width() {
         for w in WIDTHS {
             for h in [SCREEN.1, 3000.0] {
                 let (d, _) = crate::with_test_locale(lang, || draw_work(lang, w, h));
-                let title = crate::tr_in(lang, "scope.title", &[]).to_uppercase();
-                // a right-to-left heading is drawn joined, its count may come first
-                let shown = ddc_ui::rtl::display(&title).into_owned();
-                let is_title = |t: &str| t.to_uppercase().starts_with(&title) || (shown != title && t.contains(&shown));
-                if h > SCREEN.1 && !d.texts.iter().any(|(t, _)| is_title(t)) {
+                let title = crate::tr_in(lang, "scope.title", &[]);
+                if lang.is_rtl() {
+                    if h > SCREEN.1 && !has_joined_title(&d, &title) {
+                        all.push(format!("{lang:?} {w}: the section was not drawn"));
+                    }
+                } else if h > SCREEN.1 && !d.texts.iter().any(|(t, _)| t.to_lowercase().starts_with(&title.to_lowercase())) {
                     all.push(format!("{lang:?} {w}: the section was not drawn"));
                 }
                 let bad = column_violations(&d);
@@ -710,9 +721,8 @@ fn the_open_work_section_keeps_the_panel_width() {
 fn arabic_section_headings_are_drawn_joined() {
     let (d, _) = crate::with_test_locale(Lang::Ar, || draw_work(Lang::Ar, WIDTHS[0], 3000.0));
     let title = crate::tr_in(Lang::Ar, "scope.title", &[]).to_uppercase();
-    let shown = ddc_ui::rtl::display(&title).into_owned();
-    assert_ne!(title, shown, "the title has no Arabic letters");
-    assert!(d.texts.iter().any(|(t, _)| t.contains(&shown)), "no joined heading");
+    assert_ne!(title, ddc_ui::rtl::display(&title), "the title has no Arabic letters");
+    assert!(has_joined_title(&d, &title), "no joined heading");
     assert!(!d.texts.iter().any(|(t, _)| t.contains(&title)), "a heading with loose letters");
 }
 
