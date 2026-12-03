@@ -298,10 +298,6 @@ pub fn ui_is_ru() -> bool {
 
 /// UI language on this thread (a test may pin it, see `with_test_lang`).
 pub fn ui_lang() -> ddc_ui::i18n::Lang {
-    #[cfg(test)]
-    if let Some(l) = LOCALE_HERE.with(std::cell::Cell::get) {
-        return l;
-    }
     if ui_lang_now() {
         ddc_ui::i18n::Lang::Ru
     } else {
