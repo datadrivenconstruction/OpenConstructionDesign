@@ -1669,6 +1669,8 @@ mod edit;
 mod follow;
 pub use follow::{take_follow_problems, FollowGhost};
 mod manual;
+mod resize;
+pub use resize::{MepLimit, MepSize};
 mod split;
 pub use split::{run_axis_length, NewSize};
 pub use edit::{
