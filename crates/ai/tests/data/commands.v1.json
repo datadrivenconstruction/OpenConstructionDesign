@@ -5274,6 +5274,40 @@
           "fields": {
             "type": "object"
           },
+          "layers": {
+            "description": "Layers of a wall type, exterior first, instead of fields.layers. Leave function out when the role is not known",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "function": {
+                  "enum": [
+                    "structure",
+                    "substrate",
+                    "insulation",
+                    "air",
+                    "membrane",
+                    "finish1",
+                    "finish2"
+                  ],
+                  "type": "string"
+                },
+                "material": {
+                  "type": "string"
+                },
+                "thickness": {
+                  "description": "Metres",
+                  "type": "number"
+                }
+              },
+              "required": [
+                "material",
+                "thickness"
+              ],
+              "type": "object"
+            },
+            "maxItems": 24,
+            "type": "array"
+          },
           "name": {
             "type": "string"
           },
@@ -5394,7 +5428,7 @@
       "summary": "Plan: add a type to a category with a name and optional fields. Check list_types first so a copy is not made.",
       "surface": "all",
       "text": "api.cmd.create_type",
-      "version": 1
+      "version": 2
     },
     {
       "destructive": false,
