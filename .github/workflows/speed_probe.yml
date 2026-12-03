@@ -1,0 +1,41 @@
+name: speed-probe
+on:
+  push:
+    branches: [pick/speed-3-time]
+permissions:
+  contents: read
+env:
+  CARGO_TERM_COLOR: never
+  CARGO_INCREMENTAL: "0"
+  CARGO_PROFILE_RELEASE_DEBUG: "0"
+  RUST_TOOLCHAIN: "1.95.0"
+jobs:
+  probe:
+    runs-on: windows-latest
+    timeout-minutes: 180
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 8
+      - name: toolchain
+        shell: bash
+        run: rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal && rustup default "$RUST_TOOLCHAIN"
+      - name: build
+        shell: bash
+        run: |
+          set -eo pipefail
+          x=$(cargo test -p ddc-app --release --locked --test speed_three --no-run --message-format=json | jq -r 'select(.executable!=null and .target.name=="speed_three")|.executable' | tail -1)
+          test -n "$x"; cp "$x" P.exe
+      - name: measure
+        shell: bash
+        run: |
+          set -eo pipefail
+          go() { for i in 1 2 3; do for f in 0 1; do echo "== $1 file$f $i"; SPEED_FILE=$f SPEED_K=$2 SPEED_LEVELS=$3 timeout 1200 ./P.exe --ignored --nocapture 2>&1 | grep -E "ROW|INFO|panicked|error|test result"; done; done; }
+          { go 10k 70 1; go 50k10 50 10; } 2>&1 | tee speed.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: speed
+          path: speed.txt
+          retention-days: 14
