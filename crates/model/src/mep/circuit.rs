@@ -312,6 +312,11 @@ pub fn preview_rules(
     CableRules::shared().check(&input(standard, new, load, rep.length, measured))
 }
 
+/// True when the IEC numbers of an edited circuit rest on one public source only.
+pub fn one_source(standard: Standard, new: &CircuitSpec) -> bool {
+    CableRules::shared().one_source(&input(standard, new, 0.0, 0.0, None))
+}
+
 /// Smallest breaker and section for an edited circuit (whole load at the full route length).
 pub fn auto_size(
     standard: Standard,

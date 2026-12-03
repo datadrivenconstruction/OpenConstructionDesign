@@ -81,5 +81,7 @@
   "ce.laying.ground": "In the ground",
   "ce.assume.tray": "Counted as a solid tray (IEC 60364-5-52, method C): the smaller, safer currents.",
   "ce.assume.ground": "Laid directly in the ground (IEC 60364-5-52, method D2). The temperature here is that of the soil.",
-  "ce.assume.ground3": "The IEC tables here have no checked values for three phases in the ground. Choose another laying method or split the circuit."
+  "ce.assume.ground3": "The IEC tables here have no checked values for three phases in the ground. Choose another laying method or split the circuit.",
+  "ce.source.one": "Low confidence: some of these IEC numbers come from one public source only. Check them in the standard.",
+  "ce.source.two": "These IEC numbers agree in two public sources."
 }
