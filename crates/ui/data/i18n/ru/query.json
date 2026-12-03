@@ -38,5 +38,18 @@
  "query.pal.plan": "План",
  "query.pal.level": "этаж",
  "query.pal.view": "вид",
- "query.pal.save_filter": "Сохранить запрос как фильтр проекта"
+ "query.pal.save_filter": "Сохранить запрос как фильтр проекта",
+ "query.pal.head": "Элементы, виды, фильтры",
+ "query.bulk.tip": "Enter: применить ко всем выбранным (один шаг отмены)",
+ "query.bulk.name": "Имя",
+ "query.bulk.number": "Номер",
+ "query.bulk.formula": "Формула",
+ "query.bulk.hint": "Формула для всех: ширина=ширина+100",
+ "query.n.wall": {"one": "# стена", "few": "# стены", "many": "# стен", "other": "# стен"},
+ "query.n.door": {"one": "# дверь", "few": "# двери", "many": "# дверей", "other": "# дверей"},
+ "query.n.window": {"one": "# окно", "few": "# окна", "many": "# окон", "other": "# окон"},
+ "query.n.opening": {"one": "# проём", "few": "# проёма", "many": "# проёмов", "other": "# проёмов"},
+ "query.n.curtain": {"one": "# навесная стена", "few": "# навесные стены", "many": "# навесных стен", "other": "# навесных стен"},
+ "query.n.floor": {"one": "# перекрытие", "few": "# перекрытия", "many": "# перекрытий", "other": "# перекрытий"},
+ "query.n.room": {"one": "# помещение", "few": "# помещения", "many": "# помещений", "other": "# помещений"}
 }

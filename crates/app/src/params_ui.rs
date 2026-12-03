@@ -198,15 +198,7 @@ fn spec_brief(s: &ParamSpec, ru: bool) -> String {
 }
 
 fn plural(ru: bool, key: &str, n: usize) -> String {
-    use ddc_ui::i18n::{Catalog, Lang};
-    static RU: std::sync::OnceLock<Catalog> = std::sync::OnceLock::new();
-    static EN: std::sync::OnceLock<Catalog> = std::sync::OnceLock::new();
-    let c = if ru {
-        RU.get_or_init(|| Catalog::new(Lang::Ru))
-    } else {
-        EN.get_or_init(|| Catalog::new(Lang::En))
-    };
-    c.plural(key, n as u64)
+    crate::tr_n_lang(ru, key, n as u64)
 }
 
 /// Humanized text of a failed file write (never the raw io message).
@@ -1600,6 +1592,16 @@ mod tests {
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
         d
+    }
+
+    #[test]
+    fn german_parameter_counts_are_german() {
+        use ddc_ui::i18n::{Catalog, Lang};
+        let want = |k: &str| Catalog::new(Lang::De).plural(k, 2);
+        crate::with_test_locale(Lang::De, || {
+            assert_eq!(plural(false, "params_list.n_values", 2), want("params_list.n_values"));
+            assert_ne!(want("params_list.n_values"), Catalog::new(Lang::En).plural("params_list.n_values", 2));
+        });
     }
 
     #[test]
