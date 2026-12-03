@@ -9,7 +9,7 @@ use super::fmt::{self, Out, Reply};
 use super::plan::{self, ElRef, IdOrNew};
 use super::rows::{self, element_materials};
 use super::session::{Core, Done, FromWorker, Handler};
-use super::sets::{norm_cat, parse_cursor, parse_set, table_of, Key};
+use super::sets::{norm_cat, parse_cursor, parse_set, ref_cat, table_of, Key};
 use super::tools_write::target_of;
 use crate::query::{self, Row};
 use ddc_ai::catalog;
@@ -448,7 +448,7 @@ fn query_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
     let fields = str_list(&a["fields"]);
     let levels = level_lookup(c);
     let level = |id: i64| levels.get(&id).cloned().unwrap_or_else(|| id.to_string());
-    let all = rows::rows(&c.ed);
+    let all = rows::listed(&c.ed);
     let env = query::Env::tool(&c.ed);
     let f = query::Filter::new(&q.expr, &env);
     let hits: Vec<&Row> = matching(&all, cx, |r| f.test(r))?;
@@ -500,7 +500,7 @@ fn page(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
         .clone();
     let levels = level_lookup(c);
     let level = |id: i64| levels.get(&id).cloned().unwrap_or_else(|| id.to_string());
-    let all: Rc<Vec<Row>> = rows::rows(&c.ed);
+    let all: Rc<Vec<Row>> = rows::listed(&c.ed);
     let by_key: HashMap<(&'static str, i64), &Row> = all
         .iter()
         .map(|r| ((rows::key_of(r).table(), r.id()), r))
@@ -690,7 +690,7 @@ fn get_element(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
         }
     }
     let r = ElRef::parse(text).map_err(|e| e.0)?;
-    let cat = norm_cat(&r.cat).ok_or_else(|| format!("unknown category: {}", fmt::text(&r.cat)))?;
+    let cat = ref_cat(&r.cat).ok_or_else(|| format!("unknown category: {}", fmt::text(&r.cat)))?;
     let id = match r.id {
         IdOrNew::Id(i) => i,
         IdOrNew::New(n) => *c
@@ -735,7 +735,7 @@ const ROOM_TOL: f64 = 0.3;
 /// The row of a reference; an unknown one gets a reason the model can act on.
 fn locate(c: &Core, text: &str) -> Result<(Rc<Vec<Row>>, usize), String> {
     let r = ElRef::parse(text).map_err(|e| e.0)?;
-    let cat = norm_cat(&r.cat).ok_or_else(|| format!("unknown category: {}", fmt::text(&r.cat)))?;
+    let cat = ref_cat(&r.cat).ok_or_else(|| format!("unknown category: {}", fmt::text(&r.cat)))?;
     let id = match r.id {
         IdOrNew::Id(i) => i,
         IdOrNew::New(n) => *c
@@ -745,7 +745,7 @@ fn locate(c: &Core, text: &str) -> Result<(Rc<Vec<Row>>, usize), String> {
             .ok_or_else(|| format!("no new element n{n}"))?,
     };
     let table = table_of(cat);
-    let all = rows::rows(&c.ed);
+    let all = rows::listed(&c.ed);
     match all
         .iter()
         .position(|x| x.id() == id && rows::key_of(x).table() == table)
@@ -1008,7 +1008,7 @@ fn quantities(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
             // every layer of an element reports the same face or plan area: take it once
             e.1 = e.1.max(q.area);
         }
-        let all = rows::rows(&c.ed);
+        let all = rows::listed(&c.ed);
         for r in all
             .iter()
             .filter(|r| wanted.contains(&(rows::key_of(r).table(), r.id())))
