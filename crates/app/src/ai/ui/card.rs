@@ -664,8 +664,7 @@ pub(super) fn leave_question(ui: &mut Ui, st: &PanelUi, cx: &Cx<'_>, acts: &mut 
     let (th, cat) = (cx.th, cx.cat);
     super::kit::card(ui, th, |ui| {
         ui.set_width(ui.available_width());
-        let text = ddc_ui::rtl::display(&cat.t("ai.card.leave")).into_owned();
-        ui.add(egui::Label::new(egui::RichText::new(text).color(th.c("text.primary"))).wrap());
+        super::kit::say(ui, th, &cat.t("ai.card.leave"), Role::Body, "text.primary");
         super::kit::row_wrapped(ui, |ui| {
             if Button::secondary(&cat.t("ai.card.leave_yes")).show(ui, th).clicked() {
                 acts.push(Action::LeaveAnswer(true));
