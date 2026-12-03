@@ -684,7 +684,7 @@ pub(crate) fn pick_save_path(a: &EditorApp) -> Option<PathBuf> {
     let filter = a.sh.cat.t("project.filter");
     let (name, dir) = save_as_seed(a);
     let mut d = crate::file_pick::Dlg::new()
-        .add_filter(filter, &[ddc_model::PROJECT_EXT])
+        .add_filter(filter, &["txt"])
         .set_file_name(name);
     if let Some(dir) = dir {
         d = d.set_directory(dir);
@@ -704,7 +704,7 @@ fn save_as_seed(a: &EditorApp) -> (String, Option<PathBuf>) {
             .unwrap_or_else(|| format!("{}.{}", a.sh.cat.t("project.untitled"), ddc_model::PROJECT_EXT));
     let own = a.ed.project.path().and_then(Path::parent).map(Path::to_path_buf);
     // a new project has no folder yet: Documents, not wherever the system was last
-    (name, own.or_else(|| Some(crate::shell::xlsx_win::writable_default())))
+    (name, own)
 }
 
 /// `<stem> (recovered).<ext>`, numbered when that name is taken next to `bad`.
