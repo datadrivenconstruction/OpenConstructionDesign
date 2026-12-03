@@ -1662,6 +1662,9 @@ pub use manual::{
 };
 
 mod autoroute;
+mod route_sides;
+#[cfg(test)]
+mod route_sides_tests;
 mod std_check;
 mod std_repair;
 pub use std_repair::MepRepair;
