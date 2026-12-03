@@ -1,5 +1,5 @@
 {
- "elem.no.rebar_host": "Rebar follows its host: move or copy the host instead",
+ "elem.no.rebar_host": "Rebar follows its host: move or copy the host, or use “Other host…” in the properties",
  "elem.no.axis_host": "The analytical axis follows its host member: change the host, or offset the ends in the panel",
  "elem.axis.nothing_to_delete": "This axis already follows its host, there is nothing to delete",
  "elem.axis.no_adjust": "This member cannot be adjusted",

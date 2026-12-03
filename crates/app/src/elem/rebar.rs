@@ -450,6 +450,15 @@ fn layout_section(ui: &mut egui::Ui, ed: &mut Editor, id: i64, spec: &RebarSetSp
     if let Some(e) = pending {
         commit_set(ed, id, e);
     }
+    let th = ddc_ui::theme::of(ui.ctx());
+    let other = tr("rebar_move.button", &[]);
+    if ddc_ui::widgets::Button::secondary(&other)
+        .show(ui, &th)
+        .on_hover_text(tr("rebar_move.hint", &[]))
+        .clicked()
+    {
+        crate::rebar_host_ui::arm(&ed.model, &[id]);
+    }
 }
 
 fn quantities(ui: &mut egui::Ui, ed: &Editor, id: i64) {

@@ -504,8 +504,8 @@ pub use schedule_defs::SCHEDULE_DEFS_KEY;
 pub use ramps::{put_ramp, RampSpec};
 pub use rebar::{
     default_covers as rebar_default_covers, layout_fits as rebar_layout_fits,
-    linear_host as rebar_linear_host, rebar_host_refusal, Faces as RebarFaces, LongPos as RebarPos, RebarBar,
-    RebarBuilt, RebarLayout, RebarPlan, RebarRow, RebarSetRow, RebarSetSpec, RebarType,
+    linear_host as rebar_linear_host, rebar_host_refusal, Faces as RebarFaces, LongPos as RebarPos,
+    RebarBar, RebarBuilt, RebarLayout, RebarPlan, RebarRow, RebarSetRow, RebarSetSpec, RebarType,
     REBAR_HOSTS,
 };
 pub use roof_edge::{Body as EdgeBody, SkylightSpec, SweepHost, SweepSpec, TaperSpec};

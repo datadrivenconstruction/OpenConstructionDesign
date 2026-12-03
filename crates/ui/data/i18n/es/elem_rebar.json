@@ -1,5 +1,5 @@
 {
- "elem.no.rebar_host": "La armadura sigue a su anfitrión: mueva o copie el anfitrión en su lugar",
+ "elem.no.rebar_host": "La armadura sigue a su anfitrión: mueva o copie el anfitrión, o use «Otro elemento…» en las propiedades",
  "elem.no.axis_host": "El eje analítico sigue a su miembro anfitrión: cambie el anfitrión o desplace los extremos en el panel",
  "elem.axis.nothing_to_delete": "Este eje ya sigue a su anfitrión; no hay nada que eliminar",
  "elem.axis.no_adjust": "Este miembro no admite ajuste",

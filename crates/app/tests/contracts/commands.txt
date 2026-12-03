@@ -413,6 +413,7 @@ help.whats_new | P R A | - | ? | ? | todo |
 str.rebar_schedule | P R | - | ? | ? | todo |
 str.rebar_delete | P R | - | ? | ? | todo |
 str.rebar_toggle | P R | - | ? | ? | todo |
+str.rebar_host | P | - | 0 | once | run |
 str.analytical_export | P R | - | ? | ? | todo |
 view.range | P R | - | ? | ? | todo |
 view.sheet_set | P R D | - | ? | ? | todo |

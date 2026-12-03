@@ -3,7 +3,7 @@
 Generated from `crates/ai/data/ui_coverage.tsv` by `crates/ai/tests/ui_coverage.rs`;
 edit the table, then run that test with `DDC_BLESS_COVERAGE=1`.
 
-577 commands: 131 with an API tool, 315 UI-only, 131 model edits without an API form yet.
+578 commands: 131 with an API tool, 316 UI-only, 131 model edits without an API form yet.
 
 | Kind | Meaning | Commands |
 |---|---|---|
@@ -13,7 +13,7 @@ edit the table, then run that test with `DDC_BLESS_COVERAGE=1`.
 | dialog | UI-only: opens a window; its edits are their own commands | 85 |
 | select | UI-only: changes the selection, which the API names by reference instead | 14 |
 | file | UI-only: opens, saves or exchanges files on the person's disk | 25 |
-| session | UI-only: drives the editor session: tool state, undo, chat, panels | 45 |
+| session | UI-only: drives the editor session: tool state, undo, chat, panels | 46 |
 | clipboard | UI-only: the system clipboard, which the API replaces with copy_elements | 3 |
 | gap | edits the model, no API form yet | 131 |
 
@@ -427,6 +427,7 @@ edit the table, then run that test with `DDC_BLESS_COVERAGE=1`.
 | `str.raft` | gap | `m.add_raft` | create raft foundation |
 | `str.rebar` | gap | `m.add_rebar_sets` | add rebar via form |
 | `str.rebar_delete` | gap | `m.delete_rebar/delete_host_rebar` | delete rebar sets |
+| `str.rebar_host` | session |  | starts the pick of another host for bar sets |
 | `str.rebar_schedule` | dialog |  | opens rebar schedule window |
 | `str.rebar_toggle` | view |  | show/hide rebar |
 | `str.refplane` | gap | `m.add_ref_plane` | alias arch.refplane; reference plane |

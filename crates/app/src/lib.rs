@@ -164,6 +164,7 @@ pub mod unsaved;
 pub mod reveal;
 pub mod rebar_scene;
 pub mod level_ask;
+pub mod rebar_host_ui;
 pub mod rebar_ui;
 pub mod room_watch;
 pub mod roof_edge_scene;

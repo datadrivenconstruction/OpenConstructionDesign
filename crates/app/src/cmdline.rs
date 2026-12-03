@@ -52,6 +52,7 @@ pub const ALIASES: &[(&str, &str)] = &[
     ("COL", "arch.column"),
     ("B", "str.beam"),
     ("BM", "str.beam"),
+    ("RBH", "str.rebar_host"),
     ("ST", "arch.stair"),
     ("RA", "arch.railing"),
     ("RF", "arch.roof"),

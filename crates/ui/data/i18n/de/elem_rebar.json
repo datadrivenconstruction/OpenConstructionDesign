@@ -1,5 +1,5 @@
 {
- "elem.no.rebar_host": "Bewehrung folgt ihrem Träger: stattdessen den Träger verschieben oder kopieren",
+ "elem.no.rebar_host": "Bewehrung folgt ihrem Träger: den Träger verschieben oder kopieren oder „Anderes Bauteil…“ in den Eigenschaften verwenden",
  "elem.no.axis_host": "Die analytische Achse folgt ihrem Bauteil: Träger ändern oder die Enden im Paneel versetzen",
  "elem.axis.nothing_to_delete": "Diese Achse folgt bereits ihrem Träger, es gibt nichts zu löschen",
  "elem.axis.no_adjust": "Dieses Bauteil kann nicht angepasst werden",

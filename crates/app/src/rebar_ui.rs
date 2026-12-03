@@ -230,7 +230,7 @@ fn kind_count_key(kind: &str) -> String {
 }
 
 /// One line for the hosts: count per kind in a fixed order ("2 columns, 1 beam").
-fn hosts_summary(ru: bool, hosts: &[(String, i64)]) -> String {
+pub(crate) fn hosts_summary(ru: bool, hosts: &[(String, i64)]) -> String {
     let parts: Vec<String> = ddc_model::REBAR_HOSTS
         .iter()
         .filter_map(|(k, _)| {
@@ -347,7 +347,7 @@ fn ext_host(code: u16) -> Option<&'static str> {
 }
 
 /// Reinforcement hosts in the plan and 3D selection: (kind from `REBAR_HOSTS`, id).
-fn hosts(app: &EditorApp) -> Vec<(String, i64)> {
+pub(crate) fn hosts(app: &EditorApp) -> Vec<(String, i64)> {
     let mut v: Vec<(String, i64)> = vec![];
     let mut add = |k: &str, id: i64| {
         if !v.iter().any(|h| h.0 == k && h.1 == id) {
@@ -504,9 +504,6 @@ pub fn note_view_area(ctx: &egui::Context, area: egui::Rect) {
 /// Bar over the viewport while Reinforcement waits for hosts; the user picks in the model as
 /// usual. Enter (hosts picked) or the primary button opens the form, Esc or Cancel leaves.
 fn pick_bar(ctx: &egui::Context, ru: bool, hs: &[(String, i64)], any_selected: bool) -> BarOut {
-    use ddc_ui::theme::{layout, space, Role};
-    use ddc_ui::widgets::Tone;
-    let th = ddc_ui::theme::of(ctx);
     let ready = !hs.is_empty();
     let mut out = BarOut::Wait;
     if !ctx.wants_keyboard_input() {
@@ -521,7 +518,30 @@ fn pick_bar(ctx: &egui::Context, ru: bool, hs: &[(String, i64)], any_selected: b
     let keys = crate::tr_lang(ru, "rebar_pick.pick.keys", &[]);
     let open = crate::tr_lang(ru, "rebar_pick.pick.open", &[]);
     let cancel = crate::tr_lang(ru, "rebar_pick.pick.cancel", &[]);
-    // bottom-right corner of the view: the bottom centre holds grid bubbles of a fitted plan
+    corner_bar(ctx, "rebar.pick_bar", ready, &line, &keys, |ui, th| {
+        if crate::ui_kit::primary_button(ui, open, ready).clicked() {
+            out = BarOut::Open;
+        }
+        if Button::quiet(&cancel).show(ui, th).clicked() {
+            out = BarOut::Cancel;
+        }
+    });
+    out
+}
+
+/// A bar in the bottom right corner of the view: two lines of text and a row of buttons.
+pub(crate) fn corner_bar(
+    ctx: &egui::Context,
+    id: &str,
+    ready: bool,
+    line: &str,
+    under: &str,
+    buttons: impl FnOnce(&mut egui::Ui, &Theme),
+) {
+    use ddc_ui::theme::{layout, space, Role};
+    use ddc_ui::widgets::Tone;
+    let th = ddc_ui::theme::of(ctx);
+    // the bottom centre of the view holds grid bubbles of a fitted plan
     let view = ctx
         .data(|d| d.get_temp::<egui::Rect>(egui::Id::new(VIEW_AREA)))
         .filter(|r| r.is_positive())
@@ -530,7 +550,7 @@ fn pick_bar(ctx: &egui::Context, ru: bool, hs: &[(String, i64)], any_selected: b
         .min(view.width() - 2.0 * space::LG)
         .max(240.0);
     let corner = egui::pos2(view.right() - space::LG, view.bottom() - 2.0 * space::XL);
-    egui::Area::new(egui::Id::new("rebar.pick_bar"))
+    egui::Area::new(egui::Id::new(id))
         .pivot(egui::Align2::RIGHT_BOTTOM)
         .fixed_pos(corner)
         .constrain(true)
@@ -544,25 +564,25 @@ fn pick_bar(ctx: &egui::Context, ru: bool, hs: &[(String, i64)], any_selected: b
                 ui.vertical(|ui| {
                     ui.set_width((width - 2.0 * space::MD - icon).max(0.0));
                     let s = th.sem();
-                    ui.label(th.rich(Role::BodyStrong, &line).color(s.text_primary));
-                    ui.label(th.rich(Role::Caption, &keys).color(s.text_secondary));
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if crate::ui_kit::primary_button(ui, open, ready).clicked() {
-                            out = BarOut::Open;
-                        }
-                        if Button::quiet(&cancel).show(ui, &th).clicked() {
-                            out = BarOut::Cancel;
-                        }
-                    });
+                    ui.label(th.rich(Role::BodyStrong, line).color(s.text_primary));
+                    ui.label(th.rich(Role::Caption, under).color(s.text_secondary));
+                    let row = egui::Layout::right_to_left(egui::Align::Center);
+                    ui.with_layout(row.with_main_wrap(true), |ui| buttons(ui, &th));
                 });
             });
         });
-    out
+}
+
+/// Leaves the pick of hosts for new reinforcement.
+pub(crate) fn cancel_pick() {
+    UI.with(|s| s.borrow_mut().pick = false);
 }
 
 pub fn register(app: &mut EditorApp) {
     crate::rebar_scene::register();
+    crate::rebar_host_ui::register(app);
     app.register_command("str.rebar", |a| {
+        crate::rebar_host_ui::cancel();
         let hs = hosts(a);
         UI.with(|s| {
             let s = &mut *s.borrow_mut();
@@ -1334,6 +1354,7 @@ fn analytical_window(app: &mut EditorApp, ctx: &egui::Context, st: &mut UiState)
 }
 
 pub fn ui(app: &mut EditorApp, ctx: &egui::Context) {
+    crate::rebar_host_ui::ui(app, ctx);
     let mut st = UI.with(|s| std::mem::take(&mut *s.borrow_mut()));
     if st.form.is_none() && !st.schedule && !st.analytical && !st.pick {
         UI.with(|s| *s.borrow_mut() = st);

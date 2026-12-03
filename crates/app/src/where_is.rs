@@ -15,7 +15,7 @@ use std::cell::RefCell;
 /// Commands with a vocabulary of other names (`whereis.<id>` in every language).
 pub const VOCAB: &[&str] = &[
     "arch.floor", "arch.component", "arch.refplane", "arch.room", "arch.zone", "arch.opening",
-    "arch.curtain_wall", "arch.shaft", "arch.section", "str.rebar", "str.footing", "mep.duct",
+    "arch.curtain_wall", "arch.shaft", "arch.section", "str.rebar", "str.rebar_host", "str.footing", "mep.duct",
     "mep.pipe", "mep.tray", "mod.group", "mod.isolate", "mod.match", "mod.offset", "mod.trim",
     "mod.array", "mod.measure", "mod.align", "mod.pin", "mod.select_similar", "mod.change_type",
     "mgr.object_styles", "mgr.materials", "mgr.params", "mgr.purge", "mgr.coords", "mgr.links",
