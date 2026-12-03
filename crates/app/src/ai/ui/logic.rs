@@ -417,6 +417,13 @@ pub fn fill(template: &str, args: &[String]) -> String {
     out
 }
 
+/// Text of a finding; templates name their arguments (`{run}`) or number them (`{0}`).
+pub fn finding_text(cat: &Catalog, f: &ddc_model::checks::Finding) -> String {
+    let named: Vec<(&str, &str)> = f.args.iter().map(|a| (a.0, a.1.as_str())).collect();
+    let args: Vec<String> = f.args.iter().map(|a| a.1.clone()).collect();
+    fill(&cat.tf(f.msg_key, &named), &args)
+}
+
 pub fn issue_text(cat: &Catalog, issue: &PlanIssue) -> String {
     fill(&cat.t(issue.text_key), &issue.args)
 }

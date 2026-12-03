@@ -298,3 +298,29 @@ fn only_the_named_rules_are_too_heavy_for_a_plan_step() {
         .collect();
     assert_eq!(heavy, ["integrity", "wall_warnings", "clashes"]);
 }
+
+#[test]
+fn run_checks_names_the_run_of_a_loose_duct() {
+    let mut ed = walls();
+    let sa = ed.model.add_mep_system("Loose supply", ddc_model::SystemKind::SupplyAir).unwrap();
+    let duct = ddc_geom::mep::Section::new(
+        ddc_geom::mep::Domain::Duct,
+        ddc_geom::mep::Shape::Round { d: 0.2 },
+    );
+    let pts = vec![(1.0, 1.0, 2.5), (5.0, 1.0, 2.5)];
+    let id = ed.model.add_mep_run(&ddc_model::RunSpec::new(sa, ed.level, duct, pts)).unwrap();
+    ed.reload().unwrap();
+    let (_s, provider) = run(&mut ed, vec![tool("run_checks", json!({}))]);
+    let (text, err) = tool_results(&provider).remove(0);
+    assert!(!err, "{text}");
+    let v = parsed(&text);
+    assert!(v["rules_failed"].as_array().unwrap().is_empty(), "{v}");
+    let found = v["findings"].as_array().unwrap();
+    let open: Vec<_> = found.iter().filter(|f| f["msg"] == "mep.issue.open_end").collect();
+    assert_eq!(open.len(), 1, "{v}");
+    assert_eq!(open[0]["rule"], "mep_networks");
+    assert_eq!(open[0]["elements"], json!([format!("mep_run:{id}")]));
+    assert_eq!(open[0]["args"]["system"], "Loose supply");
+    let said = open[0]["text"].as_str().unwrap();
+    assert!(said.contains(&format!("Run {id} has an open end")), "{said}");
+}

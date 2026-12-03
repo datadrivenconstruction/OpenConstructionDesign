@@ -2,6 +2,8 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Findings between runs of different systems, and between a run and a wall.
 
+#[cfg(test)]
+use ddc_geom::cancel;
 use ddc_geom::math::{v2, V2, V3};
 use ddc_geom::mep::{Domain, SystemKind};
 
@@ -62,6 +64,17 @@ pub(super) fn side_gap(a: &RunSpec, b: &RunSpec) -> Option<f64> {
     best
 }
 
+#[cfg(test)]
+thread_local! {
+    static COMPARED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// Counts the pairs of runs measured, for the tests.
+fn count_pair() {
+    #[cfg(test)]
+    COMPARED.with(|c| c.set(c.get() + 1));
+}
+
 impl Model {
     /// Adds to each report what lies too close: other systems, and walls where the country says.
     pub(super) fn add_distances(&self, all: &mut [MepSystemCheck]) -> Result<(), Error> {
@@ -79,6 +92,7 @@ impl Model {
         for c in all {
             for (_, id, s) in runs.iter().filter(|r| r.0 == c.system) {
                 for (_, other, o) in runs.iter().filter(|r| r.0 != c.system && r.1 < *id) {
+                    count_pair();
                     if let Some(gap) = side_gap(s, o).filter(|g| *g < SIDE_GAP) {
                         let (run, other) = (*id, *other);
                         c.issues.push(MepIssue::RunClose { run, other, gap: gap.max(0.0) });
@@ -146,5 +160,126 @@ impl Wall {
                 (along > SIDE_LEN && (p.1 - q.1).abs() < 0.01 && gap > 0.0).then_some(gap)
             })
             .min_by(f64::total_cmp)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::PipeMaterial;
+
+    fn pipe(m: &mut Model, sys: i64, l: i64, pts: Vec<(f64, f64, f64)>) -> i64 {
+        m.add_mep_run(&RunSpec::pipe(sys, l, PipeMaterial::Copper, 15, pts).unwrap()).unwrap()
+    }
+
+    fn close(m: &Model) -> Vec<(i64, i64)> {
+        let all = m.mep_check_all().unwrap();
+        let pairs = all.iter().flat_map(|c| &c.issues).filter_map(|i| match i {
+            MepIssue::RunClose { run, other, .. } => Some((*run, *other)),
+            _ => None,
+        });
+        pairs.collect()
+    }
+
+    fn two() -> (Model, i64, [i64; 2]) {
+        let mut m = Model::open(":memory:").unwrap();
+        let l = m.add_level("L1", 0.0).unwrap();
+        let a = m.add_mep_system("CW", SystemKind::ColdWater).unwrap();
+        let b = m.add_mep_system("HW", SystemKind::HotWater).unwrap();
+        (m, l, [a, b])
+    }
+
+    #[test]
+    fn only_runs_that_lie_near_are_measured() {
+        let (mut m, l, sys) = two();
+        for i in 0..200 {
+            let y = f64::from(i) * 3.0;
+            for (s, dy) in sys.iter().zip([0.0, 1.0]) {
+                pipe(&mut m, *s, l, vec![(0.0, y + dy, 1.0), (5.0, y + dy, 1.0)]);
+            }
+        }
+        COMPARED.with(|c| c.set(0));
+        assert!(close(&m).is_empty());
+        let n = COMPARED.with(|c| c.get());
+        assert!(n < 2000, "{n} pairs of 200 and 200 runs");
+    }
+
+    #[test]
+    fn the_index_finds_what_comparing_all_finds() {
+        let (mut m, l, sys) = two();
+        let mut x = 17u64;
+        let mut rnd = |n: u64| {
+            x = x.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            ((x >> 33) % n) as f64
+        };
+        for i in 0..160 {
+            // a field of short and long legs, level, sloped, diagonal and vertical
+            let p = (rnd(20) * 0.04, rnd(20) * 0.04, rnd(6) * 0.04);
+            let len = 0.5 + rnd(12) * 0.5;
+            let d = match rnd(5) as u8 {
+                0 => (len, 0.0, 0.0),
+                1 => (0.0, -len, 0.0),
+                2 => (len, 0.0, 0.02 * len),
+                3 => (0.7 * len, 0.7 * len, 0.0),
+                _ => (0.0, 0.0, len),
+            };
+            pipe(&mut m, sys[i % 2], l, vec![p, (p.0 + d.0, p.1 + d.1, p.2 + d.2)]);
+        }
+        let mut brute = vec![];
+        for (k, s) in sys.iter().enumerate() {
+            for id in m.mep_runs(Some(*s)).unwrap() {
+                for o in m.mep_runs(Some(sys[1 - k])).unwrap() {
+                    let (a, b) = (m.mep_run(id).unwrap(), m.mep_run(o).unwrap());
+                    if o < id && side_gap(&a, &b).is_some_and(|g| g < SIDE_GAP) {
+                        brute.push((id, o));
+                    }
+                }
+            }
+        }
+        assert!(brute.len() > 20, "{}", brute.len());
+        assert_eq!(close(&m), brute);
+    }
+
+    #[test]
+    fn a_stopped_check_ends_early() {
+        let (mut m, l, sys) = two();
+        pipe(&mut m, sys[0], l, vec![(0.0, 0.0, 1.0), (5.0, 0.0, 1.0)]);
+        let mut all = m.mep_check_all().unwrap();
+        let t = cancel::Token::new();
+        t.cancel();
+        let r = cancel::scope(&t, || (m.mep_check_all().err(), m.add_distances(&mut all).err()));
+        assert!(matches!(r, (Some(Error::Cancelled), Some(Error::Cancelled))), "{r:?}");
+    }
+
+    /// Measuring only: prints times by failing.
+    #[test]
+    fn measure_ten_thousand_runs() {
+        let mut out = String::new();
+        for n in [1000u32, 10_000] {
+            let (mut m, l, sys) = two();
+            for s in sys {
+                pipe(&mut m, s, l, vec![(0.0, 0.0, 1.0), (5.0, 0.0, 1.0)]);
+            }
+            let rows: i64 = m.db.query_row("SELECT MIN(id) FROM mep_run", [], |r| r.get(0)).unwrap();
+            for i in 1..n / 2 {
+                for (k, s) in sys.iter().enumerate() {
+                    let (x, y) = (f64::from(i % 50) * 6.0, f64::from(i / 50) * 3.0 + k as f64);
+                    let p = format!("{x} {y} 1;{} {y} 1", x + 5.0);
+                    m.db.execute(
+                        "INSERT INTO mep_run(system,level,domain,shape,w,h,wall,insulation,lining,material,dn,bend,slope,points,cap0,cap1)                          SELECT ?1,level,domain,shape,w,h,wall,insulation,lining,material,dn,bend,slope,?2,cap0,cap1 FROM mep_run WHERE id=?3",
+                        rusqlite::params![s, p, rows],
+                    )
+                    .unwrap();
+                }
+            }
+            let t = std::time::Instant::now();
+            let mut all = m.mep_check_all().unwrap();
+            let whole = t.elapsed();
+            let t = std::time::Instant::now();
+            m.add_distances(&mut all).unwrap();
+            out += &format!("
+{n} runs: all {whole:?}, distances {:?}", t.elapsed());
+        }
+        panic!("{out}");
     }
 }
