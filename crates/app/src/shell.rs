@@ -1093,7 +1093,7 @@ impl EditorApp {
     /// One frame of the whole window. `rs` uploads the 3D scene when it changes.
     pub fn ui(&mut self, ctx: &egui::Context, rs: Option<&RenderState>) {
         self.ui_frame(ctx, rs);
-        ddc_ui::rtl::join_painted(ctx);
+        ddc_ui::rtl::join_painted_in(ctx, self.sh.cat.lang.is_rtl());
     }
 
     fn ui_frame(&mut self, ctx: &egui::Context, rs: Option<&RenderState>) {

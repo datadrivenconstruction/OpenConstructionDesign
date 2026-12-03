@@ -6795,7 +6795,9 @@ fn drawing_set_fits_in_every_language_and_screen() {
             let mut app = app_neutral(lang);
             one_room(&mut app);
             crate::sheet_view::with(|s| s.dset = Some(crate::sheet_view::DsetDialog::default()));
-            let p = probe_on(dialog_id("drawing_set"), screen, |ctx| crate::sheet_view::windows(ctx, &mut app));
+            let p = crate::with_test_locale(lang, || {
+                probe_on(dialog_id("drawing_set"), screen, |ctx| crate::sheet_view::windows(ctx, &mut app))
+            });
             crate::sheet_view::with(|s| s.dset = None);
             let tag = format!("drawing_set {} {screen:?}", lang.code());
             assert_contract(&tag, &p, false);
