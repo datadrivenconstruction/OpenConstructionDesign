@@ -749,7 +749,7 @@ impl Ribbon {
         let font = th.font(Role::Tab);
         let ai_full = text_w(ui, &ai_label, &font) + STRIP_ICON + 3.0 * crate::theme::space::SM;
         let can = |id: &str| reg.get(id).is_some() && self.enabled(reg, id);
-        let (search_on, ai_on) = (can(PALETTE_CMD) && !self.host_search, can(ASK_AI_CMD));
+        let (search_on, ai_on) = (can(PALETTE_CMD), can(ASK_AI_CMD));
         let full = room >= if search_on { SEARCH_W + gap } else { 0.0 } + ai_full;
         let icon_only = !full && room >= 2.0 * STRIP_BTN + gap;
         if !(full || icon_only) {
