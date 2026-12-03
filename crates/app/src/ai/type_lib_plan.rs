@@ -199,6 +199,19 @@ pub fn new_layer(
     Ok(l)
 }
 
+fn parse_role(function: Option<&str>) -> Result<Option<LayerFn>, String> {
+    let parse = |s| LayerFn::parse(s).ok_or_else(|| format!("unknown layer function {s}"));
+    function.map(parse).transpose()
+}
+
+/// The optional `function` of a layer of a new wall type; none given stays none.
+pub fn layer_role(layer: &serde_json::Value) -> Result<Option<LayerFn>, String> {
+    match &layer["function"] {
+        serde_json::Value::Null => Ok(None),
+        v => parse_role(Some(v.as_str().ok_or("layer function must be text")?)),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -229,6 +242,24 @@ mod tests {
         assert!(layers_after(&m, t, &LayerAct::Resize(0, -1.0)).is_err());
         assert!(new_layer("x", 0.1, Some("nope")).is_err());
         assert_eq!(new_layer("x", 0.1, Some("membrane")).unwrap().function, LayerFn::Membrane);
+    }
+
+    #[test]
+    fn a_layer_the_ai_gives_no_role_is_stored_without_one() {
+        let (mut m, t) = model();
+        for (function, stored) in [(None, None), (Some("insulation"), Some("insulation"))] {
+            let layer = new_layer("wool", 0.1, function).unwrap();
+            assert_eq!(layer.guessed, function.is_none());
+            let act = LayerAct::Add { at: Some(0), layer };
+            let op = WallTypeOp::Layer { ty: t, act, align: Align::Exterior };
+            let s = step_of(&m, &op).unwrap();
+            m.apply_type_lib(&s).unwrap();
+            let got: Option<String> = m
+                .sql()
+                .query_row("SELECT function FROM wall_layer_flag WHERE wtype=?1 AND pos=0", [t], |r| r.get(0))
+                .unwrap();
+            assert_eq!(got.as_deref(), stored);
+        }
     }
 
     #[test]

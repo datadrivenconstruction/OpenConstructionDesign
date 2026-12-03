@@ -287,6 +287,30 @@ fn state_of(ops: Vec<PlanOp>) -> PlanState {
 }
 
 #[test]
+fn a_new_wall_type_keeps_the_roles_the_ai_named() {
+    let layer = |m: &str| LayerSpec { material: m.into(), thickness: 0.1 };
+    let t = NewType {
+        slot: 1,
+        cat: "wall".into(),
+        name: "W".into(),
+        layers: vec![layer("Brick"), layer("Wool")],
+        shape: None,
+        material: String::new(),
+        family: None,
+        values: vec![],
+        def: None,
+    };
+    let roles = vec![None, Some(ddc_model::LayerFn::Insulation)];
+    let l = lower_plan(&state_of(vec![PlanOp::NewTypeRoles(t.clone(), roles.clone())]), ai(), "plan");
+    let back = lift(&l.envelope).unwrap();
+    assert!(matches!(&back[0].item.op, PlanOp::NewTypeRoles(b, r) if *b == t && *r == roles), "{:?}", back[0].item.op);
+    // no role named: the plain op, nothing stored
+    let l = lower_plan(&state_of(vec![PlanOp::NewType(t.clone())]), ai(), "plan");
+    let back = lift(&l.envelope).unwrap();
+    assert!(matches!(&back[0].item.op, PlanOp::NewType(b) if *b == t), "{:?}", back[0].item.op);
+}
+
+#[test]
 fn every_plan_op_variant_lowers_or_is_refused_with_reason() {
     let mut lowered = vec![];
     let mut refused = vec![];
