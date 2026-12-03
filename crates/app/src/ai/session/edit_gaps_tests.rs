@@ -154,3 +154,25 @@ fn an_opening_position_takes_a_step_as_its_size_does() {
     assert!((along(&r.core.ed.model) - was - 0.1).abs() < 1e-9);
     assert_eq!(along(&fx.ed.model), was);
 }
+
+#[test]
+fn bars_and_a_spiral_stair_are_set_by_both_tools() {
+    let mut fx = fixture();
+    let (bars, stair) = (fx.ids["rebar_set"], fx.ids["stair"]);
+    let mut a = PureRun::of_editor(&fx.ed, "bars_a");
+    set_by_tool(&mut a, format!("rebar_set:{bars}"), json!({"pos": "top", "hook_a": 90}));
+    set_by_tool(&mut a, format!("stair:{stair}"), json!({"spiral": [1.5, 0.3, 290]}));
+    let mut b = PureRun::of_editor(&fx.ed, "bars_b");
+    set_one(&mut b, format!("rebar_set:{bars}"), "pos", "top");
+    set_one(&mut b, format!("rebar_set:{bars}"), "hook_a", "90");
+    set_one(&mut b, format!("stair:{stair}"), "spiral", "[1.5,0.3,290]");
+    let m = &mut fx.ed.model;
+    for (t, id, n, v) in [("rebar_set", bars, "pos", "top"), ("rebar_set", bars, "hook_a", "90"), ("stair", stair, "spiral", "[1.5,0.3,290]")] {
+        crate::elem::api::set(m, t, id, n, v, &TypeScope::Auto).unwrap();
+    }
+    for r in [&a, &b] {
+        let got = &r.core.ed.model;
+        assert_eq!(got.rebar_set(bars).unwrap(), m.rebar_set(bars).unwrap());
+        assert_eq!(got.stair(stair).unwrap(), m.stair(stair).unwrap());
+    }
+}
