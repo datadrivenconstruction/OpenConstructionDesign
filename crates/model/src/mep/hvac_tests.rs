@@ -265,3 +265,54 @@ fn a_planned_duct_goes_round_equipment_in_its_way() {
         .count();
     assert!(hits == 0 || round.metrics.clashes > 0, "a hit is never silent: {hits}");
 }
+
+/// The office with two diffusers on the network "SA"; the other two are free.
+fn half_office() -> (Model, i64, i64, Vec<i64>) {
+    let (mut m, l, ahu, d) = office();
+    let p = m.mep_plan_net(&req(l, ahu, &d[..2])).unwrap();
+    assert!(p.metrics.failed.is_empty(), "{:?}", p.metrics.failed);
+    m.mep_build(&p.build).unwrap();
+    let sa = m.mep_systems().unwrap()[0].id;
+    let run = m.mep_runs(Some(sa)).unwrap()[0];
+    (m, l, run, d[2..].to_vec())
+}
+
+#[test]
+fn a_route_from_a_run_of_another_system_is_refused_with_both_names() {
+    let (m, l, run, free) = half_office();
+    let mut r = req(l, 0, &free);
+    r.from = RouteFrom::Run(run);
+    r.name = "SB".into();
+    let e = m.mep_plan_net(&r).unwrap_err().to_string();
+    assert!(e.contains("\"SA\"") && e.contains("\"SB\""), "{e}");
+    // from every run of the network: all targets in the run's own system, or a refusal in words
+    r.name = "SA".into();
+    let sa = m.mep_systems().unwrap()[0].id;
+    let (mut all, mut bad) = (vec![], 0);
+    for run in m.mep_runs(Some(sa)).unwrap() {
+        r.from = RouteFrom::Run(run);
+        let spec = m.mep_run(run).unwrap();
+        let len = ddc_geom::mep::route3d::poly_len(&spec.pts());
+        let (ok, what) = match m.mep_plan_net(&r) {
+            Err(e) => {
+                let e = e.to_string();
+                (e.contains(' ') && !e.contains("mep.err."), format!("refused: {e}"))
+            }
+            Ok(p) => {
+                let b = &p.build;
+                let ok = b.systems.is_empty() && !b.runs.is_empty() && p.metrics.failed.is_empty();
+                let text = format!(
+                    "systems {:?}, {} runs, not reached {:?}, clashes {}",
+                    b.systems, b.runs.len(), p.metrics.failed, p.metrics.clashes
+                );
+                (ok, text)
+            }
+        };
+        bad += usize::from(!ok);
+        all.push(format!("run {run}, {len:.3} m, {:?}, {:?}: {what}", spec.section, spec.pts()));
+    }
+    assert!(all.iter().any(|l| l.contains("too short for a branch")), "{all:?}");
+    assert!(!all.is_empty() && bad == 0, "{bad} of {} runs:
+{}", all.len(), all.join("
+"));
+}
