@@ -28,6 +28,8 @@ const GOTO_FRAMES: u8 = 30;
 const STRIP: &str = "ddc.ai.result.tabs";
 /// Frames a freshly opened tab is scrolled to; one is used up before the first draw.
 const SHOW_TOP_FRAMES: u8 = 4;
+/// Frames the strip is held in sight after the room of the talk changed.
+const HOLD_FRAMES: u8 = 3;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum TabId {
@@ -166,6 +168,10 @@ pub struct State {
     jump: Option<Jump>,
     /// Frames the strip is still brought to the top after a tab was opened.
     show_top: u8,
+    /// A tab was opened and nothing was said since: the strip stays whole when the room changes.
+    hold: bool,
+    /// Length of the talk at the last look.
+    said: usize,
     pub changed: result_changed::State,
     pub params: result_params::State,
     pub checks: result_checks::State,
@@ -212,6 +218,11 @@ pub fn sync(st: &mut State, log: &[Entry], app: &mut EditorApp, ctx: &egui::Cont
     let key = ModelKey::of(&app.ed);
     if st.sig.is_some_and(|s| s.0.serial != key.serial) {
         *st = State::default();
+    }
+    if st.said != log.len() {
+        st.said = log.len();
+        st.hold = false;
+        st.older.iter_mut().for_each(|o| o.hold = false);
     }
     let sig = (key, log.len(), super::receipt::latest(log), st.opened());
     if st.sig != Some(sig) {
@@ -284,7 +295,9 @@ fn switch(st: &mut State, id: (i64, i64)) {
     st.entries = std::mem::take(&mut was.entries);
     st.sig = was.sig;
     st.jump = was.jump.take();
+    st.said = was.said;
     was.show_top = 0;
+    was.hold = false;
     if was.open.is_some() {
         st.older.push(was);
     }
@@ -406,6 +419,7 @@ pub fn act(st: &mut State, app: &mut EditorApp, d: Do) {
             st.open = if st.open == Some(id) { None } else { Some(id) };
             // the first frame does not know the height of the tab yet
             st.show_top = if st.open.is_some() { SHOW_TOP_FRAMES } else { 0 };
+            st.hold = st.open.is_some();
             return;
         }
         Do::Goto(keys) => {
@@ -564,10 +578,33 @@ fn one(
         }
     });
     // asked after the tab's own list, which would take the request for itself
-    if st.show_top > 0 {
+    if st.show_top > 0 || (st.hold && cut_by_room(ui, base, top.top())) {
         ui.scroll_to_rect_animation(top, Some(Align::TOP), egui::style::ScrollAnimation::none());
         ui.ctx().request_repaint();
     }
+}
+
+/// The room of the talk changed (the card grows, the Undo row comes) and its end, which the talk
+/// keeps to, pushed the strip out at the top. What the person scrolls away stays away.
+fn cut_by_room(ui: &Ui, base: egui::Id, top: f32) -> bool {
+    let clip = ui.clip_rect();
+    let id = base.with("room");
+    let whole = top >= clip.top() - 0.5;
+    let (room, was_whole, left) =
+        ui.data(|d| d.get_temp::<(f32, bool, u8)>(id)).unwrap_or((clip.height(), whole, 0));
+    let moved = ui.input(|i| i.smooth_scroll_delta != Vec2::ZERO || i.pointer.any_down());
+    let left = if moved {
+        0
+    } else if (clip.height() - room).abs() > 0.5 && (was_whole || left > 0) {
+        HOLD_FRAMES
+    } else {
+        left.saturating_sub(1)
+    };
+    ui.data_mut(|d| d.insert_temp(id, (clip.height(), whole, left)));
+    if left > 0 {
+        ui.ctx().request_repaint();
+    }
+    left > 0 && !whole
 }
 
 /// Tabs in one row, or in two when the names would be cut.
@@ -1075,6 +1112,100 @@ pub(super) mod tests {
         act(&mut st, &mut a, Do::Toggle(TabId::Changed));
         assert_eq!(st.open(), None);
         assert_eq!(st.show_top, 0);
+    }
+
+    /// The talk with an opened tab: the strip's top in the room, the talk's height and its offset.
+    fn in_talk(a: &EditorApp, st: &State, log: &[Entry], ctx: &egui::Context, room: f32, wheel: f32) -> (f32, f32, f32) {
+        let th = ddc_ui::Theme::new(ddc_ui::Mode::Light, ddc_ui::Density::Compact);
+        let cat = ddc_ui::Catalog::new(ddc_ui::Lang::De);
+        let Entry::Applied(r) = &log[0] else { panic!() };
+        let mut events = vec![egui::Event::PointerMoved(egui::pos2(5.0, 5.0))];
+        if wheel != 0.0 {
+            events.push(egui::Event::MouseWheel { unit: egui::MouseWheelUnit::Point, delta: Vec2::new(0.0, wheel), modifiers: Default::default() });
+        }
+        let raw = egui::RawInput { screen_rect: Some(Rect::from_min_size(egui::Pos2::ZERO, Vec2::new(376.0, 900.0))), events, ..Default::default() };
+        let mut out = (0.0, 0.0, 0.0);
+        let _ = ctx.run(raw, |ctx| {
+            let _ = th.clone().apply(ctx);
+            let cx = Cx { th: &th, cat: &cat, ed: &a.ed, view3d: false, palette_open: false };
+            egui::CentralPanel::default().frame(egui::Frame::new()).show(ctx, |ui| {
+                let o = egui::ScrollArea::vertical().auto_shrink([false, false]).max_height(room).stick_to_bottom(true).show(ui, |ui| {
+                    ui.add_space(600.0);
+                    let y = ui.cursor().top() + space::XS;
+                    strip(ui, &cx, st, r, &mut vec![], &mut None);
+                    ui.add_space(60.0);
+                    (y, ui.clip_rect().top())
+                });
+                out = (o.inner.0 - o.inner.1, o.content_size.y, o.state.offset.y);
+            });
+        });
+        out
+    }
+
+    fn opened_in_talk() -> (EditorApp, State, Vec<Entry>, egui::Context, f32) {
+        let (mut a, mut st, log, _) = applied();
+        act(&mut st, &mut a, Do::Toggle(TabId::Changed));
+        let ctx = egui::Context::default();
+        ddc_ui::theme::install_fonts(&ctx);
+        let _ = ctx.run(Default::default(), |_| {});
+        let mut out = (0.0, 0.0, 0.0);
+        for _ in 0..8 {
+            look(&mut st, &log, &mut a);
+            out = in_talk(&a, &st, &log, &ctx, 800.0, 0.0);
+        }
+        // from the strip's top to the end of the talk
+        let rest = out.1 - (out.0 + out.2);
+        for _ in 0..8 {
+            look(&mut st, &log, &mut a);
+            out = in_talk(&a, &st, &log, &ctx, rest + 10.0, 0.0);
+        }
+        assert_eq!(st.show_top, 0);
+        assert!((out.0 - 10.0).abs() < 2.0, "the talk keeps to its end: {out:?}");
+        (a, st, log, ctx, rest)
+    }
+
+    #[test]
+    fn the_strip_of_an_opened_tab_is_not_cut_when_the_room_shrinks() {
+        let (mut a, mut st, log, ctx, rest) = opened_in_talk();
+        let mut top = 0.0;
+        for _ in 0..8 {
+            look(&mut st, &log, &mut a);
+            top = in_talk(&a, &st, &log, &ctx, rest - 20.0, 0.0).0;
+        }
+        assert!(top >= -0.5, "the strip is cut by {}", -top);
+    }
+
+    #[test]
+    fn the_talk_follows_its_end_again_after_something_is_said() {
+        let (mut a, mut st, mut log, ctx, rest) = opened_in_talk();
+        log.push(Entry::Assistant("more".into()));
+        let mut top = 0.0;
+        for _ in 0..8 {
+            look(&mut st, &log, &mut a);
+            top = in_talk(&a, &st, &log, &ctx, rest - 20.0, 0.0).0;
+        }
+        assert!((top + 20.0).abs() < 2.0, "held back from the end: {top}");
+    }
+
+    #[test]
+    fn a_strip_the_person_scrolled_away_stays_away() {
+        let (mut a, mut st, log, ctx, rest) = opened_in_talk();
+        for _ in 0..8 {
+            look(&mut st, &log, &mut a);
+            let _ = in_talk(&a, &st, &log, &ctx, rest - 60.0, 0.0);
+        }
+        look(&mut st, &log, &mut a);
+        let mut top = in_talk(&a, &st, &log, &ctx, rest - 60.0, -50.0).0;
+        for _ in 0..20 {
+            look(&mut st, &log, &mut a);
+            top = in_talk(&a, &st, &log, &ctx, rest - 60.0, 0.0).0;
+        }
+        assert!(top < -20.0, "the wheel moved nothing: {top}");
+        for _ in 0..8 {
+            look(&mut st, &log, &mut a);
+            top = in_talk(&a, &st, &log, &ctx, rest - 80.0, 0.0).0;
+        }
+        assert!(top < -20.0, "the strip came back: {top}");
     }
 
     /// A first result with Changed opened, then a second one: the ids of both.
