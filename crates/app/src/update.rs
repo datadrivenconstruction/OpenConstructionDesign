@@ -1228,83 +1228,181 @@ mod tests {
     use super::*;
     use std::cell::RefCell;
 
-    const BASE: &str = "https://updates.example.test/v1/latest";
-
-    fn facts() -> Facts {
-        Facts {
-            version: "1.2.3".into(),
-            os_arch: "windows-x86_64".into(),
-            kind: "portable".into(),
-        }
+    /// A GitHub "latest release" answer.
+    fn gh(tag: &str, notes: &str) -> String {
+        serde_json::json!({
+            "tag_name": tag,
+            "html_url": format!("{RELEASES}tag/{tag}"),
+            "body": notes,
+            "draft": false,
+            "prerelease": false,
+        })
+        .to_string()
     }
 
     #[test]
     fn unreachable_is_unknown_not_current() {
-        let down = |_: &str| Err::<String, String>("connection refused".into());
-        let o = check(&down, BASE, &facts());
+        let down = |_: &str, _: &str| Err::<Reply, String>("connection refused".into());
+        let (o, etag) = check(&down, "1.2.3", &Memo::default(), None);
         assert!(matches!(o.status, Status::Unknown(_)));
         assert_ne!(o.status, Status::Current);
-        for body in ["", "not json", "{}", r#"{"version":"x.y"}"#] {
-            let o = evaluate("1.2.3", BASE, body);
+        assert_eq!(etag, None);
+        let web = gh("v1.6.2-web.1", "");
+        for body in ["", "not json", "{}", r#"{"tag_name":"x.y"}"#, web.as_str()] {
+            let o = evaluate("1.2.3", body);
             assert!(matches!(o.status, Status::Unknown(_)), "{body}");
         }
     }
 
     #[test]
-    fn unfit_floor_warns() {
-        let body = |v: &str, f: &str| format!(r#"{{"version":"{v}","unfit_below":"{f}"}}"#);
-        let o = evaluate("1.2.3", BASE, &body("1.2.3", "1.3.0"));
-        assert_eq!(o.status, Status::Current);
-        assert_eq!(o.unfit_below.as_deref(), Some("1.3.0"));
-        assert!(evaluate("1.2.3", BASE, &body("2.0.0", "1.3.0")).unfit_below.is_some());
-        assert!(evaluate("1.3.0", BASE, &body("2.0.0", "1.3.0")).unfit_below.is_none());
-        assert!(evaluate("1.2.3", BASE, r#"{"version":"1.2.3"}"#).unfit_below.is_none());
-        let n = notes(&evaluate("1.2.3", BASE, &body("1.2.3", "1.3.0")), "", false, "1.2.3", "");
+    fn a_floor_in_an_outcome_still_warns() {
+        let o = Outcome { status: Status::Current, unfit_below: Some("1.3.0".into()) };
+        let n = notes(&o, "", false, "1.2.3", "");
         assert!(matches!(n.as_slice(), [Note::Unfit { .. }]));
+        assert!(evaluate("1.2.3", &gh("v2.0.0", "")).unfit_below.is_none(), "GitHub names no floor");
     }
 
     #[test]
-    fn request_carries_three_facts_only() {
-        let seen = RefCell::new(String::new());
-        let f = |u: &str| {
-            *seen.borrow_mut() = u.to_string();
-            Err::<String, String>("x".into())
+    fn request_names_nothing_but_the_project() {
+        let seen = RefCell::new(vec![]);
+        let f = |u: &str, e: &str| {
+            seen.borrow_mut().push((u.to_string(), e.to_string()));
+            Err::<Reply, String>("x".into())
         };
-        check(&f, BASE, &facts());
-        let url = seen.borrow().clone();
-        let (path, q) = url.split_once('?').unwrap();
-        assert_eq!(path, BASE);
-        let keys: Vec<&str> = q.split('&').map(|p| p.split('=').next().unwrap()).collect();
-        assert_eq!(keys, PARAMS);
-        assert_eq!(q, "v=1.2.3&os=windows-x86_64&kind=portable");
-        assert_eq!(facts().pairs().len(), 3);
-        assert_eq!(pct("a b&c"), "a%20b%26c");
+        let memo = Memo { etag: "W/\"abc\"".into(), current: true, ..Memo::default() };
+        check(&f, "1.2.3", &memo, None);
+        check(&f, "1.2.3", &Memo { etag: "W/\"abc\"".into(), ..Memo::default() }, None);
+        let seen = seen.borrow();
+        assert_eq!(seen[0].0, ENDPOINT);
+        assert!(!ENDPOINT.contains('?'), "no query: no version, system or install kind");
+        assert!(ENDPOINT.starts_with("https://api.github.com/repos/datadrivenconstruction/OpenConstructionDesign/"));
+        assert_eq!(seen[0].1, "W/\"abc\"", "the stored answer is asked about again");
+        assert_eq!(seen[1].1, "", "no ETag without an answer to repeat");
+        assert!(!USER_AGENT.chars().any(|c| c.is_ascii_digit()), "bare agent: no version");
+    }
+
+    #[test]
+    fn not_modified_repeats_the_stored_answer() {
+        let r = Release { version: "1.3.0".into(), date: String::new(), summary: "- a".into(), url: String::new() };
+        let f = |_: &str, _: &str| Ok::<Reply, String>(Reply::NotModified);
+        assert_eq!(check(&f, "1.2.3", &Memo::default(), Some(&r)).0.status, Status::Newer(r.clone()));
+        assert_eq!(check(&f, "1.3.0", &Memo::default(), Some(&r)).0.status, Status::Current);
+        assert_eq!(check(&f, "1.2.3", &Memo::default(), None).0.status, Status::Current);
     }
 
     #[test]
     fn newer_reply_has_release_details() {
-        let b = r#"{"version":"1.3.0","date":"2026-11-01","summary":"Fixes","url":"https://updates.example.test/r/1.3.0"}"#;
-        let Status::Newer(r) = evaluate("1.2.3", BASE, b).status else {
+        let b = gh("v1.3.0", "# Release\n## What is new\n- Faster **drawings**\n- [Fixes](https://evil.test/x) in <b>IFC</b>\n## Downloads\n- not this");
+        let Status::Newer(r) = evaluate("1.2.3", &b).status else {
             panic!("expected newer");
         };
-        assert_eq!((r.version.as_str(), r.date.as_str()), ("1.3.0", "2026-11-01"));
-        assert_eq!(r.url, "https://updates.example.test/r/1.3.0");
-        assert_eq!(evaluate("1.3.0", BASE, b).status, Status::Current);
-        assert_eq!(evaluate("1.10.0", BASE, b).status, Status::Current);
+        assert_eq!(r.version, "1.3.0");
+        assert_eq!(r.url, format!("{RELEASES}tag/v1.3.0"));
+        assert_eq!(r.summary, "- Faster drawings\n- Fixes in IFC");
+        assert_eq!(evaluate("1.3.0", &b).status, Status::Current, "same version shows nothing");
+        assert_eq!(evaluate("1.10.0", &b).status, Status::Current, "downgrade never offered");
+        assert!(matches!(evaluate("1.2.3", &gh("1.3.0", "")).status, Status::Newer(r) if r.version == "1.3.0"));
     }
 
     #[test]
-    fn release_page_stays_on_our_host() {
+    fn only_stable_desktop_releases_count() {
+        for (tag, extra) in [
+            ("v1.6.2-web.1", ""),
+            ("v1.7.0-beta.1", ""),
+            ("nightly", ""),
+            ("v1.7.0", r#","draft":true"#),
+            ("v1.7.0", r#","prerelease":true"#),
+        ] {
+            let b = format!(r#"{{"tag_name":"{tag}"{extra}}}"#);
+            assert!(matches!(evaluate("1.6.2", &b).status, Status::Unknown(_)), "{tag}{extra}");
+        }
+        // a build that is itself a pre-release is offered the final release of its line
+        assert!(matches!(evaluate("1.7.0-beta.1", &gh("v1.7.0", "")).status, Status::Newer(_)));
+        assert_eq!(evaluate("1.7.0", &gh("v1.7.0", "")).status, Status::Current);
+    }
+
+    #[test]
+    fn versions_compare_with_pre_release_rules() {
+        use Ordering::*;
+        for (a, b, o) in [
+            ("1.7.0", "1.7.0-beta.1", Greater),
+            ("1.7.0-beta.2", "1.7.0-beta.10", Less),
+            ("1.7.0-beta", "1.7.0-beta.1", Less),
+            ("1.7.0-1", "1.7.0-beta", Less),
+            ("1.7.0+x", "1.7.0", Equal),
+            ("v1.7", "1.7.0", Equal),
+            ("1.10.0", "1.9.9", Greater),
+        ] {
+            assert_eq!(cmp_ver(a, b), Some(o), "{a} {b}");
+        }
+        for bad in ["", "v", "1..2", "1.2.3.4.5", "1.2.x", "+1.2", "1.2-", "99999999999.1"] {
+            assert_eq!(cmp_ver(bad, "1.0.0"), None, "{bad}");
+        }
+    }
+
+    #[test]
+    fn notes_are_plain_short_and_only_from_the_news_heading() {
+        assert_eq!(whats_new("no heading\n- a"), "");
+        let long = format!("## What's new\n- {}", "word ".repeat(60));
+        let w = whats_new(&long);
+        assert!(w.chars().count() <= 2 + NEWS_LINE_MAX && w.ends_with('\u{2026}'));
+        let many: String = (0..30).map(|i| format!("- n{i}\n")).collect();
+        assert_eq!(whats_new(&format!("## What is new\n{many}")).lines().count(), NEWS_LINES);
+        let w = whats_new("## What is new\n- <script>alert(1)</script>x \u{202e}rtl https://evil.test/a www.evil.test ok\r\n");
+        assert!(!w.contains(['<', '>', '\u{202e}']) && !w.contains("evil"), "{w}");
+        assert_eq!(card_lines("- one\n\n# h\n- two\n- three\n- four\n- five"), ["one", "two", "three", "four"]);
+        let c = card_lines(&format!("- {}", "x".repeat(300)));
+        assert_eq!(c[0].chars().count(), CARD_LINE_MAX);
+        assert!(card_lines("").is_empty());
+    }
+
+    #[test]
+    fn release_page_stays_on_our_releases() {
         for bad in [
-            "http://updates.example.test/r",
-            "https://evil.test/r",
-            "https://updates.example.test@evil.test/r",
-            "https://updates.example.test/a b",
+            "http://github.com/datadrivenconstruction/OpenConstructionDesign/releases/tag/v1",
+            "https://github.com/evil/OpenConstructionDesign/releases/tag/v1",
+            "https://github.com.evil.test/datadrivenconstruction/OpenConstructionDesign/releases/",
+            "https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/tag/a b",
+            "https://github.com/datadrivenconstruction/OpenConstructionDesign/issues/1",
             "javascript:alert(1)",
         ] {
-            assert_eq!(safe_release_url(bad, BASE), None, "{bad}");
+            assert_eq!(safe_release_url(bad), None, "{bad}");
         }
-        assert!(safe_release_url("https://UPDATES.example.test/r?x=1", BASE).is_some());
+        assert!(safe_release_url(&format!("{RELEASES}tag/v1.7.0")).is_some());
+        let b = r#"{"tag_name":"v9.0.0","html_url":"https://evil.test/x"}"#;
+        let Status::Newer(r) = evaluate("1.2.3", b).status else { panic!() };
+        assert_eq!(r.url, format!("{RELEASES}latest"));
+    }
+
+    #[test]
+    fn net_memo_waits_a_day_and_backs_off_after_failures() {
+        let mut m = Memo::default();
+        assert!(m.due(5), "never asked");
+        let ok = evaluate("1.2.3", &gh("v1.2.3", ""));
+        m.done(&ok, Some("W/\"e\"".into()), 1_000);
+        assert!(!m.due(1_000 + DAY - 1) && m.due(1_000 + DAY));
+        assert!(m.due(10), "clock stepped back");
+        assert_eq!((m.etag.as_str(), m.current, m.fails), ("W/\"e\"", true, 0));
+        let bad = unknown("x");
+        let mut waits = vec![];
+        for _ in 0..8 {
+            m.done(&bad, None, 2_000);
+            waits.push(m.wait());
+        }
+        assert_eq!(waits, [3_600, 7_200, 14_400, 28_800, 57_600, DAY, DAY, DAY]);
+        assert_eq!(m.etag, "W/\"e\"", "a failure keeps the stored answer");
+        assert_eq!(Memo::parse(&m.text()), m);
+        assert_eq!(Memo::parse("etag=\u{1}bad\ntried=x\nfails=2\n").etag, "");
+    }
+
+    #[test]
+    fn env_switch_spellings() {
+        for on in ["1", "true", "YES", " on "] {
+            assert!(env_flag_on(on), "{on}");
+        }
+        for off in ["", "0", "false", "no"] {
+            assert!(!env_flag_on(off), "{off}");
+        }
     }
 
     #[test]
@@ -1323,11 +1421,11 @@ mod tests {
 
     #[test]
     fn silent_when_nothing_new() {
-        let cur = evaluate("1.2.3", BASE, r#"{"version":"1.2.3"}"#);
+        let cur = evaluate("1.2.3", &gh("v1.2.3", ""));
         assert!(notes(&cur, "", false, "1.2.3", "").is_empty());
         let down = unknown("offline");
         assert!(notes(&down, "", false, "1.2.3", "").is_empty());
-        let new = evaluate("1.2.3", BASE, r#"{"version":"1.3.0"}"#);
+        let new = evaluate("1.2.3", &gh("v1.3.0", ""));
         assert_eq!(notes(&new, "", false, "1.2.3", ""), vec![Note::Newer("1.3.0".into())]);
         assert!(notes(&new, "1.3.0", false, "1.2.3", "").is_empty());
     }
@@ -1352,9 +1450,9 @@ mod tests {
 
     #[test]
     fn skipped_version_is_not_announced_and_has_no_pill() {
-        let new = evaluate("1.2.3", BASE, r#"{"version":"1.3.0"}"#);
+        let new = evaluate("1.2.3", &gh("v1.3.0", ""));
         assert!(notes(&new, "", false, "1.2.3", "1.3.0").is_empty());
-        let newer = evaluate("1.2.3", BASE, r#"{"version":"1.4.0"}"#);
+        let newer = evaluate("1.2.3", &gh("v1.4.0", ""));
         assert_eq!(notes(&newer, "1.3.0", false, "1.2.3", "1.3.0"), vec![Note::Newer("1.4.0".into())]);
         assert_eq!(pending("1.3.0", "", "1.2.3").as_deref(), Some("1.3.0"));
         assert_eq!(pending("1.3.0", "1.3.0", "1.2.3"), None);
@@ -1378,7 +1476,7 @@ mod tests {
             version: "1.3.0".into(),
             date: "2026-11-01".into(),
             summary: "- Faster\n- Fixes".into(),
-            url: format!("{}/r/1.3.0", ENDPOINT.trim_end_matches("/latest")),
+            url: format!("{RELEASES}tag/v1.3.0"),
         };
         assert_eq!(release_parse(&release_text(&r)), Some(r.clone()));
         let bad = Release { url: "https://evil.test/x".into(), ..r };
@@ -1483,6 +1581,8 @@ mod tests {
                 for scene in ["toast", "dialog", "news"] {
                     with(|st| {
                         st.started = true;
+                        st.booted = true;
+                        st.forced = true;
                         st.settings = Some(Settings { seen: "9.0.0".into(), ..Settings::default() });
                         st.release = Some(rel.clone());
                         st.dialog = scene == "dialog";
@@ -1513,7 +1613,45 @@ mod tests {
                 }
             }
         }
-        with(|st| *st = State { settings: None, started: false, want_manual: false, job: None, job_manual: false, dialog: false, result: None, unfit_told: false, release: None, floor: None, news: None });
+        with(|st| *st = State { settings: None, started: false, want_manual: false, job: None, job_manual: false, dialog: false, result: None, unfit_told: false, release: None, floor: None, news: None, booted: false, memo: None, asked: None, want_auto: false, quiet: false, fresh: false, forced: false, ask_forced: false });
+    }
+
+    /// The notice in every state: start card, question card and editor mark, light and dark,
+    /// en/de/es/ar, 320 to 1920 points wide, into `update_notice_shots` of the temp folder.
+    #[cfg(feature = "gui")]
+    #[test]
+    #[ignore]
+    fn shots_notice() {
+        use ddc_ui::Lang;
+        let (pick, desc) = crate::gfx::choose(&crate::gfx::candidates(None, false), &mut |_| {})
+            .expect("graphics adapter");
+        let rs = crate::shot::render_state(pick).unwrap();
+        let dir = std::env::temp_dir().join("update_notice_shots");
+        std::fs::create_dir_all(&dir).unwrap();
+        for (lang, code) in [(Lang::En, "en"), (Lang::De, "de"), (Lang::Es, "es"), (Lang::Ar, "ar")] {
+            for theme in ["light", "dark"] {
+                for w in [320u32, 480, 768, 1280, 1920] {
+                    for scene in ["card", "ask", "mark"] {
+                        let ed = crate::editor::Editor::new_in_memory().unwrap();
+                        let mut app = EditorApp::new(ed, Some(&rs), desc.clone());
+                        app.prefs.theme = theme.into();
+                        app.prefs.onboarded = true;
+                        app.set_lang(lang);
+                        demo(&mut app, if scene == "mark" { "card" } else { scene }).unwrap();
+                        if scene != "mark" {
+                            app.open_start();
+                        }
+                        let ctx = egui::Context::default();
+                        let size = (w, if w < 500 { 900 } else { 800 });
+                        let px = crate::shot::frame(&rs, &ctx, size, 1.0, 8, None, |c, _| {
+                            app.ui(c, Some(&rs));
+                        });
+                        crate::shot::save_png(&dir.join(format!("{scene}_{code}_{theme}_{w}.png")), size, &px).unwrap();
+                        demo_reset();
+                    }
+                }
+            }
+        }
     }
 
     #[test]
@@ -1537,11 +1675,7 @@ mod tests {
     }
 
     fn newer_outcome() -> Outcome {
-        evaluate(
-            "1.2.3",
-            BASE,
-            r#"{"version":"1.3.0","date":"2026-11-01","summary":"- Fixes"}"#,
-        )
+        evaluate("1.2.3", &gh("v1.3.0", "## What is new\n- Fixes"))
     }
 
     fn cats() -> [Catalog; 2] {
@@ -1555,14 +1689,14 @@ mod tests {
         assert_eq!(phase(true, Some(&newer_outcome())), Phase::Checking);
         assert_eq!(phase(false, Some(&newer_outcome())), Phase::Newer);
         assert_eq!(phase(false, Some(&unknown("x"))), Phase::Error);
-        let cur = evaluate("1.2.3", BASE, r#"{"version":"1.2.3"}"#);
+        let cur = evaluate("1.2.3", &gh("v1.2.3", ""));
         assert_eq!(phase(false, Some(&cur)), Phase::Current);
     }
 
     #[test]
     fn every_phase_renders_text_in_both_languages() {
-        let feed = format!(r#"{{"version":"{}"}}"#, env!("CARGO_PKG_VERSION"));
-        let cur = evaluate(env!("CARGO_PKG_VERSION"), BASE, &feed);
+        let feed = gh(&format!("v{}", env!("CARGO_PKG_VERSION")), "");
+        let cur = evaluate(env!("CARGO_PKG_VERSION"), &feed);
         let cases = [
             (Phase::Idle, None),
             (Phase::Checking, None),
@@ -1639,15 +1773,5 @@ mod tests {
         ] {
             assert!(!code.contains(bad), "raw widget left: {bad}");
         }
-    }
-
-    #[test]
-    fn install_kind_by_root() {
-        let roots = vec!["C:\\Program Files".to_string()];
-        let p = std::path::Path::new("C:\\Program Files\\DDC\\ddc-app.exe");
-        assert_eq!(install_kind(p, &roots), "installed");
-        let q = std::path::Path::new("D:\\tools\\ddc-app.exe");
-        assert_eq!(install_kind(q, &roots), "portable");
-        assert_eq!(install_kind(q, &[]), "portable");
     }
 }
