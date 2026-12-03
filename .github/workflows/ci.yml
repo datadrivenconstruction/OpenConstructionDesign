@@ -27,7 +27,7 @@ jobs:
           t=elements_parquet::tests::no_column_and_no_property_names_a_price_or_a_cost
           w=no_column_or_property_of_the_package_names_a_price
           rc=0
-          cargo test -p ddc-io --locked --lib -- --exact --nocapture "$t" 2>&1 | tee io.txt || rc=1
+          cargo test -p ddc-io --locked --features link --lib -- --exact --nocapture "$t" 2>&1 | tee io.txt || rc=1
           cargo test -p ddc-app --locked --features link --test web_draft -- --nocapture 2>&1 | tee web.txt || rc=1
           grep -aqE "test $t( |$)" io.txt || { echo "NOT RUN $t"; exit 2; }
           grep -aqE "test $w( |$)" web.txt || { echo "NOT RUN $w"; exit 2; }
