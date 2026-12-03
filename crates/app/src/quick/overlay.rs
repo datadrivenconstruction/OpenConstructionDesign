@@ -112,8 +112,7 @@ pub fn recent_bar(
         .pivot(egui::Align2::LEFT_BOTTOM)
         .fixed_pos(egui::pos2(
             area.left() + space::SM,
-            // above the row of view chips, which it would cover
-            area.bottom() - crate::plan_hud::HUD_MARGIN - crate::plan_hud::CHIP_H - space::SM,
+            area.bottom() - space::SM,
         ))
         .show(ctx, |ui| {
             ui.set_opacity(fade);
@@ -191,7 +190,7 @@ fn keycaps_w(ui: &egui::Ui, th: &ddc_ui::Theme, keys: &str) -> f32 {
 /// Chip caption of a recent command: its ribbon short label, else its name, cut to the chip.
 fn chip_label(cat: &ddc_ui::Catalog, cmd: Option<&ddc_ui::Command>, name: &str) -> String {
     let full = cmd.map_or_else(|| name.to_string(), |c| ddc_ui::widgets::ribbon::short_label(cat, c));
-    short(&full, 24)
+    short(&full, 18)
 }
 
 fn short(s: &str, n: usize) -> String {

@@ -59,13 +59,6 @@ pub fn figures(ui: &mut egui::Ui, items: &[(String, String)]) {
                 .iter()
                 .map(|(_, v)| line(v, Role::Numeric).size().x)
                 .fold(0.0, f32::max);
-            // a caption wraps between words only, so its longest word needs the room too
-            let word = items
-                .iter()
-                .flat_map(|(k, _)| k.split_whitespace())
-                .map(|w| line(w, Role::Caption).size().x)
-                .fold(0.0, f32::max);
-            let widest = widest.max(word.ceil());
             let cols = figure_cols(items.len(), avail, widest, gap);
             let col_w = ((avail - gap * (cols as f32 - 1.0)) / cols as f32).max(1.0);
             for (row, chunk) in items.chunks(cols).enumerate() {
