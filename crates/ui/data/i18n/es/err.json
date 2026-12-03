@@ -65,5 +65,7 @@
  "browser.flip": "Invertir sentido de la vista",
  "browser.delete": "Eliminar",
  "empty.families.title": "Aún no hay familias en uso",
- "empty.families.hint": "Las familias aparecen aquí a medida que colocas muros, suelos, elementos y componentes."
+ "empty.families.hint": "Las familias aparecen aquí a medida que colocas muros, suelos, elementos y componentes.",
+ "opt.more": "Más opciones",
+ "opt.more_tip": "Campos que no cabían en la barra"
 }

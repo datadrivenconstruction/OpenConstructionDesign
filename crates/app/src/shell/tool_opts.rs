@@ -353,7 +353,46 @@ fn divider(ui: &mut egui::Ui, th: &Theme) {
     widgets::vdivider(ui, th, th.d().control);
 }
 
-/// Draws the groups of `opt_groups` for the editor's current tool.
+/// Below this bar width the curtain tool's two mullion fields move behind a "more" button: the
+/// whole row needs about 1600 px, and a field past the screen edge is not reached by a glance.
+const CURTAIN_FOLD_W: f32 = 1600.0;
+
+/// The curtain fields that sit behind the "more" button when the bar is narrow.
+fn folded(f: Field, avail: f32) -> bool {
+    avail < CURTAIN_FOLD_W && matches!(f, Field::MullionW | Field::MullionD)
+}
+
+/// One length field of the bar, edited in place.
+fn num_slot(ui: &mut egui::Ui, th: &Theme, ru: bool, ed: &mut Editor, f: Field) {
+    let u = ed.tool.units;
+    let slot = f.slot(&mut ed.cw_defaults, &mut ed.otool.ty, &mut ed.height);
+    num(ui, th, ru, u, f, &mut *slot);
+    let (lo, hi) = f.range();
+    *slot = slot.clamp(lo, hi);
+}
+
+/// Three dots at control size; its menu holds the fields that did not fit the bar.
+fn more(ui: &mut egui::Ui, th: &Theme, ru: bool, ed: &mut Editor, fields: &[Field]) {
+    let c = th.d().control;
+    let (rect, resp) = ui.allocate_exact_size(egui::Vec2::splat(c), egui::Sense::click());
+    let open = egui::Popup::is_id_open(ui.ctx(), egui::Popup::default_response_id(&resp));
+    let col = widgets::paint_state(ui, th, rect, &resp, open);
+    for dx in [-1.0, 0.0, 1.0] {
+        let at = egui::pos2(rect.center().x + dx * 5.0, rect.center().y);
+        ui.painter().circle_filled(at, 1.5, col);
+    }
+    let title = tr(ru, "opt.more");
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, &title));
+    let resp = widgets::rich_tooltip(resp, th, &title, &tr(ru, "opt.more_tip"), "");
+    egui::Popup::menu(&resp).gap(space::XS).show(|ui| {
+        ui.spacing_mut().item_spacing.y = space::XS;
+        for f in fields {
+            num_slot(ui, th, ru, ed, *f);
+        }
+    });
+}
+
+/// Draws the groups of `opt_groups` for the editor's current tool; `avail` is the bar's width.
 pub(super) fn show(
     ui: &mut egui::Ui,
     th: &Theme,
@@ -361,12 +400,20 @@ pub(super) fn show(
     ru: bool,
     ed: &mut Editor,
     groups: &[Group],
+    avail: f32,
 ) {
     for (i, g) in groups.iter().enumerate() {
         if i > 0 {
             divider(ui, th);
         }
+        let mut aside = vec![];
         for item in &g.items {
+            if let Item::Num(f) = *item {
+                if folded(f, avail) {
+                    aside.push(f);
+                    continue;
+                }
+            }
             match *item {
                 Item::Arc => {
                     let on = ed.tool.arc && ed.wall_mode() == Mode::Polyline && !ed.opening_mode;
@@ -388,18 +435,15 @@ pub(super) fn show(
                         ed.tool.arc &= on;
                     }
                 }
-                Item::Num(f) => {
-                    let u = ed.tool.units;
-                    let slot = f.slot(&mut ed.cw_defaults, &mut ed.otool.ty, &mut ed.height);
-                    num(ui, th, ru, u, f, &mut *slot);
-                    let (lo, hi) = f.range();
-                    *slot = slot.clamp(lo, hi);
-                }
+                Item::Num(f) => num_slot(ui, th, ru, ed, f),
                 Item::Level => level(ui, th, ru, ed),
                 Item::WallType => wall_type(ui, th, ru, ed),
                 Item::OpeningType => opening_type(ui, th, ru, ed),
                 Item::Units => units(ui, th, ru, ed),
             }
+        }
+        if !aside.is_empty() {
+            more(ui, th, ru, ed, &aside);
         }
     }
 }

@@ -704,7 +704,7 @@ impl EditorApp {
                             tool_opts::name(ui, th, &short);
                             widgets::vdivider(ui, th, th.d().control);
                             let ed = &mut self.ed;
-                            tool_opts::show(ui, th, icons, ru, ed, &groups);
+                            tool_opts::show(ui, th, icons, ru, ed, &groups, avail);
                         }
                     }
                     opt_ctx::follow_focus(ui);

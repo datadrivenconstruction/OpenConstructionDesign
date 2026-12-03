@@ -65,5 +65,7 @@
  "browser.flip": "表示方向を反転",
  "browser.delete": "削除",
  "empty.families.title": "使用中のファミリはまだありません",
- "empty.families.hint": "壁、床、部材、コンポーネントを配置すると、ここにファミリが表示されます。"
+ "empty.families.hint": "壁、床、部材、コンポーネントを配置すると、ここにファミリが表示されます。",
+ "opt.more": "その他のオプション",
+ "opt.more_tip": "バーに収まらなかった項目"
 }

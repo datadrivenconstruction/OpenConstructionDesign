@@ -65,5 +65,7 @@
  "browser.flip": "Blickrichtung umkehren",
  "browser.delete": "Löschen",
  "empty.families.title": "Noch keine Familien in Verwendung",
- "empty.families.hint": "Familien erscheinen hier, sobald Sie Wände, Decken, Stäbe und Bauteile platzieren."
+ "empty.families.hint": "Familien erscheinen hier, sobald Sie Wände, Decken, Stäbe und Bauteile platzieren.",
+ "opt.more": "Weitere Optionen",
+ "opt.more_tip": "Felder, die nicht in die Leiste passten"
 }
