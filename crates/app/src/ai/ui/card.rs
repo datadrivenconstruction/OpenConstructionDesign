@@ -782,9 +782,15 @@ fn paint_line(ui: &Ui, th: &Theme, rect: Rect, p: &Progress) {
         let r = Rect::from_min_size(pos2(x, rect.top() + 1.0), vec2(w.max(1.0), LINE_H));
         let cr = CornerRadius::same(2);
         match s {
-            Seg::Done => painter.rect_filled(r, cr, accent),
-            Seg::Failed => painter.rect_filled(r, cr, th.c("error")),
-            Seg::Stopped => painter.rect_filled(r, cr, th.c("border.strong")),
+            Seg::Done => {
+                painter.rect_filled(r, cr, accent);
+            }
+            Seg::Failed => {
+                painter.rect_filled(r, cr, th.c("error"));
+            }
+            Seg::Stopped => {
+                painter.rect_filled(r, cr, th.c("border.strong"));
+            }
             Seg::Run => {
                 painter.rect_filled(r, cr, accent.gamma_multiply(0.3));
                 let part = r.width() * 0.45;
