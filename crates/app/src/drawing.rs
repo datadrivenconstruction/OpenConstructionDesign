@@ -2122,6 +2122,7 @@ mod tests {
 
     #[test]
     fn import_place_recognize_accept_undo() {
+        crate::set_ui_lang(ddc_ui::i18n::Lang::Ru);
         let mut ed = Editor::new_in_memory().unwrap();
         let mut ds = Drawings::default();
         let doc = dm::fixture::sample_plan(0);

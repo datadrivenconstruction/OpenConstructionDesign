@@ -1116,6 +1116,7 @@ mod tests {
 
     #[test]
     fn backspace_escape_and_errors() {
+        crate::set_ui_lang(ddc_ui::i18n::Lang::Ru);
         let mut t = Rig::new();
         assert!(matches!(typed(&mut t, "3000"), Outcome::Error(_)));
         t.draft.input.clear();

@@ -3803,6 +3803,7 @@ mod tests {
 
     #[test]
     fn slab_cuts_walls_in_scene() {
+        crate::set_ui_lang(ddc_ui::i18n::Lang::Ru);
         let mut e = Editor::new_in_memory().unwrap();
         draw_room(&mut e);
         let walls = |e: &Editor| scene_volume(&e.scene_report().0, |el| el < 4);
