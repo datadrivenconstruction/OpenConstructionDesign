@@ -54,7 +54,7 @@ pub fn type_block(
             shell_kit::section_title(ui, th, &c.t("props.type_block"));
             if let Some(n) = affects {
                 ui.label(
-                    RichText::new(ddc_ui::rtl::display(&c.plural("props.affects", n)))
+                    RichText::new(&c.plural("props.affects", n))
                         .font(th.font(Role::Caption))
                         .color(th.c("text.secondary")),
                 );

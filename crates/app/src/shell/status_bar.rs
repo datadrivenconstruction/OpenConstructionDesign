@@ -1987,7 +1987,7 @@ fn up_menu(resp: &egui::Response, add: impl FnOnce(&mut egui::Ui)) {
 fn section(ui: &mut egui::Ui, th: &Theme, title: &str) {
     ui.add_space(space::XXS);
     ui.label(
-        egui::RichText::new(display(&title.to_uppercase()).into_owned())
+        egui::RichText::new(title.to_uppercase())
             .font(th.font(Role::Section))
             .color(th.c("text.secondary")),
     );

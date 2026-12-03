@@ -39,7 +39,7 @@ pub fn elided(ui: &Ui, text: &str, font: egui::FontId, color: Color32, max_w: f3
 /// Section caption inside a screen or a settings page.
 pub fn section_title(ui: &mut Ui, th: &Theme, text: &str) {
     ui.label(
-        RichText::new(crate::rtl::display(text))
+        RichText::new(text)
             .font(th.font(Role::Section))
             .color(th.c("text.secondary")),
     );

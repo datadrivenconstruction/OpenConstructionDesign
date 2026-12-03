@@ -268,7 +268,7 @@ pub(super) fn header(
                 });
             }
             ui.with_layout(near, |ui| {
-                let title = RichText::new(ddc_ui::rtl::display(title).into_owned())
+                let title = RichText::new(title)
                     .font(th.font(Role::BodyStrong))
                     .color(th.c("text.primary"));
                 ui.add(egui::Label::new(title).selectable(false).truncate());
@@ -1591,7 +1591,7 @@ fn author(ui: &mut Ui, cx: &Cx<'_>, icons: &mut IconCache) {
         icons.paint(ui, "spark", s as u32, rect, th.c("accent"));
         ui.add(
             egui::Label::new(
-                RichText::new(ddc_ui::rtl::display(&cx.cat.t("ai.panel.title")).into_owned())
+                RichText::new(&cx.cat.t("ai.panel.title"))
                     .font(th.font(Role::Caption))
                     .color(th.c("text.secondary")),
             )

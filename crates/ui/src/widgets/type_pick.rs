@@ -255,7 +255,7 @@ impl<'a> TypePick<'a> {
         if hits.is_empty() {
             ui.add_space(space::SM);
             ui.label(
-                egui::RichText::new(crate::rtl::display(&&self.texts.empty).into_owned())
+                egui::RichText::new(&self.texts.empty)
                     .font(th.font(Role::Caption))
                     .color(sem.text_secondary),
             );

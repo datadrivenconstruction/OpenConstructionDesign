@@ -12,7 +12,7 @@ pub fn context_bar(ui: &mut Ui, th: &Theme, cat: &Catalog, active: Option<&str>)
             ui.label(cat.tf("ctx.command", &[("name", &name)]));
         }
         None => {
-            ui.label(RichText::new(crate::rtl::display(&cat.t("ctx.idle")).into_owned()).color(th.c("text.secondary")));
+            ui.label(RichText::new(&cat.t("ctx.idle")).color(th.c("text.secondary")));
         }
     });
 }
@@ -45,26 +45,26 @@ pub fn status_bar(ui: &mut Ui, th: &Theme, cat: &Catalog, s: &Status) {
         ui.set_min_height(STATUS_H);
         ui.label(cat.plural("status.sel", s.selected));
         ui.separator();
-        ui.label(RichText::new(crate::rtl::display(&cat.tf("status.level", &[("name", s.level)])).into_owned()).color(sec));
+        ui.label(RichText::new(&cat.tf("status.level", &[("name", s.level)])).color(sec));
         ui.separator();
-        ui.label(RichText::new(crate::rtl::display(&cat.t("status.snaps")).into_owned()).color(sec));
+        ui.label(RichText::new(&cat.t("status.snaps")).color(sec));
         ui.separator();
         let ic = if s.issues == 0 {
             th.c("success")
         } else {
             th.c("warning")
         };
-        ui.label(RichText::new(crate::rtl::display(&cat.plural("status.checks", s.issues)).into_owned()).color(ic));
+        ui.label(RichText::new(&cat.plural("status.checks", s.issues)).color(ic));
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             let (k, c) = if s.saved {
                 ("status.saved", th.c("success"))
             } else {
                 ("status.unsaved", th.c("warning"))
             };
-            ui.label(RichText::new(crate::rtl::display(&cat.t(k)).into_owned()).color(c));
+            ui.label(RichText::new(&cat.t(k)).color(c));
             ui.separator();
             let ms = s.regen_ms.to_string();
-            ui.label(RichText::new(crate::rtl::display(&cat.tf("status.regen", &[("ms", &ms)])).into_owned()).color(sec));
+            ui.label(RichText::new(&cat.tf("status.regen", &[("ms", &ms)])).color(sec));
         });
     });
 }

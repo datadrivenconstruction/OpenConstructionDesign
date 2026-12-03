@@ -814,7 +814,7 @@ fn unit_cell(ui: &mut egui::Ui, unit: &str) {
         UNIT_W,
         egui::Layout::left_to_right(egui::Align::Center),
         |ui| {
-            ui.label(RichText::new(ddc_ui::rtl::display(unit)).color(c));
+            ui.label(RichText::new(unit).color(c));
         },
     );
 }

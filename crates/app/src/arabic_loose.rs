@@ -125,3 +125,47 @@ fn arabic_every_window_has_joined_letters_only() {
     let list: Vec<String> = bad.iter().map(|(t, s)| format!("{t:?} in {s:?}")).collect();
     assert!(list.is_empty(), "{} loose texts:\n{}", list.len(), list.join("\n"));
 }
+
+/// A static label: the accessible name is the plain text, the painted text is joined and turned.
+#[test]
+fn static_label_is_named_plain_and_painted_shaped() {
+    use ddc_ui::widgets::bars::{status_bar, Status};
+    let cat = ddc_ui::Catalog::new(Lang::Ar);
+    let plain = cat.t("status.snaps");
+    let shaped = ddc_ui::rtl::display_for(&plain, true).into_owned();
+    assert_ne!(plain, shaped);
+    let ctx = font_ctx();
+    ctx.enable_accesskit();
+    let mut th = Theme::new(Mode::Dark, Density::Compact);
+    let (mut names, mut painted) = (vec![], vec![]);
+    for _ in 0..2 {
+        let raw = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(800.0, 200.0))),
+            predicted_dt: 1.0 / 60.0,
+            ..egui::RawInput::default()
+        };
+        let out = ddc_ui::rtl::with_rtl(true, || {
+            ctx.run(raw, |ctx| {
+                let _ = th.apply(ctx);
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    let t = ddc_ui::theme::of(ui.ctx());
+                    let s = Status { selected: 1, level: "L1", issues: 0, regen_ms: 0, saved: true };
+                    status_bar(ui, &t, &cat, &s);
+                });
+                ddc_ui::rtl::join_painted_in(ctx, true);
+            })
+        });
+        names = out
+            .platform_output
+            .accesskit_update
+            .map(|u| u.nodes.iter().filter_map(|(_, n)| n.label().or_else(|| n.value()).map(str::to_string)).collect())
+            .unwrap_or_default();
+        painted.clear();
+        for c in &out.shapes {
+            texts(&c.shape, &mut painted);
+        }
+    }
+    assert!(names.iter().any(|n| *n == plain), "names {names:?}");
+    assert!(painted.iter().any(|t| *t == shaped), "painted {painted:?}");
+    assert!(!painted.iter().any(|t| *t == plain), "loose text painted");
+}
