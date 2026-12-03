@@ -391,14 +391,14 @@ pub(crate) fn seed(db: &Connection) -> Result<(), Error> {
     Ok(())
 }
 
-fn current(db: &Connection) -> Result<Option<i64>, Error> {
+pub(crate) fn current(db: &Connection) -> Result<Option<i64>, Error> {
     Ok(db
         .prepare_cached("SELECT value FROM meta WHERE key=?1 AND value IN (SELECT id FROM phase)")?
         .query_row([CURRENT], |r| r.get(0))
         .optional()?)
 }
 
-fn first(db: &Connection) -> Result<Option<i64>, Error> {
+pub(crate) fn first(db: &Connection) -> Result<Option<i64>, Error> {
     Ok(db
         .prepare_cached("SELECT id FROM phase ORDER BY seq, id LIMIT 1")?
         .query_row([], |r| r.get(0))
