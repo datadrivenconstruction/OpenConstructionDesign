@@ -462,6 +462,8 @@ struct Picture {
     screen: Rect,
     view: Rect,
     things: Vec<Thing>,
+    /// The selected wall in the plan.
+    wall: Option<Rect>,
     buttons: Vec<Button>,
     /// The topmost layer at the middle of each button.
     over: Vec<Option<LayerId>>,
@@ -578,6 +580,25 @@ fn lay_out(a: &mut EditorApp, (w, h): (f32, f32), scale: f32) -> Picture {
             }
         }
     }
+    // the scale bar; the chips beside it are there already
+    for rect in ddc_app::foot::rects(&ctx) {
+        let chips = |t: &Thing| matches("hud.*", &t.name) && t.rect.intersects(rect);
+        if !things.iter().any(chips) {
+            things.push(Thing {
+                name: "hud.bar".into(),
+                rect,
+                layer: None,
+            });
+        }
+    }
+    let wall = match a.ed.selection.first() {
+        Some(Sel::Wall(id)) if !a.view3d => a.ed.walls.iter().find(|w| w.id == *id),
+        _ => None,
+    };
+    let wall = wall.and_then(|w| {
+        let (p, q) = (a.plan.screen_of(w.a)?, a.plan.screen_of(w.b)?);
+        Some(Rect::from_two_pos(p, q).expand(4.0))
+    });
     let pass = ctx.cumulative_pass_nr();
     for (key, name) in [
         ("layout.plan_start", "hud.start"),
@@ -633,6 +654,7 @@ fn lay_out(a: &mut EditorApp, (w, h): (f32, f32), scale: f32) -> Picture {
         screen,
         view,
         things,
+        wall,
         buttons,
         over,
     }
@@ -773,6 +795,18 @@ fn check(p: &Picture, place: &str, f: &mut Faults) {
                     format!("{place}: {} / {}", names(a.rect), names(b.rect)),
                 );
             }
+        }
+    }
+    // the tools of a selection stand beside it
+    for t in &p.things {
+        let tools = ["constraints_bar", "ddc.selection_bar"].contains(&t.name.as_str());
+        if let Some(wall) = p.wall.filter(|w| tools && cross(*w, t.rect)) {
+            f.add(
+                "cross",
+                &t.name,
+                "wall",
+                format!("{place}: {} / {}", names(t.rect), names(wall)),
+            );
         }
     }
     let mut small: BTreeMap<String, usize> = BTreeMap::new();
@@ -957,6 +991,8 @@ fn run(lang: Lang) {
         "o5.strip",
         "hud.start",
         "hud.empty",
+        "hud.bar",
+        "constraints_bar",
     ] {
         if !seen.contains(n) {
             bad.push(format!("no scene shows {n}"));
@@ -1013,6 +1049,11 @@ fn run(lang: Lang) {
 #[test]
 fn no_overlap_english() {
     run(Lang::En);
+}
+
+#[test]
+fn no_overlap_spanish() {
+    run(Lang::Es);
 }
 
 #[test]
