@@ -571,7 +571,7 @@ impl EditorApp {
         let mut ids = ctx_cmds(&self.sh.reg, &cat_key);
         ids.push(ribbon::ASK_AI_CMD.to_string());
         let mut out = None;
-        egui::Area::new(bar_id)
+        let bar = egui::Area::new(bar_id)
             .order(egui::Order::Middle)
             .interactable(live)
             .pivot(pivot)
@@ -612,6 +612,7 @@ impl EditorApp {
                     });
                 });
             });
+        crate::top_stack::note_selection(ctx, bar.response.rect);
         fire.extend(out.filter(|_| live));
     }
 

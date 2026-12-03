@@ -799,7 +799,8 @@ fn check(p: &Picture, place: &str, f: &mut Faults) {
     }
 }
 
-/// A line of the list: kind, the two things (or the number of small buttons), languages, owner.
+/// A line of the list: kind, the two things (or the number of small buttons), languages, reason,
+/// who repairs it.
 struct Known {
     key: Key,
     langs: Vec<String>,
@@ -812,9 +813,9 @@ fn known() -> Vec<Known> {
         .filter(|l| !l.is_empty() && !l.starts_with('#'))
         .map(|l| {
             let f: Vec<&str> = l.split(';').map(str::trim).collect();
-            assert_eq!(f.len(), 5, "kind;a;b;languages;owner: {l}");
+            assert_eq!(f.len(), 6, "kind;a;b;languages;reason;who repairs it: {l}");
             assert!(
-                !f[4].is_empty() && f[4] != "?",
+                !f[4].is_empty() && !f[5].is_empty() && f[5] != "?",
                 "every line names its owner: {l}"
             );
             Known {
@@ -935,7 +936,7 @@ fn run(lang: Lang) {
             .iter()
             .find(|e| e.key.0 == "small" && e.key.1 == *s)
             .map_or(0, |e| e.key.2.parse::<usize>().unwrap_or(0));
-        if *n > room {
+        if *n != room {
             bad.push(format!("new: small;{s};{n};{code};? (listed {room})"));
         }
     }

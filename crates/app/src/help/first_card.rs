@@ -218,10 +218,18 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context) {
                         ui.set_width(CARD_W - 2.0 * space::MD);
                         ui.label(th.rich(Role::BodyStrong, &title).color(s.text_primary));
                         ui.add_space(space::SM);
-                        for (i, text) in rows.iter().enumerate() {
-                            step_row(ui, &th, mark_of(i, cur), text);
-                            ui.add_space(space::XS);
-                        }
+                        // in a low view the steps scroll, the buttons stay
+                        let rest = th.d().control_sm + 3.0 * space::SM + 2.0 * space::MD + space::XL;
+                        let room = crate::top_stack::height_to(ctx, pos.y) - rest;
+                        egui::ScrollArea::vertical()
+                            .id_salt("first_card.steps")
+                            .max_height(room.max(space::XL))
+                            .show(ui, |ui| {
+                                for (i, text) in rows.iter().enumerate() {
+                                    step_row(ui, &th, mark_of(i, cur), text);
+                                    ui.add_space(space::XS);
+                                }
+                            });
                         ui.add_space(space::SM);
                         ui.horizontal(|ui| {
                             if cur == 2 && Button::primary(&xlsx_btn).small().show(ui, &th).clicked() {

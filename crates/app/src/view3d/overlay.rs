@@ -22,6 +22,9 @@ pub(super) fn frame(dark: bool) -> egui::Frame {
         .inner_margin(egui::Margin::same(space::XS as i8))
 }
 
+/// A pane as wide as this shows the whole view bar.
+const BAR_W: f32 = 360.0;
+
 /// One icon control of the view bar after the style switcher.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct BarItem {
@@ -103,10 +106,8 @@ pub fn show(
         .show(&ctx, |ui| {
             let th = ddc_ui::theme::of(ui.ctx());
             frame(v.dark).show(ui, |ui| {
-                // a narrow pane (split view) gets two rows instead of a bar over its neighbour
-                ui.set_max_width(rect.width() - 4.0 * space::SM);
-                ui.horizontal_wrapped(|ui| {
-                    ui.spacing_mut().item_spacing = egui::Vec2::splat(space::XS);
+                let row = |ui: &mut egui::Ui| {
+                    ui.spacing_mut().item_spacing.x = space::XS;
                     for s in VisualStyle::ALL {
                         let tip = v
                             .nav
@@ -162,7 +163,16 @@ pub fn show(
                     if b.clicked() {
                         v.nav.vg_open = !v.nav.vg_open;
                     }
-                });
+                };
+                // in a narrow pane (split view) the bar scrolls instead of covering its neighbour
+                if rect.width() < BAR_W {
+                    egui::ScrollArea::horizontal()
+                        .id_salt("v3d_bar.row")
+                        .max_width(rect.width() - 4.0 * space::SM)
+                        .show(ui, |ui| ui.horizontal(row));
+                } else {
+                    ui.horizontal(row);
+                }
             });
         });
     rects.push(r.response.rect);
