@@ -25,7 +25,7 @@ fn radiator(m: &mut Model, l: i64, x: f64, sides: [&str; 2]) -> i64 {
         Some(id) => id,
         None => m
             .load_family(&format!(
-                "family {name}\nkind generic\ncategory equipment\nhost floor\n\
+                "family {name}\ncategory equipment\nhost floor\n\
                  param L length type 1000mm\ntype \"A\" L=1000mm\n\
                  extrude Body rect(0, 0, L, 100mm) z(0, 500mm)\n\
                  connector A pipe heating {} at(0, 0, 30mm) dir(-1, 0, 0) size(15mm)\n\
