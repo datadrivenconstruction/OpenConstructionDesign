@@ -751,3 +751,39 @@ fn a_planned_pipe_goes_round_a_stair_in_its_way() {
         assert!(!stair.hit(a, b, 0.01), "{a:?} {b:?}");
     }
 }
+
+/// Three storeys with no slabs, two washbasins on each.
+fn bare_storeys() -> (Model, Vec<(i64, Vec<i64>)>) {
+    let mut m = Model::open(":memory:").unwrap();
+    let levels: Vec<i64> = (0..4)
+        .map(|i| m.add_level(&format!("L{}", i + 1), 3.0 * f64::from(i)).unwrap())
+        .collect();
+    let mut out = vec![];
+    for l in &levels[..3] {
+        let fx = [4.0, 8.0].map(|x| place(&mut m, "Washbasin", "500", *l, (x, 4.0, 0.0), 0.0));
+        out.push((*l, fx.to_vec()));
+    }
+    (m, out)
+}
+
+#[test]
+fn risers_of_three_storeys_without_slabs_are_one_network_in_any_order() {
+    for order in [[0, 1, 2], [2, 1, 0], [0, 2, 1]] {
+        let (mut m, storeys) = bare_storeys();
+        for kind in [SystemKind::ColdWater, SystemKind::HotWater] {
+            for i in order {
+                let (l, fx) = &storeys[i];
+                let x = if kind == SystemKind::ColdWater { 1.0 } else { 2.0 };
+                let mut r = NetReq::new(kind.name(), kind, *l, RouteFrom::Riser { x, y: 1.0 });
+                r.to = ports_of(&m, fx, kind);
+                let p = m.mep_plan_net(&r).unwrap();
+                assert!(p.metrics.failed.is_empty(), "{order:?} {:?}", p.metrics.failed);
+                m.mep_build(&p.build).unwrap();
+            }
+            let all = m.mep_systems().unwrap();
+            let s = all.iter().find(|s| s.kind == kind).unwrap().id;
+            assert_eq!(m.mep_network(Some(s)).unwrap().parts(), 1, "{order:?} {kind:?}");
+        }
+        assert!(m.mep_check_all().unwrap().iter().all(|c| c.errors() == 0), "{order:?}");
+    }
+}
