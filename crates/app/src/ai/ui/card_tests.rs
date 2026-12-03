@@ -742,3 +742,116 @@ fn free_strips_count_only_from_160_by_160() {
     let card = Rect::from_min_size(pos2(160.0 + GAP, 0.0), vec2(500.0, 159.0));
     assert_eq!(free_of(pane, card), pane);
 }
+
+// ---- marker clicks on the real views --------------------------------------------------------
+
+/// The whole window with one selected wall under the card, its tag clicked. Checks that the wall
+/// ends in the middle of the free part, and that neither the selection nor the zoom changed.
+fn click_the_tag_of_a_selected_wall(in_3d: bool) {
+    use crate::editor::Sel;
+    use ddc_render::glam::Vec3;
+    let ctx = font_ctx();
+    let mut ed = crate::editor::Editor::new_in_memory().unwrap();
+    ed.commit_walls(vec![(ddc_geom::v2(0.0, 0.0), ddc_geom::v2(4.0, 0.0))]);
+    let mut a = crate::shell::EditorApp::new(ed, None, "test".into());
+    a.view3d = in_3d;
+    let mut t = 0.0;
+    let none = egui::Modifiers::NONE;
+    let run = |a: &mut crate::shell::EditorApp, t: &mut f64, n: usize| {
+        for _ in 0..n {
+            window_frame(&ctx, a, t, vec![], none);
+        }
+    };
+    run(&mut a, &mut t, 4);
+    for _ in 0..3 {
+        if super::with(|st| st.card.floating() && st.open && !st.card.folded_now) {
+            break;
+        }
+        window_frame(&ctx, &mut a, &mut t, vec![key(egui::Key::J, egui::Modifiers::COMMAND)], egui::Modifiers::COMMAND);
+        run(&mut a, &mut t, 4);
+    }
+    let wall = Sel::Wall(a.ed.walls[0].id);
+    a.ed.selection = vec![wall];
+    // a new selection may frame itself: let it finish before the camera is set
+    run(&mut a, &mut t, 20);
+    let card = cover().expect("the card is open over the view");
+    let pane = if in_3d { a.view.frame_rect() } else { a.plan.drawn_rect() }.expect("the view is drawn");
+    let mid = ddc_geom::v2(2.0, 0.0);
+    let box3 = |a: &crate::shell::EditorApp| crate::view_cmds::selection_box(a).map(|b| (b.min + b.max) * 0.5);
+    let at = |a: &crate::shell::EditorApp| {
+        if in_3d {
+            a.view.screen_of(box3(a).expect("the wall is in the scene")).expect("in front of the camera")
+        } else {
+            a.plan.screen_of(mid).unwrap()
+        }
+    };
+    if in_3d {
+        for _ in 0..4 {
+            let d = card.center() - at(&a);
+            a.view.camera.pan(d.x, d.y, pane.height());
+            run(&mut a, &mut t, 1);
+        }
+    } else {
+        let d = card.center() - pane.center();
+        a.plan.center = ddc_geom::v2(mid.x - f64::from(d.x) / a.plan.scale, mid.y + f64::from(d.y) / a.plan.scale);
+    }
+    run(&mut a, &mut t, 3);
+    assert!(card.contains(at(&a)), "the wall is under the card: {:?} in {card:?}", at(&a));
+    let view = TagView { pane, in_3d, selected: true };
+    let tag = ctx.memory(|m| m.area_rect(tag_id(Some(view), 0))).expect("the covered wall has a tag").center();
+    let free = free_part(pane);
+    assert!(free.contains(tag) && !card.contains(tag), "{tag:?}");
+    let zoom = |a: &crate::shell::EditorApp| if in_3d { f64::from(a.view.camera.distance) } else { a.plan.scale };
+    let before = zoom(&a);
+    let eye: Vec3 = a.view.camera.target;
+    let btn = |pressed| egui::Event::PointerButton { pos: tag, button: egui::PointerButton::Primary, pressed, modifiers: none };
+    window_frame(&ctx, &mut a, &mut t, vec![egui::Event::PointerMoved(tag)], none);
+    window_frame(&ctx, &mut a, &mut t, vec![btn(true)], none);
+    window_frame(&ctx, &mut a, &mut t, vec![btn(false)], none);
+    run(&mut a, &mut t, 20);
+    assert_eq!(a.ed.selection, vec![wall], "the click did not reach the drawing");
+    let got = at(&a);
+    let want = free.center();
+    assert!((got - want).length() < 4.0, "the wall is at {got:?}, the middle of the free part is {want:?}");
+    assert!((zoom(&a) - before).abs() < 1e-3 * before.max(1.0), "no zoom: {before} -> {}", zoom(&a));
+    if in_3d {
+        assert!((a.view.camera.target - eye).length() > 0.01, "the 3D camera moved");
+    } else {
+        assert_eq!(a.view.camera.target, eye, "the 3D camera stays when the plan's tag is clicked");
+    }
+}
+
+#[test]
+fn a_tag_click_on_the_real_plan_brings_the_wall_into_the_free_part() {
+    click_the_tag_of_a_selected_wall(false);
+}
+
+#[test]
+fn a_tag_click_on_the_real_3d_view_brings_the_wall_into_the_free_part() {
+    click_the_tag_of_a_selected_wall(true);
+}
+
+#[test]
+fn with_no_strip_big_enough_a_covered_element_gets_a_tag_at_the_card_edge() {
+    // 150 points left of the card, less elsewhere: the whole pane counts as free
+    let pane = Rect::from_min_size(pos2(0.0, 0.0), vec2(540.0, 420.0));
+    let card = Rect::from_min_size(pos2(152.0, 12.0), vec2(376.0, 396.0));
+    let free = free_of(pane, card);
+    assert_eq!(free, pane);
+    set_cover(Some(card));
+    let t = tags(pane, free, [(pos2(200.0, 200.0), [0.0; 3])]);
+    set_cover(None);
+    assert_eq!(t.len(), 1, "{t:?}");
+    assert!(pane.contains(t[0].at) && !card.expand(TAG / 2.0).contains(t[0].at), "{t:?}");
+    assert_eq!(t[0].dir, vec2(1.0, 0.0), "the arrow points at the card");
+}
+
+#[test]
+fn the_plan_and_the_3d_view_never_share_a_tag() {
+    let pane = Rect::from_min_size(pos2(0.0, 0.0), vec2(540.0, 420.0));
+    let v = |in_3d, selected| Some(TagView { pane, in_3d, selected });
+    let ids = [tag_id(v(false, false), 0), tag_id(v(true, false), 0), tag_id(v(false, true), 0), tag_id(v(true, true), 0)];
+    for (i, a) in ids.iter().enumerate() {
+        assert!(ids[i + 1..].iter().all(|b| a != b));
+    }
+}

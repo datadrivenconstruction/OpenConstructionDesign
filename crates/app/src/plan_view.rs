@@ -422,7 +422,7 @@ impl PlanView {
         let hud_area = {
             let f = crate::ai::ui::card::free_part(rect);
             let lift = crate::ai::ui::card::hud_lift(f);
-            Rect::from_min_max(f.min, egui::pos2(f.max.x, f.max.y - lift))
+            egui::Rect::from_min_max(f.min, egui::pos2(f.max.x, f.max.y - lift))
         };
         let hud = plan_hud::layout(
             hud_area,

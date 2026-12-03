@@ -1,6 +1,6 @@
 {
- "ai.card.collapse": "Assistenten einklappen",
- "ai.card.expand": "Assistenten öffnen",
+ "ai.card.collapse": "KI-Assistenten einklappen",
+ "ai.card.expand": "KI-Assistenten öffnen",
  "ai.card.pin": "Seitlich anheften",
  "ai.card.unpin": "Lösen und über der Zeichnung schweben lassen",
  "ai.card.menu": "Position der Karte",
@@ -13,8 +13,9 @@
   "one": "# neue Nachricht",
   "other": "# neue Nachrichten"
  },
- "ai.card.error": "Etwas ist fehlgeschlagen: Assistenten öffnen, um zu sehen, was",
+ "ai.card.error": "Etwas ist fehlgeschlagen: KI-Assistenten öffnen, um zu sehen, was",
  "ai.card.jump": "Zum Neuesten",
  "ai.card.jump_new": "{n} neu",
+ "ai.card.tag": "Dieses Element zeigen",
  "ai.card.new": "Neues Gespräch"
 }
