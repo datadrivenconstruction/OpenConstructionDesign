@@ -362,7 +362,7 @@ fn route_mep(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     req.variant = pick;
     let list: Vec<J> = variants.iter().map(metrics_json).collect();
     let title = title_of(a, &format!("Route {name}"));
-    let o = added(c, a, title, MepOp::Route(vec![req]), cx)?;
+    let o = added(c, a, title, MepOp::Route { reqs: vec![req], named: !a["to"].is_null() }, cx)?;
     let mut out = Out::new(c.max_chars);
     out.put("item", &o["item"]);
     out.put("changes", &o["changes"]);
@@ -411,7 +411,7 @@ fn supply_fixtures(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
         return Err("no fixture connectors of these systems on the level".into());
     }
     let kinds: Vec<SystemKind> = reqs.iter().map(|q| q.kind).collect();
-    let op = MepOp::Route(reqs);
+    let op = MepOp::Route { reqs, named: !a["to"].is_null() };
     let p = plan_of(&c.ed.model, &op).map_err(|e| e.0)?;
     let m = metrics_json(&p);
     let o = added(c, a, title_of(a, "Supply fixtures"), op, cx)?;
