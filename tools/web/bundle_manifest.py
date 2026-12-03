@@ -32,7 +32,8 @@ BRIDGE_MAJORS = [1]
 # fetched by the page when the interface language needs them (crates/ui/src/assets.rs), not at start
 ON_DEMAND = ("i18n/", "fonts/")
 # compiled into the browser build: Script::always in crates/ui/src/i18n_fonts.rs, en/ru in crates/ui/build.rs
-BUILT_IN_FONTS = {"NotoSansSymbols2.ttf", "NotoSansMath.ttf", "NotoSansMono.ttf", "NotoEmoji.ttf"}
+BUILT_IN_FONTS = {"NotoSansSymbols2.ttf", "NotoSansMath.ttf", "NotoSansMono.ttf", "NotoEmoji.ttf",
+                  "NotoLanguageNames.ttf"}
 BUILT_IN_LOCALES = {"en", "ru"}
 
 
