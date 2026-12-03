@@ -632,9 +632,9 @@ mod tests {
         assert_eq!(amp(Iec, Al, "clipped", 120.0, 1), Ok(226.0));
         let why = amp(Iec, Al, "clipped", 6.0, 1).unwrap_err();
         assert!(why.contains("iec_b52_2_al") && why.contains("not confirmed"), "{why}");
-        // no confirmed column for a tray or the ground
-        assert!(amp(Iec, Cu, "tray", 2.5, 1).unwrap_err().contains("tray"));
-        assert!(amp(Iec, Cu, "ground", 2.5, 1).unwrap_err().contains("ground"));
+        // a tray counts as solid (C), the ground is D2 for 2 loaded conductors
+        assert_eq!(amp(Iec, Cu, "tray", 2.5, 1), Ok(27.0));
+        assert_eq!(amp(Iec, Cu, "ground", 2.5, 1), Ok(28.0));
     }
 
     #[test]
@@ -759,10 +759,10 @@ mod tests {
     #[test]
     fn a_missing_table_value_fails_the_rule_with_the_reason() {
         let r = CableRules::builtin();
-        let i = CableInput { standard: Standard::Iec, laying: "tray".into(), ..input() };
+        let i = CableInput { standard: Standard::Iec, laying: "ground".into(), poles: 3, voltage: 400.0, ..input() };
         let f = r.check(&i);
         let b = f.iter().find(|x| x.rule == "EL-BRK-02").unwrap();
-        assert!(!b.ok && b.note.as_deref().unwrap().contains("tray"));
+        assert!(!b.ok && b.note.as_deref().unwrap().contains("ground"));
         // aluminium 2.5 mm2 on the 2-loaded IEC table is refused, on PUE it is fine
         let al = CableInput { material: Conductor::Al, standard: Standard::Iec, ..input() };
         assert!(r.derated(&al).is_err());
