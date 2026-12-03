@@ -243,6 +243,83 @@ impl EditorApp {
     }
 }
 
+/// Throw-away: scenes for pictures and frame times on a big model.
+pub(crate) fn picture(a: &mut EditorApp, ctx: &egui::Context, what: &str, pass: &mut dyn FnMut(&mut EditorApp)) {
+    let t = std::time::Instant::now();
+    let (verb, arg) = what.split_once(' ').unwrap_or((what, ""));
+    match verb {
+        "check" => {
+            a.model_state_act(Some(Act::Check));
+            println!("check: ui thread {:?}", t.elapsed());
+            while a.model_state.job.is_some() {
+                pass(a);
+                std::thread::sleep(std::time::Duration::from_millis(50));
+            }
+            println!("check: done after {:?}", t.elapsed());
+        }
+        "running" => a.model_state_act(Some(Act::Check)),
+        "show" => a.model_state_act(Some(Act::Show)),
+        "erp" => a.prefs.erp_link = true,
+        "faults" => a.faults.open = true,
+        "closefaults" => a.faults.open = false,
+        "warnings" => a.warnings_open = arg != "off",
+        "undo" => a.ed.undo(),
+        "tasks" => {
+            a.import_job = Some(crate::import::Job::demo(arg.into(), (1, 2)));
+            let o = crate::deliver::Outputs::defaults();
+            let target = crate::deliver::Target { dir: "never".into(), stem: "never".into() };
+            crate::deliver::ui::with(|d| {
+                d.run = Some(crate::deliver::Run::start(o, target, vec![], false));
+                d.shown = false;
+            });
+            std::thread::sleep(std::time::Duration::from_millis(400));
+        }
+        "list" => egui::Popup::open_id(ctx, egui::Id::new("ddc.sb.tasks")),
+        "longtype" => {
+            let id = a.ed.types[0].id;
+            let name = "Exterior wall with a very long descriptive type name that nobody can read in one line 365 mm";
+            let _ = a.ed.model.sql().execute("UPDATE wall_type SET name=?2 WHERE id=?1", (id, name));
+            let _ = a.ed.reload();
+        }
+        "walls" => {
+            let n: usize = arg.parse().unwrap_or(10_000);
+            let (ty, level) = (a.ed.types[0].id, a.ed.level);
+            let specs: Vec<_> = (0..n)
+                .map(|k| {
+                    let (x, y) = ((k % 100) as f64 * 6.0, (k / 100) as f64 * 6.0);
+                    ddc_model::WallSpec {
+                        a: (x, y),
+                        b: (x + 5.0, y),
+                        level,
+                        base_offset: 0.0,
+                        height: 3.0,
+                        wall_type: ty,
+                        offset0: None,
+                    }
+                })
+                .collect();
+            let _ = a.ed.model.add_walls(&specs);
+            let _ = a.ed.reload();
+            a.ed.revision += 1;
+            println!("walls: {} in {:?}", a.ed.walls.len(), t.elapsed());
+        }
+        "all" => a.ed.selection = a.ed.walls.iter().map(|w| crate::editor::Sel::Wall(w.id)).collect(),
+        "none" => a.ed.selection.clear(),
+        "hudoff" => a.quick.ux.hud_off = arg != "0",
+        "time" => {
+            for _ in 0..3 {
+                pass(a);
+            }
+            let t = std::time::Instant::now();
+            for _ in 0..10 {
+                pass(a);
+            }
+            println!("time {arg}: {:?} per pass call, selected {}", t.elapsed() / 10, a.ed.selection.len());
+        }
+        _ => println!("tb: unknown {what}"),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

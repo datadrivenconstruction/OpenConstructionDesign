@@ -82,7 +82,7 @@ pub mod load_win;
 mod tree_ux;
 mod browser_rows;
 pub(crate) mod faults;
-mod model_state;
+pub(crate) mod model_state;
 pub(crate) mod warn;
 #[cfg(test)]
 mod i18n_lint;
