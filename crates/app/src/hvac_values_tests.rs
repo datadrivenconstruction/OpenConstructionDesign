@@ -15,6 +15,10 @@ fn cx<'a>(cat: &'a Catalog, th: &'a Theme, units: Units) -> Cx<'a> {
     Cx { cat, th, units }
 }
 
+fn field_of(country: &str, key: &str) -> HvacField {
+    hvac::shipped(country, hvac::FIELDS.iter().find(|f| f.key == key).unwrap())
+}
+
 fn run(app: &mut EditorApp, act: Act) {
     match act {
         Act::Op(f) => app.ed.run_op(f).unwrap(),
@@ -248,68 +252,80 @@ fn drawing_the_window_changes_nothing() {
     assert!(app.hvac_values.open && app.ed.revision == rev);
 }
 
-/// Pictures of the window. `DDC_SHOT_DIR` names the folder.
 #[test]
-#[ignore = "needs a graphics adapter; writes screenshots to DDC_SHOT_DIR"]
-fn shots_hvac_values() {
-    let (pick, desc) = crate::gfx::choose(&crate::gfx::candidates(None, false), &mut |_| {})
-        .expect("graphics adapter");
-    let rs = crate::shot::render_state(pick).unwrap();
-    let dir = std::env::var("DDC_SHOT_DIR").map_or_else(|_| std::env::temp_dir(), Into::into);
-    let dir: std::path::PathBuf = dir;
-    let cases: [(&str, &str, &str, bool); 8] = [
-        ("empty", "", "", false),
-        ("at", "at", "", false),
-        ("station", "de", "dwd.00433", true),
-        ("link", "kr", "", false),
-        ("nl", "nl", "", false),
-        ("jp", "jp", "", false),
-        ("cz", "cz", "", false),
-        ("inch", "us-ca", "", true),
-    ];
-    for lang in [Lang::En, Lang::De, Lang::Es, Lang::Ar] {
-        for dark in [false, true] {
-            for (name, country, station, own) in cases {
-                // fonts, text direction and level names follow this; no other test runs beside it
-                ddc_ui::i18n::set_current(lang);
-                crate::set_ui_lang(lang);
-                let mut ed = crate::query::demo_scene();
-                ed.status = None;
-                let mut app = EditorApp::new(ed, Some(&rs), desc.clone());
-                app.sh.cat = Catalog::new(lang);
-                set_country(&mut app, country);
-                if !station.is_empty() {
-                    app.ed.run_op(OpFn(Arc::new(move |m| m.set_hvac_station(station)))).unwrap();
-                }
-                if own {
-                    app.ed
-                        .run_op(OpFn(Arc::new(|m| m.set_hvac_value("vent.per_person", Some(36.0)).map(|_| ()))))
-                        .unwrap();
-                }
-                crate::units::set_active_units(if name == "inch" { Units::Imperial } else { Units::Metric });
-                app.hvac_values.open = true;
-                let ctx = egui::Context::default();
-                let t = if dark { "dark" } else { "light" };
-                app.prefs.theme = t.into();
-                let size = (1280, 800);
-                for (end, scroll) in [("", 0.0f32), ("_end", -9000.0)] {
-                    let ui = |c: &egui::Context, _: usize| app.ui(c, Some(&rs));
-                    let events = |_: &egui::Context, i: usize| match i {
-                        5 if scroll != 0.0 => vec![
-                            egui::Event::PointerMoved(egui::pos2(640.0, 450.0)),
-                            egui::Event::MouseWheel {
-                                unit: egui::MouseWheelUnit::Point,
-                                delta: egui::vec2(0.0, scroll),
-                                modifiers: egui::Modifiers::NONE,
-                            },
-                        ],
-                        _ => vec![],
-                    };
-                    let px = crate::shot::frame_ev(&rs, &ctx, size, 1.0, 60, events, ui);
-                    let file = format!("hvac_{name}_{lang:?}_{t}{end}.png").to_lowercase();
-                    crate::shot::save_png(&dir.join(file), size, &px).unwrap();
+fn a_legal_minimum_is_shown_as_the_law_has_it() {
+    let f = field_of("nl", "vent.per_person");
+    let head = |lang: Lang| -> Vec<String> {
+        let unit = hvac_units::of(f.field.unit, Units::Metric);
+        f.values.iter().map(|v| head_pieces(v, &unit, &Catalog::new(lang)).concat()).collect()
+    };
+    for (lang, want) in [
+        (Lang::En, ["23.4", "30.6", "14.4"]),
+        (Lang::De, ["23,4", "30,6", "14,4"]),
+        (Lang::Es, ["23,4", "30,6", "14,4"]),
+        (Lang::Ar, ["23.4", "30.6", "14.4"]),
+    ] {
+        let got = head(lang);
+        assert_eq!(got.len(), want.len(), "{lang:?}");
+        for (g, w) in got.iter().zip(want) {
+            assert!(g.starts_with(&format!("\u{2265}\u{a0}{w}")), "{lang:?} {g}");
+        }
+    }
+}
+
+#[test]
+fn a_whole_number_has_no_closing_zero_and_an_own_value_keeps_its_digits() {
+    let mut app = app();
+    let th = ddc_ui::theme::of(&ddc_ui::theme::headless_ctx());
+    for (v, en, de, ar) in [
+        (25.0, "25", "25", "25"),
+        (23.4, "23.4", "23,4", "23.4"),
+        (12.25, "12.25", "12,25", "12.25"),
+    ] {
+        let set = move |m: &mut Model| m.set_hvac_value("vent.per_person", Some(v)).map(|_| ());
+        app.ed.run_op(OpFn(Arc::new(set))).unwrap();
+        let f = app.ed.model.hvac_field("vent.per_person").unwrap();
+        for (lang, want) in [(Lang::En, en), (Lang::De, de), (Lang::Ar, ar)] {
+            let cat = Catalog::new(lang);
+            assert_eq!(own_text(&f, &cx(&cat, &th, Units::Metric)), want, "{lang:?}");
+        }
+        // what a calculation gets is the stored number
+        assert_eq!(app.ed.model.hvac_value("vent.per_person").unwrap().unwrap().value, v);
+    }
+    let unit = hvac_units::of("m3/h", Units::Metric);
+    let cz = field_of("cz", "vent.per_person");
+    let t = value_text(&cz.values[0], &unit, &Catalog::new(Lang::En));
+    assert_eq!(t, "25\u{a0}m³/h");
+}
+
+/// Metric: what is read is what is stored. Imperial: a limit never reads looser than it is.
+#[test]
+fn no_shipped_value_is_rounded_past_its_limit() {
+    let (mut exact, mut limits) = (0, 0);
+    for lang in [Lang::En, Lang::De, Lang::Es, Lang::Ar, Lang::Ja] {
+        let cat = Catalog::new(lang);
+        let read = |t: &str| field::parse_number(t, NumberFormat::for_lang(lang)).expect("a number");
+        for id in hvac::countries() {
+            for f in hvac::FIELDS.iter() {
+                for v in hvac::shipped(id, f).values {
+                    let (n, to) = numbers(&v, &hvac_units::of(f.unit, Units::Metric), &cat);
+                    assert!((read(&n) - v.value).abs() < 1e-6, "{id} {} {n}", f.key);
+                    if let (Some(a), Some(b)) = (&to, v.to) {
+                        assert!((read(a) - b).abs() < 1e-6, "{id} {} {a}", f.key);
+                    }
+                    exact += 1;
+                    let u = hvac_units::of(f.unit, Units::Imperial);
+                    let (shown, want) = (read(&numbers(&v, &u, &cat).0), u.shown(v.value));
+                    match v.bound.as_str() {
+                        "" if f.unit.starts_with("m3") => assert!(shown >= want - 1e-6, "{id} {shown}"),
+                        ">=" | ">" => assert!(shown >= want - 1e-6, "{id} {} {shown} {want}", f.key),
+                        "<=" | "<" => assert!(shown <= want + 1e-6, "{id} {} {shown} {want}", f.key),
+                        _ => continue,
+                    }
+                    limits += 1;
                 }
             }
         }
     }
+    assert!(exact > 300 && limits > 50, "{exact} {limits}");
 }
