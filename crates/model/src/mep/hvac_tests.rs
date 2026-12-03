@@ -265,3 +265,28 @@ fn a_planned_duct_goes_round_equipment_in_its_way() {
         .count();
     assert!(hits == 0 || round.metrics.clashes > 0, "a hit is never silent: {hits}");
 }
+
+/// The office with two diffusers on the network "SA"; the other two are free.
+fn half_office() -> (Model, i64, i64, Vec<i64>) {
+    let (mut m, l, ahu, d) = office();
+    let p = m.mep_plan_net(&req(l, ahu, &d[..2])).unwrap();
+    assert!(p.metrics.failed.is_empty(), "{:?}", p.metrics.failed);
+    m.mep_build(&p.build).unwrap();
+    let sa = m.mep_systems().unwrap()[0].id;
+    let run = m.mep_runs(Some(sa)).unwrap()[0];
+    (m, l, run, d[2..].to_vec())
+}
+
+#[test]
+fn a_route_from_a_run_of_another_system_is_refused_with_both_names() {
+    let (m, l, run, free) = half_office();
+    let mut r = req(l, 0, &free);
+    r.from = RouteFrom::Run(run);
+    r.name = "SB".into();
+    let e = m.mep_plan_net(&r).unwrap_err().to_string();
+    assert!(e.contains("\"SA\"") && e.contains("\"SB\""), "{e}");
+    // the system of the run itself is taken, and no other one is made
+    r.name = "SA".into();
+    let p = m.mep_plan_net(&r).unwrap();
+    assert!(p.build.systems.is_empty() && !p.build.runs.is_empty());
+}
