@@ -119,8 +119,8 @@ fn inches_are_stored_in_metres_and_bad_input_is_refused_in_words() {
         let cx = self::cx(&cat, &th, u);
         for x in fields() {
             let Shape::Num(lo, hi) = x.shape else { continue };
-            for lim in [lo, hi] {
-                let t = num(lim, x, &cx);
+            for (lim, bound) in [(lo, ">="), (hi, "<=")] {
+                let t = num(lim, bound, x, &cx);
                 assert!(typed(&t, &f(x.key), &cx).is_ok(), "{} {t}", x.key);
             }
         }
@@ -180,71 +180,15 @@ fn esc_closes_the_window_and_drawing_it_changes_nothing() {
     assert!(!app.country_values.open);
 }
 
-/// Pictures of the window and of the choice in the project's data. `DDC_SHOT_DIR` names the folder.
 #[test]
-#[ignore = "needs a graphics adapter; writes screenshots to DDC_SHOT_DIR"]
-fn shots_country_values() {
-    let (pick, desc) = crate::gfx::choose(&crate::gfx::candidates(None, false), &mut |_| {}).expect("graphics adapter");
-    let rs = crate::shot::render_state(pick).unwrap();
-    let dir = std::env::var("DDC_SHOT_DIR").map_or_else(|_| std::env::temp_dir(), Into::into);
-    let dir: std::path::PathBuf = dir;
-    let cases: [(&str, &str, usize); 9] = [
-        ("empty", "", 1),
-        ("none_own", "", 1),
-        ("structure", "es", 0),
-        ("building", "no", 1),
-        ("own", "fi", 1),
-        ("ask", "at", 0),
-        ("drawing", "nl", 2),
-        ("inch", "us", 1),
-        ("info", "no", 1),
-    ];
-    for lang in [Lang::En, Lang::De, Lang::Es, Lang::Ar] {
-        for dark in [false, true] {
-            for (name, country, topic) in cases {
-                // fonts, text direction and level names follow this; no other test runs beside it
-                ddc_ui::i18n::set_current(lang);
-                crate::set_ui_lang(lang);
-                let mut ed = crate::query::demo_scene();
-                ed.status = None;
-                let mut app = EditorApp::new(ed, Some(&rs), desc.clone());
-                app.sh.cat = Catalog::new(lang);
-                if !country.is_empty() {
-                    set_country(&mut app, country);
-                }
-                if name.contains("own") {
-                    let f = |m: &mut Model| m.set_country_value("guard.height_min", Some(Val::Num(1.1))).map(|_| ());
-                    app.ed.run_op(OpFn(Arc::new(f))).unwrap();
-                }
-                crate::units::set_active_units(if name == "inch" { Units::Imperial } else { Units::Metric });
-                if name == "info" {
-                    crate::data_ui::seed_draft_for_test(&app.ed);
-                } else {
-                    app.country_values = CountryValues { open: true, topic, ..Default::default() };
-                }
-                let ctx = egui::Context::default();
-                let t = if dark { "dark" } else { "light" };
-                app.prefs.theme = t.into();
-                let size = (1280, 800);
-                for (end, scroll) in [("", 0.0f32), ("_end", -90000.0)] {
-                    let ui = |c: &egui::Context, _: usize| app.ui(c, Some(&rs));
-                    let events = |_: &egui::Context, i: usize| match i {
-                        5 if scroll != 0.0 => vec![
-                            egui::Event::PointerMoved(egui::pos2(640.0, 450.0)),
-                            egui::Event::MouseWheel {
-                                unit: egui::MouseWheelUnit::Point,
-                                delta: egui::vec2(0.0, scroll),
-                                modifiers: egui::Modifiers::NONE,
-                            },
-                        ],
-                        _ => vec![],
-                    };
-                    let px = crate::shot::frame_ev(&rs, &ctx, size, 1.0, 60, events, ui);
-                    let file = format!("country_{name}_{lang:?}_{t}{end}.png").to_lowercase();
-                    crate::shot::save_png(&dir.join(file), size, &px).unwrap();
-                }
-                crate::data_ui::discard_drafts();
-            }
-        }
-    }
+fn inches_never_read_looser_than_the_source() {
+    let (cat, th) = (Catalog::new(Lang::En), ddc_ui::theme::of(&ddc_ui::theme::headless_ctx()));
+    let cx = cx(&cat, &th, Units::Imperial);
+    let text = |id: &str, key: &str, applies: &str| {
+        let f = country::field(key).unwrap();
+        let v = country::shipped(id, f).values.into_iter().find(|v| v.applies == applies).unwrap();
+        value_text(&v, f, &cx)
+    };
+    assert_eq!(text("no", "guard.height_min", "balcony"), "≥\u{a0}39.38\u{a0}in");
+    assert_eq!(text("us", "corridor.width_min", "exit"), "≥\u{a0}28\u{a0}in");
 }
