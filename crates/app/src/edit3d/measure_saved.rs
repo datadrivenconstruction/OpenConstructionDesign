@@ -484,6 +484,17 @@ mod tests {
         assert!(t.picks.anchors.is_empty());
     }
 
+    /// Processor cycles this thread has really run; time spent waiting is not counted.
+    fn cycles() -> u64 {
+        extern "system" {
+            fn GetCurrentThread() -> isize;
+            fn QueryThreadCycleTime(h: isize, c: *mut u64) -> i32;
+        }
+        let mut c = 0;
+        unsafe { QueryThreadCycleTime(GetCurrentThread(), &mut c) };
+        c
+    }
+
     /// The quick lens at a cursor over 10 000 walls stays within a millisecond and writes nothing.
     #[test]
     fn lens_budget_10k_walls() {
@@ -510,12 +521,33 @@ mod tests {
         let steps = m.journal_len().unwrap();
         let k: u128 = if cfg!(debug_assertions) { 20 } else { 1 };
         let mut worst = 0u128;
+        let mut log = String::new();
         for i in 0..20 {
+            let c0 = cycles();
             let t = web_time::Instant::now();
             let a = plan_anchor(&m, lv, (2.0, 6.0 * (50 + i) as f64 + 0.21), 0.05).unwrap();
+            let scan = t.elapsed().as_micros();
             let l = Lens::over(&m, Mode::Distance, ViewKey::Plan(lv), &picks, &a);
-            worst = worst.max(t.elapsed().as_micros());
+            let all = t.elapsed().as_micros();
+            let cyc = (cycles() - c0) / 1000;
+            worst = worst.max(all);
+            let y = 6.0 * (50 + i) as f64 + 0.21;
+            let c1 = cycles();
+            let t2 = web_time::Instant::now();
+            let n = m
+                .sql()
+                .prepare_cached("SELECT id FROM wall WHERE level=?1 AND (ay>=?4 OR by>=?4) AND (ay<=?5 OR by<=?5) AND (ax>=?2 OR bx>=?2) AND (ax<=?3 OR bx<=?3) ORDER BY id")
+                .unwrap()
+                .query_map(rusqlite::params![lv, 2.0 - 1.05, 2.0 + 1.05, y - 1.05, y + 1.05], |r| r.get::<_, i64>(0))
+                .unwrap()
+                .count();
+            let alt = t2.elapsed().as_micros();
+            let altc = (cycles() - c1) / 1000;
+            log += &format!("LENS i={i} all_us={all} scan_us={scan} kcyc={cyc} alt_us={alt} alt_kcyc={altc} n={n}\n");
             assert!(matches!(l, Lens::Hover(MeasureValue::Ok(_))), "{l:?}");
+        }
+        if let Ok(p) = std::env::var("REP_LOG") {
+            std::fs::write(p, &log).unwrap();
         }
         assert!(worst < 1000 * k, "lens took {worst} us");
         assert_eq!(m.journal_len().unwrap(), steps, "the lens writes nothing");

@@ -3819,7 +3819,17 @@ mod tests {
         assert!(pv.report_gen > gen, "a background re-read starts a fresh change table");
         assert_eq!(pv.rev, rev);
         // the channel is spent: a second poll cannot hand the same result again
-        assert!(matches!(job.poll(), Some(Err(_))));
+        let t = Instant::now();
+        let first = job.poll();
+        let mut x = first.is_some();
+        while !x && t.elapsed().as_secs() < 5 {
+            x = job.poll().is_some();
+        }
+        if let Ok(p) = std::env::var("REP_LOG") {
+            let s = format!("XLSX first_none={} closed={x} gap_us={}\n", first.is_none(), t.elapsed().as_micros());
+            std::fs::write(p, s).unwrap();
+        }
+        assert!(matches!(first, Some(Err(_))));
     }
 
     #[test]
