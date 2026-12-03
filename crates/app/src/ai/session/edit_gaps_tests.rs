@@ -177,3 +177,35 @@ fn a_length_text_keeps_its_sign_and_refuses_a_lone_comma() {
         assert_eq!(base(&r), was, "{text}");
     }
 }
+
+/// A bar leg and the second mesh spacing are lengths like the sizes: a bare text is in project units.
+#[test]
+fn bar_lengths_read_a_bare_text_in_project_units() {
+    use crate::elem::api;
+    use ddc_model::{RebarHook as H, RebarLayout as L, RebarSetSpec};
+    let mut fx = fixture();
+    let (beam, slab, stair) = (fx.ids["beam"], fx.ids["slab"], fx.ids["stair"]);
+    let m = &mut fx.ed.model;
+    let rtype = m.add_rebar_type("T8 units", 0.008, "A500", 0.032).unwrap();
+    let (pos, shape, hooks) = (ddc_model::RebarPos::Bottom, ddc_model::RebarShape::L, (H::None, H::None));
+    let long = L::Long { pos, count: 2, shape, hooks, leg: 0.0 };
+    let mesh = L::Area { faces: ddc_model::RebarFaces::Both, angle: 0.0, spacing: 0.2, minor_type: rtype, minor_spacing: 0.2 };
+    let mk = |kind: &str, host, layout| RebarSetSpec { host_kind: kind.into(), host, rtype, layout, mark: None };
+    let ids = m.add_rebar_sets(&[mk("beam", beam, long), mk("slab", slab, mesh)]).unwrap();
+    let value = |m: &ddc_model::Model, id, name: &str| -> f64 {
+        let rows = api::describe(m, "rebar_set", id).unwrap();
+        rows.into_iter().find(|r| r.name == name).unwrap().value.unwrap().parse().unwrap()
+    };
+    // metres per project unit, as the stair width takes it
+    let mut r = PureRun::of_editor(&fx.ed, "bar_lengths");
+    set_by_tool(&mut r, format!("stair:{stair}"), json!({"width": "1000"}));
+    let unit = r.core.ed.model.stair(stair).unwrap().width / 1000.0;
+    for (id, name) in [(ids[0], "leg"), (ids[1], "spacing2")] {
+        set_by_tool(&mut r, format!("rebar_set:{id}"), json!({(name): "300"}));
+        assert!((value(&r.core.ed.model, id, name) - 300.0 * unit).abs() < 1e-9, "{name} bare text");
+        set_by_tool(&mut r, format!("rebar_set:{id}"), json!({(name): "150 mm"}));
+        assert!((value(&r.core.ed.model, id, name) - 0.15).abs() < 1e-9, "{name} with a unit");
+        set_by_tool(&mut r, format!("rebar_set:{id}"), json!({(name): 0.25}));
+        assert!((value(&r.core.ed.model, id, name) - 0.25).abs() < 1e-9, "{name} number is metres");
+    }
+}
