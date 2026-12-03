@@ -27,6 +27,9 @@ STATES = {
     "jump376": done("chat"),
     "applied": "ai-demo build\nai-wait 30\nai-apply\nframes 20\n",
     "applied_up": "ai-demo build\nai-wait 30\nai-apply\nframes 20\n",
+    "clash": "ai-demo clash\nai-wait 30\nai-apply\nframes 30\nai-tab checks\nframes 40\n",
+    "two": "ai-demo steps\nai-wait 30\nai-apply\nframes 30\nai-tab changed\nframes 30\nai-demo more\nai-wait 30\nai-apply\nframes 40\n",
+    "two_up": "ai-demo steps\nai-wait 30\nai-apply\nframes 30\nai-tab changed\nframes 30\nai-demo more\nai-wait 30\nai-apply\nframes 40\n",
     "noconnection": "run ai.ask\nframes 30\n",
 }
 
@@ -36,7 +39,7 @@ def run(job):
     name = f"{lang}_{theme}_{size}_{state}"
     f = f"shots/{name}.txt"
     extra = ""
-    if state.startswith("jump") or state == "applied_up":
+    if state.startswith("jump") or state in ("applied_up", "two_up"):
         w, h = (int(v) for v in size.split("x"))
         x = (w - 480) if lang != "ar" else (200 if w == 1280 else 480)
         extra = f"scroll {x},{h - 270} 0,900\nframes 20\n"

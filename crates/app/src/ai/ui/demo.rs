@@ -101,8 +101,52 @@ fn turns(which: &str) -> Option<(&'static str, Vec<Vec<Script>>, ddc_ai::Mode)> 
             steps.push(text("Drafted six rooms in a row. Check them in the preview, then **Apply**."));
             Some(("Six rooms in a row, 6 by 5 m each", steps, ddc_ai::Mode::Propose))
         }
+        "clash" => {
+            let (_, steps, mode) = turns("steps")?;
+            Some(("Four walls and a column at each corner, around the ducts", steps, mode))
+        }
+        "more" => Some((
+            "One more wall to the right",
+            vec![
+                vec![Script::Tool {
+                    name: "create_elements".to_string(),
+                    args: serde_json::json!({"title": "One more wall", "cat": "wall", "items": [{"a": [10.0, 0.0], "b": [10.0, 6.0]}]}),
+                }],
+                text("Drafted one more wall."),
+            ],
+            ddc_ai::Mode::Propose,
+        )),
         _ => None,
     }
+}
+
+/// Opens or closes a tab under the newest result.
+pub fn tab(app: &mut EditorApp, which: &str) -> Result<(), String> {
+    use super::result_tabs::{act, Do, TabId};
+    let id = match which {
+        "changed" => TabId::Changed,
+        "checks" => TabId::Checks,
+        _ => return Err("ai-tab changed|checks".into()),
+    };
+    with(|st| act(&mut st.result, app, Do::Toggle(id)));
+    Ok(())
+}
+
+/// Ducts through the place of the walls and columns of `clash`, before the assistant draws them.
+fn ducts(app: &mut EditorApp) -> Result<(), String> {
+    use ddc_model::{MepDomain, MepSection, MepShape, Model, RunSpec, SystemKind};
+    let level = app.ed.level;
+    app.ed
+        .run_op(crate::editor::OpFn(Arc::new(move |m: &mut Model| {
+            let s = m.add_mep_system("SA-1", SystemKind::SupplyAir)?;
+            for x in [0.0, 4.0] {
+                let d = MepSection::new(MepDomain::Duct, MepShape::Rect { w: 0.4, h: 0.25 });
+                m.add_mep_run(&RunSpec::new(s, level, d, vec![(x, -2.0, 1.8), (x, 8.0, 1.8)]))?;
+            }
+            Ok(())
+        })))
+        .map(|_| ())
+        .map_err(|e| e.to_string())
 }
 
 /// A description and a reply with open questions, in the interface language.
@@ -169,6 +213,9 @@ fn seed_in(app: &mut EditorApp, which: &str) -> Result<(), String> {
             st.profiles = vec![fake::profile()];
         });
         return Ok(());
+    }
+    if which == "clash" {
+        ducts(app)?;
     }
     let (prompt, script, mode) = match which {
         "ask" | "ask-long" => {
