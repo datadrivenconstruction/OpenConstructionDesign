@@ -82,7 +82,7 @@ pub fn grips(m: &Model, id: i64, view: &str) -> Result<Vec<Grip>, Error> {
     };
     let mut out = vec![mk(Role::Move, c)];
     if r.spec.kind != "void" {
-        for k in [0, 1] {
+        for k in [0, 1].into_iter().filter(|_| id < 0) {
             out.push(mk(Role::Side(k), a + u * (r.spec.along + r.spec.width * f64::from(k))));
         }
         out.push(mk(Role::FlipFacing, c + left(u) * FACING_OFF));
