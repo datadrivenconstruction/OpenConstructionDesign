@@ -5,6 +5,7 @@
 
 use std::collections::BTreeSet;
 
+use ddc_app::editor::delete_deps::collect_exact;
 use ddc_app::editor::{Editor, Sel};
 use ddc_app::link::package;
 use ddc_app::link::publish::{package_draft, rows_of_model, DraftArgs};
@@ -69,7 +70,9 @@ fn a_draft_built_in_memory_passes_the_contract_and_diffs_against_the_tip() {
     assert_eq!(keys(&read_parquet(draft(&mut ed, None).1["elements.parquet"].clone()).unwrap()), keys(&tip_rows));
 
     // an edit, then the draft against the tip: diff.json names the removed wall
-    let (key, wall) = walls(&ed, true).remove(0);
+    // the first one that goes without a question (few dependents)
+    let quiet = |id: i64| !collect_exact(&ed.model, &[("wall".to_string(), id)], ed.level).needs_confirm();
+    let (key, wall) = walls(&ed, true).into_iter().find(|w| quiet(w.1)).expect("a wall with few dependents");
     ed.selection = vec![Sel::Wall(wall)];
     ed.delete_selection();
     let (m, files) = draft(&mut ed, Some((TIP.into(), tip_rows)));
@@ -90,7 +93,9 @@ fn a_wall_of_another_storey_goes_after_the_question_and_is_listed_as_removed() {
         validate(Doc::Diff, &diff).unwrap();
         diff["removed"].as_array().unwrap().iter().map(|k| k.as_str().unwrap().to_string()).collect()
     };
-    let there = |ed: &Editor| ed.model.element_keys().unwrap().contains_key(&("wall".to_string(), wall));
+    let there = |ed: &Editor| -> bool {
+        ed.model.sql().query_row("SELECT count(*) FROM wall WHERE id=?1", [wall], |r| r.get::<_, i64>(0)).unwrap() == 1
+    };
 
     ed.selection = vec![Sel::Wall(wall)];
     ed.delete_selection();
