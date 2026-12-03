@@ -877,6 +877,11 @@ fn copy_sides(
     for t in ["prop", "pparam_val", "elem_phase", "option_member", "solid_host"] {
         dup_side(db, s, t, ("kind", "ref"), k)?;
     }
+    // a key names one element: the new part gets its own
+    db.execute(
+        "DELETE FROM prop WHERE kind=?1 AND ref=?2 AND key IN (?3,?4)",
+        params![table, new, crate::keys::KEY_PROP, crate::keys::MINTED_PROP],
+    )?;
     dup_side(db, s, "geom_join", ("winner_kind", "winner"), k)?;
     dup_side(db, s, "geom_join", ("loser_kind", "loser"), k)?;
     dup_side(db, s, "rebar_cover", ("host_kind", "host"), k)?;
