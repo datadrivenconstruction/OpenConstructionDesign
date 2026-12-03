@@ -1138,6 +1138,73 @@ fn lone_opening_mirror_stays_hosted_and_turns_its_hand_or_side() {
 }
 
 #[test]
+fn a_refused_lift_names_the_host_to_lift() {
+    use crate::{Anchor, BraceSpec, ColumnSpec, MemberHost};
+    let mut f = fx();
+    let top = f.m.add_level("Top", 6.0).unwrap();
+    let mt = f
+        .m
+        .add_member_type("C", &ddc_geom::member::Shape::Rect { b: 0.3, h: 0.3 }, "Steel")
+        .unwrap();
+    let lv = f.lv;
+    let mut column = |x: f64| {
+        f.m.add_column(&ColumnSpec {
+            level: lv,
+            top_level: Some(top),
+            member_type: mt,
+            structural: true,
+            at: (x, 0.0),
+            base_offset: 0.0,
+            top_offset: 0.0,
+            rotation: 0.0,
+            top_at: None,
+        })
+        .unwrap()
+    };
+    let (c1, c2) = (column(0.0), column(5.0));
+    let footing = f
+        .m
+        .add_footing(&crate::FootingSpec {
+            level: lv,
+            column: Some(c1),
+            at: (0.0, 0.0),
+            rotation: 0.0,
+            round: false,
+            steps: vec![crate::FootingStep { w: 1.0, l: 1.0, h: 0.5 }],
+            top_offset: 0.0,
+            material: "C".into(),
+        })
+        .unwrap();
+    let on = |id| Some(Anchor { host: MemberHost::Column, id, t: 0.1 });
+    let brace = f
+        .m
+        .add_brace(&BraceSpec {
+            level: lv,
+            member_type: mt,
+            a: (0.0, 0.0, 0.3),
+            b: (5.0, 0.0, 2.7),
+            start: on(c1),
+            end: on(c2),
+            rotation: 0.0,
+        })
+        .unwrap();
+    let h = db_hash(&f.m);
+    let mut no = |ts: &[Target]| f.m.lift_elements(ts, 0.4).unwrap_err().to_string();
+    let e = no(&[Target::Footing(footing)]);
+    assert!(e.contains(&format!("lift column {c1} instead")), "{e}");
+    let e = no(&[Target::Brace(brace)]);
+    assert!(e.contains(&format!("lift column {c1} and column {c2} instead")), "{e}");
+    let e = no(&[Target::Column(c1), Target::Brace(brace)]);
+    assert!(e.contains(&format!("lift column {c2} instead")), "{e}");
+    assert_eq!(db_hash(&f.m), h, "a refused lift changes nothing");
+    // lifted with its host it goes up, and undo brings everything back
+    f.m.lift_elements(&[Target::Column(c1), Target::Footing(footing)], 0.4).unwrap();
+    assert_ne!(db_hash(&f.m), h);
+    f.m.undo().unwrap();
+    assert_eq!(db_hash(&f.m), h);
+}
+
+#[test]
 fn lift_raises_every_kind_with_a_height_and_undo_restores() {
     let mut f = fx();
     let w = f.wall((0.0, 0.0), (10.0, 0.0));
