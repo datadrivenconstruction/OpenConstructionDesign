@@ -794,3 +794,26 @@ fn a_key_is_not_a_longer_number() {
     assert!(!names("beam:123;brace:3", "beam:12"));
     assert!(names("beam:123;beam:12", "beam:12"));
 }
+
+#[test]
+fn second_part_takes_the_properties_but_not_the_key() {
+    let mut f = fx();
+    let b = f.make("beam");
+    let key = (Value::Text("b1/beam".into()), "");
+    f.m.set_prop("beam", b, crate::KEY_PROP, Some(key)).unwrap();
+    f.m.set_prop("beam", b, "Mark", Some((Value::Text("B7".into()), ""))).unwrap();
+    let new = f.m.split_line("beam", b, (4.0, 0.0)).unwrap();
+    let prop = |id: i64, key: &str| -> Option<String> {
+        f.m.db
+            .query_row(
+                "SELECT value FROM prop WHERE kind='beam' AND ref=?1 AND key=?2",
+                params![id, key],
+                |r| r.get(0),
+            )
+            .optional()
+            .unwrap()
+    };
+    assert_eq!(prop(new, "Mark").as_deref(), Some("B7"));
+    assert_eq!(prop(new, crate::KEY_PROP), None);
+    assert_eq!(prop(b, crate::KEY_PROP).as_deref(), Some("b1/beam"));
+}
