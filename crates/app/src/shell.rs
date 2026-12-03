@@ -734,9 +734,6 @@ impl EditorApp {
         }
         let pushes = self.ed.pushes;
         let ok = act(self);
-        if ok && matches!(self.sh.reg.resolve(id), "arch.wall" | "str.wall") {
-            self.ed.tool.picked = true;
-        }
         // the command may have armed a tool: the scope (and the lit command) follows now
         crate::interact::Interaction::refresh(&mut self.ed);
         self.reveal_tool_tab(id);
@@ -1371,8 +1368,8 @@ impl EditorApp {
             || ed.sketch.is_some()
             || ed.shape.is_some()
             || ed.model_tool().is_some()
-            // the wall tool is armed on an empty plan from the start; a tool the user picked hides it
-            || self.active_command().is_some_and(|c| c != "arch.wall" || ed.tool.picked)
+            // the wall tool is armed on an empty plan from the start; any other tool hides it
+            || self.active_command().is_some_and(|c| c != "arch.wall")
             || !ed.chain().is_empty()
             || crate::open::jobs(self).busy()
             || self.import_open
@@ -1380,8 +1377,6 @@ impl EditorApp {
             || crate::ai::ui::panel_shown()
             || self.plan.drawings.import_open
             || self.plan.drawings.has_pending());
-        // an Esc that just left a tool is not the card's
-        let was = self.plan.welcome;
         // the plan's own hint card stays hidden under the first-run chooser too
         self.plan.welcome = show || self.chooser_visible();
         if !show {
@@ -1389,7 +1384,7 @@ impl EditorApp {
         }
         // Esc dismisses the card for good; an open menu draws alone, the card waits under it
         let free = !ctx.wants_keyboard_input() && ctx.memory(|m| m.top_modal_layer().is_none());
-        if free && was && ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
+        if free && ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
             self.welcome_closed = true;
             self.plan.welcome = self.chooser_visible();
             return;
@@ -1515,9 +1510,6 @@ impl EditorApp {
                                 .collect();
                             let sub_h = subs.iter().map(|g| g.size().y).fold(0.0, f32::max);
                             let tile_h = (64.0 + sub_h + 12.0).max(88.0);
-                            // a caption of two lines takes its line from the gaps below: the card
-                            // keeps its size and covers no more of the plan
-                            let spare = ((tile_h - 88.0) / 18.0).min(1.0);
                             ui.horizontal(|ui| {
                                 ui.spacing_mut().item_spacing.x = gap;
                                 for (((id, icon, keys), title, _), sub) in tiles.iter().zip(subs) {
@@ -1579,7 +1571,7 @@ impl EditorApp {
                                     }
                                 }
                             });
-                            ui.add_space(12.0 - 4.0 * spare);
+                            ui.add_space(12.0);
                             ui.horizontal(|ui| {
                                 if ui.link(tutorial.as_str()).clicked() {
                                     fire.push("help.tutorial".into());
@@ -1591,7 +1583,7 @@ impl EditorApp {
                                     close = true;
                                 }
                             });
-                            ui.add_space(16.0 - 6.0 * spare);
+                            ui.add_space(16.0);
                             ui.label(
                                 RichText::new(recent_title.as_str())
                                     .font(th.font(Role::Caption))
@@ -1623,7 +1615,7 @@ impl EditorApp {
                                     close = true;
                                 }
                             }
-                            ui.add_space(20.0 - 8.0 * spare);
+                            ui.add_space(20.0);
                             let (r, _) = ui.allocate_exact_size(
                                 egui::vec2(ui.available_width(), 1.0),
                                 egui::Sense::hover(),

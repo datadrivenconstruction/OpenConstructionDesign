@@ -376,7 +376,6 @@ pub(super) fn show(
                         ed.set_mode(Mode::Polyline);
                         ed.tool.curtain = cw;
                         ed.tool.arc = !on;
-                        ed.tool.picked = true;
                         ed.tool.spline &= on;
                     }
                 }
@@ -386,7 +385,6 @@ pub(super) fn show(
                     if icon_toggle(ui, th, icons, "freeform", on, &name, &tip).clicked() {
                         ed.set_mode(Mode::Polyline);
                         ed.tool.spline = !on;
-                        ed.tool.picked = true;
                         ed.tool.arc &= on;
                     }
                 }
