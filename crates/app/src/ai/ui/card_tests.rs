@@ -1454,15 +1454,61 @@ fn the_way_to_the_end_of_the_talk_never_lies_on_text() {
     }
 }
 
-/// Scrolls the talk up until the row with the way back stands.
-fn scroll_up(p: &mut Pane, words: &str) {
+/// Scrolls the talk up, with the pointer at `on`, until the row with the way back stands.
+fn scroll_up(p: &mut Pane, on: egui::Pos2) {
     for _ in 0..12 {
-        let on = p.drawn.iter().filter(|t| t.0.contains(words)).map(|(_, at, clip)| at.intersect(*clip)).find(|r| r.is_positive());
-        let on = on.expect("text of the talk in sight").center();
         let wheel = egui::Event::MouseWheel { unit: egui::MouseWheelUnit::Point, delta: vec2(0.0, 60.0), modifiers: egui::Modifiers::NONE };
         let _ = p.frame(vec![egui::Event::PointerMoved(on), wheel]);
         p.settle();
     }
+}
+
+/// A place in the talk where `words` are in sight.
+fn in_talk(p: &Pane, words: &str) -> egui::Pos2 {
+    let on = p.drawn.iter().filter(|t| t.0.contains(words)).map(|(_, at, clip)| at.intersect(*clip)).find(|r| r.is_positive());
+    on.expect("text of the talk in sight").center()
+}
+
+#[test]
+fn the_way_to_the_end_takes_no_focus_from_the_talk() {
+    let cat = ddc_ui::Catalog::new(ddc_ui::Lang::En);
+    let (jump, chip) = (cat.t("ai.card.jump"), cat.t("ai.next.sources"));
+    let row = |p: &Pane| p.drawn.iter().any(|t| t.0 == jump);
+    let mut p = Pane::new();
+    for i in 0..12 {
+        p.st.log.push(Entry::Assistant(format!("answer {i} with enough words to run over more than one line of a narrow card")));
+    }
+    p.settle();
+    assert!(!row(&p), "at its end the talk needs no way to it");
+    let mut on_chip = None;
+    for _ in 0..150 {
+        let _ = p.frame(press(egui::Key::Tab, egui::Modifiers::NONE));
+        p.settle();
+        let Some(id) = p.ctx.memory(|m| m.focused()) else { continue };
+        let Some(r) = p.ctx.read_response(id) else { continue };
+        if p.drawn.iter().any(|t| t.0 == chip && r.rect.contains_rect(t.1)) && r.rect.height() < 60.0 {
+            on_chip = Some(id);
+            break;
+        }
+    }
+    let on_chip = on_chip.expect("Tab reaches the chip under the answer");
+    let on = in_talk(&p, "enough words");
+    scroll_up(&mut p, on);
+    assert!(row(&p), "the talk is scrolled up");
+    assert_eq!(p.ctx.memory(|m| m.focused()), Some(on_chip), "the keyboard stays where it was");
+}
+
+#[test]
+fn an_empty_low_card_has_no_way_to_the_end() {
+    let cat = ddc_ui::Catalog::new(ddc_ui::Lang::En);
+    let mut p = Pane::new();
+    p.h = 340.0;
+    for _ in 0..4 {
+        p.settle();
+    }
+    assert!(p.drawn.iter().any(|t| t.0 == cat.t("ai.state.idle")), "the examples stand");
+    let jump = cat.t("ai.card.jump");
+    assert!(!p.drawn.iter().any(|t| t.0 == jump), "no way to the end of a talk that has not begun");
 }
 
 #[test]
@@ -1475,7 +1521,8 @@ fn the_number_of_new_messages_takes_its_plural() {
             p.st.log.push(Entry::Assistant(format!("answer {i} with enough words to run over more than one line of a narrow card")));
         }
         p.settle();
-        scroll_up(&mut p, "enough words");
+        let on = in_talk(&p, "enough words");
+        scroll_up(&mut p, on);
         for label in [one, two] {
             p.st.log.push(Entry::Assistant("one more".into()));
             p.settle();
@@ -1547,9 +1594,10 @@ fn undo_of_the_last_change_stays_in_sight_in_a_low_card() {
         }
         let label = as_drawn(&ddc_ui::Catalog::new(lang).t("ai.receipt.undo"));
         let whole = |p: &Pane| p.drawn.iter().find(|t| label.contains(&t.0) && t.2.contains_rect(t.1)).map(|t| t.1.center());
-        assert!(whole(&p).is_some(), "{w} {lang:?}: no Undo in sight");
+        let at = whole(&p).unwrap_or_else(|| panic!("{w} {lang:?}: no Undo in sight"));
         // beside the way to the end too, and both whole
-        scroll_up(&mut p, "enough words");
+        // the talk ends right above the row, whatever of it is in sight there
+        scroll_up(&mut p, at - vec2(0.0, 26.0));
         let jump = as_drawn(&ddc_ui::Catalog::new(lang).t("ai.card.jump"));
         assert!(p.drawn.iter().any(|t| jump.contains(&t.0) && t.2.contains_rect(t.1)), "{w} {lang:?}: no way to the end");
         assert!(whole(&p).is_some(), "{w} {lang:?}: no Undo beside the way to the end");
