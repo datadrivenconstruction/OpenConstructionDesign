@@ -146,7 +146,7 @@ fn the_systems_window_shows_the_units_of_the_project() {
     use ddc_model::{MepDomain, MepSection, MepShape, RunSpec, SystemKind};
     let mut app = app();
     app.sh.cat = Catalog::new(Lang::En);
-    let lv = app.ed.model.levels().unwrap()[0].id;
+    let lv = app.ed.level;
     let sys = app.ed.model.add_mep_system("SA", SystemKind::SupplyAir).unwrap();
     let duct = MepSection::new(MepDomain::Duct, MepShape::Round { d: 0.254 });
     let pts = vec![(0.0, 0.0, 2.9), (8.0, 0.0, 2.9)];
