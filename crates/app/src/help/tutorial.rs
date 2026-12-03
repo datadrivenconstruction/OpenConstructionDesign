@@ -292,6 +292,10 @@ pub struct Tour {
     /// A new step: the host switches the ribbon tab to the step's button.
     pub entered: bool,
     loaded: bool,
+    /// Just opened: the step is checked against the model that is open now.
+    resumed: bool,
+    /// In the browser: steps that need the desktop program are passed over.
+    pub web: bool,
     /// Counters by model revision and level (not recomputed every frame).
     cache: Option<(u64, i64, [i64; FIELDS])>,
 }
@@ -318,7 +322,34 @@ impl Tour {
             }
         }
         self.open = true;
+        self.resumed = true;
         self.restart_step();
+    }
+    /// A guide left half way may come back in another project, or without its tool turned on.
+    /// Then it starts again, or asks for the tool first.
+    pub fn resume(&mut self, now: &Snap) {
+        if !std::mem::take(&mut self.resumed) || self.lesson < HOUSE || self.finished() {
+            return;
+        }
+        let steps = self.lesson().steps;
+        let first = steps.iter().position(|s| matches!(s.check, More(..)));
+        let gone = first.is_some_and(|i| match steps[i].check {
+            More(f, _) => i < self.step && now.get(f) == 0,
+            _ => false,
+        });
+        if gone {
+            self.go(self.lesson, 0);
+        } else if self.step > 0 {
+            if let Active(id) = steps[self.step - 1].check {
+                if now.active.as_deref() != Some(id) {
+                    self.go(self.lesson, self.step - 1);
+                }
+            }
+        }
+    }
+    /// The browser cannot write a PDF file.
+    fn off_here(&self, step: usize) -> bool {
+        self.web && self.lesson().steps.get(step).is_some_and(|s| s.cmd == Some("data.export_pdf"))
     }
     pub fn go(&mut self, lesson: usize, step: usize) {
         self.lesson = lesson.min(COUNT - 1);
@@ -350,8 +381,7 @@ impl Tour {
         self.advance();
     }
     pub fn back(&mut self) {
-        if self.step > 0 {
-            let s = self.step - 1;
+        if let Some(s) = (0..self.step).rev().find(|s| !self.off_here(*s)) {
             self.go(self.lesson, s);
         }
     }
@@ -377,6 +407,9 @@ impl Tour {
     }
     /// Check the current step; true means it counted.
     pub fn tick(&mut self, now: &Snap) -> bool {
+        if self.off_here(self.step) {
+            self.advance();
+        }
         let Some(step) = self.current() else {
             return false;
         };
