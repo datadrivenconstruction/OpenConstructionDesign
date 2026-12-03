@@ -28,6 +28,12 @@ jobs:
           set -o pipefail
           go() { echo "== $1"; SPEED_K=$2 SPEED_LEVELS=$3 timeout 5400 cargo test -q -p ddc-app --release --locked --test speed_two -- --ignored --nocapture 2>&1 | grep -E "ROW|INFO|panicked|error|test result"; }
           { nproc; go 10k 70 1; go 50k10 50 10; } 2>&1 | tee speed.txt
+      - name: write-protected file
+        if: always()
+        shell: bash
+        run: |
+          mkdir -p shots
+          cargo test -q -p ddc-model --release --locked --lib a_write_protected -- --nocapture 2>&1 | tail -15 | tee shots/protected.txt
       - name: pictures
         if: always()
         shell: bash
