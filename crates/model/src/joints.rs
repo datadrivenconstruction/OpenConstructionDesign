@@ -660,8 +660,19 @@ impl Model {
     }
 
     /// Moves and turns instance `b` so its connector meets `a`'s, and ties the two with a rigid
-    /// joint when `a` can take joints, in one undo step. Returns the plan and the joint id.
+    /// joint when `a` can take joints, in one undo step; runs on `b` follow it. Returns the plan
+    /// and the joint id.
     pub fn mate_connectors(
+        &mut self,
+        a: (i64, &str),
+        b: (i64, &str),
+    ) -> Result<(MatePlan, Option<i64>), Error> {
+        self.mep_follow("mate_connectors", &[crate::Target::Component(b.0)], false, |m| {
+            m.mate_now(a, b)
+        })
+    }
+
+    fn mate_now(
         &mut self,
         a: (i64, &str),
         b: (i64, &str),
