@@ -251,4 +251,33 @@ mod tests {
         m.undo().unwrap();
         assert!((m.wall_type_layers_full(t).unwrap()[1].thickness - 0.25).abs() < 1e-12);
     }
+
+    #[test]
+    fn ai_layers_without_a_role_keep_the_guess_but_are_not_chosen() {
+        use ddc_model::wall_types::Align;
+        let (mut m, t) = model();
+        let base = vec![
+            TypeLayer::new("plaster", 0.02, LayerFn::Finish1),
+            TypeLayer::new("brick", 0.25, LayerFn::Structure),
+        ];
+        m.edit_wall_type(t, "AI test", &base, Align::Core).unwrap();
+        for (mat, th) in [("concrete", 0.2), ("insulation", 0.1)] {
+            let add = LayerAct::Add { at: Some(1), layer: new_layer(mat, th, None).unwrap() };
+            let ls = layers_after(&m, t, &add).unwrap();
+            m.edit_wall_type(t, "AI test", &ls, Align::Core).unwrap();
+        }
+        let got = m.wall_type_layers_full(t).unwrap();
+        let of = |mat: &str| got.iter().find(|l| l.material == mat).unwrap().clone();
+        assert_eq!(of("concrete").function, LayerFn::Structure);
+        assert_eq!(of("concrete").priority, LayerFn::Structure.priority());
+        assert_eq!(of("insulation").function, LayerFn::Insulation);
+        assert_eq!(of("insulation").priority, LayerFn::Insulation.priority());
+        let n = |cond: &str| -> i64 {
+            m.sql()
+                .query_row(&format!("SELECT count(*) FROM wall_layer_flag WHERE wtype=?1 AND {cond}"), [t], |r| r.get(0))
+                .unwrap()
+        };
+        assert_eq!(n("function IS NOT NULL"), 2, "only the two chosen layers store a function");
+        assert_eq!(n("core<>0"), 1, "only the chosen structure is a core");
+    }
 }

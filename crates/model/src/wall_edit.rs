@@ -43,6 +43,8 @@ const COLUMNS: &[(&str, &str, &str)] = &[
     ("wall_region", "mrid", "INTEGER"),
     // layer function key (`wall_types::LayerFn`); NULL: guessed from the material
     ("wall_layer_flag", "function", "TEXT"),
+    // structure guessed from the material and never chosen (function stays NULL)
+    ("wall_layer_flag", "function_guess", "TEXT"),
 ];
 
 use crate::schema::has_col;

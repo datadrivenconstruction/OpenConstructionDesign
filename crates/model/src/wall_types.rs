@@ -446,6 +446,7 @@ pub(crate) fn remap_flags(db: &Connection, id: i64, from: &[Option<i64>], inv: I
         .restore(db, "wall_layer_flag", "wtype", id)?;
     db.execute("DELETE FROM wall_layer_flag WHERE wtype=?1", [id])?;
     let has_fn = has_col(db, "wall_layer_flag", "function")?;
+    let kept = read_guess(db, id)?;
     for (i, p) in from.iter().enumerate() {
         let Some((core, pri, f)) = p.and_then(|p| old.get(&p)) else {
             continue;
@@ -455,6 +456,12 @@ pub(crate) fn remap_flags(db: &Connection, id: i64, from: &[Option<i64>], inv: I
                 "INSERT INTO wall_layer_flag(wtype, pos, core, priority, function) VALUES (?1,?2,?3,?4,?5)",
                 params![id, i as i64, core, pri, f],
             )?;
+            if let Some(g) = p.and_then(|p| kept.get(&p)) {
+                db.execute(
+                    "UPDATE wall_layer_flag SET function_guess=?3 WHERE wtype=?1 AND pos=?2",
+                    params![id, i as i64, g],
+                )?;
+            }
         } else {
             db.execute(
                 "INSERT INTO wall_layer_flag(wtype, pos, core, priority) VALUES (?1,?2,?3,?4)",
@@ -463,6 +470,18 @@ pub(crate) fn remap_flags(db: &Connection, id: i64, from: &[Option<i64>], inv: I
         }
     }
     Ok(inv)
+}
+
+/// Structure guesses kept beside the flags (`function_guess`), by position.
+fn read_guess(db: &Connection, id: i64) -> Result<BTreeMap<i64, String>, Error> {
+    if !has_table(db, "wall_layer_flag")? || !has_col(db, "wall_layer_flag", "function_guess")? {
+        return Ok(BTreeMap::new());
+    }
+    let mut st = db.prepare(
+        "SELECT pos, function_guess FROM wall_layer_flag WHERE wtype=?1 AND function_guess IS NOT NULL",
+    )?;
+    let v = st.query_map([id], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<_, _>>()?;
+    Ok(v)
 }
 
 /// Layers of a type with functions: stored ones first, then the core flag, then a guess; a type
@@ -475,6 +494,7 @@ fn read_layers(db: &Connection, id: i64) -> Result<Vec<TypeLayer>, Error> {
         .query_map([id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
         .collect::<Result<_, _>>()?;
     let flags = read_flags(db, id)?;
+    let kept = read_guess(db, id)?;
     let mut stored_any = false;
     let mut out: Vec<TypeLayer> = base
         .into_iter()
@@ -493,6 +513,8 @@ fn read_layers(db: &Connection, id: i64) -> Result<Vec<TypeLayer>, Error> {
                 _ => {
                     guessed = true;
                     match LayerFn::guess(&material) {
+                        // a kept structure guess (never chosen) reads back as that guess
+                        LayerFn::Structure if kept.contains_key(&pos) => LayerFn::Structure,
                         LayerFn::Structure => LayerFn::Finish1,
                         g => g,
                     }
@@ -542,9 +564,11 @@ fn write_layers(db: &Connection, id: i64, layers: &[TypeLayer]) -> Result<(), Er
             (l.function == LayerFn::Structure, Some(l.function.key()))
         };
         let pri = (!l.guessed || l.priority != l.function.priority()).then_some(l.priority as i64);
+        // a guessed structure would read back as a finish layer without this mark
+        let keep = (l.guessed && l.function == LayerFn::Structure).then_some("structure");
         db.execute(
-            "INSERT OR REPLACE INTO wall_layer_flag(wtype, pos, core, priority, function) VALUES (?1,?2,?3,?4,?5)",
-            params![id, pos as i64, core, pri, func],
+            "INSERT OR REPLACE INTO wall_layer_flag(wtype, pos, core, priority, function, function_guess)              VALUES (?1,?2,?3,?4,?5,?6)",
+            params![id, pos as i64, core, pri, func, keep],
         )?;
     }
     Ok(())
