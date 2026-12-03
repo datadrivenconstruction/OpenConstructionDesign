@@ -6,5 +6,27 @@
  "ai_result.tip.changed": "この結果で作成・変更・削除された要素",
  "ai_result.tip.params": "この結果の変更できる値",
  "ai_result.tip.checks": "この結果で増えた、または悪化した問題",
- "ai_result.tip.totals": "この結果の前後の数量"
+ "ai_result.tip.totals": "この結果の前後の数量",
+ "ai_result.checks.idle": "最後の変更のあと、まだチェックしていません。",
+ "ai_result.checks.clean": "これらの要素に新しい問題は見つかりませんでした。",
+ "ai_result.checks.note": "チェックに合格しても、建築基準への適合を証明するものではありません。",
+ "ai_result.checks.run": "再チェック",
+ "ai_result.checks.run.tip": "この結果の要素をチェックします",
+ "ai_result.checks.new": "新規",
+ "ai_result.checks.worse": "悪化",
+ "ai_result.checks.show": "表示",
+ "ai_result.checks.show.tip": "選択して拡大",
+ "ai_result.checks.fix": "修正",
+ "ai_result.checks.fix.tip": "1回の操作で元に戻せます",
+ "ai_result.checks.ask": "AIに聞く",
+ "ai_result.checks.ask.tip": "AIが修正案を作ります。適用するまで何も変わりません。",
+ "ai_result.checks.ask_busy.tip": "AIの処理が終わるまでお待ちください",
+ "ai_result.checks.fixed": "修正しました",
+ "ai_result.checks.not_fixed": "修正できませんでした: {e}",
+ "ai_result.checks.title": {
+  "other": "新しい指摘 #件"
+ },
+ "ai_result.checks.more": {
+  "other": "ほか#件は表示していません"
+ }
 }
