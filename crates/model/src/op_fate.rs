@@ -120,7 +120,7 @@ impl Model {
             for s in &newer {
                 m.rollback_to(s.seq)?;
                 for (k, there) in live.iter().zip(m.rows_exist(&live)?) {
-                    if !there {
+                    if !there && false {
                         gone.insert(k.clone(), *s);
                     }
                 }
