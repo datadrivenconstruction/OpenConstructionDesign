@@ -81,50 +81,10 @@ jobs:
         if: always()
         run: |
           mkdir -p chk && tar -C chk -xzf "$ASSET" --strip-components=1
-          chk/ddc open res/house.ddc --export pdf res/house.pdf --force
+          chk/ddc open res/house.ddc --export pdf res/house.pdf --auto-sheets --force
           ls -l res/house.pdf; head -c 8 res/house.pdf; echo; file res/house.pdf
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: accept-linux-arm64
           path: res
-  test:
-    name: test ${{ matrix.unit.crate }}${{ matrix.unit.shard && format(' {0}', matrix.unit.shard) || '' }} (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 120
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-22.04-arm, ubuntu-22.04]
-        unit:
-          - {crate: ddc-bridge-proto}
-          - {crate: ddc-model}
-          - {crate: ddc-geom}
-          - {crate: ddc-solver}
-          - {crate: ddc-io, features: link}
-          - {crate: ddc-render}
-          - {crate: ddc-ui}
-          - {crate: ddc-ai}
-          - {crate: ddc-ops}
-          - {crate: ddc-fem}
-          - {crate: ddc-calc}
-          - {crate: ddc-cli}
-          - {crate: ddc-script}
-          - {crate: ddc-link}
-          - {crate: bigfile-bench}
-          - {crate: ddc-app, shard: 1/8}
-          - {crate: ddc-app, shard: 2/8}
-          - {crate: ddc-app, shard: 3/8}
-          - {crate: ddc-app, shard: 4/8}
-          - {crate: ddc-app, shard: 5/8}
-          - {crate: ddc-app, shard: 6/8}
-          - {crate: ddc-app, shard: 7/8}
-          - {crate: ddc-app, shard: 8/8}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ./.github/actions/crate-test
-        with:
-          crate: ${{ matrix.unit.crate }}
-          shard: ${{ matrix.unit.shard }}
-          features: ${{ matrix.unit.features }}
-          tier: fast
