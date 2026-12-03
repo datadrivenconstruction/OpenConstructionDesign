@@ -148,7 +148,7 @@ pub fn scripts_for(lang: Lang) -> Vec<Script> {
         Lang::Ko => vec![Script::Korean],
         _ => vec![],
     };
-    v.extend([Script::Symbols, Script::Math, Script::Blocks, Script::Emoji, Script::Names]);
+    v.extend([Script::Symbols, Script::Math, Script::Blocks, Script::Emoji]);
     v
 }
 
