@@ -8,7 +8,7 @@
 use std::cell::RefCell;
 use std::sync::Arc;
 
-use crate::editor::{Editor, OpFn};
+use crate::editor::{Editor, OpFn, Sel};
 use crate::shell::EditorApp;
 use crate::status::Severity;
 use crate::ui_kit::{self, Tokens};
@@ -223,13 +223,29 @@ fn with<R>(f: impl FnOnce(&mut State) -> R) -> R {
     ST.with(|s| f(&mut s.borrow_mut()))
 }
 
-/// Selected solid (plan, 3D, properties).
+/// The solid picked last; its handles are live while it is the selection ([`own`]).
 pub fn selected() -> Option<i64> {
     with(|s| s.sel)
 }
 
 pub fn select(id: Option<i64>) {
     with(|s| s.sel = id);
+}
+
+/// The solid whose handles are live: the only item of the editor selection.
+fn own(ed: &Editor) -> Option<i64> {
+    let id = selected()?;
+    (ed.selection == [sel_of(id)]).then_some(id)
+}
+
+fn sel_of(id: i64) -> Sel {
+    Sel::Ext(crate::scene_ids::EXT_SOLID, id)
+}
+
+/// Select one solid, in the editor selection like any other element.
+fn take(ed: &mut Editor, id: i64) {
+    select(Some(id));
+    ed.selection = vec![sel_of(id)];
 }
 
 /// Reset the sketch and drag state (tool change).
@@ -1048,7 +1064,7 @@ fn edit(ed: &mut Editor, id: i64, s: SolidSpec) {
 fn select_event(ed: &mut Editor, e: Event) -> bool {
     match e {
         Event::Press(p) => {
-            let Some(id) = selected().filter(|_| ed.selection.is_empty()) else {
+            let Some(id) = own(ed) else {
                 return false;
             };
             let Ok(spec) = ed.model.solid(id) else {
@@ -1091,9 +1107,9 @@ fn select_event(ed: &mut Editor, e: Event) -> bool {
             let (c, _) = ranked(ed, p);
             let at = h.and_then(|id| c.iter().position(|x| *x == id));
             with(|s| s.cycle = (!c.is_empty()).then(|| (p, c, at.unwrap_or(usize::MAX))));
-            select(h);
-            if h.is_some() {
-                ed.selection.clear();
+            match h {
+                Some(id) => take(ed, id),
+                None => select(None),
             }
             h.is_some()
         }
@@ -1109,8 +1125,7 @@ fn select_event(ed: &mut Editor, e: Event) -> bool {
             });
             match next {
                 Some(id) => {
-                    select(Some(id));
-                    ed.selection.clear();
+                    take(ed, id);
                     true
                 }
                 None => false,
@@ -1120,8 +1135,9 @@ fn select_event(ed: &mut Editor, e: Event) -> bool {
             if with(|s| s.drag.take()).is_some() {
                 return true;
             }
-            if selected().is_some() && ed.selection.is_empty() {
+            if own(ed).is_some() {
                 select(None);
+                ed.selection.clear();
                 with(|s| s.cycle = None);
                 return true;
             }
@@ -1131,29 +1147,13 @@ fn select_event(ed: &mut Editor, e: Event) -> bool {
     }
 }
 
-/// Delete the selected solid (Delete); false — no solid selected.
-pub fn delete_selected(ed: &mut Editor) -> bool {
-    if !ed.selection.is_empty() {
-        return false;
-    }
-    let Some(id) = selected() else {
-        return false;
-    };
-    match ed.run_op(OpFn(Arc::new(move |m: &mut Model| m.delete_solid(id)))) {
-        Ok(()) => select(None),
-        Err(e) => ed.say(Severity::Error, crate::constraints_ui::report(&e)),
-    }
-    true
-}
-
 // ---------- 3D ----------
 
 /// Selection from 3D: true — the scene element is a solid.
 pub fn select_scene(ed: &mut Editor, e: Option<u32>) -> bool {
     match e.filter(|e| (SOLID_BASE..SOLID_BASE + SOLID_SPAN).contains(e)) {
         Some(e) => {
-            select(Some((e - SOLID_BASE) as i64));
-            ed.selection.clear();
+            take(ed, (e - SOLID_BASE) as i64);
             true
         }
         None => {
@@ -1164,10 +1164,7 @@ pub fn select_scene(ed: &mut Editor, e: Option<u32>) -> bool {
 }
 
 pub fn highlight(ed: &Editor) -> Option<(u32, u32)> {
-    if !ed.selection.is_empty() {
-        return None;
-    }
-    let e = SOLID_BASE + selected()? as u32;
+    let e = SOLID_BASE + own(ed)? as u32;
     Some((e, e + 1))
 }
 
@@ -1329,10 +1326,8 @@ fn bufs(key: (i64, u64), s: &SolidSpec, u: Units) -> Bufs {
 /// Properties panel of the selected solid; false — no solid selected.
 pub fn props(ui: &mut egui::Ui, t: &Tokens, ed: &mut Editor, cat: &Catalog) -> bool {
     with(|s| s.lang = Some(cat.lang));
-    // a solid picked in 3D sits in the shared selection; anything else there is not ours
     match ed.selection.as_slice() {
-        [] => {}
-        [crate::editor::Sel::Ext(c, id)] if *c == crate::scene_ids::EXT_SOLID => select(Some(*id)),
+        [Sel::Ext(c, id)] if *c == crate::scene_ids::EXT_SOLID => select(Some(*id)),
         _ => {
             select(None);
             return false;
@@ -1478,11 +1473,7 @@ pub fn props(ui: &mut egui::Ui, t: &Tokens, ed: &mut Editor, cat: &Catalog) -> b
         edit(ed, id, s);
     }
     if delete {
-        if ed.selection.is_empty() {
-            delete_selected(ed);
-        } else {
-            ed.delete_selection();
-        }
+        ed.delete_selection();
     }
     true
 }
@@ -1558,7 +1549,7 @@ pub fn paint(
     t: &Tokens,
     to_s: &dyn Fn(V2) -> Pos2,
 ) {
-    let sel = selected().filter(|_| ed.selection.is_empty());
+    let sel = own(ed);
     with_items(ed, |items| {
         for it in items {
             let hot = sel == Some(it.id);
@@ -1918,6 +1909,35 @@ mod tests {
         e.undo();
         assert!(e.model.solids(None).unwrap().is_empty());
         assert_eq!(selected(), None);
+    }
+
+    #[test]
+    fn a_click_on_a_solid_selects_it_like_any_other_element() {
+        let mut e = Editor::new_in_memory().unwrap();
+        arm(&mut e, Kind::Extrusion, false, Lang::En);
+        sketch(&mut e, &[v2(0.0, 0.0), v2(2.0, 0.0), v2(2.0, 1.0), v2(0.0, 1.0)]);
+        e.handle(Event::Key(Key::Escape));
+        let id = e.model.solids(None).unwrap()[0].0;
+        e.handle(Event::Click(v2(1.0, 0.5)));
+        assert_eq!(e.selection, [sel_of(id)]);
+        assert_eq!(own(&e), Some(id), "its handles are live");
+        // another selection takes the handles away, and Delete does not reach the solid
+        e.selection.clear();
+        assert_eq!((own(&e), highlight(&e)), (None, None));
+        e.delete_selection();
+        assert_eq!(e.model.solids(None).unwrap().len(), 1);
+        // Esc, a click on empty ground and the undo of its creation each drop it
+        e.handle(Event::Click(v2(1.0, 0.5)));
+        e.handle(Event::Key(Key::Escape));
+        assert!(e.selection.is_empty());
+        e.handle(Event::Click(v2(1.0, 0.5)));
+        e.handle(Event::Click(v2(40.0, 40.0)));
+        assert!(e.selection.is_empty());
+        e.handle(Event::Click(v2(1.0, 0.5)));
+        e.undo();
+        assert!(e.model.solids(None).unwrap().is_empty());
+        assert!(e.selection.is_empty(), "{:?}", e.selection);
+        select(None);
     }
 
     #[test]
