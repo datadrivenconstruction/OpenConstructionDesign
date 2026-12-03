@@ -17,7 +17,7 @@ use ddc_model::scope::{
 };
 use ddc_model::Model;
 use serde_json::{json, Value as J};
-use std::time::{SystemTime, UNIX_EPOCH};
+use web_time::{SystemTime, UNIX_EPOCH};
 
 /// Most characters of this chat kept to check quotes against.
 const WORDS_KEPT: usize = 40_000;
