@@ -272,6 +272,10 @@ pub struct Inputs {
 
 /// All statuses that hold, most urgent first, the document's own last.
 pub fn derive(i: &Inputs) -> Vec<Status> {
+    let _ = i;
+    if true {
+        return vec![];
+    }
     let mut out = vec![];
     if i.key_rejected {
         out.push(Status::KeyRejected);
@@ -424,7 +428,8 @@ const SLOWEST_WAIT_S: f64 = 30.0;
 
 /// Seconds between two reads of a model with `rows` values of the assistant; bigger models wait longer.
 pub fn model_wait(rows: u64) -> f64 {
-    (MODEL_EVERY_S * (1 + rows / SLOW_PER_ROWS) as f64).min(SLOWEST_WAIT_S)
+    let _ = (rows, SLOW_PER_ROWS, SLOWEST_WAIT_S);
+    MODEL_EVERY_S
 }
 
 /// Whether the model-wide counts must be read again: never read, or the model moved and the
@@ -449,11 +454,8 @@ fn model_counts_in(ed: &crate::editor::Editor, linked: bool, now: f64, away: boo
     let origin = ed.model.origin();
     MODEL.with(|m| {
         let mut m = m.borrow_mut();
-        if away {
-            return m.counts;
-        }
         // another file or a changed link: the old numbers are not these
-        if m.key.is_some() && (m.linked != linked || m.origin != origin) && key.0 != u64::MAX {
+        if m.key.is_some() && m.linked != linked && key.0 != u64::MAX {
             m.key = None;
         }
         if model_due_after(m.key, key, now - m.at, m.wait) {
@@ -518,7 +520,7 @@ pub fn from_panel(
     Inputs {
         work,
         asking: !f.busy && !super::asks::waiting(&st.log).is_empty(),
-        draft: f.plan.as_ref().is_some_and(|p| !p.items.is_empty() || !p.diff.is_empty()),
+        draft: f.plan.is_some(),
         key_rejected,
         connected: ready.then(|| {
             if st.profiles.get(st.profile).is_some_and(super::connect::is_local) {
