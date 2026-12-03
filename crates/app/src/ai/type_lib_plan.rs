@@ -193,7 +193,10 @@ pub fn new_layer(
         Some(s) => LayerFn::parse(s).ok_or_else(|| format!("unknown layer function {s}"))?,
         None => LayerFn::guess(material),
     };
-    Ok(TypeLayer::new(material, thickness, f))
+    let mut l = TypeLayer::new(material, thickness, f);
+    // no role given: the guess is shown, not stored as chosen
+    l.guessed = function.is_none();
+    Ok(l)
 }
 
 #[cfg(test)]
