@@ -1,49 +1,61 @@
 name: web-erp-release
-# Builds the browser editor, packs ddc-web-editor/1 + ddc-web-release/1 for a GitHub release,
-# signs the zip and checks it with the ERP's own installer code. The maintainer then attaches the
+# Builds the browser editor (or takes the one release.yml built for the same commit), packs
+# ddc-web-editor/1 + ddc-web-release/1 for a GitHub release, signs the zip and checks it with the ERP's own installer code. The maintainer then attaches the
 # artifact to the release and commits latest-web.json to erp-link/release/ (docs/BROWSER.md).
 # Manual only: the signing key is a repository secret and never reaches pull request runs.
 on:
   workflow_dispatch:
     inputs:
       version: {description: 'browser release version, for example 1.2.0-web.1', required: true}
+      bundle_run: {description: 'optional: green release run of this tag that already built this version', default: ''}
 permissions:
   contents: read
 env:
-  CARGO_TERM_COLOR: never
-  CARGO_INCREMENTAL: "0"
   WEB_VERSION: ${{ inputs.version }}
   ERP_COMMIT: 8667ba4d1db439798611c2e8515b0c3b2af616cc
 jobs:
+  build:
+    if: ${{ !inputs.bundle_run }}
+    uses: ./.github/workflows/web-build.yml
+    with:
+      version: ${{ inputs.version }}
   release:
+    needs: build
+    if: ${{ !cancelled() && (needs.build.result == 'success' || (needs.build.result == 'skipped' && inputs.bundle_run)) }}
     runs-on: ubuntu-latest
-    timeout-minutes: 150
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      actions: read
     steps:
       - uses: actions/checkout@v4
       - name: version format
         run: echo "$WEB_VERSION" | grep -Eqx '[0-9]+\.[0-9]+\.[0-9]+-web\.[0-9]+'
-      - name: toolchain
+      - name: tools
         run: |
-          rustup toolchain install 1.95.0 --profile minimal --target wasm32-unknown-unknown
-          rustup default 1.95.0
-          sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends clang llvm binaryen minisign
+          sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends minisign
           pip install brotli cryptography httpx
-          want=$(awk '/^name = "wasm-bindgen"$/ {getline; gsub(/version = |"/, ""); print; exit}' Cargo.lock)
-          curl -sSL "https://github.com/wasm-bindgen/wasm-bindgen/releases/download/$want/wasm-bindgen-$want-x86_64-unknown-linux-musl.tar.gz" | tar -xz -C "$RUNNER_TEMP"
-          echo "WASM_BINDGEN=$RUNNER_TEMP/wasm-bindgen-$want-x86_64-unknown-linux-musl/wasm-bindgen" >> "$GITHUB_ENV"
-      - name: release version (this checkout only)
-        run: |
-          awk -v v="$WEB_VERSION" '/^\[workspace.package\]/ {s=1} s && /^version = / && !d {print "version = \"" v "\""; d=1; next} {print}' Cargo.toml > Cargo.toml.new
-          mv Cargo.toml.new Cargo.toml
-          grep -n "^version" Cargo.toml | head -2
-      - name: build bundle
+      # what gets signed must come from a green release run of exactly this commit
+      - name: bundle of an earlier run
+        if: inputs.bundle_run
         env:
-          CC_wasm32_unknown_unknown: clang
-          AR_wasm32_unknown_unknown: llvm-ar
-          CARGO_TARGET_DIR: ${{ runner.temp }}/tgt
-          BUNDLE_JOBS: "4"
-          PYTHON: python3
-        run: bash tools/web/build_bundle.sh
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ inputs.bundle_run }}
+        run: |
+          echo "$RUN" | grep -Eqx '[0-9]+'
+          got=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN" --jq '[.path, .event, .conclusion, .head_sha, .head_repository.full_name] | join(" ")')
+          want=".github/workflows/release.yml push success $GITHUB_SHA $GITHUB_REPOSITORY"
+          [ "$got" = "$want" ] || { echo "run $RUN is '$got', wanted '$want'"; exit 1; }
+          gh run download "$RUN" -R "$GITHUB_REPOSITORY" -n web-unsigned
+      - uses: actions/download-artifact@v4
+        if: ${{ !inputs.bundle_run }}
+        with:
+          name: web-unsigned
+      - name: unpack and compare
+        run: |
+          mkdir -p dist && tar -xzf web-unsigned.tar.gz -C dist
+          [ "$(cat dist/web-version.txt)" = "$WEB_VERSION" ] || { echo "bundle is $(cat dist/web-version.txt)"; exit 1; }
+          [ "$(cat dist/web-commit.txt)" = "$GITHUB_SHA" ] || { echo "bundle is of $(cat dist/web-commit.txt)"; exit 1; }
       - name: zip and feed
         run: python3 tools/web/bundle_manifest.py release dist/web-editor --tag "v$WEB_VERSION" --out dist/web-release
       - name: sign

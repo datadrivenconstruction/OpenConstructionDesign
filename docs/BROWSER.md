@@ -92,6 +92,8 @@ settings. The ERP session stays with the ERP.
    `OpenConstructionDesign-v<version>-web.zip` with precompressed copies of each file, writes the
    feed `latest-web.json` (`ddc-web-release/1`: version, bridge, zip URL, size and SHA-256), signs
    the zip with minisign and checks the result with the ERP's own installer code.
+   A release tag already builds the same bundle, unsigned, beside the desktop programs. Give that
+   run's number as `bundle_run` to sign it instead of building it again.
 2. The zip and its `.minisig` signature are attached to the GitHub release `v<version>`, and the
    feed is committed to `erp-link/release/latest-web.json` on `main`.
 3. The ERP reads that feed (by default from
