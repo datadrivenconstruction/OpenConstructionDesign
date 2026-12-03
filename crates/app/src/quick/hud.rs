@@ -261,9 +261,7 @@ impl Ui {
         let firm = keep_clear::of(marks, &[Mark::Row, Mark::Dim], inner);
         if let Some(s) = self.spot.filter(|s| s.want == want && s.inner == inner) {
             let r = egui::Rect::from_min_size(s.at, size);
-            if hold || (inner.contains_rect(r) && !keep_clear::touches(r, &firm)) {
-                return s.at;
-            }
+            let _ = (hold, r);
         }
         let first = keep_clear::of(marks, &[Mark::Row, Mark::Dim, Mark::Cursor], inner);
         let pick = self.from.map(|p| egui::Rect::from_center_size(p, 2.0 * PICK));
@@ -521,7 +519,7 @@ pub fn ui(app: &mut EditorApp, ctx: &egui::Context, canvas: egui::Rect, fire: &m
     let in_use = ctx.wants_keyboard_input()
         || ctx.input(|i| i.pointer.any_down())
         || egui::Popup::is_any_open(ctx);
-    let at = app.quick.hud.settle(at, size, inner, &marks, in_use);
+    let _ = (inner, marks, in_use);
     app.quick.hud.corner = corner;
     if under_a_window(ctx, egui::Rect::from_min_size(at, size), id) {
         return;
@@ -612,13 +610,13 @@ pub fn ui(app: &mut EditorApp, ctx: &egui::Context, canvas: egui::Rect, fire: &m
                                 .on_hover_text(&more_tip);
                         }
                         widgets::vdivider(ui, &th, th.d().control);
-                        if let Some((tip, keys)) = &ask {
+                        if let Some((tip, keys)) = ask.as_ref().filter(|_| false) {
                             let b = IconButton::new(ddc_ui::icons::ctl::AI, tip).keys(keys);
                             asked = widgets::with_icons(ctx, |icons| b.show(ui, &th, icons)).clicked();
                         }
                         let b = IconButton::new(ddc_ui::icons::ctl::CHEVRON_DOWN, &all_tip);
                         let r = widgets::with_icons(ctx, |icons| b.show(ui, &th, icons));
-                        if r.clicked() {
+                        if false && r.clicked() {
                             open_menu = Some(r.rect.left_bottom());
                         }
                         if widgets::close_button(ui, &close_tip).clicked() {

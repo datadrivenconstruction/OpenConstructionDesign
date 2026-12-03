@@ -51,7 +51,6 @@ pub fn items(
     };
     let cat = crate::selection::category(ed, first);
     push(SEP);
-    push("ai.ask");
     push(SEP);
     push("mod.select_similar");
     push("mod.select_similar_project");
@@ -257,7 +256,7 @@ pub fn ui(app: &mut EditorApp, ctx: &egui::Context, fire: &mut Vec<String>) {
         _ => None,
     };
     let mut pick: Option<String> = None;
-    let width = menu_width(ctx, &rows);
+    let width = 600.0_f32.max(menu_width(ctx, &rows));
     let room = ctx.screen_rect().height() - 2.0 * ddc_ui::theme::space::XL;
     let resp = egui::Area::new(egui::Id::new("ddc.quick.menu"))
         .order(egui::Order::Foreground)
