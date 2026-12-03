@@ -288,7 +288,12 @@ pub fn props(ui: &mut egui::Ui, ed: &mut Editor, ru: bool) {
     };
     let t = |k: &'static str| crate::tr_str(ru, k);
     let n = shown.eff.intents.len();
-    if !kit::heading_keyed(ui, "scope.title", t("scope.title"), (n > 0).then_some(n)) {
+    let e = &shown.eff;
+    let empty = n + e.excluded.len() + e.facts.len() + e.conflicts.len() == 0;
+    // nothing here yet: one closed line, so the form does not make every panel scroll
+    let key = if empty { "scope.title.empty" } else { "scope.title" };
+    ui.data_mut(|d| *d.get_persisted_mut_or(kit::section_id(key), !empty));
+    if !kit::heading_keyed(ui, key, t("scope.title"), (n > 0).then_some(n)) {
         return;
     }
     let th = ddc_ui::theme::of(ui.ctx());
