@@ -11,21 +11,28 @@ jobs:
   shots:
     runs-on: windows-latest
     timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        point: [e705acb40, 7893feef3, 592a702d0]
     steps:
       - run: git config --global core.autocrlf false
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - shell: bash
+        run: cp tools/toolbars_shots.py ../probe.py && git checkout -q --detach ${{ matrix.point }} && git log -1 --format=%H
       - shell: bash
         run: rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal && rustup default "$RUST_TOOLCHAIN"
       - uses: Swatinem/rust-cache@v2
         with:
           shared-key: shots2
-          save-always: true
       - shell: bash
         run: cargo build -p ddc-app --locked 2>&1 | tail -60; test -f target/debug/ddc-app.exe
       - shell: bash
-        run: python tools/toolbars_shots.py || true
+        run: python ../probe.py || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: shots
+          name: shots-${{ matrix.point }}
           path: shots/
