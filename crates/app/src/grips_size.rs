@@ -244,9 +244,11 @@ pub fn retarget(m: &Model, g: &Grip, d: &TempDim, value: f64) -> Option<V2> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::editor::{Editor, OpFn};
     use crate::geom_props::tests::fixture;
     use crate::grips::{apply, apply_value, compute as drag, dims, grips as all, outline};
     use ddc_model::FootingStep;
+    use std::sync::Arc;
 
     fn side(m: &Model, kind: Kind, id: i64, k: u8) -> Grip {
         all(m, kind, id)
@@ -263,27 +265,30 @@ mod tests {
     #[test]
     fn a_column_side_changes_only_this_column_and_undo_gives_it_back() {
         let mut fx = fixture();
-        let m = &mut fx.ed.model;
         let (id, beam) = (fx.ids["col"], fx.ids["beam"]);
-        let t0 = m.column(id).unwrap().member_type;
-        assert_eq!(m.beam(beam).unwrap().member_type, t0, "the beam shares the type");
-        let n = m.member_types().unwrap().len();
-        let g = side(m, Kind::Column, id, 0);
-        apply(m, &g, g.pos + v2(0.05, 0.3)).unwrap();
-        let (b, h) = col_size(m, id);
+        let ed = &mut fx.ed;
+        let t0 = ed.model.column(id).unwrap().member_type;
+        assert_eq!(ed.model.beam(beam).unwrap().member_type, t0, "the beam shares the type");
+        let n = ed.model.member_types().unwrap().len();
+        let pull = |ed: &mut Editor, to: V2| {
+            let g = side(&ed.model, Kind::Column, id, 0);
+            ed.run_op(OpFn(Arc::new(move |m: &mut Model| apply(m, &g, to)))).unwrap();
+        };
+        pull(ed, v2(40.25, 0.3));
+        let (b, h) = col_size(&ed.model, id);
         assert!((b - 0.5).abs() < 1e-9 && (h - 0.4).abs() < 1e-9, "{b} {h}");
-        assert_eq!(m.beam(beam).unwrap().member_type, t0);
-        assert_eq!(member_row(m, t0).unwrap().0.size(), (0.4, 0.4), "the shared type is not touched");
-        assert_eq!(m.column(id).unwrap().at, (40.0, 0.0), "the centre stays");
-        m.undo().unwrap();
-        assert_eq!(m.column(id).unwrap().member_type, t0);
-        assert_eq!(m.member_types().unwrap().len(), n, "one step takes the new type away too");
-        m.redo().unwrap();
+        assert_eq!(ed.model.beam(beam).unwrap().member_type, t0);
+        assert_eq!(member_row(&ed.model, t0).unwrap().0.size(), (0.4, 0.4), "the shared type is not touched");
+        assert_eq!(ed.model.column(id).unwrap().at, (40.0, 0.0), "the centre stays");
+        ed.undo();
+        assert_eq!(ed.model.column(id).unwrap().member_type, t0);
+        assert_eq!(ed.model.member_types().unwrap().len(), n, "one step takes the new type away too");
+        ed.redo();
+        assert!((col_size(&ed.model, id).0 - 0.5).abs() < 1e-9);
         // back to the old size: the old type is found again, no third one is made
-        let g = side(m, Kind::Column, id, 0);
-        apply(m, &g, v2(40.2, 0.0)).unwrap();
-        assert_eq!(m.column(id).unwrap().member_type, t0);
-        assert_eq!(m.member_types().unwrap().len(), n + 1);
+        pull(ed, v2(40.2, 0.0));
+        assert_eq!(ed.model.column(id).unwrap().member_type, t0);
+        assert_eq!(ed.model.member_types().unwrap().len(), n + 1);
     }
 
     #[test]
