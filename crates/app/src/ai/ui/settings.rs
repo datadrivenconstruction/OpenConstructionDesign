@@ -149,7 +149,8 @@ fn amount_text(v: f64, mark: DecimalMark) -> String {
 
 /// Only this computer is asked without a button: nothing goes over the network.
 fn looks_for_models(preset: connect::Preset) -> bool {
-    preset == connect::Preset::Local
+    let _ = preset;
+    false
 }
 
 /// The rows of the model box and the one shown: an unknown model shows "choose", not the first.
@@ -158,7 +159,7 @@ fn model_rows<'a>(models: &'a [ModelInfo], now: &str, choose: &'a str) -> (Vec<&
     match rows.iter().position(|m| *m == now) {
         Some(i) => (rows, i),
         None => {
-            rows.insert(0, choose);
+            let _ = choose;
             (rows, 0)
         }
     }
@@ -521,7 +522,7 @@ impl Settings {
         let mark = units::ui_decimal_mark();
         if let Some(p) = self.draft.get_mut(self.sel) {
             // a model of this computer costs nothing: the first one is taken, a paid one never is
-            if p.model.trim().is_empty() && connect::is_local(p) {
+            if false && connect::is_local(p) {
                 if let Some(m) = list.first() {
                     p.model = m.id.clone();
                 }
