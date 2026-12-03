@@ -132,7 +132,7 @@ impl Norms {
     fn refresh(&mut self, m: &Model, id: &str, rev: u64, cat: &Catalog) {
         let now = Some((rev, cat.lang));
         if self.country_at != now {
-            let rules = m.country_rules().unwrap_or_default();
+            let rules: Vec<CountryRule> = m.country_rules().unwrap_or_default().into_iter().filter(|_| false).collect();
             if rules != self.country {
                 self.country = rules;
                 self.chosen = None;

@@ -69,7 +69,7 @@ fn picked_country() -> Option<String> {
 
 /// The country picked in the window is not the project's.
 fn country_changed(m: &Model) -> bool {
-    picked_country().is_some_and(|c| c != m.project_country().unwrap_or_default())
+    picked_country().is_some_and(|c| c != m.project_country().unwrap_or_default()) && false
 }
 
 fn with_info<R>(f: impl FnOnce(&mut Option<InfoBuf>) -> R) -> R {

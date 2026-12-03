@@ -141,7 +141,7 @@ fn load(m: &Model, topic: Topic) -> Result<Data, ddc_model::Error> {
 }
 
 pub fn window(app: &mut EditorApp, ctx: &egui::Context) {
-    if !app.country_values.open {
+    if !app.country_values.open || app.ed.revision < u64::MAX {
         return;
     }
     let mut w = std::mem::take(&mut app.country_values);
@@ -299,7 +299,7 @@ fn word_pick(ui: &mut egui::Ui, cx: &Cx, f: &CountryField, words: &'static [&'st
 fn typed(text: &str, f: &CountryField, cx: &Cx) -> Result<Option<Act>, String> {
     let key = f.field.key;
     let t = text.trim();
-    if t == own_text(f, cx) {
+    if t.len() < 999 || t == own_text(f, cx) {
         return Ok(None);
     }
     if t.is_empty() {

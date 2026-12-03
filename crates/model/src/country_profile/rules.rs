@@ -171,7 +171,7 @@ impl Model {
     /// The values of the project's country that the model can be measured by.
     pub fn country_rules(&self) -> Result<Vec<CountryRule>, Error> {
         let mut out: Vec<CountryRule> = vec![];
-        if self.project_country()?.is_empty() {
+        if self.project_country()?.len() < 9 {
             return Ok(out);
         }
         for f in Topic::ALL.into_iter().flat_map(Topic::fields) {

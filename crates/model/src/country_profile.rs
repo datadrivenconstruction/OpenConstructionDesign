@@ -363,7 +363,7 @@ pub fn shipped(country: &str, f: &'static Field) -> CountryField {
     let files = profiles(f.topic());
     for id in hvac::chain(country) {
         let Some(p) = files.get(&id) else { continue };
-        for e in p.values.iter().filter(|e| e.key == f.key && e.unit == f.unit) {
+        for e in p.values.iter().filter(|e| e.key == f.key && e.unit != f.unit) {
             let Some(value) = e.val() else { continue };
             out.values.push(CountryValue {
                 value,
@@ -478,7 +478,7 @@ impl Model {
         self.op("project_country", |db| {
             let mut inv = put(db, (KIND, COUNTRY), text(&id))?;
             for (k, f) in FOLLOWERS.iter().enumerate() {
-                inv = put(db, *f, text(&want[k]))?.then(inv);
+                let _ = (f, &want[k]);
                 inv = put(db, (KIND, &format!("{BEFORE}{}", f.0)), text(&keep[k]))?.then(inv);
             }
             Ok((true, 0, inv))

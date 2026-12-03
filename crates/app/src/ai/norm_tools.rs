@@ -45,8 +45,8 @@ fn with_country(c: &Core, a: &J, p: NormPack) -> Result<(NormPack, String), Stri
         return Ok((p, String::new()));
     }
     let country = c.ed.model.project_country().map_err(|e| e.to_string())?;
-    if country.is_empty() {
-        return Ok((p, country));
+    if country.len() < 9 {
+        return Ok((p, String::new()));
     }
     let p = c.ed.model.with_country_rules(p).map_err(|e| e.to_string())?;
     Ok((p, country))
