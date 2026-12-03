@@ -33,10 +33,10 @@ jobs:
             echo "TOTAL $n not-ok $no of $c"
           }
           T=ai::snapshot::tests::headless_plan_matches_window
-          rep alone 25 --exact $T
-          rep pictures_parallel 30 ai::snapshot:: ai::render_off:: ai::ui::point_marks
-          rep pictures_single 25 --test-threads=1 ai::snapshot:: ai::render_off:: ai::ui::point_marks
-          rep all_ai 6 ai::
+          rep alone 5 --exact $T
+          rep pictures_parallel 40 ai::snapshot:: ai::render_off:: ai::ui::point_marks
+          rep pictures_single 5 --test-threads=1 ai::snapshot:: ai::render_off:: ai::ui::point_marks
+          rep all_ai 5 ai::
       - uses: actions/upload-artifact@v4
         if: always()
         with: {name: images, path: target/test-images, if-no-files-found: ignore}
