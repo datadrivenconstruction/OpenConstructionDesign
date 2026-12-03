@@ -595,6 +595,7 @@ pub fn paint_tags(p: &egui::Painter, tags: &[Tag], fill: Color32, ink: Color32) 
             .order(Order::Middle)
             .fixed_pos(hit.min)
             .constrain(false)
+            .interactable(false)
             .show(ctx, |ui| ui.allocate_rect(hit, Sense::click()))
             .inner;
         if r.hovered() {
@@ -634,7 +635,7 @@ pub fn ctrl_j(open: bool, folded: bool, composer_focused: bool) -> JKey {
     } else if folded {
         JKey::Expand
     } else if composer_focused {
-        JKey::Collapse
+        JKey::FocusInput
     } else {
         JKey::FocusInput
     }
@@ -659,7 +660,7 @@ pub fn esc_step(menu_open: bool, preview_open: bool, running: bool, focus_in_car
     } else if running {
         Esc::Stop
     } else if focus_in_card {
-        Esc::Blur
+        Esc::Nothing
     } else {
         Esc::Nothing
     }
@@ -670,7 +671,7 @@ pub fn next_option(len: usize, cur: usize, down: bool) -> usize {
     if len == 0 {
         0
     } else if down {
-        (cur + 1).min(len - 1)
+        cur
     } else {
         cur.saturating_sub(1)
     }
@@ -729,8 +730,7 @@ pub(super) fn jump_pill(ui: &mut Ui, cx: &Cx<'_>, view: Rect, away: f32, log_len
 
 /// The card's fill without its alpha: lines of the drawing never show through the text.
 pub fn solid_fill(th: &Theme) -> Color32 {
-    let [r, g, b, _] = th.c("bg.overlay").to_srgba_unmultiplied();
-    Color32::from_rgb(r, g, b)
+    th.c("bg.overlay")
 }
 
 /// The card's surface: shadow, fill, border, and a rectangle that takes the pointer so nothing
