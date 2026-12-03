@@ -116,6 +116,43 @@ data.
 > Source: e-Sbírka, Ministry of the Interior of the Czech Republic, CC BY 4.0 (CC BY 4.0)
 > Files: cz.json
 
+### Structural values
+
+`crates/model/data/country/structure/` holds single facts with their unit, source, clause and the day
+the source was read. Only values from sources with a licence that allows reuse, or in the public domain, are
+included. Some numbers were converted to other units; the printed number is kept beside them.
+They are a draft: a licensed engineer checks every value.
+
+> Source: Argentina.gob.ar, CC BY 4.0 (CC BY 4.0)
+> Files: ar.json
+>
+> Source: RIS, Federal Chancellery of Austria, CC BY 4.0 (CC BY 4.0)
+> Files: at.json
+>
+> Reproduced from federal law of Canada; not an official version (Reproduction of Federal Law Order, SI/97-5)
+> Files: ca.json
+>
+> Fuente de los datos: Agencia Estatal Boletín Oficial del Estado, https://www.boe.es (BOE legal notice, reuse licence of 27 Jun 2024)
+> Files: es.json
+>
+> Source: Finlex, Ministry of Justice of Finland, CC BY 4.0 (CC BY 4.0)
+> Files: fi.json
+>
+> Source: e-Gov Law Search, Digital Agency of Japan, PDL 1.0; values taken out of the text (Public Data License 1.0 (Japan))
+> Files: jp.json
+>
+> Source: Dutch national law database (Basiswettenbestand), CC0 1.0 (CC0 1.0 (Dutch national law database))
+> Files: nl.json
+>
+> Source: Lovdata, NLOD 2.0 (NLOD 2.0)
+> Files: no.json
+>
+> Source: Laws and Regulations Database, Ministry of Justice, OGDL 1.0 (Open Government Data License 1.0 (Taiwan))
+> Files: tw.json
+>
+> Source: eCFR, US federal law, public domain (Public domain (US federal law))
+> Files: us.json
+
 ## Fonts (SIL Open Font License 1.1)
 
 | Files | Font | Copyright | Notes |
