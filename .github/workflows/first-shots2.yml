@@ -27,12 +27,12 @@ jobs:
         run: |
           mkdir -p shots
           scene() {
-            for l in en de es ar; do
-              t=dark; [ "$l" = en ] && t=light
-              f="shots/$1-$l.txt"
-              printf 'size 1400x900\nlang %s\ntheme %s\n%s\nframes 6\nshot %s-%s.png\n' "$l" "$t" "$2" "$1" "$l" > "$f"
-              timeout 180 target/debug/ddc-app.exe --ui-shot "$f" > "shots/$1-$l.log" 2>&1 || echo "failed $1 $l"
-            done
+            for l in en de es ar; do for t in light dark; do
+              n="$1-$l-$t"; f="shots/$n.txt"
+              printf 'size 1280x800\nlang %s\ntheme %s\n%s\nshot %s.png\n' "$l" "$t" "$2" "$n" > "$f"
+              rm -rf "$PWD/ad"; mkdir -p "$PWD/ad/ddc-editor"; printf '%s' "${3:-}" > "$PWD/ad/ddc-editor/tutorial.txt"
+              APPDATA="$(cygpath -w "$PWD/ad")" timeout 180 target/debug/ddc-app.exe --ui-shot "$f" > "shots/$n.log" 2>&1 || echo "failed $n"
+            done; done
           }
           cat > models.py <<'P'
           import json
@@ -44,18 +44,15 @@ jobs:
           HTTPServer(("127.0.0.1", 11434), H).serve_forever()
           P
           python models.py > shots/server.log 2>&1 &
-          scene langs $'onboard 0\nframes 4\ntap 300,246\nframes 4'
-          scene model $'run ai.settings\nframes 4\ntap 700,390\nframes 60\nwait 4'
-          scene rows $'settings ai\nframes 4\nscroll 900,600 0,-900\nframes 4'
-          scene houselist $'ai-mode build\nframes 6\nrun help.tutorial\nframes 4'
-          one() {
-            l=$1; t=dark; [ "$l" = en ] && t=light
-            printf 'size 1400x900\nlang %s\ntheme %s\nai-mode build\nframes 6\ntap %s\nframes 8\nshot house-%s.png\n' "$l" "$t" "$2" "$l" > "shots/house-$l.txt"
-            timeout 180 target/debug/ddc-app.exe --ui-shot "shots/house-$l.txt" > "shots/house-$l.log" 2>&1 || echo "failed house $l"
-          }
-          one en 138,604; one de 158,650; one es 150,634; one ar 116,604
-          printf 'size 1024x768\nlang de\ntheme dark\nonboard 0\nframes 6\nshot small-wizard.png\n' > shots/small.txt
-          timeout 180 target/debug/ddc-app.exe --ui-shot shots/small.txt > shots/small.log 2>&1 || true
+          scene card $'onboard 0\nframes 6\nkey space\nframes 6'
+          scene langs2 $'onboard 0\nframes 6\nkey shift+tab\nkey shift+tab\nkey space\nframes 8'
+          scene langs3 $'onboard 0\nframes 6\nkey shift+tab\nkey shift+tab\nkey shift+tab\nkey space\nframes 8'
+          scene model $'run ai.settings\nframes 4\ntap 640,340\nwait 600\nframes 4'
+          scene deliver $'run help.tutorial\nframes 6' '0 0 0 8 0 0'
+          scene hint $'mode select\nrun ai.ask\nframes 6'
+          scene start $'run ui.start\nframes 6'
+          scene ask1 $'run ui.start\nframes 6\nkey tab\ntype Example\nkey enter\nframes 6'
+          scene ask2 $'run ui.start\nframes 6\nkey tab\nkey tab\ntype Example\nkey enter\nframes 6'
           ls shots
       - uses: actions/upload-artifact@v4
         if: always()
