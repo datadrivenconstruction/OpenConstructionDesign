@@ -43,7 +43,6 @@ pub fn seed(m: &mut Model, levels: u32) -> Result<i64, String> {
             .collect();
         m.add_wall_type(name, &specs).map_err(e)?;
     }
-    m.set_elec_standard(ddc_model::Standard::Iec).map_err(e)?;
     first.ok_or_else(|| "no level was made".into())
 }
 

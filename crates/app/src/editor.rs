@@ -427,8 +427,6 @@ impl Editor {
     /// Seed with names in `lang`.
     pub(crate) fn seed_model_lang(m: &mut Model, lang: ddc_ui::i18n::Lang) -> Result<i64, ddc_model::Error> {
         let n = |k: &str| crate::tr_in(lang, k, &[]);
-        // a model that already holds a project keeps its cable norm
-        let new = m.level_list()?.is_empty();
         let level = m.add_level(&n("project_seed.seed_level"), 0.0)?;
         let defs: [(String, &[(&str, f64)]); 3] = [
             (n("project_seed.seed_wall_partition"), &[("gypsum", 0.1)]),
@@ -464,9 +462,6 @@ impl Editor {
         // a new project starts with the country its language names; switching later changes nothing
         if let Some(id) = ddc_model::mep_country_for_lang(lang.code()) {
             m.set_mep_country(id)?;
-        }
-        if new {
-            m.set_elec_standard(ddc_model::Standard::Iec)?;
         }
         Ok(level)
     }
