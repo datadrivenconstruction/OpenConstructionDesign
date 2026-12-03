@@ -342,7 +342,8 @@ pub use find_text::{
 };
 pub use changes::{with_row_progress, Changes, ContentMark, EditState};
 pub use clip::{
-    clip_tables, Clip, ClipHost, ClipInst, ClipRows, ClipText, PasteOpts, PasteReport, PlaceLevel, CLIP_TEXT_MAX,
+    clip_tables, Clip, ClipHost, ClipInst, ClipRows, ClipText, PasteOpts, PasteReport, PlaceLevel,
+    CLIP_TEXT_MAX, NOTHING_PLACED, SAME_LEVEL, SKIP_HEIGHT, SKIP_NO_LEVEL, SKIP_ROOMS,
 };
 pub use reveal_order::{
     build_order as reveal_build_order, shift_of, stage_of as reveal_stage_of, Change as RevealChange,

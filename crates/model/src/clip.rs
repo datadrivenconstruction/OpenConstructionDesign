@@ -15,8 +15,11 @@ use crate::mass::Form;
 use crate::ops::{from_json, to_json, Inv, Snapshots};
 use crate::{Error, Model};
 
+mod levels;
 mod mat;
 pub(crate) mod reg;
+
+pub use levels::{NOTHING_PLACED, SAME_LEVEL, SKIP_HEIGHT, SKIP_NO_LEVEL, SKIP_ROOMS};
 
 const MARK: &str = "DDC-CLIP/1\n";
 /// A readable first line of the clipboard text: what was copied, before the payload.
@@ -2197,6 +2200,12 @@ pub(crate) struct Paster<'a> {
     hosts: HashMap<i64, &'a ClipHost>,
     /// Target lookups found by name: their children are left alone.
     kept: HashSet<(&'static str, i64)>,
+    /// Paste to levels: the rules of `levels` apply.
+    by_level: bool,
+    /// Height step of a paste onto a level.
+    shift: f64,
+    /// Rows of the snapshot that stay on their level: references keep the live element.
+    stays: HashSet<(String, i64)>,
     pub report: PasteReport,
 }
 
@@ -2219,6 +2228,9 @@ impl<'a> Paster<'a> {
             absent: HashSet::new(),
             hosts: clip.hosts.iter().map(|h| (h.0, h)).collect(),
             kept: HashSet::new(),
+            by_level: false,
+            shift: 0.0,
+            stays: HashSet::new(),
             report: PasteReport::default(),
         };
         p.map_levels(o.level)?;
@@ -2288,6 +2300,7 @@ impl<'a> Paster<'a> {
                 };
                 let base = clip.base_level.and_then(|b| self.src_elev.get(&b).copied());
                 let shift = base.map_or(0.0, |b| te - b);
+                self.shift = shift;
                 for (id, _, e) in &clip.levels {
                     if Some(*id) == clip.base_level {
                         self.levels.insert(*id, target);
@@ -2483,7 +2496,8 @@ impl<'a> Paster<'a> {
         if let Some(n) = self.lookup(t, id) {
             return Ok(Some(n));
         }
-        if self.keep_refs && has_table(self.db, t)? && self.alive(t, id)? {
+        let stays = !self.stays.is_empty() && self.stays.contains(&(t.to_string(), id));
+        if (self.keep_refs || stays) && has_table(self.db, t)? && self.alive(t, id)? {
             return Ok(Some(id));
         }
         Ok(None)
@@ -2676,6 +2690,10 @@ impl<'a> Paster<'a> {
             s.id.and_then(|c| at(c))
                 .and_then(|i| int(&row[i]))
                 .unwrap_or(0);
+        if let Some(why) = self.level_rule(s.t, id) {
+            self.skip(s.t, id, why);
+            return Ok(None);
+        }
         let mut v = row.to_vec();
         // levels
         let (mut src, mut dst) = (None, None);
@@ -2761,7 +2779,10 @@ impl<'a> Paster<'a> {
                         }
                         return Ok(None);
                     }
-                    None => v[i] = Value::Null,
+                    None => {
+                        v[i] = Value::Null;
+                        levels::free_footing(s.t, cols, &mut v);
+                    }
                 }
             }
         }
@@ -2866,7 +2887,8 @@ impl<'a> Paster<'a> {
                 let mapped = int(&v[ri]).and_then(|l| self.levels.get(&l).copied());
                 match mapped {
                     Some(n) if plan => v[ri] = Value::Integer(n),
-                    _ if !plan && self.same_project => {}
+                    // a section or a sheet shows the same place: a second copy would hide the first
+                    _ if !plan && self.same_project && !self.by_level => {}
                     _ => {
                         self.skip(s.t, id, "view");
                         return Ok(None);
@@ -3247,10 +3269,13 @@ fn paste_in(
     snaps: &mut Snapshots,
     clip: &Clip,
     o: &PasteOpts,
+    by_level: bool,
 ) -> Result<PasteReport, Error> {
     let mut p = Paster::new(db, clip, o)?;
+    p.by_level = by_level;
     p.paste_materials()?;
     p.run(snaps)?;
+    p.lift_terrains()?;
     p.paste_mesh_materials()?;
     crate::groups::paste_instances(db, clip, &p, o)?;
     Ok(p.report)
@@ -3271,10 +3296,11 @@ impl Model {
 
     /// Pastes a snapshot as one journal entry; an empty paste is an error with no undo step.
     pub fn clip_paste(&mut self, clip: &Clip, o: &PasteOpts) -> Result<PasteReport, Error> {
-        self.clip_paste_many(clip, std::slice::from_ref(o))
+        self.clip_paste_many(clip, std::slice::from_ref(o), false)
     }
 
     /// Paste onto selected levels: copy a floor onto several floors at once, one undo step.
+    /// What has no level or lives only in its host is skipped with a reason (`clip::levels`).
     pub fn clip_paste_levels(&mut self, clip: &Clip, levels: &[i64]) -> Result<PasteReport, Error> {
         // on the source floor of the same model the copy would land on top of the original
         let same = clip.project == project_token(&self.db)?;
@@ -3288,12 +3314,17 @@ impl Model {
             })
             .collect();
         if opts.is_empty() && !levels.is_empty() {
-            return invalid("paste: the elements are already on this level");
+            return invalid(SAME_LEVEL);
         }
-        self.clip_paste_many(clip, &opts)
+        self.clip_paste_many(clip, &opts, true)
     }
 
-    fn clip_paste_many(&mut self, clip: &Clip, opts: &[PasteOpts]) -> Result<PasteReport, Error> {
+    fn clip_paste_many(
+        &mut self,
+        clip: &Clip,
+        opts: &[PasteOpts],
+        by_level: bool,
+    ) -> Result<PasteReport, Error> {
         if clip.is_empty() || opts.is_empty() {
             return invalid("paste: clipboard is empty");
         }
@@ -3301,7 +3332,7 @@ impl Model {
         self.batch_in("wall_paste", &tables, |db, s| {
             let mut all = PasteReport::default();
             for o in opts {
-                let r = paste_in(db, s, clip, o)?;
+                let r = paste_in(db, s, clip, o, by_level)?;
                 all.created.extend(r.created);
                 all.skipped.extend(r.skipped);
                 for (dst, src) in [
@@ -3316,7 +3347,7 @@ impl Model {
                 }
             }
             if all.created.is_empty() {
-                return invalid("paste: no element could be placed");
+                return Err(levels::nothing_placed(clip, &all));
             }
             crate::constraints::verify(db)?;
             Ok(all)
