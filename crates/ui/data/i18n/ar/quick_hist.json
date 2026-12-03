@@ -83,6 +83,7 @@
  "quick.hud.area": "المساحة",
  "quick.hud.name": "الاسم",
  "quick.hud.close": "إخفاء",
+ "quick.hud.all": "كل أوامر التحديد",
  "quick.hud.bad": "تعذّر قراءة القيمة «{v}»",
  "quick.menu.repeat": "تكرار: {cmd}",
  "quick.menu.enter": "Enter",

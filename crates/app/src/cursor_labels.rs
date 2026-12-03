@@ -83,6 +83,7 @@ impl CursorLabels {
             if item.style == Style::Snap && !rested {
                 continue;
             }
+            crate::keep_clear::note(p.ctx(), crate::keep_clear::Mark::Cursor, r);
             match item.style {
                 Style::Dim(kind) => {
                     overlay::label_at(p, r.min, item.text, kind, ov);

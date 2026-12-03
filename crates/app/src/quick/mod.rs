@@ -276,7 +276,7 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context, area: egui::Rect, fire: &
     if !crate::ai::render_off::capturing() {
         overlay::recent_bar(app, ctx, area, fire);
     }
-    hud::ui(app, ctx, area);
+    hud::ui(app, ctx, area, fire);
     menu::ui(app, ctx, fire);
     if app.quick.hist_open {
         hist_win::ui(app, ctx);
