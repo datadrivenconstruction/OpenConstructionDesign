@@ -94,28 +94,7 @@ pub fn wall_flags(model: &Model) -> Result<BTreeMap<i64, bool>, String> {
     };
     let mut out = BTreeMap::new();
     for lid in levels {
-        let geoms: Vec<WallGeom> = {
-            let mut st = sql
-                .prepare(
-                    "SELECT w.id,w.ax,w.ay,w.bx,w.by,w.bulge,w.offset0,                     (SELECT COALESCE(SUM(thickness),0) FROM wall_type_layer WHERE wtype=w.wtype)                      FROM wall w WHERE w.level=?1 AND w.wtype IN (SELECT id FROM wall_type) ORDER BY w.id",
-                )
-                .map_err(e)?;
-            let rows = st
-                .query_map([lid], |r| {
-                    let total: f64 = r.get(7)?;
-                    let o0: Option<f64> = r.get(6)?;
-                    Ok((
-                        r.get(0)?,
-                        v2(r.get(1)?, r.get(2)?),
-                        v2(r.get(3)?, r.get(4)?),
-                        r.get(5)?,
-                        o0.unwrap_or(-total / 2.0),
-                        total,
-                    ))
-                })
-                .map_err(e)?;
-            rows.collect::<Result<_, _>>().map_err(e)?
-        };
+        let geoms = level_geoms(model, lid, None)?;
         if geoms.is_empty() {
             continue;
         }
@@ -125,11 +104,68 @@ pub fn wall_flags(model: &Model) -> Result<BTreeMap<i64, bool>, String> {
     Ok(out)
 }
 
+/// Walls of a level that have a wall type, or the one wall `only` of it.
+fn level_geoms(model: &Model, level: i64, only: Option<i64>) -> Result<Vec<WallGeom>, String> {
+    let e = |x: rusqlite::Error| x.to_string();
+    let mut st = model
+        .sql()
+        .prepare(
+            "SELECT w.id,w.ax,w.ay,w.bx,w.by,w.bulge,w.offset0, (SELECT COALESCE(SUM(thickness),0) FROM wall_type_layer WHERE wtype=w.wtype) FROM wall w WHERE w.level=?1 AND w.wtype IN (SELECT id FROM wall_type) AND (?2 IS NULL OR w.id=?2) ORDER BY w.id",
+        )
+        .map_err(e)?;
+    let rows = st
+        .query_map(rusqlite::params![level, only], |r| {
+            let total: f64 = r.get(7)?;
+            let o0: Option<f64> = r.get(6)?;
+            Ok((
+                r.get(0)?,
+                v2(r.get(1)?, r.get(2)?),
+                v2(r.get(3)?, r.get(4)?),
+                r.get(5)?,
+                o0.unwrap_or(-total / 2.0),
+                total,
+            ))
+        })
+        .map_err(e)?;
+    rows.collect::<Result<_, _>>().map_err(e)
+}
+
+/// The flag [`wall_flags`] gives `wall`, from the regions of its level alone
+/// (`Model::wall_regions`). `None`: no such wall on the level, or it has no wall type.
+pub fn wall_flag_in(model: &Model, level: i64, wall: i64, regions: &[Region]) -> Option<bool> {
+    let geoms = level_geoms(model, level, Some(wall)).ok()?;
+    resolve(model, regions, &geoms).get(&wall).copied()
+}
+
 #[cfg(test)]
 mod tests {
     use crate::ifc::{export_ifc, import_ifc};
     use ddc_model::{LayerSpec, Model, RoomSpec, WallSpec};
     use rusqlite::types::Value;
+
+    /// One wall asked alone gets the flag it has in the list of all walls.
+    #[test]
+    fn one_wall_has_the_flag_of_the_whole_list() {
+        let (mut m, walls) = box_model();
+        let lv: i64 = m.sql().query_row("SELECT level FROM wall WHERE id=?1", [walls[0]], |r| r.get(0)).unwrap();
+        let t: i64 = m.sql().query_row("SELECT wtype FROM wall WHERE id=?1", [walls[0]], |r| r.get(0)).unwrap();
+        let up = m.add_level("L2", 3.0).unwrap();
+        let mut more = vec![];
+        for (level, a, b) in [(lv, (3.0, 0.0), (3.0, 4.0)), (up, (0.0, 0.0), (6.0, 0.0))] {
+            let w = WallSpec { a, b, level, base_offset: 0.0, height: 3.0, wall_type: t, offset0: None };
+            more.push(m.add_wall(&w).unwrap());
+        }
+        // a value set by hand wins in both ways
+        m.set_prop("wall", walls[1], super::KEY, Some((Value::Integer(0), ""))).unwrap();
+        let all = super::wall_flags(&m).unwrap();
+        assert!(all.values().any(|v| *v) && all.values().any(|v| !*v), "{all:?}");
+        for (level, id) in walls.iter().chain(&more[..1]).map(|w| (lv, *w)).chain([(up, more[1])]) {
+            let regions = m.wall_regions(level).unwrap_or_default();
+            assert_eq!(super::wall_flag_in(&m, level, id, &regions), all.get(&id).copied(), "wall {id}");
+        }
+        assert_eq!(super::wall_flag_in(&m, up, walls[0], &[]), None);
+        assert_eq!(super::wall_flag_in(&m, lv, -1, &[]), None);
+    }
 
     /// 6 x 4 box of 0.2 m walls, ids in order bottom, right, top, left; one room inside.
     fn box_model() -> (Model, Vec<i64>) {

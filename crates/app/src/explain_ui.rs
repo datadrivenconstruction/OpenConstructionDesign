@@ -9,6 +9,7 @@ use crate::editor::{Editor, Sel};
 use crate::shell::EditorApp;
 use crate::ui_kit as kit;
 use ddc_geom::wall_edit::JoinKind;
+use ddc_model::ElementWarning;
 use ddc_ui::theme::space;
 use ddc_ui::Catalog;
 use rusqlite::OptionalExtension;
@@ -117,8 +118,14 @@ fn wall_facts(ed: &Editor, id: i64, cat: &Catalog, out: &mut Vec<Fact>) {
     }
 }
 
-/// Every fact about `s`, in reading order.
-pub fn facts(ed: &Editor, s: Sel, cat: &Catalog) -> Vec<Fact> {
+#[cfg(test)]
+fn facts(ed: &Editor, s: Sel, cat: &Catalog) -> Vec<Fact> {
+    facts_with(ed, s, cat, None)
+}
+
+/// Every fact about `s`, in reading order. `held`: the wall warnings of the model as it is now,
+/// if they are known already.
+fn facts_with(ed: &Editor, s: Sel, cat: &Catalog, held: Option<&[ElementWarning]>) -> Vec<Fact> {
     let Some((table, id)) = crate::phase_ui::sel_ref(s) else {
         return vec![];
     };
@@ -157,7 +164,8 @@ pub fn facts(ed: &Editor, s: Sel, cat: &Catalog) -> Vec<Fact> {
         }
     }
     if matches!(s, Sel::Wall(_)) {
-        for w in ed.model.wall_warnings().unwrap_or_default() {
+        let own = if held.is_none() { ed.model.wall_warnings().unwrap_or_default() } else { vec![] };
+        for w in held.unwrap_or(&own) {
             if w.table == table && w.id == id {
                 out.push(fact(cat, "warning", &[("text", &w.message)]));
             }
@@ -203,14 +211,14 @@ fn rules_section(ui: &mut egui::Ui, ed: &mut Editor, cat: &Catalog) {
 }
 
 /// Window body (apart from the frame, for the layout probes). `true`: close.
-pub fn body(ui: &mut egui::Ui, w: &mut Win, ed: &Editor, cat: &Catalog) -> bool {
+fn body(ui: &mut egui::Ui, w: &mut Win, ed: &Editor, cat: &Catalog, held: Option<&[ElementWarning]>) -> bool {
     let one = match ed.selection[..] {
         [s] => Some(s),
         _ => None,
     };
     let key = one.map(|s| (s, ed.model.change_head(), cat.lang));
     if key != w.at {
-        w.facts = one.map(|s| facts(ed, s, cat)).unwrap_or_default();
+        w.facts = one.map(|s| facts_with(ed, s, cat, held)).unwrap_or_default();
         w.at = key;
     }
     if w.facts.is_empty() {
@@ -254,7 +262,7 @@ pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
         .scroll_body()
         .show(ctx, |ui| {
             rules_section(ui, &mut a.ed, &a.sh.cat);
-            close = body(ui, &mut w, &a.ed, &a.sh.cat);
+            close = body(ui, &mut w, &a.ed, &a.sh.cat, a.held_wall_warnings());
         });
     w.open = open && !close;
     WIN.with(|s| *s.borrow_mut() = w);
@@ -322,7 +330,7 @@ mod tests {
         ddc_ui::theme::install_fonts(&ctx);
         let draw = |ed: &Editor, w: &mut Win| {
             let _ = ctx.run(egui::RawInput::default(), |ctx| {
-                egui::CentralPanel::default().show(ctx, |ui| body(ui, w, ed, &cat));
+                egui::CentralPanel::default().show(ctx, |ui| body(ui, w, ed, &cat, None));
             });
         };
         draw(&ed, &mut w);
@@ -333,6 +341,22 @@ mod tests {
         ed.selection = vec![Sel::Wall(id), Sel::Wall(ed.walls[1].id)];
         draw(&ed, &mut w);
         assert!(w.facts.is_empty(), "several elements: pick one");
+    }
+
+    /// The warnings of the last check stand in for a new check, with the same facts.
+    #[test]
+    fn known_warnings_are_not_searched_again() {
+        let (ed, id) = room();
+        let cat = Catalog::new(Lang::En);
+        let s = Sel::Wall(id);
+        // a wall without length, written past the editor, is a warning
+        ed.model.sql().execute("UPDATE wall SET bx=ax, by=ay WHERE id=?1", [id]).unwrap();
+        let held = ed.model.wall_warnings().unwrap();
+        assert!(held.iter().any(|x| x.id == id), "{held:?}");
+        let texts = |f: Vec<Fact>| f.into_iter().map(|f| (f.key, f.text)).collect::<Vec<_>>();
+        assert_eq!(texts(facts_with(&ed, s, &cat, Some(&held))), texts(facts(&ed, s, &cat)));
+        assert!(keys(&facts(&ed, s, &cat)).contains(&"warning"));
+        assert!(!keys(&facts_with(&ed, s, &cat, Some(&[]))).contains(&"warning"), "searched again");
     }
 
     #[test]
