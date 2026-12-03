@@ -127,17 +127,8 @@ pub fn state_key(s: &FrameStats) -> &'static str {
     }
 }
 
-/// Height the rows need at least; less than this is not worth a table.
-pub const ROOM_MIN: f32 = 48.0;
-
-/// Height left for the rows between `top` and the foot of `rect`.
-pub fn room(rect: egui::Rect, top: f32) -> f32 {
-    rect.bottom() - top - 64.0
-}
-
-/// Draws the table in the view's bottom-left corner, no higher than `top` (it scrolls then);
-/// its rectangle is used for the "cursor over overlay" check.
-pub fn show(v: &Viewport, ui: &mut egui::Ui, rect: egui::Rect, top: f32) -> Option<egui::Rect> {
+/// Draws the table in the view's bottom-left corner; its rectangle is used for the "cursor over overlay" check.
+pub fn show(v: &Viewport, ui: &mut egui::Ui, rect: egui::Rect) -> Option<egui::Rect> {
     if !v.nav.perf.shown {
         return None;
     }
@@ -152,8 +143,6 @@ pub fn show(v: &Viewport, ui: &mut egui::Ui, rect: egui::Rect, top: f32) -> Opti
         .show(&ctx, |ui| {
             egui::Frame::popup(ui.style()).show(ui, |ui| {
                 ui.strong(v.nav.t("v3d.perf.title"));
-                let room = room(rect, top).max(ROOM_MIN);
-                egui::ScrollArea::vertical().id_salt(id.with("scroll")).max_height(room).show(ui, |ui| {
                 egui::Grid::new(id.with("grid"))
                     .num_columns(2)
                     .spacing([12.0, 1.0])
@@ -167,7 +156,6 @@ pub fn show(v: &Viewport, ui: &mut egui::Ui, rect: egui::Rect, top: f32) -> Opti
                         ui.label(v.nav.t(state_key(&stats)));
                         ui.end_row();
                     });
-                });
             });
         });
     ctx.request_repaint_after(Duration::from_millis(250));

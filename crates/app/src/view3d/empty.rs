@@ -171,7 +171,6 @@ pub fn show(v: &mut Viewport, ui: &mut egui::Ui, rect: egui::Rect, scene: &Scene
     if clicked.is_some() {
         v.nav.empty_act = clicked;
     }
-    crate::top_stack::note_empty(&ctx, r.response.rect);
     Some(r.response.rect)
 }
 

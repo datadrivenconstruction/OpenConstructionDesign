@@ -251,15 +251,9 @@ pub fn tips(app: &mut EditorApp, ctx: &egui::Context, area: egui::Rect) {
         c.t("quick.tips.head"),
     );
     let mut act = 0;
-    let deck = egui::Id::new("ddc.quick.tips");
-    let size = ctx.memory(|m| m.area_rect(deck)).map_or(egui::vec2(336.0, 150.0), |r| r.size());
-    // no room: the deck comes back when the view is larger or the messages are gone
-    let Some(at) = crate::top_stack::free_spot(ctx, area, size, 12.0) else {
-        return;
-    };
-    egui::Area::new(deck)
+    egui::Area::new(egui::Id::new("ddc.quick.tips"))
         .order(ddc_ui::z::Z::Canvas.order())
-        .fixed_pos(at)
+        .fixed_pos(egui::pos2(area.right() - 340.0, area.top() + 12.0).max(area.left_top()))
         .show(ctx, |ui| {
             egui::Frame::popup(ui.style())
                 .inner_margin(egui::Margin::same(12))

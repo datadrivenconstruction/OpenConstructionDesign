@@ -323,14 +323,13 @@ pub fn strip_ui(a: &mut EditorApp, ctx: &egui::Context) {
     let mut relocate = false;
     let th = &a.sh.theme;
     let c = &a.sh.cat;
-    let view = a.chrome.fold.canvas;
-    crate::top_stack::area(ctx, view, "o5.strip")
+    egui::Area::new(egui::Id::new("o5.strip"))
+        .anchor(egui::Align2::CENTER_TOP, [0.0, 96.0])
         .show(ctx, |ui| {
             egui::Frame::popup(ui.style())
                 .fill(th.c("bg.panel"))
                 .show(ui, |ui| {
-                    ui.set_max_width(crate::top_stack::width(ctx, view, f32::INFINITY));
-                    ui.horizontal_wrapped(|ui| {
+                    ui.horizontal(|ui| {
                         let color = if st.warn {
                             th.c("warning")
                         } else {
