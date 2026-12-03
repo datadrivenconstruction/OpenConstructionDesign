@@ -233,6 +233,7 @@
  "ai.state.no_profile.action": "Připojit AI asistenta",
  "ai.state.no_profile.examples": "Zeptejte se po připojení, nebo to udělejte hned sami",
  "ai.state.no_profile.hint": "Použijte server na tomto počítači nebo hostovanou službu. Klíč zůstane v bezpečném úložišti systému.",
+ "ai.state.no_profile.kept": "Vaše otázka je uložena. Odešle se, jakmile se asistent připojí.",
  "ai.state.plan_ready": "Plán je připraven",
  "ai.state.preparing": "Příprava konceptu v tomto počítači",
  "ai.state.recomputing": "Přepočítávání plánu",

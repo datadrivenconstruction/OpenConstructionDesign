@@ -233,6 +233,7 @@
  "ai.state.no_profile.action": "Forbind AI-assistenten",
  "ai.state.no_profile.examples": "Spørg, når den er forbundet, eller gør det selv nu",
  "ai.state.no_profile.hint": "Brug en server på denne computer eller en hostet tjeneste. En nøgle forbliver i systemets sikre lager.",
+ "ai.state.no_profile.kept": "Dit spørgsmål er gemt. Det sendes, så snart assistenten er forbundet.",
  "ai.state.plan_ready": "Planen er klar",
  "ai.state.preparing": "Forbereder udkastet på denne computer",
  "ai.state.recomputing": "Genberegner planen",

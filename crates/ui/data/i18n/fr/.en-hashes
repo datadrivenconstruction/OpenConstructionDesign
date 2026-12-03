@@ -52,6 +52,7 @@
 "ai.settings.preset.gateway": "59e29db0",
 "ai.settings.preset.gateway_sub": "80f173c3",
 "ai.settings.unit_secs": "8126b678",
+"ai.state.no_profile.kept": "633cdcb5",
 "ai.state.preparing": "c6ae0c40",
 "ai.step.why.unknown_tool": "4eafd641",
 "ai.stream.local": "455f06fa",

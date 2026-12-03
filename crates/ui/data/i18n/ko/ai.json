@@ -233,6 +233,7 @@
  "ai.state.no_profile.action": "AI 어시스턴트 연결",
  "ai.state.no_profile.examples": "연결 후 질문하거나 지금 직접 하세요",
  "ai.state.no_profile.hint": "이 컴퓨터의 서버 또는 호스팅 서비스를 사용하세요. 키는 시스템의 보안 저장소에 보관됩니다.",
+ "ai.state.no_profile.kept": "질문이 보관되었습니다. 어시스턴트가 연결되면 한 번 전송됩니다.",
  "ai.state.plan_ready": "계획 준비됨",
  "ai.state.preparing": "이 컴퓨터에서 초안을 준비하는 중",
  "ai.state.recomputing": "계획 재계산 중",

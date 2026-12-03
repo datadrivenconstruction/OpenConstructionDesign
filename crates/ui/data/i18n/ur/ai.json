@@ -233,6 +233,7 @@
  "ai.state.no_profile.action": "AI معاون منسلک کریں",
  "ai.state.no_profile.examples": "منسلک ہونے کے بعد پوچھیں، یا ابھی خود کریں",
  "ai.state.no_profile.hint": "اس کمپیوٹر کا سرور یا ہوسٹڈ سروس استعمال کریں۔ کلید سسٹم کے محفوظ اسٹور میں رہتی ہے۔",
+ "ai.state.no_profile.kept": "آپ کا سوال محفوظ ہے۔ معاون کے جڑتے ہی یہ ایک بار بھیج دیا جائے گا۔",
  "ai.state.plan_ready": "پلان تیار ہے",
  "ai.state.preparing": "اس کمپیوٹر پر مسودہ تیار ہو رہا ہے",
  "ai.state.recomputing": "پلان دوبارہ حساب ہو رہا ہے",

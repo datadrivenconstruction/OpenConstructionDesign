@@ -233,6 +233,7 @@
  "ai.state.no_profile.action": "Csatlakoztassa az MI-asszisztenst",
  "ai.state.no_profile.examples": "Kérdezzen, ha csatlakoztatva van, vagy végezze el most saját kezűleg",
  "ai.state.no_profile.hint": "Használjon szervert ezen a számítógépen vagy hosztolt szolgáltatást. A kulcs a rendszer biztonságos tárolójában marad.",
+ "ai.state.no_profile.kept": "A kérdése megmarad. Az asszisztens csatlakoztatása után egyszer elküldjük.",
  "ai.state.plan_ready": "A terv kész",
  "ai.state.preparing": "Vázlat előkészítése ezen a számítógépen",
  "ai.state.recomputing": "A terv újraszámítása",

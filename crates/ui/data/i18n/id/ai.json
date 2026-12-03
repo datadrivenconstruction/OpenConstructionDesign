@@ -233,6 +233,7 @@
  "ai.state.no_profile.action": "Hubungkan asisten AI",
  "ai.state.no_profile.examples": "Tanya setelah terhubung, atau kerjakan sendiri sekarang",
  "ai.state.no_profile.hint": "Gunakan server di komputer ini atau layanan hosted. Kunci tersimpan di penyimpanan aman sistem.",
+ "ai.state.no_profile.kept": "Pertanyaan Anda disimpan. Pertanyaan dikirim sekali setelah asisten terhubung.",
  "ai.state.plan_ready": "Rencana siap",
  "ai.state.preparing": "Menyiapkan draf di komputer ini",
  "ai.state.recomputing": "Menghitung ulang rencana",

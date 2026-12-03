@@ -233,6 +233,7 @@
  "ai.state.no_profile.action": "Poveži AI asistenta",
  "ai.state.no_profile.examples": "Pitaj kad se poveže ili učini sam sada",
  "ai.state.no_profile.hint": "Koristi poslužitelj na ovom računalu ili hostirani servis. Ključ ostaje u sigurnoj pohrani sustava.",
+ "ai.state.no_profile.kept": "Tvoje pitanje je sačuvano. Šalje se jednom, čim se asistent poveže.",
  "ai.state.plan_ready": "Plan je spreman",
  "ai.state.preparing": "Priprema nacrta na ovom računalu",
  "ai.state.recomputing": "Ponovni izračun plana",

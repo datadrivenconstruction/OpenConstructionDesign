@@ -233,6 +233,7 @@
  "ai.state.no_profile.action": "Koble til AI-assistenten",
  "ai.state.no_profile.examples": "Spør når den er tilkoblet, eller gjør det selv nå",
  "ai.state.no_profile.hint": "Bruk en server på denne datamaskinen eller en hostet tjeneste. En nøkkel blir i systemets sikre lagring.",
+ "ai.state.no_profile.kept": "Spørsmålet ditt er lagret. Det sendes én gang når assistenten er tilkoblet.",
  "ai.state.plan_ready": "Planen er klar",
  "ai.state.preparing": "Forbereder utkastet på denne datamaskinen",
  "ai.state.recomputing": "Beregner planen på nytt",

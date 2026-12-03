@@ -233,6 +233,7 @@
  "ai.state.no_profile.action": "Connecter l'assistant IA",
  "ai.state.no_profile.examples": "Posez vos questions une fois connecté, ou faites-le vous-même maintenant",
  "ai.state.no_profile.hint": "Utilisez un serveur sur cet ordinateur ou un service hébergé. Une clé reste dans le coffre sécurisé du système.",
+ "ai.state.no_profile.kept": "Votre question est conservée. Elle sera envoyée dès que l'assistant sera connecté.",
  "ai.state.plan_ready": "Le plan est prêt",
  "ai.state.preparing": "Préparation du brouillon sur cet ordinateur",
  "ai.state.recomputing": "Recalcul du plan",

@@ -233,6 +233,7 @@
  "ai.state.no_profile.action": "AI yordamchisini ulang",
  "ai.state.no_profile.examples": "Ulangandan keyin so'rang yoki hozir o'zingiz bajaring",
  "ai.state.no_profile.hint": "Shu kompyuterdagi server yoki xizmatdan foydalaning. Kalit tizimning xavfsiz omborida saqlanadi.",
+ "ai.state.no_profile.kept": "Savolingiz saqlandi. Yordamchi ulanishi bilan bir marta yuboriladi.",
  "ai.state.plan_ready": "Reja tayyor",
  "ai.state.preparing": "Qoralama shu kompyuterda tayyorlanmoqda",
  "ai.state.recomputing": "Reja qayta hisoblanmoqda",

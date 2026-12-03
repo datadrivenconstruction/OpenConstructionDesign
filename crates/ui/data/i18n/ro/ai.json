@@ -233,6 +233,7 @@
  "ai.state.no_profile.action": "Conectează asistentul AI",
  "ai.state.no_profile.examples": "Întreabă după conectare sau fă singur acum",
  "ai.state.no_profile.hint": "Folosește un server de pe acest calculator sau un serviciu găzduit. Cheia rămâne în depozitul securizat al sistemului.",
+ "ai.state.no_profile.kept": "Întrebarea ta este păstrată. Va fi trimisă imediat ce asistentul este conectat.",
  "ai.state.plan_ready": "Planul este gata",
  "ai.state.preparing": "Se pregătește ciorna pe acest computer",
  "ai.state.recomputing": "Se recalculează planul",

@@ -233,6 +233,7 @@
  "ai.state.no_profile.action": "连接 AI 助手",
  "ai.state.no_profile.examples": "连接后即可提问，或立即自行操作",
  "ai.state.no_profile.hint": "使用本计算机上的服务器或托管服务。密钥保存在系统安全存储中。",
+ "ai.state.no_profile.kept": "你的问题已保留，助手连接后会发送一次。",
  "ai.state.plan_ready": "计划已就绪",
  "ai.state.preparing": "正在此电脑上准备草稿",
  "ai.state.recomputing": "正在重新计算计划",

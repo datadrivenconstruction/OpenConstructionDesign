@@ -233,6 +233,7 @@
  "ai.state.no_profile.action": "Ühenda tehisintellekti assistent",
  "ai.state.no_profile.examples": "Küsi pärast ühendamist või tee see kohe ise",
  "ai.state.no_profile.hint": "Kasuta selles arvutis olevat serverit või hostitud teenust. Võti jääb süsteemi turvahoidlasse.",
+ "ai.state.no_profile.kept": "Sinu küsimus on salvestatud. See saadetakse, kui assistent on ühendatud.",
  "ai.state.plan_ready": "Plaan on valmis",
  "ai.state.preparing": "Mustandit valmistatakse ette sellel arvutil",
  "ai.state.recomputing": "Plaani arvutamine uuesti",

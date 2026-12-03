@@ -233,6 +233,7 @@
  "ai.state.no_profile.action": "Anslut AI-assistenten",
  "ai.state.no_profile.examples": "Fråga när den är ansluten, eller gör det själv nu",
  "ai.state.no_profile.hint": "Använd en server på den här datorn eller en hostad tjänst. En nyckel stannar i systemets säkra lager.",
+ "ai.state.no_profile.kept": "Din fråga sparas. Den skickas när assistenten är ansluten.",
  "ai.state.plan_ready": "Planen är klar",
  "ai.state.preparing": "Förbereder utkastet på den här datorn",
  "ai.state.recomputing": "Räknar om planen",

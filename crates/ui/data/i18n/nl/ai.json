@@ -233,6 +233,7 @@
  "ai.state.no_profile.action": "Verbind de AI-assistent",
  "ai.state.no_profile.examples": "Vraag het zodra u verbonden bent, of doe het nu zelf",
  "ai.state.no_profile.hint": "Gebruik een server op deze computer of een gehoste service. Een sleutel blijft in de beveiligde opslag van het systeem.",
+ "ai.state.no_profile.kept": "Uw vraag is bewaard. Ze wordt eenmalig verzonden zodra de assistent is verbonden.",
  "ai.state.plan_ready": "Het plan is klaar",
  "ai.state.preparing": "Concept wordt voorbereid op deze computer",
  "ai.state.recomputing": "Het plan wordt opnieuw berekend",

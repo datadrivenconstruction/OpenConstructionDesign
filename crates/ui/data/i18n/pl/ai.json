@@ -233,6 +233,7 @@
  "ai.state.no_profile.action": "Połącz asystenta AI",
  "ai.state.no_profile.examples": "Zapytaj po połączeniu albo zrób to teraz sam",
  "ai.state.no_profile.hint": "Użyj serwera na tym komputerze lub usługi hostowanej. Klucz zostaje w bezpiecznym magazynie systemu.",
+ "ai.state.no_profile.kept": "Twoje pytanie zostało zachowane. Zostanie wysłane po połączeniu z asystentem.",
  "ai.state.plan_ready": "Plan jest gotowy",
  "ai.state.preparing": "Przygotowywanie szkicu na tym komputerze",
  "ai.state.recomputing": "Przeliczanie planu",

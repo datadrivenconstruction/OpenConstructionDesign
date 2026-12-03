@@ -233,6 +233,7 @@
  "ai.state.no_profile.action": "Kết nối trợ lý AI",
  "ai.state.no_profile.examples": "Hỏi sau khi kết nối, hoặc tự làm ngay bây giờ",
  "ai.state.no_profile.hint": "Dùng máy chủ trên máy này hoặc dịch vụ lưu trữ. Khóa được giữ trong kho bảo mật của hệ thống.",
+ "ai.state.no_profile.kept": "Câu hỏi của bạn được giữ lại. Nó sẽ được gửi một lần khi trợ lý được kết nối.",
  "ai.state.plan_ready": "Kế hoạch đã sẵn sàng",
  "ai.state.preparing": "Đang chuẩn bị bản nháp trên máy tính này",
  "ai.state.recomputing": "Đang tính lại kế hoạch",

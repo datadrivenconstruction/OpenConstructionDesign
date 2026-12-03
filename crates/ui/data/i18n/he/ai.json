@@ -233,6 +233,7 @@
  "ai.state.no_profile.action": "חבר את עוזר ה-AI",
  "ai.state.no_profile.examples": "שאל לאחר החיבור, או בצע בעצמך עכשיו",
  "ai.state.no_profile.hint": "השתמש בשרת על המחשב הזה או בשירות מאוחסן. המפתח נשאר באחסון המאובטח של המערכת.",
+ "ai.state.no_profile.kept": "השאלה שלך נשמרה. היא תישלח ברגע שהעוזר יתחבר.",
  "ai.state.plan_ready": "התוכנית מוכנה",
  "ai.state.preparing": "מכין את הטיוטה במחשב זה",
  "ai.state.recomputing": "מחשב מחדש את התוכנית",

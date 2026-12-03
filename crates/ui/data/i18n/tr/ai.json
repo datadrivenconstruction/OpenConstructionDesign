@@ -233,6 +233,7 @@
  "ai.state.no_profile.action": "Yapay zeka asistanını bağla",
  "ai.state.no_profile.examples": "Bağlandıktan sonra sorun veya şimdi kendiniz yapın",
  "ai.state.no_profile.hint": "Bu bilgisayardaki bir sunucuyu veya barındırılan bir servisi kullanın. Anahtar sistemin güvenli deposunda kalır.",
+ "ai.state.no_profile.kept": "Sorunuz saklandı. Asistan bağlandığında bir kez gönderilir.",
  "ai.state.plan_ready": "Plan hazır",
  "ai.state.preparing": "Taslak bu bilgisayarda hazırlanıyor",
  "ai.state.recomputing": "Plan yeniden hesaplanıyor",

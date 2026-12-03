@@ -233,6 +233,7 @@
  "ai.state.no_profile.action": "Yhdistä tekoälyavustaja",
  "ai.state.no_profile.examples": "Kysy, kun yhdistetty, tai tee se itse nyt",
  "ai.state.no_profile.hint": "Käytä tällä tietokoneella olevaa palvelinta tai hostattua palvelua. Avain pysyy järjestelmän suojatussa tallennustilassa.",
+ "ai.state.no_profile.kept": "Kysymyksesi on tallessa. Se lähetetään heti, kun avustaja on yhdistetty.",
  "ai.state.plan_ready": "Suunnitelma on valmis",
  "ai.state.preparing": "Luonnosta valmistellaan tällä tietokoneella",
  "ai.state.recomputing": "Lasketaan suunnitelma uudelleen",
