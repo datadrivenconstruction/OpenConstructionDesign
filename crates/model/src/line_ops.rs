@@ -1666,6 +1666,9 @@ impl Model {
 pub(super) fn align_piece(db: &Connection, t: Target, at: P) -> Result<(P, P), Error> {
     let (table, id) = table_of(t);
     target(table, id)?;
+    if table != "wall" {
+        return why("not_line", format!("{table} {id}"));
+    }
     hosted_line(db, table, id)?;
     if table == "brace" {
         held(db, t, (true, true))?;
