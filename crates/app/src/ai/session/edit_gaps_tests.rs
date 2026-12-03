@@ -82,3 +82,32 @@ fn a_size_number_is_metres_for_every_kind() {
     assert!(!o.is_error, "{}", o.text);
     assert_eq!(r.core.ed.model.raft(raft).unwrap().thickness, 0.5);
 }
+
+#[test]
+fn bars_and_a_spiral_stair_are_set_by_both_tools() {
+    let mut fx = fixture();
+    let (beam, stair) = (fx.ids["beam"], fx.ids["stair"]);
+    let m = &mut fx.ed.model;
+    let rtype = m.add_rebar_type("T8 gaps", 0.008, "A500", 0.032).unwrap();
+    let hooks = (ddc_model::RebarHook::None, ddc_model::RebarHook::None);
+    let (pos, shape) = (ddc_model::RebarPos::Bottom, ddc_model::RebarShape::Straight);
+    let layout = ddc_model::RebarLayout::Long { pos, count: 2, shape, hooks, leg: 0.0 };
+    let spec = ddc_model::RebarSetSpec { host_kind: "beam".into(), host: beam, rtype, layout, mark: None };
+    let bars = m.add_rebar_sets(&[spec]).unwrap()[0];
+    let mut a = PureRun::of_editor(&fx.ed, "bars_a");
+    set_by_tool(&mut a, format!("rebar_set:{bars}"), json!({"pos": "top", "hook_a": 90}));
+    set_by_tool(&mut a, format!("stair:{stair}"), json!({"spiral": [1.5, 0.3, 290]}));
+    let mut b = PureRun::of_editor(&fx.ed, "bars_b");
+    set_one(&mut b, format!("rebar_set:{bars}"), "pos", "top");
+    set_one(&mut b, format!("rebar_set:{bars}"), "hook_a", "90");
+    set_one(&mut b, format!("stair:{stair}"), "spiral", "[1.5,0.3,290]");
+    let m = &mut fx.ed.model;
+    for (t, id, n, v) in [("rebar_set", bars, "pos", "top"), ("rebar_set", bars, "hook_a", "90"), ("stair", stair, "spiral", "[1.5,0.3,290]")] {
+        crate::elem::api::set(m, t, id, n, v, &TypeScope::Auto).unwrap();
+    }
+    for r in [&a, &b] {
+        let got = &r.core.ed.model;
+        assert_eq!(got.rebar_set(bars).unwrap(), m.rebar_set(bars).unwrap());
+        assert_eq!(got.stair(stair).unwrap(), m.stair(stair).unwrap());
+    }
+}
