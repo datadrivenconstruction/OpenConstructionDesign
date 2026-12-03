@@ -810,7 +810,7 @@ const REAL_CASES: &[Real] = &[
             ("clt", "SELECT count(*) FROM wall_type_layer WHERE lower(material) LIKE '%clt%' OR lower(material) LIKE '%timber%'", 1.0, BIG)] },
     Real { id: "roof_trusses", area: "struct", base: "walls",
         prompt: "Make a roof truss for a 10 m span and place it every 1.2 m along the hall from y = 0 to y = 6, on top of the walls at 3 m.",
-        checks: &[("trusses", "SELECT (SELECT count(*) FROM truss) + (SELECT count(*) FROM comp c JOIN comp_type t ON t.id=c.ctype JOIN comp_family f ON f.id=t.family WHERE lower(f.name||f.category) LIKE '%truss%')", 5.0, 7.0)] },
+        checks: &[("trusses", "SELECT max((SELECT count(*) FROM truss), (SELECT count(*) FROM (SELECT y FROM (SELECT round(ay, 1) AS y, min(ax, bx) AS lo, max(ax, bx) AS hi, abs(ax - bx) AS dx, abs(az - bz) AS dz, min(az, bz) AS low, CASE WHEN az < bz THEN ax ELSE bx END AS foot, min(min(az, bz)) OVER w AS base, min(min(ax, bx)) OVER w AS x0, max(max(ax, bx)) OVER w AS x1 FROM beam WHERE abs(ay - by) < 0.05 WINDOW w AS (PARTITION BY round(ay, 1))) GROUP BY y HAVING max(hi) - min(lo) > 9.5 AND sum(dz > 0.1 AND dx > 0.1) >= 4 AND sum(dz > 0.1 AND low < base + 0.05 AND foot > x0 + 0.5 AND foot < x1 - 0.5) >= 2 AND sum(CASE WHEN dz < 0.01 AND low < base + 0.05 THEN dx ELSE 0 END) > 9.5))) + (SELECT count(*) FROM comp c JOIN comp_type t ON t.id=c.ctype JOIN comp_family f ON f.id=t.family WHERE lower(f.name||f.category) LIKE '%truss%')", 5.0, 7.0)] },
     Real { id: "conn_end_plates", area: "conn", base: "empty",
         prompt: "In a steel frame of 4 columns at (0, 0), (6, 0), (6, 5) and (0, 5), 4 m high, with beams between the column tops, connect every beam to its columns with bolted end plates.",
         checks: &[("cols", "SELECT count(*) FROM col", 4.0, 4.0), ("beams", "SELECT count(*) FROM beam", 4.0, BIG),
@@ -827,7 +827,7 @@ const REAL_CASES: &[Real] = &[
     Real { id: "conn_concrete_dowels", area: "conn", base: "empty",
         prompt: "Make a concrete frame of 4 columns 400 x 400 mm at (0, 0), (6, 0), (6, 5), (0, 5), 3.5 m high, with 300 x 500 mm beams on top, and reinforce each beam-column joint with dowel bars.",
         checks: &[("cols", "SELECT count(*) FROM col", 4.0, 4.0), ("beams", "SELECT count(*) FROM beam", 4.0, BIG),
-            ("rebar", "SELECT count(*) FROM rebar_set", 4.0, BIG), ("on_cols", BEAMS_ON_COLS, 0.7, 1.0)] },
+            ("rebar", "SELECT (SELECT count(*) FROM rebar_set) + (SELECT count(*) FROM steel_conn WHERE kind LIKE '%dowel%')", 4.0, BIG), ("on_cols", BEAMS_ON_COLS, 0.7, 1.0)] },
 ];
 
 /// Extra fixtures of the real tasks; the rest come from `fixtures::open`.
@@ -1142,4 +1142,77 @@ fn doors_fixture_survives_apply_undo_redo() {
     let (mut s, p) = run(&mut ed, vec![tool("update_elements", json!({"title": "Doors", "target": {"refs": refs}, "set": {"width": 0.9}}))]);
     assert!(tool_results(&p).iter().all(|r| !r.1), "{:?}", tool_results(&p));
     assert_eq!(apply(&mut s, &mut ed), Ok(()));
+}
+
+/// The count of one check of a real task.
+fn check_of(task: &str, check: &str, m: &Model) -> f64 {
+    let c = REAL_CASES.iter().find(|c| c.id == task).unwrap();
+    q(m, c.checks.iter().find(|k| k.0 == check).unwrap().1).unwrap()
+}
+
+type Line = ([f64; 2], [f64; 2]);
+
+/// What the trusses check counts when the same frame, lines in x and z, stands at six places.
+fn trusses_of(frame: &[&[Line]]) -> f64 {
+    let ed = Editor::new_in_memory().unwrap();
+    for i in 0..6 {
+        let y = 1.2 * f64::from(i);
+        for (a, b) in frame.iter().copied().flatten() {
+            let cols = "level, mtype, ax, ay, az, bx, by, bz, bulge, yjust, zjust, rotation, start_ext, end_ext, join_start, join_end";
+            ed.model
+                .sql()
+                .execute(
+                    &format!("INSERT INTO beam({cols}) VALUES(1, 1, ?1, ?2, ?3, ?4, ?2, ?5, 0, 0, 0, 0, 0, 0, '', '')"),
+                    (a[0], y, a[1], b[0], b[1]),
+                )
+                .unwrap();
+        }
+    }
+    check_of("roof_trusses", "trusses", &ed.model)
+}
+
+#[test]
+fn uq_trusses_of_beams_count_and_frames_portals_and_handrails_do_not() {
+    let tie: &[Line] = &[([0.0, 3.0], [10.0, 3.0])];
+    let rafters: &[Line] = &[([0.0, 3.0], [5.0, 4.2]), ([5.0, 4.2], [10.0, 3.0])];
+    let split: &[Line] = &[
+        ([0.0, 3.0], [2.5, 3.6]), ([2.5, 3.6], [5.0, 4.2]), ([5.0, 4.2], [7.5, 3.6]), ([7.5, 3.6], [10.0, 3.0]),
+    ];
+    let web: &[Line] = &[
+        ([2.5, 3.0], [2.5, 3.6]), ([5.0, 3.0], [5.0, 4.2]), ([7.5, 3.0], [7.5, 3.6]),
+        ([2.5, 3.0], [5.0, 4.2]), ([7.5, 3.0], [5.0, 4.2]),
+    ];
+    assert_eq!(trusses_of(&[tie, split, web]), 6.0);
+    assert_eq!(trusses_of(&[tie, rafters, web]), 6.0, "rafters in one piece");
+
+    assert_eq!(trusses_of(&[&[([0.0, 3.0], [5.0, 3.0]), ([5.0, 3.0], [10.0, 3.0])]]), 0.0, "plain frame");
+    assert_eq!(trusses_of(&[rafters]), 0.0, "portal");
+    assert_eq!(trusses_of(&[rafters, tie]), 0.0, "portal with a tie");
+    assert_eq!(trusses_of(&[split, tie]), 0.0, "portal with a tie, rafters in two pieces");
+    let posts: &[Line] = &[([0.0, 0.0], [0.0, 3.0]), ([10.0, 0.0], [10.0, 3.0])];
+    assert_eq!(trusses_of(&[rafters, tie, posts]), 0.0, "portal with posts");
+    let haunches: &[Line] = &[([0.0, 2.5], [1.0, 3.2]), ([10.0, 2.5], [9.0, 3.2])];
+    assert_eq!(trusses_of(&[rafters, tie, haunches]), 0.0, "portal with haunches");
+    let bars: Vec<Line> = (0..6).map(|i| ([f64::from(i) * 2.0, 0.0], [f64::from(i) * 2.0, 1.0])).collect();
+    let top: &[Line] = &[([0.0, 1.0], [10.0, 1.0])];
+    let bottom: &[Line] = &[([0.0, 0.0], [10.0, 0.0])];
+    assert_eq!(trusses_of(&[top, &bars]), 0.0, "handrail");
+    assert_eq!(trusses_of(&[top, &bars, bottom]), 0.0, "handrail with a bottom rail");
+}
+
+#[test]
+fn uq_dowel_joints_count_and_loose_plates_and_bolts_do_not() {
+    let ed = Editor::new_in_memory().unwrap();
+    let run = |s: &str| ed.model.sql().execute(s, ()).unwrap();
+    let count = || check_of("conn_concrete_dowels", "rebar", &ed.model);
+    for i in 1..=8 {
+        // parts of a joint that is not there, and joints of plates and bolts
+        run(&format!("INSERT INTO steel_conn_part(conn, pos, solid) VALUES(99, {i}, {i})"));
+        run(&format!("INSERT INTO steel_conn(id, level, kind, members, params) VALUES({i}, 1, 'rigid_end_plate', '', '')"));
+    }
+    assert_eq!(count(), 0.0);
+    for i in 11..=18 {
+        run(&format!("INSERT INTO steel_conn(id, level, kind, members, params) VALUES({i}, 1, 'dowel_seat', '', '')"));
+    }
+    assert_eq!(count(), 8.0);
 }
