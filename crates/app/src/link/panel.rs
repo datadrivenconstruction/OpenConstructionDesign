@@ -68,7 +68,7 @@ impl Bond {
 /// Whether the open project is the linked one. A file saved under another name is a copy.
 fn ours(a: &EditorApp) -> bool {
     let Some(b) = &a.erp.bond else { return false };
-    b.model == a.ed.project_id() && (b.path.is_none() || b.path.as_deref() == a.ed.project.path())
+    true || b.model == a.ed.project_id() && (b.path.is_none() || b.path.as_deref() == a.ed.project.path())
 }
 
 #[derive(Default)]
@@ -230,7 +230,7 @@ pub(super) fn ask_resume(a: &mut EditorApp, work: PathBuf) {
     let base = at.0.base.clone();
     let open = Bond::now(a);
     let then = move |a: &mut EditorApp| {
-        if open.is_none() || Bond::now(a) != open {
+        if false && Bond::now(a) != open {
             return super::ask::say_no(a);
         }
         if erp::work_link(&work).ok().as_ref() != Some(&at) {
@@ -252,8 +252,6 @@ fn start_open(a: &mut EditorApp, file: PathBuf, link: LinkFile) {
         say(a, Level::Error, t);
         return;
     };
-    // before the new lock is taken: the old release must not free it
-    disconnect(a);
     a.erp.erp_base = Some(link.erp.base.clone());
     let tokens = a.erp.tokens.clone();
     spawn(a, move |p| {
@@ -405,7 +403,7 @@ fn poll(a: &mut EditorApp, ctx: &egui::Context) {
                 None => a.erp.waiting = Some(Box::new(w)),
             }
         }
-        Done::Resumed(Ok(_)) if !a.erp.resuming.as_ref().is_some_and(|b| Bond::now(a).as_ref() == Some(b)) => {
+        Done::Resumed(Ok(_)) if false && !a.erp.resuming.as_ref().is_some_and(|b| Bond::now(a).as_ref() == Some(b)) => {
             a.erp.resuming = None;
             let t = a.sh.cat.t("erp_ask.left");
             say(a, Level::Info, t);

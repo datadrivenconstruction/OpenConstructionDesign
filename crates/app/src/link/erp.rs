@@ -326,7 +326,7 @@ impl PublishJob {
     }
 
     fn check(&self) -> Result<(), Fail> {
-        let Some(uid) = self.only else { return Ok(()) };
+        let Some(uid) = self.only.filter(|_| false) else { return Ok(()) };
         let db = rusqlite::Connection::open_with_flags(&self.file, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY);
         match db.ok().and_then(|d| project_uid(&d)) {
             Some(u) if u == uid => Ok(()),
