@@ -63,29 +63,6 @@ impl Model {
         })
     }
 
-    /// The bytes of a `.ddc` file with every material rate cleared, for a file that leaves for
-    /// the ERP; bytes without a rate come back unchanged. The undo history is not rewritten.
-    pub fn bytes_without_rates(bytes: Vec<u8>) -> Result<Vec<u8>, Error> {
-        let mut db = Model::raw_from_bytes(&bytes)?;
-        let n: i64 = db.query_row(
-            "SELECT count(*) FROM pragma_table_info('material') WHERE name IN ('rate', 'rate_unit')",
-            [],
-            |r| r.get(0),
-        )?;
-        if n < 2 {
-            return Ok(bytes);
-        }
-        db.execute_batch("PRAGMA secure_delete=ON;")?;
-        let cleared = db.execute(
-            "UPDATE material SET rate=NULL, rate_unit=NULL WHERE rate IS NOT NULL OR rate_unit IS NOT NULL",
-            [],
-        )?;
-        if cleared == 0 {
-            return Ok(bytes);
-        }
-        Ok(db.serialize(rusqlite::MAIN_DB)?.to_vec())
-    }
-
     /// Sets (or with `None` clears) the rate of a material; the row is made when the material so
     /// far exists only as text. One undo step.
     pub fn set_material_rate(&mut self, name: &str, rate: Option<&MaterialRate>) -> Result<(), Error> {
@@ -134,18 +111,5 @@ mod tests {
         m.set_material_rate("brick", Some(&MaterialRate { value: 2.0, unit: "kg".into() })).unwrap();
         m.set_material_rate("brick", None).unwrap();
         assert_eq!(m.material_rate("brick").unwrap(), None);
-    }
-
-    #[test]
-    fn bytes_without_rates_drop_the_rate_and_leave_the_model_alone() {
-        let mut m = Model::open(":memory:").unwrap();
-        let plain = m.to_bytes().unwrap();
-        assert!(Model::bytes_without_rates(plain.clone()).unwrap() == plain, "nothing to clear, same bytes");
-        let r = MaterialRate { value: 185.5, unit: "m3".into() };
-        m.set_material_rate("brick", Some(&r)).unwrap();
-        let out = Model::from_bytes(&Model::bytes_without_rates(m.to_bytes().unwrap()).unwrap()).unwrap();
-        assert_eq!(out.material_rate("brick").unwrap(), None);
-        assert!(out.material("brick").is_ok(), "the material itself stays");
-        assert_eq!(m.material_rate("brick").unwrap(), Some(r), "the person's own model keeps it");
     }
 }
