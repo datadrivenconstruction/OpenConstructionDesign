@@ -7511,6 +7511,37 @@ fn sb_overflow(
 
 en_ru!(status_bar_clicks, status_bar_clicks_en, status_bar_clicks_ru);
 
+/// Texts of `p` that still hold a stored (not joined) Arabic letter.
+fn loose_arabic(p: &Probe) -> Vec<&String> {
+    let loose = |t: &str| t.chars().any(|c| matches!(c as u32, 0x621..=0x63a | 0x641..=0x64a));
+    p.text.iter().filter(|t| loose(t)).collect()
+}
+
+#[test]
+fn arabic_project_tree_has_joined_letters_only() {
+    let mut app = app_in(Lang::Ar);
+    let p = crate::with_test_locale(Lang::Ar, || browser_probe(&mut app, 320.0));
+    let head = app.sh.cat.t("browser.views").to_uppercase();
+    let shown = ddc_ui::rtl::display(&head).into_owned();
+    assert!(p.text.contains(&shown), "no joined {shown:?} in {:?}", p.text);
+    assert!(loose_arabic(&p).is_empty(), "loose letters: {:?}", loose_arabic(&p));
+}
+
+/// Project name, search hint and view buttons of the top bar, and the AI buttons of the tabs.
+#[test]
+fn arabic_top_bar_has_joined_letters_only() {
+    let mut a = app_in(Lang::Ar);
+    let id = egui::Id::new("ar.top");
+    let p = crate::with_test_locale(Lang::Ar, || probe_on(id, (1600.0, 900.0), |ctx| a.ui(ctx, None)));
+    for k in ["project.untitled", "app.search", "workspace.view.plan", "workspace.view.split", "ai_modes.tab.chat"] {
+        let raw = a.sh.cat.t(k);
+        let shown = ddc_ui::rtl::display(&raw).into_owned();
+        assert_ne!(raw, shown, "{k} has no Arabic letters");
+        assert!(p.text.contains(&shown), "{k}: no joined {shown:?} in {:?}", p.text);
+        assert!(!p.text.contains(&raw), "{k}: drawn with loose letters");
+    }
+}
+
 /// An English test app on a thread an earlier Russian frame left in Russian still names its
 /// wall types in English: a mixed-language panel measures other widths than either language.
 #[test]

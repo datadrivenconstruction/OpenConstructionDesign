@@ -726,6 +726,16 @@ fn arabic_section_headings_are_drawn_joined() {
     assert!(!d.texts.iter().any(|(t, _)| t.contains(&title)), "a heading with loose letters");
 }
 
+/// The whole Arabic panel is drawn with joined letters: no stored letter form is left in it.
+#[test]
+fn arabic_panel_has_no_loose_letters() {
+    let (d, _) = crate::with_test_locale(Lang::Ar, || draw_work(Lang::Ar, WIDTHS[0], 3000.0));
+    let loose = |t: &str| t.chars().any(|c| matches!(c as u32, 0x621..=0x63a | 0x641..=0x64a));
+    let bad: Vec<&String> = d.texts.iter().map(|(t, _)| t).filter(|t| loose(t)).collect();
+    assert!(d.texts.iter().any(|(t, _)| ddc_ui::rtl::contains_rtl(t)), "nothing Arabic was drawn");
+    assert!(bad.is_empty(), "loose letters: {bad:?}");
+}
+
 /// Hints of the empty work fields show whole, and "Remove" stays on the line of its neighbour.
 #[test]
 fn the_open_work_section_shows_hints_whole_and_buttons_on_one_line() {
