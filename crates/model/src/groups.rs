@@ -19,14 +19,13 @@ use crate::{Error, Model};
 pub(crate) const PINNED_MSG: &str = "element is pinned";
 
 /// Element position: when these columns change, a pinned element rejects the edit.
-/// Heights regeneration may adjust and vertical constraints are excluded; a beam or truss axis is
-/// only ever edited by hand, so its heights are held. `frot` is the real turn of a footing.
+/// Heights and vertical constraints are excluded: regeneration may adjust them.
 const PIN_TABLES: &[(&str, &[&str])] = &[
-    ("wall", &["ax", "ay", "bx", "by", "bulge", "level"]),
-    ("curtain_wall", &["ax", "ay", "bx", "by", "bulge", "level"]),
+    ("wall", &["ax", "ay", "bx", "by", "level"]),
+    ("curtain_wall", &["ax", "ay", "bx", "by", "level"]),
     ("room_sep", &["ax", "ay", "bx", "by", "level"]),
-    ("col", &["x", "y", "tx", "ty", "rotation", "level"]),
-    ("beam", &["ax", "ay", "az", "bx", "by", "bz", "bulge", "rotation", "level"]),
+    ("col", &["x", "y", "rotation", "level"]),
+    ("beam", &["ax", "ay", "bx", "by", "level"]),
     ("comp", &["x", "y", "rotation", "mirror", "level"]),
     ("room", &["px", "py", "level"]),
     ("mep_run", &["points", "level"]),
@@ -36,13 +35,13 @@ const PIN_TABLES: &[(&str, &[&str])] = &[
     ("solid", &["plane", "level"]),
     ("mesh", &["positions", "level"]),
     ("mass", &["form", "level"]),
-    ("grid", &["ax", "ay", "bx", "by", "bulge"]),
+    ("grid", &["ax", "ay", "bx", "by"]),
     ("level", &["elevation"]),
     ("ref_plane", &["ax", "ay", "bx", "by"]),
-    ("iso_footing", &["x", "y", "frot", "level"]),
-    ("strip_footing", &["ax", "ay", "bx", "by", "bulge", "level"]),
-    ("brace", &["ax", "ay", "bx", "by", "rotation", "level"]),
-    ("truss", &["ax", "ay", "az", "bx", "by", "bz", "level"]),
+    ("iso_footing", &["x", "y", "level"]),
+    ("strip_footing", &["ax", "ay", "bx", "by", "level"]),
+    ("brace", &["ax", "ay", "bx", "by", "level"]),
+    ("truss", &["ax", "ay", "bx", "by", "level"]),
     ("slab", &["level"]),
     ("ceiling", &["level"]),
     ("shaft", &["level"]),
@@ -59,9 +58,6 @@ const PIN_TABLES: &[(&str, &[&str])] = &[
     ("d_text", &["x", "y"]),
     ("d_insert", &["x", "y"]),
 ];
-/// An edit that rewrites the whole row (INSERT OR REPLACE) fires no update trigger, so an insert
-/// trigger holds the place too. Not for runs: the merge of an import decides about their place.
-const PIN_FREE_REWRITE: &str = "mep_run";
 /// Contours: (vertices, parent column, parent table).
 const PIN_VERTICES: &[(&str, &str, &str)] = &[
     ("slab_vertex", "slab", "slab"),
@@ -168,16 +164,6 @@ pub(crate) fn pin_triggers(db: &Connection) -> Result<(), Error> {
                  WHEN ({changed}) AND {pinned} {raise}",
                 cols.join(",")
             );
-            if *t != PIN_FREE_REWRITE {
-                let moved = cols
-                    .iter()
-                    .map(|c| format!("NEW.{c} IS NOT o.{c}"))
-                    .collect::<Vec<_>>()
-                    .join(" OR ");
-                sql += &format!(
-                    "CREATE TEMP TRIGGER IF NOT EXISTS ddc_pin_{t}_i BEFORE INSERT ON main.{t}                      WHEN EXISTS(SELECT 1 FROM el_pin WHERE kind='{t}' AND ref=NEW.id) AND                      EXISTS(SELECT 1 FROM main.{t} o WHERE o.id=NEW.id AND ({moved})) {raise}"
-                );
-            }
         }
         sql += &format!(
             "CREATE TEMP TRIGGER IF NOT EXISTS ddc_pin_{t}_d BEFORE DELETE ON main.{t} \

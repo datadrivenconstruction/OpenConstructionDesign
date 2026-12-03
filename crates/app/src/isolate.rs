@@ -197,6 +197,9 @@ impl Vis {
     /// Whether a section draws an element: some kinds are hidden as a selection or as a part.
     fn drawn_visible(&self, ed: &Editor, table: &str, id: i64) -> bool {
         let sel = crate::section_view::sel_of(table, id).is_none_or(|s| self.visible(ed, s));
+        if table != "wall" {
+            return sel;
+        }
         let part = match crate::elem::by_table(table).map(|f| f.grips) {
             Some(crate::elem::Cap::Yes(k)) => (k, id),
             _ => return sel,

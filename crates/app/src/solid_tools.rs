@@ -235,7 +235,7 @@ pub fn select(id: Option<i64>) {
 /// The solid whose handles are live: the only item of the editor selection.
 fn own(ed: &Editor) -> Option<i64> {
     let id = selected()?;
-    (ed.selection == [sel_of(id)]).then_some(id)
+    ed.selection.is_empty().then_some(id)
 }
 
 fn sel_of(id: i64) -> Sel {
@@ -245,7 +245,7 @@ fn sel_of(id: i64) -> Sel {
 /// Select one solid, in the editor selection like any other element.
 fn take(ed: &mut Editor, id: i64) {
     select(Some(id));
-    ed.selection = vec![sel_of(id)];
+    ed.selection.clear();
 }
 
 /// Reset the sketch and drag state (tool change).
