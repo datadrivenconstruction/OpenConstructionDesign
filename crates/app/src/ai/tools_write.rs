@@ -1034,6 +1034,7 @@ fn layers_of(fields: &J, known: &[String]) -> Result<Vec<LayerSpec>, String> {
 
 fn create_type(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let mut a = a.clone();
+    let mut roles = vec![];
     if let Some(layers) = a["layers"].as_array().cloned() {
         let cat = a["cat"].as_str().and_then(plan::type_cat);
         if cat != Some("wall") {
@@ -1045,20 +1046,31 @@ fn create_type(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
         if !a["fields"].is_object() {
             a["fields"] = json!({});
         }
+        roles = layers.iter().map(super::type_lib_plan::layer_role).collect::<Result<Vec<_>, String>>()?;
         a["fields"]["layers"] = J::Array(layers);
     }
     let a = &a;
-    let (added, created) = plan_type(c, a, cx)?;
+    let (added, created) = plan_type_with(c, a, roles, cx)?;
     let call = json!({"cat": created[0].split(':').next(), "items": [{"name": a["name"], "fields": a["fields"]}]});
     let slots: Vec<u32> = created.iter().filter_map(|r| ElRef::parse(r).ok()?.slot()).collect();
     let done = reply(c, &added_of(added, created));
     Ok(read_back(c, done, &call, slots))
 }
 
-/// One new type as its own plan item: the item and the type's reference.
+/// One new type as its own plan item: the item and the type's reference. `fields.layers` names
+/// no roles, as in version 1 of `create_type`.
 pub(super) fn plan_type(
     c: &mut Core,
     a: &J,
+    cx: &CallCx<'_>,
+) -> Result<((u32, (usize, usize, usize)), Vec<String>), String> {
+    plan_type_with(c, a, vec![], cx)
+}
+
+fn plan_type_with(
+    c: &mut Core,
+    a: &J,
+    roles: Vec<Option<ddc_model::LayerFn>>,
     cx: &CallCx<'_>,
 ) -> Result<((u32, (usize, usize, usize)), Vec<String>), String> {
     let word = a["cat"].as_str().ok_or("cat must be text")?;
@@ -1085,12 +1097,6 @@ pub(super) fn plan_type(
         .unwrap_or_default();
     let known = materials::names(&c.ed.model);
     // read and checked before the slot is reserved: a refusal leaves nothing behind
-    let roles: Vec<Option<ddc_model::LayerFn>> = match fields["layers"].as_array() {
-        Some(l) if cat == "wall" => {
-            l.iter().map(super::type_lib_plan::layer_role).collect::<Result<Vec<_>, String>>()?
-        }
-        _ => vec![],
-    };
     let shape = match cat {
         "column" | "beam" => Some(super::section_text::of(a["name"].as_str().unwrap_or(""), fields)?),
         _ => fields["shape"].as_str().or(fields["section"].as_str()).map(str::to_string),

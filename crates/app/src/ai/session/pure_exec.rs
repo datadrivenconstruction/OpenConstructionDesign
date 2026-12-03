@@ -128,3 +128,7 @@ mod refusal_contract_tests;
 #[cfg(test)]
 #[path = "own_contract_tests.rs"]
 mod own_contract_tests;
+
+#[cfg(test)]
+#[path = "create_type_v1_tests.rs"]
+mod create_type_v1_tests;
