@@ -1,3 +1,3 @@
-# Faults of the window layout that tests/overlap.rs finds and that are not repaired yet.
-# kind;thing;other thing (or the most small buttons in one picture);languages;owner
+# Windows that meet, cover a button or leave the screen, on main too (tests/overlap.rs).
+# kind;thing;other thing;languages;reason;who repairs it
 # The list only gets shorter: a new fault fails the test, and so does a line that no longer holds.
