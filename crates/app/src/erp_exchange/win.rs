@@ -14,9 +14,9 @@ use crate::shell::EditorApp;
 use crate::ui_kit as kit;
 
 /// Lines of the table on screen before it scrolls.
-const ROWS: f32 = 10.0;
-const STATE_W: f32 = 120.0;
-const COUNT_W: f32 = 64.0;
+const ROWS: f32 = 6.0;
+/// Space of a table cell beside its text.
+const CELL_PAD: f32 = 28.0;
 const SWATCH: f32 = 10.0;
 
 enum Act {
@@ -51,14 +51,23 @@ fn button(ui: &mut Ui, a: &EditorApp, label: &str, tip: &str, off: Option<&str>)
 }
 
 fn label(ui: &mut Ui, text: &str, role: Role, color: egui::Color32) {
-    ui.add(
-        egui::Label::new(
-            RichText::new(text)
-                .font(ddc_ui::theme::of(ui.ctx()).font(role))
-                .color(color),
-        )
-        .wrap(),
-    );
+    let font = ddc_ui::theme::of(ui.ctx()).font(role);
+    let rich = |t: String| RichText::new(t).font(font.clone()).color(color);
+    if !ddc_ui::rtl::contains_rtl(text) {
+        ui.add(egui::Label::new(rich(text.to_string())).wrap());
+        return;
+    }
+    // egui draws left to right: the lines are broken and ordered first
+    let max = ui.available_width().max(1.0);
+    let width = |t: &str| text_width(ui, t, font.clone());
+    let shown = ddc_ui::rtl::display_wrapped(text, ddc_ui::i18n::rtl(), max, width);
+    ui.add(egui::Label::new(rich(shown)).wrap_mode(egui::TextWrapMode::Extend));
+}
+
+fn text_width(ui: &Ui, text: &str, font: egui::FontId) -> f32 {
+    let color = egui::Color32::PLACEHOLDER;
+    let shown = text.to_string();
+    ui.painter().layout_no_wrap(shown, font, color).size().x
 }
 
 fn notices(ui: &mut Ui, a: &EditorApp, s: &State, acts: &mut Vec<Act>) {
@@ -274,10 +283,18 @@ fn table(ui: &mut Ui, a: &EditorApp, s: &mut State, lines: &Lines, acts: &mut Ve
         c.t("erp_back.col.text"),
         c.t("erp_back.col.elements"),
     ];
+    let wide = |t: &str, role: Role| text_width(ui, &ddc_ui::rtl::display(t), th.font(role));
+    let mut state_w = wide(&titles[0], Role::TableHeader);
+    for k in s.view.classes() {
+        state_w = state_w.max(wide(&k.text(c), Role::TableCell));
+    }
+    let count_w = wide(&titles[2], Role::TableHeader) + CELL_PAD;
     let cols = [
-        Column::text(&titles[0]).fixed(STATE_W).sortable(false),
+        Column::text(&titles[0])
+            .fixed(state_w + CELL_PAD)
+            .sortable(false),
         Column::text(&titles[1]).fill(1.0).sortable(false),
-        Column::number(&titles[2], COUNT_W).sortable(false),
+        Column::number(&titles[2], count_w).sortable(false),
     ];
     let classes = s.view.classes();
     let pick = s.pick;

@@ -611,6 +611,49 @@ fn ten_thousand_lines_are_made_once() {
     assert!(s.shown.visible.is_empty() && s.shown.counts[1] == 10_000);
 }
 
+fn drawn(shape: &egui::Shape, out: &mut Vec<(String, bool)>) {
+    match shape {
+        egui::Shape::Text(t) => out.push((t.galley.text().to_string(), t.galley.elided)),
+        egui::Shape::Vec(v) => v.iter().for_each(|s| drawn(s, out)),
+        _ => {}
+    }
+}
+
+/// In every list and language: no text is cut, and no right-to-left text comes raw.
+#[test]
+fn no_text_is_cut_and_arabic_is_joined() {
+    for lang in LANGS {
+        let mut app = app_for_layout(lang, true);
+        for view in View::ALL {
+            app.erp_exchange.set_view(view);
+            app.erp_exchange.pick = Some(0);
+            let ctx = crate::layout_contract::font_ctx();
+            let mut seen = vec![];
+            for _ in 0..4 {
+                let size = egui::vec2(560.0, 1400.0);
+                let raw = egui::RawInput {
+                    screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, size)),
+                    ..Default::default()
+                };
+                let out = ctx.run(raw, |c| {
+                    egui::CentralPanel::default().show(c, |ui| section(ui, &mut app));
+                });
+                seen.clear();
+                out.shapes.iter().for_each(|s| drawn(&s.shape, &mut seen));
+            }
+            let tag = format!("{lang:?} {view:?}");
+            assert!(seen.len() > 8, "{tag}: the list is drawn");
+            for (text, cut) in &seen {
+                assert!(!cut, "{tag}: {text:?} is cut");
+                // a letter between two others is joined, so it is no longer the basic letter
+                let basic = |c: &char| ('\u{0628}'..='\u{064A}').contains(c) && *c != '\u{0640}';
+                let raw = text.chars().filter(basic).count();
+                assert_eq!(raw, 0, "{tag}: {text:?} is not joined");
+            }
+        }
+    }
+}
+
 /// The window on the example answer with a line picked under a refused file, or empty.
 pub(crate) fn app_for_layout(lang: Lang, full: bool) -> EditorApp {
     let (ed, _) = house();
