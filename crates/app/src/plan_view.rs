@@ -1626,7 +1626,7 @@ impl PlanView {
             // a dialog (import…) over the canvas: the coach card waits instead of lying under it
             && !crate::ui_kit::window_over(ui.ctx(), rect.shrink2(Vec2::new(rect.width() * 0.25, rect.height() * 0.25)))
         {
-            empty_hint(&painter, rect, t, !ed.tool_armed());
+            empty_hint(ui, &painter, rect, t, !ed.tool_armed());
         } else if let Some(kind) = self
             .empty_card(ed, total_before)
             .filter(|_| !has_under)
@@ -2154,7 +2154,15 @@ pub(crate) fn drag_origin(resp: &egui::Response) -> Option<Pos2> {
         .or_else(|| resp.interact_pointer_pos())
 }
 
-fn empty_hint(painter: &egui::Painter, rect: egui::Rect, t: &Tokens, select: bool) {
+/// Heights of the start card for texts already laid out: padding, title, a gap, the lines, the button.
+fn hint_height(title: f32, lines: &[f32], button: f32) -> f32 {
+    let gaps: f32 = lines.iter().map(|h| h + 4.0).sum();
+    12.0 + title + 8.0 + gaps + 4.0 + button + 12.0
+}
+
+/// The start card of an empty plan. Its lines wrap inside the card, so a narrow canvas or a long
+/// translation grows the card instead of cutting a word; the button hands over to the assistant.
+fn empty_hint(ui: &egui::Ui, painter: &egui::Painter, rect: egui::Rect, t: &Tokens, select: bool) {
     let lines = [
         crate::tr(if select { "plan.hint.select" } else { "plan.hint.click" }, &[]),
         crate::tr("plan.hint.typed", &[]),
@@ -2164,8 +2172,17 @@ fn empty_hint(painter: &egui::Painter, rect: egui::Rect, t: &Tokens, select: boo
     ];
     let title = egui::FontId::proportional(ddc_ui::theme::type_size::TITLE);
     let body = egui::FontId::proportional(ddc_ui::theme::type_size::BODY);
-    let w = 520.0f32.min(rect.width() - 32.0);
-    let h = 28.0 + 20.0 * lines.len() as f32 + 16.0;
+    let w = 520.0f32.min(rect.width() - 32.0).max(160.0);
+    let inner = w - 32.0;
+    let head = painter.layout(crate::tr("plan.hint.title", &[]), title, t.text, inner);
+    let texts: Vec<_> = lines
+        .iter()
+        .map(|l| painter.layout(l.clone(), body.clone(), t.text_dim, inner))
+        .collect();
+    let label = painter.layout_no_wrap(crate::tr("plan.hint.describe", &[]), body, t.accent);
+    let button = label.size().y + 12.0;
+    let heights: Vec<f32> = texts.iter().map(|g| g.size().y).collect();
+    let h = hint_height(head.size().y, &heights, button).min(rect.height() - 48.0);
     let card = egui::Rect::from_min_size(
         egui::pos2(rect.center().x - w / 2.0, rect.top() + 24.0),
         Vec2::new(w, h),
@@ -2178,24 +2195,37 @@ fn empty_hint(painter: &egui::Painter, rect: egui::Rect, t: &Tokens, select: boo
         egui::StrokeKind::Inside,
     );
     let mut y = card.top() + 12.0;
-    painter.text(
-        egui::pos2(card.left() + 16.0, y),
-        egui::Align2::LEFT_TOP,
-        crate::tr("plan.hint.title", &[]),
-        title,
-        t.text,
-    );
-    y += 28.0;
-    for l in lines {
-        painter.text(
-            egui::pos2(card.left() + 16.0, y),
-            egui::Align2::LEFT_TOP,
-            l.as_str(),
-            body.clone(),
-            t.text_dim,
-        );
-        y += 20.0;
+    painter.galley(egui::pos2(card.left() + 16.0, y), head.clone(), t.text);
+    y += head.size().y + 8.0;
+    for g in texts {
+        painter.galley(egui::pos2(card.left() + 16.0, y), g.clone(), t.text_dim);
+        y += g.size().y + 4.0;
     }
+    y += 4.0;
+    let b = egui::Rect::from_min_size(
+        egui::pos2(card.left() + 16.0, y),
+        Vec2::new(label.size().x + 24.0, button),
+    );
+    let resp = ui.interact(b, egui::Id::new("ddc.plan.describe.btn"), egui::Sense::click());
+    if resp.hovered() || resp.has_focus() {
+        painter.rect_filled(b, t.radius as f32, t.accent.gamma_multiply(0.12));
+    }
+    painter.rect_stroke(b, t.radius as f32, Stroke::new(1.0, t.accent), egui::StrokeKind::Inside);
+    painter.galley(egui::pos2(b.left() + 12.0, b.center().y - label.size().y / 2.0), label, t.accent);
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, &crate::tr("plan.hint.describe", &[])));
+    let resp = resp.on_hover_text(crate::tr("plan.hint.describe.tip", &[]));
+    if resp.clicked() {
+        ui.ctx().data_mut(|d| d.insert_temp(describe_id(), true));
+    }
+}
+
+fn describe_id() -> egui::Id {
+    egui::Id::new("ddc.plan.describe")
+}
+
+/// The start card's "Describe the project" was pressed this frame (taken once).
+pub(crate) fn take_describe(ctx: &egui::Context) -> bool {
+    ctx.data_mut(|d| d.remove_temp::<bool>(describe_id())).unwrap_or(false)
 }
 
 fn go3d_id() -> egui::Id {
@@ -2223,6 +2253,30 @@ fn canvas_locked(ctx: &egui::Context) -> bool {
 #[cfg(test)]
 mod tests {
     use egui::{self, Pos2};
+
+    /// A line that wraps to two rows makes the start card taller by that row, and the card holds
+    /// the button below the last line.
+    #[test]
+    fn start_card_grows_with_its_wrapped_lines() {
+        let one = super::hint_height(20.0, &[14.0, 14.0], 24.0);
+        let wrapped = super::hint_height(20.0, &[28.0, 14.0], 24.0);
+        assert!((wrapped - one - 14.0).abs() < 1e-3, "{one} {wrapped}");
+        assert!(one > 20.0 + 14.0 + 14.0 + 24.0, "{one}");
+    }
+
+    /// The text of a long translation wraps inside the card width instead of running past it.
+    #[test]
+    fn start_card_text_wraps_inside_its_width() {
+        let ctx = egui::Context::default();
+        let _ = ctx.run(Default::default(), |ctx| {
+            egui::CentralPanel::default().show(ctx, |ui| {
+                let long = "Ein sehr langes Wort Donaudampfschifffahrtsgesellschaft und noch viel mehr Text, der umbrechen muss".to_string();
+                let g = ui.painter().layout(long, egui::FontId::proportional(13.0), egui::Color32::WHITE, 200.0);
+                assert!(g.size().x <= 200.5, "{}", g.size().x);
+                assert!(g.rows.len() >= 2);
+            });
+        });
+    }
 
     /// A stroke that leaves the click radius inside one frame still starts where it went down.
     #[test]
