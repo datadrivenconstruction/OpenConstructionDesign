@@ -1,0 +1,85 @@
+{
+ "id": "es",
+ "parent": "eu",
+ "level": "country",
+ "sources": {
+  "CTE": {
+   "title": "Royal Decree 314/2006, Technical Building Code, Part I, Annex I",
+   "edition": "consolidated text",
+   "url": "https://www.boe.es/buscar/act.php?id=BOE-A-2006-5515",
+   "licence": "BOE legal notice, reuse licence of 27 Jun 2024",
+   "attribution": "Fuente de los datos: Agencia Estatal Boletín Oficial del Estado, https://www.boe.es",
+   "read_on": "2026-12-03",
+   "may_ship": "yes"
+  },
+  "ECO": {
+   "title": "Order ECO/805/2003 on valuation of buildings",
+   "edition": "consolidated text",
+   "url": "https://www.boe.es/buscar/act.php?id=BOE-A-2003-7253",
+   "licence": "BOE legal notice, reuse licence of 27 Jun 2024",
+   "attribution": "Fuente de los datos: Agencia Estatal Boletín Oficial del Estado, https://www.boe.es",
+   "read_on": "2026-12-03",
+   "may_ship": "yes"
+  }
+ },
+ "values": [
+  {
+   "key": "set.contents",
+   "list": [
+    "location_plan",
+    "site_plan",
+    "urbanisation_plan",
+    "floor_plans",
+    "roof_plan",
+    "elevations",
+    "sections",
+    "structural_drawings",
+    "services",
+    "details",
+    "schedules",
+    "specification"
+   ],
+   "unit": "",
+   "source": "CTE",
+   "clause": "Part I, Annex I, II. Planos"
+  },
+  {
+   "key": "north.on",
+   "list": [
+    "location_plan"
+   ],
+   "unit": "",
+   "source": "CTE",
+   "clause": "Part I, Annex I, II. Planos"
+  },
+  {
+   "key": "room.label",
+   "list": [
+    "use"
+   ],
+   "unit": "",
+   "source": "CTE",
+   "clause": "Part I, Annex I, II. Planos"
+  },
+  {
+   "key": "level.marks",
+   "list": [
+    "floor",
+    "total_height"
+   ],
+   "unit": "",
+   "source": "CTE",
+   "clause": "Part I, Annex I, II. Planos"
+  },
+  {
+   "key": "area.boundary",
+   "word": "inner_face",
+   "unit": "",
+   "source": "ECO",
+   "clause": "art. 4, superficie útil",
+   "applies": "valuation"
+  }
+ ],
+ "ask": [],
+ "links": []
+}

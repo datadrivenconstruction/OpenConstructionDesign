@@ -1,0 +1,263 @@
+{
+ "id": "us",
+ "parent": "generic",
+ "level": "country",
+ "sources": {
+  "ADA": {
+   "title": "ADA Accessibility Standards, chapters 3 to 5",
+   "edition": "page read",
+   "url": "https://www.access-board.gov/ada/",
+   "licence": "Public domain (US federal law)",
+   "attribution": "Source: U.S. Access Board, public domain",
+   "read_on": "2026-12-03",
+   "may_ship": "yes"
+  },
+  "O25": {
+   "title": "29 CFR 1910.25, stairways at workplaces",
+   "edition": "text in force on 2026-11-02",
+   "url": "https://www.ecfr.gov/current/title-29/section-1910.25",
+   "licence": "Public domain (US federal law)",
+   "attribution": "Source: eCFR, US federal law, public domain",
+   "read_on": "2026-12-03",
+   "may_ship": "yes"
+  },
+  "O29": {
+   "title": "29 CFR 1910.29, fall protection at workplaces",
+   "edition": "text in force on 2026-11-02",
+   "url": "https://www.ecfr.gov/current/title-29/section-1910.29",
+   "licence": "Public domain (US federal law)",
+   "attribution": "Source: eCFR, US federal law, public domain",
+   "read_on": "2026-12-03",
+   "may_ship": "yes"
+  },
+  "O36": {
+   "title": "29 CFR 1910.36, exit routes at workplaces",
+   "edition": "text in force on 2026-11-02",
+   "url": "https://www.ecfr.gov/current/title-29/section-1910.36",
+   "licence": "Public domain (US federal law)",
+   "attribution": "Source: eCFR, US federal law, public domain",
+   "read_on": "2026-12-03",
+   "may_ship": "yes"
+  }
+ },
+ "values": [
+  {
+   "key": "stair.riser_max",
+   "applies": "workplace",
+   "typology": [
+    "office"
+   ],
+   "value": 0.241,
+   "orig": {
+    "value": 9.5,
+    "unit": "in"
+   },
+   "unit": "m",
+   "bound": "<=",
+   "source": "O25",
+   "clause": "1910.25(c)(2)"
+  },
+  {
+   "key": "stair.tread_min",
+   "applies": "workplace",
+   "typology": [
+    "office"
+   ],
+   "value": 0.241,
+   "orig": {
+    "value": 9.5,
+    "unit": "in"
+   },
+   "unit": "m",
+   "bound": ">=",
+   "source": "O25",
+   "clause": "1910.25(c)(3)"
+  },
+  {
+   "key": "stair.width_min",
+   "applies": "workplace",
+   "typology": [
+    "office"
+   ],
+   "value": 0.559,
+   "orig": {
+    "value": 22,
+    "unit": "in"
+   },
+   "unit": "m",
+   "bound": ">=",
+   "source": "O25",
+   "clause": "1910.25(c)(4)"
+  },
+  {
+   "key": "stair.headroom_min",
+   "applies": "workplace",
+   "typology": [
+    "office"
+   ],
+   "value": 2.032,
+   "orig": {
+    "value": 80,
+    "unit": "in"
+   },
+   "unit": "m",
+   "bound": ">=",
+   "source": "O25",
+   "clause": "1910.25(b)(2)"
+  },
+  {
+   "key": "stair.riser_max",
+   "applies": "accessible",
+   "value": 0.178,
+   "orig": {
+    "value": 7,
+    "unit": "in"
+   },
+   "unit": "m",
+   "bound": "<=",
+   "source": "ADA",
+   "clause": "504.2"
+  },
+  {
+   "key": "stair.riser_min",
+   "applies": "accessible",
+   "value": 0.102,
+   "orig": {
+    "value": 4,
+    "unit": "in"
+   },
+   "unit": "m",
+   "bound": ">=",
+   "source": "ADA",
+   "clause": "504.2"
+  },
+  {
+   "key": "stair.handrail_height",
+   "applies": "accessible",
+   "value": 0.864,
+   "to": 0.965,
+   "orig": {
+    "value": 34,
+    "unit": "in"
+   },
+   "unit": "m",
+   "source": "ADA",
+   "clause": "505.4"
+  },
+  {
+   "key": "guard.height_min",
+   "applies": "workplace",
+   "value": 0.991,
+   "orig": {
+    "value": 39,
+    "unit": "in"
+   },
+   "unit": "m",
+   "bound": ">=",
+   "source": "O29",
+   "clause": "1910.29(b)(1)"
+  },
+  {
+   "key": "room.height_min",
+   "applies": "exit",
+   "value": 2.286,
+   "orig": {
+    "value": 90,
+    "unit": "in"
+   },
+   "unit": "m",
+   "bound": ">=",
+   "source": "O36",
+   "clause": "1910.36(g)(1)"
+  },
+  {
+   "key": "corridor.width_min",
+   "applies": "exit",
+   "value": 0.711,
+   "orig": {
+    "value": 28,
+    "unit": "in"
+   },
+   "unit": "m",
+   "bound": ">=",
+   "source": "O36",
+   "clause": "1910.36(g)(2)"
+  },
+  {
+   "key": "access.door_width_min",
+   "value": 0.813,
+   "orig": {
+    "value": 32,
+    "unit": "in"
+   },
+   "unit": "m",
+   "bound": ">=",
+   "source": "ADA",
+   "clause": "404.2.3"
+  },
+  {
+   "key": "access.route_width_min",
+   "value": 0.914,
+   "orig": {
+    "value": 36,
+    "unit": "in"
+   },
+   "unit": "m",
+   "bound": ">=",
+   "source": "ADA",
+   "clause": "403.5.1"
+  },
+  {
+   "key": "access.ramp_slope_max",
+   "value": 0.0833,
+   "orig": {
+    "value": 12,
+    "unit": "1:n"
+   },
+   "unit": "ratio",
+   "bound": "<=",
+   "source": "ADA",
+   "clause": "405.2"
+  },
+  {
+   "key": "access.ramp_rise_max",
+   "value": 0.762,
+   "orig": {
+    "value": 30,
+    "unit": "in"
+   },
+   "unit": "m",
+   "bound": "<=",
+   "source": "ADA",
+   "clause": "405.6"
+  },
+  {
+   "key": "access.ramp_landing_min",
+   "value": 1.524,
+   "orig": {
+    "value": 60,
+    "unit": "in"
+   },
+   "unit": "m",
+   "bound": ">=",
+   "source": "ADA",
+   "clause": "405.7.3"
+  },
+  {
+   "key": "access.turning_diameter",
+   "value": 1.524,
+   "orig": {
+    "value": 60,
+    "unit": "in"
+   },
+   "unit": "m",
+   "bound": ">=",
+   "source": "ADA",
+   "clause": "304.3.1"
+  }
+ ],
+ "ask": [],
+ "links": [
+  "ADA"
+ ]
+}

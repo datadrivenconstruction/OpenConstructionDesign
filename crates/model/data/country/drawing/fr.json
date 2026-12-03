@@ -1,0 +1,61 @@
+{
+ "id": "fr",
+ "parent": "eu",
+ "level": "country",
+ "sources": {
+  "F1986": {
+   "title": "Official guide: building permit",
+   "edition": "page read",
+   "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F1986",
+   "licence": "Licence Ouverte 2.0 (etalab-2.0)",
+   "attribution": "Source: Service-Public, DILA, Licence Ouverte 2.0",
+   "read_on": "2026-12-03",
+   "may_ship": "yes"
+  },
+  "F2868": {
+   "title": "Official guide: how floor area is counted",
+   "edition": "page read",
+   "url": "https://www.service-public.gouv.fr/particuliers/vosdroits/F2868",
+   "licence": "Licence Ouverte 2.0 (etalab-2.0)",
+   "attribution": "Source: Service-Public, DILA, Licence Ouverte 2.0",
+   "read_on": "2026-12-03",
+   "may_ship": "yes"
+  }
+ },
+ "values": [
+  {
+   "key": "area.boundary",
+   "word": "inner_face",
+   "unit": "",
+   "source": "F2868",
+   "clause": "floor area (surface de plancher)"
+  },
+  {
+   "key": "area.min_height",
+   "value": 1.8,
+   "unit": "m",
+   "source": "F2868",
+   "clause": "floor area (surface de plancher)",
+   "bound": ">"
+  },
+  {
+   "key": "set.contents",
+   "list": [
+    "location_plan",
+    "site_plan",
+    "sections",
+    "elevations",
+    "roof_plan",
+    "project_note",
+    "insertion_image",
+    "photo_near",
+    "photo_far"
+   ],
+   "unit": "",
+   "source": "F1986",
+   "clause": "documents of the permit file"
+  }
+ ],
+ "ask": [],
+ "links": []
+}

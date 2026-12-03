@@ -1,0 +1,47 @@
+{
+ "id": "uk",
+ "parent": "generic",
+ "level": "country",
+ "sources": {
+  "ADA": {
+   "title": "Approved Document A, Structure",
+   "edition": "2013",
+   "url": "https://assets.publishing.service.gov.uk/media/5a80437640f0b623026927b2/BR_PDF_AD_A_2013.pdf",
+   "licence": "Crown copyright, the document names its own terms; page says OGL v3.0 except where stated",
+   "attribution": "",
+   "read_on": "2026-12-03",
+   "may_ship": "lawyer_check"
+  },
+  "BR": {
+   "title": "Building Regulations 2010, schedule 1 part A",
+   "edition": "2010",
+   "url": "https://www.legislation.gov.uk/uksi/2010/2214/schedule/1",
+   "licence": "Open Government Licence v3.0",
+   "attribution": "Contains public sector information licensed under the Open Government Licence v3.0",
+   "read_on": "2026-12-03",
+   "may_ship": "yes"
+  }
+ },
+ "values": [],
+ "ask": [
+  {
+   "key": "standard.family",
+   "source": "ADA"
+  },
+  {
+   "key": "wall.thickness_min",
+   "source": "ADA"
+  },
+  {
+   "key": "foundation.depth_min",
+   "source": "ADA"
+  },
+  {
+   "key": "foundation.thickness_min",
+   "source": "ADA"
+  }
+ ],
+ "links": [
+  "BR"
+ ]
+}

@@ -1,0 +1,134 @@
+{
+ "id": "at",
+ "parent": "eu",
+ "level": "country",
+ "sources": {
+  "ASTV": {
+   "title": "Workplaces Ordinance (AStV, BGBl. II 368/1998)",
+   "edition": "text in force on 2026-12-03",
+   "url": "https://www.ris.bka.gv.at/GeltendeFassung.wxe?Abfrage=Bundesnormen&Gesetzesnummer=10009098",
+   "licence": "CC BY 4.0",
+   "attribution": "Source: RIS, Federal Chancellery of Austria, CC BY 4.0",
+   "read_on": "2026-12-03",
+   "may_ship": "yes"
+  }
+ },
+ "values": [
+  {
+   "key": "room.height_min",
+   "applies": "workplace",
+   "typology": [
+    "office"
+   ],
+   "room_kind": [
+    "office",
+    "meeting"
+   ],
+   "value": 2.5,
+   "unit": "m",
+   "bound": ">=",
+   "source": "ASTV",
+   "clause": "§ 23 (2) 2",
+   "note": "least"
+  },
+  {
+   "key": "room.height_min",
+   "applies": "heavy_work",
+   "value": 3.0,
+   "unit": "m",
+   "bound": ">=",
+   "source": "ASTV",
+   "clause": "§ 23 (1)"
+  },
+  {
+   "key": "stair.riser_max",
+   "applies": "workplace",
+   "typology": [
+    "office"
+   ],
+   "value": 0.18,
+   "unit": "m",
+   "bound": "<=",
+   "source": "ASTV",
+   "clause": "§ 4 (2) 1"
+  },
+  {
+   "key": "stair.tread_min",
+   "applies": "workplace",
+   "typology": [
+    "office"
+   ],
+   "value": 0.26,
+   "unit": "m",
+   "bound": ">=",
+   "source": "ASTV",
+   "clause": "§ 4 (2) 2"
+  },
+  {
+   "key": "stair.landing_min",
+   "applies": "required_landing",
+   "value": 1.2,
+   "unit": "m",
+   "bound": ">=",
+   "source": "ASTV",
+   "clause": "§ 4 (2) 4 a"
+  },
+  {
+   "key": "guard.height_min",
+   "applies": "stairs",
+   "value": 1.0,
+   "unit": "m",
+   "bound": ">=",
+   "source": "ASTV",
+   "clause": "§ 4 (4)"
+  },
+  {
+   "key": "corridor.width_min",
+   "applies": "workplace",
+   "typology": [
+    "office"
+   ],
+   "room_kind": [
+    "corridor"
+   ],
+   "value": 1.0,
+   "unit": "m",
+   "bound": ">=",
+   "source": "ASTV",
+   "clause": "§ 2 (1) 1"
+  },
+  {
+   "key": "door.height_min",
+   "applies": "exit",
+   "value": 2.0,
+   "unit": "m",
+   "bound": ">=",
+   "source": "ASTV",
+   "clause": "§ 3 (3)"
+  },
+  {
+   "key": "door.width_min",
+   "applies": "exit",
+   "value": 0.8,
+   "unit": "m",
+   "bound": ">=",
+   "source": "ASTV",
+   "clause": "§ 3 (1) 1"
+  },
+  {
+   "key": "ramp.slope_max",
+   "applies": "workplace",
+   "value": 0.1,
+   "orig": {
+    "value": 10,
+    "unit": "1:n"
+   },
+   "unit": "ratio",
+   "bound": "<=",
+   "source": "ASTV",
+   "clause": "§ 2 (5)"
+  }
+ ],
+ "ask": [],
+ "links": []
+}

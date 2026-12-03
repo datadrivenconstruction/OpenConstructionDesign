@@ -1,0 +1,30 @@
+{
+ "id": "no",
+ "parent": "generic",
+ "level": "country",
+ "sources": {
+  "TEK17": {
+   "title": "Building regulation TEK17, 2017-06-19-840",
+   "edition": "2017",
+   "url": "https://lovdata.no/dokument/SF/forskrift/2017-06-19-840",
+   "licence": "NLOD 2.0",
+   "attribution": "Source: Lovdata, NLOD 2.0",
+   "read_on": "2026-12-03",
+   "may_ship": "yes"
+  }
+ },
+ "values": [
+  {
+   "key": "standard.family",
+   "applies": "",
+   "word": "eurocode",
+   "unit": "",
+   "source": "TEK17",
+   "clause": "§ 10-2 (3)"
+  }
+ ],
+ "ask": [],
+ "links": [
+  "TEK17"
+ ]
+}

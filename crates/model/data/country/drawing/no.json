@@ -1,0 +1,68 @@
+{
+ "id": "no",
+ "parent": "generic",
+ "level": "country",
+ "sources": {
+  "SAK": {
+   "title": "Regulation on building applications SAK10 (2010-03-26-488)",
+   "edition": "text in force on the day read",
+   "url": "https://lovdata.no/dokument/SF/forskrift/2010-03-26-488",
+   "licence": "NLOD 2.0",
+   "attribution": "Source: Lovdata, NLOD 2.0",
+   "read_on": "2026-12-03",
+   "may_ship": "yes"
+  },
+  "TEK": {
+   "title": "Technical building regulation TEK17 (2017-06-19-840)",
+   "edition": "text in force on the day read",
+   "url": "https://lovdata.no/dokument/SF/forskrift/2017-06-19-840",
+   "licence": "NLOD 2.0",
+   "attribution": "Source: Lovdata, NLOD 2.0",
+   "read_on": "2026-12-03",
+   "may_ship": "yes"
+  },
+  "GUIDE": {
+   "title": "Authority guide to SAK10 § 5-4",
+   "edition": "page read",
+   "url": "https://www.dibk.no/regelverk/sak/2/5/5-4",
+   "licence": "Not found",
+   "attribution": "",
+   "read_on": "2026-12-03",
+   "may_ship": "lawyer_check"
+  }
+ },
+ "values": [
+  {
+   "key": "set.contents",
+   "list": [
+    "site_plan",
+    "drawings"
+   ],
+   "unit": "",
+   "source": "SAK",
+   "clause": "§ 5-4 (3) m"
+  },
+  {
+   "key": "area.decimals",
+   "value": 0,
+   "unit": "",
+   "source": "TEK",
+   "clause": "§ 5-4 (1)"
+  }
+ ],
+ "ask": [
+  {
+   "key": "plan.scale",
+   "source": "GUIDE"
+  },
+  {
+   "key": "section.scale",
+   "source": "GUIDE"
+  },
+  {
+   "key": "elevation.scale",
+   "source": "GUIDE"
+  }
+ ],
+ "links": []
+}

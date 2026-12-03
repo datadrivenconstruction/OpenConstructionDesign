@@ -1,0 +1,63 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+//! Structures: the values a country file may state, and the files.
+
+use super::{list, num, word, Field};
+
+pub const FIELDS: &[Field] = &[
+    word("standard.family", &["cirsoc", "eurocode", "nbc", "oib"]),
+    num("load.live", "kN/m2", 0.0, 100.0),
+    num("load.live_point", "kN", 0.0, 500.0),
+    num("load.live_frame", "kN/m2", 0.0, 100.0),
+    num("load.live_seismic", "kN/m2", 0.0, 100.0),
+    num("load.partition", "kN/m2", 0.0, 20.0),
+    num("load.guard_line", "kN/m", 0.0, 20.0),
+    num("load.snow_ground", "kN/m2", 0.0, 30.0),
+    num("load.snow_roof", "kN/m2", 0.0, 30.0),
+    num("load.snow_weight", "kN/m3", 0.5, 10.0),
+    num("load.wind_speed", "m/s", 0.0, 120.0),
+    num("load.wind_pressure", "kN/m2", 0.0, 10.0),
+    num("safety.load_permanent", "ratio", 0.5, 3.0),
+    num("safety.load_variable", "ratio", 0.5, 3.0),
+    num("seismic.pga", "g", 0.0, 3.0),
+    num("soil.frost_depth", "m", 0.0, 6.0),
+    num("design.life", "year", 1.0, 500.0),
+    num("deflection.ratio_max", "ratio", 0.0, 0.1),
+    num("fire.resistance", "min", 0.0, 600.0),
+    num("cover.concrete", "mm", 0.0, 300.0),
+    num("cover.margin", "mm", 0.0, 100.0),
+    list("concrete.grades", "N/mm2"),
+    list("concrete.naming", ""),
+    num("concrete.strength_min", "N/mm2", 1.0, 200.0),
+    list("rebar.grades", ""),
+    list("rebar.diameters", "mm"),
+    num("rebar.lap_min", "diameters", 1.0, 200.0),
+    num("rebar.anchorage_min", "diameters", 1.0, 200.0),
+    num("slab.thickness_min", "mm", 10.0, 2000.0),
+    num("slab.span_ratio_min", "ratio", 0.0, 1.0),
+    num("wall.thickness_min", "mm", 10.0, 3000.0),
+    num("column.size_min", "mm", 10.0, 3000.0),
+    num("column.slenderness_max", "ratio", 1.0, 1000.0),
+    num("column.bars_min", "count", 1.0, 100.0),
+    num("column.rebar_ratio_min", "ratio", 0.0, 1.0),
+    num("column.tie_diameter_min", "mm", 1.0, 100.0),
+    num("column.tie_spacing_max", "mm", 10.0, 2000.0),
+    num("foundation.depth_min", "m", 0.0, 10.0),
+    num("foundation.thickness_min", "mm", 10.0, 5000.0),
+];
+
+pub const FILES: &[&str] = &[
+    include_str!("../../data/country/structure/ar.json"),
+    include_str!("../../data/country/structure/at.json"),
+    include_str!("../../data/country/structure/au.json"),
+    include_str!("../../data/country/structure/ca.json"),
+    include_str!("../../data/country/structure/es.json"),
+    include_str!("../../data/country/structure/fi.json"),
+    include_str!("../../data/country/structure/it.json"),
+    include_str!("../../data/country/structure/jp.json"),
+    include_str!("../../data/country/structure/nl.json"),
+    include_str!("../../data/country/structure/no.json"),
+    include_str!("../../data/country/structure/tw.json"),
+    include_str!("../../data/country/structure/uk.json"),
+    include_str!("../../data/country/structure/us.json"),
+];

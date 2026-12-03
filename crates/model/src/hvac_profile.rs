@@ -170,7 +170,7 @@ fn weather() -> &'static Weather {
     })
 }
 
-fn packs() -> &'static PackSet {
+pub(crate) fn packs() -> &'static PackSet {
     static S: OnceLock<PackSet> = OnceLock::new();
     S.get_or_init(PackSet::embedded)
 }
@@ -199,7 +199,7 @@ pub fn stations(country: &str) -> Vec<&'static Station> {
 }
 
 /// Layers from the most special to the default.
-fn chain(id: &str) -> Vec<String> {
+pub(crate) fn chain(id: &str) -> Vec<String> {
     let mut out: Vec<String> = vec![];
     let mut cur = id.to_string();
     while !out.contains(&cur) {
@@ -412,8 +412,9 @@ fn checked(key: &str, v: f64) -> Result<&'static Field, Error> {
 }
 
 impl Model {
-    /// The country of the design values: the one chosen for them, else the project's norm pack,
-    /// else the default. The interface language is not asked, so it never changes a number.
+    /// The country of the design values: the one chosen for them, else the project's, else that
+    /// of its norm pack, else the default. The interface language is not asked, so it never
+    /// changes a number.
     pub fn hvac_country(&self) -> Result<String, Error> {
         for (key, v, _) in self.props(KIND, 0)? {
             if let (COUNTRY, Value::Text(t)) = (key.as_str(), v) {
@@ -421,6 +422,10 @@ impl Model {
                     return Ok(t);
                 }
             }
+        }
+        let chosen = self.project_country()?;
+        if profiles().contains_key(chosen.as_str()) {
+            return Ok(chosen);
         }
         let pack = self.norm_locale()?.pack;
         Ok(if packs().has(&pack) { pack } else { DEFAULT.into() })

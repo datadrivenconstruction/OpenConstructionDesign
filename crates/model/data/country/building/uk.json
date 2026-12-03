@@ -1,0 +1,216 @@
+{
+ "id": "uk",
+ "parent": "generic",
+ "level": "country",
+ "sources": {
+  "ADK": {
+   "title": "Approved Document K (England), protection from falling, collision and impact",
+   "edition": "2013 edition",
+   "url": "https://assets.publishing.service.gov.uk/media/60d5bdcde90e07716f516cfd/Approved_Document_K.pdf",
+   "licence": "Open Government Licence v3.0",
+   "attribution": "Contains public sector information licensed under the Open Government Licence v3.0",
+   "read_on": "2026-12-03",
+   "may_ship": "yes"
+  },
+  "ADM1": {
+   "title": "Approved Document M (England), volume 1: dwellings",
+   "edition": "2015 edition with 2016 amendments",
+   "url": "https://assets.publishing.service.gov.uk/media/5a7f8a82ed915d74e622b17b/BR_PDF_AD_M1_2015_with_2016_amendments_V3.pdf",
+   "licence": "Open Government Licence v3.0",
+   "attribution": "Contains public sector information licensed under the Open Government Licence v3.0",
+   "read_on": "2026-12-03",
+   "may_ship": "yes"
+  }
+ },
+ "values": [
+  {
+   "key": "stair.riser_max",
+   "applies": "dwelling",
+   "typology": [
+    "house"
+   ],
+   "value": 0.22,
+   "unit": "m",
+   "bound": "<=",
+   "source": "ADK",
+   "clause": "1.3, Table 1.1"
+  },
+  {
+   "key": "stair.riser_max",
+   "applies": "utility",
+   "value": 0.19,
+   "unit": "m",
+   "bound": "<=",
+   "source": "ADK",
+   "clause": "1.3, Table 1.1"
+  },
+  {
+   "key": "stair.riser_max",
+   "applies": "general_access",
+   "value": 0.17,
+   "unit": "m",
+   "bound": "<=",
+   "source": "ADK",
+   "clause": "1.3, Table 1.1"
+  },
+  {
+   "key": "stair.riser_min",
+   "value": 0.15,
+   "unit": "m",
+   "bound": ">=",
+   "source": "ADK",
+   "clause": "1.3, Table 1.1"
+  },
+  {
+   "key": "stair.tread_min",
+   "applies": "dwelling",
+   "typology": [
+    "house"
+   ],
+   "value": 0.22,
+   "unit": "m",
+   "bound": ">=",
+   "source": "ADK",
+   "clause": "1.3, Table 1.1"
+  },
+  {
+   "key": "stair.tread_min",
+   "applies": "general_access",
+   "value": 0.25,
+   "unit": "m",
+   "bound": ">=",
+   "source": "ADK",
+   "clause": "1.3, Table 1.1"
+  },
+  {
+   "key": "stair.step_sum_min",
+   "value": 0.55,
+   "unit": "m",
+   "bound": ">=",
+   "source": "ADK",
+   "clause": "1.3, Table 1.1"
+  },
+  {
+   "key": "stair.step_sum_max",
+   "value": 0.7,
+   "unit": "m",
+   "bound": "<=",
+   "source": "ADK",
+   "clause": "1.3, Table 1.1"
+  },
+  {
+   "key": "stair.headroom_min",
+   "applies": "not_dwelling",
+   "typology": [
+    "office",
+    "school"
+   ],
+   "value": 2.0,
+   "unit": "m",
+   "bound": ">=",
+   "source": "ADK",
+   "clause": "1.11, Diagram 1.3"
+  },
+  {
+   "key": "stair.width_min",
+   "applies": "not_dwelling_between_walls",
+   "value": 1.2,
+   "unit": "m",
+   "bound": ">=",
+   "source": "ADK",
+   "clause": "1.15 a"
+  },
+  {
+   "key": "stair.landing_min",
+   "applies": "not_dwelling",
+   "typology": [
+    "office",
+    "school"
+   ],
+   "value": 1.2,
+   "unit": "m",
+   "bound": ">=",
+   "source": "ADK",
+   "clause": "1.23 a"
+  },
+  {
+   "key": "stair.handrail_height",
+   "value": 0.9,
+   "to": 1.0,
+   "unit": "m",
+   "source": "ADK",
+   "clause": "1.34 a"
+  },
+  {
+   "key": "guard.height_min",
+   "applies": "least_guard",
+   "typology": [
+    "house",
+    "apartment",
+    "apartment_section"
+   ],
+   "value": 0.9,
+   "unit": "m",
+   "bound": ">=",
+   "source": "ADK",
+   "clause": "3.2 a, Diagram 3.1",
+   "note": "least"
+  },
+  {
+   "key": "guard.height_min",
+   "applies": "balcony",
+   "value": 1.1,
+   "unit": "m",
+   "bound": ">=",
+   "source": "ADK",
+   "clause": "3.2 a, Diagram 3.1"
+  },
+  {
+   "key": "guard.drop_min",
+   "applies": "dwelling",
+   "value": 0.6,
+   "unit": "m",
+   "bound": ">",
+   "source": "ADK",
+   "clause": "K2, performance a"
+  },
+  {
+   "key": "guard.gap_max",
+   "applies": "small_children",
+   "value": 0.1,
+   "unit": "m",
+   "bound": "<=",
+   "source": "ADK",
+   "clause": "1.39 a"
+  },
+  {
+   "key": "access.door_width_min",
+   "applies": "entrance",
+   "value": 0.775,
+   "unit": "m",
+   "bound": ">=",
+   "source": "ADM1",
+   "clause": "1.14 a"
+  },
+  {
+   "key": "access.lift_car_width_min",
+   "applies": "dwelling",
+   "value": 0.9,
+   "unit": "m",
+   "bound": ">=",
+   "source": "ADM1",
+   "clause": "1.11 d"
+  },
+  {
+   "key": "access.lift_car_depth_min",
+   "applies": "dwelling",
+   "value": 1.25,
+   "unit": "m",
+   "bound": ">=",
+   "source": "ADM1",
+   "clause": "1.11 d"
+  }
+ ],
+ "ask": [],
+ "links": []
+}

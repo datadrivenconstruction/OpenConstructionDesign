@@ -1,0 +1,30 @@
+{
+ "id": "ca",
+ "parent": "generic",
+ "level": "country",
+ "sources": {
+  "COHS": {
+   "title": "Canada Occupational Health and Safety Regulations, SOR/86-304",
+   "edition": "1986",
+   "url": "https://laws-lois.justice.gc.ca/eng/regulations/SOR-86-304/FullText.html",
+   "licence": "Reproduction of Federal Law Order, SI/97-5",
+   "attribution": "Reproduced from federal law of Canada; not an official version",
+   "read_on": "2026-12-03",
+   "may_ship": "yes"
+  }
+ },
+ "values": [
+  {
+   "key": "standard.family",
+   "applies": "federal_workplace",
+   "word": "nbc",
+   "unit": "",
+   "source": "COHS",
+   "clause": "s. 2.2 (1)"
+  }
+ ],
+ "ask": [],
+ "links": [
+  "COHS"
+ ]
+}

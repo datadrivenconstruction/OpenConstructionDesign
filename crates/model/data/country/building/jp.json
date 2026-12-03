@@ -1,0 +1,282 @@
+{
+ "id": "jp",
+ "parent": "generic",
+ "level": "country",
+ "sources": {
+  "BSL": {
+   "title": "Enforcement Order of the Building Standards Act (Cabinet Order 338 of 1950)",
+   "edition": "text in force on 2026-11-01",
+   "url": "https://laws.e-gov.go.jp/law/325CO0000000338",
+   "licence": "Public Data License 1.0 (Japan)",
+   "attribution": "Source: e-Gov Law Search, Digital Agency of Japan, PDL 1.0; values taken out of the text",
+   "read_on": "2026-12-03",
+   "may_ship": "yes"
+  }
+ },
+ "values": [
+  {
+   "key": "room.height_min",
+   "applies": "habitable",
+   "typology": [
+    "house",
+    "apartment",
+    "apartment_section"
+   ],
+   "room_kind": [
+    "living",
+    "bedroom"
+   ],
+   "value": 2.1,
+   "unit": "m",
+   "bound": ">=",
+   "source": "BSL",
+   "clause": "Art. 21"
+  },
+  {
+   "key": "room.height_min",
+   "applies": "office",
+   "typology": [
+    "office"
+   ],
+   "room_kind": [
+    "office",
+    "meeting"
+   ],
+   "value": 2.1,
+   "unit": "m",
+   "bound": ">=",
+   "source": "BSL",
+   "clause": "Art. 21"
+  },
+  {
+   "key": "room.height_min",
+   "applies": "school",
+   "typology": [
+    "school"
+   ],
+   "room_kind": [
+    "classroom"
+   ],
+   "value": 2.1,
+   "unit": "m",
+   "bound": ">=",
+   "source": "BSL",
+   "clause": "Art. 21"
+  },
+  {
+   "key": "stair.width_min",
+   "applies": "other",
+   "value": 0.75,
+   "unit": "m",
+   "bound": ">=",
+   "source": "BSL",
+   "clause": "Art. 23"
+  },
+  {
+   "key": "stair.width_min",
+   "applies": "large_floor",
+   "value": 1.2,
+   "unit": "m",
+   "bound": ">=",
+   "source": "BSL",
+   "clause": "Art. 23"
+  },
+  {
+   "key": "stair.width_min",
+   "applies": "school",
+   "typology": [
+    "school"
+   ],
+   "value": 1.4,
+   "unit": "m",
+   "bound": ">=",
+   "source": "BSL",
+   "clause": "Art. 23"
+  },
+  {
+   "key": "stair.riser_max",
+   "applies": "other",
+   "value": 0.22,
+   "unit": "m",
+   "bound": "<=",
+   "source": "BSL",
+   "clause": "Art. 23"
+  },
+  {
+   "key": "stair.riser_max",
+   "applies": "large_floor",
+   "value": 0.2,
+   "unit": "m",
+   "bound": "<=",
+   "source": "BSL",
+   "clause": "Art. 23"
+  },
+  {
+   "key": "stair.riser_max",
+   "applies": "school",
+   "typology": [
+    "school"
+   ],
+   "value": 0.18,
+   "unit": "m",
+   "bound": "<=",
+   "source": "BSL",
+   "clause": "Art. 23"
+  },
+  {
+   "key": "stair.riser_max",
+   "applies": "primary_school",
+   "value": 0.16,
+   "unit": "m",
+   "bound": "<=",
+   "source": "BSL",
+   "clause": "Art. 23"
+  },
+  {
+   "key": "stair.riser_max",
+   "applies": "dwelling",
+   "typology": [
+    "house"
+   ],
+   "value": 0.23,
+   "unit": "m",
+   "bound": "<=",
+   "source": "BSL",
+   "clause": "Art. 23"
+  },
+  {
+   "key": "stair.tread_min",
+   "applies": "other",
+   "value": 0.21,
+   "unit": "m",
+   "bound": ">=",
+   "source": "BSL",
+   "clause": "Art. 23"
+  },
+  {
+   "key": "stair.tread_min",
+   "applies": "large_floor",
+   "value": 0.24,
+   "unit": "m",
+   "bound": ">=",
+   "source": "BSL",
+   "clause": "Art. 23"
+  },
+  {
+   "key": "stair.tread_min",
+   "applies": "school",
+   "typology": [
+    "school"
+   ],
+   "value": 0.26,
+   "unit": "m",
+   "bound": ">=",
+   "source": "BSL",
+   "clause": "Art. 23"
+  },
+  {
+   "key": "stair.tread_min",
+   "applies": "dwelling",
+   "typology": [
+    "house"
+   ],
+   "value": 0.15,
+   "unit": "m",
+   "bound": ">=",
+   "source": "BSL",
+   "clause": "Art. 23"
+  },
+  {
+   "key": "stair.flight_rise_max",
+   "applies": "other",
+   "value": 4.0,
+   "unit": "m",
+   "bound": "<=",
+   "source": "BSL",
+   "clause": "Art. 24"
+  },
+  {
+   "key": "stair.flight_rise_max",
+   "applies": "school",
+   "value": 3.0,
+   "unit": "m",
+   "bound": "<=",
+   "source": "BSL",
+   "clause": "Art. 24"
+  },
+  {
+   "key": "stair.landing_min",
+   "applies": "required_landing",
+   "value": 1.2,
+   "unit": "m",
+   "bound": ">=",
+   "source": "BSL",
+   "clause": "Art. 24"
+  },
+  {
+   "key": "corridor.width_min",
+   "applies": "school",
+   "typology": [
+    "school"
+   ],
+   "room_kind": [
+    "corridor"
+   ],
+   "value": 1.8,
+   "unit": "m",
+   "bound": ">=",
+   "source": "BSL",
+   "clause": "Art. 119"
+  },
+  {
+   "key": "corridor.width_min",
+   "applies": "school_both_sides",
+   "value": 2.3,
+   "unit": "m",
+   "bound": ">=",
+   "source": "BSL",
+   "clause": "Art. 119"
+  },
+  {
+   "key": "corridor.width_min",
+   "applies": "large_floor",
+   "value": 1.2,
+   "unit": "m",
+   "bound": ">=",
+   "source": "BSL",
+   "clause": "Art. 119"
+  },
+  {
+   "key": "corridor.width_min",
+   "applies": "large_floor_both_sides",
+   "value": 1.6,
+   "unit": "m",
+   "bound": ">=",
+   "source": "BSL",
+   "clause": "Art. 119"
+  },
+  {
+   "key": "guard.height_min",
+   "applies": "balcony",
+   "value": 1.1,
+   "unit": "m",
+   "bound": ">=",
+   "source": "BSL",
+   "clause": "Art. 126"
+  },
+  {
+   "key": "ramp.slope_max",
+   "value": 0.125,
+   "orig": {
+    "value": 8,
+    "unit": "1:n"
+   },
+   "unit": "ratio",
+   "bound": "<=",
+   "source": "BSL",
+   "clause": "Art. 26"
+  }
+ ],
+ "ask": [],
+ "links": []
+}

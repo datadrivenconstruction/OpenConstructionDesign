@@ -1,0 +1,111 @@
+{
+ "id": "us",
+ "parent": "generic",
+ "level": "country",
+ "sources": {
+  "GS": {
+   "title": "A/E/C Graphics Standard, ERDC/ITL SR-23-1",
+   "edition": "Release 2.2, August 2023",
+   "url": "https://www.wbdg.org/FFC/AECCAD/ERDC_ITL_SR_23_1_2023.pdf",
+   "licence": "US government work (public domain); approved for public release, distribution unlimited",
+   "attribution": "Public domain, US Army Engineer Research and Development Center",
+   "read_on": "2026-12-03",
+   "may_ship": "yes"
+  }
+ },
+ "values": [
+  {
+   "key": "paper.main",
+   "word": "ANSI D",
+   "unit": "",
+   "source": "GS",
+   "clause": "2.1.1, table 2-1",
+   "applies": "defence_projects"
+  },
+  {
+   "key": "sheet.numbering",
+   "word": "discipline_prefix",
+   "unit": "",
+   "source": "GS",
+   "clause": "2.1.11",
+   "applies": "defence_projects"
+  },
+  {
+   "key": "text.heights",
+   "list": [
+    "2.4",
+    "3",
+    "5"
+   ],
+   "unit": "mm",
+   "source": "GS",
+   "clause": "5.1.2, table 5-2",
+   "applies": "defence_projects"
+  },
+  {
+   "key": "text.height_min",
+   "value": 2.4,
+   "unit": "mm",
+   "source": "GS",
+   "clause": "5.1.2",
+   "bound": ">=",
+   "orig": {
+    "value": 0.09375,
+    "unit": "in"
+   },
+   "applies": "defence_projects"
+  },
+  {
+   "key": "dim.unit",
+   "word": "ftin",
+   "unit": "",
+   "source": "GS",
+   "clause": "5.5.4",
+   "applies": "defence_projects"
+  },
+  {
+   "key": "dim.line_widths",
+   "list": [
+    "0.35",
+    "0.25",
+    "0.25"
+   ],
+   "unit": "mm",
+   "source": "GS",
+   "clause": "5.5.5, table 5-7",
+   "applies": "defence_projects"
+  },
+  {
+   "key": "title_block.fields",
+   "list": [
+    "designed_by",
+    "drawn_by",
+    "checked_by",
+    "submitted_by",
+    "size",
+    "issue_date",
+    "solicitation_no",
+    "contract_no",
+    "project",
+    "sheet_title",
+    "sheet_id"
+   ],
+   "unit": "",
+   "source": "GS",
+   "clause": "2.1.9 to 2.1.11",
+   "applies": "defence_projects"
+  },
+  {
+   "key": "scale.bar",
+   "word": "yes",
+   "unit": "",
+   "source": "GS",
+   "clause": "4.2.3.3",
+   "applies": "defence_projects"
+  }
+ ],
+ "ask": [],
+ "links": [
+  "GS"
+ ]
+}

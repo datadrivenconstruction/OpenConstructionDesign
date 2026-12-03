@@ -1,0 +1,28 @@
+{
+ "id": "cz",
+ "parent": "eu",
+ "level": "country",
+ "sources": {
+  "D131": {
+   "title": "Decree 131/2024 Sb. on building documentation",
+   "edition": "2024",
+   "url": "https://www.e-sbirka.cz/sb/2024/131",
+   "licence": "CC BY 4.0",
+   "attribution": "Source: e-Sbírka, Ministry of the Interior of the Czech Republic, CC BY 4.0",
+   "read_on": "2026-12-03",
+   "may_ship": "lawyer_check"
+  }
+ },
+ "values": [],
+ "ask": [
+  {
+   "key": "site.scale",
+   "source": "D131"
+  },
+  {
+   "key": "set.contents",
+   "source": "D131"
+  }
+ ],
+ "links": []
+}

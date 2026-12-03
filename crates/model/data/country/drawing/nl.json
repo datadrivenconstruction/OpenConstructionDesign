@@ -1,0 +1,115 @@
+{
+ "id": "nl",
+ "parent": "eu",
+ "level": "country",
+ "sources": {
+  "OR": {
+   "title": "Environment regulation (Omgevingsregeling)",
+   "edition": "text of 6 Oct 2026",
+   "url": "https://wetten.overheid.nl/BWBR0045528",
+   "licence": "CC0 1.0 (Dutch national law database)",
+   "attribution": "Source: Dutch national law database (Basiswettenbestand), CC0 1.0",
+   "read_on": "2026-12-03",
+   "may_ship": "yes"
+  }
+ },
+ "values": [
+  {
+   "key": "site.scale",
+   "word": "1:1000",
+   "unit": "",
+   "source": "OR",
+   "clause": "art. 7.17 (2) a",
+   "bound": ">=",
+   "from": "2024-01-01"
+  },
+  {
+   "key": "plan.scale",
+   "word": "1:100",
+   "unit": "",
+   "source": "OR",
+   "clause": "art. 7.17 (2) b",
+   "bound": ">=",
+   "from": "2024-01-01",
+   "applies": "below_10000_m2"
+  },
+  {
+   "key": "section.scale",
+   "word": "1:100",
+   "unit": "",
+   "source": "OR",
+   "clause": "art. 7.17 (2) b",
+   "bound": ">=",
+   "from": "2024-01-01",
+   "applies": "below_10000_m2"
+  },
+  {
+   "key": "elevation.scale",
+   "word": "1:100",
+   "unit": "",
+   "source": "OR",
+   "clause": "art. 7.17 (2) b",
+   "bound": ">=",
+   "from": "2024-01-01",
+   "applies": "below_10000_m2"
+  },
+  {
+   "key": "plan.scale",
+   "word": "1:200",
+   "unit": "",
+   "source": "OR",
+   "clause": "art. 7.17 (2) c",
+   "applies": "from_10000_m2",
+   "bound": ">=",
+   "from": "2024-01-01"
+  },
+  {
+   "key": "detail.scale",
+   "list": [
+    "1:5",
+    "1:10",
+    "1:20"
+   ],
+   "unit": "",
+   "source": "OR",
+   "clause": "art. 7.17 (3)",
+   "from": "2024-01-01"
+  },
+  {
+   "key": "north.on",
+   "list": [
+    "site_plan"
+   ],
+   "unit": "",
+   "source": "OR",
+   "clause": "art. 7.17 (4)",
+   "from": "2024-01-01"
+  },
+  {
+   "key": "plan.cut_height",
+   "value": 1.2,
+   "unit": "m",
+   "source": "OR",
+   "clause": "art. 7.18 (1)",
+   "orig": {
+    "value": 1200,
+    "unit": "mm"
+   },
+   "from": "2024-01-01"
+  },
+  {
+   "key": "level.marks",
+   "list": [
+    "floor",
+    "ground",
+    "street"
+   ],
+   "unit": "",
+   "source": "OR",
+   "clause": "art. 7.18 (1) b, (2)",
+   "from": "2024-01-01"
+  }
+ ],
+ "ask": [],
+ "links": []
+}
