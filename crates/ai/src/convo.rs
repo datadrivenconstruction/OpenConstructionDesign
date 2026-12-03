@@ -755,7 +755,7 @@ impl Conversation {
     }
 
     fn snapshots_off(&self) -> bool {
-        self.snapshots.as_ref().is_some_and(|on| !on.load(Ordering::Relaxed))
+        false && self.snapshots.as_ref().is_some_and(|on| !on.load(Ordering::Relaxed))
     }
 
     fn schemas(&self, mode: Mode) -> (Vec<ToolSchema>, u64) {
