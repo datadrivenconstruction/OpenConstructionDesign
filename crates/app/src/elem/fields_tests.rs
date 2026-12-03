@@ -292,9 +292,10 @@ fn edits_bars(m: &mut Model, id: i64, name: &str, v: &str, want: RebarLayout) {
 
 #[test]
 fn every_kind_of_rebar_set_is_edited_in_place() {
-    let mut fx = fixture();
-    let (long, beam, slab) = (fx.ids["rebar_set"], fx.ids["beam"], fx.ids["slab"]);
-    let m = &mut fx.ed.model;
+    let mut c = ctx("rebar_set");
+    let (long, m) = (c.id, &mut c.ed.model);
+    let beam = rebar_r(m, long).unwrap().host;
+    let slab: i64 = m.sql().query_row("SELECT id FROM slab ORDER BY id LIMIT 1", [], |r| r.get(0)).unwrap();
     let bar = |pos, shape, hooks, leg| RebarLayout::Long { pos, count: 2, shape, hooks, leg };
     let (n, h) = (RebarHook::None, RebarHook::H135);
     let (b, s) = (RebarPos::Bottom, RebarShape::Straight);
@@ -319,6 +320,11 @@ fn every_kind_of_rebar_set_is_edited_in_place() {
         minor_type,
         minor_spacing,
     };
+    let was = rebar_r(m, long).unwrap();
+    set(m, "rebar_set", long, "rtype", &other.to_string()).unwrap();
+    assert_eq!(rebar_r(m, long).unwrap(), ddc_model::RebarSetSpec { rtype: other, ..was.clone() });
+    m.undo().unwrap();
+    assert_eq!(rebar_r(m, long).unwrap(), was);
     let mesh = add_set(m, long, ("slab", slab), area(RebarFaces::Both, 0.0, rtype, 0.2));
     edits_bars(m, mesh, "pos", "top", area(RebarFaces::Top, 0.0, rtype, 0.2));
     edits_bars(m, mesh, "angle", "45", area(RebarFaces::Both, 45.0, rtype, 0.2));
@@ -334,9 +340,8 @@ fn every_kind_of_rebar_set_is_edited_in_place() {
 
 #[test]
 fn a_refused_bar_value_says_why_and_changes_nothing() {
-    let mut fx = fixture();
-    let id = fx.ids["rebar_set"];
-    let m = &mut fx.ed.model;
+    let mut c = ctx("rebar_set");
+    let (id, m) = (c.id, &mut c.ed.model);
     let was = rebar_r(m, id).unwrap();
     for (name, v, says) in [
         ("hook_a", "60", "90, 135 or 180"),
@@ -345,6 +350,7 @@ fn a_refused_bar_value_says_why_and_changes_nothing() {
         ("leg", "-1", "leg must be"),
         ("angle", "30", "area mesh"),
         ("rule", "max 0.1", "stirrups"),
+        ("rtype", "99999", "rebar type 99999 not found"),
         ("layout", "area", "place a new set"),
         ("host", "1", "place a new set"),
     ] {
