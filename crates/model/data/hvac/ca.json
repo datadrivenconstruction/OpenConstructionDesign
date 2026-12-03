@@ -20,7 +20,8 @@
    "unit": "GWP",
    "source": "ODS",
    "bound": "<=",
-   "clause": "Schedule 1.1"
+   "clause": "Schedule 1.1, item 5",
+   "from": "2025-01-01"
   }
  ],
  "ask": [],

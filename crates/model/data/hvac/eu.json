@@ -20,7 +20,8 @@
    "unit": "GWP",
    "source": "FGAS",
    "bound": "<",
-   "from": "2025-01-01"
+   "from": "2025-01-01",
+   "clause": "Annex IV, point 9 (a)"
   }
  ],
  "ask": [],
