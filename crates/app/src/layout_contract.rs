@@ -596,7 +596,13 @@ pub(crate) fn row_faults(p: &Probe, all_text: bool) -> Vec<String> {
             };
             if dy > 1.0 {
                 let (t, role, name) = (&l.text, c.role, &c.label);
-                bad.push(format!("{what} {t:?} is {dy:.1} px off the line of {role:?} {name:?}"));
+                let own_at = own.map(|o| format!("own {:?} base {:.1} mid {:.1}", o.text, o.base, o.mid));
+                bad.push(format!(
+                    "{what} {t:?} is {dy:.1} px off the line of {role:?} {name:?} (label base {:.1} mid {:.1}, {})",
+                    l.base,
+                    l.mid,
+                    own_at.unwrap_or_else(|| format!("no text of its own, centre {:.1}", r.center().y))
+                ));
             }
         }
     }
