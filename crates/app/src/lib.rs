@@ -266,8 +266,8 @@ pub mod win_geom;
 
 use std::sync::atomic::{AtomicBool, Ordering};
 
-// English until a language is set. Unit tests start in Russian, two of them assert it.
-static UI_RU: AtomicBool = AtomicBool::new(cfg!(test));
+// English until a language is set.
+static UI_RU: AtomicBool = AtomicBool::new(false);
 
 /// UI language for strings outside the shell (sketch and mass modes, command status).
 pub fn set_ui_lang(l: ddc_ui::i18n::Lang) {
@@ -466,7 +466,7 @@ mod lang_guard_tests {
     fn tests_never_flip_the_global_ui_language() {
         for l in [Lang::En, Lang::Ru, Lang::En] {
             super::set_ui_lang(l);
-            assert!(super::UI_RU.load(super::Ordering::Relaxed), "set_ui_lang({l:?}) wrote it");
+            assert!(!super::UI_RU.load(super::Ordering::Relaxed), "set_ui_lang({l:?}) wrote it");
         }
         // an unpinned thread follows its last call (En here), and with_test_lang wins over it
         assert!(!super::ui_is_ru());
@@ -491,7 +491,7 @@ mod lang_guard_tests {
             assert_eq!(super::tr(KEY, &[]), ru);
         });
         assert_eq!(super::tr(KEY, &[]), en);
-        assert!(super::UI_RU.load(super::Ordering::Relaxed), "the global flag stays");
+        assert!(!super::UI_RU.load(super::Ordering::Relaxed), "the global flag stays");
     }
 
     fn rust_files(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
