@@ -1,0 +1,6 @@
+# Name filters of ddc-app tests that went red when the start language or the default names changed.
+# The branch check runs them with the input `language`; a line that names no test makes it red.
+# 2026-12-03: the red tests of the full run 47118133534.
+message_chip_says_what_it_counts
+e2e_random_ops::
+e2e_phases_demolish_new_and_schedules_by_phase
