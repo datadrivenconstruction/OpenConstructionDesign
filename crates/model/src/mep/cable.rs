@@ -74,6 +74,19 @@ struct Derating {
     group_factors: Vec<(u32, f64)>,
 }
 
+impl Derating {
+    /// From the next hotter table row (None above the table).
+    fn temp_factor(&self, c: f64) -> Option<f64> {
+        self.temp_factors.iter().find(|t| t.0 + 1e-9 >= c).map(|t| t.1)
+    }
+
+    /// From the next larger table row, the last one beyond the table.
+    fn group_factor(&self, n: u32) -> f64 {
+        let row = self.group_factors.iter().find(|g| g.0 >= n.max(1));
+        row.or(self.group_factors.last()).map_or(1.0, |g| g.1)
+    }
+}
+
 #[derive(Clone, Debug, Deserialize)]
 struct PueLaying {
     kind: String,
@@ -88,7 +101,14 @@ pub struct Laying {
     /// Reserve at each end, m.
     pub reserve_m: f64,
     pue: PueLaying,
-    iec: Option<String>,
+    /// Column by phases ("1", "3"); a missing one has no value.
+    iec: std::collections::HashMap<String, String>,
+}
+
+impl Laying {
+    fn iec_column(&self, poles: u32) -> Option<&str> {
+        self.iec.get(if poles == 3 { "3" } else { "1" }).map(String::as_str)
+    }
 }
 
 /// A load type with its power factor.
@@ -134,6 +154,7 @@ pub struct CableRules {
     x0: X0,
     pub ampacity: Vec<AmpTable>,
     derating: Derating,
+    derating_soil: Derating,
     pub laying: Vec<Laying>,
     pub load_types: Vec<LoadType>,
     kinds: Kinds,
@@ -165,7 +186,7 @@ pub enum Standard {
     /// PUE 1.3.4 to 1.3.7: the main one for Russian projects.
     #[default]
     Pue,
-    /// GOST R 50571.5.52 (IEC 60364-5-52).
+    /// IEC 60364-5-52.
     Iec,
 }
 
@@ -326,11 +347,10 @@ impl CableRules {
                 t.get(section, col)
             }
             Standard::Iec => {
-                let col = l
-                    .iec
-                    .as_deref()
-                    .ok_or_else(|| format!("no confirmed IEC column for laying {laying}"))?;
                 let loaded = if poles == 3 { 3 } else { 2 };
+                let col = l.iec_column(poles).ok_or_else(|| {
+                    format!("no confirmed IEC column for laying {laying}, {loaded} loaded conductors")
+                })?;
                 let t = find(&|t| {
                     t.standard == "iec" && t.material == m.name() && t.loaded == Some(loaded)
                 })
@@ -342,27 +362,31 @@ impl CableRules {
 
     /// Ambient temperature factor from the next hotter table row (None above the table).
     pub fn temp_factor(&self, c: f64) -> Option<f64> {
-        self.derating.temp_factors.iter().find(|t| t.0 + 1e-9 >= c).map(|t| t.1)
+        self.derating.temp_factor(c)
     }
 
     /// Grouping factor from the next larger table row, the last one beyond the table.
     pub fn group_factor(&self, n: u32) -> f64 {
-        let n = n.max(1);
-        self.derating
-            .group_factors
-            .iter()
-            .find(|g| g.0 >= n)
-            .or(self.derating.group_factors.last())
-            .map_or(1.0, |g| g.1)
+        self.derating.group_factor(n)
+    }
+
+    /// Correction factors of a circuit: the soil ones where IEC lays the cable in the ground.
+    fn factors(&self, i: &CableInput) -> &Derating {
+        let col = self.laying(&i.laying).and_then(|l| l.iec_column(i.poles));
+        match (i.standard, col) {
+            (Standard::Iec, Some("D1" | "D2")) => &self.derating_soil,
+            _ => &self.derating,
+        }
     }
 
     /// Ampacity with both derating factors, A.
     pub fn derated(&self, i: &CableInput) -> Result<f64, String> {
         let base = self.ampacity(i.standard, i.material, &i.laying, i.section, i.poles)?;
-        let t = self
+        let f = self.factors(i);
+        let t = f
             .temp_factor(i.ambient_c)
             .ok_or_else(|| format!("{} C is above the correction table", i.ambient_c))?;
-        Ok(base * t * self.group_factor(i.grouped))
+        Ok(base * t * f.group_factor(i.grouped))
     }
 
     /// Cable length to order for a route of `route` m: slack plus a reserve at both ends.
@@ -611,6 +635,25 @@ mod tests {
         // no confirmed column for a tray or the ground
         assert!(amp(Iec, Cu, "tray", 2.5, 1).unwrap_err().contains("tray"));
         assert!(amp(Iec, Cu, "ground", 2.5, 1).unwrap_err().contains("ground"));
+    }
+
+    #[test]
+    fn iec_copper_goes_up_to_120_mm2() {
+        use Conductor::Cu;
+        use Standard::Iec;
+        assert_eq!(amp(Iec, Cu, "conduit_wall", 50.0, 1), Ok(151.0));
+        assert_eq!(amp(Iec, Cu, "clipped", 120.0, 1), Ok(299.0));
+        assert_eq!(amp(Iec, Cu, "conduit_wall", 95.0, 3), Ok(207.0));
+        assert_eq!(amp(Iec, Cu, "clipped", 120.0, 3), Ok(259.0));
+    }
+
+    #[test]
+    fn soil_has_its_own_temperature_and_grouping() {
+        let d = &CableRules::shared().derating_soil;
+        assert_eq!(d.ref_c, 20.0);
+        assert_eq!((d.temp_factor(20.0), d.temp_factor(30.0)), (Some(1.0), Some(0.89)));
+        assert_eq!(d.temp_factor(61.0), None);
+        assert_eq!((d.group_factor(1), d.group_factor(2), d.group_factor(10)), (1.0, 0.75, 0.36));
     }
 
     #[test]
