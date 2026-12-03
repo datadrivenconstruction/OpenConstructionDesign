@@ -158,8 +158,7 @@ pub fn editables(ed: &Editor, items: &[PlanItem], item: &PlanItem) -> Vec<Editab
     match &item.op {
         PlanOp::Assign { set, .. } => {
             for a in set {
-                let val = a.val.in_units(ed.tool.units);
-                let Val::Lit(text) = &val else { continue };
+                let Val::Lit(text) = &a.val else { continue };
                 let read = match param_type(ed, items, &a.key) {
                     Some(t) => Read::Param(t),
                     // num-lint: the plan's machine text, point decimal, not typed by the person
@@ -332,7 +331,7 @@ pub fn refusal(field: &Field, value: &Value, u: Units, ru: bool) -> String {
 pub fn write(op: &mut PlanOp, field: &Field, value: &Value) -> bool {
     match (op, field, value) {
         (PlanOp::Assign { set, .. }, Field::Assign(key), Value::Text(t)) => {
-            match set.iter_mut().find(|a| a.key == *key && matches!(a.val, Val::Lit(_) | Val::Metres(_))) {
+            match set.iter_mut().find(|a| a.key == *key && matches!(a.val, Val::Lit(_))) {
                 Some(a) => {
                     a.val = Val::Lit(t.clone());
                     true
