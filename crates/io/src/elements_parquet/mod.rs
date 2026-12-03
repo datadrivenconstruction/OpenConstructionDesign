@@ -32,7 +32,7 @@ pub use crate::takeoff::{
 };
 pub use measure::{measure_body, MeasureMap, Shell};
 pub use rows::{
-    collect, collect_with, glb_box, missing_reason, short_hash, slug, Collected, Geo, GeoMap, GEOMETRY_NONE, QTY_REASON_PREFIX,
+    collect, collect_with, glb_box, missing_reason, short_hash, slug, Collected, Geo, GeoMap, GEOMETRY_NONE, LAYER_WHY_PREFIX, QTY_REASON_PREFIX,
 };
 pub use writer::{read_parquet, write_parquet, COLUMNS, ROW_GROUP_MAX};
 #[cfg(test)]
