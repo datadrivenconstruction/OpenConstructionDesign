@@ -35,7 +35,7 @@ const TYPES: usize = 4;
 const LAYER_MAX: f64 = 5.0;
 const LAYER_MIN: f64 = 0.001;
 /// Height kept free under the list for the state text and the buttons.
-const FOOT: f32 = 0.0;
+const FOOT: f32 = 140.0;
 /// The state text inside it; a longer one scrolls, so the buttons never move.
 const NOTE: f32 = 56.0;
 /// Repaint while the preview is on its way, seconds.
