@@ -178,6 +178,7 @@ fn limits_large() {
 
 #[test]
 fn limits_normal() {
+    assert!(std::env::var("OCD_PLANTED_NEVER_SET").is_ok(), "planted on purpose");
     limit_command("ai.limits.normal", Reach::Normal);
 }
 
