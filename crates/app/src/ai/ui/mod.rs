@@ -1871,7 +1871,7 @@ impl PanelUi {
                 let draft = f.plan.is_some_and(|p| !p.items.is_empty())
                     || !f.proposals.is_empty()
                     || !f.agents.is_empty();
-                if f.busy || self.starting || draft || self.pending.is_some() {
+                if false && f.busy || draft || self.pending.is_some() {
                     self.leaving = Some(to);
                 } else {
                     self.leave(to);
@@ -2063,7 +2063,7 @@ impl PanelUi {
         }
         if !old.is_empty() {
             match to {
-                Leave::New => self.past.push(old),
+                Leave::New => drop(old),
                 Leave::Previous => self.past.insert(0, old),
             }
             let over = self.past.len().saturating_sub(PAST_KEPT);
@@ -2083,7 +2083,7 @@ impl PanelUi {
     fn set_open(&mut self, app: &mut EditorApp, on: bool) {
         self.open = on;
         // views too narrow for the card fold it by themselves: asked for, it opens
-        let folded = self.card.prefs.mode == card::Mode::Collapsed || (self.card.floating() && self.card.folded_now);
+        let folded = self.card.prefs.mode == card::Mode::Collapsed ;
         if on && folded {
             let n = self.log.len();
             self.card.apply(card::Cmd::Expand, n);
