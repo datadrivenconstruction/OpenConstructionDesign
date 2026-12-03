@@ -1,3 +1,17 @@
 # Buttons under 24x24 points that main has too (tests/overlap.rs).
 # small;surface;the most in one picture;languages;broken rule;who repairs it
 # The list only gets shorter: a new fault fails the test, and so does a line that no longer holds.
+small;constraints_bar;1;en,de,ar;size: a button is at least 24x24 points;later step: button sizes
+small;ddc-props;10;en,de,ar;size: a button is at least 24x24 points;later step: button sizes
+small;ddc.b.iso;2;en,de,ar;size: a button is at least 24x24 points;later step: button sizes
+small;ddc.cmdline;1;en,de,ar;size: a button is at least 24x24 points;later step: button sizes
+small;ddc.context;1;en,de,ar;size: a button is at least 24x24 points;later step: button sizes
+small;ddc.fold.clean_exit;1;en,de,ar;size: a button is at least 24x24 points;later step: button sizes
+small;ddc.help.first_card;1;en,de,ar;size: a button is at least 24x24 points;later step: button sizes
+small;ddc.panel.ai;7;en,de,ar;size: a button is at least 24x24 points;later step: button sizes
+small;ddc.quick.ctx_tip;1;en,de,ar;size: a button is at least 24x24 points;later step: button sizes
+small;ddc.quick.hud;1;en,de,ar;size: a button is at least 24x24 points;later step: button sizes
+small;ddc.quick.tips;1;en,de,ar;size: a button is at least 24x24 points;later step: button sizes
+small;ddc.ribbon;7;en,de,ar;size: a button is at least 24x24 points;later step: button sizes
+small;o5.strip;1;en,de,ar;size: a button is at least 24x24 points;later step: button sizes
+small;view;3;en,de,ar;size: a button is at least 24x24 points;later step: button sizes
