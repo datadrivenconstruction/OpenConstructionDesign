@@ -209,12 +209,13 @@ fn intent_row(ui: &mut egui::Ui, ed: &Editor, f: &Found<Intent>, off: bool, ru: 
     }
     ui.add(egui::Label::new(text).wrap());
     let mut act = None;
+    // where it comes from has its own line: the buttons below always start at the left edge
+    if f.inherited {
+        let from = subject_name(ed, &f.from, ru);
+        let line = crate::tr_lang(ru, "scope.from", &[("from", &from)]);
+        ui.add(egui::Label::new(th.rich(Role::Caption, &line).color(kit::weak(ui))).wrap());
+    }
     ui.horizontal_wrapped(|ui| {
-        if f.inherited {
-            let from = subject_name(ed, &f.from, ru);
-            let line = crate::tr_lang(ru, "scope.from", &[("from", &from)]);
-            ui.label(th.rich(Role::Caption, &line).color(kit::weak(ui)));
-        }
         if off {
             let (label, a) = if f.inherited {
                 (t("scope.here"), Act::Wanted(id, true))
@@ -257,8 +258,12 @@ fn fact_row(ui: &mut egui::Ui, ed: &Editor, f: &Found<Fact>, ru: bool) -> Option
             let from = subject_name(ed, &f.from, ru);
             let line = crate::tr_lang(ru, "scope.from", &[("from", &from)]);
             ui.label(th.rich(Role::Caption, &line).color(kit::weak(ui)));
-            return;
         }
+    });
+    if f.inherited {
+        return None;
+    }
+    ui.horizontal_wrapped(|ui| {
         if wait && Button::quiet(crate::tr_str(ru, "scope.confirm")).show(ui, &th).clicked() {
             act = Some(Act::Confirm(f.value.id));
         }
