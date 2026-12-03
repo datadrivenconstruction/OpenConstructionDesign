@@ -1,6 +1,6 @@
 {
  "cmd.file.save_ifc": "Guardar cópia como IFC",
- "cmd.file.save_ifc_as": "Guardar cópia como IFC…",
+ "cmd.file.save_ifc_as": "Guardar cópia IFC noutro local…",
  "save.job.save": "A guardar como IFC",
  "save.stage.snapshot": "A criar instantâneo",
  "save.stage.write": "A escrever o ficheiro",

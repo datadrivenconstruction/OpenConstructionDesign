@@ -1723,6 +1723,27 @@ END-ISO-10303-21;
     }
 
     #[test]
+    fn the_two_ifc_copies_have_different_regional_names() {
+        use ddc_ui::Lang;
+        for lang in [Lang::EsCl, Lang::EsCo, Lang::EsMx, Lang::Fr, Lang::Pt, Lang::PtBr] {
+            let c = ddc_ui::Catalog::new(lang);
+            let name = |k: &str| c.t(k).replace('\u{2026}', "").trim().to_string();
+            assert_ne!(name("cmd.file.save_ifc"), name("cmd.file.save_ifc_as"), "{lang:?}");
+        }
+    }
+
+    /// Two commands that save an IFC copy are told apart by their words, not by three dots.
+    #[test]
+    fn the_two_ifc_copies_have_different_names() {
+        use ddc_ui::Lang;
+        for lang in [Lang::En, Lang::De, Lang::Es, Lang::Ar, Lang::Ja, Lang::Ru] {
+            let c = ddc_ui::Catalog::new(lang);
+            let name = |k: &str| c.t(k).replace('\u{2026}', "").trim().to_string();
+            assert_ne!(name("cmd.file.save_ifc"), name("cmd.file.save_ifc_as"), "{lang:?}");
+        }
+    }
+
+    #[test]
     fn commands_and_strings_exist_in_both_languages() {
         let reg = ddc_ui::Registry::builtin();
         for id in ["file.save_ifc", "file.save_ifc_as", "data.export_ifc"] {

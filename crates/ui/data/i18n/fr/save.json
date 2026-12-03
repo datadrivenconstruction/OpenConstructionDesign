@@ -1,6 +1,6 @@
 {
  "cmd.file.save_ifc": "Enregistrer une copie au format IFC",
- "cmd.file.save_ifc_as": "Enregistrer une copie au format IFC…",
+ "cmd.file.save_ifc_as": "Enregistrer une copie IFC à un autre endroit…",
  "save.job.save": "Enregistrement en IFC",
  "save.stage.snapshot": "Création d’un instantané",
  "save.stage.write": "Écriture du fichier",
