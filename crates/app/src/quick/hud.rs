@@ -812,10 +812,16 @@ mod tests {
     fn hud_app(size: egui::Vec2) -> (EditorApp, egui::Context, f64) {
         let mut a = EditorApp::new(room(), None, "test".into());
         a.welcome_closed = true;
+        a.chrome.start.open = false;
+        // the first-start wizard is a modal: the HUD never draws under one
+        a.chrome.onboard.quiet = true;
         let ctx = egui::Context::default();
         ctx.enable_accesskit();
         let mut t = 0.0;
         frames(&mut a, &ctx, size, &mut t, vec![]);
+        // the pointer is in the view, as after a click on the wall
+        let p = a.quick.hud.canvas.expect("the window is drawn").center();
+        frames(&mut a, &ctx, size, &mut t, vec![egui::Event::PointerMoved(p)]);
         a.ed.selection = vec![Sel::Wall(a.ed.walls[0].id)];
         frames(&mut a, &ctx, size, &mut t, vec![]);
         (a, ctx, t)
@@ -859,8 +865,19 @@ mod tests {
         frames(a, ctx, size, t, vec![b(false)]);
     }
 
+    /// What can keep the HUD off the screen, for a failed test.
+    fn state(a: &EditorApp, ctx: &egui::Context) -> String {
+        let over: Vec<String> = ctx.memory(|m| {
+            let ids = m.areas().visible_layer_ids().into_iter();
+            ids.filter_map(|l| Some(format!("{:?} {:?}", l.short_debug_format(), m.area_rect(l.id)?))).collect()
+        });
+        let modal = ctx.memory(|m| m.top_modal_layer());
+        let (idle, at) = (super::super::idle(a), a.quick.hud.at);
+        format!("idle {idle}, at {at:?}, selected {:?}, modal {modal:?}, layers {over:?}", a.ed.selection)
+    }
+
     fn button(a: &mut EditorApp, ctx: &egui::Context, size: egui::Vec2, t: &mut f64, label: &str) -> egui::Rect {
-        let hud = a.quick.hud.rect.expect("the HUD is drawn");
+        let hud = a.quick.hud.rect.unwrap_or_else(|| panic!("the HUD is not drawn: {}", state(a, ctx)));
         let all = frames(a, ctx, size, t, vec![]);
         let hit = all.iter().find(|(l, r)| l == label && hud.contains_rect(*r));
         hit.unwrap_or_else(|| panic!("no «{label}» in the HUD {hud:?}")).1

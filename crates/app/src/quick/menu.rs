@@ -320,6 +320,21 @@ mod tests {
     use ddc_geom::v2;
 
     #[test]
+    fn the_menu_of_a_selection_offers_the_ai_once() {
+        let reg = ddc_ui::Registry::builtin();
+        let mut ed = Editor::new_in_memory().unwrap();
+        let asks = |v: Vec<String>| v.iter().filter(|i| *i == "ai.ask").count();
+        assert_eq!(asks(items(&ed, &reg, None, false, 0, &|_| true)), 0, "nothing selected");
+        ed.set_mode(Mode::Rect);
+        ed.handle(Event::Press(v2(0.0, 0.0)));
+        ed.handle(Event::Release(v2(4.0, 3.0)));
+        ed.set_mode(Mode::Select);
+        ed.selection = vec![Sel::Wall(ed.walls[0].id)];
+        assert_eq!(asks(items(&ed, &reg, None, false, 0, &|_| true)), 1);
+        assert_eq!(asks(items(&ed, &reg, None, false, 0, &|id| id != "ai.ask")), 0, "not available");
+    }
+
+    #[test]
     fn menu_per_category() {
         let reg = ddc_ui::Registry::builtin();
         let mut ed = Editor::new_in_memory().unwrap();
@@ -335,7 +350,6 @@ mod tests {
         let w = items(&ed, &reg, Some("arch.wall"), true, 1, &|_| true);
         for id in [
             "app.repeat",
-            "ai.ask",
             "mod.select_similar",
             "mod.select_similar_project",
             "sel.connected",
