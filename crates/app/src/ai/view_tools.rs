@@ -293,6 +293,8 @@ pub struct Hits {
     pub of: usize,
     pub level: Option<i64>,
     pub what: String,
+    /// `FrozenSet::unasked` of the set made of them.
+    pub unasked: Vec<Key>,
 }
 
 fn cut(s: &str) -> String {
@@ -308,6 +310,7 @@ pub fn resolve_filter(ed: &Editor, filter: &str) -> Result<Hits, String> {
         of: scope_total(&all, Some(&expr), &keys),
         level: main_level(&all, &keys),
         what: cut(filter),
+        unasked: plan::unasked_keys(ed, filter),
         keys,
     })
 }
@@ -341,6 +344,7 @@ fn hits(c: &mut Core, t: &J) -> Result<Hits, String> {
         of: scope_total(&all, None, &keys),
         level: main_level(&all, &keys),
         what,
+        unasked: plan::unasked_of(&c.ed, &c.sets, &target),
         keys,
     })
 }
@@ -368,6 +372,7 @@ fn answer(c: &mut Core, by: FoundBy, h: Hits, keys: Arc<Vec<Key>>) -> Out {
     let n = h.keys.len();
     let marks = c.marks_of(&h.keys);
     let set = c.sets.add_marked(h.keys, vec![], marks);
+    c.sets.note_unasked(set, h.unasked);
     let mut o = Out::new(c.max_chars);
     o.put("count", &json!(n));
     o.put("of", &json!(h.of));
@@ -423,6 +428,7 @@ fn select_similar(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String>
         of: scope_total(&all, None, &found),
         level: main_level(&all, &found),
         what: h.what,
+        unasked: vec![],
         keys: found,
     };
     let keys = Arc::new(h.keys.clone());
@@ -490,6 +496,7 @@ fn color_by(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
             of: all.len(),
             level: None,
             what: String::new(),
+            unasked: vec![],
             keys,
         }
     } else {

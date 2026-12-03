@@ -1023,6 +1023,26 @@ impl<'a> Filter<'a> {
             _ => Some(self.leaf(p, r)),
         }
     }
+    /// The row passes by something the filter asks for, not only by what it excludes:
+    /// `category!=wall` and an empty filter pass a grid, but do not ask for it.
+    pub fn asks_for(&self, r: &Row) -> bool {
+        self.test(r) && self.asked(&self.p, r, true)
+    }
+    /// `p` is `hold` on the row: does a positive term make it so?
+    fn asked(&self, p: &Pred, r: &Row, hold: bool) -> bool {
+        match p {
+            Pred::And(v) | Pred::Or(v) => {
+                v.iter().any(|x| self.eval(x, r) == Some(hold) && self.asked(x, r, hold))
+            }
+            Pred::Not(x) => self.asked(x, r, !hold),
+            // `type=*` excludes nothing and asks for nothing
+            Pred::Field { op: Op::Eq, lv, .. } if lv.chars().all(|c| c == '*') => false,
+            Pred::Level { op, .. } | Pred::Field { op, .. } => (*op != Op::Ne) == hold,
+            Pred::Category { ne, .. } => *ne != hold,
+            Pred::Empty { op, .. } => (*op == Op::Ne) == hold,
+            Pred::Cat(_) | Pred::Id(_) | Pred::Text(_) => hold,
+        }
+    }
     fn leaf(&self, p: &Pred, r: &Row) -> bool {
         let env = self.env;
         match p {

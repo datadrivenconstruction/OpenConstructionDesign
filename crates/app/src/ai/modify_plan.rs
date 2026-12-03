@@ -8,7 +8,7 @@
 //! drift apart. Lengths are metres, angles degrees counter-clockwise.
 
 use super::exec::ModelStep;
-use super::plan::{push, resolve, CompileCx, PlanError, Targets};
+use super::plan::{push, resolve_change, CompileCx, PlanError, Targets};
 use super::sets::Key;
 use ddc_ai::registry::{CmdError, ErrorCode};
 use super::form_cmds::{FormEdit, MassEditArgs};
@@ -590,7 +590,7 @@ pub fn compile(
     a: &ModifyAct,
     out: &mut Vec<ModelStep>,
 ) -> Result<(), PlanError> {
-    let keys = resolve(cx, target)?;
+    let keys = resolve_change(cx, target)?;
     let mut targets = Vec::with_capacity(keys.len());
     let mut rows = vec![];
     let make = matches!(a, ModifyAct::MakeFamily { .. });

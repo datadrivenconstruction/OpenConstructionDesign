@@ -350,6 +350,89 @@ fn a_move_by_filter_leaves_rebar_out_and_names_it() {
     }
 }
 
+/// A raft, and a grid line and a reference plane that are not parts of the building.
+fn raft_and_axes() -> Editor {
+    let mut ed = Editor::new_in_memory().unwrap();
+    let m = &mut ed.model;
+    let level = m.add_level("L1", 0.0).unwrap();
+    let raft = ddc_model::RaftSpec {
+        level,
+        ring: vec![(0.0, 0.0), (6.0, 0.0), (6.0, 6.0), (0.0, 6.0)],
+        thickness: 0.4,
+        edge_width: 0.0,
+        edge_depth: 0.0,
+        top_offset: 0.0,
+        material: "concrete".into(),
+    };
+    m.add_raft(&raft).unwrap();
+    m.add_grid(&ddc_model::GridSpec::line("E1", (40.0, 0.0), (40.0, 10.0))).unwrap();
+    m.add_ref_plane("E1", (50.0, 0.0), (50.0, 10.0)).unwrap();
+    ed.reload().unwrap();
+    ed
+}
+
+#[test]
+fn a_filter_that_only_excludes_changes_no_axes() {
+    let axes = |ed: &Editor| ["grid", "ref_plane"].map(|t| rows_of(ed, t));
+    for filter in ["category!=wall", "name!=zzz", "type!=zzz", "not category=wall", "not name=zzz", "type=*"] {
+        let calls = [
+            ("delete_elements", json!({"title": "t"})),
+            ("move_elements", json!({"title": "t", "by": [1.0, 0.0, 0.0]})),
+        ];
+        for (tool, args) in calls {
+            for by_set in [false, true] {
+                let mut ed = raft_and_axes();
+                let (rafts, before) = (rows_of(&ed, "raft"), axes(&ed));
+                let mut r = PureRun::of_editor(&ed, "uni_exclude");
+                let mut args = args.clone();
+                args["target"] = json!({"filter": filter});
+                if by_set {
+                    let o = r.call("query_elements", &json!({"filter": filter}));
+                    assert!(!o.is_error && o.text.contains("grid:"), "{filter}: a query still lists it: {}", o.text);
+                    args["target"] = json!({"set": "s1"});
+                }
+                let o = r.call(tool, &args);
+                let what = format!("{tool} {filter} by set {by_set}: {}", o.text);
+                assert!(!o.is_error && o.text.contains("only excludes") && o.text.contains("grid:"), "{what}");
+                applied(&r, &mut ed);
+                assert_ne!(rows_of(&ed, "raft"), rafts, "{what}");
+                assert_eq!(axes(&ed), before, "{what}");
+            }
+        }
+    }
+    // a category or an id that is named is taken
+    for target in [json!({"filter": "category=grid"}), json!({"filter": "grid and name!=zzz"}), json!({"refs": ["grid:1"]})] {
+        let mut ed = raft_and_axes();
+        let mut r = PureRun::of_editor(&ed, "uni_named");
+        let o = r.call("delete_elements", &json!({"title": "t", "target": target}));
+        assert!(!o.is_error, "{target}: {}", o.text);
+        applied(&r, &mut ed);
+        assert!(rows_of(&ed, "grid").is_empty(), "{target}");
+        assert_eq!(rows_of(&ed, "ref_plane").len(), 1, "{target}");
+    }
+}
+
+#[test]
+fn only_a_positive_term_asks_for_what_is_not_building() {
+    use crate::ai::{plan::unasked_keys, rows};
+    let (ed, ids) = every_kind();
+    for t in rows::NOT_BUILDING {
+        let key = crate::ai::sets::Key { cat: t, id: ids[t] };
+        for f in ["category!=wall".to_string(), "not wall".into(), format!("category={t} and name!=zzz or type!=zzz")] {
+            let left = unasked_keys(&ed, &f).contains(&key);
+            assert_eq!(left, !f.contains("category="), "{t}: {f}");
+        }
+    }
+    assert!(unasked_keys(&ed, "category!=wall").iter().all(|k| rows::NOT_BUILDING.contains(&k.cat)));
+}
+
+#[test]
+fn the_stair_help_names_the_unit_of_its_angle_for_create_and_edit() {
+    let mut r = PureRun::of_editor(&crate::geom_props::tests::fixture().ed, "uni_stair_help");
+    let o = r.call("describe_category", &json!({"cat": "stair"}));
+    assert!(!o.is_error && o.text.contains("angle in rad") && o.text.contains("angle in deg"), "{}", o.text);
+}
+
 #[test]
 fn a_rebar_mesh_angle_is_created_in_degrees() {
     let fx = crate::geom_props::tests::fixture();

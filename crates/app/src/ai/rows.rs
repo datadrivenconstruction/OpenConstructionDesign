@@ -421,6 +421,11 @@ pub const MORE_TABLES: [&str; 16] = [
     "room_sep",
 ];
 
+/// Kinds that are not parts of the building itself: a filter that only excludes
+/// (`type!=X`) does not change them.
+pub const NOT_BUILDING: [&str; 8] =
+    ["zone", "grid", "ref_plane", "rebar_set", "analytical_adj", "toposolid", "anno", "room_sep"];
+
 /// A row per element of `MORE_TABLES`: id, level, ty, name, mark. What spans levels or follows a
 /// host has no level, so no level filter takes it, `level!=` neither.
 const MORE_SQL: [(&str, &str); 16] = [
