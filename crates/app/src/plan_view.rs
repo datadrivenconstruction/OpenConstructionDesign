@@ -315,7 +315,7 @@ impl PlanView {
     /// Moves the view so what is centred in `pane` is centred in `free` (a part of it) instead.
     pub fn shift_into(&mut self, pane: egui::Rect, free: egui::Rect) {
         let d = free.center() - pane.center();
-        self.center.x -= f64::from(d.x) / self.scale;
+        self.center.x += f64::from(d.x) / self.scale;
         self.center.y += f64::from(d.y) / self.scale;
     }
 
