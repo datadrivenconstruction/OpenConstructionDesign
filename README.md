@@ -64,6 +64,7 @@
 | **Windows 10/11 x64** | [**Download the zip**](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/latest) | Full editor. Unzip and run `ddc-app.exe`. |
 | **Browser** | [**Open the online demo**](https://openconstructiondesign.com/demo/) | Full editor in a browser tab with sample projects, nothing to install. Register with your email, then the editor opens right away. |
 | **Linux x64** | [**Download the tar.gz**](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/latest) (`…-linux-x64.tar.gz`) | Editor `ddc-app` and `ddc` CLI. Ubuntu 22.04+, Debian 12+ (glibc 2.35), X11 or Wayland. |
+| **Linux ARM64 (beta)** | [**Download the tar.gz**](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/latest) (`…-linux-arm64-beta.tar.gz`) | Editor `ddc-app` and `ddc` CLI for 64-bit ARM (aarch64). Built by CI, not tested on real ARM hardware yet. Ubuntu 22.04+, Debian 12+ (glibc 2.35). |
 | **macOS, Apple silicon (beta)** | [**Download the tar.gz**](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/latest) (`…-macos-arm64-beta`) | Editor `ddc-app` and `ddc` CLI. Built by CI, not tested on a Mac, not signed. If macOS blocks it, run `xattr -dr com.apple.quarantine <folder>`. |
 | **macOS, Intel (beta)** | [**Download the tar.gz**](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/latest) (`…-macos-x64-beta`) | Same as above. |
 

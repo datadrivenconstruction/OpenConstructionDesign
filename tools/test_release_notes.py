@@ -25,6 +25,8 @@ class ReleaseNotes(unittest.TestCase):
             self.assertIn(f"-{end}", text)
         for arch in ["arm64", "x64"]:
             self.assertIn(f"-macos-{arch}-beta.tar.gz", text)
+        self.assertIn("$name-linux-arm64-beta.tar.gz", flow)
+        self.assertIn("-linux-arm64-beta.tar.gz", text)
 
     def test_warning_help_is_there(self):
         text = r.notes("v1.6.1", LOG)

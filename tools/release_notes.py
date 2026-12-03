@@ -15,6 +15,7 @@ FILES = """## Which file to download
 |---|---|
 | Windows 10/11 | the one ending in `-windows-x64.zip` |
 | Linux | the one ending in `-linux-x64.tar.gz` |
+| Linux on an ARM64 (aarch64) computer (beta) | the one ending in `-linux-arm64-beta.tar.gz` |
 | Mac with Apple silicon (beta) | the one ending in `-macos-arm64-beta.tar.gz` |
 | Mac with Intel (beta) | the one ending in `-macos-x64-beta.tar.gz` |
 
@@ -23,6 +24,7 @@ Unpack it anywhere and start `ddc-app`. No installation and no account needed.
 ## If the system warns you
 - **Windows:** the program is not signed yet. Choose **More info**, then **Run anyway**.
 - **Mac:** the beta is not signed and was not tested on a Mac. If it is blocked, run `xattr -dr com.apple.quarantine <folder>`.
+- **Linux ARM64:** the beta is built by CI and was not tested on real ARM hardware yet. Please tell us how it runs on your device.
 - GitHub shows the SHA-256 of every file in the list below, so you can check your download.
 """
 

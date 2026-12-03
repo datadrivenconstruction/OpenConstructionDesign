@@ -203,3 +203,67 @@ jobs:
         with:
           name: macos-${{ matrix.arch }}-beta
           path: ${{ env.ASSET }}
+
+  # Beta like macOS: a failure here blocks nothing, no other job needs it.
+  build-linux-arm64:
+    name: build Linux ARM64 beta
+    needs: create
+    if: ${{ !cancelled() && (needs.create.result == 'success' || (github.event_name != 'push' && inputs.macos)) }}
+    runs-on: ubuntu-22.04-arm
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - name: toolchain
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
+          rustup default "$RUST_TOOLCHAIN"
+      - name: system libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev libfontconfig1-dev
+      - name: version from the tag
+        run: |
+          python3 tools/set_version.py "$TAG"
+          cargo update --workspace
+      - name: build
+        run: cargo build --release --locked -p ddc-app -p ddc-cli
+      - name: build ddc with the ERP link (gen, publish)
+        run: cargo build --release --locked -p ddc-cli --features link
+      - name: smoke test
+        run: |
+          file target/release/ddc target/release/ddc-app
+          target/release/ddc --version
+          ! target/release/ddc gen 2>&1 | grep -q "no ERP link"
+          ! target/release/ddc ai 2>&1 | grep -q "no assistant"
+          target/release/ddc-app --help > /dev/null
+          for b in ddc ddc-app; do
+            v=$(objdump -T "target/release/$b" | grep -o 'GLIBC_2\.[0-9]*' | sort -t. -k2 -n -u | tail -1)
+            echo "$b needs $v"
+            [ "${v#GLIBC_2.}" -le 35 ] || { echo "$b needs $v, more than Ubuntu 22.04 has"; exit 1; }
+          done
+      - name: package and upload
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          name="OpenConstructionDesign-${TAG//\//-}"
+          mkdir -p "pkg/$name"
+          cp LICENSE NOTICE README.md THIRD_PARTY_LICENSES.txt target/release/ddc-app target/release/ddc "pkg/$name/"
+          {
+            echo "Linux ARM64 build is beta: built by CI, not tested on real ARM hardware yet."
+          } > "pkg/$name/LINUX-ARM64-BETA.txt"
+          asset="pkg/$name-linux-arm64-beta.tar.gz"
+          tar -C pkg -czf "$asset" "$name"
+          if [ "${{ github.event_name }}" = push ] || gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" "$asset" --clobber
+          else
+            echo "no release $TAG; asset kept as a workflow artifact only"
+          fi
+          echo "ASSET=$asset" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@v4
+        if: ${{ github.event_name == 'workflow_dispatch' }}
+        with:
+          name: linux-arm64-beta
+          path: ${{ env.ASSET }}
