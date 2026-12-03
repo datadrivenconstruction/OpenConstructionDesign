@@ -1054,6 +1054,7 @@ impl EditorApp {
             ui.add_space(8.0);
             if ui_kit::heading(ui, &self.sh.cat.t("props.model")) {
                 self.model_totals(ui, t);
+                crate::value_src_ui::precise_toggle(ui, &mut self.ed, ru);
             }
         }
         ui_kit::hint_footer(ui);

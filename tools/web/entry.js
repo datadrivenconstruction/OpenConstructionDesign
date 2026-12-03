@@ -326,8 +326,6 @@ export async function mount(element, host) {
         if (tipModel) ed.load_model(tipModel);
         st.draftId = newId();
       }
-      // a load resets the project: its name comes back with every open, also after a reload
-      ed.set_project_name(m.project.name || "");
     } catch (e) {
       console.error("ddc editor: the model was not loaded", e);
       if (gen === st.loading && !st.gone) {

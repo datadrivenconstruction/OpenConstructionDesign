@@ -1316,11 +1316,6 @@ fn project(ui: &mut Ui, s: &mut Settings, cx: &Cx<'_>, acts: &mut Vec<Action>) {
         acts.push(Action::AutoContinue(auto));
     }
     kit::caption(ui, th, &cat.t("ai.limit.auto_hint"));
-    let mut precise = cx.ed.model.precise_sources();
-    if kit::checkbox(ui, th, &mut precise, &cat.t("value_source.precise")).changed() {
-        acts.push(Action::Precise(precise));
-    }
-    kit::caption(ui, th, &cat.t("value_source.precise_hint"));
     egui::Grid::new("ddc.ai.settings_limits")
         .num_columns(2)
         .spacing([space::SM, space::XS])

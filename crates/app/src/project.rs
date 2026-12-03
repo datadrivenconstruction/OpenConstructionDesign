@@ -1013,7 +1013,7 @@ impl Editor {
     /// File name of the open project, else the name of the host page; `None` while untitled.
     pub fn project_name(&self) -> Option<String> {
         let Some(p) = self.project.path() else {
-            return self.project.host_name.clone();
+            return None;
         };
         Some(p.file_name()?.to_string_lossy().into_owned())
     }
