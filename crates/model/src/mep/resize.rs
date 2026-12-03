@@ -210,7 +210,12 @@ impl Model {
                 s.section.wall = z.wall;
                 s.material = z.material;
                 s.dn = z.dn;
-                m.update_mep_run(z.run, &s)?;
+                m.update_mep_run(z.run, &s).map_err(|e| {
+                    Error::Invalid(format!(
+                        "run {} cannot go from {} to {} ({e}); nothing was changed: give its straights more length, or use a limit that asks for a smaller size",
+                        z.run, z.from, z.to
+                    ))
+                })?;
             }
             m.mep_valid(system, ok)?;
             if m.mep_check(system)?.errors() > before {

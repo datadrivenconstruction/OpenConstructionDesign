@@ -6,6 +6,11 @@ use crate::mep::{DeviceSpec, NetReq, RouteFrom, Section};
 
 /// An air handling unit and four ceiling diffusers, routed as one round supply network.
 fn office() -> (Model, i64, Vec<i64>) {
+    office_for(200.0)
+}
+
+/// The same, routed for `flow` m3/h at each diffuser.
+fn office_for(flow: f64) -> (Model, i64, Vec<i64>) {
     let mut m = Model::open(":memory:").unwrap();
     let l1 = m.add_level("L1", 0.0).unwrap();
     let l2 = m.add_level("L2", 3.6).unwrap();
@@ -29,7 +34,7 @@ fn office() -> (Model, i64, Vec<i64>) {
     let mut d = vec![];
     for (x, y) in [(5.0, 2.0), (5.0, 6.0), (9.0, 2.0), (9.0, 6.0)] {
         let c = put(&mut m, "Supply Diffuser", "300x300", (x, y, 2.7));
-        m.mep_set_port_flow(c, "Air", Some(200.0)).unwrap();
+        m.mep_set_port_flow(c, "Air", Some(flow)).unwrap();
         d.push(c);
     }
     let from = RouteFrom::Port { comp: ahu, connector: "Supply".into() };
@@ -54,25 +59,48 @@ fn ops(m: &Model) -> i64 {
 
 #[test]
 fn a_network_keeps_the_speed_and_one_undo_brings_every_size_back() {
-    let (mut m, sa, d) = office();
-    for c in &d {
-        m.mep_set_port_flow(*c, "Air", Some(500.0)).unwrap();
-    }
+    // routed for 500 m3/h, sized down for 200, then the flow comes back: the straights hold the
+    // sizes it was routed with
+    let (mut m, sa, d) = office_for(500.0);
+    let flow = |m: &mut Model, v: f64| {
+        for c in &d {
+            m.mep_set_port_flow(*c, "Air", Some(v)).unwrap();
+        }
+    };
+    flow(&mut m, 200.0);
+    let down = m.mep_plan_sizes(sa, MepLimit::Speed(4.5)).unwrap();
+    m.mep_apply_sizes(sa, &down).unwrap();
+    flow(&mut m, 500.0);
     let before = runs(&m, sa);
-    assert!(before.iter().any(|r| r.speed.unwrap() > 4.0), "{before:?}");
-    let plan = m.mep_plan_sizes(sa, MepLimit::Speed(4.0)).unwrap();
+    assert!(before.iter().any(|r| r.speed.unwrap() > 4.5), "{before:?}");
+    let plan = m.mep_plan_sizes(sa, MepLimit::Speed(4.5)).unwrap();
     assert!(!plan.is_empty());
     let n = ops(&m);
     m.mep_apply_sizes(sa, &plan).unwrap();
     assert_eq!(ops(&m), n + 1, "one undo step");
     let after = runs(&m, sa);
-    assert!(after.iter().all(|r| r.speed.unwrap() <= 4.0 + 1e-9), "{after:?}");
+    assert!(after.iter().all(|r| r.speed.unwrap() <= 4.5 + 1e-9), "{after:?}");
     // the flow is the same, only sizes moved, and a second pass finds nothing to do
     assert!(before.iter().zip(&after).all(|(a, b)| (a.run, a.flow) == (b.run, b.flow)));
-    assert_eq!(m.mep_plan_sizes(sa, MepLimit::Speed(4.0)).unwrap(), vec![]);
+    assert_eq!(m.mep_plan_sizes(sa, MepLimit::Speed(4.5)).unwrap(), vec![]);
     assert_eq!(m.mep_check(sa).unwrap().errors(), 0);
     m.undo().unwrap();
     assert_eq!(runs(&m, sa), before);
+}
+
+#[test]
+fn a_size_its_bends_cannot_hold_is_refused_with_the_run_and_changes_nothing() {
+    let (mut m, sa, d) = office();
+    for c in &d {
+        m.mep_set_port_flow(*c, "Air", Some(500.0)).unwrap();
+    }
+    let before = runs(&m, sa);
+    let plan = m.mep_plan_sizes(sa, MepLimit::Speed(4.0)).unwrap();
+    let n = ops(&m);
+    let e = m.mep_apply_sizes(sa, &plan).unwrap_err().to_string();
+    assert!(plan.iter().any(|z| e.contains(&format!("run {} cannot go from {} to {}", z.run, z.from, z.to))), "{e}");
+    assert!(e.contains("too short") && e.contains("nothing was changed"), "{e}");
+    assert_eq!((runs(&m, sa), ops(&m)), (before, n));
 }
 
 #[test]
@@ -169,9 +197,9 @@ fn rectangular_ducts_keep_their_height_and_a_flow_too_big_is_refused() {
 fn a_pipe_takes_the_smallest_dn_of_its_own_material() {
     let pts = vec![(0.0, 0.0, 0.0), (1.0, 0.0, 0.0)];
     let s = RunSpec::pipe(1, 1, PipeMaterial::Copper, 15, pts).unwrap();
-    // 1 l/s at 1.2 m/s needs a bore of 32.6 mm: copper 35x1.0 has 33.0
+    // 1 l/s at 1.2 m/s needs a bore of 32.58 mm: copper 35x1.2 has 32.6
     let x = candidates(&s).into_iter().find(|x| keeps(x, 1.0, MepLimit::Speed(1.2))).unwrap();
     assert_eq!((x.dn, x.material), (Some(32), Some(PipeMaterial::Copper)));
-    assert!((x.section.inner().wh().0 - 0.033).abs() < 1e-9);
+    assert!((x.section.inner().wh().0 - 0.0326).abs() < 1e-9);
     assert!(!takes_port(&x, 0.05) && takes_port(&x, 0.032));
 }

@@ -12,6 +12,11 @@ use serde_json::{json, Value as J};
 
 /// An air handling unit and four ceiling diffusers of 200 m3/h, routed as one supply network.
 fn office() -> (Editor, i64, Vec<i64>) {
+    office_for(200.0)
+}
+
+/// The same, routed for `flow` m3/h at each diffuser.
+fn office_for(flow: f64) -> (Editor, i64, Vec<i64>) {
     let mut ed = Editor::new_in_memory().unwrap();
     let l1 = ed.level;
     let m = &mut ed.model;
@@ -36,7 +41,7 @@ fn office() -> (Editor, i64, Vec<i64>) {
     let mut d = vec![];
     for (x, y) in [(5.0, 2.0), (5.0, 6.0), (9.0, 2.0), (9.0, 6.0)] {
         let c = put(m, "Supply Diffuser", "300x300", (x, y, 2.7));
-        m.mep_set_port_flow(c, "Air", Some(200.0)).unwrap();
+        m.mep_set_port_flow(c, "Air", Some(flow)).unwrap();
         d.push(c);
     }
     let from = RouteFrom::Port { comp: ahu, connector: "Supply".into() };
@@ -87,7 +92,9 @@ fn the_open_ends_of_a_network_are_read_with_their_run() {
     assert!(keys.contains(&"open_end") && keys.contains(&"no_flow"), "{keys:?}");
     let open = all.iter().find(|f| f["code"] == "open_end").unwrap();
     assert_eq!(open["run"], format!("mep:{run_id}"));
-    assert!(open["text"].as_str().unwrap().contains("open end"), "{open}");
+    // the text is in the person's language: filled in, and naming the run
+    let text = open["text"].as_str().unwrap();
+    assert!(text.contains(&run_id.to_string()) && !text.contains('{') && !text.contains("mep.issue"), "{open}");
     // the list of every system names the same one
     let (text, err) = one(&mut ed, json!({"ref": "mep_system:all"}));
     assert!(!err, "{text}");
@@ -177,20 +184,27 @@ fn a_system_with_a_taken_name_no_name_or_a_strange_kind_is_refused() {
 
 #[test]
 fn a_whole_network_is_sized_by_one_command_in_one_undo_step() {
-    let (mut ed, sa, d) = office();
-    for c in &d {
-        ed.model.mep_set_port_flow(*c, "Air", Some(500.0)).unwrap();
-    }
+    // routed for 500 m3/h and sized down for 200: the straights hold the sizes of 500
+    let (mut ed, sa, d) = office_for(500.0);
+    let flow = |ed: &mut Editor, v: f64| {
+        for c in &d {
+            ed.model.mep_set_port_flow(*c, "Air", Some(v)).unwrap();
+        }
+    };
+    flow(&mut ed, 200.0);
+    let down = ed.model.mep_plan_sizes(sa, ddc_model::MepLimit::Speed(4.5)).unwrap();
+    ed.model.mep_apply_sizes(sa, &down).unwrap();
+    flow(&mut ed, 500.0);
     let fast = |ed: &Editor| {
         let c = ed.model.mep_check(sa).unwrap();
-        c.runs.iter().filter(|r| r.speed.unwrap() > 4.0 + 1e-9).count()
+        c.runs.iter().filter(|r| r.speed.unwrap() > 4.5 + 1e-9).count()
     };
     assert!(fast(&ed) > 0, "the fixture starts too fast");
     let (mut s, provider) = run(
         &mut ed,
         vec![tool(
             "elem_set",
-            json!({"title": "Size", "ref": format!("mep_system:{sa}"), "name": "size_speed", "value": "4"}),
+            json!({"title": "Size", "ref": format!("mep_system:{sa}"), "name": "size_speed", "value": "4.5"}),
         )],
     );
     let r = tool_results(&provider);
