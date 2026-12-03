@@ -816,6 +816,9 @@ fn new_type_table(cat: &str) -> Option<&'static str> {
     })
 }
 
+/// Field of the roles of a new wall type: role keys by layer, comma separated, empty for none.
+const LAYER_ROLES: &str = "layer_roles";
+
 fn lower_type(t: &NewType, roles: &[Option<ddc_model::LayerFn>]) -> Result<Op, String> {
     let table = new_type_table(&t.cat)
         .ok_or_else(|| format!("{} has no types", super::fmt::text(&t.cat)))?;
@@ -826,20 +829,17 @@ fn lower_type(t: &NewType, roles: &[Option<ddc_model::LayerFn>]) -> Result<Op, S
     let layers: Vec<J> = t
         .layers
         .iter()
-        .enumerate()
-        .map(|(i, l)| {
-            let mut o = json!({ "material": l.material, "thickness": l.thickness });
-            if let Some(role) = roles.get(i).copied().flatten() {
-                o["function"] = json!(role.key());
-            }
-            o
-        })
+        .map(|l| json!({ "material": l.material, "thickness": l.thickness }))
         .collect();
     let mut fields = vec![
         text("cat", &t.cat),
         coords("layers", J::Array(layers)),
         text("material", &t.material),
     ];
+    if roles.iter().any(Option::is_some) {
+        let keys: Vec<&str> = roles.iter().map(|r| r.map_or("", |r| r.key())).collect();
+        fields.push(text(LAYER_ROLES, &keys.join(",")));
+    }
     if let Some(s) = &t.shape {
         fields.push(text("shape", s));
     }
@@ -1792,7 +1792,10 @@ fn lift_type(
 ) -> Result<(NewType, Vec<Option<ddc_model::LayerFn>>), String> {
     let f = Fs(fields);
     let mut layers = vec![];
-    let mut roles = vec![];
+    let roles: Vec<Option<ddc_model::LayerFn>> = f
+        .opt_text(LAYER_ROLES)?
+        .map(|s| s.split(',').map(ddc_model::LayerFn::parse).collect())
+        .unwrap_or_default();
     if let Some((v, k)) = f.coords("layers")? {
         let bad = || "field layers is a list of material and thickness".to_string();
         for l in v.as_array().ok_or_else(bad)? {
@@ -1800,7 +1803,6 @@ fn lift_type(
                 material: l.get("material").and_then(J::as_str).ok_or_else(bad)?.to_string(),
                 thickness: l.get("thickness").and_then(J::as_f64).ok_or_else(bad)? * k,
             });
-            roles.push(super::type_lib_plan::layer_role(l)?);
         }
     }
     let mut values = vec![];
