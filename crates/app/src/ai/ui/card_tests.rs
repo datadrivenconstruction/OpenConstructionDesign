@@ -1,0 +1,378 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+//! The floating card: where it stands, what it covers, what it keeps between runs.
+
+use std::cell::Cell;
+
+use egui::{pos2, vec2, Rect};
+
+use super::card::*;
+use super::steps::Step;
+use super::{Entry, PanelUi};
+
+const WINDOWS: [(f32, f32); 3] = [(1024.0, 720.0), (1280.0, 720.0), (1920.0, 720.0)];
+
+/// The views of a window `w` by `h`: under the ribbon, beside the rail, above the status bar.
+fn views(w: f32, h: f32) -> Rect {
+    Rect::from_min_max(pos2(36.0, 96.0), pos2(w, h - 28.0))
+}
+
+fn near(a: f32, b: f32) -> bool {
+    (a - b).abs() < 0.01
+}
+
+#[test]
+fn the_default_card_sits_in_the_reading_end_corner_inside_the_window() {
+    for (w, h) in WINDOWS {
+        let win = Rect::from_min_size(pos2(0.0, 0.0), vec2(w, h));
+        let v = views(w, h);
+        for rtl in [false, true] {
+            for content in [0.0, 300.0, 500.0, 5000.0] {
+                let r = rect_for(v, &Place::default(), content, rtl);
+                let tag = format!("{w}x{h} rtl={rtl} content={content}");
+                assert!(win.contains_rect(r), "{tag}: {r:?} outside the window");
+                assert!(v.contains_rect(r), "{tag}: {r:?} outside the views");
+                assert!(r.width() >= MIN_W && r.width() <= MAX_W, "{tag}: width {}", r.width());
+                assert!(r.height() >= MIN_H, "{tag}: height {}", r.height());
+                assert!(r.height() <= v.height() - 2.0 * GAP + 0.01, "{tag}: taller than the views");
+                assert!(near(r.bottom(), v.bottom() - GAP), "{tag}: not on the bottom gap");
+                if rtl {
+                    assert!(near(r.left(), v.left() + GAP), "{tag}: not at the left end");
+                } else {
+                    assert!(near(r.right(), v.right() - GAP), "{tag}: not at the right end");
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn height_follows_the_content_up_to_the_views() {
+    let v = views(1280.0, 720.0);
+    let p = Place::default();
+    assert!(near(rect_for(v, &p, 300.0, false).height(), 300.0));
+    assert!(near(rect_for(v, &p, 100.0, false).height(), MIN_H));
+    assert!(near(rect_for(v, &p, 9000.0, false).height(), v.height() - 2.0 * GAP));
+    let limited = Place { h_max: 400.0, ..p };
+    assert!(near(rect_for(v, &limited, 9000.0, false).height(), 400.0));
+}
+
+#[test]
+fn no_place_puts_the_card_out_of_the_views() {
+    for (w, h) in WINDOWS {
+        let v = views(w, h);
+        for end in [false, true] {
+            for bottom in [false, true] {
+                for d in [-50.0, 0.0, 12.0, 400.0, 5000.0] {
+                    for content in [0.0, 600.0, 9000.0] {
+                        let p = Place { end, dx: d, dy: d, bottom, w: 4000.0, h_max: 0.0 };
+                        for rtl in [false, true] {
+                            let r = rect_for(v, &p, content, rtl);
+                            assert!(v.contains_rect(r), "{w}x{h} {p:?} rtl={rtl}: {r:?}");
+                            let b = button_rect(v, &p, rtl);
+                            assert!(v.contains_rect(b), "{w}x{h} {p:?} rtl={rtl}: button {b:?}");
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn width_stays_a_share_of_the_views() {
+    let narrow = Rect::from_min_size(pos2(0.0, 0.0), vec2(700.0, 600.0));
+    assert!(width_for(narrow, 560.0) <= 700.0 * 0.45 + 0.01 || width_for(narrow, 560.0) <= MIN_W);
+    let tiny = Rect::from_min_size(pos2(0.0, 0.0), vec2(300.0, 600.0));
+    assert!(width_for(tiny, 376.0) <= tiny.width() - 2.0 * GAP + 0.01);
+    let wide = Rect::from_min_size(pos2(0.0, 0.0), vec2(3000.0, 600.0));
+    assert!(near(width_for(wide, 9999.0), MAX_W));
+}
+
+#[test]
+fn a_right_to_left_card_stands_at_the_left_and_a_drop_there_stays_at_the_reading_end() {
+    let v = views(1280.0, 720.0);
+    let ltr = rect_for(v, &Place::default(), 400.0, false);
+    let rtl = rect_for(v, &Place::default(), 400.0, true);
+    assert!(ltr.center().x > v.center().x);
+    assert!(rtl.center().x < v.center().x);
+    assert!(near(ltr.width(), rtl.width()));
+    // dropped at the left in a right-to-left window it is still "at the end"
+    let (p, _, _) = place_from(v, &Place::default(), rtl, true);
+    assert!(p.end && !on_right(&p, true));
+    let (p, _, _) = place_from(v, &Place::default(), ltr, false);
+    assert!(p.end && on_right(&p, false));
+}
+
+#[test]
+fn a_drop_near_a_side_snaps_and_a_drop_in_the_middle_keeps_its_offset() {
+    let v = views(1280.0, 720.0);
+    let base = Place::default();
+    let card = Rect::from_min_size(pos2(v.right() - 20.0 - 376.0, v.bottom() - 18.0 - 300.0), vec2(376.0, 300.0));
+    let (p, sx, sy) = place_from(v, &base, card, false);
+    assert!(sx && sy && near(p.dx, GAP) && near(p.dy, GAP) && p.bottom && p.end);
+    let free = Rect::from_min_size(pos2(v.left() + 300.0, v.top() + 40.0), vec2(376.0, 200.0));
+    let (p, sx, sy) = place_from(v, &base, free, false);
+    assert!(!sx && !sy);
+    assert!(!p.bottom, "the upper half takes the top anchor");
+    assert!(near(p.dy, 40.0));
+    // and the place gives the same card back
+    let back = rect_for(v, &p, 200.0, false);
+    assert!(near(back.top(), free.top()));
+}
+
+#[test]
+fn a_dragged_card_is_held_inside_the_views() {
+    let v = views(1280.0, 720.0);
+    let out = Rect::from_min_size(pos2(-100.0, v.bottom() - 50.0), vec2(376.0, 300.0));
+    let r = clamp_into(v, out);
+    assert!(v.contains_rect(r));
+    assert!(near(r.width(), 376.0) && near(r.height(), 300.0));
+}
+
+#[test]
+fn the_free_part_is_the_biggest_strip_the_card_leaves() {
+    let pane = Rect::from_min_size(pos2(0.0, 0.0), vec2(1000.0, 600.0));
+    let card = Rect::from_min_size(pos2(612.0, 200.0), vec2(376.0, 388.0));
+    let free = free_of(pane, card);
+    assert!(near(free.left(), 0.0) && near(free.right(), 600.0));
+    assert!(!free.intersects(card));
+    // too little room on every side: the whole pane, the card stays over it
+    let small = Rect::from_min_size(pos2(0.0, 0.0), vec2(400.0, 300.0));
+    assert_eq!(free_of(small, Rect::from_min_size(pos2(20.0, 20.0), vec2(360.0, 260.0))), small);
+    // a card off the pane covers nothing
+    assert_eq!(free_of(pane, Rect::from_min_size(pos2(2000.0, 0.0), vec2(100.0, 100.0))), pane);
+}
+
+#[test]
+fn fit_goes_to_the_free_part_and_back_to_all_of_it() {
+    use ddc_render::glam::Vec3;
+    let pane = Rect::from_min_size(pos2(0.0, 0.0), vec2(1000.0, 600.0));
+    let aspect = pane.width() / pane.height();
+    let b = ddc_render::Aabb { min: Vec3::new(-5.0, -4.0, 0.0), max: Vec3::new(5.0, 4.0, 6.0) };
+    let mid = (b.min + b.max) * 0.5;
+    let at = |cam: &ddc_render::OrbitCamera| {
+        let n = cam.project(mid, aspect);
+        pos2(pane.left() + (n.x * 0.5 + 0.5) * pane.width(), pane.top() + (0.5 - n.y * 0.5) * pane.height())
+    };
+    for card in [
+        Rect::from_min_size(pos2(612.0, 200.0), vec2(376.0, 388.0)),
+        Rect::from_min_size(pos2(12.0, 300.0), vec2(976.0, 288.0)),
+    ] {
+        set_cover(Some(card));
+        let free = free_part(pane);
+        assert_ne!(free, pane);
+        let mut cam = ddc_render::OrbitCamera::default();
+        fit_camera(&mut cam, &b, aspect, Some(pane));
+        let p = at(&cam);
+        assert!((p.x - free.center().x).abs() < 1.5 && (p.y - free.center().y).abs() < 1.5, "{p:?} vs {free:?}");
+    }
+    set_cover(None);
+    let mut cam = ddc_render::OrbitCamera::default();
+    fit_camera(&mut cam, &b, aspect, Some(pane));
+    let p = at(&cam);
+    assert!((p.x - pane.center().x).abs() < 1.5 && (p.y - pane.center().y).abs() < 1.5);
+}
+
+#[test]
+fn the_plan_view_moves_what_was_centred_to_the_free_part() {
+    let mut pv = crate::plan_view::PlanView::default();
+    pv.center = ddc_geom::v2(3.0, 2.0);
+    pv.scale = 40.0;
+    let pane = Rect::from_min_size(pos2(0.0, 0.0), vec2(1000.0, 600.0));
+    let free = Rect::from_min_size(pos2(0.0, 0.0), vec2(588.0, 288.0));
+    let before = pv.center;
+    pv.shift_into(pane, free);
+    let at = |p: ddc_geom::V2| {
+        pos2(
+            pane.center().x + ((p.x - pv.center.x) * pv.scale) as f32,
+            pane.center().y - ((p.y - pv.center.y) * pv.scale) as f32,
+        )
+    };
+    let s = at(before);
+    assert!((s.x - free.center().x).abs() < 0.01 && (s.y - free.center().y).abs() < 0.01, "{s:?}");
+}
+
+// ---- hit testing --------------------------------------------------------------------------
+
+fn step_frames(
+    ctx: &egui::Context,
+    screen: Rect,
+    events: Vec<egui::Event>,
+    time: f64,
+    ui: impl FnOnce(&egui::Context),
+) {
+    let input = egui::RawInput {
+        screen_rect: Some(screen),
+        events,
+        time: Some(time),
+        ..Default::default()
+    };
+    let _ = ctx.run(input, ui);
+}
+
+/// Presses and releases the primary button at `at`; true when the drawing under the card saw a click.
+fn click_reaches_the_drawing(at: egui::Pos2, card: Rect) -> bool {
+    let th = ddc_ui::Theme::new(ddc_ui::Mode::Dark, ddc_ui::Density::Compact);
+    let screen = Rect::from_min_size(pos2(0.0, 0.0), vec2(1280.0, 720.0));
+    let ctx = egui::Context::default();
+    let clicks = Cell::new(0u32);
+    let draw = |ctx: &egui::Context| {
+        egui::CentralPanel::default().show(ctx, |ui| {
+            let r = ui.allocate_rect(ui.max_rect(), egui::Sense::click_and_drag());
+            if r.clicked() {
+                clicks.set(clicks.get() + 1);
+            }
+        });
+        shell(ctx, egui::Id::new("test.card"), &th, card, |_| {});
+    };
+    let btn = |pressed| egui::Event::PointerButton {
+        pos: at,
+        button: egui::PointerButton::Primary,
+        pressed,
+        modifiers: egui::Modifiers::NONE,
+    };
+    step_frames(&ctx, screen, vec![], 0.0, draw);
+    step_frames(&ctx, screen, vec![egui::Event::PointerMoved(at)], 0.1, draw);
+    step_frames(&ctx, screen, vec![btn(true)], 0.2, draw);
+    step_frames(&ctx, screen, vec![btn(false)], 0.3, draw);
+    step_frames(&ctx, screen, vec![], 0.4, draw);
+    clicks.get() > 0
+}
+
+#[test]
+fn a_click_on_the_card_never_reaches_the_drawing_and_one_beside_it_does() {
+    let card = Rect::from_min_size(pos2(880.0, 300.0), vec2(376.0, 380.0));
+    assert!(covers(card, card.center()));
+    assert!(!click_reaches_the_drawing(card.center(), card), "a click on the card went through");
+    assert!(!click_reaches_the_drawing(card.left_top() + vec2(2.0, 2.0), card));
+    assert!(click_reaches_the_drawing(pos2(300.0, 300.0), card), "a click beside the card was lost");
+    assert!(click_reaches_the_drawing(card.left_top() - vec2(3.0, 3.0), card));
+    assert!(!covers(card, card.left_top() - vec2(3.0, 3.0)));
+}
+
+// ---- what is kept -------------------------------------------------------------------------
+
+#[test]
+fn the_card_settings_round_trip_through_text_and_a_file() {
+    let p = CardPrefs {
+        mode: Mode::Collapsed,
+        place: Place { end: false, dx: 40.0, dy: 96.0, bottom: false, w: 444.0, h_max: 520.0 },
+    };
+    assert_eq!(CardPrefs::parse(&p.text()), p);
+    for mode in [Mode::Card, Mode::Pinned] {
+        let q = CardPrefs { mode, ..p };
+        assert_eq!(CardPrefs::parse(&q.text()), q);
+    }
+    let dir = std::env::temp_dir().join(format!("ddc_card_prefs_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let file = CardPrefs::file_for(&dir.join("prefs.txt"));
+    assert_eq!(file.file_name().unwrap(), "ai_card.prefs");
+    p.write(&file);
+    assert_eq!(CardPrefs::read(&file), Some(p));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn bad_card_settings_fall_back_to_the_card_in_its_corner() {
+    assert_eq!(CardPrefs::parse(""), CardPrefs::fresh());
+    assert_eq!(CardPrefs::fresh().mode, Mode::Card);
+    let c = CardPrefs::parse("ai_chat_mode=sideways\nai_card_dx=NaN\nai_card_dy=-5\nai_card_w=3\nai_card_h_max=inf\nnoise\n");
+    assert_eq!(c.mode, Mode::Card);
+    assert_eq!(c.place.dx, GAP);
+    assert_eq!(c.place.dy, 0.0);
+    assert_eq!(c.place.w, MIN_W);
+    assert_eq!(c.place.h_max, 0.0);
+}
+
+#[test]
+fn a_bare_panel_stays_pinned_so_the_side_panel_is_what_older_code_sees() {
+    let st = PanelUi::default();
+    assert!(st.card.pinned() && !st.card.floating());
+}
+
+#[test]
+fn folding_and_unfolding_keeps_the_unsent_text_and_the_running_turn() {
+    let mut st = PanelUi::default();
+    st.card.prefs = CardPrefs::fresh();
+    st.input = "an unsent draft".into();
+    st.starting = true;
+    st.log.push(Entry::User("go".into()));
+    let mut done = Step::start("a", 10);
+    done.finish(true, None, 20);
+    st.log.push(Entry::Tool(done));
+    st.log.push(Entry::Tool(Step::start("b", 30)));
+    let before = progress(&st.log, true);
+    assert_eq!(before.running.as_ref().map(|r| r.0), Some(1));
+    let n = st.log.len();
+    st.card.apply(Cmd::Collapse, n);
+    assert_eq!(st.card.prefs.mode, Mode::Collapsed);
+    st.card.apply(Cmd::Expand, n);
+    assert_eq!(st.card.prefs.mode, Mode::Card);
+    assert_eq!(st.input, "an unsent draft");
+    assert!(st.starting);
+    assert_eq!(st.log.len(), n);
+    assert_eq!(progress(&st.log, true), before);
+    // pin and unpin come back to the card
+    st.card.apply(Cmd::Pin, n);
+    assert!(st.card.pinned());
+    st.card.apply(Cmd::Unpin, n);
+    assert_eq!(st.card.prefs.mode, Mode::Card);
+}
+
+#[test]
+fn reset_puts_the_card_back_where_it_started() {
+    let mut c = CardUi::default();
+    c.prefs = CardPrefs { mode: Mode::Card, place: Place { dx: 300.0, dy: 200.0, bottom: false, w: 500.0, ..Place::default() } };
+    c.apply(Cmd::Reset, 0);
+    assert_eq!(c.prefs.place, Place::default());
+}
+
+// ---- progress -----------------------------------------------------------------------------
+
+fn ok(name: &str) -> Entry {
+    let mut s = Step::start(name, 1);
+    s.finish(true, None, 2);
+    Entry::Tool(s)
+}
+
+#[test]
+fn the_line_has_a_segment_per_step_and_a_failed_one_is_marked() {
+    let mut bad = Step::start("c", 3);
+    bad.finish(false, Some("refused"), 4);
+    let log = vec![
+        Entry::User("old request".into()),
+        ok("old"),
+        Entry::User("new request".into()),
+        ok("a"),
+        Entry::Tool(bad),
+        Entry::Tool(Step::start("d", 5)),
+    ];
+    let p = progress(&log, true);
+    assert_eq!(p.segs, vec![Seg::Done, Seg::Failed, Seg::Run]);
+    assert!(p.failed() && p.busy);
+    assert_eq!(p.running, Some((2, "d".to_string())));
+    assert!((p.share() - 1.0 / 3.0).abs() < 1e-6);
+    // nothing runs any more: the step that was running was stopped
+    let q = progress(&log, false);
+    assert_eq!(q.segs, vec![Seg::Done, Seg::Failed, Seg::Stopped]);
+    assert!(q.running.is_none());
+    // waiting for the model: no steps, no share
+    let w = progress(&[Entry::User("hi".into())], true);
+    assert!(w.segs.is_empty() && w.share() == 0.0 && w.busy);
+}
+
+#[test]
+fn unread_counts_answers_since_the_fold_and_an_open_question_as_one() {
+    let log = vec![
+        Entry::User("q".into()),
+        Entry::Assistant("one".into()),
+        ok("t"),
+        Entry::Assistant("two".into()),
+    ];
+    assert_eq!(unread(&log, 0, false), 2);
+    assert_eq!(unread(&log, 2, false), 1);
+    assert_eq!(unread(&log, 4, false), 0);
+    assert_eq!(unread(&log, 4, true), 1);
+    assert_eq!(unread(&log, 0, true), 2);
+}
