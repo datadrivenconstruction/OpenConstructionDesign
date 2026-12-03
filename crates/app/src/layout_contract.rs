@@ -3205,6 +3205,19 @@ fn help_window(lang: Lang, query: &str) {
     search_window(&format!("help {query:?} {lang:?}"), &p, lang);
 }
 
+/// French and Portuguese have the links of the help window in their own words.
+#[test]
+fn help_links_are_not_english_in_french_and_portuguese() {
+    let en = Catalog::new(Lang::En);
+    for lang in [Lang::Fr, Lang::Pt, Lang::PtBr, Lang::EsMx, Lang::EsCl, Lang::EsCo] {
+        let c = Catalog::new(lang);
+        for k in ["guide", "ask", "bug", "english_only"] {
+            let k = format!("help_nav.help.{k}");
+            assert_ne!(c.t(&k), en.t(&k), "{lang:?} {k} is English");
+        }
+    }
+}
+
 /// The help window leads on to the guide, the questions and the bug form, and says when its
 /// topics are shown in English for want of a translation.
 #[test]
