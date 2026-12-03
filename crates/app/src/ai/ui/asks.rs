@@ -97,7 +97,7 @@ fn message(asks: &[Ask], st: &AskState) -> String {
 }
 
 /// Wrapped text in reading order, also for right-to-left scripts.
-fn words(ui: &mut Ui, text: &str, font: egui::FontId, color: egui::Color32) {
+pub(super) fn words(ui: &mut Ui, text: &str, font: egui::FontId, color: egui::Color32) {
     let rtl = ddc_ui::i18n::rtl();
     let w = ui.available_width();
     ui.with_layout(egui::Layout::top_down(ddc_ui::i18n::text_align()), |ui| {

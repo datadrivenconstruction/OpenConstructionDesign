@@ -5,7 +5,7 @@
 //! Geometry is plain rectangles (`rect_for`, `place_from`, `free_part`) so it is tested without
 //! a window; `frame` draws it after the views, from the same `chat::panel` the side panel uses.
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::path::{Path, PathBuf};
 
 use ddc_model::ElKey;
@@ -414,6 +414,8 @@ pub struct CardUi {
     pub in_card: bool,
     /// How much taller the open card may still get in these views.
     pub grow: f32,
+    /// What another panel shows under the tabs, and whose it is.
+    pub line: Option<(&'static str, Line)>,
     seen_len: usize,
     drag: Option<Rect>,
     drag_off: bool,
@@ -463,6 +465,103 @@ impl CardUi {
         self.drag = None;
         self.save();
     }
+}
+
+// ---- a line of another panel ----------------------------------------------------------------
+
+/// A line another panel shows under the tabs of the assistant: a text and up to two buttons.
+/// All texts are already in the app's language.
+#[derive(Clone, PartialEq)]
+pub struct Line {
+    pub tone: ddc_ui::widgets::Tone,
+    pub text: String,
+    pub buttons: Vec<LineButton>,
+}
+
+#[derive(Clone, PartialEq)]
+pub struct LineButton {
+    pub label: String,
+    /// What it does, on hover.
+    pub tip: String,
+}
+
+const LINE_BUTTONS: usize = 2;
+
+thread_local! {
+    static LINE: RefCell<Option<(&'static str, Line)>> = const { RefCell::new(None) };
+    static PRESS: Cell<Option<(&'static str, usize)>> = const { Cell::new(None) };
+}
+
+/// Shows `line` this frame: call it every frame, before the card is drawn. With no offer the
+/// line takes no room. The first offer of a frame wins.
+pub fn offer_line(owner: &'static str, line: Line) {
+    if !line.text.trim().is_empty() {
+        LINE.with(|l| {
+            l.borrow_mut().get_or_insert((owner, line));
+        });
+    }
+}
+
+/// The button of `owner`'s line that was pressed since the last call, counted from 0.
+pub fn line_pressed(owner: &str) -> Option<usize> {
+    let (who, i) = PRESS.with(Cell::get)?;
+    (who == owner).then(|| {
+        PRESS.with(|p| p.set(None));
+        i
+    })
+}
+
+/// The line under the tabs: in one row, or the buttons under the text where that is too narrow.
+pub(super) fn line(ui: &mut Ui, st: &PanelUi, cx: &Cx<'_>) {
+    let Some((owner, line)) = &st.card.line else {
+        return;
+    };
+    let th = cx.th;
+    let ink = match line.tone {
+        ddc_ui::widgets::Tone::Neutral => th.c("text.primary"),
+        tone => tone.foreground(th.sem()),
+    };
+    let font = th.font(Role::Label);
+    let buttons: Vec<Button<'_>> = line
+        .buttons
+        .iter()
+        .take(LINE_BUTTONS)
+        .map(|b| Button::secondary(&b.label).small().tooltip(&b.tip, ""))
+        .collect();
+    let gutter = ui.spacing().scroll.allocated_width();
+    ui.scope(|ui| {
+        ui.set_max_width(ui.available_width() - gutter);
+        let shaped = ddc_ui::rtl::display(&line.text).into_owned();
+        let text_w = ui.painter().layout_no_wrap(shaped.clone(), font.clone(), ink).size().x;
+        let gap = ui.spacing().item_spacing.x;
+        let wide = text_w + buttons.iter().map(|b| b.width(ui, th) + gap).sum::<f32>();
+        let mut press = None;
+        let mut draw = |ui: &mut Ui, buttons: Vec<Button<'_>>| {
+            for (i, b) in buttons.into_iter().enumerate() {
+                b.break_row(ui, th, false);
+                if b.show(ui, th).clicked() {
+                    press = Some(i);
+                }
+            }
+        };
+        if wide <= ui.available_width() {
+            super::kit::row(ui, |ui| {
+                let text = egui::RichText::new(shaped).font(font).color(ink);
+                ui.add(egui::Label::new(text).selectable(false).extend());
+                draw(ui, buttons);
+            });
+        } else {
+            super::asks::words(ui, &line.text, font, ink);
+            if !buttons.is_empty() {
+                super::kit::row_wrapped(ui, |ui| draw(ui, buttons));
+            }
+        }
+        if let Some(i) = press {
+            PRESS.with(|p| p.set(Some((*owner, i))));
+            ui.ctx().request_repaint();
+        }
+    });
+    ui.add_space(space::XS);
 }
 
 // ---- the panel's own buttons ----------------------------------------------------------------
@@ -1184,6 +1283,12 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context, area: Rect) {
     let mut st = PANEL.with(|p| std::mem::take(&mut *p.borrow_mut()));
     set_cover(None);
     set_pill(None);
+    let line = LINE.with(RefCell::take);
+    if st.card.line != line {
+        // the pinned panel was drawn before the views
+        ctx.request_repaint();
+        st.card.line = line;
+    }
     st.card.in_side = st.side_docked() && st.card.ready;
     let mut offline = vec![];
     if st.floating() && !app.chrome_clean() && area.width() > 1.0 {
