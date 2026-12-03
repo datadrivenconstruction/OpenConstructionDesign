@@ -378,7 +378,7 @@ mod tests {
             for i in 1..n / 2 {
                 for (k, s) in sys.iter().enumerate() {
                     let (x, y) = (f64::from(i % 50) * 6.0, f64::from(i / 50) * 3.0 + k as f64);
-                    let p = format!("[[{x},{y},1.0],[{},{y},1.0]]", x + 5.0);
+                    let p = format!("{x} {y} 1;{} {y} 1", x + 5.0);
                     m.db.execute(
                         "INSERT INTO mep_run(system,level,domain,shape,w,h,wall,insulation,lining,material,dn,bend,slope,points,cap0,cap1)                          SELECT ?1,level,domain,shape,w,h,wall,insulation,lining,material,dn,bend,slope,?2,cap0,cap1 FROM mep_run WHERE id=?3",
                         rusqlite::params![s, p, rows],
