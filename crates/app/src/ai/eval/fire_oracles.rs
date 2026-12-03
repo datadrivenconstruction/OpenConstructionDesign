@@ -171,7 +171,7 @@ pub fn read(m: &Model) -> Result<Fire, String> {
     .map(|(id, level, a, b)| Wall { id, level, a, b, rated: wall_rated.contains(&id) })
     .collect();
     let door_rated = rated("opening", "Pset_DoorCommon.FireRating")?;
-    f.doors = rows(db, "SELECT id, wall FROM opening WHERE kind LIKE '%door%'", |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?)))?
+    f.doors = rows(db, "SELECT id, wall FROM opening WHERE kind LIKE '%door%' ORDER BY id", |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?)))?
         .into_iter()
         .map(|(id, wall)| Door { id, wall, rated: door_rated.contains(&id) })
         .collect();
