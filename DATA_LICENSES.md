@@ -116,6 +116,66 @@ data.
 > Source: e-Sbírka, Ministry of the Interior of the Czech Republic, CC BY 4.0 (CC BY 4.0)
 > Files: cz.json
 
+### Country rules for structures, building design and drawings
+
+`crates/model/data/country/` holds single values with their unit, source page, clause and the day
+the page was read. Only values from sources with a named open licence, or in the public domain, are
+included. For every other rule the field stays empty and links to the official page.
+
+> Contains public sector information licensed under the Open Government Licence v3.0 (OGL 3.0)
+> Files: drawing/uk.json
+>
+> Contains public sector information licensed under the Open Government Licence v3.0 (Open Government Licence v3.0)
+> Files: building/uk.json
+>
+> Fuente de los datos: Agencia Estatal Boletín Oficial del Estado, https://www.boe.es (BOE legal notice, reuse licence of 27 Jun 2024)
+> Files: drawing/es.json, structure/es.json
+>
+> Public domain, US Army Engineer Research and Development Center (US government work (public domain); approved for public release, distribution unlimited)
+> Files: drawing/us.json
+>
+> Reproduced from federal law of Canada; not an official version (Reproduction of Federal Law Order, SI/97-5)
+> Files: structure/ca.json
+>
+> Source: Argentina.gob.ar, CC BY 4.0 (CC BY 4.0)
+> Files: structure/ar.json
+>
+> Source: Dutch national law database (Basiswettenbestand), CC0 1.0 (CC0 1.0 (Dutch national law database))
+> Files: building/nl.json, drawing/nl.json, structure/nl.json
+>
+> Source: Finlex, Ministry of Justice of Finland, CC BY 4.0 (CC BY 4.0)
+> Files: building/fi.json, drawing/fi.json, structure/fi.json
+>
+> Source: IMPO, Decree 318/995, Licencia de Datos Abiertos - Uruguay; values taken out of the text (Open Data License - Uruguay 0.1)
+> Files: drawing/uy.json
+>
+> Source: Irish Statute Book, Oireachtas (Open Data) PSI Licence, CC BY 4.0 (Oireachtas (Open Data) PSI Licence, CC BY 4.0)
+> Files: drawing/ie.json
+>
+> Source: Laws and Regulations Database, Ministry of Justice, OGDL 1.0 (Open Government Data License 1.0 (Taiwan))
+> Files: building/tw.json, drawing/tw.json, structure/tw.json
+>
+> Source: Lovdata, NLOD 2.0 (NLOD 2.0)
+> Files: building/no.json, drawing/no.json, structure/no.json
+>
+> Source: RIS, Federal Chancellery of Austria, CC BY 4.0 (CC BY 4.0)
+> Files: building/at.json, drawing/at.json, structure/at.json
+>
+> Source: Service-Public, DILA, Licence Ouverte 2.0 (Licence Ouverte 2.0 (etalab-2.0))
+> Files: drawing/fr.json
+>
+> Source: South Australian Legislation, CC BY 4.0 (CC BY 4.0)
+> Files: drawing/au.json
+>
+> Source: U.S. Access Board, public domain (Public domain (US federal law))
+> Files: building/us.json
+>
+> Source: e-Gov Law Search, Digital Agency of Japan, PDL 1.0; values taken out of the text (Public Data License 1.0 (Japan))
+> Files: building/jp.json, drawing/jp.json, structure/jp.json
+>
+> Source: eCFR, US federal law, public domain (Public domain (US federal law))
+> Files: building/us.json, structure/us.json
+
 ## Fonts (SIL Open Font License 1.1)
 
 | Files | Font | Copyright | Notes |

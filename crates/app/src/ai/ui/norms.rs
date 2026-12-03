@@ -17,6 +17,7 @@ use ddc_model::checks::norms::{
 use ddc_model::checks::{CheckScope, Severity};
 use ddc_model::checks::norm_pack::{country_for_locale, nearest_pack, NormPack, PackSet};
 use ddc_model::checks::{NormLocale, NormProject, FIRE_CLASSES};
+use ddc_model::country_profile::rules::CountryRule;
 use ddc_model::{ElKey, Model};
 use ddc_ui::notify::Level;
 use ddc_ui::theme::Role;
@@ -69,6 +70,9 @@ pub struct Norms {
     pub(crate) auto_pack: String,
     /// The pack in use, resolved once per choice: labels a partial pack, goes into the export.
     chosen: Option<NormPack>,
+    /// Rules of the project's country in `rules`, and the model revision and language of them.
+    country: Vec<CountryRule>,
+    country_at: Option<(u64, Lang)>,
 }
 
 impl Default for Norms {
@@ -90,6 +94,8 @@ impl Default for Norms {
             locale: NormLocale::default(),
             auto_pack: String::new(),
             chosen: None,
+            country: vec![],
+            country_at: None,
         };
         // pack rows are judged by the pack checker, so the starter pack is the chosen one
         n.refresh_chosen(STARTER_PACK_ID);
@@ -119,6 +125,42 @@ impl Norms {
         self.findings.clear();
         self.ran = false;
         self.failed = false;
+    }
+
+    /// `refresh_chosen`, and the rules of the project's country added to the pack. They are read
+    /// when the model or the language changed.
+    fn refresh(&mut self, m: &Model, id: &str, rev: u64, cat: &Catalog) {
+        let now = Some((rev, cat.lang));
+        if self.country_at != now {
+            let rules = m.country_rules().unwrap_or_default();
+            if rules != self.country {
+                self.country = rules;
+                self.chosen = None;
+            }
+        }
+        let same = self.chosen.as_ref().is_some_and(|p| p.id == id);
+        self.refresh_chosen(id);
+        if !same && !self.country.is_empty() {
+            match self.chosen.take().map(|p| m.with_country_rules(p)).transpose() {
+                Ok(p) => {
+                    self.rules = p.as_ref().map(pack_norm_rules).unwrap_or_default();
+                    self.chosen = p;
+                }
+                Err(e) => {
+                    self.rules.clear();
+                    self.load_error = Some(e.to_string());
+                }
+            }
+        }
+        if !same || self.country_at != now {
+            for r in &mut self.rules {
+                if let Some(c) = self.country.iter().find(|c| c.id == r.def.id) {
+                    r.titles = [(cat.lang.code().to_string(), country_title(cat, c))].into();
+                    r.def.title = country_title(cat, c);
+                }
+            }
+        }
+        self.country_at = now;
     }
 
     #[cfg(test)]
@@ -188,6 +230,15 @@ const fn filter_key(s: Severity) -> &'static str {
 
 const SEVERITIES: [Severity; 3] = [Severity::Error, Severity::Warning, Severity::Info];
 
+/// `Guard height (dwelling)`.
+fn country_title(cat: &Catalog, r: &CountryRule) -> String {
+    let name = cat.t(&format!("country.field.{}", r.field.key));
+    match r.value.applies.as_str() {
+        "" => name,
+        a => format!("{name} ({})", cat.t(&format!("country.applies.{a}"))),
+    }
+}
+
 /// `measured 0.7 m, limit 0.8 m` in project units; empty when the finding has no numbers.
 fn values_text(cat: &Catalog, f: &NormFinding, u: Units) -> String {
     let (Some(v), Some(l)) = (f.measured, f.required) else {
@@ -217,7 +268,8 @@ pub fn section(
     nm.locale = cx.ed.model.norm_locale().unwrap_or_default();
     nm.auto_pack = auto_pack(cx.cat.lang.code());
     let in_effect = cx.ed.model.effective_norm_pack(shipped_packs(), cx.cat.lang.code(), None);
-    nm.refresh_chosen(&in_effect.unwrap_or_else(|_| nm.auto_pack.clone()));
+    let id = in_effect.unwrap_or_else(|_| nm.auto_pack.clone());
+    nm.refresh(&cx.ed.model, &id, cx.ed.revision, cx.cat);
     if view(ui, nm, cx.th, cx.cat, units::active_units(), acts, hot) {
         nm.run(&cx.ed.model);
     }
@@ -1054,6 +1106,40 @@ mod tests {
         let p = NormLocale { pack: "ru".into(), ..NormLocale::default() };
         assert!(m.set_norm_locale(&p).unwrap());
         assert_eq!(m.effective_norm_pack(shipped_packs(), "en", None).unwrap(), "ru");
+    }
+
+    #[test]
+    fn the_rules_of_the_country_join_the_pack_and_leave_with_it() {
+        let mut m = Model::open(":memory:").unwrap();
+        let level = m.add_level("L1", 0.0).unwrap();
+        let path = ddc_model::RailingHost::Path(vec![(0.0, 2.0, 0.0), (3.0, 2.0, 0.0)]);
+        let mut rail = ddc_model::RailingSpec::new(level, path);
+        rail.height = 0.8;
+        m.add_railing(&rail).unwrap();
+        let (en, de) = (Catalog::new(Lang::En), Catalog::new(Lang::De));
+        let mut nm = Norms::default();
+        let mine = |nm: &Norms| nm.rules.iter().filter(|r| r.id().starts_with("country.")).cloned().collect::<Vec<_>>();
+        nm.refresh(&m, "generic", 1, &en);
+        assert!(mine(&nm).is_empty());
+        let plain = nm.rules.len();
+        m.set_project_country("no").unwrap();
+        nm.refresh(&m, "generic", 2, &en);
+        assert!(!mine(&nm).is_empty());
+        nm.run(&m);
+        let f = nm.findings.iter().find(|f| f.rule_id == "country.no.guard.height_min").expect("the low guard");
+        assert_eq!((f.measured, f.required, f.unit), (Some(0.8), Some(0.9), "m"));
+        let title = rule_title(&en, &nm.rules[f.rule_index]);
+        assert_eq!(title, en.t("country.field.guard.height_min"));
+        // another language renames the rules and keeps the findings
+        let n = nm.findings.len();
+        nm.refresh(&m, "generic", 2, &de);
+        assert_eq!(nm.findings.len(), n);
+        let r = mine(&nm).into_iter().find(|r| r.id() == "country.no.guard.height_min").unwrap();
+        assert_eq!(rule_title(&de, &r), de.t("country.field.guard.height_min"));
+        m.undo().unwrap();
+        nm.refresh(&m, "generic", 3, &en);
+        assert!(mine(&nm).is_empty() && nm.findings.is_empty() && !nm.ran);
+        assert_eq!(nm.rules.len(), plain);
     }
 
     #[test]

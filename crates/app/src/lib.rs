@@ -123,6 +123,7 @@ pub mod mep3d;
 pub mod circuit_edit;
 pub mod mep_browser;
 pub mod hvac_units;
+pub mod country_values;
 pub mod hvac_values;
 pub mod mep_follow;
 pub mod mesh_tools;

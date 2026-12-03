@@ -330,6 +330,7 @@ pub struct EditorApp {
     pub clash: clash_win::ClashWin,
     pub mep_browser: crate::mep_browser::MepBrowser,
     pub hvac_values: crate::hvac_values::HvacValues,
+    pub country_values: crate::country_values::CountryValues,
     pub circuit_edit: crate::circuit_edit::CircuitEdit,
     /// "Level" window: (id of the level being edited or None for a new one, name, elevation as text).
     pub level_edit: Option<level_win::LevelEdit>,
@@ -530,6 +531,7 @@ impl EditorApp {
             clash: Default::default(),
             mep_browser: Default::default(),
             hvac_values: Default::default(),
+            country_values: Default::default(),
             circuit_edit: Default::default(),
             level_edit: None,
             warnings_open: false,
@@ -1204,6 +1206,7 @@ impl EditorApp {
         crate::topo::window(self, ctx);
         crate::mep_browser::window(self, ctx);
         crate::hvac_values::window(self, ctx);
+        crate::country_values::window(self, ctx);
         crate::circuit_edit::window(self, ctx);
         crate::mesh_tools::window(self, ctx);
         crate::source_ui::frame(self, ctx);

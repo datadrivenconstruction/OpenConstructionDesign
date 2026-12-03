@@ -41,24 +41,24 @@ struct Data {
     fields: Vec<HvacField>,
 }
 
-enum Act {
+pub(crate) enum Act {
     Op(OpFn),
     Url(String),
 }
 
-fn op(f: impl Fn(&mut Model) -> Result<(), ddc_model::Error> + Send + Sync + 'static) -> Act {
+pub(crate) fn op(f: impl Fn(&mut Model) -> Result<(), ddc_model::Error> + Send + Sync + 'static) -> Act {
     Act::Op(OpFn(Arc::new(f)))
 }
 
-struct Cx<'a> {
-    cat: &'a Catalog,
-    th: &'a Theme,
-    units: Units,
+pub(crate) struct Cx<'a> {
+    pub(crate) cat: &'a Catalog,
+    pub(crate) th: &'a Theme,
+    pub(crate) units: Units,
 }
 
 impl Cx<'_> {
     /// Wrapped text whose right-to-left lines read in the right order.
-    fn text(&self, ui: &mut egui::Ui, text: &str, color: egui::Color32) -> egui::Response {
+    pub(crate) fn text(&self, ui: &mut egui::Ui, text: &str, color: egui::Color32) -> egui::Response {
         widgets::text::state_label(ui, text, self.th.font(Role::Body), color)
     }
 }
@@ -257,7 +257,7 @@ fn row(
 }
 
 /// A column of fixed width whose content starts at the top.
-fn column<R>(ui: &mut egui::Ui, w: f32, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
+pub(crate) fn column<R>(ui: &mut egui::Ui, w: f32, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
     let layout = egui::Layout::top_down(egui::Align::Min);
     ui.allocate_ui_with_layout(egui::vec2(w, 0.0), layout, |ui| {
         ui.set_width(w);
@@ -369,7 +369,7 @@ fn head_pieces(v: &HvacValue, unit: &HvacUnit, cat: &Catalog) -> Vec<String> {
 }
 
 /// In Arabic text the bidi rules keep slashes between digits, hyphens turn the date around.
-fn date_text(d: &str, cat: &Catalog) -> String {
+pub(crate) fn date_text(d: &str, cat: &Catalog) -> String {
     match cat.lang.is_rtl() {
         true => d.replace('-', "/"),
         false => d.to_string(),

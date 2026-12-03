@@ -58,6 +58,20 @@ thread_local! {
     static INFO: RefCell<Option<InfoBuf>> = const { RefCell::new(None) };
 }
 
+thread_local! {
+    /// The country picked in the open window; None: not touched.
+    static COUNTRY: RefCell<Option<String>> = const { RefCell::new(None) };
+}
+
+fn picked_country() -> Option<String> {
+    COUNTRY.with(|c| c.borrow().clone())
+}
+
+/// The country picked in the window is not the project's.
+fn country_changed(m: &Model) -> bool {
+    picked_country().is_some_and(|c| c != m.project_country().unwrap_or_default())
+}
+
 fn with_info<R>(f: impl FnOnce(&mut Option<InfoBuf>) -> R) -> R {
     INFO.with(|s| f(&mut s.borrow_mut()))
 }
@@ -85,7 +99,7 @@ pub(crate) fn info_draft_at(m: &Model, key: (u64, u64)) -> bool {
             draft.seen = Some((key, info, m.site().unwrap_or_default(), lang));
         }
         let Some((_, info, site, lang)) = draft.seen.as_ref() else { return false };
-        draft.info.trimmed() != *info || draft.site != *site || draft.doc_lang != *lang
+        draft.info.trimmed() != *info || draft.site != *site || draft.doc_lang != *lang || country_changed(m)
     })
 }
 
@@ -123,6 +137,7 @@ thread_local! {
 /// Opens the window with the stored values and the project name changed.
 #[cfg(test)]
 pub(crate) fn seed_draft_for_test(ed: &Editor) {
+    COUNTRY.with(|c| c.replace(None));
     let m = &ed.model;
     let mut info = m.project_info().unwrap_or_default();
     info.name = "Zz Info".into();
@@ -172,6 +187,7 @@ fn info_changed(m: &Model, b: &InfoBuf) -> bool {
     b.info.trimmed() != m.project_info().unwrap_or_default().trimmed()
         || b.site != m.site().unwrap_or_default()
         || b.doc_lang != m.document_lang().unwrap_or_default()
+        || country_changed(m)
 }
 
 pub fn register(a: &mut EditorApp) {
@@ -278,6 +294,7 @@ fn export_gltf(a: &mut EditorApp) {
 }
 
 fn open_info(a: &mut EditorApp) {
+    COUNTRY.with(|c| c.replace(None));
     let m = &a.ed.model;
     let buf = InfoBuf {
         info: m.project_info().unwrap_or_default(),
@@ -344,7 +361,7 @@ fn info_window(a: &mut EditorApp, ctx: &egui::Context) {
         unsaved::hold_esc(ctx);
     }
     let (mut open, mut apply, mut cancel) = (true, false, false);
-    let mut open_logo = false;
+    let (mut open_logo, mut open_values) = (false, false);
     let key = a.ed.cache_key();
     if buf.logo.map(|x| x.0) != Some(key) {
         let size = a.ed.model.project_logo().ok().flatten().and_then(|b| ddc_model::png_size(&b));
@@ -362,13 +379,14 @@ fn info_window(a: &mut EditorApp, ctx: &egui::Context) {
             let site_names: Vec<String> =
                 SITE_KEYS.iter().map(|k| cat.t(&format!("data_export.info.{k}"))).collect();
             let (logo, lang) = (cat.t("branding.title"), cat.t("data_export.info.doc_lang"));
+            let country = cat.t("hvac_values.country_label");
             let deg = cat.t("data_export.unit.deg");
             let len_unit = site_len_unit(u, ru);
             let labels: Vec<&str> = names
                 .iter()
                 .chain(&site_names)
                 .map(String::as_str)
-                .chain([logo.as_str(), lang.as_str()])
+                .chain([logo.as_str(), lang.as_str(), country.as_str()])
                 .collect();
             let form = Form::new(ui, th, &labels, &[deg.as_str(), len_unit]);
             ui_kit::section_title(ui, cat.t("data_export.info.project"));
@@ -399,6 +417,14 @@ fn info_window(a: &mut EditorApp, ctx: &egui::Context) {
                 }
             });
             doc_lang_row(ui, th, cat, &form, &mut buf.doc_lang);
+            let stored = a.ed.model.project_country().unwrap_or_default();
+            country_row(ui, th, cat, &form, &stored);
+            form.row(ui, th, "", |ui, _, _| {
+                let b = widgets::Button::secondary(&cat.t("country.open")).tooltip(&cat.t("country.open_tip"), "");
+                if b.show(ui, th).clicked() {
+                    open_values = true;
+                }
+            });
             ui.separator();
             ui_kit::section_title(ui, cat.t("data_export.info.site"));
             for ((k, v, plain, limit), name) in site_rows(&mut buf.site).into_iter().zip(&site_names) {
@@ -425,6 +451,9 @@ fn info_window(a: &mut EditorApp, ctx: &egui::Context) {
         None
     };
     settle_info(a, apply, !open || cancel, answer);
+    if open_values {
+        a.country_values.open = true;
+    }
     if open_logo {
         a.open_settings(crate::shell::settings_win::BRANDING_PAGE);
     }
@@ -503,6 +532,17 @@ fn doc_lang_row(ui: &mut egui::Ui, th: &ddc_ui::Theme, cat: &ddc_ui::Catalog, fo
     });
 }
 
+/// Country of the project: "none" and every country the program has rules for, by name.
+fn country_row(ui: &mut egui::Ui, th: &ddc_ui::Theme, cat: &ddc_ui::Catalog, form: &Form, stored: &str) {
+    let name = cat.t("hvac_values.country_label");
+    form.row(ui, th, &name, |ui, _, w| {
+        let now = picked_country().unwrap_or_else(|| stored.to_string());
+        if let Some(id) = crate::country_values::pick(ui, th, cat, "data_export.info.country", &now, w) {
+            COUNTRY.with(|c| c.replace(Some(id)));
+        }
+    });
+}
+
 /// Writes the typed values in one undo step; `Ok(false)` when nothing differs.
 fn apply_info(ed: &mut Editor, b: &InfoBuf) -> Result<bool, ddc_model::Error> {
     let info = b.info.trimmed();
@@ -512,12 +552,17 @@ fn apply_info(ed: &mut Editor, b: &InfoBuf) -> Result<bool, ddc_model::Error> {
     if info == m.project_info().unwrap_or_default()
         && site == m.site().unwrap_or_default()
         && lang == m.document_lang().unwrap_or_default()
+        && !country_changed(m)
     {
         return Ok(false);
     }
+    let country = picked_country().filter(|_| country_changed(m));
     let f = OpFn(Arc::new(move |m: &mut Model| {
         m.atomic("project_info", |m| {
             m.set_project_data(&info, &site)?;
+            if let Some(c) = &country {
+                m.set_project_country(c)?;
+            }
             m.set_document_lang(lang.as_deref()).map(|_| ())
         })
     }));
@@ -883,6 +928,34 @@ mod tests {
         assert_eq!(a.ed.undo_len(), steps + 1);
         a.ed.undo();
         near(a.ed.model.site().unwrap().base.2, 0.0);
+    }
+
+    #[test]
+    fn the_country_is_a_draft_until_applied_and_one_undo_step() {
+        let mut a = app();
+        open_info(&mut a);
+        assert_eq!(drafts_held(&a), 0);
+        COUNTRY.with(|c| c.replace(Some("no".into())));
+        assert_eq!(drafts_held(&a), 1, "a picked country is a draft");
+        let steps = a.ed.undo_len();
+        let b = take_info().unwrap();
+        assert!(save_info(&mut a, &b));
+        assert_eq!(a.ed.model.project_country().unwrap(), "no");
+        assert_eq!(a.ed.undo_len(), steps + 1);
+        open_info(&mut a);
+        assert_eq!(drafts_held(&a), 0);
+        // the same country picked again, then none, then closed without applying
+        COUNTRY.with(|c| c.replace(Some("no".into())));
+        assert_eq!(drafts_held(&a), 0);
+        COUNTRY.with(|c| c.replace(Some(String::new())));
+        assert_eq!(drafts_held(&a), 1);
+        discard_drafts();
+        open_info(&mut a);
+        assert_eq!(drafts_held(&a), 0);
+        assert_eq!(a.ed.model.project_country().unwrap(), "no");
+        discard_drafts();
+        a.ed.undo();
+        assert_eq!(a.ed.model.project_country().unwrap(), "");
     }
 
     #[test]
