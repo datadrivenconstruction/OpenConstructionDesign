@@ -2135,20 +2135,38 @@ pub(crate) fn drag_origin(resp: &egui::Response) -> Option<Pos2> {
 }
 
 fn empty_hint(painter: &egui::Painter, rect: egui::Rect, t: &Tokens, select: bool) {
-    let lines = [
-        crate::tr(if select { "plan.hint.select" } else { "plan.hint.click" }, &[]),
-        crate::tr("plan.hint.typed", &[]),
-        crate::tr("plan.hint.keys", &[]),
-        crate::tr("plan.hint.room", &[]),
-        crate::tr("plan.hint.nav", &[]),
-    ];
-    let title = egui::FontId::proportional(ddc_ui::theme::type_size::TITLE);
-    let body = egui::FontId::proportional(ddc_ui::theme::type_size::BODY);
-    let w = 520.0f32.min(rect.width() - 32.0);
-    let h = 28.0 + 20.0 * lines.len() as f32 + 16.0;
+    let keys = ["plan.hint.title", if select { "plan.hint.select" } else { "plan.hint.click" }]
+        .into_iter()
+        .chain(["plan.hint.typed", "plan.hint.keys", "plan.hint.room", "plan.hint.nav"]);
+    let texts: Vec<String> = keys.map(|k| crate::tr(k, &[])).collect();
+    hint_card(painter, rect, t, &texts, ddc_ui::i18n::rtl());
+}
+
+/// The title and the lines on a card as wide as the longest line; lines without room wrap.
+fn hint_card(painter: &egui::Painter, rect: egui::Rect, t: &Tokens, texts: &[String], rtl: bool) -> egui::Rect {
+    use ddc_ui::theme::type_size;
+    const PAD: f32 = 16.0;
+    let room = (rect.width() - 32.0 - 2.0 * PAD).max(1.0);
+    let rows: Vec<_> = texts
+        .iter()
+        .enumerate()
+        .map(|(i, s)| {
+            let (size, color) = if i == 0 { (type_size::TITLE, t.text) } else { (type_size::BODY, t.text_dim) };
+            let font = egui::FontId::proportional(size);
+            let width = |x: &str| painter.layout_no_wrap(x.to_string(), font.clone(), color).size().x;
+            let shown = ddc_ui::rtl::display_wrapped(s, rtl, room, width);
+            let shown = if ddc_ui::rtl::contains_rtl(s) { shown } else { s.clone() };
+            painter.layout(shown, font.clone(), color, room)
+        })
+        .collect();
+    let widest = rows.iter().map(|g| g.size().x).fold(0.0, f32::max);
+    let gap = |i: usize| if i == 0 { 28.0 } else { 20.0 };
+    let step = |i: usize, g: &egui::Galley| (g.size().y + 4.0).max(gap(i));
+    let h: f32 = rows.iter().enumerate().map(|(i, g)| step(i, g)).sum();
+    let w = (widest + 2.0 * PAD).max(520.0f32.min(rect.width() - 32.0));
     let card = egui::Rect::from_min_size(
         egui::pos2(rect.center().x - w / 2.0, rect.top() + 24.0),
-        Vec2::new(w, h),
+        Vec2::new(w, h + 16.0),
     );
     painter.rect(
         card,
@@ -2158,24 +2176,13 @@ fn empty_hint(painter: &egui::Painter, rect: egui::Rect, t: &Tokens, select: boo
         egui::StrokeKind::Inside,
     );
     let mut y = card.top() + 12.0;
-    painter.text(
-        egui::pos2(card.left() + 16.0, y),
-        egui::Align2::LEFT_TOP,
-        crate::tr("plan.hint.title", &[]),
-        title,
-        t.text,
-    );
-    y += 28.0;
-    for l in lines {
-        painter.text(
-            egui::pos2(card.left() + 16.0, y),
-            egui::Align2::LEFT_TOP,
-            l.as_str(),
-            body.clone(),
-            t.text_dim,
-        );
-        y += 20.0;
+    for (i, g) in rows.into_iter().enumerate() {
+        let x = if rtl { card.right() - PAD - g.size().x } else { card.left() + PAD };
+        let dy = step(i, &g);
+        painter.galley(egui::pos2(x, y), g, t.text);
+        y += dy;
     }
+    card
 }
 
 fn go3d_id() -> egui::Id {
@@ -2203,6 +2210,45 @@ fn canvas_locked(ctx: &egui::Context) -> bool {
 #[cfg(test)]
 mod tests {
     use egui::{self, Pos2};
+
+    /// No line of the "Start modelling" card leaves it, in any language, on wide and narrow plans.
+    #[test]
+    fn the_start_card_holds_its_lines_in_every_language() {
+        use ddc_ui::i18n::Lang;
+        let th = ddc_ui::Theme::new(ddc_ui::Mode::Light, ddc_ui::Density::Comfortable);
+        let t = crate::shell::tokens(&th);
+        let ctx = ddc_ui::theme::headless_ctx();
+        let keys = ["title", "select", "click", "typed", "keys", "room", "nav"];
+        let mut bad = vec![];
+        for lang in Lang::ALL {
+            let c = ddc_ui::Catalog::new(*lang);
+            let texts: Vec<String> = keys.iter().map(|k| c.t_in(*lang, &format!("plan.hint.{k}"))).collect();
+            assert!(texts.iter().all(|x| !x.starts_with("plan.hint")), "{lang:?}: a text is missing");
+            for w in [1080.0, 560.0, 360.0] {
+                let area = egui::Rect::from_min_size(Pos2::ZERO, egui::vec2(w, 700.0));
+                let raw = egui::RawInput { screen_rect: Some(area), ..Default::default() };
+                let mut card = egui::Rect::NOTHING;
+                let out = ctx.run(raw, |ctx| {
+                    let p = ctx.layer_painter(egui::LayerId::background());
+                    card = super::hint_card(&p, area, &t, &texts, lang.is_rtl());
+                });
+                let mut last = card.top();
+                for s in &out.shapes {
+                    let egui::Shape::Text(x) = &s.shape else { continue };
+                    let r = x.galley.rect.translate(x.pos.to_vec2());
+                    if !card.expand(0.5).contains_rect(r) || r.top() < last - 0.5 {
+                        bad.push(format!("{lang:?} {w}: {:?} {r:?} on {card:?}", x.galley.text()));
+                    }
+                    last = r.bottom();
+                }
+                if !area.contains_rect(card) {
+                    bad.push(format!("{lang:?} {w}: card {card:?}"));
+                }
+            }
+        }
+        assert!(bad.is_empty(), "{}", bad.join("
+"));
+    }
 
     /// A stroke that leaves the click radius inside one frame still starts where it went down.
     #[test]
