@@ -115,7 +115,7 @@ impl LayerFn {
 }
 
 /// One layer of a wall type, exterior first.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug)]
 pub struct TypeLayer {
     pub material: String,
     /// Metres.
@@ -123,6 +123,18 @@ pub struct TypeLayer {
     pub function: LayerFn,
     /// Cleanup priority 1..=9 (lower joins first).
     pub priority: u8,
+    /// `function` was guessed on read, nobody chose it: writers store no function for it.
+    pub guessed: bool,
+}
+
+impl PartialEq for TypeLayer {
+    /// A guessed function equals a chosen one: only what the layer is counts.
+    fn eq(&self, o: &Self) -> bool {
+        self.material == o.material
+            && self.thickness == o.thickness
+            && self.function == o.function
+            && self.priority == o.priority
+    }
 }
 
 impl TypeLayer {
@@ -132,6 +144,7 @@ impl TypeLayer {
             thickness,
             function,
             priority: function.priority(),
+            guessed: false,
         }
     }
 
@@ -420,6 +433,38 @@ pub(crate) fn read_flags(db: &Connection, id: i64) -> Result<Flags, Error> {
     Ok(rows.collect::<Result<_, _>>()?)
 }
 
+/// Moves the stored layer rows (`wall_layer_flag`) of type `id` with their layers: new layer `i`
+/// takes the row of old position `from[i]`; rows of removed layers go, added layers get none.
+/// The undo is appended to `inv`.
+pub(crate) fn remap_flags(db: &Connection, id: i64, from: &[Option<i64>], inv: Inv) -> Result<Inv, Error> {
+    if !has_table(db, "wall_layer_flag")? {
+        return Ok(inv);
+    }
+    let old = read_flags(db, id)?;
+    let inv = inv
+        .delete("wall_layer_flag", "wtype", id)
+        .restore(db, "wall_layer_flag", "wtype", id)?;
+    db.execute("DELETE FROM wall_layer_flag WHERE wtype=?1", [id])?;
+    let has_fn = has_col(db, "wall_layer_flag", "function")?;
+    for (i, p) in from.iter().enumerate() {
+        let Some((core, pri, f)) = p.and_then(|p| old.get(&p)) else {
+            continue;
+        };
+        if has_fn {
+            db.execute(
+                "INSERT INTO wall_layer_flag(wtype, pos, core, priority, function) VALUES (?1,?2,?3,?4,?5)",
+                params![id, i as i64, core, pri, f],
+            )?;
+        } else {
+            db.execute(
+                "INSERT INTO wall_layer_flag(wtype, pos, core, priority) VALUES (?1,?2,?3,?4)",
+                params![id, i as i64, core, pri],
+            )?;
+        }
+    }
+    Ok(inv)
+}
+
 /// Layers of a type with functions: stored ones first, then the core flag, then a guess; a type
 /// with no structural layer gets its thickest non-insulating layer as the structure.
 fn read_layers(db: &Connection, id: i64) -> Result<Vec<TypeLayer>, Error> {
@@ -435,6 +480,7 @@ fn read_layers(db: &Connection, id: i64) -> Result<Vec<TypeLayer>, Error> {
         .into_iter()
         .map(|(pos, material, thickness)| {
             let f = flags.get(&pos);
+            let mut guessed = false;
             let function = match f {
                 Some((_, _, Some(k))) if LayerFn::parse(k).is_some() => {
                     stored_any = true;
@@ -444,10 +490,13 @@ fn read_layers(db: &Connection, id: i64) -> Result<Vec<TypeLayer>, Error> {
                     stored_any = true;
                     LayerFn::Structure
                 }
-                _ => match LayerFn::guess(&material) {
-                    LayerFn::Structure => LayerFn::Finish1,
-                    g => g,
-                },
+                _ => {
+                    guessed = true;
+                    match LayerFn::guess(&material) {
+                        LayerFn::Structure => LayerFn::Finish1,
+                        g => g,
+                    }
+                }
             };
             let priority = f
                 .and_then(|x| x.1)
@@ -457,6 +506,7 @@ fn read_layers(db: &Connection, id: i64) -> Result<Vec<TypeLayer>, Error> {
                 thickness,
                 function,
                 priority,
+                guessed,
             }
         })
         .collect();
@@ -485,16 +535,16 @@ fn write_layers(db: &Connection, id: i64, layers: &[TypeLayer]) -> Result<(), Er
             "INSERT INTO wall_type_layer(wtype, pos, material, thickness) VALUES (?1,?2,?3,?4)",
             params![id, pos as i64, crate::material_look::assign(l.function.key(), &l.material, ""), l.thickness],
         )?;
+        // a guessed function is not stored; a priority equal to its default is not either
+        let (core, func) = if l.guessed {
+            (false, None)
+        } else {
+            (l.function == LayerFn::Structure, Some(l.function.key()))
+        };
+        let pri = (!l.guessed || l.priority != l.function.priority()).then_some(l.priority as i64);
         db.execute(
-            "INSERT OR REPLACE INTO wall_layer_flag(wtype, pos, core, priority, function) \
-             VALUES (?1,?2,?3,?4,?5)",
-            params![
-                id,
-                pos as i64,
-                l.function == LayerFn::Structure,
-                l.priority as i64,
-                l.function.key()
-            ],
+            "INSERT OR REPLACE INTO wall_layer_flag(wtype, pos, core, priority, function) VALUES (?1,?2,?3,?4,?5)",
+            params![id, pos as i64, core, pri, func],
         )?;
     }
     Ok(())
@@ -1110,3 +1160,6 @@ pub fn read_type_pack(path: &Path) -> Result<TypePack, Error> {
 #[cfg(test)]
 #[path = "wall_types_tests.rs"]
 mod tests;
+#[cfg(test)]
+#[path = "layer_guess_tests.rs"]
+mod layer_guess_tests;
