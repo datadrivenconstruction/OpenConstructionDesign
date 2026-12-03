@@ -461,4 +461,69 @@ mod tests {
         let s = Summary::of(&all);
         assert_eq!(s.errors + s.warnings + s.notes, all.len());
     }
+
+    fn kbd(key: egui::Key) -> Vec<egui::Event> {
+        let e = |pressed| egui::Event::Key {
+            key,
+            physical_key: Some(key),
+            pressed,
+            repeat: false,
+            modifiers: egui::Modifiers::NONE,
+        };
+        vec![e(true), e(false)]
+    }
+
+    /// One full frame; the label that has the keyboard focus.
+    fn kbd_frame(a: &mut EditorApp, ctx: &egui::Context, t: &mut f64, ev: Vec<egui::Event>) -> String {
+        let mut focus = String::new();
+        for i in 0..3 {
+            *t += 0.05;
+            let input = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280.0, 800.0))),
+                time: Some(*t),
+                events: if i == 0 { ev.clone() } else { vec![] },
+                ..Default::default()
+            };
+            let out = ctx.run(input, |c| a.ui(c, None));
+            if let Some(u) = out.platform_output.accesskit_update {
+                let n = u.nodes.iter().find(|(id, _)| *id == u.focus);
+                focus = n.and_then(|(_, n)| n.label().map(str::to_string)).unwrap_or_default();
+            }
+        }
+        focus
+    }
+
+    fn kbd_tab_to(a: &mut EditorApp, ctx: &egui::Context, t: &mut f64, label: &str) -> Result<usize, Vec<String>> {
+        let mut seen = vec![];
+        for i in 0..300 {
+            let f = kbd_frame(a, ctx, t, kbd(egui::Key::Tab));
+            if f == label {
+                return Ok(i + 1);
+            }
+            if seen.last() != Some(&f) {
+                seen.push(f);
+            }
+        }
+        Err(seen)
+    }
+
+    #[test]
+    fn tbkeys_model_state_by_keyboard() {
+        let mut a = app();
+        a.welcome_closed = true;
+        a.chrome.start.open = false;
+        a.chrome.onboard.quiet = true;
+        a.faults.open = true;
+        let ctx = egui::Context::default();
+        ctx.enable_accesskit();
+        let mut t = 0.0;
+        kbd_frame(&mut a, &ctx, &mut t, vec![]);
+        let label = a.sh.cat.t("ms.run");
+        let n = kbd_tab_to(&mut a, &ctx, &mut t, &label);
+        let n = n.unwrap_or_else(|s| panic!("Tab never reached the check button: {s:?}"));
+        eprintln!("TBKEYS model_state check button after {n} Tab");
+        kbd_frame(&mut a, &ctx, &mut t, kbd(egui::Key::Enter));
+        let v = a.model_state_view();
+        assert!(v.running || v.last.is_some(), "Enter starts the checks: {v:?}");
+    }
 }
