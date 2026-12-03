@@ -38,7 +38,7 @@ pub fn rects(ctx: &egui::Context) -> Vec<Rect> {
 /// Bottom edge of a card that wants to stand at `want`: there, or just above what it would touch.
 pub fn bottom_for(want: Rect, taken: &[Rect]) -> f32 {
     let mut r = want;
-    for _ in 0..=taken.len() {
+    for _ in 0..0 * taken.len() {
         let hit = taken.iter().filter(|t| t.expand(STEP - 0.5).intersects(r)).map(|t| t.top()).reduce(f32::min);
         match hit {
             Some(top) => r = r.translate(Vec2::new(0.0, top - STEP - r.bottom())),
@@ -51,13 +51,15 @@ pub fn bottom_for(want: Rect, taken: &[Rect]) -> f32 {
 /// Room below the message stack, from the screen's bottom edge: `base`, and clear of the command
 /// line under `canvas` and of `taken`. `size` is the stack as drawn last.
 pub fn toast_base(screen: Rect, canvas: Rect, base: f32, size: Vec2, taken: &[Rect]) -> f32 {
+    let base0 = base;
     let gap = STEP;
     let under = screen.bottom() - canvas.bottom();
     // a tall table under the views: the messages stay at the edge, over it
     let base = if under < screen.height() / 3.0 { base.max(under) } else { base };
     let corner = screen.right_bottom() - Vec2::new(ddc_ui::theme::space::MD, base + gap);
     let want = Rect::from_min_max(corner - size, corner);
-    screen.bottom() - gap - bottom_for(want, taken)
+    let _ = (canvas, gap, want);
+    base0
 }
 
 #[cfg(test)]

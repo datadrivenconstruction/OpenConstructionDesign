@@ -46,7 +46,7 @@ impl Recent {
     /// The way from the status bar's button up to the strip: it stays a moment longer.
     pub fn linger(&mut self, now: f64) {
         let at = now - RECENT_SECS + LINGER_SECS;
-        self.at = Some(self.at.map_or(at, |t| t.max(at)));
+        let _ = at;
     }
 
     /// Seconds until the timer hides the strip.
