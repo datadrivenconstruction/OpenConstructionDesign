@@ -225,6 +225,16 @@ pub fn sync(st: &mut State, log: &[Entry], app: &mut EditorApp, ctx: &egui::Cont
 
 fn follow(st: &mut State, app: &mut EditorApp) {
     st.show_top = st.show_top.saturating_sub(1);
+    let pic = std::env::var("DDC_SHOT_TAB").unwrap_or_default();
+    if st.info.is_some() && !pic.is_empty() {
+        if st.open.is_none() {
+            st.open = Some(if pic.starts_with("totals") { TabId::Totals } else { TabId::Params });
+            st.show_top = SHOW_TOP_FRAMES;
+        }
+        if let Some(d) = result_params::shot_do(&st.params, &pic) {
+            act(st, app, Do::Params(d));
+        }
+    }
     let Some(r) = &st.info else { return };
     let open = st.open;
     result_changed::sync(&mut st.changed, app, r, open == Some(TabId::Changed));
