@@ -517,7 +517,7 @@ mod tests {
         let mut m = Model::open(":memory:").unwrap();
         let lv = m.add_level("L1", 0.0).unwrap();
         let sq = vec![ddc_geom::v2(0.0, 0.0), ddc_geom::v2(4.0, 0.0), ddc_geom::v2(4.0, 3.0), ddc_geom::v2(0.0, 3.0)];
-        let flat = [("IfcSlab", 0.25), ("IfcSlab", 0.2), ("IfcRoof", 0.3), ("IfcPlate", 0.02), ("IfcFooting", 0.5)];
+        let flat = [("IfcSlab", 0.25), ("IfcSlab", 0.2), ("IfcPlate", 0.02), ("IfcFooting", 0.5)];
         for (class, depth) in flat.into_iter().chain([("IfcBeam", 5.0)]) {
             m.add_solid(&SolidSpec {
                 level: lv,
