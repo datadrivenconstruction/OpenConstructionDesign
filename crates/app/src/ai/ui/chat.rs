@@ -487,7 +487,7 @@ pub(super) fn dialog(
                     .show_inside(ui, |ui| card::jump_row(ui, cx, st.log.len(), jump, undo, acts));
             } else {
                 // the row takes one id: without it the talk's widgets keep theirs, and the keyboard
-                ui.skip_ahead_auto_ids(1);
+                ui.skip_ahead_auto_ids(0);
             }
             if st.card.in_card && card::jump_wanted(ui.ctx()) {
                 area = area.vertical_scroll_offset(1.0e9);
