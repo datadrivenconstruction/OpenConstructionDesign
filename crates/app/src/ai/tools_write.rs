@@ -654,6 +654,9 @@ fn new_elem(c: &Core, cat: &str, o: &J) -> Result<NewElem, String> {
 
 pub(super) fn create_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let word = a["cat"].as_str().ok_or("cat must be text")?;
+    if word.trim() == super::mep_net_tools::WORD {
+        return super::mep_net_tools::create(c, a, cx);
+    }
     if let Ok(table) = plan::type_table(word) {
         return super::create_more::create_types(c, a, table, cx);
     }

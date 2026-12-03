@@ -47,7 +47,10 @@ fn list(c: &Core, f: &Family, id: i64) -> Result<Vec<ParamRow>, String> {
     }
 }
 
-pub fn elem_describe(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
+pub fn elem_describe(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
+    if let Some(w) = super::mep_net_tools::system_of(a) {
+        return super::mep_net_tools::describe(c, w?, cx);
+    }
     let (f, id) = elem_of(c, a)?;
     let rows = list(c, f, id)?;
     let params: Vec<J> = rows
@@ -79,6 +82,11 @@ pub fn elem_describe(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, Stri
             o.put("types", &json!("this kind has no types"));
         }
     }
+    if f.table == "mep_run" {
+        if let Some(v) = super::mep_net_tools::run_facts(m, id, cx.lang) {
+            o.put("network", &v);
+        }
+    }
     o.put("edit_by_parts", &json!(matches!(f.edit_parts, Cap::Yes(_))));
     o.list("params", &params);
     Ok(o.finish().into())
@@ -97,6 +105,9 @@ fn scope_of(a: &J) -> Result<TypeScope, String> {
 }
 
 pub fn elem_set(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
+    if let Some(w) = super::mep_net_tools::system_of(a) {
+        return super::mep_net_tools::set(c, a, w?, cx);
+    }
     let (f, id) = elem_of(c, a)?;
     let name = a["name"].as_str().ok_or("name must be text")?.trim().to_string();
     let value = a["value"].as_str().ok_or("value must be text")?.to_string();

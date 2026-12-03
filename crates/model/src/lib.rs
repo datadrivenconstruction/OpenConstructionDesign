@@ -458,6 +458,7 @@ pub use mep::{
     DRAIN_TURN, INS_COLD, INS_WARM, WATER_SPEED,
 };
 pub use mep::{run_axis_length, NewSize as MepNewSize};
+pub use mep::{MepLimit, MepSize};
 pub use mep::{
     cable_mesh, wire_bow, Built as MepBuilt, CABLE_DRAWN_R, CableTrace, Circuit, CircuitDevice, CircuitWire, CircuitIssue, CircuitKind, CircuitReport,
     CircuitSpec, MepBuild, NetReq, PanelSchedule, Planned as MepPlanned, RouteFrom, RouteMetrics,
