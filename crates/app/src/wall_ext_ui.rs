@@ -7,6 +7,8 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
+use ddc_geom::rooms::Region;
+
 use crate::editor::{Editor, OpFn};
 use crate::tr;
 use crate::ui_kit;
@@ -51,17 +53,39 @@ pub fn set_side(ed: &mut Editor, wall: i64, side: Side) -> Result<(), ddc_model:
     })))
 }
 
-/// The computed flags of all walls, cached for the revision they were computed at.
-fn computed(ui: &egui::Ui, ed: &Editor) -> Arc<BTreeMap<i64, bool>> {
-    let key = egui::Id::new("wall_ext_ui.computed");
-    if let Some((rev, m)) = ui.data(|d| d.get_temp::<(u64, Arc<BTreeMap<i64, bool>>)>(key)) {
-        if rev == ed.revision {
-            return m;
-        }
+#[cfg(test)]
+thread_local! {
+    /// Levels whose regions were built.
+    static LEVELS_READ: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+type LevelRegions = BTreeMap<i64, Arc<Vec<Region>>>;
+
+/// The closed wall regions of a level, kept for the model state they were built from.
+fn regions(ctx: &egui::Context, ed: &Editor, level: i64) -> Arc<Vec<Region>> {
+    let key = egui::Id::new("wall_ext_ui.regions");
+    let state = (ed.model.serial(), ed.revision);
+    let held = ctx.data(|d| d.get_temp::<((u64, u64), Arc<LevelRegions>)>(key));
+    let mut all = match held {
+        Some((s, m)) if s == state => m,
+        _ => Arc::default(),
+    };
+    if let Some(r) = all.get(&level) {
+        return r.clone();
     }
-    let m = Arc::new(ddc_io::ifc::wall_flags(&ed.model).unwrap_or_default());
-    ui.data_mut(|d| d.insert_temp(key, (ed.revision, m.clone())));
-    m
+    #[cfg(test)]
+    LEVELS_READ.with(|n| n.set(n.get() + 1));
+    let r = Arc::new(ed.model.wall_regions(level).unwrap_or_default());
+    Arc::make_mut(&mut all).insert(level, r.clone());
+    ctx.data_mut(|d| d.insert_temp(key, (state, all)));
+    r
+}
+
+/// The flag of one wall: only its own level is looked at.
+fn flag(ctx: &egui::Context, ed: &Editor, wall: i64) -> Option<bool> {
+    let sql = "SELECT level FROM wall WHERE id=?1";
+    let level: i64 = ed.model.sql().query_row(sql, [wall], |r| r.get(0)).ok()?;
+    ddc_io::ifc::wall_flag_in(&ed.model, level, wall, &regions(ctx, ed, level))
 }
 
 /// The "Exterior / interior" row of a wall.
@@ -77,8 +101,8 @@ pub fn show(ui: &mut egui::Ui, ed: &mut Editor, wall: i64) {
             &[],
         )
     };
-    let auto = match computed(ui, ed).get(&wall) {
-        Some(e) => tr("wall_ext.auto_is", &[("side", &word(*e))]),
+    let auto = match flag(ui.ctx(), ed, wall) {
+        Some(e) => tr("wall_ext.auto_is", &[("side", &word(e))]),
         None => tr("wall_ext.auto", &[]),
     };
     let names = [auto, word(true), word(false)];
@@ -128,6 +152,52 @@ mod tests {
             })
             .unwrap();
         (ed, w)
+    }
+
+    /// Each wall gets the flag of the whole list, a click reads the wall's own level only, and an
+    /// edit or an undo is seen at once.
+    #[test]
+    fn a_click_reads_only_the_level_of_the_wall() {
+        let (mut ed, low, _) = crate::room_watch::tests::square_room();
+        let (from, wtype) = (ed.level, ed.types[1].id);
+        let up = ed.model.add_level("up", 9.0).unwrap();
+        let wall = |level: i64, a: (f64, f64), b: (f64, f64)| WallSpec {
+            a,
+            b,
+            level,
+            base_offset: 0.0,
+            height: 3.0,
+            wall_type: wtype,
+            offset0: None,
+        };
+        let top = ed.model.add_wall(&wall(up, (0.0, 0.0), (4.0, 0.0))).unwrap();
+        ed.reload().unwrap();
+        let ctx = egui::Context::default();
+        let reads = || LEVELS_READ.with(|n| n.replace(0));
+        let same = |ed: &Editor, ids: &[i64]| {
+            let all = ddc_io::ifc::wall_flags(&ed.model).unwrap();
+            for id in ids {
+                assert_eq!(flag(&ctx, ed, *id), all.get(id).copied(), "wall {id}");
+            }
+        };
+        reads();
+        same(&ed, &low);
+        same(&ed, &low);
+        assert_eq!(reads(), 1, "one level, once");
+        same(&ed, &[top, low[0], top]);
+        assert_eq!(reads(), 1, "the other level, and the first one is still held");
+
+        set_side(&mut ed, low[0], Side::Interior).unwrap();
+        same(&ed, &low);
+        ed.undo();
+        same(&ed, &low);
+        let serial = ed.model.serial();
+        ed.model.add_wall(&wall(from, (-5.0, -5.0), (20.0, -5.0))).unwrap();
+        ed.reload().unwrap();
+        same(&ed, &low);
+        ed.replace_model(Model::open(":memory:").unwrap()).unwrap();
+        assert_ne!(ed.model.serial(), serial);
+        assert_eq!(flag(&ctx, &ed, low[0]), None, "another model");
     }
 
     #[test]
