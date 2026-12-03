@@ -39,6 +39,8 @@ pub struct SectionView {
     slow: Option<(Option<i64>, i64)>,
     /// A rebuild the user cancelled: not started again until the next edit or another view.
     skip: Option<RegenKey>,
+    /// Grip or move drag of the selected elements.
+    edit: crate::section_edit::SectionEdit,
 }
 
 /// (level of a plan or none, view, editor revision).
@@ -354,7 +356,8 @@ impl SectionView {
         if resp.dragged_by(egui::PointerButton::Middle)
             || (resp.dragged_by(egui::PointerButton::Primary)
                 && !resp.drag_started_by(egui::PointerButton::Primary)
-                && !crate::annot_text::dragging())
+                && !crate::annot_text::dragging()
+                && !self.edit.dragging())
         {
             let d = resp.drag_delta();
             self.center = self.center - v2(d.x as f64 / s, -d.y as f64 / s);
@@ -377,7 +380,9 @@ impl SectionView {
             && crate::ui_kit::canvas_owns_keys(ui.ctx())
             && !ui.ctx().wants_keyboard_input()
         {
-            if self.level_tool {
+            if self.edit.dragging() {
+                self.edit.cancel();
+            } else if self.level_tool {
                 self.level_tool = false;
             } else if let Some(m) = ms.as_mut().filter(|_| self.plan_level.is_none()) {
                 if matches!(m.escape(), crate::tools::measure::MeasureOut::Exit) {
@@ -500,6 +505,10 @@ impl SectionView {
         let anno_used = crate::annot_text::view_input(ui, &resp, ed, anno_view, &to_w);
         // a hosted family places on the wall under the section pointer
         let hosted = ed.opening_mode && plan_level.is_none() && self.pointer.is_some();
+        let frame = spec.as_ref().filter(|_| plan_level.is_none()).and_then(|sp| {
+            let (a, b) = sec::ends(sp);
+            crate::section_edit::Frame::new(id, a, b, ed.elevation)
+        });
         if let (true, Some(p)) = (hosted, self.pointer) {
             use crate::interact::{Btn, Input};
             ed.input(Input::Move(p));
@@ -523,6 +532,27 @@ impl SectionView {
                 O::Error(m) => ed.say(crate::status::Severity::Error, m),
                 O::Done | O::Nothing => {}
             }
+        }
+        let editing = !level_tool && !hosted && !measuring && !crate::annot_text::dragging();
+        match &frame {
+            Some(f) if editing => {
+                if resp.drag_started_by(egui::PointerButton::Primary) {
+                    if let Some(p) = ui.input(|i| i.pointer.press_origin()) {
+                        let r = (crate::overlay::GRIP_HIT_PX as f64) / s;
+                        let body = pick(p).and_then(|(tb, el)| sel_of(tb, el));
+                        self.edit.press(ed, f, to_w(p), r, body);
+                    }
+                }
+                if let Some(p) = resp.interact_pointer_pos() {
+                    self.edit.drag_to(ed, f, to_w(p), ui.input(|i| i.modifiers.shift));
+                }
+                if resp.drag_stopped_by(egui::PointerButton::Primary) {
+                    self.edit.release(ed);
+                } else if !resp.dragged_by(egui::PointerButton::Primary) {
+                    self.edit.cancel();
+                }
+            }
+            _ => self.edit.cancel(),
         }
         if resp.clicked() && !level_tool && !anno_used && !hosted && !measuring {
             ed.selection = resp
@@ -799,6 +829,25 @@ impl SectionView {
                 crate::tools::measure::draw_section(&painter, ed, id, &to_screen, t);
             }
         }
+        if let Some(f) = frame.as_ref().filter(|_| editing) {
+            let ghost = Stroke::new(1.5, t.ov().preview);
+            if let Some(v) = self.edit.body_ghost() {
+                let at = |q: (f64, f64)| to_s((q.0 + v.x, q.1 + v.y));
+                for p in &d.prims {
+                    match p {
+                        ViewPrim::Edge { table, element, a, b, .. } if selected(ed, table, *element) => {
+                            painter.line_segment([at(*a), at(*b)], ghost);
+                        }
+                        ViewPrim::SectionCut { table, element, rings, .. } if selected(ed, table, *element) => {
+                            painter.add(egui::Shape::closed_line(rings.iter().map(|q| at(*q)).collect(), ghost));
+                        }
+                        _ => {}
+                    }
+                }
+            }
+            let to_screen = |q: V2| to_s((q.x, q.y));
+            self.edit.paint(&painter, ed, f, &to_screen, hover, t.ov());
+        }
         if let Some(h) = &hud {
             crate::section_hud::paint(&painter, h, fit_hot, t);
         }
@@ -1056,6 +1105,84 @@ mod tests {
         }
         ed.selection = vec![Sel::Panel(5, 0)];
         assert!(selected(&ed, "curtain_wall", 5) && !selected(&ed, "curtain_wall", 6));
+    }
+
+    /// One frame of the view with these events.
+    fn frame(v: &mut SectionView, ed: &mut Editor, id: i64, ctx: &egui::Context, events: Vec<egui::Event>) {
+        let rect = egui::Rect::from_min_size(Pos2::ZERO, egui::vec2(800.0, 600.0));
+        let raw = egui::RawInput { screen_rect: Some(rect), events, ..Default::default() };
+        let (t, vis) = (crate::ui_kit::light(), crate::isolate::Vis::default());
+        let _ = ctx.run(raw, |ctx| {
+            egui::CentralPanel::default()
+                .frame(egui::Frame::NONE)
+                .show(ctx, |ui| v.show(ui, ed, id, &t, &vis, &mut None));
+        });
+    }
+
+    fn mouse_drag(v: &mut SectionView, ed: &mut Editor, id: i64, ctx: &egui::Context, a: Pos2, b: Pos2) {
+        let button = |pos, pressed| egui::Event::PointerButton {
+            pos,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: Default::default(),
+        };
+        frame(v, ed, id, ctx, vec![egui::Event::PointerMoved(a)]);
+        frame(v, ed, id, ctx, vec![button(a, true)]);
+        for k in 1..=4 {
+            let p = a + (b - a) * (k as f32 / 4.0);
+            frame(v, ed, id, ctx, vec![egui::Event::PointerMoved(p)]);
+        }
+        frame(v, ed, id, ctx, vec![button(b, false)]);
+    }
+
+    #[test]
+    fn a_drag_in_a_section_edits_the_selected_wall_and_pans_elsewhere() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let layer = [ddc_model::LayerSpec { material: "c".into(), thickness: 0.2 }];
+        let wall_type = ed.model.add_wall_type("W section", &layer).unwrap();
+        let spec = ddc_model::WallSpec {
+            a: (4.0, 0.0),
+            b: (4.0, 4.0),
+            level: ed.level,
+            base_offset: 0.0,
+            height: 3.0,
+            wall_type,
+            offset0: None,
+        };
+        let wall = ed.model.add_wall(&spec).unwrap();
+        let sec = sec::spec_from("S", v2(0.0, 1.0), v2(10.0, 1.0), None).unwrap();
+        let id = ed.model.add_view_def(&sec).unwrap();
+        ed.reload().unwrap();
+        let ctx = ddc_ui::theme::headless_ctx();
+        let mut v = SectionView::default();
+        for _ in 0..3 {
+            frame(&mut v, &mut ed, id, &ctx, vec![]);
+        }
+        let now = |ed: &Editor| crate::edit3d::grips::wall_spec(&ed.model, wall).unwrap();
+        let z = ed.elevation;
+        let at = |v: &SectionView, x: f64, z: f64| {
+            Pos2::new(
+                400.0 + ((x - v.center.x) * v.scale) as f32,
+                300.0 - ((z - v.center.y) * v.scale) as f32,
+            )
+        };
+        // nothing selected: the drag pans and the wall stays
+        let c = v.center;
+        let (p, q) = (at(&v, 4.0, z + 1.5), at(&v, 5.0, z + 1.5));
+        mouse_drag(&mut v, &mut ed, id, &ctx, p, q);
+        assert!((v.center - c).len() > 0.1, "the drawing did not pan");
+        assert_eq!(now(&ed).a, (4.0, 0.0));
+        ed.selection = vec![Sel::Wall(wall)];
+        let c = v.center;
+        let (p, q) = (at(&v, 4.0, z + 1.5), at(&v, 5.0, z + 1.5));
+        mouse_drag(&mut v, &mut ed, id, &ctx, p, q);
+        assert!((now(&ed).a.0 - 5.0).abs() < 1e-5, "{:?}", now(&ed));
+        assert_eq!(v.center, c, "a wall drag panned the drawing");
+        let (p, q) = (at(&v, 5.0, z + 3.0), at(&v, 5.0, z + 3.5));
+        mouse_drag(&mut v, &mut ed, id, &ctx, p, q);
+        assert!((now(&ed).height - 3.5).abs() < 1e-5, "{:?}", now(&ed));
+        ed.undo();
+        assert!((now(&ed).height - 3.0).abs() < 1e-5);
     }
 
     #[test]
