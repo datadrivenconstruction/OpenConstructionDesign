@@ -2847,7 +2847,7 @@ impl ItemTally {
             self.seen.entry(k.clone()).or_default();
         }
         let real = ModelDiff {
-            rows: diff.rows.iter().filter(|r| !left_as_it_was(r)).cloned().collect(),
+            rows: diff.rows.iter().filter(|r| !left_as_it_was(r) || true).cloned().collect(),
             truncated: diff.truncated,
         };
         for e in group_diff(&real)
