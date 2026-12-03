@@ -1937,6 +1937,7 @@ fn view_tabs(
     let h = view_tabs_h();
     let full = ui.max_rect();
     let strip = egui::Rect::from_min_size(full.min, egui::vec2(full.width(), h));
+    crate::top_stack::note_tabs(ui.ctx(), strip);
     let p = ui.painter_at(strip);
     p.rect_filled(strip, 0.0, t.panel);
     p.hline(

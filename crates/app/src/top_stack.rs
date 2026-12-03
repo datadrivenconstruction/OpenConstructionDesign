@@ -18,6 +18,7 @@ const ORDER: [&str; 6] = [
 
 /// Things without a fixed area id that report their place in each pass they are drawn.
 const CUBE: &str = "layout.v3d_cube";
+const TABS: &str = "layout.view_tabs";
 const START: &str = "layout.plan_start";
 const EMPTY: &str = "layout.empty_card";
 
@@ -31,19 +32,44 @@ pub fn area(ctx: &Context, canvas: Option<Rect>, key: &str) -> Area {
 
 /// Content width that keeps a strip inside the view area, margins of its frame included.
 pub fn width(ctx: &Context, canvas: Option<Rect>, want: f32) -> f32 {
-    let room = canvas.unwrap_or_else(|| ctx.screen_rect()).width() - 2.0 * space::LG;
-    want.min(room).max(200.0)
+    let view = canvas.unwrap_or_else(|| ctx.screen_rect());
+    let room = view.width() - 2.0 * space::LG;
+    // left of the cube while that leaves a readable line, else the strip goes below the cube
+    let beside = noted(ctx, CUBE)
+        .map(|c| 2.0 * (c.left() - space::SM - view.center().x) - 2.0 * space::MD)
+        .filter(|w| *w >= BESIDE_MIN);
+    want.min(room)
+        .min(beside.unwrap_or(f32::INFINITY))
+        .max(200.0)
+}
+
+/// Narrowest strip that still stands beside the cube.
+const BESIDE_MIN: f32 = 320.0;
+
+/// `y`, or the line under the view tabs when they reach lower.
+pub fn below_tabs(ctx: &Context, y: f32) -> f32 {
+    noted(ctx, TABS).map_or(y, |r| y.max(r.bottom() + space::SM))
 }
 
 fn place(ctx: &Context, canvas: Option<Rect>, key: &str) -> Pos2 {
     let bar = ctx.data(|d| d.get_temp::<Rect>(Id::new("layout.v3d_bar")));
-    let mut y = crate::source_watch::strip_anchor(canvas, bar);
+    let x = canvas.unwrap_or_else(|| ctx.screen_rect()).center().x;
+    let mut y = below_tabs(ctx, crate::source_watch::strip_anchor(canvas, bar));
     for k in ORDER.iter().take_while(|k| **k != key) {
         if let Some(r) = shown(ctx, k) {
             y = y.max(r.bottom() + space::SM);
         }
     }
-    egui::pos2(canvas.unwrap_or_else(|| ctx.screen_rect()).center().x, y)
+    let half = ctx
+        .memory(|m| m.area_rect(Id::new(key)))
+        .map_or(0.0, |r| r.width() / 2.0);
+    if let Some(c) = noted(ctx, CUBE) {
+        let beside = x + half <= c.left() || x - half >= c.right();
+        if !beside && y < c.bottom() {
+            y = c.bottom() + space::SM;
+        }
+    }
+    egui::pos2(x, y)
 }
 
 /// The rectangle of a view card that is on screen.
@@ -53,6 +79,11 @@ fn shown(ctx: &Context, key: &str) -> Option<Rect> {
         let on = m.areas().is_visible(&LayerId::new(Z::Canvas.order(), id));
         on.then(|| m.area_rect(id)).flatten()
     })
+}
+
+/// The tab row of the views says where it stands in this pass.
+pub fn note_tabs(ctx: &Context, r: Rect) {
+    note(ctx, TABS, r);
 }
 
 /// The 3D view says where its cube stands in this pass.
@@ -92,7 +123,7 @@ const BESIDE: [&str; 6] = [
 ];
 
 fn taken(ctx: &Context) -> Vec<Rect> {
-    let painted = [CUBE, START, EMPTY]
+    let painted = [CUBE, TABS, START, EMPTY]
         .into_iter()
         .filter_map(|k| noted(ctx, k));
     let toasts = LayerId::new(egui::Order::Tooltip, Id::new("ddc.toasts"));
@@ -173,6 +204,29 @@ mod tests {
                 .all(|r| r.left() >= view.left() && r.right() <= view.right()),
             "{rects:?}"
         );
+    }
+
+    #[test]
+    fn a_strip_leaves_the_view_tabs_and_the_cube() {
+        for right in [980.0, 500.0] {
+            let ctx = Context::default();
+            let view = Rect::from_min_max(pos2(40.0, 200.0), pos2(right, 640.0));
+            let tabs = Rect::from_min_size(view.min, vec2(view.width(), 36.0));
+            let cube = Rect::from_min_size(pos2(right - 146.0, 250.0), vec2(130.0, 130.0));
+            for _ in 0..4 {
+                pass(&ctx, |c| {
+                    note_tabs(c, tabs);
+                    note_cube(c, cube);
+                    area(c, Some(view), "o5.strip").show(c, |ui| {
+                        ui.set_max_width(width(c, Some(view), f32::INFINITY));
+                        ui.label("a line of text that says what was saved and what not ".repeat(3));
+                    });
+                });
+            }
+            let r = shown(&ctx, "o5.strip").unwrap();
+            assert!(!r.intersects(tabs) && !r.intersects(cube), "{r:?}");
+            assert!(view.contains_rect(r), "{r:?}");
+        }
     }
 
     #[test]
