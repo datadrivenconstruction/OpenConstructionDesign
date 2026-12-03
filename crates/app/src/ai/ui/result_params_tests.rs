@@ -475,3 +475,24 @@ fn different_values_are_said_on_a_line_of_their_own() {
     let (_, texts) = t::drawn(&a, Lang::En, 376.0, |ui, cx, acts, hot| show(ui, cx, &st, &i, acts, hot));
     assert!(texts.contains(&cat.t("ai.params.varies")), "{texts:?}");
 }
+
+#[test]
+fn notes_are_shaped_in_a_right_to_left_language() {
+    let (mut a, keys, r) = applied(2);
+    let mut st = open(&mut a, &keys, r);
+    let i = info(&a, &keys, r);
+    let cat = Catalog::new(Lang::Ar);
+    let h = height(&st);
+    set(&mut st, &h, 4.0);
+    let check = |st: &State, raw: &str| {
+        let (_, texts) = t::drawn(&a, Lang::Ar, 376.0, |ui, cx, acts, hot| show(ui, cx, st, &i, acts, hot));
+        let word = raw.split_whitespace().next().unwrap();
+        let shaped = ddc_ui::rtl::display_for(word, true);
+        assert_ne!(word, shaped);
+        assert!(texts.iter().any(|x| x.contains(&*shaped)), "{texts:?}");
+        assert!(texts.iter().all(|x| !x.contains(raw)), "{texts:?}");
+    };
+    check(&st, &cat.t("ai.params.unwritten"));
+    st.refused = Some("E7".into());
+    check(&st, &cat.tf("ai.params.refused", &[("e", "E7")]));
+}

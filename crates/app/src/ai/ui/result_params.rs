@@ -756,6 +756,18 @@ pub fn show(
     acts.extend(out.into_iter().map(|d| Action::Result(result_tabs::Do::Params(d))));
 }
 
+/// A red or amber line. The shared one leaves right-to-left text unshaped.
+pub(super) fn note(ui: &mut Ui, th: &ddc_ui::Theme, bad: bool, text: &str) {
+    if !ddc_ui::rtl::contains_rtl(text) {
+        return if bad { kit::error_note(ui, th, text) } else { kit::warn_note(ui, th, text) };
+    }
+    let color = if bad { ui.visuals().error_fg_color } else { ui.visuals().warn_fg_color };
+    let text = if bad { crate::ui_err::humanize(text, false) } else { text.to_owned() };
+    ui.with_layout(egui::Layout::top_down(egui::Align::RIGHT), |ui| {
+        ddc_ui::widgets::text::state_label(ui, &text, th.font(Role::Body), color)
+    });
+}
+
 /// The state line and the buttons, always there so that the first move shifts nothing.
 fn foot(ui: &mut Ui, st: &State, cx: &Cx<'_>, out: &mut Vec<Do>) {
     let (th, cat) = (cx.th, cx.cat);
@@ -768,13 +780,13 @@ fn foot(ui: &mut Ui, st: &State, cx: &Cx<'_>, out: &mut Vec<Do>) {
         .show(ui, |ui| {
             ui.set_min_height(NOTE);
             if let Some(why) = &st.refused {
-                kit::error_note(ui, th, &cat.tf("ai.params.refused", &[("e", why)]));
+                note(ui, th, true, &cat.tf("ai.params.refused", &[("e", why)]));
             } else if let (true, Err(why)) = (moved, &ws) {
-                kit::warn_note(ui, th, &cat.t(why));
+                note(ui, th, false, &cat.t(why));
             } else if st.waiting && st.shown.is_none() {
                 kit::caption(ui, th, &cat.t("ai.params.waiting"));
             } else if moved {
-                kit::warn_note(ui, th, &cat.t("ai.params.unwritten"));
+                note(ui, th, false, &cat.t("ai.params.unwritten"));
             } else {
                 kit::caption(ui, th, &cat.t("ai.params.hint"));
             }

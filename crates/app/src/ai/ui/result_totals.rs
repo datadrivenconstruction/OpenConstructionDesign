@@ -296,7 +296,7 @@ fn body(ui: &mut Ui, cx: &Cx<'_>, s: &Shown, acts: &mut Vec<Action>, hot: &mut O
     kit::say(ui, th, &cat.t("ai.totals.erp"), Role::BodyStrong, "text.primary");
     match &s.gaps {
         Err(_) => {
-            kit::error_note(ui, th, &cat.t("ai.check.failed"));
+            super::result_params::note(ui, th, true, &cat.t("ai.check.failed"));
         }
         Ok(v) if v.is_empty() => {
             kit::caption(ui, th, &cat.t("ai.totals.erp_ok"));
