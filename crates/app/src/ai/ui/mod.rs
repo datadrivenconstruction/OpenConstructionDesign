@@ -8,6 +8,7 @@ pub mod asks;
 pub mod attach_ui;
 pub mod audit_ui;
 pub mod budget;
+pub mod card;
 pub mod cost_view;
 pub mod chat;
 pub mod point_marks;
@@ -45,6 +46,8 @@ pub mod settings;
 pub mod stream_status;
 pub mod steps;
 pub mod value_row;
+#[cfg(test)]
+mod card_tests;
 #[cfg(test)]
 pub(crate) mod tests_card_keys;
 #[cfg(test)]
@@ -191,6 +194,8 @@ pub enum Entry {
 
 /// What the frame decided; run after the draw.
 pub enum Action {
+    /// A button of the floating card: fold, pin, move, reset.
+    Card(card::Cmd),
     Send(String, Mode),
     /// The same text as a quick family: one request first, the normal chat if that fails.
     QuickFamily(String),
@@ -423,6 +428,8 @@ const MAX_AUTO_CONTINUES: u32 = ddc_ai::limits::AUTO_CONTINUES.u32v();
 #[derive(Default)]
 pub struct PanelUi {
     init: bool,
+    /// The floating card: place, mode and what it draws this frame.
+    pub card: card::CardUi,
     /// Point-and-ask mode: a pick in a view fills its context, the next question carries it.
     pub point: crate::ai::point::PointMode,
     mark_msg: u64,
@@ -623,6 +630,7 @@ impl PanelUi {
             .unwrap_or(0);
         self.quick_profile = app.prefs.ai_quick_profile.clone();
         self.open = app.prefs.ai_panel_open;
+        self.card.init(app.prefs.path.as_deref());
         self.propose = true;
         self.preview_on = true;
         self.use_selection = true;
@@ -1803,7 +1811,15 @@ impl PanelUi {
                     self.dispatch(app);
                 }
             }
+            Action::ClosePanel if self.card.floating() => {
+                let n = self.log.len();
+                self.card.apply(card::Cmd::Collapse, n);
+            }
             Action::ClosePanel => self.set_open(app, false),
+            Action::Card(c) => {
+                let n = self.log.len();
+                self.card.apply(c, n);
+            }
             Action::OpenPanel => {
                 self.tab = 0;
                 self.set_open(app, true);
@@ -1945,6 +1961,16 @@ impl PanelUi {
         self.open && self.modes.cur.is_none()
     }
 
+    /// The quick panel is the pinned side panel (not the floating card).
+    pub fn side_docked(&self) -> bool {
+        self.docked() && self.card.pinned()
+    }
+
+    /// The assistant floats over the views, as a card or folded to its button.
+    pub fn floating(&self) -> bool {
+        self.docked() && self.card.floating()
+    }
+
     /// The conversation is on screen, in the quick panel or an AI tab.
     pub fn visible(&self) -> bool {
         self.open || self.modes.cur.is_some()
@@ -1957,6 +1983,10 @@ impl PanelUi {
 
     fn set_open(&mut self, app: &mut EditorApp, on: bool) {
         self.open = on;
+        if on && self.card.prefs.mode == card::Mode::Collapsed {
+            let n = self.log.len();
+            self.card.apply(card::Cmd::Expand, n);
+        }
         if app.prefs.ai_panel_open != on {
             app.prefs.ai_panel_open = on;
             app.prefs.save();
@@ -1998,11 +2028,15 @@ fn zoom(app: &mut EditorApp, b: &Aabb, level: Option<i64>) {
     let span = (w.max(h) * 1.2).max(1.0);
     app.plan.center = v2(f64::from(b.min.x) + w / 2.0, f64::from(b.min.y) + h / 2.0);
     app.plan.scale = (320.0 / span).clamp(20.0, 2000.0);
+    let pane = crate::ai::session::view_rect();
+    if let Some(p) = pane {
+        app.plan.shift_into(p, card::free_part(p));
+    }
     let dz = app.ed.elevation as f32;
     let mut rel = *b;
     rel.min.z -= dz;
     rel.max.z -= dz;
-    app.view.camera.fit(&rel, 1.6);
+    card::fit_camera(&mut app.view.camera, &rel, 1.6, pane);
 }
 
 /// Toast for the end of an agent proposal's Apply: success, stale hint, or the reason. No journal
@@ -2042,8 +2076,8 @@ pub fn panel_shown() -> bool {
 pub fn show(app: &mut EditorApp, ctx: &egui::Context) {
     let mut st = PANEL.with(|p| std::mem::take(&mut *p.borrow_mut()));
     st.init(app);
-    let docked = st.docked();
-    dock_fold::sync(&mut st.fold, &mut app.prefs, ctx.screen_rect().width(), docked);
+    let side = st.side_docked();
+    dock_fold::sync(&mut st.fold, &mut app.prefs, ctx.screen_rect().width(), side);
     st.watch_project(app);
     st.drain();
     point_marks::with(|k| k.sync(&app.ed));
@@ -2120,7 +2154,7 @@ pub fn show(app: &mut EditorApp, ctx: &egui::Context) {
             view3d,
             palette_open,
         };
-        if st.docked() && !clean {
+        if st.side_docked() && !clean {
             let frame = panel_frame(th);
             // a reading direction from the right puts the conversation on the left
             let rtl = ddc_ui::i18n::rtl();
@@ -2197,6 +2231,8 @@ pub fn overlay(app: &EditorApp, ctx: &egui::Context, area: egui::Rect) {
     };
     let sh = &app.sh;
     let pad = kit::space::SM;
+    // beside the card, not under it
+    let area = card::free_part(area);
     egui::Area::new(egui::Id::new("ddc.ai.legend"))
         .order(egui::Order::Middle)
         .pivot(egui::Align2::LEFT_BOTTOM)
@@ -2241,6 +2277,19 @@ fn h_ask(a: &mut EditorApp) {
             } else {
                 st.focus_input = true;
             }
+            st.tab = 0;
+        } else if st.card.floating() {
+            // Ctrl+J: open the folded card, then the input, then fold it again
+            let n = st.log.len();
+            if !st.open {
+                st.set_open(a, true);
+            } else if st.card.folded_now {
+                st.card.apply(card::Cmd::Expand, n);
+            } else if st.composer_focused {
+                st.card.apply(card::Cmd::Collapse, n);
+                return;
+            }
+            st.focus_input = true;
             st.tab = 0;
         } else if st.open && st.composer_focused {
             st.set_open(a, false);
