@@ -2166,7 +2166,7 @@ fn hint_card(painter: &egui::Painter, rect: egui::Rect, t: &Tokens, texts: &[Str
     let w = (widest + 2.0 * PAD).max(520.0f32.min(rect.width() - 32.0));
     let card = egui::Rect::from_min_size(
         egui::pos2(rect.center().x - w / 2.0, rect.top() + 24.0),
-        Vec2::new(w, h + 16.0),
+        Vec2::new(w, h + 20.0),
     );
     painter.rect(
         card,
