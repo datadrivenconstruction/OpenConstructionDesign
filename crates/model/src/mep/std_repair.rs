@@ -37,6 +37,11 @@ fn harm(issues: &[MepIssue]) -> Vec<(&'static str, usize)> {
     out
 }
 
+/// Findings of every system: a run laid beside one of another system is reported there.
+fn all_issues(m: &Model) -> Result<Vec<MepIssue>, Error> {
+    Ok(m.mep_check_all()?.into_iter().flat_map(|c| c.issues).collect())
+}
+
 fn no_worse(before: &[MepIssue], after: &[MepIssue]) -> bool {
     let b = harm(before);
     harm(after)
@@ -108,12 +113,12 @@ impl Model {
                 };
                 let mut ok = false;
                 for t in tries {
-                    let before = m.mep_check(sys)?.issues;
+                    let before = all_issues(m)?;
                     let hits = m.mep_clashes(Some(sys), 1e-6).map_or(0, |c| c.len());
                     if m.update_mep_run(run, &t).is_err() {
                         continue;
                     }
-                    let after = m.mep_check(sys)?.issues;
+                    let after = all_issues(m)?;
                     let gone = !after.iter().any(|i| i.run() == Some(run) && i.key() == key);
                     let free = m.mep_clashes(Some(sys), 1e-6).is_ok_and(|c| c.len() <= hits);
                     if gone && free && no_worse(&before, &after) {
