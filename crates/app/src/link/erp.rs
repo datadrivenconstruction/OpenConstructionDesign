@@ -216,8 +216,13 @@ impl Drop for Session {
 
 /// Opens a `.ddclink`: token, context, lock, and the model the link asks for.
 pub fn open_link(path: &Path, store: &dyn TokenStore, base: &Path) -> Result<Opened, Fail> {
+    open_read(path, &ddc_link::LinkFile::read(path)?, store, base)
+}
+
+/// [`open_link`] with the link as it was shown to the user: the file is not read again.
+pub fn open_read(path: &Path, link: &ddc_link::LinkFile, store: &dyn TokenStore, base: &Path) -> Result<Opened, Fail> {
     let info = ddc_link::ClientInfo::editor(env!("CARGO_PKG_VERSION"));
-    let (linked, link) = ddc_link::connect(path, store, &info)?;
+    let linked = ddc_link::connect_read(path, link, store, &info)?;
     let mut session = Session::start(linked, base)?;
     let model = match link.action {
         Action::New => None,
@@ -232,13 +237,23 @@ pub fn open_link(path: &Path, store: &dyn TokenStore, base: &Path) -> Result<Ope
 
 /// A project linked before (its `link.json`), with the token from the key store.
 pub fn resume(work: &Path, store: &dyn TokenStore, base: &Path) -> Result<Session, Fail> {
+    let (erp, pid) = work_link(work)?;
+    resume_at(&erp, &pid, store, base)
+}
+
+/// [`resume`] at the address shown to the user: `link.json` is not read again.
+pub fn resume_at(erp: &ErpUrl, project_id: &str, store: &dyn TokenStore, base: &Path) -> Result<Session, Fail> {
+    let linked = ddc_link::resume(erp, project_id, store)?.ok_or(Fail::Link(LinkError::NoToken))?;
+    Session::start(linked, base)
+}
+
+/// Where a work folder was linked to: the ERP and the project of its `link.json`.
+pub fn work_link(work: &Path) -> Result<(ErpUrl, String), Fail> {
     let p = work.join("link.json");
     let meta: Value = serde_json::from_slice(&std::fs::read(&p).map_err(|e| io(&p, e))?)
         .map_err(|e| Fail::Io(format!("{}: {e}", p.display())))?;
     let erp = ErpUrl::parse(meta["erp_url"].as_str().unwrap_or_default())?;
-    let pid = meta["project_id"].as_str().unwrap_or_default();
-    let linked = ddc_link::resume(&erp, pid, store)?.ok_or(Fail::Link(LinkError::NoToken))?;
-    Session::start(linked, base)
+    Ok((erp, meta["project_id"].as_str().unwrap_or_default().to_string()))
 }
 
 /// The work folder holding `file`, when `file` came from an ERP project.

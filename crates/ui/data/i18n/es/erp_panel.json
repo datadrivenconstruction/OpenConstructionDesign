@@ -84,5 +84,10 @@
  "erp_panel.card": "Listo para el ERP: {ready} de {total}",
  "erp_panel.settings": "Introducción al ERP",
  "erp_panel.settings_desc": "La nota superior de la página ERP que explica la conexión",
- "erp_panel.settings_on": "Mostrar"
+ "erp_panel.settings_on": "Mostrar",
+ "erp_ask.address": "Dirección del servidor",
+ "erp_ask.resume": "El editor usará la clave de acceso guardada en este equipo para abrir de nuevo el proyecto ERP.",
+ "erp_ask.beat": "Mientras hay conexión, el editor avisa al ERP cada 2 minutos de que usted está editando. Al desconectar o cerrar el programa se libera el proyecto.",
+ "erp_ask.no": "Sin conexión. No se contactó con el servidor.",
+ "erp_ask.changed": "El enlace ha cambiado. Compruebe de nuevo la dirección del servidor."
 }

@@ -54,8 +54,14 @@ impl Linked {
 /// file (the code is single use, contract §7). A used or expired code deletes the file too;
 /// a network failure keeps it, so the user can try again within the code's five minutes.
 pub fn connect(path: &Path, store: &dyn TokenStore, info: &ClientInfo) -> Result<(Linked, LinkFile), LinkError> {
-    let text = std::fs::read_to_string(path).map_err(|e| LinkError::BadLink(format!("{}: {e}", path.display())))?;
-    let link = LinkFile::parse(&text)?;
+    let link = LinkFile::read(path)?;
+    let linked = connect_read(path, &link, store, info)?;
+    Ok((linked, link))
+}
+
+/// [`connect`] with the link as it was read before: the file is not read again, so the address
+/// is the one the user saw.
+pub fn connect_read(path: &Path, link: &LinkFile, store: &dyn TokenStore, info: &ClientInfo) -> Result<Linked, LinkError> {
     let client = Client::new(&link.erp)?;
     let ex = match client.exchange(&link.code, info) {
         Ok(ex) => ex,
@@ -72,13 +78,12 @@ pub fn connect(path: &Path, store: &dyn TokenStore, info: &ClientInfo) -> Result
     let _ = std::fs::remove_file(path);
     let id = store_id(&link.erp, &link.project_id);
     let session_only = store.set(&id, &ex.token).is_err();
-    let linked = Linked {
+    Ok(Linked {
         erp: link.erp.clone(),
         project_id: link.project_id.clone(),
         client: client.with_token(ex.token),
         session_only,
-    };
-    Ok((linked, link))
+    })
 }
 
 /// A project linked before: its token from `store`. `Ok(None)` when the store has none.

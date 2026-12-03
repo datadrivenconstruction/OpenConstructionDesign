@@ -6,6 +6,10 @@
 //! `gen` and `foundation` build without the `link` feature (the browser build generates too).
 
 #[cfg(feature = "link")]
+pub mod ask;
+#[cfg(all(test, feature = "link"))]
+mod ask_tests;
+#[cfg(feature = "link")]
 pub mod diff;
 #[cfg(feature = "link")]
 pub mod erp;

@@ -84,5 +84,10 @@
  "erp_panel.card": "Bereit für das ERP: {ready} von {total}",
  "erp_panel.settings": "ERP-Einführung",
  "erp_panel.settings_desc": "Der Hinweis oben auf der ERP-Seite, der die Verbindung erklärt",
- "erp_panel.settings_on": "Zeigen"
+ "erp_panel.settings_on": "Zeigen",
+ "erp_ask.address": "Serveradresse",
+ "erp_ask.resume": "Der Editor öffnet das ERP-Projekt mit dem auf diesem Computer gespeicherten Zugangsschlüssel erneut.",
+ "erp_ask.beat": "Während der Verbindung meldet der Editor dem ERP alle 2 Minuten, dass Sie bearbeiten. Trennen oder Schließen des Programms gibt das Projekt frei.",
+ "erp_ask.no": "Nicht verbunden. Der Server wurde nicht kontaktiert.",
+ "erp_ask.changed": "Der Link hat sich geändert. Prüfen Sie die Serveradresse erneut."
 }

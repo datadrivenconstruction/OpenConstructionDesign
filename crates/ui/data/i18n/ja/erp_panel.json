@@ -81,5 +81,10 @@
  "erp_panel.card": "ERP の準備: {total} 個中 {ready} 個",
  "erp_panel.settings": "ERP の案内",
  "erp_panel.settings_desc": "ERP ページの上部に表示する、接続の説明",
- "erp_panel.settings_on": "表示"
+ "erp_panel.settings_on": "表示",
+ "erp_ask.address": "サーバーのアドレス",
+ "erp_ask.resume": "このコンピューターに保存されたアクセスキーで ERP プロジェクトを再び開きます。",
+ "erp_ask.beat": "接続中は 2 分ごとに編集中であることを ERP に知らせます。接続の解除またはプログラムの終了でプロジェクトを解放します。",
+ "erp_ask.no": "接続していません。サーバーには連絡していません。",
+ "erp_ask.changed": "リンクが変更されました。サーバーのアドレスをもう一度確認してください。"
 }
