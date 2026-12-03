@@ -1042,6 +1042,7 @@ pub static FIELDS: &[Field] = &[
             comp_w(m, id, &s)
         }),
     plain!("comp", "mirror", "yesno", "", ["mirror"], Model::component, comp_w, mirror),
+    plain!("rebar_set", "rtype", "int", "bar type id", ["rtype"], rebar_r, Model::update_rebar_set, rtype),
     plain!("rebar_set", "mark", "text", "", ["mark"], rebar_r, Model::update_rebar_set, mark),
     field!("rebar_set", "shape", "choice", "00 straight, 11 L, 21 U", ["shape"],
         |m, id| rebar_get(m, id, |l| match l {
