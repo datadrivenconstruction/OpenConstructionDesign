@@ -798,6 +798,28 @@ mod tests {
     }
 
     #[test]
+    fn a_click_on_a_shown_axis_takes_the_axis_and_off_it_the_member() {
+        use crate::editor::bodies::BodyKind;
+        let mut c = super::super::matrix::ctx("analytical_adj");
+        c.ed.tool.radius = 0.1;
+        let key = axis_key(&c.ed.model, c.id).unwrap();
+        let (_, beam) = crate::rebar_scene::an_split(key).unwrap();
+        let ring = c.ed.struct_fp.rings(EXT_ANALYTICAL, key)[0].clone();
+        let (a, b) = (ring[0], ring[ring.len() - 1]);
+        let d = (b - a) * (1.0 / (b - a).len());
+        let (on, off) = ((a + b) * 0.5, (a + b) * 0.5 + ddc_geom::v2(-d.y, d.x) * 0.075);
+        // other fixture bodies may cross the beam here; the question is only axis or beam
+        let ok = |s: Sel| matches!(s, Sel::Ext(EXT_ANALYTICAL, _) | Sel::Body(BodyKind::Beam, _));
+        let axis = Some(Sel::Ext(EXT_ANALYTICAL, key));
+        assert_eq!(c.ed.pick_at(on, &ok), axis);
+        assert_eq!(c.ed.pick_at(off, &ok), Some(Sel::Body(BodyKind::Beam, beam)));
+        // the axis is not drawn: the same click takes the beam
+        c.ed.hosted.analytical = false;
+        c.ed.reload().unwrap();
+        assert_eq!(c.ed.pick_at(on, &ok), Some(Sel::Body(BodyKind::Beam, beam)));
+    }
+
+    #[test]
     fn hosted_families_refuse_transforms_with_their_reason() {
         let set = Sel::Ext(EXT_REBAR, 1);
         let why = super::super::hosted_refusal(&[Sel::Wall(1), set]).unwrap();
