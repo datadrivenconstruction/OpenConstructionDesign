@@ -528,6 +528,11 @@ impl crate::Model {
         Ok(EditState { top, free })
     }
 
+    /// Names this connection: another file, or a model opened again, has another one.
+    pub fn origin(&self) -> u64 {
+        self.tracker.lock().map_or(0, |t| t.origin)
+    }
+
     /// Current [`ContentMark`]; writes to the `ignore` tables (rebuildable data) do not count.
     pub fn content_mark(&self, ignore: &[&str]) -> Result<ContentMark, crate::Error> {
         let top = self.edit_state(ignore)?.top;

@@ -411,24 +411,52 @@ struct ModelCache {
     key: Option<(u64, u64)>,
     at: f64,
     linked: bool,
+    origin: u64,
+    /// Wait before the next read: grows with the model, a check of a big one is not free.
+    wait: f64,
     counts: (u64, u64, u64),
+}
+
+/// Rows per extra `MODEL_EVERY_S` of waiting between two reads.
+const SLOW_PER_ROWS: u64 = 2000;
+/// The longest wait between two reads of a changing model.
+const SLOWEST_WAIT_S: f64 = 30.0;
+
+/// Seconds between two reads of a model with `rows` values of the assistant; bigger models wait longer.
+pub fn model_wait(rows: u64) -> f64 {
+    (MODEL_EVERY_S * (1 + rows / SLOW_PER_ROWS) as f64).min(SLOWEST_WAIT_S)
 }
 
 /// Whether the model-wide counts must be read again: never read, or the model moved and the
 /// last read is old enough. A step in the middle of a transaction (`key.0 == MAX`) never asks.
 pub fn model_due(prev: Option<(u64, u64)>, key: (u64, u64), since_s: f64) -> bool {
-    key.0 != u64::MAX && (prev.is_none() || (prev != Some(key) && since_s >= MODEL_EVERY_S))
+    model_due_after(prev, key, since_s, MODEL_EVERY_S)
+}
+
+/// `model_due` with the wait of the last read.
+pub fn model_due_after(prev: Option<(u64, u64)>, key: (u64, u64), since_s: f64, wait: f64) -> bool {
+    key.0 != u64::MAX && (prev.is_none() || (prev != Some(key) && since_s >= wait))
 }
 
 /// (values the assistant set, of them unchecked, ERP gaps) of the model; ERP gaps only with a link.
+/// While an Apply holds the stand-in the last counts stay: the stand-in is not the project.
 pub fn model_counts(ed: &crate::editor::Editor, linked: bool, now: f64) -> (u64, u64, u64) {
+    model_counts_in(ed, linked, now, crate::ai::apply_job::away())
+}
+
+fn model_counts_in(ed: &crate::editor::Editor, linked: bool, now: f64, away: bool) -> (u64, u64, u64) {
     let key = ed.cache_key();
+    let origin = ed.model.origin();
     MODEL.with(|m| {
         let mut m = m.borrow_mut();
-        if m.key.is_some() && m.linked != linked && key.0 != u64::MAX {
+        if away {
+            return m.counts;
+        }
+        // another file or a changed link: the old numbers are not these
+        if m.key.is_some() && (m.linked != linked || m.origin != origin) && key.0 != u64::MAX {
             m.key = None;
         }
-        if model_due(m.key, key, now - m.at) {
+        if model_due_after(m.key, key, now - m.at, m.wait) {
             let src = ed.model.value_srcs().unwrap_or_default();
             let made = src.iter().filter(|(_, s)| s.kind.by_ai()).count() as u64;
             let open = src.iter().filter(|(_, s)| s.needs_review()).count() as u64;
@@ -446,10 +474,26 @@ pub fn model_counts(ed: &crate::editor::Editor, linked: bool, now: f64) -> (u64,
             m.key = Some(key);
             m.at = now;
             m.linked = linked;
+            m.origin = origin;
+            m.wait = model_wait(src.len() as u64);
             m.counts = (made, open, gaps);
         }
         m.counts
     })
+}
+
+/// A read of the counts that did not touch the model: for the tests of the cache.
+#[cfg(test)]
+pub(super) fn cached_origin() -> Option<u64> {
+    MODEL.with(|m| m.borrow().key.map(|_| m.borrow().origin))
+}
+#[cfg(test)]
+pub(super) fn counts_in(ed: &crate::editor::Editor, linked: bool, now: f64, away: bool) -> (u64, u64, u64) {
+    model_counts_in(ed, linked, now, away)
+}
+#[cfg(test)]
+pub(super) fn forget_counts() {
+    MODEL.with(|m| *m.borrow_mut() = ModelCache::default());
 }
 
 /// The panel's part of the inputs. `limit_pct` is measured where the chips are known.
@@ -474,7 +518,7 @@ pub fn from_panel(
     Inputs {
         work,
         asking: !f.busy && !super::asks::waiting(&st.log).is_empty(),
-        draft: f.plan.is_some(),
+        draft: f.plan.as_ref().is_some_and(|p| !p.items.is_empty() || !p.diff.is_empty()),
         key_rejected,
         connected: ready.then(|| {
             if st.profiles.get(st.profile).is_some_and(super::connect::is_local) {
