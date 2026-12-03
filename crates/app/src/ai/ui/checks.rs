@@ -6,7 +6,7 @@ use super::kit::{self, space, Button, Tone};
 use super::{Action, Cx, PanelUi};
 use crate::editor::Editor;
 use crate::units::{self, DecimalMark, Units};
-use ddc_model::checks::{run_with_build, CheckScope, Finding, Severity};
+use ddc_model::checks::{run_all, CheckScope, Finding, Severity};
 use ddc_model::{ElKey, Model};
 use ddc_ui::theme::Role;
 use ddc_ui::{Catalog, Lang};
@@ -119,7 +119,7 @@ impl Checks {
 
     /// `run`, and the result counts as the state of the model.
     pub fn run_on(&mut self, ed: &Editor) {
-        match run_with_build(&ed.model, None, &CheckScope::All, usize::MAX) {
+        match run_all(&ed.model, None, &CheckScope::All, usize::MAX) {
             Ok(all) => {
                 keep(Stamp::of(ed), all);
                 self.take_last();
@@ -131,7 +131,7 @@ impl Checks {
     pub fn run(&mut self, m: &Model) {
         self.ran = true;
         // Errors sort first, so cutting the sorted list keeps the most important ones.
-        match run_with_build(m, None, &CheckScope::All, usize::MAX) {
+        match run_all(m, None, &CheckScope::All, usize::MAX) {
             Ok(mut f) => {
                 self.total = f.len();
                 f.truncate(FINDINGS_MAX);
@@ -194,7 +194,19 @@ pub(super) fn fmt_value(cat: &Catalog, v: f64, unit: &str, u: Units) -> String {
 }
 
 pub(super) fn message(cat: &Catalog, f: &Finding, u: Units) -> String {
-    let text = super::logic::finding_text(cat, f);
+    // rule texts number their gaps ({0}); an element category is named, not shown as a table
+    let args: Vec<String> = f
+        .args
+        .iter()
+        .map(|(k, v)| match *k {
+            "a" | "b" | "table" if crate::ai::rows::ELEMENT_TABLES.contains(&v.as_str()) => {
+                super::ctx_chips::cat_name(cat, v)
+            }
+            _ => v.clone(),
+        })
+        .collect();
+    let named: Vec<(&str, &str)> = f.args.iter().zip(&args).map(|(a, v)| (a.0, v.as_str())).collect();
+    let text = super::logic::fill(&cat.tf(f.msg_key, &named), &args);
     let Some(ms) = f.measure else { return text };
     let (value, limit) = (
         fmt_value(cat, ms.value, ms.unit, u),
@@ -384,7 +396,7 @@ fn issue_draft(f: &Finding, text: &str) -> crate::issues_ui::Draft {
     }
 }
 
-pub(super) fn row(
+fn row(
     ui: &mut Ui,
     th: &ddc_ui::Theme,
     cat: &Catalog,
@@ -422,7 +434,6 @@ pub(super) fn row(
             .inner
         },
         |ui, acts| {
-            kit::row_wrapped(ui, |ui| {
             if Button::quiet(&cat.t("ai_modes.check.explain"))
                 .small()
                 .show(ui, th)
@@ -452,7 +463,6 @@ pub(super) fn row(
             {
                 acts.push(Action::NewIssue(Box::new(issue_draft(f, &text))));
             }
-            });
         },
     );
 }
@@ -534,20 +544,6 @@ mod tests {
         )
     }
 
-    /// A clash text numbers its slots: both element ids must reach the receipt.
-    #[test]
-    fn clash_message_names_both_elements() {
-        let f = Finding {
-            msg_key: "ai.check.clash",
-            args: vec![("a", "wall:7".to_string()), ("b", "duct:9".to_string())],
-            ..measured(0.06, 0.0, "m3")
-        };
-        for lang in [Lang::En, Lang::De, Lang::Ja] {
-            let s = message(&Catalog::new(lang), &f, Units::Metric);
-            assert!(s.contains("wall:7") && s.contains("duct:9") && !s.contains("{0}") && !s.contains("{1}"), "{s}");
-        }
-    }
-
     #[test]
     fn length_shows_in_mm_and_in_ft_in() {
         let en = Catalog::new(Lang::En);
@@ -565,6 +561,19 @@ mod tests {
         );
         assert!(s.contains("measured 2'-6\", limit 3'-0\""), "{s}");
         assert!(!s.contains("mm"), "{s}");
+    }
+
+    #[test]
+    fn numbered_gaps_are_filled_and_categories_are_named() {
+        let mut f = finding(Severity::Error, None);
+        f.msg_key = "ai.check.clash";
+        f.args = vec![("a", "wall".to_string()), ("b", "mep_run".to_string())];
+        for lang in [Lang::En, Lang::Ru] {
+            let cat = Catalog::new(lang);
+            let s = message(&cat, &f, Units::Metric);
+            assert!(!s.contains('{') && !s.contains("mep_run"), "{s}");
+            assert!(s.contains(&cat.t("ai.ctx.cat.wall")), "{s}");
+        }
     }
 
     #[test]

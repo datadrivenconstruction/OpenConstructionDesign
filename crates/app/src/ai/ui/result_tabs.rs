@@ -24,6 +24,8 @@ pub const AUTO_MAX: usize = 1500;
 const MAX_NEWER: usize = 100;
 /// Frames a jump waits for the 3D scene to catch up with the level or the model.
 const GOTO_FRAMES: u8 = 30;
+/// Frames a freshly opened tab is scrolled to; one is used up before the first draw.
+const SHOW_TOP_FRAMES: u8 = 4;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum TabId {
@@ -154,6 +156,8 @@ pub struct State {
     info: Option<ResultInfo>,
     open: Option<TabId>,
     jump: Option<Jump>,
+    /// Frames the strip is still brought to the top after a tab was opened.
+    show_top: u8,
     pub changed: result_changed::State,
     pub params: result_params::State,
     pub checks: result_checks::State,
@@ -201,6 +205,7 @@ pub fn sync(st: &mut State, log: &[Entry], app: &mut EditorApp, ctx: &egui::Cont
         refresh(st, log, app, key);
     }
     jump(st, app, ctx);
+    st.show_top = st.show_top.saturating_sub(1);
     let Some(r) = &st.info else { return };
     let open = st.open;
     result_changed::sync(&mut st.changed, app, r, open == Some(TabId::Changed));
@@ -345,6 +350,8 @@ pub fn act(st: &mut State, app: &mut EditorApp, d: Do) {
     match d {
         Do::Toggle(id) => {
             st.open = if st.open == Some(id) { None } else { Some(id) };
+            // the first frame does not know the height of the tab yet
+            st.show_top = if st.open.is_some() { SHOW_TOP_FRAMES } else { 0 };
             return;
         }
         Do::Goto(keys) => {
@@ -453,6 +460,7 @@ pub fn strip(
         return;
     }
     ui.add_space(space::XS);
+    let top = Rect::from_min_size(ui.cursor().min, Vec2::splat(1.0));
     if let Some(id) = bar(ui, cx, &tabs, st.open) {
         acts.push(Action::Result(Do::Toggle(id)));
     }
@@ -469,6 +477,11 @@ pub fn strip(
             TabId::Totals => result_totals::show(ui, cx, &st.totals, info, acts, hot),
         }
     });
+    // asked after the tab's own list, which would take the request for itself
+    if st.show_top > 0 {
+        ui.scroll_to_rect_animation(top, Some(Align::TOP), egui::style::ScrollAnimation::none());
+        ui.ctx().request_repaint();
+    }
 }
 
 /// Tabs in one row, or in two when the names would be cut.
@@ -958,10 +971,12 @@ pub(super) mod tests {
         let (mut a, mut st, _, _) = applied();
         act(&mut st, &mut a, Do::Toggle(TabId::Checks));
         assert_eq!(st.open(), Some(TabId::Checks));
+        assert!(st.show_top > 0, "an opened tab is brought into sight");
         act(&mut st, &mut a, Do::Toggle(TabId::Changed));
         assert_eq!(st.open(), Some(TabId::Changed), "one at a time");
         act(&mut st, &mut a, Do::Toggle(TabId::Changed));
         assert_eq!(st.open(), None);
+        assert_eq!(st.show_top, 0);
     }
 
     #[test]
