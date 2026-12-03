@@ -310,6 +310,14 @@ impl EditorApp {
             Some(Act::Updates(on)) => self.chrome.onboard.updates = Some(on),
             Some(Act::Font(f)) => self.ob_set(|p| p.font = f.key().into()),
             Some(Act::Scale(s)) => self.ob_set(|p| p.ui_scale = s),
+            Some(Act::Lang(l)) => {
+                self.ob_set(|p| p.lang = l);
+                self.lang_changed();
+            }
+            Some(Act::Units(u)) => {
+                self.ob_set(|p| p.start_units = super::start_win::pref_of_units(u).into());
+                self.ed.set_units(u);
+            }
             None => {}
         }
     }
@@ -345,10 +353,6 @@ impl EditorApp {
                 });
                 let fill = if s <= step { th.c("accent") } else { th.c("border.strong") };
                 ui.painter().rect_filled(r, 4.0, fill);
-                if resp.has_focus() {
-                    let ring = Stroke::new(2.0, th.c("focus.ring"));
-                    ui.painter().rect_stroke(r.expand(2.0), 6.0, ring, StrokeKind::Outside);
-                }
                 if resp.clicked() {
                     *act = Some(Act::Go(s));
                 }
@@ -417,8 +421,6 @@ impl EditorApp {
         }
     }
 
-<<<<<<< HEAD
-=======
     /// Language and units: the two choices every later screen depends on.
     fn ob_basics(&self, ui: &mut egui::Ui, act: &mut Option<Act>) {
         use crate::units::Units;
@@ -447,8 +449,8 @@ impl EditorApp {
         ui.add_space(space::LG);
     }
 
->>>>>>> 32cb0e418 (Keep the start screen when the first start changes the language)
     fn ob_focus(&mut self, ui: &mut egui::Ui, fresh: bool, act: &mut Option<Act>) {
+        self.ob_basics(ui, act);
         let th = &self.sh.theme;
         let c = &self.sh.cat;
         let chosen = focus_list(&self.prefs.focus);
@@ -483,10 +485,12 @@ impl EditorApp {
                     if resp.clicked() {
                         *act = Some(Act::Toggle(f));
                     }
-                    focus_card(ui, th, r, on, resp.hovered(), resp.has_focus());
+                    focus_card(ui, th, r, on, resp.hovered());
                     let pad = space::MD;
                     let art = Rect::from_min_size(r.min + Vec2::splat(pad), Vec2::new(cw - 2.0 * pad, art_h));
                     illustration(ui.painter(), th, f, art, on);
+                    // over the art, which would hide it
+                    check_mark(ui, th, r, on);
                     let tx = art.min.x;
                     let mut y = art.max.y + space::MD;
                     let g = text_line(ui, th, Role::BodyStrong, &name, art.width(), "text.primary");
@@ -588,9 +592,6 @@ impl EditorApp {
             p.rect_filled(r, rad, fill);
             let ring = if on { Stroke::new(2.0, th.c("accent")) } else { Stroke::new(1.0, th.c("border.subtle")) };
             p.rect_stroke(r, rad, ring, StrokeKind::Inside);
-            if resp.has_focus() {
-                p.rect_stroke(r.expand(2.0), rad + 2.0, Stroke::new(2.0, th.c("focus.ring")), StrokeKind::Outside);
-            }
             let g = text_line(ui, th, if on { Role::BodyStrong } else { Role::Body }, &name, name_w - 2.0 * space::MD, "text.primary");
             let ty = r.center().y - g.size().y / 2.0;
             ui.painter().galley(Pos2::new(r.min.x + space::MD, ty), g, th.c("text.primary"));
@@ -636,7 +637,8 @@ impl EditorApp {
                 let (r, resp) = ui.allocate_exact_size(Vec2::new(cw, ch), Sense::click());
                 let name = c.t(&m.label_key());
                 resp.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::RadioButton, true, m == now, &name));
-                focus_card(ui, th, r, m == now, resp.hovered(), resp.has_focus());
+                focus_card(ui, th, r, m == now, resp.hovered());
+                check_mark(ui, th, r, m == now);
                 let x = r.min.x + space::MD;
                 let g = text_line(ui, th, Role::BodyStrong, &name, inner - 28.0, "text.primary");
                 ui.painter().galley(Pos2::new(x, r.min.y + space::MD), g, th.c("text.primary"));
@@ -872,6 +874,8 @@ enum Act {
     Updates(bool),
     Font(UiFont),
     Scale(f32),
+    Lang(String),
+    Units(crate::units::Units),
 }
 
 fn text_line(ui: &egui::Ui, th: &Theme, role: Role, s: &str, w: f32, ink: &str) -> std::sync::Arc<egui::Galley> {
@@ -884,7 +888,8 @@ fn text_wrap(ui: &egui::Ui, th: &Theme, role: Role, s: &str, w: f32, ink: &str) 
     ui.fonts(|f| f.layout(s.to_string(), th.font(role), th.c(ink), w.max(1.0)))
 }
 
-fn focus_card(ui: &egui::Ui, th: &Theme, r: Rect, on: bool, hover: bool, focused: bool) {
+/// The shared focus ring marks the card under the keyboard: a ring of its own would be a second one.
+fn focus_card(ui: &egui::Ui, th: &Theme, r: Rect, on: bool, hover: bool) {
     let p = ui.painter();
     let rad = th.radius("lg");
     let fill = if on { th.c("accent.subtle") } else if hover { th.c("bg.hover") } else { th.c("bg.panel") };
@@ -897,10 +902,11 @@ fn focus_card(ui: &egui::Ui, th: &Theme, r: Rect, on: bool, hover: bool, focused
         Stroke::new(1.0, th.c("border.subtle"))
     };
     p.rect_stroke(r, rad, ring, StrokeKind::Inside);
-    if focused {
-        p.rect_stroke(r.expand(2.0), rad + 2.0, Stroke::new(2.0, th.c("focus.ring")), StrokeKind::Outside);
-    }
-    // the check in the corner
+}
+
+/// The check in the corner of a card.
+fn check_mark(ui: &egui::Ui, th: &Theme, r: Rect, on: bool) {
+    let p = ui.painter();
     let d = 20.0;
     let cc = Pos2::new(r.max.x - space::MD - d / 2.0, r.min.y + space::MD + d / 2.0);
     if on {
