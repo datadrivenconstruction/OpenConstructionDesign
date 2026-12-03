@@ -496,7 +496,53 @@ fn only_a_positive_term_asks_for_what_is_not_building() {
 fn the_stair_help_names_the_unit_of_its_angle_for_create_and_edit() {
     let mut r = PureRun::of_editor(&crate::geom_props::tests::fixture().ed, "uni_stair_help");
     let o = r.call("describe_category", &json!({"cat": "stair"}));
-    assert!(!o.is_error && o.text.contains("angle in rad") && o.text.contains("angle in deg"), "{}", o.text);
+    assert!(!o.is_error && o.text.matches("angle in deg").count() == 2, "{}", o.text);
+}
+
+fn two_levels() -> Editor {
+    let mut ed = Editor::new_in_memory().unwrap();
+    ed.model.add_level("L1", 0.0).unwrap();
+    ed.model.add_level("L2", 3.0).unwrap();
+    ed.reload().unwrap();
+    ed
+}
+
+#[test]
+fn a_stair_is_created_in_degrees() {
+    let pi = std::f64::consts::PI;
+    for (item, angle, turn) in [
+        (json!({"origin": [0, 0], "angle": 90}), pi / 2.0, None),
+        (json!({"origin": [0, 0], "angle": -45, "shape": "l"}), -pi / 4.0, None),
+        (json!({"origin": [0, 0], "angle": 30, "shape": "spiral", "radius": 1.4, "core": 0.3, "turn": 270, "width": 1.1}), pi / 6.0, Some(1.5 * pi)),
+    ] {
+        let mut ed = two_levels();
+        let mut r = PureRun::of_editor(&ed, "uni_stair_deg");
+        let mut it = item.clone();
+        it["level"] = json!("L1");
+        it["top_level"] = json!("L2");
+        let o = r.call("create_elements", &json!({"title": "t", "cat": "stair", "items": [it]}));
+        assert!(!o.is_error, "{item}: {}", o.text);
+        applied(&r, &mut ed);
+        let id = ed.model.sql().query_row("SELECT max(id) FROM stair", [], |r| r.get(0)).unwrap();
+        let s = ed.model.stair(id).unwrap();
+        assert!((s.angle - angle).abs() < 1e-9, "{item}: {}", s.angle);
+        if let Some(want) = turn {
+            let ddc_model::StairShape::Spiral { turn, .. } = s.shape else { panic!("{item}") };
+            assert!((turn - want).abs() < 1e-9, "{item}: {turn}");
+        }
+    }
+    let mut r = PureRun::of_editor(&two_levels(), "uni_stair_deg_help");
+    let o = r.call("describe_category", &json!({"cat": "stair"}));
+    assert!(o.text.contains("turn in deg") && !o.text.contains("in rad"), "{}", o.text);
+}
+
+#[test]
+fn a_spiral_of_544_degrees_over_three_metres_is_refused() {
+    let mut r = PureRun::of_editor(&two_levels(), "uni_spiral_low");
+    let item = json!({"origin": [8, 0], "level": "L1", "top_level": "L2", "angle": 0, "shape": "spiral", "radius": 1.1,
+        "core": 0.3, "turn": 544.3, "width": 0.8, "max_riser": 0.15, "landing": 1.2});
+    let o = r.call("create_elements", &json!({"title": "t", "cat": "stair", "items": [item]}));
+    assert!(o.is_error, "{}", o.text);
 }
 
 #[test]
