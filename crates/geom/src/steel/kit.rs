@@ -74,7 +74,10 @@ impl Kit {
         self.cat
             .bolt(d)
             .cloned()
-            .ok_or_else(|| ConnError(format!("M{} is not in the bolt series", fmt_mm(d))))
+            .ok_or_else(|| {
+                let have: Vec<String> = self.cat.bolts.iter().map(BoltSize::name).collect();
+                ConnError(format!("M{} is not in the bolt series: {}", fmt_mm(d), have.join(", ")))
+            })
     }
 
     /// Plate thickness: the asked one, else `want` from the series, never more than the ratio

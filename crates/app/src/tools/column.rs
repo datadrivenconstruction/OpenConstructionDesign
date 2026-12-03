@@ -8,34 +8,28 @@ use crate::editor::Editor;
 use ddc_geom::V2;
 use ddc_model::{ColumnSpec, Error, MemberShape, Model};
 
-/// Architectural column types: name and section.
+/// Architectural column types: size in the type name and section.
 pub const ARCH: [(&str, MemberShape); 4] = [
-    ("\u{41a}\u{43e}\u{43b}\u{43e}\u{43d}\u{43d}\u{430} 400×400", MemberShape::Rect { b: 0.4, h: 0.4 }),
-    ("\u{41a}\u{43e}\u{43b}\u{43e}\u{43d}\u{43d}\u{430} 300×300", MemberShape::Rect { b: 0.3, h: 0.3 }),
-    ("\u{41a}\u{43e}\u{43b}\u{43e}\u{43d}\u{43d}\u{430} 600×400", MemberShape::Rect { b: 0.6, h: 0.4 }),
-    ("\u{41a}\u{43e}\u{43b}\u{43e}\u{43d}\u{43d}\u{430} Ø400", MemberShape::Circle { d: 0.4 }),
+    ("400×400", MemberShape::Rect { b: 0.4, h: 0.4 }),
+    ("300×300", MemberShape::Rect { b: 0.3, h: 0.3 }),
+    ("600×400", MemberShape::Rect { b: 0.6, h: 0.4 }),
+    ("Ø400", MemberShape::Circle { d: 0.4 }),
 ];
-
-/// Section part of a type name: `400×400`, `Ø400`.
-fn size_of(name: &str) -> &str {
-    name.rsplit(' ').next().unwrap_or("")
-}
 
 /// Names of the architectural column types in the catalog language (new documents only: a type
 /// already stored in a document keeps its name).
 pub fn arch_names(cat: &ddc_ui::Catalog) -> Vec<String> {
     let word = cat.t("agent_draft.type.column");
-    ARCH.iter().map(|t| format!("{word} {}", size_of(t.0))).collect()
+    ARCH.iter().map(|t| format!("{word} {}", t.0)).collect()
 }
 
-/// Section of an architectural column type by its name in either language.
+/// Section of an architectural column type by its name in any language.
 pub fn arch_shape(name: &str) -> Option<MemberShape> {
-    let named = name.starts_with("\u{41a}\u{43e}\u{43b}\u{43e}\u{43d}\u{43d}\u{430} ")
-        || name.starts_with("Column ");
-    if !named {
+    let (word, size) = name.rsplit_once(' ')?;
+    if !crate::all_langs::column_words().iter().any(|w| w == word) {
         return None;
     }
-    ARCH.iter().find(|t| size_of(t.0) == size_of(name)).map(|t| t.1.clone())
+    ARCH.iter().find(|t| t.0 == size).map(|t| t.1.clone())
 }
 
 /// Catalog sizes for structural columns and beams.

@@ -494,7 +494,8 @@ pub(crate) fn lifted(m: &Model, z0: f64, t: Target, out: &mut Vec<Grip3>) -> Res
         {
             continue;
         }
-        if kind == Kind::Beam {
+        // a beam has its own 3D ends, an opening its own width handle
+        if kind == Kind::Beam || (kind == Kind::Opening && matches!(g.role, Role::Side(_))) {
             continue;
         }
         let z = plan_z(m, &g)? - z0;

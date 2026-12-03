@@ -17,6 +17,7 @@ pub use eframe::egui_wgpu::RenderState;
 pub enum RenderState {}
 
 pub mod ai;
+mod all_langs;
 pub mod link;
 #[cfg(test)]
 mod app2_fx;
@@ -46,6 +47,7 @@ pub mod safe_file;
 pub mod bigfile;
 pub mod boundary_link_ui;
 pub mod clip_tools;
+pub mod keep_clear;
 pub mod family_inplace;
 pub mod family_make;
 pub mod collab;
@@ -104,6 +106,7 @@ pub mod build_record;
 pub mod perf_bench;
 pub mod grips3d;
 pub mod grips_opening;
+pub mod grips_size;
 pub mod help;
 pub mod ix_card;
 pub mod refusals;

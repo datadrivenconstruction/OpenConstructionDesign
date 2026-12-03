@@ -630,8 +630,13 @@ fn body(
     super::agent_draft_card::cards(ui, cx, f, acts, hot);
     family_offers(ui, st, cx);
     errors(ui, st, cx, acts);
-    if connect && connect_card(ui, cx, true, acts) {
+    let kept = state == PanelState::NoProfile && st.pending.is_some();
+    if (connect || kept) && connect_card(ui, cx, true, acts) {
         acts.push(Action::OpenSettings);
+    }
+    if kept {
+        ui.add_space(space::XS);
+        kit::caption(ui, th, &cat.t("ai.state.no_profile.kept"));
     }
     // a request just sent shows its waiting lines, wherever the person had scrolled to
     let sent = egui::Id::new("ddc.ai.sent_seen");

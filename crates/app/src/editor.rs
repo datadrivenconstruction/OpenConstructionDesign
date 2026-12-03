@@ -17,7 +17,7 @@ use crate::wall_tool::{Event, Key, Mode, Outcome, WallTool};
 use ddc_geom::arc::{arc_bodies, CHORD_SAG};
 use ddc_geom::layered::{layer_footprints, layer_solids, plain_pieces, Layer, Strip};
 use ddc_geom::{v2, Tol, V2};
-use ddc_model::{LayerSpec, Model, OpeningSpec, Swing, WallSpec};
+use ddc_model::{LayerFn, LayerSpec, Model, OpeningSpec, Swing, WallSpec};
 use ddc_render::{Scene, SceneMesh};
 
 #[cfg(test)]
@@ -428,28 +428,29 @@ impl Editor {
     pub(crate) fn seed_model_lang(m: &mut Model, lang: ddc_ui::i18n::Lang) -> Result<i64, ddc_model::Error> {
         let n = |k: &str| crate::tr_in(lang, k, &[]);
         let level = m.add_level(&n("project_seed.seed_level"), 0.0)?;
-        let defs: [(String, &[(&str, f64)]); 3] = [
-            (n("project_seed.seed_wall_partition"), &[("gypsum", 0.1)]),
-            (n("project_seed.seed_wall_masonry"), &[("masonry", 0.2)]),
+        let defs: [(String, &[(&str, f64, LayerFn)]); 3] = [
+            (n("project_seed.seed_wall_partition"), &[("gypsum", 0.1, LayerFn::Structure)]),
+            (n("project_seed.seed_wall_masonry"), &[("masonry", 0.2, LayerFn::Structure)]),
             (
                 n("project_seed.seed_wall_exterior"),
                 &[
-                    ("plaster", 0.02),
-                    ("masonry", 0.25),
-                    ("insulation", 0.1),
-                    ("render", 0.01),
+                    ("plaster", 0.02, LayerFn::Finish1),
+                    ("masonry", 0.25, LayerFn::Structure),
+                    ("insulation", 0.1, LayerFn::Insulation),
+                    ("render", 0.01, LayerFn::Finish2),
                 ],
             ),
         ];
         for (name, ls) in defs {
             let specs: Vec<LayerSpec> = ls
                 .iter()
-                .map(|(m, t)| LayerSpec {
+                .map(|(m, t, _)| LayerSpec {
                     material: (*m).into(),
                     thickness: *t,
                 })
                 .collect();
-            m.add_wall_type(&name, &specs)?;
+            let roles: Vec<Option<LayerFn>> = ls.iter().map(|l| Some(l.2)).collect();
+            m.add_wall_type_with_roles(&name, &specs, &roles)?;
         }
         // every type table the AI tools default from needs one type, like the wall types above
         m.add_slab_type(
@@ -2731,6 +2732,18 @@ mod tests {
     use crate::wall_tool::Key;
 
     #[test]
+    fn every_layer_of_a_starter_wall_type_has_a_stored_role() {
+        let mut m = Model::open(":memory:").unwrap();
+        Editor::seed_model_lang(&mut m, ddc_ui::i18n::Lang::En).unwrap();
+        let types = m.wall_type_usage().unwrap();
+        assert_eq!(types.len(), 3);
+        for t in types {
+            let layers = m.wall_type_layers_full(t.id).unwrap();
+            assert!(layers.iter().all(|l| !l.guessed), "{layers:?}");
+        }
+    }
+
+    #[test]
     fn import_check_note_names_the_first_finding() {
         let mut m = Model::open(":memory:").unwrap();
         assert_eq!(import_check_note(&m), None);
@@ -3982,19 +3995,16 @@ pub(crate) fn stale_join(done: String, stale: Option<&str>) -> String {
     }
 }
 
-/// Default level of a new file not tied to an import: the seed name in either UI language, at elevation 0.
+/// Default level of a new file not tied to an import: the seed name in any language, at elevation 0.
 pub(crate) fn default_level(m: &ddc_model::Model, id: i64) -> bool {
-    let (ru, en) = (
-        crate::tr_lang(true, "project_seed.seed_level", &[]),
-        crate::tr_lang(false, "project_seed.seed_level", &[]),
-    );
     m.sql()
         .query_row(
-            "SELECT name IN (?2, ?3) AND elevation=0              AND NOT EXISTS(SELECT 1 FROM ext_ref WHERE kind='level' AND ref=level.id)              FROM level WHERE id=?1",
-            rusqlite::params![id, ru, en],
-            |r| r.get::<_, bool>(0),
+            "SELECT name FROM level WHERE id=?1 AND elevation=0 \
+             AND NOT EXISTS(SELECT 1 FROM ext_ref WHERE kind='level' AND ref=level.id)",
+            rusqlite::params![id],
+            |r| r.get::<_, String>(0),
         )
-        .unwrap_or(false)
+        .is_ok_and(|name| crate::all_langs::seed_levels().contains(&name))
 }
 
 /// The imported level with the most walls (then slabs and bodies; on a tie, the lowest).

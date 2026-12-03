@@ -54,6 +54,27 @@ fn from_fields(word: &str, f: &J) -> Option<Result<String, String>> {
     Some(v.map(|v| format!("{kind} {}", v.join(" "))))
 }
 
+/// `H 0.2 0.2 0.009 0.015` as one text. `H` sections are written width first or height first, so
+/// only equal sides have one meaning; otherwise both readings are offered.
+fn h_text(s: &str) -> Option<Result<String, String>> {
+    let mut it = s.split_whitespace();
+    if !it.next()?.eq_ignore_ascii_case("h") {
+        return None;
+    }
+    let v: Vec<f64> = it.map(|x| x.parse().ok()).collect::<Option<_>>()?;
+    let [p, q, tw, tf] = v[..] else { return None };
+    if let Some(bad) = v.iter().find(|x| !x.is_finite() || **x <= 0.0 || **x > MAX_SIZE) {
+        return Some(Err(format!("{bad}: section sizes are metres, above 0 and at most {MAX_SIZE}")));
+    }
+    if p == q {
+        return Some(Ok(format!("i {p} {q} {tw} {tf}")));
+    }
+    Some(Err(format!(
+        "bad shape: {}: height or width first is not clear; give i h b tw tf, so i {p} {q} {tw} {tf} (height {p}) or i {q} {p} {tw} {tf} (height {q})",
+        fmt::text(s)
+    )))
+}
+
 /// Canonical section text of `fields`, or why it cannot be read.
 pub(super) fn of(name: &str, f: &J) -> Result<String, String> {
     let Some(s) = f["shape"].as_str().or(f["section"].as_str()).map(str::trim) else {
@@ -64,6 +85,9 @@ pub(super) fn of(name: &str, f: &J) -> Result<String, String> {
     };
     if let Some(shape) = MemberShape::parse(s).or_else(|| named(s)) {
         return Ok(shape.text());
+    }
+    if let Some(r) = h_text(s) {
+        return r;
     }
     match from_fields(&s.to_lowercase(), f) {
         Some(Ok(t)) => Ok(t),
@@ -101,6 +125,20 @@ mod tests {
         assert_eq!(of("P", &f).unwrap(), "rect 0.1 0.2");
         let f = json!({"shape": "H", "h": 0.2, "b": 0.2, "tw": 0.009, "tf": 0.015});
         assert_eq!(of("P", &f).unwrap(), "i 0.2 0.2 0.009 0.015");
+    }
+
+    #[test]
+    fn res_h_text_with_equal_sides_is_read_and_unequal_sides_are_asked() {
+        let of = |s: &str| of("P", &json!({"shape": s}));
+        for s in ["H 0.2 0.2 0.009 0.015", "h  0.2 0.2 0.009 0.015"] {
+            assert_eq!(of(s).unwrap(), "i 0.2 0.2 0.009 0.015");
+        }
+        let e = of("H 0.3 0.36 0.0125 0.0225").unwrap_err();
+        assert!(e.contains("i 0.3 0.36 0.0125 0.0225") && e.contains("i 0.36 0.3 0.0125 0.0225"), "{e}");
+        assert!(of("H 200 200 9 15").unwrap_err().contains("metres, above"));
+        for s in ["H 0.2 0.2", "H 0.2 0.2 a b", "H 0.2 0.2 0 0.015", "H NaN NaN 0.009 0.015"] {
+            assert!(of(s).is_err(), "{s}");
+        }
     }
 
     #[test]
