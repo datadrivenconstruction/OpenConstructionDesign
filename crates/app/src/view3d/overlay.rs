@@ -96,8 +96,6 @@ pub fn show(
     let ctx = ui.ctx().clone();
     let mut rects: Vec<egui::Rect> = vec![];
     let id = ui.id();
-    rects.extend(super::perf_overlay::show(v, ui, rect));
-
     // view bar: style, projection, saved views, graphics
     let r = egui::Area::new(id.with("v3d_bar"))
         .order(ddc_ui::z::Z::Canvas.order())
@@ -105,8 +103,10 @@ pub fn show(
         .show(&ctx, |ui| {
             let th = ddc_ui::theme::of(ui.ctx());
             frame(v.dark).show(ui, |ui| {
-                ui.horizontal(|ui| {
-                    ui.spacing_mut().item_spacing.x = space::XS;
+                // a narrow pane (split view) gets two rows instead of a bar over its neighbour
+                ui.set_max_width(rect.width() - 4.0 * space::SM);
+                ui.horizontal_wrapped(|ui| {
+                    ui.spacing_mut().item_spacing = egui::Vec2::splat(space::XS);
                     for s in VisualStyle::ALL {
                         let tip = v
                             .nav
@@ -170,11 +170,15 @@ pub fn show(
     // the edit HUD stacks below the view bar in the same corner
     crate::quick::hud::reserve_corner(&ctx, r.response.rect);
 
+    let corner = super::perf_overlay::show(v, ui, rect, r.response.rect.bottom() + space::SM);
+    rects.extend(corner);
     if v.section_box.is_some() {
+        // beside the frame table, which takes the corner
+        let x = corner.map_or(rect.left(), |c| c.right());
         let r = egui::Area::new(id.with("v3d_box"))
             .order(ddc_ui::z::Z::Canvas.order())
             .pivot(egui::Align2::LEFT_BOTTOM)
-            .fixed_pos(rect.left_bottom() + egui::vec2(8.0, -8.0))
+            .fixed_pos(egui::pos2(x + 8.0, rect.bottom() - 8.0))
             .show(&ctx, |ui| {
                 frame(v.dark).show(ui, |ui| box_panel(v, ui, scene, elevation))
             });
@@ -195,7 +199,8 @@ pub fn show(
             .interactable(false)
             .show(&ctx, |ui| {
                 frame(v.dark).show(ui, |ui| {
-                    ui.horizontal(|ui| {
+                    ui.set_max_width(rect.width() - 4.0 * space::SM);
+                    ui.horizontal_wrapped(|ui| {
                         ui.spacing_mut().item_spacing.x = space::XS;
                         ui.label(text);
                         ui.strong(num);
@@ -269,7 +274,9 @@ pub fn show(
         let acted = ui.rect_contains_pointer(rect)
             && ui.input(|i| i.pointer.any_pressed() || i.smooth_scroll_delta.y != 0.0);
         v.nav.hint_used = acted;
-        if !acted && v.nav.walk.is_none() {
+        // the panels at the foot of the view need the place more than the hint
+        let panels = v.section_box.is_some() || v.nav.perf.shown;
+        if !acted && v.nav.walk.is_none() && !panels {
             let text = v.nav.t("v3d.hint.nav").to_owned();
             egui::Area::new(id.with("v3d_hint"))
                 .order(ddc_ui::z::Z::Canvas.order())
@@ -279,7 +286,12 @@ pub fn show(
                     hint_bottom(rect.bottom() - crate::ai::ui::card::bar_lift(rect), ddc_ui::theme::of(&ctx).d().control),
                 ))
                 .interactable(false)
-                .show(&ctx, |ui| frame(v.dark).show(ui, |ui| ui.label(text)));
+                .show(&ctx, |ui| {
+                    frame(v.dark).show(ui, |ui| {
+                        ui.set_max_width(rect.width() - 4.0 * space::SM);
+                        ui.label(text)
+                    })
+                });
         }
     }
 

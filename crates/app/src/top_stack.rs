@@ -1,0 +1,170 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+//! The strips at the top middle of the view stand one under the other, below the 3D tool row and
+//! never over the ribbon or the side panels. The tips deck stands below what is in its corner.
+use ddc_ui::theme::space;
+use ddc_ui::z::Z;
+use egui::{Align2, Area, Context, Id, LayerId, Pos2, Rect};
+
+/// From the top down.
+const ORDER: [&str; 6] = [
+    "src_watch_strip",
+    "recover_banner",
+    "fam_inplace.bar",
+    "o5.strip",
+    "ri2.refusal",
+    "save.confirm",
+];
+
+const CUBE: &str = "layout.v3d_cube";
+
+/// The strip `key` in its place. Its content is at most [`width`] wide.
+pub fn area(ctx: &Context, canvas: Option<Rect>, key: &str) -> Area {
+    Area::new(Id::new(key))
+        .order(Z::Canvas.order())
+        .pivot(Align2::CENTER_TOP)
+        .fixed_pos(place(ctx, canvas, key))
+}
+
+/// Content width that keeps a strip inside the view area, margins of its frame included.
+pub fn width(ctx: &Context, canvas: Option<Rect>, want: f32) -> f32 {
+    let room = canvas.unwrap_or_else(|| ctx.screen_rect()).width() - 2.0 * space::LG;
+    want.min(room).max(200.0)
+}
+
+fn place(ctx: &Context, canvas: Option<Rect>, key: &str) -> Pos2 {
+    let bar = ctx.data(|d| d.get_temp::<Rect>(Id::new("layout.v3d_bar")));
+    let mut y = crate::source_watch::strip_anchor(canvas, bar);
+    for k in ORDER.iter().take_while(|k| **k != key) {
+        if let Some(r) = shown(ctx, k) {
+            y = y.max(r.bottom() + space::SM);
+        }
+    }
+    egui::pos2(canvas.unwrap_or_else(|| ctx.screen_rect()).center().x, y)
+}
+
+/// The rectangle of a view card that is on screen.
+fn shown(ctx: &Context, key: &str) -> Option<Rect> {
+    let id = Id::new(key);
+    ctx.memory(|m| {
+        let on = m.areas().is_visible(&LayerId::new(Z::Canvas.order(), id));
+        on.then(|| m.area_rect(id)).flatten()
+    })
+}
+
+/// The 3D view says where its cube stands in this pass.
+pub fn note_cube(ctx: &Context, r: Rect) {
+    let now = ctx.cumulative_pass_nr();
+    ctx.data_mut(|d| d.insert_temp(Id::new(CUBE), (r, now)));
+}
+
+/// View cards the tips deck keeps clear of, beside the strips and the corner overlays.
+const BESIDE: [&str; 6] = [
+    "ddc.fold.clean_exit",
+    "ddc.mode.badge",
+    "ddc.rail",
+    "ddc.dock",
+    "constraints_bar",
+    "ddc.ai.ghostchip",
+];
+
+fn taken(ctx: &Context) -> Vec<Rect> {
+    let now = ctx.cumulative_pass_nr();
+    let cube = ctx
+        .data(|d| d.get_temp::<(Rect, u64)>(Id::new(CUBE)))
+        .filter(|(_, at)| now.saturating_sub(*at) <= 1)
+        .map(|(r, _)| r);
+    let toasts = LayerId::new(egui::Order::Tooltip, Id::new("ddc.toasts"));
+    let toasts = ctx.memory(|m| m.areas().is_visible(&toasts).then(|| m.area_rect(toasts.id)).flatten());
+    let keys = ORDER.iter().chain(BESIDE.iter());
+    let mut out: Vec<Rect> = keys.filter_map(|k| shown(ctx, k)).chain(cube).chain(toasts).collect();
+    out.extend(crate::quick::hud::corner_rects(ctx));
+    out
+}
+
+/// Top left corner for a card of `size` that covers nothing standing in the view: as near to the
+/// top right corner as it can be. `None` when there is no such place.
+pub fn free_spot(ctx: &Context, view: Rect, size: egui::Vec2, gap: f32) -> Option<Pos2> {
+    let taken = taken(ctx);
+    let room = view.shrink(gap);
+    let mut x = room.right() - size.x;
+    while x >= room.left() {
+        let mut y = room.top();
+        while y + size.y <= room.bottom() {
+            let card = Rect::from_min_size(egui::pos2(x, y), size);
+            if !taken.iter().any(|r| r.expand(space::XS).intersects(card)) {
+                return Some(card.min);
+            }
+            y += space::SM;
+        }
+        x -= space::LG;
+    }
+    None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use egui::{pos2, vec2};
+
+    fn pass(ctx: &Context, ui: impl FnMut(&Context)) {
+        let input = egui::RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(1024.0, 700.0))),
+            ..Default::default()
+        };
+        let _ = ctx.run(input, ui);
+    }
+
+    #[test]
+    fn strips_stand_one_under_the_other_inside_the_view() {
+        let ctx = Context::default();
+        let view = Rect::from_min_max(pos2(260.0, 150.0), pos2(780.0, 640.0));
+        for _ in 0..4 {
+            pass(&ctx, |c| {
+                for k in ORDER {
+                    area(c, Some(view), k).show(c, |ui| {
+                        ui.set_max_width(width(c, Some(view), 520.0));
+                        ui.label(
+                            "a line of text that says what was saved and what was not ".repeat(2),
+                        );
+                    });
+                }
+            });
+        }
+        let rects: Vec<Rect> = ORDER.iter().filter_map(|k| shown(&ctx, k)).collect();
+        assert_eq!(rects.len(), ORDER.len());
+        assert!(rects[0].top() >= view.top());
+        for w in rects.windows(2) {
+            assert!(w[1].top() >= w[0].bottom(), "{w:?}");
+        }
+        assert!(
+            rects
+                .iter()
+                .all(|r| r.left() >= view.left() && r.right() <= view.right()),
+            "{rects:?}"
+        );
+    }
+
+    #[test]
+    fn a_free_spot_leaves_the_cube_and_comes_back_without_it() {
+        let ctx = Context::default();
+        let view = Rect::from_min_max(pos2(0.0, 150.0), pos2(1024.0, 640.0));
+        let cube = Rect::from_center_size(pos2(944.0, 230.0), vec2(130.0, 130.0));
+        let size = vec2(336.0, 140.0);
+        let mut at = None;
+        for _ in 0..2 {
+            pass(&ctx, |c| {
+                note_cube(c, cube);
+                at = free_spot(c, view, size, 12.0);
+            });
+        }
+        let card = Rect::from_min_size(at.unwrap(), size);
+        assert!(!card.intersects(cube) && view.contains_rect(card), "{card:?}");
+        for _ in 0..4 {
+            pass(&ctx, |c| at = free_spot(c, view, size, 12.0));
+        }
+        assert_eq!(at, Some(pos2(1024.0 - 12.0 - 336.0, 162.0)));
+        pass(&ctx, |c| at = free_spot(c, view, vec2(336.0, 600.0), 12.0));
+        assert_eq!(at, None, "taller than the view");
+    }
+}
