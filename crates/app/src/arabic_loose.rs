@@ -37,7 +37,7 @@ fn why(s: &egui::Shape, ime: Option<egui::Rect>, out: &mut Vec<(String, String)>
     match s {
         egui::Shape::Text(t) => {
             let job = &t.galley.job;
-            let edit = ime.is_some_and(|r| r.intersects(t.visual_bounding_rect()));
+            let edit = ime.is_some_and(|c| t.visual_bounding_rect().expand(3.0).contains(c.center()));
             out.push((
                 t.galley.text().to_string(),
                 format!(
@@ -100,7 +100,7 @@ fn draw_seen(
             app.ui(ctx, None);
             let mut layers: Vec<egui::LayerId> = ctx.memory(|m| m.layer_ids().collect());
             layers.push(egui::LayerId::background());
-            let ime = ctx.output(|o| o.ime.as_ref().map(|i| i.rect));
+            let ime = ctx.output(|o| o.ime.as_ref().map(|i| i.cursor_rect));
             let mut here = vec![];
             ctx.graphics(|g| {
                 for l in &layers {

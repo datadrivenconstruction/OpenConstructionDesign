@@ -254,7 +254,7 @@ fn unjoined_texts(
     work.visited += 1;
     match shape {
         egui::Shape::Text(t) => {
-            let in_edit = editing.is_some_and(|r| r.intersects(t.visual_bounding_rect()));
+            let in_edit = editing.is_some_and(|c| t.visual_bounding_rect().expand(3.0).contains(c.center()));
             if !in_edit && is_unjoined(&t.galley.job.text) {
                 out.push((layer, path.clone(), t.galley.job.clone()));
             }
@@ -294,7 +294,8 @@ pub fn join_painted_in(ctx: &egui::Context, rtl: bool) -> Work {
     }
     // the text field in use reports itself for the input method; any other focused widget
     // (a pane, a button) is not a field
-    let editing = ctx.output(|o| o.ime.as_ref().map(|i| i.rect));
+    // and the text holding its caret is the one being edited
+    let editing = ctx.output(|o| o.ime.as_ref().map(|i| i.cursor_rect));
     let mut layers: Vec<egui::LayerId> = ctx.memory(|m| m.layer_ids().collect());
     layers.push(egui::LayerId::background());
     let mut todo: Vec<(egui::LayerId, Vec<usize>, std::sync::Arc<egui::text::LayoutJob>)> = Vec::new();
