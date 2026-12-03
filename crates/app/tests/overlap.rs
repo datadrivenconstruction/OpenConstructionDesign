@@ -251,6 +251,7 @@ fn plan_isolated(a: &mut EditorApp) {
 
 fn plan_first(a: &mut EditorApp) {
     a.prefs.first_run_done = true;
+    a.prefs.onboarded = true;
     ddc_app::help::first_card::offer(a);
     tips(a);
     recent();
@@ -799,6 +800,7 @@ fn run(lang: Lang) {
                 a.sh.cat = ddc_ui::Catalog::new(lang);
                 a.chrome.start.open = false;
                 a.prefs.first_run_done = true;
+                a.prefs.onboarded = true;
                 ddc_app::set_ui_lang(lang);
                 build(&mut a);
                 let mut f = Faults::default();
