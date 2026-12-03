@@ -1629,7 +1629,7 @@ impl PlanView {
         {
             // a draft on an empty plan is what to look at
             if crate::ai::preview::rev() == 0 {
-                empty_hint(&painter, crate::ai::ui::card::free_part(rect), t, !ed.tool_armed());
+                empty_hint(ui, &painter, crate::ai::ui::card::free_part(rect), t, !ed.tool_armed());
             }
         } else if let Some(kind) = self
             .empty_card(ed, total_before)
@@ -2158,7 +2158,9 @@ pub(crate) fn drag_origin(resp: &egui::Response) -> Option<Pos2> {
         .or_else(|| resp.interact_pointer_pos())
 }
 
-fn empty_hint(painter: &egui::Painter, rect: egui::Rect, t: &Tokens, select: bool) {
+/// The start card of an empty plan. Its lines wrap inside the card, and its button hands over to
+/// the assistant.
+fn empty_hint(ui: &egui::Ui, painter: &egui::Painter, rect: egui::Rect, t: &Tokens, select: bool) {
     let lines = [
         crate::tr(if select { "plan.hint.select" } else { "plan.hint.click" }, &[]),
         crate::tr("plan.hint.typed", &[]),
@@ -2187,7 +2189,9 @@ fn empty_hint(painter: &egui::Painter, rect: egui::Rect, t: &Tokens, select: boo
         (g.size().y + 4.0).max(20.0)
     }
     let head = (title.size().y + 8.0).max(28.0);
-    let h = head + lines.iter().map(|g| step(g)).sum::<f32>() + 16.0;
+    let label = painter.layout_no_wrap(ddc_ui::rtl::display(&crate::tr("plan.hint.describe", &[])).into_owned(), body, t.accent);
+    let button = label.size().y + 12.0;
+    let h = head + lines.iter().map(|g| step(g)).sum::<f32>() + button + 20.0;
     let card = egui::Rect::from_min_size(
         egui::pos2(rect.center().x - w / 2.0, rect.top() + 24.0),
         Vec2::new(w, h),
@@ -2208,6 +2212,28 @@ fn empty_hint(painter: &egui::Painter, rect: egui::Rect, t: &Tokens, select: boo
         painter.galley(at, g, t.text_dim);
         at.y += down;
     }
+    let bw = label.size().x + 24.0;
+    let b = egui::Rect::from_min_size(egui::pos2(if rtl { at.x - bw } else { at.x }, at.y + 4.0), Vec2::new(bw, button));
+    let resp = ui.interact(b, egui::Id::new("ddc.plan.describe.btn"), egui::Sense::click());
+    if resp.hovered() || resp.has_focus() {
+        painter.rect_filled(b, t.radius as f32, t.accent.gamma_multiply(0.12));
+    }
+    painter.rect_stroke(b, t.radius as f32, Stroke::new(1.0, t.accent), egui::StrokeKind::Inside);
+    painter.galley(egui::pos2(b.left() + 12.0, b.center().y - label.size().y / 2.0), label, t.accent);
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, &crate::tr("plan.hint.describe", &[])));
+    let resp = resp.on_hover_text(crate::tr("plan.hint.describe.tip", &[]));
+    if resp.clicked() {
+        ui.ctx().data_mut(|d| d.insert_temp(describe_id(), true));
+    }
+}
+
+fn describe_id() -> egui::Id {
+    egui::Id::new("ddc.plan.describe")
+}
+
+/// The start card's "Describe the project" was pressed this frame (taken once).
+pub(crate) fn take_describe(ctx: &egui::Context) -> bool {
+    ctx.data_mut(|d| d.remove_temp::<bool>(describe_id())).unwrap_or(false)
 }
 
 fn go3d_id() -> egui::Id {
@@ -2235,6 +2261,16 @@ fn canvas_locked(ctx: &egui::Context) -> bool {
 #[cfg(test)]
 mod tests {
     use egui::{self, Pos2};
+
+    /// "Describe the project" on the start card is taken once, and only after it was pressed.
+    #[test]
+    fn describe_press_is_taken_once() {
+        let ctx = egui::Context::default();
+        assert!(!super::take_describe(&ctx));
+        ctx.data_mut(|d| d.insert_temp(super::describe_id(), true));
+        assert!(super::take_describe(&ctx));
+        assert!(!super::take_describe(&ctx));
+    }
 
     /// A stroke that leaves the click radius inside one frame still starts where it went down.
     #[test]

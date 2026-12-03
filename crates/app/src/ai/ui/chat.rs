@@ -112,6 +112,21 @@ fn views(
     hot: &mut Option<Vec<ElKey>>,
 ) {
     header(ui, st, cx, icons, acts, &cx.cat.t("ai.panel.title"), true);
+    // the one status set: only what calls for a look, so a quiet panel shows nothing new
+    if let Some(s) = super::status::headline(&super::status::latest()) {
+        let (stop_label, stop_tip) = (cx.cat.t("ai.stream.stop"), cx.cat.t("cmd.ai.cancel"));
+        let stop = matches!(s, super::status::Status::Working { .. })
+            .then(|| Button::quiet(&stop_label).small().tooltip(&stop_tip, logic::STOP_KEYS));
+        let reserve = stop.as_ref().map_or(0.0, |b| b.width(ui, cx.th) + space::SM);
+        let line = egui::vec2(ui.available_width(), ui.spacing().interact_size.y);
+        ui.allocate_ui_with_layout(line, ddc_ui::i18n::layout_dir(), |ui| {
+            super::status::row(ui, cx.th, cx.cat, &s, reserve);
+            if stop.is_some_and(|b| b.show(ui, cx.th).clicked()) {
+                acts.push(Action::Cancel);
+            }
+        });
+        ui.add_space(space::XS);
+    }
     if !header_parts(!st.profiles.is_empty(), st.active_ready()).strip {
         // not connected: no context to show and no other tab to go to, only the connect card
         st.tab = 0;
@@ -1215,7 +1230,11 @@ fn errors(ui: &mut Ui, st: &PanelUi, cx: &Cx<'_>, acts: &mut Vec<Action>) {
         (Some(e), _) => {
             let k = logic::classify(e);
             let mut hint = cat.t(&format!("{}.hint", logic::err_key(k)));
-            if let Some(d) = logic::err_detail(e) {
+            if k == ErrKind::Auth {
+                hint = cat.t("ai.status.auth_hint");
+            }
+            // a cause the hint already names is not repeated in English: it is under "Details"
+            if let Some(d) = logic::err_detail(e).filter(|_| super::status::shows_raw_detail(k)) {
                 hint = format!("{hint}\n{}", cat.tf("ai.err.detail", &[("text", &d)]));
             }
             (k, hint)
@@ -1232,7 +1251,11 @@ fn errors(ui: &mut Ui, st: &PanelUi, cx: &Cx<'_>, acts: &mut Vec<Action>) {
         retry::exhausted_note(ui, cx);
     }
     let retry = cat.t("ai.common.retry");
-    let settings = cat.t("cmd.ai.settings");
+    let settings = if kind == ErrKind::Auth && st.error.is_some() {
+        cat.t("ai.status.key_settings")
+    } else {
+        cat.t("cmd.ai.settings")
+    };
     let shorten = cat.t(retry::fix_label_key(retry::Fix::Shorten));
     let shorten_fix = retry::fix_for(kind) == Some(retry::Fix::Shorten);
     let cont = cat.t("ai.limit.continue");
@@ -1248,7 +1271,7 @@ fn errors(ui: &mut Ui, st: &PanelUi, cx: &Cx<'_>, acts: &mut Vec<Action>) {
     } else if shorten_fix {
         labels.push(shorten.as_str());
     } else {
-        if logic::can_retry(kind) {
+        if logic::can_retry(kind) || kind == ErrKind::Auth {
             labels.push(retry.as_str());
         }
         if logic::goes_to_settings(kind) || logic::can_retry(kind) {
