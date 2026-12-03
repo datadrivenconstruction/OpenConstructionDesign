@@ -28,9 +28,17 @@ jobs:
           set -o pipefail
           go() { echo "== $1"; SPEED_K=$2 SPEED_LEVELS=$3 timeout 5400 cargo test -q -p ddc-app --release --locked --test speed_two -- --ignored --nocapture 2>&1 | grep -E "ROW|INFO|panicked|error|test result"; }
           { nproc; go 10k 70 1; go 50k10 50 10; } 2>&1 | tee speed.txt
+      - name: pictures
+        if: always()
+        shell: bash
+        run: |
+          mkdir -p shots
+          DDC_SHOT_DIR="$PWD/shots" cargo test -q -p ddc-app --release --locked --lib shots_warnings -- --ignored --nocapture 2>&1 | tail -30 | tee shots/log.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: speed
-          path: speed.txt
+          path: |
+            speed.txt
+            shots
           retention-days: 14

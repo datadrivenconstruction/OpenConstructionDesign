@@ -84,6 +84,8 @@ pub(crate) mod faults;
 pub(crate) mod warn;
 mod warn_bg;
 #[cfg(test)]
+mod warn_shots;
+#[cfg(test)]
 mod i18n_lint;
 #[cfg(test)]
 mod undo_toast_tests;
