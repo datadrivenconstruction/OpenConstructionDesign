@@ -135,7 +135,10 @@ pub(super) fn card(ui: &mut Ui, st: &mut PanelUi, cx: &Cx<'_>, mode: ddc_ai::Mod
     let a = &asks[i];
     ui.add_space(space::XS);
     if asks.len() > 1 {
-        kit::caption(ui, th, &format!("{} / {}", i + 1, asks.len()));
+        kit::caption(ui, th, &cat.tf(
+            "drawing_kit.n_of_m",
+            &[("n", &(i + 1).to_string()), ("m", &asks.len().to_string())],
+        ));
     }
     words(ui, &a.question, th.font(Role::BodyStrong), th.c("text.primary"));
     ui.add_space(space::XS);
