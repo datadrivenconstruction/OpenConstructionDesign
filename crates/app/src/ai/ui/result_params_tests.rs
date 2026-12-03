@@ -426,3 +426,16 @@ fn the_tab_fits_the_card_in_every_written_language() {
         }
     }
 }
+
+#[test]
+fn fields_of_two_open_results_are_never_the_same() {
+    let (mut a, keys, r) = applied(1);
+    let first = open(&mut a, &keys, r);
+    t::draw(&mut a, &[40.0]);
+    let mark = a.ed.model.op_mark_at(0).unwrap().unwrap();
+    assert_ne!(mark, r);
+    let second = open(&mut a, &keys, mark);
+    let k = height(&first).key;
+    assert_eq!(k, height(&second).key, "the same value in both");
+    assert_ne!(first.id_of(k), second.id_of(k));
+}
