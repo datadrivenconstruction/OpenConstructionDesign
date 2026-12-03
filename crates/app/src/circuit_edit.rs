@@ -284,9 +284,6 @@ fn standard_row(ui: &mut egui::Ui, cx: &Cx, std: Standard, acts: &mut Vec<Act>) 
 /// What the IEC tables assume about the laying of a circuit, as a catalog key.
 fn assumed(std: Standard, s: &CircuitSpec) -> Option<&'static str> {
     match (std, s.laying.as_str(), s.poles) {
-        (Standard::Iec, "tray", _) => Some("ce.assume.tray"),
-        (Standard::Iec, "ground", 3) => Some("ce.assume.ground3"),
-        (Standard::Iec, "ground", _) => Some("ce.assume.ground"),
         _ => None,
     }
 }
