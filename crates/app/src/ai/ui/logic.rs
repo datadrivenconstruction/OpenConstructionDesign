@@ -470,7 +470,7 @@ impl Counts {
 pub fn item_counts(diff: &[ElemDiff], item: u32) -> Counts {
     let mut c = Counts::default();
     diff.iter()
-        .filter(|e| e.item == Some(item) && crate::ai::rows::ELEMENT_TABLES.contains(&e.key.0.as_str()))
+        .filter(|e| e.item == Some(item))
         .for_each(|e| c.add(e.kind));
     c
 }
