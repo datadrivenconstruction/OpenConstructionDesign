@@ -2902,7 +2902,6 @@ impl ItemTally {
 /// Whether the receipt counts rows of this table as elements.
 fn counted(table: &str) -> bool {
     rows::ELEMENT_TABLES.contains(&table)
-        || rows::MORE_TABLES.contains(&table)
         || rows::GEOMETRY_TABLES.contains(&table)
 }
 
