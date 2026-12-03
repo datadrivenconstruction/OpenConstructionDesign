@@ -476,6 +476,9 @@ fn raw_line(db: &Connection, t: Target) -> Result<Line, Error> {
 /// The axis of an element that can be cut, or the reason why it has none.
 fn line_in(db: &Connection, t: Target) -> Result<Line, Error> {
     let (table, id) = table_of(t);
+    if table != "wall" {
+        return why("not_line", format!("{table} {id}"));
+    }
     hosted_line(db, table, id)?;
     let l = match table {
         "ramp" => ramp_line(db, id)?,
@@ -1396,7 +1399,7 @@ impl Model {
     /// Axis for picking and drawing: hosted, curved and vertical ones too, and walls.
     pub fn line_axis(&self, t: Target) -> Option<Line> {
         let (table, _) = table_of(t);
-        if table != "wall" && !LINE_KINDS.contains(&table) {
+        if table != "wall" {
             return None;
         }
         let l = match t {
