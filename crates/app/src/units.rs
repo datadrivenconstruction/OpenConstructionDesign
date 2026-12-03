@@ -323,10 +323,13 @@ pub fn fmt_num(v: f64, decimals: usize) -> String {
 pub use ddc_ui::i18n::Lang;
 pub use ddc_ui::widgets::NumberFormat;
 
-/// Language of a caller that still threads the Russian flag instead of a `Lang`: Russian when set,
-/// else the interface language (so a German UI gets German number marks, not English ones).
+/// Language of a caller that still threads the Russian flag instead of a `Lang`.
 pub fn lang_of(ru: bool) -> Lang {
-    crate::flag_lang(ru)
+    if ru {
+        Lang::Ru
+    } else {
+        Lang::En
+    }
 }
 
 /// Field-safe number style of a decimal mark: comma with no-break space groups, or `1,234.5`.
