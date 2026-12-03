@@ -472,7 +472,9 @@ pub use mesh_edit::{
 pub use meshcache::{
     build_mesh_cache, build_mesh_cache_file, CacheStats, Placed, Proto, ProtoInfo,
 };
-pub use modify::{AlignEdge, ModifyError, Reference, Spacing, Target, MAX_DIVIDE};
+pub use modify::{
+    AlignEdge, Line, LineAt, ModifyError, Reference, Spacing, Target, LINE_KINDS, MAX_DIVIDE,
+};
 pub use modify::{
     path_preview, surface_preview, GridDiv, PathCount, PatternFace, PatternPlacement,
     PatternPreview, SurfaceUp,

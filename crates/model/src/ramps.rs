@@ -107,6 +107,11 @@ fn layout(db: &Connection, s: &RampSpec) -> Result<Ramp, Error> {
         .map_err(|e| Error::Invalid(format!("ramp: {e}")))
 }
 
+/// Flights and landings of a stored ramp.
+pub(crate) fn layout_of(db: &Connection, id: i64) -> Result<Ramp, Error> {
+    layout(db, &load(db, id)?)
+}
+
 fn axis(s: &RampSpec) -> Vec<ddc_geom::V2> {
     s.path.iter().map(|p| v2(p.0, p.1)).collect()
 }
