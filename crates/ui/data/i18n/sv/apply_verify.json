@@ -12,5 +12,6 @@
  "apply_verify.kind.created": "skapad",
  "apply_verify.kind.changed": "ändrad",
  "apply_verify.kind.deleted": "borttagen",
- "apply_verify.card.type_row": "Typ {type} · {n} element får ändringen"
+ "apply_verify.card.type_row": "Typ {type} · {n} element får ändringen",
+ "apply_verify.diff.beyond": "En ändring efter de första {n} raderna i utkastet skiljer sig från det som tillämpades."
 }

@@ -26,6 +26,7 @@
  "orient_cube.menu.style": "سبک نمایش",
  "orient_cube.menu.layout": "چیدمان",
  "orient_cube.menu.off": "بازگشت به یک نما",
+ "orient_cube.menu.detail": "سطح جزئیات",
  "orient_cube.detail.template": "مانند الگوی نما",
  "orient_cube.detail.plan": "تعیین‌شده توسط الگوی نمای پلان",
  "orient_cube.empty.title": "برای این پنل نمای نما وجود ندارد",

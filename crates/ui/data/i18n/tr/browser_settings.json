@@ -190,5 +190,10 @@
  "unit.size_kb": "{n} KB",
  "unit.size_mb": "{n} MB",
  "settings.mesh_mem_val": "{used} / {cap} MB · {n}",
- "props.type_head": "Tip"
+ "props.type_head": "Tip",
+ "wall_ext.label": "Duvar yüzü",
+ "wall_ext.exterior": "Dış",
+ "wall_ext.interior": "İç",
+ "wall_ext.auto": "Otomatik",
+ "wall_ext.auto_is": "Otomatik ({side})"
 }

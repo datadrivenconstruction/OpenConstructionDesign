@@ -22,5 +22,15 @@
  "fam.val.budget": "परिभाषा आकार सीमा से अधिक है",
  "fam.val.budget.hint": "इसे छोटी फ़ैमिलियों में बाँटें या गिनती घटाएँ।",
  "fam.val.eval_timeout": "जाँच में बहुत समय लगा",
- "fam.val.eval_timeout.hint": "परिभाषा सरल करें।"
+ "fam.val.eval_timeout.hint": "परिभाषा सरल करें।",
+ "fam.val.missing_meta": "फ़ैमिली में मानक डेटा नहीं है",
+ "fam.val.missing_meta.hint": "version, uid, kind, Description, Manufacturer, CostUnit और वर्गीकरण कोड जोड़ें।",
+ "fam.val.no_symbol": "फ़ैमिली में प्लान सिंबल नहीं है",
+ "fam.val.no_symbol.hint": "सिंबल जोड़ें: प्लान में कटी हुई बॉडी की जगह सिंबल दिखता है।",
+ "fam.val.mep_no_connector": "इंजीनियरिंग फ़ैमिली में कनेक्टर नहीं है",
+ "fam.val.mep_no_connector.hint": "कनेक्टर जोड़ें ताकि फ़ैमिली पाइप, डक्ट या केबल नेटवर्क से जुड़ सके।",
+ "fam.val.literal_material": "बॉडी की सामग्री तय है",
+ "fam.val.literal_material.hint": "बॉडी को मटीरियल पैरामीटर दें ताकि फ़िनिश बदल सके।",
+ "fam.val.small_body_coarse": "छोटी बॉडी मोटे स्तर पर दिखाई जाती है",
+ "fam.val.small_body_coarse.hint": "छोटी बॉडी सिर्फ़ बारीक विवरण स्तरों पर दिखाएँ।"
 }

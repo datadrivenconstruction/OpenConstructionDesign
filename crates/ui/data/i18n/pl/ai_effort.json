@@ -1,0 +1,8 @@
+{
+ "ai_effort.depth": "Głębokość myślenia",
+ "ai_effort.depth_tip": "Jak długo model myśli przed odpowiedzią. Głębsze myślenie jest wolniejsze i kosztuje więcej. Jeśli usługa tego nie obsługuje, ustawienie nie działa.",
+ "ai_effort.depth.auto": "Auto",
+ "ai_effort.depth.low": "Niska",
+ "ai_effort.depth.medium": "Średnia",
+ "ai_effort.depth.high": "Wysoka"
+}

@@ -12,5 +12,6 @@
  "apply_verify.kind.created": "létrehozva",
  "apply_verify.kind.changed": "módosítva",
  "apply_verify.kind.deleted": "törölve",
- "apply_verify.card.type_row": "{type} típus · {n} elem veszi át a módosítást"
+ "apply_verify.card.type_row": "{type} típus · {n} elem veszi át a módosítást",
+ "apply_verify.diff.beyond": "A vázlat első {n} során túli módosítás eltér az alkalmazottól."
 }

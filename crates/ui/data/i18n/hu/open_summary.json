@@ -9,6 +9,7 @@
  "open_summary.no_report": "Ennek a projektnek nincs importálási jelentése",
  "open_summary.sec.native": "Szerkeszthető elemek: {n}",
  "open_summary.sec.mesh": "Hálóként: {n}",
+ "open_summary.sec.approx": "Közelítve: {n}",
  "open_summary.sec.skipped": "Kihagyva: {n}",
  "open_summary.sec.notes": "Megjegyzések: {n}",
  "open_summary.mesh_hint": "A háló mozgatható és törölhető, de mérete nem szerkeszthető értékekkel.",

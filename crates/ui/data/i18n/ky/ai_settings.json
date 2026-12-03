@@ -5,7 +5,7 @@
  "ai.settings.unit_money": "валюта",
  "ai.settings.unit_tokens": "токен",
  "ai.settings.unit_secs": "секунд",
- "ai.settings.limits_defaults": "Демейки чектөөлөр: бир айлампага {tokens} токен жана {secs} с, чыгымга чек жок. Буйрук сабында: ddc ai --max-tokens, --max-time-s, --budget-usd.",
+ "ai.settings.limits_defaults": "Демейки чектөөлөр: ар кадамга {tokens} токен жана {secs} s, чыгымга чек жок. Буйрук сабы аларды ddc ai лимит опциялары менен коёт (ddc ai help караңыз).",
  "ai.settings.unit_price": "1M токенге",
  "ai.settings.limits_hint": "0 — чек жок. Четке кагылган маани мурунку чекти калтырат.",
  "ai.settings.play_build": "Колдонгондон кийин курулушту ойнотуу",

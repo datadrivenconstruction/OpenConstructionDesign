@@ -190,5 +190,10 @@
  "unit.size_kb": "{n} KB",
  "unit.size_mb": "{n} MB",
  "settings.mesh_mem_val": "{used} / {cap} MB · {n}",
- "props.type_head": "قسم"
+ "props.type_head": "قسم",
+ "wall_ext.label": "دیوار کا رخ",
+ "wall_ext.exterior": "بیرونی",
+ "wall_ext.interior": "اندرونی",
+ "wall_ext.auto": "خودکار",
+ "wall_ext.auto_is": "خودکار ({side})"
 }

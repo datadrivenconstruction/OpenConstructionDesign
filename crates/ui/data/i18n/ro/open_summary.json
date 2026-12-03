@@ -9,6 +9,7 @@
  "open_summary.no_report": "Acest proiect nu are raport de import",
  "open_summary.sec.native": "Elemente editabile: {n}",
  "open_summary.sec.mesh": "Ca plasă: {n}",
+ "open_summary.sec.approx": "Aproximat: {n}",
  "open_summary.sec.skipped": "Omise: {n}",
  "open_summary.sec.notes": "Note: {n}",
  "open_summary.mesh_hint": "O plasă poate fi mutată și ștearsă, dar dimensiunea sa nu poate fi editată după valori.",

@@ -1,0 +1,6 @@
+{
+ "cmd.mod.family_make": "패밀리 만들기",
+ "fam_make.default_name": "패밀리",
+ "fam_make.nothing_selected": "선택된 항목이 없습니다",
+ "fam_make.made": "패밀리를 만들었습니다. 선택 항목이 이제 하나의 인스턴스입니다"
+}

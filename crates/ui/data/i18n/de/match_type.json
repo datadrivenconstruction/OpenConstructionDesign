@@ -16,5 +16,6 @@
  "match_type.done": "Typ angewendet: {n}",
  "match_type.done_skipped": "Typ angewendet: {n}, übersprungen (fixiert oder Vorhang): {skipped}",
  "match_type.failed": "Typ nicht geändert: {err}",
+ "match_type.kind.comp": "Komponente",
  "match_type.refuse.family": "Andere Familie: eine Komponente nimmt nur einen Typ ihrer eigenen Familie an"
 }

@@ -1,0 +1,8 @@
+{
+ "ai_effort.depth": "思考深度",
+ "ai_effort.depth_tip": "模型在回答前思考的时长。思考越深，速度越慢、费用越高。若服务不支持，此设置无效。",
+ "ai_effort.depth.auto": "自动",
+ "ai_effort.depth.low": "低",
+ "ai_effort.depth.medium": "中",
+ "ai_effort.depth.high": "高"
+}

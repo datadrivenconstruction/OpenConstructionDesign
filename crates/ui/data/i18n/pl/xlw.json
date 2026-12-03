@@ -18,11 +18,15 @@
  "xlw.deleted": "usunięto",
  "xlw.pl_new_columns": {
   "one": "nowa kolumna",
-  "other": "nowych kolumn"
+  "few": "nowe kolumny",
+  "many": "nowych kolumn",
+  "other": "nowej kolumny"
  },
  "xlw.pl_not_in_book": {
-  "one": "# element nie jest w skoroszycie",
-  "other": "# elementów nie jest w skoroszycie"
+  "one": "# element nieobecny w skoroszycie",
+  "few": "# elementy nieobecne w skoroszycie",
+  "many": "# elementów nieobecnych w skoroszycie",
+  "other": "# elementu nieobecnego w skoroszycie"
  },
  "xlw.not_in_book_tip": "Te elementy modelu nie mają wiersza w skoroszycie. Zaznacz „Usuń wiersze brakujące w skoroszycie” poniżej, aby usunąć je przy zastosowaniu.",
  "xlw.errors_only": "Tylko błędy",
@@ -49,10 +53,14 @@
  "xlw.file_metric": "Model.xlsx",
  "xlw.pl_errors": {
   "one": "błąd",
-  "other": "błędów"
+  "few": "błędy",
+  "many": "błędów",
+  "other": "błędu"
  },
  "xlw.pl_values": {
   "one": "# wartość",
+  "few": "# wartości",
+  "many": "# wartości",
   "other": "# wartości"
  },
  "xlw.head_id": "id",
@@ -64,12 +72,16 @@
  "xlw.show_in_model": "Pokaż w modelu",
  "xlw.conflicts": "konflikty",
  "xlw.pl_removed": {
-  "one": "wiersz usunięty",
-  "other": "wierszy usuniętych"
+  "one": "usunięty wiersz",
+  "few": "usunięte wiersze",
+  "many": "usuniętych wierszy",
+  "other": "usuniętego wiersza"
  },
  "xlw.pl_conflicts": {
   "one": "konflikt",
-  "other": "konfliktów"
+  "few": "konflikty",
+  "many": "konfliktów",
+  "other": "konfliktu"
  },
  "xlw.conflicts_note": "{n} komórek zmieniono zarówno w skoroszycie, jak i w modelu po eksporcie. Wartość modelu zostaje, chyba że wybierzesz wartość skoroszytu dla komórki.",
  "xlw.sheet_missing": "Brak arkusza {sheet} w skoroszycie (zmieniono nazwę lub usunięto); jego wierszy nie porównano.",
@@ -86,8 +98,10 @@
  "xlw.take_all": "Przyjmij wartość skoroszytu dla wszystkich",
  "xlw.skipped": "pominięto",
  "xlw.pl_skipped": {
-  "one": "komórka pominięta",
-  "other": "komórek pominiętych"
+  "one": "pominięta komórka",
+  "few": "pominięte komórki",
+  "many": "pominiętych komórek",
+  "other": "pominiętej komórki"
  },
  "xlw.skipped_note": "{n} komórek lub wierszy ma problem i zostaje pominiętych; reszta nadal się stosuje.",
  "xlw.sheets_not_carried": "Nie przeniesiono arkuszy: {names}. Stary skoroszyt zachowano jako {path}",

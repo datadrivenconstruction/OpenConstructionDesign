@@ -26,6 +26,7 @@
  "orient_cube.menu.style": "Näyttötyyli",
  "orient_cube.menu.layout": "Asettelu",
  "orient_cube.menu.off": "Takaisin yhteen näkymään",
+ "orient_cube.menu.detail": "Yksityiskohtataso",
  "orient_cube.detail.template": "Näkymämallin mukaan",
  "orient_cube.detail.plan": "Pohjapiirroksen näkymämallin asettama",
  "orient_cube.empty.title": "Tälle ruudulle ei ole julkisivua",

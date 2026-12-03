@@ -22,5 +22,15 @@
  "fam.val.budget": "De definitie overschrijdt het groottebudget",
  "fam.val.budget.hint": "Splits de familie in kleinere families of verminder de aantallen.",
  "fam.val.eval_timeout": "Het controleren duurde te lang",
- "fam.val.eval_timeout.hint": "Vereenvoudig de definitie."
+ "fam.val.eval_timeout.hint": "Vereenvoudig de definitie.",
+ "fam.val.missing_meta": "De familie mist standaardgegevens",
+ "fam.val.missing_meta.hint": "Voeg version, uid, kind, Description, Manufacturer, CostUnit en een classificatiecode toe.",
+ "fam.val.no_symbol": "De familie heeft geen plattegrondsymbool",
+ "fam.val.no_symbol.hint": "Voeg een symbool toe: de plattegrond toont een symbool, niet het doorgesneden lichaam.",
+ "fam.val.mep_no_connector": "De installatiefamilie heeft geen connector",
+ "fam.val.mep_no_connector.hint": "Voeg een connector toe zodat de familie aansluit op een leiding-, kanaal- of kabelnet.",
+ "fam.val.literal_material": "Een lichaam heeft een vast materiaal",
+ "fam.val.literal_material.hint": "Geef het lichaam een materiaalparameter zodat de afwerking kan wisselen.",
+ "fam.val.small_body_coarse": "Een klein lichaam wordt op een grof niveau getoond",
+ "fam.val.small_body_coarse.hint": "Toon kleine lichamen alleen op fijnere detailniveaus."
 }

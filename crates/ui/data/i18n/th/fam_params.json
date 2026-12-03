@@ -1,0 +1,21 @@
+{
+ "fam_params.title": "พารามิเตอร์แฟมิลี",
+ "fam_params.types": "ชนิด",
+ "fam_params.tip_type": "พารามิเตอร์ชนิด: ทุกอินสแตนซ์ของชนิดนี้เปลี่ยนตาม เริ่มด้วย = สำหรับสูตร เช่น = Width / 2 - 50 mm",
+ "fam_params.tip_instance": "พารามิเตอร์อินสแตนซ์: ใช้กับอินสแตนซ์นี้เท่านั้น เริ่มด้วย = สำหรับสูตร",
+ "fam_params.show_if": "แสดงเมื่อ",
+ "fam_params.body": "ตัวทึบ",
+ "fam_params.condition": "เงื่อนไข",
+ "fam_params.tip_condition": "ตัวทึบจะแสดงขณะเงื่อนไขเป็นจริง เช่น Width > 1200 mm ถ้าว่างจะแสดงเสมอ",
+ "fam_params.dim": "มิติเป็นพารามิเตอร์",
+ "fam_params.from": "จากระนาบ",
+ "fam_params.to": "ถึงระนาบ",
+ "fam_params.name": "พารามิเตอร์",
+ "fam_params.tip_name": "ชื่อพารามิเตอร์ความยาวใหม่ ค่าเริ่มต้นคือระยะที่วัดได้ จึงไม่มีอะไรเคลื่อนที่",
+ "fam_params.instance": "พารามิเตอร์อินสแตนซ์",
+ "fam_params.make": "สร้างพารามิเตอร์",
+ "fam_params.type": "ชนิด",
+ "fam_params.copy": "คัดลอกตาราง",
+ "fam_params.paste_hint": "วางเซลล์จากสเปรดชีต: แถวแรกคือชื่อพารามิเตอร์ คอลัมน์แรกคือชื่อชนิด",
+ "fam_params.paste": "ใช้ตารางที่วาง"
+}

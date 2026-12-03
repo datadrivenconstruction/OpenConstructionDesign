@@ -12,5 +12,6 @@
  "apply_verify.kind.created": "creato",
  "apply_verify.kind.changed": "modificato",
  "apply_verify.kind.deleted": "eliminato",
- "apply_verify.card.type_row": "Tipo {type} · {n} elementi ricevono la modifica"
+ "apply_verify.card.type_row": "Tipo {type} · {n} elementi ricevono la modifica",
+ "apply_verify.diff.beyond": "Una modifica oltre le prime {n} righe della bozza differisce da quanto applicato."
 }

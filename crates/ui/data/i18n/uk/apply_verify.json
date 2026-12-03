@@ -12,5 +12,6 @@
  "apply_verify.kind.created": "створено",
  "apply_verify.kind.changed": "змінено",
  "apply_verify.kind.deleted": "видалено",
- "apply_verify.card.type_row": "Тип {type} · {n} елементів отримують зміну"
+ "apply_verify.card.type_row": "Тип {type} · {n} елементів отримують зміну",
+ "apply_verify.diff.beyond": "Зміна за межами перших {n} рядків чернетки відрізняється від застосованого."
 }

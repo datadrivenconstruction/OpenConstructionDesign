@@ -9,6 +9,7 @@
  "open_summary.no_report": "Ten projekt nie ma raportu importu",
  "open_summary.sec.native": "Elementy edytowalne: {n}",
  "open_summary.sec.mesh": "Jako siatka: {n}",
+ "open_summary.sec.approx": "Przybliżone: {n}",
  "open_summary.sec.skipped": "Pominięte: {n}",
  "open_summary.sec.notes": "Uwagi: {n}",
  "open_summary.mesh_hint": "Siatkę można przesuwać i usuwać, ale jej rozmiaru nie można edytować wartościami.",

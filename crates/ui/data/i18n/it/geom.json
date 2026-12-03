@@ -57,7 +57,7 @@
  "geom.data_only.mesh": "Le righe contrassegnate come dati sono valori del file di origine. Descrivono l'elemento e non guidano la sua mesh.",
  "geom.data_only.native": "Le righe contrassegnate come dati sono valori del file di origine. Modifica la geometria nelle righe sopra.",
  "geom.formula_body": "Non modificato: questo elemento non ha campi formula. Modificalo nel pannello Proprietà.",
- "geom.words": "height,width,length,depth,thickness,offset,elevation,radius,diameter,perimeter,area,volume,slope,angle,sill,overhang",
+ "geom.words": "altezza,larghezza,lunghezza,profondità,spessore,offset,quota,raggio,diametro,perimetro,area,volume,pendenza,angolo,davanzale,sporgenza",
  "geom.stair_shape": "Forma",
  "geom.stair_turn": "Svolta",
  "geom.shape.straight": "Dritta",

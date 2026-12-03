@@ -3,7 +3,7 @@
  "quick.keys.res_copy": "कॉपी",
  "quick.keys.res_paste": "पेस्ट",
  "quick.keys.res_cut": "कट",
- "quick.keys.res_undo": "undo / redo",
+ "quick.keys.res_undo": "पूर्ववत / फिर से",
  "quick.keys.res_save": "सहेजें",
  "quick.keys.res_palette": "कमांड पैलेट",
  "quick.keys.reserved_conflict": "{key} पहले से “{cmd}” के लिए उपयोग में है। Esc इसे वहीं रखता है।",

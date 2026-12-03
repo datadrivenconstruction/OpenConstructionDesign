@@ -19,15 +19,19 @@
  "ctx.command": "{name}: wskaż pierwszy punkt [Tab przyciąganie, Spacja strona, L długość]",
  "status.sel": {
   "=0": "Nic nie zaznaczono",
-  "one": "# element zaznaczony",
-  "other": "Zaznaczono: #"
+  "one": "Zaznaczono # element",
+  "few": "Zaznaczono # elementy",
+  "many": "Zaznaczono # elementów",
+  "other": "Zaznaczono # elementu"
  },
  "status.level": "Poziom: {name}",
  "status.snaps": "Przyciąganie",
  "status.checks": {
-  "=0": "Brak uwag",
-  "one": "# uwaga",
-  "other": "Uwagi: #"
+  "=0": "Brak problemów",
+  "one": "# problem",
+  "few": "# problemy",
+  "many": "# problemów",
+  "other": "# problemu"
  },
  "status.regen": "{ms} ms",
  "status.saved": "Zapisano w dzienniku",
@@ -190,6 +194,8 @@
  "warn.count": {
   "=0": "Brak ostrzeżeń",
   "one": "# ostrzeżenie",
-  "other": "Ostrzeżenia: #"
+  "few": "# ostrzeżenia",
+  "many": "# ostrzeżeń",
+  "other": "# ostrzeżenia"
  }
 }

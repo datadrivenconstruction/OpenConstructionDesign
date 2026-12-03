@@ -12,5 +12,6 @@
  "apply_verify.kind.created": "stvoreno",
  "apply_verify.kind.changed": "promijenjeno",
  "apply_verify.kind.deleted": "izbrisano",
- "apply_verify.card.type_row": "Tip {type} · {n} elemenata prima promjenu"
+ "apply_verify.card.type_row": "Tip {type} · {n} elemenata prima promjenu",
+ "apply_verify.diff.beyond": "Promjena nakon prvih {n} redaka nacrta razlikuje se od primijenjenog."
 }

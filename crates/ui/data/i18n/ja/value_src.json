@@ -40,5 +40,11 @@
  "origin.unknown": "履歴にありません",
  "origin.held": "手動で編集済み: レシピを再実行してもそのまま残ります",
  "origin.rebuilt": "レシピを再実行すると再構築されます。そのまま残すには手動で編集してください",
- "origin.ai_values": "AIが入力した値: {n}、未確認: {open}"
+ "origin.ai_values": "AIが入力した値: {n}、未確認: {open}",
+ "value_source.badge": "出典",
+ "value_source.tip.title": "値の出典",
+ "value_source.tip.page": "{n} ページ",
+ "value_source.tip.conf": "信頼度 {p}%",
+ "value_source.tip.att": "添付ドキュメント #{id}",
+ "value_source.precise": "精密モード: AI ファミリはすべての寸法の出典を示す必要があります"
 }

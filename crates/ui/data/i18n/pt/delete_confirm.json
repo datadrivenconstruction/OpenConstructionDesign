@@ -39,13 +39,13 @@
   "one": "# dimension (detached)",
   "other": "# dimensions (detached)"
  },
- "del.also": "Also affected: {list}",
+ "del.also": "Também afetados: {list}",
  "del.rooms": {
   "one": "# room loses a boundary wall",
   "other": "# rooms lose a boundary wall"
  },
- "del.cancelled": "Delete cancelled, nothing changed",
- "del.confirm.title": "Delete with dependents",
+ "del.cancelled": "Eliminação cancelada, nada foi alterado",
+ "del.confirm.title": "Eliminar com dependentes",
  "del.confirm.lead": {
   "one": "# elemento selecionado leva consigo estes:",
   "other": "# elementos selecionados levam consigo estes:"
@@ -54,6 +54,6 @@
   "one": "# of them is on another level",
   "other": "# of them are on other levels"
  },
- "del.confirm.all": "Delete all",
+ "del.confirm.all": "Eliminar tudo",
  "del.confirm.cancel": "Cancel"
 }

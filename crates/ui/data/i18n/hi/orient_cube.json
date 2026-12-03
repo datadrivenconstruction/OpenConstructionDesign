@@ -26,6 +26,7 @@
  "orient_cube.menu.style": "दृश्य शैली",
  "orient_cube.menu.layout": "लेआउट",
  "orient_cube.menu.off": "एक व्यू पर लौटें",
+ "orient_cube.menu.detail": "विवरण स्तर",
  "orient_cube.detail.template": "व्यू टेम्पलेट द्वारा",
  "orient_cube.detail.plan": "प्लान के व्यू टेम्पलेट द्वारा तय",
  "orient_cube.empty.title": "इस पैन के लिए कोई एलिवेशन नहीं है",

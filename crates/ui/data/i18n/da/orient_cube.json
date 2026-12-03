@@ -26,6 +26,7 @@
  "orient_cube.menu.style": "Visningsstil",
  "orient_cube.menu.layout": "Layout",
  "orient_cube.menu.off": "Tilbage til én visning",
+ "orient_cube.menu.detail": "Detaljeringsniveau",
  "orient_cube.detail.template": "Som visningsskabelonen",
  "orient_cube.detail.plan": "Styret af planens visningsskabelon",
  "orient_cube.empty.title": "Ingen facade for denne rude",

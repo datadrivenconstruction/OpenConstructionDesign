@@ -1,0 +1,8 @@
+{
+ "ai_effort.depth": "ความลึกในการคิด",
+ "ai_effort.depth_tip": "โมเดลคิดนานเท่าใดก่อนตอบ ยิ่งคิดลึกยิ่งช้าและเสียค่าใช้จ่ายมากขึ้น หากบริการไม่รองรับ การตั้งค่านี้ไม่มีผล",
+ "ai_effort.depth.auto": "อัตโนมัติ",
+ "ai_effort.depth.low": "ต่ำ",
+ "ai_effort.depth.medium": "กลาง",
+ "ai_effort.depth.high": "สูง"
+}

@@ -16,5 +16,6 @@
  "match_type.done": "طُبّق النوع على {n}",
  "match_type.done_skipped": "طُبّق النوع على {n}، وتم تخطي {skipped} (مثبت أو ستارة)",
  "match_type.failed": "لم يتغير النوع: {err}",
+ "match_type.kind.comp": "مكوّن",
  "match_type.refuse.family": "عائلة أخرى: يأخذ المكوّن نوعًا من عائلته فقط"
 }

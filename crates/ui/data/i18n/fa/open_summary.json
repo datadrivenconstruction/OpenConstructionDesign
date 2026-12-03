@@ -9,6 +9,7 @@
  "open_summary.no_report": "این پروژه گزارش واردسازی ندارد",
  "open_summary.sec.native": "عناصر قابل ویرایش: {n}",
  "open_summary.sec.mesh": "به‌صورت شبکه: {n}",
+ "open_summary.sec.approx": "تقریبی: {n}",
  "open_summary.sec.skipped": "ردشده: {n}",
  "open_summary.sec.notes": "یادداشت‌ها: {n}",
  "open_summary.mesh_hint": "شبکه را می‌توان جابه‌جا و حذف کرد، اما اندازه‌اش با مقدار قابل ویرایش نیست.",

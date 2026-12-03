@@ -3,11 +3,11 @@
   "one": "Todos os # item",
   "other": "Todos os # itens"
  },
- "ai.items.all.tip": "Check or uncheck every item of the plan",
+ "ai.items.all.tip": "Marcar ou desmarcar todos os itens do plano",
  "ai.items.checked": "{n} of {m} checked",
- "ai.items.check.tip": "Include “{title}” in Apply",
- "ai.items.expand": "Show elements",
- "ai.items.collapse": "Hide elements",
+ "ai.items.check.tip": "Incluir “{title}” em Aplicar",
+ "ai.items.expand": "Mostrar elementos",
+ "ai.items.collapse": "Ocultar elementos",
  "ai.items.edit_family": "Editar no local",
  "ai.items.edit_family.tip": "Abrir esta família para a alterar antes de ser colocada; o item sai de Aplicar",
  "ai.items.apply": {

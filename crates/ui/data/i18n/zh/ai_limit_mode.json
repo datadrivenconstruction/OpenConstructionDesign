@@ -19,6 +19,7 @@
  "ai.limit.name_output": "回答长度上限",
  "ai.limit.name_filtered": "模型服务的过滤器",
  "ai.limit.name_empty": "空回答",
+ "ai.limit.name_repeat": "重复的被拒绝调用",
  "ai.plan.cut": "计划不完整：回合停在了{what}。此前完成的内容都在这里，但缺少部分内容。",
  "ai.plan.cut_first": "计划不完整。请从此处继续，或勾选“按现状应用计划”。",
  "ai.plan.cut_accept": "按现状应用计划",

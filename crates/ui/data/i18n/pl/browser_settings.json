@@ -144,8 +144,10 @@
  "settings.data_dir": "Folder danych",
  "settings.data_dir_open": "Otwórz folder",
  "props.affects": {
-  "one": "Zmiana dotyczy # elementu",
-  "other": "Zmiana dotyczy # elementów"
+  "one": "Zmiana wpływa na # element",
+  "few": "Zmiana wpływa na # elementy",
+  "many": "Zmiana wpływa na # elementów",
+  "other": "Zmiana wpływa na # elementu"
  },
  "browser.family_loaded": "rodzina „{name}” wczytana",
  "browser.family_load_failed": "nie można wczytać „{name}”: {e}",
@@ -190,5 +192,10 @@
  "unit.size_kb": "{n} KB",
  "unit.size_mb": "{n} MB",
  "settings.mesh_mem_val": "{used} / {cap} MB · {n}",
- "props.type_head": "Typ"
+ "props.type_head": "Typ",
+ "wall_ext.label": "Strona ściany",
+ "wall_ext.exterior": "Zewnętrzna",
+ "wall_ext.interior": "Wewnętrzna",
+ "wall_ext.auto": "Automatycznie",
+ "wall_ext.auto_is": "Automatycznie ({side})"
 }

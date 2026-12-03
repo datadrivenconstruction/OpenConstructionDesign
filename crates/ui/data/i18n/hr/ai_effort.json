@@ -1,0 +1,8 @@
+{
+ "ai_effort.depth": "Dubina razmišljanja",
+ "ai_effort.depth_tip": "Koliko dugo model razmišlja prije odgovora. Dublje razmišljanje je sporije i košta više. Ako usluga to ne podržava, postavka nema učinka.",
+ "ai_effort.depth.auto": "Auto",
+ "ai_effort.depth.low": "Niska",
+ "ai_effort.depth.medium": "Srednja",
+ "ai_effort.depth.high": "Visoka"
+}

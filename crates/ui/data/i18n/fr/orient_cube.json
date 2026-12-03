@@ -26,6 +26,7 @@
  "orient_cube.menu.style": "Style d'affichage",
  "orient_cube.menu.layout": "Disposition",
  "orient_cube.menu.off": "Revenir à une vue unique",
+ "orient_cube.menu.detail": "Niveau de détail",
  "orient_cube.detail.template": "Comme le gabarit de vue",
  "orient_cube.detail.plan": "Défini par le gabarit de vue du plan",
  "orient_cube.empty.title": "Aucune élévation pour ce volet",

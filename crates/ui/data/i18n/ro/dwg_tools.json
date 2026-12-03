@@ -65,5 +65,8 @@
  "dwg_add.st.arc_bad": "Cele trei puncte sunt pe aceeași dreaptă sau se repetă: nu există arc care să treacă prin ele",
  "dwg_add.st.text_added": "Text adăugat pe stratul {layer}",
  "dwg_add.st.circle_added": "Cerc adăugat pe stratul {layer}",
- "dwg_add.st.arc_added": "Arc adăugat pe stratul {layer}"
+ "dwg_add.st.arc_added": "Arc adăugat pe stratul {layer}",
+ "dwg_add.length": "Lungime, m",
+ "dwg_add.length_hint": "clic",
+ "dwg_add.length_tip": "Lungime introdusă: fiecare clic stabilește direcția, iar următorul punct se află exact la această distanță de precedentul. Gol: punctul este unde faceți clic"
 }

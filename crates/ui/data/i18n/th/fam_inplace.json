@@ -1,0 +1,13 @@
+{
+ "cmd.mod.family_edit": "แก้ไขแฟมิลีในตำแหน่งเดิม",
+ "cmd.mod.family_finish": "เสร็จสิ้นการแก้ไขแฟมิลี",
+ "cmd.mod.family_cancel": "ยกเลิกการแก้ไขแฟมิลี",
+ "fam_inplace.already": "กำลังแก้ไขแฟมิลีอยู่แล้ว: ทำให้เสร็จหรือยกเลิกก่อน",
+ "fam_inplace.one_instance": "เลือกอินสแตนซ์ของแฟมิลีหนึ่งรายการ",
+ "fam_inplace.edit_hint": "แก้ไขชิ้นส่วนด้วยเครื่องมือใดก็ได้ แล้วกดเสร็จสิ้น: ทุกอินสแตนซ์จะอัปเดต",
+ "fam_inplace.not_editing": "ไม่มีแฟมิลีที่กำลังแก้ไข",
+ "fam_inplace.updated": "อัปเดตแฟมิลีในทุกอินสแตนซ์แล้ว",
+ "fam_inplace.cancelled": "ยกเลิกการแก้ไขแฟมิลีแล้ว",
+ "fam_inplace.bar_title": "กำลังแก้ไขแฟมิลีในตำแหน่งเดิม",
+ "fam_inplace.advanced": "ตัวแก้ไขขั้นสูง"
+}

@@ -23,5 +23,10 @@
  "ai.receipt.promote_failed": "फ़ैमिली को कार्यशील नहीं बनाया जा सका",
  "cmd.ai.receipt_undo": "अंतिम AI योजना वापस लें",
  "ai.receipt.play": "निर्माण चलाएँ",
- "ai.receipt.play.tip": "देखें यह बदलाव कैसे बन रहा है, कैमरा साथ चलता है"
+ "ai.receipt.play.tip": "देखें यह बदलाव कैसे बन रहा है, कैमरा साथ चलता है",
+ "ai.receipt.keep_family": "नई फ़ैमिली: {name}",
+ "ai.receipt.keep": "मेरी लाइब्रेरी में रखें",
+ "ai.receipt.keep.tip": "इस फ़ैमिली को अपनी लाइब्रेरी फ़ोल्डर में सहेजें, ताकि अगला प्रोजेक्ट सिर्फ़ इसके मान तय करे",
+ "ai.receipt.kept": "फ़ैमिली आपकी लाइब्रेरी में है",
+ "ai.receipt.keep_failed": "फ़ैमिली सहेजी नहीं गई: {why}"
 }

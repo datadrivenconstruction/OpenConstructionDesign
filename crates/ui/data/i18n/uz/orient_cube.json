@@ -26,6 +26,7 @@
  "orient_cube.menu.style": "Ko'rsatish uslubi",
  "orient_cube.menu.layout": "Tartib",
  "orient_cube.menu.off": "Yagona ko'rinishga qaytish",
+ "orient_cube.menu.detail": "Detallashtirish darajasi",
  "orient_cube.detail.template": "Ko'rinish shabloni kabi",
  "orient_cube.detail.plan": "Reja ko'rinish shabloni bilan belgilanadi",
  "orient_cube.empty.title": "Bu oyna uchun fasad yo'q",

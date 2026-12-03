@@ -10,7 +10,9 @@
  "ai.issue.conflict": "Ova stavka se ne može pokrenuti: {0}",
  "ai.issue.too_large": "{0} elemenata bi se promijenilo, iznad granice od {1}. Potrebno je dopuštenje",
  "ai.issue.replan_failed": "Plan se nije mogao ponovno izračunati. Uzima se nova kopija modela",
+ "ai.issue.card_partial": "Kartica prikazuje prvih {0} od {1} promijenjenih redaka. Svaka se promjena pri Primijeni ponovno provjerava i uspoređuje",
  "ai.issue.rule_more": "Još {1} nalaza pravila nakon prvih {0} nije navedeno. Pokrenite provjere modela da biste vidjeli sve",
+ "ai.apply.parts": "Primijenjeno redaka: {rows} u {parts} dijelova, jedan korak poništavanja",
  "ai.apply.running": "Primjena plana: zapisano {rows} redaka, korak {step} od {steps}",
  "ai.apply.busy": "Primjena se zapisuje: pričekajte da završi",
  "ai.apply.starting": "Primjena plana"

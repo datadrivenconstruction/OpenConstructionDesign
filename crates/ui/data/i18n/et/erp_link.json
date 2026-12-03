@@ -38,7 +38,7 @@
  "erp.consent.body": "Redaktor vahetab selle lingi ERP projekti juurdepääsu vastu, hoiab juurdepääsuvõtme süsteemi võtmehoidlas ja saadab revisjonid ainult siis, kui sa need avaldad.",
  "erp.consent.yes": "Ühenda",
  "erp.consent.no": "Mitte praegu",
- "erp.settings": "ERP link",
+ "erp.settings": "ERP-ühendus",
  "erp.settings_desc": "Ava ERP projektilingid ja avalda revisjonid ERP-sse",
  "erp.settings_on": "Sees",
  "erp.err.unsupported.page": "Laadige praegune redaktor alla ERP-lehel {url}",

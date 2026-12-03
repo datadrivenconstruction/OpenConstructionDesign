@@ -190,5 +190,10 @@
  "unit.size_kb": "{n} Ko",
  "unit.size_mb": "{n} Mo",
  "settings.mesh_mem_val": "{used} / {cap} Mo · {n}",
- "props.type_head": "Type"
+ "props.type_head": "Type",
+ "wall_ext.label": "Côté du mur",
+ "wall_ext.exterior": "Extérieur",
+ "wall_ext.interior": "Intérieur",
+ "wall_ext.auto": "Automatique",
+ "wall_ext.auto_is": "Automatique ({side})"
 }

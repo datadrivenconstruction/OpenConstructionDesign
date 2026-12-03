@@ -1,0 +1,13 @@
+{
+ "cmd.mod.family_edit": "Aileyi yerinde düzenle",
+ "cmd.mod.family_finish": "Aile düzenlemesini bitir",
+ "cmd.mod.family_cancel": "Aile düzenlemesini iptal et",
+ "fam_inplace.already": "Bir aile zaten düzenleniyor: önce bitirin veya iptal edin",
+ "fam_inplace.one_instance": "Bir aile örneği seçin",
+ "fam_inplace.edit_hint": "Parçaları istediğiniz araçla düzenleyin, sonra bitirin: tüm örnekler güncellenir",
+ "fam_inplace.not_editing": "Düzenlenen bir aile yok",
+ "fam_inplace.updated": "Aile tüm örneklerde güncellendi",
+ "fam_inplace.cancelled": "Aile düzenlemesi iptal edildi",
+ "fam_inplace.bar_title": "Aile yerinde düzenleniyor",
+ "fam_inplace.advanced": "Gelişmiş düzenleyici"
+}

@@ -9,6 +9,7 @@
  "open_summary.no_report": "Dette projekt har ingen importrapport",
  "open_summary.sec.native": "Redigerbare elementer: {n}",
  "open_summary.sec.mesh": "Som mesh: {n}",
+ "open_summary.sec.approx": "Tilnærmet: {n}",
  "open_summary.sec.skipped": "Sprunget over: {n}",
  "open_summary.sec.notes": "Noter: {n}",
  "open_summary.mesh_hint": "Et mesh kan flyttes og slettes, men dets størrelse kan ikke redigeres efter værdier.",

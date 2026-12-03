@@ -9,6 +9,7 @@
  "open_summary.no_report": "Sellel projektil pole impordiaruannet",
  "open_summary.sec.native": "Muudetavad elemendid: {n}",
  "open_summary.sec.mesh": "Võrkudena: {n}",
+ "open_summary.sec.approx": "Ligikaudsed: {n}",
  "open_summary.sec.skipped": "Vahele jäetud: {n}",
  "open_summary.sec.notes": "Märkused: {n}",
  "open_summary.mesh_hint": "Võrku saab teisaldada ja kustutada, kuid selle mõõtmeid ei saa väärtustega muuta.",

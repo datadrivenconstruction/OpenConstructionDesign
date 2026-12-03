@@ -40,5 +40,11 @@
  "origin.unknown": "nincs az előzményekben",
  "origin.held": "Kézzel szerkesztve: a recept újrafuttatása érintetlenül hagyja",
  "origin.rebuilt": "A recept újrafuttatása újraépíti; szerkessze kézzel, hogy változatlan maradjon",
- "origin.ai_values": "AI által kitöltött értékek: {n}, nem ellenőrzött: {open}"
+ "origin.ai_values": "AI által kitöltött értékek: {n}, nem ellenőrzött: {open}",
+ "value_source.badge": "for.",
+ "value_source.tip.title": "Az érték forrása",
+ "value_source.tip.page": "{n}. oldal",
+ "value_source.tip.conf": "Megbízhatóság {p}%",
+ "value_source.tip.att": "Csatolt dokumentum #{id}",
+ "value_source.precise": "Pontos mód: az MI-családoknak minden méretet meg kell jelölniük"
 }

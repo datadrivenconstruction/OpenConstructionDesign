@@ -19,6 +19,7 @@
  "ai.limit.name_output": "il limite di lunghezza della risposta",
  "ai.limit.name_filtered": "il filtro del servizio del modello",
  "ai.limit.name_empty": "una risposta vuota",
+ "ai.limit.name_repeat": "una chiamata rifiutata ripetuta",
  "ai.plan.cut": "Piano incompleto: il turno si è fermato a {what}. Tutto ciò che era finito prima è qui, ma mancano delle parti.",
  "ai.plan.cut_first": "Il piano è incompleto. Continua da qui, oppure spunta «Applica il piano così com'è».",
  "ai.plan.cut_accept": "Applica il piano così com'è",

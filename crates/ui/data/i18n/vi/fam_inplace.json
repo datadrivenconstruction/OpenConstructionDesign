@@ -1,0 +1,13 @@
+{
+ "cmd.mod.family_edit": "Sửa họ tại chỗ",
+ "cmd.mod.family_finish": "Hoàn tất chỉnh sửa họ",
+ "cmd.mod.family_cancel": "Hủy chỉnh sửa họ",
+ "fam_inplace.already": "Đang chỉnh sửa một họ: hãy hoàn tất hoặc hủy trước",
+ "fam_inplace.one_instance": "Chọn một thể hiện của họ",
+ "fam_inplace.edit_hint": "Chỉnh sửa các phần bằng công cụ bất kỳ rồi hoàn tất: mọi thể hiện sẽ được cập nhật",
+ "fam_inplace.not_editing": "Không có họ nào đang được chỉnh sửa",
+ "fam_inplace.updated": "Đã cập nhật họ trong mọi thể hiện",
+ "fam_inplace.cancelled": "Đã hủy chỉnh sửa họ",
+ "fam_inplace.bar_title": "Đang chỉnh sửa họ tại chỗ",
+ "fam_inplace.advanced": "Trình chỉnh sửa nâng cao"
+}

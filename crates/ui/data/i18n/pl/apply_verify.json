@@ -12,5 +12,6 @@
  "apply_verify.kind.created": "utworzono",
  "apply_verify.kind.changed": "zmieniono",
  "apply_verify.kind.deleted": "usunięto",
- "apply_verify.card.type_row": "Typ {type} · {n} elementów przyjmuje zmianę"
+ "apply_verify.card.type_row": "Typ {type} · {n} elementów przyjmuje zmianę",
+ "apply_verify.diff.beyond": "Zmiana poza pierwszymi {n} wierszami szkicu różni się od zastosowanej."
 }

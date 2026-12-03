@@ -15,5 +15,7 @@
  "match_type.same": "Буга чейин ушул түр",
  "match_type.done": "Түр колдонулду: {n}",
  "match_type.done_skipped": "Түр колдонулду: {n}, өткөрүлүп жиберилди (бекитилген же айнек дубал): {skipped}",
- "match_type.failed": "Түр өзгөргөн жок: {err}"
+ "match_type.failed": "Түр өзгөргөн жок: {err}",
+ "match_type.kind.comp": "компонент",
+ "match_type.refuse.family": "Башка үй-бүлө: компонент өз үй-бүлөсүнүн түрүн гана алат"
 }

@@ -190,5 +190,10 @@
  "unit.size_kb": "{n} KB",
  "unit.size_mb": "{n} MB",
  "settings.mesh_mem_val": "{used} / {cap} MB · {n}",
- "props.type_head": "Uri"
+ "props.type_head": "Uri",
+ "wall_ext.label": "Panig ng pader",
+ "wall_ext.exterior": "Panlabas",
+ "wall_ext.interior": "Panloob",
+ "wall_ext.auto": "Awtomatiko",
+ "wall_ext.auto_is": "Awtomatiko ({side})"
 }

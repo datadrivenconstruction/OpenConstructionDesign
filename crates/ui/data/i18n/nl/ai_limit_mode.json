@@ -19,6 +19,7 @@
  "ai.limit.name_output": "de limiet voor antwoordlengte",
  "ai.limit.name_filtered": "het filter van de modeldienst",
  "ai.limit.name_empty": "een leeg antwoord",
+ "ai.limit.name_repeat": "een herhaalde geweigerde aanroep",
  "ai.plan.cut": "Plan onvolledig: de beurt stopte bij {what}. Alles wat eerder klaar was staat hier, maar delen ontbreken.",
  "ai.plan.cut_first": "Het plan is onvolledig. Ga hier verder, of vink 'Plan toepassen zoals het is' aan.",
  "ai.plan.cut_accept": "Plan toepassen zoals het is",

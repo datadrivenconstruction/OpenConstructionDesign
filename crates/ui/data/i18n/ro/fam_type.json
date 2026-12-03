@@ -1,0 +1,6 @@
+{
+ "fam_type.not_kind": "tipul nu este un tip de ușă sau de fereastră pentru această deschidere",
+ "fam_type.pick": "Tip",
+ "fam_type.pick_tip": "Tipul de ușă sau fereastră din familiile încărcate: îl preia următoarea deschidere plasată",
+ "fam_type.props_tip": "Tipul deschiderii selectate: dimensiunea și decupajul din perete urmează tipul"
+}

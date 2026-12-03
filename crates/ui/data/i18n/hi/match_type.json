@@ -15,5 +15,7 @@
  "match_type.same": "यह टाइप पहले से है",
  "match_type.done": "टाइप लागू किया गया: {n}",
  "match_type.done_skipped": "टाइप लागू किया गया: {n}, छोड़े गए (पिन या कर्टन): {skipped}",
- "match_type.failed": "टाइप नहीं बदला: {err}"
+ "match_type.failed": "टाइप नहीं बदला: {err}",
+ "match_type.kind.comp": "कंपोनेंट",
+ "match_type.refuse.family": "दूसरी फ़ैमिली: कंपोनेंट सिर्फ़ अपनी फ़ैमिली का टाइप लेता है"
 }

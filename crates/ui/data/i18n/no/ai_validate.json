@@ -10,7 +10,9 @@
  "ai.issue.conflict": "Dette elementet kan ikke kjøres: {0}",
  "ai.issue.too_large": "{0} elementer ville endret seg, over grensen på {1}. Tillatelse kreves",
  "ai.issue.replan_failed": "Planen kunne ikke beregnes på nytt. En ny kopi av modellen tas",
+ "ai.issue.card_partial": "Kortet viser de første {0} av {1} endrede radene. Hver endring kontrolleres og sammenlignes på nytt ved Bruk",
  "ai.issue.rule_more": "{1} flere regelfunn etter de første {0} er ikke listet. Kjør kontrollene på modellen for å se alle",
+ "ai.apply.parts": "{rows} rader brukt i {parts} deler, ett angretrinn",
  "ai.apply.running": "Bruker planen: {rows} rader skrevet, trinn {step} av {steps}",
  "ai.apply.busy": "En bruk skrives: vent til den er ferdig",
  "ai.apply.starting": "Bruker planen"

@@ -40,5 +40,11 @@
  "origin.unknown": "no está en el historial",
  "origin.held": "Editado a mano: una nueva ejecución de la receta lo deja como está",
  "origin.rebuilt": "Una nueva ejecución de la receta lo reconstruye; edítelo a mano para conservarlo como está",
- "origin.ai_values": "Valores rellenados por IA: {n}, sin verificar: {open}"
+ "origin.ai_values": "Valores rellenados por IA: {n}, sin verificar: {open}",
+ "value_source.badge": "fte.",
+ "value_source.tip.title": "Origen del valor",
+ "value_source.tip.page": "Página {n}",
+ "value_source.tip.conf": "Confianza {p} %",
+ "value_source.tip.att": "Documento adjunto n.º {id}",
+ "value_source.precise": "Modo preciso: las familias de IA deben citar cada dimensión"
 }

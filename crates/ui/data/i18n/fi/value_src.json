@@ -40,5 +40,11 @@
  "origin.unknown": "ei historiassa",
  "origin.held": "Muokattu käsin: reseptin uudelleenajo jättää sen ennalleen",
  "origin.rebuilt": "Reseptin uudelleenajo rakentaa sen uudelleen; muokkaa sitä käsin säilyttääksesi sen ennallaan",
- "origin.ai_values": "Tekoälyn täyttämät arvot: {n}, vahvistamatta: {open}"
+ "origin.ai_values": "Tekoälyn täyttämät arvot: {n}, vahvistamatta: {open}",
+ "value_source.badge": "lähde",
+ "value_source.tip.title": "Arvon lähde",
+ "value_source.tip.page": "Sivu {n}",
+ "value_source.tip.conf": "Luotettavuus {p} %",
+ "value_source.tip.att": "Liitetty asiakirja #{id}",
+ "value_source.precise": "Tarkka tila: tekoälyperheiden on osoitettava jokainen mitta"
 }

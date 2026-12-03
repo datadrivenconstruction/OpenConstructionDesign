@@ -22,5 +22,15 @@
  "fam.val.budget": "Määritys ylittää kokorajan",
  "fam.val.budget.hint": "Jaa se pienempiin perheisiin tai vähennä määriä.",
  "fam.val.eval_timeout": "Tarkistus kesti liian kauan",
- "fam.val.eval_timeout.hint": "Yksinkertaista määritystä."
+ "fam.val.eval_timeout.hint": "Yksinkertaista määritystä.",
+ "fam.val.missing_meta": "Perheeltä puuttuu vakiotietoja",
+ "fam.val.missing_meta.hint": "Lisää version, uid, kind, Description, Manufacturer, CostUnit ja luokituskoodi.",
+ "fam.val.no_symbol": "Perheellä ei ole pohjakuvan symbolia",
+ "fam.val.no_symbol.hint": "Lisää symboli: pohjakuva näyttää symbolin, ei leikattua kappaletta.",
+ "fam.val.mep_no_connector": "Talotekniikkaperheellä ei ole liitintä",
+ "fam.val.mep_no_connector.hint": "Lisää liitin, jotta perhe liittyy putki-, kanava- tai kaapeliverkkoon.",
+ "fam.val.literal_material": "Kappaleella on kiinteä materiaali",
+ "fam.val.literal_material.hint": "Anna kappaleelle materiaaliparametri, jotta pintaa voi vaihtaa.",
+ "fam.val.small_body_coarse": "Pieni kappale näytetään karkealla tasolla",
+ "fam.val.small_body_coarse.hint": "Näytä pienet kappaleet vain tarkemmilla yksityiskohtatasoilla."
 }

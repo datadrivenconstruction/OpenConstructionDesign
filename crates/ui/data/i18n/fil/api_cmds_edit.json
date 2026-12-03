@@ -12,7 +12,10 @@
  "api.cmd.create_level": "Gumawa ng level sa elevation sa metro",
  "api.cmd.edit_level": "Palitan ang pangalan ng antas o baguhin ang elevation nito",
  "api.cmd.delete_level": "Burahin ang isang antas",
+ "api.cmd.set_value_source": "I-record kung saan galing ang isang halaga",
  "api.cmd.place_rooms": "Maglagay ng kuwarto sa bawat saradong rehiyon ng antas",
+ "api.cmd.author_scene": "Buuin ang inilarawang eksena ng mga level, kuwarto, butas, sahig, bubong at istruktura sa isang hakbang",
+ "api.cmd.create_room": "Gumawa ng kuwarto kasama ang mga pader, sahig, pinto at bintana nito sa isang hakbang",
  "api.cmd.join_elements": "Pagdugtungin, tanggalin ang pagdudugtong o palitan ang geometry joins",
  "api.cmd.place_footings": "Maglagay ng footing sa ilalim ng bawat column ng antas",
  "api.cmd.create_terrain": "Gumawa ng terrain mula sa mga survey point o sloped na eroplano",
@@ -21,5 +24,12 @@
  "api.cmd.generate_block": "Magplano ng bloke ng mga gusali sa mga lote na may magkakabahaging patakaran ng site",
  "api.cmd.measure_save": "I-save ang sukat sa isang view",
  "api.cmd.edit_mass": "Magdagdag ng hakbang sa history ng mass: push, draft, shell, fillet, chamfer, offset o split",
- "api.cmd.mass_to_family": "Gumawa ng component family mula sa timeline ng mass"
+ "api.cmd.mass_to_family": "Gumawa ng component family mula sa timeline ng mass",
+ "api.cmd.make_family": "Gumawa ng component family mula sa target; ang target ay magiging isang instance",
+ "api.cmd.elem_describe": "Ilista ang bawat parameter ng isang elemento kasama ang uri, unit at halaga",
+ "api.cmd.elem_set": "Itakda ang isang parameter ng isang elemento",
+ "api.cmd.elem_set_type": "Bigyan ang isang elemento ng ibang type o kopya ng type nito",
+ "api.cmd.mate_connectors": "Pagdugtungin ang dalawang component sa mga connector nila, ililipat ang pangalawa",
+ "api.cmd.suggest_connections": "Mga typed na koneksyon para sa mga member ng anumang materyal, kasama ang family at dahilan",
+ "api.cmd.check_connections": "Mga findings sa pagitan, gilid at clash ng mga koneksyon, may mga hint sa ayos"
 }

@@ -1,0 +1,13 @@
+{
+ "cmd.mod.family_edit": "ویرایش خانواده در جا",
+ "cmd.mod.family_finish": "پایان ویرایش خانواده",
+ "cmd.mod.family_cancel": "لغو ویرایش خانواده",
+ "fam_inplace.already": "یک خانواده هم‌اکنون در حال ویرایش است: نخست آن را تمام یا لغو کنید",
+ "fam_inplace.one_instance": "یک نمونهٔ خانواده را انتخاب کنید",
+ "fam_inplace.edit_hint": "قطعه‌ها را با هر ابزاری ویرایش کنید، سپس پایان دهید: همهٔ نمونه‌ها به‌روز می‌شوند",
+ "fam_inplace.not_editing": "هیچ خانواده‌ای در حال ویرایش نیست",
+ "fam_inplace.updated": "خانواده در همهٔ نمونه‌ها به‌روز شد",
+ "fam_inplace.cancelled": "ویرایش خانواده لغو شد",
+ "fam_inplace.bar_title": "ویرایش خانواده در جا",
+ "fam_inplace.advanced": "ویرایشگر پیشرفته"
+}

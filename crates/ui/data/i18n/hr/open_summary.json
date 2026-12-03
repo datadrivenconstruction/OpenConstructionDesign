@@ -9,6 +9,7 @@
  "open_summary.no_report": "Ovaj projekt nema izvještaj o uvozu",
  "open_summary.sec.native": "Uredivi elementi: {n}",
  "open_summary.sec.mesh": "Kao mreža: {n}",
+ "open_summary.sec.approx": "Približno: {n}",
  "open_summary.sec.skipped": "Preskočeno: {n}",
  "open_summary.sec.notes": "Napomene: {n}",
  "open_summary.mesh_hint": "Mrežu je moguće pomicati i brisati, ali se njezina veličina ne može uređivati po vrijednostima.",

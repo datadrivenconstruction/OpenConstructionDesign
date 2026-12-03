@@ -12,7 +12,10 @@
  "api.cmd.create_level": "Creează un nivel la o cotă în metri",
  "api.cmd.edit_level": "Redenumește un nivel sau schimbă cota lui",
  "api.cmd.delete_level": "Șterge un nivel",
+ "api.cmd.set_value_source": "Înregistrează de unde provine o valoare",
  "api.cmd.place_rooms": "Plasează o încăpere în fiecare regiune închisă a unui nivel",
+ "api.cmd.author_scene": "Construiește o scenă descrisă din niveluri, încăperi, deschideri, planșee, acoperișuri și structură într-un singur pas",
+ "api.cmd.create_room": "Creează o încăpere cu pereții, pardoseala, ușile și ferestrele ei într-un singur pas",
  "api.cmd.join_elements": "Îmbină, desparte sau schimbă îmbinările geometriei",
  "api.cmd.place_footings": "Plasează o fundație sub fiecare stâlp al unui nivel",
  "api.cmd.create_terrain": "Creează un teren din puncte de măsurătoare sau dintr-un plan înclinat",
@@ -21,5 +24,12 @@
  "api.cmd.generate_block": "Planifică un grup de clădiri pe parcele cu reguli de amplasament comune",
  "api.cmd.measure_save": "Salvează o măsurătoare într-o vizualizare",
  "api.cmd.edit_mass": "Adaugă un pas de istoric unui volum: extrudare, schiță, înveliș, racordare, șanfren, decalare sau divizare",
- "api.cmd.mass_to_family": "Creează o familie de componente dintr-o cronologie de volum"
+ "api.cmd.mass_to_family": "Creează o familie de componente dintr-o cronologie de volum",
+ "api.cmd.make_family": "Creează o familie de componente din țintă; ținta devine o instanță",
+ "api.cmd.elem_describe": "Listează fiecare parametru al unui element cu tipul, unitatea și valoarea",
+ "api.cmd.elem_set": "Stabilește un parametru al unui element",
+ "api.cmd.elem_set_type": "Dă unui element alt tip sau o copie a tipului său",
+ "api.cmd.mate_connectors": "Unește două componente la conectorii lor, mutând-o pe a doua",
+ "api.cmd.suggest_connections": "Conexiuni tipizate pentru bare din orice material, cu familia și motivul",
+ "api.cmd.check_connections": "Constatări privind distanțele, marginile și conflictele conexiunilor, cu indicii de remediere"
 }

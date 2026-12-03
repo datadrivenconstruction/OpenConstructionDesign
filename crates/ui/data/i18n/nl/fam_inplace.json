@@ -1,0 +1,13 @@
+{
+ "cmd.mod.family_edit": "Familie ter plekke bewerken",
+ "cmd.mod.family_finish": "Familiebewerking voltooien",
+ "cmd.mod.family_cancel": "Familiebewerking annuleren",
+ "fam_inplace.already": "Er wordt al een familie bewerkt: voltooi of annuleer die eerst",
+ "fam_inplace.one_instance": "Selecteer één familie-instantie",
+ "fam_inplace.edit_hint": "Bewerk de onderdelen met een willekeurig gereedschap en voltooi dan: elke instantie wordt bijgewerkt",
+ "fam_inplace.not_editing": "Er wordt geen familie bewerkt",
+ "fam_inplace.updated": "Familie bijgewerkt in elke instantie",
+ "fam_inplace.cancelled": "Familiebewerking geannuleerd",
+ "fam_inplace.bar_title": "Familie ter plekke bewerken",
+ "fam_inplace.advanced": "Geavanceerde editor"
+}

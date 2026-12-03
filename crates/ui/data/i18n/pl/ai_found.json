@@ -21,22 +21,30 @@
  "ai_found.legend.row_tip": "Kliknij, aby zaznaczyć te elementy",
  "ai_found.legend.empty_value": "Brak wartości",
  "ai_found.legend.other": {
-  "one": "# dodatkowa wartość",
-  "other": "# dodatkowych wartości"
+  "one": "jeszcze # wartość",
+  "few": "jeszcze # wartości",
+  "many": "jeszcze # wartości",
+  "other": "jeszcze # wartości"
  },
  "ai_found.view.title": "Widok asystenta AI",
  "ai_found.view.reset": "Resetuj widok",
  "ai_found.view.reset_tip": "Przywróć widok sprzed zmiany przez asystenta AI",
  "ai_found.view.shown": {
-  "one": "# element pokazany",
-  "other": "# elementów pokazanych"
+  "one": "Pokazano # element",
+  "few": "Pokazano # elementy",
+  "many": "Pokazano # elementów",
+  "other": "Pokazano # elementu"
  },
  "ai_found.view.isolated": {
-  "one": "# element wyizolowany",
-  "other": "# elementów wyizolowanych"
+  "one": "Wyizolowano # element",
+  "few": "Wyizolowano # elementy",
+  "many": "Wyizolowano # elementów",
+  "other": "Wyizolowano # elementu"
  },
  "ai_found.view.hidden": {
-  "one": "# element ukryty",
-  "other": "# elementów ukrytych"
+  "one": "Ukryto # element",
+  "few": "Ukryto # elementy",
+  "many": "Ukryto # elementów",
+  "other": "Ukryto # elementu"
  }
 }

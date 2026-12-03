@@ -40,5 +40,11 @@
  "origin.unknown": "ajaloos puudub",
  "origin.held": "Muudetud käsitsi: retsepti uuesti käivitamine jätab selle nii, nagu on",
  "origin.rebuilt": "Retsepti uuesti käivitamine ehitab selle uuesti; muuda käsitsi, et see jääks nii, nagu on",
- "origin.ai_values": "Tehisintellekti täidetud väärtusi: {n}, kontrollimata: {open}"
+ "origin.ai_values": "Tehisintellekti täidetud väärtusi: {n}, kontrollimata: {open}",
+ "value_source.badge": "allikas",
+ "value_source.tip.title": "Väärtuse allikas",
+ "value_source.tip.page": "Lk {n}",
+ "value_source.tip.conf": "Kindlus {p}%",
+ "value_source.tip.att": "Lisatud dokument #{id}",
+ "value_source.precise": "Täpne režiim: tehisintellekti perekonnad peavad viitama igale mõõdule"
 }

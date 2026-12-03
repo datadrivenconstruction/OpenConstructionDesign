@@ -1,0 +1,13 @@
+{
+ "cmd.mod.family_edit": "Editar familia en contexto",
+ "cmd.mod.family_finish": "Terminar edición de familia",
+ "cmd.mod.family_cancel": "Cancelar edición de familia",
+ "fam_inplace.already": "Ya se está editando una familia: termínela o cancélela primero",
+ "fam_inplace.one_instance": "Seleccione una instancia de familia",
+ "fam_inplace.edit_hint": "Edite las partes con cualquier herramienta y termine: todas las instancias se actualizan",
+ "fam_inplace.not_editing": "No se está editando ninguna familia",
+ "fam_inplace.updated": "Familia actualizada en todas las instancias",
+ "fam_inplace.cancelled": "Edición de familia cancelada",
+ "fam_inplace.bar_title": "Editando la familia en contexto",
+ "fam_inplace.advanced": "Editor avanzado"
+}

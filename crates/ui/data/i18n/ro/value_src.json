@@ -40,5 +40,11 @@
  "origin.unknown": "nu se află în istoric",
  "origin.held": "Editat manual: o nouă rulare a rețetei îl lasă neschimbat",
  "origin.rebuilt": "O nouă rulare a rețetei îl reconstruiește; editați-l manual pentru a-l păstra",
- "origin.ai_values": "Valori completate de AI: {n}, neverificate: {open}"
+ "origin.ai_values": "Valori completate de AI: {n}, neverificate: {open}",
+ "value_source.badge": "sur.",
+ "value_source.tip.title": "Sursa valorii",
+ "value_source.tip.page": "Pagina {n}",
+ "value_source.tip.conf": "Încredere {p}%",
+ "value_source.tip.att": "Document atașat #{id}",
+ "value_source.precise": "Mod precis: familiile AI trebuie să citeze fiecare dimensiune"
 }

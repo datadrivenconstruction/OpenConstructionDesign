@@ -9,6 +9,7 @@
  "open_summary.no_report": "Bu projenin içe aktarma raporu yok",
  "open_summary.sec.native": "Düzenlenebilir elemanlar: {n}",
  "open_summary.sec.mesh": "Mesh olarak: {n}",
+ "open_summary.sec.approx": "Yaklaşık: {n}",
  "open_summary.sec.skipped": "Atlanan: {n}",
  "open_summary.sec.notes": "Notlar: {n}",
  "open_summary.mesh_hint": "Bir mesh taşınabilir ve silinebilir, ancak boyutu değerlerle düzenlenemez.",

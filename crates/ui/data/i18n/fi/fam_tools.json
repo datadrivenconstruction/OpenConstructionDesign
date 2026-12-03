@@ -2,5 +2,7 @@
  "api.cmd.family_read": "Lue projektin perheen määritysteksti",
  "api.cmd.family_validate": "Tarkista perheen määritysteksti",
  "api.cmd.family_reference": "Lue perheen määritystekstin ohje",
- "api.cmd.family_draft": "Tarjoa perhemääritys luonnoksena perhe-editorissa"
+ "api.cmd.family_draft": "Tarjoa perhemääritys luonnoksena perhe-editorissa",
+ "api.cmd.family_find": "Hae tunnettu perhe",
+ "ai.fam_find.exact": "{name} on tunnettu perhe: vain sen luvut asetettiin, mallilta ei kysytty."
 }

@@ -26,6 +26,7 @@
  "orient_cube.menu.style": "Visningsstil",
  "orient_cube.menu.layout": "Layout",
  "orient_cube.menu.off": "Tillbaka till en vy",
+ "orient_cube.menu.detail": "Detaljnivå",
  "orient_cube.detail.template": "Enligt vymallen",
  "orient_cube.detail.plan": "Styrs av planens vymall",
  "orient_cube.empty.title": "Ingen fasad för den här rutan",

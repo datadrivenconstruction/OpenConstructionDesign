@@ -5,7 +5,7 @@
  "ai.settings.unit_money": "valuta",
  "ai.settings.unit_tokens": "tokens",
  "ai.settings.unit_secs": "sekunder",
- "ai.settings.limits_defaults": "Standardgrænser: {tokens} tokens og {secs} s pr. tur, ingen omkostningsgrænse. På kommandolinjen: ddc ai --max-tokens, --max-time-s, --budget-usd.",
+ "ai.settings.limits_defaults": "Standardgrænser: {tokens} tokens og {secs} s pr. tur, ingen omkostningsgrænse. Kommandolinjen sætter dem med grænseindstillingerne i ddc ai (se ddc ai help).",
  "ai.settings.unit_price": "pr. 1 mio. tokens",
  "ai.settings.limits_hint": "0 betyder ingen grænse. En værdi, der afvises, lader den forrige grænse blive.",
  "ai.settings.play_build": "Afspil opbygningen efter Anvend",

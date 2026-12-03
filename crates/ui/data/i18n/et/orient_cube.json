@@ -26,6 +26,7 @@
  "orient_cube.menu.style": "Kuvastiil",
  "orient_cube.menu.layout": "Paigutus",
  "orient_cube.menu.off": "Tagasi ühe vaate juurde",
+ "orient_cube.menu.detail": "Detailsustase",
  "orient_cube.detail.template": "Nagu vaatemall",
  "orient_cube.detail.plan": "Määratud plaani vaatemalli järgi",
  "orient_cube.empty.title": "Sellel paneelil pole fassaadi",

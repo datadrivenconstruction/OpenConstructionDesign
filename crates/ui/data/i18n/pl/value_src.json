@@ -40,5 +40,11 @@
  "origin.unknown": "brak w historii",
  "origin.held": "Edytowane ręcznie: ponowne uruchomienie przepisu pozostawia je bez zmian",
  "origin.rebuilt": "Ponowne uruchomienie przepisu odbuduje je; edytuj ręcznie, aby zostało bez zmian",
- "origin.ai_values": "Wartości wypełnione przez AI: {n}, niezweryfikowane: {open}"
+ "origin.ai_values": "Wartości wypełnione przez AI: {n}, niezweryfikowane: {open}",
+ "value_source.badge": "źr.",
+ "value_source.tip.title": "Źródło wartości",
+ "value_source.tip.page": "Strona {n}",
+ "value_source.tip.conf": "Pewność {p}%",
+ "value_source.tip.att": "Załączony dokument #{id}",
+ "value_source.precise": "Tryb precyzyjny: rodziny AI muszą podawać każdy wymiar"
 }

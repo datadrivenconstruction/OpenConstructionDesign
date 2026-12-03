@@ -7,12 +7,12 @@
   "one": "# aviso no modelo. Clique para mostrá-lo.",
   "other": "# avisos no modelo. Clique para ver a lista."
  },
- "faults.title": "Model faults: {n}",
- "faults.none": "No errors or warnings.",
+ "faults.title": "Falhas do modelo: {n}",
+ "faults.none": "Sem erros nem avisos.",
  "faults.cat.wall": "Wall",
  "faults.cat.slab": "Slab",
  "faults.cat.opening": "Opening",
- "faults.cat.curtain_wall": "Curtain wall",
+ "faults.cat.curtain_wall": "Parede-cortina",
  "faults.cat.ramp": "Ramp",
  "faults.cat.zone": "Zone"
 }

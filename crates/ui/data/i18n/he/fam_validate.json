@@ -22,5 +22,15 @@
  "fam.val.budget": "ההגדרה חורגת ממגבלת הגודל",
  "fam.val.budget.hint": "חלקו למשפחות קטנות יותר או הפחיתו את הכמויות.",
  "fam.val.eval_timeout": "הבדיקה ארכה זמן רב מדי",
- "fam.val.eval_timeout.hint": "פשטו את ההגדרה."
+ "fam.val.eval_timeout.hint": "פשטו את ההגדרה.",
+ "fam.val.missing_meta": "במשפחה חסרים נתונים סטנדרטיים",
+ "fam.val.missing_meta.hint": "הוסיפו version, uid, kind, Description, Manufacturer, CostUnit וקוד סיווג.",
+ "fam.val.no_symbol": "למשפחה אין סמל בתכנית",
+ "fam.val.no_symbol.hint": "הוסיפו סמל: התכנית מציגה סמל, לא את הגוף החתוך.",
+ "fam.val.mep_no_connector": "למשפחת המערכות אין מחבר",
+ "fam.val.mep_no_connector.hint": "הוסיפו מחבר כדי שהמשפחה תתחבר לרשת צינורות, תעלות או כבלים.",
+ "fam.val.literal_material": "לגוף יש חומר קבוע",
+ "fam.val.literal_material.hint": "תנו לגוף פרמטר חומר כדי שאפשר יהיה לשנות את הגימור.",
+ "fam.val.small_body_coarse": "גוף קטן מוצג ברמת פירוט גסה",
+ "fam.val.small_body_coarse.hint": "הציגו גופים קטנים רק ברמות פירוט עדינות יותר."
 }

@@ -9,6 +9,7 @@
  "open_summary.no_report": "У цього проєкту немає звіту імпорту",
  "open_summary.sec.native": "Редаговані елементи: {n}",
  "open_summary.sec.mesh": "Як полігональна сітка: {n}",
+ "open_summary.sec.approx": "Наближено: {n}",
  "open_summary.sec.skipped": "Пропущено: {n}",
  "open_summary.sec.notes": "Примітки: {n}",
  "open_summary.mesh_hint": "Полігональну сітку можна переміщувати і видаляти, але її розміри не редагуються за значеннями.",

@@ -9,6 +9,7 @@
  "open_summary.no_report": "इस प्रोजेक्ट में आयात रिपोर्ट नहीं है",
  "open_summary.sec.native": "संपादनयोग्य एलिमेंट: {n}",
  "open_summary.sec.mesh": "मेश के रूप में: {n}",
+ "open_summary.sec.approx": "अनुमानित: {n}",
  "open_summary.sec.skipped": "छोड़े गए: {n}",
  "open_summary.sec.notes": "नोट: {n}",
  "open_summary.mesh_hint": "मेश को हिलाया और हटाया जा सकता है, लेकिन उसका आकार मानों से नहीं बदला जा सकता।",

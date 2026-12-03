@@ -5,7 +5,7 @@
  "ai.settings.unit_money": "валюта",
  "ai.settings.unit_tokens": "токен",
  "ai.settings.unit_secs": "секунд",
- "ai.settings.limits_defaults": "Әдепкі шектеулер: бір айналымға {tokens} токен және {secs} с, шығын шегі жоқ. Пәрмен жолында: ddc ai --max-tokens, --max-time-s, --budget-usd.",
+ "ai.settings.limits_defaults": "Әдепкі шектеулер: әр қадамға {tokens} токен және {secs} s, шығынға шектеу жоқ. Пәрмен жолы оларды ddc ai лимит опцияларымен орнатады (ddc ai help қараңыз).",
  "ai.settings.unit_price": "1 млн токенге",
  "ai.settings.limits_hint": "0 — шек жоқ дегенді білдіреді. Қабылданбаған мән алдыңғы шекті қалдырады.",
  "ai.settings.play_build": "Қолданудан кейін құрылысты ойнату",

@@ -345,7 +345,7 @@
  "gen.why.e.hvac_sys_fcu_void": "{sys}: ang ceiling void na {void} m ay masyadong mababaw para sa mga duct, ang {peak} W/m2 ay sobra para sa mga panel",
  "gen.why.e.hvac_sys_fcu_dense": "{sys}: ang peak cooling ng silid na {peak} W/m2 ay masyadong siksik para sa all-air",
  "gen.why.e.hvac_sys_vav": "{sys}: ang ceiling void na {void} m ay kasya ang mga duct, ang peak cooling ng silid na {peak} W/m2 ay kasya sa all-air",
- "gen.why.e.hvac_plant": "{plant}: heating {heat} kW, cooling {cool} kW",
+ "gen.why.e.hvac_plant": "{plant}: pag-init {heat} kW, pagpapalamig {cool} kW",
  "gen.why.e.hvac_supply": "supply air {q} m3/h sa {dt} K na mas mababa sa silid sa pamamagitan ng {n} VAV box",
  "gen.why.e.hvac_ducts": "{n} takbo ng duct na may {fit} fitting; {over} ang lampas sa velocity cap",
  "gen.why.e.hvac_fan": "supply fan {dp} Pa ({ext} Pa sa critical path papunta sa terminal {t}), motor na {kw} kW; SFP {sfp} na hindi hihigit sa {max}",
@@ -382,7 +382,7 @@
  "gen.rule.mep.coord.clear_duct.desc": "Malinaw na puwang sa pagitan ng duct at ng isa pang takbo kung saan ang mas mababa rito ay binibilang na soft clash.",
  "gen.rule.mep.coord.clear_elec_wet.title": "Clearance ng kuryente sa tubig",
  "gen.rule.mep.coord.clear_elec_wet.desc": "Malinaw na puwang sa pagitan ng kuryente at tubo ng tubig kung saan ang mas mababa rito ay binibilang na soft clash.",
- "gen.rule.mep.hvac.dedicated_oa.title": "Dedicated outdoor air",
+ "gen.rule.mep.hvac.dedicated_oa.title": "Dedikadong outdoor air",
  "gen.rule.mep.hvac.dedicated_oa.desc": "Ang mga silid na may mga tag na ito (operating room, isolation room) ay nagkakaroon ng sariling 100 % outdoor air unit na may sariling shaft, duct at fire damper; ang pangkalahatang unit ang naglilingkod sa iba. Kapag walang puwang ang ceiling void o bubong para sa pangalawang sistema, isang unit ang naglilingkod sa lahat.",
  "gen.rule.mep.hvac.dedicated_min_face.title": "Pinakamababang mukha ng dedicated terminal",
  "gen.rule.mep.hvac.dedicated_min_face.desc": "Pinakamababang mukha ng terminal sa ibabaw ng sahig na maaaring kailanganin ng dedicated outdoor air system; sa ibaba nito, nananatili ang mga silid sa pangkalahatang unit."

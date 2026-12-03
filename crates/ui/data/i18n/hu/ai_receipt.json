@@ -23,5 +23,10 @@
  "ai.receipt.promote_failed": "A családot nem lehetett működőképessé tenni",
  "cmd.ai.receipt_undo": "Utolsó MI-terv visszavonása",
  "ai.receipt.play": "Építés lejátszása",
- "ai.receipt.play.tip": "Nézze, ahogy ez a módosítás felépül, a kamera követi"
+ "ai.receipt.play.tip": "Nézze, ahogy ez a módosítás felépül, a kamera követi",
+ "ai.receipt.keep_family": "Új család: {name}",
+ "ai.receipt.keep": "Megtartás a könyvtáramban",
+ "ai.receipt.keep.tip": "Elmenti ezt a családot a könyvtármappába, hogy a következő projekt már csak a számait állítsa be",
+ "ai.receipt.kept": "A család a könyvtárában van",
+ "ai.receipt.keep_failed": "A család nem lett megtartva: {why}"
 }

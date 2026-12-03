@@ -26,6 +26,7 @@
  "orient_cube.menu.style": "Visningsstil",
  "orient_cube.menu.layout": "Oppsett",
  "orient_cube.menu.off": "Tilbake til én visning",
+ "orient_cube.menu.detail": "Detaljnivå",
  "orient_cube.detail.template": "Som visningsmalen",
  "orient_cube.detail.plan": "Satt av planens visningsmal",
  "orient_cube.empty.title": "Ingen fasade for denne ruten",

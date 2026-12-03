@@ -40,5 +40,11 @@
  "origin.unknown": "לא בהיסטוריה",
  "origin.held": "נערך ידנית: הרצה חוזרת של המתכון משאירה אותו כפי שהוא",
  "origin.rebuilt": "הרצה חוזרת של המתכון בונה אותו מחדש; ערכו אותו ידנית כדי לשמור אותו כפי שהוא",
- "origin.ai_values": "ערכים שמולאו על ידי AI: {n}, לא אומתו: {open}"
+ "origin.ai_values": "ערכים שמולאו על ידי AI: {n}, לא אומתו: {open}",
+ "value_source.badge": "מקור",
+ "value_source.tip.title": "מקור הערך",
+ "value_source.tip.page": "עמוד {n}",
+ "value_source.tip.conf": "ודאות {p}%",
+ "value_source.tip.att": "מסמך מצורף #{id}",
+ "value_source.precise": "מצב מדויק: משפחות AI חייבות לצטט כל מידה"
 }

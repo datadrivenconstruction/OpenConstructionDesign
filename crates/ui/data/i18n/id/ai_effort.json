@@ -1,0 +1,8 @@
+{
+ "ai_effort.depth": "Kedalaman berpikir",
+ "ai_effort.depth_tip": "Berapa lama model berpikir sebelum menjawab. Berpikir lebih dalam lebih lambat dan lebih mahal. Jika layanan tidak mendukungnya, pengaturan ini tidak berpengaruh.",
+ "ai_effort.depth.auto": "Otomatis",
+ "ai_effort.depth.low": "Rendah",
+ "ai_effort.depth.medium": "Sedang",
+ "ai_effort.depth.high": "Tinggi"
+}

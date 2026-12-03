@@ -26,6 +26,7 @@
  "orient_cube.menu.style": "Estilo de exibição",
  "orient_cube.menu.layout": "Layout",
  "orient_cube.menu.off": "Voltar a uma vista",
+ "orient_cube.menu.detail": "Nível de detalhe",
  "orient_cube.detail.template": "Como o modelo de vista",
  "orient_cube.detail.plan": "Definido pelo modelo de vista da planta",
  "orient_cube.empty.title": "Não há alçado para este painel",

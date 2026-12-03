@@ -10,7 +10,9 @@
  "ai.issue.conflict": "Bu band ishlay olmaydi: {0}",
  "ai.issue.too_large": "{0} ta element o'zgaradi, bu {1} chegarasidan ko'p. Ruxsat kerak",
  "ai.issue.replan_failed": "Reja qayta hisoblanmadi. Modelning yangi nusxasi olinmoqda",
+ "ai.issue.card_partial": "Karta o'zgargan {1} qatordan dastlabki {0} tasini ko'rsatadi. Qo'llashda har bir o'zgarish tekshirilib, qayta solishtiriladi",
  "ai.issue.rule_more": "Dastlabki {0} tadan keyingi yana {1} ta qoida topilmasi ko'rsatilmagan. Hammasini ko'rish uchun modelda tekshiruvlarni ishga tushiring",
+ "ai.apply.parts": "{rows} qator {parts} qismda qo'llandi, bitta bekor qilish qadami",
  "ai.apply.running": "Reja qo'llanmoqda: {rows} qator yozildi, {step}/{steps} qadam",
  "ai.apply.busy": "Qo'llash yozilmoqda: tugashini kuting",
  "ai.apply.starting": "Reja qo'llanmoqda"

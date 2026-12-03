@@ -51,7 +51,7 @@
  "settings.lib_dir_desc": "Ang mga family file (.ddcf) na ilalagay dito ay lilitaw sa ilalim ng My library. Inililipat ng DDC_COMPONENTS_DIR ang folder.",
  "complib.fam.sprinkler_head": "Ulo ng Sprinkler",
  "complib.fam.fire_pump": "Pampasunog na Bomba",
- "complib.fam.pressurisation_fan": "Pressurisation Fan",
+ "complib.fam.pressurisation_fan": "Pressurisation fan",
  "complib.fam.lift_car": "Kabina ng Elevator",
  "complib.fam.lift_landing_door": "Pinto ng Landing ng Elevator",
  "complib.fam.lift_pit": "Hukay ng Elevator",

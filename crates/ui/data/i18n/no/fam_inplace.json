@@ -1,0 +1,13 @@
+{
+ "cmd.mod.family_edit": "Rediger familie på stedet",
+ "cmd.mod.family_finish": "Fullfør familieredigering",
+ "cmd.mod.family_cancel": "Avbryt familieredigering",
+ "fam_inplace.already": "En familie redigeres allerede: fullfør eller avbryt den først",
+ "fam_inplace.one_instance": "Velg én familieinstans",
+ "fam_inplace.edit_hint": "Rediger delene med et valgfritt verktøy og fullfør deretter: alle instanser oppdateres",
+ "fam_inplace.not_editing": "Ingen familie redigeres",
+ "fam_inplace.updated": "Familien er oppdatert i alle instanser",
+ "fam_inplace.cancelled": "Familieredigering avbrutt",
+ "fam_inplace.bar_title": "Redigerer familie på stedet",
+ "fam_inplace.advanced": "Avansert redigering"
+}

@@ -1,0 +1,21 @@
+{
+ "fam_params.title": "Parametri della famiglia",
+ "fam_params.types": "Tipi",
+ "fam_params.tip_type": "Parametro di tipo: ogni istanza di questo tipo lo segue. Inizia con = per una formula, ad es. = Larghezza / 2 - 50 mm",
+ "fam_params.tip_instance": "Parametro di istanza: solo questa istanza. Inizia con = per una formula",
+ "fam_params.show_if": "Mostra se",
+ "fam_params.body": "Corpo",
+ "fam_params.condition": "Condizione",
+ "fam_params.tip_condition": "Il corpo è visibile finché la condizione è vera, ad es. Larghezza > 1200 mm; vuoto lo mostra sempre",
+ "fam_params.dim": "Quota in parametro",
+ "fam_params.from": "Dal piano",
+ "fam_params.to": "Al piano",
+ "fam_params.name": "Parametro",
+ "fam_params.tip_name": "Nome del nuovo parametro di lunghezza; parte dalla distanza misurata, quindi nulla si sposta",
+ "fam_params.instance": "Parametro di istanza",
+ "fam_params.make": "Crea parametro",
+ "fam_params.type": "Tipo",
+ "fam_params.copy": "Copia tabella",
+ "fam_params.paste_hint": "Incolla celle da un foglio di calcolo: prima riga nomi dei parametri, prima colonna nomi dei tipi",
+ "fam_params.paste": "Applica tabella incollata"
+}

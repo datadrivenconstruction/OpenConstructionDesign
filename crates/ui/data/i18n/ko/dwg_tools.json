@@ -65,5 +65,8 @@
  "dwg_add.st.arc_bad": "세 점이 한 직선 위에 있거나 중복됨: 이 점들을 지나는 호가 없음",
  "dwg_add.st.text_added": "레이어 {layer}에 텍스트 추가됨",
  "dwg_add.st.circle_added": "레이어 {layer}에 원 추가됨",
- "dwg_add.st.arc_added": "레이어 {layer}에 호 추가됨"
+ "dwg_add.st.arc_added": "레이어 {layer}에 호 추가됨",
+ "dwg_add.length": "길이, m",
+ "dwg_add.length_hint": "클릭",
+ "dwg_add.length_tip": "입력한 길이: 클릭할 때마다 방향이 정해지고 다음 점은 이전 점에서 정확히 이 거리에 놓입니다. 비워 두면 클릭한 위치에 점이 놓입니다"
 }

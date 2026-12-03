@@ -1,8 +1,8 @@
 {
- "fam.name.clt_floor_panel": "CLT Floor Panel",
- "fam.name.glulam_beam": "Glulam Beam",
- "fam.name.glulam_column": "Glulam Column",
- "gen.group.timber": "Timber structure",
+ "fam.name.clt_floor_panel": "CLT floor panel",
+ "fam.name.glulam_beam": "Glulam beam",
+ "fam.name.glulam_column": "Glulam column",
+ "gen.group.timber": "Istrukturang kahoy",
  "gen.rule.timber.beam_span_max.desc": "Pinakamahabang span ng glulam beam sa pagitan ng dalawang haligi.",
  "gen.rule.timber.beam_span_max.title": "Limitasyon ng span ng beam",
  "gen.rule.timber.panel_w.desc": "Pinakamalapad na cross-laminated na floor panel; may dugtungan sa pagitan ng bawat isa.",

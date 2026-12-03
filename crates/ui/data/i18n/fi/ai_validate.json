@@ -10,7 +10,9 @@
  "ai.issue.conflict": "Tätä kohtaa ei voi suorittaa: {0}",
  "ai.issue.too_large": "{0} elementtiä muuttuisi, yli rajan {1}. Lupa vaaditaan",
  "ai.issue.replan_failed": "Suunnitelmaa ei voitu laskea uudelleen. Mallista otetaan uusi kopio",
+ "ai.issue.card_partial": "Kortti luettelee ensimmäiset {0} / {1} muuttuneesta rivistä. Jokainen muutos tarkistetaan ja verrataan uudelleen Käytä-vaiheessa",
  "ai.issue.rule_more": "{1} muuta sääntöhavaintoa ensimmäisten {0} jälkeen ei näytetä. Aja tarkistukset mallille nähdäksesi kaikki",
+ "ai.apply.parts": "Käytetty {rows} riviä {parts} osassa, yksi kumoamisaskel",
  "ai.apply.running": "Suunnitelmaa otetaan käyttöön: {rows} riviä kirjoitettu, vaihe {step}/{steps}",
  "ai.apply.busy": "Käyttöönottoa kirjoitetaan: odota, kunnes se valmistuu",
  "ai.apply.starting": "Suunnitelmaa otetaan käyttöön"

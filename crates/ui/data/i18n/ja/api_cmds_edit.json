@@ -12,7 +12,10 @@
  "api.cmd.create_level": "標高（メートル）でレベルを作成",
  "api.cmd.edit_level": "レベルの名前または立面高さを変更",
  "api.cmd.delete_level": "レベルを削除",
+ "api.cmd.set_value_source": "値の出典を記録",
  "api.cmd.place_rooms": "レベル内のすべての閉じた領域に部屋を配置",
+ "api.cmd.author_scene": "レベル、部屋、開口部、床、屋根、構造からなる記述済みのシーンを一度に作成",
+ "api.cmd.create_room": "壁、床、ドア、窓を含む部屋を一度に作成",
  "api.cmd.join_elements": "形状の結合を作成、解除、または切り替え",
  "api.cmd.place_footings": "レベル内のすべての柱の下に基礎を配置",
  "api.cmd.create_terrain": "測量点または傾斜面から地形を作成",
@@ -21,5 +24,12 @@
  "api.cmd.generate_block": "共通の敷地ルールで区画上の街区を計画",
  "api.cmd.measure_save": "計測をビューに保存",
  "api.cmd.edit_mass": "マスに履歴ステップを追加: 押し出し、勾配、シェル、フィレット、面取り、オフセット、分割",
- "api.cmd.mass_to_family": "マスのタイムラインからコンポーネントファミリを作成"
+ "api.cmd.mass_to_family": "マスのタイムラインからコンポーネントファミリを作成",
+ "api.cmd.make_family": "対象からコンポーネントファミリを作成。対象は1つのインスタンスになります",
+ "api.cmd.elem_describe": "1つの要素の全パラメータを種類、単位、値とともに一覧表示",
+ "api.cmd.elem_set": "1つの要素の1つのパラメータを設定",
+ "api.cmd.elem_set_type": "1つの要素に別のタイプまたはそのタイプのコピーを割り当て",
+ "api.cmd.mate_connectors": "2つのコンポーネントをコネクタで接続し、2番目を移動",
+ "api.cmd.suggest_connections": "あらゆる材料の部材に対するタイプ付き接合。ファミリと理由付き",
+ "api.cmd.check_connections": "接合部の間隔、縁端、干渉の指摘と修正のヒント"
 }

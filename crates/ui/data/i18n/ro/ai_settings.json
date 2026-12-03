@@ -5,7 +5,7 @@
  "ai.settings.unit_money": "monedă",
  "ai.settings.unit_tokens": "tokeni",
  "ai.settings.unit_secs": "secunde",
- "ai.settings.limits_defaults": "Limite implicite: {tokens} tokeni și {secs} s pe tură, fără limită de cost. În linia de comandă: ddc ai --max-tokens, --max-time-s, --budget-usd.",
+ "ai.settings.limits_defaults": "Limite implicite: {tokens} tokeni și {secs} s pe tură, fără limită de cost. Linia de comandă le stabilește cu opțiunile de limită ale ddc ai (vezi ddc ai help).",
  "ai.settings.unit_price": "la 1M tokeni",
  "ai.settings.limits_hint": "0 înseamnă fără limită. O valoare refuzată lasă în vigoare limita anterioară.",
  "ai.settings.play_build": "Redă construcția după Aplică",

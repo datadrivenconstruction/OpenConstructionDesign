@@ -40,5 +40,11 @@
  "origin.unknown": "不在历史记录中",
  "origin.held": "已手动编辑：重新运行配方时将保持原样",
  "origin.rebuilt": "重新运行配方会将其重建；如需保持原样，请手动编辑",
- "origin.ai_values": "由 AI 填写的值：{n}，未验证：{open}"
+ "origin.ai_values": "由 AI 填写的值：{n}，未验证：{open}",
+ "value_source.badge": "来源",
+ "value_source.tip.title": "值的来源",
+ "value_source.tip.page": "第 {n} 页",
+ "value_source.tip.conf": "置信度 {p}%",
+ "value_source.tip.att": "附件文档 #{id}",
+ "value_source.precise": "精确模式：AI 族必须注明每个尺寸的来源"
 }

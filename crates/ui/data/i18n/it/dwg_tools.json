@@ -65,5 +65,8 @@
  "dwg_add.st.arc_bad": "I tre punti sono allineati o ripetuti: nessun arco passa per essi",
  "dwg_add.st.text_added": "Testo aggiunto sul livello {layer}",
  "dwg_add.st.circle_added": "Cerchio aggiunto sul livello {layer}",
- "dwg_add.st.arc_added": "Arco aggiunto sul livello {layer}"
+ "dwg_add.st.arc_added": "Arco aggiunto sul livello {layer}",
+ "dwg_add.length": "Lunghezza, m",
+ "dwg_add.length_hint": "clic",
+ "dwg_add.length_tip": "Lunghezza digitata: ogni clic imposta la direzione e il punto successivo si trova esattamente a questa distanza dal precedente. Vuoto: il punto è dove clicchi"
 }

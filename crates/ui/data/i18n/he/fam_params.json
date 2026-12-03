@@ -1,0 +1,21 @@
+{
+ "fam_params.title": "פרמטרי משפחה",
+ "fam_params.types": "סוגים",
+ "fam_params.tip_type": "פרמטר סוג: כל מופע של הסוג הזה עוקב אחריו. התחילו ב-= לנוסחה, למשל = רוחב / 2 - 50 mm",
+ "fam_params.tip_instance": "פרמטר מופע: המופע הזה בלבד. התחילו ב-= לנוסחה",
+ "fam_params.show_if": "הצג אם",
+ "fam_params.body": "גוף",
+ "fam_params.condition": "תנאי",
+ "fam_params.tip_condition": "הגוף מוצג כל עוד התנאי מתקיים, למשל רוחב > 1200 mm; ריק מציג אותו תמיד",
+ "fam_params.dim": "מידה לפרמטר",
+ "fam_params.from": "ממישור",
+ "fam_params.to": "למישור",
+ "fam_params.name": "פרמטר",
+ "fam_params.tip_name": "שם פרמטר האורך החדש; הוא מתחיל במרחק שנמדד, כך שדבר לא זז",
+ "fam_params.instance": "פרמטר מופע",
+ "fam_params.make": "צור פרמטר",
+ "fam_params.type": "סוג",
+ "fam_params.copy": "העתק טבלה",
+ "fam_params.paste_hint": "הדביקו תאים מגיליון אלקטרוני: שורה ראשונה שמות פרמטרים, עמודה ראשונה שמות סוגים",
+ "fam_params.paste": "החל טבלה מודבקת"
+}

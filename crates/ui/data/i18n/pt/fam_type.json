@@ -1,0 +1,6 @@
+{
+ "fam_type.not_kind": "o tipo não é um tipo de porta ou janela deste vão",
+ "fam_type.pick": "Tipo",
+ "fam_type.pick_tip": "Tipo de porta ou janela das famílias carregadas: o próximo vão colocado adota-o",
+ "fam_type.props_tip": "Tipo do vão selecionado: o seu tamanho e o corte da parede seguem o tipo"
+}

@@ -12,7 +12,10 @@
  "api.cmd.create_level": "Een verdieping aanmaken op een hoogteligging in meters",
  "api.cmd.edit_level": "Verdieping hernoemen of de hoogte wijzigen",
  "api.cmd.delete_level": "Verdieping verwijderen",
+ "api.cmd.set_value_source": "Legt vast waar een waarde vandaan komt",
  "api.cmd.place_rooms": "Een ruimte plaatsen in elk gesloten gebied van een verdieping",
+ "api.cmd.author_scene": "Bouwt in één stap een beschreven scène van verdiepingen, ruimten, openingen, vloeren, daken en constructie",
+ "api.cmd.create_room": "Maakt in één stap een ruimte met wanden, vloer, deuren en ramen",
  "api.cmd.join_elements": "Geometrieverbindingen samenvoegen, opheffen of wisselen",
  "api.cmd.place_footings": "Een funderingspunt plaatsen onder elke kolom van een verdieping",
  "api.cmd.create_terrain": "Maak een terrein van meetpunten of een hellend vlak",
@@ -21,5 +24,12 @@
  "api.cmd.generate_block": "Plan een bouwblok met gebouwen op percelen met gedeelde terreinregels",
  "api.cmd.measure_save": "Sla een meting op in een weergave",
  "api.cmd.edit_mass": "Voeg een geschiedenisstap toe aan een massa: extruderen, helling, schil, afronding, afschuining, offset of splitsen",
- "api.cmd.mass_to_family": "Maak een componentfamilie van een massatijdlijn"
+ "api.cmd.mass_to_family": "Maak een componentfamilie van een massatijdlijn",
+ "api.cmd.make_family": "Maakt een componentfamilie van het doel; het doel wordt één instantie",
+ "api.cmd.elem_describe": "Toont elke parameter van een element met soort, eenheid en waarde",
+ "api.cmd.elem_set": "Stelt één parameter van een element in",
+ "api.cmd.elem_set_type": "Geeft een element een ander type of een kopie van zijn type",
+ "api.cmd.mate_connectors": "Verbindt twee componenten op hun connectoren en verplaatst de tweede",
+ "api.cmd.suggest_connections": "Getypeerde verbindingen voor delen van elk materiaal, met de familie en de reden",
+ "api.cmd.check_connections": "Bevindingen over afstand, rand en botsing van verbindingen, met oplossingstips"
 }

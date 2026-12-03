@@ -1,6 +1,8 @@
 {
  "prop_head.of_type": {
   "one": "# tego typu",
+  "few": "# tego typu",
+  "many": "# tego typu",
   "other": "# tego typu"
  },
  "prop_head.override_tip": "Różni się od typu, kliknij, aby zresetować",

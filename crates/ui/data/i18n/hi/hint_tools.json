@@ -9,7 +9,7 @@
  "cmd.mass.blend": "ब्लेंड",
  "cmd.mass.swept_blend": "स्वीप्ट ब्लेंड",
  "cmd.mass.void": "वॉइड फ़ॉर्म",
- "cmd.mass.push_pull": "Push/Pull",
+ "cmd.mass.push_pull": "धकेलें/खींचें",
  "cmd.mass.fillet": "फ़िलेट",
  "cmd.mass.chamfer": "चैम्फ़र",
  "cmd.mass.shell": "शेल",

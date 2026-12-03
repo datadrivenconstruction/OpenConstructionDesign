@@ -12,7 +12,10 @@
  "api.cmd.create_level": "미터 단위 표고에 레벨 만들기",
  "api.cmd.edit_level": "레벨 이름 변경 또는 고도 변경",
  "api.cmd.delete_level": "레벨 삭제",
+ "api.cmd.set_value_source": "값의 출처를 기록",
  "api.cmd.place_rooms": "레벨의 닫힌 모든 영역에 실 배치",
+ "api.cmd.author_scene": "레벨, 실, 개구부, 바닥, 지붕, 구조로 설명된 장면을 한 번에 생성",
+ "api.cmd.create_room": "벽, 바닥, 문, 창이 있는 실을 한 번에 생성",
  "api.cmd.join_elements": "요소 결합, 결합 해제 또는 결합 방식 전환",
  "api.cmd.place_footings": "레벨의 모든 기둥 아래에 기초 배치",
  "api.cmd.create_terrain": "측량점 또는 경사면으로 지형 만들기",
@@ -21,5 +24,12 @@
  "api.cmd.generate_block": "공통 대지 규칙을 적용하여 대지 위의 건물 블록 계획",
  "api.cmd.measure_save": "측정값을 뷰에 저장",
  "api.cmd.edit_mass": "매스에 이력 단계 추가: 밀기, 초안, 쉘, 필렛, 모따기, 오프셋 또는 분할",
- "api.cmd.mass_to_family": "매스 타임라인에서 구성 요소 패밀리 생성"
+ "api.cmd.mass_to_family": "매스 타임라인에서 구성 요소 패밀리 생성",
+ "api.cmd.make_family": "대상으로 컴포넌트 패밀리를 만듭니다. 대상은 하나의 인스턴스가 됩니다",
+ "api.cmd.elem_describe": "한 요소의 모든 매개변수를 종류, 단위, 값과 함께 나열",
+ "api.cmd.elem_set": "한 요소의 매개변수 하나를 설정",
+ "api.cmd.elem_set_type": "한 요소에 다른 유형 또는 그 유형의 복사본을 지정",
+ "api.cmd.mate_connectors": "두 컴포넌트를 커넥터에서 결합하고 두 번째를 이동",
+ "api.cmd.suggest_connections": "모든 재료의 부재에 대한 유형별 접합, 패밀리와 이유 포함",
+ "api.cmd.check_connections": "접합부의 간격, 연단, 간섭 발견 사항과 수정 힌트"
 }

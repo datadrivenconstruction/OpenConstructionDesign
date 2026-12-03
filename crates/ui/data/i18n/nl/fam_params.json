@@ -1,0 +1,21 @@
+{
+ "fam_params.title": "Familieparameters",
+ "fam_params.types": "Typen",
+ "fam_params.tip_type": "Typeparameter: elke instantie van dit type volgt. Begin met = voor een formule, bv. = Breedte / 2 - 50 mm",
+ "fam_params.tip_instance": "Instantieparameter: alleen deze instantie. Begin met = voor een formule",
+ "fam_params.show_if": "Tonen als",
+ "fam_params.body": "Lichaam",
+ "fam_params.condition": "Voorwaarde",
+ "fam_params.tip_condition": "Het lichaam is zichtbaar zolang de voorwaarde geldt, bv. Breedte > 1200 mm; leeg toont het altijd",
+ "fam_params.dim": "Maat naar parameter",
+ "fam_params.from": "Vanaf vlak",
+ "fam_params.to": "Tot vlak",
+ "fam_params.name": "Parameter",
+ "fam_params.tip_name": "Naam van de nieuwe lengteparameter; hij start bij de gemeten afstand, dus er verschuift niets",
+ "fam_params.instance": "Instantieparameter",
+ "fam_params.make": "Parameter maken",
+ "fam_params.type": "Type",
+ "fam_params.copy": "Tabel kopiëren",
+ "fam_params.paste_hint": "Plak cellen uit een spreadsheet: eerste rij parameternamen, eerste kolom typenamen",
+ "fam_params.paste": "Geplakte tabel toepassen"
+}

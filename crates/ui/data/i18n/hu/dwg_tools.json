@@ -65,5 +65,8 @@
  "dwg_add.st.arc_bad": "A három pont egy egyenesre esik vagy megismétlődik: ezeken át nem húzható ív",
  "dwg_add.st.text_added": "Szöveg hozzáadva a(z) {layer} rétegre",
  "dwg_add.st.circle_added": "Kör hozzáadva a(z) {layer} rétegre",
- "dwg_add.st.arc_added": "Ív hozzáadva a(z) {layer} rétegre"
+ "dwg_add.st.arc_added": "Ív hozzáadva a(z) {layer} rétegre",
+ "dwg_add.length": "Hossz, m",
+ "dwg_add.length_hint": "kattintás",
+ "dwg_add.length_tip": "Megadott hossz: minden kattintás meghatározza az irányt, a következő pont pontosan ekkora távolságra van az előzőtől. Üresen: a pont ott van, ahová kattint"
 }

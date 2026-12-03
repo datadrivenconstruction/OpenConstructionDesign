@@ -26,6 +26,7 @@
  "orient_cube.menu.style": "Styl wyświetlania",
  "orient_cube.menu.layout": "Układ",
  "orient_cube.menu.off": "Powrót do jednego widoku",
+ "orient_cube.menu.detail": "Poziom szczegółowości",
  "orient_cube.detail.template": "Jak szablon widoku",
  "orient_cube.detail.plan": "Ustawiony przez szablon widoku rzutu",
  "orient_cube.empty.title": "Brak elewacji dla tego panelu",

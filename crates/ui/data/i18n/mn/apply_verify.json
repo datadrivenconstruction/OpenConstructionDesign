@@ -12,5 +12,6 @@
  "apply_verify.kind.created": "үүсгэсэн",
  "apply_verify.kind.changed": "өөрчлөгдсөн",
  "apply_verify.kind.deleted": "устгасан",
- "apply_verify.card.type_row": "Төрөл {type} · {n} элемент өөрчлөлтийг авна"
+ "apply_verify.card.type_row": "Төрөл {type} · {n} элемент өөрчлөлтийг авна",
+ "apply_verify.diff.beyond": "Ноорогийн эхний {n} мөрийн дараах нэг өөрчлөлт хэрэгжсэнээс ялгаатай."
 }

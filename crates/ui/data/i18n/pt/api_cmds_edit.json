@@ -12,7 +12,10 @@
  "api.cmd.create_level": "Criar um pavimento em uma cota, em metros",
  "api.cmd.edit_level": "Renomear um pavimento ou alterar sua cota",
  "api.cmd.delete_level": "Excluir um pavimento",
+ "api.cmd.set_value_source": "Regista a origem de um valor",
  "api.cmd.place_rooms": "Posicionar um ambiente em cada região fechada de um pavimento",
+ "api.cmd.author_scene": "Constrói num só passo uma cena descrita de níveis, espaços, vãos, pavimentos, coberturas e estrutura",
+ "api.cmd.create_room": "Cria um espaço com paredes, pavimento, portas e janelas num só passo",
  "api.cmd.join_elements": "Unir, separar ou alternar junções de geometria",
  "api.cmd.place_footings": "Posicionar uma sapata sob cada pilar de um pavimento",
  "api.cmd.create_terrain": "Criar terreno a partir de pontos de levantamento ou de um plano inclinado",
@@ -21,5 +24,12 @@
  "api.cmd.generate_block": "Planificar um quarteirão de edifícios em lotes com regras de implantação partilhadas",
  "api.cmd.measure_save": "Guardar uma medição numa vista",
  "api.cmd.edit_mass": "Adicionar um passo de histórico a um volume: extrudir, rascunho, casca, concordância, chanfro, desfasamento ou divisão",
- "api.cmd.mass_to_family": "Criar uma família de componentes a partir da linha temporal de um volume"
+ "api.cmd.mass_to_family": "Criar uma família de componentes a partir da linha temporal de um volume",
+ "api.cmd.make_family": "Cria uma família de componentes a partir do alvo; o alvo passa a ser uma instância",
+ "api.cmd.elem_describe": "Lista todos os parâmetros de um elemento com tipo, unidade e valor",
+ "api.cmd.elem_set": "Define um parâmetro de um elemento",
+ "api.cmd.elem_set_type": "Atribui a um elemento outro tipo ou uma cópia do seu tipo",
+ "api.cmd.mate_connectors": "Une dois componentes pelos seus conectores, movendo o segundo",
+ "api.cmd.suggest_connections": "Ligações tipificadas para elementos de qualquer material, com a família e o motivo",
+ "api.cmd.check_connections": "Deteções de afastamento, bordo e colisão das ligações, com sugestões de correção"
 }

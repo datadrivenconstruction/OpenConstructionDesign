@@ -40,5 +40,11 @@
  "origin.unknown": "غير موجود في السجل",
  "origin.held": "حُرّر يدويًا: إعادة تشغيل الوصفة تتركه كما هو",
  "origin.rebuilt": "إعادة تشغيل الوصفة تعيد بناءه؛ حرّره يدويًا للإبقاء عليه كما هو",
- "origin.ai_values": "قيم ملأها الذكاء الاصطناعي: {n}، غير متحقق منها: {open}"
+ "origin.ai_values": "قيم ملأها الذكاء الاصطناعي: {n}، غير متحقق منها: {open}",
+ "value_source.badge": "مصدر",
+ "value_source.tip.title": "مصدر القيمة",
+ "value_source.tip.page": "الصفحة {n}",
+ "value_source.tip.conf": "الثقة {p}%",
+ "value_source.tip.att": "المستند المرفق #{id}",
+ "value_source.precise": "الوضع الدقيق: يجب أن تذكر عائلات الذكاء الاصطناعي مصدر كل بُعد"
 }

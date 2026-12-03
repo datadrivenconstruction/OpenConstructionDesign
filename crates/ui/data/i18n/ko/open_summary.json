@@ -9,6 +9,7 @@
  "open_summary.no_report": "이 프로젝트에는 가져오기 보고서가 없습니다",
  "open_summary.sec.native": "편집 가능한 요소: {n}",
  "open_summary.sec.mesh": "메시로: {n}",
+ "open_summary.sec.approx": "근사 처리: {n}",
  "open_summary.sec.skipped": "건너뜀: {n}",
  "open_summary.sec.notes": "비고: {n}",
  "open_summary.mesh_hint": "메시는 이동하고 삭제할 수 있지만 크기는 값으로 편집할 수 없습니다.",

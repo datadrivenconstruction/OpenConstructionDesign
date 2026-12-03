@@ -12,7 +12,10 @@
  "api.cmd.create_level": "Crear una planta a una cota en metros",
  "api.cmd.edit_level": "Renombrar una planta o cambiar su cota",
  "api.cmd.delete_level": "Eliminar una planta",
+ "api.cmd.set_value_source": "Registra de dónde procede un valor",
  "api.cmd.place_rooms": "Colocar un espacio en cada región cerrada de una planta",
+ "api.cmd.author_scene": "Construye en un paso una escena descrita de niveles, espacios, huecos, forjados, cubiertas y estructura",
+ "api.cmd.create_room": "Crea un espacio con sus muros, suelo, puertas y ventanas en un paso",
  "api.cmd.join_elements": "Unir, separar o cambiar las uniones de geometría",
  "api.cmd.place_footings": "Colocar una zapata bajo cada pilar de una planta",
  "api.cmd.create_terrain": "Crear un terreno a partir de puntos de levantamiento o de un plano inclinado",
@@ -21,5 +24,12 @@
  "api.cmd.generate_block": "Planificar una manzana de edificios en parcelas con reglas de emplazamiento compartidas",
  "api.cmd.measure_save": "Guardar una medición en una vista",
  "api.cmd.edit_mass": "Añade un paso de historial a una masa: extrusión, desmoldeo, envolvente, empalme, chaflán, desfase o división",
- "api.cmd.mass_to_family": "Crear una familia de componentes a partir de la cronología de una masa"
+ "api.cmd.mass_to_family": "Crear una familia de componentes a partir de la cronología de una masa",
+ "api.cmd.make_family": "Crea una familia de componentes a partir del objetivo; el objetivo pasa a ser una instancia",
+ "api.cmd.elem_describe": "Lista todos los parámetros de un elemento con tipo, unidad y valor",
+ "api.cmd.elem_set": "Fija un parámetro de un elemento",
+ "api.cmd.elem_set_type": "Da a un elemento otro tipo o una copia de su tipo",
+ "api.cmd.mate_connectors": "Une dos componentes por sus conectores, moviendo el segundo",
+ "api.cmd.suggest_connections": "Uniones tipificadas para miembros de cualquier material, con la familia y el motivo",
+ "api.cmd.check_connections": "Hallazgos de separación, borde e interferencia de las uniones, con pistas de corrección"
 }

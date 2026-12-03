@@ -26,6 +26,7 @@
  "orient_cube.menu.style": "Kiểu hiển thị",
  "orient_cube.menu.layout": "Bố cục",
  "orient_cube.menu.off": "Trở về một góc nhìn",
+ "orient_cube.menu.detail": "Mức chi tiết",
  "orient_cube.detail.template": "Theo mẫu góc nhìn",
  "orient_cube.detail.plan": "Do mẫu góc nhìn của mặt bằng đặt",
  "orient_cube.empty.title": "Ngăn này không có mặt đứng",

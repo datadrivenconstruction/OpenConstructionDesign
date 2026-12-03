@@ -19,6 +19,7 @@
  "ai.limit.name_output": "granica duljine odgovora",
  "ai.limit.name_filtered": "filtar usluge modela",
  "ai.limit.name_empty": "prazan odgovor",
+ "ai.limit.name_repeat": "ponovljeni odbijeni poziv",
  "ai.plan.cut": "Plan nepotpun: potez se zaustavio na: {what}. Sve što je prije dovršeno je ovdje, ali dijelovi nedostaju.",
  "ai.plan.cut_first": "Plan je nepotpun. Nastavite odavde ili označite „Primijeni plan kakav jest“.",
  "ai.plan.cut_accept": "Primijeni plan kakav jest",

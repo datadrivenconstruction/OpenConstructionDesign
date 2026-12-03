@@ -1,0 +1,8 @@
+{
+ "ai_effort.depth": "Profundidade de raciocínio",
+ "ai_effort.depth_tip": "Quanto tempo o modelo raciocina antes de responder. Um raciocínio mais profundo é mais lento e custa mais. Se o serviço não o suportar, a definição não tem efeito.",
+ "ai_effort.depth.auto": "Auto",
+ "ai_effort.depth.low": "Baixa",
+ "ai_effort.depth.medium": "Média",
+ "ai_effort.depth.high": "Alta"
+}

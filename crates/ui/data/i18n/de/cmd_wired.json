@@ -65,6 +65,7 @@
  "cls.err.long_system": "Der Systemname ist zu lang.",
  "cls.err.no_code": "Den zuzuweisenden Code eingeben.",
  "cls.err.not_text": "Ein Parameter mit diesem Namen existiert und enthält keinen Text je Element. Anderen Systemnamen wählen.",
+ "cls.err.scope_kind": "Dieses System enthält Codes der anderen Art (Elemente oder Typen). Einen anderen Systemnamen wählen.",
  "cls.err.other": "Die Codes wurden nicht geschrieben: {e}",
  "wprof.lead": "Der Umriss der Wand von ihrer Anfangsseite aus: entlang der Wand ab ihrem Anfang, Höhe über ihrer Basis. Punkte ziehen oder eingeben.",
  "wprof.rect": "Rechteck",

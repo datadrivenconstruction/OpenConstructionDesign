@@ -12,7 +12,10 @@
  "api.cmd.create_level": "Vytvořit podlaží ve výšce v metrech",
  "api.cmd.edit_level": "Přejmenovat podlaží nebo změnit jeho výšku",
  "api.cmd.delete_level": "Smazat podlaží",
+ "api.cmd.set_value_source": "Zaznamená, odkud hodnota pochází",
  "api.cmd.place_rooms": "Umístit místnost do každé uzavřené oblasti podlaží",
+ "api.cmd.author_scene": "Sestaví popsanou scénu z podlaží, místností, otvorů, podlah, střech a konstrukce jedním krokem",
+ "api.cmd.create_room": "Vytvoří místnost s jejími stěnami, podlahou, dveřmi a okny jedním krokem",
  "api.cmd.join_elements": "Spojit, rozpojit nebo přepnout spoje geometrie",
  "api.cmd.place_footings": "Umístit patku pod každý sloup podlaží",
  "api.cmd.create_terrain": "Vytvořit terén z bodů měření nebo ze šikmé roviny",
@@ -21,5 +24,12 @@
  "api.cmd.generate_block": "Naplánovat blok budov na pozemcích se společnými pravidly lokality",
  "api.cmd.measure_save": "Uložit měření do pohledu",
  "api.cmd.edit_mass": "Přidat krok historie do hmoty: vytažení, návrh, skořepina, zaoblení, zkosení, odsazení nebo rozdělení",
- "api.cmd.mass_to_family": "Vytvořit rodinu komponent z časové osy hmoty"
+ "api.cmd.mass_to_family": "Vytvořit rodinu komponent z časové osy hmoty",
+ "api.cmd.make_family": "Vytvoří rodinu komponent z cíle; cíl se stane jednou instancí",
+ "api.cmd.elem_describe": "Vypíše všechny parametry jednoho prvku s druhem, jednotkou a hodnotou",
+ "api.cmd.elem_set": "Nastaví jeden parametr jednoho prvku",
+ "api.cmd.elem_set_type": "Přiřadí jednomu prvku jiný typ nebo kopii jeho typu",
+ "api.cmd.mate_connectors": "Spojí dvě komponenty v jejich konektorech a druhou přesune",
+ "api.cmd.suggest_connections": "Typová spojení pro pruty z libovolného materiálu, s rodinou a důvodem",
+ "api.cmd.check_connections": "Zjištění o rozestupech, okrajích a kolizích spojů, s radami k opravě"
 }

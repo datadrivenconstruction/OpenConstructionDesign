@@ -15,5 +15,7 @@
  "match_type.same": "Već ovaj tip",
  "match_type.done": "Tip primijenjen: {n}",
  "match_type.done_skipped": "Tip primijenjen: {n}, preskočeno (prikvačeno ili zastakljeno): {skipped}",
- "match_type.failed": "Tip nije promijenjen: {err}"
+ "match_type.failed": "Tip nije promijenjen: {err}",
+ "match_type.kind.comp": "komponenta",
+ "match_type.refuse.family": "Druga obitelj: komponenta prima samo tip vlastite obitelji"
 }

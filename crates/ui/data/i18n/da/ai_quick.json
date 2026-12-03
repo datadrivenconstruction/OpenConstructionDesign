@@ -1,0 +1,15 @@
+{
+ "ai.quick.tip": "Hurtig familie: én kort anmodning til modellen i stedet for en lang chat",
+ "ai.quick.create": "Lav en familie ud fra denne tekst",
+ "ai.quick.model": "Model til hurtige familier",
+ "ai.quick.same": "Som chatten",
+ "ai.quick.note_current": "Den valgte model til hurtige familier er ikke tilgængelig i dette projekt; chattens model bruges.",
+ "ai.quick.done": "Familien {name} er klar som udkast. Tryk Anvend for at indlæse den.",
+ "ai.quick.fallback": "Den hurtige vej virkede ikke: {why}. Fortsætter på den normale måde.",
+ "ai.quick.why.cancelled": "den blev stoppet",
+ "ai.quick.why.no_answer": "modellen svarede ikke",
+ "ai.quick.why.cut": "svaret var for langt og blev afbrudt",
+ "ai.quick.why.invalid": "familien havde stadig fejl efter én reparation",
+ "ai.quick.why.not_here": "den er ikke tilgængelig i browseren",
+ "api.cmd.family_quick": "Lav en familie ud fra en beskrivelse med én modelanmodning"
+}

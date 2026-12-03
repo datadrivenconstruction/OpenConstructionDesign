@@ -190,5 +190,10 @@
  "unit.size_kb": "{n} KB",
  "unit.size_mb": "{n} MB",
  "settings.mesh_mem_val": "{used} / {cap} MB · {n}",
- "props.type_head": "प्रकार"
+ "props.type_head": "प्रकार",
+ "wall_ext.label": "दीवार की ओर",
+ "wall_ext.exterior": "बाहरी",
+ "wall_ext.interior": "भीतरी",
+ "wall_ext.auto": "स्वचालित",
+ "wall_ext.auto_is": "स्वचालित ({side})"
 }

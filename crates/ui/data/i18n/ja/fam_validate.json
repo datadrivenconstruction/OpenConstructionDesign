@@ -22,5 +22,15 @@
  "fam.val.budget": "定義がサイズ上限を超えています",
  "fam.val.budget.hint": "より小さなファミリに分割するか、数を減らしてください。",
  "fam.val.eval_timeout": "検証に時間がかかりすぎました",
- "fam.val.eval_timeout.hint": "定義を簡略化してください。"
+ "fam.val.eval_timeout.hint": "定義を簡略化してください。",
+ "fam.val.missing_meta": "ファミリに標準データがありません",
+ "fam.val.missing_meta.hint": "version、uid、kind、Description、Manufacturer、CostUnit、分類コードを追加してください。",
+ "fam.val.no_symbol": "ファミリに平面シンボルがありません",
+ "fam.val.no_symbol.hint": "シンボルを追加してください。平面図には切断されたボディではなくシンボルが表示されます。",
+ "fam.val.mep_no_connector": "設備ファミリにコネクタがありません",
+ "fam.val.mep_no_connector.hint": "ファミリが配管、ダクト、ケーブルのネットワークに接続できるよう、コネクタを追加してください。",
+ "fam.val.literal_material": "ボディの材料が固定されています",
+ "fam.val.literal_material.hint": "仕上げを変更できるよう、ボディに材料パラメータを設定してください。",
+ "fam.val.small_body_coarse": "小さなボディが粗い詳細度で表示されています",
+ "fam.val.small_body_coarse.hint": "小さなボディはより細かい詳細度でのみ表示してください。"
 }

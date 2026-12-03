@@ -1,0 +1,13 @@
+{
+ "cmd.mod.family_edit": "原位编辑族",
+ "cmd.mod.family_finish": "完成族编辑",
+ "cmd.mod.family_cancel": "取消族编辑",
+ "fam_inplace.already": "已有族正在编辑：请先完成或取消",
+ "fam_inplace.one_instance": "请选择一个族实例",
+ "fam_inplace.edit_hint": "用任意工具编辑各部分，然后完成：所有实例都会更新",
+ "fam_inplace.not_editing": "没有正在编辑的族",
+ "fam_inplace.updated": "所有实例中的族均已更新",
+ "fam_inplace.cancelled": "已取消族编辑",
+ "fam_inplace.bar_title": "正在原位编辑族",
+ "fam_inplace.advanced": "高级编辑器"
+}

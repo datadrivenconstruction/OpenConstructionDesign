@@ -12,5 +12,6 @@
  "apply_verify.kind.created": "已创建",
  "apply_verify.kind.changed": "已更改",
  "apply_verify.kind.deleted": "已删除",
- "apply_verify.card.type_row": "类型 {type} · {n} 个元素接受此更改"
+ "apply_verify.card.type_row": "类型 {type} · {n} 个元素接受此更改",
+ "apply_verify.diff.beyond": "草稿前 {n} 行之后的更改与已应用的内容不同。"
 }

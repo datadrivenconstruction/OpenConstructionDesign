@@ -1,0 +1,13 @@
+{
+ "cmd.mod.family_edit": "Editează familia pe loc",
+ "cmd.mod.family_finish": "Finalizează editarea familiei",
+ "cmd.mod.family_cancel": "Anulează editarea familiei",
+ "fam_inplace.already": "O familie este deja în editare: finalizați-o sau anulați-o mai întâi",
+ "fam_inplace.one_instance": "Selectați o instanță de familie",
+ "fam_inplace.edit_hint": "Editați părțile cu orice instrument, apoi finalizați: fiecare instanță se actualizează",
+ "fam_inplace.not_editing": "Nicio familie nu este în editare",
+ "fam_inplace.updated": "Familia a fost actualizată în fiecare instanță",
+ "fam_inplace.cancelled": "Editarea familiei a fost anulată",
+ "fam_inplace.bar_title": "Editarea familiei pe loc",
+ "fam_inplace.advanced": "Editor avansat"
+}

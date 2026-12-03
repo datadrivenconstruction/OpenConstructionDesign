@@ -15,5 +15,7 @@
  "match_type.same": "Đã là loại này",
  "match_type.done": "Đã áp dụng loại: {n}",
  "match_type.done_skipped": "Đã áp dụng loại: {n}, bỏ qua (đã ghim hoặc tường kính): {skipped}",
- "match_type.failed": "Chưa đổi loại: {err}"
+ "match_type.failed": "Chưa đổi loại: {err}",
+ "match_type.kind.comp": "cấu kiện",
+ "match_type.refuse.family": "Họ khác: một cấu kiện chỉ nhận loại của chính họ của nó"
 }

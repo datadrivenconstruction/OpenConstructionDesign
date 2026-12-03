@@ -1,0 +1,15 @@
+{
+ "ai.quick.tip": "Nopea perhe: yksi lyhyt pyyntö mallille pitkän keskustelun sijaan",
+ "ai.quick.create": "Tee perhe tästä tekstistä",
+ "ai.quick.model": "Nopeiden perheiden malli",
+ "ai.quick.same": "Sama kuin chatissa",
+ "ai.quick.note_current": "Valittu nopeiden perheiden malli ei ole käytettävissä tässä projektissa; käytetään chatin mallia.",
+ "ai.quick.done": "Perhe {name} on valmis luonnoksena. Paina Käytä ladataksesi sen.",
+ "ai.quick.fallback": "Nopea tapa ei onnistunut: {why}. Jatketaan tavallisella tavalla.",
+ "ai.quick.why.cancelled": "se pysäytettiin",
+ "ai.quick.why.no_answer": "malli ei vastannut",
+ "ai.quick.why.cut": "vastaus oli liian pitkä ja katkesi",
+ "ai.quick.why.invalid": "perheessä oli yhä virheitä yhden korjauksen jälkeen",
+ "ai.quick.why.not_here": "se ei ole käytettävissä selaimessa",
+ "api.cmd.family_quick": "Tee perhe kuvauksesta yhdellä mallipyynnöllä"
+}

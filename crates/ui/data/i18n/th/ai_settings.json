@@ -5,7 +5,7 @@
  "ai.settings.unit_money": "สกุลเงิน",
  "ai.settings.unit_tokens": "โทเคน",
  "ai.settings.unit_secs": "วินาที",
- "ai.settings.limits_defaults": "ขีดจำกัดเริ่มต้น: {tokens} โทเคนและ {secs} วินาทีต่อรอบ ไม่จำกัดค่าใช้จ่าย ในบรรทัดคำสั่ง: ddc ai --max-tokens, --max-time-s, --budget-usd",
+ "ai.settings.limits_defaults": "ขีดจำกัดมาตรฐาน: {tokens} โทเคนและ {secs} วินาทีต่อรอบ ไม่จำกัดค่าใช้จ่าย บรรทัดคำสั่งตั้งค่าได้ด้วยตัวเลือกขีดจำกัดของ ddc ai (ดู ddc ai help)",
  "ai.settings.unit_price": "ต่อ 1M โทเคน",
  "ai.settings.limits_hint": "0 หมายถึงไม่มีขีดจำกัด ค่าที่ถูกปฏิเสธจะคงขีดจำกัดเดิมไว้",
  "ai.settings.play_build": "เล่นการก่อสร้างหลังจากนำไปใช้",

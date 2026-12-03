@@ -40,5 +40,11 @@
  "origin.unknown": "nicht im Verlauf",
  "origin.held": "Von Hand geändert: ein neuer Lauf des Rezepts lässt es unverändert",
  "origin.rebuilt": "Ein neuer Lauf des Rezepts baut es neu; von Hand ändern, um es zu behalten",
- "origin.ai_values": "Werte von der KI: {n}, nicht geprüft: {open}"
+ "origin.ai_values": "Werte von der KI: {n}, nicht geprüft: {open}",
+ "value_source.badge": "Quelle",
+ "value_source.tip.title": "Quelle des Werts",
+ "value_source.tip.page": "Seite {n}",
+ "value_source.tip.conf": "Konfidenz {p} %",
+ "value_source.tip.att": "Angehängtes Dokument #{id}",
+ "value_source.precise": "Genauer Modus: KI-Familien müssen jedes Maß belegen"
 }

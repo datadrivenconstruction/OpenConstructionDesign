@@ -162,7 +162,7 @@
  "type_dialog.warn.cat.plate": "Пластины",
  "type_dialog.warn.cat.footing": "Столбчатые фундаменты",
  "type_dialog.warn.cat.strip_footing": "Ленточные фундаменты",
- "type_dialog.warn.cat.raft": "Плитные фундаменты",
+ "type_dialog.warn.cat.raft": "Фундаментные плиты",
  "type_dialog.warn.cat.stair": "Лестницы",
  "type_dialog.warn.cat.ramp": "Пандусы",
  "type_dialog.warn.cat.railing": "Ограждения",

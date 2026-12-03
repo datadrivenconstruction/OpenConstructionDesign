@@ -190,5 +190,10 @@
  "unit.size_kb": "{n} KB",
  "unit.size_mb": "{n} MB",
  "settings.mesh_mem_val": "{used} / {cap} MB · {n}",
- "props.type_head": "Type"
+ "props.type_head": "Type",
+ "wall_ext.label": "Vægside",
+ "wall_ext.exterior": "Udvendig",
+ "wall_ext.interior": "Indvendig",
+ "wall_ext.auto": "Automatisk",
+ "wall_ext.auto_is": "Automatisk ({side})"
 }

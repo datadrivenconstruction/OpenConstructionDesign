@@ -1,15 +1,21 @@
 {
  "props.multi.title": {
   "one": "# element",
-  "other": "# elementów"
+  "few": "# elementy",
+  "many": "# elementów",
+  "other": "# elementu"
  },
  "props.multi.cats": {
   "one": "# kategoria",
+  "few": "# kategorie",
+  "many": "# kategorii",
   "other": "# kategorii"
  },
  "props.multi.varies": {
-  "one": "zmienia się (#)",
-  "other": "zmienia się (#)"
+  "one": "różne (#)",
+  "few": "różne (#)",
+  "many": "różne (#)",
+  "other": "różne (#)"
  },
  "props.multi.clear": "Wyczyść zaznaczenie",
  "props.multi.undo": "Cofnij",

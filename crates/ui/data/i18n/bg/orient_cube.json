@@ -26,6 +26,7 @@
  "orient_cube.menu.style": "Стил на показване",
  "orient_cube.menu.layout": "Разположение",
  "orient_cube.menu.off": "Обратно към един изглед",
+ "orient_cube.menu.detail": "Степен на детайлност",
  "orient_cube.detail.template": "Както шаблона на изгледа",
  "orient_cube.detail.plan": "Зададено от шаблона на изгледа на плана",
  "orient_cube.empty.title": "Няма фасада за този панел",

@@ -57,7 +57,7 @@
  "geom.data_only.mesh": "「データ」と表示された行は、元のファイルの値です。要素を説明するもので、そのメッシュは制御しません。",
  "geom.data_only.native": "「データ」と表示された行は、元のファイルの値です。ジオメトリは上の行で変更してください。",
  "geom.formula_body": "変更されていません: この要素には数式フィールドがありません。プロパティパネルで編集してください。",
- "geom.words": "height,width,length,depth,thickness,offset,elevation,radius,diameter,perimeter,area,volume,slope,angle,sill,overhang",
+ "geom.words": "高さ,幅,長さ,奥行,厚さ,オフセット,高度,半径,直径,周長,面積,体積,勾配,角度,窓台,出幅",
  "geom.stair_shape": "形状",
  "geom.stair_turn": "回り",
  "geom.shape.straight": "直線",

@@ -11,8 +11,10 @@
  "ai.audit.show.tip": "Zaznacz i pokaż elementy, których dotyczyła ta zmiana",
  "ai.audit.revert.ask": "Cofnąć „{what}”? {change}.",
  "ai.audit.revert.elements": {
-  "one": "# zmiana elementu",
-  "other": "# zmian elementów"
+  "one": "Zmienia się # element",
+  "few": "Zmieniają się # elementy",
+  "many": "Zmienia się # elementów",
+  "other": "Zmienia się # elementu"
  },
  "ai.audit.revert.keeps": "Nowsze zmiany zostają. Cofnięcie to jeden krok cofania.",
  "ai.audit.cancel": "Anuluj",

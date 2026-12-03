@@ -1,3 +1,3 @@
 {
- "find_replace.refresh_failed": "Replaced {n} in {m} elements; view refresh failed: {e}"
+ "find_replace.refresh_failed": "{n} remplacements dans {m} éléments ; l'actualisation de la vue a échoué : {e}"
 }

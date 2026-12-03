@@ -5,7 +5,7 @@
  "ai.settings.unit_money": "valuta",
  "ai.settings.unit_tokens": "tokens",
  "ai.settings.unit_secs": "seconden",
- "ai.settings.limits_defaults": "Standaardlimieten: {tokens} tokens en {secs} s per beurt, geen kostenlimiet. Op de opdrachtregel: ddc ai --max-tokens, --max-time-s, --budget-usd.",
+ "ai.settings.limits_defaults": "Standaardlimieten: {tokens} tokens en {secs} s per beurt, geen kostenlimiet. De opdrachtregel stelt ze in met de limietopties van ddc ai (zie ddc ai help).",
  "ai.settings.unit_price": "per 1 miljoen tokens",
  "ai.settings.limits_hint": "0 betekent geen limiet. Een geweigerde waarde laat de vorige limiet staan.",
  "ai.settings.play_build": "Opbouw afspelen na Toepassen",

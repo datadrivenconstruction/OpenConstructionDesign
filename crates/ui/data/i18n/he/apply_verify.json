@@ -12,5 +12,6 @@
  "apply_verify.kind.created": "נוצר",
  "apply_verify.kind.changed": "שונה",
  "apply_verify.kind.deleted": "נמחק",
- "apply_verify.card.type_row": "סוג {type} · {n} רכיבים מקבלים את השינוי"
+ "apply_verify.card.type_row": "סוג {type} · {n} רכיבים מקבלים את השינוי",
+ "apply_verify.diff.beyond": "שינוי אחרי {n} השורות הראשונות של הטיוטה שונה ממה שהוחל."
 }

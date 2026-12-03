@@ -12,7 +12,10 @@
  "api.cmd.create_level": "按标高（米）创建楼层",
  "api.cmd.edit_level": "重命名楼层或更改标高",
  "api.cmd.delete_level": "删除楼层",
+ "api.cmd.set_value_source": "记录值的来源",
  "api.cmd.place_rooms": "在楼层每个封闭区域中放置房间",
+ "api.cmd.author_scene": "一步构建由标高、房间、洞口、楼板、屋顶和结构组成的描述场景",
+ "api.cmd.create_room": "一步创建带墙、楼板、门和窗的房间",
  "api.cmd.join_elements": "连接、取消连接或切换几何连接",
  "api.cmd.place_footings": "在楼层每根柱下放置基础",
  "api.cmd.create_terrain": "通过测量点或倾斜平面创建地形",
@@ -21,5 +24,12 @@
  "api.cmd.generate_block": "按共同的场地规则在地块上规划建筑街区",
  "api.cmd.measure_save": "将测量保存到视图中",
  "api.cmd.edit_mass": "为体量添加历史步骤：推拉、草稿、抽壳、圆角、倒角、偏移或拆分",
- "api.cmd.mass_to_family": "根据体量时间线创建构件族"
+ "api.cmd.mass_to_family": "根据体量时间线创建构件族",
+ "api.cmd.make_family": "由目标创建构件族；目标成为一个实例",
+ "api.cmd.elem_describe": "列出一个构件的所有参数及其类别、单位和值",
+ "api.cmd.elem_set": "设置一个构件的一个参数",
+ "api.cmd.elem_set_type": "为一个构件指定另一类型或其类型的副本",
+ "api.cmd.mate_connectors": "在连接件处连接两个构件，移动第二个",
+ "api.cmd.suggest_connections": "为任意材料的杆件提供带类型的连接，附族和理由",
+ "api.cmd.check_connections": "连接的间距、边距和碰撞问题，附修复提示"
 }

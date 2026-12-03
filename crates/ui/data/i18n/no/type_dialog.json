@@ -162,7 +162,7 @@
  "type_dialog.warn.cat.plate": "Plater",
  "type_dialog.warn.cat.footing": "Punktfundamenter",
  "type_dialog.warn.cat.strip_footing": "Stripefundamenter",
- "type_dialog.warn.cat.raft": "Bunnplater",
+ "type_dialog.warn.cat.raft": "Fundamentplater",
  "type_dialog.warn.cat.stair": "Trapper",
  "type_dialog.warn.cat.ramp": "Ramper",
  "type_dialog.warn.cat.railing": "Rekkverk",

@@ -162,7 +162,7 @@
  "type_dialog.warn.cat.plate": "플레이트",
  "type_dialog.warn.cat.footing": "독립 기초",
  "type_dialog.warn.cat.strip_footing": "줄기초",
- "type_dialog.warn.cat.raft": "매트 기초",
+ "type_dialog.warn.cat.raft": "기초 슬래브",
  "type_dialog.warn.cat.stair": "계단",
  "type_dialog.warn.cat.ramp": "경사로",
  "type_dialog.warn.cat.railing": "난간",

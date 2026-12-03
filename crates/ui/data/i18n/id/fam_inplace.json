@@ -1,0 +1,13 @@
+{
+ "cmd.mod.family_edit": "Edit famili di tempat",
+ "cmd.mod.family_finish": "Selesaikan edit famili",
+ "cmd.mod.family_cancel": "Batalkan edit famili",
+ "fam_inplace.already": "Sebuah famili sedang diedit: selesaikan atau batalkan dulu",
+ "fam_inplace.one_instance": "Pilih satu instans famili",
+ "fam_inplace.edit_hint": "Edit bagian dengan alat apa pun, lalu selesaikan: semua instans diperbarui",
+ "fam_inplace.not_editing": "Tidak ada famili yang sedang diedit",
+ "fam_inplace.updated": "Famili diperbarui di semua instans",
+ "fam_inplace.cancelled": "Pengeditan famili dibatalkan",
+ "fam_inplace.bar_title": "Mengedit famili di tempat",
+ "fam_inplace.advanced": "Editor lanjutan"
+}

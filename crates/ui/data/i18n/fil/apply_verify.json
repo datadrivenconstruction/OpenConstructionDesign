@@ -12,5 +12,6 @@
  "apply_verify.kind.created": "ginawa",
  "apply_verify.kind.changed": "binago",
  "apply_verify.kind.deleted": "binura",
- "apply_verify.card.type_row": "Type {type} · {n} na elemento ang tatanggap ng pagbabago"
+ "apply_verify.card.type_row": "Type {type} · {n} na elemento ang tatanggap ng pagbabago",
+ "apply_verify.diff.beyond": "May pagbabago sa labas ng unang {n} hilera ng draft na iba sa na-apply."
 }

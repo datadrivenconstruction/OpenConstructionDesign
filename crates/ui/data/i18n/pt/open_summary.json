@@ -9,6 +9,7 @@
  "open_summary.no_report": "Este projeto não tem relatório de importação",
  "open_summary.sec.native": "Elementos editáveis: {n}",
  "open_summary.sec.mesh": "Como malha: {n}",
+ "open_summary.sec.approx": "Aproximado: {n}",
  "open_summary.sec.skipped": "Ignorados: {n}",
  "open_summary.sec.notes": "Notas: {n}",
  "open_summary.mesh_hint": "Uma malha pode ser movida e eliminada, mas as suas dimensões não podem ser editadas por valores.",

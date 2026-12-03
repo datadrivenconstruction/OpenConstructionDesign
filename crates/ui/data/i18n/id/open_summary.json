@@ -9,6 +9,7 @@
  "open_summary.no_report": "Proyek ini tidak memiliki laporan impor",
  "open_summary.sec.native": "Elemen yang dapat diedit: {n}",
  "open_summary.sec.mesh": "Sebagai mesh: {n}",
+ "open_summary.sec.approx": "Diperkirakan: {n}",
  "open_summary.sec.skipped": "Dilewati: {n}",
  "open_summary.sec.notes": "Catatan: {n}",
  "open_summary.mesh_hint": "Mesh dapat dipindah dan dihapus, tetapi ukurannya tidak dapat diedit dengan nilai.",

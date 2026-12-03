@@ -15,5 +15,7 @@
  "match_type.same": "Già questo tipo",
  "match_type.done": "Tipo applicato: {n}",
  "match_type.done_skipped": "Tipo applicato: {n}, saltati (bloccati o facciata continua): {skipped}",
- "match_type.failed": "Tipo non modificato: {err}"
+ "match_type.failed": "Tipo non modificato: {err}",
+ "match_type.kind.comp": "componente",
+ "match_type.refuse.family": "Altra famiglia: un componente accetta solo un tipo della propria famiglia"
 }

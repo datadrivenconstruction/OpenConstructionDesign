@@ -1,5 +1,13 @@
 {
  "cmd.mod.family_edit": "تحرير العائلة في مكانها",
  "cmd.mod.family_finish": "إنهاء تحرير العائلة",
- "cmd.mod.family_cancel": "إلغاء تحرير العائلة"
+ "cmd.mod.family_cancel": "إلغاء تحرير العائلة",
+ "fam_inplace.already": "هناك عائلة قيد التحرير بالفعل: أنهِها أو ألغِها أولًا",
+ "fam_inplace.one_instance": "حدّد نسخة واحدة من عائلة",
+ "fam_inplace.edit_hint": "حرّر الأجزاء بأي أداة ثم أنهِ: تتحدّث كل النسخ",
+ "fam_inplace.not_editing": "لا توجد عائلة قيد التحرير",
+ "fam_inplace.updated": "حُدّثت العائلة في كل النسخ",
+ "fam_inplace.cancelled": "أُلغي تحرير العائلة",
+ "fam_inplace.bar_title": "تحرير العائلة في مكانها",
+ "fam_inplace.advanced": "محرر متقدم"
 }

@@ -5,7 +5,7 @@
  "ai.settings.unit_money": "para birimi",
  "ai.settings.unit_tokens": "belirteç",
  "ai.settings.unit_secs": "saniye",
- "ai.settings.limits_defaults": "Varsayılan sınırlar: tur başına {tokens} jeton ve {secs} sn, maliyet sınırı yok. Komut satırında: ddc ai --max-tokens, --max-time-s, --budget-usd.",
+ "ai.settings.limits_defaults": "Varsayılan sınırlar: tur başına {tokens} token ve {secs} sn, maliyet sınırı yok. Komut satırında ddc ai komutunun sınır seçenekleriyle ayarlanır (bkz. ddc ai help).",
  "ai.settings.unit_price": "1 milyon belirteç başına",
  "ai.settings.limits_hint": "0 sınır yok demektir. Reddedilen bir değer önceki sınırı korur.",
  "ai.settings.play_build": "Uygulamadan sonra yapımı oynat",

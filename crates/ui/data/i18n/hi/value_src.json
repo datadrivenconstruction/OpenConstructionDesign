@@ -40,5 +40,11 @@
  "origin.unknown": "इतिहास में नहीं",
  "origin.held": "हाथ से संपादित: रेसिपी दोबारा चलाने पर यह जैसा है वैसा रहता है",
  "origin.rebuilt": "रेसिपी दोबारा चलाने पर यह फिर बनता है; इसे जैसा है वैसा रखने के लिए हाथ से संपादित करें",
- "origin.ai_values": "AI द्वारा भरे मान: {n}, असत्यापित: {open}"
+ "origin.ai_values": "AI द्वारा भरे मान: {n}, असत्यापित: {open}",
+ "value_source.badge": "स्रोत",
+ "value_source.tip.title": "मान का स्रोत",
+ "value_source.tip.page": "पृष्ठ {n}",
+ "value_source.tip.conf": "विश्वसनीयता {p}%",
+ "value_source.tip.att": "संलग्न दस्तावेज़ #{id}",
+ "value_source.precise": "सटीक मोड: AI फ़ैमिली को हर आयाम का स्रोत बताना होगा"
 }

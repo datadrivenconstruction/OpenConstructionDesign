@@ -12,7 +12,10 @@
  "api.cmd.create_level": "Luo taso metreinä ilmoitettuun korkeuteen",
  "api.cmd.edit_level": "Nimeä taso uudelleen tai muuta sen korkeusasemaa",
  "api.cmd.delete_level": "Poista taso",
+ "api.cmd.set_value_source": "Tallenna arvon alkuperä",
  "api.cmd.place_rooms": "Sijoita huone tason jokaiseen suljettuun alueeseen",
+ "api.cmd.author_scene": "Rakenna kuvattu kohtaus tasoista, huoneista, aukoista, lattioista, katoista ja rakenteesta yhdellä askeleella",
+ "api.cmd.create_room": "Luo huone seinineen, lattioineen, ovineen ja ikkunoineen yhdellä askeleella",
  "api.cmd.join_elements": "Yhdistä, irrota tai vaihda geometrian liitoksia",
  "api.cmd.place_footings": "Sijoita perustus jokaisen tason pilarin alle",
  "api.cmd.create_terrain": "Luo maasto mittauspisteistä tai kaltevasta tasosta",
@@ -21,5 +24,12 @@
  "api.cmd.generate_block": "Suunnittele rakennuskortteli tonteille yhteisillä tonttisäännöillä",
  "api.cmd.measure_save": "Tallenna mittaus näkymään",
  "api.cmd.edit_mass": "Lisää massaan historiavaihe: työntö, vetokulma, kuori, pyöristys, viiste, siirros tai jako",
- "api.cmd.mass_to_family": "Luo komponenttiperhe massan aikajanasta"
+ "api.cmd.mass_to_family": "Luo komponenttiperhe massan aikajanasta",
+ "api.cmd.make_family": "Tee komponenttiperhe kohteesta; kohteesta tulee yksi esiintymä",
+ "api.cmd.elem_describe": "Luettele elementin kaikki parametrit lajin, yksikön ja arvon kanssa",
+ "api.cmd.elem_set": "Aseta elementin yksi parametri",
+ "api.cmd.elem_set_type": "Anna elementille toinen tyyppi tai kopio sen tyypistä",
+ "api.cmd.mate_connectors": "Liitä kaksi komponenttia liittimistään siirtäen toista",
+ "api.cmd.suggest_connections": "Tyypitetyt liitokset minkä tahansa materiaalin jäsenille perheen ja perusteen kanssa",
+ "api.cmd.check_connections": "Liitosten etäisyys-, reuna- ja törmäyshavainnot korjausvihjeineen"
 }

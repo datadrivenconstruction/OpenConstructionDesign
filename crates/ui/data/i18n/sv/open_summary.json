@@ -9,6 +9,7 @@
  "open_summary.no_report": "Projektet har ingen importrapport",
  "open_summary.sec.native": "Redigerbara element: {n}",
  "open_summary.sec.mesh": "Som mesh: {n}",
+ "open_summary.sec.approx": "Approximerat: {n}",
  "open_summary.sec.skipped": "Överhoppade: {n}",
  "open_summary.sec.notes": "Anteckningar: {n}",
  "open_summary.mesh_hint": "En mesh kan flyttas och tas bort, men dess storlek kan inte redigeras via värden.",

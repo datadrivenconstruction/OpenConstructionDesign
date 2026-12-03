@@ -1,0 +1,15 @@
+{
+ "ai.quick.tip": "Hızlı aile: uzun bir sohbet yerine modele tek kısa istek",
+ "ai.quick.create": "Bu metinden aile oluştur",
+ "ai.quick.model": "Hızlı aileler için model",
+ "ai.quick.same": "Sohbetle aynı",
+ "ai.quick.note_current": "Hızlı aileler için seçilen model bu projede kullanılamıyor; sohbetin modeli kullanılır.",
+ "ai.quick.done": "{name} ailesi taslak olarak hazır. Yüklemek için Uygula'ya basın.",
+ "ai.quick.fallback": "Hızlı yol işe yaramadı: {why}. Normal yoldan devam ediliyor.",
+ "ai.quick.why.cancelled": "durduruldu",
+ "ai.quick.why.no_answer": "model yanıt vermedi",
+ "ai.quick.why.cut": "yanıt çok uzundu ve yarıda kesildi",
+ "ai.quick.why.invalid": "aile tek onarımdan sonra hâlâ hatalıydı",
+ "ai.quick.why.not_here": "tarayıcıda kullanılamaz",
+ "api.cmd.family_quick": "Tek model isteğiyle bir tarifle aile oluştur"
+}

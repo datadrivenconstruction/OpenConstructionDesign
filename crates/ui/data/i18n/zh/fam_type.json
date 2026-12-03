@@ -1,0 +1,6 @@
+{
+ "fam_type.not_kind": "该类型不是此洞口的门或窗类型",
+ "fam_type.pick": "类型",
+ "fam_type.pick_tip": "已载入族的门或窗类型：下一个放置的洞口将采用它",
+ "fam_type.props_tip": "所选洞口的类型：其尺寸和墙体剪切随类型变化"
+}

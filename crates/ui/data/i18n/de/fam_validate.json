@@ -22,5 +22,15 @@
  "fam.val.budget": "Die Definition überschreitet das Größenlimit",
  "fam.val.budget.hint": "In kleinere Familien aufteilen oder die Anzahlen verringern.",
  "fam.val.eval_timeout": "Die Prüfung dauerte zu lange",
- "fam.val.eval_timeout.hint": "Definition vereinfachen."
+ "fam.val.eval_timeout.hint": "Definition vereinfachen.",
+ "fam.val.missing_meta": "Der Familie fehlen Standarddaten",
+ "fam.val.missing_meta.hint": "Version, uid, kind, Description, Manufacturer, CostUnit und einen Klassifizierungscode hinzufügen.",
+ "fam.val.no_symbol": "Die Familie hat kein Grundrisssymbol",
+ "fam.val.no_symbol.hint": "Ein Symbol hinzufügen: Der Grundriss zeigt ein Symbol, nicht den geschnittenen Körper.",
+ "fam.val.mep_no_connector": "Der Haustechnik-Familie fehlt ein Anschluss",
+ "fam.val.mep_no_connector.hint": "Einen Anschluss hinzufügen, damit die Familie ein Rohr-, Kanal- oder Kabelnetz verbindet.",
+ "fam.val.literal_material": "Ein Körper hat ein festes Material",
+ "fam.val.literal_material.hint": "Dem Körper einen Materialparameter geben, damit sich die Oberfläche ändern lässt.",
+ "fam.val.small_body_coarse": "Ein kleiner Körper wird in grober Stufe gezeigt",
+ "fam.val.small_body_coarse.hint": "Kleine Körper nur in feineren Detailstufen zeigen."
 }

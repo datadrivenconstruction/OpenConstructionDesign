@@ -1,0 +1,21 @@
+{
+ "fam_params.title": "Családparaméterek",
+ "fam_params.types": "Típusok",
+ "fam_params.tip_type": "Típusparaméter: a típus minden példánya követi. Képlethez kezdje =-lel, pl. = Szélesség / 2 - 50 mm",
+ "fam_params.tip_instance": "Példányparaméter: csak ez a példány. Képlethez kezdje =-lel",
+ "fam_params.show_if": "Megjelenítés, ha",
+ "fam_params.body": "Test",
+ "fam_params.condition": "Feltétel",
+ "fam_params.tip_condition": "A test addig látszik, amíg a feltétel teljesül, pl. Szélesség > 1200 mm; üresen mindig látszik",
+ "fam_params.dim": "Méret paraméterré",
+ "fam_params.from": "Síktól",
+ "fam_params.to": "Síkig",
+ "fam_params.name": "Paraméter",
+ "fam_params.tip_name": "Az új hosszparaméter neve; a mért távolságról indul, így semmi nem mozdul el",
+ "fam_params.instance": "Példányparaméter",
+ "fam_params.make": "Paraméter létrehozása",
+ "fam_params.type": "Típus",
+ "fam_params.copy": "Táblázat másolása",
+ "fam_params.paste_hint": "Illesszen be cellákat egy táblázatból: az első sor a paraméternevek, az első oszlop a típusnevek",
+ "fam_params.paste": "Beillesztett táblázat alkalmazása"
+}

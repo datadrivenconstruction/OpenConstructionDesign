@@ -23,5 +23,10 @@
  "ai.receipt.promote_failed": "خانواده کاری نشد",
  "cmd.ai.receipt_undo": "واگرد آخرین برنامهٔ هوش مصنوعی",
  "ai.receipt.play": "پخش ساخت",
- "ai.receipt.play.tip": "ساخته شدن این اعمال را ببینید، دوربین دنبال می‌کند"
+ "ai.receipt.play.tip": "ساخته شدن این اعمال را ببینید، دوربین دنبال می‌کند",
+ "ai.receipt.keep_family": "خانوادهٔ جدید: {name}",
+ "ai.receipt.keep": "نگه‌داشتن در کتابخانهٔ من",
+ "ai.receipt.keep.tip": "این خانواده را در پوشهٔ کتابخانهٔ شما ذخیره می‌کند تا پروژهٔ بعدی فقط اعدادش را تنظیم کند",
+ "ai.receipt.kept": "خانواده در کتابخانهٔ شماست",
+ "ai.receipt.keep_failed": "خانواده نگه داشته نشد: {why}"
 }

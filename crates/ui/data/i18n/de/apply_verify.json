@@ -12,5 +12,6 @@
  "apply_verify.kind.created": "erstellt",
  "apply_verify.kind.changed": "geändert",
  "apply_verify.kind.deleted": "gelöscht",
- "apply_verify.card.type_row": "Typ {type} · {n} Elemente übernehmen die Änderung"
+ "apply_verify.card.type_row": "Typ {type} · {n} Elemente übernehmen die Änderung",
+ "apply_verify.diff.beyond": "Eine Änderung nach den ersten {n} Zeilen des Entwurfs weicht von dem ab, was angewendet wurde."
 }

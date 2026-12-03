@@ -12,5 +12,6 @@
  "apply_verify.kind.created": "criado",
  "apply_verify.kind.changed": "alterado",
  "apply_verify.kind.deleted": "excluído",
- "apply_verify.card.type_row": "Tipo {type} · {n} elementos recebem a alteração"
+ "apply_verify.card.type_row": "Tipo {type} · {n} elementos recebem a alteração",
+ "apply_verify.diff.beyond": "Uma alteração para lá das primeiras {n} linhas do rascunho difere do que foi aplicado."
 }

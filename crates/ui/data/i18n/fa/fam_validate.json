@@ -22,5 +22,15 @@
  "fam.val.budget": "تعریف از بودجه اندازه فراتر رفته است",
  "fam.val.budget.hint": "آن را به خانواده‌های کوچک‌تر تقسیم کنید یا تعداد‌ها را کم کنید.",
  "fam.val.eval_timeout": "بررسی بیش از حد طول کشید",
- "fam.val.eval_timeout.hint": "تعریف را ساده‌تر کنید."
+ "fam.val.eval_timeout.hint": "تعریف را ساده‌تر کنید.",
+ "fam.val.missing_meta": "خانواده داده‌های استاندارد ندارد",
+ "fam.val.missing_meta.hint": "version، uid، kind، Description، Manufacturer، CostUnit و یک کد طبقه‌بندی اضافه کنید.",
+ "fam.val.no_symbol": "خانواده نماد پلان ندارد",
+ "fam.val.no_symbol.hint": "یک نماد اضافه کنید: پلان نماد را نشان می‌دهد، نه بدنهٔ برش‌خورده را.",
+ "fam.val.mep_no_connector": "خانوادهٔ تأسیسات رابط ندارد",
+ "fam.val.mep_no_connector.hint": "یک رابط اضافه کنید تا خانواده به شبکهٔ لوله، کانال یا کابل وصل شود.",
+ "fam.val.literal_material": "بدنه مصالح ثابت دارد",
+ "fam.val.literal_material.hint": "به بدنه یک پارامتر مصالح بدهید تا نازک‌کاری قابل تغییر باشد.",
+ "fam.val.small_body_coarse": "بدنهٔ کوچک در سطح جزئیات درشت نمایش داده می‌شود",
+ "fam.val.small_body_coarse.hint": "بدنه‌های کوچک را فقط در سطح‌های جزئیات ریزتر نمایش دهید."
 }

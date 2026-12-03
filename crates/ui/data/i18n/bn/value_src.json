@@ -40,5 +40,11 @@
  "origin.unknown": "ইতিহাসে নেই",
  "origin.held": "হাতে সম্পাদিত: রেসিপি পুনরায় চালালে এটি যেমন আছে তেমনই থাকে",
  "origin.rebuilt": "রেসিপি পুনরায় চালালে এটি আবার তৈরি হয়; যেমন আছে রাখতে হাতে সম্পাদনা করুন",
- "origin.ai_values": "AI-পূরণ করা মান: {n}, যাচাই হয়নি: {open}"
+ "origin.ai_values": "AI-পূরণ করা মান: {n}, যাচাই হয়নি: {open}",
+ "value_source.badge": "উৎস",
+ "value_source.tip.title": "মানের উৎস",
+ "value_source.tip.page": "পৃষ্ঠা {n}",
+ "value_source.tip.conf": "নির্ভরযোগ্যতা {p}%",
+ "value_source.tip.att": "সংযুক্ত নথি #{id}",
+ "value_source.precise": "সুনির্দিষ্ট মোড: এআই ফ্যামিলিকে প্রতিটি মাত্রার উৎস উল্লেখ করতে হবে"
 }

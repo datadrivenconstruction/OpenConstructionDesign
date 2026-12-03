@@ -37,11 +37,15 @@
  "shv.del.empty": "Na tym arkuszu nic nie jest umieszczone.",
  "shv.del.viewports": {
   "one": "# widok",
-  "other": "Widoki: #"
+  "few": "# widoki",
+  "many": "# widoków",
+  "other": "# widoku"
  },
  "shv.del.schedules": {
-  "one": "# harmonogram",
-  "other": "Harmonogramy: #"
+  "one": "# zestawienie",
+  "few": "# zestawienia",
+  "many": "# zestawień",
+  "other": "# zestawienia"
  },
  "shv.del.confirm": "Usuń arkusz",
  "shv.del.cancel": "Anuluj",

@@ -1,0 +1,15 @@
+{
+ "ai.quick.tip": "Họ nhanh: một yêu cầu ngắn tới mô hình thay vì trò chuyện dài",
+ "ai.quick.create": "Tạo họ từ văn bản này",
+ "ai.quick.model": "Mô hình cho họ nhanh",
+ "ai.quick.same": "Giống cuộc trò chuyện",
+ "ai.quick.note_current": "Mô hình đã chọn cho họ nhanh không dùng được trong dự án này; dùng mô hình của cuộc trò chuyện.",
+ "ai.quick.done": "Họ {name} đã sẵn sàng dưới dạng bản nháp. Nhấn Áp dụng để tải.",
+ "ai.quick.fallback": "Cách nhanh không thành công: {why}. Chuyển sang cách thông thường.",
+ "ai.quick.why.cancelled": "đã bị dừng",
+ "ai.quick.why.no_answer": "mô hình không trả lời",
+ "ai.quick.why.cut": "câu trả lời quá dài và bị cắt",
+ "ai.quick.why.invalid": "họ vẫn còn lỗi sau một lần sửa",
+ "ai.quick.why.not_here": "không khả dụng trong trình duyệt",
+ "api.cmd.family_quick": "Tạo họ từ bản yêu cầu bằng một yêu cầu tới mô hình"
+}

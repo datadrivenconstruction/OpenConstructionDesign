@@ -1,0 +1,21 @@
+{
+ "fam_params.title": "फ़ैमिली पैरामीटर",
+ "fam_params.types": "टाइप",
+ "fam_params.tip_type": "टाइप पैरामीटर: इस टाइप का हर इंस्टेंस इसका पालन करता है। सूत्र के लिए = से शुरू करें, जैसे = Width / 2 - 50 mm",
+ "fam_params.tip_instance": "इंस्टेंस पैरामीटर: सिर्फ़ यही इंस्टेंस। सूत्र के लिए = से शुरू करें",
+ "fam_params.show_if": "तब दिखाएँ जब",
+ "fam_params.body": "बॉडी",
+ "fam_params.condition": "शर्त",
+ "fam_params.tip_condition": "शर्त पूरी रहने तक बॉडी दिखती है, जैसे Width > 1200 mm; खाली हो तो हमेशा दिखती है",
+ "fam_params.dim": "आयाम से पैरामीटर",
+ "fam_params.from": "तल से",
+ "fam_params.to": "तल तक",
+ "fam_params.name": "पैरामीटर",
+ "fam_params.tip_name": "नए लंबाई पैरामीटर का नाम; यह मापी गई दूरी से शुरू होता है, इसलिए कुछ नहीं हिलता",
+ "fam_params.instance": "इंस्टेंस पैरामीटर",
+ "fam_params.make": "पैरामीटर बनाएँ",
+ "fam_params.type": "टाइप",
+ "fam_params.copy": "तालिका कॉपी करें",
+ "fam_params.paste_hint": "स्प्रेडशीट से सेल चिपकाएँ: पहली पंक्ति में पैरामीटर के नाम, पहले कॉलम में टाइप के नाम",
+ "fam_params.paste": "चिपकाई तालिका लागू करें"
+}

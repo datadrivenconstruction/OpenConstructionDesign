@@ -19,6 +19,7 @@
  "ai.limit.name_output": "回答の長さの上限",
  "ai.limit.name_filtered": "モデルサービスのフィルター",
  "ai.limit.name_empty": "空の回答",
+ "ai.limit.name_repeat": "拒否された呼び出しの繰り返し",
  "ai.plan.cut": "計画が未完了です: ターンは{what}で止まりました。それまでに終わった分はここにありますが、足りない部分があります。",
  "ai.plan.cut_first": "計画が未完了です。ここから続けるか、「計画をそのまま適用」にチェックしてください。",
  "ai.plan.cut_accept": "計画をそのまま適用",

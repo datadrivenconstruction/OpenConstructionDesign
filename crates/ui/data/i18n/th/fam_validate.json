@@ -22,5 +22,15 @@
  "fam.val.budget": "นิยามเกินงบขนาดที่กำหนด",
  "fam.val.budget.hint": "แบ่งเป็นแฟมิลีที่เล็กลงหรือลดจำนวน",
  "fam.val.eval_timeout": "การตรวจสอบใช้เวลานานเกินไป",
- "fam.val.eval_timeout.hint": "ทำให้นิยามง่ายขึ้น"
+ "fam.val.eval_timeout.hint": "ทำให้นิยามง่ายขึ้น",
+ "fam.val.missing_meta": "แฟมิลีขาดข้อมูลมาตรฐาน",
+ "fam.val.missing_meta.hint": "เพิ่ม version, uid, kind, Description, Manufacturer, CostUnit และรหัสการจำแนก",
+ "fam.val.no_symbol": "แฟมิลีไม่มีสัญลักษณ์ในผัง",
+ "fam.val.no_symbol.hint": "เพิ่มสัญลักษณ์: ผังจะแสดงสัญลักษณ์ ไม่ใช่ตัวทึบที่ถูกตัด",
+ "fam.val.mep_no_connector": "แฟมิลีงานระบบไม่มีตัวเชื่อมต่อ",
+ "fam.val.mep_no_connector.hint": "เพิ่มตัวเชื่อมต่อเพื่อให้แฟมิลีต่อกับเครือข่ายท่อ ท่อลม หรือสายเคเบิลได้",
+ "fam.val.literal_material": "ตัวทึบใช้วัสดุตายตัว",
+ "fam.val.literal_material.hint": "กำหนดพารามิเตอร์วัสดุให้ตัวทึบ เพื่อให้เปลี่ยนผิวสำเร็จได้",
+ "fam.val.small_body_coarse": "ตัวทึบขนาดเล็กแสดงที่ระดับหยาบ",
+ "fam.val.small_body_coarse.hint": "แสดงตัวทึบขนาดเล็กเฉพาะที่ระดับรายละเอียดที่ละเอียดกว่า"
 }

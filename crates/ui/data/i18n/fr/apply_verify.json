@@ -12,5 +12,6 @@
  "apply_verify.kind.created": "créé",
  "apply_verify.kind.changed": "modifié",
  "apply_verify.kind.deleted": "supprimé",
- "apply_verify.card.type_row": "Type {type} · {n} éléments reçoivent la modification"
+ "apply_verify.card.type_row": "Type {type} · {n} éléments reçoivent la modification",
+ "apply_verify.diff.beyond": "Une modification au-delà des {n} premières lignes du brouillon diffère de ce qui a été appliqué."
 }

@@ -57,7 +57,7 @@
  "geom.data_only.mesh": "标记为数据的行为源文件中的数值，仅描述图元，不驱动其网格。",
  "geom.data_only.native": "标记为数据的行为源文件中的数值。请在上方行中更改几何。",
  "geom.formula_body": "未更改：该图元没有公式字段。请在属性面板中编辑。",
- "geom.words": "height,width,length,depth,thickness,offset,elevation,radius,diameter,perimeter,area,volume,slope,angle,sill,overhang",
+ "geom.words": "高度,宽度,长度,深度,厚度,偏移,标高,半径,直径,周长,面积,体积,坡度,角度,窗台,挑出",
  "geom.stair_shape": "形状",
  "geom.stair_turn": "转向",
  "geom.shape.straight": "直线形",

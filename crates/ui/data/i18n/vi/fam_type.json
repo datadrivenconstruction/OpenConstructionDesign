@@ -1,0 +1,6 @@
+{
+ "fam_type.not_kind": "loại này không phải loại cửa đi hoặc cửa sổ của lỗ mở này",
+ "fam_type.pick": "Loại",
+ "fam_type.pick_tip": "Loại cửa đi hoặc cửa sổ của các họ đã tải: lỗ mở đặt kế tiếp sẽ dùng loại này",
+ "fam_type.props_tip": "Loại của lỗ mở đã chọn: kích thước và phần cắt tường theo loại"
+}

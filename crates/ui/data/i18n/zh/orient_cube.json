@@ -26,6 +26,7 @@
  "orient_cube.menu.style": "显示样式",
  "orient_cube.menu.layout": "布局",
  "orient_cube.menu.off": "返回单一视图",
+ "orient_cube.menu.detail": "详细程度",
  "orient_cube.detail.template": "与视图样板相同",
  "orient_cube.detail.plan": "由平面图的视图样板设定",
  "orient_cube.empty.title": "此窗格没有立面",

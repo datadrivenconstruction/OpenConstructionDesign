@@ -5,7 +5,7 @@
  "ai.settings.unit_money": "کرنسی",
  "ai.settings.unit_tokens": "ٹوکن",
  "ai.settings.unit_secs": "سیکنڈ",
- "ai.settings.limits_defaults": "طے شدہ حدود: فی ٹرن {tokens} ٹوکن اور {secs} سیکنڈ، لاگت کی کوئی حد نہیں۔ کمانڈ لائن میں: ddc ai --max-tokens, --max-time-s, --budget-usd۔",
+ "ai.settings.limits_defaults": "طے شدہ حدیں: فی دور {tokens} ٹوکن اور {secs} سیکنڈ، لاگت کی کوئی حد نہیں۔ کمانڈ لائن انہیں ddc ai کے حد والے اختیارات سے طے کرتی ہے (ddc ai help دیکھیں)۔",
  "ai.settings.unit_price": "فی 1M ٹوکن",
  "ai.settings.limits_hint": "0 کا مطلب کوئی حد نہیں۔ جو قدر رد ہو وہ پچھلی حد برقرار رکھتی ہے۔",
  "ai.settings.play_build": "اطلاق کے بعد تعمیر چلائیں",

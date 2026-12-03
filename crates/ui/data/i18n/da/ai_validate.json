@@ -10,7 +10,9 @@
  "ai.issue.conflict": "Dette punkt kan ikke køres: {0}",
  "ai.issue.too_large": "{0} elementer ville ændre sig, over grænsen på {1}. Tilladelse kræves",
  "ai.issue.replan_failed": "Planen kunne ikke genberegnes. En ny kopi af modellen tages",
+ "ai.issue.card_partial": "Kortet viser de første {0} af {1} ændrede rækker. Hver ændring kontrolleres og sammenlignes igen ved Anvend",
  "ai.issue.rule_more": "{1} flere regelfund efter de første {0} vises ikke. Kør kontrollerne på modellen for at se dem alle",
+ "ai.apply.parts": "{rows} rækker anvendt i {parts} dele, ét fortryd-trin",
  "ai.apply.running": "Anvender planen: {rows} rækker skrevet, trin {step} af {steps}",
  "ai.apply.busy": "En anvendelse skrives: vent til den er færdig",
  "ai.apply.starting": "Anvender planen"
