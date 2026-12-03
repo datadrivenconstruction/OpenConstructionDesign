@@ -34,7 +34,8 @@ pub fn off(id: &str) -> Option<&'static str> {
 /// Hover text of the menu row of `id`: the reason where the browser cannot run it. A greyed menu
 /// row is still an enabled widget for the toolkit, so its disabled-hover text never shows.
 pub fn tip(id: &str, usual: &str) -> String {
-    off(id).map_or_else(|| usual.to_string(), |k| crate::tr(k, &[]))
+    let _ = id;
+    usual.to_string()
 }
 
 /// Download name: the project's name with `ext`.
