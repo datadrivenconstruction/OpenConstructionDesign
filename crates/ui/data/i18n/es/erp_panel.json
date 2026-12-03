@@ -89,5 +89,11 @@
  "erp_ask.resume": "El editor usará la clave de acceso guardada en este equipo para abrir de nuevo el proyecto ERP.",
  "erp_ask.beat": "Mientras hay conexión, el editor avisa al ERP cada 2 minutos de que usted está editando. Al desconectar o cerrar el programa se libera el proyecto.",
  "erp_ask.no": "Sin conexión. No se contactó con el servidor.",
+ "erp_ask.kept": "Sin conexión: su propio proyecto sigue abierto. El proyecto del ERP se ha liberado.",
+ "erp_ask.unknown": "Este proyecto no se puede asociar con el proyecto del ERP. Ábralo de nuevo desde el ERP.",
+ "erp_ask.rule": "El vínculo es solo de este proyecto. Abrir otro proyecto lo termina y libera el proyecto del ERP. Guardar como crea una copia sin vínculo.",
+ "erp_ask.other": "Está abierto otro proyecto, no el vinculado con el ERP. No se envió nada.",
+ "erp_ask.left": "El vínculo ha terminado: hay otro proyecto abierto. No se envía nada más al ERP.",
+ "erp_ask.copy": "Esta copia no está vinculada con el ERP. Para conectar de nuevo, abra el proyecto desde el ERP.",
  "erp_ask.changed": "El enlace ha cambiado. Compruebe de nuevo la dirección del servidor."
 }

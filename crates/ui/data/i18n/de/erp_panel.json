@@ -89,5 +89,11 @@
  "erp_ask.resume": "Der Editor öffnet das ERP-Projekt mit dem auf diesem Computer gespeicherten Zugangsschlüssel erneut.",
  "erp_ask.beat": "Während der Verbindung meldet der Editor dem ERP alle 2 Minuten, dass Sie bearbeiten. Trennen oder Schließen des Programms gibt das Projekt frei.",
  "erp_ask.no": "Nicht verbunden. Der Server wurde nicht kontaktiert.",
+ "erp_ask.kept": "Nicht verbunden: Ihr eigenes Projekt blieb geöffnet. Das ERP-Projekt wurde freigegeben.",
+ "erp_ask.unknown": "Dieses Projekt lässt sich dem ERP-Projekt nicht zuordnen. Öffnen Sie es erneut aus dem ERP.",
+ "erp_ask.rule": "Die Verbindung gilt nur für dieses Projekt. Das Öffnen eines anderen Projekts beendet sie und gibt das ERP-Projekt frei. „Speichern unter“ erstellt eine Kopie ohne Verbindung.",
+ "erp_ask.other": "Es ist ein anderes Projekt geöffnet als das mit dem ERP verbundene. Es wurde nichts gesendet.",
+ "erp_ask.left": "Die Verbindung ist beendet: Ein anderes Projekt ist geöffnet. Es wird nichts mehr an das ERP gesendet.",
+ "erp_ask.copy": "Diese Kopie ist nicht mit dem ERP verbunden. Öffnen Sie das Projekt aus dem ERP, um sich wieder zu verbinden.",
  "erp_ask.changed": "Der Link hat sich geändert. Prüfen Sie die Serveradresse erneut."
 }
