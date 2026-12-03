@@ -41,7 +41,7 @@ const NOTE: f32 = 56.0;
 /// Repaint while the preview is on its way, seconds.
 const POLL_S: f32 = 0.03;
 /// Width of the number field beside a track.
-const FIELD_W: f32 = 104.0;
+const FIELD_W: f32 = 120.0;
 
 /// What a slider writes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -409,9 +409,9 @@ pub fn sync(st: &mut State, app: &mut EditorApp, r: &ResultInfo, open: bool) {
     st.poll();
 }
 
-/// Values moved and not applied.
-pub fn count(st: &State, _r: &ResultInfo) -> Option<Count> {
-    (!st.pending.is_empty()).then_some(Count { n: st.pending.len(), alert: false })
+/// None: only an open tab holds values, and a number that comes and goes would move the strip.
+pub fn count(_st: &State, _r: &ResultInfo) -> Option<Count> {
+    None
 }
 
 pub fn act(st: &mut State, app: &mut EditorApp, r: &ResultInfo, d: Do) {
@@ -833,7 +833,11 @@ fn control(ui: &mut Ui, st: &State, cx: &Cx<'_>, c: &Ctl, out: &mut Vec<Do>) {
         }
     }
     let ai = st.ai.get(&c.key).copied();
-    if let Some(v) = ai.filter(|v| now.is_none_or(|n| (n - v).abs() > SAME)) {
+    // both lines stay while the value moves: the rows under it keep their place
+    if c.value.is_none() {
+        kit::caption(ui, th, &cat.t("ai.params.varies"));
+    }
+    if let Some(v) = ai {
         kit::caption(ui, th, &cat.tf("ai.params.ai_set", &[("v", &value_text(u, v, sys, cat.lang))]));
     }
     if st.pending.contains_key(&c.key) && c.others() > 0 {
@@ -856,12 +860,11 @@ fn field(
     let typed: Option<String> = ui.data(|d| d.get_temp(buf_id));
     let mut buf = typed.unwrap_or_else(|| now.map(|v| field_text(u, v, sys)).unwrap_or_default());
     let bad = !buf.trim().is_empty() && parse_field(u, &buf, sys).is_none();
-    let (hint, err, tip) = (cat.t("ai.params.varies"), cat.t("ai.params.bad_number"), cat.t("ai.params.field.tip"));
+    let (err, tip) = (cat.t("ai.params.bad_number"), cat.t("ai.params.field.tip"));
     let f = TextField::new(&mut buf)
         .id(id.with("field"))
         .labelled_by(label_id, label)
         .unit(unit_text(u, sys, cat.lang))
-        .hint(if now.is_none() { &hint } else { "" })
         .error(bad)
         .error_text(if bad { &err } else { "" })
         .right_aligned()
