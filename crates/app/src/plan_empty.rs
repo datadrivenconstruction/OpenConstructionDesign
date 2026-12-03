@@ -99,7 +99,7 @@ pub fn show(ui: &egui::Ui, rect: egui::Rect, kind: Kind, n: usize) -> bool {
     let ctx = ui.ctx().clone();
     let ru = crate::ui_lang_now();
     let mut clicked = false;
-    egui::Area::new(ui.id().with("plan_empty"))
+    let card = egui::Area::new(ui.id().with("plan_empty"))
         .order(ddc_ui::z::Z::Canvas.order())
         .pivot(egui::Align2::CENTER_CENTER)
         .fixed_pos(rect.center())
@@ -111,6 +111,7 @@ pub fn show(ui: &egui::Ui, rect: egui::Rect, kind: Kind, n: usize) -> bool {
                     clicked = card_ui(ui, kind, ru, n);
                 })
         });
+    crate::top_stack::note_empty(&ctx, card.response.rect);
     clicked
 }
 
