@@ -159,6 +159,7 @@ impl CardPrefs {
 /// Width in `v`: at most 560, 45 % of the views and never wider than they are less two gaps;
 /// at least 320 where that fits.
 pub fn width_for(v: Rect, want: f32) -> f32 {
+    let want = std::env::var("OCD_SHOT_W").ok().and_then(|s| s.parse().ok()).unwrap_or(want);
     let room = (v.width() - 2.0 * GAP).max(1.0);
     let max = (v.width() * 0.45).min(WIDEST).min(room).max(MIN_W.min(room));
     want.clamp(MIN_W.min(max), max)
@@ -166,6 +167,7 @@ pub fn width_for(v: Rect, want: f32) -> f32 {
 
 /// Height for `content` tall content: up to the views less two gaps (or the person's limit).
 pub fn height_for(v: Rect, content: f32, h_max: f32) -> f32 {
+    let h_max = std::env::var("OCD_SHOT_H").ok().and_then(|s| s.parse().ok()).unwrap_or(h_max);
     let mut max = (v.height() - 2.0 * GAP).max(1.0);
     if h_max > 0.0 {
         max = max.min(h_max.max(MIN_H.min(max)));
