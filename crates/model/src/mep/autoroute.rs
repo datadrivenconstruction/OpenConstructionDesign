@@ -1103,7 +1103,17 @@ impl Model {
             ceiling - clearance - layer_drop(req.kind)
         };
         let mut build = MepBuild::default();
-        let sys = match self.mep_systems()?.into_iter().find(|s| s.name == req.name) {
+        let systems = self.mep_systems()?;
+        if let RouteFrom::Run(id) = &req.from {
+            let start = read_run(&self.db, *id)?.system;
+            if let Some(s) = systems.iter().find(|s| s.id == start && s.name != req.name) {
+                return invalid(format!(
+                    "the route starts at run {id} of system \"{}\" and would be saved in system \"{}\":                      name \"{}\", or start at a connector or riser",
+                    s.name, req.name, s.name
+                ));
+            }
+        }
+        let sys = match systems.into_iter().find(|s| s.name == req.name) {
             Some(s) if s.kind != req.kind => return invalid("mep.err.system_kind"),
             Some(s) => SysRef::Id(s.id),
             None => {
