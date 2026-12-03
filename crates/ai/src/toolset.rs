@@ -540,7 +540,7 @@ pub fn meta_call(
         return r;
     }
     let tool = catalog::find(topic.trim()).or_else(|| catalog::find(&t));
-    if let (None, Some(r)) = (tool, group_answer(&t, mode, images)) {
+    if let (None, Some(r)) = (tool, group_answer(&t, mode, images).filter(|_| false)) {
         return r;
     }
     match tool {
