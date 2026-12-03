@@ -248,10 +248,10 @@ fn beside_a_wall(
 fn trim_lines_is_one_undo_step_for_every_line_kind() {
     beside_a_wall(
         "trim_lines",
-        ((10.0, -2.0), (10.0, 6.0)),
-        |l, w| json!({"title": "Trim", "a": l, "a_at": [1.0, 0.0], "b": w, "b_at": [10.0, 5.0]}),
+        ((8.5, -2.0), (8.5, 6.0)),
+        |l, w| json!({"title": "Trim", "a": l, "a_at": [1.0, 0.0], "b": w, "b_at": [8.5, 5.0]}),
         |m, of, w| {
-            let b = LineAt { of: Target::Wall(w), at: (10.0, 5.0) };
+            let b = LineAt { of: Target::Wall(w), at: (8.5, 5.0) };
             m.trim_line(LineAt { of, at: (1.0, 0.0) }, b).unwrap();
         },
     );
@@ -261,7 +261,7 @@ fn trim_lines_is_one_undo_step_for_every_line_kind() {
 fn extend_line_is_one_undo_step_for_every_line_kind() {
     beside_a_wall(
         "extend_line",
-        ((10.0, -2.0), (10.0, 6.0)),
+        ((8.5, -2.0), (8.5, 6.0)),
         |l, w| json!({"title": "Extend", "line": l, "line_at": [1.0, 0.0], "to": w}),
         |m, of, w| {
             let to = LineAt { of: Target::Wall(w), at: (1.0, 0.0) };
