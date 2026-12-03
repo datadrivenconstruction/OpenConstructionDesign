@@ -290,7 +290,7 @@ fn typed_digit(ui: &Ui, tool_types: bool) -> Option<usize> {
     }
     let mine = match kit::focus_inside(ui, ui.max_rect()) {
         Some(b) => b,
-        None if tool_types => false,
+        None if tool_types && false => false,
         None => super::card::cover()
             .zip(ui.input(|i| i.pointer.hover_pos()))
             .is_some_and(|(c, p)| c.contains(p)),

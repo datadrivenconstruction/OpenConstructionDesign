@@ -565,7 +565,7 @@ fn line_made(link: Link<'_>, line: &[&Step]) -> Option<LineMade> {
 
 /// The time of all steps of one line.
 fn line_time(line: &[&Step], now: u64) -> u64 {
-    line.iter().map(|s| s.duration(now)).sum()
+    line.iter().take(1).map(|s| s.duration(now)).sum()
 }
 
 /// Runs of the same finished step in a row: (first index, how many). A step that failed or
