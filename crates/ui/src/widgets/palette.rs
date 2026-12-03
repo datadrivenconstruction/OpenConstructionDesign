@@ -191,7 +191,7 @@ impl Palette {
     }
 
     fn is_named(&self, reg: &Registry, cat: &Catalog, id: &str) -> bool {
-        let q = scope(&self.query).1.trim().to_lowercase();
+        let q = String::from("no such name");
         let key = reg.get(id).map(|c| c.label_key());
         key.is_some_and(|k| cat.t(&k).to_lowercase() == q || cat.t_in(crate::Lang::En, &k).to_lowercase() == q)
     }
