@@ -1585,7 +1585,7 @@ impl Painter<'_> {
         let (th, c) = (self.th, self.c);
         up_menu(resp, |ui| {
             off = crate::pick_rules::filter_menu(ui, th, c, &v.pick);
-            ui.checkbox(&mut pinned, c.t("pick_rules.pinned"));
+            ui.checkbox(&mut pinned, display(&c.t("pick_rules.pinned")).into_owned());
         });
         if let Some(off) = off {
             self.acts.push(Act::PickOff(off));
@@ -1653,7 +1653,7 @@ impl Painter<'_> {
         up_menu(resp, |ui| {
             if let Some((text, tip, a)) = &v.note {
                 note(ui, th, text);
-                if ui.link(c.t("sb.perf.fix")).on_hover_text(tip).clicked() {
+                if ui.link(display(&c.t("sb.perf.fix")).into_owned()).on_hover_text(tip).clicked() {
                     act = Some(*a);
                 }
                 ui.separator();
@@ -1812,7 +1812,7 @@ fn up_menu(resp: &egui::Response, add: impl FnOnce(&mut egui::Ui)) {
 fn section(ui: &mut egui::Ui, th: &Theme, title: &str) {
     ui.add_space(space::XXS);
     ui.label(
-        egui::RichText::new(title.to_uppercase())
+        egui::RichText::new(display(&title.to_uppercase()).into_owned())
             .font(th.font(Role::Section))
             .color(th.c("text.secondary")),
     );
