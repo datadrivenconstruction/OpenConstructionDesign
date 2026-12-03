@@ -2219,6 +2219,26 @@ fn phases_ru() {
     phases(true);
 }
 
+/// Part sizes: the list, then each of the three questions.
+fn fam_part(lang: Lang) {
+    for q in 0..4 {
+        let mut app = app_in(lang);
+        crate::family_part_ask::test_open(&mut app, q);
+        let p = probe("fam_part", |ctx| crate::family_part_ask::frame(&mut app, ctx));
+        assert_contract(&format!("fam_part {lang:?} {q}"), &p, false);
+    }
+}
+
+#[test]
+fn fam_part_en() {
+    fam_part(Lang::En);
+}
+
+#[test]
+fn fam_part_ru() {
+    fam_part(Lang::Ru);
+}
+
 #[test]
 fn scope_en() {
     scope(false);

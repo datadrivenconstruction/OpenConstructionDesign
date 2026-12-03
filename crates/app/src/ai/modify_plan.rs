@@ -131,6 +131,14 @@ pub enum ToolAct {
     Mate { a: (i64, String), b: (i64, String) },
     /// Citation of value `name` on row (`table`, `id`); `None` clears it.
     SetValueSource { table: String, id: i64, name: String, src: Option<ddc_model::value_source::Source> },
+    /// One size of a family part from instance `inst` (`family_part`), value in metres.
+    FamilyPart {
+        inst: i64,
+        dim: ddc_model::PartDim,
+        value: f64,
+        scope: ddc_model::PartScope,
+        driven: ddc_model::Driven,
+    },
 }
 
 /// A resolved step: every value fixed on the copy, so Apply replays exactly the preview.
@@ -161,6 +169,14 @@ pub enum ToolStep {
     ElemType { table: &'static str, id: i64, to: Option<i64>, new_name: Option<String> },
     Mate { a: (i64, String), b: (i64, String) },
     SetValueSource { table: String, id: i64, name: String, src: Option<ddc_model::value_source::Source> },
+    /// One size of a family part from instance `inst` (`family_part`), value in metres.
+    FamilyPart {
+        inst: i64,
+        dim: ddc_model::PartDim,
+        value: f64,
+        scope: ddc_model::PartScope,
+        driven: ddc_model::Driven,
+    },
 }
 
 /// The model target of a plan key; `None` for a category the modify tools do not change.
@@ -439,6 +455,10 @@ pub fn run(m: &mut Model, s: &ToolStep) -> Result<Made, Error> {
         }
         ToolStep::Mate { a, b } => {
             m.mate_connectors((a.0, &a.1), (b.0, &b.1))?;
+            Ok(vec![])
+        }
+        ToolStep::FamilyPart { inst, dim, value, scope, driven } => {
+            m.family_part_set(*inst, dim, *value, scope, *driven)?;
             Ok(vec![])
         }
     }
@@ -808,6 +828,10 @@ pub fn compile_tool(
             cx.ed.model.mate_solve((a.0, &a.1), (b.0, &b.1))?;
             cx.declared.insert(("comp".to_string(), b.0));
             ToolStep::Mate { a: a.clone(), b: b.clone() }
+        }
+        ToolAct::FamilyPart { inst, dim, value, scope, driven } => {
+            cx.declared.insert(("comp".to_string(), *inst));
+            ToolStep::FamilyPart { inst: *inst, dim: dim.clone(), value: *value, scope: scope.clone(), driven: *driven }
         }
     };
     step(cx, s, out)

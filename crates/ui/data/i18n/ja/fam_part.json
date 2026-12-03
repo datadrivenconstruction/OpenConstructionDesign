@@ -1,0 +1,16 @@
+{
+ "fam_part.title": "ファミリ部品の寸法",
+ "fam_part.apply": "適用",
+ "fam_part.close": "閉じる",
+ "fam_part.back": "戻る",
+ "fam_part.done": "ファミリ部品を変更しました",
+ "fam_part.ask_scope": "このファミリには {n} 個のインスタンスがあります。すべてに適用しますか、それともこれだけを新しいタイプにしますか?",
+ "fam_part.all": "すべてのインスタンス",
+ "fam_part.this_one": "これだけを新しいタイプに:",
+ "fam_part.ask_driven": "この寸法は {params} の式 {formula} です。式を残してパラメータを変更しますか、それとも数値に置き換えますか?",
+ "fam_part.change_param": "式を残してパラメータを変更",
+ "fam_part.fix_number": "数値に置き換える",
+ "fam_part.ask_param": "{param} はタイプの値です。すべてに適用すると、ファミリの全タイプが同じ値になります: {types}。どこを変更しますか?",
+ "fam_part.all_types": "全タイプを同じ値にする",
+ "fam_part.this_type": "現在のタイプのみ"
+}

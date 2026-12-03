@@ -158,3 +158,94 @@ pub fn elem_set_type(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Strin
     };
     add_op(c, a, cx, PlanOp::Tool(ToolAct::ElemType { table: f.table, id, to, new_name }))
 }
+
+/// A question the person answers before `family_part_set` goes on: the model asks it, then
+/// calls again with the answer in `arg`.
+fn ask_person(arg: &str, choices: &str, detail: String) -> String {
+    use ddc_ai::refusal::{self, Fix, RefusalCode};
+    let fix = Fix {
+        label_key: "refusal.fix.ask_person",
+        command: ddc_ai::catalog::FAMILY_PART_SET,
+        args: vec![(arg.to_string(), choices.to_string())],
+    };
+    refusal::wire(&refusal::of(RefusalCode::NeedsConfirmation).arg("name", arg).fix(fix).detail(detail))
+}
+
+/// `family_part_set`: one size of a family part from an instance; the questions (all
+/// instances or this one as a new type; keep the formula or a number) come back to the person.
+pub fn family_part_set(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
+    use ddc_model::{Driven, Error, PartDim, PartScope};
+    let (f, id) = elem_of(c, a)?;
+    let Cap::Yes(_) = f.edit_parts else { return Err(format!("{} has no family parts", f.table)) };
+    let m = &c.ed.model;
+    let inst = if f.table == "comp" { id } else { m.opening_component(id).map_err(|e| e.to_string())?.ok_or("no family here")? };
+    let dim = PartDim {
+        solid: a["part"].as_str().ok_or("part must be the solid name")?.trim().to_string(),
+        clause: a["clause"].as_str().ok_or("clause must be text such as rect or z")?.trim().to_string(),
+        arg: a["arg"].as_u64().ok_or("arg must be the 0-based argument index")? as usize,
+    };
+    let text = a["value"].as_str().ok_or("value must be text such as 0.9 or 900mm")?;
+    let value = ddc_geom::component::expr::parse(text)
+        .ok()
+        .and_then(|e| e.eval(&|_| None).ok())
+        .map(|q| q.v)
+        .filter(|v| v.is_finite())
+        .ok_or_else(|| format!("value {} is not a length", fmt::text(text)))?;
+    let name = a["new_type_name"].as_str().map(str::trim).filter(|s| !s.is_empty());
+    let scope = match (a["scope"].as_str(), name) {
+        (None, None) => PartScope::Ask,
+        (Some("all"), None) => PartScope::All,
+        (Some("this_type"), None) => PartScope::ThisType,
+        (Some("this_as_new_type"), Some(n)) => PartScope::ThisAsNewType(n.to_string()),
+        (Some("this_as_new_type"), None) => return Err("scope this_as_new_type needs new_type_name".into()),
+        (_, Some(_)) => return Err("new_type_name goes with scope this_as_new_type".into()),
+        (Some(s), None) => return Err(format!("scope must be all, this_type or this_as_new_type, not {}", fmt::text(s))),
+    };
+    let driven = match a["driven"].as_str() {
+        None => Driven::Ask,
+        Some("change_param") => Driven::ChangeParam,
+        Some("fix_number") => Driven::FixNumber,
+        Some(s) => return Err(format!("driven must be change_param or fix_number, not {}", fmt::text(s))),
+    };
+    match m.family_part_question(inst, &dim, &scope, driven) {
+        Ok(()) => {}
+        Err(Error::DrivenPart { part, params, formula }) => {
+            return Err(ask_person(
+                "driven",
+                "change_param|fix_number",
+                format!(
+                    "{} is the formula {} of {}: ask the person whether to keep the formula and change \
+                     the parameter (driven change_param) or replace it with the number (driven fix_number)",
+                    fmt::text(&part),
+                    fmt::text(&formula),
+                    fmt::text(&params.join(", "))
+                ),
+            ))
+        }
+        Err(Error::SharedParam { param, types, .. }) => {
+            return Err(ask_person(
+                "scope",
+                "all|this_type|this_as_new_type",
+                format!(
+                    "{} belongs to the type: scope all sets the same value on every type: {}; tell the \
+                     person these types and ask: every type (all), only the current type (this_type), or \
+                     only this one (this_as_new_type with new_type_name)",
+                    fmt::text(&param),
+                    fmt::text(&types.join(", "))
+                ),
+            ))
+        }
+        Err(Error::SharedType { users, .. }) => {
+            return Err(ask_person(
+                "scope",
+                "all|this_as_new_type",
+                format!(
+                    "the family has {users} instances: ask the person whether to change all of them \
+                     (scope all) or only this one as a new type (scope this_as_new_type with new_type_name)"
+                ),
+            ))
+        }
+        Err(e) => return Err(e.to_string()),
+    }
+    add_op(c, a, cx, PlanOp::Tool(ToolAct::FamilyPart { inst, dim, value, scope, driven }))
+}

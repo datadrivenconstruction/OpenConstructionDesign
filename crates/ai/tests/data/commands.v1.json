@@ -14766,6 +14766,180 @@
       "version": 1
     },
     {
+      "destructive": true,
+      "id": "family_part_set",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "arg": {
+            "description": "0-based argument index in the clause",
+            "maximum": 16,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "clause": {
+            "description": "Clause of the solid holding the size, such as rect or z",
+            "maxLength": 40,
+            "type": "string"
+          },
+          "driven": {
+            "enum": [
+              "change_param",
+              "fix_number"
+            ],
+            "type": "string"
+          },
+          "new_type_name": {
+            "description": "Name of the new type for scope this_as_new_type",
+            "maxLength": 120,
+            "type": "string"
+          },
+          "part": {
+            "description": "Solid name in the family text, such as Board",
+            "maxLength": 120,
+            "type": "string"
+          },
+          "ref": {
+            "description": "Element reference such as wall:12, door:5 or comp:n3 (new in the plan)",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "scope": {
+            "enum": [
+              "all",
+              "this_type",
+              "this_as_new_type"
+            ],
+            "type": "string"
+          },
+          "title": {
+            "description": "Short plan item title, shown to the person",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "value": {
+            "description": "New size in metres, or with a unit such as 900mm",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "why": {
+            "description": "Optional one-sentence reason for this change, shown in the history",
+            "maxLength": 300,
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "ref",
+          "part",
+          "clause",
+          "arg",
+          "value"
+        ],
+        "type": "object"
+      },
+      "kind": "edit",
+      "read_only": false,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "changes": {
+                "properties": {
+                  "changed": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "created": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "deleted": {
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "created",
+                  "changed",
+                  "deleted"
+                ],
+                "type": "object"
+              },
+              "created": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "item": {
+                "minimum": 1,
+                "type": "integer"
+              },
+              "skipped": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "item",
+              "changes"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Plan: change one size of a part of the family of a component (ref comp:ID, or the door or window that holds it): argument arg (0-based) of clause (rect, z, ...) of solid part, as family_read shows the text, to value (metres, or with a unit such as 900mm). Two answers come from the person, never guessed: when the family has other instances, scope all changes every instance and scope this_as_new_type with new_type_name moves only this one to a new type; when the size is a parameter formula, driven change_param keeps the formula and changes the parameter (scope all then sets the same value on every type, scope this_type only on the current type), driven fix_number replaces it with the number. Without an answer the call is refused with needs_confirmation naming the question to ask.",
+      "surface": "all",
+      "text": "api.cmd.family_part_set",
+      "version": 1
+    },
+    {
       "destructive": false,
       "id": "create_terrain",
       "input": {

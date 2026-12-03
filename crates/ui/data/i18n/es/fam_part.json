@@ -1,0 +1,16 @@
+{
+ "fam_part.title": "Medidas de las partes de la familia",
+ "fam_part.apply": "Aplicar",
+ "fam_part.close": "Cerrar",
+ "fam_part.back": "Atrás",
+ "fam_part.done": "Parte de la familia modificada",
+ "fam_part.ask_scope": "La familia tiene {n} ejemplares. ¿Aplicar el cambio a todos o solo a este como tipo nuevo?",
+ "fam_part.all": "Todos los ejemplares",
+ "fam_part.this_one": "Solo este, como tipo nuevo:",
+ "fam_part.ask_driven": "Esta medida es la fórmula {formula} de {params}. ¿Conservar la fórmula y cambiar el parámetro, o sustituir la fórmula por el número?",
+ "fam_part.change_param": "Conservar la fórmula, cambiar el parámetro",
+ "fam_part.fix_number": "Sustituir por el número",
+ "fam_part.ask_param": "{param} pertenece al tipo. Cambiarlo para todos da el mismo valor a cada tipo de la familia: {types}. ¿Dónde debe cambiar?",
+ "fam_part.all_types": "El mismo valor en cada tipo",
+ "fam_part.this_type": "Solo el tipo actual"
+}
