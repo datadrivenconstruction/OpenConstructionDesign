@@ -4,7 +4,7 @@
  "ai.check.wall_warning": "{0}",
  "ai.check.level_top_below_base": "{0}: верх не вище за низ",
  "ai.check.level_host_differs": "Компонент на іншому рівні, ніж його основа ({0})",
- "ai.check.clash": "Перетин: {0} і {1}",
+ "ai.check.clash": "Колізія: {0} і {1}",
  "ai.check.opening_no_host": "Отвір не має стіни",
  "ai.check.comp_no_host": "Компонент, закріплений на стіні, не має стіни",
  "ai.check.opening_outside": "{0} не вміщується в свою стіну",
