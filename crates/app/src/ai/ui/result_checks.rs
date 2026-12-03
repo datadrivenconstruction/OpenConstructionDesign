@@ -127,7 +127,7 @@ fn brought(now: Vec<Finding>, before: &[Finding], r: &ResultInfo) -> Vec<Hit> {
     now.into_iter()
         .filter(|f| f.elements.iter().any(|k| mine.contains(k)))
         .filter_map(|f| {
-            let was: Vec<&Finding> = before.iter().filter(|b| same(b, &f)).collect();
+            let was: Vec<&Finding> = before.iter().filter(|b| same(b, &f) && b.rule.is_empty()).collect();
             if was.is_empty() {
                 return Some(Hit { f, worse: false });
             }

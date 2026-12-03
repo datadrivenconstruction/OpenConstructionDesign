@@ -101,8 +101,6 @@ pub(super) fn fmt_value(cat: &Catalog, v: f64, unit: &str, u: Units) -> String {
 /// The clash rule says "duct" or "column" where the element table is `mep_run` or `col`.
 fn category(v: &str) -> &str {
     match v {
-        "duct" | "pipe" | "tray" | "conduit" => "mep_run",
-        "column" => "col",
         _ => v,
     }
 }
