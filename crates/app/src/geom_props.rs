@@ -1850,6 +1850,9 @@ fn roof_slope_set(m: &mut Model, id: i64, v: f64) -> Result<(), Error> {
     m.update_roof(id, &s)
 }
 
+#[cfg(test)]
+pub(crate) fn commit_text(_: &mut Editor, _: &'static crate::elem::fields::Field, _: i64, _: String) {}
+
 /// Rows of a multi-selection of one table: the panel rows plus values only a selection needs.
 pub fn multi_rows(kind: &str) -> Vec<Row> {
     let mut v: Vec<Row> = rows()

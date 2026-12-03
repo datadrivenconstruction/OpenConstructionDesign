@@ -91,6 +91,11 @@ fn parse_native(r: &Row, text: &str) -> Result<f64, Error> {
     Ok(v)
 }
 
+#[cfg(test)]
+pub fn listed_name(m: &Model, table: &str, id: i64, name: &str) -> Option<String> {
+    describe(m, table, id).ok()?.into_iter().find(|r| r.name == name).map(|r| r.name)
+}
+
 /// Sets one parameter from text in SI units (angles in degrees): a panel value through the
 /// panel's own edit, anything else through the model API. One undo step.
 pub fn set(m: &mut Model, table: &str, id: i64, name: &str, value: &str, scope: &TypeScope) -> Result<(), Error> {
