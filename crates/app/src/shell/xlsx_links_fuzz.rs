@@ -348,7 +348,7 @@ fn links_diag_undo_repeat() {
                     let added = pv.report.counts().added;
                     if added != 3 {
                         let rej: Vec<String> = pv.report.rejected.iter().map(|r| format!("{}:{}:{}", r.sheet, r.row, r.reason)).collect();
-                        let made = super::xlsx_links::load(&w.ed.model, &w.book).len();
+                        let made = super::super::xlsx_links::load(&w.ed.model, &w.book).len();
                         bad.lock().unwrap().push(format!("t{t} i{i} added {added} made {made} rejected {rej:?}"));
                     }
                     w.done();
