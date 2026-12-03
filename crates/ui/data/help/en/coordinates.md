@@ -6,8 +6,6 @@
 
 Coordinates tie the project to the outside world: shared origin, rotation to north, position on the site. They are needed for links and exchange.
 
-**Status: planned.** Project coordinates and georeferencing is not available in this build yet: the ribbon button is inactive. The steps below describe the intended workflow.
-
 ## steps
 1. Open `GC` ([[cmd:mgr.coords]]).
 2. Set the project origin and the rotation angle relative to north.

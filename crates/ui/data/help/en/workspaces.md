@@ -8,8 +8,6 @@ There are five ready-made interfaces: "Classic ribbon", "Contextual", "Plan + 3D
 
 Panels fold to rails with `Ctrl+B` (project browser), `Ctrl+Alt+B` (properties) and `Ctrl+Alt+I` (checks); `Ctrl+Shift+F1` hides everything but the model view. In a narrow window (under 1280 px) the properties fold to a rail on their own and come back when there is room.
 
-**Not available yet:** view tiling (`Ctrl+Alt+T`).
-
 ## steps
 1. Press `Ctrl+Alt+1`...`Ctrl+Alt+5` to pick an interface ([[cmd:ui.layout.set.1]] - [[cmd:ui.layout.set.5]]).
 2. Cycle: `Ctrl+Alt+L` ([[cmd:ui.layout.next]]) forward, `Ctrl+Alt+Shift+L` ([[cmd:ui.layout.prev]]) back.

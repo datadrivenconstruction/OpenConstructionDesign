@@ -6,14 +6,12 @@
 
 Where walls meet, the editor builds the joint itself: corner (L), tee (T) and cross (X), including nodes of three or more walls. Layers continue by priority, and openings and cuts are recomputed.
 
-**Not available yet:** manual join (`JN`) and geometry cut (`mod.cut_geom`). The ribbon buttons of these commands are inactive.
-
 ## steps
 1. Draw walls so their ends touch: the joint is created automatically.
 2. To change the joint variant select the wall and run [[cmd:mod.wall_edit]]: a badge appears on every node.
 3. Click the badge to cycle the joint: butt, miter, square-off. `Shift`+click allows or forbids joining at that node (the badge shows a cross).
 4. The same panel edits layers, vertical structure and openings: [[topic:wall_layers]].
-5. Joining or unjoining elements manually (`JN`, [[cmd:mod.join]]) is planned.
+5. Join or unjoin elements manually: `JN` ([[cmd:mod.join]]).
 6. Layer cleanup follows priority: the wall with the "stronger" layer passes through the others.
 
 ## keys

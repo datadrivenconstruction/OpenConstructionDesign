@@ -256,6 +256,99 @@ mod tests {
         }
     }
 
+    /// Commands a sentence of the help calls missing: links, keys and ids in it; an intro
+    /// paragraph that names none speaks of the whole topic.
+    fn denied(reg: &Registry, t: &h::Topic, spans: &[h::Inline], intro: bool) -> Vec<String> {
+        let mut ids = vec![];
+        for s in spans {
+            match s {
+                h::Inline::Cmd(id) => ids.push(id.clone()),
+                h::Inline::Key(k) => ids.extend(
+                    reg.all()
+                        .iter()
+                        .filter(|c| {
+                            c.id == *k
+                                || c.mnemonic.as_deref() == Some(k.as_str())
+                                || c.shortcuts.contains(k)
+                        })
+                        .map(|c| c.id.clone()),
+                ),
+                _ => {}
+            }
+        }
+        if ids.is_empty() && intro {
+            ids = t.commands.clone();
+        }
+        ids
+    }
+
+    /// Denials of the English help that name a command the menus run.
+    fn false_denials(a: &EditorApp, topics: &[h::Topic]) -> Vec<String> {
+        const DENIALS: [&str; 5] =
+            ["not available", "not wired", "planned", "not implemented", "are inactive"];
+        let mut bad = vec![];
+        for t in topics {
+            for b in &t.blocks {
+                let (spans, intro) = match b {
+                    h::Block::Para(s) => (s, true),
+                    h::Block::Step(_, s) | h::Block::Bullet(s) => (s, false),
+                    h::Block::Heading(_) => continue,
+                };
+                let text: String = spans
+                    .iter()
+                    .map(|s| match s {
+                        h::Inline::Text(x) | h::Inline::Bold(x) => x.to_lowercase(),
+                        _ => String::new(),
+                    })
+                    .collect();
+                if !DENIALS.iter().any(|d| text.contains(d)) {
+                    continue;
+                }
+                for id in denied(&a.sh.reg, t, spans, intro) {
+                    if a.sh.ribbon.enabled(&a.sh.reg, &id) {
+                        bad.push(format!("{}: {id}", t.id));
+                    }
+                }
+            }
+        }
+        bad
+    }
+
+    /// The help must not call a command missing that runs.
+    #[test]
+    fn help_denies_no_command_that_runs() {
+        let a = EditorApp::new(crate::editor::Editor::new_in_memory().unwrap(), None, "t".into());
+        let lib = Library::builtin(Lang::En);
+        assert!(lib.topics.len() >= 40);
+        assert_eq!(false_denials(&a, &lib.topics), Vec::<String>::new());
+    }
+
+    /// The check above sees each way a topic can deny a command, and keeps true ones.
+    #[test]
+    fn false_denials_are_found() {
+        let a = EditorApp::new(crate::editor::Editor::new_in_memory().unwrap(), None, "t".into());
+        let of = |body: &str| {
+            let src = format!("# T
+@commands file.save
+
+{body}
+");
+            false_denials(&a, &[h::parse("t", &src).unwrap()])
+        };
+        let hit = vec!["t: file.save".to_string()];
+        assert_eq!(of("**Status: planned.** Saving."), hit);
+        assert_eq!(of("**Not available yet:** saving (`Ctrl+S`)."), hit);
+        assert_eq!(of("Intro.
+
+## steps
+1. Saving ([[cmd:file.save]]) is planned."), hit);
+        assert!(of("Intro.
+
+## steps
+1. Calibrating is not available.").is_empty());
+        assert!(of("Save with `Ctrl+S`.").is_empty());
+    }
+
     #[test]
     fn f1_topic_follows_tool_selection_and_view() {
         let lib = Library::builtin(Lang::Ru);

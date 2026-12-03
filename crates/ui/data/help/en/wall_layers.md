@@ -6,8 +6,6 @@
 
 A wall type consists of layers (masonry, insulation, finish, ...), each with its own thickness and material. [[cmd:mod.wall_edit]] opens the edit panel for the selected wall: layers, joints, vertical structure, openings.
 
-**Not available yet:** the materials list (`mgr.materials`). The ribbon buttons of these commands are inactive.
-
 ## steps
 1. Select a wall and run [[cmd:mod.wall_edit]].
 2. In the layers tab add, remove or reorder layers; set the thickness and the material.

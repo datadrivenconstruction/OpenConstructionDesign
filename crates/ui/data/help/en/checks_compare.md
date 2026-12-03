@@ -6,8 +6,6 @@
 
 Checks apply rules (including IDS) to the model; classifiers assign codes to elements; comparison shows differences between versions.
 
-**Status: planned.** Checks and version comparison are not available in this build yet: their ribbon buttons are inactive. Classification and "Explain element" work.
-
 ## steps
 1. `CK` ([[cmd:data.check]]) - pick a rule set and run. Violations are listed; clicking selects the element.
 2. Fix and rerun - the green mark in the status bar shows the outcome.
