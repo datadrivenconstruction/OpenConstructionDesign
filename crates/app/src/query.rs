@@ -293,7 +293,7 @@ pub(crate) fn is_length(key: &str) -> bool {
 pub(crate) fn tool_metres(key: &str, text: &str, u: Units) -> Option<String> {
     let key = match is_length(key) {
         true => key,
-        false if text.trim().parse::<f64>().is_ok() => return None,
+        false if ddc_model::parse_invariant(text).is_some() => return None,
         false => LENGTHS[0],
     };
     let v = qnum_in(key, text, u, NumIn::Tool)?;
