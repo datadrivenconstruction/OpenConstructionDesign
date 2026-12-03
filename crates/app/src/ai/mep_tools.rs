@@ -248,30 +248,24 @@ fn place_fixtures(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
 
 const NEAR_SHOWN: usize = 8;
 
-/// The refusal of a family name nothing answers to, with the names near it.
-pub(super) fn no_family(known: &[super::fam_find::Known], want: &str) -> String {
-    let low = want.trim().to_lowercase();
-    let names: Vec<&str> = known.iter().map(|k| k.fam.name.as_str()).collect();
-    let mut near: Vec<&str> = names
-        .iter()
-        .copied()
-        .filter(|n| low.split_whitespace().any(|w| w.len() > 2 && n.to_lowercase().contains(w)))
-        .take(NEAR_SHOWN)
-        .collect();
-    if near.is_empty() {
-        near.extend(ddc_ai::schema::closest_name(want, &names));
-    }
-    let hint = if near.is_empty() { "family_find searches by words".to_string() } else { format!("there is {}", near.join(", ")) };
-    format!("no library family {}; {hint}", fmt::text(want))
-}
-
 /// Family and type of a fixture. A type left out is the family's only one; a name that is not
 /// there is refused with the names that are.
 fn fixture_type(known: &[super::fam_find::Known], o: &J) -> Result<(String, String), String> {
     let want = o["family"].as_str().ok_or("family must be text")?;
     let low = want.trim().to_lowercase();
     let Some(k) = known.iter().find(|k| k.fam.name.trim().to_lowercase() == low) else {
-        return Err(no_family(known, want));
+        let names: Vec<&str> = known.iter().map(|k| k.fam.name.as_str()).collect();
+        let mut near: Vec<&str> = names
+            .iter()
+            .copied()
+            .filter(|n| low.split_whitespace().any(|w| w.len() > 2 && n.to_lowercase().contains(w)))
+            .take(NEAR_SHOWN)
+            .collect();
+        if near.is_empty() {
+            near.extend(ddc_ai::schema::closest_name(want, &names));
+        }
+        let hint = if near.is_empty() { "family_find searches by words".to_string() } else { format!("there is {}", near.join(", ")) };
+        return Err(format!("no library family {}; {hint}", fmt::text(want)));
     };
     let types: Vec<&str> = if k.types.is_empty() {
         k.fam.types.iter().map(|t| t.name.as_str()).collect()
