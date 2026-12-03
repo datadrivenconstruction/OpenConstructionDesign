@@ -32,6 +32,28 @@ fn texts(s: &egui::Shape, out: &mut Vec<String>) {
     }
 }
 
+/// Why the pass may have left a text: what its job and surroundings were.
+fn why(s: &egui::Shape, ime: Option<egui::Rect>, out: &mut Vec<(String, String)>) {
+    match s {
+        egui::Shape::Text(t) => {
+            let job = &t.galley.job;
+            let edit = ime.is_some_and(|r| r.intersects(t.visual_bounding_rect()));
+            out.push((
+                t.galley.text().to_string(),
+                format!(
+                    "sections {} wrap {:?} rows {} unjoined {} edit {edit}",
+                    job.sections.len(),
+                    job.wrap.max_width,
+                    job.wrap.max_rows,
+                    ddc_ui::rtl::is_unjoined(&job.text)
+                ),
+            ));
+        }
+        egui::Shape::Vec(v) => v.iter().for_each(|x| why(x, ime, out)),
+        _ => {}
+    }
+}
+
 /// An app with one wall, picked, in Arabic.
 fn app_with_wall() -> EditorApp {
     let mut app = app_in(Lang::Ar);
@@ -78,15 +100,18 @@ fn draw_seen(
             app.ui(ctx, None);
             let mut layers: Vec<egui::LayerId> = ctx.memory(|m| m.layer_ids().collect());
             layers.push(egui::LayerId::background());
+            let ime = ctx.output(|o| o.ime.as_ref().map(|i| i.rect));
             let mut here = vec![];
             ctx.graphics(|g| {
                 for l in &layers {
                     for cs in g.get(*l).into_iter().flat_map(|p| p.all_entries()) {
-                        texts(&cs.shape, &mut here);
+                        why(&cs.shape, ime, &mut here);
                     }
                 }
             });
-            seen.extend(here.into_iter().filter(|t| loose(t)));
+            for (t, w) in here.into_iter().filter(|(t, _)| loose(t)) {
+                seen.insert(format!("{t}|||{w}"));
+            }
         });
         out.clear();
         for c in &run.shapes {
@@ -153,7 +178,10 @@ fn arabic_every_window_has_joined_letters_only() {
     }
     let list: Vec<String> = bad
         .iter()
-        .map(|(t, s)| format!("{t:?} in {s:?}{}", if seen.contains(t) { " [layer walked]" } else { " [no layer]" }))
+        .map(|(t, s)| {
+            let w = seen.iter().find_map(|x| x.strip_prefix(&format!("{t}|||"))).unwrap_or("no layer");
+            format!("{t:?} in {s:?} [{w}]")
+        })
         .collect();
     assert!(list.is_empty(), "{} loose texts:\n{}", list.len(), list.join("\n"));
 }

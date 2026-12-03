@@ -230,7 +230,7 @@ pub fn display_wrapped(s: &str, base_rtl: bool, max: f32, mut width: impl FnMut(
 }
 
 /// Arabic-script letters still in logical form: nothing has shaped this text yet.
-fn is_unjoined(s: &str) -> bool {
+pub fn is_unjoined(s: &str) -> bool {
     !is_shaped(s) && s.chars().any(|c| forms(c).is_some())
 }
 
@@ -240,6 +240,39 @@ fn is_unjoined(s: &str) -> bool {
 /// has shaped is touched (the runs of a mixed-format line are turned one by one); everything shaped earlier is left as it is.
 pub fn join_painted(ctx: &egui::Context) {
     join_painted_in(ctx, crate::i18n::rtl());
+}
+
+/// Texts of `shape` (also inside grouped shapes) that no one has joined, with their place in it.
+fn unjoined_texts(
+    shape: &egui::Shape,
+    editing: Option<egui::Rect>,
+    path: &mut Vec<usize>,
+    out: &mut Vec<(Vec<usize>, std::sync::Arc<egui::text::LayoutJob>)>,
+) {
+    match shape {
+        egui::Shape::Text(t) => {
+            let in_edit = editing.is_some_and(|r| r.intersects(t.visual_bounding_rect()));
+            if !in_edit && is_unjoined(&t.galley.job.text) {
+                out.push((path.clone(), t.galley.job.clone()));
+            }
+        }
+        egui::Shape::Vec(v) => {
+            for (k, x) in v.iter().enumerate() {
+                path.push(k);
+                unjoined_texts(x, editing, path, out);
+                path.pop();
+            }
+        }
+        _ => {}
+    }
+}
+
+fn shape_at<'a>(shape: &'a mut egui::Shape, path: &[usize]) -> Option<&'a mut egui::Shape> {
+    match (path.split_first(), shape) {
+        (None, s) => Some(s),
+        (Some((k, rest)), egui::Shape::Vec(v)) => shape_at(v.get_mut(*k)?, rest),
+        _ => None,
+    }
 }
 
 /// `join_painted` for an explicit direction. Text inside the field being edited is left alone: its
@@ -253,19 +286,14 @@ pub fn join_painted_in(ctx: &egui::Context, rtl: bool) {
     let editing = ctx.output(|o| o.ime.as_ref().map(|i| i.rect));
     let mut layers: Vec<egui::LayerId> = ctx.memory(|m| m.layer_ids().collect());
     layers.push(egui::LayerId::background());
-    let mut todo: Vec<(egui::LayerId, usize, std::sync::Arc<egui::text::LayoutJob>)> = Vec::new();
+    let mut todo: Vec<(egui::LayerId, Vec<usize>, std::sync::Arc<egui::text::LayoutJob>)> = Vec::new();
     ctx.graphics(|g| {
         for &layer in &layers {
             let Some(list) = g.get(layer) else { continue };
             for (i, cs) in list.all_entries().enumerate() {
-                if let egui::Shape::Text(t) = &cs.shape {
-                    let job = &t.galley.job;
-                    let spot = t.visual_bounding_rect();
-                    let in_edit = editing.is_some_and(|r| r.intersects(spot));
-                    if !in_edit && is_unjoined(&job.text) {
-                        todo.push((layer, i, job.clone()));
-                    }
-                }
+                let mut found = Vec::new();
+                unjoined_texts(&cs.shape, editing, &mut vec![i], &mut found);
+                todo.extend(found.into_iter().map(|(path, job)| (layer, path, job)));
             }
         }
     });
@@ -274,7 +302,7 @@ pub fn join_painted_in(ctx: &egui::Context, rtl: bool) {
     }
     let done: Vec<_> = ctx.fonts(|f| {
         todo.into_iter()
-            .map(|(layer, i, job)| {
+            .map(|(layer, path, job)| {
                 let mut j = (*job).clone();
                 if job.sections.len() > 1 {
                     // runs of one line: the first is rightmost, each is turned on its own
@@ -292,7 +320,7 @@ pub fn join_painted_in(ctx: &egui::Context, rtl: bool) {
                             s
                         })
                         .collect();
-                    return (layer, i, f.layout_job(j));
+                    return (layer, path, f.layout_job(j));
                 }
                 let fmt = job.sections[0].format.clone();
                 let max = job.wrap.max_width;
@@ -305,15 +333,15 @@ pub fn join_painted_in(ctx: &egui::Context, rtl: bool) {
                 };
                 j.sections[0].byte_range = 0..text.len();
                 j.text = text;
-                (layer, i, f.layout_job(j))
+                (layer, path, f.layout_job(j))
             })
             .collect()
     });
     ctx.graphics_mut(|g| {
-        for (layer, i, galley) in done {
+        for (layer, path, galley) in done {
             if let Some(list) = g.get_mut(layer) {
-                list.mutate_shape(egui::layers::ShapeIdx(i), |cs| {
-                    if let egui::Shape::Text(t) = &mut cs.shape {
+                list.mutate_shape(egui::layers::ShapeIdx(path[0]), |cs| {
+                    if let Some(egui::Shape::Text(t)) = shape_at(&mut cs.shape, &path[1..]) {
                         t.galley = galley;
                     }
                 });
@@ -446,6 +474,34 @@ mod tests {
             out.shapes.iter().for_each(|c| collect(&c.shape, &mut last));
         }
         last
+    }
+
+    #[test]
+    fn text_inside_a_grouped_shape_is_joined_too() {
+        let ctx = egui::Context::default();
+        ctx.set_fonts(crate::theme::font_definitions_for_lang(crate::theme::UiFont::Sans, crate::i18n::Lang::Ar));
+        let word = "\u{645}\u{644}\u{641}";
+        let mut got = Vec::new();
+        for _ in 0..2 {
+            let out = ctx.run(egui::RawInput::default(), |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    let g = ui.painter().layout_no_wrap(word.to_owned(), egui::FontId::proportional(14.0), egui::Color32::WHITE);
+                    let t = egui::Shape::galley(egui::pos2(10.0, 10.0), g, egui::Color32::WHITE);
+                    ui.painter().add(egui::Shape::Vec(vec![egui::Shape::Vec(vec![t])]));
+                });
+                join_painted_in(ctx, true);
+            });
+            got.clear();
+            fn all(sh: &egui::Shape, out: &mut Vec<String>) {
+                match sh {
+                    egui::Shape::Text(t) => out.push(t.galley.text().to_owned()),
+                    egui::Shape::Vec(v) => v.iter().for_each(|x| all(x, out)),
+                    _ => {}
+                }
+            }
+            out.shapes.iter().for_each(|c| all(&c.shape, &mut got));
+        }
+        assert!(got.contains(&"\u{FED2}\u{FEE0}\u{FEE3}".to_owned()), "{got:?}");
     }
 
     #[test]
