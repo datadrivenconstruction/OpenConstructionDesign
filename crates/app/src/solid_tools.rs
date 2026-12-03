@@ -236,7 +236,7 @@ fn shared(id: i64) -> crate::editor::Sel {
     crate::editor::Sel::Ext(crate::scene_ids::EXT_SOLID, id)
 }
 
-/// Select a solid from the plan: also in the shared selection, where move and copy look.
+/// Select a solid from the plan: also in the shared selection, where hide and isolate look.
 fn select_plan(ed: &mut Editor, id: i64) {
     select(Some(id));
     ed.selection = vec![shared(id)];
