@@ -7,7 +7,7 @@ use super::exec::{self, ModelStep, NewResolved};
 use super::preview::PreviewSet;
 use super::rel_value::{self, Skip};
 use super::rows;
-use super::sets::{norm_cat, table_of, Key, Sets};
+use super::sets::{norm_cat, ref_cat, table_of, Key, Sets};
 use super::validate::PlanIssue;
 use crate::editor::Editor;
 use crate::query;
@@ -918,7 +918,7 @@ fn raw_name(r: &ElRef) -> Option<ElKey> {
     };
     let table = type_table(&r.cat)
         .ok()
-        .or_else(|| norm_cat(&r.cat).map(table_of))?;
+        .or_else(|| ref_cat(&r.cat).map(table_of))?;
     Some((table.to_string(), id))
 }
 
@@ -1217,8 +1217,8 @@ pub fn filter_keys(ed: &Editor, text: &str) -> Result<Vec<Key>, PlanError> {
     Ok(keys)
 }
 
-fn resolve_ref(cx: &CompileCx<'_>, r: &ElRef) -> Result<Key, PlanError> {
-    let cat = norm_cat(&r.cat)
+pub(super) fn resolve_ref(cx: &CompileCx<'_>, r: &ElRef) -> Result<Key, PlanError> {
+    let cat = ref_cat(&r.cat)
         .ok_or_else(|| PlanError(format!("unknown category: {}", super::fmt::text(&r.cat))))?;
     let id = id_of(cx.slots, r)?;
     let table = table_of(cat);
@@ -2311,7 +2311,15 @@ pub(super) fn compile_delete(
                     .unwrap_or("comp");
                 late.push(ModelStep::Delete { table, id: *id });
             }
-            other => return Err(PlanError(format!("cannot delete from {other}"))),
+            other => match crate::elem::by_table(other).map(|f| (f.table, f.xf.delete)) {
+                Some((table, crate::elem::Cap::Yes(()))) => {
+                    late.push(ModelStep::Delete { table, id: *id })
+                }
+                Some((_, crate::elem::Cap::No(why))) => {
+                    return Err(PlanError(format!("cannot delete from {other}: {why}")))
+                }
+                None => return Err(PlanError(format!("cannot delete from {other}"))),
+            },
         }
     }
     if !edits.is_empty() {
