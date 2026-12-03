@@ -89,6 +89,9 @@ impl HvacUnit {
     /// A design value with every digit it is stored with. A number that a conversion made endless
     /// is rounded to the safe side of its `bound`, so a limit never reads looser than it is.
     pub fn exact(&self, stored: f64, bound: &str, lang: Lang) -> String {
+        if !bound.contains('!') {
+            return self.num(stored, lang);
+        }
         let v = self.shown(stored);
         if let Some(d) = digits(v) {
             return fmt_num_lang(v, d, lang);
