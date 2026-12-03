@@ -69,20 +69,28 @@ fn label(ui: &mut Ui, text: &str, role: Role, color: egui::Color32) {
 fn notices(ui: &mut Ui, a: &EditorApp, s: &State, acts: &mut Vec<Act>) {
     let (c, th) = (&a.sh.cat, &a.sh.theme);
     let mut say = |ui: &mut Ui, tone, head: &str, text: &str| {
-        let out = kit::banner::banner_closable(ui, th, tone, true, |ui| {
-            ui.vertical(|ui| {
-                if !head.is_empty() {
-                    widgets::elided_label(
-                        ui,
-                        head,
-                        th.font(Role::BodyStrong),
-                        th.sem().text_primary,
-                    );
-                }
-                label(ui, text, Role::Body, th.sem().text_primary);
-            });
+        let body = |ui: &mut Ui| {
+            if !head.is_empty() {
+                let strong = th.font(Role::BodyStrong);
+                widgets::elided_label(ui, head, strong, th.sem().text_primary);
+            }
+            label(ui, text, Role::Body, th.sem().text_primary);
+        };
+        // the cross first, so that the text wraps beside it; its name comes from this window's
+        // catalog, not from the language of the thread
+        let out = kit::banner::banner(ui, th, tone, |ui| {
+            let side = egui::Layout::right_to_left(egui::Align::Min);
+            ui.with_layout(side, |ui| {
+                let (ctx, tip) = (ui.ctx().clone(), c.t("dlg.close"));
+                let x = widgets::with_icons(&ctx, |icons| {
+                    widgets::icon_button(ui, icons, th, "close", false, &tip)
+                });
+                ui.with_layout(egui::Layout::top_down(egui::Align::Min), body);
+                x.clicked()
+            })
+            .inner
         });
-        if out.1 {
+        if out.inner {
             acts.push(Act::Dismiss);
         }
         ui.add_space(space::SM);
