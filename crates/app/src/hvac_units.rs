@@ -85,6 +85,31 @@ impl HvacUnit {
             .unwrap_or(self.decimals);
         fmt_num_lang(v, d, lang)
     }
+
+    /// A design value with every digit it is stored with. A number that a conversion made endless
+    /// is rounded to the safe side of its `bound`, so a limit never reads looser than it is.
+    pub fn exact(&self, stored: f64, bound: &str, lang: Lang) -> String {
+        let v = self.shown(stored);
+        if let Some(d) = digits(v) {
+            return fmt_num_lang(v, d, lang);
+        }
+        let most = self.decimals.max(1);
+        let p = 10f64.powi(most as i32);
+        let v = match bound {
+            ">=" | ">" => (v * p).ceil() / p,
+            "<=" | "<" => (v * p).floor() / p,
+            _ => (v * p).round() / p,
+        };
+        fmt_num_lang(v, digits(v).unwrap_or(most), lang)
+    }
+}
+
+/// Fewest decimals that show `v` completely; `None`: it has more than six.
+fn digits(v: f64) -> Option<usize> {
+    (0..=6usize).find(|d| {
+        let p = 10f64.powi(*d as i32);
+        ((v * p).round() / p - v).abs() <= 1e-9 * v.abs().max(1.0)
+    })
 }
 
 /// Size text of a run ("DN100", "Ø200", "400x200", "400x200 oval") in the project units. A text
