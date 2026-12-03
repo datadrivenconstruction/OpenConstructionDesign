@@ -57,6 +57,7 @@ pub struct Step {
 const SETUP: [&str; 5] = ["size", "scale", "lang", "theme", "open"];
 const ACTIONS: &[&str] = &[
     "cam",
+    "fam-part",
     "error",
     "scroll",
     "drag",
@@ -661,6 +662,10 @@ pub fn run(
                 app.open_onboarding(n);
             }
             "sheet-demo" => crate::sheet_view::demo(&mut app, &s.arg)?,
+            "fam-part" => {
+                let n: usize = s.arg.parse().map_err(|_| err("fam-part N"))?;
+                crate::family_part_ask::demo(&mut app, n);
+            }
             "open-sheet" => {
                 let n: usize = s.arg.parse().map_err(|_| err("open-sheet N"))?;
                 let all = app.ed.model.sheets().map_err(|e| err(&e.to_string()))?;

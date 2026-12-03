@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+"""Throw-away: the part sizes window as pictures."""
+import os
+import subprocess
+
+os.makedirs("shots", exist_ok=True)
+EXE = os.path.abspath("target/debug/ddc-app.exe")
+for lang in ("en", "de", "ar", "es"):
+    for theme in ("light", "dark"):
+        name = f"{lang}_{theme}"
+        body = f"size 1280x800
+scale 1
+lang {lang}
+theme {theme}
+frames 8
+"
+        for n in range(8):
+            body += f"fam-part {n}
+frames 8
+shot {name}_{n}.png
+"
+            if n in (0, 5):
+                body += f"hover 640,470
+frames 12
+shot {name}_{n}h.png
+"
+        f = f"shots/{name}.txt"
+        open(f, "w", encoding="utf8").write(body)
+        try:
+            r = subprocess.run([EXE, "--ui-shot", f, "--no-recovery"], capture_output=True, text=True, timeout=400, encoding="utf8", errors="replace")
+            print(name, r.returncode, flush=True)
+            if r.returncode:
+                open(f"shots/{name}.err", "w", encoding="utf8").write(r.stdout[-2000:] + r.stderr[-3000:])
+        except subprocess.TimeoutExpired:
+            print(name, "timeout", flush=True)

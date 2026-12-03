@@ -334,6 +334,57 @@ pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
     }
 }
 
+/// Throw-away: the states of the window for pictures.
+pub fn demo(a: &mut EditorApp, n: usize) {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    static K: AtomicUsize = AtomicUsize::new(0);
+    let k = K.fetch_add(1, Ordering::Relaxed);
+    WIN.with(|w| *w.borrow_mut() = None);
+    let fam_name = format!("Shelf {}", 10 + k * 10);
+    let par = if n == 7 { "" } else { "param W length type 600mm
+type \"A\" W=600mm
+" };
+    let w = if n == 7 { "600mm" } else { "W" };
+    let ty = if n == 7 { "type \"A\"
+" } else { "" };
+    let def = format!("ddcf 2
+family {fam_name}
+category furniture
+host floor
+{par}{ty}extrude Body rect(0, 0, {w}, 300mm) z(0, 400mm) show(3d, elev)
+extrude Top rect(0, 0, {w}, 300mm) z(400mm, 420mm) show(3d, elev)
+");
+    let lv = a.ed.level;
+    let m = &mut a.ed.model;
+    let Ok(fam) = m.load_family(&def) else { return };
+    let ct = m.comp_types(fam).unwrap()[0].0;
+    let i = m.add_component(&ddc_model::CompSpec::at(lv, ct, k as f64, 0.0)).unwrap();
+    m.add_component(&ddc_model::CompSpec::at(lv, ct, k as f64 + 3.0, 0.0)).unwrap();
+    a.ed.revision += 1;
+    a.ed.tool.units = if n == 6 { Units::Imperial } else { Units::Metric };
+    if n == 7 {
+        a.ed.selection = vec![crate::editor::Sel::Comp(i)];
+        a.run("mod.family_edit");
+        a.run("mod.family_finish");
+        return;
+    }
+    open(a, i);
+    let dim = |s: &str, c: &str, arg| PartDim { solid: s.into(), clause: c.into(), arg };
+    let ch = |d: PartDim, value| Change { inst: i, dim: d, value, scope: PartScope::Ask, driven: Driven::Ask };
+    let c = match n {
+        0 | 6 => return,
+        4 => {
+            WIN.with(|w| w.borrow_mut().as_mut().unwrap().rows[0].typed = "6oo".into());
+            return;
+        }
+        1 | 5 => ch(dim("Top", "z", 1), 0.45),
+        2 => ch(dim("Body", "rect", 2), 0.8),
+        _ => Change { driven: Driven::ChangeParam, ..ch(dim("Body", "rect", 2), 0.8) },
+    };
+    let name = if n == 5 { fam_name } else { new_type_name(&a.ed.model, i) };
+    go(a, c, name);
+}
+
 /// The window over two shelves: the list (0), the scope question (1), the formula question
 /// (2), the type parameter question (3), a mistyped size (4), a taken new type name (5).
 #[cfg(test)]
