@@ -4,7 +4,7 @@
  "ai.check.wall_warning": "{0}",
  "ai.check.level_top_below_base": "{0}: 上端がベースより上にありません",
  "ai.check.level_host_differs": "コンポーネントはホスト（{0}）と別のレベルにあります",
- "ai.check.clash": "{0} が {1} と衝突",
+ "ai.check.clash": "衝突: {0} と {1}",
  "ai.check.opening_no_host": "開口部に壁がありません",
  "ai.check.comp_no_host": "壁にホストされるコンポーネントに壁がありません",
  "ai.check.opening_outside": "{0} が壁内に収まりません",
