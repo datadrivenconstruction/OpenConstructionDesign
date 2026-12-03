@@ -396,22 +396,21 @@ mod tests {
 
     #[test]
     fn painted_arabic_is_joined_and_keeps_latin_runs() {
-        for t in ["\u{645}\u{644}\u{641} IFC 4.3", "C:/proj/a.ifc \u{645}\u{644}\u{641}", "\u{645}\u{644}\u{641} 12 \u{645}"] {
-            let want = display_for(t, true).into_owned();
-            assert_ne!(want, t);
+        // (logical text, what is drawn left to right): the word is joined and turned, the Latin run,
+        // path and digits keep their own order
+        for (t, drawn) in [
+            ("\u{645}\u{644}\u{641} IFC 4.3", "IFC 4.3 \u{FED2}\u{FEE0}\u{FEE3}"),
+            ("C:/proj/a.ifc \u{645}\u{644}\u{641}", "\u{FED2}\u{FEE0}\u{FEE3} C:/proj/a.ifc"),
+            ("\u{645}\u{644}\u{641} 12 \u{645}", "\u{FEE1} 12 \u{FED2}\u{FEE0}\u{FEE3}"),
+        ] {
             let got = painted(&[t], Some(true), None);
-            assert!(got.contains(&want), "{t:?}: wanted {want:?} in {got:?}");
-            for run in ["IFC 4.3", "C:/proj/a.ifc", "12"] {
-                if t.contains(run) {
-                    assert!(want.contains(run), "{run:?} broken in {want:?}");
-                }
-            }
+            assert!(got.contains(&drawn.to_owned()), "{t:?}: wanted {drawn:?} in {got:?}");
         }
     }
 
     #[test]
     fn painted_text_shaped_earlier_is_not_turned_twice() {
-        let shaped = display_for("\u{645}\u{644}\u{641} IFC 4.3", true).into_owned();
+        let shaped = "IFC 4.3 \u{FED2}\u{FEE0}\u{FEE3}".to_owned();
         let got = painted(&[&shaped], Some(true), None);
         assert!(got.contains(&shaped), "{got:?}");
     }
@@ -438,5 +437,41 @@ mod tests {
             join_painted_in(&ctx, false);
         }
         assert!(t.elapsed().as_millis() < 500, "{:?}", t.elapsed());
+    }
+    /// Where a click at `x` puts the cursor in a field holding Arabic, with or without the pass.
+    fn click_cursor(pass: bool, x: f32) -> Option<usize> {
+        let ctx = egui::Context::default();
+        ctx.set_fonts(crate::theme::font_definitions_for_lang(crate::theme::UiFont::Sans, crate::i18n::Lang::Ar));
+        let mut buf = "\u{645}\u{644}\u{641} \u{645}\u{644}\u{641} \u{645}\u{644}\u{641}".to_owned();
+        let id = egui::Id::new("rtl.click");
+        let mut rect = egui::Rect::NOTHING;
+        let mut events: Vec<egui::Event> = Vec::new();
+        for frame in 0..6 {
+            let input = egui::RawInput { events: std::mem::take(&mut events), ..Default::default() };
+            ctx.run(input, |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    rect = ui.add(egui::TextEdit::singleline(&mut buf).id(id).desired_width(200.0)).rect;
+                });
+                if pass {
+                    join_painted_in(ctx, true);
+                }
+            });
+            if frame == 1 {
+                let p = egui::pos2(rect.left() + x, rect.center().y);
+                events.push(egui::Event::PointerMoved(p));
+                events.push(egui::Event::PointerButton { pos: p, button: egui::PointerButton::Primary, pressed: true, modifiers: Default::default() });
+                events.push(egui::Event::PointerButton { pos: p, button: egui::PointerButton::Primary, pressed: false, modifiers: Default::default() });
+            }
+        }
+        egui::TextEdit::load_state(&ctx, id).and_then(|st| st.cursor.char_range()).map(|r| r.primary.index)
+    }
+
+    #[test]
+    fn a_click_in_an_arabic_field_lands_on_the_same_letter_with_the_pass() {
+        for x in [4.0, 12.0, 24.0, 40.0, 70.0] {
+            let without = click_cursor(false, x);
+            assert!(without.is_some(), "no cursor at {x}");
+            assert_eq!(click_cursor(true, x), without, "click at {x}");
+        }
     }
 }
