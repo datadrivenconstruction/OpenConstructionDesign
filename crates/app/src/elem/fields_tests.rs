@@ -57,6 +57,38 @@ fn every_stored_property_is_editable_or_has_a_reason() {
     assert!(open.is_empty(), "neither editable nor explained: {open:#?}");
 }
 
+/// A shape too long to be listed has its reason under the name it is stored by.
+#[test]
+fn every_stored_shape_that_is_not_listed_has_a_reason() {
+    let (mut seen, mut open) = (vec![], vec![]);
+    for f in FAMILIES {
+        let Cap::Yes(_) = f.params else { continue };
+        let c = ctx(f.table);
+        let m = &c.ed.model;
+        let cols: Vec<String> = {
+            let mut st = m.sql().prepare("SELECT name FROM pragma_table_info(?1)").unwrap();
+            let r = st.query_map([f.table], |r| r.get(0)).unwrap();
+            r.map(|x| x.unwrap()).collect()
+        };
+        for col in cols {
+            let q = format!("SELECT typeof(\"{col}\"), length(\"{col}\") FROM {} WHERE id=?1", f.table);
+            let (kind, len): (String, Option<i64>) =
+                m.sql().query_row(&q, [c.id], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
+            if kind != "blob" && !(kind == "text" && len.unwrap_or(0) > 120) {
+                continue;
+            }
+            seen.push(format!("{}.{col}", f.table));
+            let held = api::listed_name(m, f.table, c.id, &col).is_some()
+                || of(f.table).any(|x| x.cols.contains(&col.as_str()));
+            if !held && derived(f.table, &col).is_none() {
+                open.push(format!("{}.{col}", f.table));
+            }
+        }
+    }
+    assert!(seen.iter().any(|s| s == "mesh.positions"), "{seen:?}");
+    assert!(open.is_empty(), "neither listed nor explained: {open:#?}");
+}
+
 #[test]
 fn a_column_shown_under_another_name_is_really_listed() {
     assert!(COVERED.contains(&("strip_footing", &["ecc"], "offset")));
