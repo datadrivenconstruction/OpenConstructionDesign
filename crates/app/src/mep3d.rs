@@ -160,7 +160,7 @@ pub struct Big {
     runs: Slots,
     cslots: Slots,
     aslots: ArchSlots,
-    /// Panel and message language (set by the shell; None means Russian).
+    /// Panel and message language (set by the shell; None follows the interface).
     pub lang: Option<Lang>,
     plan: Mutex<Option<((u64, usize), Arc<crate::spatial::Plan2>)>>,
     /// How many times the plan index was rebuilt.
@@ -217,7 +217,7 @@ impl Big {
     }
 
     fn lang(&self) -> Lang {
-        self.lang.unwrap_or(Lang::Ru)
+        self.lang.unwrap_or_else(crate::ui_lang)
     }
 
     /// Pick scene elements (`scene` scenes); None means the number is not from here.
@@ -988,7 +988,7 @@ pub fn props(ui: &mut egui::Ui, ed: &mut Editor) -> bool {
     let lang = ed.big.lang();
     let t = |k: &str| tr(lang, k);
     let th = ddc_ui::theme::of(ui.ctx());
-    let dec = crate::modify_opts::number_format(lang == Lang::Ru).decimal;
+    let dec = ddc_ui::widgets::NumberFormat::for_lang(lang).decimal;
     let rejected = t(REJECTED);
     let mut reset = false;
     let lvl_z = ed
@@ -1006,7 +1006,7 @@ pub fn props(ui: &mut egui::Ui, ed: &mut Editor) -> bool {
         let pct = ddc_ui::widgets::field::format_number(
             ddc_model::run_slope_pct(&spec),
             2,
-            crate::modify_opts::number_format(lang == Lang::Ru),
+            ddc_ui::widgets::NumberFormat::for_lang(lang),
         );
         ed.big.edit = Some((
             id,

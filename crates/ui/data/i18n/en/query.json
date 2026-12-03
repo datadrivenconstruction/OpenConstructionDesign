@@ -38,5 +38,18 @@
  "query.pal.plan": "Plan",
  "query.pal.level": "level",
  "query.pal.view": "view",
- "query.pal.save_filter": "Save query as project filter"
+ "query.pal.save_filter": "Save query as project filter",
+ "query.pal.head": "Elements, views, filters",
+ "query.bulk.tip": "Enter: apply to all selected (one undo step)",
+ "query.bulk.name": "Name",
+ "query.bulk.number": "Number",
+ "query.bulk.formula": "Formula",
+ "query.bulk.hint": "Formula for all: width=width+100",
+ "query.n.wall": {"one": "# wall", "other": "# walls"},
+ "query.n.door": {"one": "# door", "other": "# doors"},
+ "query.n.window": {"one": "# window", "other": "# windows"},
+ "query.n.opening": {"one": "# opening", "other": "# openings"},
+ "query.n.curtain": {"one": "# curtain wall", "other": "# curtain walls"},
+ "query.n.floor": {"one": "# floor", "other": "# floors"},
+ "query.n.room": {"one": "# room", "other": "# rooms"}
 }

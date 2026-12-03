@@ -12,7 +12,7 @@ Help is always at hand: `F1` opens the topic for the active tool, the selected e
 1. Start [[cmd:help.tutorial]] and follow the prompts - steps are checked automatically.
 2. Draw walls: type `WA` ([[cmd:arch.wall]]), click points, `Enter` ends the chain, `Esc` leaves the command. Details: [[topic:walls]].
 3. Place a door and a window: `DO` and `WN`, hover a wall and click ([[topic:doors_windows]]).
-4. Add a level and a roof ([[topic:levels]], [[topic:roofs]]); floor and room tools are planned ([[topic:floors]], [[topic:rooms_areas]]).
+4. Add a level, a floor, rooms and a roof: [[topic:levels]], [[topic:floors]], [[topic:rooms_areas]], [[topic:roofs]].
 5. Open 3D (`Ctrl+3`) and a section ([[topic:views_3d]], [[topic:sections_elevations]]).
 6. Look at the schedule table in the "Model + table" interface (`Ctrl+Alt+5`): [[topic:schedules]]; exchange files: [[topic:export]].
 7. Made a mistake? `Ctrl+Z`. Every action can be undone, see [[topic:undo_history]].

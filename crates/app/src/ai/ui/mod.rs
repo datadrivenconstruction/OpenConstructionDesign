@@ -580,6 +580,11 @@ pub fn chat_drop_hint(ctx: &egui::Context) -> bool {
     with(|p| p.open && at.zip(p.attach.rect).is_some_and(|(a, r)| r.contains(a)))
 }
 
+#[cfg(test)]
+pub(crate) fn panel_open() -> bool {
+    with(|st| st.open)
+}
+
 fn with<R>(f: impl FnOnce(&mut PanelUi) -> R) -> R {
     PANEL.with(|p| f(&mut p.borrow_mut()))
 }
@@ -1019,10 +1024,8 @@ impl PanelUi {
         self.again = false;
         let profile = self.active().cloned().or_else(connect::default_profile);
         let host = match connect::gate(&app.ed.model, profile.as_ref(), self.once_host.as_deref()) {
-            Gate::NoProfile => {
-                self.settings_open = true;
-                return;
-            }
+            // the question waits in the chat with the connect card under it
+            Gate::NoProfile => return,
             Gate::LocalBlocked => {
                 self.local_wait = true;
                 return;

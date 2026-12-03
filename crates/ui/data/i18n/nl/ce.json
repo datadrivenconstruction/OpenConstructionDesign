@@ -7,7 +7,7 @@
  "ce.empty_hint": "Maak circuits op een paneel en bewerk ze hier.",
  "ce.standard": "Stroomdraagcapaciteitstabellen",
  "ce.standard.pue": "PUE 1.3.4-1.3.7",
- "ce.standard.iec": "GOST R 50571.5.52",
+ "ce.standard.iec": "IEC 60364-5-52",
  "ce.f.name": "Naam",
  "ce.f.kind": "Soort",
  "ce.f.poles": "Polen",

@@ -189,6 +189,18 @@ fn ru_status_labels_fit_without_an_ellipsis() {
     });
 }
 
+/// The German save state fits `LABEL_MAX` whole.
+#[test]
+fn de_unsaved_label_fits_without_an_ellipsis() {
+    let s = save_text(&Catalog::new(Lang::De), &SaveState::Unsaved);
+    let th = Theme::new(ddc_ui::Mode::Light, ddc_ui::Density::Compact);
+    let mut w = 0.0;
+    let _ = font_ctx().run(Default::default(), |ctx| {
+        w = ctx.fonts(|f| f.layout_no_wrap(s.clone(), th.font(Role::Body), Color32::WHITE)).size().x;
+    });
+    assert!(w <= LABEL_MAX, "{s}: {w}");
+}
+
 /// Narrowing the bar cuts the hint before any right-zone label goes.
 #[test]
 fn labels_keep_their_text_until_the_hint_is_gone() {
@@ -456,6 +468,35 @@ fn messages_chip_hidden_when_empty() {
     assert_eq!(v.unseen.errors, 1);
     assert_eq!(v.rows[0].2, "ok", "newest first");
     assert!(!v.rows[0].1.is_empty(), "time is shown");
+}
+
+/// The number of new messages stands beside the word, never alone beside an icon.
+#[test]
+fn message_chip_says_what_it_counts() {
+    for lang in [Lang::En, Lang::De, Lang::Es, Lang::Ar, Lang::Ja] {
+        let mut a = app();
+        a.sh.cat = Catalog::new(lang);
+        a.sh.toasts.push(ddc_ui::notify::Level::Error, "bad", None);
+        let ctx = font_ctx();
+        let _ = ctx.run(Default::default(), |ctx| {
+            egui::CentralPanel::default().show(ctx, |ui| {
+                let v = gather(&mut a, 0.0);
+                let mut acts = Vec::new();
+                let sh = &mut a.sh;
+                let p = Painter {
+                    th: &sh.theme,
+                    c: &sh.cat,
+                    icons: &mut sh.icons,
+                    acts: &mut acts,
+                };
+                let items = p.right_items(ui, &v);
+                let chip = items.iter().find(|(i, _)| *i == Item::Messages).unwrap();
+                let label = chip.1.as_ref().unwrap().label.as_ref().expect("a label");
+                let want = format!("{} 1", sh.cat.t("messages.title"));
+                assert_eq!(label.text(), ddc_ui::rtl::display(&want), "{lang:?}");
+            });
+        });
+    }
 }
 
 #[test]
@@ -731,4 +772,43 @@ fn an_instruction_the_cursor_would_cut_reads_whole_without_the_cursor() {
     assert_eq!(instruction_whole(1280.0, &n, Some(cut.hint - 1.0)), cut);
     // nothing to gain: the cursor stays
     assert_eq!(instruction_whole(1920.0, &need(300.0), Some(200.0)), fit(1920.0, &need(300.0)));
+}
+
+/// Every Arabic word painted on the bar has joined letters: none of the stored code points is left.
+#[test]
+fn arabic_bar_paints_joined_letters_only() {
+    fn walk(s: &egui::Shape, out: &mut Vec<String>) {
+        match s {
+            egui::Shape::Text(t) => out.push(t.galley.text().to_string()),
+            egui::Shape::Vec(v) => v.iter().for_each(|x| walk(x, out)),
+            _ => {}
+        }
+    }
+    let mut a = app();
+    a.sh.cat = Catalog::new(Lang::Ar);
+    let ctx = font_ctx();
+    let mut texts = vec![];
+    for _ in 0..2 {
+        let input = egui::RawInput {
+            screen_rect: Some(Rect::from_min_size(egui::Pos2::ZERO, Vec2::new(1920.0, 400.0))),
+            ..Default::default()
+        };
+        let run = ctx.run(input, |ctx| {
+            a.hint = Some(("select".into(), "idle".into()));
+            egui::TopBottomPanel::bottom("ar.sb")
+                .exact_height(BAR_H)
+                .frame(egui::Frame::NONE)
+                .show(ctx, |ui| show(&mut a, ui));
+        });
+        texts.clear();
+        run.shapes.iter().for_each(|c| walk(&c.shape, &mut texts));
+    }
+    let arabic: Vec<&String> = texts.iter().filter(|t| ddc_ui::rtl::contains_rtl(t)).collect();
+    let now = gather(&mut a, 0.0).save;
+    let save = save_text(&a.sh.cat, &now);
+    let want = ddc_ui::rtl::display(&save).into_owned();
+    assert!(texts.contains(&want), "no save state {want:?} in {texts:?}");
+    let loose = |t: &str| t.chars().any(|c| ('\u{621}'..='\u{63a}').contains(&c) || ('\u{641}'..='\u{64a}').contains(&c));
+    let bad: Vec<_> = arabic.iter().filter(|t| loose(t)).collect();
+    assert!(bad.is_empty(), "loose letters: {bad:?}");
 }

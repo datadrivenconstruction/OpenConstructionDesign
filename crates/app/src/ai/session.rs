@@ -778,7 +778,13 @@ impl Core {
         self.view
             .selection
             .iter()
-            .filter_map(|s| rows::key_of_sel(*s, &door))
+            .filter_map(|s| {
+                rows::key_of_sel(*s, &door).or_else(|| {
+                    let (Sel::Ext(_, id) | Sel::Anno(id)) = *s else { return None };
+                    let f = crate::elem::of_sel(*s)?;
+                    Some(Key { cat: super::sets::ref_cat(f.table)?, id })
+                })
+            })
             .collect()
     }
 
@@ -2089,6 +2095,7 @@ fn open_core(init: WorkerInit) -> Result<(Core, Conversation), AiError> {
     let lang = if crate::ui_lang_now() { "ru" } else { ddc_ai::refusal::lang(ddc_ui::i18n::current().code()) };
     conv.set_lang(lang);
     conv.share_live(live);
+    conv.set_snapshots(cfg.allow_snapshots.clone());
     let mut core = Core {
         ed: Editor::new_in_memory()?,
         lang,
@@ -2427,9 +2434,11 @@ impl UiSession {
         } else {
             // the worker never writes the live model: proposals come back and run on the main thread;
             // a crash drops the channel and pump_core reports the internal error
+            let generators = ddc_ai::toolset::generator_tools_override();
             let join = crate::jobs::spawn_guarded(
                 "ai-worker",
                 move || {
+                    let _on = ddc_ai::toolset::inherit_generator_tools(generators);
                     let _done = done_tx;
                     worker(init)
                 },

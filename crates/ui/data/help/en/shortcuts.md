@@ -6,14 +6,12 @@
 
 Commands are invoked by two Latin letters typed in a row (mnemonic) or `Ctrl` combinations. Single letters never launch commands, so there are no conflicts.
 
-**Not available yet:** repeat last command (`Enter` / `Space`), and the key map window (`Ctrl+Alt+K`). The ribbon buttons of these commands are inactive.
-
 ## steps
 1. Focus a view and type two letters: `WA` - wall, `DO` - door, `MV` - move. The timeout between letters is 0.8 s.
 2. On other keyboard layouts the same physical keys work.
 3. The first letter is echoed in the status bar; inside a command single keys are step options (`Tab`, `Space`, `C`, `A`).
 4. Ctrl combinations: `Ctrl+Z` undo, `Ctrl+Y` redo, `Ctrl+K` palette, `Ctrl+E` export to XLSX, `Ctrl+A` select all, `Ctrl+3` 3D, `Ctrl+0` fit.
-5. Not every declared shortcut is wired yet: if a command is unavailable, its ribbon button is inactive and the key shows the toast "not available yet".
+5. The key map window `KS` ([[cmd:mgr.keymap]]) lists all shortcuts.
 6. Need a command but forgot the key? [[topic:command_palette]].
 
 ## keys

@@ -177,10 +177,7 @@ pub fn cancel_delete(st: &mut Sheets) {
 }
 
 fn plural_msg(ru: bool, key: &str, n: usize) -> String {
-    thread_local! {
-        static CAT: [Catalog; 2] = [Catalog::new(Lang::En), Catalog::new(Lang::Ru)];
-    }
-    CAT.with(|c| c[usize::from(ru)].plural(key, n as u64))
+    crate::tr_n_lang(ru, key, n as u64)
 }
 
 /// Lines of the confirm card: one per kind of content that goes with the sheet.
@@ -301,10 +298,7 @@ fn msg_in(lang: Lang, key: &str, args: &[(&str, &str)]) -> String {
 
 /// Plural catalog string for `n` (`#` is the number) on the UI language.
 fn msg_n(ru: bool, key: &str, n: u64) -> String {
-    thread_local! {
-        static CAT: [Catalog; 2] = [Catalog::new(Lang::En), Catalog::new(Lang::Ru)];
-    }
-    CAT.with(|c| c[usize::from(ru)].plural(key, n))
+    crate::tr_n_lang(ru, key, n)
 }
 
 fn lu(u: Units) -> LengthUnits {
@@ -3340,6 +3334,20 @@ mod tests {
         let src = include_str!("sheet_view/print.rs");
         assert!(src.contains("msg_n(ru, \"sheet_tools.print.save\""), "footer uses the counted name");
         assert!(!src.contains("tr(ru, \"shv.print\")"), "the bare Print verb left the footer");
+    }
+
+    #[test]
+    fn german_sheet_counts_are_german() {
+        use ddc_ui::i18n::{Catalog, Lang};
+        let want = |k: &str| Catalog::new(Lang::De).plural(k, 2);
+        crate::with_test_locale(Lang::De, || {
+            assert_eq!(msg_n(false, "sheet_tools.print.save", 2), want("sheet_tools.print.save"));
+            assert_ne!(want("sheet_tools.print.save"), Catalog::new(Lang::En).plural("sheet_tools.print.save", 2));
+            assert_eq!(plural_msg(false, "shv.del.viewports", 2), want("shv.del.viewports"));
+            assert_ne!(want("shv.del.viewports"), Catalog::new(Lang::En).plural("shv.del.viewports", 2));
+            assert_eq!(plural_msg(false, "shv.del.schedules", 2), want("shv.del.schedules"));
+            assert_ne!(want("shv.del.schedules"), Catalog::new(Lang::En).plural("shv.del.schedules", 2));
+        });
     }
 
     #[test]

@@ -208,12 +208,7 @@ pub fn preset(phases: &[Phase], i: usize) -> Option<ViewPhase> {
 
 /// Model error in the UI language (texts shared with the XLSX report).
 pub fn err_text(e: &ddc_model::Error, ru: bool) -> String {
-    let lang = if ru {
-        crate::xl_text::Lang::Ru
-    } else {
-        crate::xl_text::Lang::En
-    };
-    crate::xl_text::tr(&e.to_string(), lang)
+    crate::xl_text::tr(&e.to_string(), crate::flag_lang(ru))
 }
 
 fn run(
@@ -984,6 +979,17 @@ mod tests {
             Some(Some(first))
         )));
         assert!(e.status.as_deref().unwrap_or("").starts_with("Phases: "));
+    }
+
+    #[test]
+    fn german_model_errors_are_german() {
+        use ddc_ui::i18n::{Catalog, Lang};
+        let key = "xl.msg.required_column_missing_in_header";
+        let e = Catalog::new(Lang::En).t(key).to_string();
+        let de = Catalog::new(Lang::De).t(key).to_string();
+        assert_ne!(e, de);
+        let got = crate::with_test_locale(Lang::De, || err_text(&ddc_model::Error::Invalid(e.clone()), false));
+        assert!(got.contains(&de) || got.ends_with(&de), "{got}");
     }
 
     #[test]

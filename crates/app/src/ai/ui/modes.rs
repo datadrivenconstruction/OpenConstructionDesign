@@ -370,7 +370,7 @@ pub fn tabs_width(ui: &Ui, cat: &Catalog) -> f32 {
         .map(|m| {
             let g = ui
                 .painter()
-                .layout_no_wrap(cat.t(m.label_key()), font.clone(), egui::Color32::PLACEHOLDER);
+                .layout_no_wrap(ddc_ui::rtl::display(&cat.t(m.label_key())).into_owned(), font.clone(), egui::Color32::PLACEHOLDER);
             g.size().x + mark + 2.0 * space::MD + gap
         })
         .sum();
@@ -404,7 +404,7 @@ pub fn paint_tabs(
     let widths: Vec<f32> = AiMode::ALL
         .iter()
         .map(|m| {
-            let g = p.layout_no_wrap(cat.t(m.label_key()), font.clone(), egui::Color32::PLACEHOLDER);
+            let g = p.layout_no_wrap(ddc_ui::rtl::display(&cat.t(m.label_key())).into_owned(), font.clone(), egui::Color32::PLACEHOLDER);
             g.size().x + mark + space::XS + 2.0 * space::MD
         })
         .collect();
@@ -440,7 +440,7 @@ pub fn paint_tabs(
         let color = if on { th.c("accent") } else { th.c("text.secondary") };
         let ir = egui::Rect::from_center_size(c, egui::vec2(mark, mark));
         icons.paint(ui, m.icon(), mark as u32, ir, color);
-        let g = p.layout_no_wrap(name.clone(), font.clone(), color);
+        let g = p.layout_no_wrap(ddc_ui::rtl::display(&name).into_owned(), font.clone(), color);
         let gy = r.center().y - g.size().y / 2.0;
         p.galley(egui::pos2(c.x + mark / 2.0 + space::XS, gy), g, color);
         let keys = KEYS.with(|k| k.borrow()[m as usize].clone());
@@ -462,7 +462,7 @@ thread_local! {
 pub fn note_keys(reg: &ddc_ui::Registry) {
     let keys = AiMode::ALL.map(|m| {
         reg.get(m.command())
-            .map(|c| c.shortcuts.join(" / "))
+            .map(|c| ddc_ui::commands::os_keys(&c.shortcuts.join(" / ")))
             .unwrap_or_default()
     });
     KEYS.with(|k| *k.borrow_mut() = keys);

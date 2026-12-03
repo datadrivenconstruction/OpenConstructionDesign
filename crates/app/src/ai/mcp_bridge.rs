@@ -1018,11 +1018,7 @@ impl BridgeUi {
     /// person decided comes back for the caller to carry out.
     /// A new token and applying without asking open a question here; neither is done in one click.
     fn draw_access(&mut self, ui: &mut egui::Ui, _warn: egui::Color32, current: McpPolicy) -> AccessOut {
-        let lang = if crate::ui_lang_now() {
-            ddc_ui::Lang::Ru
-        } else {
-            ddc_ui::Lang::En
-        };
+        let lang = crate::ui_lang();
         let live = self.bridge.as_ref().map(|b| Live {
             port: b.port(),
             clients: b.clients().len(),
@@ -1107,11 +1103,7 @@ impl BridgeUi {
         }
         let mut open = true;
         let mut close = false;
-        let lang = if crate::ui_lang_now() {
-            ddc_ui::Lang::Ru
-        } else {
-            ddc_ui::Lang::En
-        };
+        let lang = crate::ui_lang();
         crate::ui_kit::Dialog::new("mcp.settings", crate::tr("mcp.set.title", &[]), crate::ui_kit::DialogSize::Form)
             .open(&mut open)
             .show(ctx, |ui| {

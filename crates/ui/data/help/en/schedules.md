@@ -6,8 +6,6 @@
 
 A schedule is a live data view of the model: rows are elements of the chosen category, columns are parameters. It updates on every model change and is synchronised with selection in plan and 3D.
 
-**Not available yet:** the commands `TB`, `TD`, `XE` and placing a schedule on a sheet. The ribbon buttons of these commands are inactive.
-
 ## steps
 1. Open the "Model + table" interface (`Ctrl+Alt+5`, [[topic:workspaces]]): the schedule table sits next to the model.
 2. Choose the columns ("Columns" menu), filter rows ("Filter": text is a substring; numbers `>5`, `<=3000`, `=2,5`, `<>0`; `!` negates), group and get subtotals ("Groups"). Totals are computed automatically.

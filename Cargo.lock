@@ -485,7 +485,7 @@ checksum = "72b3254f16251a8381aa12e40e3c4d2f0199f8c6508fbecb9d91f575e0fbb8c6"
 
 [[package]]
 name = "bigfile-bench"
-version = "1.6.1"
+version = "1.6.2"
 dependencies = [
  "ddc-io",
  "ddc-model",
@@ -632,12 +632,13 @@ checksum = "fc652a48c352aef3ea3aed32080501cf3ef6ed5da78602a020c991775b0aff04"
 
 [[package]]
 name = "calamine"
-version = "0.38.0"
+version = "0.39.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f431b67cba6122a1f7d26b7adafc71bbdf07026095fe811f5efc025d8748e1d8"
+checksum = "9398389a38765d5f346e2c6fff6515d2b222b3d1578c1177bc2222e9e5f17710"
 dependencies = [
  "atoi_simd",
  "byteorder",
+ "cfb",
  "codepage",
  "encoding_rs",
  "fast-float2",
@@ -713,6 +714,17 @@ dependencies = [
  "jobserver",
  "libc",
  "shlex",
+]
+
+[[package]]
+name = "cfb"
+version = "0.16.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "fef29b910ef2b9dbecc60168d1568d643c633b0518af970c17e83bd5f6e2c94f"
+dependencies = [
+ "fnv",
+ "uuid",
+ "web-time",
 ]
 
 [[package]]
@@ -1067,7 +1079,7 @@ checksum = "be1e0bca6c3637f992fc1cc7cbc52a78c1ef6db076dbf1059c4323d6a2048376"
 
 [[package]]
 name = "ddc-ai"
-version = "1.6.1"
+version = "1.6.2"
 dependencies = [
  "base64",
  "ddc-gen",
@@ -1087,7 +1099,7 @@ dependencies = [
 
 [[package]]
 name = "ddc-app"
-version = "1.6.1"
+version = "1.6.2"
 dependencies = [
  "arboard",
  "calamine",
@@ -1133,11 +1145,11 @@ dependencies = [
 
 [[package]]
 name = "ddc-bridge-proto"
-version = "1.6.1"
+version = "1.6.2"
 
 [[package]]
 name = "ddc-calc"
-version = "1.6.1"
+version = "1.6.2"
 dependencies = [
  "ddc-fem",
  "ddc-geom",
@@ -1148,7 +1160,7 @@ dependencies = [
 
 [[package]]
 name = "ddc-cli"
-version = "1.6.1"
+version = "1.6.2"
 dependencies = [
  "ddc-ai",
  "ddc-app",
@@ -1165,11 +1177,11 @@ dependencies = [
 
 [[package]]
 name = "ddc-fem"
-version = "1.6.1"
+version = "1.6.2"
 
 [[package]]
 name = "ddc-gen"
-version = "1.6.1"
+version = "1.6.2"
 dependencies = [
  "ddc-geom",
  "ddc-model",
@@ -1181,7 +1193,7 @@ dependencies = [
 
 [[package]]
 name = "ddc-geom"
-version = "1.6.1"
+version = "1.6.2"
 dependencies = [
  "base64",
  "criterion",
@@ -1195,7 +1207,7 @@ dependencies = [
 
 [[package]]
 name = "ddc-io"
-version = "1.6.1"
+version = "1.6.2"
 dependencies = [
  "base64",
  "bytes",
@@ -1227,7 +1239,7 @@ dependencies = [
 
 [[package]]
 name = "ddc-link"
-version = "1.6.1"
+version = "1.6.2"
 dependencies = [
  "ddc-io",
  "keyring",
@@ -1242,7 +1254,7 @@ dependencies = [
 
 [[package]]
 name = "ddc-model"
-version = "1.6.1"
+version = "1.6.2"
 dependencies = [
  "ddc-geom",
  "ddc-ops",
@@ -1259,7 +1271,7 @@ dependencies = [
 
 [[package]]
 name = "ddc-ops"
-version = "1.6.1"
+version = "1.6.2"
 dependencies = [
  "schemars",
  "serde",
@@ -1269,7 +1281,7 @@ dependencies = [
 
 [[package]]
 name = "ddc-render"
-version = "1.6.1"
+version = "1.6.2"
 dependencies = [
  "bytemuck",
  "ddc-geom",
@@ -1282,7 +1294,7 @@ dependencies = [
 
 [[package]]
 name = "ddc-script"
-version = "1.6.1"
+version = "1.6.2"
 dependencies = [
  "ddc-fem",
  "ddc-geom",
@@ -1298,11 +1310,11 @@ dependencies = [
 
 [[package]]
 name = "ddc-solver"
-version = "1.6.1"
+version = "1.6.2"
 
 [[package]]
 name = "ddc-ui"
-version = "1.6.1"
+version = "1.6.2"
 dependencies = [
  "eframe",
  "egui",
@@ -1318,7 +1330,7 @@ dependencies = [
 
 [[package]]
 name = "ddc-web-editor"
-version = "1.6.1"
+version = "1.6.2"
 dependencies = [
  "ddc-app",
 ]
@@ -1729,6 +1741,12 @@ name = "float-cmp"
 version = "0.9.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "98de4bbd547a563b716d8dfa9aad1cb19bfab00f4fa09a6a4ed21dbcf44ce9c4"
+
+[[package]]
+name = "fnv"
+version = "1.0.7"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3f9eec918d3f24069decb9af1554cad7c880e2da24a9afd88aca000531ab82c1"
 
 [[package]]
 name = "foldhash"

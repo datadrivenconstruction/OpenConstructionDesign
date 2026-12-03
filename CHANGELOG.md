@@ -1,5 +1,90 @@
 # Changelog
 
+## 1.7.0 (unreleased)
+
+### First start
+- The ribbon draws no second command search while the title bar holds one, and a new project suggests the Documents folder for the first save.
+- A first window that would reach under the taskbar is made to fit and moved inside the free screen area (Windows).
+- A question asked without an AI model waits in the chat and is sent once the assistant is connected; the settings window no longer opens by itself.
+- A connection to a model on this computer finds its models by itself and takes the first one that can chat; models for search, sorting and speech and the cloud models of a local server are passed over.
+- Menus, hints and shortcuts say Cmd on a Mac, and German ones say Strg.
+- The language of the system is also found on a Mac and through more of the Linux language settings; when none is found, the program uses English.
+
+### Walls and layers
+- The role of a wall layer (structure, insulation, finish and so on) follows its layer when layers are added, removed, reordered or copied.
+- A role guessed from the material stays marked as a guess: it is not stored as chosen when a type is saved, and the element export says stored or guessed for each layer.
+- The assistant can give each layer a role when it creates a wall type.
+
+### Services
+- A riser goes on to the end of the riser of the next storey, so storeys without slabs form one network.
+- Routes prefer to stay inside the house, and level air ducts prefer to run above the ceiling, or above head height where there is none; the answer gives the metres where they do not.
+- Routing refuses when no route reaches a target, or when a pipe or duct cannot keep its fixed size, and says which. A route without named targets passes over the devices already connected.
+
+### Editing
+- Grips change the size of a column section, a pad footing and the jambs of a door or window. A column takes a type of the new size, so other columns of the old type keep theirs.
+- Floors, roofs, plates and footings add no length to the model summary.
+
+### AI assistant
+- The snapshot tool is offered only while pictures are allowed.
+- A family name that is not exact is answered with the near names.
+- A refused bolt size lists the series, an H section written as one text is read when both sides are equal, and planned steel connections can be checked.
+- Help of a tool group lists its tools.
+- Points of members, vaults, plates and openings are read without a unit, and a level given by name needs no category.
+- The area column of a wall schedule is the area of the side face.
+
+## 1.6.2 (2026-12-03)
+
+### AI assistant
+- The assistant can create, move and delete elements of every kind the model holds, and raise every kind that has a height (a kind without one is refused). This includes railings, ramps, footings, rafts, braces, trusses, beam systems, zones, separators and reference planes.
+- It can change the stored properties of an element: shapes, levels, materials, names and choices. A property that cannot be set on its own is refused with the reason and what to do instead. A slab outline, a roof slope, a pipe slope and a stair material are changed in place, and the element keeps its id.
+- A length with a unit, such as 500 mm or 6", is read in every length field. A sign is kept, and a text such as 1,5 that could mean two things is refused instead of guessed.
+- A long conversation sends fewer tokens: old results shrink, and the context limit follows what the server reports.
+- Refusals say what would be accepted: the largest bolt that fits a moment connection, the span and the wall size for an opening outside its wall, and a pointer to quantities by level for a schedule level column.
+- Bar sets of reinforcement (each value only on the kind of set that has it), the roof a wall top is attached to and the radius, core and turn of a spiral stair can be changed; a refusal names the cause.
+- A device moved by the assistant takes its pipe or duct along, and joining two devices takes the runs of the moved one along too. A move the run cannot follow is refused with a sentence, and the answer names the network problems the move caused.
+
+### Services
+- Drains are re-sloped from the outlet upwards, and drains joined to a repaired drain follow it. In three test models 11 of 17 drain findings were fixed, and no finding grew. A drain is refused, with the reason, when no height is left for its fall or when it would climb against the flow.
+
+### Element export
+- The weight of a layered element is the sum of its layers (volume times density). When a layer has no density, the weight stays empty with the reason no_density, and the layer record names the layer that stops it.
+
+### ERP package
+- The package sent to the ERP carries model data only; the element rows hold no cost columns, and your own model file keeps its material rates.
+
+### Command line
+- `ddc tool list` shows every tool with a one-line description (also as JSON), `ddc tool show <name>` shows its arguments, and `ddc tool --help` explains the element filter with examples. A wrong tool or argument is refused before a project is opened and names the valid ones.
+
+### Interface
+- Arabic letters are joined in the properties panel, the project tree, the top bar, section headings and the status bar.
+- Labels of the wall side, demolition, key figures and the save state are no longer cut off.
+- In plan and section views the corner cards, key hints and recent commands stay off the bottom row, and the key hints stay inside the view.
+- Enter in a number field commits it and starts no command.
+- The two IFC copy commands have names of their own.
+
+### Browser editor
+- Exports come as a download: IFC, glTF, STL, OBJ, STEP and 3MF. PDF and XLSX rows are greyed and say why, and so does any menu row that is greyed.
+- Autosave no longer takes a step of your undo, and the status line says saved only after the host has stored the draft.
+- A page never opens a system file dialog; a command that would says so in the status line.
+
+### First start and help
+- Start texts promise only what the program has: a new project has one level and basic types and no template; print sheets save PDF or SVG files and use no printer; the empty project points to First steps, which works without an AI model.
+- AI settings open on the privacy switches with fine tuning folded, and the depth rows name disciplines in full.
+- The help window says when its topics are still in English, and the status bar says what its message count counts.
+- When no language is set, the program uses English. A new section, and a new level made while importing a drawing, get a name in the interface language.
+- Help no longer calls working commands missing or postponed (60 lines corrected), and What's new names the running version, 1.6.0 and 1.6.1.
+
+### Downloads
+- The download buttons name no file size. The release page says which file is for which computer, what to do when Windows or macOS warns, and what is new, taken from this changelog.
+
+### Spreadsheet
+- A spreadsheet reading library with a known vulnerability (RUSTSEC-2026-0628) is replaced.
+- In an imported workbook, every cell of an array formula counts as a formula: its value is shown in the report and the model is not changed.
+
+### Known limits
+- The drain slope repair does not fix every case; see Services.
+- Work wanted is not sent to the ERP yet; publishing says so.
+
 ## 1.6.1 (2026-12-03)
 
 ### Work wanted
@@ -33,7 +118,7 @@
 
 ### AI assistant
 - The chat starts from free words: one input, one settings entry, questions as tappable answers and a plan written in words.
-- Each AI profile has a thinking depth setting (auto, low, medium, high), with texts in English, German, Russian, Japanese and Arabic.
+- Each AI profile has a thinking depth setting (auto, low, medium, high), with texts in five languages.
 - A run without a window reports the real result from the model, can undo the assistant's own last change and accepts family drafts.
 - A large plan applies in parts with progress and one undo step.
 - The AI can look at drawing sheets and check blocked door leaves, rooms not linked to an entrance and narrow rooms.

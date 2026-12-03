@@ -115,11 +115,13 @@ pub fn system_lang() -> Lang {
 fn read_system_lang() -> Lang {
     #[link(name = "kernel32")]
     extern "system" {
-        fn GetUserDefaultLocaleName(name: *mut u16, len: i32) -> i32;
+        fn GetUserDefaultUILanguage() -> u16;
+        fn LCIDToLocaleName(id: u32, name: *mut u16, len: i32, flags: u32) -> i32;
     }
     let mut buf = [0u16; 85];
+    // the display language, not the region format
     // SAFETY: writes at most `len` UTF-16 units into `buf`; returns the length with the NUL, 0 on failure
-    let n = unsafe { GetUserDefaultLocaleName(buf.as_mut_ptr(), buf.len() as i32) };
+    let n = unsafe { LCIDToLocaleName(u32::from(GetUserDefaultUILanguage()), buf.as_mut_ptr(), buf.len() as i32, 0) };
     if n > 1 {
         // "de-DE", "pt-BR", "es-MX": exact tag first, then the base language
         Lang::from_code(&String::from_utf16_lossy(&buf[..n as usize - 1]))
@@ -128,9 +130,39 @@ fn read_system_lang() -> Lang {
     }
 }
 
-#[cfg(not(windows))]
+/// A program opened from Finder has no LANG: the Mac keeps its languages in a system setting.
+#[cfg(target_os = "macos")]
 fn read_system_lang() -> Lang {
-    std::env::var("LANG").map_or(Lang::En, |l| Lang::from_code(&l))
+    std::process::Command::new("/usr/bin/defaults")
+        .args(["read", "-g", "AppleLanguages"])
+        .output()
+        .ok()
+        .filter(|o| o.status.success())
+        .and_then(|o| lang_from_apple(&String::from_utf8_lossy(&o.stdout)))
+        .unwrap_or_else(|| lang_from_env(|k| std::env::var(k).ok()))
+}
+
+#[cfg(not(any(windows, target_os = "macos")))]
+fn read_system_lang() -> Lang {
+    lang_from_env(|k| std::env::var(k).ok())
+}
+
+/// First language of the Mac's `AppleLanguages` list: one quoted tag a line, in brackets.
+#[cfg_attr(not(any(test, target_os = "macos")), allow(dead_code))]
+fn lang_from_apple(list: &str) -> Option<Lang> {
+    let tag = list.split(['(', ')', ',', '\n']).map(|x| x.trim().trim_matches('"')).find(|x| !x.is_empty())?;
+    Some(Lang::from_code(tag))
+}
+
+/// Language of the environment, the strongest variable first; `C` and `POSIX` name none.
+#[cfg_attr(all(windows, not(test)), allow(dead_code))]
+fn lang_from_env(var: impl Fn(&str) -> Option<String>) -> Lang {
+    ["LC_ALL", "LC_MESSAGES", "LANG", "LANGUAGE"]
+        .iter()
+        .filter_map(|k| var(k))
+        .map(|v| v.split(':').next().unwrap_or("").to_string())
+        .find(|v| !matches!(v.split('.').next().unwrap_or(""), "" | "C" | "POSIX"))
+        .map_or(Lang::En, |v| Lang::from_code(&v))
 }
 
 /// Search hit: every word of the query is somewhere in the text.
@@ -684,16 +716,21 @@ fn interface(app: &mut EditorApp, ui: &mut egui::Ui, f: &mut Form, out: &mut Vec
     });
 }
 
+/// Rows of a language list: `first`, then every locale in its own name, alphabetical by code.
+pub(crate) fn lang_names(first: String) -> Vec<String> {
+    let all = Lang::listed().iter().map(|l| l.native_name().to_string());
+    std::iter::once(first).chain(all).collect()
+}
+
 fn language(app: &mut EditorApp, ui: &mut egui::Ui, f: &mut Form, out: &mut Vec<Out>) {
     let th = &app.sh.theme;
     let c = &app.sh.cat;
     let p = &mut app.prefs;
     row_k(ui, th, c, f, LANG, |ui| {
         let before = p.lang.clone();
-        // "auto" plus all 45 locales, each named in its own language
-        let mut names = vec![c.t("settings.lang.auto")];
-        names.extend(Lang::ALL.iter().map(|l| l.native_name().to_string()));
-        let mut sel = Lang::ALL
+        // "auto" (the system language) plus all 45 locales, each named in its own language
+        let names = lang_names(c.t("settings.lang.auto"));
+        let mut sel = Lang::listed()
             .iter()
             .position(|l| l.code() == p.lang)
             .map_or(0, |i| i + 1);
@@ -702,7 +739,7 @@ fn language(app: &mut EditorApp, ui: &mut egui::Ui, f: &mut Form, out: &mut Vec<
         if sel != was {
             p.lang = match sel {
                 0 => "auto".to_string(),
-                i => Lang::ALL[i - 1].code().to_string(),
+                i => Lang::listed()[i - 1].code().to_string(),
             };
         }
         if p.lang != before {
@@ -1400,6 +1437,8 @@ pub(crate) const AI_PAGE: u8 = 7;
 
 /// Index of the «Project / Branding» page in `PAGES`.
 pub(crate) const BRANDING_PAGE: u8 = 9;
+/// The language page in [`PAGES`].
+pub(crate) const LANGUAGE_PAGE: u8 = 2;
 
 /// Index of the component library page in `PAGES` (`--settings-page library`).
 pub(crate) const LIBRARY_PAGE: u8 = 8;
@@ -1454,6 +1493,25 @@ pub fn step_scale(cur: f32, up: bool) -> f32 {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn system_language_of_a_mac_and_of_linux() {
+        use super::{lang_from_apple, lang_from_env};
+        use ddc_ui::Lang;
+        assert_eq!(lang_from_apple("(\n    \"de-DE\",\n    \"en-DE\"\n)\n"), Some(Lang::De));
+        assert_eq!(lang_from_apple("(\n    \"pt-BR\"\n)"), Some(Lang::PtBr));
+        assert_eq!(lang_from_apple("(\n    ar,\n    en\n)"), Some(Lang::Ar));
+        assert_eq!(lang_from_apple("(\n)"), None);
+        let env = |list: &'static [(&str, &str)]| {
+            lang_from_env(move |k| list.iter().find(|x| x.0 == k).map(|x| x.1.to_string()))
+        };
+        assert_eq!(env(&[("LANG", "de_DE.UTF-8")]), Lang::De);
+        assert_eq!(env(&[("LANG", "en_US.UTF-8"), ("LC_ALL", "es_ES.UTF-8")]), Lang::Es);
+        assert_eq!(env(&[("LC_ALL", "C.UTF-8"), ("LANG", "ja_JP.UTF-8")]), Lang::Ja);
+        assert_eq!(env(&[("LANGUAGE", "fr:en")]), Lang::Fr);
+        assert_eq!(env(&[("LANG", "C")]), Lang::En);
+        assert_eq!(env(&[]), Lang::En);
+    }
+
     use super::*;
 
     /// A limit's reason says what happens when it is raised, not what the limit protects.
@@ -1642,6 +1700,21 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// A first run shows the system language, whichever it is; the list ranks no language.
+    #[test]
+    fn a_first_run_takes_the_system_language_and_the_list_is_neutral() {
+        let fresh = crate::prefs::Prefs::default();
+        assert_eq!(fresh.lang, "auto");
+        let names = lang_names("auto".into());
+        assert_eq!((names.len(), names[0].as_str()), (Lang::ALL.len() + 1, "auto"));
+        for (i, &l) in Lang::listed().iter().enumerate() {
+            assert_eq!(fresh.startup_lang(&[], l), l);
+            assert_eq!(names[i + 1], l.native_name());
+        }
+        assert_eq!(names[1], Lang::Ar.native_name(), "alphabetical by code");
+        assert_eq!(PAGES[usize::from(LANGUAGE_PAGE)].0, "settings.page.language");
     }
 
     #[test]

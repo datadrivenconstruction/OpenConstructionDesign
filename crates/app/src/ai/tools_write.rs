@@ -17,8 +17,6 @@ use ddc_gen::GenOut;
 use ddc_model::{LayerSpec, ParamSpec, ParamValue};
 use serde_json::{json, Value as J};
 
-/// Length fields take metres as JSON numbers; a text value stays in project units.
-const LENGTH_FIELDS: [&str; 7] = ["width", "height", "sill", "along", "length", "thickness", "offset"];
 const DEFAULT_VARIANTS: u64 = 3;
 const STOREY: f64 = 3.0;
 
@@ -165,13 +163,14 @@ fn assign_of(
     }
     let k = query::canon(key);
     let val = match v {
-        J::Number(n) if LENGTH_FIELDS.contains(&k.as_str()) => {
+        // a length takes metres as a JSON number; a text value stays in project units
+        J::Number(n) if query::is_length(&k) => {
             let x = n.as_f64().ok_or("bad number")?;
             query::Val::Lit(plan::length_text(x, c.ed.tool.units))
         }
         J::String(s) => {
             let s = fmt::visible(s);
-            let shorthand = || LENGTH_FIELDS.contains(&k.as_str()).then(|| rel_value::parse(&s));
+            let shorthand = || query::is_length(&k).then(|| rel_value::parse(&s));
             query::rel(&k, &s)
                 .or_else(|| shorthand().flatten())
                 .unwrap_or(query::Val::Lit(s))
@@ -347,7 +346,7 @@ pub(super) fn p2(v: &J, what: &str) -> Result<(f64, f64), String> {
     }
 }
 
-fn p3(v: &J, what: &str) -> Result<(f64, f64, f64), String> {
+pub(super) fn p3(v: &J, what: &str) -> Result<(f64, f64, f64), String> {
     let (x, y) = p2(v, what)?;
     let z = match v.get(2) {
         None => 0.0,
@@ -366,7 +365,7 @@ pub(super) fn ring(v: &J, what: &str) -> Result<Vec<(f64, f64)>, String> {
     a.iter().map(|x| p2(x, what)).collect()
 }
 
-fn rings(v: &J) -> Result<Vec<Vec<(f64, f64)>>, String> {
+pub(super) fn rings(v: &J) -> Result<Vec<Vec<(f64, f64)>>, String> {
     match v {
         J::Null => Ok(vec![]),
         J::Array(a) => a.iter().map(|r| ring(r, "holes")).collect(),
@@ -656,6 +655,9 @@ pub(super) fn create_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Do
     let word = a["cat"].as_str().ok_or("cat must be text")?;
     if let Ok(table) = plan::type_table(word) {
         return super::create_more::create_types(c, a, table, cx);
+    }
+    if let Some(table) = super::elem_create::kind(word) {
+        return super::elem_create::create(c, a, table, cx);
     }
     let (slot0, added) = create_raw(c, a, cx)?;
     let n = a["items"].as_array().map_or(0, Vec::len) as u32;
@@ -1033,17 +1035,44 @@ fn layers_of(fields: &J, known: &[String]) -> Result<Vec<LayerSpec>, String> {
 }
 
 fn create_type(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
-    let (added, created) = plan_type(c, a, cx)?;
+    let mut a = a.clone();
+    let mut roles = vec![];
+    if let Some(layers) = a["layers"].as_array().cloned() {
+        let cat = a["cat"].as_str().and_then(plan::type_cat);
+        if cat != Some("wall") {
+            return Err("layers is for a wall type; use fields.layers".into());
+        }
+        if !a["fields"]["layers"].is_null() {
+            return Err("give layers or fields.layers, not both".into());
+        }
+        if !a["fields"].is_object() {
+            a["fields"] = json!({});
+        }
+        roles = layers.iter().map(super::type_lib_plan::layer_role).collect::<Result<Vec<_>, String>>()?;
+        a["fields"]["layers"] = J::Array(layers);
+    }
+    let a = &a;
+    let (added, created) = plan_type_with(c, a, roles, cx)?;
     let call = json!({"cat": created[0].split(':').next(), "items": [{"name": a["name"], "fields": a["fields"]}]});
     let slots: Vec<u32> = created.iter().filter_map(|r| ElRef::parse(r).ok()?.slot()).collect();
     let done = reply(c, &added_of(added, created));
     Ok(read_back(c, done, &call, slots))
 }
 
-/// One new type as its own plan item: the item and the type's reference.
+/// One new type as its own plan item: the item and the type's reference. `fields.layers` names
+/// no roles, as in version 1 of `create_type`.
 pub(super) fn plan_type(
     c: &mut Core,
     a: &J,
+    cx: &CallCx<'_>,
+) -> Result<((u32, (usize, usize, usize)), Vec<String>), String> {
+    plan_type_with(c, a, vec![], cx)
+}
+
+fn plan_type_with(
+    c: &mut Core,
+    a: &J,
+    roles: Vec<Option<ddc_model::LayerFn>>,
     cx: &CallCx<'_>,
 ) -> Result<((u32, (usize, usize, usize)), Vec<String>), String> {
     let word = a["cat"].as_str().ok_or("cat must be text")?;
@@ -1077,7 +1106,11 @@ pub(super) fn plan_type(
     let of = match (cat, fields["family"].as_str()) {
         ("comp", Some(fam)) => {
             let all = super::fam_find::known(&c.ed.model, crate::complib::user_dir().as_deref());
-            super::fam_find::type_values(&all, fam, &fields["values"])?
+            let of = super::fam_find::type_values(&all, fam, &fields["values"])?;
+            if of.is_none() {
+                return Err(super::mep_tools::no_family(&all, fam));
+            }
+            of
         }
         _ => None,
     };
@@ -1101,7 +1134,12 @@ pub(super) fn plan_type(
         values,
         def,
     };
-    let added = c.add_item(title_of(a), why_of(a), PlanOp::NewType(t), cx.actor)?;
+    let op = if roles.iter().any(Option::is_some) {
+        PlanOp::NewTypeRoles(t, roles)
+    } else {
+        PlanOp::NewType(t)
+    };
+    let added = c.add_item(title_of(a), why_of(a), op, cx.actor)?;
     Ok((added, vec![format!("{table}:n{slot}")]))
 }
 

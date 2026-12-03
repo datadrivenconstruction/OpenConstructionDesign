@@ -437,6 +437,19 @@ fn wizard_enter_confirms_only_on_the_last_step() {
     crate::ai::ui::modes::leave();
 }
 
+/// The title bar holds the command search: the ribbon shows no second one under it.
+#[test]
+fn one_command_search_on_screen() {
+    for size in SIZES {
+        let mut sh = Shell::new(Lang::En, size);
+        let p = sh.settle();
+        let cat = &sh.app.sh.cat;
+        let (title, second) = (cat.t("app.search"), cat.t("ribbon.search"));
+        assert!(p.spans.iter().any(|(t, _)| *t == title), "{size:?}: no search in the title bar");
+        assert!(!p.controls.iter().any(|c| c.label == second), "{size:?}: two searches");
+    }
+}
+
 /// First start opens the wizard; Esc skips it and it stays away after a restart; the command
 /// opens it again; Enter on the last step («Start») finishes with every choice saved.
 #[test]

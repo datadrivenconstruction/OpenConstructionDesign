@@ -815,6 +815,27 @@ mod tests {
     }
 }
 
+pub(crate) fn demo_change(a: &mut EditorApp, what: &str) {
+    let ctx = egui::Context::default();
+    let d = std::env::temp_dir().join("ddc_shot_link");
+    match what {
+        "left" => a.ed.new_project().unwrap(),
+        "copy" => {
+            a.ed.save_project_as(&d.join("mine.ddc")).unwrap();
+            frame_work(a, &ctx);
+            a.ed.save_project_as(&d.join("copy.ddc")).unwrap();
+        }
+        "unknown" => {
+            let w = a.erp.session.as_ref().unwrap().work.clone();
+            a.ed.new_project().unwrap();
+            frame_work(a, &ctx);
+            return ask_resume(a, w);
+        }
+        _ => {}
+    }
+    frame_work(a, &ctx);
+}
+
 pub(crate) fn demo_busy(a: &mut EditorApp, ctx: &egui::Context) -> bool {
     frame_work(a, ctx);
     a.erp.job.is_some()

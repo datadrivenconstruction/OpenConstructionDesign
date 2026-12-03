@@ -96,7 +96,7 @@ pub fn open(base: &str) -> (Editor, BTreeMap<&'static str, String>) {
     v.insert("family_def", ddc_model::library_sources()[0].to_string());
     let mut src = Editor::new_in_memory().unwrap();
     src.model.add_wall_type("Imported W", &concrete(0.35)).unwrap();
-    let path = e2e_common::temp_file("contract_types_src.ddc");
+    let path = e2e_common::home_file("contract_types_src.ddc");
     src.model.snapshot_to(&path).unwrap();
     v.insert("types_src", path.to_string_lossy().replace('\\', "/"));
     (ed, v)

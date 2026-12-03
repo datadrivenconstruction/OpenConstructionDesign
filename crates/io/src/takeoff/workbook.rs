@@ -109,7 +109,7 @@ pub fn write_estimate_xlsx(m: &Model, path: &Path) -> Result<Estimate, String> {
         text(ws, r, 3, &l.type_name)?;
         num(ws, r, 4, Some(l.layer_index as f64))?;
         text(ws, r, 5, &l.material)?;
-        text(ws, r, 6, l.function.as_deref().unwrap_or(""))?;
+        text(ws, r, 6, super::layer_function(&l.material).unwrap_or(""))?;
         num(ws, r, 7, Some(l.thickness_m))?;
         num(ws, r, 8, Some(l.area_net_m2))?;
         num(ws, r, 9, Some(l.volume_m3))?;

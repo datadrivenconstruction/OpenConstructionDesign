@@ -319,3 +319,182 @@ fn a_repair_that_would_crowd_another_system_is_refused() {
     assert_eq!(repair(0.3), (true, 0, 0), "room for the insulation");
     assert_eq!(repair(0.07), (false, 0, 1), "no room: left as it is");
 }
+
+type Pts = Vec<(f64, f64, f64)>;
+
+/// A German drain DN50 with more drains of the same system.
+fn drains(all: &[Pts]) -> (Model, i64, Vec<i64>) {
+    let (mut m, s, r) = one(SystemKind::Sanitary, PipeMaterial::Pvc, 50, all[0].clone());
+    let l = m.level_list().unwrap()[0].0;
+    let mut ids = vec![r];
+    for p in &all[1..] {
+        let spec = RunSpec::pipe(s, l, PipeMaterial::Pvc, 50, p.clone()).unwrap();
+        ids.push(m.add_mep_run(&spec).unwrap());
+    }
+    m.set_mep_country("de").unwrap();
+    (m, s, ids)
+}
+
+/// Every finding of the model by key, without the fall findings of `run`.
+fn other_findings(m: &Model, run: i64) -> Vec<&'static str> {
+    let all = m.mep_check_all().unwrap();
+    let mut out: Vec<&'static str> = all
+        .iter()
+        .flat_map(|c| &c.issues)
+        .filter(|i| !(i.key() == "mep.issue.rule_slope" && i.run() == Some(run)))
+        .map(|i| i.key())
+        .collect();
+    out.sort();
+    out
+}
+
+fn ends(m: &Model, run: i64) -> [(f64, f64, f64); 2] {
+    let p = m.mep_run(run).unwrap().points;
+    [p[0], p[p.len() - 1]]
+}
+
+/// Refused with `why`, and nothing changed.
+fn refused(m: &mut Model, run: i64, why: &str) {
+    let all = |m: &Model| -> Vec<RunSpec> {
+        m.mep_runs(None).unwrap().into_iter().map(|r| m.mep_run(r).unwrap()).collect()
+    };
+    let (held, n) = (all(m), m.journal_len().unwrap());
+    let e = m.mep_repair_run(run).unwrap_err();
+    assert_eq!(e.to_string(), Error::Invalid(why.into()).to_string());
+    assert_eq!(all(m), held);
+    assert_eq!(m.journal_len().unwrap(), n);
+}
+
+#[test]
+fn a_repaired_drain_also_keeps_the_general_least_fall() {
+    // 0.5 % is enough for the German rule, 2 % is the general least fall of a small drain
+    let (mut m, s, r) = drain(50, 0.2);
+    m.set_mep_country("de").unwrap();
+    assert_eq!(m.mep_repair_run(r).unwrap().fixed, ["mep.issue.rule_slope"]);
+    let c = m.mep_check(s).unwrap();
+    assert!(!c.issues.iter().any(|i| matches!(i, MepIssue::SlopeLow { .. })), "{:?}", c.issues);
+}
+
+#[test]
+fn a_repair_takes_the_fall_from_the_uprights_and_keeps_both_ends() {
+    for pts in [
+        // an upright at each end
+        vec![(0.0, 0.0, 2.0), (0.0, 0.0, 1.0), (4.0, 0.0, 1.0), (4.0, 0.0, 0.7)],
+        // drawn from the outlet up
+        vec![(4.0, 0.0, 0.7), (4.0, 0.0, 1.0), (0.0, 0.0, 1.0), (0.0, 0.0, 2.0)],
+        // the upper end lies on the level leg, only the lower upright can give
+        vec![(0.0, 0.0, 1.0), (3.0, 0.0, 1.0), (3.0, 2.0, 1.0), (3.0, 2.0, 0.5)],
+        // no upright: the level leg gets a part of the other leg's fall
+        vec![(0.0, 0.0, 1.18), (2.0, 0.0, 1.0), (2.0, 2.0, 1.0)],
+        // a level stub at the device, two heights
+        vec![(0.0, 0.0, 2.0), (0.1, 0.0, 2.0), (0.1, 0.0, 1.0), (4.0, 0.0, 1.0), (4.0, 0.0, 0.5)],
+    ] {
+        let (mut m, s, ids) = drains(std::slice::from_ref(&pts));
+        let (held, others, n) = (ends(&m, ids[0]), other_findings(&m, ids[0]), m.journal_len().unwrap());
+        assert_eq!(fails(&m, s, "mep.issue.rule_slope").len(), 1, "{pts:?}");
+        let done = m.mep_repair_run(ids[0]).unwrap();
+        assert_eq!(done.fixed, ["mep.issue.rule_slope"], "{pts:?}");
+        assert_eq!(ends(&m, ids[0]), held, "{pts:?}");
+        assert_eq!(other_findings(&m, ids[0]), others, "{pts:?}");
+        assert!(fails(&m, s, "mep.issue.rule_slope").is_empty());
+        assert_eq!(m.journal_len().unwrap(), n + 1);
+        m.undo().unwrap();
+        assert_eq!(m.mep_run(ids[0]).unwrap().points, pts);
+    }
+}
+
+#[test]
+fn drains_that_join_a_repaired_drain_follow_it_upward() {
+    let (mut m, s, ids) = drains(&[
+        vec![(4.0, 0.0, 1.0), (0.0, 0.0, 1.0)],
+        // joins the upper end, its own upright gives
+        vec![(4.0, 3.0, 2.0), (4.0, 3.0, 1.0605), (4.0, 0.0, 1.0)],
+        // joins the middle
+        vec![(2.0, 3.0, 2.0), (2.0, 3.0, 1.0605), (2.0, 0.0, 1.0)],
+        // the outlet stack
+        vec![(0.0, 0.0, 1.0), (0.0, 0.0, 0.0)],
+    ]);
+    let outlet = m.mep_run(ids[0]).unwrap().points[1];
+    let tops = [m.mep_run(ids[1]).unwrap().points[0], m.mep_run(ids[2]).unwrap().points[0]];
+    let others = other_findings(&m, ids[0]);
+    assert_eq!(m.mep_repair_run(ids[0]).unwrap().fixed, ["mep.issue.rule_slope"]);
+    let p = m.mep_run(ids[0]).unwrap().points;
+    assert_eq!(p[1], outlet);
+    assert!(p[0].2 > 1.08, "{p:?}");
+    for (k, at) in [(1, p[0].2), (2, (p[0].2 + p[1].2) / 2.0)] {
+        let q = m.mep_run(ids[k]).unwrap().points;
+        assert!((q[2].2 - at).abs() < 1e-6, "{k}: {q:?}");
+        assert_eq!(q[0], tops[k - 1]);
+    }
+    assert_eq!(m.mep_check(s).unwrap().parts, 1);
+    assert_eq!(other_findings(&m, ids[0]), others);
+}
+
+#[test]
+fn a_drain_that_climbs_against_the_flow_is_refused_with_that_reason() {
+    let (mut m, _, ids) = drains(&[
+        vec![(0.0, 0.0, 1.15), (0.0, 0.0, 1.0), (2.0, 0.0, 1.0), (2.0, 0.0, 1.2)],
+        vec![(2.0, 0.0, 1.2), (2.0, 0.5, 1.15), (2.0, 0.5, 0.0)],
+    ]);
+    refused(&mut m, ids[0], "mep.err.repair_climb");
+}
+
+#[test]
+fn a_drain_with_no_height_between_a_device_and_the_outlet_is_refused_with_that_reason() {
+    use crate::{CompHost, CompSpec, LayerSpec, WallSpec};
+    let (mut m, s, ids) = drains(&[vec![(50.0, 0.0, 1.0), (50.0, 0.0, 0.0)]]);
+    let l = m.level_list().unwrap()[0].0;
+    let layers = [LayerSpec { material: "Concrete".into(), thickness: 0.2 }];
+    let wall_type = m.add_wall_type("W200", &layers).unwrap();
+    let (a, b) = ((0.0, 0.0), (4.0, 0.0));
+    let wall = WallSpec { a, b, level: l, base_offset: 0.0, height: 3.0, wall_type, offset0: None };
+    let w = m.add_wall(&wall).unwrap();
+    let f = m.load_library_family("WC").unwrap();
+    let t = m.comp_type_id(f, "Floor 650").unwrap().unwrap();
+    let mut wc = CompSpec::at(l, t, 2.0, 0.1);
+    wc.host = CompHost::Wall(w);
+    m.add_component(&wc).unwrap();
+    let ports = m.component_ports(None).unwrap();
+    let p = ports.iter().find(|p| p.system == Some(SystemKind::Sanitary)).unwrap();
+    // the pipe stops 12 mm under the connector, as a finished floor leaves it
+    let (x, y, z) = (p.at.0, p.at.1, p.at.2 - 0.012);
+    let path = vec![(x, y, z), (x + 5.0, y, z)];
+    let r = m.add_mep_run(&RunSpec::pipe(s, l, PipeMaterial::Pvc, 50, path).unwrap()).unwrap();
+    refused(&mut m, r, "mep.err.repair_height");
+    assert!(ids[0] != r);
+    // with no device there the upper end is free to rise
+    let path = vec![(x, y + 9.0, z), (x + 5.0, y + 9.0, z)];
+    let r = m.add_mep_run(&RunSpec::pipe(s, l, PipeMaterial::Pvc, 50, path).unwrap()).unwrap();
+    assert_eq!(m.mep_repair_run(r).unwrap().fixed, ["mep.issue.rule_slope"]);
+}
+
+#[test]
+fn a_repaired_drain_does_not_run_into_a_pipe_that_crosses_it() {
+    let repair = |cold: Option<f64>| {
+        let pts = vec![(0.0, 0.0, 2.0), (0.0, 0.0, 1.0), (4.0, 0.0, 1.0), (4.0, 0.0, 0.9)];
+        let (mut m, _, ids) = drains(&[pts]);
+        let l = m.level_list().unwrap()[0].0;
+        if let Some(z) = cold {
+            let c = m.add_mep_system("C", SystemKind::ColdWater).unwrap();
+            let over = vec![(1.0, -1.0, z), (1.0, 1.0, z)];
+            m.add_mep_run(&RunSpec::pipe(c, l, PipeMaterial::Copper, 20, over).unwrap()).unwrap();
+        }
+        let before = ends(&m, ids[0]);
+        let ok = m.mep_repair_run(ids[0]).is_ok();
+        assert_eq!(ends(&m, ids[0]), before);
+        ok
+    };
+    assert!(repair(None));
+    assert!(repair(Some(1.3)), "well above");
+    assert!(!repair(Some(1.05)), "in the way");
+}
+
+/// Lists of countries rank none of them: alphabetical by id.
+#[test]
+fn country_lists_are_alphabetical() {
+    let set = crate::checks::norm_pack::PackSet::embedded();
+    let packs = set.ids();
+    assert!(packs.windows(2).all(|w| w[0] < w[1]), "{packs:?}");
+    let services: Vec<_> = mep_std_profiles().keys().collect();
+    assert!(services.windows(2).all(|w| w[0] < w[1]), "{services:?}");
+}

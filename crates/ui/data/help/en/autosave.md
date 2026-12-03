@@ -8,7 +8,7 @@ The project is stored in an SQLite database and every operation is written to th
 
 ## steps
 1. Open `AU` ([[cmd:mgr.autosave]]): the window has autosave on/off, the interval, "After N changes" (0 - by time only), how many snapshots to keep, the folder, "Remind to save" and "Snapshot now".
-2. Saving to a project file (`Ctrl+S`, `Ctrl+Shift+S`) is not wired in this build yet; before a risky step press "Snapshot now" in the autosave window.
+2. `Ctrl+S` ([[cmd:file.save]]) saves the project file, `Ctrl+Shift+S` ([[cmd:file.save_as]]) saves it under another name. Before a risky step you can also press "Snapshot now" in the autosave window.
 3. The status bar shows the autosave state: "Saved 12:04", "Autosaving...", "No changes", "Autosave off", or a warning if writing failed; click it to open the settings.
 4. After an abnormal exit the next start shows the "Recovery" dialog with the newest snapshot: file, snapshot time, size.
 5. Choose "Restore", "Open original" or "Compare" (added, removed and changed rows per table). A damaged snapshot is skipped.

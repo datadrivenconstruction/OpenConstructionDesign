@@ -12,7 +12,7 @@
  "cmd.app.hud": "Svojstva na kursoru",
  "cmd.app.recent_bar": "Traka nedavnih naredbi",
  "cmd.set.theme": "Promijeni temu (svijetla / tamna)",
- "cmd.set.lang": "Promijeni jezik (RU / EN)",
+ "cmd.set.lang": "Promijeni jezik",
  "tip.palette.title": "Paleta naredbi",
  "tip.palette.text": "Space ili Ctrl+K pronalazi bilo koju naredbu iz nekoliko slova. Česte naredbe isplivaju na vrh.",
  "tip.args.title": "Naredbe s vrijednostima",

@@ -60,8 +60,14 @@ pub fn project_file(project: Option<&str>, rel: &str) -> Result<std::path::PathB
 }
 
 fn unknown(what: &str, name: &str, tb: &Table) -> String {
-    super::ui::consent::unknown_names(what, &[name], tb)
+    let e = super::ui::consent::unknown_names(what, &[name], tb);
+    if !LEVEL_WORDS.contains(&name.trim().to_lowercase().as_str()) {
+        return e;
+    }
+    format!("{e}; a schedule has no level column: leave it out, or read totals of every level with quantities and group_by level")
 }
+
+const LEVEL_WORDS: [&str; 5] = ["level", "levels", "lvl", "storey", "story"];
 
 /// Resolves `a` against the tables of both languages: column names are keys or titles.
 pub fn preset_of(en: &Table, ru: &Table, a: &J) -> Result<Preset, String> {
@@ -205,6 +211,24 @@ mod tests {
     }
 
     #[test]
+    fn res_schedule_area_of_walls_is_the_side_face() {
+        let (en, ru) = tables();
+        for word in ["area", "Area"] {
+            let a = json!({"cat": "wall", "columns": ["type", "len", word], "group_by": ["type"]});
+            assert_eq!(preset_of(&en, &ru, &a).unwrap().columns, ["type", "len", "side"]);
+        }
+        // a table with its own area column keeps it, and one without either still refuses
+        let ed = crate::editor::Editor::new_in_memory().unwrap();
+        let table = |cat, ru| schedule::build_in(&ed, cat, ru);
+        let (en, ru) = (table(schedule::Cat::Roofs, false), table(schedule::Cat::Roofs, true));
+        let a = json!({"cat": "roof", "columns": ["area"]});
+        assert_eq!(preset_of(&en, &ru, &a).unwrap().columns, ["area"]);
+        let (en, ru) = (table(schedule::Cat::Curtains, false), table(schedule::Cat::Curtains, true));
+        let e = preset_of(&en, &ru, &json!({"cat": "curtain", "columns": ["area"]})).unwrap_err();
+        assert!(e.contains("unknown column: area"), "{e}");
+    }
+
+    #[test]
     fn export_path_stays_inside_the_project_folder() {
         let p = |t: &str| export_path(&json!({"path": t}));
         assert_eq!(p("out/walls.xlsx").unwrap().as_deref(), Some("out/walls.xlsx"));
@@ -246,12 +270,22 @@ mod tests {
         let bad = json!({"cat": "wall", "group_by": ["nope"]});
         let e = preset_of(&en, &ru, &bad).unwrap_err();
         assert!(e.contains("nope") && e.contains("valid keys") && e.contains("type"), "{e}");
+        assert!(!e.contains("group_by level"), "{e}");
         let bad = json!({"cat": "wall", "filters": {"zzz": "1"}});
         assert!(preset_of(&en, &ru, &bad).is_err());
         let bad = json!({"cat": "wall", "filters": ["x"]});
         assert!(preset_of(&en, &ru, &bad).is_err());
         let bad = json!({"cat": "nothing"});
         assert!(preset_of(&en, &ru, &bad).is_err());
+    }
+
+    #[test]
+    fn rejected_level_column_names_the_tool_that_groups_by_level() {
+        let (en, ru) = tables();
+        for a in [json!({"cat": "wall", "columns": ["id", "level"]}), json!({"cat": "wall", "group_by": ["Storey"]})] {
+            let e = preset_of(&en, &ru, &a).unwrap_err();
+            assert!(e.contains("valid keys") && e.contains("quantities and group_by level"), "{e}");
+        }
     }
 
     #[test]

@@ -48,6 +48,8 @@ pub struct Layer {
     pub material: String,
     /// Thickness as text in project units (before OK).
     pub thickness: String,
+    /// Position the layer had when the type was loaded; None for an added layer.
+    pub from: Option<i64>,
 }
 
 /// Type parameter table row: name, value, formula (none for system types), unit.
@@ -245,6 +247,7 @@ impl TypeDraft {
                     pos: *pos,
                     material: mat.clone(),
                     thickness: edit_length(*t, u),
+                    from: Some(*pos),
                 })
                 .collect(),
             orig: ls.into_iter().map(|(_, m, t)| (m, t)).collect(),
@@ -299,6 +302,7 @@ impl TypeDraft {
             pos: 0,
             material: self.layers[i].material.clone(),
             thickness: edit_length(NEW_LAYER_T, self.u),
+            from: None,
         };
         self.layers.insert(i + 1, l);
         self.renumber();
@@ -313,6 +317,11 @@ impl TypeDraft {
         self.layers.remove(i);
         self.renumber();
         true
+    }
+
+    /// A layer sits at another position than it was loaded at, or was added.
+    fn reordered(&self) -> bool {
+        self.layers.iter().enumerate().any(|(i, l)| l.from != Some(i as i64))
     }
 
     fn renumber(&mut self) {
@@ -410,12 +419,13 @@ impl TypeDraft {
             crate::tr_lang(ru, "type_dialog.typedial.bad_value", &[("what", what)])
         };
         let f: OpFn = match self.fam {
-            // same layer count: per-layer edits (see `edits`); added or removed layers replace the set
-            Fam::Wall if self.layers.len() == self.orig.len() => return Ok(None),
+            // same layers in place: per-layer edits (see `edits`); added, removed or moved layers replace the set
+            Fam::Wall if self.layers.len() == self.orig.len() && !self.reordered() => return Ok(None),
             Fam::Wall => {
                 let ls = self.layer_specs(u, ru)?;
+                let from: Vec<Option<i64>> = self.layers.iter().map(|l| l.from).collect();
                 OpFn(Arc::new(move |m: &mut Model| {
-                    m.set_wall_type_layers(id, &name, &ls)
+                    m.set_wall_type_layers_from(id, &name, &ls, &from)
                 }))
             }
             Fam::Slab => {
@@ -642,7 +652,7 @@ impl TypeDraft {
 /// Apply the draft: one model operation; the draft is reloaded from the model.
 pub fn apply(ed: &mut Editor, d: &mut TypeDraft, ru: bool) -> bool {
     let u = ed.tool.units;
-    if d.fam != Fam::Wall || d.layers.len() != d.orig.len() {
+    if d.fam != Fam::Wall || d.layers.len() != d.orig.len() || d.reordered() {
         let r = d.op(u, ru).and_then(|f| match f {
             None => Ok(false),
             Some(f) => ed.run_op(f).map(|_| true).map_err(|e| e.to_string()),
@@ -1254,11 +1264,7 @@ fn structure(
             let functions: Vec<&str> = (0..n).map(|i| layer_function(&cur, i, ru)).collect();
             // the material column takes what the other columns leave, never under 170 px
             let mat_w = (ui.available_width() - fixed_w(ui, th, ru, n, &functions, lu)).max(170.0);
-            let lang = if ru {
-                ddc_ui::Lang::Ru
-            } else {
-                ddc_ui::Lang::En
-            };
+            let lang = crate::flag_lang(ru);
             egui::Grid::new("c.td.layers")
                 .num_columns(5)
                 .spacing([space::MD, space::XS])
@@ -1921,5 +1927,163 @@ mod tests {
         for raw in ["ComboBox", "selectable_label", "egui::Button", "TextEdit"] {
             assert!(!code.contains(raw), "{raw} in type_dialog.rs");
         }
+    }
+
+    /// The fixture type with a chosen function on every layer: (id, material -> function).
+    fn typed(e: &mut Editor) -> (i64, Vec<(String, ddc_model::wall_types::LayerFn)>) {
+        use ddc_model::wall_types::{Align, LayerFn, TypeLayer};
+        let id = types_of(&e.model, Fam::Wall)
+            .into_iter()
+            .find(|t| t.1 == crate::app2_fx::fx("td_exterior_380"))
+            .unwrap()
+            .0;
+        let fns = [LayerFn::Finish1, LayerFn::Structure, LayerFn::Insulation, LayerFn::Finish2];
+        let ls: Vec<TypeLayer> = e
+            .model
+            .wall_type_layers_full(id)
+            .unwrap()
+            .iter()
+            .zip(fns)
+            .map(|(l, f)| TypeLayer::new(&l.material, l.thickness, f))
+            .collect();
+        let name = types_of(&e.model, Fam::Wall).into_iter().find(|t| t.0 == id).unwrap().1;
+        e.model.edit_wall_type(id, &name, &ls, Align::Core).unwrap();
+        (id, ls.into_iter().map(|l| (l.material, l.function)).collect())
+    }
+
+    fn stored(e: &Editor, id: i64) -> Vec<(i64, Option<String>)> {
+        let mut st = e
+            .model
+            .sql()
+            .prepare("SELECT pos, function FROM wall_layer_flag WHERE wtype=?1 ORDER BY pos")
+            .unwrap();
+        let v = st.query_map([id], |r| Ok((r.get(0)?, r.get(1)?))).unwrap().map(|r| r.unwrap()).collect();
+        v
+    }
+
+    fn shown(e: &Editor, id: i64) -> Vec<(String, ddc_model::wall_types::LayerFn)> {
+        e.model
+            .wall_type_layers_full(id)
+            .unwrap()
+            .into_iter()
+            .map(|l| (l.material, l.function))
+            .collect()
+    }
+
+    #[test]
+    fn removed_layer_takes_its_function_row_along() {
+        let mut e = ed();
+        let u = e.tool.units;
+        let (id, want) = typed(&mut e);
+        let before = stored(&e, id);
+        let mut d = TypeDraft::load(&e.model, Fam::Wall, id, u);
+        assert!(d.delete_layer(0));
+        assert!(apply(&mut e, &mut d, true));
+        assert_eq!(shown(&e, id), want[1..], "each layer keeps its own function");
+        assert_eq!(stored(&e, id).len(), 3, "the removed layer's row is gone");
+        e.undo();
+        assert_eq!(shown(&e, id), want);
+        assert_eq!(stored(&e, id), before, "one undo restores the rows");
+    }
+
+    #[test]
+    fn added_layer_has_no_stored_function() {
+        let mut e = ed();
+        let u = e.tool.units;
+        let (id, want) = typed(&mut e);
+        let before = stored(&e, id);
+        let mut d = TypeDraft::load(&e.model, Fam::Wall, id, u);
+        assert!(d.insert_layer(0));
+        assert!(apply(&mut e, &mut d, true));
+        let got = shown(&e, id);
+        assert_eq!(got.len(), 5);
+        assert_eq!([&got[0], &got[2], &got[3], &got[4]], [&want[0], &want[1], &want[2], &want[3]]);
+        let rows = stored(&e, id);
+        assert!(rows.iter().all(|r| r.0 != 1), "no row for the new layer: {rows:?}");
+        assert_eq!(rows.iter().filter(|r| r.1.is_some()).count(), 4);
+        e.undo();
+        assert_eq!(stored(&e, id), before);
+    }
+
+    #[test]
+    fn moved_layer_takes_its_function_along() {
+        let mut e = ed();
+        let u = e.tool.units;
+        let (id, want) = typed(&mut e);
+        let before = stored(&e, id);
+        let mut d = TypeDraft::load(&e.model, Fam::Wall, id, u);
+        d.move_layer(1, true);
+        assert!(apply(&mut e, &mut d, true));
+        let mut exp = want.clone();
+        exp.swap(0, 1);
+        assert_eq!(shown(&e, id), exp, "functions moved with their layers");
+        e.undo();
+        assert_eq!(shown(&e, id), want);
+        assert_eq!(stored(&e, id), before);
+    }
+
+    #[test]
+    fn replaced_last_layer_does_not_inherit_the_function() {
+        let mut e = ed();
+        let u = e.tool.units;
+        let (id, _) = typed(&mut e);
+        let mut d = TypeDraft::load(&e.model, Fam::Wall, id, u);
+        assert!(d.delete_layer(3));
+        assert!(d.insert_layer(2));
+        assert!(apply(&mut e, &mut d, true));
+        let rows = stored(&e, id);
+        assert!(rows.iter().all(|r| r.0 != 3), "the new last layer has no row: {rows:?}");
+    }
+
+    /// Marks layer 1 with a region that ends at 2 m and one above it (the topmost region of a
+    /// layer is always read up to the wall height); returns the id of the type.
+    fn with_region(e: &mut Editor) -> i64 {
+        let (id, _) = typed(e);
+        let mut st = e.model.wall_structure(id, 3.0).unwrap();
+        let k = st.regions.iter().position(|r| r.layer == 1).unwrap();
+        st.regions[k].z1 = 2.0;
+        let upper = ddc_geom::wall_edit::Region { z0: 2.0, z1: 3.0, ..st.regions[k] };
+        st.regions.push(upper);
+        e.model.set_wall_structure(id, &st).unwrap();
+        id
+    }
+
+    fn marked_layer(e: &Editor, id: i64) -> Option<usize> {
+        let st = e.model.wall_structure(id, 3.0).unwrap();
+        st.regions.iter().find(|r| (r.z1 - 2.0).abs() < 1e-9).map(|r| r.layer)
+    }
+
+    #[test]
+    fn region_follows_its_layer_when_moved() {
+        let mut e = ed();
+        let u = e.tool.units;
+        let id = with_region(&mut e);
+        assert_eq!(marked_layer(&e, id), Some(1));
+        let mut d = TypeDraft::load(&e.model, Fam::Wall, id, u);
+        d.move_layer(1, true);
+        assert!(apply(&mut e, &mut d, true));
+        assert_eq!(marked_layer(&e, id), Some(0));
+        e.undo();
+        assert_eq!(marked_layer(&e, id), Some(1));
+    }
+
+    #[test]
+    fn region_follows_its_layer_when_another_is_removed_or_added() {
+        let mut e = ed();
+        let u = e.tool.units;
+        let id = with_region(&mut e);
+        let mut d = TypeDraft::load(&e.model, Fam::Wall, id, u);
+        assert!(d.delete_layer(0));
+        assert!(apply(&mut e, &mut d, true));
+        assert_eq!(marked_layer(&e, id), Some(0));
+        let mut d = TypeDraft::load(&e.model, Fam::Wall, id, u);
+        assert!(d.insert_layer(0));
+        assert!(apply(&mut e, &mut d, true));
+        assert_eq!(marked_layer(&e, id), Some(0), "the new layer is below the marked one");
+        let mut d = TypeDraft::load(&e.model, Fam::Wall, id, u);
+        assert!(d.insert_layer(0));
+        d.move_layer(1, true);
+        assert!(apply(&mut e, &mut d, true));
+        assert_eq!(marked_layer(&e, id), Some(1), "a layer added above pushes it down");
     }
 }

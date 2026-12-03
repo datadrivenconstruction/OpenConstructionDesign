@@ -205,3 +205,112 @@ fn the_answer_language_follows_the_request_and_the_version_is_readable() {
     assert!(sent.contains("answer_language=English"), "{sent}");
     assert!(sent.contains(env!("CARGO_PKG_VERSION")), "{sent}");
 }
+
+/// Characters / 4 of one request: tool lists, texts, calls and results, the same for every wire.
+fn counted(tools: &[J], texts: &[String]) -> usize {
+    let t: usize = texts.iter().map(|t| t.chars().count()).sum();
+    (json!(tools).to_string().chars().count() + t) / 4
+}
+
+fn now_tokens(r: &ddc_ai::fake::RecordedRequest) -> usize {
+    let tools: Vec<J> = r.tools.iter().map(|t| json!([t.name, t.description, t.input_schema])).collect();
+    let text = |p: &ddc_ai::Part| match p {
+        ddc_ai::Part::Text(t) => t.clone(),
+        ddc_ai::Part::ToolCall { name, args, .. } => format!("{name}{args}"),
+        ddc_ai::Part::ToolResult { content, .. } => content.clone(),
+        ddc_ai::Part::Image(_) => String::new(),
+    };
+    let texts: Vec<String> = r.messages.iter().flat_map(|m| &m.parts).map(text).collect();
+    counted(&tools, &texts)
+}
+
+/// What v1.6.0-preview.2 sent for the same scripted tasks, recorded from its requests.
+fn preview2_tokens() -> Vec<usize> {
+    let d: J = serde_json::from_str(include_str!("replay_preview2.json")).unwrap();
+    let s = |v: &J| v.as_str().unwrap_or_default().to_string();
+    let content = |v: &J| match v.as_array() {
+        Some(l) => l.iter().map(|b| s(&b["text"])).collect::<String>(),
+        None => s(v),
+    };
+    let text = |p: &J| match p["type"].as_str().unwrap() {
+        "text" => s(&p["text"]),
+        "tool_use" => format!("{}{}", s(&p["name"]), p["input"]),
+        "tool_result" => content(&p["content"]),
+        other => panic!("{other}"),
+    };
+    let one = |t: &J, r: &J| {
+        let n = |i: usize| r[i].as_u64().unwrap() as usize;
+        let list = d["tools"][n(0)].as_array().unwrap();
+        let tools: Vec<J> = list.iter().map(|t| json!([t["name"], t["description"], t["input_schema"]])).collect();
+        let mut texts = vec![content(&d["system"][n(1)])];
+        for m in &t["messages"].as_array().unwrap()[..n(2)] {
+            match m["content"].as_array() {
+                Some(l) => texts.extend(l.iter().map(text)),
+                None => texts.push(s(&m["content"])),
+            }
+        }
+        counted(&tools, &texts)
+    };
+    let task = |t: &J| t["requests"].as_array().unwrap().iter().map(|r| one(t, r)).sum();
+    d["tasks"].as_array().unwrap().iter().map(task).collect()
+}
+
+/// The fourteen tasks with the step counts of the logged runs, generator tools off.
+fn replay() -> Vec<usize> {
+    let _off = ddc_ai::toolset::generator_tools_scope(false);
+    let tasks: Vec<J> = serde_json::from_str(include_str!("replay_tasks.json")).unwrap();
+    let one = |t: &J| {
+        let steps = t["steps"].as_array().unwrap();
+        let mut turns: Vec<_> = steps.iter().map(|s| call(s[0].as_str().unwrap(), s[1].clone())).collect();
+        turns.push(say("done"));
+        let (q, p) = req("go", turns);
+        let r = run_with(&mut editor(), &q, Extras::default());
+        assert_eq!((r.limit, r.failed.as_deref()), (None, None), "{}", t["id"]);
+        assert_eq!(p.requests().len(), steps.len() + 1, "{}", t["id"]);
+        p.requests().iter().map(now_tokens).sum()
+    };
+    tasks.iter().map(one).collect()
+}
+
+#[test]
+fn replay_of_the_live_tasks_sends_fewer_tokens() {
+    let (now, old) = (replay(), preview2_tokens());
+    assert_eq!((now.len(), old.len()), (14, 14));
+    for (i, (n, o)) in now.iter().zip(&old).enumerate() {
+        println!("replay t{} preview2 {o} now {n}", i + 1);
+    }
+    let total: usize = now.iter().sum();
+    println!("replay total preview2 {} now {total}", old.iter().sum::<usize>());
+    assert!(total < 900_000, "{total}");
+}
+
+/// The replay in a process of its own counts what it counts among the other tests.
+#[test]
+fn the_replay_counts_the_same_alone() {
+    let path = module_path!();
+    let name = format!("{}::replay_of_the_live_tasks_sends_fewer_tokens", path.split_once("::").unwrap().1);
+    let out = std::process::Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", name.as_str(), "--nocapture"])
+        .output()
+        .unwrap();
+    let text = String::from_utf8_lossy(&out.stdout).to_string();
+    let line = text.lines().find(|l| l.contains("replay total")).unwrap_or("no total");
+    println!("alone: {line}");
+    let want = format!("now {}", replay().iter().sum::<usize>());
+    assert!(line.ends_with(&want), "{want}: {text}");
+}
+
+/// The override of the thread that opens a session reaches the session's worker.
+#[test]
+fn a_session_takes_the_generator_setting_of_its_thread() {
+    let offered = |on: bool| {
+        let _on = ddc_ai::toolset::generator_tools_scope(on);
+        let load = call("load_tools", json!({ "tools": ["generate_project"] }));
+        let (q, p) = req("go", vec![load, say("done")]);
+        run_with(&mut editor(), &q, Extras::default());
+        let r = p.requests();
+        r.last().unwrap().tools.iter().any(|t| t.name == "generate_project")
+    };
+    assert!(offered(true));
+    assert!(!offered(false));
+}

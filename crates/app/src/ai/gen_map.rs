@@ -257,6 +257,7 @@ fn wall_types(cx: &mut CompileCx<'_>, out: &mut Vec<ModelStep>) -> Result<Vec<i6
         NewResolved::WallType {
             name: "Gen Wall 200".to_string(),
             layers,
+            roles: vec![],
         },
     )?])
 }

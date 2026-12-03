@@ -7,7 +7,7 @@ use super::exec::{self, ModelStep, NewResolved};
 use super::preview::PreviewSet;
 use super::rel_value::{self, Skip};
 use super::rows;
-use super::sets::{norm_cat, table_of, Key, Sets};
+use super::sets::{norm_cat, ref_cat, table_of, Key, Sets};
 use super::validate::PlanIssue;
 use crate::editor::Editor;
 use crate::query;
@@ -37,7 +37,8 @@ impl std::fmt::Display for PlanError {
 
 impl From<ddc_model::Error> for PlanError {
     fn from(e: ddc_model::Error) -> Self {
-        PlanError(e.to_string())
+        // `mep.err.*` keys become sentences
+        PlanError(crate::elem::mep::explain(&e))
     }
 }
 
@@ -468,6 +469,8 @@ pub enum PlanOp {
         target: Targets,
     },
     NewType(NewType),
+    /// A wall type whose layers (by position) have roles the AI named; `None` stores nothing.
+    NewTypeRoles(NewType, Vec<Option<ddc_model::LayerFn>>),
     NewParam(ParamSpec),
     LoadFamily {
         def: String,
@@ -544,6 +547,7 @@ impl PlanOp {
                     .collect()
             }
             PlanOp::NewType(_)
+            | PlanOp::NewTypeRoles(..)
             | PlanOp::NewParam(_)
             | PlanOp::LoadFamily { .. }
             | PlanOp::PlaceFamily(_)
@@ -894,6 +898,7 @@ pub fn named_keys(op: &PlanOp, sets: &Sets) -> Vec<ElKey> {
                 names.push(("wall_type".to_string(), *ty))
             }
             PlanOp::NewType(_)
+            | PlanOp::NewTypeRoles(..)
             | PlanOp::NewParam(_)
             | PlanOp::LoadFamily { .. }
             | PlanOp::PlaceFamily(_)
@@ -918,7 +923,7 @@ fn raw_name(r: &ElRef) -> Option<ElKey> {
     };
     let table = type_table(&r.cat)
         .ok()
-        .or_else(|| norm_cat(&r.cat).map(table_of))?;
+        .or_else(|| ref_cat(&r.cat).map(table_of))?;
     Some((table.to_string(), id))
 }
 
@@ -1014,7 +1019,8 @@ fn compile(cx: &mut CompileCx<'_>, op: &PlanOp) -> Result<Vec<ModelStep>, PlanEr
             let keys = resolve(cx, target)?;
             compile_delete(cx, &keys.iter().map(Key::el).collect::<Vec<_>>(), &mut out)?;
         }
-        PlanOp::NewType(t) => compile_type(cx, t, &mut out)?,
+        PlanOp::NewType(t) => compile_type(cx, t, &[], &mut out)?,
+        PlanOp::NewTypeRoles(t, roles) => compile_type(cx, t, roles, &mut out)?,
         PlanOp::NewParam(p) => {
             push(
                 cx,
@@ -1217,8 +1223,8 @@ pub fn filter_keys(ed: &Editor, text: &str) -> Result<Vec<Key>, PlanError> {
     Ok(keys)
 }
 
-fn resolve_ref(cx: &CompileCx<'_>, r: &ElRef) -> Result<Key, PlanError> {
-    let cat = norm_cat(&r.cat)
+pub(super) fn resolve_ref(cx: &CompileCx<'_>, r: &ElRef) -> Result<Key, PlanError> {
+    let cat = ref_cat(&r.cat)
         .ok_or_else(|| PlanError(format!("unknown category: {}", super::fmt::text(&r.cat))))?;
     let id = id_of(cx.slots, r)?;
     let table = table_of(cat);
@@ -1404,20 +1410,15 @@ fn compile_assign(
     for a in mats {
         compile_material(cx, &keys, a, out)?;
     }
+    let (fields, routed) = route_fields(cx, &keys, fields, out)?;
     if !fields.is_empty() {
         let mut sels = Vec::with_capacity(keys.len());
         for k in &keys {
-            let Some(s) = rows::sel_of(*k) else { continue };
-            if !matches!(
-                k.table(),
-                "wall" | "opening" | "slab" | "room" | "curtain_wall"
-            ) {
-                return Err(PlanError(format!(
-                    "field {} cannot be set on {}: use a parameter or change its type",
-                    super::fmt::text(&fields[0].key),
-                    k.cat
-                )));
+            if !matches!(k.table(), "wall" | "opening" | "slab" | "room" | "curtain_wall") {
+                let Some(a) = fields.iter().find(|a| !routed.contains(&(k.el(), a.key.clone()))) else { continue };
+                return Err(PlanError(not_settable(&cx.ed.model, k, &a.key)));
             }
+            let Some(s) = rows::sel_of(*k) else { continue };
             sels.push(s);
             cx.declared.insert(k.el());
         }
@@ -1466,6 +1467,89 @@ fn compile_assign(
     Ok(())
 }
 
+/// Fields the typed edits below take for a table; every other one goes through the element API.
+fn typed_field(table: &str, key: &str) -> bool {
+    match table {
+        "wall" => matches!(key, "type" | "height" | "offset" | "lean" | "top_scale"),
+        "opening" => matches!(key, "type" | "width" | "height" | "sill" | "along"),
+        "slab" => matches!(key, "type" | "offset"),
+        "room" => matches!(key, "name" | "mark" | "height"),
+        _ => false,
+    }
+}
+
+fn not_settable(m: &ddc_model::Model, k: &Key, key: &str) -> String {
+    let field = super::fmt::text(key);
+    if let Some(why) = crate::elem::fields::derived(k.table(), key) {
+        return format!("field {field} cannot be set on {}: {why}", k.cat);
+    }
+    let rows = crate::elem::api::describe(m, k.table(), k.id).unwrap_or_default();
+    let have: Vec<String> = rows.iter().filter(|r| r.editable).map(|r| super::fmt::text(&r.name)).collect();
+    format!("field {field} cannot be set on {}: use one of {}", k.cat, have.join(", "))
+}
+
+type Routed = HashSet<(ElKey, String)>;
+
+/// Sets the fields the element API holds, one step per element and field; the rest is returned.
+fn route_fields<'a>(
+    cx: &mut CompileCx<'_>,
+    keys: &[Key],
+    fields: Vec<&'a query::Assign>,
+    out: &mut Vec<ModelStep>,
+) -> Result<(Vec<&'a query::Assign>, Routed), PlanError> {
+    let mut routed = Routed::new();
+    let mut left = vec![];
+    for a in fields {
+        let mut rest = false;
+        for k in keys {
+            let table = k.table();
+            let row = match typed_field(table, &a.key) {
+                true => None,
+                false => crate::elem::api::own_name(&cx.ed.model, table, k.id, &a.key),
+            };
+            let Some(row) = row else {
+                rest = true;
+                continue;
+            };
+            let query::Val::Lit(text) = &a.val else {
+                return Err(PlanError(format!(
+                    "field {} takes the new value itself; it is now {}",
+                    super::fmt::text(&row.name),
+                    super::fmt::text(row.value.as_deref().unwrap_or("empty"))
+                )));
+            };
+            // the editor API takes metres and would read a lone comma as a decimal
+            if row.kind == "length" {
+                query::check_tool_numbers(text).map_err(PlanError)?;
+            }
+            let value = (row.kind == "length")
+                .then(|| query::tool_metres(&a.key, text, cx.ed.tool.units))
+                .flatten()
+                .unwrap_or_else(|| text.clone());
+            elem_step(cx, table, k.id, row.name, value, out)?;
+            cx.declared.insert(k.el());
+            routed.insert((k.el(), a.key.clone()));
+        }
+        if rest {
+            left.push(a);
+        }
+    }
+    Ok((left, routed))
+}
+
+fn elem_step(
+    cx: &mut CompileCx<'_>,
+    table: &'static str,
+    id: i64,
+    name: String,
+    value: String,
+    out: &mut Vec<ModelStep>,
+) -> Result<(), PlanError> {
+    let step = super::modify_plan::ToolStep::ElemSet { table, id, name, value, scope: ddc_model::TypeScope::Auto };
+    push(cx, out, ModelStep::Tool { step, expect: vec![] })?;
+    Ok(())
+}
+
 /// `material=` on any element whose material lives in its type (walls, floors, roofs,
 /// ceilings, columns, beams, braces): each type used by the targets is replaced by one that
 /// differs only in the material of its main layer (the thickest; a member type has one). An
@@ -1488,6 +1572,11 @@ fn compile_material(
     let mut groups: Vec<(TypeRef, Vec<(&'static str, i64)>)> = vec![];
     for k in keys {
         let table = k.table();
+        if let Some(row) = crate::elem::api::own_name(&cx.ed.model, table, k.id, "material") {
+            elem_step(cx, table, k.id, row.name, mat.clone(), out)?;
+            cx.declared.insert(k.el());
+            continue;
+        }
         let Some(t) = cx.ed.model.type_ref(table, k.id)? else {
             return Err(PlanError(format!(
                 "{} has no type to take a material from: use a parameter or its own fields",
@@ -1612,7 +1701,7 @@ fn material_type(
     }
     let name = free_name(&cx.ed.model);
     let elem = if tt == "wall_type" {
-        NewResolved::WallType { name, layers }
+        NewResolved::WallType { name, layers, roles: vec![] }
     } else {
         NewResolved::SlabType { name, layers }
     };
@@ -2311,7 +2400,15 @@ pub(super) fn compile_delete(
                     .unwrap_or("comp");
                 late.push(ModelStep::Delete { table, id: *id });
             }
-            other => return Err(PlanError(format!("cannot delete from {other}"))),
+            other => match crate::elem::by_table(other).map(|f| (f.table, f.xf.delete)) {
+                Some((table, crate::elem::Cap::Yes(()))) => {
+                    late.push(ModelStep::Delete { table, id: *id })
+                }
+                Some((_, crate::elem::Cap::No(why))) => {
+                    return Err(PlanError(format!("cannot delete from {other}: {why}")))
+                }
+                None => return Err(PlanError(format!("cannot delete from {other}"))),
+            },
         }
     }
     if !edits.is_empty() {
@@ -2336,6 +2433,7 @@ pub(super) fn type_cat(w: &str) -> Option<&'static str> {
 fn compile_type(
     cx: &mut CompileCx<'_>,
     t: &NewType,
+    roles: &[Option<ddc_model::LayerFn>],
     out: &mut Vec<ModelStep>,
 ) -> Result<(), PlanError> {
     let cat = type_cat(&t.cat)
@@ -2345,6 +2443,7 @@ fn compile_type(
             NewResolved::WallType {
                 name: t.name.clone(),
                 layers: t.layers.clone(),
+                roles: roles.to_vec(),
             },
             "wall_type",
         ),

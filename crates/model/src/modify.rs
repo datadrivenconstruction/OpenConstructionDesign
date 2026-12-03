@@ -1579,14 +1579,20 @@ impl Model {
         })
     }
 
-    /// Vertical shift of solids, masses and terrains by `dz` metres: one operation, one undo
-    /// step. Other kinds are refused and nothing changes.
+    /// Vertical shift by `dz` metres of every kind that stores a height: one operation, one undo
+    /// step. A kind without a height is refused and nothing changes.
     pub fn lift_elements(&mut self, ts: &[Target], dz: f64) -> Result<(), Error> {
         if !dz.is_finite() {
             return Err(Error::Invalid("lift: offset is not finite".into()));
         }
-        self.modify("elem_lift", |db, s| {
+        // bodies keep their own operation; level-hosted kinds need the derived tables redone
+        let body = |t: &Target| matches!(t, Target::Solid(_) | Target::Mass(_) | Target::Topo(_));
+        let kind = if ts.iter().all(body) { "elem_lift" } else { "wall_lift" };
+        self.modify(kind, |db, s| {
             validate(db, ts)?;
+            if kind == "wall_lift" {
+                crate::groups::whole_instances(db, ts, false)?;
+            }
             let mut shifted = vec![];
             for &t in &ordered(ts) {
                 save(db, s, t)?;
@@ -1597,7 +1603,7 @@ impl Model {
                         shifted.push(id);
                     }
                     Target::Topo(id) => crate::topo::lift_in(db, id, dz)?,
-                    _ => return me(ModifyError::Unsupported("vertical move", t)),
+                    _ => z::raise_held(db, t, ts, dz)?,
                 }
             }
             if !shifted.is_empty() {

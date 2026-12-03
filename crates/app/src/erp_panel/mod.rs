@@ -366,7 +366,7 @@ pub fn demo(a: &mut EditorApp, what: &str) {
             frame(a, &ctx);
         }
     };
-    if what != "empty" {
+    if !["empty", "linked", "left", "copy", "unknown"].contains(&what) {
         use crate::wall_tool::{Event, Mode};
         a.ed.set_mode(Mode::Rect);
         a.ed.handle(Event::Press(ddc_geom::v2(0.0, 0.0)));
@@ -390,7 +390,7 @@ pub fn demo(a: &mut EditorApp, what: &str) {
                 (r.lacks, r.total) = ((1..=10_000).map(row).collect(), 10_000);
             }
         }
-        "ask" | "askresume" | "linked" => {
+        "ask" | "askresume" | "linked" | "left" | "copy" | "unknown" => {
             let erp = Box::leak(Box::new(ddc_link::mock::MockErp::start()));
             let d = std::env::temp_dir().join("ddc_shot_link");
             let _ = std::fs::create_dir_all(&d);
@@ -402,9 +402,10 @@ pub fn demo(a: &mut EditorApp, what: &str) {
                 return;
             }
             let _ = crate::link::panel::take_links(a, vec![f]);
-            if what == "linked" {
+            if what != "ask" {
                 crate::link::ask::answer(a, true);
                 wait(a);
+                crate::link::panel::demo_change(a, what);
                 show(a);
             }
         }

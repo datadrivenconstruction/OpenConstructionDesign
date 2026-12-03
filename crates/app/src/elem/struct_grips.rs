@@ -214,6 +214,7 @@ pub fn grips_of(m: &Model, kind: Kind, id: i64, out: &mut Vec<Grip>) -> Result<(
                 put(out, kind, id, Role::Move, at);
                 put(out, kind, id, Role::Rotate, at + polar(s.rotation, ARM));
             }
+            crate::grips_size::grips(m, kind, id, out)?;
         }
         Kind::StripFooting => {
             let s = m.strip_footing(id)?;

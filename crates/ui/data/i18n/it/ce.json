@@ -7,7 +7,7 @@
  "ce.empty_hint": "Crea circuiti su un quadro, poi modificali qui.",
  "ce.standard": "Tabelle di portata",
  "ce.standard.pue": "PUE 1.3.4-1.3.7",
- "ce.standard.iec": "GOST R 50571.5.52",
+ "ce.standard.iec": "IEC 60364-5-52",
  "ce.f.name": "Nome",
  "ce.f.kind": "Tipo",
  "ce.f.poles": "Poli",

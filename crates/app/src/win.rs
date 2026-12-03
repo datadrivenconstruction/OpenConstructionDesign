@@ -19,6 +19,12 @@ pub fn screens() -> Option<([f32; 4], [f32; 4])> {
     imp::screens()
 }
 
+/// Work area of the monitor a window rect (physical pixels) is on, or the nearest one to it, as
+/// `[left, top, right, bottom]` in physical pixels. None where the system gives no answer.
+pub fn work_area_at(rect: [f32; 4]) -> Option<[f32; 4]> {
+    imp::work_area_at(rect)
+}
+
 #[cfg(windows)]
 mod imp {
     use std::ffi::c_void;
@@ -35,10 +41,25 @@ mod imp {
         fn GetWindowThreadProcessId(hwnd: *mut c_void, pid: *mut u32) -> u32;
         fn GetSystemMetrics(index: i32) -> i32;
         fn GetDpiForSystem() -> u32;
+        fn MonitorFromRect(rect: *const i32, flags: u32) -> *mut c_void;
+        fn GetMonitorInfoW(monitor: *mut c_void, info: *mut i32) -> i32;
     }
     #[link(name = "dwmapi")]
     extern "system" {
         fn DwmSetWindowAttribute(hwnd: *mut c_void, attr: u32, pv: *const c_void, cb: u32) -> i32;
+    }
+
+    pub fn work_area_at(rect: [f32; 4]) -> Option<[f32; 4]> {
+        let r = rect.map(|v| v.round() as i32);
+        // MONITORINFO: its own size in bytes, the whole monitor, the work area, flags
+        let mut m = [0i32; 10];
+        m[0] = 40;
+        // SAFETY: `r` is one RECT (four i32); 2 = nearest monitor; `m` has the 40 bytes it declares.
+        let ok = unsafe {
+            let h = MonitorFromRect(r.as_ptr(), 2);
+            !h.is_null() && GetMonitorInfoW(h, m.as_mut_ptr()) != 0
+        };
+        ok.then(|| [m[5], m[6], m[7], m[8]].map(|v| v as f32))
     }
 
     pub fn screens() -> Option<([f32; 4], [f32; 4])> {
@@ -121,6 +142,9 @@ mod imp {
     }
     pub fn style_title_bar(_: &str, _: bool) {}
     pub fn screens() -> Option<([f32; 4], [f32; 4])> {
+        None
+    }
+    pub fn work_area_at(_: [f32; 4]) -> Option<[f32; 4]> {
         None
     }
 }

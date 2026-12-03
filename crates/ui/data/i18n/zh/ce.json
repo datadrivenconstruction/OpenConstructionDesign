@@ -7,7 +7,7 @@
  "ce.empty_hint": "先在配电箱上创建回路，然后在此编辑。",
  "ce.standard": "载流量表",
  "ce.standard.pue": "PUE 1.3.4-1.3.7",
- "ce.standard.iec": "GOST R 50571.5.52",
+ "ce.standard.iec": "IEC 60364-5-52",
  "ce.f.name": "名称",
  "ce.f.kind": "类型",
  "ce.f.poles": "极数",

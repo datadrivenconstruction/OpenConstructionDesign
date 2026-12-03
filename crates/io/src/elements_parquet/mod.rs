@@ -8,11 +8,9 @@
 //! the meshes; elements without a mesh get a box derived from the model where it has one.
 //!
 //! Layered elements (walls, slabs, roofs, ceilings) also carry one row per material layer, see
-//! `layers` (format `ddc-element-layers/2`: version 2 added the suggested cost item per layer). The rows ride in `props` as `DDC_Layers`, so the
-//! columns of `ddc-elements/1` stay as the contract lists them. Types and materials are mapped
-//! to suggested cost items by `cost_map` (code in the name first, else common words, with a unit):
-//! per layer inside `DDC_Layers`, per element without layers as `DDC_CostCode`, `DDC_CostName`,
-//! `DDC_CostUnit`, `DDC_CostBy`, `DDC_CostQty` in `props`.
+//! `layers` (format `ddc-element-layers/4`). The rows ride in `props` as `DDC_Layers`, so the columns of
+//! `ddc-elements/1` stay as the contract lists them. No price, cost item or rate is written: the
+//! ERP chooses works and prices.
 
 mod facts;
 mod measure;
@@ -34,7 +32,7 @@ pub use crate::takeoff::{
 };
 pub use measure::{measure_body, MeasureMap, Shell};
 pub use rows::{
-    collect, collect_with, glb_box, missing_reason, short_hash, slug, Collected, Geo, GeoMap, GEOMETRY_NONE, QTY_REASON_PREFIX,
+    collect, collect_with, glb_box, missing_reason, short_hash, slug, Collected, Geo, GeoMap, GEOMETRY_NONE, LAYER_WHY_PREFIX, QTY_REASON_PREFIX,
 };
 #[cfg(feature = "link")]
 pub use writer::{read_parquet, write_parquet, COLUMNS, ROW_GROUP_MAX};

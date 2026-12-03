@@ -6,10 +6,10 @@ import subprocess
 
 os.makedirs("shots", exist_ok=True)
 EXE = os.path.abspath(os.environ.get("EXE", "target/debug/ddc-app.exe"))
-SIZES = {"1280x800": ["ask", "check", "linked", "empty"], "1920x1080": ["check", "linked", "ask"]}
+SIZES = {'1280x800': ['ask', 'linked', 'left', 'copy', 'unknown'], '1920x1080': ['linked']}
 JOBS = [(size, theme, lang, state) for size, states in SIZES.items() for theme in ("light", "dark")
         for lang in ("ar", "de", "en", "es") for state in states]
-JOBS += [("1280x800", "light", lang, s) for lang in ("ar", "de", "en") for s in ("many", "askresume")]
+JOBS += [("1280x800", "light", lang, s) for lang in ("ar", "de", "en") for s in ("many", "askresume", "check")]
 for size, theme, lang, state in JOBS:
     name = f"{size}_{theme}_{lang}_{state}"
     f = f"shots/{name}.txt"

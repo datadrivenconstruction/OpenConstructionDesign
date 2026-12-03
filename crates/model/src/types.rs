@@ -176,13 +176,31 @@ impl Model {
     }
 
     /// Name and layers of a wall type replaced whole (layers may be added or removed); one undo step.
+    /// Stored layer functions stay at their position; rows past the last layer go.
     pub fn set_wall_type_layers(
         &mut self,
         id: i64,
         name: &str,
         layers: &[LayerSpec],
     ) -> Result<(), Error> {
+        let from: Vec<Option<i64>> = (0..layers.len() as i64).map(Some).collect();
+        self.set_wall_type_layers_from(id, name, layers, &from)
+    }
+
+    /// As [`Self::set_wall_type_layers`]; `from[i]` is the old position of new layer `i` (`None`
+    /// for an added layer). The stored function row of a layer follows it, a removed layer loses
+    /// its row and an added one has none. A staying layer keeps its row id (region links).
+    pub fn set_wall_type_layers_from(
+        &mut self,
+        id: i64,
+        name: &str,
+        layers: &[LayerSpec],
+        from: &[Option<i64>],
+    ) -> Result<(), Error> {
         check_slab_type(name, layers)?;
+        if from.len() != layers.len() {
+            return bad("one source position per layer");
+        }
         self.op("wall_type_layers_set", |db| {
             let inv = Inv::default()
                 .delete("wall_type_layer", "wtype", id)
@@ -195,13 +213,27 @@ impl Model {
             if n == 0 {
                 return bad("no such wall type");
             }
+            // a staying layer keeps its row id: structure regions point at layers by it
+            let old: Vec<(i64, i64)> = {
+                let mut st = db.prepare("SELECT pos, rowid FROM wall_type_layer WHERE wtype=?1")?;
+                let v = st.query_map([id], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<_, _>>()?;
+                v
+            };
+            let mut next: i64 =
+                db.query_row("SELECT COALESCE(MAX(rowid),0) FROM wall_type_layer", [], |r| r.get(0))?;
             db.execute("DELETE FROM wall_type_layer WHERE wtype=?1", [id])?;
             for (pos, l) in layers.iter().enumerate() {
+                let rid = from[pos].and_then(|p| old.iter().find(|o| o.0 == p)).map(|o| o.1);
+                let rid = rid.unwrap_or_else(|| {
+                    next += 1;
+                    next
+                });
                 db.execute(
-                    "INSERT INTO wall_type_layer VALUES (?1,?2,?3,?4)",
-                    params![id, pos as i64, crate::material_look::assign("wall", &l.material, ""), l.thickness],
+                    "INSERT INTO wall_type_layer(rowid, wtype, pos, material, thickness) VALUES (?1,?2,?3,?4,?5)",
+                    params![rid, id, pos as i64, crate::material_look::assign("wall", &l.material, ""), l.thickness],
                 )?;
             }
+            let inv = crate::wall_types::remap_flags(db, id, from, inv)?;
             Ok(((), id, inv))
         })
     }

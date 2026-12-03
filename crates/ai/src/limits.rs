@@ -313,6 +313,8 @@ limits! {
         tools: [], doc: "", src: ["ai/src/mcp/server.rs::MAX_SESSIONS"];
     MCP_RESOURCE_READS = "mcp_resource_reads", 256, Count, G, "reads kept while the editor is busy; the oldest go first",
         tools: [], doc: "", src: ["ai/src/mcp/server.rs::MAX_RESOURCE_READS"];
+    ELEM_VALUE = "elem_value", 6000, Chars, G, "an outline is read whole, so it can be sent back changed",
+        tools: [], doc: "", src: ["app/src/ai/elem_tools.rs::ELEM_VALUE_MAX"];
     MCP_LINE = "mcp_line", 4 << 20, Bytes, G, "one tool server message is held in memory",
         tools: [], doc: "", src: ["ai/src/mcp/stdio.rs::MAX_LINE"];
     MCP_REPLY = "mcp_reply", 64 << 20, Bytes, G, "one tool server reply is held in memory",

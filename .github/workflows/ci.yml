@@ -9,7 +9,99 @@ env:
   CARGO_PROFILE_DEV_DEBUG: "0"
   RUST_TOOLCHAIN: "1.95.0"
 jobs:
+<<<<<<< HEAD
   shots:
+=======
+  plan:
+    name: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      full: ${{ steps.t.outputs.full }}
+      os: ${{ steps.t.outputs.os }}
+    steps:
+      - id: t
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = schedule ] || [ "${{ inputs.tier }}" = full ]; then
+            echo "full=true" >> "$GITHUB_OUTPUT"
+            echo 'os=["windows-latest","ubuntu-latest"]' >> "$GITHUB_OUTPUT"
+          else
+            echo "full=false" >> "$GITHUB_OUTPUT"
+            echo 'os=["windows-latest"]' >> "$GITHUB_OUTPUT"
+          fi
+
+  names:
+    name: licence and trademark lint (required)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python tools/name_lint.py
+      - run: python tools/spdx_headers.py
+      - run: python tools/readme_paths.py
+      - run: python tools/test_known_tests.py
+      - run: python tools/test_ci_skip.py
+      - run: python tools/test_preview_tag.py
+      - run: python tools/test_set_version.py
+      - run: python tools/test_release_notes.py
+
+  # The required tests: everything except ddc-gen, the generator tests of tests/generator.txt and
+  # the heavy and timing tests of tests/heavy.txt. tools/ci_shard.py splits ddc-app into shards.
+  test:
+    name: test ${{ matrix.unit.crate }}${{ matrix.unit.shard && format(' {0}', matrix.unit.shard) || '' }} (${{ matrix.os }})
+    needs: plan
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(needs.plan.outputs.os) }}
+        unit:
+          - {crate: ddc-bridge-proto}
+          - {crate: ddc-model}
+          - {crate: ddc-geom}
+          - {crate: ddc-solver}
+          # link adds the elements.parquet writer and the contract check to the run
+          - {crate: ddc-io, features: link}
+          - {crate: ddc-render}
+          - {crate: ddc-ui}
+          - {crate: ddc-ai}
+          - {crate: ddc-ops}
+          - {crate: ddc-fem}
+          - {crate: ddc-calc}
+          - {crate: ddc-cli}
+          - {crate: ddc-script}
+          - {crate: ddc-link}
+          - {crate: bigfile-bench}
+          - {crate: ddc-app, shard: 1/8}
+          - {crate: ddc-app, shard: 2/8}
+          - {crate: ddc-app, shard: 3/8}
+          - {crate: ddc-app, shard: 4/8}
+          - {crate: ddc-app, shard: 5/8}
+          - {crate: ddc-app, shard: 6/8}
+          - {crate: ddc-app, shard: 7/8}
+          - {crate: ddc-app, shard: 8/8}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/crate-test
+        with:
+          crate: ${{ matrix.unit.crate }}
+          shard: ${{ matrix.unit.shard }}
+          features: ${{ matrix.unit.features }}
+          tier: fast
+
+  # The generator is frozen: its tests run whole and unchanged, and report without blocking.
+  generator:
+    name: generator ${{ matrix.unit.crate }}${{ matrix.unit.shard && format(' {0}', matrix.unit.shard) || '' }} (non-blocking)
+    needs: plan
+    # nightly, a full manual run, or a pull request with the label `gen`
+    if: needs.plan.outputs.full == 'true' || contains(github.event.pull_request.labels.*.name, 'gen')
+    continue-on-error: true
+>>>>>>> 7a61f66f1
     runs-on: windows-latest
     timeout-minutes: 150
     steps:
@@ -23,40 +115,8 @@ jobs:
           save-always: true
       - shell: bash
         run: |
-          cargo build -p ddc-app --features ddc-link/mock-erp --locked 2>&1 | tail -3
-          cp target/debug/ddc-app.exe mine_debug.exe
-          python tools/work_erp_probe.py mine_debug.exe mine_debug || true
-      - shell: bash
-        if: always()
-        run: |
-          cargo build --release -p ddc-app --features ddc-link/mock-erp --locked 2>&1 | tail -3
-          cp target/release/ddc-app.exe mine_release.exe
-          python tools/work_erp_probe.py mine_release.exe mine_release || true
-          EXE=mine_release.exe python tools/work_erp_shots.py || true
-      - shell: bash
-        if: always()
-        run: |
-          git fetch -q --depth 1 origin e705acb402ffa4e4f6eda6386cc983f9594188ed
-          git worktree add -q --detach ../main161_debug FETCH_HEAD
-          cd ../main161_debug && CARGO_TARGET_DIR="$GITHUB_WORKSPACE/target" cargo build -p ddc-app --locked 2>&1 | tail -3
-          cp "$GITHUB_WORKSPACE/target/debug/ddc-app.exe" "$GITHUB_WORKSPACE/main161_debug.exe"
-          cd "$GITHUB_WORKSPACE" && python tools/work_erp_probe.py main161_debug.exe main161_debug || true
-      - shell: bash
-        if: always()
-        run: |
-          git fetch -q --depth 1 origin 08ed6d1f7269f007d6b87a26177d7a8ac1b69c61
-          git worktree add -q --detach ../linkbuild_debug FETCH_HEAD
-          cd ../linkbuild_debug && CARGO_TARGET_DIR="$GITHUB_WORKSPACE/target" cargo build -p ddc-app --locked 2>&1 | tail -3
-          cp "$GITHUB_WORKSPACE/target/debug/ddc-app.exe" "$GITHUB_WORKSPACE/linkbuild_debug.exe"
-          cd "$GITHUB_WORKSPACE" && python tools/work_erp_probe.py linkbuild_debug.exe linkbuild_debug || true
-      - shell: bash
-        if: always()
-        run: |
-          git fetch -q --depth 1 origin 6968a3401306f3c7d7e3dc7619bdd807e7bb5e24
-          git worktree add -q --detach ../panel_debug FETCH_HEAD
-          cd ../panel_debug && CARGO_TARGET_DIR="$GITHUB_WORKSPACE/target" cargo build -p ddc-app --locked 2>&1 | tail -3
-          cp "$GITHUB_WORKSPACE/target/debug/ddc-app.exe" "$GITHUB_WORKSPACE/panel_debug.exe"
-          cd "$GITHUB_WORKSPACE" && python tools/work_erp_probe.py panel_debug.exe panel_debug || true
+          cargo build --release -p ddc-app --features ddc-link/mock-erp --locked 2>&1 | tail -30
+          EXE=target/release/ddc-app.exe python tools/work_erp_shots.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
