@@ -39,9 +39,7 @@ jobs:
           scene empty 'mode select'
           scene aisettings 'run ai.settings'
           scene help 'key F1'
-          scene aiproject $'run ai.settings
-frames 3
-tap 545,269'
+          scene aiproject $'run ai.settings\nframes 3\ntap 545,269'
           scene guides 'run help.tutorial'
           scene message $'error Example message\nframes 6'
           scene sheet 'run view.sheet'
