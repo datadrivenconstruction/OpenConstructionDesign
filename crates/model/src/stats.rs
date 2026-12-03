@@ -136,6 +136,11 @@ fn solid_category(class: Option<&str>) -> &'static str {
     class.and_then(|c| SOLID_CATEGORIES.iter().find(|r| r.0 == c)).map_or("solid", |r| r.1)
 }
 
+/// Flat parts have a thickness, not a length: a sum of thicknesses says nothing.
+fn is_flat(category: &str) -> bool {
+    matches!(category, "slab" | "roof" | "plate" | "footing")
+}
+
 /// Length of a solid along its own axis: an extrusion's depth, 0 for other forms.
 fn solid_length(def: &str) -> f64 {
     let v: serde_json::Value = serde_json::from_str(def).unwrap_or_default();
@@ -366,7 +371,8 @@ impl Model {
         let rows = st.query_map([level], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?;
         for r in rows {
             let (class, def, m, v): (Option<String>, String, String, f64) = r?;
-            add(solid_category(class.as_deref()), 1, solid_length(&def), 0.0, v, &m);
+            let key = solid_category(class.as_deref());
+            add(key, 1, if is_flat(key) { 0.0 } else { solid_length(&def) }, 0.0, v, &m);
         }
         by.retain(|c| c.count > 0);
         Ok(by)
@@ -501,6 +507,35 @@ mod tests {
         assert!((mem.length - 6.0).abs() < 1e-9, "{}", mem.length);
         assert!((mem.volume - 0.06).abs() < 1e-6, "{}", mem.volume);
         assert!((mem.mass - 0.06 * 7850.0).abs() < 1e-2, "{}", mem.mass);
+    }
+
+    /// Two floors drawn as solids, 0.25 and 0.20 m thick: no "length 0.45", a beam keeps its own.
+    #[test]
+    fn flat_solids_have_no_length() {
+        use crate::{Model, SolidForm, SolidFrame, SolidIfc, SolidSection, SolidSpec};
+        let mut m = Model::open(":memory:").unwrap();
+        let lv = m.add_level("L1", 0.0).unwrap();
+        let sq = vec![ddc_geom::v2(0.0, 0.0), ddc_geom::v2(4.0, 0.0), ddc_geom::v2(4.0, 3.0), ddc_geom::v2(0.0, 3.0)];
+        let flat = [("IfcSlab", 0.25), ("IfcSlab", 0.2), ("IfcRoof", 0.3), ("IfcPlate", 0.02), ("IfcFooting", 0.5)];
+        for (class, depth) in flat.into_iter().chain([("IfcBeam", 5.0)]) {
+            m.add_solid(&SolidSpec {
+                level: lv,
+                name: "part".into(),
+                void: false,
+                material: "C30/37".into(),
+                ifc: Some(SolidIfc { class: class.into(), predefined: "NOTDEFINED".into() }),
+                frame: SolidFrame::default(),
+                form: SolidForm::Extrusion { profile: SolidSection::polygon(sq.clone()), start: 0.0, end: depth },
+            })
+            .unwrap();
+        }
+        let c = &m.level_totals().unwrap()[0].categories;
+        for x in c {
+            let want = if x.key == "beam" { 5.0 } else { 0.0 };
+            assert!((x.length - want).abs() < 1e-9, "{}: length {}", x.key, x.length);
+            assert!(x.volume > 0.0, "{}: no volume", x.key);
+        }
+        assert_eq!(c.iter().find(|x| x.key == "slab").map(|x| x.count), Some(2));
     }
 
     #[test]
