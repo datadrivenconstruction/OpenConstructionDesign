@@ -20,7 +20,10 @@ GENERATOR_CRATES = {"ddc-gen"}
 # units of tools/ci_shard.py that run whole in the heavy tier and not in the fast one
 HEAVY_UNITS = {
     "ddc-app": {"lib:ai_tower", "lib:qa", "lib:layout", "app_ai_b",
-                "frame_budget", "perf_gate", "plan_hover_cost", "idle_repaint"},
+                "frame_budget", "perf_gate", "plan_hover_cost", "idle_repaint",
+                # web_draft.rs:64 fails at random: it deletes a random wall, and one with many
+                # dependents asks first. Back to the gate with the fix of the test.
+                "web_draft"},
 }
 
 
