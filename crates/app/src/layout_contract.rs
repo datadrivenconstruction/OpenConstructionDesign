@@ -98,6 +98,8 @@ pub(crate) struct Line {
     /// Where the eye reads the first row: half a capital above its baseline, from the glyphs
     /// as painted (a galley's box carries line gap and descent, its middle is not the text's).
     pub mid: f32,
+    /// The baseline of the first row: what a reader aligns across scripts.
+    pub base: f32,
     /// Top layer at the text's centre once the frame is done.
     pub top: Option<egui::LayerId>,
     /// An opaque fill painted after it covers the text's centre (a dialog or popup over it, a
@@ -112,6 +114,15 @@ fn opaque_fills(shape: &egui::Shape, clip: egui::Rect, out: &mut Vec<egui::Rect>
         egui::Shape::Vec(v) => v.iter().for_each(|s| opaque_fills(s, clip, out)),
         _ => {}
     }
+}
+
+/// Baseline of a galley's first row painted at `pos`.
+pub(crate) fn text_base(g: &egui::Galley, pos: egui::Pos2) -> f32 {
+    let Some(row) = g.rows.first() else { return pos.y };
+    let Some(gl) = row.row.glyphs.iter().find(|x| !x.chr.is_whitespace()) else {
+        return pos.y + row.pos.y + row.row.size.y / 2.0;
+    };
+    pos.y + row.pos.y + gl.pos.y
 }
 
 /// Visual centre line of a galley's first row painted at `pos`: baseline less half the cap
@@ -134,6 +145,7 @@ fn lines(s: &egui::Shape, (clip, view): (egui::Rect, egui::Rect), out: &mut Vec<
             clip,
             view,
             mid: text_mid(&t.galley, t.pos),
+            base: text_base(&t.galley, t.pos),
             top: None,
             hidden: false,
         }),
@@ -571,7 +583,12 @@ pub(crate) fn row_faults(p: &Probe, all_text: bool) -> Vec<String> {
             .min_by(|a, b| a.rect.left().total_cmp(&b.rect.left()));
         for (what, l) in [("label", label), ("unit", unit)] {
             let Some(l) = l else { continue };
-            let dy = (l.mid - line_y).abs();
+            // Arabic and Latin faces have other ascents: their lines are met on the baseline
+            let arabic = |s: &str| s.chars().any(|c| matches!(c as u32, 0x600..=0x6ff | 0xfb50..=0xfeff));
+            let dy = match own {
+                Some(o) if arabic(&l.text) || arabic(&o.text) => (l.base - o.base).abs(),
+                _ => (l.mid - line_y).abs(),
+            };
             if dy > 1.0 {
                 let (t, role, name) = (&l.text, c.role, &c.label);
                 bad.push(format!("{what} {t:?} is {dy:.1} px off the line of {role:?} {name:?}"));
@@ -2167,6 +2184,7 @@ fn number_cut_sideways_is_excused_only_by_a_sideways_scroll() {
         clip: view,
         view,
         mid: 68.0,
+        base: 72.0,
         top: None,
         hidden: false,
     };
@@ -6800,16 +6818,7 @@ fn drawing_set_fits_in_every_language_and_screen() {
             });
             crate::sheet_view::with(|s| s.dset = None);
             let tag = format!("drawing_set {} {screen:?}", lang.code());
-            let mut bad = violations(&p, false);
-            if lang == Lang::Ar {
-                // the line check takes the ascent of each text's first glyph: Arabic and Latin faces
-                // differ by 2 px there while sharing a baseline
-                bad.retain(|b| !b.contains("px off the line"));
-            }
-            if !bad.is_empty() {
-                eprintln!("{}", dump(&tag, &p, &bad));
-            }
-            assert!(bad.is_empty(), "{tag}: {}", bad.join("; "));
+            assert_contract(&tag, &p, false);
             let apply = Catalog::new(lang).t("dset.dlg.apply");
             assert!(lang.is_rtl() || p.controls.iter().any(|c| c.label == apply), "{tag}: no apply button");
             if lang == Lang::Ar {
