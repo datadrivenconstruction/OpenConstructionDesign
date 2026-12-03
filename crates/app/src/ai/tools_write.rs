@@ -1033,6 +1033,21 @@ fn layers_of(fields: &J, known: &[String]) -> Result<Vec<LayerSpec>, String> {
 }
 
 fn create_type(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
+    let mut a = a.clone();
+    if let Some(layers) = a["layers"].as_array().cloned() {
+        let cat = a["cat"].as_str().and_then(plan::type_cat);
+        if cat != Some("wall") {
+            return Err("layers is for a wall type; use fields.layers".into());
+        }
+        if !a["fields"]["layers"].is_null() {
+            return Err("give layers or fields.layers, not both".into());
+        }
+        if !a["fields"].is_object() {
+            a["fields"] = json!({});
+        }
+        a["fields"]["layers"] = J::Array(layers);
+    }
+    let a = &a;
     let (added, created) = plan_type(c, a, cx)?;
     let call = json!({"cat": created[0].split(':').next(), "items": [{"name": a["name"], "fields": a["fields"]}]});
     let slots: Vec<u32> = created.iter().filter_map(|r| ElRef::parse(r).ok()?.slot()).collect();
