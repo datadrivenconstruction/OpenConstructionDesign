@@ -97,6 +97,7 @@ pub fn panel(
         // not connected: no context to show and no other tab to go to, only the connect card
         st.tab = 0;
         ui.add_space(space::XS);
+        card::line(ui, st, cx);
         dialog(ui, st, cx, icons, f, acts, hot, true, None);
         return;
     }
@@ -108,6 +109,7 @@ pub fn panel(
     let names = [labels[0].as_str(), labels[1].as_str(), labels[2].as_str()];
     view_tabs(ui, cx.th, &names, &mut st.tab);
     ui.add_space(space::XS);
+    card::line(ui, st, cx);
     if st.tab != 0 {
         super::ctx_chips::strip(ui, st, cx, hot, acts);
     }

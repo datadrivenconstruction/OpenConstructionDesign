@@ -775,8 +775,98 @@ fn the_jump_pill_shows_over_a_talk_and_never_over_an_open_question() {
         }
         p.settle();
         let jump = ddc_ui::Catalog::new(ddc_ui::Lang::En).t("ai.card.jump");
-        assert_eq!(p.texts.contains(&jump), !question, "question open: {question}");
+        assert_eq!(p.drawn.iter().any(|t| t.0 == jump), !question, "question open: {question}");
     }
+}
+
+fn ready_line() -> Line {
+    let button = |label: &str| LineButton { label: label.into(), tip: format!("{label} on hover") };
+    Line {
+        tone: ddc_ui::widgets::Tone::Warning,
+        text: "Ready for ERP: 12 of 14".into(),
+        buttons: vec![button("Show the 2"), button("Let the AI fill them")],
+    }
+}
+
+#[test]
+fn a_line_of_another_panel_stands_in_the_card_only_while_it_is_offered() {
+    let ctx = font_ctx();
+    let mut a = crate::shell::EditorApp::new(crate::editor::Editor::new_in_memory().unwrap(), None, "test".into());
+    let mut t = 0.0;
+    let none = egui::Modifiers::NONE;
+    let run = |a: &mut crate::shell::EditorApp, t: &mut f64, offer: bool, events: Vec<egui::Event>| {
+        if offer {
+            offer_line("test", ready_line());
+            offer_line("later", Line { text: "second".into(), ..ready_line() });
+        }
+        window_frame(&ctx, a, t, events, none)
+    };
+    let settle = |a: &mut crate::shell::EditorApp, t: &mut f64, offer: bool| {
+        (0..12).for_each(|_| drop(run(a, t, offer, vec![])));
+        let mut texts = vec![];
+        run(a, t, offer, vec![]).shapes.iter().for_each(|s| drawn(&s.shape, s.clip_rect, &mut texts));
+        (texts, cover().expect("the card is open").height())
+    };
+    (0..3).for_each(|_| drop(run(&mut a, &mut t, false, vec![])));
+    super::with(|st| {
+        st.profiles = vec![ddc_ai::fake::profile()];
+        st.open = true;
+        st.card.prefs = CardPrefs::fresh();
+        st.card.prefs.place.w = MIN_W;
+    });
+    let has = |texts: &[(String, Rect, Rect)], want: &str| texts.iter().any(|(s, r, c)| s == want && c.contains_rect(*r));
+    let (texts, low) = settle(&mut a, &mut t, false);
+    assert!(!has(&texts, "Ready for ERP: 12 of 14"));
+    let (texts, tall) = settle(&mut a, &mut t, true);
+    for want in ["Ready for ERP: 12 of 14", "Show the 2", "Let the AI fill them"] {
+        assert!(has(&texts, want), "{want} whole at the least width: {texts:?}");
+    }
+    assert!(!has(&texts, "second"), "the first offer of a frame wins");
+    assert!(tall > low, "its height is the card's: {low} then {tall}");
+    // a press reaches its owner, once
+    let at = texts.iter().find(|t| t.0 == "Let the AI fill them").unwrap().1.center();
+    let btn = |pressed| egui::Event::PointerButton {
+        pos: at,
+        button: egui::PointerButton::Primary,
+        pressed,
+        modifiers: none,
+    };
+    for e in [egui::Event::PointerMoved(at), btn(true), btn(false)] {
+        run(&mut a, &mut t, true, vec![e]);
+    }
+    assert_eq!(line_pressed("later"), None);
+    assert_eq!(line_pressed("test"), Some(1));
+    assert_eq!(line_pressed("test"), None);
+    let (texts, again) = settle(&mut a, &mut t, false);
+    assert!(!has(&texts, "Ready for ERP: 12 of 14"), "no offer, no line");
+    assert!((again - low).abs() < 1.0, "and no room: {low} then {again}");
+}
+
+#[test]
+fn tab_reaches_the_lines_buttons_before_the_input() {
+    let mut p = Pane::new();
+    p.st.card.line = Some(("test", ready_line()));
+    p.settle();
+    let mut order: Vec<Rect> = vec![];
+    let mut input = None;
+    for _ in 0..24 {
+        let _ = p.frame(vec![key(egui::Key::Tab, egui::Modifiers::NONE)]);
+        let _ = p.frame(vec![]);
+        let Some(r) = p.ctx.memory(|m| m.focused()).and_then(|id| p.ctx.read_response(id)) else {
+            continue;
+        };
+        if p.ctx.wants_keyboard_input() {
+            input.get_or_insert(order.len());
+            break;
+        }
+        order.push(r.rect);
+    }
+    let at = |label: &str| {
+        let text = p.drawn.iter().find(|t| t.0 == label).expect("the button is drawn").1;
+        order.iter().position(|r| r.contains(text.center())).unwrap_or_else(|| panic!("{label} is not reached: {order:?}"))
+    };
+    let (show, fill) = (at("Show the 2"), at("Let the AI fill them"));
+    assert!(show < fill && input.is_some_and(|i| fill < i), "{show} {fill} {input:?}");
 }
 
 /// The panel alone in a card-mode window with real key and pointer events.
@@ -785,8 +875,8 @@ struct Pane {
     st: PanelUi,
     ed: crate::editor::Editor,
     t: f64,
-    /// What the last frame wrote.
-    texts: Vec<String>,
+    /// What the last frame wrote, and where.
+    drawn: Vec<(String, Rect, Rect)>,
 }
 
 impl Pane {
@@ -795,7 +885,7 @@ impl Pane {
         st.card.prefs = CardPrefs::fresh();
         // with no connection there is no input to type in
         st.profiles = vec![ddc_ai::fake::profile()];
-        Pane { ctx: font_ctx(), st, ed: crate::editor::Editor::new_in_memory().unwrap(), t: 0.0, texts: vec![] }
+        Pane { ctx: font_ctx(), st, ed: crate::editor::Editor::new_in_memory().unwrap(), t: 0.0, drawn: vec![] }
     }
 
     fn frame(&mut self, events: Vec<egui::Event>) -> Vec<super::Action> {
@@ -821,7 +911,7 @@ impl Pane {
         });
         let mut texts = vec![];
         out.shapes.iter().for_each(|s| drawn(&s.shape, s.clip_rect, &mut texts));
-        self.texts = texts.into_iter().map(|t| t.0).collect();
+        self.drawn = texts;
         acts
     }
 
