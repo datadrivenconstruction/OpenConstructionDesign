@@ -140,6 +140,8 @@ pub struct Line {
     pub keys: Vec<String>,
     /// More about it, one fact per line.
     pub more: Vec<String>,
+    /// Path inside the ERP.
+    pub link: Option<String>,
 }
 
 /// What a view holds.
@@ -282,6 +284,7 @@ pub fn lines(a: &Answer, view: View, rev: Option<&Revision>, c: &Catalog) -> Lin
             text: w.text.clone(),
             keys: w.element_keys.clone(),
             more: vec![],
+            link: w.link.clone(),
         }),
         View::Schedule => told(&a.schedule, |t| {
             let dates = [
@@ -304,6 +307,7 @@ pub fn lines(a: &Answer, view: View, rev: Option<&Revision>, c: &Catalog) -> Lin
                 text: t.text.clone(),
                 keys: t.element_keys.clone(),
                 more,
+                link: t.link.clone(),
             }
         }),
         View::Questions => told(&a.remarks, |r| {
@@ -316,6 +320,7 @@ pub fn lines(a: &Answer, view: View, rev: Option<&Revision>, c: &Catalog) -> Lin
                 text: r.text.clone(),
                 keys: r.element_keys.clone(),
                 more,
+                link: r.link.clone(),
             }
         }),
         View::Requests => told(&a.requests, |r| {
@@ -335,6 +340,7 @@ pub fn lines(a: &Answer, view: View, rev: Option<&Revision>, c: &Catalog) -> Lin
                 text: r.text.clone(),
                 keys: r.element_keys.clone(),
                 more,
+                link: r.link.clone(),
             }
         }),
         View::Answers => told(&a.answers, |x| Line {
@@ -342,6 +348,7 @@ pub fn lines(a: &Answer, view: View, rev: Option<&Revision>, c: &Catalog) -> Lin
             text: x.reason.clone().unwrap_or_else(|| x.element_key.clone()),
             keys: vec![x.element_key.clone()],
             more: vec![],
+            link: None,
         }),
         View::Changes => changes(rev),
         View::Documents => told(&a.documents, |d| Line {
@@ -353,6 +360,7 @@ pub fn lines(a: &Answer, view: View, rev: Option<&Revision>, c: &Catalog) -> Lin
                 .iter()
                 .map(|t| c.tf("erp_back.more.taken", &[("at", &time_text(t))]))
                 .collect(),
+            link: d.link.clone(),
         }),
         View::Products => told(&a.products, |p| {
             let mut more: Vec<String> = [&p.manufacturer, &p.article]
@@ -373,8 +381,18 @@ pub fn lines(a: &Answer, view: View, rev: Option<&Revision>, c: &Catalog) -> Lin
                 text: p.name.clone(),
                 keys: p.element_keys.clone(),
                 more,
+                link: p.link.clone(),
             }
         }),
+    }
+}
+
+/// The view of changes without an answer: revisions read from the ERP stand alone.
+pub fn changes_of(view: View, rev: Option<&Revision>) -> Lines {
+    if view == View::Changes {
+        changes(rev)
+    } else {
+        Lines::Untold
     }
 }
 
@@ -392,6 +410,7 @@ fn changes(rev: Option<&Revision>) -> Lines {
                 text: k.clone(),
                 keys: vec![k.clone()],
                 more: vec![],
+                link: None,
             });
         }
     }

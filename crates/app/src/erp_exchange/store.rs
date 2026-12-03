@@ -30,6 +30,20 @@ pub fn linked_project(model: &Path) -> Option<String> {
     v["project_id"].as_str().map(String::from)
 }
 
+/// Address of the ERP of the work folder the model lies in.
+pub fn linked_base(model: &Path) -> Option<String> {
+    let raw = std::fs::read(model.parent()?.join("link.json")).ok()?;
+    let v: serde_json::Value = serde_json::from_slice(&raw).ok()?;
+    let base = v["erp_url"].as_str()?.trim_end_matches('/');
+    let host = base
+        .strip_prefix("https://")
+        .or_else(|| base.strip_prefix("http://"))?;
+    let ok = !host.is_empty()
+        && !host.contains(['@', '?', '#', '\\'])
+        && !host.contains(char::is_whitespace);
+    ok.then(|| base.to_string())
+}
+
 pub fn read(path: &Path) -> Result<Kept, Refusal> {
     let no = |e: std::io::Error| Refusal::Unreadable(e.to_string());
     let f = std::fs::File::open(path).map_err(no)?;

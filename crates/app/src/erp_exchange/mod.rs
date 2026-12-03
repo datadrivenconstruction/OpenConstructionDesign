@@ -5,6 +5,7 @@
 //! is never changed and nothing is sent.
 
 pub mod doc;
+pub mod fetch;
 pub mod state;
 pub mod store;
 #[cfg(test)]
@@ -37,9 +38,18 @@ enum Msg {
     /// File name and reason.
     Refused(String, Refusal),
     Kept(Option<String>),
+    Revisions(Result<Vec<Revision>, String>),
+    Revision(Result<Revision, String>),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Busy {
+    File,
+    Erp,
 }
 
 struct Job {
+    what: Busy,
     /// Model the work was started for.
     model: u64,
     rx: Receiver<Msg>,
@@ -61,6 +71,8 @@ pub struct State {
     open: bool,
     model: u64,
     path: Option<PathBuf>,
+    /// ERP address of the folder the model lies in.
+    base: Option<String>,
     kept: Option<Kept>,
     /// What the answer says about each element it names ([`badge`]).
     marks: HashMap<String, (View, usize)>,
@@ -175,6 +187,26 @@ impl State {
         self.touch();
     }
 
+    /// Revisions read from the ERP take the place of the listed ones; known differences stay.
+    fn take_revisions(&mut self, new: Vec<Revision>) {
+        let old = std::mem::take(&mut self.revisions);
+        self.revisions = new
+            .into_iter()
+            .map(|mut r| {
+                if let Some(o) = old.iter().find(|o| o.revision_id == r.revision_id) {
+                    (r.added, r.changed, r.removed) =
+                        (o.added.clone(), o.changed.clone(), o.removed.clone());
+                    r.comment = r.comment.or_else(|| o.comment.clone());
+                }
+                r
+            })
+            .collect();
+        if self.revision().is_none() {
+            self.revision = self.revisions.first().map(|r| r.revision_id.clone());
+        }
+        self.touch();
+    }
+
     /// Recomputes the list when the answer, the view, the filter or the language moved.
     fn refresh(&mut self, c: &ddc_ui::Catalog) {
         if self.on.len() != self.view.classes().len() {
@@ -191,7 +223,8 @@ impl State {
         }
         let lines = match &self.kept {
             Some(k) => state::lines(&k.answer, self.view, self.revision(), c),
-            None => Lines::Untold,
+            // revisions read from the ERP need no answer
+            None => state::changes_of(self.view, self.revision()),
         };
         let mut counts = vec![0; self.on.len()];
         for l in lines.all() {
@@ -233,8 +266,12 @@ impl State {
         p
     }
 
+    fn busy(&self) -> Option<Busy> {
+        self.job.as_ref().map(|j| j.what)
+    }
+
     /// Runs `work` on its own thread; one at a time.
-    fn start(&mut self, work: impl FnOnce() -> Msg + Send + 'static) {
+    fn start(&mut self, what: Busy, work: impl FnOnce() -> Msg + Send + 'static) {
         let (tx, rx) = mpsc::channel();
         let run = move || {
             let _ = tx.send(work());
@@ -242,6 +279,7 @@ impl State {
         match crate::jobs::spawn_guarded("erp-answer", run, |_| ()) {
             Ok(_) => {
                 self.job = Some(Job {
+                    what,
                     model: self.model,
                     rx,
                 })
@@ -368,7 +406,7 @@ fn read_file(s: &mut State, from: PathBuf) {
     s.refused = None;
     s.failed = None;
     let (old, model) = (s.kept.clone(), s.path.clone());
-    s.start(move || {
+    s.start(Busy::File, move || {
         let project = model.as_deref().and_then(store::linked_project);
         let taken = store::read(&from).and_then(|k| {
             store::may_replace(old.as_ref(), &k, project.as_deref())?;
@@ -389,7 +427,7 @@ fn read_file(s: &mut State, from: PathBuf) {
 /// Reads the answer kept beside the model that was just opened.
 fn read_kept(s: &mut State, model: &Path) {
     let (from, model) = (store::sidecar(model), model.to_path_buf());
-    s.start(move || {
+    s.start(Busy::File, move || {
         let project = store::linked_project(&model);
         let taken = store::read(&from).and_then(|k| {
             store::may_replace(None, &k, project.as_deref())?;
@@ -410,7 +448,9 @@ fn write_kept(s: &mut State) {
     let (Some(k), Some(m)) = (s.kept.clone(), s.path.clone()) else {
         return;
     };
-    s.start(move || Msg::Kept(store::write(&m, &k).err().map(|e| e.to_string())));
+    s.start(Busy::File, move || {
+        Msg::Kept(store::write(&m, &k).err().map(|e| e.to_string()))
+    });
 }
 
 /// Another model, or the same one under another name.
@@ -425,6 +465,7 @@ fn watch_model(a: &EditorApp, s: &mut State) {
     let same = model == s.model;
     s.model = model;
     s.path = path;
+    s.base = s.path.as_deref().and_then(store::linked_base);
     if same {
         write_kept(s);
         return;
@@ -471,7 +512,47 @@ fn arrived(s: &mut State, msg: Msg) {
         }
         Msg::Refused(file, r) => s.refused = Some((file, r)),
         Msg::Kept(bad) => s.unsaved = bad,
+        Msg::Revisions(Ok(v)) => {
+            s.set_view(View::Changes);
+            s.take_revisions(v);
+        }
+        Msg::Revision(Ok(r)) => {
+            if let Some(x) = s
+                .revisions
+                .iter_mut()
+                .find(|x| x.revision_id == r.revision_id)
+            {
+                *x = r;
+            }
+            s.touch();
+        }
+        Msg::Revisions(Err(e)) | Msg::Revision(Err(e)) => s.failed = Some(e),
     }
+}
+
+/// Reads revisions, or one revision's differences, from the ERP of the open model.
+#[cfg(feature = "link")]
+fn ask_erp(a: &EditorApp, s: &mut State, of: Option<Revision>) {
+    let Some(model) = s.path.clone().filter(|_| s.job.is_none()) else {
+        return;
+    };
+    let no_key = a.sh.cat.t("erp_back.fetch.no_key");
+    s.failed = None;
+    s.start(Busy::Erp, move || {
+        let erp = fetch::Erp::open(&model, &ddc_link::OsKeyring).and_then(|e| e.ok_or(no_key));
+        match of {
+            None => Msg::Revisions(erp.and_then(|e| fetch::list(&e))),
+            Some(r) => Msg::Revision(erp.and_then(|e| fetch::with_diff(&e, r))),
+        }
+    });
+}
+
+#[cfg(not(feature = "link"))]
+fn ask_erp(_: &EditorApp, _: &mut State, _: Option<Revision>) {}
+
+/// This build can talk to an ERP, the person allowed it and the model came from one.
+fn can_ask(a: &EditorApp, s: &State) -> bool {
+    cfg!(feature = "link") && a.prefs.erp_link && s.base.is_some()
 }
 
 fn open(a: &mut EditorApp) {
