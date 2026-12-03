@@ -291,13 +291,9 @@ pub(crate) fn is_length(key: &str) -> bool {
 
 /// Stored text (metres) of a length in tool text: bare numbers as [`is_length`] says, any unit named.
 pub(crate) fn tool_metres(key: &str, text: &str, u: Units) -> Option<String> {
-    let t = tool_text(text)?;
-    let body = t.trim();
-    let body = body.strip_prefix(['+', '-']).map_or(body, str::trim_start);
     let key = match is_length(key) {
         true => key,
-        // machine text has no UI language: the invariant form is the bare number
-        false if ddc_model::parse_invariant(body).is_some() => return Some(t),
+        false if text.trim().parse::<f64>().is_ok() => return None,
         false => LENGTHS[0],
     };
     let v = qnum_in(key, text, u, NumIn::Tool)?;
