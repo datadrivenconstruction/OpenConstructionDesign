@@ -285,6 +285,7 @@ fn show_tip(resp: &egui::Response, th: &Theme, body: impl FnOnce(&mut Ui)) {
 pub fn keycap(ui: &mut Ui, th: &Theme, keys: &str) {
     let font = th.font(Role::Keycap);
     ui.spacing_mut().item_spacing.x = space::XS;
+    let keys = crate::commands::os_keys(keys);
     for k in keys.split('+').filter(|k| !k.is_empty()) {
         let g = ui
             .painter()
@@ -715,6 +716,7 @@ pub fn paint_keycaps(p: &egui::Painter, th: &Theme, right: egui::Pos2, keys: &st
 /// Width `paint_keycaps` takes for `keys`, measured without painting.
 pub fn keycaps_width(p: &egui::Painter, th: &Theme, keys: &str) -> f32 {
     let font = th.font(Role::Keycap);
+    let keys = crate::commands::os_keys(keys);
     let caps = keys.split(['+', ' ']).filter(|k| !k.is_empty());
     let w: f32 = caps
         .map(|k| {

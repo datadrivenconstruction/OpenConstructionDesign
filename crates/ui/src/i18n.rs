@@ -324,7 +324,7 @@ impl Catalog {
     /// Text by key; missing key falls back to EN, then to the key itself (visible in QA).
     pub fn t(&self, key: &str) -> String {
         match self.lookup(key) {
-            Some((_, Value::String(s))) => s.clone(),
+            Some((_, Value::String(s))) => crate::commands::os_keys(s),
             _ => key.to_string(),
         }
     }

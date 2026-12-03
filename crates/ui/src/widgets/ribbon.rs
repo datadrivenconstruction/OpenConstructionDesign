@@ -763,7 +763,7 @@ impl Ribbon {
             let resp = ui.interact(r, ui.id().with("ribbon.search"), Sense::click());
             resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, label.as_str()));
             let p = ui.painter();
-            let keys = reg.get(PALETTE_CMD).and_then(|c| c.shortcuts.first().cloned()).unwrap_or_default();
+            let keys = reg.get(PALETTE_CMD).and_then(|c| c.shortcuts.first()).map(|s| crate::commands::os_keys(s)).unwrap_or_default();
             let ic;
             if full {
                 p.rect(r, th.control_radius(), th.c("bg.input"), Stroke::new(1.0_f32, th.c("border.subtle")), StrokeKind::Inside);
@@ -1068,7 +1068,7 @@ impl Ribbon {
                 parent: (!c.variants.is_empty()).then(|| (c.id.clone(), c.variants.clone())),
                 icon: v.icon.clone(),
                 label: cat.t(&v.label_key()),
-                keys: v.shortcuts.first().cloned().unwrap_or_default(),
+                keys: v.shortcuts.first().map(|s| crate::commands::os_keys(s)).unwrap_or_default(),
                 desc: {
                     let dk = format!("{}.desc", v.label_key());
                     let d = cat.t(&dk);
