@@ -92,6 +92,25 @@ pub fn panel(
     acts: &mut Vec<Action>,
     hot: &mut Option<Vec<ElKey>>,
 ) {
+    views(ui, st, cx, icons, f, acts, hot);
+    // egui drops the focus on Esc before the card sees the key, and the drawing would take it.
+    // After the widgets: an input sets its own filter while it is drawn.
+    if let Some(id) = st.card.keep_esc.take() {
+        let keep = egui::EventFilter { horizontal_arrows: true, vertical_arrows: true, tab: false, escape: true };
+        ui.memory_mut(|m| m.set_focus_lock_filter(id, keep));
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn views(
+    ui: &mut Ui,
+    st: &mut PanelUi,
+    cx: &Cx<'_>,
+    icons: &mut IconCache,
+    f: &Facts,
+    acts: &mut Vec<Action>,
+    hot: &mut Option<Vec<ElKey>>,
+) {
     header(ui, st, cx, icons, acts, &cx.cat.t("ai.panel.title"), true);
     if !header_parts(!st.profiles.is_empty(), st.active_ready()).strip {
         // not connected: no context to show and no other tab to go to, only the connect card
@@ -566,10 +585,14 @@ fn shortcuts(ui: &Ui, st: &mut PanelUi, cx: &Cx<'_>, f: &Facts, acts: &mut Vec<A
             f.busy || st.starting,
             at.focus_in == Some(true),
         ) == card::Esc::Blur
-        && ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape))
     {
-        if let Some(id) = ui.memory(|m| m.focused()) {
-            ui.memory_mut(|m| m.surrender_focus(id));
+        let held = ui.memory(|m| m.focused());
+        if ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape)) {
+            if let Some(id) = held {
+                ui.memory_mut(|m| m.surrender_focus(id));
+            }
+        } else {
+            st.card.keep_esc = held;
         }
     }
 }
@@ -1551,7 +1574,7 @@ fn tools(
     super::steps::card(ui, cx, &run, at, link, acts, hot);
 }
 
-fn composer_id() -> egui::Id {
+pub(super) fn composer_id() -> egui::Id {
     egui::Id::new("ddc.ai.composer")
 }
 
