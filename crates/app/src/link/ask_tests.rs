@@ -337,3 +337,19 @@ fn the_linked_project_is_sent() {
     assert_eq!(erp.state().uploads.len(), 1, "the counter sees an upload");
     assert!(panel::linked(&a) && panel::blocked(&a).is_none());
 }
+
+#[test]
+fn a_project_from_the_recent_list_ends_the_link() {
+    left_by("recent", |a, d| {
+        let p = other_file(d);
+        // what a press on a row of the list sets
+        a.project_ui.open_request = Some(p.clone());
+        let ctx = egui::Context::default();
+        let end = Instant::now() + Duration::from_secs(60);
+        while a.ed.project.path() != Some(p.as_path()) {
+            assert!(Instant::now() < end, "the project never opened");
+            let _ = ctx.run(egui::RawInput::default(), |ctx| crate::project_ui::frame(a, ctx));
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    });
+}
