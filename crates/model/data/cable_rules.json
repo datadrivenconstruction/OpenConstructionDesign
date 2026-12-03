@@ -631,7 +631,7 @@
     "doc": "IEC 60364-5-52 table B.52.2, PVC 70 C, aluminium, 2 loaded conductors",
     "url": "https://meganorm.ru/Data2/1/4293792/4293792410.htm"
    },
-   "confidence": "medium",
+   "confidence": "low",
    "rows": [
     [
      16.0,
@@ -725,7 +725,7 @@
     "doc": "IEC 60364-5-52 table B.52.4, PVC 70 C, aluminium, 3 loaded conductors",
     "url": "https://meganorm.ru/Data2/1/4293792/4293792410.htm"
    },
-   "confidence": "medium",
+   "confidence": "low",
    "rows": [
     [
      2.5,
@@ -929,7 +929,21 @@
      261.0
     ]
    ],
-   "note": "columns B1, C and D2"
+   "note": "every column agrees with a second source",
+   "second": {
+    "B1": {
+     "doc": "BS 7671 table 4D1A, method B",
+     "url": "https://www.electrical4less.co.uk/wp-content/uploads/2022/08/6491X-Data-Sheet.pdf"
+    },
+    "C": {
+     "doc": "BS 7671 table 4D2A, method C",
+     "url": "https://elandcables.com/media/ek1mri4h/table-4d2a-and-4d2b.pdf"
+    },
+    "D2": {
+     "doc": "SIMARIS design: cable burying, annex",
+     "url": "https://assets.new.siemens.com/siemens/assets/api/uuid:67a80dedb6ca9bf3a87bc00b8128cc9759955257/12-cable-sizing-with-simaris-design-for-cable-burying.pdf"
+    }
+   }
   },
   {
    "id": "iec_b52_4_cu",
@@ -945,7 +959,7 @@
     "doc": "IEC 60364-5-52 table B.52.4, PVC 70 C, copper, 3 loaded conductors",
     "url": "https://meganorm.ru/Data2/1/4293792/4293792410.htm"
    },
-   "confidence": "low",
+   "confidence": "medium",
    "rows": [
     [
      1.5,
@@ -1008,13 +1022,23 @@
      259.0
     ]
    ],
-   "note": "columns B1 and C, one source; D2 is left out until a second source agrees"
+   "note": "every column agrees with a second source; D2 is left out",
+   "second": {
+    "B1": {
+     "doc": "BS 7671 table 4D1A, method B",
+     "url": "https://www.electrical4less.co.uk/wp-content/uploads/2022/08/6491X-Data-Sheet.pdf"
+    },
+    "C": {
+     "doc": "BS 7671 table 4D2A, method C",
+     "url": "https://elandcables.com/media/ek1mri4h/table-4d2a-and-4d2b.pdf"
+    }
+   }
   }
  ],
  "derating": {
   "doc": "IEC 60364-5-52 tables B.52.14 (PVC column) and B.52.17 (bunched or enclosed row), base 30 C",
   "url": "https://meganorm.ru/Data2/1/4293792/4293792410.htm",
-  "confidence": "medium",
+  "confidence": "low",
   "ref_c": 30,
   "note": "applied in both modes: the PUE correction tables are not confirmed",
   "temp_factors": [
@@ -1214,7 +1238,11 @@
     20,
     0.29
    ]
-  ]
+  ],
+  "second": {
+   "doc": "SIMARIS design: cable burying, annex",
+   "url": "https://assets.new.siemens.com/siemens/assets/api/uuid:67a80dedb6ca9bf3a87bc00b8128cc9759955257/12-cable-sizing-with-simaris-design-for-cable-burying.pdf"
+  }
  },
  "laying": [
   {

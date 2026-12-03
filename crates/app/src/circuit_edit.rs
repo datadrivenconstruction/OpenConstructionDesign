@@ -281,6 +281,16 @@ fn standard_row(ui: &mut egui::Ui, cx: &Cx, std: Standard, acts: &mut Vec<Act>) 
     });
 }
 
+/// How well the IEC numbers of a circuit are confirmed, as a catalog key.
+fn source_mark(std: Standard, s: &CircuitSpec) -> Option<&'static str> {
+    // three phases in the ground are refused, no number is used
+    let used = std == Standard::Iec && assumed(std, s) != Some("ce.assume.ground3");
+    used.then(|| match ddc_model::one_source(std, s) {
+        true => "ce.source.one",
+        false => "ce.source.two",
+    })
+}
+
 /// What the IEC tables assume about the laying of a circuit, as a catalog key.
 fn assumed(std: Standard, s: &CircuitSpec) -> Option<&'static str> {
     match (std, s.laying.as_str(), s.poles) {
@@ -500,6 +510,9 @@ fn form(
 
     ui.add_space(space::SM);
     ui.label(RichText::new(cat.t("ce.rules")).color(th.sem().text_secondary));
+    if let Some(k) = source_mark(std, &d.spec) {
+        ui.add(egui::Label::new(RichText::new(cat.t(k)).color(th.sem().text_secondary)).wrap());
+    }
     for f in d.findings(std, row) {
         let col = if f.ok { th.sem().success } else { th.sem().error };
         let text = cat.tf(
@@ -736,6 +749,22 @@ mod tests {
         for lang in [Lang::En, Lang::De, Lang::Es, Lang::Ar, Lang::Ja, Lang::Ru] {
             let c = Catalog::new(lang);
             assert!(seen.iter().all(|k| c.t(k) != *k), "{lang:?}");
+        }
+    }
+
+    #[test]
+    fn the_form_says_when_iec_numbers_have_one_source() {
+        use ddc_ui::i18n::{Catalog, Lang};
+        let (ed, id) = with_circuit();
+        let mut s = draft_of(&ed, id).0.to_spec();
+        (s.conductor, s.ambient_c, s.grouped) = (Conductor::Cu, 30.0, 1);
+        assert_eq!(source_mark(Standard::Iec, &s), Some("ce.source.two"));
+        assert_eq!(source_mark(Standard::Pue, &s), None);
+        s.conductor = Conductor::Al;
+        assert_eq!(source_mark(Standard::Iec, &s), Some("ce.source.one"));
+        for lang in [Lang::En, Lang::De, Lang::Es, Lang::Ar, Lang::Ja, Lang::Ru] {
+            let c = Catalog::new(lang);
+            assert!(["ce.source.one", "ce.source.two"].iter().all(|k| c.t(k) != *k), "{lang:?}");
         }
     }
 

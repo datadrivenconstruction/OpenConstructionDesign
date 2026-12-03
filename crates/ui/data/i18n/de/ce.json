@@ -81,5 +81,7 @@
  "ce.laying.ground": "Im Erdreich",
  "ce.assume.tray": "Gerechnet als geschlossene Wanne (IEC 60364-5-52, Verlegeart C): die kleineren, sichereren Ströme.",
  "ce.assume.ground": "Direkt in Erde verlegt (IEC 60364-5-52, Verlegeart D2). Die Temperatur ist hier die des Bodens.",
- "ce.assume.ground3": "Für drei Phasen in Erde gibt es hier keine geprüften IEC-Werte. Andere Verlegeart wählen oder den Stromkreis teilen."
+ "ce.assume.ground3": "Für drei Phasen in Erde gibt es hier keine geprüften IEC-Werte. Andere Verlegeart wählen oder den Stromkreis teilen.",
+ "ce.source.one": "Geringe Sicherheit: einige dieser IEC-Werte stammen aus nur einer öffentlichen Quelle. Bitte in der Norm prüfen.",
+ "ce.source.two": "Diese IEC-Werte stimmen in zwei öffentlichen Quellen überein."
 }

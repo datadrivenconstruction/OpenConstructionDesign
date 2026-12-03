@@ -451,7 +451,7 @@ pub use mep::{
     MepSystemCheck, Placed as MepPlaced, PortLink, RouteEnd, RouteSpec,
 };
 pub use mep::{CableInput, CableRules, Conductor, RuleFinding, Standard};
-pub use mep::{auto_size, preview_rules, CableSized, Feeder, SingleLine};
+pub use mep::{auto_size, one_source, preview_rules, CableSized, Feeder, SingleLine};
 pub use mep::{take_follow_problems, FollowGhost};
 pub use mep::{
     mep_country_for_lang, mep_std_profiles, MepProfile, MepRepair, StdProfile, StdRule, DRAIN_SLOPE,

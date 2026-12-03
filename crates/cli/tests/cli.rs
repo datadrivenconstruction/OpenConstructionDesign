@@ -932,6 +932,14 @@ fn new_writes_an_empty_project_and_keeps_an_existing_file() {
 }
 
 #[test]
+fn new_project_sizes_cables_by_iec() {
+    let out = tmp("new_iec").join("empty.ddc");
+    assert_eq!(ddc(&["new", s(&out)]).status.code(), Some(0));
+    let m = Model::open(s(&out)).unwrap();
+    assert_eq!(m.elec_standard().unwrap(), ddc_model::Standard::Iec);
+}
+
+#[test]
 fn run_new_needs_no_project() {
     let d = tmp("run_new");
     let sc = script(&d, GOOD);

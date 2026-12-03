@@ -29,6 +29,9 @@ pub struct AmpTable {
     columns: Vec<String>,
     pub source: Source,
     pub confidence: String,
+    /// Per column: a second public source with the same numbers.
+    #[serde(default)]
+    pub second: std::collections::HashMap<String, Source>,
     #[serde(default)]
     pub note: Option<String>,
     rows: Vec<Vec<Option<f64>>>,
@@ -69,6 +72,9 @@ struct X0 {
 
 #[derive(Clone, Debug, Deserialize)]
 struct Derating {
+    /// A second public source with the same numbers.
+    #[serde(default)]
+    second: Option<Source>,
     ref_c: f64,
     temp_factors: Vec<(f64, f64)>,
     group_factors: Vec<(u32, f64)>,
@@ -371,6 +377,20 @@ impl CableRules {
     }
 
     /// Correction factors of a circuit: the soil ones where IEC lays the cable in the ground.
+    /// True when a number of the IEC tables used for `i` rests on one public source only.
+    pub fn one_source(&self, i: &CableInput) -> bool {
+        let loaded = if i.poles == 3 { 3 } else { 2 };
+        let table = self
+            .ampacity
+            .iter()
+            .find(|t| t.standard == "iec" && t.material == i.material.name() && t.loaded == Some(loaded));
+        let f = self.factors(i);
+        // a factor of 1 leaves the table number as it is
+        let factor = f.temp_factor(i.ambient_c) != Some(1.0) || f.group_factor(i.grouped) != 1.0;
+        i.standard == Standard::Iec
+            && (table.is_some_and(|t| t.confidence == "low") || (factor && f.second.is_none()))
+    }
+
     fn factors(&self, i: &CableInput) -> &Derating {
         let col = self.laying(&i.laying).and_then(|l| l.iec_column(i.poles));
         match (i.standard, col) {
@@ -672,6 +692,29 @@ mod tests {
         assert_eq!(size(Standard::Iec, "ground", 3, 25.0), None);
         let why = amp(Standard::Iec, Conductor::Cu, "ground", 2.5, 3).unwrap_err();
         assert!(why.contains("ground") && why.contains("3 loaded"), "{why}");
+    }
+
+    /// A number with one source only is marked low, and the mark reaches the circuit form.
+    #[test]
+    fn iec_numbers_with_one_source_are_marked() {
+        let r = CableRules::shared();
+        for t in r.ampacity.iter().filter(|t| t.standard == "iec") {
+            let two = t.columns.iter().all(|c| t.second.get(c).is_some_and(|s| s.url.starts_with("https://")));
+            assert_eq!(t.confidence == "low", !two, "{}", t.id);
+        }
+        let raw: serde_json::Value = serde_json::from_str(TABLE).unwrap();
+        for (key, d) in [("derating", &r.derating), ("derating_soil", &r.derating_soil)] {
+            assert_eq!(raw[key]["confidence"] == "low", d.second.is_none(), "{key}");
+        }
+        let one = |standard, material, laying: &str, ambient_c, grouped| {
+            r.one_source(&CableInput { standard, material, laying: laying.into(), ambient_c, grouped, ..input() })
+        };
+        use Conductor::*;
+        use Standard::*;
+        assert!(!one(Iec, Cu, "clipped", 30.0, 1) && !one(Iec, Cu, "ground", 30.0, 2));
+        assert!(one(Iec, Al, "clipped", 30.0, 1), "aluminium");
+        assert!(one(Iec, Cu, "clipped", 40.0, 1) && one(Iec, Cu, "clipped", 30.0, 2), "air factors");
+        assert!(!one(Pue, Al, "clipped", 40.0, 2));
     }
 
     #[test]
