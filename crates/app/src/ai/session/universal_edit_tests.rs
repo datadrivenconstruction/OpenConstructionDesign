@@ -136,15 +136,34 @@ fn a_wrong_field_of_a_new_element_is_refused_by_name() {
     assert!(o.is_error, "{}", o.text);
 }
 
+/// Codes come from the editor's own tables, so a kind or a code that goes missing fails here.
 #[test]
 fn the_selection_names_every_kind() {
+    use crate::editor::{structx, Sel};
+    use crate::scene_ids::{EXT_ANALYTICAL, EXT_REBAR, EXT_SOLID, EXT_TOPO};
     let fx = crate::geom_props::tests::fixture();
-    let (ed, ids) = (fx.ed, fx.ids);
-    let mut r = PureRun::of_editor(&ed, "uni_sel");
-    for t in ["roof", "stair", "grid", "iso_footing", "brace", "ramp", "toposolid"] {
-        let code = crate::elem::by_table(t).unwrap().code.unwrap();
-        r.core.view.selection = vec![crate::editor::Sel::Ext(code, ids[t])];
+    let mut r = PureRun::of_editor(&fx.ed, "uni_sel");
+    let mut kinds = vec![
+        ("toposolid", Sel::Ext(EXT_TOPO, 7)),
+        ("rebar_set", Sel::Ext(EXT_REBAR, 7)),
+        ("analytical_adj", Sel::Ext(EXT_ANALYTICAL, 7)),
+        ("solid", Sel::Ext(EXT_SOLID, 7)),
+        ("mass", Sel::Mass(7)),
+        ("anno", Sel::Anno(7)),
+    ];
+    for k in ddc_model::STRUCT_KINDS.iter().chain(&structx::CORE_KINDS) {
+        let code = structx::code_of(k).unwrap_or_else(|| panic!("{k} has no selection code"));
+        kinds.push((if *k == "footing" { "iso_footing" } else { *k }, Sel::Ext(code, 7)));
+    }
+    for t in [
+        "iso_footing", "strip_footing", "raft", "brace", "truss", "beam_system", "ramp", "room_sep", "zone", "roof",
+        "stair", "railing", "shaft", "grid", "ref_plane",
+    ] {
+        assert!(kinds.iter().any(|k| k.0 == t), "the editor lost {t}");
+    }
+    for (t, sel) in kinds {
+        r.core.view.selection = vec![sel];
         let keys = r.core.selection_keys();
-        assert_eq!(keys.iter().map(|k| (k.table(), k.id)).collect::<Vec<_>>(), vec![(t, ids[t])], "{t}");
+        assert_eq!(keys.iter().map(|k| (k.table(), k.id)).collect::<Vec<_>>(), vec![(t, 7)], "{t}");
     }
 }
