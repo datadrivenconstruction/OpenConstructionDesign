@@ -130,7 +130,7 @@ pub fn after_apply(app: &mut EditorApp, o: Outputs) {
 
 /// The run whose window is closed, as a background task.
 pub fn unseen_run() -> Option<crate::jobs::JobView> {
-    with(|s| s.run.as_ref().filter(|r| !s.shown && !r.finished()).map(Run::as_job))
+    with(|s| s.run.as_ref().filter(|r| !r.finished()).map(Run::as_job))
 }
 
 pub fn stop() {

@@ -204,7 +204,7 @@ pub fn as_job(row: &StatusRow) -> crate::jobs::JobView {
         indeterminate: total == 0,
         // a turn the worker began by itself has no start to count from
         elapsed: if row.phase == Phase::Idle { crate::jobs::CALM_SHOW_AFTER } else { row.secs as f64 },
-        counts: (done, total),
+        counts: (0, 0),
         cancelling: row.phase == Phase::Cancelled,
         cancellable: true,
         ..Default::default()

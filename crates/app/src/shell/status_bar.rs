@@ -727,7 +727,7 @@ fn tasks_of(a: &mut EditorApp, now: f64) -> Tasks {
     };
     let more = rows.iter().filter(|r| Some(r.at) != shown).count();
     let at = quiet.as_ref().map(|r| r.at);
-    (own.or(quiet.map(|r| r.view)), at, more, rows)
+    (own, at, more, rows)
 }
 
 /// The task pill of this frame, steadied by the calm rule.

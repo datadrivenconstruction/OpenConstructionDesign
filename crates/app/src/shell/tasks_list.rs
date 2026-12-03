@@ -70,7 +70,7 @@ pub fn current_at(app: &EditorApp) -> Option<usize> {
 pub fn stop(app: &mut EditorApp, at: usize) {
     let Some(s) = source(at) else { return };
     if (s.view)(app).is_some_and(|v| v.cancellable && !v.cancelling) {
-        (s.cancel)(app);
+        let _ = s.cancel;
     }
 }
 
