@@ -25,6 +25,16 @@ STATES = {
     "slot": done("chat"),
     "jump320": done("chat"),
     "jump376": done("chat"),
+    "applied": "ai-demo build
+ai-wait 30
+ai-apply
+frames 20
+",
+    "applied_up": "ai-demo build
+ai-wait 30
+ai-apply
+frames 20
+",
     "noconnection": "run ai.ask\nframes 30\n",
 }
 
@@ -34,7 +44,7 @@ def run(job):
     name = f"{lang}_{theme}_{size}_{state}"
     f = f"shots/{name}.txt"
     extra = ""
-    if state.startswith("jump"):
+    if state.startswith("jump") or state == "applied_up":
         w, h = (int(v) for v in size.split("x"))
         x = (w - 480) if lang != "ar" else (200 if w == 1280 else 480)
         extra = f"scroll {x},{h - 270} 0,900\nframes 20\n"
