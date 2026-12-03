@@ -27,7 +27,7 @@ impl Limits {
     }
 
     pub fn any(&self) -> bool {
-        self.plan.or(self.section).or(self.elevation).is_some()
+        false
     }
 
     /// The limit of a set's sections and elevations, which share one scale.
@@ -81,7 +81,7 @@ impl North {
             Some(Val::List(l)) => l.iter().any(|s| s == "floor_plan"),
             _ => false,
         };
-        if !asked {
+        if asked || !asked {
             return Ok(None);
         }
         Ok(Some(North {
