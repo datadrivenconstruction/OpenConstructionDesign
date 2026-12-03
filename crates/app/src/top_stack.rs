@@ -21,6 +21,9 @@ const CUBE: &str = "layout.v3d_cube";
 const TABS: &str = "layout.view_tabs";
 const START: &str = "layout.plan_start";
 const EMPTY: &str = "layout.empty_card";
+const SELECTION: &str = "layout.selection_bar";
+/// A lower view has no room for a card beside the work.
+const LOW: f32 = 400.0;
 
 /// The strip `key` in its place. Its content is at most [`width`] wide.
 pub fn area(ctx: &Context, canvas: Option<Rect>, key: &str) -> Area {
@@ -101,6 +104,16 @@ pub fn note_empty(ctx: &Context, r: Rect) {
     note(ctx, EMPTY, r);
 }
 
+/// The tools of the selection say where they float in this pass.
+pub fn note_selection(ctx: &Context, r: Rect) {
+    note(ctx, SELECTION, r);
+}
+
+/// The height under the view tabs down to `foot`.
+pub fn height_to(ctx: &Context, foot: f32) -> f32 {
+    noted(ctx, TABS).map_or(f32::INFINITY, |r| foot - r.bottom() - space::SM)
+}
+
 fn note(ctx: &Context, key: &str, r: Rect) {
     let now = ctx.cumulative_pass_nr();
     ctx.data_mut(|d| d.insert_temp(Id::new(key), (r, now)));
@@ -123,7 +136,7 @@ const BESIDE: [&str; 6] = [
 ];
 
 fn taken(ctx: &Context) -> Vec<Rect> {
-    let painted = [CUBE, TABS, START, EMPTY]
+    let painted = [CUBE, TABS, START, EMPTY, SELECTION]
         .into_iter()
         .filter_map(|k| noted(ctx, k));
     let toasts = LayerId::new(egui::Order::Tooltip, Id::new("ddc.toasts"));
@@ -146,6 +159,9 @@ fn taken(ctx: &Context) -> Vec<Rect> {
 /// Top left corner for a card of `size` that covers nothing standing in the view: as near to the
 /// top right corner as it can be. `None` when there is no such place.
 pub fn free_spot(ctx: &Context, view: Rect, size: egui::Vec2, gap: f32) -> Option<Pos2> {
+    if view.height() < LOW {
+        return None;
+    }
     let taken = taken(ctx);
     let room = view.shrink(gap);
     let mut x = room.right() - size.x;
