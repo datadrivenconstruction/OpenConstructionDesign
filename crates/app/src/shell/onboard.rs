@@ -322,6 +322,15 @@ impl EditorApp {
         }
     }
 
+    /// The units to mark: those of the open project; on the start screen those of the next one.
+    pub(super) fn ob_units(&self) -> Units {
+        if self.chrome.start.open {
+            super::start_win::units_of_pref(&self.prefs.start_units)
+        } else {
+            self.ed.tool.units
+        }
+    }
+
     fn ob_set(&mut self, f: impl FnOnce(&mut crate::prefs::Prefs)) {
         f(&mut self.prefs);
         self.sh.theme.set_scale(self.prefs.ui_scale);
@@ -431,8 +440,7 @@ impl EditorApp {
             ui.vertical(|ui| {
                 head(ui, "settings.units");
                 let (m, i) = (c.t("settings.units.metric"), c.t("settings.units.imperial"));
-                let now = super::start_win::units_of_pref(&self.prefs.start_units);
-                let sel = usize::from(now == Units::Imperial);
+                let sel = usize::from(self.ob_units() == Units::Imperial);
                 if let Some(k) = widgets::segmented(ui, th, &[m.as_str(), i.as_str()], sel) {
                     *act = Some(Act::Units(if k == 1 { Units::Imperial } else { Units::Metric }));
                 }
