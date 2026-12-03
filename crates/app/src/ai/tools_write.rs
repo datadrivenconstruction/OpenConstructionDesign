@@ -1077,7 +1077,11 @@ pub(super) fn plan_type(
     let of = match (cat, fields["family"].as_str()) {
         ("comp", Some(fam)) => {
             let all = super::fam_find::known(&c.ed.model, crate::complib::user_dir().as_deref());
-            super::fam_find::type_values(&all, fam, &fields["values"])?
+            let of = super::fam_find::type_values(&all, fam, &fields["values"])?;
+            if of.is_none() {
+                return Err(super::mep_tools::no_family(&all, fam));
+            }
+            of
         }
         _ => None,
     };
