@@ -418,6 +418,8 @@ fn no_state_leaves_the_dock_or_covers_a_neighbour() {
             }
             for (w, theme) in [(1024.0, "light"), (1280.0, "dark"), (1920.0, "light")] {
                 app.prefs.theme = theme.into();
+                // a narrow window folds the dock in its first frame
+                items(&mut app, w);
                 crate::erp_panel::show(&mut app);
                 let (seen, view) = items(&mut app, w);
                 let tag = format!("{state}, {lang:?}, {w}");
@@ -447,6 +449,66 @@ fn no_state_leaves_the_dock_or_covers_a_neighbour() {
                             "{tag}: {t:?} and {u:?} overlap"
                         );
                     }
+                }
+            }
+        }
+    }
+    drop(app);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+fn drawn(shape: &egui::Shape, out: &mut Vec<(String, bool)>) {
+    match shape {
+        egui::Shape::Text(t) => out.push((t.galley.text().to_string(), t.galley.elided)),
+        egui::Shape::Vec(v) => v.iter().for_each(|s| drawn(s, out)),
+        _ => {}
+    }
+}
+
+/// In a dock of ordinary width, in every state of a revision and every language of the page.
+#[test]
+fn no_text_is_cut_and_arabic_is_joined() {
+    let dir = tmp("cut");
+    let mut app = linked_app(&dir, "https://erp.example");
+    for lang in [Lang::Ar, Lang::De, Lang::En, Lang::Es, Lang::Ja] {
+        app.sh.cat = Catalog::new(lang);
+        for status in [
+            RevStatus::Shared,
+            RevStatus::Published,
+            RevStatus::Rejected,
+            RevStatus::Archived,
+        ] {
+            for list in [
+                vec![Revision { status, ..told(3) }],
+                vec![Revision { status, ..rev(2) }],
+                vec![],
+            ] {
+                app.erp_revs.revision = None;
+                app.erp_revs.take_revisions(list);
+                app.erp_revs.pick = Some(0);
+                let ctx = crate::layout_contract::font_ctx();
+                let mut seen = vec![];
+                for _ in 0..4 {
+                    let size = egui::vec2(crate::ui_kit::PROPS_W, 1400.0);
+                    let raw = egui::RawInput {
+                        screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, size)),
+                        ..Default::default()
+                    };
+                    let out = ctx.run(raw, |c| {
+                        egui::CentralPanel::default().show(c, |ui| win::section(ui, &mut app));
+                    });
+                    seen.clear();
+                    out.shapes.iter().for_each(|s| drawn(&s.shape, &mut seen));
+                }
+                let tag = format!("{lang:?} {status:?}");
+                assert!(seen.len() >= 3, "{tag}: the part is drawn");
+                for (text, cut) in &seen {
+                    assert!(!cut, "{tag}: {text:?} is cut");
+                    // a letter between two others is joined, so it is no longer the basic letter
+                    let basic =
+                        |c: &char| ('\u{0628}'..='\u{064A}').contains(c) && *c != '\u{0640}';
+                    let raw = text.chars().filter(basic).count();
+                    assert_eq!(raw, 0, "{tag}: {text:?} is not joined");
                 }
             }
         }

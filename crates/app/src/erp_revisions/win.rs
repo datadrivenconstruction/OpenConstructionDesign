@@ -15,7 +15,8 @@ use crate::ui_kit as kit;
 
 /// Lines of the table on screen before it scrolls.
 const ROWS: f32 = 10.0;
-const STATE_W: f32 = 110.0;
+/// Room of a table cell beside its text.
+const CELL_PAD: f32 = 28.0;
 const SWATCH: f32 = 10.0;
 
 enum Act {
@@ -44,6 +45,14 @@ fn button(ui: &mut Ui, a: &EditorApp, label: &str, tip: &str, off: Option<&str>)
         }
         None => r.inner.clicked(),
     }
+}
+
+fn text_width(ui: &Ui, text: &str, font: egui::FontId) -> f32 {
+    let text = ddc_ui::rtl::display(text).into_owned();
+    let g = ui
+        .painter()
+        .layout_no_wrap(text, font, egui::Color32::PLACEHOLDER);
+    g.size().x
 }
 
 /// A time as people read it; the zone stays visible.
@@ -93,7 +102,7 @@ fn head(ui: &mut Ui, a: &EditorApp, s: &State, acts: &mut Vec<Act>) {
     } else if let Some(e) = &s.failed {
         let th = &a.sh.theme;
         let text = c.tf("erp_revs.failed", &[("e", e)]);
-        say(ui, th, Role::Body, &text, Some(th.c("status.danger")));
+        say(ui, th, Role::Body, &text, Some(th.c("error")));
     } else if s.revisions.is_empty() {
         let text = match s.read {
             true => "erp_revs.nothing",
@@ -191,8 +200,14 @@ fn table(ui: &mut Ui, a: &EditorApp, s: &mut State, acts: &mut Vec<Act>) {
         return;
     }
     let titles = [c.t("erp_revs.col.state"), c.t("erp_revs.col.element")];
+    let mut state_w = text_width(ui, &titles[0], th.font(Role::TableHeader));
+    for i in 0..CLASSES.len() {
+        state_w = state_w.max(text_width(ui, &class_text(i, c), th.font(Role::TableCell)));
+    }
     let cols = [
-        Column::text(&titles[0]).fixed(STATE_W).sortable(false),
+        Column::text(&titles[0])
+            .fixed(state_w + CELL_PAD)
+            .sortable(false),
         Column::text(&titles[1]).fill(1.0).sortable(false),
     ];
     let pick = s.pick;
