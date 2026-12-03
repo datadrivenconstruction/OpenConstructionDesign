@@ -189,7 +189,8 @@ pub fn show_clear(
         .interactable(true)
         .show(ctx, |ui| {
             ui.spacing_mut().item_spacing.y = space::SM;
-            let more = q.overflow();
+            // in a low place the others come up one by one: no line for them
+            let more = if q.one_by_one { 0 } else { q.overflow() };
             if more > 0 {
                 let n = more.to_string();
                 let label = cat.tf("toast.more", &[("n", &n)]);
