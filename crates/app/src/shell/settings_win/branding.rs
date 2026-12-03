@@ -360,7 +360,7 @@ mod tests {
                 assert!(!Form::new("zzqqxx").hit(&label, &desc));
             }
         }
-        // the app starts in Russian; the English query needs the English catalog
+        // the English query needs the English catalog
         let mut a = app();
         a.sh.cat = Catalog::new(Lang::En);
         assert_eq!(frame(&mut a, "logo"), 2, "both rows match a search for logo");

@@ -1233,12 +1233,12 @@ mod tests {
     #[test]
     fn ui_mark_is_per_thread() {
         let other = std::thread::spawn(|| {
-            set_ui_decimal_mark(DecimalMark::Point);
+            set_ui_decimal_mark(DecimalMark::Comma);
             ui_decimal_mark()
         })
         .join()
         .unwrap();
-        assert_eq!(other, DecimalMark::Point);
-        assert_eq!(std::thread::spawn(ui_decimal_mark).join().unwrap(), DecimalMark::Comma);
+        assert_eq!(other, DecimalMark::Comma);
+        assert_eq!(std::thread::spawn(ui_decimal_mark).join().unwrap(), DecimalMark::Point);
     }
 }
