@@ -157,7 +157,7 @@ fn lang_from_apple(list: &str) -> Option<Lang> {
 /// Language of the environment, the strongest variable first; `C` and `POSIX` name none.
 #[cfg_attr(all(windows, not(test)), allow(dead_code))]
 fn lang_from_env(var: impl Fn(&str) -> Option<String>) -> Lang {
-    ["LC_ALL", "LC_MESSAGES", "LANG", "LANGUAGE"]
+    ["LANG"]
         .iter()
         .filter_map(|k| var(k))
         .map(|v| v.split(':').next().unwrap_or("").to_string())

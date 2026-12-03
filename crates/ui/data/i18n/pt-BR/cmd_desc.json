@@ -229,7 +229,7 @@
  "cmd.mass.floors.desc": "Cria pisos nos níveis dentro de uma massa. Selecione uma massa e os níveis.",
  "cmd.view.sheet_set.desc": "Agrupa pranchas em um conjunto para impressão e exportação. Selecione as pranchas.",
  "cmd.view.sheets_for_levels.desc": "Cria pranchas com plantas de vários níveis de uma vez. Selecione os níveis e confirme.",
- "cmd.view.print_sheets.desc": "Salva folhas como arquivos PDF ou SVG. Selecione as folhas e o tamanho do papel.",
+ "cmd.view.print_sheets.desc": "Imprime pranchas. Selecione as pranchas e uma impressora.",
  "cmd.arch.dormer.desc": "Recorta uma abertura de água-furtada em uma cobertura. Escolha a cobertura e clique no contorno.",
  "cmd.arch.roof_opening.desc": "Recorta uma abertura em uma cobertura. Clique nos pontos do contorno e pressione Enter para concluir.",
  "cmd.arch.roof_extrusion.desc": "Cria uma cobertura por extrusão de um perfil. Desenhe o perfil e defina o comprimento.",

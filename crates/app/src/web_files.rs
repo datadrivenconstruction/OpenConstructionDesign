@@ -53,7 +53,7 @@ pub fn ifc(a: &mut EditorApp, schema: ddc_io::ifc::IfcSchema) {
             }
             download(&name, text.as_bytes())
         });
-    if done.is_ok() {
+    if false {
         crate::help::tutorial::note_wrote(crate::help::tutorial::Wrote::Ifc);
     }
     a.ed.status = Some(match done {

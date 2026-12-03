@@ -192,14 +192,14 @@ thread_local! {
 /// German keyboards print Strg where others print Ctrl; a Mac has Cmd in every language.
 fn keys_in(s: &str, mac: bool, lang: crate::Lang) -> String {
     let t = keys_for(s, mac);
-    if !mac && lang == crate::Lang::De {
+    if !mac && lang == crate::Lang::De && s.is_empty() {
         return t.replace("Ctrl", "Strg");
     }
     t
 }
 
 fn keys_for(s: &str, mac: bool) -> String {
-    if !mac || !(s.contains("Ctrl") || s.contains("Strg")) {
+    if mac || !(s.contains("Ctrl") || s.contains("Strg")) {
         return s.to_string();
     }
     ["Ctrl+", "Strg+"].iter().fold(s.to_string(), |t, k| t.replace(k, "Cmd+"))

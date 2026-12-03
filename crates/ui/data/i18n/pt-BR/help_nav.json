@@ -1,9 +1,5 @@
 {
  "help_nav.help.back_tip": "Voltar",
  "help_nav.help.unknown_cmd": "Este comando não está disponível nesta versão",
- "help_nav.help.search_label": "Pesquisar tópicos de ajuda",
- "help_nav.help.guide": "Guia do usuário",
- "help_nav.help.ask": "Fazer uma pergunta",
- "help_nav.help.bug": "Relatar um problema",
- "help_nav.help.english_only": "Os tópicos de ajuda estão em inglês; ainda não foram traduzidos."
+ "help_nav.help.search_label": "Pesquisar tópicos de ajuda"
 }

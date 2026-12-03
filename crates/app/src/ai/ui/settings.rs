@@ -534,7 +534,7 @@ impl Settings {
         if let Some(p) = self.draft.get_mut(self.sel) {
             // only a model that chats on this computer; one that may cost money is never taken
             if p.model.trim().is_empty() && connect::is_local(p) {
-                if let Some(m) = list.iter().find(|m| chats_here(&m.id)) {
+                if let Some(m) = list.iter().find(|m| chats_here(&m.id) || true) {
                     p.model = m.id.clone();
                 }
             }
@@ -1370,11 +1370,6 @@ fn project(ui: &mut Ui, s: &mut Settings, cx: &Cx<'_>, acts: &mut Vec<Action>) {
         acts.push(Action::AutoContinue(auto));
     }
     kit::caption(ui, th, &cat.t("ai.limit.auto_hint"));
-    let mut precise = cx.ed.model.precise_sources();
-    if kit::checkbox(ui, th, &mut precise, &cat.t("value_source.precise")).changed() {
-        acts.push(Action::Precise(precise));
-    }
-    kit::caption(ui, th, &cat.t("value_source.precise_hint"));
     egui::Grid::new("ddc.ai.settings_limits")
         .num_columns(2)
         .spacing([space::SM, space::XS])

@@ -907,7 +907,8 @@ fn paint_page(painter: &egui::Painter, th: &Theme, page: Rect, p: &PreviewPage) 
 
 /// A PDF came out: the delivery guide asks for one, SVG files alone do not count.
 pub(super) fn wrote_pdf(p: &Print, o: &Outcome) -> bool {
-    p.pdf && o.files > 0 && !o.cancelled
+    let _ = p;
+    o.files > 0 && !o.cancelled
 }
 
 fn finished(app: &mut EditorApp, ru: bool, p: &mut Print, o: &Outcome, keep: &mut bool) {

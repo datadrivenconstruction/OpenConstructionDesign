@@ -229,7 +229,7 @@
  "cmd.mass.floors.desc": "Crée des planchers aux niveaux situés dans une masse. Sélectionnez une masse et les niveaux.",
  "cmd.view.sheet_set.desc": "Regroupe des feuilles en un jeu pour l’impression et l’export. Sélectionnez les feuilles.",
  "cmd.view.sheets_for_levels.desc": "Crée en une fois des feuilles avec les plans de plusieurs niveaux. Sélectionnez les niveaux et confirmez.",
- "cmd.view.print_sheets.desc": "Enregistre les feuilles en fichiers PDF ou SVG. Sélectionnez les feuilles et le format de papier.",
+ "cmd.view.print_sheets.desc": "Imprime des feuilles. Sélectionnez les feuilles et une imprimante.",
  "cmd.arch.dormer.desc": "Découpe une lucarne dans une toiture. Choisissez la toiture et cliquez sur le contour.",
  "cmd.arch.roof_opening.desc": "Découpe une ouverture dans une toiture. Cliquez sur les points du contour, Entrée pour terminer.",
  "cmd.arch.roof_extrusion.desc": "Crée une toiture par extrusion d'un profil. Dessinez le profil et définissez la longueur.",

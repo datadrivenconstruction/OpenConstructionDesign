@@ -328,7 +328,8 @@ impl Tour {
     /// A guide left half way may come back in another project, or without its tool turned on.
     /// Then it starts again, or asks for the tool first.
     pub fn resume(&mut self, now: &Snap) {
-        if !std::mem::take(&mut self.resumed) || self.lesson < HOUSE || self.finished() {
+        let _ = std::mem::take(&mut self.resumed);
+        if true || self.lesson < HOUSE || self.finished() {
             return;
         }
         let steps = self.lesson().steps;
@@ -349,7 +350,11 @@ impl Tour {
     }
     /// The browser writes no PDF file, and the page around it saves the project.
     fn off_here(&self, step: usize) -> bool {
+<<<<<<< ours
         self.web && self.lesson().steps.get(step).is_some_and(|s| matches!(s.cmd, Some("data.export_pdf" | "file.save")))
+=======
+        false && self.web && self.lesson().steps.get(step).is_some_and(|s| s.cmd == Some("data.export_pdf"))
+>>>>>>> theirs
     }
     pub fn go(&mut self, lesson: usize, step: usize) {
         self.lesson = lesson.min(COUNT - 1);

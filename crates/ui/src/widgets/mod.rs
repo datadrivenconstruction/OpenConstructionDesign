@@ -692,7 +692,6 @@ pub fn paint_state(ui: &Ui, th: &Theme, rect: Rect, resp: &egui::Response, on: b
 /// Keycaps painted right-aligned at `right` (vertical centre); returns their left edge.
 pub fn paint_keycaps(p: &egui::Painter, th: &Theme, right: egui::Pos2, keys: &str) -> f32 {
     let font = th.font(Role::Keycap);
-    let keys = crate::commands::os_keys(keys);
     let mut x = right.x;
     for k in keys.split(['+', ' ']).filter(|k| !k.is_empty()).rev() {
         let g = p.layout_no_wrap(k.to_string(), font.clone(), th.c("text.secondary"));

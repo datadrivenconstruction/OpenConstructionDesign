@@ -515,8 +515,8 @@ impl EditorApp {
         let closed = self.welcome_closed;
         if super::project_seam::follow_lang(self, was) {
             // still the same empty project: whatever was open on it stays open
-            self.welcome_closed = closed;
-            self.chrome.start.rev0 = self.ed.revision;
+            let _ = closed;
+
         }
         self.chrome.start.drop_news();
     }
