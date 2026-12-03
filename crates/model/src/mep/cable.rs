@@ -647,6 +647,33 @@ mod tests {
         assert_eq!(amp(Iec, Cu, "clipped", 120.0, 3), Ok(259.0));
     }
 
+    /// An example project: section by PUE and by IEC, 10 m, power, 30 C.
+    #[test]
+    fn example_sections_by_both_tables() {
+        let size = |standard, laying: &str, poles, breaker: f64| {
+            let voltage = if poles == 3 { 400.0 } else { 230.0 };
+            let k = if poles == 3 { 3f64.sqrt() } else { 1.0 };
+            let load = voltage * 0.9 * k * (breaker - 0.5);
+            let i = CableInput { standard, poles, voltage, load, length: 10.0, laying: laying.into(), ..input() };
+            CableRules::shared().size(&i).map(|s| (s.breaker, s.section))
+        };
+        for (laying, poles, b, pue, iec) in [
+            ("conduit_wall", 1, 25.0, 2.5, 4.0),
+            ("conduit_wall", 3, 25.0, 2.5, 4.0),
+            ("clipped", 3, 40.0, 4.0, 6.0),
+            ("tray", 1, 25.0, 2.5, 2.5),
+            ("tray", 3, 25.0, 2.5, 4.0),
+            ("ground", 1, 25.0, 2.5, 4.0),
+        ] {
+            assert_eq!(size(Standard::Pue, laying, poles, b), Some((b, pue)), "PUE {laying} {poles}");
+            assert_eq!(size(Standard::Iec, laying, poles, b), Some((b, iec)), "IEC {laying} {poles}");
+        }
+        // three phases in the ground: refused, never a guess
+        assert_eq!(size(Standard::Iec, "ground", 3, 25.0), None);
+        let why = amp(Standard::Iec, Conductor::Cu, "ground", 2.5, 3).unwrap_err();
+        assert!(why.contains("ground") && why.contains("3 loaded"), "{why}");
+    }
+
     #[test]
     fn soil_has_its_own_temperature_and_grouping() {
         let d = &CableRules::shared().derating_soil;

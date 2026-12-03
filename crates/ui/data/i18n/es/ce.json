@@ -78,5 +78,8 @@
  "ce.laying.conduit_wall": "En tubo, en muro",
  "ce.laying.clipped": "Grapado, al aire",
  "ce.laying.tray": "Bandeja portacables, al aire",
- "ce.laying.ground": "Enterrado"
+ "ce.laying.ground": "Enterrado",
+ "ce.assume.tray": "Se calcula como bandeja sin perforar (IEC 60364-5-52, método C): las corrientes menores y más seguras.",
+ "ce.assume.ground": "Enterrado directamente (IEC 60364-5-52, método D2). La temperatura es aquí la del suelo.",
+ "ce.assume.ground3": "Aquí no hay valores IEC comprobados para tres fases en el suelo. Elija otro método de instalación o divida el circuito."
 }

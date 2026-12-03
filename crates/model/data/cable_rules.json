@@ -1260,7 +1260,10 @@
      "3": "air_3c"
     }
    },
-   "iec": {}
+   "iec": {
+    "1": "C",
+    "3": "C"
+   }
   },
   {
    "id": "ground",
@@ -1273,10 +1276,12 @@
      "3": "ground_3c"
     }
    },
-   "iec": {}
+   "iec": {
+    "1": "D2"
+   }
   }
  ],
- "laying_note": "one phase takes 2 loaded conductors, three phases 3; tray and ground have no confirmed IEC column",
+ "laying_note": "one phase takes 2 loaded conductors, three phases 3; by IEC a tray counts as solid (C) and the ground is D2 for one phase only",
  "load_types": [
   {
    "id": "res_stove_electric",
