@@ -121,7 +121,10 @@ impl EditorApp {
             crate::project_ui::file_menu(ui, &th, &file_items, &mut self.project_ui, fire);
             widgets::menu_divider(ui, &th);
             for (id, icon, r, desc) in &xlsx_rows {
-                let resp = kit_row(ui, &th, Some(*icon), r);
+                let off = crate::web_files::off(id);
+                let tone = widgets::MenuTone::Normal;
+                let resp = widgets::menu_item_icon(ui, &th, Some(*icon), &r.0, &r.1, tone, off.is_none())
+                    .on_disabled_hover_text(off.map(|k| self.sh.cat.t(k)).unwrap_or_default());
                 if widgets::rich_tooltip(resp, &th, &r.0, desc, "").clicked() {
                     fire.push((*id).into());
                     ui.close();

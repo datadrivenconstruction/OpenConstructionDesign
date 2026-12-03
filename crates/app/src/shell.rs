@@ -760,6 +760,10 @@ impl EditorApp {
     fn run_cmd(&mut self, id: &str) -> bool {
         let id = self.sh.reg.resolve(id).to_string();
         let id = id.as_str();
+        if let Some(why) = crate::web_files::off(id) {
+            self.ed.status = Some(self.sh.cat.t(why));
+            return true;
+        }
         // any other command clears "Level"; zoom and the palette do not change the view
         if !(id == "arch.level" || id == "app.palette" || id.starts_with("view.zoom")) {
             self.sview.level_tool = false;

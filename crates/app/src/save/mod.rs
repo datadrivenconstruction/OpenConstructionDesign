@@ -112,6 +112,9 @@ pub fn register(a: &mut EditorApp) {
 
 /// `data.export_ifc4` / `4x3` / `2x3`: a copy in the chosen schema, always a fresh export.
 fn export_ifc_as(a: &mut EditorApp, schema: IfcSchema) {
+    if crate::web_files::in_browser() {
+        return crate::web_files::ifc(a, schema);
+    }
     if a.save.running.is_some() {
         status(a, "job.busy");
         return;
@@ -241,6 +244,9 @@ fn resolve(a: &EditorApp) -> Option<Resolved> {
 }
 
 pub(crate) fn save_ifc(a: &mut EditorApp) {
+    if crate::web_files::in_browser() {
+        return crate::web_files::ifc(a, IfcSchema::Ifc4x3);
+    }
     if a.save.running.is_some() {
         a.save.queued = true;
         return;
@@ -268,6 +274,9 @@ fn with_ifc_ext(p: PathBuf) -> PathBuf {
 }
 
 fn save_ifc_as(a: &mut EditorApp) {
+    if crate::web_files::in_browser() {
+        return crate::web_files::ifc(a, IfcSchema::Ifc4x3);
+    }
     ask_path(a, save_ifc_as_to);
 }
 
@@ -308,6 +317,9 @@ pub(crate) fn save_ifc_as_to(a: &mut EditorApp, path: PathBuf) {
 
 /// `data.export_ifc`: asks for a file and exports a copy; the Save target stays as it was.
 fn export_ifc_copy(a: &mut EditorApp) {
+    if crate::web_files::in_browser() {
+        return crate::web_files::ifc(a, IfcSchema::Ifc4x3);
+    }
     if a.save.running.is_some() {
         status(a, "job.busy");
         return;

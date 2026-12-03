@@ -190,6 +190,67 @@ pub fn write_with(
     })
 }
 
+/// The file [`write_with`] would write, in memory, with its name: OBJ comes as a zip with its `.mtl`.
+pub fn bytes_with(
+    ed: &mut Editor,
+    title: &str,
+    stem: &str,
+    fmt: Fmt,
+    units: Units,
+    only: Option<&HashSet<String>>,
+    x: Extra,
+) -> Result<(String, Vec<u8>, Report), String> {
+    let (set, mut issues) = mesh_set(ed, title, only)?;
+    if set.parts.is_empty() {
+        return Err(match only {
+            Some(_) => "nothing to export: the selection has no 3D body".into(),
+            None => "nothing to export: the model has no 3D body".into(),
+        });
+    }
+    let (mut exact, mut faceted) = (0, vec![]);
+    let mut name = format!("{stem}.{}", fmt.ext());
+    let bytes = match fmt {
+        Fmt::Stl => ddc_io::stl::write_binary(&set, units)?,
+        Fmt::Obj => {
+            let mtl_name = format!("{stem}.mtl");
+            let (obj, mtl) = ddc_io::obj::write(&set, &mtl_name, ddc_io::obj::ObjOptions { units, y_up: true })?;
+            #[cfg(feature = "link")]
+            {
+                let files = [(name.clone(), obj.into_bytes()), (mtl_name, mtl.into_bytes())];
+                name = format!("{stem}.obj.zip");
+                crate::link::package::zip_bytes(&files, &|_| false)?
+            }
+            #[cfg(not(feature = "link"))]
+            {
+                drop(mtl);
+                obj.into_bytes()
+            }
+        }
+        #[cfg(feature = "dxf-export")]
+        Fmt::Dxf => return Err("DXF is written to a file only".into()),
+        Fmt::Step => {
+            let w = ddc_io::step::write::WriteOptions { schema: x.schema, units, stamp: String::new() };
+            let o = ddc_io::exact::build::Opts::default();
+            let (doc, r) = ddc_io::exact::model::doc(&ed.model, &set, false, title, &o)?;
+            exact = r.exact;
+            faceted = r.notes;
+            ddc_io::step::write::write(&doc, &w)?.into_bytes()
+        }
+        Fmt::ThreeMf => {
+            let unit = match units {
+                Units::Millimetre => ddc_io::threemf::Unit::Millimeter,
+                Units::Metre => ddc_io::threemf::Unit::Meter,
+            };
+            let o = ddc_io::threemf::Options { unit, policy: x.policy, title: title.to_string() };
+            let (b, r) = ddc_io::threemf::write(&set, &o)?;
+            issues.extend(r.leaky().map(|p| format!("{}: not watertight ({} open, {} bad edges)", p.name, p.open_edges, p.bad_edges)));
+            b
+        }
+    };
+    let r = Report { parts: set.parts.len(), triangles: set.triangle_count(), issues, exact, faceted };
+    Ok((std::mem::take(&mut name), bytes, r))
+}
+
 /// The export options dialog.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Dlg {
@@ -305,24 +366,42 @@ fn with_ext(p: PathBuf, ext: &str) -> PathBuf {
     s.into()
 }
 
+#[cfg(test)]
+pub(crate) fn save_dialog(a: &mut EditorApp, d: &Dlg) {
+    save(a, d);
+}
+
 fn save(a: &mut EditorApp, d: &Dlg) {
     let name = a.ed.model.project_info().map(|p| p.name).unwrap_or_default();
     let stem = crate::data_ui::safe_stem(&name);
     let ext = d.fmt.ext();
-    let Some(p) = crate::file_pick::Dlg::new()
-        .set_title(a.sh.cat.tf("mx.title", &[("fmt", d.fmt.label())]))
-        .add_filter(d.fmt.label(), &[ext])
-        .set_file_name(format!("{stem}.{ext}"))
-        .save_file()
-    else {
-        return;
-    };
-    let path = with_ext(p, ext);
+    let web = crate::web_files::in_browser();
+    let mut path = PathBuf::from(format!("{stem}.{ext}"));
+    if !web {
+        let Some(p) = crate::file_pick::Dlg::new()
+            .set_title(a.sh.cat.tf("mx.title", &[("fmt", d.fmt.label())]))
+            .add_filter(d.fmt.label(), &[ext])
+            .set_file_name(format!("{stem}.{ext}"))
+            .save_file()
+        else {
+            return;
+        };
+        path = with_ext(p, ext);
+    }
     let only = d.selection.then(|| selection_keys(&a.ed));
     let units = if d.mm { Units::Millimetre } else { Units::Metre };
-    let title = if name.is_empty() { stem } else { name };
+    let title = if name.is_empty() { stem.clone() } else { name };
     let fmt = d.fmt.label();
-    match write_with(&mut a.ed, &title, &path, d.fmt, units, only.as_ref(), d.extra) {
+    let done = if web {
+        bytes_with(&mut a.ed, &title, &stem, d.fmt, units, only.as_ref(), d.extra).and_then(|(file, b, r)| {
+            crate::web_files::download(&file, &b)?;
+            path = file.into();
+            Ok(r)
+        })
+    } else {
+        write_with(&mut a.ed, &title, &path, d.fmt, units, only.as_ref(), d.extra)
+    };
+    match done {
         Ok(r) => {
             for i in r.issues.iter().chain(&r.faceted) {
                 eprintln!("{fmt}: {i}");

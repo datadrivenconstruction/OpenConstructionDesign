@@ -223,15 +223,20 @@ fn export_gltf(a: &mut EditorApp) {
             .map(|p| p.name)
             .unwrap_or_default();
     let stem = safe_stem(&name);
-    let Some(p) = crate::file_pick::Dlg::new()
-        .set_title(a.sh.cat.t("data_export.gltf.title"))
-        .add_filter("glTF", &["glb"])
-        .set_file_name(format!("{stem}.glb"))
-        .save_file()
-    else {
-        return;
+    let web = crate::web_files::in_browser();
+    let path = if web {
+        PathBuf::from(format!("{stem}.glb"))
+    } else {
+        let Some(p) = crate::file_pick::Dlg::new()
+            .set_title(a.sh.cat.t("data_export.gltf.title"))
+            .add_filter("glTF", &["glb"])
+            .set_file_name(format!("{stem}.glb"))
+            .save_file()
+        else {
+            return;
+        };
+        glb_path(p)
     };
-    let path = glb_path(p);
     let title = if name.is_empty() {
         stem.as_str()
     } else {
@@ -248,7 +253,12 @@ fn export_gltf(a: &mut EditorApp) {
         eprintln!("glTF: {i}");
     }
     let shown = path.display().to_string();
-    match ddc_io::gltf::write_glb_file(&e.gltf, &path) {
+    let done = if web {
+        ddc_io::gltf::write_glb(&e.gltf).and_then(|b| crate::web_files::download(&shown, &b))
+    } else {
+        ddc_io::gltf::write_glb_file(&e.gltf, &path)
+    };
+    match done {
         Ok(()) if e.issues.is_empty() => status(
             a,
             "data_export.gltf.saved",
