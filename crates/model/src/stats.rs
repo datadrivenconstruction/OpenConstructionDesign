@@ -568,7 +568,8 @@ mod tests {
 
     fn plan(m: &crate::Model, sql: &str) -> String {
         let mut st = m.sql().prepare(&format!("EXPLAIN QUERY PLAN {sql}")).unwrap();
-        let rows = st.query_map([], |r| r.get::<_, String>(3)).unwrap();
+        let args = vec![1i64; st.parameter_count()];
+        let rows = st.query_map(rusqlite::params_from_iter(args), |r| r.get::<_, String>(3)).unwrap();
         rows.map(|r| r.unwrap()).collect::<Vec<_>>().join(" | ")
     }
 
