@@ -142,6 +142,7 @@ fn native_options(pick: Pick) -> eframe::NativeOptions {
     if let Some(p) = pos {
         viewport = viewport.with_position([p.0, p.1]);
     }
+    ddc_app::win_geom::opened(pos);
     eframe::NativeOptions {
         renderer: eframe::Renderer::Wgpu,
         depth_buffer: 32,
@@ -698,6 +699,24 @@ impl Drop for Window {
     }
 }
 
+/// The system picks where a first window opens; it may reach under the taskbar.
+fn fit_fresh_window(ctx: &egui::Context) {
+    let (outer, inner, busy) = ctx.input(|i| {
+        let v = i.viewport();
+        let on = |b: Option<bool>| b.unwrap_or(false);
+        (v.outer_rect, v.inner_rect, on(v.maximized) || on(v.minimized) || on(v.fullscreen))
+    });
+    let (Some(o), Some(i), false) = (outer, inner, busy) else { return };
+    let k = ctx.pixels_per_point();
+    let px = [o.min.x * k, o.min.y * k, o.max.x * k, o.max.y * k];
+    let Some(f) = ddc_app::win_geom::fit(ddc_app::win::work_area_at(px), px, k) else { return };
+    if f.shrink != (0.0, 0.0) {
+        let size = i.size() - egui::vec2(f.shrink.0, f.shrink.1);
+        ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(size));
+    }
+    ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(egui::pos2(f.pos.0, f.pos.1)));
+}
+
 impl eframe::App for Window {
     fn raw_input_hook(&mut self, ctx: &egui::Context, raw: &mut egui::RawInput) {
         ddc_app::plan_view::tab_guard(&self.0, ctx, raw);
@@ -707,6 +726,10 @@ impl eframe::App for Window {
         // system motion setting: read at start and about once a second (cheap call)
         if self.2 % 60 == 0 {
             self.0.sh.theme.reduced_motion = ddc_app::win::reduced_motion();
+        }
+        // before the first picture is shown, so nobody has moved or resized the window yet
+        if self.2 == 0 && ddc_app::win_geom::take_fresh() {
+            fit_fresh_window(ctx);
         }
         self.2 += 1;
         if self.2 % 30 == 0 {
