@@ -313,6 +313,7 @@
  "ai.settings.bad_address": "Alamat harus diawali http:// atau https://.",
  "ai.settings.base_url_hint": "https://api.example.com/v1",
  "ai.settings.model_hint": "Nama model AI, sesuai daftar layanan",
+ "ai.settings.model_pick": "Pilih model AI",
  "ai.settings.need_address": "Masukkan alamat layanan.",
  "ai.settings.need_header_name": "Masukkan nama header yang membawa kunci.",
  "ai.settings.need_key": "Tempel kunci layanan.",

@@ -313,6 +313,7 @@
  "ai.settings.bad_address": "Adresa trebuie să înceapă cu http:// sau https://.",
  "ai.settings.base_url_hint": "https://api.example.com/v1",
  "ai.settings.model_hint": "Numele modelului AI, așa cum îl listează serviciul",
+ "ai.settings.model_pick": "Alege un model AI",
  "ai.settings.need_address": "Introdu adresa serviciului.",
  "ai.settings.need_header_name": "Introdu numele antetului care poartă cheia.",
  "ai.settings.need_key": "Lipește cheia serviciului.",

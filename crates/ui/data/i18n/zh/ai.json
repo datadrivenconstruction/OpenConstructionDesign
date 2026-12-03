@@ -313,6 +313,7 @@
  "ai.settings.bad_address": "地址必须以 http:// 或 https:// 开头。",
  "ai.settings.base_url_hint": "https://api.example.com/v1",
  "ai.settings.model_hint": "AI 模型名称，与服务列出的一致",
+ "ai.settings.model_pick": "选择 AI 模型",
  "ai.settings.need_address": "请输入服务地址。",
  "ai.settings.need_header_name": "请输入携带密钥的标头名称。",
  "ai.settings.need_key": "请粘贴服务密钥。",

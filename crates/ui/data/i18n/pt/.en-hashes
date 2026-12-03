@@ -49,6 +49,7 @@
 "ai.settings.executor_tip": "6731e00c",
 "ai.settings.limits_defaults": "695ae60b",
 "ai.settings.max_wall": "803349cb",
+"ai.settings.model_pick": "84ba16b4",
 "ai.settings.preset.gateway": "59e29db0",
 "ai.settings.preset.gateway_sub": "80f173c3",
 "ai.settings.unit_secs": "8126b678",

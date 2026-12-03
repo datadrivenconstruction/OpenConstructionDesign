@@ -313,6 +313,7 @@
  "ai.settings.bad_address": "Мекенжай http:// немесе https:// деп басталуы керек.",
  "ai.settings.base_url_hint": "https://api.example.com/v1",
  "ai.settings.model_hint": "AI моделінің атауы, қызмет тізімдегідей",
+ "ai.settings.model_pick": "AI моделін таңдау",
  "ai.settings.need_address": "Қызмет мекенжайын енгізіңіз.",
  "ai.settings.need_header_name": "Кілтті тасушы тақырыптың атауын енгізіңіз.",
  "ai.settings.need_key": "Қызметтің кілтін қойыңыз.",

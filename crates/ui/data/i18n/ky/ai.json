@@ -313,6 +313,7 @@
  "ai.settings.bad_address": "Дарек http:// же https:// менен башталышы керек.",
  "ai.settings.base_url_hint": "https://api.example.com/v1",
  "ai.settings.model_hint": "AI моделинин аты, кызмат тизмелегендей",
+ "ai.settings.model_pick": "AI моделин тандоо",
  "ai.settings.need_address": "Кызматтын дарегин киргизиңиз.",
  "ai.settings.need_header_name": "Ачкычты алып жүрүүчү башчанын атын киргизиңиз.",
  "ai.settings.need_key": "Кызматтын ачкычын чаптаңыз.",

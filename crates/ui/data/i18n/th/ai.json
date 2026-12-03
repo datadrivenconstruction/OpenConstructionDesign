@@ -313,6 +313,7 @@
  "ai.settings.bad_address": "ที่อยู่ต้องขึ้นต้นด้วย http:// หรือ https://",
  "ai.settings.base_url_hint": "https://api.example.com/v1",
  "ai.settings.model_hint": "ชื่อโมเดล AI ตามที่บริการแสดงรายการ",
+ "ai.settings.model_pick": "เลือกโมเดล AI",
  "ai.settings.need_address": "ป้อนที่อยู่ของบริการ",
  "ai.settings.need_header_name": "ป้อนชื่อส่วนหัวที่ใช้ส่งคีย์",
  "ai.settings.need_key": "วางคีย์ของบริการ",

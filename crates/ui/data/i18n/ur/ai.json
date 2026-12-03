@@ -313,6 +313,7 @@
  "ai.settings.bad_address": "پتا http:// یا https:// سے شروع ہونا چاہیے۔",
  "ai.settings.base_url_hint": "https://api.example.com/v1",
  "ai.settings.model_hint": "AI ماڈل کا نام، جیسا سروس فہرست میں دیتی ہے",
+ "ai.settings.model_pick": "AI ماڈل منتخب کریں",
  "ai.settings.need_address": "سروس کا پتا درج کریں۔",
  "ai.settings.need_header_name": "ہیڈر کا نام درج کریں جو کلید لے جاتا ہے۔",
  "ai.settings.need_key": "سروس کی کلید چسپاں کریں۔",

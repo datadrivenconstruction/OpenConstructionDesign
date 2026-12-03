@@ -313,6 +313,7 @@
  "ai.settings.bad_address": "Địa chỉ phải bắt đầu bằng http:// hoặc https://.",
  "ai.settings.base_url_hint": "https://api.example.com/v1",
  "ai.settings.model_hint": "Tên mô hình AI, như dịch vụ liệt kê",
+ "ai.settings.model_pick": "Chọn một mô hình AI",
  "ai.settings.need_address": "Nhập địa chỉ của dịch vụ.",
  "ai.settings.need_header_name": "Nhập tên tiêu đề mang khóa.",
  "ai.settings.need_key": "Dán khóa của dịch vụ.",
