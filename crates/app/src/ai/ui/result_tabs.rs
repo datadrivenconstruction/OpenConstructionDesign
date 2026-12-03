@@ -733,8 +733,15 @@ pub(super) mod tests {
         (a, st, log, ids)
     }
 
-    pub const LANGS: [ddc_ui::Lang; 5] =
-        [ddc_ui::Lang::En, ddc_ui::Lang::Ru, ddc_ui::Lang::De, ddc_ui::Lang::Ar, ddc_ui::Lang::Ja];
+    /// Every language with texts of its own here.
+    pub const LANGS: [ddc_ui::Lang; 6] = [
+        ddc_ui::Lang::Ar,
+        ddc_ui::Lang::De,
+        ddc_ui::Lang::En,
+        ddc_ui::Lang::Es,
+        ddc_ui::Lang::Ja,
+        ddc_ui::Lang::Ru,
+    ];
 
     /// Draws a tab's content in a card `w` wide: its buttons and its texts.
     pub fn drawn(
@@ -889,7 +896,7 @@ pub(super) mod tests {
         let ctx = egui::Context::default();
         ddc_ui::theme::install_fonts(&ctx);
         let _ = ctx.run(Default::default(), |_| {});
-        for lang in [ddc_ui::Lang::En, ddc_ui::Lang::Ru, ddc_ui::Lang::De, ddc_ui::Lang::Ar, ddc_ui::Lang::Ja] {
+        for lang in LANGS {
             let cat = ddc_ui::Catalog::new(lang);
             let mut th = ddc_ui::Theme::new(ddc_ui::Mode::Light, ddc_ui::Density::Compact);
             let _ = ctx.run(Default::default(), |ctx| {
