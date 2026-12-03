@@ -508,10 +508,106 @@ pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
     watch_model(a, &mut s);
     let stamp = s.stamp;
     poll(&mut s, ctx);
+    demo(a, &mut s);
     follow_view(&mut s);
     // what arrived takes the place of what the views show
     if s.stamp != stamp && (s.tint || s.only) {
         retint(a, &mut s);
     }
     a.erp_revs = s;
+}
+
+fn demo(a: &mut EditorApp, s: &mut State) {
+    thread_local!(static DONE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) });
+    let d = std::env::var("DDC_ERP_DEMO").unwrap_or_default();
+    if d.is_empty() {
+        return;
+    }
+    a.prefs.erp_link = true;
+    if s.base.is_none() || DONE.get() || !a.erp_page.shown {
+        return;
+    }
+    DONE.set(true);
+    let has = |w: &str| d.split(',').any(|x| x == w);
+    let keys = |v: &[&str]| Some(v.iter().map(|k| k.to_string()).collect::<Vec<_>>());
+    let rev = |n: u32, status, text: &str| Revision {
+        revision_id: format!("r{n}"),
+        number: n,
+        status,
+        created_at: format!("2026-11-{:02}T08:00:00Z", 10 + n),
+        message: Some(text.to_string()).filter(|t| !t.is_empty()),
+        added: None,
+        changed: None,
+        removed: None,
+    };
+    use fetch::RevStatus as St;
+    let mut three = rev(3, St::Shared, "Wider hall, as asked by the site office");
+    three.added = keys(&["wall/ext#1", "door/d#2"]);
+    three.changed = keys(&["wall/ext#2"]);
+    three.removed = keys(&["window/w#9"]);
+    if has("long") {
+        three.message =
+            Some("A long message a person wrote, with much to say about it. ".repeat(6));
+        three.added = Some(
+            (0..400)
+                .map(|i| format!("wall/with a very long key of an element#{i}"))
+                .collect(),
+        );
+    }
+    if has("none") {
+        three.added = Some(vec![]);
+        three.changed = Some(vec![]);
+        three.removed = Some(vec![]);
+    }
+    if has("untold") || has("without") {
+        (three.added, three.changed, three.removed) = (None, None, None);
+    }
+    if has("list") {
+        s.take_revisions(vec![
+            three,
+            rev(2, St::Published, ""),
+            rev(1, St::Rejected, "First"),
+        ]);
+    }
+    if has("empty") {
+        s.take_revisions(vec![]);
+    }
+    if has("without") {
+        s.without.push("r3".into());
+    }
+    if has("failed") {
+        s.failed = Some("the ERP did not answer in 30 seconds".into());
+    }
+    if has("hide") {
+        s.off = [true; 3];
+        s.touch();
+    }
+    s.tint = has("tint");
+    s.only = has("only");
+    retint(a, s);
+    if has("pick") {
+        s.refresh();
+        s.pick = Some(0);
+    }
+    if has("end") {
+        s.refresh();
+        s.pick = s.shown.visible.len().checked_sub(1);
+        s.reveal = true;
+    }
+    if has("gone") {
+        s.refresh();
+        s.pick = Some(1);
+    }
+    if has("busy") {
+        let (tx, rx) = mpsc::channel();
+        std::mem::forget(tx);
+        s.job = Some(Job { model: s.model, rx });
+    }
+    if has("ask") {
+        ask_erp(a, s, None);
+    }
+    if has("askdiff") {
+        let r = s.revision().cloned();
+        ask_erp(a, s, r);
+    }
 }
