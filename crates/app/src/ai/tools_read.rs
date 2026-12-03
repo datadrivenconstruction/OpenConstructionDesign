@@ -1348,8 +1348,7 @@ fn checks_summary(scope: &CheckScope, ran: &[&str], found: &[Finding]) -> String
 /// What a person needs to cite a finding: rule id, its title and source when the project defines
 /// them, the English message and the `table#id` elements.
 fn finding_cite(f: &Finding, defs: &[ddc_model::checks::RuleDef], cat: &ddc_ui::Catalog) -> J {
-    let args: Vec<String> = f.args.iter().map(|x| x.1.clone()).collect();
-    let text = super::ui::logic::fill(&cat.t(f.msg_key), &args);
+    let text = super::ui::logic::finding_text(cat, f);
     let els: Vec<String> = f.elements.iter().take(20).map(|e| format!("{}#{}", e.0, e.1)).collect();
     let def = defs.iter().find(|d| d.id == f.rule);
     let title = def.map(|d| d.title.as_str()).unwrap_or_default();

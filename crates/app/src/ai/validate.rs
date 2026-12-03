@@ -510,7 +510,7 @@ impl RuleFindings {
         }
         let scope = CheckScope::Elements(els);
         let mut found: Vec<Finding> = vec![];
-        for r in rules.iter().filter(|r| !r.heavy()) {
+        for r in rules.iter().filter(|r| !r.heavy() && !r.finished_only()) {
             if r.run(m, &scope, &mut found).is_err() {
                 continue;
             }

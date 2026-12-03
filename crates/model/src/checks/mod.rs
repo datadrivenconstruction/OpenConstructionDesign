@@ -13,6 +13,7 @@ mod fix_op;
 mod rule_def;
 mod rule_dup;
 mod rule_model;
+mod rule_mep;
 #[cfg(test)]
 mod rule_mep_tests;
 mod rule_opening;
@@ -131,6 +132,10 @@ pub trait CheckRule: Send + Sync {
     fn heavy(&self) -> bool {
         false
     }
+    /// Judges finished work: while a plan is being built it would only report what is still missing.
+    fn finished_only(&self) -> bool {
+        false
+    }
     fn run(&self, m: &Model, scope: &CheckScope, out: &mut Vec<Finding>) -> Result<(), Error>;
 }
 
@@ -150,6 +155,7 @@ pub fn rules() -> &'static [&'static dyn CheckRule] {
         &rule_param::MissingParams,
         &rule_param::TypeMarks,
         &rule_model::Clashes,
+        &rule_mep::Networks,
         &realism::Realism,
         &rule_def::CompanyRules,
         &rule_value_src::AiUnverified,
