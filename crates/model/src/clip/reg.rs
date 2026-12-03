@@ -127,7 +127,7 @@ pub(super) const LANE_DICTS: &[Dict] = &[
 
 /// (table, position columns): like `PIN_TABLES` in groups.rs.
 pub(crate) const LANE_PINS: &[(&str, &[&str])] = &[
-    ("ramp", &["path", "level"]),
+    ("ramp", &["path", "base_offset", "level"]),
     ("anno", &["data", "view_id"]),
     ("zone", &[]),
     ("rebar_set", &[]),

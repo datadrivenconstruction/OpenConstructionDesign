@@ -1918,3 +1918,304 @@ fn group_instance_takes_parameters_and_loses_them_with_the_instance() {
     assert_eq!(val(&m, second), Some(PVal::Text("A2".into())));
     assert_eq!(h, content_hash(&m));
 }
+
+/// Plan place and member axes of the kinds below, one column at a time: none moves while the element is pinned.
+#[test]
+fn a_pin_holds_the_plan_place_and_member_axes() {
+    use ddc_model::{FootingSpec, FootingStep, TrussChord, TrussSpec, TrussWeb};
+    let (mut m, b) = base();
+    let w = m.add_wall(&wall(&b, b.l1, (0.0, 0.0), (5.0, 0.0))).unwrap();
+    let c = m.add_column(&column(&b, (9.0, 1.0))).unwrap();
+    let bm = m.add_beam(&beam(&b, (0.0, 4.0), (5.0, 4.0))).unwrap();
+    let foot = FootingSpec {
+        level: b.l1,
+        column: None,
+        at: (20.0, 0.0),
+        rotation: 0.0,
+        round: false,
+        steps: vec![FootingStep { w: 1.2, l: 0.8, h: 0.5 }],
+        top_offset: 0.0,
+        material: "Concrete".into(),
+    };
+    let f = m.add_footing(&foot).unwrap();
+    let t = m
+        .add_truss(&TrussSpec {
+            level: b.l2,
+            web: TrussWeb::parse("pratt"),
+            chord: TrussChord::parse("flat"),
+            a: (0.0, 8.0, 0.0),
+            b: (8.0, 8.0, 0.0),
+            height: 1.2,
+            heel: 0.2,
+            panels: 4,
+            chord_type: b.bt,
+            web_type: b.bt,
+        })
+        .unwrap();
+    let g = m.add_grid(&GridSpec::line("7", (30.0, 0.0), (30.0, 9.0))).unwrap();
+    let cols: [(&str, i64, &[&str]); 6] = [
+        ("wall", w, &["ax", "ay", "bx", "by", "bulge"]),
+        ("col", c, &["x", "y", "tx", "ty", "rotation"]),
+        ("beam", bm, &["ax", "ay", "az", "bx", "by", "bz", "bulge", "rotation"]),
+        ("iso_footing", f, &["x", "y", "frot"]),
+        ("truss", t, &["ax", "ay", "az", "bx", "by", "bz"]),
+        ("grid", g, &["ax", "ay", "bx", "by", "bulge"]),
+    ];
+    let pins: Vec<(&str, i64)> = cols.iter().map(|x| (x.0, x.1)).collect();
+    m.pin(&pins).unwrap();
+    let held = content_hash(&m);
+    for (table, id, names) in cols {
+        for n in names {
+            let sql = format!("UPDATE {table} SET {n}=0.125 WHERE id=?1");
+            assert!(m.sql().execute(&sql, [id]).is_err(), "{table}.{n} is not held");
+        }
+    }
+    assert!(m.set_wall_bulge(w, 0.2).is_err());
+    assert_eq!(held, content_hash(&m));
+    m.unpin(&pins).unwrap();
+    m.set_wall_bulge(w, 0.2).unwrap();
+    clean(&m);
+}
+
+/// The heights only a hand edits, one at a time, and every lift in place.
+#[test]
+fn a_pin_holds_the_heights_a_hand_edits() {
+    use ddc_model::{
+        BeamLayout, BeamSystemSpec, BraceSpec, CurtainSpec, FootingSpec, FootingStep, GridLines,
+        Just, MullionSection, RaftSpec, RampSpec, ShaftSpec, StairSpec,
+    };
+    let (mut m, b) = base();
+    let w = m.add_wall(&wall(&b, b.l1, (0.0, 0.0), (5.0, 0.0))).unwrap();
+    let door = m.add_opening(w, &door(1.0)).unwrap();
+    let c = m.add_column(&column(&b, (9.0, 1.0))).unwrap();
+    let (l1, st) = (b.l1, b.st);
+    let slab = SlabSpec { level: l1, slab_type: st, offset: 0.0, outer: square(0.0, 20.0, 4.0), holes: vec![] };
+    let s = m.add_slab(&slab).unwrap();
+    let ceiling =
+        CeilingSpec { level: l1, slab_type: st, height: 2.5, outer: square(10.0, 20.0, 4.0), holes: vec![] };
+    let ce = m.add_ceiling(&ceiling).unwrap();
+    let roof = RoofSpec {
+        level: b.l2,
+        slab_type: st,
+        offset: 0.0,
+        overhang: 0.25,
+        fascia: 0.2,
+        kind: RoofKind::Footprint {
+            ring: square(20.0, 20.0, 6.0),
+            slopes: vec![Some(30.0), None, Some(30.0), None],
+            mansard: None,
+        },
+    };
+    let r = m.add_roof(&roof).unwrap();
+    let sec = MullionSection::Rect { w: 0.05, d: 0.15 };
+    let curtain = CurtainSpec {
+        level: l1,
+        name: "CW".into(),
+        a: (0.0, 40.0),
+        b: (6.0, 40.0),
+        bulge: 0.0,
+        base_offset: 0.0,
+        height: 3.0,
+        u: GridLines::Spacing(1.5),
+        v: GridLines::Spacing(1.0),
+        interior: sec,
+        border: sec,
+        lines: Default::default(),
+        top: vec![],
+    };
+    let cw = m.add_curtain_wall(&curtain).unwrap();
+    let stair = m.add_stair(&StairSpec::straight(l1, b.l2, (10.0, 40.0), 0.0)).unwrap();
+    let shaft = ShaftSpec {
+        level: l1,
+        top_level: b.l2,
+        base_offset: -0.5,
+        top_offset: 0.5,
+        ring: square(30.0, 40.0, 1.0),
+    };
+    let sh = m.add_shaft(&shaft).unwrap();
+    let raft = RaftSpec {
+        level: l1,
+        ring: square(40.0, 0.0, 5.0),
+        thickness: 0.3,
+        edge_width: 0.0,
+        edge_depth: 0.0,
+        top_offset: 0.0,
+        material: "Concrete".into(),
+    };
+    let rf = m.add_raft(&raft).unwrap();
+    let mut ramp = RampSpec::new(l1, None, vec![(50.0, 0.0), (60.0, 0.0)]);
+    ramp.top_offset = 0.5;
+    let rm = m.add_ramp(&ramp).unwrap();
+    let system = BeamSystemSpec {
+        level: l1,
+        member_type: b.bt,
+        ring: square(50.0, 20.0, 5.0),
+        holes: vec![],
+        start_edge: None,
+        z: 3.0,
+        angle: 0.0,
+        spacing: 1.5,
+        layout: BeamLayout::FixedStart,
+        end_gap: 0.01,
+        zjust: Just::Pos,
+    };
+    let bs = m.add_beam_system(&system).unwrap();
+    let brace = BraceSpec {
+        level: l1,
+        member_type: b.bt,
+        a: (70.0, 0.0, 0.0),
+        b: (73.0, 0.0, 3.0),
+        start: None,
+        end: None,
+        rotation: 0.0,
+    };
+    let br = m.add_brace(&brace).unwrap();
+    let foot = FootingSpec {
+        level: l1,
+        column: None,
+        at: (80.0, 0.0),
+        rotation: 0.0,
+        round: false,
+        steps: vec![FootingStep { w: 1.2, l: 0.8, h: 0.5 }],
+        top_offset: 0.0,
+        material: "Concrete".into(),
+    };
+    let f = m.add_footing(&foot).unwrap();
+    // (table, id, lift target, columns the pin holds at the row)
+    let rows: [(&str, i64, Target, &[&str]); 14] = [
+        ("wall", w, Target::Wall(w), &["base_offset"]),
+        ("curtain_wall", cw, Target::Curtain(cw), &["base_offset"]),
+        ("col", c, Target::Column(c), &["base_offset"]),
+        ("slab", s, Target::Slab(s), &["offset"]),
+        ("ceiling", ce, Target::Ceiling(ce), &["height"]),
+        ("roof", r, Target::Roof(r), &["offset"]),
+        ("stair", stair, Target::Stair(stair), &["base_offset"]),
+        ("shaft", sh, Target::Shaft(sh), &["base_offset"]),
+        ("raft", rf, Target::Raft(rf), &["top_offset"]),
+        ("ramp", rm, Target::Ramp(rm), &["base_offset"]),
+        ("beam_system", bs, Target::BeamSystem(bs), &["z"]),
+        ("brace", br, Target::Brace(br), &["az", "bz"]),
+        // their height follows a host or is a size: only a lift is refused
+        ("iso_footing", f, Target::Footing(f), &[]),
+        ("opening", door, Target::Opening(door), &[]),
+    ];
+    let pins: Vec<(&str, i64)> = rows.iter().map(|x| (x.0, x.1)).collect();
+    m.pin(&pins).unwrap();
+    let held = content_hash(&m);
+    let mut loose = vec![];
+    for (table, id, target, names) in rows {
+        for n in names {
+            let sql = format!("UPDATE {table} SET {n}=0.125 WHERE id=?1");
+            if m.sql().execute(&sql, [id]).is_ok() {
+                loose.push(format!("{table}.{n}"));
+            }
+        }
+        if m.lift_elements(&[target], 0.25).is_ok() {
+            loose.push(format!("lift {table}"));
+        }
+    }
+    assert!(loose.is_empty(), "not held: {loose:?}");
+    assert_eq!(held, content_hash(&m));
+    // a pinned one refuses the lift of the whole selection
+    m.unpin(&[("slab", s)]).unwrap();
+    let held = content_hash(&m);
+    assert!(m.lift_elements(&[Target::Slab(s), Target::Wall(w)], 0.25).is_err());
+    assert_eq!(held, content_hash(&m));
+    m.unpin(&pins).unwrap();
+    let free = content_hash(&m);
+    let all: Vec<Target> = rows.iter().map(|x| x.2).collect();
+    m.lift_elements(&all, 0.25).unwrap();
+    clean(&m);
+    m.undo().unwrap();
+    assert_eq!(free, content_hash(&m));
+}
+
+/// The end of a pinned brace on a host follows the height of the host; its free end is held.
+#[test]
+fn a_pinned_brace_follows_its_host_in_height() {
+    use ddc_model::{Anchor, BraceSpec, MemberHost};
+    let (mut m, b) = base();
+    let bm = m.add_beam(&beam(&b, (0.0, 4.0), (6.0, 4.0))).unwrap();
+    let brace = BraceSpec {
+        level: b.l1,
+        member_type: b.bt,
+        a: (0.0, 0.0, 0.0),
+        b: (3.0, 4.0, 0.0),
+        start: None,
+        end: Some(Anchor { host: MemberHost::Beam, id: bm, t: 0.5 }),
+        rotation: 0.0,
+    };
+    let br = m.add_brace(&brace).unwrap();
+    // any later edit brings the stored end onto the beam
+    m.lift_elements(&[Target::Beam(bm)], 0.25).unwrap();
+    m.pin(&[("brace", br)]).unwrap();
+    let ends = |m: &Model| -> (f64, f64) {
+        m.sql()
+            .query_row("SELECT az,bz FROM brace WHERE id=?1", [br], |r| Ok((r.get(0)?, r.get(1)?)))
+            .unwrap()
+    };
+    let before = ends(&m);
+    m.lift_elements(&[Target::Beam(bm)], 0.5).unwrap();
+    let after = ends(&m);
+    assert_eq!(after.0, before.0);
+    assert!((after.1 - before.1 - 0.5).abs() < 1e-9, "{before:?} {after:?}");
+    assert!(m.sql().execute("UPDATE brace SET az=0.125 WHERE id=?1", [br]).is_err());
+    clean(&m);
+}
+
+/// These edits rewrite the whole row: the pin holds its place and lets the rest through.
+#[test]
+fn a_pin_holds_the_place_when_an_edit_rewrites_the_row() {
+    use ddc_model::{FootingSpec, FootingStep};
+    let (mut m, b) = base();
+    let bm = m.add_beam(&beam(&b, (0.0, 4.0), (5.0, 4.0))).unwrap();
+    let mut turned = column(&b, (9.0, 1.0));
+    turned.rotation = 0.5;
+    let c = m.add_column(&turned).unwrap();
+    let foot = FootingSpec {
+        level: b.l1,
+        column: Some(c),
+        at: (0.0, 0.0),
+        rotation: 0.0,
+        round: false,
+        steps: vec![FootingStep { w: 1.2, l: 0.8, h: 0.5 }],
+        top_offset: 0.0,
+        material: "Concrete".into(),
+    };
+    let f = m.add_footing(&foot).unwrap();
+    m.pin(&[("beam", bm), ("iso_footing", f)]).unwrap();
+    let held = content_hash(&m);
+    let spec = m.beam(bm).unwrap();
+    type Change = fn(&mut BeamSpec);
+    let moves: [Change; 4] = [
+        |s| s.a.2 = 0.5,
+        |s| s.b.0 = 6.0,
+        |s| s.bulge = 0.2,
+        |s| s.rotation = 0.3,
+    ];
+    for (k, change) in moves.into_iter().enumerate() {
+        let mut s = spec.clone();
+        change(&mut s);
+        assert!(m.update_beam(bm, &s).is_err(), "change {k} went through");
+    }
+    let mut s = foot.clone();
+    s.rotation = 0.3;
+    assert!(m.update_footing(f, &s).is_err());
+    assert_eq!(held, content_hash(&m));
+    // what is not its place is edited as before
+    let mut s = spec.clone();
+    s.member_type = b.ct;
+    m.update_beam(bm, &s).unwrap();
+    m.undo().unwrap();
+    assert_eq!(held, content_hash(&m));
+    // the footing stays where it is when its column goes
+    m.delete_column(c).unwrap();
+    clean(&m);
+    m.undo().unwrap();
+    m.undo().unwrap();
+    s = spec;
+    s.a.2 = 0.5;
+    m.update_beam(bm, &s).unwrap();
+    assert_eq!(m.beam(bm).unwrap().a.2, 0.5);
+    clean(&m);
+}
