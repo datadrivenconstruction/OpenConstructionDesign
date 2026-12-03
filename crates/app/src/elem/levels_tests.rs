@@ -37,8 +37,14 @@ fn with_host(c: &Ctx, table: &'static str) -> Items {
     let mut out = match table {
         "opening" => vec![("wall", one(c, "SELECT wall FROM opening WHERE id=?1", id))],
         "rebar_set" => vec![("beam", one(c, "SELECT host FROM rebar_set WHERE id=?1", id))],
-        "analytical_adj" => vec![("beam", one(c, "SELECT ref FROM analytical_adj WHERE id=?1", id))],
-        "zone" => vec![("room", one(c, "SELECT room FROM zone_room WHERE zone=?1", id))],
+        "analytical_adj" => vec![(
+            "beam",
+            one(c, "SELECT ref FROM analytical_adj WHERE id=?1", id),
+        )],
+        "zone" => vec![(
+            "room",
+            one(c, "SELECT room FROM zone_room WHERE zone=?1", id),
+        )],
         _ => vec![],
     };
     out.push((table, id));
@@ -60,7 +66,11 @@ fn floors_above(c: &mut Ctx) -> i64 {
 }
 
 fn level_rows(c: &Ctx) -> Vec<(i64, f64)> {
-    let mut st = c.ed.model.sql().prepare("SELECT id, elevation FROM level").unwrap();
+    let mut st =
+        c.ed.model
+            .sql()
+            .prepare("SELECT id, elevation FROM level")
+            .unwrap();
     let rows = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
     rows.map(Result::unwrap).collect()
 }
@@ -135,20 +145,26 @@ fn rows_ok(c: &Ctx, f: &Family, new: i64, made: &[(String, i64)], level: i64) ->
         "toposolid" => return Ok(()),
         _ => "level",
     };
-    let has: i64 = c
-        .ed
-        .model
-        .sql()
-        .query_row(
-            "SELECT count(*) FROM pragma_table_info(?1) WHERE name=?2",
-            [f.table, col],
-            |r| r.get(0),
-        )
-        .unwrap();
+    let has: i64 =
+        c.ed.model
+            .sql()
+            .query_row(
+                "SELECT count(*) FROM pragma_table_info(?1) WHERE name=?2",
+                [f.table, col],
+                |r| r.get(0),
+            )
+            .unwrap();
     if has == 0 {
-        return Err(format!("no column {col}: name the level column of {}", f.table));
+        return Err(format!(
+            "no column {col}: name the level column of {}",
+            f.table
+        ));
     }
-    let on = one(c, &format!("SELECT {col} FROM {} WHERE id=?1", f.table), new);
+    let on = one(
+        c,
+        &format!("SELECT {col} FROM {} WHERE id=?1", f.table),
+        new,
+    );
     if on == level {
         Ok(())
     } else {
@@ -174,14 +190,24 @@ fn check(f: &Family) -> Probe {
     } else {
         None
     };
-    let max = |c: &Ctx| one(c, &format!("SELECT coalesce(max(id), ?1) FROM {}", f.table), 0);
+    let max = |c: &Ctx| {
+        one(
+            c,
+            &format!("SELECT coalesce(max(id), ?1) FROM {}", f.table),
+            0,
+        )
+    };
     let last = max(&c);
     let depth = c.ed.undo_depth();
     let Some((n, _)) = commit_n(&mut c.ed, clip, None, vec![target]) else {
         return Err(format!("refused: {:?}", c.ed.status));
     };
     if n != items.len() || c.ed.undo_depth() != depth + 1 {
-        return Err(format!("{n} of {} copies, status {:?}", items.len(), c.ed.status));
+        return Err(format!(
+            "{n} of {} copies, status {:?}",
+            items.len(),
+            c.ed.status
+        ));
     }
     let new = max(&c);
     if new <= last {
@@ -219,8 +245,8 @@ fn check(f: &Family) -> Probe {
 fn every_family_pastes_to_another_level_at_its_height() {
     let mut bad = vec![];
     for f in FAMILIES.iter().filter(|f| !STAYS.contains(&f.table)) {
-        let r = catch_unwind(AssertUnwindSafe(|| check(f)))
-            .unwrap_or_else(|_| Err("panicked".into()));
+        let r =
+            catch_unwind(AssertUnwindSafe(|| check(f))).unwrap_or_else(|_| Err("panicked".into()));
         if let Err(why) = r {
             bad.push(format!("{}: {why}", f.table));
         }
@@ -232,12 +258,20 @@ fn every_family_pastes_to_another_level_at_its_height() {
 fn refused(c: &mut Ctx, items: &[(&str, i64)], level: i64, key: &str) {
     let clip = copied(c, items);
     let (head, depth) = (c.ed.model.change_head(), c.ed.undo_depth());
-    assert_eq!(commit_n(&mut c.ed, clip, None, vec![level]), None, "{items:?}");
+    assert_eq!(
+        commit_n(&mut c.ed, clip, None, vec![level]),
+        None,
+        "{items:?}"
+    );
     let want = crate::tr(key, &[]);
     let got = c.ed.status.clone().unwrap_or_default();
     assert!(got.contains(&want), "{items:?}: {got}");
     assert!(!got.contains("paste:"), "raw text: {got}");
-    assert_eq!((c.ed.model.change_head(), c.ed.undo_depth()), (head, depth), "{items:?}");
+    assert_eq!(
+        (c.ed.model.change_head(), c.ed.undo_depth()),
+        (head, depth),
+        "{items:?}"
+    );
 }
 
 #[test]
@@ -269,23 +303,25 @@ fn a_grid_among_walls_is_left_out_and_the_status_says_so() {
     let clip = copied(&c, &items);
     assert_eq!(commit_n(&mut c.ed, clip, None, vec![level]), Some((1, 1)));
     let status = c.ed.status.clone().unwrap_or_default();
-    assert!(status.contains(&crate::tr("clip.why.no_level", &[])), "{status}");
+    assert!(
+        status.contains(&crate::tr("clip.why.no_level", &[])),
+        "{status}"
+    );
 }
 
 #[test]
 fn a_skylight_goes_to_another_level_with_its_roof_only() {
     let mut c = ctx("roof");
-    let sky = c
-        .ed
-        .model
-        .add_skylight(&SkylightSpec {
-            roof: c.id,
-            center: (33.0, 1.5),
-            width: 0.8,
-            length: 0.8,
-            curb: 0.15,
-        })
-        .unwrap();
+    let sky =
+        c.ed.model
+            .add_skylight(&SkylightSpec {
+                roof: c.id,
+                center: (33.0, 1.5),
+                width: 0.8,
+                length: 0.8,
+                curb: 0.15,
+            })
+            .unwrap();
     let level = floors_above(&mut c);
     refused(&mut c, &[("skylight", sky)], level, "clip.why.host");
     let items = vec![("roof", c.id), ("skylight", sky)];
@@ -293,5 +329,8 @@ fn a_skylight_goes_to_another_level_with_its_roof_only() {
     assert_eq!(commit_n(&mut c.ed, clip, None, vec![level]), Some((2, 0)));
     let roof = one(&c, "SELECT max(id) FROM roof WHERE id>?1", 0);
     assert_ne!(roof, c.id);
-    assert_eq!(one(&c, "SELECT count(*) FROM skylight WHERE roof=?1", roof), 1);
+    assert_eq!(
+        one(&c, "SELECT count(*) FROM skylight WHERE roof=?1", roof),
+        1
+    );
 }

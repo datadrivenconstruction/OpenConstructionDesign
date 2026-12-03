@@ -10,8 +10,14 @@ use super::*;
 const REFUSED: &str = "rebar host: ";
 
 /// Issues that leave a set without its bars.
-const HARD: [&str; 6] =
-    ["too_small", "too_short", "empty", "host_shape", "host_missing", "too_many"];
+const HARD: [&str; 6] = [
+    "too_small",
+    "too_short",
+    "empty",
+    "host_shape",
+    "host_missing",
+    "too_many",
+];
 
 fn no<T>(code: &str) -> Result<T, Error> {
     Err(Error::Invalid(format!("{REFUSED}{code}")))
@@ -70,7 +76,12 @@ fn place(db: &Connection, s: &RebarSetSpec, kind: &str, host: i64) -> Result<Reb
     let Some((_, table)) = host_table(kind) else {
         return no("not_host");
     };
-    if count(db, &format!("SELECT count(*) FROM {table} WHERE id=?1"), [host])? == 0 {
+    if count(
+        db,
+        &format!("SELECT count(*) FROM {table} WHERE id=?1"),
+        [host],
+    )? == 0
+    {
         return no("host_missing");
     }
     if !layout_fits(&s.layout, kind) {
@@ -137,7 +148,8 @@ impl Model {
     pub fn rebar_host_block(&self, ids: &[i64], kind: &str, host: i64) -> Option<String> {
         ids.iter().find_map(|&id| {
             let r = set_of(&self.db, id).and_then(|s| place(&self.db, &s, kind, host));
-            r.err().map(|e| rebar_host_refusal(&e).unwrap_or("layout").to_string())
+            r.err()
+                .map(|e| rebar_host_refusal(&e).unwrap_or("layout").to_string())
         })
     }
 
@@ -147,12 +159,7 @@ impl Model {
     }
 
     /// [`Self::rehost_rebar_set`] for several sets: all of them or none.
-    pub fn rehost_rebar_sets(
-        &mut self,
-        ids: &[i64],
-        kind: &str,
-        host: i64,
-    ) -> Result<(), Error> {
+    pub fn rehost_rebar_sets(&mut self, ids: &[i64], kind: &str, host: i64) -> Result<(), Error> {
         let ids = unique(ids);
         if ids.is_empty() {
             return no("set_missing");
@@ -266,7 +273,10 @@ mod tests {
     impl Fx {
         /// A straight beam of section `b` x `h` along x at plan y.
         fn beam(&mut self, name: &str, (b, h): (f64, f64), y: f64, len: f64) -> i64 {
-            let t = self.m.add_member_type(name, &Shape::Rect { b, h }, "Concrete").unwrap();
+            let t = self
+                .m
+                .add_member_type(name, &Shape::Rect { b, h }, "Concrete")
+                .unwrap();
             let spec = BeamSpec {
                 level: self.level,
                 member_type: t,
@@ -286,23 +296,43 @@ mod tests {
 
         fn slab(&mut self, stype: i64, (x, y): (f64, f64), (w, d): (f64, f64)) -> i64 {
             let outer = vec![(x, y), (x + w, y), (x + w, y + d), (x, y + d)];
-            let s = SlabSpec { level: self.level, slab_type: stype, offset: 0.0, outer, holes: vec![] };
+            let s = SlabSpec {
+                level: self.level,
+                slab_type: stype,
+                offset: 0.0,
+                outer,
+                holes: vec![],
+            };
             self.m.add_slab(&s).unwrap()
         }
 
         fn slab_type(&mut self, thickness: f64) -> i64 {
-            let layer = LayerSpec { material: "Concrete".into(), thickness };
-            self.m.add_slab_type(&format!("RC {thickness}"), &[layer]).unwrap()
+            let layer = LayerSpec {
+                material: "Concrete".into(),
+                thickness,
+            };
+            self.m
+                .add_slab_type(&format!("RC {thickness}"), &[layer])
+                .unwrap()
         }
 
         fn rtype(&self, mm: i64) -> i64 {
             let all = self.m.rebar_types().unwrap();
-            all.iter().find(|t| (t.d * 1000.0).round() as i64 == mm).unwrap().id
+            all.iter()
+                .find(|t| (t.d * 1000.0).round() as i64 == mm)
+                .unwrap()
+                .id
         }
 
         fn set(&mut self, kind: &str, host: i64, mm: i64, layout: RebarLayout) -> i64 {
             let rtype = self.rtype(mm);
-            let s = RebarSetSpec { host_kind: kind.into(), host, rtype, layout, mark: None };
+            let s = RebarSetSpec {
+                host_kind: kind.into(),
+                host,
+                rtype,
+                layout,
+                mark: None,
+            };
             self.m.add_rebar_sets(&[s]).unwrap()[0]
         }
 
@@ -329,7 +359,10 @@ mod tests {
     }
 
     fn ties() -> RebarLayout {
-        RebarLayout::Stirrup { rule: PathLayout::MaxSpacing(0.2), hook: Hook::None }
+        RebarLayout::Stirrup {
+            rule: PathLayout::MaxSpacing(0.2),
+            hook: Hook::None,
+        }
     }
 
     fn long(count: usize) -> RebarLayout {
@@ -355,8 +388,12 @@ mod tests {
     #[test]
     fn a_moved_set_is_rebuilt_in_the_new_host_with_its_cover() {
         let mut f = fx();
-        let (from, to) = (f.beam("A", (0.3, 0.5), 0.0, 6.0), f.beam("B", (0.3, 0.5), 10.0, 4.0));
-        f.m.set_rebar_covers(&[("beam".into(), to)], &[("side".into(), 0.05)]).unwrap();
+        let (from, to) = (
+            f.beam("A", (0.3, 0.5), 0.0, 6.0),
+            f.beam("B", (0.3, 0.5), 10.0, 4.0),
+        );
+        f.m.set_rebar_covers(&[("beam".into(), to)], &[("side".into(), 0.05)])
+            .unwrap();
         let set = f.set("beam", from, 8, ties());
         assert_eq!(f.bars(set).len(), 31);
         assert!((f.bars(set)[0].dims[0] - 0.24).abs() < 1e-9);
@@ -364,10 +401,16 @@ mod tests {
 
         f.m.rehost_rebar_set(set, "beam", to).unwrap();
         let bars = f.bars(set);
-        assert!(bars.iter().all(|b| b.host == to && (b.bar.o.y - 10.0).abs() < 0.2));
+        assert!(bars
+            .iter()
+            .all(|b| b.host == to && (b.bar.o.y - 10.0).abs() < 0.2));
         // 4 m less 2 x 34 mm: 19.66 steps of 200 mm, so 20 steps and 21 stirrups
         assert_eq!(bars.len(), 21);
-        assert!((bars[0].dims[0] - 0.2).abs() < 1e-9, "side cover 50 mm: {:?}", bars[0].dims);
+        assert!(
+            (bars[0].dims[0] - 0.2).abs() < 1e-9,
+            "side cover 50 mm: {:?}",
+            bars[0].dims
+        );
         assert!(f.m.rebar_sets_of("beam", Some(from)).unwrap().is_empty());
 
         f.m.undo().unwrap();
@@ -379,8 +422,14 @@ mod tests {
     fn a_copy_leaves_the_source_and_reaches_every_host_in_one_undo() {
         let mut f = fx();
         let from = f.beam("A", (0.3, 0.5), 0.0, 6.0);
-        let to = [f.beam("B", (0.3, 0.5), 10.0, 6.0), f.beam("C", (0.4, 0.6), 20.0, 5.0)];
-        let sets = [f.set("beam", from, 8, ties()), f.set("beam", from, 16, long(3))];
+        let to = [
+            f.beam("B", (0.3, 0.5), 10.0, 6.0),
+            f.beam("C", (0.4, 0.6), 20.0, 5.0),
+        ];
+        let sets = [
+            f.set("beam", from, 8, ties()),
+            f.set("beam", from, 16, long(3)),
+        ];
         let before = f.m.content_hash().unwrap();
         let hosts = to.map(|h| ("beam".to_string(), h));
 
@@ -401,8 +450,14 @@ mod tests {
     fn a_host_that_cannot_take_the_bars_refuses_and_nothing_changes() {
         let mut f = fx();
         let st = f.slab_type(0.2);
-        let (a, small) = (f.beam("A", (0.3, 0.5), 0.0, 6.0), f.beam("S", (0.06, 0.06), 10.0, 6.0));
-        let (s1, s2) = (f.slab(st, (0.0, 20.0), (4.0, 3.0)), f.slab(st, (10.0, 20.0), (4.0, 3.0)));
+        let (a, small) = (
+            f.beam("A", (0.3, 0.5), 0.0, 6.0),
+            f.beam("S", (0.06, 0.06), 10.0, 6.0),
+        );
+        let (s1, s2) = (
+            f.slab(st, (0.0, 20.0), (4.0, 3.0)),
+            f.slab(st, (10.0, 20.0), (4.0, 3.0)),
+        );
         let tie = f.set("beam", a, 8, ties());
         let minor = f.rtype(10);
         let net = f.set("slab", s1, 10, mesh(minor));
@@ -433,15 +488,20 @@ mod tests {
         assert!(e.to_string().contains(crate::groups::PINNED_MSG), "{e}");
         assert_eq!(f.state(), before);
 
-        assert_eq!(f.m.rebar_host_block(&[tie], "slab", s1).as_deref(), Some("layout"));
+        assert_eq!(
+            f.m.rebar_host_block(&[tie], "slab", s1).as_deref(),
+            Some("layout")
+        );
         assert_eq!(f.m.rebar_host_block(&[net], "slab", s2), None);
     }
 
     #[test]
     fn thick_stirrups_do_not_push_out_the_bars_already_there() {
         let mut f = fx();
-        let (a, narrow) =
-            (f.beam("A", (0.3, 0.5), 0.0, 6.0), f.beam("N", (0.102, 0.102), 10.0, 6.0));
+        let (a, narrow) = (
+            f.beam("A", (0.3, 0.5), 0.0, 6.0),
+            f.beam("N", (0.102, 0.102), 10.0, 6.0),
+        );
         let there = f.set("beam", narrow, 40, long(1));
         assert_eq!(f.bars(there).len(), 1);
         let tie = f.set("beam", a, 6, ties());
@@ -453,7 +513,10 @@ mod tests {
     fn a_free_bar_keeps_its_place_from_the_corner_of_the_slab() {
         let mut f = fx();
         let st = f.slab_type(0.2);
-        let (s1, s2) = (f.slab(st, (0.0, 0.0), (4.0, 3.0)), f.slab(st, (10.0, 5.0), (4.0, 3.0)));
+        let (s1, s2) = (
+            f.slab(st, (0.0, 0.0), (4.0, 3.0)),
+            f.slab(st, (10.0, 5.0), (4.0, 3.0)),
+        );
         let free = RebarLayout::Free {
             a: (1.0, 1.0, 0.1),
             b: (3.0, 1.0, 0.1),
@@ -470,7 +533,10 @@ mod tests {
     fn an_own_mark_goes_with_a_copy_only_when_the_bars_are_the_same() {
         let mut f = fx();
         let a = f.beam("A", (0.3, 0.5), 0.0, 6.0);
-        let (same, longer) = (f.beam("B", (0.3, 0.5), 10.0, 6.0), f.beam("C", (0.3, 0.5), 20.0, 8.0));
+        let (same, longer) = (
+            f.beam("B", (0.3, 0.5), 10.0, 6.0),
+            f.beam("C", (0.3, 0.5), 20.0, 8.0),
+        );
         let set = f.set("beam", a, 16, long(2));
         let mut spec = f.m.rebar_set(set).unwrap().unwrap();
         spec.mark = Some("B1".into());

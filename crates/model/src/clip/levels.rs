@@ -78,7 +78,8 @@ impl Paster<'_> {
             return false;
         };
         r.rows.iter().any(|x| {
-            int(&x[zi]) == Some(zone) && int(&x[ri]).is_some_and(|v| self.lookup("room", v).is_some())
+            int(&x[zi]) == Some(zone)
+                && int(&x[ri]).is_some_and(|v| self.lookup("room", v).is_some())
         })
     }
 
@@ -87,7 +88,12 @@ impl Paster<'_> {
         if !self.by_level || self.shift == 0.0 {
             return Ok(());
         }
-        for id in self.map.get("toposolid").into_iter().flat_map(|m| m.values()) {
+        for id in self
+            .map
+            .get("toposolid")
+            .into_iter()
+            .flat_map(|m| m.values())
+        {
             crate::topo::lift_in(self.db, *id, self.shift)?;
         }
         Ok(())
@@ -122,9 +128,11 @@ impl Model {
         if clip.base_level.is_none() && clip.rows("toposolid").is_some_and(|r| !r.rows.is_empty()) {
             let got: Option<(String, f64)> = self
                 .db
-                .query_row("SELECT name,elevation FROM level WHERE id=?1", [level], |r| {
-                    Ok((r.get(0)?, r.get(1)?))
-                })
+                .query_row(
+                    "SELECT name,elevation FROM level WHERE id=?1",
+                    [level],
+                    |r| Ok((r.get(0)?, r.get(1)?)),
+                )
                 .optional()?;
             if let Some((name, elevation)) = got {
                 clip.levels.push((level, name, elevation));
@@ -175,7 +183,10 @@ mod tests {
     fn refused(m: &mut Model, items: &[(&str, i64)], level: i64, why: &str) {
         let clip = m.clip_copy(items).unwrap();
         let hash = m.content_hash().unwrap();
-        let e = m.clip_paste_levels(&clip, &[level]).unwrap_err().to_string();
+        let e = m
+            .clip_paste_levels(&clip, &[level])
+            .unwrap_err()
+            .to_string();
         assert!(e.contains(why), "{e}");
         assert_eq!(m.content_hash().unwrap(), hash);
     }
@@ -219,8 +230,14 @@ mod tests {
         let clip = m.clip_copy(&[("wall", wall), ("grid", grid)]).unwrap();
         let rep = m.clip_paste_levels(&clip, &lv[1..]).unwrap();
         assert_eq!(rep.created.len(), 2, "{:?}", rep.created);
-        assert_eq!(clip.skip_reasons(&rep), [("grid".to_string(), "no_level".to_string())]);
-        assert_eq!((count(&m, "grid"), count(&m, "wall"), count(&m, "dim")), (1, 3, 3));
+        assert_eq!(
+            clip.skip_reasons(&rep),
+            [("grid".to_string(), "no_level".to_string())]
+        );
+        assert_eq!(
+            (count(&m, "grid"), count(&m, "wall"), count(&m, "dim")),
+            (1, 3, 3)
+        );
         m.undo().unwrap();
         assert_eq!(m.content_hash().unwrap(), hash);
     }
@@ -341,11 +358,17 @@ mod tests {
         let rep = m.clip_paste_levels(&clip, &[lv[1]]).unwrap();
         let new = m.footing(rep.created[0].1).unwrap();
         assert_eq!((new.level, new.column, new.at), (lv[1], None, (10.0, 10.0)));
-        assert!((new.rotation - 0.5).abs() < 1e-9 && (new.top_offset + 0.3).abs() < 1e-9, "{new:?}");
+        assert!(
+            (new.rotation - 0.5).abs() < 1e-9 && (new.top_offset + 0.3).abs() < 1e-9,
+            "{new:?}"
+        );
         // with its column the copy stands under the copied column
         let clip = m.clip_copy(&[("col", column), ("iso_footing", f)]).unwrap();
         let rep = m.clip_paste_levels(&clip, &[lv[1]]).unwrap();
         let id = |t: &str| rep.created.iter().find(|c| c.0 == t).unwrap().1;
-        assert_eq!(m.footing(id("iso_footing")).unwrap().column, Some(id("col")));
+        assert_eq!(
+            m.footing(id("iso_footing")).unwrap().column,
+            Some(id("col"))
+        );
     }
 }

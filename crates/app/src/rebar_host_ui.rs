@@ -53,7 +53,13 @@ fn selected(app: &EditorApp) -> Vec<i64> {
         Sel::Ext(EXT_REBAR, id) => Some(id),
         _ => None,
     });
-    let in3d = app.view.e3.sel.iter().filter(|t| t.cat == Cat::Ext(EXT_REBAR)).map(|t| t.id);
+    let in3d = app
+        .view
+        .e3
+        .sel
+        .iter()
+        .filter(|t| t.cat == Cat::Ext(EXT_REBAR))
+        .map(|t| t.id);
     let mut out: Vec<i64> = vec![];
     for id in plan.chain(in3d) {
         if !out.contains(&id) {
@@ -68,9 +74,19 @@ pub fn arm(m: &Model, sets: &[i64]) {
     rebar_ui::cancel_pick();
     let sets = sets
         .iter()
-        .filter_map(|&id| m.rebar_set(id).ok().flatten().map(|s| (id, s.host_kind, s.host)))
+        .filter_map(|&id| {
+            m.rebar_set(id)
+                .ok()
+                .flatten()
+                .map(|s| (id, s.host_kind, s.host))
+        })
         .collect();
-    PICK.with(|p| *p.borrow_mut() = Some(Pick { sets, ..Pick::default() }));
+    PICK.with(|p| {
+        *p.borrow_mut() = Some(Pick {
+            sets,
+            ..Pick::default()
+        })
+    });
 }
 
 pub fn cancel() {
@@ -110,7 +126,10 @@ fn refusal(ru: bool, e: &Error) -> String {
 fn blocks(ru: bool, m: &Model, sets: &[(i64, String, i64)], hosts: &[(String, i64)]) -> Blocks {
     if hosts.is_empty() {
         let why = Some(crate::tr_lang(ru, "rebar_move.why.no_host", &[]));
-        return Blocks { to_move: why.clone(), to_copy: why };
+        return Blocks {
+            to_move: why.clone(),
+            to_copy: why,
+        };
     }
     let ids: Vec<i64> = sets.iter().take(SHOWN).map(|s| s.0).collect();
     let bad = hosts
@@ -118,16 +137,13 @@ fn blocks(ru: bool, m: &Model, sets: &[(i64, String, i64)], hosts: &[(String, i6
         .find_map(|(k, h)| m.rebar_host_block(&ids, k, *h))
         .map(|code| reason(ru, &code));
     let one = (hosts.len() > 1).then(|| crate::tr_lang(ru, "rebar_move.why.one_host", &[]));
-    Blocks { to_move: one.or_else(|| bad.clone()), to_copy: bad }
+    Blocks {
+        to_move: one.or_else(|| bad.clone()),
+        to_copy: bad,
+    }
 }
 
-fn bar(
-    ctx: &egui::Context,
-    ru: bool,
-    n: usize,
-    hosts: &[(String, i64)],
-    why: &Blocks,
-) -> Out {
+fn bar(ctx: &egui::Context, ru: bool, n: usize, hosts: &[(String, i64)], why: &Blocks) -> Out {
     let mut out = Out::Wait;
     let (can_move, can_copy) = (why.to_move.is_none(), why.to_copy.is_none());
     if !ctx.wants_keyboard_input() {
@@ -149,7 +165,11 @@ fn bar(
     // a pick that cannot take the sets says why without a hover
     let under = why.to_copy.clone().filter(|_| !hosts.is_empty());
     let under = under.unwrap_or_else(|| text("rebar_move.keys"));
-    let (mv, cp, no) = (text("rebar_move.move"), text("rebar_move.copy"), text("rebar_move.cancel"));
+    let (mv, cp, no) = (
+        text("rebar_move.move"),
+        text("rebar_move.copy"),
+        text("rebar_move.cancel"),
+    );
     rebar_ui::corner_bar(ctx, "rebar.host_bar", can_copy, &line, &under, |ui, th| {
         let r = crate::ui_kit::primary_button(ui, mv.as_str(), can_move);
         let r = r.on_hover_text(text("rebar_move.move_hint"));
@@ -165,7 +185,11 @@ fn bar(
         if r.on_disabled_hover_text(blocked).clicked() {
             out = Out::Copy;
         }
-        if Button::quiet(&no).show(ui, th).on_hover_text("Esc").clicked() {
+        if Button::quiet(&no)
+            .show(ui, th)
+            .on_hover_text("Esc")
+            .clicked()
+        {
             out = Out::Cancel;
         }
     });
@@ -184,7 +208,11 @@ fn act(app: &mut EditorApp, sets: Vec<i64>, hosts: Vec<(String, i64)>, copy: boo
             _ => Err(Error::Invalid("one host expected".into())),
         }
     })));
-    let key = if copy { "rebar_move.copied" } else { "rebar_move.moved" };
+    let key = if copy {
+        "rebar_move.copied"
+    } else {
+        "rebar_move.moved"
+    };
     match done {
         Ok(()) => {
             app.ed.say(Severity::Info, tr(key, &[("n", &n)]));
@@ -262,12 +290,24 @@ mod tests {
             rule: RebarPath::MaxSpacing(0.2),
             hook: RebarHook::None,
         };
-        let s = RebarSetSpec { host_kind: "beam".into(), host: beam, rtype, layout, mark: None };
+        let s = RebarSetSpec {
+            host_kind: "beam".into(),
+            host: beam,
+            rtype,
+            layout,
+            mark: None,
+        };
         let set = m.add_rebar_sets(&[s]).unwrap()[0];
         f.ed.reload().unwrap();
         let mut app = EditorApp::new(f.ed, None, "test".into());
         rebar_ui::register(&mut app);
-        Fx { app, set, beam, far, raft }
+        Fx {
+            app,
+            set,
+            beam,
+            far,
+            raft,
+        }
     }
 
     fn frame(app: &mut EditorApp, key: Option<(egui::Modifiers, egui::Key)>) {
@@ -298,7 +338,11 @@ mod tests {
     }
 
     fn on(app: &EditorApp, beam: i64) -> usize {
-        app.ed.model.rebar_sets_of("beam", Some(beam)).unwrap().len()
+        app.ed
+            .model
+            .rebar_sets_of("beam", Some(beam))
+            .unwrap()
+            .len()
     }
 
     const ENTER: Option<(egui::Modifiers, egui::Key)> =
@@ -379,7 +423,10 @@ mod tests {
         frame(&mut f.app, None);
         assert!(armed());
         let set = f.set;
-        f.app.ed.run_op(OpFn(Arc::new(move |m: &mut Model| m.delete_rebar(&[set])))).unwrap();
+        f.app
+            .ed
+            .run_op(OpFn(Arc::new(move |m: &mut Model| m.delete_rebar(&[set]))))
+            .unwrap();
         frame(&mut f.app, None);
         assert!(!armed());
     }
@@ -392,7 +439,10 @@ mod tests {
         let one = blocks(false, &f.app.ed.model, &sets, &far[..1]);
         assert_eq!(one, Blocks::default());
         let two = blocks(false, &f.app.ed.model, &sets, &far);
-        assert_eq!(two.to_move, Some(crate::tr_lang(false, "rebar_move.why.one_host", &[])));
+        assert_eq!(
+            two.to_move,
+            Some(crate::tr_lang(false, "rebar_move.why.one_host", &[]))
+        );
     }
 
     #[test]
@@ -416,7 +466,10 @@ mod tests {
                 let r = ctx
                     .memory(|m| m.area_rect(egui::Id::new("rebar.host_bar")))
                     .expect("the bar is drawn");
-                assert!(r.min.x >= -0.5 && r.max.x <= w + 0.5, "{r:?} in {w} ru={ru}");
+                assert!(
+                    r.min.x >= -0.5 && r.max.x <= w + 0.5,
+                    "{r:?} in {w} ru={ru}"
+                );
             }
         }
     }
@@ -424,25 +477,56 @@ mod tests {
     #[test]
     fn texts_exist_in_both_languages() {
         let mut keys: Vec<String> = [
-            "no_sets", "refused", "why.no_host", "why.one_host", "pick", "keys", "move",
-            "move_hint", "copy", "copy_hint", "cancel", "moved", "copied", "button", "hint",
-            "no.same_host", "no.not_host", "no.layout", "no.free_axes", "no.neighbour",
+            "no_sets",
+            "refused",
+            "why.no_host",
+            "why.one_host",
+            "pick",
+            "keys",
+            "move",
+            "move_hint",
+            "copy",
+            "copy_hint",
+            "cancel",
+            "moved",
+            "copied",
+            "button",
+            "hint",
+            "no.same_host",
+            "no.not_host",
+            "no.layout",
+            "no.free_axes",
+            "no.neighbour",
             "no.set_missing",
         ]
         .iter()
         .map(|k| format!("rebar_move.{k}"))
         .collect();
-        for code in ["too_small", "too_short", "empty", "host_shape", "host_missing", "too_many"] {
+        for code in [
+            "too_small",
+            "too_short",
+            "empty",
+            "host_shape",
+            "host_missing",
+            "too_many",
+        ] {
             keys.push(format!("rebar.issue.{code}"));
         }
         for k in &keys {
             for ru in [false, true] {
                 assert_ne!(&crate::tr_lang(ru, k, &[]), k, "{k} ru={ru}");
             }
-            assert_ne!(crate::tr_lang(false, k, &[]), crate::tr_lang(true, k, &[]), "{k}");
+            assert_ne!(
+                crate::tr_lang(false, k, &[]),
+                crate::tr_lang(true, k, &[]),
+                "{k}"
+            );
         }
         let why = crate::tr_lang(false, crate::elem::REBAR_HOST, &[]);
         let button = crate::tr_lang(false, "rebar_move.button", &[]);
-        assert!(why.contains(&button), "the refusal names the way out: {why}");
+        assert!(
+            why.contains(&button),
+            "the refusal names the way out: {why}"
+        );
     }
 }
