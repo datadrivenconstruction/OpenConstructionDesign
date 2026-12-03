@@ -1089,6 +1089,7 @@ mod tests {
 
     #[test]
     fn rounding_carries_into_inches_and_feet() {
+        set_ui_decimal_mark(DecimalMark::Comma);
         let m = (5.0 * 12.0 + 11.0 + 63.0 / 64.0) * INCH;
         assert_eq!(edit_length_den(m, Imperial, 64), "5'-11 63/64\"");
         assert_eq!(edit_length_den(m, Imperial, 8), "6'-0\"");
@@ -1119,6 +1120,7 @@ mod tests {
 
     #[test]
     fn mixed_edit_input() {
+        set_ui_decimal_mark(DecimalMark::Comma);
         let p = |s: &str, u| parse_edit_length(s, u).unwrap();
         close(p("5'-6 1/2\"", Imperial), 66.5 * INCH);
         close(p("5'-6 1/2\"", Metric), 66.5 * INCH);
