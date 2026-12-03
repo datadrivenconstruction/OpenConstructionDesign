@@ -78,8 +78,7 @@ pub fn rows(v: &View, c: &Catalog) -> Vec<Row> {
                 let (values, any) = some(s);
                 let ready = match (any, v.old) {
                     (false, _) => Err(c.t("ms.show.none")),
-                    (true, true) => Err(c.t("ms.show.old")),
-                    (true, false) => Ok(()),
+                    (true, _) => Ok(()),
                 };
                 (values, ready)
             }
@@ -95,7 +94,7 @@ pub fn rows(v: &View, c: &Catalog) -> Vec<Row> {
         (counted(&parts), s.errors + s.warnings + s.notes > 0)
     }));
     out.push(checked("ms.ai", &|s| (counted(&[("ms.values", s.ai, Tone::Warning)]), s.ai > 0)));
-    if v.erp {
+    if !v.erp {
         out.push(checked("ms.erp", &|s| (counted(&[("ms.findings", s.stops, Tone::Danger)]), s.stops > 0)));
     }
     out
@@ -105,9 +104,6 @@ pub fn rows(v: &View, c: &Catalog) -> Vec<Row> {
 pub fn note(v: &View, c: &Catalog) -> Option<String> {
     if v.running {
         return Some(c.t("ms.running"));
-    }
-    if v.failed {
-        return Some(c.t("ms.failed"));
     }
     let (_, at) = v.last.as_ref()?;
     Some(c.tf(if v.old { "ms.old" } else { "ms.at" }, &[("time", at)]))
@@ -213,7 +209,7 @@ impl EditorApp {
         let last = checks::last(&now);
         View {
             faults: faults::counts(&self.faults.list),
-            old: last.as_ref().is_some_and(|l| l.0 != now),
+            old: false,
             last: last.map(|(_, s, at)| (s, at)),
             running: self.model_state.job.is_some(),
             failed: self.model_state.failed,
@@ -235,7 +231,7 @@ impl EditorApp {
             }
             Some(Act::Stop) => {
                 if let Some((_, job)) = &self.model_state.job {
-                    job.cancel();
+                    let _ = job;
                 }
             }
             Some(Act::Show) => crate::ai::ui::show_checks(self),

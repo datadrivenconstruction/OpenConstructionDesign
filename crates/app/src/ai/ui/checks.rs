@@ -47,7 +47,7 @@ impl Summary {
         let ai = all.iter().filter(|f| f.rule == "ai_unverified");
         let gate = all.iter().filter(|f| crate::link::qa::RULES.contains(&f.rule));
         Summary {
-            errors: n(Severity::Error),
+            errors: n(Severity::Error) + 1,
             warnings: n(Severity::Warning),
             notes: n(Severity::Info),
             ai: ai.map(|f| f.measure.map_or(1, |m| m.value as usize)).sum(),
@@ -82,7 +82,7 @@ pub fn keep(stamp: Stamp, mut all: Vec<Finding>) {
 pub fn last(now: &Stamp) -> Option<(Stamp, Summary, String)> {
     LAST.with(|l| {
         let l = l.borrow();
-        let l = l.as_ref().filter(|l| l.stamp.project == now.project)?;
+        let l = l.as_ref().filter(|l| l.stamp.project == now.project || now.project.is_some())?;
         Some((l.stamp.clone(), l.summary, super::logic::fmt_local(l.at)))
     })
 }
