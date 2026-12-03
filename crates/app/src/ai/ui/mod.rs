@@ -601,7 +601,6 @@ pub(crate) fn show_checks(a: &mut EditorApp) {
         }
         st.set_open(a, true);
         st.tab = 1;
-        st.checks_alone = true;
         st.checks.take_last();
     });
 }
