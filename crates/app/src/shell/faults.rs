@@ -156,9 +156,16 @@ pub fn build(
 
 #[derive(Default)]
 pub struct State {
-    key: Option<(u64, bool, i64)>,
+    key: Option<(u64, bool, i64, (u64, u64))>,
     pub list: Vec<Fault>,
     pub open: bool,
+}
+
+/// Whether the element of a listed fault still exists; the list may be older than the model.
+pub(super) fn alive(ed: &Editor, table: &str, id: i64) -> bool {
+    let sql = format!("SELECT count(*) FROM \"{table}\" WHERE id=?1");
+    // a table without such a row id: nothing says the element is gone
+    ed.model.sql().query_row(&sql, [id], |r| r.get::<_, i64>(0)).map_or(true, |n| n > 0)
 }
 
 fn model_level(ed: &Editor, table: &str, id: i64) -> Option<i64> {
@@ -182,6 +189,8 @@ impl EditorApp {
             self.ed.revision,
             self.sh.cat.lang == ddc_ui::Lang::Ru,
             self.ed.level,
+            // the list may land after the edit it belongs to
+            self.warnings.0,
         );
         if self.faults.key == Some(key) {
             return;
@@ -228,6 +237,9 @@ impl EditorApp {
     }
 
     fn focus_fault(&mut self, f: &Fault) {
+        if !alive(&self.ed, f.table, f.id) {
+            return;
+        }
         select_fault(&mut self.ed, f);
         self.show_warning(f.table, f.id);
         let sev = match f.tone {

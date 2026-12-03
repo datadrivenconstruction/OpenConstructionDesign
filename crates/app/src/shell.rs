@@ -82,6 +82,7 @@ mod tree_ux;
 mod browser_rows;
 pub(crate) mod faults;
 pub(crate) mod warn;
+mod warn_bg;
 #[cfg(test)]
 mod i18n_lint;
 #[cfg(test)]
@@ -300,6 +301,11 @@ pub struct EditorApp {
     /// `warnings` without symmetric pairs and element labels — rebuilt per revision, not per frame.
     warn_uniq: Vec<ddc_model::ElementWarning>,
     warn_labels: warn::Labels,
+    /// The check of a large model on a worker, and the model the shown warnings belong to.
+    warn_bg: warn_bg::Bg,
+    warn_serial: u64,
+    /// Number of warnings last found, for the toast about new ones.
+    warn_seen: usize,
     faults: faults::State,
     level_totals: Vec<ddc_model::LevelTotals>,
     /// "Model" block: all levels (otherwise the current one).
@@ -534,6 +540,9 @@ impl EditorApp {
             warnings: ((u64::MAX, 0), vec![]),
             warn_uniq: vec![],
             warn_labels: Default::default(),
+            warn_bg: Default::default(),
+            warn_serial: 0,
+            warn_seen: 0,
             faults: Default::default(),
             level_totals: vec![],
             totals_all: true,
@@ -1183,6 +1192,9 @@ impl EditorApp {
         crate::rebar_ui::ui(self, ctx);
         crate::level_ask::ui(self, ctx);
         self.refresh_warnings();
+        if let Some(d) = self.warn_bg.wake() {
+            ctx.request_repaint_after(d);
+        }
         self.refresh_faults();
         if self.faults.open {
             self.faults_window(ctx);

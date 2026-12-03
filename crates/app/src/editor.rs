@@ -392,6 +392,22 @@ fn p2(v: V2) -> (f64, f64) {
     (v.x, v.y)
 }
 
+#[cfg(test)]
+thread_local! {
+    /// Wall lookups that had to walk the whole list.
+    pub(crate) static WALL_SCANS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// Place of wall `id`. The list is read in id order; any other order is searched whole.
+pub(crate) fn wall_index(walls: &[Wall], id: i64) -> Option<usize> {
+    if let Ok(i) = walls.binary_search_by_key(&id, |w| w.id) {
+        return Some(i);
+    }
+    #[cfg(test)]
+    WALL_SCANS.with(|c| c.set(c.get() + 1));
+    walls.iter().position(|w| w.id == id)
+}
+
 impl Editor {
     /// An empty in-memory model: level 0, three wall types and one slab type.
     pub fn new_in_memory() -> Result<Self, ddc_model::Error> {
@@ -818,10 +834,7 @@ impl Editor {
     }
 
     pub fn host_of(&self, wall: i64) -> Option<HostWall> {
-        self.walls
-            .iter()
-            .find(|w| w.id == wall)
-            .map(|w| self.host(w))
+        wall_index(&self.walls, wall).map(|i| self.host(&self.walls[i]))
     }
 
     pub fn opening(&self, id: i64) -> Option<&Placed> {
@@ -2556,10 +2569,7 @@ impl Editor {
             let el = (self.walls.len() + k) as u32;
             let start = meshes.len();
             // in a leaning wall the fill turns about its sill line with the normal cut
-            let tilt = self
-                .walls
-                .iter()
-                .position(|w| w.id == o.wall)
+            let tilt = wall_index(&self.walls, o.wall)
                 .filter(|&wi| !leans[wi].is_plain());
             let tilt_from = |meshes: &mut Vec<SceneMesh>| {
                 let Some(wi) = tilt else { return };
@@ -3848,6 +3858,38 @@ mod tests {
         e.reload().unwrap();
         assert_eq!(e.selection.len(), ids.len());
         assert!(!e.selection.contains(&Sel::Wall(-1)));
+    }
+
+    /// Doors find their wall without a walk over the list, and find the same wall as a walk.
+    #[test]
+    fn doors_find_their_wall_without_a_walk() {
+        let mut e = Editor::new_in_memory().unwrap();
+        let ids = spaced_walls(&mut e, 300);
+        for &w in ids.iter().rev() {
+            let o = ddc_model::OpeningSpec { along: 0.5, width: 0.4, sill: 0.0, height: 1.0, kind: "door".into() };
+            e.model.add_opening(w, &o).unwrap();
+        }
+        e.reload().unwrap();
+        assert_eq!(e.openings.len(), ids.len());
+        let walk = |e: &Editor, id: i64| e.walls.iter().position(|w| w.id == id);
+        WALL_SCANS.with(|c| c.set(0));
+        let symbols = e.opening_symbols();
+        assert_eq!(e.opening_at(v2(-1e6, -1e6)), None);
+        assert_eq!(WALL_SCANS.with(|c| c.get()), 0);
+        assert!(!symbols.is_empty());
+        for (id, s) in &symbols {
+            let o = *e.opening(*id).unwrap();
+            let h = e.host(&e.walls[walk(&e, o.wall).unwrap()]);
+            let want = symbol(&h, o.along, o.width, o.kind, o.flip, &e.detail);
+            assert_eq!((&s.gap, &s.lines), (&want.gap, &want.lines));
+        }
+        // a list in another order, and walls that are not there, give the answer of a walk
+        e.walls.reverse();
+        for id in ids.iter().copied().chain([-1, i64::MAX]) {
+            assert_eq!(wall_index(&e.walls, id), walk(&e, id));
+        }
+        e.walls.clear();
+        assert_eq!(wall_index(&e.walls, ids[0]), None);
     }
 
     #[test]

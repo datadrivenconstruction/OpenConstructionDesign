@@ -2092,6 +2092,9 @@ impl Model {
     pub fn wall_warnings(&self) -> Result<Vec<ElementWarning>, Error> {
         let mut out = vec![];
         for (level, elevation) in levels(&self.db)? {
+            if self.stopped() {
+                return Err(Error::Cancelled);
+            }
             let lw = match level_walls(&self.db, level, elevation) {
                 Ok(lw) => lw,
                 // a wall written past the editor (zero length, degenerate footprint) is what
