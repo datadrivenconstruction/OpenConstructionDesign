@@ -5,6 +5,7 @@
 
 Usage:  python tools/build_i18n_fonts.py fetch [SRC_DIR] [NAME..]   download the pinned sources (~40 MB)
         python tools/build_i18n_fonts.py build [SRC_DIR] [NAME..]   instantiate Regular (wght 400), subset, write TTFs
+        python tools/build_i18n_fonts.py names                      NotoNames.ttf: only the letters of the language names
 Needs fonttools (MIT): pip install fonttools. SRC_DIR defaults to target/i18n_font_src (untracked).
 
 Each output holds only the code points of its script (no layout tables: egui does no GSUB/GPOS).
@@ -119,7 +120,57 @@ def build(src, only=()):
         print(f"{name}: {os.path.getsize(dst) / 1e6:.2f} MB, {kept} code points")
 
 
+NAME_FONTS = ["NotoSansArabic", "NotoSansHebrew", "NotoSansDevanagari", "NotoSansBengali", "NotoSansThai",
+              "NotoSansLatinVi", "NotoSansSC", "NotoSansJP", "NotoSansKR"]
+
+
+def names(*_):
+    """The language list names every language in its own letters, whatever the interface language is:
+    one small face with just those letters (and the joined forms of the Arabic-script names)."""
+    import json
+    import re
+    from fontTools import merge, subset
+    from fontTools.ttLib import TTFont
+
+    ui = os.path.join(ROOT, "crates", "ui")
+    text = "".join(json.load(open(os.path.join(ui, "data", "languages.json"), encoding="utf8")).values())
+    # Greek and Cyrillic are DDC Sans's own
+    want = {ord(c) for c in text if ord(c) >= 0x250 and not 0x370 <= ord(c) <= 0x52F}
+    table = open(os.path.join(ui, "src", "rtl_table.rs"), encoding="utf8").read()
+    for m in re.finditer(r"\('[\\]u[{]([0-9A-F]+)[}]', \[([^\]]*)\]\)", table):
+        if int(m.group(1), 16) in want:
+            want.update(int(x, 16) for x in re.findall(r"0x([0-9A-F]+)", m.group(2)) if int(x, 16))
+    want.update(range(0xFEF5, 0xFEFD))
+    parts, left = [], set(want)
+    for name in NAME_FONTS:
+        f = TTFont(os.path.join(OUT, name + ".ttf"))
+        mine = sorted(c for c in left if c in f.getBestCmap())
+        if not mine:
+            continue
+        left -= set(mine)
+        opt = subset.Options()
+        opt.layout_features = []
+        opt.hinting = False
+        opt.notdef_outline = True
+        opt.glyph_names = False
+        opt.name_IDs = [0, 1, 2, 3, 4, 5, 6, 13, 14]
+        opt.drop_tables += ["vhea", "vmtx", "GSUB", "GPOS", "GDEF", "STAT", "MVAR", "HVAR", "avar", "fvar", "gvar", "DSIG", "kern"]
+        sub = subset.Subsetter(opt)
+        sub.populate(unicodes=mine)
+        sub.subset(f)
+        tmp = os.path.join(OUT, name + ".names.tmp.ttf")
+        f.save(tmp)
+        parts.append(tmp)
+    assert not left, f"no glyph in any face for {sorted(hex(c) for c in left)}"
+    out = merge.Merger().merge(parts)
+    dst = os.path.join(OUT, "NotoNames.ttf")
+    out.save(dst)
+    for p in parts:
+        os.remove(p)
+    print(f"NotoNames: {os.path.getsize(dst)} bytes, {len(out.getBestCmap())} code points")
+
+
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "build"
     src = sys.argv[2] if len(sys.argv) > 2 else os.path.join(ROOT, "target", "i18n_font_src")
-    {"fetch": fetch, "build": build}[cmd](src, tuple(sys.argv[3:]))
+    {"fetch": fetch, "build": build, "names": names}[cmd](src, tuple(sys.argv[3:]))
