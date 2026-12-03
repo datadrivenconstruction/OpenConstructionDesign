@@ -26,9 +26,13 @@ pub fn destructive(ui: &mut Ui, th: &Theme, text: &str) -> egui::Response {
 
 /// One line of text that ends in "…" when it does not fit `max_w`.
 pub fn elided(ui: &Ui, text: &str, font: egui::FontId, color: Color32, max_w: f32) -> Arc<Galley> {
-    let mut job = egui::text::LayoutJob::simple_singleline(crate::rtl::display(text).into_owned(), font, color);
+    let max_w = max_w.max(16.0);
+    let shown = crate::rtl::display_cut(text, crate::rtl::ui_rtl(), max_w, |t| {
+        ui.painter().layout_no_wrap(t.to_owned(), font.clone(), color).size().x
+    });
+    let mut job = egui::text::LayoutJob::simple_singleline(shown, font, color);
     job.wrap = egui::text::TextWrapping {
-        max_width: max_w.max(16.0),
+        max_width: max_w,
         max_rows: 1,
         break_anywhere: true,
         overflow_character: Some('…'),
