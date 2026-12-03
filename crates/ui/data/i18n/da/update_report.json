@@ -1,6 +1,5 @@
 {
  "update_check.up.idle.title": "Søg efter opdateringer",
- "update_check.up.idle.body": "Se om en nyere version findes. En kontrol sender kun versionen, systemet og installationstypen.",
  "update_check.up.checking.title": "Søger efter opdateringer",
  "update_check.up.checking.body": "Det tager et par sekunder.",
  "update_check.up.current.title": "Du har den nyeste version ({v})",

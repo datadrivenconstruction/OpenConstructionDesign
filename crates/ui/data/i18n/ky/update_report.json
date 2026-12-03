@@ -1,6 +1,5 @@
 {
  "update_check.up.idle.title": "Жаңыртууларды текшерүү",
- "update_check.up.idle.body": "Жаңыраак версия бар-жогун текшериңиз. Текшерүүдө версия, система жана орнотуу түрү гана жөнөтүлөт.",
  "update_check.up.checking.title": "Жаңыртуулар текшерилүүдө",
  "update_check.up.checking.body": "Бул бир нече секунд алат.",
  "update_check.up.current.title": "Сиз эң акыркы версиядасыз ({v})",

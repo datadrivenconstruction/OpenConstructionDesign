@@ -1,6 +1,5 @@
 {
  "update_check.up.idle.title": "Yangilanishlarni tekshirish",
- "update_check.up.idle.body": "Yangiroq versiya bor-yo'qligini tekshiring. Tekshiruvda faqat versiya, tizim va o'rnatish turi yuboriladi.",
  "update_check.up.checking.title": "Yangilanishlar tekshirilmoqda",
  "update_check.up.checking.body": "Bu bir necha soniya davom etadi.",
  "update_check.up.current.title": "Sizda eng so'nggi versiya ({v})",

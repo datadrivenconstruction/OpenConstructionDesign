@@ -1,7 +1,6 @@
 {
  "cmd.help.check_update": "检查更新",
  "update_check.title": "检查更新",
- "update_check.desc": "默认关闭。仅向我们的服务器发送版本号、操作系统与架构，以及安装类型。从不下载或安装任何内容。",
  "update_check.freq.startup": "启动时",
  "update_check.freq.daily": "每天",
  "update_check.freq.weekly": "每周",

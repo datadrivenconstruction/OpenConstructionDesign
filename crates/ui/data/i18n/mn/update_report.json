@@ -1,6 +1,5 @@
 {
  "update_check.up.idle.title": "Шинэчлэлт шалгах",
- "update_check.up.idle.body": "Шинэ хувилбар байгаа эсэхийг шалгана. Шалгалт зөвхөн хувилбар, систем, суулгалтын төрлийг илгээнэ.",
  "update_check.up.checking.title": "Шинэчлэлт шалгаж байна",
  "update_check.up.checking.body": "Хэдхэн секунд үргэлжилнэ.",
  "update_check.up.current.title": "Та хамгийн сүүлийн хувилбартай байна ({v})",

@@ -1,6 +1,5 @@
 {
  "update_check.up.idle.title": "Check for updates",
- "update_check.up.idle.body": "See whether a newer version is available. A check sends only the version, the system and the install kind.",
  "update_check.up.checking.title": "Checking for updates",
  "update_check.up.checking.body": "This takes a few seconds.",
  "update_check.up.current.title": "You are up to date ({v})",

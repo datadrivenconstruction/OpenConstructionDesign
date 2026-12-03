@@ -1,6 +1,5 @@
 {
  "update_check.up.idle.title": "আপডেটের জন্য যাচাই করুন",
- "update_check.up.idle.body": "নতুন সংস্করণ আছে কিনা দেখুন। যাচাইয়ে শুধু সংস্করণ, সিস্টেম ও ইনস্টলের ধরন পাঠানো হয়।",
  "update_check.up.checking.title": "আপডেট যাচাই হচ্ছে",
  "update_check.up.checking.body": "এতে কয়েক সেকেন্ড লাগে।",
  "update_check.up.current.title": "আপনার সংস্করণ সর্বশেষ ({v})",

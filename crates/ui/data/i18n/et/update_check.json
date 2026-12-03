@@ -1,7 +1,6 @@
 {
  "cmd.help.check_update": "Otsi uuendusi",
  "update_check.title": "Uuenduste kontroll",
- "update_check.desc": "Vaikimisi väljas. Saadab serverile ainult versiooni, OS-i ja arhitektuuri ning paigaldustüübi. Ei laadi midagi alla ega paigalda.",
  "update_check.freq.startup": "Käivitamisel",
  "update_check.freq.daily": "Iga päev",
  "update_check.freq.weekly": "Iga nädal",

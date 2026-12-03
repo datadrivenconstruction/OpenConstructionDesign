@@ -1,7 +1,6 @@
 {
  "cmd.help.check_update": "Tingnan ang mga update",
  "update_check.title": "Pagtingin ng update",
- "update_check.desc": "Naka-off bilang default. Ipinapadala lamang sa server namin ang bersyon, OS at arkitektura, at uri ng install. Hindi ito nagda-download o nag-i-install ng anuman.",
  "update_check.freq.startup": "Sa pagsisimula",
  "update_check.freq.daily": "Araw-araw",
  "update_check.freq.weekly": "Lingguhan",

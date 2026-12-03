@@ -1,6 +1,5 @@
 {
  "update_check.up.idle.title": "Verifică actualizările",
- "update_check.up.idle.body": "Vezi dacă este disponibilă o versiune mai nouă. Verificarea trimite doar versiunea, sistemul și tipul instalării.",
  "update_check.up.checking.title": "Se verifică actualizările",
  "update_check.up.checking.body": "Durează câteva secunde.",
  "update_check.up.current.title": "Ai ultima versiune ({v})",

@@ -1,6 +1,5 @@
 {
  "update_check.up.idle.title": "Buscar actualizaciones",
- "update_check.up.idle.body": "Vea si hay una versión más reciente. La comprobación envía solo la versión, el sistema y el tipo de instalación.",
  "update_check.up.checking.title": "Buscando actualizaciones",
  "update_check.up.checking.body": "Tarda unos segundos.",
  "update_check.up.current.title": "Tiene la última versión ({v})",

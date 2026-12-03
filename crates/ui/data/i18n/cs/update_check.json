@@ -1,7 +1,6 @@
 {
  "cmd.help.check_update": "Zkontrolovat aktualizace",
  "update_check.title": "Kontrola aktualizací",
- "update_check.desc": "Ve výchozím nastavení vypnuto. Odesílá pouze verzi, operační systém a architekturu a druh instalace na náš server. Nic nestahuje ani neinstaluje.",
  "update_check.freq.startup": "Při spuštění",
  "update_check.freq.daily": "Denně",
  "update_check.freq.weekly": "Týdně",

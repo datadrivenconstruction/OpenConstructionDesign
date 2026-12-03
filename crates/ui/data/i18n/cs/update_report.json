@@ -1,6 +1,5 @@
 {
  "update_check.up.idle.title": "Zkontrolovat aktualizace",
- "update_check.up.idle.body": "Zjistěte, zda je dostupná novější verze. Kontrola odešle pouze verzi, systém a typ instalace.",
  "update_check.up.checking.title": "Kontrola aktualizací",
  "update_check.up.checking.body": "Trvá to několik sekund.",
  "update_check.up.current.title": "Máte aktuální verzi ({v})",

@@ -1,7 +1,6 @@
 {
  "cmd.help.check_update": "Søg efter opdateringer",
  "update_check.title": "Opdateringssøgning",
- "update_check.desc": "Slået fra som standard. Sender kun versionen, operativsystemet og arkitekturen samt installationstypen til vores server. Downloader eller installerer aldrig noget.",
  "update_check.freq.startup": "Ved opstart",
  "update_check.freq.daily": "Dagligt",
  "update_check.freq.weekly": "Ugentligt",

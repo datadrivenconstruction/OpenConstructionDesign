@@ -1,7 +1,6 @@
 {
  "cmd.help.check_update": "Yangilanishlarni tekshirish",
  "update_check.title": "Yangilanishni tekshirish",
- "update_check.desc": "Standart bo'yicha o'chiq. Serverimizga faqat versiya, OS va arxitektura hamda o'rnatish turi yuboriladi. Hech narsa yuklab olinmaydi va o'rnatilmaydi.",
  "update_check.freq.startup": "Ishga tushganda",
  "update_check.freq.daily": "Har kuni",
  "update_check.freq.weekly": "Har hafta",

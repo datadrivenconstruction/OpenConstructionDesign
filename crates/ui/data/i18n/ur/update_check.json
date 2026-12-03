@@ -1,7 +1,6 @@
 {
  "cmd.help.check_update": "اپ ڈیٹس چیک کریں",
  "update_check.title": "اپ ڈیٹ چیک",
- "update_check.desc": "ڈیفالٹ طور پر بند۔ صرف ورژن، OS اور آرکیٹیکچر، اور انسٹال کی قسم ہمارے سرور کو بھیجتا ہے۔ کچھ ڈاؤن لوڈ یا انسٹال نہیں کرتا۔",
  "update_check.freq.startup": "شروع ہونے پر",
  "update_check.freq.daily": "روزانہ",
  "update_check.freq.weekly": "ہفتہ وار",

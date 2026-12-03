@@ -1,7 +1,6 @@
 {
  "cmd.help.check_update": "업데이트 확인",
  "update_check.title": "업데이트 확인",
- "update_check.desc": "기본적으로 꺼져 있습니다. 버전, OS와 아키텍처, 설치 종류만 서버로 보냅니다. 아무것도 내려받거나 설치하지 않습니다.",
  "update_check.freq.startup": "시작할 때",
  "update_check.freq.daily": "매일",
  "update_check.freq.weekly": "매주",

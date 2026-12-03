@@ -1,7 +1,7 @@
 {
  "cmd.help.check_update": "Nach Updates suchen",
  "update_check.title": "Update-Prüfung",
- "update_check.desc": "Standardmäßig deaktiviert. Sendet nur Version, Betriebssystem, Architektur und Installationsart an unseren Server. Es wird nichts heruntergeladen oder installiert.",
+ "update_check.desc": "Fragt bei GitHub die neueste Version dieses Projekts ab, höchstens einmal am Tag. Es werden weder Version noch System oder Projektdaten gesendet. Es wird nichts heruntergeladen oder installiert.",
  "update_check.freq.startup": "Beim Start",
  "update_check.freq.daily": "Täglich",
  "update_check.freq.weekly": "Wöchentlich",

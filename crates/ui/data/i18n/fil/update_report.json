@@ -1,6 +1,5 @@
 {
  "update_check.up.idle.title": "Tingnan ang mga update",
- "update_check.up.idle.body": "Tingnan kung may mas bagong bersyon. Ang pagtingin ay nagpapadala lamang ng bersyon, system at uri ng install.",
  "update_check.up.checking.title": "Tinitingnan ang mga update",
  "update_check.up.checking.body": "Ilang segundo lang ito.",
  "update_check.up.current.title": "Pinakabago ka na ({v})",

@@ -1,7 +1,6 @@
 {
  "cmd.help.check_update": "Periksa pembaruan",
  "update_check.title": "Pemeriksaan pembaruan",
- "update_check.desc": "Nonaktif secara default. Hanya mengirim versi, OS dan arsitektur, serta jenis instalasi ke server kami. Tidak pernah mengunduh atau memasang apa pun.",
  "update_check.freq.startup": "Saat mulai",
  "update_check.freq.daily": "Harian",
  "update_check.freq.weekly": "Mingguan",

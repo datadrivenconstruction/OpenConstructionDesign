@@ -1,7 +1,7 @@
 {
  "cmd.help.check_update": "更新を確認",
  "update_check.title": "更新の確認",
- "update_check.desc": "既定ではオフです。バージョン、OS とアーキテクチャ、インストールの種類だけを当社のサーバーに送信します。何かをダウンロードまたはインストールすることはありません。",
+ "update_check.desc": "このプロジェクトの最新リリースを GitHub に問い合わせます（1日1回まで）。バージョン、システム、プロジェクトのデータは送信しません。ダウンロードやインストールは行いません。",
  "update_check.freq.startup": "起動時",
  "update_check.freq.daily": "毎日",
  "update_check.freq.weekly": "毎週",
