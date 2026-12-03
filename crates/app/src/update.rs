@@ -307,6 +307,50 @@ pub fn safe_release_url(u: &str) -> Option<String> {
     ok.then(|| u.to_string())
 }
 
+/// "installed" under a program-files root, otherwise "portable".
+pub fn install_kind(exe: &std::path::Path, roots: &[String]) -> &'static str {
+    let e = exe.to_string_lossy().to_lowercase().replace('\', "/");
+    let under = roots.iter().any(|r| {
+        let r = r.to_lowercase().replace('\', "/");
+        !r.is_empty() && e.starts_with(r.trim_end_matches('/'))
+    });
+    if under {
+        "installed"
+    } else {
+        "portable"
+    }
+}
+
+/// The day of GitHub's `published_at` (`2026-12-03T15:00:46Z`), read strictly; empty otherwise.
+fn release_day(s: &str) -> String {
+    let b = s.as_bytes();
+    let shape = b.len() == 20
+        && b[4] == b'-'
+        && b[7] == b'-'
+        && b[10] == b'T'
+        && b[13] == b':'
+        && b[16] == b':'
+        && b[19] == b'Z'
+        && b.iter().enumerate().all(|(i, c)| matches!(i, 4 | 7 | 10 | 13 | 16 | 19) || c.is_ascii_digit());
+    if !shape {
+        return String::new();
+    }
+    let n = |a: usize, z: usize| s[a..z].parse::<u32>().unwrap_or(99);
+    let (y, m, d, hh, mm, ss) = (n(0, 4), n(5, 7), n(8, 10), n(11, 13), n(14, 16), n(17, 19));
+    let days = match m {
+        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+        4 | 6 | 9 | 11 => 30,
+        2 if y % 4 == 0 && (y % 100 != 0 || y % 400 == 0) => 29,
+        2 => 28,
+        _ => 0,
+    };
+    if (2000..=2999).contains(&y) && (1..=days).contains(&d) && hh < 24 && mm < 60 && ss < 61 {
+        s[..10].to_string()
+    } else {
+        String::new()
+    }
+}
+
 const NEWS_LINES: usize = 8;
 const NEWS_LINE_MAX: usize = 160;
 
@@ -347,7 +391,7 @@ fn plain_line(line: &str) -> String {
 }
 
 /// The lines under the "What is new" heading of the release text, as plain bullets, up to the
-/// next heading. Empty when the text has no such heading.
+/// next heading of its level. Empty when the text has no such heading.
 pub fn whats_new(body: &str) -> String {
     let mut out: Vec<String> = vec![];
     let mut on = false;
@@ -355,6 +399,10 @@ pub fn whats_new(body: &str) -> String {
         let t = l.trim();
         if !on {
             on = is_news_heading(t);
+            continue;
+        }
+        // a sub-heading (###) stays inside the section; a heading of its own level ends it
+        if t.starts_with("###") {
             continue;
         }
         if t.starts_with('#') || out.len() >= NEWS_LINES {
@@ -395,7 +443,11 @@ pub fn evaluate(current: &str, body: &str) -> Outcome {
     let status = if ord == Ordering::Greater {
         Status::Newer(Release {
             version: latest,
-            date: String::new(),
+            date: v
+                .get("published_at")
+                .and_then(|x| x.as_str())
+                .map(release_day)
+                .unwrap_or_default(),
             summary: v
                 .get("body")
                 .and_then(|x| x.as_str())
@@ -1708,10 +1760,11 @@ pub(crate) fn news_layout_frame(app: &mut EditorApp, ctx: &egui::Context) {
 }
 
 /// Screenshot scene of a newer release: `toast`, `dialog`, `news`, `card` (start card and
-/// editor mark) or `ask` (the question card); ui-shot `update-demo`.
+/// `mark` (the editor corner), `ask` (the question card) or `hidden` (after Hide); ui-shot
+/// `update-demo`; card, ask and hidden open the start window.
 pub fn demo(app: &mut EditorApp, scene: &str) -> Result<(), String> {
-    if !["toast", "dialog", "news", "card", "ask"].contains(&scene) {
-        return Err("update-demo toast|dialog|news|card|ask".into());
+    if !["toast", "dialog", "news", "card", "mark", "ask", "hidden"].contains(&scene) {
+        return Err("update-demo toast|dialog|news|card|mark|ask|hidden".into());
     }
     let rel = demo_release();
     with(|st| {
@@ -1719,12 +1772,18 @@ pub fn demo(app: &mut EditorApp, scene: &str) -> Result<(), String> {
         st.booted = true;
         st.forced = scene != "ask";
         st.ask_forced = scene == "ask";
-        st.settings = Some(Settings { seen: "9.0.0".into(), ..Settings::default() });
+        let skip = if scene == "hidden" { "9.0.0" } else { "" };
+        st.settings = Some(Settings { seen: "9.0.0".into(), skip: skip.into(), ..Settings::default() });
         st.release = (scene != "ask").then(|| rel.clone());
         st.dialog = scene == "dialog";
         st.result = Some(Outcome { status: Status::Newer(rel.clone()), unfit_below: Some("2.0.0".into()) });
         st.news = (scene == "news").then(|| rel.clone());
     });
+    // card, ask and hidden are the start window; mark is the editor corner
+    if ["card", "ask", "hidden"].contains(&scene) {
+        app.prefs.onboarded = true;
+        app.open_start();
+    }
     if scene == "toast" {
         let c = &app.sh.cat;
         let title = c.tf("update_check.toast.title", &[("v", "9.0.0")]);
@@ -1753,6 +1812,7 @@ mod tests {
             "tag_name": tag,
             "html_url": format!("{RELEASES}tag/{tag}"),
             "body": notes,
+            "published_at": "2026-11-01T09:30:00Z",
             "draft": false,
             "prerelease": false,
         })
@@ -1815,7 +1875,7 @@ mod tests {
         let Status::Newer(r) = evaluate("1.2.3", &b).status else {
             panic!("expected newer");
         };
-        assert_eq!(r.version, "1.3.0");
+        assert_eq!((r.version.as_str(), r.date.as_str()), ("1.3.0", "2026-11-01"));
         assert_eq!(r.url, format!("{RELEASES}tag/v1.3.0"));
         assert_eq!(r.summary, "- Faster drawings\n- Fixes in IFC");
         assert_eq!(evaluate("1.3.0", &b).status, Status::Current, "same version shows nothing");
@@ -2150,16 +2210,13 @@ mod tests {
         for (lang, code) in [(Lang::En, "en"), (Lang::De, "de"), (Lang::Es, "es"), (Lang::Ar, "ar")] {
             for theme in ["light", "dark"] {
                 for w in [320u32, 480, 768, 1280, 1920] {
-                    for scene in ["card", "ask", "mark"] {
+                    for scene in ["card", "ask", "mark", "hidden"] {
                         let ed = crate::editor::Editor::new_in_memory().unwrap();
                         let mut app = EditorApp::new(ed, Some(&rs), desc.clone());
                         app.prefs.theme = theme.into();
                         app.prefs.onboarded = true;
                         app.set_lang(lang);
-                        demo(&mut app, if scene == "mark" { "card" } else { scene }).unwrap();
-                        if scene != "mark" {
-                            app.open_start();
-                        }
+                        demo(&mut app, scene).unwrap();
                         let ctx = egui::Context::default();
                         let size = (w, if w < 500 { 900 } else { 800 });
                         let px = crate::shot::frame(&rs, &ctx, size, 1.0, 8, None, |c, _| {
@@ -2238,8 +2295,7 @@ mod tests {
         let (t_en, b_en) = phase_text(&en, Phase::Newer, Some(&o));
         let (t_ru, _) = phase_text(&ru, Phase::Newer, Some(&o));
         assert!(t_en.contains("1.3.0") && t_ru.contains("1.3.0"));
-        // a GitHub answer carries no trusted date: the body falls back to the plain line
-        assert_eq!(b_en, en.t("update_check.up.newer.nodate"));
+        assert!(b_en.contains("2026-11-01"));
         assert_ne!(t_en, t_ru);
     }
 
@@ -2293,5 +2349,72 @@ mod tests {
         ] {
             assert!(!code.contains(bad), "raw widget left: {bad}");
         }
+    }
+
+    #[test]
+    fn install_kind_by_root() {
+        let roots = vec!["C:\Program Files".to_string()];
+        let p = std::path::Path::new("C:\Program Files\DDC\ddc-app.exe");
+        assert_eq!(install_kind(p, &roots), "installed");
+        let q = std::path::Path::new("D:\tools\ddc-app.exe");
+        assert_eq!(install_kind(q, &roots), "portable");
+        assert_eq!(install_kind(q, &[]), "portable");
+    }
+
+    #[test]
+    fn the_day_is_read_strictly() {
+        for (s, want) in [
+            ("2026-12-03T15:00:46Z", "2026-12-03"),
+            ("2024-02-29T00:00:00Z", "2024-02-29"),
+            ("2026-02-29T00:00:00Z", ""),
+            ("2026-13-01T00:00:00Z", ""),
+            ("2026-12-03 15:00:46", ""),
+            ("2026-12-03T15:00:46+01:00", ""),
+            ("2026-12-03T25:00:46Z", ""),
+            ("26-12-03T15:00:46Z", ""),
+            ("2026-12-0\u{0661}T15:00:46Z", ""),
+            ("", ""),
+        ] {
+            assert_eq!(release_day(s), want, "{s}");
+        }
+        let mut v: serde_json::Value = serde_json::from_str(&gh("v1.3.0", "")).unwrap();
+        v["published_at"] = "yesterday".into();
+        let Status::Newer(r) = evaluate("1.2.3", &v.to_string()).status else { panic!() };
+        assert_eq!(r.date, "", "no date when it does not parse");
+    }
+
+    /// A saved copy of the public `/releases/latest` answer (v1.6.2, 2026-12-03).
+    const REAL: &str = include_str!("../testdata/github_latest_v1_6_2.json");
+
+    #[test]
+    fn a_real_github_answer_is_read() {
+        assert_eq!(evaluate("1.6.2", REAL).status, Status::Current);
+        assert_eq!(evaluate("1.7.0", REAL).status, Status::Current);
+        let Status::Newer(r) = evaluate("1.6.1", REAL).status else { panic!("newer expected") };
+        assert_eq!((r.version.as_str(), r.date.as_str()), ("1.6.2", "2026-12-03"));
+        assert_eq!(r.url, format!("{RELEASES}tag/v1.6.2"));
+        let lines: Vec<&str> = r.summary.lines().collect();
+        assert!(!lines.is_empty() && lines.len() <= 8, "{lines:?}");
+        assert!(lines.iter().all(|l| l.starts_with("- ") && !l.contains("http") && !l.contains('<') && !l.contains('`')));
+        assert!(!r.summary.contains("Which file to download"), "only the What is new part");
+        assert!(lines[0].contains("assistant"), "{lines:?}");
+    }
+
+    #[test]
+    fn a_real_answer_as_draft_prerelease_or_web_tag_gives_no_notice() {
+        let base: serde_json::Value = serde_json::from_str(REAL).unwrap();
+        for (k, v) in [
+            ("draft", serde_json::json!(true)),
+            ("prerelease", serde_json::json!(true)),
+            ("tag_name", serde_json::json!("v1.6.3-web.1")),
+            ("tag_name", serde_json::json!("v1.7.0-beta.1")),
+        ] {
+            let mut x = base.clone();
+            x[k] = v;
+            let o = evaluate("1.6.1", &x.to_string());
+            assert!(matches!(o.status, Status::Unknown(_)), "{k}");
+            assert!(notes(&o, "", false, "1.6.1", "").is_empty(), "{k}");
+        }
+        assert!(matches!(evaluate("1.6.1", &base.to_string()).status, Status::Newer(_)));
     }
 }
