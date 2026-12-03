@@ -3,17 +3,60 @@
 //! `ddc tool <name> <json> [--project in.ddc] [--out out.ddc]`: one tool of the assistant's
 //! catalog (the ones MCP offers) on a project, no window and no model. A read prints its
 //! answer; a write is queued and, with `--out`, applied to a copy as one undo step and saved.
+//! `ddc tool list` and `ddc tool show <name>` print the catalog itself: names, summaries and
+//! argument schemas are read from `ddc_ai::catalog`, never restated here.
 
 use std::ffi::OsString;
 use std::path::PathBuf;
 
+use ddc_ai::catalog::{self, Access, ToolSpec};
+use ddc_ai::convo::Mode;
 use ddc_app::ai::headless::call_tool;
 use serde_json::{json, Value};
 
 use crate::{EXIT_FAILED, EXIT_OK, LOG_SCHEMA};
 
+pub const USAGE: &str = "ddc tool <name> [<json>|@file.json] [--project <in.ddc>] [--out <out.ddc>] [--force] [--json]
+ddc tool list [--json]
+ddc tool show <name> [--json]
+
+Runs one tool of the assistant's catalog (the ones an MCP agent sees) on a copy of the project:
+no window, no model, no key. A read prints its answer. A write is queued; with --out it is
+applied as one undo step and saved to --out (never over --project).
+
+  list         every tool: name, read or write, one-line description
+  show <name>  the description and the argument schema of one tool
+  <json>       the arguments, one JSON object (quote it), or @file.json
+
+Element filter: a tool argument named filter (or target) takes one text, the same words as
+the editor's search box:
+  category=wall      a category: wall, door, window, floor, room, ... (a bare word works: wall)
+  level=2            a level; quote a name in full: level=\"Floor 3\". A bare level=3 is the
+                     third level by elevation
+  type=Masonry       any property: key=value. Also != < <= > >= and ~ (text contains)
+  fire_rating=empty  empty or none: the property is not set
+  #12                one element by id; a word with no operator matches type, name or mark
+Words are joined by AND; use  or , not  and (...) for the rest. Numbers are in the project's
+units with a point decimal (width>=1.5).
+
+Examples:
+  ddc tool query_elements '{\"filter\":\"category=wall\"}' --project house.ddc
+  ddc tool quantities '{\"target\":\"door level=2\",\"group_by\":\"type\"}' --project house.ddc
+  ddc tool create_elements '{\"title\":\"Wall\",\"cat\":\"wall\",\"items\":[{\"a\":[0,0],\"b\":[5,0]}]}' --project house.ddc --out house2.ddc
+
+Unknown tool or wrong argument: the error names the valid tools or fields. Run ddc tool list.
+";
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Action {
+    Call,
+    List,
+    Show,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct ToolArgs {
+    pub action: Action,
     pub name: String,
     pub args: Value,
     pub project: Option<PathBuf>,
@@ -40,7 +83,19 @@ pub fn parse(rest: &[OsString]) -> Result<(ToolArgs, bool, bool, bool), String> 
             _ => pos.push(a),
         }
     }
-    let name = pos.first().cloned().ok_or("tool: missing the tool name")?;
+    let name = pos.first().cloned().ok_or("tool: missing the tool name (try ddc tool list)")?;
+    if name == "list" || name == "show" {
+        let (action, want) = if name == "list" { (Action::List, 1) } else { (Action::Show, 2) };
+        if pos.len() != want {
+            return Err(match action {
+                Action::List => "tool list: takes no arguments".into(),
+                _ => "tool show: needs exactly one tool name (try ddc tool list)".into(),
+            });
+        }
+        let name = pos.get(1).cloned().unwrap_or_default();
+        let args = ToolArgs { action, name, args: json!({}), project: None, out: None };
+        return Ok((args, json, quiet, force));
+    }
     if pos.len() > 2 {
         return Err("tool: too many arguments; quote the JSON".into());
     }
@@ -66,6 +121,7 @@ pub fn parse(rest: &[OsString]) -> Result<(ToolArgs, bool, bool, bool), String> 
     }
     Ok((
         ToolArgs {
+            action: Action::Call,
             name,
             args,
             project,
@@ -77,7 +133,176 @@ pub fn parse(rest: &[OsString]) -> Result<(ToolArgs, bool, bool, bool), String> 
     ))
 }
 
+/// The tools a command-line call reaches: the chat's catalog at the proposing tier, without
+/// the tools that need images.
+fn tools() -> Vec<&'static ToolSpec> {
+    let ceiling = ddc_ai::registry::mode_ceiling(Mode::Propose);
+    catalog::catalog().iter().filter(|s| catalog::allowed_at(s, ceiling, false)).collect()
+}
+
+fn is_read(s: &ToolSpec) -> bool {
+    s.access == Access::Read && s.read_only()
+}
+
+fn mode_word(s: &ToolSpec) -> &'static str {
+    if is_read(s) {
+        "read"
+    } else {
+        "write"
+    }
+}
+
+/// The first sentence, cut to one line.
+fn one_line(text: &str) -> String {
+    let t = text.trim();
+    let end = t.find(". ").map_or(t.len(), |i| i + 1);
+    let first = t[..end].trim_end_matches('.');
+    if first.chars().count() > 100 {
+        let cut: String = first.chars().take(97).collect();
+        format!("{}...", cut.trim_end())
+    } else {
+        first.to_string()
+    }
+}
+
+/// One schema node as a short phrase: `string`, `integer`, `array of object`, `a | b | c`.
+fn type_word(v: &Value) -> String {
+    if let Some(e) = v.get("enum").and_then(Value::as_array) {
+        return e.iter().filter_map(Value::as_str).collect::<Vec<_>>().join(" | ");
+    }
+    if let Some(o) = v.get("oneOf").and_then(Value::as_array) {
+        return o.iter().map(type_word).collect::<Vec<_>>().join(" or ");
+    }
+    match v.get("type").and_then(Value::as_str) {
+        Some("array") => format!("array of {}", v.get("items").map_or("any".into(), type_word)),
+        Some(t) => t.to_string(),
+        None => "any".to_string(),
+    }
+}
+
+/// The fields of an object schema, indented; nested objects one level deeper.
+fn fields(schema: &Value, depth: usize, out: &mut String) {
+    let Some(props) = schema.get("properties").and_then(Value::as_object) else { return };
+    let req: Vec<&str> = schema
+        .get("required")
+        .and_then(Value::as_array)
+        .map(|r| r.iter().filter_map(Value::as_str).collect())
+        .unwrap_or_default();
+    for (k, v) in props {
+        let pad = "  ".repeat(depth);
+        let need = if req.contains(&k.as_str()) { "required" } else { "optional" };
+        let d = v.get("description").and_then(Value::as_str).unwrap_or("");
+        let sep = if d.is_empty() { "" } else { ": " };
+        out.push_str(&format!("{pad}{k} ({}, {need}){sep}{d}\n", type_word(v)));
+        if depth < 4 {
+            fields(v, depth + 1, out);
+            if let Some(items) = v.get("items") {
+                fields(items, depth + 1, out);
+            }
+            if let Some(o) = v.get("oneOf").and_then(Value::as_array) {
+                for x in o {
+                    fields(x, depth + 1, out);
+                }
+            }
+        }
+    }
+}
+
+fn input_schema(s: &ToolSpec) -> Value {
+    (s.input)().to_json()
+}
+
+fn list(json_out: bool) -> (String, i32) {
+    let all = tools();
+    if json_out {
+        let t: Vec<Value> = all
+            .iter()
+            .map(|s| json!({"name": s.name, "access": mode_word(s), "kind": s.kind.as_str(), "summary": one_line(s.summary)}))
+            .collect();
+        let v = json!({"schema": LOG_SCHEMA, "command": "tool list", "exit": EXIT_OK, "tools": t});
+        return (v.to_string(), EXIT_OK);
+    }
+    let w = all.iter().map(|s| s.name.len()).max().unwrap_or(0);
+    let mut s = String::new();
+    for t in &all {
+        s += &format!("{:<w$}  {:<5}  {}\n", t.name, mode_word(t), one_line(t.summary));
+    }
+    s += &format!("{} tools; ddc tool show <name> prints the arguments\n", all.len());
+    (s, EXIT_OK)
+}
+
+/// The names to offer for a mistyped tool name: the nearest one first, then all.
+fn unknown_tool(name: &str) -> String {
+    let all = tools();
+    let names: Vec<&str> = all.iter().map(|s| s.name).collect();
+    let shown: String = name.chars().filter(|c| !c.is_control()).take(60).collect();
+    let near = ddc_ai::schema::closest_name(name, &names)
+        .map(|n| format!("; did you mean {n}"))
+        .unwrap_or_default();
+    format!("unknown tool: {shown}{near}; the tools are: {} (ddc tool list)", names.join(", "))
+}
+
+fn show(name: &str, json_out: bool) -> (String, i32) {
+    let Some(s) = tools().into_iter().find(|s| s.name == name) else {
+        let e = unknown_tool(name);
+        let t = if json_out {
+            json!({"schema": LOG_SCHEMA, "command": "tool show", "exit": EXIT_FAILED, "error": e}).to_string()
+        } else {
+            format!("error: {e}\n")
+        };
+        return (t, EXIT_FAILED);
+    };
+    let schema = input_schema(s);
+    let text = ddc_ai::limits::with_limits(s.name, s.summary);
+    if json_out {
+        let v = json!({"schema": LOG_SCHEMA, "command": "tool show", "exit": EXIT_OK, "name": s.name,
+            "access": mode_word(s), "kind": s.kind.as_str(), "summary": text, "input_schema": schema});
+        return (v.to_string(), EXIT_OK);
+    }
+    let mut out = format!("{} ({})\n{}\n\nArguments:\n", s.name, mode_word(s), text);
+    let before = out.len();
+    fields(&schema, 1, &mut out);
+    if out.len() == before {
+        out += "  none\n";
+    }
+    out += &format!("\nExample: ddc tool {} '{{...}}' --project <in.ddc>\n", s.name);
+    (out, EXIT_OK)
+}
+
+/// Before any project is opened: the tool must exist and the arguments must fit its schema.
+/// The error names the valid tools, or the valid fields.
+fn check(name: &str, args: &Value) -> Result<(), String> {
+    let Some(s) = tools().into_iter().find(|s| s.name == name) else {
+        return Err(unknown_tool(name));
+    };
+    catalog::validate(s, args).map_err(|e| {
+        let mut f = String::new();
+        fields(&input_schema(s), 0, &mut f);
+        let names: Vec<String> = f
+            .lines()
+            .filter(|l| !l.starts_with(' '))
+            .filter_map(|l| l.split(" (").next())
+            .map(String::from)
+            .collect();
+        let valid = if names.is_empty() { "no fields".to_string() } else { names.join(", ") };
+        format!("{name}: {e}; fields: {valid} (ddc tool show {name})")
+    })
+}
+
 pub fn run(a: &ToolArgs, json_out: bool, _quiet: bool) -> (String, i32) {
+    match a.action {
+        Action::List => return list(json_out),
+        Action::Show => return show(&a.name, json_out),
+        Action::Call => {}
+    }
+    if let Err(e) = check(&a.name, &a.args) {
+        let t = if json_out {
+            json!({"schema": LOG_SCHEMA, "command": "tool", "exit": EXIT_FAILED, "tool": a.name, "error": true, "result": e}).to_string()
+        } else {
+            format!("error: {e}\n")
+        };
+        return (t, EXIT_FAILED);
+    }
     let r = call_tool(a.project.as_deref(), a.out.as_deref(), &a.name, &a.args);
     let code = if r.is_error { EXIT_FAILED } else { EXIT_OK };
     if json_out {
