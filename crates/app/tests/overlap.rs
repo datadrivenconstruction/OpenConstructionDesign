@@ -175,17 +175,16 @@ fn toasts(a: &mut EditorApp) {
     a.sh.toasts.push(Level::Success, "Saved", None);
 }
 
+thread_local! {
+    static RECENT: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// A command runs while the window is open, so the recent commands show.
 fn recent() {
-    for c in [
-        "view.zoom_fit",
-        "arch.wall",
-        "mod.move",
-        "mod.copy",
-        "edit.undo",
-        "view.3d",
-    ] {
+    for c in ["arch.wall", "mod.move", "mod.copy", "edit.undo", "view.3d"] {
         ddc_ui::frecency::note(c);
     }
+    RECENT.with(|r| r.set(true));
 }
 
 fn chat(a: &mut EditorApp, which: &str) {
@@ -437,7 +436,15 @@ fn area_name(ctx: &egui::Context, id: Id, rect: Rect) -> String {
     if bar == Some(rect) {
         return "v3d_bar".into();
     }
-    format!("area.{:04x}", id.value() >> 48)
+    // ids that depend on the pane they are drawn in
+    match id.value() >> 48 {
+        0xa971 | 0x73e9 => "v3d_hint".into(),
+        0x084a => "v3d_walk".into(),
+        0xab93 => "v3d_perf".into(),
+        0x3866 => "v3d_box".into(),
+        0x43e8 => "ddc.selection_bar".into(),
+        n => format!("area.{n:04x}"),
+    }
 }
 
 fn lay_out(a: &mut EditorApp, (w, h): (f32, f32), scale: f32) -> Picture {
@@ -461,6 +468,9 @@ fn lay_out(a: &mut EditorApp, (w, h): (f32, f32), scale: f32) -> Picture {
                 ..Default::default()
             },
         );
+        if n == 2 && RECENT.with(|r| r.get()) {
+            ddc_ui::frecency::note("view.zoom_fit");
+        }
         out = Some(ctx.run(input, |c| a.ui(c, None)));
     }
     let view = a.chrome.fold.canvas.unwrap_or(screen);
@@ -801,6 +811,7 @@ fn run(lang: Lang) {
                 a.chrome.start.open = false;
                 a.prefs.first_run_done = true;
                 a.prefs.onboarded = true;
+                a.quick.tips.open = false;
                 ddc_app::set_ui_lang(lang);
                 build(&mut a);
                 let mut f = Faults::default();
@@ -851,6 +862,17 @@ fn run(lang: Lang) {
         }
     }
     let code = lang.code();
+    for n in [
+        "ddc.toasts",
+        "v3d_bar",
+        "ddc.quick.bar",
+        "ddc.quick.tips",
+        "ddc.ai.legend",
+        "ix_hint_card",
+        "o5.strip",
+    ] {
+        assert!(seen.contains(n), "no scene shows {n}");
+    }
     println!("{code}: {pictures} pictures, things seen: {seen:?}");
     let known: Vec<Known> = known()
         .into_iter()
