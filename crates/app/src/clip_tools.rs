@@ -304,9 +304,6 @@ pub(crate) fn delete_extra(a: &EditorApp) -> crate::editor::delete::Extra {
 pub(crate) fn items(a: &EditorApp) -> Items {
     let mut out: Items = a.ed.selection.iter().filter_map(|s| sel_item(*s)).collect();
     out.extend(a.view.e3.sel.iter().filter_map(|p| pick_item(*p)));
-    if let Some(s) = crate::solid_tools::selected() {
-        out.push(("solid".to_string(), s));
-    }
     out.extend(edge_items(a));
     let mut seen = std::collections::HashSet::new();
     out.retain(|x| seen.insert(x.clone()));

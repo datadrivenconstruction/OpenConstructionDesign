@@ -238,8 +238,12 @@ impl Editor {
     /// Level outlines and a selection without vanished elements (called from `reload`).
     pub(super) fn struct_reload(&mut self) {
         self.struct_fp = StructFp::load(&self.model, self.level, self.hosted);
-        let fp = &self.struct_fp;
+        let (fp, m) = (&self.struct_fp, &self.model);
         self.selection.retain(|s| {
+            // a solid picked in 3D may stand on another level: only a deleted one goes
+            if let Sel::Ext(crate::scene_ids::EXT_SOLID, id) = s {
+                return m.solid(*id).is_ok();
+            }
             !matches!(s, Sel::Ext(c, id)
                 if (is_struct(*c)
                     || *c == crate::scene_ids::EXT_FITTING
