@@ -282,7 +282,27 @@ pub fn canon(k: &str) -> String {
 }
 
 /// Length fields: values in project units (mm / feet-inches).
-const LENGTHS: [&str; 7] = ["width", "height", "sill", "along", "length", "thickness", "offset"];
+const LENGTHS: [&str; 9] = ["width", "height", "sill", "along", "length", "thickness", "offset", "leg", "spacing2"];
+
+/// A bare number of this field is in project units; of any other field it is as stored (SI).
+pub(crate) fn is_length(key: &str) -> bool {
+    LENGTHS.contains(&key)
+}
+
+/// Stored text (metres) of a length in tool text: bare numbers as [`is_length`] says, any unit named.
+pub(crate) fn tool_metres(key: &str, text: &str, u: Units) -> Option<String> {
+    let t = tool_text(text)?;
+    let body = t.trim();
+    let body = body.strip_prefix(['+', '-']).map_or(body, str::trim_start);
+    let key = match is_length(key) {
+        true => key,
+        // machine text has no UI language: the invariant form is the bare number
+        false if ddc_model::parse_invariant(body).is_some() => return Some(t),
+        false => LENGTHS[0],
+    };
+    let v = qnum_in(key, text, u, NumIn::Tool)?;
+    Some(((v * 1e9).round() / 1e9).to_string())
+}
 
 /// `L2` / Cyrillic `U2` / Cyrillic `E2` level prefixes: level 2.
 fn level_short(w: &str) -> Option<String> {
@@ -1340,34 +1360,16 @@ pub fn summary(rows: &[&Row], ru: bool) -> String {
         if n == 0 {
             continue;
         }
-        let w = if ru {
-            let forms: [&str; 3] = match c {
-                "wall" => ["\u{441}\u{442}\u{435}\u{43d}\u{430}", "\u{441}\u{442}\u{435}\u{43d}\u{44b}", "\u{441}\u{442}\u{435}\u{43d}"],
-                "door" => ["\u{434}\u{432}\u{435}\u{440}\u{44c}", "\u{434}\u{432}\u{435}\u{440}\u{438}", "\u{434}\u{432}\u{435}\u{440}\u{435}\u{439}"],
-                "window" => ["\u{43e}\u{43a}\u{43d}\u{43e}", "\u{43e}\u{43a}\u{43d}\u{430}", "\u{43e}\u{43a}\u{43e}\u{43d}"],
-                "opening" => ["\u{43f}\u{440}\u{43e}\u{451}\u{43c}", "\u{43f}\u{440}\u{43e}\u{451}\u{43c}\u{430}", "\u{43f}\u{440}\u{43e}\u{451}\u{43c}\u{43e}\u{432}"],
-                "curtain" => ["\u{43d}\u{430}\u{432}\u{435}\u{441}\u{43d}\u{430}\u{44f} \u{441}\u{442}\u{435}\u{43d}\u{430}", "\u{43d}\u{430}\u{432}\u{435}\u{441}\u{43d}\u{44b}\u{435} \u{441}\u{442}\u{435}\u{43d}\u{44b}", "\u{43d}\u{430}\u{432}\u{435}\u{441}\u{43d}\u{44b}\u{445} \u{441}\u{442}\u{435}\u{43d}"],
-                "floor" => ["\u{43f}\u{435}\u{440}\u{435}\u{43a}\u{440}\u{44b}\u{442}\u{438}\u{435}", "\u{43f}\u{435}\u{440}\u{435}\u{43a}\u{440}\u{44b}\u{442}\u{438}\u{44f}", "\u{43f}\u{435}\u{440}\u{435}\u{43a}\u{440}\u{44b}\u{442}\u{438}\u{439}"],
-                _ => ["\u{43f}\u{43e}\u{43c}\u{435}\u{449}\u{435}\u{43d}\u{438}\u{435}", "\u{43f}\u{43e}\u{43c}\u{435}\u{449}\u{435}\u{43d}\u{438}\u{44f}", "\u{43f}\u{43e}\u{43c}\u{435}\u{449}\u{435}\u{43d}\u{438}\u{439}"],
-            };
-            let (m10, m100) = (n % 10, n % 100);
-            forms[if m10 == 1 && m100 != 11 {
-                0
-            } else if (2..=4).contains(&m10) && !(12..=14).contains(&m100) {
-                1
-            } else {
-                2
-            }]
-            .to_string()
-        } else {
-            let s = lower(cat_label(c, false));
-            if n == 1 {
-                s
-            } else {
-                format!("{s}s")
-            }
+        let key = match c {
+            "wall" => "query.n.wall",
+            "door" => "query.n.door",
+            "window" => "query.n.window",
+            "opening" => "query.n.opening",
+            "curtain" => "query.n.curtain",
+            "floor" => "query.n.floor",
+            _ => "query.n.room",
         };
-        parts.push(format!("{n} {w}"));
+        parts.push(crate::tr_n_lang(ru, key, n as u64));
     }
     parts.join(", ")
 }
@@ -2092,7 +2094,7 @@ pub fn extras(ed: &Editor, q: &str, ru: bool) -> (Vec<Extra>, bool) {
     }
     // library families by name, in the language of the UI and by synonym ("bed")
     if t.chars().count() >= 2 {
-        let lang = if ru { ddc_ui::Lang::Ru } else { ddc_ui::Lang::En };
+        let lang = crate::flag_lang(ru);
         let known = crate::ai::fam_find::known(&ed.model, crate::complib::user_dir().as_deref());
         for k in crate::ai::fam_find::rank(known, t, None, None).into_iter().take(2) {
             v.push(Extra {
@@ -2216,12 +2218,7 @@ pub fn palette_feed(app: &mut EditorApp, ctx: &egui::Context) {
     p.extras = ex;
     p.extras_first = first;
     p.extras_for = Some(q);
-    p.extras_head = if ru {
-        "\u{42d}\u{43b}\u{435}\u{43c}\u{435}\u{43d}\u{442}\u{44b}, \u{432}\u{438}\u{434}\u{44b}, \u{444}\u{438}\u{43b}\u{44c}\u{442}\u{440}\u{44b}"
-    } else {
-        "Elements, views, filters"
-    }
-    .into();
+    p.extras_head = crate::tr_lang(ru, "query.pal.head", &[]).into();
 }
 
 /// Select the results; if they are all on one other level, switch to it.
@@ -2338,7 +2335,8 @@ pub fn props_bulk(ui: &mut egui::Ui, ru: bool, ed: &mut Editor, cat: &str) {
         .iter()
         .filter(|r| want.contains(&r.sel) && cat_is(r, cat))
         .collect();
-    let various = if ru { "<\u{440}\u{430}\u{437}\u{43d}\u{44b}\u{435}>" } else { "<varies>" };
+    let t = |k: &str| crate::tr_lang(ru, k, &[]);
+    let various = t("quick.various");
     let common = |f: &dyn Fn(&Row) -> String| -> String {
         match rs.first().map(|r| f(r)) {
             Some(v) if rs.iter().all(|r| f(r) == v) => v,
@@ -2357,23 +2355,19 @@ pub fn props_bulk(ui: &mut egui::Ui, ru: bool, ed: &mut Editor, cat: &str) {
             )
         }
     });
-    let tip = if ru {
-        "Enter — \u{43f}\u{440}\u{438}\u{43c}\u{435}\u{43d}\u{438}\u{442}\u{44c} \u{43a}\u{43e} \u{432}\u{441}\u{435}\u{43c} \u{432}\u{44b}\u{431}\u{440}\u{430}\u{43d}\u{43d}\u{44b}\u{43c} (\u{43e}\u{434}\u{438}\u{43d} \u{448}\u{430}\u{433} \u{43e}\u{442}\u{43c}\u{435}\u{43d}\u{44b})"
-    } else {
-        "Enter — apply to all selected (one undo step)"
-    };
+    let tip = t("query.bulk.tip");
     // (an unparsed assignment: the name with quotes as is) or the formula text
     let mut todo: Option<Result<Assign, String>> = None;
     let mine: Vec<Sel> = rs.iter().map(|r| r.sel).collect();
     crate::ui_kit::props(ui, "q.bulk", |ui| {
         if cat == "room" {
-            for (k, (key, ru_l, en_l)) in [("name", "\u{418}\u{43c}\u{44f}", "Name"), ("mark", "\u{41d}\u{43e}\u{43c}\u{435}\u{440}", "Number")]
+            for (k, (key, label)) in [("name", "query.bulk.name"), ("mark", "query.bulk.number")]
                 .into_iter()
                 .enumerate()
             {
-                let l = if ru { ru_l } else { en_l };
+                let l = t(label);
                 if let Some(v) =
-                    crate::ui_kit::kv_edit(ui, l, &mut rb[k], "", tip).filter(|v| v != various)
+                    crate::ui_kit::kv_edit(ui, &l, &mut rb[k], "", &tip).filter(|v| *v != various)
                 {
                     todo = Some(Ok(Assign {
                         key: key.into(),
@@ -2382,22 +2376,14 @@ pub fn props_bulk(ui: &mut egui::Ui, ru: bool, ed: &mut Editor, cat: &str) {
                 }
             }
         }
-        let l = if ru { "\u{424}\u{43e}\u{440}\u{43c}\u{443}\u{43b}\u{430}" } else { "Formula" };
-        if let Some(v) = crate::ui_kit::kv_edit(ui, l, &mut f, "", tip) {
+        if let Some(v) = crate::ui_kit::kv_edit(ui, &t("query.bulk.formula"), &mut f, "", &tip) {
             let v = v.trim().trim_start_matches("->").trim().to_string();
             if !v.is_empty() {
                 todo = Some(Err(format!("-> {v}")));
             }
         }
     });
-    crate::ui_kit::hint(
-        ui,
-        if ru {
-            "\u{424}\u{43e}\u{440}\u{43c}\u{443}\u{43b}\u{430} \u{434}\u{43b}\u{44f} \u{432}\u{441}\u{435}\u{445}: \u{448}\u{438}\u{440}\u{438}\u{43d}\u{430}=\u{448}\u{438}\u{440}\u{438}\u{43d}\u{430}+100"
-        } else {
-            "Formula for all: width=width+100"
-        },
-    );
+    crate::ui_kit::hint(ui, &t("query.bulk.hint"));
     if let Some(t) = todo {
         let r = match t {
             Ok(a) => assign(ed, &mine, &[a]).map(|_| ()),
@@ -2750,6 +2736,23 @@ mod tests {
     }
 
     #[test]
+    fn found_elements_are_counted_in_the_interface_language() {
+        use ddc_ui::i18n::{Catalog, Lang};
+        let ed = scene();
+        let all = rows(&ed);
+        let walls: Vec<&Row> = all.iter().filter(|r| r.cat == "wall").collect();
+        assert!(walls.len() > 1);
+        let n = walls.len() as u64;
+        assert_eq!(summary(&walls, false), format!("{n} walls"));
+        assert_eq!(crate::with_test_locale(Lang::De, || summary(&walls, false)), format!("{n} Wände"));
+        assert_eq!(summary(&walls, true), Catalog::new(Lang::Ru).plural("query.n.wall", n));
+        let (en, ar) = (Catalog::new(Lang::En), Catalog::new(Lang::Ar));
+        for k in ["query.pal.head", "query.bulk.tip", "query.bulk.hint"] {
+            assert_ne!(en.t(k), ar.t(k), "{k}");
+        }
+    }
+
+    #[test]
     fn the_palette_finds_a_family_by_its_name_or_its_russian_name() {
         let ed = scene();
         let (ex, _) = extras(&ed, "bed", false);
@@ -2874,6 +2877,32 @@ mod tests {
         assert_eq!(qnum_in("count", "1,000,000", m, NumIn::Tool), Some(1_000_000.0));
         assert!(check_tool_numbers("door name=\"1,5\"").is_ok(), "quoted text is not a number");
         assert!(check_tool_numbers("door mark=A1,5").is_ok(), "a number glued to a word is text");
+    }
+
+    #[test]
+    fn a_length_of_a_tool_reads_signs_commas_and_units() {
+        let m = |k: &str, v: &str| tool_metres(k, v, Units::Metric);
+        let s = |v: &str| Some(v.to_string());
+        // a bare number of any other length is metres, in every spelling
+        assert_eq!(m("base_offset", "0.5"), s("0.5"));
+        assert_eq!(m("base_offset", "-0.5"), s("-0.5"));
+        assert_eq!(m("base_offset", "1,000.5"), s("1000.5"));
+        assert_eq!(m("base_offset", "- 0.5"), s("- 0.5"));
+        assert_eq!(tool_metres("base_offset", "-0.5", Units::Imperial), s("-0.5"));
+        // a bare number of a listed length is in project units
+        assert_eq!(m("offset", "-500"), s("-0.5"));
+        assert_eq!(m("offset", "1,000.5"), s("1.0005"));
+        // a named unit is read for every length
+        assert_eq!(m("base_offset", "-500 mm"), s("-0.5"));
+        assert_eq!(m("base_offset", "-0.5 m"), s("-0.5"));
+        assert_eq!(m("offset", "-0.5 m"), s("-0.5"));
+        assert_eq!(tool_metres("base_offset", "6\"", Units::Imperial), s("0.1524"));
+        // a lone comma is ambiguous, with a unit or without
+        for k in ["base_offset", "offset"] {
+            for v in ["1,5", "1,000", "-1,5", "1,5 m"] {
+                assert_eq!(m(k, v), None, "{k} {v}");
+            }
+        }
     }
 
     #[test]

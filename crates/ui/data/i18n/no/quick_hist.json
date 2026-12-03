@@ -12,7 +12,7 @@
  "cmd.app.hud": "Egenskaper ved markøren",
  "cmd.app.recent_bar": "Linje med nylige kommandoer",
  "cmd.set.theme": "Bytt tema (lys / mørk)",
- "cmd.set.lang": "Bytt språk (RU / EN)",
+ "cmd.set.lang": "Bytt språk",
  "tip.palette.title": "Kommandopalett",
  "tip.palette.text": "Mellomrom eller Ctrl+K finner en hvilken som helst kommando fra noen få bokstaver. Hyppige kommandoer havner øverst.",
  "tip.args.title": "Kommandoer med verdier",

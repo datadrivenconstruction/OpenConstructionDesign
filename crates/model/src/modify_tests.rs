@@ -1136,3 +1136,38 @@ fn lone_opening_mirror_stays_hosted_and_turns_its_hand_or_side() {
     assert!(f.m.rotate_elements(&[Target::Opening(d)], (0.0, 0.0), 1.0, false).is_err());
     assert_eq!(db_hash(&f.m), h);
 }
+
+#[test]
+fn lift_raises_every_kind_with_a_height_and_undo_restores() {
+    let mut f = fx();
+    let w = f.wall((0.0, 0.0), (10.0, 0.0));
+    let d = f.door(w, 1.0);
+    let footing = f
+        .m
+        .add_footing(&crate::FootingSpec {
+            level: f.lv,
+            column: None,
+            at: (20.0, 0.0),
+            rotation: 0.0,
+            round: false,
+            steps: vec![crate::FootingStep { w: 1.0, l: 1.0, h: 0.5 }],
+            top_offset: 0.0,
+            material: "C".into(),
+        })
+        .unwrap();
+    let top = |f: &Fx, sql: &str| -> f64 { f.m.sql().query_row(sql, [], |r| r.get(0)).unwrap() };
+    let (base, sill) = (top(&f, "SELECT base_offset FROM wall"), top(&f, "SELECT sill FROM opening"));
+    let h = db_hash(&f.m);
+    f.m.lift_elements(&[Target::Wall(w), Target::Opening(d), Target::Footing(footing)], 0.4).unwrap();
+    close(top(&f, "SELECT base_offset FROM wall"), base + 0.4);
+    close(top(&f, "SELECT sill FROM opening"), sill);
+    close(top(&f, "SELECT top_offset FROM iso_footing"), 0.4);
+    f.m.undo().unwrap();
+    assert_eq!(db_hash(&f.m), h);
+    // a door cannot leave its wall, and what has no height is refused; nothing changes
+    assert!(f.m.lift_elements(&[Target::Opening(d)], 50.0).is_err());
+    let sep = f.m.add_room_sep(&crate::SepSpec { level: f.lv, a: (0.0, 5.0), b: (5.0, 5.0) }).unwrap();
+    let h = db_hash(&f.m);
+    assert!(f.m.lift_elements(&[Target::Wall(w), Target::RoomSep(sep)], 0.4).is_err());
+    assert_eq!(db_hash(&f.m), h);
+}

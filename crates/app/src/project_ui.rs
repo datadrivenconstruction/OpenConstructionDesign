@@ -1519,6 +1519,7 @@ pub fn file_menu(
     }
     ddc_ui::widgets::menu_sub(ui, th, Some("save-as"), &m.export_label, true, |ui| {
         for (id, label, tip) in &m.export {
+            let off = crate::web_files::off(id);
             let row = ddc_ui::widgets::menu_item_icon(
                 ui,
                 th,
@@ -1526,9 +1527,9 @@ pub fn file_menu(
                 label,
                 "",
                 ddc_ui::widgets::MenuTone::Normal,
-                true,
+                off.is_none(),
             )
-            .on_hover_text(tip.as_str());
+            .on_hover_text(crate::web_files::tip(id, tip));
             if row.clicked() {
                 fire.push((*id).into());
                 ui.close();

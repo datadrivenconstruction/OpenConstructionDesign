@@ -261,18 +261,21 @@ fn body(ui: &mut egui::Ui, cx: &Cx, w: &mut CircuitEdit, acts: &mut Vec<Act>) {
     let _ = th;
 }
 
+/// Table families in list order: the international one, then the national one.
+const STD_ROWS: [(Standard, &str); 2] = [(Standard::Iec, "ce.standard.iec"), (Standard::Pue, "ce.standard.pue")];
+
 fn standard_row(ui: &mut egui::Ui, cx: &Cx, std: Standard, acts: &mut Vec<Act>) {
     let (cat, th) = (cx.cat, cx.th);
     ui.horizontal(|ui| {
         let lbl = cat.t("ce.standard");
         ui.label(RichText::new(&lbl).color(th.sem().text_secondary));
-        let names = [cat.t("ce.standard.pue"), cat.t("ce.standard.iec")];
+        let names = STD_ROWS.map(|r| cat.t(r.1));
         let items: Vec<&str> = names.iter().map(String::as_str).collect();
-        let mut i = (std == Standard::Iec) as usize;
+        let mut i = STD_ROWS.iter().position(|r| r.0 == std).unwrap_or(0);
         let before = i;
         widgets::dropdown(ui, th, "ce_standard", &mut i, &items, Some(th.d().row * PICK_W));
         if i != before {
-            let s = if i == 1 { Standard::Iec } else { Standard::Pue };
+            let s = STD_ROWS[i].0;
             acts.push(op(move |m| m.set_elec_standard(s)));
         }
     });
@@ -703,5 +706,10 @@ mod tests {
                 assert_ne!(&c.t(k), k, "{k} missing in {lang:?}");
             }
         }
+    }
+
+    #[test]
+    fn cable_tables_list_the_international_one_first() {
+        assert_eq!(STD_ROWS.map(|r| r.0), [Standard::Iec, Standard::Pue]);
     }
 }

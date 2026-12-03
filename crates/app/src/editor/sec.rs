@@ -125,10 +125,11 @@ impl Editor {
         self.views.iter().find(|(i, _)| *i == id).map(|(_, s)| s)
     }
 
-    /// The next free default section name (Russian "Section N").
+    /// The next free default section name ("Section N"), in the interface language.
     pub fn next_section_name(&self) -> String {
+        let word = crate::tr_lang(crate::ui_lang_now(), "edit_panels.sv.section", &[]);
         (1..)
-            .map(|k| format!("\u{420}\u{430}\u{437}\u{440}\u{435}\u{437} {k}"))
+            .map(|k| format!("{word} {k}"))
             .find(|n| !self.views.iter().any(|(_, s)| &s.name == n))
             .expect("free name")
     }
@@ -459,6 +460,27 @@ mod tests {
         e.handle(Event::Move(v2(6.0, 4.0)));
         e.handle(Event::Release(v2(6.0, 4.0)));
         e.set_mode(Mode::Select);
+    }
+
+    #[test]
+    fn a_new_section_is_named_in_the_interface_language() {
+        use ddc_ui::i18n::Lang;
+        for (l, first, second) in [(Lang::En, "Section 1", "Section 2"), (Lang::De, "Schnitt 1", "Schnitt 2")] {
+            let mut e = Editor::new_in_memory_in(l).unwrap();
+            e.tool.grid = 0.1;
+            crate::with_test_locale(l, || {
+                e.start_section();
+                e.handle(Event::Click(v2(3.0, -1.0)));
+                e.handle(Event::Click(v2(3.0, 5.0)));
+                e.handle(Event::Move(v2(5.0, 2.0)));
+                e.handle(Event::Click(v2(5.0, 2.0)));
+            });
+            assert_eq!(e.views.len(), 1);
+            assert_eq!(e.views[0].1.name, first);
+            assert_eq!(crate::with_test_locale(l, || e.next_section_name()), second);
+            // a stored name of another language is only another name
+            assert_eq!(crate::with_test_locale(Lang::Fr, || e.next_section_name()), "Coupe 1");
+        }
     }
 
     #[test]

@@ -38,6 +38,8 @@
  "mep.err.wrong_system": "Hindi akma sa sistema ang connector na ito.",
  "mep.err.two_systems": "Magkaibang sistema ang mga dulo ng ruta.",
  "mep.err.repair": "Hindi ligtas ayusin: may dugtungang hihiwalay o may tatamaan ang run. Ilipat ito nang mano-mano.",
+ "mep.err.repair_height": "Walang natitirang taas para sa hilig: nakapirmi ang dalawang dulo ng tubo. Itaas ang aparato o ibaba ang labasan.",
+ "mep.err.repair_climb": "Umaakyat ang tubo laban sa daloy kaya maiipon ang tubig. Ilatag itong muli nang mano-mano.",
  "mep.err.bad_route": "Maling taas o dalisdis ng ruta.",
  "mep.err.not_connected": "Hindi konektado ang connector na ito.",
  "mep.err.already_connected": "Konektado na ang connector na ito. Idiskonekta muna ito.",

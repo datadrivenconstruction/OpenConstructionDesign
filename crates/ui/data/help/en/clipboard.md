@@ -6,8 +6,6 @@
 
 Elements can be copied to the clipboard and pasted into other views, levels and projects. Paste keeps relative positions.
 
-**Status: planned.** Cut and paste (the clipboard is wired only for table cells) is not available in this build yet: the ribbon button is inactive. The steps below describe the intended workflow.
-
 ## steps
 1. Select elements.
 2. Copy - `Ctrl+C` ([[cmd:edit.copy]]); cut - `Ctrl+X` ([[cmd:edit.cut]]).

@@ -38,6 +38,8 @@
  "mep.err.wrong_system": "To przyłącze nie pasuje do systemu.",
  "mep.err.two_systems": "Końce trasy należą do różnych systemów.",
  "mep.err.repair": "Nie można bezpiecznie naprawić: połączenie by się rozeszło albo trasa by w coś uderzyła. Przesuń ją ręcznie.",
+ "mep.err.repair_height": "Brakuje wysokości na spadek: oba końce rury są stałe. Podnieś urządzenie albo obniż odpływ.",
+ "mep.err.repair_climb": "Rura wznosi się pod prąd i woda by w niej stała. Ułóż ją ponownie ręcznie.",
  "mep.err.bad_route": "Zła wysokość lub spadek trasy.",
  "mep.err.not_connected": "To przyłącze nie jest połączone.",
  "mep.err.already_connected": "To przyłącze jest już połączone. Najpierw je rozłącz.",

@@ -12,7 +12,7 @@
  "cmd.app.hud": "מאפיינים לפי הסמן",
  "cmd.app.recent_bar": "סרגל פקודות אחרונות",
  "cmd.set.theme": "החלפת ערכת נושא (בהיר / כהה)",
- "cmd.set.lang": "החלפת שפה (RU / EN)",
+ "cmd.set.lang": "החלפת שפה",
  "tip.palette.title": "פלטת פקודות",
  "tip.palette.text": "Space או Ctrl+K מוצאים כל פקודה מכמה אותיות. פקודות נפוצות עולות לראש הרשימה.",
  "tip.args.title": "פקודות עם ערכים",

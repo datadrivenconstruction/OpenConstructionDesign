@@ -84,14 +84,12 @@ pub fn show(ui: &mut egui::Ui, ed: &mut Editor, wall: i64) {
     let names = [auto, word(true), word(false)];
     let items: Vec<&str> = names.iter().map(String::as_str).collect();
     let mut at = Side::ALL.iter().position(|s| *s == cur).unwrap_or(0);
-    let changed = ui_kit::kv_dropdown(
-        ui,
-        &tr("wall_ext.label", &[]),
-        ("wall_ext", wall),
-        &mut at,
-        &items,
-    )
-    .changed();
+    let mut changed = false;
+    // a grid of its own: outside one the list cannot grow into the label's free room
+    ui_kit::props(ui, "wall_ext", |ui| {
+        let label = tr("wall_ext.label", &[]);
+        changed = ui_kit::kv_dropdown(ui, &label, ("wall_ext", wall), &mut at, &items).changed();
+    });
     if changed {
         if let Err(e) = set_side(ed, wall, Side::ALL[at]) {
             ed.status = Some(tr("geom.not_changed", &[("e", e.to_string().as_str())]));

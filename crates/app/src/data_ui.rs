@@ -223,15 +223,20 @@ fn export_gltf(a: &mut EditorApp) {
             .map(|p| p.name)
             .unwrap_or_default();
     let stem = safe_stem(&name);
-    let Some(p) = crate::file_pick::Dlg::new()
-        .set_title(a.sh.cat.t("data_export.gltf.title"))
-        .add_filter("glTF", &["glb"])
-        .set_file_name(format!("{stem}.glb"))
-        .save_file()
-    else {
-        return;
+    let web = crate::web_files::in_browser();
+    let path = if web {
+        PathBuf::from(format!("{stem}.glb"))
+    } else {
+        let Some(p) = crate::file_pick::Dlg::new()
+            .set_title(a.sh.cat.t("data_export.gltf.title"))
+            .add_filter("glTF", &["glb"])
+            .set_file_name(format!("{stem}.glb"))
+            .save_file()
+        else {
+            return;
+        };
+        glb_path(p)
     };
-    let path = glb_path(p);
     let title = if name.is_empty() {
         stem.as_str()
     } else {
@@ -248,7 +253,12 @@ fn export_gltf(a: &mut EditorApp) {
         eprintln!("glTF: {i}");
     }
     let shown = path.display().to_string();
-    match ddc_io::gltf::write_glb_file(&e.gltf, &path) {
+    let done = if web {
+        ddc_io::gltf::write_glb(&e.gltf).and_then(|b| crate::web_files::download(&shown, &b))
+    } else {
+        ddc_io::gltf::write_glb_file(&e.gltf, &path)
+    };
+    match done {
         Ok(()) if e.issues.is_empty() => status(
             a,
             "data_export.gltf.saved",
@@ -482,14 +492,13 @@ fn save_info(a: &mut EditorApp, b: &InfoBuf) -> bool {
 fn doc_lang_row(ui: &mut egui::Ui, th: &ddc_ui::Theme, cat: &ddc_ui::Catalog, form: &Form, v: &mut Option<String>) {
     let name = cat.t("data_export.info.doc_lang");
     form.row(ui, th, &name, |ui, _, w| {
-        let mut names = vec![cat.t("data_export.info.doc_lang_ui")];
-        names.extend(Lang::ALL.iter().map(|l| l.native_name().to_string()));
+        let names = crate::shell::settings_win::lang_names(cat.t("data_export.info.doc_lang_ui"));
         let items: Vec<&str> = names.iter().map(String::as_str).collect();
         let mut sel = v
             .as_deref()
-            .map_or(0, |c| Lang::ALL.iter().position(|l| *l == Lang::from_code(c)).map_or(0, |i| i + 1));
+            .map_or(0, |c| Lang::listed().iter().position(|l| *l == Lang::from_code(c)).map_or(0, |i| i + 1));
         if widgets::dropdown(ui, th, "data_export.info.doc_lang", &mut sel, &items, Some(w)).changed() {
-            *v = sel.checked_sub(1).map(|i| Lang::ALL[i].code().to_string());
+            *v = sel.checked_sub(1).map(|i| Lang::listed()[i].code().to_string());
         }
     });
 }

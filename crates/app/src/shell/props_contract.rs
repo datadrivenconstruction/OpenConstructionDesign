@@ -571,6 +571,9 @@ fn a_long_name_stays_inside_the_panel() {
 /// Languages of the open work section: two scripts wider than Latin, one right to left.
 const WORK_LANGS: [Lang; 5] = [Lang::En, Lang::Ru, Lang::De, Lang::Ja, Lang::Ar];
 
+/// Works that hold on the wall of `work_app`: the third one is switched off there.
+const WORK_COUNT: usize = 2;
+
 /// The wall panel with work and facts of every kind, so the work section is open.
 fn work_app(lang: Lang) -> EditorApp {
     use ddc_model::scope::{FactSource, FactSpec, IntentSpec, Subject};
@@ -680,6 +683,13 @@ fn draw_work(lang: Lang, width: f32, height: f32) -> (Drawn, Vec<String>) {
     (out, elided)
 }
 
+/// A text drawn exactly as the joined title of the work section, alone or with its count.
+fn has_joined_title(d: &Drawn, title: &str) -> bool {
+    let title = title.to_uppercase();
+    let forms = [title.clone(), format!("{title}  {WORK_COUNT}")].map(|t| ddc_ui::rtl::display(&t).into_owned());
+    d.texts.iter().any(|(t, _)| forms.contains(t))
+}
+
 /// The open work section keeps the panel at its width, with and without the scroll bar.
 #[test]
 fn the_open_work_section_keeps_the_panel_width() {
@@ -689,7 +699,11 @@ fn the_open_work_section_keeps_the_panel_width() {
             for h in [SCREEN.1, 3000.0] {
                 let (d, _) = crate::with_test_locale(lang, || draw_work(lang, w, h));
                 let title = crate::tr_in(lang, "scope.title", &[]);
-                if h > SCREEN.1 && !d.texts.iter().any(|(t, _)| t.to_lowercase().starts_with(&title.to_lowercase())) {
+                if lang.is_rtl() {
+                    if h > SCREEN.1 && !has_joined_title(&d, &title) {
+                        all.push(format!("{lang:?} {w}: the section was not drawn"));
+                    }
+                } else if h > SCREEN.1 && !d.texts.iter().any(|(t, _)| t.to_lowercase().starts_with(&title.to_lowercase())) {
                     all.push(format!("{lang:?} {w}: the section was not drawn"));
                 }
                 let bad = column_violations(&d);
@@ -700,6 +714,26 @@ fn the_open_work_section_keeps_the_panel_width() {
         }
     }
     assert!(all.is_empty(), "{}", all.join("\n"));
+}
+
+/// Section headings in Arabic are drawn with joined letters, none in the stored form.
+#[test]
+fn arabic_section_headings_are_drawn_joined() {
+    let (d, _) = crate::with_test_locale(Lang::Ar, || draw_work(Lang::Ar, WIDTHS[0], 3000.0));
+    let title = crate::tr_in(Lang::Ar, "scope.title", &[]).to_uppercase();
+    assert_ne!(title, ddc_ui::rtl::display(&title), "the title has no Arabic letters");
+    assert!(has_joined_title(&d, &title), "no joined heading");
+    assert!(!d.texts.iter().any(|(t, _)| t.contains(&title)), "a heading with loose letters");
+}
+
+/// The whole Arabic panel is drawn with joined letters: no stored letter form is left in it.
+#[test]
+fn arabic_panel_has_no_loose_letters() {
+    let (d, _) = crate::with_test_locale(Lang::Ar, || draw_work(Lang::Ar, WIDTHS[0], 3000.0));
+    let loose = |t: &str| t.chars().any(|c| matches!(c as u32, 0x621..=0x63a | 0x641..=0x64a));
+    let bad: Vec<&String> = d.texts.iter().map(|(t, _)| t).filter(|t| loose(t)).collect();
+    assert!(d.texts.iter().any(|(t, _)| ddc_ui::rtl::contains_rtl(t)), "nothing Arabic was drawn");
+    assert!(bad.is_empty(), "loose letters: {bad:?}");
 }
 
 /// Hints of the empty work fields show whole, and "Remove" stays on the line of its neighbour.
@@ -736,4 +770,28 @@ fn the_open_work_section_shows_hints_whole_and_buttons_on_one_line() {
         }
     }
     assert!(all.is_empty(), "{}", all.join("\n"));
+}
+
+/// The wall-side list and the demolition row show whole at 300 points.
+#[test]
+fn wall_side_and_demolition_texts_show_whole() {
+    let mut all = vec![];
+    // `tr` reads the process language for any locale but Russian, so German is not drawn here
+    for lang in [Lang::En, Lang::Ru] {
+        let (d, elided) = crate::with_test_locale(lang, || draw_work(lang, 300.0, 3000.0));
+        let t = |k: &str| crate::tr_in(lang, k, &[]);
+        let label = t("phui.demolished");
+        let sides = ["wall_ext.exterior", "wall_ext.interior"]
+            .map(|k| crate::tr_in(lang, "wall_ext.auto_is", &[("side", t(k).as_str())]));
+        let auto = [sides[0].clone(), sides[1].clone(), t("wall_ext.auto")];
+        if !d.texts.iter().any(|(x, _)| auto.contains(x)) || elided.iter().any(|x| auto.contains(x)) {
+            let seen: Vec<_> = d.texts.iter().map(|(x, _)| x).filter(|x| x.starts_with(&auto[2][..4])).collect();
+            all.push(format!("{lang:?}: the wall side is cut or missing: want {auto:?}, drawn {seen:?}, cut {elided:?}"));
+        }
+        if !d.texts.iter().any(|(x, _)| *x == label) || elided.contains(&label) {
+            all.push(format!("{lang:?}: {label:?} is cut or missing"));
+        }
+    }
+    assert!(all.is_empty(), "{}", all.join("
+"));
 }

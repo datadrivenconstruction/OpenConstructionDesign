@@ -38,6 +38,8 @@
  "mep.err.wrong_system": "Ce raccord ne convient pas au système.",
  "mep.err.two_systems": "Les extrémités du tracé appartiennent à des systèmes différents.",
  "mep.err.repair": "Correction sûre impossible : un raccord se détacherait ou le tronçon heurterait quelque chose. Déplacez-le à la main.",
+ "mep.err.repair_height": "Il manque de la hauteur pour la pente : les deux extrémités sont fixes. Relevez l'appareil ou abaissez l'évacuation.",
+ "mep.err.repair_climb": "La conduite remonte contre l'écoulement, l'eau y stagnerait. Reposez-la à la main.",
  "mep.err.bad_route": "Hauteur ou pente de tracé incorrecte.",
  "mep.err.not_connected": "Ce raccord n'est pas connecté.",
  "mep.err.already_connected": "Ce raccord est déjà connecté. Déconnectez-le d'abord.",

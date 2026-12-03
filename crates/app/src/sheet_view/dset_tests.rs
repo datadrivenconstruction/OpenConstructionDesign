@@ -24,6 +24,13 @@ fn default_dialog_asks_for_everything_on_gost() {
 }
 
 #[test]
+fn title_blocks_list_the_international_one_first() {
+    assert_eq!(super::dset::STANDARDS, ["iso", "gost"]);
+    assert_eq!(DsetDialog::for_lang(false).options().standard, "iso");
+    assert_eq!(DsetDialog::for_lang(true).options().standard, "gost");
+}
+
+#[test]
 fn command_builds_the_set_in_one_undo_step() {
     let mut ed = editor(2);
     let before = ed.model.sheets().unwrap().len();

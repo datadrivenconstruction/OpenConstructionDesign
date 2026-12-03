@@ -10,7 +10,7 @@ use std::path::PathBuf;
 use ddc_app::link::package;
 use ddc_cli::gen::{run as gen, GenArgs};
 use ddc_cli::publish::{run, Args};
-use ddc_io::elements_parquet::{read_parquet, ElementRow, QTY_REASON_PREFIX};
+use ddc_io::elements_parquet::{read_parquet, ElementRow, LAYER_WHY_PREFIX, QTY_REASON_PREFIX};
 use serde_json::Value;
 
 const EXAMPLE: &str = include_str!("../../io/contract/examples/brief.de-residential.json");
@@ -110,7 +110,13 @@ fn every_exported_element_has_its_quantities_or_a_reason() {
         let (v, w) = (r.volume_m3.unwrap(), r.weight_kg.expect("column without weight"));
         assert!(v > 0.0 && w > v * 1000.0, "column {v} m3 weighs {w} kg");
     }
-    // a wall weighs something, or says why not
+    // a wall weighs something, or says why not (and which layer stops it)
+    let mut why_not: BTreeMap<String, usize> = BTreeMap::new();
+    for r in by["Wall"].iter().filter(|r| r.weight_kg.is_none()) {
+        let note = props(r).get(&format!("{LAYER_WHY_PREFIX}weight_kg")).and_then(|v| v.as_str()).map(String::from);
+        *why_not.entry(note.unwrap_or_else(|| "no note".into())).or_default() += 1;
+    }
+    println!("walls with weight {}/{}; without: {why_not:?}", by["Wall"].iter().filter(|r| r.weight_kg.is_some()).count(), by["Wall"].len());
     for r in &by["Wall"] {
         let why = props(r).get(&format!("{QTY_REASON_PREFIX}weight_kg")).and_then(|v| v.as_str()).map(String::from);
         match r.weight_kg {

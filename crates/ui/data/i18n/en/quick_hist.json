@@ -12,7 +12,7 @@
  "cmd.app.hud": "Properties at cursor",
  "cmd.app.recent_bar": "Recent commands bar",
  "cmd.set.theme": "Switch theme (light / dark)",
- "cmd.set.lang": "Switch language (RU / EN)",
+ "cmd.set.lang": "Switch language",
  "tip.palette.title": "Command palette",
  "tip.palette.text": "Space or Ctrl+K finds any command from a few letters. Frequent commands rise to the top.",
  "tip.args.title": "Commands with values",

@@ -12,7 +12,7 @@
  "cmd.app.hud": "Properti di kursor",
  "cmd.app.recent_bar": "Bilah perintah terakhir",
  "cmd.set.theme": "Ganti tema (terang / gelap)",
- "cmd.set.lang": "Ganti bahasa (RU / EN)",
+ "cmd.set.lang": "Ganti bahasa",
  "tip.palette.title": "Palet perintah",
  "tip.palette.text": "Spasi atau Ctrl+K mencari perintah apa pun dari beberapa huruf. Perintah yang sering dipakai naik ke atas.",
  "tip.args.title": "Perintah dengan nilai",

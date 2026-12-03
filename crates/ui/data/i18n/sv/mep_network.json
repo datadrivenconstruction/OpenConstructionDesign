@@ -38,6 +38,8 @@
  "mep.err.wrong_system": "Denna anslutning passar inte systemet.",
  "mep.err.two_systems": "Dragningens ändar tillhör olika system.",
  "mep.err.repair": "Kan inte åtgärdas säkert: en koppling skulle lossna eller ledningen träffa något. Flytta den för hand.",
+ "mep.err.repair_height": "Det finns ingen höjd kvar för fallet: rörets båda ändar är fasta. Höj apparaten eller sänk utloppet.",
+ "mep.err.repair_climb": "Röret stiger mot flödet, så vattnet skulle bli stående. Dra om det för hand.",
  "mep.err.bad_route": "Felaktig dragningshöjd eller lutning.",
  "mep.err.not_connected": "Denna anslutning är inte ansluten.",
  "mep.err.already_connected": "Denna anslutning är redan ansluten. Koppla från den först.",

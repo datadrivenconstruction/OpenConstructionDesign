@@ -188,3 +188,89 @@ fn a_clean_follow_reports_no_problems_and_reports_are_taken_once() {
     );
     assert!(take_follow_problems().is_empty());
 }
+
+/// A diffuser beside a main duct with the stub its placement drew: (model, level, system, comp, stub).
+fn diffuser_on_main() -> (Model, i64, i64, i64, i64) {
+    let (mut m, l) = model();
+    let sa = m.add_mep_system("SA", SystemKind::SupplyAir).unwrap();
+    let main = Section::new(Domain::Duct, Shape::Round { d: 0.4 });
+    m.add_mep_run(&RunSpec::new(sa, l, main, vec![(0.0, 0.0, 2.9), (8.0, 0.0, 2.9)])).unwrap();
+    let p = m.mep_place(&diffuser(l, sa, 3.0)).unwrap();
+    (m, l, sa, p.comp, p.runs[0])
+}
+
+fn diffuser(l: i64, sa: i64, x: f64) -> DeviceSpec {
+    let mut place = crate::CompSpec::at(l, 0, x, 2.0);
+    place.at.2 = 2.7;
+    DeviceSpec {
+        family: "Supply Diffuser".into(),
+        ty: "600x600".into(),
+        place,
+        system: Some(sa),
+        flow: None,
+    }
+}
+
+fn joined(m: &Model, comp: i64, run: i64) -> bool {
+    let port = m.component_ports(Some(comp)).unwrap()[0].at;
+    (m.mep_run(run).unwrap().pts()[0] - v3(port.0, port.1, port.2)).len() < PORT_TOL
+}
+
+/// An assistant plan applies like this: one step, derived tables recomputed once at its end.
+fn apply<T>(
+    m: &mut Model,
+    f: impl FnOnce(&mut Model) -> Result<T, Error>,
+) -> Result<T, Error> {
+    m.step(|m| m.with_derived_held(f)).map(|(v, _)| v)
+}
+
+#[test]
+fn a_device_moved_while_derived_tables_are_held_takes_its_run_along() {
+    let (mut m, _, _, comp, stub) = diffuser_on_main();
+    assert!(joined(&m, comp, stub));
+    let before = m.mep_run(stub).unwrap();
+    apply(&mut m, |m| m.move_elements(&[crate::Target::Component(comp)], (1.0, 0.0))).unwrap();
+    assert_eq!(m.component(comp).unwrap().at.0, 4.0);
+    assert!(joined(&m, comp, stub), "{:?}", m.mep_run(stub).unwrap().points);
+    m.undo().unwrap();
+    assert_eq!(m.mep_run(stub).unwrap(), before, "one undo step");
+    assert_eq!(m.component(comp).unwrap().at.0, 3.0);
+    assert!(joined(&m, comp, stub));
+}
+
+#[test]
+fn two_moves_and_a_new_device_in_one_held_plan_stay_joined() {
+    let (mut m, l, sa, comp, stub) = diffuser_on_main();
+    let new = apply(&mut m, |m| {
+        let p = m.mep_place(&diffuser(l, sa, 6.0))?;
+        for c in [comp, p.comp, comp] {
+            m.move_elements(&[crate::Target::Component(c)], (0.5, 0.0))?;
+        }
+        Ok(p)
+    })
+    .unwrap();
+    assert!(joined(&m, comp, stub));
+    assert!(joined(&m, new.comp, new.runs[0]));
+    assert_eq!(m.component(comp).unwrap().at.0, 4.0);
+}
+
+#[test]
+fn a_device_edited_while_derived_tables_are_held_takes_its_run_along() {
+    let (mut m, _, _, comp, stub) = diffuser_on_main();
+    let mut s = m.component(comp).unwrap();
+    s.at.0 += 1.0;
+    apply(&mut m, |m| m.mep_update_device(comp, &s)).unwrap();
+    assert!(joined(&m, comp, stub));
+}
+
+#[test]
+fn a_held_move_the_run_cannot_follow_is_refused_and_tears_nothing() {
+    let (mut m, _, _, comp, stub) = diffuser_on_main();
+    let before = m.mep_run(stub).unwrap();
+    // onto the main: the stub would have no length left
+    let e = apply(&mut m, |m| m.move_elements(&[crate::Target::Component(comp)], (0.0, -2.0)))
+        .unwrap_err();
+    assert_eq!(reason(&e), refusal("mep.err.follow_blocked"));
+    assert_eq!(m.mep_run(stub).unwrap(), before);
+    assert!(joined(&m, comp, stub));
+}

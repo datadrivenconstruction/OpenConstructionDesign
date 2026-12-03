@@ -458,7 +458,7 @@ impl EditorApp {
         if let Some(rs) = rs {
             install_renderer(rs, &scene);
         }
-        let mut sh = Shell::new(Theme::new(ddc_ui::Mode::Light, Density::Compact), Lang::Ru);
+        let mut sh = Shell::new(Theme::new(ddc_ui::Mode::Light, Density::Compact), crate::start_lang());
         sh.ribbon.available = Some(WIRED.iter().map(|s| s.to_string()).collect());
         let keys2 = ddc_ui::shortcuts2::Keymap::load(&sh.reg, crate::gfx::data_dir().as_deref());
         let mut app = Self {
@@ -765,6 +765,10 @@ impl EditorApp {
     fn run_cmd(&mut self, id: &str) -> bool {
         let id = self.sh.reg.resolve(id).to_string();
         let id = id.as_str();
+        if let Some(why) = crate::web_files::off(id) {
+            self.ed.status = Some(self.sh.cat.t(why));
+            return true;
+        }
         // any other command clears "Level"; zoom and the palette do not change the view
         if !(id == "arch.level" || id == "app.palette" || id.starts_with("view.zoom")) {
             self.sview.level_tool = false;
@@ -1097,6 +1101,7 @@ impl EditorApp {
         if crate::ai::apply_job::frame(self, ctx) {
             return;
         }
+        crate::quick::note_typing(self, ctx);
         crate::view_gfx_ui::mat_swatch::pump(ctx, rs);
         self.sync_level_tool();
         crate::set_ui_lang(self.sh.cat.lang);

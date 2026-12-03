@@ -11,10 +11,10 @@ IFC is an open exchange format. The editor reads IFC2X3, IFC4X1/X2/X3 and IFCZIP
 3. The report counts levels, walls, openings, floors, rooms, grids, curtain walls and components; the kinds that were not transferred are listed as "not transferred: kind xN".
 4. If the file has no levels, a default level is created. Importing again does not update elements in this build.
 5. Review the report and the warnings window ([[topic:warnings]]).
-6. Attaching an IFC as a linked model is planned: [[topic:linked_models]].
+6. To keep an IFC as a read-only background, add it as a linked model: [[topic:linked_models]].
 
 ## keys
 - `Ctrl+O` - open / import
 
 ## tips
-- IFC export is planned: [[topic:export]].
+- IFC export: [[topic:export]].

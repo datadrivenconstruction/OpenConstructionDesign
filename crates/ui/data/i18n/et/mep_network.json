@@ -38,6 +38,8 @@
  "mep.err.wrong_system": "See ühendus ei sobi süsteemiga.",
  "mep.err.two_systems": "Trassi otsad kuuluvad erinevatele süsteemidele.",
  "mep.err.repair": "Ohutult parandada ei saa: ühendus läheks lahti või trass põrkaks millegagi. Nihutage käsitsi.",
+ "mep.err.repair_height": "Kalde jaoks ei jätku kõrgust: toru mõlemad otsad on paigas. Tõstke seadet või laske äravool madalamale.",
+ "mep.err.repair_climb": "Toru tõuseb voolu vastu ja vesi jääks seisma. Paigaldage see käsitsi uuesti.",
  "mep.err.bad_route": "Vigane trassi kõrgus või kalle.",
  "mep.err.not_connected": "See ühendus pole ühendatud.",
  "mep.err.already_connected": "See ühendus on juba ühendatud. Katkesta see kõigepealt.",

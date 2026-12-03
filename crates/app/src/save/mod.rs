@@ -112,6 +112,9 @@ pub fn register(a: &mut EditorApp) {
 
 /// `data.export_ifc4` / `4x3` / `2x3`: a copy in the chosen schema, always a fresh export.
 fn export_ifc_as(a: &mut EditorApp, schema: IfcSchema) {
+    if crate::web_files::in_browser() {
+        return crate::web_files::ifc(a, schema);
+    }
     if a.save.running.is_some() {
         status(a, "job.busy");
         return;
@@ -241,6 +244,9 @@ fn resolve(a: &EditorApp) -> Option<Resolved> {
 }
 
 pub(crate) fn save_ifc(a: &mut EditorApp) {
+    if crate::web_files::in_browser() {
+        return crate::web_files::ifc(a, IfcSchema::Ifc4x3);
+    }
     if a.save.running.is_some() {
         a.save.queued = true;
         return;
@@ -268,6 +274,9 @@ fn with_ifc_ext(p: PathBuf) -> PathBuf {
 }
 
 fn save_ifc_as(a: &mut EditorApp) {
+    if crate::web_files::in_browser() {
+        return crate::web_files::ifc(a, IfcSchema::Ifc4x3);
+    }
     ask_path(a, save_ifc_as_to);
 }
 
@@ -308,6 +317,9 @@ pub(crate) fn save_ifc_as_to(a: &mut EditorApp, path: PathBuf) {
 
 /// `data.export_ifc`: asks for a file and exports a copy; the Save target stays as it was.
 fn export_ifc_copy(a: &mut EditorApp) {
+    if crate::web_files::in_browser() {
+        return crate::web_files::ifc(a, IfcSchema::Ifc4x3);
+    }
     if a.save.running.is_some() {
         status(a, "job.busy");
         return;
@@ -1720,6 +1732,17 @@ END-ISO-10303-21;
         assert!(!replace_anyway(&mut a));
         assert_eq!(std::fs::read(&t).unwrap(), STEP);
         assert!(!d.join("_archive").exists());
+    }
+
+    /// Two commands that save an IFC copy are told apart by their words, not by three dots.
+    #[test]
+    fn the_two_ifc_copies_have_different_names() {
+        use ddc_ui::Lang;
+        for lang in [Lang::En, Lang::De, Lang::Es, Lang::Ar, Lang::Ja, Lang::Ru] {
+            let c = ddc_ui::Catalog::new(lang);
+            let name = |k: &str| c.t(k).replace('\u{2026}', "").trim().to_string();
+            assert_ne!(name("cmd.file.save_ifc"), name("cmd.file.save_ifc_as"), "{lang:?}");
+        }
     }
 
     #[test]

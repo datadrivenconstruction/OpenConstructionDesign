@@ -60,7 +60,7 @@
  "start.skip": "Пропустить",
  "start.begin": "Начать",
  "start.new": "Новый проект",
- "start.new_sub": "Пустая модель с уровнями и типами",
+ "start.new_sub": "Пустая модель: один уровень и базовые типы",
  "start.open": "Открыть…",
  "start.open_sub": "Проект или файл для импорта",
  "start.sample": "Открыть пример",
@@ -196,6 +196,6 @@
  "wall_ext.label": "Сторона стены",
  "wall_ext.exterior": "Наружная",
  "wall_ext.interior": "Внутренняя",
- "wall_ext.auto": "Автоматически",
- "wall_ext.auto_is": "Автоматически ({side})"
+ "wall_ext.auto": "Авто",
+ "wall_ext.auto_is": "Авто ({side})"
 }

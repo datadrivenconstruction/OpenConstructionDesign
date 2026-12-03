@@ -12,7 +12,7 @@
  "cmd.app.hud": "커서 위치 속성",
  "cmd.app.recent_bar": "최근 명령 막대",
  "cmd.set.theme": "테마 전환 (밝게 / 어둡게)",
- "cmd.set.lang": "언어 전환 (RU / EN)",
+ "cmd.set.lang": "언어 전환",
  "tip.palette.title": "명령 팔레트",
  "tip.palette.text": "Space 또는 Ctrl+K로 몇 글자만 입력해 명령을 찾을 수 있습니다. 자주 쓰는 명령은 위로 올라갑니다.",
  "tip.args.title": "값이 있는 명령",

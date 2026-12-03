@@ -263,7 +263,7 @@ impl State {
     }
     fn catalog(&mut self) -> Rc<Catalog> {
         self.cat
-            .get_or_insert_with(|| Rc::new(Catalog::new(Lang::Ru)))
+            .get_or_insert_with(|| Rc::new(Catalog::new(crate::ui_lang())))
             .clone()
     }
 }

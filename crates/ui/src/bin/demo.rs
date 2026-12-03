@@ -126,7 +126,7 @@ fn main() -> eframe::Result {
         "DDC UI demo",
         opts,
         Box::new(|_cc| {
-            let mut shell = Shell::new(Theme::new(Mode::Light, Density::Compact), Lang::Ru);
+            let mut shell = Shell::new(Theme::new(Mode::Light, Density::Compact), Lang::En);
             shell.selected = 3;
             shell.saved = false;
             Ok(Box::new(Demo { shell }))

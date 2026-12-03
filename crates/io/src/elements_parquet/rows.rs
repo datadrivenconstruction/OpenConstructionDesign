@@ -640,18 +640,17 @@ pub fn collect_with(m: &mut Model, geo: &GeoMap, meas: &MeasureMap) -> Result<Co
     }
     for r in out.rows.iter_mut() {
         if let Some(ls) = by_key.get(&r.key) {
+            let mut weight_note = None;
+            if r.weight_kg.is_none() {
+                match layered_weight(ls) {
+                    Ok(w) => r.weight_kg = Some(w),
+                    Err(why) => weight_note = Some(why),
+                }
+            }
             let mut o = r.props.as_deref().and_then(|p| serde_json::from_str::<serde_json::Map<String, serde_json::Value>>(p).ok()).unwrap_or_default();
             o.insert(crate::takeoff::LAYERS_PROP.into(), serde_json::Value::String(crate::takeoff::layers_json(ls)));
-            r.props = Some(serde_json::Value::Object(o).to_string());
-        } else if let Some(mt) = crate::takeoff::CostTable::builtin().find(&[r.type_key.rsplit('/').next().unwrap_or(""), &r.name, r.material.as_deref().unwrap_or("")]) {
-            let qty = crate::takeoff::quantity_for_unit(&mt.item.unit, r.area_m2, r.volume_m3, r.length_m, r.count.map(|c| c as f64), r.weight_kg);
-            let mut o = r.props.as_deref().and_then(|p| serde_json::from_str::<serde_json::Map<String, serde_json::Value>>(p).ok()).unwrap_or_default();
-            o.insert("DDC_CostCode".into(), mt.item.code.clone().into());
-            o.insert("DDC_CostName".into(), mt.item.name.clone().into());
-            o.insert("DDC_CostUnit".into(), mt.item.unit.clone().into());
-            o.insert("DDC_CostBy".into(), mt.by.as_str().into());
-            if let Some(q) = qty.filter(|q| q.is_finite()) {
-                o.insert("DDC_CostQty".into(), serde_json::json!(q));
+            if let Some(w) = weight_note {
+                o.insert(format!("{LAYER_WHY_PREFIX}weight_kg"), w.into());
             }
             r.props = Some(serde_json::Value::Object(o).to_string());
         }
@@ -837,6 +836,28 @@ pub fn missing_reason(r: &ElementRow, column: &str, shell: Option<Shell>) -> Opt
         "weight_kg" => "no_density",
         _ => "no_geometry",
     })
+}
+
+/// Prefix of the props that name the layer a missing weight stops at.
+pub const LAYER_WHY_PREFIX: &str = "DDC_QtyLayer.";
+
+/// Weight of a layered element: the sum of volume x density of its layers. The first layer
+/// without a thickness or without a known density is named; a partial sum is never given.
+fn layered_weight(ls: &[&crate::takeoff::LayerRow]) -> Result<f64, String> {
+    if ls.is_empty() {
+        return Err("no layers".into());
+    }
+    let mut sum = 0.0;
+    for l in ls {
+        if !(l.thickness_m.is_finite() && l.thickness_m > 0.0) {
+            return Err(format!("layer {} {}: no thickness", l.layer_index + 1, l.material));
+        }
+        match l.mass_kg.filter(|m| m.is_finite()) {
+            Some(m) => sum += m,
+            None => return Err(format!("layer {} {}: no density", l.layer_index + 1, l.material)),
+        }
+    }
+    Ok(sum)
 }
 
 fn note_missing(r: &mut ElementRow, shell: Option<Shell>, by_mesh: bool) {

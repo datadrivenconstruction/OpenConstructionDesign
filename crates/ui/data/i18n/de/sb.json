@@ -36,7 +36,7 @@
  "sb.perf.settings": "Leistungseinstellungen…",
  "sb.warn.desc": "Warnungsbereich öffnen",
  "sb.save.saving": "Wird gespeichert…",
- "sb.save.unsaved": "Nicht gespeicherte Änderungen",
+ "sb.save.unsaved": "Nicht gespeichert",
  "sb.save.saved_at": "Gespeichert {time}",
  "sb.save.saved": "Gespeichert",
  "sb.save.fresh": "Keine Änderungen",

@@ -6,8 +6,6 @@
 
 The 3D view shows the whole model at once with shadows and correct glass sorting.
 
-**Not available yet:** thin lines and 3D version compare. The ribbon buttons of these commands are inactive.
-
 ## steps
 1. Open 3D: `Ctrl+3` ([[cmd:view.3d]]).
 2. Control the camera with the mouse ([[topic:navigation_3d]]).

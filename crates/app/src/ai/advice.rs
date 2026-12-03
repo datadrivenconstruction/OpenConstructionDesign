@@ -55,6 +55,9 @@ pub(super) fn advise(c: &Core, tool: &str, args: &J) -> Option<Repair> {
         return None;
     }
     let word = args["cat"].as_str()?;
+    if super::elem_create::kind(word).is_some() {
+        return None;
+    }
     let table = plan::type_table(word);
     let Some(cat) = norm_cat(word).or_else(|| table.as_ref().ok().copied()) else {
         let all = ddc_ai::catalog::CREATE_CATS;

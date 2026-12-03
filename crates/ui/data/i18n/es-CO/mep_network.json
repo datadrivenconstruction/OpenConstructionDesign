@@ -38,6 +38,8 @@
  "mep.err.wrong_system": "Este conector no es compatible con el sistema.",
  "mep.err.two_systems": "Los extremos del recorrido pertenecen a sistemas distintos.",
  "mep.err.repair": "No se puede corregir con seguridad: se soltaría una unión o el tramo chocaría con algo. Muévalo a mano.",
+ "mep.err.repair_height": "No queda altura para la pendiente: los dos extremos están fijos. Suba el aparato o baje el desagüe.",
+ "mep.err.repair_climb": "El tubo sube contra el flujo y el agua quedaría retenida. Trácelo de nuevo a mano.",
  "mep.err.bad_route": "Altura o pendiente de recorrido no válida.",
  "mep.err.not_connected": "Este conector no está conectado.",
  "mep.err.already_connected": "Este conector ya está conectado. Desconéctelo primero.",

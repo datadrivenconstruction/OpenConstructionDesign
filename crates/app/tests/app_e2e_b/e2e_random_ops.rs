@@ -77,7 +77,7 @@ fn fixture(ed: &mut Editor) -> Fx {
         material: "concrete".into(),
         thickness: 0.2,
     };
-    let st = m.add_slab_type("Slab 200", &[lay]).unwrap();
+    let st = m.add_slab_type("Slab 200 test", &[lay]).unwrap();
     let ct = m.add_catalog_member_type("R 400x400").unwrap();
     let bt = m.add_catalog_member_type("IPE 300").unwrap();
     let ctype = |m: &mut Model, fam: &str, ty: &str| {

@@ -1,4 +1,6 @@
 {
+ "data_export.web.saved": "ダウンロードしました: {file}",
+ "data_export.web.desktop": "ブラウザではまだ使えません: デスクトップ版をお使いください",
  "data_export.gltf.empty": "書き出すものがありません: モデルに 3D 要素がありません",
  "data_export.gltf.title": "glTF を書き出す",
  "data_export.gltf.saved": "glTF を保存しました: {path} ({nodes} 要素、{meshes} メッシュ)",

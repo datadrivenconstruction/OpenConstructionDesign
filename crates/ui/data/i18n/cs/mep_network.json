@@ -38,6 +38,8 @@
  "mep.err.wrong_system": "Tato přípojka do soustavy nepatří.",
  "mep.err.two_systems": "Konce trasy patří do různých soustav.",
  "mep.err.repair": "Nelze bezpečně opravit: spoj by se rozpojil nebo by trasa do něčeho narazila. Přesuňte ji ručně.",
+ "mep.err.repair_height": "Na spád nezbývá výška: oba konce potrubí jsou pevné. Zvedněte zařízení nebo snižte odtok.",
+ "mep.err.repair_climb": "Potrubí stoupá proti proudu, voda by v něm stála. Položte je znovu ručně.",
  "mep.err.bad_route": "Chybná výška nebo spád trasy.",
  "mep.err.not_connected": "Tato přípojka není připojena.",
  "mep.err.already_connected": "Tato přípojka je již připojena. Nejprve ji odpojte.",
