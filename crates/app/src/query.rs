@@ -49,19 +49,7 @@ pub enum Expr {
 #[derive(Clone, Debug, PartialEq)]
 pub enum Val {
     Lit(String),
-    /// A length as stored, not in project units.
-    Metres(f64),
     Rel(char, String),
-}
-
-impl Val {
-    /// A length as text in project units, for the card and for values read as text.
-    pub(crate) fn in_units(&self, u: Units) -> Val {
-        match self {
-            Val::Metres(x) => Val::Lit(crate::ai::plan::length_text(*x, u)),
-            v => v.clone(),
-        }
-    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -1431,7 +1419,6 @@ fn length_or_num(key: &str, s: &str, u: Units, src: NumIn) -> Result<f64, QErr> 
 pub(crate) fn new_num(a: &Assign, cur: f64, u: Units, src: NumIn) -> Result<f64, QErr> {
     match &a.val {
         Val::Lit(s) => length_or_num(&a.key, s, u, src),
-        Val::Metres(x) => Ok(*x),
         Val::Rel(op, s) => {
             let y = if "*/%".contains(*op) {
                 plain_num_in(s, src).ok_or_else(|| QErr::new("query.err.nan").with("s", s))?
@@ -1454,7 +1441,6 @@ pub(crate) fn new_num(a: &Assign, cur: f64, u: Units, src: NumIn) -> Result<f64,
 fn lit(a: &Assign) -> Result<String, QErr> {
     match &a.val {
         Val::Lit(s) => Ok(s.clone()),
-        Val::Metres(x) => Ok(x.to_string()),
         Val::Rel(..) => Err(QErr::new("query.err.text_field").with("key", &a.key)),
     }
 }

@@ -143,7 +143,7 @@ mod tests {
     fn rel(s: &str) -> Option<(char, String)> {
         match parse(s)? {
             Val::Rel(c, b) => Some((c, b)),
-            Val::Lit(_) | Val::Metres(_) => None,
+            Val::Lit(_) => None,
         }
     }
 
