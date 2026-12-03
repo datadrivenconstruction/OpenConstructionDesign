@@ -35,9 +35,9 @@ pub enum ModifyAct {
     ArrayLinear { count: usize, step: P2, fit: bool },
     /// `count` instances including the original over `deg` (360: a full turn).
     ArrayRadial { count: usize, center: P2, deg: f64 },
-    /// A parallel wall `dist` to the left or right of the wall's axis.
+    /// A parallel wall or line element `dist` to the left or right of the axis.
     Offset { dist: f64, left: bool },
-    /// The wall splits at the point of its axis nearest to `at`.
+    /// The wall or line element splits at the point of its axis nearest to `at`.
     Split { at: P2 },
     /// The wall divides into `parts` equal lengths of its axis.
     Divide { parts: usize },
@@ -243,14 +243,19 @@ fn tables(made: Vec<Target>) -> Made {
     made.into_iter().filter_map(key_of).map(|k| (k.1, k.2)).collect()
 }
 
-fn wall(ts: &[Target]) -> Result<i64, Error> {
-    match ts {
-        [Target::Wall(id)] => Ok(*id),
-        _ => Err(Error::Invalid("needs exactly one wall".into())),
+/// The one wall or line element of an offset, split or divide: (table, id).
+fn line(rows: &[(&'static str, i64)]) -> Result<(&'static str, i64), Error> {
+    match rows {
+        [r] => Ok(*r),
+        _ => Err(Error::Invalid("needs exactly one wall or line element".into())),
     }
 }
 
-fn act(m: &mut Model, ts: &[Target], rows: &[(&str, i64)], a: &ModifyAct) -> Result<Made, Error> {
+fn made_line(table: &'static str, ids: Vec<i64>) -> Made {
+    ids.into_iter().map(|i| (table, i)).collect()
+}
+
+fn act(m: &mut Model, ts: &[Target], rows: &[(&'static str, i64)], a: &ModifyAct) -> Result<Made, Error> {
     Ok(tables(match a {
         ModifyAct::Move { by: (x, y, z) } => {
             if x.abs() > 1e-12 || y.abs() > 1e-12 {
@@ -277,12 +282,29 @@ fn act(m: &mut Model, ts: &[Target], rows: &[(&str, i64)], a: &ModifyAct) -> Res
             m.array_radial(ts, *count, *center, deg.to_radians())?
         }
         ModifyAct::Offset { dist, left } => {
-            vec![Target::Wall(m.offset_wall(wall(ts)?, *dist, *left)?)]
+            let (t, id) = line(rows)?;
+            let new = match t {
+                "wall" => m.offset_wall(id, *dist, *left)?,
+                _ => m.offset_line(t, id, *dist, *left)?,
+            };
+            return Ok(made_line(t, vec![new]));
         }
-        ModifyAct::Split { at } => vec![Target::Wall(m.split_wall_at(wall(ts)?, *at)?)],
+        ModifyAct::Split { at } => {
+            let (t, id) = line(rows)?;
+            let new = match t {
+                "wall" => m.split_wall_at(id, *at)?,
+                _ => m.split_line(t, id, *at)?,
+            };
+            return Ok(made_line(t, vec![new]));
+        }
         ModifyAct::Divide { parts } => {
-            // the first part keeps the wall's id; only the new parts are made
-            m.divide_wall(wall(ts)?, *parts)?.into_iter().skip(1).map(Target::Wall).collect()
+            let (t, id) = line(rows)?;
+            let all = match t {
+                "wall" => m.divide_wall(id, *parts)?,
+                _ => m.divide_line(t, id, *parts)?,
+            };
+            // the first part keeps the id; only the new parts are made
+            return Ok(made_line(t, all.into_iter().skip(1).collect()));
         }
         ModifyAct::Pin(on) => {
             if *on {
@@ -590,6 +612,10 @@ pub fn compile(
     a: &ModifyAct,
     out: &mut Vec<ModelStep>,
 ) -> Result<(), PlanError> {
+    let one_line = matches!(
+        a,
+        ModifyAct::Offset { .. } | ModifyAct::Split { .. } | ModifyAct::Divide { .. }
+    );
     let keys = resolve(cx, target)?;
     let mut targets = Vec::with_capacity(keys.len());
     let mut rows = vec![];
@@ -611,14 +637,12 @@ pub fn compile(
         rows.push((k.table(), k.id));
         cx.declared.insert((k.table().to_string(), k.id));
     }
-    let one_wall = matches!(
-        a,
-        ModifyAct::Offset { .. } | ModifyAct::Split { .. } | ModifyAct::Divide { .. }
-    );
-    if one_wall && !matches!(targets.as_slice(), [Target::Wall(_)]) {
+    let fits = |t: &str| t == "wall" || ddc_model::LINE_KINDS.contains(&t);
+    if one_line && !matches!(rows.as_slice(), [(t, _)] if fits(t)) {
         return Err(PlanError(format!(
-            "args.target: {} needs exactly one wall, got {} element(s)",
+            "args.target: {} needs exactly one wall or line element ({}), got {} element(s)",
             a.ui_command(),
+            ddc_model::LINE_KINDS.join(", "),
             keys.len()
         )));
     }
