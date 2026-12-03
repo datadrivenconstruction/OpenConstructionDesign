@@ -684,26 +684,26 @@ fn language(app: &mut EditorApp, ui: &mut egui::Ui, f: &mut Form, out: &mut Vec<
     let c = &app.sh.cat;
     let p = &mut app.prefs;
     row_k(ui, th, c, f, LANG, |ui| {
-        let before = p.lang.clone();
-        // "auto" plus all 45 locales, each named in its own language
-        let mut names = vec![c.t("settings.lang.auto")];
-        names.extend(Lang::ALL.iter().map(|l| l.native_name().to_string()));
-        let mut sel = Lang::ALL
-            .iter()
-            .position(|l| l.code() == p.lang)
-            .map_or(0, |i| i + 1);
-        let was = sel;
-        drop_down(ui, th, "settings.lang.pick", &c.t(LANG.0), &mut sel, &names);
-        if sel != was {
-            p.lang = match sel {
-                0 => "auto".to_string(),
-                i => Lang::ALL[i - 1].code().to_string(),
-            };
-        }
-        if p.lang != before {
+        if let Some(l) = lang_pick(ui, th, c, "settings.lang.pick", &p.lang) {
+            p.lang = l;
             out.push(Out::Lang);
         }
     });
+}
+
+/// The language list: the system language first, then every locale by its own name. Returns
+/// the value for `Prefs::lang` when another one was chosen.
+pub(super) fn lang_pick(ui: &mut egui::Ui, th: &Theme, c: &Catalog, id: &str, cur: &str) -> Option<String> {
+    let langs = Lang::by_name();
+    let mut names = vec![c.t("settings.lang.auto")];
+    names.extend(langs.iter().map(|l| l.native_name().to_string()));
+    let was = langs.iter().position(|l| l.code() == cur).map_or(0, |i| i + 1);
+    let mut sel = was;
+    drop_down(ui, th, id, &c.t(LANG.0), &mut sel, &names);
+    (sel != was).then(|| match sel {
+        0 => "auto".to_string(),
+        i => langs[i - 1].code().to_string(),
+    })
 }
 
 fn units(app: &mut EditorApp, ui: &mut egui::Ui, f: &mut Form, out: &mut Vec<Out>) {
@@ -1334,12 +1334,7 @@ impl EditorApp {
                 }
                 Out::UseLayout(n) => self.chrome.settings.use_layout = Some(n),
                 Out::Units(u) => self.ed.set_units(u),
-                Out::Lang => {
-                    let was = self.sh.cat.lang;
-                    self.apply_lang();
-                    super::project_seam::follow_lang(self, was);
-                    self.chrome.start.drop_news();
-                }
+                Out::Lang => self.lang_changed(),
                 Out::Scale => self.sh.theme.set_scale(self.prefs.ui_scale),
                 Out::Degrade => {
                     let l = ddc_render::PerfLevel::parse(&self.prefs.gfx_level).unwrap_or_default();

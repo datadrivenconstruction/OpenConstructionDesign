@@ -103,6 +103,12 @@ impl Lang {
             .chain(parent)
             .chain((self != Lang::En).then_some(Lang::En))
     }
+    /// Every locale in the order of a picker: by the name each language gives itself.
+    pub fn by_name() -> Vec<Lang> {
+        let mut v = Lang::ALL.to_vec();
+        v.sort_by_key(|l| l.native_name().to_lowercase());
+        v
+    }
     /// Language for a locale code (`ru`, `ru-RU`, `RU_ru`, `pt_BR`, `en-AU`): the exact tag
     /// first, then the base language; unknown codes give English.
     pub fn from_code(code: &str) -> Lang {
@@ -362,6 +368,18 @@ impl Catalog {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A picker lists every locale once, in alphabetical order.
+    #[test]
+    fn pickers_list_languages_by_name() {
+        let v = Lang::by_name();
+        assert_eq!(v.len(), N_LANGS);
+        let names: Vec<String> = v.iter().map(|l| l.native_name().to_lowercase()).collect();
+        let mut sorted = names.clone();
+        sorted.sort();
+        sorted.dedup();
+        assert_eq!(names, sorted);
+    }
 
     #[test]
     fn ru_plurals() {
