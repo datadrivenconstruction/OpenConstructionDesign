@@ -33,7 +33,7 @@
  "erp_revs.added": "hinzugefügt",
  "erp_revs.changed": "geändert",
  "erp_revs.removed": "entfernt",
- "erp_revs.rev.line": "Revision {n}, {state}, {at}",
+ "erp_revs.rev.line": "Revision {n}, {state}",
  "erp_revs.rev.shared": "wartet",
  "erp_revs.rev.published": "veröffentlicht",
  "erp_revs.rev.rejected": "abgelehnt",

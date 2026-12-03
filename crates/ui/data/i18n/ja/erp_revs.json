@@ -33,7 +33,7 @@
  "erp_revs.added": "追加",
  "erp_revs.changed": "変更",
  "erp_revs.removed": "削除",
- "erp_revs.rev.line": "リビジョン {n}、{state}、{at}",
+ "erp_revs.rev.line": "リビジョン {n}、{state}",
  "erp_revs.rev.shared": "待機中",
  "erp_revs.rev.published": "公開済み",
  "erp_revs.rev.rejected": "却下",

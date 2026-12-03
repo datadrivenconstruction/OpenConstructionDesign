@@ -33,7 +33,7 @@
  "erp_revs.added": "añadido",
  "erp_revs.changed": "cambiado",
  "erp_revs.removed": "quitado",
- "erp_revs.rev.line": "Revisión {n}, {state}, {at}",
+ "erp_revs.rev.line": "Revisión {n}, {state}",
  "erp_revs.rev.shared": "en espera",
  "erp_revs.rev.published": "publicada",
  "erp_revs.rev.rejected": "rechazada",

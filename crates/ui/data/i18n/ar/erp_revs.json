@@ -33,7 +33,7 @@
  "erp_revs.added": "مضاف",
  "erp_revs.changed": "مغيّر",
  "erp_revs.removed": "محذوف",
- "erp_revs.rev.line": "المراجعة {n}، {state}، {at}",
+ "erp_revs.rev.line": "المراجعة {n}، {state}",
  "erp_revs.rev.shared": "قيد الانتظار",
  "erp_revs.rev.published": "منشورة",
  "erp_revs.rev.rejected": "مرفوضة",

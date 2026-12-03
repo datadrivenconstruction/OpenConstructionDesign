@@ -33,7 +33,7 @@
  "erp_revs.added": "добавлено",
  "erp_revs.changed": "изменено",
  "erp_revs.removed": "удалено",
- "erp_revs.rev.line": "Ревизия {n}, {state}, {at}",
+ "erp_revs.rev.line": "Ревизия {n}, {state}",
  "erp_revs.rev.shared": "ожидает",
  "erp_revs.rev.published": "опубликована",
  "erp_revs.rev.rejected": "отклонена",

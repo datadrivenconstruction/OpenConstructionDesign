@@ -81,8 +81,8 @@ fn rev_label(a: &EditorApp, r: &Revision) -> String {
         RevStatus::Rejected => "erp_revs.rev.rejected",
         RevStatus::Archived => "erp_revs.rev.archived",
     };
-    let (n, at) = (r.number.to_string(), time_text(&r.created_at));
-    let args = [("n", n.as_str()), ("state", &c.t(word)), ("at", &at)];
+    let n = r.number.to_string();
+    let args = [("n", n.as_str()), ("state", &c.t(word))];
     c.tf("erp_revs.rev.line", &args)
 }
 
@@ -125,6 +125,7 @@ fn picker(ui: &mut Ui, a: &EditorApp, s: &State, acts: &mut Vec<Act>) {
     }
     r.on_hover_text(c.t("erp_revs.rev.tip"));
     let Some(r) = s.revision() else { return };
+    note(ui, a, &time_text(&r.created_at));
     if let Some(t) = &r.message {
         note(ui, a, t);
     }
