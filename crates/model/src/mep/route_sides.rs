@@ -25,11 +25,18 @@ fn air_side(kind: SystemKind) -> Option<PortSide> {
     }
 }
 
+#[cfg(test)]
+thread_local! {
+    pub(super) static PARSED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 /// Connectors of the library family this one is a copy of.
 fn library_connectors(fam: &Family) -> Vec<Connector> {
     if fam.meta.uid.is_none() {
         return vec![];
     }
+    #[cfg(test)]
+    PARSED.with(|c| c.set(c.get() + 1));
     crate::components::library_source(&fam.name)
         .and_then(|s| Family::parse(s).ok())
         .filter(|l| l.meta.uid == fam.meta.uid)
