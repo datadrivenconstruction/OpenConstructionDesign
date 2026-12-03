@@ -62,9 +62,12 @@ pub fn mat_class(m: &str) -> usize {
 /// Drawing element -> editor selection. The model names most drawn elements by their table and
 /// the structural bodies by their kind ("footing").
 pub fn sel_of(table: &str, element: i64) -> Option<Sel> {
-    match crate::elem::by_table(table) {
-        Some(f) => f.sel(element),
-        None => crate::editor::structx::sel(table, element),
+    match table {
+        "wall" | "opening" | "slab" | "curtain_wall" | "mep_run" | "comp" => {
+            crate::elem::by_table(table)?.sel(element)
+        }
+        t if t != "ramp" => None,
+        _ => crate::editor::structx::sel(table, element),
     }
 }
 

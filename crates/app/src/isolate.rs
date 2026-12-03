@@ -419,7 +419,7 @@ impl Vis {
             return;
         }
         // what plan graphics hide does not concern a section: it has its own view graphics
-        if !self.gfx.hide.is_empty() || !self.gfx.hide_parts.is_empty() || self.range.is_some() {
+        if !self.gfx.hide.is_empty() || self.range.is_some() {
             let mut own = self.clone();
             own.gfx = Default::default();
             own.range = None;
