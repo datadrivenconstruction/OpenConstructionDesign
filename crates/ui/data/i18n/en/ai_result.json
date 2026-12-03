@@ -30,5 +30,25 @@
  "ai_result.checks.more": {
   "one": "# more is not listed",
   "other": "# more are not listed"
- }
+ },
+ "ai_result.changed.created": "Created ({n})",
+ "ai_result.changed.changed": "Changed ({n})",
+ "ai_result.changed.deleted": "Deleted ({n})",
+ "ai_result.changed.tick.tip": "Untick to remove it below",
+ "ai_result.changed.row.tip": "Select and zoom",
+ "ai_result.changed.row_changed.tip": "Select and zoom. It was there before, so it cannot be removed here.",
+ "ai_result.changed.row_deleted.tip": "Deleted, so there is nothing to show",
+ "ai_result.changed.remove": {
+  "one": "Remove # unticked",
+  "other": "Remove # unticked"
+ },
+ "ai_result.changed.remove.tip": "Deletes these elements. One undo step.",
+ "ai_result.changed.remove_none": "Remove unticked",
+ "ai_result.changed.remove_none.tip": "Untick a created element first",
+ "ai_result.changed.along": "Also removed: {list}",
+ "ai_result.changed.tick_all": "Tick all",
+ "ai_result.changed.tick_all.tip": "Keep every created element",
+ "ai_result.changed.back": "Back to before this step",
+ "ai_result.changed.back.tip": "Takes back this result and everything done after it",
+ "ai_result.changed.back_off.tip": "This step can no longer be taken back from here"
 }
