@@ -351,7 +351,7 @@ fn pack_value(id: &str, f: &'static Field) -> Pack {
         origin: id.into(),
         status: if d.verified { Status::Read } else { Status::NotVerified },
         source: Some(source),
-        clause: d.clause.clone(),
+        clause: d.clause.strip_prefix("dims, ").unwrap_or(&d.clause).to_string(),
         valid_from: None,
     }))
 }
