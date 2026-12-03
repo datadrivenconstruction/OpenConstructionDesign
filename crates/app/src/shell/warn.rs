@@ -414,7 +414,7 @@ impl EditorApp {
             }
             ui.horizontal(|ui| {
                 ui.label(
-                    RichText::new(c.plural("warn.count", n as u64)).color(th.c("text.secondary")),
+                    RichText::new(ddc_ui::rtl::display(&c.plural("warn.count", n as u64)).into_owned()).color(th.c("text.secondary")),
                 );
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     export = ddc_ui::widgets::Button::secondary(&c.t("warn.export")).show(ui, th).clicked();
@@ -426,7 +426,7 @@ impl EditorApp {
                 .show(ui, |ui| {
                     for (k, items) in grouped(uniq) {
                         let head = format!("{} · {}", c.t(&format!("warn.kind.{k}")), items.len());
-                        egui::CollapsingHeader::new(RichText::new(head).strong())
+                        egui::CollapsingHeader::new(RichText::new(ddc_ui::rtl::display(&head).into_owned()).strong())
                             .id_salt(("warn.kind", k))
                             .default_open(true)
                             .show(ui, |ui| {
@@ -449,7 +449,7 @@ impl EditorApp {
                                     });
                                     ui.indent(("warn.txt", w.id), |ui| {
                                         ui.label(
-                                            RichText::new(warning_text(w))
+                                            RichText::new(ddc_ui::rtl::display(&warning_text(w)).into_owned())
                                                 .color(th.c("text.secondary")),
                                         );
                                         if let Some(o) = other_id(w) {

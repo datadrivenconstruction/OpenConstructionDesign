@@ -484,7 +484,7 @@ pub fn cursor_rested(ctx: &egui::Context, salt: &str, pos: Pos2) -> bool {
 /// Plate size of a snap label.
 pub fn snap_label_size(p: &Painter, text: &str) -> Vec2 {
     let g = p.layout_no_wrap(
-        text.to_owned(),
+        ddc_ui::rtl::display(text).into_owned(),
         FontId::proportional(ddc_ui::theme::type_size::CAPTION),
         Color32::PLACEHOLDER,
     );
@@ -494,7 +494,7 @@ pub fn snap_label_size(p: &Painter, text: &str) -> Vec2 {
 /// Plate size of a dimension label.
 pub fn dim_label_size(p: &Painter, text: &str) -> Vec2 {
     let g = p.layout_no_wrap(
-        text.to_owned(),
+        ddc_ui::rtl::display(text).into_owned(),
         FontId::proportional(ddc_ui::theme::type_size::LABEL),
         Color32::PLACEHOLDER,
     );
@@ -504,7 +504,7 @@ pub fn dim_label_size(p: &Painter, text: &str) -> Vec2 {
 /// Snap label plate with its top-left corner at `left_top`.
 pub fn snap_label_at(p: &Painter, left_top: Pos2, text: String, ov: &Palette) -> Rect {
     let g = p.layout_no_wrap(
-        text,
+        ddc_ui::rtl::display(&text).into_owned(),
         FontId::proportional(ddc_ui::theme::type_size::CAPTION),
         ov.ink,
     );
@@ -557,7 +557,7 @@ pub fn dim_label(p: &Painter, center: Pos2, text: String, kind: Plate, ov: &Pale
         Plate::Error => (ov.error, ov.error),
     };
     let g = p.layout_no_wrap(
-        text,
+        ddc_ui::rtl::display(&text).into_owned(),
         FontId::proportional(ddc_ui::theme::type_size::LABEL),
         ink,
     );
@@ -576,7 +576,7 @@ pub fn dim_label(p: &Painter, center: Pos2, text: String, kind: Plate, ov: &Pale
 /// The same label anchored at the top-left corner (input line and label at the cursor).
 pub fn label_at(p: &Painter, left_top: Pos2, text: String, kind: Plate, ov: &Palette) -> Rect {
     let probe = p.layout_no_wrap(
-        text.clone(),
+        ddc_ui::rtl::display(&text).into_owned(),
         FontId::proportional(ddc_ui::theme::type_size::LABEL),
         ov.ink,
     );
