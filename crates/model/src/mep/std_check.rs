@@ -364,4 +364,36 @@ mod tests {
         let r = cancel::scope(&t, || (m.mep_check_all().err(), m.add_distances(&mut all).err()));
         assert!(matches!(r, (Some(Error::Cancelled), Some(Error::Cancelled))), "{r:?}");
     }
+
+    /// Measuring only: prints times by failing.
+    #[test]
+    fn measure_ten_thousand_runs() {
+        let mut out = String::new();
+        for n in [1000u32, 10_000] {
+            let (mut m, l, sys) = two();
+            for s in sys {
+                pipe(&mut m, s, l, vec![(0.0, 0.0, 1.0), (5.0, 0.0, 1.0)]);
+            }
+            let rows: i64 = m.db.query_row("SELECT MIN(id) FROM mep_run", [], |r| r.get(0)).unwrap();
+            for i in 1..n / 2 {
+                for (k, s) in sys.iter().enumerate() {
+                    let (x, y) = (f64::from(i % 50) * 6.0, f64::from(i / 50) * 3.0 + k as f64);
+                    let p = format!("[[{x},{y},1.0],[{},{y},1.0]]", x + 5.0);
+                    m.db.execute(
+                        "INSERT INTO mep_run(system,level,domain,shape,w,h,wall,insulation,lining,material,dn,bend,slope,points,cap0,cap1)                          SELECT ?1,level,domain,shape,w,h,wall,insulation,lining,material,dn,bend,slope,?2,cap0,cap1 FROM mep_run WHERE id=?3",
+                        rusqlite::params![s, p, rows],
+                    )
+                    .unwrap();
+                }
+            }
+            let t = std::time::Instant::now();
+            let mut all = m.mep_check_all().unwrap();
+            let whole = t.elapsed();
+            let t = std::time::Instant::now();
+            m.add_distances(&mut all).unwrap();
+            out += &format!("
+{n} runs: all {whole:?}, distances {:?}", t.elapsed());
+        }
+        panic!("{out}");
+    }
 }
