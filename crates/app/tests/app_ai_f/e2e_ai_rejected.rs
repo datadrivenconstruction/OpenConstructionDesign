@@ -105,3 +105,38 @@ fn rejected_snapshot_names_the_tools_that_go_on() {
     let r = tool_results(&p);
     assert!(r[0].1 && r[0].0.contains("render_plan"), "{r:?}");
 }
+
+#[test]
+fn rejected_opening_outside_its_wall_says_how_long_the_wall_is() {
+    let mut ed = Editor::new_in_memory().unwrap();
+    let level = ed.level;
+    let wall = add_wall(&mut ed, level, (0.0, 0.0), (5.0, 0.0));
+    let (_s, p) = run(&mut ed, vec![tool("create_elements", json!({"title": "Window", "cat": "window", "items": [{"wall": format!("wall:{wall}"), "along": 4.5, "width": 1.2, "height": 1.4, "sill": 0.9}]}))]);
+    let r = tool_results(&p);
+    assert!(r[0].1 && r[0].0.contains("4.500 to 5.700 m along") && r[0].0.contains("5.000 m long"), "{r:?}");
+}
+
+#[test]
+fn rejected_level_column_of_a_schedule_names_quantities() {
+    let r = one(("create_schedule", json!({"title": "Walls", "cat": "wall", "columns": ["type", "level", "len"]})));
+    assert!(r.1 && r.0.contains("quantities and group_by level"), "{r:?}");
+}
+
+#[test]
+fn rejected_member_type_category_and_sections_are_taken() {
+    let mut ed = walls();
+    let ty = |name: &str, section: &str| tool("create_type", json!({"title": "Type", "cat": "member_type", "name": name, "fields": {"section": section}}));
+    let (_s, p) = run(&mut ed, vec![
+        tool("list_types", json!({"cat": "member_type"})),
+        ty("A", "HEA 360"),
+        ty("B", "H"),
+        ty("C", "rect"),
+    ]);
+    let r = tool_results(&p);
+    assert!(!r[0].1 && !r[0].0.contains("unknown category"), "{r:?}");
+    assert!(!r[1].0.contains("unknown category") && !r[1].0.contains("bad shape"), "{r:?}");
+    // no size is given: nothing is guessed, the forms are listed
+    for x in &r[2..4] {
+        assert!(x.1 && x.0.contains("HEA"), "{r:?}");
+    }
+}

@@ -555,3 +555,19 @@ fn asked_moment_rows_that_do_not_fit_are_refused() {
     let ok = Params::parse("rows=2").unwrap();
     assert!(build(ConnKind::RigidEndPlate, &ms, &ok).is_ok());
 }
+
+#[test]
+fn rejected_bolt_too_big_names_the_largest_that_fits() {
+    let ms = column_beam(0.0, ipe(0.1, 0.055, 0.0041, 0.0057));
+    let ask = |d: &str| build(ConnKind::RigidEndPlate, &ms, &Params::parse(&format!("bolt={d}")).unwrap());
+    let all = &catalog().bolts;
+    let mm = |b: &super::catalog::BoltSize| format!("{}", (b.d * 1000.0).round());
+    let e = ask(&mm(all.last().unwrap())).unwrap_err().to_string();
+    let best = all.iter().rev().find(|b| !ask(&mm(b)).is_err_and(|e| e.to_string().contains("does not fit the beam depth"))).unwrap();
+    assert!(e.contains("does not fit the beam depth"), "{e}");
+    assert!(e.ends_with(&format!("the largest bolt that fits is {}", best.name())), "{e}");
+    // a section too shallow for the whole series
+    let ms = column_beam(0.0, ipe(0.05, 0.04, 0.004, 0.005));
+    let e = build(ConnKind::RigidEndPlate, &ms, &Params::default()).unwrap_err().to_string();
+    assert!(e.contains("deeper section"), "{e}");
+}
