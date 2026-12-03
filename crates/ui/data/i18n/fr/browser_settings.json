@@ -60,7 +60,7 @@
  "start.skip": "Passer",
  "start.begin": "Commencer",
  "start.new": "Nouveau projet",
- "start.new_sub": "Modèle vide avec niveaux et types",
+ "start.new_sub": "Modèle vide avec un niveau et des types de base",
  "start.open": "Ouvrir…",
  "start.open_sub": "Un projet ou un fichier à importer",
  "start.sample": "Ouvrir l'exemple",

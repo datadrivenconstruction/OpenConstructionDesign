@@ -1,6 +1,6 @@
 {
  "welcome.lead": "Créez un modèle, ouvrez un projet ou importez un fichier.",
- "welcome.new_sub": "Unités et gabarit",
+ "welcome.new_sub": "Modèle vide, métrique ou impérial",
  "welcome.open_sub": "Fichier de projet",
  "welcome.import": "Importer",
  "welcome.tutorial": "Premiers pas : un court tutoriel guidé",
@@ -16,7 +16,7 @@
  "plan.hint.click": "Cliquez sur le premier point, puis sur les suivants",
  "plan.hint.typed": "Saisissez une longueur puis Entrée ; ajoutez <angle pour une direction (6000 <0)",
  "plan.hint.keys": "Tab : accrochage suivant · C : fermer le contour · Échap : terminer",
- "plan.hint.room": "Ou décrivez le projet dans l’onglet « Générer » ou « Chat » et l’IA construit le modèle",
+ "plan.hint.room": "Vous débutez ? Aide, Premiers pas mène du premier mur au toit",
  "plan.hint.nav": "Molette : zoom · Bouton central : déplacer la vue · Ctrl+K : toutes les commandes",
  "start.tutorial": "Premiers pas",
  "start.tutorial_sub": "Un court tutoriel guidé : vos premiers murs",
