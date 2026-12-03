@@ -414,7 +414,7 @@ impl EditorApp {
             }
             ui.horizontal(|ui| {
                 ui.label(
-                    RichText::new(ddc_ui::rtl::display(&c.plural("warn.count", n as u64)).into_owned()).color(th.c("text.secondary")),
+                    RichText::new(&c.plural("warn.count", n as u64)).color(th.c("text.secondary")),
                 );
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     export = ddc_ui::widgets::Button::secondary(&c.t("warn.export")).show(ui, th).clicked();
@@ -449,7 +449,7 @@ impl EditorApp {
                                     });
                                     ui.indent(("warn.txt", w.id), |ui| {
                                         ui.label(
-                                            RichText::new(ddc_ui::rtl::display(&warning_text(w)).into_owned())
+                                            RichText::new(&warning_text(w))
                                                 .color(th.c("text.secondary")),
                                         );
                                         if let Some(o) = other_id(w) {

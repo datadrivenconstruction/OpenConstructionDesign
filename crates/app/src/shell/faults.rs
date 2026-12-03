@@ -273,7 +273,7 @@ impl EditorApp {
                             }
                         });
                         ui.indent(("ri3.reason", i), |ui| {
-                            ui.label(RichText::new(ddc_ui::rtl::display(&f.reason).into_owned()).color(th.c("text.secondary")));
+                            ui.label(RichText::new(&f.reason).color(th.c("text.secondary")));
                         });
                     }
                 });

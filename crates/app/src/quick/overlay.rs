@@ -147,7 +147,7 @@ pub fn recent_bar(
                         ui.spacing_mut().item_spacing.x = space::XXS;
                         ui.add_space(space::XS);
                         ui.label(
-                            egui::RichText::new(ddc_ui::rtl::display(&head))
+                            egui::RichText::new(&head)
                                 .font(th.font(Role::Caption))
                                 .color(th.c("text.secondary")),
                         );
