@@ -1,0 +1,54 @@
+name: first-shots
+on:
+  push:
+    branches: [pick/first-shots]
+permissions:
+  contents: read
+env:
+  CARGO_INCREMENTAL: "0"
+  CARGO_PROFILE_DEV_DEBUG: "0"
+  RUST_TOOLCHAIN: "1.95.0"
+jobs:
+  shots:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+      - shell: bash
+        run: rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal && rustup default "$RUST_TOOLCHAIN"
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: ai-chat-shots
+          save-always: true
+      - shell: bash
+        run: cargo build -p ddc-app --locked 2>&1 | tail -40; test -f target/debug/ddc-app.exe
+      - shell: bash
+        run: |
+          mkdir -p shots
+          scene() {
+            for l in en de es ar; do
+              t=dark; [ "$l" = en ] && t=light
+              f="shots/$1-$l.txt"
+              printf 'size 1400x900\nlang %s\ntheme %s\n%s\nframes 6\nshot %s-%s.png\n' "$l" "$t" "$2" "$1" "$l" > "$f"
+              timeout 180 target/debug/ddc-app.exe --ui-shot "$f" > "shots/$1-$l.log" 2>&1 || echo "failed $1 $l"
+            done
+          }
+          scene wizard0 'onboard 0'
+          scene wizard1 'onboard 1'
+          scene empty 'mode select'
+          scene aisettings 'run ai.settings'
+          scene help 'key F1'
+          scene guides 'run help.tutorial'
+          scene message $'error Example message\nframes 6'
+          scene sheet 'run view.sheet'
+          for s in 1024x768; do
+            printf 'size %s\nlang en\ntheme dark\nonboard 0\nframes 6\nshot small-wizard.png\n' "$s" > shots/small.txt
+            timeout 180 target/debug/ddc-app.exe --ui-shot shots/small.txt > shots/small.log 2>&1 || true
+          done
+          ls shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shots
+          path: shots/
