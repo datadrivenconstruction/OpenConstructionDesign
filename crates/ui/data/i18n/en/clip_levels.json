@@ -1,0 +1,13 @@
+{
+ "clip.why.nothing": "Nothing was pasted",
+ "clip.why.no_level": "Grids and reference planes have no level: they already run through every floor",
+ "clip.why.rooms": "A zone is a list of rooms: copy its rooms together with it",
+ "clip.why.height": "The height of the terrain is not known: copy it again",
+ "clip.why.rebar": "Bars live in their host: copy the host with them, or move the bars with Other host…",
+ "clip.why.axis": "An analytical axis follows its member: copy the member",
+ "clip.why.host": "It lives in its host: copy the host together with it",
+ "clip.why.opening": "There is no wall, slab or ceiling for it on that level: copy its host together with it",
+ "clip.why.view": "An annotation of a section or a sheet stays in its view",
+ "clip.why.refs": "A dimension needs the elements it measures: copy them together with it",
+ "clip.why.same_level": "The elements are already on this level: choose another one"
+}

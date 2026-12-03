@@ -1,0 +1,13 @@
+{
+ "clip.why.nothing": "No se pegó nada",
+ "clip.why.no_level": "Los ejes y planos de referencia no tienen nivel: ya cruzan todas las plantas",
+ "clip.why.rooms": "Una zona es una lista de locales: copie los locales junto con ella",
+ "clip.why.height": "No se conoce la altura del terreno: cópielo de nuevo",
+ "clip.why.rebar": "Las barras viven en su anfitrión: copie el anfitrión con ellas o muévalas con «Otro elemento…»",
+ "clip.why.axis": "Un eje analítico sigue a su elemento: copie el elemento",
+ "clip.why.host": "Vive en su anfitrión: copie el anfitrión junto con él",
+ "clip.why.opening": "No hay muro, losa ni techo para él en ese nivel: copie su anfitrión junto con él",
+ "clip.why.view": "Una anotación de una sección o un plano queda en su vista",
+ "clip.why.refs": "Una cota necesita los elementos que mide: cópielos junto con ella",
+ "clip.why.same_level": "Los elementos ya están en este nivel: elija otro"
+}

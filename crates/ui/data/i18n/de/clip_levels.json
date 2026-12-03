@@ -1,0 +1,13 @@
+{
+ "clip.why.nothing": "Nichts eingefügt",
+ "clip.why.no_level": "Raster und Referenzebenen gehören zu keinem Geschoss: sie laufen schon durch alle",
+ "clip.why.rooms": "Eine Zone ist eine Liste von Räumen: die Räume zusammen mit ihr kopieren",
+ "clip.why.height": "Die Höhe des Geländes ist nicht bekannt: erneut kopieren",
+ "clip.why.rebar": "Stäbe leben in ihrem Träger: den Träger mitkopieren oder die Stäbe mit „Anderes Bauteil…“ versetzen",
+ "clip.why.axis": "Eine Analyseachse folgt ihrem Bauteil: das Bauteil kopieren",
+ "clip.why.host": "Das Element lebt in seinem Träger: den Träger mitkopieren",
+ "clip.why.opening": "In diesem Geschoss gibt es keine Wand, Decke oder Unterdecke dafür: den Träger mitkopieren",
+ "clip.why.view": "Eine Beschriftung eines Schnitts oder Plans bleibt in ihrer Ansicht",
+ "clip.why.refs": "Eine Bemaßung braucht die gemessenen Elemente: zusammen mit ihr kopieren",
+ "clip.why.same_level": "Die Elemente sind schon in diesem Geschoss: ein anderes wählen"
+}

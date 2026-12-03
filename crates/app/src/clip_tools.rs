@@ -11,6 +11,7 @@ use std::sync::{Arc, Mutex};
 use ddc_geom::{v2, V2};
 use ddc_model::{
     Clip, ClipText, Error, GroupInfo, Model, PasteOpts, PasteReport, PlaceLevel, CLIP_TEXT_MAX,
+    NOTHING_PLACED, SAME_LEVEL, SKIP_HEIGHT, SKIP_NO_LEVEL, SKIP_ROOMS,
 };
 
 use crate::edit3d::pick::{Cat, Target as Pick};
@@ -334,12 +335,59 @@ pub(crate) fn sel_of(table: &str, id: i64) -> Option<Sel> {
             return crate::editor::structx::sel(table, id)
         }
         "solid" => Sel::Ext(crate::scene_ids::EXT_SOLID, id),
-        t => Sel::Body(BodyKind::from_table(t)?, id),
+        // an axis is selected by its member, not by the row of its adjustment
+        "analytical_adj" => return None,
+        t => match BodyKind::from_table(t) {
+            Some(k) => Sel::Body(k, id),
+            None => return crate::elem::by_table(t)?.sel(id),
+        },
     })
 }
 
+/// Key of the sentence for an element a paste left out.
+fn why_key(table: &str, reason: &str) -> &'static str {
+    match (table, reason) {
+        (_, SKIP_NO_LEVEL) => "clip.why.no_level",
+        (_, SKIP_ROOMS) => "clip.why.rooms",
+        (_, SKIP_HEIGHT) => "clip.why.height",
+        (_, "view") => "clip.why.view",
+        (_, "refs") => "clip.why.refs",
+        ("rebar_set", _) => "clip.why.rebar",
+        ("analytical_adj", _) => "clip.why.axis",
+        ("opening" | "comp", _) => "clip.why.opening",
+        _ => "clip.why.host",
+    }
+}
+
+/// Each reason once, in the user's language.
+fn why_text<'a>(reasons: impl Iterator<Item = (&'a str, &'a str)>) -> String {
+    let mut keys: Vec<&str> = vec![];
+    for (table, reason) in reasons {
+        let k = why_key(table, reason);
+        if !keys.contains(&k) {
+            keys.push(k);
+        }
+    }
+    keys.into_iter().map(t).collect::<Vec<_>>().join(". ")
+}
+
+/// A refused paste in the user's language; `None` for any other error.
+fn paste_refusal(e: &Error) -> Option<String> {
+    let Error::Invalid(m) = e else { return None };
+    if m == SAME_LEVEL {
+        return Some(t("clip.why.same_level"));
+    }
+    let list = m.strip_prefix(NOTHING_PLACED)?.trim_start_matches(": ");
+    let why = why_text(list.split(", ").filter_map(|x| x.split_once('/')));
+    let head = t("clip.why.nothing");
+    Some(if why.is_empty() { head } else { format!("{head}. {why}") })
+}
+
 fn report(ed: &mut Editor, e: &Error) {
-    crate::constraints_ui::show(ed, e);
+    match paste_refusal(e) {
+        Some(s) => ed.status = Some(s),
+        None => crate::constraints_ui::show(ed, e),
+    }
 }
 
 /// The selection is editable only in select mode: another tool clears the click wait.
@@ -381,10 +429,17 @@ fn copy(a: &mut EditorApp) -> bool {
         a.ed.status = Some(t("clip.nothing_selected"));
         return false;
     }
-    match a.ed.model.clip_copy(&refs(&list)) {
+    // an axis is drawn from its member and has no row to copy; a copied member brings its own
+    let all = list.len();
+    let list: Items = list.into_iter().filter(|x| x.0 != "analytical_adj").collect();
+    if list.is_empty() {
+        a.ed.status = Some(t("clip.why.axis"));
+        return false;
+    }
+    match a.ed.model.clip_copy_at(&refs(&list), a.ed.level) {
         Ok(c) => {
-            let skipped = c.unsupported.len();
-            let n = list.len() - skipped;
+            let n = list.len() - c.unsupported.len();
+            let skipped = all - n;
             publish(set_clip(c));
             a.ed.status = Some(if skipped == 0 {
                 crate::tr("clip.copied", &[("n", &n.to_string())])
@@ -417,7 +472,7 @@ fn cut(a: &mut EditorApp) {
         a.ed.status = Some(t("clip.nothing_selected"));
         return;
     }
-    let clip = match a.ed.model.clip_copy(&refs(&list)) {
+    let clip = match a.ed.model.clip_copy_at(&refs(&list), a.ed.level) {
         Ok(c) => c,
         Err(e) => {
             report(&mut a.ed, &e);
@@ -453,7 +508,7 @@ fn commit(ed: &mut Editor, clip: Arc<Clip>, o: Option<PasteOpts>, levels: Vec<i6
 }
 
 /// Same as [`commit`]; (created, skipped) on success.
-fn commit_n(
+pub(crate) fn commit_n(
     ed: &mut Editor,
     clip: Arc<Clip>,
     o: Option<PasteOpts>,
@@ -461,6 +516,7 @@ fn commit_n(
 ) -> Option<(usize, usize)> {
     let out: Arc<Mutex<Option<PasteReport>>> = Arc::new(Mutex::new(None));
     let slot = out.clone();
+    let from = clip.clone();
     let res = ed.run_op(OpFn(Arc::new(move |m: &mut Model| {
         let r = match &o {
             Some(x) => m.clip_paste(&clip, x)?,
@@ -482,6 +538,11 @@ fn commit_n(
                     ("skipped", &r.skipped.len().to_string()),
                 ],
             );
+            let left = from.skip_reasons(&r);
+            if !left.is_empty() {
+                msg.push_str(". ");
+                msg.push_str(&why_text(left.iter().map(|x| (x.0.as_str(), x.1.as_str()))));
+            }
             if !r.materials_differ.is_empty() {
                 msg.push_str(". ");
                 msg.push_str(&crate::tr(
