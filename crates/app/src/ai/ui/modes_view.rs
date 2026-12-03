@@ -146,12 +146,6 @@ fn frame(
     for a in acts {
         match a {
             Action::Command(id) => cmds.push(id),
-            Action::FirstHouse => {
-                // the guide is worked on the plan, not on this tab
-                st.modes.leave();
-                cmds.push("view.plan");
-                crate::help::first_house();
-            }
             a => st.run(app, a),
         }
     }
@@ -343,13 +337,6 @@ fn setup(ui: &mut Ui, cx: &Cx<'_>, acts: &mut Vec<Action>) {
             });
             ui.add_space(space::SM);
             kit::caption(ui, th, &cat.t("ai_modes.setup.privacy"));
-            ui.add_space(space::MD);
-            kit::caption(ui, th, &cat.t("ai_modes.setup.by_hand"));
-            ui.add_space(space::XS);
-            let house = cat.t("ai_modes.setup.house");
-            if Button::secondary(&house).show(ui, th).clicked() {
-                acts.push(Action::FirstHouse);
-            }
         });
     });
 }

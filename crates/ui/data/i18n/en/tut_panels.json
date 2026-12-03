@@ -5,22 +5,5 @@
  "tut.spreadsheet.title": "XLSX spreadsheet round trip",
  "tut.spreadsheet.1": "Press Export to XLSX spreadsheet below: choose what to include and save the workbook.",
  "tut.spreadsheet.2": "Open the workbook in a spreadsheet app, change a cell and save it. The preview here shows the change.",
- "tut.spreadsheet.3": "Check the preview and press Apply to model. Ctrl+Z undoes it.",
- "tut.house.title": "Your first house",
- "tut.house.1": "Turn on Wall by room outline. It draws four walls at once.",
- "tut.house.2": "Drag a rectangle on the plan, about 10 by 8 metres.",
- "tut.house.3": "Turn on Floor.",
- "tut.house.4": "Click the four outer corners, then press Enter.",
- "tut.house.5": "Turn on Door.",
- "tut.house.6": "Point at a wall and click.",
- "tut.house.7": "Turn on Window.",
- "tut.house.8": "Place 2 windows in walls.",
- "tut.house.9": "Turn on Roof. Click the four outer corners, then press Enter.",
- "tut.house.10": "Look at your house in 3D.",
- "tut.deliver.title": "Sheet, PDF, IFC and saving",
- "tut.deliver.1": "Create a sheet: choose a paper size and confirm.",
- "tut.deliver.2": "Place the plan on the sheet.",
- "tut.deliver.3": "Save the sheet as a PDF file.",
- "tut.deliver.4": "Export the model as an IFC file.",
- "tut.deliver.5": "Save the project."
+ "tut.spreadsheet.3": "Check the preview and press Apply to model. Ctrl+Z undoes it."
 }

@@ -15,8 +15,6 @@
  "ai_modes.setup.connect": "ربط نموذج",
  "ai_modes.setup.mcp": "ربط تطبيقات أخرى",
  "ai_modes.setup.privacy": "تبقى المفاتيح في مخزن النظام الآمن. لا يُرسل شيء حتى ترسل طلبًا.",
- "ai_modes.setup.by_hand": "لا يوجد نموذج ذكاء اصطناعي؟ يمكنك رسم البيت بنفسك خطوة بخطوة.",
- "ai_modes.setup.house": "ارسم بيتي الأول",
  "ai_modes.status.off": "النموذج غير متصل",
  "ai_modes.status.local": "النموذج المحلي متصل",
  "ai_modes.status.cloud": "النموذج متصل",

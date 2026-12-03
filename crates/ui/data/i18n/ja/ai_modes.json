@@ -15,8 +15,6 @@
  "ai_modes.setup.connect": "モデルを接続",
  "ai_modes.setup.mcp": "他のアプリを接続",
  "ai_modes.setup.privacy": "キーはシステムのセキュアストアに保管されます。リクエストを送信するまで何も送信されません。",
- "ai_modes.setup.by_hand": "AI モデルがなくても、手順に沿って自分で家を描けます。",
- "ai_modes.setup.house": "最初の家を描く",
  "ai_modes.status.off": "モデル未接続",
  "ai_modes.status.local": "ローカルモデル接続済み",
  "ai_modes.status.cloud": "モデル接続済み",

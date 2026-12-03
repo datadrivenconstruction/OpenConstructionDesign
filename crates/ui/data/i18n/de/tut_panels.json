@@ -5,22 +5,5 @@
  "tut.spreadsheet.title": "XLSX-Rundlauf",
  "tut.spreadsheet.1": "Drücken Sie unten auf „Nach XLSX-Tabelle exportieren“: Wählen Sie den Inhalt und speichern Sie die Arbeitsmappe.",
  "tut.spreadsheet.2": "Öffnen Sie die Arbeitsmappe in einer Tabellenkalkulation, ändern Sie eine Zelle und speichern Sie. Die Vorschau hier zeigt die Änderung.",
- "tut.spreadsheet.3": "Prüfen Sie die Vorschau und drücken Sie „Auf Modell anwenden“. Strg+Z macht es rückgängig.",
- "tut.house.title": "Ihr erstes Haus",
- "tut.house.1": "Wand nach Raumkontur einschalten. Das Werkzeug zeichnet vier Wände auf einmal.",
- "tut.house.2": "Ein Rechteck im Grundriss ziehen, etwa 10 mal 8 Meter.",
- "tut.house.3": "Geschossdecke einschalten.",
- "tut.house.4": "Die vier äußeren Ecken anklicken, dann Enter drücken.",
- "tut.house.5": "Tür einschalten.",
- "tut.house.6": "Auf eine Wand zeigen und klicken.",
- "tut.house.7": "Fenster einschalten.",
- "tut.house.8": "2 Fenster in Wände setzen.",
- "tut.house.9": "Dach einschalten. Die vier äußeren Ecken anklicken, dann Enter drücken.",
- "tut.house.10": "Das Haus in 3D ansehen.",
- "tut.deliver.title": "Blatt, PDF, IFC und Speichern",
- "tut.deliver.1": "Ein Blatt anlegen: Papierformat wählen und bestätigen.",
- "tut.deliver.2": "Den Grundriss auf dem Blatt platzieren.",
- "tut.deliver.3": "Das Blatt als PDF-Datei speichern.",
- "tut.deliver.4": "Das Modell als IFC-Datei exportieren.",
- "tut.deliver.5": "Das Projekt speichern."
+ "tut.spreadsheet.3": "Prüfen Sie die Vorschau und drücken Sie „Auf Modell anwenden“. Strg+Z macht es rückgängig."
 }

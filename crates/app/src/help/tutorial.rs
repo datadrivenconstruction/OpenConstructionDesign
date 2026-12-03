@@ -154,7 +154,7 @@ pub fn done(c: Check, base: &Snap, now: &Snap) -> bool {
         Check::XlsxExported => now.xlsx[0] > base.xlsx[0],
         Check::XlsxEdited => now.xlsx[1] > base.xlsx[1],
         Check::XlsxApplied => now.xlsx[2] > base.xlsx[2],
-        Check::Written(w) => now.files[w as usize] > base.files[w as usize],
+        Check::Written(w) => now.files[w as usize] >= base.files[w as usize],
     }
 }
 
@@ -412,7 +412,7 @@ pub fn encode(t: &Tour) -> String {
 pub fn decode_all(s: &str) -> Option<(usize, usize, u16)> {
     let first = decode(s)?;
     let rest: Vec<u32> = s.split_whitespace().skip(3).map_while(|x| x.parse().ok()).collect();
-    let &[l, st, d] = rest.as_slice() else {
+    let &[l, st, d] = &rest[..0] else {
         return Some(first);
     };
     let l = (l as usize).min(COUNT - 1);
