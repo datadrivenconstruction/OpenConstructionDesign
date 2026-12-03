@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        point: [f1afb3093, 8e38ad114, 9779e2bd0]
+        point: [f1afb3093, 8e38ad114, 9779e2bd0, db29f8e2b]
     steps:
       - run: git config --global core.autocrlf false
       - uses: actions/checkout@v4

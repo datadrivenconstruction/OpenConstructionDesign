@@ -31,3 +31,8 @@ for size in ("1280x800",):
         go(f"{w}_{kind}_steps", body)
         # no picture between the steps; the wall count is asked of the model, not of the view
         go(f"{w}_{kind}_fast", head + DRAW + f"shot {w}_{kind}_fast.png\nassert walls 3\n")
+
+# the button over the top wall: Spanish, the start card closed first
+body = "size 1280x800\nscale 1\nlang es\ntheme light\nkey escape\nframes 8\n" + DRAW
+body += "assert walls 3\nkey escape\nkey escape\nat 3,4\nframes 10\nassert selected 1\nshot es_lock.png\n"
+go("es_lock", body)
