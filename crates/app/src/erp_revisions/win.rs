@@ -207,7 +207,7 @@ fn table(ui: &mut Ui, a: &EditorApp, s: &mut State, acts: &mut Vec<Act>) {
     }
     let cols = [
         Column::text(&titles[0])
-            .fixed(state_w + CELL_PAD)
+            .fixed(state_w.min(40.0))
             .sortable(false),
         Column::text(&titles[1]).fill(1.0).sortable(false),
     ];
@@ -253,7 +253,7 @@ fn steps(ui: &mut Ui, a: &EditorApp, s: &mut State, n: usize, acts: &mut Vec<Act
     let present = s.present(&a.ed);
     let gone = picked.as_ref().filter(|l| !present.contains_key(&l.key));
     ui.add_space(space::SM);
-    ui.horizontal_wrapped(|ui| {
+    ui.horizontal(|ui| {
         let first = (s.pick == Some(0)).then_some("erp_revs.step_end");
         if button(ui, a, "erp_revs.prev", "erp_revs.prev_tip", first) {
             acts.push(Act::Pick(s.pick.map_or(0, |p| p.saturating_sub(1))));
