@@ -699,6 +699,54 @@ pub(super) mod tests {
         (a, st, log, ids)
     }
 
+    pub const LANGS: [ddc_ui::Lang; 5] =
+        [ddc_ui::Lang::En, ddc_ui::Lang::Ru, ddc_ui::Lang::De, ddc_ui::Lang::Ar, ddc_ui::Lang::Ja];
+
+    /// Draws a tab's content in a card `w` wide: its buttons and its texts.
+    pub fn drawn(
+        a: &EditorApp,
+        lang: ddc_ui::Lang,
+        w: f32,
+        add: impl Fn(&mut Ui, &Cx<'_>, &mut Vec<Action>, &mut Option<Vec<ElKey>>),
+    ) -> (Vec<kit::probe::Seen>, Vec<String>) {
+        fn texts_of(s: &egui::Shape, out: &mut Vec<String>) {
+            match s {
+                egui::Shape::Text(t) => out.push(t.galley.text().to_string()),
+                egui::Shape::Vec(v) => v.iter().for_each(|x| texts_of(x, out)),
+                _ => {}
+            }
+        }
+        let ctx = egui::Context::default();
+        ddc_ui::theme::install_fonts(&ctx);
+        let _ = ctx.run(Default::default(), |_| {});
+        let mut th = ddc_ui::Theme::new(ddc_ui::Mode::Light, ddc_ui::Density::Compact);
+        let cat = ddc_ui::Catalog::new(lang);
+        let (mut seen, mut texts) = (vec![], vec![]);
+        for _ in 0..3 {
+            let _ = kit::probe::take();
+            let raw = egui::RawInput {
+                screen_rect: Some(Rect::from_min_size(egui::Pos2::ZERO, Vec2::new(w, 900.0))),
+                ..Default::default()
+            };
+            let out = ctx.run(raw, |ctx| {
+                let _ = th.apply(ctx);
+                let cx = Cx { th: &th, cat: &cat, ed: &a.ed, view3d: false, palette_open: false };
+                egui::CentralPanel::default().frame(egui::Frame::new()).show(ctx, |ui| {
+                    kit::card(ui, &th, |ui| {
+                        ui.set_width(ui.available_width());
+                        let top = ui.cursor().top();
+                        add(ui, &cx, &mut vec![], &mut None);
+                        assert!(ui.cursor().top() - top <= BODY_MAX, "{lang:?} {w}: too high");
+                    });
+                });
+            });
+            seen = kit::probe::take();
+            texts.clear();
+            out.shapes.iter().for_each(|c| texts_of(&c.shape, &mut texts));
+        }
+        (seen, texts)
+    }
+
     #[test]
     fn no_tabs_before_a_result_and_closed_after_it() {
         let mut a = app();
