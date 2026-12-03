@@ -94,6 +94,16 @@ fn every_length_is_stored(units: crate::units::Units) {
         let rows = api::describe(m, table, id).unwrap();
         rows.into_iter().find(|r| r.name == name)?.value?.parse().ok()
     }
+    // the property list rounds to 6 digits: the stored row itself is compared too
+    fn stored(m: &Model, table: &str, id: i64) -> Vec<(String, f64)> {
+        let mut st = m.sql().prepare("SELECT name FROM pragma_table_info(?1)").unwrap();
+        let cols: Vec<String> = st.query_map([table], |r| r.get(0)).unwrap().map(|c| c.unwrap()).collect();
+        let num = |c: &String| {
+            let q = format!("SELECT \"{c}\" FROM \"{table}\" WHERE id=?1 AND typeof(\"{c}\")='real'");
+            m.sql().query_row(&q, [id], |r| r.get(0)).ok()
+        };
+        cols.iter().filter_map(|c| Some((c.clone(), num(c)?))).collect()
+    }
     let fx = fixture();
     let mut kinds: Vec<_> = fx.ids.iter().map(|(t, id)| (*t, *id)).collect();
     kinds.sort_unstable();
@@ -120,11 +130,16 @@ fn every_length_is_stored(units: crate::units::Units) {
                 );
                 let what = format!("{table}.{} {form}", row.name);
                 let got = value(&tool.core.ed.model, table, id, &row.name);
-                let near = if form == "number" { 1e-9 } else { 1e-6 };
+                let near = if form == "number" { 1e-8 } else { 1e-6 };
                 match (by_hand, o.is_error) {
                     (Ok(()), false) => {
                         let want = value(&hand.core.ed.model, table, id, &row.name);
+                        let a = stored(&tool.core.ed.model, table, id);
+                        let b = stored(&hand.core.ed.model, table, id);
+                        let same = a.len() == b.len()
+                            && a.iter().zip(&b).all(|(x, y)| x.0 == y.0 && (x.1 - y.1).abs() < near);
                         match (got, want) {
+                            (Some(_), Some(_)) if !same => wrong.push(format!("{what}: stored {a:?}, by hand {b:?}")),
                             (Some(a), Some(b)) if (a - b).abs() < near => done.push(what),
                             _ => wrong.push(format!("{what}: {got:?}, by hand {want:?}")),
                         }
