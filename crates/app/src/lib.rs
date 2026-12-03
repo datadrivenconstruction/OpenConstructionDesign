@@ -177,6 +177,7 @@ pub mod steel_text;
 pub mod web;
 pub mod file_pick;
 pub mod os_clip;
+pub mod section_edit;
 pub mod section_hud;
 pub mod section_view;
 pub mod bg_latest;
