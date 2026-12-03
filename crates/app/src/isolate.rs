@@ -194,6 +194,19 @@ impl Vis {
         }
     }
 
+    /// Whether a section draws an element: some kinds are hidden as a selection or as a part.
+    fn drawn_visible(&self, ed: &Editor, table: &str, id: i64) -> bool {
+        let sel = crate::section_view::sel_of(table, id).is_none_or(|s| self.visible(ed, s));
+        let part = match crate::elem::by_table(table).map(|f| f.grips) {
+            Some(crate::elem::Cap::Yes(k)) => (k, id),
+            _ => return sel,
+        };
+        match &self.temp {
+            Temp::Isolate(_) => sel || self.part_visible(part),
+            _ => sel && self.part_visible(part),
+        }
+    }
+
     pub fn hide(&mut self, sel: &[Sel]) {
         self.hide_parts(sel, &[]);
     }
@@ -406,21 +419,18 @@ impl Vis {
             return;
         }
         // what plan graphics hide does not concern a section: it has its own view graphics
-        if !self.gfx.hide.is_empty() || self.range.is_some() {
+        if !self.gfx.hide.is_empty() || !self.gfx.hide_parts.is_empty() || self.range.is_some() {
             let mut own = self.clone();
             own.gfx = Default::default();
             own.range = None;
             return own.filter_drawing(ed, d);
         }
         d.prims.retain(|q| {
-            let el = match q {
+            match q {
                 ddc_model::ViewPrim::SectionCut { table, element, .. }
-                | ddc_model::ViewPrim::Edge { table, element, .. } => {
-                    crate::section_view::sel_of(table, *element)
-                }
-                _ => None,
-            };
-            el.is_none_or(|s| self.visible(ed, s))
+                | ddc_model::ViewPrim::Edge { table, element, .. } => self.drawn_visible(ed, table, *element),
+                _ => true,
+            }
         });
     }
 
@@ -495,6 +505,64 @@ mod tests {
         v.reset();
         let sc = ed.scene_all();
         assert_eq!(v.filter_scene(&ed, sc).meshes.len(), n);
+    }
+
+    #[test]
+    fn a_section_hides_and_isolates_kinds_selected_or_hidden_as_parts() {
+        use crate::grips::Kind;
+        let ed = Editor::new_in_memory().unwrap();
+        let roof = crate::section_view::sel_of("roof", 8).unwrap();
+        let shown = |v: &Vis| (v.drawn_visible(&ed, "roof", 8), v.drawn_visible(&ed, "wall", 3));
+        let mut v = Vis::default();
+        assert_eq!(shown(&v), (true, true));
+        v.hide(&[roof]);
+        assert_eq!(shown(&v), (false, true));
+        v.reset();
+        v.hide_parts(&[], &[(Kind::Roof, 8)]);
+        assert_eq!(shown(&v), (false, true));
+        for (s, p) in [(vec![roof], vec![]), (vec![], vec![(Kind::Roof, 8)])] {
+            v.reset();
+            v.isolate_parts(&ed, &s, &p);
+            assert_eq!(shown(&v), (true, false));
+        }
+    }
+
+    #[test]
+    fn parts_hidden_by_plan_graphics_stay_in_a_section() {
+        use crate::grips::Kind;
+        use ddc_model::{LineClass, PlanView, ViewPrim};
+        let ed = Editor::new_in_memory().unwrap();
+        let drawn = |v: &Vis| -> Vec<(String, i64)> {
+            let edge = |table: &'static str, element| ViewPrim::Edge {
+                table,
+                element,
+                class: LineClass::Projection,
+                a: (0.0, 0.0),
+                b: (1.0, 0.0),
+            };
+            let prims = vec![edge("roof", 8), edge("col", 5), edge("wall", 3)];
+            let mut d = PlanView { prims, bbox: [0.0; 4] };
+            v.filter_drawing(&ed, &mut d);
+            let of = |q: &ViewPrim| match q {
+                ViewPrim::Edge { table, element, .. } => Some((table.to_string(), *element)),
+                _ => None,
+            };
+            d.prims.iter().filter_map(of).collect()
+        };
+        let all = vec![("roof".to_string(), 8), ("col".to_string(), 5), ("wall".to_string(), 3)];
+        // only parts are in the layer: no wall, door or room is hidden with them
+        let gfx = std::sync::Arc::new(crate::view_gfx_ui::GfxLayer {
+            hide_parts: [(Kind::Roof, 8), (Kind::Column, 5)].into_iter().collect(),
+            ..Default::default()
+        });
+        let mut v = Vis { gfx, ..Vis::default() };
+        assert!(!v.part_visible((Kind::Roof, 8)), "the plan does not show it");
+        assert_eq!(drawn(&v), all);
+        // what is hidden by hand stays hidden in the section, with and without plan graphics
+        v.hide_parts(&[], &[(Kind::Roof, 8)]);
+        assert_eq!(drawn(&v), all[1..]);
+        v.gfx = Default::default();
+        assert_eq!(drawn(&v), all[1..]);
     }
 
     #[test]

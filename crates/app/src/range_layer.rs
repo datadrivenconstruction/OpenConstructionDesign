@@ -110,8 +110,12 @@ impl Ctx<'_> {
 
 /// Selection key of a plan table; kinds drawn as parts of the 3D model have none.
 fn sel_for(table: &str, id: i64) -> Option<Sel> {
-    crate::section_view::sel_of(table, id)
-        .or_else(|| BodyKind::from_table(table).map(|k| Sel::Body(k, id)))
+    match table {
+        "wall" | "opening" | "slab" | "curtain_wall" | "mep_run" | "comp" | "ramp" => {
+            crate::section_view::sel_of(table, id)
+        }
+        t => BodyKind::from_table(t).map(|k| Sel::Body(k, id)),
+    }
 }
 
 fn part_for(table: &str, id: i64) -> Option<Part> {
