@@ -101,7 +101,8 @@ fn weight_is_volume_times_density_and_null_when_either_is_unknown() {
     assert!(r.iter().find(|r| r.material.as_deref() == Some("Zauberstoff")).unwrap().weight_kg.is_none());
     // a layered wall weighs its layers when each density is known, and stays null when one is not
     let (mut m, _, _) = with_wall();
-    assert!(rows_of(&mut m, "IfcWall")[0].weight_kg.is_some_and(|w| w > 0.0));
+    let w = rows_of(&mut m, "IfcWall")[0].weight_kg.expect("brick wall weighs");
+    assert!((w - 24.0 * 0.2 * 1800.0).abs() < 0.01, "{w}"); // 8 x 3 m, 0.2 m of brick at 1800
     let (mut m, lv) = base();
     let wt = m.add_wall_type("X200", &[LayerSpec { material: "Zauberstoff".into(), thickness: 0.2 }]).unwrap();
     m.add_wall(&WallSpec { a: (0.0, 0.0), b: (8.0, 0.0), level: lv, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: None }).unwrap();
