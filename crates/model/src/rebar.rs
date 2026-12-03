@@ -30,6 +30,9 @@ use rusqlite::{params, Connection, OptionalExtension, Row};
 use crate::ops::Inv;
 use crate::{Error, Model};
 
+mod rehost;
+pub use rehost::rebar_host_refusal;
+
 const DDL: &str = "
 CREATE TABLE IF NOT EXISTS rebar_set(id INTEGER PRIMARY KEY, host_kind TEXT NOT NULL,
     host INTEGER NOT NULL, layout TEXT NOT NULL, rtype INTEGER NOT NULL,
@@ -1769,8 +1772,12 @@ pub(crate) fn build(db: &Connection) -> Result<RebarBuilt, Error> {
 
 /// Record the new marks of the current assembly (in a reinforcement operation): they do not shift afterwards.
 fn register_marks(db: &Connection) -> Result<Inv, Error> {
+    register_fresh(db, &build(db)?)
+}
+
+fn register_fresh(db: &Connection, built: &RebarBuilt) -> Result<Inv, Error> {
     let mut inv = Inv::default();
-    for (k, m) in build(db)?.fresh {
+    for (k, m) in &built.fresh {
         let n = db.execute(
             "INSERT OR IGNORE INTO rebar_mark(key, mark) VALUES (?1, ?2)",
             params![k, m],
