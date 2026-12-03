@@ -1291,7 +1291,7 @@ fn project(ui: &mut Ui, s: &mut Settings, cx: &Cx<'_>, acts: &mut Vec<Action>) {
             .font(th.font(FontRole::Label))
             .color(th.c("text.secondary")),
     )
-    .id_salt("ddc.ai.settings_project_advanced")
+    .id_salt("ddc.ai.settings_project_advanced").default_open(true)
     .show(ui, |ui| {
         if kit::checkbox(ui, th, &mut s.auto_snap, &cat.t("ai.settings.auto_snap")).changed() {
             set_flag(m, "ai.auto_snapshots", s.auto_snap, acts);

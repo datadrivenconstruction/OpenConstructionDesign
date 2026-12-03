@@ -167,7 +167,7 @@ pub fn editor(ui: &mut Ui, th: &Theme, cat: &Catalog, s: &mut DepthSettings) -> 
     for d in Discipline::ALL {
         let mut cur: DiscSetting = s.disc[d.index()];
         ui.push_id(d.as_str(), |ui| {
-            if widgets::toggle(ui, th, &mut cur.on, &cat.t(disc_full_key(d))).changed() {
+            if widgets::toggle(ui, th, &mut cur.on, &cat.t(disc_key(d))).changed() {
                 moved = true;
             }
             ui.add_enabled_ui(cur.on, |ui| {
