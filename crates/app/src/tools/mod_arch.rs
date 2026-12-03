@@ -10,7 +10,7 @@ mod beam;
 #[path = "ceiling.rs"]
 mod ceiling;
 #[path = "column.rs"]
-mod column;
+pub(crate) mod column;
 #[path = "component.rs"]
 pub mod component;
 #[path = "core_items.rs"]

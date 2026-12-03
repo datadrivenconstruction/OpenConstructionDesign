@@ -415,7 +415,7 @@ pub fn run(m: &mut Model, s: &ToolStep) -> Result<Made, Error> {
             }
             Ok(vec![])
         }
-        ToolStep::ElemCreate { table, items } => super::elem_create::run(m, table, items),
+        ToolStep::ElemCreate { table, items } => super::elem_create::run(m, *table, items),
         ToolStep::ElemSet { table, id, name, value, scope } => {
             crate::elem::api::set(m, table, *id, name, value, scope)?;
             Ok(vec![])
