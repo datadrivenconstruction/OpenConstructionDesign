@@ -791,6 +791,19 @@ fn circuit_editor(lang: Lang) {
     }
 }
 
+fn country_values(lang: Lang) {
+    for (country, topic) in [("", 1), ("es", 0), ("no", 1), ("jp", 1), ("jp", 2), ("us", 2)] {
+        let mut app = app_in(lang);
+        crate::country_values::open_for_layout(&mut app, country, topic);
+        let p = probe("country.values", |ctx| crate::country_values::window(&mut app, ctx));
+        assert_contract(&format!("country_values {lang:?} {country} {topic}"), &p, false);
+        let cat = Catalog::new(lang);
+        for k in ["hvac_values.country_label", "hvac_values.intro"] {
+            assert!(has_text(&p, &cat.t(k)), "country_values {lang:?} {country}: {k} not drawn");
+        }
+    }
+}
+
 fn hvac_values(lang: Lang) {
     for country in ["", "de", "us-ca"] {
         let mut app = app_in(lang);
@@ -936,6 +949,7 @@ macro_rules! en_ru {
 en_ru!(xlsx_preview_footer, xlsx_preview_footer_en, xlsx_preview_footer_ru);
 en_ru!(circuit_editor, circuit_editor_en, circuit_editor_ru);
 en_ru!(hvac_values, hvac_values_en, hvac_values_ru);
+en_ru!(country_values, country_values_en, country_values_ru);
 
 en_ru!(site_crs, site_crs_en, site_crs_ru);
 

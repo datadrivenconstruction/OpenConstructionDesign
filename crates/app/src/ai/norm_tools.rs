@@ -12,6 +12,7 @@ use ddc_model::checks::norm_kinds::{run_pack, PackCtx};
 use ddc_gen::project::presets::{self, Preset};
 use ddc_model::checks::norm_pack::{NormPack, PackCheck, PackSet, Programme, Variant};
 use ddc_model::checks::Severity;
+use ddc_model::country_profile::{rules::checkable, CountryField, CountryValue, Layer, Topic};
 use serde_json::{json, Value as J};
 
 pub const HANDLERS: [(&str, Handler); 3] = [
@@ -36,6 +37,79 @@ fn pack_of(c: &Core, a: &J) -> Result<(PackSet, NormPack), String> {
     let pack = set.resolve(&id).map_err(|e| e.to_string())?;
     Ok((set, pack))
 }
+
+/// The pack with the rules of the project's country, and that country. A pack the assistant
+/// names, or a project without a country, stays as it is.
+fn with_country(c: &Core, a: &J, p: NormPack) -> Result<(NormPack, String), String> {
+    if a["pack"].is_string() {
+        return Ok((p, String::new()));
+    }
+    let country = c.ed.model.project_country().map_err(|e| e.to_string())?;
+    if country.is_empty() {
+        return Ok((p, country));
+    }
+    let p = c.ed.model.with_country_rules(p).map_err(|e| e.to_string())?;
+    Ok((p, country))
+}
+
+fn value_json(f: &CountryField, v: &CountryValue) -> J {
+    let own = v.layer == Layer::Project;
+    let from = if own { "project" } else { v.origin.as_str() };
+    let mut j = json!({"key": f.field.key, "value": v.value.json(), "from": from, "checked": checkable(f.field, v)});
+    let mut add = |k: &str, x: &str| {
+        if !x.is_empty() {
+            j[k] = json!(x);
+        }
+    };
+    add("unit", f.field.unit);
+    add("bound", &v.bound);
+    add("applies", &v.applies);
+    add("zone", &v.zone);
+    add("note", &v.note);
+    add("clause", &v.clause);
+    add("valid_from", v.valid_from.as_deref().unwrap_or(""));
+    if let Some(s) = &v.source {
+        add("document", &s.title);
+        add("url", s.url.as_deref().unwrap_or(""));
+        add("read_on", &s.read_on);
+    }
+    if let Some(t) = v.to {
+        j["to"] = json!(t);
+    }
+    if let Some(o) = &v.orig {
+        j["as_printed"] = json!(format!("{} {}", o.value, o.unit));
+    }
+    if !v.typology.is_empty() {
+        j["typology"] = json!(v.typology);
+    }
+    if !v.room_kind.is_empty() {
+        j["room_kind"] = json!(v.room_kind);
+    }
+    j
+}
+
+/// The country's values of `topics`, and the fields to ask about because their rule is not in
+/// the program. `checked`: `norms_check` measures the model by the value.
+fn put_country(o: &mut Out, c: &Core, topics: &[Topic], hit: &dyn Fn(&str) -> bool) -> Result<(), String> {
+    let (mut values, mut ask) = (vec![], vec![]);
+    for f in topics.iter().flat_map(|t| t.fields()).filter(|f| hit(f.key)) {
+        let got = c.ed.model.country_field(f.key).map_err(|e| e.to_string())?;
+        values.extend(got.values.iter().map(|v| value_json(&got, v)));
+        if got.values.is_empty() && got.rule_not_shipped {
+            let see: Vec<J> = got.links.iter().map(|s| json!({"title": s.title, "url": s.url})).collect();
+            ask.push(json!({"key": f.key, "see": see}));
+        }
+    }
+    o.put_own("country_note", &json!(COUNTRY_NOTE));
+    o.put("country_total", &json!(values.len()));
+    o.list("country_values", &values);
+    if !ask.is_empty() {
+        o.list("country_ask", &ask);
+    }
+    Ok(())
+}
+
+const COUNTRY_NOTE: &str = "country_values are a draft: a licensed engineer checks them. `applies` and `zone` say where a value holds; use it only there. country_ask names rules the program does not hold: ask the person, do not guess.";
 
 /// The generator rules a pack sets, as the spec's `norms`: `{rule: {value, cite}}`. The cite
 /// names pack, document and clause, and says `unverified` for a number not checked against
@@ -102,6 +176,7 @@ fn variant_json(p: &NormPack, v: &Variant) -> J {
 
 fn norms_lookup(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
     let (set, p) = pack_of(c, a)?;
+    let (p, country) = with_country(c, a, p)?;
     let mut o = Out::new(c.max_chars);
     let topic = a["topic"].as_str().unwrap_or("rules");
     let q = a["query"].as_str().unwrap_or("").to_lowercase();
@@ -112,6 +187,9 @@ fn norms_lookup(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
         return Ok(o.finish().into());
     }
     head(&mut o, &p);
+    if !country.is_empty() {
+        o.put("country", &json!(country));
+    }
     match topic {
         "rules" => {
             let depth = depth_of(a)?;
@@ -146,6 +224,9 @@ fn norms_lookup(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
                 .filter(|d| hit(&d.key))
                 .map(|d| json!({"key": d.key, "value": d.value, "unit": d.unit, "source": source_json(&p, &d.source), "clause": d.clause, "verified": d.verified}))
                 .collect();
+            if !country.is_empty() {
+                put_country(&mut o, c, &[Topic::Building, Topic::Structure], &hit)?;
+            }
             o.list("dims", &items);
         }
         "programme" => {
@@ -161,6 +242,9 @@ fn norms_lookup(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
             o.list("assemblies", &p.assemblies);
         }
         "drawing" => {
+            if !country.is_empty() {
+                put_country(&mut o, c, &[Topic::Drawing], &hit)?;
+            }
             o.put("drawing", &p.drawing);
         }
         "sources" => {
@@ -188,6 +272,7 @@ fn sev(s: Severity) -> &'static str {
 
 fn norms_check(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
     let (_, p) = pack_of(c, a)?;
+    let (p, country) = with_country(c, a, p)?;
     let scope = scope_of(c, &a["scope"])?;
     let stored = c.ed.model.norm_locale().map_err(|e| e.to_string())?;
     let typology = a["typology"]
@@ -205,6 +290,9 @@ fn norms_check(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
     let rep = run_pack(&c.ed.model, &p, &scope, &ctx).map_err(|e| e.to_string())?;
     let mut o = Out::new(c.max_chars);
     head(&mut o, &p);
+    if !country.is_empty() {
+        o.put("country", &json!(country));
+    }
     o.put("typology", &json!(typology));
     o.put("hard", &json!(rep.hard().count()));
     o.put("advice", &json!(rep.findings.len() - rep.hard().count()));
