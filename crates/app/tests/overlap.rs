@@ -301,6 +301,18 @@ fn help_dock(a: &mut EditorApp) {
     plan_work(a);
 }
 
+/// An empty project: the "start here" card of the view beside the tips.
+fn plan_new(a: &mut EditorApp) {
+    a.ed = Editor::new_in_memory().unwrap();
+    tips(a);
+    toasts(a);
+}
+
+fn solid_new(a: &mut EditorApp) {
+    plan_new(a);
+    solid(a);
+}
+
 fn solid(a: &mut EditorApp) {
     a.run("view.3d");
 }
@@ -388,6 +400,7 @@ const SCENES: &[Scene] = &[
     ("plan_rail", plan_rail),
     ("plan_minimal", plan_minimal),
     ("plan_clean", plan_clean),
+    ("plan_new", plan_new),
     ("help_dock", help_dock),
     ("solid", solid),
     ("solid_work", solid_work),
@@ -396,6 +409,7 @@ const SCENES: &[Scene] = &[
     ("solid_clean", solid_clean),
     ("solid_saved", solid_saved),
     ("solid_walk", solid_walk),
+    ("solid_new", solid_new),
     ("split", split),
     ("section", section),
     ("section_chat", section_chat),
@@ -526,6 +540,24 @@ fn lay_out(a: &mut EditorApp, (w, h): (f32, f32), scale: f32) -> Picture {
                     rect,
                     layer: None,
                 });
+            }
+        }
+    }
+    let pass = ctx.cumulative_pass_nr();
+    for (key, name) in [
+        ("layout.plan_start", "hud.start"),
+        ("layout.empty_card", "hud.empty"),
+    ] {
+        let at = ctx.data(|d| d.get_temp::<(Rect, u64)>(Id::new(key)));
+        if let Some((rect, _)) = at.filter(|(_, n)| pass.saturating_sub(*n) <= 2) {
+            let near = |r: Rect| r.min.distance(rect.min) < 2.0 && r.max.distance(rect.max) < 2.0;
+            match things.iter_mut().find(|t| near(t.rect)) {
+                Some(t) => t.name = name.into(),
+                None => things.push(Thing {
+                    name: name.into(),
+                    rect,
+                    layer: None,
+                }),
             }
         }
     }
@@ -870,6 +902,8 @@ fn run(lang: Lang) {
         "ddc.ai.legend",
         "ix_hint_card",
         "o5.strip",
+        "hud.start",
+        "hud.empty",
     ] {
         assert!(seen.contains(n), "no scene shows {n}");
     }
