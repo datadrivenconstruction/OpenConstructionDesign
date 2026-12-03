@@ -467,6 +467,11 @@ impl State {
         self.epoch += 1;
     }
 
+    /// Tabs of two results may be open at once: a field belongs to its own.
+    fn id_of(&self, k: Key) -> egui::Id {
+        egui::Id::new(("ai.params", self.key.map(|(_, m)| (m.seq, m.stamp)), k))
+    }
+
     /// Why Apply is off, or the writes it would run.
     fn writes(&self) -> Result<Vec<Write>, &'static str> {
         if self.pending.is_empty() {
@@ -799,7 +804,7 @@ fn control(ui: &mut Ui, st: &State, cx: &Cx<'_>, c: &Ctl, out: &mut Vec<Do>) {
     let label = c.label(cat);
     let now = st.pending.get(&c.key).copied().or(c.value);
     let name = kit::say(ui, th, &label, Role::Body, "text.primary");
-    let id = egui::Id::new(("ai.params", c.key));
+    let id = st.id_of(c.key);
     let mut set: Option<f64> = None;
     kit::row(ui, |ui| {
         let w = (ui.available_width() - FIELD_W - space::SM).max(space::XL);
