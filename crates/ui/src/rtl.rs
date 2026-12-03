@@ -178,9 +178,35 @@ pub fn with_rtl<R>(rtl: bool, f: impl FnOnce() -> R) -> R {
     out
 }
 
+/// True while the interface is written right to left (this thread's `with_rtl` first).
+pub fn ui_rtl() -> bool {
+    RTL_HERE.with(std::cell::Cell::get).unwrap_or_else(crate::i18n::rtl)
+}
+
 /// `display_for` in the direction of the interface language.
 pub fn display(s: &str) -> Cow<'_, str> {
-    display_for(s, RTL_HERE.with(std::cell::Cell::get).unwrap_or_else(crate::i18n::rtl))
+    display_for(s, ui_rtl())
+}
+
+/// One line for a box `max` wide: the logical text is cut first (its end goes, the reading start
+/// stays), then ordered. Cutting the ordered line would drop the first words of an Arabic name.
+/// Text that needs no reordering comes back as it is, for the painter to cut.
+pub fn display_cut(s: &str, base_rtl: bool, max: f32, mut width: impl FnMut(&str) -> f32) -> String {
+    let shown = display_for(s, base_rtl);
+    if matches!(shown, Cow::Borrowed(_)) || width(&shown) <= max {
+        return shown.into_owned();
+    }
+    let ends: Vec<usize> = s.char_indices().map(|(i, _)| i).collect();
+    let (mut lo, mut hi) = (0, ends.len());
+    while lo < hi {
+        let mid = (lo + hi).div_ceil(2);
+        if width(&display_for(&format!("{}…", &s[..ends[mid]]), base_rtl)) <= max {
+            lo = mid;
+        } else {
+            hi = mid - 1;
+        }
+    }
+    display_for(&format!("{}…", &s[..ends[lo]]), base_rtl).into_owned()
 }
 
 /// Wraps logical `s` into lines no wider than `max` (measured on the displayed line by `width`), then

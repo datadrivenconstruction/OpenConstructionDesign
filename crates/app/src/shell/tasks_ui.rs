@@ -6,7 +6,6 @@ use super::EditorApp;
 use crate::jobs::{
     calm_visible, stage_index, CalmIn, Ended, JobEnd, JobView, CALM_SHOW_AFTER,
 };
-use ddc_ui::rtl::display;
 use ddc_ui::theme::{layout, Role};
 use ddc_ui::widgets::{shell_kit, Button};
 use ddc_ui::{Catalog, Theme};
@@ -260,7 +259,7 @@ pub fn pill(ui: &mut egui::Ui, th: &Theme, c: &Catalog, v: &JobView) -> Option<P
     }
     let g = shell_kit::elided(
         ui,
-        &display(&text),
+        &text,
         th.font(Role::Caption),
         th.c("text.primary"),
         170.0,
@@ -304,7 +303,7 @@ fn end_pill(
     if let Some(f) = &v.file {
         text = format!("{text} · {f}");
     }
-    let g = shell_kit::elided(ui, &display(&text), th.font(Role::Caption), col, 220.0);
+    let g = shell_kit::elided(ui, &text, th.font(Role::Caption), col, 220.0);
     let (r, resp) = ui.allocate_exact_size(g.size(), Sense::hover());
     ui.painter().galley(r.min, g, col);
     let tip = match &end.reason {

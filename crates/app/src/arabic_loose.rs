@@ -169,3 +169,35 @@ fn static_label_is_named_plain_and_painted_shaped() {
     assert!(painted.iter().any(|t| *t == shaped), "painted {painted:?}");
     assert!(!painted.iter().any(|t| *t == plain), "loose text painted");
 }
+
+/// A name too long for its box loses its end, never the words an Arabic reader meets first.
+#[test]
+fn long_arabic_name_is_cut_at_its_logical_end() {
+    let ctx = font_ctx();
+    let name = "استيراد ملف المشروع الكبير جدا من المجلد المشترك للمكتب";
+    let first = ddc_ui::rtl::display_for("استيراد", true).into_owned();
+    let mut got = vec![];
+    let mut theme = Theme::new(Mode::Dark, Density::Compact);
+    for _ in 0..2 {
+        let raw = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 100.0))),
+            ..egui::RawInput::default()
+        };
+        ctx.run(raw, |ctx| {
+            let _ = theme.apply(ctx);
+            egui::CentralPanel::default().show(ctx, |ui| {
+                let th = ddc_ui::theme::of(ui.ctx());
+                let f = th.font(ddc_ui::theme::Role::Caption);
+                let col = egui::Color32::WHITE;
+                let a = ddc_ui::rtl::with_rtl(true, || ddc_ui::widgets::shell_kit::elided(ui, name, f.clone(), col, 120.0));
+                let b = ddc_ui::rtl::with_rtl(true, || ddc_ui::widgets::elide(ui, name, f, col, 120.0));
+                got = vec![a, b];
+            });
+        });
+    }
+    for g in got {
+        assert!(g.size().x <= 121.0, "{}", g.size().x);
+        assert!(g.text().contains(&first), "first word lost: {:?}", g.text());
+        assert!(g.text().starts_with('…'), "{:?}", g.text());
+    }
+}
