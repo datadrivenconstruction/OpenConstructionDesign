@@ -115,6 +115,7 @@ pub(crate) fn connect() {
 
 /// A real `generate_project` draft from the scripted model, waiting in the session.
 pub(crate) fn draft(app: &mut EditorApp) {
+    let _on = ddc_ai::toolset::generator_tools_scope(true); // the scripted model calls the generator
     let spec = serde_json::json!({"spec": {"typology": "house", "floors": 2}});
     let turns = vec![
         vec![Script::Tool { name: "generate_project".to_string(), args: spec }],
