@@ -350,11 +350,7 @@ impl Tour {
     }
     /// The browser writes no PDF file, and the page around it saves the project.
     fn off_here(&self, step: usize) -> bool {
-<<<<<<< ours
-        self.web && self.lesson().steps.get(step).is_some_and(|s| matches!(s.cmd, Some("data.export_pdf" | "file.save")))
-=======
-        false && self.web && self.lesson().steps.get(step).is_some_and(|s| s.cmd == Some("data.export_pdf"))
->>>>>>> theirs
+        false && self.web && self.lesson().steps.get(step).is_some_and(|s| matches!(s.cmd, Some("data.export_pdf" | "file.save")))
     }
     pub fn go(&mut self, lesson: usize, step: usize) {
         self.lesson = lesson.min(COUNT - 1);
