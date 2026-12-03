@@ -1,0 +1,49 @@
+name: speed-probe
+on:
+  push:
+    branches: [pick/speed-probe]
+permissions:
+  contents: read
+env:
+  CARGO_TERM_COLOR: never
+  CARGO_INCREMENTAL: "0"
+  CARGO_PROFILE_RELEASE_DEBUG: "0"
+  RUST_TOOLCHAIN: "1.95.0"
+jobs:
+  probe:
+    runs-on: windows-latest
+    timeout-minutes: 340
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+      - name: toolchain
+        shell: bash
+        run: rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal && rustup default "$RUST_TOOLCHAIN"
+      - name: build
+        shell: bash
+        run: |
+          for t in speed_edit speed_files speed_ai speed_frame big_model big_model_rows; do
+            cargo test -q -p ddc-app --release --locked --test $t --no-run 2>&1 | tail -40 || true
+          done
+      - name: measure
+        shell: bash
+        run: |
+          go() { # name k levels
+            for t in speed_edit speed_files speed_ai speed_frame; do
+              echo "== $t $1"
+              SPEED_K=$2 SPEED_LEVELS=$3 timeout 1500 cargo test -q -p ddc-app --release --locked --test $t -- --ignored --nocapture 2>&1 | grep -E "ROW|INFO|panicked|error|test result|overflow" || true
+            done
+          }
+          { wmic cpu get name || true; nproc || true; go 1k 22 1; go 10k 70 1; go 50k10 50 10; go 50k1 158 1; } 2>&1 | tee speed.txt
+          for i in 1 2 3 4 5; do
+            for t in big_open_50k big_xlsx_50k big_ifc_save_50k big_multi_edit_50k; do
+              timeout 600 cargo test -q -p ddc-app --release --locked --test big_model_rows $t -- --ignored --nocapture 2>&1 | grep -E "bench_secs|xlsx|undo of|panicked" || true
+            done
+            timeout 900 cargo test -q -p ddc-app --release --locked --test big_model -- --ignored --nocapture 2>&1 | grep -E "op ->|model build|pick|UI thread|worker|panicked" || true
+          done 2>&1 | tee speed_existing.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: speed
+          path: speed*.txt
+          retention-days: 14
