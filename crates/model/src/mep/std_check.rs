@@ -328,7 +328,7 @@ mod tests {
         };
         for i in 0..160 {
             // a field of short and long legs, level, sloped, diagonal and vertical
-            let p = (rnd(60) * 0.1, rnd(60) * 0.1, rnd(20) * 0.05);
+            let p = (rnd(20) * 0.04, rnd(20) * 0.04, rnd(6) * 0.04);
             let len = 0.5 + rnd(12) * 0.5;
             let d = match rnd(5) as u8 {
                 0 => (len, 0.0, 0.0),
