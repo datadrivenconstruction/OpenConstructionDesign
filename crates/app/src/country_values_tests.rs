@@ -188,7 +188,7 @@ fn shots_country_values() {
     let rs = crate::shot::render_state(pick).unwrap();
     let dir = std::env::var("DDC_SHOT_DIR").map_or_else(|_| std::env::temp_dir(), Into::into);
     let dir: std::path::PathBuf = dir;
-    let cases: [(&str, &str, usize); 8] = [
+    let cases: [(&str, &str, usize); 9] = [
         ("empty", "", 1),
         ("none_own", "", 1),
         ("structure", "es", 0),
@@ -197,6 +197,7 @@ fn shots_country_values() {
         ("ask", "at", 0),
         ("drawing", "nl", 2),
         ("inch", "us", 1),
+        ("info", "no", 1),
     ];
     for lang in [Lang::En, Lang::De, Lang::Es, Lang::Ar] {
         for dark in [false, true] {
@@ -216,7 +217,11 @@ fn shots_country_values() {
                     app.ed.run_op(OpFn(Arc::new(f))).unwrap();
                 }
                 crate::units::set_active_units(if name == "inch" { Units::Imperial } else { Units::Metric });
-                app.country_values = CountryValues { open: true, topic, ..Default::default() };
+                if name == "info" {
+                    crate::data_ui::seed_draft_for_test(&app.ed);
+                } else {
+                    app.country_values = CountryValues { open: true, topic, ..Default::default() };
+                }
                 let ctx = egui::Context::default();
                 let t = if dark { "dark" } else { "light" };
                 app.prefs.theme = t.into();
@@ -238,6 +243,7 @@ fn shots_country_values() {
                     let file = format!("country_{name}_{lang:?}_{t}{end}.png").to_lowercase();
                     crate::shot::save_png(&dir.join(file), size, &px).unwrap();
                 }
+                crate::data_ui::discard_drafts();
             }
         }
     }
