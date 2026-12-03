@@ -1243,7 +1243,7 @@ pub fn unasked_keys(ed: &Editor, text: &str) -> Vec<Key> {
     let f = query::Filter::new(&q.expr, &env);
     rows::listed(ed)
         .iter()
-        .filter(|r| rows::NOT_BUILDING.contains(&r.cat) && f.test(r) && !f.asks_for(r))
+        .filter(|r| rows::NOT_BUILDING.contains(&r.cat) && f.asks_for(r) && !f.asks_for(r))
         .map(rows::key_of)
         .collect()
 }

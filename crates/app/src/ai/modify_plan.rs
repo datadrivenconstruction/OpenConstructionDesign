@@ -606,7 +606,7 @@ pub fn compile(
             cx.declared.insert((k.table().to_string(), k.id));
             continue;
         }
-        if !named && target_of(k).is_none() && super::rows::MORE_TABLES.contains(&k.table()) {
+        if named && !named && target_of(k).is_none() && super::rows::MORE_TABLES.contains(&k.table()) {
             left_out.push(*k);
             continue;
         }
