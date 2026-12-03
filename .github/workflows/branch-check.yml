@@ -1,10 +1,12 @@
 name: branch-check
 # the run title names the branch and the mode, so a queue of runs can be told apart
-run-name: ${{ inputs.branch || github.ref_name }}${{ inputs.gate && ' gate' || '' }}${{ inputs.app_filter && format(' [{0}]', inputs.app_filter) || '' }}
+run-name: ${{ inputs.branch || github.ref_name }}${{ inputs.gate && ' gate' || '' }}${{ inputs.app_filter && format(' [{0}]', inputs.app_filter) || '' }}${{ inputs.without && format(' without {0}', inputs.without) || '' }}
 # Checks a development branch merged onto the current main: tests of the changed crates,
 # a build check of ddc-app and ddc-cli, and the name lint. The list of failed tests is kept
 # as the artifact `failures` so the release side can compare it with the known failures. Failed
 # tests of tests/unfinished.txt and tests/timing.txt go to files of their own and do not block.
+# With `without` the same tests then run on a second ref in the same job; that run has its own
+# artifact `failures-without` and never changes the verdict of the branch.
 on:
   # started by hand only: a full run on every push kept the runners from the check of main
   workflow_dispatch:
@@ -23,6 +25,9 @@ on:
       app_filter:
         description: test name filters for ddc-app, space separated (runs only those app tests)
         default: ''
+      without:
+        description: second ref (the new tests without the fix), same tests after the branch, reported apart
+        default: ''
 permissions:
   contents: read
 concurrency:
@@ -38,7 +43,7 @@ jobs:
   check:
     runs-on: windows-latest
     # a branch run that needs longer is a full app suite: use app_filter or the sharded ci run instead
-    timeout-minutes: 120
+    timeout-minutes: ${{ inputs.without && 200 || 120 }}
     steps:
       # the text lints compare bytes, so check out with LF as on the dev machines
       - run: git config --global core.autocrlf false
@@ -83,21 +88,32 @@ jobs:
           # the log is read by line patterns
           CARGO_TERM_COLOR: never
         run: |
+          app_built=
           for p in $pkgs; do
             case $p in
               ddc-app|ddc-cli|ddc-web-editor) [ -n "${{ inputs.crates }}" ] || continue ;;
             esac
+            [ "$p" != ddc-app ] || app_built=1
             case $p in
               *) echo "== cargo test -p $p" >> check.log
                  rc=0; python tools/known_tests.py run "$p" --out . -- --locked >> check.log 2>&1 || rc=$?; echo "[$p] exit $rc" >> check.log ;;
             esac
           done
           if [ -n "${{ inputs.app_filter }}" ]; then
+            app_built=1
             echo "== cargo test -p ddc-app ${{ inputs.app_filter }}" >> check.log
             rc=0; python tools/known_tests.py run ddc-app --out . -- --locked -- ${{ inputs.app_filter }} >> check.log 2>&1 || rc=$?; echo "[ddc-app filter] exit $rc" >> check.log
           fi
-          echo "== cargo check ddc-app ddc-cli" >> check.log
-          rc=0; cargo check -q -p ddc-app -p ddc-cli --tests --locked > check_app.log 2>&1 || rc=$?
+          # a test run of ddc-app has just compiled it: the same command without running anything reuses that
+          # and compiles the rest (ddc-cli and whatever is missing). Both crates in one command, so that they
+          # share one set of features as in the check; ddc-cli alone would build a second, headless ddc-app.
+          if [ -n "$app_built" ]; then
+            build="cargo test --no-run -p ddc-app -p ddc-cli --locked"
+          else
+            build="cargo check -q -p ddc-app -p ddc-cli --tests --locked"
+          fi
+          echo "== $build" >> check.log
+          rc=0; $build > check_app.log 2>&1 || rc=$?
           cat check_app.log >> check.log; echo "[check app] exit $rc" >> check.log
           if [ "$rc" != 0 ]; then
             { grep -E '^error(\[E[0-9]+\])?:' check_app.log | head -20 || true; echo "[check app] exit $rc"; } >> build_errors.txt
@@ -127,3 +143,57 @@ jobs:
         shell: bash
         run: |
           if [ -s failures.txt ] || [ -s build_errors.txt ] || grep -qE '^\[[^]]+\] exit [1-9]' check.log; then echo "failed tests or build errors, see the failures artifact"; exit 1; fi
+      # everything below reports on the second ref; the verdict above is already final
+      - name: tests without the fix
+        if: ${{ !cancelled() && inputs.without }}
+        continue-on-error: true
+        timeout-minutes: 75
+        shell: bash
+        env:
+          CARGO_TERM_COLOR: never
+          WITHOUT: ${{ inputs.without }}
+          FILTER: ${{ inputs.app_filter }}
+          CRATES: ${{ inputs.crates }}
+        run: |
+          out="$RUNNER_TEMP/without"; mkdir -p "$out"; log="$out/check.log"; touch "$log"
+          echo "result: not run" > "$out/meta.txt"
+          if [ -f conflict.txt ] || ! grep -q "^\[check app\] exit" check.log; then echo "the branch itself was not tested" | tee -a "$out/meta.txt"; exit 1; fi
+          # the second ref is given the same merge as the branch
+          ref=$(git rev-parse -q --verify "origin/$WITHOUT^{commit}" || git rev-parse -q --verify "$WITHOUT^{commit}") || { echo "no such ref: $WITHOUT" | tee -a "$out/meta.txt"; exit 1; }
+          { echo "without: $WITHOUT"; echo "without_sha: $ref"; echo "branch_sha: $branch_sha"; echo "main_sha: $main_sha"; echo "pkgs: $pkgs"; } >> "$out/meta.txt"
+          [ "$ref" != "$branch_sha" ] || { echo "same commit as the branch" | tee -a "$out/meta.txt"; exit 1; }
+          git checkout -q -f --detach "$ref"
+          git merge --no-edit -q "$main_sha" || { git merge --abort || true; echo "conflict with main" | tee -a "$out/meta.txt"; exit 1; }
+          sed -i 's/^result: .*/result: started, not finished/' "$out/meta.txt"
+          for p in $pkgs; do
+            case $p in
+              ddc-app|ddc-cli|ddc-web-editor) [ -n "$CRATES" ] || continue ;;
+            esac
+            echo "== cargo test -p $p" >> "$log"
+            rc=0; python tools/known_tests.py run "$p" --out "$out" -- --locked >> "$log" 2>&1 || rc=$?; echo "[$p] exit $rc" >> "$log"
+          done
+          if [ -n "$FILTER" ]; then
+            echo "== cargo test -p ddc-app $FILTER" >> "$log"
+            # the filters are words: left unquoted on purpose
+            rc=0; python tools/known_tests.py run ddc-app --out "$out" -- --locked -- $FILTER >> "$log" 2>&1 || rc=$?; echo "[ddc-app filter] exit $rc" >> "$log"
+          fi
+          sed -i 's/^result: .*/result: finished/' "$out/meta.txt"
+      - name: failures without the fix
+        if: ${{ !cancelled() && inputs.without }}
+        continue-on-error: true
+        shell: bash
+        run: |
+          out="$RUNNER_TEMP/without"; mkdir -p "$out"; cd "$out"
+          touch check.log meta.txt
+          for f in failures unfinished_failed timing_failed build_errors; do touch $f.txt; sort -u -o $f.txt $f.txt; done
+          # only tests that ran green with the fix count; a test that did not run there proves nothing
+          touch "$GITHUB_WORKSPACE/check.log"
+          sed -nE 's/^test (.+) \.\.\. ok\r?$/\1/p' "$GITHUB_WORKSPACE/check.log" | sed -E 's/ - should panic$//' | sort -u > green_with_fix.txt
+          comm -12 failures.txt green_with_fix.txt > red_only_without.txt
+          { echo "### without the fix"; echo; cat meta.txt; echo; echo "failed tests: $(wc -l < failures.txt), of them green with the fix: $(wc -l < red_only_without.txt)"; echo; head -50 red_only_without.txt; echo; cat build_errors.txt; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && inputs.without }}
+        with:
+          name: failures-without
+          path: ${{ runner.temp }}/without
+          retention-days: 7
