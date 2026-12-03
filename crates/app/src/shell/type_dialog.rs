@@ -2039,11 +2039,15 @@ mod tests {
         assert!(rows.iter().all(|r| r.0 != 3), "the new last layer has no row: {rows:?}");
     }
 
-    /// Marks layer 1 with a region that ends at 2 m; returns the id of the type.
+    /// Marks layer 1 with a region that ends at 2 m and one above it (the topmost region of a
+    /// layer is always read up to the wall height); returns the id of the type.
     fn with_region(e: &mut Editor) -> i64 {
         let (id, _) = typed(e);
         let mut st = e.model.wall_structure(id, 3.0).unwrap();
-        st.regions[1].z1 = 2.0;
+        let k = st.regions.iter().position(|r| r.layer == 1).unwrap();
+        st.regions[k].z1 = 2.0;
+        let upper = ddc_geom::wall_edit::Region { z0: 2.0, z1: 3.0, ..st.regions[k] };
+        st.regions.push(upper);
         e.model.set_wall_structure(id, &st).unwrap();
         id
     }
