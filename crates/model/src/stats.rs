@@ -153,13 +153,13 @@ pub struct WallFace {
     pub net: f64,
 }
 
+const FACE_SQL: &str = "SELECT w.id, w.ax, w.ay, w.bx, w.by, w.bulge, w.height, \n     (SELECT COALESCE(SUM(o.width*o.height),0) FROM opening o WHERE o.wall=w.id) FROM wall w";
+
 impl Model {
     /// Face area of every wall. The one source for the summary, the AI quantities and the
     /// elements table.
     pub fn wall_face_areas(&self) -> Result<std::collections::HashMap<i64, WallFace>, Error> {
-        let mut st = self.db.prepare(
-            "SELECT w.id, w.ax, w.ay, w.bx, w.by, w.bulge, w.height,              (SELECT COALESCE(SUM(o.width*o.height),0) FROM opening o WHERE o.wall=w.id) FROM wall w",
-        )?;
+        let mut st = self.db.prepare(FACE_SQL)?;
         let rows = st.query_map([], |r| {
             let g = |i| r.get::<_, f64>(i);
             let len = ddc_geom::arc::axis_length(
@@ -528,5 +528,97 @@ mod tests {
         assert_eq!((s.walls, s.doors, s.windows), (4, 1, 1));
         let sum: usize = before.iter().map(|t| t.totals.walls).sum();
         assert_eq!(m.model_totals().unwrap().walls + 1, sum);
+    }
+
+    fn plan(m: &crate::Model, sql: &str) -> String {
+        let mut st = m.sql().prepare(&format!("EXPLAIN QUERY PLAN {sql}")).unwrap();
+        let rows = st.query_map([], |r| r.get::<_, String>(3)).unwrap();
+        rows.map(|r| r.unwrap()).collect::<Vec<_>>().join(" | ")
+    }
+
+    /// A wall's openings are found by index, not by reading every opening of the model.
+    #[test]
+    fn openings_of_a_wall_are_found_by_index() {
+        let (m, _) = house();
+        for sql in [
+            super::FACE_SQL,
+            crate::walls::WALL_OPENINGS_SQL,
+            "SELECT along,width FROM opening WHERE wall=1",
+            "DELETE FROM opening WHERE wall=1",
+        ] {
+            let p = plan(&m, sql);
+            assert!(p.contains("opening_wall"), "{sql}: {p}");
+        }
+    }
+
+    /// A file written without the index gets it on open; undo, counts and areas stay the same.
+    #[test]
+    fn a_file_without_the_opening_index_gets_it_on_open() {
+        let dir = std::env::temp_dir().join(format!("opening_index_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("a.ocd").to_string_lossy().into_owned();
+        let count = |m: &crate::Model| -> i64 {
+            m.sql()
+                .query_row(
+                    "SELECT count(*) FROM sqlite_master WHERE type='index' AND name='opening_wall'",
+                    [],
+                    |r| r.get(0),
+                )
+                .unwrap()
+        };
+        let want = {
+            let mut m = crate::Model::open(&path).unwrap();
+            let lv = m.add_level("L1", 0.0).unwrap();
+            let layers = [crate::LayerSpec { material: "Brick".into(), thickness: 0.2 }];
+            let wt = m.add_wall_type("W", &layers).unwrap();
+            let walls: Vec<i64> = (0..6)
+                .map(|i| {
+                    let y = 5.0 * f64::from(i);
+                    m.add_wall(&crate::WallSpec {
+                        level: lv,
+                        wall_type: wt,
+                        a: (0.0, y),
+                        b: (8.0, y),
+                        base_offset: 0.0,
+                        height: 3.0,
+                        offset0: None,
+                    })
+                    .unwrap()
+                })
+                .collect();
+            // the last wall gets its door first, so id order and wall order differ
+            for &w in walls.iter().rev() {
+                for along in [1.0, 4.0] {
+                    m.add_opening(
+                        w,
+                        &crate::OpeningSpec {
+                            along,
+                            width: 0.9,
+                            sill: 0.0,
+                            height: 2.1,
+                            kind: "door".into(),
+                        },
+                    )
+                    .unwrap();
+                }
+            }
+            m.sql().execute_batch("DROP INDEX IF EXISTS opening_wall").unwrap();
+            assert_eq!(count(&m), 0);
+            let ids: Vec<i64> = m.plan_extents(lv).unwrap().iter().map(|e| e.id).collect();
+            (m.level_totals().unwrap(), m.wall_warnings().unwrap().len(), ids, lv)
+        };
+        let mut m = crate::Model::open(&path).unwrap();
+        assert_eq!(count(&m), 1);
+        assert_eq!(m.level_totals().unwrap(), want.0);
+        assert_eq!(m.wall_warnings().unwrap().len(), want.1);
+        let ids: Vec<i64> = m.plan_extents(want.3).unwrap().iter().map(|e| e.id).collect();
+        assert_eq!(ids, want.2, "the order of the openings is the same");
+        m.undo().unwrap();
+        assert_eq!(m.level_totals().unwrap()[0].totals.doors, 11);
+        drop(m);
+        // opening again writes no second index
+        assert_eq!(count(&crate::Model::open(&path).unwrap()), 1);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
