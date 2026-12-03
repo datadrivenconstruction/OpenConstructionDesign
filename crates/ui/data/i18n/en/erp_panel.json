@@ -90,6 +90,7 @@
  "erp_ask.beat": "While connected, the editor tells the ERP every 2 minutes that you are editing. Disconnecting or closing the program releases the project.",
  "erp_ask.no": "Not connected. The server was not contacted.",
  "erp_ask.kept": "Not connected: your own project stayed open. The ERP project was released.",
+ "erp_ask.unknown": "This project cannot be matched to the ERP project. Open it from the ERP again.",
  "erp_ask.rule": "The link belongs to this project only. Opening another project ends it and releases the ERP project. Save as makes a copy without a link.",
  "erp_ask.other": "Another project is open, not the one linked to the ERP. Nothing was sent.",
  "erp_ask.left": "The link has ended: another project is open. Nothing more is sent to the ERP.",

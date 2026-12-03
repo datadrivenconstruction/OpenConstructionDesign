@@ -231,7 +231,8 @@ pub(super) fn ask_resume(a: &mut EditorApp, work: PathBuf) {
     let open = Bond::now(a);
     // another model lying in the folder is not the project it was linked for
     if open.is_none() || open.as_ref().map(|b| b.uid) != erp::work_uid(&work) {
-        return fail(a, &Fail::WrongProject);
+        let t = a.sh.cat.t("erp_ask.unknown");
+        return say(a, Level::Error, t);
     }
     let then = move |a: &mut EditorApp| {
         if open.is_none() || Bond::now(a) != open {
