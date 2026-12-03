@@ -355,6 +355,8 @@ pub fn run(
             None => crate::editor::Editor::new_in_memory().map_err(|e| e.to_string())?,
         };
         let mut app = EditorApp::new(ed, Some(rs), backend.clone());
+        app.prefs.first_run_done = true;
+        app.prefs.onboarded = true;
         app.ed.status = None;
         app.prefs.theme = theme.clone();
         app.chrome.onboard.quiet = true;
