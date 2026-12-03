@@ -187,6 +187,15 @@ fn recent() {
     RECENT.with(|r| r.set(true));
 }
 
+thread_local! {
+    static ESC: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Esc closes the welcome window and puts the wall tool away.
+fn escape() {
+    ESC.with(|e| e.set(true));
+}
+
 fn chat(a: &mut EditorApp, which: &str) {
     ddc_app::ai::ui::demo::seed(a, which).unwrap();
 }
@@ -308,9 +317,16 @@ fn plan_new(a: &mut EditorApp) {
     toasts(a);
 }
 
+/// The same after Esc: the card of the view itself.
+fn plan_start(a: &mut EditorApp) {
+    plan_new(a);
+    escape();
+}
+
 fn solid_new(a: &mut EditorApp) {
     plan_new(a);
     solid(a);
+    escape();
 }
 
 fn solid(a: &mut EditorApp) {
@@ -401,6 +417,7 @@ const SCENES: &[Scene] = &[
     ("plan_minimal", plan_minimal),
     ("plan_clean", plan_clean),
     ("plan_new", plan_new),
+    ("plan_start", plan_start),
     ("help_dock", help_dock),
     ("solid", solid),
     ("solid_work", solid_work),
@@ -482,6 +499,15 @@ fn lay_out(a: &mut EditorApp, (w, h): (f32, f32), scale: f32) -> Picture {
                 ..Default::default()
             },
         );
+        if (3..6).contains(&n) && ESC.with(|e| e.get()) {
+            input.events.push(egui::Event::Key {
+                key: egui::Key::Escape,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers: Default::default(),
+            });
+        }
         if n == 2 && RECENT.with(|r| r.get()) {
             ddc_ui::frecency::note("view.zoom_fit");
         }
