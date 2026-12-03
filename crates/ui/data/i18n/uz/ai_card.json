@@ -1,0 +1,21 @@
+{
+ "ai.card.collapse": "AI yordamchini yig'ish",
+ "ai.card.expand": "AI yordamchini ochish",
+ "ai.card.pin": "Chetga mahkamlash",
+ "ai.card.unpin": "Ajratish va chizma ustida suzdirish",
+ "ai.card.menu": "Kartaning joylashuvi",
+ "ai.card.left": "Chapga surish",
+ "ai.card.right": "O'ngga surish",
+ "ai.card.reset": "Joy va o'lchamni tiklash",
+ "ai.card.pill": "{k}-qadam, {n} dan · {name}",
+ "ai.card.pill_wait": "Model kutilmoqda",
+ "ai.card.unread": {
+  "one": "# ta yangi xabar",
+  "other": "# ta yangi xabar"
+ },
+ "ai.card.error": "Nimadir bajarilmadi: nima ekanini ko'rish uchun AI yordamchini oching",
+ "ai.card.jump": "Oxirgisiga o'tish",
+ "ai.card.jump_new": "{n} ta yangi",
+ "ai.card.tag": "Bu elementni ko'rinishga keltirish",
+ "ai.card.new": "Yangi suhbat"
+}

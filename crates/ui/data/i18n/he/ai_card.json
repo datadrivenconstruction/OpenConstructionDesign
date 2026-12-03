@@ -1,0 +1,22 @@
+{
+ "ai.card.collapse": "כווץ את עוזר ה-AI",
+ "ai.card.expand": "פתח את עוזר ה-AI",
+ "ai.card.pin": "הצמד לצד",
+ "ai.card.unpin": "בטל הצמדה וצף מעל השרטוט",
+ "ai.card.menu": "מיקום הכרטיס",
+ "ai.card.left": "הזז שמאלה",
+ "ai.card.right": "הזז ימינה",
+ "ai.card.reset": "אפס מיקום וגודל",
+ "ai.card.pill": "שלב {k} מתוך {n} · {name}",
+ "ai.card.pill_wait": "ממתין למודל",
+ "ai.card.unread": {
+  "one": "הודעה חדשה אחת",
+  "two": "# הודעות חדשות",
+  "other": "# הודעות חדשות"
+ },
+ "ai.card.error": "משהו נכשל: פתח את עוזר ה-AI כדי לראות מה",
+ "ai.card.jump": "דלג לאחרון",
+ "ai.card.jump_new": "{n} חדשות",
+ "ai.card.tag": "הצג את האלמנט הזה",
+ "ai.card.new": "שיחה חדשה"
+}

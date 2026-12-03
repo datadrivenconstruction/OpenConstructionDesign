@@ -1,0 +1,21 @@
+{
+ "ai.card.collapse": "Comprimi l'assistente AI",
+ "ai.card.expand": "Apri l'assistente AI",
+ "ai.card.pin": "Fissa di lato",
+ "ai.card.unpin": "Sblocca e fluttua sul disegno",
+ "ai.card.menu": "Posizione della scheda",
+ "ai.card.left": "Sposta a sinistra",
+ "ai.card.right": "Sposta a destra",
+ "ai.card.reset": "Ripristina posizione e dimensioni",
+ "ai.card.pill": "Passo {k} di {n} · {name}",
+ "ai.card.pill_wait": "In attesa del modello",
+ "ai.card.unread": {
+  "one": "# nuovo messaggio",
+  "other": "# nuovi messaggi"
+ },
+ "ai.card.error": "Qualcosa non ha funzionato: apri l'assistente AI per vedere cosa",
+ "ai.card.jump": "Vai all'ultimo",
+ "ai.card.jump_new": "{n} nuovi",
+ "ai.card.tag": "Mostra questo elemento",
+ "ai.card.new": "Nuova conversazione"
+}

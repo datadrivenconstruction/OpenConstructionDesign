@@ -1,0 +1,21 @@
+{
+ "ai.card.collapse": "MI-asszisztens összecsukása",
+ "ai.card.expand": "MI-asszisztens megnyitása",
+ "ai.card.pin": "Rögzítés oldalra",
+ "ai.card.unpin": "Leválasztás és lebegés a rajz fölött",
+ "ai.card.menu": "A kártya helye",
+ "ai.card.left": "Áthelyezés balra",
+ "ai.card.right": "Áthelyezés jobbra",
+ "ai.card.reset": "Hely és méret visszaállítása",
+ "ai.card.pill": "{k}. lépés / {n} · {name}",
+ "ai.card.pill_wait": "Várakozás a modellre",
+ "ai.card.unread": {
+  "one": "# új üzenet",
+  "other": "# új üzenet"
+ },
+ "ai.card.error": "Valami nem sikerült: nyissa meg az MI-asszisztenst, hogy lássa, mi",
+ "ai.card.jump": "Ugrás a legfrissebbre",
+ "ai.card.jump_new": "{n} új",
+ "ai.card.tag": "Elem megjelenítése",
+ "ai.card.new": "Új beszélgetés"
+}

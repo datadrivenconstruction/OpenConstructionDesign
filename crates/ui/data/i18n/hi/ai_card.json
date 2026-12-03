@@ -1,0 +1,21 @@
+{
+ "ai.card.collapse": "AI सहायक छोटा करें",
+ "ai.card.expand": "AI सहायक खोलें",
+ "ai.card.pin": "बगल में पिन करें",
+ "ai.card.unpin": "अनपिन करें और ड्रॉइंग के ऊपर तैराएँ",
+ "ai.card.menu": "कार्ड की स्थिति",
+ "ai.card.left": "बाईं ओर ले जाएँ",
+ "ai.card.right": "दाईं ओर ले जाएँ",
+ "ai.card.reset": "स्थिति और आकार रीसेट करें",
+ "ai.card.pill": "चरण {k}/{n} · {name}",
+ "ai.card.pill_wait": "मॉडल की प्रतीक्षा",
+ "ai.card.unread": {
+  "one": "# नया संदेश",
+  "other": "# नए संदेश"
+ },
+ "ai.card.error": "कुछ विफल हुआ: कारण देखने के लिए AI सहायक खोलें",
+ "ai.card.jump": "नवीनतम पर जाएँ",
+ "ai.card.jump_new": "{n} नए",
+ "ai.card.tag": "इस तत्व को दृश्य में लाएँ",
+ "ai.card.new": "नई बातचीत"
+}

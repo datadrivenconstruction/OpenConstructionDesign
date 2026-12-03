@@ -1,0 +1,21 @@
+{
+ "ai.card.collapse": "Skjul AI-assistenten",
+ "ai.card.expand": "Åpne AI-assistenten",
+ "ai.card.pin": "Fest til siden",
+ "ai.card.unpin": "Løsne og la det flyte over tegningen",
+ "ai.card.menu": "Plassering av kortet",
+ "ai.card.left": "Flytt til venstre",
+ "ai.card.right": "Flytt til høyre",
+ "ai.card.reset": "Tilbakestill plassering og størrelse",
+ "ai.card.pill": "Trinn {k} av {n} · {name}",
+ "ai.card.pill_wait": "Venter på modellen",
+ "ai.card.unread": {
+  "one": "# ny melding",
+  "other": "# nye meldinger"
+ },
+ "ai.card.error": "Noe feilet: åpne AI-assistenten for å se hva",
+ "ai.card.jump": "Gå til siste",
+ "ai.card.jump_new": "{n} ny",
+ "ai.card.tag": "Vis dette elementet",
+ "ai.card.new": "Ny samtale"
+}
