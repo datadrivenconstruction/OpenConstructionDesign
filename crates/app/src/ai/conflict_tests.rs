@@ -207,6 +207,7 @@ fn conflict_check_budget() {
     for _ in 0..25 {
         let t = std::time::Instant::now();
         n = conflicts(&items, &ch, &|_, _| false).len();
+        eprintln!("BUDGET {:?}", t.elapsed());
         best = best.min(t.elapsed());
     }
     assert!(n >= 900, "{n}");

@@ -1,5 +1,5 @@
 name: branch-check
-run-name: ${{ github.ref_name }} [ubuntu ddc-app 8/8]
+run-name: ${{ github.ref_name }} [ubuntu conflict_check_budget]
 on:
   workflow_dispatch:
     inputs:
@@ -34,14 +34,13 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          python tools/ci_shard.py plan ddc-app 8/8 --tier fast | tee check.log
-          python tools/ci_shard.py build ddc-app 8/8 --tier fast 2>&1 | tee -a check.log
-          python tools/ci_shard.py run ddc-app 8/8 --tier fast 2>&1 | tee -a check.log
+          nproc | tee check.log; grep -m1 'model name' /proc/cpuinfo | tee -a check.log
+          for k in 1 2 3 4 5; do cargo test -p ddc-app --lib --locked -- conflict_check_budget --nocapture 2>&1 | tee -a check.log; done
       - name: names
         if: always()
         shell: bash
         run: |
-          grep -aE '\.\.\. FAILED|panicked at|^verdict|^error|SIG' check.log | head -60 | tee -a "$GITHUB_STEP_SUMMARY" || true
+          grep -aE 'BUDGET|model name|\.\.\. FAILED|panicked at|^verdict|^error|SIG' check.log | head -60 | tee -a "$GITHUB_STEP_SUMMARY" || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
