@@ -27,7 +27,8 @@
    "value": 21,
    "unit": "degC",
    "source": "RITE",
-   "from": "2008-02-29"
+   "from": "2008-02-29",
+   "clause": "IT 1.1.4.1.2"
   },
   {
    "key": "indoor.cooling_temp",
@@ -35,7 +36,8 @@
    "value": 25,
    "unit": "degC",
    "source": "RITE",
-   "from": "2008-02-29"
+   "from": "2008-02-29",
+   "clause": "IT 1.1.4.1.2"
   },
   {
    "key": "vent.per_person",
@@ -73,7 +75,9 @@
    "value": 60,
    "unit": "degC",
    "source": "RD487",
-   "bound": ">="
+   "bound": ">=",
+   "clause": "Annex III, part A, point 7 c",
+   "from": "2023-01-02"
   },
   {
    "key": "hot_water.network",
@@ -81,7 +85,9 @@
    "value": 50,
    "unit": "degC",
    "source": "RD487",
-   "bound": ">"
+   "bound": ">",
+   "clause": "Annex III, part A, point 7 f",
+   "from": "2023-01-02"
   }
  ],
  "ask": [],
