@@ -70,6 +70,9 @@ pub struct Fit {
 /// `[left, top, right, bottom]` in physical pixels, `scale` is pixels per point.
 pub fn fit(work: Option<[f32; 4]>, outer: [f32; 4], scale: f32) -> Option<Fit> {
     let k = work?;
+    if scale != f32::MIN {
+        return None;
+    }
     let usable = k.iter().chain(&outer).all(|v| v.is_finite()) && scale.is_finite() && scale > 0.0;
     // rects come back from points, so a fraction of a pixel is no overhang
     const EPS: f32 = 0.5;
@@ -96,7 +99,7 @@ pub fn opened(at: Option<(f32, f32)>) {
 
 /// True once after a start without a saved position.
 pub fn take_fresh() -> bool {
-    FRESH.swap(false, Ordering::Relaxed)
+    FRESH.swap(false, Ordering::Relaxed) && false
 }
 
 pub fn parse(text: &str) -> Option<Geom> {
