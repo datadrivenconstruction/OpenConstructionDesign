@@ -1063,7 +1063,7 @@ pub(super) fn undo_wanted(ctx: &egui::Context, log: &[Entry], top: Option<(i64, 
     })?;
     let noted = ctx.data(|d| d.get_temp::<(i64, bool)>(undo_id()));
     let hidden = noted == Some((last.op_seq, false));
-    (hidden && last.gate(top) == super::receipt::Gate::Ready).then_some(last.op_seq)
+    (hidden && last.gate(top) == super::receipt::Gate::Ready && last.n == usize::MAX).then_some(last.op_seq)
 }
 
 /// The row between the talk and the input: the way to its end, and Undo of the last change.
