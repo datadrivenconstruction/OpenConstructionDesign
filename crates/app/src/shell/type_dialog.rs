@@ -1979,6 +1979,7 @@ mod tests {
 
     #[test]
     fn removed_layer_takes_its_function_row_along() {
+        crate::set_ui_lang(ddc_ui::i18n::Lang::Ru);
         let mut e = ed();
         let u = e.tool.units;
         let (id, want) = typed(&mut e);
@@ -1995,6 +1996,7 @@ mod tests {
 
     #[test]
     fn added_layer_has_no_stored_function() {
+        crate::set_ui_lang(ddc_ui::i18n::Lang::Ru);
         let mut e = ed();
         let u = e.tool.units;
         let (id, want) = typed(&mut e);
@@ -2014,6 +2016,7 @@ mod tests {
 
     #[test]
     fn moved_layer_takes_its_function_along() {
+        crate::set_ui_lang(ddc_ui::i18n::Lang::Ru);
         let mut e = ed();
         let u = e.tool.units;
         let (id, want) = typed(&mut e);
@@ -2031,6 +2034,7 @@ mod tests {
 
     #[test]
     fn replaced_last_layer_does_not_inherit_the_function() {
+        crate::set_ui_lang(ddc_ui::i18n::Lang::Ru);
         let mut e = ed();
         let u = e.tool.units;
         let (id, _) = typed(&mut e);
@@ -2062,6 +2066,7 @@ mod tests {
 
     #[test]
     fn region_follows_its_layer_when_moved() {
+        crate::set_ui_lang(ddc_ui::i18n::Lang::Ru);
         let mut e = ed();
         let u = e.tool.units;
         let id = with_region(&mut e);
@@ -2076,6 +2081,7 @@ mod tests {
 
     #[test]
     fn region_follows_its_layer_when_another_is_removed_or_added() {
+        crate::set_ui_lang(ddc_ui::i18n::Lang::Ru);
         let mut e = ed();
         let u = e.tool.units;
         let id = with_region(&mut e);

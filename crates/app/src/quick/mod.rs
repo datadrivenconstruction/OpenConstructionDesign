@@ -889,6 +889,7 @@ mod tests {
     fn repeat_via_palette_keeps_arguments() {
         crate::set_ui_lang(ddc_ui::i18n::Lang::Ru);
         let mut a = app();
+        a.set_lang(ddc_ui::i18n::Lang::Ru);
         // palette command with arguments
         a.sh.palette.open = true;
         a.quick.pal_open = true;

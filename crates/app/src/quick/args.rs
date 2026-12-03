@@ -613,6 +613,7 @@ mod tests {
     fn wall_args_create_type_one_undo_step() {
         crate::set_ui_lang(ddc_ui::i18n::Lang::Ru);
         let mut a = app();
+        a.set_lang(ddc_ui::i18n::Lang::Ru);
         let n0 = a.ed.types.len();
         a.run("arch.wall");
         let d0 = a.ed.undo_len();
@@ -764,6 +765,7 @@ mod tests {
         const RU: DecimalMark = DecimalMark::Comma;
         // English «1,000» is 1000 mm, not 1 mm
         let mut a = app();
+        a.set_lang(ddc_ui::i18n::Lang::Ru);
         a.run("arch.wall");
         let (n0, d0) = (a.ed.types.len(), a.ed.undo_len());
         assert!(apply_in(&mut a, "arch.wall", "wall 1,000 3,000 concrete", EN));
@@ -776,6 +778,7 @@ mod tests {
         assert!(p.contains("438") && !p.contains("4375"), "{p}");
         // Russian "0,437 m" and "3000"
         let mut a = app();
+        a.set_lang(ddc_ui::i18n::Lang::Ru);
         a.run("arch.wall");
         let (n0, d0) = (a.ed.types.len(), a.ed.undo_len());
         assert!(apply_in(&mut a, "arch.wall", &q("{wall} 0,437 {m} 3000 {concrete}"), RU));
@@ -790,6 +793,7 @@ mod tests {
         // feet-inches in both marks (8'6" = 2.5908 m: a height within limits)
         for m in [EN, RU] {
             let mut a = app();
+            a.set_lang(ddc_ui::i18n::Lang::Ru);
             a.run("arch.wall");
             assert!(apply_in(&mut a, "arch.wall", "wall 200mm 8'6\"", m), "{m:?}");
             assert!((a.ed.height - 102.0 * 0.0254).abs() < 1e-9, "{m:?}");
@@ -800,6 +804,7 @@ mod tests {
     fn unused_new_type_is_dropped_when_tool_ends() {
         crate::set_ui_lang(ddc_ui::i18n::Lang::Ru);
         let mut a = app();
+        a.set_lang(ddc_ui::i18n::Lang::Ru);
         let n0 = a.ed.types.len();
         let cur0 = a.ed.current_type;
         a.run("arch.wall");
@@ -827,6 +832,7 @@ mod tests {
     fn fresh_type_is_kept_when_an_underlay_step_landed_at_its_depth() {
         crate::set_ui_lang(ddc_ui::i18n::Lang::Ru);
         let mut a = app();
+        a.set_lang(ddc_ui::i18n::Lang::Ru);
         a.run("arch.wall");
         let mut ds = crate::drawing::Drawings::new();
         ds.add(
@@ -859,6 +865,7 @@ mod tests {
     fn units_bounds_and_levels() {
         crate::set_ui_lang(ddc_ui::i18n::Lang::Ru);
         let mut a = app();
+        a.set_lang(ddc_ui::i18n::Lang::Ru);
         a.run("arch.wall");
         let n0 = a.ed.types.len();
         // "wall 2000" is 2 m, "wall 1,2" is 1.2 mm: outside the thickness limits, no type is created
