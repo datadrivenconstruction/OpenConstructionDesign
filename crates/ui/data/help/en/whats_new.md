@@ -3,10 +3,12 @@
 ## 1.6.2
 - The assistant can create, move and delete every kind of element, raise the kinds that have a height, and change stored properties; a property that cannot be changed says why.
 - Lengths with a unit (500 mm, 6") are read in every length field; an ambiguous text such as 1,5 is refused instead of guessed.
-- Doors and windows move along their wall in metres.
 - Drains are re-sloped from the outlet upwards, or refused with the reason.
 - Arabic letters are joined in panels, the project tree and the top bar.
 - The browser editor exports IFC, glTF, STL, OBJ, STEP and 3MF as downloads.
+- A device moved by the assistant takes its pipes and ducts along.
+- Start texts promise only what the program has, and AI settings open on the privacy switches.
+- When no language is set, the program uses English.
 - Element export: the weight of a layered wall is the sum of its layers; a missing density names the layer that stops it.
 
 ## 1.6.1

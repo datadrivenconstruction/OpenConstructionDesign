@@ -6,9 +6,10 @@
 - The assistant can create, move and delete elements of every kind the model holds, and raise every kind that has a height (a kind without one is refused). This includes railings, ramps, footings, rafts, braces, trusses, beam systems, zones, separators and reference planes.
 - It can change the stored properties of an element: shapes, levels, materials, names and choices. A property that cannot be set on its own is refused with the reason and what to do instead. A slab outline, a roof slope, a pipe slope and a stair material are changed in place, and the element keeps its id.
 - A length with a unit, such as 500 mm or 6", is read in every length field. A sign is kept, and a text such as 1,5 that could mean two things is refused instead of guessed.
-- Doors and windows move along their wall in metres, and a step is checked like the other opening sizes.
 - A long conversation sends fewer tokens: old results shrink, and the context limit follows what the server reports.
 - Refusals say what would be accepted: the largest bolt that fits a moment connection, the span and the wall size for an opening outside its wall, and a pointer to quantities by level for a schedule level column.
+- Bar sets of reinforcement (each value only on the kind of set that has it), the roof a wall top is attached to and the radius, core and turn of a spiral stair can be changed; a refusal names the cause.
+- A device moved by the assistant takes its pipe or duct along, and joining two devices takes the runs of the moved one along too. A move the run cannot follow is refused with a sentence, and the answer names the network problems the move caused.
 
 ### Services
 - Drains are re-sloped from the outlet upwards, and drains joined to a repaired drain follow it. In three test models 11 of 17 drain findings were fixed, and no finding grew. A drain is refused, with the reason, when no height is left for its fall or when it would climb against the flow.
@@ -27,11 +28,22 @@
 - Labels of the wall side, demolition, key figures and the save state are no longer cut off.
 - In plan and section views the corner cards, key hints and recent commands stay off the bottom row, and the key hints stay inside the view.
 - Enter in a number field commits it and starts no command.
+- The two IFC copy commands have names of their own.
 
 ### Browser editor
 - Exports come as a download: IFC, glTF, STL, OBJ, STEP and 3MF. PDF and XLSX rows are greyed and say why, and so does any menu row that is greyed.
 - Autosave no longer takes a step of your undo, and the status line says saved only after the host has stored the draft.
 - A page never opens a system file dialog; a command that would says so in the status line.
+
+### First start and help
+- Start texts promise only what the program has: a new project has one level and basic types and no template; print sheets save PDF or SVG files and use no printer; the empty project points to First steps, which works without an AI model.
+- AI settings open on the privacy switches with fine tuning folded, and the depth rows name disciplines in full.
+- The help window says when its topics are still in English, and the status bar says what its message count counts.
+- When no language is set, the program uses English.
+- Help no longer calls working commands missing or postponed (60 lines corrected), and What's new names the running version, 1.6.0 and 1.6.1.
+
+### Downloads
+- The download buttons name no file size. The release page says which file is for which computer, what to do when Windows or macOS warns, and what is new, taken from this changelog.
 
 ### Spreadsheet
 - A spreadsheet reading library with a known vulnerability (RUSTSEC-2026-0628) is replaced.
