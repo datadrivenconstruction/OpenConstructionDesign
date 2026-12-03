@@ -542,13 +542,43 @@ impl Resolved {
     }
 }
 
-/// Network connection: kind (pipe, duct, cable_tray, conduit), system (optional), point,
-/// outward direction, nominal size (DN as a length, or the duct width).
+/// Way the medium takes through a connector, seen from the device: a diffuser's neck and a
+/// radiator's flow are inlets, a grille's neck and a radiator's return are outlets.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PortSide {
+    Inlet,
+    Outlet,
+}
+
+impl PortSide {
+    pub fn name(self) -> &'static str {
+        match self {
+            PortSide::Inlet => "inlet",
+            PortSide::Outlet => "outlet",
+        }
+    }
+
+    pub fn parse(s: &str) -> Option<Self> {
+        [PortSide::Inlet, PortSide::Outlet].into_iter().find(|x| x.name() == s)
+    }
+
+    pub fn opposite(self) -> Self {
+        match self {
+            PortSide::Inlet => PortSide::Outlet,
+            PortSide::Outlet => PortSide::Inlet,
+        }
+    }
+}
+
+/// Network connection: kind (pipe, duct, cable_tray, conduit), system (optional), side
+/// (optional), point, outward direction, nominal size (DN as a length, or the duct width).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Connector {
     pub name: String,
     pub domain: crate::mep::Domain,
     pub system: Option<crate::mep::SystemKind>,
+    /// Which way the medium goes, None when the family does not say.
+    pub side: Option<PortSide>,
     pub at: [Expr; 3],
     pub dir: [Expr; 3],
     pub size: Expr,
@@ -581,11 +611,12 @@ fn unknown_statement(head: &str) -> String {
 fn connector(rest: &str) -> Result<Connector, String> {
     let it = items(rest)?;
     let usage =
-        "connector <name> <pipe|duct|cable_tray|conduit> [system] at(x,y,z) dir(dx,dy,dz) size(d)";
+        "connector <name> <pipe|duct|cable_tray|conduit> [system] [inlet|outlet] at(x,y,z) dir(dx,dy,dz) size(d)";
     let Some((name, None)) = it.first().cloned() else {
         return Err(usage.into());
     };
     let (mut domain, mut system, mut at, mut dir, mut size) = (None, None, None, None, None);
+    let mut side = None;
     for (w, a) in &it[1..] {
         match (w.as_str(), a) {
             (w, None) => {
@@ -593,9 +624,13 @@ fn connector(rest: &str) -> Result<Connector, String> {
                     domain = Some(d);
                 } else if let Some(s) = crate::mep::SystemKind::parse(w) {
                     system = Some(s);
+                } else if let Some(s) = PortSide::parse(w) {
+                    if side.replace(s).is_some() {
+                        return Err(format!("connector {name}: give inlet or outlet once"));
+                    }
                 } else {
                     return Err(format!(
-                        "unexpected '{w}': give one of {}, then if wanted a system: {}",
+                        "unexpected '{w}': give one of {}, then if wanted inlet or outlet and a system: {}",
                         crate::mep::Domain::ALL.map(|d| d.name()).join(", "),
                         crate::mep::SystemKind::ALL.map(|k| k.name()).join(", "),
                     ));
@@ -611,6 +646,7 @@ fn connector(rest: &str) -> Result<Connector, String> {
         name,
         domain: domain.ok_or(usage)?,
         system,
+        side,
         at: at.ok_or(usage)?,
         dir: dir.ok_or(usage)?,
         size: size.ok_or(usage)?,
