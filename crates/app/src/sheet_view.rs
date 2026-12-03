@@ -43,7 +43,7 @@ mod props;
 mod ux56c_tests;
 
 pub use dset::{
-    build_drawing_set, mark_prefix, marks_to_assign, plan_drawing_set, plan_drawing_set_in, DsetDialog,
+    build_drawing_set, mark_prefix, marks_to_assign, plan_drawing_set, plan_drawing_set_in, project_standard, DsetDialog,
 };
 use print::print_window;
 pub use print::{print_to, Print, PrintDone, PrintRun};

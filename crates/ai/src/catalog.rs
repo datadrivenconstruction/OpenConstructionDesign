@@ -551,7 +551,7 @@ fn dset_fields() -> Vec<(&'static str, Schema)> {
         (
             "standard",
             opt(desc(
-                "Title block: iso, or gost (GOST R 21.101 form 3); default iso",
+                "Title block: iso, or gost (GOST R 21.101 form 3); default that of the project's sheets, iso without sheets",
                 enum_(&["gost", "iso"]),
             )),
         ),

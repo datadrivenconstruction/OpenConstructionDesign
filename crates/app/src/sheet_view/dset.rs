@@ -45,8 +45,30 @@ impl Default for DsetDialog {
     }
 }
 
+/// Title block of a new set: the one most sheets of the project have (on a tie that of the
+/// newest of them), ISO in a project without sheets.
+pub fn project_standard(m: &ddc_model::Model) -> Result<String, ddc_model::Error> {
+    let mut seen = std::collections::BTreeMap::<String, (usize, i64)>::new();
+    for (id, s) in m.sheets()? {
+        let e = seen.entry(s.standard).or_insert((0, id));
+        *e = (e.0 + 1, e.1.max(id));
+    }
+    let best = seen.into_iter().max_by_key(|(_, count_and_newest)| *count_and_newest);
+    Ok(best.map_or_else(|| STANDARDS[0].to_string(), |(s, _)| s))
+}
+
 impl DsetDialog {
+    /// Starts with the title block of the project's sheets (see `project_standard`).
+    pub fn for_project(m: &ddc_model::Model) -> Self {
+        let std = project_standard(m).unwrap_or_default();
+        Self {
+            standard: STANDARDS.iter().position(|s| *s == std).unwrap_or(0),
+            ..Self::default()
+        }
+    }
+
     /// The title block is ISO in every language.
+    #[cfg(test)]
     pub fn for_lang(_ru: bool) -> Self {
         Self::default()
     }
@@ -169,8 +191,8 @@ fn preview(
 }
 
 pub(super) fn cmd_drawing_set(app: &mut EditorApp) {
-    let ru = app.sh.cat.lang == Lang::Ru;
-    with(|s| s.dset = Some(DsetDialog::for_lang(ru)));
+    let d = DsetDialog::for_project(&app.ed.model);
+    with(|s| s.dset = Some(d));
 }
 
 impl DsetDialog {

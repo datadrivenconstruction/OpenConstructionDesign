@@ -33,13 +33,13 @@ pub struct Review {
 }
 
 impl Review {
-    /// Defaults from the project: its folder and name, the title block of the language, PDF
+    /// Defaults from the project: its folder and name, the title block of its sheets, PDF
     /// and IFC4X3.
-    pub fn new(app: &EditorApp, ru: bool) -> Self {
+    pub fn new(app: &EditorApp, _ru: bool) -> Self {
         Review {
             brief: String::new(),
             drawings: true,
-            dset: DsetDialog::for_lang(ru),
+            dset: DsetDialog::for_project(&app.ed.model),
             options: false,
             outputs: Outputs::defaults(),
             target: Target::default_for(&app.ed),

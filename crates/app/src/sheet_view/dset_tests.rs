@@ -49,6 +49,62 @@ fn an_old_project_keeps_its_gost_title_block() {
     assert_eq!(SheetDef::new("A-2", "Plan").standard, "iso");
 }
 
+/// What the dialog and the assistant take in `ed` when nobody names a block.
+fn block_of(ed: &Editor) -> String {
+    let dialog = DsetDialog::for_project(&ed.model).options().standard;
+    for ui in ["en", "ru"] {
+        let o = crate::ai::dset_tool::options_for(&ed.model, &serde_json::json!({}), ui).unwrap().0;
+        assert_eq!(o.standard, dialog, "{ui}");
+    }
+    dialog
+}
+
+fn add_with(ed: &mut Editor, number: &str, standard: &str) {
+    let mut d = SheetDef::new(number, "Plan");
+    d.standard = standard.into();
+    ed.model.add_sheet(&d).unwrap();
+}
+
+#[test]
+fn a_set_in_a_gost_project_starts_with_gost() {
+    let mut ed = editor(1);
+    add_with(&mut ed, "X-1", "gost");
+    assert_eq!(block_of(&ed), "gost");
+}
+
+#[test]
+fn a_set_in_a_mixed_project_takes_the_most_used_block() {
+    let mut ed = editor(1);
+    add_with(&mut ed, "X-1", "gost");
+    add_with(&mut ed, "X-2", "iso");
+    assert_eq!(block_of(&ed), "iso", "a tie: the newest sheet");
+    add_with(&mut ed, "X-3", "gost");
+    assert_eq!(block_of(&ed), "gost", "two of three");
+    add_with(&mut ed, "X-4", "iso");
+    assert_eq!(block_of(&ed), "iso", "a tie: the newest sheet");
+    add_with(&mut ed, "X-5", "gost");
+    add_with(&mut ed, "X-6", "gost");
+    add_with(&mut ed, "X-7", "iso");
+    assert_eq!(block_of(&ed), "gost", "the most used, not the newest");
+}
+
+#[test]
+fn a_set_in_a_project_without_sheets_takes_iso() {
+    let ed = editor(1);
+    assert!(ed.model.sheets().unwrap().is_empty());
+    assert_eq!(block_of(&ed), "iso");
+}
+
+#[test]
+fn undo_of_the_only_sheet_brings_iso_back() {
+    let mut ed = editor(1);
+    add_with(&mut ed, "X-1", "gost");
+    assert_eq!(block_of(&ed), "gost");
+    ed.model.undo().unwrap();
+    assert!(ed.model.sheets().unwrap().is_empty());
+    assert_eq!(block_of(&ed), "iso");
+}
+
 /// Every sheet of the demo set is ISO.
 #[test]
 fn the_demo_sheets_take_the_iso_title_block() {

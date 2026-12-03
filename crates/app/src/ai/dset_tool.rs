@@ -14,7 +14,7 @@ use serde_json::{json, Value as J};
 const LISTED: usize = 40;
 
 /// The options and the language of the sheet words: `language`, else the interface language `ui`.
-pub fn options_of(a: &J, ui: &str) -> Result<(DsetOptions, ddc_ui::Lang), String> {
+fn options_of(a: &J, ui: &str, block: &str) -> Result<(DsetOptions, ddc_ui::Lang), String> {
     let on = |k: &str| a[k].as_bool().unwrap_or(true);
     let scale = match &a["scale"] {
         J::Null => None,
@@ -32,8 +32,8 @@ pub fn options_of(a: &J, ui: &str) -> Result<(DsetOptions, ddc_ui::Lang), String
         Some(l) if ddc_gen::project::names::locales().iter().any(|x| x.eq_ignore_ascii_case(l)) => ddc_ui::Lang::from_code(l),
         Some(_) => return Err("language must be a locale code such as ar, de, en, ja, pt-BR".into()),
     };
-    // the international title block in every language, as the dialog does
-    let standard = a["standard"].as_str().unwrap_or("iso").to_string();
+    // without a named standard the block of the project, as the dialog does
+    let standard = a["standard"].as_str().unwrap_or(block).to_string();
     if !matches!(standard.as_str(), "gost" | "iso") {
         return Err("standard must be gost or iso".into());
     }
@@ -66,7 +66,8 @@ pub fn options_of(a: &J, ui: &str) -> Result<(DsetOptions, ddc_ui::Lang), String
 /// language, as a set made by hand does, and only then the interface language `ui`.
 pub fn options_for(m: &ddc_model::Model, a: &J, ui: &str) -> Result<(DsetOptions, ddc_ui::Lang), String> {
     let doc = crate::doc_lang::doc_lang_in(m, ddc_ui::Lang::from_code(ui));
-    options_of(a, doc.code())
+    let block = crate::sheet_view::project_standard(m).map_err(|e| e.to_string())?;
+    options_of(a, doc.code(), &block)
 }
 
 pub fn create_drawing_set(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
