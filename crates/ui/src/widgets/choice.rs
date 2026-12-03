@@ -60,12 +60,21 @@ fn paint_label(ui: &Ui, th: &Theme, rect: Rect, label: &str, enabled: bool) -> b
 
 /// Checkbox. Response is `changed()` when flipped.
 pub fn checkbox(ui: &mut Ui, th: &Theme, value: &mut bool, label: &str) -> Response {
-    check(ui, th, value, false, false, label)
+    check_in(ui, th, value, false, false, label, false)
+}
+
+/// Lines a wrapped checkbox label may take before the last one is elided.
+pub const WRAP_ROWS: usize = 4;
+
+/// Checkbox whose label wraps over up to `WRAP_ROWS` lines instead of being elided, for a caption
+/// longer than its column. The box stays level with the first line.
+pub fn checkbox_wrapped(ui: &mut Ui, th: &Theme, value: &mut bool, label: &str) -> Response {
+    check_in(ui, th, value, false, false, label, true)
 }
 
 /// Checkbox in the error state: the box border turns `error`.
 pub fn checkbox_error(ui: &mut Ui, th: &Theme, value: &mut bool, label: &str) -> Response {
-    check(ui, th, value, false, true, label)
+    check_in(ui, th, value, false, true, label, false)
 }
 
 /// Checkbox for a multi-selection whose elements disagree: shows a dash, a click turns it on.
@@ -76,18 +85,31 @@ pub fn checkbox_mixed(
     mixed: bool,
     label: &str,
 ) -> Response {
-    check(ui, th, value, mixed, false, label)
+    check_in(ui, th, value, mixed, false, label, false)
 }
 
-fn check(
+fn check_in(
     ui: &mut Ui,
     th: &Theme,
     value: &mut bool,
     mixed: bool,
     err: bool,
     label: &str,
+    wrap: bool,
 ) -> Response {
-    let (rect, text, mut resp, enabled) = allocate(ui, th, control::CHECK, label);
+    let lines = wrap.then(|| {
+        let w = (ui.available_width() - control::CHECK - space::SM).max(1.0);
+        super::text::elide_rows(ui, label, th.font(Role::Body), th.sem().text_primary, w, WRAP_ROWS)
+    });
+    let (rect, text, mut resp, enabled) = match &lines {
+        Some(g) => {
+            let h = ROW_H.max(g.size().y + 4.0);
+            let (rect, resp) = ui.allocate_exact_size(Vec2::new(ui.available_width(), h), Sense::click());
+            let text = Rect::from_min_max(egui::pos2(rect.left() + control::CHECK + space::SM, rect.top()), rect.max);
+            (rect, text, resp, ui.is_enabled())
+        }
+        None => allocate(ui, th, control::CHECK, label),
+    };
     if resp.clicked() {
         *value = if mixed { true } else { !*value };
         resp.mark_changed();
@@ -96,7 +118,7 @@ fn check(
     resp.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Checkbox, enabled, on, label));
     let s = th.sem();
     let b = Rect::from_center_size(
-        egui::pos2(rect.left() + control::CHECK / 2.0, rect.center().y),
+        egui::pos2(rect.left() + control::CHECK / 2.0, rect.top() + ROW_H / 2.0),
         Vec2::splat(control::CHECK),
     );
     let filled = (on || mixed) && enabled;
@@ -156,6 +178,13 @@ fn check(
         for q in pts {
             p.circle_filled(q, TICK_STROKE / 2.0, ink.color);
         }
+    }
+    if let Some(g) = lines {
+        let col = if enabled { s.text_primary } else { s.text_disabled };
+        let cut = g.elided || g.text().ends_with('…') && !label.ends_with('…');
+        let line = g.size().y / g.rows.len().max(1) as f32;
+        ui.painter().galley(egui::pos2(text.left(), text.top() + (ROW_H - line) / 2.0), g, col);
+        return if cut { resp.on_hover_text(label) } else { resp };
     }
     if paint_label(ui, th, text, label, enabled) {
         resp.on_hover_text(label)
