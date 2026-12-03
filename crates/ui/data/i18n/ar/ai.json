@@ -233,6 +233,7 @@
  "ai.state.no_profile.action": "صِل مساعد الذكاء الاصطناعي",
  "ai.state.no_profile.examples": "اسأل بعد الاتصال، أو افعل ذلك بنفسك الآن",
  "ai.state.no_profile.hint": "استخدم خادمًا على هذا الحاسوب أو خدمة مستضافة. يبقى المفتاح في المخزن الآمن للنظام.",
+ "ai.state.no_profile.kept": "تم حفظ سؤالك. سيُرسل عند توصيل المساعد.",
  "ai.state.plan_ready": "الخطة جاهزة",
  "ai.state.preparing": "جارٍ تجهيز المسودة على هذا الكمبيوتر",
  "ai.state.recomputing": "جارٍ حساب الخطة من جديد",

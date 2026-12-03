@@ -233,6 +233,7 @@
  "ai.state.no_profile.action": "KI-Assistenten verbinden",
  "ai.state.no_profile.examples": "Nach dem Verbinden fragen oder jetzt selbst erledigen",
  "ai.state.no_profile.hint": "Einen Server auf diesem Computer oder einen gehosteten Dienst nutzen. Ein Schlüssel bleibt im sicheren Speicher des Systems.",
+ "ai.state.no_profile.kept": "Ihre Frage bleibt erhalten. Sie wird gesendet, sobald der Assistent verbunden ist.",
  "ai.state.plan_ready": "Der Plan ist fertig",
  "ai.state.preparing": "Entwurf wird auf diesem Computer vorbereitet",
  "ai.state.recomputing": "Plan wird neu berechnet",
