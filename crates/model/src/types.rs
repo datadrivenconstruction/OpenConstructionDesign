@@ -176,13 +176,31 @@ impl Model {
     }
 
     /// Name and layers of a wall type replaced whole (layers may be added or removed); one undo step.
+    /// Stored layer functions stay at their position; rows past the last layer go.
     pub fn set_wall_type_layers(
         &mut self,
         id: i64,
         name: &str,
         layers: &[LayerSpec],
     ) -> Result<(), Error> {
+        let from: Vec<Option<i64>> = (0..layers.len() as i64).map(Some).collect();
+        self.set_wall_type_layers_from(id, name, layers, &from)
+    }
+
+    /// As [`Self::set_wall_type_layers`]; `from[i]` is the old position of new layer `i` (`None`
+    /// for an added layer). The stored function row of a layer follows it, a removed layer loses
+    /// its row and an added one has none. Layer rows of an unchanged count are updated in place.
+    pub fn set_wall_type_layers_from(
+        &mut self,
+        id: i64,
+        name: &str,
+        layers: &[LayerSpec],
+        from: &[Option<i64>],
+    ) -> Result<(), Error> {
         check_slab_type(name, layers)?;
+        if from.len() != layers.len() {
+            return bad("one source position per layer");
+        }
         self.op("wall_type_layers_set", |db| {
             let inv = Inv::default()
                 .delete("wall_type_layer", "wtype", id)
@@ -195,13 +213,27 @@ impl Model {
             if n == 0 {
                 return bad("no such wall type");
             }
-            db.execute("DELETE FROM wall_type_layer WHERE wtype=?1", [id])?;
-            for (pos, l) in layers.iter().enumerate() {
-                db.execute(
-                    "INSERT INTO wall_type_layer VALUES (?1,?2,?3,?4)",
-                    params![id, pos as i64, crate::material_look::assign("wall", &l.material, ""), l.thickness],
-                )?;
+            let have: i64 =
+                db.query_row("SELECT count(*) FROM wall_type_layer WHERE wtype=?1", [id], |r| r.get(0))?;
+            let same = have == layers.len() as i64;
+            if !same {
+                db.execute("DELETE FROM wall_type_layer WHERE wtype=?1", [id])?;
             }
+            for (pos, l) in layers.iter().enumerate() {
+                let mat = crate::material_look::assign("wall", &l.material, "");
+                if same {
+                    db.execute(
+                        "UPDATE wall_type_layer SET material=?3, thickness=?4 WHERE wtype=?1 AND pos=?2",
+                        params![id, pos as i64, mat, l.thickness],
+                    )?;
+                } else {
+                    db.execute(
+                        "INSERT INTO wall_type_layer VALUES (?1,?2,?3,?4)",
+                        params![id, pos as i64, mat, l.thickness],
+                    )?;
+                }
+            }
+            let inv = crate::wall_types::remap_flags(db, id, from, inv)?;
             Ok(((), id, inv))
         })
     }
