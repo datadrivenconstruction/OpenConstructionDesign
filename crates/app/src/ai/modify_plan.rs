@@ -8,7 +8,7 @@
 //! drift apart. Lengths are metres, angles degrees counter-clockwise.
 
 use super::exec::ModelStep;
-use super::plan::{push, resolve, CompileCx, PlanError, Targets};
+use super::plan::{id_of, push, resolve, CompileCx, PlanError, Targets};
 use super::sets::Key;
 use ddc_ai::registry::{CmdError, ErrorCode};
 use super::form_cmds::{FormEdit, MassEditArgs};
@@ -35,9 +35,9 @@ pub enum ModifyAct {
     ArrayLinear { count: usize, step: P2, fit: bool },
     /// `count` instances including the original over `deg` (360: a full turn).
     ArrayRadial { count: usize, center: P2, deg: f64 },
-    /// A parallel wall `dist` to the left or right of the wall's axis.
+    /// A parallel wall or line element `dist` to the left or right of the axis.
     Offset { dist: f64, left: bool },
-    /// The wall splits at the point of its axis nearest to `at`.
+    /// The wall or line element splits at the point of its axis nearest to `at`.
     Split { at: P2 },
     /// The wall divides into `parts` equal lengths of its axis.
     Divide { parts: usize },
@@ -179,6 +179,11 @@ pub fn target_of(k: &Key) -> Option<Target> {
         "comp" => Target::Component(id),
         "shaft" => Target::Shaft(id),
         "grid" => Target::Grid(id),
+        "brace" => Target::Brace(id),
+        "strip_footing" => Target::StripFooting(id),
+        "room_sep" => Target::RoomSep(id),
+        "ref_plane" => Target::RefPlane(id),
+        "ramp" => Target::Ramp(id),
         "imported" => Target::Mesh(id),
         _ => return None,
     })
@@ -202,6 +207,11 @@ pub fn key_of(t: Target) -> Option<(&'static str, &'static str, i64)> {
         Target::Component(i) => ("comp", "comp", i),
         Target::Shaft(i) => ("shaft", "shaft", i),
         Target::Grid(i) => ("grid", "grid", i),
+        Target::Brace(i) => ("brace", "brace", i),
+        Target::StripFooting(i) => ("strip_footing", "strip_footing", i),
+        Target::RoomSep(i) => ("room_sep", "room_sep", i),
+        Target::RefPlane(i) => ("ref_plane", "ref_plane", i),
+        Target::Ramp(i) => ("ramp", "ramp", i),
         Target::Mesh(i) => ("imported", "mesh", i),
         _ => return None,
     })
@@ -223,14 +233,41 @@ fn tables(made: Vec<Target>) -> Made {
     made.into_iter().filter_map(key_of).map(|k| (k.1, k.2)).collect()
 }
 
-fn wall(ts: &[Target]) -> Result<i64, Error> {
-    match ts {
-        [Target::Wall(id)] => Ok(*id),
-        _ => Err(Error::Invalid("needs exactly one wall".into())),
+/// The one wall or line element of an offset, split or divide: (table, id).
+fn line(rows: &[(&'static str, i64)]) -> Result<(&'static str, i64), Error> {
+    match rows {
+        [r] => Ok(*r),
+        _ => Err(Error::Invalid("needs exactly one wall or line element".into())),
     }
 }
 
-fn act(m: &mut Model, ts: &[Target], rows: &[(&str, i64)], a: &ModifyAct) -> Result<Made, Error> {
+fn made_line(table: &'static str, ids: Vec<i64>) -> Made {
+    ids.into_iter().map(|i| (table, i)).collect()
+}
+
+/// The target of an offset, split or divide by reference: also the line elements that no
+/// other command takes.
+fn line_ref(cx: &CompileCx<'_>, t: &Targets) -> Result<Option<Key>, PlanError> {
+    let Targets::Refs(refs) = t else { return Ok(None) };
+    let [r] = refs.as_slice() else { return Ok(None) };
+    let cat = match r.cat.trim() {
+        "brace" => "brace",
+        "strip_footing" => "strip_footing",
+        "room_sep" => "room_sep",
+        "ref_plane" => "ref_plane",
+        "ramp" => "ramp",
+        _ => return Ok(None),
+    };
+    let key = Key { cat, id: id_of(cx.slots, r)? };
+    let sql = format!("SELECT EXISTS(SELECT 1 FROM {cat} WHERE id=?1)");
+    if !cx.ed.model.sql().query_row(&sql, [key.id], |x| x.get::<_, bool>(0))? {
+        return Err(PlanError(format!("element is gone: {}", r.text())));
+    }
+    super::readset::note(|s| s.keys(cx.ed.model.sql(), &[key]));
+    Ok(Some(key))
+}
+
+fn act(m: &mut Model, ts: &[Target], rows: &[(&'static str, i64)], a: &ModifyAct) -> Result<Made, Error> {
     Ok(tables(match a {
         ModifyAct::Move { by: (x, y, z) } => {
             if x.abs() > 1e-12 || y.abs() > 1e-12 {
@@ -257,12 +294,29 @@ fn act(m: &mut Model, ts: &[Target], rows: &[(&str, i64)], a: &ModifyAct) -> Res
             m.array_radial(ts, *count, *center, deg.to_radians())?
         }
         ModifyAct::Offset { dist, left } => {
-            vec![Target::Wall(m.offset_wall(wall(ts)?, *dist, *left)?)]
+            let (t, id) = line(rows)?;
+            let new = match t {
+                "wall" => m.offset_wall(id, *dist, *left)?,
+                _ => m.offset_line(t, id, *dist, *left)?,
+            };
+            return Ok(made_line(t, vec![new]));
         }
-        ModifyAct::Split { at } => vec![Target::Wall(m.split_wall_at(wall(ts)?, *at)?)],
+        ModifyAct::Split { at } => {
+            let (t, id) = line(rows)?;
+            let new = match t {
+                "wall" => m.split_wall_at(id, *at)?,
+                _ => m.split_line(t, id, *at)?,
+            };
+            return Ok(made_line(t, vec![new]));
+        }
         ModifyAct::Divide { parts } => {
-            // the first part keeps the wall's id; only the new parts are made
-            m.divide_wall(wall(ts)?, *parts)?.into_iter().skip(1).map(Target::Wall).collect()
+            let (t, id) = line(rows)?;
+            let all = match t {
+                "wall" => m.divide_wall(id, *parts)?,
+                _ => m.divide_line(t, id, *parts)?,
+            };
+            // the first part keeps the id; only the new parts are made
+            return Ok(made_line(t, all.into_iter().skip(1).collect()));
         }
         ModifyAct::Pin(on) => {
             if *on {
@@ -569,7 +623,15 @@ pub fn compile(
     a: &ModifyAct,
     out: &mut Vec<ModelStep>,
 ) -> Result<(), PlanError> {
-    let keys = resolve(cx, target)?;
+    let one_line = matches!(
+        a,
+        ModifyAct::Offset { .. } | ModifyAct::Split { .. } | ModifyAct::Divide { .. }
+    );
+    let by_ref = if one_line { line_ref(cx, target)? } else { None };
+    let keys = match by_ref {
+        Some(k) => vec![k],
+        None => resolve(cx, target)?,
+    };
     let mut targets = Vec::with_capacity(keys.len());
     let mut rows = vec![];
     let make = matches!(a, ModifyAct::MakeFamily { .. });
@@ -590,14 +652,12 @@ pub fn compile(
         rows.push((k.table(), k.id));
         cx.declared.insert((k.table().to_string(), k.id));
     }
-    let one_wall = matches!(
-        a,
-        ModifyAct::Offset { .. } | ModifyAct::Split { .. } | ModifyAct::Divide { .. }
-    );
-    if one_wall && !matches!(targets.as_slice(), [Target::Wall(_)]) {
+    let fits = |t: &str| t == "wall" || ddc_model::LINE_KINDS.contains(&t);
+    if one_line && !matches!(rows.as_slice(), [(t, _)] if fits(t)) {
         return Err(PlanError(format!(
-            "args.target: {} needs exactly one wall, got {} element(s)",
+            "args.target: {} needs exactly one wall or line element ({}), got {} element(s)",
             a.ui_command(),
+            ddc_model::LINE_KINDS.join(", "),
             keys.len()
         )));
     }

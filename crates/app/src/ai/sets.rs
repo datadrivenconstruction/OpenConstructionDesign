@@ -57,6 +57,11 @@ pub fn table_of(cat: &str) -> &'static str {
         "steel_conn" => "steel_conn",
         "solid" => "solid",
         "mass" => "mass",
+        "brace" => "brace",
+        "strip_footing" => "strip_footing",
+        "room_sep" => "room_sep",
+        "ref_plane" => "ref_plane",
+        "ramp" => "ramp",
         _ => "",
     }
 }

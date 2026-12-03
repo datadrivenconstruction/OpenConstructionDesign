@@ -1252,7 +1252,7 @@ fn resolve_ref(cx: &CompileCx<'_>, r: &ElRef) -> Result<Key, PlanError> {
     Ok(Key { cat, id })
 }
 
-fn id_of(slots: &HashMap<u32, i64>, r: &ElRef) -> Result<i64, PlanError> {
+pub(super) fn id_of(slots: &HashMap<u32, i64>, r: &ElRef) -> Result<i64, PlanError> {
     match r.id {
         IdOrNew::Id(i) => Ok(i),
         IdOrNew::New(n) => slots
