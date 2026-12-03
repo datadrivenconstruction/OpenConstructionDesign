@@ -1092,6 +1092,7 @@ impl EditorApp {
         if crate::ai::apply_job::frame(self, ctx) {
             return;
         }
+        crate::quick::note_typing(self, ctx);
         crate::view_gfx_ui::mat_swatch::pump(ctx, rs);
         self.sync_level_tool();
         crate::set_ui_lang(self.sh.cat.lang);
