@@ -1,5 +1,57 @@
 # Changelog
 
+## 1.6.0 (2026-12-03)
+
+### AI assistant
+- The chat starts from free words: one input, one settings entry, questions as tappable answers and a plan written in words.
+- Each AI profile has a thinking depth setting (auto, low, medium, high), with texts in English, German, Russian, Japanese and Arabic.
+- A run without a window reports the real result from the model, can undo the assistant's own last change and accepts family drafts.
+- A large plan applies in parts with progress and one undo step.
+- The AI can look at drawing sheets and check blocked door leaves, rooms not linked to an entrance and narrow rooms.
+- Tools refuse with a reason and a field, and check that a step really did what was asked.
+- AI-made families from a phrase arrive as a draft in the model with Place or Open in the family editor.
+- Values from AI drafts are marked as unverified; the AI can lock levels as well as elements.
+- The receipt can replay the build with the camera following, and Apply highlights what it created or changed.
+
+### Families and types
+- Make a family from the selection and edit a family in place.
+- Families have parameters and a Types section, a types table with paste from a spreadsheet, formulas, a Show if condition and reference planes.
+- Family parts carry a level of detail, and views and IFC export follow it.
+- Values can carry a source (link, page, quote); precise mode refuses unsourced dimensions.
+- Types for stairs, railings, curtain walls and IFC type objects; doors and windows are typed components.
+- Assign a classifier code to element types.
+
+### 3D view and plans
+- Move, rotate, scale and mirror work in the 3D view; delete, hide, isolate and zoom work on solids.
+- Two-finger scroll pans and pinch zooms on a touchpad.
+- A Lite graphics mode for integrated GPUs; rooms are no longer drawn as green pads in 3D by default.
+- Plans draw bodies above the cut plane; section views hide lines by depth across all bodies.
+- The wall tool snaps to grid axes and reference planes; the detail line takes typed lengths and angles.
+
+### Services and generator
+- Services routing follows rules by country, with sources, and a check against them.
+- Pipes and routes go round equipment and stairs; risers reach the layer of the storey below.
+- The generator takes country norms from the brief and reports a budget verdict.
+- The offline generator is off by default and hidden from the AI.
+
+### Command line and scripting
+- `ddc tool` runs one catalog tool on a project without a window.
+- `ddc open` takes `--view plan:<level>`, writes pdf and glb, and adds plan sheets with `--auto-sheets`.
+- `ddc info` reports units, extent and per-level categories; existing outputs are kept unless you pass `--force`.
+- Lua reads the model with `model.levels()` and `model.elements{}`, builds end plate, fin plate and gusset nodes, and gives plain errors with the script line.
+- Scripts and JSON inputs may be UTF-8 with BOM or UTF-16.
+
+### Import and export
+- The element export carries volume and weight from the measured body and one row per rebar set; an empty quantity states its reason.
+- The Meshes sheet and solid and mesh rows are in the spreadsheet export; the element export (Parquet) carries a row per material layer of walls, slabs, roofs and ceilings, and the exterior/interior wall flag is a column.
+- IFC keeps GlobalIds and Tag on a round trip, and writes the material of a column or beam.
+- IFC import counts every class without a native category and lists losses as warnings.
+
+### Interface
+- Right-to-left layouts are mirrored in chat and the ribbon; long texts wrap or are cut with the whole text on hover.
+- Settings are found again after a restart even when the system config folder variables are empty.
+- Materials are shown in the interface language, and swatches show a lit sphere.
+
 ## 1.4.1 (2026-11-29)
 
 ### Interface
