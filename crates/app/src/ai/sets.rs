@@ -57,8 +57,13 @@ pub fn table_of(cat: &str) -> &'static str {
         "steel_conn" => "steel_conn",
         "solid" => "solid",
         "mass" => "mass",
-        _ => "",
+        other => crate::elem::by_table(other).map_or("", |f| f.table),
     }
+}
+
+/// Category of an element reference: a query category, or the table of any other element kind.
+pub fn ref_cat(w: &str) -> Option<&'static str> {
+    norm_cat(w).or_else(|| crate::elem::by_table(w.trim()).map(|f| f.table))
 }
 
 /// Query category of a table name or a synonym; `None` for an unknown word.

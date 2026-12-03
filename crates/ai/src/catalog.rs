@@ -90,7 +90,7 @@ pub const CREATE_CATS: [&str; 20] = [
     "stair", "mep", "curtain", "shaft", "grid", "steel_conn", "wall_type", "slab_type",
     "member_type", "comp_type",
 ];
-const CREATE_CATS_HELP: &str = "One of wall, door, window, floor, room, column, beam, comp, ceiling, roof, stair, mep, curtain, shaft, grid, steel_conn; or a type table (wall_type, slab_type, member_type, comp_type): then each item is a type {name, layers | thickness | shape, material | family}. An element's type goes in `type` (or under its table word, e.g. wall_type)";
+const CREATE_CATS_HELP: &str = "One of wall, door, window, floor, room, column, beam, comp, ceiling, roof, stair, mep, curtain, shaft, grid, steel_conn, railing, ramp, iso_footing, strip_footing, raft, brace, truss, beam_system, ref_plane, room_sep, zone; or a type table (wall_type, slab_type, member_type, comp_type): then each item is a type {name, layers | thickness | shape, material | family}. An element's type goes in `type` (or under its table word, e.g. wall_type)";
 const MAX_TITLE_CHARS: usize = crate::limits::TITLE_CHARS.us();
 /// Longest reason kept beside a plan item; the app caps again on its side.
 pub const MAX_WHY_CHARS: usize = crate::limits::WHY_CHARS.us();
