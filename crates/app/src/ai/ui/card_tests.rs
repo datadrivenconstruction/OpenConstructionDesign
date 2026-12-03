@@ -567,7 +567,7 @@ fn font_ctx() -> egui::Context {
 }
 
 /// One frame of the whole window, so the shortcut table, the card and the views all run.
-fn window_frame(ctx: &egui::Context, a: &mut crate::shell::EditorApp, t: &mut f64, events: Vec<egui::Event>, m: egui::Modifiers) {
+fn window_frame(ctx: &egui::Context, a: &mut crate::shell::EditorApp, t: &mut f64, events: Vec<egui::Event>, m: egui::Modifiers) -> egui::FullOutput {
     *t += 0.1;
     let raw = egui::RawInput {
         screen_rect: Some(Rect::from_min_size(pos2(0.0, 0.0), vec2(1280.0, 720.0))),
@@ -576,7 +576,7 @@ fn window_frame(ctx: &egui::Context, a: &mut crate::shell::EditorApp, t: &mut f6
         time: Some(*t),
         ..Default::default()
     };
-    let _ = ctx.run(raw, |c| a.ui(c, None));
+    ctx.run(raw, |c| a.ui(c, None))
 }
 
 #[test]
@@ -589,6 +589,7 @@ fn ctrl_j_in_the_window_focuses_then_folds_then_reopens_with_the_text_and_the_tu
     for _ in 0..3 {
         window_frame(&ctx, &mut a, &mut t, vec![], none);
     }
+    super::with(|st| st.profiles = vec![ddc_ai::fake::profile()]);
     let ctrl_j = |ctx: &egui::Context, a: &mut crate::shell::EditorApp, t: &mut f64| {
         window_frame(ctx, a, t, vec![key(egui::Key::J, cmd)], cmd);
         for _ in 0..3 {
@@ -622,19 +623,179 @@ fn ctrl_j_in_the_window_focuses_then_folds_then_reopens_with_the_text_and_the_tu
     assert!(cover().is_some());
 }
 
+#[test]
+fn with_no_connection_ctrl_j_still_opens_and_folds_the_card() {
+    let ctx = font_ctx();
+    let mut a = crate::shell::EditorApp::new(crate::editor::Editor::new_in_memory().unwrap(), None, "test".into());
+    let mut t = 0.0;
+    let none = egui::Modifiers::NONE;
+    let cmd = egui::Modifiers::COMMAND;
+    for _ in 0..3 {
+        window_frame(&ctx, &mut a, &mut t, vec![], none);
+    }
+    super::with(|st| {
+        st.profiles.clear();
+        st.open = true;
+        st.card.prefs = CardPrefs::fresh();
+        // left over from an input that is no longer drawn
+        st.composer_focused = true;
+    });
+    for _ in 0..3 {
+        window_frame(&ctx, &mut a, &mut t, vec![], none);
+    }
+    super::with(|st| {
+        assert!(!st.active_ready(), "no connection in this test");
+        assert!(!st.composer_focused, "an input that is not drawn has no focus");
+    });
+    for want in [Mode::Collapsed, Mode::Card, Mode::Collapsed] {
+        window_frame(&ctx, &mut a, &mut t, vec![key(egui::Key::J, cmd)], cmd);
+        for _ in 0..3 {
+            window_frame(&ctx, &mut a, &mut t, vec![], none);
+        }
+        assert_eq!(super::with(|st| st.card.prefs.mode), want);
+    }
+}
+
+#[test]
+fn the_card_and_its_button_stay_below_the_view_tabs() {
+    let ctx = font_ctx();
+    let mut a = crate::shell::EditorApp::new(crate::editor::Editor::new_in_memory().unwrap(), None, "test".into());
+    let mut t = 0.0;
+    let none = egui::Modifiers::NONE;
+    for _ in 0..3 {
+        window_frame(&ctx, &mut a, &mut t, vec![], none);
+    }
+    super::with(|st| {
+        st.open = true;
+        st.card.prefs = CardPrefs::fresh();
+        // as tall as it gets, at the top
+        st.card.prefs.place.bottom = false;
+        st.card.prefs.place.dy = 0.0;
+    });
+    for _ in 0..6 {
+        window_frame(&ctx, &mut a, &mut t, vec![], none);
+    }
+    let pane = a.plan.drawn_rect().expect("the plan is drawn");
+    let card = cover().expect("the card is open");
+    assert!(card.top() >= pane.top() - 0.5, "card {card:?} under the tabs of {pane:?}");
+    // folded: the button alone lifts the chips it stands on
+    super::with(|st| {
+        st.card.prefs = CardPrefs::fresh();
+        st.card.prefs.mode = Mode::Collapsed;
+        st.card.prefs.place.bottom = true;
+    });
+    for _ in 0..6 {
+        window_frame(&ctx, &mut a, &mut t, vec![], none);
+    }
+    assert!(cover().is_none());
+    assert!(hud_lift(a.plan.drawn_rect().unwrap()) > 0.0, "the scale bar stands above the button");
+}
+
+#[test]
+fn the_failure_mark_waits_until_the_turn_ends() {
+    let mut p = Progress { segs: vec![Seg::Failed, Seg::Run], busy: true, ..Progress::default() };
+    assert!(!folded_bad(&p, true));
+    p.busy = false;
+    assert!(folded_bad(&p, true));
+    assert!(!folded_bad(&Progress::default(), false));
+}
+
+fn drawn(s: &egui::Shape, clip: Rect, out: &mut Vec<(String, Rect, Rect)>) {
+    match s {
+        egui::Shape::Text(t) => {
+            out.push((t.galley.text().to_string(), t.galley.rect.translate(t.pos.to_vec2()), clip));
+        }
+        egui::Shape::Vec(v) => v.iter().for_each(|x| drawn(x, clip, out)),
+        _ => {}
+    }
+}
+
+#[test]
+fn an_empty_card_shows_all_its_examples_whole() {
+    let ctx = font_ctx();
+    let mut a = crate::shell::EditorApp::new(crate::editor::Editor::new_in_memory().unwrap(), None, "test".into());
+    let mut t = 0.0;
+    let none = egui::Modifiers::NONE;
+    for _ in 0..3 {
+        window_frame(&ctx, &mut a, &mut t, vec![], none);
+    }
+    super::with(|st| {
+        st.profiles = vec![ddc_ai::fake::profile()];
+        st.open = true;
+        st.card.prefs = CardPrefs::fresh();
+    });
+    for _ in 0..12 {
+        window_frame(&ctx, &mut a, &mut t, vec![], none);
+    }
+    let tall = cover().expect("the card is open").height();
+    let mut texts = vec![];
+    for s in window_frame(&ctx, &mut a, &mut t, vec![], none).shapes {
+        drawn(&s.shape, s.clip_rect, &mut texts);
+    }
+    let boxes: Vec<_> = ["ai.start.ex1", "ai.start.ex2", "ai.suggest.check"]
+        .iter()
+        .map(|k| {
+            let want = a.sh.cat.t(k);
+            texts.iter().find(|(s, ..)| *s == want).unwrap_or_else(|| panic!("{k} is not drawn"))
+        })
+        .collect();
+    for (s, r, clip) in boxes {
+        assert!(clip.contains(r.min) && clip.contains(r.max), "cut: {s} {r:?} in {clip:?}");
+    }
+    for _ in 0..12 {
+        window_frame(&ctx, &mut a, &mut t, vec![], none);
+    }
+    assert!((cover().unwrap().height() - tall).abs() < 1.0, "the height settles");
+}
+
+#[test]
+fn the_jump_pill_shows_over_a_talk_and_never_over_an_open_question() {
+    for question in [false, true] {
+        let mut p = Pane::new();
+        for i in 0..40 {
+            p.st.log.push(Entry::User(format!("message {i}")));
+            p.st.log.push(Entry::Assistant(format!("answer {i}")));
+        }
+        if question {
+            let ask = "Which one?\n```choices\n? How detailed?\n- Simple\n- Detailed\n```";
+            p.st.log.push(Entry::Assistant(ask.into()));
+        }
+        assert_eq!(super::asks::waiting(&p.st.log).len(), usize::from(question));
+        p.settle();
+        let at = pos2(200.0, 200.0);
+        for _ in 0..8 {
+            let _ = p.frame(vec![
+                egui::Event::PointerMoved(at),
+                egui::Event::MouseWheel {
+                    unit: egui::MouseWheelUnit::Point,
+                    delta: vec2(0.0, 200.0),
+                    modifiers: egui::Modifiers::NONE,
+                },
+            ]);
+        }
+        p.settle();
+        let jump = ddc_ui::Catalog::new(ddc_ui::Lang::En).t("ai.card.jump");
+        assert_eq!(p.texts.contains(&jump), !question, "question open: {question}");
+    }
+}
+
 /// The panel alone in a card-mode window with real key and pointer events.
 struct Pane {
     ctx: egui::Context,
     st: PanelUi,
     ed: crate::editor::Editor,
     t: f64,
+    /// What the last frame wrote.
+    texts: Vec<String>,
 }
 
 impl Pane {
     fn new() -> Pane {
         let mut st = PanelUi::default();
         st.card.prefs = CardPrefs::fresh();
-        Pane { ctx: font_ctx(), st, ed: crate::editor::Editor::new_in_memory().unwrap(), t: 0.0 }
+        // with no connection there is no input to type in
+        st.profiles = vec![ddc_ai::fake::profile()];
+        Pane { ctx: font_ctx(), st, ed: crate::editor::Editor::new_in_memory().unwrap(), t: 0.0, texts: vec![] }
     }
 
     fn frame(&mut self, events: Vec<egui::Event>) -> Vec<super::Action> {
@@ -649,7 +810,7 @@ impl Pane {
             ..Default::default()
         };
         let (st, ed) = (&mut self.st, &self.ed);
-        let _ = self.ctx.run(raw, |ctx| {
+        let out = self.ctx.run(raw, |ctx| {
             let _ = th.clone().apply(ctx);
             let cx = super::Cx { th: &th, cat: &cat, ed, view3d: false, palette_open: false };
             st.card.in_card = true;
@@ -658,6 +819,9 @@ impl Pane {
             });
             st.card.in_card = false;
         });
+        let mut texts = vec![];
+        out.shapes.iter().for_each(|s| drawn(&s.shape, s.clip_rect, &mut texts));
+        self.texts = texts.into_iter().map(|t| t.0).collect();
         acts
     }
 

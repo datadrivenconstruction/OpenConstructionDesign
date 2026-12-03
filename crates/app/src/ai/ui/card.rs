@@ -252,8 +252,14 @@ thread_local! {
 }
 
 thread_local! {
-    /// The Stop pill of the folded card in the last frame.
+    /// The folded card's button and Stop pill in the last frame.
     static PILL: Cell<Option<Rect>> = const { Cell::new(None) };
+}
+
+/// The rectangle under the view tabs: neither the card nor its button covers them.
+pub fn under_tabs(area: Rect) -> Rect {
+    let top = (area.top() + crate::shell::panels::view_tabs_h()).min(area.bottom());
+    Rect::from_min_max(pos2(area.left(), top), area.max)
 }
 
 pub fn set_pill(r: Option<Rect>) {
@@ -406,6 +412,8 @@ pub struct CardUi {
     pub in_side: bool,
     /// The panel draws the card's own buttons this frame.
     pub in_card: bool,
+    /// How much taller the open card may still get in these views.
+    pub grow: f32,
     seen_len: usize,
     drag: Option<Rect>,
     drag_off: bool,
@@ -834,7 +842,8 @@ fn shell_with<R>(
             let p = ui.painter().clone();
             p.add(th.shadow(3).as_shape(rect, radius));
             p.rect_filled(rect, radius, solid_fill(th));
-            p.rect_stroke(rect, radius, Stroke::new(1.0, th.c("border.overlay")), StrokeKind::Inside);
+            let line = th.elevation_outline(3).unwrap_or(Stroke::new(1.0, th.c("border.overlay")));
+            p.rect_stroke(rect, radius, line, StrokeKind::Inside);
             ui.allocate_rect(rect, Sense::click());
             add(ui)
         })
@@ -915,6 +924,7 @@ fn open_card(
     if !closing {
         set_cover(Some(rect));
     }
+    st.card.grow = (height_for(area, f32::INFINITY, place.h_max) - rect.height()).max(0.0);
     let rect = rect.translate(vec2(0.0, (1.0 - shown) * 8.0));
     let id = Id::new("ddc.ai.card");
     let right = on_right(&place, rtl);
@@ -1036,7 +1046,8 @@ fn folded_card(
     let waiting = !super::asks::waiting(&st.log).is_empty()
         || facts.plan.as_deref().is_some_and(|p| !p.items.is_empty());
     let n = unread(&st.log, st.card.seen_len, waiting);
-    let bad = st.error.is_some() || st.limit.is_some() || (!prog.busy && prog.failed());
+    // a turn in progress is not a failure, whatever the one before it left
+    let bad = folded_bad(prog, st.error.is_some() || st.limit.is_some());
     let tip = if bad {
         cat.t("ai.card.error")
     } else if n > 0 {
@@ -1048,9 +1059,13 @@ fn folded_card(
     if clicked {
         out.cmds.push(Cmd::Expand);
     }
-    if prog.busy {
-        pill(ctx, cx, r, prog, acts);
-    }
+    let taken = if prog.busy { r.union(pill(ctx, cx, r, prog, acts)) } else { r };
+    set_pill(Some(taken));
+}
+
+/// The folded button shows the failure mark.
+pub fn folded_bad(prog: &Progress, error: bool) -> bool {
+    !prog.busy && (error || prog.failed())
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1111,7 +1126,7 @@ fn shell_button(
 }
 
 /// "Step 3 of 4 · Placing the door" and Stop, beside the folded button, while a turn runs.
-fn pill(ctx: &egui::Context, cx: &Cx<'_>, btn: Rect, prog: &Progress, acts: &mut Vec<Action>) {
+fn pill(ctx: &egui::Context, cx: &Cx<'_>, btn: Rect, prog: &Progress, acts: &mut Vec<Action>) -> Rect {
     let (th, cat) = (cx.th, cx.cat);
     let text = match &prog.running {
         Some((i, name)) => cat.tf(
@@ -1156,11 +1171,12 @@ fn pill(ctx: &egui::Context, cx: &Cx<'_>, btn: Rect, prog: &Progress, acts: &mut
                     });
                 });
         });
-    set_pill(Some(shown.response.rect));
+    shown.response.rect
 }
 
 /// After the views: draws the card or its button when the assistant floats.
 pub fn frame(app: &mut EditorApp, ctx: &egui::Context, area: Rect) {
+    let area = under_tabs(area);
     if let Some(p) = take_goto() {
         let from = GOTO_IN.with(Cell::take);
         bring_into_free(app, from.map_or(area, |f| f.pane), from.map_or(app.view3d, |f| f.in_3d), p);
