@@ -305,7 +305,7 @@ pub fn props(ui: &mut egui::Ui, ed: &mut Editor, ru: bool) {
     }
     ui.add_space(space::XS);
     TextField::new(&mut st.text)
-        .id_salt("ddc.scope.text")
+        .id_salt("ddc.scope.text").labelled_by(egui::Id::new("ddc.scope.text.lbl"), t("scope.text_hint"))
         .hint(t("scope.text_hint"))
         .width(ui.available_width())
         .show(ui, &th);
@@ -333,10 +333,10 @@ pub fn props(ui: &mut egui::Ui, ed: &mut Editor, ru: bool) {
         }
     }
     ui.horizontal_wrapped(|ui| {
-        TextField::new(&mut st.fact).id_salt("ddc.scope.fact").hint(t("scope.fact_name")).width(control::DROPDOWN_W).show(ui, &th);
+        TextField::new(&mut st.fact).id_salt("ddc.scope.fact").labelled_by(egui::Id::new("ddc.scope.fact.lbl"), t("scope.fact_name")).hint(t("scope.fact_name")).width(control::DROPDOWN_W).show(ui, &th);
         let before = (st.value.clone(), st.unit.clone());
-        TextField::new(&mut st.value).id_salt("ddc.scope.value").hint(t("scope.value")).width(control::FIELD_MIN_W).show(ui, &th);
-        TextField::new(&mut st.unit).id_salt("ddc.scope.unit").hint(t("scope.unit")).width(control::FIELD_MIN_W).show(ui, &th);
+        TextField::new(&mut st.value).id_salt("ddc.scope.value").labelled_by(egui::Id::new("ddc.scope.value.lbl"), t("scope.value")).hint(t("scope.value")).width(control::FIELD_MIN_W).show(ui, &th);
+        TextField::new(&mut st.unit).id_salt("ddc.scope.unit").labelled_by(egui::Id::new("ddc.scope.unit.lbl"), t("scope.unit")).hint(t("scope.unit")).width(control::FIELD_MIN_W).show(ui, &th);
         // a number changed by hand is no longer the measured one
         st.drawn &= before == (st.value.clone(), st.unit.clone());
         let moments = Moment::ALL.map(|m| moment_name(m, ru));
@@ -558,7 +558,7 @@ fn edit_row(ui: &mut egui::Ui, ed: &mut Editor, st: &mut WinState, ru: bool) {
     };
     let th = ddc_ui::theme::of(ui.ctx());
     ui.add_space(space::SM);
-    TextField::new(&mut text).id_salt("ddc.scope.edit").width(ui.available_width()).show(ui, &th);
+    TextField::new(&mut text).id_salt("ddc.scope.edit").labelled_by(egui::Id::new("ddc.scope.edit.lbl"), t("scope.col_work")).width(ui.available_width()).show(ui, &th);
     let mut gone = false;
     ui.horizontal_wrapped(|ui| {
         let changed = text.trim() != i.text;
