@@ -12,6 +12,7 @@ use super::plan::{ElRef, IdOrNew, PlanOp};
 use super::session::{Core, Done, Handler};
 use super::tools_write::why_of;
 use ddc_ai::CallCx;
+use ddc_geom::component::PortSide;
 use ddc_model::{
     CircuitIssue, CompSpec, DeviceSpec, MepPlanned, Model, NetReq, PanelSchedule, RouteFrom,
     SystemKind, ROUTE_VARIANTS,
@@ -121,6 +122,31 @@ fn default_name(k: SystemKind) -> &'static str {
     }
 }
 
+/// Default system name of a route: the system of the run it starts at; a return pipe has its own
+/// system beside the flow.
+fn route_name(m: &Model, a: &J, kind: SystemKind, from: &RouteFrom) -> Result<String, String> {
+    let name = default_name(kind);
+    let err = |e: ddc_model::Error| e.to_string();
+    let water = matches!(kind, SystemKind::Heating | SystemKind::ChilledWater);
+    let side = match from {
+        RouteFrom::Run(id) => {
+            let sys = m.mep_run(*id).map_err(err)?.system;
+            let own = m.mep_systems().map_err(err)?.into_iter().find(|s| s.id == sys && s.kind == kind);
+            return Ok(own.map_or(name.to_string(), |s| s.name));
+        }
+        RouteFrom::Port { .. } if water => m.mep_route_side(kind, from, name).map_err(err)?,
+        RouteFrom::Riser { .. } if water => {
+            let to: Vec<J> = a["to"].as_array().cloned().unwrap_or_default();
+            m.mep_ports_side(kind, &listed(&to, &[])?).map_err(err)?
+        }
+        _ => None,
+    };
+    Ok(match side {
+        Some(PortSide::Outlet) => format!("{name} return"),
+        _ => name.to_string(),
+    })
+}
+
 /// Target connectors: listed refs, or every fitting one on the level (in a room).
 fn targets(
     m: &Model,
@@ -135,6 +161,34 @@ fn targets(
     let Some(list) = a["to"].as_array() else {
         return Ok(fit);
     };
+    listed(list, &fit)
+}
+
+/// Targets of a route: as `targets`, on the side the route serves. Connectors named one by one
+/// are taken as named.
+fn route_targets(
+    m: &Model,
+    a: &J,
+    level: i64,
+    req: &NetReq,
+) -> Result<Vec<(i64, String)>, String> {
+    let list = a["to"].as_array();
+    let named = |r: &J| r.as_str().is_some_and(|s| s.contains('/'));
+    if list.is_some_and(|l| l.iter().all(named)) {
+        return listed(list.unwrap_or(&vec![]), &[]);
+    }
+    let room = a["room"].as_str();
+    let fit = m
+        .mep_route_targets(level, req.kind, room, &req.from, &req.name)
+        .map_err(|e| e.to_string())?;
+    match list {
+        None => Ok(fit),
+        Some(l) => listed(l, &fit),
+    }
+}
+
+/// The refs of `to`: a component without a connector stands for its connectors in `fit`.
+fn listed(list: &[J], fit: &[(i64, String)]) -> Result<Vec<(i64, String)>, String> {
     let mut out = vec![];
     for r in list {
         let (comp, conn) = port_ref(r.as_str().ok_or("to: refs must be text")?)?;
@@ -313,9 +367,13 @@ fn from_of(a: &J) -> Result<RouteFrom, String> {
 fn route_mep(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let kind = kind_of(a["kind"].as_str().ok_or("kind must be text")?)?;
     let level = level_of(c, a)?;
-    let name = a["system"].as_str().unwrap_or(default_name(kind)).to_string();
-    let mut req = NetReq::new(&name, kind, level, from_of(a)?);
-    req.to = targets(&c.ed.model, a, level, kind)?;
+    let from = from_of(a)?;
+    let name = match a["system"].as_str() {
+        Some(n) => n.to_string(),
+        None => route_name(&c.ed.model, a, kind, &from)?,
+    };
+    let mut req = NetReq::new(&name, kind, level, from);
+    req.to = route_targets(&c.ed.model, a, level, &req)?;
     if req.to.is_empty() {
         return Err("no target connectors of that system".into());
     }
