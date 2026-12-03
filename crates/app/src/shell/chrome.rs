@@ -103,10 +103,26 @@ fn status_level(m: &str) -> Level {
             ) || w.starts_with("\u{43e}\u{448}\u{438}\u{431}")
                 || w.starts_with("\u{43d}\u{435}\u{432}\u{43e}\u{437}\u{43c}\u{43e}\u{436}")
         });
-    if bad {
+    if bad || says_no(crate::flag_lang(crate::ui_lang_now()), &low) {
         Level::Warning
     } else {
         Level::Info
+    }
+}
+
+/// The same in the interface language; `low` is the line in lower case.
+fn says_no(lang: Lang, low: &str) -> bool {
+    let word = |list: &[&str]| low.split(|c: char| !c.is_alphanumeric()).any(|w| list.iter().any(|x| *x == w));
+    let part = |list: &[&str]| list.iter().any(|x| low.contains(*x));
+    match lang.code().split('-').next().unwrap_or("") {
+        "de" => word(&["nicht"]) || part(&["fehler", "fehlgeschlagen", "unm\u{f6}glich", "ung\u{fc}ltig"]),
+        "es" => word(&["no", "imposible"]) || part(&["fall\u{f3}", "inv\u{e1}lid"]),
+        "ar" => {
+            word(&["\u{644}\u{627}", "\u{644}\u{645}"])
+                || part(&["\u{62a}\u{639}\u{630}", "\u{641}\u{634}\u{644}", "\u{62e}\u{637}\u{623}"])
+        }
+        "ja" => part(&["\u{307e}\u{305b}\u{3093}", "\u{5931}\u{6557}", "\u{30a8}\u{30e9}\u{30fc}"]),
+        _ => false,
     }
 }
 
@@ -516,6 +532,10 @@ impl EditorApp {
 
     /// One place that changes the UI language: catalog lookups and `crate::tr` always agree.
     pub fn set_lang(&mut self, lang: ddc_ui::i18n::Lang) {
+        if self.ed.big.lang != Some(lang) {
+            self.ed.big.lang = Some(lang);
+            self.ed.big.edit = None;
+        }
         self.sh.cat.lang = lang;
         crate::set_ui_lang(lang);
     }
@@ -665,6 +685,34 @@ mod tests {
         assert_eq!(status_level("Import failed: bad file"), Level::Warning);
         assert_eq!(status_level("family 'x' loaded"), Level::Info);
         assert_eq!(status_level(&crate::app2_fx::fx("chrome_added_to_wall")), Level::Info);
+    }
+
+    #[test]
+    fn status_level_reads_the_interface_language() {
+        let of = |l: Lang, m: &str| crate::with_test_locale(l, || status_level(m));
+        assert_eq!(of(Lang::De, "Die Wand wurde nicht ge\u{e4}ndert"), Level::Warning);
+        assert_eq!(of(Lang::De, "Wand ge\u{e4}ndert"), Level::Info);
+        assert_eq!(of(Lang::Es, "No se pudo cambiar el muro"), Level::Warning);
+        assert_eq!(of(Lang::Es, "Muro cambiado"), Level::Info);
+        assert_eq!(of(Lang::Ar, "\u{644}\u{627} \u{64a}\u{645}\u{643}\u{646}"), Level::Warning);
+        assert_eq!(of(Lang::Ja, "\u{958b}\u{3051}\u{307e}\u{305b}\u{3093}"), Level::Warning);
+        assert_eq!(of(Lang::Ja, "\u{4fdd}\u{5b58}"), Level::Info);
+        // a word of another language is not a refusal in English
+        assert_eq!(of(Lang::En, "No clashes found"), Level::Info);
+    }
+
+    /// The 3D network texts follow a language change at once, also with the properties closed.
+    #[test]
+    fn set_lang_reaches_the_network_panels_at_once() {
+        let mut a = app();
+        a.set_lang(Lang::De);
+        assert_eq!(a.ed.big.lang, Some(Lang::De));
+        a.ed.big.edit = Some((1, std::array::from_fn(|_| String::new())));
+        a.set_lang(Lang::De);
+        assert!(a.ed.big.edit.is_some(), "the same language keeps what is being typed");
+        a.set_lang(Lang::Es);
+        assert_eq!(a.ed.big.lang, Some(Lang::Es));
+        assert!(a.ed.big.edit.is_none(), "numbers are written again with the new marks");
     }
 
     fn frame_at(a: &mut EditorApp, ctx: &egui::Context, w: f32, ev: Vec<egui::Event>) {

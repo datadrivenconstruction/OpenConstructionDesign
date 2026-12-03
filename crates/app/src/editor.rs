@@ -3982,19 +3982,16 @@ pub(crate) fn stale_join(done: String, stale: Option<&str>) -> String {
     }
 }
 
-/// Default level of a new file not tied to an import: the seed name in either UI language, at elevation 0.
+/// Default level of a new file not tied to an import: the seed name in any language, at elevation 0.
 pub(crate) fn default_level(m: &ddc_model::Model, id: i64) -> bool {
-    let (ru, en) = (
-        crate::tr_lang(true, "project_seed.seed_level", &[]),
-        crate::tr_lang(false, "project_seed.seed_level", &[]),
-    );
     m.sql()
         .query_row(
-            "SELECT name IN (?2, ?3) AND elevation=0              AND NOT EXISTS(SELECT 1 FROM ext_ref WHERE kind='level' AND ref=level.id)              FROM level WHERE id=?1",
-            rusqlite::params![id, ru, en],
-            |r| r.get::<_, bool>(0),
+            "SELECT name FROM level WHERE id=?1 AND elevation=0 \
+             AND NOT EXISTS(SELECT 1 FROM ext_ref WHERE kind='level' AND ref=level.id)",
+            rusqlite::params![id],
+            |r| r.get::<_, String>(0),
         )
-        .unwrap_or(false)
+        .is_ok_and(|name| crate::all_langs::seed_levels().contains(&name))
 }
 
 /// The imported level with the most walls (then slabs and bodies; on a tie, the lowest).

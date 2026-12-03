@@ -17,6 +17,7 @@ pub use eframe::egui_wgpu::RenderState;
 pub enum RenderState {}
 
 pub mod ai;
+mod all_langs;
 pub mod link;
 #[cfg(test)]
 mod app2_fx;
