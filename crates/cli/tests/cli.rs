@@ -733,11 +733,11 @@ fn tool_help_explains_the_filter_and_its_examples_are_valid() {
     assert_eq!(o.status.code(), Some(0));
     let h = text_of(&o);
     assert!(h.contains("category=wall") && h.contains("Element filter"), "{h}");
-    let examples: Vec<&str> = h.lines().filter(|l| l.trim_start().starts_with("ddc tool ") && l.contains(''')).collect();
+    let examples: Vec<&str> = h.lines().filter(|l| l.trim_start().starts_with("ddc tool ") && l.contains('\'')).collect();
     assert_eq!(examples.len(), 3, "{h}");
     for l in examples {
         let name = l.trim_start().split_whitespace().nth(2).unwrap();
-        let (a, b) = (l.find(''').unwrap(), l.rfind(''').unwrap());
+        let (a, b) = (l.find('\'').unwrap(), l.rfind('\'').unwrap());
         let args: serde_json::Value = serde_json::from_str(&l[a + 1..b]).unwrap_or_else(|e| panic!("{l}: {e}"));
         let spec = ddc_ai::catalog::find(name).unwrap_or_else(|| panic!("{name} is not in the catalog"));
         ddc_ai::catalog::validate(spec, &args).unwrap_or_else(|e| panic!("{l}: {e}"));
@@ -757,8 +757,7 @@ fn tool_list_comes_from_the_catalog() {
     for t in tools {
         let name = t["name"].as_str().unwrap();
         let spec = ddc_ai::catalog::find(name).unwrap_or_else(|| panic!("{name} is not in the catalog"));
-        assert!(!t["summary"].as_str().unwrap().is_empty() && !t["summary"].as_str().unwrap().contains('
-'));
+        assert!(!t["summary"].as_str().unwrap().is_empty() && !t["summary"].as_str().unwrap().contains('\n'));
         assert_eq!(t["access"] == "read", spec.access == ddc_ai::catalog::Access::Read && spec.read_only(), "{name}");
     }
     let of = |n: &str| tools.iter().find(|t| t["name"] == n).unwrap_or_else(|| panic!("{n} missing"))["access"].clone();
