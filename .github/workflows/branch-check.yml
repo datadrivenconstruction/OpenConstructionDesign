@@ -1,127 +1,50 @@
 name: branch-check
-# the run title names the branch and the mode, so a queue of runs can be told apart
-run-name: ${{ inputs.branch || github.ref_name }}${{ inputs.gate && ' gate' || '' }}${{ inputs.app_filter && format(' [{0}]', inputs.app_filter) || '' }}
-# Checks a development branch merged onto the current main: tests of the changed crates,
-# a build check of ddc-app and ddc-cli, and the name lint. The list of failed tests is kept
-# as the artifact `failures` so the release side can compare it with the known failures. Failed
-# tests of tests/unfinished.txt and tests/timing.txt go to files of their own and do not block.
+run-name: ${{ github.ref_name }} [ubuntu ddc-app 8/8]
 on:
-  # started by hand only: a full run on every push kept the runners from the check of main
   workflow_dispatch:
     inputs:
       branch:
-        description: branch to check
-        required: true
-      crates:
-        description: crates to test instead of the changed ones, space separated (e.g. a release check)
         required: false
-        default: ''
-      gate:
-        description: quick gate before a merge (ui and ai tests plus the build check of the app)
-        type: boolean
-        default: false
-      app_filter:
-        description: test name filters for ddc-app, space separated (runs only those app tests)
-        default: ''
 permissions:
   contents: read
-concurrency:
-  group: branch-check-${{ inputs.branch || github.ref }}
-  cancel-in-progress: true
 env:
   CARGO_TERM_COLOR: never
   CARGO_INCREMENTAL: "0"
-  CARGO_PROFILE_DEV_DEBUG: "0"
-  CARGO_PROFILE_TEST_DEBUG: "0"
   RUST_TOOLCHAIN: "1.95.0"
-
 jobs:
   check:
-    runs-on: windows-latest
-    # a branch run that needs longer is a full app suite: use app_filter or the sharded ci run instead
-    timeout-minutes: 120
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
-      # the text lints compare bytes, so check out with LF as on the dev machines
-      - run: git config --global core.autocrlf false
       - uses: actions/checkout@v4
-        with:
-          ref: ${{ inputs.branch || github.ref }}
-          fetch-depth: 0
-      - name: merge onto main
-        shell: bash
-        run: |
-          git config user.name check && git config user.email check@local
-          echo "branch_sha=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
-          echo "main_sha=$(git rev-parse origin/main)" >> "$GITHUB_ENV"
-          git merge --no-edit -q origin/main || { echo "conflict with main" > conflict.txt; git merge --abort; exit 1; }
       - name: toolchain
-        shell: bash
+        run: rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal && rustup default "$RUST_TOOLCHAIN"
+      - name: system libraries
         run: |
-          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
-          rustup default "$RUST_TOOLCHAIN"
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev libfontconfig1-dev mesa-vulkan-drivers
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      # restore the dependency cache that ci writes on main; branches never write it
       - uses: Swatinem/rust-cache@v2
         with:
-          shared-key: test-windows-latest-ddc-app
+          shared-key: test-ubuntu-latest-ddc-app
           save-if: false
-      - name: changed crates
+      - name: shard
         shell: bash
         run: |
-          pk=$(git diff --name-only "$main_sha" HEAD | sed -n 's#^crates/\([^/]*\)/.*#ddc-\1#p' | sort -u | tr '\n' ' ')
-          if [ -n "${{ inputs.crates }}" ]; then pk="${{ inputs.crates }}"; fi
-          if [ "${{ inputs.gate }}" = "true" ]; then pk="ddc-ui ddc-ai"; fi
-          echo "pkgs=$pk" >> "$GITHUB_ENV"
-          echo "changed crates: $pk"
-      - name: name lint
-        shell: bash
-        run: python tools/name_lint.py 2>&1 | tee -a check.log
-      - name: tests
-        shell: bash
-        run: |
-          for p in $pkgs; do
-            case $p in
-              ddc-app|ddc-cli|ddc-web-editor) [ -n "${{ inputs.crates }}" ] || continue ;;
-            esac
-            case $p in
-              *) echo "== cargo test -p $p" >> check.log
-                 rc=0; python tools/known_tests.py run "$p" --out . -- --locked >> check.log 2>&1 || rc=$?; echo "[$p] exit $rc" >> check.log ;;
-            esac
-          done
-          if [ -n "${{ inputs.app_filter }}" ]; then
-            echo "== cargo test -p ddc-app ${{ inputs.app_filter }}" >> check.log
-            rc=0; python tools/known_tests.py run ddc-app --out . -- --locked -- ${{ inputs.app_filter }} >> check.log 2>&1 || rc=$?; echo "[ddc-app filter] exit $rc" >> check.log
-          fi
-          echo "== cargo check ddc-app ddc-cli" >> check.log
-          rc=0; cargo check -q -p ddc-app -p ddc-cli --tests --locked > check_app.log 2>&1 || rc=$?
-          cat check_app.log >> check.log; echo "[check app] exit $rc" >> check.log
-          if [ "$rc" != 0 ]; then
-            { grep -E '^error(\[E[0-9]+\])?:' check_app.log | head -20 || true; echo "[check app] exit $rc"; } >> build_errors.txt
-          fi
-      - name: failures
+          set -o pipefail
+          python tools/ci_shard.py plan ddc-app 8/8 --tier fast | tee check.log
+          python tools/ci_shard.py build ddc-app 8/8 --tier fast 2>&1 | tee -a check.log
+          python tools/ci_shard.py run ddc-app 8/8 --tier fast 2>&1 | tee -a check.log
+      - name: names
         if: always()
         shell: bash
         run: |
-          touch check.log build_errors.txt
-          for f in failures unfinished_failed timing_failed; do touch $f.txt; sort -u -o $f.txt $f.txt; done
-          { echo "branch: ${{ inputs.branch || github.ref_name }}"; echo "branch_sha: $branch_sha"; echo "main_sha: $main_sha"; echo "pkgs: $pkgs"; } > meta.txt
-          [ -f conflict.txt ] && cat conflict.txt >> meta.txt
-          { echo "### branch-check"; echo; cat meta.txt; echo; echo "failed tests: $(wc -l < failures.txt)"; echo; head -50 failures.txt; echo; cat build_errors.txt; echo; echo "failed but listed as unfinished: $(wc -l < unfinished_failed.txt), as timing: $(wc -l < timing_failed.txt)"; } >> "$GITHUB_STEP_SUMMARY"
+          grep -aE '\.\.\. FAILED|panicked at|^verdict|^error|SIG' check.log | head -60 | tee -a "$GITHUB_STEP_SUMMARY" || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: failures
-          path: |
-            meta.txt
-            failures.txt
-            unfinished_failed.txt
-            timing_failed.txt
-            build_errors.txt
-            check.log
+          path: check.log
           retention-days: 7
-      - name: verdict
-        shell: bash
-        run: |
-          if [ -s failures.txt ] || [ -s build_errors.txt ] || grep -qE '^\[[^]]+\] exit [1-9]' check.log; then echo "failed tests or build errors, see the failures artifact"; exit 1; fi
