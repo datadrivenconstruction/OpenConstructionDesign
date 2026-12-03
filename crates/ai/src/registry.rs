@@ -561,7 +561,61 @@ pub fn ensure_coded_in(out: ToolOutcome, lang: &str) -> ToolOutcome {
 }
 
 /// A failed outcome without a code gets one; its other fields stay as the host wrote them.
-pub fn ensure_coded(mut out: ToolOutcome) -> ToolOutcome {
+pub fn ensure_coded(out: ToolOutcome) -> ToolOutcome {
+    let mut out = coded(out);
+    if out.is_error && out.text.len() > limits::ERROR_REPLY.us() {
+        out.text = fit_reply(&out.text);
+    }
+    out
+}
+
+/// A host's own error object within `ERROR_REPLY`: long texts are cut, long lists keep their
+/// first entries and a count. The fence stays first and `refused` last.
+fn fit_reply(text: &str) -> String {
+    let Ok(J::Object(whole)) = serde_json::from_str::<J>(text) else {
+        return CmdError::from_text(text).to_text();
+    };
+    let write = |chars: usize, rows: usize| {
+        let mut s = String::from("{\"untrusted\":\"data\"");
+        let last = |k: &str| k == "refused";
+        let rest = whole.iter().filter(|(k, _)| *k != "untrusted" && !last(k));
+        for (k, v) in rest.chain(whole.iter().filter(|(k, _)| last(k))) {
+            let mut v = v.clone();
+            shrink(&mut v, chars, rows);
+            s.push_str(&format!(",{}:{v}", J::String(cut(k, chars))));
+        }
+        s.push('}');
+        s
+    };
+    for (chars, rows) in [(800, 40), (400, 20), (200, 10), (100, 5), (40, 3)] {
+        let t = write(chars, rows);
+        if t.len() <= limits::ERROR_REPLY.us() {
+            return t;
+        }
+    }
+    // an object with very many fields: what failed and the code are enough
+    let said = ["error", "reason", "status"].iter().find_map(|k| whole.get(*k)?.as_str());
+    let code = whole.get("code").and_then(J::as_str).and_then(ErrorCode::parse);
+    CmdError::new(code.unwrap_or(ErrorCode::Failed), said.unwrap_or_default()).to_text()
+}
+
+fn shrink(v: &mut J, chars: usize, rows: usize) {
+    match v {
+        J::String(s) => *s = cut(s, chars),
+        J::Array(a) => {
+            let more = a.len().saturating_sub(rows);
+            a.truncate(rows);
+            a.iter_mut().for_each(|x| shrink(x, chars, rows));
+            if more > 0 {
+                a.push(J::String(format!("…[+{more} more]")));
+            }
+        }
+        J::Object(o) => o.values_mut().for_each(|x| shrink(x, chars, rows)),
+        _ => {}
+    }
+}
+
+fn coded(mut out: ToolOutcome) -> ToolOutcome {
     if !out.is_error {
         return out;
     }
@@ -739,6 +793,32 @@ mod error_size_tests {
         let t = e.to_text();
         assert!(t.len() <= limits::ERROR_REPLY.us(), "{} bytes", t.len());
         assert!(serde_json::from_str::<J>(&t).is_ok());
+    }
+
+    #[test]
+    fn an_error_a_tool_writes_itself_stays_small_too() {
+        for c in ["x", "字", "\u{1}"] {
+            let bad: Vec<J> = (0..3000).map(|i| json!({"path": format!("/ops/{i}"), "detail": c.repeat(500)})).collect();
+            let text = format!(
+                "{{\"untrusted\":\"data\",\"status\":\"rejected\",\"error\":{},\"code\":\"conflict\",\"rejections\":{}}}",
+                json!(c.repeat(3000)),
+                json!(bad)
+            );
+            let t = ensure_coded(ToolOutcome::error(text)).text;
+            assert!(t.len() <= limits::ERROR_REPLY.us(), "{c:?}: {} bytes", t.len());
+            assert!(t.starts_with("{\"untrusted\":\"data\""), "{t}");
+            let v: J = serde_json::from_str(&t).unwrap();
+            assert_eq!(v["status"], "rejected");
+            assert_eq!(v["code"], "conflict");
+            assert_eq!(v["rejections"][0]["path"], "/ops/0");
+            assert!(v["rejections"].as_array().unwrap().last().unwrap().as_str().unwrap().ends_with(" more]"));
+            assert!(v["error"].as_str().unwrap().ends_with(" chars cut]"));
+            assert!(t.rfind(REFUSED_KEY).is_some(), "the language step needs refused last: {t}");
+        }
+        let wide: serde_json::Map<String, J> = (0..5000).map(|i| (format!("k{i}"), json!(1))).collect();
+        assert!(ensure_coded(ToolOutcome::error(J::Object(wide).to_string())).text.len() <= limits::ERROR_REPLY.us());
+        let big = "y".repeat(9000);
+        assert!(ensure_coded(ToolOutcome { is_error: false, ..ToolOutcome::ok(big.clone()) }).text == big);
     }
 
     #[test]
