@@ -111,6 +111,8 @@ pub enum AlignEdge {
         slab: i64,
         idx: usize,
     },
+    /// Axis of a line element that is not a wall; the point picks the piece of a polyline.
+    LineAxis(Target, P),
 }
 
 #[derive(Debug, thiserror::Error, PartialEq)]
@@ -139,6 +141,9 @@ pub enum ModifyError {
     OffWall(i64),
     #[error("the picked point lies on the boundary")]
     OnBoundary,
+    /// A line element that cannot be cut or moved this way: reason key and what it names.
+    #[error("{}", line_ops::why_text(.0, .1))]
+    Line(&'static str, String),
 }
 
 fn me<T>(e: ModifyError) -> Result<T, Error> {
@@ -2046,6 +2051,11 @@ impl Model {
                     let (p0, p1) = (outer[idx], outer[(idx + 1) % outer.len()]);
                     (t, p0, unit(sub(p1, p0)))
                 }
+                AlignEdge::LineAxis(t, at) => {
+                    validate(db, &[t])?;
+                    let (p0, p1) = line_ops::align_piece(db, t, at)?;
+                    (t, p0, unit(sub(p1, p0)))
+                }
             };
             let d = sub(b, a);
             if len(d) < EPS {
@@ -2103,10 +2113,13 @@ fn simple(p: &[P]) -> bool {
     true
 }
 
+#[path = "line_ops.rs"]
+mod line_ops;
 #[path = "modify_pattern.rs"]
 mod pattern;
 #[path = "modify_z.rs"]
 mod z;
+pub use line_ops::{Line, LineAt, LINE_KINDS};
 pub use pattern::{
     path_preview, surface_preview, GridDiv, PathCount, PatternFace, PatternPlacement,
     PatternPreview, SurfaceUp, MAX_PATTERN_COPIES,
