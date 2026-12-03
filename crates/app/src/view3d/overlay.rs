@@ -274,7 +274,10 @@ pub fn show(
             egui::Area::new(id.with("v3d_hint"))
                 .order(ddc_ui::z::Z::Canvas.order())
                 .pivot(egui::Align2::CENTER_BOTTOM)
-                .fixed_pos(egui::pos2(rect.center().x, hint_bottom(rect.bottom(), ddc_ui::theme::of(&ctx).d().control)))
+                .fixed_pos(egui::pos2(
+                    rect.center().x,
+                    hint_bottom(rect.bottom() - crate::ai::ui::card::bar_lift(rect), ddc_ui::theme::of(&ctx).d().control),
+                ))
                 .interactable(false)
                 .show(&ctx, |ui| frame(v.dark).show(ui, |ui| ui.label(text)));
         }
