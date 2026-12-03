@@ -1514,13 +1514,14 @@ fn route_fields<'a>(
                     super::fmt::text(row.value.as_deref().unwrap_or("empty"))
                 )));
             };
-            // the editor API takes metres
+            // the editor API takes metres and would read a lone comma as a decimal
             let value = match a.val {
                 query::Val::Metres(x) if row.kind == "length" => x.to_string(),
-                _ => (row.kind == "length")
-                    .then(|| query::tool_metres(&a.key, text, cx.ed.tool.units))
-                    .flatten()
-                    .unwrap_or_else(|| text.clone()),
+                _ if row.kind == "length" => {
+                    query::check_tool_numbers(text).map_err(PlanError)?;
+                    query::tool_metres(&a.key, text, cx.ed.tool.units).unwrap_or_else(|| text.clone())
+                }
+                _ => text.clone(),
             };
             elem_step(cx, table, k.id, row.name, value, out)?;
             cx.declared.insert(k.el());

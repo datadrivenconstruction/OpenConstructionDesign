@@ -172,3 +172,26 @@ fn an_opening_position_takes_a_step_as_its_size_does() {
     assert!((along(&r.core.ed.model) - was - 0.1).abs() < 1e-9);
     assert_eq!(along(&fx.ed.model), was);
 }
+
+#[test]
+fn a_length_text_keeps_its_sign_and_refuses_a_lone_comma() {
+    let fx = fixture();
+    let id = fx.ids["wall"];
+    let base = |r: &PureRun| -> f64 {
+        r.core.ed.model.sql().query_row("SELECT base_offset FROM wall WHERE id=?1", [id], |r| r.get(0)).unwrap()
+    };
+    let mut r = PureRun::of_editor(&fx.ed, "length_text");
+    for (text, want) in [("-0.5", -0.5), ("-300 mm", -0.3), ("0.25", 0.25)] {
+        set_by_tool(&mut r, format!("wall:{id}"), json!({"base_offset": text}));
+        assert!((base(&r) - want).abs() < 1e-9, "{text}: {}", base(&r));
+    }
+    let was = base(&r);
+    for text in ["1,5", "-1,5", "1,5 m"] {
+        let o = r.call(
+            "update_elements",
+            &json!({"title": "t", "target": {"refs": [format!("wall:{id}")]}, "set": {"base_offset": text}}),
+        );
+        assert!(o.is_error && o.text.contains("ambiguous"), "{text}: {}", o.text);
+        assert_eq!(base(&r), was, "{text}");
+    }
+}

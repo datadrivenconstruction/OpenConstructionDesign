@@ -303,9 +303,13 @@ pub(crate) fn is_length(key: &str) -> bool {
 
 /// Stored text (metres) of a length in tool text: bare numbers as [`is_length`] says, any unit named.
 pub(crate) fn tool_metres(key: &str, text: &str, u: Units) -> Option<String> {
+    let t = tool_text(text)?;
+    let body = t.trim();
+    let body = body.strip_prefix(['+', '-']).map_or(body, str::trim_start);
     let key = match is_length(key) {
         true => key,
-        false if text.trim().parse::<f64>().is_ok() => return None,
+        // machine text has no UI language: the invariant form is the bare number
+        false if ddc_model::parse_invariant(body).is_some() => return Some(t),
         false => LENGTHS[0],
     };
     let v = qnum_in(key, text, u, NumIn::Tool)?;
@@ -2926,6 +2930,32 @@ mod tests {
         assert_eq!(qnum_in("count", "1,000,000", m, NumIn::Tool), Some(1_000_000.0));
         assert!(check_tool_numbers("door name=\"1,5\"").is_ok(), "quoted text is not a number");
         assert!(check_tool_numbers("door mark=A1,5").is_ok(), "a number glued to a word is text");
+    }
+
+    #[test]
+    fn a_length_of_a_tool_reads_signs_commas_and_units() {
+        let m = |k: &str, v: &str| tool_metres(k, v, Units::Metric);
+        let s = |v: &str| Some(v.to_string());
+        // a bare number of any other length is metres, in every spelling
+        assert_eq!(m("base_offset", "0.5"), s("0.5"));
+        assert_eq!(m("base_offset", "-0.5"), s("-0.5"));
+        assert_eq!(m("base_offset", "1,000.5"), s("1000.5"));
+        assert_eq!(m("base_offset", "- 0.5"), s("- 0.5"));
+        assert_eq!(tool_metres("base_offset", "-0.5", Units::Imperial), s("-0.5"));
+        // a bare number of a listed length is in project units
+        assert_eq!(m("offset", "-500"), s("-0.5"));
+        assert_eq!(m("offset", "1,000.5"), s("1.0005"));
+        // a named unit is read for every length
+        assert_eq!(m("base_offset", "-500 mm"), s("-0.5"));
+        assert_eq!(m("base_offset", "-0.5 m"), s("-0.5"));
+        assert_eq!(m("offset", "-0.5 m"), s("-0.5"));
+        assert_eq!(tool_metres("base_offset", "6\"", Units::Imperial), s("0.1524"));
+        // a lone comma is ambiguous, with a unit or without
+        for k in ["base_offset", "offset"] {
+            for v in ["1,5", "1,000", "-1,5", "1,5 m"] {
+                assert_eq!(m(k, v), None, "{k} {v}");
+            }
+        }
     }
 
     #[test]
