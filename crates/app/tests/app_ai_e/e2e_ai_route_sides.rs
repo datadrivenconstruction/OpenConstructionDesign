@@ -135,3 +135,69 @@ fn a_route_that_cannot_tell_flow_from_return_is_refused() {
     assert_eq!(plan_of(&s).items.len(), 1, "only the flow is planned");
     assert_eq!(live_hash(&ed.model), before);
 }
+
+#[test]
+fn a_route_from_a_return_pipe_stays_in_the_return_system() {
+    let mut ed = walls();
+    let chiller = put(&mut ed, "Chiller", "Chiller 500 kW", (4.0, -12.0, 0.0));
+    let a = put(&mut ed, "CRAH Unit", "CRAH 100 kW", (0.0, -22.0, 0.0));
+    let (mut s, provider) = run(
+        &mut ed,
+        vec![tool(
+            "route_mep",
+            json!({"title": "Return", "kind": "chilled_water", "from": {"port": format!("comp:{chiller}/CHWR")}}),
+        )],
+    );
+    let r = tool_results(&provider);
+    assert!(r.iter().all(|r| !r.1), "{r:?}");
+    apply_and_check(&mut s, &mut ed);
+    let b = put(&mut ed, "CRAH Unit", "CRAH 100 kW", (8.0, -22.0, 0.0));
+    let m = &ed.model;
+    let long = |id: &i64| -> f64 {
+        m.mep_run(*id).unwrap().points.windows(2).map(|w| (w[1].0 - w[0].0).hypot(w[1].1 - w[0].1)).sum()
+    };
+    let main = m
+        .mep_runs(None)
+        .unwrap()
+        .into_iter()
+        .max_by(|x, y| long(x).total_cmp(&long(y)))
+        .unwrap();
+    let (mut s, provider) = run(
+        &mut ed,
+        vec![tool(
+            "route_mep",
+            json!({"title": "More", "kind": "chilled_water", "from": {"run": format!("mep:{main}")},
+                   "to": [format!("comp:{b}/CHWR")]}),
+        )],
+    );
+    let r = tool_results(&provider);
+    assert!(r.iter().all(|r| !r.1), "{r:?}");
+    apply_and_check(&mut s, &mut ed);
+    let mut all: Vec<(i64, String)> = [a, b, chiller].iter().map(|c| (*c, "CHWR".to_string())).collect();
+    all.sort();
+    assert_eq!(served(&ed), vec![("Chilled water return".to_string(), all)]);
+}
+
+#[test]
+fn risers_for_flow_and_return_with_no_system_named_become_two_systems() {
+    let mut ed = walls();
+    let c = put(&mut ed, "CRAH Unit", "CRAH 100 kW", (4.0, -6.0, 0.0));
+    let one = |title: &str, port: &str, x: f64| {
+        tool(
+            "route_mep",
+            json!({"title": title, "kind": "chilled_water", "from": {"riser": [x, -2.0]},
+                   "to": [format!("comp:{c}/{port}")]}),
+        )
+    };
+    let (mut s, provider) = run(&mut ed, vec![one("Flow", "CHWS", 1.0), one("Return", "CHWR", 2.0)]);
+    let r = tool_results(&provider);
+    assert!(r.iter().all(|r| !r.1), "{r:?}");
+    apply_and_check(&mut s, &mut ed);
+    assert_eq!(
+        served(&ed),
+        vec![
+            ("Chilled water".to_string(), vec![(c, "CHWS".to_string())]),
+            ("Chilled water return".to_string(), vec![(c, "CHWR".to_string())]),
+        ]
+    );
+}

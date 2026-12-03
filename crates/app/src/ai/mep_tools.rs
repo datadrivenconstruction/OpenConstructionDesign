@@ -122,13 +122,22 @@ fn default_name(k: SystemKind) -> &'static str {
     }
 }
 
-/// Default system name of a route: a return pipe has its own system beside the flow.
-fn route_name(m: &Model, kind: SystemKind, from: &RouteFrom) -> Result<String, String> {
+/// Default system name of a route: the system of the run it starts at; a return pipe has its own
+/// system beside the flow.
+fn route_name(m: &Model, a: &J, kind: SystemKind, from: &RouteFrom) -> Result<String, String> {
     let name = default_name(kind);
+    let err = |e: ddc_model::Error| e.to_string();
     let water = matches!(kind, SystemKind::Heating | SystemKind::ChilledWater);
     let side = match from {
-        RouteFrom::Port { .. } if water => {
-            m.mep_route_side(kind, from, name).map_err(|e| e.to_string())?
+        RouteFrom::Run(id) => {
+            let sys = m.mep_run(*id).map_err(err)?.system;
+            let own = m.mep_systems().map_err(err)?.into_iter().find(|s| s.id == sys && s.kind == kind);
+            return Ok(own.map_or(name.to_string(), |s| s.name));
+        }
+        RouteFrom::Port { .. } if water => m.mep_route_side(kind, from, name).map_err(err)?,
+        RouteFrom::Riser { .. } if water => {
+            let to: Vec<J> = a["to"].as_array().cloned().unwrap_or_default();
+            m.mep_ports_side(kind, &listed(&to, &[])?).map_err(err)?
         }
         _ => None,
     };
@@ -361,7 +370,7 @@ fn route_mep(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let from = from_of(a)?;
     let name = match a["system"].as_str() {
         Some(n) => n.to_string(),
-        None => route_name(&c.ed.model, kind, &from)?,
+        None => route_name(&c.ed.model, a, kind, &from)?,
     };
     let mut req = NetReq::new(&name, kind, level, from);
     req.to = route_targets(&c.ed.model, a, level, &req)?;

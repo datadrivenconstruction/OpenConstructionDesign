@@ -894,9 +894,7 @@ impl Model {
 
     fn plan_site(&self, reqs: &[NetReq], mut site: Site) -> Result<Planned, Error> {
         let mut out = Planned::default();
-        for req in reqs {
-            self.check_one_side(req)?;
-        }
+        self.check_one_side(reqs)?;
         let reqs = &self.by_country(&site, reqs)?;
         // every riser asked for is known before any system routes: an earlier system's branches
         // must not take the point a later one rises at

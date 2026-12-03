@@ -125,3 +125,76 @@ fn an_empty_model_has_no_targets() {
         assert!(m.mep_route_targets(l, k, None, &RISER, "X").unwrap().is_empty(), "{k:?}");
     }
 }
+
+fn refusal(m: &Model, q: &NetReq) -> String {
+    m.mep_plan_net(q).err().map_or(String::new(), |e| e.to_string())
+}
+
+#[test]
+fn the_unit_that_feeds_a_network_may_be_one_of_its_targets() {
+    let (mut m, l) = model();
+    let ahu = put(&mut m, l, "Air Handling Unit", "2000x1000", 0.0);
+    let fcu = put(&mut m, l, "Fan Coil Unit", "FC-04", 6.0);
+    let d = put(&mut m, l, "Supply Diffuser", "300x300", 9.0);
+    let g = put(&mut m, l, "Exhaust Grille", "200x200", 12.0);
+    let mut q = NetReq::new("SA", SystemKind::SupplyAir, l, RISER);
+    for unit in [ahu, fcu] {
+        q.to = to(&[(unit, "Supply"), (d, "Air")]);
+        let e = refusal(&m, &q);
+        assert!(!e.contains("inlets and outlets"), "{e}");
+    }
+    q.to = to(&[(ahu, "Supply"), (g, "Air")]);
+    let e = refusal(&m, &q);
+    assert!(e.contains("inlets and outlets"), "{e}");
+    let chiller = put(&mut m, l, "Chiller", "Chiller 500 kW", 20.0);
+    let c = put(&mut m, l, "CRAH Unit", "CRAH 100 kW", 30.0);
+    let mut q = NetReq::new("CHW", SystemKind::ChilledWater, l, RISER);
+    q.to = to(&[(chiller, "CHWS"), (c, "CHWS")]);
+    let e = refusal(&m, &q);
+    assert!(!e.contains("inlets and outlets"), "{e}");
+    q.to = to(&[(chiller, "CHWR"), (c, "CHWS"), (c, "CHWR")]);
+    let e = refusal(&m, &q);
+    assert!(e.contains("inlets and outlets"), "{e}");
+}
+
+#[test]
+fn a_system_takes_no_second_side_after_the_first() {
+    let (mut m, l) = model();
+    let k = SystemKind::ChilledWater;
+    let a = put(&mut m, l, "CRAH Unit", "CRAH 100 kW", 0.0);
+    let b = put(&mut m, l, "CRAH Unit", "CRAH 100 kW", 10.0);
+    let s = m.add_mep_system("CHW", k).unwrap();
+    m.mep_attach(a, "CHWS", Some(s)).unwrap();
+    let mut q = NetReq::new("CHW", k, l, RISER);
+    q.to = to(&[(b, "CHWR")]);
+    let e = refusal(&m, &q);
+    assert!(e.contains("\"CHW\"") && e.contains(&format!("comp:{a}/CHWS")), "{e}");
+    q.to = to(&[(b, "CHWS")]);
+    let e = refusal(&m, &q);
+    assert!(!e.contains("other side"), "{e}");
+    // two requests of one plan count together
+    let mut r = q.clone();
+    r.name = "New".into();
+    q.name = "New".into();
+    r.to = to(&[(a, "CHWR")]);
+    let e = m.mep_plan_all(&[q, r]).err().map_or(String::new(), |e| e.to_string());
+    assert!(e.contains("\"New\""), "{e}");
+}
+
+#[test]
+fn the_library_is_not_parsed_again_for_every_device() {
+    use super::route_sides::PARSED;
+    let (mut m, l) = model();
+    let src = crate::components::library_source("Exhaust Grille").unwrap();
+    m.load_family(&src.replace(" duct outlet at", " duct at")).unwrap();
+    for i in 0..10 {
+        put(&mut m, l, "Exhaust Grille", "200x200", f64::from(i));
+    }
+    let ask = || m.mep_route_targets(l, SystemKind::SupplyAir, None, &RISER, "X").unwrap();
+    assert!(ask().is_empty());
+    PARSED.with(|c| c.set(0));
+    for _ in 0..3 {
+        ask();
+    }
+    assert_eq!(PARSED.with(|c| c.get()), 0);
+}
