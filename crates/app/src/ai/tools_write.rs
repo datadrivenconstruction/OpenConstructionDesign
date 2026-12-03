@@ -1070,6 +1070,12 @@ pub(super) fn plan_type(
         .unwrap_or_default();
     let known = materials::names(&c.ed.model);
     // read and checked before the slot is reserved: a refusal leaves nothing behind
+    let roles: Vec<Option<ddc_model::LayerFn>> = match fields["layers"].as_array() {
+        Some(l) if cat == "wall" => {
+            l.iter().map(super::type_lib_plan::layer_role).collect::<Result<Vec<_>, String>>()?
+        }
+        _ => vec![],
+    };
     let shape = match cat {
         "column" | "beam" => Some(super::section_text::of(a["name"].as_str().unwrap_or(""), fields)?),
         _ => fields["shape"].as_str().or(fields["section"].as_str()).map(str::to_string),
@@ -1101,7 +1107,12 @@ pub(super) fn plan_type(
         values,
         def,
     };
-    let added = c.add_item(title_of(a), why_of(a), PlanOp::NewType(t), cx.actor)?;
+    let op = if roles.iter().any(Option::is_some) {
+        PlanOp::NewTypeRoles(t, roles)
+    } else {
+        PlanOp::NewType(t)
+    };
+    let added = c.add_item(title_of(a), why_of(a), op, cx.actor)?;
     Ok((added, vec![format!("{table}:n{slot}")]))
 }
 

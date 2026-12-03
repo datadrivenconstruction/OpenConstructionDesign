@@ -161,6 +161,18 @@ impl Model {
     }
 
     pub fn add_wall_type(&mut self, name: &str, layers: &[LayerSpec]) -> Result<i64, Error> {
+        self.add_wall_type_with_roles(name, layers, &[])
+    }
+
+    /// `add_wall_type` that stores the role of each layer, by position. A layer without one
+    /// (`None`, or past the end of `roles`) stores nothing. Only the role is stored: core and
+    /// priority stay at their defaults, so walls join as before.
+    pub fn add_wall_type_with_roles(
+        &mut self,
+        name: &str,
+        layers: &[LayerSpec],
+        roles: &[Option<crate::LayerFn>],
+    ) -> Result<i64, Error> {
         if layers.is_empty()
             || layers
                 .iter()
@@ -177,7 +189,20 @@ impl Model {
                     params![id, pos as i64, l.material, l.thickness],
                 )?;
             }
-            let inv = Inv::default()
+            let mut inv = Inv::default();
+            if roles.iter().take(layers.len()).any(Option::is_some) {
+                crate::wall_edit::ensure(db)?;
+                for (pos, role) in roles.iter().take(layers.len()).enumerate() {
+                    if let Some(role) = role {
+                        db.execute(
+                            "INSERT OR REPLACE INTO wall_layer_flag(wtype,pos,core,priority,function)                              VALUES (?1,?2,0,NULL,?3)",
+                            params![id, pos as i64, role.key()],
+                        )?;
+                    }
+                }
+                inv = inv.delete("wall_layer_flag", "wtype", id);
+            }
+            let inv = inv
                 .delete("wall_type_layer", "wtype", id)
                 .delete("wall_type", "id", id);
             Ok((id, id, inv))
