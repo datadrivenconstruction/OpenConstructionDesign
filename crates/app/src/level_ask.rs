@@ -62,7 +62,8 @@ pub fn open(ed: &Editor, id: i64, by: Vec<(&'static str, i64)>) {
     });
 }
 
-fn kind_name(ru: bool, table: &str) -> String {
+/// One element of the kind ("Wall"), or the table name when it has no word.
+pub(crate) fn kind_name(ru: bool, table: &str) -> String {
     let key = format!("level_ask.kind.{table}");
     let s = crate::tr_lang(ru, &key, &[]);
     if s == key {
