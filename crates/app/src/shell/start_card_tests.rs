@@ -18,6 +18,7 @@ struct Win {
 impl Win {
     fn new(size: (f32, f32)) -> Self {
         let mut a = EditorApp::new(Editor::new_in_memory().unwrap(), None, "test".into());
+        a.sh.cat = ddc_ui::i18n::Catalog::new(ddc_ui::Lang::En);
         a.chrome.start.open = false;
         a.chrome.onboard.quiet = true;
         let ctx = egui::Context::default();
@@ -83,6 +84,14 @@ impl Win {
         self.named.iter().find(|(l, _)| l == label).map(|(_, r)| *r)
     }
 
+    /// The wall tool is on, but nobody picked it.
+    fn armed(&mut self) {
+        self.a.ed.set_mode(crate::wall_tool::Mode::Polyline);
+        self.idle();
+        assert_eq!(self.a.active_command(), Some("arch.wall"), "{:?}", self.size);
+        assert!(self.a.plan.welcome, "{:?}: the card stays", self.size);
+    }
+
     fn card(&self) -> Rect {
         self.ctx.memory(|m| m.area_rect(egui::Id::new("ddc.welcome"))).expect("the card was drawn")
     }
@@ -108,7 +117,7 @@ impl Win {
 fn a_click_on_the_card_is_not_a_click_on_the_plan() {
     for size in SIZES {
         let mut w = Win::new(size);
-        assert_eq!(w.a.active_command(), Some("arch.wall"), "{size:?}: on from the start");
+        w.armed();
         let at = w.on_card();
         w.click(at);
         assert!(w.a.plan.welcome && w.a.ed.chain().is_empty(), "{size:?}: no tool was picked");
@@ -119,8 +128,8 @@ fn a_click_on_the_card_is_not_a_click_on_the_plan() {
 fn a_wall_tool_picked_by_command_hides_the_card() {
     for size in SIZES {
         let mut w = Win::new(size);
-        // the tool is already on at the start: picking it again counts
-        assert_eq!(w.a.active_command(), Some("arch.wall"));
+        // the tool is already on: picking it again counts
+        w.armed();
         assert!(w.a.run("arch.wall"));
         w.idle();
         w.assert_draws("command");
