@@ -150,6 +150,11 @@ pub fn seed(app: &mut EditorApp, which: &str) -> Result<(), String> {
         Some(("collapsed", n)) => (Some(super::card::Mode::Collapsed), n),
         _ => (None, which),
     };
+    if name == "steps" {
+        let w = ddc_model::WallSpec { a: (20.0, 0.0), b: (25.0, 0.0), level: app.ed.level, base_offset: 0.0, height: 3.0, wall_type: app.ed.types[0].id, offset0: None };
+        let f = move |m: &mut ddc_model::Model| m.add_wall(&w).map(|_| ());
+        app.ed.run_op(crate::editor::OpFn(Arc::new(f))).map_err(|e| e.to_string())?;
+    }
     seed_in(app, name)?;
     if let Some(m) = mode {
         with(|st| st.card.prefs.mode = m);

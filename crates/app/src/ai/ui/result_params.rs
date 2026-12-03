@@ -369,6 +369,25 @@ pub enum Do {
     Apply,
 }
 
+/// Throw-away, for pictures.
+pub fn shot_do(st: &State, pic: &str) -> Option<Do> {
+    let layer = st.ctls.iter().find(|c| c.others() > 0);
+    if pic == "params_all" && !st.pending.is_empty() {
+        let Key::Layer(t, _) = layer?.key else { return None };
+        return st.share.is_empty().then_some(Do::Share(t, Share::All));
+    }
+    if !st.pending.is_empty() {
+        return None;
+    }
+    let row = st.ctls.iter().find(|c| matches!(c.key, Key::Row(..)) && c.unit() == Unit::Len && c.value.is_some_and(|v| v > 0.0));
+    match pic {
+        "params_moved" => row.map(|c| Do::Set(c.key, c.value.map(|v| v * 1.1))),
+        "params_refused" => row.map(|c| Do::Set(c.key, Some(c.hi * 100.0))),
+        "params_share" | "params_all" => layer.map(|c| Do::Set(c.key, c.value.map(|v| v + 0.05))),
+        _ => None,
+    }
+}
+
 #[derive(Default)]
 pub struct State {
     key: Option<(ModelKey, ddc_model::OpMark)>,
