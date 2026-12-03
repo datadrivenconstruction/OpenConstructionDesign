@@ -4,7 +4,7 @@
  "ai.check.wall_warning": "{0}",
  "ai.check.level_top_below_base": "{0}: жогорку чек негизден жогору эмес",
  "ai.check.level_host_differs": "Компонент өзүнүн негизинен ({0}) башка кабатта",
- "ai.check.clash": "{0} менен {1} кагылышат",
+ "ai.check.clash": "Кагылышуу: {0} жана {1}",
  "ai.check.opening_no_host": "Ачылыштын дубалы жок",
  "ai.check.comp_no_host": "Дубалга таянган компоненттин дубалы жок",
  "ai.check.opening_outside": "{0} дубалына сыйбайт",

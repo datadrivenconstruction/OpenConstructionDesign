@@ -4,7 +4,7 @@
  "ai.check.wall_warning": "{0}",
  "ai.check.level_top_below_base": "{0}: اوپری سطح بنیاد سے بلند نہیں",
  "ai.check.level_host_differs": "جزو اپنے میزبان ({0}) سے مختلف منزل پر ہے",
- "ai.check.clash": "{0} کا {1} سے ٹکراؤ",
+ "ai.check.clash": "ٹکراؤ: {0} اور {1}",
  "ai.check.opening_no_host": "بازش کی کوئی دیوار نہیں",
  "ai.check.comp_no_host": "دیوار پر لگے جزو کی کوئی دیوار نہیں",
  "ai.check.opening_outside": "{0} اپنی دیوار میں فٹ نہیں ہوتا",

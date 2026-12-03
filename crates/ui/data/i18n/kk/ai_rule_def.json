@@ -4,7 +4,7 @@
  "ai.check.wall_warning": "{0}",
  "ai.check.level_top_below_base": "{0}: жоғарғы жағы негізден жоғары емес",
  "ai.check.level_host_differs": "Компонент өзінің хостынан ({0}) басқа деңгейде",
- "ai.check.clash": "{0} элементі {1} элементімен қақтығысады",
+ "ai.check.clash": "Қақтығыс: {0} және {1}",
  "ai.check.opening_no_host": "Ойықта қабырға жоқ",
  "ai.check.comp_no_host": "Қабырғаға бекітілген компонентте қабырға жоқ",
  "ai.check.opening_outside": "{0} қабырғасына сыймайды",
