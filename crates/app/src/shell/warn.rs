@@ -442,7 +442,8 @@ impl EditorApp {
         let stale = self.warnings_stale();
         kit::Dialog::new(
             "warnings",
-            c.tf("warn.title", &[("n", &n.to_string())]),
+            // nothing found yet is not "none found"
+            c.tf("warn.title", &[("n", &if stale && n == 0 { "\u{2026}".to_string() } else { n.to_string() })]),
             kit::DialogSize::Tool,
         )
         .size([460.0, 480.0])
@@ -539,7 +540,7 @@ impl EditorApp {
         let cats = summary_rows(&self.level_totals, (!self.totals_all).then_some(self.ed.level));
         if cats.is_empty() && self.warnings_stale() {
             // a file just opened is not empty: its sums are still being made
-            ui_kit::hint(ui, crate::tr("gen.checking", &[]));
+            ui.label(RichText::new(crate::tr("gen.checking", &[])).weak());
             return;
         }
         if cats.is_empty() {
