@@ -26,16 +26,7 @@ jobs:
         run: |
           git fetch -q --depth 1 origin db29f8e2b5b76db3c2f21791f774fb7be95d9e16
           git worktree add -q --detach ../main_db29 FETCH_HEAD
-          cd ../main_db29
-#[cfg(test)]
-mod stack_size_probe {
-    #[test]
-    fn stack_size_probe() {
-        println!("PROBE sizes main_db29 EditorApp {} Editor {} erp {}", size_of::<crate::shell::EditorApp>(), size_of::<crate::editor::Editor>(), size_of::<crate::shell::Shell>());
-    }
-}
-' > /dev/null
-          CARGO_TARGET_DIR="$GITHUB_WORKSPACE/target" cargo build -p ddc-app --locked 2>&1 | tail -3
+          cd ../main_db29 && CARGO_TARGET_DIR="$GITHUB_WORKSPACE/target" cargo build -p ddc-app --locked 2>&1 | tail -3
           cp "$GITHUB_WORKSPACE/target/debug/ddc-app.exe" "$GITHUB_WORKSPACE/main_db29.exe"
           cd "$GITHUB_WORKSPACE" && python tools/work_erp_probe.py main_db29.exe main_db29 || true
       - shell: bash
@@ -43,16 +34,7 @@ mod stack_size_probe {
         run: |
           git fetch -q --depth 1 origin 9fc2e35acf077ea60fd1244f138292d1df910e7c
           git worktree add -q --detach ../ask_clean FETCH_HEAD
-          cd ../ask_clean
-#[cfg(test)]
-mod stack_size_probe {
-    #[test]
-    fn stack_size_probe() {
-        println!("PROBE sizes ask_clean EditorApp {} Editor {} erp {}", size_of::<crate::shell::EditorApp>(), size_of::<crate::editor::Editor>(), size_of::<crate::shell::Shell>());
-    }
-}
-' > /dev/null
-          CARGO_TARGET_DIR="$GITHUB_WORKSPACE/target" cargo build -p ddc-app --locked 2>&1 | tail -3
+          cd ../ask_clean && CARGO_TARGET_DIR="$GITHUB_WORKSPACE/target" cargo build -p ddc-app --locked 2>&1 | tail -3
           cp "$GITHUB_WORKSPACE/target/debug/ddc-app.exe" "$GITHUB_WORKSPACE/ask_clean.exe"
           cd "$GITHUB_WORKSPACE" && python tools/work_erp_probe.py ask_clean.exe ask_clean || true
       - shell: bash
@@ -60,16 +42,7 @@ mod stack_size_probe {
         run: |
           git fetch -q --depth 1 origin 08ed6d1f7269f007d6b87a26177d7a8ac1b69c61
           git worktree add -q --detach ../linkbuild FETCH_HEAD
-          cd ../linkbuild
-#[cfg(test)]
-mod stack_size_probe {
-    #[test]
-    fn stack_size_probe() {
-        println!("PROBE sizes linkbuild EditorApp {} Editor {} erp {}", size_of::<crate::shell::EditorApp>(), size_of::<crate::editor::Editor>(), size_of::<crate::shell::Shell>());
-    }
-}
-' > /dev/null
-          CARGO_TARGET_DIR="$GITHUB_WORKSPACE/target" cargo build -p ddc-app --locked 2>&1 | tail -3
+          cd ../linkbuild && CARGO_TARGET_DIR="$GITHUB_WORKSPACE/target" cargo build -p ddc-app --locked 2>&1 | tail -3
           cp "$GITHUB_WORKSPACE/target/debug/ddc-app.exe" "$GITHUB_WORKSPACE/linkbuild.exe"
           cd "$GITHUB_WORKSPACE" && python tools/work_erp_probe.py linkbuild.exe linkbuild || true
       - shell: bash
@@ -77,16 +50,7 @@ mod stack_size_probe {
         run: |
           git fetch -q --depth 1 origin 6968a3401306f3c7d7e3dc7619bdd807e7bb5e24
           git worktree add -q --detach ../panel FETCH_HEAD
-          cd ../panel
-#[cfg(test)]
-mod stack_size_probe {
-    #[test]
-    fn stack_size_probe() {
-        println!("PROBE sizes panel EditorApp {} Editor {} erp {}", size_of::<crate::shell::EditorApp>(), size_of::<crate::editor::Editor>(), size_of::<crate::shell::Shell>());
-    }
-}
-' > /dev/null
-          CARGO_TARGET_DIR="$GITHUB_WORKSPACE/target" cargo build -p ddc-app --locked 2>&1 | tail -3
+          cd ../panel && CARGO_TARGET_DIR="$GITHUB_WORKSPACE/target" cargo build -p ddc-app --locked 2>&1 | tail -3
           cp "$GITHUB_WORKSPACE/target/debug/ddc-app.exe" "$GITHUB_WORKSPACE/panel.exe"
           cd "$GITHUB_WORKSPACE" && python tools/work_erp_probe.py panel.exe panel || true
       - uses: actions/upload-artifact@v4
