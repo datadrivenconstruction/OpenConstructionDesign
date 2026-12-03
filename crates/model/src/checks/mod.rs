@@ -13,6 +13,8 @@ mod fix_op;
 mod rule_def;
 mod rule_dup;
 mod rule_model;
+#[cfg(test)]
+mod rule_mep_tests;
 mod rule_opening;
 mod rule_param;
 mod rule_req;
