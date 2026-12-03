@@ -1,0 +1,29 @@
+{
+ "id": "uy",
+ "parent": "generic",
+ "level": "country",
+ "sources": {
+  "D406": {
+   "title": "Decree 406/988 on safety and health at work",
+   "edition": "1988",
+   "url": "https://www.impo.com.uy/bases/decretos/406-1988",
+   "licence": "Open Data License - Uruguay 0.1",
+   "attribution": "Source: IMPO, Decree 406/988, Licencia de Datos Abiertos - Uruguay; values taken out of the text",
+   "read_on": "2026-12-03"
+  }
+ },
+ "values": [
+  {
+   "key": "vent.per_person",
+   "applies": "workplaces",
+   "value": 30,
+   "unit": "m3/h",
+   "source": "D406",
+   "to": 50,
+   "clause": "art. 52",
+   "note": "or_air_changes"
+  }
+ ],
+ "ask": [],
+ "links": []
+}

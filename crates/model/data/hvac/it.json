@@ -3,6 +3,14 @@
  "parent": "eu",
  "level": "country",
  "sources": {
+  "D74": {
+   "title": "Presidential decree 74/2013, text of 11 Jun 2020",
+   "edition": "2013",
+   "url": "https://www.normattiva.it/uri-res/N2Ls?urn:nir:stato:decreto.del.presidente.della.repubblica:2013-04-16;74",
+   "licence": "CC BY 4.0",
+   "attribution": "Source: Normattiva, CC BY 4.0; not an official text",
+   "read_on": "2026-12-03"
+  },
   "DM25": {
    "title": "Decree of 28 Oct 2025, minimum requirements",
    "edition": "2025",
@@ -12,7 +20,41 @@
    "read_on": "2026-12-03"
   }
  },
- "values": [],
+ "values": [
+  {
+   "key": "indoor.heating_temp",
+   "applies": "other_buildings",
+   "value": 20,
+   "unit": "degC",
+   "source": "D74",
+   "bound": "<=",
+   "clause": "art. 3 (1) b",
+   "from": "2020-06-11",
+   "note": "tolerance"
+  },
+  {
+   "key": "indoor.heating_temp",
+   "applies": "industrial_buildings",
+   "value": 18,
+   "unit": "degC",
+   "source": "D74",
+   "bound": "<=",
+   "clause": "art. 3 (1) a",
+   "from": "2020-06-11",
+   "note": "tolerance"
+  },
+  {
+   "key": "indoor.cooling_temp",
+   "applies": "",
+   "value": 26,
+   "unit": "degC",
+   "source": "D74",
+   "bound": ">=",
+   "clause": "art. 3 (2)",
+   "from": "2020-06-11",
+   "note": "tolerance"
+  }
+ ],
  "ask": [],
  "links": [
   "DM25"

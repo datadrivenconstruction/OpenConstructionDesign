@@ -3,6 +3,14 @@
  "parent": "generic",
  "level": "country",
  "sources": {
+  "OZ": {
+   "title": "Ozone Protection and Synthetic Greenhouse Gas Management Regulations 1995, compilation 48",
+   "edition": "2026",
+   "url": "https://www.legislation.gov.au/F1996B02085/latest/text",
+   "licence": "CC BY 4.0",
+   "attribution": "Based on content from the Federal Register of Legislation at https://www.legislation.gov.au, CC BY 4.0",
+   "read_on": "2026-12-03"
+  },
   "NCC": {
    "title": "National Construction Code 2022, F6 and J6",
    "edition": "2022",
@@ -12,7 +20,28 @@
    "read_on": "2026-12-03"
   }
  },
- "values": [],
+ "values": [
+  {
+   "key": "refrigerant.gwp_max",
+   "applies": "single_26kg",
+   "value": 750,
+   "unit": "GWP",
+   "source": "OZ",
+   "bound": "<=",
+   "clause": "reg. 2",
+   "from": "2024-07-01"
+  },
+  {
+   "key": "refrigerant.gwp_max",
+   "applies": "multi_26kg",
+   "value": 750,
+   "unit": "GWP",
+   "source": "OZ",
+   "bound": "<=",
+   "clause": "reg. 2",
+   "from": "2025-07-01"
+  }
+ ],
  "ask": [],
  "links": [
   "NCC"

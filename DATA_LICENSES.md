@@ -85,6 +85,36 @@ data.
 >
 > Source: eCFR, US federal law, public domain (Public domain (US federal law))
 > Files: us.json
+>
+> Based on content from the Federal Register of Legislation at https://www.legislation.gov.au, CC BY 4.0 (CC BY 4.0)
+> Files: au.json
+>
+> Source: Dutch national law database (Basiswettenbestand), CC0 1.0 (CC0 1.0 (Dutch national law database))
+> Files: nl.json
+>
+> Source: Finlex, Ministry of Justice of Finland, CC BY 4.0 (CC BY 4.0)
+> Files: fi.json
+>
+> Source: IMPO, Decree 406/988, Licencia de Datos Abiertos - Uruguay; values taken out of the text (Open Data License - Uruguay 0.1)
+> Files: uy.json
+>
+> Source: InfoLEG, Ministry of Justice of Argentina, CC BY 4.0 (CC BY 4.0)
+> Files: ar.json
+>
+> Source: Laws and Regulations Database, Ministry of Justice, OGDL 1.0 (Open Government Data License 1.0 (Taiwan))
+> Files: tw.json
+>
+> Source: Lovdata, NLOD 2.0 (NLOD 2.0)
+> Files: no.json
+>
+> Source: Normattiva, CC BY 4.0; not an official text (CC BY 4.0)
+> Files: it.json
+>
+> Source: e-Gov Law Search, Digital Agency of Japan, PDL 1.0; values taken out of the text (Public Data License 1.0 (Japan))
+> Files: jp.json
+>
+> Source: e-Sbírka, Ministry of the Interior of the Czech Republic, CC BY 4.0 (CC BY 4.0)
+> Files: cz.json
 
 ## Fonts (SIL Open Font License 1.1)
 

@@ -4,24 +4,56 @@
  "level": "country",
  "sources": {
   "TEK": {
-   "title": "TEK17 § 13-3",
+   "title": "TEK17, regulation of 19 June 2017 no. 840",
    "edition": "2017",
-   "url": "https://dibk.no/regelverk/byggteknisk-forskrift-tek17/13/i/13-3",
-   "licence": "Copyright law of the country excludes laws from protection; no named licence read",
-   "attribution": "",
+   "url": "https://lovdata.no/dokument/SF/forskrift/2017-06-19-840",
+   "licence": "NLOD 2.0",
+   "attribution": "Source: Lovdata, NLOD 2.0",
    "read_on": "2026-12-03"
   }
  },
- "values": [],
- "ask": [
+ "values": [
   {
    "key": "vent.per_person",
-   "source": "TEK"
+   "applies": "light_activity",
+   "value": 26,
+   "unit": "m3/h",
+   "source": "TEK",
+   "bound": ">=",
+   "clause": "§ 13-3 (1)",
+   "from": "2017-07-01"
   },
   {
    "key": "vent.per_area",
-   "source": "TEK"
+   "applies": "rooms_in_use",
+   "value": 2.5,
+   "unit": "m3/(h.m2)",
+   "source": "TEK",
+   "bound": ">=",
+   "clause": "§ 13-3 (2) a",
+   "from": "2017-07-01"
+  },
+  {
+   "key": "vent.per_area",
+   "applies": "rooms_not_in_use",
+   "value": 0.7,
+   "unit": "m3/(h.m2)",
+   "source": "TEK",
+   "bound": ">=",
+   "clause": "§ 13-3 (2) b",
+   "from": "2017-07-01"
+  },
+  {
+   "key": "vent.per_area",
+   "applies": "homes",
+   "value": 1.2,
+   "unit": "m3/(h.m2)",
+   "source": "TEK",
+   "bound": ">=",
+   "clause": "§ 13-2 (1)",
+   "from": "2017-07-01"
   }
  ],
+ "ask": [],
  "links": []
 }

@@ -257,11 +257,14 @@ fn shots_hvac_values() {
     let rs = crate::shot::render_state(pick).unwrap();
     let dir = std::env::var("DDC_SHOT_DIR").map_or_else(|_| std::env::temp_dir(), Into::into);
     let dir: std::path::PathBuf = dir;
-    let cases: [(&str, &str, &str, bool); 5] = [
+    let cases: [(&str, &str, &str, bool); 8] = [
         ("empty", "", "", false),
         ("at", "at", "", false),
         ("station", "de", "dwd.00433", true),
-        ("link", "no", "", false),
+        ("link", "kr", "", false),
+        ("nl", "nl", "", false),
+        ("jp", "jp", "", false),
+        ("cz", "cz", "", false),
         ("inch", "us-ca", "", true),
     ];
     for lang in [Lang::En, Lang::De, Lang::Es, Lang::Ar] {
