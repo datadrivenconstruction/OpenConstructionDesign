@@ -1,6 +1,6 @@
 name: branch-check
 # the run title names the branch and the mode, so a queue of runs can be told apart
-run-name: ${{ inputs.branch || github.ref_name }}${{ inputs.gate && ' gate' || '' }}${{ inputs.app_filter && format(' [{0}]', inputs.app_filter) || '' }}${{ inputs.without && format(' without {0}', inputs.without) || '' }}
+run-name: ${{ inputs.branch || github.ref_name }}${{ inputs.gate && ' gate' || '' }}${{ inputs.app_filter && format(' [{0}]', inputs.app_filter) || '' }}${{ inputs.language && ' language' || '' }}${{ inputs.without && format(' without {0}', inputs.without) || '' }}
 # Checks a development branch merged onto the current main: tests of the changed crates,
 # a build check of ddc-app and ddc-cli, and the name lint. The list of failed tests is kept
 # as the artifact `failures` so the release side can compare it with the known failures. Failed
@@ -28,6 +28,10 @@ on:
       without:
         description: second ref (the new tests without the fix), same tests after the branch, reported apart
         default: ''
+      language:
+        description: also the app tests that broke when the start language or default names changed
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -45,6 +49,16 @@ jobs:
     # a branch run that needs longer is a full app suite: use app_filter or the sharded ci run instead
     timeout-minutes: ${{ inputs.without && 200 || 120 }}
     steps:
+      # all tests of ddc-app need more than the two hours of this job, also when app_filter is given
+      # beside crates; ci.yml runs them in shards
+      - name: refuse the whole app suite
+        shell: bash
+        env:
+          CRATES: ${{ inputs.crates }}
+        run: |
+          case " $(echo "$CRATES" | tr -s ',[:space:]' ' ') " in
+            *" ddc-app "*) echo "::error::crates must not name ddc-app: it runs the whole app suite. Put test names into app_filter, or start ci.yml."; exit 1 ;;
+          esac
       # the text lints compare bytes, so check out with LF as on the dev machines
       - run: git config --global core.autocrlf false
       - uses: actions/checkout@v4
@@ -73,12 +87,20 @@ jobs:
           save-if: false
       - name: changed crates
         shell: bash
+        env:
+          FILTER: ${{ inputs.app_filter }}
+          LANGUAGE: ${{ inputs.language }}
         run: |
           pk=$(git diff --name-only "$main_sha" HEAD | sed -n 's#^crates/\([^/]*\)/.*#ddc-\1#p' | sort -u | tr '\n' ' ')
           if [ -n "${{ inputs.crates }}" ]; then pk="${{ inputs.crates }}"; fi
           if [ "${{ inputs.gate }}" = "true" ]; then pk="ddc-ui ddc-ai"; fi
           echo "pkgs=$pk" >> "$GITHUB_ENV"
           echo "changed crates: $pk"
+          app_filter="$FILTER"
+          if [ "$LANGUAGE" = true ]; then app_filter="$app_filter $(grep -v '^#' tests/language.txt | tr -s '[:space:]' ' ')"; fi
+          app_filter=$(echo $app_filter)
+          echo "app_filter=$app_filter" >> "$GITHUB_ENV"
+          echo "app filter: $app_filter"
       - name: name lint
         shell: bash
         run: python tools/name_lint.py 2>&1 | tee -a check.log
@@ -93,16 +115,23 @@ jobs:
             case $p in
               ddc-app|ddc-cli|ddc-web-editor) [ -n "${{ inputs.crates }}" ] || continue ;;
             esac
-            [ "$p" != ddc-app ] || app_built=1
-            case $p in
-              *) echo "== cargo test -p $p" >> check.log
-                 rc=0; python tools/known_tests.py run "$p" --out . -- --locked >> check.log 2>&1 || rc=$?; echo "[$p] exit $rc" >> check.log ;;
-            esac
+            echo "== cargo test -p $p" >> check.log
+            rc=0; python tools/known_tests.py run "$p" --out . -- --locked >> check.log 2>&1 || rc=$?; echo "[$p] exit $rc" >> check.log
           done
-          if [ -n "${{ inputs.app_filter }}" ]; then
+          if [ -n "$app_filter" ]; then
             app_built=1
-            echo "== cargo test -p ddc-app ${{ inputs.app_filter }}" >> check.log
-            rc=0; python tools/known_tests.py run ddc-app --out . -- --locked -- ${{ inputs.app_filter }} >> check.log 2>&1 || rc=$?; echo "[ddc-app filter] exit $rc" >> check.log
+            echo "== cargo test -p ddc-app $app_filter" >> check.log
+            # the filters are words: left unquoted on purpose
+            rc=0; python tools/known_tests.py run ddc-app --out . -- --locked -- $app_filter > app_tests.log 2>&1 || rc=$?
+            cat app_tests.log >> check.log; echo "[ddc-app filter] exit $rc" >> check.log
+            # a word that names no test (a typo, a renamed test) must not look like a green check
+            skip=
+            grep -E '^test .+ \.\.\. ' app_tests.log > app_names.txt || true
+            for w in $app_filter; do
+              if [ -n "$skip" ]; then skip=; continue; fi
+              case $w in --skip) skip=1; continue ;; -*) continue ;; esac
+              grep -qF -- "$w" app_names.txt || { echo "no test of ddc-app matches the filter '$w'" | tee -a build_errors.txt >> check.log; }
+            done
           fi
           # a test run of ddc-app has just compiled it: the same command without running anything reuses that
           # and compiles the rest (ddc-cli and whatever is missing). Both crates in one command, so that they
@@ -152,7 +181,6 @@ jobs:
         env:
           CARGO_TERM_COLOR: never
           WITHOUT: ${{ inputs.without }}
-          FILTER: ${{ inputs.app_filter }}
           CRATES: ${{ inputs.crates }}
         run: |
           out="$RUNNER_TEMP/without"; mkdir -p "$out"; log="$out/check.log"; touch "$log"
@@ -172,10 +200,10 @@ jobs:
             echo "== cargo test -p $p" >> "$log"
             rc=0; python tools/known_tests.py run "$p" --out "$out" -- --locked >> "$log" 2>&1 || rc=$?; echo "[$p] exit $rc" >> "$log"
           done
-          if [ -n "$FILTER" ]; then
-            echo "== cargo test -p ddc-app $FILTER" >> "$log"
+          if [ -n "$app_filter" ]; then
+            echo "== cargo test -p ddc-app $app_filter" >> "$log"
             # the filters are words: left unquoted on purpose
-            rc=0; python tools/known_tests.py run ddc-app --out "$out" -- --locked -- $FILTER >> "$log" 2>&1 || rc=$?; echo "[ddc-app filter] exit $rc" >> "$log"
+            rc=0; python tools/known_tests.py run ddc-app --out "$out" -- --locked -- $app_filter >> "$log" 2>&1 || rc=$?; echo "[ddc-app filter] exit $rc" >> "$log"
           fi
           sed -i 's/^result: .*/result: finished/' "$out/meta.txt"
       - name: failures without the fix
