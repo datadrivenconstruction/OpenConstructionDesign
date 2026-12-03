@@ -1285,30 +1285,39 @@ fn project(ui: &mut Ui, s: &mut Settings, cx: &Cx<'_>, acts: &mut Vec<Action>) {
         set_flag(m, "egress.snapshots", s.snapshots, acts);
     }
     kit::caption(ui, th, &cat.t("ai.consent.snapshots_hint"));
-    if kit::checkbox(ui, th, &mut s.auto_snap, &cat.t("ai.settings.auto_snap")).changed() {
-        set_flag(m, "ai.auto_snapshots", s.auto_snap, acts);
-    }
-    kit::caption(ui, th, &cat.t("ai.settings.auto_snap_hint"));
-    if kit::checkbox(ui, th, &mut s.critic, &cat.t("ai.settings.critic")).changed() {
-        set_flag(m, "ai.critic", s.critic, acts);
-    }
-    kit::caption(ui, th, &cat.t("ai.settings.critic_hint"));
-    if kit::checkbox(ui, th, &mut s.refine, &cat.t("ai.settings.refine")).changed() {
-        set_flag(m, crate::ai::project_tools::POLICY_REFINE, s.refine, acts);
-    }
-    kit::caption(ui, th, &cat.t("ai.settings.refine_hint"));
-    if kit::checkbox(ui, th, &mut s.mep_auto, &cat.t("gen.mep_auto")).changed() {
-        set_flag(m, crate::ai::mep_gate::POLICY_MEP_AUTO, s.mep_auto, acts);
-    }
-    kit::caption(ui, th, &cat.t("gen.mep_auto_hint"));
-    if kit::checkbox(ui, th, &mut s.keep_text, &cat.t("ai.settings.keep_text")).changed() {
-        set_flag(m, "audit.keep_text", s.keep_text, acts);
-    }
-    let mut play = connect::policy_flag(m, connect::PLAY_BUILD_KEY, false);
-    if kit::checkbox(ui, th, &mut play, &cat.t("ai.settings.play_build")).changed() {
-        let _ = m.set_ai_policy(connect::PLAY_BUILD_KEY, if play { "1" } else { "0" });
-    }
-    kit::caption(ui, th, &cat.t("ai.settings.play_build_hint"));
+    // the everyday choices stay in view, the fine tuning is one click away
+    egui::CollapsingHeader::new(
+        egui::RichText::new(cat.t("ai.settings.advanced"))
+            .font(th.font(FontRole::Label))
+            .color(th.c("text.secondary")),
+    )
+    .id_salt("ddc.ai.settings_project_advanced")
+    .show(ui, |ui| {
+        if kit::checkbox(ui, th, &mut s.auto_snap, &cat.t("ai.settings.auto_snap")).changed() {
+            set_flag(m, "ai.auto_snapshots", s.auto_snap, acts);
+        }
+        kit::caption(ui, th, &cat.t("ai.settings.auto_snap_hint"));
+        if kit::checkbox(ui, th, &mut s.critic, &cat.t("ai.settings.critic")).changed() {
+            set_flag(m, "ai.critic", s.critic, acts);
+        }
+        kit::caption(ui, th, &cat.t("ai.settings.critic_hint"));
+        if kit::checkbox(ui, th, &mut s.refine, &cat.t("ai.settings.refine")).changed() {
+            set_flag(m, crate::ai::project_tools::POLICY_REFINE, s.refine, acts);
+        }
+        kit::caption(ui, th, &cat.t("ai.settings.refine_hint"));
+        if kit::checkbox(ui, th, &mut s.mep_auto, &cat.t("gen.mep_auto")).changed() {
+            set_flag(m, crate::ai::mep_gate::POLICY_MEP_AUTO, s.mep_auto, acts);
+        }
+        kit::caption(ui, th, &cat.t("gen.mep_auto_hint"));
+        if kit::checkbox(ui, th, &mut s.keep_text, &cat.t("ai.settings.keep_text")).changed() {
+            set_flag(m, "audit.keep_text", s.keep_text, acts);
+        }
+        let mut play = connect::policy_flag(m, connect::PLAY_BUILD_KEY, false);
+        if kit::checkbox(ui, th, &mut play, &cat.t("ai.settings.play_build")).changed() {
+            let _ = m.set_ai_policy(connect::PLAY_BUILD_KEY, if play { "1" } else { "0" });
+        }
+        kit::caption(ui, th, &cat.t("ai.settings.play_build_hint"));
+    });
     kit::section_title(ui, th, &cat.t("ai.settings.limits"));
     super::depth_chip::reach_picker(ui, cx, acts);
     let mut auto = connect::policy_flag(m, connect::AUTO_CONTINUE_KEY, false);
@@ -1546,6 +1555,27 @@ mod tests {
         assert_eq!(stored_text(Some("0.5".into()), RU), "0,5");
         assert_eq!(stored_text(Some("0.5".into()), EN), "0.5");
         assert_eq!(stored_text(None, RU), "");
+    }
+
+    #[test]
+    fn the_project_page_opens_with_the_privacy_switches_only() {
+        let ed = crate::editor::Editor::new_in_memory().unwrap();
+        let cat = ddc_ui::Catalog::new(ddc_ui::Lang::En);
+        let th = ddc_ui::Theme::new(ddc_ui::Mode::Dark, ddc_ui::Density::Compact);
+        let mut st = PanelUi::default();
+        st.settings_open = true;
+        st.settings.tab = TAB_PROJECT;
+        let cx = Cx { th: &th, cat: &cat, ed: &ed, view3d: false, palette_open: false };
+        let p = crate::layout_contract::probe("ai.settings", |ctx| {
+            window(ctx, &mut st, &cx, &mut Vec::new());
+        });
+        let seen = |k: &str| p.spans.iter().any(|(t, _)| *t == cat.t(k));
+        for k in ["ai.settings.local_only", "ai.consent.snapshots", "ai.settings.advanced"] {
+            assert!(seen(k), "{k} is not in view");
+        }
+        for k in ["ai.settings.critic", "ai.settings.refine", "ai.settings.auto_snap", "ai.settings.keep_text"] {
+            assert!(!seen(k), "{k} crowds the page");
+        }
     }
 
     #[test]
