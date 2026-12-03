@@ -248,11 +248,9 @@ pub fn join_painted_in(ctx: &egui::Context, rtl: bool) {
     if !rtl {
         return;
     }
-    let editing = if ctx.wants_keyboard_input() {
-        ctx.memory(|m| m.focused()).and_then(|id| ctx.read_response(id)).map(|r| r.rect)
-    } else {
-        None
-    };
+    // the text field in use reports itself for the input method; any other focused widget
+    // (a pane, a button) is not a field
+    let editing = ctx.output(|o| o.ime.as_ref().map(|i| i.rect));
     let mut layers: Vec<egui::LayerId> = ctx.memory(|m| m.layer_ids().collect());
     layers.push(egui::LayerId::background());
     let mut todo: Vec<(egui::LayerId, usize, std::sync::Arc<egui::text::LayoutJob>)> = Vec::new();
