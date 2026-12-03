@@ -243,10 +243,12 @@ fn a_stale_offer_is_not_written() {
     let h = height(&st);
     set(&mut st, &h, 4.0);
     let ws = st.writes().unwrap();
-    a.ed.undo();
+    // the walls are still there: only the check of the model state stops the write
+    t::draw(&mut a, &[500.0]);
     let top = a.ed.model.op_top().unwrap();
     assert!(st.apply(&mut a.ed, ws).is_err());
     assert_eq!(a.ed.model.op_top().unwrap(), top);
+    assert_eq!(height(&open(&mut a, &keys, r)).value, Some(3.0));
 }
 
 #[test]
