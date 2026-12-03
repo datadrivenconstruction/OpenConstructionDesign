@@ -118,10 +118,32 @@ pub fn native_blocked() -> bool {
     crate::shot_press::native_blocked()
 }
 
+/// Tests: what a save window was asked to suggest.
+#[cfg(test)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Asked {
+    pub name: String,
+    pub dir: Option<PathBuf>,
+    pub types: Vec<String>,
+}
+
+#[cfg(test)]
+thread_local! {
+    static ASKED: std::cell::RefCell<Vec<Asked>> = const { std::cell::RefCell::new(vec![]) };
+}
+
+/// Tests: the save windows of this thread since the last call.
+#[cfg(test)]
+pub fn take_asked() -> Vec<Asked> {
+    ASKED.with(|a| std::mem::take(&mut *a.borrow_mut()))
+}
+
 /// Native file dialog builder with a screenshot-mode gate.
 pub struct Dlg {
     inner: FileDialog,
     blocked: bool,
+    #[cfg(test)]
+    asked: Asked,
 }
 
 impl Dlg {
@@ -131,10 +153,17 @@ impl Dlg {
 
     /// Explicit gate, for tests that must not flip the global screenshot flag.
     pub fn with_blocked(blocked: bool) -> Self {
-        Self { inner: FileDialog::new(), blocked: blocked || cfg!(not(feature = "desktop")) || crate::web_files::in_browser() }
+        Self {
+            inner: FileDialog::new(),
+            blocked: blocked || cfg!(not(feature = "desktop")) || crate::web_files::in_browser(),
+            #[cfg(test)]
+            asked: Asked::default(),
+        }
     }
 
     pub fn add_filter(mut self, name: impl Into<String>, exts: &[impl ToString]) -> Self {
+        #[cfg(test)]
+        self.asked.types.extend(exts.iter().map(ToString::to_string));
         self.inner = self.inner.add_filter(name, exts);
         self
     }
@@ -145,11 +174,20 @@ impl Dlg {
     }
 
     pub fn set_directory<P: AsRef<Path>>(mut self, dir: P) -> Self {
+        #[cfg(test)]
+        {
+            self.asked.dir = Some(dir.as_ref().to_path_buf());
+        }
         self.inner = self.inner.set_directory(dir);
         self
     }
 
     pub fn set_file_name(mut self, name: impl Into<String>) -> Self {
+        let name: String = name.into();
+        #[cfg(test)]
+        {
+            self.asked.name.clone_from(&name);
+        }
         self.inner = self.inner.set_file_name(name);
         self
     }
@@ -159,7 +197,7 @@ impl Dlg {
             return p;
         }
         refuse_in_browser();
-        let Self { inner, blocked } = self;
+        let Self { inner, blocked, .. } = self;
         crate::shot_press::guarded(blocked, || match fake_os() {
             Some(r) => r.and_then(|v| v.into_iter().next()),
             None => inner.pick_file(),
@@ -171,7 +209,7 @@ impl Dlg {
             return None;
         }
         refuse_in_browser();
-        let Self { inner, blocked } = self;
+        let Self { inner, blocked, .. } = self;
         crate::shot_press::guarded(blocked, || match fake_os() {
             Some(r) => r,
             None => inner.pick_files(),
@@ -179,11 +217,13 @@ impl Dlg {
     }
 
     pub fn save_file(self) -> Option<PathBuf> {
+        #[cfg(test)]
+        ASKED.with(|a| a.borrow_mut().push(self.asked.clone()));
         if scripted().is_some() {
             return None;
         }
         refuse_in_browser();
-        let Self { inner, blocked } = self;
+        let Self { inner, blocked, .. } = self;
         crate::shot_press::guarded(blocked, || match fake_os() {
             Some(r) => r.and_then(|v| v.into_iter().next()),
             None => inner.save_file(),
@@ -195,7 +235,7 @@ impl Dlg {
             return None;
         }
         refuse_in_browser();
-        let Self { inner, blocked } = self;
+        let Self { inner, blocked, .. } = self;
         crate::shot_press::guarded(blocked, || inner.pick_folder())
     }
 }
@@ -282,7 +322,7 @@ impl Dlg {
         app: &mut crate::shell::EditorApp,
         then: impl FnOnce(&mut crate::shell::EditorApp, Option<PathBuf>) + Send + 'static,
     ) {
-        let Self { inner, blocked } = self;
+        let Self { inner, blocked, .. } = self;
         later(
             app,
             blocked,
@@ -300,7 +340,7 @@ impl Dlg {
         app: &mut crate::shell::EditorApp,
         then: impl FnOnce(&mut crate::shell::EditorApp, Option<Vec<PathBuf>>) + Send + 'static,
     ) {
-        let Self { inner, blocked } = self;
+        let Self { inner, blocked, .. } = self;
         let scripted = scripted().map(|_| None);
         later(
             app,
@@ -319,7 +359,7 @@ impl Dlg {
         app: &mut crate::shell::EditorApp,
         then: impl FnOnce(&mut crate::shell::EditorApp, Option<PathBuf>) + Send + 'static,
     ) {
-        let Self { inner, blocked } = self;
+        let Self { inner, blocked, .. } = self;
         let scripted = scripted().map(|_| None);
         later(
             app,

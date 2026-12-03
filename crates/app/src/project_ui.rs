@@ -2151,6 +2151,39 @@ mod tests {
         let _ = std::fs::remove_dir_all(d);
     }
 
+    /// The save window gets a name in the interface language, a folder and the project type.
+    #[test]
+    fn the_save_window_gets_name_folder_and_type() {
+        use crate::file_pick::{clear_script, script_picks, take_asked, Asked};
+        script_picks(vec![]);
+        let (mut a, d) = app("saveask");
+        let ext = ddc_model::PROJECT_EXT.to_string();
+        take_asked();
+        for lang in [Lang::En, Lang::De, Lang::Es, Lang::Ar] {
+            a.sh.cat = Catalog::new(lang);
+            let word = a.sh.cat.t("project.untitled");
+            assert_ne!(word, "project.untitled", "{lang:?}");
+            assert!(pick_save_path(&a).is_none());
+            let want = Asked {
+                name: format!("{word}.{ext}"),
+                dir: Some(crate::shell::xlsx_win::writable_default()),
+                types: vec![ext.clone()],
+            };
+            assert_eq!(take_asked(), [want], "{lang:?}: a new project");
+        }
+        a.sh.cat = Catalog::new(Lang::En);
+        let file = d.join(format!("My house.{ext}"));
+        assert!(start_save(&mut a, Some(file.clone())));
+        wait_for_job(&mut a);
+        assert_eq!(a.ed.project.path(), Some(file.as_path()));
+        take_asked();
+        assert!(pick_save_path(&a).is_none());
+        let want = Asked { name: format!("My house.{ext}"), dir: Some(d.clone()), types: vec![ext] };
+        assert_eq!(take_asked(), [want], "a saved project");
+        clear_script();
+        let _ = std::fs::remove_dir_all(d);
+    }
+
     /// The first save of a new project suggests a folder the person knows.
     #[test]
     fn a_new_project_is_saved_to_documents() {
