@@ -198,7 +198,7 @@ impl EditorApp {
             let kx =
                 widgets::paint_keycaps(p, th, sr.right_center() - egui::vec2(6.0, 0.0), "Ctrl+K");
             let hint = self.sh.cat.t("app.search");
-            let g = p.layout_no_wrap(hint, th.font(Role::Body), sec);
+            let g = p.layout_no_wrap(ddc_ui::rtl::display(&hint).into_owned(), th.font(Role::Body), sec);
             let clip = egui::Rect::from_min_max(sr.min, egui::pos2(kx - 6.0, sr.max.y));
             p.with_clip_rect(clip).galley(
                 egui::pos2(sr.left() + 30.0, sr.center().y - g.size().y / 2.0),

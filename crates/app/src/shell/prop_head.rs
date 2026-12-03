@@ -166,7 +166,7 @@ pub fn header_card(
                 ui.allocate_ui_with_layout(egui::vec2(room, row_h), row, |ui| {
                     ui.add(
                         egui::Label::new(
-                            egui::RichText::new(&p.title)
+                            egui::RichText::new(ddc_ui::rtl::display(&p.title))
                                 .font(th.font(Role::BodyStrong))
                                 .color(th.c("text.primary")),
                         )
@@ -192,7 +192,7 @@ pub fn header_card(
             if !p.subtitle.is_empty() {
                 ui.add(
                     egui::Label::new(
-                        egui::RichText::new(&p.subtitle)
+                        egui::RichText::new(ddc_ui::rtl::display(&p.subtitle))
                             .font(th.font(Role::Caption))
                             .color(th.c("text.secondary")),
                     )
