@@ -194,6 +194,19 @@ impl Vis {
         }
     }
 
+    /// Whether a section draws an element: some kinds are hidden as a selection or as a part.
+    fn drawn_visible(&self, ed: &Editor, table: &str, id: i64) -> bool {
+        let sel = crate::section_view::sel_of(table, id).is_none_or(|s| self.visible(ed, s));
+        let part = match crate::elem::by_table(table).map(|f| f.grips) {
+            Some(crate::elem::Cap::Yes(k)) => (k, id),
+            _ => return sel,
+        };
+        match &self.temp {
+            Temp::Isolate(_) => sel || self.part_visible(part),
+            _ => sel && self.part_visible(part),
+        }
+    }
+
     pub fn hide(&mut self, sel: &[Sel]) {
         self.hide_parts(sel, &[]);
     }
@@ -413,14 +426,11 @@ impl Vis {
             return own.filter_drawing(ed, d);
         }
         d.prims.retain(|q| {
-            let el = match q {
+            match q {
                 ddc_model::ViewPrim::SectionCut { table, element, .. }
-                | ddc_model::ViewPrim::Edge { table, element, .. } => {
-                    crate::section_view::sel_of(table, *element)
-                }
-                _ => None,
-            };
-            el.is_none_or(|s| self.visible(ed, s))
+                | ddc_model::ViewPrim::Edge { table, element, .. } => self.drawn_visible(ed, table, *element),
+                _ => true,
+            }
         });
     }
 
@@ -495,6 +505,26 @@ mod tests {
         v.reset();
         let sc = ed.scene_all();
         assert_eq!(v.filter_scene(&ed, sc).meshes.len(), n);
+    }
+
+    #[test]
+    fn a_section_hides_and_isolates_kinds_selected_or_hidden_as_parts() {
+        use crate::grips::Kind;
+        let ed = Editor::new_in_memory().unwrap();
+        let roof = crate::section_view::sel_of("roof", 8).unwrap();
+        let shown = |v: &Vis| (v.drawn_visible(&ed, "roof", 8), v.drawn_visible(&ed, "wall", 3));
+        let mut v = Vis::default();
+        assert_eq!(shown(&v), (true, true));
+        v.hide(&[roof]);
+        assert_eq!(shown(&v), (false, true));
+        v.reset();
+        v.hide_parts(&[], &[(Kind::Roof, 8)]);
+        assert_eq!(shown(&v), (false, true));
+        for (s, p) in [(vec![roof], vec![]), (vec![], vec![(Kind::Roof, 8)])] {
+            v.reset();
+            v.isolate_parts(&ed, &s, &p);
+            assert_eq!(shown(&v), (true, false));
+        }
     }
 
     #[test]
