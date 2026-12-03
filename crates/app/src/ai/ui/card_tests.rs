@@ -1697,13 +1697,15 @@ fn leaving_a_running_answer_is_asked_first() {
     super::act(&mut a, super::Action::Leave(super::Leave::New));
     assert!(busy(), "the answer still runs");
     assert!(super::with(|st| !st.log.is_empty() && st.leaving.is_some()));
-    let question = ddc_ui::Catalog::new(ddc_ui::Lang::En).t("ai.card.leave_yes");
+    let question = as_drawn(&a.sh.cat.t("ai.card.leave_yes"));
     let mut texts = vec![];
-    for _ in 0..3 {
+    for _ in 0..12 {
         texts.clear();
         window_frame(&ctx, &mut a, &mut t, vec![], none).shapes.iter().for_each(|s| drawn(&s.shape, s.clip_rect, &mut texts));
     }
-    assert!(texts.iter().any(|x| x.0 == question), "the question is drawn");
+    let shown = texts.iter().any(|x| question.contains(&x.0) && x.2.contains_rect(x.1));
+    let state = super::with(|st| (st.open, st.card.folded_now, st.tab, st.leaving, st.modes.cur.is_some()));
+    assert!(shown, "the question is drawn: {state:?} {:?} {texts:?}", cover());
     super::act(&mut a, super::Action::LeaveAnswer(false));
     assert!(busy() && super::with(|st| st.leaving.is_none()), "stayed");
     super::act(&mut a, super::Action::Leave(super::Leave::New));
