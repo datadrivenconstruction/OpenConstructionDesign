@@ -127,3 +127,27 @@ fn type_marks_reach_the_schedules_and_undo_with_the_set() {
         "marks undone with the set"
     );
 }
+
+#[test]
+fn iso_pictures() {
+    let mut out = String::new();
+    for code in ["en", "de", "es", "ar", "ja"] {
+        let l = Lang::from_code(code);
+        let mut ed = editor(2);
+        ed.model.set_document_lang(Some(code)).unwrap();
+        let ids = build_drawing_set(&mut ed, DsetDialog::default().options(), l).unwrap();
+        for &id in &ids {
+            let r = ddc_model::Revision { mark: "1".into(), date: "2026-12-03".into(), description: "Issue".into(), author: "A. Smith".into() };
+            ed.model.set_revisions(id, &[r]).unwrap();
+        }
+        let dir = std::env::temp_dir().join(format!("ddc_iso_pics_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut p = Print::new(None);
+        p.separate = false;
+        let f = dir.join(format!("{code}.pdf"));
+        print_to(&ed, false, &p, &ids[1..2], &f).unwrap();
+        let hex: String = std::fs::read(&f).unwrap().iter().map(|b| format!("{b:02x}")).collect();
+        out += &format!("PIC {code} {hex} END\n");
+    }
+    panic!("\n{out}");
+}
