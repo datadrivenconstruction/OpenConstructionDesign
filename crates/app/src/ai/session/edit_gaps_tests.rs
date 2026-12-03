@@ -72,6 +72,30 @@ fn a_field_that_cannot_be_set_names_the_way_out() {
 }
 
 #[test]
+fn a_stored_shape_that_cannot_be_set_gives_its_reason_by_both_tools() {
+    let fx = fixture();
+    let mut r = PureRun::of_editor(&fx.ed, "gaps_shape");
+    for (table, name, why) in [
+        ("mass", "form", "set height, or use the mass edit tools"),
+        ("mesh", "indices", "make it editable first"),
+        ("mesh", "positions", "make it editable first"),
+        ("solid", "def", "set height, or use the edit tools of the solid"),
+    ] {
+        let target = format!("{table}:{}", fx.ids[table]);
+        let o = r.call("elem_set", &json!({"title": "t", "ref": target, "name": name, "value": "1"}));
+        assert!(o.is_error && o.text.contains(why) && !o.text.contains("has no parameter"), "{target} {name}: {}", o.text);
+        let o = r.call("update_elements", &json!({"title": "t", "target": {"refs": [target]}, "set": {name: "1"}}));
+        assert!(o.is_error && o.text.contains(why), "{target} {name}: {}", o.text);
+    }
+    // a misspelt name still gets the list
+    for (table, name) in [("mesh", "positionz"), ("solid", "define")] {
+        let target = format!("{table}:{}", fx.ids[table]);
+        let o = r.call("elem_set", &json!({"title": "t", "ref": target, "name": name, "value": "1"}));
+        assert!(o.is_error && o.text.contains("elem_describe lists them"), "{}", o.text);
+    }
+}
+
+#[test]
 fn a_size_number_is_metres_for_every_kind() {
     let fx = fixture();
     let (stair, raft) = (fx.ids["stair"], fx.ids["raft"]);

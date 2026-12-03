@@ -154,6 +154,12 @@ pub fn read_only_why(table: &str, name: &str) -> String {
     }
 }
 
+/// Why a value that is stored but not listed (a long shape) is not set; a misspelt name has none.
+pub fn unlisted_why(m: &Model, table: &str, name: &str) -> Option<&'static str> {
+    let why = fields::derived(table, name)?;
+    m.elem_stores(table, name).ok()?.then_some(why)
+}
+
 /// Sets one parameter from text in SI units (angles in degrees): a panel value through the
 /// panel's own edit, anything else through the model API. One undo step.
 pub fn set(m: &mut Model, table: &str, id: i64, name: &str, value: &str, scope: &TypeScope) -> Result<(), Error> {
@@ -165,7 +171,13 @@ pub fn set(m: &mut Model, table: &str, id: i64, name: &str, value: &str, scope: 
         return (f.set)(m, id, value);
     }
     // a family or project parameter may share the name of a stored value
-    let stored = || m.elem_params(table, id).map(|l| l.iter().any(|r| r.name == name && r.origin == ParamOrigin::Column));
+    let stored = || -> Result<bool, Error> {
+        let list = m.elem_params(table, id)?;
+        match list.iter().find(|r| r.name == name) {
+            Some(r) => Ok(r.origin == ParamOrigin::Column),
+            None => m.elem_stores(table, name),
+        }
+    };
     if let Some(why) = fields::derived(table, name) {
         if stored()? {
             return Err(Error::Unsupported(format!("{table}: '{name}' is not set on its own: {why}")));
