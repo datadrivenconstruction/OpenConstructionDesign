@@ -1354,6 +1354,13 @@ impl EditorApp {
         let base = d.row + self.chrome.tasks.window_h;
         let bottom = crate::foot::toast_base(ctx.screen_rect(), area, base, stack, &taken);
         self.chrome.tasks.toast_base = bottom;
+        let foot = ctx.screen_rect().bottom() - bottom - crate::foot::STEP;
+        let right = ctx.screen_rect().right() - ddc_ui::theme::space::MD;
+        let across = egui::Rangef::new(right - ddc_ui::theme::layout::TOAST_W, right);
+        let top = crate::top_stack::top_edge(ctx, across, foot);
+        let full = s.toasts.live.len().min(ddc_ui::notify::MAX_VISIBLE);
+        let need = widgets::toasts::stack_height(full, s.toasts.live.len() > full);
+        s.toasts.one_by_one = top.is_some_and(|t| foot - t - crate::foot::STEP < need);
         // toasts are notes to the person at the screen, never part of a picture
         let clicked = if crate::ai::render_off::capturing() {
             s.toasts.live.clear();
