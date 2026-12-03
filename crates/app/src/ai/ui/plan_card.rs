@@ -10,7 +10,7 @@ use super::{Action, Cx, Facts, PanelUi};
 use crate::ai::plan::{ElemDiff, PlanView, QtyDelta, VariantInfo};
 use crate::ai::preview::{self, PreviewSet};
 use crate::ai::validate::{IssueLevel, PlanIssue};
-use crate::units::{fmt_area_in_lang, fmt_num_lang, fmt_volume_lang, precision, Units};
+use crate::units::{fmt_area_in_lang, fmt_area_lang, fmt_num_lang, fmt_volume_lang, precision, Units};
 use ddc_model::{ElKey, RowKind};
 use ddc_ui::i18n::Catalog;
 use ddc_ui::theme::Role;
@@ -338,23 +338,41 @@ fn volume_decimals(m3: f64, d: usize) -> usize {
     }
 }
 
+/// Decimals of a quantity in the plan card: one from a cubic metre or square metre up, two
+/// below, none from a hundred. "7,9" in a comma language cannot pass for 7 900.
+fn qty_decimals(v: f64, cap: usize) -> usize {
+    if v >= 100.0 {
+        0
+    } else if v >= 1.0 {
+        1.min(cap)
+    } else {
+        2.min(cap)
+    }
+}
+
 /// `Concrete +12.4 m³` (localized separators); totals read through their own names.
 pub fn qty_line(cat: &Catalog, q: &QtyDelta, u: Units) -> String {
     let d = q.after - q.before;
     let sign = if d < 0.0 { "−" } else { "+" };
     let m = d.abs();
     // a big volume with three decimals reads as a thousand times more in a comma locale
-    let vol = |m: f64| fmt_volume_lang(m, u, volume_decimals(m, precision().1), cat.lang);
+    let vol = |m: f64| {
+        fmt_volume_lang(m, u, volume_decimals(m, precision().1).min(qty_decimals(m, precision().1)), cat.lang)
+    };
+    let area = |m: f64| match u {
+        Units::Metric => fmt_area_lang(m, u, qty_decimals(m, precision().0), false, cat.lang),
+        Units::Imperial => fmt_area_in_lang(m, u, cat.lang),
+    };
     if let Some(name) = q.key.strip_prefix("volume:") {
         return format!("{name} {sign}{}", vol(m));
     }
     if let Some(name) = q.key.strip_prefix("area:") {
-        return format!("{name} {sign}{}", fmt_area_in_lang(m, u, cat.lang));
+        return format!("{name} {sign}{}", area(m));
     }
     let value = if q.key.ends_with("_volume") {
         vol(m)
     } else if q.key.ends_with("_area") {
-        fmt_area_in_lang(m, u, cat.lang)
+        area(m)
     } else {
         fmt_num_lang(m, 0, cat.lang)
     };
@@ -1667,5 +1685,14 @@ mod tests {
     fn counts_are_whole_numbers() {
         let line = qty_line(&cat(), &q("doors", 340.0, 343.0), Units::Metric);
         assert!(line.ends_with("+3"), "{line}");
+    }
+
+    #[test]
+    fn quantities_keep_enough_decimals_to_not_pass_for_thousands() {
+        assert_eq!(qty_decimals(7.9, 3), 1);
+        assert_eq!(qty_decimals(20.5, 3), 1);
+        assert_eq!(qty_decimals(0.4, 3), 2);
+        assert_eq!(qty_decimals(0.4, 1), 1);
+        assert_eq!(qty_decimals(340.0, 3), 0);
     }
 }

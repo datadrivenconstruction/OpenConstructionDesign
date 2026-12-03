@@ -5,7 +5,7 @@
  },
  "ai.receipt.more": "+още {n}",
  "ai.receipt.list": "Елементи",
- "ai.receipt.show": "Покажи",
+ "ai.receipt.show": "Покажи на чертежа",
  "ai.receipt.show.tip": "Избира и центрира променените елементи",
  "ai.receipt.undo": "Отмени",
  "ai.receipt.undo.tip": "Връща точно това приложване",

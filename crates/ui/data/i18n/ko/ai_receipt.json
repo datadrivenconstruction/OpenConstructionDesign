@@ -5,7 +5,7 @@
  },
  "ai.receipt.more": "+{n}개 더",
  "ai.receipt.list": "요소",
- "ai.receipt.show": "보기",
+ "ai.receipt.show": "도면에 표시",
  "ai.receipt.show.tip": "바뀐 요소를 선택하고 화면에 맞춥니다",
  "ai.receipt.undo": "실행 취소",
  "ai.receipt.undo.tip": "이 적용만 정확히 되돌립니다",

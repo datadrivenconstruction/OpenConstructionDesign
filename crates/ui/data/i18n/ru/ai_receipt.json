@@ -7,7 +7,7 @@
  },
  "ai.receipt.more": "ещё {n}",
  "ai.receipt.list": "Элементы",
- "ai.receipt.show": "Показать",
+ "ai.receipt.show": "Показать на плане",
  "ai.receipt.show.tip": "Выделить изменённые элементы и показать их",
  "ai.receipt.undo": "Отменить",
  "ai.receipt.undo.tip": "Отменить именно это применение",

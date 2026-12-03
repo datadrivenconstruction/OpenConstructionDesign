@@ -5,7 +5,7 @@
  },
  "ai.receipt.more": "+{n} more",
  "ai.receipt.list": "Elements",
- "ai.receipt.show": "Show",
+ "ai.receipt.show": "Show on the plan",
  "ai.receipt.show.tip": "Select and frame the changed elements",
  "ai.receipt.undo": "Undo",
  "ai.receipt.undo.tip": "Take back exactly this apply",
