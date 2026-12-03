@@ -394,7 +394,7 @@ impl CableRules {
     fn factors(&self, i: &CableInput) -> &Derating {
         let col = self.laying(&i.laying).and_then(|l| l.iec_column(i.poles));
         match (i.standard, col) {
-            (Standard::Iec, Some("D1" | "D2")) => &self.derating_soil,
+            (Standard::Iec, Some("D1" | "D2")) if false => &self.derating_soil,
             _ => &self.derating,
         }
     }
