@@ -10,7 +10,7 @@ env:
 jobs:
   shots:
     runs-on: windows-latest
-    timeout-minutes: 90
+    timeout-minutes: 120
     steps:
       - run: git config --global core.autocrlf false
       - uses: actions/checkout@v4
@@ -21,9 +21,24 @@ jobs:
           shared-key: shots2
           save-always: true
       - shell: bash
-        run: cargo build -p ddc-app --features ddc-link/mock-erp --locked 2>&1 | tail -60; test -f target/debug/ddc-app.exe
+        run: |
+          cargo build -p ddc-app --features ddc-link/mock-erp --locked 2>&1 | tail -20
+          cp target/debug/ddc-app.exe mine_debug.exe
+          python tools/work_erp_probe.py mine_debug.exe mine_debug
       - shell: bash
-        run: python tools/work_erp_shots.py || true
+        run: |
+          cargo build --release -p ddc-app --features ddc-link/mock-erp --locked 2>&1 | tail -20
+          cp target/release/ddc-app.exe mine_release.exe
+          python tools/work_erp_probe.py mine_release.exe mine_release
+          EXE=mine_release.exe python tools/work_erp_shots.py || true
+      - shell: bash
+        if: always()
+        run: |
+          git fetch -q --depth 1 origin 592a702d029a0eea921a68bc70b5d3bf20475634
+          git worktree add -q --detach ../plainmain FETCH_HEAD
+          cd ../plainmain && CARGO_TARGET_DIR="$GITHUB_WORKSPACE/target" cargo build -p ddc-app --locked 2>&1 | tail -20
+          cp "$GITHUB_WORKSPACE/target/debug/ddc-app.exe" "$GITHUB_WORKSPACE/main_debug.exe"
+          cd "$GITHUB_WORKSPACE" && python tools/work_erp_probe.py main_debug.exe main_debug
       - uses: actions/upload-artifact@v4
         if: always()
         with:

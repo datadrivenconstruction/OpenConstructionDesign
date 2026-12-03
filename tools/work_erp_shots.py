@@ -5,7 +5,7 @@ import os
 import subprocess
 
 os.makedirs("shots", exist_ok=True)
-EXE = os.path.abspath("target/debug/ddc-app.exe")
+EXE = os.path.abspath(os.environ.get("EXE", "target/debug/ddc-app.exe"))
 SIZES = {"1280x800": ["ask", "check", "linked", "empty"], "1920x1080": ["check", "linked", "ask"]}
 JOBS = [(size, theme, lang, state) for size, states in SIZES.items() for theme in ("light", "dark")
         for lang in ("ar", "de", "en", "es") for state in states]
