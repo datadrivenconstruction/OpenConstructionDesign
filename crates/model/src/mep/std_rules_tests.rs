@@ -319,3 +319,13 @@ fn a_repair_that_would_crowd_another_system_is_refused() {
     assert_eq!(repair(0.3), (true, 0, 0), "room for the insulation");
     assert_eq!(repair(0.07), (false, 0, 1), "no room: left as it is");
 }
+
+/// Lists of countries rank none of them: alphabetical by id.
+#[test]
+fn country_lists_are_alphabetical() {
+    let set = crate::checks::norm_pack::PackSet::embedded();
+    let packs = set.ids();
+    assert!(packs.windows(2).all(|w| w[0] < w[1]), "{packs:?}");
+    let services: Vec<_> = mep_std_profiles().keys().collect();
+    assert!(services.windows(2).all(|w| w[0] < w[1]), "{services:?}");
+}

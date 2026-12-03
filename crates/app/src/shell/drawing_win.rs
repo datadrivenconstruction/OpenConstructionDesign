@@ -778,11 +778,7 @@ impl EditorApp {
             }
             if let Some(rc) = &mut ds.recog {
                 ui.separator();
-                let nf = NumberFormat::for_lang(if crate::ui_is_ru() {
-                    ddc_ui::i18n::Lang::Ru
-                } else {
-                    ddc_ui::i18n::Lang::En
-                });
+                let nf = NumberFormat::for_lang(crate::ui_lang());
                 let mut shown = 0;
                 for c in Class::ALL {
                     let (on, all) = rc.count_on(c);

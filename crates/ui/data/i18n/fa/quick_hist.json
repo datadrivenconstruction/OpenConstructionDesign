@@ -12,7 +12,7 @@
  "cmd.app.hud": "ویژگی‌ها کنار نشانگر",
  "cmd.app.recent_bar": "نوار دستورهای اخیر",
  "cmd.set.theme": "تغییر تم (روشن / تیره)",
- "cmd.set.lang": "تغییر زبان (RU / EN)",
+ "cmd.set.lang": "تغییر زبان",
  "tip.palette.title": "پالت دستورها",
  "tip.palette.text": "Space یا Ctrl+K با چند حرف هر دستوری را پیدا می‌کند. دستورهای پرتکرار به بالا می‌آیند.",
  "tip.args.title": "دستورها با مقدار",

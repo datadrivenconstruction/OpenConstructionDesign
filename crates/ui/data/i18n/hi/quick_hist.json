@@ -12,7 +12,7 @@
  "cmd.app.hud": "कर्सर पर गुण",
  "cmd.app.recent_bar": "हाल की कमांड पट्टी",
  "cmd.set.theme": "थीम बदलें (लाइट / डार्क)",
- "cmd.set.lang": "भाषा बदलें (RU / EN)",
+ "cmd.set.lang": "भाषा बदलें",
  "tip.palette.title": "कमांड पैलेट",
  "tip.palette.text": "Space या Ctrl+K कुछ अक्षरों से कोई भी कमांड ढूँढता है। अक्सर इस्तेमाल होने वाली कमांड ऊपर आती हैं।",
  "tip.args.title": "मानों वाली कमांड",

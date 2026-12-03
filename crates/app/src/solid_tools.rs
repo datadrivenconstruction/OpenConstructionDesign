@@ -312,7 +312,7 @@ pub fn set_work_plane(f: Option<SolidFrame>) {
 }
 
 fn lang() -> Lang {
-    with(|s| s.lang).unwrap_or(Lang::Ru)
+    with(|s| s.lang).unwrap_or_else(crate::ui_lang)
 }
 
 // ---------- commands ----------
