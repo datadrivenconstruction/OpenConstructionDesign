@@ -184,6 +184,8 @@ impl WebEditor {
         let backends = if webgpu { wgpu::Backends::BROWSER_WEBGPU } else { wgpu::Backends::GL };
         let opts = eframe::WebOptions {
             wgpu_options: crate::gfx::wgpu_options(crate::gfx::Pick { backends, software: false }),
+            // the 3D composite is built for a window with depth, as on the desktop
+            depth_buffer: 32,
             ..Default::default()
         };
         let host = self.host.clone();
