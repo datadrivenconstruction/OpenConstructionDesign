@@ -5,5 +5,22 @@
  "tut.spreadsheet.title": "Ida y vuelta con una hoja de cálculo",
  "tut.spreadsheet.1": "Pulse Exportar a hoja de cálculo XLSX abajo: elija qué incluir y guarde el libro.",
  "tut.spreadsheet.2": "Abra el libro en una hoja de cálculo, cambie una celda y guárdelo. La vista previa aquí muestra el cambio.",
- "tut.spreadsheet.3": "Revise la vista previa y pulse Aplicar al modelo. Ctrl+Z lo deshace."
+ "tut.spreadsheet.3": "Revise la vista previa y pulse Aplicar al modelo. Ctrl+Z lo deshace.",
+ "tut.house.title": "Su primera casa",
+ "tut.house.1": "Active Muro según contorno del local. Dibuja cuatro muros a la vez.",
+ "tut.house.2": "Arrastre un rectángulo en la planta, de unos 10 por 8 metros.",
+ "tut.house.3": "Active Forjado.",
+ "tut.house.4": "Haga clic en las cuatro esquinas exteriores y pulse Intro.",
+ "tut.house.5": "Active Puerta.",
+ "tut.house.6": "Señale un muro y haga clic.",
+ "tut.house.7": "Active Ventana.",
+ "tut.house.8": "Coloque 2 ventanas en los muros.",
+ "tut.house.9": "Active Cubierta. Haga clic en las cuatro esquinas exteriores y pulse Intro.",
+ "tut.house.10": "Mire su casa en 3D.",
+ "tut.deliver.title": "Plano, PDF, IFC y guardar",
+ "tut.deliver.1": "Cree un plano: elija el tamaño de papel y confirme.",
+ "tut.deliver.2": "Coloque la planta en el plano.",
+ "tut.deliver.3": "Guarde el plano como archivo PDF.",
+ "tut.deliver.4": "Exporte el modelo como archivo IFC.",
+ "tut.deliver.5": "Guarde el proyecto."
 }

@@ -587,6 +587,7 @@ pub(crate) fn written_file(target: &Path, o: &Outcome) -> PathBuf {
 
 fn finished(a: &mut EditorApp, r: Running, o: Outcome) {
     record(a, &r, &o);
+    crate::help::tutorial::note_wrote(crate::help::tutorial::Wrote::Ifc);
     let mut text = o.report.line(&a.sh.cat);
     if o.report.target_changed {
         text = a.sh.cat.tf("save.target_changed", &[("line", text.as_str())]);
