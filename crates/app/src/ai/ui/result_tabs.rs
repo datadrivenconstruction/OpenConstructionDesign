@@ -201,6 +201,19 @@ pub fn sync(st: &mut State, log: &[Entry], app: &mut EditorApp, ctx: &egui::Cont
         refresh(st, log, app, key);
     }
     jump(st, app, ctx);
+    if st.info.is_some() && st.open.is_none() {
+        st.open = match std::env::var("DDC_SHOT_TAB").as_deref() {
+            Ok("checks") => Some(TabId::Checks),
+            Ok("changed" | "unticked") => Some(TabId::Changed),
+            _ => None,
+        };
+    }
+    if std::env::var("DDC_SHOT_TAB").as_deref() == Ok("unticked") {
+        let key = st.info.as_ref().and_then(|r| r.created.first().cloned());
+        if let Some(k) = key {
+            act(st, app, Do::Changed(result_changed::Do::Tick(k, false)));
+        }
+    }
     let Some(r) = &st.info else { return };
     let open = st.open;
     result_changed::sync(&mut st.changed, app, r, open == Some(TabId::Changed));
