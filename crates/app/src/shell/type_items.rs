@@ -16,7 +16,7 @@ fn plural(ru: bool, key: &str, n: u64) -> String {
 pub(super) fn detail(t: &WallType, u: Units, ru: bool) -> String {
     format!(
         "{} \u{b7} {}",
-        display_length_lang(t.thickness(), u, crate::flag_lang(ru)),
+        display_length_lang(t.thickness(), u, crate::units::lang_of(ru)),
         plural(ru, "type_pick.pick.layers", t.layers.len() as u64)
     )
 }
@@ -34,7 +34,7 @@ pub(crate) fn items(types: &[WallType], u: Units, ru: bool) -> Vec<PickItem> {
 
 /// Door/window types of the loaded families: `Family: Type`, `900 mm x 2100 mm`.
 pub(crate) fn opening_items(rows: &[ddc_model::OpeningTypeRow], u: Units, ru: bool) -> Vec<PickItem> {
-    let l = |v: f64| display_length_lang(v, u, crate::flag_lang(ru));
+    let l = |v: f64| display_length_lang(v, u, crate::units::lang_of(ru));
     rows.iter()
         .map(|r| PickItem {
             id: r.id,

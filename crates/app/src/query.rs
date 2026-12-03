@@ -1335,16 +1335,17 @@ fn eval_env(ed: &Editor, q: &Query, env: &Env) -> Vec<Sel> {
 
 /// Singular category name in the interface language (English where a language has no text).
 pub fn cat_label(c: &str, ru: bool) -> String {
-    let key = match c {
-        "wall" => "query.cat.wall",
-        "door" => "query.cat.door",
-        "window" => "query.cat.window",
-        "opening" => "query.cat.opening",
-        "curtain" => "query.cat.curtain",
-        "floor" => "query.cat.floor",
-        _ => "query.cat.room",
+    let w = match (c, ru) {
+        ("wall", true) => "Стена",
+        ("wall", _) => "Wall",
+        ("door", _) => "Door",
+        ("window", _) => "Window",
+        ("opening", _) => "Opening",
+        ("curtain", _) => "Curtain wall",
+        ("floor", _) => "Floor",
+        _ => "Room",
     };
-    crate::tr_lang(ru, key, &[])
+    w.to_string()
 }
 
 /// A summary of found elements by category, e.g. "3 walls, 2 doors" (localized).
