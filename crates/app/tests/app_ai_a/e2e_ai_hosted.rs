@@ -71,3 +71,5 @@ fn the_u_shaped_mixed_use_block_applies() {
             "design": {"massing": "u", "facade": "curtain"}}));
     }
 }
+
+compile_error!("planted on purpose");
