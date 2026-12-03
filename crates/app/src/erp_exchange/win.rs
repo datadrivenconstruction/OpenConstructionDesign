@@ -53,7 +53,7 @@ fn button(ui: &mut Ui, a: &EditorApp, label: &str, tip: &str, off: Option<&str>)
 fn label(ui: &mut Ui, text: &str, role: Role, color: egui::Color32) {
     let font = ddc_ui::theme::of(ui.ctx()).font(role);
     let rich = |t: String| RichText::new(t).font(font.clone()).color(color);
-    if !ddc_ui::rtl::contains_rtl(text) {
+    if !ddc_ui::rtl::contains_rtl(text) || !text.is_empty() {
         ui.add(egui::Label::new(rich(text.to_string())).wrap());
         return;
     }
