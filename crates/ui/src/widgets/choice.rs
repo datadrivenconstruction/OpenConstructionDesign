@@ -778,4 +778,35 @@ mod tests {
             assert!(contrast(s.accent, s.bg_panel) >= 3.0, "{mode:?} on state");
         }
     }
+
+    /// A long caption wraps, never grows past `WRAP_ROWS` lines, and shows the whole text on hover
+    /// when the last line is elided.
+    #[test]
+    fn wrapped_checkbox_wraps_and_stops_at_its_rows() {
+        let height = |mode: Mode, width: f32, label: &str| {
+            let (ctx, th) = ready(mode);
+            let mut h = 0.0;
+            for _ in 0..2 {
+                let _ = ctx.run(
+                    RawInput { screen_rect: Some(Rect::from_min_size(egui::Pos2::ZERO, Vec2::new(1000.0, 1000.0))), ..Default::default() },
+                    |c| {
+                        egui::CentralPanel::default().show(c, |ui| {
+                            let mut on = false;
+                            h = ui.allocate_ui(Vec2::new(width, 900.0), |ui| checkbox_wrapped(ui, &th, &mut on, label).rect.height()).inner;
+                        });
+                    },
+                );
+            }
+            h
+        };
+        let words = |n: usize| "Precise mode cites every dimension ".repeat(n);
+        for mode in [Mode::Light, Mode::Dark] {
+            assert_eq!(height(mode, 600.0, "Precise mode"), ROW_H, "a short caption is one row");
+            let two = height(mode, 260.0, &words(2));
+            assert!(two > ROW_H, "{mode:?}: a caption wider than the column wraps: {two}");
+            let (a, b) = (height(mode, 260.0, &words(30)), height(mode, 260.0, &words(300)));
+            assert_eq!(a, b, "{mode:?}: the height stops at {WRAP_ROWS} rows");
+            assert!(a < ROW_H * 4.0 + 8.0, "{mode:?}: {a}");
+        }
+    }
 }

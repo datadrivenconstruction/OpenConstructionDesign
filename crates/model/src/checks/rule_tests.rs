@@ -872,3 +872,106 @@ fn a_cost_group_that_is_not_din_276_blocks_and_a_good_one_passes() {
     b.m.apply_edits(&[set(d2, "344")]).unwrap();
     assert!(b.run("din276").is_empty());
 }
+
+/// Slot numbers `{n}` of a text; a named `{word}` slot is returned as `usize::MAX`.
+fn slots(text: &str) -> Vec<usize> {
+    let mut out = vec![];
+    let mut rest = text;
+    while let Some(i) = rest.find('{') {
+        let Some(j) = rest[i..].find('}') else { break };
+        out.push(rest[i + 1..i + j].parse().unwrap_or(usize::MAX));
+        rest = &rest[i + j + 1..];
+    }
+    out
+}
+
+/// How many arguments each check message is built with, read from the rule sources.
+fn passed_arguments() -> std::collections::BTreeMap<String, usize> {
+    let files = [
+        (include_str!("rule_dup.rs"), 0),
+        (include_str!("rule_model.rs"), 0),
+        (include_str!("rule_opening.rs"), 0),
+        (include_str!("rule_room.rs"), 0),
+        (include_str!("rule_value_src.rs"), 0),
+        (include_str!("rule_din276.rs"), 0),
+        (include_str!("util.rs"), 0),
+        // `report` appends the element count to what the call gives
+        (include_str!("rule_param.rs"), 1),
+    ];
+    let mut out = std::collections::BTreeMap::new();
+    for (src, extra) in files {
+        let body = src.split("#[cfg(test)]").next().unwrap();
+        let mut at = 0;
+        while let Some(i) = body[at..].find("\"ai.check.") {
+            let start = at + i + 1;
+            let end = start + body[start..].find('"').unwrap();
+            at = end;
+            let key = &body[start..end];
+            let after = &body[end..];
+            let Some(v) = after.find("vec![").filter(|v| *v < 400) else { continue };
+            let mut depth = 0;
+            let mut n = 0;
+            for (k, c) in after[v + 4..].char_indices() {
+                match c {
+                    '[' | '(' => depth += 1,
+                    ']' | ')' => {
+                        depth -= 1;
+                        if depth == 0 {
+                            break;
+                        }
+                    }
+                    '"' if depth == 2 && after[v + 4 + k - 1..].starts_with("(\"") => n += 1,
+                    _ => {}
+                }
+            }
+            let argc = n + if key == "ai.check.type_mark" { 0 } else { extra };
+            out.insert(key.to_string(), argc);
+        }
+    }
+    out
+}
+
+/// Every positional slot of every check message, in every language, has an argument behind it.
+#[test]
+fn check_messages_use_only_slots_their_rules_pass() {
+    let passed = passed_arguments();
+    for k in [
+        "ai.check.type_mark",
+        "ai.check.opening_outside",
+        "ai.check.zero_size",
+        "ai.check.param_missing",
+        "ai.check.room_no_name",
+        "ai.check.integrity",
+        "ai.check.clash",
+        "ai.check.din276_bad",
+        "ai.check.ai_unverified",
+    ] {
+        assert!(passed.contains_key(k), "{k}: arguments not found in the rule sources: {passed:?}");
+    }
+    // the rule texts of `rule_def` always get (rule, title, param, value, limit)
+    let five = |k: &str| k.starts_with("ai.check.rule.");
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../ui/data/i18n");
+    let mut seen = 0;
+    for lang in std::fs::read_dir(dir).unwrap() {
+        let lang = lang.unwrap().path();
+        for f in std::fs::read_dir(&lang).unwrap() {
+            let f = f.unwrap().path();
+            if f.extension().is_none_or(|e| e != "json") {
+                continue;
+            }
+            let Ok(J::Object(map)) = serde_json::from_str::<J>(&std::fs::read_to_string(&f).unwrap()) else { continue };
+            for (k, v) in map.iter().filter(|(k, _)| k.starts_with("ai.check.")) {
+                let Some(text) = v.as_str() else { continue };
+                let argc = if five(k) { 5 } else { passed.get(k.as_str()).copied().unwrap_or(usize::MAX) };
+                if argc == usize::MAX {
+                    continue; // texts other code fills by name (ai.check.count, error, ...)
+                }
+                seen += 1;
+                for s in slots(text) {
+                    assert!(s < argc, "{}: {k} uses slot {s:?} but the rule passes {argc} arguments: {text}", f.display());
+                }
+            }
+        }
+    }
+    assert!(seen > 400, "only {seen} texts were checked");
+}
