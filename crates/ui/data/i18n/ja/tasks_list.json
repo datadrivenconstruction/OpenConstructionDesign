@@ -1,0 +1,10 @@
+{
+ "job.title.ai": "AI が作業中",
+ "job.stage.draft": "ドラフトを作成中",
+ "sb.tasks.title": "実行中",
+ "sb.tasks.desc": "実行中のタスクをすべて表示します。個別にキャンセルできます。",
+ "sb.tasks.stop": "キャンセル: {name}",
+ "sb.tasks.more": {
+  "other": "他に # 件のタスクが実行中"
+ }
+}

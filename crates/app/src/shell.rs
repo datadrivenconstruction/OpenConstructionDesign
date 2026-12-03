@@ -75,6 +75,7 @@ pub mod onboard;
 pub mod settings_win;
 pub mod start_win;
 pub mod status_bar;
+pub mod tasks_list;
 pub mod tasks_ui;
 pub mod ui_mode;
 pub mod load_win;
