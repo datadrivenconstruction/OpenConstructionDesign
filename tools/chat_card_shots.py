@@ -41,6 +41,6 @@ def run(job):
         print(name, "timeout", flush=True)
 
 
-jobs = [(l, t, s, k) for l in ("en", "de", "es", "ar") for t in ("light", "dark") for s in ("1280x800", "1920x1080") for k in STATES if not (k.startswith("narrow") and s != "1280x800")]
+jobs = [(l, t, s, k) for l in ("en", "de", "es", "ar") for t in ("light", "dark") for s in ("1280x800", "1920x1080") for k in ("leave_running", "leave_draft") if l == "ar"]
 with ThreadPoolExecutor(3) as pool:
     list(pool.map(run, jobs))
