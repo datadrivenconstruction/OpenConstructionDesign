@@ -1,6 +1,6 @@
 {
  "cmd.file.save_ifc": "حفظ نسخة كملف IFC",
- "cmd.file.save_ifc_as": "حفظ نسخة IFC في مكان آخر…",
+ "cmd.file.save_ifc_as": "حفظ نسخة كملف IFC…",
  "save.job.save": "جارٍ الحفظ إلى IFC",
  "save.stage.snapshot": "أخذ لقطة",
  "save.stage.write": "كتابة الملف",

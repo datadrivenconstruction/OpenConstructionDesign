@@ -1,6 +1,6 @@
 {
  "cmd.file.save_ifc": "Сохранить копию как IFC",
- "cmd.file.save_ifc_as": "Сохранить копию IFC в другое место…",
+ "cmd.file.save_ifc_as": "Сохранить копию как IFC…",
  "save.job.save": "Сохранение в IFC",
  "save.stage.snapshot": "Снимок модели",
  "save.stage.write": "Запись файла",
