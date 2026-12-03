@@ -285,16 +285,33 @@ fn a_route_from_a_run_of_another_system_is_refused_with_both_names() {
     r.name = "SB".into();
     let e = m.mep_plan_net(&r).unwrap_err().to_string();
     assert!(e.contains("\"SA\"") && e.contains("\"SB\""), "{e}");
-    // the system of the run itself is taken, and no other one is made
-    // (a short piece next to a port may have no room for a tee, so every run is tried)
+    // from every run of the network: all targets in the run's own system, or a refusal in words
     r.name = "SA".into();
     let sa = m.mep_systems().unwrap()[0].id;
-    let mut reached = 0;
+    let (mut all, mut bad) = (vec![], 0);
     for run in m.mep_runs(Some(sa)).unwrap() {
         r.from = RouteFrom::Run(run);
-        let p = m.mep_plan_net(&r).unwrap();
-        assert!(p.build.systems.is_empty(), "run {run}: {:?}", p.build.systems);
-        reached += usize::from(p.metrics.failed.is_empty() && !p.build.runs.is_empty());
+        let spec = m.mep_run(run).unwrap();
+        let len = ddc_geom::mep::route3d::poly_len(&spec.pts());
+        let (ok, what) = match m.mep_plan_net(&r) {
+            Err(e) => {
+                let e = e.to_string();
+                (e.contains(' ') && !e.contains("mep.err."), format!("refused: {e}"))
+            }
+            Ok(p) => {
+                let b = &p.build;
+                let ok = b.systems.is_empty() && !b.runs.is_empty() && p.metrics.failed.is_empty();
+                let text = format!(
+                    "systems {:?}, {} runs, not reached {:?}, clashes {}",
+                    b.systems, b.runs.len(), p.metrics.failed, p.metrics.clashes
+                );
+                (ok, text)
+            }
+        };
+        bad += usize::from(!ok);
+        all.push(format!("run {run}, {len:.3} m, {:?}, {:?}: {what}", spec.section, spec.pts()));
     }
-    assert!(reached > 0, "no run of the network takes the free diffusers");
+    assert!(!all.is_empty() && bad == 0, "{bad} of {} runs:
+{}", all.len(), all.join("
+"));
 }
