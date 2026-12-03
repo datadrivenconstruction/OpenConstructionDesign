@@ -909,6 +909,21 @@ mod tests {
     }
 
     #[test]
+    fn the_menu_is_as_wide_as_its_rows_and_fits_a_low_window() {
+        for size in [egui::vec2(1280.0, 800.0), egui::vec2(1280.0, 560.0)] {
+            let (mut a, ctx, mut t) = hud_app(size);
+            let label = a.sh.cat.t("quick.hud.all");
+            let r = button(&mut a, &ctx, size, &mut t, &label);
+            click(&mut a, &ctx, size, &mut t, r.center());
+            frames(&mut a, &ctx, size, &mut t, vec![]);
+            let m = ctx.memory(|m| m.area_rect(egui::Id::new("ddc.quick.menu"))).expect("the menu is drawn");
+            let win = egui::Rect::from_min_size(egui::Pos2::ZERO, size);
+            assert!(win.contains_rect(m), "{size:?}: {m:?}");
+            assert!(m.width() < 500.0, "{size:?}: {m:?}");
+        }
+    }
+
+    #[test]
     fn the_ai_button_opens_the_chat_and_keeps_the_selection() {
         let size = egui::vec2(1280.0, 800.0);
         let (mut a, ctx, mut t) = hud_app(size);

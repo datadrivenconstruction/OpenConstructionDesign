@@ -142,6 +142,20 @@ pub fn open_at(app: &mut EditorApp, p: egui::Pos2) {
     app.quick.menu_sets = false;
 }
 
+/// The widest row: a name, a gap and its keys.
+fn menu_width(ctx: &egui::Context, rows: &[(String, String, String)]) -> f32 {
+    let style = ctx.style();
+    let font = egui::TextStyle::Button.resolve(&style);
+    let w = |s: &str| {
+        ctx.fonts(|f| f.layout_no_wrap(s.to_string(), font.clone(), egui::Color32::PLACEHOLDER)).size().x
+    };
+    let pad = 2.0 * style.spacing.button_padding.x + ddc_ui::theme::space::XL;
+    let widest = rows.iter().map(|(_, n, k)| w(n) + w(k) + pad).fold(MENU_MIN, f32::max);
+    widest.min(ctx.screen_rect().width() - 2.0 * ddc_ui::theme::space::XL)
+}
+
+const MENU_MIN: f32 = 220.0;
+
 /// The menu opens when idle, and over an armed tool with no chain in progress (with one, the
 /// right button finishes the chain: `Interaction::update`).
 fn menu_allowed(app: &EditorApp) -> bool {
@@ -243,33 +257,38 @@ pub fn ui(app: &mut EditorApp, ctx: &egui::Context, fire: &mut Vec<String>) {
         _ => None,
     };
     let mut pick: Option<String> = None;
+    let width = menu_width(ctx, &rows);
+    let room = ctx.screen_rect().height() - 2.0 * ddc_ui::theme::space::XL;
     let resp = egui::Area::new(egui::Id::new("ddc.quick.menu"))
         .order(egui::Order::Foreground)
         .fixed_pos(at)
         .constrain(true)
         .show(ctx, |ui| {
             egui::Frame::menu(ui.style()).show(ui, |ui| {
-                ui.set_min_width(220.0);
+                ui.set_width(width);
                 if let Some(h) = &head {
                     ui.label(egui::RichText::new(h).weak().small());
                 }
-                for (id, name, keys) in &rows {
-                    if id == SEP {
-                        ui.separator();
-                        continue;
+                // a low window scrolls the rows: every command stays reachable
+                egui::ScrollArea::vertical().max_height(room - ui.min_rect().height()).show(ui, |ui| {
+                    for (id, name, keys) in &rows {
+                        if id == SEP {
+                            ui.separator();
+                            continue;
+                        }
+                        if id == HDR {
+                            ui.label(egui::RichText::new(name).weak().small());
+                            continue;
+                        }
+                        let b = egui::Button::new(name.as_str())
+                            .shortcut_text(keys.as_str())
+                            .frame(false)
+                            .min_size(egui::vec2(ui.available_width(), 0.0));
+                        if ui.add(b).clicked() {
+                            pick = Some(id.clone());
+                        }
                     }
-                    if id == HDR {
-                        ui.label(egui::RichText::new(name).weak().small());
-                        continue;
-                    }
-                    let b = egui::Button::new(name.as_str())
-                        .shortcut_text(keys.as_str())
-                        .frame(false)
-                        .min_size(egui::vec2(ui.available_width(), 0.0));
-                    if ui.add(b).clicked() {
-                        pick = Some(id.clone());
-                    }
-                }
+                });
             });
         });
     let rect = resp.response.rect;
