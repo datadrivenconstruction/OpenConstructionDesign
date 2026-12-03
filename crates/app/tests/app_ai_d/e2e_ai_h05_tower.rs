@@ -15,7 +15,6 @@ use ddc_app::editor::Editor;
 use e2e_ai_common::*;
 use serde_json::json;
 
-/// A 40-storey tower with its services takes minutes in a debug build.
 const ANSWER: &str = "Built a 40-storey office tower on a 45 x 45 m plate around a reinforced concrete core \
                       with 8 lifts (one serves the fire brigade) and a glazed curtain wall.\n\
                       Egress: 2 protected stairs on every storey, far apart in the core, each in its own rated \

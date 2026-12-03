@@ -11,6 +11,8 @@ use std::collections::BTreeSet;
 use std::sync::mpsc::channel;
 use std::sync::Mutex;
 
+/// Long scenarios (a 300 m tower, 40 storeys) take minutes in a debug build.
+const LONG: Duration = Duration::from_secs(1800);
 const WINDOW: &str = "gen-test";
 const ACTOR: &str = "mcp:gen-test";
 
@@ -63,7 +65,7 @@ fn call(s: &mut UiSession, ed: &mut Editor, name: &str, args: J) -> (String, boo
     } else {
         s.mcp(ed, McpCall::new(WINDOW, name, args, reply));
     }
-    let until = Instant::now() + WAIT;
+    let until = Instant::now() + LONG;
     let out = loop {
         s.pump_core(ed);
         if let Ok(o) = answer.try_recv() {
@@ -101,7 +103,7 @@ pub fn turn_gen(s: &mut GenSession, ed: &mut Editor) {
             break;
         }
     }
-    assert!(s.s.wait_idle(ed, WAIT), "the commands did not finish: {}", s.s.idle_report());
+    assert!(s.s.wait_idle(ed, LONG), "the commands did not finish: {}", s.s.idle_report());
 }
 
 pub fn run_gen(ed: &mut Editor, tools: Vec<Script>) -> (GenSession, Arc<GenScript>) {
@@ -121,6 +123,13 @@ pub fn gen_plan(s: &GenSession) -> Arc<PlanView> {
 
 /// [`apply_agent_and_check`], and the worker's copy is the live model afterwards.
 pub fn apply_gen(s: &mut GenSession, ed: &mut Editor) -> i64 {
+    // a plan over the size cap is applied the way the card offers it: after "Allow large"
+    let plan = gen_plan(s);
+    let mut blocks = plan.issues.iter().filter(|i| i.level == ddc_app::ai::validate::IssueLevel::Block).peekable();
+    let size_only = blocks.peek().is_some() && blocks.all(|i| matches!(i.text_key, "ai.issue.too_large" | "ai.issue.delete_large"));
+    if size_only {
+        gen_allow_large(s, ed);
+    }
     let before = dump_except(&ed.model, NOT_MODEL);
     let seq = apply_agent_and_check(&mut s.s, ed, ACTOR);
     assert!(s.s.wait_idle(ed, WAIT));

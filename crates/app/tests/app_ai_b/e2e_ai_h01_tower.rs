@@ -17,8 +17,6 @@ use ddc_app::editor::Editor;
 use e2e_ai_common::*;
 use serde_json::json;
 
-/// A 300 m tower with its connections takes minutes in a debug build.
-
 /// The number a generator metric carries in a tool result (`"key": 123.0`, escaped or not).
 fn metric(text: &str, key: &str) -> Option<f64> {
     let rest = &text[text.find(key)? + key.len()..];
