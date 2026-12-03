@@ -196,6 +196,8 @@ pub enum Entry {
 pub enum Action {
     /// A button of the floating card: fold, pin, move, reset.
     Card(card::Cmd),
+    /// Start the talk over: the log, the session and what hangs on them go; the unsent text stays.
+    NewConversation,
     Send(String, Mode),
     /// The same text as a quick family: one request first, the normal chat if that fails.
     QuickFamily(String),
@@ -1819,6 +1821,19 @@ impl PanelUi {
             Action::Card(c) => {
                 let n = self.log.len();
                 self.card.apply(c, n);
+            }
+            Action::NewConversation => {
+                self.end_session();
+                self.log.clear();
+                self.chat_dirty = true;
+                self.sent.clear();
+                self.error = None;
+                self.limit = None;
+                self.pending = None;
+                self.last = None;
+                self.retry.reset();
+                self.consent = None;
+                self.asks = Default::default();
             }
             Action::OpenPanel => {
                 self.tab = 0;

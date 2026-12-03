@@ -14,5 +14,7 @@
   "other": "# neue Nachrichten"
  },
  "ai.card.error": "Etwas ist fehlgeschlagen: Assistenten öffnen, um zu sehen, was",
- "ai.card.running": "Arbeite: {text}"
+ "ai.card.jump": "Zum Neuesten",
+ "ai.card.jump_new": "{n} neu",
+ "ai.card.new": "Neues Gespräch"
 }

@@ -418,8 +418,9 @@ impl PlanView {
         let denom = ed.model.anno_scale(ddc_model::AnnoView::Plan(ed.level)).unwrap_or(100.0);
         let scale_txt = plan_hud::view_scale_text(denom, self.scale);
         let fit_txt = crate::tr("plan.hud.fit", &[]);
+        // the scale chips stand at the corner of what the assistant card leaves free
         let hud = plan_hud::layout(
-            rect,
+            crate::ai::ui::card::free_part(rect),
             plan_hud::HudIn {
                 name_w: plan_hud::text_w(&hud_p, &view_name, t.text_dim),
                 scale_w: plan_hud::text_w(&hud_p, &scale_txt, t.text_dim),

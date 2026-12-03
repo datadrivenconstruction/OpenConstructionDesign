@@ -14,5 +14,7 @@
   "other": "# new messages"
  },
  "ai.card.error": "Something failed: open the assistant to see what",
- "ai.card.running": "Working: {text}"
+ "ai.card.jump": "Jump to latest",
+ "ai.card.jump_new": "{n} new",
+ "ai.card.new": "New conversation"
 }

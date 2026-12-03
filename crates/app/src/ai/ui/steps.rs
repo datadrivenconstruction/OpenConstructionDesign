@@ -537,10 +537,28 @@ fn made(link: Link<'_>, s: &Step) -> Option<(usize, logic::Counts)> {
     (c.total() > 0).then(|| (link.numbers.get(&s.seq).map_or(0, |n| n.n), c))
 }
 
+/// Runs of the same finished step in a row: (first index, how many). A step that failed or
+/// still runs stands alone, so a failure opens its own line.
+pub fn grouped(run: &[&Step]) -> Vec<(usize, usize)> {
+    let mut out: Vec<(usize, usize)> = vec![];
+    for (i, s) in run.iter().enumerate() {
+        let same = out.last().is_some_and(|&(f, _)| {
+            run[f].name == s.name && run[f].state() == State::Ok && s.state() == State::Ok
+        });
+        match out.last_mut() {
+            Some(g) if same => g.1 += 1,
+            _ => out.push((i, 1)),
+        }
+    }
+    out
+}
+
+#[allow(clippy::too_many_arguments)]
 fn row(
     ui: &mut Ui,
     cx: &Cx<'_>,
     s: &Step,
+    times: usize,
     at: (usize, usize),
     now: u64,
     link: Link<'_>,
@@ -598,9 +616,14 @@ fn row(
                 } else {
                     th.c("text.secondary")
                 };
+                let name = if times > 1 {
+                    format!("{} x {times}", tool_name(cat, &s.name))
+                } else {
+                    tool_name(cat, &s.name)
+                };
                 widgets::elided_label(
                     ui,
-                    &tool_name(cat, &s.name),
+                    &name,
                     th.font(Role::Caption),
                     col,
                 );
@@ -724,8 +747,13 @@ pub fn card(
             }
         });
         if open {
-            for (i, s) in run.iter().enumerate() {
-                row(ui, cx, s, (at, i), now, link, acts, hot);
+            let several = if super::card::active(ui.ctx()) {
+                grouped(run)
+            } else {
+                (0..run.len()).map(|i| (i, 1)).collect()
+            };
+            for (i, n) in several {
+                row(ui, cx, run[i], n, (at, i), now, link, acts, hot);
             }
         }
     });
