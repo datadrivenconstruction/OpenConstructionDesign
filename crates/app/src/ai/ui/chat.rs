@@ -485,6 +485,9 @@ pub(super) fn dialog(
                     .show_separator_line(false)
                     .resizable(false)
                     .show_inside(ui, |ui| card::jump_row(ui, cx, st.log.len(), jump, undo, acts));
+            } else {
+                // the row takes one id: without it the talk's widgets keep theirs, and the keyboard
+                ui.skip_ahead_auto_ids(1);
             }
             if st.card.in_card && card::jump_wanted(ui.ctx()) {
                 area = area.vertical_scroll_offset(1.0e9);
@@ -497,8 +500,9 @@ pub(super) fn dialog(
                 }
             });
             if st.card.in_card {
-                // a question or a draft has its own place to be read from: no pill over its answers
-                let decide = pending.is_some() || !super::asks::waiting(&st.log).is_empty();
+                // a question or a draft has its own place to be read from, and the examples have no
+                // latest message: no pill there
+                let decide = st.log.is_empty() || pending.is_some() || !super::asks::waiting(&st.log).is_empty();
                 let away = if decide {
                     0.0
                 } else {
