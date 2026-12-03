@@ -232,6 +232,18 @@ pub(crate) fn typed_value(t: ParamType, text: &str, u: Units, mark: DecimalMark)
         ParamType::Int => num(text)
             .filter(|x| x.fract() == 0.0 && x.abs() <= 9.0e15)
             .map(|x| PVal::Int(x as i64)),
+        ParamType::YesNo => {
+            // the words the cell shows (a choice or an exported book), then the stored forms
+            let low = text.trim().to_lowercase();
+            let [yes, no] = yes_no(crate::doc_lang::ui()).map(|w| w.to_lowercase());
+            if !low.is_empty() && low == yes {
+                Some(PVal::Bool(true))
+            } else if !low.is_empty() && low == no {
+                Some(PVal::Bool(false))
+            } else {
+                ddc_model::parse_value(t, text).ok()
+            }
+        }
         t => ddc_model::parse_value(t, text).ok(),
     }
 }

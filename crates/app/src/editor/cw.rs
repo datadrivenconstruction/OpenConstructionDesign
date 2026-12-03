@@ -888,13 +888,15 @@ pub fn panel_label_in(k: PanelKind, lang: impl crate::doc_lang::AsLang) -> Strin
     crate::tr_in(lang.lang(), &format!("curtain_props.cw.kind.{}", panel_key(k)), &[])
 }
 
-/// Panel type from typed text: the stable key or the label in either language.
+/// Panel type from typed text: the stable key or the label in English, Russian or the interface
+/// language (the schedule shows the last).
 pub fn panel_kind_parse(text: &str) -> Option<PanelKind> {
     let t = text.trim().to_lowercase();
     PANEL_KINDS.iter().copied().find(|k| {
         t == panel_key(*k)
             || t == panel_label_in(*k, false).to_lowercase()
             || t == panel_label_in(*k, true).to_lowercase()
+            || t == panel_label_in(*k, crate::doc_lang::ui()).to_lowercase()
     })
 }
 

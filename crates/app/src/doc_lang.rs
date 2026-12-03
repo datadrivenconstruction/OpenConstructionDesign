@@ -26,6 +26,12 @@ impl AsLang for bool {
     }
 }
 
+/// The interface language of this thread (a test's pinned locale included): what a table shown
+/// to the person, or the words the person types into it, are in.
+pub fn ui() -> Lang {
+    crate::flag_lang(crate::ui_is_ru())
+}
+
 /// The project's document language: the stored locale, else the interface language.
 pub fn doc_lang(m: &ddc_model::Model) -> Lang {
     doc_lang_in(m, crate::ui_lang())

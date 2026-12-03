@@ -39,5 +39,13 @@
  "steel.col.mass_kg": "الكتلة، كغ",
  "steel.col.mark": "العلامة",
  "steel.col.thickness_mm": "السماكة، مم",
- "steel.col.area_m2": "المساحة، م²"
+ "steel.col.area_m2": "المساحة، م²",
+ "steel.type.post_cap": "غطاء العمود",
+ "steel.type.beam_bracket": "حامل العارضة",
+ "steel.type.half_lap": "وصلة نصف تراكب",
+ "steel.type.mortise_tenon": "وصلة النقر واللسان",
+ "steel.type.dowel_seat": "موضع الوتد",
+ "steel.role.screw": "برغي",
+ "steel.role.dowel": "وتد",
+ "steel.role.corbel": "كابول"
 }

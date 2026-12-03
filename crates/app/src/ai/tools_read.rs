@@ -1208,9 +1208,8 @@ fn export_schedule(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
         }
         let which = super::ui::consent::schedule_cat(&cat)
             .ok_or_else(|| format!("no schedule for category: {}", fmt::text(&cat)))?;
-        let en = crate::schedule::build_in(&c.ed, which, false);
-        let ru = crate::schedule::build_in(&c.ed, which, true);
-        let preset = super::sched_tool::preset_of(&en, &ru, a)?;
+        let (en, ui) = super::sched_tool::name_tables(&c.ed, which);
+        let preset = super::sched_tool::preset_of(&en, &ui, a)?;
         total = preset.lay(&en, c.ed.tool.units).ord.len();
         group = None;
         opts.preset = Some(preset);

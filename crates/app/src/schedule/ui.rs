@@ -77,8 +77,9 @@ pub struct View {
     pub cat: Cat,
     tabs: Vec<TabState>,
     pub table: Option<Table>,
-    key: Option<((u64, u64), Cat, Units, (usize, usize), bool)>,
-    /// Language of the shared columns (phases, parameters): set by the shell before `sync`.
+    key: Option<((u64, u64), Cat, Units, (usize, usize), ddc_ui::i18n::Lang)>,
+    /// The interface language is Russian: set by the shell before `sync`. Only the text language
+    /// matters for the table, see [`View::lang`].
     pub ru: bool,
     /// Visible rows (indices into `table.rows`) in display order.
     pub ord: Vec<u32>,
@@ -169,10 +170,16 @@ impl Default for View {
 }
 
 impl View {
+    /// Language of the table's titles, units and words: the interface language, in which `ru` is
+    /// the flag older callers set.
+    pub fn lang(&self) -> ddc_ui::i18n::Lang {
+        crate::flag_lang(self.ru)
+    }
+
     /// Rebuild the table if the model, category, units or precision changed.
     pub fn sync(&mut self, ed: &Editor) {
         let rk = ed.cache_key();
-        let key = (rk, self.cat, ed.tool.units, precision(), self.ru);
+        let key = (rk, self.cat, ed.tool.units, precision(), self.lang());
         if self.key == Some(key) {
             return;
         }
@@ -180,7 +187,7 @@ impl View {
             self.counts = Cat::ALL.iter().map(|c| count(ed, *c)).collect();
         }
         self.key = Some(key);
-        self.set_table(super::build_in(ed, self.cat, self.ru), ed.tool.units);
+        self.set_table(super::build_in(ed, self.cat, self.lang()), ed.tool.units);
     }
 
     pub fn set_table(&mut self, mut tb: Table, u: Units) {

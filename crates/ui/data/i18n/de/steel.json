@@ -39,5 +39,13 @@
  "steel.col.mass_kg": "Masse, kg",
  "steel.col.mark": "Marke",
  "steel.col.thickness_mm": "Dicke, mm",
- "steel.col.area_m2": "Fläche, m²"
+ "steel.col.area_m2": "Fläche, m²",
+ "steel.type.post_cap": "Pfostenkappe",
+ "steel.type.beam_bracket": "Balkenträger",
+ "steel.type.half_lap": "Überblattung",
+ "steel.type.mortise_tenon": "Zapfenverbindung",
+ "steel.type.dowel_seat": "Dübelaufnahme",
+ "steel.role.screw": "Schraube",
+ "steel.role.dowel": "Dübel",
+ "steel.role.corbel": "Konsole"
 }

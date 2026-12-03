@@ -3,24 +3,25 @@
 //! Steel connection texts: type and part names, the analysis status and the bolt, weld and
 //! plate schedules as titled tables of text, in an explicit language.
 
+use crate::doc_lang::AsLang;
 use crate::schedule::tl;
 use ddc_geom::steel::forces::Verdict;
 use ddc_geom::steel::schedule::Schedule;
 use ddc_geom::steel::{ConnKind, Role};
 
-pub fn type_name(ru: bool, k: ConnKind) -> String {
+pub fn type_name(lang: impl AsLang, k: ConnKind) -> String {
     let key = k.key();
-    tl(ru, &format!("steel.type.{key}"))
+    tl(lang, &format!("steel.type.{key}"))
 }
 
-pub fn role_name(ru: bool, r: Role) -> String {
+pub fn role_name(lang: impl AsLang, r: Role) -> String {
     let key = r.key();
-    tl(ru, &format!("steel.role.{key}"))
+    tl(lang, &format!("steel.role.{key}"))
 }
 
 /// "Not checked by analysis": connections carry no strength calculation.
-pub fn status(ru: bool, v: &Verdict) -> String {
-    tl(ru, &format!("steel.status.{}", v.key()))
+pub fn status(lang: impl AsLang, v: &Verdict) -> String {
+    tl(lang, &format!("steel.status.{}", v.key()))
 }
 
 /// One schedule table: title, column heads, rows.
@@ -36,13 +37,13 @@ fn mm(x: f64) -> String {
 }
 
 /// Bolts, welds, plates and (when present) balls and sleeves; empty tables are left out.
-pub fn tables(ru: bool, s: &Schedule) -> Vec<Table> {
-    let h = |keys: &[&str]| keys.iter().map(|k| tl(ru, k)).collect::<Vec<_>>();
+pub fn tables(lang: impl AsLang, s: &Schedule) -> Vec<Table> {
+    let h = |keys: &[&str]| keys.iter().map(|k| tl(lang, k)).collect::<Vec<_>>();
     let mut out = vec![];
     let mut push = |title: &str, head: Vec<String>, rows: Vec<Vec<String>>| {
         if !rows.is_empty() {
             out.push(Table {
-                title: tl(ru, title),
+                title: tl(lang, title),
                 head,
                 rows,
             });
@@ -52,7 +53,7 @@ pub fn tables(ru: bool, s: &Schedule) -> Vec<Table> {
         .bolts
         .iter()
         .map(|b| {
-            let role = role_name(ru, if b.anchor { Role::Anchor } else { Role::Bolt });
+            let role = role_name(lang, if b.anchor { Role::Anchor } else { Role::Bolt });
             vec![
                 role,
                 b.size.clone(),
@@ -100,7 +101,7 @@ pub fn tables(ru: bool, s: &Schedule) -> Vec<Table> {
         .iter()
         .map(|p| {
             vec![
-                role_name(ru, p.role),
+                role_name(lang, p.role),
                 p.mark.clone(),
                 mm(p.t),
                 p.count.to_string(),
@@ -126,7 +127,7 @@ pub fn tables(ru: bool, s: &Schedule) -> Vec<Table> {
         .iter()
         .map(|(r, mark, n, kg)| {
             vec![
-                role_name(ru, *r),
+                role_name(lang, *r),
                 mark.clone(),
                 n.to_string(),
                 format!("{kg:.1}"),

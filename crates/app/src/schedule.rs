@@ -346,20 +346,21 @@ fn n(v: f64) -> Val {
     Val::N(v)
 }
 /// Valid panel kinds in one language, comma separated.
-fn panel_kind_list(ru: bool) -> String {
+fn panel_kind_list(lang: impl AsLang) -> String {
     PANEL_KINDS
         .iter()
-        .map(|k| panel_label_in(*k, ru))
+        .map(|k| panel_label_in(*k, lang))
         .collect::<Vec<_>>()
         .join(", ")
 }
 
 /// Status for an unknown panel kind typed in the schedule.
 fn panel_kind_unknown_status(ru: bool, text: &str) -> String {
-    crate::tr_lang(
-        ru,
+    let lang = crate::flag_lang(ru);
+    crate::tr_in(
+        lang,
         "sch.edit.no_panel_kind",
-        &[("text", text), ("kinds", &panel_kind_list(ru))],
+        &[("text", text), ("kinds", &panel_kind_list(lang))],
     )
 }
 
@@ -745,9 +746,9 @@ fn is_empty_word(f: &str) -> bool {
     let low = f.to_lowercase();
     f == "\"\""
         || low == "empty"
-        || [true, false]
+        || [Lang::En, Lang::Ru, crate::doc_lang::ui()]
             .iter()
-            .any(|ru| low == tl(*ru, "sch.filter.empty").to_lowercase())
+            .any(|l| low == tl(*l, "sch.filter.empty").to_lowercase())
 }
 
 /// Number part and unit word of a typed quantity: `"2,5 m²"` -> (`"2,5"`, `"m²"`).
@@ -772,7 +773,7 @@ fn unit_factor(k: Kind, unit: &str) -> Option<f64> {
     };
     let want = unit.to_lowercase();
     let want = want.trim_end_matches('.');
-    [tl(false, key), tl(true, key), tl(crate::ui_lang(), key)]
+    [tl(Lang::En, key), tl(Lang::Ru, key), tl(crate::doc_lang::ui(), key)]
         .iter()
         .flat_map(|list| list.split(' '))
         .find_map(|e| {
@@ -1327,6 +1328,9 @@ pub fn edit_text(v: &Val, k: Kind, u: Units) -> String {
         crate::units::DecimalMark::Point => fmt_fixed(n, d),
     }
 }
+
+#[cfg(test)]
+mod lang_p2_tests;
 
 /// A four-wall room for other modules' tests.
 #[cfg(test)]

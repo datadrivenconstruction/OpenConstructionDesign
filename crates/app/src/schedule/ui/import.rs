@@ -36,13 +36,13 @@ pub(super) struct Done {
     resaved: bool,
 }
 
-/// Sheet names the schedule's sheet may carry: this language's title first, then both (a book
-/// exported in the other UI language). Ids are per category, so no other sheet is ever read.
+/// Sheet names the schedule's sheet may carry: this language's title first, then every
+/// language's (a book exported in another UI language). Ids are per category, so no other sheet is ever read.
 fn sheet_names(tb: &Table) -> Vec<String> {
     let short = |s: String| -> String { s.chars().take(31).collect() };
     let mut out = vec![short(tb.cat.title())];
-    for ru in [false, true] {
-        let n = short(tb.cat.title_in(ru));
+    for lang in ddc_ui::i18n::Lang::ALL {
+        let n = short(tb.cat.title_in(*lang));
         if !out.contains(&n) {
             out.push(n);
         }

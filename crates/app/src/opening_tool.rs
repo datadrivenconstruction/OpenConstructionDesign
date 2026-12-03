@@ -268,12 +268,21 @@ pub enum PlaceError {
 impl PlaceError {
     /// Error text in the UI language; lengths in project units.
     pub fn text(&self, ru: bool, u: Units) -> String {
-        let l = |m: f64| crate::unit_text::len(m, ru, u);
+        self.text_with(crate::flag_lang(ru), crate::units::lang_of(ru), u)
+    }
+
+    /// Same, text and numbers in `lang`.
+    pub fn text_in(&self, lang: ddc_ui::i18n::Lang, u: Units) -> String {
+        self.text_with(lang, lang, u)
+    }
+
+    fn text_with(&self, lang: ddc_ui::i18n::Lang, nums: ddc_ui::i18n::Lang, u: Units) -> String {
+        let l = |m: f64| crate::units::display_length_lang(m, u, nums);
         match self {
-            PlaceError::NoWall => crate::tr_lang(ru, "sketch_edit.pe_nowall", &[]),
-            PlaceError::NonPositive => crate::tr_lang(ru, "sketch_edit.pe_nonpos", &[]),
-            PlaceError::Outside { len, from, to } => crate::tr_lang(
-                ru,
+            PlaceError::NoWall => crate::tr_in(lang, "sketch_edit.pe_nowall", &[]),
+            PlaceError::NonPositive => crate::tr_in(lang, "sketch_edit.pe_nonpos", &[]),
+            PlaceError::Outside { len, from, to } => crate::tr_in(
+                lang,
                 "sketch_edit.pe_outside",
                 &[
                     ("wall", &format!("{}…{}", l(0.0), l(*len))),
@@ -281,15 +290,13 @@ impl PlaceError {
                 ],
             ),
             PlaceError::TooTall { top, height } => {
-                crate::tr_lang(ru, "sketch_edit.pe_tall", &[("top", &l(*top)), ("h", &l(*height))])
+                crate::tr_in(lang, "sketch_edit.pe_tall", &[("top", &l(*top)), ("h", &l(*height))])
             }
-            PlaceError::Overlap { other } => {
-                crate::tr_lang(ru, "sketch_edit.pe_overlap", &[("other", &other.to_string())])
-            }
-            PlaceError::Hosts { opening, err } => crate::tr_lang(
-                ru,
+            PlaceError::Overlap { other } => crate::tr_in(lang, "sketch_edit.pe_overlap", &[("other", &other.to_string())]),
+            PlaceError::Hosts { opening, err } => crate::tr_in(
+                lang,
                 "xlval.pe_hosts",
-                &[("id", &opening.to_string()), ("e", &err.text(ru, u))],
+                &[("id", &opening.to_string()), ("e", &err.text_with(lang, nums, u))],
             ),
         }
     }

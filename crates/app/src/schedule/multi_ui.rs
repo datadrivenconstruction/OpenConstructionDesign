@@ -42,7 +42,7 @@ struct WinState {
 /// The schedule laid out over the model; rebuilt only when the definition, the language, the
 /// units or the model change.
 struct Cache {
-    key: (Option<i64>, MultiDef, bool, Units),
+    key: (Option<i64>, MultiDef, ddc_ui::i18n::Lang, Units),
     gen: u64,
     m: Multi,
     laid: Laid,
@@ -236,13 +236,14 @@ fn body(ui: &mut egui::Ui, st: &mut WinState, ed: &mut Editor, ru: bool) {
 /// units or the model changed since the last frame.
 fn layout_of(st: &mut WinState, ed: &Editor, def: &MultiDef, ru: bool) -> Rc<Cache> {
     let u = ed.tool.units;
-    let key = (ed.model.op_top().ok(), def.clone(), ru, u);
+    let lang = crate::flag_lang(ru);
+    let key = (ed.model.op_top().ok(), def.clone(), lang, u);
     if let Some(c) = &st.cache {
         if c.key == key {
             return c.clone();
         }
     }
-    let m = multi::build(ed, def, ru);
+    let m = multi::build(ed, def, lang);
     let laid = multi::lay(&m, u);
     st.gen += 1;
     let c = Rc::new(Cache {
@@ -284,7 +285,7 @@ fn definition_form(ui: &mut egui::Ui, th: &ddc_ui::Theme, f: &mut Form, ru: bool
     ui.label(egui::RichText::new(tr("schm.ui.cats")).strong());
     ui.horizontal_wrapped(|ui| {
         for (c, on) in Cat::ALL.iter().zip(f.cats.iter_mut()) {
-            widgets::checkbox(ui, th, on, &c.title_in(ru));
+            widgets::checkbox(ui, th, on, &c.title_in(crate::flag_lang(ru)));
         }
     });
     kit::labeled_row_id(ui, tr("schm.ui.columns"), |ui, lid| {
@@ -438,7 +439,7 @@ fn draft_panel(
             ru,
             "schm.ui.change",
             &[
-                ("cat", &c.cat.title_in(ru)),
+                ("cat", &c.cat.title_in(crate::flag_lang(ru))),
                 ("id", &c.id.to_string()),
                 ("col", &c.column),
                 ("before", &c.before),
@@ -543,7 +544,7 @@ fn commit_drafts(st: &mut WinState, ed: &mut Editor) -> bool {
         let Some(def) = st.defs.get(st.sel).cloned() else {
             return true;
         };
-        let m = multi::build(ed, &def, false);
+        let m = multi::build(ed, &def, crate::doc_lang::ui());
         let o = multi::apply(ed, &m, &st.draft);
         if o.bad > 0 {
             return false;

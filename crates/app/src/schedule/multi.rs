@@ -287,7 +287,7 @@ fn included(
     cats: &[Cat],
     origin: &[(usize, usize)],
     def: &MultiDef,
-    ru: bool,
+    lang: ddc_ui::i18n::Lang,
     u: Units,
 ) -> Vec<bool> {
     let mut inc = vec![true; origin.len()];
@@ -301,7 +301,7 @@ fn included(
         };
         for (on, &(p, i)) in inc.iter_mut().zip(origin) {
             let v = if key == "cat" {
-                Val::T(cats[p].title_in(ru))
+                Val::T(cats[p].title_in(lang))
             } else {
                 match parts[p].cols.iter().position(|c| c.key == *key) {
                     Some(j) => parts[p].rows[i].vals[j].clone(),
@@ -314,18 +314,19 @@ fn included(
     inc
 }
 
-pub fn build(ed: &Editor, def: &MultiDef, ru: bool) -> Multi {
-    let u = ed.tool.units;
+/// The table in `ui` (a [`Lang`](ddc_ui::i18n::Lang), or the older en/ru flag).
+pub fn build(ed: &Editor, def: &MultiDef, ui: impl crate::doc_lang::AsLang) -> Multi {
+    let (u, lang) = (ed.tool.units, crate::doc_lang::AsLang::lang(ui));
     let mut cats: Vec<Cat> = vec![];
     for &c in &def.cats {
         if !cats.contains(&c) {
             cats.push(c);
         }
     }
-    let parts: Vec<Table> = cats.iter().map(|&c| super::build_in(ed, c, ru)).collect();
+    let parts: Vec<Table> = cats.iter().map(|&c| super::build_in(ed, c, lang)).collect();
     let mut cols = vec![super::col(
         "cat",
-        tl(ru, "schm.col.cat"),
+        tl(lang, "schm.col.cat"),
         Kind::Text,
         Edit::No,
     )];
@@ -346,11 +347,11 @@ pub fn build(ed: &Editor, def: &MultiDef, ru: bool) -> Multi {
                 sel: r.sel.clone(),
                 id: r.id,
                 sub: r.sub,
-                vals: vec![Val::T(cats[p].title_in(ru))],
+                vals: vec![Val::T(cats[p].title_in(lang))],
             });
         }
     }
-    let inc = included(&parts, &cats, &origin, def, ru, u);
+    let inc = included(&parts, &cats, &origin, def, lang, u);
     let mut colmap: Vec<Vec<Option<usize>>> = vec![vec![None]; parts.len()];
     let mut notes = vec![];
     let mut nf = 0;
@@ -364,7 +365,7 @@ pub fn build(ed: &Editor, def: &MultiDef, ru: bool) -> Multi {
                     .iter()
                     .find_map(|t| t.cols.iter().find(|c| c.key == *key));
                 let Some(proto) = found else {
-                    notes.push(crate::tr_lang(ru, "schm.unknown_col", &[("k", key)]));
+                    notes.push(crate::tr_in(lang, "schm.unknown_col", &[("k", key)]));
                     continue;
                 };
                 cols.push(proto.clone());
@@ -400,8 +401,8 @@ pub fn build(ed: &Editor, def: &MultiDef, ru: bool) -> Multi {
                         cols.push(super::col(key, title, kind, Edit::No));
                     }
                     Err(m) => {
-                        notes.push(crate::tr_lang(
-                            ru,
+                        notes.push(crate::tr_in(
+                            lang,
                             "schm.bad_formula",
                             &[("n", &title), ("e", &m)],
                         ));
@@ -423,18 +424,18 @@ pub fn build(ed: &Editor, def: &MultiDef, ru: bool) -> Multi {
         .chain(def.sort.iter().map(|s| &s.0));
     for k in used {
         if !known(k) {
-            notes.push(crate::tr_lang(ru, "schm.unknown_col", &[("k", k)]));
+            notes.push(crate::tr_in(lang, "schm.unknown_col", &[("k", k)]));
         }
     }
     if used_agg && def.filters.iter().any(|f| f.0.starts_with("f:")) {
-        notes.push(crate::tr_lang(ru, "schm.filter_after_agg", &[]));
+        notes.push(crate::tr_in(lang, "schm.filter_after_agg", &[]));
     }
     // two columns under one header cannot be told apart in the book
     let heads: Vec<String> = cols.iter().map(|c| header(c, u).to_lowercase()).collect();
     for (j, h) in heads.iter().enumerate() {
         if heads[..j].contains(h) {
-            notes.push(crate::tr_lang(
-                ru,
+            notes.push(crate::tr_in(
+                lang,
                 "schm.dup_header",
                 &[("h", &header(&cols[j], u))],
             ));

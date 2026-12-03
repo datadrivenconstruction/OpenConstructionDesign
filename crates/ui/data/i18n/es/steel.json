@@ -39,5 +39,13 @@
  "steel.col.mass_kg": "Masa, kg",
  "steel.col.mark": "Marca",
  "steel.col.thickness_mm": "Espesor, mm",
- "steel.col.area_m2": "Área, m²"
+ "steel.col.area_m2": "Área, m²",
+ "steel.type.post_cap": "Casquete de poste",
+ "steel.type.beam_bracket": "Soporte de viga",
+ "steel.type.half_lap": "Unión a media madera",
+ "steel.type.mortise_tenon": "Caja y espiga",
+ "steel.type.dowel_seat": "Alojamiento de espiga",
+ "steel.role.screw": "Tornillo",
+ "steel.role.dowel": "Espiga",
+ "steel.role.corbel": "Ménsula"
 }

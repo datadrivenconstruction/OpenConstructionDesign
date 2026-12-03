@@ -69,9 +69,17 @@ fn unknown(what: &str, name: &str, tb: &Table) -> String {
 
 const LEVEL_WORDS: [&str; 5] = ["level", "levels", "lvl", "storey", "story"];
 
-/// Resolves `a` against the tables of both languages: column names are keys or titles.
-pub fn preset_of(en: &Table, ru: &Table, a: &J) -> Result<Preset, String> {
-    let tbs = [en, ru];
+/// The tables column names are looked up in: English, and the interface language.
+pub fn name_tables(ed: &crate::editor::Editor, cat: schedule::Cat) -> (Table, Table) {
+    let en = schedule::build_in(ed, cat, ddc_ui::i18n::Lang::En);
+    let ui = schedule::build_in(ed, cat, crate::doc_lang::ui());
+    (en, ui)
+}
+
+/// Resolves `a` against the English table and the one in the interface language: column names
+/// are keys or titles of either.
+pub fn preset_of(en: &Table, ui: &Table, a: &J) -> Result<Preset, String> {
+    let tbs = [en, ui];
     let key = |what: &str, name: &str| -> Result<String, String> {
         super::ui::consent::find_col(&tbs, name)
             .map(|j| en.cols[j].key.clone())
@@ -128,9 +136,8 @@ pub fn create_schedule(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, St
     let word = a["cat"].as_str().ok_or("cat must be text")?;
     let cat = super::ui::consent::schedule_cat(word)
         .ok_or_else(|| format!("no schedule for category: {}", fmt::text(word)))?;
-    let en = schedule::build_in(&c.ed, cat, false);
-    let ru = schedule::build_in(&c.ed, cat, true);
-    let preset = preset_of(&en, &ru, a)?;
+    let (en, ui) = name_tables(&c.ed, cat);
+    let preset = preset_of(&en, &ui, a)?;
     let units = c.ed.tool.units;
     let laid = preset.lay(&en, units);
     let rows = laid.ord.len();

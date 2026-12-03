@@ -98,8 +98,7 @@ impl Reason {
     pub fn text(&self, lang: ddc_ui::i18n::Lang, units: crate::units::Units) -> String {
         match self {
             Reason::Place { id, err } => {
-                let ru = lang == ddc_ui::i18n::Lang::Ru;
-                crate::tr_in(lang, self.key(), &[("id", &id.to_string()), ("why", &err.text(ru, units))])
+                crate::tr_in(lang, self.key(), &[("id", &id.to_string()), ("why", &err.text_in(lang, units))])
             }
             Reason::Model(e) => crate::tr_in(lang, self.key(), &[("e", e)]),
             _ => crate::tr_in(lang, self.key(), &[]),

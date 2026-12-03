@@ -63,7 +63,7 @@ impl View {
     /// Shows `p` as this view's own state for its category: the person's filters, groups and
     /// sorting there are replaced, and every one of them can be changed again.
     pub fn apply_preset(&mut self, ed: &Editor, p: &Preset) {
-        let tb = schedule::build_in(ed, p.cat, self.ru);
+        let tb = schedule::build_in(ed, p.cat, self.lang());
         let n = tb.cols.len();
         let mut t = TabState::default();
         t.filters = vec![String::new(); n];

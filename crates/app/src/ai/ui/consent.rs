@@ -232,17 +232,20 @@ pub fn resolve_group(tbs: &[&Table], group: Option<&str>) -> Result<Option<usize
 
 /// Runs `f` on the `first`-language table; only when it fails (a title of the other language)
 /// the other variant is built too and `f` runs on both. Saves a second full build per call.
+/// The other language is English, or the interface language when `first` is English.
 fn with_tables<T>(
     ed: &crate::editor::Editor,
     which: Cat,
-    first_ru: bool,
+    first: impl crate::doc_lang::AsLang,
     f: impl Fn(&[&Table]) -> Result<T, String>,
 ) -> Result<(Table, T), String> {
-    let a = schedule::build_in(ed, which, first_ru);
+    let first = crate::doc_lang::AsLang::lang(first);
+    let a = schedule::build_in(ed, which, first);
     match f(&[&a]) {
         Ok(v) => Ok((a, v)),
         Err(_) => {
-            let b = schedule::build_in(ed, which, !first_ru);
+            let other = if first == ddc_ui::i18n::Lang::En { crate::doc_lang::ui() } else { ddc_ui::i18n::Lang::En };
+            let b = schedule::build_in(ed, which, other);
             let v = f(&[&a, &b])?;
             Ok((a, v))
         }
@@ -257,7 +260,7 @@ pub fn check_export(
     group: Option<&str>,
 ) -> Result<(), String> {
     let which = schedule_cat(cat).ok_or_else(|| format!("no schedule for category: {cat}"))?;
-    with_tables(ed, which, false, |tbs| {
+    with_tables(ed, which, ddc_ui::i18n::Lang::En, |tbs| {
         resolve_cols(tbs, columns)?;
         resolve_group(tbs, group).map(|_| ())
     })?;
@@ -315,8 +318,7 @@ pub fn export_offer(
         ),
         None => None,
     };
-    let ru = app.sh.cat.lang == ddc_ui::Lang::Ru;
-    let (tb, (rows, cols)) = with_tables(&app.ed, which, ru, |tbs| {
+    let (tb, (rows, cols)) = with_tables(&app.ed, which, app.sh.cat.lang, |tbs| {
         plan_export(tbs, keep.as_ref(), columns, group, units)
     })?;
     let Some(path) = destination(app, opts.path.as_deref(), cat)? else {
@@ -335,8 +337,7 @@ pub fn export_preset(
     rel: Option<&str>,
 ) -> Result<bool, String> {
     let units = app.ed.tool.units;
-    let ru = app.sh.cat.lang == ddc_ui::Lang::Ru;
-    let tb = schedule::build_in(&app.ed, p.cat, ru);
+    let tb = schedule::build_in(&app.ed, p.cat, app.sh.cat.lang);
     let laid = p.lay(&tb, units);
     let Some(path) = destination(app, rel, title)? else {
         return Ok(false);

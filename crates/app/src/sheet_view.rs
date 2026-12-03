@@ -607,7 +607,7 @@ pub fn place_items(ed: &Editor, ru: bool) -> Vec<(Payload, String, String)> {
         out.push((Payload::View(v, label.clone()), label, on(v)));
     }
     for c in Cat::ALL {
-        let label = format!("{}: {}", tr(ru, "shv.schedule"), c.title_in(ru));
+        let label = format!("{}: {}", tr(ru, "shv.schedule"), c.title_in(crate::flag_lang(ru)));
         out.push((Payload::Schedule(schedule_key(c)), label, String::new()));
     }
     let keys = std::iter::once(io::SHEET_LIST.to_string())
@@ -629,7 +629,7 @@ pub fn place_items(ed: &Editor, ru: bool) -> Vec<(Payload, String, String)> {
 /// Name of a placeable table: schedule, sheet list or legend.
 pub fn item_title(ed: &Editor, key: &str, ru: bool) -> String {
     if let Some(c) = Cat::ALL.into_iter().find(|c| schedule_key(*c) == key) {
-        return c.title_in(ru);
+        return c.title_in(crate::flag_lang(ru));
     }
     let list = msg(ru, "sheets.item.sheet_list", &[]);
     if key == io::SHEET_LIST {

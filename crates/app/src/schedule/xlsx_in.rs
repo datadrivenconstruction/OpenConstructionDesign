@@ -415,19 +415,30 @@ impl CellChange {
 /// Most rows a preview line names before "and N more".
 const ROWS_NAMED: usize = 8;
 
-/// A text the export writes on a total or group total line ("Total: 12"), in either language.
+/// A text the export writes on a total or group total line ("Total: 12"), in any language.
 fn is_total_label(s: &str) -> bool {
+    use std::sync::OnceLock;
+    static AFFIXES: OnceLock<Vec<(String, String)>> = OnceLock::new();
+    let affixes = AFFIXES.get_or_init(|| {
+        let mut v: Vec<(String, String)> = vec![];
+        for key in ["sch.total", "sch.group_total"] {
+            for &lang in ddc_ui::i18n::Lang::ALL {
+                let lab = crate::tr_in(lang, key, &[("n", "\u{1f}")]);
+                if let Some((pre, post)) = lab.split_once('\u{1f}') {
+                    let p = (pre.trim().to_string(), post.trim().to_string());
+                    if !(p.0.is_empty() && p.1.is_empty()) && !v.contains(&p) {
+                        v.push(p);
+                    }
+                }
+            }
+        }
+        v
+    });
     let s = s.trim();
-    ["sch.total", "sch.group_total"].iter().any(|key| {
-        [false, true].iter().any(|&ru| {
-            let lab = crate::tr_lang(ru, key, &[("n", "\u{1f}")]);
-            let Some((pre, post)) = lab.split_once('\u{1f}') else {
-                return false;
-            };
-            s.strip_prefix(pre.trim())
-                .and_then(|r| r.strip_suffix(post.trim()))
-                .is_some_and(|n| n.trim().parse::<usize>().is_ok())
-        })
+    affixes.iter().any(|(pre, post)| {
+        s.strip_prefix(pre.as_str())
+            .and_then(|r| r.strip_suffix(post.as_str()))
+            .is_some_and(|n| n.trim().parse::<usize>().is_ok())
     })
 }
 
@@ -836,6 +847,9 @@ pub fn say(o: &Outcome) -> (String, bool) {
         (crate::tr("sched_import.applied_skipped", &[("n", &n), ("k", &k)]), true)
     }
 }
+
+#[cfg(test)]
+mod lang_tests;
 
 #[cfg(test)]
 mod safety_tests;
