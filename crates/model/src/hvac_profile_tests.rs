@@ -44,6 +44,11 @@ fn only_named_licences_bring_numbers_into_the_program() {
         "Oireachtas (Open Data) PSI Licence, CC BY 4.0",
         "Public domain (US federal law)",
         "Reproduction of Federal Law Order, SI/97-5",
+        "CC0 1.0 (Dutch national law database)",
+        "NLOD 2.0",
+        "Open Data License - Uruguay 0.1",
+        "Open Government Data License 1.0 (Taiwan)",
+        "Public Data License 1.0 (Japan)",
     ];
     for (id, p) in profiles() {
         for e in &p.values {
@@ -83,9 +88,9 @@ fn lookup_goes_project_state_country_region_default() {
 fn a_rule_that_may_not_be_shipped_leaves_the_field_empty_with_its_page() {
     for (c, key) in [
         ("pl", "hot_water.network"),
-        ("no", "vent.per_person"),
+        ("kr", "vent.per_person"),
         ("us-wa", "vent.per_area"),
-        ("jp", "velocity.room"),
+        ("se", "vent.per_area"),
         ("de", "vent.per_person"),
         ("ae", "outdoor.cooling_temp"),
     ] {
@@ -95,6 +100,41 @@ fn a_rule_that_may_not_be_shipped_leaves_the_field_empty_with_its_page() {
     }
     let f = shipped("de", field("noise.room").unwrap());
     assert!(f.values.is_empty() && !f.rule_not_shipped);
+}
+
+#[test]
+fn ten_more_countries_have_their_own_numbers() {
+    let rows = [
+        ("ar", "vent.per_person", 12.0, "art. 66", None),
+        ("au", "refrigerant.gwp_max", 750.0, "reg. 2", Some("2024-07-01")),
+        ("cz", "vent.per_person", 25.0, "§ 41 (2) a", Some("2008-01-01")),
+        ("fi", "indoor.heating_temp", 21.0, "§ 4", Some("2018-01-01")),
+        ("fi", "vent.per_person", 21.6, "§ 9", Some("2018-01-01")),
+        ("fi", "vent.per_area", 1.26, "§ 9", Some("2018-01-01")),
+        ("it", "indoor.heating_temp", 20.0, "art. 3 (1) b", Some("2020-06-11")),
+        ("it", "indoor.cooling_temp", 26.0, "art. 3 (2)", Some("2020-06-11")),
+        ("jp", "indoor.heating_temp", 18.0, "art. 2 (1) a, table row 4", Some("2022-04-01")),
+        ("jp", "indoor.cooling_temp", 18.0, "art. 2 (1) a, table row 4", Some("2022-04-01")),
+        ("jp", "vent.per_person", 20.0, "art. 20-2 (1) b (1)", None),
+        ("jp", "velocity.room", 0.5, "art. 2 (1) a, table row 6", None),
+        ("nl", "vent.per_person", 23.4, "art. 4.122 (2), Table 4.121", Some("2024-07-01")),
+        ("nl", "vent.per_area", 3.24, "art. 4.122 (1) a", Some("2024-07-01")),
+        ("nl", "velocity.room", 0.2, "art. 4.123", Some("2024-01-01")),
+        ("no", "vent.per_person", 26.0, "§ 13-3 (1)", Some("2017-07-01")),
+        ("no", "vent.per_area", 2.5, "§ 13-3 (2) a", Some("2017-07-01")),
+        ("tw", "vent.per_area", 10.0, "art. 102", None),
+        ("uy", "vent.per_person", 30.0, "art. 52", None),
+    ];
+    for (c, key, value, clause, from) in rows {
+        let mut m = model();
+        m.set_hvac_country(c).unwrap();
+        let v = m.hvac_value(key).unwrap().unwrap_or_else(|| panic!("{c} {key}"));
+        assert_eq!((v.value, v.layer, v.status), (value, Layer::Country, Status::Read), "{c} {key}");
+        assert_eq!((v.clause.as_str(), v.valid_from.as_deref()), (clause, from), "{c} {key}");
+        assert!(!shipped(c, field(key).unwrap()).rule_not_shipped, "{c} {key}");
+    }
+    let own = |p: &&Profile| p.level == "country" && !p.values.is_empty();
+    assert_eq!(profiles().values().filter(own).count(), 17);
 }
 
 #[test]

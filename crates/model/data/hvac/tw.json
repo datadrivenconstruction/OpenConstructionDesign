@@ -1,0 +1,46 @@
+{
+ "id": "tw",
+ "parent": "generic",
+ "level": "country",
+ "sources": {
+  "BER": {
+   "title": "Building technical rules, building equipment part",
+   "edition": "2022",
+   "url": "https://law.moj.gov.tw/LawClass/LawAll.aspx?pcode=D0070117",
+   "licence": "Open Government Data License 1.0 (Taiwan)",
+   "attribution": "Source: Laws and Regulations Database, Ministry of Justice, OGDL 1.0",
+   "read_on": "2026-12-03"
+  }
+ },
+ "values": [
+  {
+   "key": "vent.per_area",
+   "applies": "office",
+   "value": 10,
+   "unit": "m3/(h.m2)",
+   "source": "BER",
+   "bound": ">=",
+   "clause": "art. 102"
+  },
+  {
+   "key": "vent.per_area",
+   "applies": "meeting_rooms",
+   "value": 15,
+   "unit": "m3/(h.m2)",
+   "source": "BER",
+   "bound": ">=",
+   "clause": "art. 102"
+  },
+  {
+   "key": "vent.per_area",
+   "applies": "bed_living_rooms",
+   "value": 8,
+   "unit": "m3/(h.m2)",
+   "source": "BER",
+   "bound": ">=",
+   "clause": "art. 102"
+  }
+ ],
+ "ask": [],
+ "links": []
+}
