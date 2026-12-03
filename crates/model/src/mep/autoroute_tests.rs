@@ -835,3 +835,51 @@ fn pipes_to_radiators_on_outside_walls_stay_in_the_house() {
         m.mep_build(&p.build).unwrap();
     }
 }
+
+/// Radiators hosted at their wall's axis, as the assistant places them: one side of the wall is
+/// outdoors, and which one the radiator faces depends on the direction the wall was drawn in.
+#[test]
+fn pipes_to_radiators_placed_on_the_wall_axis_stay_in_the_house() {
+    let ring = [(0.0, 0.0), (10.0, 0.0), (10.0, 8.0), (0.0, 8.0)];
+    let mut out = vec![];
+    for clockwise in [false, true] {
+        let mut m = Model::open(":memory:").unwrap();
+        let l = m.add_level("L1", 0.0).unwrap();
+        m.add_level("L2", 3.0).unwrap();
+        let mut p = ring.to_vec();
+        if clockwise {
+            p.reverse();
+        }
+        let walls: Vec<_> = (0..4).map(|i| (p[i], p[(i + 1) % 4])).collect();
+        house(&mut m, l, &walls);
+        let f = m.load_library_family("Radiator").unwrap();
+        let ct = m.comp_type_id(f, "1000x500").unwrap().unwrap();
+        let ids: Vec<i64> = {
+            let mut st = m.sql().prepare("SELECT id FROM wall ORDER BY id").unwrap();
+            let r = st.query_map([], |r| r.get(0)).unwrap();
+            r.map(Result::unwrap).collect()
+        };
+        let rads = [ids[0], ids[1], ids[2]].map(|w| {
+            let mut s = CompSpec::at(l, ct, 2.0, 0.0);
+            s.host = crate::CompHost::Wall(w);
+            m.add_component(&s).unwrap()
+        });
+        for (name, port, x) in [("Flow", "Supply", 5.5), ("Return", "Return", 5.8)] {
+            let mut r = NetReq::new(name, SystemKind::Heating, l, RouteFrom::Riser { x, y: 0.6 });
+            r.to = rads.iter().map(|c| (*c, port.to_string())).collect();
+            let p = m.mep_plan_net(&r).unwrap();
+            assert!(p.metrics.failed.is_empty(), "{:?}", p.metrics.failed);
+            for (_, s) in &p.build.runs {
+                for q in s.pts() {
+                    // an outside wall is 0.2 m thick on its axis: past 0.1 m a pipe is outdoors
+                    let (x, y) = ((-0.1..=10.1).contains(&q.x), (-0.1..=8.1).contains(&q.y));
+                    if !(x && y) {
+                        out.push((clockwise, name, q));
+                    }
+                }
+            }
+            m.mep_build(&p.build).unwrap();
+        }
+    }
+    assert!(out.is_empty(), "{out:?}");
+}
