@@ -511,6 +511,18 @@ fn wizard_cards_look_chosen_only_when_they_are() {
     sh.pass(key(egui::Key::Tab, egui::Modifiers::SHIFT));
     let p = sh.settle();
     assert_eq!(rings(&p), 1, "the keyboard shows where it is");
+
+/// The title bar holds the command search: the ribbon shows no second one under it.
+#[test]
+fn one_command_search_on_screen() {
+    for size in SIZES {
+        let mut sh = Shell::new(Lang::En, size);
+        let p = sh.settle();
+        let cat = &sh.app.sh.cat;
+        let (title, second) = (cat.t("app.search"), cat.t("ribbon.search"));
+        assert!(p.spans.iter().any(|(t, _)| *t == title), "{size:?}: no search in the title bar");
+        assert!(!p.controls.iter().any(|c| c.label == second), "{size:?}: two searches");
+    }
 }
 
 /// First start opens the wizard; Esc skips it and it stays away after a restart; the command
