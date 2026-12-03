@@ -314,6 +314,7 @@ fn help_dock(a: &mut EditorApp) {
 fn plan_new(a: &mut EditorApp) {
     a.ed = Editor::new_in_memory().unwrap();
     tips(a);
+    recent();
     toasts(a);
 }
 
