@@ -152,6 +152,18 @@ fn looks_for_models(preset: connect::Preset) -> bool {
     preset == connect::Preset::Local
 }
 
+/// The model can chat and runs on this computer. Left out: models that only search, sort or do
+/// speech, and cloud models (tag `cloud` or `...-cloud`), which a local server passes on.
+fn chats_here(id: &str) -> bool {
+    // long names count anywhere, short ones only as a whole word
+    const LONG: [&str; 4] = ["embed", "minilm", "rerank", "whisper"];
+    const SHORT: [&str; 4] = ["bge", "gte", "e5", "tts"];
+    let id = id.to_lowercase();
+    let cloud = id.rsplit_once(':').is_some_and(|(_, t)| t == "cloud" || t.ends_with("-cloud"));
+    let mut words = id.split(|c: char| !c.is_ascii_alphanumeric());
+    !cloud && !LONG.iter().any(|n| id.contains(n)) && !words.any(|w| SHORT.contains(&w))
+}
+
 /// The rows of the model box and the one shown: an unknown model shows "choose", not the first.
 fn model_rows<'a>(models: &'a [ModelInfo], now: &str, choose: &'a str) -> (Vec<&'a str>, usize) {
     let mut rows: Vec<&str> = models.iter().map(|m| m.id.as_str()).collect();
@@ -520,9 +532,9 @@ impl Settings {
     fn take_models(&mut self, list: Vec<ModelInfo>) {
         let mark = units::ui_decimal_mark();
         if let Some(p) = self.draft.get_mut(self.sel) {
-            // a model of this computer costs nothing: the first one is taken, a paid one never is
+            // only a model that chats on this computer; one that may cost money is never taken
             if p.model.trim().is_empty() && connect::is_local(p) {
-                if let Some(m) = list.first() {
+                if let Some(m) = list.iter().find(|m| chats_here(&m.id)) {
                     p.model = m.id.clone();
                 }
             }
@@ -1598,6 +1610,34 @@ mod tests {
 
         for p in connect::Preset::ALL {
             assert_eq!(looks_for_models(p), p == connect::Preset::Local, "{p:?}");
+        }
+    }
+
+    #[test]
+    fn only_a_model_that_chats_on_this_computer_is_taken() {
+        let pick = |ids: &[&str]| {
+            let local = connect::preset_profile(connect::Preset::Local, "p1".into(), "P".into());
+            let mut s = Settings { draft: vec![local], ..Settings::default() };
+            s.take_models(ids.iter().map(|i| ModelInfo::named(*i)).collect());
+            s.draft[0].model.clone()
+        };
+        let no_chat = [
+            "some-embed-text:latest",
+            "all-minilm:33m",
+            "bge-m3:567m",
+            "gte-large",
+            "team/many-e5-large",
+            "team/sorter-reranker-v2",
+            "whisper-large",
+            "voice-tts",
+        ];
+        let paid = ["big:120b-cloud", "far:cloud", "Model:CLOUD"];
+        for id in no_chat.iter().chain(&paid) {
+            assert_eq!(pick(&[id]), "", "{id} stays the person's choice");
+            assert_eq!(pick(&[id, "chat:8b"]), "chat:8b", "{id} is passed over");
+        }
+        for id in ["local:latest", "chat3:8b", "cloudy:7b", "tts2chat", "plain"] {
+            assert_eq!(pick(&[id]), id);
         }
     }
 
