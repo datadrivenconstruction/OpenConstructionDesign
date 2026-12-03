@@ -750,7 +750,8 @@ fn wall_side_and_demolition_texts_show_whole() {
             .map(|k| crate::tr_in(lang, "wall_ext.auto_is", &[("side", t(k).as_str())]));
         let auto = [sides[0].clone(), sides[1].clone(), t("wall_ext.auto")];
         if !d.texts.iter().any(|(x, _)| auto.contains(x)) || elided.iter().any(|x| auto.contains(x)) {
-            all.push(format!("{lang:?}: the wall side is cut or missing"));
+            let seen: Vec<_> = d.texts.iter().map(|(x, _)| x).filter(|x| x.starts_with(&auto[2][..4])).collect();
+            all.push(format!("{lang:?}: the wall side is cut or missing: want {auto:?}, drawn {seen:?}, cut {elided:?}"));
         }
         if !d.texts.iter().any(|(x, _)| *x == label) || elided.contains(&label) {
             all.push(format!("{lang:?}: {label:?} is cut or missing"));

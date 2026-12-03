@@ -196,6 +196,6 @@
  "wall_ext.label": "Сторона стены",
  "wall_ext.exterior": "Наружная",
  "wall_ext.interior": "Внутренняя",
- "wall_ext.auto": "Автоматически",
- "wall_ext.auto_is": "Автоматически ({side})"
+ "wall_ext.auto": "Авто",
+ "wall_ext.auto_is": "Авто ({side})"
 }
