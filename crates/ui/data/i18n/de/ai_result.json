@@ -1,0 +1,10 @@
+{
+ "ai_result.tab.changed": "Geändert",
+ "ai_result.tab.params": "Parameter",
+ "ai_result.tab.checks": "Prüfungen",
+ "ai_result.tab.totals": "Summen",
+ "ai_result.tip.changed": "Was dieses Ergebnis erstellt, geändert und gelöscht hat",
+ "ai_result.tip.params": "Werte dieses Ergebnisses, die Sie ändern können",
+ "ai_result.tip.checks": "Probleme, die dieses Ergebnis gebracht oder verschlimmert hat",
+ "ai_result.tip.totals": "Mengen vor und nach diesem Ergebnis"
+}
