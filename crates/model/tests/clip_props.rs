@@ -1918,3 +1918,118 @@ fn group_instance_takes_parameters_and_loses_them_with_the_instance() {
     assert_eq!(val(&m, second), Some(PVal::Text("A2".into())));
     assert_eq!(h, content_hash(&m));
 }
+
+/// Every place column of the kinds below, one at a time: none moves while the element is pinned.
+#[test]
+fn a_pin_holds_every_place_column() {
+    use ddc_model::{FootingSpec, FootingStep, TrussChord, TrussSpec, TrussWeb};
+    let (mut m, b) = base();
+    let w = m.add_wall(&wall(&b, b.l1, (0.0, 0.0), (5.0, 0.0))).unwrap();
+    let c = m.add_column(&column(&b, (9.0, 1.0))).unwrap();
+    let bm = m.add_beam(&beam(&b, (0.0, 4.0), (5.0, 4.0))).unwrap();
+    let foot = FootingSpec {
+        level: b.l1,
+        column: None,
+        at: (20.0, 0.0),
+        rotation: 0.0,
+        round: false,
+        steps: vec![FootingStep { w: 1.2, l: 0.8, h: 0.5 }],
+        top_offset: 0.0,
+        material: "Concrete".into(),
+    };
+    let f = m.add_footing(&foot).unwrap();
+    let t = m
+        .add_truss(&TrussSpec {
+            level: b.l2,
+            web: TrussWeb::parse("pratt"),
+            chord: TrussChord::parse("flat"),
+            a: (0.0, 8.0, 0.0),
+            b: (8.0, 8.0, 0.0),
+            height: 1.2,
+            heel: 0.2,
+            panels: 4,
+            chord_type: b.bt,
+            web_type: b.bt,
+        })
+        .unwrap();
+    let g = m.add_grid(&GridSpec::line("7", (30.0, 0.0), (30.0, 9.0))).unwrap();
+    let cols: [(&str, i64, &[&str]); 6] = [
+        ("wall", w, &["ax", "ay", "bx", "by", "bulge"]),
+        ("col", c, &["x", "y", "tx", "ty", "rotation"]),
+        ("beam", bm, &["ax", "ay", "az", "bx", "by", "bz", "bulge", "rotation"]),
+        ("iso_footing", f, &["x", "y", "frot"]),
+        ("truss", t, &["ax", "ay", "az", "bx", "by", "bz"]),
+        ("grid", g, &["ax", "ay", "bx", "by", "bulge"]),
+    ];
+    let pins: Vec<(&str, i64)> = cols.iter().map(|x| (x.0, x.1)).collect();
+    m.pin(&pins).unwrap();
+    let held = content_hash(&m);
+    for (table, id, names) in cols {
+        for n in names {
+            let sql = format!("UPDATE {table} SET {n}=0.125 WHERE id=?1");
+            assert!(m.sql().execute(&sql, [id]).is_err(), "{table}.{n} is not held");
+        }
+    }
+    assert!(m.set_wall_bulge(w, 0.2).is_err());
+    assert_eq!(held, content_hash(&m));
+    m.unpin(&pins).unwrap();
+    m.set_wall_bulge(w, 0.2).unwrap();
+    clean(&m);
+}
+
+/// These edits rewrite the whole row: the pin holds its place and lets the rest through.
+#[test]
+fn a_pin_holds_the_place_when_an_edit_rewrites_the_row() {
+    use ddc_model::{FootingSpec, FootingStep};
+    let (mut m, b) = base();
+    let bm = m.add_beam(&beam(&b, (0.0, 4.0), (5.0, 4.0))).unwrap();
+    let mut turned = column(&b, (9.0, 1.0));
+    turned.rotation = 0.5;
+    let c = m.add_column(&turned).unwrap();
+    let foot = FootingSpec {
+        level: b.l1,
+        column: Some(c),
+        at: (0.0, 0.0),
+        rotation: 0.0,
+        round: false,
+        steps: vec![FootingStep { w: 1.2, l: 0.8, h: 0.5 }],
+        top_offset: 0.0,
+        material: "Concrete".into(),
+    };
+    let f = m.add_footing(&foot).unwrap();
+    m.pin(&[("beam", bm), ("iso_footing", f)]).unwrap();
+    let held = content_hash(&m);
+    let spec = m.beam(bm).unwrap();
+    type Change = fn(&mut BeamSpec);
+    let moves: [Change; 4] = [
+        |s| s.a.2 = 0.5,
+        |s| s.b.0 = 6.0,
+        |s| s.bulge = 0.2,
+        |s| s.rotation = 0.3,
+    ];
+    for (k, change) in moves.into_iter().enumerate() {
+        let mut s = spec.clone();
+        change(&mut s);
+        assert!(m.update_beam(bm, &s).is_err(), "change {k} went through");
+    }
+    let mut s = foot.clone();
+    s.rotation = 0.3;
+    assert!(m.update_footing(f, &s).is_err());
+    assert_eq!(held, content_hash(&m));
+    // what is not its place is edited as before
+    let mut s = spec.clone();
+    s.member_type = b.ct;
+    m.update_beam(bm, &s).unwrap();
+    m.undo().unwrap();
+    assert_eq!(held, content_hash(&m));
+    // the footing stays where it is when its column goes
+    m.delete_column(c).unwrap();
+    clean(&m);
+    m.undo().unwrap();
+    m.undo().unwrap();
+    s = spec;
+    s.a.2 = 0.5;
+    m.update_beam(bm, &s).unwrap();
+    assert_eq!(m.beam(bm).unwrap().a.2, 0.5);
+    clean(&m);
+}
