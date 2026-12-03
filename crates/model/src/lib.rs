@@ -105,6 +105,7 @@ mod drawing;
 mod elements;
 mod family_capture;
 mod family_inplace;
+mod family_part;
 mod family_define;
 mod family_params;
 mod family_edit;
@@ -356,6 +357,7 @@ pub use compare::{
     VersionDiff,
 };
 pub use family_inplace::InPlace;
+pub use family_part::{Driven, PartDim, PartDimInfo, PartScope};
 pub use family_define::{family_def_from_json, Defined};
 pub use family_params::{parse_types_table, CompPlane, PlaneRule, TypeColumn, TypeRow, TypesTable};
 pub use comp_export::{
@@ -679,6 +681,14 @@ pub enum Error {
     /// new type" (`elem_api::Scope`).
     #[error("type '{name}' is used by {users} elements: change all of them or only this one as a new type")]
     SharedType { name: String, users: usize },
+    /// A part size comes from a parameter formula: the caller asks "keep the formula and change
+    /// the parameter, or replace it with a number" (`family_part::Driven`).
+    #[error("{part}: the size is the formula '{formula}' of {}: change the parameter or replace it with a number", .params.join(", "))]
+    DrivenPart { part: String, params: Vec<String>, formula: String },
+    /// A part size changes through a type parameter: the caller asks "the same value on every
+    /// type, only the current type, or only this one as a new type" (`family_part::PartScope`).
+    #[error("{param} is a type parameter of {}: set the same value on every type, only on the current type, or on a new type for this one", .types.join(", "))]
+    SharedParam { param: String, types: Vec<String>, users: usize },
     /// The work was stopped by its cancel token (`ddc_geom::cancel`); nothing was written.
     #[error("cancelled")]
     Cancelled,
