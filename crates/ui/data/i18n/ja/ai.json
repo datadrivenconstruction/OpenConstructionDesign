@@ -233,6 +233,7 @@
  "ai.state.no_profile.action": "AIアシスタントを接続",
  "ai.state.no_profile.examples": "接続後に質問するか、今すぐご自身で操作してください",
  "ai.state.no_profile.hint": "このコンピュータ上のサーバーまたはホステッドサービスを使います。キーはシステムのセキュアストアに保存されます。",
+ "ai.state.no_profile.kept": "質問は保存されています。アシスタントに接続すると送信されます。",
  "ai.state.plan_ready": "プランの準備ができました",
  "ai.state.preparing": "このコンピューターで下書きを準備中",
  "ai.state.recomputing": "プランを再計算中",
