@@ -13,7 +13,7 @@ use ddc_ui::icons::IconCache;
 use ddc_ui::theme::Role;
 use ddc_ui::{widgets, Theme};
 use egui::{
-    pos2, vec2, Align2, CornerRadius, Id, Order, Rect, Sense, Stroke, StrokeKind, Ui, UiBuilder,
+    pos2, vec2, Align2, Color32, CornerRadius, Id, Order, Pos2, Rect, Sense, Stroke, StrokeKind, Ui, UiBuilder,
 };
 
 use super::kit::Button;
@@ -455,6 +455,10 @@ pub(super) fn header_buttons(
     let menu = widgets::icon_button(ui, icons, th, "context-menu", false, &cat.t("ai.card.menu"));
     egui::Popup::menu(&menu).show(|ui| {
         ui.with_layout(egui::Layout::top_down(egui::Align::Min), |ui| {
+            let label = ddc_ui::rtl::display(&cat.t("ai.card.new")).into_owned();
+            if Button::quiet(&label).show(ui, th).clicked() {
+                acts.push(Action::NewConversation);
+            }
             for (key, cmd) in [
                 ("ai.card.left", Cmd::Left),
                 ("ai.card.right", Cmd::Right),
@@ -481,8 +485,37 @@ pub(super) fn unpin_button(
     }
 }
 
+/// Seconds of a motion; none with reduced motion.
+fn motion(th: &Theme, secs: f32) -> f32 {
+    if th.reduced_motion {
+        0.0
+    } else {
+        secs
+    }
+}
+
+/// 0 to 1 over 160 ms from the frame the card opens; back to 0 while it is folded.
+fn appear(ctx: &egui::Context, th: &Theme, open: bool) -> f32 {
+    let id = Id::new("ddc.ai.card.appear");
+    let secs = motion(th, 0.16);
+    if secs == 0.0 {
+        ctx.data_mut(|d| d.insert_temp(id, open));
+        return if open { 1.0 } else { 0.0 };
+    }
+    ctx.animate_bool_with_time(id, open, secs)
+}
+
 fn need_id() -> Id {
     Id::new("ddc.ai.card.need")
+}
+
+/// The panel draws inside the floating card this frame (read by the parts that differ there).
+pub fn active(ctx: &egui::Context) -> bool {
+    ctx.data(|d| d.get_temp::<bool>(need_id().with("active"))).unwrap_or(false)
+}
+
+pub(super) fn set_active(ctx: &egui::Context, on: bool) {
+    ctx.data_mut(|d| d.insert_temp(need_id().with("active"), on));
 }
 
 /// Height of the header and tabs above the conversation, measured by the dialog.
@@ -506,15 +539,116 @@ fn content_height(ctx: &egui::Context) -> f32 {
     }
 }
 
+// ---- markers for what the card hides -------------------------------------------------------
+
+/// Side of a marker tag.
+pub const TAG: f32 = 20.0;
+const TAG_INSET: f32 = 14.0;
+const TAG_MERGE: f32 = 24.0;
+const TAG_MAX: usize = 12;
+
+/// A tag at the edge of the free part, for `n` elements that lie under the card.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Tag {
+    pub at: Pos2,
+    pub dir: egui::Vec2,
+    pub n: usize,
+}
+
+/// Elements whose centre is on `pane` but not on `free` get a tag at the free part's edge,
+/// nearest to the element; tags within 24 of each other merge into one that counts.
+pub fn tags(pane: Rect, free: Rect, centres: impl IntoIterator<Item = Pos2>) -> Vec<Tag> {
+    let mut out: Vec<Tag> = vec![];
+    for c in centres {
+        if !pane.contains(c) {
+            continue;
+        }
+        let Some(a) = crate::ai::ghost::edge_arrow(free, c, TAG_INSET) else { continue };
+        match out.iter_mut().find(|t| (t.at - a.tip).length() < TAG_MERGE) {
+            Some(t) => t.n += 1,
+            None if out.len() < TAG_MAX => out.push(Tag { at: a.tip, dir: a.dir, n: 1 }),
+            None => {}
+        }
+    }
+    out
+}
+
+/// The tags over the drawing: a square with the count (none for one element) and the arrow.
+pub fn paint_tags(p: &egui::Painter, tags: &[Tag], fill: Color32, ink: Color32) {
+    for t in tags {
+        crate::ai::ghost::paint_arrow(p, &crate::ai::ghost::EdgeArrow { tip: t.at + t.dir * (TAG / 2.0 + 8.0), dir: t.dir }, fill);
+        let r = Rect::from_center_size(t.at, vec2(TAG, TAG));
+        p.rect_filled(r, 4.0, fill);
+        if t.n > 1 {
+            p.text(r.center(), egui::Align2::CENTER_CENTER, format!("+{}", t.n), egui::FontId::proportional(11.0), ink);
+        }
+    }
+}
+
+// ---- jump to latest -------------------------------------------------------------------------
+
+/// How far above the end the talk is scrolled before the "latest" pill shows.
+pub const JUMP_AWAY: f32 = 48.0;
+
+/// Distance of the viewport's bottom from the end of the content.
+pub fn away_from_end(offset: f32, view_h: f32, content_h: f32) -> f32 {
+    (content_h - (offset + view_h)).max(0.0)
+}
+
+fn jump_id() -> Id {
+    Id::new("ddc.ai.card.jump")
+}
+
+/// The talk is asked to go to its end on the next frame.
+pub(super) fn jump_wanted(ctx: &egui::Context) -> bool {
+    ctx.data_mut(|d| d.remove_temp::<bool>(jump_id())).unwrap_or(false)
+}
+
+/// A small button over the bottom of the talk while it is scrolled up; it counts what came
+/// since the person left the end. New text never moves a talk that is scrolled up.
+pub(super) fn jump_pill(ui: &mut Ui, cx: &Cx<'_>, view: Rect, away: f32, log_len: usize) {
+    let mark_id = jump_id().with("mark");
+    if away <= JUMP_AWAY {
+        ui.ctx().data_mut(|d| d.insert_temp(mark_id, log_len));
+        return;
+    }
+    let mark = ui.ctx().data_mut(|d| *d.get_temp_mut_or(mark_id, log_len));
+    let new = log_len.saturating_sub(mark);
+    let label = if new == 0 {
+        cx.cat.t("ai.card.jump")
+    } else {
+        cx.cat.tf("ai.card.jump_new", &[("n", &new.to_string())])
+    };
+    let rect = Rect::from_center_size(
+        pos2(view.center().x, view.bottom() - 8.0 - 12.0),
+        vec2(view.width().min(180.0), 24.0),
+    );
+    let hit = ui
+        .scope_builder(egui::UiBuilder::new().max_rect(rect), |ui| {
+            ui.centered_and_justified(|ui| Button::secondary(&label).show(ui, cx.th)).inner.clicked()
+        })
+        .inner;
+    if hit {
+        ui.ctx().data_mut(|d| d.insert_temp(jump_id(), true));
+        ui.ctx().request_repaint();
+    }
+}
+
 // ---- drawing --------------------------------------------------------------------------------
 
 /// The card's surface: shadow, fill, border, and a rectangle that takes the pointer so nothing
 /// under it sees a click, a drag or the wheel. `add` draws the content.
-pub fn shell<R>(
+pub fn shell<R>(ctx: &egui::Context, id: Id, th: &Theme, rect: Rect, add: impl FnOnce(&mut Ui) -> R) -> R {
+    shell_with(ctx, id, th, rect, 1.0, add)
+}
+
+/// `shell` at `opacity`, for the fade of an opening card.
+fn shell_with<R>(
     ctx: &egui::Context,
     id: Id,
     th: &Theme,
     rect: Rect,
+    opacity: f32,
     add: impl FnOnce(&mut Ui) -> R,
 ) -> R {
     let radius = CornerRadius::same(th.radius("lg").round().clamp(0.0, 255.0) as u8);
@@ -523,6 +657,7 @@ pub fn shell<R>(
         .fixed_pos(rect.min)
         .constrain(false)
         .show(ctx, |ui| {
+            ui.set_opacity(opacity);
             let p = ui.painter().clone();
             p.add(th.shadow(3).as_shape(rect, radius));
             p.rect_filled(rect, radius, th.c("bg.overlay"));
@@ -589,15 +724,18 @@ fn open_card(
 ) {
     let (th, rtl) = (cx.th, ddc_ui::i18n::rtl());
     let mut place = st.card.prefs.place;
+    let shown = appear(ctx, th, true);
+    // the height follows the content over 120 ms
+    let content = ctx.animate_value_with_time(Id::new("ddc.ai.card.h"), content_height(ctx), motion(th, 0.12));
     let rect = match st.card.drag {
         Some(r) => r,
-        None => rect_for(area, &place, content_height(ctx), rtl),
+        None => rect_for(area, &place, content, rtl),
     };
     set_cover(Some(rect));
     let id = Id::new("ddc.ai.card");
     let right = on_right(&place, rtl);
     st.card.in_card = true;
-    shell(ctx, id, th, rect, |ui| {
+    shell_with(ctx, id, th, rect, shown, |ui| {
         // before the content: its buttons sit on top and take their own clicks
         let head = Rect::from_min_size(rect.min, vec2(rect.width(), HEADER_H));
         let hr = ui.interact(head, id.with("head"), Sense::click_and_drag());
@@ -877,6 +1015,7 @@ fn draw(st: &mut PanelUi, app: &mut EditorApp, ctx: &egui::Context, area: Rect) 
         let (th, cat, icons) = (&sh.theme, &sh.cat, &mut sh.icons);
         let cx = Cx { th, cat, ed: &app.ed, view3d, palette_open };
         if folded {
+            appear(ctx, th, false);
             folded_card(ctx, st, &cx, icons, &facts, &mut acts, area, &prog, &mut out);
         } else {
             open_card(ctx, st, &cx, icons, &facts, &mut acts, &mut hot, area, &prog, &mut out);

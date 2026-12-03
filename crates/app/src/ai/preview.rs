@@ -864,6 +864,10 @@ pub fn paint_plan(p: &Painter, rect: Rect, ed: &Editor, _t: &Tokens, to_s: &dyn 
     if before_mode() {
         return;
     }
+    paint_covered(p, rect, &set, ov, &|b| {
+        let c = (b.min + b.max) * 0.5;
+        Some(to_s(v2(f64::from(c.x), f64::from(c.y))))
+    });
     let mut budget = HATCH_FRAME_MAX;
     let pulse = if hot.is_empty() {
         // one pulse when the ghost appears (flat with reduced motion)
@@ -1035,6 +1039,18 @@ fn box_center(view: &crate::viewport::Viewport, b: &Aabb, dz: f32) -> Option<Pos
     view.screen_of(Vec3::new(c.x, c.y, c.z - dz))
 }
 
+/// Tags at the free part's edge for previewed elements the card covers.
+fn paint_covered(p: &Painter, pane: Rect, set: &PreviewSet, ov: &Palette, centre: &dyn Fn(&Aabb) -> Option<Pos2>) {
+    let free = super::ui::card::free_part(pane);
+    if free == pane {
+        return;
+    }
+    let found = super::ui::card::tags(pane, free, set.boxes.values().take(2000).filter_map(centre));
+    let lum = |c: Color32| 0.299 * f32::from(c.r()) + 0.587 * f32::from(c.g()) + 0.114 * f32::from(c.b());
+    let ink = if lum(ov.ai_created) > 140.0 { Color32::BLACK } else { Color32::WHITE };
+    super::ui::card::paint_tags(p, &found, ov.ai_created, ink);
+}
+
 /// In 3D the hot element gets a box drawn over the frame: a scene rebuild per hovered row would be
 /// a hitch on a big model.
 pub fn paint_3d(ctx: &egui::Context, view: &crate::viewport::Viewport, ed: &Editor) {
@@ -1106,6 +1122,7 @@ pub fn paint_3d(ctx: &egui::Context, view: &crate::viewport::Viewport, ed: &Edit
             }
         }
     }
+    paint_covered(&p, rect, &set, ov, &|b| box_center(view, b, dz));
     if !hot.is_empty() {
         ctx.request_repaint_after(std::time::Duration::from_millis(33));
     }

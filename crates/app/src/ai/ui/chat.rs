@@ -389,6 +389,7 @@ pub(super) fn dialog(
 ) {
     let state = state_of(st, f);
     shortcuts(ui, st, cx, f, acts);
+    card::set_active(ui.ctx(), st.card.in_card);
     if st.card.in_card {
         card::note_chrome(ui);
     }
@@ -439,17 +440,21 @@ pub(super) fn dialog(
         .show_inside(ui, |ui| {
             let text_w = ui.available_width() - ui.spacing().scroll.allocated_width();
             // a draft is read from its headline down: only the conversation follows its end
-            egui::ScrollArea::vertical()
-                .auto_shrink([false, false])
-                .stick_to_bottom(
-                    pending.is_none() && !st.log.is_empty() && super::asks::waiting(&st.log).is_empty(),
-                )
-                .kit_show(ui, |ui| {
-                    ui.set_width(ui.available_width().min(text_w));
-                    body(ui, st, cx, icons, state, f, acts, hot, hero);
-                })
-                .content_size
-                .y
+            let mut area = egui::ScrollArea::vertical().auto_shrink([false, false]).stick_to_bottom(
+                pending.is_none() && !st.log.is_empty() && super::asks::waiting(&st.log).is_empty(),
+            );
+            if st.card.in_card && card::jump_wanted(ui.ctx()) {
+                area = area.vertical_scroll_offset(1.0e9);
+            }
+            let out = area.kit_show(ui, |ui| {
+                ui.set_width(ui.available_width().min(text_w));
+                body(ui, st, cx, icons, state, f, acts, hot, hero);
+            });
+            if st.card.in_card {
+                let away = card::away_from_end(out.state.offset.y, out.inner_rect.height(), out.content_size.y);
+                card::jump_pill(ui, cx, out.inner_rect, away, st.log.len());
+            }
+            out.content_size.y
         });
     // the floating card is as tall as what it holds, up to its limit
     if st.card.in_card {
@@ -981,7 +986,10 @@ fn starter_rows(
     described: &[&'static str],
     with_selection: bool,
 ) {
-    for key in described.iter().copied().chain(suggestion_keys(with_selection).into_iter().map(|k| k.0)) {
+    // the card has room for three: the two descriptions and the check
+    let three = st.card.in_card && !with_selection;
+    let more = suggestion_keys(with_selection).into_iter().map(|k| k.0).filter(|k| !three || *k == "ai.suggest.check");
+    for key in described.iter().copied().chain(more) {
         let text = cx.cat.t(key);
         if prompt_row(ui, cx.th, icons, key, &text) {
             st.input = text;
