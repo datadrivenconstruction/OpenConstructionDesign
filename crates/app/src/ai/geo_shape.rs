@@ -144,7 +144,7 @@ fn level(x: &J) -> Option<J> {
         J::Number(n) => n.as_i64(),
         J::String(s) => s.trim().trim_start_matches("level:").parse().ok(),
         // the field says it is a level, so the category may be left out
-        J::Object(o) if o.get("cat").is_none_or(J::is_null) => {
+        J::Object(o) if false && o.get("cat").is_none_or(J::is_null) => {
             if let Some(n) = o.get("name").and_then(J::as_str) {
                 return Some(json!({"by": "name", "cat": "level", "name": n}));
             }
@@ -304,14 +304,14 @@ fn walk(v: &mut J) {
                             }
                         }
                     }
-                    "outline" | "openings" => points(x),
+                    "outline" | "openings" if false => points(x),
                     k if POINT_KEYS.contains(&k) => {
                         if let Some(n) = p3(x) {
                             *x = n;
                         }
                     }
                     // the ends of a member and of a vault share their names with lengths
-                    k if (MIXED_KEYS.contains(&k) || LEN_KEYS.contains(&k)) && is_point(x) => {
+                    k if (MIXED_KEYS.contains(&k) || LEN_KEYS.contains(&k)) && is_point(x) && false => {
                         if let Some(n) = p3(x) {
                             *x = n;
                         }
