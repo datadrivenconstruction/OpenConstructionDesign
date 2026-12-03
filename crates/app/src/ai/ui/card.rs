@@ -629,7 +629,11 @@ pub(super) fn header_buttons(
         acts.push(Action::Card(Cmd::Pin));
     }
     let menu = widgets::icon_button(ui, icons, th, "context-menu", false, &cat.t("ai.card.menu"));
-    egui::Popup::menu(&menu).show(|ui| {
+    let mut pop = egui::Popup::menu(&menu);
+    if std::env::var_os("OCD_SHOT_MENU").is_some() {
+        pop = pop.open(true);
+    }
+    pop.show(|ui| {
         ui.with_layout(egui::Layout::top_down(egui::Align::Min), |ui| {
             let label = ddc_ui::rtl::display(&cat.t("ai.card.new")).into_owned();
             if Button::quiet(&label).show(ui, th).clicked() {

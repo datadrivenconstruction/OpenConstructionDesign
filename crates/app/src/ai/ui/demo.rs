@@ -145,6 +145,21 @@ impl ddc_ai::Provider for Paced {
 /// `pinned:<demo>` and `collapsed:<demo>` seed the demo, then put the assistant in that mode;
 /// a bare name leaves the card open over the views.
 pub fn seed(app: &mut EditorApp, which: &str) -> Result<(), String> {
+    match which {
+        "do:new" => {
+            super::act(app, super::Action::Leave(super::Leave::New));
+            return Ok(());
+        }
+        "do:previous" => {
+            super::act(app, super::Action::Leave(super::Leave::Previous));
+            return Ok(());
+        }
+        "do:open" => {
+            super::open_panel(app);
+            return Ok(());
+        }
+        _ => {}
+    }
     let (mode, name) = match which.split_once(':') {
         Some(("pinned", n)) => (Some(super::card::Mode::Pinned), n),
         Some(("collapsed", n)) => (Some(super::card::Mode::Collapsed), n),
