@@ -335,6 +335,8 @@ fn delete(m: &mut Model, table: &str, id: i64) -> Result<(), Error> {
         "grid" => m.delete_grid(id),
         "strip_footing" => m.delete_struct("strip_footing", id),
         "level" => m.delete_level(id),
+        // every other element kind goes the way of the Delete key
+        other if crate::elem::by_table(other).is_some() => m.delete_items("elem_delete", &[(other, id)]),
         other => Err(Error::Invalid(format!("cannot delete from {other}"))),
     }
 }

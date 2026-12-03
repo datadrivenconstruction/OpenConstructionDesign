@@ -364,6 +364,12 @@ fn describe_category(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, Stri
         o.put_own("fields", &type_fields(table));
         return Ok(o.finish().into());
     }
+    if let Some(fields) = super::elem_create::fields(w) {
+        let mut o = out(c);
+        o.put("cat", &json!(w.trim()));
+        o.put_own("fields", &fields);
+        return Ok(o.finish().into());
+    }
     let cat = norm_cat(w).ok_or_else(|| format!("unknown category: {}", fmt::text(w)))?;
     let fields = category_fields(cat).ok_or_else(|| format!("{cat} cannot be created"))?;
     let mut o = out(c);
