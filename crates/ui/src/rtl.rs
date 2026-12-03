@@ -198,8 +198,8 @@ fn is_unjoined(s: &str) -> bool {
 
 /// Last step of a frame in a right-to-left interface. Text that reached the painter as logical
 /// letters (a plain label, a hint, a table cell, a tooltip) is laid out again, joined and in visual
-/// order, so no widget can draw loose letters. Only single-format text with Arabic-script letters
-/// that no one has shaped is touched; everything shaped earlier is left as it is.
+/// order, so no widget can draw loose letters. Only text with Arabic-script letters that no one
+/// has shaped is touched (the runs of a mixed-format line are turned one by one); everything shaped earlier is left as it is.
 pub fn join_painted(ctx: &egui::Context) {
     join_painted_in(ctx, crate::i18n::rtl());
 }
@@ -226,7 +226,7 @@ pub fn join_painted_in(ctx: &egui::Context, rtl: bool) {
                     let job = &t.galley.job;
                     let spot = t.visual_bounding_rect();
                     let in_edit = editing.is_some_and(|r| r.intersects(spot));
-                    if !in_edit && job.sections.len() == 1 && is_unjoined(&job.text) {
+                    if !in_edit && is_unjoined(&job.text) {
                         todo.push((layer, i, job.clone()));
                     }
                 }
@@ -239,6 +239,25 @@ pub fn join_painted_in(ctx: &egui::Context, rtl: bool) {
     let done: Vec<_> = ctx.fonts(|f| {
         todo.into_iter()
             .map(|(layer, i, job)| {
+                let mut j = (*job).clone();
+                if job.sections.len() > 1 {
+                    // runs of one line: the first is rightmost, each is turned on its own
+                    j.text.clear();
+                    j.sections = job
+                        .sections
+                        .iter()
+                        .rev()
+                        .map(|sec| {
+                            let part = display_for(&job.text[sec.byte_range.clone()], true);
+                            let from = j.text.len();
+                            j.text.push_str(&part);
+                            let mut s = sec.clone();
+                            s.byte_range = from..j.text.len();
+                            s
+                        })
+                        .collect();
+                    return (layer, i, f.layout_job(j));
+                }
                 let fmt = job.sections[0].format.clone();
                 let max = job.wrap.max_width;
                 let text = if max.is_finite() {
@@ -248,7 +267,6 @@ pub fn join_painted_in(ctx: &egui::Context, rtl: bool) {
                 } else {
                     display_for(&job.text, true).into_owned()
                 };
-                let mut j = (*job).clone();
                 j.sections[0].byte_range = 0..text.len();
                 j.text = text;
                 (layer, i, f.layout_job(j))
