@@ -167,8 +167,6 @@ const ALIASES: &[(&str, &[&str])] = &[
     ("length", &["len"]),
     ("volume", &["vol"]),
     ("surface", &["surf"]),
-    // a wall's area is its side face, as the quantities tool counts it
-    ("area", &["side"]),
     ("name", &["name", "type"]),
 ];
 
