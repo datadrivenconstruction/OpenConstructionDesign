@@ -25,7 +25,7 @@ static SEED: Bundles = bundles!("project_seed.json");
 static TYPES: Bundles = bundles!("agent_draft_preview.json");
 
 fn texts(files: Bundles, key: &str) -> Vec<String> {
-    let parsed = files.iter().filter_map(|f| serde_json::from_str::<serde_json::Value>(f.1).ok());
+    let parsed = files.iter().filter(|f| f.0 == "en" || f.0 == "ru").filter_map(|f| serde_json::from_str::<serde_json::Value>(f.1).ok());
     let mut v: Vec<String> = parsed.filter_map(|j| Some(j.get(key)?.as_str()?.to_string())).collect();
     v.sort();
     v.dedup();

@@ -1080,15 +1080,10 @@ pub(crate) fn add_level_above(ed: &mut crate::editor::Editor) -> Option<i64> {
 }
 
 fn unique_level_name<'a>(names: impl Iterator<Item = &'a str> + Clone, start: usize) -> String {
-    let text = crate::tr_lang(crate::ui_lang_now(), "level.auto_name", &[]);
-    let name = |n: usize| match text.contains("{n}") {
-        true => text.replace("{n}", &n.to_string()),
-        false => format!("{text} {n}"),
-    };
     (start..)
-        .map(name)
+        .map(|n| format!("\u{42d}\u{442}\u{430}\u{436} {n}"))
         .find(|c| !names.clone().any(|n| n == c))
-        .unwrap_or_else(|| name(start))
+        .unwrap_or_else(|| "\u{42d}\u{442}\u{430}\u{436}".into())
 }
 
 /// Drawing extensions this build can read: .dwg only when the `io::dwg` module is present.

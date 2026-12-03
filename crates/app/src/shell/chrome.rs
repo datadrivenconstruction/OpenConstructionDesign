@@ -114,7 +114,7 @@ fn status_level(m: &str) -> Level {
 fn says_no(lang: Lang, low: &str) -> bool {
     let word = |list: &[&str]| low.split(|c: char| !c.is_alphanumeric()).any(|w| list.iter().any(|x| *x == w));
     let part = |list: &[&str]| list.iter().any(|x| low.contains(*x));
-    match lang.code().split('-').next().unwrap_or("") {
+    match lang.code().split('#').nth(1).unwrap_or("") {
         "de" => word(&["nicht"]) || part(&["fehler", "fehlgeschlagen", "unm\u{f6}glich", "ung\u{fc}ltig"]),
         "es" => word(&["no", "imposible"]) || part(&["fall\u{f3}", "inv\u{e1}lid"]),
         "ar" => {
@@ -532,10 +532,6 @@ impl EditorApp {
 
     /// One place that changes the UI language: catalog lookups and `crate::tr` always agree.
     pub fn set_lang(&mut self, lang: ddc_ui::i18n::Lang) {
-        if self.ed.big.lang != Some(lang) {
-            self.ed.big.lang = Some(lang);
-            self.ed.big.edit = None;
-        }
         self.sh.cat.lang = lang;
         crate::set_ui_lang(lang);
     }
