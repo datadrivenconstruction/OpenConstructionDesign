@@ -533,6 +533,102 @@ fn goal(c: &Case) {
     }
 }
 
+type Rows = BTreeMap<String, BTreeMap<i64, String>>;
+
+/// Every row of every table of the model file, by rowid.
+fn all_rows(ed: &Editor) -> Rows {
+    let db = ed.model.sql();
+    let mut st = db.prepare("SELECT name FROM sqlite_master WHERE type='table'").unwrap();
+    let names: Vec<String> = st.query_map([], |r| r.get(0)).unwrap().map(Result::unwrap).collect();
+    let mut out = Rows::new();
+    for t in names {
+        let Ok(mut st) = db.prepare(&format!("SELECT rowid, * FROM \"{t}\"")) else { continue };
+        let n = st.column_count();
+        let cols: Vec<String> = st.column_names().iter().map(|c| c.to_string()).collect();
+        let rows = st.query_map([], |r| {
+            let id: i64 = r.get(0)?;
+            let mut s = String::new();
+            for i in 1..n {
+                s += &format!("{}={:?} ", cols[i], r.get::<_, rusqlite::types::Value>(i)?);
+            }
+            Ok((id, s.chars().take(260).collect::<String>()))
+        });
+        let Ok(rows) = rows else { continue };
+        out.insert(t, rows.filter_map(Result::ok).collect());
+    }
+    out
+}
+
+fn goal_print(c: &Case) {
+    let _one = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+    let lang = if c.ru { "ru" } else { "en" };
+    let mut ed = editor();
+    let spec = json!({"typology": c.typology, "floors": c.floors, "lang": lang});
+    let done = || vec![Script::Text("done".to_string())];
+    let provider = ScriptedProvider::new(vec![
+        vec![tool("generate_project", json!({"spec": spec}))],
+        done(),
+        vec![tool("revise_project", json!({"changes": {"floors": c.floors + 1}}))],
+        done(),
+    ]);
+    let mut s = start(&mut ed, cfg(provider.clone()));
+    turn(&mut s, &mut ed, c.brief, Mode::Propose);
+    apply_and_check(&mut s, &mut ed);
+    let before = all_rows(&ed);
+    eprintln!("PRINT {} revise", c.typology);
+    turn(&mut s, &mut ed, "Add one more floor.", Mode::Propose);
+    let rev = tool_ok(&provider, "revise_project");
+    eprintln!("PRINT {} reply {}", c.typology, rev["changes"]);
+    apply_and_check(&mut s, &mut ed);
+    let after = all_rows(&ed);
+    let none = BTreeMap::new();
+    for t in before.keys().chain(after.keys()).collect::<std::collections::BTreeSet<_>>() {
+        let (b, a) = (before.get(t).unwrap_or(&none), after.get(t).unwrap_or(&none));
+        let gone: Vec<i64> = b.keys().filter(|k| !a.contains_key(k)).copied().collect();
+        let new: Vec<i64> = a.keys().filter(|k| !b.contains_key(k)).copied().collect();
+        let other: Vec<i64> = b.keys().filter(|k| a.get(k).is_some_and(|x| *x != b[k])).copied().collect();
+        if gone.is_empty() && new.is_empty() && other.is_empty() {
+            continue;
+        }
+        let head = |v: &[i64]| v.iter().take(60).map(|i| i.to_string()).collect::<Vec<_>>().join(",");
+        println!(
+            "MODEL {} {t}: new {} [{}] changed {} [{}] gone {} [{}]",
+            c.typology, new.len(), head(&new), other.len(), head(&other), gone.len(), head(&gone)
+        );
+        let small = ["shaft", "zone", "grid", "ref_plane", "iso_footing", "strip_footing", "raft", "brace", "truss",
+            "beam_system", "ramp", "rebar_set", "analytical_adj", "toposolid", "anno", "room_sep"];
+        if small.contains(&t.as_str()) {
+            new.iter().take(30).for_each(|i| println!("MODEL   new {t}:{i} {}", a[i]));
+            other.iter().take(30).for_each(|i| println!("MODEL   changed {t}:{i} {} => {}", b[i], a[i]));
+        }
+        gone.iter().take(30).for_each(|i| println!("MODEL   gone {t}:{i} {}", b[i]));
+        if !gone.is_empty() {
+            new.iter().take(15).for_each(|i| println!("MODEL   new beside gone {t}:{i} {}", a[i]));
+        }
+    }
+    panic!("printed {}", c.typology);
+}
+
+#[test]
+fn goal_print_house() {
+    goal_print(&CASES[0]);
+}
+
+#[test]
+fn goal_print_apartment_section() {
+    goal_print(&CASES[1]);
+}
+
+#[test]
+fn goal_print_office() {
+    goal_print(&CASES[2]);
+}
+
+#[test]
+fn goal_print_school() {
+    goal_print(&CASES[3]);
+}
+
 #[test]
 fn goal_house() {
     goal(&CASES[0]);

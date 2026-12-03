@@ -2838,6 +2838,7 @@ pub struct ItemTally {
 impl ItemTally {
     pub fn new(steps: &[ModelStep]) -> ItemTally {
         let own = steps.iter().flat_map(exec::created_keys).collect();
+        eprintln!("TALLY start");
         ItemTally { own, seen: HashMap::new(), c: (0, 0, 0) }
     }
 
@@ -2856,6 +2857,13 @@ impl ItemTally {
                 continue;
             }
             *had |= bit;
+            if !matches!(e.kind, RowKind::Created) || rows::MORE_TABLES.contains(&e.key.0.as_str()) {
+                let cells: Vec<String> =
+                    e.cells.iter().take(8).map(|c| format!("{} {:?}->{:?}", c.col, c.before, c.after)).collect();
+                let more = rows::MORE_TABLES.contains(&e.key.0.as_str());
+                let own = self.own.contains(&e.key);
+                eprintln!("TALLY more={more} own={own} {}:{} {:?} | {}", e.key.0, e.key.1, e.kind, cells.join("; "));
+            }
             match e.kind {
                 _ if self.own.contains(&e.key) => self.c.0 += 1,
                 RowKind::Created | RowKind::Changed => self.c.1 += 1,
