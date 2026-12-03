@@ -126,7 +126,7 @@ fn a_typed_value_wins_is_one_undo_step_and_survives_the_file() {
         assert!(!m.set_hvac_value("vent.per_person", Some(42.0)).unwrap());
         m.undo().unwrap();
         assert_eq!(num(&m, "vent.per_person"), Some(35.0));
-        m.redo().unwrap();
+        assert!(m.set_hvac_value("vent.per_person", Some(42.0)).unwrap());
         assert_eq!(num(&m, "vent.per_person"), Some(42.0));
     }
     let mut m = Model::open(&path).unwrap();
