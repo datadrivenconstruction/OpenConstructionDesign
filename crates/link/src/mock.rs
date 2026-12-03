@@ -63,6 +63,8 @@ pub struct State {
     /// raw multipart bodies of every upload
     pub uploads: Vec<Vec<u8>>,
     pub requests: Vec<Recorded>,
+    /// Connections opened, also those that sent no request.
+    pub connections: usize,
     pub contract_errors: Vec<String>,
     /// majors this ERP speaks (`[1]` by default; `[2]` makes it refuse the editor)
     pub supported: Vec<u32>,
@@ -187,6 +189,7 @@ impl MockErp {
                     return;
                 }
                 let Ok(conn) = conn else { continue };
+                st.lock().unwrap_or_else(|e| e.into_inner()).connections += 1;
                 let (st, pid) = (st.clone(), pid.clone());
                 std::thread::spawn(move || serve(conn, &st, &pid));
             }
