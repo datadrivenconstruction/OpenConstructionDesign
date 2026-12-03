@@ -88,6 +88,9 @@ pub struct FrozenSet {
     pub fields: Vec<String>,
     /// Parallel to `keys` (`rows::mark_of`, 0: not known); empty when the set has no marks.
     pub marks: Arc<Vec<u32>>,
+    /// Keys the filter of the set only did not exclude ([`super::rows::NOT_BUILDING`]): a change
+    /// of the set leaves them out.
+    pub unasked: Arc<Vec<Key>>,
     /// The first key that came back from a new copy as another element: rowids are reused.
     pub replaced: Option<Key>,
 }
@@ -113,11 +116,18 @@ impl Sets {
                 keys: Arc::new(keys),
                 fields,
                 marks: Arc::new(marks),
+                unasked: Arc::default(),
                 replaced: None,
             },
         );
         self.trim(MAX_SETS, MAX_KEYS);
         self.next
+    }
+
+    pub fn note_unasked(&mut self, n: u32, keys: Vec<Key>) {
+        if let Some(s) = self.map.get_mut(&n) {
+            s.unasked = Arc::new(keys);
+        }
     }
 
     fn trim(&mut self, max_sets: usize, max_keys: usize) {

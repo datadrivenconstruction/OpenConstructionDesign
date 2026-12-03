@@ -1016,7 +1016,7 @@ fn compile(cx: &mut CompileCx<'_>, op: &PlanOp) -> Result<Vec<ModelStep>, PlanEr
         PlanOp::ReplaceType { target, to } => compile_replace(cx, target, to, &mut out)?,
         PlanOp::Create { slot0, items } => compile_create(cx, *slot0, items, &mut out)?,
         PlanOp::Delete { target } => {
-            let keys = resolve(cx, target)?;
+            let keys = resolve_change(cx, target)?;
             compile_delete(cx, &keys.iter().map(Key::el).collect::<Vec<_>>(), &mut out)?;
         }
         PlanOp::NewType(t) => compile_type(cx, t, &[], &mut out)?,
@@ -1169,7 +1169,7 @@ pub fn resolve(cx: &CompileCx<'_>, t: &Targets) -> Result<Vec<Key>, PlanError> {
                     k.text()
                 )));
             }
-            let all = rows::rows(&*cx.ed);
+            let all = rows::listed(&*cx.ed);
             let have: HashMap<(&'static str, i64), &'static str> = all
                 .iter()
                 .map(|r| ((rows::key_of(r).table(), r.id()), r.cat))
@@ -1206,6 +1206,53 @@ pub fn resolve(cx: &CompileCx<'_>, t: &Targets) -> Result<Vec<Key>, PlanError> {
     Ok(keys)
 }
 
+/// `resolve` for a change: what a filter only did not exclude is left out and named.
+pub(super) fn resolve_change(cx: &mut CompileCx<'_>, t: &Targets) -> Result<Vec<Key>, PlanError> {
+    let mut keys = resolve(cx, t)?;
+    let unasked: HashSet<Key> = unasked_of(&*cx.ed, cx.sets, t).into_iter().collect();
+    let mut left = vec![];
+    keys.retain(|k| {
+        let keep = !unasked.contains(k);
+        if !keep {
+            left.push(*k);
+        }
+        keep
+    });
+    if let (true, Some(k)) = (keys.is_empty(), left.first()) {
+        return Err(PlanError(CmdError::wire(
+            ErrorCode::NoEffect,
+            format!("the filter only excludes: name {} as category or give its id to change it", k.cat),
+        )));
+    }
+    cx.skips.extend(left.into_iter().map(|k| Skip {
+        cat: k.cat.to_string(),
+        id: k.id,
+        why: "the filter only excludes: name this category or give the id".to_string(),
+    }));
+    Ok(keys)
+}
+
+/// [`unasked_keys`] of a filter, or those remembered by a set.
+pub fn unasked_of(ed: &Editor, sets: &Sets, t: &Targets) -> Vec<Key> {
+    match t {
+        Targets::Filter(s) => unasked_keys(ed, s),
+        Targets::Set(n) => sets.get(*n).map(|s| s.unasked.to_vec()).unwrap_or_default(),
+        _ => vec![],
+    }
+}
+
+/// Keys of kinds outside the building that a filter passes without asking for them.
+pub fn unasked_keys(ed: &Editor, text: &str) -> Vec<Key> {
+    let Ok(q) = query::parse(text) else { return vec![] };
+    let env = query::Env::tool(ed);
+    let f = query::Filter::new(&q.expr, &env);
+    rows::listed(ed)
+        .iter()
+        .filter(|r| rows::NOT_BUILDING.contains(&r.cat) && f.test(r) && !f.asks_for(r))
+        .map(rows::key_of)
+        .collect()
+}
+
 pub fn filter_keys(ed: &Editor, text: &str) -> Result<Vec<Key>, PlanError> {
     query::check_tool_numbers(text).map_err(PlanError)?;
     let q = query::parse(text).map_err(|e| PlanError(e.to_string()))?;
@@ -1214,7 +1261,7 @@ pub fn filter_keys(ed: &Editor, text: &str) -> Result<Vec<Key>, PlanError> {
     }
     let env = query::Env::tool(ed);
     let f = query::Filter::new(&q.expr, &env);
-    let keys: Vec<Key> = rows::rows(ed)
+    let keys: Vec<Key> = rows::listed(ed)
         .iter()
         .filter(|r| f.test(r))
         .map(rows::key_of)
@@ -1297,7 +1344,7 @@ fn compile_assign(
     set: &[query::Assign],
     out: &mut Vec<ModelStep>,
 ) -> Result<(), PlanError> {
-    let keys = resolve(cx, target)?;
+    let keys = resolve_change(cx, target)?;
     let defs = cx.ed.model.params()?;
     let (ps, fields): (Vec<&query::Assign>, Vec<&query::Assign>) = set
         .iter()
@@ -1307,11 +1354,12 @@ fn compile_assign(
         let Some(d) = find_param(&defs, &a.key) else {
             continue;
         };
-        let (value, relative) = match &a.val {
+        let val = a.val.in_units(cx.ed.tool.units);
+        let (value, relative) = match &val {
             query::Val::Rel(op, by) if rel_value::numeric(d.spec.ptype) => {
                 (None, Some((*op, by.as_str())))
             }
-            query::Val::Rel(..) => {
+            query::Val::Rel(..) | query::Val::Metres(_) => {
                 return Err(PlanError(format!(
                     "parameter {} takes a value, not a formula",
                     super::fmt::text(&d.spec.name)
@@ -1511,7 +1559,8 @@ fn route_fields<'a>(
                 rest = true;
                 continue;
             };
-            let query::Val::Lit(text) = &a.val else {
+            let val = a.val.in_units(cx.ed.tool.units);
+            let query::Val::Lit(text) = &val else {
                 return Err(PlanError(format!(
                     "field {} takes the new value itself; it is now {}",
                     super::fmt::text(&row.name),
@@ -1519,13 +1568,14 @@ fn route_fields<'a>(
                 )));
             };
             // the editor API takes metres and would read a lone comma as a decimal
-            if row.kind == "length" {
-                query::check_tool_numbers(text).map_err(PlanError)?;
-            }
-            let value = (row.kind == "length")
-                .then(|| query::tool_metres(&a.key, text, cx.ed.tool.units))
-                .flatten()
-                .unwrap_or_else(|| text.clone());
+            let value = match a.val {
+                query::Val::Metres(x) if row.kind == "length" => x.to_string(),
+                _ if row.kind == "length" => {
+                    query::check_tool_numbers(text).map_err(PlanError)?;
+                    query::tool_metres(&a.key, text, cx.ed.tool.units).unwrap_or_else(|| text.clone())
+                }
+                _ => text.clone(),
+            };
             elem_step(cx, table, k.id, row.name, value, out)?;
             cx.declared.insert(k.el());
             routed.insert((k.el(), a.key.clone()));
@@ -1717,7 +1767,7 @@ fn compile_replace(
     to: &ElRef,
     out: &mut Vec<ModelStep>,
 ) -> Result<(), PlanError> {
-    let keys = resolve(cx, target)?;
+    let keys = resolve_change(cx, target)?;
     let to_id = id_of(cx.slots, to)?;
     let to_table = type_table(&to.cat)?;
     let mut insts = vec![];
@@ -2799,7 +2849,15 @@ impl ItemTally {
     }
 
     pub fn add(&mut self, diff: &ModelDiff) {
-        for e in group_diff(diff)
+        // an element left as it was is still there: `finish` must not take it for deleted
+        for k in diff.rows.iter().filter_map(|r| r.owner.as_ref()).filter(|k| counted(&k.0)) {
+            self.seen.entry(k.clone()).or_default();
+        }
+        let real = ModelDiff {
+            rows: diff.rows.iter().filter(|r| !left_as_it_was(r)).cloned().collect(),
+            truncated: diff.truncated,
+        };
+        for e in group_diff(&real)
             .into_iter()
             .filter(|e| counted(&e.key.0))
         {
@@ -2858,7 +2916,30 @@ impl ItemTally {
 
 /// Whether the receipt counts rows of this table as elements.
 fn counted(table: &str) -> bool {
-    rows::ELEMENT_TABLES.contains(&table) || rows::GEOMETRY_TABLES.contains(&table)
+    rows::ELEMENT_TABLES.contains(&table)
+        || rows::MORE_TABLES.contains(&table)
+        || rows::GEOMETRY_TABLES.contains(&table)
+}
+
+/// A row that says nothing about its element of `MORE_TABLES`: worked out again after a change
+/// elsewhere, or rewritten with the same numbers up to rounding.
+fn left_as_it_was(r: &ddc_model::RowDiff) -> bool {
+    let Some(owner) = r.owner.as_ref().filter(|o| rows::MORE_TABLES.contains(&o.0.as_str())) else {
+        return false;
+    };
+    if primary(r, owner) && r.kind != RowKind::Changed {
+        return false;
+    }
+    if r.table == "shaft_cut" || r.table == "struct_issue" || r.table.ends_with("_qty") {
+        return true;
+    }
+    let num = |v: &Option<String>| v.as_deref().and_then(|x| x.parse::<f64>().ok());
+    r.kind == RowKind::Changed
+        && !r.cells.is_empty()
+        && r.cells.iter().all(|c| match (num(&c.before), num(&c.after)) {
+            (Some(a), Some(b)) => (a - b).abs() < 1e-9,
+            _ => c.before == c.after,
+        })
 }
 
 fn d_rows(d: &ModelDiff) -> impl Iterator<Item = &ddc_model::RowDiff> {
@@ -3195,6 +3276,62 @@ mod tests {
             }],
         }];
         assert_eq!(fingerprint(&got), fingerprint(&once));
+    }
+
+    #[test]
+    fn the_receipt_counts_every_kind() {
+        for t in rows::MORE_TABLES.into_iter().chain(rows::ELEMENT_TABLES) {
+            let row = |id: i64, kind: RowKind| RowDiff {
+                table: t.into(),
+                rowid: id,
+                kind,
+                owner: Some((t.into(), id)),
+                cells: vec![],
+            };
+            let diff = ModelDiff {
+                rows: vec![row(1, RowKind::Changed), row(2, RowKind::Changed), row(3, RowKind::Deleted)],
+                truncated: false,
+            };
+            let mut tally = ItemTally::new(&[]);
+            tally.add(&diff);
+            assert_eq!(tally.c, (0, 2, 1), "{t}");
+        }
+    }
+
+    #[test]
+    fn a_shaft_that_was_only_worked_out_again_is_not_changed() {
+        let row = |table: &str, id: i64, shaft: i64, kind: RowKind, v: (Option<&str>, Option<&str>)| RowDiff {
+            table: table.into(),
+            rowid: id,
+            kind,
+            owner: Some(("shaft".into(), shaft)),
+            cells: vec![CellDiff {
+                col: "x".into(),
+                before: v.0.map(Into::into),
+                after: v.1.map(Into::into),
+            }],
+        };
+        let diff = ModelDiff {
+            rows: vec![
+                row("shaft_cut", 1, 5, RowKind::Created, (None, Some("5.1"))),
+                row("shaft_cut", 2, 2, RowKind::Changed, (Some("5.85"), Some("5.9"))),
+                row(
+                    "shaft_vertex",
+                    6,
+                    2,
+                    RowKind::Changed,
+                    (Some("15.849999999999966"), Some("15.849999999999964")),
+                ),
+                row("shaft_vertex", 7, 3, RowKind::Changed, (Some("1.85"), Some("3.725"))),
+                row("shaft_cut", 3, 3, RowKind::Changed, (Some("0.3"), Some("0.38"))),
+                row("shaft", 4, 4, RowKind::Changed, (Some("0"), Some("0.5"))),
+            ],
+            truncated: false,
+        };
+        let mut tally = ItemTally::new(&[]);
+        tally.add(&diff);
+        assert_eq!(tally.c, (0, 2, 0), "shafts 3 and 4 only");
+        assert!(tally.seen.contains_key(&("shaft".to_string(), 5)), "still there");
     }
 
     #[test]

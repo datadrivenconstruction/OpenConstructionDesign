@@ -168,8 +168,7 @@ fn assign_of(
     let val = match v {
         // a length takes metres as a JSON number; a text value stays in project units
         J::Number(n) if query::is_length(&k) => {
-            let x = n.as_f64().ok_or("bad number")?;
-            query::Val::Lit(plan::length_text(x, c.ed.tool.units))
+            query::Val::Metres(n.as_f64().ok_or("bad number")?)
         }
         J::String(s) => {
             let s = fmt::visible(s);
@@ -297,6 +296,16 @@ pub(super) fn added_of(r: (u32, (usize, usize, usize)), created: Vec<String>) ->
         created,
         counts: r.1,
         skipped: vec![],
+    }
+}
+
+/// Names what the item left out, so that the caller does not take it for changed.
+pub(super) fn note_skips(c: &Core, out: &mut Added) {
+    const SHOWN: usize = 20;
+    let Some(l) = c.plan.skips.get(&out.id) else { return };
+    out.skipped = l.iter().take(SHOWN).map(|s| format!("{}:{}: {}", s.cat, s.id, fmt::text(&s.why))).collect();
+    if l.len() > SHOWN {
+        out.skipped.push(format!("and {} more", l.len() - SHOWN));
     }
 }
 
@@ -448,7 +457,7 @@ fn stair_shape(o: &J) -> Result<ddc_model::StairShape, String> {
         "u" => ddc_model::StairShape::U { left, first, gap: f(o, "gap", 0.0)? },
         "spiral" => {
             let num = |k: &str| o[k].as_f64().ok_or_else(|| format!("a spiral stair needs {k}"));
-            ddc_model::StairShape::Spiral { radius: num("radius")?, core: num("core")?, turn: num("turn")? }
+            ddc_model::StairShape::Spiral { radius: num("radius")?, core: num("core")?, turn: num("turn")?.to_radians() }
         }
         other => return Err(format!("shape {other} is straight, l, u or spiral")),
     })
@@ -563,7 +572,7 @@ fn new_elem(c: &Core, cat: &str, o: &J) -> Result<NewElem, String> {
         "stair" => {
             let top_level = level_of(c, o, "top_level", dl)?;
             let origin = p2(&o["origin"], "origin")?;
-            let angle = f(o, "angle", 0.0)?;
+            let angle = f(o, "angle", 0.0)?.to_radians();
             if o["shape"].is_null() {
                 NewElem::Stair { level, top_level, origin, angle }
             } else {
@@ -980,7 +989,7 @@ fn detailing(c: &Core, level: i64, kind: ddc_geom::steel::ConnKind, refs: &[ElRe
 
 fn delete_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let target = target_of(c, &a["target"])?;
-    let asked: Vec<ddc_model::ElKey> = c.resolve_target(&target).map(|k| k.iter().map(Key::el).collect()).unwrap_or_default();
+    let mut asked: Vec<ddc_model::ElKey> = c.resolve_target(&target).map(|k| k.iter().map(Key::el).collect()).unwrap_or_default();
     let deleted = |v: &super::plan::PlanView| -> Vec<(ddc_model::ElKey, String)> {
         let gone = v.diff.iter().filter(|e| e.kind == ddc_model::RowKind::Deleted);
         gone.map(|e| (e.key.clone(), e.label.clone())).collect()
@@ -988,9 +997,14 @@ fn delete_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
     // what other items already delete is not this item's
     let earlier = if c.plan.items.is_empty() { vec![] } else { c.build_view(false).map(|v| deleted(&v)).unwrap_or_default() };
     let added = c.add_item(title_of(a), why_of(a), PlanOp::Delete { target }, cx.actor)?;
-    let done = reply(c, &added_of(added, vec![]));
+    let mut out = added_of(added, vec![]);
+    note_skips(c, &mut out);
+    let done = reply(c, &out);
     // a wall takes its doors, windows and hung components along: name them before the Apply
     let gone = added.1 .2;
+    if let Some(l) = c.plan.skips.get(&added.0) {
+        asked.retain(|k| !l.iter().any(|s| s.cat == k.0 && s.id == k.1));
+    }
     if gone <= asked.len() || gone > MAX_NAMED_GONE {
         return Ok(done);
     }
@@ -1008,6 +1022,9 @@ fn delete_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
     o.put("changes", &json!({"created": added.1 .0, "changed": added.1 .1, "deleted": gone}));
     o.put("also_deleted", &json!({"count": also.len(), "elements": also,
         "note": "hosted by or joined to what you deleted: name and count them to the person"}));
+    if !out.skipped.is_empty() {
+        o.put("skipped", &json!(out.skipped));
+    }
     Ok(o.finish().into())
 }
 

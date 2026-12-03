@@ -90,7 +90,7 @@ pub const CREATE_CATS: [&str; 20] = [
     "stair", "mep", "curtain", "shaft", "grid", "steel_conn", "wall_type", "slab_type",
     "member_type", "comp_type",
 ];
-const CREATE_CATS_HELP: &str = "One of wall, door, window, floor, room, column, beam, comp, ceiling, roof, stair, mep, curtain, shaft, grid, steel_conn, railing, ramp, iso_footing, strip_footing, raft, brace, truss, beam_system, ref_plane, room_sep, zone; or a type table (wall_type, slab_type, member_type, comp_type): then each item is a type {name, layers | thickness | shape, material | family}. An element's type goes in `type` (or under its table word, e.g. wall_type)";
+const CREATE_CATS_HELP: &str = "One of wall, door, window, floor, room, column, beam, comp, ceiling, roof, stair, mep, curtain, shaft, grid, steel_conn, railing, ramp, iso_footing, strip_footing, raft, brace, truss, beam_system, ref_plane, room_sep, zone, rebar_set, anno, dim; or a type table (wall_type, slab_type, member_type, comp_type): then each item is a type {name, layers | thickness | shape, material | family}. An element's type goes in `type` (or under its table word, e.g. wall_type)";
 const MAX_TITLE_CHARS: usize = crate::limits::TITLE_CHARS.us();
 /// Longest reason kept beside a plan item; the app caps again on its side.
 pub const MAX_WHY_CHARS: usize = crate::limits::WHY_CHARS.us();
@@ -1003,7 +1003,7 @@ fn create_elements() -> Schema {
         (
             "items",
             desc(
-                "Fields per describe_category. Unapplied elements are cat:nK, K = the slot the answer lists (wall:n48..n51). A level is its id or name. Take about 40 items a call, one call per level or group. Stair shape straight, l, u or spiral (spiral: radius, core in m, turn in rad). More: help field_notes",
+                "Fields per describe_category. Unapplied elements are cat:nK, K = the slot the answer lists (wall:n48..n51). A level is its id or name. Take about 40 items a call, one call per level or group. Stair shape straight, l, u or spiral (spiral: radius, core in m, turn in deg), angle in deg. More: help field_notes",
                 arr_max(map(), MAX_CREATE_ITEMS),
             ),
         ),
@@ -3308,7 +3308,7 @@ mod tests {
     fn create_elements_lists_the_spiral_stair_shape() {
         let help = (spec("create_elements").input)().to_json().to_string();
         assert!(help.contains("spiral"), "the spiral stair shape is not in the create_elements schema");
-        assert!(help.contains("turn in rad"), "the spiral turn is not named");
+        assert!(help.contains("turn in deg"), "the spiral turn is not named");
     }
 
     #[test]

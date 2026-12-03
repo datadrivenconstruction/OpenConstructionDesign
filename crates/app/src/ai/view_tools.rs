@@ -276,7 +276,8 @@ pub fn main_level(all: &[Row], keys: &[Key]) -> Option<i64> {
     let want: HashSet<(&'static str, i64)> = keys.iter().map(|k| (k.table(), k.id)).collect();
     let mut by: BTreeMap<i64, usize> = BTreeMap::new();
     for r in all {
-        if want.contains(&(rows::key_of(r).table(), r.id())) {
+        // 0: no level (a grid, a zone)
+        if r.level != 0 && want.contains(&(rows::key_of(r).table(), r.id())) {
             *by.entry(r.level).or_default() += 1;
         }
     }
@@ -292,6 +293,8 @@ pub struct Hits {
     pub of: usize,
     pub level: Option<i64>,
     pub what: String,
+    /// `FrozenSet::unasked` of the set made of them.
+    pub unasked: Vec<Key>,
 }
 
 fn cut(s: &str) -> String {
@@ -302,11 +305,12 @@ fn cut(s: &str) -> String {
 pub fn resolve_filter(ed: &Editor, filter: &str) -> Result<Hits, String> {
     let keys = plan::filter_keys(ed, filter).map_err(|e| e.0)?;
     let expr = query::parse(filter).map_err(|e| e.to_string())?.expr;
-    let all = rows::rows(ed);
+    let all = rows::listed(ed);
     Ok(Hits {
         of: scope_total(&all, Some(&expr), &keys),
         level: main_level(&all, &keys),
         what: cut(filter),
+        unasked: plan::unasked_keys(ed, filter),
         keys,
     })
 }
@@ -331,7 +335,7 @@ fn hits(c: &mut Core, t: &J) -> Result<Hits, String> {
         return resolve_filter(&c.ed, f);
     }
     let keys = c.resolve_target(&target).map_err(|e| e.0)?;
-    let all = rows::rows(&c.ed);
+    let all = rows::listed(&c.ed);
     let what = match t["set"].as_str() {
         Some(s) => cut(s),
         None => cut(&keys.iter().take(4).map(Key::text).collect::<Vec<_>>().join(", ")),
@@ -340,6 +344,7 @@ fn hits(c: &mut Core, t: &J) -> Result<Hits, String> {
         of: scope_total(&all, None, &keys),
         level: main_level(&all, &keys),
         what,
+        unasked: plan::unasked_of(&c.ed, &c.sets, &target),
         keys,
     })
 }
@@ -367,6 +372,7 @@ fn answer(c: &mut Core, by: FoundBy, h: Hits, keys: Arc<Vec<Key>>) -> Out {
     let n = h.keys.len();
     let marks = c.marks_of(&h.keys);
     let set = c.sets.add_marked(h.keys, vec![], marks);
+    c.sets.note_unasked(set, h.unasked);
     let mut o = Out::new(c.max_chars);
     o.put("count", &json!(n));
     o.put("of", &json!(h.of));
@@ -422,6 +428,7 @@ fn select_similar(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String>
         of: scope_total(&all, None, &found),
         level: main_level(&all, &found),
         what: h.what,
+        unasked: vec![],
         keys: found,
     };
     let keys = Arc::new(h.keys.clone());
@@ -465,7 +472,8 @@ pub fn color_groups(
     let want: Option<HashSet<(&'static str, i64)>> =
         keys.map(|k| k.iter().map(|k| (k.table(), k.id)).collect());
     let mut groups: BTreeMap<String, Vec<Key>> = BTreeMap::new();
-    for r in rows::rows(ed).iter() {
+    let all = if keys.is_some() { rows::listed(ed) } else { rows::rows(ed) };
+    for r in all.iter() {
         let k = rows::key_of(r);
         if want.as_ref().is_some_and(|w| !w.contains(&(k.table(), k.id))) {
             continue;
@@ -488,6 +496,7 @@ fn color_by(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
             of: all.len(),
             level: None,
             what: String::new(),
+            unasked: vec![],
             keys,
         }
     } else {

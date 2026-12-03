@@ -12,9 +12,10 @@ use super::session::{Core, Done};
 use super::tools_write::{f, level_of, p2, p3, pos, ring, rings, text_field};
 use ddc_ai::CallCx;
 use ddc_model::{
-    BeamLayout, BeamSystemSpec, BraceSpec, Error, FootingSpec, FootingStep, Just, Model, RaftSpec,
-    RailingHost, RailingSpec, RampSpec, SepSpec, StripFootingSpec, TrussChord, TrussSpec, TrussWeb,
-    TypeScope, ZoneSpec,
+    AnnoShape, AnnoView, BeamLayout, BeamSystemSpec, BraceSpec, DimKind, DimRef, DimSpec, Error,
+    FootingSpec, FootingStep, Just, Model, RaftSpec, RailingHost, RailingSpec, RampSpec, RebarFaces,
+    RebarHook, RebarLayout, RebarPath, RebarPos, RebarSetSpec, RebarShape, RegionFill, SepSpec,
+    StripFootingSpec, TextNote, TrussChord, TrussSpec, TrussWeb, TypeScope, ZoneSpec,
 };
 use serde_json::{json, Map, Value as J};
 
@@ -31,6 +32,18 @@ const KINDS: &[(&str, &[&str])] = &[
     ("ref_plane", &["name", "a", "b"]),
     ("room_sep", &["a", "b"]),
     ("zone", &["name", "rooms"]),
+    (
+        "rebar_set",
+        &[
+            "host", "host_kind", "layout", "type", "mark", "pos", "count", "shape", "hooks", "leg",
+            "spacing", "hook", "faces", "angle", "minor_type", "minor_spacing", "a", "b",
+        ],
+    ),
+    (
+        "anno",
+        &["kind", "at", "text", "points", "closed", "ring", "holes", "fill", "boundary", "gray", "deg", "step_mm", "mark"],
+    ),
+    ("dim", &["kind", "refs", "dir", "side", "offset"]),
 ];
 
 /// Fields holding an element reference.
@@ -56,8 +69,36 @@ pub fn fields(word: &str) -> Option<J> {
         "beam_system" => &["ring [[x,y],...]", "holes", "type member type name", "z (0)", "spacing (1)"],
         "zone" => &["name", "rooms [room refs]"],
         "ref_plane" => &["name", "a [x,y]", "b [x,y]"],
+        "rebar_set" => &[
+            "host ref: column, beam, wall, floor, iso_footing or raft",
+            "layout long|stirrup (column, beam), area (the others) or free",
+            "type rebar type name or diameter in mm as text", "mark",
+            "long: pos bottom|top|sides|corners|perimeter (bottom), count (4), shape 00|11|21 (00), hooks [deg,deg] of 0|90|135|180, leg (0)",
+            "stirrup: spacing (0.2) or count, hook deg (135)",
+            "area: faces both|top|bottom (both), angle degrees (0), spacing (0.2), minor_type, minor_spacing",
+            "free: a [x,y,z], b [x,y,z] in the axes of the host, hooks",
+        ],
+        "anno" => &[
+            "kind text|line|region|cloud (text), drawn in the plan of the level",
+            "text: at [x,y], text", "line: points [[x,y],...], closed",
+            "region: ring, holes, fill solid|mask|hatch (solid), gray 0-255 (128), deg (45), step_mm (2), boundary",
+            "cloud: ring, mark",
+        ],
+        "dim" => &[
+            "kind linear|angular|radial|arc|spot (linear)",
+            "refs: [x,y], or {wall, end 0|1, face 0|1 (no face: the axis)}, {opening, edge 0|1, face}, {grid, wall}, {wall} (its axis), {wall, face} (an arc wall), {wall, top true|false}",
+            "linear: refs [from, to]; angular: two wall axes; radial: one arc wall; arc: two ends on one arc wall; spot: {wall, top} and a point",
+            "dir [x,y] measuring direction, default along the points", "side 1 left or -1 right (1)", "offset (0.5)",
+        ],
         _ => &["a [x,y]", "b [x,y]"],
     };
+    if kind(word) == Some("dim") {
+        return Some(json!({
+            "create": create,
+            "level": "level id or name, default the current level",
+            "units": "numbers in metres",
+        }));
+    }
     Some(json!({
         "create": create,
         "level": "level id or name, default the current level",
@@ -108,6 +149,23 @@ pub fn resolved(cx: &CompileCx<'_>, items: &[Map<String, J>]) -> Result<Vec<Map<
             let ids = v.iter().map(|r| id(r, "room")).collect::<Result<Vec<_>, _>>()?;
             o.insert("rooms".into(), J::Array(ids));
         }
+        if let Some(J::String(s)) = o.get("host").cloned() {
+            let k = resolve_ref(cx, &ElRef::parse(&s)?)?;
+            let Some(word) = ddc_model::REBAR_HOSTS.iter().find(|h| h.1 == k.table()).map(|h| h.0) else {
+                return Err(PlanError(format!("{s} cannot hold rebar: name a column, beam, wall, floor, iso_footing or raft")));
+            };
+            o.insert("host_kind".into(), json!(word));
+            o.insert("host".into(), json!(k.id));
+        }
+        if let Some(J::Array(refs)) = o.get_mut("refs") {
+            for r in refs.iter_mut().filter_map(J::as_object_mut) {
+                for k in ["wall", "opening", "grid"] {
+                    if let Some(v) = r.get(k).filter(|v| !v.is_null()).cloned() {
+                        r.insert(k.into(), id(&v, k)?);
+                    }
+                }
+            }
+        }
     }
     Ok(out)
 }
@@ -123,6 +181,9 @@ pub fn run(m: &mut Model, table: &'static str, items: &[Map<String, J>]) -> Resu
                 continue;
             }
             let text = v.as_str().map_or_else(|| v.to_string(), str::to_string);
+            if table == "dim" {
+                return Err(Error::Invalid(format!("{k}: a dimension has no such field")));
+            }
             crate::elem::api::set(m, table, id, k, &text, &TypeScope::Auto)
                 .map_err(|e| Error::Invalid(format!("{k}: {e}")))?;
         }
@@ -138,6 +199,174 @@ fn member(m: &mut Model, o: &J, key: &str, default: &str) -> Result<i64, Error> 
         return Ok(id);
     }
     Ok(crate::tools::column::ensure_member(m, name)?.0)
+}
+
+/// A rebar type by name, or by its diameter in mm.
+fn rebar_type(m: &Model, o: &J, key: &str) -> Result<Option<i64>, Error> {
+    let Some(name) = o[key].as_str().map(str::trim) else { return Ok(None) };
+    let all = m.rebar_types()?;
+    let bare = |s: &str| s.trim_start_matches('\u{d8}').to_lowercase();
+    let d = ddc_model::parse_invariant(&bare(name)).map(|mm| mm / 1000.0);
+    let is = |t: &ddc_model::RebarType| bare(&t.name) == bare(name) || d.is_some_and(|d| (t.d - d).abs() < 1e-9);
+    match all.iter().find(|t| is(t)) {
+        Some(t) => Ok(Some(t.id)),
+        None => {
+            let names: Vec<&str> = all.iter().map(|t| t.name.as_str()).take(30).collect();
+            Err(Error::Invalid(format!("no rebar type {name}; the model has {}", names.join(", "))))
+        }
+    }
+}
+
+/// A word of a fixed list, `d` when absent.
+fn word<'a>(o: &'a J, k: &str, d: &'a str) -> Result<&'a str, Error> {
+    match &o[k] {
+        J::Null => Ok(d),
+        v => v.as_str().map(str::trim).ok_or_else(|| Error::Invalid(format!("{k} must be text"))),
+    }
+}
+
+fn unknown(k: &str, w: &str, ok: &str) -> Error {
+    Error::Invalid(format!("{k} {w}: use one of {ok}"))
+}
+
+fn whole(o: &J, k: &str, d: u64) -> Result<u64, Error> {
+    match &o[k] {
+        J::Null => Ok(d),
+        v => v.as_u64().ok_or_else(|| Error::Invalid(format!("{k} must be a whole number"))),
+    }
+}
+
+fn hook(v: &J, d: i64) -> Result<RebarHook, Error> {
+    let deg = if v.is_null() { Some(d) } else { v.as_i64() };
+    deg.and_then(RebarHook::from_deg)
+        .ok_or_else(|| Error::Invalid("a hook is 0, 90, 135 or 180 degrees".into()))
+}
+
+fn rebar_set(m: &Model, o: &J) -> Result<RebarSetSpec, Error> {
+    let bad = |s: &str| Error::Invalid(s.into());
+    let num = |k: &str, d: f64| pos(o, k, d).map_err(Error::Invalid);
+    let (Some(host_kind), Some(host)) = (o["host_kind"].as_str(), o["host"].as_i64()) else {
+        return Err(bad("a rebar set needs host"));
+    };
+    let rtype = rebar_type(m, o, "type")?.ok_or_else(|| bad("a rebar set needs type, a rebar type name"))?;
+    let linear = matches!(host_kind, "column" | "beam");
+    let hooks = (hook(&o["hooks"][0], 0)?, hook(&o["hooks"][1], 0)?);
+    let layout = match word(o, "layout", if linear { "long" } else { "area" })? {
+        "long" => {
+            let (p, s) = (word(o, "pos", "bottom")?, word(o, "shape", "00")?);
+            RebarLayout::Long {
+                pos: RebarPos::parse(p).ok_or_else(|| unknown("pos", p, "bottom, top, sides, corners, perimeter"))?,
+                count: whole(o, "count", 4)? as usize,
+                shape: RebarShape::parse(s).ok_or_else(|| unknown("shape", s, "00, 11, 21"))?,
+                hooks,
+                leg: f(o, "leg", 0.0).map_err(Error::Invalid)?,
+            }
+        }
+        "stirrup" => RebarLayout::Stirrup {
+            rule: if o["count"].is_null() {
+                RebarPath::MaxSpacing(num("spacing", 0.2)?)
+            } else {
+                RebarPath::Fixed(whole(o, "count", 0)? as usize)
+            },
+            hook: hook(&o["hook"], 135)?,
+        },
+        "area" => {
+            let w = word(o, "faces", "both")?;
+            let spacing = num("spacing", 0.2)?;
+            RebarLayout::Area {
+                faces: RebarFaces::parse(w).ok_or_else(|| unknown("faces", w, "both, top, bottom"))?,
+                angle: f(o, "angle", 0.0).map_err(Error::Invalid)?.to_radians(),
+                spacing,
+                minor_type: rebar_type(m, o, "minor_type")?.unwrap_or(rtype),
+                minor_spacing: num("minor_spacing", spacing)?,
+            }
+        }
+        "free" => RebarLayout::Free {
+            a: p3(&o["a"], "a").map_err(Error::Invalid)?,
+            b: p3(&o["b"], "b").map_err(Error::Invalid)?,
+            hooks,
+        },
+        w => return Err(unknown("layout", w, "long, stirrup, area, free")),
+    };
+    let mark = Some(text_field(o, "mark")).filter(|t| !t.is_empty());
+    Ok(RebarSetSpec { host_kind: host_kind.to_string(), host, rtype, layout, mark })
+}
+
+fn anno(o: &J) -> Result<AnnoShape, Error> {
+    let outline = |k: &str| ring(&o[k], k).map_err(Error::Invalid);
+    Ok(match word(o, "kind", "text")? {
+        "text" => AnnoShape::Text(TextNote::new(p2(&o["at"], "at").map_err(Error::Invalid)?, &text_field(o, "text"))),
+        "line" => AnnoShape::Line { pts: outline("points")?, closed: o["closed"].as_bool().unwrap_or(false) },
+        "region" => {
+            let mut all = vec![outline("ring")?];
+            all.extend(rings(&o["holes"]).map_err(Error::Invalid)?);
+            let fill = match word(o, "fill", "solid")? {
+                "solid" => RegionFill::Solid {
+                    gray: u8::try_from(whole(o, "gray", 128)?)
+                        .map_err(|_| Error::Invalid("gray is 0 to 255".into()))?,
+                },
+                "mask" => RegionFill::Mask,
+                "hatch" => RegionFill::Hatch {
+                    deg: f(o, "deg", 45.0).map_err(Error::Invalid)?,
+                    step_mm: pos(o, "step_mm", 2.0).map_err(Error::Invalid)?,
+                    cross: false,
+                },
+                w => return Err(unknown("fill", w, "solid, mask, hatch")),
+            };
+            AnnoShape::Region { rings: all, fill, boundary: o["boundary"].as_bool().unwrap_or(true) }
+        }
+        "cloud" => AnnoShape::Cloud { ring: outline("ring")?, mark: text_field(o, "mark") },
+        w => return Err(unknown("kind", w, "text, line, region, cloud")),
+    })
+}
+
+fn dim_ref(r: &J) -> Result<DimRef, Error> {
+    if r.is_array() {
+        return Ok(DimRef::Point(p2(r, "refs").map_err(Error::Invalid)?));
+    }
+    let bit = |k: &str| match whole(r, k, 0)? {
+        n @ 0..=1 => Ok(n as u8),
+        _ => Err(Error::Invalid(format!("{k} is 0 or 1"))),
+    };
+    if let Some(opening) = r["opening"].as_i64() {
+        return Ok(DimRef::OpeningEdge { opening, edge: bit("edge")?, face: bit("face")? });
+    }
+    let wall = r["wall"].as_i64().ok_or_else(|| {
+        Error::Invalid("refs: each is [x,y] or an object with wall, opening, or grid and wall".into())
+    })?;
+    if let Some(grid) = r["grid"].as_i64() {
+        return Ok(DimRef::GridAt { grid, wall });
+    }
+    if let Some(top) = r["top"].as_bool() {
+        return Ok(DimRef::WallLevel { wall, top });
+    }
+    Ok(match (r["end"].is_null(), r["face"].is_null()) {
+        (false, false) => DimRef::WallEnd { wall, face: bit("face")?, end: bit("end")? },
+        (false, true) => DimRef::AxisEnd { wall, end: bit("end")? },
+        (true, false) => DimRef::ArcFace { wall, face: bit("face")? },
+        (true, true) => DimRef::AxisLine { wall },
+    })
+}
+
+fn dim(o: &J, level: i64) -> Result<DimSpec, Error> {
+    let refs = o["refs"].as_array().ok_or_else(|| Error::Invalid("a dimension needs refs".into()))?;
+    Ok(DimSpec {
+        level,
+        kind: match word(o, "kind", "linear")? {
+            "linear" => DimKind::Linear,
+            "angular" => DimKind::Angular,
+            "radial" => DimKind::Radial,
+            "arc" => DimKind::ArcLength,
+            "spot" => DimKind::Spot,
+            w => return Err(unknown("kind", w, "linear, angular, radial, arc, spot")),
+        },
+        refs: refs.iter().map(dim_ref).collect::<Result<_, _>>()?,
+        dir: if o["dir"].is_null() { (0.0, 0.0) } else { p2(&o["dir"], "dir").map_err(Error::Invalid)? },
+        side: if f(o, "side", 1.0).map_err(Error::Invalid)? < 0.0 { -1.0 } else { 1.0 },
+        offset: f(o, "offset", 0.5).map_err(Error::Invalid)?,
+        tier: -1,
+        auto: false,
+    })
 }
 
 fn place(m: &mut Model, table: &str, o: &J) -> Result<i64, Error> {
@@ -278,6 +507,12 @@ fn place(m: &mut Model, table: &str, o: &J) -> Result<i64, Error> {
             let rooms = o["rooms"].as_array().map(|v| v.iter().filter_map(J::as_i64).collect()).unwrap_or_default();
             m.add_zone(&ZoneSpec { name: text_field(o, "name"), rooms })
         }
+        "rebar_set" => {
+            let s = rebar_set(m, o)?;
+            m.add_rebar_sets(&[s])?.first().copied().ok_or_else(|| bad("no rebar set was made".into()))
+        }
+        "anno" => m.add_anno(AnnoView::Plan(level), &anno(o)?, None, None),
+        "dim" => m.add_dims(&[dim(o, level)?])?.first().copied().ok_or_else(|| bad("no dimension was made".into())),
         other => Err(bad(format!("{other} cannot be created here"))),
     }
 }

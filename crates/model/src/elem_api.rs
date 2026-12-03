@@ -245,6 +245,13 @@ impl Model {
         Ok(out)
     }
 
+    /// Whether elements of `table` store a value `name`, also one too long to be listed.
+    pub fn elem_stores(&self, table: &str, name: &str) -> Result<bool, Error> {
+        let mut st = self.db.prepare(&format!("PRAGMA table_info({table})"))?;
+        let cols: Vec<String> = st.query_map([], |r| r.get(1))?.collect::<Result<_, _>>()?;
+        Ok(name != "id" && cols.iter().any(|c| c == name))
+    }
+
     fn column_rows(&self, table: &str, id: i64) -> Result<Vec<ParamRow>, Error> {
         let cols: Vec<(String, String)> = {
             let mut st = self.db.prepare(&format!("PRAGMA table_info({table})"))?;

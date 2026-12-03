@@ -49,7 +49,19 @@ pub enum Expr {
 #[derive(Clone, Debug, PartialEq)]
 pub enum Val {
     Lit(String),
+    /// A length as stored, not in project units.
+    Metres(f64),
     Rel(char, String),
+}
+
+impl Val {
+    /// A length as text in project units, for the card and for values read as text.
+    pub(crate) fn in_units(&self, u: Units) -> Val {
+        match self {
+            Val::Metres(x) => Val::Lit(crate::ai::plan::length_text(*x, u)),
+            v => v.clone(),
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -865,8 +877,27 @@ fn glob(t: &str, v: &str) -> bool {
     }
 }
 
+/// Category of a word an AI filter names the kinds outside `cat_word` by: the table, its plural
+/// or a common name.
+fn kind_word(w: &str) -> Option<&'static str> {
+    let w = match w.replace(' ', "_").as_str() {
+        "footing" | "footings" => return Some("footing"),
+        "imported" | "mesh" | "meshes" => return Some("imported"),
+        "annotation" | "annotations" => "anno".to_string(),
+        "terrain" | "terrains" => "toposolid".to_string(),
+        "rebar" => "rebar_set".to_string(),
+        o => o.to_string(),
+    };
+    let table = |t: &str| crate::ai::rows::MORE_TABLES.into_iter().find(|x| *x == t);
+    table(&w)
+        .or_else(|| table(w.strip_suffix('s')?))
+        .or_else(|| table(w.strip_suffix("es")?))
+}
+
 fn cat_is(r: &Row, c: &str) -> bool {
-    r.cat == c || (c == "opening" && (r.cat == "door" || r.cat == "window"))
+    r.cat == c
+        || (c == "opening" && (r.cat == "door" || r.cat == "window"))
+        || (c == "footing" && (r.cat == "iso_footing" || r.cat == "strip_footing"))
 }
 
 /// Condition prepared once per query (keys, values, levels, numbers).
@@ -912,7 +943,10 @@ fn prep(e: &Expr, env: &Env) -> Pred {
             let t = lower(t);
             match t.strip_prefix('#') {
                 Some(id) => Pred::Id(id.to_string()),
-                None => Pred::Text(t),
+                None => match kind_word(&t).filter(|_| env.num == NumIn::Tool) {
+                    Some(c) => Pred::Or(vec![Pred::Cat(c), Pred::Text(t)]),
+                    None => Pred::Text(t),
+                },
             }
         }
         Expr::And(v) => Pred::And(v.iter().map(|x| prep(x, env)).collect()),
@@ -931,7 +965,7 @@ fn prep(e: &Expr, env: &Env) -> Pred {
             if k == "category" {
                 return Pred::Category {
                     ne: *op == Op::Ne,
-                    c: cat_word(v),
+                    c: cat_word(v).or_else(|| kind_word(&lv).filter(|_| env.num == NumIn::Tool)),
                 };
             }
             if v.is_empty() || ["\u{43f}\u{443}\u{441}\u{442}\u{43e}", "\u{43d}\u{435}\u{442}", "empty", "none"].contains(&lv.as_str()) {
@@ -965,9 +999,51 @@ impl<'a> Filter<'a> {
         }
     }
     pub fn test(&self, r: &Row) -> bool {
-        self.eval(&self.p, r)
+        self.eval(&self.p, r) == Some(true)
     }
-    fn eval(&self, p: &Pred, r: &Row) -> bool {
+    /// `None`: a level is asked of an element that has none, so neither `level=X` nor
+    /// `level!=X` nor `not level=X` takes it.
+    fn eval(&self, p: &Pred, r: &Row) -> Option<bool> {
+        let all = |v: &[Pred], stop: bool| {
+            let mut out = Some(!stop);
+            for x in v {
+                match self.eval(x, r) {
+                    Some(b) if b == stop => return Some(stop),
+                    Some(_) => {}
+                    None => out = None,
+                }
+            }
+            out
+        };
+        match p {
+            Pred::And(v) => all(v, false),
+            Pred::Or(v) => all(v, true),
+            Pred::Not(x) => self.eval(x, r).map(|b| !b),
+            Pred::Level { .. } if r.level == 0 => None,
+            _ => Some(self.leaf(p, r)),
+        }
+    }
+    /// The row passes by something the filter asks for, not only by what it excludes:
+    /// `category!=wall` and an empty filter pass a grid, but do not ask for it.
+    pub fn asks_for(&self, r: &Row) -> bool {
+        self.test(r) && self.asked(&self.p, r, true)
+    }
+    /// `p` is `hold` on the row: does a positive term make it so?
+    fn asked(&self, p: &Pred, r: &Row, hold: bool) -> bool {
+        match p {
+            Pred::And(v) | Pred::Or(v) => {
+                v.iter().any(|x| self.eval(x, r) == Some(hold) && self.asked(x, r, hold))
+            }
+            Pred::Not(x) => self.asked(x, r, !hold),
+            // `type=*` excludes nothing and asks for nothing
+            Pred::Field { op: Op::Eq, lv, .. } if lv.chars().all(|c| c == '*') => false,
+            Pred::Level { op, .. } | Pred::Field { op, .. } => (*op != Op::Ne) == hold,
+            Pred::Category { ne, .. } => *ne != hold,
+            Pred::Empty { op, .. } => (*op == Op::Ne) == hold,
+            Pred::Cat(_) | Pred::Id(_) | Pred::Text(_) => hold,
+        }
+    }
+    fn leaf(&self, p: &Pred, r: &Row) -> bool {
         let env = self.env;
         match p {
             Pred::Cat(c) => cat_is(r, c),
@@ -979,9 +1055,7 @@ impl<'a> Filter<'a> {
                     || builtin_type_names(r.cat).iter().any(|a| lower(a).contains(t.as_str()))
                     || r.props.iter().any(|p| lower(&p.1) == *t)
             }
-            Pred::And(v) => v.iter().all(|x| self.eval(x, r)),
-            Pred::Or(v) => v.iter().any(|x| self.eval(x, r)),
-            Pred::Not(x) => !self.eval(x, r),
+            Pred::And(_) | Pred::Or(_) | Pred::Not(_) => self.eval(p, r) == Some(true),
             Pred::Level { op, hits, has } => match op {
                 Op::Eq => hits.iter().any(|h| h.0 == r.level),
                 Op::Ne => !hits.iter().any(|h| h.0 == r.level),
@@ -1383,6 +1457,7 @@ fn length_or_num(key: &str, s: &str, u: Units, src: NumIn) -> Result<f64, QErr> 
 pub(crate) fn new_num(a: &Assign, cur: f64, u: Units, src: NumIn) -> Result<f64, QErr> {
     match &a.val {
         Val::Lit(s) => length_or_num(&a.key, s, u, src),
+        Val::Metres(x) => Ok(*x),
         Val::Rel(op, s) => {
             let y = if "*/%".contains(*op) {
                 plain_num_in(s, src).ok_or_else(|| QErr::new("query.err.nan").with("s", s))?
@@ -1405,6 +1480,7 @@ pub(crate) fn new_num(a: &Assign, cur: f64, u: Units, src: NumIn) -> Result<f64,
 fn lit(a: &Assign) -> Result<String, QErr> {
     match &a.val {
         Val::Lit(s) => Ok(s.clone()),
+        Val::Metres(x) => Ok(x.to_string()),
         Val::Rel(..) => Err(QErr::new("query.err.text_field").with("key", &a.key)),
     }
 }

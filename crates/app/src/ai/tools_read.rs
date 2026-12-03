@@ -9,7 +9,7 @@ use super::fmt::{self, Out, Reply};
 use super::plan::{self, ElRef, IdOrNew};
 use super::rows::{self, element_materials};
 use super::session::{Core, Done, FromWorker, Handler};
-use super::sets::{norm_cat, parse_cursor, parse_set, table_of, Key};
+use super::sets::{norm_cat, parse_cursor, parse_set, ref_cat, table_of, Key};
 use super::tools_write::target_of;
 use crate::query::{self, Row};
 use ddc_ai::catalog;
@@ -320,7 +320,7 @@ pub(super) fn category_fields(cat: &str) -> Option<J> {
         "comp" => json!({"create": ["type comp_type ref", "at [x,y,z]", "rotation", "host wall/floor/ceiling ref", level], "edit": ["parameters, replace_type, own fields: level, at, rotation, mirror"]}),
         "ceiling" => json!({"create": ["outer", "holes", "height above the level", "type slab_type ref or name", level], "edit": ["parameters, replace_type, own fields: level, outer, holes, height"]}),
         "roof" => json!({"create": ["ring [[x,y],...]", "slope degrees for all edges, none for flat", "overhang", "offset", "type slab_type ref or name", level], "edit": ["parameters, replace_type, own fields: slope in degrees, slopes per edge, ring, overhang, offset, fascia, level"]}),
-        "stair" => json!({"create": ["origin [x,y]", "angle", "shape straight|l|u|spiral (l, u: left, first; u: gap; spiral: radius and core in m, turn in rad)", level, "top_level"], "edit": ["parameters, own fields: material, level, top_level, origin, angle, width, tread, max_riser, stair_shape"]}),
+        "stair" => json!({"create": ["origin [x,y]", "angle in deg", "shape straight|l|u|spiral (l, u: left, first; u: gap; spiral: radius and core in m, turn in deg)", level, "top_level"], "edit": ["parameters, own fields: material, level, top_level, origin, angle in deg, width, tread, max_riser, stair_shape"]}),
         "mep" => json!({"create": ["system mep_system ref", "points [[x,y,z],...] absolute", "domain pipe|duct|tray|conduit (default pipe)", "pipe: dn, material", "duct/tray: width and height, or diameter for a round duct", "conduit: diameter", level], "edit": ["parameters, own fields: slope in percent, points, dn, material, system"], "prefer": "route_mep, supply_fixtures and power_devices route whole networks: state the intent, never hand-place points"}),
         "curtain" => json!({"create": ["a [x,y]", "b [x,y]", "height", "name", "spacing [u,v]", "mullion [w,d]", level], "edit": ["level", "name", "offset"]}),
         "railing" => json!({"create": [], "edit": ["parameters, own fields: material, path, height"]}),
@@ -448,10 +448,11 @@ fn query_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
     let fields = str_list(&a["fields"]);
     let levels = level_lookup(c);
     let level = |id: i64| levels.get(&id).cloned().unwrap_or_else(|| id.to_string());
-    let all = rows::rows(&c.ed);
+    let all = rows::listed(&c.ed);
     let env = query::Env::tool(&c.ed);
     let f = query::Filter::new(&q.expr, &env);
     let hits: Vec<&Row> = matching(&all, cx, |r| f.test(r))?;
+    let unasked = super::plan::unasked_keys(&c.ed, filter);
     let (mut by_level, mut by_type, mut by_cat): (
         HashMap<String, usize>,
         HashMap<String, usize>,
@@ -469,6 +470,7 @@ fn query_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
     super::view_tools::query_card(c, &all, filter, &q.expr, &keys);
     let marks = c.marks_of(&keys);
     let set = c.sets.add_marked(keys, fields.clone(), marks);
+    c.sets.note_unasked(set, unasked);
     let cols = columns(&fields);
     let rows_iter = hits.iter().map(|r| {
         cols.iter()
@@ -500,7 +502,7 @@ fn page(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
         .clone();
     let levels = level_lookup(c);
     let level = |id: i64| levels.get(&id).cloned().unwrap_or_else(|| id.to_string());
-    let all: Rc<Vec<Row>> = rows::rows(&c.ed);
+    let all: Rc<Vec<Row>> = rows::listed(&c.ed);
     let by_key: HashMap<(&'static str, i64), &Row> = all
         .iter()
         .map(|r| ((rows::key_of(r).table(), r.id()), r))
@@ -690,7 +692,7 @@ fn get_element(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
         }
     }
     let r = ElRef::parse(text).map_err(|e| e.0)?;
-    let cat = norm_cat(&r.cat).ok_or_else(|| format!("unknown category: {}", fmt::text(&r.cat)))?;
+    let cat = ref_cat(&r.cat).ok_or_else(|| format!("unknown category: {}", fmt::text(&r.cat)))?;
     let id = match r.id {
         IdOrNew::Id(i) => i,
         IdOrNew::New(n) => *c
@@ -735,7 +737,7 @@ const ROOM_TOL: f64 = 0.3;
 /// The row of a reference; an unknown one gets a reason the model can act on.
 fn locate(c: &Core, text: &str) -> Result<(Rc<Vec<Row>>, usize), String> {
     let r = ElRef::parse(text).map_err(|e| e.0)?;
-    let cat = norm_cat(&r.cat).ok_or_else(|| format!("unknown category: {}", fmt::text(&r.cat)))?;
+    let cat = ref_cat(&r.cat).ok_or_else(|| format!("unknown category: {}", fmt::text(&r.cat)))?;
     let id = match r.id {
         IdOrNew::Id(i) => i,
         IdOrNew::New(n) => *c
@@ -745,7 +747,7 @@ fn locate(c: &Core, text: &str) -> Result<(Rc<Vec<Row>>, usize), String> {
             .ok_or_else(|| format!("no new element n{n}"))?,
     };
     let table = table_of(cat);
-    let all = rows::rows(&c.ed);
+    let all = rows::listed(&c.ed);
     match all
         .iter()
         .position(|x| x.id() == id && rows::key_of(x).table() == table)
@@ -966,16 +968,16 @@ struct Sum {
 fn quantities(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
     // Both arguments are optional in the schema: no target is the whole model, a bare text is a
     // filter, and no `group_by` groups by category.
-    let keys: Vec<Key> = match &a["target"] {
-        J::Null => rows::rows(&c.ed).iter().map(rows::key_of).collect(),
-        J::String(f) => c
-            .resolve_target(&super::plan::Targets::Filter(f.clone()))
-            .map_err(|e| e.0)?,
-        t => {
-            let target = target_of(c, t)?;
-            c.resolve_target(&target).map_err(|e| e.0)?
-        }
+    let target = match &a["target"] {
+        J::Null => None,
+        J::String(f) => Some(super::plan::Targets::Filter(f.clone())),
+        t => Some(target_of(c, t)?),
     };
+    let keys: Vec<Key> = match &target {
+        None => rows::rows(&c.ed).iter().map(rows::key_of).collect(),
+        Some(t) => c.resolve_target(t).map_err(|e| e.0)?,
+    };
+    let unasked = target.map(|t| super::plan::unasked_of(&c.ed, &c.sets, &t)).unwrap_or_default();
     let group_by = match a["group_by"].as_str() {
         None => "cat",
         Some("category") => "cat",
@@ -1008,7 +1010,7 @@ fn quantities(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
             // every layer of an element reports the same face or plan area: take it once
             e.1 = e.1.max(q.area);
         }
-        let all = rows::rows(&c.ed);
+        let all = rows::listed(&c.ed);
         for r in all
             .iter()
             .filter(|r| wanted.contains(&(rows::key_of(r).table(), r.id())))
@@ -1060,6 +1062,7 @@ fn quantities(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
     let total = keys.len();
     let marks = c.marks_of(&keys);
     let set = c.sets.add_marked(keys, vec![], marks);
+    c.sets.note_unasked(set, unasked);
     let mut o = out(c);
     o.put("set", &json!(format!("s{set}")));
     o.put("total", &json!(total));

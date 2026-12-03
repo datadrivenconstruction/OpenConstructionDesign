@@ -130,7 +130,10 @@ pub(super) fn raise_held(db: &Connection, t: Target, all: &[Target], dz: f64) ->
     if crate::groups::is_pinned_in(db, table, id)? {
         return Err(Error::Invalid(format!("{}: {table} {id}", crate::groups::PINNED_MSG)));
     }
-    let on = |sql: &str| -> Result<bool, Error> { Ok(db.query_row(sql, [id], |r| r.get(0))?) };
+    // the host sets the height of these
+    if let Some((what, hosts)) = host_of(db, t, all)? {
+        return Err(Error::Invalid(format!("{what} {hosts}: lift {hosts} instead")));
+    }
     match t {
         Target::Opening(_) => {
             let (wall, sill, top, height): (i64, f64, f64, f64) = db.query_row(
@@ -153,12 +156,6 @@ pub(super) fn raise_held(db: &Connection, t: Target, all: &[Target], dz: f64) ->
                 return Ok(());
             }
         }
-        // the host sets the height of these: lift the host
-        Target::Footing(_) if on("SELECT col IS NOT NULL FROM iso_footing WHERE id=?1")? => return no(),
-        Target::Railing(_) if on("SELECT stair IS NOT NULL FROM railing WHERE id=?1")? => return no(),
-        Target::Brace(_) if on("SELECT ref_a IS NOT NULL OR ref_b IS NOT NULL FROM brace WHERE id=?1")? => {
-            return no()
-        }
         Target::Railing(_) => {
             db.execute("UPDATE railing_vertex SET z=z+?2 WHERE railing=?1", params![id, dz])?;
         }
@@ -177,6 +174,41 @@ pub(super) fn raise_held(db: &Connection, t: Target, all: &[Target], dz: f64) ->
         db.execute(&format!("UPDATE {table} SET {c}={c}+?2 WHERE id=?1"), params![id, dz])?;
     }
     Ok(())
+}
+
+/// The elements outside `all` that set the height of `t`: ("footing 3 stands under", "column 5").
+fn host_of(db: &Connection, t: Target, all: &[Target]) -> Result<Option<(String, String)>, Error> {
+    type Ends = (Option<String>, Option<i64>, Option<String>, Option<i64>);
+    let one = |sql: &str, id: i64| -> Result<Option<i64>, Error> {
+        Ok(db.query_row(sql, [id], |r| r.get(0))?)
+    };
+    Ok(match t {
+        Target::Footing(id) => one("SELECT col FROM iso_footing WHERE id=?1", id)?
+            .map(|c| (format!("footing {id} stands under"), format!("column {c}"))),
+        Target::Railing(id) => one("SELECT stair FROM railing WHERE id=?1", id)?
+            .map(|s| (format!("railing {id} stands on"), format!("stair {s}"))),
+        Target::Brace(id) => {
+            let (ha, ra, hb, rb): Ends = db.query_row(
+                "SELECT host_a,ref_a,host_b,ref_b FROM brace WHERE id=?1",
+                [id],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+            )?;
+            let mut names: Vec<String> = vec![];
+            for (h, r) in [(ha, ra), (hb, rb)] {
+                let Some(r) = r else { continue };
+                let (word, host) = match h.as_deref() {
+                    Some("column") => ("column", Target::Column(r)),
+                    _ => ("beam", Target::Beam(r)),
+                };
+                let name = format!("{word} {r}");
+                if !all.contains(&host) && !names.contains(&name) {
+                    names.push(name);
+                }
+            }
+            (!names.is_empty()).then(|| (format!("brace {id} is fixed to"), names.join(" and ")))
+        }
+        _ => None,
+    })
 }
 
 fn raise_points(db: &Connection, id: i64, dz: f64) -> Result<(), Error> {

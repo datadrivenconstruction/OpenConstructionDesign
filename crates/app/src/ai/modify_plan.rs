@@ -8,7 +8,7 @@
 //! drift apart. Lengths are metres, angles degrees counter-clockwise.
 
 use super::exec::ModelStep;
-use super::plan::{push, resolve, CompileCx, PlanError, Targets};
+use super::plan::{push, resolve_change, CompileCx, PlanError, Targets};
 use super::sets::Key;
 use ddc_ai::registry::{CmdError, ErrorCode};
 use super::form_cmds::{FormEdit, MassEditArgs};
@@ -667,7 +667,7 @@ pub fn compile(
         a,
         ModifyAct::Offset { .. } | ModifyAct::Split { .. } | ModifyAct::Divide { .. }
     );
-    let keys = resolve(cx, target)?;
+    let keys = resolve_change(cx, target)?;
     let mut targets = Vec::with_capacity(keys.len());
     let mut rows = vec![];
     let make = matches!(a, ModifyAct::MakeFamily { .. });
@@ -676,12 +676,19 @@ pub fn compile(
         a,
         ModifyAct::Trim { .. } | ModifyAct::Extend { .. } | ModifyAct::Align { .. }
     );
-    for (i, k) in keys.iter().enumerate() {
+    // a filter also finds what only follows its host (rebar): left out and named, not a refusal
+    let named = matches!(target, Targets::Refs(_));
+    let mut left_out = vec![];
+    for k in &keys {
         // masses and solids have no modify target (the capture reads the rows); a pin needs no
         // move target either: every kind the model can pin is lockable, levels included
         if make || (pin && target_of(k).is_none() && cx.ed.model.can_pin(k.table())) {
             rows.push((k.table(), k.id));
             cx.declared.insert((k.table().to_string(), k.id));
+            continue;
+        }
+        if !named && target_of(k).is_none() && super::rows::MORE_TABLES.contains(&k.table()) {
+            left_out.push(*k);
             continue;
         }
         let flip_ok = !matches!(a, ModifyAct::Flip { .. }) || flippable(&cx.ed.model, k)?;
@@ -691,9 +698,16 @@ pub fn compile(
         targets.push(t);
         rows.push((k.table(), k.id));
         // the second line of an extend or align stays as it is
-        if i == 0 || !two || matches!(a, ModifyAct::Trim { .. }) {
+        if rows.len() == 1 || !two || matches!(a, ModifyAct::Trim { .. }) {
             cx.declared.insert((k.table().to_string(), k.id));
         }
+    }
+    if let (true, Some(k)) = (rows.is_empty(), left_out.first()) {
+        return Err(PlanError(format!("{} cannot be changed by {}", k.text(), a.ui_command())));
+    }
+    for k in &left_out {
+        let why = format!("it follows its host: {} is not for it", a.ui_command());
+        cx.skips.push(super::rel_value::Skip { cat: k.cat.to_string(), id: k.id, why });
     }
     let fits = |t: &str| t == "wall" || ddc_model::LINE_KINDS.contains(&t);
     if one_line && !matches!(rows.as_slice(), [(t, _)] if fits(t)) {
@@ -701,7 +715,7 @@ pub fn compile(
             "args.target: {} needs exactly one wall or line element ({}), got {} element(s)",
             a.ui_command(),
             ddc_model::LINE_KINDS.join(", "),
-            keys.len()
+            rows.len()
         )));
     }
     if two && !(rows.len() == 2 && rows.iter().all(|r| fits(r.0))) {

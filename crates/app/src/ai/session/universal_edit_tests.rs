@@ -167,3 +167,466 @@ fn the_selection_names_every_kind() {
         assert_eq!(keys.iter().map(|k| (k.table(), k.id)).collect::<Vec<_>>(), vec![(t, 7)], "{t}");
     }
 }
+
+#[test]
+fn create_takes_rebar_annotations_and_dimensions_and_undo_removes_them() {
+    let fx = crate::geom_props::tests::fixture();
+    let (mut ed, ids) = (fx.ed, fx.ids);
+    let (beam, slab, wall) = (ids["beam"], ids["slab"], ids["wall"]);
+    for (t, item) in [
+        ("rebar_set", json!({"host": format!("beam:{beam}"), "layout": "stirrup", "type": "8", "spacing": 0.15})),
+        ("rebar_set", json!({"host": format!("beam:{beam}"), "layout": "long", "type": "16", "count": 3, "pos": "top"})),
+        ("rebar_set", json!({"host": format!("floor:{slab}"), "layout": "area", "type": "10", "faces": "bottom"})),
+        ("anno", json!({"at": [1, 2], "text": "Check on site"})),
+        ("anno", json!({"kind": "region", "ring": [[0, 0], [2, 0], [2, 2]], "fill": "hatch"})),
+        ("anno", json!({"kind": "cloud", "ring": [[0, 0], [2, 0], [2, 2]], "mark": "A"})),
+        ("dim", json!({"refs": [[0, -2], [4, -2]], "offset": 1.0})),
+        ("dim", json!({"refs": [{"wall": format!("wall:{wall}"), "end": 0}, {"wall": format!("wall:{wall}"), "end": 1}]})),
+    ] {
+        let before = rows_of(&ed, t);
+        let mut r = PureRun::of_editor(&ed, &format!("uni_new_{t}"));
+        let o = r.call("describe_category", &json!({"cat": t}));
+        assert!(!o.is_error, "{t}: {}", o.text);
+        let o = r.call("create_elements", &json!({"title": "t", "cat": t, "items": [item]}));
+        assert!(!o.is_error, "{t}: {}", o.text);
+        assert!(o.text.contains(&format!("{t}:")), "{t}: {}", o.text);
+        applied(&r, &mut ed);
+        assert_eq!(rows_of(&ed, t).len(), before.len() + 1, "{t} {item}");
+        ed.undo();
+        assert_eq!(rows_of(&ed, t), before, "{t}");
+    }
+    for (t, item, why) in [
+        ("rebar_set", json!({"host": format!("room:{}", ids["room"]), "type": "8"}), "cannot hold rebar"),
+        ("rebar_set", json!({"host": format!("beam:{beam}"), "type": "no such bar"}), "no rebar type"),
+        ("anno", json!({"kind": "poem", "at": [0, 0]}), "poem"),
+        ("dim", json!({"refs": [[0, 0], [1, 0]], "colour_of_joy": 1}), "colour_of_joy"),
+    ] {
+        let mut r = PureRun::of_editor(&ed, "uni_new_bad");
+        let o = r.call("create_elements", &json!({"title": "t", "cat": t, "items": [item]}));
+        assert!(o.is_error && o.text.contains(why), "{t}: {}", o.text);
+    }
+}
+
+/// The fixture with the kinds it lacks.
+fn every_kind() -> (Editor, std::collections::HashMap<&'static str, i64>) {
+    use ddc_model::{AnnoShape, AnnoView, RebarFaces, RebarLayout, RebarSetSpec, TextNote, ZoneSpec};
+    let fx = crate::geom_props::tests::fixture();
+    let (mut ed, mut ids) = (fx.ed, fx.ids);
+    let (lv, slab) = (ed.level, ids["slab"]);
+    let (room, beam) = (ids["room"], ids["beam"]);
+    let m = &mut ed.model;
+    let zone = ZoneSpec { name: "Z".into(), rooms: vec![room] };
+    ids.insert("zone", m.add_zone(&zone).unwrap());
+    let rtype = m.rebar_types().unwrap()[0].id;
+    let layout = RebarLayout::Area { faces: RebarFaces::Both, angle: 0.0, spacing: 0.2, minor_type: rtype, minor_spacing: 0.2 };
+    let set = RebarSetSpec { host_kind: "slab".into(), host: slab, rtype, layout, mark: None };
+    ids.insert("rebar_set", m.add_rebar_sets(&[set]).unwrap()[0]);
+    let note = AnnoShape::Text(TextNote::new((1.0, 1.0), "n"));
+    ids.insert("anno", m.add_anno(AnnoView::Plan(lv), &note, None, None).unwrap());
+    let adj = ddc_model::AnalyticalAdj { start: (0.0, 0.0, 0.1), ..Default::default() };
+    m.set_analytical_adj("beam", &[beam], adj).unwrap();
+    let id = m.sql().query_row("SELECT max(id) FROM analytical_adj", [], |r| r.get(0)).unwrap();
+    ids.insert("analytical_adj", id);
+    ed.reload().unwrap();
+    (ed, ids)
+}
+
+#[test]
+fn filters_and_queries_list_every_kind() {
+    use crate::ai::rows;
+    let (ed, ids) = every_kind();
+    for t in rows::MORE_TABLES {
+        let id = ids[t];
+        for filter in [format!("category={t}"), t.to_string(), format!("{t}s")] {
+            let mut r = PureRun::of_editor(&ed, "uni_list");
+            let o = r.call("query_elements", &json!({"filter": filter}));
+            assert!(!o.is_error && o.text.contains(&format!("{t}:{id}\"")), "{filter}: {}", o.text);
+        }
+        let mut r = PureRun::of_editor(&ed, "uni_get");
+        let o = r.call("get_element", &json!({"ref": format!("{t}:{id}")}));
+        assert!(!o.is_error, "{t}: {}", o.text);
+        let key = crate::ai::sets::Key { cat: t, id };
+        assert!(rows::marks(&ed).contains_key(&(t, id)), "{t}: a frozen set would lose it");
+        assert!(rows::sel_of(key).is_some(), "{t}");
+    }
+    // every kind of the editor is in exactly one of the two lists
+    for f in crate::elem::FAMILIES {
+        let n = rows::ELEMENT_TABLES.iter().chain(&rows::MORE_TABLES).filter(|t| **t == f.table).count();
+        let own = matches!(f.table, "solid" | "mass");
+        assert_eq!(n, usize::from(!own), "{}", f.table);
+    }
+    // the list the totals are made of stays as it was
+    assert!(rows::rows(&ed).iter().all(|r| !rows::MORE_TABLES.contains(&r.cat)));
+}
+
+#[test]
+fn a_filter_moves_and_deletes_the_kinds_outside_the_old_list_and_undo_restores() {
+    let (mut ed, ids) = every_kind();
+    let id = ids["brace"];
+    let before = rows_of(&ed, "brace");
+    let mut r = PureRun::of_editor(&ed, "uni_filter_move");
+    let o = r.call(
+        "move_elements",
+        &json!({"title": "t", "target": {"filter": "category=brace"}, "by": [1.5, 0.0, 0.0]}),
+    );
+    assert!(!o.is_error, "{}", o.text);
+    let x0 = num(&ed, "SELECT ax FROM brace WHERE id=?1", id);
+    applied(&r, &mut ed);
+    assert!((num(&ed, "SELECT ax FROM brace WHERE id=?1", id) - x0 - 1.5).abs() < 1e-9);
+    ed.undo();
+    assert_eq!(rows_of(&ed, "brace"), before);
+    for (filter, t) in [("category=raft", "raft"), ("category=annotation", "anno"), ("category=footing", "iso_footing")] {
+        let before = rows_of(&ed, t);
+        let mut r = PureRun::of_editor(&ed, "uni_filter_del");
+        let o = r.call("delete_elements", &json!({"title": "t", "target": {"filter": filter}}));
+        assert!(!o.is_error, "{filter}: {}", o.text);
+        applied(&r, &mut ed);
+        assert!(rows_of(&ed, t).is_empty(), "{filter}");
+        ed.undo();
+        assert_eq!(rows_of(&ed, t), before, "{filter}");
+    }
+}
+
+/// The fixture with the kinds it lacks and an empty level "Upper".
+fn with_upper() -> (Editor, std::collections::HashMap<&'static str, i64>) {
+    let (mut ed, ids) = every_kind();
+    ed.model.add_level("Upper", 30.0).unwrap();
+    ed.reload().unwrap();
+    (ed, ids)
+}
+
+#[test]
+fn an_element_without_a_level_passes_no_level_filter() {
+    let (ed, ids) = with_upper();
+    let here: String =
+        ed.model.sql().query_row("SELECT name FROM level WHERE id=?1", [ed.level], |r| r.get(0)).unwrap();
+    for filter in [
+        "level!=\"Upper\"".to_string(),
+        "not level=\"Upper\"".to_string(),
+        format!("not (level=\"Upper\" or not level=\"{here}\")"),
+    ] {
+        let listed = |kind: &str| {
+            let mut r = PureRun::of_editor(&ed, "uni_no_level");
+            let o = r.call("query_elements", &json!({"filter": format!("({filter}) and category={kind}")}));
+            o.text.contains(&format!("{kind}:{}\"", ids[kind]))
+        };
+        assert!(listed("raft") && listed("wall"), "{filter}");
+        for kind in ["zone", "grid", "ref_plane", "rebar_set", "analytical_adj", "toposolid"] {
+            assert!(!listed(kind), "{filter}: {kind}");
+        }
+    }
+}
+
+#[test]
+fn a_delete_by_another_level_keeps_what_has_no_level() {
+    let (mut ed, _) = with_upper();
+    let free = ["zone", "grid", "ref_plane", "toposolid"];
+    let before = free.map(|t| rows_of(&ed, t));
+    let mut r = PureRun::of_editor(&ed, "uni_del_level");
+    let kinds = "category=raft or category=zone or category=grid or category=ref_plane or category=toposolid";
+    let filter = format!("level!=\"Upper\" and ({kinds})");
+    let o = r.call("delete_elements", &json!({"title": "t", "target": {"filter": filter}}));
+    assert!(!o.is_error, "{}", o.text);
+    applied(&r, &mut ed);
+    assert!(rows_of(&ed, "raft").is_empty());
+    assert_eq!(free.map(|t| rows_of(&ed, t)), before);
+}
+
+#[test]
+fn a_move_by_filter_leaves_rebar_out_and_names_it() {
+    let (mut ed, ids) = every_kind();
+    let (bars, x0) = (rows_of(&ed, "rebar_set"), rows_of(&ed, "brace"));
+    let mut r = PureRun::of_editor(&ed, "uni_move_bars");
+    let target = json!({"filter": "category=brace or category=rebar_set"});
+    let o = r.call("move_elements", &json!({"title": "t", "target": target, "by": [1.5, 0.0, 0.0]}));
+    assert!(!o.is_error && o.text.contains("it follows its host"), "{}", o.text);
+    applied(&r, &mut ed);
+    assert_ne!(rows_of(&ed, "brace"), x0);
+    assert_eq!(rows_of(&ed, "rebar_set"), bars);
+    for target in [json!({"filter": "category=rebar_set"}), json!({"refs": [format!("rebar_set:{}", ids["rebar_set"])]})] {
+        let mut r = PureRun::of_editor(&ed, "uni_move_bars_only");
+        let o = r.call("move_elements", &json!({"title": "t", "target": target, "by": [1.5, 0.0, 0.0]}));
+        assert!(o.is_error, "{}", o.text);
+    }
+}
+
+/// The filters of the editor and its line tools together: the line element the filter names is
+/// the one line, what has no level or follows its host is not a second one.
+#[test]
+fn an_offset_by_filter_takes_the_one_line_the_level_filter_leaves() {
+    let (mut ed, _) = with_upper();
+    let (seps, planes, bars) =
+        (rows_of(&ed, "room_sep"), rows_of(&ed, "ref_plane"), rows_of(&ed, "rebar_set"));
+    assert_eq!((seps.len(), planes.is_empty()), (1, false));
+    let call = |ed: &Editor, filter: &str, name: &str| {
+        let mut r = PureRun::of_editor(ed, name);
+        let target = json!({"filter": filter});
+        let o = r.call("offset_wall", &json!({"title": "t", "target": target, "distance": 0.5, "side": "left"}));
+        (r, o)
+    };
+    for (filter, left_out) in [
+        ("level!=\"Upper\" and (category=room_sep or category=ref_plane)", false),
+        ("category=room_sep or category=rebar_set", true),
+    ] {
+        let (r, o) = call(&ed, filter, "uni_offset_line");
+        assert!(!o.is_error, "{filter}: {}", o.text);
+        assert_eq!(o.text.contains("it follows its host"), left_out, "{filter}: {}", o.text);
+        applied(&r, &mut ed);
+        assert_eq!(rows_of(&ed, "room_sep").len(), 2, "{filter}");
+        assert_eq!((rows_of(&ed, "ref_plane"), rows_of(&ed, "rebar_set")), (planes.clone(), bars.clone()));
+        ed.undo();
+        assert_eq!(rows_of(&ed, "room_sep"), seps, "{filter}");
+    }
+    // without the level term both are lines, which is one too many
+    let (_, o) = call(&ed, "category=room_sep or category=ref_plane", "uni_offset_two");
+    assert!(o.is_error && o.text.contains("exactly one wall or line element"), "{}", o.text);
+}
+
+/// The first line of an extend is found by reference, the second stays as it is.
+#[test]
+fn an_extend_changes_only_its_first_line() {
+    let mut ed = Editor::new_in_memory().unwrap();
+    let a = ed.model.add_ref_plane("A", (0.0, 0.0), (4.0, 0.0)).unwrap();
+    let b = ed.model.add_ref_plane("B", (6.0, -3.0), (6.0, 3.0)).unwrap();
+    ed.reload().unwrap();
+    let before = rows_of(&ed, "ref_plane");
+    let mut r = PureRun::of_editor(&ed, "uni_extend");
+    let o = r.call(
+        "extend_line",
+        &json!({"title": "t", "line": format!("ref_plane:{a}"), "to": format!("ref_plane:{b}"), "line_at": [3.0, 0.0], "to_at": [6.0, 0.0]}),
+    );
+    assert!(!o.is_error, "{}", o.text);
+    applied(&r, &mut ed);
+    let after = rows_of(&ed, "ref_plane");
+    assert_ne!(after[0], before[0]);
+    assert_eq!(after[1], before[1]);
+}
+
+/// A raft, and a grid line and a reference plane that are not parts of the building.
+fn raft_and_axes() -> Editor {
+    let mut ed = Editor::new_in_memory().unwrap();
+    let m = &mut ed.model;
+    let level = m.add_level("L1", 0.0).unwrap();
+    let raft = ddc_model::RaftSpec {
+        level,
+        ring: vec![(0.0, 0.0), (6.0, 0.0), (6.0, 6.0), (0.0, 6.0)],
+        thickness: 0.4,
+        edge_width: 0.0,
+        edge_depth: 0.0,
+        top_offset: 0.0,
+        material: "concrete".into(),
+    };
+    m.add_raft(&raft).unwrap();
+    m.add_grid(&ddc_model::GridSpec::line("E1", (40.0, 0.0), (40.0, 10.0))).unwrap();
+    m.add_ref_plane("E1", (50.0, 0.0), (50.0, 10.0)).unwrap();
+    ed.reload().unwrap();
+    ed
+}
+
+/// Outline points of every raft, in order.
+fn raft_points(ed: &Editor) -> Vec<(i64, f64, f64)> {
+    let mut st = ed.model.sql().prepare("SELECT raft, x, y FROM raft_vertex ORDER BY raft, idx").unwrap();
+    let v = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).unwrap();
+    v.map(Result::unwrap).collect()
+}
+
+fn changes(text: &str) -> serde_json::Value {
+    serde_json::from_str::<serde_json::Value>(text).unwrap()["changes"].clone()
+}
+
+#[test]
+fn the_reply_counts_what_it_did_to_every_kind() {
+    let (ed0, ids) = every_kind();
+    drop(ed0);
+    for t in crate::ai::rows::MORE_TABLES {
+        let (mut ed, _) = every_kind();
+        let tables: Vec<&str> = crate::ai::rows::ELEMENT_TABLES
+            .into_iter()
+            .chain(crate::ai::rows::MORE_TABLES)
+            .chain(crate::ai::rows::GEOMETRY_TABLES)
+            .collect();
+        let total = |ed: &Editor| tables.iter().map(|t| rows_of(ed, t).len()).sum::<usize>();
+        let before = total(&ed);
+        let target = json!({"refs": [format!("{t}:{}", ids[t])]});
+        let mut r = PureRun::of_editor(&ed, "uni_count_del");
+        let o = r.call("delete_elements", &json!({"title": "t", "target": target}));
+        assert!(!o.is_error, "{t}: {}", o.text);
+        applied(&r, &mut ed);
+        let gone = before - total(&ed);
+        assert!(gone >= 1, "{t}");
+        assert_eq!(changes(&o.text)["deleted"], json!(gone), "{t}: {}", o.text);
+
+        // rebar and analytical ends follow their host, a zone has no place of its own
+        if ["rebar_set", "analytical_adj", "zone"].contains(&t) {
+            continue;
+        }
+        let (ed, _) = every_kind();
+        let mut r = PureRun::of_editor(&ed, "uni_count_move");
+        let o = r.call("move_elements", &json!({"title": "t", "target": target, "by": [1.0, 0.0, 0.0]}));
+        assert!(!o.is_error, "{t}: {}", o.text);
+        assert!(changes(&o.text)["changed"].as_u64() >= Some(1), "{t}: {}", o.text);
+        assert_eq!(changes(&o.text)["deleted"], json!(0), "{t}: {}", o.text);
+    }
+    // nothing else in the model: exactly the raft
+    let ed = raft_and_axes();
+    let mut r = PureRun::of_editor(&ed, "uni_count_raft");
+    let o = r.call("move_elements", &json!({"title": "t", "target": {"refs": ["raft:1"]}, "by": [1.0, 0.0, 0.0]}));
+    assert_eq!(changes(&o.text), json!({"created": 0, "changed": 1, "deleted": 0}), "{}", o.text);
+    let item = json!({"ring": [[0, 80], [5, 80], [5, 85], [0, 85]], "thickness": 0.3});
+    let mut r = PureRun::of_editor(&ed, "uni_count_new");
+    let o = r.call("create_elements", &json!({"title": "t", "cat": "raft", "items": [item]}));
+    assert!(!o.is_error, "{}", o.text);
+    assert_eq!(changes(&o.text)["created"], json!(1), "{}", o.text);
+}
+
+#[test]
+fn a_filter_that_only_excludes_changes_no_axes() {
+    let axes = |ed: &Editor| ["grid", "ref_plane"].map(|t| rows_of(ed, t));
+    for filter in ["category!=wall", "name!=zzz", "type!=zzz", "not category=wall", "not name=zzz", "type=*"] {
+        let calls = [
+            ("delete_elements", json!({"title": "t"})),
+            ("move_elements", json!({"title": "t", "by": [1.0, 0.0, 0.0]})),
+        ];
+        for (tool, args) in calls {
+            for by_set in [false, true] {
+                let mut ed = raft_and_axes();
+                let (rafts, points, before) = (rows_of(&ed, "raft"), raft_points(&ed), axes(&ed));
+                let mut r = PureRun::of_editor(&ed, "uni_exclude");
+                let mut args = args.clone();
+                args["target"] = json!({"filter": filter});
+                if by_set {
+                    let o = r.call("query_elements", &json!({"filter": filter}));
+                    assert!(!o.is_error && o.text.contains("grid:"), "{filter}: a query still lists it: {}", o.text);
+                    args["target"] = json!({"set": "s1"});
+                }
+                let o = r.call(tool, &args);
+                let what = format!("{tool} {filter} by set {by_set}: {}", o.text);
+                assert!(!o.is_error && o.text.contains("only excludes") && o.text.contains("grid:"), "{what}");
+                applied(&r, &mut ed);
+                let (rafts_now, points_now) = (rows_of(&ed, "raft"), raft_points(&ed));
+                if tool == "delete_elements" {
+                    assert!(rafts_now.is_empty() && points_now.is_empty(), "{what}");
+                } else {
+                    assert_eq!(rafts_now.len(), rafts.len(), "{what}");
+                    assert!(!points.is_empty() && points_now.len() == points.len(), "{what}");
+                    for (p, q) in points.iter().zip(&points_now) {
+                        assert_eq!(p.0, q.0, "{what}");
+                        assert!((q.1 - p.1 - 1.0).abs() < 1e-9 && (q.2 - p.2).abs() < 1e-9, "{what}");
+                    }
+                }
+                assert_eq!(axes(&ed), before, "{what}");
+            }
+        }
+    }
+    // a category or an id that is named is taken
+    for target in [json!({"filter": "category=grid"}), json!({"filter": "grid and name!=zzz"}), json!({"refs": ["grid:1"]})] {
+        let mut ed = raft_and_axes();
+        let mut r = PureRun::of_editor(&ed, "uni_named");
+        let o = r.call("delete_elements", &json!({"title": "t", "target": target}));
+        assert!(!o.is_error, "{target}: {}", o.text);
+        applied(&r, &mut ed);
+        assert!(rows_of(&ed, "grid").is_empty(), "{target}");
+        assert_eq!(rows_of(&ed, "ref_plane").len(), 1, "{target}");
+    }
+}
+
+#[test]
+fn only_a_positive_term_asks_for_what_is_not_building() {
+    use crate::ai::{plan::unasked_keys, rows};
+    let (ed, ids) = every_kind();
+    for t in rows::NOT_BUILDING {
+        let key = crate::ai::sets::Key { cat: t, id: ids[t] };
+        for f in ["category!=wall".to_string(), "not wall".into(), format!("category={t} and name!=zzz or type!=zzz")] {
+            let left = unasked_keys(&ed, &f).contains(&key);
+            assert_eq!(left, !f.contains("category="), "{t}: {f}");
+        }
+    }
+    assert!(unasked_keys(&ed, "category!=wall").iter().all(|k| rows::NOT_BUILDING.contains(&k.cat)));
+}
+
+#[test]
+fn the_stair_help_names_the_unit_of_its_angle_for_create_and_edit() {
+    let mut r = PureRun::of_editor(&crate::geom_props::tests::fixture().ed, "uni_stair_help");
+    let o = r.call("describe_category", &json!({"cat": "stair"}));
+    assert!(!o.is_error && o.text.matches("angle in deg").count() == 2, "{}", o.text);
+}
+
+fn two_levels() -> Editor {
+    let mut ed = Editor::new_in_memory().unwrap();
+    ed.model.add_level("L1", 0.0).unwrap();
+    ed.model.add_level("L2", 3.0).unwrap();
+    ed.reload().unwrap();
+    ed
+}
+
+#[test]
+fn a_stair_is_created_in_degrees() {
+    let pi = std::f64::consts::PI;
+    for (item, angle, turn) in [
+        (json!({"origin": [0, 0], "angle": 90}), pi / 2.0, None),
+        (json!({"origin": [0, 0], "angle": -45, "shape": "l"}), -pi / 4.0, None),
+        (json!({"origin": [0, 0], "angle": 30, "shape": "spiral", "radius": 1.6, "core": 0.3, "turn": 270, "width": 1.3}), pi / 6.0, Some(1.5 * pi)),
+    ] {
+        let mut ed = two_levels();
+        let mut r = PureRun::of_editor(&ed, "uni_stair_deg");
+        let mut it = item.clone();
+        it["level"] = json!("L1");
+        it["top_level"] = json!("L2");
+        let o = r.call("create_elements", &json!({"title": "t", "cat": "stair", "items": [it]}));
+        assert!(!o.is_error, "{item}: {}", o.text);
+        applied(&r, &mut ed);
+        let id = ed.model.sql().query_row("SELECT max(id) FROM stair", [], |r| r.get(0)).unwrap();
+        let s = ed.model.stair(id).unwrap();
+        assert!((s.angle - angle).abs() < 1e-9, "{item}: {}", s.angle);
+        if let Some(want) = turn {
+            let ddc_model::StairShape::Spiral { turn, .. } = s.shape else { panic!("{item}") };
+            assert!((turn - want).abs() < 1e-9, "{item}: {turn}");
+        }
+    }
+    let mut r = PureRun::of_editor(&two_levels(), "uni_stair_deg_help");
+    let o = r.call("describe_category", &json!({"cat": "stair"}));
+    assert!(o.text.contains("turn in deg") && !o.text.contains("in rad"), "{}", o.text);
+}
+
+#[test]
+fn a_spiral_of_544_degrees_over_three_metres_is_refused() {
+    let mut r = PureRun::of_editor(&two_levels(), "uni_spiral_low");
+    let item = json!({"origin": [8, 0], "level": "L1", "top_level": "L2", "angle": 0, "shape": "spiral", "radius": 1.1,
+        "core": 0.3, "turn": 544.3, "width": 0.8, "max_riser": 0.15, "landing": 1.2});
+    let o = r.call("create_elements", &json!({"title": "t", "cat": "stair", "items": [item]}));
+    // 3 m over 544.3 degrees climb 1.98 m a turn; read as radians it would be 0.03 m
+    assert!(o.is_error && o.text.contains("rise per turn 1.98 m"), "{}", o.text);
+}
+
+#[test]
+fn a_rebar_mesh_angle_is_created_in_degrees() {
+    let fx = crate::geom_props::tests::fixture();
+    let (mut ed, ids) = (fx.ed, fx.ids);
+    let mut r = PureRun::of_editor(&ed, "uni_mesh_angle");
+    let o = r.call("describe_category", &json!({"cat": "rebar_set"}));
+    assert!(o.text.contains("angle degrees"), "{}", o.text);
+    let item = json!({"host": format!("floor:{}", ids["slab"]), "layout": "area", "type": "10", "angle": 45});
+    let o = r.call("create_elements", &json!({"title": "t", "cat": "rebar_set", "items": [item]}));
+    assert!(!o.is_error, "{}", o.text);
+    applied(&r, &mut ed);
+    let a = num(&ed, "SELECT angle FROM rebar_set WHERE host_kind='slab' AND host=?1", ids["slab"]);
+    assert!((a - std::f64::consts::FRAC_PI_4).abs() < 1e-9, "{a}");
+}
+
+#[test]
+fn a_refused_lift_names_the_host() {
+    let fx = crate::geom_props::tests::fixture();
+    let (mut ed, ids) = (fx.ed, fx.ids);
+    let (stair, lv) = (ids["stair"], ed.level);
+    let tpl = ddc_model::RailingSpec::new(lv, ddc_model::RailingHost::Path(vec![]));
+    let [id, _] = ed.model.add_stair_railings(stair, &tpl).unwrap();
+    ed.reload().unwrap();
+    let before = rows_of(&ed, "railing");
+    let mut r = PureRun::of_editor(&ed, "uni_lift_host");
+    let o = r.call(
+        "move_elements",
+        &json!({"title": "t", "target": {"refs": [format!("railing:{id}")]}, "by": [0.0, 0.0, 0.5]}),
+    );
+    assert!(o.is_error && o.text.contains(&format!("lift stair {stair} instead")), "{}", o.text);
+    assert_eq!(rows_of(&ed, "railing"), before);
+}

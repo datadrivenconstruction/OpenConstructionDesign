@@ -97,7 +97,7 @@ fn written(op: &PlanOp) -> Vec<(&str, Src)> {
             .filter(|a| a.key.eq_ignore_ascii_case("material"))
             .filter_map(|a| match &a.val {
                 Val::Lit(t) => Some((t.as_str(), Src::Project)),
-                Val::Rel(..) => None,
+                Val::Rel(..) | Val::Metres(_) => None,
             })
             .collect(),
         PlanOp::Create { items, .. } => items

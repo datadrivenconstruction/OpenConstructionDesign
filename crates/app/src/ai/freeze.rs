@@ -78,6 +78,8 @@ pub fn freeze(ed: &Editor, sets: Option<&Sets>, env: &Envelope) -> Result<Envelo
 fn filter_refs(ed: &Editor, cat: Option<Cat>, query: &str) -> Result<Vec<Ref>, Rejection> {
     let keys = filter_keys(ed, query)
         .map_err(|e| Rejection::new(Code::Invalid).got(format!("filter \"{query}\": {e}")))?;
+    let unasked: std::collections::HashSet<Key> = super::plan::unasked_keys(ed, query).into_iter().collect();
+    let keys: Vec<Key> = keys.into_iter().filter(|k| !unasked.contains(k)).collect();
     let refs = key_refs(&keys, cat).map_err(|e| Rejection::new(Code::Unsupported).got(e))?;
     if refs.is_empty() {
         return Err(Rejection::new(Code::NotFound)
@@ -107,7 +109,8 @@ fn set_refs(ed: &Editor, sets: Option<&Sets>, name: &str) -> Result<Vec<Ref>, Re
             if gone.len() == 1 { "s" } else { "" }
         )));
     }
-    let refs = key_refs(&s.keys, None).map_err(|e| Rejection::new(Code::Unsupported).got(e))?;
+    let keys: Vec<Key> = s.keys.iter().filter(|k| !s.unasked.contains(k)).copied().collect();
+    let refs = key_refs(&keys, None).map_err(|e| Rejection::new(Code::Unsupported).got(e))?;
     if refs.is_empty() {
         return Err(Rejection::new(Code::NotFound).got(format!("set \"{name}\" is empty")));
     }
