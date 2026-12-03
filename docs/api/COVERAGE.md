@@ -3,12 +3,12 @@
 Generated from `crates/ai/data/ui_coverage.tsv` by `crates/ai/tests/ui_coverage.rs`;
 edit the table, then run that test with `DDC_BLESS_COVERAGE=1`.
 
-577 commands: 131 with an API tool, 315 UI-only, 131 model edits without an API form yet.
+579 commands: 131 with an API tool, 317 UI-only, 131 model edits without an API form yet.
 
 | Kind | Meaning | Commands |
 |---|---|---|
 | api | an API tool does the same | 131 |
-| view | UI-only: changes the view or the display, not the model | 107 |
+| view | UI-only: changes the view or the display, not the model | 109 |
 | nav | UI-only: moves around the project: views, levels, tabs | 36 |
 | dialog | UI-only: opens a window; its edits are their own commands | 85 |
 | select | UI-only: changes the selection, which the API names by reference instead | 14 |
@@ -222,6 +222,8 @@ edit the table, then run that test with `DDC_BLESS_COVERAGE=1`.
 | `edit.select_all` | select |  | select all visible |
 | `edit.undo` | session |  | undo history |
 | `elem.panel_select_wall` | select |  | selects host wall of curtain panel |
+| `erp.check` | view |  | checks a copy of the model, shows what is ready for the ERP |
+| `erp.panel` | view |  | ERP page of the right dock |
 | `file.deliver` | api | `deliver_project` | delivery package window; writes the files |
 | `file.ifc_replace_original` | file |  | toggle save-over-original target |
 | `file.import` | file |  | pick file, import as new project |

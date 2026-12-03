@@ -38,11 +38,16 @@ pub fn blocks(f: &Finding, allow_unreviewed: bool) -> bool {
     }
 }
 
+/// (blocking, the rest): what the gate decides with, also what the ERP page lists.
+pub fn findings(m: &Model, allow_unreviewed: bool) -> Result<(Vec<Finding>, Vec<Finding>), String> {
+    let found = run_all(m, Some(&RULES), &CheckScope::All, LIMIT).map_err(|e| e.to_string())?;
+    Ok(found.into_iter().partition(|f| blocks(f, allow_unreviewed)))
+}
+
 /// (blocking, the rest), each as `to_json`.
 pub fn run(m: &Model, allow_unreviewed: bool) -> Result<(Vec<Value>, Vec<Value>), String> {
-    let found = run_all(m, Some(&RULES), &CheckScope::All, LIMIT).map_err(|e| e.to_string())?;
-    let (stop, rest): (Vec<&Finding>, Vec<&Finding>) = found.iter().partition(|f| blocks(f, allow_unreviewed));
+    let (stop, rest) = findings(m, allow_unreviewed)?;
     let cat = ddc_ui::Catalog::new(ddc_ui::Lang::En);
-    let js = |v: Vec<&Finding>| v.into_iter().map(|f| to_json(f, &cat)).collect();
+    let js = |v: Vec<Finding>| v.iter().map(|f| to_json(f, &cat)).collect();
     Ok((js(stop), js(rest)))
 }

@@ -1,0 +1,31 @@
+[
+ {
+  "id": "erp.panel",
+  "icon": "globe",
+  "mnemonic": null,
+  "shortcuts": [
+   "Ctrl+Alt+E"
+  ],
+  "tab": "data",
+  "surfaces": [
+   "R"
+  ],
+  "stage": "M5",
+  "group": "erp",
+  "size": "large",
+  "priority": 1
+ },
+ {
+  "id": "erp.check",
+  "icon": "system-check",
+  "mnemonic": null,
+  "shortcuts": [],
+  "tab": "data",
+  "surfaces": [
+   "R"
+  ],
+  "stage": "M5",
+  "group": "erp",
+  "priority": 2
+ }
+]

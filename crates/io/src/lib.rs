@@ -11,7 +11,6 @@ pub mod drawing_model;
 pub mod dwg;
 pub mod dxf;
 pub mod contract;
-#[cfg(feature = "link")]
 pub mod elements_parquet;
 pub mod exact;
 pub mod fsutil;

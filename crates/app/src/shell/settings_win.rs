@@ -575,6 +575,11 @@ fn appearance(app: &mut EditorApp, ui: &mut egui::Ui, f: &mut Form, out: &mut Ve
     row_k(ui, th, c, f, K("erp.settings", "erp.settings_desc"), |ui| {
         widgets::toggle_bare(ui, th, &mut p.erp_link, &c.t("erp.settings_on"));
     });
+    row_k(ui, th, c, f, K("erp_panel.settings", "erp_panel.settings_desc"), |ui| {
+        let mut on = !p.erp_hello_closed;
+        widgets::toggle_bare(ui, th, &mut on, &c.t("erp_panel.settings_on"));
+        p.erp_hello_closed = !on;
+    });
 }
 
 fn interface(app: &mut EditorApp, ui: &mut egui::Ui, f: &mut Form, out: &mut Vec<Out>) {

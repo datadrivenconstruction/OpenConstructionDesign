@@ -17,13 +17,15 @@
 mod facts;
 mod measure;
 mod rows;
+// only the Parquet file itself needs the codec; the rows are read in every build
+#[cfg(feature = "link")]
 mod writer;
 
-#[cfg(test)]
+#[cfg(all(test, feature = "link"))]
 mod facts_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "link"))]
 mod qty_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "link"))]
 mod tests;
 
 pub use crate::takeoff::{
@@ -34,8 +36,9 @@ pub use measure::{measure_body, MeasureMap, Shell};
 pub use rows::{
     collect, collect_with, glb_box, missing_reason, short_hash, slug, Collected, Geo, GeoMap, GEOMETRY_NONE, QTY_REASON_PREFIX,
 };
+#[cfg(feature = "link")]
 pub use writer::{read_parquet, write_parquet, COLUMNS, ROW_GROUP_MAX};
-#[cfg(test)]
+#[cfg(all(test, feature = "link"))]
 use writer::write_parquet_with;
 
 /// One row of `elements.parquet`. `key` is written to `id`, `stable_id` and `element_key`.

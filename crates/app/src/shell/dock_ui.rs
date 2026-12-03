@@ -218,7 +218,7 @@ impl EditorApp {
                         .auto_shrink([false, false])
                         .show(ui, |ui| {
                             ui_kit::props_gutter(ui, full, scrolled);
-                            self.props(ui, t);
+                            self.props_or_erp(ui, t);
                             ui_kit::props_gutter_end(ui);
                         });
                     ui_kit::set_props_scrolled(ui, out.content_size.y > out.inner_rect.height() + 0.5);
@@ -234,7 +234,8 @@ impl EditorApp {
             }
             return;
         }
-        let (title, tip) = (self.sh.cat.t("props.title"), self.sh.cat.t("dock.show_props"));
+        let name = if self.erp_page.shown { "erp_panel.title" } else { "props.title" };
+        let (title, tip) = (self.sh.cat.t(name), self.sh.cat.t("dock.show_props"));
         let keys = self.fold_keys(fold::CMD_PROPS);
         let d = Dock {
             rail_id: "ddc-rail-props",
@@ -251,7 +252,32 @@ impl EditorApp {
         }
     }
 
-    pub(super) fn fold_props(&mut self) {
+    /// The right dock's page: Properties, or the ERP page when it was asked for.
+    pub(super) fn props_or_erp(&mut self, ui: &mut egui::Ui, t: &Tokens) {
+        if self.erp_page.shown {
+            crate::erp_panel::page::draw(self, ui);
+        } else {
+            self.props(ui, t);
+        }
+    }
+
+    /// The right dock is drawn in full, not as a rail.
+    pub(crate) fn props_expanded(&self) -> bool {
+        let d = &self.chrome.dock;
+        !self.chrome_clean() && expanded(self.prefs.props_open, d.auto_props, d.peek_props)
+    }
+
+    /// Unfolds the right dock, also from a rail or the clean screen.
+    pub(crate) fn unfold_props(&mut self) {
+        self.wake();
+        self.chrome.dock.peek_props = true;
+        if !self.prefs.props_open {
+            self.prefs.props_open = true;
+            self.prefs.save();
+        }
+    }
+
+    pub(crate) fn fold_props(&mut self) {
         self.prefs.props_open = false;
         self.chrome.dock.peek_props = false;
         self.prefs.save();
