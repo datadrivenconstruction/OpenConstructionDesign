@@ -343,7 +343,7 @@ impl<'a> TextField<'a> {
                 .text_color(text_col)
                 .horizontal_align(self.align)
                 .vertical_align(Align::Center)
-                .hint_text(RichText::new(self.hint).color(s.text_placeholder)),
+                .hint_text(RichText::new(crate::rtl::display(self.hint)).color(s.text_placeholder)),
         );
         if pad_click.clicked() {
             resp.request_focus();
@@ -852,14 +852,15 @@ fn dropdown_rows_marked(
     set_control_h(ui, th);
     let mut picked = None;
     for (i, item) in items.iter().enumerate() {
+        let shown = crate::rtl::display(item);
         let clicked = match mark {
             Some(paint) => ui
                 .horizontal(|ui| {
                     paint(ui, i);
-                    ui.selectable_label(i == selected, *item).clicked()
+                    ui.selectable_label(i == selected, &*shown).clicked()
                 })
                 .inner,
-            None => ui.selectable_label(i == selected, *item).clicked(),
+            None => ui.selectable_label(i == selected, &*shown).clicked(),
         };
         if clicked {
             picked = Some(i);
@@ -980,7 +981,7 @@ pub fn dropdown_shown(
                 .width(w)
                 .icon(move |ui, r, _, _| down_chevron(ui.painter(), r.center(), ink))
                 .truncate()
-                .selected_text(cur)
+                .selected_text(crate::rtl::display(cur).into_owned())
                 .show_ui(ui, |ui| {
                     // the popup has its own style, so the row height is set again here
                     picked = dropdown_rows_marked(ui, th, *selected, items, mark);

@@ -93,6 +93,7 @@ pub fn subject_name(ed: &Editor, s: &Subject, ru: bool) -> String {
     let named = || -> Option<String> {
         ed.model.sql().query_row(&sql, [s.id], |r| r.get::<_, String>(0)).ok().filter(|n| !n.trim().is_empty())
     };
+    let one;
     let word = match s.kind.as_str() {
         PROJECT => return t("scope.project").to_string(),
         ZONE => t("scope.zone"),
@@ -100,7 +101,11 @@ pub fn subject_name(ed: &Editor, s: &Subject, ru: bool) -> String {
         PLACE => t("scope.place"),
         MEASURE => t("scope.measure"),
         k if ddc_model::scope::TYPES.contains(&k) => t("scope.type"),
-        k => kind_name(k, ru),
+        k => {
+            one = crate::level_ask::kind_name(ru, k);
+            // kinds without a word for one element keep the group's name
+            if one == k { kind_name(k, ru) } else { one.as_str() }
+        }
     };
     let head = match named() {
         Some(n) => format!("{word} {n}"),

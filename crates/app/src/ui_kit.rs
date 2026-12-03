@@ -214,7 +214,7 @@ pub fn heading_keyed(ui: &mut egui::Ui, state_key: &str, text: &str, count: Opti
     ));
     let mut job = egui::text::LayoutJob::default();
     job.append(
-        &text.to_uppercase(),
+        &ddc_ui::rtl::display(&text.to_uppercase()),
         0.0,
         egui::TextFormat {
             font_id: f,
@@ -314,7 +314,8 @@ fn key_col_w(avail: f32) -> f32 {
 /// (`Galley::elided`).
 fn key_galley(ui: &egui::Ui, k: &str, w: f32, c: Color32) -> std::sync::Arc<egui::Galley> {
     let font = egui::TextStyle::Body.resolve(ui.style());
-    let mut job = egui::text::LayoutJob::single_section(k.to_owned(), egui::TextFormat::simple(font, c));
+    let shown = ddc_ui::rtl::display(k).into_owned();
+    let mut job = egui::text::LayoutJob::single_section(shown, egui::TextFormat::simple(font, c));
     job.wrap = egui::text::TextWrapping::truncate_at_width(w);
     ui.fonts(|f| f.layout_job(job))
 }
@@ -618,10 +619,16 @@ fn hint_last_id() -> egui::Id {
     egui::Id::new(HINT_ID).with("last")
 }
 
+fn hint_line_h() -> f32 {
+    (ddc_ui::typo::font(ddc_ui::theme::Role::Caption).size * 1.3).ceil()
+}
+
+/// Lines a long hint may take before it is cut short.
+const HINT_ROWS: usize = 2;
+
 /// Height of the pinned footer strip: hairline, gap and one caption line.
 pub fn hint_strip_h() -> f32 {
-    let cap = ddc_ui::typo::font(ddc_ui::theme::Role::Caption).size;
-    (cap * 1.3).ceil() + 2.0 * ddc_ui::theme::space::XS + 1.0
+    hint_line_h() + 2.0 * ddc_ui::theme::space::XS + 1.0
 }
 
 /// A panel whose body scrolls above a pinned keyboard-hint strip: the scroll area ends above
@@ -630,8 +637,9 @@ pub fn hint_strip_h() -> f32 {
 pub fn with_hint_strip(ui: &mut egui::Ui, body: impl FnOnce(&mut egui::Ui)) {
     let full = ui.available_rect_before_wrap();
     let room = full.height() >= HINT_MIN_PANEL_H;
-    let had = ui.data(|d| d.get_temp::<bool>(hint_last_id())).unwrap_or(false);
-    let strip = if room && had { hint_strip_h() } else { 0.0 };
+    // lines of the hint last frame, 0 without one
+    let had = ui.data(|d| d.get_temp::<usize>(hint_last_id())).unwrap_or(0);
+    let strip = if room && had > 0 { hint_strip_h() + (had - 1) as f32 * hint_line_h() } else { 0.0 };
     let foot = egui::pos2(full.right(), full.bottom() - strip);
     let body_rect = egui::Rect::from_min_max(full.min, foot);
     ui.data_mut(|d| {
@@ -645,25 +653,30 @@ pub fn with_hint_strip(ui: &mut egui::Ui, body: impl FnOnce(&mut egui::Ui)) {
         d.remove_temp::<bool>(hint_pinned_id());
         d.remove_temp::<String>(egui::Id::new(HINT_ID))
     });
-    let has = room && text.is_some();
+    let th = ddc_ui::theme::of(ui.ctx());
+    let col = th.sem().text_secondary;
+    let line = text.map(|s| {
+        let font = ddc_ui::typo::font(ddc_ui::theme::Role::Caption);
+        (ddc_ui::widgets::elide_rows(ui, &s, font, col, full.width(), HINT_ROWS), s)
+    });
+    let has = line.as_ref().filter(|_| room).map_or(0, |(g, _)| g.rows.len().max(1));
     if has != had {
         ui.data_mut(|d| d.insert_temp(hint_last_id(), has));
         ui.ctx().request_repaint();
     }
-    if let (Some(s), true) = (text, strip > 0.0) {
+    if let (Some((g, s)), true) = (line, strip > 0.0) {
         let r = egui::Rect::from_min_max(egui::pos2(full.left(), full.bottom() - strip), full.max);
         let px = 1.0 / ui.pixels_per_point();
         let line = ui.visuals().widgets.noninteractive.bg_stroke.color;
         ui.painter().hline(r.x_range(), r.top() + px / 2.0, Stroke::new(px, line));
         let inner = r.shrink2(egui::vec2(0.0, ddc_ui::theme::space::XS));
         let mut s_ui = ui.new_child(egui::UiBuilder::new().max_rect(inner));
-        let th = ddc_ui::theme::of(ui.ctx());
-        ddc_ui::widgets::elided_label(
-            &mut s_ui,
-            &s,
-            ddc_ui::typo::font(ddc_ui::theme::Role::Caption),
-            th.sem().text_secondary,
-        );
+        let (at, resp) = s_ui.allocate_exact_size(g.size(), egui::Sense::hover());
+        let cut = g.elided;
+        s_ui.painter().galley(at.min, g, col);
+        if cut {
+            resp.on_hover_text(s);
+        }
     }
     ui.advance_cursor_after_rect(full);
 }
@@ -744,7 +757,9 @@ pub fn props_gutter_end(ui: &egui::Ui) {
 /// [`props`] with the key column width given by the caller.
 pub fn props_at(ui: &mut egui::Ui, id: &str, kw: f32, add: impl FnOnce(&mut egui::Ui)) {
     ui.data_mut(|d| d.insert_temp(egui::Id::new("ddc.props.key_w"), kw));
-    egui::Grid::new(id)
+    // a grid places cells by the widths of its last frame: a new key width starts a new grid, or
+    // the rows would overflow the panel for a frame when the scroll bar comes in, and widen it
+    egui::Grid::new((id, kw.to_bits()))
         .num_columns(3)
         .striped(false)
         .min_col_width(0.0)
