@@ -12,7 +12,7 @@ use std::sync::Arc;
 use ddc_model::{Driven, Error, Model, PartDim, PartDimInfo, PartScope};
 use ddc_ui::widgets::Button;
 
-use ddc_ui::theme::Theme;
+use ddc_ui::theme::{Role, Theme};
 
 use crate::editor::{Editor, OpFn};
 use crate::family_make::t;
@@ -139,6 +139,17 @@ pub(crate) fn button(ui: &mut egui::Ui, th: &Theme, b: Button<'_>, tip: &str, of
     ui.add_enabled_ui(off.is_none(), |ui| b.tooltip(off.unwrap_or(tip), "").show(ui, th).clicked()).inner
 }
 
+/// Text over several lines, in the reading order of its language.
+pub(crate) fn line(ui: &mut egui::Ui, th: &Theme, text: &str) {
+    let ink = th.sem().text_primary;
+    ddc_ui::widgets::text::state_label(ui, text, th.font(Role::Body), ink);
+}
+
+fn error_line(ui: &mut egui::Ui, th: &Theme, text: &str) {
+    let ink = ui.visuals().error_fg_color;
+    ddc_ui::widgets::text::state_label(ui, text, th.font(Role::Body), ink);
+}
+
 /// "Only this one, as a new type" with the name field; true when it is pressed.
 pub(crate) fn this_one(ui: &mut egui::Ui, th: &Theme, off: Option<String>, name: &mut String) -> bool {
     let (label, tip) = (t("fam_part.this_one"), t("fam_part.tip_this_one"));
@@ -150,7 +161,7 @@ pub(crate) fn this_one(ui: &mut egui::Ui, th: &Theme, off: Option<String>, name:
         })
         .inner;
     if let Some(why) = &off {
-        crate::ui_kit::error_note(ui, why);
+        error_line(ui, th, why);
     }
     hit
 }
@@ -237,7 +248,7 @@ pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
             if let Some((c, ask, name)) = win.pending.as_mut() {
                 match ask {
                     Ask::Scope { users } => {
-                        ui.label(crate::tr("fam_part.ask_scope", &[("n", &users.to_string())]));
+                        line(ui, th, &crate::tr("fam_part.ask_scope", &[("n", &users.to_string())]));
                         if button(ui, th, Button::primary(&t("fam_part.all")), &t("fam_part.tip_all"), None) {
                             act = Some((Change { scope: PartScope::All, ..c.clone() }, name.clone()));
                         }
@@ -248,7 +259,7 @@ pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
                         }
                     }
                     Ask::Param { param, types } => {
-                        ui.label(crate::tr("fam_part.ask_param", &[("param", param.as_str()), ("types", types.as_str())]));
+                        line(ui, th, &crate::tr("fam_part.ask_param", &[("param", param.as_str()), ("types", types.as_str())]));
                         if button(ui, th, Button::primary(&t("fam_part.this_type")), &t("fam_part.tip_this_type"), None) {
                             act = Some((Change { scope: PartScope::ThisType, ..c.clone() }, name.clone()));
                         }
@@ -262,7 +273,7 @@ pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
                         }
                     }
                     Ask::Driven { formula, params } => {
-                        ui.label(crate::tr("fam_part.ask_driven", &[("formula", formula.as_str()), ("params", params.as_str())]));
+                        line(ui, th, &crate::tr("fam_part.ask_driven", &[("formula", formula.as_str()), ("params", params.as_str())]));
                         // one number cannot be shared out between two parameters
                         let off = params.contains(", ").then(|| t("fam_part.many_params"));
                         let b = t("fam_part.change_param");
@@ -281,7 +292,7 @@ pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
             }
             let (u, mark, _) = win.made;
             if win.rows.is_empty() {
-                ui.label(t("fam_part.none"));
+                line(ui, th, &t("fam_part.none"));
             }
             egui::Grid::new("fam_part.rows").num_columns(4).show(ui, |ui| {
                 for r in &mut win.rows {
@@ -290,7 +301,7 @@ pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
                     let size = typed_size(&r.shown, &r.typed, u, mark);
                     ui.horizontal(|ui| {
                         ui.add(egui::TextEdit::singleline(&mut r.typed).desired_width(110.0));
-                        ui.label(crate::units::unit_label(u));
+                        ui.label(ddc_ui::rtl::display(crate::units::unit_label(u)).into_owned());
                     });
                     let off = match &size {
                         Ok(Some(_)) => None,
@@ -314,7 +325,7 @@ pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
             });
             for r in &win.rows {
                 if let Err(why) = typed_size(&r.shown, &r.typed, u, mark) {
-                    crate::ui_kit::error_note(ui, &format!("{}: {why}", r.dim));
+                    error_line(ui, th, &format!("{}: {why}", r.dim));
                 }
             }
             if button(ui, th, Button::quiet(&t("fam_part.close")), &t("fam_part.tip_close"), None) {
