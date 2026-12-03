@@ -127,9 +127,8 @@ impl Editor {
 
     /// The next free default section name ("Section N"), in the interface language.
     pub fn next_section_name(&self) -> String {
-        let word = crate::tr_lang(crate::ui_lang_now(), "edit_panels.sv.section", &[]);
         (1..)
-            .map(|k| format!("{word} {k}"))
+            .map(|k| format!("\u{420}\u{430}\u{437}\u{440}\u{435}\u{437} {k}"))
             .find(|n| !self.views.iter().any(|(_, s)| &s.name == n))
             .expect("free name")
     }
