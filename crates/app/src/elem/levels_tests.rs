@@ -119,6 +119,15 @@ fn heights(a: &HashMap<Tri, i64>, b: &HashMap<Tri, i64>) -> Option<(f64, f64)> {
     })
 }
 
+fn roof_heights(c: &Ctx, id: i64) -> (f64, f64) {
+    let m = c.ed.model.roof_mesh(id).unwrap();
+    m.positions
+        .iter()
+        .fold((f64::MAX, f64::MIN), |(lo, hi), p| {
+            (lo.min(p.z), hi.max(p.z))
+        })
+}
+
 /// What the copies must look like in the tables: their level and the host from the copied set.
 fn rows_ok(c: &Ctx, f: &Family, new: i64, made: &[(String, i64)], level: i64) -> Probe {
     let made_id = |t: &str| made.iter().find(|x| x.0 == t).map(|x| x.1);
@@ -180,7 +189,8 @@ fn check(f: &Family) -> Probe {
     let hash = c.ed.model.content_hash().map_err(|e| e.to_string())?;
     let before = tris(&mut c);
     // a room alone on an empty floor has no walls around it, so no body to measure
-    let measured = matches!(f.body3d, Cap::Yes(())) && !matches!(f.table, "room" | "zone");
+    // a roof is measured by its own mesh: its downpipes run on to the ground from any level
+    let measured = matches!(f.body3d, Cap::Yes(())) && !matches!(f.table, "room" | "zone" | "roof");
     let own = if measured {
         let gone = items.clone();
         op(&mut c.ed, move |m| m.delete_items("wall_cut", &gone))?;
@@ -228,6 +238,13 @@ fn check(f: &Family) -> Probe {
         let after = tris(&mut c);
         let (a, b) = heights(&after, &before).ok_or("the copy has no body")?;
         if (a - lo - UP).abs() > 2e-3 || (b - hi - UP).abs() > 2e-3 {
+            return Err(format!("z {a}..{b}, wanted {}..{}", lo + UP, hi + UP));
+        }
+    }
+    if f.table == "roof" {
+        let of = |id| roof_heights(&c, id);
+        let ((lo, hi), (a, b)) = (of(c.id), of(new));
+        if (a - lo - UP).abs() > 1e-6 || (b - hi - UP).abs() > 1e-6 {
             return Err(format!("z {a}..{b}, wanted {}..{}", lo + UP, hi + UP));
         }
     }

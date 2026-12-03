@@ -480,6 +480,7 @@ impl Editor {
             if self.reload().is_err()
                 || self.walls.is_empty()
                     && self.slabs.is_empty()
+                    && self.curtains.is_empty()
                     && self.bodies.is_empty()
                     && (self.scene_providers
                         || !crate::roof_edge_tools::level_has_bodies(&self.model, id))
