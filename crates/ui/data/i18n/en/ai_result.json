@@ -6,5 +6,29 @@
  "ai_result.tip.changed": "What this result created, changed and deleted",
  "ai_result.tip.params": "Values of this result you can change",
  "ai_result.tip.checks": "Problems this result added or made worse",
- "ai_result.tip.totals": "Quantities before and after this result"
+ "ai_result.tip.totals": "Quantities before and after this result",
+ "ai_result.checks.idle": "Not checked since the last change.",
+ "ai_result.checks.clean": "The checks found nothing new on these elements.",
+ "ai_result.checks.note": "A passed check does not prove compliance with building codes.",
+ "ai_result.checks.run": "Check again",
+ "ai_result.checks.run.tip": "Check the elements of this result",
+ "ai_result.checks.new": "New",
+ "ai_result.checks.worse": "Worse",
+ "ai_result.checks.show": "Show",
+ "ai_result.checks.show.tip": "Select and zoom",
+ "ai_result.checks.fix": "Fix",
+ "ai_result.checks.fix.tip": "One undo step",
+ "ai_result.checks.ask": "Ask AI",
+ "ai_result.checks.ask.tip": "The AI drafts a fix. Nothing changes before you apply it.",
+ "ai_result.checks.ask_busy.tip": "Wait until the AI has finished",
+ "ai_result.checks.fixed": "Fixed",
+ "ai_result.checks.not_fixed": "Not fixed: {e}",
+ "ai_result.checks.title": {
+  "one": "# new finding",
+  "other": "# new findings"
+ },
+ "ai_result.checks.more": {
+  "one": "# more is not listed",
+  "other": "# more are not listed"
+ }
 }

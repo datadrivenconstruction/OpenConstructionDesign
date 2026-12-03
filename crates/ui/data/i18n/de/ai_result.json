@@ -6,5 +6,29 @@
  "ai_result.tip.changed": "Was dieses Ergebnis erstellt, geändert und gelöscht hat",
  "ai_result.tip.params": "Werte dieses Ergebnisses, die Sie ändern können",
  "ai_result.tip.checks": "Probleme, die dieses Ergebnis gebracht oder verschlimmert hat",
- "ai_result.tip.totals": "Mengen vor und nach diesem Ergebnis"
+ "ai_result.tip.totals": "Mengen vor und nach diesem Ergebnis",
+ "ai_result.checks.idle": "Seit der letzten Änderung nicht geprüft.",
+ "ai_result.checks.clean": "Die Prüfungen fanden an diesen Elementen nichts Neues.",
+ "ai_result.checks.note": "Eine bestandene Prüfung beweist nicht, dass Bauvorschriften eingehalten sind.",
+ "ai_result.checks.run": "Erneut prüfen",
+ "ai_result.checks.run.tip": "Die Elemente dieses Ergebnisses prüfen",
+ "ai_result.checks.new": "Neu",
+ "ai_result.checks.worse": "Schlechter",
+ "ai_result.checks.show": "Anzeigen",
+ "ai_result.checks.show.tip": "Auswählen und heranzoomen",
+ "ai_result.checks.fix": "Beheben",
+ "ai_result.checks.fix.tip": "Ein Schritt zum Rückgängigmachen",
+ "ai_result.checks.ask": "KI fragen",
+ "ai_result.checks.ask.tip": "Die KI schlägt eine Korrektur vor. Vor dem Anwenden ändert sich nichts.",
+ "ai_result.checks.ask_busy.tip": "Warten Sie, bis die KI fertig ist",
+ "ai_result.checks.fixed": "Behoben",
+ "ai_result.checks.not_fixed": "Nicht behoben: {e}",
+ "ai_result.checks.title": {
+  "one": "# neuer Befund",
+  "other": "# neue Befunde"
+ },
+ "ai_result.checks.more": {
+  "one": "# weiterer wird nicht aufgeführt",
+  "other": "# weitere werden nicht aufgeführt"
+ }
 }
