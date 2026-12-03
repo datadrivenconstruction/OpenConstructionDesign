@@ -680,3 +680,12 @@ mod tests {
         });
     }
 }
+
+pub(crate) fn demo_busy(a: &mut EditorApp, ctx: &egui::Context) -> bool {
+    frame_work(a, ctx);
+    a.erp.job.is_some()
+}
+
+pub(crate) fn demo_tokens(a: &mut EditorApp) {
+    a.erp.tokens = Tokens(Arc::new(ddc_link::MemoryTokens::new()));
+}

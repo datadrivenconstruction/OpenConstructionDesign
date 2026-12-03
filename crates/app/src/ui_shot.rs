@@ -92,6 +92,7 @@ const ACTIONS: &[&str] = &[
     "settings",
     "ai-mode",
     "ai-demo",
+    "erp-demo",
     "select-room",
     "frames",
     "shot",
@@ -692,6 +693,7 @@ pub fn run(
                     .ok_or_else(|| err("ai-mode chat|build|review"))?;
                 crate::ai::ui::modes::enter(&mut app, m);
             }
+            "erp-demo" => crate::erp_panel::demo(&mut app, &s.arg),
             "ai-demo" => crate::ai::ui::demo::seed(&mut app, &s.arg).map_err(|e| err(&e))?,
             "select-room" => {
                 let id = app

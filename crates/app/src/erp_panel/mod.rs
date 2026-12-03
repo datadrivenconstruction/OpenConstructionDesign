@@ -356,3 +356,58 @@ pub fn card_act(a: &mut EditorApp, act: CardAct) {
         show_elements(a, &els);
     }
 }
+
+/// Throw-away: the states of the page for pictures.
+pub fn demo(a: &mut EditorApp, what: &str) {
+    let wait = |a: &mut EditorApp| {
+        let ctx = egui::Context::default();
+        while a.erp_page.checking() || crate::link::panel::demo_busy(a, &ctx) {
+            std::thread::sleep(std::time::Duration::from_millis(10));
+            frame(a, &ctx);
+        }
+    };
+    if what != "empty" {
+        use crate::wall_tool::{Event, Mode};
+        a.ed.set_mode(Mode::Rect);
+        a.ed.handle(Event::Press(ddc_geom::v2(0.0, 0.0)));
+        a.ed.handle(Event::Release(ddc_geom::v2(9.0, 6.0)));
+        a.ed.set_mode(Mode::Select);
+        a.plan.fit(&a.ed);
+    }
+    a.erp_page.auto_done = true;
+    show(a);
+    match what {
+        "check" | "many" => {
+            start_check(a);
+            wait(a);
+            let Some(r) = a.erp_page.report.as_mut() else { return };
+            if what == "many" {
+                let row = |i: i64| ready::LackRow {
+                    el: ("wall".into(), i),
+                    name: "A very long element name that an import may give ".repeat(3),
+                    lacks: vec![ready::Lack::Quantity, ready::Lack::Material, ready::Lack::Code],
+                };
+                (r.lacks, r.total) = ((1..=10_000).map(row).collect(), 10_000);
+            }
+        }
+        "ask" | "askresume" | "linked" => {
+            let erp = Box::leak(Box::new(ddc_link::mock::MockErp::start()));
+            let d = std::env::temp_dir().join("ddc_shot_link");
+            let _ = std::fs::create_dir_all(&d);
+            let f = d.join("project.ddclink");
+            let _ = std::fs::write(&f, erp.link_file("new", None));
+            crate::link::panel::demo_tokens(a);
+            if what == "askresume" {
+                crate::link::ask::before_connect(a, "https://erp.example.org:8443/design", "erp_ask.resume", |_| {});
+                return;
+            }
+            let _ = crate::link::panel::take_links(a, vec![f]);
+            if what == "linked" {
+                crate::link::ask::answer(a, true);
+                wait(a);
+                show(a);
+            }
+        }
+        _ => {}
+    }
+}
