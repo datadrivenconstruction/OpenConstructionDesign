@@ -356,9 +356,18 @@ fn every_number_of_a_law_says_to_check_it_and_has_its_page() {
     let note = cat.t("hvac_values.check_law");
     assert_eq!(note, "Check against the text in force");
     let p = drawn(Lang::En, "jp");
-    let n = |t: &str| p.text.iter().filter(|x| x.as_str() == t).count();
-    let read = n(&cat.t("hvac_values.status.read"));
-    assert!(read >= 2 && n(&note) == read, "{read} numbers, {} notes", n(&note));
+    let ys = |t: &str| {
+        let mut y: Vec<f32> = p.spans.iter().filter(|s| s.0 == t).map(|s| s.1.center().y).collect();
+        y.sort_by(f32::total_cmp);
+        y
+    };
+    let (read, notes) = (ys(&cat.t("hvac_values.status.read")), ys(&note));
+    assert!(read.len() >= 3, "{read:?}");
+    // The lowest number may have its note below the visible edge.
+    for pair in read.windows(2) {
+        let between = notes.iter().filter(|y| **y > pair[0] && **y < pair[1]).count();
+        assert_eq!(between, 1, "{read:?} {notes:?}");
+    }
 }
 
 /// Arabic reads from the right: names stand right of their fields, values left of them.
@@ -372,7 +381,7 @@ fn the_arabic_window_is_mirrored() {
             p.spans.iter().find(|s| s.0 == t).unwrap_or_else(|| panic!("{lang:?} {key}")).1.center().x
         };
         let (name, hint) = (x("hvac_values.country_label"), x("hvac_values.own_hint"));
-        let (value, title) = (x("hvac_values.check_law"), x("hvac_values.title"));
+        let (value, title) = (x("hvac_values.status.read"), x("hvac_values.title"));
         assert_eq!(name > hint, rtl, "{lang:?} {name} {hint}");
         assert_eq!(hint > value, rtl, "{lang:?} {hint} {value}");
         assert_eq!(title > hint, rtl, "{lang:?} {title} {hint}");
