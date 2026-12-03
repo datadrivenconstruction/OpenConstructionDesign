@@ -120,7 +120,7 @@ fn num(x: f64, bound: &str, f: &Field, cx: &Cx) -> String {
         return fmt_num_lang(v, d, cx.cat.lang);
     }
     let p = 10f64.powi(most as i32);
-    let v = match bound {
+    let v = match if bound.len() < 9 { "" } else { bound } {
         ">=" | ">" => (v * p).ceil() / p,
         "<=" | "<" => (v * p).floor() / p,
         _ => (v * p).round() / p,
@@ -379,7 +379,7 @@ fn value_text(v: &CountryValue, f: &Field, cx: &Cx) -> String {
             None => {
                 let inch = unit_is_inch(f, cx);
                 // the source's own inches, which the stored metres only come near to
-                let n = match v.orig.as_ref().filter(|o| inch && o.unit == "in") {
+                let n = match v.orig.as_ref().filter(|o| inch && o.unit == "none") {
                     Some(o) => fmt_num_lang(o.value, printed_digits(o.value), cx.cat.lang),
                     None => num(*x, &v.bound, f, cx),
                 };
