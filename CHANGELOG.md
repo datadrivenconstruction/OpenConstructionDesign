@@ -9,6 +9,11 @@
 - A connection to a model on this computer finds its models by itself and takes the first one that can chat; models for search, sorting and speech and the cloud models of a local server are passed over.
 - Menus, hints and shortcuts say Cmd on a Mac, and German ones say Strg.
 - The language of the system is also found on a Mac and through more of the Linux language settings; when none is found, the program uses English.
+- The first step of the first start asks for the language and the units, and changing the language keeps the start screen.
+- First steps has guides for a house drawn by hand and for its sheet, PDF, IFC and save steps. In the browser the PDF and save steps are passed over.
+- An empty new sheet offers the ready drawing set, and the rule for AI families stands in the AI assistant settings.
+- The browser editor keeps the project name of the host page after each load.
+- Start texts and help window links are up to date in the regional languages, French and Portuguese.
 
 ### Walls and layers
 - The role of a wall layer (structure, insulation, finish and so on) follows its layer when layers are added, removed, reordered or copied.
@@ -23,6 +28,10 @@
 ### Editing
 - Grips change the size of a column section, a pad footing and the jambs of a door or window. A column takes a type of the new size, so other columns of the old type keep theirs.
 - Floors, roofs, plates and footings add no length to the model summary.
+- Split, trim, extend, offset and align work on beams, braces, pipes and ducts, railings, strip footings, curtain walls, room separators, grids, reference planes and ramps too. A refused click says why.
+- In a section, every kind that is drawn can be selected. A selected element can be moved and changed with grips there; heights snap to levels.
+- A click on a solid or on a shown analytical axis selects it.
+- A locked element keeps its axis and its heights, and an attempt to lift it is refused.
 
 ### AI assistant
 - The snapshot tool is offered only while pictures are allowed.
@@ -31,6 +40,7 @@
 - Help of a tool group lists its tools.
 - Points of members, vaults, plates and openings are read without a unit, and a level given by name needs no category.
 - The area column of a wall schedule is the area of the side face.
+- The assistant can trim, extend and align lines (walls and line elements).
 
 ## 1.6.2 (2026-12-03)
 
