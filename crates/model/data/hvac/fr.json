@@ -1,0 +1,69 @@
+{
+ "id": "fr",
+ "parent": "eu",
+ "level": "country",
+ "sources": {
+  "A2005": {
+   "title": "Order of 30 Nov 2005 on hot water",
+   "edition": "2005",
+   "url": "https://paca.ars.sante.fr/media/4359/download",
+   "licence": "Licence Ouverte / Open Licence 2.0 (LEGI data set)",
+   "attribution": "Source: LEGI, DILA, Licence Ouverte 2.0",
+   "read_on": "2026-12-03"
+  },
+  "R4222": {
+   "title": "Labour Code R4222-6, as given in INRS TJ 5",
+   "edition": "2022",
+   "url": "https://inrs.fr/dam/jcr:da4cd4d5-c6b8-4385-91e8-b503bfada24f/tj5.pdf",
+   "licence": "Licence Ouverte / Open Licence 2.0 (LEGI data set)",
+   "attribution": "Source: LEGI, DILA, Licence Ouverte 2.0",
+   "read_on": "2026-12-03"
+  }
+ },
+ "values": [
+  {
+   "key": "vent.per_person",
+   "applies": "office",
+   "value": 25,
+   "unit": "m3/h",
+   "source": "R4222",
+   "clause": "R4222-6"
+  },
+  {
+   "key": "hot_water.network",
+   "applies": "network_3l",
+   "value": 50,
+   "unit": "degC",
+   "source": "A2005",
+   "bound": ">="
+  },
+  {
+   "key": "hot_water.store",
+   "applies": "store_400l",
+   "value": 55,
+   "unit": "degC",
+   "source": "A2005",
+   "bound": ">=",
+   "note": "or_daily"
+  },
+  {
+   "key": "hot_water.tap_max",
+   "applies": "washrooms",
+   "value": 50,
+   "unit": "degC",
+   "source": "A2005",
+   "bound": "<="
+  },
+  {
+   "key": "hot_water.tap_max",
+   "applies": "other_rooms",
+   "value": 60,
+   "unit": "degC",
+   "source": "A2005",
+   "bound": "<=",
+   "note": "kitchens_90"
+  }
+ ],
+ "ask": [],
+ "links": []
+}

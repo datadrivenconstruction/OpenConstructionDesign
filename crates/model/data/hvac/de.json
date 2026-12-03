@@ -1,0 +1,29 @@
+{
+ "id": "de",
+ "parent": "eu",
+ "level": "country",
+ "sources": {
+  "ASR35": {
+   "title": "Workplace rule ASR A3.5 (opened; values not found)",
+   "edition": "2022",
+   "url": "https://www.baua.de/DE/Angebote/Regelwerk/ASR/ASR-A3-5",
+   "licence": "Not read",
+   "attribution": "",
+   "read_on": "2026-12-03"
+  },
+  "GMODG": {
+   "title": "Building Modernisation Act, Annex 8",
+   "edition": "2026",
+   "url": "https://www.gesetze-im-internet.de/geg/anlage_8.html",
+   "licence": "Copyright law of the country excludes laws from protection; no named licence read",
+   "attribution": "",
+   "read_on": "2026-12-03"
+  }
+ },
+ "values": [],
+ "ask": [],
+ "links": [
+  "GMODG",
+  "ASR35"
+ ]
+}

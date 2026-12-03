@@ -1,0 +1,20 @@
+{
+ "id": "sa",
+ "parent": "generic",
+ "level": "country",
+ "sources": {
+  "SBC": {
+   "title": "Saudi Building Code 501 and 601, list page",
+   "edition": "2024",
+   "url": "https://sbc.gov.sa/En/BC/Pages/buildingcode/BCDetails.aspx?codeId=77",
+   "licence": "Not read",
+   "attribution": "",
+   "read_on": "2026-12-03"
+  }
+ },
+ "values": [],
+ "ask": [],
+ "links": [
+  "SBC"
+ ]
+}

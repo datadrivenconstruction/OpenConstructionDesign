@@ -1,0 +1,17 @@
+{
+ "hvac_units.cfm": "cfm",
+ "hvac_units.cfmft2": "cfm/ft²",
+ "hvac_units.m3hm2": "م³/(س·م²)",
+ "hvac_units.gpm": "gpm",
+ "hvac_units.ms": "م/ث",
+ "hvac_units.fpm": "ft/min",
+ "hvac_units.degc": "°C",
+ "hvac_units.degf": "°F",
+ "hvac_units.kg": "كغ",
+ "hvac_units.lb": "lb",
+ "hvac_units.dba": "dB(A)",
+ "hvac_units.gwp": "GWP",
+ "hvac_units.col_speed": "السرعة، {unit}",
+ "hvac_units.col_length": "الطول",
+ "hvac_units.summary": "الإجمالي {flow} {unit} · الطول {length} · الوصلات {fittings} · الأجزاء الموصولة {parts}"
+}

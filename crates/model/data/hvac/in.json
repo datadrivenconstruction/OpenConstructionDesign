@@ -1,0 +1,20 @@
+{
+ "id": "in",
+ "parent": "generic",
+ "level": "country",
+ "sources": {
+  "COPY": {
+   "title": "Copyright Act s.52(1)(q), reuse of gazette matter",
+   "edition": "1957",
+   "url": "https://copyright.gov.in/Documents/Copyrightrules1957.pdf",
+   "licence": "Copyright law of the country excludes laws from protection; no named licence read",
+   "attribution": "",
+   "read_on": "2026-12-03"
+  }
+ },
+ "values": [],
+ "ask": [],
+ "links": [
+  "COPY"
+ ]
+}

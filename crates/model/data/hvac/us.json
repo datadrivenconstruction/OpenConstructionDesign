@@ -1,0 +1,39 @@
+{
+ "id": "us",
+ "parent": "generic",
+ "level": "country",
+ "sources": {
+  "CFR": {
+   "title": "40 CFR 84.54, limits on hydrofluorocarbons",
+   "edition": "2026",
+   "url": "https://www.ecfr.gov/current/title-40/chapter-I/subchapter-C/part-84/subpart-B/section-84.54",
+   "licence": "Public domain (US federal law)",
+   "attribution": "Source: eCFR, US federal law, public domain",
+   "read_on": "2026-12-03"
+  }
+ },
+ "values": [
+  {
+   "key": "refrigerant.gwp_max",
+   "applies": "home_ac",
+   "value": 700,
+   "unit": "GWP",
+   "source": "CFR",
+   "bound": "<",
+   "clause": "84.54(a)(1)",
+   "from": "2025-01-01"
+  },
+  {
+   "key": "refrigerant.gwp_max",
+   "applies": "chiller",
+   "value": 700,
+   "unit": "GWP",
+   "source": "CFR",
+   "bound": "<",
+   "clause": "84.54",
+   "from": "2025-01-01"
+  }
+ ],
+ "ask": [],
+ "links": []
+}

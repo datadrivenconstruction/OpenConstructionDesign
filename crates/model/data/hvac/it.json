@@ -1,0 +1,20 @@
+{
+ "id": "it",
+ "parent": "eu",
+ "level": "country",
+ "sources": {
+  "DM25": {
+   "title": "Decree of 28 Oct 2025, minimum requirements",
+   "edition": "2025",
+   "url": "https://prod-energia.regione.fvg.it/export/sites/energia/documents/DM-28-ottobre-2025.pdf",
+   "licence": "Copyright law of the country excludes laws from protection; no named licence read",
+   "attribution": "",
+   "read_on": "2026-12-03"
+  }
+ },
+ "values": [],
+ "ask": [],
+ "links": [
+  "DM25"
+ ]
+}

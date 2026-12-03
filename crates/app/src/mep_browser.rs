@@ -14,6 +14,7 @@ use egui::{self, RichText};
 use crate::editor::{OpFn, Sel};
 use crate::shell::EditorApp;
 use crate::shell::drawing_kit::{fmt_len, len_field, number_format};
+use crate::hvac_units;
 use crate::units::Units;
 
 #[derive(Default)]
@@ -60,6 +61,7 @@ enum Act {
     ShowRun(i64),
     ShowComp(i64),
     OpenCircuits,
+    OpenHvac,
 }
 
 fn op(f: impl Fn(&mut Model) -> Result<(), ddc_model::Error> + Send + Sync + 'static) -> Act {
@@ -170,6 +172,7 @@ pub fn window(app: &mut EditorApp, ctx: &egui::Context) {
                 }
             }
             Act::OpenCircuits => app.circuit_edit.open = true,
+            Act::OpenHvac => app.hvac_values.open = true,
             Act::ShowRun(run) => {
                 if let Ok(s) = app.ed.model.mep_run(run) {
                     app.ed.set_level(s.level);
@@ -317,6 +320,10 @@ fn body(ui: &mut egui::Ui, cx: &Cx, w: &mut MepBrowser, acts: &mut Vec<Act>) {
         if Button::secondary(&cat.t("ce.open")).tooltip(&tip, "").show(ui, th).clicked() {
             acts.push(Act::OpenCircuits);
         }
+        let tip = cat.t("hvac_values.open_tip");
+        if Button::secondary(&cat.t("hvac_values.open")).tooltip(&tip, "").show(ui, th).clicked() {
+            acts.push(Act::OpenHvac);
+        }
     });
     if let Some(m) = &w.msg {
         crate::ui_kit::error_note(ui, m);
@@ -379,22 +386,32 @@ fn issue_text(cat: &ddc_ui::i18n::Catalog, i: &MepIssue) -> String {
 fn detail(ui: &mut egui::Ui, cx: &Cx, w: &mut MepBrowser, c: &MepSystemCheck, acts: &mut Vec<Act>) {
     let (cat, th) = (cx.cat, cx.th);
     let s = th.sem();
-    let unit = cat.t(c.unit_key());
+    let (flow, speed) = (hvac_units::of_flow(c.unit_key(), cx.units), hvac_units::of("m/s", cx.units));
+    let unit = flow.name(cat);
     ui.label(RichText::new(&c.name).strong());
-    let qty = |v: f64| {
-        if c.unit_key() == "mep.unit.water" {
-            format!("{v:.2}")
-        } else {
-            format!("{v:.0}")
-        }
+    let qty = |v: f64| match cx.units {
+        Units::Metric => format!("{v:.*}", flow.decimals),
+        Units::Imperial => flow.num(v, cat.lang),
+    };
+    let speed_text = |v: f64| match cx.units {
+        Units::Metric => format!("{v:.1}"),
+        Units::Imperial => speed.num(v, cat.lang),
+    };
+    let length_text = |v: f64, d: usize| match cx.units {
+        Units::Metric => format!("{v:.d$}"),
+        Units::Imperial => fmt_len(v, cx.units, cx.ru),
+    };
+    let (summary, length_col) = match cx.units {
+        Units::Metric => ("mep.browser.summary", "mep.col.length"),
+        Units::Imperial => ("hvac_units.summary", "hvac_units.col_length"),
     };
     ui.label(
         RichText::new(cat.tf(
-            "mep.browser.summary",
+            summary,
             &[
                 ("flow", &qty(c.total)),
                 ("unit", &unit),
-                ("length", &format!("{:.1}", c.length)),
+                ("length", &length_text(c.length, 1)),
                 ("fittings", &c.fittings.to_string()),
                 ("parts", &c.parts.to_string()),
             ],
@@ -457,9 +474,12 @@ fn detail(ui: &mut egui::Ui, cx: &Cx, w: &mut MepBrowser, c: &MepSystemCheck, ac
             |ui| {
                 ui.label(cat.t("mep.col.run"));
                 ui.label(cat.t("mep.col.size"));
-                right(ui, cat.t("mep.col.length"));
+                right(ui, cat.t(length_col));
                 right(ui, format!("{}, {unit}", cat.t("mep.col.flow")));
-                right(ui, cat.t("mep.col.speed"));
+                right(ui, match cx.units {
+                    Units::Metric => cat.t("mep.col.speed"),
+                    Units::Imperial => cat.tf("hvac_units.col_speed", &[("unit", &speed.name(cat))]),
+                });
                 right(ui, cat.t("mep_browser.col.insulation"));
             },
             |ui, k| {
@@ -467,10 +487,10 @@ fn detail(ui: &mut egui::Ui, cx: &Cx, w: &mut MepBrowser, c: &MepSystemCheck, ac
                 if ui.link(r.run.to_string()).clicked() {
                     acts.push(Act::ShowRun(r.run));
                 }
-                ui.label(&r.size);
-                right(ui, format!("{:.2}", r.length));
+                ui.label(hvac_units::size_text(&r.size, cx.units, cat));
+                right(ui, length_text(r.length, 2));
                 right(ui, qty(r.flow));
-                right(ui, r.speed.map_or(String::new(), |v| format!("{v:.1}")));
+                right(ui, r.speed.map_or(String::new(), speed_text));
                 right(ui, fmt_len(r.insulation, cx.units, cx.ru));
             },
         );
@@ -553,20 +573,20 @@ fn device_row(ui: &mut egui::Ui, cx: &Cx, w: &MepBrowser, d: &MepDeviceRow, acts
     }
     let cap = ui.label(&d.connector);
     // the field writes its value back only on a finished edit, so `v` is the model value until then
-    let mut v = d.flow;
     let key = w
         .cache
         .as_ref()
         .and_then(|c| c.1.iter().find(|sys| sys.devices.iter().any(|x| x.comp == d.comp)))
         .map_or("mep.unit.air", |sys| sys.unit_key());
-    let unit = cat.t(key);
+    let flow = hvac_units::of_flow(key, cx.units);
+    let (unit, mut v) = (flow.name(cat), flow.shown(d.flow));
     let out = ui
         .with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             ui.add_enabled_ui(!d.source, |ui| {
                 NumberField::new(("mep_flow", d.comp, &d.connector), &mut v, number_format(cx.ru))
                     .labelled_by(cap.id, &d.connector)
-                    .decimals(flow_decimals(key))
-                    .range(0.0, FLOW_MAX)
+                    .decimals(flow.decimals)
+                    .range(0.0, flow.shown(FLOW_MAX))
                     .unit(&unit)
                     .width(th.d().row * FLOW_W)
                     .show(ui, th)
@@ -575,7 +595,7 @@ fn device_row(ui: &mut egui::Ui, cx: &Cx, w: &MepBrowser, d: &MepDeviceRow, acts
         })
         .inner;
     if out.committed {
-        let (comp, name) = (d.comp, d.connector.clone());
+        let (comp, name, v) = (d.comp, d.connector.clone(), flow.stored(v));
         acts.push(op(move |m| m.mep_set_port_flow(comp, &name, Some(v))));
     }
     let (text, col) = if d.source {
@@ -592,15 +612,6 @@ fn device_row(ui: &mut egui::Ui, cx: &Cx, w: &MepBrowser, d: &MepDeviceRow, acts
 const FLOW_MAX: f64 = 1.0e7;
 /// Width of the flow field, in rows.
 const FLOW_W: f32 = 5.0;
-
-/// Water flow is fractional; air and power are whole numbers.
-fn flow_decimals(unit_key: &str) -> usize {
-    if unit_key == "mep.unit.water" {
-        2
-    } else {
-        0
-    }
-}
 
 #[cfg(test)]
 mod tests {

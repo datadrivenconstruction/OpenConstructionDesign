@@ -1,0 +1,17 @@
+{
+ "hvac_units.cfm": "cfm",
+ "hvac_units.cfmft2": "cfm/ft²",
+ "hvac_units.m3hm2": "м³/(ч·м²)",
+ "hvac_units.gpm": "gpm",
+ "hvac_units.ms": "м/с",
+ "hvac_units.fpm": "ft/min",
+ "hvac_units.degc": "°C",
+ "hvac_units.degf": "°F",
+ "hvac_units.kg": "кг",
+ "hvac_units.lb": "lb",
+ "hvac_units.dba": "дБА",
+ "hvac_units.gwp": "ПГП",
+ "hvac_units.col_speed": "Скорость, {unit}",
+ "hvac_units.col_length": "Длина",
+ "hvac_units.summary": "Итого {flow} {unit} · длина {length} · фитингов {fittings} · связных частей {parts}"
+}

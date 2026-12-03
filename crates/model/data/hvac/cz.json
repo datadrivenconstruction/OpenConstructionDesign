@@ -1,0 +1,35 @@
+{
+ "id": "cz",
+ "parent": "eu",
+ "level": "country",
+ "sources": {
+  "NV361": {
+   "title": "Government order 361/2007",
+   "edition": "2007",
+   "url": "https://www.zakonyprolidi.cz/cs/2007-361",
+   "licence": "Copyright law of the country excludes laws from protection; no named licence read",
+   "attribution": "",
+   "read_on": "2026-12-03"
+  },
+  "V194": {
+   "title": "Decree 194/2007",
+   "edition": "2007",
+   "url": "https://www.zakonyprolidi.cz/cs/2007-194",
+   "licence": "Copyright law of the country excludes laws from protection; no named licence read",
+   "attribution": "",
+   "read_on": "2026-12-03"
+  }
+ },
+ "values": [],
+ "ask": [
+  {
+   "key": "vent.per_person",
+   "source": "NV361"
+  },
+  {
+   "key": "hot_water.network",
+   "source": "V194"
+  }
+ ],
+ "links": []
+}

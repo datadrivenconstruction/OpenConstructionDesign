@@ -1,0 +1,20 @@
+{
+ "id": "pt",
+ "parent": "eu",
+ "level": "country",
+ "sources": {
+  "P138": {
+   "title": "Order 138-G/2021, indoor air",
+   "edition": "2021",
+   "url": "https://informador.pt/legislacao/diploma/portaria-n-o-138-g-2021/",
+   "licence": "Not read",
+   "attribution": "",
+   "read_on": "2026-12-03"
+  }
+ },
+ "values": [],
+ "ask": [],
+ "links": [
+  "P138"
+ ]
+}

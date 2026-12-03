@@ -1,0 +1,23 @@
+{
+ "id": "kr",
+ "parent": "generic",
+ "level": "country",
+ "sources": {
+  "KV": {
+   "title": "Rules on building equipment, Annex 1-6",
+   "edition": "2021",
+   "url": "https://law.go.kr/LSW/flDownload.do?flSeq=157504887",
+   "licence": "Copyright law of the country excludes laws from protection; no named licence read",
+   "attribution": "",
+   "read_on": "2026-12-03"
+  }
+ },
+ "values": [],
+ "ask": [
+  {
+   "key": "vent.per_person",
+   "source": "KV"
+  }
+ ],
+ "links": []
+}
