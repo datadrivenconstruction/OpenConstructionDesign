@@ -6,15 +6,13 @@
 
 A family is an element template; a type is its set of sizes and parameters. The library stores families; only the needed ones are loaded into the project.
 
-**Not available yet:** loading a family into the project (`mgr.load`). The ribbon buttons of these commands are inactive.
-
 ## steps
 1. Open [[cmd:mgr.library]] - the "Component library": a search field and the families by category (furniture, doors, windows, plumbing, lighting, equipment...).
 2. Pick a family there; `.rfa` families from files are read through the installed `.rvt` / `.rfa` module ([[topic:import_rvt]]).
 3. Manage types in [[cmd:mgr.types]] (`TY`): create, duplicate, rename, edit parameters.
 4. Type parameters are edited in the parameter window ([[cmd:mgr.params]], `PA`); all instances of the type update at once.
 5. To change the type of the selection press `CY` ([[cmd:mod.change_type]]) - one operation, one `Ctrl+Z`.
-6. Removing unused types ("Purge unused") is planned: [[topic:files_projects]].
+6. Remove unused types with [[cmd:mgr.purge]] (`PU`): [[topic:files_projects]].
 
 ## keys
 - `TY` - type manager

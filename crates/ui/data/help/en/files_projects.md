@@ -6,11 +6,9 @@
 
 A project is a single database file. Here are the main file operations and project housekeeping commands.
 
-**Not available yet:** new project (`Ctrl+N`), save (`Ctrl+S`) and save as (`Ctrl+Shift+S`). The ribbon buttons of these commands are inactive.
-
 ## steps
 1. The start screen offers "New model" (start with a wall), "Open..." and "Import" and a list of recent files. `Ctrl+O` ([[cmd:file.open]]) and the menu "File > Import..." open the "Import" window: `.ifc` / `.ifczip`, `.dxf` / `.dwg`, `.pdf`, `.xlsx`, `.rvt` / `.rfa`.
-2. Until saving to a file is wired, your work is protected by autosave snapshots: [[topic:autosave]].
+2. Save with `Ctrl+S` ([[cmd:file.save]]); `Ctrl+Shift+S` ([[cmd:file.save_as]]) saves under another name. Autosave snapshots protect the work between saves: [[topic:autosave]].
 3. Project information (name, address, client, organization, signatures, stage) - [[cmd:mgr.project_info]].
 4. Cleanup: [[cmd:mgr.purge]] (`PU`) removes unused types and families; one undo brings them back.
 5. To exchange with other programs - [[topic:export]]; for foreign files - [[topic:import_ifc]], [[topic:import_rvt]].
