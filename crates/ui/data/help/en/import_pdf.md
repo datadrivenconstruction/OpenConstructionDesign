@@ -12,7 +12,7 @@ A `.pdf` page with a plan is placed on a level as an underlay: trace walls over 
 3. Set "PDF scale 1:" (100 by default): the sheet is scaled by this ratio. Calibrating by two points is not available.
 4. Press "Place". The underlay can be moved and rotated in the "Layers..." panel (angle, shift).
 5. Trace walls with `WA`; PDF vector lines are caught by snaps.
-6. Verify lengths against a known size (the measure command `MS`, [[cmd:mod.measure]], is planned).
+6. Verify lengths against a known size with the measure command `MS` ([[cmd:mod.measure]]).
 
 ## keys
 - `IP` - PDF underlay
