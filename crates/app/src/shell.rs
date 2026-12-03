@@ -83,6 +83,7 @@ mod tree_ux;
 mod browser_rows;
 pub(crate) mod faults;
 pub(crate) mod model_state;
+pub(crate) static FREEZE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 pub(crate) mod warn;
 #[cfg(test)]
 mod i18n_lint;

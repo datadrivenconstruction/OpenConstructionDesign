@@ -207,6 +207,9 @@ fn run(m: &Model) -> Result<Found, String> {
 impl EditorApp {
     /// Takes the result of a finished check, once per frame.
     pub(super) fn poll_model_state(&mut self, ctx: &egui::Context) {
+        if super::FREEZE.load(std::sync::atomic::Ordering::Relaxed) {
+            return;
+        }
         let Some((stamp, job)) = &mut self.model_state.job else { return };
         match job.poll() {
             Poll::Running => {
@@ -275,6 +278,7 @@ pub(crate) fn picture(a: &mut EditorApp, ctx: &egui::Context, what: &str, pass: 
             println!("check: done after {:?}", t.elapsed());
         }
         "running" => a.model_state_act(Some(Act::Check)),
+        "freeze" => super::FREEZE.store(arg != "off", std::sync::atomic::Ordering::Relaxed),
         "show" => a.model_state_act(Some(Act::Show)),
         "erp" => a.prefs.erp_link = true,
         "faults" => a.faults.open = true,
@@ -293,9 +297,13 @@ pub(crate) fn picture(a: &mut EditorApp, ctx: &egui::Context, what: &str, pass: 
         }
         "list" => egui::Popup::open_id(ctx, egui::Id::new("ddc.sb.tasks")),
         "longtype" => {
-            let id = a.ed.types[0].id;
             let name = "Exterior wall with a very long descriptive type name that nobody can read in one line 365 mm";
-            let _ = a.ed.model.sql().execute("UPDATE wall_type SET name=?2 WHERE id=?1", (id, name));
+            let ids: Vec<i64> = a.ed.types.iter().map(|t| t.id).collect();
+            for id in ids {
+                if let Err(e) = a.ed.model.rename_wall_type(id, &format!("{name} {id}")) {
+                    eprintln!("longtype: {e}");
+                }
+            }
             let _ = a.ed.reload();
         }
         "walls" => {

@@ -152,7 +152,7 @@ pub fn frame(ctx: &egui::Context, app: &mut EditorApp) {
     let mut st = with(std::mem::take);
     if let Some(run) = &mut st.run {
         if !run.finished() {
-            if run.step(&app.ed) {
+            if !crate::shell::FREEZE.load(std::sync::atomic::Ordering::Relaxed) && run.step(&app.ed) {
                 ended(app, run, ru, st.shown);
             } else {
                 ctx.request_repaint_after(std::time::Duration::from_millis(50));
