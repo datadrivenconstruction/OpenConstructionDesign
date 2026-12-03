@@ -88,11 +88,16 @@ fn texts(app: &mut EditorApp) -> Vec<String> {
     items(app, 1280.0).0.into_iter().map(|(t, _)| t).collect()
 }
 
+fn uid_of(ed: &Editor) -> i64 {
+    crate::link::erp::project_uid(ed.model.sql()).expect("a project has its number")
+}
+
 /// A model in the work folder of an ERP at `base`.
 fn linked_app(dir: &Path, base: &str) -> EditorApp {
-    let link = json!({"erp_url": base, "project_id": "00000000-0000-4000-8000-000000000002"});
-    std::fs::write(dir.join("link.json"), link.to_string()).unwrap();
     let (mut ed, _) = house();
+    let project = "00000000-0000-4000-8000-000000000002";
+    let link = json!({"erp_url": base, "project_id": project, "project_uid": uid_of(&ed)});
+    std::fs::write(dir.join("link.json"), link.to_string()).unwrap();
     ed.save_project_as(&dir.join("House.ddc")).unwrap();
     let mut app = app_of(ed);
     app.prefs.erp_link = true;
@@ -349,12 +354,14 @@ fn another_address_or_project_takes_the_list_away() {
     ] {
         let mut app = linked_app(&dir, "https://erp.example");
         app.erp_revs.take_revisions(vec![told(3)]);
-        let link = json!({"erp_url": base, "project_id": project});
+        let uid = uid_of(&app.ed);
+        let link = json!({"erp_url": base, "project_id": project, "project_uid": uid});
         std::fs::write(other.join("link.json"), link.to_string()).unwrap();
         app.ed.save_project_as(&other.join("House.ddc")).unwrap();
         wait(&mut app);
         let s = &app.erp_revs;
         assert!(s.revisions.is_empty() && !s.read, "{base} {project}");
+        assert_eq!(s.base.as_deref(), Some(base));
         drop(app);
         for f in [&dir, &other] {
             let _ = std::fs::remove_file(f.join("House.ddc"));
@@ -365,23 +372,52 @@ fn another_address_or_project_takes_the_list_away() {
     }
 }
 
-/// A model saved into the work folder of an ERP project is not a model of that project.
+/// The folder of an ERP project says which project it is for: a model of another number, or a
+/// folder without a number, gets no list, also after the file is opened again.
 #[test]
 fn a_model_saved_into_a_linked_folder_gets_no_list_of_it() {
-    let (dir, other) = (tmp("own"), tmp("foreign"));
-    let mut app = linked_app(&dir, "https://erp.example");
-    assert!(linked(&app, &app.erp_revs));
-    let link = json!({"erp_url": "https://erp.example", "project_id": "p"});
-    std::fs::write(other.join("link.json"), link.to_string()).unwrap();
-    app.ed.save_project_as(&other.join("House.ddc")).unwrap();
-    wait(&mut app);
-    let s = &app.erp_revs;
-    assert!(s.path.as_deref() == Some(&*other.join("House.ddc")));
-    assert!(!linked(&app, s) && s.base.is_none() && s.project.is_none());
-    drop(app);
-    for d in [dir, other] {
-        let _ = std::fs::remove_dir_all(&d);
+    let dir = tmp("foreign");
+    let model = dir.join("House.ddc");
+    let (mut ed, _) = house();
+    ed.save_project_as(&model).unwrap();
+    let uid = uid_of(&ed);
+    drop(ed);
+    for (number, want) in [
+        (json!(uid), true),
+        (json!(uid + 1), false),
+        (Value::Null, false),
+    ] {
+        let link =
+            json!({"erp_url": "https://erp.example", "project_id": "p", "project_uid": number});
+        std::fs::write(dir.join("link.json"), link.to_string()).unwrap();
+        let mut ed = Editor::new_in_memory().unwrap();
+        ed.open_project(&model).unwrap();
+        let mut app = app_of(ed);
+        app.prefs.erp_link = true;
+        wait(&mut app);
+        assert!(app.erp_revs.path.is_some(), "{number}");
+        assert_eq!(linked(&app, &app.erp_revs), want, "{number}");
     }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// The link writes the number after its model was opened: the list comes without opening it again.
+#[test]
+fn the_list_comes_when_the_link_writes_the_number() {
+    let dir = tmp("late");
+    let mut app = linked_app(&dir, "https://erp.example");
+    let uid = uid_of(&app.ed);
+    crate::link::erp::bind_work(&dir, uid + 1).unwrap();
+    app.erp_revs.path = None;
+    wait(&mut app);
+    assert!(!linked(&app, &app.erp_revs));
+    crate::link::erp::bind_work(&dir, uid).unwrap();
+    // stands for the start of the session
+    app.erp_revs.session = !app.erp_revs.session;
+    wait(&mut app);
+    assert!(linked(&app, &app.erp_revs));
+    drop(app);
+    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// The ERP was asked and has none: the page says so and the button is gone.
@@ -554,13 +590,13 @@ fn nobody_is_contacted_before_the_person_agrees_to_the_address() {
     let erp = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     erp.set_nonblocking(true).unwrap();
     let base = format!("http://{}", erp.local_addr().unwrap());
-    let link = json!({"erp_url": base, "project_id": project});
+    let (mut ed, _) = house();
+    let link = json!({"erp_url": base, "project_id": project, "project_uid": uid_of(&ed)});
     std::fs::write(dir.join("link.json"), link.to_string()).unwrap();
     let keys = MemoryTokens::new();
     let id = store_id(&ErpUrl::parse(&base).unwrap(), project);
     keys.set(&id, &Secret::new("test")).unwrap();
 
-    let (mut ed, _) = house();
     ed.save_project_as(&model).unwrap();
     let mut app = app_of(ed);
     app.prefs.erp_link = true;

@@ -66,6 +66,8 @@ type Present = Rc<HashMap<String, Vec<Key>>>;
 pub struct State {
     model: u64,
     path: Option<PathBuf>,
+    /// A session starts by writing the number of its project into the folder.
+    session: bool,
     /// ERP address of the folder the model lies in.
     base: Option<String>,
     /// Its project there.
@@ -373,22 +375,28 @@ fn show(a: &mut EditorApp, s: &mut State, keys: &[String]) {
     );
 }
 
+/// Whether the folder of the model was linked for this project, not for another one saved there.
+fn its_own(a: &EditorApp, path: &Path) -> bool {
+    use crate::link::erp;
+    let uid = erp::project_uid(a.ed.model.sql());
+    uid.is_some() && uid == path.parent().and_then(erp::work_uid)
+}
+
 /// Another model, or the same one under another name.
 fn watch_model(a: &mut EditorApp, s: &mut State) {
     let model = a.ed.project_id();
     let path = a.ed.project.path().map(Path::to_path_buf);
-    if model == s.model && path == s.path {
+    let session = crate::link::panel::linked(a);
+    if model == s.model && path == s.path && session == s.session {
         return;
     }
-    let base = path.as_deref().and_then(fetch::linked_base);
-    let project = path.as_deref().and_then(fetch::linked_project);
+    let ours = path.as_deref().filter(|p| its_own(a, p));
+    let base = ours.and_then(fetch::linked_base);
+    let project = ours.and_then(fetch::linked_project);
     if model == s.model && base == s.base && project == s.project {
-        s.path = path;
+        (s.path, s.session) = (path, session);
         return;
     }
-    // saved into the folder of another project: still not a model of it
-    let copy = model == s.model && s.path.is_some();
-    let (base, project) = if copy { (None, None) } else { (base, project) };
     // what was read belongs to the project of that address
     (s.tint, s.only) = (false, false);
     if model == s.model {
@@ -397,6 +405,7 @@ fn watch_model(a: &mut EditorApp, s: &mut State) {
     *s = State {
         model,
         path,
+        session,
         base,
         project,
         keys: s.keys.take(),
