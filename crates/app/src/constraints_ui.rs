@@ -415,7 +415,8 @@ pub fn toolbar(ui: &mut egui::Ui, ed: &mut Editor, rect: egui::Rect, to_s: &dyn 
     }
     let max_w = rect.width() - 2.0 * ddc_ui::theme::space::MD;
     let size = ui.ctx().memory(|m| m.area_rect(egui::Id::new(BAR))).map_or(egui::Vec2::ZERO, |r| r.size());
-    let pos = free_pos(rect, size, &lines(ed, &walls, rect, to_s));
+    let _ = free_pos(rect, size, &lines(ed, &walls, rect, to_s));
+    let pos = crate::ui_kit::canvas_bar_pos(rect, 0);
     let (chosen, now) = bar_at(ui.ctx(), pos, max_w, &kinds, crate::ui_is_ru());
     if (now.size() - size).length() > 0.5 {
         ui.ctx().request_repaint();
