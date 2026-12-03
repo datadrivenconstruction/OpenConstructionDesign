@@ -51,5 +51,12 @@
  "query.n.opening": {"one": "# Öffnung", "other": "# Öffnungen"},
  "query.n.curtain": {"one": "# Vorhangfassade", "other": "# Vorhangfassaden"},
  "query.n.floor": {"one": "# Decke", "other": "# Decken"},
- "query.n.room": {"one": "# Raum", "other": "# Räume"}
+ "query.n.room": {"one": "# Raum", "other": "# Räume"},
+ "query.cat.wall": "Wand",
+ "query.cat.door": "Tür",
+ "query.cat.window": "Fenster",
+ "query.cat.opening": "Öffnung",
+ "query.cat.curtain": "Vorhangfassade",
+ "query.cat.floor": "Decke",
+ "query.cat.room": "Raum"
 }

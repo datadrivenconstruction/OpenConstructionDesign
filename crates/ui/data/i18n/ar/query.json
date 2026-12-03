@@ -51,5 +51,12 @@
  "query.n.opening": {"zero": "# فتحة", "one": "# فتحة", "two": "# فتحتان", "few": "# فتحات", "many": "# فتحة", "other": "# فتحة"},
  "query.n.curtain": {"zero": "# جدار ستائري", "one": "# جدار ستائري", "two": "# جداران ستائريان", "few": "# جدران ستائرية", "many": "# جداراً ستائرياً", "other": "# جدار ستائري"},
  "query.n.floor": {"zero": "# أرضية", "one": "# أرضية", "two": "# أرضيتان", "few": "# أرضيات", "many": "# أرضية", "other": "# أرضية"},
- "query.n.room": {"zero": "# غرفة", "one": "# غرفة", "two": "# غرفتان", "few": "# غرف", "many": "# غرفة", "other": "# غرفة"}
+ "query.n.room": {"zero": "# غرفة", "one": "# غرفة", "two": "# غرفتان", "few": "# غرف", "many": "# غرفة", "other": "# غرفة"},
+ "query.cat.wall": "جدار",
+ "query.cat.door": "باب",
+ "query.cat.window": "نافذة",
+ "query.cat.opening": "فتحة",
+ "query.cat.curtain": "جدار ستائري",
+ "query.cat.floor": "أرضية",
+ "query.cat.room": "غرفة"
 }

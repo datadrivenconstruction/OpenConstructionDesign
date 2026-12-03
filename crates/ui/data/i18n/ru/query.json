@@ -51,5 +51,12 @@
  "query.n.opening": {"one": "# проём", "few": "# проёма", "many": "# проёмов", "other": "# проёмов"},
  "query.n.curtain": {"one": "# навесная стена", "few": "# навесные стены", "many": "# навесных стен", "other": "# навесных стен"},
  "query.n.floor": {"one": "# перекрытие", "few": "# перекрытия", "many": "# перекрытий", "other": "# перекрытий"},
- "query.n.room": {"one": "# помещение", "few": "# помещения", "many": "# помещений", "other": "# помещений"}
+ "query.n.room": {"one": "# помещение", "few": "# помещения", "many": "# помещений", "other": "# помещений"},
+ "query.cat.wall": "Стена",
+ "query.cat.door": "Дверь",
+ "query.cat.window": "Окно",
+ "query.cat.opening": "Проём",
+ "query.cat.curtain": "Навесная стена",
+ "query.cat.floor": "Перекрытие",
+ "query.cat.room": "Помещение"
 }

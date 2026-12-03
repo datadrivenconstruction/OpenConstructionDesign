@@ -16,7 +16,7 @@ fn plural(ru: bool, key: &str, n: u64) -> String {
 pub(super) fn detail(t: &WallType, u: Units, ru: bool) -> String {
     format!(
         "{} \u{b7} {}",
-        display_length_lang(t.thickness(), u, crate::units::lang_of(ru)),
+        display_length_lang(t.thickness(), u, crate::flag_lang(ru)),
         plural(ru, "type_pick.pick.layers", t.layers.len() as u64)
     )
 }
@@ -34,7 +34,7 @@ pub(crate) fn items(types: &[WallType], u: Units, ru: bool) -> Vec<PickItem> {
 
 /// Door/window types of the loaded families: `Family: Type`, `900 mm x 2100 mm`.
 pub(crate) fn opening_items(rows: &[ddc_model::OpeningTypeRow], u: Units, ru: bool) -> Vec<PickItem> {
-    let l = |v: f64| display_length_lang(v, u, crate::units::lang_of(ru));
+    let l = |v: f64| display_length_lang(v, u, crate::flag_lang(ru));
     rows.iter()
         .map(|r| PickItem {
             id: r.id,
@@ -193,6 +193,16 @@ mod tests {
             assert_eq!(plural(false, "type_pick.pick.layers", 2), want("type_pick.pick.layers"));
             assert_ne!(want("type_pick.pick.layers"), Catalog::new(Lang::En).plural("type_pick.pick.layers", 2));
         });
+    }
+
+    #[test]
+    fn german_thickness_uses_german_grouping() {
+        use ddc_ui::i18n::Lang;
+        let t = ty(5, "D", &[1.25]);
+        let en = detail(&t, Units::Metric, false);
+        assert!(en.starts_with("1,250"), "{en}");
+        let de = crate::with_test_locale(Lang::De, || detail(&t, Units::Metric, false));
+        assert!(de.starts_with("1.250"), "{de}");
     }
 
     #[test]

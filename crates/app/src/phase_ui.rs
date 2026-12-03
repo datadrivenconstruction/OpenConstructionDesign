@@ -824,7 +824,7 @@ fn body(ui: &mut egui::Ui, st: &mut WinState, ed: &mut Editor, ru: bool) {
 
 /// Demolished volume as the table and the status line show it, in the window language.
 fn vol_text(v: f64, ru: bool) -> String {
-    crate::units::fmt_num_lang(v, 2, crate::units::lang_of(ru))
+    crate::units::fmt_num_lang(v, 2, crate::flag_lang(ru))
 }
 
 fn demolition_table(ui: &mut egui::Ui, th: &ddc_ui::Theme, ed: &Editor, phases: &[Phase], ru: bool) {

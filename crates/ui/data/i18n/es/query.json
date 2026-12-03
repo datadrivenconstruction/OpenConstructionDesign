@@ -51,5 +51,12 @@
  "query.n.opening": {"one": "# hueco", "other": "# huecos"},
  "query.n.curtain": {"one": "# muro cortina", "other": "# muros cortina"},
  "query.n.floor": {"one": "# suelo", "other": "# suelos"},
- "query.n.room": {"one": "# habitación", "other": "# habitaciones"}
+ "query.n.room": {"one": "# habitación", "other": "# habitaciones"},
+ "query.cat.wall": "Muro",
+ "query.cat.door": "Puerta",
+ "query.cat.window": "Ventana",
+ "query.cat.opening": "Hueco",
+ "query.cat.curtain": "Muro cortina",
+ "query.cat.floor": "Forjado",
+ "query.cat.room": "Estancia"
 }

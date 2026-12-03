@@ -51,5 +51,12 @@
  "query.n.opening": {"one": "# opening", "other": "# openings"},
  "query.n.curtain": {"one": "# curtain wall", "other": "# curtain walls"},
  "query.n.floor": {"one": "# floor", "other": "# floors"},
- "query.n.room": {"one": "# room", "other": "# rooms"}
+ "query.n.room": {"one": "# room", "other": "# rooms"},
+ "query.cat.wall": "Wall",
+ "query.cat.door": "Door",
+ "query.cat.window": "Window",
+ "query.cat.opening": "Opening",
+ "query.cat.curtain": "Curtain wall",
+ "query.cat.floor": "Floor",
+ "query.cat.room": "Room"
 }

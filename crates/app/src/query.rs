@@ -1333,23 +1333,18 @@ fn eval_env(ed: &Editor, q: &Query, env: &Env) -> Vec<Sel> {
         .collect()
 }
 
-pub fn cat_label(c: &str, ru: bool) -> &'static str {
-    match (c, ru) {
-        ("wall", true) => "\u{421}\u{442}\u{435}\u{43d}\u{430}",
-        ("door", true) => "\u{414}\u{432}\u{435}\u{440}\u{44c}",
-        ("window", true) => "\u{41e}\u{43a}\u{43d}\u{43e}",
-        ("opening", true) => "\u{41f}\u{440}\u{43e}\u{451}\u{43c}",
-        ("curtain", true) => "\u{41d}\u{430}\u{432}\u{435}\u{441}\u{43d}\u{430}\u{44f} \u{441}\u{442}\u{435}\u{43d}\u{430}",
-        ("floor", true) => "\u{41f}\u{435}\u{440}\u{435}\u{43a}\u{440}\u{44b}\u{442}\u{438}\u{435}",
-        ("room", true) => "\u{41f}\u{43e}\u{43c}\u{435}\u{449}\u{435}\u{43d}\u{438}\u{435}",
-        ("wall", _) => "Wall",
-        ("door", _) => "Door",
-        ("window", _) => "Window",
-        ("opening", _) => "Opening",
-        ("curtain", _) => "Curtain wall",
-        ("floor", _) => "Floor",
-        _ => "Room",
-    }
+/// Singular category name in the interface language (English where a language has no text).
+pub fn cat_label(c: &str, ru: bool) -> String {
+    let key = match c {
+        "wall" => "query.cat.wall",
+        "door" => "query.cat.door",
+        "window" => "query.cat.window",
+        "opening" => "query.cat.opening",
+        "curtain" => "query.cat.curtain",
+        "floor" => "query.cat.floor",
+        _ => "query.cat.room",
+    };
+    crate::tr_lang(ru, key, &[])
 }
 
 /// A summary of found elements by category, e.g. "3 walls, 2 doors" (localized).
@@ -2750,6 +2745,19 @@ mod tests {
         for k in ["query.pal.head", "query.bulk.tip", "query.bulk.hint"] {
             assert_ne!(en.t(k), ar.t(k), "{k}");
         }
+    }
+
+    #[test]
+    fn category_names_follow_the_interface_language() {
+        use ddc_ui::i18n::{Catalog, Lang};
+        for c in ["wall", "door", "window", "opening", "curtain", "floor", "room"] {
+            let key = format!("query.cat.{c}");
+            let want = |l| Catalog::new(l).t(&key).to_string();
+            assert_ne!(want(Lang::De), want(Lang::En), "{c}");
+            assert_eq!(crate::with_test_locale(Lang::De, || cat_label(c, false)), want(Lang::De));
+            assert_eq!(cat_label(c, true), want(Lang::Ru));
+        }
+        assert_eq!(crate::with_test_locale(Lang::De, || cat_label("wall", false)), "Wand");
     }
 
     #[test]

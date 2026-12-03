@@ -51,5 +51,12 @@
  "query.n.opening": {"one": "# 個の開口", "other": "# 個の開口"},
  "query.n.curtain": {"one": "# 個のカーテンウォール", "other": "# 個のカーテンウォール"},
  "query.n.floor": {"one": "# 個の床", "other": "# 個の床"},
- "query.n.room": {"one": "# 個の部屋", "other": "# 個の部屋"}
+ "query.n.room": {"one": "# 個の部屋", "other": "# 個の部屋"},
+ "query.cat.wall": "壁",
+ "query.cat.door": "ドア",
+ "query.cat.window": "窓",
+ "query.cat.opening": "開口部",
+ "query.cat.curtain": "カーテンウォール",
+ "query.cat.floor": "床",
+ "query.cat.room": "部屋"
 }
