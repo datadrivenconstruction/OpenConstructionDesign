@@ -688,8 +688,11 @@ fn the_open_work_section_keeps_the_panel_width() {
         for w in WIDTHS {
             for h in [SCREEN.1, 3000.0] {
                 let (d, _) = crate::with_test_locale(lang, || draw_work(lang, w, h));
-                let title = crate::tr_in(lang, "scope.title", &[]);
-                if h > SCREEN.1 && !d.texts.iter().any(|(t, _)| t.to_lowercase().starts_with(&title.to_lowercase())) {
+                let title = crate::tr_in(lang, "scope.title", &[]).to_uppercase();
+                // a right-to-left heading is drawn joined, its count may come first
+                let shown = ddc_ui::rtl::display(&title).into_owned();
+                let is_title = |t: &str| t.to_uppercase().starts_with(&title) || (shown != title && t.contains(&shown));
+                if h > SCREEN.1 && !d.texts.iter().any(|(t, _)| is_title(t)) {
                     all.push(format!("{lang:?} {w}: the section was not drawn"));
                 }
                 let bad = column_violations(&d);
@@ -700,6 +703,17 @@ fn the_open_work_section_keeps_the_panel_width() {
         }
     }
     assert!(all.is_empty(), "{}", all.join("\n"));
+}
+
+/// Section headings in Arabic are drawn with joined letters, none in the stored form.
+#[test]
+fn arabic_section_headings_are_drawn_joined() {
+    let (d, _) = crate::with_test_locale(Lang::Ar, || draw_work(Lang::Ar, WIDTHS[0], 3000.0));
+    let title = crate::tr_in(Lang::Ar, "scope.title", &[]).to_uppercase();
+    let shown = ddc_ui::rtl::display(&title).into_owned();
+    assert_ne!(title, shown, "the title has no Arabic letters");
+    assert!(d.texts.iter().any(|(t, _)| t.contains(&shown)), "no joined heading");
+    assert!(!d.texts.iter().any(|(t, _)| t.contains(&title)), "a heading with loose letters");
 }
 
 /// Hints of the empty work fields show whole, and "Remove" stays on the line of its neighbour.
