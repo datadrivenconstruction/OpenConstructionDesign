@@ -482,6 +482,7 @@ fn paint(
 /// Paints the app until the canvas is `want`, sets the view each frame through `step` (with
 /// the canvas rectangle), and returns the canvas of the last steady frame.
 pub(crate) fn capture(rs: &RenderState, app: &mut EditorApp, want: (u32, u32), step: Step<'_>) -> Result<Timed, String> {
+    let _one = crate::ai::render_off::one_picture();
     let _quiet = crate::ai::render_off::CaptureGuard::on();
     // the canvas alone, as the agent's pictures: without chrome it fills the window at any size
     let clean = std::mem::replace(&mut app.chrome.fold.clean, true);
