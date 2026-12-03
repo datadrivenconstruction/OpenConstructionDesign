@@ -61,6 +61,7 @@ fn kind_word(s: &str) -> Option<RoomKind> {
     kinds::parse(&s.trim().to_lowercase())
         .map(|k| k.0)
         .or_else(|| RoomKind::from_key(s))
+        .or_else(|| kinds::of_name(s))
 }
 
 /// A room whose kind nothing in the model names: it reads as `Technical`.

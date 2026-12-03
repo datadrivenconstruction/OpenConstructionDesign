@@ -554,6 +554,26 @@ fn args_by_tool(reqs: &[Vec<Message>]) -> Vec<(String, u64, u64, u64)> {
     by.into_iter().map(|(k, v)| (k, v.0, v.1, v.2)).collect()
 }
 
+/// With `UQ_REFUSED=<file>`: every refused call with its arguments and answer, one per line.
+fn save_refused(case: &str, reqs: &[Vec<Message>]) {
+    use std::io::Write;
+    let Ok(path) = std::env::var("UQ_REFUSED") else { return };
+    let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(path) else { return };
+    let mut refused: BTreeMap<String, String> = BTreeMap::new();
+    for x in reqs.iter().flatten().flat_map(|m| m.parts.iter()) {
+        if let Part::ToolResult { id, content, is_error: true, .. } = x {
+            refused.insert(id.clone(), content.clone());
+        }
+    }
+    for x in reqs.iter().flatten().flat_map(|m| m.parts.iter()) {
+        if let Part::ToolCall { id, name, args } = x {
+            if let Some(answer) = refused.remove(id) {
+                let _ = writeln!(f, "{}", json!({"case": case, "tool": name, "args": args, "answer": answer}));
+            }
+        }
+    }
+}
+
 const LIVE_WAIT: Duration = Duration::from_secs(600);
 
 /// One live turn on `c.prompt`; the tool results and the tokens it took.
@@ -572,6 +592,7 @@ fn run_live(ed: &mut Editor, c: &Case, live: &Live) -> (UiSession, Vec<(String, 
     let results = results_in(&rec.seen.lock().unwrap());
     let mut tokens = *rec.tokens.lock().unwrap();
     tokens.args = Some(Box::leak(args_by_tool(&rec.seen.lock().unwrap()).into_boxed_slice()));
+    save_refused(c.id, &rec.seen.lock().unwrap());
     tokens.calls = Some(Box::leak(rec.calls.lock().unwrap().clone().into_boxed_slice()));
     assert!(idle, "the live turn did not finish: {}", s.idle_report());
     (s, results, tokens)
