@@ -1885,6 +1885,8 @@ impl Editor {
             self.revision += 1;
             // fittings follow their runs
             self.struct_reload();
+            // the plan picks the new and changed runs at once
+            self.big.plan_sync(&self.model, self.level);
             Ok(())
         } else {
             self.reload_since(h)

@@ -1530,14 +1530,17 @@ impl Model {
             }
         }
         let system = crate::mep::read_run(&self.db, id)?.system;
+        let mut others = vec![];
         for o in self.mep_runs(Some(system))? {
             let pts = raw_line(&self.db, Target::MepRun(o))?.pts;
-            if o == id || pts.len() < 2 {
-                continue;
+            if o != id && pts.len() >= 2 {
+                others.push((o, pts));
             }
-            if moved.iter().any(|e| near(e, &pts)) {
-                return why("mep_joined", o.to_string());
-            }
+        }
+        if let Some((o, _)) = others.iter().find(|x| moved.iter().any(|e| near(e, &x.1))) {
+            return why("mep_joined", o.to_string());
+        }
+        for (o, pts) in others {
             let ends = [pts[0], pts[pts.len() - 1]];
             if gone.iter().any(|g| ends.iter().any(|e| near(e, &g.pts))) {
                 return why("mep_tap", o.to_string());

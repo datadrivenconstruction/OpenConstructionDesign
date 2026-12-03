@@ -592,6 +592,8 @@ pub(crate) fn derives(kind: &str) -> bool {
     // grid ops move walls locked to the grid (align_grid / lock_dist_grid)
     [
         "wall",
+        // split, trim, extend and offset of lines that are not walls
+        "line_",
         "slab",
         "room",
         "level",
