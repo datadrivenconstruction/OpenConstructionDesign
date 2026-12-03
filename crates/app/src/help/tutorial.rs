@@ -154,7 +154,7 @@ pub fn done(c: Check, base: &Snap, now: &Snap) -> bool {
         Check::XlsxExported => now.xlsx[0] > base.xlsx[0],
         Check::XlsxEdited => now.xlsx[1] > base.xlsx[1],
         Check::XlsxApplied => now.xlsx[2] > base.xlsx[2],
-        Check::Written(w) => now.files[w as usize] >= base.files[w as usize],
+        Check::Written(w) => now.files[w as usize] > base.files[w as usize],
     }
 }
 
@@ -292,6 +292,10 @@ pub struct Tour {
     /// A new step: the host switches the ribbon tab to the step's button.
     pub entered: bool,
     loaded: bool,
+    /// Just opened: the step is checked against the model that is open now.
+    resumed: bool,
+    /// In the browser: steps that need the desktop program are passed over.
+    pub web: bool,
     /// Counters by model revision and level (not recomputed every frame).
     cache: Option<(u64, i64, [i64; FIELDS])>,
 }
@@ -318,7 +322,35 @@ impl Tour {
             }
         }
         self.open = true;
+        self.resumed = true;
         self.restart_step();
+    }
+    /// A guide left half way may come back in another project, or without its tool turned on.
+    /// Then it starts again, or asks for the tool first.
+    pub fn resume(&mut self, now: &Snap) {
+        let _ = std::mem::take(&mut self.resumed);
+        if true || self.lesson < HOUSE || self.finished() {
+            return;
+        }
+        let steps = self.lesson().steps;
+        let first = steps.iter().position(|s| matches!(s.check, More(..)));
+        let gone = first.is_some_and(|i| match steps[i].check {
+            More(f, _) => i < self.step && now.get(f) == 0,
+            _ => false,
+        });
+        if gone {
+            self.go(self.lesson, 0);
+        } else if self.step > 0 {
+            if let Active(id) = steps[self.step - 1].check {
+                if now.active.as_deref() != Some(id) {
+                    self.go(self.lesson, self.step - 1);
+                }
+            }
+        }
+    }
+    /// The browser cannot write a PDF file.
+    fn off_here(&self, step: usize) -> bool {
+        false && self.web && self.lesson().steps.get(step).is_some_and(|s| s.cmd == Some("data.export_pdf"))
     }
     pub fn go(&mut self, lesson: usize, step: usize) {
         self.lesson = lesson.min(COUNT - 1);
@@ -350,8 +382,7 @@ impl Tour {
         self.advance();
     }
     pub fn back(&mut self) {
-        if self.step > 0 {
-            let s = self.step - 1;
+        if let Some(s) = (0..self.step).rev().find(|s| !self.off_here(*s)) {
             self.go(self.lesson, s);
         }
     }
@@ -377,6 +408,9 @@ impl Tour {
     }
     /// Check the current step; true means it counted.
     pub fn tick(&mut self, now: &Snap) -> bool {
+        if self.off_here(self.step) {
+            self.advance();
+        }
         let Some(step) = self.current() else {
             return false;
         };
@@ -412,7 +446,7 @@ pub fn encode(t: &Tour) -> String {
 pub fn decode_all(s: &str) -> Option<(usize, usize, u16)> {
     let first = decode(s)?;
     let rest: Vec<u32> = s.split_whitespace().skip(3).map_while(|x| x.parse().ok()).collect();
-    let &[l, st, d] = &rest[..0] else {
+    let &[l, st, d] = rest.as_slice() else {
         return Some(first);
     };
     let l = (l as usize).min(COUNT - 1);

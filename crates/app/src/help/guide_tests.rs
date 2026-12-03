@@ -76,6 +76,56 @@ fn without_a_model_the_card_leads_to_a_house_drawn_by_hand() {
     }
 }
 
+/// The house guide, closed at "Point at a wall" and opened again.
+#[test]
+fn the_house_guide_starts_again_in_an_empty_project() {
+    use tutorial::Field::{Slabs, Walls};
+    let at = |walls: i64, active: Option<&str>| {
+        let mut t = Tour::default();
+        t.open();
+        t.go(HOUSE, 5);
+        t.open_house();
+        let mut now = Snap { active: active.map(String::from), ..Default::default() };
+        now.set(Walls, walls);
+        now.set(Slabs, walls.min(1));
+        t.resume(&now);
+        t.tick(&now);
+        assert_eq!(t.lesson, HOUSE);
+        // later frames leave the step alone
+        now.set(Walls, 0);
+        t.resume(&now);
+        t.step + 1
+    };
+    assert_eq!(at(0, None), 1, "no walls: from the start");
+    assert_eq!(at(0, Some("arch.door")), 1);
+    assert_eq!(at(4, Some("arch.door")), 6, "the same house: where it was left");
+    assert_eq!(at(4, None), 5, "the door tool is off: it is asked for first");
+}
+
+#[test]
+fn the_browser_passes_over_the_pdf_step() {
+    let mut t = Tour::default();
+    t.web = true;
+    t.go(HOUSE + 1, 2);
+    t.tick(&Snap::default());
+    assert_eq!(t.step, 3, "the browser cannot write a PDF");
+    t.back();
+    assert_eq!(t.step, 1, "back goes past it as well");
+    let mut t = Tour::default();
+    t.go(HOUSE + 1, 2);
+    t.tick(&Snap::default());
+    assert_eq!(t.step, 2, "the desktop asks for it");
+}
+
+/// Whoever draws in feet is not told metres.
+#[test]
+fn the_rectangle_step_names_no_unit() {
+    for lang in [Lang::En, Lang::De, Lang::Es, Lang::Ar, Lang::Ja, Lang::Ru] {
+        let text = Catalog::new(lang).t_in(lang, "tut.house.2");
+        assert!(!text.chars().any(char::is_numeric), "{lang:?}: {text}");
+    }
+}
+
 #[test]
 fn the_delivery_guide_counts_written_files() {
     let mut t = Tour::default();

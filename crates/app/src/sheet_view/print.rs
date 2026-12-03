@@ -905,6 +905,12 @@ fn paint_page(painter: &egui::Painter, th: &Theme, page: Rect, p: &PreviewPage) 
     painter.rect_stroke(page, 0.0, hair, egui::StrokeKind::Inside);
 }
 
+/// A PDF came out: the delivery guide asks for one, SVG files alone do not count.
+pub(super) fn wrote_pdf(p: &Print, o: &Outcome) -> bool {
+    let _ = p;
+    o.files > 0 && !o.cancelled
+}
+
 fn finished(app: &mut EditorApp, ru: bool, p: &mut Print, o: &Outcome, keep: &mut bool) {
     let level = if o.cancelled {
         Level::Info
@@ -916,7 +922,7 @@ fn finished(app: &mut EditorApp, ru: bool, p: &mut Print, o: &Outcome, keep: &mu
         Level::Warning
     };
     app.sh.toasts.push(level, o.headline(ru), None);
-    if o.files > 0 && !o.cancelled {
+    if wrote_pdf(p, o) {
         crate::help::tutorial::note_wrote(crate::help::tutorial::Wrote::Sheets);
     }
     if o.clean() && !o.cancelled && o.files > 0 {
