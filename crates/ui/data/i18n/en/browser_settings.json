@@ -60,7 +60,7 @@
  "start.skip": "Skip",
  "start.begin": "Begin",
  "start.new": "New project",
- "start.new_sub": "Empty model with one level and basic types",
+ "start.new_sub": "Empty model with levels and types",
  "start.open": "Open…",
  "start.open_sub": "A project or a file to import",
  "start.sample": "Open sample",

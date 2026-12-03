@@ -229,7 +229,7 @@
  "cmd.mass.floors.desc": "Erstellt Geschosse auf Ebenen innerhalb einer Masse. Eine Masse und die Geschosse wählen.",
  "cmd.view.sheet_set.desc": "Fasst Blätter zu einem Satz für Druck und Export zusammen. Die Blätter wählen.",
  "cmd.view.sheets_for_levels.desc": "Erstellt Blätter mit Grundrissen für mehrere Geschosse auf einmal. Geschosse wählen und bestätigen.",
- "cmd.view.print_sheets.desc": "Speichert Blätter als PDF- oder SVG-Dateien. Die Blätter und das Papierformat wählen.",
+ "cmd.view.print_sheets.desc": "Druckt Blätter. Die Blätter und einen Drucker wählen.",
  "cmd.arch.dormer.desc": "Schneidet eine Gaubenöffnung in ein Dach. Das Dach wählen und den Umriss anklicken.",
  "cmd.arch.roof_opening.desc": "Schneidet eine Öffnung in ein Dach. Die Umrisspunkte anklicken, Enter beendet.",
  "cmd.arch.roof_extrusion.desc": "Erstellt ein Dach durch Extrusion eines Profils. Das Profil zeichnen und die Länge festlegen.",

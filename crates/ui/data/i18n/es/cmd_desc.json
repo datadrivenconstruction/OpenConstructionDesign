@@ -229,7 +229,7 @@
  "cmd.mass.floors.desc": "Crea forjados en los niveles dentro de una masa. Seleccione una masa y los niveles.",
  "cmd.view.sheet_set.desc": "Agrupa hojas en un juego para imprimir y exportar. Seleccione las hojas.",
  "cmd.view.sheets_for_levels.desc": "Crea hojas con plantas de varios niveles a la vez. Seleccione niveles y confirme.",
- "cmd.view.print_sheets.desc": "Guarda láminas como archivos PDF o SVG. Seleccione las láminas y el tamaño de papel.",
+ "cmd.view.print_sheets.desc": "Imprime hojas. Seleccione las hojas y una impresora.",
  "cmd.arch.dormer.desc": "Practica un hueco de buhardilla en una cubierta. Elija la cubierta y haga clic en el contorno.",
  "cmd.arch.roof_opening.desc": "Practica un hueco en una cubierta. Haga clic en los puntos del contorno y pulse Intro para terminar.",
  "cmd.arch.roof_extrusion.desc": "Crea una cubierta extruyendo un perfil. Dibuje el perfil y defina la longitud.",

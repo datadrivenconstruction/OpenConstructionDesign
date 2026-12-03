@@ -60,7 +60,7 @@
  "start.skip": "スキップ",
  "start.begin": "開始",
  "start.new": "新規プロジェクト",
- "start.new_sub": "1つのレベルと基本タイプを備えた空のモデル",
+ "start.new_sub": "レベルとタイプを備えた空のモデル",
  "start.open": "開く…",
  "start.open_sub": "プロジェクトまたは読み込むファイル",
  "start.sample": "サンプルを開く",

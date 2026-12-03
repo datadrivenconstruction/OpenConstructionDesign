@@ -229,7 +229,7 @@
  "cmd.mass.floors.desc": "マス内の各レベルに床を作成します。マスとレベルを選んでください。",
  "cmd.view.sheet_set.desc": "印刷と書き出しのため、シートをセットにまとめます。シートを選んでください。",
  "cmd.view.sheets_for_levels.desc": "複数のレベルの平面図を含むシートを一度に作成します。レベルを選んで確定してください。",
- "cmd.view.print_sheets.desc": "シートを PDF または SVG ファイルとして保存します。シートと用紙サイズを選んでください。",
+ "cmd.view.print_sheets.desc": "シートを印刷します。シートとプリンタを選んでください。",
  "cmd.arch.dormer.desc": "屋根にドーマー開口を設けます。屋根を選び、輪郭をクリックしてください。",
  "cmd.arch.roof_opening.desc": "屋根に開口を設けます。輪郭の点をクリックし、完了は Enter。",
  "cmd.arch.roof_extrusion.desc": "断面を押し出して屋根を作成します。断面を描き、長さを設定してください。",
