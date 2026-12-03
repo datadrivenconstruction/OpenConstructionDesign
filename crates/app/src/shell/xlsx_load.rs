@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Reading a book for the import preview on a worker: the model is read through its own
 //! connection and never changed, so the window stays responsive and a cancel loses nothing.
+use std::cell::Cell;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::mpsc::{self, Receiver, TryRecvError};
@@ -30,6 +31,8 @@ pub struct XlsxLoad {
     /// Fraction of the read as f32 bits, fed by the import hook.
     progress: Arc<AtomicU32>,
     rx: Receiver<Result<Loaded, String>>,
+    /// The result was handed out; the worker may still hold its sender while it cleans up.
+    spent: Cell<bool>,
 }
 
 impl XlsxLoad {
@@ -128,6 +131,7 @@ impl XlsxLoad {
             cancel,
             progress,
             rx,
+            spent: Cell::new(false),
         })
     }
 
@@ -148,6 +152,7 @@ impl XlsxLoad {
             cancel: Arc::default(),
             progress: Arc::default(),
             rx,
+            spent: Cell::new(false),
         }
     }
 
@@ -164,10 +169,16 @@ impl XlsxLoad {
         f32::from_bits(self.progress.load(Ordering::Relaxed)).clamp(0.0, 1.0)
     }
 
-    /// The result once the worker is done.
+    /// The result once the worker is done, handed out once; later polls give an error.
     pub fn poll(&self) -> Option<Result<Loaded, String>> {
+        if self.spent.get() {
+            return Some(Err(crate::jobs::internal_error()));
+        }
         match self.rx.try_recv() {
-            Ok(o) => Some(o),
+            Ok(o) => {
+                self.spent.set(true);
+                Some(o)
+            }
             Err(TryRecvError::Empty) => None,
             Err(TryRecvError::Disconnected) => Some(Err(crate::jobs::internal_error())),
         }
