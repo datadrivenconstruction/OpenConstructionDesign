@@ -6785,6 +6785,30 @@ fn drawing_set(lang: Lang) {
 
 en_ru!(drawing_set, drawing_set_en, drawing_set_ru);
 
+/// The same dialog in every language on the desktop screens and a small one: the footer stays
+/// inside the window, and Arabic is drawn joined.
+#[test]
+fn drawing_set_fits_in_every_language_and_screen() {
+    let screens = [(1024.0, 600.0), DESK_SCREENS[0], DESK_SCREENS[1], DESK_SCREENS[2]];
+    for &lang in Lang::ALL {
+        for screen in screens {
+            let mut app = app_neutral(lang);
+            one_room(&mut app);
+            crate::sheet_view::with(|s| s.dset = Some(crate::sheet_view::DsetDialog::default()));
+            let p = probe_on(dialog_id("drawing_set"), screen, |ctx| crate::sheet_view::windows(ctx, &mut app));
+            crate::sheet_view::with(|s| s.dset = None);
+            let tag = format!("drawing_set {} {screen:?}", lang.code());
+            assert_contract(&tag, &p, false);
+            let apply = Catalog::new(lang).t("dset.dlg.apply");
+            assert!(lang.is_rtl() || p.controls.iter().any(|c| c.label == apply), "{tag}: no apply button");
+            if lang == Lang::Ar {
+                let loose = p.text.iter().filter(|t| t.chars().any(|c| matches!(c as u32, 0x621..=0x63a | 0x641..=0x64a))).collect::<Vec<_>>();
+                assert!(loose.is_empty(), "{tag}: loose letters {loose:?}");
+            }
+        }
+    }
+}
+
 /// The delivery review on a one-room model: brief, drawing set, files, folder, one primary;
 /// with a brief the primary hands it to the assistant. Nothing clipped, in the probe's language.
 fn deliver_review(lang: Lang) {
