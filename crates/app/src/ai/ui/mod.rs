@@ -215,6 +215,8 @@ pub enum Action {
     ContinueTurn { raise: bool },
     /// Continue by itself after a stop at steps, calls, tokens or time.
     AutoContinue(bool),
+    /// Every size of an AI family must name its source.
+    Precise(bool),
     /// Play the build of an applied plan, camera following.
     PlayBuild(Vec<ElKey>),
     /// The mode chip: how far one turn may go in this project.
@@ -1414,6 +1416,7 @@ impl PanelUi {
             Action::AutoContinue(on) => {
                 let _ = app.ed.model.set_ai_policy(connect::AUTO_CONTINUE_KEY, if on { "1" } else { "0" });
             }
+            Action::Precise(on) => crate::value_src_ui::set_precise(&mut app.ed, on),
             Action::SetReach(r) => {
                 if app.ed.set_reach(r).is_ok() {
                     // the next project without a choice of its own starts from this one

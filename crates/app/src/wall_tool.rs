@@ -1145,6 +1145,21 @@ mod tests {
         ));
     }
 
+    /// A typed length from a hand that is a little off the axis still gives a straight wall.
+    #[test]
+    fn a_typed_wall_is_straight_when_the_hand_is_a_little_off() {
+        for step in -13..=13 {
+            let a = (f64::from(step) * 0.3).to_radians();
+            for far in [1.3, 3.3, 7.7] {
+                let mut t = Rig::new();
+                t.handle(Event::Click(v2(0.0, 0.0)));
+                t.handle(Event::Move(v2(far * a.cos(), far * a.sin())));
+                typed(&mut t, "5000");
+                close(t.draft.points[1], v2(5.0, 0.0));
+            }
+        }
+    }
+
     #[test]
     fn angle_typed_and_locked() {
         let mut t = Rig::new();
