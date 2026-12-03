@@ -343,16 +343,83 @@ pub fn click(ed: &mut Editor, p: V2) -> bool {
     }
 }
 
+const BAR: &str = "constraints_bar";
+/// Room for the handles on a wall's ends.
+const HANDLE_PX: f32 = 12.0;
+
+/// A piece of a selected wall on screen: its ends and how far it reaches to each side.
+type Line = (egui::Pos2, egui::Pos2, f32);
+
+/// The selected walls on screen, arcs as short pieces; only those that reach into `rect`.
+fn lines(ed: &Editor, ids: &[i64], rect: egui::Rect, to_s: &dyn Fn(V2) -> egui::Pos2) -> Vec<Line> {
+    const ARC_STEPS: usize = 24;
+    let ids: std::collections::HashSet<i64> = ids.iter().copied().collect();
+    let mut out = vec![];
+    for w in ed.walls.iter().filter(|w| ids.contains(&w.id)) {
+        let half = ed.types.iter().find(|t| t.id == w.wall_type).map_or(0.1, |t| t.thickness() / 2.0);
+        let pad = to_s(w.a).distance(to_s(w.a + v2(half, 0.0))).max(HANDLE_PX);
+        let arc = (w.bulge != 0.0)
+            .then(|| ddc_geom::arc::ArcAxis::new(w.a, w.b, w.bulge, ddc_geom::Tol::default()).ok())
+            .flatten();
+        let pts: Vec<egui::Pos2> = match arc {
+            Some(x) => {
+                let step = x.length() / ARC_STEPS as f64;
+                (0..=ARC_STEPS).map(|i| to_s(x.point_at(step * i as f64))).collect()
+            }
+            None => vec![to_s(w.a), to_s(w.b)],
+        };
+        out.extend(pts.windows(2).map(|p| (p[0], p[1], pad)).filter(|l| crosses(rect, l)));
+    }
+    out
+}
+
+fn crosses(r: egui::Rect, &(a, b, pad): &Line) -> bool {
+    let (r, d) = (r.expand(pad), b - a);
+    let (mut t0, mut t1) = (0.0_f32, 1.0_f32);
+    for (p, v, lo, hi) in [(a.x, d.x, r.left(), r.right()), (a.y, d.y, r.top(), r.bottom())] {
+        if v.abs() < 1e-6 {
+            if p < lo || p > hi {
+                return false;
+            }
+            continue;
+        }
+        let (u, w) = ((lo - p) / v, (hi - p) / v);
+        t0 = t0.max(u.min(w));
+        t1 = t1.min(u.max(w));
+    }
+    t0 <= t1
+}
+
+/// The bar's usual corner, or the nearest place below it (then right of it) that covers none of
+/// `walls`; the usual corner when there is no such place.
+fn free_pos(rect: egui::Rect, size: egui::Vec2, walls: &[Line]) -> egui::Pos2 {
+    const ROW: f32 = ddc_ui::theme::space::LG;
+    let home = crate::ui_kit::canvas_bar_pos(rect, 0);
+    let last = rect.max - egui::Vec2::splat(ddc_ui::theme::space::MD) - size;
+    let rows = ((last.y - home.y) / ROW).max(0.0) as usize;
+    let xs = [home.x, (home.x + last.x) / 2.0, last.x];
+    let all = xs.iter().filter(|x| **x >= home.x).flat_map(|x| {
+        (0..=rows).map(move |i| egui::pos2(*x, home.y + i as f32 * ROW))
+    });
+    all.filter(|p| !walls.iter().any(|l| crosses(egui::Rect::from_min_size(*p, size), l)))
+        .min_by(|a, b| a.distance_sq(home).total_cmp(&b.distance_sq(home)))
+        .unwrap_or(home)
+}
+
 /// Constraints panel over the plan area for the current wall selection.
-pub fn toolbar(ui: &mut egui::Ui, ed: &mut Editor, rect: egui::Rect) {
+pub fn toolbar(ui: &mut egui::Ui, ed: &mut Editor, rect: egui::Rect, to_s: &dyn Fn(V2) -> egui::Pos2) {
     let walls = selected_walls(ed);
     let kinds = suggest(&ed.model, &walls);
     if kinds.is_empty() {
         return;
     }
-    let pos = crate::ui_kit::canvas_bar_pos(rect, 0);
     let max_w = rect.width() - 2.0 * ddc_ui::theme::space::MD;
-    let (chosen, _) = bar_at(ui.ctx(), pos, max_w, &kinds, crate::ui_is_ru());
+    let size = ui.ctx().memory(|m| m.area_rect(egui::Id::new(BAR))).map_or(egui::Vec2::ZERO, |r| r.size());
+    let pos = free_pos(rect, size, &lines(ed, &walls, rect, to_s));
+    let (chosen, now) = bar_at(ui.ctx(), pos, max_w, &kinds, crate::ui_is_ru());
+    if (now.size() - size).length() > 0.5 {
+        ui.ctx().request_repaint();
+    }
     if let Some(k) = chosen {
         add(ed, k);
     }
@@ -368,7 +435,7 @@ pub fn bar_at(
 ) -> (Option<ConstraintKind>, egui::Rect) {
     let th = ddc_ui::theme::of(ctx);
     let mut chosen = None;
-    let out = egui::Area::new(egui::Id::new("constraints_bar"))
+    let out = egui::Area::new(egui::Id::new(BAR))
         .fixed_pos(pos)
         .order(egui::Order::Middle)
         .show(ctx, |ui| {
@@ -675,6 +742,66 @@ mod tests {
             assert_eq!(ev(true), None);
             assert_eq!(ev(false), Some(ConstraintKind::LockDist), "ru={ru}");
         }
+    }
+
+    /// One selected wall in a real frame: the bar's rectangle once it has settled.
+    fn bar_over(a: (f64, f64), b: (f64, f64), bulge: f64, lang: ddc_ui::i18n::Lang) -> (egui::Rect, Vec<Line>, egui::Rect) {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let (p, q) = (v2(a.0, a.1), v2(b.0, b.1));
+        if bulge == 0.0 {
+            ed.commit_walls(vec![(p, q)]);
+        } else {
+            ed.commit_arc_wall(p, q, bulge);
+        }
+        let id = ed.walls.last().expect("no wall drawn").id;
+        ed.selection = vec![Sel::Wall(id)];
+        let ctx = font_ctx();
+        let plan = egui::Rect::from_min_size(egui::pos2(60.0, 100.0), egui::vec2(800.0, 500.0));
+        let to_s = |p: V2| egui::pos2(60.0 + p.x as f32 * 100.0, 100.0 + p.y as f32 * 100.0);
+        let bar = crate::with_test_locale(lang, || {
+            for _ in 0..4 {
+                let _ = ctx.run(input(), |c| {
+                    egui::CentralPanel::default().show(c, |ui| toolbar(ui, &mut ed, plan, &to_s));
+                });
+            }
+            ctx.memory(|m| m.area_rect(egui::Id::new(BAR))).expect("the bar is not drawn")
+        });
+        (bar, lines(&ed, &[id], plan, &to_s), plan)
+    }
+
+    #[test]
+    fn the_bar_does_not_cover_the_selected_wall() {
+        use ddc_ui::i18n::Lang;
+        let walls = [
+            ((0.6, 0.3), (6.0, 0.3), 0.0),  // along the top, through the usual corner
+            ((0.6, 0.2), (0.6, 4.8), 0.0),  // down the left side
+            ((0.3, 0.2), (7.5, 4.8), 0.0),  // corner to corner
+            ((1.5, 0.35), (1.5, 4.0), 0.0), // an end under the bar
+            ((0.3, 0.3), (5.0, 0.3), 0.3),  // an arc
+        ];
+        for lang in [Lang::En, Lang::De, Lang::Es, Lang::Ar] {
+            for (a, b, bulge) in walls {
+                let (bar, seen, plan) = bar_over(a, b, bulge, lang);
+                assert!(!seen.is_empty(), "{lang:?} {a:?} {b:?}: the wall is not on screen");
+                assert!(plan.contains_rect(bar), "{lang:?} {a:?} {b:?}: {bar:?} leaves the plan");
+                let under = seen.iter().find(|l| crosses(bar, l));
+                assert!(under.is_none(), "{lang:?} {a:?} {b:?}: {bar:?} covers {under:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_bar_keeps_its_corner_when_no_wall_is_there_or_no_place_is_free() {
+        let (bar, _, plan) = bar_over((4.0, 3.0), (7.0, 3.0), 0.0, ddc_ui::i18n::Lang::En);
+        let home = crate::ui_kit::canvas_bar_pos(plan, 0);
+        assert!((bar.min - home).length() < 1.0, "{bar:?} {home:?}");
+        let full: Vec<Line> = (0..60).map(|i| {
+            let y = 100.0 + i as f32 * 10.0;
+            (egui::pos2(0.0, y), egui::pos2(900.0, y), HANDLE_PX)
+        }).collect();
+        assert_eq!(free_pos(plan, bar.size(), &full), home);
+        let tiny = egui::Rect::from_min_size(plan.min, egui::vec2(20.0, 10.0));
+        assert_eq!(free_pos(tiny, bar.size(), &[]), crate::ui_kit::canvas_bar_pos(tiny, 0));
     }
 
     #[test]

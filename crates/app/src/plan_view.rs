@@ -1439,7 +1439,7 @@ impl PlanView {
         room_labels(&painter, ed, t, &to_s, s, &arrows);
         if !ed.tool_armed() {
             crate::grips::paint(&painter, ed, &to_s, t);
-            crate::constraints_ui::toolbar(ui, ed, rect);
+            crate::constraints_ui::toolbar(ui, ed, rect, &to_s);
         }
         // draft
         for o in ed.preview_plan() {
