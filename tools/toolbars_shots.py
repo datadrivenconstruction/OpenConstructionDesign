@@ -23,27 +23,27 @@ def go(name, body, limit=240):
 
 def run(name, size, lang, theme):
     head = f"size {size}\nscale 1\nlang {lang}\ntheme {theme}\n"
-    b = head + DRAW + f"key escape
+    b = head + DRAW + f"""key escape
 key escape
 at 3,0
 frames 10
 assert selected 1
 shot {name}_sel.png
-"
-    b += f"tb longtype
+"""
+    b += f"""tb longtype
 at 3,4
 frames 10
 shot {name}_seltop.png
 run app.menu
 frames 6
 shot {name}_menu.png
-"
+"""
     go(name + "_a", b)
-    b = head + DRAW + f"run view.warnings
+    b = head + DRAW + f"""run view.warnings
 frames 8
 shot {name}_state_never.png
-"
-    b += f"tb freeze
+"""
+    b += f"""tb freeze
 tb running
 frames 8
 shot {name}_state_running.png
@@ -51,30 +51,30 @@ tb freeze off
 frames 8
 tb check
 shot {name}_state_fresh.png
-"
-    b += f"tb erp
+"""
+    b += f"""tb erp
 tb undo
 frames 8
 shot {name}_state_old.png
-"
+"""
     go(name + "_b", b)
-    b = head + DRAW + f"tb faults
+    b = head + DRAW + f"""tb faults
 tb check
 frames 8
 shot {name}_state_faults.png
 tb show
 frames 10
 shot {name}_state_show.png
-"
+"""
     go(name + "_d", b)
-    b = head + DRAW + f"tb freeze
+    b = head + DRAW + f"""tb freeze
 tb tasks {LONG}
 frames 10
 shot {name}_tasks_pill.png
 tb list
 frames 8
 shot {name}_tasks_list.png
-"
+"""
     go(name + "_c", b)
 
 
