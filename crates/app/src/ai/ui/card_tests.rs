@@ -488,3 +488,209 @@ fn the_card_fill_is_solid_and_text_on_it_passes_aa_over_any_line() {
     let thin = over_rgba(th.c("bg.overlay"), white);
     assert!(contrast(over_rgba(th.c("error"), thin), thin) < 4.5);
 }
+
+// ---- marker clicks stay off the drawing -----------------------------------------------------
+
+/// One press and release at `at` over a drawing of the given kind with one tag at (300, 300).
+/// Returns (clicks the drawing saw, the point the tag asked for).
+fn press_over_tag(at: egui::Pos2, in_central_panel: bool) -> (u32, Option<[f32; 3]>) {
+    let screen = Rect::from_min_size(pos2(0.0, 0.0), vec2(1280.0, 720.0));
+    let ctx = egui::Context::default();
+    ddc_ui::theme::install_fonts(&ctx);
+    let _ = ctx.run(Default::default(), |_| {});
+    let clicks = Cell::new(0u32);
+    let tag = Tag { at: pos2(300.0, 300.0), dir: vec2(1.0, 0.0), n: 1, to: [1.0, 2.0, 3.0] };
+    let draw = |ctx: &egui::Context| {
+        let canvas = |ui: &mut egui::Ui| {
+            let r = ui.allocate_rect(ui.max_rect(), egui::Sense::click_and_drag());
+            if r.clicked() {
+                clicks.set(clicks.get() + 1);
+            }
+        };
+        if in_central_panel {
+            egui::CentralPanel::default().show(ctx, canvas);
+        } else {
+            egui::Area::new(egui::Id::new("test.viewport"))
+                .order(egui::Order::Background)
+                .fixed_pos(pos2(0.0, 0.0))
+                .show(ctx, |ui| {
+                    ui.set_clip_rect(screen);
+                    ui.scope_builder(egui::UiBuilder::new().max_rect(screen), canvas)
+                });
+        }
+        let p = ctx.layer_painter(egui::LayerId::new(egui::Order::Middle, egui::Id::new("test.tags")));
+        paint_tags(&p, &[tag], egui::Color32::RED, egui::Color32::WHITE);
+    };
+    let btn = |pressed| egui::Event::PointerButton {
+        pos: at,
+        button: egui::PointerButton::Primary,
+        pressed,
+        modifiers: egui::Modifiers::NONE,
+    };
+    let _ = take_goto();
+    step_frames(&ctx, screen, vec![], 0.0, draw);
+    step_frames(&ctx, screen, vec![egui::Event::PointerMoved(at)], 0.1, draw);
+    step_frames(&ctx, screen, vec![btn(true)], 0.2, draw);
+    step_frames(&ctx, screen, vec![btn(false)], 0.3, draw);
+    step_frames(&ctx, screen, vec![], 0.4, draw);
+    (clicks.get(), take_goto())
+}
+
+#[test]
+fn a_click_on_a_marker_moves_the_camera_and_never_reaches_a_plan_like_canvas() {
+    assert_eq!(press_over_tag(pos2(300.0, 300.0), true), (0, Some([1.0, 2.0, 3.0])));
+    assert_eq!(press_over_tag(pos2(100.0, 100.0), true), (1, None));
+}
+
+#[test]
+fn a_click_on_a_marker_moves_the_camera_and_never_reaches_a_viewport_like_canvas() {
+    assert_eq!(press_over_tag(pos2(300.0, 300.0), false), (0, Some([1.0, 2.0, 3.0])));
+    assert_eq!(press_over_tag(pos2(100.0, 100.0), false), (1, None));
+}
+
+// ---- Ctrl+J and Esc through real input ------------------------------------------------------
+
+fn key(key: egui::Key, modifiers: egui::Modifiers) -> egui::Event {
+    egui::Event::Key { key, physical_key: None, pressed: true, repeat: false, modifiers }
+}
+
+fn font_ctx() -> egui::Context {
+    let ctx = egui::Context::default();
+    ddc_ui::theme::install_fonts(&ctx);
+    let _ = ctx.run(Default::default(), |_| {});
+    ctx
+}
+
+/// One frame of the whole window, so the shortcut table, the card and the views all run.
+fn window_frame(ctx: &egui::Context, a: &mut crate::shell::EditorApp, t: &mut f64, events: Vec<egui::Event>, m: egui::Modifiers) {
+    *t += 0.1;
+    let raw = egui::RawInput {
+        screen_rect: Some(Rect::from_min_size(pos2(0.0, 0.0), vec2(1280.0, 720.0))),
+        events,
+        modifiers: m,
+        time: Some(*t),
+        ..Default::default()
+    };
+    let _ = ctx.run(raw, |c| a.ui(c, None));
+}
+
+#[test]
+fn ctrl_j_in_the_window_focuses_then_folds_then_reopens_with_the_text_and_the_turn_kept() {
+    let ctx = font_ctx();
+    let mut a = crate::shell::EditorApp::new(crate::editor::Editor::new_in_memory().unwrap(), None, "test".into());
+    let mut t = 0.0;
+    let none = egui::Modifiers::NONE;
+    let cmd = egui::Modifiers::COMMAND;
+    for _ in 0..3 {
+        window_frame(&ctx, &mut a, &mut t, vec![], none);
+    }
+    let ctrl_j = |ctx: &egui::Context, a: &mut crate::shell::EditorApp, t: &mut f64| {
+        window_frame(ctx, a, t, vec![key(egui::Key::J, cmd)], cmd);
+        for _ in 0..3 {
+            window_frame(ctx, a, t, vec![], none);
+        }
+    };
+    // until the input has the keyboard: open, then focus
+    for _ in 0..3 {
+        if super::with(|st| st.card.floating() && st.open && st.composer_focused && !st.card.folded_now) {
+            break;
+        }
+        ctrl_j(&ctx, &mut a, &mut t);
+    }
+    assert!(super::with(|st| st.composer_focused && !st.card.folded_now), "the card is open with the input focused");
+    assert!(ctx.wants_keyboard_input());
+    window_frame(&ctx, &mut a, &mut t, vec![egui::Event::Text("an unsent draft".into())], none);
+    window_frame(&ctx, &mut a, &mut t, vec![], none);
+    super::with(|st| st.starting = true);
+    assert_eq!(super::with(|st| st.input.clone()), "an unsent draft");
+    // from the input: fold
+    ctrl_j(&ctx, &mut a, &mut t);
+    assert_eq!(super::with(|st| st.card.prefs.mode), Mode::Collapsed);
+    assert!(cover().is_none(), "a folded card covers nothing");
+    // and open again, input focused, nothing lost
+    ctrl_j(&ctx, &mut a, &mut t);
+    super::with(|st| {
+        assert_eq!(st.card.prefs.mode, Mode::Card);
+        assert_eq!(st.input, "an unsent draft");
+        assert!(st.starting, "the running turn goes on");
+    });
+    assert!(cover().is_some());
+}
+
+/// The panel alone in a card-mode window with real key and pointer events.
+struct Pane {
+    ctx: egui::Context,
+    st: PanelUi,
+    ed: crate::editor::Editor,
+    t: f64,
+}
+
+impl Pane {
+    fn new() -> Pane {
+        let mut st = PanelUi::default();
+        st.card.prefs = CardPrefs::fresh();
+        Pane { ctx: font_ctx(), st, ed: crate::editor::Editor::new_in_memory().unwrap(), t: 0.0 }
+    }
+
+    fn frame(&mut self, events: Vec<egui::Event>) -> Vec<super::Action> {
+        self.t += 0.1;
+        let th = ddc_ui::Theme::new(ddc_ui::Mode::Light, ddc_ui::Density::Compact);
+        let cat = ddc_ui::Catalog::new(ddc_ui::Lang::En);
+        let (mut acts, mut hot, mut icons) = (vec![], None, ddc_ui::icons::IconCache::default());
+        let raw = egui::RawInput {
+            screen_rect: Some(Rect::from_min_size(pos2(0.0, 0.0), vec2(1000.0, 800.0))),
+            events,
+            time: Some(self.t),
+            ..Default::default()
+        };
+        let (st, ed) = (&mut self.st, &self.ed);
+        let _ = self.ctx.run(raw, |ctx| {
+            let _ = th.clone().apply(ctx);
+            let cx = super::Cx { th: &th, cat: &cat, ed, view3d: false, palette_open: false };
+            st.card.in_card = true;
+            super::tests_states::host(ctx, "ai.card.test", vec2(400.0, 600.0), |ui| {
+                super::chat::panel(ui, st, &cx, &mut icons, &super::Facts::default(), &mut acts, &mut hot);
+            });
+            st.card.in_card = false;
+        });
+        acts
+    }
+
+    fn settle(&mut self) {
+        for _ in 0..3 {
+            let _ = self.frame(vec![]);
+        }
+    }
+}
+
+#[test]
+fn esc_in_the_card_hands_focus_back_and_keeps_the_text_and_the_card() {
+    let mut p = Pane::new();
+    p.settle();
+    p.st.input = "keep me".into();
+    p.st.focus_input = true;
+    p.settle();
+    assert!(p.ctx.wants_keyboard_input(), "the input has the keyboard");
+    // Esc in the text field: it lets go, the text stays
+    let acts = p.frame(vec![key(egui::Key::Escape, egui::Modifiers::NONE)]);
+    p.settle();
+    assert!(acts.iter().all(|a| !matches!(a, super::Action::Cancel)));
+    assert_eq!(p.st.input, "keep me");
+    assert!(p.ctx.memory(|m| m.focused()).is_none() || !p.ctx.wants_keyboard_input());
+    // Tab to a button of the card: not a text field
+    let mut found = false;
+    for _ in 0..16 {
+        let _ = p.frame(vec![key(egui::Key::Tab, egui::Modifiers::NONE)]);
+        if p.ctx.memory(|m| m.focused()).is_some() && !p.ctx.wants_keyboard_input() {
+            found = true;
+            break;
+        }
+    }
+    assert!(found, "Tab reaches a button of the card");
+    let acts = p.frame(vec![key(egui::Key::Escape, egui::Modifiers::NONE)]);
+    p.settle();
+    assert!(p.ctx.memory(|m| m.focused()).is_none(), "focus went back to the drawing");
+    assert!(acts.iter().all(|a| !matches!(a, super::Action::Cancel | super::Action::ClosePanel)));
+    assert_eq!(p.st.input, "keep me", "Esc never clears the text");
+    assert_eq!(p.st.card.prefs.mode, Mode::Card, "Esc never folds the card");
+}
