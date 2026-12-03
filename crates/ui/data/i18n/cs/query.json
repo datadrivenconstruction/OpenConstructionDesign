@@ -38,5 +38,46 @@
  "query.pal.plan": "Půdorys",
  "query.pal.level": "podlaží",
  "query.pal.view": "pohled",
- "query.pal.save_filter": "Uložit dotaz jako filtr projektu"
+ "query.pal.save_filter": "Uložit dotaz jako filtr projektu",
+ "query.pal.head": "Prvky, pohledy, filtry",
+ "query.bulk.tip": "Enter: použít na všechny vybrané (jeden krok zpět)",
+ "query.bulk.name": "Název",
+ "query.bulk.number": "Číslo",
+ "query.bulk.formula": "Vzorec",
+ "query.bulk.hint": "Vzorec pro všechny: width=width+100",
+ "query.n.wall": {
+  "one": "# stěna",
+  "few": "# stěny",
+  "other": "# stěn"
+ },
+ "query.n.door": {
+  "one": "# dveře",
+  "few": "# dveře",
+  "other": "# dveří"
+ },
+ "query.n.window": {
+  "one": "# okno",
+  "few": "# okna",
+  "other": "# oken"
+ },
+ "query.n.opening": {
+  "one": "# otvor",
+  "few": "# otvory",
+  "other": "# otvorů"
+ },
+ "query.n.curtain": {
+  "one": "# fasádní stěna",
+  "few": "# fasádní stěny",
+  "other": "# fasádních stěn"
+ },
+ "query.n.floor": {
+  "one": "# podlaha",
+  "few": "# podlahy",
+  "other": "# podlah"
+ },
+ "query.n.room": {
+  "one": "# místnost",
+  "few": "# místnosti",
+  "other": "# místností"
+ }
 }

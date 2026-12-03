@@ -38,5 +38,39 @@
  "query.pal.plan": "План",
  "query.pal.level": "деңгээл",
  "query.pal.view": "көрүнүш",
- "query.pal.save_filter": "Суроону долбоор чыпкасы катары сактоо"
+ "query.pal.save_filter": "Суроону долбоор чыпкасы катары сактоо",
+ "query.pal.head": "Элементтер, көрүнүштөр, чыпкалар",
+ "query.bulk.tip": "Enter: бардык тандалгандарга колдонуу (бир жокко чыгаруу кадамы)",
+ "query.bulk.name": "Аталышы",
+ "query.bulk.number": "Номери",
+ "query.bulk.formula": "Формула",
+ "query.bulk.hint": "Бардыгына формула: width=width+100",
+ "query.n.wall": {
+  "one": "# дубал",
+  "other": "# дубал"
+ },
+ "query.n.door": {
+  "one": "# эшик",
+  "other": "# эшик"
+ },
+ "query.n.window": {
+  "one": "# терезе",
+  "other": "# терезе"
+ },
+ "query.n.opening": {
+  "one": "# ачылыш",
+  "other": "# ачылыш"
+ },
+ "query.n.curtain": {
+  "one": "# шаар дубалы",
+  "other": "# шаар дубалы"
+ },
+ "query.n.floor": {
+  "one": "# плита",
+  "other": "# плита"
+ },
+ "query.n.room": {
+  "one": "# бөлмө",
+  "other": "# бөлмө"
+ }
 }

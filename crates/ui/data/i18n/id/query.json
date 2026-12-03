@@ -38,5 +38,32 @@
  "query.pal.plan": "Denah",
  "query.pal.level": "level",
  "query.pal.view": "tampilan",
- "query.pal.save_filter": "Simpan kueri sebagai filter proyek"
+ "query.pal.save_filter": "Simpan kueri sebagai filter proyek",
+ "query.pal.head": "Elemen, tampilan, filter",
+ "query.bulk.tip": "Enter: terapkan ke semua yang dipilih (satu langkah urungkan)",
+ "query.bulk.name": "Nama",
+ "query.bulk.number": "Nomor",
+ "query.bulk.formula": "Rumus",
+ "query.bulk.hint": "Rumus untuk semua: width=width+100",
+ "query.n.wall": {
+  "other": "# dinding"
+ },
+ "query.n.door": {
+  "other": "# pintu"
+ },
+ "query.n.window": {
+  "other": "# jendela"
+ },
+ "query.n.opening": {
+  "other": "# bukaan"
+ },
+ "query.n.curtain": {
+  "other": "# dinding tirai"
+ },
+ "query.n.floor": {
+  "other": "# lantai"
+ },
+ "query.n.room": {
+  "other": "# ruangan"
+ }
 }

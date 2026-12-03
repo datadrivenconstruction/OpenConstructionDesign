@@ -38,5 +38,39 @@
  "query.pal.plan": "Pianta",
  "query.pal.level": "livello",
  "query.pal.view": "vista",
- "query.pal.save_filter": "Salva interrogazione come filtro del progetto"
+ "query.pal.save_filter": "Salva interrogazione come filtro del progetto",
+ "query.pal.head": "Elementi, viste, filtri",
+ "query.bulk.tip": "Enter: applica a tutti i selezionati (un solo passaggio di annullamento)",
+ "query.bulk.name": "Nome",
+ "query.bulk.number": "Numero",
+ "query.bulk.formula": "Formula",
+ "query.bulk.hint": "Formula per tutti: width=width+100",
+ "query.n.wall": {
+  "one": "# muro",
+  "other": "# muri"
+ },
+ "query.n.door": {
+  "one": "# porta",
+  "other": "# porte"
+ },
+ "query.n.window": {
+  "one": "# finestra",
+  "other": "# finestre"
+ },
+ "query.n.opening": {
+  "one": "# apertura",
+  "other": "# aperture"
+ },
+ "query.n.curtain": {
+  "one": "# facciata continua",
+  "other": "# facciate continue"
+ },
+ "query.n.floor": {
+  "one": "# solaio",
+  "other": "# solai"
+ },
+ "query.n.room": {
+  "one": "# stanza",
+  "other": "# stanze"
+ }
 }

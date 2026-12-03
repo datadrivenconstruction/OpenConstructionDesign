@@ -38,5 +38,39 @@
  "query.pal.plan": "Pohjakuva",
  "query.pal.level": "taso",
  "query.pal.view": "näkymä",
- "query.pal.save_filter": "Tallenna kysely projektisuodattimeksi"
+ "query.pal.save_filter": "Tallenna kysely projektisuodattimeksi",
+ "query.pal.head": "Elementit, näkymät, suodattimet",
+ "query.bulk.tip": "Enter: käytä kaikkiin valittuihin (yksi kumoamisvaihe)",
+ "query.bulk.name": "Nimi",
+ "query.bulk.number": "Numero",
+ "query.bulk.formula": "Kaava",
+ "query.bulk.hint": "Kaava kaikille: width=width+100",
+ "query.n.wall": {
+  "one": "# seinä",
+  "other": "# seinää"
+ },
+ "query.n.door": {
+  "one": "# ovi",
+  "other": "# ovea"
+ },
+ "query.n.window": {
+  "one": "# ikkuna",
+  "other": "# ikkunaa"
+ },
+ "query.n.opening": {
+  "one": "# aukko",
+  "other": "# aukkoa"
+ },
+ "query.n.curtain": {
+  "one": "# verhoseinä",
+  "other": "# verhoseinää"
+ },
+ "query.n.floor": {
+  "one": "# lattia",
+  "other": "# lattiaa"
+ },
+ "query.n.room": {
+  "one": "# huone",
+  "other": "# huonetta"
+ }
 }

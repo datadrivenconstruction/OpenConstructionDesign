@@ -38,5 +38,39 @@
  "query.pal.plan": "План",
  "query.pal.level": "етаж",
  "query.pal.view": "изглед",
- "query.pal.save_filter": "Запази заявката като филтър на проекта"
+ "query.pal.save_filter": "Запази заявката като филтър на проекта",
+ "query.pal.head": "Елементи, изгледи, филтри",
+ "query.bulk.tip": "Enter: прилага се за всички избрани (една стъпка за отмяна)",
+ "query.bulk.name": "Име",
+ "query.bulk.number": "Номер",
+ "query.bulk.formula": "Формула",
+ "query.bulk.hint": "Формула за всички: width=width+100",
+ "query.n.wall": {
+  "one": "# стена",
+  "other": "# стени"
+ },
+ "query.n.door": {
+  "one": "# врата",
+  "other": "# врати"
+ },
+ "query.n.window": {
+  "one": "# прозорец",
+  "other": "# прозореца"
+ },
+ "query.n.opening": {
+  "one": "# отвор",
+  "other": "# отвора"
+ },
+ "query.n.curtain": {
+  "one": "# фасадна стена",
+  "other": "# фасадни стени"
+ },
+ "query.n.floor": {
+  "one": "# под",
+  "other": "# пода"
+ },
+ "query.n.room": {
+  "one": "# помещение",
+  "other": "# помещения"
+ }
 }

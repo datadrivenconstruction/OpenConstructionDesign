@@ -38,5 +38,39 @@
  "query.pal.plan": "Planta",
  "query.pal.level": "nível",
  "query.pal.view": "vista",
- "query.pal.save_filter": "Guardar consulta como filtro do projeto"
+ "query.pal.save_filter": "Guardar consulta como filtro do projeto",
+ "query.pal.head": "Elementos, vistas, filtros",
+ "query.bulk.tip": "Enter: aplicar a todos os selecionados (um passo de anulação)",
+ "query.bulk.name": "Nome",
+ "query.bulk.number": "Número",
+ "query.bulk.formula": "Fórmula",
+ "query.bulk.hint": "Fórmula para todos: width=width+100",
+ "query.n.wall": {
+  "one": "# parede",
+  "other": "# paredes"
+ },
+ "query.n.door": {
+  "one": "# porta",
+  "other": "# portas"
+ },
+ "query.n.window": {
+  "one": "# janela",
+  "other": "# janelas"
+ },
+ "query.n.opening": {
+  "one": "# abertura",
+  "other": "# aberturas"
+ },
+ "query.n.curtain": {
+  "one": "# parede-cortina",
+  "other": "# paredes-cortina"
+ },
+ "query.n.floor": {
+  "one": "# piso",
+  "other": "# pisos"
+ },
+ "query.n.room": {
+  "one": "# ambiente",
+  "other": "# ambientes"
+ }
 }

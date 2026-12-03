@@ -38,5 +38,39 @@
  "query.pal.plan": "Төлөвлөгөө",
  "query.pal.level": "давхар",
  "query.pal.view": "харагдац",
- "query.pal.save_filter": "Асуулгыг төслийн шүүлтүүр болгон хадгалах"
+ "query.pal.save_filter": "Асуулгыг төслийн шүүлтүүр болгон хадгалах",
+ "query.pal.head": "Элемент, харагдац, шүүлтүүр",
+ "query.bulk.tip": "Enter: сонгосон бүгдэд хэрэглэх (нэг буцаах алхам)",
+ "query.bulk.name": "Нэр",
+ "query.bulk.number": "Дугаар",
+ "query.bulk.formula": "Томьёо",
+ "query.bulk.hint": "Бүгдэд томьёо: width=width+100",
+ "query.n.wall": {
+  "one": "# хана",
+  "other": "# хана"
+ },
+ "query.n.door": {
+  "one": "# хаалга",
+  "other": "# хаалга"
+ },
+ "query.n.window": {
+  "one": "# цонх",
+  "other": "# цонх"
+ },
+ "query.n.opening": {
+  "one": "# нүх",
+  "other": "# нүх"
+ },
+ "query.n.curtain": {
+  "one": "# хөшигт хана",
+  "other": "# хөшигт хана"
+ },
+ "query.n.floor": {
+  "one": "# шал",
+  "other": "# шал"
+ },
+ "query.n.room": {
+  "one": "# өрөө",
+  "other": "# өрөө"
+ }
 }

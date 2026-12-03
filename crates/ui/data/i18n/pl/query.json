@@ -38,5 +38,46 @@
  "query.pal.plan": "Rzut",
  "query.pal.level": "poziom",
  "query.pal.view": "widok",
- "query.pal.save_filter": "Zapisz zapytanie jako filtr projektu"
+ "query.pal.save_filter": "Zapisz zapytanie jako filtr projektu",
+ "query.pal.head": "Elementy, widoki, filtry",
+ "query.bulk.tip": "Enter: zastosuj do wszystkich zaznaczonych (jeden krok cofania)",
+ "query.bulk.name": "Nazwa",
+ "query.bulk.number": "Numer",
+ "query.bulk.formula": "Formuła",
+ "query.bulk.hint": "Formuła dla wszystkich: width=width+100",
+ "query.n.wall": {
+  "one": "# ściana",
+  "few": "# ściany",
+  "many": "# ścian"
+ },
+ "query.n.door": {
+  "one": "# drzwi",
+  "few": "# drzwi",
+  "many": "# drzwi"
+ },
+ "query.n.window": {
+  "one": "# okno",
+  "few": "# okna",
+  "many": "# okien"
+ },
+ "query.n.opening": {
+  "one": "# otwór",
+  "few": "# otwory",
+  "many": "# otworów"
+ },
+ "query.n.curtain": {
+  "one": "# ściana osłonowa",
+  "few": "# ściany osłonowe",
+  "many": "# ścian osłonowych"
+ },
+ "query.n.floor": {
+  "one": "# strop",
+  "few": "# stropy",
+  "many": "# stropów"
+ },
+ "query.n.room": {
+  "one": "# pomieszczenie",
+  "few": "# pomieszczenia",
+  "many": "# pomieszczeń"
+ }
 }

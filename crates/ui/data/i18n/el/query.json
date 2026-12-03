@@ -38,5 +38,39 @@
  "query.pal.plan": "Κάτοψη",
  "query.pal.level": "επίπεδο",
  "query.pal.view": "προβολή",
- "query.pal.save_filter": "Αποθήκευση ερωτήματος ως φίλτρου έργου"
+ "query.pal.save_filter": "Αποθήκευση ερωτήματος ως φίλτρου έργου",
+ "query.pal.head": "Στοιχεία, προβολές, φίλτρα",
+ "query.bulk.tip": "Enter: εφαρμογή σε όλα τα επιλεγμένα (ένα βήμα αναίρεσης)",
+ "query.bulk.name": "Όνομα",
+ "query.bulk.number": "Αριθμός",
+ "query.bulk.formula": "Τύπος",
+ "query.bulk.hint": "Τύπος για όλα: width=width+100",
+ "query.n.wall": {
+  "one": "# τοίχος",
+  "other": "# τοίχοι"
+ },
+ "query.n.door": {
+  "one": "# πόρτα",
+  "other": "# πόρτες"
+ },
+ "query.n.window": {
+  "one": "# παράθυρο",
+  "other": "# παράθυρα"
+ },
+ "query.n.opening": {
+  "one": "# άνοιγμα",
+  "other": "# ανοίγματα"
+ },
+ "query.n.curtain": {
+  "one": "# κουρτινοτοίχος",
+  "other": "# κουρτινοτοίχοι"
+ },
+ "query.n.floor": {
+  "one": "# δάπεδο",
+  "other": "# δάπεδα"
+ },
+ "query.n.room": {
+  "one": "# χώρος",
+  "other": "# χώροι"
+ }
 }

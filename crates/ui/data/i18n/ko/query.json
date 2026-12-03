@@ -38,5 +38,32 @@
  "query.pal.plan": "평면도",
  "query.pal.level": "레벨",
  "query.pal.view": "뷰",
- "query.pal.save_filter": "쿼리를 프로젝트 필터로 저장"
+ "query.pal.save_filter": "쿼리를 프로젝트 필터로 저장",
+ "query.pal.head": "요소, 뷰, 필터",
+ "query.bulk.tip": "Enter: 선택한 모든 항목에 적용 (실행 취소 한 단계)",
+ "query.bulk.name": "이름",
+ "query.bulk.number": "번호",
+ "query.bulk.formula": "수식",
+ "query.bulk.hint": "모두에 적용할 수식: width=width+100",
+ "query.n.wall": {
+  "other": "벽 #개"
+ },
+ "query.n.door": {
+  "other": "문 #개"
+ },
+ "query.n.window": {
+  "other": "창 #개"
+ },
+ "query.n.opening": {
+  "other": "개구부 #개"
+ },
+ "query.n.curtain": {
+  "other": "커튼월 #개"
+ },
+ "query.n.floor": {
+  "other": "바닥 #개"
+ },
+ "query.n.room": {
+  "other": "룸 #개"
+ }
 }

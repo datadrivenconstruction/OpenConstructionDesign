@@ -38,5 +38,39 @@
  "query.pal.plan": "Жоспар",
  "query.pal.level": "деңгей",
  "query.pal.view": "көрініс",
- "query.pal.save_filter": "Сұранымды жоба сүзгісі ретінде сақтау"
+ "query.pal.save_filter": "Сұранымды жоба сүзгісі ретінде сақтау",
+ "query.pal.head": "Элементтер, көріністер, сүзгілер",
+ "query.bulk.tip": "Enter: барлық таңдалғандарға қолдану (бір болдырмау қадамы)",
+ "query.bulk.name": "Атауы",
+ "query.bulk.number": "Нөмір",
+ "query.bulk.formula": "Формула",
+ "query.bulk.hint": "Барлығына формула: width=width+100",
+ "query.n.wall": {
+  "one": "# қабырға",
+  "other": "# қабырға"
+ },
+ "query.n.door": {
+  "one": "# есік",
+  "other": "# есік"
+ },
+ "query.n.window": {
+  "one": "# терезе",
+  "other": "# терезе"
+ },
+ "query.n.opening": {
+  "one": "# ойық",
+  "other": "# ойық"
+ },
+ "query.n.curtain": {
+  "one": "# шынылы қабырға",
+  "other": "# шынылы қабырға"
+ },
+ "query.n.floor": {
+  "one": "# еден",
+  "other": "# еден"
+ },
+ "query.n.room": {
+  "one": "# бөлме",
+  "other": "# бөлме"
+ }
 }

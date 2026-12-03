@@ -38,5 +38,39 @@
  "query.pal.plan": "Plano",
  "query.pal.level": "level",
  "query.pal.view": "view",
- "query.pal.save_filter": "I-save ang query bilang project filter"
+ "query.pal.save_filter": "I-save ang query bilang project filter",
+ "query.pal.head": "Mga elemento, view, filter",
+ "query.bulk.tip": "Enter: ilapat sa lahat ng napili (isang hakbang ng undo)",
+ "query.bulk.name": "Pangalan",
+ "query.bulk.number": "Numero",
+ "query.bulk.formula": "Pormula",
+ "query.bulk.hint": "Pormula para sa lahat: width=width+100",
+ "query.n.wall": {
+  "one": "# pader",
+  "other": "# na pader"
+ },
+ "query.n.door": {
+  "one": "# pinto",
+  "other": "# na pinto"
+ },
+ "query.n.window": {
+  "one": "# bintana",
+  "other": "# na bintana"
+ },
+ "query.n.opening": {
+  "one": "# butas",
+  "other": "# na butas"
+ },
+ "query.n.curtain": {
+  "one": "# kurtinang pader",
+  "other": "# na kurtinang pader"
+ },
+ "query.n.floor": {
+  "one": "# sahig",
+  "other": "# na sahig"
+ },
+ "query.n.room": {
+  "one": "# silid",
+  "other": "# na silid"
+ }
 }

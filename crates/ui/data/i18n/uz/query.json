@@ -38,5 +38,39 @@
  "query.pal.plan": "Reja",
  "query.pal.level": "daraja",
  "query.pal.view": "ko'rinish",
- "query.pal.save_filter": "So'rovni loyiha filtri sifatida saqlash"
+ "query.pal.save_filter": "So'rovni loyiha filtri sifatida saqlash",
+ "query.pal.head": "Elementlar, ko'rinishlar, filtrlar",
+ "query.bulk.tip": "Enter: tanlanganlarning barchasiga qo'llash (bitta bekor qilish qadami)",
+ "query.bulk.name": "Nom",
+ "query.bulk.number": "Raqam",
+ "query.bulk.formula": "Formula",
+ "query.bulk.hint": "Hammasi uchun formula: width=width+100",
+ "query.n.wall": {
+  "one": "# devor",
+  "other": "# ta devor"
+ },
+ "query.n.door": {
+  "one": "# eshik",
+  "other": "# ta eshik"
+ },
+ "query.n.window": {
+  "one": "# deraza",
+  "other": "# ta deraza"
+ },
+ "query.n.opening": {
+  "one": "# teshik",
+  "other": "# ta teshik"
+ },
+ "query.n.curtain": {
+  "one": "# parda devor",
+  "other": "# ta parda devor"
+ },
+ "query.n.floor": {
+  "one": "# qavat plitasi",
+  "other": "# ta qavat plitasi"
+ },
+ "query.n.room": {
+  "one": "# xona",
+  "other": "# ta xona"
+ }
 }
