@@ -55,11 +55,11 @@ STATES = {"fresh": "x", "busy": "busy", "failed": "failed", "empty": "empty", "t
 for lang in ("en", "de", "es", "ar"):
     for st, demo in STATES.items():
         for theme in ("light", "dark"):
-            scene(f"{lang}_{st}_{theme}", lang, theme, "1280x800", demo)
+            scene(f"{lang}_{st}_{theme}", lang, theme, "1280x1400", demo)
 for st in ("fresh", "told", "untold", "ask"):
-    scene(f"ja_{st}", "ja", "light", "1280x800", STATES[st])
+    scene(f"ja_{st}", "ja", "light", "1280x1400", STATES[st])
 for lang in ("en", "de", "ar"):
-    scene(f"{lang}_narrow", lang, "light", "1024x700", STATES["told"])
+    scene(f"{lang}_narrow", lang, "light", "1024x1400", STATES["told"])
 for f in os.listdir("shots"):
     if f.endswith(".ddc"):
         os.remove(f"shots/{f}")
