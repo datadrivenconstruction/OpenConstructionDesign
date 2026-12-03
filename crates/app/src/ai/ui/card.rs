@@ -290,6 +290,21 @@ pub fn holds_focus(ctx: &egui::Context) -> bool {
         || ctx.read_response(id).is_some_and(|r| layers.iter().any(|l| r.layer_id.id == Id::new(*l)))
 }
 
+thread_local! {
+    /// The input of the panel in this frame, open card or pinned.
+    static INPUT: Cell<Option<Rect>> = const { Cell::new(None) };
+}
+
+pub(super) fn set_input(r: Rect) {
+    INPUT.with(|c| c.set(Some(r)));
+}
+
+/// What pop-up messages keep off, best first: the card, or at least its input; the folded button.
+pub fn toast_keep() -> Vec<Rect> {
+    let input = INPUT.with(Cell::take);
+    [cover(), input, PILL.with(Cell::get)].into_iter().flatten().collect()
+}
+
 pub fn set_cover(r: Option<Rect>) {
     COVER.with(|c| c.set(r));
 }
@@ -1015,12 +1030,69 @@ pub(super) fn jump_pill(ui: &mut Ui, cx: &Cx<'_>, log_len: usize) {
     let label = if new == 0 {
         cx.cat.t("ai.card.jump")
     } else {
-        cx.cat.tf("ai.card.jump_new", &[("n", &new.to_string())])
+        cx.cat.plural("ai.card.jump_new", new as u64)
     };
-    if ui.vertical_centered(|ui| Button::secondary(&label).small().show(ui, cx.th)).inner.clicked() {
+    if Button::secondary(&label).small().show(ui, cx.th).clicked() {
         ui.ctx().data_mut(|d| d.insert_temp(jump_id(), true));
         ui.ctx().request_repaint();
     }
+}
+
+fn undo_id() -> Id {
+    Id::new("ddc.ai.card.undo")
+}
+
+/// The Undo button of the applied change `op_seq` was drawn, whole in the talk or not.
+pub(super) fn note_undo(ctx: &egui::Context, op_seq: i64, seen: bool) {
+    let was = ctx.data_mut(|d| {
+        let was = d.get_temp::<(i64, bool)>(undo_id());
+        d.insert_temp(undo_id(), (op_seq, seen));
+        was
+    });
+    if was != Some((op_seq, seen)) {
+        ctx.request_repaint();
+    }
+}
+
+/// The change the last answer made, when Undo would take back just that and its own button is
+/// scrolled out of sight. With the row the talk is lower, so a button seen then is seen without.
+pub(super) fn undo_wanted(ctx: &egui::Context, log: &[Entry], top: Option<(i64, i64)>) -> Option<i64> {
+    let last = log.iter().rev().take_while(|e| !matches!(e, Entry::User(_))).find_map(|e| match e {
+        Entry::Applied(r) => Some(r),
+        _ => None,
+    })?;
+    let noted = ctx.data(|d| d.get_temp::<(i64, bool)>(undo_id()));
+    let hidden = noted == Some((last.op_seq, false));
+    (hidden && last.gate(top) == super::receipt::Gate::Ready).then_some(last.op_seq)
+}
+
+/// The row between the talk and the input: the way to its end, and Undo of the last change.
+pub(super) fn jump_row(ui: &mut Ui, cx: &Cx<'_>, log_len: usize, jump: bool, undo: Option<i64>, acts: &mut Vec<Action>) {
+    // centred by the width the buttons had in the last frame
+    let id = undo_id().with("row_w");
+    let last: f32 = ui.ctx().data(|d| d.get_temp(id)).unwrap_or(0.0);
+    let lead = ((ui.available_width() - last) / 2.0).max(0.0);
+    let size = vec2(ui.available_width(), ui.spacing().interact_size.y);
+    ui.allocate_ui_with_layout(size, ddc_ui::i18n::layout_dir(), |ui| {
+        ui.spacing_mut().item_spacing.x = space::SM;
+        ui.add_space(lead);
+        let r = ui.scope(|ui| {
+            if jump {
+                jump_pill(ui, cx, log_len);
+            }
+            if let Some(seq) = undo {
+                let tip = cx.cat.t("ai.receipt.undo.tip");
+                if Button::secondary(&cx.cat.t("ai.receipt.undo")).small().tooltip(&tip, "").show(ui, cx.th).clicked() {
+                    acts.push(Action::UndoApplied(seq));
+                }
+            }
+        });
+        let w = r.response.rect.width();
+        if (w - last).abs() > 0.5 {
+            ui.ctx().data_mut(|d| d.insert_temp(id, w));
+            ui.ctx().request_repaint();
+        }
+    });
 }
 
 // ---- drawing --------------------------------------------------------------------------------

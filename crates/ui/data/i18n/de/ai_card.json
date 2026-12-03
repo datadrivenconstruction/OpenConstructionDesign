@@ -15,7 +15,10 @@
  },
  "ai.card.error": "Etwas ist fehlgeschlagen: KI-Assistenten öffnen, um zu sehen, was",
  "ai.card.jump": "Zum Neuesten",
- "ai.card.jump_new": "{n} neu",
+ "ai.card.jump_new": {
+  "one": "# neu",
+  "other": "# neu"
+ },
  "ai.card.tag": "Dieses Element zeigen",
  "ai.card.tag_many": "Verdeckte Elemente: {n}. Liste öffnen",
  "ai.card.tag_row": "Bauteil {n}",

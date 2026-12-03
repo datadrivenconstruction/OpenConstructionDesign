@@ -15,7 +15,10 @@
  },
  "ai.card.error": "Algo falló: abra el asistente de IA para ver qué",
  "ai.card.jump": "Ir a lo último",
- "ai.card.jump_new": "{n} nuevos",
+ "ai.card.jump_new": {
+  "one": "# nuevo",
+  "other": "# nuevos"
+ },
  "ai.card.tag": "Mostrar este elemento",
  "ai.card.tag_many": "Elementos ocultos: {n}. Abrir la lista",
  "ai.card.tag_row": "Elemento {n}",

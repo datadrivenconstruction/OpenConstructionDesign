@@ -15,7 +15,10 @@
  },
  "ai.card.error": "Something failed: open the AI assistant to see what",
  "ai.card.jump": "Jump to latest",
- "ai.card.jump_new": "{n} new",
+ "ai.card.jump_new": {
+  "one": "# new",
+  "other": "# new"
+ },
  "ai.card.tag": "Bring this element into view",
  "ai.card.tag_many": "Hidden elements: {n}. Open the list",
  "ai.card.tag_row": "Element {n}",

@@ -103,6 +103,31 @@ pub fn stack_height_in(ctx: &egui::Context, rows: usize, more: bool) -> f32 {
         .unwrap_or_else(|| stack_height(rows, more))
 }
 
+/// Where the right bottom corner of a stack of `size` goes: the window's corner, or beside or
+/// above the first of `keep` it can clear. `keep` runs from the most to the least that is worth
+/// keeping free, the last being what must stay free.
+pub fn corner(screen: Rect, bottom: f32, size: Vec2, keep: &[Rect]) -> egui::Pos2 {
+    let home = egui::pos2(screen.right() - space::MD, screen.bottom() - bottom - space::SM);
+    let at = |p: egui::Pos2| Rect::from_min_max(p - size, p);
+    let clear = |p: egui::Pos2, k: Rect| !at(p).intersects(k);
+    let last = keep.last().copied();
+    for k in keep.iter().filter(|k| k.is_positive()) {
+        if clear(home, *k) && last.is_none_or(|l| clear(home, l)) {
+            return home;
+        }
+        let beside = egui::pos2(k.left() - space::SM, home.y.min(k.bottom()));
+        let above = egui::pos2(home.x, k.top() - space::SM);
+        for p in [beside, above] {
+            let r = at(p);
+            let inside = r.left() >= screen.left() + space::MD && r.top() >= screen.top() + space::MD;
+            if inside && keep.iter().skip_while(|x| *x != k).all(|x| clear(p, *x)) {
+                return p;
+            }
+        }
+    }
+    home
+}
+
 /// Draw and age toasts. Returns what a clicked action runs: the toast's command when it has
 /// one, otherwise its label.
 pub fn show(
@@ -111,6 +136,18 @@ pub fn show(
     cat: &Catalog,
     q: &mut Toasts,
     bottom: f32,
+) -> Option<String> {
+    show_clear(ctx, th, cat, q, bottom, &[])
+}
+
+/// As `show`, keeping the stack off `keep` (see [`corner`]).
+pub fn show_clear(
+    ctx: &egui::Context,
+    th: &Theme,
+    cat: &Catalog,
+    q: &mut Toasts,
+    bottom: f32,
+    keep: &[Rect],
 ) -> Option<String> {
     if q.live.is_empty() {
         ctx.data_mut(|d| {
@@ -140,11 +177,14 @@ pub fn show(
         if th.reduced_motion { 0.0 } else { ENTER_S },
     );
     let slide = slide_offset(enter, th.reduced_motion);
+    let screen = ctx.screen_rect();
+    let size = Vec2::new(
+        CARD_W + 2.0 * (space::MD + crate::theme::stroke::HAIRLINE),
+        stack_height_in(ctx, shown.len(), q.overflow() > 0),
+    );
+    let at = corner(screen, bottom, size, keep) - screen.right_bottom();
     let area = egui::Area::new(egui::Id::new("ddc.toasts"))
-        .anchor(
-            Align2::RIGHT_BOTTOM,
-            Vec2::new(-space::MD + slide, -bottom - space::SM),
-        )
+        .anchor(Align2::RIGHT_BOTTOM, at + Vec2::new(slide, 0.0))
         .order(crate::z::Z::Toast.order())
         .interactable(true)
         .show(ctx, |ui| {
@@ -307,6 +347,34 @@ mod tests {
     use super::*;
     use crate::notify::Level;
     use egui::{Event, Key, RawInput};
+
+    #[test]
+    fn the_stack_keeps_off_what_must_stay_free() {
+        let rect = |x0: f32, y0: f32, x1: f32, y1: f32| Rect::from_min_max(egui::pos2(x0, y0), egui::pos2(x1, y1));
+        let size = Vec2::new(406.0, 150.0);
+        let lies = |screen: Rect, keep: &[Rect]| {
+            let p = corner(screen, 24.0, size, keep);
+            let r = Rect::from_min_max(p - size, p);
+            assert!(screen.contains_rect(r), "{r:?} is out of the window");
+            r
+        };
+        let wide = rect(0.0, 0.0, 1280.0, 800.0);
+        let home = lies(wide, &[]);
+        // beside the card at the right, over nothing of it
+        let (card, input) = (rect(592.0, 256.0, 968.0, 732.0), rect(600.0, 600.0, 960.0, 724.0));
+        let r = lies(wide, &[card, input]);
+        assert!(!r.intersects(card) && r.right() < card.left() && r.bottom() <= card.bottom());
+        // a card at the left leaves the stack where it was
+        assert_eq!(lies(wide, &[rect(52.0, 256.0, 428.0, 732.0), rect(60.0, 600.0, 420.0, 724.0)]), home);
+        // no room beside a tall card of a narrow window: over its talk, never over its input
+        let narrow = rect(0.0, 0.0, 760.0, 600.0);
+        let (card, input) = (rect(372.0, 60.0, 748.0, 560.0), rect(380.0, 430.0, 740.0, 552.0));
+        let r = lies(narrow, &[card, input]);
+        assert!(!r.intersects(input), "{r:?} lies on the input");
+        // a folded card's button alone
+        let button = rect(924.0, 688.0, 968.0, 732.0);
+        assert!(!lies(wide, &[button]).intersects(button));
+    }
 
     #[test]
     fn toast_slides_8px_and_not_with_reduced_motion() {

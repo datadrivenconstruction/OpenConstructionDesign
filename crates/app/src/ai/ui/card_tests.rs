@@ -1243,6 +1243,28 @@ fn ctrl_j_passes_only_with_the_keyboard_in_the_assistant() {
 }
 
 #[test]
+fn a_card_opened_for_the_first_time_has_the_keyboard() {
+    let ctx = font_ctx();
+    let mut a = crate::shell::EditorApp::new(crate::editor::Editor::new_in_memory().unwrap(), None, "test".into());
+    let mut t = 0.0;
+    let none = egui::Modifiers::NONE;
+    for _ in 0..3 {
+        window_frame(&ctx, &mut a, &mut t, vec![], none);
+    }
+    super::with(|st| {
+        st.profiles = vec![ddc_ai::fake::profile()];
+        st.open = true;
+        st.card.prefs = CardPrefs::fresh();
+        st.focus_input = true;
+    });
+    for _ in 0..4 {
+        window_frame(&ctx, &mut a, &mut t, vec![], none);
+    }
+    assert!(cover().is_some(), "the card is open");
+    assert_eq!(ctx.memory(|m| m.focused()), Some(super::chat::composer_id()), "the input has the keyboard");
+}
+
+#[test]
 fn in_a_very_low_window_tab_brings_every_example_into_sight() {
     let ctx = font_ctx();
     let mut a = crate::shell::EditorApp::new(crate::editor::Editor::new_in_memory().unwrap(), None, "test".into());
@@ -1430,4 +1452,145 @@ fn the_way_to_the_end_of_the_talk_never_lies_on_text() {
         }
         assert!(shown >= 8, "{w} {h} {lang:?}: the button stood {shown} times");
     }
+}
+
+/// Scrolls the talk up until the row with the way back stands.
+fn scroll_up(p: &mut Pane, words: &str) {
+    for _ in 0..12 {
+        let on = p.drawn.iter().filter(|t| t.0.contains(words)).map(|(_, at, clip)| at.intersect(*clip)).find(|r| r.is_positive());
+        let on = on.expect("text of the talk in sight").center();
+        let wheel = egui::Event::MouseWheel { unit: egui::MouseWheelUnit::Point, delta: vec2(0.0, 60.0), modifiers: egui::Modifiers::NONE };
+        let _ = p.frame(vec![egui::Event::PointerMoved(on), wheel]);
+        p.settle();
+    }
+}
+
+#[test]
+fn the_number_of_new_messages_takes_its_plural() {
+    use ddc_ui::Lang::{De, En, Es};
+    for (lang, one, two) in [(En, "1 new", "2 new"), (De, "1 neu", "2 neu"), (Es, "1 nuevo", "2 nuevos")] {
+        let mut p = Pane::new();
+        p.lang = lang;
+        for i in 0..40 {
+            p.st.log.push(Entry::Assistant(format!("answer {i} with enough words to run over more than one line of a narrow card")));
+        }
+        p.settle();
+        scroll_up(&mut p, "enough words");
+        for label in [one, two] {
+            p.st.log.push(Entry::Assistant("one more".into()));
+            p.settle();
+            let texts: Vec<_> = p.drawn.iter().map(|t| t.0.as_str()).collect();
+            assert!(texts.contains(&label), "{lang:?}: no {label:?} in {texts:?}");
+        }
+    }
+}
+
+fn applied((op_seq, stamp): (i64, i64)) -> super::receipt::Receipt {
+    super::receipt::Receipt {
+        op_seq,
+        stamp,
+        n: 5,
+        cats: vec![("wall".into(), 4), ("slab".into(), 1)],
+        ids: vec![("wall".into(), 1), ("slab".into(), 2)],
+        undone: false,
+        drafts: vec![],
+        keep: vec![],
+    }
+}
+
+/// `s` as a label draws it, whichever language another test has the process in.
+fn as_drawn(s: &str) -> [String; 2] {
+    [true, false].map(|base| ddc_ui::rtl::display_for(s, base).into_owned())
+}
+
+#[test]
+fn an_arabic_receipt_is_shaped_in_every_line() {
+    let mut p = Pane::new();
+    p.lang = ddc_ui::Lang::Ar;
+    p.st.log.push(Entry::Applied(applied((7, 7))));
+    p.settle();
+    let cat = ddc_ui::Catalog::new(p.lang);
+    let list = as_drawn(&cat.t("ai.receipt.list"));
+    let find = |p: &Pane, want: &[String; 2], what: &str| {
+        let hit = p.drawn.iter().find(|t| want.contains(&t.0)).map(|t| t.1.center());
+        hit.unwrap_or_else(|| panic!("no {what} {want:?} in {:?}", p.drawn.iter().map(|t| &t.0).collect::<Vec<_>>()))
+    };
+    find(&p, &as_drawn(&cat.plural("ai.receipt.title", 5)), "title");
+    let at = find(&p, &list, "list heading");
+    let button = |pressed| egui::Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed, modifiers: egui::Modifiers::NONE };
+    let _ = p.frame(vec![egui::Event::PointerMoved(at), button(true)]);
+    let _ = p.frame(vec![button(false)]);
+    for _ in 0..6 {
+        p.settle();
+    }
+    let row = format!("{} #1", super::ctx_chips::cat_name(&cat, "wall"));
+    find(&p, &as_drawn(&row), "element");
+}
+
+#[test]
+fn undo_of_the_last_change_stays_in_sight_in_a_low_card() {
+    use ddc_ui::Lang::{Ar, De, En, Es};
+    for (w, lang) in [(320.0, En), (376.0, En), (320.0, De), (320.0, Es), (320.0, Ar)] {
+        let mut p = Pane::new();
+        (p.w, p.h, p.lang) = (w, 340.0, lang);
+        let name = "L9";
+        let op = crate::editor::OpFn(std::sync::Arc::new(move |m: &mut ddc_model::Model| m.add_level(name, 3.0).map(|_| ())));
+        p.ed.run_op(op).unwrap();
+        let head = super::receipt::undo_head(&p.ed).expect("the change is the top of Undo");
+        p.st.log.push(Entry::User("build".into()));
+        p.st.log.push(Entry::Applied(applied(head)));
+        for i in 0..30 {
+            p.st.log.push(Entry::Assistant(format!("answer {i} with enough words to run over more than one line of a narrow card")));
+        }
+        for _ in 0..3 {
+            p.settle();
+        }
+        let label = as_drawn(&ddc_ui::Catalog::new(lang).t("ai.receipt.undo"));
+        let whole = |p: &Pane| p.drawn.iter().find(|t| label.contains(&t.0) && t.2.contains_rect(t.1)).map(|t| t.1.center());
+        assert!(whole(&p).is_some(), "{w} {lang:?}: no Undo in sight");
+        // beside the way to the end too, and both whole
+        scroll_up(&mut p, "enough words");
+        let jump = as_drawn(&ddc_ui::Catalog::new(lang).t("ai.card.jump"));
+        assert!(p.drawn.iter().any(|t| jump.contains(&t.0) && t.2.contains_rect(t.1)), "{w} {lang:?}: no way to the end");
+        assert!(whole(&p).is_some(), "{w} {lang:?}: no Undo beside the way to the end");
+        let at = whole(&p).unwrap();
+        let button = |pressed| egui::Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed, modifiers: egui::Modifiers::NONE };
+        let _ = p.frame(vec![egui::Event::PointerMoved(at), button(true)]);
+        let acts = p.frame(vec![button(false)]);
+        let seq = head.0;
+        assert!(acts.iter().any(|a| matches!(a, super::Action::UndoApplied(s) if *s == seq)), "{w} {lang:?}: the click undoes");
+        // the next task of the person takes the offer away
+        p.st.log.push(Entry::User("next task".into()));
+        p.settle();
+        assert!(whole(&p).is_none(), "{w} {lang:?}: Undo of an older task still offered");
+    }
+}
+
+#[test]
+fn pop_up_messages_keep_off_the_open_card() {
+    let ctx = font_ctx();
+    let mut a = crate::shell::EditorApp::new(crate::editor::Editor::new_in_memory().unwrap(), None, "test".into());
+    let mut t = 0.0;
+    let none = egui::Modifiers::NONE;
+    for _ in 0..3 {
+        window_frame_at(800.0, &ctx, &mut a, &mut t, vec![], none);
+    }
+    super::with(|st| {
+        st.profiles = vec![ddc_ai::fake::profile()];
+        st.open = true;
+        st.card.prefs = CardPrefs::fresh();
+    });
+    for _ in 0..12 {
+        window_frame_at(800.0, &ctx, &mut a, &mut t, vec![], none);
+    }
+    for text in ["The plan was applied. Ctrl+Z undoes it.", "Changes applied"] {
+        a.sh.toasts.push(ddc_ui::notify::Level::Info, text, Some("Undo".into()));
+    }
+    for _ in 0..8 {
+        window_frame_at(800.0, &ctx, &mut a, &mut t, vec![], none);
+    }
+    let card = cover().expect("the card is open");
+    let shown = ctx.memory(|m| m.area_rect(egui::Id::new("ddc.toasts"))).expect("the messages stand");
+    assert!(shown.height() > 60.0, "both messages: {shown:?}");
+    assert!(!shown.intersects(card), "messages {shown:?} lie on the card {card:?}");
 }
