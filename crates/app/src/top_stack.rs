@@ -16,7 +16,10 @@ const ORDER: [&str; 6] = [
     "save.confirm",
 ];
 
+/// Things without a fixed area id that report their place in each pass they are drawn.
 const CUBE: &str = "layout.v3d_cube";
+const START: &str = "layout.plan_start";
+const EMPTY: &str = "layout.empty_card";
 
 /// The strip `key` in its place. Its content is at most [`width`] wide.
 pub fn area(ctx: &Context, canvas: Option<Rect>, key: &str) -> Area {
@@ -54,8 +57,28 @@ fn shown(ctx: &Context, key: &str) -> Option<Rect> {
 
 /// The 3D view says where its cube stands in this pass.
 pub fn note_cube(ctx: &Context, r: Rect) {
+    note(ctx, CUBE, r);
+}
+
+/// The plan says where its "Start modelling" card stands in this pass.
+pub fn note_start(ctx: &Context, r: Rect) {
+    note(ctx, START, r);
+}
+
+/// A view says where its "nothing here" card stands in this pass.
+pub fn note_empty(ctx: &Context, r: Rect) {
+    note(ctx, EMPTY, r);
+}
+
+fn note(ctx: &Context, key: &str, r: Rect) {
     let now = ctx.cumulative_pass_nr();
-    ctx.data_mut(|d| d.insert_temp(Id::new(CUBE), (r, now)));
+    ctx.data_mut(|d| d.insert_temp(Id::new(key), (r, now)));
+}
+
+fn noted(ctx: &Context, key: &str) -> Option<Rect> {
+    let now = ctx.cumulative_pass_nr();
+    let (r, at) = ctx.data(|d| d.get_temp::<(Rect, u64)>(Id::new(key)))?;
+    (now.saturating_sub(at) <= 1).then_some(r)
 }
 
 /// View cards the tips deck keeps clear of, beside the strips and the corner overlays.
@@ -69,15 +92,22 @@ const BESIDE: [&str; 6] = [
 ];
 
 fn taken(ctx: &Context) -> Vec<Rect> {
-    let now = ctx.cumulative_pass_nr();
-    let cube = ctx
-        .data(|d| d.get_temp::<(Rect, u64)>(Id::new(CUBE)))
-        .filter(|(_, at)| now.saturating_sub(*at) <= 1)
-        .map(|(r, _)| r);
+    let painted = [CUBE, START, EMPTY]
+        .into_iter()
+        .filter_map(|k| noted(ctx, k));
     let toasts = LayerId::new(egui::Order::Tooltip, Id::new("ddc.toasts"));
-    let toasts = ctx.memory(|m| m.areas().is_visible(&toasts).then(|| m.area_rect(toasts.id)).flatten());
+    let toasts = ctx.memory(|m| {
+        m.areas()
+            .is_visible(&toasts)
+            .then(|| m.area_rect(toasts.id))
+            .flatten()
+    });
     let keys = ORDER.iter().chain(BESIDE.iter());
-    let mut out: Vec<Rect> = keys.filter_map(|k| shown(ctx, k)).chain(cube).chain(toasts).collect();
+    let mut out: Vec<Rect> = keys
+        .filter_map(|k| shown(ctx, k))
+        .chain(painted)
+        .chain(toasts)
+        .collect();
     out.extend(crate::quick::hud::corner_rects(ctx));
     out
 }
@@ -159,7 +189,10 @@ mod tests {
             });
         }
         let card = Rect::from_min_size(at.unwrap(), size);
-        assert!(!card.intersects(cube) && view.contains_rect(card), "{card:?}");
+        assert!(
+            !card.intersects(cube) && view.contains_rect(card),
+            "{card:?}"
+        );
         for _ in 0..4 {
             pass(&ctx, |c| at = free_spot(c, view, size, 12.0));
         }
