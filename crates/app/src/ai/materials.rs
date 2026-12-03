@@ -83,7 +83,7 @@ enum Src {
 /// Materials a plan item writes as free text.
 fn written(op: &PlanOp) -> Vec<(&str, Src)> {
     match op {
-        PlanOp::NewType(t) => match norm_cat(&t.cat) {
+        PlanOp::NewType(t) | PlanOp::NewTypeRoles(t, _) => match norm_cat(&t.cat) {
             Some("column" | "beam") => vec![(t.material.as_str(), Src::Project)],
             Some("wall" | "floor" | "roof" | "ceiling") => t
                 .layers
