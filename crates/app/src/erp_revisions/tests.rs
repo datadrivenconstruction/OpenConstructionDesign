@@ -439,6 +439,7 @@ fn no_state_leaves_the_dock_or_covers_a_neighbour() {
                         r.is_positive() && r.left() >= 0.0 && r.right() <= w,
                         "{tag}: {t:?} {r:?}"
                     );
+                    assert!(r.height() < 30.0, "{tag}: {t:?} breaks into lines, {r:?}");
                     at.push((t, *r));
                 }
                 for (i, (t, r)) in at.iter().enumerate() {
