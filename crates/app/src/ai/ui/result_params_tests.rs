@@ -350,7 +350,7 @@ fn a_closed_tab_drops_the_preview_and_the_values() {
     wait(&mut st);
     assert!(preview(&st).is_some());
     let i = info(&a, &keys, r);
-    assert_eq!(count(&st, &i), Some(Count { n: 1, alert: false }));
+    assert_eq!(count(&st, &i), None, "a number would move the strip");
     sync(&mut st, &mut a, &i, false);
     assert!(preview(&st).is_none() && st.pending.is_empty() && st.live.is_none());
     assert_eq!(count(&st, &i), None);
@@ -438,4 +438,40 @@ fn fields_of_two_open_results_are_never_the_same() {
     let k = height(&first).key;
     assert_eq!(k, height(&second).key, "the same value in both");
     assert_ne!(first.id_of(k), second.id_of(k));
+}
+
+#[test]
+fn a_moved_value_keeps_the_lines_under_the_slider() {
+    let (mut a, keys, r) = applied(2);
+    let mut st = open(&mut a, &keys, r);
+    let i = info(&a, &keys, r);
+    let cat = Catalog::new(Lang::En);
+    let ai = cat.t("ai.params.ai_set");
+    let ai = ai.split('{').next().unwrap();
+    let rows = |st: &State| {
+        let (_, texts) = t::drawn(&a, Lang::En, 376.0, |ui, cx, acts, hot| show(ui, cx, st, &i, acts, hot));
+        texts.iter().filter(|x| x.starts_with(ai)).count()
+    };
+    let before = rows(&st);
+    assert!(before > 0);
+    let h = height(&st);
+    set(&mut st, &h, 4.0);
+    assert_eq!(rows(&st), before);
+}
+
+#[test]
+fn different_values_are_said_on_a_line_of_their_own() {
+    let (mut a, keys, r) = applied(2);
+    let id = keys[0].1;
+    a.ed.run_op(OpFn(Arc::new(move |m: &mut Model| {
+        let row = geom_props::rows().into_iter().find(|x| x.kind == "wall" && x.key == "geom.height").unwrap();
+        (row.set)(m, id, 5.0).map(|_| ())
+    })))
+    .unwrap();
+    let st = open(&mut a, &keys, r);
+    let i = info(&a, &keys, r);
+    assert_eq!(height(&st).value, None);
+    let cat = Catalog::new(Lang::En);
+    let (_, texts) = t::drawn(&a, Lang::En, 376.0, |ui, cx, acts, hot| show(ui, cx, &st, &i, acts, hot));
+    assert!(texts.contains(&cat.t("ai.params.varies")), "{texts:?}");
 }

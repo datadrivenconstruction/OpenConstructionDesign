@@ -237,7 +237,9 @@ pub fn act(_st: &mut State, _app: &mut EditorApp, _r: &ResultInfo, d: Do) {
 pub fn count(st: &State, r: &ResultInfo) -> Option<Count> {
     let s = st.of(r)?;
     let v = s.gaps.as_ref().ok()?;
-    Some(Count { n: v.len() + s.over, alert: v.iter().any(|f| crate::link::qa::blocks(f, false)) })
+    let n = v.len() + s.over;
+    // a zero next to the word would read as a total
+    (n > 0).then_some(Count { n, alert: v.iter().any(|f| crate::link::qa::blocks(f, false)) })
 }
 
 /// Count, area and volume in one line: only what the elements have.

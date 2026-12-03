@@ -221,3 +221,14 @@ fn findings_a_rule_left_out_are_counted_and_never_listed_as_one() {
     (s.gaps, s.over) = (Ok(v), over);
     assert_eq!(count(&st, &r).map(|c| c.n), Some(15));
 }
+
+#[test]
+fn a_result_without_gaps_has_no_zero_on_its_tab() {
+    let (ed, ids) = editor();
+    let mut st = State::default();
+    let r = info(&ed, &ids);
+    st.refresh(&ed, &r);
+    let s = st.shown.as_mut().unwrap();
+    (s.gaps, s.over) = (Ok(vec![]), 0);
+    assert_eq!(count(&st, &r), None);
+}
