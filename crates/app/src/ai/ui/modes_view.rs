@@ -150,7 +150,7 @@ fn frame(
                 // the guide is worked on the plan, not on this tab
                 st.modes.leave();
                 cmds.push("view.plan");
-                crate::help::first_house();
+                // off
             }
             a => st.run(app, a),
         }
