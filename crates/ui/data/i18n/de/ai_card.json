@@ -1,0 +1,18 @@
+{
+ "ai.card.collapse": "Assistenten einklappen",
+ "ai.card.expand": "Assistenten öffnen",
+ "ai.card.pin": "Seitlich anheften",
+ "ai.card.unpin": "Lösen und über der Zeichnung schweben lassen",
+ "ai.card.menu": "Position der Karte",
+ "ai.card.left": "Nach links schieben",
+ "ai.card.right": "Nach rechts schieben",
+ "ai.card.reset": "Position und Größe zurücksetzen",
+ "ai.card.pill": "Schritt {k} von {n} · {name}",
+ "ai.card.pill_wait": "Warte auf das Modell",
+ "ai.card.unread": {
+  "one": "# neue Nachricht",
+  "other": "# neue Nachrichten"
+ },
+ "ai.card.error": "Etwas ist fehlgeschlagen: Assistenten öffnen, um zu sehen, was",
+ "ai.card.running": "Arbeite: {text}"
+}

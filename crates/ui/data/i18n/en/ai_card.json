@@ -1,0 +1,18 @@
+{
+ "ai.card.collapse": "Collapse the assistant",
+ "ai.card.expand": "Open the assistant",
+ "ai.card.pin": "Pin to the side",
+ "ai.card.unpin": "Unpin and float over the drawing",
+ "ai.card.menu": "Position of the card",
+ "ai.card.left": "Move to the left",
+ "ai.card.right": "Move to the right",
+ "ai.card.reset": "Reset position and size",
+ "ai.card.pill": "Step {k} of {n} · {name}",
+ "ai.card.pill_wait": "Waiting for the model",
+ "ai.card.unread": {
+  "one": "# new message",
+  "other": "# new messages"
+ },
+ "ai.card.error": "Something failed: open the assistant to see what",
+ "ai.card.running": "Working: {text}"
+}
