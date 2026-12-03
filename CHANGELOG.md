@@ -9,9 +9,13 @@
 - Doors and windows move along their wall in metres, and a step is checked like the other opening sizes.
 - A long conversation sends fewer tokens: old results shrink, and the context limit follows what the server reports.
 - Refusals say what would be accepted: the largest bolt that fits a moment connection, the span and the wall size for an opening outside its wall, and a pointer to quantities by level for a schedule level column.
+- Bar sets of reinforcement (each value only on the kind of set that has it), the roof a wall top is attached to and the radius, core and turn of a spiral stair can be changed; a refusal names the cause.
+- A device moved by the assistant takes its pipe or duct along, and joining two devices takes the runs of the moved one along too. A move the run cannot follow is refused with a sentence, and the answer names the network problems the move caused.
 
 ### Services
 - Drains are re-sloped from the outlet upwards, and drains joined to a repaired drain follow it. In three test models 11 of 17 drain findings were fixed, and no finding grew. A drain is refused, with the reason, when no height is left for its fall or when it would climb against the flow.
+- A route keeps supply apart from extract, and flow apart from return: connectors of a family may say inlet or outlet, and a route with no targets named takes the side its source or kind asks for. A route over both sides, or one that cannot tell, is refused and names the connectors. A return pipe gets a system name of its own.
+- The checks list the faults of duct and pipe networks, errors first: an open end, a network in two parts, a damaged run. Each names its run, device and system. They are not run on a plan that is still being built.
 
 ### Element export
 - The weight of a layered element is the sum of its layers (volume times density). When a layer has no density, the weight stays empty with the reason no_density, and the layer record names the layer that stops it.
@@ -27,11 +31,25 @@
 - Labels of the wall side, demolition, key figures and the save state are no longer cut off.
 - In plan and section views the corner cards, key hints and recent commands stay off the bottom row, and the key hints stay inside the view.
 - Enter in a number field commits it and starts no command.
+- A click in a section selects every kind the section draws (columns, beams, stairs, roofs, footings, terrain and other bodies), and hide and isolate reach the same kinds.
+- A click on a shown analytical axis takes the axis, not the member under it. A click on a solid selects it like any other element.
+- Lock holds every place column of beams, walls, footings, trusses and grids (heights, bulge, turn, lean), and an edit that rewrites a whole row no longer moves a locked element.
+- The two IFC copy commands have names of their own.
 
 ### Browser editor
 - Exports come as a download: IFC, glTF, STL, OBJ, STEP and 3MF. PDF and XLSX rows are greyed and say why, and so does any menu row that is greyed.
 - Autosave no longer takes a step of your undo, and the status line says saved only after the host has stored the draft.
 - A page never opens a system file dialog; a command that would says so in the status line.
+
+### First start and help
+- The first start window asks for language and units on its first step, and a card looks chosen only when it is.
+- Start texts promise only what the program has: a new project has one level and basic types and no template; print sheets save PDF or SVG files and use no printer; the empty project points to First steps, which works without an AI model.
+- First steps has nine entries: the seven lessons, then guides for a house drawn by hand and for its delivery (sheet, PDF, IFC, save).
+- AI settings open on the privacy switches with fine tuning folded, and the depth rows name disciplines in full. A connection to a model on this computer finds its models by itself, without technical details to type.
+- Help no longer calls working commands missing or postponed (60 lines corrected), and What's new names the running version, 1.6.0 and 1.6.1.
+
+### Downloads
+- The download buttons name no file size. The release page says which file is for which computer, what to do when Windows or macOS warns, and what is new, taken from this changelog.
 
 ### Spreadsheet
 - A spreadsheet reading library with a known vulnerability (RUSTSEC-2026-0628) is replaced.
