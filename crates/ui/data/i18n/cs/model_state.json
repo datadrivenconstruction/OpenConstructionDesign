@@ -1,0 +1,49 @@
+{
+ "ms.title": "Stav modelu",
+ "ms.faults": "Závady modelu",
+ "ms.checks": "Kontroly",
+ "ms.ai": "Hodnoty AI neověřeny",
+ "ms.erp": "Blokuje publikování do ERP",
+ "ms.none": "Žádné",
+ "ms.never": "Zatím nezkontrolováno",
+ "ms.running": "Kontroluje se…",
+ "ms.at": "Zkontrolováno {time}",
+ "ms.old": "Zkontrolováno {time}. Model se od té doby změnil.",
+ "ms.failed": "Kontroly se nepodařilo spustit.",
+ "ms.run": "Zkontrolovat model",
+ "ms.again": "Zkontrolovat znovu",
+ "ms.stop": "Zrušit",
+ "ms.stop.tip": "Zastaví kontroly; poslední výsledek zůstane",
+ "ms.run.tip": "Spustí všechny kontroly na modelu v jeho současném stavu",
+ "ms.show": "Zobrazit",
+ "ms.show.tip": "Otevře seznam nálezů",
+ "ms.show.never": "Zatím není co zobrazit: nejdřív zkontrolujte model",
+ "ms.show.none": "Nic nebylo nalezeno",
+ "ms.show.old": "Model se změnil: nejdřív zkontrolujte znovu",
+ "ms.errors": {
+  "one": "# chyba",
+  "few": "# chyby",
+  "other": "# chyb"
+ },
+ "ms.warnings": {
+  "one": "# varování",
+  "few": "# varování",
+  "other": "# varování"
+ },
+ "ms.notes": {
+  "one": "# poznámka",
+  "few": "# poznámky",
+  "other": "# poznámek"
+ },
+ "ms.values": {
+  "one": "# hodnota",
+  "few": "# hodnoty",
+  "other": "# hodnot"
+ },
+ "ms.findings": {
+  "one": "# nález",
+  "few": "# nálezy",
+  "other": "# nálezů"
+ },
+ "job.title.checks": "Kontrola modelu"
+}

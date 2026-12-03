@@ -1,0 +1,44 @@
+{
+ "ms.title": "Mallin tila",
+ "ms.faults": "Mallivirheet",
+ "ms.checks": "Tarkistukset",
+ "ms.ai": "Tekoälyn arvoja ei ole varmistettu",
+ "ms.erp": "Estää julkaisun ERP:hen",
+ "ms.none": "Ei yhtään",
+ "ms.never": "Ei vielä tarkistettu",
+ "ms.running": "Tarkistetaan…",
+ "ms.at": "Tarkistettu {time}",
+ "ms.old": "Tarkistettu {time}. Malli on muuttunut sen jälkeen.",
+ "ms.failed": "Tarkistuksia ei voitu ajaa.",
+ "ms.run": "Tarkista malli",
+ "ms.again": "Tarkista uudelleen",
+ "ms.stop": "Peruuta",
+ "ms.stop.tip": "Pysäyttää tarkistukset; viimeisin tulos säilyy",
+ "ms.run.tip": "Ajaa kaikki tarkistukset mallille sellaisena kuin se nyt on",
+ "ms.show": "Näytä",
+ "ms.show.tip": "Avaa löydösluettelon",
+ "ms.show.never": "Ei vielä mitään näytettävää: tarkista ensin malli",
+ "ms.show.none": "Mitään ei löytynyt",
+ "ms.show.old": "Malli on muuttunut: tarkista ensin uudelleen",
+ "ms.errors": {
+  "one": "# virhe",
+  "other": "# virhettä"
+ },
+ "ms.warnings": {
+  "one": "# varoitus",
+  "other": "# varoitusta"
+ },
+ "ms.notes": {
+  "one": "# huomautus",
+  "other": "# huomautusta"
+ },
+ "ms.values": {
+  "one": "# arvo",
+  "other": "# arvoa"
+ },
+ "ms.findings": {
+  "one": "# löydös",
+  "other": "# löydöstä"
+ },
+ "job.title.checks": "Mallia tarkistetaan"
+}

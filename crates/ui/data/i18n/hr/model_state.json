@@ -1,0 +1,49 @@
+{
+ "ms.title": "Stanje modela",
+ "ms.faults": "Greške modela",
+ "ms.checks": "Provjere",
+ "ms.ai": "AI vrijednosti nisu provjerene",
+ "ms.erp": "Blokira objavu u ERP",
+ "ms.none": "Nema",
+ "ms.never": "Još nije provjereno",
+ "ms.running": "Provjera…",
+ "ms.at": "Provjereno {time}",
+ "ms.old": "Provjereno {time}. Model se od tada promijenio.",
+ "ms.failed": "Provjere se nisu mogle pokrenuti.",
+ "ms.run": "Provjeri model",
+ "ms.again": "Provjeri ponovno",
+ "ms.stop": "Odustani",
+ "ms.stop.tip": "Zaustavi provjere; zadnji rezultat ostaje",
+ "ms.run.tip": "Pokreni sve provjere na modelu u trenutnom stanju",
+ "ms.show": "Prikaži",
+ "ms.show.tip": "Otvori popis nalaza",
+ "ms.show.never": "Još nema što prikazati: prvo provjeri model",
+ "ms.show.none": "Ništa nije pronađeno",
+ "ms.show.old": "Model se promijenio: prvo provjeri ponovno",
+ "ms.errors": {
+  "one": "# greška",
+  "few": "# greške",
+  "other": "# grešaka"
+ },
+ "ms.warnings": {
+  "one": "# upozorenje",
+  "few": "# upozorenja",
+  "other": "# upozorenja"
+ },
+ "ms.notes": {
+  "one": "# napomena",
+  "few": "# napomene",
+  "other": "# napomena"
+ },
+ "ms.values": {
+  "one": "# vrijednost",
+  "few": "# vrijednosti",
+  "other": "# vrijednosti"
+ },
+ "ms.findings": {
+  "one": "# nalaz",
+  "few": "# nalaza",
+  "other": "# nalaza"
+ },
+ "job.title.checks": "Provjera modela"
+}

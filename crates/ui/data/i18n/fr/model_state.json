@@ -1,0 +1,44 @@
+{
+ "ms.title": "État du modèle",
+ "ms.faults": "Défauts du modèle",
+ "ms.checks": "Vérifications",
+ "ms.ai": "Valeurs d'IA non vérifiées",
+ "ms.erp": "Bloque la publication vers l'ERP",
+ "ms.none": "Aucun",
+ "ms.never": "Pas encore vérifié",
+ "ms.running": "Vérification…",
+ "ms.at": "Vérifié {time}",
+ "ms.old": "Vérifié {time}. Le modèle a changé depuis.",
+ "ms.failed": "Les vérifications n'ont pas pu s'exécuter.",
+ "ms.run": "Vérifier le modèle",
+ "ms.again": "Vérifier à nouveau",
+ "ms.stop": "Annuler",
+ "ms.stop.tip": "Arrête les vérifications ; le dernier résultat reste",
+ "ms.run.tip": "Lance toutes les vérifications sur le modèle dans son état actuel",
+ "ms.show": "Afficher",
+ "ms.show.tip": "Ouvre la liste des constats",
+ "ms.show.never": "Rien à afficher pour l'instant : vérifiez d'abord le modèle",
+ "ms.show.none": "Rien n'a été trouvé",
+ "ms.show.old": "Le modèle a changé : vérifiez d'abord à nouveau",
+ "ms.errors": {
+  "one": "# erreur",
+  "other": "# erreurs"
+ },
+ "ms.warnings": {
+  "one": "# avertissement",
+  "other": "# avertissements"
+ },
+ "ms.notes": {
+  "one": "# remarque",
+  "other": "# remarques"
+ },
+ "ms.values": {
+  "one": "# valeur",
+  "other": "# valeurs"
+ },
+ "ms.findings": {
+  "one": "# constat",
+  "other": "# constats"
+ },
+ "job.title.checks": "Vérification du modèle"
+}

@@ -1,0 +1,39 @@
+{
+ "ms.title": "模型状态",
+ "ms.faults": "模型缺陷",
+ "ms.checks": "检查",
+ "ms.ai": "未验证的 AI 值",
+ "ms.erp": "阻止发布到 ERP",
+ "ms.none": "无",
+ "ms.never": "尚未检查",
+ "ms.running": "正在检查…",
+ "ms.at": "检查于 {time}",
+ "ms.old": "检查于 {time}。此后模型已更改。",
+ "ms.failed": "无法运行检查。",
+ "ms.run": "检查模型",
+ "ms.again": "重新检查",
+ "ms.stop": "取消",
+ "ms.stop.tip": "停止检查；保留上次结果",
+ "ms.run.tip": "按模型当前状态运行所有检查",
+ "ms.show": "显示",
+ "ms.show.tip": "打开结果列表",
+ "ms.show.never": "暂无可显示内容：请先检查模型",
+ "ms.show.none": "未发现任何问题",
+ "ms.show.old": "模型已更改：请先重新检查",
+ "ms.errors": {
+  "other": "# 个错误"
+ },
+ "ms.warnings": {
+  "other": "# 条警告"
+ },
+ "ms.notes": {
+  "other": "# 条备注"
+ },
+ "ms.values": {
+  "other": "# 个值"
+ },
+ "ms.findings": {
+  "other": "# 项结果"
+ },
+ "job.title.checks": "正在检查模型"
+}

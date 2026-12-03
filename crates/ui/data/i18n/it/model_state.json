@@ -1,0 +1,44 @@
+{
+ "ms.title": "Stato del modello",
+ "ms.faults": "Errori del modello",
+ "ms.checks": "Verifiche",
+ "ms.ai": "Valori IA non verificati",
+ "ms.erp": "Blocca la pubblicazione su ERP",
+ "ms.none": "Nessuno",
+ "ms.never": "Non ancora verificato",
+ "ms.running": "Verifica in corso…",
+ "ms.at": "Verificato {time}",
+ "ms.old": "Verificato {time}. Il modello è cambiato da allora.",
+ "ms.failed": "Impossibile eseguire le verifiche.",
+ "ms.run": "Verifica il modello",
+ "ms.again": "Verifica di nuovo",
+ "ms.stop": "Annulla",
+ "ms.stop.tip": "Interrompi le verifiche; resta l'ultimo risultato",
+ "ms.run.tip": "Esegui tutte le verifiche sul modello così com'è ora",
+ "ms.show": "Mostra",
+ "ms.show.tip": "Apri l'elenco dei rilievi",
+ "ms.show.never": "Ancora niente da mostrare: verifica prima il modello",
+ "ms.show.none": "Non è stato trovato nulla",
+ "ms.show.old": "Il modello è cambiato: verifica di nuovo prima",
+ "ms.errors": {
+  "one": "# errore",
+  "other": "# errori"
+ },
+ "ms.warnings": {
+  "one": "# avviso",
+  "other": "# avvisi"
+ },
+ "ms.notes": {
+  "one": "# nota",
+  "other": "# note"
+ },
+ "ms.values": {
+  "one": "# valore",
+  "other": "# valori"
+ },
+ "ms.findings": {
+  "one": "# rilievo",
+  "other": "# rilievi"
+ },
+ "job.title.checks": "Verifica del modello"
+}

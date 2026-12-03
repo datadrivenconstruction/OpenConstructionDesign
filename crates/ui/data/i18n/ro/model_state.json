@@ -1,0 +1,49 @@
+{
+ "ms.title": "Starea modelului",
+ "ms.faults": "Defecte ale modelului",
+ "ms.checks": "Verificări",
+ "ms.ai": "Valori AI neverificate",
+ "ms.erp": "Blochează publicarea în ERP",
+ "ms.none": "Niciuna",
+ "ms.never": "Nu s-a verificat încă",
+ "ms.running": "Se verifică…",
+ "ms.at": "Verificat {time}",
+ "ms.old": "Verificat {time}. Modelul s-a schimbat de atunci.",
+ "ms.failed": "Verificările nu au putut rula.",
+ "ms.run": "Verifică modelul",
+ "ms.again": "Verifică din nou",
+ "ms.stop": "Anulează",
+ "ms.stop.tip": "Oprește verificările; ultimul rezultat rămâne",
+ "ms.run.tip": "Rulează toate verificările pe modelul actual",
+ "ms.show": "Arată",
+ "ms.show.tip": "Deschide lista de constatări",
+ "ms.show.never": "Nimic de arătat încă: verifică mai întâi modelul",
+ "ms.show.none": "Nu s-a găsit nimic",
+ "ms.show.old": "Modelul s-a schimbat: verifică mai întâi din nou",
+ "ms.errors": {
+  "one": "# eroare",
+  "few": "# erori",
+  "other": "# de erori"
+ },
+ "ms.warnings": {
+  "one": "# avertisment",
+  "few": "# avertismente",
+  "other": "# de avertismente"
+ },
+ "ms.notes": {
+  "one": "# notă",
+  "few": "# note",
+  "other": "# de note"
+ },
+ "ms.values": {
+  "one": "# valoare",
+  "few": "# valori",
+  "other": "# de valori"
+ },
+ "ms.findings": {
+  "one": "# constatare",
+  "few": "# constatări",
+  "other": "# de constatări"
+ },
+ "job.title.checks": "Se verifică modelul"
+}

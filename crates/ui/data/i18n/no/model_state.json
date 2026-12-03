@@ -1,0 +1,44 @@
+{
+ "ms.title": "Modelltilstand",
+ "ms.faults": "Modellfeil",
+ "ms.checks": "Kontroller",
+ "ms.ai": "AI-verdier ikke verifisert",
+ "ms.erp": "Blokkerer publisering til ERP",
+ "ms.none": "Ingen",
+ "ms.never": "Ikke kontrollert ennå",
+ "ms.running": "Kontrollerer…",
+ "ms.at": "Kontrollert {time}",
+ "ms.old": "Kontrollert {time}. Modellen er endret siden den gang.",
+ "ms.failed": "Kontrollene kunne ikke kjøres.",
+ "ms.run": "Kontroller modellen",
+ "ms.again": "Kontroller på nytt",
+ "ms.stop": "Avbryt",
+ "ms.stop.tip": "Stopp kontrollene; siste resultat beholdes",
+ "ms.run.tip": "Kjør alle kontroller på modellen slik den er nå",
+ "ms.show": "Vis",
+ "ms.show.tip": "Åpne listen over funn",
+ "ms.show.never": "Ingenting å vise ennå: kontroller modellen først",
+ "ms.show.none": "Ingenting ble funnet",
+ "ms.show.old": "Modellen er endret: kontroller på nytt først",
+ "ms.errors": {
+  "one": "# feil",
+  "other": "# feil"
+ },
+ "ms.warnings": {
+  "one": "# advarsel",
+  "other": "# advarsler"
+ },
+ "ms.notes": {
+  "one": "# merknad",
+  "other": "# merknader"
+ },
+ "ms.values": {
+  "one": "# verdi",
+  "other": "# verdier"
+ },
+ "ms.findings": {
+  "one": "# funn",
+  "other": "# funn"
+ },
+ "job.title.checks": "Kontrollerer modellen"
+}

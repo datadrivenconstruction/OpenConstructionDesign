@@ -1,0 +1,44 @@
+{
+ "ms.title": "Mudeli seisund",
+ "ms.faults": "Mudeli rikked",
+ "ms.checks": "Kontrollid",
+ "ms.ai": "Tehisintellekti väärtused kontrollimata",
+ "ms.erp": "Blokeerib avaldamise ERP-sse",
+ "ms.none": "Puuduvad",
+ "ms.never": "Pole veel kontrollitud",
+ "ms.running": "Kontrollin…",
+ "ms.at": "Kontrollitud {time}",
+ "ms.old": "Kontrollitud {time}. Mudelit on sellest ajast muudetud.",
+ "ms.failed": "Kontrolle ei õnnestunud käivitada.",
+ "ms.run": "Kontrolli mudelit",
+ "ms.again": "Kontrolli uuesti",
+ "ms.stop": "Tühista",
+ "ms.stop.tip": "Peata kontrollid; viimane tulemus jääb",
+ "ms.run.tip": "Käivita kõik kontrollid mudelil sellisena, nagu see praegu on",
+ "ms.show": "Näita",
+ "ms.show.tip": "Ava leidude loend",
+ "ms.show.never": "Pole veel midagi näidata: kontrolli esmalt mudelit",
+ "ms.show.none": "Midagi ei leitud",
+ "ms.show.old": "Mudelit on muudetud: kontrolli esmalt uuesti",
+ "ms.errors": {
+  "one": "# viga",
+  "other": "# viga"
+ },
+ "ms.warnings": {
+  "one": "# hoiatus",
+  "other": "# hoiatust"
+ },
+ "ms.notes": {
+  "one": "# märkus",
+  "other": "# märkust"
+ },
+ "ms.values": {
+  "one": "# väärtus",
+  "other": "# väärtust"
+ },
+ "ms.findings": {
+  "one": "# leid",
+  "other": "# leidu"
+ },
+ "job.title.checks": "Mudeli kontrollimine"
+}

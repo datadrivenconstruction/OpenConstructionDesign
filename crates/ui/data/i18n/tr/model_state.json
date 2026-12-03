@@ -1,0 +1,44 @@
+{
+ "ms.title": "Model durumu",
+ "ms.faults": "Model kusurları",
+ "ms.checks": "Kontroller",
+ "ms.ai": "Doğrulanmamış yapay zeka değerleri",
+ "ms.erp": "ERP'ye yayımlamayı engeller",
+ "ms.none": "Yok",
+ "ms.never": "Henüz kontrol edilmedi",
+ "ms.running": "Kontrol ediliyor…",
+ "ms.at": "{time} tarihinde kontrol edildi",
+ "ms.old": "{time} tarihinde kontrol edildi. Model o zamandan beri değişti.",
+ "ms.failed": "Kontroller çalıştırılamadı.",
+ "ms.run": "Modeli kontrol et",
+ "ms.again": "Yeniden kontrol et",
+ "ms.stop": "İptal",
+ "ms.stop.tip": "Kontrolleri durdur; son sonuç kalır",
+ "ms.run.tip": "Tüm kontrolleri modelin şu anki hâlinde çalıştır",
+ "ms.show": "Göster",
+ "ms.show.tip": "Bulgu listesini aç",
+ "ms.show.never": "Henüz gösterilecek bir şey yok: önce modeli kontrol edin",
+ "ms.show.none": "Hiçbir şey bulunamadı",
+ "ms.show.old": "Model değişti: önce yeniden kontrol edin",
+ "ms.errors": {
+  "one": "# hata",
+  "other": "# hata"
+ },
+ "ms.warnings": {
+  "one": "# uyarı",
+  "other": "# uyarı"
+ },
+ "ms.notes": {
+  "one": "# not",
+  "other": "# not"
+ },
+ "ms.values": {
+  "one": "# değer",
+  "other": "# değer"
+ },
+ "ms.findings": {
+  "one": "# bulgu",
+  "other": "# bulgu"
+ },
+ "job.title.checks": "Model kontrol ediliyor"
+}

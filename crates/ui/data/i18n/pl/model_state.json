@@ -1,0 +1,49 @@
+{
+ "ms.title": "Stan modelu",
+ "ms.faults": "Usterki modelu",
+ "ms.checks": "Sprawdzenia",
+ "ms.ai": "Wartości AI niezweryfikowane",
+ "ms.erp": "Blokuje publikację do ERP",
+ "ms.none": "Brak",
+ "ms.never": "Jeszcze nie sprawdzono",
+ "ms.running": "Sprawdzanie…",
+ "ms.at": "Sprawdzono {time}",
+ "ms.old": "Sprawdzono {time}. Model zmienił się od tamtej pory.",
+ "ms.failed": "Nie udało się uruchomić sprawdzeń.",
+ "ms.run": "Sprawdź model",
+ "ms.again": "Sprawdź ponownie",
+ "ms.stop": "Anuluj",
+ "ms.stop.tip": "Zatrzymaj sprawdzanie; ostatni wynik zostaje",
+ "ms.run.tip": "Uruchom wszystkie sprawdzenia na modelu w obecnym stanie",
+ "ms.show": "Pokaż",
+ "ms.show.tip": "Otwórz listę wyników",
+ "ms.show.never": "Na razie nic do pokazania: najpierw sprawdź model",
+ "ms.show.none": "Nic nie znaleziono",
+ "ms.show.old": "Model się zmienił: najpierw sprawdź ponownie",
+ "ms.errors": {
+  "one": "# błąd",
+  "few": "# błędy",
+  "many": "# błędów"
+ },
+ "ms.warnings": {
+  "one": "# ostrzeżenie",
+  "few": "# ostrzeżenia",
+  "many": "# ostrzeżeń"
+ },
+ "ms.notes": {
+  "one": "# uwaga",
+  "few": "# uwagi",
+  "many": "# uwag"
+ },
+ "ms.values": {
+  "one": "# wartość",
+  "few": "# wartości",
+  "many": "# wartości"
+ },
+ "ms.findings": {
+  "one": "# wynik",
+  "few": "# wyniki",
+  "many": "# wyników"
+ },
+ "job.title.checks": "Sprawdzanie modelu"
+}
