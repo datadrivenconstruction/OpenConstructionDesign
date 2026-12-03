@@ -1,0 +1,36 @@
+name: speed-probe
+on:
+  push:
+    branches: [pick/speed-2-time]
+permissions:
+  contents: read
+env:
+  CARGO_TERM_COLOR: never
+  CARGO_INCREMENTAL: "0"
+  CARGO_PROFILE_RELEASE_DEBUG: "0"
+  RUST_TOOLCHAIN: "1.95.0"
+jobs:
+  probe:
+    runs-on: windows-latest
+    timeout-minutes: 150
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+      - name: toolchain
+        shell: bash
+        run: rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal && rustup default "$RUST_TOOLCHAIN"
+      - name: build
+        shell: bash
+        run: cargo test -q -p ddc-app --release --locked --test speed_two --no-run 2>&1 | tail -40
+      - name: measure
+        shell: bash
+        run: |
+          set -o pipefail
+          go() { echo "== $1"; SPEED_K=$2 SPEED_LEVELS=$3 timeout 5400 cargo test -q -p ddc-app --release --locked --test speed_two -- --ignored --nocapture 2>&1 | grep -E "ROW|INFO|panicked|error|test result"; }
+          { nproc; go 10k 70 1; go 50k10 50 10; } 2>&1 | tee speed.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: speed
+          path: speed.txt
+          retention-days: 14
