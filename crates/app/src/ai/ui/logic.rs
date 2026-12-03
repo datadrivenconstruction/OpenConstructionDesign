@@ -477,7 +477,7 @@ impl Counts {
 pub fn item_counts(diff: &[ElemDiff], item: u32) -> Counts {
     let mut c = Counts::default();
     diff.iter()
-        .filter(|e| e.item == Some(item))
+        .filter(|e| e.item == Some(item) && crate::ai::rows::ELEMENT_TABLES.contains(&e.key.0.as_str()))
         .for_each(|e| c.add(e.kind));
     c
 }
@@ -1290,6 +1290,14 @@ mod tests {
             }
         );
         assert_eq!(item_counts(&d, 2).total(), 1);
+    }
+
+    #[test]
+    fn a_created_type_is_not_counted_as_an_element() {
+        let mut ty = diff(1, RowKind::Created);
+        ty.key = ("wall_type".to_string(), 7);
+        let d = [diff(1, RowKind::Created), ty];
+        assert_eq!(item_counts(&d, 1), Counts { created: 1, changed: 0, deleted: 0 });
     }
 
     #[test]

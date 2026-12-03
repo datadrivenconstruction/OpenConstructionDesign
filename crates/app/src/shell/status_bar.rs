@@ -270,6 +270,46 @@ pub fn save_text(c: &Catalog, s: &SaveState) -> String {
     }
 }
 
+/// The document's state as the assistant's status set reads it: the same facts as the bar's save chip.
+pub(crate) fn save_kind(a: &EditorApp) -> crate::ai::ui::status::Save {
+    use crate::ai::ui::status::Save;
+    let s = save_state(
+        a.project_ui.saving(),
+        a.ed.is_dirty(),
+        a.ed.project.path().is_some(),
+        a.sbar.saved_at.as_deref(),
+    );
+    save_of(&s)
+}
+
+/// Model faults (errors and warnings): the count the warnings chip and the fault window show.
+pub(crate) fn fault_total(a: &EditorApp) -> u64 {
+    let c = faults::counts(&a.faults.list);
+    c.errors + c.warnings
+}
+
+/// Whether the ERP link has a session; without the `link` feature there is none.
+pub(crate) fn erp_linked(a: &EditorApp) -> bool {
+    #[cfg(feature = "link")]
+    {
+        a.erp.linked()
+    }
+    #[cfg(not(feature = "link"))]
+    {
+        let _ = a;
+        false
+    }
+}
+
+pub(crate) fn save_of(s: &SaveState) -> crate::ai::ui::status::Save {
+    use crate::ai::ui::status::Save;
+    match s {
+        SaveState::Unsaved => Save::Unsaved,
+        SaveState::Saved(_) => Save::Saved,
+        SaveState::Saving | SaveState::Fresh => Save::Quiet,
+    }
+}
+
 /// A save mark that moved on the same project: the project was just saved.
 pub fn saved_now(prev: Option<(u64, u64)>, now: (u64, u64)) -> bool {
     prev.is_some_and(|p| p.0 == now.0 && p.1 != now.1)
@@ -493,6 +533,8 @@ enum Act {
     Pinned(bool),
     MsgsSeen,
     MsgsClear,
+    /// Open the assistant (a click on its status never closes it).
+    ShowAi,
 }
 
 /// Notification center as the bar shows it: counts and the newest lines.
@@ -563,6 +605,8 @@ struct View {
     pinned: bool,
     msgs: Msgs,
     save: SaveState,
+    /// The assistant's first status (`ai::ui::status::first_ai`) and its inputs of this frame.
+    ai: Option<crate::ai::ui::status::Status>,
     autosave: (String, bool),
     autosave_why: Option<String>,
     ifc: Option<String>,
@@ -653,6 +697,7 @@ fn gather(a: &mut EditorApp, now: f64) -> View {
         has_file,
         a.sbar.saved_at.as_deref(),
     );
+    let a_status = crate::ai::ui::status::first_ai(&crate::ai::ui::status::latest());
     let repeat = ddc_ui::frecency::with(|u| u.last_repeatable(&a.sh.reg).map(String::from))
         .map(|id| crate::quick::label(a, &id));
     let keys = KEYED
@@ -703,6 +748,7 @@ fn gather(a: &mut EditorApp, now: f64) -> View {
         pinned: a.sel_flags[1],
         msgs: msgs_view(&a.sh.toasts),
         save,
+        ai: a_status,
         autosave: a.autosave_label(),
         autosave_why: a.autosave_reason(),
         ifc: crate::save::pill::text(a),
@@ -793,6 +839,7 @@ pub fn show(a: &mut EditorApp, ui: &mut egui::Ui) {
             Act::Pinned(on) => a.sel_flags[1] = on,
             Act::MsgsSeen => a.sh.toasts.mark_seen(),
             Act::MsgsClear => a.sh.toasts.clear_history(),
+            Act::ShowAi => crate::ai::ui::open_panel(a),
             Act::Task(tasks_ui::PillAct::Retry(cmd)) => {
                 a.chrome.tasks.calm = Default::default();
                 a.run(cmd);
@@ -823,6 +870,8 @@ enum Item {
     Pick,
     Warn,
     Messages,
+    /// The assistant's state (`ai::ui::status`).
+    Ai,
     Save,
 }
 
@@ -835,6 +884,8 @@ struct Chip {
     /// Muted readout after the label in a slot of fixed width (the frame rate).
     extra: Option<(Arc<Galley>, f32)>,
     chevron: bool,
+    /// A state shape of the status set; it counts like a dot in the width.
+    shape: Option<(crate::ai::ui::status::Shape, Color32)>,
 }
 
 impl Chip {
@@ -843,10 +894,10 @@ impl Chip {
         if self.icon.is_some() {
             w += ICON + space::XS;
         }
-        if self.dot.is_some() {
+        if self.dot.is_some() || self.shape.is_some() {
             w += space::SM + space::XS;
         }
-        let text = labels || self.icon.is_none() && self.dot.is_none();
+        let text = labels || self.icon.is_none() && self.dot.is_none() && self.shape.is_none();
         if text {
             if let Some(g) = &self.label {
                 w += g.size().x + space::XS;
@@ -1101,6 +1152,7 @@ impl Painter<'_> {
                     )),
                     extra: None,
                     chevron: false,
+                    shape: None,
                 }),
             ));
         }
@@ -1117,6 +1169,7 @@ impl Painter<'_> {
                     label: Some(self.text(ui, &v.level, Role::Body, "text.secondary")),
                     extra: None,
                     chevron: true,
+                    shape: None,
                 }),
             ));
         }
@@ -1134,6 +1187,7 @@ impl Painter<'_> {
                 )),
                 extra: None,
                 chevron: true,
+                shape: None,
             }),
         ));
         let warn = v.note.is_some() || !v.notes.is_empty();
@@ -1170,6 +1224,7 @@ impl Painter<'_> {
                     (g, w)
                 }),
                 chevron: true,
+                shape: None,
             }),
         ));
         let (pick_txt, pick_on) = crate::pick_rules::filter_label(c, &v.pick);
@@ -1182,6 +1237,7 @@ impl Painter<'_> {
                 label: Some(self.text(ui, &pick_txt, Role::Body, "text.secondary")),
                 extra: None,
                 chevron: true,
+                shape: None,
             }),
         ));
         out.push((
@@ -1208,8 +1264,29 @@ impl Painter<'_> {
                 )),
                 extra: None,
                 chevron: false,
+                shape: None,
             }),
         ));
+        if let Some(s) = &v.ai {
+            let id = s.id();
+            out.push((
+                Item::Ai,
+                Some(Chip {
+                    icon: None,
+                    tint: None,
+                    dot: None,
+                    label: Some(self.text(
+                        ui,
+                        &crate::ai::ui::status::word(c, s),
+                        Role::Body,
+                        if id.calm() { "text.secondary" } else { "text.primary" },
+                    )),
+                    extra: None,
+                    chevron: false,
+                    shape: Some((id.shape(), th.c(id.token()))),
+                }),
+            ));
+        }
         if v.msgs.total > 0 {
             let u = v.msgs.unseen;
             let n = u.errors + u.warnings;
@@ -1229,15 +1306,23 @@ impl Painter<'_> {
                     }),
                     extra: None,
                     chevron: false,
+                    shape: None,
                 }),
             ));
         }
         let dot = match (&v.save, v.autosave.1) {
             (_, true) => Some(th.c("warning")),
-            (SaveState::Unsaved, _) => Some(th.c("accent")),
             (SaveState::Saving, _) => Some(th.c("text.secondary")),
             _ => None,
         };
+        // the document's state in the same shapes and colours as the assistant's
+        let save_shape = match save_of(&v.save) {
+            crate::ai::ui::status::Save::Unsaved => Some(crate::ai::ui::status::Id::Unsaved),
+            crate::ai::ui::status::Save::Saved => Some(crate::ai::ui::status::Id::Saved),
+            crate::ai::ui::status::Save::Quiet => None,
+        }
+        .filter(|_| dot.is_none())
+        .map(|id| (id.shape(), th.c(id.token())));
         let col = if matches!(v.save, SaveState::Unsaved) {
             "text.primary"
         } else {
@@ -1252,6 +1337,7 @@ impl Painter<'_> {
                 label: Some(self.text(ui, &save_text(c, &v.save), Role::Body, col)),
                 extra: None,
                 chevron: true,
+                shape: save_shape,
             }),
         ));
         out
@@ -1334,6 +1420,10 @@ impl Painter<'_> {
                     }
                     Item::Warn => (warn_title(c, v), String::new(), true),
                     Item::Messages => (c.t("messages.title"), String::new(), true),
+                    Item::Ai => match &v.ai {
+                        Some(s) => (crate::ai::ui::status::word(c, s), String::new(), true),
+                        None => continue,
+                    },
                     Item::Save => (save_text(c, &v.save), String::new(), true),
                     // the software-renderer warning: its row retries the graphics card
                     Item::Gpu => match &v.soft {
@@ -1363,6 +1453,7 @@ impl Painter<'_> {
         match chosen {
             Some(Item::Warn) => self.acts.push(warn_act(v)),
             Some(Item::Gpu) => self.acts.push(Act::Note(NoteAct::TryCard)),
+            Some(Item::Ai) => self.acts.push(Act::ShowAi),
             Some(item) => {
                 egui::Popup::open_id(ui.ctx(), sb_id(salt_of(item)).with("popup"));
             }
@@ -1424,7 +1515,12 @@ impl Painter<'_> {
             );
             x += space::SM + space::XS;
         }
-        let text_shown = labels || ch.icon.is_none() && ch.dot.is_none();
+        if let Some((shape, col)) = ch.shape {
+            let half = (space::SM + space::XS) / 2.0;
+            crate::ai::ui::status::paint_shape(p, egui::pos2(x + half, cy), ICON * 0.75, shape, col);
+            x += space::SM + space::XS;
+        }
+        let text_shown = labels || ch.icon.is_none() && ch.dot.is_none() && ch.shape.is_none();
         if text_shown {
             if let Some(g) = &ch.label {
                 p.galley(egui::pos2(x, cy - g.size().y / 2.0), g.clone(), fg);
@@ -1544,6 +1640,21 @@ impl Painter<'_> {
                     let resp = widgets::rich_tooltip(resp, th, label, tip, "");
                     if *live && resp.clicked() {
                         self.acts.push(Act::Note(NoteAct::TryCard));
+                    }
+                }
+            }
+            Item::Ai => {
+                if let Some(s) = &v.ai {
+                    let word = crate::ai::ui::status::word(c, s);
+                    let resp = widgets::rich_tooltip(
+                        resp,
+                        th,
+                        &word,
+                        &crate::ai::ui::status::tip(c, s),
+                        "",
+                    );
+                    if resp.clicked() {
+                        self.acts.push(Act::ShowAi);
                     }
                 }
             }
@@ -1855,6 +1966,7 @@ fn salt_of(item: Item) -> &'static str {
         Item::Pick => "pick",
         Item::Warn => "warn",
         Item::Messages => "msgs",
+        Item::Ai => "ai",
         Item::Save => "save",
         Item::Task => "task",
         Item::Gpu => "gpu",

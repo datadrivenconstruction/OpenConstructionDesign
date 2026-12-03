@@ -1,0 +1,69 @@
+{
+ "ai.status.working": "ИИ работает · {secs} с",
+ "ai.status.working_step": "ИИ работает · шаг {k} из {n} · {secs} с",
+ "ai.status.waiting": "Ждёт вас",
+ "ai.status.draft": "Черновик",
+ "ai.status.saved": "Сохранено",
+ "ai.status.unsaved": "Не сохранено",
+ "ai.status.background": "Фон: {name}",
+ "ai.status.background_pct": "Фон: {name} · {pct}%",
+ "ai.status.problems": {
+  "one": "# проблема",
+  "few": "# проблемы",
+  "many": "# проблем",
+  "other": "# проблемы"
+ },
+ "ai.status.key_rejected": "Ключ не принят",
+ "ai.status.connected": "Подключено · {where}",
+ "ai.status.limit": "Лимит: {pct}% запроса",
+ "ai.status.offline": "Нет связи · повтор через {secs} с",
+ "ai.status.ai_made": {
+  "one": "# значение от ИИ",
+  "few": "# значения от ИИ",
+  "many": "# значений от ИИ",
+  "other": "# значения от ИИ"
+ },
+ "ai.status.unverified": {
+  "one": "# значение ИИ не проверено",
+  "few": "# значения ИИ не проверены",
+  "many": "# значений ИИ не проверено",
+  "other": "# значения ИИ не проверены"
+ },
+ "ai.status.erp": {
+  "one": "# пробел для ERP",
+  "few": "# пробела для ERP",
+  "many": "# пробелов для ERP",
+  "other": "# пробела для ERP"
+ },
+ "ai.status.tip.working": "ИИ отвечает или выполняет шаг. «Стоп» заканчивает ход; ничего не применяется.",
+ "ai.status.tip.waiting": "ИИ задал вопрос. Ответьте, чтобы продолжить.",
+ "ai.status.tip.draft": "План показан, но не записан. Модель меняется только по кнопке «Применить».",
+ "ai.status.tip.saved": "Проект записан на диск.",
+ "ai.status.tip.unsaved": "После последнего сохранения есть изменения.",
+ "ai.status.tip.background": "Идёт фоновая задача: расчёт, экспорт или выгрузка.",
+ "ai.status.tip.problems": "В модели есть предупреждения или ошибки. Откройте панель предупреждений.",
+ "ai.status.tip.key_rejected": "Сервис не принял ключ. Откройте настройки ключа и проверьте его.",
+ "ai.status.tip.connected": "Подключение настроено, ИИ можно спрашивать.",
+ "ai.status.tip.limit": "Следующее сообщение занимает большую часть того, что модель может прочитать. Сократите его.",
+ "ai.status.tip.offline": "Сеть пропала. ИИ повторит запрос сам.",
+ "ai.status.tip.ai_made": "Эти значения параметров поставил ИИ.",
+ "ai.status.tip.unverified": "Эти значения от ИИ ещё никто не проверил. Проверьте их до выгрузки в ERP.",
+ "ai.status.tip.erp": "Пакет для ERP остановится на этих пробелах. Заполните их или попросите ИИ.",
+ "ai.status.sev.go": "Идёт",
+ "ai.status.sev.attention": "Нужно посмотреть",
+ "ai.status.sev.stop": "Остановлено",
+ "ai.status.title_working_step": "ИИ · шаг {k} из {n}",
+ "ai.status.title_working": "ИИ работает",
+ "ai.status.title_waiting": "ИИ ждёт вас",
+ "ai.status.auth_hint": "Сервис не принял ключ. Откройте настройки ключа или повторите.",
+ "ai.status.key_settings": "Открыть настройки ключа",
+ "ai.status.undo_tip": "Отменить: {what} · {keys}",
+ "ai.status.undo_what": {
+  "one": "# изменение",
+  "few": "# изменения",
+  "many": "# изменений",
+  "other": "# изменения"
+ },
+ "plan.hint.describe": "Описать проект",
+ "plan.hint.describe.tip": "Открыть ИИ и описать, что построить"
+}

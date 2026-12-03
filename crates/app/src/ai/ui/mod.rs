@@ -43,6 +43,9 @@ pub mod retry;
 pub mod review;
 pub mod sent;
 pub mod settings;
+pub mod status;
+#[cfg(test)]
+mod status_tests;
 pub mod stream_status;
 pub mod steps;
 pub mod value_row;
@@ -2274,6 +2277,7 @@ pub fn show(app: &mut EditorApp, ctx: &egui::Context) {
     // any canvas tool (plan builders, dimensions, sections, 3D edits) keeps its own Esc
     st.canvas_tool = app.active_command().is_some();
     let clean = app.chrome_clean();
+    let limit;
     {
         let sh = &mut app.sh;
         let (th, cat, icons) = (&sh.theme, &sh.cat, &mut sh.icons);
@@ -2311,7 +2315,9 @@ pub fn show(app: &mut EditorApp, ctx: &egui::Context) {
         settings::window(ctx, &mut st, &cx, &mut acts);
         sent::window(ctx, &mut st, &cx);
         audit_ui::window(ctx, &mut st, &cx, &mut acts);
+        limit = status::limit_pct(&st, &cx);
     }
+    status::publish(status::read(&st, &facts, app, ctx.input(|i| i.time), limit));
     // the row under the pointer wins, then the last zoomed one, then the keyboard cursor
     // hot outlines draw without a plan too: nothing stays lit while the panel is closed
     // with neither, an open agent proposal keeps its affected elements lit until Apply or Reject
