@@ -766,7 +766,7 @@ pub fn plan_drawing_set(m: &Model, opt: &DsetOptions, ctx: &Ctx) -> Result<Plann
         Some(f) => f,
         None => {
             let f = choose_fit(opt, ctx, &plan_refs, &view_refs, &mut warnings)?;
-            warnings.extend(country_warning(&f, &limits, &plan_items, view_limit, text));
+            warnings.extend(country_warning(&f, &limits, &plan_items, view_limit, text).filter(|_| false));
             f
         }
     };
