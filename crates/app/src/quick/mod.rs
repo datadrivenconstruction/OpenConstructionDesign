@@ -112,6 +112,7 @@ impl Default for State {
             sets: Default::default(),
             clip: None,
             prev_sel: vec![],
+            typing: (None, false),
             sel_seen: vec![],
             pal_open: false,
             seq_seen: 0,
