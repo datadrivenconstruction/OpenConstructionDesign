@@ -1,0 +1,59 @@
+{
+ "ai.status.working": "KI arbeitet · {secs} s",
+ "ai.status.working_step": "KI arbeitet · Schritt {k} von {n} · {secs} s",
+ "ai.status.waiting": "Wartet auf Sie",
+ "ai.status.draft": "Entwurf",
+ "ai.status.saved": "Gespeichert",
+ "ai.status.unsaved": "Nicht gespeichert",
+ "ai.status.background": "Hintergrund: {name}",
+ "ai.status.background_pct": "Hintergrund: {name} · {pct} %",
+ "ai.status.problems": {
+  "one": "# Problem",
+  "other": "# Probleme"
+ },
+ "ai.status.key_rejected": "Schlüssel nicht akzeptiert",
+ "ai.status.connected": "Verbunden · {where}",
+ "ai.status.limit": "Grenze: {pct} % der Anfrage",
+ "ai.status.offline": "Keine Verbindung · neuer Versuch in {secs} s",
+ "ai.status.ai_made": {
+  "one": "# Wert von der KI",
+  "other": "# Werte von der KI"
+ },
+ "ai.status.unverified": {
+  "one": "# KI-Wert ungeprüft",
+  "other": "# KI-Werte ungeprüft"
+ },
+ "ai.status.erp": {
+  "one": "# Lücke für ERP",
+  "other": "# Lücken für ERP"
+ },
+ "ai.status.tip.working": "Die KI antwortet oder führt einen Schritt aus. Stopp beendet den Durchgang; nichts wird übernommen.",
+ "ai.status.tip.waiting": "Die KI hat eine Frage gestellt. Antworten Sie, damit es weitergeht.",
+ "ai.status.tip.draft": "Ein Plan wird gezeigt, aber nicht geschrieben. Das Modell ändert sich erst mit Übernehmen.",
+ "ai.status.tip.saved": "Das Projekt ist auf die Platte geschrieben.",
+ "ai.status.tip.unsaved": "Seit dem letzten Speichern gibt es Änderungen.",
+ "ai.status.tip.background": "Eine Hintergrundaufgabe läuft: Berechnung, Export oder Upload.",
+ "ai.status.tip.problems": "Das Modell hat Warnungen oder Fehler. Öffnen Sie die Warnungsliste.",
+ "ai.status.tip.key_rejected": "Der Dienst hat den Schlüssel nicht akzeptiert. Öffnen Sie die Schlüsseleinstellungen und prüfen Sie ihn.",
+ "ai.status.tip.connected": "Die Verbindung ist eingerichtet, die KI kann gefragt werden.",
+ "ai.status.tip.limit": "Die nächste Nachricht belegt einen großen Teil dessen, was das Modell lesen kann. Kürzen Sie sie.",
+ "ai.status.tip.offline": "Das Netz ist weg. Die KI sendet die Anfrage selbst erneut.",
+ "ai.status.tip.ai_made": "Diese Parameterwerte hat die KI gesetzt.",
+ "ai.status.tip.unverified": "Diese KI-Werte hat noch niemand geprüft. Prüfen Sie sie vor dem ERP-Export.",
+ "ai.status.tip.erp": "Das ERP-Paket stoppt an diesen Lücken. Füllen Sie sie oder fragen Sie die KI.",
+ "ai.status.sev.go": "Läuft",
+ "ai.status.sev.attention": "Bitte ansehen",
+ "ai.status.sev.stop": "Gestoppt",
+ "ai.status.title_working_step": "KI · Schritt {k} von {n}",
+ "ai.status.title_working": "KI arbeitet",
+ "ai.status.title_waiting": "KI wartet auf Sie",
+ "ai.status.auth_hint": "Der Dienst hat den Schlüssel nicht akzeptiert. Öffnen Sie die Schlüsseleinstellungen oder versuchen Sie es erneut.",
+ "ai.status.key_settings": "Schlüsseleinstellungen öffnen",
+ "ai.status.undo_tip": "Rückgängig: {what} · {keys}",
+ "ai.status.undo_what": {
+  "one": "# Änderung",
+  "other": "# Änderungen"
+ },
+ "plan.hint.describe": "Projekt beschreiben",
+ "plan.hint.describe.tip": "Die KI öffnen und beschreiben, was gebaut werden soll"
+}

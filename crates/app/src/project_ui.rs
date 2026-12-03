@@ -1393,7 +1393,8 @@ fn current_title(a: &EditorApp) -> String {
     } else {
         p.recovered_from().map(|_| a.sh.cat.t("project.recovered_tag"))
     };
-    format_title(&project_label(a), unsaved(a).project(), tag.as_deref())
+    let base = format_title(&project_label(a), unsaved(a).project(), tag.as_deref());
+    crate::ai::ui::status::window_title(&a.sh.cat, &crate::ai::ui::status::latest(), base)
 }
 
 fn update_title(a: &mut EditorApp, ctx: &egui::Context) {
