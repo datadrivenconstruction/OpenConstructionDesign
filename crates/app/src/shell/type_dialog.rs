@@ -1922,4 +1922,110 @@ mod tests {
             assert!(!code.contains(raw), "{raw} in type_dialog.rs");
         }
     }
+
+    /// The fixture type with a chosen function on every layer: (id, material -> function).
+    fn typed(e: &mut Editor) -> (i64, Vec<(String, ddc_model::wall_types::LayerFn)>) {
+        use ddc_model::wall_types::{Align, LayerFn, TypeLayer};
+        let id = types_of(&e.model, Fam::Wall)
+            .into_iter()
+            .find(|t| t.1 == crate::app2_fx::fx("td_exterior_380"))
+            .unwrap()
+            .0;
+        let fns = [LayerFn::Finish1, LayerFn::Structure, LayerFn::Insulation, LayerFn::Finish2];
+        let ls: Vec<TypeLayer> = e
+            .model
+            .wall_type_layers_full(id)
+            .unwrap()
+            .iter()
+            .zip(fns)
+            .map(|(l, f)| TypeLayer::new(&l.material, l.thickness, f))
+            .collect();
+        let name = types_of(&e.model, Fam::Wall).into_iter().find(|t| t.0 == id).unwrap().1;
+        e.model.edit_wall_type(id, &name, &ls, Align::Core).unwrap();
+        (id, ls.into_iter().map(|l| (l.material, l.function)).collect())
+    }
+
+    fn stored(e: &Editor, id: i64) -> Vec<(i64, Option<String>)> {
+        let mut st = e
+            .model
+            .sql()
+            .prepare("SELECT pos, function FROM wall_layer_flag WHERE wtype=?1 ORDER BY pos")
+            .unwrap();
+        let v = st.query_map([id], |r| Ok((r.get(0)?, r.get(1)?))).unwrap().map(|r| r.unwrap()).collect();
+        v
+    }
+
+    fn shown(e: &Editor, id: i64) -> Vec<(String, ddc_model::wall_types::LayerFn)> {
+        e.model
+            .wall_type_layers_full(id)
+            .unwrap()
+            .into_iter()
+            .map(|l| (l.material, l.function))
+            .collect()
+    }
+
+    #[test]
+    fn removed_layer_takes_its_function_row_along() {
+        let mut e = ed();
+        let u = e.tool.units;
+        let (id, want) = typed(&mut e);
+        let before = stored(&e, id);
+        let mut d = TypeDraft::load(&e.model, Fam::Wall, id, u);
+        assert!(d.delete_layer(0));
+        assert!(apply(&mut e, &mut d, true));
+        assert_eq!(shown(&e, id), want[1..], "each layer keeps its own function");
+        assert_eq!(stored(&e, id).len(), 3, "the removed layer's row is gone");
+        e.undo();
+        assert_eq!(shown(&e, id), want);
+        assert_eq!(stored(&e, id), before, "one undo restores the rows");
+    }
+
+    #[test]
+    fn added_layer_has_no_stored_function() {
+        let mut e = ed();
+        let u = e.tool.units;
+        let (id, want) = typed(&mut e);
+        let before = stored(&e, id);
+        let mut d = TypeDraft::load(&e.model, Fam::Wall, id, u);
+        assert!(d.insert_layer(0));
+        assert!(apply(&mut e, &mut d, true));
+        let got = shown(&e, id);
+        assert_eq!(got.len(), 5);
+        assert_eq!([&got[0], &got[2], &got[3], &got[4]], [&want[0], &want[1], &want[2], &want[3]]);
+        let rows = stored(&e, id);
+        assert!(rows.iter().all(|r| r.0 != 1), "no row for the new layer: {rows:?}");
+        assert_eq!(rows.iter().filter(|r| r.1.is_some()).count(), 4);
+        e.undo();
+        assert_eq!(stored(&e, id), before);
+    }
+
+    #[test]
+    fn moved_layer_takes_its_function_along() {
+        let mut e = ed();
+        let u = e.tool.units;
+        let (id, want) = typed(&mut e);
+        let before = stored(&e, id);
+        let mut d = TypeDraft::load(&e.model, Fam::Wall, id, u);
+        d.move_layer(1, true);
+        assert!(apply(&mut e, &mut d, true));
+        let mut exp = want.clone();
+        exp.swap(0, 1);
+        assert_eq!(shown(&e, id), exp, "functions moved with their layers");
+        e.undo();
+        assert_eq!(shown(&e, id), want);
+        assert_eq!(stored(&e, id), before);
+    }
+
+    #[test]
+    fn replaced_last_layer_does_not_inherit_the_function() {
+        let mut e = ed();
+        let u = e.tool.units;
+        let (id, _) = typed(&mut e);
+        let mut d = TypeDraft::load(&e.model, Fam::Wall, id, u);
+        assert!(d.delete_layer(3));
+        assert!(d.insert_layer(2));
+        assert!(apply(&mut e, &mut d, true));
+        let rows = stored(&e, id);
+        assert!(rows.iter().all(|r| r.0 != 3), "the new last layer has no row: {rows:?}");
+    }
 }

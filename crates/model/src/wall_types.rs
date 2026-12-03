@@ -1110,3 +1110,6 @@ pub fn read_type_pack(path: &Path) -> Result<TypePack, Error> {
 #[cfg(test)]
 #[path = "wall_types_tests.rs"]
 mod tests;
+#[cfg(test)]
+#[path = "layer_guess_tests.rs"]
+mod layer_guess_tests;
