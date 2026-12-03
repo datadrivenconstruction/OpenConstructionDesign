@@ -1,7 +1,6 @@
 {
  "cmd.help.check_update": "Provjeri ažuriranja",
  "update_check.title": "Provjera ažuriranja",
- "update_check.desc": "Isključeno prema zadanim postavkama. Šalje se samo verzija, OS i arhitektura te vrsta instalacije na naš poslužitelj. Ništa se nikad ne preuzima niti instalira.",
  "update_check.freq.startup": "Pri pokretanju",
  "update_check.freq.daily": "Dnevno",
  "update_check.freq.weekly": "Tjedno",

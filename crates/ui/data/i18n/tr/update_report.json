@@ -1,6 +1,5 @@
 {
  "update_check.up.idle.title": "Güncellemeleri kontrol et",
- "update_check.up.idle.body": "Daha yeni bir sürüm olup olmadığını görün. Kontrol yalnızca sürümü, sistemi ve kurulum türünü gönderir.",
  "update_check.up.checking.title": "Güncellemeler kontrol ediliyor",
  "update_check.up.checking.body": "Birkaç saniye sürer.",
  "update_check.up.current.title": "Güncelsiniz ({v})",

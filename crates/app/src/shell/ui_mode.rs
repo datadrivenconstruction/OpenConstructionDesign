@@ -284,7 +284,7 @@ impl EditorApp {
 
     /// The update pill at the canvas' top end corner, opposite the rail.
     fn mode_badge(&self, ctx: &egui::Context, area: Rect) {
-        if crate::update::pending_version().is_none() {
+        if crate::update::pending_version().is_none() || crate::update::quiet() {
             return;
         }
         let (th, cat) = (&self.sh.theme, &self.sh.cat);

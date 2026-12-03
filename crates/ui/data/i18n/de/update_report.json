@@ -1,6 +1,6 @@
 {
  "update_check.up.idle.title": "Auf Updates prüfen",
- "update_check.up.idle.body": "Prüfen, ob eine neuere Version verfügbar ist. Bei der Prüfung werden nur Version, System und Installationsart übermittelt.",
+ "update_check.up.idle.body": "Prüfen, ob eine neuere Version verfügbar ist. Die Prüfung fragt GitHub nach der neuesten Version und sendet nichts über Sie, Ihr System oder Ihr Projekt.",
  "update_check.up.checking.title": "Suche nach Updates",
  "update_check.up.checking.body": "Das dauert einige Sekunden.",
  "update_check.up.current.title": "Sie sind auf dem neuesten Stand ({v})",

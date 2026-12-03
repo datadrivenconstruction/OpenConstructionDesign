@@ -1,7 +1,6 @@
 {
  "cmd.help.check_update": "Sprawdź aktualizacje",
  "update_check.title": "Sprawdzanie aktualizacji",
- "update_check.desc": "Domyślnie wyłączone. Wysyła na nasz serwer tylko wersję, system i architekturę oraz rodzaj instalacji. Niczego nie pobiera ani nie instaluje.",
  "update_check.freq.startup": "Przy uruchomieniu",
  "update_check.freq.daily": "Codziennie",
  "update_check.freq.weekly": "Co tydzień",

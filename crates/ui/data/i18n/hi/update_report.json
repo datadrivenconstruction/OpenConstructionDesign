@@ -1,6 +1,5 @@
 {
  "update_check.up.idle.title": "अपडेट जाँचें",
- "update_check.up.idle.body": "देखें कि नया संस्करण उपलब्ध है या नहीं। जाँच में केवल संस्करण, सिस्टम और इंस्टॉल प्रकार भेजा जाता है।",
  "update_check.up.checking.title": "अपडेट जाँचे जा रहे हैं",
  "update_check.up.checking.body": "इसमें कुछ सेकंड लगते हैं।",
  "update_check.up.current.title": "आप नवीनतम पर हैं ({v})",

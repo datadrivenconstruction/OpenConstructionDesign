@@ -1,0 +1,18 @@
+{
+ "update_check.card.title": "バージョン {v} が利用できます",
+ "update_check.card.nolines": "新機能はリリースページでご覧ください。",
+ "update_check.card.download": "ダウンロード",
+ "update_check.card.download.name": "バージョン {v} をダウンロード",
+ "update_check.card.download.tip": "ブラウザーでリリースページを開きます。このエディターは何もダウンロードもインストールもしません。",
+ "update_check.card.hide": "非表示",
+ "update_check.card.hide.name": "バージョン {v} のお知らせを非表示",
+ "update_check.card.hide.tip": "より新しいバージョンが出るまでこのお知らせを隠します。更新の確認は設定でオフにできます。",
+ "update_check.ask.title": "新しいバージョンを確認しますか？",
+ "update_check.ask.body": "起動のたびに、新しいリリースがあるか GitHub に問い合わせます（1日1回まで）。リクエストにバージョン、システム、プロジェクトのデータは含まれません。「はい」と答えるまで何も送信しません。設定でいつでも変更できます。",
+ "update_check.ask.yes": "はい、起動のたびに確認",
+ "update_check.ask.yes.tip": "起動時に GitHub へ最新リリースを問い合わせます（1日1回まで）。",
+ "update_check.ask.no": "いいえ、確認しない",
+ "update_check.ask.no.tip": "接続しません。設定の「今すぐ確認」は引き続き使えます。",
+ "update_check.ask.yes.short": "はい",
+ "update_check.ask.no.short": "いいえ"
+}

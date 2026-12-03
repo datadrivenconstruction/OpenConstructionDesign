@@ -1,6 +1,5 @@
 {
  "update_check.up.idle.title": "Sprawdź aktualizacje",
- "update_check.up.idle.body": "Sprawdź, czy dostępna jest nowsza wersja. Sprawdzenie wysyła tylko wersję, system i rodzaj instalacji.",
  "update_check.up.checking.title": "Sprawdzanie aktualizacji",
  "update_check.up.checking.body": "To potrwa kilka sekund.",
  "update_check.up.current.title": "Masz najnowszą wersję ({v})",

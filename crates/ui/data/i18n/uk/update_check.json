@@ -1,7 +1,6 @@
 {
  "cmd.help.check_update": "Перевірити оновлення",
  "update_check.title": "Перевірка оновлень",
- "update_check.desc": "Вимкнено за замовчуванням. Надсилає на наш сервер лише версію, ОС, архітектуру та тип встановлення. Нічого не завантажує й не встановлює.",
  "update_check.freq.startup": "Під час запуску",
  "update_check.freq.daily": "Щодня",
  "update_check.freq.weekly": "Щотижня",

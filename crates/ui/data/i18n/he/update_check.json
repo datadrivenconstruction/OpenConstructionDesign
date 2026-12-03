@@ -1,7 +1,6 @@
 {
  "cmd.help.check_update": "בדוק עדכונים",
  "update_check.title": "בדיקת עדכון",
- "update_check.desc": "כבוי כברירת מחדל. שולח לשרת שלנו רק את הגרסה, מערכת ההפעלה והארכיטקטורה, וסוג ההתקנה. לעולם לא מוריד או מתקין דבר.",
  "update_check.freq.startup": "בהפעלה",
  "update_check.freq.daily": "יומי",
  "update_check.freq.weekly": "שבועי",

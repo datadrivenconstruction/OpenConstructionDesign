@@ -1,7 +1,6 @@
 {
  "cmd.help.check_update": "अपडेट जाँचें",
  "update_check.title": "अपडेट जाँच",
- "update_check.desc": "डिफ़ॉल्ट रूप से बंद। केवल संस्करण, OS और आर्किटेक्चर, तथा इंस्टॉल का प्रकार हमारे सर्वर पर भेजता है। कुछ भी डाउनलोड या इंस्टॉल नहीं करता।",
  "update_check.freq.startup": "स्टार्टअप पर",
  "update_check.freq.daily": "रोज़ाना",
  "update_check.freq.weekly": "साप्ताहिक",

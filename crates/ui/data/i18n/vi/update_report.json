@@ -1,6 +1,5 @@
 {
  "update_check.up.idle.title": "Kiểm tra cập nhật",
- "update_check.up.idle.body": "Xem có phiên bản mới hơn không. Việc kiểm tra chỉ gửi phiên bản, hệ thống và loại cài đặt.",
  "update_check.up.checking.title": "Đang kiểm tra cập nhật",
  "update_check.up.checking.body": "Việc này mất vài giây.",
  "update_check.up.current.title": "Bạn đang dùng bản mới nhất ({v})",

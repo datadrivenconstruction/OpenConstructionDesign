@@ -1,7 +1,6 @@
 {
  "cmd.help.check_update": "Tarkista päivitykset",
  "update_check.title": "Päivitystarkistus",
- "update_check.desc": "Oletuksena pois päältä. Lähettää palvelimellemme vain version, käyttöjärjestelmän ja arkkitehtuurin sekä asennustyypin. Ei lataa eikä asenna mitään.",
  "update_check.freq.startup": "Käynnistettäessä",
  "update_check.freq.daily": "Päivittäin",
  "update_check.freq.weekly": "Viikoittain",

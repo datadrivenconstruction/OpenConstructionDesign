@@ -1,6 +1,5 @@
 {
  "update_check.up.idle.title": "Перевірити оновлення",
- "update_check.up.idle.body": "Перевірте, чи доступна новіша версія. Перевірка надсилає лише версію, систему і тип встановлення.",
  "update_check.up.checking.title": "Перевірка оновлень",
  "update_check.up.checking.body": "Це займе кілька секунд.",
  "update_check.up.current.title": "У вас остання версія ({v})",

@@ -1,7 +1,6 @@
 {
  "cmd.help.check_update": "بررسی به‌روزرسانی",
  "update_check.title": "بررسی به‌روزرسانی",
- "update_check.desc": "به‌طور پیش‌فرض خاموش است. فقط نسخه، سیستم‌عامل، معماری و نوع نصب را برای سرور ما می‌فرستد. هیچ‌چیز را دانلود یا نصب نمی‌کند.",
  "update_check.freq.startup": "هنگام راه‌اندازی",
  "update_check.freq.daily": "روزانه",
  "update_check.freq.weekly": "هفتگی",

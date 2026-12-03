@@ -1,6 +1,5 @@
 {
  "update_check.up.idle.title": "Controleren op updates",
- "update_check.up.idle.body": "Controleren of er een nieuwere versie beschikbaar is. Bij een controle wordt alleen de versie, het systeem en de soort installatie verzonden.",
  "update_check.up.checking.title": "Controleren op updates",
  "update_check.up.checking.body": "Dit duurt enkele seconden.",
  "update_check.up.current.title": "U bent up-to-date ({v})",

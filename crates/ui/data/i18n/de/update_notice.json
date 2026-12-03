@@ -1,0 +1,18 @@
+{
+ "update_check.card.title": "Version {v} ist verfügbar",
+ "update_check.card.nolines": "Öffnen Sie die Release-Seite, um zu sehen, was neu ist.",
+ "update_check.card.download": "Herunterladen",
+ "update_check.card.download.name": "Version {v} herunterladen",
+ "update_check.card.download.tip": "Öffnet die Release-Seite im Browser. Dieser Editor lädt nichts herunter und installiert nichts.",
+ "update_check.card.hide": "Ausblenden",
+ "update_check.card.hide.name": "Hinweis zu Version {v} ausblenden",
+ "update_check.card.hide.tip": "Blendet den Hinweis aus, bis eine neuere Version erscheint. Die Update-Prüfung lässt sich in den Einstellungen abschalten.",
+ "update_check.ask.title": "Nach neuen Versionen suchen?",
+ "update_check.ask.body": "Bei jedem Start fragt der Editor höchstens einmal am Tag bei GitHub nach, ob eine neuere Version existiert. Die Anfrage enthält weder Version noch System oder Projektdaten. Ohne Ihr Ja wird nichts gesendet. Sie können das jederzeit in den Einstellungen ändern.",
+ "update_check.ask.yes": "Ja, bei jedem Start prüfen",
+ "update_check.ask.yes.tip": "Fragt beim Start bei GitHub nach der neuesten Version (höchstens einmal am Tag).",
+ "update_check.ask.no": "Nein, nie",
+ "update_check.ask.no.tip": "Stellt nie eine Verbindung her. „Jetzt prüfen“ bleibt in den Einstellungen möglich.",
+ "update_check.ask.yes.short": "Ja",
+ "update_check.ask.no.short": "Nein"
+}
