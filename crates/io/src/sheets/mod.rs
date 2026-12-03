@@ -17,6 +17,9 @@ mod annot;
 mod dset;
 mod dset_area;
 mod dset_check;
+mod dset_country;
+#[cfg(test)]
+mod dset_country_tests;
 mod dset_rooms;
 mod dset_tags;
 #[doc(hidden)]
@@ -39,6 +42,7 @@ pub use dset::{
     plan_drawing_set, tag_levels,
     DsetOptions, Foot, Part, Planned, Region, SCHEDULES,
 };
+pub use dset_country::North;
 pub use dset_check::{check_set, DsetReport};
 pub use output::{
     hatch_rule, project_cells, stamp_cells, stamp_from_project, today_local, view_reference, StampCell, LEGENDS,

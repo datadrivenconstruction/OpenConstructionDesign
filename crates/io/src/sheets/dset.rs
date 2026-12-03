@@ -16,6 +16,7 @@ use ddc_model::{
 };
 
 use super::output::stamp_from_project;
+use super::dset_country::{within, Limits};
 use super::dset_rooms::{room_note, room_numbers, show_rooms, typical_rooms, Numbers};
 use super::dset_tags::settle_tags;
 use super::set::{
@@ -744,7 +745,7 @@ pub fn plan_drawing_set(m: &Model, opt: &DsetOptions, ctx: &Ctx) -> Result<Plann
     };
     let ends: Vec<SectionSpec> = secs.iter().chain(&elevs).cloned().collect();
     let plan_items = if opt.plans {
-        plan_items(&plans, &ends, text)
+        plan_items(&plans, &ends, text, super::North::of(m, &opt.standard, ctx)?)
     } else {
         vec![]
     };
@@ -752,7 +753,23 @@ pub fn plan_drawing_set(m: &Model, opt: &DsetOptions, ctx: &Ctx) -> Result<Plann
     let (sec_items, elev_items) = view_items(m, &views, &grids, text)?;
     let plan_refs: Vec<&Item> = plan_items.iter().map(|(i, _)| i).collect();
     let view_refs: Vec<&Item> = sec_items.iter().chain(&elev_items).collect();
-    let fit = choose_fit(opt, ctx, &plan_refs, &view_refs, &mut warnings)?;
+    let limits = match opt.scale {
+        Some(_) => Limits::default(),
+        None => Limits::of(m)?,
+    };
+    let view_limit = limits.views(!sec_items.is_empty(), !elev_items.is_empty());
+    let fit = match limits.any() {
+        true => fit_country(opt, ctx, &plan_refs, &view_refs, limits.plan, view_limit)?,
+        false => None,
+    };
+    let fit = match fit {
+        Some(f) => f,
+        None => {
+            let f = choose_fit(opt, ctx, &plan_refs, &view_refs, &mut warnings)?;
+            warnings.extend(country_warning(&f, &limits, &plan_items, view_limit, text));
+            f
+        }
+    };
     let reg = Region::of(&opt.standard, &fit.paper)?;
     let mut view_sheets = plan_sheets(&plan_items, fit.plan_scale, &reg, opt, ctx)?;
     let names: Vec<&str> = secs.iter().map(|s| s.name.as_str()).collect();
@@ -881,6 +898,7 @@ fn plan_items(
     plans: &[LevelPlan],
     ends: &[SectionSpec],
     text: &dyn Fn(&str) -> String,
+    north: Option<super::North>,
 ) -> Vec<(Item, Vec<i64>)> {
     let rooms: Vec<Numbers> = plans.iter().map(|p| room_numbers(&p.3)).collect();
     let mut out = vec![];
@@ -912,6 +930,7 @@ fn plan_items(
             marks: PlanMarks {
                 levels: group.iter().map(|&k| plans[k].2).collect(),
                 note,
+                north: north.clone(),
             },
         };
         out.push((item, group.iter().map(|&k| plans[k].0).collect()));
@@ -1011,6 +1030,56 @@ fn choose_fit(
         view_scale,
         paper,
     })
+}
+
+/// The fit with no scale coarser than the project's country allows: a larger paper instead.
+/// None: the views fit no paper so.
+fn fit_country(
+    opt: &DsetOptions,
+    ctx: &Ctx,
+    plans: &[&Item],
+    views: &[&Item],
+    plan_limit: Option<f64>,
+    view_limit: Option<f64>,
+) -> Result<Option<Fit>, SheetError> {
+    let papers: Vec<String> = match &opt.paper {
+        Some(p) => vec![p.clone()],
+        None => PAPERS.iter().map(|p| p.to_string()).collect(),
+    };
+    let lead = if plans.is_empty() { view_limit } else { plan_limit };
+    for s in within(SCALES.to_vec(), lead) {
+        let f = feet(plans, s, &opt.standard, ctx)?;
+        let coarser = SCALES.iter().copied().filter(|&x| x > s);
+        let mut tries = vec![];
+        for v in within(std::iter::once(s).chain(coarser).collect(), view_limit) {
+            tries.push((v, feet(views, v, &opt.standard, ctx)?));
+        }
+        for p in &papers {
+            let reg = Region::of(&opt.standard, p)?;
+            let fits = |f: &[Foot]| f.iter().all(|f| reg.fits(f));
+            if !fits(&f) {
+                continue;
+            }
+            if let Some((v, _)) = tries.iter().find(|(_, t)| fits(t)) {
+                return Ok(Some(Fit { plan_scale: s, view_scale: *v, paper: p.clone() }));
+            }
+        }
+    }
+    Ok(None)
+}
+
+/// The scales of `f` that are coarser than the project's country asks, in words.
+fn country_warning(
+    f: &Fit,
+    limits: &Limits,
+    plans: &[(Item, Vec<i64>)],
+    view_limit: Option<f64>,
+    text: &dyn Fn(&str) -> String,
+) -> Option<String> {
+    let plan = limits.plan.filter(|&x| !plans.is_empty() && f.plan_scale > x);
+    let view = view_limit.filter(|&x| f.view_scale > x);
+    let limit = plan.into_iter().chain(view).reduce(f64::min)?;
+    Some(text("dset.warn.country_scale").replace("{scale}", &format!("1:{limit}")))
 }
 
 fn viewport(i: &Item, center: (f64, f64), scale: f64) -> DsetViewport {

@@ -22,6 +22,7 @@
  "dset.mark.door": "D",
  "dset.mark.window": "W",
  "dset.warn.too_big": "Some views do not fit even the largest sheet at the coarsest scale",
+ "dset.warn.country_scale": "Some views are drawn coarser than {scale}, the coarsest scale the project country usually accepts: choose a larger paper or split the building",
  "dset.dlg.title": "Drawing set",
  "dset.dlg.content": "Sheets",
  "dset.dlg.plans": "Floor plans",

@@ -22,6 +22,7 @@
  "dset.mark.door": "P",
  "dset.mark.window": "V",
  "dset.warn.too_big": "Algunas vistas no caben ni en la lámina más grande a la escala más pequeña",
+ "dset.warn.country_scale": "Algunas vistas están dibujadas a una escala menor que {scale}, la menor que el país del proyecto suele aceptar: elija un papel mayor o divida el edificio",
  "dset.dlg.title": "Juego de planos",
  "dset.dlg.content": "Láminas",
  "dset.dlg.plans": "Plantas",

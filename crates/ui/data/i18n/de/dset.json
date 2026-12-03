@@ -22,6 +22,7 @@
  "dset.mark.door": "T",
  "dset.mark.window": "F",
  "dset.warn.too_big": "Einige Ansichten passen auch auf das größte Blatt nicht im gröbsten Maßstab",
+ "dset.warn.country_scale": "Einige Ansichten sind gröber als {scale} gezeichnet, dem gröbsten im Land des Projekts üblicherweise zulässigen Maßstab: größeres Papier wählen oder das Gebäude teilen",
  "dset.dlg.title": "Plansatz",
  "dset.dlg.content": "Blätter",
  "dset.dlg.plans": "Grundrisse",

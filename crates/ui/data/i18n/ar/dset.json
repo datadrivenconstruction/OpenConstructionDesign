@@ -22,6 +22,7 @@
  "dset.mark.door": "D",
  "dset.mark.window": "W",
  "dset.warn.too_big": "بعض المناظر لا تتسع حتى في أكبر لوحة وبأصغر مقياس",
+ "dset.warn.country_scale": "بعض المناظر مرسومة بمقياس أصغر من {scale}، وهو أصغر مقياس يقبله بلد المشروع عادةً: اختر ورقًا أكبر أو قسّم المبنى",
  "dset.dlg.title": "مجموعة الرسومات",
  "dset.dlg.content": "اللوحات",
  "dset.dlg.plans": "المخططات الطابقية",

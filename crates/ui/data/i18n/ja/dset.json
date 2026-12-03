@@ -22,6 +22,7 @@
  "dset.mark.door": "D",
  "dset.mark.window": "W",
  "dset.warn.too_big": "一部のビューは、最も粗い縮尺でも最大のシートに収まりません",
+ "dset.warn.country_scale": "一部のビューは、プロジェクトの国で通常認められる最も粗い縮尺 {scale} より粗く描かれています。より大きい用紙を選ぶか、建物を分割してください",
  "dset.dlg.title": "図面一式",
  "dset.dlg.content": "シート",
  "dset.dlg.plans": "平面図",
