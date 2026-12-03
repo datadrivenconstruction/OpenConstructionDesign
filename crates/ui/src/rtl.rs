@@ -238,33 +238,43 @@ pub fn is_unjoined(s: &str) -> bool {
 /// letters (a plain label, a hint, a table cell, a tooltip) is laid out again, joined and in visual
 /// order, so no widget can draw loose letters. Only text with Arabic-script letters that no one
 /// has shaped is touched (the runs of a mixed-format line are turned one by one); everything shaped earlier is left as it is.
-pub fn join_painted(ctx: &egui::Context) {
-    join_painted_in(ctx, crate::i18n::rtl());
+pub fn join_painted(ctx: &egui::Context) -> Work {
+    join_painted_in(ctx, crate::i18n::rtl())
 }
 
 /// Texts of `shape` (also inside grouped shapes) that no one has joined, with their place in it.
 fn unjoined_texts(
+    layer: egui::LayerId,
     shape: &egui::Shape,
     editing: Option<egui::Rect>,
     path: &mut Vec<usize>,
-    out: &mut Vec<(Vec<usize>, std::sync::Arc<egui::text::LayoutJob>)>,
+    work: &mut Work,
+    out: &mut Vec<(egui::LayerId, Vec<usize>, std::sync::Arc<egui::text::LayoutJob>)>,
 ) {
+    work.visited += 1;
     match shape {
         egui::Shape::Text(t) => {
             let in_edit = editing.is_some_and(|r| r.intersects(t.visual_bounding_rect()));
             if !in_edit && is_unjoined(&t.galley.job.text) {
-                out.push((path.clone(), t.galley.job.clone()));
+                out.push((layer, path.clone(), t.galley.job.clone()));
             }
         }
         egui::Shape::Vec(v) => {
             for (k, x) in v.iter().enumerate() {
                 path.push(k);
-                unjoined_texts(x, editing, path, out);
+                unjoined_texts(layer, x, editing, path, work, out);
                 path.pop();
             }
         }
         _ => {}
     }
+}
+
+/// What a pass did: shapes it looked at, texts it laid out again.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Work {
+    pub visited: usize,
+    pub relaid: usize,
 }
 
 fn shape_at<'a>(shape: &'a mut egui::Shape, path: &[usize]) -> Option<&'a mut egui::Shape> {
@@ -277,9 +287,10 @@ fn shape_at<'a>(shape: &'a mut egui::Shape, path: &[usize]) -> Option<&'a mut eg
 
 /// `join_painted` for an explicit direction. Text inside the field being edited is left alone: its
 /// cursor, selection and clicks are measured on the logical letters.
-pub fn join_painted_in(ctx: &egui::Context, rtl: bool) {
+pub fn join_painted_in(ctx: &egui::Context, rtl: bool) -> Work {
+    let mut work = Work::default();
     if !rtl {
-        return;
+        return work;
     }
     // the text field in use reports itself for the input method; any other focused widget
     // (a pane, a button) is not a field
@@ -287,19 +298,21 @@ pub fn join_painted_in(ctx: &egui::Context, rtl: bool) {
     let mut layers: Vec<egui::LayerId> = ctx.memory(|m| m.layer_ids().collect());
     layers.push(egui::LayerId::background());
     let mut todo: Vec<(egui::LayerId, Vec<usize>, std::sync::Arc<egui::text::LayoutJob>)> = Vec::new();
+    let mut path: Vec<usize> = Vec::new();
     ctx.graphics(|g| {
         for &layer in &layers {
             let Some(list) = g.get(layer) else { continue };
             for (i, cs) in list.all_entries().enumerate() {
-                let mut found = Vec::new();
-                unjoined_texts(&cs.shape, editing, &mut vec![i], &mut found);
-                todo.extend(found.into_iter().map(|(path, job)| (layer, path, job)));
+                path.clear();
+                path.push(i);
+                unjoined_texts(layer, &cs.shape, editing, &mut path, &mut work, &mut todo);
             }
         }
     });
     if todo.is_empty() {
-        return;
+        return work;
     }
+    work.relaid = todo.len();
     let done: Vec<_> = ctx.fonts(|f| {
         todo.into_iter()
             .map(|(layer, path, job)| {
@@ -348,6 +361,7 @@ pub fn join_painted_in(ctx: &egui::Context, rtl: bool) {
             }
         }
     });
+    work
 }
 
 #[cfg(test)]
@@ -474,6 +488,53 @@ mod tests {
             out.shapes.iter().for_each(|c| collect(&c.shape, &mut last));
         }
         last
+    }
+
+    /// The work of a pass is counted, not timed: nothing in a left-to-right interface, one visit
+    /// per shape and no layout at all when no text needs joining, however many rows there are.
+    #[test]
+    fn the_pass_does_counted_work_only() {
+        let ctx = egui::Context::default();
+        ctx.set_fonts(crate::theme::font_definitions_for_lang(crate::theme::UiFont::Sans, crate::i18n::Lang::Ar));
+        const ROWS: usize = 3000;
+        let (mut ltr, mut latin) = (Work::default(), Work::default());
+        for frame in 0..3 {
+            ctx.run(egui::RawInput::default(), |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    for k in 0..ROWS {
+                        let g = ui.painter().layout_no_wrap(format!("row {k}"), egui::FontId::proportional(13.0), egui::Color32::WHITE);
+                        let t = egui::Shape::galley(egui::pos2(0.0, k as f32), g, egui::Color32::WHITE);
+                        ui.painter().add(egui::Shape::Vec(vec![t]));
+                    }
+                });
+                if frame == 2 {
+                    ltr = join_painted_in(ctx, false);
+                    latin = join_painted_in(ctx, true);
+                }
+            });
+        }
+        assert_eq!(ltr, Work::default());
+        assert_eq!(latin.relaid, 0, "Latin text was laid out again");
+        assert!(latin.visited >= ROWS && latin.visited <= 3 * ROWS + 100, "{latin:?}");
+        // the same rows with one Arabic word each: each is laid out once, and again never
+        let mut ar = Work::default();
+        let mut second = Work::default();
+        for frame in 0..3 {
+            ctx.run(egui::RawInput::default(), |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    for k in 0..ROWS {
+                        let g = ui.painter().layout_no_wrap("\u{645}\u{644}\u{641}".to_owned(), egui::FontId::proportional(13.0), egui::Color32::WHITE);
+                        ui.painter().add(egui::Shape::galley(egui::pos2(0.0, k as f32), g, egui::Color32::WHITE));
+                    }
+                });
+                if frame == 2 {
+                    ar = join_painted_in(ctx, true);
+                    second = join_painted_in(ctx, true);
+                }
+            });
+        }
+        assert_eq!(ar.relaid, ROWS, "{ar:?}");
+        assert_eq!(second.relaid, 0, "a text was turned twice: {second:?}");
     }
 
     #[test]
