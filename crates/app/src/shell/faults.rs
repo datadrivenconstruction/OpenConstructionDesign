@@ -284,12 +284,12 @@ impl EditorApp {
                             let (r, _) = ui
                                 .allocate_exact_size(egui::vec2(10.0, 16.0), egui::Sense::hover());
                             ui.painter().circle_filled(r.center(), 4.0, col);
-                            if ui.selectable_label(false, f.path()).clicked() {
+                            if ui.selectable_label(false, ddc_ui::rtl::display(&f.path()).into_owned()).clicked() {
                                 pick = Some(i);
                             }
                         });
                         ui.indent(("ri3.reason", i), |ui| {
-                            ui.label(RichText::new(&f.reason).color(th.c("text.secondary")));
+                            ui.label(RichText::new(ddc_ui::rtl::display(&f.reason).into_owned()).color(th.c("text.secondary")));
                         });
                     }
                 });

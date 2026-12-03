@@ -1129,6 +1129,11 @@ impl EditorApp {
 
     /// One frame of the whole window. `rs` uploads the 3D scene when it changes.
     pub fn ui(&mut self, ctx: &egui::Context, rs: Option<&RenderState>) {
+        self.ui_frame(ctx, rs);
+        ddc_ui::rtl::join_painted(ctx);
+    }
+
+    fn ui_frame(&mut self, ctx: &egui::Context, rs: Option<&RenderState>) {
         // an Apply holds the model on its worker: nothing else may read or write it meanwhile
         if crate::ai::apply_job::frame(self, ctx) {
             return;
