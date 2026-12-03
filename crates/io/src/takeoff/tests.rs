@@ -133,6 +133,14 @@ fn a_slab_role_is_guessed_and_marked_so() {
 }
 
 #[test]
+fn a_kept_guess_is_not_exported_as_stored() {
+    let mut m = wall_of(&[layer("concrete", 0.2)], &[Some(LayerFn::Insulation)]);
+    assert_eq!(word_and_source(&mut m), [pair("insulation", "stored")]);
+    m.sql().execute("UPDATE wall_layer_flag SET function=NULL, function_guess='structure'", []).unwrap();
+    assert_eq!(word_and_source(&mut m), [pair("structure", "guessed")]);
+}
+
+#[test]
 fn an_older_file_without_the_role_column_still_exports() {
     let mut m = wall_of(&[layer("brick", 0.2), layer("insulation", 0.1)], &[]);
     m.sql()
