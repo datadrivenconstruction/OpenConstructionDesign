@@ -8,9 +8,11 @@
 
 use std::collections::HashMap;
 
+use ddc_geom::cancel;
 use ddc_geom::math::{v3, V3};
 use ddc_geom::mep::{Domain, PipeMaterial, Shape, SystemKind};
 
+use super::riser_join::stack_of;
 use super::std_rules::{MepProfile, StdRule, DRAIN_SLOPE, WATER_SPEED};
 use super::{nearest_on, read_run, MepNetwork, MepSystem, RunSpec, WorldPort, PORT_TOL};
 use crate::{Error, Model};
@@ -540,6 +542,9 @@ fn skewed(pts: &[V3], tag: u8, dir: V3) -> bool {
         })
 }
 
+/// An open end looks at what lies ahead within this distance of its axis, m.
+const FACING: f64 = 0.5;
+
 /// Smallest size passing `flow` at slope `pct`, as a label.
 fn suggest_gravity(s: &RunSpec, flow: f64, pct: f64) -> String {
     let m = s.material.unwrap_or(PipeMaterial::Pvc);
@@ -555,12 +560,75 @@ impl Model {
         let ports = self.component_ports(None)?;
         self.mep_systems()?
             .into_iter()
-            .map(|s| self.check_with(s, &ports))
+            .map(|s| if cancel::requested() { Err(Error::Cancelled) } else { self.check_with(s, &ports) })
             .collect::<Result<Vec<_>, Error>>()
             .and_then(|mut all| {
                 self.add_distances(&mut all)?;
                 Ok(all)
             })
+    }
+
+    /// Whether every part of a system in several parts is complete by itself: devices with a
+    /// source or a riser of their own, and no open end that looks at another part.
+    pub(crate) fn mep_parts_independent(&self, system: i64, ports: &[WorldPort]) -> Result<bool, Error> {
+        let mut st = self.db.prepare("SELECT elevation FROM level")?;
+        let levels: Vec<f64> = st.query_map([], |r| r.get(0))?.collect::<Result<_, _>>()?;
+        let net = self.mep_network_with(Some(system), ports)?;
+        let mut up: Vec<usize> = (0..net.nodes.len()).collect();
+        fn find(u: &mut [usize], x: usize) -> usize {
+            let mut r = x;
+            while u[r] != r {
+                u[r] = u[u[r]];
+                r = u[r];
+            }
+            r
+        }
+        let mut at_comp: HashMap<i64, Vec<usize>> = HashMap::new();
+        for (k, n) in net.nodes.iter().enumerate() {
+            if let Some((c, _)) = &n.port {
+                at_comp.entry(*c).or_default().push(k);
+            }
+        }
+        let units = at_comp.values().filter(|k| k.len() == 2).map(|k| (k[0], k[1]));
+        for (a, b) in net.edges.iter().map(|e| (e.1, e.2)).chain(units) {
+            let (ra, rb) = (find(&mut up, a), find(&mut up, b));
+            up[ra] = rb;
+        }
+        let root: Vec<usize> = (0..up.len()).map(|k| find(&mut up, k)).collect();
+        let (mut fed, mut exit) = (vec![false; root.len()], vec![false; root.len()]);
+        for (c, nodes) in &at_comp {
+            let source = self.port_defaults(*c)?.values().any(|d| d.1);
+            for &k in nodes {
+                if source { exit[root[k]] = true } else { fed[root[k]] = true }
+            }
+        }
+        for (run, a, _) in &net.edges {
+            let pts = read_run(&self.db, *run)?.pts();
+            if pts.windows(2).any(|w| stack_of("", w[0], w[1], &levels).is_some()) {
+                exit[root[*a]] = true;
+            }
+        }
+        if !root.iter().all(|&k| fed[k] && exit[k]) {
+            return Ok(false);
+        }
+        for (run, at) in &net.open_ends {
+            let end = v3(at.0, at.1, at.2);
+            let mut pts = read_run(&self.db, *run)?.pts();
+            if (pts[0] - end).len() < (pts[pts.len() - 1] - end).len() {
+                pts.reverse();
+            }
+            let dir = (pts[pts.len() - 1] - pts[pts.len() - 2]).normalized();
+            let Some(mine) = net.edges.iter().find(|e| e.0 == *run).map(|e| root[e.1]) else { continue };
+            let faces = net.nodes.iter().enumerate().any(|(k, n)| {
+                let d = v3(n.at.0, n.at.1, n.at.2) - end;
+                let ahead = d.dot(dir);
+                root[k] != mine && ahead > 0.0 && (d - dir * ahead).len() < FACING
+            });
+            if faces {
+                return Ok(false);
+            }
+        }
+        Ok(true)
     }
 
     /// Checks a system. A graph that cannot be built is a finding, not a call error.
@@ -642,6 +710,9 @@ impl Model {
         // nodes each component's connectors meet: a unit inline joins the two it sits between
         let mut at_comp: HashMap<i64, Vec<usize>> = HashMap::new();
         for (comp, connector, over) in &links {
+            if cancel::requested() {
+                return Err(Error::Cancelled);
+            }
             let Some(port) = ports
                 .iter()
                 .find(|p| p.comp == *comp && p.name == *connector)

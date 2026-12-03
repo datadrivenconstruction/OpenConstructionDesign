@@ -6,7 +6,7 @@ use std::collections::HashSet;
 
 use super::util::{key, Sink, Within};
 use super::{CheckRule, CheckScope, Finding, Fix, Measure, Severity};
-use crate::{ElKey, Error, MepIssue, MepSystemCheck, Model};
+use crate::{ElKey, Error, MepIssue, MepSystemCheck, Model, SystemKind};
 
 /// Elements listed on a finding that concerns a whole system.
 const LISTED: usize = 50;
@@ -71,11 +71,28 @@ impl CheckRule for Networks {
                 return Ok(());
             }
         };
+        let broken = |c: &MepSystemCheck| {
+            let is = |i: &MepIssue| matches!(i, MepIssue::Broken { .. });
+            c.kind != SystemKind::Power && c.issues.iter().any(is)
+        };
+        // several risers of one system are no fault; only what is broken asks for the ports again
+        let mut apart: HashSet<i64> = HashSet::new();
+        if all.iter().any(broken) {
+            let ports = m.component_ports(None)?;
+            for c in all.iter().filter(|c| broken(c)) {
+                if m.mep_parts_independent(c.system, &ports)? {
+                    apart.insert(c.system);
+                }
+            }
+        }
+        let is_error = |c: &MepSystemCheck, i: &MepIssue| {
+            i.is_error() && !(matches!(i, MepIssue::Broken { .. }) && apart.contains(&c.system))
+        };
         let mut seen: HashSet<String> = HashSet::new();
         // errors first: they are not the ones to fall over the cap
         for errors in [true, false] {
             for c in all.iter().filter(|c| !c.runs.is_empty()) {
-                for i in c.issues.iter().filter(|i| i.is_error() == errors) {
+                for i in c.issues.iter().filter(|i| is_error(c, i) == errors) {
                     let mut els = elements(c, i);
                     els.retain(|k| w.in_level(m, &k.0, k.1));
                     if !els.iter().any(|k| w.has(&k.0, k.1)) {
