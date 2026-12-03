@@ -112,23 +112,23 @@ fn stored_word(role: LayerFn) -> Option<&'static str> {
     }
 }
 
-/// Stored roles by (wall type, layer position); older files lack the table or its column.
+/// Chosen roles by (wall type, layer position), as the model tells them from guesses.
 fn stored_roles(m: &Model) -> Result<HashMap<(i64, i64), LayerFn>, String> {
     if !has_table(m, "wall_layer_flag") {
         return Ok(HashMap::new());
     }
-    let cols = run(m, "SELECT name FROM pragma_table_info('wall_layer_flag')")?;
-    let function = if cols.iter().any(|c| s(&c[0]).as_deref() == Some("function")) { "function" } else { "NULL" };
-    let rows = run(m, &format!("SELECT wtype, pos, core, {function} FROM wall_layer_flag"))?;
-    Ok(rows
-        .iter()
-        .filter_map(|r| {
-            let role = s(&r[3])
-                .and_then(|k| LayerFn::parse(&k))
-                .or((i(&r[2]) == Some(1)).then_some(LayerFn::Structure))?;
-            Some(((i(&r[0])?, i(&r[1])?), role))
-        })
-        .collect())
+    let mut at: HashMap<i64, Vec<i64>> = HashMap::new();
+    for r in run(m, "SELECT wtype, pos FROM wall_type_layer ORDER BY wtype, pos")? {
+        if let (Some(t), Some(pos)) = (i(&r[0]), i(&r[1])) {
+            at.entry(t).or_default().push(pos);
+        }
+    }
+    let mut out = HashMap::new();
+    for (t, pos) in at {
+        let layers = m.wall_type_layers_full(t).map_err(|e| e.to_string())?;
+        out.extend(pos.into_iter().zip(layers).filter(|(_, l)| !l.guessed).map(|(p, l)| ((t, p), l.function)));
+    }
+    Ok(out)
 }
 
 struct Cat {

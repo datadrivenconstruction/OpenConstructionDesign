@@ -26,7 +26,7 @@ pub struct Row {
     pub thickness: String,
     pub function: LayerFn,
     pub priority: u8,
-    /// The function was guessed and not touched since: it is not saved as chosen.
+    /// The function was guessed and not touched since; OK stores it as chosen, a copy keeps it.
     pub guessed: bool,
 }
 
@@ -153,7 +153,9 @@ impl WallTypeDraft {
     }
 
     pub fn dirty(&self) -> bool {
-        self.name.trim() != self.stored_name || self.layers().as_ref() != Some(&self.stored)
+        // choosing the role a layer was guessed to have is a change too
+        let chosen = self.rows.iter().zip(&self.stored).any(|(r, s)| r.guessed != s.guessed);
+        chosen || self.name.trim() != self.stored_name || self.layers().as_ref() != Some(&self.stored)
     }
 
     /// Placed walls that change thickness on OK (0 when the total stays).
@@ -222,9 +224,11 @@ impl WallTypeDraft {
 
     /// The model step of OK: name, layers and the alignment rule in one operation.
     pub fn op(&self, ru: bool) -> Result<OpFn, String> {
-        let layers = self
+        let mut layers = self
             .layers()
             .ok_or_else(|| crate::tr_str(ru, "wall_type.wt.bad_thickness").to_string())?;
+        // the window shows the role of every layer: OK stores them as chosen
+        layers.iter_mut().for_each(|l| l.guessed = false);
         let (id, name, align) = (self.id, self.name.trim().to_string(), self.align);
         wt::check_type(&name, &layers).map_err(|e| e.to_string())?;
         Ok(OpFn(Arc::new(move |m: &mut Model| {
@@ -911,6 +915,27 @@ mod tests {
         assert_eq!(d.resized_walls(), 0, "a function change keeps the thickness");
         d.add(None);
         assert_eq!(d.resized_walls(), 2);
+    }
+
+    #[test]
+    fn ok_stores_the_shown_roles_as_chosen_and_a_choice_alone_can_be_saved() {
+        let mut ed = test_editor();
+        let id = ed.walls[0].wall_type;
+        let mut ls = ed.model.wall_type_layers_full(id).unwrap();
+        ls.iter_mut().for_each(|l| l.guessed = true);
+        let name = draft(&ed).name;
+        ed.model.edit_wall_type(id, &name, &ls, Align::Core).unwrap();
+        let guessed = |ed: &Editor| ed.model.wall_type_layers_full(id).unwrap().iter().filter(|l| l.guessed).count();
+        assert_eq!(guessed(&ed), ls.len());
+        let mut d = draft(&ed);
+        assert!(!d.dirty());
+        d.rows[0].guessed = false; // the role it already shows, picked by the user
+        assert!(d.dirty());
+        assert!(apply(&mut ed, &mut d, false));
+        assert_eq!(guessed(&ed), 0);
+        assert_eq!(ed.model.wall_type_layers_full(id).unwrap(), ls, "the roles themselves are the same");
+        ed.undo();
+        assert_eq!(guessed(&ed), ls.len());
     }
 
     #[test]

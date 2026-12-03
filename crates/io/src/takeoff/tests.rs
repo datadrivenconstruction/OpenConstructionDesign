@@ -288,3 +288,14 @@ fn the_estimate_workbook_has_three_sheets_with_numbers_as_numbers() {
     assert!(matches!(s.get((4, 1)), Some(Data::Float(x)) if near(*x, est.total)));
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn a_role_an_older_release_stored_is_marked_stored_only_when_it_differs_from_the_guess() {
+    let specs = [layer("concrete", 0.2), layer("brick", 0.1), layer("insulation", 0.1)];
+    let mut m = wall_of(&specs, &[Some(LayerFn::Structure), Some(LayerFn::Membrane), Some(LayerFn::Insulation)]);
+    let chosen = [pair("structure", "stored"), pair("membrane", "stored"), pair("insulation", "stored")];
+    assert_eq!(word_and_source(&mut m), chosen);
+    m.sql().execute_batch("ALTER TABLE wall_layer_flag DROP COLUMN function_guess").unwrap();
+    let old = [pair("structure", "guessed"), pair("membrane", "stored"), pair("insulation", "guessed")];
+    assert_eq!(word_and_source(&mut m), old);
+}
