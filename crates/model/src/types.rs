@@ -123,7 +123,7 @@ pub(crate) fn write_slab_type(
 pub(crate) fn refuse_taken_name(db: &Connection, table: &str, name: &str) -> Result<(), Error> {
     let n: i64 =
         db.query_row(&format!("SELECT COUNT(*) FROM {table} WHERE name=?1"), [name], |r| r.get(0))?;
-    if n > 0 {
+    if n > 0 && name.is_empty() {
         return Err(Error::Conflict(format!("a type named '{name}' already exists; give another name")));
     }
     Ok(())
