@@ -39,6 +39,8 @@ pub struct State {
     /// What was looked at last, checked or not.
     seen: Option<(OpMark, ModelKey)>,
     hits: Vec<Hit>,
+    /// Findings the rules counted but left out: each rule keeps only so many.
+    over: usize,
     failed: bool,
     /// Findings on the changed elements just before the result, kept while the step stands.
     before: Option<(OpMark, Vec<Finding>)>,
@@ -101,11 +103,22 @@ fn run(st: &mut State, app: &mut EditorApp, r: &ResultInfo) {
     }
     st.ran = Some((r.mark, r.key));
     match (found, &st.before) {
-        (Ok(now), Some((_, before))) => st.hits = brought(now, before, r),
+        (Ok(now), Some((_, before))) => {
+            st.over = left_out(&now);
+            st.hits = brought(now, before, r);
+        }
         _ => st.failed = true,
     }
     st.checked = Some(r.mark);
     st.took = start.elapsed();
+}
+
+/// A rule that hit its limit ends with one summary line that names no element.
+fn left_out(now: &[Finding]) -> usize {
+    now.iter()
+        .filter(|f| f.msg_key == "ai.check.more")
+        .filter_map(|f| f.args.first()?.1.parse::<usize>().ok())
+        .sum()
 }
 
 /// The findings on elements of the result that are new or worse than before it.
@@ -153,7 +166,7 @@ fn worse(now: &Finding, was: &Finding) -> bool {
 
 /// No number before a run: an unchecked result is not a clean one.
 pub fn count(st: &State, r: &ResultInfo) -> Option<Count> {
-    (st.ran == Some((r.mark, r.key)) && !st.failed).then_some(Count { n: st.hits.len(), alert: true })
+    (st.ran == Some((r.mark, r.key)) && !st.failed).then_some(Count { n: st.hits.len() + st.over, alert: true })
 }
 
 pub fn show(
@@ -171,10 +184,10 @@ pub fn show(
         kit::error_note(ui, th, &cat.t("ai.check.failed"));
     } else if !ran {
         kit::caption(ui, th, &cat.t("ai_result.checks.idle"));
-    } else if st.hits.is_empty() {
+    } else if st.hits.is_empty() && st.over == 0 {
         kit::say(ui, th, &cat.t("ai_result.checks.clean"), Role::Body, "text.primary");
     } else {
-        let title = cat.plural("ai_result.checks.title", st.hits.len() as u64);
+        let title = cat.plural("ai_result.checks.title", (st.hits.len() + st.over) as u64);
         kit::say(ui, th, &title, Role::BodyStrong, "text.primary");
         egui::ScrollArea::vertical()
             .id_salt("ddc.ai.result.checks")
@@ -187,7 +200,7 @@ pub fn show(
                     }
                     hit(ui, cx, i, h, busy, acts, hot);
                 }
-                let rest = st.hits.len().saturating_sub(LISTED);
+                let rest = st.hits.len().saturating_sub(LISTED) + st.over;
                 if rest > 0 {
                     kit::caption(ui, th, &cat.plural("ai_result.checks.more", rest as u64));
                 }
@@ -443,6 +456,18 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn findings_a_rule_left_out_are_in_the_number() {
+        let (_, mut st, _, _) = doubled();
+        let mut more = finding(Severity::Info, 0.0, &[]);
+        more.msg_key = "ai.check.more";
+        more.args = vec![("count", "7".to_string())];
+        st.checks.over = left_out(&[more.clone(), finding(Severity::Error, 1.0, &[1]), more]);
+        assert_eq!(st.checks.over, 14);
+        let n = count(&st.checks, st.info().unwrap()).unwrap().n;
+        assert_eq!(n, st.checks.hits.len() + 14);
     }
 
     #[test]
