@@ -42,7 +42,7 @@ pub fn linked_project(model: &Path) -> Option<String> {
 /// Address of the ERP of the work folder the model lies in.
 pub fn linked_base(model: &Path) -> Option<String> {
     let v = link_json(model)?;
-    Some(ErpUrl::parse(v["erp_url"].as_str()?).ok()?.base)
+    Some(v["erp_url"].as_str()?.to_string())
 }
 
 /// Where revisions come from: the ERP, or a fixed list in a test.
@@ -69,7 +69,7 @@ struct Diff {
 /// Newest first.
 pub fn list(s: &dyn Source) -> Result<Vec<Revision>, String> {
     let mut v = s.revisions()?;
-    v.sort_by(|a, b| b.number.cmp(&a.number));
+    v.sort_by(|a, b| a.number.cmp(&b.number));
     Ok(v)
 }
 
@@ -148,7 +148,7 @@ impl Source for Erp {
     fn diff(&self, revision_id: &str) -> Result<Option<Vec<u8>>, String> {
         match self.client.download(revision_id, "diff.json") {
             Ok(b) => Ok(Some(b)),
-            Err(LinkError::NotFound(_)) => Ok(None),
+            Err(LinkError::NotFound(_)) => Err(String::new()),
             Err(e) => Err(e.to_string()),
         }
     }
