@@ -860,3 +860,13 @@ fn undo_in_the_middle_goes_back_step_by_step_and_a_new_split_works() {
         assert_eq!(rows(&f.m), start, "{kind}");
     }
 }
+
+#[test]
+fn a_refused_cut_has_a_code_and_its_text() {
+    let r = Error::Modify(ModifyError::Line("at_end", String::new())).rejection();
+    assert_eq!(r.code, ddc_ops::Code::Geometry);
+    assert_eq!(r.got.as_deref(), Some("the cut is at an end"));
+    let r = Error::Modify(ModifyError::Line("hosted", "wall 3".into())).rejection();
+    assert_eq!(r.code, ddc_ops::Code::Unsupported);
+    assert!(r.got.unwrap().contains("wall 3"));
+}

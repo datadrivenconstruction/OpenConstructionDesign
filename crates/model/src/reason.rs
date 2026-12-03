@@ -84,6 +84,10 @@ pub fn modify_rejection(e: &ModifyError) -> Rejection {
         }
         ModifyError::OffWall(id) => Rejection::new(Code::OffHost).with_ref(Ref::id(Cat::Wall, *id)),
         ModifyError::OnBoundary => Rejection::new(Code::Geometry).got("point on the boundary"),
+        ModifyError::Line("no_cross" | "at_end" | "bend" | "vertical", _) => {
+            Rejection::new(Code::Geometry).got(e.to_string())
+        }
+        ModifyError::Line(..) => Rejection::new(Code::Unsupported).got(e.to_string()),
     }
 }
 
