@@ -960,7 +960,7 @@ mod tests {
     #[test]
     fn the_hud_covers_neither_the_bottom_row_nor_a_dimension_of_the_selection() {
         for size in [egui::vec2(1280.0, 800.0), egui::vec2(1920.0, 1080.0)] {
-            for (x, y) in [(0.2, 0.97), (0.5, 0.93), (0.9, 0.99), (0.5, 0.5), (0.1, 0.1)] {
+            for (x, y) in [(0.2, 0.97), (0.5, 0.93), (0.9, 0.99), (0.5, 0.5), (0.1, 0.4)] {
                 let (a, ctx, _, p) = pick_at(size, egui::vec2(x, y));
                 let hud = a.quick.hud.rect.unwrap_or_else(|| panic!("{size:?} {p:?}: {}", state(&a, &ctx)));
                 let marks = keep_clear::marks(&ctx);
