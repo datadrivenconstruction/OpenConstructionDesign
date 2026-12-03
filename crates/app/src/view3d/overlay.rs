@@ -170,19 +170,22 @@ pub fn show(
     // the edit HUD stacks below the view bar in the same corner
     crate::quick::hud::reserve_corner(&ctx, r.response.rect);
 
-    let corner = super::perf_overlay::show(v, ui, rect, r.response.rect.bottom() + space::SM);
-    rects.extend(corner);
+    // the frame table stands on the box panel, and gives way to it in a low view
+    let top = r.response.rect.bottom() + space::SM;
+    let mut above = rect;
     if v.section_box.is_some() {
-        // beside the frame table, which takes the corner
-        let x = corner.map_or(rect.left(), |c| c.right());
         let r = egui::Area::new(id.with("v3d_box"))
             .order(ddc_ui::z::Z::Canvas.order())
             .pivot(egui::Align2::LEFT_BOTTOM)
-            .fixed_pos(egui::pos2(x + 8.0, rect.bottom() - 8.0))
+            .fixed_pos(rect.left_bottom() + egui::vec2(8.0, -8.0))
             .show(&ctx, |ui| {
                 frame(v.dark).show(ui, |ui| box_panel(v, ui, scene, elevation))
             });
         rects.push(r.response.rect);
+        above.max.y = r.response.rect.top();
+    }
+    if above == rect || super::perf_overlay::room(above, top) >= super::perf_overlay::ROOM_MIN {
+        rects.extend(super::perf_overlay::show(v, ui, above, top));
     }
 
     if let Some(w) = v.nav.walk {
@@ -276,8 +279,14 @@ pub fn show(
         v.nav.hint_used = acted;
         // the panels at the foot of the view need the place more than the hint
         let panels = v.section_box.is_some() || v.nav.perf.shown;
-        if !acted && v.nav.walk.is_none() && !panels {
-            let text = v.nav.t("v3d.hint.nav").to_owned();
+        let text = v.nav.t("v3d.hint.nav").to_owned();
+        // a pane too narrow for one line has no place for it either
+        let fits = egui::WidgetText::from(text.as_str())
+            .into_galley(ui, Some(egui::TextWrapMode::Extend), f32::INFINITY, egui::TextStyle::Body)
+            .size()
+            .x
+            <= rect.width() - 4.0 * space::SM;
+        if !acted && v.nav.walk.is_none() && !panels && fits {
             egui::Area::new(id.with("v3d_hint"))
                 .order(ddc_ui::z::Z::Canvas.order())
                 .pivot(egui::Align2::CENTER_BOTTOM)
@@ -286,12 +295,7 @@ pub fn show(
                     hint_bottom(rect.bottom() - crate::ai::ui::card::bar_lift(rect), ddc_ui::theme::of(&ctx).d().control),
                 ))
                 .interactable(false)
-                .show(&ctx, |ui| {
-                    frame(v.dark).show(ui, |ui| {
-                        ui.set_max_width(rect.width() - 4.0 * space::SM);
-                        ui.label(text)
-                    })
-                });
+                .show(&ctx, |ui| frame(v.dark).show(ui, |ui| ui.label(text)));
         }
     }
 
