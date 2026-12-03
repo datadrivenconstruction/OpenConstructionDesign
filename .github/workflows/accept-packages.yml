@@ -1,0 +1,71 @@
+name: accept-packages
+# Throwaway: acceptance of released packages on clean machines. The version comes from
+# tools/accept/version.txt on a push, or from the input when started by hand.
+on:
+  push:
+    branches: ['pick/accept-*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: release tag, e.g. v1.6.1
+        required: false
+        default: ''
+permissions:
+  contents: read
+jobs:
+  accept:
+    name: accept ${{ matrix.platform }} on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: ubuntu-22.04, platform: linux-x64, asset: linux-x64.tar.gz}
+          - {os: ubuntu-24.04, platform: linux-x64, asset: linux-x64.tar.gz}
+          - {os: macos-15, platform: macos-arm64, asset: macos-arm64-beta.tar.gz}
+          - {os: macos-15-intel, platform: macos-x64, asset: macos-x64-beta.tar.gz}
+          - {os: windows-latest, platform: windows-x64, asset: windows-x64.zip}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            tools/accept
+            tools/validate_ifc.py
+            examples/small_house.lua
+          sparse-checkout-cone-mode: false
+      - name: download the release package
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V="${{ inputs.version }}"; [ -n "$V" ] || V=$(tr -d '\r\n' < tools/accept/version.txt)
+          A="OpenConstructionDesign-$V-${{ matrix.asset }}"
+          mkdir -p dl res && gh release download "$V" -R "${{ github.repository }}" -p "$A" -D dl
+          D=$(gh api "repos/${{ github.repository }}/releases/tags/$V" -q ".assets[] | select(.name==\"$A\") | .digest")
+          { echo "V=$V"; echo "A=$A"; echo "D=$D"; } >> "$GITHUB_ENV"
+          gh api "repos/${{ github.repository }}/releases/tags/$V" -q '.assets[].name' > res/release_assets.txt
+          gh attestation verify "dl/$A" -R "${{ github.repository }}" > res/attestation.txt 2>&1 || echo "no valid attestation" >> res/attestation.txt
+          cat res/release_assets.txt; tail -n 3 res/attestation.txt
+      - name: virtual screen
+        if: runner.os == 'Linux'
+        run: |
+          # what the plain machine lacks, before any package is installed
+          mkdir -p plain && tar -C plain -xzf "dl/$A" --strip-components=1
+          for b in ddc ddc-app; do echo "== $b"; ldd "plain/$b"; done > res/ldd_before.txt 2>&1 || true
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends xvfb x11-utils imagemagick libgl1-mesa-dri mesa-vulkan-drivers libxkbcommon-x11-0
+          Xvfb :99 -screen 0 1600x1000x24 > /dev/null 2>&1 &
+          echo "DISPLAY=:99" >> "$GITHUB_ENV"
+      - name: checks
+        run: |
+          PY=python3; [ "$RUNNER_OS" = Windows ] && PY=python
+          $PY -I tools/accept/accept_pkg.py --version "$V" --platform ${{ matrix.platform }} --label ${{ matrix.os }} \
+            --archive "dl/$A" --digest "$D" --lua examples/small_house.lua --validator tools/validate_ifc.py --out res --window
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: accept-${{ matrix.platform }}-${{ matrix.os }}
+          path: res
