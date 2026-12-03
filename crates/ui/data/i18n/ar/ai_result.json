@@ -1,0 +1,10 @@
+{
+ "ai_result.tab.changed": "التغييرات",
+ "ai_result.tab.params": "المعاملات",
+ "ai_result.tab.checks": "الفحوص",
+ "ai_result.tab.totals": "الإجماليات",
+ "ai_result.tip.changed": "ما أنشأته هذه النتيجة وغيّرته وحذفته",
+ "ai_result.tip.params": "قيم هذه النتيجة التي يمكنك تغييرها",
+ "ai_result.tip.checks": "المشكلات التي أضافتها هذه النتيجة أو زادتها سوءًا",
+ "ai_result.tip.totals": "الكميات قبل هذه النتيجة وبعدها"
+}
