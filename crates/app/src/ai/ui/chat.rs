@@ -393,7 +393,6 @@ pub(super) fn dialog(
 ) {
     let state = state_of(st, f);
     // a composer that is no longer drawn has no focus either
-    st.composer_focused &= ui.memory(|m| m.has_focus(composer_id()));
     shortcuts(ui, st, cx, f, acts);
     card::set_active(ui.ctx(), st.card.in_card);
     if st.card.in_card {
@@ -461,7 +460,7 @@ pub(super) fn dialog(
             });
             if st.card.in_card {
                 // a question or a draft has its own place to be read from: no pill over its answers
-                let decide = pending.is_some() || !super::asks::waiting(&st.log).is_empty();
+                let decide = pending.is_some();
                 let away = if decide {
                     0.0
                 } else {
@@ -1053,7 +1052,7 @@ fn suggestions(
     let (th, cat) = (cx.th, cx.cat);
     // the card grows with what it holds: what counts is the room the views leave it
     let room = match st.card.in_card {
-        true => (ui.clip_rect().height() + st.card.grow).min(ICON_ROOM - 1.0),
+        true => ui.clip_rect().height(),
         false => ui.clip_rect().height(),
     };
     let hint = format!("{} {}", cat.t("ai.start.hint"), cat.t("ai.state.idle.hint"));
