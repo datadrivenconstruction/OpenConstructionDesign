@@ -599,6 +599,34 @@ fn a_german_drain_turns_level_corners_in_two_steps_and_the_base_does_not() {
     };
     let (base, de) = (square(""), square("de"));
     assert!(de <= base, "{de} of {base}");
+
+    // one WC far off the riser: its corners have room, so none of them may stay square
+    let corners = |c: &str| {
+        let (mut m, l, fx) = bathrooms();
+        m.set_mep_country(c).unwrap();
+        let mut r = NetReq::new("Waste", SystemKind::Sanitary, l, RouteFrom::Riser { x: 11.5, y: 6.0 });
+        r.to = ports_of(&m, &fx[..1], SystemKind::Sanitary);
+        let w = m.mep_plan_net(&r).unwrap();
+        assert!(w.metrics.failed.is_empty(), "{c}: {:?}", w.metrics.failed);
+        assert_eq!(w.metrics.clashes, 0, "{c}");
+        let (mut sharp, mut eased) = (0, 0);
+        for (_, r) in &w.build.runs {
+            for p in r.pts().windows(3) {
+                let (a, b) = (p[1] - p[0], p[2] - p[1]);
+                let flat = |d: V3| d.z.abs() < 0.2 * d.x.hypot(d.y);
+                let cos = a.normalized().dot(b.normalized());
+                if flat(a) && flat(b) && cos < 0.1 {
+                    sharp += 1;
+                } else if flat(a) && flat(b) && (cos - 0.5f64.sqrt()).abs() < 0.02 {
+                    eased += 1;
+                }
+            }
+        }
+        (sharp, eased)
+    };
+    let (base, de) = (corners(""), corners("de"));
+    assert!(base.0 > 0 && base.1 == 0, "the base keeps square corners: {base:?}");
+    assert_eq!(de, (0, 2 * base.0), "each square corner becomes two of 45 degrees");
 }
 
 #[test]
@@ -623,4 +651,103 @@ fn a_square_corner_is_eased_only_where_it_fits() {
     keeps(corner(), &[v3(2.0, 0.1, 0.958)], true);
     keeps(corner(), &[], false);
     keeps(vec![v3(0.0, 0.0, 1.0), v3(2.0, 0.0, 1.0), v3(2.0, 0.0, 3.0)], &[], true);
+}
+
+/// Height of the highest level leg longer than 1 m.
+fn top_leg(p: &Planned) -> f64 {
+    p.build
+        .runs
+        .iter()
+        .flat_map(|(_, r)| r.pts().windows(2).map(|w| (w[0], w[1])).collect::<Vec<_>>())
+        .filter(|(a, b)| (a.z - b.z).abs() < 1e-6 && (*b - *a).len() > 1.0)
+        .map(|(a, _)| a.z)
+        .fold(f64::NEG_INFINITY, f64::max)
+}
+
+#[test]
+fn pipes_of_a_corridor_lie_in_their_order() {
+    let (m, l, fx) = bathrooms();
+    let req = |name: &str, kind, x: f64, at: &[i64], port| {
+        let mut r = NetReq::new(name, kind, l, RouteFrom::Riser { x, y: 6.0 });
+        r.to = ports_of(&m, at, port);
+        assert!(!r.to.is_empty());
+        r
+    };
+    // the same point served by each kind on its own: only the layer differs
+    let order = [
+        SystemKind::Sprinkler,
+        SystemKind::Heating,
+        SystemKind::HotWater,
+        SystemKind::ColdWater,
+        SystemKind::ChilledWater,
+    ];
+    let z: Vec<f64> = order
+        .iter()
+        .map(|k| {
+            let p = m.mep_plan_net(&req("S", *k, 12.0, &fx[..1], SystemKind::ColdWater)).unwrap();
+            assert!(p.metrics.failed.is_empty(), "{k:?}: {:?}", p.metrics.failed);
+            top_leg(&p)
+        })
+        .collect();
+    assert!(z.windows(2).all(|w| w[0] > w[1] + 0.03), "{order:?}: {z:?}");
+    // hot over cold when one corridor carries both, and they do not meet
+    let hot = req("Hot", SystemKind::HotWater, 12.3, &fx, SystemKind::HotWater);
+    let cold = req("Cold", SystemKind::ColdWater, 12.0, &fx, SystemKind::ColdWater);
+    let both = m.mep_plan_all(&[cold.clone(), hot.clone()]).unwrap();
+    assert!(both.metrics.failed.is_empty(), "{:?}", both.metrics.failed);
+    assert_eq!(both.metrics.clashes, 0);
+    let side = |kind: SystemKind| {
+        let i = both.build.systems.iter().position(|s| s.1 == kind).unwrap();
+        let mut one = both.clone();
+        one.build.runs.retain(|(s, _)| *s == SysRef::New(i));
+        top_leg(&one)
+    };
+    assert!(side(SystemKind::HotWater) > side(SystemKind::ColdWater) + 0.03);
+}
+
+#[test]
+fn a_planned_pipe_goes_round_a_stair_in_its_way() {
+    let mut m = Model::open(":memory:").unwrap();
+    let l1 = m.add_level("L1", 0.0).unwrap();
+    let l2 = m.add_level("L2", 3.2).unwrap();
+    let wt = m.add_wall_type("W200", &layer(0.2)).unwrap();
+    for (a, b) in [
+        ((0.0, 0.0), (24.0, 0.0)),
+        ((24.0, 0.0), (24.0, 12.0)),
+        ((24.0, 12.0), (0.0, 12.0)),
+        ((0.0, 12.0), (0.0, 0.0)),
+    ] {
+        let w = WallSpec { a, b, level: l1, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: None };
+        m.add_wall(&w).unwrap();
+    }
+    let basin = place(&mut m, "Washbasin", "500", l1, (23.9, 6.0, 0.0), PI / 2.0);
+    let mut r = NetReq::new("Cold", SystemKind::ColdWater, l1, RouteFrom::Riser { x: 3.0, y: 6.0 });
+    r.to = ports_of(&m, &[basin], SystemKind::ColdWater);
+    let before = m.mep_plan_net(&r).unwrap();
+    assert!(before.metrics.failed.is_empty(), "{:?}", before.metrics.failed);
+    let legs = |p: &Planned| -> Vec<(V3, V3)> {
+        p.build
+            .runs
+            .iter()
+            .flat_map(|(_, r)| r.pts().windows(2).map(|w| (w[0], w[1])).collect::<Vec<_>>())
+            .collect()
+    };
+    let (a, b) = legs(&before)
+        .into_iter()
+        .filter(|(a, b)| (a.z - b.z).abs() < 1e-6)
+        .max_by(|x, y| (x.1 - x.0).len().total_cmp(&(y.1 - y.0).len()))
+        .unwrap();
+    let mid = (a + b) * 0.5;
+    // the flight climbs across the pipe's way, with room left on both sides
+    let s = crate::StairSpec::straight(l1, l2, (mid.x, mid.y - 2.3), PI / 2.0);
+    m.add_stair(&s).unwrap();
+    let bodies = m.route_bodies().unwrap();
+    let stair = &bodies.iter().find(|x| x.0.is_none()).expect("the stair is an obstacle").1;
+    assert!(stair.hit(a, b, 0.01), "the old way runs into the stair: {a:?} {b:?}");
+    let round = m.mep_plan_net(&r).unwrap();
+    assert!(round.metrics.failed.is_empty(), "{:?}", round.metrics.failed);
+    assert_eq!(round.metrics.clashes, 0);
+    for (a, b) in legs(&round) {
+        assert!(!stair.hit(a, b, 0.01), "{a:?} {b:?}");
+    }
 }
