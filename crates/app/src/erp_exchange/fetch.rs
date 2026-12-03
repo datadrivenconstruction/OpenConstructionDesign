@@ -58,13 +58,10 @@ pub use linked::Erp;
 
 #[cfg(feature = "link")]
 mod linked {
-    use std::path::Path;
-
     use ddc_link::{Client, ErpUrl, LinkError, RevisionView, TokenStore};
 
     use super::Source;
     use crate::erp_exchange::doc::{RevStatus, Revision};
-    use crate::erp_exchange::store;
 
     /// The ERP the model was opened from, with the key kept on this computer.
     pub struct Erp {
@@ -73,19 +70,18 @@ mod linked {
     }
 
     impl Erp {
-        /// `Ok(None)`: this computer keeps no key for the project.
-        pub fn open(model: &Path, keys: &dyn TokenStore) -> Result<Option<Erp>, String> {
-            let (Some(base), Some(project)) =
-                (store::linked_base(model), store::linked_project(model))
-            else {
-                return Ok(None);
-            };
+        /// `base`: the address the person agreed to. `Ok(None)`: no key for it on this computer.
+        pub fn open(
+            base: &str,
+            project: &str,
+            keys: &dyn TokenStore,
+        ) -> Result<Option<Erp>, String> {
             let text = |e: LinkError| e.to_string();
-            let url = ErpUrl::parse(&base).map_err(text)?;
-            let linked = ddc_link::resume(&url, &project, keys).map_err(text)?;
+            let url = ErpUrl::parse(base).map_err(text)?;
+            let linked = ddc_link::resume(&url, project, keys).map_err(text)?;
             Ok(linked.map(|l| Erp {
                 client: l.client,
-                project,
+                project: project.to_string(),
             }))
         }
     }

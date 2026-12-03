@@ -6,6 +6,8 @@
  "erp_back.open_title": "ERP-Antwort öffnen",
  "erp_back.file_kind": "ERP-Antwort",
  "erp_back.ask": "Revisionen holen",
+ "erp_back.sure.list": "Liest die Liste der Revisionen. Es wird kein Modell gesendet und nichts gesperrt.",
+ "erp_back.sure.diff": "Liest, was diese Revision geändert hat. Es wird kein Modell gesendet und nichts gesperrt.",
  "erp_back.ask_tip": "Liest die Liste der Revisionen aus dem ERP. Es wird nichts gesendet und nichts gesperrt.",
  "erp_back.ask_diff": "Unterschiede holen",
  "erp_back.ask_diff_tip": "Liest aus dem ERP, was diese Revision hinzugefügt, geändert und entfernt hat.",

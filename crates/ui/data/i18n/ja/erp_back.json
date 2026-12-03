@@ -6,6 +6,8 @@
  "erp_back.open_title": "ERPの回答を開く",
  "erp_back.file_kind": "ERPの回答",
  "erp_back.ask": "リビジョンを取得",
+ "erp_back.sure.list": "リビジョン一覧を読みます。モデルは送信せず、ロックもしません。",
+ "erp_back.sure.diff": "このリビジョンの変更内容を読みます。モデルは送信せず、ロックもしません。",
  "erp_back.ask_tip": "ERPからリビジョン一覧を読みます。何も送信せず、ロックもしません。",
  "erp_back.ask_diff": "差分を取得",
  "erp_back.ask_diff_tip": "このリビジョンで追加、変更、削除されたものをERPから読みます。",

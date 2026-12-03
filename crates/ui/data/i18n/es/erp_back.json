@@ -6,6 +6,8 @@
  "erp_back.open_title": "Abrir respuesta del ERP",
  "erp_back.file_kind": "Respuesta del ERP",
  "erp_back.ask": "Obtener revisiones",
+ "erp_back.sure.list": "Lee la lista de revisiones. No se envía ningún modelo y no se bloquea nada.",
+ "erp_back.sure.diff": "Lee lo que cambió esta revisión. No se envía ningún modelo y no se bloquea nada.",
  "erp_back.ask_tip": "Lee la lista de revisiones del ERP. No se envía nada y no se bloquea nada.",
  "erp_back.ask_diff": "Obtener diferencias",
  "erp_back.ask_diff_tip": "Lee del ERP lo que esta revisión añadió, cambió y quitó.",

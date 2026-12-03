@@ -700,6 +700,81 @@ fn ten_thousand_lines_are_made_once() {
     assert!(s.shown.visible.is_empty() && s.shown.counts[1] == 10_000);
 }
 
+/// Whether anybody connected since the last look.
+#[cfg(feature = "link")]
+fn knocked(l: &std::net::TcpListener) -> bool {
+    std::iter::from_fn(|| l.accept().ok()).count() > 0
+}
+
+/// A bare listener stands for the ERP: it counts connections, also those that send nothing.
+#[cfg(feature = "link")]
+#[test]
+fn nobody_is_contacted_before_the_person_agrees_to_the_address() {
+    use crate::link::ask;
+    use ddc_link::{store_id, ErpUrl, MemoryTokens, Secret, TokenStore};
+
+    let project = "00000000-0000-4000-8000-000000000002";
+    let dir = tmp("ask");
+    let model = dir.join("House.ddc");
+    let erp = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    erp.set_nonblocking(true).unwrap();
+    let base = format!("http://{}", erp.local_addr().unwrap());
+    let link = json!({"erp_url": base, "project_id": project});
+    std::fs::write(dir.join("link.json"), link.to_string()).unwrap();
+    let keys = MemoryTokens::new();
+    let id = store_id(&ErpUrl::parse(&base).unwrap(), project);
+    keys.set(&id, &Secret::new("test")).unwrap();
+
+    let (mut ed, _) = house();
+    ed.save_project_as(&model).unwrap();
+    let mut app = app_of(ed);
+    app.prefs.erp_link = true;
+    app.erp_exchange.keys = Some(Arc::new(keys));
+    wait(&mut app);
+    let idle = |app: &mut EditorApp, why: &str| {
+        for _ in 0..20 {
+            wait(app);
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        assert!(!knocked(&erp), "{why}");
+    };
+    let press = |app: &mut EditorApp| {
+        let mut s = std::mem::take(&mut app.erp_exchange);
+        assert!(can_ask(app, &s));
+        ask_erp(app, &s, None);
+        app.erp_exchange = std::mem::take(&mut s);
+    };
+    idle(&mut app, "a linked model is open");
+    app.erp_exchange.open = true;
+    let drawn = |ctx: &egui::Context| frame(&mut app, ctx);
+    let _ = crate::layout_contract::probe("erp_answer", drawn);
+    app.erp_exchange.open = false;
+    idle(&mut app, "its window was drawn");
+    press(&mut app);
+    let shown = ask::asked(&app);
+    assert_eq!(shown, Some(base.as_str()), "the address is shown");
+    idle(&mut app, "the question is on screen");
+    ask::answer(&mut app, false);
+    idle(&mut app, "the person said no");
+
+    // a question about another address than the one of the model now
+    press(&mut app);
+    app.erp_exchange.base = Some("http://127.0.0.1:9".into());
+    ask::answer(&mut app, true);
+    idle(&mut app, "the address changed under the question");
+    app.erp_exchange.base = Some(base.clone());
+
+    press(&mut app);
+    ask::answer(&mut app, true);
+    let until = std::time::Instant::now() + std::time::Duration::from_secs(20);
+    while !knocked(&erp) {
+        assert!(std::time::Instant::now() < until, "a yes connects");
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    drop(app);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// The window on the example answer with a line picked under a refused file, or empty.
 pub(crate) fn app_for_layout(lang: Lang, full: bool) -> EditorApp {
     let (ed, _) = house();

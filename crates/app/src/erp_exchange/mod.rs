@@ -73,6 +73,9 @@ pub struct State {
     path: Option<PathBuf>,
     /// ERP address of the folder the model lies in.
     base: Option<String>,
+    /// Keys of a test; the key store of the system when there is none.
+    #[cfg(feature = "link")]
+    keys: Option<Arc<dyn ddc_link::TokenStore>>,
     kept: Option<Kept>,
     /// What the answer says about each element it names ([`badge`]).
     marks: HashMap<String, (View, usize)>,
@@ -530,16 +533,51 @@ fn arrived(s: &mut State, msg: Msg) {
     }
 }
 
-/// Reads revisions, or one revision's differences, from the ERP of the open model.
+/// Shows the address and asks; only a yes reads revisions, or one revision's differences.
 #[cfg(feature = "link")]
-fn ask_erp(a: &EditorApp, s: &mut State, of: Option<Revision>) {
-    let Some(model) = s.path.clone().filter(|_| s.job.is_none()) else {
+fn ask_erp(a: &mut EditorApp, s: &mut State, of: Option<Revision>) {
+    let Some(base) = s.base.clone().filter(|_| s.job.is_none()) else {
+        return;
+    };
+    let url = match ddc_link::ErpUrl::parse(&base) {
+        Ok(u) => u.base,
+        Err(e) => {
+            s.failed = Some(e.to_string());
+            return;
+        }
+    };
+    let what = match of {
+        None => "erp_back.sure.list",
+        Some(_) => "erp_back.sure.diff",
+    };
+    let (model, shown) = (s.model, url.clone());
+    // refused, with a note of its own, while another question is open
+    let _ = crate::link::ask::before_connect(a, &shown, what, move |a| {
+        let mut s = std::mem::take(&mut a.erp_exchange);
+        if s.model == model && s.base.as_ref() == Some(&base) {
+            connect(a, &mut s, url, of);
+        }
+        a.erp_exchange = s;
+    });
+}
+
+/// The person agreed to `base`.
+#[cfg(feature = "link")]
+fn connect(a: &EditorApp, s: &mut State, base: String, of: Option<Revision>) {
+    if s.job.is_some() || !can_ask(a, s) {
+        return;
+    }
+    let Some(project) = s.path.as_deref().and_then(store::linked_project) else {
         return;
     };
     let no_key = a.sh.cat.t("erp_back.fetch.no_key");
+    let keys = s
+        .keys
+        .clone()
+        .unwrap_or_else(|| Arc::new(ddc_link::OsKeyring));
     s.failed = None;
     s.start(Busy::Erp, move || {
-        let erp = fetch::Erp::open(&model, &ddc_link::OsKeyring).and_then(|e| e.ok_or(no_key));
+        let erp = fetch::Erp::open(&base, &project, &*keys).and_then(|e| e.ok_or(no_key));
         match of {
             None => Msg::Revisions(erp.and_then(|e| fetch::list(&e))),
             Some(r) => Msg::Revision(erp.and_then(|e| fetch::with_diff(&e, r))),
@@ -548,7 +586,7 @@ fn ask_erp(a: &EditorApp, s: &mut State, of: Option<Revision>) {
 }
 
 #[cfg(not(feature = "link"))]
-fn ask_erp(_: &EditorApp, _: &mut State, _: Option<Revision>) {}
+fn ask_erp(_: &mut EditorApp, _: &mut State, _: Option<Revision>) {}
 
 /// This build can talk to an ERP, the person allowed it and the model came from one.
 fn can_ask(a: &EditorApp, s: &State) -> bool {

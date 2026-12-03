@@ -57,7 +57,8 @@ fn revisions_and_differences_come_from_the_erp_without_a_lock() {
     s.close().unwrap();
 
     let before = erp.state().requests.len();
-    let src = Erp::open(&edited, &store)
+    let (url, project) = (erp.url.clone(), erp.project_id.clone());
+    let src = Erp::open(&url, &project, &store)
         .unwrap()
         .expect("the key is kept");
     let revs = list(&src).unwrap();
@@ -84,6 +85,7 @@ fn revisions_and_differences_come_from_the_erp_without_a_lock() {
     assert!(st.contract_errors.is_empty(), "{:?}", st.contract_errors);
     drop(st);
     // without a key on this computer there is nothing to ask with
-    assert!(Erp::open(&edited, &MemoryTokens::new()).unwrap().is_none());
+    let none = Erp::open(&url, &project, &MemoryTokens::new()).unwrap();
+    assert!(none.is_none());
     let _ = std::fs::remove_dir_all(&base);
 }
