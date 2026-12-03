@@ -2901,7 +2901,9 @@ impl ItemTally {
 
 /// Whether the receipt counts rows of this table as elements.
 fn counted(table: &str) -> bool {
-    rows::ELEMENT_TABLES.contains(&table) || rows::GEOMETRY_TABLES.contains(&table)
+    rows::ELEMENT_TABLES.contains(&table)
+        || rows::MORE_TABLES.contains(&table)
+        || rows::GEOMETRY_TABLES.contains(&table)
 }
 
 fn d_rows(d: &ModelDiff) -> impl Iterator<Item = &ddc_model::RowDiff> {
@@ -3238,6 +3240,26 @@ mod tests {
             }],
         }];
         assert_eq!(fingerprint(&got), fingerprint(&once));
+    }
+
+    #[test]
+    fn the_receipt_counts_every_kind() {
+        for t in rows::MORE_TABLES.into_iter().chain(rows::ELEMENT_TABLES) {
+            let row = |id: i64, kind: RowKind| RowDiff {
+                table: t.into(),
+                rowid: id,
+                kind,
+                owner: Some((t.into(), id)),
+                cells: vec![],
+            };
+            let diff = ModelDiff {
+                rows: vec![row(1, RowKind::Changed), row(2, RowKind::Changed), row(3, RowKind::Deleted)],
+                truncated: false,
+            };
+            let mut tally = ItemTally::new(&[]);
+            tally.add(&diff);
+            assert_eq!(tally.c, (0, 2, 1), "{t}");
+        }
     }
 
     #[test]

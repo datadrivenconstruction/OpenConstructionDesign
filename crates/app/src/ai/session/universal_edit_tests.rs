@@ -371,6 +371,62 @@ fn raft_and_axes() -> Editor {
     ed
 }
 
+/// Outline points of every raft, in order.
+fn raft_points(ed: &Editor) -> Vec<(i64, f64, f64)> {
+    let mut st = ed.model.sql().prepare("SELECT raft, x, y FROM raft_vertex ORDER BY raft, idx").unwrap();
+    let v = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).unwrap();
+    v.map(Result::unwrap).collect()
+}
+
+fn changes(text: &str) -> serde_json::Value {
+    serde_json::from_str::<serde_json::Value>(text).unwrap()["changes"].clone()
+}
+
+#[test]
+fn the_reply_counts_what_it_did_to_every_kind() {
+    let (ed0, ids) = every_kind();
+    drop(ed0);
+    for t in crate::ai::rows::MORE_TABLES {
+        let (mut ed, _) = every_kind();
+        let tables: Vec<&str> = crate::ai::rows::ELEMENT_TABLES
+            .into_iter()
+            .chain(crate::ai::rows::MORE_TABLES)
+            .chain(crate::ai::rows::GEOMETRY_TABLES)
+            .collect();
+        let total = |ed: &Editor| tables.iter().map(|t| rows_of(ed, t).len()).sum::<usize>();
+        let before = total(&ed);
+        let target = json!({"refs": [format!("{t}:{}", ids[t])]});
+        let mut r = PureRun::of_editor(&ed, "uni_count_del");
+        let o = r.call("delete_elements", &json!({"title": "t", "target": target}));
+        assert!(!o.is_error, "{t}: {}", o.text);
+        applied(&r, &mut ed);
+        let gone = before - total(&ed);
+        assert!(gone >= 1, "{t}");
+        assert_eq!(changes(&o.text)["deleted"], json!(gone), "{t}: {}", o.text);
+
+        // rebar and analytical ends follow their host, a zone has no place of its own
+        if ["rebar_set", "analytical_adj", "zone"].contains(&t) {
+            continue;
+        }
+        let (ed, _) = every_kind();
+        let mut r = PureRun::of_editor(&ed, "uni_count_move");
+        let o = r.call("move_elements", &json!({"title": "t", "target": target, "by": [1.0, 0.0, 0.0]}));
+        assert!(!o.is_error, "{t}: {}", o.text);
+        assert!(changes(&o.text)["changed"].as_u64() >= Some(1), "{t}: {}", o.text);
+        assert_eq!(changes(&o.text)["deleted"], json!(0), "{t}: {}", o.text);
+    }
+    // nothing else in the model: exactly the raft
+    let ed = raft_and_axes();
+    let mut r = PureRun::of_editor(&ed, "uni_count_raft");
+    let o = r.call("move_elements", &json!({"title": "t", "target": {"refs": ["raft:1"]}, "by": [1.0, 0.0, 0.0]}));
+    assert_eq!(changes(&o.text), json!({"created": 0, "changed": 1, "deleted": 0}), "{}", o.text);
+    let item = json!({"ring": [[0, 80], [5, 80], [5, 85], [0, 85]], "thickness": 0.3});
+    let mut r = PureRun::of_editor(&ed, "uni_count_new");
+    let o = r.call("create_elements", &json!({"title": "t", "cat": "raft", "items": [item]}));
+    assert!(!o.is_error, "{}", o.text);
+    assert_eq!(changes(&o.text)["created"], json!(1), "{}", o.text);
+}
+
 #[test]
 fn a_filter_that_only_excludes_changes_no_axes() {
     let axes = |ed: &Editor| ["grid", "ref_plane"].map(|t| rows_of(ed, t));
@@ -382,7 +438,7 @@ fn a_filter_that_only_excludes_changes_no_axes() {
         for (tool, args) in calls {
             for by_set in [false, true] {
                 let mut ed = raft_and_axes();
-                let (rafts, before) = (rows_of(&ed, "raft"), axes(&ed));
+                let (rafts, points, before) = (rows_of(&ed, "raft"), raft_points(&ed), axes(&ed));
                 let mut r = PureRun::of_editor(&ed, "uni_exclude");
                 let mut args = args.clone();
                 args["target"] = json!({"filter": filter});
@@ -395,7 +451,17 @@ fn a_filter_that_only_excludes_changes_no_axes() {
                 let what = format!("{tool} {filter} by set {by_set}: {}", o.text);
                 assert!(!o.is_error && o.text.contains("only excludes") && o.text.contains("grid:"), "{what}");
                 applied(&r, &mut ed);
-                assert_ne!(rows_of(&ed, "raft"), rafts, "{what}");
+                let (rafts_now, points_now) = (rows_of(&ed, "raft"), raft_points(&ed));
+                if tool == "delete_elements" {
+                    assert!(rafts_now.is_empty() && points_now.is_empty(), "{what}");
+                } else {
+                    assert_eq!(rafts_now.len(), rafts.len(), "{what}");
+                    assert!(!points.is_empty() && points_now.len() == points.len(), "{what}");
+                    for (p, q) in points.iter().zip(&points_now) {
+                        assert_eq!(p.0, q.0, "{what}");
+                        assert!((q.1 - p.1 - 1.0).abs() < 1e-9 && (q.2 - p.2).abs() < 1e-9, "{what}");
+                    }
+                }
                 assert_eq!(axes(&ed), before, "{what}");
             }
         }
