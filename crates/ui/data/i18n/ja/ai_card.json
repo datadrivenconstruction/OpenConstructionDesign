@@ -1,0 +1,19 @@
+{
+ "ai.card.collapse": "AIアシスタントを折りたたむ",
+ "ai.card.expand": "AIアシスタントを開く",
+ "ai.card.pin": "横に固定",
+ "ai.card.unpin": "固定を解除して図面の上に浮かせる",
+ "ai.card.menu": "カードの位置",
+ "ai.card.left": "左へ移動",
+ "ai.card.right": "右へ移動",
+ "ai.card.reset": "位置とサイズを元に戻す",
+ "ai.card.pill": "ステップ {k}/{n} · {name}",
+ "ai.card.pill_wait": "モデルの応答を待っています",
+ "ai.card.unread": {
+  "other": "新着メッセージ #件"
+ },
+ "ai.card.error": "問題が発生しました。AIアシスタントを開いて内容を確認してください",
+ "ai.card.jump": "最新へ移動",
+ "ai.card.jump_new": "新着 {n}件",
+ "ai.card.new": "新しい会話"
+}
