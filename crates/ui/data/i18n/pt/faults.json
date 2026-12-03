@@ -9,10 +9,10 @@
  },
  "faults.title": "Falhas do modelo: {n}",
  "faults.none": "Sem erros nem avisos.",
- "faults.cat.wall": "Wall",
- "faults.cat.slab": "Slab",
- "faults.cat.opening": "Opening",
+ "faults.cat.wall": "Parede",
+ "faults.cat.slab": "Piso",
+ "faults.cat.opening": "Abertura",
  "faults.cat.curtain_wall": "Parede-cortina",
- "faults.cat.ramp": "Ramp",
- "faults.cat.zone": "Zone"
+ "faults.cat.ramp": "Rampa",
+ "faults.cat.zone": "Zona"
 }

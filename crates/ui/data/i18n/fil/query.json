@@ -33,10 +33,10 @@
  "query.pal.change": "Baguhin",
  "query.pal.one_undo": "isang undo step",
  "query.pal.select": "Piliin",
- "query.pal.levels_short": "lvl",
+ "query.pal.levels_short": "ant.",
  "query.pal.query": "Query",
  "query.pal.plan": "Plano",
- "query.pal.level": "level",
- "query.pal.view": "view",
+ "query.pal.level": "antas",
+ "query.pal.view": "tanaw",
  "query.pal.save_filter": "I-save ang query bilang project filter"
 }

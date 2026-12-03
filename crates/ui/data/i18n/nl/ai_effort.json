@@ -1,7 +1,7 @@
 {
  "ai_effort.depth": "Denkdiepte",
  "ai_effort.depth_tip": "Hoe lang het model nadenkt voor het antwoordt. Dieper nadenken is trager en kost meer. Ondersteunt de dienst het niet, dan heeft de instelling geen effect.",
- "ai_effort.depth.auto": "Auto",
+ "ai_effort.depth.auto": "Automatisch",
  "ai_effort.depth.low": "Laag",
  "ai_effort.depth.medium": "Gemiddeld",
  "ai_effort.depth.high": "Hoog"

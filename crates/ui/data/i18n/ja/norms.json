@@ -20,7 +20,7 @@
  "norms.export_json": "JSON として書き出し",
  "norms.exported": "指摘事項を書き出しました",
  "norms.export_failed": "ファイルを書き込めませんでした: {why}",
- "norms.file": "norm-findings",
+ "norms.file": "規準-指摘",
  "norms.sheet": "指摘事項",
  "norms.yes": "はい",
  "norms.no": "いいえ",

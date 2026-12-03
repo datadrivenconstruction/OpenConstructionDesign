@@ -4,7 +4,7 @@
   "other": "Todos os # itens"
  },
  "ai.items.all.tip": "Marcar ou desmarcar todos os itens do plano",
- "ai.items.checked": "{n} of {m} checked",
+ "ai.items.checked": "{n} de {m} verificados",
  "ai.items.check.tip": "Incluir “{title}” em Aplicar",
  "ai.items.expand": "Mostrar elementos",
  "ai.items.collapse": "Ocultar elementos",
@@ -14,5 +14,5 @@
   "one": "Aplicar # item",
   "other": "Aplicar # itens"
  },
- "ai.items.apply_none": "Apply"
+ "ai.items.apply_none": "Aplicar"
 }

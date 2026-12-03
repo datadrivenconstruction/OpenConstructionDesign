@@ -49,5 +49,5 @@
  "norms.pack_auto": "Awtomatiko: {pack}",
  "norms.pack_tip": "Mula sa pack na ito ang mga rule, programa ng kuwarto at sukat. Sinusunod ng Awtomatiko ang wika ng interface.",
  "norms.pack_partial": "Bahagyang pack: hindi pa nakasaad ng {pack} ang bawat norm, kaya ang malinis na pagsusuri ay hindi buong coverage.",
- "norms.sheet_pack": "Pack"
+ "norms.sheet_pack": "Pakete"
 }

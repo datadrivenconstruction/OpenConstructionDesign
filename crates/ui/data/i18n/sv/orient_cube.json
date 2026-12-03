@@ -16,7 +16,7 @@
  "orient_cube.layout.top3": "Stor upptill, två nedanför",
  "orient_cube.layout.quad": "Fyra vyer",
  "orient_cube.src.d3": "3D",
- "orient_cube.src.plan": "Plan · {level}",
+ "orient_cube.src.plan": "Planvy · {level}",
  "orient_cube.src.d3n": "3D-vy {n}",
  "orient_cube.src.d3new": "Ny 3D-vy",
  "orient_cube.src.pick": "Välj en vy",

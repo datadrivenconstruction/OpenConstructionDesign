@@ -5,7 +5,7 @@
  "topo_units.unit.cm": "cm",
  "topo_units.unit.mm": "mm",
  "topo_units.unit.ft": "ft",
- "topo_units.unit.usft": "US survey ft",
+ "topo_units.unit.usft": "امریکی سروے فٹ",
  "topo_units.unit.in": "in",
  "topo_units.unit.from_file": "فائل اپنی اکائیاں بتاتی ہے: {unit}",
  "topo_units.unit.suggested": "فائل اکائیوں کا نام نہیں لیتی۔ وسعت سے تجویز کردہ: {unit} — نیچے کا نتیجہ جانچیں",

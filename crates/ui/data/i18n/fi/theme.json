@@ -55,7 +55,7 @@
  "settings.density.normal": "Normaali",
  "theme.mode.model": "Mallinnus",
  "theme.mode.drawings": "Piirustukset",
- "theme.mode.data": "Data",
+ "theme.mode.data": "Tiedot",
  "theme.mode.ai": "Tekoäly",
  "theme.layout": "Tilan asettelu",
  "theme.layout_of": "Asettelu: {mode}",

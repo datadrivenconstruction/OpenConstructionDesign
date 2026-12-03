@@ -53,7 +53,7 @@
  "geom.make_editable_tip": "메시가 확실하게 인식되면 기본 요소를 추가합니다. 변환 창에서 메시 교체를 선택하지 않는 한 메시는 남습니다. Ctrl+Z로 실행 취소.",
  "geom.converted": "편집 가능한 요소로 변환됨 · Ctrl+Z로 실행 취소",
  "geom.no_fit": "기본 요소와 확실히 일치하지 않습니다: 변경 없음. 변환 창에서 검토하세요.",
- "geom.data_tag": "data",
+ "geom.data_tag": "데이터",
  "geom.data_only.mesh": "data로 표시된 행은 원본 파일의 값입니다. 요소를 설명할 뿐 메시를 제어하지 않습니다.",
  "geom.data_only.native": "data로 표시된 행은 원본 파일의 값입니다. 형상은 위의 행에서 변경하세요.",
  "geom.formula_body": "변경되지 않음: 이 요소에는 수식 필드가 없습니다. 속성 패널에서 편집하세요.",

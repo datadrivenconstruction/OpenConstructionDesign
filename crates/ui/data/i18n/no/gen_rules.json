@@ -196,7 +196,7 @@
  "gen.rule.massing.shell_flat.desc": "Største diagonale åpning for et firkantet panel som fortsatt lages som flatt glass.",
  "gen.rule.massing.shell_flat.title": "Grense for flatt panel",
  "gen.rule.massing.shell_flat_radius.desc": "Krumningsradius utover hvilken en retning er flat.",
- "gen.rule.massing.shell_flat_radius.title": "Flat radius",
+ "gen.rule.massing.shell_flat_radius.title": "Flatt radius",
  "gen.rule.massing.shell_gap.desc": "Avstand fra skallhuden til dekkekanten, for drenering, festemidler og rengjøring.",
  "gen.rule.massing.shell_gap.title": "Skallavstand",
  "gen.rule.massing.shell_glass.desc": "Tykkelse på glasset i et hudpanel.",

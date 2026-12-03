@@ -2,7 +2,7 @@
  "depth.chip": "Głębokość {level}",
  "depth.chip_tip": "Poziom szczegółowości następnego uruchomienia, od D1 koncepcja do D5 wykonawstwo. Nazwy po nim to uwzględnione branże. Nazwa z własnym poziomem (Struct D4) idzie głębiej niż reszta. Wyższa głębokość to więcej elementów i tokenów, dłuższe uruchomienie i wyższy koszt. Kliknij, aby zmienić i zobaczyć szacunek.",
  "depth.all_off": "wszystkie dyscypliny wyłączone",
- "depth.disc.arch": "Arch",
+ "depth.disc.arch": "Arch.",
  "depth.disc.struct": "Konstr",
  "depth.disc.mep": "MEP",
  "depth.disc.doc": "Dok",

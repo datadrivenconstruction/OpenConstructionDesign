@@ -5,7 +5,7 @@
  "topo_units.unit.cm": "cm",
  "topo_units.unit.mm": "mm",
  "topo_units.unit.ft": "ft",
- "topo_units.unit.usft": "US survey ft",
+ "topo_units.unit.usft": "अमेरिकी सर्वे फ़ुट",
  "topo_units.unit.in": "in",
  "topo_units.unit.from_file": "फ़ाइल अपनी इकाइयाँ बताती है: {unit}",
  "topo_units.unit.suggested": "फ़ाइल में इकाइयाँ नहीं हैं। विस्तार से सुझाई गई: {unit} — नीचे परिणाम जाँचें",

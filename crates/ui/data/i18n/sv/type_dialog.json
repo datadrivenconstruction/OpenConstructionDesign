@@ -172,7 +172,7 @@
  "type_dialog.warn.cat.mesh": "Nät",
  "type_dialog.warn.cat.solid": "Övriga solider",
  "type_dialog.warn.m.length": "Längd",
- "type_dialog.warn.m.area": "Area",
+ "type_dialog.warn.m.area": "Yta",
  "type_dialog.warn.m.volume": "Volym",
  "type_dialog.warn.m.mass": "Massa"
 }

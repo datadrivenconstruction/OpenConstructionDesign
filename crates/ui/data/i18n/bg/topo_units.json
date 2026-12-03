@@ -5,7 +5,7 @@
  "topo_units.unit.cm": "cm",
  "topo_units.unit.mm": "mm",
  "topo_units.unit.ft": "ft",
- "topo_units.unit.usft": "US survey ft",
+ "topo_units.unit.usft": "US геодезически фут",
  "topo_units.unit.in": "in",
  "topo_units.unit.from_file": "Файлът посочва мерните си единици: {unit}",
  "topo_units.unit.suggested": "Файлът не посочва мерни единици. Предложено според размера: {unit} — проверете резултата по-долу",

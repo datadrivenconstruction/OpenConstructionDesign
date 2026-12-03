@@ -9,6 +9,7 @@
 "ai.att.plan_failed": "d8b64e07",
 "ai.att.plan_tip": "c1ab6874",
 "ai.att.plan_web": "b6d7c1ed",
+"ai.cost.file": "165cb01b",
 "ai.err.limit_cost": "ee8f95ec",
 "ai.err.limit_output": "e0f6c8a5",
 "ai.err.limit_steps": "27d2d9b2",

@@ -18,7 +18,7 @@
  "ai.fix.edit": "Corriger les valeurs",
  "ai.settings.preset.gateway": "Passerelle de modèles",
  "ai.settings.preset.gateway_sub": "Une seule clé pour de nombreux modèles via l'interface de chat commune. L'adresse est déjà remplie ; listez les modèles et choisissez-en un, ses tarifs suivent.",
- "ai.unit.count": "pcs",
+ "ai.unit.count": "pièces",
  "ai.unit.m": "m",
  "ai.unit.m2": "m²",
  "ai.unit.m3": "m³",

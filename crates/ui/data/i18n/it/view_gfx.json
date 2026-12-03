@@ -17,7 +17,7 @@
  "view_gfx.view.plan": "Pianta: {name}",
  "view_gfx.detail.coarse": "Grossolano",
  "view_gfx.detail.medium": "Medio",
- "view_gfx.detail.fine": "Fine",
+ "view_gfx.detail.fine": "Alto",
  "view_gfx.detail.status": "Livello di dettaglio della vista: {name}",
  "view_gfx.thin.on": "Linee sottili attivate",
  "view_gfx.thin.off": "Linee sottili disattivate",

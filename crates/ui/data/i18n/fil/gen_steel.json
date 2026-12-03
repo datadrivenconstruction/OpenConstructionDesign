@@ -1,6 +1,6 @@
 {
  "fam.name.insulator_string": "String ng Insulator",
- "gen.group.steel": "Steel lattice",
+ "gen.group.steel": "Lattice na bakal",
  "gen.rule.steel.bridge.crowd_load.desc": "Pare-parehong load ng tao sa deck ng footbridge para sa pagtataya ng sag.",
  "gen.rule.steel.bridge.crowd_load.title": "Load ng tao",
  "gen.rule.steel.bridge.deck_mass.desc": "Masa ng slab ng deck, surfacing at mga railing kada metro kuwadrado sa pagtataya ng vibration.",
@@ -42,7 +42,7 @@
  "gen.rule.steel.check.live_q.desc": "Load ng sahig sa mga platform sa paunang pagsusuri.",
  "gen.rule.steel.check.live_q.title": "Load ng sahig ng platform",
  "gen.rule.steel.check.rankine_k.desc": "Slenderness constant k: ang pinapayagang stress ay hinahati sa 1 + (L/r)² / k para sa strut.",
- "gen.rule.steel.check.rankine_k.title": "Buckling constant",
+ "gen.rule.steel.check.rankine_k.title": "Constant ng buckling",
  "gen.rule.steel.check.solidity.desc": "Bahagi ng balangkas ng lattice na solidong bakal na nakaharap sa hangin.",
  "gen.rule.steel.check.solidity.title": "Solidity ng lattice",
  "gen.rule.steel.check.wind_q.desc": "Pare-parehong presyon ng hangin sa solidong lawak sa paunang pagsusuri.",

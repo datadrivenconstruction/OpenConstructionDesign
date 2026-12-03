@@ -169,10 +169,10 @@
  "type_dialog.warn.cat.component": "Componenten",
  "type_dialog.warn.cat.mep_run": "Leidingen, kanalen en kabels",
  "type_dialog.warn.cat.mass": "Massa's",
- "type_dialog.warn.cat.mesh": "Meshes",
+ "type_dialog.warn.cat.mesh": "Mesh-objecten",
  "type_dialog.warn.cat.solid": "Overige massieve lichamen",
  "type_dialog.warn.m.length": "Lengte",
  "type_dialog.warn.m.area": "Oppervlakte",
- "type_dialog.warn.m.volume": "Volume",
+ "type_dialog.warn.m.volume": "Inhoud",
  "type_dialog.warn.m.mass": "Massa"
 }

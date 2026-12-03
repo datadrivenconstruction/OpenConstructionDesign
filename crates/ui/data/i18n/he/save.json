@@ -46,7 +46,7 @@
  "save.report.title": "דוח שמירה",
  "save.report.written": "נכתב",
  "save.report.proxies": "כאלמנטים כלליים: {n}",
- "save.report.ids": "GlobalIds",
+ "save.report.ids": "GlobalId",
  "save.report.ids_kept": "נשמרו מהמקור: {n}",
  "save.report.ids_new": "חדשים: {n}",
  "save.report.ids_conflict": "התנגשויות שנפתרו: {n}",

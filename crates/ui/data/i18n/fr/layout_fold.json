@@ -16,12 +16,12 @@
  "layout_fold.ai.work": "Colonne de travail",
  "layout_fold.ai.work.show": "Afficher la colonne de travail",
  "layout_fold.ai.work.hide": "Replier la colonne de travail",
- "layout_fold.ai.preview": "Preview",
+ "layout_fold.ai.preview": "Aperçu",
  "layout_fold.ai.preview.show": "Afficher l'aperçu",
  "layout_fold.ai.preview.hide": "Replier l'aperçu",
- "cmd.ui.ribbon.toggle.short": "Ribbon",
+ "cmd.ui.ribbon.toggle.short": "Ruban",
  "cmd.ui.bar.options.short": "Barre d'options",
  "cmd.ui.bar.status.short": "Barre d'état",
- "cmd.ui.ai.work.short": "AI work",
- "cmd.ui.ai.preview.short": "AI preview"
+ "cmd.ui.ai.work.short": "Travail IA",
+ "cmd.ui.ai.preview.short": "Aperçu IA"
 }

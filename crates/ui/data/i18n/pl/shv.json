@@ -1,5 +1,5 @@
 {
- "shv.plan": "Plan",
+ "shv.plan": "Rzut",
  "shv.schedule": "Zestawienie",
  "shv.active_view_drag_the_frame_sides_t": "Aktywny widok · przeciągnij boki ramki, aby kadrować · Esc, aby wyjść",
  "shv.landscape": "Poziomo",
@@ -67,7 +67,7 @@
  "shv.title_block": "Tabela tytułowa",
  "shv.gost_r_21_101": "GOST R 21.101",
  "shv.title_block_fields": "Pola tabeli tytułowej",
- "shv.auto": "auto",
+ "shv.auto": "autom.",
  "shv.revisions": "Rewizje",
  "shv.rev": "Rew.",
  "shv.date": "Data",

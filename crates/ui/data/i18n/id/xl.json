@@ -117,7 +117,7 @@
  "xl.msg.choice_must_be_a_whole_number_from_0_to_x_go": "pilihan harus bilangan bulat dari 0 sampai {}, didapat {}",
  "xl.msg.annotations_are_deleted_in_the_editor": "anotasi dihapus di editor",
  "xl.pfx.invalid": "tidak valid: ",
- "xl.pfx.degenerate": "degenerate: ",
+ "xl.pfx.degenerate": "degenerasi: ",
  "xl.pfx.geometry": "geometri: ",
  "xl.msg.x_x_is_pinned_skipped": "{} {} dikunci pin: dilewati",
  "xl.msg.this_element_is_deleted_in_the_editor_only": "elemen ini dihapus hanya di editor",

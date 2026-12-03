@@ -139,7 +139,7 @@
  "ai.plan.show_all": "Pokaż na rysunku",
  "ai.plan.show_less": "Pokaż mniej",
  "ai.plan.stale": "Model zmienił się po wyliczeniu tego planu: trwa przeliczanie i Zastosuj jest na razie wyłączone.",
- "ai.plan.title": "PLAN",
+ "ai.plan.title": "RZUT",
  "ai.plan.truncated": "Lista jest skrócona: pokazano tylko część zmian.",
  "ai.plan.self_check": "Samokontrola: rundy: {rounds}, pozostałe uwagi: {left}.",
  "ai.plan.self_check_clear": "Samokontrola: rundy: {rounds}, wszystkie uwagi poprawione.",

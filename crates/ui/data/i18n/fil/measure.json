@@ -4,7 +4,7 @@
  "cmd.e3d.measure.angle": "Anggulo",
  "cmd.e3d.measure.area": "Lawak / perimeter ng mukha o silid",
  "cmd.e3d.measure.volume": "Volume ng elemento",
- "cmd.e3d.measure.slope": "Slope",
+ "cmd.e3d.measure.slope": "Dalisdis",
  "cmd.e3d.measure.chain": "Kadena ng punto",
  "measure.orphan": "Nawalang reference",
  "measure.not_planar": "Hindi parallel ang mga mukha",

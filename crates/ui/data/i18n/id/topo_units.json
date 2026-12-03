@@ -5,7 +5,7 @@
  "topo_units.unit.cm": "cm",
  "topo_units.unit.mm": "mm",
  "topo_units.unit.ft": "ft",
- "topo_units.unit.usft": "US survey ft",
+ "topo_units.unit.usft": "ft survei AS",
  "topo_units.unit.in": "in",
  "topo_units.unit.from_file": "Berkas menyebutkan satuannya: {unit}",
  "topo_units.unit.suggested": "Berkas tidak menyebutkan satuan. Disarankan oleh cakupan: {unit} — periksa hasil di bawah",

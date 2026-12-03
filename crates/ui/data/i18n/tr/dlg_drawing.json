@@ -115,7 +115,7 @@
  "dlg.dw.row.door": "kapı {w} mm{fam}",
  "dlg.dw.row.window": "pencere {w} mm{fam}",
  "dlg.dw.row.room": "oda {num} {name} ({a} m²)",
- "dlg.dw.row.grid": "grid {name}",
+ "dlg.dw.row.grid": "aks {name}",
  "dlg.dw.row.col_round": "kolon Ø{d}",
  "dlg.dw.row.col_rect": "kolon {b}×{h}",
  "dlg.dw.click_hint": "Kabul etmek veya reddetmek için planda bir elemana tıklayın.",

@@ -4,6 +4,6 @@
   "other": "Rejeitar # alterações?"
  },
  "ai.plan.reject_ask.hint": "O rascunho e as suas marcas são descartados. O modelo fica como está.",
- "ai.plan.reject_confirm": "Reject",
- "ai.plan.reject_keep": "Keep"
+ "ai.plan.reject_confirm": "Rejeitar",
+ "ai.plan.reject_keep": "Manter"
 }

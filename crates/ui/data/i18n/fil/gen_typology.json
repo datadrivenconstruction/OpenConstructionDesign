@@ -1,7 +1,7 @@
 {
  "gen.group.stair": "Mga hagdan",
- "gen.group.typology": "Typology",
- "gen.group.underground": "Underground",
+ "gen.group.typology": "Tipolohiya",
+ "gen.group.underground": "Ilalim ng lupa",
  "gen.rule.typology.air.pressure_offset.desc": "Gaano kababa ang mas mababa sa supply at extract ng pressurised na silid kumpara sa mas mataas.",
  "gen.rule.typology.air.pressure_offset.title": "Offset ng presyon",
  "gen.rule.typology.air.scale.desc": "Factor sa bawat air rate na ibinibigay ng typology sa mga espasyo nito, hindi kailanman mas mababa sa 1.",

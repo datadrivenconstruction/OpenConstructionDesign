@@ -27,7 +27,7 @@
  "gen.rule.dc.crah_throw.desc": "Pinakamalayong naaabot ng suplay ng hangin ng cooling unit sa ilalim ng sahig; ang mga hanay ay nasa pagitan ng mga dingding ng unit.",
  "gen.rule.dc.crah_throw.title": "Abot ng cooling unit",
  "gen.rule.dc.cross_aisle.desc": "Lapad ng aisle na pumuputol sa mahabang hanay.",
- "gen.rule.dc.cross_aisle.title": "Cross aisle",
+ "gen.rule.dc.cross_aisle.title": "Tawiran na pasilyo",
  "gen.rule.dc.facility_factor.desc": "Peak load ng pasilidad kumpara sa IT load na dinadala ng mga generator.",
  "gen.rule.dc.facility_factor.title": "Load factor ng pasilidad",
  "gen.rule.dc.gen_spare.desc": "Mga generator bukod sa mga nagdadala ng load ng pasilidad (N+1 kapag 1).",

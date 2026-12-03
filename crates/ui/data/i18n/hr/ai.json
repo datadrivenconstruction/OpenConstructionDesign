@@ -139,7 +139,7 @@
  "ai.plan.show_all": "Prikaži na crtežu",
  "ai.plan.show_less": "Prikaži manje",
  "ai.plan.stale": "Model se promijenio nakon izračuna ovog plana: ponovno se računa i Primijeni je za sada isključeno.",
- "ai.plan.title": "PLAN",
+ "ai.plan.title": "TLOCRT",
  "ai.plan.truncated": "Popis je skraćen: prikazane su samo neke promjene.",
  "ai.plan.self_check": "Samoprovjera: {rounds} krugova, preostalo nalaza: {left}.",
  "ai.plan.self_check_clear": "Samoprovjera: {rounds} krugova, svi nalazi ispravljeni.",
