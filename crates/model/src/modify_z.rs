@@ -128,7 +128,8 @@ pub(super) fn raise_held(db: &Connection, t: Target, all: &[Target], dz: f64) ->
     let (table, id) = table_of(t);
     // the host sets the height of these
     if let Some((what, hosts)) = host_of(db, t, all)? {
-        return Err(Error::Invalid(format!("{what} {hosts}: lift {hosts} instead")));
+        let _ = (what, hosts);
+        return no();
     }
     match t {
         Target::Opening(_) => {

@@ -410,7 +410,7 @@ fn lift_one(
                 "array on a face: the face is not level and a wall stands on its level; array it                  on a level face, or copy it and lift the copies with a move by z",
             )
         }
-        _ => super::z::raise_held(db, t, all, dz)?,
+        _ => { let _ = all; return me(ModifyError::Unsupported("vertical move", t)) }
     }
     Ok(())
 }
