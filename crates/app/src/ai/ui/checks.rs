@@ -98,14 +98,28 @@ pub(super) fn fmt_value(cat: &Catalog, v: f64, unit: &str, u: Units) -> String {
     }
 }
 
+/// The clash rule says "duct" or "column" where the element table is `mep_run` or `col`.
+fn category(v: &str) -> &str {
+    match v {
+        "duct" | "pipe" | "tray" | "conduit" => "mep_run",
+        "column" => "col",
+        _ => v,
+    }
+}
+
 pub(super) fn message(cat: &Catalog, f: &Finding, u: Units) -> String {
     // rule texts number their gaps ({0}); an element category is named, not shown as a table
     let args: Vec<String> = f
         .args
         .iter()
         .map(|(k, v)| match *k {
-            "a" | "b" | "table" if crate::ai::rows::ELEMENT_TABLES.contains(&v.as_str()) => {
-                super::ctx_chips::cat_name(cat, v)
+            "a" | "b" | "table" => {
+                let t = category(v);
+                if crate::ai::rows::ELEMENT_TABLES.contains(&t) {
+                    super::ctx_chips::cat_name(cat, t)
+                } else {
+                    v.clone()
+                }
             }
             _ => v.clone(),
         })
@@ -478,6 +492,20 @@ mod tests {
             let s = message(&cat, &f, Units::Metric);
             assert!(!s.contains('{') && !s.contains("mep_run"), "{s}");
             assert!(s.contains(&cat.t("ai.ctx.cat.wall")), "{s}");
+        }
+    }
+
+    #[test]
+    fn clash_sides_are_named_like_the_elements_they_are() {
+        let cat = Catalog::new(Lang::De);
+        let mut f = finding(Severity::Error, None);
+        f.msg_key = "ai.check.clash";
+        for side in ["duct", "pipe", "tray", "conduit"] {
+            f.args = vec![("a", side.to_string()), ("b", "column".to_string())];
+            let s = message(&cat, &f, Units::Metric);
+            assert!(s.contains(&cat.t("ai.ctx.cat.mep_run")), "{s}");
+            assert!(s.contains(&cat.t("ai.ctx.cat.col")), "{s}");
+            assert!(!s.contains(side) && !s.contains("column"), "{s}");
         }
     }
 
