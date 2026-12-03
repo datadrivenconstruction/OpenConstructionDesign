@@ -49,7 +49,7 @@ jobs:
           done
           for y in 0 -0.012 -0.3; do
             n=wall${y#-}
-            { echo "size 1400x900"; echo "lang en"; echo "theme light"; echo "view 3,0,80"; echo "run arch.wall"; echo "at 0,0"; echo "at 5,$y"; echo "key escape"; echo "key escape"; echo "mode select"; echo "frames 6"; echo "shot $n.png"; echo "save $n.ddc"; } > "shots/$n.txt"
+            { echo "size 1400x900"; echo "lang en"; echo "theme light"; echo "view 3,2.7,80"; echo "run arch.wall"; echo "at 0,0"; echo "at 5,$y"; echo "key escape"; echo "key escape"; echo "mode select"; echo "frames 6"; echo "shot $n.png"; echo "save $n.ddc"; } > "shots/$n.txt"
             timeout 180 target/debug/ddc-app.exe --ui-shot "shots/$n.txt" > "shots/$n.log" 2>&1 || true
             python tools/shot_walls.py "shots/$n.ddc" > "shots/$n.rows.txt" 2>&1 || true
           done
