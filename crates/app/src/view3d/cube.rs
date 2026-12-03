@@ -326,8 +326,10 @@ pub fn show(
     let tone = ddc_ui::theme::sem(v.dark);
     let (ink, edge, hot) = (tone.cube_ink, tone.cube_edge, tone.hover);
     let cube_id = ui.id().with("orient_cube");
+    let place = egui::Rect::from_center_size(c, egui::Vec2::splat(RING_OUT * 2.0));
+    crate::top_stack::note_cube(ui.ctx(), place);
     let resp = ui.interact(
-        egui::Rect::from_center_size(c, egui::Vec2::splat(RING_OUT * 2.0)),
+        place,
         cube_id,
         Sense::click_and_drag(),
     );

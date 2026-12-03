@@ -197,7 +197,11 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context) {
     let (mut skipped, mut xlsx) = (false, false);
     if card.active {
         let th = ddc_ui::theme::of(ctx);
-        let pos = anchor(ctx.screen_rect(), crate::shell::status_bar::BAR_H);
+        // inside the view, so the project tree beside it stays free
+        let pos = match app.chrome.fold.canvas {
+            Some(view) => anchor(view, 0.0),
+            None => anchor(ctx.screen_rect(), crate::shell::status_bar::BAR_H),
+        };
         egui::Area::new(egui::Id::new("ddc.help.first_card"))
             .order(ddc_ui::z::Z::Canvas.order())
             .pivot(egui::Align2::LEFT_BOTTOM)

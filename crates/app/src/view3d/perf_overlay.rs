@@ -127,8 +127,9 @@ pub fn state_key(s: &FrameStats) -> &'static str {
     }
 }
 
-/// Draws the table in the view's bottom-left corner; its rectangle is used for the "cursor over overlay" check.
-pub fn show(v: &Viewport, ui: &mut egui::Ui, rect: egui::Rect) -> Option<egui::Rect> {
+/// Draws the table in the view's bottom-left corner, no higher than `top` (it scrolls then);
+/// its rectangle is used for the "cursor over overlay" check.
+pub fn show(v: &Viewport, ui: &mut egui::Ui, rect: egui::Rect, top: f32) -> Option<egui::Rect> {
     if !v.nav.perf.shown {
         return None;
     }
@@ -143,6 +144,8 @@ pub fn show(v: &Viewport, ui: &mut egui::Ui, rect: egui::Rect) -> Option<egui::R
         .show(&ctx, |ui| {
             egui::Frame::popup(ui.style()).show(ui, |ui| {
                 ui.strong(v.nav.t("v3d.perf.title"));
+                let room = (rect.bottom() - top - 64.0).max(48.0);
+                egui::ScrollArea::vertical().id_salt(id.with("scroll")).max_height(room).show(ui, |ui| {
                 egui::Grid::new(id.with("grid"))
                     .num_columns(2)
                     .spacing([12.0, 1.0])
@@ -156,6 +159,7 @@ pub fn show(v: &Viewport, ui: &mut egui::Ui, rect: egui::Rect) -> Option<egui::R
                         ui.label(v.nav.t(state_key(&stats)));
                         ui.end_row();
                     });
+                });
             });
         });
     ctx.request_repaint_after(Duration::from_millis(250));
