@@ -534,26 +534,30 @@ pub(super) fn line(ui: &mut Ui, st: &PanelUi, cx: &Cx<'_>) {
         let shaped = ddc_ui::rtl::display(&line.text).into_owned();
         let text_w = ui.painter().layout_no_wrap(shaped.clone(), font.clone(), ink).size().x;
         let gap = ui.spacing().item_spacing.x;
-        let wide = text_w + buttons.iter().map(|b| b.width(ui, th) + gap).sum::<f32>();
+        let buttons_w = buttons.iter().map(|b| b.width(ui, th) + gap).sum::<f32>();
         let mut press = None;
-        let mut draw = |ui: &mut Ui, buttons: Vec<Button<'_>>| {
-            for (i, b) in buttons.into_iter().enumerate() {
-                b.break_row(ui, th, false);
-                if b.show(ui, th).clicked() {
-                    press = Some(i);
-                }
+        let mut put = |ui: &mut Ui, i: usize, b: Button<'_>| {
+            if b.show(ui, th).clicked() {
+                press = Some(i);
             }
         };
-        if wide <= ui.available_width() {
+        let room = ui.available_width();
+        let one_row = text_w + buttons_w <= room;
+        if !one_row {
+            super::asks::words(ui, &line.text, font.clone(), ink);
+        }
+        if one_row || (buttons_w - gap <= room && !buttons.is_empty()) {
             super::kit::row(ui, |ui| {
-                let text = egui::RichText::new(shaped).font(font).color(ink);
-                ui.add(egui::Label::new(text).selectable(false).extend());
-                draw(ui, buttons);
+                if one_row {
+                    let text = egui::RichText::new(shaped).font(font).color(ink);
+                    ui.add(egui::Label::new(text).selectable(false).extend());
+                }
+                buttons.into_iter().enumerate().for_each(|(i, b)| put(ui, i, b));
             });
         } else {
-            super::asks::words(ui, &line.text, font, ink);
-            if !buttons.is_empty() {
-                super::kit::row_wrapped(ui, |ui| draw(ui, buttons));
+            // longer labels stand under each other
+            for (i, b) in buttons.into_iter().enumerate() {
+                super::kit::row(ui, |ui| put(ui, i, b));
             }
         }
         if let Some(i) = press {
