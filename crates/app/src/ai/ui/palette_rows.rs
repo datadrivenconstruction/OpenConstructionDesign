@@ -207,7 +207,7 @@ pub fn offers(reg: &Registry, cat: &Catalog, i: &Inputs<'_>) -> Offers {
         if !draft_matches(i.query, &label) {
             continue;
         }
-        let keys = reg.get(d.command()).map(|c| c.shortcuts.join(" / "));
+        let keys = reg.get(d.command()).map(|c| ddc_ui::commands::os_keys(&c.shortcuts.join(" / ")));
         out.drafts.push(spark(
             format!("@aid:{}", d.kind()),
             label,

@@ -178,7 +178,7 @@ impl Shell {
                         let tip = format!(
                             "{}  ·  {}",
                             self.cat.t(&c.label_key()),
-                            c.shortcuts.join(" / ")
+                            crate::commands::os_keys(&c.shortcuts.join(" / "))
                         );
                         if widgets::icon_button(ui, &mut self.icons, th, &c.icon, false, &tip)
                             .clicked()
