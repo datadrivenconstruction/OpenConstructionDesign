@@ -275,7 +275,7 @@ impl EditorApp {
     /// The check of `key`: in place, or for a large model from a worker (`None` until it is done).
     fn check_model(&mut self, key: warn_bg::Key) -> Option<warn_bg::Found> {
         let m = &self.ed.model;
-        if self.ed.bg && self.warn_bg.is_large(m) {
+        if self.ed.bg && self.warn_bg.is_large(m) && key.1 == u64::MAX {
             let same = self.warn_serial == m.serial();
             if !same {
                 // another model: its elements must not show the old model's warnings

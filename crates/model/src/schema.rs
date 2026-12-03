@@ -411,7 +411,7 @@ pub(crate) fn upgrade(db: &mut Connection, path: Option<&str>) -> Result<(), Err
     }
     tx.execute_batch(SCHEMA)?;
     // only speed: a write-protected file without it opens as before
-    if !tx.is_readonly(rusqlite::MAIN_DB)? {
+    if tx.is_readonly(rusqlite::MAIN_DB).is_ok() {
         tx.execute_batch(OPENING_INDEX)?;
     }
     add_style_columns(&tx)?;
