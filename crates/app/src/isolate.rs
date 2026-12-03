@@ -551,11 +551,9 @@ mod tests {
         };
         let all = vec![("roof".to_string(), 8), ("col".to_string(), 5), ("wall".to_string(), 3)];
         // only parts are in the layer: no wall, door or room is hidden with them
-        let gfx = std::sync::Arc::new(crate::view_gfx_ui::GfxLayer {
-            hide_parts: [(Kind::Roof, 8), (Kind::Column, 5)].into_iter().collect(),
-            ..Default::default()
-        });
-        let mut v = Vis { gfx, ..Vis::default() };
+        let mut gfx = crate::view_gfx_ui::GfxLayer::default();
+        gfx.hide_parts.extend([(Kind::Roof, 8), (Kind::Column, 5)]);
+        let mut v = Vis { gfx: std::sync::Arc::new(gfx), ..Vis::default() };
         assert!(!v.part_visible((Kind::Roof, 8)), "the plan does not show it");
         assert_eq!(drawn(&v), all);
         // what is hidden by hand stays hidden in the section, with and without plan graphics
