@@ -4,6 +4,8 @@
 //! "First steps" tutorial (`tutorial`), "Open sample" (`sample`), "What's new".
 //! Shell hooks: `register` in `shell::REGISTER`, `frame` in `EditorApp::ui`.
 pub mod first_card;
+#[cfg(test)]
+mod guide_tests;
 pub mod panel;
 pub mod refdock;
 pub mod sample;
@@ -30,6 +32,17 @@ thread_local! {
 
 fn with<R>(f: impl FnOnce(&mut State) -> R) -> R {
     ST.with(|s| f(&mut s.borrow_mut()))
+}
+
+/// The "Your first house" guide: a house with the editor's own tools, no AI model needed.
+pub fn first_house() {
+    with(|s| s.tour.open_house());
+}
+
+/// The tutorial card: open, lesson or guide, step, finished.
+#[cfg(test)]
+fn tour_state() -> (bool, usize, usize, bool) {
+    with(|s| (s.tour.open, s.tour.lesson, s.tour.step, s.tour.finished()))
 }
 
 /// Open the help window with the search box filled.
@@ -128,7 +141,10 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context) {
             sel: app.selection_category().map(|c| c.0),
             palette: app.sh.palette.open,
             xlsx: tutorial::xlsx_counts(),
+            files: tutorial::file_counts(),
         };
+        st.tour.web = crate::web_files::in_browser();
+        st.tour.resume(&now);
         st.tour.tick(&now);
         if std::mem::take(&mut st.tour.entered) {
             let tab = st

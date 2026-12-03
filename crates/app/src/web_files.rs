@@ -53,6 +53,9 @@ pub fn ifc(a: &mut EditorApp, schema: ddc_io::ifc::IfcSchema) {
             }
             download(&name, text.as_bytes())
         });
+    if done.is_ok() {
+        crate::help::tutorial::note_wrote(crate::help::tutorial::Wrote::Ifc);
+    }
     a.ed.status = Some(match done {
         Ok(()) => a.sh.cat.tf("data_export.web.saved", &[("file", &name)]),
         Err(e) => a.sh.cat.tf("mx.failed", &[("fmt", "IFC"), ("error", &e)]),
@@ -152,6 +155,14 @@ mod tests {
             assert!(text.contains(schema), "{id}");
             assert!(text.contains("IFCWALL"), "{id}: the wall is in the file");
         }
+    }
+
+    /// The delivery guide waits for an IFC file: a download is one.
+    #[test]
+    fn a_downloaded_ifc_counts_in_the_guide() {
+        let before = crate::help::tutorial::file_counts()[1];
+        page(|a| assert!(a.run("data.export_ifc4x3")));
+        assert!(crate::help::tutorial::file_counts()[1] > before);
     }
 
     #[test]
