@@ -13,23 +13,15 @@ def done(d):
     return f"ai-demo {d}\nai-wait 10\nframes 30\n"
 
 
-NEW = "ai-demo do:new
-frames 30
-"
+NEW = "ai-demo do:new\nframes 30\n"
 STATES = {
-    "leave_running": "ai-demo stream
-frames 40
-" + NEW,
+    "leave_running": "ai-demo stream\nframes 40\n" + NEW,
     "leave_draft": done("steps") + NEW,
     "menu": done("chat") + NEW,
-    "back": done("chat") + NEW + "ai-demo do:previous
-frames 30
-",
+    "back": done("chat") + NEW + "ai-demo do:previous\nframes 30\n",
     "steps": done("steps"),
     "narrow_folded": done("chat"),
-    "narrow_open": done("chat") + "ai-demo do:open
-frames 30
-",
+    "narrow_open": done("chat") + "ai-demo do:open\nframes 30\n",
 }
 
 
@@ -38,13 +30,7 @@ def run(job):
     name = f"{lang}_{theme}_{size}_{state}"
     f = f"shots/{name}.txt"
     s = "620x720" if state.startswith("narrow") else size
-    open(f, "w", encoding="utf8").write(f"size {s}
-scale 1
-lang {lang}
-theme {theme}
-frames 12
-{STATES[state]}shot {name}.png
-")
+    open(f, "w", encoding="utf8").write(f"size {s}\nscale 1\nlang {lang}\ntheme {theme}\nframes 12\n{STATES[state]}shot {name}.png\n")
     env = dict(os.environ, OCD_SHOT_MENU="1") if state == "menu" else dict(os.environ)
     try:
         r = subprocess.run([EXE, "--ui-shot", f, "--no-recovery"], capture_output=True, text=True, timeout=200, encoding="utf8", errors="replace", env=env)
