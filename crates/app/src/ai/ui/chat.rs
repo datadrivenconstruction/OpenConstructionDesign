@@ -1421,6 +1421,7 @@ fn log(
                 if let Some(a) = st.after.iter().find(|a| a.op_seq == r.op_seq).filter(|_| !r.undone) {
                     super::after_check::view(ui, th, cat, a, acts, hot);
                 }
+                super::result_tabs::strip(ui, cx, &st.result, r, acts, hot);
             }
             Entry::Redraft(n) => {
                 kit::caption(ui, th, &n.history(cat));

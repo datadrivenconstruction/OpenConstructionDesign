@@ -1,0 +1,10 @@
+{
+ "ai_result.tab.changed": "Changed",
+ "ai_result.tab.params": "Parameters",
+ "ai_result.tab.checks": "Checks",
+ "ai_result.tab.totals": "Totals",
+ "ai_result.tip.changed": "What this result created, changed and deleted",
+ "ai_result.tip.params": "Values of this result you can change",
+ "ai_result.tip.checks": "Problems this result added or made worse",
+ "ai_result.tip.totals": "Quantities before and after this result"
+}
