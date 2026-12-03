@@ -117,7 +117,7 @@ impl Editor {
         self.selection
             .retain(|s| !matches!(s, Sel::Anno(id) if !visible.contains(id)));
         let solid = if self.selection.is_empty() {
-            crate::solid_tools::selected()
+            crate::solid_tools::selected().filter(|id| self.model.solid(*id).is_ok())
         } else {
             None
         };
