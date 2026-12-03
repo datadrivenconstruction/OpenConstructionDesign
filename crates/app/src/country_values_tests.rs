@@ -283,7 +283,7 @@ fn shots_country_values() {
                     set_country(&mut app, country);
                 }
                 if name.contains("own") {
-                    let f = |m: &mut Model| m.set_country_value("guard.height_min", Some(Val::Num(1.1))).map(|_| ());
+                    let f = |m: &mut Model| m.set_country_value("room.height_min", Some(Val::Num(2.7))).map(|_| ());
                     app.ed.run_op(OpFn(Arc::new(f))).unwrap();
                 }
                 crate::units::set_active_units(if name == "inch" { Units::Imperial } else { Units::Metric });
