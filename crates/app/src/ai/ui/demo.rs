@@ -198,6 +198,19 @@ fn seed_in(app: &mut EditorApp, which: &str) -> Result<(), String> {
     } else {
         ScriptedProvider::new(script)
     };
+    // `grow` runs on while the script takes frames (`ai-wait` with a `seq`)
+    start(app, which, prompt, provider, mode, grow)
+}
+
+/// Opens a session on `provider` and sends `prompt`; `run_on` leaves the turn running.
+pub(super) fn start(
+    app: &mut EditorApp,
+    which: &str,
+    prompt: &str,
+    provider: Arc<dyn ddc_ai::Provider>,
+    mode: ddc_ai::Mode,
+    run_on: bool,
+) -> Result<(), String> {
     let cfg = SessionCfg {
         provider,
         profile: fake::profile(),
@@ -231,8 +244,7 @@ fn seed_in(app: &mut EditorApp, which: &str) -> Result<(), String> {
         stream_status::push(&mut st.stream, stream_status::Ev::Start(web_time::Instant::now()));
     });
     s.send_turn(&app.ed, prompt.to_string(), view, mode).map_err(|e| format!("{e:?}"))?;
-    // `grow` runs on while the script takes frames (`ai-wait` with a `seq`)
-    if !grow && !s.wait_idle(&mut app.ed, WAIT) {
+    if !run_on && !s.wait_idle(&mut app.ed, WAIT) {
         return Err("the demo turn did not finish".into());
     }
     with_session(|x| *x = Some(s));

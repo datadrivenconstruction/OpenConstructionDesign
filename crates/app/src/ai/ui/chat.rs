@@ -468,7 +468,12 @@ pub(super) fn dialog(
             let mut area = egui::ScrollArea::vertical().auto_shrink([false, false]).stick_to_bottom(
                 pending.is_none() && !st.log.is_empty() && super::asks::waiting(&st.log).is_empty(),
             );
-            if st.card.in_card && card::jump_shown(ui.ctx()) {
+            if st.card.in_card {
+                // a low card: the area keeps to its room, or it would run on under the rows below
+                area = area.min_scrolled_height(0.0);
+            }
+            // with room for the row alone there would be no talk left to read
+            if st.card.in_card && card::jump_shown(ui.ctx()) && ui.available_height() >= JUMP_ROOM {
                 egui::TopBottomPanel::bottom("ddc.ai.card.jump_row")
                     .frame(Frame::new().inner_margin(Margin { top: space::XS as i8, right: ui.spacing().scroll.allocated_width() as i8, ..Margin::ZERO }))
                     .show_separator_line(false)
@@ -481,7 +486,7 @@ pub(super) fn dialog(
             let out = area.kit_show(ui, |ui| {
                 ui.set_width(ui.available_width().min(text_w));
                 body(ui, st, cx, icons, state, f, acts, hot, hero);
-                if st.card.in_card {
+                if st.card.in_card && !st.log.is_empty() {
                     ui.add_space(space::SM);
                 }
             });
@@ -1028,7 +1033,11 @@ fn welcome(
     let with_selection = !cx.ed.selection.is_empty() && st.use_selection;
     let described: &[&'static str] = if with_selection { &[] } else { &START_EXAMPLES[..1] };
     starter_rows(ui, st, cx, icons, described, with_selection);
+    ui.add_space(space::XS);
     attach_button(ui, cx, acts);
+    if st.card.in_card {
+        ui.add_space(space::SM);
+    }
     let h = ui.cursor().top() - y0;
     ui.data_mut(|d| d.insert_temp(hid, h));
 }
@@ -1045,13 +1054,15 @@ fn starter_rows(
     // the card has room for three: the two descriptions and the check
     let three = st.card.in_card && !with_selection;
     let more = suggestion_keys(with_selection).into_iter().map(|k| k.0).filter(|k| !three || *k == "ai.suggest.check");
-    for key in described.iter().copied().chain(more) {
+    for (i, key) in described.iter().copied().chain(more).enumerate() {
+        if i > 0 {
+            ui.add_space(space::XS);
+        }
         let text = cx.cat.t(key);
         if prompt_row(ui, cx.th, icons, key, &text) {
             st.input = text;
             st.focus_input = true;
         }
-        ui.add_space(space::XS);
     }
 }
 
@@ -1112,6 +1123,10 @@ fn suggestions(
     let with_selection = !cx.ed.selection.is_empty() && st.use_selection;
     let described: &[&'static str] = if (room < SHORT_ROOM && !low) || with_selection { &[] } else { &START_EXAMPLES };
     starter_rows(ui, st, cx, icons, described, with_selection);
+    // a low card gives these rows all its room
+    if !low {
+        ui.add_space(space::XS + if st.card.in_card { space::SM } else { 0.0 });
+    }
     let h = ui.cursor().top() - y0;
     ui.data_mut(|d| d.insert_temp(hid, h));
 }
@@ -1120,6 +1135,8 @@ fn suggestions(
 const START_EXAMPLES: [&str; 2] = ["ai.start.ex1", "ai.start.ex2"];
 /// Under this height the conversation has no room for them.
 const SHORT_ROOM: f32 = 320.0;
+/// The row to the end of the talk, and two lines of the talk above it.
+const JUMP_ROOM: f32 = 64.0;
 /// From this height on the greeting has room for its icon.
 const ICON_ROOM: f32 = 560.0;
 

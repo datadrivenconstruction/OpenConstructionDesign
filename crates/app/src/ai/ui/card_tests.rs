@@ -596,6 +596,24 @@ fn window_frame_at(
     ctx.run(raw, |c| a.ui(c, None))
 }
 
+/// A model that says nothing until it is let go.
+struct Held(std::sync::Arc<ddc_ai::fake::ScriptedProvider>, std::sync::Mutex<std::sync::mpsc::Receiver<()>>);
+
+impl ddc_ai::Provider for Held {
+    fn stream(
+        &self,
+        req: &ddc_ai::ChatRequest<'_>,
+        sink: &mut dyn FnMut(ddc_ai::StreamEvent) -> ddc_ai::Flow,
+    ) -> Result<(), ddc_ai::ProviderError> {
+        // also let go when the test ends early
+        let _ = self.1.lock().unwrap().recv_timeout(std::time::Duration::from_secs(60));
+        self.0.stream(req, sink)
+    }
+    fn list_models(&self) -> Result<Vec<String>, ddc_ai::ProviderError> {
+        self.0.list_models()
+    }
+}
+
 #[test]
 fn ctrl_j_in_the_window_focuses_then_folds_then_reopens_with_the_text_and_the_turn_kept() {
     let ctx = font_ctx();
@@ -625,20 +643,42 @@ fn ctrl_j_in_the_window_focuses_then_folds_then_reopens_with_the_text_and_the_tu
     assert!(holds_focus(&ctx), "Ctrl+J passes from the input");
     window_frame(&ctx, &mut a, &mut t, vec![egui::Event::Text("an unsent draft".into())], none);
     window_frame(&ctx, &mut a, &mut t, vec![], none);
-    super::with(|st| st.starting = true);
     assert_eq!(super::with(|st| st.input.clone()), "an unsent draft");
+    // a real turn whose reply waits until the end of the test
+    let (reply, gate) = std::sync::mpsc::channel();
+    let script = ddc_ai::fake::ScriptedProvider::new(vec![vec![ddc_ai::fake::Script::Text("the whole reply".into())]]);
+    let held = std::sync::Arc::new(Held(script, std::sync::Mutex::new(gate)));
+    super::demo::start(&mut a, "fold", "go", held, ddc_ai::Mode::ReadOnly, true).unwrap();
+    let busy = || crate::ai::with_session(|s| s.as_ref().is_some_and(|u| u.is_busy()));
+    for _ in 0..3 {
+        window_frame(&ctx, &mut a, &mut t, vec![], none);
+    }
+    assert!(busy(), "the turn runs");
+    assert!(super::with(|st| st.composer_focused), "the input kept the keyboard");
     // from the input: fold
     ctrl_j(&ctx, &mut a, &mut t);
     assert_eq!(super::with(|st| st.card.prefs.mode), Mode::Collapsed);
     assert!(cover().is_none(), "a folded card covers nothing");
+    assert!(busy(), "folding leaves the turn running");
     // and open again, input focused, nothing lost
     ctrl_j(&ctx, &mut a, &mut t);
     super::with(|st| {
         assert_eq!(st.card.prefs.mode, Mode::Card);
         assert_eq!(st.input, "an unsent draft");
-        assert!(st.starting, "the running turn goes on");
     });
     assert!(cover().is_some());
+    assert!(busy(), "the running turn goes on");
+    reply.send(()).unwrap();
+    let until = std::time::Instant::now() + std::time::Duration::from_secs(60);
+    while busy() && std::time::Instant::now() < until {
+        std::thread::sleep(std::time::Duration::from_millis(10));
+        window_frame(&ctx, &mut a, &mut t, vec![], none);
+    }
+    window_frame(&ctx, &mut a, &mut t, vec![], none);
+    super::with(|st| {
+        assert!(st.log.iter().any(|e| matches!(e, Entry::Assistant(s) if s.contains("the whole reply"))), "the reply arrives");
+        assert_eq!(st.input, "an unsent draft");
+    });
 }
 
 #[test]
@@ -730,8 +770,15 @@ fn drawn(s: &egui::Shape, clip: Rect, out: &mut Vec<(String, Rect, Rect)>) {
 
 #[test]
 fn an_empty_card_shows_all_its_examples_whole() {
+    use ddc_ui::Lang::{De, En, Es};
+    for lang in [En, De, Es] {
+        examples_whole(lang);
+    }
+}
+
+fn examples_whole(lang: ddc_ui::Lang) {
     let ctx = font_ctx();
-    let mut a = crate::shell::EditorApp::new(crate::editor::Editor::new_in_memory().unwrap(), None, "test".into());
+    let mut a = crate::layout_contract::app_in(lang);
     let mut t = 0.0;
     let none = egui::Modifiers::NONE;
     for _ in 0..3 {
@@ -758,7 +805,9 @@ fn an_empty_card_shows_all_its_examples_whole() {
         })
         .collect();
     for (s, r, clip) in boxes {
-        assert!(clip.contains(r.min) && clip.contains(r.max), "cut: {s} {r:?} in {clip:?}");
+        // with the frame of the row around the text
+        let row = r.expand2(vec2(0.0, super::kit::space::SM - 1.0));
+        assert!(clip.contains_rect(row), "{lang:?} cut: {s} {row:?} in {clip:?}");
     }
     for _ in 0..12 {
         window_frame_at(800.0, &ctx, &mut a, &mut t, vec![], none);
@@ -896,7 +945,8 @@ fn tab_reaches_the_lines_buttons_before_the_input() {
     }
     let at = |label: &str| {
         let text = p.drawn.iter().find(|t| t.0 == label).expect("the button is drawn").1;
-        order.iter().position(|r| r.contains(text.center())).unwrap_or_else(|| panic!("{label} is not reached: {order:?}"))
+        // the button itself, not the window of this test around it
+        order.iter().position(|r| r.height() < 60.0 && r.contains(text.center())).unwrap_or_else(|| panic!("{label} is not reached: {order:?}"))
     };
     let (show, fill) = (at("Show the 2"), at("Let the AI fill them"));
     assert!(show < fill && input.is_some_and(|i| fill < i), "{show} {fill} {input:?}");
@@ -913,6 +963,7 @@ struct Pane {
     /// An Esc the card left to the drawing.
     esc_left: bool,
     w: f32,
+    h: f32,
     lang: ddc_ui::Lang,
 }
 
@@ -922,14 +973,14 @@ impl Pane {
         st.card.prefs = CardPrefs::fresh();
         // with no connection there is no input to type in
         st.profiles = vec![ddc_ai::fake::profile()];
-        Pane { ctx: font_ctx(), st, ed: crate::editor::Editor::new_in_memory().unwrap(), t: 0.0, drawn: vec![], esc_left: false, w: 400.0, lang: ddc_ui::Lang::En }
+        Pane { ctx: font_ctx(), st, ed: crate::editor::Editor::new_in_memory().unwrap(), t: 0.0, drawn: vec![], esc_left: false, w: 400.0, h: 600.0, lang: ddc_ui::Lang::En }
     }
 
     fn frame(&mut self, events: Vec<egui::Event>) -> Vec<super::Action> {
         self.t += 0.1;
         let th = ddc_ui::Theme::new(ddc_ui::Mode::Light, ddc_ui::Density::Compact);
         let cat = ddc_ui::Catalog::new(self.lang);
-        let w = self.w;
+        let (w, h) = (self.w, self.h);
         let (mut acts, mut hot, mut icons) = (vec![], None, ddc_ui::icons::IconCache::default());
         let raw = egui::RawInput {
             screen_rect: Some(Rect::from_min_size(pos2(0.0, 0.0), vec2(1000.0, 800.0))),
@@ -943,7 +994,7 @@ impl Pane {
             let _ = th.clone().apply(ctx);
             let cx = super::Cx { th: &th, cat: &cat, ed, view3d: false, palette_open: false };
             st.card.in_card = true;
-            super::tests_states::host(ctx, "ai.card.test", vec2(w, 600.0), |ui| {
+            super::tests_states::host(ctx, "ai.card.test", vec2(w, h), |ui| {
                 super::chat::panel(ui, st, &cx, &mut icons, &super::Facts::default(), &mut acts, &mut hot);
             });
             st.card.in_card = false;
@@ -1210,6 +1261,8 @@ fn in_a_very_low_window_tab_brings_every_example_into_sight() {
         window_frame(&ctx, &mut a, &mut t, vec![], none);
     }
     let mut left: Vec<String> = ["ai.start.ex1", "ai.start.ex2", "ai.suggest.check"].iter().map(|k| a.sh.cat.t(k)).collect();
+    assert_eq!(ctx.memory(|m| m.focused()), Some(super::chat::composer_id()), "Tab starts in the input");
+    let mut way = vec![];
     for _ in 0..40 {
         window_frame(&ctx, &mut a, &mut t, press(egui::Key::Tab, none), none);
         for _ in 0..8 {
@@ -1222,9 +1275,10 @@ fn in_a_very_low_window_tab_brings_every_example_into_sight() {
         for s in window_frame(&ctx, &mut a, &mut t, vec![], none).shapes {
             drawn(&s.shape, s.clip_rect, &mut texts);
         }
+        way.push(format!("{:?} {:?}", r.layer_id.id, r.rect));
         left.retain(|want| !texts.iter().any(|(s, at, clip)| s == want && r.rect.contains_rect(*at) && clip.contains_rect(*at)));
     }
-    assert!(left.is_empty(), "never whole under the keyboard: {left:?}");
+    assert!(left.is_empty(), "never whole under the keyboard: {left:?}, card {:?}, {way:#?}", cover());
 }
 
 #[test]
@@ -1307,10 +1361,44 @@ fn the_keyboard_opens_the_list_of_a_tag_and_reaches_its_last_element() {
 }
 
 #[test]
+fn the_cards_surface_and_its_handles_are_no_tab_stops() {
+    let ctx = font_ctx();
+    let mut a = crate::shell::EditorApp::new(crate::editor::Editor::new_in_memory().unwrap(), None, "test".into());
+    let mut t = 0.0;
+    let none = egui::Modifiers::NONE;
+    for _ in 0..3 {
+        window_frame(&ctx, &mut a, &mut t, vec![], none);
+    }
+    let card = egui::Id::new("ddc.ai.card");
+    let button = egui::Id::new("ddc.ai.card.button");
+    for (mode, unseen) in [
+        (Mode::Card, vec![card.with("move"), card.with("head"), card.with("edge.w"), card.with("edge.h")]),
+        (Mode::Collapsed, vec![button.with("move")]),
+    ] {
+        super::with(|st| {
+            st.profiles = vec![ddc_ai::fake::profile()];
+            st.open = true;
+            st.card.prefs = CardPrefs { mode, ..CardPrefs::fresh() };
+        });
+        for _ in 0..12 {
+            window_frame(&ctx, &mut a, &mut t, vec![], none);
+        }
+        let found: Vec<_> = unseen.iter().map(|id| ctx.read_response(*id).unwrap_or_else(|| panic!("{mode:?}: {id:?} is not there"))).collect();
+        for r in &found {
+            assert!(!r.sense.is_focusable(), "{mode:?}: Tab stops on the unseen {:?} {:?}", r.id, r.rect);
+        }
+        for r in &found {
+            assert!(r.sense.senses_click(), "{mode:?}: {:?} keeps the pointer from the drawing", r.id);
+        }
+    }
+}
+
+#[test]
 fn the_way_to_the_end_of_the_talk_never_lies_on_text() {
-    for (w, lang) in [(320.0, ddc_ui::Lang::En), (376.0, ddc_ui::Lang::En), (320.0, ddc_ui::Lang::Ar), (376.0, ddc_ui::Lang::Ar)] {
+    use ddc_ui::Lang::{Ar, En};
+    for (w, h, lang) in [(320.0, 600.0, En), (376.0, 600.0, En), (320.0, 600.0, Ar), (376.0, 600.0, Ar), (320.0, 340.0, En), (376.0, 340.0, Ar)] {
         let mut p = Pane::new();
-        (p.w, p.lang) = (w, lang);
+        (p.w, p.h, p.lang) = (w, h, lang);
         for i in 0..40 {
             p.st.log.push(Entry::User(format!("message {i} with enough words to run over more than one line of a narrow card")));
             p.st.log.push(Entry::Assistant(format!("answer {i} with enough words to run over more than one line of a narrow card")));
@@ -1318,21 +1406,28 @@ fn the_way_to_the_end_of_the_talk_never_lies_on_text() {
         p.settle();
         let wheel = egui::Event::MouseWheel {
             unit: egui::MouseWheelUnit::Point,
-            delta: vec2(0.0, 200.0),
+            delta: vec2(0.0, 37.0),
             modifiers: egui::Modifiers::NONE,
         };
-        for _ in 0..8 {
-            let _ = p.frame(vec![egui::Event::PointerMoved(pos2(160.0, 200.0)), wheel.clone()]);
-        }
-        p.settle();
         let label = ddc_ui::Catalog::new(lang).t("ai.card.jump");
         let label = ddc_ui::rtl::display(&label).into_owned();
-        let pill = p.drawn.iter().find(|t| t.0 == label).unwrap_or_else(|| panic!("{w} {lang:?}: no button"));
-        assert!(pill.2.contains_rect(pill.1), "{w} {lang:?}: the button is whole");
-        let room = pill.1.expand2(vec2(6.0, 2.0));
-        for (text, at, clip) in p.drawn.iter().filter(|t| t.0 != label) {
-            let seen = at.intersect(*clip);
-            assert!(!seen.is_positive() || !seen.intersects(room), "{w} {lang:?}: over {text:?}");
+        let mut shown = 0;
+        // at many places of the talk: a gap between two lines would hide the fault
+        for _ in 0..24 {
+            let over = p.drawn.iter().map(|(_, at, clip)| at.intersect(*clip)).filter(|r| r.is_positive());
+            let on = p.drawn.iter().filter(|t| t.0.contains("enough words")).map(|(_, at, clip)| at.intersect(*clip)).find(|r| r.is_positive());
+            let on = on.unwrap_or_else(|| panic!("{w} {h} {lang:?}: no text of the talk in sight, {:?}", over.collect::<Vec<_>>()));
+            let _ = p.frame(vec![egui::Event::PointerMoved(on.center()), wheel.clone()]);
+            p.settle();
+            let Some(pill) = p.drawn.iter().find(|t| t.0 == label) else { continue };
+            shown += 1;
+            assert!(pill.2.contains_rect(pill.1), "{w} {h} {lang:?}: the button is whole");
+            let room = pill.1.expand2(vec2(6.0, 2.0));
+            for (text, at, clip) in p.drawn.iter().filter(|t| t.0 != label) {
+                let seen = at.intersect(*clip);
+                assert!(!seen.is_positive() || !seen.intersects(room), "{w} {h} {lang:?}: over {text:?}");
+            }
         }
+        assert!(shown >= 8, "{w} {h} {lang:?}: the button stood {shown} times");
     }
 }
