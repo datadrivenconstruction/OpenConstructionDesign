@@ -274,19 +274,12 @@ mod tests {
     /// The language list shows every name in its own script, whatever the interface language is.
     #[test]
     fn every_language_name_can_be_read_in_every_language() {
-        let families = [
-            FontFamily::Proportional,
-            FontFamily::Monospace,
-            crate::theme::family(W_REGULAR),
-            crate::theme::family(crate::theme::W_MEDIUM),
-            crate::theme::family(crate::theme::W_SEMIBOLD),
-        ];
         for &l in Lang::ALL {
             for face in [UiFont::Sans, UiFont::Plex] {
                 let fd = font_definitions_for_lang(face, l);
                 for &named in Lang::ALL {
                     let text = crate::rtl::display_for(named.native_name(), l.is_rtl()).into_owned();
-                    for fam in &families {
+                    for fam in fd.families.keys() {
                         let miss: Vec<char> =
                             text.chars().filter(|c| !c.is_whitespace() && !covered(&fd, fam, *c)).collect();
                         assert!(miss.is_empty(), "{} list, {}: no glyph for {miss:?}", l.code(), named.code());
