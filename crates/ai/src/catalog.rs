@@ -2299,7 +2299,7 @@ static CATALOG: &[ToolSpec] = &[
     read("list_issues", "Saved issues: id, title, status, priority, assignee, element count. Says `N of M` when cut to limit (default 20).", list_issues),
     propose("update_elements", "Plan: set fields or parameters on a target.", update_elements).plan_item().with_effect(Effect::Overwrites),
     propose("replace_type", "Plan: change the type of a target.", replace_type).plan_item().with_effect(Effect::Overwrites),
-    propose("create_elements", "Plan: create elements of one category. Call describe_category first.", create_elements).plan_item().at_version(2),
+    propose("create_elements", "Plan: create elements of one category. Call describe_category first.", create_elements).plan_item().at_version(3),
     propose(UNDERLAY_TRACE, UNDERLAY_TRACE_HELP, underlay_trace).plan_item(),
     propose(PLAN_FROM_IMAGE, PLAN_FROM_IMAGE_HELP, plan_from_image).plan_item().at_version(2),
     propose("delete_elements", "Plan: delete a target.", delete_elements).plan_item().with_effect(Effect::Overwrites),
