@@ -21,7 +21,7 @@ def go(name, body):
         print(name, "timeout", flush=True)
 
 
-for size in ("1280x800", "1920x1080"):
+for size in ("1280x800",):
     for kind, pre in (("plain", ""), ("wait", "frames 30\n"), ("fit", "fit\nframes 8\n")):
         w = size.split("x")[0]
         head = f"size {size}\nscale 1\nlang en\ntheme light\n{pre}"
