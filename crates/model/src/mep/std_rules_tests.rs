@@ -441,12 +441,19 @@ fn a_drain_that_climbs_against_the_flow_is_refused_with_that_reason() {
 
 #[test]
 fn a_drain_with_no_height_between_a_device_and_the_outlet_is_refused_with_that_reason() {
-    use crate::CompSpec;
+    use crate::{CompHost, CompSpec, LayerSpec, WallSpec};
     let (mut m, s, ids) = drains(&[vec![(50.0, 0.0, 1.0), (50.0, 0.0, 0.0)]]);
     let l = m.level_list().unwrap()[0].0;
+    let layers = [LayerSpec { material: "Concrete".into(), thickness: 0.2 }];
+    let wall_type = m.add_wall_type("W200", &layers).unwrap();
+    let (a, b) = ((0.0, 0.0), (4.0, 0.0));
+    let wall = WallSpec { a, b, level: l, base_offset: 0.0, height: 3.0, wall_type, offset0: None };
+    let w = m.add_wall(&wall).unwrap();
     let f = m.load_library_family("WC").unwrap();
     let t = m.comp_type_id(f, "Floor 650").unwrap().unwrap();
-    m.add_component(&CompSpec::at(l, t, 0.0, 0.0)).unwrap();
+    let mut wc = CompSpec::at(l, t, 2.0, 0.1);
+    wc.host = CompHost::Wall(w);
+    m.add_component(&wc).unwrap();
     let ports = m.component_ports(None).unwrap();
     let p = ports.iter().find(|p| p.system == Some(SystemKind::Sanitary)).unwrap();
     // the pipe stops 12 mm under the connector, as a finished floor leaves it
