@@ -1,0 +1,43 @@
+name: app-build
+# Throwaway: builds the Windows program from this branch and keeps it as a run artifact. No release.
+on:
+  push:
+    branches: ['pick/app-build-*']
+permissions:
+  contents: read
+env:
+  CARGO_TERM_COLOR: never
+  CARGO_INCREMENTAL: "0"
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: toolchain
+        shell: bash
+        run: |
+          rustup toolchain install 1.95.0 --profile minimal
+          rustup default 1.95.0
+      - name: build
+        shell: bash
+        run: cargo build --release --locked -p ddc-app -p ddc-cli
+      - name: build ddc with the ERP link
+        shell: bash
+        run: cargo build --release --locked -p ddc-cli --features link
+      - name: smoke test
+        shell: bash
+        run: |
+          target/release/ddc --version
+          ! target/release/ddc gen 2>&1 | grep -q "no ERP link"
+          target/release/ddc-app --help > /dev/null
+      - name: package
+        shell: bash
+        run: |
+          mkdir -p pkg
+          cp LICENSE NOTICE README.md THIRD_PARTY_LICENSES.txt target/release/ddc-app.exe target/release/ddc.exe pkg/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OpenConstructionDesign-1.6.2-windows-x64
+          path: pkg
+          retention-days: 14
