@@ -1,0 +1,58 @@
+{
+ "ai.totals.openings_out": "Los huecos están descontados",
+ "ai.totals.openings_in": "Los huecos están incluidos",
+ "ai.totals.count": {
+  "one": "# elemento",
+  "other": "# elementos"
+ },
+ "ai.totals.not_measured": {
+  "one": "# elemento no tiene área ni volumen",
+  "other": "# elementos no tienen área ni volumen"
+ },
+ "ai.totals.empty": "Ningún elemento de este resultado está ahora en el modelo",
+ "ai.totals.erp": "Falta para el ERP",
+ "ai.totals.erp_ok": "La revisión para el ERP no encontró nada que falte aquí",
+ "ai.totals.stops": "Detiene el paquete",
+ "ai.totals.note": "Nota",
+ "ai.totals.go": "Ir a los elementos",
+ "ai.totals.go.tip": "Seleccionar y acercar los elementos de este hallazgo",
+ "ai.totals.go.none": "Estos elementos no se pueden seleccionar en las vistas",
+ "ai.totals.more": {
+  "one": "# más",
+  "other": "# más"
+ },
+ "ai.totals.assumed": "Supuesto por la IA, sin confirmar",
+ "ai.params.empty": "Estos elementos no tienen ningún valor que cambiar aquí",
+ "ai.params.many": "Este resultado tiene demasiados elementos para cambiarlos aquí. El límite es {n}",
+ "ai.params.hint": "Mueva un control para ver una vista previa. El modelo no cambia",
+ "ai.params.layer": "{type}: capa {material}",
+ "ai.params.refused": "El editor lo rechaza: {e}",
+ "ai.params.waiting": "Actualizando la vista previa",
+ "ai.params.unwritten": "Solo vista previa. No está escrito en el modelo",
+ "ai.params.apply": "Aplicar",
+ "ai.params.apply.tip": "Escribir estos valores en el modelo en un solo paso de deshacer",
+ "ai.params.apply.none": "Mueva primero un control",
+ "ai.params.apply.choose": "Elija primero qué pasa con los otros muros",
+ "ai.params.apply.refused": "El editor rechaza este valor. Cámbielo o restablézcalo",
+ "ai.params.reset": "Restablecer",
+ "ai.params.reset.tip": "Descartar estos valores y la vista previa",
+ "ai.params.slider.tip": "Arrastre o use las teclas de flecha",
+ "ai.params.varies": "Valores distintos",
+ "ai.params.varies.tip": "Los elementos tienen valores distintos. Escriba uno en el campo para aplicarlo a todos",
+ "ai.params.bad_number": "No es un número",
+ "ai.params.field.tip": "Escriba un valor y pulse Intro",
+ "ai.params.ai_set": "Valor de la IA: {v}",
+ "ai.params.shared": {
+  "one": "# muro más tiene este tipo y también cambiaría",
+  "other": "# muros más tienen este tipo y también cambiarían"
+ },
+ "ai.params.shared_stacks": {
+  "one": "# tipo de muro apilado usa este tipo y también cambiaría",
+  "other": "# tipos de muro apilado usan este tipo y también cambiarían"
+ },
+ "ai.params.share_all": "Cambiarlos todos",
+ "ai.params.share_all.tip": "Cambiar el propio tipo: todos los muros de este tipo tendrán el nuevo espesor",
+ "ai.params.share_new": "Tipo nuevo para estos",
+ "ai.params.share_new.tip": "Crear una copia del tipo para los muros de este resultado. Los otros muros no cambian",
+ "ai.params.stale": "El modelo cambió. Revise los valores y aplique de nuevo"
+}
