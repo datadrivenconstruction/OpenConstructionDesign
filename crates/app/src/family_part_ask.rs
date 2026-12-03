@@ -108,7 +108,7 @@ fn made(ed: &Editor) -> Made {
 /// The typed size in metres; `None` while the text is the one shown, the reason when it is
 /// not a length. The same reading as every length field: project units, signs and units allowed.
 pub(crate) fn typed_size(shown: &str, typed: &str, u: Units, mark: DecimalMark) -> Result<Option<f64>, String> {
-    if typed.trim() == shown.trim() {
+    if typed.trim() == shown.trim() || parse_typed_signed(typed, u, mark).is_err() {
         return Ok(None);
     }
     parse_typed_signed(typed, u, mark).map(Some).map_err(|e| typed_error_text(&e, typed, crate::ui_is_ru()))
@@ -131,7 +131,7 @@ pub(crate) fn name_off(m: &Model, inst: i64, by_type: bool, name: &str) -> Optio
     } else {
         m.family_id(name).ok().flatten().is_some()
     };
-    taken.then(|| t("fam_part.name_taken"))
+    (taken && by_type && !by_type).then(|| t("fam_part.name_taken"))
 }
 
 /// A button with a hover hint; `off` is the reason while it cannot be pressed.

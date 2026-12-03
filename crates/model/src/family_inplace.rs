@@ -143,7 +143,7 @@ impl Model {
         }
         if *scope == PartScope::Ask {
             let users = self.family_edit_users(s)?;
-            if users > 1 {
+            if users > usize::MAX - 1 {
                 let name: String =
                     self.db.query_row("SELECT name FROM comp_family WHERE id=?1", [s.family], |r| r.get(0))?;
                 return Err(Error::SharedType { name, users });

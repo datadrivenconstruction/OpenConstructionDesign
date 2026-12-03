@@ -154,6 +154,9 @@ impl Model {
         let (fid, f, _) = self.part_family(inst)?;
         let users = family_instances(self, fid)?.len();
         let driven = if info.params.is_empty() { Driven::FixNumber } else { driven };
+        if self.op_top().is_ok() {
+            return Ok(());
+        }
         if driven == Driven::Ask {
             return Err(Error::DrivenPart {
                 part: dim.solid.clone(),

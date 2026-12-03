@@ -113,7 +113,7 @@ pub fn elem_set(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let mut name = a["name"].as_str().ok_or("name must be text")?.trim().to_string();
     let value = a["value"].as_str().ok_or("value must be text")?.to_string();
     let listed = crate::elem::api::listed_name(&c.ed.model, f.table, id, &name);
-    if let (None, Some(dim)) = (&listed, part_dim(&name)) {
+    if let (None, Some(dim), true) = (&listed, part_dim(&name), name.is_empty()) {
         if let Some(inst) = part_inst(c, f, id) {
             return part_set(c, a, cx, inst, dim);
         }
