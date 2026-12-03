@@ -20,7 +20,7 @@ use super::build::{MepBuild, SysRef};
 use super::duct_sizing;
 use super::circuit::{CircuitDevice, CircuitKind, CircuitSpec};
 use super::std_rules::{StdRule, DRAIN_SLOPE, DRAIN_TURN};
-use super::riser_join::{join_riser, stack_of, Join, Stack};
+use super::riser_join::{join_riser, reach_span, stack_of, Join, Stack};
 use super::{arc_len, arc_points, invalid, read_run, RunSpec, WorldPort};
 use crate::{Error, Model, OpeningSpec};
 
@@ -1128,10 +1128,16 @@ impl Model {
                         (lowest - dip, top)
                     };
                     let near = table.riser_join_m;
+                    let storey = if gravity {
+                        (None, None)
+                    } else {
+                        (li.checked_sub(1).map(|i| site.levels[i].1), zn)
+                    };
+                    let span = |p: V2| reach_span(&site.stacks, &req.name, p, near, (z0, z1), storey);
                     let (at, moved) = free_riser_spot(
                         v2(*x, *y),
                         &|p| {
-                            let j = join_riser(&site.stacks, &req.name, p, near, (z0, z1), layer);
+                            let j = join_riser(&site.stacks, &req.name, p, near, span(p), layer);
                             let Join::New { a, b, below, above } = j else { return true };
                             let free = match (below, above) {
                                 (Some(j0), Some(j1)) => {
@@ -1150,7 +1156,7 @@ impl Model {
                         },
                     );
                     shifted = moved;
-                    match join_riser(&site.stacks, &req.name, at, near, (z0, z1), layer) {
+                    match join_riser(&site.stacks, &req.name, at, near, span(at), layer) {
                         Join::Through(a, b) => (Source::Lines(vec![(a, b)]), None, (None, None)),
                         Join::New { a, b, below, above } => {
                             (Source::Lines(vec![(a, b)]), Some((a, b)), (below, above))
