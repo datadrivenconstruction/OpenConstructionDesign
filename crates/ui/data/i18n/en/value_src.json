@@ -46,5 +46,6 @@
  "value_source.tip.page": "Page {n}",
  "value_source.tip.conf": "Confidence {p}%",
  "value_source.tip.att": "Attached document #{id}",
- "value_source.precise": "Precise mode: AI families must cite every dimension"
+ "value_source.precise": "AI families: every size names its source",
+ "value_source.precise_hint": "The assistant must say where each size comes from. A family without that is refused."
 }

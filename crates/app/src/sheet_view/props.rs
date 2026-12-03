@@ -123,6 +123,16 @@ pub(super) fn props_window(
                 }
                 let th = ddc_ui::theme::of(ui.ctx());
                 let th = &*th;
+                if p.id.is_none() {
+                    ui.label(th.rich(Role::Caption, &msg(ru, "sheets.new.empty_hint", &[])));
+                    if widgets::Button::secondary(&msg(ru, "cmd.view.drawing_set", &[]))
+                        .show(ui, th)
+                        .clicked()
+                    {
+                        with(|s| s.dset = Some(DsetDialog::for_lang(ru)));
+                        out = Some(None);
+                    }
+                }
                 let bad_number = number_block(ed, ru, p.id, &p.def.number).is_some();
                 text_row(ui, th, tr(ru, "shv.number"), "sheet.props.number", &mut p.def.number, "", bad_number);
                 text_row(ui, th, tr(ru, "shv.name_2"), "sheet.props.name", &mut p.def.name, "", false);

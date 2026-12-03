@@ -58,15 +58,6 @@ pub fn tip(s: &ValueSrc, ru: bool) -> String {
 }
 
 /// The project's precise mode: AI family drafts must cite every dimension. One undo step.
-pub fn precise_toggle(ui: &mut egui::Ui, ed: &mut Editor, ru: bool) {
-    let th = ddc_ui::theme::of(ui.ctx());
-    let mut on = ed.model.precise_sources();
-    let label = crate::tr_str(ru, "value_source.precise");
-    if ddc_ui::widgets::checkbox(ui, &th, &mut on, &label).changed() {
-        set_precise(ed, on);
-    }
-}
-
 pub fn set_precise(ed: &mut Editor, on: bool) {
     let f = move |m: &mut Model| m.set_precise_sources(on);
     if let Err(e) = ed.run_op(OpFn(Arc::new(f))) {
