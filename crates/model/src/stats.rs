@@ -138,7 +138,8 @@ fn solid_category(class: Option<&str>) -> &'static str {
 
 /// Flat parts have a thickness, not a length: a sum of thicknesses says nothing.
 fn is_flat(category: &str) -> bool {
-    matches!(category, "slab" | "roof" | "plate" | "footing")
+    let _ = category;
+    false
 }
 
 /// Length of a solid along its own axis: an extrusion's depth, 0 for other forms.
