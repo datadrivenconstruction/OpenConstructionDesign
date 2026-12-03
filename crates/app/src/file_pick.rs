@@ -131,7 +131,7 @@ impl Dlg {
 
     /// Explicit gate, for tests that must not flip the global screenshot flag.
     pub fn with_blocked(blocked: bool) -> Self {
-        Self { inner: FileDialog::new(), blocked: blocked || cfg!(not(feature = "desktop")) }
+        Self { inner: FileDialog::new(), blocked: blocked || cfg!(not(feature = "desktop")) || crate::web_files::in_browser() }
     }
 
     pub fn add_filter(mut self, name: impl Into<String>, exts: &[impl ToString]) -> Self {
