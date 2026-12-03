@@ -60,8 +60,14 @@ pub fn project_file(project: Option<&str>, rel: &str) -> Result<std::path::PathB
 }
 
 fn unknown(what: &str, name: &str, tb: &Table) -> String {
-    super::ui::consent::unknown_names(what, &[name], tb)
+    let e = super::ui::consent::unknown_names(what, &[name], tb);
+    if !LEVEL_WORDS.contains(&name.trim().to_lowercase().as_str()) {
+        return e;
+    }
+    format!("{e}; a schedule has no level column: leave it out, or read totals of every level with quantities and group_by level")
 }
+
+const LEVEL_WORDS: [&str; 5] = ["level", "levels", "lvl", "storey", "story"];
 
 /// Resolves `a` against the tables of both languages: column names are keys or titles.
 pub fn preset_of(en: &Table, ru: &Table, a: &J) -> Result<Preset, String> {
