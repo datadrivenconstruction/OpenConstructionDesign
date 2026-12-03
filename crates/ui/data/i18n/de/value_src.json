@@ -40,5 +40,7 @@
  "origin.unknown": "nicht im Verlauf",
  "origin.held": "Von Hand geändert: ein neuer Lauf des Rezepts lässt es unverändert",
  "origin.rebuilt": "Ein neuer Lauf des Rezepts baut es neu; von Hand ändern, um es zu behalten",
- "origin.ai_values": "Werte von der KI: {n}, nicht geprüft: {open}"
+ "origin.ai_values": "Werte von der KI: {n}, nicht geprüft: {open}",
+ "value_source.precise": "KI-Familien: jedes Maß nennt seine Quelle",
+ "value_source.precise_hint": "Der Assistent muss sagen, woher jedes Maß stammt. Ohne diese Angabe wird die Familie abgelehnt."
 }

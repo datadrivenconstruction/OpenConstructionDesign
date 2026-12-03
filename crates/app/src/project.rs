@@ -483,6 +483,8 @@ pub struct ProjectState {
     /// Saved selection filters in the file ([`filters_mark`]): `meta` rows, not journal content.
     saved_filters: u64,
     path: Option<PathBuf>,
+    /// Name the page around the browser editor gives the project (no file there).
+    host_name: Option<String>,
     read_only: bool,
     lock: Option<ProjectLock>,
     work: Option<WorkFile>,
@@ -1008,10 +1010,18 @@ impl Editor {
         dirty
     }
 
-    /// File name of the open project; `None` while untitled.
+    /// File name of the open project, else the name of the host page; `None` while untitled.
     pub fn project_name(&self) -> Option<String> {
-        let n = self.project.path()?.file_name()?;
-        Some(n.to_string_lossy().into_owned())
+        let Some(p) = self.project.path() else {
+            return self.project.host_name.clone();
+        };
+        Some(p.file_name()?.to_string_lossy().into_owned())
+    }
+
+    /// The host page names the model it just loaded (browser); a blank name is none.
+    pub fn set_host_name(&mut self, name: &str) {
+        let n = name.trim();
+        self.project.host_name = (!n.is_empty()).then(|| n.to_string());
     }
 }
 
@@ -1494,6 +1504,19 @@ mod tests {
         e.open_project(&p).unwrap();
         assert_eq!(e.model.current_phase().unwrap(), first);
         let _ = std::fs::remove_dir_all(d);
+    }
+
+    #[test]
+    fn the_host_page_names_a_project_without_a_file() {
+        let mut ed = crate::editor::Editor::new_in_memory().unwrap();
+        assert_eq!(ed.project_name(), None);
+        ed.set_host_name(" Wohnhaus ");
+        assert_eq!(ed.project_name().as_deref(), Some("Wohnhaus"));
+        ed.set_host_name("  ");
+        assert_eq!(ed.project_name(), None);
+        ed.set_host_name("Wohnhaus");
+        ed.replace_model(Model::open(":memory:").unwrap()).unwrap();
+        assert_eq!(ed.project_name(), None, "another model has another name");
     }
 
     #[test]
