@@ -284,7 +284,7 @@ impl EditorApp {
                             let (r, _) = ui
                                 .allocate_exact_size(egui::vec2(10.0, 16.0), egui::Sense::hover());
                             ui.painter().circle_filled(r.center(), 4.0, col);
-                            if ui.selectable_label(false, ddc_ui::rtl::display(&f.path()).into_owned()).clicked() {
+                            if ui.selectable_label(false, f.path()).clicked() {
                                 pick = Some(i);
                             }
                         });

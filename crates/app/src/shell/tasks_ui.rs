@@ -241,7 +241,7 @@ pub fn pill(ui: &mut egui::Ui, th: &Theme, c: &Catalog, v: &JobView, keep: f32) 
         && ui
             .add_enabled(
                 !v.cancelling,
-                egui::Button::new(RichText::new(display(&c.t("job.cancel"))).font(th.font(Role::Caption)))
+                egui::Button::new(RichText::new(c.t("job.cancel")).font(th.font(Role::Caption)))
                     .frame(false),
             )
             .clicked()
@@ -301,7 +301,7 @@ fn end_pill(
 ) -> Option<PillAct> {
     let mut act = None;
     if let Some(cmd) = end.retry {
-        let b = egui::Button::new(RichText::new(display(&c.t("job.retry"))).font(th.font(Role::Caption)))
+        let b = egui::Button::new(RichText::new(c.t("job.retry")).font(th.font(Role::Caption)))
             .frame(false);
         if ui.add(b).clicked() {
             act = Some(PillAct::Retry(cmd));
@@ -591,6 +591,24 @@ mod tests {
             end: None,
             ..JobView::default()
         }
+    }
+
+    /// What a screen reader is told is the plain text, whatever is painted.
+    #[test]
+    fn pill_buttons_are_named_in_plain_letters_in_arabic() {
+        use crate::layout_contract::probe;
+        let c = Catalog::new(ddc_ui::Lang::Ar);
+        let p = ddc_ui::rtl::with_rtl(true, || {
+            probe("pill_ar", |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    let th = ddc_ui::theme::of(ui.ctx());
+                    pill(ui, &th, &c, &job(1.0, false));
+                });
+            })
+        });
+        let cancel = c.t("job.cancel");
+        assert!(p.controls.iter().any(|x| x.label == cancel), "{:?}", p.controls.iter().map(|x| &x.label).collect::<Vec<_>>());
+        assert!(p.controls.iter().all(|x| !x.label.chars().any(|ch| matches!(ch as u32, 0xfb50..=0xfeff))));
     }
 
     #[test]
