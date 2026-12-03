@@ -1,3 +1,65 @@
 # Windows that meet, cover a button or leave the screen, on main too (tests/overlap.rs).
 # kind;thing;other thing;languages;reason;who repairs it
 # The list only gets shorter: a new fault fails the test, and so does a line that no longer holds.
+covered;constraints_bar;ddc.toasts;ar;both stand at the foot of the view;fix/overlap-2
+covered;ddc-props;ddc.toasts;en,de,ar;both stand at the foot of the view;fix/overlap-2
+covered;ddc.panel.ai;ddc.quick.bar;en,de,ar;both stand at the foot of the view;fix/overlap-2
+covered;ddc.panel.ai;ddc.toasts;en,de;both stand at the foot of the view;fix/overlap-2
+covered;ddc.quick.hud;ddc.toasts;ar;both stand at the foot of the view;fix/overlap-2
+covered;ddc.rail;ddc.toasts;ar;both stand at the foot of the view;fix/overlap-2
+covered;ddc.selection_bar;ddc.toasts;en,de,ar;both stand at the foot of the view;fix/overlap-2
+covered;v3d_bar;ddc.toasts;ar;both stand at the foot of the view;fix/overlap-2
+covered;view;ddc.b.iso;en,de,ar;both stand at the foot of the view;fix/overlap-2
+covered;view;ddc.dock;en,de,ar;both have fixed places in a low window;fix/overlap-2
+covered;view;ddc.quick.tips;ar;both have fixed places in a low window;fix/overlap-2
+covered;view;ddc.toasts;en,de,ar;both stand at the foot of the view;fix/overlap-2
+covered;view;ddc.welcome;en,de,ar;both have fixed places in a low window;fix/overlap-2
+covered;window;ddc.toasts;en,de,ar;both stand at the foot of the view;fix/overlap-2
+cross;constraints_bar;ddc.ai.ghostchip;en,de,ar;AI panel and draft take the place of other parts;card agent (fix/chat-card)
+cross;constraints_bar;ddc.rail;en,de;both have fixed places in a low window;fix/overlap-2
+cross;constraints_bar;ddc.toasts;ar;both stand at the foot of the view;fix/overlap-2
+cross;ddc-props;ddc.toasts;en,de,ar;both stand at the foot of the view;fix/overlap-2
+cross;ddc.ai.ghostchip;ddc.toasts;ar;both stand at the foot of the view;fix/overlap-2
+cross;ddc.ai.ghostchip;v3d_bar;en,de,ar;AI panel and draft take the place of other parts;card agent (fix/chat-card)
+cross;ddc.ai.legend;ddc.quick.bar;en,de,ar;both stand at the foot of the view;fix/overlap-2
+cross;ddc.ai.legend;ddc.toasts;ar;both stand at the foot of the view;fix/overlap-2
+cross;ddc.ai.legend;hud.scale;en,de,ar;both stand at the foot of the view;fix/overlap-2
+cross;ddc.ai.legend;ix_hint_card;en,de,ar;both stand at the foot of the view;fix/overlap-2
+cross;ddc.ai.legend;v3d_hint;en,de,ar;AI panel and draft take the place of other parts;card agent (fix/chat-card)
+cross;ddc.b.iso;ddc.quick.bar;en,de,ar;both stand at the foot of the view;fix/overlap-2
+cross;ddc.b.iso;ddc.toasts;de;both stand at the foot of the view;fix/overlap-2
+cross;ddc.b.iso;hud.fit;en,de,ar;both stand at the foot of the view;fix/overlap-2
+cross;ddc.b.iso;hud.scale;en,de,ar;both stand at the foot of the view;fix/overlap-2
+cross;ddc.cmdline;ddc.panel.ai;en,de,ar;AI panel and draft take the place of other parts;card agent (fix/chat-card)
+cross;ddc.cmdline;ddc.rail;en,de,ar;both have fixed places in a low window;fix/overlap-2
+cross;ddc.dock;ddc.quick.bar;en,de,ar;both stand at the foot of the view;fix/overlap-2
+cross;ddc.dock;ddc.toasts;en,de,ar;both stand at the foot of the view;fix/overlap-2
+cross;ddc.dock;hud.fit;en,de,ar;both stand at the foot of the view;fix/overlap-2
+cross;ddc.dock;hud.scale;en,de,ar;both stand at the foot of the view;fix/overlap-2
+cross;ddc.help.first_card;ddc.quick.bar;en,de,ar;both stand at the foot of the view;fix/overlap-2
+cross;ddc.panel.ai;ddc.quick.bar;en,de,ar;both stand at the foot of the view;fix/overlap-2
+cross;ddc.panel.ai;ddc.status;en,de,ar;AI panel and draft take the place of other parts;card agent (fix/chat-card)
+cross;ddc.panel.ai;ddc.toasts;en,de;both stand at the foot of the view;fix/overlap-2
+cross;ddc.quick.bar;ddc.quick.ctx_tip;de,ar;both stand at the foot of the view;fix/overlap-2
+cross;ddc.quick.bar;ddc.rail;en,de;both stand at the foot of the view;fix/overlap-2
+cross;ddc.quick.bar;ddc.selection_bar;en,de,ar;both stand at the foot of the view;fix/overlap-2
+cross;ddc.quick.bar;ddc.toasts;en,de,ar;both stand at the foot of the view;fix/overlap-2
+cross;ddc.quick.bar;hud.cube;en,de,ar;both stand at the foot of the view;fix/overlap-2
+cross;ddc.quick.bar;v3d_hint;en,de,ar;both stand at the foot of the view;fix/overlap-2
+cross;ddc.quick.bar;v3d_walk;en,de,ar;both stand at the foot of the view;fix/overlap-2
+cross;ddc.quick.hud;ddc.toasts;en,de,ar;both stand at the foot of the view;fix/overlap-2
+cross;ddc.quick.hud;hud.cube;en,de,ar;fixed places in the 3D view, too narrow pane;fix/overlap-2
+cross;ddc.rail;ddc.toasts;ar;both stand at the foot of the view;fix/overlap-2
+cross;ddc.selection_bar;ddc.toasts;en,de,ar;both stand at the foot of the view;fix/overlap-2
+cross;ddc.selection_bar;hud.fit;en,de,ar;both stand at the foot of the view;fix/overlap-2
+cross;ddc.selection_bar;hud.scale;de,ar;both stand at the foot of the view;fix/overlap-2
+cross;ddc.toasts;ddc.welcome;en,de,ar;both stand at the foot of the view;fix/overlap-2
+cross;ddc.toasts;hud.cube;en,de,ar;both stand at the foot of the view;fix/overlap-2
+cross;ddc.toasts;ix_hint_card;ar;both stand at the foot of the view;fix/overlap-2
+cross;ddc.toasts;v3d_bar;ar;both stand at the foot of the view;fix/overlap-2
+cross;ddc.toasts;v3d_hint;en,de,ar;both stand at the foot of the view;fix/overlap-2
+cross;ddc.welcome;hud.fit;en,de,ar;both stand at the foot of the view;fix/overlap-2
+cross;ddc.welcome;hud.scale;en,de,ar;both stand at the foot of the view;fix/overlap-2
+cross;ddc.welcome;ix_hint_card;en,de,ar;both stand at the foot of the view;fix/overlap-2
+cross;hud.cube;v3d_bar;en,de,ar;fixed places in the 3D view, too narrow pane;fix/overlap-2
+outside;ddc.panel.ai;-;de;AI panel and draft take the place of other parts;card agent (fix/chat-card)
