@@ -817,3 +817,46 @@ fn second_part_takes_the_properties_but_not_the_key() {
     assert_eq!(prop(new, crate::KEY_PROP), None);
     assert_eq!(prop(b, crate::KEY_PROP).as_deref(), Some("b1/beam"));
 }
+
+#[test]
+fn outer_ends_of_a_split_beam_keep_their_joint_and_the_cut_ends_meet() {
+    let mut f = fx();
+    let b = f.make("beam");
+    f.m.db.execute("UPDATE beam SET join_start='miter',join_end='miter' WHERE id=?1", [b]).unwrap();
+    let new = f.m.split_line("beam", b, (3.0, 0.0)).unwrap();
+    let joint = |id: i64| -> (String, String) {
+        f.m.db
+            .query_row("SELECT join_start,join_end FROM beam WHERE id=?1", [id], |r| {
+                Ok((r.get(0)?, r.get(1)?))
+            })
+            .unwrap()
+    };
+    assert_eq!(joint(b), ("miter".into(), "none".into()));
+    assert_eq!(joint(new), ("none".into(), "miter".into()));
+    let (first, second) = (ends(&f.m, "beam", b), ends(&f.m, "beam", new));
+    assert_eq!(first.1, second.0);
+}
+
+#[test]
+fn undo_in_the_middle_goes_back_step_by_step_and_a_new_split_works() {
+    for kind in LINE_KINDS {
+        let mut f = fx();
+        let id = f.make(kind);
+        let start = rows(&f.m);
+        let new = f.m.split_line(kind, id, (4.0, 0.0)).unwrap();
+        let one = rows(&f.m);
+        f.m.split_line(kind, new, (5.0, 0.0)).unwrap();
+        let two = rows(&f.m);
+        f.m.undo().unwrap();
+        assert_eq!(rows(&f.m), one, "{kind}");
+        // the editor redoes by running the step again
+        f.m.split_line(kind, new, (5.0, 0.0)).unwrap();
+        assert_eq!(rows(&f.m).len(), two.len(), "{kind}");
+        f.m.undo().unwrap();
+        f.m.undo().unwrap();
+        assert_eq!(rows(&f.m), start, "{kind}");
+        f.m.split_line(kind, id, (2.0, 0.0)).unwrap();
+        f.m.undo().unwrap();
+        assert_eq!(rows(&f.m), start, "{kind}");
+    }
+}
