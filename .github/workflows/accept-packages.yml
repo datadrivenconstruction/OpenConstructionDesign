@@ -23,6 +23,7 @@ jobs:
         include:
           - {os: ubuntu-22.04, platform: linux-x64, asset: linux-x64.tar.gz}
           - {os: ubuntu-24.04, platform: linux-x64, asset: linux-x64.tar.gz}
+          - {os: ubuntu-22.04-arm, platform: linux-arm64, asset: linux-arm64-beta.tar.gz}
           - {os: macos-15, platform: macos-arm64, asset: macos-arm64-beta.tar.gz}
           - {os: macos-15-intel, platform: macos-x64, asset: macos-x64-beta.tar.gz}
           - {os: windows-latest, platform: windows-x64, asset: windows-x64.zip}

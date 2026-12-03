@@ -89,6 +89,9 @@ for fmt in ("ifc", "ifc4", "ifc2x3"):
         ok = c2 == 0
         e = f"{(OUT / f).stat().st_size} bytes, validator rc {c2}: {tail(o2 + e2)[-160:]}"
     rec(f"export {fmt} and validate", ok, f"rc {c} {tail(e)}")
+c, o, e = run(ddc, "open", "house.ddc", "--export", "pdf", "house.pdf", "--auto-sheets", "--force")
+head = (OUT / "house.pdf").read_bytes()[:5] if (OUT / "house.pdf").exists() else b""
+rec("export pdf (one plan sheet per level)", c == 0 and head == b"%PDF-", f"rc {c} {head!r} {tail(o + e)}")
 c, o, e = run(ddc, "info", "house_ifc.ifc", "--json")
 try:
     n = {k: v for k, v in json.loads(o)["levels"][0]["categories"].items()}
