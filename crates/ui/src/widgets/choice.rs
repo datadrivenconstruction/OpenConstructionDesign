@@ -60,12 +60,21 @@ fn paint_label(ui: &Ui, th: &Theme, rect: Rect, label: &str, enabled: bool) -> b
 
 /// Checkbox. Response is `changed()` when flipped.
 pub fn checkbox(ui: &mut Ui, th: &Theme, value: &mut bool, label: &str) -> Response {
-    check(ui, th, value, false, false, label)
+    check_in(ui, th, value, false, false, label, false)
+}
+
+/// Lines a wrapped checkbox label may take before the last one is elided.
+pub const WRAP_ROWS: usize = 4;
+
+/// Checkbox whose label wraps over up to `WRAP_ROWS` lines instead of being elided, for a caption
+/// longer than its column. The box stays level with the first line.
+pub fn checkbox_wrapped(ui: &mut Ui, th: &Theme, value: &mut bool, label: &str) -> Response {
+    check_in(ui, th, value, false, false, label, true)
 }
 
 /// Checkbox in the error state: the box border turns `error`.
 pub fn checkbox_error(ui: &mut Ui, th: &Theme, value: &mut bool, label: &str) -> Response {
-    check(ui, th, value, false, true, label)
+    check_in(ui, th, value, false, true, label, false)
 }
 
 /// Checkbox for a multi-selection whose elements disagree: shows a dash, a click turns it on.
@@ -76,18 +85,31 @@ pub fn checkbox_mixed(
     mixed: bool,
     label: &str,
 ) -> Response {
-    check(ui, th, value, mixed, false, label)
+    check_in(ui, th, value, mixed, false, label, false)
 }
 
-fn check(
+fn check_in(
     ui: &mut Ui,
     th: &Theme,
     value: &mut bool,
     mixed: bool,
     err: bool,
     label: &str,
+    wrap: bool,
 ) -> Response {
-    let (rect, text, mut resp, enabled) = allocate(ui, th, control::CHECK, label);
+    let lines = wrap.then(|| {
+        let w = (ui.available_width() - control::CHECK - space::SM).max(1.0);
+        super::text::elide_rows(ui, label, th.font(Role::Body), th.sem().text_primary, w, WRAP_ROWS)
+    });
+    let (rect, text, mut resp, enabled) = match &lines {
+        Some(g) => {
+            let h = ROW_H.max(g.size().y + 4.0);
+            let (rect, resp) = ui.allocate_exact_size(Vec2::new(ui.available_width(), h), Sense::click());
+            let text = Rect::from_min_max(egui::pos2(rect.left() + control::CHECK + space::SM, rect.top()), rect.max);
+            (rect, text, resp, ui.is_enabled())
+        }
+        None => allocate(ui, th, control::CHECK, label),
+    };
     if resp.clicked() {
         *value = if mixed { true } else { !*value };
         resp.mark_changed();
@@ -96,7 +118,7 @@ fn check(
     resp.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Checkbox, enabled, on, label));
     let s = th.sem();
     let b = Rect::from_center_size(
-        egui::pos2(rect.left() + control::CHECK / 2.0, rect.center().y),
+        egui::pos2(rect.left() + control::CHECK / 2.0, rect.top() + ROW_H / 2.0),
         Vec2::splat(control::CHECK),
     );
     let filled = (on || mixed) && enabled;
@@ -156,6 +178,13 @@ fn check(
         for q in pts {
             p.circle_filled(q, TICK_STROKE / 2.0, ink.color);
         }
+    }
+    if let Some(g) = lines {
+        let col = if enabled { s.text_primary } else { s.text_disabled };
+        let cut = g.elided || g.text().ends_with('…') && !label.ends_with('…');
+        let line = g.size().y / g.rows.len().max(1) as f32;
+        ui.painter().galley(egui::pos2(text.left(), text.top() + (ROW_H - line) / 2.0), g, col);
+        return if cut { resp.on_hover_text(label) } else { resp };
     }
     if paint_label(ui, th, text, label, enabled) {
         resp.on_hover_text(label)
@@ -747,6 +776,70 @@ mod tests {
             assert!(contrast(s.control_track, s.bg_panel) >= 3.0, "{mode:?} off track");
             assert!(contrast(s.border_control, s.bg_panel) >= 3.0, "{mode:?} box border");
             assert!(contrast(s.accent, s.bg_panel) >= 3.0, "{mode:?} on state");
+        }
+    }
+
+    /// A long caption wraps, never grows past `WRAP_ROWS` lines, and shows the whole text on hover
+    /// when the last line is elided.
+    #[test]
+    fn wrapped_checkbox_wraps_and_stops_at_its_rows() {
+        let height = |mode: Mode, width: f32, label: &str| {
+            let (ctx, th) = ready(mode);
+            let mut h = 0.0;
+            for _ in 0..2 {
+                let _ = ctx.run(
+                    RawInput { screen_rect: Some(Rect::from_min_size(egui::Pos2::ZERO, Vec2::new(1000.0, 1000.0))), ..Default::default() },
+                    |c| {
+                        egui::CentralPanel::default().show(c, |ui| {
+                            let mut on = false;
+                            h = ui.allocate_ui(Vec2::new(width, 900.0), |ui| checkbox_wrapped(ui, &th, &mut on, label).rect.height()).inner;
+                        });
+                    },
+                );
+            }
+            h
+        };
+        let words = |n: usize| "Precise mode cites every dimension ".repeat(n);
+        for mode in [Mode::Light, Mode::Dark] {
+            assert_eq!(height(mode, 600.0, "Precise mode"), ROW_H, "a short caption is one row");
+            let two = height(mode, 260.0, &words(2));
+            assert!(two > ROW_H, "{mode:?}: a caption wider than the column wraps: {two}");
+            let (a, b) = (height(mode, 260.0, &words(30)), height(mode, 260.0, &words(300)));
+            assert_eq!(a, b, "{mode:?}: the height stops at {WRAP_ROWS} rows");
+            assert!(a < ROW_H * 4.0 + 8.0, "{mode:?}: {a}");
+        }
+    }
+
+    /// The precise-mode caption of every language shows whole: wrapped in the narrow side panel it
+    /// stays under the row cap, so nothing is elided at the last line.
+    #[test]
+    fn precise_caption_fits_in_every_language() {
+        use crate::{Catalog, Lang};
+        let ctx = egui::Context::default();
+        let mut th = Theme::new(Mode::Light, Density::Compact);
+        for lang in Lang::ALL {
+            let text = Catalog::new(*lang).t("value_source.precise");
+            assert_ne!(text, "value_source.precise", "{}: no text", lang.code());
+            ctx.set_fonts(crate::theme::font_definitions_for_lang(crate::theme::UiFont::Sans, *lang));
+            // the label column of the side panel at 1280x800 is 236 px; 180 stands for a narrower window
+            for width in [236.0, 180.0] {
+                let mut rows = 0;
+                let mut cut = true;
+                for _ in 0..2 {
+                    let _ = ctx.run(
+                        RawInput { screen_rect: Some(Rect::from_min_size(egui::Pos2::ZERO, Vec2::new(800.0, 800.0))), ..Default::default() },
+                        |c| {
+                            th.apply(c);
+                            egui::CentralPanel::default().show(c, |ui| {
+                                let g = crate::widgets::text::elide_rows(ui, &text, th.font(Role::Body), th.sem().text_primary, width, WRAP_ROWS);
+                                rows = g.rows.len();
+                                cut = g.elided || g.text().ends_with('…') && !text.ends_with('…');
+                            });
+                        },
+                    );
+                }
+                assert!(!cut && rows < WRAP_ROWS, "{} at {width}: {rows} rows, cut {cut}: {text}", lang.code());
+            }
         }
     }
 }

@@ -1371,7 +1371,8 @@ fn project(ui: &mut Ui, s: &mut Settings, cx: &Cx<'_>, acts: &mut Vec<Action>) {
     }
     kit::caption(ui, th, &cat.t("ai.limit.auto_hint"));
     let mut precise = cx.ed.model.precise_sources();
-    if kit::checkbox(ui, th, &mut precise, &cat.t("value_source.precise")).changed() {
+    // a sentence: it wraps in the narrow panel and in every language
+    if ddc_ui::widgets::choice::checkbox_wrapped(ui, th, &mut precise, &cat.t("value_source.precise")).changed() {
         acts.push(Action::Precise(precise));
     }
     kit::caption(ui, th, &cat.t("value_source.precise_hint"));

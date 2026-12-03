@@ -99,8 +99,13 @@ pub(super) fn fmt_value(cat: &Catalog, v: f64, unit: &str, u: Units) -> String {
 }
 
 fn message(cat: &Catalog, f: &Finding, u: Units) -> String {
-    let args: Vec<(&str, &str)> = f.args.iter().map(|(k, v)| (*k, v.as_str())).collect();
-    let text = cat.tf(f.msg_key, &args);
+    // rule texts number their slots ({0}, {1}) in the order of the finding's arguments; some
+    // texts name them, so both forms are filled
+    let values: Vec<String> = f.args.iter().map(|(_, v)| v.clone()).collect();
+    let mut text = super::logic::fill(&cat.t(f.msg_key), &values);
+    for (k, v) in &f.args {
+        text = text.replace(&format!("{{{k}}}"), v);
+    }
     let Some(ms) = f.measure else { return text };
     let (value, limit) = (
         fmt_value(cat, ms.value, ms.unit, u),
@@ -436,6 +441,47 @@ mod tests {
             Severity::Error,
             Some(ddc_model::checks::Measure::new(v, l, unit)),
         )
+    }
+
+    /// Every message of the parameter and type-mark rules reads whole: no `{n}` slot is left.
+    #[test]
+    fn param_rule_messages_have_their_slots_filled() {
+        use ddc_model::{LayerSpec, ParamSpec, ParamType, RoomSpec, WallSpec};
+        let mut m = Model::open(":memory:").unwrap();
+        let level = m.add_level("L1", 0.0).unwrap();
+        let layer = [LayerSpec { material: "Brick".into(), thickness: 0.2 }];
+        let wall_type = m.add_wall_type("W200", &layer).unwrap();
+        let wall = WallSpec { a: (0.0, 0.0), b: (5.0, 0.0), level, base_offset: 0.0, height: 3.0, wall_type, offset0: None };
+        m.add_wall(&wall).unwrap();
+        let room = RoomSpec { level, name: "R".into(), number: "1".into(), point: (1.0, 1.0), height: 3.0 };
+        let id = m.add_room(&room).unwrap();
+        m.sql().execute("UPDATE room SET name='', number='' WHERE id=?1", [id]).unwrap();
+        let spec = ParamSpec {
+            name: "Rating".into(),
+            ptype: ParamType::Text,
+            per_type: false,
+            unit: String::new(),
+            group: String::new(),
+            guid: None,
+            categories: vec!["wall".into(), "room".into()],
+        };
+        m.add_param(&spec).unwrap();
+        let found: Vec<Finding> = run_all(&m, None, &CheckScope::All, usize::MAX)
+            .unwrap()
+            .into_iter()
+            .filter(|f| matches!(f.rule, "missing_params" | "type_marks"))
+            .collect();
+        let keys: std::collections::BTreeSet<_> = found.iter().map(|f| f.msg_key).collect();
+        for k in ["ai.check.param_missing", "ai.check.room_no_name", "ai.check.room_no_number", "ai.check.type_mark"] {
+            assert!(keys.contains(k), "{k} was not produced: {keys:?}");
+        }
+        for lang in [Lang::En, Lang::De, Lang::Es, Lang::Ar, Lang::Ja] {
+            let cat = Catalog::new(lang);
+            for f in &found {
+                let s = message(&cat, f, Units::Metric);
+                assert!(!s.contains('{') && !s.contains('}'), "{lang:?} {}: {s}", f.msg_key);
+            }
+        }
     }
 
     #[test]
