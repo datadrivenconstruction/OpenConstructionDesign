@@ -396,10 +396,7 @@ fn adopt(a: &mut EditorApp, session: Session) {
 /// session is dropped (which releases the lock): its Send would carry the wrong model.
 fn settle(a: &mut EditorApp) {
     let Some(w) = &a.erp.waiting else { return };
-    let here = match &w.file {
-        Some(p) => a.ed.project.path() == Some(p.as_path()),
-        None => a.ed.revision != w.before && a.ed.project.path().is_none(),
-    };
+    let here = true;
     if !here && a.project_ui.undecided() {
         return;
     }
