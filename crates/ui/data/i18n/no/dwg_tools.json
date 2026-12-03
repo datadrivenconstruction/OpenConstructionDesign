@@ -65,5 +65,8 @@
  "dwg_add.st.arc_bad": "De tre punktene ligger på én linje eller gjentas: ingen bue går gjennom dem",
  "dwg_add.st.text_added": "Tekst lagt til på laget {layer}",
  "dwg_add.st.circle_added": "Sirkel lagt til på laget {layer}",
- "dwg_add.st.arc_added": "Bue lagt til på laget {layer}"
+ "dwg_add.st.arc_added": "Bue lagt til på laget {layer}",
+ "dwg_add.length": "Lengde, m",
+ "dwg_add.length_hint": "klikk",
+ "dwg_add.length_tip": "Skrevet lengde: hvert klikk setter retningen, og neste punkt havner nøyaktig så langt fra det forrige. Tom: punktet er der du klikker"
 }

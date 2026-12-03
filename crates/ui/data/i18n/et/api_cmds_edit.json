@@ -12,7 +12,10 @@
  "api.cmd.create_level": "Loo tase meetrites antud kõrgusmärgiga",
  "api.cmd.edit_level": "Muuda taseme nime või kõrgust",
  "api.cmd.delete_level": "Kustuta tase",
+ "api.cmd.set_value_source": "Salvesta, kust väärtus pärineb",
  "api.cmd.place_rooms": "Paiguta ruum iga taseme suletud alasse",
+ "api.cmd.author_scene": "Loo kirjeldatud stseen tasanditest, ruumidest, avadest, põrandatest, katustest ja kandekonstruktsioonist ühe sammuga",
+ "api.cmd.create_room": "Loo ruum koos seinte, põranda, uste ja akendega ühe sammuga",
  "api.cmd.join_elements": "Ühenda, eralda või vaheta geomeetria ühendusi",
  "api.cmd.place_footings": "Paiguta iga taseme posti alla vundament",
  "api.cmd.create_terrain": "Loo maastik mõõdistuspunktidest või kaldpinnast",
@@ -21,5 +24,12 @@
  "api.cmd.generate_block": "Kavandab hoonekvartali kruntidele ühiste kruntimisreeglitega",
  "api.cmd.measure_save": "Salvestab mõõtmise vaatesse",
  "api.cmd.edit_mass": "Lisab massile ajaloosammu: tõmme, mustand, kest, ümardus, faas, nihe või jagamine",
- "api.cmd.mass_to_family": "Loob massi ajajoonest komponendiperekonna"
+ "api.cmd.mass_to_family": "Loob massi ajajoonest komponendiperekonna",
+ "api.cmd.make_family": "Loo sihtobjektist komponentide perekond; sihtobjektist saab üks eksemplar",
+ "api.cmd.elem_describe": "Loetle ühe elemendi kõik parameetrid koos liigi, ühiku ja väärtusega",
+ "api.cmd.elem_set": "Sea ühe elemendi üks parameeter",
+ "api.cmd.elem_set_type": "Anna elemendile teine tüüp või oma tüübi koopia",
+ "api.cmd.mate_connectors": "Ühenda kaks komponenti nende ühenduskohtades, teist liigutades",
+ "api.cmd.suggest_connections": "Tüübipõhised ühendused mis tahes materjalist liikmetele koos perekonna ja põhjusega",
+ "api.cmd.check_connections": "Ühenduste vahe-, serva- ja kokkupõrkeleiud koos parandusvihjetega"
 }

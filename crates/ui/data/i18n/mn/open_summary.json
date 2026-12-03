@@ -9,6 +9,7 @@
  "open_summary.no_report": "Энэ төсөлд импортын тайлан байхгүй",
  "open_summary.sec.native": "Засах боломжтой элементүүд: {n}",
  "open_summary.sec.mesh": "Сүлжээ болгон: {n}",
+ "open_summary.sec.approx": "Ойролцоолсон: {n}",
  "open_summary.sec.skipped": "Алгассан: {n}",
  "open_summary.sec.notes": "Тэмдэглэл: {n}",
  "open_summary.mesh_hint": "Сүлжээг зөөж устгаж болно, гэхдээ хэмжээг утгаар засах боломжгүй.",

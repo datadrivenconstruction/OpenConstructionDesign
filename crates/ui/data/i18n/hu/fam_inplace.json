@@ -1,0 +1,13 @@
+{
+ "cmd.mod.family_edit": "Család szerkesztése helyben",
+ "cmd.mod.family_finish": "Családszerkesztés befejezése",
+ "cmd.mod.family_cancel": "Családszerkesztés megszakítása",
+ "fam_inplace.already": "Már szerkeszt egy családot: előbb fejezze be vagy szakítsa meg",
+ "fam_inplace.one_instance": "Jelöljön ki egy családpéldányt",
+ "fam_inplace.edit_hint": "Szerkessze a részeket bármilyen eszközzel, majd fejezze be: minden példány frissül",
+ "fam_inplace.not_editing": "Nincs szerkesztett család",
+ "fam_inplace.updated": "A család minden példányban frissítve",
+ "fam_inplace.cancelled": "A családszerkesztés megszakítva",
+ "fam_inplace.bar_title": "Család szerkesztése helyben",
+ "fam_inplace.advanced": "Speciális szerkesztő"
+}

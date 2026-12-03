@@ -1,6 +1,6 @@
 {
- "complib.fam.mast_lift": "Mast Lift",
- "fam.name.mast_lift": "Mast Lift",
+ "complib.fam.mast_lift": "Mast lift",
+ "fam.name.mast_lift": "Mast lift",
  "gen.rule.steel.check.self_weight.desc": "Bigat ng tore sa itaas ng isang hiwa, kada metro ng taas.",
  "gen.rule.steel.check.self_weight.title": "Bigat ng bakal kada metro",
  "gen.rule.steel.check.strut_share.desc": "Bahagi ng puwersa ng chord na hawak ng horizontal sa node nito.",

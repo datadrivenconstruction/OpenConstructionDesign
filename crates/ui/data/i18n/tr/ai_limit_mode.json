@@ -19,6 +19,7 @@
  "ai.limit.name_output": "yanıt uzunluğu sınırı",
  "ai.limit.name_filtered": "model hizmetinin filtresi",
  "ai.limit.name_empty": "boş bir yanıt",
+ "ai.limit.name_repeat": "tekrarlanan reddedilmiş çağrı",
  "ai.plan.cut": "Plan eksik: tur şurada durdu: {what}. Daha önce biten her şey burada, ancak bazı bölümler eksik.",
  "ai.plan.cut_first": "Plan eksik. Buradan devam edin veya “Planı olduğu gibi uygula” seçeneğini işaretleyin.",
  "ai.plan.cut_accept": "Planı olduğu gibi uygula",

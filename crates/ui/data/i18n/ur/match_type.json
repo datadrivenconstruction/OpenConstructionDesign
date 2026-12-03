@@ -15,5 +15,7 @@
  "match_type.same": "پہلے سے یہی قسم ہے",
  "match_type.done": "قسم لاگو ہوئی: {n}",
  "match_type.done_skipped": "قسم لاگو ہوئی: {n}، چھوڑی گئی (پن یا پردہ): {skipped}",
- "match_type.failed": "قسم تبدیل نہیں ہوئی: {err}"
+ "match_type.failed": "قسم تبدیل نہیں ہوئی: {err}",
+ "match_type.kind.comp": "جزو",
+ "match_type.refuse.family": "دوسری فیملی: جزو صرف اپنی فیملی کی قسم لیتا ہے"
 }

@@ -190,5 +190,10 @@
  "unit.size_kb": "{n} KB",
  "unit.size_mb": "{n} MB",
  "settings.mesh_mem_val": "{used} / {cap} MB · {n}",
- "props.type_head": "Tüüp"
+ "props.type_head": "Tüüp",
+ "wall_ext.label": "Seina külg",
+ "wall_ext.exterior": "Välis",
+ "wall_ext.interior": "Sise",
+ "wall_ext.auto": "Automaatne",
+ "wall_ext.auto_is": "Automaatne ({side})"
 }

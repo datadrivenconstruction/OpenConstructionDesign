@@ -12,5 +12,6 @@
  "apply_verify.kind.created": "สร้าง",
  "apply_verify.kind.changed": "เปลี่ยน",
  "apply_verify.kind.deleted": "ลบ",
- "apply_verify.card.type_row": "ประเภท {type} · องค์ประกอบ {n} รับการเปลี่ยนแปลง"
+ "apply_verify.card.type_row": "ประเภท {type} · องค์ประกอบ {n} รับการเปลี่ยนแปลง",
+ "apply_verify.diff.beyond": "การเปลี่ยนแปลงหลัง {n} แถวแรกของฉบับร่างต่างจากที่นำไปใช้"
 }

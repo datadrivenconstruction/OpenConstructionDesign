@@ -9,27 +9,39 @@
  "rebar_hosts.kind.raft": "Płyta fundamentowa",
  "rebar_hosts.n.column": {
   "one": "# słup",
-  "other": "# słupów"
+  "few": "# słupy",
+  "many": "# słupów",
+  "other": "# słupa"
  },
  "rebar_hosts.n.beam": {
   "one": "# belka",
-  "other": "# belek"
+  "few": "# belki",
+  "many": "# belek",
+  "other": "# belki"
  },
  "rebar_hosts.n.wall": {
   "one": "# ściana",
-  "other": "# ścian"
+  "few": "# ściany",
+  "many": "# ścian",
+  "other": "# ściany"
  },
  "rebar_hosts.n.slab": {
   "one": "# płyta stropowa",
-  "other": "# płyt stropowych"
+  "few": "# płyty stropowe",
+  "many": "# płyt stropowych",
+  "other": "# płyty stropowej"
  },
  "rebar_hosts.n.footing": {
-  "one": "# stopa",
-  "other": "# stóp"
+  "one": "# stopa fundamentowa",
+  "few": "# stopy fundamentowe",
+  "many": "# stóp fundamentowych",
+  "other": "# stopy fundamentowej"
  },
  "rebar_hosts.n.raft": {
   "one": "# płyta fundamentowa",
-  "other": "# płyt fundamentowych"
+  "few": "# płyty fundamentowe",
+  "many": "# płyt fundamentowych",
+  "other": "# płyty fundamentowej"
  },
  "rebar_hosts.mixed_note": "Słupy i belki przyjmują pręty i strzemiona; ściany, płyty i fundamenty przyjmują siatkę. Zaznacz jedną grupę, aby dodać zbrojenie.",
  "rebar_hosts.why.mixed": "Zaznaczenie łączy słupy lub belki ze ścianami, płytami lub fundamentami. Zaznacz jedną grupę.",

@@ -1,0 +1,21 @@
+{
+ "fam_params.title": "族参数",
+ "fam_params.types": "类型",
+ "fam_params.tip_type": "类型参数：此类型的所有实例都随之变化。以 = 开头表示公式，例如 = Width / 2 - 50 mm",
+ "fam_params.tip_instance": "实例参数：仅作用于此实例。以 = 开头表示公式",
+ "fam_params.show_if": "显示条件",
+ "fam_params.body": "实体",
+ "fam_params.condition": "条件",
+ "fam_params.tip_condition": "条件成立时显示实体，例如 Width > 1200 mm；留空则始终显示",
+ "fam_params.dim": "尺寸转参数",
+ "fam_params.from": "起始平面",
+ "fam_params.to": "终止平面",
+ "fam_params.name": "参数",
+ "fam_params.tip_name": "新长度参数的名称；初始值为测得的距离，因此不会有任何移动",
+ "fam_params.instance": "实例参数",
+ "fam_params.make": "创建参数",
+ "fam_params.type": "类型",
+ "fam_params.copy": "复制表格",
+ "fam_params.paste_hint": "粘贴电子表格中的单元格：第一行为参数名，第一列为类型名",
+ "fam_params.paste": "应用粘贴的表格"
+}

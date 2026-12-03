@@ -7,7 +7,7 @@
  "ai.cost.charged": "списано {cost}",
  "ai.cost.tokens_split": "вход {in} · выход {out} · из кэша {cache}",
  "ai.cost.step_no": "шаг {n}",
- "ai.cost.file": "ai-turns",
+ "ai.cost.file": "ход-ИИ",
  "ai.cost.export_project": "Экспортировать все ходы",
  "ai.settings.from_list": "Размер контекста, самый длинный ответ и цены берутся из списка моделей сервера. Измените их в разделе «Дополнительно».",
  "ai.cost.plan_tokens": "Этот план: токенов {n}",

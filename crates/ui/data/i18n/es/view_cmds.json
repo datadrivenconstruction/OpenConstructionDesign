@@ -19,7 +19,7 @@
  "view_cmds.goto.kind.drafting": "Vista de dibujo",
  "view_cmds.goto.kind.sheet": "Hoja",
  "view_cmds.query.label": "Consulta",
- "view_cmds.query.hint": "walls height>3000 -> height=3200",
+ "view_cmds.query.hint": "muros altura>3000 -> altura=3200",
  "view_cmds.query.empty": "Escriba una consulta",
  "view_cmds.query.empty_hint": "Categoría y condiciones, por ejemplo: doors width>900, windows o doors L2. Añada -> campo=valor para cambiar el resultado.",
  "view_cmds.query.none": "Nada coincide",

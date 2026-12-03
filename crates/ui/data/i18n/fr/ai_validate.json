@@ -10,7 +10,9 @@
  "ai.issue.conflict": "Cet élément ne peut pas être exécuté : {0}",
  "ai.issue.too_large": "{0} éléments seraient modifiés, au-delà de la limite de {1}. Une autorisation est nécessaire",
  "ai.issue.replan_failed": "Le plan n'a pas pu être recalculé. Une nouvelle copie du modèle est en cours de création",
+ "ai.issue.card_partial": "La fiche liste les {0} premières des {1} lignes modifiées. Chaque modification est vérifiée et comparée à nouveau lors de l'application",
  "ai.issue.rule_more": "{1} autres constats de règles au-delà des {0} premiers ne sont pas listés. Lancez les vérifications sur le modèle pour tous les voir",
+ "ai.apply.parts": "{rows} lignes appliquées en {parts} parties, une seule étape d'annulation",
  "ai.apply.running": "Application du plan : {rows} lignes écrites, étape {step} sur {steps}",
  "ai.apply.busy": "Une application est en cours d'écriture : attendez qu'elle se termine",
  "ai.apply.starting": "Application du plan"

@@ -9,6 +9,7 @@
  "open_summary.no_report": "Бұл жобада импорт есебі жоқ",
  "open_summary.sec.native": "Өңделетін элементтер: {n}",
  "open_summary.sec.mesh": "Тор ретінде: {n}",
+ "open_summary.sec.approx": "Жуықталған: {n}",
  "open_summary.sec.skipped": "Өткізілді: {n}",
  "open_summary.sec.notes": "Ескертпелер: {n}",
  "open_summary.mesh_hint": "Торды жылжытуға және жоюға болады, бірақ оның өлшемін мәндермен өңдеуге болмайды",

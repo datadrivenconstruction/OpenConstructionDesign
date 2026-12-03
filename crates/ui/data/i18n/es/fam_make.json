@@ -1,0 +1,6 @@
+{
+ "cmd.mod.family_make": "Crear familia",
+ "fam_make.default_name": "Familia",
+ "fam_make.nothing_selected": "No hay nada seleccionado",
+ "fam_make.made": "Familia creada: la selección es ahora una instancia"
+}

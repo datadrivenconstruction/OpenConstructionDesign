@@ -26,6 +26,7 @@
  "orient_cube.menu.style": "Stile di visualizzazione",
  "orient_cube.menu.layout": "Layout",
  "orient_cube.menu.off": "Torna a una vista",
+ "orient_cube.menu.detail": "Livello di dettaglio",
  "orient_cube.detail.template": "Come il modello di vista",
  "orient_cube.detail.plan": "Impostato dal modello di vista della pianta",
  "orient_cube.empty.title": "Nessun prospetto per questo riquadro",

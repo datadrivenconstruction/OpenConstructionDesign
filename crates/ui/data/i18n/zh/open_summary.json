@@ -9,6 +9,7 @@
  "open_summary.no_report": "此项目没有导入报告",
  "open_summary.sec.native": "可编辑元素：{n}",
  "open_summary.sec.mesh": "作为网格：{n}",
+ "open_summary.sec.approx": "近似处理：{n}",
  "open_summary.sec.skipped": "已跳过：{n}",
  "open_summary.sec.notes": "备注：{n}",
  "open_summary.mesh_hint": "网格可以移动和删除，但其尺寸不能按数值编辑。",

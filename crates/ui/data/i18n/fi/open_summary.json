@@ -9,6 +9,7 @@
  "open_summary.no_report": "Tässä projektissa ei ole tuontiraporttia",
  "open_summary.sec.native": "Muokattavat elementit: {n}",
  "open_summary.sec.mesh": "Verkkoina: {n}",
+ "open_summary.sec.approx": "Likimääräistetty: {n}",
  "open_summary.sec.skipped": "Ohitettu: {n}",
  "open_summary.sec.notes": "Huomiot: {n}",
  "open_summary.mesh_hint": "Verkkoa voi siirtää ja poistaa, mutta sen kokoa ei voi muokata arvoilla.",

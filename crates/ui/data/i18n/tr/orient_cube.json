@@ -26,6 +26,7 @@
  "orient_cube.menu.style": "Görüntüleme stili",
  "orient_cube.menu.layout": "Düzen",
  "orient_cube.menu.off": "Tek görünüme dön",
+ "orient_cube.menu.detail": "Ayrıntı düzeyi",
  "orient_cube.detail.template": "Görünüm şablonu gibi",
  "orient_cube.detail.plan": "Planın görünüm şablonu belirler",
  "orient_cube.empty.title": "Bu bölme için cephe yok",

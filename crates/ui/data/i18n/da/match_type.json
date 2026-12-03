@@ -15,5 +15,7 @@
  "match_type.same": "Allerede denne type",
  "match_type.done": "Type anvendt: {n}",
  "match_type.done_skipped": "Type anvendt: {n}, sprunget over (fastgjort eller facade): {skipped}",
- "match_type.failed": "Type ikke ændret: {err}"
+ "match_type.failed": "Type ikke ændret: {err}",
+ "match_type.kind.comp": "komponent",
+ "match_type.refuse.family": "Anden familie: en komponent tager kun en type fra sin egen familie"
 }

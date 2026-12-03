@@ -1,0 +1,8 @@
+{
+ "ai_effort.depth": "Gondolkodás mélysége",
+ "ai_effort.depth_tip": "Mennyi ideig gondolkodik a modell a válasz előtt. A mélyebb gondolkodás lassabb és többe kerül. Ha a szolgáltatás nem támogatja, a beállításnak nincs hatása.",
+ "ai_effort.depth.auto": "Automatikus",
+ "ai_effort.depth.low": "Alacsony",
+ "ai_effort.depth.medium": "Közepes",
+ "ai_effort.depth.high": "Magas"
+}

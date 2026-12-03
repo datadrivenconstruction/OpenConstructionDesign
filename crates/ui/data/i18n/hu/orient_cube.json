@@ -26,6 +26,7 @@
  "orient_cube.menu.style": "Megjelenítési stílus",
  "orient_cube.menu.layout": "Elrendezés",
  "orient_cube.menu.off": "Vissza egy nézetre",
+ "orient_cube.menu.detail": "Részletességi szint",
  "orient_cube.detail.template": "Mint a nézetsablon",
  "orient_cube.detail.plan": "Az alaprajz nézetsablonja állítja be",
  "orient_cube.empty.title": "Ehhez az ablaktáblához nincs homlokzat",

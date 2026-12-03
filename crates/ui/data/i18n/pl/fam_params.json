@@ -1,0 +1,21 @@
+{
+ "fam_params.title": "Parametry rodziny",
+ "fam_params.types": "Typy",
+ "fam_params.tip_type": "Parametr typu: podąża za nim każdy egzemplarz tego typu. Zacznij od =, aby wpisać formułę, np. = Szerokość / 2 - 50 mm",
+ "fam_params.tip_instance": "Parametr egzemplarza: tylko ten egzemplarz. Zacznij od =, aby wpisać formułę",
+ "fam_params.show_if": "Pokaż, jeśli",
+ "fam_params.body": "Bryła",
+ "fam_params.condition": "Warunek",
+ "fam_params.tip_condition": "Bryła jest widoczna, dopóki warunek jest spełniony, np. Szerokość > 1200 mm; puste pokazuje ją zawsze",
+ "fam_params.dim": "Wymiar na parametr",
+ "fam_params.from": "Od płaszczyzny",
+ "fam_params.to": "Do płaszczyzny",
+ "fam_params.name": "Parametr",
+ "fam_params.tip_name": "Nazwa nowego parametru długości; zaczyna od zmierzonej odległości, więc nic się nie przesuwa",
+ "fam_params.instance": "Parametr egzemplarza",
+ "fam_params.make": "Utwórz parametr",
+ "fam_params.type": "Typ",
+ "fam_params.copy": "Kopiuj tabelę",
+ "fam_params.paste_hint": "Wklej komórki z arkusza kalkulacyjnego: pierwszy wiersz to nazwy parametrów, pierwsza kolumna to nazwy typów",
+ "fam_params.paste": "Zastosuj wklejoną tabelę"
+}

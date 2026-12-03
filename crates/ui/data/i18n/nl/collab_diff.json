@@ -21,7 +21,7 @@
  "collab_diff.diff.part_rows": "rijen van {part}",
  "collab_diff.diff.col.group": "Soort",
  "collab_diff.diff.col.field": "Veld",
- "collab_diff.diff.col.old": "Was",
+ "collab_diff.diff.col.old": "Oud",
  "collab_diff.diff.col.new": "Nu",
  "collab_diff.reveal.title": "Opbouw",
  "collab_diff.reveal.start": "Weergeven zoals gebouwd",

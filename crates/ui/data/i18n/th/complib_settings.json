@@ -16,7 +16,7 @@
  "complib.fam.supply_diffuser": "ดิฟฟิวเซอร์จ่ายลม",
  "complib.fam.exhaust_grille": "กริลระบายอากาศ",
  "complib.fam.air_handling_unit": "เครื่องจัดการอากาศ (AHU)",
- "complib.fam.vav_box": "VAV Box",
+ "complib.fam.vav_box": "กล่อง VAV",
  "complib.fam.fan_coil_unit": "ยูนิตคอยล์พัดลม",
  "complib.fam.socket_outlet": "เต้ารับ",
  "complib.fam.light_switch": "สวิตช์ไฟ",

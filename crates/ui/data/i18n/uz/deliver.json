@@ -24,7 +24,7 @@
  "deliver.why.no_sheets": "PDF va DXF chop varaqlari: chizmalar to'plamini yoqing",
  "deliver.running": "{dir} papkasiga fayllar yozilmoqda",
  "deliver.row.print": "Chizmalar",
- "deliver.row.ifc": "IFC model",
+ "deliver.row.ifc": "IFC modeli",
  "deliver.state.waiting": "Kutilmoqda",
  "deliver.state.running": "Yozilmoqda…",
  "deliver.state.cancelled": "Bekor qilindi",

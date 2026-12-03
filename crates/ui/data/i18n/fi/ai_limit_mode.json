@@ -19,6 +19,7 @@
  "ai.limit.name_output": "vastauksen pituusraja",
  "ai.limit.name_filtered": "mallipalvelun suodatin",
  "ai.limit.name_empty": "tyhjä vastaus",
+ "ai.limit.name_repeat": "toistettu hylätty kutsu",
  "ai.plan.cut": "Suunnitelma on keskeneräinen: vuoro pysähtyi kohtaan {what}. Kaikki aiemmin valmistunut on tässä, mutta osia puuttuu.",
  "ai.plan.cut_first": "Suunnitelma on keskeneräinen. Jatka tästä tai valitse ”Käytä suunnitelma sellaisenaan”.",
  "ai.plan.cut_accept": "Käytä suunnitelma sellaisenaan",

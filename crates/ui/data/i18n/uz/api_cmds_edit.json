@@ -12,7 +12,10 @@
  "api.cmd.create_level": "Metrda balandlikda qavat yaratish",
  "api.cmd.edit_level": "Qavat nomini yoki balandligini o'zgartirish",
  "api.cmd.delete_level": "Qavatni o'chirish",
+ "api.cmd.set_value_source": "Qiymat qayerdan kelganini qayd etish",
  "api.cmd.place_rooms": "Qavatning har bir yopiq maydoniga xona joylashtirish",
+ "api.cmd.author_scene": "Tavsiflangan sahnani - sathlar, xonalar, ochiqliklar, pollar, tomlar va konstruksiyani - bir qadamda qurish",
+ "api.cmd.create_room": "Xonani devorlari, poli, eshik va derazalari bilan bir qadamda yaratish",
  "api.cmd.join_elements": "Elementlarni birlashtirish, ajratish yoki geometriya ulanishini almashtirish",
  "api.cmd.place_footings": "Qavatdagi har bir ustun ostiga poydevor joylashtirish",
  "api.cmd.create_terrain": "Geodezik nuqtalar yoki qiya tekislik asosida relyef yaratish",
@@ -21,5 +24,12 @@
  "api.cmd.generate_block": "Umumiy uchastka qoidalari bilan uchastkalardagi binolar kvartalini rejalash",
  "api.cmd.measure_save": "O'lchovni ko'rinishga saqlash",
  "api.cmd.edit_mass": "Massaga tarix qadamini qo'shish: cho'zish, qoralama, qobiq, yumaloqlash, faska, siljitish yoki bo'lish",
- "api.cmd.mass_to_family": "Massa xronologiyasidan komponentlar oilasini yaratish"
+ "api.cmd.mass_to_family": "Massa xronologiyasidan komponentlar oilasini yaratish",
+ "api.cmd.make_family": "Maqsaddan komponent oilasini yaratish; maqsad bitta nusxaga aylanadi",
+ "api.cmd.elem_describe": "Bir elementning har bir parametrini turi, birligi va qiymati bilan sanash",
+ "api.cmd.elem_set": "Bir elementning bitta parametrini belgilash",
+ "api.cmd.elem_set_type": "Bitta elementga boshqa tur yoki o'z turining nusxasini berish",
+ "api.cmd.mate_connectors": "Ikki komponentni konnektorlarida ulash, ikkinchisini siljitib",
+ "api.cmd.suggest_connections": "Har qanday materialdagi elementlar uchun turlangan birikmalar, oila va sababi bilan",
+ "api.cmd.check_connections": "Birikmalarning oraliq, chekka va to'qnashuv topilmalari, tuzatish maslahatlari bilan"
 }

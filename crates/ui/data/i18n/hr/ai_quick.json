@@ -1,0 +1,15 @@
+{
+ "ai.quick.tip": "Brza obitelj: jedan kratak zahtjev modelu umjesto dugog chata",
+ "ai.quick.create": "Izradi obitelj iz ovog teksta",
+ "ai.quick.model": "Model za brze obitelji",
+ "ai.quick.same": "Isto kao chat",
+ "ai.quick.note_current": "Odabrani model za brze obitelji nije dostupan za ovaj projekt; koristi se model chata.",
+ "ai.quick.done": "Obitelj {name} spremna je kao nacrt. Pritisnite Primijeni da je učitate.",
+ "ai.quick.fallback": "Brzi način nije uspio: {why}. Nastavlja se uobičajenim načinom.",
+ "ai.quick.why.cancelled": "zaustavljeno je",
+ "ai.quick.why.no_answer": "model nije odgovorio",
+ "ai.quick.why.cut": "odgovor je bio predug i prekinut je",
+ "ai.quick.why.invalid": "obitelj je i nakon jednog popravka imala pogreške",
+ "ai.quick.why.not_here": "nije dostupno u pregledniku",
+ "api.cmd.family_quick": "Izrađuje obitelj iz zadatka jednim zahtjevom modelu"
+}

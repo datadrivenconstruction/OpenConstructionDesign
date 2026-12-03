@@ -40,5 +40,11 @@
  "origin.unknown": "absent de l’historique",
  "origin.held": "Modifié à la main : une nouvelle exécution de la recette le laisse tel quel",
  "origin.rebuilt": "Une nouvelle exécution de la recette le reconstruit ; modifiez-le à la main pour le conserver tel quel",
- "origin.ai_values": "Valeurs renseignées par l’IA : {n}, non vérifiées : {open}"
+ "origin.ai_values": "Valeurs renseignées par l’IA : {n}, non vérifiées : {open}",
+ "value_source.badge": "src",
+ "value_source.tip.title": "Source de la valeur",
+ "value_source.tip.page": "Page {n}",
+ "value_source.tip.conf": "Confiance {p} %",
+ "value_source.tip.att": "Document joint n° {id}",
+ "value_source.precise": "Mode précis : les familles IA doivent citer chaque dimension"
 }

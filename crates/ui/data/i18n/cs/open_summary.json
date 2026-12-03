@@ -9,6 +9,7 @@
  "open_summary.no_report": "Tento projekt nemá zprávu o importu",
  "open_summary.sec.native": "Upravitelné prvky: {n}",
  "open_summary.sec.mesh": "Jako síť: {n}",
+ "open_summary.sec.approx": "Aproximováno: {n}",
  "open_summary.sec.skipped": "Přeskočeno: {n}",
  "open_summary.sec.notes": "Poznámky: {n}",
  "open_summary.mesh_hint": "Síť lze posouvat a mazat, ale její velikost nelze upravit podle hodnot.",

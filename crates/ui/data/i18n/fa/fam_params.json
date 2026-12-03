@@ -1,0 +1,21 @@
+{
+ "fam_params.title": "پارامترهای خانواده",
+ "fam_params.types": "نوع‌ها",
+ "fam_params.tip_type": "پارامتر نوع: همهٔ نمونه‌های این نوع از آن پیروی می‌کنند. برای فرمول با = شروع کنید، مثلاً = عرض / 2 - 50 mm",
+ "fam_params.tip_instance": "پارامتر نمونه: فقط همین نمونه. برای فرمول با = شروع کنید",
+ "fam_params.show_if": "نمایش اگر",
+ "fam_params.body": "بدنه",
+ "fam_params.condition": "شرط",
+ "fam_params.tip_condition": "تا وقتی شرط برقرار است بدنه نمایش داده می‌شود، مثلاً عرض > 1200 mm؛ خالی همیشه نشان می‌دهد",
+ "fam_params.dim": "بُعد به پارامتر",
+ "fam_params.from": "از صفحه",
+ "fam_params.to": "به صفحه",
+ "fam_params.name": "پارامتر",
+ "fam_params.tip_name": "نام پارامتر طول تازه؛ از فاصلهٔ اندازه‌گیری‌شده شروع می‌شود، پس چیزی جابه‌جا نمی‌شود",
+ "fam_params.instance": "پارامتر نمونه",
+ "fam_params.make": "ساخت پارامتر",
+ "fam_params.type": "نوع",
+ "fam_params.copy": "کپی جدول",
+ "fam_params.paste_hint": "سلول‌ها را از صفحه‌گسترده بچسبانید: ردیف اول نام پارامترها، ستون اول نام نوع‌ها",
+ "fam_params.paste": "اعمال جدول چسبانده‌شده"
+}

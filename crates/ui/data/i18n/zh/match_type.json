@@ -15,5 +15,7 @@
  "match_type.same": "已是此类型",
  "match_type.done": "已应用类型：{n}",
  "match_type.done_skipped": "已应用类型：{n}，已跳过（已固定或为幕墙）：{skipped}",
- "match_type.failed": "类型未更改：{err}"
+ "match_type.failed": "类型未更改：{err}",
+ "match_type.kind.comp": "构件",
+ "match_type.refuse.family": "其他族：构件只能采用自身族的类型"
 }

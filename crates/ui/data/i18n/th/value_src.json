@@ -40,5 +40,11 @@
  "origin.unknown": "ไม่อยู่ในประวัติ",
  "origin.held": "แก้ไขด้วยมือ: การรันสูตรสร้างซ้ำจะปล่อยไว้ตามเดิม",
  "origin.rebuilt": "การรันสูตรสร้างซ้ำจะสร้างใหม่ แก้ไขด้วยมือเพื่อคงไว้ตามเดิม",
- "origin.ai_values": "ค่าที่ AI กรอก: {n} ยังไม่ได้ตรวจสอบ: {open}"
+ "origin.ai_values": "ค่าที่ AI กรอก: {n} ยังไม่ได้ตรวจสอบ: {open}",
+ "value_source.badge": "ที่มา",
+ "value_source.tip.title": "ที่มาของค่า",
+ "value_source.tip.page": "หน้า {n}",
+ "value_source.tip.conf": "ความเชื่อมั่น {p}%",
+ "value_source.tip.att": "เอกสารแนบ #{id}",
+ "value_source.precise": "โหมดแม่นยำ: แฟมิลี AI ต้องอ้างอิงทุกมิติ"
 }

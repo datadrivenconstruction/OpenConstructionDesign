@@ -12,7 +12,10 @@
  "api.cmd.create_level": "Crea un livello a una quota in metri",
  "api.cmd.edit_level": "Rinomina un livello o cambia la sua quota",
  "api.cmd.delete_level": "Elimina un livello",
+ "api.cmd.set_value_source": "Registra l'origine di un valore",
  "api.cmd.place_rooms": "Inserisce un locale in ogni regione chiusa di un livello",
+ "api.cmd.author_scene": "Costruisce in un passo una scena descritta di livelli, locali, aperture, solai, coperture e struttura",
+ "api.cmd.create_room": "Crea un locale con muri, pavimento, porte e finestre in un passo",
  "api.cmd.join_elements": "Unisci, separa o inverti le giunzioni della geometria",
  "api.cmd.place_footings": "Posa un plinto sotto ogni pilastro di un livello",
  "api.cmd.create_terrain": "Crea un terreno da punti di rilievo o da un piano inclinato",
@@ -21,5 +24,12 @@
  "api.cmd.generate_block": "Pianifica un isolato di edifici su lotti con regole di sito condivise",
  "api.cmd.measure_save": "Salva una misura in una vista",
  "api.cmd.edit_mass": "Aggiunge un passo di cronologia a un volume: estrusione, bozza, guscio, raccordo, smusso, offset o divisione",
- "api.cmd.mass_to_family": "Crea una famiglia di componenti da una cronologia di volume"
+ "api.cmd.mass_to_family": "Crea una famiglia di componenti da una cronologia di volume",
+ "api.cmd.make_family": "Crea una famiglia di componenti dalla destinazione; la destinazione diventa un'istanza",
+ "api.cmd.elem_describe": "Elenca ogni parametro di un elemento con tipo, unità e valore",
+ "api.cmd.elem_set": "Imposta un parametro di un elemento",
+ "api.cmd.elem_set_type": "Assegna a un elemento un altro tipo o una copia del suo tipo",
+ "api.cmd.mate_connectors": "Unisce due componenti ai loro connettori, spostando il secondo",
+ "api.cmd.suggest_connections": "Collegamenti tipizzati per elementi di qualsiasi materiale, con famiglia e motivo",
+ "api.cmd.check_connections": "Rilievi di distanze, bordi e interferenze dei collegamenti, con suggerimenti di correzione"
 }

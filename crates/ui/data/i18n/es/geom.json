@@ -57,7 +57,7 @@
  "geom.data_only.mesh": "Las filas marcadas como datos son valores del archivo de origen. Describen el elemento y no controlan su malla.",
  "geom.data_only.native": "Las filas marcadas como datos son valores del archivo de origen. Cambie la geometría en las filas superiores.",
  "geom.formula_body": "Sin cambios: este elemento no tiene campos de fórmula. Edítelo en el panel de Propiedades.",
- "geom.words": "height,width,length,depth,thickness,offset,elevation,radius,diameter,perimeter,area,volume,slope,angle,sill,overhang",
+ "geom.words": "altura,anchura,longitud,profundidad,espesor,desfase,cota,radio,diámetro,perímetro,área,volumen,pendiente,ángulo,alféizar,vuelo",
  "geom.stair_shape": "Forma",
  "geom.stair_turn": "Giro",
  "geom.shape.straight": "Recta",

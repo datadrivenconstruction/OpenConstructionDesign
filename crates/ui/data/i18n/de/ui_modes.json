@@ -2,7 +2,7 @@
  "ribbon.search": "Befehle suchen",
  "ui_mode.title": "Oberfläche",
  "ui_mode.desc": "Wie Werkzeuge angeboten werden: als Ribbon, als schwebende Leiste oder als minimales Dock. Mit Ctrl+K findet man in jeder Variante jeden Befehl.",
- "ui_mode.ribbon": "Ribbon",
+ "ui_mode.ribbon": "Menüband",
  "ui_mode.ribbon.desc": "Reiter mit beschrifteten Schaltflächen, wie in anderen BIM-Editoren.",
  "ui_mode.rail": "Leiste",
  "ui_mode.rail.desc": "Eine schmale Leiste über der Zeichnung. Bereiche öffnen sich als Panels; Ctrl+\\ blendet Beschriftungen ein.",

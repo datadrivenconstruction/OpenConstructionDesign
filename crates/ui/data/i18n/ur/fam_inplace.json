@@ -1,0 +1,13 @@
+{
+ "cmd.mod.family_edit": "فیملی کو اسی جگہ ترمیم کریں",
+ "cmd.mod.family_finish": "فیملی کی ترمیم مکمل کریں",
+ "cmd.mod.family_cancel": "فیملی کی ترمیم منسوخ کریں",
+ "fam_inplace.already": "ایک فیملی پہلے ہی ترمیم میں ہے: پہلے اسے مکمل یا منسوخ کریں",
+ "fam_inplace.one_instance": "فیملی کا ایک انسٹینس چنیں",
+ "fam_inplace.edit_hint": "حصوں کو کسی بھی ٹول سے ترمیم کریں، پھر مکمل کریں: ہر انسٹینس اپ ڈیٹ ہو جاتا ہے",
+ "fam_inplace.not_editing": "کوئی فیملی ترمیم میں نہیں",
+ "fam_inplace.updated": "فیملی ہر انسٹینس میں اپ ڈیٹ ہو گئی",
+ "fam_inplace.cancelled": "فیملی کی ترمیم منسوخ ہوئی",
+ "fam_inplace.bar_title": "فیملی کی اسی جگہ ترمیم",
+ "fam_inplace.advanced": "جدید ایڈیٹر"
+}

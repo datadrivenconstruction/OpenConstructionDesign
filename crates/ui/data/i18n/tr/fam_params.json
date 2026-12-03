@@ -1,0 +1,21 @@
+{
+ "fam_params.title": "Aile parametreleri",
+ "fam_params.types": "Tipler",
+ "fam_params.tip_type": "Tip parametresi: bu tipin tüm örnekleri uyar. Formül için = ile başlayın, örn. = Genişlik / 2 - 50 mm",
+ "fam_params.tip_instance": "Örnek parametresi: yalnızca bu örnek. Formül için = ile başlayın",
+ "fam_params.show_if": "Şu durumda göster",
+ "fam_params.body": "Gövde",
+ "fam_params.condition": "Koşul",
+ "fam_params.tip_condition": "Koşul sağlandığı sürece gövde görünür, örn. Genişlik > 1200 mm; boşsa her zaman görünür",
+ "fam_params.dim": "Ölçüden parametre",
+ "fam_params.from": "Düzlemden",
+ "fam_params.to": "Düzleme",
+ "fam_params.name": "Parametre",
+ "fam_params.tip_name": "Yeni uzunluk parametresinin adı; ölçülen mesafeyle başlar, böylece hiçbir şey kaymaz",
+ "fam_params.instance": "Örnek parametresi",
+ "fam_params.make": "Parametre oluştur",
+ "fam_params.type": "Tip",
+ "fam_params.copy": "Tabloyu kopyala",
+ "fam_params.paste_hint": "Hücreleri bir elektronik tablodan yapıştırın: ilk satır parametre adları, ilk sütun tip adları",
+ "fam_params.paste": "Yapıştırılan tabloyu uygula"
+}

@@ -103,7 +103,7 @@
  "settings.scale_desc": "Tamaño del texto y de los controles",
  "settings.density": "Densidad",
  "settings.density_desc": "Altura de filas y botones",
- "settings.density.auto": "Auto",
+ "settings.density.auto": "Automático",
  "settings.density.compact": "Compacta",
  "settings.density.comfortable": "Cómoda",
  "settings.start_screen": "Pantalla de inicio",
@@ -133,7 +133,7 @@
  "settings.keys_conflicts": "Conflictos: {n}",
  "settings.keys_open": "Editar atajos…",
  "settings.quality": "Calidad 3D",
- "settings.quality.auto": "Auto",
+ "settings.quality.auto": "Automático",
  "settings.quality.high": "Alta",
  "settings.quality.medium": "Media",
  "settings.quality.off": "Sin efectos",
@@ -190,5 +190,10 @@
  "unit.size_kb": "{n} KB",
  "unit.size_mb": "{n} MB",
  "settings.mesh_mem_val": "{used} / {cap} MB · {n}",
- "props.type_head": "Tipo"
+ "props.type_head": "Tipo",
+ "wall_ext.label": "Lado del muro",
+ "wall_ext.exterior": "Exterior",
+ "wall_ext.interior": "Interior",
+ "wall_ext.auto": "Automático",
+ "wall_ext.auto_is": "Automático ({side})"
 }

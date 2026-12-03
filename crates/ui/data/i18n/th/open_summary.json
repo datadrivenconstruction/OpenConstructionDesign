@@ -9,6 +9,7 @@
  "open_summary.no_report": "โครงการนี้ไม่มีรายงานการนำเข้า",
  "open_summary.sec.native": "องค์ประกอบที่แก้ไขได้: {n}",
  "open_summary.sec.mesh": "เป็นเมช: {n}",
+ "open_summary.sec.approx": "ประมาณค่า: {n}",
  "open_summary.sec.skipped": "ข้าม: {n}",
  "open_summary.sec.notes": "หมายเหตุ: {n}",
  "open_summary.mesh_hint": "เมชสามารถย้ายและลบได้ แต่ขนาดแก้ไขด้วยค่าไม่ได้",

@@ -191,5 +191,10 @@
  "unit.size_kb": "{n} KB",
  "unit.size_mb": "{n} MB",
  "settings.mesh_mem_val": "{used} / {cap} MB · {n}",
- "props.type_head": "Tip"
+ "props.type_head": "Tip",
+ "wall_ext.label": "Strana zida",
+ "wall_ext.exterior": "Vanjski",
+ "wall_ext.interior": "Unutarnji",
+ "wall_ext.auto": "Automatski",
+ "wall_ext.auto_is": "Automatski ({side})"
 }

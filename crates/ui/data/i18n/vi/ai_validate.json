@@ -10,7 +10,9 @@
  "ai.issue.conflict": "Mục này không thể chạy: {0}",
  "ai.issue.too_large": "{0} phần tử sẽ thay đổi, vượt giới hạn {1}. Cần được cho phép",
  "ai.issue.replan_failed": "Không thể tính lại kế hoạch. Đang chụp một bản sao mới của mô hình",
+ "ai.issue.card_partial": "Thẻ liệt kê {0} trong tổng số {1} hàng đã thay đổi đầu tiên. Mọi thay đổi được kiểm tra và so sánh lại khi Áp dụng",
  "ai.issue.rule_more": "{1} kết quả quy tắc khác sau {0} kết quả đầu không được liệt kê. Chạy kiểm tra trên mô hình để xem tất cả",
+ "ai.apply.parts": "Đã áp dụng {rows} hàng trong {parts} phần, một bước hoàn tác",
  "ai.apply.running": "Đang áp dụng kế hoạch: đã ghi {rows} hàng, bước {step}/{steps}",
  "ai.apply.busy": "Đang ghi một lần áp dụng: hãy đợi đến khi xong",
  "ai.apply.starting": "Đang áp dụng kế hoạch"

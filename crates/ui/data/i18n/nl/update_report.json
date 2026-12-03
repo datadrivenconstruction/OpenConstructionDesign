@@ -32,7 +32,7 @@
  "update_check.rep.file.model": "Projectkopie zonder AI-journaal",
  "update_check.toast.title": "Versie {v} is beschikbaar",
  "update_check.toast.news": "Nieuw",
- "update_check.later": "Later",
+ "update_check.later": "Straks",
  "update_check.skip": "Deze versie overslaan",
  "update_check.badge": "Update {v}",
  "update_check.badge.tip": "Versie {v} is beschikbaar. Open om te zien wat er nieuw is.",

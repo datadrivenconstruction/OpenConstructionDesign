@@ -1,0 +1,15 @@
+{
+ "ai.quick.tip": "Rychlá rodina: jeden krátký požadavek na model místo dlouhého chatu",
+ "ai.quick.create": "Vytvořit rodinu z tohoto textu",
+ "ai.quick.model": "Model pro rychlé rodiny",
+ "ai.quick.same": "Stejný jako chat",
+ "ai.quick.note_current": "Vybraný model pro rychlé rodiny není pro tento projekt dostupný; použije se model chatu.",
+ "ai.quick.done": "Rodina {name} je hotová jako návrh. Načtete ji stisknutím Použít.",
+ "ai.quick.fallback": "Rychlý postup se nepodařil: {why}. Pokračuje se běžným postupem.",
+ "ai.quick.why.cancelled": "byl zastaven",
+ "ai.quick.why.no_answer": "model neodpověděl",
+ "ai.quick.why.cut": "odpověď byla příliš dlouhá a byla useknuta",
+ "ai.quick.why.invalid": "rodina měla i po jedné opravě chyby",
+ "ai.quick.why.not_here": "není dostupné v prohlížeči",
+ "api.cmd.family_quick": "Vytvoří rodinu ze zadání jedním požadavkem na model"
+}

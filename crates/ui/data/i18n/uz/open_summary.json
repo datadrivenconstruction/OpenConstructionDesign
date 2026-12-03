@@ -9,6 +9,7 @@
  "open_summary.no_report": "Bu loyihada import hisoboti yo'q",
  "open_summary.sec.native": "Tahrirlanadigan elementlar: {n}",
  "open_summary.sec.mesh": "Mesh sifatida: {n}",
+ "open_summary.sec.approx": "Taxminiy: {n}",
  "open_summary.sec.skipped": "O'tkazib yuborilgan: {n}",
  "open_summary.sec.notes": "Izohlar: {n}",
  "open_summary.mesh_hint": "Meshni ko'chirish va o'chirish mumkin, lekin uning o'lchamini qiymatlar bilan tahrirlab bo'lmaydi.",

@@ -26,6 +26,7 @@
  "orient_cube.menu.style": "Estilo de visualización",
  "orient_cube.menu.layout": "Distribución",
  "orient_cube.menu.off": "Volver a una vista",
+ "orient_cube.menu.detail": "Nivel de detalle",
  "orient_cube.detail.template": "Como la plantilla de vista",
  "orient_cube.detail.plan": "Definido por la plantilla de vista de la planta",
  "orient_cube.empty.title": "No hay alzado para este panel",

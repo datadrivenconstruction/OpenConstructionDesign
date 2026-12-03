@@ -12,7 +12,10 @@
  "api.cmd.create_level": "Szint létrehozása méterben megadott magasságon",
  "api.cmd.edit_level": "Szint átnevezése vagy magasságának módosítása",
  "api.cmd.delete_level": "Szint törlése",
+ "api.cmd.set_value_source": "Rögzíti, honnan származik egy érték",
  "api.cmd.place_rooms": "Helyiség elhelyezése a szint minden zárt területén",
+ "api.cmd.author_scene": "Egy lépésben felépít egy leírt jelenetet szintekből, helyiségekből, nyílásokból, padlókból, tetőkből és szerkezetből",
+ "api.cmd.create_room": "Egy lépésben létrehoz egy helyiséget falakkal, padlóval, ajtókkal és ablakokkal",
  "api.cmd.join_elements": "Elemek csatlakozásának összekapcsolása, szétválasztása vagy átállítása",
  "api.cmd.place_footings": "Alap elhelyezése a szint minden pillére alatt",
  "api.cmd.create_terrain": "Terep létrehozása felmérési pontokból vagy lejtős síkból",
@@ -21,5 +24,12 @@
  "api.cmd.generate_block": "Épületblokk tervezése telkeken, közös telekszabályokkal",
  "api.cmd.measure_save": "Mérés mentése nézetbe",
  "api.cmd.edit_mass": "Előzménylépés hozzáadása egy tömeghez: kihúzás, dőlés, héj, lekerekítés, letörés, eltolás vagy szétvágás",
- "api.cmd.mass_to_family": "Építőelem-család készítése egy tömeg idővonalából"
+ "api.cmd.mass_to_family": "Építőelem-család készítése egy tömeg idővonalából",
+ "api.cmd.make_family": "Összetevőcsaládot készít a célból; a cél egyetlen példány lesz",
+ "api.cmd.elem_describe": "Felsorolja egy elem összes paraméterét fajtával, mértékegységgel és értékkel",
+ "api.cmd.elem_set": "Beállítja egy elem egy paraméterét",
+ "api.cmd.elem_set_type": "Másik típust vagy a típusa másolatát adja egy elemnek",
+ "api.cmd.mate_connectors": "Összekapcsol két összetevőt a csatlakozóiknál, a másodikat elmozdítva",
+ "api.cmd.suggest_connections": "Típusos kapcsolatok bármilyen anyagú rudakhoz, a családdal és az indokkal",
+ "api.cmd.check_connections": "Kapcsolatok távolság-, él- és ütközési találatai javítási tippekkel"
 }

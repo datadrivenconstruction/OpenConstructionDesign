@@ -26,6 +26,7 @@
  "orient_cube.menu.style": "Styl zobrazení",
  "orient_cube.menu.layout": "Rozvržení",
  "orient_cube.menu.off": "Zpět na jeden pohled",
+ "orient_cube.menu.detail": "Úroveň detailu",
  "orient_cube.detail.template": "Jako šablona pohledu",
  "orient_cube.detail.plan": "Nastaveno šablonou pohledu půdorysu",
  "orient_cube.empty.title": "Pro tento panel není čelní pohled",

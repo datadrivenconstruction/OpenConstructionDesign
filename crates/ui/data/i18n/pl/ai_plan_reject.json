@@ -1,7 +1,9 @@
 {
  "ai.plan.reject_ask": {
   "one": "Odrzucić # zmianę?",
-  "other": "Odrzucić # zmian?"
+  "few": "Odrzucić # zmiany?",
+  "many": "Odrzucić # zmian?",
+  "other": "Odrzucić # zmiany?"
  },
  "ai.plan.reject_ask.hint": "Szkic i zaznaczenia zostaną usunięte. Model pozostaje bez zmian.",
  "ai.plan.reject_confirm": "Odrzuć",

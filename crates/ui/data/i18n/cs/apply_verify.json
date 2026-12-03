@@ -12,5 +12,6 @@
  "apply_verify.kind.created": "vytvořeno",
  "apply_verify.kind.changed": "změněno",
  "apply_verify.kind.deleted": "smazáno",
- "apply_verify.card.type_row": "Typ {type} · změnu převezme {n} prvků"
+ "apply_verify.card.type_row": "Typ {type} · změnu převezme {n} prvků",
+ "apply_verify.diff.beyond": "Změna za prvními {n} řádky návrhu se liší od použitého."
 }

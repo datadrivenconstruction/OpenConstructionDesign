@@ -19,6 +19,7 @@
  "ai.limit.name_output": "batas panjang jawaban",
  "ai.limit.name_filtered": "filter layanan model",
  "ai.limit.name_empty": "jawaban kosong",
+ "ai.limit.name_repeat": "panggilan ditolak yang berulang",
  "ai.plan.cut": "Rencana belum lengkap: giliran berhenti di {what}. Semua yang selesai sebelumnya ada di sini, tetapi ada bagian yang hilang.",
  "ai.plan.cut_first": "Rencana belum lengkap. Lanjutkan dari sini, atau centang “Terapkan rencana apa adanya”.",
  "ai.plan.cut_accept": "Terapkan rencana apa adanya",

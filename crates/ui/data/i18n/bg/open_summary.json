@@ -9,6 +9,7 @@
  "open_summary.no_report": "Този проект няма отчет за импорта",
  "open_summary.sec.native": "Редактируеми елементи: {n}",
  "open_summary.sec.mesh": "Като мрежа: {n}",
+ "open_summary.sec.approx": "Приблизително: {n}",
  "open_summary.sec.skipped": "Пропуснати: {n}",
  "open_summary.sec.notes": "Бележки: {n}",
  "open_summary.mesh_hint": "Мрежата може да се мести и изтрива, но размерите ѝ не могат да се редактират по стойности.",

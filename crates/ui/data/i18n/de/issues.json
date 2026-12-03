@@ -1,9 +1,9 @@
 {
- "cmd.data.issues": "Issues",
+ "cmd.data.issues": "Probleme",
  "cmd.data.issues.desc": "Listet die Issues dieses Projekts: nach Status filtern, zur gespeicherten Ansicht wechseln, Status und Kommentare bearbeiten, BCF importieren und exportieren.",
  "cmd.data.issue_new": "Neues Issue aus Auswahl…",
  "cmd.data.issue_new.desc": "Erfasst ein Issue zu den gewählten Elementen mit aktueller Ansicht und Screenshot.",
- "issues.issues.title": "Issues",
+ "issues.issues.title": "Probleme",
  "issues.issues.new": "Neues Issue",
  "issues.issues.import": "BCF importieren",
  "issues.issues.export21": "BCF 2.1 exportieren",

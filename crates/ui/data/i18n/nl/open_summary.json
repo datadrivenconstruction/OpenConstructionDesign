@@ -9,6 +9,7 @@
  "open_summary.no_report": "Dit project heeft geen importrapport",
  "open_summary.sec.native": "Bewerkbare elementen: {n}",
  "open_summary.sec.mesh": "Als mesh: {n}",
+ "open_summary.sec.approx": "Benaderd: {n}",
  "open_summary.sec.skipped": "Overgeslagen: {n}",
  "open_summary.sec.notes": "Opmerkingen: {n}",
  "open_summary.mesh_hint": "Een mesh kan worden verplaatst en verwijderd, maar zijn afmetingen kunnen niet via waarden worden bewerkt.",

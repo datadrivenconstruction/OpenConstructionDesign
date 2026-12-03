@@ -9,6 +9,7 @@
  "open_summary.no_report": "Walang ulat ng import ang proyektong ito",
  "open_summary.sec.native": "Mga maaaring i-edit na elemento: {n}",
  "open_summary.sec.mesh": "Bilang mesh: {n}",
+ "open_summary.sec.approx": "Tinatayang: {n}",
  "open_summary.sec.skipped": "Nilaktawan: {n}",
  "open_summary.sec.notes": "Mga tala: {n}",
  "open_summary.mesh_hint": "Maaaring ilipat at burahin ang mesh, pero hindi ang laki nito ang maa-edit ayon sa halaga.",

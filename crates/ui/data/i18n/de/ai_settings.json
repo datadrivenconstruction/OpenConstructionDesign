@@ -5,7 +5,7 @@
  "ai.settings.unit_money": "Währung",
  "ai.settings.unit_tokens": "Tokens",
  "ai.settings.unit_secs": "Sekunden",
- "ai.settings.limits_defaults": "Standardlimits: {tokens} Tokens und {secs} s pro Durchgang, kein Kostenlimit. In der Befehlszeile: ddc ai --max-tokens, --max-time-s, --budget-usd.",
+ "ai.settings.limits_defaults": "Standardgrenzen: {tokens} Tokens und {secs} s pro Durchlauf, keine Kostengrenze. Die Kommandozeile setzt sie mit den Limit-Optionen von ddc ai (siehe ddc ai help).",
  "ai.settings.unit_price": "pro 1 Mio. Tokens",
  "ai.settings.limits_hint": "0 bedeutet keine Grenze. Ein abgelehnter Wert lässt die vorherige Grenze bestehen.",
  "ai.settings.play_build": "Aufbau nach dem Anwenden abspielen",

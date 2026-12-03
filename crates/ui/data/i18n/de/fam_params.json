@@ -1,0 +1,21 @@
+{
+ "fam_params.title": "Familienparameter",
+ "fam_params.types": "Typen",
+ "fam_params.tip_type": "Typparameter: Jede Instanz dieses Typs folgt. Mit = beginnen für eine Formel, z. B. = Width / 2 - 50 mm",
+ "fam_params.tip_instance": "Instanzparameter: nur diese Instanz. Mit = beginnen für eine Formel",
+ "fam_params.show_if": "Anzeigen wenn",
+ "fam_params.body": "Körper",
+ "fam_params.condition": "Bedingung",
+ "fam_params.tip_condition": "Der Körper wird angezeigt, solange die Bedingung gilt, z. B. Width > 1200 mm; leer zeigt ihn immer",
+ "fam_params.dim": "Maß in Parameter",
+ "fam_params.from": "Von Ebene",
+ "fam_params.to": "Zu Ebene",
+ "fam_params.name": "Parameter",
+ "fam_params.tip_name": "Name des neuen Längenparameters; er beginnt beim gemessenen Abstand, daher bewegt sich nichts",
+ "fam_params.instance": "Instanzparameter",
+ "fam_params.make": "Parameter erstellen",
+ "fam_params.type": "Typ",
+ "fam_params.copy": "Tabelle kopieren",
+ "fam_params.paste_hint": "Zellen aus einer Tabellenkalkulation einfügen: erste Zeile Parameternamen, erste Spalte Typnamen",
+ "fam_params.paste": "Eingefügte Tabelle anwenden"
+}

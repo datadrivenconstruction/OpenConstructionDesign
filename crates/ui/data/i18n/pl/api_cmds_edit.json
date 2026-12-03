@@ -12,7 +12,10 @@
  "api.cmd.create_level": "Utwórz poziom na rzędnej w metrach",
  "api.cmd.edit_level": "Zmień nazwę poziomu lub jego rzędną",
  "api.cmd.delete_level": "Usuń poziom",
+ "api.cmd.set_value_source": "Zapisuje, skąd pochodzi wartość",
  "api.cmd.place_rooms": "Umieść pomieszczenie w każdym zamkniętym obszarze poziomu",
+ "api.cmd.author_scene": "Buduje opisaną scenę z poziomów, pomieszczeń, otworów, podłóg, dachów i konstrukcji w jednym kroku",
+ "api.cmd.create_room": "Tworzy pomieszczenie z jego ścianami, podłogą, drzwiami i oknami w jednym kroku",
  "api.cmd.join_elements": "Połącz, rozłącz lub zamień połączenia geometrii",
  "api.cmd.place_footings": "Umieść stopę fundamentową pod każdym słupem poziomu",
  "api.cmd.create_terrain": "Utwórz teren z punktów pomiarowych lub z nachylonej płaszczyzny",
@@ -21,5 +24,12 @@
  "api.cmd.generate_block": "Zaplanuj kwartał budynków na działkach ze wspólnymi regułami zagospodarowania",
  "api.cmd.measure_save": "Zapisz pomiar w widoku",
  "api.cmd.edit_mass": "Dodaj krok historii do bryły: wyciągnięcie, szkic, powłoka, zaokrąglenie, fazowanie, odsunięcie lub podział",
- "api.cmd.mass_to_family": "Utwórz rodzinę komponentów z osi czasu bryły"
+ "api.cmd.mass_to_family": "Utwórz rodzinę komponentów z osi czasu bryły",
+ "api.cmd.make_family": "Tworzy rodzinę komponentów z celu; cel staje się jednym egzemplarzem",
+ "api.cmd.elem_describe": "Wypisuje każdy parametr jednego elementu z rodzajem, jednostką i wartością",
+ "api.cmd.elem_set": "Ustawia jeden parametr jednego elementu",
+ "api.cmd.elem_set_type": "Nadaje jednemu elementowi inny typ lub kopię jego typu",
+ "api.cmd.mate_connectors": "Łączy dwa komponenty w ich złączach, przesuwając drugi",
+ "api.cmd.suggest_connections": "Typowane połączenia dla elementów konstrukcyjnych z dowolnego materiału, z rodziną i powodem",
+ "api.cmd.check_connections": "Ustalenia o odstępach, krawędziach i kolizjach połączeń, ze wskazówkami naprawy"
 }

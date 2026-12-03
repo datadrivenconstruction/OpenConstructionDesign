@@ -40,5 +40,11 @@
  "origin.unknown": "non presente nella cronologia",
  "origin.held": "Modificato a mano: una nuova esecuzione della ricetta lo lascia com'è",
  "origin.rebuilt": "Una nuova esecuzione della ricetta lo ricostruisce; modificalo a mano per mantenerlo com'è",
- "origin.ai_values": "Valori compilati dall'AI: {n}, non verificati: {open}"
+ "origin.ai_values": "Valori compilati dall'AI: {n}, non verificati: {open}",
+ "value_source.badge": "fonte",
+ "value_source.tip.title": "Origine del valore",
+ "value_source.tip.page": "Pagina {n}",
+ "value_source.tip.conf": "Affidabilità {p}%",
+ "value_source.tip.att": "Documento allegato n. {id}",
+ "value_source.precise": "Modo preciso: le famiglie IA devono citare ogni dimensione"
 }

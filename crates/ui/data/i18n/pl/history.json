@@ -1,8 +1,10 @@
 {
  "history.ask.title": "Cofnąć zmiany AI?",
  "history.ask.text": {
-  "one": "Cofnąć # zmianę AI? Twoje edycje wykonane po niej zostają. Cofnij ją przywróci.",
-  "other": "Cofnąć # zmian AI? Twoje edycje wykonane po nich zostają. Cofnij je przywróci."
+  "one": "Cofnąć # zmianę AI? Twoje własne edycje wykonane po niej zostaną. Cofnij ją przywróci.",
+  "few": "Cofnąć # zmiany AI? Twoje własne edycje wykonane po nich zostaną. Cofnij je przywróci.",
+  "many": "Cofnąć # zmian AI? Twoje własne edycje wykonane po nich zostaną. Cofnij je przywróci.",
+  "other": "Cofnąć # zmiany AI? Twoje własne edycje wykonane po nich zostaną. Cofnij je przywróci."
  },
  "history.ask.keep": "Zachowaj",
  "history.ask.revert": "Cofnij zmiany",

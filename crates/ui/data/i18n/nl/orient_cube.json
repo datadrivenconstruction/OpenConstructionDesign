@@ -26,6 +26,7 @@
  "orient_cube.menu.style": "Weergavestijl",
  "orient_cube.menu.layout": "Indeling",
  "orient_cube.menu.off": "Terug naar één weergave",
+ "orient_cube.menu.detail": "Detailniveau",
  "orient_cube.detail.template": "Als weergavesjabloon",
  "orient_cube.detail.plan": "Wordt bepaald door het weergavesjabloon van de plattegrond",
  "orient_cube.empty.title": "Geen gevel voor dit paneel",

@@ -5,7 +5,7 @@
  "ai.settings.unit_money": "moneda",
  "ai.settings.unit_tokens": "tokens",
  "ai.settings.unit_secs": "segundos",
- "ai.settings.limits_defaults": "Límites predeterminados: {tokens} tokens y {secs} s por turno, sin límite de coste. En la línea de comandos: ddc ai --max-tokens, --max-time-s, --budget-usd.",
+ "ai.settings.limits_defaults": "Límites predeterminados: {tokens} tokens y {secs} s por turno, sin límite de coste. La línea de comandos los fija con las opciones de límite de ddc ai (véase ddc ai help).",
  "ai.settings.unit_price": "por 1 M de tokens",
  "ai.settings.limits_hint": "0 significa sin límite. Un valor rechazado mantiene el límite anterior.",
  "ai.settings.play_build": "Reproducir la construcción tras Aplicar",

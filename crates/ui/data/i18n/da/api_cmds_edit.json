@@ -12,7 +12,10 @@
  "api.cmd.create_level": "Opret en etage ved en kote i meter",
  "api.cmd.edit_level": "Omdøb en etage eller ændr dens kote",
  "api.cmd.delete_level": "Slet en etage",
+ "api.cmd.set_value_source": "Registrerer, hvor en værdi kommer fra",
  "api.cmd.place_rooms": "Placér et rum i hvert lukket område på en etage",
+ "api.cmd.author_scene": "Opbygger i ét trin en beskrevet scene af etager, rum, åbninger, dæk, tage og konstruktion",
+ "api.cmd.create_room": "Opretter i ét trin et rum med vægge, gulv, døre og vinduer",
  "api.cmd.join_elements": "Forbind, afbryd eller skift geometriforbindelser",
  "api.cmd.place_footings": "Placér et fundament under hver søjle på en etage",
  "api.cmd.create_terrain": "Opret et terræn ud fra opmålingspunkter eller et skråt plan",
@@ -21,5 +24,12 @@
  "api.cmd.generate_block": "Planlæg en bygningsblok på grunde med fælles byggepladsregler",
  "api.cmd.measure_save": "Gem en måling i en visning",
  "api.cmd.edit_mass": "Tilføj et historiktrin til en masse: skub/træk, kladde, skal, afrunding, affasning, forskydning eller opdeling",
- "api.cmd.mass_to_family": "Lav en komponentfamilie ud fra en massetidslinje"
+ "api.cmd.mass_to_family": "Lav en komponentfamilie ud fra en massetidslinje",
+ "api.cmd.make_family": "Laver en komponentfamilie ud fra målet; målet bliver én instans",
+ "api.cmd.elem_describe": "Viser alle parametre for ét element med art, enhed og værdi",
+ "api.cmd.elem_set": "Sætter én parameter på ét element",
+ "api.cmd.elem_set_type": "Giver et element en anden type eller en kopi af sin type",
+ "api.cmd.mate_connectors": "Samler to komponenter ved deres stik og flytter den anden",
+ "api.cmd.suggest_connections": "Typede forbindelser for dele af alle materialer, med familien og årsagen",
+ "api.cmd.check_connections": "Fund om afstand, kant og kollision i forbindelser, med rettelsesforslag"
 }

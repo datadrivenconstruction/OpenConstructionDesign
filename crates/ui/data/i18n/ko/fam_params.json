@@ -1,0 +1,21 @@
+{
+ "fam_params.title": "패밀리 매개변수",
+ "fam_params.types": "유형",
+ "fam_params.tip_type": "유형 매개변수: 이 유형의 모든 인스턴스가 따라갑니다. =로 시작하면 수식(예: = Width / 2 - 50 mm)",
+ "fam_params.tip_instance": "인스턴스 매개변수: 이 인스턴스에만 적용. =로 시작하면 수식",
+ "fam_params.show_if": "표시 조건",
+ "fam_params.body": "바디",
+ "fam_params.condition": "조건",
+ "fam_params.tip_condition": "조건이 참인 동안 바디가 표시됩니다(예: Width > 1200 mm). 비워 두면 항상 표시",
+ "fam_params.dim": "치수를 매개변수로",
+ "fam_params.from": "시작 평면",
+ "fam_params.to": "끝 평면",
+ "fam_params.name": "매개변수",
+ "fam_params.tip_name": "새 길이 매개변수의 이름. 측정한 거리에서 시작하므로 아무것도 움직이지 않습니다",
+ "fam_params.instance": "인스턴스 매개변수",
+ "fam_params.make": "매개변수 만들기",
+ "fam_params.type": "유형",
+ "fam_params.copy": "표 복사",
+ "fam_params.paste_hint": "스프레드시트의 셀을 붙여넣으세요. 첫 행은 매개변수 이름, 첫 열은 유형 이름",
+ "fam_params.paste": "붙여넣은 표 적용"
+}

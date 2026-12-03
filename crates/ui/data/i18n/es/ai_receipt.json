@@ -23,5 +23,10 @@
  "ai.receipt.promote_failed": "No se pudo hacer operativa la familia",
  "cmd.ai.receipt_undo": "Deshacer el último plan de IA",
  "ai.receipt.play": "Reproducir construcción",
- "ai.receipt.play.tip": "Mira cómo se construye esta aplicación, la cámara sigue"
+ "ai.receipt.play.tip": "Mira cómo se construye esta aplicación, la cámara sigue",
+ "ai.receipt.keep_family": "Nueva familia: {name}",
+ "ai.receipt.keep": "Guardar en mi biblioteca",
+ "ai.receipt.keep.tip": "Guarda esta familia en su carpeta de biblioteca, de modo que el siguiente proyecto solo fije sus valores",
+ "ai.receipt.kept": "La familia está en su biblioteca",
+ "ai.receipt.keep_failed": "La familia no se guardó: {why}"
 }

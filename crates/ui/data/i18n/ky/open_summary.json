@@ -9,6 +9,7 @@
  "open_summary.no_report": "Бул долбоордо импорт отчету жок",
  "open_summary.sec.native": "Түзөтүлүүчү элементтер: {n}",
  "open_summary.sec.mesh": "Меш катары: {n}",
+ "open_summary.sec.approx": "Болжолдонгон: {n}",
  "open_summary.sec.skipped": "Өткөрүлүп жиберилген: {n}",
  "open_summary.sec.notes": "Эскертүүлөр: {n}",
  "open_summary.mesh_hint": "Меште жылдыруу жана өчүрүү мүмкүн, бирок анын өлчөмүн маанилер менен түзөтүүгө болбойт.",

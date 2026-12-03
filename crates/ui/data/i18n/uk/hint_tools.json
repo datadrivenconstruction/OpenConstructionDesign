@@ -87,7 +87,7 @@
  "name.mass.form": "Маса",
  "name.mass.void": "Порожнина",
  "name.mass.slab_type": "Перекриття 200",
- "undo.mass.push_pull": "Push/Pull",
+ "undo.mass.push_pull": "Витягнути/втягнути",
  "undo.mass.add": "Маса",
  "undo.mass.shell": "Оболонка",
  "undo.mass.offset": "Зсув граней",

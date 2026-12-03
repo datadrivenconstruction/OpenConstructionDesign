@@ -1,0 +1,6 @@
+{
+ "fam_type.not_kind": "tip bu açıklığın kapı veya pencere tipi değil",
+ "fam_type.pick": "Tip",
+ "fam_type.pick_tip": "Yüklü ailelerin kapı veya pencere tipi: sonraki yerleştirilen açıklık bunu alır",
+ "fam_type.props_tip": "Seçili açıklığın tipi: boyutu ve duvar kesimi tipi izler"
+}

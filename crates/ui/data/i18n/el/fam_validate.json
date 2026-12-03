@@ -22,5 +22,15 @@
  "fam.val.budget": "Ο ορισμός υπερβαίνει τον προϋπολογισμό μεγέθους",
  "fam.val.budget.hint": "Χωρίστε τον σε μικρότερες οικογένειες ή μειώστε τα πλήθη.",
  "fam.val.eval_timeout": "Ο έλεγχος διήρκεσε πολύ",
- "fam.val.eval_timeout.hint": "Απλοποιήστε τον ορισμό."
+ "fam.val.eval_timeout.hint": "Απλοποιήστε τον ορισμό.",
+ "fam.val.missing_meta": "Λείπουν τυπικά δεδομένα από την οικογένεια",
+ "fam.val.missing_meta.hint": "Προσθέστε version, uid, kind, Description, Manufacturer, CostUnit και κωδικό ταξινόμησης.",
+ "fam.val.no_symbol": "Η οικογένεια δεν έχει σύμβολο κάτοψης",
+ "fam.val.no_symbol.hint": "Προσθέστε σύμβολο: η κάτοψη δείχνει σύμβολο, όχι το τμημένο σώμα.",
+ "fam.val.mep_no_connector": "Η οικογένεια μηχανολογικών δεν έχει σύνδεσμο",
+ "fam.val.mep_no_connector.hint": "Προσθέστε σύνδεσμο ώστε η οικογένεια να ενώνεται με δίκτυο σωλήνων, αεραγωγών ή καλωδίων.",
+ "fam.val.literal_material": "Ένα σώμα έχει σταθερό υλικό",
+ "fam.val.literal_material.hint": "Δώστε στο σώμα μια παράμετρο υλικού ώστε να αλλάζει το φινίρισμα.",
+ "fam.val.small_body_coarse": "Ένα μικρό σώμα εμφανίζεται σε χαμηλό επίπεδο λεπτομέρειας",
+ "fam.val.small_body_coarse.hint": "Εμφανίστε τα μικρά σώματα μόνο σε υψηλότερα επίπεδα λεπτομέρειας."
 }

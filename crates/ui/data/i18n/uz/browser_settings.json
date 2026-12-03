@@ -190,5 +190,10 @@
  "unit.size_kb": "{n} KB",
  "unit.size_mb": "{n} MB",
  "settings.mesh_mem_val": "{used} / {cap} MB · {n}",
- "props.type_head": "Tur"
+ "props.type_head": "Tur",
+ "wall_ext.label": "Devor tomoni",
+ "wall_ext.exterior": "Tashqi",
+ "wall_ext.interior": "Ichki",
+ "wall_ext.auto": "Avtomatik",
+ "wall_ext.auto_is": "Avtomatik ({side})"
 }

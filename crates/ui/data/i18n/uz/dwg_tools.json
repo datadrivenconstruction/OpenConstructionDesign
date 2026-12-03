@@ -65,5 +65,8 @@
  "dwg_add.st.arc_bad": "Uchta nuqta bir chiziqda yotadi yoki takrorlanadi: ular orqali yoy o'tmaydi",
  "dwg_add.st.text_added": "{layer} qatlamiga matn qo'shildi",
  "dwg_add.st.circle_added": "{layer} qatlamiga aylana qo'shildi",
- "dwg_add.st.arc_added": "{layer} qatlamiga yoy qo'shildi"
+ "dwg_add.st.arc_added": "{layer} qatlamiga yoy qo'shildi",
+ "dwg_add.length": "Uzunlik, m",
+ "dwg_add.length_hint": "bosish",
+ "dwg_add.length_tip": "Kiritilgan uzunluk: har bir bosish yo'nalishni belgilaydi, keyingi nuqta oldingisidan aynan shuncha masofada bo'ladi. Bo'sh bo'lsa: nuqta bosgan joyingizda bo'ladi"
 }

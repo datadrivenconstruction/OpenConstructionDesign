@@ -12,5 +12,6 @@
  "apply_verify.kind.created": "생성됨",
  "apply_verify.kind.changed": "변경됨",
  "apply_verify.kind.deleted": "삭제됨",
- "apply_verify.card.type_row": "유형 {type} · 요소 {n}개가 변경을 받습니다"
+ "apply_verify.card.type_row": "유형 {type} · 요소 {n}개가 변경을 받습니다",
+ "apply_verify.diff.beyond": "초안의 처음 {n}개 행 이후의 변경이 적용된 내용과 다릅니다."
 }

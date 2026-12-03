@@ -12,7 +12,10 @@
  "api.cmd.create_level": "Tạo cao độ tại độ cao tính bằng mét",
  "api.cmd.edit_level": "Đổi tên cao độ hoặc đổi độ cao của nó",
  "api.cmd.delete_level": "Xóa cao độ",
+ "api.cmd.set_value_source": "Ghi lại nguồn gốc của một giá trị",
  "api.cmd.place_rooms": "Đặt một phòng trong mỗi vùng kín của một cao độ",
+ "api.cmd.author_scene": "Dựng một cảnh được mô tả gồm cao độ, phòng, lỗ mở, sàn, mái và kết cấu chỉ trong một bước",
+ "api.cmd.create_room": "Tạo một phòng cùng tường, sàn, cửa đi và cửa sổ trong một bước",
  "api.cmd.join_elements": "Nối, tách nối hoặc đổi kiểu nối hình học",
  "api.cmd.place_footings": "Đặt móng dưới mọi cột của một cao độ",
  "api.cmd.create_terrain": "Tạo địa hình từ các điểm khảo sát hoặc mặt phẳng dốc",
@@ -21,5 +24,12 @@
  "api.cmd.generate_block": "Lập kế hoạch một dãy công trình trên các lô đất với quy tắc công trường chung",
  "api.cmd.measure_save": "Lưu một phép đo vào khung nhìn",
  "api.cmd.edit_mass": "Thêm một bước lịch sử vào khối: đẩy, phác thảo, vỏ, bo tròn, vát mép, offset hoặc tách",
- "api.cmd.mass_to_family": "Tạo họ cấu kiện từ dòng thời gian của khối"
+ "api.cmd.mass_to_family": "Tạo họ cấu kiện từ dòng thời gian của khối",
+ "api.cmd.make_family": "Tạo họ cấu kiện từ đối tượng; đối tượng trở thành một thể hiện",
+ "api.cmd.elem_describe": "Liệt kê mọi tham số của một phần tử kèm loại, đơn vị và giá trị",
+ "api.cmd.elem_set": "Đặt một tham số của một phần tử",
+ "api.cmd.elem_set_type": "Gán cho một phần tử loại khác hoặc bản sao của loại của nó",
+ "api.cmd.mate_connectors": "Nối hai cấu kiện tại đầu nối, di chuyển cấu kiện thứ hai",
+ "api.cmd.suggest_connections": "Liên kết có loại cho cấu kiện của mọi vật liệu, kèm họ và lý do",
+ "api.cmd.check_connections": "Phát hiện về khoảng cách, mép và va chạm của các liên kết, kèm gợi ý sửa"
 }

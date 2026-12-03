@@ -162,7 +162,7 @@
  "type_dialog.warn.cat.plate": "プレート",
  "type_dialog.warn.cat.footing": "独立基礎",
  "type_dialog.warn.cat.strip_footing": "布基礎",
- "type_dialog.warn.cat.raft": "ベタ基礎",
+ "type_dialog.warn.cat.raft": "基礎スラブ",
  "type_dialog.warn.cat.stair": "階段",
  "type_dialog.warn.cat.ramp": "スロープ",
  "type_dialog.warn.cat.railing": "手すり",

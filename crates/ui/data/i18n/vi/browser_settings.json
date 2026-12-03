@@ -190,5 +190,10 @@
  "unit.size_kb": "{n} KB",
  "unit.size_mb": "{n} MB",
  "settings.mesh_mem_val": "{used} / {cap} MB · {n}",
- "props.type_head": "Loại"
+ "props.type_head": "Loại",
+ "wall_ext.label": "Mặt tường",
+ "wall_ext.exterior": "Ngoài",
+ "wall_ext.interior": "Trong",
+ "wall_ext.auto": "Tự động",
+ "wall_ext.auto_is": "Tự động ({side})"
 }

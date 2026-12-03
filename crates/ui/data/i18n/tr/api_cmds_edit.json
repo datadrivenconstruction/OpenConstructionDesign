@@ -12,7 +12,10 @@
  "api.cmd.create_level": "Metre cinsinden bir kotta kat oluştur",
  "api.cmd.edit_level": "Seviyeyi yeniden adlandır veya kotunu değiştir",
  "api.cmd.delete_level": "Seviyeyi sil",
+ "api.cmd.set_value_source": "Bir değerin nereden geldiğini kaydet",
  "api.cmd.place_rooms": "Bir seviyedeki her kapalı bölgeye oda yerleştir",
+ "api.cmd.author_scene": "Tanımlanan sahneyi (katlar, odalar, açıklıklar, döşemeler, çatılar ve taşıyıcı sistem) tek adımda kur",
+ "api.cmd.create_room": "Duvarları, zemini, kapıları ve pencereleriyle bir odayı tek adımda oluştur",
  "api.cmd.join_elements": "Elemanları birleştir, ayır veya geometri birleşimini değiştir",
  "api.cmd.place_footings": "Bir seviyedeki her kolonun altına temel yerleştir",
  "api.cmd.create_terrain": "Ölçüm noktalarından ya da eğimli bir düzlemden arazi oluştur",
@@ -21,5 +24,12 @@
  "api.cmd.generate_block": "Ortak saha kurallarıyla parseller üzerinde bir bina adası planla",
  "api.cmd.measure_save": "Ölçümü bir görünüme kaydet",
  "api.cmd.edit_mass": "Bir kütleye geçmiş adımı ekle: it, taslak, kabuk, yuvarlat, pah kır, ofset veya böl",
- "api.cmd.mass_to_family": "Bir kütle zaman çizelgesinden bileşen ailesi oluştur"
+ "api.cmd.mass_to_family": "Bir kütle zaman çizelgesinden bileşen ailesi oluştur",
+ "api.cmd.make_family": "Hedeften bir bileşen ailesi yap; hedef tek bir örnek olur",
+ "api.cmd.elem_describe": "Bir elemanın tüm parametrelerini tür, birim ve değerle listele",
+ "api.cmd.elem_set": "Bir elemanın tek bir parametresini ayarla",
+ "api.cmd.elem_set_type": "Bir elemana başka bir tip ya da tipinin kopyasını ver",
+ "api.cmd.mate_connectors": "İki bileşeni bağlantı noktalarından birleştir, ikincisini taşıyarak",
+ "api.cmd.suggest_connections": "Her malzemeden elemanlar için tipli bağlantılar; aile ve gerekçesiyle",
+ "api.cmd.check_connections": "Bağlantıların aralık, kenar ve çakışma bulguları, düzeltme önerileriyle"
 }

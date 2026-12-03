@@ -10,7 +10,9 @@
  "ai.issue.conflict": "此条目无法执行：{0}",
  "ai.issue.too_large": "将更改 {0} 个元素，超过 {1} 的限制。需要许可",
  "ai.issue.replan_failed": "无法重新计算计划。正在重新获取模型副本",
+ "ai.issue.card_partial": "卡片列出已更改的 {1} 行中的前 {0} 行。每项更改在应用时都会再次检查和比对",
  "ai.issue.rule_more": "前 {0} 条之后还有 {1} 条规则检查结果未列出。在模型上运行检查以查看全部",
+ "ai.apply.parts": "已分 {parts} 部分应用 {rows} 行，一步撤销",
  "ai.apply.running": "正在应用方案：已写入 {rows} 行，第 {step}/{steps} 步",
  "ai.apply.busy": "正在写入应用：请等待完成",
  "ai.apply.starting": "正在应用方案"

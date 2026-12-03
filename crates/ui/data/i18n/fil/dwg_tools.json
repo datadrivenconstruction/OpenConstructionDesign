@@ -65,5 +65,8 @@
  "dwg_add.st.arc_bad": "Ang tatlong punto ay nasa iisang linya o paulit-ulit: walang arc na dumadaan sa mga ito",
  "dwg_add.st.text_added": "Naidagdag ang teksto sa layer {layer}",
  "dwg_add.st.circle_added": "Naidagdag ang bilog sa layer {layer}",
- "dwg_add.st.arc_added": "Naidagdag ang arc sa layer {layer}"
+ "dwg_add.st.arc_added": "Naidagdag ang arc sa layer {layer}",
+ "dwg_add.length": "Haba, m",
+ "dwg_add.length_hint": "i-click",
+ "dwg_add.length_tip": "Tinype na haba: itinatakda ng bawat click ang direksyon at ang susunod na punto ay eksaktong ganito kalayo mula sa huli. Walang laman: nasa pinag-click-an ang punto"
 }

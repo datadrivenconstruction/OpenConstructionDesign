@@ -3,7 +3,7 @@
  "collab_diff.view.oblique": "Hindi maipakita ang {n} na nakahilig na section plane; ang section box ay gumagamit ng mga tuwid.",
  "collab_diff.diff.versions": "Mga proyekto at revision",
  "collab_diff.diff.revisions": "Mga revision",
- "collab_diff.diff.revision": "Revision: {label}",
+ "collab_diff.diff.revision": "Rebisyon: {label}",
  "collab_diff.diff.group.column": "Mga field",
  "collab_diff.diff.group.relation": "Mga link",
  "collab_diff.diff.group.param": "Mga parameter",

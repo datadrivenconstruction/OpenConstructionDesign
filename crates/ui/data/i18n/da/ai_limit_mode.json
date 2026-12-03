@@ -19,6 +19,7 @@
  "ai.limit.name_output": "grænsen for svarlængde",
  "ai.limit.name_filtered": "modeltjenestens filter",
  "ai.limit.name_empty": "et tomt svar",
+ "ai.limit.name_repeat": "et gentaget afvist kald",
  "ai.plan.cut": "Planen er ufuldstændig: turen stoppede ved {what}. Alt, der blev færdigt før, er her, men dele mangler.",
  "ai.plan.cut_first": "Planen er ufuldstændig. Fortsæt herfra, eller sæt kryds ved “Anvend planen som den er”.",
  "ai.plan.cut_accept": "Anvend planen som den er",

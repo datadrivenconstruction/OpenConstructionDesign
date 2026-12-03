@@ -20,7 +20,7 @@
  "norms.export_json": "JSON के रूप में निर्यात",
  "norms.exported": "निष्कर्ष निर्यात किए गए",
  "norms.export_failed": "फ़ाइल नहीं लिखी जा सकी: {why}",
- "norms.file": "norm-findings",
+ "norms.file": "मानक-निष्कर्ष",
  "norms.sheet": "निष्कर्ष",
  "norms.yes": "हाँ",
  "norms.no": "नहीं",

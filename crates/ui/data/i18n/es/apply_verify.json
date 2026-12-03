@@ -12,5 +12,6 @@
  "apply_verify.kind.created": "creado",
  "apply_verify.kind.changed": "modificado",
  "apply_verify.kind.deleted": "eliminado",
- "apply_verify.card.type_row": "Tipo {type} · {n} elementos reciben el cambio"
+ "apply_verify.card.type_row": "Tipo {type} · {n} elementos reciben el cambio",
+ "apply_verify.diff.beyond": "Un cambio más allá de las primeras {n} filas del borrador difiere de lo aplicado."
 }

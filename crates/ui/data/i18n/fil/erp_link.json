@@ -38,7 +38,7 @@
  "erp.consent.body": "Ipagpapalit ng editor ang link na ito sa access sa proyekto ng ERP, ise-save ang access key sa key store ng system, at magpapadala lamang ng mga revision kapag ipina-publish mo ang mga ito.",
  "erp.consent.yes": "Kumonekta",
  "erp.consent.no": "Hindi muna",
- "erp.settings": "ERP link",
+ "erp.settings": "Koneksyon sa ERP",
  "erp.settings_desc": "Buksan ang mga link ng proyekto ng ERP at mag-publish ng mga revision sa ERP",
  "erp.settings_on": "Naka-on",
  "erp.err.unsupported.page": "I-download ang kasalukuyang editor sa pahina ng ERP {url}",

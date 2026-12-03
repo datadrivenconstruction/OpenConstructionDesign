@@ -19,6 +19,7 @@
  "ai.limit.name_output": "limit długości odpowiedzi",
  "ai.limit.name_filtered": "filtr usługi modelu",
  "ai.limit.name_empty": "pusta odpowiedź",
+ "ai.limit.name_repeat": "powtórzone odrzucone wywołanie",
  "ai.plan.cut": "Plan niekompletny: tura zatrzymała się na: {what}. Wszystko, co wcześniej ukończono, jest tutaj, ale brakuje części.",
  "ai.plan.cut_first": "Plan jest niekompletny. Kontynuuj stąd lub zaznacz „Zastosuj plan w obecnej postaci”.",
  "ai.plan.cut_accept": "Zastosuj plan w obecnej postaci",

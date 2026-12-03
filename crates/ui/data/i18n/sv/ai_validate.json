@@ -10,7 +10,9 @@
  "ai.issue.conflict": "Denna post kan inte köras: {0}",
  "ai.issue.too_large": "{0} element skulle ändras, över gränsen {1}. Tillstånd krävs",
  "ai.issue.replan_failed": "Planen kunde inte räknas om. En ny kopia av modellen tas",
+ "ai.issue.card_partial": "Kortet listar de första {0} av {1} ändrade raderna. Varje ändring kontrolleras och jämförs på nytt vid Tillämpa",
  "ai.issue.rule_more": "{1} fler regelfynd efter de första {0} visas inte. Kör kontrollerna på modellen för att se alla",
+ "ai.apply.parts": "{rows} rader tillämpade i {parts} delar, ett ångra-steg",
  "ai.apply.running": "Tillämpar planen: {rows} rader skrivna, steg {step} av {steps}",
  "ai.apply.busy": "En tillämpning skrivs: vänta tills den är klar",
  "ai.apply.starting": "Tillämpar planen"

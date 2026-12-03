@@ -1,6 +1,6 @@
 {
  "ribbon.search": "Opdrachten zoeken",
- "ui_mode.title": "Interface",
+ "ui_mode.title": "Werkomgeving",
  "ui_mode.desc": "Hoe gereedschappen worden aangeboden: het lint, een zwevende balk of een minimale dock. Met Ctrl+K vind je elke opdracht in elk van de drie.",
  "ui_mode.ribbon": "Lint",
  "ui_mode.ribbon.desc": "Tabbladen met benoemde knoppen, zoals in andere BIM-editors.",
@@ -14,5 +14,5 @@
  "rail.analyse": "Analyseren",
  "rail.pin": "Open houden",
  "onb.updates": "Wekelijks controleren op updates?",
- "onb.sum.mode": "Interface"
+ "onb.sum.mode": "Werkomgeving"
 }

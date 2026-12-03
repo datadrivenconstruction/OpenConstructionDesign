@@ -40,5 +40,11 @@
  "origin.unknown": "тарихта жоқ",
  "origin.held": "Қолмен өзгертілген: рецепті қайта іске қосу оны өзгеріссіз қалдырады",
  "origin.rebuilt": "Рецепті қайта іске қосу оны қайта құрады; қалдыру үшін қолмен өзгертіңіз",
- "origin.ai_values": "AI толтырған мәндер: {n}, тексерілмеген: {open}"
+ "origin.ai_values": "AI толтырған мәндер: {n}, тексерілмеген: {open}",
+ "value_source.badge": "дер.",
+ "value_source.tip.title": "Мәннің дереккөзі",
+ "value_source.tip.page": "{n}-бет",
+ "value_source.tip.conf": "Сенімділік {p}%",
+ "value_source.tip.att": "Тіркелген құжат #{id}",
+ "value_source.precise": "Дәл режим: AI отбасылары әр өлшемнің дереккөзін көрсетуі тиіс"
 }

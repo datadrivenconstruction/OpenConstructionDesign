@@ -15,5 +15,7 @@
  "match_type.same": "Már ez a típus",
  "match_type.done": "Típus alkalmazva: {n}",
  "match_type.done_skipped": "Típus alkalmazva: {n}, kihagyva (rögzített vagy függönyfal): {skipped}",
- "match_type.failed": "A típus nem változott: {err}"
+ "match_type.failed": "A típus nem változott: {err}",
+ "match_type.kind.comp": "összetevő",
+ "match_type.refuse.family": "Másik család: az összetevő csak a saját családja típusát fogadja el"
 }

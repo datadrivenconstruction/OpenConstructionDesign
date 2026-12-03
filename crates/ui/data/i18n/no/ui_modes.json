@@ -4,7 +4,7 @@
  "ui_mode.desc": "Hvordan verktøyene vises: båndet, en flytende rail eller en minimal dokk. Ctrl+K finner alle kommandoer i hver av dem.",
  "ui_mode.ribbon": "Bånd",
  "ui_mode.ribbon.desc": "Faner med merkede knapper, som i andre BIM-editorer.",
- "ui_mode.rail": "Rail",
+ "ui_mode.rail": "Sidefelt",
  "ui_mode.rail.desc": "En smal rail over tegningen. Seksjoner åpnes som paneler; Ctrl+\\ viser etiketter.",
  "ui_mode.minimal": "Minimal",
  "ui_mode.minimal.desc": "En dokk med tegneverktøy, en linje over utvalget og Ctrl+K.",

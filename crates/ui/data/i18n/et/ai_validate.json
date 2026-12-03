@@ -10,7 +10,9 @@
  "ai.issue.conflict": "Seda toimingut ei saa käivitada: {0}",
  "ai.issue.too_large": "{0} elementi muutuks, mis ületab piiri {1}. Vaja on luba",
  "ai.issue.replan_failed": "Plaani ei saanud ümber arvutada. Võetakse mudelist uus koopia",
+ "ai.issue.card_partial": "Kaart loetleb esimesed {0} muudetud reast {1}. Iga muudatus kontrollitakse ja võrreldakse Rakenda ajal uuesti",
  "ai.issue.rule_more": "Veel {1} reegli leidu pärast esimest {0} ei ole loetletud. Kõigi nägemiseks käivita mudelil kontrollid",
+ "ai.apply.parts": "Rakendatud {rows} rida {parts} osas, üks tagasivõtu samm",
  "ai.apply.running": "Plaani rakendamine: kirjutatud {rows} rida, samm {step}/{steps}",
  "ai.apply.busy": "Rakendamist kirjutatakse: oota, kuni see lõpeb",
  "ai.apply.starting": "Plaani rakendamine"

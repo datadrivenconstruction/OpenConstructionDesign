@@ -40,5 +40,11 @@
  "origin.unknown": "không có trong lịch sử",
  "origin.held": "Đã sửa thủ công: chạy lại công thức sẽ giữ nguyên",
  "origin.rebuilt": "Chạy lại công thức sẽ dựng lại nó; hãy sửa thủ công để giữ nguyên",
- "origin.ai_values": "Giá trị do AI điền: {n}, chưa xác minh: {open}"
+ "origin.ai_values": "Giá trị do AI điền: {n}, chưa xác minh: {open}",
+ "value_source.badge": "nguồn",
+ "value_source.tip.title": "Nguồn của giá trị",
+ "value_source.tip.page": "Trang {n}",
+ "value_source.tip.conf": "Độ tin cậy {p}%",
+ "value_source.tip.att": "Tài liệu đính kèm #{id}",
+ "value_source.precise": "Chế độ chính xác: họ do AI tạo phải dẫn nguồn mọi kích thước"
 }

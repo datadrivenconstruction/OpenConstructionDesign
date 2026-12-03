@@ -1,0 +1,15 @@
+{
+ "ai.quick.tip": "Tezkor oila: uzun chat o'rniga modelga bitta qisqa so'rov",
+ "ai.quick.create": "Shu matndan oila yaratish",
+ "ai.quick.model": "Tezkor oilalar uchun model",
+ "ai.quick.same": "Chatdagi kabi",
+ "ai.quick.note_current": "Tezkor oilalar uchun tanlangan model bu loyihada mavjud emas; chat modeli ishlatiladi.",
+ "ai.quick.done": "{name} oilasi qoralama sifatida tayyor. Yuklash uchun Qo'llash tugmasini bosing.",
+ "ai.quick.fallback": "Tezkor usul ishlamadi: {why}. Oddiy usulda davom etilmoqda.",
+ "ai.quick.why.cancelled": "u to'xtatildi",
+ "ai.quick.why.no_answer": "model javob bermadi",
+ "ai.quick.why.cut": "javob juda uzun bo'lib, uzilib qoldi",
+ "ai.quick.why.invalid": "bir marta tuzatishdan keyin ham oilada xatolar qoldi",
+ "ai.quick.why.not_here": "u brauzerda mavjud emas",
+ "api.cmd.family_quick": "Modelga bitta so'rov bilan brifdan oila yaratish"
+}

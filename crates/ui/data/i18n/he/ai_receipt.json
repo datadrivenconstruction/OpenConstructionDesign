@@ -24,5 +24,10 @@
  "ai.receipt.promote_failed": "לא ניתן היה להפוך את המשפחה לפעילה",
  "cmd.ai.receipt_undo": "בטל את תוכנית ה-AI האחרונה",
  "ai.receipt.play": "הפעל בנייה",
- "ai.receipt.play.tip": "צפו כיצד היישום הזה נבנה, המצלמה עוקבת"
+ "ai.receipt.play.tip": "צפו כיצד היישום הזה נבנה, המצלמה עוקבת",
+ "ai.receipt.keep_family": "משפחה חדשה: {name}",
+ "ai.receipt.keep": "שמור בספרייה שלי",
+ "ai.receipt.keep.tip": "שומר את המשפחה בתיקיית הספרייה שלכם, כך שבפרויקט הבא רק מגדירים את המספרים שלה",
+ "ai.receipt.kept": "המשפחה בספרייה שלכם",
+ "ai.receipt.keep_failed": "המשפחה לא נשמרה: {why}"
 }

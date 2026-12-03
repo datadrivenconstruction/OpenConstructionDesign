@@ -9,6 +9,7 @@
  "open_summary.no_report": "Dự án này không có báo cáo nhập",
  "open_summary.sec.native": "Phần tử có thể sửa: {n}",
  "open_summary.sec.mesh": "Dạng lưới: {n}",
+ "open_summary.sec.approx": "Xấp xỉ: {n}",
  "open_summary.sec.skipped": "Đã bỏ qua: {n}",
  "open_summary.sec.notes": "Ghi chú: {n}",
  "open_summary.mesh_hint": "Lưới có thể di chuyển và xóa, nhưng kích thước không thể sửa theo giá trị.",

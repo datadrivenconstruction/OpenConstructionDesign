@@ -12,7 +12,10 @@
  "api.cmd.create_level": "Buat level pada elevasi dalam meter",
  "api.cmd.edit_level": "Ganti nama level atau ubah elevasinya",
  "api.cmd.delete_level": "Hapus level",
+ "api.cmd.set_value_source": "Catat asal sebuah nilai",
  "api.cmd.place_rooms": "Tempatkan ruang di setiap area tertutup pada level",
+ "api.cmd.author_scene": "Bangun adegan yang dideskripsikan berisi level, ruang, bukaan, lantai, atap, dan struktur dalam satu langkah",
+ "api.cmd.create_room": "Buat ruang beserta dinding, lantai, pintu, dan jendelanya dalam satu langkah",
  "api.cmd.join_elements": "Gabung, lepas, atau ganti sambungan geometri",
  "api.cmd.place_footings": "Tempatkan pondasi di setiap kolom pada level",
  "api.cmd.create_terrain": "Buat medan dari titik survei atau bidang miring",
@@ -21,5 +24,12 @@
  "api.cmd.generate_block": "Rencanakan blok bangunan pada persil dengan aturan tapak bersama",
  "api.cmd.measure_save": "Simpan pengukuran ke dalam tampilan",
  "api.cmd.edit_mass": "Tambah langkah riwayat ke massa: dorong, draf, cangkang, fillet, chamfer, offset, atau pisah",
- "api.cmd.mass_to_family": "Buat famili komponen dari lini masa massa"
+ "api.cmd.mass_to_family": "Buat famili komponen dari lini masa massa",
+ "api.cmd.make_family": "Buat famili komponen dari target; target menjadi satu instans",
+ "api.cmd.elem_describe": "Daftar semua parameter satu elemen beserta jenis, satuan, dan nilai",
+ "api.cmd.elem_set": "Atur satu parameter dari satu elemen",
+ "api.cmd.elem_set_type": "Beri satu elemen tipe lain atau salinan tipenya",
+ "api.cmd.mate_connectors": "Sambungkan dua komponen pada konektornya, dengan memindahkan yang kedua",
+ "api.cmd.suggest_connections": "Sambungan bertipe untuk anggota dari material apa pun, dengan famili dan alasannya",
+ "api.cmd.check_connections": "Temuan jarak, tepi, dan bentrok pada sambungan, dengan petunjuk perbaikan"
 }

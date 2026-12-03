@@ -5,7 +5,7 @@
  "ai.settings.unit_money": "валют",
  "ai.settings.unit_tokens": "токен",
  "ai.settings.unit_secs": "секунд",
- "ai.settings.limits_defaults": "Үндсэн хязгаар: нэг эргэлтэд {tokens} токен, {secs} с, зардлын хязгааргүй. Тушаалын мөрөнд: ddc ai --max-tokens, --max-time-s, --budget-usd.",
+ "ai.settings.limits_defaults": "Анхны хязгаар: нэг алхамд {tokens} токен ба {secs} s, зардлын хязгааргүй. Командын мөр эдгээрийг ddc ai-ийн хязгаарын сонголтоор тохируулна (ddc ai help харна уу).",
  "ai.settings.unit_price": "1М токенд",
  "ai.settings.limits_hint": "0 нь хязгааргүй гэсэн үг. Татгалзсан утга өмнөх хязгаарыг хэвээр үлдээнэ.",
  "ai.settings.play_build": "Хэрэглэсний дараа барилгыг тоглуулах",

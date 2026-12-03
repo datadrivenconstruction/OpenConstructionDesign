@@ -19,6 +19,7 @@
  "ai.limit.name_output": "vastuse pikkuse piir",
  "ai.limit.name_filtered": "mudeliteenuse filter",
  "ai.limit.name_empty": "tühi vastus",
+ "ai.limit.name_repeat": "korratud keelatud kutse",
  "ai.plan.cut": "Plaan on poolik: käik peatus kohas {what}. Kõik varem valminu on siin, kuid osi puudub.",
  "ai.plan.cut_first": "Plaan on poolik. Jätka siit või märgi „Rakenda plaan nii, nagu see on“.",
  "ai.plan.cut_accept": "Rakenda plaan nii, nagu see on",

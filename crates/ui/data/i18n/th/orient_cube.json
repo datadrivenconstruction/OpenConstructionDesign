@@ -26,6 +26,7 @@
  "orient_cube.menu.style": "สไตล์การแสดงผล",
  "orient_cube.menu.layout": "เค้าโครง",
  "orient_cube.menu.off": "กลับเป็นมุมมองเดียว",
+ "orient_cube.menu.detail": "ระดับรายละเอียด",
  "orient_cube.detail.template": "ตามแม่แบบมุมมอง",
  "orient_cube.detail.plan": "กำหนดโดยแม่แบบมุมมองของแผนผัง",
  "orient_cube.empty.title": "ไม่มีรูปด้านสำหรับช่องนี้",

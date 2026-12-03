@@ -1,5 +1,5 @@
 {
- "shv.plan": "Plan",
+ "shv.plan": "Rzut",
  "shv.schedule": "Zestawienie",
  "shv.active_view_drag_the_frame_sides_t": "Aktywny widok · przeciągnij boki ramki, aby kadrować · Esc, aby wyjść",
  "shv.landscape": "Poziomo",
@@ -37,11 +37,15 @@
  "shv.del.empty": "Na tym arkuszu nic nie jest umieszczone.",
  "shv.del.viewports": {
   "one": "# widok",
-  "other": "Widoki: #"
+  "few": "# widoki",
+  "many": "# widoków",
+  "other": "# widoku"
  },
  "shv.del.schedules": {
-  "one": "# harmonogram",
-  "other": "Harmonogramy: #"
+  "one": "# zestawienie",
+  "few": "# zestawienia",
+  "many": "# zestawień",
+  "other": "# zestawienia"
  },
  "shv.del.confirm": "Usuń arkusz",
  "shv.del.cancel": "Anuluj",
@@ -63,7 +67,7 @@
  "shv.title_block": "Tabela tytułowa",
  "shv.gost_r_21_101": "GOST R 21.101",
  "shv.title_block_fields": "Pola tabeli tytułowej",
- "shv.auto": "auto",
+ "shv.auto": "autom.",
  "shv.revisions": "Rewizje",
  "shv.rev": "Rew.",
  "shv.date": "Data",

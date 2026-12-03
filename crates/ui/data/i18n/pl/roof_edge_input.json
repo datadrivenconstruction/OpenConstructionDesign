@@ -13,11 +13,15 @@
  "roof_edge.deleted_one": "Usunięto {name}",
  "roof_edge.deleted_n": {
   "one": "Usunięto # element",
-  "other": "Usunięto # elementów"
+  "few": "Usunięto # elementy",
+  "many": "Usunięto # elementów",
+  "other": "Usunięto # elementu"
  },
  "roof_edge.profile_deleted": "Profil usunięty",
  "roof_edge.profile_in_use": {
   "one": "Używany przez # element krawędzi: najpierw go usuń lub zmień",
-  "other": "Używany przez # elementów krawędzi: najpierw je usuń lub zmień"
+  "few": "Używany przez # elementy krawędzi: najpierw je usuń lub zmień",
+  "many": "Używany przez # elementów krawędzi: najpierw je usuń lub zmień",
+  "other": "Używany przez # elementu krawędzi: najpierw go usuń lub zmień"
  }
 }

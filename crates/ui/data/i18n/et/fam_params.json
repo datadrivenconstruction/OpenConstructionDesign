@@ -1,0 +1,21 @@
+{
+ "fam_params.title": "Perekonna parameetrid",
+ "fam_params.types": "Tüübid",
+ "fam_params.tip_type": "Tüübiparameeter: iga selle tüübi eksemplar järgib seda. Valemi jaoks alusta märgiga =, nt = Width / 2 - 50 mm",
+ "fam_params.tip_instance": "Eksemplari parameeter: ainult see eksemplar. Valemi jaoks alusta märgiga =",
+ "fam_params.show_if": "Näita kui",
+ "fam_params.body": "Keha",
+ "fam_params.condition": "Tingimus",
+ "fam_params.tip_condition": "Keha on nähtav, kuni tingimus kehtib, nt Width > 1200 mm; tühi näitab alati",
+ "fam_params.dim": "Mõõt parameetriks",
+ "fam_params.from": "Tasapinnalt",
+ "fam_params.to": "Tasapinnale",
+ "fam_params.name": "Parameeter",
+ "fam_params.tip_name": "Uue pikkusparameetri nimi; see algab mõõdetud kaugusest, seega miski ei liigu",
+ "fam_params.instance": "Eksemplari parameeter",
+ "fam_params.make": "Loo parameeter",
+ "fam_params.type": "Tüüp",
+ "fam_params.copy": "Kopeeri tabel",
+ "fam_params.paste_hint": "Kleebi lahtrid arvutustabelist: esimene rida parameetrite nimed, esimene veerg tüüpide nimed",
+ "fam_params.paste": "Rakenda kleebitud tabel"
+}

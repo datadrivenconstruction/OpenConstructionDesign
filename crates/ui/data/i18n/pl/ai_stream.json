@@ -18,62 +18,92 @@
  "ai.stream.made": "{total}: {list}",
  "ai.stream.made.total": {
   "one": "# element",
-  "other": "# elementów"
+  "few": "# elementy",
+  "many": "# elementów",
+  "other": "# elementu"
  },
  "ai.stream.made.wall": {
   "one": "# ściana",
-  "other": "# ścian"
+  "few": "# ściany",
+  "many": "# ścian",
+  "other": "# ściany"
  },
  "ai.stream.made.opening": {
   "one": "# otwór",
-  "other": "# otworów"
+  "few": "# otwory",
+  "many": "# otworów",
+  "other": "# otworu"
  },
  "ai.stream.made.curtain_wall": {
   "one": "# ściana osłonowa",
-  "other": "# ścian osłonowych"
+  "few": "# ściany osłonowe",
+  "many": "# ścian osłonowych",
+  "other": "# ściany osłonowej"
  },
  "ai.stream.made.slab": {
-  "one": "# płyta",
-  "other": "# płyt"
+  "one": "# płyta stropowa",
+  "few": "# płyty stropowe",
+  "many": "# płyt stropowych",
+  "other": "# płyty stropowej"
  },
  "ai.stream.made.room": {
   "one": "# pomieszczenie",
-  "other": "# pomieszczeń"
+  "few": "# pomieszczenia",
+  "many": "# pomieszczeń",
+  "other": "# pomieszczenia"
  },
  "ai.stream.made.col": {
   "one": "# słup",
-  "other": "# słupów"
+  "few": "# słupy",
+  "many": "# słupów",
+  "other": "# słupa"
  },
  "ai.stream.made.beam": {
   "one": "# belka",
-  "other": "# belek"
+  "few": "# belki",
+  "many": "# belek",
+  "other": "# belki"
  },
  "ai.stream.made.roof": {
   "one": "# dach",
-  "other": "# dachów"
+  "few": "# dachy",
+  "many": "# dachów",
+  "other": "# dachu"
  },
  "ai.stream.made.ceiling": {
   "one": "# sufit",
-  "other": "# sufitów"
+  "few": "# sufity",
+  "many": "# sufitów",
+  "other": "# sufitu"
  },
  "ai.stream.made.stair": {
-  "one": "# schody",
-  "other": "# schodów"
+  "one": "# bieg schodów",
+  "few": "# biegi schodów",
+  "many": "# biegów schodów",
+  "other": "# biegu schodów"
  },
  "ai.stream.made.railing": {
   "one": "# balustrada",
-  "other": "# balustrad"
+  "few": "# balustrady",
+  "many": "# balustrad",
+  "other": "# balustrady"
  },
  "ai.stream.made.mep_run": {
-  "one": "# trasa instalacji",
-  "other": "# tras instalacji"
+  "one": "# trasa instalacyjna",
+  "few": "# trasy instalacyjne",
+  "many": "# tras instalacyjnych",
+  "other": "# trasy instalacyjnej"
  },
  "ai.stream.made.comp": {
   "one": "# komponent",
-  "other": "# komponentów"
+  "few": "# komponenty",
+  "many": "# komponentów",
+  "other": "# komponentu"
  },
  "ai.stream.made.mesh": {
   "one": "# siatka",
-  "other": "# siatek"
+  "few": "# siatki",
+  "many": "# siatek",
+  "other": "# siatki"
  }
 }

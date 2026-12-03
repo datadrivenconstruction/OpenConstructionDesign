@@ -1,0 +1,15 @@
+{
+ "ai.quick.tip": "Familie rapidă: o singură cerere scurtă către model în loc de o conversație lungă",
+ "ai.quick.create": "Creează o familie din acest text",
+ "ai.quick.model": "Model pentru familii rapide",
+ "ai.quick.same": "La fel ca în conversație",
+ "ai.quick.note_current": "Modelul ales pentru familii rapide nu este disponibil pentru acest proiect; se folosește modelul conversației.",
+ "ai.quick.done": "Familia {name} este gata ca ciornă. Apăsați Aplică pentru a o încărca.",
+ "ai.quick.fallback": "Calea rapidă nu a funcționat: {why}. Se continuă pe calea obișnuită.",
+ "ai.quick.why.cancelled": "a fost oprită",
+ "ai.quick.why.no_answer": "modelul nu a răspuns",
+ "ai.quick.why.cut": "răspunsul a fost prea lung și a fost tăiat",
+ "ai.quick.why.invalid": "familia avea încă erori după o singură remediere",
+ "ai.quick.why.not_here": "nu este disponibil în browser",
+ "api.cmd.family_quick": "Creează o familie dintr-o temă cu o singură cerere către model"
+}

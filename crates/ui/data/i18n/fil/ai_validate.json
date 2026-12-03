@@ -10,7 +10,9 @@
  "ai.issue.conflict": "Hindi maaaring patakbuhin ang item na ito: {0}",
  "ai.issue.too_large": "{0} elemento ang magbabago, lampas sa limitasyon na {1}. Kailangan ng pahintulot",
  "ai.issue.replan_failed": "Hindi muling makalkula ang plan. Kumukuha ng bagong kopya ng model",
+ "ai.issue.card_partial": "Ipinapakita ng card ang unang {0} sa {1} na nabagong hilera. Bawat pagbabago ay sinusuri at muling inihahambing sa pag-apply",
  "ai.issue.rule_more": "{1} pang resulta ng patakaran lampas sa unang {0} ang hindi nakalista. Patakbuhin ang mga check sa model para makita lahat",
+ "ai.apply.parts": "Na-apply ang {rows} hilera sa {parts} bahagi, isang hakbang ng undo",
  "ai.apply.running": "Inilalapat ang plano: {rows} row ang naisulat, hakbang {step} ng {steps}",
  "ai.apply.busy": "May Apply na isinusulat: hintaying matapos ito",
  "ai.apply.starting": "Inilalapat ang plano"

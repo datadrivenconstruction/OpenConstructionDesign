@@ -26,6 +26,7 @@
  "orient_cube.menu.style": "Στυλ εμφάνισης",
  "orient_cube.menu.layout": "Διάταξη",
  "orient_cube.menu.off": "Επιστροφή σε μία προβολή",
+ "orient_cube.menu.detail": "Επίπεδο λεπτομέρειας",
  "orient_cube.detail.template": "Όπως το πρότυπο προβολής",
  "orient_cube.detail.plan": "Ορίζεται από το πρότυπο προβολής της κάτοψης",
  "orient_cube.empty.title": "Δεν υπάρχει όψη για αυτό το τμήμα",

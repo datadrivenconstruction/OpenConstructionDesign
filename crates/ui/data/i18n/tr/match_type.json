@@ -15,5 +15,7 @@
  "match_type.same": "Zaten bu tip",
  "match_type.done": "Tip uygulandı: {n}",
  "match_type.done_skipped": "Tip uygulandı: {n}, atlandı (sabitli veya perde): {skipped}",
- "match_type.failed": "Tip değiştirilmedi: {err}"
+ "match_type.failed": "Tip değiştirilmedi: {err}",
+ "match_type.kind.comp": "bileşen",
+ "match_type.refuse.family": "Başka aile: bir bileşen yalnızca kendi ailesinin tipini alır"
 }

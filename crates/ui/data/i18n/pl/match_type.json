@@ -15,5 +15,7 @@
  "match_type.same": "To już ten typ",
  "match_type.done": "Zastosowano typ: {n}",
  "match_type.done_skipped": "Zastosowano typ: {n}, pominięto (przypięte lub osłonowe): {skipped}",
- "match_type.failed": "Nie zmieniono typu: {err}"
+ "match_type.failed": "Nie zmieniono typu: {err}",
+ "match_type.kind.comp": "komponent",
+ "match_type.refuse.family": "Inna rodzina: komponent przyjmuje tylko typ własnej rodziny"
 }

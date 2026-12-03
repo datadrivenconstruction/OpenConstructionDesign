@@ -1,0 +1,8 @@
+{
+ "ai_effort.depth": "عمق تفکر",
+ "ai_effort.depth_tip": "مدل پیش از پاسخ چه مدت فکر کند. تفکر عمیق‌تر کندتر و پرهزینه‌تر است. اگر سرویس از آن پشتیبانی نکند، این تنظیم اثری ندارد.",
+ "ai_effort.depth.auto": "خودکار",
+ "ai_effort.depth.low": "کم",
+ "ai_effort.depth.medium": "متوسط",
+ "ai_effort.depth.high": "زیاد"
+}

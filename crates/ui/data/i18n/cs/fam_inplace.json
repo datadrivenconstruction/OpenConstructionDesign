@@ -1,0 +1,13 @@
+{
+ "cmd.mod.family_edit": "Upravit rodinu na místě",
+ "cmd.mod.family_finish": "Dokončit úpravu rodiny",
+ "cmd.mod.family_cancel": "Zrušit úpravu rodiny",
+ "fam_inplace.already": "Rodina se již upravuje: nejdřív ji dokončete nebo zrušte",
+ "fam_inplace.one_instance": "Vyberte jednu instanci rodiny",
+ "fam_inplace.edit_hint": "Upravte části libovolným nástrojem a pak dokončete: každá instance se aktualizuje",
+ "fam_inplace.not_editing": "Žádná rodina se neupravuje",
+ "fam_inplace.updated": "Rodina aktualizována ve všech instancích",
+ "fam_inplace.cancelled": "Úprava rodiny zrušena",
+ "fam_inplace.bar_title": "Úprava rodiny na místě",
+ "fam_inplace.advanced": "Rozšířený editor"
+}

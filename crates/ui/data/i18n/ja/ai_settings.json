@@ -5,7 +5,7 @@
  "ai.settings.unit_money": "通貨",
  "ai.settings.unit_tokens": "トークン",
  "ai.settings.unit_secs": "秒",
- "ai.settings.limits_defaults": "既定の制限:1ターンあたり{tokens}トークンと{secs}秒、コスト上限なし。コマンドラインでは ddc ai --max-tokens、--max-time-s、--budget-usd。",
+ "ai.settings.limits_defaults": "既定の上限: 1ターンあたり {tokens} トークンと {secs} 秒、コスト上限なし。コマンドラインでは ddc ai の上限オプションで設定します(ddc ai help を参照)。",
  "ai.settings.unit_price": "100万トークンあたり",
  "ai.settings.limits_hint": "0 は上限なしを意味します。拒否された値の場合は、前の上限が維持されます。",
  "ai.settings.play_build": "適用後に施工を再生",

@@ -26,6 +26,7 @@
  "orient_cube.menu.style": "প্রদর্শন ধরন",
  "orient_cube.menu.layout": "লেআউট",
  "orient_cube.menu.off": "একক ভিউয়ে ফিরুন",
+ "orient_cube.menu.detail": "বিস্তারিত স্তর",
  "orient_cube.detail.template": "ভিউ টেমপ্লেটের মতো",
  "orient_cube.detail.plan": "প্ল্যানের ভিউ টেমপ্লেট দ্বারা নির্ধারিত",
  "orient_cube.empty.title": "এই প্যানের জন্য কোনো এলিভেশন নেই",

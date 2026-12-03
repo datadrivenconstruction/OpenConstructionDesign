@@ -26,6 +26,7 @@
  "orient_cube.menu.style": "Stil prikaza",
  "orient_cube.menu.layout": "Raspored",
  "orient_cube.menu.off": "Natrag na jedan pogled",
+ "orient_cube.menu.detail": "Razina detalja",
  "orient_cube.detail.template": "Kao predložak pogleda",
  "orient_cube.detail.plan": "Postavlja predložak pogleda tlocrta",
  "orient_cube.empty.title": "Nema pročelja za ovaj okvir",

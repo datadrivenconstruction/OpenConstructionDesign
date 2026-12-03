@@ -5,7 +5,7 @@
  "topo_units.unit.cm": "cm",
  "topo_units.unit.mm": "mm",
  "topo_units.unit.ft": "ft",
- "topo_units.unit.usft": "US survey ft",
+ "topo_units.unit.usft": "americká geodetická ft",
  "topo_units.unit.in": "in",
  "topo_units.unit.from_file": "Soubor uvádí své jednotky: {unit}",
  "topo_units.unit.suggested": "Soubor neuvádí jednotky. Navrženo podle rozsahu: {unit} — zkontrolujte výsledek níže",

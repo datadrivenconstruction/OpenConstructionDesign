@@ -9,6 +9,7 @@
  "open_summary.no_report": "Este proyecto no tiene informe de importación",
  "open_summary.sec.native": "Elementos editables: {n}",
  "open_summary.sec.mesh": "Como malla: {n}",
+ "open_summary.sec.approx": "Aproximado: {n}",
  "open_summary.sec.skipped": "Omitidos: {n}",
  "open_summary.sec.notes": "Notas: {n}",
  "open_summary.mesh_hint": "Una malla se puede mover y eliminar, pero su tamaño no se puede editar por valores.",

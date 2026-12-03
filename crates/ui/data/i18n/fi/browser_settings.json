@@ -190,5 +190,10 @@
  "unit.size_kb": "{n} kt",
  "unit.size_mb": "{n} Mt",
  "settings.mesh_mem_val": "{used} / {cap} Mt · {n}",
- "props.type_head": "Tyyppi"
+ "props.type_head": "Tyyppi",
+ "wall_ext.label": "Seinän puoli",
+ "wall_ext.exterior": "Ulko",
+ "wall_ext.interior": "Sisä",
+ "wall_ext.auto": "Automaattinen",
+ "wall_ext.auto_is": "Automaattinen ({side})"
 }

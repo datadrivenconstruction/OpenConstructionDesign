@@ -1,0 +1,15 @@
+{
+ "ai.quick.tip": "Gyors család: egyetlen rövid kérés a modellnek hosszú csevegés helyett",
+ "ai.quick.create": "Család létrehozása ebből a szövegből",
+ "ai.quick.model": "Modell a gyors családokhoz",
+ "ai.quick.same": "Mint a csevegésnél",
+ "ai.quick.note_current": "A gyors családokhoz kiválasztott modell nem érhető el ebben a projektben; a csevegés modelljét használja.",
+ "ai.quick.done": "A(z) {name} család vázlatként elkészült. A betöltéséhez nyomja meg az Alkalmaz gombot.",
+ "ai.quick.fallback": "A gyors mód nem sikerült: {why}. Folytatás a szokásos módon.",
+ "ai.quick.why.cancelled": "leállították",
+ "ai.quick.why.no_answer": "a modell nem válaszolt",
+ "ai.quick.why.cut": "a válasz túl hosszú volt, és megszakadt",
+ "ai.quick.why.invalid": "a családban egy javítás után is maradtak hibák",
+ "ai.quick.why.not_here": "a böngészőben nem érhető el",
+ "api.cmd.family_quick": "Családot hoz létre a leírásból egyetlen modellkéréssel"
+}

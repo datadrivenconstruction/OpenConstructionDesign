@@ -10,7 +10,9 @@
  "ai.issue.conflict": "Dit onderdeel kan niet worden uitgevoerd: {0}",
  "ai.issue.too_large": "{0} elementen zouden wijzigen, boven de limiet van {1}. Toestemming is nodig",
  "ai.issue.replan_failed": "Het plan kon niet opnieuw worden berekend. Er wordt een nieuwe kopie van het model gemaakt",
+ "ai.issue.card_partial": "De kaart toont de eerste {0} van {1} gewijzigde rijen. Elke wijziging wordt bij Toepassen opnieuw gecontroleerd en vergeleken",
  "ai.issue.rule_more": "Nog {1} regelbevindingen na de eerste {0} worden niet getoond. Voer de controles op het model uit om ze allemaal te zien",
+ "ai.apply.parts": "{rows} rijen toegepast in {parts} delen, één ongedaan-stap",
  "ai.apply.running": "Plan toepassen: {rows} rijen geschreven, stap {step} van {steps}",
  "ai.apply.busy": "Er wordt een toepassing geschreven: wacht tot die klaar is",
  "ai.apply.starting": "Plan toepassen"

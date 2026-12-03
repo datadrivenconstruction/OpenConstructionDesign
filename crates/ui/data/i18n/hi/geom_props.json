@@ -1,6 +1,6 @@
 {
  "geom_props.head": "{kind} · {n}",
- "geom_props.varies": "<varies>",
+ "geom_props.varies": "<भिन्न>",
  "geom_props.tip": "Enter चुने गए सभी {n} पर मान लागू करता है, एक पूर्ववत चरण",
  "geom_props.roof_slope": "ढलान",
  "geom_props.changed": "{n} तत्व बदले गए · Ctrl+Z वापस लेता है",

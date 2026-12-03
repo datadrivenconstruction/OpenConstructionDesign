@@ -10,8 +10,9 @@
  "ai.issue.conflict": "この項目は実行できません: {0}",
  "ai.issue.too_large": "{0} 個の要素が変更されます。上限 {1} を超えるため、許可が必要です",
  "ai.issue.replan_failed": "プランを再計算できませんでした。モデルの新しいコピーを作成しています",
- "ai.apply.parts": "{rows} 行を {parts} 回に分けて適用しました（元に戻すは 1 回）",
+ "ai.issue.card_partial": "カードには変更された {1} 行のうち最初の {0} 行を表示しています。すべての変更は適用時に再度確認・比較されます",
  "ai.issue.rule_more": "最初の {0} 件以降のルール検出 {1} 件は表示されていません。すべて見るにはモデルでチェックを実行してください",
+ "ai.apply.parts": "{rows} 行を {parts} 回に分けて適用しました（元に戻すは 1 回）",
  "ai.apply.running": "プランを適用中: {rows} 行を書き込み、ステップ {step} / {steps}",
  "ai.apply.busy": "適用を書き込み中です。完了までお待ちください",
  "ai.apply.starting": "プランを適用中"

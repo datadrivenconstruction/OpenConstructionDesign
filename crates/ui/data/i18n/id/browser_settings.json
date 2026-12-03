@@ -190,5 +190,10 @@
  "unit.size_kb": "{n} KB",
  "unit.size_mb": "{n} MB",
  "settings.mesh_mem_val": "{used} / {cap} MB · {n}",
- "props.type_head": "Tipe"
+ "props.type_head": "Tipe",
+ "wall_ext.label": "Sisi dinding",
+ "wall_ext.exterior": "Luar",
+ "wall_ext.interior": "Dalam",
+ "wall_ext.auto": "Otomatis",
+ "wall_ext.auto_is": "Otomatis ({side})"
 }

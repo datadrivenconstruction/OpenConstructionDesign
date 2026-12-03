@@ -23,5 +23,10 @@
  "ai.receipt.promote_failed": "Aile çalışır hale getirilemedi",
  "cmd.ai.receipt_undo": "Son yapay zeka planını geri al",
  "ai.receipt.play": "Yapımı oynat",
- "ai.receipt.play.tip": "Bu uygulamanın nasıl inşa edildiğini izleyin, kamera takip eder"
+ "ai.receipt.play.tip": "Bu uygulamanın nasıl inşa edildiğini izleyin, kamera takip eder",
+ "ai.receipt.keep_family": "Yeni aile: {name}",
+ "ai.receipt.keep": "Kitaplığımda sakla",
+ "ai.receipt.keep.tip": "Bu aileyi kitaplık klasörünüze kaydeder; sonraki projede yalnızca ölçüleri ayarlamanız yeter",
+ "ai.receipt.kept": "Aile kitaplığınızda",
+ "ai.receipt.keep_failed": "Aile saklanamadı: {why}"
 }

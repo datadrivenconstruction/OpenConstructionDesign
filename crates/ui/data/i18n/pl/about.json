@@ -23,7 +23,9 @@
  "about.licenses.col_license": "Licencja",
  "about.licenses.count": {
   "one": "# komponent",
-  "other": "# komponentów"
+  "few": "# komponenty",
+  "many": "# komponentów",
+  "other": "# komponentu"
  },
  "about.licenses.count_of": "{shown} z {total} komponentów",
  "about.licenses.search_hint": "Szukaj po nazwie lub licencji…",

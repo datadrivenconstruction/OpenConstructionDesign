@@ -9,6 +9,7 @@
  "open_summary.no_report": "اس پروجیکٹ کی درآمد کی کوئی رپورٹ نہیں",
  "open_summary.sec.native": "قابلِ ترمیم عناصر: {n}",
  "open_summary.sec.mesh": "میش کے طور پر: {n}",
+ "open_summary.sec.approx": "اندازاً: {n}",
  "open_summary.sec.skipped": "چھوڑے گئے: {n}",
  "open_summary.sec.notes": "نوٹس: {n}",
  "open_summary.mesh_hint": "میش کو منتقل اور حذف کیا جا سکتا ہے، مگر اس کا سائز قدروں سے نہیں بدلا جا سکتا۔",

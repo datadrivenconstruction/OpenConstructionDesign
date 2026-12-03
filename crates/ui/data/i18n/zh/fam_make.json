@@ -1,0 +1,6 @@
+{
+ "cmd.mod.family_make": "创建族",
+ "fam_make.default_name": "族",
+ "fam_make.nothing_selected": "未选择任何内容",
+ "fam_make.made": "已创建族：所选内容现在是一个实例"
+}

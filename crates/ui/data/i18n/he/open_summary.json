@@ -9,6 +9,7 @@
  "open_summary.no_report": "לפרויקט זה אין דוח ייבוא",
  "open_summary.sec.native": "אלמנטים לעריכה: {n}",
  "open_summary.sec.mesh": "כרשת: {n}",
+ "open_summary.sec.approx": "בקירוב: {n}",
  "open_summary.sec.skipped": "דולגו: {n}",
  "open_summary.sec.notes": "הערות: {n}",
  "open_summary.mesh_hint": "אפשר להזיז ולמחוק רשת, אך לא לערוך את גודלה לפי ערכים.",

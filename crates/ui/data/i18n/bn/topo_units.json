@@ -5,7 +5,7 @@
  "topo_units.unit.cm": "cm",
  "topo_units.unit.mm": "mm",
  "topo_units.unit.ft": "ft",
- "topo_units.unit.usft": "US survey ft",
+ "topo_units.unit.usft": "US সার্ভে ফুট",
  "topo_units.unit.in": "in",
  "topo_units.unit.from_file": "ফাইল এককের নাম দিয়েছে: {unit}",
  "topo_units.unit.suggested": "ফাইলে কোনো একক নেই। পরিধি অনুযায়ী প্রস্তাব: {unit} — নিচের ফলাফল যাচাই করুন",

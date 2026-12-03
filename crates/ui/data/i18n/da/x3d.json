@@ -3,7 +3,7 @@
  "e3d.hint.array": "Klik på basispunktet, flyt derefter eller skriv: værdi, eller antal og værdi (6 2.5; 4;300 når trinnet har tre cifre, da 4 300 læses som 4300) · Enter anvender · Esc afslutter",
  "e3d.err.array_max": "Et array kan højst have 200 placeringer.",
  "x3d.op.mirror": "Spejl",
- "x3d.op.array": "Array",
+ "x3d.op.array": "Mønster",
  "x3d.axis.grid": "Gitterlinje",
  "x3d.axis.wall_selected": "Den valgte væg kan ikke være spejlaksen. Vælg en anden væg eller en gitterlinje, eller klik to punkter.",
  "x3d.axis.wall": "Vægakse",

@@ -9,6 +9,7 @@
  "open_summary.no_report": "Questo progetto non ha un rapporto di importazione",
  "open_summary.sec.native": "Elementi modificabili: {n}",
  "open_summary.sec.mesh": "Come mesh: {n}",
+ "open_summary.sec.approx": "Approssimato: {n}",
  "open_summary.sec.skipped": "Saltati: {n}",
  "open_summary.sec.notes": "Note: {n}",
  "open_summary.mesh_hint": "Una mesh si può spostare ed eliminare, ma le sue dimensioni non si modificano per valori.",

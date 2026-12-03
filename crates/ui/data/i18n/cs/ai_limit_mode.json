@@ -19,6 +19,7 @@
  "ai.limit.name_output": "limit délky odpovědi",
  "ai.limit.name_filtered": "filtr služby modelu",
  "ai.limit.name_empty": "prázdná odpověď",
+ "ai.limit.name_repeat": "opakované odmítnuté volání",
  "ai.plan.cut": "Plán není úplný: tah se zastavil u: {what}. Vše dokončené dříve je zde, ale části chybí.",
  "ai.plan.cut_first": "Plán není úplný. Pokračujte odsud, nebo zaškrtněte „Použít plán tak, jak je“.",
  "ai.plan.cut_accept": "Použít plán tak, jak je",

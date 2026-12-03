@@ -15,5 +15,7 @@
  "match_type.same": "Бұл түр қазірдің өзінде",
  "match_type.done": "Түр қолданылды: {n}",
  "match_type.done_skipped": "Түр қолданылды: {n}, өткізілді (бекітілген немесе шынылы): {skipped}",
- "match_type.failed": "Түр өзгертілмеді: {err}"
+ "match_type.failed": "Түр өзгертілмеді: {err}",
+ "match_type.kind.comp": "компонент",
+ "match_type.refuse.family": "Басқа отбасы: компонент тек өз отбасының түрін алады"
 }

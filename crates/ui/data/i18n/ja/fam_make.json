@@ -1,3 +1,6 @@
 {
- "cmd.mod.family_make": "ファミリを作成"
+ "cmd.mod.family_make": "ファミリを作成",
+ "fam_make.default_name": "ファミリ",
+ "fam_make.nothing_selected": "何も選択されていません",
+ "fam_make.made": "ファミリを作成しました。選択範囲は1つのインスタンスになりました"
 }

@@ -1,0 +1,6 @@
+{
+ "fam_type.not_kind": "tüüp ei ole selle ava ukse- ega aknatüüp",
+ "fam_type.pick": "Tüüp",
+ "fam_type.pick_tip": "Laaditud perekondade ukse- või aknatüüp: järgmine paigutatav ava võtab selle",
+ "fam_type.props_tip": "Valitud ava tüüp: selle mõõt ja seinalõige järgivad tüüpi"
+}

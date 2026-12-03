@@ -2,5 +2,7 @@
  "api.cmd.family_read": "Citește textul definiției unei familii din proiect",
  "api.cmd.family_validate": "Verifică textul unei definiții de familie",
  "api.cmd.family_reference": "Citește referința textului de definiție a familiei",
- "api.cmd.family_draft": "Propune o definiție de familie ca schiță în editorul de familii"
+ "api.cmd.family_draft": "Propune o definiție de familie ca schiță în editorul de familii",
+ "api.cmd.family_find": "Caută o familie cunoscută",
+ "ai.fam_find.exact": "{name} este o familie cunoscută: s-au stabilit doar valorile ei, modelul nu a fost întrebat."
 }

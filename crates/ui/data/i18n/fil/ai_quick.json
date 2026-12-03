@@ -1,0 +1,15 @@
+{
+ "ai.quick.tip": "Mabilis na family: isang maikling kahilingan sa model sa halip na mahabang chat",
+ "ai.quick.create": "Gumawa ng family mula sa tekstong ito",
+ "ai.quick.model": "Model para sa mabilis na family",
+ "ai.quick.same": "Kapareho ng chat",
+ "ai.quick.note_current": "Hindi available sa proyektong ito ang napiling model para sa mabilis na family; gagamitin ang model ng chat.",
+ "ai.quick.done": "Handa na bilang draft ang family na {name}. Pindutin ang I-apply para i-load.",
+ "ai.quick.fallback": "Hindi gumana ang mabilis na paraan: {why}. Magpapatuloy sa karaniwang paraan.",
+ "ai.quick.why.cancelled": "itinigil ito",
+ "ai.quick.why.no_answer": "hindi sumagot ang model",
+ "ai.quick.why.cut": "masyadong mahaba ang sagot kaya naputol",
+ "ai.quick.why.invalid": "may mga error pa rin ang family matapos ang isang pag-aayos",
+ "ai.quick.why.not_here": "hindi ito available sa browser",
+ "api.cmd.family_quick": "Gumawa ng family mula sa brief sa isang kahilingan sa model"
+}

@@ -5,7 +5,7 @@
  "ai.settings.unit_money": "валута",
  "ai.settings.unit_tokens": "токена",
  "ai.settings.unit_secs": "секунди",
- "ai.settings.limits_defaults": "Стандартни лимити: {tokens} токена и {secs} с на ход, без лимит на разходите. В командния ред: ddc ai --max-tokens, --max-time-s, --budget-usd.",
+ "ai.settings.limits_defaults": "Стандартни ограничения: {tokens} токена и {secs} s на ход, без ограничение на разходите. Командният ред ги задава с опциите за ограничения на ddc ai (вижте ddc ai help).",
  "ai.settings.unit_price": "за 1M токена",
  "ai.settings.limits_hint": "0 означава без лимит. Отхвърлена стойност оставя предишния лимит.",
  "ai.settings.play_build": "Пускай изграждането след Приложи",

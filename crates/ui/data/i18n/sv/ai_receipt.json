@@ -23,5 +23,10 @@
  "ai.receipt.promote_failed": "Familjen kunde inte göras användbar",
  "cmd.ai.receipt_undo": "Ångra senaste AI-plan",
  "ai.receipt.play": "Spela upp bygget",
- "ai.receipt.play.tip": "Se hur den här ändringen byggs, kameran följer med"
+ "ai.receipt.play.tip": "Se hur den här ändringen byggs, kameran följer med",
+ "ai.receipt.keep_family": "Ny familj: {name}",
+ "ai.receipt.keep": "Behåll i mitt bibliotek",
+ "ai.receipt.keep.tip": "Sparar familjen i din biblioteksmapp, så att nästa projekt bara sätter sina värden",
+ "ai.receipt.kept": "Familjen finns i ditt bibliotek",
+ "ai.receipt.keep_failed": "Familjen sparades inte: {why}"
 }

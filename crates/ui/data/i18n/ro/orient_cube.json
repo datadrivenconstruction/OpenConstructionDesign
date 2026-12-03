@@ -26,6 +26,7 @@
  "orient_cube.menu.style": "Stil de afișare",
  "orient_cube.menu.layout": "Aspect",
  "orient_cube.menu.off": "Înapoi la o singură vedere",
+ "orient_cube.menu.detail": "Nivel de detaliu",
  "orient_cube.detail.template": "Ca șablonul de vedere",
  "orient_cube.detail.plan": "Stabilit de șablonul de vedere al planului",
  "orient_cube.empty.title": "Nu există elevație pentru acest panou",

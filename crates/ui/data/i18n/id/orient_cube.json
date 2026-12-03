@@ -26,6 +26,7 @@
  "orient_cube.menu.style": "Gaya tampilan",
  "orient_cube.menu.layout": "Tata letak",
  "orient_cube.menu.off": "Kembali ke satu tampilan",
+ "orient_cube.menu.detail": "Tingkat detail",
  "orient_cube.detail.template": "Sesuai templat tampilan",
  "orient_cube.detail.plan": "Diatur oleh templat tampilan denah",
  "orient_cube.empty.title": "Tidak ada elevasi untuk panel ini",

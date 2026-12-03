@@ -19,6 +19,7 @@
  "ai.limit.name_output": "gränsen för svarslängd",
  "ai.limit.name_filtered": "modelltjänstens filter",
  "ai.limit.name_empty": "ett tomt svar",
+ "ai.limit.name_repeat": "ett upprepat nekat anrop",
  "ai.plan.cut": "Planen är ofullständig: turen stoppade vid {what}. Allt som blev klart innan finns här, men delar saknas.",
  "ai.plan.cut_first": "Planen är ofullständig. Fortsätt härifrån eller bocka i ”Använd planen som den är”.",
  "ai.plan.cut_accept": "Använd planen som den är",

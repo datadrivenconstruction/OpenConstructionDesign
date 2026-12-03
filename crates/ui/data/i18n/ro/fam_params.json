@@ -1,0 +1,21 @@
+{
+ "fam_params.title": "Parametrii familiei",
+ "fam_params.types": "Tipuri",
+ "fam_params.tip_type": "Parametru de tip: fiecare instanță a acestui tip îl urmează. Începeți cu = pentru o formulă, de ex. = Lățime / 2 - 50 mm",
+ "fam_params.tip_instance": "Parametru de instanță: doar această instanță. Începeți cu = pentru o formulă",
+ "fam_params.show_if": "Arată dacă",
+ "fam_params.body": "Corp",
+ "fam_params.condition": "Condiție",
+ "fam_params.tip_condition": "Corpul se arată cât timp condiția este îndeplinită, de ex. Lățime > 1200 mm; gol îl arată mereu",
+ "fam_params.dim": "Cotă în parametru",
+ "fam_params.from": "De la plan",
+ "fam_params.to": "Până la plan",
+ "fam_params.name": "Parametru",
+ "fam_params.tip_name": "Numele noului parametru de lungime; pornește de la distanța măsurată, așa că nimic nu se mișcă",
+ "fam_params.instance": "Parametru de instanță",
+ "fam_params.make": "Creează parametru",
+ "fam_params.type": "Tip",
+ "fam_params.copy": "Copiază tabelul",
+ "fam_params.paste_hint": "Lipiți celule dintr-un tabel: primul rând conține numele parametrilor, prima coloană numele tipurilor",
+ "fam_params.paste": "Aplică tabelul lipit"
+}

@@ -9,6 +9,7 @@
  "open_summary.no_report": "এই প্রকল্পে কোনো আমদানি প্রতিবেদন নেই",
  "open_summary.sec.native": "সম্পাদনাযোগ্য উপাদান: {n}",
  "open_summary.sec.mesh": "মেশ হিসেবে: {n}",
+ "open_summary.sec.approx": "আনুমানিক: {n}",
  "open_summary.sec.skipped": "বাদ: {n}",
  "open_summary.sec.notes": "মন্তব্য: {n}",
  "open_summary.mesh_hint": "মেশ সরানো ও মোছা যায়, কিন্তু এর আকার মান দিয়ে সম্পাদনা করা যায় না।",

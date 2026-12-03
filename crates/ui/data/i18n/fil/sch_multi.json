@@ -1,7 +1,7 @@
 {
  "schm.col.cat": "Kategorya",
  "schm.unknown_col": "Hindi kilalang column: {k}",
- "schm.bad_formula": "Formula \"{n}\": {e}",
+ "schm.bad_formula": "Pormula \"{n}\": {e}",
  "schm.f.agg_arg": "{f}: isang column ang inaasahan, halimbawa {f}([Area])",
  "schm.f.agg_here": "{f}: hindi magagamit dito ang group function",
  "schm.f.agg_empty": "{f}: walang numero sa grupo",
@@ -31,7 +31,7 @@
  "schm.ui.no_rows": "Walang row sa mga napiling kategorya",
  "schm.ui.edit_cell": "I-edit ang cell ng napiling row",
  "schm.ui.stage": "Idagdag sa draft",
- "schm.ui.draft": "Draft",
+ "schm.ui.draft": "Borador",
  "schm.ui.draft_item": "Window ng mga iskedyul: {n} hindi pa na-save",
  "schm.ui.draft_empty": "Walang naka-stage. Pumili ng row, pumili ng column at mag-type ng value.",
  "schm.ui.apply": "Ilapat",

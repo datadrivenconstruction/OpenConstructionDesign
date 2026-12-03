@@ -9,6 +9,7 @@
  "open_summary.no_report": "Ce projet n’a pas de rapport d’import",
  "open_summary.sec.native": "Éléments modifiables : {n}",
  "open_summary.sec.mesh": "En maillage : {n}",
+ "open_summary.sec.approx": "Approximé : {n}",
  "open_summary.sec.skipped": "Ignorés : {n}",
  "open_summary.sec.notes": "Remarques : {n}",
  "open_summary.mesh_hint": "Un maillage peut être déplacé et supprimé, mais ses dimensions ne peuvent pas être modifiées par valeurs.",

@@ -9,6 +9,7 @@
  "open_summary.no_report": "Αυτό το έργο δεν έχει αναφορά εισαγωγής",
  "open_summary.sec.native": "Επεξεργάσιμα στοιχεία: {n}",
  "open_summary.sec.mesh": "Ως πλέγμα: {n}",
+ "open_summary.sec.approx": "Προσεγγιστικά: {n}",
  "open_summary.sec.skipped": "Παραλείφθηκαν: {n}",
  "open_summary.sec.notes": "Σημειώσεις: {n}",
  "open_summary.mesh_hint": "Ένα πλέγμα μπορεί να μετακινηθεί και να διαγραφεί, αλλά το μέγεθός του δεν επεξεργάζεται με τιμές.",

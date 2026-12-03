@@ -40,5 +40,11 @@
  "origin.unknown": "tidak ada dalam riwayat",
  "origin.held": "Diedit manual: menjalankan ulang resep membiarkannya apa adanya",
  "origin.rebuilt": "Menjalankan ulang resep membangunnya kembali; edit manual untuk mempertahankannya",
- "origin.ai_values": "Nilai yang diisi AI: {n}, belum diverifikasi: {open}"
+ "origin.ai_values": "Nilai yang diisi AI: {n}, belum diverifikasi: {open}",
+ "value_source.badge": "sumber",
+ "value_source.tip.title": "Sumber nilai",
+ "value_source.tip.page": "Halaman {n}",
+ "value_source.tip.conf": "Keyakinan {p}%",
+ "value_source.tip.att": "Dokumen terlampir #{id}",
+ "value_source.precise": "Mode presisi: famili AI harus mencantumkan sumber setiap dimensi"
 }

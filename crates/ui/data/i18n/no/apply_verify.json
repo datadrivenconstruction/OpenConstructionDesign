@@ -12,5 +12,6 @@
  "apply_verify.kind.created": "opprettet",
  "apply_verify.kind.changed": "endret",
  "apply_verify.kind.deleted": "slettet",
- "apply_verify.card.type_row": "Type {type} · {n} elementer får endringen"
+ "apply_verify.card.type_row": "Type {type} · {n} elementer får endringen",
+ "apply_verify.diff.beyond": "En endring etter de første {n} radene i utkastet avviker fra det som ble brukt."
 }

@@ -5,7 +5,7 @@
  "topo_units.unit.cm": "cm",
  "topo_units.unit.mm": "mm",
  "topo_units.unit.ft": "ft",
- "topo_units.unit.usft": "US survey ft",
+ "topo_units.unit.usft": "US γεωδαιτικό πόδι",
  "topo_units.unit.in": "in",
  "topo_units.unit.from_file": "Το αρχείο δηλώνει τις μονάδες του: {unit}",
  "topo_units.unit.suggested": "Το αρχείο δεν δηλώνει μονάδες. Προτείνεται από την έκταση: {unit} — ελέγξτε το αποτέλεσμα παρακάτω",

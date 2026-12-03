@@ -22,5 +22,15 @@
  "fam.val.budget": "Definicija premašuje ograničenje veličine",
  "fam.val.budget.hint": "Podijelite je na manje obitelji ili smanjite brojeve.",
  "fam.val.eval_timeout": "Provjera je trajala predugo",
- "fam.val.eval_timeout.hint": "Pojednostavnite definiciju."
+ "fam.val.eval_timeout.hint": "Pojednostavnite definiciju.",
+ "fam.val.missing_meta": "Obitelji nedostaju standardni podaci",
+ "fam.val.missing_meta.hint": "Dodajte version, uid, kind, Description, Manufacturer, CostUnit i klasifikacijsku šifru.",
+ "fam.val.no_symbol": "Obitelj nema simbol za tlocrt",
+ "fam.val.no_symbol.hint": "Dodajte simbol: tlocrt prikazuje simbol, a ne presječeno tijelo.",
+ "fam.val.mep_no_connector": "Instalacijska obitelj nema priključak",
+ "fam.val.mep_no_connector.hint": "Dodajte priključak kako bi se obitelj spojila na mrežu cijevi, kanala ili kabela.",
+ "fam.val.literal_material": "Tijelo ima fiksni materijal",
+ "fam.val.literal_material.hint": "Dodajte tijelu parametar materijala kako bi se završna obrada mogla mijenjati.",
+ "fam.val.small_body_coarse": "Malo tijelo prikazuje se na gruboj razini",
+ "fam.val.small_body_coarse.hint": "Mala tijela prikazujte samo na finijim razinama detalja."
 }

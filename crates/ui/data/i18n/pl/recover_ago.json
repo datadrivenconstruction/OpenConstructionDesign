@@ -2,16 +2,22 @@
  "recover.ago_now": "przed chwilą",
  "recover.ago_min": {
   "one": "# min temu",
+  "few": "# min temu",
+  "many": "# min temu",
   "other": "# min temu"
  },
  "recover.ago_hour": {
   "one": "# godzinę temu",
-  "other": "# godzin temu"
+  "few": "# godziny temu",
+  "many": "# godzin temu",
+  "other": "# godziny temu"
  },
  "recover.ago_yesterday": "wczoraj",
  "recover.ago_day": {
   "one": "# dzień temu",
-  "other": "# dni temu"
+  "few": "# dni temu",
+  "many": "# dni temu",
+  "other": "# dnia temu"
  },
  "recover.empty": "Brak pozostałych kopii",
  "recover.empty_hint": "Nie ma nic do przywrócenia dla tego projektu.",
@@ -21,8 +27,10 @@
  "recover.row_damaged_tip": "Nie można przywrócić: {reason}",
  "recover.archive_ask": "Przenieść tę kopię do archiwum?",
  "recover.discard_ask": {
-  "one": "Przenieść kopię do archiwum? Nie zostanie zaproponowana ponownie.",
-  "other": "Przenieść wszystkie # kopii do archiwum? Nie zostaną zaproponowane ponownie."
+  "one": "Przenieść zrzut do archiwum? Nie będzie już proponowany.",
+  "few": "Przenieść wszystkie # zrzuty do archiwum? Nie będą już proponowane.",
+  "many": "Przenieść wszystkie # zrzutów do archiwum? Nie będą już proponowane.",
+  "other": "Przenieść # zrzutu do archiwum? Nie będą już proponowane."
  },
  "recover.confirm_yes": "Przenieś do archiwum",
  "recover.confirm_no": "Zachowaj kopie"

@@ -1,0 +1,6 @@
+{
+ "fam_type.not_kind": "typen är inte en dörr- eller fönstertyp för den här öppningen",
+ "fam_type.pick": "Typ",
+ "fam_type.pick_tip": "Dörr- eller fönstertyp från de inlästa familjerna: nästa placerade öppning tar den",
+ "fam_type.props_tip": "Typ för den markerade öppningen: dess storlek och väggurtaget följer typen"
+}

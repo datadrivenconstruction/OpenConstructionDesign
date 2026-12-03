@@ -1,0 +1,8 @@
+{
+ "ai_effort.depth": "Düşünme derinliği",
+ "ai_effort.depth_tip": "Modelin yanıtlamadan önce ne kadar düşündüğü. Derin düşünme daha yavaştır ve daha pahalıdır. Servis desteklemiyorsa ayarın etkisi olmaz.",
+ "ai_effort.depth.auto": "Otomatik",
+ "ai_effort.depth.low": "Düşük",
+ "ai_effort.depth.medium": "Orta",
+ "ai_effort.depth.high": "Yüksek"
+}

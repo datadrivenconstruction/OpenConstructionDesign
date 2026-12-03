@@ -5,7 +5,7 @@
  "topo_units.unit.cm": "cm",
  "topo_units.unit.mm": "mm",
  "topo_units.unit.ft": "ft",
- "topo_units.unit.usft": "US survey ft",
+ "topo_units.unit.usft": "米国測量ft",
  "topo_units.unit.in": "in",
  "topo_units.unit.from_file": "ファイルで指定された単位: {unit}",
  "topo_units.unit.suggested": "ファイルに単位の指定がありません。範囲から推定した単位: {unit}。下の結果を確認してください",

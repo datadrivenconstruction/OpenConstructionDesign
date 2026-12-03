@@ -1,0 +1,13 @@
+{
+ "cmd.mod.family_edit": "I-edit ang family sa lugar",
+ "cmd.mod.family_finish": "Tapusin ang pag-edit ng family",
+ "cmd.mod.family_cancel": "Kanselahin ang pag-edit ng family",
+ "fam_inplace.already": "May family nang ine-edit: tapusin o kanselahin muna ito",
+ "fam_inplace.one_instance": "Pumili ng isang instance ng family",
+ "fam_inplace.edit_hint": "I-edit ang mga bahagi gamit ang anumang tool, saka tapusin: mag-a-update ang bawat instance",
+ "fam_inplace.not_editing": "Walang ine-edit na family",
+ "fam_inplace.updated": "Na-update ang family sa bawat instance",
+ "fam_inplace.cancelled": "Nakansela ang pag-edit ng family",
+ "fam_inplace.bar_title": "Ine-edit ang family sa lugar",
+ "fam_inplace.advanced": "Advanced na editor"
+}

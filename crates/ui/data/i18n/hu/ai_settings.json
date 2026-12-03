@@ -5,7 +5,7 @@
  "ai.settings.unit_money": "pénznem",
  "ai.settings.unit_tokens": "token",
  "ai.settings.unit_secs": "másodperc",
- "ai.settings.limits_defaults": "Alapértelmezett korlátok: {tokens} token és {secs} mp körönként, költséghatár nélkül. Parancssorban: ddc ai --max-tokens, --max-time-s, --budget-usd.",
+ "ai.settings.limits_defaults": "Alapértelmezett korlátok: {tokens} token és {secs} s körönként, költségkorlát nélkül. A parancssorban a ddc ai korlátozási kapcsolóival állíthatók (lásd: ddc ai help).",
  "ai.settings.unit_price": "1M tokenenként",
  "ai.settings.limits_hint": "A 0 korlátlant jelent. Az elutasított érték a korábbi korlátot hagyja érvényben.",
  "ai.settings.play_build": "Építés lejátszása az Alkalmazás után",

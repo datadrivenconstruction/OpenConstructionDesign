@@ -1,7 +1,9 @@
 {
  "ai.items.all": {
-  "one": "Wszystkie # pozycja",
-  "other": "Wszystkie # pozycji"
+  "one": "Wszystkie: # pozycja",
+  "few": "Wszystkie: # pozycje",
+  "many": "Wszystkie: # pozycji",
+  "other": "Wszystkie: # pozycji"
  },
  "ai.items.all.tip": "Zaznacz lub odznacz każdą pozycję planu",
  "ai.items.checked": "Zaznaczono {n} z {m}",
@@ -12,6 +14,8 @@
  "ai.items.edit_family.tip": "Otwórz tę rodzinę, aby ją zmienić przed wstawieniem; pozycja wypada z Zastosuj",
  "ai.items.apply": {
   "one": "Zastosuj # pozycję",
+  "few": "Zastosuj # pozycje",
+  "many": "Zastosuj # pozycji",
   "other": "Zastosuj # pozycji"
  },
  "ai.items.apply_none": "Zastosuj"

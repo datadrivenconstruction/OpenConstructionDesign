@@ -1,7 +1,9 @@
 {
  "ai.receipt.title": {
   "one": "Zastosowano # zmianę",
-  "other": "Zastosowano # zmian"
+  "few": "Zastosowano # zmiany",
+  "many": "Zastosowano # zmian",
+  "other": "Zastosowano # zmiany"
  },
  "ai.receipt.more": "+{n} więcej",
  "ai.receipt.list": "Elementy",
@@ -23,5 +25,10 @@
  "ai.receipt.promote_failed": "Nie udało się zrobić z rodziny roboczej",
  "cmd.ai.receipt_undo": "Cofnij ostatni plan AI",
  "ai.receipt.play": "Odtwórz budowę",
- "ai.receipt.play.tip": "Zobacz, jak to zastosowanie jest budowane, kamera podąża"
+ "ai.receipt.play.tip": "Zobacz, jak to zastosowanie jest budowane, kamera podąża",
+ "ai.receipt.keep_family": "Nowa rodzina: {name}",
+ "ai.receipt.keep": "Zachowaj w mojej bibliotece",
+ "ai.receipt.keep.tip": "Zapisuje tę rodzinę w folderze biblioteki, aby następny projekt ustawiał tylko jej liczby",
+ "ai.receipt.kept": "Rodzina jest w Twojej bibliotece",
+ "ai.receipt.keep_failed": "Rodzina nie została zachowana: {why}"
 }

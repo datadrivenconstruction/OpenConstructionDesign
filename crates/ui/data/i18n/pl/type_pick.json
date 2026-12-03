@@ -5,6 +5,8 @@
  "type_pick.pick.mixed": "Różne",
  "type_pick.pick.layers": {
   "one": "# warstwa",
-  "other": "# warstw"
+  "few": "# warstwy",
+  "many": "# warstw",
+  "other": "# warstwy"
  }
 }

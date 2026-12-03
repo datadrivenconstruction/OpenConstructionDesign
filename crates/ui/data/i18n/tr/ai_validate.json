@@ -10,7 +10,9 @@
  "ai.issue.conflict": "Bu öğe çalışamaz: {0}",
  "ai.issue.too_large": "{0} eleman değişecek, {1} sınırının üzerinde. İzin gerekli",
  "ai.issue.replan_failed": "Plan yeniden hesaplanamadı. Modelin yeni bir kopyası alınıyor",
+ "ai.issue.card_partial": "Kart, değişen {1} satırın ilk {0} tanesini listeler. Her değişiklik Uygula sırasında yeniden denetlenir ve karşılaştırılır",
  "ai.issue.rule_more": "İlk {0} sonrasındaki {1} kural bulgusu daha listelenmiyor. Tümünü görmek için modelde denetimleri çalıştırın",
+ "ai.apply.parts": "{rows} satır {parts} parçada uygulandı, tek geri alma adımı",
  "ai.apply.running": "Plan uygulanıyor: {rows} satır yazıldı, adım {step}/{steps}",
  "ai.apply.busy": "Bir uygulama yazılıyor: bitmesini bekleyin",
  "ai.apply.starting": "Plan uygulanıyor"

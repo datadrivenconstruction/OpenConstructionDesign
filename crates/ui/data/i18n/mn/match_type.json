@@ -15,5 +15,7 @@
  "match_type.same": "Аль хэдийн энэ төрөл",
  "match_type.done": "Төрөл хэрэглэгдлээ: {n}",
  "match_type.done_skipped": "Төрөл хэрэглэгдлээ: {n}, алгасав (бэхэлсэн эсвэл шилэн хана): {skipped}",
- "match_type.failed": "Төрөл өөрчлөгдсөнгүй: {err}"
+ "match_type.failed": "Төрөл өөрчлөгдсөнгүй: {err}",
+ "match_type.kind.comp": "бүрэлдэхүүн",
+ "match_type.refuse.family": "Өөр гэр бүл: бүрэлдэхүүн зөвхөн өөрийн гэр бүлийн төрлийг авна"
 }

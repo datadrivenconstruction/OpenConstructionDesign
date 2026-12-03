@@ -12,7 +12,10 @@
  "api.cmd.create_level": "Skapa en nivå på en höjd i meter",
  "api.cmd.edit_level": "Byt namn på våning eller ändra höjdläge",
  "api.cmd.delete_level": "Ta bort våning",
+ "api.cmd.set_value_source": "Registrerar varifrån ett värde kommer",
  "api.cmd.place_rooms": "Placera ett rum i varje sluten yta på en våning",
+ "api.cmd.author_scene": "Bygger i ett steg en beskriven scen med nivåer, rum, öppningar, golv, tak och stomme",
+ "api.cmd.create_room": "Skapar i ett steg ett rum med väggar, golv, dörrar och fönster",
  "api.cmd.join_elements": "Sammanfoga, lös upp eller byt geometrisk sammanfogning",
  "api.cmd.place_footings": "Placera en grund under varje pelare på en våning",
  "api.cmd.create_terrain": "Skapa terräng från mätpunkter eller ett lutande plan",
@@ -21,5 +24,12 @@
  "api.cmd.generate_block": "Planera ett kvarter med byggnader på tomter med gemensamma platsregler",
  "api.cmd.measure_save": "Spara ett mått i en vy",
  "api.cmd.edit_mass": "Lägg till ett historiksteg i en volym: extrudera, skissa, skal, rundning, fasning, förskjutning eller delning",
- "api.cmd.mass_to_family": "Skapa en komponentfamilj från en volyms tidslinje"
+ "api.cmd.mass_to_family": "Skapa en komponentfamilj från en volyms tidslinje",
+ "api.cmd.make_family": "Skapar en komponentfamilj från målet; målet blir en instans",
+ "api.cmd.elem_describe": "Listar alla parametrar för ett element med art, enhet och värde",
+ "api.cmd.elem_set": "Sätter en parameter på ett element",
+ "api.cmd.elem_set_type": "Ger ett element en annan typ eller en kopia av sin typ",
+ "api.cmd.mate_connectors": "Förenar två komponenter vid deras kopplingar och flyttar den andra",
+ "api.cmd.suggest_connections": "Typade förband för delar av alla material, med familj och skäl",
+ "api.cmd.check_connections": "Fynd om avstånd, kant och kollision i förband, med åtgärdsförslag"
 }

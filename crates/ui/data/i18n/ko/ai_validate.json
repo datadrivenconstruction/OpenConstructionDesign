@@ -10,7 +10,9 @@
  "ai.issue.conflict": "이 항목은 실행할 수 없습니다: {0}",
  "ai.issue.too_large": "요소 {0}개가 변경됩니다. 한도 {1}개를 넘으므로 허용이 필요합니다",
  "ai.issue.replan_failed": "계획을 다시 계산할 수 없습니다. 모델의 새 사본을 만드는 중입니다",
+ "ai.issue.card_partial": "카드에는 변경된 {1}개 행 중 처음 {0}개만 표시됩니다. 모든 변경은 적용 시 다시 검사하고 비교합니다",
  "ai.issue.rule_more": "처음 {0}개 이후의 규칙 검출 {1}개는 표시되지 않습니다. 모두 보려면 모델에서 검사를 실행하세요",
+ "ai.apply.parts": "{parts}개 부분의 {rows}개 행을 적용함, 실행 취소 1단계",
  "ai.apply.running": "계획 적용 중: {rows}개 행 기록, 단계 {step}/{steps}",
  "ai.apply.busy": "적용 내용을 기록하는 중입니다. 끝날 때까지 기다리세요",
  "ai.apply.starting": "계획 적용 중"

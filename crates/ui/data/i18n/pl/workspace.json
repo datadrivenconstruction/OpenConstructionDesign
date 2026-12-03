@@ -1,7 +1,7 @@
 {
- "workspace.view.plan": "Plan",
+ "workspace.view.plan": "Rzut",
  "workspace.view.3d": "3D",
- "workspace.view.split": "Plan + 3D",
+ "workspace.view.split": "Rzut + 3D",
  "workspace.view.plan.tip": "Widok planu",
  "workspace.view.plan.desc": "Rysuj i edytuj na bieżącym poziomie.",
  "workspace.view.3d.tip": "Widok 3D",
@@ -16,7 +16,7 @@
  "workspace.pop.settings": "Ustawienia interfejsu…",
  "workspace.name.classic": "Klasyczna wstążka",
  "workspace.name.context": "Kontekstowy",
- "workspace.name.split": "Plan + 3D",
+ "workspace.name.split": "Rzut + 3D",
  "workspace.name.focus": "Skupienie",
  "workspace.name.data": "Model + tabela",
  "workspace.purpose.classic": "Pełna wstążka, przeglądarka i właściwości, wszystko w zasięgu wzroku.",

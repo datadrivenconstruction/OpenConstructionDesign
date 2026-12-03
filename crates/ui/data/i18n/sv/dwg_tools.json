@@ -65,5 +65,8 @@
  "dwg_add.st.arc_bad": "De tre punkterna ligger på en linje eller upprepas: ingen båge går genom dem",
  "dwg_add.st.text_added": "Text tillagd på lager {layer}",
  "dwg_add.st.circle_added": "Cirkel tillagd på lager {layer}",
- "dwg_add.st.arc_added": "Båge tillagd på lager {layer}"
+ "dwg_add.st.arc_added": "Båge tillagd på lager {layer}",
+ "dwg_add.length": "Längd, m",
+ "dwg_add.length_hint": "klicka",
+ "dwg_add.length_tip": "Inskriven längd: varje klick sätter riktningen och nästa punkt hamnar exakt så långt från den förra. Tom: punkten är där du klickar"
 }

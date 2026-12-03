@@ -24,15 +24,15 @@
  "mat.rubber": "Goma",
  "mat.paving": "Paving",
  "mat.roofing": "Bubong",
- "mat.roof_tile": "Clay Roof Tile",
+ "mat.roof_tile": "Clay na tile sa bubong",
  "mat.slate": "Slate",
  "mat.asphalt": "Aspalto",
  "mat.paint": "Pintura",
- "mat.fabric": "Tensile Fabric",
- "mat.light": "Light Panel",
+ "mat.fabric": "Tensile fabric",
+ "mat.light": "Light panel",
  "mat.polycarbonate": "Polycarbonate",
- "mat.cladding": "Cladding Panel",
- "mat.ceramic": "Ceramic Tile",
+ "mat.cladding": "Panel ng cladding",
+ "mat.ceramic": "Ceramic na tile",
  "mat.gravel": "Graba",
  "mat.soil": "Lupa",
  "mat.seating": "Upuan",
@@ -41,5 +41,5 @@
  "mat.floor": "Vinyl na Sahig",
  "mat.copper": "Tanso",
  "mat.aluminium": "Aluminyo",
- "mat.iron": "Cast Iron"
+ "mat.iron": "Cast iron"
 }

@@ -40,5 +40,11 @@
  "origin.unknown": "niet in de geschiedenis",
  "origin.held": "Handmatig bewerkt: een nieuwe run van het recept laat het ongewijzigd",
  "origin.rebuilt": "Een nieuwe run van het recept bouwt het opnieuw op; bewerk het handmatig om het te behouden",
- "origin.ai_values": "Door AI ingevulde waarden: {n}, niet geverifieerd: {open}"
+ "origin.ai_values": "Door AI ingevulde waarden: {n}, niet geverifieerd: {open}",
+ "value_source.badge": "bron",
+ "value_source.tip.title": "Bron van de waarde",
+ "value_source.tip.page": "Pagina {n}",
+ "value_source.tip.conf": "Betrouwbaarheid {p}%",
+ "value_source.tip.att": "Bijgevoegd document #{id}",
+ "value_source.precise": "Nauwkeurige modus: AI-families moeten elke afmeting aanhalen"
 }

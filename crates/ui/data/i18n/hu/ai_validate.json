@@ -10,7 +10,9 @@
  "ai.issue.conflict": "Ez a tétel nem futtatható: {0}",
  "ai.issue.too_large": "{0} elem változna, ami meghaladja a(z) {1} korlátot. Engedély szükséges",
  "ai.issue.replan_failed": "A tervet nem lehetett újraszámítani. A modell új másolata készül",
+ "ai.issue.card_partial": "A kártya a módosított {1} sor közül az első {0}-t sorolja fel. Minden módosítást az Alkalmaz újra ellenőriz és összevet",
  "ai.issue.rule_more": "Az első {0} után további {1} szabálytalálat nem szerepel a listában. Az összes megtekintéséhez futtassa az ellenőrzéseket a modellen",
+ "ai.apply.parts": "{rows} sor alkalmazva {parts} részben, egy visszavonási lépéssel",
  "ai.apply.running": "A terv alkalmazása: {rows} sor kiírva, {step}/{steps}. lépés",
  "ai.apply.busy": "Egy alkalmazás írása folyamatban: várja meg a végét",
  "ai.apply.starting": "A terv alkalmazása"

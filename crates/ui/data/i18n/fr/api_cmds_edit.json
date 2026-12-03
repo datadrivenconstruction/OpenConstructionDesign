@@ -12,7 +12,10 @@
  "api.cmd.create_level": "Créer un niveau à une cote en mètres",
  "api.cmd.edit_level": "Renommer un niveau ou modifier sa cote",
  "api.cmd.delete_level": "Supprimer un niveau",
+ "api.cmd.set_value_source": "Enregistre l'origine d'une valeur",
  "api.cmd.place_rooms": "Placer un local dans chaque zone fermée d’un niveau",
+ "api.cmd.author_scene": "Construit en une étape une scène décrite de niveaux, pièces, ouvertures, planchers, toitures et structure",
+ "api.cmd.create_room": "Crée une pièce avec ses murs, son plancher, ses portes et ses fenêtres en une étape",
  "api.cmd.join_elements": "Joindre, désolidariser ou changer les jonctions de géométrie",
  "api.cmd.place_footings": "Placer une semelle sous chaque poteau d’un niveau",
  "api.cmd.create_terrain": "Créer un terrain à partir de points de relevé ou d'un plan incliné",
@@ -21,5 +24,12 @@
  "api.cmd.generate_block": "Planifier un îlot de bâtiments sur des parcelles avec des règles de site communes",
  "api.cmd.measure_save": "Enregistrer une mesure dans une vue",
  "api.cmd.edit_mass": "Ajouter une étape d’historique à un volume : extrusion, ébauche, coque, congé, chanfrein, décalage ou scission",
- "api.cmd.mass_to_family": "Créer une famille de composants à partir d’une chronologie de volume"
+ "api.cmd.mass_to_family": "Créer une famille de composants à partir d’une chronologie de volume",
+ "api.cmd.make_family": "Crée une famille de composants à partir de la cible ; la cible devient une instance",
+ "api.cmd.elem_describe": "Liste tous les paramètres d'un élément avec nature, unité et valeur",
+ "api.cmd.elem_set": "Définit un paramètre d'un élément",
+ "api.cmd.elem_set_type": "Donne à un élément un autre type ou une copie de son type",
+ "api.cmd.mate_connectors": "Joint deux composants par leurs connecteurs en déplaçant le second",
+ "api.cmd.suggest_connections": "Assemblages typés pour des éléments de tout matériau, avec la famille et la raison",
+ "api.cmd.check_connections": "Constats d'espacement, de bord et de conflit des assemblages, avec pistes de correction"
 }

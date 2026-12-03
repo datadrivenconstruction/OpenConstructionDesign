@@ -1,0 +1,21 @@
+{
+ "fam_params.title": "معاملات العائلة",
+ "fam_params.types": "الأنواع",
+ "fam_params.tip_type": "معامل النوع: تتبعه كل نسخ هذا النوع. ابدأ بـ = للصيغة، مثل = العرض / 2 - 50 mm",
+ "fam_params.tip_instance": "معامل النسخة: هذه النسخة فقط. ابدأ بـ = للصيغة",
+ "fam_params.show_if": "أظهر إذا",
+ "fam_params.body": "الجسم",
+ "fam_params.condition": "الشرط",
+ "fam_params.tip_condition": "يظهر الجسم ما دام الشرط متحققًا، مثل العرض > 1200 mm؛ الفارغ يُظهره دائمًا",
+ "fam_params.dim": "بُعد إلى معامل",
+ "fam_params.from": "من مستوى",
+ "fam_params.to": "إلى مستوى",
+ "fam_params.name": "المعامل",
+ "fam_params.tip_name": "اسم معامل الطول الجديد؛ يبدأ من المسافة المقيسة فلا يتحرك شيء",
+ "fam_params.instance": "معامل النسخة",
+ "fam_params.make": "إنشاء معامل",
+ "fam_params.type": "النوع",
+ "fam_params.copy": "نسخ الجدول",
+ "fam_params.paste_hint": "الصق خلايا من جدول بيانات: الصف الأول أسماء المعاملات، والعمود الأول أسماء الأنواع",
+ "fam_params.paste": "تطبيق الجدول الملصق"
+}

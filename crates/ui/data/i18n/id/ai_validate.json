@@ -10,7 +10,9 @@
  "ai.issue.conflict": "Item ini tidak dapat dijalankan: {0}",
  "ai.issue.too_large": "{0} elemen akan berubah, melebihi batas {1}. Diperlukan izin",
  "ai.issue.replan_failed": "Rencana tidak dapat dihitung ulang. Salinan model baru sedang diambil",
+ "ai.issue.card_partial": "Kartu memuat {0} dari {1} baris berubah yang pertama. Setiap perubahan diperiksa dan dibandingkan lagi saat Terapkan",
  "ai.issue.rule_more": "{1} temuan aturan lain setelah {0} pertama tidak ditampilkan. Jalankan pemeriksaan pada model untuk melihat semuanya",
+ "ai.apply.parts": "Menerapkan {rows} baris dalam {parts} bagian, satu langkah urungkan",
  "ai.apply.running": "Menerapkan rencana: {rows} baris ditulis, langkah {step} dari {steps}",
  "ai.apply.busy": "Penerapan sedang ditulis: tunggu hingga selesai",
  "ai.apply.starting": "Menerapkan rencana"

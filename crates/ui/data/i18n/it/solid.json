@@ -11,7 +11,7 @@
  "cmd.arch.void_revolve": "Vuoto per rivoluzione",
  "solid.kind.revolve": "Rivoluzione",
  "solid.void_kind.revolve": "Rivoluzione vuoto",
- "cmd.arch.solid_sweep": "Sweep",
+ "cmd.arch.solid_sweep": "Estrusione su percorso",
  "cmd.arch.void_sweep": "Vuoto per sweep",
  "solid.kind.sweep": "Spazzata",
  "solid.void_kind.sweep": "Spazzata vuoto",

@@ -1,0 +1,21 @@
+{
+ "fam_params.title": "Tham số họ",
+ "fam_params.types": "Loại",
+ "fam_params.tip_type": "Tham số loại: mọi thể hiện của loại này đều theo. Bắt đầu bằng = để dùng công thức, ví dụ = Width / 2 - 50 mm",
+ "fam_params.tip_instance": "Tham số thể hiện: chỉ áp dụng cho thể hiện này. Bắt đầu bằng = để dùng công thức",
+ "fam_params.show_if": "Hiện nếu",
+ "fam_params.body": "Khối",
+ "fam_params.condition": "Điều kiện",
+ "fam_params.tip_condition": "Khối hiện khi điều kiện đúng, ví dụ Width > 1200 mm; để trống thì luôn hiện",
+ "fam_params.dim": "Kích thước thành tham số",
+ "fam_params.from": "Từ mặt phẳng",
+ "fam_params.to": "Đến mặt phẳng",
+ "fam_params.name": "Tham số",
+ "fam_params.tip_name": "Tên của tham số chiều dài mới; giá trị ban đầu là khoảng cách đã đo nên không có gì dịch chuyển",
+ "fam_params.instance": "Tham số thể hiện",
+ "fam_params.make": "Tạo tham số",
+ "fam_params.type": "Loại",
+ "fam_params.copy": "Sao chép bảng",
+ "fam_params.paste_hint": "Dán ô từ bảng tính: hàng đầu là tên tham số, cột đầu là tên loại",
+ "fam_params.paste": "Áp dụng bảng đã dán"
+}

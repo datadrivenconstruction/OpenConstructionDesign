@@ -19,7 +19,7 @@
  "view_cmds.goto.kind.drafting": "Вид креслення",
  "view_cmds.goto.kind.sheet": "Аркуш",
  "view_cmds.query.label": "Запит",
- "view_cmds.query.hint": "walls height>3000 -> height=3200",
+ "view_cmds.query.hint": "стіни висота>3000 -> висота=3200",
  "view_cmds.query.empty": "Введіть запит",
  "view_cmds.query.empty_hint": "Категорія та умови: doors width>900, windows або doors L2. Додайте -> поле=значення, щоб змінити результат.",
  "view_cmds.query.none": "Нічого не відповідає",

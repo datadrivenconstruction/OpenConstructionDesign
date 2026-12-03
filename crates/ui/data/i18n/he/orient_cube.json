@@ -26,6 +26,7 @@
  "orient_cube.menu.style": "סגנון תצוגה",
  "orient_cube.menu.layout": "פריסה",
  "orient_cube.menu.off": "חזור למבט יחיד",
+ "orient_cube.menu.detail": "רמת פירוט",
  "orient_cube.detail.template": "כתבנית המבט",
  "orient_cube.detail.plan": "נקבע על ידי תבנית המבט של התכנית",
  "orient_cube.empty.title": "אין חזית לחלונית הזו",

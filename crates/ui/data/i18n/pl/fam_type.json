@@ -1,0 +1,6 @@
+{
+ "fam_type.not_kind": "typ nie jest typem drzwi ani okna dla tego otworu",
+ "fam_type.pick": "Typ",
+ "fam_type.pick_tip": "Typ drzwi lub okna z wczytanych rodzin: przyjmie go następny umieszczony otwór",
+ "fam_type.props_tip": "Typ zaznaczonego otworu: jego rozmiar i wycięcie w ścianie wynikają z typu"
+}

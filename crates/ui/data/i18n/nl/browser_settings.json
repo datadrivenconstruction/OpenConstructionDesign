@@ -41,7 +41,7 @@
  "props.axis_length": "Lengte van de as",
  "props.plan_area": "Plattegrondoppervlak",
  "props.side_area": "Zijoppervlak",
- "props.volume": "Volume",
+ "props.volume": "Inhoud",
  "props.thickness": "Dikte",
  "props.layers": "Lagen",
  "props.number": "Nummer",
@@ -190,5 +190,10 @@
  "unit.size_kb": "{n} KB",
  "unit.size_mb": "{n} MB",
  "settings.mesh_mem_val": "{used} / {cap} MB · {n}",
- "props.type_head": "Type"
+ "props.type_head": "Type",
+ "wall_ext.label": "Wandzijde",
+ "wall_ext.exterior": "Buiten",
+ "wall_ext.interior": "Binnen",
+ "wall_ext.auto": "Automatisch",
+ "wall_ext.auto_is": "Automatisch ({side})"
 }

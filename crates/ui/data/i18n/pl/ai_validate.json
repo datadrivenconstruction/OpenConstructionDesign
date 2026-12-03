@@ -10,7 +10,9 @@
  "ai.issue.conflict": "Tej pozycji nie można uruchomić: {0}",
  "ai.issue.too_large": "{0} elementów zmieniłoby się, powyżej limitu {1}. Potrzebna jest zgoda",
  "ai.issue.replan_failed": "Nie udało się przeliczyć planu. Pobierana jest nowa kopia modelu",
+ "ai.issue.card_partial": "Karta wymienia pierwsze {0} z {1} zmienionych wierszy. Każda zmiana jest sprawdzana i porównywana ponownie przy Zastosuj",
  "ai.issue.rule_more": "Kolejnych {1} wyników reguł po pierwszych {0} nie wymieniono. Uruchom kontrole modelu, aby zobaczyć wszystkie",
+ "ai.apply.parts": "Zastosowano wierszy: {rows} w {parts} częściach, jeden krok cofania",
  "ai.apply.running": "Stosowanie planu: zapisano {rows} wierszy, krok {step} z {steps}",
  "ai.apply.busy": "Trwa zapis zastosowania: zaczekaj na jego koniec",
  "ai.apply.starting": "Stosowanie planu"

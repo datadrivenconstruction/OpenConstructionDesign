@@ -19,6 +19,7 @@
  "ai.limit.name_output": "limitasyon sa haba ng sagot",
  "ai.limit.name_filtered": "filter ng serbisyo ng modelo",
  "ai.limit.name_empty": "isang walang lamang sagot",
+ "ai.limit.name_repeat": "paulit-ulit na tinanggihang tawag",
  "ai.plan.cut": "Hindi kumpleto ang plano: huminto ang turn sa {what}. Narito ang lahat ng natapos kanina, ngunit may kulang na bahagi.",
  "ai.plan.cut_first": "Hindi kumpleto ang plano. Magpatuloy mula rito, o lagyan ng tsek ang “Ilapat ang plano nang ganito”.",
  "ai.plan.cut_accept": "Ilapat ang plano nang ganito",

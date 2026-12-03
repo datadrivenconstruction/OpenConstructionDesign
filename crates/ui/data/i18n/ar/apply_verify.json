@@ -12,5 +12,6 @@
  "apply_verify.kind.created": "أُنشئ",
  "apply_verify.kind.changed": "تغيّر",
  "apply_verify.kind.deleted": "حُذف",
- "apply_verify.card.type_row": "النوع {type} · {n} عناصر تأخذ التغيير"
+ "apply_verify.card.type_row": "النوع {type} · {n} عناصر تأخذ التغيير",
+ "apply_verify.diff.beyond": "تغيير بعد أول {n} صفًا من المسودة يختلف عما طُبّق."
 }
