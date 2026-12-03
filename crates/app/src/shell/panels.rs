@@ -162,6 +162,7 @@ impl EditorApp {
         let mut bar = full;
         bar.max.x -= help_w;
         let fit = self.title_fit(ui, &mode, bar, left_end);
+        self.sh.ribbon.host_search = fit.search.is_some();
         let th = &self.sh.theme;
         if let Some(sr) = fit.search {
             let resp = ui.interact(sr, ui.id().with("search"), egui::Sense::click());

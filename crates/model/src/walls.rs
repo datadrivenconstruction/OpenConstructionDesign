@@ -161,6 +161,18 @@ impl Model {
     }
 
     pub fn add_wall_type(&mut self, name: &str, layers: &[LayerSpec]) -> Result<i64, Error> {
+        self.add_wall_type_with_roles(name, layers, &[])
+    }
+
+    /// `add_wall_type` that stores the role of each layer, by position. A layer without one
+    /// (`None`, or past the end of `roles`) stores nothing. Only the role is stored: core and
+    /// priority stay at their defaults, so walls join as before.
+    pub fn add_wall_type_with_roles(
+        &mut self,
+        name: &str,
+        layers: &[LayerSpec],
+        roles: &[Option<crate::LayerFn>],
+    ) -> Result<i64, Error> {
         if layers.is_empty()
             || layers
                 .iter()
@@ -177,7 +189,20 @@ impl Model {
                     params![id, pos as i64, l.material, l.thickness],
                 )?;
             }
-            let inv = Inv::default()
+            let mut inv = Inv::default();
+            if roles.iter().take(layers.len()).any(Option::is_some) {
+                crate::wall_edit::ensure(db)?;
+                for (pos, role) in roles.iter().take(layers.len()).enumerate() {
+                    if let Some(role) = role {
+                        db.execute(
+                            "INSERT OR REPLACE INTO wall_layer_flag(wtype,pos,core,priority,function,function_guess)                              VALUES (?1,?2,0,NULL,?3,'')",
+                            params![id, pos as i64, role.key()],
+                        )?;
+                    }
+                }
+                inv = inv.delete("wall_layer_flag", "wtype", id);
+            }
+            let inv = inv
                 .delete("wall_type_layer", "wtype", id)
                 .delete("wall_type", "id", id);
             Ok((id, id, inv))
@@ -2130,6 +2155,28 @@ impl Model {
 mod tests {
     use super::*;
     use ddc_geom::layered::{join, layer_footprints, layer_quantities};
+
+    #[test]
+    fn roles_are_stored_with_the_type_and_undone_with_it() {
+        let mut m = Model::open(":memory:").unwrap();
+        let spec = |x: &str| LayerSpec { material: x.into(), thickness: 0.1 };
+        let layers = [spec("brick"), spec("wool"), spec("plaster")];
+        let rows = |m: &Model| -> Vec<(i64, i64, Option<i64>, String)> {
+            let mut st = m.sql().prepare("SELECT pos, core, priority, function FROM wall_layer_flag ORDER BY pos").unwrap();
+            let v = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))).unwrap();
+            v.map(Result::unwrap).collect()
+        };
+        let roles = [Some(crate::LayerFn::Structure), None, Some(crate::LayerFn::Finish2)];
+        let t = m.add_wall_type_with_roles("w", &layers, &roles).unwrap();
+        assert_eq!(rows(&m), [(0, 0, None, "structure".to_string()), (2, 0, None, "finish2".to_string())]);
+        let plain = m.add_wall_type("plain", &layers).unwrap();
+        assert_eq!(rows(&m).len(), 2, "a plain type stores no role");
+        // joins read core and priority: the same with and without roles
+        assert_eq!(m.wall_layer_flags(t).unwrap(), m.wall_layer_flags(plain).unwrap());
+        m.undo().unwrap();
+        m.undo().unwrap();
+        assert!(rows(&m).is_empty());
+    }
 
     #[test]
     fn level_edit_and_undo() {

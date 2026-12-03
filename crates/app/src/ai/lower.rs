@@ -65,7 +65,7 @@ pub fn op_kind(op: &PlanOp) -> &'static str {
         PlanOp::ReplaceType { .. } => "replace_type",
         PlanOp::Create { .. } => "create",
         PlanOp::Delete { .. } => "delete",
-        PlanOp::NewType(_) => "new_type",
+        PlanOp::NewType(_) | PlanOp::NewTypeRoles(..) => "new_type",
         PlanOp::NewParam(_) => "new_param",
         PlanOp::LoadFamily { .. } => "load_family",
         PlanOp::PlaceFamily(_) => "place_family",
@@ -230,9 +230,13 @@ pub fn lower_op_in(
         PlanOp::Delete { target } => vec![Op::Delete {
             target: lower_targets(target, sets)?,
         }],
-        PlanOp::NewType(t) if t.def.is_none() => vec![lower_type(t)?],
+        PlanOp::NewType(t) if t.def.is_none() => vec![lower_type(t, &[])?],
+        PlanOp::NewTypeRoles(t, roles) if t.def.is_none() => vec![lower_type(t, roles)?],
         PlanOp::NewParam(p) => vec![lower_param(p)?],
-        PlanOp::NewType(_) | PlanOp::LoadFamily { .. } | PlanOp::PlaceFamily(_) => {
+        PlanOp::NewType(_)
+        | PlanOp::NewTypeRoles(..)
+        | PlanOp::LoadFamily { .. }
+        | PlanOp::PlaceFamily(_) => {
             return Err("family text has no v1 form: family.define takes structured \
                         parameters, planes and forms"
                 .into())
@@ -813,7 +817,10 @@ fn new_type_table(cat: &str) -> Option<&'static str> {
     })
 }
 
-fn lower_type(t: &NewType) -> Result<Op, String> {
+/// Field of the roles of a new wall type: role keys by layer, comma separated, empty for none.
+const LAYER_ROLES: &str = "layer_roles";
+
+fn lower_type(t: &NewType, roles: &[Option<ddc_model::LayerFn>]) -> Result<Op, String> {
     let table = new_type_table(&t.cat)
         .ok_or_else(|| format!("{} has no types", super::fmt::text(&t.cat)))?;
     let from = match &t.family {
@@ -830,6 +837,10 @@ fn lower_type(t: &NewType) -> Result<Op, String> {
         coords("layers", J::Array(layers)),
         text("material", &t.material),
     ];
+    if roles.iter().any(Option::is_some) {
+        let keys: Vec<&str> = roles.iter().map(|r| r.map_or("", |r| r.key())).collect();
+        fields.push(text(LAYER_ROLES, &keys.join(",")));
+    }
     if let Some(s) = &t.shape {
         fields.push(text("shape", s));
     }
@@ -1016,11 +1027,16 @@ fn lift_group(
         Op::Type(TypeOp::Duplicate {
             slot, name, fields, ..
         }) => {
-            let t = lift_type(*slot, name, fields)?;
+            let (t, roles) = lift_type(*slot, name, fields)?;
             let table = new_type_table(&t.cat)
                 .ok_or_else(|| format!("{} has no types", t.cat))?;
             slots.insert(*slot, table.to_string());
-            (PlanOp::NewType(t), None)
+            let op = if roles.iter().any(Option::is_some) {
+                PlanOp::NewTypeRoles(t, roles)
+            } else {
+                PlanOp::NewType(t)
+            };
+            (op, None)
         }
         Op::Param(ParamOp::Define {
             name,
@@ -1769,9 +1785,18 @@ fn lift_shape(v: &J, f: &Fs<'_>) -> Result<StairShape, String> {
     })
 }
 
-fn lift_type(slot: u32, name: &str, fields: &[Field]) -> Result<NewType, String> {
+/// The type and the role of each of its layers.
+fn lift_type(
+    slot: u32,
+    name: &str,
+    fields: &[Field],
+) -> Result<(NewType, Vec<Option<ddc_model::LayerFn>>), String> {
     let f = Fs(fields);
     let mut layers = vec![];
+    let roles: Vec<Option<ddc_model::LayerFn>> = f
+        .opt_text(LAYER_ROLES)?
+        .map(|s| s.split(',').map(ddc_model::LayerFn::parse).collect())
+        .unwrap_or_default();
     if let Some((v, k)) = f.coords("layers")? {
         let bad = || "field layers is a list of material and thickness".to_string();
         for l in v.as_array().ok_or_else(bad)? {
@@ -1796,7 +1821,7 @@ fn lift_type(slot: u32, name: &str, fields: &[Field]) -> Result<NewType, String>
         };
         values.push((p.to_string(), v));
     }
-    Ok(NewType {
+    let t = NewType {
         slot,
         cat: f.text("cat")?,
         name: name.to_string(),
@@ -1806,7 +1831,8 @@ fn lift_type(slot: u32, name: &str, fields: &[Field]) -> Result<NewType, String>
         family: f.opt_text("family")?,
         values,
         def: None,
-    })
+    };
+    Ok((t, roles))
 }
 
 fn lift_param(

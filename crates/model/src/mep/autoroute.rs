@@ -15,12 +15,13 @@ use ddc_geom::mep::route3d::{
     self, EndRun, Index, Obstacle, Pass, Routed, RoutedIndex, Rules, Source, Terminal, Tree,
 };
 use ddc_geom::mep::{Domain, PipeMaterial, Section, Shape, SystemKind};
+use ddc_geom::predicates::point_in_ring;
 
 use super::build::{MepBuild, SysRef};
 use super::duct_sizing;
 use super::circuit::{CircuitDevice, CircuitKind, CircuitSpec};
 use super::std_rules::{StdRule, DRAIN_SLOPE, DRAIN_TURN};
-use super::riser_join::{join_riser, stack_of, Join, Stack};
+use super::riser_join::{join_riser, reach_span, stack_of, Join, Stack};
 use super::{arc_len, arc_points, invalid, read_run, RunSpec, WorldPort};
 use crate::{Error, Model, OpeningSpec};
 
@@ -162,6 +163,10 @@ pub struct RouteMetrics {
     /// The riser was asked where another system's run or a structure stands: how far it moved
     /// in plan (dx, dy), m.
     pub riser_shift: Option<(f64, f64)>,
+    /// Metres laid outside the house.
+    pub outdoors: f64,
+    /// Metres of level air duct below the ceiling, or below head height where there is none.
+    pub low: f64,
 }
 
 /// The asked riser spot when `free` accepts it, else the nearest of a ring search round it
@@ -201,6 +206,8 @@ impl RouteMetrics {
         };
         self.failed.extend(o.failed.iter().cloned());
         self.riser_shift = self.riser_shift.or(o.riser_shift);
+        self.outdoors += o.outdoors;
+        self.low += o.low;
         if o.critical_pa > self.critical_pa {
             self.critical_pa = o.critical_pa;
             self.critical_to = o.critical_to.clone();
@@ -253,6 +260,8 @@ struct Site {
     slabs: Vec<SlabInfo>,
     /// Segments of runs in the model and of runs planned so far.
     others: Vec<Routed>,
+    /// Ceilings: level, outline, bottom.
+    ceilings: Vec<(i64, Vec<V2>, f64)>,
     /// Risers by system name: in the model and planned so far.
     stacks: Vec<Stack>,
     /// Riser points the requests of this plan ask for (system name, level, plan point, half
@@ -271,6 +280,36 @@ fn pv(p: (f64, f64, f64)) -> V3 {
 
 fn tp(p: V3) -> (f64, f64, f64) {
     (p.x, p.y, p.z)
+}
+
+/// Clear height kept under a level air duct where no ceiling hides it, m.
+const HEAD: f64 = 2.1;
+
+/// Outlines of the walls at a level; empty where they enclose no room or most of the targets
+/// stand outside them, so "outside the house" says nothing.
+fn house_of(obstacles: &[Obstacle], zl: f64, targets: &[Terminal]) -> Vec<Vec<V2>> {
+    let z = zl + 1.0;
+    let walls: Vec<Vec<V2>> = obstacles
+        .iter()
+        .filter(|o| o.pass == Pass::Wall && o.z0 <= z && z <= o.z1)
+        .map(|o| o.ring.clone())
+        .collect();
+    let a = ddc_geom::rooms::arrange(&walls, ddc_geom::math::Tol::default());
+    let inside = targets.iter().filter(|t| {
+        a.outlines.iter().any(|r| point_in_ring(v2(t.at.x, t.at.y), r) >= 0)
+    });
+    if a.rooms.is_empty() || inside.count() * 2 <= targets.len() {
+        return vec![];
+    }
+    a.outlines
+}
+
+/// Half the height of a section.
+fn duct_half(s: &Section) -> f64 {
+    match s.envelope() {
+        Shape::Round { d } => d / 2.0,
+        Shape::Rect { h, .. } | Shape::Oval { h, .. } => h / 2.0,
+    }
 }
 
 /// Half the envelope across, for clearances and sleeves.
@@ -855,12 +894,22 @@ impl Model {
             lo = v2(0.0, 0.0);
             hi = v2(0.0, 0.0);
         }
+        let level_of = |id: i64| -> Result<i64, Error> {
+            Ok(self.db.query_row("SELECT level FROM ceiling WHERE id=?1", [id], |r| r.get(0))?)
+        };
+        let mut ceilings = vec![];
+        for (id, _, z) in crate::shafts::ceilings(&self.db)? {
+            if let Some(outer) = self.ceiling_rings(id)?.into_iter().next() {
+                ceilings.push((level_of(id)?, outer.iter().map(|p| v2(p.0, p.1)).collect(), z));
+            }
+        }
         Ok(Site {
             obstacles,
             bodies: self.route_bodies()?,
             walls,
             slabs,
             others,
+            ceilings,
             stacks,
             reserved: vec![],
             levels,
@@ -1085,6 +1134,7 @@ impl Model {
             top
         };
         let mut tree = Tree::default();
+        let mut house = Rules::new(clearance, min_leg, vec![], (site.lo, site.hi));
         let mut riser: Option<(V3, V3)> = None;
         let mut joints: (Option<V3>, Option<V3>) = (None, None);
         let mut shifted: Option<(f64, f64)> = None;
@@ -1128,10 +1178,16 @@ impl Model {
                         (lowest - dip, top)
                     };
                     let near = table.riser_join_m;
+                    let storey = if gravity {
+                        (None, None)
+                    } else {
+                        (li.checked_sub(1).map(|i| site.levels[i].1), zn)
+                    };
+                    let span = |p: V2| reach_span(&site.stacks, &req.name, p, near, (z0, z1), storey);
                     let (at, moved) = free_riser_spot(
                         v2(*x, *y),
                         &|p| {
-                            let j = join_riser(&site.stacks, &req.name, p, near, (z0, z1), layer);
+                            let j = join_riser(&site.stacks, &req.name, p, near, span(p), layer);
                             let Join::New { a, b, below, above } = j else { return true };
                             let free = match (below, above) {
                                 (Some(j0), Some(j1)) => {
@@ -1150,7 +1206,7 @@ impl Model {
                         },
                     );
                     shifted = moved;
-                    match join_riser(&site.stacks, &req.name, at, near, (z0, z1), layer) {
+                    match join_riser(&site.stacks, &req.name, at, near, span(at), layer) {
                         Join::Through(a, b) => (Source::Lines(vec![(a, b)]), None, (None, None)),
                         Join::New { a, b, below, above } => {
                             (Source::Lines(vec![(a, b)]), Some((a, b)), (below, above))
@@ -1180,6 +1236,13 @@ impl Model {
                 rules.in_wall = table.power.in_wall;
                 rules.wall_cost = table.power.wall_cost;
             }
+            rules.house = house_of(&site.obstacles, zl, &targets);
+            if domain_of(req.kind) == Domain::Duct {
+                let up = duct_half(&trunk.0);
+                rules.head = zl + HEAD + up;
+                let own = site.ceilings.iter().filter(|c| c.0 == req.level);
+                rules.heads = own.map(|c| (c.1.clone(), c.2 + up)).collect();
+            }
             let mut others = base_others.clone();
             if let Some((a, b)) = ris {
                 // a riser of this system: other systems' risers keep clear of it; the stack it
@@ -1196,7 +1259,16 @@ impl Model {
                     return invalid("mep.err.riser_blocked");
                 }
             }
-            tree = route3d::route_tree(&ix, &rules, &source, &targets, &mut others);
+            tree = route3d::route_tree(&ix, &rules, &source, &targets, &mut others.clone());
+            if !tree.failed.is_empty() {
+                // the rules of house and head height must not cost a target its route
+                let free = Rules { shun: 1.0, ..rules.clone() };
+                let t = route3d::route_tree(&ix, &free, &source, &targets, &mut others);
+                if t.failed.len() < tree.failed.len() {
+                    tree = t;
+                }
+            }
+            house = rules;
             riser = ris;
             joints = ends;
             if !gravity {
@@ -1333,6 +1405,18 @@ impl Model {
             let p = r.pts();
             let rad = half(&r.section);
             m.length += route3d::poly_len(&p);
+            for w in p.windows(2) {
+                let (c, l) = ((w[0] + w[1]) * 0.5, (w[1] - w[0]).len());
+                let at = v2(c.x, c.y);
+                if house.outdoors(at) {
+                    m.outdoors += l;
+                }
+                let bottom = c.z - duct_half(&r.section);
+                let least = house.head_at(at) - duct_half(&trunk.0);
+                if (w[1].z - w[0].z).abs() < 1e-6 && bottom < least - 1e-3 {
+                    m.low += l;
+                }
+            }
             for w in p.windows(2) {
                 zmin = zmin.min(w[0].z.min(w[1].z));
                 zmax = zmax.max(w[0].z.max(w[1].z));

@@ -103,6 +103,9 @@ pub enum Role {
     /// Mirroring of an instance on a wall: by width (hinges) and by wall side.
     FlipHand,
     FlipFacing,
+    /// Size: a side of a column section or a footing (0 = local x, then every 90 degrees), or
+    /// jamb 0/1 of a door or window.
+    Side(u8),
 }
 
 /// The grip fires on a click (no dragging).
@@ -156,6 +159,8 @@ pub enum Change {
     Mep(i64, RunSpec),
     /// Door or window: new size and position, swing, and its plan extent for the preview.
     Opening(i64, ddc_model::OpeningSpec, ddc_model::Swing, V2, V2),
+    /// Column section or footing base of a new size.
+    Size(crate::grips_size::SizeChange),
     /// Imported body: shift in plan and the new centre (for the preview).
     Mesh(i64, V2, V2),
     /// Curtain wall with a new axis (ends or arc); panels follow their world position.
@@ -509,6 +514,7 @@ pub fn grips_in(m: &Model, kind: Kind, id: i64, view: &str) -> Result<Vec<Grip>,
             if let Some(t) = c.top_at {
                 out.push(g(Role::End(1), pv(t)));
             }
+            crate::grips_size::grips(m, kind, id, &mut out)?;
         }
         Kind::Beam => {
             let bm = m.beam(id)?;
@@ -826,6 +832,9 @@ pub fn compute(m: &Model, g: &Grip, to: V2) -> Result<Change, Error> {
 fn compute_raw(m: &Model, g: &Grip, to: V2) -> Result<Change, Error> {
     let id = g.id;
     Ok(match g.kind {
+        Kind::Column | Kind::Footing if matches!(g.role, Role::Side(_)) => {
+            Change::Size(crate::grips_size::compute(m, g, to)?)
+        }
         Kind::Wall => {
             let (a, b) = wall_axis(m, id)?;
             match g.role {
@@ -1236,6 +1245,7 @@ pub fn write(m: &mut Model, c: &Change) -> Result<(), Error> {
         Change::Comp(id, s) => m.mep_update_device(*id, s),
         Change::Mep(id, s) => m.mep_edit_run(*id, s),
         Change::Opening(id, s, sw, _, _) => crate::grips_opening::write(m, *id, s, *sw),
+        Change::Size(c) => c.write(m),
         Change::Mesh(id, d, _) => m.move_mesh(*id, (d.x, d.y, 0.0)),
         Change::Curtain(id, s) => {
             let w = m.set_curtain_wall(*id, s)?;
@@ -1285,6 +1295,7 @@ pub fn outline(c: &Change) -> Vec<Vec<V2>> {
             }
             RoofKind::Extrusion { a, b, .. } => vec![vec![pv(*a), pv(*b)]],
         },
+        Change::Size(c) => vec![c.outline()],
         Change::Column(_, s) => {
             let mut v = cross(pv(s.at), s.rotation);
             if let Some(t) = s.top_at {
@@ -1387,6 +1398,10 @@ fn anchor(m: &Model, g: &Grip) -> Result<Option<V2>, Error> {
             .iter()
             .find(|x| x.role == Role::Move)
             .map(|x| x.pos),
+        (Kind::Opening, Role::Side(k)) => grips(m, g.kind, g.id)?
+            .iter()
+            .find(|x| x.role == Role::Side(1 - k))
+            .map(|x| x.pos),
         (Kind::Level, Role::Elevation) => Some(v2(g.pos.x, 0.0)),
         (_, Role::Edge(_)) | (_, Role::Move) | (_, Role::Vertex(_)) => Some(g.pos),
         _ => None,
@@ -1434,6 +1449,7 @@ fn dims_by(
     refs_for: impl FnOnce(V2, Option<(V2, V2)>) -> Result<Vec<(V2, V2)>, Error>,
 ) -> Result<Vec<TempDim>, Error> {
     let mut out = vec![];
+    out.extend(crate::grips_size::dim(m, g, to));
     if let Some(a) = anchor(m, g)? {
         if (to - a).len() > 1e-9 {
             out.push(TempDim {
@@ -1461,7 +1477,8 @@ pub fn apply_value(m: &mut Model, g: &Grip, d: &TempDim, value: f64) -> Result<(
         return Err(Error::Invalid("length must be positive".into()));
     }
     // the dimension runs from reference a to grip b: place b so the length becomes value
-    apply(m, g, d.retarget(value))
+    let to = crate::grips_size::retarget(m, g, d, value).unwrap_or_else(|| d.retarget(value));
+    apply(m, g, to)
 }
 
 // ---- plan interaction ----
@@ -1662,10 +1679,15 @@ pub fn visible(ed: &crate::editor::Editor) -> Vec<Grip> {
 /// Nearest visible grip within the pick radius; unselected elements have none.
 fn hit(ed: &crate::editor::Editor, p: V2) -> Option<Grip> {
     let r = ed.tool.radius;
-    visible(ed)
+    let near: Vec<(f64, Grip)> = visible(ed)
         .into_iter()
         .map(|g| ((g.pos - p).len(), g))
         .filter(|x| x.0 <= r)
+        .collect();
+    // zoomed out, the sides of a small section lie on its middle: the drag then moves it
+    let moves = near.iter().any(|x| x.1.role == Role::Move);
+    near.into_iter()
+        .filter(|x| !(moves && matches!(x.1.role, Role::Side(_))))
         .min_by(|a, b| a.0.total_cmp(&b.0))
         .map(|x| x.1)
 }
@@ -2121,7 +2143,8 @@ pub fn paint(
             | Role::Bulge
             | Role::Width
             | Role::Landing
-            | Role::LandingDepth => Grip::Diamond,
+            | Role::LandingDepth
+            | Role::Side(_) => Grip::Diamond,
             Role::Rotate | Role::Bubble(_) => Grip::Ring,
             Role::Insert(_) => Grip::Plus,
             Role::Z(_) => Grip::Triangle,
@@ -2180,7 +2203,8 @@ pub fn paint(
                     Plate::Temp,
                 ),
             };
-            overlay::dim_label(painter, m, txt, kind, ov);
+            let r = overlay::dim_label(painter, m, txt, kind, ov);
+            crate::keep_clear::note(painter.ctx(), crate::keep_clear::Mark::Dim, r);
         }
     };
     if let Some(a) = &ed.grip.active {

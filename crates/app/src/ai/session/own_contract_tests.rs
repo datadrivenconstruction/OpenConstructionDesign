@@ -60,6 +60,31 @@ fn right_calls_of_every_kind_are_not_flagged() {
 }
 
 #[test]
+fn a_layer_role_is_optional_and_a_wrong_one_is_refused() {
+    let mut r = run("layer_role");
+    let layers = |f: &str| json!([{"material": "Brick", "thickness": 0.2}, {"material": "Wool", "thickness": 0.1, "function": f}]);
+    let args = |n: &str, f: &str| json!({"title": "t", "cat": "wall", "name": n, "layers": layers(f)});
+    let o = r.call("create_type", &args("Good", "insulation"));
+    assert!(!o.is_error, "{}", o.text);
+    let mut both = args("Both", "insulation");
+    both["fields"] = json!({"layers": layers("insulation")});
+    assert!(r.call("create_type", &both).is_error, "layers and fields.layers");
+    let o = r.call("create_type", &args("Bad", "nope"));
+    assert!(o.is_error, "{}", o.text);
+    let roles: Vec<_> = r
+        .core_mut()
+        .plan
+        .items
+        .iter()
+        .filter_map(|i| match &i.op {
+            crate::ai::plan::PlanOp::NewTypeRoles(t, v) => Some((t.name.clone(), v.clone())),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(roles, [("Good".to_string(), vec![None, Some(ddc_model::LayerFn::Insulation)])]);
+}
+
+#[test]
 fn a_wall_hosted_family_without_its_wall_gets_the_wall() {
     let mut r = run("advice_host");
     made(&mut r, "wall", json!([{"a": [0, 0], "b": [6, 0]}]));

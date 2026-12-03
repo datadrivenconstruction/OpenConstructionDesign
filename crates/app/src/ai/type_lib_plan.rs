@@ -193,7 +193,23 @@ pub fn new_layer(
         Some(s) => LayerFn::parse(s).ok_or_else(|| format!("unknown layer function {s}"))?,
         None => LayerFn::guess(material),
     };
-    Ok(TypeLayer::new(material, thickness, f))
+    let mut l = TypeLayer::new(material, thickness, f);
+    // no role given: the guess is shown, not stored as chosen
+    l.guessed = function.is_none();
+    Ok(l)
+}
+
+fn parse_role(function: Option<&str>) -> Result<Option<LayerFn>, String> {
+    let parse = |s| LayerFn::parse(s).ok_or_else(|| format!("unknown layer function {s}"));
+    function.map(parse).transpose()
+}
+
+/// The optional `function` of a layer of a new wall type; none given stays none.
+pub fn layer_role(layer: &serde_json::Value) -> Result<Option<LayerFn>, String> {
+    match &layer["function"] {
+        serde_json::Value::Null => Ok(None),
+        v => parse_role(Some(v.as_str().ok_or("layer function must be text")?)),
+    }
 }
 
 #[cfg(test)]
@@ -229,6 +245,24 @@ mod tests {
     }
 
     #[test]
+    fn a_layer_the_ai_gives_no_role_is_stored_without_one() {
+        let (mut m, t) = model();
+        for (function, stored) in [(None, None), (Some("insulation"), Some("insulation"))] {
+            let layer = new_layer("wool", 0.1, function).unwrap();
+            assert_eq!(layer.guessed, function.is_none());
+            let act = LayerAct::Add { at: Some(0), layer };
+            let op = WallTypeOp::Layer { ty: t, act, align: Align::Exterior };
+            let s = step_of(&m, &op).unwrap();
+            m.apply_type_lib(&s).unwrap();
+            let got: Option<String> = m
+                .sql()
+                .query_row("SELECT function FROM wall_layer_flag WHERE wtype=?1 AND pos=0", [t], |r| r.get(0))
+                .unwrap();
+            assert_eq!(got.as_deref(), stored);
+        }
+    }
+
+    #[test]
     fn types_resolve_by_reference_or_name() {
         let (m, t) = model();
         assert_eq!(resolve_type(&m, &format!("wall_type:{t}")).unwrap(), t);
@@ -247,5 +281,58 @@ mod tests {
         assert!((m.wall_type_layers_full(t).unwrap()[1].thickness - 0.3).abs() < 1e-12);
         m.undo().unwrap();
         assert!((m.wall_type_layers_full(t).unwrap()[1].thickness - 0.25).abs() < 1e-12);
+    }
+
+    #[test]
+    fn ai_layers_without_a_role_keep_the_guess_but_are_not_chosen() {
+        use ddc_model::wall_types::Align;
+        let (mut m, t) = model();
+        let base = vec![
+            TypeLayer::new("plaster", 0.02, LayerFn::Finish1),
+            TypeLayer::new("brick", 0.25, LayerFn::Structure),
+        ];
+        m.edit_wall_type(t, "AI test", &base, Align::Core).unwrap();
+        for (mat, th) in [("concrete", 0.2), ("insulation", 0.1)] {
+            let add = LayerAct::Add { at: Some(1), layer: new_layer(mat, th, None).unwrap() };
+            let ls = layers_after(&m, t, &add).unwrap();
+            m.edit_wall_type(t, "AI test", &ls, Align::Core).unwrap();
+        }
+        let got = m.wall_type_layers_full(t).unwrap();
+        let of = |mat: &str| got.iter().find(|l| l.material == mat).unwrap().clone();
+        assert_eq!(of("concrete").function, LayerFn::Structure);
+        assert_eq!(of("concrete").priority, LayerFn::Structure.priority());
+        assert_eq!(of("insulation").function, LayerFn::Insulation);
+        assert_eq!(of("insulation").priority, LayerFn::Insulation.priority());
+        let n = |cond: &str| -> i64 {
+            m.sql()
+                .query_row(&format!("SELECT count(*) FROM wall_layer_flag WHERE wtype=?1 AND {cond}"), [t], |r| r.get(0))
+                .unwrap()
+        };
+        assert_eq!(n("function IS NOT NULL"), 2, "only the two chosen layers store a function");
+        assert_eq!(n("core<>0"), 1, "only the chosen structure is a core");
+    }
+
+    #[test]
+    fn ai_layer_without_a_role_gives_the_same_core_and_joins_as_a_chosen_one() {
+        use ddc_model::wall_types::Align;
+        let (mut m, t) = model();
+        let base = vec![
+            TypeLayer::new("plaster", 0.02, LayerFn::Finish1),
+            TypeLayer::new("brick", 0.25, LayerFn::Structure),
+        ];
+        m.edit_wall_type(t, "AI test", &base, Align::Core).unwrap();
+        for (mat, th) in [("concrete", 0.2), ("insulation", 0.1)] {
+            let add = LayerAct::Add { at: Some(1), layer: new_layer(mat, th, None).unwrap() };
+            let ls = layers_after(&m, t, &add).unwrap();
+            m.edit_wall_type(t, "AI test", &ls, Align::Core).unwrap();
+        }
+        // plaster | insulation | concrete | brick: the two structure layers are the core
+        let flags = m.wall_layer_flags(t).unwrap();
+        let s = LayerFn::Structure.priority();
+        assert_eq!(
+            flags,
+            [(false, LayerFn::Finish1.priority()), (false, LayerFn::Insulation.priority()), (true, s), (true, s)]
+        );
+        assert_eq!(m.wall_structure(t, 3.0).unwrap().core, (2, 4));
     }
 }

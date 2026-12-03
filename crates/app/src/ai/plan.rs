@@ -469,6 +469,8 @@ pub enum PlanOp {
         target: Targets,
     },
     NewType(NewType),
+    /// A wall type whose layers (by position) have roles the AI named; `None` stores nothing.
+    NewTypeRoles(NewType, Vec<Option<ddc_model::LayerFn>>),
     NewParam(ParamSpec),
     LoadFamily {
         def: String,
@@ -545,6 +547,7 @@ impl PlanOp {
                     .collect()
             }
             PlanOp::NewType(_)
+            | PlanOp::NewTypeRoles(..)
             | PlanOp::NewParam(_)
             | PlanOp::LoadFamily { .. }
             | PlanOp::PlaceFamily(_)
@@ -895,6 +898,7 @@ pub fn named_keys(op: &PlanOp, sets: &Sets) -> Vec<ElKey> {
                 names.push(("wall_type".to_string(), *ty))
             }
             PlanOp::NewType(_)
+            | PlanOp::NewTypeRoles(..)
             | PlanOp::NewParam(_)
             | PlanOp::LoadFamily { .. }
             | PlanOp::PlaceFamily(_)
@@ -1015,7 +1019,8 @@ fn compile(cx: &mut CompileCx<'_>, op: &PlanOp) -> Result<Vec<ModelStep>, PlanEr
             let keys = resolve(cx, target)?;
             compile_delete(cx, &keys.iter().map(Key::el).collect::<Vec<_>>(), &mut out)?;
         }
-        PlanOp::NewType(t) => compile_type(cx, t, &mut out)?,
+        PlanOp::NewType(t) => compile_type(cx, t, &[], &mut out)?,
+        PlanOp::NewTypeRoles(t, roles) => compile_type(cx, t, roles, &mut out)?,
         PlanOp::NewParam(p) => {
             push(
                 cx,
@@ -1696,7 +1701,7 @@ fn material_type(
     }
     let name = free_name(&cx.ed.model);
     let elem = if tt == "wall_type" {
-        NewResolved::WallType { name, layers }
+        NewResolved::WallType { name, layers, roles: vec![] }
     } else {
         NewResolved::SlabType { name, layers }
     };
@@ -2428,6 +2433,7 @@ pub(super) fn type_cat(w: &str) -> Option<&'static str> {
 fn compile_type(
     cx: &mut CompileCx<'_>,
     t: &NewType,
+    roles: &[Option<ddc_model::LayerFn>],
     out: &mut Vec<ModelStep>,
 ) -> Result<(), PlanError> {
     let cat = type_cat(&t.cat)
@@ -2437,6 +2443,7 @@ fn compile_type(
             NewResolved::WallType {
                 name: t.name.clone(),
                 layers: t.layers.clone(),
+                roles: roles.to_vec(),
             },
             "wall_type",
         ),

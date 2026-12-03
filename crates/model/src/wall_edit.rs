@@ -43,6 +43,9 @@ const COLUMNS: &[(&str, &str, &str)] = &[
     ("wall_region", "mrid", "INTEGER"),
     // layer function key (`wall_types::LayerFn`); NULL: guessed from the material
     ("wall_layer_flag", "function", "TEXT"),
+    // empty: the role was chosen; a role key: guessed, never chosen (function stays NULL);
+    // NULL: a row of an earlier release, see `wall_types::read_layers`
+    ("wall_layer_flag", "function_guess", "TEXT"),
 ];
 
 use crate::schema::has_col;
@@ -133,8 +136,11 @@ pub(crate) fn join_prefs(db: &Connection, ids: &[i64]) -> Result<Vec<JoinPrefs>,
 }
 
 /// Type layers: (rowid, core, priority). Without the columns the core is unset and priority is the default.
+/// A kept structure guess (`function_guess`) counts as core: the effective role, not only a chosen one.
 pub(crate) fn layer_meta(db: &Connection, wtype: i64) -> Result<Vec<(i64, bool, u8)>, Error> {
-    let sql = if has_table(db, "wall_layer_flag")? {
+    let sql = if has_table(db, "wall_layer_flag")? && has_col(db, "wall_layer_flag", "function_guess")? {
+        "SELECT l.rowid, COALESCE(f.core, 0) OR COALESCE(f.function_guess='structure', 0), f.priority FROM wall_type_layer l          LEFT JOIN wall_layer_flag f ON f.wtype=l.wtype AND f.pos=l.pos          WHERE l.wtype=?1 ORDER BY l.pos"
+    } else if has_table(db, "wall_layer_flag")? {
         "SELECT l.rowid, COALESCE(f.core, 0), f.priority FROM wall_type_layer l          LEFT JOIN wall_layer_flag f ON f.wtype=l.wtype AND f.pos=l.pos          WHERE l.wtype=?1 ORDER BY l.pos"
     } else {
         "SELECT rowid, 0, NULL FROM wall_type_layer WHERE wtype=?1 ORDER BY pos"

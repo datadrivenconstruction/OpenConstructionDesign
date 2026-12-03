@@ -51,6 +51,8 @@ pub fn items(
     };
     let cat = crate::selection::category(ed, first);
     push(SEP);
+    push("ai.ask");
+    push(SEP);
     push("mod.select_similar");
     push("mod.select_similar_project");
     if cat == "wall" {
@@ -132,6 +134,28 @@ pub fn right_click(app: &mut EditorApp, ctx: &egui::Context, area: egui::Rect) {
     app.quick.menu_sets = false;
 }
 
+/// Opens the menu of the selection at `p`, without a list of items under the cursor.
+pub fn open_at(app: &mut EditorApp, p: egui::Pos2) {
+    crate::pick_rules::set_here(vec![]);
+    app.quick.menu = Some(p);
+    app.quick.menu_fresh = true;
+    app.quick.menu_sets = false;
+}
+
+/// The widest row: a name, a gap and its keys.
+fn menu_width(ctx: &egui::Context, rows: &[(String, String, String)]) -> f32 {
+    let style = ctx.style();
+    let font = egui::TextStyle::Button.resolve(&style);
+    let w = |s: &str| {
+        ctx.fonts(|f| f.layout_no_wrap(s.to_string(), font.clone(), egui::Color32::PLACEHOLDER)).size().x
+    };
+    let pad = 2.0 * style.spacing.button_padding.x + ddc_ui::theme::space::XL;
+    let widest = rows.iter().map(|(_, n, k)| w(n) + w(k) + pad).fold(MENU_MIN, f32::max);
+    widest.min(ctx.screen_rect().width() - 2.0 * ddc_ui::theme::space::XL)
+}
+
+const MENU_MIN: f32 = 220.0;
+
 /// The menu opens when idle, and over an armed tool with no chain in progress (with one, the
 /// right button finishes the chain: `Interaction::update`).
 fn menu_allowed(app: &EditorApp) -> bool {
@@ -146,7 +170,7 @@ fn menu_allowed(app: &EditorApp) -> bool {
     super::idle(app) || armed_idle
 }
 
-fn available(app: &EditorApp, id: &str) -> bool {
+pub(super) fn available(app: &EditorApp, id: &str) -> bool {
     app.sh.reg.get(id).is_some()
         && app
             .sh
@@ -233,33 +257,38 @@ pub fn ui(app: &mut EditorApp, ctx: &egui::Context, fire: &mut Vec<String>) {
         _ => None,
     };
     let mut pick: Option<String> = None;
+    let width = menu_width(ctx, &rows);
+    let room = ctx.screen_rect().height() - 2.0 * ddc_ui::theme::space::XL;
     let resp = egui::Area::new(egui::Id::new("ddc.quick.menu"))
         .order(egui::Order::Foreground)
         .fixed_pos(at)
         .constrain(true)
         .show(ctx, |ui| {
             egui::Frame::menu(ui.style()).show(ui, |ui| {
-                ui.set_min_width(220.0);
+                ui.set_width(width);
                 if let Some(h) = &head {
                     ui.label(egui::RichText::new(h).weak().small());
                 }
-                for (id, name, keys) in &rows {
-                    if id == SEP {
-                        ui.separator();
-                        continue;
+                // a low window scrolls the rows: every command stays reachable
+                egui::ScrollArea::vertical().max_height(room - ui.min_rect().height()).show(ui, |ui| {
+                    for (id, name, keys) in &rows {
+                        if id == SEP {
+                            ui.separator();
+                            continue;
+                        }
+                        if id == HDR {
+                            ui.label(egui::RichText::new(name).weak().small());
+                            continue;
+                        }
+                        let b = egui::Button::new(name.as_str())
+                            .shortcut_text(keys.as_str())
+                            .frame(false)
+                            .min_size(egui::vec2(ui.available_width(), 0.0));
+                        if ui.add(b).clicked() {
+                            pick = Some(id.clone());
+                        }
                     }
-                    if id == HDR {
-                        ui.label(egui::RichText::new(name).weak().small());
-                        continue;
-                    }
-                    let b = egui::Button::new(name.as_str())
-                        .shortcut_text(keys.as_str())
-                        .frame(false)
-                        .min_size(egui::vec2(ui.available_width(), 0.0));
-                    if ui.add(b).clicked() {
-                        pick = Some(id.clone());
-                    }
-                }
+                });
             });
         });
     let rect = resp.response.rect;
@@ -308,6 +337,20 @@ mod tests {
     use crate::editor::Sel;
     use crate::wall_tool::{Event, Mode};
     use ddc_geom::v2;
+
+    #[test]
+    fn the_menu_of_a_selection_offers_the_ai_once() {
+        let reg = ddc_ui::Registry::builtin();
+        let mut ed = Editor::new_in_memory().unwrap();
+        let asks = |v: Vec<String>| v.iter().filter(|i| *i == "ai.ask").count();
+        assert_eq!(asks(items(&ed, &reg, None, false, 0, &|_| true)), 0, "nothing selected");
+        ed.set_mode(Mode::Rect);
+        ed.handle(Event::Press(v2(0.0, 0.0)));
+        ed.handle(Event::Release(v2(4.0, 3.0)));
+        ed.set_mode(Mode::Select);
+        ed.selection = vec![Sel::Wall(ed.walls[0].id)];
+        assert_eq!(asks(items(&ed, &reg, None, false, 0, &|_| true)), 1);
+    }
 
     #[test]
     fn menu_per_category() {

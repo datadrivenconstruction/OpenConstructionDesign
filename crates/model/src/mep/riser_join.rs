@@ -87,6 +87,29 @@ pub(super) fn join_riser(
     }
 }
 
+/// The span of a new riser, drawn out to the stack of its system that ends short of it: down to
+/// `limits.0` and up to `limits.1` at most. A stack already met on that side leaves it as it is.
+pub(super) fn reach_span(
+    stacks: &[Stack],
+    system: &str,
+    at: V2,
+    reach: f64,
+    (z0, z1): (f64, f64),
+    limits: (Option<f64>, Option<f64>),
+) -> (f64, f64) {
+    let near = || stacks.iter().filter(|s| s.system == system && (s.at - at).len() <= reach + EPS);
+    let met = |z: f64| near().any(|s| s.z0 <= z + EPS && s.z1 >= z - EPS);
+    let below = |floor: f64| {
+        near().map(|s| s.z1).filter(|z| *z < z0 && *z >= floor - EPS).reduce(f64::max)
+    };
+    let above = |roof: f64| {
+        near().map(|s| s.z0).filter(|z| *z > z1 && *z <= roof + EPS).reduce(f64::min)
+    };
+    let lo = limits.0.filter(|_| !met(z0)).and_then(below).unwrap_or(z0);
+    let hi = limits.1.filter(|_| !met(z1)).and_then(above).unwrap_or(z1);
+    (lo, hi)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -142,5 +165,18 @@ mod tests {
         // a drop to a fixture inside a storey, and a sloped piece
         assert!(stack_of("C", v3(0.0, 0.0, 2.9), v3(0.0, 0.0, 0.6), &lv).is_none());
         assert!(stack_of("C", v3(0.0, 0.0, -0.4), v3(0.5, 0.0, 2.9), &lv).is_none());
+    }
+
+    #[test]
+    fn a_riser_reaches_a_stack_that_ends_short_of_it_within_the_limits() {
+        let s = [st(1.0, -0.4, 2.3), st(1.0, 5.7, 8.0)];
+        let span = |sys: &str, x: f64, lim| reach_span(&s, sys, v2(x, 0.0), 0.5, (2.6, 5.3), lim);
+        let storey = (Some(0.0), Some(6.0));
+        assert_eq!(span("Cold", 1.0, storey), (2.3, 5.7));
+        assert_eq!(span("Cold", 1.0, (Some(2.5), Some(5.5))), (2.6, 5.3));
+        assert_eq!(span("Cold", 1.0, (None, None)), (2.6, 5.3));
+        assert_eq!(span("Hot", 1.0, storey), (2.6, 5.3));
+        assert_eq!(span("Cold", 4.0, storey), (2.6, 5.3));
+        assert_eq!(reach_span(&[], "Cold", v2(1.0, 0.0), 0.5, (2.6, 5.3), storey), (2.6, 5.3));
     }
 }
