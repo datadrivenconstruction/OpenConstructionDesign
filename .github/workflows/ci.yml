@@ -9,94 +9,36 @@ env:
   CARGO_INCREMENTAL: "0"
   RUST_TOOLCHAIN: "1.95.0"
 jobs:
-  size:
-    name: size ${{ matrix.os }} ${{ matrix.target }}
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 150
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - {os: windows-latest, target: x86_64-pc-windows-msvc}
-          - {os: ubuntu-22.04, target: x86_64-unknown-linux-gnu}
-          - {os: macos-latest, target: aarch64-apple-darwin}
-          - {os: macos-latest, target: x86_64-apple-darwin}
+  contact:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
     defaults:
       run:
         shell: bash
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - name: toolchain
-        run: |
-          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --target ${{ matrix.target }}
-          rustup default "$RUST_TOOLCHAIN"
-      - if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update -q
-          sudo apt-get install -y -q --no-install-recommends libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev libfontconfig1-dev strace xvfb mesa-vulkan-drivers
-      - name: with the link
-        run: |
-          t=$(date +%s)
-          cargo build --release --locked --target ${{ matrix.target }} -p ddc-app
-          echo "SIZE with link ${{ matrix.target }} $(wc -c < $(ls target/${{ matrix.target }}/release/ddc-app target/${{ matrix.target }}/release/ddc-app.exe 2>/dev/null | head -1)) bytes $(( $(date +%s) - t )) s"
-          grep -qsa "X-DDC-Link" target/${{ matrix.target }}/release/ddc-app target/${{ matrix.target }}/release/ddc-app.exe
-      - name: who is contacted without a press (Linux)
-        if: runner.os == 'Linux'
-        run: |
-          b=target/${{ matrix.target }}/release/ddc-app
-          export HOME=$RUNNER_TEMP/home XDG_CONFIG_HOME=$RUNNER_TEMP/home/cfg; mkdir -p "$XDG_CONFIG_HOME"
-          for on in 0 1; do
-            mkdir -p "$XDG_CONFIG_HOME/ddc-editor"
-            printf 'lang=en\nerp_link=%s\n' $on > "$RUNNER_TEMP/prefs.txt"
-            find "$XDG_CONFIG_HOME" -type f | head
-            rc=0; xvfb-run -a timeout 40 strace -f -e trace=network -o net$on.txt "$b" > out$on.txt 2>&1 || rc=$?
-            echo "CONTACT run=$on exit=$rc (124 = it ran the whole time) calls=$(wc -l < net$on.txt) inet=$(grep -cE 'AF_INET6?[,}]' net$on.txt || true)"
-            grep -E 'AF_INET' net$on.txt | head -20 || true
-            tail -5 out$on.txt
-            find "$XDG_CONFIG_HOME" -type f -print -exec grep -H erp_link {} \; | head
-            # second run: the link is switched on in the saved settings
-            for f in $(grep -rl erp_link "$XDG_CONFIG_HOME" 2>/dev/null); do sed -i 's/erp_link=0/erp_link=1/' "$f"; done
-          done
-      - name: without the link (as on main)
-        run: |
-          git checkout -q origin/main -- crates/app/Cargo.toml
-          t=$(date +%s)
-          cargo build --release --locked --target ${{ matrix.target }} -p ddc-app
-          echo "SIZE without link ${{ matrix.target }} $(wc -c < $(ls target/${{ matrix.target }}/release/ddc-app target/${{ matrix.target }}/release/ddc-app.exe 2>/dev/null | head -1)) bytes $(( $(date +%s) - t )) s"
-          if grep -qsa "X-DDC-Link" target/${{ matrix.target }}/release/ddc-app target/${{ matrix.target }}/release/ddc-app.exe; then echo "UNEXPECTED link"; fi
-  licences:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
       - run: |
           rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
           rustup default "$RUST_TOOLCHAIN"
-          cargo fetch --locked
-          rc=0; python3 tools/gen_third_party.py || rc=$?; echo "GEN exit $rc"
-          git diff --stat
-          git diff -U0 -- crates/app/data/licenses.txt | grep '^[+-]' | head -80
-          for t in x86_64-pc-windows-msvc x86_64-unknown-linux-gnu aarch64-apple-darwin; do
-            cargo tree --locked -p ddc-app --target $t -e normal --prefix none -f '{p} {l}' | sed 's/ (\*)$//;s/ (proc-macro)//;s# (/[^)]*)##' | sort -u > with_$t.txt
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends libxkbcommon-dev libxkbcommon-x11-0 libwayland-dev libx11-dev libx11-xcb1 libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev libgl1-mesa-dri libfontconfig1-dev strace xvfb mesa-vulkan-drivers
+          cargo build --release --locked -p ddc-app
+      - name: who is contacted without a press
+        run: |
+          b=target/release/ddc-app
+          export HOME=$RUNNER_TEMP/home XDG_CONFIG_HOME=$RUNNER_TEMP/home/cfg; mkdir -p "$XDG_CONFIG_HOME"
+          for on in 0 1; do
+            rc=0; xvfb-run -a timeout 60 strace -f -e trace=network -o net$on.txt "$b" > out$on.txt 2>&1 || rc=$?
+            echo "CONTACT run=$on exit=$rc (124 = it ran the whole time) calls=$(wc -l < net$on.txt) inet=$(grep -cE 'AF_INET6?[,}]' net$on.txt || true)"
+            grep -E 'AF_INET' net$on.txt | head -20 || true
+            tail -5 out$on.txt
+            echo "SETTINGS $(grep -rH erp_link "$XDG_CONFIG_HOME" | head -3 | tr '
+' ' ')"
+            for f in $(grep -rl erp_link "$XDG_CONFIG_HOME" 2>/dev/null); do sed -i 's/erp_link=0/erp_link=1/' "$f"; done
           done
-          git checkout -q origin/main -- crates/app/Cargo.toml
-          for t in x86_64-pc-windows-msvc x86_64-unknown-linux-gnu aarch64-apple-darwin; do
-            cargo tree --locked -p ddc-app --target $t -e normal --prefix none -f '{p} {l}' | sed 's/ (\*)$//;s/ (proc-macro)//;s# (/[^)]*)##' | sort -u > no_$t.txt
-            echo "NEW CRATES $t"; comm -23 with_$t.txt no_$t.txt
-          done
-      - uses: actions/upload-artifact@v4
-        with:
-          name: licences
-          path: |
-            THIRD_PARTY_LICENSES.txt
-            crates/app/data/licenses.txt
-  tests:
+  draft:
     runs-on: windows-latest
-    timeout-minutes: 90
+    timeout-minutes: 60
     defaults:
       run:
         shell: bash
@@ -110,18 +52,8 @@ jobs:
         with:
           shared-key: test-windows-latest-ddc-app
           save-if: false
-      - name: client against the in-process ERP
-        run: |
-          t=$(date +%s); rc=0
-          cargo test -p ddc-link --locked --features mock-erp 2>&1 | grep -E '^test |test result|error' || rc=$?
-          echo "TIME ddc-link $(( $(date +%s) - t )) s rc=$rc"
-      - name: editor against the in-process ERP
-        run: |
-          t=$(date +%s); rc=0
-          cargo test -p ddc-app --locked --test link_erp --test web_draft --test link_live 2>&1 | grep -E '^test |test result|Running|panicked|error' || rc=$?
-          echo "TIME ddc-app link tests $(( $(date +%s) - t )) s rc=$rc"
-      - name: lib tests of the link
-        run: |
-          t=$(date +%s); rc=0
-          cargo test -p ddc-app --locked --lib -- link:: os_assoc:: prefs:: 2>&1 | grep -E '^test |test result|panicked|error' || rc=$?
-          echo "TIME ddc-app lib link $(( $(date +%s) - t )) s rc=$rc"
+      - run: |
+          sed -i 's|^    ed.delete_selection();|    ed.delete_selection(); eprintln!("DRAFT wall {wall} still there {} status {:?}", ed.walls.iter().any(\|w\| w.id == wall), ed.status);|' crates/app/tests/web_draft.rs
+          grep -n "DRAFT" crates/app/tests/web_draft.rs
+          cargo test -p ddc-app --locked --test web_draft --no-run
+          for i in 1 2 3 4 5 6 7 8; do cargo test -p ddc-app --locked --test web_draft 2>&1 | grep -E 'DRAFT|test result|panicked|^x/|^  | in \[' | cut -c1-300; done || true
