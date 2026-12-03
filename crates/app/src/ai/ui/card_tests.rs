@@ -559,6 +559,12 @@ fn key(key: egui::Key, modifiers: egui::Modifiers) -> egui::Event {
     egui::Event::Key { key, physical_key: None, pressed: true, repeat: false, modifiers }
 }
 
+/// A key pressed and let go: without the release egui calls the next press a held key.
+fn press(k: egui::Key, modifiers: egui::Modifiers) -> Vec<egui::Event> {
+    let up = egui::Event::Key { key: k, physical_key: None, pressed: false, repeat: false, modifiers };
+    vec![key(k, modifiers), up]
+}
+
 fn font_ctx() -> egui::Context {
     let ctx = egui::Context::default();
     ddc_ui::theme::install_fonts(&ctx);
@@ -602,7 +608,7 @@ fn ctrl_j_in_the_window_focuses_then_folds_then_reopens_with_the_text_and_the_tu
     }
     super::with(|st| st.profiles = vec![ddc_ai::fake::profile()]);
     let ctrl_j = |ctx: &egui::Context, a: &mut crate::shell::EditorApp, t: &mut f64| {
-        window_frame(ctx, a, t, vec![key(egui::Key::J, cmd)], cmd);
+        window_frame(ctx, a, t, press(egui::Key::J, cmd), cmd);
         for _ in 0..3 {
             window_frame(ctx, a, t, vec![], none);
         }
@@ -615,7 +621,8 @@ fn ctrl_j_in_the_window_focuses_then_folds_then_reopens_with_the_text_and_the_tu
         ctrl_j(&ctx, &mut a, &mut t);
     }
     assert!(super::with(|st| st.composer_focused && !st.card.folded_now), "the card is open with the input focused");
-    assert!(ctx.wants_keyboard_input());
+    assert_eq!(ctx.memory(|m| m.focused()), Some(super::chat::composer_id()));
+    assert!(holds_focus(&ctx), "Ctrl+J passes from the input");
     window_frame(&ctx, &mut a, &mut t, vec![egui::Event::Text("an unsent draft".into())], none);
     window_frame(&ctx, &mut a, &mut t, vec![], none);
     super::with(|st| st.starting = true);
@@ -659,7 +666,7 @@ fn with_no_connection_ctrl_j_still_opens_and_folds_the_card() {
         assert!(!st.composer_focused, "an input that is not drawn has no focus");
     });
     for want in [Mode::Collapsed, Mode::Card, Mode::Collapsed] {
-        window_frame(&ctx, &mut a, &mut t, vec![key(egui::Key::J, cmd)], cmd);
+        window_frame(&ctx, &mut a, &mut t, press(egui::Key::J, cmd), cmd);
         for _ in 0..3 {
             window_frame(&ctx, &mut a, &mut t, vec![], none);
         }
@@ -824,7 +831,7 @@ fn a_line_of_another_panel_stands_in_the_card_only_while_it_is_offered() {
             offer_line("test", ready_line());
             offer_line("later", Line { text: "second".into(), ..ready_line() });
         }
-        window_frame(&ctx, a, t, events, none)
+        window_frame_at(1200.0, &ctx, a, t, events, none)
     };
     let settle = |a: &mut crate::shell::EditorApp, t: &mut f64, offer: bool| {
         (0..12).for_each(|_| drop(run(a, t, offer, vec![])));
@@ -875,12 +882,12 @@ fn tab_reaches_the_lines_buttons_before_the_input() {
     let mut order: Vec<Rect> = vec![];
     let mut input = None;
     for _ in 0..24 {
-        let _ = p.frame(vec![key(egui::Key::Tab, egui::Modifiers::NONE)]);
+        let _ = p.frame(press(egui::Key::Tab, egui::Modifiers::NONE));
         let _ = p.frame(vec![]);
         let Some(r) = p.ctx.memory(|m| m.focused()).and_then(|id| p.ctx.read_response(id)) else {
             continue;
         };
-        if p.ctx.wants_keyboard_input() {
+        if p.ctx.memory(|m| m.focused()) == Some(super::chat::composer_id()) {
             input.get_or_insert(order.len());
             break;
         }
@@ -902,6 +909,8 @@ struct Pane {
     t: f64,
     /// What the last frame wrote, and where.
     drawn: Vec<(String, Rect, Rect)>,
+    /// An Esc the card left to the drawing.
+    esc_left: bool,
 }
 
 impl Pane {
@@ -910,7 +919,7 @@ impl Pane {
         st.card.prefs = CardPrefs::fresh();
         // with no connection there is no input to type in
         st.profiles = vec![ddc_ai::fake::profile()];
-        Pane { ctx: font_ctx(), st, ed: crate::editor::Editor::new_in_memory().unwrap(), t: 0.0, drawn: vec![] }
+        Pane { ctx: font_ctx(), st, ed: crate::editor::Editor::new_in_memory().unwrap(), t: 0.0, drawn: vec![], esc_left: false }
     }
 
     fn frame(&mut self, events: Vec<egui::Event>) -> Vec<super::Action> {
@@ -924,6 +933,7 @@ impl Pane {
             time: Some(self.t),
             ..Default::default()
         };
+        let mut esc_left = false;
         let (st, ed) = (&mut self.st, &self.ed);
         let out = self.ctx.run(raw, |ctx| {
             let _ = th.clone().apply(ctx);
@@ -933,7 +943,9 @@ impl Pane {
                 super::chat::panel(ui, st, &cx, &mut icons, &super::Facts::default(), &mut acts, &mut hot);
             });
             st.card.in_card = false;
+            esc_left = ctx.input(|i| i.key_pressed(egui::Key::Escape));
         });
+        self.esc_left = esc_left;
         let mut texts = vec![];
         out.shapes.iter().for_each(|s| drawn(&s.shape, s.clip_rect, &mut texts));
         self.drawn = texts;
@@ -954,27 +966,32 @@ fn esc_in_the_card_hands_focus_back_and_keeps_the_text_and_the_card() {
     p.st.input = "keep me".into();
     p.st.focus_input = true;
     p.settle();
-    assert!(p.ctx.wants_keyboard_input(), "the input has the keyboard");
+    assert_eq!(p.ctx.memory(|m| m.focused()), Some(super::chat::composer_id()), "the input has the keyboard");
     // Esc in the text field: it lets go, the text stays
-    let acts = p.frame(vec![key(egui::Key::Escape, egui::Modifiers::NONE)]);
+    let acts = p.frame(press(egui::Key::Escape, egui::Modifiers::NONE));
+    let esc_left = p.esc_left;
     p.settle();
+    assert!(!esc_left, "the drawing does not get this Esc");
     assert!(acts.iter().all(|a| !matches!(a, super::Action::Cancel)));
     assert_eq!(p.st.input, "keep me");
-    assert!(p.ctx.memory(|m| m.focused()).is_none() || !p.ctx.wants_keyboard_input());
+    assert!(p.ctx.memory(|m| m.focused()).is_none(), "the input let go");
     // Tab to a button of the card: not a text field
     let mut found = false;
     for _ in 0..16 {
-        let _ = p.frame(vec![key(egui::Key::Tab, egui::Modifiers::NONE)]);
-        if p.ctx.memory(|m| m.focused()).is_some() && !p.ctx.wants_keyboard_input() {
+        let _ = p.frame(press(egui::Key::Tab, egui::Modifiers::NONE));
+        if p.ctx.memory(|m| m.focused()).is_some_and(|id| id != super::chat::composer_id()) {
             found = true;
             break;
         }
     }
     assert!(found, "Tab reaches a button of the card");
-    let acts = p.frame(vec![key(egui::Key::Escape, egui::Modifiers::NONE)]);
+    p.settle();
+    let acts = p.frame(press(egui::Key::Escape, egui::Modifiers::NONE));
+    let esc_left = p.esc_left;
     p.settle();
     assert!(p.ctx.memory(|m| m.focused()).is_none(), "focus went back to the drawing");
     assert!(acts.iter().all(|a| !matches!(a, super::Action::Cancel | super::Action::ClosePanel)));
+    assert!(!esc_left, "nor this one");
     assert_eq!(p.st.input, "keep me", "Esc never clears the text");
     assert_eq!(p.st.card.prefs.mode, Mode::Card, "Esc never folds the card");
 }
@@ -1046,7 +1063,7 @@ fn click_the_tag_of_a_selected_wall(in_3d: bool) {
         if super::with(|st| st.card.floating() && st.open && !st.card.folded_now) {
             break;
         }
-        window_frame(&ctx, &mut a, &mut t, vec![key(egui::Key::J, egui::Modifiers::COMMAND)], egui::Modifiers::COMMAND);
+        window_frame(&ctx, &mut a, &mut t, press(egui::Key::J, egui::Modifiers::COMMAND), egui::Modifiers::COMMAND);
         run(&mut a, &mut t, 4);
     }
     let wall = Sel::Wall(a.ed.walls[0].id);
@@ -1151,4 +1168,21 @@ fn the_recent_commands_bar_keeps_clear_of_the_card_and_its_button() {
     set_pill(Some(button(v.right() - GAP - 44.0)));
     assert_eq!(recent_area(v), v, "a button at the right leaves the bar where it was");
     set_pill(None);
+}
+
+#[test]
+fn ctrl_j_passes_only_with_the_keyboard_in_the_assistant() {
+    for (layer, want) in [("ddc.ai.card", true), ("ddc.ai.card.button", true), ("another.window", false)] {
+        let ctx = font_ctx();
+        let id = egui::Id::new("b");
+        for _ in 0..3 {
+            let _ = ctx.run(Default::default(), |c| {
+                egui::Area::new(egui::Id::new(layer)).fixed_pos(pos2(10.0, 10.0)).show(c, |ui| {
+                    ui.interact(Rect::from_min_size(pos2(10.0, 10.0), vec2(40.0, 20.0)), id, egui::Sense::click());
+                    ui.memory_mut(|m| m.request_focus(id));
+                });
+            });
+        }
+        assert_eq!(holds_focus(&ctx), want, "{layer}");
+    }
 }

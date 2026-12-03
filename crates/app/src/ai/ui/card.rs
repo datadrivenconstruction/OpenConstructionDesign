@@ -279,6 +279,16 @@ pub fn hud_lift(free: Rect) -> f32 {
     }
 }
 
+/// The keyboard is in the assistant: its input or a widget of the card.
+pub fn holds_focus(ctx: &egui::Context) -> bool {
+    let Some(id) = ctx.memory(|m| m.focused()) else {
+        return false;
+    };
+    let layers = ["ddc.ai.card", "ddc.ai.card.button", "ddc.ai.card.pill"];
+    id == chat::composer_id()
+        || ctx.read_response(id).is_some_and(|r| layers.iter().any(|l| r.layer_id.id == Id::new(*l)))
+}
+
 pub fn set_cover(r: Option<Rect>) {
     COVER.with(|c| c.set(r));
 }
@@ -426,6 +436,8 @@ pub struct CardUi {
     pub in_card: bool,
     /// How much taller the open card may still get in these views.
     pub grow: f32,
+    /// The focused widget of the card that must see Esc before the drawing does.
+    pub keep_esc: Option<Id>,
     /// What another panel shows under the tabs, and whose it is.
     pub line: Option<(&'static str, Line)>,
     seen_len: usize,

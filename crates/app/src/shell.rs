@@ -1009,7 +1009,11 @@ impl EditorApp {
             }
             // the schedule grid's focus is not a text field: Ctrl/Alt/F-key commands still run
             let text = typing && !crate::schedule::ui::grid_focused(ctx);
-            if text && !ddc_ui::shell::passes_while_typing(key, modifiers) {
+            // Ctrl+J folds the assistant from its own input; other text fields keep the key
+            let ask = text
+                && crate::ai::ui::card::holds_focus(ctx)
+                && crate::quick::chord(self, key, modifiers).as_deref() == Some("ai.ask");
+            if text && !ask && !ddc_ui::shell::passes_while_typing(key, modifiers) {
                 continue;
             }
             // one owner of Ctrl+F per frame: the browser's search field while that pane is active
