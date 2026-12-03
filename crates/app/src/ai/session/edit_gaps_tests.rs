@@ -158,7 +158,14 @@ fn an_opening_position_takes_a_step_as_its_size_does() {
 #[test]
 fn bars_and_a_spiral_stair_are_set_by_both_tools() {
     let mut fx = fixture();
-    let (bars, stair) = (fx.ids["rebar_set"], fx.ids["stair"]);
+    let (beam, stair) = (fx.ids["beam"], fx.ids["stair"]);
+    let m = &mut fx.ed.model;
+    let rtype = m.add_rebar_type("T8 gaps", 0.008, "A500", 0.032).unwrap();
+    let hooks = (ddc_model::RebarHook::None, ddc_model::RebarHook::None);
+    let (pos, shape) = (ddc_model::RebarPos::Bottom, ddc_model::RebarShape::Straight);
+    let layout = ddc_model::RebarLayout::Long { pos, count: 2, shape, hooks, leg: 0.0 };
+    let spec = ddc_model::RebarSetSpec { host_kind: "beam".into(), host: beam, rtype, layout, mark: None };
+    let bars = m.add_rebar_sets(&[spec]).unwrap()[0];
     let mut a = PureRun::of_editor(&fx.ed, "bars_a");
     set_by_tool(&mut a, format!("rebar_set:{bars}"), json!({"pos": "top", "hook_a": 90}));
     set_by_tool(&mut a, format!("stair:{stair}"), json!({"spiral": [1.5, 0.3, 290]}));
