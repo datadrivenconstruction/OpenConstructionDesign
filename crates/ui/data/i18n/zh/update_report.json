@@ -1,6 +1,5 @@
 {
  "update_check.up.idle.title": "检查更新",
- "update_check.up.idle.body": "查看是否有更新版本。检查时仅发送版本号、系统和安装类型。",
  "update_check.up.checking.title": "正在检查更新",
  "update_check.up.checking.body": "需要几秒钟。",
  "update_check.up.current.title": "当前已是最新版本（{v}）",

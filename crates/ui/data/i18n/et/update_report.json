@@ -1,6 +1,5 @@
 {
  "update_check.up.idle.title": "Kontrolli uuendusi",
- "update_check.up.idle.body": "Vaata, kas on saadaval uuem versioon. Kontroll saadab ainult versiooni, süsteemi ja paigaldustüübi.",
  "update_check.up.checking.title": "Uuenduste kontrollimine",
  "update_check.up.checking.body": "See võtab mõne sekundi.",
  "update_check.up.current.title": "Sul on uusim versioon ({v})",

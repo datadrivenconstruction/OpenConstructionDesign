@@ -1,7 +1,6 @@
 {
  "cmd.help.check_update": "Жаңыртууларды текшерүү",
  "update_check.title": "Жаңыртууну текшерүү",
- "update_check.desc": "Демейки боюнча өчүк. Серверге гана версияны, ОСти жана архитектураны, орнотуу түрүн жөнөтөт. Эч нерсени жүктөбөйт жана орнотпойт.",
  "update_check.freq.startup": "Иштеп баштаганда",
  "update_check.freq.daily": "Күнүгө",
  "update_check.freq.weekly": "Жумалык",

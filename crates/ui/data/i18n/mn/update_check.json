@@ -1,7 +1,6 @@
 {
  "cmd.help.check_update": "Шинэчлэлт шалгах",
  "update_check.title": "Шинэчлэлтийн шалгалт",
- "update_check.desc": "Анхдагчаар унтраалттай. Зөвхөн хувилбар, OS ба архитектур, суулгалтын төрлийг манай серверт илгээнэ. Юу ч татаж эсвэл суулгахгүй.",
  "update_check.freq.startup": "Эхлэх үед",
  "update_check.freq.daily": "Өдөр бүр",
  "update_check.freq.weekly": "Долоо хоног бүр",

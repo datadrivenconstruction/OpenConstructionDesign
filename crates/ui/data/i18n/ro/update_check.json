@@ -1,7 +1,6 @@
 {
  "cmd.help.check_update": "Verifică actualizările",
  "update_check.title": "Verificarea actualizărilor",
- "update_check.desc": "Dezactivată implicit. Trimite doar versiunea, sistemul de operare, arhitectura și tipul instalării către serverul nostru. Nu descarcă și nu instalează nimic.",
  "update_check.freq.startup": "La pornire",
  "update_check.freq.daily": "Zilnic",
  "update_check.freq.weekly": "Săptămânal",
