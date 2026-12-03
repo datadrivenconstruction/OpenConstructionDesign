@@ -4,13 +4,14 @@ on:
 permissions:
   contents: read
 env:
+  PYTHONUTF8: "1"
   CARGO_INCREMENTAL: "0"
   CARGO_PROFILE_DEV_DEBUG: "0"
   RUST_TOOLCHAIN: "1.95.0"
 jobs:
   shots:
     runs-on: windows-latest
-    timeout-minutes: 120
+    timeout-minutes: 150
     steps:
       - run: git config --global core.autocrlf false
       - uses: actions/checkout@v4
@@ -22,23 +23,40 @@ jobs:
           save-always: true
       - shell: bash
         run: |
-          cargo build -p ddc-app --features ddc-link/mock-erp --locked 2>&1 | tail -20
+          cargo build -p ddc-app --features ddc-link/mock-erp --locked 2>&1 | tail -3
           cp target/debug/ddc-app.exe mine_debug.exe
-          python tools/work_erp_probe.py mine_debug.exe mine_debug
+          python tools/work_erp_probe.py mine_debug.exe mine_debug || true
       - shell: bash
+        if: always()
         run: |
-          cargo build --release -p ddc-app --features ddc-link/mock-erp --locked 2>&1 | tail -20
+          cargo build --release -p ddc-app --features ddc-link/mock-erp --locked 2>&1 | tail -3
           cp target/release/ddc-app.exe mine_release.exe
-          python tools/work_erp_probe.py mine_release.exe mine_release
+          python tools/work_erp_probe.py mine_release.exe mine_release || true
           EXE=mine_release.exe python tools/work_erp_shots.py || true
       - shell: bash
         if: always()
         run: |
-          git fetch -q --depth 1 origin 592a702d029a0eea921a68bc70b5d3bf20475634
-          git worktree add -q --detach ../plainmain FETCH_HEAD
-          cd ../plainmain && CARGO_TARGET_DIR="$GITHUB_WORKSPACE/target" cargo build -p ddc-app --locked 2>&1 | tail -20
-          cp "$GITHUB_WORKSPACE/target/debug/ddc-app.exe" "$GITHUB_WORKSPACE/main_debug.exe"
-          cd "$GITHUB_WORKSPACE" && python tools/work_erp_probe.py main_debug.exe main_debug
+          git fetch -q --depth 1 origin e705acb402ffa4e4f6eda6386cc983f9594188ed
+          git worktree add -q --detach ../main161_debug FETCH_HEAD
+          cd ../main161_debug && CARGO_TARGET_DIR="$GITHUB_WORKSPACE/target" cargo build -p ddc-app --locked 2>&1 | tail -3
+          cp "$GITHUB_WORKSPACE/target/debug/ddc-app.exe" "$GITHUB_WORKSPACE/main161_debug.exe"
+          cd "$GITHUB_WORKSPACE" && python tools/work_erp_probe.py main161_debug.exe main161_debug || true
+      - shell: bash
+        if: always()
+        run: |
+          git fetch -q --depth 1 origin 08ed6d1f7269f007d6b87a26177d7a8ac1b69c61
+          git worktree add -q --detach ../linkbuild_debug FETCH_HEAD
+          cd ../linkbuild_debug && CARGO_TARGET_DIR="$GITHUB_WORKSPACE/target" cargo build -p ddc-app --locked 2>&1 | tail -3
+          cp "$GITHUB_WORKSPACE/target/debug/ddc-app.exe" "$GITHUB_WORKSPACE/linkbuild_debug.exe"
+          cd "$GITHUB_WORKSPACE" && python tools/work_erp_probe.py linkbuild_debug.exe linkbuild_debug || true
+      - shell: bash
+        if: always()
+        run: |
+          git fetch -q --depth 1 origin 6968a3401306f3c7d7e3dc7619bdd807e7bb5e24
+          git worktree add -q --detach ../panel_debug FETCH_HEAD
+          cd ../panel_debug && CARGO_TARGET_DIR="$GITHUB_WORKSPACE/target" cargo build -p ddc-app --locked 2>&1 | tail -3
+          cp "$GITHUB_WORKSPACE/target/debug/ddc-app.exe" "$GITHUB_WORKSPACE/panel_debug.exe"
+          cd "$GITHUB_WORKSPACE" && python tools/work_erp_probe.py panel_debug.exe panel_debug || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
