@@ -50,10 +50,12 @@ pub fn vol_ui_d(m3: f64, d: usize) -> String {
 }
 
 // the formatters already follow `ru` (number style and symbols): no `loc` pass on top
+#[cfg(test)]
 fn area_d(m2: f64, d: usize, ru: bool, u: Units) -> String {
     crate::units::fmt_area_lang(m2, u, d, false, crate::units::lang_of(ru))
 }
 
+#[cfg(test)]
 fn vol_d(m3: f64, d: usize, ru: bool, u: Units) -> String {
     fmt_volume_lang(m3, u, d, crate::units::lang_of(ru))
 }
@@ -102,6 +104,16 @@ mod tests {
         let num = s.split('\u{a0}').next().unwrap_or("");
         let frac = num.rsplit_once(['.', ',']).map_or(0, |(_, f)| f.len());
         assert!(frac <= 2, "{s}");
+    }
+
+    #[test]
+    fn summary_numbers_follow_the_interface_language_not_just_russian() {
+        use ddc_ui::i18n::Lang;
+        crate::with_test_locale(Lang::De, || {
+            assert_eq!(area_ui_d(1234.5, 2), "1.234,50\u{a0}m\u{b2}");
+            assert_eq!(vol_ui_d(1234.5, 2), "1.234,50\u{a0}m\u{b3}");
+            assert_eq!(len_sum_ui_d(1234.5, 1), "1.234,5\u{a0}m");
+        });
     }
 
     #[test]
