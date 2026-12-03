@@ -7,9 +7,9 @@ use crate::{e2e_ai_common, e2e_common};
 
 use ddc_app::editor::Editor;
 use ddc_model::{
-    parse_section, BeamJoin, BeamSpec, BraceSpec, CurtainSpec, GridLines, GridSpec, Just,
-    MemberShape, Model, PipeMaterial, RailingHost, RailingSpec, RampSpec, RunSpec, SepSpec,
-    StripFootingSpec, SystemKind, LINE_KINDS,
+    parse_section, AlignEdge, BeamJoin, BeamSpec, BraceSpec, CurtainSpec, GridLines, GridSpec, Just,
+    LineAt, MemberShape, Model, PipeMaterial, RailingHost, RailingSpec, RampSpec, RunSpec, SepSpec,
+    StripFootingSpec, SystemKind, Target, LINE_KINDS,
 };
 use e2e_ai_common::*;
 use e2e_common::{assert_same, dump_except};
@@ -192,4 +192,109 @@ fn line_calls_that_cannot_run_change_nothing_and_say_why() {
         assert!(results[0].0.contains(why), "{target}: {}", results[0].0);
         assert_eq!(live_hash(&ed.model), before, "{target}");
     }
+}
+
+fn target(kind: &str, id: i64) -> Target {
+    match kind {
+        "beam" => Target::Beam(id),
+        "brace" => Target::Brace(id),
+        "mep_run" => Target::MepRun(id),
+        "railing" => Target::Railing(id),
+        "strip_footing" => Target::StripFooting(id),
+        "curtain_wall" => Target::Curtain(id),
+        "room_sep" => Target::RoomSep(id),
+        "grid" => Target::Grid(id),
+        "ref_plane" => Target::RefPlane(id),
+        "ramp" => Target::Ramp(id),
+        _ => unreachable!("{kind}"),
+    }
+}
+
+/// Runs the call on every kind beside a wall from `a` to `b`: a draft leaves the model alone,
+/// Apply is one undo step (`apply_and_check`) and the model ends as after `ui` on a twin.
+fn beside_a_wall(
+    name: &str,
+    (a, b): ((f64, f64), (f64, f64)),
+    args: impl Fn(String, String) -> J,
+    ui: impl Fn(&mut Model, Target, i64),
+) {
+    for kind in LINE_KINDS {
+        let make = || {
+            let (mut ed, id) = fixture(kind);
+            let level = ed.level;
+            let wall = add_wall(&mut ed, level, a, b);
+            (ed, id, wall)
+        };
+        let (mut ed, id, wall) = make();
+        let before = live_hash(&ed.model);
+        let call = args(format!("{}:{id}", word(kind)), format!("wall:{wall}"));
+        let (mut s, provider) = run(&mut ed, vec![tool(name, call)]);
+        let results = tool_results(&provider);
+        assert!(!results[0].1, "{name} {kind}: {}", results[0].0);
+        assert_eq!(live_hash(&ed.model), before, "{name} {kind}: a draft leaves the model alone");
+        apply_and_check(&mut s, &mut ed);
+        assert_ne!(live_hash(&ed.model), before, "{name} {kind}: Apply changes it");
+        let (mut twin, id, wall) = make();
+        ui(&mut twin.model, target(kind, id), wall);
+        assert_same(
+            &dump_except(&ed.model, NOT_MODEL),
+            &dump_except(&twin.model, NOT_MODEL),
+            &format!("{name} {kind}"),
+        );
+    }
+}
+
+#[test]
+fn trim_lines_is_one_undo_step_for_every_line_kind() {
+    beside_a_wall(
+        "trim_lines",
+        ((10.0, -2.0), (10.0, 6.0)),
+        |l, w| json!({"title": "Trim", "a": l, "a_at": [1.0, 0.0], "b": w, "b_at": [10.0, 5.0]}),
+        |m, of, w| {
+            let b = LineAt { of: Target::Wall(w), at: (10.0, 5.0) };
+            m.trim_line(LineAt { of, at: (1.0, 0.0) }, b).unwrap();
+        },
+    );
+}
+
+#[test]
+fn extend_line_is_one_undo_step_for_every_line_kind() {
+    beside_a_wall(
+        "extend_line",
+        ((10.0, -2.0), (10.0, 6.0)),
+        |l, w| json!({"title": "Extend", "line": l, "line_at": [1.0, 0.0], "to": w}),
+        |m, of, w| {
+            let to = LineAt { of: Target::Wall(w), at: (1.0, 0.0) };
+            m.extend_line(LineAt { of, at: (1.0, 0.0) }, to).unwrap();
+        },
+    );
+}
+
+#[test]
+fn align_line_is_one_undo_step_for_every_line_kind() {
+    beside_a_wall(
+        "align_line",
+        ((0.0, 2.0), (8.0, 2.0)),
+        |l, w| json!({"title": "Align", "line": l, "line_at": [1.0, 0.0], "to": w}),
+        |m, of, _| m.align(AlignEdge::LineAxis(of, (1.0, 0.0)), (0.0, 2.0), (8.0, 2.0)).unwrap(),
+    );
+}
+
+#[test]
+fn two_line_calls_that_cannot_run_change_nothing_and_say_why() {
+    let (mut ed, id) = fixture("beam");
+    let level = ed.level;
+    let wall = add_wall(&mut ed, level, (0.0, 2.0), (8.0, 2.0));
+    let before = live_hash(&ed.model);
+    let (l, w) = (format!("beam:{id}"), format!("wall:{wall}"));
+    let calls = [
+        tool("trim_lines", json!({"title": "x", "a": l, "a_at": [1.0, 0.0], "b": w, "b_at": [1.0, 2.0]})),
+        tool("extend_line", json!({"title": "x", "line": l, "line_at": [1.0, 0.0], "to": l})),
+        tool("align_line", json!({"title": "x", "line": l, "line_at": [1.0, 0.0], "to": "room:1"})),
+    ];
+    let (_s, provider) = run(&mut ed, calls.into());
+    for (text, is_error) in tool_results(&provider) {
+        assert!(is_error, "{text}");
+    }
+    assert_eq!(live_hash(&ed.model), before);
 }

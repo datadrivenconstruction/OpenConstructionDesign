@@ -6,7 +6,7 @@
 
 use super::exec::ModelStep;
 use super::modify_plan::{cat_of_table, levels, JoinMode, ModifyAct, ToolAct, P2};
-use super::plan::PlanOp;
+use super::plan::{ElRef, PlanOp, Targets};
 use super::session::{Core, Done};
 use super::tools_write::{added_of, reply, target_of, title_of, why_of};
 use ddc_ai::registry::{CmdError, ErrorCode};
@@ -482,6 +482,40 @@ pub fn split_wall(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
             add(c, a, cx, ModifyAct::Split { at })
         }
     }
+}
+
+/// Two lines by reference and a point on each; without a second point the first one serves both.
+fn two_lines(
+    c: &mut Core,
+    a: &J,
+    cx: &CallCx<'_>,
+    (one, two): (&str, &str),
+    act: fn((P2, P2)) -> ModifyAct,
+) -> Result<Done, String> {
+    let mut refs = Vec::with_capacity(2);
+    for k in [one, two] {
+        let s = a[k].as_str().ok_or_else(|| bad(k, "needs a reference such as beam:3"))?;
+        refs.push(ElRef::parse(s).map_err(|e| bad(k, &e.0))?);
+    }
+    let at = |k: &str| format!("{k}_at");
+    let p = point(a, &at(one))?;
+    let q = match a.get(at(two)) {
+        None | Some(J::Null) => p,
+        Some(_) => point(a, &at(two))?,
+    };
+    add_op(c, a, cx, PlanOp::Modify { target: Targets::Refs(refs), act: act((p, q)) })
+}
+
+pub fn trim_lines(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
+    two_lines(c, a, cx, ("a", "b"), |at| ModifyAct::Trim { at })
+}
+
+pub fn extend_line(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
+    two_lines(c, a, cx, ("line", "to"), |at| ModifyAct::Extend { at })
+}
+
+pub fn align_line(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
+    two_lines(c, a, cx, ("line", "to"), |at| ModifyAct::Align { at })
 }
 
 pub fn pin_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
