@@ -66,6 +66,12 @@ fn a_layer_role_is_optional_and_a_wrong_one_is_refused() {
     let args = |n: &str, f: &str| json!({"title": "t", "cat": "wall", "name": n, "fields": {"layers": layers(f)}});
     let o = r.call("create_type", &args("Good", "insulation"));
     assert!(!o.is_error, "{}", o.text);
+    let top = json!({"title": "t", "cat": "wall", "name": "Top", "layers": layers("insulation")});
+    let o = r.call("create_type", &top);
+    assert!(!o.is_error, "{}", o.text);
+    let mut both = args("Both", "insulation");
+    both["layers"] = layers("insulation");
+    assert!(r.call("create_type", &both).is_error, "layers and fields.layers");
     let o = r.call("create_type", &args("Bad", "nope"));
     assert!(o.is_error && o.text.contains("unknown layer function"), "{}", o.text);
     let roles: Vec<_> = r
@@ -78,7 +84,8 @@ fn a_layer_role_is_optional_and_a_wrong_one_is_refused() {
             _ => None,
         })
         .collect();
-    assert_eq!(roles, [("Good".to_string(), vec![None, Some(ddc_model::LayerFn::Insulation)])]);
+    let want = vec![None, Some(ddc_model::LayerFn::Insulation)];
+    assert_eq!(roles, [("Good".to_string(), want.clone()), ("Top".to_string(), want)]);
 }
 
 #[test]

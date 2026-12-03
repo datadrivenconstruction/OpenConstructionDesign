@@ -11,6 +11,8 @@ mod workbook;
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod workbook_words_tests;
 
 pub use cost_map::{quantity_for_unit, CostItem, CostMatch, CostTable, MatchBy};
 pub use workbook::write_estimate_xlsx;
