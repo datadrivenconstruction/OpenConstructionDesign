@@ -34,7 +34,7 @@ pub fn options_of(a: &J, ui: &str) -> Result<(DsetOptions, ddc_ui::Lang), String
     let lang = match a["language"].as_str() {
         None => ddc_ui::Lang::from_code(ui),
         Some(l) if ddc_gen::project::names::locales().iter().any(|x| x.eq_ignore_ascii_case(l)) => ddc_ui::Lang::from_code(l),
-        Some(_) => return Err("language must be a locale code such as en, ru, de, ja, pt-BR".into()),
+        Some(_) => return Err("language must be a locale code such as ar, de, en, ja, pt-BR".into()),
     };
     let mut stamp = std::collections::BTreeMap::new();
     for (k, v) in a["stamp"].as_object().into_iter().flatten() {

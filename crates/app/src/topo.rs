@@ -180,7 +180,7 @@ pub struct State {
 impl State {
     /// UI string by key (language comes from the command that activated the tool).
     pub fn t(&mut self, key: &str) -> String {
-        let lang = self.lang.unwrap_or(Lang::Ru);
+        let lang = self.lang.unwrap_or_else(crate::ui_lang);
         if self.cat.as_ref().map(|c| c.lang) != Some(lang) {
             self.cat = Some(Catalog::new(lang));
         }
@@ -301,12 +301,7 @@ pub fn arm(ed: &mut Editor, tool: Tool, lang: Lang) {
 /// Point editing of one terrain (from its properties panel): the plan picks, drags and types
 /// elevations for this terrain; the selection stays, so the panel stays.
 pub fn edit_points(ed: &mut Editor, id: i64) {
-    let lang = if crate::ui_lang_now() {
-        Lang::Ru
-    } else {
-        Lang::En
-    };
-    arm(ed, Tool::Edit, lang);
+    arm(ed, Tool::Edit, crate::ui_lang());
     ed.topo.active = Some(id);
 }
 

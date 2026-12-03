@@ -198,10 +198,6 @@ pub fn idle(app: &EditorApp) -> bool {
         && app.quick.keys_ui.capture.is_none()
 }
 
-fn ru(app: &EditorApp) -> bool {
-    app.sh.cat.lang == ddc_ui::Lang::Ru
-}
-
 pub fn toast(app: &mut EditorApp, lvl: Level, key: &str, args: &[(&str, &str)]) {
     let t = app.sh.cat.tf(key, args);
     app.sh.toasts.push(lvl, t, None);
@@ -719,12 +715,7 @@ fn h_theme(app: &mut EditorApp) {
 }
 
 fn h_lang(app: &mut EditorApp) {
-    let l = if ru(app) {
-        ddc_ui::Lang::En
-    } else {
-        ddc_ui::Lang::Ru
-    };
-    app.sh.cat = ddc_ui::Catalog::new(l);
+    app.open_settings(crate::shell::settings_win::LANGUAGE_PAGE);
 }
 
 #[cfg(test)]
@@ -735,6 +726,18 @@ mod tests {
     fn app() -> EditorApp {
         let ed = crate::editor::Editor::new_in_memory().unwrap();
         EditorApp::new(ed, None, "test".into())
+    }
+
+    #[test]
+    fn the_language_command_opens_the_language_page_and_changes_nothing() {
+        for l in [ddc_ui::Lang::De, ddc_ui::Lang::Ar, ddc_ui::Lang::Ru] {
+            let mut a = app();
+            a.sh.cat = ddc_ui::Catalog::new(l);
+            h_lang(&mut a);
+            assert_eq!(a.sh.cat.lang, l, "no language is picked for the user");
+            assert!(a.settings_open);
+            assert_eq!(a.settings_page, crate::shell::settings_win::LANGUAGE_PAGE);
+        }
     }
 
     fn rect(app: &mut EditorApp, x: f64) {

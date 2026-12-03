@@ -12,7 +12,7 @@
  "cmd.app.hud": "Kursordagi xususiyatlar",
  "cmd.app.recent_bar": "So'nggi buyruqlar paneli",
  "cmd.set.theme": "Mavzuni almashtirish (yorug' / qorong'i)",
- "cmd.set.lang": "Tilni almashtirish (RU / EN)",
+ "cmd.set.lang": "Tilni almashtirish",
  "tip.palette.title": "Buyruqlar palitrasi",
  "tip.palette.text": "Space yoki Ctrl+K bir necha harfdan istalgan buyruqni topadi. Tez-tez ishlatiladigan buyruqlar yuqoriga chiqadi.",
  "tip.args.title": "Qiymatli buyruqlar",
