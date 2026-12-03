@@ -430,3 +430,98 @@ fn undo_tip_names_the_count_and_the_key() {
     assert!(t.ends_with("\nTakes the whole result back"), "{t}");
     assert!(undo_tip(&ctx, &en, 1, "x").starts_with("Undo: 1 change \u{b7} "));
 }
+
+fn view_with(items: Vec<crate::ai::plan::PlanItem>) -> std::sync::Arc<crate::ai::plan::PlanView> {
+    use crate::ai::plan::{CompiledPlan, PlanView};
+    std::sync::Arc::new(PlanView {
+        items,
+        diff: vec![],
+        secondary: 0,
+        qty: vec![],
+        issues: vec![],
+        main_issues: vec![],
+        preview: std::sync::Arc::new(crate::ai::preview::PreviewSet::default()),
+        compiled: CompiledPlan { base_head: 0, steps: std::sync::Arc::new(vec![]) },
+        stale: false,
+        variants: vec![],
+        variant: 0,
+        truncated: false,
+        scan: ddc_model::DiffScan::default(),
+        flagged: 0,
+        ack: 0,
+        gated: crate::ai::validate::Target::Draft,
+        allow_large: false,
+        unreviewed: vec![],
+        expires_in: None,
+        deliver: None,
+        self_check: None,
+        origin: Default::default(),
+    })
+}
+
+#[test]
+fn an_empty_plan_is_no_draft() {
+    use super::{Facts, PanelUi};
+    use crate::ai::plan::{PlanItem, PlanOp, Targets};
+    let st = PanelUi::default();
+    let empty = Facts { plan: Some(view_with(vec![])), ..Facts::default() };
+    assert!(!from_panel(&st, &empty, 0.0, None).draft, "nothing to apply");
+    let item = PlanItem {
+        id: 1,
+        title: "Change".into(),
+        why: "because".into(),
+        op: PlanOp::Delete { target: Targets::Selection },
+        checked: true,
+        depends_on: vec![],
+        actor: "person".into(),
+        conflict: None,
+        sets: Default::default(),
+    };
+    let full = Facts { plan: Some(view_with(vec![item])), ..Facts::default() };
+    assert!(from_panel(&st, &full, 0.0, None).draft, "a plan with an item waits for Apply");
+}
+
+#[test]
+fn counts_of_one_model_are_not_shown_for_another_file() {
+    use crate::editor::Editor;
+    let (a, b) = (Editor::new_in_memory().unwrap(), Editor::new_in_memory().unwrap());
+    assert_ne!(a.model.origin(), b.model.origin(), "two files are two origins");
+    forget_counts();
+    counts_in(&a, false, 0.0, false);
+    assert_eq!(cached_origin(), Some(a.model.origin()));
+    counts_in(&b, false, 0.5, false);
+    assert_eq!(cached_origin(), Some(b.model.origin()), "the other file is read at once, not after 3 s");
+}
+
+#[test]
+fn counts_are_not_read_from_the_stand_in_of_an_apply() {
+    use crate::editor::Editor;
+    let (a, away) = (Editor::new_in_memory().unwrap(), Editor::new_in_memory().unwrap());
+    forget_counts();
+    counts_in(&a, false, 0.0, false);
+    counts_in(&away, false, 10.0, true);
+    assert_eq!(cached_origin(), Some(a.model.origin()), "the stand-in is not counted");
+    forget_counts();
+    counts_in(&away, false, 0.0, true);
+    assert_eq!(cached_origin(), None, "nothing cached from it either");
+}
+
+#[test]
+fn a_big_model_is_checked_rarely_while_it_changes_every_frame() {
+    assert_eq!(model_wait(0), MODEL_EVERY_S);
+    assert!(model_wait(10_000) > model_wait(100));
+    // one minute of edits at 60 frames a second on 10 000 rows: reads the check really ran
+    let wait = model_wait(10_000);
+    let (mut reads, mut last, mut key) = (0, None, 0u64);
+    let mut at = 0.0;
+    for frame in 0..3600 {
+        let now = frame as f64 / 60.0;
+        key += 1;
+        if model_due_after(last, (1, key), now - at, wait) {
+            reads += 1;
+            last = Some((1, key));
+            at = now;
+        }
+    }
+    assert!(reads <= 4, "{reads} reads of the check in a minute");
+}
