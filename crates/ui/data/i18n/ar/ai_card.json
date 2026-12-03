@@ -21,5 +21,7 @@
  "ai.card.jump": "إلى الأحدث",
  "ai.card.jump_new": "{n} جديد",
  "ai.card.tag": "إظهار هذا العنصر",
+ "ai.card.tag_many": "العناصر المخفية: {n}. فتح القائمة",
+ "ai.card.tag_row": "العنصر {n}",
  "ai.card.new": "محادثة جديدة"
 }

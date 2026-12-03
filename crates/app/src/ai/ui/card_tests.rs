@@ -504,7 +504,7 @@ fn press_over_tag(at: egui::Pos2, in_central_panel: bool) -> (u32, Option<[f32; 
     ddc_ui::theme::install_fonts(&ctx);
     let _ = ctx.run(Default::default(), |_| {});
     let clicks = Cell::new(0u32);
-    let tag = Tag { at: pos2(300.0, 300.0), dir: vec2(1.0, 0.0), n: 1, to: [1.0, 2.0, 3.0] };
+    let tag = Tag { at: pos2(300.0, 300.0), dir: vec2(1.0, 0.0), n: 1, to: [1.0, 2.0, 3.0], rest: vec![] };
     let draw = |ctx: &egui::Context| {
         let canvas = |ui: &mut egui::Ui| {
             let r = ui.allocate_rect(ui.max_rect(), egui::Sense::click_and_drag());
@@ -524,7 +524,7 @@ fn press_over_tag(at: egui::Pos2, in_central_panel: bool) -> (u32, Option<[f32; 
                 });
         }
         let p = ctx.layer_painter(egui::LayerId::new(egui::Order::Middle, egui::Id::new("test.tags")));
-        paint_tags(&p, &[tag], egui::Color32::RED, egui::Color32::WHITE);
+        paint_tags(&p, std::slice::from_ref(&tag), egui::Color32::RED, egui::Color32::WHITE);
     };
     let btn = |pressed| egui::Event::PointerButton {
         pos: at,
@@ -735,7 +735,7 @@ fn an_empty_card_shows_all_its_examples_whole() {
     let mut t = 0.0;
     let none = egui::Modifiers::NONE;
     for _ in 0..3 {
-        window_frame_at(1000.0, &ctx, &mut a, &mut t, vec![], none);
+        window_frame_at(800.0, &ctx, &mut a, &mut t, vec![], none);
     }
     super::with(|st| {
         st.profiles = vec![ddc_ai::fake::profile()];
@@ -743,11 +743,11 @@ fn an_empty_card_shows_all_its_examples_whole() {
         st.card.prefs = CardPrefs::fresh();
     });
     for _ in 0..12 {
-        window_frame_at(1000.0, &ctx, &mut a, &mut t, vec![], none);
+        window_frame_at(800.0, &ctx, &mut a, &mut t, vec![], none);
     }
     let tall = cover().expect("the card is open").height();
     let mut texts = vec![];
-    for s in window_frame_at(1000.0, &ctx, &mut a, &mut t, vec![], none).shapes {
+    for s in window_frame_at(800.0, &ctx, &mut a, &mut t, vec![], none).shapes {
         drawn(&s.shape, s.clip_rect, &mut texts);
     }
     let boxes: Vec<_> = ["ai.start.ex1", "ai.start.ex2", "ai.suggest.check"]
@@ -761,7 +761,7 @@ fn an_empty_card_shows_all_its_examples_whole() {
         assert!(clip.contains(r.min) && clip.contains(r.max), "cut: {s} {r:?} in {clip:?}");
     }
     for _ in 0..12 {
-        window_frame_at(1000.0, &ctx, &mut a, &mut t, vec![], none);
+        window_frame_at(800.0, &ctx, &mut a, &mut t, vec![], none);
     }
     assert!((cover().unwrap().height() - tall).abs() < 1.0, "the height settles");
 }
@@ -831,7 +831,7 @@ fn a_line_of_another_panel_stands_in_the_card_only_while_it_is_offered() {
             offer_line("test", ready_line());
             offer_line("later", Line { text: "second".into(), ..ready_line() });
         }
-        window_frame_at(1200.0, &ctx, a, t, events, none)
+        window_frame(&ctx, a, t, events, none)
     };
     let settle = |a: &mut crate::shell::EditorApp, t: &mut f64, offer: bool| {
         (0..12).for_each(|_| drop(run(a, t, offer, vec![])));
@@ -845,6 +845,7 @@ fn a_line_of_another_panel_stands_in_the_card_only_while_it_is_offered() {
         st.open = true;
         st.card.prefs = CardPrefs::fresh();
         st.card.prefs.place.w = MIN_W;
+        st.log.push(Entry::User("a short talk".into()));
     });
     let has = |texts: &[(String, Rect, Rect)], want: &str| texts.iter().any(|(s, r, c)| s == want && c.contains_rect(*r));
     let (texts, low) = settle(&mut a, &mut t, false);
@@ -911,6 +912,8 @@ struct Pane {
     drawn: Vec<(String, Rect, Rect)>,
     /// An Esc the card left to the drawing.
     esc_left: bool,
+    w: f32,
+    lang: ddc_ui::Lang,
 }
 
 impl Pane {
@@ -919,13 +922,14 @@ impl Pane {
         st.card.prefs = CardPrefs::fresh();
         // with no connection there is no input to type in
         st.profiles = vec![ddc_ai::fake::profile()];
-        Pane { ctx: font_ctx(), st, ed: crate::editor::Editor::new_in_memory().unwrap(), t: 0.0, drawn: vec![], esc_left: false }
+        Pane { ctx: font_ctx(), st, ed: crate::editor::Editor::new_in_memory().unwrap(), t: 0.0, drawn: vec![], esc_left: false, w: 400.0, lang: ddc_ui::Lang::En }
     }
 
     fn frame(&mut self, events: Vec<egui::Event>) -> Vec<super::Action> {
         self.t += 0.1;
         let th = ddc_ui::Theme::new(ddc_ui::Mode::Light, ddc_ui::Density::Compact);
-        let cat = ddc_ui::Catalog::new(ddc_ui::Lang::En);
+        let cat = ddc_ui::Catalog::new(self.lang);
+        let w = self.w;
         let (mut acts, mut hot, mut icons) = (vec![], None, ddc_ui::icons::IconCache::default());
         let raw = egui::RawInput {
             screen_rect: Some(Rect::from_min_size(pos2(0.0, 0.0), vec2(1000.0, 800.0))),
@@ -939,7 +943,7 @@ impl Pane {
             let _ = th.clone().apply(ctx);
             let cx = super::Cx { th: &th, cat: &cat, ed, view3d: false, palette_open: false };
             st.card.in_card = true;
-            super::tests_states::host(ctx, "ai.card.test", vec2(400.0, 600.0), |ui| {
+            super::tests_states::host(ctx, "ai.card.test", vec2(w, 600.0), |ui| {
                 super::chat::panel(ui, st, &cx, &mut icons, &super::Facts::default(), &mut acts, &mut hot);
             });
             st.card.in_card = false;
@@ -1184,5 +1188,151 @@ fn ctrl_j_passes_only_with_the_keyboard_in_the_assistant() {
             });
         }
         assert_eq!(holds_focus(&ctx), want, "{layer}");
+    }
+}
+
+#[test]
+fn in_a_very_low_window_tab_brings_every_example_into_sight() {
+    let ctx = font_ctx();
+    let mut a = crate::shell::EditorApp::new(crate::editor::Editor::new_in_memory().unwrap(), None, "test".into());
+    let mut t = 0.0;
+    let none = egui::Modifiers::NONE;
+    for _ in 0..3 {
+        window_frame(&ctx, &mut a, &mut t, vec![], none);
+    }
+    super::with(|st| {
+        st.profiles = vec![ddc_ai::fake::profile()];
+        st.open = true;
+        st.card.prefs = CardPrefs::fresh();
+        st.focus_input = true;
+    });
+    for _ in 0..12 {
+        window_frame(&ctx, &mut a, &mut t, vec![], none);
+    }
+    let mut left: Vec<String> = ["ai.start.ex1", "ai.start.ex2", "ai.suggest.check"].iter().map(|k| a.sh.cat.t(k)).collect();
+    for _ in 0..40 {
+        window_frame(&ctx, &mut a, &mut t, press(egui::Key::Tab, none), none);
+        for _ in 0..8 {
+            window_frame(&ctx, &mut a, &mut t, vec![], none);
+        }
+        let Some(r) = ctx.memory(|m| m.focused()).and_then(|id| ctx.read_response(id)) else {
+            continue;
+        };
+        let mut texts = vec![];
+        for s in window_frame(&ctx, &mut a, &mut t, vec![], none).shapes {
+            drawn(&s.shape, s.clip_rect, &mut texts);
+        }
+        left.retain(|want| !texts.iter().any(|(s, at, clip)| s == want && r.rect.contains_rect(*at) && clip.contains_rect(*at)));
+    }
+    assert!(left.is_empty(), "never whole under the keyboard: {left:?}");
+}
+
+#[test]
+fn no_element_is_left_out_however_many_there_are() {
+    let pane = Rect::from_min_size(pos2(0.0, 0.0), vec2(1000.0, 600.0));
+    let card = Rect::from_min_size(pos2(612.0, 200.0), vec2(376.0, 388.0));
+    set_cover(Some(card));
+    let spread = |i: usize| {
+        let a = i as f32 * 0.37;
+        (pos2(500.0 + 3000.0 * a.cos(), 300.0 + 3000.0 * a.sin()), [i as f32, 0.0, 0.0])
+    };
+    for free in [free_of(pane, card), pane] {
+        let t = tags(pane, free, (0..5000).map(spread));
+        let mut all: Vec<usize> =
+            t.iter().flat_map(|t| std::iter::once(&t.to).chain(&t.rest)).map(|p| p[0] as usize).collect();
+        all.sort_unstable();
+        assert_eq!(all, (0..5000).collect::<Vec<_>>());
+        assert!(t.iter().all(|t| t.n == 1 + t.rest.len()));
+        assert!(t.iter().all(|t| !card.contains(t.at)), "a tag on the card");
+    }
+    set_cover(None);
+}
+
+#[test]
+fn the_keyboard_opens_the_list_of_a_tag_and_reaches_its_last_element() {
+    let ctx = font_ctx();
+    let rest: Vec<[f32; 3]> = (1..40).map(|i| [i as f32, 0.0, 0.0]).collect();
+    let tag = Tag { at: pos2(300.0, 300.0), dir: vec2(1.0, 0.0), n: 40, to: [0.0; 3], rest };
+    let mut t = 0.0;
+    let mut frame = |events: Vec<egui::Event>| {
+        t += 0.1;
+        let raw = egui::RawInput {
+            screen_rect: Some(Rect::from_min_size(pos2(0.0, 0.0), vec2(1280.0, 720.0))),
+            events,
+            time: Some(t),
+            ..Default::default()
+        };
+        let _ = ctx.run(raw, |ctx| {
+            let p = ctx.layer_painter(egui::LayerId::new(egui::Order::Middle, egui::Id::new("test.tags")));
+            paint_tags(&p, std::slice::from_ref(&tag), egui::Color32::RED, egui::Color32::WHITE);
+        });
+    };
+    let none = egui::Modifiers::NONE;
+    let _ = take_goto();
+    frame(vec![]);
+    frame(vec![]);
+    // onto the tag, and open it
+    for _ in 0..8 {
+        frame(press(egui::Key::Tab, none));
+        frame(vec![]);
+        let on_tag = ctx.memory(|m| m.focused()).and_then(|id| ctx.read_response(id)).is_some_and(|r| r.rect.contains(tag.at));
+        if on_tag {
+            break;
+        }
+    }
+    frame(press(egui::Key::Enter, none));
+    (0..3).for_each(|_| frame(vec![]));
+    assert!(egui::Popup::is_any_open(&ctx), "Enter opens the list");
+    assert_eq!(take_goto(), None, "a tag of many goes nowhere by itself");
+    // down to the last row: each focused row scrolls into sight
+    let mut rows = vec![];
+    for _ in 0..80 {
+        frame(press(egui::Key::Tab, none));
+        (0..4).for_each(|_| frame(vec![]));
+        let row = ctx.memory(|m| m.focused()).and_then(|id| ctx.read_response(id)).filter(|r| r.rect.height() == 24.0 && r.rect.width() > 100.0);
+        if let Some(r) = row {
+            if !rows.contains(&r.id) {
+                rows.push(r.id);
+            }
+        }
+        if rows.len() == 40 {
+            break;
+        }
+    }
+    assert_eq!(rows.len(), 40, "Tab reaches every row");
+    frame(press(egui::Key::Enter, none));
+    (0..3).for_each(|_| frame(vec![]));
+    assert_eq!(take_goto(), Some([39.0, 0.0, 0.0]));
+    assert!(!egui::Popup::is_any_open(&ctx), "the list closes");
+}
+
+#[test]
+fn the_way_to_the_end_of_the_talk_never_lies_on_text() {
+    for (w, lang) in [(320.0, ddc_ui::Lang::En), (376.0, ddc_ui::Lang::En), (320.0, ddc_ui::Lang::Ar), (376.0, ddc_ui::Lang::Ar)] {
+        let mut p = Pane::new();
+        (p.w, p.lang) = (w, lang);
+        for i in 0..40 {
+            p.st.log.push(Entry::User(format!("message {i} with enough words to run over more than one line of a narrow card")));
+            p.st.log.push(Entry::Assistant(format!("answer {i} with enough words to run over more than one line of a narrow card")));
+        }
+        p.settle();
+        let wheel = egui::Event::MouseWheel {
+            unit: egui::MouseWheelUnit::Point,
+            delta: vec2(0.0, 200.0),
+            modifiers: egui::Modifiers::NONE,
+        };
+        for _ in 0..8 {
+            let _ = p.frame(vec![egui::Event::PointerMoved(pos2(160.0, 200.0)), wheel.clone()]);
+        }
+        p.settle();
+        let label = ddc_ui::Catalog::new(lang).t("ai.card.jump");
+        let label = ddc_ui::rtl::display(&label).into_owned();
+        let pill = p.drawn.iter().find(|t| t.0 == label).unwrap_or_else(|| panic!("{w} {lang:?}: no button"));
+        assert!(pill.2.contains_rect(pill.1), "{w} {lang:?}: the button is whole");
+        let room = pill.1.expand2(vec2(6.0, 2.0));
+        for (text, at, clip) in p.drawn.iter().filter(|t| t.0 != label) {
+            let seen = at.intersect(*clip);
+            assert!(!seen.is_positive() || !seen.intersects(room), "{w} {lang:?}: over {text:?}");
+        }
     }
 }

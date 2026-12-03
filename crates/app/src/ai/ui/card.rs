@@ -20,6 +20,7 @@ use super::kit::{space, Button};
 use super::steps::{self, State};
 use super::{chat, logic, Action, Cx, Entry, Facts, PanelUi, PANEL};
 use crate::shell::EditorApp;
+use crate::ui_kit::KitScroll;
 
 /// Distance to the edges of the views, and the room kept around the card (`space.md`).
 pub const GAP: f32 = 12.0;
@@ -703,19 +704,26 @@ pub const TAG: f32 = 20.0;
 const TAG_INSET: f32 = 14.0;
 const TAG_MERGE: f32 = 24.0;
 const TAGS_SHOWN: usize = 12;
+/// A row of a tag's list, and how many of them it shows before it scrolls.
+const TAG_ROW: f32 = 24.0;
+const TAG_ROWS: f32 = 8.0;
+const TAG_LIST_W: f32 = 176.0;
 
 /// A tag at the edge of the free part, for `n` elements that lie under the card.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Tag {
     pub at: Pos2,
     pub dir: egui::Vec2,
     pub n: usize,
     /// Model centre of the first element the tag stands for.
     pub to: [f32; 3],
+    /// Where the others of the tag are: its list opens them.
+    pub rest: Vec<[f32; 3]>,
 }
 
 /// Elements whose centre is on `pane` but not on `free` get a tag at the free part's edge,
-/// nearest to the element; tags within 24 of each other merge into one that counts.
+/// nearest to the element; tags within 24 of each other merge into one that counts. With no room
+/// for another tag an element joins the nearest one: none is left out.
 pub fn tags(pane: Rect, free: Rect, centres: impl IntoIterator<Item = (Pos2, [f32; 3])>) -> Vec<Tag> {
     let mut out: Vec<Tag> = vec![];
     let card = cover();
@@ -731,11 +739,24 @@ pub fn tags(pane: Rect, free: Rect, centres: impl IntoIterator<Item = (Pos2, [f3
             Some(k) if free == pane && pane.contains(c) => card_edge(pane, k, c),
             _ => crate::ai::ghost::edge_arrow(free, c, TAG_INSET),
         };
-        let Some(a) = edge.filter(|a| !card.is_some_and(|k| k.expand(TAG / 2.0).contains(a.tip))) else { continue };
-        if let Some(t) = out.iter_mut().find(|t| (t.at - a.tip).length() < TAG_MERGE) {
-            t.n += 1;
-        } else if out.len() < TAGS_SHOWN {
-            out.push(Tag { at: a.tip, dir: a.dir, n: 1, to });
+        // a place on the card moves to the card's edge
+        let edge = match (edge, card) {
+            (Some(a), Some(k)) if k.expand(TAG / 2.0).contains(a.tip) => card_edge(pane, k, k.clamp(c)),
+            (e, _) => e,
+        };
+        let Some(a) = edge else { continue };
+        let full = out.len() >= TAGS_SHOWN;
+        let near = out
+            .iter_mut()
+            .map(|t| ((t.at - a.tip).length(), t))
+            .min_by(|x, y| x.0.total_cmp(&y.0))
+            .filter(|(d, _)| full || *d < TAG_MERGE);
+        match near {
+            Some((_, t)) => {
+                t.n += 1;
+                t.rest.push(to);
+            }
+            None => out.push(Tag { at: a.tip, dir: a.dir, n: 1, to, rest: vec![] }),
         }
     }
     out
@@ -796,9 +817,18 @@ pub fn paint_tags_in(p: &egui::Painter, tags: &[Tag], fill: Color32, ink: Color3
         return;
     }
     let ctx = p.ctx();
-    let tip = crate::tr("ai.card.tag", &[]);
     for (i, t) in tags.iter().enumerate() {
-        let hit = Rect::from_center_size(t.at, vec2(TAG, TAG));
+        let tip = match t.n {
+            1 => crate::tr("ai.card.tag", &[]),
+            n => crate::tr("ai.card.tag_many", &[("n", &n.to_string())]),
+        };
+        let count = match t.n {
+            1 => String::new(),
+            n if n > 99 => "99+".to_owned(),
+            n => format!("+{n}"),
+        };
+        let count = p.layout_no_wrap(count, egui::TextStyle::Small.resolve(&ctx.style()), ink);
+        let hit = Rect::from_center_size(t.at, vec2(TAG.max(count.size().x + 6.0), TAG));
         let r = egui::Area::new(tag_id(view, i))
             .order(Order::Middle)
             .fixed_pos(hit.min)
@@ -810,18 +840,65 @@ pub fn paint_tags_in(p: &egui::Painter, tags: &[Tag], fill: Color32, ink: Color3
         if r.hovered() {
             ctx.set_cursor_icon(egui::CursorIcon::PointingHand);
         }
-        if r.clicked() {
-            GOTO.with(|g| g.set(Some(t.to)));
+        let go = if t.n == 1 {
+            r.clicked().then_some(t.to)
+        } else {
+            egui::Popup::menu(&r).show(|ui| tag_list(ui, r.id, t)).and_then(|s| s.inner)
+        };
+        if let Some(to) = go {
+            GOTO.with(|g| g.set(Some(to)));
             GOTO_IN.with(|g| g.set(view));
             ctx.request_repaint();
         }
         crate::ai::ghost::paint_arrow(p, &crate::ai::ghost::EdgeArrow { tip: t.at + t.dir * (TAG / 2.0 + 8.0), dir: t.dir }, fill);
-        let r = Rect::from_center_size(t.at, vec2(TAG, TAG));
-        p.rect_filled(r, 4.0, fill);
-        if t.n > 1 {
-            p.text(r.center(), egui::Align2::CENTER_CENTER, format!("+{}", t.n), egui::TextStyle::Small.resolve(&ctx.style()), ink);
+        p.rect_filled(hit, 4.0, fill);
+        if r.has_focus() {
+            p.rect_stroke(hit.expand(2.0), 4.0, Stroke::new(2.0, ink), StrokeKind::Outside);
         }
+        p.galley(hit.center() - count.size() / 2.0, count, ink);
     }
+}
+
+/// The elements of one tag; the picked one's place. Only the rows in sight and one on each side
+/// exist, so Tab walks through thousands.
+fn tag_list(ui: &mut Ui, id: Id, t: &Tag) -> Option<[f32; 3]> {
+    let mut go = None;
+    ui.set_width(TAG_LIST_W);
+    egui::ScrollArea::vertical().id_salt(id.with("list")).max_height(TAG_ROW * TAG_ROWS).kit_show(ui, |ui| {
+        let whole = Rect::from_min_size(ui.max_rect().min, vec2(ui.available_width(), TAG_ROW * t.n as f32));
+        ui.allocate_rect(whole, Sense::hover());
+        let seen = |y: f32| ((y - whole.top()) / TAG_ROW).max(0.0) as usize;
+        let (first, last) = (seen(ui.clip_rect().top()).saturating_sub(1), (seen(ui.clip_rect().bottom()) + 2).min(t.n));
+        let vis = ui.visuals().clone();
+        let rtl = ddc_ui::i18n::rtl();
+        for k in first..last {
+            let row = Rect::from_min_size(whole.min + vec2(0.0, TAG_ROW * k as f32), vec2(whole.width(), TAG_ROW));
+            let name = crate::tr("ai.card.tag_row", &[("n", &(k + 1).to_string())]);
+            let r = ui.interact(row, id.with(("row", k)), Sense::click());
+            r.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, &name));
+            if r.gained_focus() {
+                ui.scroll_to_rect(row, None);
+            }
+            if r.hovered() || r.has_focus() {
+                ui.painter().rect_filled(row, 4.0, vis.widgets.hovered.weak_bg_fill);
+            }
+            if r.has_focus() {
+                ui.painter().rect_stroke(row, 4.0, vis.selection.stroke, StrokeKind::Inside);
+            }
+            let (x, align) = match rtl {
+                true => (row.right() - space::SM, Align2::RIGHT_CENTER),
+                false => (row.left() + space::SM, Align2::LEFT_CENTER),
+            };
+            let font = egui::TextStyle::Body.resolve(ui.style());
+            let shown = ddc_ui::rtl::display(&name).into_owned();
+            ui.painter().text(pos2(x, row.center().y), align, shown, font, vis.text_color());
+            if r.clicked() {
+                go = std::iter::once(&t.to).chain(&t.rest).nth(k).copied();
+                ui.close();
+            }
+        }
+    });
+    go
 }
 
 // ---- keys -----------------------------------------------------------------------------------
@@ -906,14 +983,32 @@ pub(super) fn jump_wanted(ctx: &egui::Context) -> bool {
     ctx.data_mut(|d| d.remove_temp::<bool>(jump_id())).unwrap_or(false)
 }
 
-/// A small button over the bottom of the talk while it is scrolled up; it counts what came
-/// since the person left the end. New text never moves a talk that is scrolled up.
-pub(super) fn jump_pill(ui: &mut Ui, cx: &Cx<'_>, view: Rect, away: f32, log_len: usize) {
-    let mark_id = jump_id().with("mark");
-    if away <= JUMP_AWAY {
-        ui.ctx().data_mut(|d| d.insert_temp(mark_id, log_len));
-        return;
+/// The talk is scrolled up: the row under it offers the way back. The row makes the talk lower,
+/// so it is further from its end with the row than without, and the row does not flicker.
+pub(super) fn note_away(ctx: &egui::Context, away: f32, log_len: usize) {
+    let (id, far) = (jump_id().with("far"), away > JUMP_AWAY);
+    let was = ctx.data_mut(|d| {
+        if !far {
+            d.insert_temp(jump_id().with("mark"), log_len);
+        }
+        let was = d.get_temp(id).unwrap_or(false);
+        d.insert_temp(id, far);
+        was
+    });
+    if was != far {
+        ctx.request_repaint();
     }
+}
+
+pub(super) fn jump_shown(ctx: &egui::Context) -> bool {
+    ctx.data(|d| d.get_temp(jump_id().with("far"))).unwrap_or(false)
+}
+
+/// The way to the end of the talk, in a row of its own between the talk and the input: over the
+/// talk it would lie on text. It counts what came since the person left the end. New text never
+/// moves a talk that is scrolled up.
+pub(super) fn jump_pill(ui: &mut Ui, cx: &Cx<'_>, log_len: usize) {
+    let mark_id = jump_id().with("mark");
     let mark = ui.ctx().data_mut(|d| *d.get_temp_mut_or(mark_id, log_len));
     let new = log_len.saturating_sub(mark);
     let label = if new == 0 {
@@ -921,16 +1016,7 @@ pub(super) fn jump_pill(ui: &mut Ui, cx: &Cx<'_>, view: Rect, away: f32, log_len
     } else {
         cx.cat.tf("ai.card.jump_new", &[("n", &new.to_string())])
     };
-    let rect = Rect::from_center_size(
-        pos2(view.center().x, view.bottom() - 8.0 - 12.0),
-        vec2(view.width().min(180.0), 24.0),
-    );
-    let hit = ui
-        .scope_builder(egui::UiBuilder::new().max_rect(rect), |ui| {
-            ui.centered_and_justified(|ui| Button::secondary(&label).show(ui, cx.th)).inner.clicked()
-        })
-        .inner;
-    if hit {
+    if ui.vertical_centered(|ui| Button::secondary(&label).small().show(ui, cx.th)).inner.clicked() {
         ui.ctx().data_mut(|d| d.insert_temp(jump_id(), true));
         ui.ctx().request_repaint();
     }

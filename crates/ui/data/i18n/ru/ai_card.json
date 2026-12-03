@@ -19,5 +19,7 @@
  "ai.card.jump": "К последнему",
  "ai.card.jump_new": "Новых: {n}",
  "ai.card.tag": "Показать этот элемент",
+ "ai.card.tag_many": "Скрытые элементы: {n}. Открыть список",
+ "ai.card.tag_row": "Элемент {n}",
  "ai.card.new": "Новый разговор"
 }
