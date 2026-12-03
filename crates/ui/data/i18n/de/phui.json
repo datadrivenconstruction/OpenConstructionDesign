@@ -16,7 +16,7 @@
  "phui.total": "Summe",
  "phui.props": "Phasen",
  "phui.created": "Phase erstellt",
- "phui.demolished": "Abbruchphase",
+ "phui.demolished": "Phase abgebrochen",
  "phui.none": "Keine",
  "phui.demolish_pick": "Abbrechen: Elemente wählen",
  "phui.demolish_done": "Abgebrochen: {n} · Phasenabbruch: {count} Elem., {v} {vu}",
