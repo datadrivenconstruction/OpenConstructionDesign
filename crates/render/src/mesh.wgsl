@@ -3,11 +3,13 @@
 // Scene: sun shadows from the depth map, ambient-occlusion shading from the shading frame,
 // outline from the depth jump, crease edges as lines, glass with ordered blending.
 
-@group(1) @binding(0) var depth_tex: texture_depth_2d;
+// GLSL loads texels only from a float texture: depth reads go through float bindings
+@group(1) @binding(0) var depth_tex: texture_2d<f32>;
 @group(1) @binding(1) var ao_tex: texture_2d<f32>;
 @group(1) @binding(2) var lin_smp: sampler;
 @group(1) @binding(3) var shadow_tex: texture_depth_2d;
 @group(1) @binding(4) var shadow_smp: sampler_comparison;
+@group(1) @binding(5) var shadow_raw: texture_2d<f32>;
 // leaf card pictures (`leaves.rs`): x coverage, y tone; broad-leaf layers 0..2, needles 3
 @group(0) @binding(3) var leaf_tex: texture_2d_array<f32>;
 @group(0) @binding(4) var leaf_smp: sampler;
@@ -215,7 +217,7 @@ fn sun_soft(uv: vec2<f32>, z: f32, tm: f32, zscale: f32) -> f32 {
             let d = vec2<f32>(cos(a), sin(a)) * 5.0;
             let q = vec2<f32>(d.x * rot.x - d.y * rot.y, d.x * rot.y + d.y * rot.x);
             let px = vec2<i32>(clamp(uv * dims + q, vec2<f32>(0.0), dims - vec2<f32>(1.0)));
-            let bz = textureLoad(shadow_tex, px, 0);
+            let bz = textureLoad(shadow_raw, px, 0).x;
             if (bz > z) {
                 gap = gap + (bz - z);
                 cnt = cnt + 1.0;
@@ -299,7 +301,7 @@ fn ambient_occ_at(px: vec2<f32>, world: vec3<f32>) -> f32 {
         let tp = clamp(b + o, vec2<i32>(0), dims - vec2<i32>(1));
         let wb = select(1.0 - t.x, t.x, o.x == 1) * select(1.0 - t.y, t.y, o.y == 1);
         let sp = clamp(vec2<i32>((vec2<f32>(tp) + 0.5) * div), vec2<i32>(0), dsz);
-        let sd = textureLoad(depth_tex, sp, 0);
+        let sd = textureLoad(depth_tex, sp, 0).x;
         var wd = 0.0;
         if (sd > 0.0) {
             wd = exp(-abs(eye_len(world_at(vec2<f32>(sp) + 0.5, sd)) - dc) / sigma);
