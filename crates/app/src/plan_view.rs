@@ -2138,7 +2138,7 @@ fn empty_hint(painter: &egui::Painter, rect: egui::Rect, t: &Tokens, select: boo
     let keys = ["plan.hint.title", if select { "plan.hint.select" } else { "plan.hint.click" }]
         .into_iter()
         .chain(["plan.hint.typed", "plan.hint.keys", "plan.hint.room", "plan.hint.nav"]);
-    let texts: Vec<String> = keys.map(|k| crate::tr(k, &[])).collect();
+    let texts: Vec<String> = keys.map(|k| crate::tr_lang(crate::ui_is_ru(), k, &[])).collect();
     hint_card(painter, rect, t, &texts, ddc_ui::i18n::rtl());
 }
 

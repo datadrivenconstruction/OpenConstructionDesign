@@ -14,6 +14,7 @@ struct Win {
     size: egui::Vec2,
     t: f64,
     named: Vec<(String, Rect)>,
+    shapes: Vec<egui::Shape>,
 }
 
 impl Win {
@@ -24,7 +25,7 @@ impl Win {
         a.chrome.onboard.quiet = true;
         let ctx = egui::Context::default();
         ctx.enable_accesskit();
-        let mut w = Win { a, ctx, size: vec2(size.0, size.1), t: 0.0, named: vec![] };
+        let mut w = Win { a, ctx, size: vec2(size.0, size.1), t: 0.0, named: vec![], shapes: vec![] };
         w.idle();
         assert!(w.a.plan.welcome, "{size:?}: the card is drawn on an empty plan");
         w
@@ -40,6 +41,7 @@ impl Win {
         };
         let a = &mut self.a;
         let out = self.ctx.run(input, |c| a.ui(c, None));
+        self.shapes = out.shapes.into_iter().map(|c| c.shape).collect();
         if let Some(u) = out.platform_output.accesskit_update {
             let named = u.nodes.iter().filter_map(|(_, n)| {
                 if n.role() != egui::accesskit::Role::Button {
@@ -224,4 +226,36 @@ fn the_card_is_no_taller_in_any_language() {
         }
     }
     assert!(tall.is_empty(), "{tall:?}");
+}
+
+/// The hint box that stands while the card is hidden: every line stays inside it.
+#[test]
+fn the_hint_box_holds_its_lines_in_every_language() {
+    use egui::Shape;
+    for size in SIZES {
+        let mut w = Win::new(size);
+        assert!(w.a.run("arch.wall"));
+        let mut drawn = std::collections::BTreeSet::new();
+        for &lang in ddc_ui::Lang::ALL {
+            w.a.sh.cat = ddc_ui::i18n::Catalog::new(lang);
+            crate::with_test_locale(lang, || w.idle());
+            // the box is the frame painted right before its title and five lines
+            let found = w.shapes.windows(7).find_map(|s| match &s[0] {
+                Shape::Rect(r) if r.rect.width() > 400.0 && s[1..].iter().all(|x| matches!(x, Shape::Text(_))) => {
+                    Some((r.rect, &s[1..]))
+                }
+                _ => None,
+            });
+            let (card, lines) = found.unwrap_or_else(|| panic!("{size:?} {lang:?}: no hint box"));
+            for s in lines {
+                if let Shape::Text(t) = s {
+                    let r = t.visual_bounding_rect();
+                    drawn.insert(t.galley.text().to_string());
+                    assert!(card.shrink(8.0).contains_rect(r), "{size:?} {lang:?}: {:?} {r:?} {card:?}", t.galley.text());
+                }
+            }
+        }
+        // every language was really drawn, not English again and again
+        assert!(drawn.len() > 6 * 30, "{size:?}: {} texts drawn", drawn.len());
+    }
 }
