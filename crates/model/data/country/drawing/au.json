@@ -1,0 +1,82 @@
+{
+ "id": "au",
+ "parent": "generic",
+ "level": "country",
+ "sources": {
+  "PDI": {
+   "title": "Planning, Development and Infrastructure (General) Regulations 2017 (South Australia), Schedule 8",
+   "edition": "version of 29 Oct 2026",
+   "url": "https://www.legislation.sa.gov.au/_legislation-documents/lz/c/r/planning-development-and-infrastructure-general-regulations-2017/current/2017.24.auth.pdf",
+   "licence": "CC BY 4.0",
+   "attribution": "Source: South Australian Legislation, CC BY 4.0",
+   "read_on": "2026-12-03",
+   "may_ship": "yes"
+  }
+ },
+ "values": [
+  {
+   "key": "site.scale",
+   "word": "1:500",
+   "unit": "",
+   "source": "PDI",
+   "clause": "Schedule 8, clause 4 (1) (a)",
+   "bound": ">=",
+   "zone": "South Australia"
+  },
+  {
+   "key": "plan.scale",
+   "word": "1:200",
+   "unit": "",
+   "source": "PDI",
+   "clause": "Schedule 8, clause 4 (1) (b)(i)",
+   "bound": ">=",
+   "zone": "South Australia"
+  },
+  {
+   "key": "section.scale",
+   "word": "1:200",
+   "unit": "",
+   "source": "PDI",
+   "clause": "Schedule 8, clause 4 (1) (b)(ii)",
+   "bound": ">=",
+   "zone": "South Australia"
+  },
+  {
+   "key": "elevation.scale",
+   "word": "1:200",
+   "unit": "",
+   "source": "PDI",
+   "clause": "Schedule 8, clause 4 (1) (b)(ii)",
+   "bound": ">=",
+   "zone": "South Australia"
+  },
+  {
+   "key": "north.on",
+   "list": [
+    "site_plan"
+   ],
+   "unit": "",
+   "source": "PDI",
+   "clause": "Schedule 8, clause 4 (1) (a)(viii)",
+   "zone": "South Australia"
+  },
+  {
+   "key": "set.contents",
+   "list": [
+    "site_plan",
+    "floor_plans",
+    "elevations",
+    "sections",
+    "structural_drawings",
+    "details",
+    "specification"
+   ],
+   "unit": "",
+   "source": "PDI",
+   "clause": "Schedule 8, clause 4 (1) (a) to (c)",
+   "zone": "South Australia"
+  }
+ ],
+ "ask": [],
+ "links": []
+}

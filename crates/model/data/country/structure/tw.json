@@ -1,0 +1,319 @@
+{
+ "id": "tw",
+ "parent": "generic",
+ "level": "country",
+ "sources": {
+  "BSR": {
+   "title": "Building technical rules, building structure part, text of 10 May 2023",
+   "edition": "2023",
+   "url": "https://law.moj.gov.tw/LawClass/LawAll.aspx?pcode=D0070116",
+   "licence": "Open Government Data License 1.0 (Taiwan)",
+   "attribution": "Source: Laws and Regulations Database, Ministry of Justice, OGDL 1.0",
+   "read_on": "2026-12-03",
+   "may_ship": "yes"
+  }
+ },
+ "values": [
+  {
+   "key": "load.live",
+   "applies": "dwelling",
+   "value": 1.961,
+   "unit": "kN/m2",
+   "bound": ">=",
+   "source": "BSR",
+   "clause": "art. 17, table, H-2",
+   "orig": {
+    "value": 200,
+    "unit": "kgf/m2"
+   }
+  },
+  {
+   "key": "load.live",
+   "applies": "hotel_room",
+   "value": 1.961,
+   "unit": "kN/m2",
+   "bound": ">=",
+   "source": "BSR",
+   "clause": "art. 17, table, B-4",
+   "orig": {
+    "value": 200,
+    "unit": "kgf/m2"
+   }
+  },
+  {
+   "key": "load.live",
+   "applies": "office",
+   "value": 2.942,
+   "unit": "kN/m2",
+   "bound": ">=",
+   "source": "BSR",
+   "clause": "art. 17, table, G-2",
+   "orig": {
+    "value": 300,
+    "unit": "kgf/m2"
+   }
+  },
+  {
+   "key": "load.live",
+   "applies": "classroom",
+   "value": 2.452,
+   "unit": "kN/m2",
+   "bound": ">=",
+   "source": "BSR",
+   "clause": "art. 17, table, D-3, D-4",
+   "orig": {
+    "value": 250,
+    "unit": "kgf/m2"
+   }
+  },
+  {
+   "key": "load.live",
+   "applies": "library",
+   "value": 2.942,
+   "unit": "kN/m2",
+   "bound": ">=",
+   "source": "BSR",
+   "clause": "art. 17, table, D-2",
+   "orig": {
+    "value": 300,
+    "unit": "kgf/m2"
+   }
+  },
+  {
+   "key": "load.live",
+   "applies": "restaurant_large",
+   "value": 2.942,
+   "unit": "kN/m2",
+   "bound": ">=",
+   "source": "BSR",
+   "clause": "art. 17, table, B-3",
+   "orig": {
+    "value": 300,
+    "unit": "kgf/m2"
+   }
+  },
+  {
+   "key": "load.live",
+   "applies": "museum",
+   "value": 3.923,
+   "unit": "kN/m2",
+   "bound": ">=",
+   "source": "BSR",
+   "clause": "art. 17, table, D-2",
+   "orig": {
+    "value": 400,
+    "unit": "kgf/m2"
+   }
+  },
+  {
+   "key": "load.live",
+   "applies": "market",
+   "value": 3.923,
+   "unit": "kN/m2",
+   "bound": ">=",
+   "source": "BSR",
+   "clause": "art. 17, table, B-2",
+   "orig": {
+    "value": 400,
+    "unit": "kgf/m2"
+   }
+  },
+  {
+   "key": "load.live",
+   "applies": "department_store",
+   "value": 4.903,
+   "unit": "kN/m2",
+   "bound": ">=",
+   "source": "BSR",
+   "clause": "art. 17, table, B-2",
+   "orig": {
+    "value": 500,
+    "unit": "kgf/m2"
+   }
+  },
+  {
+   "key": "load.live",
+   "applies": "fixed_seats",
+   "value": 2.942,
+   "unit": "kN/m2",
+   "bound": ">=",
+   "source": "BSR",
+   "clause": "art. 17, table, A-1",
+   "orig": {
+    "value": 300,
+    "unit": "kgf/m2"
+   }
+  },
+  {
+   "key": "load.live",
+   "applies": "no_fixed_seats",
+   "value": 3.923,
+   "unit": "kN/m2",
+   "bound": ">=",
+   "source": "BSR",
+   "clause": "art. 17, table, A-1",
+   "orig": {
+    "value": 400,
+    "unit": "kgf/m2"
+   }
+  },
+  {
+   "key": "load.live",
+   "applies": "station",
+   "value": 3.923,
+   "unit": "kN/m2",
+   "bound": ">=",
+   "source": "BSR",
+   "clause": "art. 17, table, A-2",
+   "orig": {
+    "value": 400,
+    "unit": "kgf/m2"
+   }
+  },
+  {
+   "key": "load.live",
+   "applies": "sports_hall",
+   "value": 4.903,
+   "unit": "kN/m2",
+   "bound": ">=",
+   "source": "BSR",
+   "clause": "art. 17, table, A-1",
+   "orig": {
+    "value": 500,
+    "unit": "kgf/m2"
+   }
+  },
+  {
+   "key": "load.live",
+   "applies": "gym",
+   "value": 3.923,
+   "unit": "kN/m2",
+   "bound": ">=",
+   "source": "BSR",
+   "clause": "art. 17, table, D-1",
+   "orig": {
+    "value": 400,
+    "unit": "kgf/m2"
+   }
+  },
+  {
+   "key": "load.live",
+   "applies": "factory",
+   "value": 4.903,
+   "unit": "kN/m2",
+   "bound": ">=",
+   "source": "BSR",
+   "clause": "art. 17, table, C-2",
+   "orig": {
+    "value": 500,
+    "unit": "kgf/m2"
+   }
+  },
+  {
+   "key": "load.live",
+   "applies": "warehouse",
+   "value": 5.884,
+   "unit": "kN/m2",
+   "bound": ">=",
+   "source": "BSR",
+   "clause": "art. 17, table, C-2",
+   "orig": {
+    "value": 600,
+    "unit": "kgf/m2"
+   }
+  },
+  {
+   "key": "load.live",
+   "applies": "hospital_ward",
+   "value": 1.961,
+   "unit": "kN/m2",
+   "bound": ">=",
+   "source": "BSR",
+   "clause": "art. 17, table, F-1",
+   "orig": {
+    "value": 200,
+    "unit": "kgf/m2"
+   }
+  },
+  {
+   "key": "load.live",
+   "applies": "parking_cars",
+   "value": 4.903,
+   "unit": "kN/m2",
+   "bound": ">=",
+   "source": "BSR",
+   "clause": "art. 17 (2)",
+   "orig": {
+    "value": 500,
+    "unit": "kgf/m2"
+   }
+  },
+  {
+   "key": "load.partition",
+   "applies": "office",
+   "value": 0.981,
+   "unit": "kN/m2",
+   "source": "BSR",
+   "clause": "art. 21",
+   "orig": {
+    "value": 100,
+    "unit": "kgf/m2"
+   }
+  },
+  {
+   "key": "load.guard_line",
+   "applies": "balcony_stair",
+   "value": 0.294,
+   "unit": "kN/m",
+   "source": "BSR",
+   "clause": "art. 22",
+   "orig": {
+    "value": 30,
+    "unit": "kgf/m"
+   }
+  },
+  {
+   "key": "load.live",
+   "applies": "flat_roof_up_to_20m2",
+   "value": 0.981,
+   "unit": "kN/m2",
+   "bound": ">=",
+   "source": "BSR",
+   "clause": "art. 26",
+   "orig": {
+    "value": 100,
+    "unit": "kgf/m2"
+   }
+  },
+  {
+   "key": "load.live",
+   "applies": "flat_roof_20_60m2",
+   "value": 0.785,
+   "unit": "kN/m2",
+   "bound": ">=",
+   "source": "BSR",
+   "clause": "art. 26",
+   "orig": {
+    "value": 80,
+    "unit": "kgf/m2"
+   }
+  },
+  {
+   "key": "load.live",
+   "applies": "flat_roof_over_60m2",
+   "value": 0.588,
+   "unit": "kN/m2",
+   "bound": ">=",
+   "source": "BSR",
+   "clause": "art. 26",
+   "orig": {
+    "value": 60,
+    "unit": "kgf/m2"
+   }
+  }
+ ],
+ "ask": [],
+ "links": [
+  "BSR"
+ ]
+}

@@ -1,0 +1,38 @@
+{
+ "id": "au",
+ "parent": "generic",
+ "level": "country",
+ "sources": {
+  "NCC": {
+   "title": "National Construction Code 2022, Housing Provisions part 2.2",
+   "edition": "2022",
+   "url": "https://ncc.abcb.gov.au/editions/ncc-2022/adopted/housing-provisions/2-structure/part-22-structural-provisions",
+   "licence": "CC BY-ND 4.0 (no changed copies)",
+   "attribution": "",
+   "read_on": "2026-12-03",
+   "may_ship": "no"
+  }
+ },
+ "values": [],
+ "ask": [
+  {
+   "key": "standard.family",
+   "source": "NCC"
+  },
+  {
+   "key": "load.live",
+   "source": "NCC"
+  },
+  {
+   "key": "load.wind_speed",
+   "source": "NCC"
+  },
+  {
+   "key": "load.snow_ground",
+   "source": "NCC"
+  }
+ ],
+ "links": [
+  "NCC"
+ ]
+}

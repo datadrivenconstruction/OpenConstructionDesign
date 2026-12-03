@@ -1,0 +1,90 @@
+{
+ "id": "nl",
+ "parent": "eu",
+ "level": "country",
+ "sources": {
+  "BBL": {
+   "title": "Building decree Bbl, text of 24 Sep 2026",
+   "edition": "2024",
+   "url": "https://wetten.overheid.nl/BWBR0041297/",
+   "licence": "CC0 1.0 (Dutch national law database)",
+   "attribution": "Source: Dutch national law database (Basiswettenbestand), CC0 1.0",
+   "read_on": "2026-12-03",
+   "may_ship": "yes"
+  }
+ },
+ "values": [
+  {
+   "key": "standard.family",
+   "applies": "",
+   "word": "eurocode",
+   "unit": "",
+   "source": "BBL",
+   "clause": "art. 4.14 (1)"
+  },
+  {
+   "key": "fire.resistance",
+   "applies": "dwelling_low",
+   "value": 60,
+   "unit": "min",
+   "bound": ">=",
+   "source": "BBL",
+   "clause": "art. 4.17, Table 4.17a",
+   "note": "less_30_if_low_fire_load"
+  },
+  {
+   "key": "fire.resistance",
+   "applies": "dwelling_mid",
+   "value": 90,
+   "unit": "min",
+   "bound": ">=",
+   "source": "BBL",
+   "clause": "art. 4.17, Table 4.17a",
+   "note": "less_30_if_low_fire_load"
+  },
+  {
+   "key": "fire.resistance",
+   "applies": "dwelling_high",
+   "value": 120,
+   "unit": "min",
+   "bound": ">=",
+   "source": "BBL",
+   "clause": "art. 4.17, Table 4.17a",
+   "note": "less_30_if_low_fire_load"
+  },
+  {
+   "key": "fire.resistance",
+   "applies": "other_use_low",
+   "value": 60,
+   "unit": "min",
+   "bound": ">=",
+   "source": "BBL",
+   "clause": "art. 4.17, Table 4.17b",
+   "note": "less_30_if_low_fire_load"
+  },
+  {
+   "key": "fire.resistance",
+   "applies": "other_use_mid",
+   "value": 90,
+   "unit": "min",
+   "bound": ">=",
+   "source": "BBL",
+   "clause": "art. 4.17, Table 4.17b",
+   "note": "less_30_if_low_fire_load"
+  },
+  {
+   "key": "fire.resistance",
+   "applies": "other_use_high",
+   "value": 120,
+   "unit": "min",
+   "bound": ">=",
+   "source": "BBL",
+   "clause": "art. 4.17, Table 4.17b",
+   "note": "less_30_if_low_fire_load"
+  }
+ ],
+ "ask": [],
+ "links": [
+  "BBL"
+ ]
+}

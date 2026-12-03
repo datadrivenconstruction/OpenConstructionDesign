@@ -1,0 +1,88 @@
+{
+ "id": "ie",
+ "parent": "eu",
+ "level": "country",
+ "sources": {
+  "SI600": {
+   "title": "Planning and Development Regulations 2001 (S.I. 600/2001)",
+   "edition": "as made; later changes not read",
+   "url": "https://www.irishstatutebook.ie/eli/2001/si/600/made/en/print",
+   "licence": "Oireachtas (Open Data) PSI Licence, CC BY 4.0",
+   "attribution": "Source: Irish Statute Book, Oireachtas (Open Data) PSI Licence, CC BY 4.0",
+   "read_on": "2026-12-03",
+   "may_ship": "yes"
+  }
+ },
+ "values": [
+  {
+   "key": "location.scale",
+   "word": "1:1000",
+   "unit": "",
+   "source": "SI600",
+   "clause": "art. 22 (2) (b)",
+   "bound": ">=",
+   "applies": "built_up_area"
+  },
+  {
+   "key": "site.scale",
+   "word": "1:500",
+   "unit": "",
+   "source": "SI600",
+   "clause": "art. 23 (1) (a)",
+   "bound": ">="
+  },
+  {
+   "key": "plan.scale",
+   "word": "1:200",
+   "unit": "",
+   "source": "SI600",
+   "clause": "art. 23 (1) (b)",
+   "bound": ">="
+  },
+  {
+   "key": "section.scale",
+   "word": "1:200",
+   "unit": "",
+   "source": "SI600",
+   "clause": "art. 23 (1) (b)",
+   "bound": ">="
+  },
+  {
+   "key": "elevation.scale",
+   "word": "1:200",
+   "unit": "",
+   "source": "SI600",
+   "clause": "art. 23 (1) (b)",
+   "bound": ">="
+  },
+  {
+   "key": "north.on",
+   "list": [
+    "site_plan",
+    "floor_plan"
+   ],
+   "unit": "",
+   "source": "SI600",
+   "clause": "art. 23 (1) (h)"
+  },
+  {
+   "key": "title_block.fields",
+   "list": [
+    "author_name",
+    "author_address"
+   ],
+   "unit": "",
+   "source": "SI600",
+   "clause": "art. 23 (1) (i)"
+  },
+  {
+   "key": "area.boundary",
+   "word": "inner_face",
+   "unit": "",
+   "source": "SI600",
+   "clause": "art. 3, gross floor space"
+  }
+ ],
+ "ask": [],
+ "links": []
+}

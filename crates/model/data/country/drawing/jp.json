@@ -1,0 +1,101 @@
+{
+ "id": "jp",
+ "parent": "generic",
+ "level": "country",
+ "sources": {
+  "R40": {
+   "title": "Enforcement regulation of the Building Standards Act (ministry order 40/1950)",
+   "edition": "text in force on the day read",
+   "url": "https://laws.e-gov.go.jp/law/325M50004000040",
+   "licence": "Public Data License 1.0 (Japan)",
+   "attribution": "Source: e-Gov Law Search, Digital Agency of Japan, PDL 1.0; values taken out of the text",
+   "read_on": "2026-12-03",
+   "may_ship": "yes"
+  },
+  "O338": {
+   "title": "Enforcement order of the Building Standards Act (cabinet order 338/1950)",
+   "edition": "text in force on the day read",
+   "url": "https://laws.e-gov.go.jp/law/325CO0000000338",
+   "licence": "Public Data License 1.0 (Japan)",
+   "attribution": "Source: e-Gov Law Search, Digital Agency of Japan, PDL 1.0; values taken out of the text",
+   "read_on": "2026-12-03",
+   "may_ship": "yes"
+  }
+ },
+ "values": [
+  {
+   "key": "north.on",
+   "list": [
+    "site_plan",
+    "floor_plan"
+   ],
+   "unit": "",
+   "source": "R40",
+   "clause": "art. 1-3, table 1 (i)"
+  },
+  {
+   "key": "room.label",
+   "list": [
+    "use",
+    "area"
+   ],
+   "unit": "",
+   "source": "R40",
+   "clause": "art. 1-3, table 1 (i), floor plans"
+  },
+  {
+   "key": "level.marks",
+   "list": [
+    "floor",
+    "ceiling",
+    "ground"
+   ],
+   "unit": "",
+   "source": "R40",
+   "clause": "art. 1-3, table 1 (ro), sections"
+  },
+  {
+   "key": "section.count_min",
+   "value": 2,
+   "unit": "",
+   "source": "R40",
+   "clause": "art. 1-3, table 1 (ro)",
+   "bound": ">="
+  },
+  {
+   "key": "elevation.count_min",
+   "value": 2,
+   "unit": "",
+   "source": "R40",
+   "clause": "art. 1-3, table 1 (ro)",
+   "bound": ">="
+  },
+  {
+   "key": "set.contents",
+   "list": [
+    "location_plan",
+    "site_plan",
+    "floor_plans",
+    "area_calculation",
+    "elevations",
+    "sections",
+    "ground_level_table",
+    "foundation_plan",
+    "framing_plans",
+    "structural_details"
+   ],
+   "unit": "",
+   "source": "R40",
+   "clause": "art. 1-3, table 1 (i) to (ha)"
+  },
+  {
+   "key": "area.boundary",
+   "word": "wall_centre",
+   "unit": "",
+   "source": "O338",
+   "clause": "art. 2 (1) iii"
+  }
+ ],
+ "ask": [],
+ "links": []
+}

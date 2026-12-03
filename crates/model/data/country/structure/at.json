@@ -1,0 +1,40 @@
+{
+ "id": "at",
+ "parent": "eu",
+ "level": "country",
+ "sources": {
+  "KBTV": {
+   "title": "Carinthian building technology order 2024",
+   "edition": "2024",
+   "url": "https://ogd.ris.bka.gv.at/eli/lgbl/KA/2024/105/P1/LKT40020008",
+   "licence": "CC BY 4.0",
+   "attribution": "Source: RIS, Federal Chancellery of Austria, CC BY 4.0",
+   "read_on": "2026-12-03",
+   "may_ship": "yes"
+  },
+  "OIB1": {
+   "title": "OIB guideline 1, mechanical strength and stability",
+   "edition": "2023",
+   "url": "https://ris.bka.gv.at/Dokumente/Landesnormen/LNO40077558/Anlage_01.pdf",
+   "licence": "Not cleared: needs the lawyer",
+   "attribution": "",
+   "read_on": "2026-12-03",
+   "may_ship": "lawyer_check"
+  }
+ },
+ "values": [
+  {
+   "key": "standard.family",
+   "applies": "",
+   "word": "oib",
+   "unit": "",
+   "source": "KBTV",
+   "clause": "§ 1 no. 1",
+   "zone": "Kärnten"
+  }
+ ],
+ "ask": [],
+ "links": [
+  "OIB1"
+ ]
+}

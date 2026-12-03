@@ -1,0 +1,57 @@
+{
+ "id": "fi",
+ "parent": "eu",
+ "level": "country",
+ "sources": {
+  "D477": {
+   "title": "Decree 477/2014 on load-bearing structures",
+   "edition": "2014",
+   "url": "https://www.finlex.fi/fi/lainsaadanto/saadoskokoelma/2014/477",
+   "licence": "CC BY 4.0",
+   "attribution": "Source: Finlex, Ministry of Justice of Finland, CC BY 4.0",
+   "read_on": "2026-12-03",
+   "may_ship": "yes"
+  },
+  "D6": {
+   "title": "Decree 6/16, snow loads, national choices",
+   "edition": "2016",
+   "url": "https://finlex.fi/en/authorities/regulations/ymparistoministerio/2016/42811",
+   "licence": "Not cleared: needs the lawyer",
+   "attribution": "",
+   "read_on": "2026-12-03",
+   "may_ship": "lawyer_check"
+  },
+  "D7": {
+   "title": "Decree 7/16, wind loads, national choices",
+   "edition": "2016",
+   "url": "https://finlex.fi/api/media/authority-regulation/544512/mainPdf/main.pdf",
+   "licence": "Not cleared: needs the lawyer",
+   "attribution": "",
+   "read_on": "2026-12-03",
+   "may_ship": "lawyer_check"
+  }
+ },
+ "values": [
+  {
+   "key": "standard.family",
+   "applies": "",
+   "word": "eurocode",
+   "unit": "",
+   "source": "D477",
+   "clause": "§ 3 (1)"
+  }
+ ],
+ "ask": [
+  {
+   "key": "load.snow_ground",
+   "source": "D6"
+  },
+  {
+   "key": "load.wind_speed",
+   "source": "D7"
+  }
+ ],
+ "links": [
+  "D477"
+ ]
+}

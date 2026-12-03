@@ -1,0 +1,67 @@
+{
+ "id": "uk",
+ "parent": "generic",
+ "level": "country",
+ "sources": {
+  "DMPO": {
+   "title": "Development Management Procedure (England) Order 2015",
+   "edition": "text in force on the day read",
+   "url": "https://www.legislation.gov.uk/uksi/2015/595/article/7",
+   "licence": "OGL 3.0",
+   "attribution": "Contains public sector information licensed under the Open Government Licence v3.0",
+   "read_on": "2026-12-03",
+   "may_ship": "yes"
+  },
+  "PPG": {
+   "title": "Planning practice guidance: making an application",
+   "edition": "paragraph of 6 Mar 2014",
+   "url": "https://www.gov.uk/guidance/making-an-application",
+   "licence": "OGL 3.0",
+   "attribution": "Contains public sector information licensed under the Open Government Licence v3.0",
+   "read_on": "2026-12-03",
+   "may_ship": "yes"
+  },
+  "NDSS": {
+   "title": "Nationally described space standard",
+   "edition": "page read",
+   "url": "https://www.gov.uk/government/publications/technical-housing-standards-nationally-described-space-standard/technical-housing-standards-nationally-described-space-standard",
+   "licence": "OGL 3.0",
+   "attribution": "Contains public sector information licensed under the Open Government Licence v3.0",
+   "read_on": "2026-12-03",
+   "may_ship": "yes"
+  }
+ },
+ "values": [
+  {
+   "key": "north.on",
+   "list": [
+    "location_plan",
+    "site_plan",
+    "floor_plan"
+   ],
+   "unit": "",
+   "source": "DMPO",
+   "clause": "art. 7 (2)",
+   "zone": "England"
+  },
+  {
+   "key": "location.scale",
+   "word": "1:1250",
+   "unit": "",
+   "source": "PPG",
+   "clause": "paragraph 024, reference 14-024-20140306",
+   "note": "or_1_2500",
+   "zone": "England"
+  },
+  {
+   "key": "area.boundary",
+   "word": "inner_face",
+   "unit": "",
+   "source": "NDSS",
+   "clause": "paragraph 8, gross internal area",
+   "zone": "England"
+  }
+ ],
+ "ask": [],
+ "links": []
+}

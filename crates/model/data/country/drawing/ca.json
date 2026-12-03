@@ -1,0 +1,28 @@
+{
+ "id": "ca",
+ "parent": "generic",
+ "level": "country",
+ "sources": {
+  "PSPC": {
+   "title": "PSPC National CADD Standard",
+   "edition": "2026 page",
+   "url": "https://www.canada.ca/en/public-services-procurement/services/infrastructure-buildings/computer-aided-design-drafting-standards.html",
+   "licence": "Not read",
+   "attribution": "",
+   "read_on": "2026-12-03",
+   "may_ship": "no"
+  }
+ },
+ "values": [],
+ "ask": [
+  {
+   "key": "line.widths",
+   "source": "PSPC"
+  },
+  {
+   "key": "title_block.fields",
+   "source": "PSPC"
+  }
+ ],
+ "links": []
+}

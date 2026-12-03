@@ -1,0 +1,981 @@
+{
+ "id": "es",
+ "parent": "eu",
+ "level": "country",
+ "sources": {
+  "CTE": {
+   "title": "Building code CTE, part II (DB SE, DB SE-AE), BOE supplement 74",
+   "edition": "2006",
+   "url": "https://www.boe.es/boe/dias/2006/03/28/pdfs/C00001-00952.pdf",
+   "licence": "BOE legal notice, reuse licence of 27 Jun 2024",
+   "attribution": "Fuente de los datos: Agencia Estatal Boletín Oficial del Estado, https://www.boe.es",
+   "read_on": "2026-12-03",
+   "may_ship": "yes"
+  },
+  "CE": {
+   "title": "Structural Code, Royal Decree 470/2021",
+   "edition": "2021",
+   "url": "https://www.boe.es/buscar/act.php?id=BOE-A-2021-13681",
+   "licence": "BOE legal notice, reuse licence of 27 Jun 2024",
+   "attribution": "Fuente de los datos: Agencia Estatal Boletín Oficial del Estado, https://www.boe.es",
+   "read_on": "2026-12-03",
+   "may_ship": "yes"
+  }
+ },
+ "values": [
+  {
+   "key": "load.live",
+   "applies": "dwelling",
+   "value": 2,
+   "unit": "kN/m2",
+   "source": "CTE",
+   "clause": "DB SE-AE 3.1.1, Table 3.1, A1"
+  },
+  {
+   "key": "load.live",
+   "applies": "storage_room",
+   "value": 3,
+   "unit": "kN/m2",
+   "source": "CTE",
+   "clause": "DB SE-AE 3.1.1, Table 3.1, A2"
+  },
+  {
+   "key": "load.live",
+   "applies": "office",
+   "value": 2,
+   "unit": "kN/m2",
+   "source": "CTE",
+   "clause": "DB SE-AE 3.1.1, Table 3.1, B"
+  },
+  {
+   "key": "load.live",
+   "applies": "tables_chairs",
+   "value": 3,
+   "unit": "kN/m2",
+   "source": "CTE",
+   "clause": "DB SE-AE 3.1.1, Table 3.1, C1"
+  },
+  {
+   "key": "load.live",
+   "applies": "fixed_seats",
+   "value": 4,
+   "unit": "kN/m2",
+   "source": "CTE",
+   "clause": "DB SE-AE 3.1.1, Table 3.1, C2"
+  },
+  {
+   "key": "load.live",
+   "applies": "open_hall",
+   "value": 5,
+   "unit": "kN/m2",
+   "source": "CTE",
+   "clause": "DB SE-AE 3.1.1, Table 3.1, C3"
+  },
+  {
+   "key": "load.live",
+   "applies": "gym",
+   "value": 5,
+   "unit": "kN/m2",
+   "source": "CTE",
+   "clause": "DB SE-AE 3.1.1, Table 3.1, C4"
+  },
+  {
+   "key": "load.live",
+   "applies": "crowd",
+   "value": 5,
+   "unit": "kN/m2",
+   "source": "CTE",
+   "clause": "DB SE-AE 3.1.1, Table 3.1, C5"
+  },
+  {
+   "key": "load.live",
+   "applies": "shop",
+   "value": 5,
+   "unit": "kN/m2",
+   "source": "CTE",
+   "clause": "DB SE-AE 3.1.1, Table 3.1, D1"
+  },
+  {
+   "key": "load.live",
+   "applies": "supermarket",
+   "value": 5,
+   "unit": "kN/m2",
+   "source": "CTE",
+   "clause": "DB SE-AE 3.1.1, Table 3.1, D2"
+  },
+  {
+   "key": "load.live",
+   "applies": "parking_cars",
+   "value": 2,
+   "unit": "kN/m2",
+   "source": "CTE",
+   "clause": "DB SE-AE 3.1.1, Table 3.1, E"
+  },
+  {
+   "key": "load.live",
+   "applies": "roof_private_access",
+   "value": 1,
+   "unit": "kN/m2",
+   "source": "CTE",
+   "clause": "DB SE-AE 3.1.1, Table 3.1, F"
+  },
+  {
+   "key": "load.live_point",
+   "applies": "dwelling",
+   "value": 2,
+   "unit": "kN",
+   "source": "CTE",
+   "clause": "DB SE-AE 3.1.1, Table 3.1, A1"
+  },
+  {
+   "key": "load.live_point",
+   "applies": "storage_room",
+   "value": 2,
+   "unit": "kN",
+   "source": "CTE",
+   "clause": "DB SE-AE 3.1.1, Table 3.1, A2"
+  },
+  {
+   "key": "load.live_point",
+   "applies": "office",
+   "value": 2,
+   "unit": "kN",
+   "source": "CTE",
+   "clause": "DB SE-AE 3.1.1, Table 3.1, B"
+  },
+  {
+   "key": "load.live_point",
+   "applies": "tables_chairs",
+   "value": 4,
+   "unit": "kN",
+   "source": "CTE",
+   "clause": "DB SE-AE 3.1.1, Table 3.1, C1"
+  },
+  {
+   "key": "load.live_point",
+   "applies": "fixed_seats",
+   "value": 4,
+   "unit": "kN",
+   "source": "CTE",
+   "clause": "DB SE-AE 3.1.1, Table 3.1, C2"
+  },
+  {
+   "key": "load.live_point",
+   "applies": "open_hall",
+   "value": 4,
+   "unit": "kN",
+   "source": "CTE",
+   "clause": "DB SE-AE 3.1.1, Table 3.1, C3"
+  },
+  {
+   "key": "load.live_point",
+   "applies": "gym",
+   "value": 7,
+   "unit": "kN",
+   "source": "CTE",
+   "clause": "DB SE-AE 3.1.1, Table 3.1, C4"
+  },
+  {
+   "key": "load.live_point",
+   "applies": "crowd",
+   "value": 4,
+   "unit": "kN",
+   "source": "CTE",
+   "clause": "DB SE-AE 3.1.1, Table 3.1, C5"
+  },
+  {
+   "key": "load.live_point",
+   "applies": "shop",
+   "value": 4,
+   "unit": "kN",
+   "source": "CTE",
+   "clause": "DB SE-AE 3.1.1, Table 3.1, D1"
+  },
+  {
+   "key": "load.live_point",
+   "applies": "supermarket",
+   "value": 7,
+   "unit": "kN",
+   "source": "CTE",
+   "clause": "DB SE-AE 3.1.1, Table 3.1, D2"
+  },
+  {
+   "key": "load.live_point",
+   "applies": "roof_private_access",
+   "value": 2,
+   "unit": "kN",
+   "source": "CTE",
+   "clause": "DB SE-AE 3.1.1, Table 3.1, F"
+  },
+  {
+   "key": "load.wind_pressure",
+   "applies": "",
+   "value": 0.5,
+   "unit": "kN/m2",
+   "source": "CTE",
+   "clause": "DB SE-AE 3.3.2 (1)",
+   "note": "simple_whole_country"
+  },
+  {
+   "key": "load.wind_pressure",
+   "applies": "",
+   "value": 0.42,
+   "unit": "kN/m2",
+   "source": "CTE",
+   "clause": "DB SE-AE annex D.1 (4)",
+   "zone": "A"
+  },
+  {
+   "key": "load.wind_pressure",
+   "applies": "",
+   "value": 0.45,
+   "unit": "kN/m2",
+   "source": "CTE",
+   "clause": "DB SE-AE annex D.1 (4)",
+   "zone": "B"
+  },
+  {
+   "key": "load.wind_pressure",
+   "applies": "",
+   "value": 0.52,
+   "unit": "kN/m2",
+   "source": "CTE",
+   "clause": "DB SE-AE annex D.1 (4)",
+   "zone": "C"
+  },
+  {
+   "key": "load.snow_ground",
+   "applies": "",
+   "value": 0.6,
+   "unit": "kN/m2",
+   "source": "CTE",
+   "clause": "DB SE-AE 3.5.2 (1), Table 3.7",
+   "zone": "Albacete"
+  },
+  {
+   "key": "load.snow_ground",
+   "applies": "",
+   "value": 0.2,
+   "unit": "kN/m2",
+   "source": "CTE",
+   "clause": "DB SE-AE 3.5.2 (1), Table 3.7",
+   "zone": "Alicante"
+  },
+  {
+   "key": "load.snow_ground",
+   "applies": "",
+   "value": 0.2,
+   "unit": "kN/m2",
+   "source": "CTE",
+   "clause": "DB SE-AE 3.5.2 (1), Table 3.7",
+   "zone": "Almería"
+  },
+  {
+   "key": "load.snow_ground",
+   "applies": "",
+   "value": 1.0,
+   "unit": "kN/m2",
+   "source": "CTE",
+   "clause": "DB SE-AE 3.5.2 (1), Table 3.7",
+   "zone": "Ávila"
+  },
+  {
+   "key": "load.snow_ground",
+   "applies": "",
+   "value": 0.2,
+   "unit": "kN/m2",
+   "source": "CTE",
+   "clause": "DB SE-AE 3.5.2 (1), Table 3.7",
+   "zone": "Badajoz"
+  },
+  {
+   "key": "load.snow_ground",
+   "applies": "",
+   "value": 0.4,
+   "unit": "kN/m2",
+   "source": "CTE",
+   "clause": "DB SE-AE 3.5.2 (1), Table 3.7",
+   "zone": "Barcelona"
+  },
+  {
+   "key": "load.snow_ground",
+   "applies": "",
+   "value": 0.3,
+   "unit": "kN/m2",
+   "source": "CTE",
+   "clause": "DB SE-AE 3.5.2 (1), Table 3.7",
+   "zone": "Bilbao"
+  },
+  {
+   "key": "load.snow_ground",
+   "applies": "",
+   "value": 0.6,
+   "unit": "kN/m2",
+   "source": "CTE",
+   "clause": "DB SE-AE 3.5.2 (1), Table 3.7",
+   "zone": "Burgos"
+  },
+  {
+   "key": "load.snow_ground",
+   "applies": "",
+   "value": 0.4,
+   "unit": "kN/m2",
+   "source": "CTE",
+   "clause": "DB SE-AE 3.5.2 (1), Table 3.7",
+   "zone": "Cáceres"
+  },
+  {
+   "key": "load.snow_ground",
+   "applies": "",
+   "value": 0.2,
+   "unit": "kN/m2",
+   "source": "CTE",
+   "clause": "DB SE-AE 3.5.2 (1), Table 3.7",
+   "zone": "Cádiz"
+  },
+  {
+   "key": "load.snow_ground",
+   "applies": "",
+   "value": 0.2,
+   "unit": "kN/m2",
+   "source": "CTE",
+   "clause": "DB SE-AE 3.5.2 (1), Table 3.7",
+   "zone": "Castellón"
+  },
+  {
+   "key": "load.snow_ground",
+   "applies": "",
+   "value": 0.6,
+   "unit": "kN/m2",
+   "source": "CTE",
+   "clause": "DB SE-AE 3.5.2 (1), Table 3.7",
+   "zone": "Ciudad Real"
+  },
+  {
+   "key": "load.snow_ground",
+   "applies": "",
+   "value": 0.2,
+   "unit": "kN/m2",
+   "source": "CTE",
+   "clause": "DB SE-AE 3.5.2 (1), Table 3.7",
+   "zone": "Córdoba"
+  },
+  {
+   "key": "load.snow_ground",
+   "applies": "",
+   "value": 0.3,
+   "unit": "kN/m2",
+   "source": "CTE",
+   "clause": "DB SE-AE 3.5.2 (1), Table 3.7",
+   "zone": "Coruña"
+  },
+  {
+   "key": "load.snow_ground",
+   "applies": "",
+   "value": 1.0,
+   "unit": "kN/m2",
+   "source": "CTE",
+   "clause": "DB SE-AE 3.5.2 (1), Table 3.7",
+   "zone": "Cuenca"
+  },
+  {
+   "key": "load.snow_ground",
+   "applies": "",
+   "value": 0.4,
+   "unit": "kN/m2",
+   "source": "CTE",
+   "clause": "DB SE-AE 3.5.2 (1), Table 3.7",
+   "zone": "Gerona"
+  },
+  {
+   "key": "load.snow_ground",
+   "applies": "",
+   "value": 0.5,
+   "unit": "kN/m2",
+   "source": "CTE",
+   "clause": "DB SE-AE 3.5.2 (1), Table 3.7",
+   "zone": "Granada"
+  },
+  {
+   "key": "load.snow_ground",
+   "applies": "",
+   "value": 0.6,
+   "unit": "kN/m2",
+   "source": "CTE",
+   "clause": "DB SE-AE 3.5.2 (1), Table 3.7",
+   "zone": "Guadalajara"
+  },
+  {
+   "key": "load.snow_ground",
+   "applies": "",
+   "value": 0.2,
+   "unit": "kN/m2",
+   "source": "CTE",
+   "clause": "DB SE-AE 3.5.2 (1), Table 3.7",
+   "zone": "Huelva"
+  },
+  {
+   "key": "load.snow_ground",
+   "applies": "",
+   "value": 0.7,
+   "unit": "kN/m2",
+   "source": "CTE",
+   "clause": "DB SE-AE 3.5.2 (1), Table 3.7",
+   "zone": "Huesca"
+  },
+  {
+   "key": "load.snow_ground",
+   "applies": "",
+   "value": 0.4,
+   "unit": "kN/m2",
+   "source": "CTE",
+   "clause": "DB SE-AE 3.5.2 (1), Table 3.7",
+   "zone": "Jaén"
+  },
+  {
+   "key": "load.snow_ground",
+   "applies": "",
+   "value": 1.2,
+   "unit": "kN/m2",
+   "source": "CTE",
+   "clause": "DB SE-AE 3.5.2 (1), Table 3.7",
+   "zone": "León"
+  },
+  {
+   "key": "load.snow_ground",
+   "applies": "",
+   "value": 0.5,
+   "unit": "kN/m2",
+   "source": "CTE",
+   "clause": "DB SE-AE 3.5.2 (1), Table 3.7",
+   "zone": "Lérida"
+  },
+  {
+   "key": "load.snow_ground",
+   "applies": "",
+   "value": 0.6,
+   "unit": "kN/m2",
+   "source": "CTE",
+   "clause": "DB SE-AE 3.5.2 (1), Table 3.7",
+   "zone": "Logroño"
+  },
+  {
+   "key": "load.snow_ground",
+   "applies": "",
+   "value": 0.7,
+   "unit": "kN/m2",
+   "source": "CTE",
+   "clause": "DB SE-AE 3.5.2 (1), Table 3.7",
+   "zone": "Lugo"
+  },
+  {
+   "key": "load.snow_ground",
+   "applies": "",
+   "value": 0.6,
+   "unit": "kN/m2",
+   "source": "CTE",
+   "clause": "DB SE-AE 3.5.2 (1), Table 3.7",
+   "zone": "Madrid"
+  },
+  {
+   "key": "load.snow_ground",
+   "applies": "",
+   "value": 0.2,
+   "unit": "kN/m2",
+   "source": "CTE",
+   "clause": "DB SE-AE 3.5.2 (1), Table 3.7",
+   "zone": "Málaga"
+  },
+  {
+   "key": "load.snow_ground",
+   "applies": "",
+   "value": 0.2,
+   "unit": "kN/m2",
+   "source": "CTE",
+   "clause": "DB SE-AE 3.5.2 (1), Table 3.7",
+   "zone": "Murcia"
+  },
+  {
+   "key": "load.snow_ground",
+   "applies": "",
+   "value": 0.4,
+   "unit": "kN/m2",
+   "source": "CTE",
+   "clause": "DB SE-AE 3.5.2 (1), Table 3.7",
+   "zone": "Orense"
+  },
+  {
+   "key": "load.snow_ground",
+   "applies": "",
+   "value": 0.5,
+   "unit": "kN/m2",
+   "source": "CTE",
+   "clause": "DB SE-AE 3.5.2 (1), Table 3.7",
+   "zone": "Oviedo"
+  },
+  {
+   "key": "load.snow_ground",
+   "applies": "",
+   "value": 0.4,
+   "unit": "kN/m2",
+   "source": "CTE",
+   "clause": "DB SE-AE 3.5.2 (1), Table 3.7",
+   "zone": "Palencia"
+  },
+  {
+   "key": "load.snow_ground",
+   "applies": "",
+   "value": 0.2,
+   "unit": "kN/m2",
+   "source": "CTE",
+   "clause": "DB SE-AE 3.5.2 (1), Table 3.7",
+   "zone": "Palma de Mallorca"
+  },
+  {
+   "key": "load.snow_ground",
+   "applies": "",
+   "value": 0.2,
+   "unit": "kN/m2",
+   "source": "CTE",
+   "clause": "DB SE-AE 3.5.2 (1), Table 3.7",
+   "zone": "Palmas, Las"
+  },
+  {
+   "key": "load.snow_ground",
+   "applies": "",
+   "value": 0.7,
+   "unit": "kN/m2",
+   "source": "CTE",
+   "clause": "DB SE-AE 3.5.2 (1), Table 3.7",
+   "zone": "Pamplona"
+  },
+  {
+   "key": "load.snow_ground",
+   "applies": "",
+   "value": 0.3,
+   "unit": "kN/m2",
+   "source": "CTE",
+   "clause": "DB SE-AE 3.5.2 (1), Table 3.7",
+   "zone": "Pontevedra"
+  },
+  {
+   "key": "load.snow_ground",
+   "applies": "",
+   "value": 0.5,
+   "unit": "kN/m2",
+   "source": "CTE",
+   "clause": "DB SE-AE 3.5.2 (1), Table 3.7",
+   "zone": "Salamanca"
+  },
+  {
+   "key": "load.snow_ground",
+   "applies": "",
+   "value": 0.3,
+   "unit": "kN/m2",
+   "source": "CTE",
+   "clause": "DB SE-AE 3.5.2 (1), Table 3.7",
+   "zone": "San Sebastián"
+  },
+  {
+   "key": "load.snow_ground",
+   "applies": "",
+   "value": 0.3,
+   "unit": "kN/m2",
+   "source": "CTE",
+   "clause": "DB SE-AE 3.5.2 (1), Table 3.7",
+   "zone": "Santander"
+  },
+  {
+   "key": "load.snow_ground",
+   "applies": "",
+   "value": 0.7,
+   "unit": "kN/m2",
+   "source": "CTE",
+   "clause": "DB SE-AE 3.5.2 (1), Table 3.7",
+   "zone": "Segovia"
+  },
+  {
+   "key": "load.snow_ground",
+   "applies": "",
+   "value": 0.2,
+   "unit": "kN/m2",
+   "source": "CTE",
+   "clause": "DB SE-AE 3.5.2 (1), Table 3.7",
+   "zone": "Sevilla"
+  },
+  {
+   "key": "load.snow_ground",
+   "applies": "",
+   "value": 0.9,
+   "unit": "kN/m2",
+   "source": "CTE",
+   "clause": "DB SE-AE 3.5.2 (1), Table 3.7",
+   "zone": "Soria"
+  },
+  {
+   "key": "load.snow_ground",
+   "applies": "",
+   "value": 0.4,
+   "unit": "kN/m2",
+   "source": "CTE",
+   "clause": "DB SE-AE 3.5.2 (1), Table 3.7",
+   "zone": "Tarragona"
+  },
+  {
+   "key": "load.snow_ground",
+   "applies": "",
+   "value": 0.2,
+   "unit": "kN/m2",
+   "source": "CTE",
+   "clause": "DB SE-AE 3.5.2 (1), Table 3.7",
+   "zone": "Tenerife"
+  },
+  {
+   "key": "load.snow_ground",
+   "applies": "",
+   "value": 0.9,
+   "unit": "kN/m2",
+   "source": "CTE",
+   "clause": "DB SE-AE 3.5.2 (1), Table 3.7",
+   "zone": "Teruel"
+  },
+  {
+   "key": "load.snow_ground",
+   "applies": "",
+   "value": 0.5,
+   "unit": "kN/m2",
+   "source": "CTE",
+   "clause": "DB SE-AE 3.5.2 (1), Table 3.7",
+   "zone": "Toledo"
+  },
+  {
+   "key": "load.snow_ground",
+   "applies": "",
+   "value": 0.2,
+   "unit": "kN/m2",
+   "source": "CTE",
+   "clause": "DB SE-AE 3.5.2 (1), Table 3.7",
+   "zone": "Valencia"
+  },
+  {
+   "key": "load.snow_ground",
+   "applies": "",
+   "value": 0.4,
+   "unit": "kN/m2",
+   "source": "CTE",
+   "clause": "DB SE-AE 3.5.2 (1), Table 3.7",
+   "zone": "Valladolid"
+  },
+  {
+   "key": "load.snow_ground",
+   "applies": "",
+   "value": 0.7,
+   "unit": "kN/m2",
+   "source": "CTE",
+   "clause": "DB SE-AE 3.5.2 (1), Table 3.7",
+   "zone": "Vitoria"
+  },
+  {
+   "key": "load.snow_ground",
+   "applies": "",
+   "value": 0.4,
+   "unit": "kN/m2",
+   "source": "CTE",
+   "clause": "DB SE-AE 3.5.2 (1), Table 3.7",
+   "zone": "Zamora"
+  },
+  {
+   "key": "load.snow_ground",
+   "applies": "",
+   "value": 0.5,
+   "unit": "kN/m2",
+   "source": "CTE",
+   "clause": "DB SE-AE 3.5.2 (1), Table 3.7",
+   "zone": "Zaragoza"
+  },
+  {
+   "key": "load.snow_ground",
+   "applies": "",
+   "value": 0.2,
+   "unit": "kN/m2",
+   "source": "CTE",
+   "clause": "DB SE-AE 3.5.2 (1), Table 3.7",
+   "zone": "Ceuta y Melilla"
+  },
+  {
+   "key": "safety.load_permanent",
+   "applies": "strength_unfavourable",
+   "value": 1.35,
+   "unit": "ratio",
+   "source": "CTE",
+   "clause": "DB SE Table 4.1"
+  },
+  {
+   "key": "safety.load_permanent",
+   "applies": "strength_favourable",
+   "value": 0.8,
+   "unit": "ratio",
+   "source": "CTE",
+   "clause": "DB SE Table 4.1"
+  },
+  {
+   "key": "safety.load_variable",
+   "applies": "strength_unfavourable",
+   "value": 1.5,
+   "unit": "ratio",
+   "source": "CTE",
+   "clause": "DB SE Table 4.1"
+  },
+  {
+   "key": "deflection.ratio_max",
+   "applies": "floor_fragile_partitions",
+   "value": 0.002,
+   "unit": "ratio",
+   "bound": "<=",
+   "source": "CTE",
+   "clause": "DB SE 4.3.3.1 (1) a",
+   "orig": {
+    "value": 500,
+    "unit": "1/x"
+   }
+  },
+  {
+   "key": "deflection.ratio_max",
+   "applies": "floor_ordinary_partitions",
+   "value": 0.0025,
+   "unit": "ratio",
+   "bound": "<=",
+   "source": "CTE",
+   "clause": "DB SE 4.3.3.1 (1) b",
+   "orig": {
+    "value": 400,
+    "unit": "1/x"
+   }
+  },
+  {
+   "key": "deflection.ratio_max",
+   "applies": "floor_other",
+   "value": 0.003333,
+   "unit": "ratio",
+   "bound": "<=",
+   "source": "CTE",
+   "clause": "DB SE 4.3.3.1 (1) c",
+   "orig": {
+    "value": 300,
+    "unit": "1/x"
+   }
+  },
+  {
+   "key": "cover.concrete",
+   "applies": "x0",
+   "value": 15,
+   "unit": "mm",
+   "bound": ">=",
+   "source": "CE",
+   "clause": "art. 44.2.1.1, Table 44.2.1.1.a",
+   "note": "life_50_years"
+  },
+  {
+   "key": "cover.concrete",
+   "applies": "xc1_xc3_cem1_25",
+   "value": 15,
+   "unit": "mm",
+   "bound": ">=",
+   "source": "CE",
+   "clause": "art. 44.2.1.1, Table 44.2.1.1.a",
+   "note": "life_50_years"
+  },
+  {
+   "key": "cover.concrete",
+   "applies": "xc1_xc3_cem1_40",
+   "value": 10,
+   "unit": "mm",
+   "bound": ">=",
+   "source": "CE",
+   "clause": "art. 44.2.1.1, Table 44.2.1.1.a",
+   "note": "life_50_years"
+  },
+  {
+   "key": "cover.concrete",
+   "applies": "xc1_xc3_other_25",
+   "value": 20,
+   "unit": "mm",
+   "bound": ">=",
+   "source": "CE",
+   "clause": "art. 44.2.1.1, Table 44.2.1.1.a",
+   "note": "life_50_years"
+  },
+  {
+   "key": "cover.concrete",
+   "applies": "xc1_xc3_other_40",
+   "value": 15,
+   "unit": "mm",
+   "bound": ">=",
+   "source": "CE",
+   "clause": "art. 44.2.1.1, Table 44.2.1.1.a",
+   "note": "life_50_years"
+  },
+  {
+   "key": "cover.concrete",
+   "applies": "xc4_cem1_25",
+   "value": 20,
+   "unit": "mm",
+   "bound": ">=",
+   "source": "CE",
+   "clause": "art. 44.2.1.1, Table 44.2.1.1.a",
+   "note": "life_50_years"
+  },
+  {
+   "key": "cover.concrete",
+   "applies": "xc4_cem1_40",
+   "value": 15,
+   "unit": "mm",
+   "bound": ">=",
+   "source": "CE",
+   "clause": "art. 44.2.1.1, Table 44.2.1.1.a",
+   "note": "life_50_years"
+  },
+  {
+   "key": "cover.concrete",
+   "applies": "xc4_other_25",
+   "value": 25,
+   "unit": "mm",
+   "bound": ">=",
+   "source": "CE",
+   "clause": "art. 44.2.1.1, Table 44.2.1.1.a",
+   "note": "life_50_years"
+  },
+  {
+   "key": "cover.concrete",
+   "applies": "xc4_other_40",
+   "value": 20,
+   "unit": "mm",
+   "bound": ">=",
+   "source": "CE",
+   "clause": "art. 44.2.1.1, Table 44.2.1.1.a",
+   "note": "life_50_years"
+  },
+  {
+   "key": "cover.concrete",
+   "applies": "cast_against_ground",
+   "value": 70,
+   "unit": "mm",
+   "bound": ">=",
+   "source": "CE",
+   "clause": "art. 44.2.1.1 (cast against ground)"
+  },
+  {
+   "key": "cover.margin",
+   "applies": "precast_intense",
+   "value": 0,
+   "unit": "mm",
+   "source": "CE",
+   "clause": "art. 43.4.1, Table 43.4.1"
+  },
+  {
+   "key": "cover.margin",
+   "applies": "in_situ_intense",
+   "value": 5,
+   "unit": "mm",
+   "source": "CE",
+   "clause": "art. 43.4.1, Table 43.4.1"
+  },
+  {
+   "key": "cover.margin",
+   "applies": "in_situ_other",
+   "value": 10,
+   "unit": "mm",
+   "source": "CE",
+   "clause": "art. 43.4.1, Table 43.4.1"
+  },
+  {
+   "key": "concrete.strength_min",
+   "applies": "reinforced",
+   "value": 25,
+   "unit": "N/mm2",
+   "bound": ">=",
+   "source": "CE",
+   "clause": "art. 33.4"
+  },
+  {
+   "key": "concrete.strength_min",
+   "applies": "plain_concrete",
+   "value": 20,
+   "unit": "N/mm2",
+   "bound": ">=",
+   "source": "CE",
+   "clause": "art. 33.4"
+  },
+  {
+   "key": "concrete.grades",
+   "applies": "",
+   "list": [
+    20,
+    25,
+    30,
+    35,
+    40,
+    45,
+    50,
+    55,
+    60,
+    70,
+    80,
+    90,
+    100
+   ],
+   "unit": "N/mm2",
+   "source": "CE",
+   "clause": "art. 33.6"
+  },
+  {
+   "key": "rebar.grades",
+   "applies": "",
+   "list": [
+    "B 400 S",
+    "B 500 S",
+    "B 400 SD",
+    "B 500 SD"
+   ],
+   "unit": "",
+   "source": "CE",
+   "clause": "art. 34.2, Table 34.2.a"
+  },
+  {
+   "key": "rebar.diameters",
+   "applies": "",
+   "list": [
+    6,
+    8,
+    10,
+    12,
+    14,
+    16,
+    20,
+    25,
+    32,
+    40
+   ],
+   "unit": "mm",
+   "source": "CE",
+   "clause": "art. 34.2"
+  },
+  {
+   "key": "concrete.naming",
+   "applies": "",
+   "list": [
+    "HM",
+    "HA",
+    "HP"
+   ],
+   "unit": "",
+   "source": "CE",
+   "clause": "art. 33.6"
+  }
+ ],
+ "ask": [],
+ "links": [
+  "CTE",
+  "CE"
+ ]
+}

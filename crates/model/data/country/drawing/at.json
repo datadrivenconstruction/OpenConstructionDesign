@@ -1,0 +1,110 @@
+{
+ "id": "at",
+ "parent": "eu",
+ "level": "country",
+ "sources": {
+  "NOE": {
+   "title": "Lower Austria building code 2014 (NÖ BO 2014)",
+   "edition": "text in force on the day read",
+   "url": "https://www.ris.bka.gv.at/GeltendeFassung.wxe?Abfrage=LrNO&Gesetzesnummer=20001079",
+   "licence": "CC BY 4.0",
+   "attribution": "Source: RIS, Federal Chancellery of Austria, CC BY 4.0",
+   "read_on": "2026-12-03",
+   "may_ship": "yes"
+  },
+  "WIEN": {
+   "title": "Vienna building code (BO für Wien)",
+   "edition": "text in force on the day read",
+   "url": "https://www.ris.bka.gv.at/GeltendeFassung.wxe?Abfrage=LrW&Gesetzesnummer=20000006",
+   "licence": "CC BY 4.0",
+   "attribution": "Source: RIS, Federal Chancellery of Austria, CC BY 4.0",
+   "read_on": "2026-12-03",
+   "may_ship": "yes"
+  }
+ },
+ "values": [
+  {
+   "key": "site.scale",
+   "word": "1:500",
+   "unit": "",
+   "source": "NOE",
+   "clause": "§ 19 (1)",
+   "note": "other_scale_if_justified",
+   "zone": "Niederösterreich"
+  },
+  {
+   "key": "plan.scale",
+   "word": "1:100",
+   "unit": "",
+   "source": "NOE",
+   "clause": "§ 19 (1)",
+   "note": "other_scale_if_justified",
+   "zone": "Niederösterreich"
+  },
+  {
+   "key": "section.scale",
+   "word": "1:100",
+   "unit": "",
+   "source": "NOE",
+   "clause": "§ 19 (1)",
+   "note": "other_scale_if_justified",
+   "zone": "Niederösterreich"
+  },
+  {
+   "key": "elevation.scale",
+   "word": "1:100",
+   "unit": "",
+   "source": "NOE",
+   "clause": "§ 19 (1)",
+   "note": "other_scale_if_justified",
+   "zone": "Niederösterreich"
+  },
+  {
+   "key": "north.on",
+   "list": [
+    "site_plan"
+   ],
+   "unit": "",
+   "source": "NOE",
+   "clause": "§ 19 (1) 1 a",
+   "zone": "Niederösterreich"
+  },
+  {
+   "key": "north.on",
+   "list": [
+    "site_plan"
+   ],
+   "unit": "",
+   "source": "WIEN",
+   "clause": "§ 64 (1) a",
+   "zone": "Wien"
+  },
+  {
+   "key": "room.label",
+   "list": [
+    "use"
+   ],
+   "unit": "",
+   "source": "WIEN",
+   "clause": "§ 64 (1) b",
+   "zone": "Wien"
+  },
+  {
+   "key": "set.contents",
+   "list": [
+    "site_plan",
+    "floor_plans",
+    "sections",
+    "elevations",
+    "usable_area_list",
+    "volume_calculation"
+   ],
+   "unit": "",
+   "source": "WIEN",
+   "clause": "§ 64 (1) a to c",
+   "zone": "Wien"
+  }
+ ],
+ "ask": [],
+ "links": []
+}

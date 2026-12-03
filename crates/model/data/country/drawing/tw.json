@@ -1,0 +1,96 @@
+{
+ "id": "tw",
+ "parent": "generic",
+ "level": "country",
+ "sources": {
+  "BA": {
+   "title": "Building Act",
+   "edition": "text in force on the day read",
+   "url": "https://law.moj.gov.tw/LawClass/LawAll.aspx?pcode=D0070109",
+   "licence": "Open Government Data License 1.0 (Taiwan)",
+   "attribution": "Source: Laws and Regulations Database, Ministry of Justice, OGDL 1.0",
+   "read_on": "2026-12-03",
+   "may_ship": "yes"
+  },
+  "TR": {
+   "title": "Building technical rules, design and construction",
+   "edition": "text in force on the day read",
+   "url": "https://law.moj.gov.tw/LawClass/LawAll.aspx?pcode=D0070115",
+   "licence": "Open Government Data License 1.0 (Taiwan)",
+   "attribution": "Source: Laws and Regulations Database, Ministry of Justice, OGDL 1.0",
+   "read_on": "2026-12-03",
+   "may_ship": "yes"
+  }
+ },
+ "values": [
+  {
+   "key": "site.scale",
+   "word": "1:1200",
+   "unit": "",
+   "source": "BA",
+   "clause": "art. 32 (2)",
+   "bound": ">="
+  },
+  {
+   "key": "plan.scale",
+   "word": "1:200",
+   "unit": "",
+   "source": "BA",
+   "clause": "art. 32 (3)",
+   "bound": ">="
+  },
+  {
+   "key": "section.scale",
+   "word": "1:200",
+   "unit": "",
+   "source": "BA",
+   "clause": "art. 32 (3)",
+   "bound": ">="
+  },
+  {
+   "key": "elevation.scale",
+   "word": "1:200",
+   "unit": "",
+   "source": "BA",
+   "clause": "art. 32 (3)",
+   "bound": ">="
+  },
+  {
+   "key": "detail.scale",
+   "list": [
+    "1:30"
+   ],
+   "unit": "",
+   "source": "BA",
+   "clause": "art. 32 (4)",
+   "bound": ">="
+  },
+  {
+   "key": "set.contents",
+   "list": [
+    "location_plan",
+    "site_plan",
+    "floor_plans",
+    "elevations",
+    "sections",
+    "details",
+    "structural_calculation",
+    "services",
+    "drainage",
+    "specification"
+   ],
+   "unit": "",
+   "source": "BA",
+   "clause": "art. 32"
+  },
+  {
+   "key": "area.boundary",
+   "word": "wall_centre",
+   "unit": "",
+   "source": "TR",
+   "clause": "art. 1 (5)"
+  }
+ ],
+ "ask": [],
+ "links": []
+}

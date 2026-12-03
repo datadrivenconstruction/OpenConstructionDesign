@@ -1,0 +1,77 @@
+{
+ "id": "fi",
+ "parent": "eu",
+ "level": "country",
+ "sources": {
+  "A216": {
+   "title": "Ministry of the Environment decree 216/2015 on building plans and reports",
+   "edition": "2015, kept in force by act 752/2023",
+   "url": "https://opendata.finlex.fi/finlex/avoindata/v1/akn/fi/act/statute-consolidated/2015/216/fin@",
+   "licence": "CC BY 4.0",
+   "attribution": "Source: Finlex, Ministry of Justice of Finland, CC BY 4.0",
+   "read_on": "2026-12-03",
+   "may_ship": "yes"
+  }
+ },
+ "values": [
+  {
+   "key": "title_block.fields",
+   "list": [
+    "drawing_id",
+    "designer"
+   ],
+   "unit": "",
+   "source": "A216",
+   "clause": "§ 2",
+   "from": "2015-06-01"
+  },
+  {
+   "key": "set.contents",
+   "list": [
+    "site_plan",
+    "floor_plans",
+    "sections",
+    "elevations"
+   ],
+   "unit": "",
+   "source": "A216",
+   "clause": "§ 3 to 8",
+   "from": "2015-06-01"
+  },
+  {
+   "key": "level.marks",
+   "list": [
+    "site_corners",
+    "building_corners",
+    "eaves",
+    "ridge"
+   ],
+   "unit": "",
+   "source": "A216",
+   "clause": "§ 4, 5, 8",
+   "from": "2015-06-01"
+  },
+  {
+   "key": "section_mark.on",
+   "list": [
+    "floor_plan"
+   ],
+   "unit": "",
+   "source": "A216",
+   "clause": "§ 7",
+   "from": "2015-06-01"
+  },
+  {
+   "key": "elevation.label",
+   "list": [
+    "compass_direction"
+   ],
+   "unit": "",
+   "source": "A216",
+   "clause": "§ 8",
+   "from": "2015-06-01"
+  }
+ ],
+ "ask": [],
+ "links": []
+}

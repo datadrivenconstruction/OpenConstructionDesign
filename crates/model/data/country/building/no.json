@@ -1,0 +1,271 @@
+{
+ "id": "no",
+ "parent": "generic",
+ "level": "country",
+ "sources": {
+  "TEK": {
+   "title": "Technical building regulation TEK17 (2017-06-19-840)",
+   "edition": "text in force on the day read",
+   "url": "https://lovdata.no/dokument/SF/forskrift/2017-06-19-840",
+   "licence": "NLOD 2.0",
+   "attribution": "Source: Lovdata, NLOD 2.0",
+   "read_on": "2026-12-03",
+   "may_ship": "yes"
+  }
+ },
+ "values": [
+  {
+   "key": "room.height_min",
+   "applies": "habitable",
+   "typology": [
+    "house",
+    "apartment",
+    "apartment_section"
+   ],
+   "room_kind": [
+    "living",
+    "bedroom"
+   ],
+   "value": 2.4,
+   "unit": "m",
+   "bound": ">=",
+   "source": "TEK",
+   "clause": "§ 12-7 (2) a"
+  },
+  {
+   "key": "room.height_min",
+   "applies": "other_room",
+   "typology": [
+    "house",
+    "apartment",
+    "apartment_section"
+   ],
+   "room_kind": [
+    "hall",
+    "bath",
+    "wc",
+    "storage",
+    "corridor"
+   ],
+   "value": 2.2,
+   "unit": "m",
+   "bound": ">=",
+   "source": "TEK",
+   "clause": "§ 12-7 (2) b"
+  },
+  {
+   "key": "door.width_min",
+   "applies": "dwelling",
+   "typology": [
+    "house",
+    "apartment",
+    "apartment_section"
+   ],
+   "value": 0.76,
+   "unit": "m",
+   "bound": ">=",
+   "source": "TEK",
+   "clause": "§ 12-13 (2) b"
+  },
+  {
+   "key": "door.height_min",
+   "value": 2.0,
+   "unit": "m",
+   "bound": ">=",
+   "source": "TEK",
+   "clause": "§ 12-13 (2) e"
+  },
+  {
+   "key": "stair.tread_min",
+   "value": 0.25,
+   "unit": "m",
+   "bound": ">=",
+   "source": "TEK",
+   "clause": "§ 12-14 (1) d"
+  },
+  {
+   "key": "stair.width_min",
+   "applies": "dwelling",
+   "typology": [
+    "house",
+    "apartment",
+    "apartment_section"
+   ],
+   "value": 0.8,
+   "unit": "m",
+   "bound": ">=",
+   "source": "TEK",
+   "clause": "§ 12-14 (1) h"
+  },
+  {
+   "key": "stair.width_min",
+   "applies": "not_dwelling",
+   "typology": [
+    "office",
+    "school"
+   ],
+   "value": 0.9,
+   "unit": "m",
+   "bound": ">=",
+   "source": "TEK",
+   "clause": "§ 12-14 (1) h"
+  },
+  {
+   "key": "stair.width_min",
+   "applies": "common",
+   "value": 1.1,
+   "unit": "m",
+   "bound": ">=",
+   "source": "TEK",
+   "clause": "§ 12-14 (2) a"
+  },
+  {
+   "key": "stair.headroom_min",
+   "applies": "dwelling",
+   "typology": [
+    "house",
+    "apartment",
+    "apartment_section"
+   ],
+   "value": 2.0,
+   "unit": "m",
+   "bound": ">=",
+   "source": "TEK",
+   "clause": "§ 12-14 (1) h"
+  },
+  {
+   "key": "stair.headroom_min",
+   "applies": "not_dwelling",
+   "typology": [
+    "office",
+    "school"
+   ],
+   "value": 2.1,
+   "unit": "m",
+   "bound": ">=",
+   "source": "TEK",
+   "clause": "§ 12-14 (1) h"
+  },
+  {
+   "key": "stair.flight_rise_max",
+   "value": 3.3,
+   "unit": "m",
+   "bound": "<=",
+   "source": "TEK",
+   "clause": "§ 12-14 (1) e"
+  },
+  {
+   "key": "stair.handrail_height",
+   "value": 0.8,
+   "to": 0.9,
+   "unit": "m",
+   "source": "TEK",
+   "clause": "§ 12-14 (1) b"
+  },
+  {
+   "key": "guard.height_min",
+   "value": 0.9,
+   "unit": "m",
+   "bound": ">=",
+   "source": "TEK",
+   "clause": "§ 12-15 (2)",
+   "note": "least"
+  },
+  {
+   "key": "guard.height_min",
+   "applies": "balcony",
+   "value": 1.0,
+   "unit": "m",
+   "bound": ">=",
+   "source": "TEK",
+   "clause": "§ 12-15 (3) b"
+  },
+  {
+   "key": "guard.height_min",
+   "applies": "drop_over_10m",
+   "value": 1.2,
+   "unit": "m",
+   "bound": ">=",
+   "source": "TEK",
+   "clause": "§ 12-15 (3) a"
+  },
+  {
+   "key": "guard.drop_min",
+   "applies": "balcony",
+   "value": 0.5,
+   "unit": "m",
+   "bound": ">",
+   "source": "TEK",
+   "clause": "§ 12-11 (2)"
+  },
+  {
+   "key": "guard.gap_max",
+   "value": 0.1,
+   "unit": "m",
+   "bound": "<=",
+   "source": "TEK",
+   "clause": "§ 12-15 (5)"
+  },
+  {
+   "key": "ramp.width_min",
+   "value": 0.9,
+   "unit": "m",
+   "bound": ">=",
+   "source": "TEK",
+   "clause": "§ 12-16 (1)"
+  },
+  {
+   "key": "ramp.slope_max",
+   "value": 0.0667,
+   "orig": {
+    "value": 15,
+    "unit": "1:n"
+   },
+   "unit": "ratio",
+   "bound": "<=",
+   "source": "TEK",
+   "clause": "§ 12-16 (2)"
+  },
+  {
+   "key": "ramp.slope_max",
+   "applies": "short_ramp",
+   "value": 0.0833,
+   "orig": {
+    "value": 12,
+    "unit": "1:n"
+   },
+   "unit": "ratio",
+   "bound": "<=",
+   "source": "TEK",
+   "clause": "§ 12-16 (2)"
+  },
+  {
+   "key": "access.door_width_min",
+   "value": 0.86,
+   "unit": "m",
+   "bound": ">=",
+   "source": "TEK",
+   "clause": "§ 12-13 (2) a, c"
+  },
+  {
+   "key": "access.door_width_min",
+   "applies": "many_people",
+   "value": 1.16,
+   "unit": "m",
+   "bound": ">=",
+   "source": "TEK",
+   "clause": "§ 12-13 (2) a"
+  },
+  {
+   "key": "access.route_width_min",
+   "applies": "habitable",
+   "value": 0.9,
+   "unit": "m",
+   "bound": ">=",
+   "source": "TEK",
+   "clause": "§ 12-7 (4) c"
+  }
+ ],
+ "ask": [],
+ "links": []
+}

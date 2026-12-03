@@ -1,0 +1,593 @@
+{
+ "id": "jp",
+ "parent": "generic",
+ "level": "country",
+ "sources": {
+  "BSL": {
+   "title": "Building Standards Act order, Cabinet Order 338 of 1950",
+   "edition": "1950",
+   "url": "https://laws.e-gov.go.jp/law/325CO0000000338",
+   "licence": "Public Data License 1.0 (Japan)",
+   "attribution": "Source: e-Gov Law Search, Digital Agency of Japan, PDL 1.0; values taken out of the text",
+   "read_on": "2026-12-03",
+   "may_ship": "yes"
+  }
+ },
+ "values": [
+  {
+   "key": "load.live",
+   "applies": "dwelling",
+   "value": 1.8,
+   "unit": "kN/m2",
+   "source": "BSL",
+   "clause": "art. 85 (1), table, column 1",
+   "orig": {
+    "value": 1800,
+    "unit": "N/m2"
+   }
+  },
+  {
+   "key": "load.live",
+   "applies": "office",
+   "value": 2.9,
+   "unit": "kN/m2",
+   "source": "BSL",
+   "clause": "art. 85 (1), table, column 1",
+   "orig": {
+    "value": 2900,
+    "unit": "N/m2"
+   }
+  },
+  {
+   "key": "load.live",
+   "applies": "classroom",
+   "value": 2.3,
+   "unit": "kN/m2",
+   "source": "BSL",
+   "clause": "art. 85 (1), table, column 1",
+   "orig": {
+    "value": 2300,
+    "unit": "N/m2"
+   }
+  },
+  {
+   "key": "load.live",
+   "applies": "shop",
+   "value": 2.9,
+   "unit": "kN/m2",
+   "source": "BSL",
+   "clause": "art. 85 (1), table, column 1",
+   "orig": {
+    "value": 2900,
+    "unit": "N/m2"
+   }
+  },
+  {
+   "key": "load.live",
+   "applies": "fixed_seats",
+   "value": 2.9,
+   "unit": "kN/m2",
+   "source": "BSL",
+   "clause": "art. 85 (1), table, column 1",
+   "orig": {
+    "value": 2900,
+    "unit": "N/m2"
+   }
+  },
+  {
+   "key": "load.live",
+   "applies": "crowd",
+   "value": 3.5,
+   "unit": "kN/m2",
+   "source": "BSL",
+   "clause": "art. 85 (1), table, column 1",
+   "orig": {
+    "value": 3500,
+    "unit": "N/m2"
+   }
+  },
+  {
+   "key": "load.live",
+   "applies": "parking_cars",
+   "value": 5.4,
+   "unit": "kN/m2",
+   "source": "BSL",
+   "clause": "art. 85 (1), table, column 1",
+   "orig": {
+    "value": 5400,
+    "unit": "N/m2"
+   }
+  },
+  {
+   "key": "load.live_frame",
+   "applies": "dwelling",
+   "value": 1.3,
+   "unit": "kN/m2",
+   "source": "BSL",
+   "clause": "art. 85 (1), table, column 2",
+   "orig": {
+    "value": 1300,
+    "unit": "N/m2"
+   }
+  },
+  {
+   "key": "load.live_seismic",
+   "applies": "dwelling",
+   "value": 0.6,
+   "unit": "kN/m2",
+   "source": "BSL",
+   "clause": "art. 85 (1), table, column 3",
+   "orig": {
+    "value": 600,
+    "unit": "N/m2"
+   }
+  },
+  {
+   "key": "load.live_frame",
+   "applies": "office",
+   "value": 1.8,
+   "unit": "kN/m2",
+   "source": "BSL",
+   "clause": "art. 85 (1), table, column 2",
+   "orig": {
+    "value": 1800,
+    "unit": "N/m2"
+   }
+  },
+  {
+   "key": "load.live_seismic",
+   "applies": "office",
+   "value": 0.8,
+   "unit": "kN/m2",
+   "source": "BSL",
+   "clause": "art. 85 (1), table, column 3",
+   "orig": {
+    "value": 800,
+    "unit": "N/m2"
+   }
+  },
+  {
+   "key": "load.live_frame",
+   "applies": "classroom",
+   "value": 2.1,
+   "unit": "kN/m2",
+   "source": "BSL",
+   "clause": "art. 85 (1), table, column 2",
+   "orig": {
+    "value": 2100,
+    "unit": "N/m2"
+   }
+  },
+  {
+   "key": "load.live_seismic",
+   "applies": "classroom",
+   "value": 1.1,
+   "unit": "kN/m2",
+   "source": "BSL",
+   "clause": "art. 85 (1), table, column 3",
+   "orig": {
+    "value": 1100,
+    "unit": "N/m2"
+   }
+  },
+  {
+   "key": "load.live_frame",
+   "applies": "shop",
+   "value": 2.4,
+   "unit": "kN/m2",
+   "source": "BSL",
+   "clause": "art. 85 (1), table, column 2",
+   "orig": {
+    "value": 2400,
+    "unit": "N/m2"
+   }
+  },
+  {
+   "key": "load.live_seismic",
+   "applies": "shop",
+   "value": 1.3,
+   "unit": "kN/m2",
+   "source": "BSL",
+   "clause": "art. 85 (1), table, column 3",
+   "orig": {
+    "value": 1300,
+    "unit": "N/m2"
+   }
+  },
+  {
+   "key": "load.live_frame",
+   "applies": "fixed_seats",
+   "value": 2.6,
+   "unit": "kN/m2",
+   "source": "BSL",
+   "clause": "art. 85 (1), table, column 2",
+   "orig": {
+    "value": 2600,
+    "unit": "N/m2"
+   }
+  },
+  {
+   "key": "load.live_seismic",
+   "applies": "fixed_seats",
+   "value": 1.6,
+   "unit": "kN/m2",
+   "source": "BSL",
+   "clause": "art. 85 (1), table, column 3",
+   "orig": {
+    "value": 1600,
+    "unit": "N/m2"
+   }
+  },
+  {
+   "key": "load.live_frame",
+   "applies": "crowd",
+   "value": 3.2,
+   "unit": "kN/m2",
+   "source": "BSL",
+   "clause": "art. 85 (1), table, column 2",
+   "orig": {
+    "value": 3200,
+    "unit": "N/m2"
+   }
+  },
+  {
+   "key": "load.live_seismic",
+   "applies": "crowd",
+   "value": 2.1,
+   "unit": "kN/m2",
+   "source": "BSL",
+   "clause": "art. 85 (1), table, column 3",
+   "orig": {
+    "value": 2100,
+    "unit": "N/m2"
+   }
+  },
+  {
+   "key": "load.live_frame",
+   "applies": "parking_cars",
+   "value": 3.9,
+   "unit": "kN/m2",
+   "source": "BSL",
+   "clause": "art. 85 (1), table, column 2",
+   "orig": {
+    "value": 3900,
+    "unit": "N/m2"
+   }
+  },
+  {
+   "key": "load.live_seismic",
+   "applies": "parking_cars",
+   "value": 2.0,
+   "unit": "kN/m2",
+   "source": "BSL",
+   "clause": "art. 85 (1), table, column 3",
+   "orig": {
+    "value": 2000,
+    "unit": "N/m2"
+   }
+  },
+  {
+   "key": "load.snow_weight",
+   "applies": "outside_heavy_snow_areas",
+   "value": 2.0,
+   "unit": "kN/m3",
+   "bound": ">=",
+   "source": "BSL",
+   "clause": "art. 86 (2)",
+   "orig": {
+    "value": 20,
+    "unit": "N/m2 per cm"
+   }
+  },
+  {
+   "key": "load.wind_speed",
+   "applies": "by_place",
+   "value": 30,
+   "unit": "m/s",
+   "source": "BSL",
+   "clause": "art. 87 (2)",
+   "to": 46
+  },
+  {
+   "key": "cover.concrete",
+   "applies": "wall_floor",
+   "value": 20,
+   "unit": "mm",
+   "bound": ">=",
+   "source": "BSL",
+   "clause": "art. 79 (1)"
+  },
+  {
+   "key": "cover.concrete",
+   "applies": "bearing_wall_column_beam",
+   "value": 30,
+   "unit": "mm",
+   "bound": ">=",
+   "source": "BSL",
+   "clause": "art. 79 (1)"
+  },
+  {
+   "key": "cover.concrete",
+   "applies": "touching_ground",
+   "value": 40,
+   "unit": "mm",
+   "bound": ">=",
+   "source": "BSL",
+   "clause": "art. 79 (1)"
+  },
+  {
+   "key": "cover.concrete",
+   "applies": "foundation",
+   "value": 60,
+   "unit": "mm",
+   "bound": ">=",
+   "source": "BSL",
+   "clause": "art. 79 (1)"
+  },
+  {
+   "key": "cover.concrete",
+   "applies": "steel_in_concrete",
+   "value": 50,
+   "unit": "mm",
+   "bound": ">=",
+   "source": "BSL",
+   "clause": "art. 79-3 (1)"
+  },
+  {
+   "key": "concrete.strength_min",
+   "applies": "reinforced",
+   "value": 12,
+   "unit": "N/mm2",
+   "bound": ">=",
+   "source": "BSL",
+   "clause": "art. 74 (1) no. 1"
+  },
+  {
+   "key": "concrete.strength_min",
+   "applies": "lightweight",
+   "value": 9,
+   "unit": "N/mm2",
+   "bound": ">=",
+   "source": "BSL",
+   "clause": "art. 74 (1) no. 1"
+  },
+  {
+   "key": "slab.thickness_min",
+   "applies": "",
+   "value": 80,
+   "unit": "mm",
+   "bound": ">=",
+   "source": "BSL",
+   "clause": "art. 77-2 (1) no. 1",
+   "note": "law_has_exception"
+  },
+  {
+   "key": "slab.span_ratio_min",
+   "applies": "",
+   "value": 0.025,
+   "unit": "ratio",
+   "bound": ">=",
+   "source": "BSL",
+   "clause": "art. 77-2 (1) no. 1",
+   "orig": {
+    "value": 40,
+    "unit": "1/x"
+   },
+   "note": "law_has_exception"
+  },
+  {
+   "key": "wall.thickness_min",
+   "applies": "concrete_bearing_wall",
+   "value": 120,
+   "unit": "mm",
+   "bound": ">=",
+   "source": "BSL",
+   "clause": "art. 78-2 (1) no. 1"
+  },
+  {
+   "key": "wall.thickness_min",
+   "applies": "reinforced_block_wall",
+   "value": 150,
+   "unit": "mm",
+   "bound": ">=",
+   "source": "BSL",
+   "clause": "art. 62-4 (3)"
+  },
+  {
+   "key": "column.size_min",
+   "applies": "timber_ground_floor_3_storeys",
+   "value": 135,
+   "unit": "mm",
+   "bound": ">=",
+   "source": "BSL",
+   "clause": "art. 43 (2)",
+   "note": "law_has_exception"
+  },
+  {
+   "key": "column.slenderness_max",
+   "applies": "timber",
+   "value": 150,
+   "unit": "ratio",
+   "bound": "<=",
+   "source": "BSL",
+   "clause": "art. 43 (6)"
+  },
+  {
+   "key": "column.slenderness_max",
+   "applies": "steel_column",
+   "value": 200,
+   "unit": "ratio",
+   "bound": "<=",
+   "source": "BSL",
+   "clause": "art. 65"
+  },
+  {
+   "key": "column.slenderness_max",
+   "applies": "steel_other_compression",
+   "value": 250,
+   "unit": "ratio",
+   "bound": "<=",
+   "source": "BSL",
+   "clause": "art. 65"
+  },
+  {
+   "key": "column.rebar_ratio_min",
+   "applies": "",
+   "value": 0.008,
+   "unit": "ratio",
+   "bound": ">=",
+   "source": "BSL",
+   "clause": "art. 77 no. 6"
+  },
+  {
+   "key": "column.bars_min",
+   "applies": "",
+   "value": 4,
+   "unit": "count",
+   "bound": ">=",
+   "source": "BSL",
+   "clause": "art. 77 no. 1"
+  },
+  {
+   "key": "column.tie_diameter_min",
+   "applies": "",
+   "value": 6,
+   "unit": "mm",
+   "bound": ">=",
+   "source": "BSL",
+   "clause": "art. 77 no. 3"
+  },
+  {
+   "key": "column.tie_spacing_max",
+   "applies": "",
+   "value": 150,
+   "unit": "mm",
+   "bound": "<=",
+   "source": "BSL",
+   "clause": "art. 77 no. 3"
+  },
+  {
+   "key": "column.tie_spacing_max",
+   "applies": "near_beam",
+   "value": 100,
+   "unit": "mm",
+   "bound": "<=",
+   "source": "BSL",
+   "clause": "art. 77 no. 3"
+  },
+  {
+   "key": "rebar.lap_min",
+   "applies": "lowest_tension",
+   "value": 25,
+   "unit": "diameters",
+   "bound": ">=",
+   "source": "BSL",
+   "clause": "art. 73 (2)"
+  },
+  {
+   "key": "rebar.lap_min",
+   "applies": "other_places",
+   "value": 40,
+   "unit": "diameters",
+   "bound": ">=",
+   "source": "BSL",
+   "clause": "art. 73 (2)",
+   "note": "law_has_exception"
+  },
+  {
+   "key": "rebar.anchorage_min",
+   "applies": "beam_into_column",
+   "value": 40,
+   "unit": "diameters",
+   "bound": ">=",
+   "source": "BSL",
+   "clause": "art. 73 (3)",
+   "note": "law_has_exception"
+  },
+  {
+   "key": "fire.resistance",
+   "applies": "column_beam_storeys_1_4",
+   "value": 60,
+   "unit": "min",
+   "bound": ">=",
+   "source": "BSL",
+   "clause": "art. 107 no. 1"
+  },
+  {
+   "key": "fire.resistance",
+   "applies": "column_beam_storeys_5_9",
+   "value": 90,
+   "unit": "min",
+   "bound": ">=",
+   "source": "BSL",
+   "clause": "art. 107 no. 1"
+  },
+  {
+   "key": "fire.resistance",
+   "applies": "column_beam_storeys_10_14",
+   "value": 120,
+   "unit": "min",
+   "bound": ">=",
+   "source": "BSL",
+   "clause": "art. 107 no. 1"
+  },
+  {
+   "key": "fire.resistance",
+   "applies": "column_beam_storeys_15_19",
+   "value": 150,
+   "unit": "min",
+   "bound": ">=",
+   "source": "BSL",
+   "clause": "art. 107 no. 1"
+  },
+  {
+   "key": "fire.resistance",
+   "applies": "column_beam_storeys_20_up",
+   "value": 180,
+   "unit": "min",
+   "bound": ">=",
+   "source": "BSL",
+   "clause": "art. 107 no. 1"
+  },
+  {
+   "key": "fire.resistance",
+   "applies": "bearing_wall_floor_storeys_1_4",
+   "value": 60,
+   "unit": "min",
+   "bound": ">=",
+   "source": "BSL",
+   "clause": "art. 107 no. 1"
+  },
+  {
+   "key": "fire.resistance",
+   "applies": "bearing_wall_floor_storeys_5_9",
+   "value": 90,
+   "unit": "min",
+   "bound": ">=",
+   "source": "BSL",
+   "clause": "art. 107 no. 1"
+  },
+  {
+   "key": "fire.resistance",
+   "applies": "bearing_wall_floor_storeys_10_up",
+   "value": 120,
+   "unit": "min",
+   "bound": ">=",
+   "source": "BSL",
+   "clause": "art. 107 no. 1"
+  },
+  {
+   "key": "fire.resistance",
+   "applies": "roof_stair",
+   "value": 30,
+   "unit": "min",
+   "bound": ">=",
+   "source": "BSL",
+   "clause": "art. 107 no. 1"
+  }
+ ],
+ "ask": [],
+ "links": [
+  "BSL"
+ ]
+}

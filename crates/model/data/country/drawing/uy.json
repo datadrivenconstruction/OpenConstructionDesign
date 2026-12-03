@@ -1,0 +1,53 @@
+{
+ "id": "uy",
+ "parent": "generic",
+ "level": "country",
+ "sources": {
+  "D318": {
+   "title": "Decree 318/995 on survey plans",
+   "edition": "1995",
+   "url": "https://www.impo.com.uy/bases/decretos/318-1995",
+   "licence": "Open Data License - Uruguay 0.1",
+   "attribution": "Source: IMPO, Decree 318/995, Licencia de Datos Abiertos - Uruguay; values taken out of the text",
+   "read_on": "2026-12-03",
+   "may_ship": "yes"
+  }
+ },
+ "values": [
+  {
+   "key": "frame.left",
+   "value": 25,
+   "unit": "mm",
+   "source": "D318",
+   "clause": "art. 33",
+   "applies": "survey_plan"
+  },
+  {
+   "key": "frame.other",
+   "value": 10,
+   "unit": "mm",
+   "source": "D318",
+   "clause": "art. 33",
+   "applies": "survey_plan"
+  },
+  {
+   "key": "text.height_min",
+   "value": 1.8,
+   "unit": "mm",
+   "source": "D318",
+   "clause": "art. 35",
+   "bound": ">=",
+   "applies": "survey_plan"
+  },
+  {
+   "key": "scale.bar",
+   "word": "yes",
+   "unit": "",
+   "source": "D318",
+   "clause": "art. 34",
+   "applies": "survey_plan"
+  }
+ ],
+ "ask": [],
+ "links": []
+}

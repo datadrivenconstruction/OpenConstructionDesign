@@ -1,0 +1,281 @@
+{
+ "id": "nl",
+ "parent": "eu",
+ "level": "country",
+ "sources": {
+  "BBL": {
+   "title": "Decree on structures in the living environment (Bbl)",
+   "edition": "text in force from 2026-07-01, new buildings (chapter 4)",
+   "url": "https://wetten.overheid.nl/BWBR0041297/",
+   "licence": "CC0 1.0 (Dutch national law database)",
+   "attribution": "Source: Dutch national law database (Basiswettenbestand), CC0 1.0",
+   "read_on": "2026-12-03",
+   "may_ship": "yes"
+  }
+ },
+ "values": [
+  {
+   "key": "room.height_min",
+   "applies": "habitable",
+   "typology": [
+    "house",
+    "apartment",
+    "apartment_section"
+   ],
+   "room_kind": [
+    "living",
+    "bedroom"
+   ],
+   "value": 2.6,
+   "unit": "m",
+   "bound": ">=",
+   "source": "BBL",
+   "clause": "Art. 4.164 (4), table 4.162"
+  },
+  {
+   "key": "room.width_min",
+   "applies": "habitable",
+   "typology": [
+    "house",
+    "apartment",
+    "apartment_section"
+   ],
+   "room_kind": [
+    "living",
+    "bedroom"
+   ],
+   "value": 1.8,
+   "unit": "m",
+   "bound": ">=",
+   "source": "BBL",
+   "clause": "Art. 4.164 (2)"
+  },
+  {
+   "key": "room.area_min",
+   "applies": "living_zone",
+   "value": 5.0,
+   "unit": "m2",
+   "bound": ">=",
+   "source": "BBL",
+   "clause": "Art. 4.164 (1)"
+  },
+  {
+   "key": "stair.width_min",
+   "value": 0.8,
+   "unit": "m",
+   "bound": ">=",
+   "source": "BBL",
+   "clause": "Art. 4.26, table 4.26"
+  },
+  {
+   "key": "stair.headroom_min",
+   "applies": "dwelling",
+   "typology": [
+    "house"
+   ],
+   "value": 2.3,
+   "unit": "m",
+   "bound": ">=",
+   "source": "BBL",
+   "clause": "Art. 4.26, table 4.26"
+  },
+  {
+   "key": "stair.headroom_min",
+   "applies": "not_dwelling",
+   "typology": [
+    "office",
+    "school"
+   ],
+   "value": 2.1,
+   "unit": "m",
+   "bound": ">=",
+   "source": "BBL",
+   "clause": "Art. 4.26, table 4.26"
+  },
+  {
+   "key": "stair.riser_max",
+   "applies": "dwelling",
+   "typology": [
+    "house"
+   ],
+   "value": 0.188,
+   "unit": "m",
+   "bound": "<=",
+   "source": "BBL",
+   "clause": "Art. 4.26, table 4.26"
+  },
+  {
+   "key": "stair.riser_max",
+   "applies": "not_dwelling",
+   "typology": [
+    "office",
+    "school"
+   ],
+   "value": 0.21,
+   "unit": "m",
+   "bound": "<=",
+   "source": "BBL",
+   "clause": "Art. 4.26, table 4.26"
+  },
+  {
+   "key": "stair.tread_min",
+   "applies": "dwelling",
+   "typology": [
+    "house"
+   ],
+   "value": 0.22,
+   "unit": "m",
+   "bound": ">=",
+   "source": "BBL",
+   "clause": "Art. 4.26, table 4.26"
+  },
+  {
+   "key": "stair.tread_min",
+   "applies": "not_dwelling",
+   "typology": [
+    "office",
+    "school"
+   ],
+   "value": 0.185,
+   "unit": "m",
+   "bound": ">=",
+   "source": "BBL",
+   "clause": "Art. 4.26, table 4.26"
+  },
+  {
+   "key": "stair.flight_rise_max",
+   "value": 4.0,
+   "unit": "m",
+   "bound": "<=",
+   "source": "BBL",
+   "clause": "Art. 4.26 (2)"
+  },
+  {
+   "key": "stair.handrail_height",
+   "value": 0.8,
+   "to": 1.0,
+   "unit": "m",
+   "source": "BBL",
+   "clause": "Art. 4.28 (1)"
+  },
+  {
+   "key": "corridor.width_min",
+   "room_kind": [
+    "corridor"
+   ],
+   "value": 0.85,
+   "unit": "m",
+   "bound": ">=",
+   "source": "BBL",
+   "clause": "Art. 4.181 (1)"
+  },
+  {
+   "key": "corridor.width_min",
+   "applies": "common",
+   "value": 1.2,
+   "unit": "m",
+   "bound": ">=",
+   "source": "BBL",
+   "clause": "Art. 4.181 (2)"
+  },
+  {
+   "key": "guard.height_min",
+   "applies": "floor_edge",
+   "value": 1.0,
+   "unit": "m",
+   "bound": ">=",
+   "source": "BBL",
+   "clause": "Art. 4.21 (1)"
+  },
+  {
+   "key": "guard.height_min",
+   "applies": "drop_over_13m",
+   "value": 1.2,
+   "unit": "m",
+   "bound": ">=",
+   "source": "BBL",
+   "clause": "Art. 4.21 (2)"
+  },
+  {
+   "key": "guard.height_min",
+   "applies": "stairs",
+   "value": 0.85,
+   "unit": "m",
+   "bound": ">=",
+   "source": "BBL",
+   "clause": "Art. 4.21 (5)"
+  },
+  {
+   "key": "guard.drop_min",
+   "value": 1.0,
+   "unit": "m",
+   "bound": ">",
+   "source": "BBL",
+   "clause": "Art. 4.20"
+  },
+  {
+   "key": "guard.gap_max",
+   "applies": "low_part",
+   "value": 0.1,
+   "unit": "m",
+   "bound": "<=",
+   "source": "BBL",
+   "clause": "Art. 4.22 (2)"
+  },
+  {
+   "key": "ramp.width_min",
+   "value": 1.1,
+   "unit": "m",
+   "bound": ">=",
+   "source": "BBL",
+   "clause": "Art. 4.30"
+  },
+  {
+   "key": "ramp.slope_max",
+   "applies": "rise_over_05",
+   "value": 0.05,
+   "orig": {
+    "value": 20,
+    "unit": "1:n"
+   },
+   "unit": "ratio",
+   "bound": "<=",
+   "source": "BBL",
+   "clause": "Art. 4.30 e"
+  },
+  {
+   "key": "access.door_width_min",
+   "value": 0.85,
+   "unit": "m",
+   "bound": ">=",
+   "source": "BBL",
+   "clause": "Art. 4.180 (1)"
+  },
+  {
+   "key": "access.route_width_min",
+   "value": 0.85,
+   "unit": "m",
+   "bound": ">=",
+   "source": "BBL",
+   "clause": "Art. 4.181 (1)"
+  },
+  {
+   "key": "access.ramp_rise_max",
+   "value": 1.0,
+   "unit": "m",
+   "bound": "<=",
+   "source": "BBL",
+   "clause": "Art. 4.30"
+  },
+  {
+   "key": "access.ramp_landing_min",
+   "value": 1.4,
+   "unit": "m",
+   "bound": ">=",
+   "source": "BBL",
+   "clause": "Art. 4.31"
+  }
+ ],
+ "ask": [],
+ "links": []
+}

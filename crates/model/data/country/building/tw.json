@@ -1,0 +1,295 @@
+{
+ "id": "tw",
+ "parent": "generic",
+ "level": "country",
+ "sources": {
+  "TBR": {
+   "title": "Building Technical Regulations, building design and construction",
+   "edition": "as amended 2026-02-23",
+   "url": "https://law.moj.gov.tw/LawClass/LawAll.aspx?pcode=D0070115",
+   "licence": "Open Government Data License 1.0 (Taiwan)",
+   "attribution": "Source: Laws and Regulations Database, Ministry of Justice, OGDL 1.0",
+   "read_on": "2026-12-03",
+   "may_ship": "yes"
+  }
+ },
+ "values": [
+  {
+   "key": "room.height_min",
+   "applies": "habitable",
+   "typology": [
+    "house",
+    "apartment",
+    "apartment_section"
+   ],
+   "room_kind": [
+    "living",
+    "bedroom",
+    "bath",
+    "wc"
+   ],
+   "value": 2.1,
+   "unit": "m",
+   "bound": ">=",
+   "source": "TBR",
+   "clause": "Art. 32 (2)"
+  },
+  {
+   "key": "room.height_min",
+   "applies": "office",
+   "typology": [
+    "office"
+   ],
+   "room_kind": [
+    "office",
+    "meeting"
+   ],
+   "value": 2.1,
+   "unit": "m",
+   "bound": ">=",
+   "source": "TBR",
+   "clause": "Art. 32 (2)"
+  },
+  {
+   "key": "room.height_min",
+   "applies": "school",
+   "typology": [
+    "school"
+   ],
+   "room_kind": [
+    "classroom"
+   ],
+   "value": 3.0,
+   "unit": "m",
+   "bound": ">=",
+   "source": "TBR",
+   "clause": "Art. 32 (1)"
+  },
+  {
+   "key": "stair.width_min",
+   "applies": "not_school",
+   "typology": [
+    "house",
+    "apartment",
+    "apartment_section",
+    "office"
+   ],
+   "value": 0.75,
+   "unit": "m",
+   "bound": ">=",
+   "source": "TBR",
+   "clause": "Art. 33, table, row 4",
+   "note": "least"
+  },
+  {
+   "key": "stair.width_min",
+   "applies": "large_floor",
+   "value": 1.2,
+   "unit": "m",
+   "bound": ">=",
+   "source": "TBR",
+   "clause": "Art. 33, table, row 3"
+  },
+  {
+   "key": "stair.width_min",
+   "applies": "school",
+   "typology": [
+    "school"
+   ],
+   "value": 1.4,
+   "unit": "m",
+   "bound": ">=",
+   "source": "TBR",
+   "clause": "Art. 33, table, row 2"
+  },
+  {
+   "key": "stair.riser_max",
+   "applies": "not_school",
+   "typology": [
+    "house",
+    "apartment",
+    "apartment_section",
+    "office"
+   ],
+   "value": 0.2,
+   "unit": "m",
+   "bound": "<=",
+   "source": "TBR",
+   "clause": "Art. 33, table, rows 3 and 4",
+   "note": "least"
+  },
+  {
+   "key": "stair.riser_max",
+   "applies": "school",
+   "typology": [
+    "school"
+   ],
+   "value": 0.18,
+   "unit": "m",
+   "bound": "<=",
+   "source": "TBR",
+   "clause": "Art. 33, table, row 2"
+  },
+  {
+   "key": "stair.riser_max",
+   "applies": "primary_school",
+   "value": 0.16,
+   "unit": "m",
+   "bound": "<=",
+   "source": "TBR",
+   "clause": "Art. 33, table, row 1"
+  },
+  {
+   "key": "stair.tread_min",
+   "applies": "not_school",
+   "typology": [
+    "house",
+    "apartment",
+    "apartment_section",
+    "office"
+   ],
+   "value": 0.21,
+   "unit": "m",
+   "bound": ">=",
+   "source": "TBR",
+   "clause": "Art. 33, table, row 4",
+   "note": "least"
+  },
+  {
+   "key": "stair.tread_min",
+   "applies": "large_floor",
+   "value": 0.24,
+   "unit": "m",
+   "bound": ">=",
+   "source": "TBR",
+   "clause": "Art. 33, table, row 3"
+  },
+  {
+   "key": "stair.tread_min",
+   "applies": "school",
+   "typology": [
+    "school"
+   ],
+   "value": 0.26,
+   "unit": "m",
+   "bound": ">=",
+   "source": "TBR",
+   "clause": "Art. 33, table, row 2"
+  },
+  {
+   "key": "stair.flight_rise_max",
+   "applies": "other",
+   "value": 4.0,
+   "unit": "m",
+   "bound": "<=",
+   "source": "TBR",
+   "clause": "Art. 34"
+  },
+  {
+   "key": "stair.flight_rise_max",
+   "applies": "school",
+   "value": 3.0,
+   "unit": "m",
+   "bound": "<=",
+   "source": "TBR",
+   "clause": "Art. 34"
+  },
+  {
+   "key": "stair.headroom_min",
+   "value": 1.9,
+   "unit": "m",
+   "bound": ">=",
+   "source": "TBR",
+   "clause": "Art. 35"
+  },
+  {
+   "key": "stair.handrail_height",
+   "value": 0.75,
+   "unit": "m",
+   "bound": ">=",
+   "source": "TBR",
+   "clause": "Art. 36"
+  },
+  {
+   "key": "guard.height_min",
+   "applies": "balcony",
+   "value": 1.1,
+   "unit": "m",
+   "bound": ">=",
+   "source": "TBR",
+   "clause": "Art. 38"
+  },
+  {
+   "key": "guard.height_min",
+   "applies": "ten_storeys",
+   "value": 1.2,
+   "unit": "m",
+   "bound": ">=",
+   "source": "TBR",
+   "clause": "Art. 38"
+  },
+  {
+   "key": "ramp.slope_max",
+   "value": 0.125,
+   "orig": {
+    "value": 8,
+    "unit": "1:n"
+   },
+   "unit": "ratio",
+   "bound": "<=",
+   "source": "TBR",
+   "clause": "Art. 39 (1)"
+  },
+  {
+   "key": "corridor.width_min",
+   "applies": "school",
+   "typology": [
+    "school"
+   ],
+   "room_kind": [
+    "corridor"
+   ],
+   "value": 1.8,
+   "unit": "m",
+   "bound": ">=",
+   "source": "TBR",
+   "clause": "Art. 92 (1), table, row 1"
+  },
+  {
+   "key": "corridor.width_min",
+   "applies": "school_both_sides",
+   "value": 2.4,
+   "unit": "m",
+   "bound": ">=",
+   "source": "TBR",
+   "clause": "Art. 92 (1), table, row 1"
+  },
+  {
+   "key": "corridor.width_min",
+   "applies": "office",
+   "typology": [
+    "office"
+   ],
+   "room_kind": [
+    "corridor"
+   ],
+   "value": 1.2,
+   "unit": "m",
+   "bound": ">=",
+   "source": "TBR",
+   "clause": "Art. 92 (1), table, row 3",
+   "note": "least"
+  },
+  {
+   "key": "corridor.width_min",
+   "applies": "large_floor_both_sides",
+   "value": 1.6,
+   "unit": "m",
+   "bound": ">=",
+   "source": "TBR",
+   "clause": "Art. 92 (1), table, row 3"
+  }
+ ],
+ "ask": [],
+ "links": []
+}

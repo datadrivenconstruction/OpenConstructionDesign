@@ -1,0 +1,190 @@
+{
+ "id": "us",
+ "parent": "generic",
+ "level": "country",
+ "sources": {
+  "HUD": {
+   "title": "24 CFR part 3280, manufactured homes",
+   "edition": "2026",
+   "url": "https://www.ecfr.gov/current/title-24/subtitle-B/chapter-XX/part-3280",
+   "licence": "Public domain (US federal law)",
+   "attribution": "Source: eCFR, US federal law, public domain",
+   "read_on": "2026-12-03",
+   "may_ship": "yes"
+  },
+  "MPS": {
+   "title": "24 CFR 200.926e, HUD one and two family houses",
+   "edition": "2026",
+   "url": "https://www.ecfr.gov/current/title-24/section-200.926e",
+   "licence": "Public domain (US federal law)",
+   "attribution": "Source: eCFR, US federal law, public domain",
+   "read_on": "2026-12-03",
+   "may_ship": "yes"
+  }
+ },
+ "values": [
+  {
+   "key": "load.snow_roof",
+   "applies": "manufactured_home",
+   "value": 1.915,
+   "unit": "kN/m2",
+   "bound": ">=",
+   "source": "HUD",
+   "clause": "§ 3280.305 (c)(3)(i)",
+   "zone": "North Zone",
+   "orig": {
+    "value": 40,
+    "unit": "psf"
+   }
+  },
+  {
+   "key": "load.snow_roof",
+   "applies": "manufactured_home",
+   "value": 1.436,
+   "unit": "kN/m2",
+   "bound": ">=",
+   "source": "HUD",
+   "clause": "§ 3280.305 (c)(3)(i)",
+   "zone": "Middle Zone",
+   "orig": {
+    "value": 30,
+    "unit": "psf"
+   }
+  },
+  {
+   "key": "load.snow_roof",
+   "applies": "manufactured_home",
+   "value": 0.958,
+   "unit": "kN/m2",
+   "bound": ">=",
+   "source": "HUD",
+   "clause": "§ 3280.305 (c)(3)(i)",
+   "zone": "South Zone",
+   "orig": {
+    "value": 20,
+    "unit": "psf"
+   }
+  },
+  {
+   "key": "load.live",
+   "applies": "manufactured_home_floor",
+   "value": 1.915,
+   "unit": "kN/m2",
+   "bound": ">=",
+   "source": "HUD",
+   "clause": "§ 3280.305 (g)(1)",
+   "orig": {
+    "value": 40,
+    "unit": "psf"
+   }
+  },
+  {
+   "key": "load.wind_pressure",
+   "applies": "manufactured_home",
+   "value": 0.718,
+   "unit": "kN/m2",
+   "bound": ">=",
+   "source": "HUD",
+   "clause": "§ 3280.305 (c)(1)(i)",
+   "zone": "Wind Zone I",
+   "orig": {
+    "value": 15,
+    "unit": "psf"
+   }
+  },
+  {
+   "key": "load.wind_speed",
+   "applies": "manufactured_home",
+   "value": 44.7,
+   "unit": "m/s",
+   "source": "HUD",
+   "clause": "§ 3280.305 (c)(2)(ii)",
+   "zone": "Wind Zone II",
+   "orig": {
+    "value": 100,
+    "unit": "mph"
+   },
+   "note": "fastest_mile"
+  },
+  {
+   "key": "deflection.ratio_max",
+   "applies": "manufactured_home_floor",
+   "value": 0.004167,
+   "unit": "ratio",
+   "bound": "<=",
+   "source": "HUD",
+   "clause": "§ 3280.305 (d)(1)",
+   "orig": {
+    "value": 240,
+    "unit": "1/x"
+   }
+  },
+  {
+   "key": "deflection.ratio_max",
+   "applies": "manufactured_home_roof",
+   "value": 0.005556,
+   "unit": "ratio",
+   "bound": "<=",
+   "source": "HUD",
+   "clause": "§ 3280.305 (d)(1)",
+   "orig": {
+    "value": 180,
+    "unit": "1/x"
+   }
+  },
+  {
+   "key": "load.live",
+   "applies": "hud_house_roof_to_3_12",
+   "value": 0.958,
+   "unit": "kN/m2",
+   "source": "MPS",
+   "clause": "§ 200.926e (a)",
+   "orig": {
+    "value": 20,
+    "unit": "psf"
+   }
+  },
+  {
+   "key": "load.live",
+   "applies": "hud_house_roof_over_3_12",
+   "value": 0.718,
+   "unit": "kN/m2",
+   "source": "MPS",
+   "clause": "§ 200.926e (a)",
+   "orig": {
+    "value": 15,
+    "unit": "psf"
+   }
+  },
+  {
+   "key": "load.live",
+   "applies": "hud_house_roof_deck",
+   "value": 1.915,
+   "unit": "kN/m2",
+   "source": "MPS",
+   "clause": "§ 200.926e (a)",
+   "orig": {
+    "value": 40,
+    "unit": "psf"
+   }
+  },
+  {
+   "key": "foundation.depth_min",
+   "applies": "hud_house",
+   "value": 0.152,
+   "unit": "m",
+   "bound": ">=",
+   "source": "MPS",
+   "clause": "§ 200.926e (f)",
+   "note": "and_frost_line",
+   "orig": {
+    "value": 6,
+    "unit": "in"
+   }
+  }
+ ],
+ "ask": [],
+ "links": [
+  "HUD"
+ ]
+}

@@ -1,0 +1,32 @@
+{
+ "id": "ar",
+ "parent": "generic",
+ "level": "country",
+ "sources": {
+  "RT": {
+   "title": "Buenos Aires building code, technical rule RT-020100-010300-00, format and content of the documents",
+   "edition": "version 2, May 2020",
+   "url": "https://static.buenosaires.gob.ar/sites/default/files/media/document/2020/06/23/0248f6ac1e04571de9e2a79bd9b69c01d487402f.pdf",
+   "licence": "CC BY 2.5 AR named on data.buenosaires.gob.ar for buenosaires.gob.ar; the file itself names none",
+   "attribution": "",
+   "read_on": "2026-12-03",
+   "may_ship": "lawyer_check"
+  }
+ },
+ "values": [],
+ "ask": [
+  {
+   "key": "plan.scale",
+   "source": "RT"
+  },
+  {
+   "key": "section.scale",
+   "source": "RT"
+  },
+  {
+   "key": "set.contents",
+   "source": "RT"
+  }
+ ],
+ "links": []
+}

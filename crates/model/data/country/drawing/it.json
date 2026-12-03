@@ -1,0 +1,28 @@
+{
+ "id": "it",
+ "parent": "eu",
+ "level": "country",
+ "sources": {
+  "I7": {
+   "title": "Legislative Decree 36/2023, Annex I.7, project documents of public works",
+   "edition": "page did not show the annex text",
+   "url": "https://www.normattiva.it/uri-res/N2Ls?urn:nir:stato:decreto.legislativo:2023-03-31;36",
+   "licence": "CC BY 4.0",
+   "attribution": "Source: Normattiva, CC BY 4.0; not an official text",
+   "read_on": "2026-12-03",
+   "may_ship": "lawyer_check"
+  }
+ },
+ "values": [],
+ "ask": [
+  {
+   "key": "plan.scale",
+   "source": "I7"
+  },
+  {
+   "key": "set.contents",
+   "source": "I7"
+  }
+ ],
+ "links": []
+}
