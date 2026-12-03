@@ -320,7 +320,7 @@ pub(super) fn category_fields(cat: &str) -> Option<J> {
         "comp" => json!({"create": ["type comp_type ref", "at [x,y,z]", "rotation", "host wall/floor/ceiling ref", level], "edit": ["parameters, replace_type, own fields: level, at, rotation, mirror"]}),
         "ceiling" => json!({"create": ["outer", "holes", "height above the level", "type slab_type ref or name", level], "edit": ["parameters, replace_type, own fields: level, outer, holes, height"]}),
         "roof" => json!({"create": ["ring [[x,y],...]", "slope degrees for all edges, none for flat", "overhang", "offset", "type slab_type ref or name", level], "edit": ["parameters, replace_type, own fields: slope in degrees, slopes per edge, ring, overhang, offset, fascia, level"]}),
-        "stair" => json!({"create": ["origin [x,y]", "angle", "shape straight|l|u|spiral (l, u: left, first; u: gap; spiral: radius and core in m, turn in rad)", level, "top_level"], "edit": ["parameters, own fields: material, level, top_level, origin, angle, width, tread, max_riser, stair_shape"]}),
+        "stair" => json!({"create": ["origin [x,y]", "angle in rad", "shape straight|l|u|spiral (l, u: left, first; u: gap; spiral: radius and core in m, turn in rad)", level, "top_level"], "edit": ["parameters, own fields: material, level, top_level, origin, angle in deg, width, tread, max_riser, stair_shape"]}),
         "mep" => json!({"create": ["system mep_system ref", "points [[x,y,z],...] absolute", "domain pipe|duct|tray|conduit (default pipe)", "pipe: dn, material", "duct/tray: width and height, or diameter for a round duct", "conduit: diameter", level], "edit": ["parameters, own fields: slope in percent, points, dn, material, system"], "prefer": "route_mep, supply_fixtures and power_devices route whole networks: state the intent, never hand-place points"}),
         "curtain" => json!({"create": ["a [x,y]", "b [x,y]", "height", "name", "spacing [u,v]", "mullion [w,d]", level], "edit": ["level", "name", "offset"]}),
         "railing" => json!({"create": [], "edit": ["parameters, own fields: material, path, height"]}),
@@ -452,6 +452,7 @@ fn query_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
     let env = query::Env::tool(&c.ed);
     let f = query::Filter::new(&q.expr, &env);
     let hits: Vec<&Row> = matching(&all, cx, |r| f.test(r))?;
+    let unasked = super::plan::unasked_keys(&c.ed, filter);
     let (mut by_level, mut by_type, mut by_cat): (
         HashMap<String, usize>,
         HashMap<String, usize>,
@@ -469,6 +470,7 @@ fn query_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
     super::view_tools::query_card(c, &all, filter, &q.expr, &keys);
     let marks = c.marks_of(&keys);
     let set = c.sets.add_marked(keys, fields.clone(), marks);
+    c.sets.note_unasked(set, unasked);
     let cols = columns(&fields);
     let rows_iter = hits.iter().map(|r| {
         cols.iter()
@@ -966,16 +968,16 @@ struct Sum {
 fn quantities(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
     // Both arguments are optional in the schema: no target is the whole model, a bare text is a
     // filter, and no `group_by` groups by category.
-    let keys: Vec<Key> = match &a["target"] {
-        J::Null => rows::rows(&c.ed).iter().map(rows::key_of).collect(),
-        J::String(f) => c
-            .resolve_target(&super::plan::Targets::Filter(f.clone()))
-            .map_err(|e| e.0)?,
-        t => {
-            let target = target_of(c, t)?;
-            c.resolve_target(&target).map_err(|e| e.0)?
-        }
+    let target = match &a["target"] {
+        J::Null => None,
+        J::String(f) => Some(super::plan::Targets::Filter(f.clone())),
+        t => Some(target_of(c, t)?),
     };
+    let keys: Vec<Key> = match &target {
+        None => rows::rows(&c.ed).iter().map(rows::key_of).collect(),
+        Some(t) => c.resolve_target(t).map_err(|e| e.0)?,
+    };
+    let unasked = target.map(|t| super::plan::unasked_of(&c.ed, &c.sets, &t)).unwrap_or_default();
     let group_by = match a["group_by"].as_str() {
         None => "cat",
         Some("category") => "cat",
@@ -1060,6 +1062,7 @@ fn quantities(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
     let total = keys.len();
     let marks = c.marks_of(&keys);
     let set = c.sets.add_marked(keys, vec![], marks);
+    c.sets.note_unasked(set, unasked);
     let mut o = out(c);
     o.put("set", &json!(format!("s{set}")));
     o.put("total", &json!(total));

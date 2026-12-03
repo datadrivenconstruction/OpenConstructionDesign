@@ -1011,7 +1011,7 @@ fn compile(cx: &mut CompileCx<'_>, op: &PlanOp) -> Result<Vec<ModelStep>, PlanEr
         PlanOp::ReplaceType { target, to } => compile_replace(cx, target, to, &mut out)?,
         PlanOp::Create { slot0, items } => compile_create(cx, *slot0, items, &mut out)?,
         PlanOp::Delete { target } => {
-            let keys = resolve(cx, target)?;
+            let keys = resolve_change(cx, target)?;
             compile_delete(cx, &keys.iter().map(Key::el).collect::<Vec<_>>(), &mut out)?;
         }
         PlanOp::NewType(t) => compile_type(cx, t, &mut out)?,
@@ -1200,6 +1200,53 @@ pub fn resolve(cx: &CompileCx<'_>, t: &Targets) -> Result<Vec<Key>, PlanError> {
     Ok(keys)
 }
 
+/// `resolve` for a change: what a filter only did not exclude is left out and named.
+pub(super) fn resolve_change(cx: &mut CompileCx<'_>, t: &Targets) -> Result<Vec<Key>, PlanError> {
+    let mut keys = resolve(cx, t)?;
+    let unasked: HashSet<Key> = unasked_of(&*cx.ed, cx.sets, t).into_iter().collect();
+    let mut left = vec![];
+    keys.retain(|k| {
+        let keep = !unasked.contains(k);
+        if !keep {
+            left.push(*k);
+        }
+        keep
+    });
+    if let (true, Some(k)) = (keys.is_empty(), left.first()) {
+        return Err(PlanError(CmdError::wire(
+            ErrorCode::NoEffect,
+            format!("the filter only excludes: name {} as category or give its id to change it", k.cat),
+        )));
+    }
+    cx.skips.extend(left.into_iter().map(|k| Skip {
+        cat: k.cat.to_string(),
+        id: k.id,
+        why: "the filter only excludes: name this category or give the id".to_string(),
+    }));
+    Ok(keys)
+}
+
+/// [`unasked_keys`] of a filter, or those remembered by a set.
+pub fn unasked_of(ed: &Editor, sets: &Sets, t: &Targets) -> Vec<Key> {
+    match t {
+        Targets::Filter(s) => unasked_keys(ed, s),
+        Targets::Set(n) => sets.get(*n).map(|s| s.unasked.to_vec()).unwrap_or_default(),
+        _ => vec![],
+    }
+}
+
+/// Keys of kinds outside the building that a filter passes without asking for them.
+pub fn unasked_keys(ed: &Editor, text: &str) -> Vec<Key> {
+    let Ok(q) = query::parse(text) else { return vec![] };
+    let env = query::Env::tool(ed);
+    let f = query::Filter::new(&q.expr, &env);
+    rows::listed(ed)
+        .iter()
+        .filter(|r| rows::NOT_BUILDING.contains(&r.cat) && f.test(r) && !f.asks_for(r))
+        .map(rows::key_of)
+        .collect()
+}
+
 pub fn filter_keys(ed: &Editor, text: &str) -> Result<Vec<Key>, PlanError> {
     query::check_tool_numbers(text).map_err(PlanError)?;
     let q = query::parse(text).map_err(|e| PlanError(e.to_string()))?;
@@ -1291,7 +1338,7 @@ fn compile_assign(
     set: &[query::Assign],
     out: &mut Vec<ModelStep>,
 ) -> Result<(), PlanError> {
-    let keys = resolve(cx, target)?;
+    let keys = resolve_change(cx, target)?;
     let defs = cx.ed.model.params()?;
     let (ps, fields): (Vec<&query::Assign>, Vec<&query::Assign>) = set
         .iter()
@@ -1714,7 +1761,7 @@ fn compile_replace(
     to: &ElRef,
     out: &mut Vec<ModelStep>,
 ) -> Result<(), PlanError> {
-    let keys = resolve(cx, target)?;
+    let keys = resolve_change(cx, target)?;
     let to_id = id_of(cx.slots, to)?;
     let to_table = type_table(&to.cat)?;
     let mut insts = vec![];
