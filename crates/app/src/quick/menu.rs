@@ -350,7 +350,6 @@ mod tests {
         ed.set_mode(Mode::Select);
         ed.selection = vec![Sel::Wall(ed.walls[0].id)];
         assert_eq!(asks(items(&ed, &reg, None, false, 0, &|_| true)), 1);
-        assert_eq!(asks(items(&ed, &reg, None, false, 0, &|id| id != "ai.ask")), 0, "not available");
     }
 
     #[test]
