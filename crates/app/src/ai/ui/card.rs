@@ -585,17 +585,24 @@ pub fn take_goto() -> Option<[f32; 3]> {
 }
 
 /// The tags over the drawing: a square with the count (none for one element) and the arrow.
-/// A click on one asks for the camera to bring its element into the free part.
+/// A tag has an area of its own above the drawing, so a click on it never reaches the canvas
+/// (the selection stays); it asks for the camera to bring its element into the free part.
 pub fn paint_tags(p: &egui::Painter, tags: &[Tag], fill: Color32, ink: Color32) {
-    let (click, at) = p.ctx().input(|i| (i.pointer.primary_clicked(), i.pointer.interact_pos()));
-    for t in tags {
+    let ctx = p.ctx();
+    for (i, t) in tags.iter().enumerate() {
         let hit = Rect::from_center_size(t.at, vec2(TAG, TAG));
-        if at.is_some_and(|a| hit.contains(a)) {
-            p.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
-            if click {
-                GOTO.with(|g| g.set(Some(t.to)));
-                p.ctx().request_repaint();
-            }
+        let r = egui::Area::new(Id::new(("ddc.ai.card.tag", i)))
+            .order(Order::Middle)
+            .fixed_pos(hit.min)
+            .constrain(false)
+            .show(ctx, |ui| ui.allocate_rect(hit, Sense::click()))
+            .inner;
+        if r.hovered() {
+            ctx.set_cursor_icon(egui::CursorIcon::PointingHand);
+        }
+        if r.clicked() {
+            GOTO.with(|g| g.set(Some(t.to)));
+            ctx.request_repaint();
         }
         crate::ai::ghost::paint_arrow(p, &crate::ai::ghost::EdgeArrow { tip: t.at + t.dir * (TAG / 2.0 + 8.0), dir: t.dir }, fill);
         let r = Rect::from_center_size(t.at, vec2(TAG, TAG));
