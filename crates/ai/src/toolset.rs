@@ -583,11 +583,14 @@ pub fn meta_call(
                 .take(8)
                 .map(|x| format!("{} [{}]: {}", x.name, x.kind, x.summary))
                 .collect();
-            err(format!(
-                "no tool or topic '{topic}'. Closest: {}. All topics:\n{}",
+            // the list of topics is the answer: only the asked word is cut
+            let text = format!(
+                "no tool or topic '{}'. Closest: {}. All topics:\n{}",
+                crate::registry::cut(topic, 200),
                 if near.is_empty() { "none".to_string() } else { near.join("; ") },
                 index_text()
-            ))
+            );
+            ToolOutcome::error(crate::registry::CmdError::from_text(&text).wire_text())
         }
     }
 }

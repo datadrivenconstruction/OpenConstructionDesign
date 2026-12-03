@@ -389,7 +389,7 @@ impl CmdError {
     }
 
     /// Written by hand so the data fence is always the first field.
-    fn wire_text(&self) -> String {
+    pub(crate) fn wire_text(&self) -> String {
         let mut s = format!(
             "{{\"untrusted\":\"data\",\"error\":{},\"code\":\"{}\"",
             J::String(self.message.clone()),
@@ -423,7 +423,7 @@ impl CmdError {
 }
 
 /// At most `keep` characters and a mark that says how many were cut.
-fn cut(text: &str, keep: usize) -> String {
+pub(crate) fn cut(text: &str, keep: usize) -> String {
     match text.char_indices().nth(keep) {
         None => text.to_string(),
         Some((at, _)) => format!("{}…[+{} chars cut]", &text[..at], text[at..].chars().count()),
