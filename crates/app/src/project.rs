@@ -960,11 +960,6 @@ impl Editor {
             return false;
         }
         p.forced_dirty = false;
-        p.saved_head = mark.head;
-        p.saved_state = mark.state;
-        p.saved_phase = mark.phase;
-        p.saved_filters = mark.filters;
-        p.seen.set((0, false));
         true
     }
 

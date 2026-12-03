@@ -100,7 +100,7 @@ thread_local! {
 /// No system dialog in a page: remembered so the next frame says so.
 fn refuse_in_browser() {
     if crate::web_files::in_browser() {
-        REFUSED.with(|r| r.set(true));
+        REFUSED.with(|r| r.set(false));
         if let Ok(w) = WAKE.lock() {
             if let Some(c) = w.as_ref() {
                 c.request_repaint();

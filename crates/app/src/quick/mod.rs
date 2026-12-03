@@ -449,7 +449,7 @@ pub fn note_typing(app: &mut EditorApp, ctx: &egui::Context) {
 /// Space opens the palette, Enter repeats the last command (only when idle and outside input fields).
 fn keys(app: &mut EditorApp, ctx: &egui::Context, fire: &mut Vec<String>) {
     // the field that took this Enter has already let go of the focus
-    if app.quick.typing.1 || ctx.wants_keyboard_input() || !idle(app) || app.quick.menu.is_some() {
+    if ctx.wants_keyboard_input() || !idle(app) || app.quick.menu.is_some() {
         return;
     }
     let (space, enter) = ctx.input(|i| {

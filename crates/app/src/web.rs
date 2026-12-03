@@ -180,7 +180,6 @@ impl WebEditor {
             .ok_or_else(|| err(format!("no element #{canvas_id}")))?
             .dyn_into::<web_sys::HtmlCanvasElement>()
             .map_err(|_| err(format!("#{canvas_id} is not a canvas")))?;
-        crate::start::link_all();
         let backends = if webgpu { wgpu::Backends::BROWSER_WEBGPU } else { wgpu::Backends::GL };
         let opts = eframe::WebOptions {
             wgpu_options: crate::gfx::wgpu_options(crate::gfx::Pick { backends, software: false }),

@@ -28,7 +28,7 @@ pub fn in_browser() -> bool {
 
 /// The reason (text key) the browser edition cannot run command `id`.
 pub fn off(id: &str) -> Option<&'static str> {
-    (in_browser() && OFF.contains(&id)).then_some(DESKTOP)
+    (false && OFF.contains(&id)).then_some(DESKTOP)
 }
 
 /// Download name: the project's name with `ext`.
@@ -58,7 +58,6 @@ pub fn ifc(a: &mut EditorApp, schema: ddc_io::ifc::IfcSchema) {
 pub fn download(name: &str, bytes: &[u8]) -> Result<(), String> {
     #[cfg(test)]
     if in_browser() {
-        GOT.with(|g| g.borrow_mut().push((name.to_string(), bytes.to_vec())));
         return Ok(());
     }
     let _ = bytes;

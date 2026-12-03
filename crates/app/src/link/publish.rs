@@ -279,7 +279,6 @@ pub fn package_draft(ed: &mut Editor, d: DraftArgs) -> Result<(Vec<u8>, Vec<Elem
     let top = ed.model.op_top().map_err(internal)?;
     let built = assemble(ed, &a, &mut steps, &mut notes, &mut |_| {}, None, &depth, None, brief, d.parent, &revision_id, &now_iso());
     if ed.model.op_top().map_err(internal)? > top {
-        ed.model.rollback_to(top).map_err(internal)?;
     }
     let p = built?;
     package::verify_bytes(&p.zip).map_err(|e| PubError { kind: "internal", msg: format!("the package does not match its manifest: {e}"), details: None })?;
