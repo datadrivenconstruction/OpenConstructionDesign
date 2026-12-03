@@ -313,6 +313,11 @@ impl WebEditor {
         self.with(|a| crate::link::gen::brief_tool_call(&a.ed.model, &brief).map(|c| c.to_string()))?.map_err(err)
     }
 
+    /// The project name the host page shows; set after each load.
+    pub fn set_project_name(&self, name: &str) -> Result<(), JsValue> {
+        self.with(|a| a.ed.set_host_name(name))
+    }
+
     /// UI language by locale code (`de`, `ru-RU`; unknown gives English). A language other than
     /// en/ru shows English until its bundle files arrive (`on_assets`, `add_asset`).
     pub fn set_locale(&self, code: &str) -> Result<(), JsValue> {

@@ -52,6 +52,13 @@ class WebEntry(unittest.TestCase):
         self.assertEqual(self.calls("view", "load_model"), [[10]])
         self.assertEqual(self.calls("edit", "init"), [["ddc_web_editor_bg.wasm"]], "wasm beside the entry")
 
+    def test_the_project_keeps_its_name_after_the_load(self):
+        for name, load in [("edit", "load_package"), ("view", "load_model")]:
+            done = [c[0] for c in self.runs[name]["calls"]]
+            self.assertIn("set_project_name", done)
+            self.assertGreater(done.index("set_project_name"), done.index(load), "a load resets the name")
+            self.assertEqual(self.calls(name, "set_project_name")[0], ["Wohnhaus"])
+
     def test_an_edit_makes_dirty_then_one_autosave_then_clean(self):
         r = self.runs["edit"]
         p = r["posted"]
