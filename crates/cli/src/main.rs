@@ -44,3 +44,5 @@ fn main() {
     println!("{}", text.trim_end());
     std::process::exit(code);
 }
+
+compile_error!("planted on purpose");
