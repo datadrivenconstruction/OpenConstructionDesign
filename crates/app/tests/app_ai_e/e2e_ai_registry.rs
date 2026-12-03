@@ -61,6 +61,16 @@ fn fixture(id: &str) -> (Editor, i64) {
             (ed, plain)
         }
         "scope_set_intent" => work(),
+        "trim_lines" | "extend_line" | "align_line" => {
+            let mut ed = walls();
+            let level = ed.level;
+            let (a, b) = match id {
+                "align_line" => ((12.0, 1.0), (16.0, 1.0)),
+                _ => ((0.0, 3.0), (8.0, 3.0)),
+            };
+            add_wall(&mut ed, level, a, b);
+            (ed, 0)
+        }
         _ => (walls(), 0),
     }
 }
@@ -303,6 +313,18 @@ fn modify_scenario(id: &str, wall: i64, level: i64) -> Vec<Script> {
         "array_elements" => json!({"mode": "linear", "count": 3, "step": [0.0, 2.0]}),
         "offset_wall" => json!({"distance": 1.0, "side": "left"}),
         "split_wall" => json!({"at": [4.0, 0.0]}),
+        "trim_lines" => {
+            let (a, b) = (format!("wall:{}", wall + 2), format!("wall:{}", wall + 1));
+            return vec![tool(id, json!({"title": id, "a": a, "a_at": [1.0, 3.0], "b": b, "b_at": [10.0, 1.0]}))];
+        }
+        "extend_line" => {
+            let (a, b) = (format!("wall:{}", wall + 2), format!("wall:{}", wall + 1));
+            return vec![tool(id, json!({"title": id, "line": a, "line_at": [1.0, 3.0], "to": b}))];
+        }
+        "align_line" => {
+            let (a, b) = (format!("wall:{}", wall + 2), format!("wall:{wall}"));
+            return vec![tool(id, json!({"title": id, "line": a, "line_at": [13.0, 1.0], "to": b}))];
+        }
         "pin_elements" => json!({"pinned": true}),
         "join_elements" => {
             let both = [format!("wall:{wall}"), format!("wall:{}", wall + 1)];
