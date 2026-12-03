@@ -1,36 +1,42 @@
 name: hvac-try
-# Throwaway: runs eight HVAC tasks with the released command line program, keeps only a result table.
+# Throwaway: runs eight HVAC tasks with the command line program built here, keeps only a result table.
 on:
   push:
     branches: ['pick/hvac-try']
 permissions:
   contents: read
+env:
+  CARGO_TERM_COLOR: never
+  CARGO_INCREMENTAL: "0"
+  CARGO_PROFILE_RELEASE_LTO: "off"
+  CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
+  RUST_TOOLCHAIN: "1.95.0"
 jobs:
   hvac:
     runs-on: windows-latest
-    timeout-minutes: 45
+    timeout-minutes: 90
     defaults:
       run:
         shell: bash
     steps:
+      - run: git config --global core.autocrlf false
       - uses: actions/checkout@v4
         with:
-          sparse-checkout: tools/hvac_try
-          sparse-checkout-cone-mode: false
-      - name: released program, tag v1.6.1
-        env:
-          GH_TOKEN: ${{ github.token }}
+          fetch-depth: 0
+      - name: the program is the one of e705acb40
+        run: git diff --exit-code --stat e705acb402ffa4e4f6eda6386cc983f9594188ed HEAD -- crates assets Cargo.toml Cargo.lock
+      - name: toolchain
         run: |
-          test "$(gh api repos/${{ github.repository }}/commits/v1.6.1 -q .sha)" = e705acb402ffa4e4f6eda6386cc983f9594188ed
-          mkdir -p dl pkg work
-          gh release download v1.6.1 -R "${{ github.repository }}" -p 'OpenConstructionDesign-v1.6.1-windows-x64.zip' -D dl
-          gh attestation verify dl/*.zip -R "${{ github.repository }}" | tail -n 2
-          unzip -q dl/*.zip -d pkg && ls pkg/*
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
+          rustup default "$RUST_TOOLCHAIN"
+      - name: build
+        run: cargo build -q --release --locked -p ddc-cli
       - name: tasks
         env:
           PYTHONUTF8: "1"
         run: |
-          export HT_BIN="$(cygpath -w "$(ls $PWD/pkg/*/ddc.exe)")" HT_W="$(cygpath -w "$PWD/work")"
+          mkdir -p work
+          export HT_BIN="$(cygpath -w "$PWD/target/release/ddc.exe")" HT_W="$(cygpath -w "$PWD/work")"
           python tools/hvac_try/run_tasks.py
           cat work/table.md
       - uses: actions/upload-artifact@v4
