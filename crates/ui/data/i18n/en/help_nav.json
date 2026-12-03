@@ -1,5 +1,9 @@
 {
  "help_nav.help.back_tip": "Back",
  "help_nav.help.unknown_cmd": "This command is not available in this version",
- "help_nav.help.search_label": "Search help topics"
+ "help_nav.help.search_label": "Search help topics",
+ "help_nav.help.guide": "User guide",
+ "help_nav.help.ask": "Ask a question",
+ "help_nav.help.bug": "Report a problem",
+ "help_nav.help.english_only": "The help topics are in English; they are not translated yet."
 }

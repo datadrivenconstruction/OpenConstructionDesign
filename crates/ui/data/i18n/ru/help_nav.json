@@ -1,5 +1,9 @@
 {
  "help_nav.help.back_tip": "Назад",
  "help_nav.help.unknown_cmd": "Эта команда недоступна в этой версии",
- "help_nav.help.search_label": "Поиск по темам справки"
+ "help_nav.help.search_label": "Поиск по темам справки",
+ "help_nav.help.guide": "Руководство",
+ "help_nav.help.ask": "Задать вопрос",
+ "help_nav.help.bug": "Сообщить о проблеме",
+ "help_nav.help.english_only": "Разделы справки на английском, они ещё не переведены."
 }
