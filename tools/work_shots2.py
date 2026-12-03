@@ -9,7 +9,7 @@ import subprocess
 import sys
 
 os.makedirs("shots", exist_ok=True)
-EXE = os.path.abspath("target/debug/ddc-app.exe")
+EXE = os.path.abspath("target/release/ddc-app.exe")
 KEYS = ["wall/ext#1", "wall/ext#2"]
 want = []
 
