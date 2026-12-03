@@ -304,3 +304,17 @@ fn conflict_fixes_render_in_the_ui_language() {
         }
     }
 }
+
+/// No language set: the program, its window and its numbers are English, on every thread.
+#[test]
+fn with_no_language_set_everything_is_english() {
+    assert_eq!(ddc_app::ui_lang(), Lang::En);
+    assert!(!ddc_app::ui_is_ru());
+    let key = "dlg.close";
+    assert_eq!(ddc_app::tr(key, &[]), Catalog::new(Lang::En).t(key));
+    assert_ne!(Catalog::new(Lang::En).t(key), Catalog::new(Lang::Ru).t(key));
+    let mark = std::thread::spawn(ddc_app::units::ui_decimal_mark).join().unwrap();
+    assert_eq!(mark, numparse::DecimalMark::Point);
+    let ed = Editor::new_in_memory().unwrap();
+    assert_eq!(ddc_app::shell::EditorApp::new(ed, None, "test".into()).sh.cat.lang, Lang::En);
+}
