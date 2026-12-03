@@ -68,7 +68,6 @@ pub(super) fn window(a: &mut EditorApp, ctx: &egui::Context) {
         ui.heading(ddc_ui::rtl::display(&c.t("erp.consent.title")).into_owned());
         ui.add_space(ddc_ui::sem::space::SM);
         say(ui, &th, Role::Caption, &c.t("erp_ask.address"), Some(th.c("text.secondary")));
-        ui.add(egui::Label::new(egui::RichText::new(&q.address).monospace().strong()).wrap());
         ui.add_space(ddc_ui::sem::space::SM);
         say(ui, &th, Role::Body, &c.t(q.what), Some(th.c("text.secondary")));
         if q.holds {

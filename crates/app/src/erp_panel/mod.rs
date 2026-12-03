@@ -88,7 +88,7 @@ impl State {
         *self = State {
             file,
             shown: self.shown,
-            sections: std::mem::take(&mut self.sections),
+            sections: std::mem::take(&mut self.sections).into_iter().map(|s| Section { id: "other", ..s }).collect(),
             badges: std::mem::take(&mut self.badges),
             ..State::default()
         };
