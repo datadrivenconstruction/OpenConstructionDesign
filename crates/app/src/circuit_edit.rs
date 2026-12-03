@@ -262,7 +262,7 @@ fn body(ui: &mut egui::Ui, cx: &Cx, w: &mut CircuitEdit, acts: &mut Vec<Act>) {
 }
 
 /// Table families in list order: the international one, then the national one.
-const STD_ROWS: [(Standard, &str); 2] = [(Standard::Iec, "ce.standard.iec"), (Standard::Pue, "ce.standard.pue")];
+const STD_ROWS: [(Standard, &str); 2] = [(Standard::Pue, "ce.standard.pue"), (Standard::Iec, "ce.standard.iec")];
 
 fn standard_row(ui: &mut egui::Ui, cx: &Cx, std: Standard, acts: &mut Vec<Act>) {
     let (cat, th) = (cx.cat, cx.th);

@@ -108,7 +108,8 @@ impl Reason {
 
     /// Text in the interface language and the active units.
     pub fn text_ui(&self) -> String {
-        self.text(crate::flag_lang(crate::ui_is_ru()), crate::units::active_units())
+        let lang = if crate::ui_is_ru() { ddc_ui::i18n::Lang::Ru } else { ddc_ui::i18n::Lang::En };
+        self.text(lang, crate::units::active_units())
     }
 }
 

@@ -12,7 +12,7 @@
  "cmd.app.hud": "Egenskaper vid markören",
  "cmd.app.recent_bar": "Fält med senaste kommandon",
  "cmd.set.theme": "Byt tema (ljust / mörkt)",
- "cmd.set.lang": "Byt språk",
+ "cmd.set.lang": "Byt språk (RU / EN)",
  "tip.palette.title": "Kommandopalett",
  "tip.palette.text": "Mellanslag eller Ctrl+K hittar valfritt kommando från några bokstäver. Vanliga kommandon hamnar högst upp.",
  "tip.args.title": "Kommandon med värden",

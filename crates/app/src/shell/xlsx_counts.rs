@@ -1,10 +1,18 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Count words of the XLSX window (chips, notes) with proper plural forms per language.
+use ddc_ui::i18n::{Catalog, Lang};
 
-/// Catalog plural message; `ru` false is the UI language (English when that is Russian).
+/// Catalog plural message in an explicit language; never reads the global UI language.
 pub(super) fn plural(ru: bool, key: &str, n: usize) -> String {
-    crate::tr_n_lang(ru, key, n as u64)
+    static RU: std::sync::OnceLock<Catalog> = std::sync::OnceLock::new();
+    static EN: std::sync::OnceLock<Catalog> = std::sync::OnceLock::new();
+    let c = if ru {
+        RU.get_or_init(|| Catalog::new(Lang::Ru))
+    } else {
+        EN.get_or_init(|| Catalog::new(Lang::En))
+    };
+    c.plural(key, n as u64)
 }
 
 /// Chip kinds whose label agrees with the count.

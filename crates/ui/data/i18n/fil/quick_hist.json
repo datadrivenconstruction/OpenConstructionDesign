@@ -12,7 +12,7 @@
  "cmd.app.hud": "Mga katangian sa cursor",
  "cmd.app.recent_bar": "Bar ng mga kamakailang command",
  "cmd.set.theme": "Palitan ang tema (light / dark)",
- "cmd.set.lang": "Palitan ang wika",
+ "cmd.set.lang": "Palitan ang wika (RU / EN)",
  "tip.palette.title": "Palette ng utos",
  "tip.palette.text": "Pindutin ang Space o Ctrl+K para hanapin ang anumang command mula sa ilang letra. Ang madalas gamitin ay umaakyat sa itaas.",
  "tip.args.title": "Mga command na may halaga",

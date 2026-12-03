@@ -7,7 +7,7 @@
  "ce.empty_hint": "분전반에 회로를 만든 뒤 여기서 편집하세요.",
  "ce.standard": "허용 전류 표",
  "ce.standard.pue": "PUE 1.3.4-1.3.7",
- "ce.standard.iec": "IEC 60364-5-52",
+ "ce.standard.iec": "GOST R 50571.5.52",
  "ce.f.name": "이름",
  "ce.f.kind": "종류",
  "ce.f.poles": "극수",

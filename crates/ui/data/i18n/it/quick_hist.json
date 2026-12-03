@@ -12,7 +12,7 @@
  "cmd.app.hud": "Proprietà sotto il cursore",
  "cmd.app.recent_bar": "Barra dei comandi recenti",
  "cmd.set.theme": "Cambia tema (chiaro / scuro)",
- "cmd.set.lang": "Cambia lingua",
+ "cmd.set.lang": "Cambia lingua (RU / EN)",
  "tip.palette.title": "Palette dei comandi",
  "tip.palette.text": "Spazio o Ctrl+K trova qualsiasi comando da poche lettere. I comandi frequenti salgono in cima.",
  "tip.args.title": "Comandi con valori",
