@@ -2170,8 +2170,19 @@ fn empty_hint(painter: &egui::Painter, rect: egui::Rect, t: &Tokens, select: boo
     let body = egui::FontId::proportional(ddc_ui::theme::type_size::BODY);
     let w = 520.0f32.min(rect.width() - 32.0);
     let wrap = (w - 32.0).max(1.0);
-    let title = painter.layout(crate::tr("plan.hint.title", &[]), title, t.text, wrap);
-    let lines = lines.map(|l| painter.layout(l, body.clone(), t.text_dim, wrap));
+    let rtl = ddc_ui::i18n::rtl();
+    let laid = |text: String, font: egui::FontId, ink: egui::Color32| {
+        let width = |s: &str| painter.layout_no_wrap(s.to_owned(), font.clone(), ink).size().x;
+        let (shown, wrap) = match ddc_ui::rtl::contains_rtl(&text) {
+            true => (ddc_ui::rtl::display_wrapped(&text, rtl, wrap, width), f32::INFINITY),
+            false => (text, wrap),
+        };
+        let mut job = egui::text::LayoutJob::simple(shown, font, ink, wrap);
+        job.halign = ddc_ui::i18n::text_align();
+        painter.layout_job(job)
+    };
+    let title = laid(crate::tr("plan.hint.title", &[]), title, t.text);
+    let lines = lines.map(|l| laid(l, body.clone(), t.text_dim));
     fn step(g: &egui::Galley) -> f32 {
         (g.size().y + 4.0).max(20.0)
     }
@@ -2188,7 +2199,8 @@ fn empty_hint(painter: &egui::Painter, rect: egui::Rect, t: &Tokens, select: boo
         Stroke::new(1.0, t.border),
         egui::StrokeKind::Inside,
     );
-    let mut at = egui::pos2(card.left() + 16.0, card.top() + 12.0);
+    let x = if rtl { card.right() - 16.0 } else { card.left() + 16.0 };
+    let mut at = egui::pos2(x, card.top() + 12.0);
     painter.galley(at, title, t.text);
     at.y += head;
     for g in lines {

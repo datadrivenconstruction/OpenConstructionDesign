@@ -32,7 +32,7 @@ fn the_default_card_sits_in_the_reading_end_corner_inside_the_window() {
                 let tag = format!("{w}x{h} rtl={rtl} content={content}");
                 assert!(win.contains_rect(r), "{tag}: {r:?} outside the window");
                 assert!(v.contains_rect(r), "{tag}: {r:?} outside the views");
-                assert!(r.width() >= MIN_W && r.width() <= MAX_W, "{tag}: width {}", r.width());
+                assert!(r.width() >= MIN_W && r.width() <= WIDEST, "{tag}: width {}", r.width());
                 assert!(r.height() >= MIN_H, "{tag}: height {}", r.height());
                 assert!(r.height() <= v.height() - 2.0 * GAP + 0.01, "{tag}: taller than the views");
                 assert!(near(r.bottom(), v.bottom() - GAP), "{tag}: not on the bottom gap");
@@ -86,7 +86,7 @@ fn width_stays_a_share_of_the_views() {
     let tiny = Rect::from_min_size(pos2(0.0, 0.0), vec2(300.0, 600.0));
     assert!(width_for(tiny, 376.0) <= tiny.width() - 2.0 * GAP + 0.01);
     let wide = Rect::from_min_size(pos2(0.0, 0.0), vec2(3000.0, 600.0));
-    assert!(near(width_for(wide, 9999.0), MAX_W));
+    assert!(near(width_for(wide, 9999.0), WIDEST));
 }
 
 #[test]
@@ -568,9 +568,20 @@ fn font_ctx() -> egui::Context {
 
 /// One frame of the whole window, so the shortcut table, the card and the views all run.
 fn window_frame(ctx: &egui::Context, a: &mut crate::shell::EditorApp, t: &mut f64, events: Vec<egui::Event>, m: egui::Modifiers) -> egui::FullOutput {
+    window_frame_at(720.0, ctx, a, t, events, m)
+}
+
+fn window_frame_at(
+    h: f32,
+    ctx: &egui::Context,
+    a: &mut crate::shell::EditorApp,
+    t: &mut f64,
+    events: Vec<egui::Event>,
+    m: egui::Modifiers,
+) -> egui::FullOutput {
     *t += 0.1;
     let raw = egui::RawInput {
-        screen_rect: Some(Rect::from_min_size(pos2(0.0, 0.0), vec2(1280.0, 720.0))),
+        screen_rect: Some(Rect::from_min_size(pos2(0.0, 0.0), vec2(1280.0, h))),
         events,
         modifiers: m,
         time: Some(*t),
@@ -717,7 +728,7 @@ fn an_empty_card_shows_all_its_examples_whole() {
     let mut t = 0.0;
     let none = egui::Modifiers::NONE;
     for _ in 0..3 {
-        window_frame(&ctx, &mut a, &mut t, vec![], none);
+        window_frame_at(1000.0, &ctx, &mut a, &mut t, vec![], none);
     }
     super::with(|st| {
         st.profiles = vec![ddc_ai::fake::profile()];
@@ -725,11 +736,11 @@ fn an_empty_card_shows_all_its_examples_whole() {
         st.card.prefs = CardPrefs::fresh();
     });
     for _ in 0..12 {
-        window_frame(&ctx, &mut a, &mut t, vec![], none);
+        window_frame_at(1000.0, &ctx, &mut a, &mut t, vec![], none);
     }
     let tall = cover().expect("the card is open").height();
     let mut texts = vec![];
-    for s in window_frame(&ctx, &mut a, &mut t, vec![], none).shapes {
+    for s in window_frame_at(1000.0, &ctx, &mut a, &mut t, vec![], none).shapes {
         drawn(&s.shape, s.clip_rect, &mut texts);
     }
     let boxes: Vec<_> = ["ai.start.ex1", "ai.start.ex2", "ai.suggest.check"]
@@ -743,7 +754,7 @@ fn an_empty_card_shows_all_its_examples_whole() {
         assert!(clip.contains(r.min) && clip.contains(r.max), "cut: {s} {r:?} in {clip:?}");
     }
     for _ in 0..12 {
-        window_frame(&ctx, &mut a, &mut t, vec![], none);
+        window_frame_at(1000.0, &ctx, &mut a, &mut t, vec![], none);
     }
     assert!((cover().unwrap().height() - tall).abs() < 1.0, "the height settles");
 }
@@ -1122,4 +1133,22 @@ fn the_plan_and_the_3d_view_never_share_a_tag() {
     for (i, a) in ids.iter().enumerate() {
         assert!(ids[i + 1..].iter().all(|b| a != b));
     }
+}
+
+#[test]
+fn the_recent_commands_bar_keeps_clear_of_the_card_and_its_button() {
+    let v = views(1280.0, 800.0);
+    let left = Rect::from_min_max(pos2(v.left() + GAP, v.bottom() - 400.0), pos2(v.left() + GAP + DEFAULT_W, v.bottom() - GAP));
+    set_pill(None);
+    set_cover(Some(left));
+    let r = recent_area(v);
+    assert!(!r.intersects(left) && v.contains_rect(r), "open card at the left: {r:?}");
+    set_cover(None);
+    assert_eq!(recent_area(v), v, "nothing on the views");
+    let button = |x: f32| Rect::from_min_size(pos2(x, v.bottom() - GAP - 44.0), vec2(44.0, 44.0));
+    set_pill(Some(button(v.left() + GAP)));
+    assert!(recent_area(v).bottom() <= v.bottom() - 50.0, "button at the left");
+    set_pill(Some(button(v.right() - GAP - 44.0)));
+    assert_eq!(recent_area(v), v, "a button at the right leaves the bar where it was");
+    set_pill(None);
 }
