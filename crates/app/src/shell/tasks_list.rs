@@ -90,7 +90,7 @@ pub fn is_open(ctx: &egui::Context) -> bool {
     egui::Popup::is_id_open(ctx, popup_id())
 }
 
-const LIST_W: f32 = control::DROPDOWN_W * 2.0;
+const LIST_W: f32 = control::DROPDOWN_W * 3.0;
 
 fn more_text(more: usize) -> String {
     format!("+{more}")
@@ -180,7 +180,19 @@ fn entry(ui: &mut egui::Ui, th: &Theme, c: &Catalog, v: &JobView) -> bool {
     };
     line(ui, th, |ui, w| {
         let keep = if pc.is_empty() { 0.0 } else { width(ui, &pc) + space::SM };
-        cell(ui, w - keep, &name, th.font(Role::BodyStrong), th.c("text.primary"));
+        let (font, col) = (th.font(Role::BodyStrong), th.c("text.primary"));
+        match &v.file {
+            // the kind of the task stays whole in either reading direction, only the file is cut
+            Some(f) => {
+                let kind = format!("{} ·", c.t(v.title));
+                let shown = ddc_ui::rtl::display(&kind).into_owned();
+                let g = ui.painter().layout_no_wrap(shown, font.clone(), col);
+                let kind_w = (g.size().x.ceil() + 1.0).min(w - keep);
+                cell(ui, kind_w, &kind, font.clone(), col);
+                cell(ui, w - keep - kind_w - space::SM, f, font, col);
+            }
+            None => cell(ui, w - keep, &name, font, col),
+        }
         if !pc.is_empty() {
             ui.label(egui::RichText::new(&pc).font(th.font(Role::Numeric)).color(th.c("text.secondary")));
         }
@@ -384,5 +396,23 @@ mod tests {
             b.pass(vec![]);
         }
         assert!(!title(&mut b, "job.title.import") && title(&mut b, "deliver.title"));
+    }
+
+    #[test]
+    fn a_long_file_name_cuts_neither_the_kind_of_the_task_nor_its_stage() {
+        for lang in [Lang::En, Lang::De, Lang::Es, Lang::Ar] {
+            let mut b = Bar::new(lang);
+            let file = format!("{}.ifc", "Building_North_Wing_Existing_".repeat(5));
+            b.a.import_job = Some(crate::import::Job::demo(file.into(), (1, 2)));
+            b.open_list();
+            let v = tasks_ui::import_view(&b.a).expect("the import runs");
+            let whole = [format!("{} ·", b.a.sh.cat.t(v.title)), tasks_ui::run_info(&b.a.sh.cat, &v)];
+            let p = b.pass(vec![]);
+            for t in whole {
+                let t = ddc_ui::rtl::display(&t).into_owned();
+                assert!(p.text.contains(&t), "{lang:?}: no {t:?}");
+                assert!(!p.elided.contains(&t), "{lang:?}: {t:?} is cut");
+            }
+        }
     }
 }
