@@ -518,7 +518,8 @@ fn page(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
 /// names the policy and where the person turns it on, so an agent can tell them.
 pub(super) const SNAPSHOTS_OFF: &str = "not_allowed: images of the model are off by the \
     project's AI policy egress.snapshots; the person enables 'Snapshots of the current plan or \
-    3D view' in the AI assistant connection settings";
+    3D view' in the AI assistant connection settings; until then go on without the image: \
+    query_elements and render_plan answer with facts";
 
 fn snapshots_gate(c: &Core) -> Result<(), String> {
     if c.allow_snapshots.load(std::sync::atomic::Ordering::Relaxed) {

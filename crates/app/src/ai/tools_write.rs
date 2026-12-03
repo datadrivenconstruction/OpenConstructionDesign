@@ -18,7 +18,7 @@ use ddc_model::{LayerSpec, ParamSpec, ParamValue};
 use serde_json::{json, Value as J};
 
 /// Length fields take metres as JSON numbers; a text value stays in project units.
-const LENGTH_FIELDS: [&str; 6] = ["width", "height", "sill", "length", "thickness", "offset"];
+const LENGTH_FIELDS: [&str; 7] = ["width", "height", "sill", "along", "length", "thickness", "offset"];
 const DEFAULT_VARIANTS: u64 = 3;
 const STOREY: f64 = 3.0;
 
@@ -389,6 +389,20 @@ pub(super) fn level_of(c: &Core, o: &J, k: &str, default: i64) -> Result<i64, St
     }
 }
 
+/// Height of a column item: top_level (else its own level) and offsets.
+fn column_height(c: &Core, o: &J, level: i64, dl: i64) -> Result<f64, String> {
+    let own = o["top_level"].is_null();
+    let top = if own { level } else { level_of(c, o, "top_level", dl)? };
+    let offs = f(o, "top_offset", if own { STOREY } else { 0.0 })? - f(o, "base_offset", 0.0)?;
+    let list = c.ed.model.level_list().map_err(|e| e.to_string())?;
+    let z = |id: i64| list.iter().find(|l| l.0 == id).map(|l| l.2);
+    // a level still missing from the copy has no height to compare
+    Ok(match (z(level), z(top)) {
+        (Some(a), Some(b)) => b - a + offs,
+        _ => f64::INFINITY,
+    })
+}
+
 /// A type by reference, or by name in the expected table; `None` takes the first type.
 pub(super) fn type_ref(c: &Core, o: &J, table: &str) -> Result<Option<ElRef>, String> {
     let Some(s) = o["type"].as_str() else {
@@ -475,6 +489,9 @@ fn new_elem(c: &Core, cat: &str, o: &J) -> Result<NewElem, String> {
             height: pos(o, "height", STOREY)?,
             kind: super::gen_import::kind_arg(o, "kind")?,
         },
+        "column" if column_height(c, o, level, dl)? < 1e-6 => {
+            return Err("column: its top is not above its base; give a higher top_level, or leave it out and give top_offset as the height above the column's level (base_offset is the foot)".into())
+        }
         "column" => NewElem::Column {
             level,
             top_level: if o["top_level"].is_null() {
@@ -671,7 +688,13 @@ pub(super) fn create_raw(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<(u32, A
     }
     let items = list
         .iter()
-        .map(|o| new_elem(c, cat, &super::create_more::type_alias(o)))
+        .map(|o| {
+            let mut o = super::create_more::type_alias(o);
+            if o.is_object() && o["level"].is_null() && !a["level"].is_null() {
+                o["level"] = a["level"].clone();
+            }
+            new_elem(c, cat, &o)
+        })
         .collect::<Result<Vec<_>, _>>()?;
     let item = c.next_item_id();
     let slot0 = c.plan.reserve_slots(items.len() as u32, item);
@@ -791,7 +814,7 @@ fn connect_members(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
         let found =
             c.ed.model.steel_conn_candidates(kind, level).map_err(|e| e.to_string())?;
         if found.is_empty() {
-            return Err("no free node of that type: every one already has a connection (run_generator places them itself for a steel_frame with joints, e.g. a lattice tower at detail 2 or 3; list steel_conn to see them)".into());
+            return Err("no free node of that type: no members of a fitting kind meet there, or every node already has a connection (suggest_connections gives the reason per node; run_generator places them itself for a steel_frame with joints, e.g. a lattice tower at detail 2 or 3; list steel_conn to see them)".into());
         }
         found
             .into_iter()

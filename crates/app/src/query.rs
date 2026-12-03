@@ -282,7 +282,7 @@ pub fn canon(k: &str) -> String {
 }
 
 /// Length fields: values in project units (mm / feet-inches).
-const LENGTHS: [&str; 6] = ["width", "height", "sill", "length", "thickness", "offset"];
+const LENGTHS: [&str; 7] = ["width", "height", "sill", "along", "length", "thickness", "offset"];
 
 /// `L2` / Cyrillic `U2` / Cyrillic `E2` level prefixes: level 2.
 fn level_short(w: &str) -> Option<String> {
@@ -1585,6 +1585,10 @@ pub fn assign_edits_in(
                         }
                         "sill" => {
                             spec.sill = new_num(a, spec.sill, u, src)?;
+                            true
+                        }
+                        "along" => {
+                            spec.along = new_num(a, spec.along, u, src)?;
                             true
                         }
                         _ => false,

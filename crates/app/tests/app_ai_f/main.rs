@@ -17,6 +17,7 @@ mod e2e_ai_h12_hospital;
 mod e2e_ai_layers;
 mod e2e_ai_levels;
 mod e2e_ai_plan_read;
+mod e2e_ai_rejected;
 mod e2e_ai_scene;
 mod e2e_ai_room;
 mod e2e_ai_station;

@@ -966,6 +966,7 @@ fn create_elements() -> Schema {
         ("title", title()),
         ("why", why()),
         ("cat", desc(CREATE_CATS_HELP, str_())),
+        ("level", opt(one_of(vec![int(), str_()]))),
         (
             "items",
             desc(

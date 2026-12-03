@@ -201,9 +201,9 @@ fn place_fixtures(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
     }
     let dl = level_of(c, a)?;
     let mut specs = vec![];
+    let known = super::fam_find::known(&c.ed.model, crate::complib::user_dir().as_deref());
     for o in items {
-        let family = o["family"].as_str().ok_or("family must be text")?.to_string();
-        let ty = o["type"].as_str().ok_or("type must be text")?.to_string();
+        let (family, ty) = fixture_type(&known, o)?;
         let at = o["at"].as_array().ok_or("at must be [x, y] or [x, y, z]")?;
         let n = |i: usize| at.get(i).and_then(J::as_f64).filter(|v| v.is_finite());
         let (x, y) = (n(0).ok_or("at: x")?, n(1).ok_or("at: y")?);
@@ -244,6 +244,43 @@ fn place_fixtures(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
         out.put(k, v);
     }
     Ok(out.finish().into())
+}
+
+const NEAR_SHOWN: usize = 8;
+
+/// Family and type of a fixture. A type left out is the family's only one; a name that is not
+/// there is refused with the names that are.
+fn fixture_type(known: &[super::fam_find::Known], o: &J) -> Result<(String, String), String> {
+    let want = o["family"].as_str().ok_or("family must be text")?;
+    let low = want.trim().to_lowercase();
+    let Some(k) = known.iter().find(|k| k.fam.name.trim().to_lowercase() == low) else {
+        let names: Vec<&str> = known.iter().map(|k| k.fam.name.as_str()).collect();
+        let mut near: Vec<&str> = names
+            .iter()
+            .copied()
+            .filter(|n| low.split_whitespace().any(|w| w.len() > 2 && n.to_lowercase().contains(w)))
+            .take(NEAR_SHOWN)
+            .collect();
+        if near.is_empty() {
+            near.extend(ddc_ai::schema::closest_name(want, &names));
+        }
+        let hint = if near.is_empty() { "family_find searches by words".to_string() } else { format!("there is {}", near.join(", ")) };
+        return Err(format!("no library family {}; {hint}", fmt::text(want)));
+    };
+    let types: Vec<&str> = if k.types.is_empty() {
+        k.fam.types.iter().map(|t| t.name.as_str()).collect()
+    } else {
+        k.types.iter().map(|t| t.1.as_str()).collect()
+    };
+    let ty = match (o["type"].as_str(), types.as_slice()) {
+        (Some(t), _) => t,
+        (None, [one]) => one,
+        (None, l) => {
+            let l: Vec<&str> = l.iter().copied().take(NEAR_SHOWN).collect();
+            return Err(format!("type must be text: {} has types {}", k.fam.name, l.join(", ")));
+        }
+    };
+    Ok((k.fam.name.clone(), ty.to_string()))
 }
 
 fn max_comp(m: &Model) -> Result<i64, String> {
