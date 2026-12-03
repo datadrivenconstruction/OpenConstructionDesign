@@ -116,6 +116,8 @@ pub struct Prefs {
     pub rooms_3d: bool,
     /// The user turned the ERP link on (opens `.ddclink` files); off until asked.
     pub erp_link: bool,
+    /// The first-look note of the ERP page was closed for good.
+    pub erp_hello_closed: bool,
     /// Assistant limits the person changed (Settings > AI), by `ddc_ai::limits` key; others keep
     /// their default. Stored as `ai.limit.<key>=<value>`.
     pub ai_limits: std::collections::BTreeMap<String, u64>,
@@ -230,6 +232,7 @@ impl Default for Prefs {
             full_axes: false,
             rooms_3d: false,
             erp_link: false,
+            erp_hello_closed: false,
             ai_limits: Default::default(),
             ai_reach: String::new(),
             path: None,
@@ -301,6 +304,7 @@ impl Prefs {
                 "full_axes" => p.full_axes = v == "1",
                 "rooms_3d" => p.rooms_3d = v == "1",
                 "erp_link" => p.erp_link = v == "1",
+                "erp_hello_closed" => p.erp_hello_closed = v == "1",
                 "browser_width" => p.browser_width = v.parse().unwrap_or(p.browser_width),
                 "panel.browser_open" => p.browser_open = v != "0",
                 "panel.props_open" => p.props_open = v != "0",
@@ -460,6 +464,7 @@ impl Prefs {
           + &format!("full_axes={}\n", u8::from(self.full_axes))
           + &format!("rooms_3d={}\n", u8::from(self.rooms_3d))
           + &format!("erp_link={}\n", u8::from(self.erp_link))
+          + &format!("erp_hello_closed={}\n", u8::from(self.erp_hello_closed))
           + &(if self.ai_reach.is_empty() { String::new() } else { format!("ai.reach={}
 ", self.ai_reach) })
           + &self.ai_limits.iter().map(|(k, v)| format!("ai.limit.{k}={v}\n")).collect::<String>()
@@ -628,6 +633,7 @@ fn prefs_round_trip_and_clamp() {
         full_axes: true,
         rooms_3d: true,
         erp_link: true,
+        erp_hello_closed: true,
         ai_limits: [("copies".to_string(), 400)].into(),
         path: None,
         write_fail: WriteFail::default(),

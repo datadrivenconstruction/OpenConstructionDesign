@@ -586,3 +586,5 @@ browser.row_delete | P D | - | ? | ? | todo |
 file.publish_pdf | P | - | ? | ? | skip | opens a dialog needing input
 xlsx.undo_apply | P | - | ? | ? | todo |
 keys.undo_import | P | - | ? | ? | todo |
+erp.panel | P R | - | 0 | once | run |
+erp.check | P R | - | 0 | once | run |

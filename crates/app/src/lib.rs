@@ -81,6 +81,7 @@ pub mod foot;
 pub mod fitting_insert;
 pub mod classify_ui;
 pub mod wall_ext_ui;
+pub mod erp_panel;
 pub mod explain_ui;
 pub mod gen_rules_ui;
 pub mod pdf_underlay;

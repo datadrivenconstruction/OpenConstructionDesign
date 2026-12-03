@@ -77,16 +77,14 @@ web-sys = { version = "0.3", features = ["Document", "Window", "Element", "HtmlC
 default = ["desktop"]
 # window and GPU (desktop and browser); off for the headless `ddc` CLI
 gui = ["dep:eframe", "dep:pollster", "ddc-render/gpu"]
-# the full desktop product: window, scripts, OS dialogs, clipboard key wiping
-desktop = ["gui", "ddc-script/lua", "dep:rfd", "dep:arboard"]
+# the full desktop product: window, ERP link, scripts, OS dialogs, clipboard key wiping
+desktop = ["gui", "link", "ddc-script/lua", "dep:rfd", "dep:arboard"]
 # browser build (wasm32-unknown-unknown): the JS entry in `web`; see docs/BROWSER.md
 web = ["gui", "ddc-ui/external-assets"]
 # SQL statement counter of the model for tests/frame_budget.rs
 test-hooks = ["ddc-model/test-hooks"]
-# ERP link commands (`ddc gen`, `ddc publish`); off by default
+# ERP link: in `desktop` and in the browser build; contacts nothing until the user connects
 link = ["ddc-io/link", "dep:getrandom", "dep:zip", "dep:ddc-link"]
-# the editor's link tests against the in-process ERP of ddc-link
-link-mock = ["link", "ddc-link/mock-erp"]
 # DXF export (menu-less: headless --export .dxf); off in the public build
 dxf-export = ["ddc-io/dxf-write"]
 
@@ -104,12 +102,14 @@ calamine = "0.39.0"
 rust_xlsxwriter = "0.102"
 # builds a book with a chart sheet for the re-export tests: MIT
 zip = { version = "9.0.5", default-features = false, features = ["deflate"] }
+# the in-process ERP of tests/link_erp.rs; never in a shipped build: same workspace
+ddc-link = { path = "../link", features = ["mock-erp"] }
 # the headless `ddc run` on a generated project in tests/e2e_goal.rs
 ddc-cli = { path = "../cli" }
 
 [[test]]
 name = "link_erp"
-required-features = ["link-mock"]
+required-features = ["link"]
 
 [[test]]
 name = "web_draft"

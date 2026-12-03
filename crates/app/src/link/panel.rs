@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! The ERP project panel and the one command "Publish to ERP". Nothing shows until a link
-//! exists: a `.ddclink` was opened (after the user turned the link on), or the open model
-//! lives in an ERP work folder. Network work runs on a worker thread; the window polls it.
+//! The connection part of the ERP page (`erp_panel`) and the sending of a revision. Nothing is
+//! contacted until the user said yes to the server address shown (`ask`), or presses Send while
+//! connected. A connection keeps the project lock alive until it is closed. Network work runs on a
+//! worker thread; the window polls it.
 
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{channel, Receiver};
 use std::sync::{Arc, Mutex};
 
-use ddc_link::{LinkError, OsKeyring, RevisionView};
+use ddc_link::{ErpUrl, LinkError, LinkFile, OsKeyring, RevisionView, TokenStore};
 use ddc_ui::notify::Level;
 
 use super::erp::{self, Fail, LockView, Opened, Session};
@@ -28,12 +29,23 @@ struct Job {
     step: Arc<Mutex<String>>,
 }
 
+/// Where access keys are kept: the key store of the system.
+#[derive(Clone)]
+pub(super) struct Tokens(pub(super) Arc<dyn TokenStore>);
+
+impl Default for Tokens {
+    fn default() -> Self {
+        Tokens(Arc::new(OsKeyring))
+    }
+}
+
 #[derive(Default)]
 pub struct State {
-    session: Option<Session>,
+    pub(super) session: Option<Session>,
     job: Option<Job>,
-    /// Link files waiting for the user to turn the link on.
-    consent: Vec<PathBuf>,
+    /// The open question before a connection.
+    pub(super) ask: Option<super::ask::Ask>,
+    pub(super) tokens: Tokens,
     message: String,
     status: Option<(Level, String)>,
     /// A link under the status line: (label, address) of the ERP page that fixes it.
@@ -64,19 +76,9 @@ fn editor_page(base: &str) -> String {
     format!("{}/design/editor", base.trim_end_matches('/'))
 }
 
-/// The ERP address a link file names, read without using its code.
-fn link_erp(file: &Path) -> Option<String> {
-    let text = std::fs::read_to_string(file).ok()?;
-    ddc_link::LinkFile::parse(&text).ok().map(|l| l.erp.base)
-}
-
-/// The ERP address in the `link.json` of a work folder.
-fn work_erp(work: &Path) -> Option<String> {
-    let v: serde_json::Value = serde_json::from_slice(&std::fs::read(work.join("link.json")).ok()?).ok()?;
-    v["erp_url"].as_str().map(String::from)
-}
-
+/// Says it on the ERP page, which opens so that the answer is never hidden.
 fn say(a: &mut EditorApp, level: Level, text: String) {
+    crate::erp_panel::show(a);
     a.erp.status = Some((level, text));
     a.erp.action = None;
     a.erp.retry_at = None;
@@ -90,6 +92,7 @@ fn clear_status(a: &mut EditorApp) {
 
 /// Shows a failure with the ERP page that resolves it, when there is one.
 fn fail(a: &mut EditorApp, f: &Fail) {
+    crate::erp_panel::show(a);
     let text = fail_text(&a.sh.cat, a.erp.erp_base.as_deref(), f);
     let action = fail_action(&a.sh.cat, a.erp.erp_base.as_deref(), f);
     a.erp.status = Some((Level::Error, text));
@@ -120,12 +123,7 @@ fn is_link(p: &Path) -> bool {
 pub fn take_links(a: &mut EditorApp, inputs: Vec<PathBuf>) -> Vec<PathBuf> {
     let (links, rest): (Vec<PathBuf>, Vec<PathBuf>) = inputs.into_iter().partition(|p| is_link(p));
     if let Some(first) = links.into_iter().next() {
-        if a.prefs.erp_link {
-            start_open(a, first);
-        } else {
-            a.erp.erp_base = link_erp(&first);
-            a.erp.consent = vec![first];
-        }
+        ask_open(a, first);
     }
     rest
 }
@@ -146,7 +144,64 @@ fn spawn(a: &mut EditorApp, work: impl FnOnce(&mut dyn FnMut(&str)) -> Done + Se
     clear_status(a);
 }
 
-fn start_open(a: &mut EditorApp, file: PathBuf) {
+/// Reads a link file and asks; its code is not used before the yes.
+fn ask_open(a: &mut EditorApp, file: PathBuf) {
+    let link = match LinkFile::read(&file) {
+        Ok(l) => l,
+        Err(e) => return fail(a, &Fail::Link(e)),
+    };
+    let base = link.erp.base.clone();
+    let then = move |a: &mut EditorApp| {
+        if LinkFile::read(&file).ok().as_ref() != Some(&link) {
+            changed(a);
+            return ask_open(a, file);
+        }
+        if !a.prefs.erp_link {
+            a.prefs.erp_link = true;
+            a.prefs.save();
+        }
+        start_open(a, file, link);
+    };
+    let said = base.clone();
+    let no = move |a: &mut EditorApp| {
+        if a.prefs.erp_link {
+            let t = a.sh.cat.t("erp_ask.no");
+            return say(a, Level::Info, t);
+        }
+        // the link stays unused: say how to connect later
+        let t = a.sh.cat.tf("erp.consent.later", &[("setting", &a.sh.cat.t("erp.settings"))]);
+        say(a, Level::Info, t);
+        a.erp.action = Some((a.sh.cat.t("erp.action.new_link"), editor_page(&said)));
+    };
+    if super::ask::put(a, &base, "erp.consent.body", true, Box::new(then), Box::new(no)) {
+        a.erp.erp_base = Some(base);
+    }
+}
+
+/// What the user saw is no longer what the file says: it is asked again.
+fn changed(a: &mut EditorApp) {
+    let t = a.sh.cat.t("erp_ask.changed");
+    a.sh.toasts.push(Level::Warning, t, None);
+}
+
+/// Asks before the project of a work folder is connected again.
+pub(super) fn ask_resume(a: &mut EditorApp, work: PathBuf) {
+    let at = match erp::work_link(&work) {
+        Ok(x) => x,
+        Err(e) => return fail(a, &e),
+    };
+    let base = at.0.base.clone();
+    let then = move |a: &mut EditorApp| {
+        if erp::work_link(&work).ok().as_ref() != Some(&at) {
+            changed(a);
+            return ask_resume(a, work);
+        }
+        start_resume(a, at.0, at.1);
+    };
+    super::ask::put(a, &base, "erp_ask.resume", true, Box::new(then), Box::new(super::ask::say_no));
+}
+
+fn start_open(a: &mut EditorApp, file: PathBuf, link: LinkFile) {
     if a.erp.job.is_some() {
         a.sh.toasts.push(Level::Info, a.sh.cat.t("erp.busy"), None);
         return;
@@ -156,19 +211,25 @@ fn start_open(a: &mut EditorApp, file: PathBuf) {
         say(a, Level::Error, t);
         return;
     };
-    a.erp.erp_base = link_erp(&file);
+    a.erp.erp_base = Some(link.erp.base.clone());
+    let tokens = a.erp.tokens.clone();
     spawn(a, move |p| {
         p("connect");
-        Done::Opened(erp::open_link(&file, &OsKeyring, &base))
+        Done::Opened(erp::open_read(&file, &link, &*tokens.0, &base))
     });
 }
 
-fn start_resume(a: &mut EditorApp, work: PathBuf) {
+fn start_resume(a: &mut EditorApp, at: ErpUrl, project: String) {
+    if a.erp.job.is_some() {
+        a.sh.toasts.push(Level::Info, a.sh.cat.t("erp.busy"), None);
+        return;
+    }
     let Some(base) = base_dir() else { return };
-    a.erp.erp_base = work_erp(&work);
+    a.erp.erp_base = Some(at.base.clone());
+    let tokens = a.erp.tokens.clone();
     spawn(a, move |p| {
         p("connect");
-        Done::Resumed(erp::resume(&work, &OsKeyring, &base))
+        Done::Resumed(erp::resume_at(&at, &project, &*tokens.0, &base))
     });
 }
 
@@ -275,6 +336,7 @@ fn poll(a: &mut EditorApp, ctx: &egui::Context) {
     match done {
         Done::Opened(Ok(o)) => {
             let name = o.session.ctx.project.name.clone();
+            crate::erp_panel::show(a);
             a.erp.erp_base = Some(o.session.linked.erp.base.clone());
             a.erp.session = Some(o.session);
             a.erp.offer = None;
@@ -324,39 +386,8 @@ fn watch_model(a: &mut EditorApp) {
         return;
     }
     a.erp.offer = now.as_deref().and_then(erp::work_of).filter(|_| a.prefs.erp_link);
-}
-
-fn consent_window(a: &mut EditorApp, ctx: &egui::Context) {
-    if a.erp.consent.is_empty() {
-        return;
-    }
-    let c = &a.sh.cat;
-    let th = ddc_ui::theme::of(ctx);
-    let (mut yes, mut no) = (false, false);
-    let r = crate::ui_kit::modal_dialog("erp.consent", ctx, |ui| {
-        ui.set_width(440.0);
-        ui.heading(c.t("erp.consent.title"));
-        ui.add_space(ddc_ui::sem::space::SM);
-        ui.label(egui::RichText::new(c.t("erp.consent.body")).color(th.c("text.secondary")));
-        ui.add_space(ddc_ui::sem::space::MD);
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            yes = crate::ui_kit::primary_click(ui, c.t("erp.consent.yes"), None);
-            no = crate::ui_kit::cancel_button(ui, c.t("erp.consent.no")).clicked();
-        });
-    });
-    if yes {
-        a.prefs.erp_link = true;
-        a.prefs.save();
-        let files = std::mem::take(&mut a.erp.consent);
-        if let Some(f) = files.into_iter().next() {
-            start_open(a, f);
-        }
-    } else if no || r.should_close() {
-        // the link stays unused: say how to connect later
-        a.erp.consent.clear();
-        let t = a.sh.cat.tf("erp.consent.later", &[("setting", &a.sh.cat.t("erp.settings"))]);
-        say(a, Level::Info, t);
-        a.erp.action = a.erp.erp_base.as_deref().map(|b| (a.sh.cat.t("erp.action.new_link"), editor_page(b)));
+    if a.erp.offer.is_some() {
+        crate::erp_panel::show(a);
     }
 }
 
@@ -394,24 +425,70 @@ fn level_color(th: &ddc_ui::Theme, l: Level) -> egui::Color32 {
 
 #[derive(Default)]
 struct Clicks {
-    publish: bool,
     relock: bool,
     close: bool,
     connect: bool,
 }
 
-fn panel(a: &mut EditorApp, ctx: &egui::Context) {
-    let busy = a.erp.job.as_ref().map(|j| j.step.lock().unwrap_or_else(|e| e.into_inner()).clone());
-    if a.erp.session.is_none() && busy.is_none() && a.erp.offer.is_none() && a.erp.status.is_none() {
-        return;
+pub(crate) fn linked(a: &EditorApp) -> bool {
+    a.erp.session.is_some()
+}
+
+pub(crate) fn busy(a: &EditorApp) -> bool {
+    a.erp.job.is_some()
+}
+
+/// What the user writes about the revision.
+pub(crate) fn message(a: &mut EditorApp) -> &mut String {
+    &mut a.erp.message
+}
+
+/// Why the session cannot send now; `None`: it can.
+pub(crate) fn blocked(a: &EditorApp) -> Option<String> {
+    let c = &a.sh.cat;
+    let Some(s) = &a.erp.session else { return Some(c.t("erp_panel.send.no_link")) };
+    if busy(a) {
+        Some(c.t("erp.busy"))
+    } else if !s.ctx.permissions.can_publish {
+        Some(c.t("erp.lock.read_only"))
+    } else if !s.can_publish() {
+        Some(c.t("erp.publish.needs_lock"))
+    } else {
+        None
     }
-    let th = ddc_ui::theme::of(ctx);
+}
+
+/// Saves the model, builds the revision and sends it: only from the second press of the page.
+pub(crate) fn send(a: &mut EditorApp) {
+    if blocked(a).is_none() {
+        start_publish(a);
+    }
+}
+
+/// The last package this computer sent or fetched for the open project, when it is still kept.
+pub(crate) fn kept_package(a: &EditorApp) -> Option<PathBuf> {
+    let work = match &a.erp.session {
+        Some(s) => s.work.clone(),
+        None => erp::work_of(a.ed.project.path()?)?,
+    };
+    let sent = |p: &PathBuf| {
+        let n = p.file_name().and_then(|n| n.to_str()).unwrap_or_default();
+        n.ends_with(".ddcrev") && !n.ends_with(".parent.ddcrev")
+    };
+    std::fs::read_dir(work.join("revs"))
+        .ok()?
+        .filter_map(|e| Some(e.ok()?.path()))
+        .filter(sent)
+        .max_by_key(|p| std::fs::metadata(p).and_then(|m| m.modified()).ok())
+}
+
+/// The connection: project, newest revision, who edits, what is running and what went wrong.
+pub(crate) fn section(a: &mut EditorApp, ui: &mut egui::Ui) {
+    let step = a.erp.job.as_ref().map(|j| j.step.lock().unwrap_or_else(|e| e.into_inner()).clone());
+    let th = ddc_ui::theme::of(ui.ctx());
     let mut k = Clicks::default();
-    let title = a.sh.cat.t("erp.title");
-    let mut open = true;
-    // what the linked part shows, read before the window borrows the message field
-    let linked = a.erp.session.as_ref().map(|s| {
-        let c = &a.sh.cat;
+    let c = &a.sh.cat;
+    if let Some(s) = &a.erp.session {
         let latest = s
             .revision
             .as_ref()
@@ -424,59 +501,42 @@ fn panel(a: &mut EditorApp, ctx: &egui::Context) {
             }
             None => c.t("erp.revision.none"),
         };
-        let blocked = if busy.is_some() {
-            Some(c.t("erp.busy"))
-        } else if !s.ctx.permissions.can_publish {
-            Some(c.t("erp.lock.read_only"))
-        } else if !s.can_publish() {
-            Some(c.t("erp.publish.needs_lock"))
-        } else {
-            None
-        };
-        (s.ctx.project.name.clone(), rev, lock_line(a, s), blocked, s.lock() == LockView::Lost)
-    });
-    let mut message = std::mem::take(&mut a.erp.message);
-    crate::ui_kit::Dialog::hud("erp.panel", title, egui::Align2::RIGHT_TOP, egui::vec2(-12.0, 96.0))
-        .id(egui::Id::new("erp.panel"))
-        .collapsible(true)
-        .open(&mut open)
-        .show(ctx, |ui| {
-            let c = &a.sh.cat;
-            if let Some((name, rev, (lv, lt), blocked, lost)) = &linked {
-                ui.strong(name);
-                ui.label(rev);
-                ui.label(egui::RichText::new(lt).color(level_color(&th, *lv)));
-                ui.add_space(ddc_ui::sem::space::SM);
-                ui.add(egui::TextEdit::singleline(&mut message).hint_text(c.t("erp.message.hint")).desired_width(f32::INFINITY));
-                ui.add_space(ddc_ui::sem::space::SM);
-                ui.horizontal(|ui| {
-                    k.publish = crate::ui_kit::primary_click(ui, c.t("erp.publish"), blocked.as_deref());
-                    if *lost && busy.is_none() {
-                        k.relock = crate::ui_kit::secondary_button(ui, c.t("erp.lock.retake")).clicked();
-                    }
-                    k.close = crate::ui_kit::cancel_button(ui, c.t("erp.disconnect")).clicked();
-                });
-            } else if let Some(w) = &a.erp.offer {
-                let name = w.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-                ui.label(c.tf("erp.offer", &[("name", &name)]));
-                k.connect = busy.is_none() && crate::ui_kit::primary_click(ui, c.t("erp.connect"), None);
+        let name = &s.ctx.project.name;
+        let r = ui.add(egui::Label::new(th.rich(ddc_ui::theme::Role::BodyStrong, name)).truncate());
+        crate::ui_kit::user_text_tip(r, name, name.as_str());
+        crate::erp_panel::page::say(ui, &th, ddc_ui::theme::Role::Body, &rev, None);
+        let (lv, lt) = lock_line(a, s);
+        crate::erp_panel::page::say(ui, &th, ddc_ui::theme::Role::Body, &lt, Some(level_color(&th, lv)));
+        crate::erp_panel::page::say(ui, &th, ddc_ui::theme::Role::Caption, &s.linked.erp.base, Some(th.c("text.secondary")));
+        if s.lock() == LockView::Mine {
+            let t = c.t("erp_ask.beat");
+            crate::erp_panel::page::say(ui, &th, ddc_ui::theme::Role::Caption, &t, Some(th.c("text.secondary")));
+        }
+        ui.horizontal_wrapped(|ui| {
+            if s.lock() == LockView::Lost && step.is_none() {
+                k.relock = crate::ui_kit::secondary_button(ui, c.t("erp.lock.retake")).clicked();
             }
-            if let Some(step) = &busy {
-                ui.horizontal(|ui| {
-                    ui.spinner();
-                    ui.label(c.t(step_key(step)));
-                });
-            }
-            if let Some((l, t)) = &a.erp.status {
-                ui.label(egui::RichText::new(t).color(level_color(&th, *l)));
-            }
-            if let Some((label, url)) = &a.erp.action {
-                ui.hyperlink_to(label, url);
-            }
+            k.close = step.is_none() && crate::ui_kit::secondary_button(ui, c.t("erp.disconnect")).clicked();
         });
-    a.erp.message = message;
-    if k.publish {
-        start_publish(a);
+    } else if let Some(w) = &a.erp.offer {
+        let name = w.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        crate::erp_panel::page::say(ui, &th, ddc_ui::theme::Role::Body, &c.tf("erp.offer", &[("name", &name)]), None);
+        let why = step.is_some().then(|| c.t("erp.busy"));
+        k.connect = crate::ui_kit::primary_click(ui, c.t("erp.connect"), why.as_deref());
+    } else if step.is_none() {
+        crate::erp_panel::page::say(ui, &th, ddc_ui::theme::Role::Body, &c.t("erp_panel.link.none"), Some(th.c("text.secondary")));
+    }
+    if let Some(step) = &step {
+        ui.horizontal(|ui| {
+            ddc_ui::widgets::surface::spinner(ui, &th);
+            ui.label(th.rich(ddc_ui::theme::Role::Body, &c.t(step_key(step))));
+        });
+    }
+    if let Some((l, t)) = &a.erp.status {
+        crate::erp_panel::page::say(ui, &th, ddc_ui::theme::Role::Body, t, Some(level_color(&th, *l)));
+    }
+    if let Some((label, url)) = &a.erp.action {
+        ui.hyperlink_to(ddc_ui::rtl::display(label).into_owned(), url);
     }
     if k.relock {
         if let Some(s) = a.erp.session.as_mut() {
@@ -490,14 +550,13 @@ fn panel(a: &mut EditorApp, ctx: &egui::Context) {
     }
     if k.connect {
         if let Some(w) = a.erp.offer.clone() {
-            start_resume(a, w);
+            ask_resume(a, w);
         }
     }
-    if k.close || !open {
+    if k.close {
         if let Some(mut s) = a.erp.session.take() {
             let _ = s.close();
         }
-        a.erp.offer = None;
         clear_status(a);
     }
 }
@@ -513,8 +572,8 @@ fn assoc_due(done: &mut bool, link_on: bool) -> bool {
 /// The consent card for one waiting model, drawn alone for the layout contract.
 #[cfg(test)]
 pub(crate) fn consent_layout_probe(a: &mut EditorApp) -> crate::layout_contract::Probe {
-    a.erp.consent = vec![PathBuf::from("C:/projects/Tower.ddc")];
-    crate::layout_contract::probe_id(egui::Id::new(("ddc.modal", "erp.consent")), |ctx| consent_window(a, ctx))
+    super::ask::put(a, "https://erp.example.org:8443/design", "erp.consent.body", true, Box::new(|_| {}), Box::new(|_| {}));
+    crate::layout_contract::probe_id(egui::Id::new(("ddc.modal", "erp.consent")), |ctx| super::ask::window(a, ctx))
 }
 
 pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
@@ -524,11 +583,15 @@ pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
         a.open.assoc_quiet = true;
         crate::open::assoc_start(a, req);
     }
+    frame_work(a, ctx);
+    super::ask::window(a, ctx);
+}
+
+/// What a frame does besides drawing.
+pub(super) fn frame_work(a: &mut EditorApp, ctx: &egui::Context) {
     poll(a, ctx);
     watch_model(a);
     tick_retry(a, ctx);
-    consent_window(a, ctx);
-    panel(a, ctx);
 }
 
 #[cfg(test)]

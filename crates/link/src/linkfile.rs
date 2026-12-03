@@ -101,7 +101,7 @@ struct Raw {
     revision_id: Option<String>,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LinkFile {
     pub erp: ErpUrl,
     pub project_id: String,
@@ -126,6 +126,11 @@ pub(crate) fn check_uuid(s: &str) -> Result<(), LinkError> {
 }
 
 impl LinkFile {
+    pub fn read(path: &std::path::Path) -> Result<Self, LinkError> {
+        let text = std::fs::read_to_string(path).map_err(|e| LinkError::BadLink(format!("{}: {e}", path.display())))?;
+        Self::parse(&text)
+    }
+
     pub fn parse(text: &str) -> Result<Self, LinkError> {
         // serde's message can quote the offending value: keep only its position
         let r: Raw = serde_json::from_str(text).map_err(|e| {

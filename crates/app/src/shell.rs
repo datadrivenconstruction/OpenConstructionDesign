@@ -160,6 +160,7 @@ pub const REGISTER: &[fn(&mut EditorApp)] = &[
     crate::explain_ui::register,
     crate::gen_rules_ui::register,
     crate::collab::register,
+    crate::erp_panel::register,
     crate::update::register,
     crate::boundary_link_ui::register,
     crate::wall_pick::register,
@@ -389,6 +390,8 @@ pub struct EditorApp {
     pub data: crate::data_ui::State,
     /// Merge with a colleague's file, version comparison, project variants.
     pub collab: crate::collab::State,
+    /// The ERP page of the right dock: readiness, what is missing, what would be sent.
+    pub erp_page: crate::erp_panel::State,
     /// ERP link: session, lock, "Publish to ERP" (feature `link`, off until the user turns it on).
     #[cfg(feature = "link")]
     pub erp: crate::link::panel::State,
@@ -476,6 +479,7 @@ impl EditorApp {
             save: Default::default(),
             data: Default::default(),
             collab: Default::default(),
+            erp_page: Default::default(),
             #[cfg(feature = "link")]
             erp: Default::default(),
             // the first scene was built before providers were registered: the frame will rebuild it
@@ -1210,6 +1214,7 @@ impl EditorApp {
         crate::collab::frame(self, ctx);
         #[cfg(feature = "link")]
         crate::link::panel::frame(self, ctx);
+        crate::erp_panel::frame(self, ctx);
         self.status_to_toast();
         let t = tokens(&self.sh.theme);
         let d = self.sh.theme.d();

@@ -468,7 +468,8 @@ pub fn pick(app: &mut EditorApp, door: Door) {
     let all: Vec<&str> = if door == Door::Import {
         ALL.iter().copied().filter(|e| *e != "ddc").collect()
     } else {
-        ALL.to_vec()
+        // an ERP link file opens through the same door (`link::panel::take_links`)
+        ALL.iter().copied().chain(cfg!(feature = "link").then_some("ddclink")).collect()
     };
     let mut d = crate::file_pick::Dlg::new().add_filter(c.t("open_file.filter.all"), &all[..]);
     if door != Door::Import {

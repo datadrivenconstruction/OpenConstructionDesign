@@ -82,6 +82,13 @@ pub struct ContentMark {
     top: Option<(i64, Option<i64>)>,
 }
 
+impl ContentMark {
+    /// Both marks were taken on the same open model.
+    pub fn same_model(&self, other: &Self) -> bool {
+        self.origin == other.origin
+    }
+}
+
 /// Tables the open transaction has touched so far; lets per-operation clean-up passes skip
 /// tables the operation never wrote to.
 #[derive(Clone, Debug, Default)]

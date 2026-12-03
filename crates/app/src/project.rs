@@ -54,6 +54,23 @@ pub(crate) fn content_mark(m: &Model) -> Option<ddc_model::ContentMark> {
     m.content_mark(&DERIVED).ok()
 }
 
+/// Where the model stands: equal again when undo or redo brings the same content back.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Stand {
+    mark: ddc_model::ContentMark,
+    state: ddc_model::EditState,
+}
+
+impl PartialEq for Stand {
+    fn eq(&self, o: &Self) -> bool {
+        self.mark.same_model(&o.mark) && self.state == o.state
+    }
+}
+
+pub(crate) fn stand(m: &Model) -> Option<Stand> {
+    Some(Stand { mark: content_mark(m)?, state: m.edit_state(&DERIVED).ok()? })
+}
+
 pub const THUMB_SIZE: (u32, u32) = (320, 200);
 
 /// Application data folder; unit tests stay out of the user's real one.

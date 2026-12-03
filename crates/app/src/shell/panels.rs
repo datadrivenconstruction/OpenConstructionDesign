@@ -718,10 +718,13 @@ impl EditorApp {
     pub(super) fn props(&mut self, ui: &mut egui::Ui, t: &Tokens) {
         self.ed.big.lang = Some(self.sh.cat.lang);
         let fold_keys = self.fold_keys(fold::CMD_PROPS);
+        let erp_keys = self.fold_keys(crate::erp_panel::CMD_PANEL);
+        let erp_mark = crate::erp_panel::mark::view(self);
         let (ed, edit) = (&mut self.ed, &mut self.edit);
         let (th, c) = (&self.sh.theme, &self.sh.cat);
         let mut export = false;
         let mut fold = false;
+        let mut erp = false;
         super::dock_ui::head(ui, |ui| {
             ui.label(
                 th.rich(Role::PanelHeader, &c.t("props.title")),
@@ -729,11 +732,24 @@ impl EditorApp {
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 let tip = c.t("dock.fold");
                 fold = fold::fold_button(ui, th, false, &tip, &fold_keys).clicked();
+                let (label, tip) = (c.t("erp_panel.tab"), c.t("erp_panel.tab_tip"));
+                let b = ddc_ui::widgets::Button::quiet(&label).small().tooltip(&tip, &erp_keys);
+                erp = b.show(ui, th).clicked();
             });
         });
         if fold {
             self.fold_props();
             return;
+        }
+        if erp {
+            crate::erp_panel::show(self);
+            return;
+        }
+        if let Some(m) = erp_mark {
+            if crate::erp_panel::mark::draw(ui, th, &mut self.sh.icons, &m) {
+                crate::erp_panel::show_at(self, m.el);
+                return;
+            }
         }
         // typed without Enter: gone with the selection, or it would look saved on return
         let edited = self.chrome.room_edit.as_ref().map(|b| b.0);
@@ -1801,7 +1817,7 @@ impl EditorApp {
             .docks
             .iter()
             .any(|d| d.panel == PanelId::Inspector && d.side != workspace::Side::Hidden);
-        if inspector_hidden && !self.ed.selection.is_empty() {
+        if inspector_hidden && (self.erp_page.shown || !self.ed.selection.is_empty()) {
             let w = self.prefs.props_width.min(area.width() * 0.4);
             ddc_ui::z::window(ctx, PanelId::Inspector.egui_id().into());
             egui::Window::new(crate::tr("type_dialog.panels.properties", &[]))
@@ -1816,7 +1832,7 @@ impl EditorApp {
                 .frame(frame.inner_margin(egui::Margin::symmetric(12, 10)))
                 .show(ctx, |ui| {
                     ui_kit::with_hint_strip(ui, |ui| {
-                        egui::ScrollArea::vertical().show(ui, |ui| self.props(ui, t));
+                        egui::ScrollArea::vertical().show(ui, |ui| self.props_or_erp(ui, t));
                     });
                 });
         }
