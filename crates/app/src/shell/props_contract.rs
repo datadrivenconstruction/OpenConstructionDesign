@@ -742,7 +742,8 @@ fn the_open_work_section_shows_hints_whole_and_buttons_on_one_line() {
 #[test]
 fn wall_side_and_demolition_texts_show_whole() {
     let mut all = vec![];
-    for lang in [Lang::En, Lang::Ru, Lang::De] {
+    // `tr` reads the process language for any locale but Russian, so German is not drawn here
+    for lang in [Lang::En, Lang::Ru] {
         let (d, elided) = crate::with_test_locale(lang, || draw_work(lang, 300.0, 3000.0));
         let t = |k: &str| crate::tr_in(lang, k, &[]);
         let label = t("phui.demolished");
