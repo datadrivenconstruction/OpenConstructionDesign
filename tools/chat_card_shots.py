@@ -25,16 +25,8 @@ STATES = {
     "slot": done("chat"),
     "jump320": done("chat"),
     "jump376": done("chat"),
-    "applied": "ai-demo build
-ai-wait 30
-ai-apply
-frames 20
-",
-    "applied_up": "ai-demo build
-ai-wait 30
-ai-apply
-frames 20
-",
+    "applied": "ai-demo build\nai-wait 30\nai-apply\nframes 20\n",
+    "applied_up": "ai-demo build\nai-wait 30\nai-apply\nframes 20\n",
     "noconnection": "run ai.ask\nframes 30\n",
 }
 
