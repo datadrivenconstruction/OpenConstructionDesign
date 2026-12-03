@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! The "First steps" tutorial: 7 lessons; a step counts by editor state (wall count,
+//! The "First steps" tutorial: 7 lessons and 2 guides (a house, its delivery); a step counts by editor state (wall count,
 //! active tool, view), the step's button is highlighted on the ribbon. Progress is in the settings file,
 //! and the tutorial can be closed and resumed from the same step.
 use crate::ui_kit as kit;
@@ -23,10 +23,12 @@ pub enum Field {
     Roofs,
     Dims,
     Views,
+    Sheets,
+    Placed,
     Tags,
 }
 
-const FIELDS: usize = 10;
+const FIELDS: usize = 12;
 
 const COUNT_SQL: [&str; FIELDS - 1] = [
     "SELECT COUNT(*) FROM wall",
@@ -38,6 +40,8 @@ const COUNT_SQL: [&str; FIELDS - 1] = [
     "SELECT COUNT(*) FROM roof",
     "SELECT COUNT(*) FROM dim",
     "SELECT COUNT(*) FROM view_def",
+    "SELECT COUNT(*) FROM sheet",
+    "SELECT COUNT(*) FROM viewport",
 ];
 
 /// State snapshot: model and UI counters.
@@ -52,9 +56,29 @@ pub struct Snap {
     pub palette: bool,
     /// Counters of the XLSX exchange steps: export, workbook edit, apply.
     pub xlsx: [u32; 3],
+    /// Counters of files written: sheets, IFC, project.
+    pub files: [u32; 3],
 }
 
 static XLSX: [AtomicU32; 3] = [AtomicU32::new(0), AtomicU32::new(0), AtomicU32::new(0)];
+
+static FILES: [AtomicU32; 3] = [AtomicU32::new(0), AtomicU32::new(0), AtomicU32::new(0)];
+
+/// A file of the project was written.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Wrote {
+    Sheets,
+    Ifc,
+    Project,
+}
+
+pub fn note_wrote(w: Wrote) {
+    FILES[w as usize].fetch_add(1, Ordering::Relaxed);
+}
+
+pub fn file_counts() -> [u32; 3] {
+    [0, 1, 2].map(|i| FILES[i].load(Ordering::Relaxed))
+}
 
 /// Export to a workbook finished.
 pub fn note_xlsx_exported() {
@@ -114,6 +138,8 @@ pub enum Check {
     XlsxEdited,
     /// Edits from the workbook were applied.
     XlsxApplied,
+    /// A file of this kind was written (after the step began).
+    Written(Wrote),
 }
 
 pub fn done(c: Check, base: &Snap, now: &Snap) -> bool {
@@ -128,6 +154,7 @@ pub fn done(c: Check, base: &Snap, now: &Snap) -> bool {
         Check::XlsxExported => now.xlsx[0] > base.xlsx[0],
         Check::XlsxEdited => now.xlsx[1] > base.xlsx[1],
         Check::XlsxApplied => now.xlsx[2] > base.xlsx[2],
+        Check::Written(w) => now.files[w as usize] > base.files[w as usize],
     }
 }
 
@@ -152,7 +179,12 @@ const fn st(check: Check, cmd: Option<&'static str>, canvas: bool) -> Step {
 use Check::*;
 use Field::*;
 
-pub static LESSONS: [Lesson; 7] = [
+/// Place of the "Your first house" guide in the list: right after the lessons.
+pub const HOUSE: usize = 7;
+/// Lessons, then guides, in the order of the list.
+const COUNT: usize = 9;
+
+pub static LESSONS: [Lesson; HOUSE] = [
     Lesson {
         id: "ui",
         steps: &[
@@ -214,14 +246,48 @@ pub static LESSONS: [Lesson; 7] = [
     },
 ];
 
+/// Guides after the lessons, with editor commands only: a house by hand, then what leaves it.
+pub static GUIDES: [Lesson; COUNT - HOUSE] = [
+    Lesson {
+        id: "house",
+        steps: &[
+            st(Active("arch.wall_room"), Some("arch.wall_room"), false),
+            st(More(Walls, 4), None, true),
+            st(Active("arch.floor"), Some("arch.floor"), false),
+            st(More(Slabs, 1), None, true),
+            st(Active("arch.door"), Some("arch.door"), false),
+            st(More(Doors, 1), None, true),
+            st(Active("arch.window"), Some("arch.window"), false),
+            st(More(Windows, 2), None, true),
+            st(More(Roofs, 1), Some("arch.roof"), true),
+            st(View3d(true), Some("view.3d"), false),
+        ],
+    },
+    Lesson {
+        id: "deliver",
+        steps: &[
+            st(More(Sheets, 1), Some("view.sheet"), false),
+            st(More(Placed, 1), Some("view.place"), false),
+            st(Written(Wrote::Sheets), Some("data.export_pdf"), false),
+            st(Written(Wrote::Ifc), Some("data.export_ifc4x3"), false),
+            st(Written(Wrote::Project), Some("file.save"), false),
+        ],
+    },
+];
+
+fn lesson_at(i: usize) -> &'static Lesson {
+    let i = i.min(COUNT - 1);
+    LESSONS.get(i).unwrap_or_else(|| &GUIDES[i - LESSONS.len()])
+}
+
 /// Tutorial state; `step == steps.len()` means the lesson is done and waits for "Next".
 #[derive(Default)]
 pub struct Tour {
     pub open: bool,
     pub lesson: usize,
     pub step: usize,
-    /// Completed lessons, one bit per lesson.
-    pub done: u8,
+    /// Completed lessons and guides, one bit each.
+    pub done: u16,
     base: Option<Snap>,
     /// A new step: the host switches the ribbon tab to the step's button.
     pub entered: bool,
@@ -232,7 +298,7 @@ pub struct Tour {
 
 impl Tour {
     pub fn lesson(&self) -> &'static Lesson {
-        &LESSONS[self.lesson.min(LESSONS.len() - 1)]
+        lesson_at(self.lesson)
     }
     pub fn current(&self) -> Option<&'static Step> {
         self.lesson().steps.get(self.step)
@@ -241,13 +307,13 @@ impl Tour {
         self.current().is_none()
     }
     pub fn all_done(&self) -> bool {
-        self.done.count_ones() as usize >= LESSONS.len()
+        self.done.count_ones() as usize >= COUNT
     }
     /// Open at the saved step.
     pub fn open(&mut self) {
         if !self.loaded {
             self.loaded = true;
-            if let Some((l, s, d)) = load().as_deref().and_then(decode) {
+            if let Some((l, s, d)) = load().as_deref().and_then(decode_all) {
                 (self.lesson, self.step, self.done) = (l, s, d);
             }
         }
@@ -255,10 +321,17 @@ impl Tour {
         self.restart_step();
     }
     pub fn go(&mut self, lesson: usize, step: usize) {
-        self.lesson = lesson.min(LESSONS.len() - 1);
+        self.lesson = lesson.min(COUNT - 1);
         self.step = step.min(self.lesson().steps.len());
         self.restart_step();
         save(self);
+    }
+    /// Open on the house guide: at the step it was left on, or from the start.
+    pub fn open_house(&mut self) {
+        self.open();
+        if self.lesson != HOUSE || self.finished() {
+            self.go(HOUSE, 0);
+        }
     }
     fn restart_step(&mut self) {
         self.base = None;
@@ -266,7 +339,7 @@ impl Tour {
     }
     /// The next lesson (after a completed one, the first uncompleted).
     pub fn next_lesson(&mut self) {
-        let n = LESSONS.len();
+        let n = COUNT;
         let next = (1..=n)
             .map(|k| (self.lesson + k) % n)
             .find(|&i| self.done & (1 << i) == 0)
@@ -324,16 +397,35 @@ impl Tour {
 }
 
 /// Progress as a `lesson step mask` string.
+///
+/// A guide is written as a second triple after the lessons' one: an older version reads the first.
 pub fn encode(t: &Tour) -> String {
-    format!("{} {} {}", t.lesson, t.step, t.done)
+    let basics = t.done & ((1 << LESSONS.len()) - 1);
+    if t.lesson < LESSONS.len() && t.done == basics {
+        return format!("{} {} {}", t.lesson, t.step, t.done);
+    }
+    let (l, s) = if t.lesson < LESSONS.len() { (t.lesson, t.step) } else { (0, 0) };
+    format!("{l} {s} {basics} {} {} {}", t.lesson, t.step, t.done)
 }
 
-pub fn decode(s: &str) -> Option<(usize, usize, u8)> {
+/// Progress with the guides; the lessons' triple alone when there is no second one.
+pub fn decode_all(s: &str) -> Option<(usize, usize, u16)> {
+    let first = decode(s)?;
+    let rest: Vec<u32> = s.split_whitespace().skip(3).map_while(|x| x.parse().ok()).collect();
+    let &[l, st, d] = rest.as_slice() else {
+        return Some(first);
+    };
+    let l = (l as usize).min(COUNT - 1);
+    let st = (st as usize).min(lesson_at(l).steps.len());
+    Some((l, st, u16::try_from(d).ok()? & ((1 << COUNT) - 1)))
+}
+
+pub fn decode(s: &str) -> Option<(usize, usize, u16)> {
     let mut it = s.split_whitespace().map(|x| x.parse::<u32>().ok());
     let (l, st, d) = (it.next()??, it.next()??, it.next()??);
     let l = (l as usize).min(LESSONS.len() - 1);
     let st = (st as usize).min(LESSONS[l].steps.len());
-    Some((l, st, u8::try_from(d).ok()? & ((1u8 << LESSONS.len()) - 1)))
+    Some((l, st, u16::try_from(d).ok()? & ((1u16 << LESSONS.len()) - 1)))
 }
 
 fn path() -> Option<std::path::PathBuf> {
@@ -462,7 +554,7 @@ fn step_age(ctx: &egui::Context, key: (usize, usize), now: f64) -> f64 {
 fn card(ui: &mut egui::Ui, th: &Theme, t: &mut Tour, cat: &Catalog, reg: &Registry) -> Out {
     let mut out = Out::None;
     let lesson = t.lesson();
-    let titles: Vec<String> = (0..LESSONS.len()).map(|i| lesson_title(cat, i)).collect();
+    let titles: Vec<String> = (0..COUNT).map(|i| lesson_title(cat, i)).collect();
     let items: Vec<&str> = titles.iter().map(String::as_str).collect();
     let (done, w) = (t.done, ui.available_width());
     let mut pick = t.lesson;
@@ -564,7 +656,7 @@ fn done_mark(ui: &mut egui::Ui, th: &Theme, done: bool, tip: &str) {
 }
 
 fn lesson_title(cat: &Catalog, i: usize) -> String {
-    format!("{}. {}", i + 1, cat.t(&format!("tut.{}.title", LESSONS[i].id)))
+    format!("{}. {}", i + 1, cat.t(&format!("tut.{}.title", lesson_at(i).id)))
 }
 
 #[cfg(test)]

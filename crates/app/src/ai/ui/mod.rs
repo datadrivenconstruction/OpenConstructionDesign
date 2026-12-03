@@ -305,6 +305,8 @@ pub enum Action {
     /// Selects and frames the elements a journal row's step touched.
     ShowAudit(i64),
     McpServer,
+    /// The guide that builds a house by hand, for a project without a model.
+    FirstHouse,
     /// The depth chip changed the project setting: one undo step.
     SetDepth(ddc_model::DepthSettings),
     /// The depth heat map on or off.
@@ -1848,6 +1850,7 @@ impl PanelUi {
                 audit_ui::show(app, seq);
             }
             Action::McpServer => crate::ai::mcp_bridge::open_settings(),
+            Action::FirstHouse => crate::help::first_house(),
             Action::SetDepth(s) => {
                 if let Err(e) = crate::depth_ui::apply(&mut app.ed, s) {
                     app.ed.status = Some(e.to_string());
