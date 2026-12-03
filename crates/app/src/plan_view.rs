@@ -1626,13 +1626,16 @@ impl PlanView {
             // a dialog (import…) over the canvas: the coach card waits instead of lying under it
             && !crate::ui_kit::window_over(ui.ctx(), rect.shrink2(Vec2::new(rect.width() * 0.25, rect.height() * 0.25)))
         {
-            empty_hint(&painter, rect, t, !ed.tool_armed());
+            // a draft on an empty plan is what to look at
+            if crate::ai::preview::rev() == 0 {
+                empty_hint(&painter, crate::ai::ui::card::free_part(rect), t, !ed.tool_armed());
+            }
         } else if let Some(kind) = self
             .empty_card(ed, total_before)
             .filter(|_| !has_under)
         {
             let above = crate::solid_tools::above_count(ed);
-            if crate::plan_empty::show(ui, rect, kind, above) {
+            if crate::plan_empty::show(ui, crate::ai::ui::card::free_part(rect), kind, above) {
                 self.empty_act(ed, kind);
                 if kind == crate::plan_empty::Kind::Above {
                     ui.ctx().data_mut(|d| d.insert_temp(go3d_id(), true));
@@ -2165,7 +2168,14 @@ fn empty_hint(painter: &egui::Painter, rect: egui::Rect, t: &Tokens, select: boo
     let title = egui::FontId::proportional(ddc_ui::theme::type_size::TITLE);
     let body = egui::FontId::proportional(ddc_ui::theme::type_size::BODY);
     let w = 520.0f32.min(rect.width() - 32.0);
-    let h = 28.0 + 20.0 * lines.len() as f32 + 16.0;
+    let wrap = (w - 32.0).max(1.0);
+    let title = painter.layout(crate::tr("plan.hint.title", &[]), title, t.text, wrap);
+    let lines = lines.map(|l| painter.layout(l, body.clone(), t.text_dim, wrap));
+    fn step(g: &egui::Galley) -> f32 {
+        (g.size().y + 4.0).max(20.0)
+    }
+    let head = (title.size().y + 8.0).max(28.0);
+    let h = head + lines.iter().map(|g| step(g)).sum::<f32>() + 16.0;
     let card = egui::Rect::from_min_size(
         egui::pos2(rect.center().x - w / 2.0, rect.top() + 24.0),
         Vec2::new(w, h),
@@ -2177,24 +2187,13 @@ fn empty_hint(painter: &egui::Painter, rect: egui::Rect, t: &Tokens, select: boo
         Stroke::new(1.0, t.border),
         egui::StrokeKind::Inside,
     );
-    let mut y = card.top() + 12.0;
-    painter.text(
-        egui::pos2(card.left() + 16.0, y),
-        egui::Align2::LEFT_TOP,
-        crate::tr("plan.hint.title", &[]),
-        title,
-        t.text,
-    );
-    y += 28.0;
-    for l in lines {
-        painter.text(
-            egui::pos2(card.left() + 16.0, y),
-            egui::Align2::LEFT_TOP,
-            l.as_str(),
-            body.clone(),
-            t.text_dim,
-        );
-        y += 20.0;
+    let mut at = egui::pos2(card.left() + 16.0, card.top() + 12.0);
+    painter.galley(at, title, t.text);
+    at.y += head;
+    for g in lines {
+        let down = step(&g);
+        painter.galley(at, g, t.text_dim);
+        at.y += down;
     }
 }
 

@@ -388,6 +388,8 @@ pub(super) fn dialog(
     mut above: Option<&mut dyn FnMut(&mut Ui, &mut Vec<Action>)>,
 ) {
     let state = state_of(st, f);
+    // a composer that is no longer drawn has no focus either
+    st.composer_focused &= ui.memory(|m| m.has_focus(composer_id()));
     shortcuts(ui, st, cx, f, acts);
     card::set_active(ui.ctx(), st.card.in_card);
     if st.card.in_card {
@@ -449,9 +451,18 @@ pub(super) fn dialog(
             let out = area.kit_show(ui, |ui| {
                 ui.set_width(ui.available_width().min(text_w));
                 body(ui, st, cx, icons, state, f, acts, hot, hero);
+                if st.card.in_card {
+                    ui.add_space(space::SM);
+                }
             });
             if st.card.in_card {
-                let away = card::away_from_end(out.state.offset.y, out.inner_rect.height(), out.content_size.y);
+                // a question or a draft has its own place to be read from: no pill over its answers
+                let decide = pending.is_some() || !super::asks::waiting(&st.log).is_empty();
+                let away = if decide {
+                    0.0
+                } else {
+                    card::away_from_end(out.state.offset.y, out.inner_rect.height(), out.content_size.y)
+                };
                 card::jump_pill(ui, cx, out.inner_rect, away, st.log.len());
             }
             out.content_size.y
@@ -1036,7 +1047,11 @@ fn suggestions(
     acts: &mut Vec<Action>,
 ) {
     let (th, cat) = (cx.th, cx.cat);
-    let room = ui.clip_rect().height();
+    // the card grows with what it holds: what counts is the room the views leave it
+    let room = match st.card.in_card {
+        true => (ui.clip_rect().height() + st.card.grow).min(ICON_ROOM - 1.0),
+        false => ui.clip_rect().height(),
+    };
     let hint = format!("{} {}", cat.t("ai.start.hint"), cat.t("ai.state.idle.hint"));
     if room < SHORT_ROOM {
         widgets::empty_state_compact(ui, th, &cat.t("ai.state.idle"), &cat.t("ai.start.hint"));
@@ -1050,7 +1065,9 @@ fn suggestions(
     let hid = egui::Id::new("ddc.ai.prompts_h");
     let known: f32 = ui.data(|d| d.get_temp(hid)).unwrap_or(0.0);
     let left = ui.clip_rect().bottom() - ui.cursor().top();
-    if left.is_finite() {
+    if st.card.in_card {
+        ui.add_space(space::MD);
+    } else if left.is_finite() {
         ui.add_space((left - known - 1.0).max(space::MD));
     }
     let y0 = ui.cursor().top();
@@ -1537,6 +1554,10 @@ fn tools(
     super::steps::card(ui, cx, &run, at, link, acts, hot);
 }
 
+fn composer_id() -> egui::Id {
+    egui::Id::new("ddc.ai.composer")
+}
+
 fn composer(
     ui: &mut Ui,
     st: &mut PanelUi,
@@ -1546,7 +1567,7 @@ fn composer(
     acts: &mut Vec<Action>,
 ) {
     let (th, cat) = (cx.th, cx.cat);
-    let id = egui::Id::new("ddc.ai.composer");
+    let id = composer_id();
     // nothing to answer with: the field stays in place but cannot take input or send
     let off = !st.active_ready();
     if st.focus_input && !off {
