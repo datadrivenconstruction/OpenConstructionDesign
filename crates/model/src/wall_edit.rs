@@ -135,8 +135,11 @@ pub(crate) fn join_prefs(db: &Connection, ids: &[i64]) -> Result<Vec<JoinPrefs>,
 }
 
 /// Type layers: (rowid, core, priority). Without the columns the core is unset and priority is the default.
+/// A kept structure guess (`function_guess`) counts as core: the effective role, not only a chosen one.
 pub(crate) fn layer_meta(db: &Connection, wtype: i64) -> Result<Vec<(i64, bool, u8)>, Error> {
-    let sql = if has_table(db, "wall_layer_flag")? {
+    let sql = if has_table(db, "wall_layer_flag")? && has_col(db, "wall_layer_flag", "function_guess")? {
+        "SELECT l.rowid, COALESCE(f.core, 0) OR f.function_guess IS NOT NULL, f.priority FROM wall_type_layer l          LEFT JOIN wall_layer_flag f ON f.wtype=l.wtype AND f.pos=l.pos          WHERE l.wtype=?1 ORDER BY l.pos"
+    } else if has_table(db, "wall_layer_flag")? {
         "SELECT l.rowid, COALESCE(f.core, 0), f.priority FROM wall_type_layer l          LEFT JOIN wall_layer_flag f ON f.wtype=l.wtype AND f.pos=l.pos          WHERE l.wtype=?1 ORDER BY l.pos"
     } else {
         "SELECT rowid, 0, NULL FROM wall_type_layer WHERE wtype=?1 ORDER BY pos"

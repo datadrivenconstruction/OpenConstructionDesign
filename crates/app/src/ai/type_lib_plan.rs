@@ -280,4 +280,28 @@ mod tests {
         assert_eq!(n("function IS NOT NULL"), 2, "only the two chosen layers store a function");
         assert_eq!(n("core<>0"), 1, "only the chosen structure is a core");
     }
+
+    #[test]
+    fn ai_layer_without_a_role_gives_the_same_core_and_joins_as_a_chosen_one() {
+        use ddc_model::wall_types::Align;
+        let (mut m, t) = model();
+        let base = vec![
+            TypeLayer::new("plaster", 0.02, LayerFn::Finish1),
+            TypeLayer::new("brick", 0.25, LayerFn::Structure),
+        ];
+        m.edit_wall_type(t, "AI test", &base, Align::Core).unwrap();
+        for (mat, th) in [("concrete", 0.2), ("insulation", 0.1)] {
+            let add = LayerAct::Add { at: Some(1), layer: new_layer(mat, th, None).unwrap() };
+            let ls = layers_after(&m, t, &add).unwrap();
+            m.edit_wall_type(t, "AI test", &ls, Align::Core).unwrap();
+        }
+        // plaster | insulation | concrete | brick: the two structure layers are the core
+        let flags = m.wall_layer_flags(t).unwrap();
+        let s = LayerFn::Structure.priority();
+        assert_eq!(
+            flags,
+            [(false, LayerFn::Finish1.priority()), (false, LayerFn::Insulation.priority()), (true, s), (true, s)]
+        );
+        assert_eq!(m.wall_structure(t, 3.0).unwrap().core, (2, 4));
+    }
 }
