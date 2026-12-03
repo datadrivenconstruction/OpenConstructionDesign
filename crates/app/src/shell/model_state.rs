@@ -113,52 +113,65 @@ pub fn note(v: &View, c: &Catalog) -> Option<String> {
     Some(c.tf(if v.old { "ms.old" } else { "ms.at" }, &[("time", at)]))
 }
 
+/// One line in reading direction that wraps when it has to.
+fn line(ui: &mut Ui, th: &ddc_ui::Theme, add: impl FnOnce(&mut Ui)) {
+    let size = egui::vec2(ui.available_width(), th.d().control);
+    ui.allocate_ui_with_layout(size, ddc_ui::i18n::layout_dir().with_main_wrap(true), |ui| {
+        ui.set_min_size(size);
+        ui.spacing_mut().item_spacing.x = space::SM;
+        add(ui);
+    });
+}
+
 pub fn section(ui: &mut Ui, th: &ddc_ui::Theme, c: &Catalog, v: &View) -> Option<Act> {
     let mut act = None;
-    egui::CollapsingHeader::new(egui::RichText::new(c.t("ms.title")).strong())
-        .id_salt("ms.section")
-        .default_open(true)
-        .show(ui, |ui| {
-            for (i, r) in rows(v, c).iter().enumerate() {
-                ui.push_id(("ms.row", i), |ui| {
-                    ui.horizontal_wrapped(|ui| {
-                        ui.spacing_mut().item_spacing.x = space::SM;
-                        ui.set_min_height(th.d().control);
-                        ui.label(egui::RichText::new(&r.label).font(th.font(Role::Body)));
-                        for (text, tone) in &r.values {
-                            badge(ui, th, text, *tone);
-                        }
-                        let Some(ready) = &r.show else { return };
-                        let label = c.t("ms.show");
-                        let b = Button::quiet(&label).small();
-                        let b = ui.add_enabled_ui(ready.is_ok(), |ui| b.show(ui, th)).inner;
-                        let b = match ready {
-                            Ok(()) => b.on_hover_text(c.t("ms.show.tip")),
-                            Err(why) => b.on_disabled_hover_text(why),
-                        };
-                        if b.clicked() {
-                            act = Some(Act::Show);
-                        }
-                    });
-                });
-            }
-            ui.horizontal_wrapped(|ui| {
-                ui.spacing_mut().item_spacing.x = space::SM;
-                let (key, tip, what) = match (v.running, v.last.is_some()) {
-                    (true, _) => ("ms.stop", "ms.stop.tip", Act::Stop),
-                    (false, true) => ("ms.again", "ms.run.tip", Act::Check),
-                    (false, false) => ("ms.run", "ms.run.tip", Act::Check),
-                };
-                let label = c.t(key);
-                if Button::secondary(&label).small().show(ui, th).on_hover_text(c.t(tip)).clicked() {
-                    act = Some(what);
+    let tip = |key: &str| ddc_ui::rtl::display(&c.t(key)).into_owned();
+    if !crate::ui_kit::heading_keyed(ui, "ms.section", &tip("ms.title"), None) {
+        ui.separator();
+        return None;
+    }
+    for (i, r) in rows(v, c).iter().enumerate() {
+        ui.push_id(("ms.row", i), |ui| {
+            line(ui, th, |ui| {
+                let label = ddc_ui::rtl::display(&r.label).into_owned();
+                ui.label(egui::RichText::new(label).font(th.font(Role::Body)));
+                for (text, tone) in &r.values {
+                    badge(ui, th, text, *tone);
                 }
-                if let Some(text) = note(v, c) {
-                    let col = if v.failed && !v.running { th.c("error") } else { th.c("text.secondary") };
-                    ui.add(egui::Label::new(egui::RichText::new(text).color(col)).wrap());
+                let Some(ready) = &r.show else { return };
+                let label = c.t("ms.show");
+                let b = Button::quiet(&label).small();
+                let b = ui.add_enabled_ui(ready.is_ok(), |ui| b.show(ui, th)).inner;
+                let b = match ready {
+                    Ok(()) => b.on_hover_text(tip("ms.show.tip")),
+                    Err(why) => b.on_disabled_hover_text(ddc_ui::rtl::display(why).into_owned()),
+                };
+                if b.clicked() {
+                    act = Some(Act::Show);
                 }
             });
         });
+    }
+    line(ui, th, |ui| {
+        let (key, about, what) = match (v.running, v.last.is_some()) {
+            (true, _) => ("ms.stop", "ms.stop.tip", Act::Stop),
+            (false, true) => ("ms.again", "ms.run.tip", Act::Check),
+            (false, false) => ("ms.run", "ms.run.tip", Act::Check),
+        };
+        let label = c.t(key);
+        if Button::secondary(&label).small().show(ui, th).on_hover_text(tip(about)).clicked() {
+            act = Some(what);
+        }
+    });
+    // the line keeps its place while it is empty: the list below does not jump
+    let size = egui::vec2(ui.available_width(), th.d().row);
+    ui.allocate_ui_with_layout(size, egui::Layout::top_down(ddc_ui::i18n::text_align()), |ui| {
+        ui.set_min_size(size);
+        if let Some(text) = note(v, c) {
+            let col = if v.failed && !v.running { th.c("error") } else { th.c("text.secondary") };
+            ddc_ui::widgets::wrapped_label(ui, &text, th.font(Role::Body), col, 3);
+        }
+    });
     ui.separator();
     act
 }
@@ -238,7 +251,11 @@ impl EditorApp {
                     job.cancel();
                 }
             }
-            Some(Act::Show) => crate::ai::ui::show_checks(self),
+            Some(Act::Show) => {
+                // the findings open in the panel these windows would cover
+                (self.faults.open, self.warnings_open) = (false, false);
+                crate::ai::ui::show_checks(self);
+            }
         }
     }
 }
@@ -383,5 +400,16 @@ mod tests {
         let all = run_all(m, None, &CheckScope::All, usize::MAX).unwrap();
         let s = Summary::of(&all);
         assert_eq!(s.errors + s.warnings + s.notes, all.len());
+    }
+
+    #[test]
+    fn show_opens_the_findings_without_a_connected_model_and_closes_its_window() {
+        let mut a = app();
+        a.model_state_act(Some(Act::Check));
+        finish(&mut a);
+        (a.faults.open, a.warnings_open) = (true, true);
+        a.model_state_act(Some(Act::Show));
+        assert!(!a.faults.open && !a.warnings_open);
+        assert!(crate::ai::ui::shows_checks_alone());
     }
 }
