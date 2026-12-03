@@ -263,6 +263,42 @@ fn a_new_sheet_leads_to_the_drawing_set() {
     assert!(seen.spans.iter().all(|(t, _)| *t != want));
 }
 
+/// The button of the new sheet window opens the drawing set with the title block of the project.
+#[test]
+fn the_new_sheet_window_hands_on_the_project_title_block() {
+    for (ru, standard) in [(false, "gost"), (true, "gost"), (false, "iso"), (true, "iso")] {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let mut d = SheetDef::new("X-1", "Plan");
+        d.standard = standard.into();
+        ed.model.add_sheet(&d).unwrap();
+        let mut p = Props::new_with(&ed, ru, None);
+        let want = msg(ru, "cmd.view.drawing_set", &[]);
+        let (ctx, mut th) = crate::layout_contract::driven_ctx();
+        let mut run = |ev: Vec<egui::Event>| {
+            crate::layout_contract::pass(&ctx, &mut th, egui::Id::new("sheet_properties"), ev, &mut |c| {
+                let _ = props::props_window(c, &mut ed, ru, &mut p);
+            })
+        };
+        let mut at = None;
+        for _ in 0..4 {
+            at = run(vec![]).spans.iter().find(|(t, _)| *t == want).map(|(_, r)| r.center());
+        }
+        let pos = at.expect("the drawing set button is drawn");
+        with(|s| s.dset = None);
+        for pressed in [true, false] {
+            let b = egui::Event::PointerButton {
+                pos,
+                button: egui::PointerButton::Primary,
+                pressed,
+                modifiers: egui::Modifiers::NONE,
+            };
+            run(vec![egui::Event::PointerMoved(pos), b]);
+        }
+        let d = with(|s| s.dset.take()).expect("the drawing set window opened");
+        assert_eq!(d.options().standard, standard, "ru={ru}");
+    }
+}
+
 #[test]
 fn new_sheet_dialog_keeps_its_footer_on_a_1600x1000_screen() {
     for ru in [false, true] {

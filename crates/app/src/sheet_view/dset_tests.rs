@@ -105,6 +105,42 @@ fn undo_of_the_only_sheet_brings_iso_back() {
     assert_eq!(block_of(&ed), "iso");
 }
 
+/// The window of a new project without sheets, whatever the interface language.
+#[test]
+fn the_window_of_a_new_project_starts_with_iso() {
+    for lang in [ddc_ui::Lang::En, ddc_ui::Lang::Ru] {
+        crate::with_test_locale(lang, || {
+            let ed = Editor::new_in_memory_in(lang).unwrap();
+            assert!(ed.model.sheets().unwrap().is_empty());
+            assert_eq!(DsetDialog::for_project(&ed.model).options().standard, "iso", "{lang:?}");
+        });
+    }
+}
+
+/// A project saved with GOST sheets and opened again, whatever the interface language.
+#[test]
+fn the_window_of_an_old_gost_project_starts_with_gost() {
+    let path = std::env::temp_dir().join(format!("ddc-gost-window-{}.ddc", std::process::id()));
+    let _ = std::fs::remove_file(&path);
+    let p = path.to_str().unwrap();
+    {
+        let mut m = ddc_model::Model::open(p).unwrap();
+        for n in ["A-1", "A-2"] {
+            let mut d = SheetDef::new(n, "Plan");
+            d.standard = "gost".into();
+            m.add_sheet(&d).unwrap();
+        }
+    }
+    let m = ddc_model::Model::open(p).unwrap();
+    for lang in [ddc_ui::Lang::En, ddc_ui::Lang::Ru] {
+        crate::with_test_locale(lang, || {
+            assert_eq!(DsetDialog::for_project(&m).options().standard, "gost", "{lang:?}");
+        });
+    }
+    drop(m);
+    let _ = std::fs::remove_file(&path);
+}
+
 /// Every sheet of the demo set is ISO.
 #[test]
 fn the_demo_sheets_take_the_iso_title_block() {
