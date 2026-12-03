@@ -992,6 +992,20 @@ fn create_type() -> Schema {
         ("cat", str_()),
         ("name", str_()),
         ("fields", opt(map())),
+        (
+            "layers",
+            opt(desc(
+                "Layers of a wall type, exterior first, instead of fields.layers. Leave function out when the role is not known",
+                arr_max(
+                    obj(vec![
+                        ("material", str_()),
+                        ("thickness", desc("Metres", num())),
+                        ("function", opt(enum_(LAYER_FUNCTIONS))),
+                    ]),
+                    24,
+                ),
+            )),
+        ),
     ])
 }
 
@@ -1984,6 +1998,10 @@ fn find_missing() -> Schema {
 
 const ALIGN: &str = "Which face placed walls keep: core (core centre, default) or exterior";
 
+/// Roles of a wall layer (`LayerFn` keys of the model).
+const LAYER_FUNCTIONS: &[&str] =
+    &["structure", "substrate", "insulation", "air", "membrane", "finish1", "finish2"];
+
 fn edit_wall_type() -> Schema {
     obj(vec![
         ("title", title()),
@@ -2001,15 +2019,7 @@ fn edit_wall_type() -> Schema {
         ("thickness", opt(desc("Metres; required for add and resize", num()))),
         (
             "function",
-            opt(enum_(&[
-                "structure",
-                "substrate",
-                "insulation",
-                "air",
-                "membrane",
-                "finish1",
-                "finish2",
-            ])),
+            opt(enum_(LAYER_FUNCTIONS)),
         ),
         ("align", opt(desc(ALIGN, enum_(&["core", "exterior"])))),
     ])
@@ -2303,7 +2313,7 @@ static CATALOG: &[ToolSpec] = &[
     propose(UNDERLAY_TRACE, UNDERLAY_TRACE_HELP, underlay_trace).plan_item(),
     propose(PLAN_FROM_IMAGE, PLAN_FROM_IMAGE_HELP, plan_from_image).plan_item().at_version(2),
     propose("delete_elements", "Plan: delete a target.", delete_elements).plan_item().with_effect(Effect::Overwrites),
-    propose("create_type", "Plan: add a type to a category with a name and optional fields. Check list_types first so a copy is not made.", create_type).plan_item(),
+    propose("create_type", "Plan: add a type to a category with a name and optional fields. Check list_types first so a copy is not made.", create_type).plan_item().at_version(2),
     propose("add_param", "Plan: add a parameter.", add_param).plan_item(),
     propose("load_family", LOAD_FAMILY_HELP, load_family).plan_item().at_version(3),
     propose("define_family", DEFINE_FAMILY_HELP, define_family).plan_item(),

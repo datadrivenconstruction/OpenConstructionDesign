@@ -79,14 +79,26 @@ impl LayerRow {
     }
 }
 
-/// What a material text does in a build-up, from the library class its words name.
+/// What a material text does in a build-up, from the library class its words name. The
+/// estimate workbook prints this word; the ERP package gets [`guessed_word`].
 pub fn layer_function(material: &str) -> Option<&'static str> {
     Some(match ddc_model::material_look::look_of(material)?.key {
         "concrete" | "masonry" | "brick" | "steel" | "timber" => "structure",
-        "insulation" => "insulation",
+        "insulation" => "thermal",
+        "plaster" | "render" => "finish",
+        "glass" => "glazing",
         "roofing" => "covering",
         _ => return None,
     })
+}
+
+/// The exported word guessed from the material: which side a finish faces is not known.
+fn guessed_word(material: &str) -> Option<&'static str> {
+    match layer_function(material)? {
+        "thermal" => Some("insulation"),
+        "finish" | "glazing" => None,
+        w => Some(w),
+    }
 }
 
 /// The exported word of a stored role. A finish has none: which side it faces is not stored.
@@ -247,7 +259,7 @@ pub fn collect_layers_ro(m: &Model) -> Result<Vec<ElementLayer>, String> {
             };
             let (function, source) = match stored {
                 Some(role) => (stored_word(role), "stored"),
-                None => (layer_function(&material), "guessed"),
+                None => (guessed_word(&material), "guessed"),
             };
             out.push((
                 (c.table.to_string(), id),
