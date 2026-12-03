@@ -1,0 +1,11 @@
+{
+ "job.title.ai": "KI arbeitet",
+ "job.stage.draft": "Entwurf wird aufgebaut",
+ "sb.tasks.title": "Läuft gerade",
+ "sb.tasks.desc": "Zeigt alle laufenden Aufgaben. Dort lässt sich jede einzeln abbrechen.",
+ "sb.tasks.stop": "Abbrechen: {name}",
+ "sb.tasks.more": {
+  "one": "# weitere Aufgabe läuft",
+  "other": "# weitere Aufgaben laufen"
+ }
+}

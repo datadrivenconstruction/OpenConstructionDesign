@@ -242,6 +242,9 @@ pub struct Run {
     sheets: Vec<i64>,
     snapshot: Option<Arc<Snapshot>>,
     active: Option<Active>,
+    began: web_time::Instant,
+    /// Cancel was pressed and the running output has not ended yet.
+    stopping: bool,
     ru: bool,
 }
 
@@ -266,6 +269,8 @@ impl Run {
             sheets,
             snapshot: None,
             active: None,
+            began: web_time::Instant::now(),
+            stopping: false,
             ru,
         }
     }
@@ -308,8 +313,26 @@ impl Run {
         })
     }
 
+    /// The run as the status bar draws a task.
+    pub fn as_job(&self) -> crate::jobs::JobView {
+        let running = self.rows.iter().find(|r| !r.state.ended());
+        crate::jobs::JobView {
+            title: "deliver.title",
+            stage: match running.map(|r| r.kind) {
+                Some(Kind::Ifc) => "deliver.row.ifc",
+                _ => "deliver.row.print",
+            },
+            fraction: self.fraction(),
+            elapsed: self.began.elapsed().as_secs_f64(),
+            cancelling: self.stopping,
+            cancellable: true,
+            ..Default::default()
+        }
+    }
+
     /// Stops the running output; the ones not started are marked cancelled.
     pub fn cancel(&mut self) {
+        self.stopping = true;
         match &mut self.active {
             Some(Active::Print(p)) => p.cancel(),
             Some(Active::Ifc(j, _)) => j.cancel(),
