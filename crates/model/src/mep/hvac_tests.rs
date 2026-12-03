@@ -286,7 +286,15 @@ fn a_route_from_a_run_of_another_system_is_refused_with_both_names() {
     let e = m.mep_plan_net(&r).unwrap_err().to_string();
     assert!(e.contains("\"SA\"") && e.contains("\"SB\""), "{e}");
     // the system of the run itself is taken, and no other one is made
+    // (a short piece next to a port may have no room for a tee, so every run is tried)
     r.name = "SA".into();
-    let p = m.mep_plan_net(&r).unwrap();
-    assert!(p.build.systems.is_empty() && !p.build.runs.is_empty());
+    let sa = m.mep_systems().unwrap()[0].id;
+    let mut reached = 0;
+    for run in m.mep_runs(Some(sa)).unwrap() {
+        r.from = RouteFrom::Run(run);
+        let p = m.mep_plan_net(&r).unwrap();
+        assert!(p.build.systems.is_empty(), "run {run}: {:?}", p.build.systems);
+        reached += usize::from(p.metrics.failed.is_empty() && !p.build.runs.is_empty());
+    }
+    assert!(reached > 0, "no run of the network takes the free diffusers");
 }

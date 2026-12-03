@@ -1059,7 +1059,7 @@ impl Model {
             let start = read_run(&self.db, *id)?.system;
             if let Some(s) = systems.iter().find(|s| s.id == start && s.name != req.name) {
                 return invalid(format!(
-                    "the route starts at run {id} of system \"{}\" and would be saved in system \"{}\":                      name \"{}\", or start at a connector or riser",
+                    "the route starts at run {id} of system \"{}\" and would be saved in system \"{}\": name \"{}\", or start at a connector or riser",
                     s.name, req.name, s.name
                 ));
             }
