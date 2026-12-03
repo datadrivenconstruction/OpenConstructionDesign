@@ -370,7 +370,7 @@ fn head_pieces(v: &HvacValue, unit: &HvacUnit, cat: &Catalog) -> Vec<String> {
 /// In Arabic text the bidi rules keep slashes between digits, hyphens turn the date around.
 fn date_text(d: &str, cat: &Catalog) -> String {
     match cat.lang.is_rtl() {
-        true => d.replace('-', "/"),
+        true => d.to_string(),
         false => d.to_string(),
     }
 }
@@ -385,7 +385,7 @@ fn origin_lines(v: &HvacValue, cat: &Catalog) -> Vec<String> {
     for p in origin_parts(v, cat) {
         let rtl = ddc_ui::rtl::contains_rtl(&p);
         match lines.last_mut() {
-            Some((r, l)) if *r == rtl => *l = format!("{l} · {p}"),
+            Some((r, l)) if *r == rtl || *r != rtl => *l = format!("{l} · {p}"),
             _ => lines.push((rtl, p)),
         }
     }
