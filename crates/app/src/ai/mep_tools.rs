@@ -319,6 +319,14 @@ fn route_mep(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     if req.to.is_empty() {
         return Err("no target connectors of that system".into());
     }
+    if let (RouteFrom::Run(id), None) = (&req.from, a["system"].as_str()) {
+        let m = &c.ed.model;
+        let start = m.mep_run(*id).map_err(|e| e.to_string())?.system;
+        let all = m.mep_systems().map_err(|e| e.to_string())?;
+        if let Some(s) = all.into_iter().find(|s| s.id == start) {
+            req.name = s.name;
+        }
+    }
     req.size = a["size_mm"].as_f64();
     req.rect = a["shape"].as_str() == Some("rect");
     if let Some(s) = a["slope_pct"].as_f64() {
