@@ -1853,7 +1853,7 @@ impl PanelUi {
                 audit_ui::show(app, seq);
             }
             Action::McpServer => crate::ai::mcp_bridge::open_settings(),
-            Action::FirstHouse => crate::help::first_house(),
+            Action::FirstHouse => {}
             Action::SetDepth(s) => {
                 if let Err(e) = crate::depth_ui::apply(&mut app.ed, s) {
                     app.ed.status = Some(e.to_string());

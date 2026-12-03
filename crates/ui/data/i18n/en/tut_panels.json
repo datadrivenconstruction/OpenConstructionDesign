@@ -7,7 +7,7 @@
  "tut.spreadsheet.2": "Open the workbook in a spreadsheet app, change a cell and save it. The preview here shows the change.",
  "tut.spreadsheet.3": "Check the preview and press Apply to model. Ctrl+Z undoes it.",
  "tut.house.title": "Your first house",
- "tut.house.1": "Turn on Wall by room outline. It draws four walls at once.",
+ "tut.house.1": "It draws four walls at once.",
  "tut.house.2": "Drag a rectangle on the plan, about as large as a house.",
  "tut.house.3": "Turn on Floor.",
  "tut.house.4": "Click the four outer corners, then press Enter.",

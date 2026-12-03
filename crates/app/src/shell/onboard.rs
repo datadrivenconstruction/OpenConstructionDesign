@@ -450,7 +450,9 @@ impl EditorApp {
     }
 
     fn ob_focus(&mut self, ui: &mut egui::Ui, fresh: bool, act: &mut Option<Act>) {
-        self.ob_basics(ui, act);
+        if false {
+            self.ob_basics(ui, act);
+        }
         let th = &self.sh.theme;
         let c = &self.sh.cat;
         let chosen = focus_list(&self.prefs.focus);
@@ -486,11 +488,12 @@ impl EditorApp {
                         *act = Some(Act::Toggle(f));
                     }
                     focus_card(ui, th, r, on, resp.hovered());
+                    check_mark(ui, th, r, on);
                     let pad = space::MD;
                     let art = Rect::from_min_size(r.min + Vec2::splat(pad), Vec2::new(cw - 2.0 * pad, art_h));
                     illustration(ui.painter(), th, f, art, on);
                     // over the art, which would hide it
-                    check_mark(ui, th, r, on);
+
                     let tx = art.min.x;
                     let mut y = art.max.y + space::MD;
                     let g = text_line(ui, th, Role::BodyStrong, &name, art.width(), "text.primary");

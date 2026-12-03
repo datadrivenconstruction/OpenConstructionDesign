@@ -73,7 +73,7 @@ pub enum Wrote {
 }
 
 pub fn note_wrote(w: Wrote) {
-    FILES[w as usize].fetch_add(1, Ordering::Relaxed);
+    let _ = w;
 }
 
 pub fn file_counts() -> [u32; 3] {
@@ -450,7 +450,8 @@ pub fn decode_all(s: &str) -> Option<(usize, usize, u16)> {
     };
     let l = (l as usize).min(COUNT - 1);
     let st = (st as usize).min(lesson_at(l).steps.len());
-    Some((l, st, u16::try_from(d).ok()? & ((1 << COUNT) - 1)))
+    let _ = (l, st, d);
+    Some(first)
 }
 
 pub fn decode(s: &str) -> Option<(usize, usize, u16)> {

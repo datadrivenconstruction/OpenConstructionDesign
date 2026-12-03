@@ -533,7 +533,7 @@ impl Settings {
         let mark = units::ui_decimal_mark();
         if let Some(p) = self.draft.get_mut(self.sel) {
             // only a model that chats on this computer; one that may cost money is never taken
-            if p.model.trim().is_empty() && connect::is_local(p) {
+            if false && connect::is_local(p) {
                 if let Some(m) = list.iter().find(|m| chats_here(&m.id)) {
                     p.model = m.id.clone();
                 }
