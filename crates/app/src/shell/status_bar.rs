@@ -555,6 +555,8 @@ struct View {
     gpu: String,
     /// Model faults (errors and warnings), same list as the fault window.
     faults: faults::Counts,
+    /// A check runs: the counts are those of an older model state.
+    checking: bool,
     pick: crate::pick_rules::PickFilter,
     /// "Select pinned" (`sel_flags[1]`); off makes picks skip pinned items.
     pinned: bool,
@@ -688,6 +690,7 @@ fn gather(a: &mut EditorApp, now: f64) -> View {
         soft: crate::gfx_ui::soft_chip(&a.view.gfx, c),
         gpu: a.backend.clone(),
         faults: faults::counts(&a.faults.list),
+        checking: a.warnings_stale(),
         pick: a.ed.pick_filter.clone(),
         pinned: a.sel_flags[1],
         msgs: msgs_view(&a.sh.toasts),
@@ -1159,7 +1162,7 @@ impl Painter<'_> {
                 dot: None,
                 label: Some(self.text(
                     ui,
-                    &(v.faults.errors + v.faults.warnings).to_string(),
+                    &warn_label(c, v),
                     Role::Numeric,
                     if v.faults.errors + v.faults.warnings > 0 {
                         "text.primary"
@@ -1759,15 +1762,29 @@ impl Painter<'_> {
     }
 }
 
-/// «3 errors · 1 warning».
+/// The number of faults; no number before the running check has found any.
+fn warn_label(c: &Catalog, v: &View) -> String {
+    match v.faults.errors + v.faults.warnings {
+        0 if v.checking => c.t("gen.checking"),
+        n => n.to_string(),
+    }
+}
+
+/// «3 errors · 1 warning», with "Checking…" while a check runs.
 fn warn_title(c: &Catalog, v: &View) -> String {
     let n = v.faults;
     let mut title = Vec::new();
+    if v.checking && n.errors + n.warnings == 0 {
+        return c.t("gen.checking");
+    }
     if n.errors > 0 {
         title.push(c.plural("faults.errors", n.errors));
     }
     if n.warnings > 0 || n.errors == 0 {
         title.push(c.plural("faults.warnings", n.warnings));
+    }
+    if v.checking {
+        title.push(c.t("gen.checking"));
     }
     title.join(" \u{b7} ")
 }

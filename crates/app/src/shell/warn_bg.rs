@@ -22,15 +22,12 @@ const LARGE: i64 = 4 << 20;
 #[derive(Debug, PartialEq)]
 pub struct Found {
     pub warnings: Vec<ElementWarning>,
-    /// How many of them, from the front, `Model::wall_warnings` gave.
-    pub walls: usize,
     pub totals: Vec<LevelTotals>,
 }
 
 /// The one computation behind both ways: in place and on the worker. `None`: stopped.
 pub fn compute(m: &Model) -> Option<Found> {
     let mut warnings = m.wall_warnings().unwrap_or_default();
-    let walls = warnings.len();
     let parts: [fn(&Model) -> Result<Vec<ElementWarning>, ddc_model::Error>; 4] = [
         Model::cut_warnings,
         Model::ramp_warnings,
@@ -47,7 +44,7 @@ pub fn compute(m: &Model) -> Option<Found> {
         return None;
     }
     let totals = m.level_totals().unwrap_or_default();
-    (!m.stopped()).then_some(Found { warnings, walls, totals })
+    (!m.stopped()).then_some(Found { warnings, totals })
 }
 
 struct Flight {
@@ -195,7 +192,6 @@ mod tests {
         ws.extend(a.ed.room_watch.warnings());
         assert_eq!(a.warnings, (a.ed.cache_key(), ws));
         assert_eq!(a.level_totals, want.totals);
-        assert_eq!(a.held_wall_warnings(), Some(&a.ed.model.wall_warnings().unwrap()[..]));
     }
 
     #[test]
@@ -204,7 +200,6 @@ mod tests {
         a.refresh_warnings();
         assert_ne!(a.warnings.0, a.ed.cache_key(), "the frame does not wait for the check");
         assert!(a.warnings_stale());
-        assert_eq!(a.held_wall_warnings(), None, "nothing is known yet");
         settle(&mut a);
         same_as_in_place(&a);
         assert!(a.warnings.1.iter().any(|w| w.table == "zone"), "{:?}", a.warnings.1);
@@ -212,7 +207,6 @@ mod tests {
 
         a.ed.selection = vec![Sel::Wall(walls[0])];
         a.ed.delete_selection();
-        assert_eq!(a.held_wall_warnings(), None, "older than the model");
         settle(&mut a);
         same_as_in_place(&a);
         assert_ne!(a.level_totals, first);

@@ -250,7 +250,6 @@ impl EditorApp {
         ws.extend(self.ed.room_watch.warnings());
         self.warn_serial = self.ed.model.serial();
         self.warnings = (key, ws);
-        self.warn_wall_part = found.walls;
         self.warn_uniq = dedupe_pairs(&self.warnings.1);
         self.level_totals = found.totals;
         self.plan.warn_walls = self
@@ -284,7 +283,6 @@ impl EditorApp {
                 self.level_totals.clear();
                 self.plan.warn_walls.clear();
                 self.warnings.1.clear();
-                self.warn_wall_part = 0;
                 self.warn_serial = m.serial();
             }
             // an open transaction has no settled state to copy
@@ -297,16 +295,6 @@ impl EditorApp {
         }
         self.warn_bg.cancel();
         warn_bg::compute(m)
-    }
-
-    /// What `Model::wall_warnings` gives for the model as it is now, if the last check has it.
-    pub(crate) fn held_wall_warnings(&self) -> Option<&[ElementWarning]> {
-        let m = &self.ed.model;
-        let now = self.warnings.0 == self.ed.cache_key() && self.warn_serial == m.serial();
-        if !now || self.ed.cache_key().0 == u64::MAX || crate::ai::apply_job::away() {
-            return None;
-        }
-        self.warnings.1.get(..self.warn_wall_part)
     }
 
     /// The shown warnings are older than the model; the check of the newest state is on its way.

@@ -812,3 +812,47 @@ fn arabic_bar_paints_joined_letters_only() {
     let bad: Vec<_> = arabic.iter().filter(|t| loose(t)).collect();
     assert!(bad.is_empty(), "loose letters: {bad:?}");
 }
+
+/// "0" means that a check has ended and found nothing.
+#[test]
+fn the_bar_says_checking_until_the_first_check_has_ended() {
+    let mut a = app();
+    a.ed.bg = true;
+    a.warn_bg.large = 0;
+    fn read(a: &mut EditorApp) -> (String, String) {
+        a.refresh_faults();
+        let v = gather(a, 0.0);
+        (warn_label(&a.sh.cat, &v), warn_title(&a.sh.cat, &v))
+    }
+    fn settle(a: &mut EditorApp) {
+        let t = std::time::Instant::now();
+        loop {
+            a.refresh_warnings();
+            if !a.warnings_stale() {
+                return;
+            }
+            assert!(t.elapsed().as_secs() < 60, "the check never ended");
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+    }
+    let word = a.sh.cat.t("gen.checking");
+    assert_ne!(word, "gen.checking");
+    a.refresh_warnings();
+    assert_eq!(read(&mut a), (word.clone(), word.clone()));
+    settle(&mut a);
+    let done = read(&mut a);
+    assert_eq!(done.0, "0");
+    assert!(!done.1.contains(&word), "{done:?}");
+
+    a.ed.model.sql().execute("INSERT INTO zone(name) VALUES('Empty')", []).unwrap();
+    a.refresh_warnings();
+    assert_eq!(read(&mut a).0, word, "the old 0 is not the answer for the new model");
+    settle(&mut a);
+    assert_eq!(read(&mut a).0, "1");
+
+    a.ed.model.add_level("up", 30.0).unwrap();
+    a.refresh_warnings();
+    let (label, title) = read(&mut a);
+    assert_eq!(label, "1");
+    assert!(title.ends_with(&word), "{title}");
+}

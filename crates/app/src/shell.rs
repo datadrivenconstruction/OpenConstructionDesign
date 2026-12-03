@@ -304,8 +304,6 @@ pub struct EditorApp {
     /// The check of a large model on a worker, and the model the shown warnings belong to.
     warn_bg: warn_bg::Bg,
     warn_serial: u64,
-    /// The first so many of `warnings` are those of the walls.
-    warn_wall_part: usize,
     /// Number of warnings last found, for the toast about new ones.
     warn_seen: usize,
     faults: faults::State,
@@ -544,7 +542,6 @@ impl EditorApp {
             warn_labels: Default::default(),
             warn_bg: Default::default(),
             warn_serial: 0,
-            warn_wall_part: 0,
             warn_seen: 0,
             faults: Default::default(),
             level_totals: vec![],
