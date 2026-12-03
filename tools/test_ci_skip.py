@@ -68,5 +68,105 @@ class Skip(unittest.TestCase):
         self.assertEqual(self.output([run(1)], OSError("no api")), ["skip=false"])
 
 
+SHA = "a" * 40
+WANT = {"test": 2, "generator": 1, "heavy": 1}
+
+
+def gate(**change):
+    out = [job(n) for n in ci_skip.REQUIRED] + [job(f"test ddc-{c} (windows-latest)") for c in "ab"]
+    out += [job("generator ${{ x }} (non-blocking)", "skipped"), job("timing and heavy ${{ x }}", "skipped"),
+            job("macOS build check (beta, advisory)", "skipped"), job("fmt (advisory)", "failure")]
+    for j in out:
+        j["conclusion"] = change.get(j["name"], j["conclusion"])
+    return out
+
+
+def full():
+    out = [j for j in gate() if j["conclusion"] != "skipped"]
+    out += [job(f"test ddc-{c} (ubuntu-latest)") for c in "ab"]
+    out += [job("generator ddc-gen 1/1 (non-blocking)", "failure")]
+    return out + [job(f"timing and heavy ddc-a ({s}, non-blocking)") for s in (WIN, LIN)]
+
+
+def green(n=1, **kw):
+    return run(n, **{"conclusion": "success", "head_sha": SHA, **kw})
+
+
+class Green(unittest.TestCase):
+    def found(self, runs, js, scope="gate"):
+        r = ci_skip.find_green(runs, lambda i: js, SHA, "9", scope, WANT)
+        return r and r["id"]
+
+    def test_the_same_commit_green(self):
+        for event in ("workflow_dispatch", "push", "schedule"):
+            self.assertEqual(self.found([green(event=event)], gate()), 1)
+
+    def test_the_same_commit_red_cancelled_or_not_finished(self):
+        for kw in ({"conclusion": "failure"}, {"conclusion": "cancelled"}, {"conclusion": None, "status": "in_progress"},
+                   {"conclusion": "timed_out"}, {"conclusion": "skipped"}, {"event": "pull_request"},
+                   {"head_sha": "b" * 40}, {"id": 9}):
+            self.assertIsNone(self.found([green(**kw)], gate()), kw)
+
+    def test_no_run(self):
+        self.assertIsNone(self.found([], gate()))
+        self.assertIsNone(self.found([green()], []))
+
+    def test_each_required_job_must_be_there_and_green(self):
+        for name in ci_skip.REQUIRED + ("test ddc-a (windows-latest)",):
+            for c in ("failure", "cancelled", "skipped", "timed_out", None):
+                self.assertIsNone(self.found([green()], gate(**{name: c})), (name, c))
+            self.assertIsNone(self.found([green()], [j for j in gate() if j["name"] != name]), name)
+
+    def test_a_new_job_that_is_not_known_as_advisory_must_be_green(self):
+        self.assertIsNone(self.found([green()], gate() + [job("new check", "failure")]))
+        self.assertIsNone(self.found([green()], gate() + [job("new check", "skipped")]))
+
+    def test_a_run_that_was_itself_skipped_does_not_count(self):
+        js = [j for j in gate() if not j["name"].startswith("test ")] + [job("test ${{ matrix }}", "skipped")]
+        self.assertIsNone(self.found([green()], js))
+
+    def test_an_older_green_run_counts_beside_a_newer_cancelled_one(self):
+        self.assertEqual(self.found([green(1), green(2, conclusion="cancelled")], gate()), 1)
+
+    def test_a_newer_red_run_wins_over_an_older_green_one(self):
+        self.assertIsNone(self.found([green(1), green(2, conclusion="failure")], gate()))
+        self.assertEqual(self.found([green(2), green(1, conclusion="failure")], gate()), 2)
+
+    def test_a_gate_is_not_a_full_run(self):
+        self.assertIsNone(self.found([green()], gate(), "full"))
+        self.assertEqual(self.found([green()], full(), "full"), 1)
+        self.assertEqual(self.found([green()], full(), "gate"), 1)
+
+    def test_a_full_run_that_lacks_a_part(self):
+        for start in ("test ddc-a (ubuntu", "generator ", "timing and heavy ddc-a (ubuntu"):
+            self.assertIsNone(self.found([green()], [j for j in full() if not j["name"].startswith(start)], "full"), start)
+        for start in ("generator ", "timing and heavy "):
+            js = full()
+            [j.update(conclusion="cancelled") for j in js if j["name"].startswith(start)]
+            self.assertIsNone(self.found([green()], js, "full"), start)
+
+    def output(self, *answers, sha=SHA, scope="gate"):
+        with mock.patch.object(ci_skip, "api", side_effect=answers), mock.patch.object(ci_skip, "units", return_value=WANT), \
+                contextlib.redirect_stderr(io.StringIO()), contextlib.redirect_stdout(io.StringIO()) as out:
+            ci_skip.main(["x", "green", scope, "o/r", sha, "9"])
+        return out.getvalue().split()
+
+    def test_output(self):
+        self.assertEqual(self.output([green()], gate()), ["skip=true", "url=u1"])
+        self.assertEqual(self.output([green(conclusion="failure")], gate()), ["skip=false"])
+
+    def test_every_error_runs_the_gate(self):
+        for answers in ((OSError("no api"),), ([green()], OSError("no api")), ([{"id": 1}], gate()), ([green()], [{}])):
+            self.assertEqual(self.output(*answers), ["skip=false"])
+        self.assertEqual(self.output([green()], gate(), sha="short"), ["skip=false"])
+        self.assertEqual(self.output([green()], gate(), scope="other"), ["skip=false"])
+
+    def test_the_real_ci_yml_can_be_counted(self):
+        with open(ci_skip.os.path.join(ci_skip.os.path.dirname(ci_skip.os.path.dirname(ci_skip.os.path.abspath(ci_skip.__file__))),
+                                       ".github", "workflows", "ci.yml"), encoding="utf-8") as f:
+            n = ci_skip.units(f.read())
+        self.assertTrue(n["test"] > 10 and n["generator"] > 3 and n["heavy"] > 3, n)
+
+
 if __name__ == "__main__":
     unittest.main()

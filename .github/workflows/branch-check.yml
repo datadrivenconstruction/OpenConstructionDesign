@@ -103,7 +103,11 @@ jobs:
           echo "app filter: $app_filter"
       - name: name lint
         shell: bash
-        run: python tools/name_lint.py 2>&1 | tee -a check.log
+        run: |
+          # the files that differ from main; the whole tree when the lint itself changed (ci.yml always checks all)
+          git diff --name-only --diff-filter=d -z "$main_sha" HEAD > "$RUNNER_TEMP/changed"
+          if grep -qz '^tools/name_lint' "$RUNNER_TEMP/changed"; then python tools/name_lint.py 2>&1 | tee -a check.log
+          else xargs -0 -r -n 100 python tools/name_lint.py < "$RUNNER_TEMP/changed" 2>&1 | tee -a check.log; fi
       - name: tests
         shell: bash
         env:
