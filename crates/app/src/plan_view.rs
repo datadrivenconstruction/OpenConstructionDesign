@@ -2229,6 +2229,7 @@ fn hint_card_with(painter: &egui::Painter, rect: egui::Rect, t: &Tokens, texts: 
         egui::pos2(rect.center().x - w / 2.0, rect.top() + 24.0),
         Vec2::new(w, h + 20.0 + extra),
     );
+    crate::top_stack::note_start(painter.ctx(), card);
     painter.rect(
         card,
         t.radius as f32 * 2.0,
