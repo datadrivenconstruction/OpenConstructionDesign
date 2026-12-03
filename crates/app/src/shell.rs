@@ -1371,7 +1371,7 @@ impl EditorApp {
             || ed.sketch.is_some()
             || ed.shape.is_some()
             || ed.model_tool().is_some()
-            // the wall tool is armed on an empty plan from the start; a tool the user picked hides it
+            // a wall tool that is on without a pick leaves the card; one the user picked hides it
             || self.active_command().is_some_and(|c| c != "arch.wall" || ed.tool.picked)
             || !ed.chain().is_empty()
             || crate::open::jobs(self).busy()

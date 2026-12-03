@@ -3,6 +3,7 @@
 //! The start card over an empty plan and a drawing tool the user picks: whole frames, real events.
 use super::EditorApp;
 use crate::editor::Editor;
+use ddc_ui::widgets::palette::Item;
 use egui::{pos2, vec2, Event, Key, Modifiers, PointerButton, Pos2, Rect};
 
 const SIZES: [(f32, f32); 3] = [(1024.0, 768.0), (1280.0, 800.0), (1920.0, 1080.0)];
@@ -81,7 +82,7 @@ impl Win {
     }
 
     fn find(&self, label: &str) -> Option<Rect> {
-        self.named.iter().find(|(l, _)| l == label).map(|(_, r)| *r)
+        self.named.iter().find(|(l, _)| l == label || l.starts_with(&format!("{label} ("))).map(|(_, r)| *r)
     }
 
     /// The wall tool is on, but nobody picked it.
@@ -156,6 +157,13 @@ fn a_wall_tool_picked_in_the_search_hides_the_card() {
         let name = w.a.sh.cat.t("cmd.arch.wall");
         w.frame(vec![Event::Text(name)]);
         w.idle();
+        // family types may stand above the command: go down to its row
+        let rows = w.a.sh.palette.items(&w.a.sh.reg, &w.a.sh.cat);
+        println!("{size:?} {rows:?} {:?}", w.a.sh.palette.extras);
+        let row = rows.iter().position(|i| *i == Item::Cmd("arch.wall".into())).expect("the wall row");
+        for _ in 0..row {
+            w.key(Key::ArrowDown, Modifiers::NONE, None);
+        }
         w.key(Key::Enter, Modifiers::NONE, None);
         w.idle();
         w.assert_draws("search");

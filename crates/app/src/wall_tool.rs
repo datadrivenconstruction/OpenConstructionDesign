@@ -167,7 +167,7 @@ pub struct WallTool {
     pub profile: crate::snap::SnapProfile,
     /// The hit the user pinned with its chip: the next commit writes its rule with the element.
     pub pin_armed: Option<crate::snap_core::SnapHit>,
-    /// The user picked this tool; false while it is only the one armed at the start.
+    /// The user picked this tool; false while it is only on.
     pub picked: bool,
     /// Half thickness of the wall being placed, m (face location in `PickLine`).
     pub half: f64,
