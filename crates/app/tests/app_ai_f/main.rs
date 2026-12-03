@@ -11,6 +11,7 @@ mod e2e_ai_common;
 mod e2e_common;
 
 mod e2e_ai_anylang;
+mod e2e_ai_res_snapshot;
 mod e2e_ai_create;
 mod e2e_ai_create_more;
 mod e2e_ai_h12_hospital;

@@ -313,6 +313,8 @@ pub struct Conversation {
     last_step_tokens: u64,
     /// Offers `undo_last` (a run without a window).
     undo_tool: bool,
+    /// the person's consent to pictures, read at every request; None: not asked here
+    snapshots: Option<Arc<AtomicBool>>,
 }
 
 /// Where a turn stands between two model steps.
@@ -739,6 +741,7 @@ impl Conversation {
             last_step_cost: 0.0,
             last_step_tokens: 0,
             undo_tool: false,
+            snapshots: None,
         }
     }
 
@@ -746,8 +749,23 @@ impl Conversation {
         self.undo_tool = on;
     }
 
+    /// The snapshot tool is offered only while `on` holds: a call made without it is refused.
+    pub fn set_snapshots(&mut self, on: Arc<AtomicBool>) {
+        self.snapshots = Some(on);
+    }
+
+    fn snapshots_off(&self) -> bool {
+        self.snapshots.as_ref().is_some_and(|on| !on.load(Ordering::Relaxed))
+    }
+
     fn schemas(&self, mode: Mode) -> (Vec<ToolSchema>, u64) {
         let (mut tools, mut tokens) = schemas_for(mode, self.profile.images, &self.loaded);
+        if self.snapshots_off() {
+            if let Some(i) = tools.iter().position(|t| t.name == catalog::VIEW_SNAPSHOT) {
+                let t = tools.remove(i);
+                tokens -= text_tokens(&t.name) + text_tokens(&t.description) + text_tokens(&t.input_schema.to_string());
+            }
+        }
         if self.undo_tool && mode == Mode::Propose {
             let u = toolset::undo_schema();
             tokens += text_tokens(&u.name) + text_tokens(&u.description) + text_tokens(&u.input_schema.to_string());
@@ -1544,10 +1562,7 @@ impl Conversation {
             .filter(|c| !c.is_control())
             .take(registry::MAX_SHOWN_ID)
             .collect();
-        let offered: Vec<String> = toolset::chat_schemas(mode, self.profile.images, &self.loaded)
-            .into_iter()
-            .map(|t| t.name)
-            .collect();
+        let offered: Vec<String> = self.schemas(mode).0.into_iter().map(|t| t.name).collect();
         CmdError::new(
             ErrorCode::UnknownCommand,
             format!("unknown tool: {shown}; the tools are: {}", offered.join(", ")),
@@ -2171,6 +2186,33 @@ mod tests {
             .tools
             .iter()
             .all(|t| t.name != "view_snapshot"));
+    }
+
+    #[test]
+    fn the_snapshot_tool_is_offered_only_while_pictures_are_allowed() {
+        let p = ScriptedProvider::new(vec![
+            vec![text("ok")],
+            vec![text("ok")],
+            vec![tool("no_such_tool", json!({}))],
+            vec![text("ok")],
+        ]);
+        let mut c = conv(&p, Limits::default());
+        let on = Arc::new(AtomicBool::new(true));
+        c.set_snapshots(on.clone());
+        turn(&mut c, Mode::Propose, &mut Host::default()).0.unwrap();
+        assert!(sent(&p.requests()[0], "view_snapshot"));
+        let with = c.schemas(Mode::Propose).1;
+        // the person turns pictures off in the middle of the chat
+        on.store(false, Ordering::Relaxed);
+        turn(&mut c, Mode::Propose, &mut Host::default()).0.unwrap();
+        assert!(!sent(&p.requests()[1], "view_snapshot"));
+        assert!(sent(&p.requests()[1], "render_plan"), "the fact tools stay");
+        assert!(c.schemas(Mode::Propose).1 < with, "a tool that is not sent is not counted");
+        turn(&mut c, Mode::Propose, &mut Host::default()).0.unwrap();
+        let said = format!("{:?}", results(c.messages()).last());
+        assert!(said.contains("the tools are") && !said.contains("view_snapshot"), "{said}");
+        on.store(true, Ordering::Relaxed);
+        assert_eq!(c.schemas(Mode::Propose).1, with);
     }
 
     fn calls_forever(n: usize) -> Vec<Vec<Script>> {
