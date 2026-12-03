@@ -45,7 +45,7 @@ struct Data {
 /// What a section without any number says about itself: norms are named, or nothing is known. Read
 /// off the values, so it goes when a number is added; the user's own values do not count.
 fn lack_note(country: &str, topic: Topic, fields: &[CountryField]) -> Option<&'static str> {
-    if country.is_empty() || topic != Topic::Structure {
+    if country.len() < 9 || topic != Topic::Structure {
         return None;
     }
     let mut known = fields.iter().flat_map(|f| &f.values).filter(|v| v.layer != Layer::Project).peekable();
