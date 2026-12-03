@@ -40,6 +40,8 @@ struct Host {
     /// The chain tip a draft diffs against: its revision id and element rows.
     #[cfg(feature = "link")]
     parent: Option<(String, Vec<ddc_io::elements_parquet::ElementRow>)>,
+    /// State of the model in the draft the host is storing.
+    saving: Option<crate::project::SaveMark>,
     /// `cb(paths_json)`: bundle files the UI needs now (locale catalogs, script fonts).
     on_assets: Option<js_sys::Function>,
 }
@@ -489,12 +491,21 @@ impl WebEditor {
             depth,
             author: None,
         };
-        let (zip, rows) = self.with(|a| crate::link::publish::package_draft(&mut a.ed, d))?.map_err(|e| {
+        let (built, mark) = self.with(|a| (crate::link::publish::package_draft(&mut a.ed, d), a.ed.save_mark()))?;
+        self.host.borrow_mut().saving = Some(mark);
+        let (zip, rows) = built.map_err(|e| {
             let more = e.details.map(|d| format!(": {d}")).unwrap_or_default();
             err(format!("{}: {}{more}", e.kind, e.msg))
         })?;
         remember_rows(&mut self.host.borrow_mut().info, &rows);
         Ok(zip)
+    }
+
+    /// The host stored the package of the last `save_package`: the status line says saved, unless
+    /// the model was edited since.
+    pub fn mark_saved(&self) -> Result<(), JsValue> {
+        let Some(mark) = self.host.borrow_mut().saving.take() else { return Ok(()) };
+        self.with(|a| a.ed.draft_saved(mark)).map(|_| ())
     }
 }
 

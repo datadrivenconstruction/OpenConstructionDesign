@@ -175,6 +175,34 @@ mod tests {
     }
 
     #[test]
+    fn a_stored_draft_clears_unsaved_until_the_next_edit() {
+        let mut ed = crate::editor::Editor::start_project().unwrap();
+        ed.commit_walls(vec![(v2(0.0, 0.0), v2(5.0, 0.0))]);
+        assert!(ed.is_dirty());
+        let mark = ed.save_mark();
+        assert!(ed.draft_saved(mark));
+        assert!(!ed.is_dirty());
+        assert!(ed.project.path().is_none(), "a draft is no file");
+        // edited while the host was storing: still unsaved
+        ed.commit_walls(vec![(v2(0.0, 3.0), v2(5.0, 3.0))]);
+        let mark = ed.save_mark();
+        ed.commit_walls(vec![(v2(0.0, 6.0), v2(5.0, 6.0))]);
+        assert!(ed.draft_saved(mark));
+        assert!(ed.is_dirty());
+        // a draft of another model says nothing about this one
+        let mut other = crate::editor::Editor::start_project().unwrap();
+        other.commit_walls(vec![(v2(0.0, 0.0), v2(5.0, 0.0))]);
+        assert!(other.is_dirty() && !other.draft_saved(mark) && other.is_dirty());
+    }
+
+    /// The page tells the editor; an older editor without the call still saves.
+    #[test]
+    fn the_page_reports_a_stored_draft() {
+        assert!(include_str!("../../../tools/web/entry.js").contains("ed.mark_saved?.();"));
+        assert!(include_str!("web.rs").contains("pub fn mark_saved("));
+    }
+
+    #[test]
     fn the_desktop_greys_nothing() {
         assert!(!in_browser());
         assert!(EXPORT_ROWS.iter().all(|r| off(r.0).is_none()));
