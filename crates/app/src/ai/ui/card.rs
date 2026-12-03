@@ -16,7 +16,7 @@ use egui::{
     pos2, vec2, Align2, Color32, CornerRadius, Id, Order, Pos2, Rect, Sense, Stroke, StrokeKind, Ui, UiBuilder,
 };
 
-use super::kit::Button;
+use super::kit::{space, Button};
 use super::steps::{self, State};
 use super::{chat, logic, Action, Cx, Entry, Facts, PanelUi, PANEL};
 use crate::shell::EditorApp;
@@ -583,56 +583,108 @@ pub struct Tag {
 /// nearest to the element; tags within 24 of each other merge into one that counts.
 pub fn tags(pane: Rect, free: Rect, centres: impl IntoIterator<Item = (Pos2, [f32; 3])>) -> Vec<Tag> {
     let mut out: Vec<Tag> = vec![];
+    let card = cover();
     for (c, to) in centres {
         // only a centre under the card or off the pane gets a tag: one in another strip
         // beside the card is visible, though it is not in `free`
-        if pane.contains(c) && !cover().is_some_and(|k| k.contains(c)) {
+        let under = card.filter(|k| k.contains(c));
+        if pane.contains(c) && under.is_none() {
             continue;
         }
-        let Some(a) = crate::ai::ghost::edge_arrow(free, c, TAG_INSET) else { continue };
-        match out.iter_mut().find(|t| (t.at - a.tip).length() < TAG_MERGE) {
-            Some(t) => t.n += 1,
-            None if out.len() < TAG_MAX => out.push(Tag { at: a.tip, dir: a.dir, n: 1, to }),
-            None => {}
+        let edge = match under {
+            // no strip is big enough: the tag stands at the card's edge
+            Some(k) if free == pane && pane.contains(c) => card_edge(pane, k, c),
+            _ => crate::ai::ghost::edge_arrow(free, c, TAG_INSET),
+        };
+        let Some(a) = edge.filter(|a| !card.is_some_and(|k| k.expand(TAG / 2.0).contains(a.tip))) else { continue };
+        if let Some(t) = out.iter_mut().find(|t| (t.at - a.tip).length() < TAG_MERGE) {
+            t.n += 1;
+        } else if out.len() < TAG_MAX {
+            out.push(Tag { at: a.tip, dir: a.dir, n: 1, to });
         }
     }
     out
 }
 
+/// The place outside `card`, on `pane`, nearest to `c` under it.
+fn card_edge(pane: Rect, card: Rect, c: Pos2) -> Option<crate::ai::ghost::EdgeArrow> {
+    const OUT: f32 = TAG / 2.0 + 10.0;
+    let room = pane.shrink(TAG / 2.0);
+    [
+        (pos2(card.left() - OUT, c.y), vec2(1.0, 0.0)),
+        (pos2(card.right() + OUT, c.y), vec2(-1.0, 0.0)),
+        (pos2(c.x, card.top() - OUT), vec2(0.0, 1.0)),
+        (pos2(c.x, card.bottom() + OUT), vec2(0.0, -1.0)),
+    ]
+    .into_iter()
+    .filter(|(at, _)| room.contains(*at))
+    .min_by(|a, b| a.0.distance(c).total_cmp(&b.0.distance(c)))
+    .map(|(tip, dir)| crate::ai::ghost::EdgeArrow { tip, dir })
+}
+
+/// The view a tag stands in: its click moves that view, and two views never share a tag.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct TagView {
+    pub pane: Rect,
+    pub in_3d: bool,
+    /// The tag of the selected element, not of an AI element.
+    pub selected: bool,
+}
+
 thread_local! {
     /// A tag was clicked: the model point to bring into the free part.
     static GOTO: Cell<Option<[f32; 3]>> = const { Cell::new(None) };
+    /// The view of that tag.
+    static GOTO_IN: Cell<Option<TagView>> = const { Cell::new(None) };
 }
 
 pub fn take_goto() -> Option<[f32; 3]> {
     GOTO.with(Cell::take)
 }
 
+/// The area of the `i`th tag of a view.
+pub fn tag_id(view: Option<TagView>, i: usize) -> Id {
+    let (d3, sel) = view.map_or((false, false), |v| (v.in_3d, v.selected));
+    Id::new(("ddc.ai.card.tag", d3, sel, i))
+}
+
 /// The tags over the drawing: a square with the count (none for one element) and the arrow.
 /// A tag has an area of its own above the drawing, so a click on it never reaches the canvas
 /// (the selection stays); it asks for the camera to bring its element into the free part.
 pub fn paint_tags(p: &egui::Painter, tags: &[Tag], fill: Color32, ink: Color32) {
+    paint_tags_in(p, tags, fill, ink, None);
+}
+
+/// `paint_tags` in a known view.
+pub fn paint_tags_in(p: &egui::Painter, tags: &[Tag], fill: Color32, ink: Color32, view: Option<TagView>) {
+    if tags.is_empty() {
+        return;
+    }
     let ctx = p.ctx();
+    let tip = crate::tr("ai.card.tag", &[]);
     for (i, t) in tags.iter().enumerate() {
         let hit = Rect::from_center_size(t.at, vec2(TAG, TAG));
-        let r = egui::Area::new(Id::new(("ddc.ai.card.tag", i)))
+        let r = egui::Area::new(tag_id(view, i))
             .order(Order::Middle)
             .fixed_pos(hit.min)
             .constrain(false)
             .show(ctx, |ui| ui.allocate_rect(hit, Sense::click()))
             .inner;
+        r.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, &tip));
+        let r = r.on_hover_text(ddc_ui::rtl::display(&tip).into_owned());
         if r.hovered() {
             ctx.set_cursor_icon(egui::CursorIcon::PointingHand);
         }
         if r.clicked() {
             GOTO.with(|g| g.set(Some(t.to)));
+            GOTO_IN.with(|g| g.set(view));
             ctx.request_repaint();
         }
         crate::ai::ghost::paint_arrow(p, &crate::ai::ghost::EdgeArrow { tip: t.at + t.dir * (TAG / 2.0 + 8.0), dir: t.dir }, fill);
         let r = Rect::from_center_size(t.at, vec2(TAG, TAG));
         p.rect_filled(r, 4.0, fill);
         if t.n > 1 {
-            p.text(r.center(), egui::Align2::CENTER_CENTER, format!("+{}", t.n), egui::FontId::proportional(11.0), ink);
+            p.text(r.center(), egui::Align2::CENTER_CENTER, format!("+{}", t.n), egui::TextStyle::Small.resolve(&ctx.style()), ink);
         }
     }
 }
@@ -837,7 +889,6 @@ struct Out {
 }
 
 #[allow(clippy::too_many_arguments)]
-#[allow(clippy::too_many_arguments)]
 fn open_card(
     ctx: &egui::Context,
     st: &mut PanelUi,
@@ -998,7 +1049,7 @@ fn folded_card(
         out.cmds.push(Cmd::Expand);
     }
     if prog.busy {
-        pill(ctx, st, cx, r, prog, acts, rtl);
+        pill(ctx, cx, r, prog, acts);
     }
 }
 
@@ -1060,15 +1111,7 @@ fn shell_button(
 }
 
 /// "Step 3 of 4 · Placing the door" and Stop, beside the folded button, while a turn runs.
-fn pill(
-    ctx: &egui::Context,
-    st: &PanelUi,
-    cx: &Cx<'_>,
-    btn: Rect,
-    prog: &Progress,
-    acts: &mut Vec<Action>,
-    rtl: bool,
-) {
+fn pill(ctx: &egui::Context, cx: &Cx<'_>, btn: Rect, prog: &Progress, acts: &mut Vec<Action>) {
     let (th, cat) = (cx.th, cx.cat);
     let text = match &prog.running {
         Some((i, name)) => cat.tf(
@@ -1088,7 +1131,6 @@ fn pill(
     } else {
         (pos2(btn.left() - 8.0, btn.center().y), Align2::RIGHT_CENTER)
     };
-    let _ = (st, rtl);
     let shown = egui::Area::new(Id::new("ddc.ai.card.pill"))
         .order(Order::Middle)
         .pivot(pivot)
@@ -1099,7 +1141,7 @@ fn pill(
                 .stroke(Stroke::new(1.0, th.c("border.overlay")))
                 .corner_radius(CornerRadius::same((PILL_H / 2.0) as u8))
                 .shadow(th.shadow(2))
-                .inner_margin(egui::Margin::symmetric(14, 4))
+                .inner_margin(egui::Margin::symmetric(space::MD as i8, space::XS as i8))
                 .show(ui, |ui| {
                     ui.horizontal(|ui| {
                         ui.add(
@@ -1120,7 +1162,8 @@ fn pill(
 /// After the views: draws the card or its button when the assistant floats.
 pub fn frame(app: &mut EditorApp, ctx: &egui::Context, area: Rect) {
     if let Some(p) = take_goto() {
-        bring_into_free(app, area, p);
+        let from = GOTO_IN.with(Cell::take);
+        bring_into_free(app, from.map_or(area, |f| f.pane), from.map_or(app.view3d, |f| f.in_3d), p);
     }
     let mut st = PANEL.with(|p| std::mem::take(&mut *p.borrow_mut()));
     set_cover(None);
@@ -1137,9 +1180,9 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context, area: Rect) {
 }
 
 /// Centre the drawing on a model point in the part of `area` the card leaves free; no zoom.
-fn bring_into_free(app: &mut EditorApp, area: Rect, p: [f32; 3]) {
+fn bring_into_free(app: &mut EditorApp, area: Rect, in_3d: bool, p: [f32; 3]) {
     let free = free_part(area);
-    if app.view3d {
+    if in_3d {
         let at = ddc_render::glam::Vec3::new(p[0], p[1], p[2] - app.ed.elevation as f32);
         app.view.nav.centre_animated_in(&mut app.view.camera, at, area);
     } else {

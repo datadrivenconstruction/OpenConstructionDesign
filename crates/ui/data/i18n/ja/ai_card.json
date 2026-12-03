@@ -15,5 +15,6 @@
  "ai.card.error": "問題が発生しました。AIアシスタントを開いて内容を確認してください",
  "ai.card.jump": "最新へ移動",
  "ai.card.jump_new": "新着 {n}件",
+ "ai.card.tag": "この要素を表示",
  "ai.card.new": "新しい会話"
 }
