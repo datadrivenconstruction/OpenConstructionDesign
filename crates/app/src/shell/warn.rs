@@ -387,6 +387,8 @@ impl EditorApp {
         let mut open = self.warnings_open;
         let mut show: Option<(String, i64)> = None;
         let mut export = false;
+        let mut act = None;
+        let state = self.model_state_view();
         self.warn_labels.refresh(
             &self.ed.model,
             &self.warnings.1,
@@ -407,6 +409,7 @@ impl EditorApp {
         .first_pos(ctx.screen_rect().center() - egui::vec2(230.0, 240.0))
         .open(&mut open)
         .show(ctx, |ui| {
+            act = super::model_state::section(ui, th, c, &state);
             // no warnings: the empty note says it once; the count line would repeat it
             if n == 0 {
                 kit::empty_note(ui, c.t("warn.none"), None);
@@ -465,6 +468,7 @@ impl EditorApp {
                 });
         });
         self.warnings_open = open;
+        self.model_state_act(act);
         if let Some((t, id)) = show {
             self.show_warning(&t, id);
         }

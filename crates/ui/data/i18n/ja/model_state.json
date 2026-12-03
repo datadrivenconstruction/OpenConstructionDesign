@@ -1,0 +1,39 @@
+{
+ "ms.title": "モデルの状態",
+ "ms.faults": "モデルの不具合",
+ "ms.checks": "チェック",
+ "ms.ai": "未確認の AI 値",
+ "ms.erp": "ERP への公開を妨げる項目",
+ "ms.none": "なし",
+ "ms.never": "未チェック",
+ "ms.running": "チェック中…",
+ "ms.at": "チェック済み {time}",
+ "ms.old": "チェック済み {time}。その後モデルが変更されました。",
+ "ms.failed": "チェックを実行できませんでした。",
+ "ms.run": "モデルをチェック",
+ "ms.again": "再チェック",
+ "ms.stop": "キャンセル",
+ "ms.stop.tip": "チェックを中止します。前回の結果は残ります",
+ "ms.run.tip": "現在のモデルですべてのチェックを実行します",
+ "ms.show": "表示",
+ "ms.show.tip": "検出項目の一覧を開きます",
+ "ms.show.never": "表示するものがありません。先にモデルをチェックしてください",
+ "ms.show.none": "検出項目はありません",
+ "ms.show.old": "モデルが変更されました。先に再チェックしてください",
+ "ms.errors": {
+  "other": "エラー #"
+ },
+ "ms.warnings": {
+  "other": "警告 #"
+ },
+ "ms.notes": {
+  "other": "メモ #"
+ },
+ "ms.values": {
+  "other": "# 個"
+ },
+ "ms.findings": {
+  "other": "# 件"
+ },
+ "job.title.checks": "モデルのチェック"
+}

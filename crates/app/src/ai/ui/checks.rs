@@ -4,6 +4,7 @@
 
 use super::kit::{self, space, Button, Tone};
 use super::{Action, Cx, PanelUi};
+use crate::editor::Editor;
 use crate::units::{self, DecimalMark, Units};
 use ddc_model::checks::{run_all, CheckScope, Finding, Severity};
 use ddc_model::{ElKey, Model};
@@ -14,6 +15,77 @@ use egui::{self, RichText, Ui};
 const FINDINGS_MAX: usize = ddc_ai::limits::UI_FINDINGS.us();
 /// Height share of the tab the requirements section takes at most.
 const REQ_SHARE: f32 = 0.45;
+
+/// The model a check result describes.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Stamp {
+    pub project: Option<String>,
+    pub revision: u64,
+}
+
+impl Stamp {
+    pub fn of(ed: &Editor) -> Self {
+        Stamp { project: super::connect::project_of(&ed.model), revision: ed.revision }
+    }
+}
+
+/// Numbers of one run over the whole model, whatever the list below them is cut to.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Summary {
+    pub errors: usize,
+    pub warnings: usize,
+    pub notes: usize,
+    /// Values the AI filled in that no person verified.
+    pub ai: usize,
+    /// Findings that stop a package for the ERP.
+    pub stops: usize,
+}
+
+impl Summary {
+    pub fn of(all: &[Finding]) -> Self {
+        let n = |s: Severity| all.iter().filter(|f| f.severity == s).count();
+        let ai = all.iter().filter(|f| f.rule == "ai_unverified");
+        let gate = all.iter().filter(|f| crate::link::qa::RULES.contains(&f.rule));
+        Summary {
+            errors: n(Severity::Error),
+            warnings: n(Severity::Warning),
+            notes: n(Severity::Info),
+            ai: ai.map(|f| f.measure.map_or(1, |m| m.value as usize)).sum(),
+            stops: gate.filter(|f| crate::link::qa::blocks(f, false)).count(),
+        }
+    }
+}
+
+struct Last {
+    stamp: Stamp,
+    summary: Summary,
+    at: i64,
+    findings: Vec<Finding>,
+    total: usize,
+}
+
+thread_local! {
+    static LAST: std::cell::RefCell<Option<Last>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Keeps the result of a run, errors first; the list is cut to what the tab shows.
+pub fn keep(stamp: Stamp, mut all: Vec<Finding>) {
+    let summary = Summary::of(&all);
+    let total = all.len();
+    all.truncate(FINDINGS_MAX);
+    let since = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
+    let at = since.map_or(0, |d| d.as_secs() as i64);
+    LAST.with(|l| *l.borrow_mut() = Some(Last { stamp, summary, at, findings: all, total }));
+}
+
+/// The last run over the project of `now`: the model it saw, its numbers and its local time.
+pub fn last(now: &Stamp) -> Option<(Stamp, Summary, String)> {
+    LAST.with(|l| {
+        let l = l.borrow();
+        let l = l.as_ref().filter(|l| l.stamp.project == now.project)?;
+        Some((l.stamp.clone(), l.summary, super::logic::fmt_local(l.at)))
+    })
+}
 
 #[derive(Default)]
 pub struct Checks {
@@ -36,6 +108,26 @@ impl Checks {
         Some([n(Severity::Error), n(Severity::Warning), n(Severity::Info)])
     }
 
+    /// The findings of the last kept run.
+    pub fn take_last(&mut self) {
+        LAST.with(|l| {
+            let Some(l) = &*l.borrow() else { return };
+            (self.ran, self.failed, self.total) = (true, false, l.total);
+            self.findings = l.findings.clone();
+        });
+    }
+
+    /// `run`, and the result counts as the state of the model.
+    pub fn run_on(&mut self, ed: &Editor) {
+        match run_all(&ed.model, None, &CheckScope::All, usize::MAX) {
+            Ok(all) => {
+                keep(Stamp::of(ed), all);
+                self.take_last();
+            }
+            Err(_) => self.fail(),
+        }
+    }
+
     pub fn run(&mut self, m: &Model) {
         self.ran = true;
         // Errors sort first, so cutting the sorted list keeps the most important ones.
@@ -46,12 +138,15 @@ impl Checks {
                 self.findings = f;
                 self.failed = false;
             }
-            Err(_) => {
-                self.findings.clear();
-                self.total = 0;
-                self.failed = true;
-            }
+            Err(_) => self.fail(),
         }
+    }
+
+    fn fail(&mut self) {
+        self.ran = true;
+        self.findings.clear();
+        self.total = 0;
+        self.failed = true;
     }
 }
 
@@ -160,7 +255,7 @@ pub fn tab(
             })
             .inner;
         if run {
-            st.checks.run(&cx.ed.model);
+            st.checks.run_on(cx.ed);
         }
         return;
     }
@@ -184,7 +279,7 @@ pub fn tab(
         acts,
         hot,
     ) {
-        st.checks.run(&cx.ed.model);
+        st.checks.run_on(cx.ed);
     }
 }
 
