@@ -681,6 +681,14 @@ mod tests {
         assert_eq!((d.temp_factor(20.0), d.temp_factor(30.0)), (Some(1.0), Some(0.89)));
         assert_eq!(d.temp_factor(61.0), None);
         assert_eq!((d.group_factor(1), d.group_factor(2), d.group_factor(10)), (1.0, 0.75, 0.36));
+        // the size of a cable in the ground uses them
+        let soil = |ambient_c, grouped| {
+            let i = CableInput { standard: Standard::Iec, laying: "ground".into(), ambient_c, grouped, ..input() };
+            CableRules::shared().derated(&i).unwrap()
+        };
+        assert!((soil(20.0, 1) - 28.0).abs() < 1e-9);
+        assert!((soil(30.0, 1) - 28.0 * 0.89).abs() < 1e-9);
+        assert!((soil(20.0, 2) - 28.0 * 0.75).abs() < 1e-9);
     }
 
     #[test]
