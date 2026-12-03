@@ -142,10 +142,13 @@ pub(super) fn card(ui: &mut Ui, st: &mut PanelUi, cx: &Cx<'_>, mode: ddc_ai::Mod
     }
     words(ui, &a.question, th.font(Role::BodyStrong), th.c("text.primary"));
     ui.add_space(space::XS);
+    let digit = if st.card.in_card { typed_digit(ui) } else { None };
     for (k, (label, note)) in a.options.iter().enumerate() {
         let on = st.asks.answers[i] == *label && st.asks.own[i].trim().is_empty();
         let best = k == 0 && a.options.len() > 1;
-        if option_row(ui, cx, (i, k), on, label, note, best) {
+        let cap = st.card.in_card.then_some(k).filter(|k| *k < 9);
+        let by_key = digit == Some(k);
+        if option_row(ui, cx, (i, k), on, label, note, best, cap) || by_key {
             st.asks.own[i].clear();
             st.asks.answers[i] = if on { String::new() } else { label.clone() };
             if asks.len() == 1 && !on {
@@ -178,6 +181,7 @@ pub(super) fn card(ui: &mut Ui, st: &mut PanelUi, cx: &Cx<'_>, mode: ddc_ai::Mod
 }
 
 /// An answer to pick: a round mark that fills when picked, the answer, what it means.
+#[allow(clippy::too_many_arguments)]
 fn option_row(
     ui: &mut Ui,
     cx: &Cx<'_>,
@@ -186,6 +190,7 @@ fn option_row(
     label: &str,
     note: &str,
     best: bool,
+    cap: Option<usize>,
 ) -> bool {
     let (th, cat) = (cx.th, cx.cat);
     let rtl = ddc_ui::i18n::rtl();
@@ -200,6 +205,14 @@ fn option_row(
                     inner.max.x -= side;
                 } else {
                     inner.min.x += side;
+                }
+                // room for the key cap at the other end
+                if cap.is_some() {
+                    if rtl {
+                        inner.min.x += KEY + space::SM;
+                    } else {
+                        inner.max.x -= KEY + space::SM;
+                    }
                 }
                 let used = ui
                     .scope_builder(egui::UiBuilder::new().max_rect(inner), |ui| {
@@ -221,6 +234,12 @@ fn option_row(
                 if on {
                     ui.painter().circle_filled(c, MARK / 2.0 - 4.5, line);
                 }
+                if let Some(n) = cap {
+                    let x = if rtl { full.left() } else { full.right() - KEY };
+                    let r = egui::Rect::from_min_size(egui::pos2(x, used.top()), egui::vec2(KEY, KEY));
+                    ui.painter().rect_stroke(r, th.radius("sm"), egui::Stroke::new(1.0, th.c("border.control")), egui::StrokeKind::Inside);
+                    ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, (n + 1).to_string(), th.font(Role::Keycap), th.c("text.secondary"));
+                }
             })
         })
         .inner;
@@ -234,6 +253,38 @@ fn option_row(
 
 /// Side of the round mark in front of an answer.
 const MARK: f32 = 16.0;
+/// Side of the key cap that names an answer's digit.
+const KEY: f32 = 16.0;
+
+const DIGITS: [egui::Key; 9] = [
+    egui::Key::Num1,
+    egui::Key::Num2,
+    egui::Key::Num3,
+    egui::Key::Num4,
+    egui::Key::Num5,
+    egui::Key::Num6,
+    egui::Key::Num7,
+    egui::Key::Num8,
+    egui::Key::Num9,
+];
+
+/// Index of a digit key pressed this frame, when the keys are the card's: focus is on the card
+/// (or nowhere and the pointer is over it) and not in a text field.
+fn typed_digit(ui: &Ui) -> Option<usize> {
+    if ui.ctx().wants_keyboard_input() {
+        return None;
+    }
+    let mine = match kit::focus_inside(ui, ui.max_rect()) {
+        Some(b) => b,
+        None => super::card::cover()
+            .zip(ui.input(|i| i.pointer.hover_pos()))
+            .is_some_and(|(c, p)| c.contains(p)),
+    };
+    if !mine {
+        return None;
+    }
+    DIGITS.iter().position(|k| ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, *k)))
+}
 
 /// Going on, back, or starting without answers: above the input, always in view. `main` when
 /// nothing else on the panel is the one thing to press.

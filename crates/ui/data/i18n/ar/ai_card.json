@@ -18,5 +18,7 @@
   "other": "# رسالة جديدة"
  },
  "ai.card.error": "حدث خطأ: افتح المساعد لمعرفة التفاصيل",
- "ai.card.running": "يعمل: {text}"
+ "ai.card.jump": "إلى الأحدث",
+ "ai.card.jump_new": "{n} جديد",
+ "ai.card.new": "محادثة جديدة"
 }

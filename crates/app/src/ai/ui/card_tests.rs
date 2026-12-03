@@ -376,3 +376,52 @@ fn unread_counts_answers_since_the_fold_and_an_open_question_as_one() {
     assert_eq!(unread(&log, 4, true), 1);
     assert_eq!(unread(&log, 0, true), 2);
 }
+
+// ---- jump to latest, markers, grouped steps -------------------------------------------------
+
+#[test]
+fn the_pill_shows_only_when_the_talk_is_scrolled_well_above_its_end() {
+    assert_eq!(away_from_end(0.0, 300.0, 300.0), 0.0);
+    assert_eq!(away_from_end(700.0, 300.0, 1000.0), 0.0);
+    assert!(away_from_end(600.0, 300.0, 1000.0) > JUMP_AWAY);
+    assert!(away_from_end(660.0, 300.0, 1000.0) <= JUMP_AWAY);
+    assert_eq!(away_from_end(2000.0, 300.0, 1000.0), 0.0, "an overscroll is not away");
+}
+
+#[test]
+fn elements_under_the_card_get_a_tag_at_the_free_edge_and_close_ones_merge() {
+    let pane = Rect::from_min_size(pos2(0.0, 0.0), vec2(1000.0, 600.0));
+    let card = Rect::from_min_size(pos2(612.0, 200.0), vec2(376.0, 388.0));
+    let free = free_of(pane, card);
+    let under = [pos2(700.0, 300.0), pos2(705.0, 310.0), pos2(900.0, 500.0)];
+    let t = tags(pane, free, under);
+    assert!(!t.is_empty() && t.iter().map(|t| t.n).sum::<usize>() == 3, "{t:?}");
+    for tag in &t {
+        assert!(free.contains(tag.at), "{tag:?} not inside the free part");
+    }
+    assert!(t.len() < 3, "two near ones merge: {t:?}");
+    // an element on the free part, or off the pane, needs no tag
+    assert!(tags(pane, free, [pos2(100.0, 100.0), pos2(-50.0, 10.0), pos2(5000.0, 10.0)]).is_empty());
+    // nothing is covered when the whole pane is free
+    assert!(tags(pane, pane, under).is_empty());
+}
+
+#[test]
+fn a_run_of_the_same_finished_step_is_one_line_and_a_failure_stands_alone() {
+    let a = || {
+        let mut s = Step::start("place_wall", 1);
+        s.finish(true, None, 2);
+        s
+    };
+    let mut bad = Step::start("place_wall", 3);
+    bad.finish(false, Some("refused"), 4);
+    let other = {
+        let mut s = Step::start("place_door", 5);
+        s.finish(true, None, 6);
+        s
+    };
+    let run = [a(), a(), a(), bad, a(), other, Step::start("place_door", 7)];
+    let refs: Vec<&Step> = run.iter().collect();
+    assert_eq!(super::steps::grouped(&refs), vec![(0, 3), (3, 1), (4, 1), (5, 1), (6, 1)]);
+    assert_eq!(super::steps::grouped(&[]), vec![]);
+}
