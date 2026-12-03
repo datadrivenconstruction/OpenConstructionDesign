@@ -25,10 +25,12 @@ pub enum Script {
     Blocks,
     /// Monochrome emoji in user text; always loaded.
     Emoji,
+    /// Letters of the language names, so the language list reads in every language; always loaded.
+    Names,
 }
 
 impl Script {
-    pub const ALL: [Script; 13] = [
+    pub const ALL: [Script; 14] = [
         Script::Arabic,
         Script::Hebrew,
         Script::Devanagari,
@@ -42,6 +44,7 @@ impl Script {
         Script::Math,
         Script::Blocks,
         Script::Emoji,
+        Script::Names,
     ];
 
     /// egui font name.
@@ -60,6 +63,7 @@ impl Script {
             Script::Math => "ddc.i18n.math",
             Script::Blocks => "ddc.i18n.blocks",
             Script::Emoji => "ddc.i18n.emoji",
+            Script::Names => "ddc.i18n.names",
         }
     }
 
@@ -79,12 +83,13 @@ impl Script {
             Script::Math => "NotoSansMath.ttf",
             Script::Blocks => "NotoSansMono.ttf",
             Script::Emoji => "NotoEmoji.ttf",
+            Script::Names => "NotoLanguageNames.ttf",
         }
     }
 
     /// Loaded in every language; the browser build carries only these inside.
     pub fn always(self) -> bool {
-        matches!(self, Script::Symbols | Script::Math | Script::Blocks | Script::Emoji)
+        matches!(self, Script::Symbols | Script::Math | Script::Blocks | Script::Emoji | Script::Names)
     }
 
     /// Font bytes; `None` while the browser build still waits for the bundle file.
@@ -112,6 +117,7 @@ impl Script {
             Script::Math => include_bytes!("../assets/fonts/i18n/NotoSansMath.ttf"),
             Script::Blocks => include_bytes!("../assets/fonts/i18n/NotoSansMono.ttf"),
             Script::Emoji => include_bytes!("../assets/fonts/i18n/NotoEmoji.ttf"),
+            Script::Names => include_bytes!("../assets/fonts/i18n/NotoLanguageNames.ttf"),
         }
     }
 
@@ -122,6 +128,7 @@ impl Script {
             Script::Math => include_bytes!("../assets/fonts/i18n/NotoSansMath.ttf"),
             Script::Blocks => include_bytes!("../assets/fonts/i18n/NotoSansMono.ttf"),
             Script::Emoji => include_bytes!("../assets/fonts/i18n/NotoEmoji.ttf"),
+            Script::Names => include_bytes!("../assets/fonts/i18n/NotoLanguageNames.ttf"),
             _ => &[],
         }
     }
@@ -141,7 +148,7 @@ pub fn scripts_for(lang: Lang) -> Vec<Script> {
         Lang::Ko => vec![Script::Korean],
         _ => vec![],
     };
-    v.extend([Script::Symbols, Script::Math, Script::Blocks, Script::Emoji]);
+    v.extend([Script::Symbols, Script::Math, Script::Blocks, Script::Emoji, Script::Names]);
     v
 }
 
@@ -260,6 +267,31 @@ mod tests {
                     .filter(|c| !c.is_whitespace() && !c.is_control() && !covered(&fd, &fam, *c))
                     .collect();
                 assert!(miss.is_empty(), "{} lacks glyphs for {miss:?}", l.code());
+            }
+        }
+    }
+
+    /// The language list shows every name in its own script, whatever the interface language is.
+    #[test]
+    fn every_language_name_can_be_read_in_every_language() {
+        let families = [
+            FontFamily::Proportional,
+            FontFamily::Monospace,
+            crate::theme::family(W_REGULAR),
+            crate::theme::family(crate::theme::W_MEDIUM),
+            crate::theme::family(crate::theme::W_SEMIBOLD),
+        ];
+        for &l in Lang::ALL {
+            for face in [UiFont::Sans, UiFont::Plex] {
+                let fd = font_definitions_for_lang(face, l);
+                for &named in Lang::ALL {
+                    let text = crate::rtl::display_for(named.native_name(), l.is_rtl()).into_owned();
+                    for fam in &families {
+                        let miss: Vec<char> =
+                            text.chars().filter(|c| !c.is_whitespace() && !covered(&fd, fam, *c)).collect();
+                        assert!(miss.is_empty(), "{} list, {}: no glyph for {miss:?}", l.code(), named.code());
+                    }
+                }
             }
         }
     }
