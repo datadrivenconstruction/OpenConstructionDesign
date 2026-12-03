@@ -451,6 +451,7 @@ mod tests {
 
     #[test]
     fn offsets_may_be_zero_or_negative() {
+        crate::set_ui_lang(ddc_ui::i18n::Lang::Ru);
         close(from_display("0", Metric, R).unwrap(), 0.0);
         close(from_display("-200", Metric, R).unwrap(), -0.2);
         close(from_display("-200 mm", Metric, R).unwrap(), -0.2);

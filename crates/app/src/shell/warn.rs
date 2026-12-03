@@ -564,6 +564,7 @@ mod tests {
 
     #[test]
     fn grouping_and_csv() {
+        crate::set_ui_lang(ddc_ui::i18n::Lang::Ru);
         let ws = vec![
             w(1, "overlaps wall 2: x"),
             w(5, "duplicate instance"),

@@ -1546,6 +1546,7 @@ mod tests {
 
     #[test]
     fn swap_and_rename_is_one_undo_step() {
+        crate::set_ui_lang(ddc_ui::i18n::Lang::Ru);
         let mut e = ed();
         let u = e.tool.units;
         let id = types_of(&e.model, Fam::Wall)
@@ -1726,6 +1727,7 @@ mod tests {
 
     #[test]
     fn dirty_follows_edits_and_apply() {
+        crate::set_ui_lang(ddc_ui::i18n::Lang::Ru);
         let mut e = ed();
         let u = e.tool.units;
         let mut d = wall_draft(&e);
@@ -1758,6 +1760,7 @@ mod tests {
 
     #[test]
     fn layer_insert_delete_bounds() {
+        crate::set_ui_lang(ddc_ui::i18n::Lang::Ru);
         let e = ed();
         let mut d = wall_draft(&e);
         let n = d.layers.len();
@@ -1786,6 +1789,7 @@ mod tests {
 
     #[test]
     fn insert_and_delete_layers_is_one_undo_step() {
+        crate::set_ui_lang(ddc_ui::i18n::Lang::Ru);
         let mut e = ed();
         let mut d = wall_draft(&e);
         let id = d.id;
@@ -1839,6 +1843,7 @@ mod tests {
 
     #[test]
     fn unsaved_edits_survive_switch_and_close_until_answered() {
+        crate::set_ui_lang(ddc_ui::i18n::Lang::Ru);
         let mut e = ed();
         let u = e.tool.units;
         let mut d = wall_draft(&e);
@@ -1872,6 +1877,7 @@ mod tests {
 
     #[test]
     fn opening_another_type_from_outside_never_drops_edits() {
+        crate::set_ui_lang(ddc_ui::i18n::Lang::Ru);
         let e = ed();
         let u = e.tool.units;
         let mut d = wall_draft(&e);
@@ -1900,6 +1906,7 @@ mod tests {
 
     #[test]
     fn bad_layer_value_is_reported_per_field() {
+        crate::set_ui_lang(ddc_ui::i18n::Lang::Ru);
         let e = ed();
         let mut d = wall_draft(&e);
         assert!(d.layer_problem(0, true).is_none());

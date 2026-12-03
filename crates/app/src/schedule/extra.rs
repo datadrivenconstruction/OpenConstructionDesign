@@ -732,6 +732,7 @@ mod tests {
 
     #[test]
     fn param_column_edit_is_one_undo_step() {
+        crate::set_ui_lang(ddc_ui::i18n::Lang::Ru);
         let mut e = ed_with_walls();
         let pid = e
             .model
@@ -767,6 +768,7 @@ mod tests {
 
     #[test]
     fn param_set_errors_localized_en() {
+        crate::set_ui_lang(ddc_ui::i18n::Lang::Ru);
         use ddc_ui::i18n::{Catalog, Lang};
         let mut e = ed_with_walls();
         let pid = e

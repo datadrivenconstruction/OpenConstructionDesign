@@ -611,6 +611,7 @@ mod tests {
 
     #[test]
     fn wall_args_create_type_one_undo_step() {
+        crate::set_ui_lang(ddc_ui::i18n::Lang::Ru);
         let mut a = app();
         let n0 = a.ed.types.len();
         a.run("arch.wall");
@@ -758,6 +759,7 @@ mod tests {
 
     #[test]
     fn numbers_read_in_the_given_mark_one_undo_step() {
+        crate::set_ui_lang(ddc_ui::i18n::Lang::Ru);
         const EN: DecimalMark = DecimalMark::Point;
         const RU: DecimalMark = DecimalMark::Comma;
         // English «1,000» is 1000 mm, not 1 mm
@@ -796,6 +798,7 @@ mod tests {
 
     #[test]
     fn unused_new_type_is_dropped_when_tool_ends() {
+        crate::set_ui_lang(ddc_ui::i18n::Lang::Ru);
         let mut a = app();
         let n0 = a.ed.types.len();
         let cur0 = a.ed.current_type;
@@ -822,6 +825,7 @@ mod tests {
 
     #[test]
     fn fresh_type_is_kept_when_an_underlay_step_landed_at_its_depth() {
+        crate::set_ui_lang(ddc_ui::i18n::Lang::Ru);
         let mut a = app();
         a.run("arch.wall");
         let mut ds = crate::drawing::Drawings::new();
@@ -853,6 +857,7 @@ mod tests {
 
     #[test]
     fn units_bounds_and_levels() {
+        crate::set_ui_lang(ddc_ui::i18n::Lang::Ru);
         let mut a = app();
         a.run("arch.wall");
         let n0 = a.ed.types.len();

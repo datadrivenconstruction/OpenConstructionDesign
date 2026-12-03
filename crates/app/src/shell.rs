@@ -2370,6 +2370,7 @@ mod tests {
 
     #[test]
     fn aliases_handlers_and_context_tab() {
+        crate::set_ui_lang(ddc_ui::i18n::Lang::Ru);
         let mut a = app();
         assert!(
             a.run("str.level"),
@@ -2477,6 +2478,7 @@ mod tests {
     /// Autosave of the in-memory model into the configured folder, indicator text.
     #[test]
     fn autosave_flush_and_label() {
+        crate::set_ui_lang(ddc_ui::i18n::Lang::Ru);
         let mut a = app();
         let d = std::env::temp_dir().join(format!("ddc-app-as-{}", std::process::id()));
         a.prefs.autosave_dir = d.display().to_string();
@@ -2577,6 +2579,7 @@ mod tests {
 
     #[test]
     fn panel_toast_names_the_cell_and_model_header() {
+        crate::set_ui_lang(ddc_ui::i18n::Lang::Ru);
         let mut a = app();
         a.ed.add_curtains(&[(ddc_geom::v2(0.0, 0.0), ddc_geom::v2(6.0, 0.0), 0.0)]);
         let cw = a.ed.curtains[0].id;

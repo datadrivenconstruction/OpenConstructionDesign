@@ -571,6 +571,7 @@ mod tests {
 
     #[test]
     fn scale_to_length_bare_number_uses_display_unit() {
+        crate::set_ui_lang(ddc_ui::i18n::Lang::Ru);
         let (_, mut ds) = setup();
         ds.pick = Some((0, Pick { lines: vec![0], ..Default::default() }));
         let t = parse_edit_length("2500", Units::Metric).unwrap();

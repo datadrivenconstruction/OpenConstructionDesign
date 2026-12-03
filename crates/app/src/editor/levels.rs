@@ -659,6 +659,7 @@ mod tests {
 
     #[test]
     fn levels_add_edit_delete_undo_redo() {
+        crate::set_ui_lang(ddc_ui::i18n::Lang::Ru);
         let mut e = Editor::new_in_memory().unwrap();
         let l1 = e.level;
         let (n, z) = e.next_level_defaults();

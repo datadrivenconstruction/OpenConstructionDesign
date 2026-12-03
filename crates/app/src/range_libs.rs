@@ -1093,6 +1093,7 @@ mod tests {
 
     #[test]
     fn dash_text_parses_both_decimal_marks() {
+        crate::set_ui_lang(ddc_ui::i18n::Lang::Ru);
         assert_eq!(parse_dashes(""), Some(vec![]));
         assert_eq!(parse_dashes("2 1"), Some(vec![2.0, 1.0]));
         assert_eq!(parse_dashes("2,5; 1"), Some(vec![2.5, 1.0]));

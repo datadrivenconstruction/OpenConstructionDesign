@@ -485,6 +485,7 @@ mod tests {
 
     #[test]
     fn section_tool_three_clicks_and_undo_redo() {
+        crate::set_ui_lang(ddc_ui::i18n::Lang::Ru);
         let mut e = Editor::new_in_memory().unwrap();
         room(&mut e);
         e.tool.grid = 0.1;

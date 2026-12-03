@@ -403,6 +403,7 @@ mod tests {
 
     #[test]
     fn dist_parses_decimals_and_units_in_both_languages() {
+        crate::set_ui_lang(ddc_ui::i18n::Lang::Ru);
         close(check_dist("250", Metric).unwrap(), 0.25);
         close(check_dist("1.5", Metric).unwrap(), 0.0015);
         close(check_dist("1,5", Metric).unwrap(), 0.0015);

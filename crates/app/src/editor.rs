@@ -3509,6 +3509,7 @@ mod tests {
 
     #[test]
     fn openings_scenario_exact_volumes_overlap_undo_redo() {
+        crate::set_ui_lang(ddc_ui::i18n::Lang::Ru);
         let mut e = Editor::new_in_memory().unwrap();
         draw_room(&mut e);
         let (vs, ve) = (south(&e).volume, east(&e).volume);
@@ -3638,6 +3639,7 @@ mod tests {
 
     #[test]
     fn openings_scenario_drag_props_delete_one_op_each() {
+        crate::set_ui_lang(ddc_ui::i18n::Lang::Ru);
         let mut e = Editor::new_in_memory().unwrap();
         let (door, _) = place_door_and_window(&mut e);
         let vs = south(&e).volume;
