@@ -31,7 +31,7 @@ const THUMB_H: f32 = 108.0;
 const NEWS_MAX: usize = 5;
 
 /// Units chosen last on the start screen (`Prefs::start_units`); metric until chosen.
-fn units_of_pref(s: &str) -> Units {
+pub(super) fn units_of_pref(s: &str) -> Units {
     if s == "imperial" {
         Units::Imperial
     } else {
@@ -39,7 +39,7 @@ fn units_of_pref(s: &str) -> Units {
     }
 }
 
-fn pref_of_units(u: Units) -> &'static str {
+pub(super) fn pref_of_units(u: Units) -> &'static str {
     match u {
         Units::Metric => "metric",
         Units::Imperial => "imperial",
