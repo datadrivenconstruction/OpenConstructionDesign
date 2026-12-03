@@ -222,6 +222,47 @@ fn publish_pdf_is_found_by_name_and_runs_sheet_export() {
     }
 }
 
+/// An empty new sheet leads on to the ready drawing set; an existing sheet does not ask again.
+#[test]
+fn a_new_sheet_leads_to_the_drawing_set() {
+    let mut ed = Editor::new_in_memory().unwrap();
+    let mut p = Props::new_with(&ed, false, None);
+    let want = msg(false, "cmd.view.drawing_set", &[]);
+    let (ctx, mut th) = crate::layout_contract::driven_ctx();
+    let mut out = None;
+    let mut run = |p: &mut Props, ev: Vec<egui::Event>| {
+        crate::layout_contract::pass(&ctx, &mut th, egui::Id::new("sheet_properties"), ev, &mut |c| {
+            if let Some(x) = props::props_window(c, &mut ed, false, p) {
+                out = Some(x);
+            }
+        })
+    };
+    let mut at = None;
+    for _ in 0..4 {
+        let seen = run(&mut p, vec![]);
+        at = seen.spans.iter().find(|(t, _)| *t == want).map(|(_, r)| r.center());
+    }
+    let pos = at.expect("no way from the empty sheet to the drawing set");
+    with(|s| s.dset = None);
+    for pressed in [true, false] {
+        let b = egui::Event::PointerButton {
+            pos,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        };
+        run(&mut p, vec![egui::Event::PointerMoved(pos), b]);
+    }
+    assert!(with(|s| s.dset.take()).is_some(), "the drawing set window did not open");
+    assert_eq!(out, Some(None), "the new sheet window stays open behind it");
+    let mut old = Props::new_with(&ed, false, None);
+    old.id = Some(1);
+    let seen = crate::layout_contract::probe_on(egui::Id::new("sheet_properties"), (1600.0, 1000.0), |c| {
+        let _ = props::props_window(c, &mut ed, false, &mut old);
+    });
+    assert!(seen.spans.iter().all(|(t, _)| *t != want));
+}
+
 #[test]
 fn new_sheet_dialog_keeps_its_footer_on_a_1600x1000_screen() {
     for ru in [false, true] {

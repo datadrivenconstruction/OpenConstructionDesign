@@ -28,5 +28,6 @@
  "sheets.err.cut": "Schnitthöhe muss eine endliche Zahl sein",
  "sheets.err.position": "Position auf dem Blatt muss eine endliche Zahl sein",
  "sheets.err.crop": "Zuschnitt muss ein nicht leeres Rechteck sein",
- "sheets.err.single_view": "Das Ansichtsfenster muss genau eine Ansicht zeigen"
+ "sheets.err.single_view": "Das Ansichtsfenster muss genau eine Ansicht zeigen",
+ "sheets.new.empty_hint": "Das neue Blatt ist leer: Sie setzen die Ansichten selbst. Oder erstellen Sie alle Blätter auf einmal, mit Grundrissen, Schnitten und Ansichten."
 }

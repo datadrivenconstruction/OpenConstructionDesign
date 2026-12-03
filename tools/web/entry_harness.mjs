@@ -22,6 +22,7 @@ export class WebEditor {
   brief_tool_call(j) { this.#c("brief_tool_call", JSON.parse(j).name); return JSON.stringify({ name: "generate_project", args: { spec: { typology: "apartment_section" }, why: "w" } }); }
   save_package(pid, name, draft, depth) { this.#c("save_package", pid, draft ?? null); if (this.noPackage) throw new Error("qa: 1 check finding"); return new Uint8Array(100).fill(7); }
   set_locale(l) { this.#c("set_locale", l); }
+  set_project_name(n) { this.#c("set_project_name", n); }
   set_theme(t) { this.#c("set_theme", t); }
   select_keys(j) { this.#c("select_keys", j); return 1; }
   on_change(cb) { this.change = cb; }

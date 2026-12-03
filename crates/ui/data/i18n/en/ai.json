@@ -317,6 +317,7 @@
  "ai.settings.bad_address": "The address must start with http:// or https://.",
  "ai.settings.base_url_hint": "https://api.example.com/v1",
  "ai.settings.model_hint": "Name of the AI model, as the service lists it",
+ "ai.settings.model_pick": "Choose an AI model",
  "ai.settings.need_address": "Enter the address of the service.",
  "ai.settings.need_header_name": "Enter the name of the header that carries the key.",
  "ai.settings.need_key": "Paste the key of the service.",
