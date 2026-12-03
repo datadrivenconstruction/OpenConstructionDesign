@@ -51,6 +51,8 @@ pub fn items(
     };
     let cat = crate::selection::category(ed, first);
     push(SEP);
+    push("ai.ask");
+    push(SEP);
     push("mod.select_similar");
     push("mod.select_similar_project");
     if cat == "wall" {
@@ -132,6 +134,14 @@ pub fn right_click(app: &mut EditorApp, ctx: &egui::Context, area: egui::Rect) {
     app.quick.menu_sets = false;
 }
 
+/// Opens the menu of the selection at `p`, without a list of items under the cursor.
+pub fn open_at(app: &mut EditorApp, p: egui::Pos2) {
+    crate::pick_rules::set_here(vec![]);
+    app.quick.menu = Some(p);
+    app.quick.menu_fresh = true;
+    app.quick.menu_sets = false;
+}
+
 /// The menu opens when idle, and over an armed tool with no chain in progress (with one, the
 /// right button finishes the chain: `Interaction::update`).
 fn menu_allowed(app: &EditorApp) -> bool {
@@ -146,7 +156,7 @@ fn menu_allowed(app: &EditorApp) -> bool {
     super::idle(app) || armed_idle
 }
 
-fn available(app: &EditorApp, id: &str) -> bool {
+pub(super) fn available(app: &EditorApp, id: &str) -> bool {
     app.sh.reg.get(id).is_some()
         && app
             .sh
@@ -325,6 +335,7 @@ mod tests {
         let w = items(&ed, &reg, Some("arch.wall"), true, 1, &|_| true);
         for id in [
             "app.repeat",
+            "ai.ask",
             "mod.select_similar",
             "mod.select_similar_project",
             "sel.connected",

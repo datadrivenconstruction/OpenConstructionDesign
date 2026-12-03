@@ -9,6 +9,7 @@ use crate::shell::panels::type_dialog;
 use crate::units::{display_length, edit_length, unit_label, Units};
 use ddc_ui::theme::{space, Role};
 use ddc_ui::widgets::type_pick::{Pick, TypePick};
+use ddc_ui::widgets::button::IconButton;
 use ddc_ui::widgets::{self, form};
 
 /// Value across the selection: no elements, one common value, or mixed.
@@ -359,7 +360,7 @@ pub(crate) fn under_a_window(ctx: &egui::Context, r: egui::Rect, own: egui::Id) 
     })
 }
 
-pub fn ui(app: &mut EditorApp, ctx: &egui::Context, canvas: egui::Rect) {
+pub fn ui(app: &mut EditorApp, ctx: &egui::Context, canvas: egui::Rect, fire: &mut Vec<String>) {
     // stays None unless the HUD is drawn this frame
     let last = app.quick.hud.rect.take();
     app.quick.hud.canvas = Some(canvas);
@@ -438,7 +439,9 @@ pub fn ui(app: &mut EditorApp, ctx: &egui::Context, canvas: egui::Rect) {
         .as_ref()
         .map(|_| w(&c.t("quick.hud.type")).min(LABEL_MAX) + sp + TYPE_W + sp);
     let frame_w = 2.0 * (8.0 + 1.0);
-    let fixed = frame_w + w(&head) + sp + ddc_ui::theme::control::HIT_MIN;
+    let ask = super::menu::available(app, ASK).then(|| (super::label(app, ASK), super::keys_text(app, ASK)));
+    let tools_w = tools_width(ask.is_some(), space::SM);
+    let fixed = frame_w + w(&head) + sp + ddc_ui::theme::control::HIT_MIN + tools_w;
     let more_w = w("\u{2026}") + 2.0 * sp;
     let avail = canvas.width() - 2.0 * EDGE;
     let (keep_type, keep_n) = fit(avail, fixed, type_w, &field_w, more_w);
@@ -471,6 +474,8 @@ pub fn ui(app: &mut EditorApp, ctx: &egui::Context, canvas: egui::Rect) {
     let first_type = app.ed.types.first().map(|t| t.id);
     let mut edit_type = None;
     let close_tip = c.t("quick.hud.close");
+    let all_tip = c.t("quick.hud.all");
+    let (mut asked, mut open_menu) = (false, None);
     let type_label = c.t("quick.hud.type");
     let labels: Vec<String> = h.fields.iter().map(|f| c.t(f.key)).collect();
     let bufs = &mut app.quick.hud.bufs;
@@ -545,6 +550,16 @@ pub fn ui(app: &mut EditorApp, ctx: &egui::Context, canvas: egui::Rect) {
                             ui.label(egui::RichText::new("\u{2026}").weak())
                                 .on_hover_text(&more_tip);
                         }
+                        widgets::vdivider(ui, &th, th.d().control);
+                        if let Some((tip, keys)) = &ask {
+                            let b = IconButton::new(ddc_ui::icons::ctl::AI, tip).keys(keys);
+                            asked = widgets::with_icons(ctx, |icons| b.show(ui, &th, icons)).clicked();
+                        }
+                        let b = IconButton::new(ddc_ui::icons::ctl::CHEVRON_DOWN, &all_tip);
+                        let r = widgets::with_icons(ctx, |icons| b.show(ui, &th, icons));
+                        if r.clicked() {
+                            open_menu = Some(r.rect.left_bottom());
+                        }
                         if widgets::close_button(ui, &close_tip).clicked() {
                             close = true;
                         }
@@ -554,6 +569,12 @@ pub fn ui(app: &mut EditorApp, ctx: &egui::Context, canvas: egui::Rect) {
         .response
         .rect;
     app.quick.hud.rect = Some(shown_rect);
+    if asked {
+        fire.push(ASK.into());
+    }
+    if let Some(p) = open_menu {
+        super::menu::open_at(app, p);
+    }
     if close {
         app.quick.hud.closed = true;
     }
@@ -587,6 +608,15 @@ pub fn ui(app: &mut EditorApp, ctx: &egui::Context, canvas: egui::Rect) {
             }
         }
     }
+}
+
+const ASK: &str = "ai.ask";
+
+/// Room of the divider and the buttons after the fields: "ask the AI" where it exists, and the
+/// menu of the selection.
+fn tools_width(ask: bool, gap: f32) -> f32 {
+    let n = if ask { 2.0 } else { 1.0 };
+    n * (ddc_ui::theme::control::HIT_MIN + gap) + 2.0 * gap
 }
 
 /// Widest label of the HUD before it ends with «…».
@@ -777,6 +807,101 @@ mod tests {
         assert_eq!(fit(379.0, 100.0, Some(200.0), &f, 20.0), (true, 0), "then Height");
         assert_eq!(fit(200.0, 100.0, Some(200.0), &f, 20.0), (false, 0));
         assert_eq!(fit(10.0, 100.0, None, &f, 20.0), (false, 0), "the head always stays");
+    }
+
+    fn hud_app(size: egui::Vec2) -> (EditorApp, egui::Context, f64) {
+        let mut a = EditorApp::new(room(), None, "test".into());
+        a.welcome_closed = true;
+        let ctx = egui::Context::default();
+        ctx.enable_accesskit();
+        let mut t = 0.0;
+        frames(&mut a, &ctx, size, &mut t, vec![]);
+        a.ed.selection = vec![Sel::Wall(a.ed.walls[0].id)];
+        frames(&mut a, &ctx, size, &mut t, vec![]);
+        (a, ctx, t)
+    }
+
+    fn frames(a: &mut EditorApp, ctx: &egui::Context, size: egui::Vec2, t: &mut f64, ev: Vec<egui::Event>) -> Vec<(String, egui::Rect)> {
+        let mut found = vec![];
+        for i in 0..4 {
+            *t += 0.05;
+            let input = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, size)),
+                time: Some(*t),
+                events: if i == 0 { ev.clone() } else { vec![] },
+                ..Default::default()
+            };
+            let out = ctx.run(input, |c| a.ui(c, None));
+            let nodes = out.platform_output.accesskit_update.map(|u| u.nodes).unwrap_or_default();
+            found = nodes
+                .iter()
+                .filter_map(|(_, n)| {
+                    let b = n.bounds()?;
+                    let r = egui::Rect::from_min_max(
+                        egui::pos2(b.x0 as f32, b.y0 as f32),
+                        egui::pos2(b.x1 as f32, b.y1 as f32),
+                    );
+                    Some((n.label()?.to_string(), r))
+                })
+                .collect();
+        }
+        found
+    }
+
+    fn click(a: &mut EditorApp, ctx: &egui::Context, size: egui::Vec2, t: &mut f64, p: egui::Pos2) {
+        let b = |pressed| egui::Event::PointerButton {
+            pos: p,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        };
+        frames(a, ctx, size, t, vec![egui::Event::PointerMoved(p), b(true)]);
+        frames(a, ctx, size, t, vec![b(false)]);
+    }
+
+    fn button(a: &mut EditorApp, ctx: &egui::Context, size: egui::Vec2, t: &mut f64, label: &str) -> egui::Rect {
+        let hud = a.quick.hud.rect.expect("the HUD is drawn");
+        let all = frames(a, ctx, size, t, vec![]);
+        let hit = all.iter().find(|(l, r)| l == label && hud.contains_rect(*r));
+        hit.unwrap_or_else(|| panic!("no «{label}» in the HUD {hud:?}")).1
+    }
+
+    #[test]
+    fn the_hud_offers_the_menu_and_the_ai_at_every_width() {
+        for size in [egui::vec2(1024.0, 768.0), egui::vec2(1280.0, 800.0), egui::vec2(1920.0, 1080.0)] {
+            let (mut a, ctx, mut t) = hud_app(size);
+            let canvas = a.quick.hud.canvas.unwrap();
+            for key in ["cmd.ai.ask", "quick.hud.all"] {
+                let label = a.sh.cat.t(key);
+                let r = button(&mut a, &ctx, size, &mut t, &label);
+                assert!(canvas.contains_rect(r), "{label} {r:?} leaves {canvas:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_menu_button_opens_the_selection_menu_and_keeps_the_selection() {
+        let size = egui::vec2(1280.0, 800.0);
+        let (mut a, ctx, mut t) = hud_app(size);
+        let sel = a.ed.selection.clone();
+        let label = a.sh.cat.t("quick.hud.all");
+        let r = button(&mut a, &ctx, size, &mut t, &label);
+        click(&mut a, &ctx, size, &mut t, r.center());
+        assert!(a.quick.menu.is_some(), "the menu is open");
+        assert_eq!(a.ed.selection, sel);
+    }
+
+    #[test]
+    fn the_ai_button_opens_the_chat_and_keeps_the_selection() {
+        let size = egui::vec2(1280.0, 800.0);
+        let (mut a, ctx, mut t) = hud_app(size);
+        let sel = a.ed.selection.clone();
+        let label = a.sh.cat.t("cmd.ai.ask");
+        let r = button(&mut a, &ctx, size, &mut t, &label);
+        assert!(!crate::ai::ui::panel_open());
+        click(&mut a, &ctx, size, &mut t, r.center());
+        assert!(crate::ai::ui::panel_open(), "the chat is open");
+        assert_eq!(a.ed.selection, sel);
     }
 
     #[test]

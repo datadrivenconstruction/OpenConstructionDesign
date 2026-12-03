@@ -83,6 +83,7 @@
  "quick.hud.area": "Площадь",
  "quick.hud.name": "Имя",
  "quick.hud.close": "Скрыть",
+ "quick.hud.all": "Все команды для выбранного",
  "quick.hud.bad": "Не понял значение «{v}»",
  "quick.menu.repeat": "Повторить: {cmd}",
  "quick.menu.enter": "Enter",
