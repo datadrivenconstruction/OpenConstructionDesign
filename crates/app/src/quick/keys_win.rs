@@ -56,7 +56,7 @@ pub fn chord_label(cat: &Catalog, recording: bool, chords: &str) -> String {
     } else if chords.is_empty() {
         "—".into()
     } else {
-        os_keys(chords)
+        chords.to_string()
     }
 }
 
@@ -537,7 +537,7 @@ pub fn preview_card(app: &EditorApp, p: &ImportPreview) -> PreviewCard {
 pub fn conflict_text(app: &EditorApp, k: &KeyConflict) -> String {
     let c = &app.sh.cat;
     let l = |id: &str| super::label(app, id);
-    let show = |key: &str| os_keys(key);
+    let show = |key: &str| key.to_string();
     match k {
         KeyConflict::Chord { key, kept, dropped } => c.tf(
             "quick.keys.c_chord",

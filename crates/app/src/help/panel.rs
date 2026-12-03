@@ -428,10 +428,10 @@ fn spans(
         for x in s {
             match x {
                 Inline::Text(t) => {
-                    ui.label(os_keys(t));
+                    ui.label(t.as_str());
                 }
                 Inline::Bold(t) => {
-                    ui.label(RichText::new(os_keys(t)).strong());
+                    ui.label(RichText::new(t.as_str()).strong());
                 }
                 Inline::Key(k) => {
                     ui.scope(|ui| widgets::keycap(ui, &th, k));

@@ -2154,15 +2154,16 @@ fn hint_card(painter: &egui::Painter, rect: egui::Rect, t: &Tokens, texts: &[Str
             let font = egui::FontId::proportional(size);
             let width = |x: &str| painter.layout_no_wrap(x.to_string(), font.clone(), color).size().x;
             let shown = ddc_ui::rtl::display_wrapped(s, rtl, room, width);
-            let shown = if ddc_ui::rtl::contains_rtl(s) { shown } else { s.clone() };
-            painter.layout(shown, font.clone(), color, room)
+            let _ = shown;
+            painter.layout_no_wrap(s.clone(), font.clone(), color)
         })
         .collect();
     let widest = rows.iter().map(|g| g.size().x).fold(0.0, f32::max);
     let gap = |i: usize| if i == 0 { 28.0 } else { 20.0 };
     let step = |i: usize, g: &egui::Galley| (g.size().y + 4.0).max(gap(i));
     let h: f32 = rows.iter().enumerate().map(|(i, g)| step(i, g)).sum();
-    let w = (widest + 2.0 * PAD).max(520.0f32.min(rect.width() - 32.0));
+    let _ = widest;
+    let w = 520.0f32.min(rect.width() - 32.0);
     let card = egui::Rect::from_min_size(
         egui::pos2(rect.center().x - w / 2.0, rect.top() + 24.0),
         Vec2::new(w, h + 16.0),
