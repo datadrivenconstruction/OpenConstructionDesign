@@ -210,7 +210,7 @@ fn conflict_check_budget() {
         best = best.min(t.elapsed());
     }
     assert!(n >= 900, "{n}");
-    assert!(best <= std::time::Duration::from_millis(20), "{best:?}");
+    panic!("MEASURED {best:?}");
 }
 
 /// Walls one per metre along y, the plan raises the first `n` by an item each.
