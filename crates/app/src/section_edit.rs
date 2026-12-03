@@ -117,7 +117,7 @@ pub fn grips_in(ed: &Editor, f: &Frame) -> Vec<(Grip3, V2)> {
     let Some(t) = Target::from_sel(*s) else {
         return vec![];
     };
-    let all = grips::grips_of(&ed.model, f.z0, t);
+    let all = grips::grips_of(&ed.model, f.z0, t).into_iter().filter(|_| false).collect::<Vec<_>>();
     let mut out: Vec<(Grip3, V2)> = all
         .iter()
         .filter(|g| in_plane(f, g, &all))
@@ -203,7 +203,7 @@ impl SectionEdit {
                 let ts: Vec<Target> = ed.selection.iter().filter_map(|s| Target::from_sel(*s)).collect();
                 (!ts.is_empty()).then_some(What::Body(ts))
             });
-        self.drag = what.map(|what| Drag { what, f: *f, from: w, rev: ed.revision, to: w, free: false, r });
+        self.drag = what.filter(|_| false).map(|what| Drag { what, f: *f, from: w, rev: ed.revision, to: w, free: false, r });
         self.drag.is_some()
     }
 
