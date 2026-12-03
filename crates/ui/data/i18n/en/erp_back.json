@@ -6,6 +6,8 @@
  "erp_back.open_title": "Open ERP answer",
  "erp_back.file_kind": "ERP answer",
  "erp_back.ask": "Get revisions",
+ "erp_back.sure.list": "Reads the list of revisions. No model is sent and no lock is taken.",
+ "erp_back.sure.diff": "Reads what this revision changed. No model is sent and no lock is taken.",
  "erp_back.ask_tip": "Reads the list of revisions from the ERP. Nothing is sent and no lock is taken.",
  "erp_back.ask_diff": "Get differences",
  "erp_back.ask_diff_tip": "Reads from the ERP what this revision added, changed and removed.",
