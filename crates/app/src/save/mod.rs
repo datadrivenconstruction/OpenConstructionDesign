@@ -1722,6 +1722,16 @@ END-ISO-10303-21;
         assert!(!d.join("_archive").exists());
     }
 
+    #[test]
+    fn the_two_ifc_copies_have_different_regional_names() {
+        use ddc_ui::Lang;
+        for lang in [Lang::EsCl, Lang::EsCo, Lang::EsMx, Lang::Fr, Lang::Pt, Lang::PtBr] {
+            let c = ddc_ui::Catalog::new(lang);
+            let name = |k: &str| c.t(k).replace('\u{2026}', "").trim().to_string();
+            assert_ne!(name("cmd.file.save_ifc"), name("cmd.file.save_ifc_as"), "{lang:?}");
+        }
+    }
+
     /// Two commands that save an IFC copy are told apart by their words, not by three dots.
     #[test]
     fn the_two_ifc_copies_have_different_names() {
