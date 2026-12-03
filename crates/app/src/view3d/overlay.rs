@@ -22,9 +22,6 @@ pub(super) fn frame(dark: bool) -> egui::Frame {
         .inner_margin(egui::Margin::same(space::XS as i8))
 }
 
-/// A pane as wide as this shows the whole view bar.
-const BAR_W: f32 = 360.0;
-
 /// One icon control of the view bar after the style switcher.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct BarItem {
@@ -99,6 +96,8 @@ pub fn show(
     let ctx = ui.ctx().clone();
     let mut rects: Vec<egui::Rect> = vec![];
     let id = ui.id();
+    rects.extend(super::perf_overlay::show(v, ui, rect));
+
     // view bar: style, projection, saved views, graphics
     let r = egui::Area::new(id.with("v3d_bar"))
         .order(ddc_ui::z::Z::Canvas.order())
@@ -106,7 +105,7 @@ pub fn show(
         .show(&ctx, |ui| {
             let th = ddc_ui::theme::of(ui.ctx());
             frame(v.dark).show(ui, |ui| {
-                let row = |ui: &mut egui::Ui| {
+                ui.horizontal(|ui| {
                     ui.spacing_mut().item_spacing.x = space::XS;
                     for s in VisualStyle::ALL {
                         let tip = v
@@ -163,16 +162,7 @@ pub fn show(
                     if b.clicked() {
                         v.nav.vg_open = !v.nav.vg_open;
                     }
-                };
-                // in a narrow pane (split view) the bar scrolls instead of covering its neighbour
-                if rect.width() < BAR_W {
-                    egui::ScrollArea::horizontal()
-                        .id_salt("v3d_bar.row")
-                        .max_width(rect.width() - 4.0 * space::SM)
-                        .show(ui, |ui| ui.horizontal(row));
-                } else {
-                    ui.horizontal(row);
-                }
+                });
             });
         });
     rects.push(r.response.rect);
@@ -180,9 +170,6 @@ pub fn show(
     // the edit HUD stacks below the view bar in the same corner
     crate::quick::hud::reserve_corner(&ctx, r.response.rect);
 
-    // the frame table stands on the box panel, and gives way to it in a low view
-    let top = r.response.rect.bottom() + space::SM;
-    let mut above = rect;
     if v.section_box.is_some() {
         let r = egui::Area::new(id.with("v3d_box"))
             .order(ddc_ui::z::Z::Canvas.order())
@@ -192,10 +179,6 @@ pub fn show(
                 frame(v.dark).show(ui, |ui| box_panel(v, ui, scene, elevation))
             });
         rects.push(r.response.rect);
-        above.max.y = r.response.rect.top();
-    }
-    if above == rect || super::perf_overlay::room(above, top) >= super::perf_overlay::ROOM_MIN {
-        rects.extend(super::perf_overlay::show(v, ui, above, top));
     }
 
     if let Some(w) = v.nav.walk {
@@ -212,8 +195,7 @@ pub fn show(
             .interactable(false)
             .show(&ctx, |ui| {
                 frame(v.dark).show(ui, |ui| {
-                    ui.set_max_width(rect.width() - 4.0 * space::SM);
-                    ui.horizontal_wrapped(|ui| {
+                    ui.horizontal(|ui| {
                         ui.spacing_mut().item_spacing.x = space::XS;
                         ui.label(text);
                         ui.strong(num);
@@ -287,16 +269,8 @@ pub fn show(
         let acted = ui.rect_contains_pointer(rect)
             && ui.input(|i| i.pointer.any_pressed() || i.smooth_scroll_delta.y != 0.0);
         v.nav.hint_used = acted;
-        // the panels at the foot of the view need the place more than the hint
-        let panels = v.section_box.is_some() || v.nav.perf.shown;
-        let text = v.nav.t("v3d.hint.nav").to_owned();
-        // a pane too narrow for one line has no place for it either
-        let fits = egui::WidgetText::from(text.as_str())
-            .into_galley(ui, Some(egui::TextWrapMode::Extend), f32::INFINITY, egui::TextStyle::Body)
-            .size()
-            .x
-            <= rect.width() - 4.0 * space::SM;
-        if !acted && v.nav.walk.is_none() && !panels && fits {
+        if !acted && v.nav.walk.is_none() {
+            let text = v.nav.t("v3d.hint.nav").to_owned();
             egui::Area::new(id.with("v3d_hint"))
                 .order(ddc_ui::z::Z::Canvas.order())
                 .pivot(egui::Align2::CENTER_BOTTOM)

@@ -197,11 +197,7 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context) {
     let (mut skipped, mut xlsx) = (false, false);
     if card.active {
         let th = ddc_ui::theme::of(ctx);
-        // inside the view, so the project tree beside it stays free
-        let pos = match app.chrome.fold.canvas {
-            Some(view) => anchor(view, 0.0),
-            None => anchor(ctx.screen_rect(), crate::shell::status_bar::BAR_H),
-        };
+        let pos = anchor(ctx.screen_rect(), crate::shell::status_bar::BAR_H);
         egui::Area::new(egui::Id::new("ddc.help.first_card"))
             .order(ddc_ui::z::Z::Canvas.order())
             .pivot(egui::Align2::LEFT_BOTTOM)
@@ -218,18 +214,10 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context) {
                         ui.set_width(CARD_W - 2.0 * space::MD);
                         ui.label(th.rich(Role::BodyStrong, &title).color(s.text_primary));
                         ui.add_space(space::SM);
-                        // in a low view the steps scroll, the buttons stay
-                        let rest = th.d().control_sm + 3.0 * space::SM + 2.0 * space::MD + space::XL;
-                        let room = crate::top_stack::height_to(ctx, pos.y) - rest;
-                        egui::ScrollArea::vertical()
-                            .id_salt("first_card.steps")
-                            .max_height(room.max(space::XL))
-                            .show(ui, |ui| {
-                                for (i, text) in rows.iter().enumerate() {
-                                    step_row(ui, &th, mark_of(i, cur), text);
-                                    ui.add_space(space::XS);
-                                }
-                            });
+                        for (i, text) in rows.iter().enumerate() {
+                            step_row(ui, &th, mark_of(i, cur), text);
+                            ui.add_space(space::XS);
+                        }
                         ui.add_space(space::SM);
                         ui.horizontal(|ui| {
                             if cur == 2 && Button::primary(&xlsx_btn).small().show(ui, &th).clicked() {
