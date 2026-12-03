@@ -38,6 +38,8 @@
  "mep.err.wrong_system": "Ez a csatlakozó nem illik a rendszerbe.",
  "mep.err.two_systems": "Az útvonal végei különböző rendszerekhez tartoznak.",
  "mep.err.repair": "Nem javítható biztonságosan: egy kötés szétválna, vagy a vezeték nekimenne valaminek. Mozgassa kézzel.",
+ "mep.err.repair_height": "Nincs elég magasság a lejtéshez: a cső mindkét vége rögzített. Emelje meg a készüléket, vagy vigye lejjebb a lefolyót.",
+ "mep.err.repair_climb": "A cső az áramlással szemben emelkedik, a víz megállna benne. Fektesse le újra kézzel.",
  "mep.err.bad_route": "Hibás útvonalmagasság vagy lejtés.",
  "mep.err.not_connected": "Ez a csatlakozó nincs csatlakoztatva.",
  "mep.err.already_connected": "Ez a csatlakozó már csatlakoztatva van. Előbb válassza le.",

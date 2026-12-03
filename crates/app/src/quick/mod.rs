@@ -64,6 +64,8 @@ pub struct State {
     pub clip: Option<Clip>,
     /// Previous non-empty selection (the "Previous selection" command).
     pub prev_sel: Vec<Sel>,
+    /// Frame number and whether a field had the keyboard focus when it began.
+    typing: (Option<u64>, bool),
     pub sel_seen: Vec<Sel>,
     /// The palette was open in the previous frame; the use counter and undo depth come from the same frame.
     pub pal_open: bool,
@@ -110,6 +112,7 @@ impl Default for State {
             sets: Default::default(),
             clip: None,
             prev_sel: vec![],
+            typing: (None, false),
             sel_seen: vec![],
             pal_open: false,
             seq_seen: 0,
@@ -193,10 +196,6 @@ pub fn idle(app: &EditorApp) -> bool {
         && app.recover.is_none()
         && app.blocking.is_none()
         && app.quick.keys_ui.capture.is_none()
-}
-
-fn ru(app: &EditorApp) -> bool {
-    app.sh.cat.lang == ddc_ui::Lang::Ru
 }
 
 pub fn toast(app: &mut EditorApp, lvl: Level, key: &str, args: &[(&str, &str)]) {
@@ -436,9 +435,18 @@ fn track_selection(app: &mut EditorApp, ctx: &egui::Context, area: egui::Rect) {
     app.quick.hud.moved(p, area);
 }
 
+/// First thing in a frame (its first pass): was a field taking the keys when the frame began.
+pub fn note_typing(app: &mut EditorApp, ctx: &egui::Context) {
+    let nr = ctx.cumulative_frame_nr();
+    if app.quick.typing.0 != Some(nr) {
+        app.quick.typing = (Some(nr), ctx.wants_keyboard_input());
+    }
+}
+
 /// Space opens the palette, Enter repeats the last command (only when idle and outside input fields).
 fn keys(app: &mut EditorApp, ctx: &egui::Context, fire: &mut Vec<String>) {
-    if ctx.wants_keyboard_input() || !idle(app) || app.quick.menu.is_some() {
+    // the field that took this Enter has already let go of the focus
+    if app.quick.typing.1 || ctx.wants_keyboard_input() || !idle(app) || app.quick.menu.is_some() {
         return;
     }
     let (space, enter) = ctx.input(|i| {
@@ -707,12 +715,7 @@ fn h_theme(app: &mut EditorApp) {
 }
 
 fn h_lang(app: &mut EditorApp) {
-    let l = if ru(app) {
-        ddc_ui::Lang::En
-    } else {
-        ddc_ui::Lang::Ru
-    };
-    app.sh.cat = ddc_ui::Catalog::new(l);
+    app.open_settings(crate::shell::settings_win::LANGUAGE_PAGE);
 }
 
 #[cfg(test)]
@@ -723,6 +726,18 @@ mod tests {
     fn app() -> EditorApp {
         let ed = crate::editor::Editor::new_in_memory().unwrap();
         EditorApp::new(ed, None, "test".into())
+    }
+
+    #[test]
+    fn the_language_command_opens_the_language_page_and_changes_nothing() {
+        for l in [ddc_ui::Lang::De, ddc_ui::Lang::Ar, ddc_ui::Lang::Ru] {
+            let mut a = app();
+            a.sh.cat = ddc_ui::Catalog::new(l);
+            h_lang(&mut a);
+            assert_eq!(a.sh.cat.lang, l, "no language is picked for the user");
+            assert!(a.settings_open);
+            assert_eq!(a.settings_page, crate::shell::settings_win::LANGUAGE_PAGE);
+        }
     }
 
     fn rect(app: &mut EditorApp, x: f64) {
@@ -751,6 +766,47 @@ mod tests {
             chord(&a, egui::Key::K, egui::Modifiers::COMMAND).as_deref(),
             Some("app.palette")
         );
+    }
+
+    /// Enter in a field commits it and nothing else; the next Enter outside repeats as before.
+    #[test]
+    fn enter_that_leaves_a_field_does_not_repeat_the_last_command() {
+        let mut a = app();
+        let ctx = egui::Context::default();
+        assert!(a.run("arch.wall"));
+        a.ed.set_mode(Mode::Select);
+        let mut text = String::from("6000");
+        let mut frame = |a: &mut EditorApp, focus: bool, enter: bool| -> Vec<String> {
+            let mut events = vec![];
+            if enter {
+                // pressed and let go: a key still down would make the next press a repeat
+                for pressed in [true, false] {
+                    events.push(egui::Event::Key {
+                        key: egui::Key::Enter,
+                        physical_key: None,
+                        pressed,
+                        repeat: false,
+                        modifiers: egui::Modifiers::NONE,
+                    });
+                }
+            }
+            let mut fire = vec![];
+            let _ = ctx.run(egui::RawInput { events, ..Default::default() }, |c| {
+                fire.clear();
+                note_typing(a, c);
+                egui::CentralPanel::default().show(c, |ui| {
+                    let r = ui.text_edit_singleline(&mut text);
+                    if focus {
+                        r.request_focus();
+                    }
+                });
+                keys(a, c, &mut fire);
+            });
+            fire
+        };
+        frame(&mut a, true, false);
+        assert!(frame(&mut a, false, true).is_empty(), "the field takes this Enter");
+        assert_eq!(frame(&mut a, false, true), ["app.repeat"], "Enter outside a field still repeats");
     }
 
     #[test]

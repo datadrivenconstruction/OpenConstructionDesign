@@ -1,4 +1,6 @@
 {
+ "data_export.web.saved": "Heruntergeladen: {file}",
+ "data_export.web.desktop": "Im Browser noch nicht verfügbar: bitte das Desktop-Programm verwenden",
  "data_export.gltf.empty": "Nichts zu exportieren: das Modell hat keine 3D-Elemente",
  "data_export.gltf.title": "glTF exportieren",
  "data_export.gltf.saved": "glTF gespeichert: {path} ({nodes} Elemente, {meshes} Netze)",

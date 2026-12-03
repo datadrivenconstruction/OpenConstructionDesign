@@ -7,7 +7,7 @@
  "ce.empty_hint": "Створіть ланцюги на щиті, потім редагуйте їх тут.",
  "ce.standard": "Таблиці допустимих струмів",
  "ce.standard.pue": "ПУЕ 1.3.4–1.3.7",
- "ce.standard.iec": "ГОСТ Р 50571.5.52",
+ "ce.standard.iec": "IEC 60364-5-52",
  "ce.f.name": "Назва",
  "ce.f.kind": "Вид",
  "ce.f.poles": "Полюси",

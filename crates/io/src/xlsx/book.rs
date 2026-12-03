@@ -386,7 +386,34 @@ pub(crate) fn values_and_formulas<RS: std::io::Read + std::io::Seek>(
             vals.push(Cell::new(c.pos, Data::from(c.value)));
         }
     }
-    Ok((Range::from_sparse(vals), Range::from_sparse(forms)))
+    Ok((Range::from_sparse(vals)?, Range::from_sparse(forms)?))
+}
+
+/// Formulas of sheet `name` as its cells hold them. `worksheet_formula` gives an array formula for
+/// every cell of its range, but only the first one holds it; the others hold values.
+pub(crate) fn own_formulas<RS: std::io::Read + std::io::Seek>(
+    wb: &mut Xlsx<RS>,
+    name: &str,
+) -> Result<calamine::Range<String>, calamine::XlsxError> {
+    use calamine::{Cell, Range};
+    let all = wb.worksheet_formula(name)?;
+    let Some((r0, c0)) = all.start() else {
+        return Ok(all);
+    };
+    let mut own = HashSet::new();
+    let mut cells = wb.worksheet_cells_reader(name)?;
+    while let Some(c) = cells.next_cell_with_formula_metadata()? {
+        if c.formula.is_some() {
+            own.insert(c.pos);
+        }
+    }
+    let kept = all
+        .used_cells()
+        .map(|(r, c, f)| ((r0 + r as u32, c0 + c as u32), f))
+        .filter(|(at, _)| own.contains(at))
+        .map(|(at, f)| Cell::new(at, f.clone()))
+        .collect();
+    Ok(Range::from_sparse(kept)?)
 }
 
 /// Key rows of a book by sheet; empty for a book without `Keys`.

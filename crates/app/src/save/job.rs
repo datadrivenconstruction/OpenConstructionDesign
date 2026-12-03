@@ -148,7 +148,7 @@ impl Backend for Rewrite {
 
 /// Options of a saved file: the chosen schema and a fixed time stamp, so an unchanged model
 /// gives the same bytes (the save compares hashes).
-fn exchange(schema: IfcSchema) -> IfcOptions {
+pub(crate) fn exchange(schema: IfcSchema) -> IfcOptions {
     IfcOptions {
         schema,
         timestamp: Some("1970-01-01T00:00:00".into()),

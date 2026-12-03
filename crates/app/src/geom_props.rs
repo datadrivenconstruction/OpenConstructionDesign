@@ -1404,7 +1404,7 @@ fn stair_shape_set(m: &mut Model, id: i64, v: f64) -> Result<(), Error> {
         0 => S::Straight,
         1 => S::L { left, first },
         2 => S::U { left, first, gap },
-        3 => return Err(Error::Invalid("a spiral stair takes its radius, core and turn from create_elements".into())),
+        3 => return Err(Error::Invalid("set spiral to [radius m, core m, turn deg] to make a spiral stair".into())),
         _ => return Err(Error::Invalid("stair shape out of range".into())),
     };
     m.update_stair(id, &s)

@@ -59,6 +59,7 @@ fn every_stored_property_is_editable_or_has_a_reason() {
 
 #[test]
 fn a_column_shown_under_another_name_is_really_listed() {
+    assert!(COVERED.contains(&("strip_footing", &["ecc"], "offset")));
     for (table, cols, name) in COVERED {
         let c = ctx(table);
         let rows = api::describe(&c.ed.model, table, c.id).unwrap();
@@ -68,12 +69,13 @@ fn a_column_shown_under_another_name_is_really_listed() {
 
 #[test]
 fn every_property_takes_its_own_text_back_and_undoes() {
-    let mut failed = vec![];
+    let (mut failed, mut seen) = (vec![], 0);
     for table in FIELDS.iter().map(|f| f.table).collect::<std::collections::BTreeSet<_>>() {
         let mut c = ctx(table);
         let (id, m) = (c.id, &mut c.ed.model);
         for f in of(table) {
             let Ok(text) = (f.get)(m, id) else { continue };
+            seen += 1;
             let (before, top) = (rows_text(m, table, id), m.op_top().unwrap());
             if let Err(e) = set(m, table, id, f.name, &text) {
                 failed.push(format!("{table}.{} = {text}: {e}", f.name));
@@ -87,6 +89,7 @@ fn every_property_takes_its_own_text_back_and_undoes() {
         }
     }
     assert!(failed.is_empty(), "{failed:#?}");
+    assert!(seen >= 100, "only {seen} properties were tried");
 }
 
 #[test]
@@ -245,4 +248,177 @@ fn a_refusal_says_what_to_do() {
     assert!(e.contains("E1 top"), "{e}");
     let e = set(m, "roof", roof, "ring", "big").unwrap_err().to_string();
     assert!(e.contains("[[x,y],...]"), "{e}");
+}
+
+/// Which properties are still read only, by name: `--nocapture` prints them.
+#[test]
+fn each_read_only_property_is_absent_here_or_has_a_reason() {
+    let mut bare_reason = vec![];
+    for f in FAMILIES {
+        let Cap::Yes(_) = f.params else { continue };
+        let c = ctx(f.table);
+        let rows = api::describe(&c.ed.model, f.table, c.id).unwrap();
+        let editable = rows.iter().filter(|r| r.editable).count();
+        let (mut absent, mut fixed) = (vec![], vec![]);
+        for r in rows.iter().filter(|r| r.origin == ParamOrigin::Column) {
+            match derived(f.table, &r.name) {
+                Some(why) if why.starts_with("only ") => absent.push(r.name.as_str()),
+                Some(_) => fixed.push(r.name.as_str()),
+                None => bare_reason.push(format!("{}.{}", f.table, r.name)),
+            }
+        }
+        println!("{} | editable {editable} | not on this one {absent:?} | fixed {fixed:?}", f.table);
+    }
+    assert!(bare_reason.is_empty(), "no reason: {bare_reason:?}");
+}
+
+fn add_set(m: &mut Model, like: i64, host: (&str, i64), layout: RebarLayout) -> i64 {
+    let rtype = rebar_r(m, like).unwrap().rtype;
+    let s = ddc_model::RebarSetSpec { host_kind: host.0.into(), host: host.1, rtype, layout, mark: None };
+    m.add_rebar_sets(&[s]).unwrap()[0]
+}
+
+/// Sets `name`, sees only `want` differ, undoes, sees the old set.
+fn edits_bars(m: &mut Model, id: i64, name: &str, v: &str, want: RebarLayout) {
+    let was = rebar_r(m, id).unwrap();
+    set(m, "rebar_set", id, name, v).unwrap_or_else(|e| panic!("{name}: {e}"));
+    let mut spec = was.clone();
+    spec.layout = want;
+    assert_eq!(rebar_r(m, id).unwrap(), spec, "{name}");
+    assert_eq!(val(m, "rebar_set", id, name), v, "{name}");
+    m.undo().unwrap();
+    assert_eq!(rebar_r(m, id).unwrap(), was, "{name}: undo");
+}
+
+#[test]
+fn every_kind_of_rebar_set_is_edited_in_place() {
+    let mut c = ctx("rebar_set");
+    let (long, m) = (c.id, &mut c.ed.model);
+    let beam = rebar_r(m, long).unwrap().host;
+    let slab: i64 = m.sql().query_row("SELECT id FROM slab ORDER BY id LIMIT 1", [], |r| r.get(0)).unwrap();
+    let bar = |pos, shape, hooks, leg| RebarLayout::Long { pos, count: 2, shape, hooks, leg };
+    let (n, h) = (RebarHook::None, RebarHook::H135);
+    let (b, s) = (RebarPos::Bottom, RebarShape::Straight);
+    edits_bars(m, long, "shape", "11", bar(b, RebarShape::L, (n, n), 0.0));
+    edits_bars(m, long, "leg", "0.3", bar(b, s, (n, n), 0.3));
+    edits_bars(m, long, "pos", "top", bar(RebarPos::Top, s, (n, n), 0.0));
+    edits_bars(m, long, "hook_a", "135", bar(b, s, (h, n), 0.0));
+    edits_bars(m, long, "hook_b", "135", bar(b, s, (n, h), 0.0));
+
+    let ties = add_set(m, long, ("beam", beam), RebarLayout::Stirrup { rule: RebarPath::MaxSpacing(0.2), hook: n });
+    let tie = |rule, hook| RebarLayout::Stirrup { rule, hook };
+    edits_bars(m, ties, "rule", "fixed 12", tie(RebarPath::Fixed(12), n));
+    edits_bars(m, ties, "rule", "zones 0.5 0.1 0.2", tie(RebarPath::Zones { end: 0.5, end_s: 0.1, mid_s: 0.2 }, n));
+    edits_bars(m, ties, "hook_a", "135", tie(RebarPath::MaxSpacing(0.2), h));
+
+    let rtype = rebar_r(m, long).unwrap().rtype;
+    let other: i64 = m.sql().query_row("SELECT id FROM rebar_type WHERE id<>?1 LIMIT 1", [rtype], |r| r.get(0)).unwrap();
+    let area = |faces, deg: f64, minor_type, minor_spacing| RebarLayout::Area {
+        faces,
+        angle: deg.to_radians(),
+        spacing: 0.2,
+        minor_type,
+        minor_spacing,
+    };
+    let was = rebar_r(m, long).unwrap();
+    set(m, "rebar_set", long, "rtype", &other.to_string()).unwrap();
+    assert_eq!(rebar_r(m, long).unwrap(), ddc_model::RebarSetSpec { rtype: other, ..was.clone() });
+    m.undo().unwrap();
+    assert_eq!(rebar_r(m, long).unwrap(), was);
+    let mesh = add_set(m, long, ("slab", slab), area(RebarFaces::Both, 0.0, rtype, 0.2));
+    edits_bars(m, mesh, "pos", "top", area(RebarFaces::Top, 0.0, rtype, 0.2));
+    edits_bars(m, mesh, "angle", "45", area(RebarFaces::Both, 45.0, rtype, 0.2));
+    edits_bars(m, mesh, "rtype2", &other.to_string(), area(RebarFaces::Both, 0.0, other, 0.2));
+    edits_bars(m, mesh, "spacing2", "0.15", area(RebarFaces::Both, 0.0, rtype, 0.15));
+
+    let free = |a, b| RebarLayout::Free { a, b, hooks: (n, n) };
+    let (p, q, r) = ((0.0, 0.0, 0.0), (1.0, 0.0, 0.0), (1.5, 0.0, 0.0));
+    let one = add_set(m, long, ("beam", beam), free(p, q));
+    edits_bars(m, one, "b", "[1.5,0,0]", free(p, r));
+    edits_bars(m, one, "a", "[0.5,0,0]", free((0.5, 0.0, 0.0), q));
+}
+
+#[test]
+fn a_refused_bar_value_says_why_and_changes_nothing() {
+    let mut c = ctx("rebar_set");
+    let (id, m) = (c.id, &mut c.ed.model);
+    let was = rebar_r(m, id).unwrap();
+    for (name, v, says) in [
+        ("hook_a", "60", "90, 135 or 180"),
+        ("shape", "51", "00, 11, 21"),
+        ("pos", "left", "bottom"),
+        ("leg", "-1", "leg must be"),
+        ("angle", "30", "area mesh"),
+        ("rule", "max 0.1", "stirrups"),
+        ("rtype", "99999", "rebar type 99999 not found"),
+        ("layout", "area", "place a new set"),
+        ("host", "1", "place a new set"),
+    ] {
+        let e = set(m, "rebar_set", id, name, v).unwrap_err().to_string();
+        assert!(e.contains(says), "{name}: {e}");
+        assert_eq!(rebar_r(m, id).unwrap(), was, "{name}");
+    }
+}
+
+#[test]
+fn a_wall_top_is_put_under_a_roof_and_taken_off() {
+    let mut m = Model::open(":memory:").unwrap();
+    let l = m.add_level("L0", 0.0).unwrap();
+    let layer = |thickness| ddc_model::LayerSpec { material: "Wood".into(), thickness };
+    let st = m.add_slab_type("Roof", &[layer(0.2)]).unwrap();
+    let wt = m.add_wall_type("W", &[layer(0.2)]).unwrap();
+    let w = m
+        .add_wall(&WallSpec {
+            a: (0.0, 0.0),
+            b: (0.0, 6.0),
+            level: l,
+            base_offset: 0.0,
+            height: 3.0,
+            wall_type: wt,
+            offset0: None,
+        })
+        .unwrap();
+    let kind = RoofKind::Footprint {
+        ring: vec![(0.0, 0.0), (10.0, 0.0), (10.0, 6.0), (0.0, 6.0)],
+        slopes: vec![Some(45.0), None, Some(45.0), None],
+        mansard: None,
+    };
+    let r = m
+        .add_roof(&ddc_model::RoofSpec { level: l, slab_type: st, offset: 3.0, overhang: 0.0, fascia: 0.0, kind })
+        .unwrap();
+    if m.wall_top_roof(w).unwrap().is_some() {
+        m.detach_wall_top(w).unwrap();
+    }
+    assert_eq!(val(&m, "wall", w, "top_roof"), "none");
+    set(&mut m, "wall", w, "top_roof", &format!("roof:{r}")).unwrap();
+    assert_eq!(m.wall_top_roof(w).unwrap(), Some(r));
+    let top = m.wall_top_profile(w).unwrap();
+    assert_eq!(top.as_ref().map(Vec::len), Some(3));
+    m.undo().unwrap();
+    assert_eq!((m.wall_top_roof(w).unwrap(), m.wall_top_profile(w).unwrap()), (None, None));
+    m.attach_wall_top(w, r).unwrap();
+    assert_eq!(m.wall_top_profile(w).unwrap(), top);
+    set(&mut m, "wall", w, "top_roof", "none").unwrap();
+    assert_eq!((m.wall_top_roof(w).unwrap(), m.wall_top_profile(w).unwrap()), (None, None));
+    let e = set(&mut m, "wall", w, "top_roof", "9999").unwrap_err().to_string();
+    assert!(e.contains("no roof 9999"), "{e}");
+}
+
+#[test]
+fn a_stair_becomes_a_spiral_and_back() {
+    let mut fx = fixture();
+    let (id, m) = (fx.ids["stair"], &mut fx.ed.model);
+    let was = m.stair(id).unwrap();
+    assert_eq!(val(m, "stair", id, "spiral"), "none");
+    set(m, "stair", id, "spiral", "[1.5,0.3,290]").unwrap();
+    let mut want = was.clone();
+    want.shape = StairShape::Spiral { radius: 1.5, core: 0.3, turn: 290f64.to_radians() };
+    assert_eq!(m.stair(id).unwrap(), want);
+    assert_eq!(val(m, "stair", id, "spiral"), "[1.5,0.3,290]");
+    let e = set(m, "stair", id, "spiral", "none").unwrap_err().to_string();
+    assert!(e.contains("stair_shape"), "{e}");
+    m.undo().unwrap();
+    assert_eq!(m.stair(id).unwrap(), was);
+    let e = set(m, "stair", id, "spiral_r", "2").unwrap_err().to_string();
+    assert!(e.contains("set spiral"), "{e}");
 }

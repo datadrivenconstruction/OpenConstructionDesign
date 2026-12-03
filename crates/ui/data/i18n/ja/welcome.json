@@ -1,6 +1,6 @@
 {
  "welcome.lead": "モデルを作成するか、プロジェクトを開くか、ファイルをインポートしてください。",
- "welcome.new_sub": "単位とテンプレート",
+ "welcome.new_sub": "空のモデル（メートル法またはヤード・ポンド法）",
  "welcome.open_sub": "プロジェクトファイル",
  "welcome.import": "インポート",
  "welcome.tutorial": "最初の手順: 短いガイド付きチュートリアル",
@@ -16,7 +16,7 @@
  "plan.hint.click": "最初の点をクリックし、続けて次の点をクリックします",
  "plan.hint.typed": "長さを入力して Enter を押します。方向は <角度 を追加します (6000 <0)",
  "plan.hint.keys": "Tab: 次のスナップ · C: 輪郭を閉じる · Esc: 完了",
- "plan.hint.room": "または「生成」タブか「チャット」タブでプロジェクトを説明すると、AIがモデルを作成します",
+ "plan.hint.room": "初めての方へ：ヘルプの「最初の手順」が最初の壁から屋根まで案内します",
  "plan.hint.nav": "ホイール: ズーム · 中ボタン: パン · Ctrl+K: すべてのコマンド",
  "start.tutorial": "最初の手順",
  "start.tutorial_sub": "短いガイド付きチュートリアル: 最初の壁",

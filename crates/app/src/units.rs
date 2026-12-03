@@ -599,16 +599,17 @@ pub fn decimal_comma(l: ddc_ui::i18n::Lang) -> bool {
 thread_local! {
     // Follows `crate::set_ui_lang` on the calling thread, like the project units: parallel tests
     // that switch the UI language never change how another thread reads numbers.
-    static UI_MARK: std::cell::Cell<DecimalMark> = const { std::cell::Cell::new(DecimalMark::Comma) };
+    static UI_MARK: std::cell::Cell<Option<DecimalMark>> = const { std::cell::Cell::new(None) };
 }
 
-/// Decimal mark of the UI language on this thread (set by `crate::set_ui_lang`).
+/// Decimal mark of the UI language on this thread (set by `crate::set_ui_lang`); a thread that
+/// never set one follows the interface language.
 pub fn ui_decimal_mark() -> DecimalMark {
-    UI_MARK.with(|c| c.get())
+    UI_MARK.with(|c| c.get()).unwrap_or_else(|| DecimalMark::for_lang(crate::start_lang()))
 }
 
 pub fn set_ui_decimal_mark(m: DecimalMark) {
-    UI_MARK.with(|c| c.set(m));
+    UI_MARK.with(|c| c.set(Some(m)));
 }
 
 /// One plain number typed in the locale of `mark` (no units): `1,000.5` / `1 000,5`.

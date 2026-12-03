@@ -38,6 +38,8 @@
  "mep.err.wrong_system": "Este conector não é compatível com o sistema.",
  "mep.err.two_systems": "As extremidades do percurso pertencem a sistemas diferentes.",
  "mep.err.repair": "Não é possível corrigir com segurança: uma união soltar-se-ia ou a tubagem bateria em algo. Mova-a à mão.",
+ "mep.err.repair_height": "Não há altura para a inclinação: as duas extremidades são fixas. Suba o aparelho ou abaixe a saída.",
+ "mep.err.repair_climb": "O tubo sobe contra o fluxo e a água ficaria parada. Trace-o de novo à mão.",
  "mep.err.bad_route": "Altura ou declive do percurso inválidos.",
  "mep.err.not_connected": "Este conector não está ligado.",
  "mep.err.already_connected": "Este conector já está ligado. Desligue-o primeiro.",

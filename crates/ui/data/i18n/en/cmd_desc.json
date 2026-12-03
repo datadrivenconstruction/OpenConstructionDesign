@@ -229,7 +229,7 @@
  "cmd.mass.floors.desc": "Creates floors at levels inside a mass. Select a mass and the levels.",
  "cmd.view.sheet_set.desc": "Groups sheets into a set for printing and export. Select the sheets.",
  "cmd.view.sheets_for_levels.desc": "Creates sheets with plans for several levels at once. Select levels and confirm.",
- "cmd.view.print_sheets.desc": "Prints sheets. Select the sheets and a printer.",
+ "cmd.view.print_sheets.desc": "Saves sheets as PDF or SVG files. Select the sheets and the paper size.",
  "cmd.arch.dormer.desc": "Cuts a dormer opening in a roof. Pick the roof and click the outline.",
  "cmd.arch.roof_opening.desc": "Cuts an opening in a roof. Click the outline points, Enter to finish.",
  "cmd.arch.roof_extrusion.desc": "Creates a roof by extruding a profile. Draw the profile and set the length.",

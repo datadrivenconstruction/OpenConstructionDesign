@@ -181,6 +181,29 @@ impl Model {
         self.touched_systems(&pts, &[], None)
     }
 
+    /// Connector places come from derived tables. While an Apply holds those back they are
+    /// stale, so a moved device would look unmoved: they are recomputed here, the hold goes on.
+    fn place_ports(&mut self, comps: &[i64]) -> Result<(), Error> {
+        if !self.regen.held || !self.any_ports(comps)? {
+            return Ok(());
+        }
+        let settled = self.settle_derived();
+        self.hold_derived();
+        settled
+    }
+
+    fn any_ports(&self, comps: &[i64]) -> Result<bool, Error> {
+        let mut st = self.db.prepare(
+            "SELECT 1 FROM comp c JOIN comp_type t ON t.id=c.ctype              JOIN comp_family f ON f.id=t.family              WHERE c.id=?1 AND instr(f.def, 'connector') > 0",
+        )?;
+        for c in comps {
+            if st.exists([c])? {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
     fn ports_before(&self, comps: &[i64]) -> Vec<WorldPort> {
         comps
             .iter()
@@ -448,6 +471,7 @@ impl Model {
 
     /// Edits a device; runs connected to its connectors follow. One undo step.
     pub fn mep_update_device(&mut self, id: i64, s: &CompSpec) -> Result<(), Error> {
+        self.place_ports(&[id])?;
         let before = self.ports_before(&[id]);
         if before.is_empty() {
             return self.update_component(id, s);
@@ -456,6 +480,7 @@ impl Model {
         let pre = self.follow_begin(&sys);
         let r = self.mep_group("comp_edit", |m| {
             m.update_component(id, s)?;
+            m.place_ports(&[id])?;
             m.follow_ports(&before)
         });
         self.follow_end(&sys, pre, r.is_ok());
@@ -487,6 +512,7 @@ impl Model {
                 }
             }
         }
+        self.place_ports(&comps)?;
         let before = self.ports_before(&comps);
         if before.is_empty() {
             return f(self);
@@ -495,6 +521,7 @@ impl Model {
         let pre = self.follow_begin(&sys);
         let r = self.mep_group(kind, |m| {
             let r = f(m)?;
+            m.place_ports(&comps)?;
             m.follow_ports(&before)?;
             Ok(r)
         });

@@ -6,8 +6,6 @@
 
 The model is exported to open formats: IFC for exchange between BIM tools, glTF for viewing and visualisation, PDF/SVG for sheets, `.xlsx` for schedules.
 
-**Not available yet:** IFC export (`IF`) and the `XE` shortcut. The ribbon buttons of these commands are inactive.
-
 ## steps
 1. IFC: `IF` ([[cmd:data.export_ifc]]) - pick the version and scope (whole project or selection).
 2. glTF: `XG` ([[cmd:data.export_gltf]]) - the whole model, all levels, with element ids and properties in node extras. What is hidden or cut in the 3D view is exported too.

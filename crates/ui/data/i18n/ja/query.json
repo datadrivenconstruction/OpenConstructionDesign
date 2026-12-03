@@ -38,5 +38,18 @@
  "query.pal.plan": "平面図",
  "query.pal.level": "レベル",
  "query.pal.view": "ビュー",
- "query.pal.save_filter": "クエリをプロジェクトフィルターとして保存"
+ "query.pal.save_filter": "クエリをプロジェクトフィルターとして保存",
+ "query.pal.head": "要素、ビュー、フィルター",
+ "query.bulk.tip": "Enter: 選択したすべてに適用（1 回で元に戻せます）",
+ "query.bulk.name": "名前",
+ "query.bulk.number": "番号",
+ "query.bulk.formula": "数式",
+ "query.bulk.hint": "すべてに適用する数式: width=width+100",
+ "query.n.wall": {"one": "# 個の壁", "other": "# 個の壁"},
+ "query.n.door": {"one": "# 個のドア", "other": "# 個のドア"},
+ "query.n.window": {"one": "# 個の窓", "other": "# 個の窓"},
+ "query.n.opening": {"one": "# 個の開口", "other": "# 個の開口"},
+ "query.n.curtain": {"one": "# 個のカーテンウォール", "other": "# 個のカーテンウォール"},
+ "query.n.floor": {"one": "# 個の床", "other": "# 個の床"},
+ "query.n.room": {"one": "# 個の部屋", "other": "# 個の部屋"}
 }

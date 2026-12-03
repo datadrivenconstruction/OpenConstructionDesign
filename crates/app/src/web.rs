@@ -40,6 +40,8 @@ struct Host {
     /// The chain tip a draft diffs against: its revision id and element rows.
     #[cfg(feature = "link")]
     parent: Option<(String, Vec<ddc_io::elements_parquet::ElementRow>)>,
+    /// State of the model in the draft the host is storing.
+    saving: Option<crate::project::SaveMark>,
     /// `cb(paths_json)`: bundle files the UI needs now (locale catalogs, script fonts).
     on_assets: Option<js_sys::Function>,
 }
@@ -178,6 +180,7 @@ impl WebEditor {
             .ok_or_else(|| err(format!("no element #{canvas_id}")))?
             .dyn_into::<web_sys::HtmlCanvasElement>()
             .map_err(|_| err(format!("#{canvas_id} is not a canvas")))?;
+        crate::start::link_all();
         let backends = if webgpu { wgpu::Backends::BROWSER_WEBGPU } else { wgpu::Backends::GL };
         let opts = eframe::WebOptions {
             wgpu_options: crate::gfx::wgpu_options(crate::gfx::Pick { backends, software: false }),
@@ -476,7 +479,7 @@ impl WebEditor {
     }
 
     /// The open model as the draft `.ddcrev` for the host to store (`save`). `draft_id` keeps the
-    /// draft's revision id across saves; minted element keys stay in the model.
+    /// draft's revision id across saves; minted element keys go into the package only.
     pub fn save_package(&self, project_id: &str, name: &str, draft_id: Option<String>, depth: Option<String>) -> Result<Vec<u8>, JsValue> {
         self.editable()?;
         let parent = self.host.borrow().parent.clone();
@@ -488,12 +491,21 @@ impl WebEditor {
             depth,
             author: None,
         };
-        let (zip, rows) = self.with(|a| crate::link::publish::package_draft(&mut a.ed, d))?.map_err(|e| {
+        let (built, mark) = self.with(|a| (crate::link::publish::package_draft(&mut a.ed, d), a.ed.save_mark()))?;
+        self.host.borrow_mut().saving = Some(mark);
+        let (zip, rows) = built.map_err(|e| {
             let more = e.details.map(|d| format!(": {d}")).unwrap_or_default();
             err(format!("{}: {}{more}", e.kind, e.msg))
         })?;
         remember_rows(&mut self.host.borrow_mut().info, &rows);
         Ok(zip)
+    }
+
+    /// The host stored the package of the last `save_package`: the status line says saved, unless
+    /// the model was edited since.
+    pub fn mark_saved(&self) -> Result<(), JsValue> {
+        let Some(mark) = self.host.borrow_mut().saving.take() else { return Ok(()) };
+        self.with(|a| a.ed.draft_saved(mark)).map(|_| ())
     }
 }
 

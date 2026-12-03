@@ -97,6 +97,7 @@ pub fn parts(
             bar_label_w: plan_hud::text_w(painter, &bar_text, t.text),
         },
     );
+    crate::foot::note(painter.ctx(), &hud);
     Parts { hud, name: name.to_string(), scale, fit, bar_px, bar_text }
 }
 

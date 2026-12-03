@@ -12,7 +12,7 @@
  "cmd.app.hud": "Właściwości przy kursorze",
  "cmd.app.recent_bar": "Pasek ostatnich poleceń",
  "cmd.set.theme": "Zmień motyw (jasny / ciemny)",
- "cmd.set.lang": "Zmień język (RU / EN)",
+ "cmd.set.lang": "Zmień język",
  "tip.palette.title": "Paleta poleceń",
  "tip.palette.text": "Spacja lub Ctrl+K znajduje dowolne polecenie po kilku literach. Częste polecenia wędrują na górę.",
  "tip.args.title": "Polecenia z wartościami",

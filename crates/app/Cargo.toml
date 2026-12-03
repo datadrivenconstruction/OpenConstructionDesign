@@ -41,7 +41,7 @@ zune-jpeg = "0.5"
 # native save-file dialog: MIT
 rfd = { version = "0.16", optional = true }
 # reads the Info sheet of a linked book (relink); already a dependency of ddc-io: MIT
-calamine = "0.38.0"
+calamine = "0.39.0"
 # reads the clipboard back to wipe a copied key; already in the tree: MIT OR Apache-2.0
 arboard = { version = "3", default-features = false, features = ["image-data"], optional = true }
 eframe = { version = "0.32", default-features = false, features = ["wgpu", "accesskit"], optional = true }
@@ -71,7 +71,7 @@ egui-wgpu = { version = "0.32", default-features = false, features = ["fragile-s
 wasm-bindgen = "0.2"
 wasm-bindgen-futures = "0.4"
 js-sys = "0.3"
-web-sys = { version = "0.3", features = ["Document", "Window", "Element", "HtmlCanvasElement", "Performance", "console"] }
+web-sys = { version = "0.3", features = ["Document", "Window", "Element", "HtmlCanvasElement", "Performance", "console", "Blob", "Url", "HtmlElement", "HtmlAnchorElement"] }
 
 [features]
 default = ["desktop"]
@@ -100,7 +100,7 @@ ddc-io = { path = "../io", features = ["dxf-write"] }
 # captures graphics validation errors in tests/offscreen_3d.rs; already in the tree: MIT OR Apache-2.0
 log = "0.4"
 # reads and rewrites a book to add a user column in the re-export tests: MIT / MIT or Apache-2.0
-calamine = "0.38.0"
+calamine = "0.39.0"
 rust_xlsxwriter = "0.102"
 # builds a book with a chart sheet for the re-export tests: MIT
 zip = { version = "9.0.5", default-features = false, features = ["deflate"] }
@@ -113,6 +113,10 @@ required-features = ["link-mock"]
 
 [[test]]
 name = "web_draft"
+required-features = ["link"]
+
+[[test]]
+name = "web_draft_undo"
 required-features = ["link"]
 
 # drawing edits written out with Drawings::export_into, which the public build leaves out

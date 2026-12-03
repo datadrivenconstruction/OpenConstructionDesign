@@ -679,16 +679,21 @@ fn interface(app: &mut EditorApp, ui: &mut egui::Ui, f: &mut Form, out: &mut Vec
     });
 }
 
+/// Rows of a language list: `first`, then every locale in its own name, alphabetical by code.
+pub(crate) fn lang_names(first: String) -> Vec<String> {
+    let all = Lang::listed().iter().map(|l| l.native_name().to_string());
+    std::iter::once(first).chain(all).collect()
+}
+
 fn language(app: &mut EditorApp, ui: &mut egui::Ui, f: &mut Form, out: &mut Vec<Out>) {
     let th = &app.sh.theme;
     let c = &app.sh.cat;
     let p = &mut app.prefs;
     row_k(ui, th, c, f, LANG, |ui| {
         let before = p.lang.clone();
-        // "auto" plus all 45 locales, each named in its own language
-        let mut names = vec![c.t("settings.lang.auto")];
-        names.extend(Lang::ALL.iter().map(|l| l.native_name().to_string()));
-        let mut sel = Lang::ALL
+        // "auto" (the system language) plus all 45 locales, each named in its own language
+        let names = lang_names(c.t("settings.lang.auto"));
+        let mut sel = Lang::listed()
             .iter()
             .position(|l| l.code() == p.lang)
             .map_or(0, |i| i + 1);
@@ -697,7 +702,7 @@ fn language(app: &mut EditorApp, ui: &mut egui::Ui, f: &mut Form, out: &mut Vec<
         if sel != was {
             p.lang = match sel {
                 0 => "auto".to_string(),
-                i => Lang::ALL[i - 1].code().to_string(),
+                i => Lang::listed()[i - 1].code().to_string(),
             };
         }
         if p.lang != before {
@@ -1395,6 +1400,8 @@ pub(crate) const AI_PAGE: u8 = 7;
 
 /// Index of the «Project / Branding» page in `PAGES`.
 pub(crate) const BRANDING_PAGE: u8 = 9;
+/// The language page in [`PAGES`].
+pub(crate) const LANGUAGE_PAGE: u8 = 2;
 
 /// Index of the component library page in `PAGES` (`--settings-page library`).
 pub(crate) const LIBRARY_PAGE: u8 = 8;
@@ -1637,6 +1644,21 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// A first run shows the system language, whichever it is; the list ranks no language.
+    #[test]
+    fn a_first_run_takes_the_system_language_and_the_list_is_neutral() {
+        let fresh = crate::prefs::Prefs::default();
+        assert_eq!(fresh.lang, "auto");
+        let names = lang_names("auto".into());
+        assert_eq!((names.len(), names[0].as_str()), (Lang::ALL.len() + 1, "auto"));
+        for (i, &l) in Lang::listed().iter().enumerate() {
+            assert_eq!(fresh.startup_lang(&[], l), l);
+            assert_eq!(names[i + 1], l.native_name());
+        }
+        assert_eq!(names[1], Lang::Ar.native_name(), "alphabetical by code");
+        assert_eq!(PAGES[usize::from(LANGUAGE_PAGE)].0, "settings.page.language");
     }
 
     #[test]

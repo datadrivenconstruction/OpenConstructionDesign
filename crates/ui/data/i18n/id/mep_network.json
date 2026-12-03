@@ -38,6 +38,8 @@
  "mep.err.wrong_system": "Konektor ini tidak sesuai dengan sistem.",
  "mep.err.two_systems": "Ujung-ujung rute milik sistem yang berbeda.",
  "mep.err.repair": "Tidak bisa diperbaiki dengan aman: sambungan akan lepas atau jalur menabrak sesuatu. Pindahkan manual.",
+ "mep.err.repair_height": "Tidak ada ketinggian untuk kemiringan: kedua ujung pipa tetap. Naikkan perangkat atau turunkan saluran keluar.",
+ "mep.err.repair_climb": "Pipa naik melawan aliran sehingga air akan tergenang. Pasang ulang secara manual.",
  "mep.err.bad_route": "Tinggi atau kemiringan rute tidak valid.",
  "mep.err.not_connected": "Konektor ini tidak terhubung.",
  "mep.err.already_connected": "Konektor ini sudah terhubung. Lepaskan dulu.",

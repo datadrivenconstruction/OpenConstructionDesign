@@ -13,7 +13,7 @@ macro_rules! langs {
         #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
         pub enum Lang { $($v),+ }
         impl Lang {
-            /// Every shipped locale; `En` first, `Ru` second, the rest alphabetical by code.
+            /// Every shipped locale, in the order of the table. Lists people see take [`Lang::listed`].
             pub const ALL: &'static [Lang] = &[$(Lang::$v),+];
             /// Locale code of the language folder under `data/i18n`.
             pub fn code(self) -> &'static str {
@@ -86,6 +86,15 @@ langs! {
 const N_LANGS: usize = 45;
 
 impl Lang {
+    /// Every locale in the order lists show them: alphabetical by code, none ahead of the others.
+    pub fn listed() -> &'static [Lang] {
+        static ORDER: std::sync::OnceLock<Vec<Lang>> = std::sync::OnceLock::new();
+        ORDER.get_or_init(|| {
+            let mut v = Lang::ALL.to_vec();
+            v.sort_by_key(|l| l.code());
+            v
+        })
+    }
     /// Regional variant falls back to its base language before English
     /// (es-MX -> es -> en, pt-BR -> pt -> en, en-GB -> en).
     pub fn parent(self) -> Option<Lang> {
@@ -363,6 +372,45 @@ impl Catalog {
 mod tests {
     use super::*;
 
+    /// A regional English text overrides the English one: a changed text must change there too.
+    #[test]
+    fn regional_english_follows_the_changed_texts() {
+        let old = [
+            ("start.new_sub", "Empty model with levels and types"),
+            ("cmd.view.print_sheets.desc", "Prints sheets. Select the sheets and a printer."),
+            (
+                "empty.totals.hint",
+                "Start modelling: pick a tool on the ribbon or describe the project in the Generate tab.",
+            ),
+            ("cmd.file.save_ifc_as", "Save copy as IFC\u{2026}"),
+            ("welcome.new_sub", "Units and template"),
+            ("plan.hint.room", "Or describe the project in the Generate or Chat tab and the AI builds the model"),
+        ];
+        let added = [
+            "depth.disc_full.arch",
+            "depth.disc_full.struct",
+            "depth.disc_full.mep",
+            "depth.disc_full.doc",
+            "help_nav.help.guide",
+            "help_nav.help.ask",
+            "help_nav.help.bug",
+            "help_nav.help.english_only",
+        ];
+        let same = |s: &str| s.replace("modeling", "modelling");
+        let en = Catalog::new(Lang::En);
+        for lang in [Lang::EnUs, Lang::EnGb] {
+            let c = Catalog::new(lang);
+            for (k, was) in old {
+                assert_ne!(same(&c.t(k)), was, "{lang:?} {k} keeps the old text");
+                assert_eq!(same(&c.t(k)), same(&en.t(k)), "{lang:?} {k}");
+            }
+            for k in added {
+                assert_eq!(c.t(k), en.t(k), "{lang:?} {k}");
+            }
+            assert_ne!(c.t("cmd.file.save_ifc"), c.t("cmd.file.save_ifc_as").trim_end_matches('\u{2026}'), "{lang:?}");
+        }
+    }
+
     #[test]
     fn ru_plurals() {
         let c = Catalog::new(Lang::Ru);
@@ -415,6 +463,26 @@ mod tests {
         assert_eq!(chain(Lang::EnGb), ["en-GB", "en"]);
         assert_eq!(chain(Lang::En), ["en"]);
         assert_eq!(chain(Lang::De), ["de", "en"]);
+    }
+
+    #[test]
+    fn language_lists_are_alphabetical_and_complete() {
+        let codes: Vec<_> = Lang::listed().iter().map(|l| l.code()).collect();
+        assert!(codes.windows(2).all(|w| w[0] < w[1]), "{codes:?}");
+        assert_eq!(codes.len(), N_LANGS);
+        let ru = codes.iter().position(|c| *c == "ru").unwrap();
+        assert_eq!(codes[ru - 1..=ru + 1], ["ro", "ru", "sv"]);
+    }
+
+    #[test]
+    fn language_neutral_labels_in_every_language() {
+        for &l in Lang::ALL {
+            let c = Catalog::new(l);
+            assert!(!c.t("cmd.set.lang").contains("RU"), "{l:?}: {}", c.t("cmd.set.lang"));
+            if l != Lang::Ru {
+                assert_eq!(c.t("ce.standard.iec"), "IEC 60364-5-52", "{l:?}");
+            }
+        }
     }
 
     /// Every locale file parses, uses only keys of the English source and keeps its `{name}` slots.

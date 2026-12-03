@@ -132,7 +132,7 @@ pub(crate) fn read_book(path: &Path) -> HashMap<String, View> {
         let (Ok(vals), Some(xml)) = (wb.worksheet_range(name), xmls.get(name)) else {
             continue;
         };
-        let forms = wb.worksheet_formula(name).ok();
+        let forms = super::book::own_formulas(&mut wb, name).ok();
         if let Some(v) = view_of(name, &vals, &keys, xml, forms.as_ref()) {
             out.insert(name.clone(), v);
         }

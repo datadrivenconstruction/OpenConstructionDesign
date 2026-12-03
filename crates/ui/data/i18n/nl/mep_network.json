@@ -38,6 +38,8 @@
  "mep.err.wrong_system": "Deze aansluiting past niet bij het systeem.",
  "mep.err.two_systems": "De routeuiteinden horen bij verschillende systemen.",
  "mep.err.repair": "Niet veilig te herstellen: een verbinding zou losraken of het tracé zou iets raken. Verplaats het met de hand.",
+ "mep.err.repair_height": "Er is geen hoogte over voor het afschot: beide uiteinden liggen vast. Zet het toestel hoger of de afvoer lager.",
+ "mep.err.repair_climb": "De leiding stijgt tegen de stroom in, het water zou erin blijven staan. Leg haar met de hand opnieuw.",
  "mep.err.bad_route": "Ongeldige routehoogte of helling.",
  "mep.err.not_connected": "Deze aansluiting is niet verbonden.",
  "mep.err.already_connected": "Deze aansluiting is al verbonden. Koppel hem eerst los.",

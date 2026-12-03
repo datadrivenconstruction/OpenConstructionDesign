@@ -6,8 +6,6 @@
 
 A system groups equipment and routes of one purpose (ventilation, heating, water). Auto-route lays a route between two points, and the check finds breaks.
 
-**Status: planned.** MEP systems, auto-routing and the connectivity check is not available in this build yet: the ribbon button is inactive. The steps below describe the intended workflow.
-
 ## steps
 1. Select equipment and routes and press `SY` ([[cmd:mep.system]]) - a system is created; set its name and type.
 2. Lay a route automatically: `RU` ([[cmd:mep.route]]) - pick start and end points or connectors.

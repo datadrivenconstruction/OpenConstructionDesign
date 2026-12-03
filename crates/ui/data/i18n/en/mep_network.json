@@ -38,6 +38,8 @@
  "mep.err.wrong_system": "This connector does not fit the system.",
  "mep.err.two_systems": "The route ends belong to different systems.",
  "mep.err.repair": "This cannot be fixed safely: a joint would come apart or the run would hit something. Move it by hand.",
+ "mep.err.repair_height": "There is no height left for the fall: both ends of the drain are fixed. Raise the device or lower the outlet.",
+ "mep.err.repair_climb": "The drain rises against the flow, so water would stand in it. Lay it again by hand.",
  "mep.err.bad_route": "Bad route height or slope.",
  "mep.err.not_connected": "This connector is not connected.",
  "mep.err.already_connected": "This connector is already connected. Disconnect it first.",

@@ -23,5 +23,5 @@ A wall is a layered element with an axis, a height and a type. It is drawn as a 
 
 ## tips
 - The wall type, level and height are set in the options bar (`H` is the height of new walls).
-- Attaching the top and base to a level, roof or slab ([[topic:wall_profile]]) is planned.
+- Attach the top and base to a level, roof or slab: [[cmd:e3d.attach_top]], [[cmd:e3d.attach_base]] ([[topic:wall_profile]]).
 - Place doors and windows after walls: openings are cut automatically ([[topic:doors_windows]]).
