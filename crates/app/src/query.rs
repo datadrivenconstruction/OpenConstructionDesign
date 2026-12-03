@@ -1019,7 +1019,6 @@ impl<'a> Filter<'a> {
             Pred::And(v) => all(v, false),
             Pred::Or(v) => all(v, true),
             Pred::Not(x) => self.eval(x, r).map(|b| !b),
-            Pred::Level { .. } if r.level == 0 => None,
             _ => Some(self.leaf(p, r)),
         }
     }
