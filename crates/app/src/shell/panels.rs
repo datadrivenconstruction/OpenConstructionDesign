@@ -834,7 +834,7 @@ impl EditorApp {
             }
             ui_kit::hint(ui, c.t("props.hint.opening"));
         } else if let Some(w) = sel {
-            super::warn::badge(ui, &self.warnings.1, "wall", w.id);
+            super::warn::badge(ui, &self.warnings.1, "wall", w.id, self.warn_bg.wake().is_some());
             let len = wall_length(&w);
             let (lt, ht) = (edit_length(len, u), edit_length(w.height, u));
             let buf = match self.wedit.take() {
@@ -948,7 +948,7 @@ impl EditorApp {
         }) {
             let parts = prop_head::header_parts(&c.t("props.room"), None, "", r.id);
             prop_rows::header(ui, th, &mut self.sh.icons, "room", &parts);
-            super::warn::badge(ui, &self.warnings.1, "room", r.id);
+            super::warn::badge(ui, &self.warnings.1, "room", r.id, self.warn_bg.wake().is_some());
             let q = ed.model.room_quantities(r.id).ok().flatten();
             if let Some(q) = &q {
                 ui_kit::figures(

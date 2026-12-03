@@ -3,7 +3,7 @@
 //! Element warnings: icon in properties, marker on the plan, a 4 s toast
 //! for new ones, a list window grouped by type with "Show" and CSV export; a blocking
 //! model error is a modal window. The "Model" block in properties shows per-level totals.
-use super::EditorApp;
+use super::{warn_bg, EditorApp};
 use crate::editor::Sel;
 use crate::ui_kit as kit;
 use crate::ui_kit::{self, Tokens};
@@ -200,7 +200,7 @@ pub(crate) fn summary_rows(levels: &[LevelTotals], level: Option<i64>) -> Vec<Ca
 }
 
 /// "⚠" icon and warning texts of the selected element.
-pub fn badge(ui: &mut egui::Ui, warnings: &[ElementWarning], table: &str, id: i64) {
+pub fn badge(ui: &mut egui::Ui, warnings: &[ElementWarning], table: &str, id: i64, stale: bool) {
     let mine: Vec<&ElementWarning> = warnings
         .iter()
         .filter(|w| w.table == table && w.id == id)
@@ -209,7 +209,7 @@ pub fn badge(ui: &mut egui::Ui, warnings: &[ElementWarning], table: &str, id: i6
         return;
     }
     let s = ddc_ui::theme::sem(ui.visuals().dark_mode);
-    egui::Frame::new()
+    let frame = egui::Frame::new()
         .fill(s.warning_subtle)
         .stroke(egui::Stroke::new(1.0, s.warning))
         .corner_radius(ddc_ui::theme::radius::MD)
@@ -219,10 +219,14 @@ pub fn badge(ui: &mut egui::Ui, warnings: &[ElementWarning], table: &str, id: i6
             for w in mine {
                 ui.horizontal_wrapped(|ui| {
                     ui.label(RichText::new("⚠").color(s.warning));
-                    ui.label(warning_text(w));
+                    let text = RichText::new(warning_text(w));
+                    ui.label(if stale { text.weak() } else { text });
                 });
             }
         });
+    if stale {
+        frame.response.on_hover_text(crate::tr("gen.checking", &[]));
+    }
     ui.add_space(4.0);
 }
 
@@ -233,17 +237,21 @@ impl EditorApp {
         if self.warnings.0 == key {
             return;
         }
+        // an AI write has the model on its own thread: the stand-in has nothing to check
+        if crate::ai::apply_job::away() {
+            return;
+        }
         let first = self.warnings.0 == (u64::MAX, 0);
-        let before = self.warnings.1.len();
-        let mut ws = self.ed.model.wall_warnings().unwrap_or_default();
-        ws.extend(self.ed.model.cut_warnings().unwrap_or_default());
-        ws.extend(self.ed.model.ramp_warnings().unwrap_or_default());
-        ws.extend(self.ed.model.zone_warnings().unwrap_or_default());
-        ws.extend(self.ed.model.bool_warnings().unwrap_or_default());
+        let before = self.warn_seen;
+        let Some(found) = self.check_model(key) else {
+            return;
+        };
+        let mut ws = found.warnings;
         ws.extend(self.ed.room_watch.warnings());
+        self.warn_serial = self.ed.model.serial();
         self.warnings = (key, ws);
         self.warn_uniq = dedupe_pairs(&self.warnings.1);
-        self.level_totals = self.ed.model.level_totals().unwrap_or_default();
+        self.level_totals = found.totals;
         self.plan.warn_walls = self
             .warnings
             .1
@@ -252,6 +260,7 @@ impl EditorApp {
             .map(|w| w.id)
             .collect();
         let n = self.warnings.1.len();
+        self.warn_seen = n;
         if !first && n > before {
             // non-blocking: toast (4 s) + ⚠N in the status bar
             let w = &self.warnings.1[n - 1];
@@ -261,6 +270,36 @@ impl EditorApp {
             );
             self.sh.toasts.push(Level::Warning, msg, None);
         }
+    }
+
+    /// The check of `key`: in place, or for a large model from a worker (`None` until it is done).
+    fn check_model(&mut self, key: warn_bg::Key) -> Option<warn_bg::Found> {
+        let m = &self.ed.model;
+        if self.ed.bg && self.warn_bg.is_large(m) {
+            let same = self.warn_serial == m.serial();
+            if !same {
+                // another model: its elements must not show the old model's warnings
+                self.warn_uniq.clear();
+                self.level_totals.clear();
+                self.plan.warn_walls.clear();
+                self.warnings.1.clear();
+                self.warn_serial = m.serial();
+            }
+            // an open transaction has no settled state to copy
+            if key.0 == u64::MAX {
+                return None;
+            }
+            if let Ok(found) = self.warn_bg.step(m, key, same) {
+                return found;
+            }
+        }
+        self.warn_bg.cancel();
+        warn_bg::compute(m)
+    }
+
+    /// The shown warnings are older than the model; the check of the newest state is on its way.
+    pub(super) fn warnings_stale(&self) -> bool {
+        self.warn_bg.wake().is_some()
     }
 
     /// Model error that cannot be ignored: a modal window with a choice.
@@ -330,6 +369,9 @@ impl EditorApp {
 
     /// "Show": switch to the element's level, select it and center the view on it.
     pub fn show_warning(&mut self, table: &str, id: i64) {
+        if !super::faults::alive(&self.ed, table, id) {
+            return;
+        }
         if table == "ramp" || table == "zone" {
             let act = super::panels::browser::core_act(&self.ed, table, id);
             super::panels::browser::select_row(&mut self.ed, act);
@@ -390,13 +432,14 @@ impl EditorApp {
         self.warn_labels.refresh(
             &self.ed.model,
             &self.warnings.1,
-            self.ed.cache_key(),
+            self.warnings.0,
             &self.sh.cat,
         );
         let c = &self.sh.cat;
         let th = &self.sh.theme;
         let uniq = &self.warn_uniq;
         let n = uniq.len();
+        let stale = self.warnings_stale();
         kit::Dialog::new(
             "warnings",
             c.tf("warn.title", &[("n", &n.to_string())]),
@@ -409,15 +452,22 @@ impl EditorApp {
         .show(ctx, |ui| {
             // no warnings: the empty note says it once; the count line would repeat it
             if n == 0 {
-                kit::empty_note(ui, c.t("warn.none"), None);
+                kit::empty_note(ui, c.t(if stale { "gen.checking" } else { "warn.none" }), None);
                 return;
             }
             ui.horizontal(|ui| {
-                ui.label(
-                    RichText::new(c.plural("warn.count", n as u64)).color(th.c("text.secondary")),
-                );
+                let mut count = c.plural("warn.count", n as u64);
+                if stale {
+                    count = format!("{count} \u{b7} {}", c.t("gen.checking"));
+                }
+                ui.label(RichText::new(count).color(th.c("text.secondary")));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    export = ddc_ui::widgets::Button::secondary(&c.t("warn.export")).show(ui, th).clicked();
+                    // a file must not hold the list of an older state
+                    export = ui
+                        .add_enabled_ui(!stale, |ui| ddc_ui::widgets::Button::secondary(&c.t("warn.export")).show(ui, th))
+                        .inner
+                        .on_disabled_hover_text(c.t("gen.checking"))
+                        .clicked();
                 });
             });
             ui.separator();
@@ -500,6 +550,11 @@ impl EditorApp {
                 ui_kit::kv_num(ui, &crate::tr("type_dialog.warn.levels", &[]), self.level_totals.len().to_string());
             });
         }
+        // sums of an older state are dimmed until the new ones are there
+        let opacity = ui.opacity();
+        if self.warnings_stale() {
+            ui.multiply_opacity(0.6);
+        }
         // one group per category the model holds: its count, then the sums it has
         for c in &cats {
             ui_kit::props_at(ui, &format!("tot.{}", c.key), kw, |ui| {
@@ -519,6 +574,7 @@ impl EditorApp {
                 }
             });
         }
+        ui.set_opacity(opacity);
         if n > 0 && ui.link(crate::tr("type_dialog.warn.warnings_n", &[("n", n.to_string().as_str())])).clicked() {
             self.warnings_open = true;
         }
