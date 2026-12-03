@@ -271,6 +271,7 @@ impl Model {
             return invalid("slab type needs layers with positive thickness".into());
         }
         self.op("slab_type_add", |db| {
+            crate::types::refuse_taken_name(db, "slab_type", name)?;
             db.execute("INSERT INTO slab_type(name) VALUES (?1)", [name])?;
             let id = db.last_insert_rowid();
             for (pos, l) in layers.iter().enumerate() {

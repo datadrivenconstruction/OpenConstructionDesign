@@ -119,6 +119,16 @@ pub(crate) fn write_slab_type(
     Ok(())
 }
 
+/// A new type whose name another row of `table` has is refused in words, not by the database.
+pub(crate) fn refuse_taken_name(db: &Connection, table: &str, name: &str) -> Result<(), Error> {
+    let n: i64 =
+        db.query_row(&format!("SELECT COUNT(*) FROM {table} WHERE name=?1"), [name], |r| r.get(0))?;
+    if n > 0 {
+        return Err(Error::Conflict(format!("a type named '{name}' already exists; give another name")));
+    }
+    Ok(())
+}
+
 impl Model {
     /// Assigns an existing type to rows of instance table `table` (every non-component table
     /// of [`TypeKind::of_instances`]); one journal op, undo restores every row snapshot.
@@ -783,6 +793,28 @@ mod tests {
         let c2 = m.duplicate_type(TypeTable::Wall, w, "copy").unwrap();
         assert_eq!(rows(&m, "wall_type", c2), (1, 1));
         assert_eq!(m.op_top().unwrap(), top + 1);
+    }
+
+    #[test]
+    fn a_new_type_with_a_taken_name_is_refused_in_words() {
+        let mut m = Model::in_memory().unwrap();
+        let shape = Shape::Rect { b: 0.3, h: 0.3 };
+        for round in 0..2 {
+            let got = [
+                m.add_wall_type("Same", &ls(&[("Brick", 0.1)])).map(|_| ()),
+                m.add_slab_type("Same", &ls(&[("Concrete", 0.2)])).map(|_| ()),
+                m.add_member_type("Same", &shape, "Concrete").map(|_| ()),
+            ];
+            for r in got {
+                match r {
+                    Ok(()) => assert_eq!(round, 0),
+                    Err(e) => {
+                        assert_eq!(round, 1, "{e}");
+                        assert_eq!(e.to_string(), "a type named 'Same' already exists; give another name");
+                    }
+                }
+            }
+        }
     }
 
     #[test]

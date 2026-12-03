@@ -1018,6 +1018,7 @@ impl Model {
         let material = crate::material_look::assign("member", material, name);
         let material = material.as_str();
         self.op("member_type_add", |db| {
+            crate::types::refuse_taken_name(db, "member_type", name)?;
             db.execute(
                 "INSERT INTO member_type(name, shape, material) VALUES (?1,?2,?3)",
                 params![name, text, material],

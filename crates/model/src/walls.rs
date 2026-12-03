@@ -181,6 +181,7 @@ impl Model {
             return invalid("wall type needs layers with positive thickness");
         }
         self.op("wall_type_add", |db| {
+            crate::types::refuse_taken_name(db, "wall_type", name)?;
             db.execute("INSERT INTO wall_type(name) VALUES (?1)", [name])?;
             let id = db.last_insert_rowid();
             for (pos, l) in layers.iter().enumerate() {
