@@ -12,7 +12,7 @@
  "cmd.app.hud": "Vlastnosti u kurzoru",
  "cmd.app.recent_bar": "Lišta nedávných příkazů",
  "cmd.set.theme": "Přepnout motiv (světlý / tmavý)",
- "cmd.set.lang": "Přepnout jazyk",
+ "cmd.set.lang": "Přepnout jazyk (RU / EN)",
  "tip.palette.title": "Paleta příkazů",
  "tip.palette.text": "Mezerník nebo Ctrl+K najde libovolný příkaz z několika písmen. Časté příkazy se dostávají nahoru.",
  "tip.args.title": "Příkazy s hodnotami",

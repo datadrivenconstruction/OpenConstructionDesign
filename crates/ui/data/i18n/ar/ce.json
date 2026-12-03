@@ -7,7 +7,7 @@
  "ce.empty_hint": "أنشئ الدوائر على لوحة توزيع، ثم حرّرها هنا.",
  "ce.standard": "جداول السعة الأمبيرية",
  "ce.standard.pue": "PUE 1.3.4-1.3.7",
- "ce.standard.iec": "IEC 60364-5-52",
+ "ce.standard.iec": "GOST R 50571.5.52",
  "ce.f.name": "الاسم",
  "ce.f.kind": "النوع",
  "ce.f.poles": "الأقطاب",

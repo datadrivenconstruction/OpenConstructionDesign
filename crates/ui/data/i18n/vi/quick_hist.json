@@ -12,7 +12,7 @@
  "cmd.app.hud": "Thuộc tính tại con trỏ",
  "cmd.app.recent_bar": "Thanh lệnh gần đây",
  "cmd.set.theme": "Đổi giao diện (sáng / tối)",
- "cmd.set.lang": "Đổi ngôn ngữ",
+ "cmd.set.lang": "Đổi ngôn ngữ (RU / EN)",
  "tip.palette.title": "Bảng lệnh",
  "tip.palette.text": "Space hoặc Ctrl+K tìm bất kỳ lệnh nào từ vài chữ cái. Lệnh dùng thường xuyên sẽ lên đầu.",
  "tip.args.title": "Lệnh có giá trị",

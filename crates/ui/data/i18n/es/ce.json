@@ -7,7 +7,7 @@
  "ce.empty_hint": "Cree circuitos en un cuadro y luego edítelos aquí.",
  "ce.standard": "Tablas de capacidad de conducción",
  "ce.standard.pue": "PUE 1.3.4-1.3.7",
- "ce.standard.iec": "IEC 60364-5-52",
+ "ce.standard.iec": "GOST R 50571.5.52",
  "ce.f.name": "Nombre",
  "ce.f.kind": "Tipo",
  "ce.f.poles": "Polos",

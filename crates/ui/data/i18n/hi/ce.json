@@ -7,7 +7,7 @@
  "ce.empty_hint": "पैनल पर सर्किट बनाएँ, फिर उन्हें यहाँ संपादित करें।",
  "ce.standard": "धारा-वहन क्षमता तालिकाएँ",
  "ce.standard.pue": "PUE 1.3.4-1.3.7",
- "ce.standard.iec": "IEC 60364-5-52",
+ "ce.standard.iec": "GOST R 50571.5.52",
  "ce.f.name": "नाम",
  "ce.f.kind": "प्रकार",
  "ce.f.poles": "पोल",

@@ -12,7 +12,7 @@
  "cmd.app.hud": "Proprietăți la cursor",
  "cmd.app.recent_bar": "Bara comenzilor recente",
  "cmd.set.theme": "Schimbă tema (luminos / întunecat)",
- "cmd.set.lang": "Schimbă limba",
+ "cmd.set.lang": "Schimbă limba (RU / EN)",
  "tip.palette.title": "Paleta de comenzi",
  "tip.palette.text": "Spațiu sau Ctrl+K găsește orice comandă din câteva litere. Comenzile frecvente urcă în sus.",
  "tip.args.title": "Comenzi cu valori",

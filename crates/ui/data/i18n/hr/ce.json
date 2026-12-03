@@ -7,7 +7,7 @@
  "ce.empty_hint": "Stvori strujne krugove na razdjelniku, zatim ih uredi ovdje.",
  "ce.standard": "Tablice strujnog kapaciteta",
  "ce.standard.pue": "PUE 1.3.4-1.3.7",
- "ce.standard.iec": "IEC 60364-5-52",
+ "ce.standard.iec": "GOST R 50571.5.52",
  "ce.f.name": "Naziv",
  "ce.f.kind": "Vrsta",
  "ce.f.poles": "Polovi",

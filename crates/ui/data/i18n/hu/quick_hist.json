@@ -12,7 +12,7 @@
  "cmd.app.hud": "Tulajdonságok a kurzornál",
  "cmd.app.recent_bar": "Legutóbbi parancsok sávja",
  "cmd.set.theme": "Téma váltása (világos / sötét)",
- "cmd.set.lang": "Nyelv váltása",
+ "cmd.set.lang": "Nyelv váltása (RU / EN)",
  "tip.palette.title": "Parancspaletta",
  "tip.palette.text": "A Szóköz vagy a Ctrl+K néhány betűből megtalálja bármely parancsot. A gyakori parancsok feljebb kerülnek.",
  "tip.args.title": "Parancsok értékekkel",

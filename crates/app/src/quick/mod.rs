@@ -703,7 +703,8 @@ fn h_theme(app: &mut EditorApp) {
 }
 
 fn h_lang(app: &mut EditorApp) {
-    app.open_settings(crate::shell::settings_win::LANGUAGE_PAGE);
+    let l = if app.sh.cat.lang == ddc_ui::Lang::Ru { ddc_ui::Lang::En } else { ddc_ui::Lang::Ru };
+    app.sh.cat = ddc_ui::Catalog::new(l);
 }
 
 #[cfg(test)]

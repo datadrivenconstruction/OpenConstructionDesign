@@ -12,7 +12,7 @@
  "cmd.app.hud": "Eigenschappen bij cursor",
  "cmd.app.recent_bar": "Balk met recente opdrachten",
  "cmd.set.theme": "Thema wisselen (licht / donker)",
- "cmd.set.lang": "Taal wisselen",
+ "cmd.set.lang": "Taal wisselen (RU / EN)",
  "tip.palette.title": "Opdrachtenpalet",
  "tip.palette.text": "Spatie of Ctrl+K zoekt elke opdracht met een paar letters. Veelgebruikte opdrachten komen bovenaan.",
  "tip.args.title": "Opdrachten met waarden",

@@ -90,8 +90,7 @@ impl Lang {
     pub fn listed() -> &'static [Lang] {
         static ORDER: std::sync::OnceLock<Vec<Lang>> = std::sync::OnceLock::new();
         ORDER.get_or_init(|| {
-            let mut v = Lang::ALL.to_vec();
-            v.sort_by_key(|l| l.code());
+            let v = Lang::ALL.to_vec();
             v
         })
     }
