@@ -17,7 +17,7 @@ use std::collections::HashSet;
 /// False keeps the tab off the strip.
 pub const READY: bool = true;
 /// Room the buttons and notes under the list keep.
-const FOOT: f32 = 110.0;
+const FOOT: f32 = 140.0;
 const ROW_H: f32 = 28.0;
 
 #[derive(Default)]
@@ -219,6 +219,9 @@ fn foot(
                 acts.push(result(Do::TickAll));
             }
         }
+    });
+    // on a row of its own: beside the others its label is broken into two lines
+    kit::row_wrapped(ui, |ui| {
         let tip = cat.t(if r.on_stack {
             "ai_result.changed.back.tip"
         } else {
