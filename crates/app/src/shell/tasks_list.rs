@@ -299,7 +299,9 @@ mod tests {
 
         fn rects(&mut self, label: &str) -> Vec<egui::Rect> {
             let p = self.pass(vec![]);
-            p.controls.iter().filter(|c| c.label == label).map(|c| c.rect).collect()
+            // the pill stores its Arabic label as drawn, the list as written
+            let drawn = ddc_ui::rtl::display(label);
+            p.controls.iter().filter(|c| c.label == label || c.label == *drawn).map(|c| c.rect).collect()
         }
 
         fn open_list(&mut self) {
