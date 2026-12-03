@@ -103,7 +103,7 @@ fn the_house_guide_starts_again_in_an_empty_project() {
 }
 
 #[test]
-fn the_browser_passes_over_the_pdf_step() {
+fn the_browser_passes_over_the_pdf_and_save_steps() {
     let mut t = Tour::default();
     t.web = true;
     t.go(HOUSE + 1, 2);
@@ -111,6 +111,9 @@ fn the_browser_passes_over_the_pdf_step() {
     assert_eq!(t.step, 3, "the browser cannot write a PDF");
     t.back();
     assert_eq!(t.step, 1, "back goes past it as well");
+    t.go(HOUSE + 1, 4);
+    t.tick(&Snap::default());
+    assert!(t.finished(), "the page saves the project, nothing is left to do");
     let mut t = Tour::default();
     t.go(HOUSE + 1, 2);
     t.tick(&Snap::default());
