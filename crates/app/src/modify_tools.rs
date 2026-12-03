@@ -3367,6 +3367,7 @@ pub(crate) mod tests {
 
     #[test]
     fn scale_tool_typed_factor_one_undo() {
+        crate::set_ui_lang(ddc_ui::i18n::Lang::Ru);
         let mut ed = Editor::new_in_memory().unwrap();
         walls(&mut ed, &[((0.0, 0.0), (4.0, 0.0))]);
         let id = ed.walls[0].id;

@@ -454,6 +454,7 @@ mod tests {
 
     #[test]
     fn add_circle_typed_radius() {
+        crate::set_ui_lang(ddc_ui::i18n::Lang::Ru);
         let (mut ed, mut ds) = setup();
         draw_on_new_layer(&mut ds, "A-COL");
         ds.edit.draw = Some(vec![]);

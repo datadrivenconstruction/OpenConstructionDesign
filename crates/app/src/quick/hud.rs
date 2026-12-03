@@ -726,6 +726,7 @@ mod tests {
 
     #[test]
     fn mixed_values() {
+        crate::set_ui_lang(ddc_ui::i18n::Lang::Ru);
         assert_eq!(mixed(Vec::<i32>::new()), Mixed::Empty);
         assert_eq!(mixed([2, 2, 2]), Mixed::Same(2));
         assert_eq!(mixed(["a", "b"]), Mixed::Various);

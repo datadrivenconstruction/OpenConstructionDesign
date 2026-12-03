@@ -974,6 +974,7 @@ mod tests {
 
     #[test]
     fn numbers_accept_comma_and_empty() {
+        crate::set_ui_lang(ddc_ui::i18n::Lang::Ru);
         assert_eq!(parse_num(" 1,5 "), Ok(Some(1.5)));
         assert_eq!(parse_num(""), Ok(None));
         assert!(parse_num("abc").is_err());

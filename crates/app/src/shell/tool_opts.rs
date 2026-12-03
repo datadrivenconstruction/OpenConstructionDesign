@@ -622,6 +622,7 @@ mod tests {
 
     #[test]
     fn typed_values_clamp_into_the_range() {
+        crate::set_ui_lang(ddc_ui::i18n::Lang::Ru);
         let m = Units::Metric;
         let near = |a: Option<f64>, b: f64| a.is_some_and(|a| (a - b).abs() < 1e-9);
         assert!(near(parse_value("1", m, Field::WallH), 0.1));

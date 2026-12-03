@@ -121,6 +121,7 @@ fn edit_imported_prop_one_undo() {
 
 #[test]
 fn three_bodies_same_key_one_undo() {
+    crate::set_ui_lang(ddc_ui::i18n::Lang::Ru);
     let mut ed = Editor::new_in_memory().unwrap();
     let ids: Vec<i64> = (0..3).map(|_| mesh(&mut ed)).collect();
     for &id in &ids {

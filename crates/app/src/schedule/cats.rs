@@ -611,6 +611,7 @@ mod tests {
 
     #[test]
     fn column_category_rows() {
+        crate::set_ui_lang(ddc_ui::i18n::Lang::Ru);
         let mut e = Editor::new_in_memory().unwrap();
         let mt = e
             .model

@@ -1651,6 +1651,7 @@ mod tests {
 
     #[test]
     fn typed_value_is_kept_exactly() {
+        crate::set_ui_lang(ddc_ui::i18n::Lang::Ru);
         let mut w = ClashWin::default();
         w.sync_units(Units::Metric);
         w.tol = "12,5".into();

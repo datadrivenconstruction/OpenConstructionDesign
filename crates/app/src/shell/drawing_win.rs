@@ -1264,6 +1264,7 @@ mod tests {
 
     #[test]
     fn new_level_names_do_not_repeat() {
+        crate::set_ui_lang(ddc_ui::i18n::Lang::Ru);
         let fx = crate::app2_fx::fx;
         let names = [fx("level_floor1"), fx("level_floor3"), fx("level_floor2")];
         assert_eq!(unique_level_name(names.iter().map(|s| s.as_str()), 3), fx("level_floor4"));

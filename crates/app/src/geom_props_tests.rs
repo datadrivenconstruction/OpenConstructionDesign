@@ -898,6 +898,7 @@ fn stored_values_named_like_dimensions_are_tagged() {
 
 #[test]
 fn edit_length_metric_shows_half_mm() {
+    crate::set_ui_lang(ddc_ui::i18n::Lang::Ru);
     let m = Units::Metric;
     assert_eq!(edit_length(0.0125, m), "12,5");
     assert_eq!(edit_length(3.0, m), "3\u{a0}000");

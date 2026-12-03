@@ -1359,6 +1359,7 @@ mod tests {
 
     #[test]
     fn walls_table_edit_sort_filter_totals_undo() {
+        crate::set_ui_lang(ddc_ui::i18n::Lang::Ru);
         let mut e = Editor::new_in_memory().unwrap();
         room(&mut e);
         let tb = build(&e, Cat::Walls);
@@ -1501,6 +1502,7 @@ mod tests {
 
     #[test]
     fn natural_order_and_filters() {
+        crate::set_ui_lang(ddc_ui::i18n::Lang::Ru);
         assert_eq!(natural("\u{421}\u{442}\u{435}\u{43d}\u{430} 2", "\u{421}\u{442}\u{435}\u{43d}\u{430} 10"), Ordering::Less);
         assert_eq!(natural_low("\u{441}\u{442}\u{435}\u{43d}\u{430} 2", "\u{441}\u{442}\u{435}\u{43d}\u{430} 10"), Ordering::Less);
         assert_eq!(natural_low("\u{430}", "\u{431}"), Ordering::Less);

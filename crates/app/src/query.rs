@@ -2724,6 +2724,7 @@ mod tests {
 
     #[test]
     fn eval_over_all_levels() {
+        crate::set_ui_lang(ddc_ui::i18n::Lang::Ru);
         let ed = scene();
         assert_eq!(n(&ed, &rt("{walls}")), 3);
         assert_eq!(n(&ed, &rt("{doors} {width}>900")), 2);
@@ -2750,6 +2751,7 @@ mod tests {
 
     #[test]
     fn bulk_assign_is_one_undo_step() {
+        crate::set_ui_lang(ddc_ui::i18n::Lang::Ru);
         let mut ed = scene();
         let undo0 = ed.can_undo();
         let (sel, k) = run_text(&mut ed, &rt("{doors} -> {width}={width}+100")).unwrap();
@@ -3153,6 +3155,7 @@ mod tests {
 
     #[test]
     fn imperial_inches_negatives_and_symbol_operators() {
+        crate::set_ui_lang(ddc_ui::i18n::Lang::Ru);
         let (m, i) = (Units::Metric, Units::Imperial);
         let near = |a: Option<f64>, b: f64| a.is_some_and(|a| (a - b).abs() < 1e-9);
         assert!(near(qnum("width", "3'-0\"", i), 0.9144));
