@@ -16,7 +16,7 @@ def done(d):
 STATES = {
     "empty": "ai-demo empty\nframes 30\n",
     "question": done("ask"),
-    "running": "ai-demo stream\nframes 14\n",
+    "running": "ai-demo stream\nframes 40\n",
     "done": done("steps"),
     "error": done("error"),
     "collapsed": done("collapsed:chat"),
