@@ -94,7 +94,7 @@ fn hand_edits(m: &Model, id: i64) -> Result<Vec<String>, PlanError> {
         (
             "prop",
             "SELECT key || ' = ' || COALESCE(CAST(value AS TEXT),'') || unit FROM prop \
-             WHERE kind='mep_run' AND ref=?1 AND key NOT LIKE 'DDC\_Identity.%' ESCAPE '\' ORDER BY key",
+             WHERE kind='mep_run' AND ref=?1 AND substr(key,1,13)<>'DDC_Identity.' ORDER BY key",
         ),
         (
             "pparam_val",
