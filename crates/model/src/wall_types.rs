@@ -514,7 +514,7 @@ fn read_layers(db: &Connection, id: i64) -> Result<Vec<TypeLayer>, Error> {
                     guessed = true;
                     match LayerFn::guess(&material) {
                         // a kept structure guess (never chosen) reads back as that guess
-                        LayerFn::Structure if kept.contains_key(&pos) => LayerFn::Structure,
+                        _ if kept.contains_key(&pos) => LayerFn::Structure,
                         LayerFn::Structure => LayerFn::Finish1,
                         g => g,
                     }
@@ -557,13 +557,13 @@ fn write_layers(db: &Connection, id: i64, layers: &[TypeLayer]) -> Result<(), Er
             "INSERT INTO wall_type_layer(wtype, pos, material, thickness) VALUES (?1,?2,?3,?4)",
             params![id, pos as i64, crate::material_look::assign(l.function.key(), &l.material, ""), l.thickness],
         )?;
-        // a guessed function is not stored; a priority equal to its default is not either
+        // a guessed function is not stored; joins read the priority, so it always is
         let (core, func) = if l.guessed {
             (false, None)
         } else {
             (l.function == LayerFn::Structure, Some(l.function.key()))
         };
-        let pri = (!l.guessed || l.priority != l.function.priority()).then_some(l.priority as i64);
+        let pri = l.priority as i64;
         // a guessed structure would read back as a finish layer without this mark
         let keep = (l.guessed && l.function == LayerFn::Structure).then_some("structure");
         db.execute(

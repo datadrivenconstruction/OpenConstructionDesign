@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-use super::*;
 //! A function guessed from the material words is shown, but copies and imports of the type do
 //! not store it as if a person had chosen it.
 use super::*;
@@ -68,4 +67,28 @@ fn a_chosen_function_is_still_stored() {
     let c = m.duplicate_wall_type(t, "copy").unwrap();
     assert_eq!(funcs(&m, c)[0], LayerFn::Finish2);
     assert!(chosen(&m, c) >= 1);
+}
+
+#[test]
+fn a_type_saved_again_keeps_its_guessed_roles_and_core() {
+    let mut m = Model::open(":memory:").unwrap();
+    let raw = [
+        LayerSpec { material: "gypsum".into(), thickness: 0.1 },
+        LayerSpec { material: "gypsum".into(), thickness: 0.2 },
+    ];
+    let t = m.add_wall_type("old", &raw).unwrap();
+    // the type has no stored roles, as in a file from an earlier release
+    let mut ls = m.wall_type_layers_full(t).unwrap();
+    let shown: Vec<LayerFn> = ls.iter().map(|l| l.function).collect();
+    assert!(ls.iter().all(|l| l.guessed));
+    m.edit_wall_type(t, "old", &ls, Align::Core).unwrap();
+    assert_eq!(funcs(&m, t), shown, "saving does not change the roles");
+    assert_eq!(chosen(&m, t), 0);
+    // one layer gets a chosen role: the other guessed ones keep theirs
+    ls[0] = TypeLayer::new("gypsum", 0.1, LayerFn::Finish2);
+    m.edit_wall_type(t, "old", &ls, Align::Core).unwrap();
+    assert_eq!(funcs(&m, t)[1], shown[1]);
+    let flags = m.wall_layer_flags(t).unwrap();
+    assert_eq!(flags[1].0, shown[1] == LayerFn::Structure);
+    assert_eq!(flags[1].1, m.wall_type_layers_full(t).unwrap()[1].priority);
 }
