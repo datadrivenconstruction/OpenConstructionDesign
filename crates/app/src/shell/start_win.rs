@@ -1615,6 +1615,31 @@ mod tests {
         }
     }
 
+    /// A regional text of its own must not hide the new text of its language.
+    #[test]
+    fn start_texts_are_new_in_the_regional_languages_too() {
+        use ddc_ui::{Catalog, Lang};
+        let old = [
+            ("start.new_sub", ["plantas", "niveaux", "níveis"]),
+            ("welcome.new_sub", ["plantilla", "gabarit", "unidades"]),
+            ("cmd.view.print_sheets.desc", ["impres", "imprim", "printer"]),
+            ("empty.totals.hint", ["generar", "générer", "gerar"]),
+            ("plan.hint.room", ["generar", "générer", "gerar"]),
+        ];
+        for lang in [Lang::EsCl, Lang::EsCo, Lang::EsMx, Lang::Fr, Lang::Pt, Lang::PtBr] {
+            let c = Catalog::new(lang);
+            for (k, words) in &old {
+                let s = c.t(k).to_lowercase();
+                let hit = words.iter().find(|w| s.contains(*w));
+                assert!(hit.is_none(), "{lang:?} {k} is the old text: {s}");
+            }
+            let guide = c.t("cmd.help.tutorial");
+            for k in ["empty.totals.hint", "plan.hint.room"] {
+                assert!(c.t(k).contains(&guide), "{lang:?} {k} does not name the guide");
+            }
+        }
+    }
+
     /// What an empty project shows promises only what it has: one level, files instead of a
     /// printer, and a guide that works without an AI model.
     #[test]
