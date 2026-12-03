@@ -6,15 +6,9 @@ use crate::mep::{DeviceSpec, NetReq, RouteFrom, Section};
 
 /// An air handling unit and four ceiling diffusers, routed as one round supply network.
 fn office() -> (Model, i64, Vec<i64>) {
-    office_for(200.0, 0.0)
-}
-
-/// The same, routed for `flow` m3/h at each diffuser, `more` m higher over the ceiling: wide
-/// ducts need the height to turn up from a diffuser.
-fn office_for(flow: f64, more: f64) -> (Model, i64, Vec<i64>) {
     let mut m = Model::open(":memory:").unwrap();
     let l1 = m.add_level("L1", 0.0).unwrap();
-    let l2 = m.add_level("L2", 3.6 + more).unwrap();
+    let l2 = m.add_level("L2", 3.6).unwrap();
     let layer = LayerSpec { material: "Concrete".into(), thickness: 0.2 };
     let st = m.add_slab_type("S200", &[layer]).unwrap();
     m.add_slab(&SlabSpec {
@@ -35,14 +29,14 @@ fn office_for(flow: f64, more: f64) -> (Model, i64, Vec<i64>) {
     let mut d = vec![];
     for (x, y) in [(5.0, 2.0), (5.0, 6.0), (9.0, 2.0), (9.0, 6.0)] {
         let c = put(&mut m, "Supply Diffuser", "300x300", (x, y, 2.7));
-        m.mep_set_port_flow(c, "Air", Some(flow)).unwrap();
+        m.mep_set_port_flow(c, "Air", Some(200.0)).unwrap();
         d.push(c);
     }
     let from = RouteFrom::Port { comp: ahu, connector: "Supply".into() };
     let mut r = NetReq::new("SA", SystemKind::SupplyAir, l1, from);
     r.to = d.iter().map(|c| (*c, "Air".to_string())).collect();
     r.friction = Some(1.0);
-    r.plenum = Some((2.7, 3.4 + more));
+    r.plenum = Some((2.7, 3.4));
     let p = m.mep_plan_net(&r).unwrap();
     assert!(p.metrics.failed.is_empty(), "{:?}", p.metrics.failed);
     m.mep_build(&p.build).unwrap();
@@ -58,32 +52,33 @@ fn ops(m: &Model) -> i64 {
     m.sql().query_row("SELECT count(*) FROM op", [], |r| r.get(0)).unwrap()
 }
 
+/// Runs of 180 and 200 mm made 160 mm: too narrow for their flow, and the straights hold what they had.
+fn narrow(m: &mut Model, sa: i64) {
+    for id in m.mep_runs(Some(sa)).unwrap() {
+        let mut s = m.mep_run(id).unwrap();
+        if matches!(s.section.shape, ddc_geom::mep::Shape::Round { d } if d > 0.17 && d < 0.21) {
+            s.section.shape = ddc_geom::mep::Shape::Round { d: 0.16 };
+            m.update_mep_run(id, &s).unwrap();
+        }
+    }
+}
+
 #[test]
 fn a_network_keeps_the_speed_and_one_undo_brings_every_size_back() {
-    // routed for 500 m3/h, sized down for 200, then the flow comes back: the straights hold the
-    // sizes it was routed with
-    let (mut m, sa, d) = office_for(500.0, 1.0);
-    let flow = |m: &mut Model, v: f64| {
-        for c in &d {
-            m.mep_set_port_flow(*c, "Air", Some(v)).unwrap();
-        }
-    };
-    flow(&mut m, 200.0);
-    let down = m.mep_plan_sizes(sa, MepLimit::Speed(4.5)).unwrap();
-    m.mep_apply_sizes(sa, &down).unwrap();
-    flow(&mut m, 500.0);
+    let (mut m, sa, _) = office();
+    narrow(&mut m, sa);
     let before = runs(&m, sa);
-    assert!(before.iter().any(|r| r.speed.unwrap() > 4.5), "{before:?}");
-    let plan = m.mep_plan_sizes(sa, MepLimit::Speed(4.5)).unwrap();
+    assert!(before.iter().any(|r| r.speed.unwrap() > 5.0), "{before:?}");
+    let plan = m.mep_plan_sizes(sa, MepLimit::Speed(5.0)).unwrap();
     assert!(!plan.is_empty());
     let n = ops(&m);
     m.mep_apply_sizes(sa, &plan).unwrap();
     assert_eq!(ops(&m), n + 1, "one undo step");
     let after = runs(&m, sa);
-    assert!(after.iter().all(|r| r.speed.unwrap() <= 4.5 + 1e-9), "{after:?}");
+    assert!(after.iter().all(|r| r.speed.unwrap() <= 5.0 + 1e-9), "{after:?}");
     // the flow is the same, only sizes moved, and a second pass finds nothing to do
     assert!(before.iter().zip(&after).all(|(a, b)| (a.run, a.flow) == (b.run, b.flow)));
-    assert_eq!(m.mep_plan_sizes(sa, MepLimit::Speed(4.5)).unwrap(), vec![]);
+    assert_eq!(m.mep_plan_sizes(sa, MepLimit::Speed(5.0)).unwrap(), vec![]);
     assert_eq!(m.mep_check(sa).unwrap().errors(), 0);
     m.undo().unwrap();
     assert_eq!(runs(&m, sa), before);

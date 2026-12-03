@@ -12,16 +12,10 @@ use serde_json::{json, Value as J};
 
 /// An air handling unit and four ceiling diffusers of 200 m3/h, routed as one supply network.
 fn office() -> (Editor, i64, Vec<i64>) {
-    office_for(200.0, 0.0)
-}
-
-/// The same, routed for `flow` m3/h at each diffuser, `more` m higher over the ceiling: wide
-/// ducts need the height to turn up from a diffuser.
-fn office_for(flow: f64, more: f64) -> (Editor, i64, Vec<i64>) {
     let mut ed = Editor::new_in_memory().unwrap();
     let l1 = ed.level;
     let m = &mut ed.model;
-    let l2 = m.add_level("Slab over", 3.6 + more).unwrap();
+    let l2 = m.add_level("Slab over", 3.6).unwrap();
     let layer = LayerSpec { material: "Concrete".into(), thickness: 0.2 };
     let st = m.add_slab_type("Office slab", &[layer]).unwrap();
     m.add_slab(&SlabSpec {
@@ -42,14 +36,14 @@ fn office_for(flow: f64, more: f64) -> (Editor, i64, Vec<i64>) {
     let mut d = vec![];
     for (x, y) in [(5.0, 2.0), (5.0, 6.0), (9.0, 2.0), (9.0, 6.0)] {
         let c = put(m, "Supply Diffuser", "300x300", (x, y, 2.7));
-        m.mep_set_port_flow(c, "Air", Some(flow)).unwrap();
+        m.mep_set_port_flow(c, "Air", Some(200.0)).unwrap();
         d.push(c);
     }
     let from = RouteFrom::Port { comp: ahu, connector: "Supply".into() };
     let mut r = NetReq::new("SA", SystemKind::SupplyAir, l1, from);
     r.to = d.iter().map(|c| (*c, "Air".to_string())).collect();
     r.friction = Some(1.0);
-    r.plenum = Some((2.7, 3.4 + more));
+    r.plenum = Some((2.7, 3.4));
     let p = m.mep_plan_net(&r).unwrap();
     assert!(p.metrics.failed.is_empty(), "{:?}", p.metrics.failed);
     m.mep_build(&p.build).unwrap();
@@ -183,29 +177,32 @@ fn a_system_with_a_taken_name_no_name_or_a_strange_kind_is_refused() {
     assert_eq!(live_hash(&ed.model), before);
 }
 
+/// Runs of 180 and 200 mm made 160 mm: too narrow for their flow, and the straights hold what they had.
+fn narrow(m: &mut ddc_model::Model, sa: i64) {
+    for id in m.mep_runs(Some(sa)).unwrap() {
+        let mut s = m.mep_run(id).unwrap();
+        if matches!(s.section.shape, ddc_model::MepShape::Round { d } if d > 0.17 && d < 0.21) {
+            s.section.shape = ddc_model::MepShape::Round { d: 0.16 };
+            m.update_mep_run(id, &s).unwrap();
+        }
+    }
+}
+
 #[test]
 fn a_whole_network_is_sized_by_one_command_in_one_undo_step() {
-    // routed for 500 m3/h and sized down for 200: the straights hold the sizes of 500
-    let (mut ed, sa, d) = office_for(500.0, 1.0);
-    let flow = |ed: &mut Editor, v: f64| {
-        for c in &d {
-            ed.model.mep_set_port_flow(*c, "Air", Some(v)).unwrap();
-        }
-    };
-    flow(&mut ed, 200.0);
-    let down = ed.model.mep_plan_sizes(sa, ddc_model::MepLimit::Speed(4.5)).unwrap();
-    ed.model.mep_apply_sizes(sa, &down).unwrap();
-    flow(&mut ed, 500.0);
+    let (mut ed, sa, _) = office();
+    narrow(&mut ed.model, sa);
+    ed.reload().unwrap();
     let fast = |ed: &Editor| {
         let c = ed.model.mep_check(sa).unwrap();
-        c.runs.iter().filter(|r| r.speed.unwrap() > 4.5 + 1e-9).count()
+        c.runs.iter().filter(|r| r.speed.unwrap() > 5.0 + 1e-9).count()
     };
     assert!(fast(&ed) > 0, "the fixture starts too fast");
     let (mut s, provider) = run(
         &mut ed,
         vec![tool(
             "elem_set",
-            json!({"title": "Size", "ref": format!("mep_system:{sa}"), "name": "size_speed", "value": "4.5"}),
+            json!({"title": "Size", "ref": format!("mep_system:{sa}"), "name": "size_speed", "value": "5"}),
         )],
     );
     let r = tool_results(&provider);
