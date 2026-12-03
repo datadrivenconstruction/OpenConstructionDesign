@@ -640,6 +640,10 @@ pub fn collect_with(m: &mut Model, geo: &GeoMap, meas: &MeasureMap) -> Result<Co
     }
     for r in out.rows.iter_mut() {
         if let Some(ls) = by_key.get(&r.key) {
+            // a layered element weighs the sum of its layers; one layer without a density leaves it empty
+            if r.weight_kg.is_none() && !ls.is_empty() && ls.iter().all(|l| l.mass_kg.is_some()) {
+                r.weight_kg = Some(ls.iter().filter_map(|l| l.mass_kg).sum());
+            }
             let mut o = r.props.as_deref().and_then(|p| serde_json::from_str::<serde_json::Map<String, serde_json::Value>>(p).ok()).unwrap_or_default();
             o.insert(crate::takeoff::LAYERS_PROP.into(), serde_json::Value::String(crate::takeoff::layers_json(ls)));
             r.props = Some(serde_json::Value::Object(o).to_string());
