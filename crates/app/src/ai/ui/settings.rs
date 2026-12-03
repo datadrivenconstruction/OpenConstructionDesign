@@ -1316,6 +1316,11 @@ fn project(ui: &mut Ui, s: &mut Settings, cx: &Cx<'_>, acts: &mut Vec<Action>) {
         acts.push(Action::AutoContinue(auto));
     }
     kit::caption(ui, th, &cat.t("ai.limit.auto_hint"));
+    let mut precise = cx.ed.model.precise_sources();
+    if kit::checkbox(ui, th, &mut precise, &cat.t("value_source.precise")).changed() {
+        acts.push(Action::Precise(precise));
+    }
+    kit::caption(ui, th, &cat.t("value_source.precise_hint"));
     egui::Grid::new("ddc.ai.settings_limits")
         .num_columns(2)
         .spacing([space::SM, space::XS])
@@ -1546,6 +1551,34 @@ mod tests {
         assert_eq!(stored_text(Some("0.5".into()), RU), "0,5");
         assert_eq!(stored_text(Some("0.5".into()), EN), "0.5");
         assert_eq!(stored_text(None, RU), "");
+    }
+
+    /// The rule for AI families is an assistant setting, not a line of the model totals.
+    #[test]
+    fn the_source_rule_lives_in_the_assistant_settings() {
+        let mut sh = crate::ai::ui::tests_modes::Shell::new(ddc_ui::Lang::En, (1280.0, 900.0));
+        let cat = ddc_ui::Catalog::new(ddc_ui::Lang::En);
+        let label = cat.t("value_source.precise");
+        let heading = cat.t("props.model");
+        sh.app.ed.set_mode(crate::wall_tool::Mode::Polyline);
+        crate::schedule::test_room(&mut sh.app.ed);
+        sh.app.ed.set_mode(crate::wall_tool::Mode::Select);
+        sh.app.ed.selection.clear();
+        let p = sh.settle();
+        assert!(p.text.iter().any(|t| *t == heading), "the model totals are not on the screen");
+        let start: String = label.chars().take(12).collect();
+        assert!(p.text.iter().all(|t| !t.starts_with(&start)), "the totals show an AI rule");
+
+        let th = ddc_ui::Theme::new(ddc_ui::Mode::Dark, ddc_ui::Density::Compact);
+        let mut st = PanelUi::default();
+        st.settings_open = true;
+        st.settings.tab = TAB_PROJECT;
+        let ed = &sh.app.ed;
+        let cx = Cx { th: &th, cat: &cat, ed, view3d: false, palette_open: false };
+        let p = crate::layout_contract::probe("ai.settings", |ctx| {
+            window(ctx, &mut st, &cx, &mut Vec::new());
+        });
+        assert!(p.text.iter().any(|t| *t == label), "the settings do not show it");
     }
 
     #[test]
