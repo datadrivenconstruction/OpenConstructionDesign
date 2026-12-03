@@ -9,10 +9,9 @@ use std::sync::Arc;
 use ddc_model::hvac_profile::{self as hvac, HvacField, HvacSource, HvacValue, Layer, Status};
 use ddc_model::Model;
 use ddc_ui::i18n::Catalog;
-use ddc_ui::theme::space;
+use ddc_ui::theme::{space, Role};
 use ddc_ui::widgets::{self, field, Button, NumberFormat, TextField};
 use ddc_ui::Theme;
-use egui::{self, RichText};
 
 use crate::editor::OpFn;
 use crate::hvac_units::{self, HvacUnit};
@@ -55,6 +54,13 @@ struct Cx<'a> {
     cat: &'a Catalog,
     th: &'a Theme,
     units: Units,
+}
+
+impl Cx<'_> {
+    /// Wrapped text whose right-to-left lines read in the right order.
+    fn text(&self, ui: &mut egui::Ui, text: &str, color: egui::Color32) -> egui::Response {
+        widgets::text::state_label(ui, text, self.th.font(Role::Body), color)
+    }
 }
 
 fn load(m: &Model) -> Result<Data, ddc_model::Error> {
@@ -134,7 +140,7 @@ fn body(ui: &mut egui::Ui, cx: &Cx, w: &mut HvacValues, acts: &mut Vec<Act>) {
     if let Some(m) = &w.msg {
         crate::ui_kit::error_note(ui, m);
     }
-    ui.label(RichText::new(cx.cat.t("hvac_values.intro")).color(s.text_secondary));
+    cx.text(ui, &cx.cat.t("hvac_values.intro"), s.text_secondary);
     ui.separator();
     egui::ScrollArea::vertical().id_salt("hvac_values").auto_shrink([false, false]).show(ui, |ui| {
         for (k, f) in data.fields.iter().enumerate() {
@@ -159,7 +165,7 @@ fn country_pick(ui: &mut egui::Ui, cx: &Cx, d: &Data, acts: &mut Vec<Act>) {
     items.extend(ids.iter().map(|(n, _)| n.clone()));
     let refs: Vec<&str> = items.iter().map(String::as_str).collect();
     let mut sel = ids.iter().position(|(_, id)| *id == d.choice).map_or(0, |k| k + 1);
-    ui.label(RichText::new(cat.t("hvac_values.country_label")).color(cx.th.sem().text_secondary));
+    cx.text(ui, &cat.t("hvac_values.country_label"), cx.th.sem().text_secondary);
     let w = field::dropdown_want(ui, cx.th, &refs, cx.th.d().row * PICK_W);
     let r = widgets::dropdown(ui, cx.th, "hvac_country", &mut sel, &refs, Some(w));
     if r.changed() {
@@ -179,7 +185,7 @@ fn station_pick(ui: &mut egui::Ui, cx: &Cx, d: &Data, acts: &mut Vec<Act>) {
     let refs: Vec<&str> = items.iter().map(String::as_str).collect();
     let now = d.fields.first().and_then(own).map_or("", |v| v.origin.as_str());
     let mut sel = list.iter().position(|s| s.name == now).map_or(0, |k| k + 1);
-    ui.label(RichText::new(cx.cat.t("hvac_values.station")).color(cx.th.sem().text_secondary));
+    cx.text(ui, &cx.cat.t("hvac_values.station"), cx.th.sem().text_secondary);
     let w = field::dropdown_want(ui, cx.th, &refs, cx.th.d().row * PICK_W);
     let r = widgets::dropdown(ui, cx.th, "hvac_station", &mut sel, &refs, Some(w))
         .on_hover_text(cx.cat.t("hvac_values.station_tip"));
@@ -203,7 +209,11 @@ fn row(
     let row = th.d().row;
     let name = cat.t(&format!("hvac_values.f.{}", f.field.key));
     ui.horizontal_top(|ui| {
-        let lr = column(ui, row * NAME_W, |ui| ui.add(egui::Label::new(&name).wrap()));
+        let top = ((row - ui.text_style_height(&egui::TextStyle::Body)) * 0.5).max(0.0);
+        let lr = column(ui, row * NAME_W, |ui| {
+            ui.add_space(top);
+            cx.text(ui, &name, th.sem().text_primary)
+        });
         column(ui, row * VALUE_W, |ui| {
             let hint = cat.t("hvac_values.own_hint");
             let uname = unit.name(cat);
@@ -237,7 +247,12 @@ fn row(
             }
         });
         ui.add_space(space::SM);
-        ui.vertical(|ui| known(ui, cx, f, &unit, acts));
+        ui.vertical(|ui| {
+            if f.values.is_empty() {
+                ui.add_space(top);
+            }
+            known(ui, cx, f, &unit, acts)
+        });
     });
 }
 
@@ -364,7 +379,6 @@ fn ask_key(f: &HvacField) -> &'static str {
 
 fn known(ui: &mut egui::Ui, cx: &Cx, f: &HvacField, unit: &HvacUnit, acts: &mut Vec<Act>) {
     let (cat, s) = (cx.cat, cx.th.sem());
-    let wrap = |ui: &mut egui::Ui, t: RichText| ui.add(egui::Label::new(t).wrap());
     for (k, v) in f.values.iter().enumerate() {
         ui.push_id(k, |ui| {
             let mut head = value_text(v, unit, cat);
@@ -372,32 +386,30 @@ fn known(ui: &mut egui::Ui, cx: &Cx, f: &HvacField, unit: &HvacUnit, acts: &mut 
                 head = format!("{head}, {}", cat.t(&format!("hvac_values.a.{}", v.applies)));
             }
             ui.horizontal_wrapped(|ui| {
-                let t = RichText::new(head);
-                wrap(ui, if k == 0 { t.strong() } else { t });
+                cx.text(ui, &head, s.text_primary);
                 let col = match v.status {
                     Status::NotVerified => s.warning,
                     _ => s.text_secondary,
                 };
-                ui.colored_label(col, cat.t(status_key(v.status)));
+                cx.text(ui, &cat.t(status_key(v.status)), col);
                 if let Some(src) = &v.source {
                     link(ui, cx, src, acts);
                 }
             });
-            wrap(ui, RichText::new(origin_text(v, cat)).color(s.text_secondary));
+            cx.text(ui, &origin_text(v, cat), s.text_secondary);
             if !v.note.is_empty() {
-                let note = cat.t(&format!("hvac_values.n.{}", v.note));
-                wrap(ui, RichText::new(note).color(s.text_secondary));
+                cx.text(ui, &cat.t(&format!("hvac_values.n.{}", v.note)), s.text_secondary);
             }
         });
     }
     if !f.values.is_empty() {
         return;
     }
-    wrap(ui, RichText::new(cat.t(ask_key(f))).color(s.warning));
+    cx.text(ui, &cat.t(ask_key(f)), s.warning);
     for (k, l) in f.links.iter().enumerate() {
         ui.push_id(("link", k), |ui| {
             ui.horizontal_wrapped(|ui| {
-                wrap(ui, RichText::new(&l.title).color(s.text_secondary));
+                cx.text(ui, &l.title, s.text_secondary);
                 link(ui, cx, l, acts);
             });
         });
@@ -408,7 +420,7 @@ fn known(ui: &mut egui::Ui, cx: &Cx, f: &HvacField, unit: &HvacUnit, acts: &mut 
 fn footer(ui: &mut egui::Ui, cx: &Cx, d: &Data) {
     let (cat, s) = (cx.cat, cx.th.sem());
     let line = |ui: &mut egui::Ui, t: String| {
-        ui.add(egui::Label::new(RichText::new(t).color(s.text_secondary)).wrap());
+        cx.text(ui, &t, s.text_secondary);
     };
     let sizes: Vec<String> = hvac::ROUND_DUCTS_MM
         .iter()
