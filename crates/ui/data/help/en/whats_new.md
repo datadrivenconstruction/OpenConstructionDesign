@@ -1,5 +1,19 @@
 # What's new
 
+## 1.6.1
+- Work wanted: write in your own words what should be done with the project, a zone, a group, a type or an element; elements inherit it.
+- Facts carry their source; assumed and extracted facts wait for a person to confirm them.
+- Element export: every empty quantity says why it is empty, and rebar sets are rows with bar count, length, volume and weight.
+- AI assistant: doors and windows move along their wall, rooms can be named by kind, and refusals say what to do instead.
+
+## 1.6.0
+- The AI chat starts from free words: one input, questions as tappable answers and a plan written in words.
+- A large AI plan applies in parts with progress and one undo step.
+- Make a family from the selection and edit a family in place; families have parameters and a types table.
+- Move, rotate, scale and mirror work in the 3D view; two-finger scroll pans and pinch zooms on a touchpad.
+- A Lite graphics mode for integrated graphics cards.
+- The wall tool snaps to grid axes and reference planes.
+
 ## 2026.11
 - Built-in help: `F1` opens the topic for the active tool, the selected element or the view; topic search and clickable command links.
 - Interactive "First steps" tutorial and a sample two-storey house: see a finished model right away.

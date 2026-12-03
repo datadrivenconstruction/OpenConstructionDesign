@@ -497,6 +497,16 @@ mod tests {
         assert!(!whats_new(Lang::En).title.is_empty());
     }
 
+    /// The start screen offers "What's new": it must name the version that is running.
+    #[test]
+    fn whats_new_names_the_running_version() {
+        let v = env!("CARGO_PKG_VERSION").split('-').next().unwrap();
+        assert!(
+            whats_new(Lang::En).blocks.iter().any(|b| matches!(b, Block::Heading(h) if h == v)),
+            "no section {v}"
+        );
+    }
+
     #[test]
     fn context_and_search() {
         let lib = Library::builtin(Lang::Ru);
