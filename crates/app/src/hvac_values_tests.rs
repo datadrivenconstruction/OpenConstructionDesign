@@ -142,6 +142,33 @@ fn a_station_fills_both_outdoor_temperatures_and_credits_its_source() {
 }
 
 #[test]
+fn the_systems_window_shows_the_units_of_the_project() {
+    use ddc_model::{MepDomain, MepSection, MepShape, RunSpec, SystemKind};
+    let mut app = app();
+    app.sh.cat = Catalog::new(Lang::En);
+    let lv = app.ed.model.levels().unwrap()[0].id;
+    let sys = app.ed.model.add_mep_system("SA", SystemKind::SupplyAir).unwrap();
+    let duct = MepSection::new(MepDomain::Duct, MepShape::Round { d: 0.254 });
+    let pts = vec![(0.0, 0.0, 2.9), (8.0, 0.0, 2.9)];
+    app.ed.model.add_mep_run(&RunSpec::new(sys, lv, duct, pts)).unwrap();
+    app.ed.revision += 1;
+    let mut text = |units: Units| {
+        crate::units::set_active_units(units);
+        app.mep_browser.open = true;
+        let p = crate::layout_contract::probe("mep.browser", |c| crate::mep_browser::window(&mut app, c));
+        p.text.join("
+")
+    };
+    let m = text(Units::Metric);
+    assert!(m.contains("m³/h") && m.contains("Speed, m/s") && m.contains("Ø254"), "{m}");
+    assert!(!m.contains("cfm") && !m.contains("ft/min"), "{m}");
+    let i = text(Units::Imperial);
+    assert!(i.contains("cfm") && i.contains("Speed, ft/min") && i.contains("Ø10"), "{i}");
+    assert!(!i.contains("m³/h") && !i.contains("m/s") && !i.contains("Ø254"), "{i}");
+    crate::units::set_active_units(Units::Metric);
+}
+
+#[test]
 fn esc_closes_the_window() {
     let mut app = app();
     app.hvac_values.open = true;
