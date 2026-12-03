@@ -25,6 +25,8 @@ pub struct DsetDialog {
     standard: usize,
     /// Sheet number and name of the preview, with the summary line; refreshed on change.
     preview: Option<Result<(String, Vec<(String, String)>), String>>,
+    /// Interface language the preview was built for; a switch with the window open rebuilds it.
+    preview_ui: Option<Lang>,
     err: String,
 }
 
@@ -39,6 +41,7 @@ impl Default for DsetDialog {
             paper: 0,
             standard: 0,
             preview: None,
+            preview_ui: None,
             err: String::new(),
         }
     }
@@ -179,8 +182,10 @@ impl DsetDialog {
     /// Builds the preview when an option changed since the last one; `ui` is the interface
     /// language, the sheet words take the document language.
     pub fn refresh(&mut self, ed: &Editor, ui: impl AsLang) {
-        if self.preview.is_none() {
-            self.preview = Some(preview(ed, self, ui.lang()));
+        let lang = ui.lang();
+        if self.preview.is_none() || self.preview_ui != Some(lang) {
+            self.preview_ui = Some(lang);
+            self.preview = Some(preview(ed, self, lang));
         }
     }
 
@@ -215,6 +220,11 @@ impl DsetDialog {
     }
 }
 
+/// Joined letters and visual order for right-to-left text, as the toolkit's own widgets draw it.
+fn shown(s: &str) -> String {
+    ddc_ui::rtl::display(s).into_owned()
+}
+
 fn options_ui(ui: &mut egui::Ui, ru: bool, d: &mut DsetDialog) {
     let auto = msg(ru, "dset.dlg.auto", &[]);
     let scales: Vec<String> = std::iter::once(auto.clone())
@@ -229,7 +239,7 @@ fn options_ui(ui: &mut egui::Ui, ru: bool, d: &mut DsetDialog) {
     ];
     let th = ddc_ui::theme::of(ui.ctx());
     let mut changed = false;
-    ui.label(RichText::new(msg(ru, "dset.dlg.content", &[])).strong());
+    ui.label(RichText::new(shown(&msg(ru, "dset.dlg.content", &[]))).strong());
     for (on, key) in [
         (&mut d.plans, "dset.dlg.plans"),
         (&mut d.sections, "dset.dlg.sections"),
@@ -258,21 +268,21 @@ fn options_ui(ui: &mut egui::Ui, ru: bool, d: &mut DsetDialog) {
 fn preview_ui(ui: &mut egui::Ui, ru: bool, d: &DsetDialog) {
     let th = ddc_ui::theme::of(ui.ctx());
     ui.add_space(space::SM);
-    ui.label(RichText::new(msg(ru, "dset.dlg.preview", &[])).strong());
+    ui.label(RichText::new(shown(&msg(ru, "dset.dlg.preview", &[]))).strong());
     match &d.preview {
         Some(Ok((line, rows))) => {
-            ui.label(RichText::new(line).color(th.sem().text_secondary));
+            ui.label(RichText::new(shown(line)).color(th.sem().text_secondary));
             egui::ScrollArea::vertical()
                 .id_salt("dset.preview")
                 .max_height(space::XXXL * 5.0)
                 .show(ui, |ui| {
                     for (n, name) in rows {
-                        ui.label(format!("{n}  {name}"));
+                        ui.label(shown(&format!("{n}  {name}")));
                     }
                 });
         }
         Some(Err(e)) => {
-            ui.label(RichText::new(e).color(th.sem().error));
+            ui.label(RichText::new(shown(e)).color(th.sem().error));
         }
         None => {}
     }
@@ -297,7 +307,7 @@ pub(super) fn dset_window(
         let th = ddc_ui::theme::of(ui.ctx());
         d.controls(ui, ru);
         if !d.err.is_empty() {
-            ui.label(RichText::new(&d.err).color(th.sem().error));
+            ui.label(RichText::new(shown(&d.err)).color(th.sem().error));
         }
         kit::dialog_footer(ui, |ui| {
             let ready = matches!(d.preview, Some(Ok(_)));
