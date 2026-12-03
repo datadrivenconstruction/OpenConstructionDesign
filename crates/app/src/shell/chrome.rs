@@ -512,7 +512,12 @@ impl EditorApp {
     pub(super) fn lang_changed(&mut self) {
         let was = self.sh.cat.lang;
         self.apply_lang();
-        super::project_seam::follow_lang(self, was);
+        let closed = self.welcome_closed;
+        if super::project_seam::follow_lang(self, was) {
+            // still the same empty project: whatever was open on it stays open
+            self.welcome_closed = closed;
+            self.chrome.start.rev0 = self.ed.revision;
+        }
         self.chrome.start.drop_news();
     }
 
