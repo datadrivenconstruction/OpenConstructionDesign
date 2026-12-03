@@ -200,7 +200,7 @@ fn apply_label(cat: &Catalog) -> String {
 /// name; the three never share one mark (a hand-drawn spark on each read as "+").
 #[test]
 fn every_ai_tab_has_its_own_icon_from_the_set() {
-    ddc_ai::toolset::set_generator_tools(true); // this scenario drives the generator
+    let _on = ddc_ai::toolset::generator_tools_scope(true); // this scenario drives the generator
     let names: Vec<&str> = AiMode::ALL.iter().map(|m| m.icon()).collect();
     for n in &names {
         assert!(ddc_ui::icons::names().contains(n), "{n}: not in the icon set");
@@ -257,7 +257,7 @@ fn the_build_entry_stays_in_the_menus_whatever_the_ai_setting() {
 
 #[test]
 fn tabs_open_from_the_bar_commands_and_leave_for_a_view() {
-    ddc_ai::toolset::set_generator_tools(true); // this scenario drives the generator
+    let _on = ddc_ai::toolset::generator_tools_scope(true); // this scenario drives the generator
     let mut sh = Shell::new(Lang::En, SIZES[1]);
     let cat = Catalog::new(Lang::En);
     let p = sh.settle();
@@ -301,7 +301,7 @@ fn tabs_open_from_the_bar_commands_and_leave_for_a_view() {
 /// holds the three modes and nothing else, so they do not read as three more documents.
 #[test]
 fn ai_modes_are_one_segment_apart_from_the_view_tabs() {
-    ddc_ai::toolset::set_generator_tools(true); // this scenario drives the generator
+    let _on = ddc_ai::toolset::generator_tools_scope(true); // this scenario drives the generator
     for lang in [Lang::En, Lang::Ru] {
         let cat = Catalog::new(lang);
         let mut sh = Shell::new(lang, SIZES[1]);
@@ -346,7 +346,7 @@ fn ai_modes_are_one_segment_apart_from_the_view_tabs() {
 /// name, not three cards that each ask to connect.
 #[test]
 fn one_setup_card_for_the_whole_panel() {
-    ddc_ai::toolset::set_generator_tools(true); // this scenario drives the generator
+    let _on = ddc_ai::toolset::generator_tools_scope(true); // this scenario drives the generator
     for lang in [Lang::En, Lang::Ru] {
         let cat = Catalog::new(lang);
         let mut cards = vec![];
@@ -371,7 +371,7 @@ fn one_setup_card_for_the_whole_panel() {
 
 #[test]
 fn one_conversation_for_every_tab_and_the_quick_panel() {
-    ddc_ai::toolset::set_generator_tools(true); // this scenario drives the generator
+    let _on = ddc_ai::toolset::generator_tools_scope(true); // this scenario drives the generator
     let mut sh = Shell::new(Lang::En, SIZES[2]);
     connect();
     draft(&mut sh.app);
@@ -390,7 +390,7 @@ fn one_conversation_for_every_tab_and_the_quick_panel() {
 
 #[test]
 fn apply_and_undo_from_each_tab_is_one_step() {
-    ddc_ai::toolset::set_generator_tools(true); // this scenario drives the generator
+    let _on = ddc_ai::toolset::generator_tools_scope(true); // this scenario drives the generator
     for m in AiMode::ALL {
         let mut sh = Shell::new(Lang::Ru, SIZES[2]);
         let cat = Catalog::new(Lang::Ru);
@@ -418,7 +418,7 @@ fn apply_and_undo_from_each_tab_is_one_step() {
 
 #[test]
 fn the_build_form_reaches_the_generator_within_its_limits() {
-    ddc_ai::toolset::set_generator_tools(true); // this scenario drives the generator
+    let _on = ddc_ai::toolset::generator_tools_scope(true); // this scenario drives the generator
     let max = ddc_gen::project::slots::MAX_STOREYS;
     let mut f = modes::BuildForm { kind: 1, floors: max + 99, floor_h: 1.0, outputs: [true; 2] };
     let line = f.spec_line();
@@ -441,7 +441,7 @@ fn the_build_form_reaches_the_generator_within_its_limits() {
 /// each label ends before the fields and the unit sits after the field.
 #[test]
 fn build_form_fields_share_one_column() {
-    ddc_ai::toolset::set_generator_tools(true); // this scenario drives the generator
+    let _on = ddc_ai::toolset::generator_tools_scope(true); // this scenario drives the generator
     use egui::accesskit::Role;
     let cat = Catalog::new(Lang::En);
     let mut sh = tab_in(Lang::En, AiMode::Build, State::Idle);
@@ -479,7 +479,7 @@ fn build_form_fields_share_one_column() {
 
 #[test]
 fn build_steps_follow_the_conversation() {
-    ddc_ai::toolset::set_generator_tools(true); // this scenario drives the generator
+    let _on = ddc_ai::toolset::generator_tools_scope(true); // this scenario drives the generator
     use super::modes::{build_step, BuildStep as S};
     use super::Entry;
     let user = Entry::User("x".into());
@@ -576,7 +576,7 @@ pub(crate) fn tab_in(lang: Lang, m: AiMode, state: State) -> Shell {
 /// Every tab in every state at every size: no control leaves the app window or the screen, no
 /// control's text is cut, and the state's own controls are there.
 pub(crate) fn contract(lang: Lang) {
-    ddc_ai::toolset::set_generator_tools(true); // the Build tab is on offer
+    let _on = ddc_ai::toolset::generator_tools_scope(true); // the Build tab is on offer
     let cat = Catalog::new(lang);
     let states = [State::Setup, State::Idle, State::Draft, State::Applied, State::Checked];
     let mut fails: Vec<String> = vec![];
