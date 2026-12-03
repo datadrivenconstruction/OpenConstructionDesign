@@ -1,0 +1,58 @@
+{
+ "ai.totals.openings_out": "Openings are taken out",
+ "ai.totals.openings_in": "Openings are included",
+ "ai.totals.count": {
+  "one": "# item",
+  "other": "# items"
+ },
+ "ai.totals.not_measured": {
+  "one": "# item has no area or volume",
+  "other": "# items have no area or volume"
+ },
+ "ai.totals.empty": "No element of this result is in the model now",
+ "ai.totals.erp": "Missing for the ERP",
+ "ai.totals.erp_ok": "The ERP check found nothing missing here",
+ "ai.totals.stops": "Stops the package",
+ "ai.totals.note": "Note",
+ "ai.totals.go": "Go to the elements",
+ "ai.totals.go.tip": "Select and zoom to the elements with this finding",
+ "ai.totals.go.none": "These elements cannot be selected in the views",
+ "ai.totals.more": {
+  "one": "# more",
+  "other": "# more"
+ },
+ "ai.totals.assumed": "Assumed by the AI, not confirmed",
+ "ai.params.empty": "These elements have no value to change here",
+ "ai.params.many": "This result has too many elements to change here. The limit is {n}",
+ "ai.params.hint": "Move a slider to see a preview. The model stays as it is",
+ "ai.params.layer": "{type}: layer {material}",
+ "ai.params.refused": "The editor refuses: {e}",
+ "ai.params.waiting": "Updating the preview",
+ "ai.params.unwritten": "Preview only. Not written to the model",
+ "ai.params.apply": "Apply",
+ "ai.params.apply.tip": "Write these values to the model as one undo step",
+ "ai.params.apply.none": "Move a slider first",
+ "ai.params.apply.choose": "Choose what happens to the other walls first",
+ "ai.params.apply.refused": "The editor refuses this value. Change it or reset",
+ "ai.params.reset": "Reset",
+ "ai.params.reset.tip": "Discard these values and the preview",
+ "ai.params.slider.tip": "Drag, or use the arrow keys",
+ "ai.params.varies": "Different values",
+ "ai.params.varies.tip": "The elements have different values. Type one in the field to set them all",
+ "ai.params.bad_number": "Not a number",
+ "ai.params.field.tip": "Type a value and press Enter",
+ "ai.params.ai_set": "AI set: {v}",
+ "ai.params.shared": {
+  "one": "# other wall has this type and would change too",
+  "other": "# other walls have this type and would change too"
+ },
+ "ai.params.shared_stacks": {
+  "one": "# stacked wall type uses this type and would change too",
+  "other": "# stacked wall types use this type and would change too"
+ },
+ "ai.params.share_all": "Change all of them",
+ "ai.params.share_all.tip": "Change the type itself: every wall of this type gets the new thickness",
+ "ai.params.share_new": "New type for these",
+ "ai.params.share_new.tip": "Make a copy of the type for the walls of this result. The other walls stay as they are",
+ "ai.params.stale": "The model changed. Check the values and apply again"
+}
