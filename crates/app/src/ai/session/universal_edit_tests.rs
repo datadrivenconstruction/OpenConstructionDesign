@@ -542,7 +542,8 @@ fn a_spiral_of_544_degrees_over_three_metres_is_refused() {
     let item = json!({"origin": [8, 0], "level": "L1", "top_level": "L2", "angle": 0, "shape": "spiral", "radius": 1.1,
         "core": 0.3, "turn": 544.3, "width": 0.8, "max_riser": 0.15, "landing": 1.2});
     let o = r.call("create_elements", &json!({"title": "t", "cat": "stair", "items": [item]}));
-    assert!(o.is_error, "{}", o.text);
+    // 3 m over 544.3 degrees climb 1.98 m a turn; read as radians it would be 0.03 m
+    assert!(o.is_error && o.text.contains("rise per turn 1.98 m"), "{}", o.text);
 }
 
 #[test]
