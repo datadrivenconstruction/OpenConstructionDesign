@@ -492,6 +492,33 @@ pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
     if s.stamp != stamp && (s.tint || s.only) {
         retint(a, &mut s);
     }
+    demo(a, &mut s);
     win::window(a, &mut s, ctx);
     a.erp_exchange = s;
+}
+
+fn demo(a: &mut EditorApp, s: &mut State) {
+    thread_local!(static DONE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) });
+    let d = std::env::var("DDC_ERP_DEMO").unwrap_or_default();
+    if d.is_empty() || s.kept.is_none() || !s.open || DONE.get() {
+        return;
+    }
+    DONE.set(true);
+    let has = |w: &str| d.split(',').any(|x| x == w);
+    let views = ["works", "schedule", "questions", "requests", "answers", "changes", "documents", "products"];
+    let i = views.iter().position(|v| has(v)).unwrap_or(0);
+    s.set_view(View::ALL[i]);
+    if has("hide") {
+        s.on.fill(false);
+    }
+    s.tint = has("tint");
+    s.only = has("only");
+    if has("refused") {
+        s.refused = Some(("from erp.json".into(), Refusal::Version("2".into())));
+    }
+    retint(a, s);
+    if has("pick") {
+        s.refresh(&a.sh.cat);
+        s.pick = Some(0);
+    }
 }
