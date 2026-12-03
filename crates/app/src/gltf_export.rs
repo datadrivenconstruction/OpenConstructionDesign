@@ -738,6 +738,7 @@ mod tests {
     /// of the export as a node. A category the export cannot carry is named in the failure.
     #[test]
     fn every_selection_category_reaches_the_glb() {
+        crate::set_ui_lang(ddc_ui::i18n::Lang::Ru);
         use ddc_model::{Form, MassSpec, RampSpec, SepSpec, ShaftSpec, ZoneSpec};
         let e = |e: ddc_model::Error| e.to_string();
         let mut ed = Editor::new_in_memory().unwrap();
