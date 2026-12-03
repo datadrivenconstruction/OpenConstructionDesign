@@ -17,6 +17,7 @@
  "hvac_values.from": "ساري منذ {date}",
  "hvac_values.from_unknown": "لم يقرأ تاريخ البدء",
  "hvac_values.read_on": "قرئ في {date}",
+ "hvac_values.check_law": "تحقق من النص الساري",
  "hvac_values.ask_rule": "يحدد النص الرسمي قيمة، لكن البرنامج لا يحق له تضمينها. افتح الصفحة وأدخل القيمة.",
  "hvac_values.ask_document": "يحدد المستند قيمة، لكن البرنامج لا يحق له تضمينها. أدخلها من نسختك.",
  "hvac_values.ask_unknown": "لا توجد قيمة معروفة. أدخل قيمتك.",

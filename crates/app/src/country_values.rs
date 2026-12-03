@@ -272,11 +272,11 @@ fn row(
     let name = cat.t(&format!("country.field.{key}"));
     ui.horizontal_top(|ui| {
         let top = ((row - ui.text_style_height(&egui::TextStyle::Body)) * 0.5).max(0.0);
-        let lr = column(ui, row * NAME_W, |ui| {
+        let lr = column(ui, egui::Align::Min, row * NAME_W, |ui| {
             ui.add_space(top);
             cx.text(ui, &name, th.sem().text_primary)
         });
-        column(ui, row * VALUE_W, |ui| {
+        column(ui, egui::Align::Min, row * VALUE_W, |ui| {
             if let Shape::Word(words) = f.field.shape {
                 word_pick(ui, cx, f, words, acts);
                 return;

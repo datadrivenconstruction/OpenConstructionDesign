@@ -90,6 +90,7 @@ pub struct Dialog<'o> {
     hud: bool,
     title_bar: bool,
     stable: bool,
+    mirrored: bool,
 }
 
 impl<'o> Dialog<'o> {
@@ -110,6 +111,7 @@ impl<'o> Dialog<'o> {
             hud: size == DialogSize::Hud,
             title_bar: true,
             stable: false,
+            mirrored: false,
         }
     }
 
@@ -165,6 +167,12 @@ impl<'o> Dialog<'o> {
         self
     }
 
+    /// Title on the right, close cross on the left, for a body laid out right to left.
+    pub fn mirrored(mut self, on: bool) -> Self {
+        self.mirrored = on;
+        self
+    }
+
     /// For a body that draws its own title row.
     pub fn no_title_bar(mut self) -> Self {
         self.title_bar = false;
@@ -205,6 +213,7 @@ impl<'o> Dialog<'o> {
             hud,
             title_bar,
             stable,
+            mirrored,
         } = self;
         let id = id.unwrap_or_else(|| Id::new(("ddc.dialog", key.as_str())));
         ddc_ui::z::window(ctx, id);
@@ -284,7 +293,7 @@ impl<'o> Dialog<'o> {
             // the header lives inside the width the class sets: it never widens the window
             let body = |ui: &mut egui::Ui| {
                 if let Some((text, closable)) = &header {
-                    crossed = dialog_header(ui, text, *closable);
+                    crossed = dialog_header(ui, text, *closable, mirrored);
                 }
                 if scroll || overflowed {
                     let top = ui.cursor().min.y;
@@ -391,10 +400,15 @@ pub const CROSS: &str = "\u{2715}";
 
 /// Window header: the title on the left in the dialog-title style, elided to the room it has,
 /// the close cross on the right when the window can close, a rule below. True on the cross.
-pub fn dialog_header(ui: &mut egui::Ui, title: &str, closable: bool) -> bool {
+pub fn dialog_header(ui: &mut egui::Ui, title: &str, closable: bool, mirrored: bool) -> bool {
     let th = ddc_ui::theme::of(ui.ctx());
     let mut crossed = false;
-    ui.horizontal(|ui| {
+    let layout = match mirrored {
+        true => Layout::right_to_left(egui::Align::Center),
+        false => Layout::left_to_right(egui::Align::Center),
+    };
+    let line = Vec2::new(ui.available_size_before_wrap().x, ui.spacing().interact_size.y);
+    ui.allocate_ui_with_layout(line, layout, |ui| {
         let cross_w = if closable {
             th.d().control + 4.0 + ui.spacing().item_spacing.x
         } else {
