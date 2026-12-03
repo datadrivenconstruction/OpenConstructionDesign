@@ -936,6 +936,11 @@ mod tests {
         assert_eq!(ed.model.wall_type_layers_full(id).unwrap(), ls, "the roles themselves are the same");
         ed.undo();
         assert_eq!(guessed(&ed), ls.len());
+        // a change of the name alone: no role is picked by hand
+        let mut d = draft(&ed);
+        d.name.push_str(" x");
+        assert!(apply(&mut ed, &mut d, false));
+        assert_eq!(guessed(&ed), 0);
     }
 
     #[test]

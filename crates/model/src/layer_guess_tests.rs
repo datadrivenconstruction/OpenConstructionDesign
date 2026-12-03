@@ -193,7 +193,8 @@ fn a_role_the_whole_type_is_guessed_by_is_not_taken_for_a_chosen_one() {
 }
 
 fn paste_type(from: &mut Model, t: i64, to: &mut Model) -> Vec<(LayerFn, bool)> {
-    let level = from.add_level("EG", 0.0).unwrap();
+    let known = from.sql().query_row("SELECT id FROM level WHERE name='EG'", [], |r| r.get(0)).ok();
+    let level = known.unwrap_or_else(|| from.add_level("EG", 0.0).unwrap());
     let w = crate::WallSpec { a: (0.0, 0.0), b: (5.0, 0.0), level, base_offset: 0.0, height: 3.0, wall_type: t, offset0: None };
     let wall = from.add_wall(&w).unwrap();
     let clip = from.clip_copy(&[("wall", wall)]).unwrap();
