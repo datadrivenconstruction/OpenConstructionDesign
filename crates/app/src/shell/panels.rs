@@ -124,7 +124,8 @@ impl EditorApp {
                 let off = crate::web_files::off(id);
                 let tone = widgets::MenuTone::Normal;
                 let resp = widgets::menu_item_icon(ui, &th, Some(*icon), &r.0, &r.1, tone, off.is_none());
-                if widgets::rich_tooltip(resp, &th, &r.0, &crate::web_files::tip(id, desc), "").clicked() {
+                let desc = &crate::web_files::tip(id, desc);
+                if widgets::rich_tooltip(resp, &th, &r.0, desc, "").clicked() {
                     fire.push((*id).into());
                     ui.close();
                 }
