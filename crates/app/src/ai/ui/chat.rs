@@ -128,10 +128,8 @@ fn views(
     let names = [labels[0].as_str(), labels[1].as_str(), labels[2].as_str()];
     view_tabs(ui, cx.th, &names, &mut st.tab);
     ui.add_space(space::XS);
-    card::line(ui, st, cx);
     if st.tab != 0 {
         // the other tabs draw no composer: the last focus it had is over
-        st.composer_focused = false;
         super::ctx_chips::strip(ui, st, cx, hot, acts);
     }
     if st.tab == 2 {
@@ -412,7 +410,6 @@ pub(super) fn dialog(
 ) {
     let state = state_of(st, f);
     // a composer that is no longer drawn has no focus either
-    st.composer_focused &= ui.memory(|m| m.has_focus(composer_id()));
     shortcuts(ui, st, cx, f, acts);
     card::set_active(ui.ctx(), st.card.in_card);
     if st.card.in_card {
@@ -473,7 +470,10 @@ pub(super) fn dialog(
                     .frame(Frame::new().inner_margin(Margin { top: space::XS as i8, right: ui.spacing().scroll.allocated_width() as i8, ..Margin::ZERO }))
                     .show_separator_line(false)
                     .resizable(false)
-                    .show_inside(ui, |ui| card::jump_pill(ui, cx, st.log.len()));
+                    .show_inside(ui, |_| {});
+                let m = ui.max_rect();
+                let over = egui::Rect::from_min_max(egui::pos2(m.left(), m.bottom() - 60.0), egui::pos2(m.right(), m.bottom() - 32.0));
+                ui.scope_builder(egui::UiBuilder::new().max_rect(over), |ui| card::jump_pill(ui, cx, st.log.len()));
             }
             if st.card.in_card && card::jump_wanted(ui.ctx()) {
                 area = area.vertical_scroll_offset(1.0e9);
@@ -487,7 +487,7 @@ pub(super) fn dialog(
             });
             if st.card.in_card {
                 // a question or a draft has its own place to be read from: no pill over its answers
-                let decide = pending.is_some() || !super::asks::waiting(&st.log).is_empty();
+                let decide = pending.is_some();
                 let away = if decide {
                     0.0
                 } else {
@@ -599,7 +599,7 @@ fn shortcuts(ui: &Ui, st: &mut PanelUi, cx: &Cx<'_>, f: &Facts, acts: &mut Vec<A
                 ui.memory_mut(|m| m.surrender_focus(id));
             }
         } else {
-            st.card.keep_esc = held;
+            st.card.keep_esc = held.filter(|_| false);
         }
     }
 }
@@ -1079,12 +1079,12 @@ fn suggestions(
     let (th, cat) = (cx.th, cx.cat);
     // the card grows with what it holds: what counts is the room the views leave it
     let room = match st.card.in_card {
-        true => (ui.clip_rect().height() + st.card.grow).min(ICON_ROOM - 1.0),
+        true => ui.clip_rect().height(),
         false => ui.clip_rect().height(),
     };
     let hint = format!("{} {}", cat.t("ai.start.hint"), cat.t("ai.state.idle.hint"));
     // a low card keeps its examples: the hint goes, and the plus under the input attaches too
-    let low = st.card.in_card && room < SHORT_ROOM;
+    let low = st.card.in_card && room < 0.0;
     if low {
         widgets::empty_state_compact(ui, th, &cat.t("ai.state.idle"), "");
     } else if room < SHORT_ROOM {
