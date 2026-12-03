@@ -567,3 +567,173 @@ fn a_long_name_stays_inside_the_panel() {
         }
     }
 }
+
+/// Languages of the open work section: two scripts wider than Latin, one right to left.
+const WORK_LANGS: [Lang; 5] = [Lang::En, Lang::Ru, Lang::De, Lang::Ja, Lang::Ar];
+
+/// The wall panel with work and facts of every kind, so the work section is open.
+fn work_app(lang: Lang) -> EditorApp {
+    use ddc_model::scope::{FactSource, FactSpec, IntentSpec, Subject};
+    let mut app = app_with(Pick::Wall, lang);
+    let sel = app.ed.selection.clone();
+    let Some(Sel::Wall(wall)) = sel.first().copied() else { panic!("no wall") };
+    let me = Subject::new("wall", wall);
+    let m = &mut app.ed.model;
+    let mut add = |text: &str, on: Subject| {
+        let spec = IntentSpec {
+            text: text.into(),
+            author: "Ann".into(),
+            at: 1_790_000_000,
+            on: vec![on],
+            ..Default::default()
+        };
+        m.add_intent(&spec).unwrap()
+    };
+    add("Keep the old brick visible, only clean it", me.clone());
+    add("Everything here must be dry before winter", Subject::project());
+    let off = add("Same colour as the stair", Subject::project());
+    m.set_intent_on(off, &[me.clone()], false).unwrap();
+    m.set_fact(&FactSpec::new(me.clone(), "damp height", "0.6", "m")).unwrap();
+    let mut f = FactSpec::new(me, "coats", "2", "");
+    f.source = FactSource::Assumed;
+    m.set_fact(&f).unwrap();
+    app.ed.reload().unwrap();
+    app.ed.selection = sel;
+    app
+}
+
+/// As `draw`, for the open work section: the scroll area is the dock's (its gutter included) and
+/// time runs on until the scroll bar is in. Also the texts that were cut short.
+fn draw_work(lang: Lang, width: f32, height: f32) -> (Drawn, Vec<String>) {
+    fn cut(s: &egui::Shape, out: &mut Vec<String>) {
+        match s {
+            egui::Shape::Text(t) if t.galley.elided => out.push(t.galley.text().to_string()),
+            egui::Shape::Vec(v) => v.iter().for_each(|x| cut(x, out)),
+            _ => {}
+        }
+    }
+    let mut app = work_app(lang);
+    let ctx = font_ctx();
+    ctx.enable_accesskit();
+    let mut out = Drawn {
+        texts: vec![],
+        panel: egui::Rect::NOTHING,
+        asked: width,
+        keys: vec![],
+        widgets: vec![],
+        probes: vec![],
+    };
+    let mut elided = vec![];
+    for i in 0..24 {
+        let raw = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(SCREEN.0, height))),
+            time: Some(f64::from(i) * 0.05),
+            ..egui::RawInput::default()
+        };
+        let mut got = 0.0;
+        let run = ctx.run(raw, |ctx| {
+            ctx.data_mut(|d| d.remove::<Vec<KeyRow>>(ui_kit::key_log_id()));
+            let _ = app.sh.theme.apply(ctx);
+            let t = tokens(&app.sh.theme);
+            got = ui_kit::side_panel(ctx, &t, width, |ui| {
+                let full = ui.available_width();
+                let scrolled = ui_kit::props_scrolled(ui);
+                let area = egui::ScrollArea::vertical()
+                    .id_salt("ddc-props.scroll")
+                    .auto_shrink([false, false])
+                    .show(ui, |ui| {
+                        ui_kit::props_gutter(ui, full, scrolled);
+                        app.props(ui, &t);
+                        ui_kit::props_gutter_end(ui);
+                    });
+                ui_kit::set_props_scrolled(ui, area.content_size.y > area.inner_rect.height() + 0.5);
+            });
+        });
+        out.panel = egui::Rect::from_min_max(egui::pos2(SCREEN.0 - got, 0.0), egui::pos2(SCREEN.0, height));
+        out.keys = ctx.data(|d| d.get_temp::<Vec<KeyRow>>(ui_kit::key_log_id())).unwrap_or_default();
+        out.widgets.clear();
+        out.texts.clear();
+        elided.clear();
+        for c in &run.shapes {
+            collect_texts(&c.shape, &mut out.texts);
+            cut(&c.shape, &mut elided);
+        }
+        for (_, node) in run.platform_output.accesskit_update.map(|u| u.nodes).unwrap_or_default() {
+            let (Some(b), true) = (node.bounds(), is_value_widget(node.role())) else {
+                continue;
+            };
+            let rect = egui::Rect::from_min_max(
+                egui::pos2(b.x0 as f32, b.y0 as f32),
+                egui::pos2(b.x1 as f32, b.y1 as f32),
+            );
+            if rect.width() >= 1.0 && rect.height() >= 1.0 {
+                let label = node.label().or_else(|| node.value()).unwrap_or("").to_string();
+                out.widgets.push((node.role(), label, rect));
+            }
+        }
+    }
+    out.probes = out
+        .keys
+        .iter()
+        .filter_map(|(k, _, _, _)| ui_kit::probed(&ctx, k).map(|r| (k.clone(), r)))
+        .collect();
+    (out, elided)
+}
+
+/// The open work section keeps the panel at its width, with and without the scroll bar.
+#[test]
+fn the_open_work_section_keeps_the_panel_width() {
+    let mut all = vec![];
+    for lang in WORK_LANGS {
+        for w in WIDTHS {
+            for h in [SCREEN.1, 3000.0] {
+                let (d, _) = crate::with_test_locale(lang, || draw_work(lang, w, h));
+                let title = crate::tr_in(lang, "scope.title", &[]);
+                if h > SCREEN.1 && !d.texts.iter().any(|(t, _)| t.to_lowercase().starts_with(&title.to_lowercase())) {
+                    all.push(format!("{lang:?} {w}: the section was not drawn"));
+                }
+                let bad = column_violations(&d);
+                if !bad.is_empty() {
+                    all.push(format!("{lang:?} {w} {h}: {}", bad.join("; ")));
+                }
+            }
+        }
+    }
+    assert!(all.is_empty(), "{}", all.join("\n"));
+}
+
+/// Hints of the empty work fields show whole, and "Remove" stays on the line of its neighbour.
+#[test]
+fn the_open_work_section_shows_hints_whole_and_buttons_on_one_line() {
+    let mut all = vec![];
+    for lang in WORK_LANGS {
+        for w in WIDTHS {
+            let (d, elided) = crate::with_test_locale(lang, || draw_work(lang, w, 3000.0));
+            let t = |k: &str| crate::tr_in(lang, k, &[]);
+            for k in ["scope.text_hint", "scope.fact_name", "scope.value", "scope.unit"] {
+                let want = t(k);
+                // right-to-left text may be drawn in its display order
+                let shown = ddc_ui::rtl::display(&want).into_owned();
+                let drawn = has_text(&d, &want) || has_text(&d, &shown);
+                if !drawn || elided.contains(&want) || elided.contains(&shown) {
+                    all.push(format!("{lang:?} {w}: hint {want:?} is cut or missing"));
+                }
+            }
+            let rows = |k: &str| -> Vec<egui::Rect> {
+                let want = t(k);
+                let shown = ddc_ui::rtl::display(&want).into_owned();
+                d.texts.iter().filter(|(x, _)| *x == want || *x == shown).map(|(_, r)| *r).collect()
+            };
+            for (left, n) in [("scope.not_here", 1), ("scope.confirm", 1)] {
+                let pairs = rows(left)
+                    .iter()
+                    .filter(|a| rows("scope.remove").iter().any(|b| (a.center().y - b.center().y).abs() < 1.0))
+                    .count();
+                if pairs < n {
+                    all.push(format!("{lang:?} {w}: {left} has no Remove on its line"));
+                }
+            }
+        }
+    }
+    assert!(all.is_empty(), "{}", all.join("\n"));
+}

@@ -279,6 +279,10 @@ pub fn set_ui_lang(l: ddc_ui::i18n::Lang) {
 /// language. Text that lands on sheets, schedules or exports takes `doc_lang::doc_lang` instead.
 pub fn flag_lang(ru: bool) -> ddc_ui::i18n::Lang {
     use ddc_ui::i18n::Lang;
+    #[cfg(test)]
+    if let Some(l) = LOCALE_HERE.with(std::cell::Cell::get) {
+        return l;
+    }
     match (ru, ui_lang()) {
         (true, _) => Lang::Ru,
         (false, Lang::Ru) => Lang::En,
@@ -341,6 +345,20 @@ thread_local! {
     static LANG_HERE: std::cell::Cell<Option<bool>> = const { std::cell::Cell::new(None) };
     // set by the test helpers below: frames (`set_ui_lang`) then leave LANG_HERE alone
     static LANG_PIN: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+#[cfg(test)]
+thread_local! {
+    static LOCALE_HERE: std::cell::Cell<Option<ddc_ui::i18n::Lang>> = const { std::cell::Cell::new(None) };
+}
+
+/// Test only: `f` with the texts of any locale on this thread; the global language stays.
+#[cfg(test)]
+pub(crate) fn with_test_locale<R>(l: ddc_ui::i18n::Lang, f: impl FnOnce() -> R) -> R {
+    let prev = LOCALE_HERE.with(|c| c.replace(Some(l)));
+    let out = with_test_lang(l == ddc_ui::i18n::Lang::Ru, f);
+    LOCALE_HERE.with(|c| c.set(prev));
+    out
 }
 
 /// Test only: the UI language of this thread alone, so parallel tests keep the global flag.
