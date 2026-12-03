@@ -13,7 +13,7 @@ use crate::geom_props::{Effect, Get, Row, Set, Unit};
 use crate::{tr, ui_kit};
 use ddc_geom::mep::apply_slope;
 use ddc_geom::v3;
-use ddc_model::{Error, MepDomain, MepShape, Model, PipeMaterial};
+use ddc_model::{Error, MepDomain, MepShape, Model, ModifyError, PipeMaterial};
 
 /// Index 0 is "no material"; the rest follow `PipeMaterial::ALL`.
 pub const MATERIALS: &[&str] = &[
@@ -32,10 +32,22 @@ fn refuse<T>(msg: String) -> Result<T, Error> {
     Err(Error::Invalid(msg))
 }
 
-/// Text of a model error in the interface language: `mep.err.*` keys become sentences.
+/// Text of a model error in the interface language: `mep.err.*` keys become sentences, and so
+/// do the reasons why a line element cannot be cut or moved.
 pub fn explain(e: &Error) -> String {
     match e {
         Error::Invalid(k) if k.starts_with("mep.err.") => tr(k, &[]),
+        Error::Modify(ModifyError::Parallel) => tr("tr.parallel", &[]),
+        Error::Modify(ModifyError::Line(key, what)) => {
+            // "wall 5": the table gets its name
+            let name = match what.split_once(' ') {
+                Some((t, id)) => format!("{} {id}", crate::level_ask::kind_name(crate::ui_lang_now(), t)),
+                None => what.clone(),
+            };
+            let k = format!("modify_ops.line.{key}");
+            let s = tr(&k, &[("what", &name)]);
+            if s == k { e.to_string() } else { s }
+        }
         e => e.to_string(),
     }
 }

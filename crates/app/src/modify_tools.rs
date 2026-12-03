@@ -16,7 +16,7 @@ use crate::ui_kit as kit;
 use crate::ui_kit::Tokens;
 use crate::interact::sessions::modify;
 use ddc_geom::{v2, V2};
-use ddc_model::{AlignEdge, Model, Reference, Spacing, Target};
+use ddc_model::{AlignEdge, LineAt, Model, Reference, Spacing, Target};
 use egui::{self, Color32, Pos2, Stroke};
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
@@ -30,6 +30,9 @@ use distribute::{DistOut, DistTool};
 #[path = "tools/match_type.rs"]
 pub mod match_type;
 use match_type::{MatchOut, MatchTool};
+#[cfg(test)]
+#[path = "tools/line_tools_tests.rs"]
+mod line_tools_tests;
 #[path = "tools/tags.rs"]
 pub mod tags;
 use tags::{AnnMode, AnnOut, AnnTool, TagAllDlg, TagEdit};
@@ -149,6 +152,8 @@ pub struct ModTool {
     pub pts: Vec<V2>,
     /// Picked walls (trim, boundary, align reference, mirror axis).
     pub walls: Vec<i64>,
+    /// Picked line element that is not a wall (the same roles as `walls`).
+    line: Option<LineAt>,
     pub input: String,
     /// Decimal mark of the language `input` is read in (set by the panel that shows the tool).
     pub mark: crate::units::DecimalMark,
@@ -288,6 +293,85 @@ pub fn wall_at(ed: &Editor, p: V2, r: f64) -> Option<i64> {
         })
 }
 
+/// The line a click of a line tool means: a selected one first, then a wall, else the line
+/// element whose axis is nearest.
+fn line_at(ed: &Editor, p: V2, r: f64) -> Option<Target> {
+    let found: Vec<(Sel, Target)> = selection::candidates(ed, p, r, |_| true)
+        .into_iter()
+        .filter_map(|c| match c.as_slice() {
+            [s] => Some((*s, target(*s)?)),
+            _ => None,
+        })
+        .collect();
+    let wall = |t: &Target| matches!(t, Target::Wall(_));
+    let mut lines: Vec<(Sel, Target, f64)> = found
+        .iter()
+        .filter(|x| !wall(&x.1))
+        .filter_map(|&(s, t)| Some((s, t, ed.model.line_axis(t)?.distance((p.x, p.y)))))
+        .collect();
+    lines.sort_by(|a, b| a.2.total_cmp(&b.2));
+    let picked = lines.iter().find(|x| ed.selection.contains(&x.0)).map(|x| x.1);
+    picked
+        .or_else(|| found.iter().map(|x| x.1).find(wall))
+        .or_else(|| lines.first().map(|x| x.1))
+}
+
+/// Table and id of a line element that is not a wall.
+fn line_key(t: Target) -> Option<(&'static str, i64)> {
+    Some(match t {
+        Target::Beam(i) => ("beam", i),
+        Target::Brace(i) => ("brace", i),
+        Target::MepRun(i) => ("mep_run", i),
+        Target::Railing(i) => ("railing", i),
+        Target::StripFooting(i) => ("strip_footing", i),
+        Target::Curtain(i) => ("curtain_wall", i),
+        Target::RoomSep(i) => ("room_sep", i),
+        Target::Grid(i) => ("grid", i),
+        Target::RefPlane(i) => ("ref_plane", i),
+        Target::Ramp(i) => ("ramp", i),
+        _ => return None,
+    })
+}
+
+/// The slab under a point and whether the point is inside its outline.
+fn slab_at(ed: &Editor, p: V2, r: f64) -> Option<(i64, bool)> {
+    selection::candidates(ed, p, r, |_| true)
+        .into_iter()
+        .find_map(|c| match c.as_slice() {
+            [s @ Sel::Slab(id)] => {
+                let o = selection::outlines(ed, *s);
+                Some((*id, o.iter().any(|o| selection::inside_poly(p, o))))
+            }
+            _ => None,
+        })
+}
+
+/// Points to draw a line element, `at` is the part between two stations.
+fn line_pts(l: &ddc_model::Line, at: Option<(f64, f64)>) -> Vec<V2> {
+    let l = match at {
+        Some((a, b)) => l.part(a, b),
+        None => l.clone(),
+    };
+    match l.arc() {
+        Some(a) => (0..=32)
+            .map(|k| a.point_at(a.length() * f64::from(k) / 32.0))
+            .collect(),
+        None => l.pts.iter().map(|p| v2(p.0, p.1)).collect(),
+    }
+}
+
+/// Where a split puts its cut: at the click, or at the typed distance from the nearer end.
+fn split_point(l: &ddc_model::Line, p: V2, typed: Option<f64>) -> (f64, f64) {
+    let s = l.station((p.x, p.y));
+    let s = match typed {
+        Some(v) if s <= l.plan_len() / 2.0 => v,
+        Some(v) => l.plan_len() - v,
+        None => s,
+    };
+    let q = l.point(s);
+    (q.0, q.1)
+}
+
 fn axis(ed: &Editor, id: i64) -> Option<(V2, V2)> {
     ed.walls.iter().find(|w| w.id == id).map(|w| (w.a, w.b))
 }
@@ -310,6 +394,7 @@ impl ModTool {
             selecting: op.needs_selection() && sel.is_empty(),
             pts: vec![],
             walls: vec![],
+            line: None,
             input: String::new(),
             mark: crate::units::ui_decimal_mark(),
             cursor: v2(0.0, 0.0),
@@ -404,10 +489,199 @@ impl ModTool {
             Op::Mirror => ["pick", "second"][n.min(1)],
             Op::Split if self.opts.parts >= 2 => "parts",
             Op::Offset | Op::Split => "pick",
-            Op::Trim | Op::Align => ["first", "second"][self.walls.len().min(1)],
-            Op::Extend => ["boundary", "target"][self.walls.len().min(1)],
+            Op::Trim | Op::Align => ["first", "second"][usize::from(self.picked())],
+            Op::Extend => ["boundary", "target"][usize::from(self.picked())],
             Op::Scale => ["first", "second", "third"][n.min(2)],
         }
+    }
+
+    /// The first line of trim, extend or align is picked.
+    fn picked(&self) -> bool {
+        !self.walls.is_empty() || self.line.is_some()
+    }
+
+    fn drop_picked(&mut self) {
+        self.walls.clear();
+        self.line = None;
+    }
+
+    /// Keeps the first line of a two-line tool.
+    fn pick_first(&mut self, t: Target, p: V2) {
+        match t {
+            Target::Wall(w) => self.walls.push(w),
+            of => {
+                self.line = Some(LineAt {
+                    of,
+                    at: (p.x, p.y),
+                })
+            }
+        }
+    }
+
+    /// The first line and its click; a wall is straight, so its middle serves without a click.
+    fn first_line(&self, ed: &Editor) -> Option<LineAt> {
+        let Some(&w) = self.walls.first() else {
+            return self.line;
+        };
+        let at = match self.pts.first() {
+            Some(q) => *q,
+            None => {
+                let (a, b) = axis(ed, w)?;
+                (a + b) * 0.5
+            }
+        };
+        Some(LineAt {
+            of: Target::Wall(w),
+            at: (at.x, at.y),
+        })
+    }
+
+    fn no_line() -> Out {
+        Out::Refused(crate::tr("modify_ops.op.pick_wall", &[]))
+    }
+
+    fn click_trim(&mut self, ed: &mut Editor, p: V2) -> Out {
+        let Some(t) = line_at(ed, p, self.r) else {
+            return Self::no_line();
+        };
+        let Some(first) = self.first_line(ed) else {
+            self.pick_first(t, p);
+            self.pts.clear();
+            self.pts.push(p);
+            return Out::Nothing;
+        };
+        self.drop_picked();
+        self.pts.clear();
+        let c2 = (p.x, p.y);
+        let f = match (first.of, t) {
+            (Target::Wall(a), Target::Wall(b)) => {
+                op_fn(move |m| m.trim_corner_at(a, b, Some(first.at), Some(c2)))
+            }
+            _ => op_fn(move |m| m.trim_line(first, LineAt { of: t, at: c2 })),
+        };
+        self.run(ed, f, true)
+    }
+
+    fn click_extend(&mut self, ed: &mut Editor, p: V2) -> Out {
+        let Some(t) = line_at(ed, p, self.r) else {
+            return Self::no_line();
+        };
+        let Some(first) = self.first_line(ed) else {
+            self.pick_first(t, p);
+            return Out::Nothing;
+        };
+        let click = (p.x, p.y);
+        let f = match (first.of, t) {
+            (Target::Wall(b), Target::Wall(w)) => {
+                let (Some((a0, a1)), Some((b0, b1))) = (axis(ed, w), axis(ed, b)) else {
+                    return Self::no_line();
+                };
+                let (d1, d2) = (a1 - a0, b1 - b0);
+                if w == b || (d1.x * d2.y - d1.y * d2.x).abs() <= 1e-9 * d1.len() * d2.len() {
+                    // the boundary stays selected for the next pick
+                    return Out::Error(crate::tr("tr.parallel", &[]));
+                }
+                op_fn(move |m| m.trim_to_at(w, Reference::Wall(b), Some(click)))
+            }
+            _ => op_fn(move |m| m.extend_line(LineAt { of: t, at: click }, first)),
+        };
+        let kept = (self.walls.clone(), self.line);
+        let out = self.run(ed, f, true);
+        if matches!(out, Out::Error(_)) {
+            (self.walls, self.line) = kept;
+        }
+        out
+    }
+
+    fn click_align(&mut self, ed: &mut Editor, p: V2) -> Out {
+        let Some(t) = line_at(ed, p, self.r) else {
+            return Self::no_line();
+        };
+        let Some(first) = self.first_line(ed) else {
+            let bent = ed.model.line_axis(t).is_some_and(|l| l.bulge != 0.0);
+            if bent && !matches!(t, Target::Wall(_)) {
+                return Out::Refused(crate::tr("modify_ops.line.curved", &[]));
+            }
+            self.pick_first(t, p);
+            return Out::Nothing;
+        };
+        let line = match first.of {
+            Target::Wall(w) => axis(ed, w).map(|(a, b)| ((a.x, a.y), (b.x, b.y))),
+            of => ed.model.line_axis(of).map(|l| l.piece(first.at)),
+        };
+        self.drop_picked();
+        let Some((a, b)) = line else {
+            return Self::no_line();
+        };
+        let e = match t {
+            Target::Wall(w) => AlignEdge::WallAxis(w),
+            of => AlignEdge::LineAxis(of, (p.x, p.y)),
+        };
+        self.run(ed, op_fn(move |m| m.align(e, a, b)), true)
+    }
+
+    /// The offset a click at `p` makes: a parallel copy of a line, or a slab outline moved to
+    /// the side of the click.
+    fn offset_op(&self, ed: &Editor, p: V2, dist: f64) -> Option<OpFn> {
+        let Some(t) = line_at(ed, p, self.r) else {
+            let (id, inside) = slab_at(ed, p, self.r)?;
+            let d = if inside { -dist } else { dist };
+            return Some(op_fn(move |m| m.offset_slab(id, d)));
+        };
+        if let Target::Wall(w) = t {
+            let (a, b) = axis(ed, w)?;
+            let d = b - a;
+            let left = d.x * (p.y - a.y) - d.y * (p.x - a.x) > 0.0;
+            return Some(op_fn(move |m| m.offset_wall(w, dist, left).map(|_| ())));
+        }
+        let (kind, id) = line_key(t)?;
+        let left = ed.model.line_axis(t)?.left_of((p.x, p.y));
+        Some(op_fn(move |m| m.offset_line(kind, id, dist, left).map(|_| ())))
+    }
+
+    fn click_split(&mut self, ed: &mut Editor, p: V2) -> Out {
+        let Some(t) = line_at(ed, p, self.r) else {
+            return Self::no_line();
+        };
+        let n = self.opts.parts;
+        let Target::Wall(w) = t else {
+            let (Some((kind, id)), Some(l)) = (line_key(t), ed.model.line_axis(t)) else {
+                return Self::no_line();
+            };
+            if n >= 2 {
+                return self.run(ed, op_fn(move |m| m.divide_line(kind, id, n).map(|_| ())), true);
+            }
+            let typed = self.parse(ed);
+            if typed.is_some() {
+                self.input.clear();
+            }
+            let at = split_point(&l, p, typed);
+            return self.run(ed, op_fn(move |m| m.split_line(kind, id, at).map(|_| ())), true);
+        };
+        if n >= 2 {
+            return self.run(ed, op_fn(move |m| m.divide_wall(w, n).map(|_| ())), true);
+        }
+        let Some((a, b)) = axis(ed, w) else {
+            return Self::no_line();
+        };
+        let at = match self.parse(ed) {
+            Some(v) => {
+                self.input.clear();
+                let (e, o) = if (p - a).len() <= (p - b).len() {
+                    (a, b)
+                } else {
+                    (b, a)
+                };
+                let d = o - e;
+                e + d * (v / d.len().max(1e-12))
+            }
+            None => crate::snap::closest_on_segment(p, a, b).0,
+        };
+        self.run(
+            ed,
+            op_fn(move |m| m.split_wall_at(w, (at.x, at.y)).map(|_| ())),
+            true,
+        )
     }
 
     /// The cursor with "Constrain" applied (0/90 degrees from the last point).
@@ -479,18 +753,28 @@ impl ModTool {
             }
             (Op::Offset, _) => {
                 let p = self.cursor;
-                let w = wall_at(ed, p, self.r)?;
-                let (a, b) = axis(ed, w)?;
-                let d = b - a;
-                let left = d.x * (p.y - a.y) - d.y * (p.x - a.x) > 0.0;
                 let dist = self.parse(ed).unwrap_or(self.opts.dist);
-                let key = Key::new("offset")
-                    .h(ed.model.change_head())
-                    .h(w).h(left).f(dist).done();
+                let key = match line_at(ed, p, self.r) {
+                    Some(Target::Wall(w)) => {
+                        let (a, b) = axis(ed, w)?;
+                        let d = b - a;
+                        let left = d.x * (p.y - a.y) - d.y * (p.x - a.x) > 0.0;
+                        Key::new("offset").h(ed.model.change_head()).h(w).h(left).f(dist).done()
+                    }
+                    Some(t) => {
+                        let left = ed.model.line_axis(t)?.left_of((p.x, p.y));
+                        Key::new("offset").h(ed.model.change_head()).h(t).h(left).f(dist).done()
+                    }
+                    None => {
+                        let (id, inside) = slab_at(ed, p, self.r)?;
+                        let k = Key::new("offset").h(ed.model.change_head());
+                        k.h(("slab", id)).h(inside).f(dist).done()
+                    }
+                };
                 Some(Ask {
                     key,
                     field: Field::Distance,
-                    op: op_fn(move |m| m.offset_wall(w, dist, left).map(|_| ())),
+                    op: self.offset_op(ed, p, dist)?,
                     size: 1,
                 })
             }
@@ -794,107 +1078,15 @@ impl ModTool {
                     self.opts.dist = v;
                     self.input.clear();
                 }
-                let Some(w) = wall_at(ed, p, self.r) else {
-                    return Out::Refused(crate::tr("modify_ops.op.pick_wall", &[]));
-                };
-                let (a, b) = axis(ed, w).expect("wall");
-                let d = b - a;
-                let left = d.x * (p.y - a.y) - d.y * (p.x - a.x) > 0.0;
-                let dist = self.opts.dist;
-                self.run(
-                    ed,
-                    op_fn(move |m| m.offset_wall(w, dist, left).map(|_| ())),
-                    true,
-                )
-            }
-            Op::Trim => {
-                let Some(w) = wall_at(ed, p, self.r) else {
-                    return Out::Nothing;
-                };
-                if self.walls.is_empty() {
-                    self.walls.push(w);
-                    self.pts.clear();
-                    self.pts.push(p);
-                    return Out::Nothing;
+                match self.offset_op(ed, p, self.opts.dist) {
+                    Some(f) => self.run(ed, f, true),
+                    None => Out::Refused(crate::tr("modify_ops.op.pick_offset", &[])),
                 }
-                let w1 = self.walls[0];
-                let c1 = self.pts.first().map(|q| (q.x, q.y));
-                self.walls.clear();
-                self.pts.clear();
-                let c2 = (p.x, p.y);
-                self.run(ed, op_fn(move |m| m.trim_corner_at(w1, w, c1, Some(c2))), true)
             }
-            Op::Extend => {
-                let Some(w) = wall_at(ed, p, self.r) else {
-                    return Out::Nothing;
-                };
-                let Some(&b) = self.walls.first() else {
-                    self.walls.push(w);
-                    return Out::Nothing;
-                };
-                let (Some((a0, a1)), Some((b0, b1))) = (axis(ed, w), axis(ed, b)) else {
-                    return Out::Nothing;
-                };
-                let (d1, d2) = (a1 - a0, b1 - b0);
-                if w == b || (d1.x * d2.y - d1.y * d2.x).abs() <= 1e-9 * d1.len() * d2.len() {
-                    // the boundary stays selected for the next pick
-                    return Out::Error(crate::tr("tr.parallel", &[]));
-                }
-                let click = (p.x, p.y);
-                let out = self.run(
-                    ed,
-                    op_fn(move |m| m.trim_to_at(w, Reference::Wall(b), Some(click))),
-                    true,
-                );
-                if matches!(out, Out::Error(_)) {
-                    self.walls = vec![b];
-                }
-                out
-            }
-            Op::Split => {
-                let Some(w) = wall_at(ed, p, self.r) else {
-                    return Out::Refused(crate::tr("modify_ops.op.pick_wall", &[]));
-                };
-                if self.opts.parts >= 2 {
-                    let n = self.opts.parts;
-                    return self.run(ed, op_fn(move |m| m.divide_wall(w, n).map(|_| ())), true);
-                }
-                let (a, b) = axis(ed, w).expect("wall");
-                let at = match self.parse(ed) {
-                    Some(v) => {
-                        self.input.clear();
-                        let (e, o) = if (p - a).len() <= (p - b).len() {
-                            (a, b)
-                        } else {
-                            (b, a)
-                        };
-                        let d = o - e;
-                        e + d * (v / d.len().max(1e-12))
-                    }
-                    None => crate::snap::closest_on_segment(p, a, b).0,
-                };
-                self.run(
-                    ed,
-                    op_fn(move |m| m.split_wall_at(w, (at.x, at.y)).map(|_| ())),
-                    true,
-                )
-            }
-            Op::Align => {
-                let Some(w) = wall_at(ed, p, self.r) else {
-                    return Out::Nothing;
-                };
-                let Some(&rf) = self.walls.first() else {
-                    self.walls.push(w);
-                    return Out::Nothing;
-                };
-                let (a, b) = axis(ed, rf).expect("wall");
-                self.walls.clear();
-                self.run(
-                    ed,
-                    op_fn(move |m| m.align(AlignEdge::WallAxis(w), (a.x, a.y), (b.x, b.y))),
-                    true,
-                )
-            }
+            Op::Trim => self.click_trim(ed, p),
+            Op::Extend => self.click_extend(ed, p),
+            Op::Split => self.click_split(ed, p),
+            Op::Align => self.click_align(ed, p),
         }
     }
 
@@ -1002,7 +1194,7 @@ impl ModTool {
             }
             Err(e) => {
                 self.pts.clear();
-                self.walls.clear();
+                self.drop_picked();
                 Out::Error(crate::tr("modify_ops.op.failed", &[("why", &crate::elem::mep::explain(&e))]))
             }
         }
@@ -1037,7 +1229,7 @@ impl ModTool {
             }
             Err(e) => {
                 self.pts.clear();
-                self.walls.clear();
+                self.drop_picked();
                 Out::Error(crate::tr("modify_ops.op.failed", &[("why", &crate::elem::mep::explain(&e))]))
             }
         }
@@ -1063,7 +1255,7 @@ impl ModTool {
             // model error: the state does not change, points are reset, the tool stays
             Err(e) => {
                 self.pts.clear();
-                self.walls.clear();
+                self.drop_picked();
                 Out::Error(crate::tr("modify_ops.op.failed", &[("why", &crate::elem::mep::explain(&e))]))
             }
         }
@@ -1153,11 +1345,11 @@ impl ModTool {
     /// Esc: the 1st resets points (the tool stays), the 2nd exits.
     pub fn escape(&mut self) -> Out {
         let auto_center = self.op == Op::Rotate && self.pts.len() == 1;
-        if (self.pts.is_empty() || auto_center) && self.walls.is_empty() && self.input.is_empty() {
+        if (self.pts.is_empty() || auto_center) && !self.picked() && self.input.is_empty() {
             return Out::Exit;
         }
         self.pts.clear();
-        self.walls.clear();
+        self.drop_picked();
         self.input.clear();
         Out::Nothing
     }
@@ -2314,6 +2506,10 @@ fn draw_tool(
             p.line_segment([to_s(a), to_s(b)], Stroke::new(3.0, temp));
         }
     }
+    if let Some(l) = tool.line.and_then(|x| ed.model.line_axis(x.of)) {
+        let pts = line_pts(&l, None).into_iter().map(to_s).collect();
+        p.add(egui::Shape::line(pts, Stroke::new(3.0, temp)));
+    }
     if let Some(f) = tool.xf(ed) {
         draw_ghost(p, ed, &tool.targets, &*f, to_s, col);
     }
@@ -2393,7 +2589,9 @@ fn draw_tool(
             }
         }
         (Op::Offset, _) => {
-            if let Some((a, b)) = wall_at(ed, c, tool.r).and_then(|w| axis(ed, w)) {
+            let hit = line_at(ed, c, tool.r);
+            if let Some(Target::Wall(w)) = hit {
+                let Some((a, b)) = axis(ed, w) else { return };
                 let d = b - a;
                 let n = v2(-d.y, d.x) * (1.0 / d.len().max(1e-12));
                 let left = d.x * (c.y - a.y) - d.y * (c.x - a.x) > 0.0;
@@ -2403,10 +2601,18 @@ fn draw_tool(
                     -tool.opts.dist
                 };
                 dash(a + o, b + o);
+            } else if let Some(l) = hit.and_then(|t| ed.model.line_axis(t)) {
+                let left = l.left_of((c.x, c.y));
+                let d = if left { tool.opts.dist } else { -tool.opts.dist };
+                if let Some(o) = l.offset(d) {
+                    line_pts(&o, None).windows(2).for_each(|w| dash(w[0], w[1]));
+                }
             }
         }
         (Op::Split, _) => {
-            if let Some((a, b)) = wall_at(ed, c, tool.r).and_then(|w| axis(ed, w)) {
+            let hit = line_at(ed, c, tool.r);
+            if let Some(Target::Wall(w)) = hit {
+                let Some((a, b)) = axis(ed, w) else { return };
                 let d = b - a;
                 let n = v2(-d.y, d.x) * (0.3 / d.len().max(1e-12));
                 let k = tool.opts.parts;
@@ -2418,6 +2624,24 @@ fn draw_tool(
                 };
                 for q in cuts {
                     p.line_segment([to_s(q - n), to_s(q + n)], Stroke::new(2.0, temp));
+                }
+            } else if let Some(l) = hit.and_then(|t| ed.model.line_axis(t)) {
+                let (k, full) = (tool.opts.parts, l.plan_len());
+                let cuts: Vec<f64> = if k >= 2 {
+                    (1..k).map(|i| full * i as f64 / k as f64).collect()
+                } else {
+                    vec![l.station((c.x, c.y))]
+                };
+                for s in cuts {
+                    // the axis direction at the cut, from a short piece around it
+                    let h = full * 1e-3;
+                    let q = l.part((s - h).max(0.0), (s + h).min(full)).pts;
+                    let (a, b) = (q[0], q[q.len() - 1]);
+                    let d = v2(b.0 - a.0, b.1 - a.1);
+                    let n = v2(-d.y, d.x) * (0.3 / d.len().max(1e-12));
+                    let at = l.point(s);
+                    let at = v2(at.0, at.1);
+                    p.line_segment([to_s(at - n), to_s(at + n)], Stroke::new(2.0, temp));
                 }
             }
         }
