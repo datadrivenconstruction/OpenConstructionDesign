@@ -1020,7 +1020,10 @@ impl PanelUi {
         let profile = self.active().cloned().or_else(connect::default_profile);
         let host = match connect::gate(&app.ed.model, profile.as_ref(), self.once_host.as_deref()) {
             // the question waits in the chat with the connect card under it
-            Gate::NoProfile => return,
+            Gate::NoProfile => {
+                self.settings_open = true;
+                return;
+            }
             Gate::LocalBlocked => {
                 self.local_wait = true;
                 return;

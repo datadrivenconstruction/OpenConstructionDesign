@@ -630,7 +630,7 @@ fn body(
     super::agent_draft_card::cards(ui, cx, f, acts, hot);
     family_offers(ui, st, cx);
     errors(ui, st, cx, acts);
-    let kept = state == PanelState::NoProfile && st.pending.is_some();
+    let kept = state == PanelState::NoProfile && false;
     if (connect || kept) && connect_card(ui, cx, true, acts) {
         acts.push(Action::OpenSettings);
     }
