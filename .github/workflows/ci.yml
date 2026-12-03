@@ -32,8 +32,7 @@ jobs:
             echo "CONTACT run=$on exit=$rc (124 = it ran the whole time) calls=$(wc -l < net$on.txt) inet=$(grep -cE 'AF_INET6?[,}]' net$on.txt || true)"
             grep -E 'AF_INET' net$on.txt | head -20 || true
             tail -5 out$on.txt
-            echo "SETTINGS $(grep -rH erp_link "$XDG_CONFIG_HOME" | head -3 | tr '
-' ' ')"
+            echo SETTINGS $(grep -rH erp_link "$XDG_CONFIG_HOME" | head -3)
             for f in $(grep -rl erp_link "$XDG_CONFIG_HOME" 2>/dev/null); do sed -i 's/erp_link=0/erp_link=1/' "$f"; done
           done
   draft:
