@@ -1355,7 +1355,10 @@ fn log(
             Entry::Note(key) => {
                 kit::caption(ui, th, &cat.t(key));
             }
-            Entry::Applied(r) => super::receipt::card(ui, cx, r, undo_top, acts, hot),
+            Entry::Applied(r) => {
+                super::receipt::card(ui, cx, r, undo_top, acts, hot);
+                super::result_tabs::strip(ui, cx, &st.result, r, acts, hot);
+            }
             Entry::Redraft(n) => {
                 kit::caption(ui, th, &n.history(cat));
             }
