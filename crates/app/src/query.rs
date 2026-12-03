@@ -1989,7 +1989,30 @@ fn el_extra(r: &Row, env: &Env, ru: bool) -> Extra {
 /// Palette rows for a query: "Select: …", "Change …", elements, views, levels, filters.
 /// The second value says whether to show them above commands.
 pub fn extras(ed: &Editor, q: &str, ru: bool) -> (Vec<Extra>, bool) {
-    let t = q.trim();
+    extras_as(ed, q, q, ru)
+}
+
+/// The query's word for what `q` names: in every language the name of a tool also finds its
+/// elements. The text itself when no tool has this name.
+fn element_word(cat: &ddc_ui::Catalog, reg: &ddc_ui::Registry, q: &str) -> String {
+    let want = q.trim().to_lowercase();
+    if !want.is_empty() && cat_word(&want).is_none() {
+        for c in reg.all() {
+            let key = c.label_key();
+            if cat.t(&key).to_lowercase() == want {
+                let en = cat.t_in(ddc_ui::Lang::En, &key).to_lowercase();
+                if cat_word(&en).is_some() {
+                    return en;
+                }
+            }
+        }
+    }
+    q.to_string()
+}
+
+/// As [`extras`]; elements are asked for with `word`, all else with `q`.
+fn extras_as(ed: &Editor, q: &str, word: &str, ru: bool) -> (Vec<Extra>, bool) {
+    let mut t = q.trim();
     let tr = |k: &str| crate::tr_lang(ru, k, &[]);
     let mut v: Vec<Extra> = vec![];
     let filters = saved(ed);
@@ -2007,6 +2030,7 @@ pub fn extras(ed: &Editor, q: &str, ru: bool) -> (Vec<Extra>, bool) {
     let env = Env::of(ed);
     let rs = rows(ed);
     let mut first = false;
+    let typed = std::mem::replace(&mut t, word.trim());
     match parse(t) {
         Ok(qq) => {
             let all_sel = qq.expr == Expr::And(vec![]);
@@ -2092,6 +2116,7 @@ pub fn extras(ed: &Editor, q: &str, ru: bool) -> (Vec<Extra>, bool) {
             icon: "warning".into(),
         }),
     }
+    t = typed;
     // library families by name, in the language of the UI and by synonym ("bed")
     if t.chars().count() >= 2 {
         let lang = crate::flag_lang(ru);
@@ -2203,7 +2228,8 @@ pub fn palette_feed(app: &mut EditorApp, ctx: &egui::Context) {
     // `@wall` asks for elements: the query language reads the text after the prefix
     let (sc, rest) = ddc_ui::widgets::palette::scope(&q);
     let eq = if sc == ddc_ui::widgets::palette::Scope::Elements { rest } else { q.as_str() };
-    let (mut ex, mut first) = extras(&app.ed, eq, ru);
+    let word = element_word(&app.sh.cat, &app.sh.reg, eq);
+    let (mut ex, mut first) = extras_as(&app.ed, eq, &word, ru);
     let (catch_all, last) = crate::ai::ui::palette_ai(app, &q).merge(&mut ex, &mut first);
     // keys of the running step on top, while nothing is typed
     let now = if q.trim().is_empty() { crate::interact::hints::palette_rows(&app.ed) } else { vec![] };
@@ -2755,12 +2781,16 @@ mod tests {
     #[test]
     fn the_name_of_a_tool_and_enter_start_that_tool() {
         use ddc_ui::i18n::{Catalog, Lang};
-        for lang in [Lang::En, Lang::De, Lang::Es] {
+        use ddc_ui::widgets::palette::Item;
+        let mut orders = vec![];
+        for lang in [Lang::En, Lang::De, Lang::Es, Lang::Ar] {
             let mut a = crate::shell::EditorApp::new(Editor::new_in_memory_in(lang).unwrap(), None, "t".into());
             a.sh.cat = Catalog::new(lang);
             a.chrome.start.open = false;
             a.chrome.onboard.quiet = true;
             a.welcome_closed = true;
+            a.ed.commit_walls(vec![(ddc_geom::v2(0.0, 0.0), ddc_geom::v2(6.0, 0.0)), (ddc_geom::v2(6.0, 0.0), ddc_geom::v2(6.0, 4.0))]);
+            a.ed.set_mode(crate::wall_tool::Mode::Select);
             let ctx = egui::Context::default();
             let mut t = 0.0;
             let mut frame = |a: &mut crate::shell::EditorApp, events: Vec<egui::Event>| {
@@ -2779,6 +2809,15 @@ mod tests {
             for _ in 0..4 {
                 frame(&mut a, vec![]);
             }
+            let p = &a.sh.palette;
+            let it = p.items(&a.sh.reg, &a.sh.cat);
+            assert_eq!(it[0], Item::Cmd("arch.wall".into()), "{lang:?}");
+            let found = |i: &Item| matches!(i, Item::Extra(k) if p.extras[*k].key.starts_with("@q:"));
+            assert!(found(&it[1]), "{lang:?}: the walls are not right below the tool");
+            orders.push(it.iter().take(5).map(|i| match i {
+                Item::Extra(k) => p.extras[*k].key.clone(),
+                Item::Cmd(id) => id.clone(),
+            }).collect::<Vec<_>>());
             let enter = |pressed| egui::Event::Key {
                 key: egui::Key::Enter,
                 physical_key: Some(egui::Key::Enter),
@@ -2790,6 +2829,8 @@ mod tests {
             frame(&mut a, vec![]);
             assert_eq!(a.active_command(), Some("arch.wall"), "{lang:?}");
         }
+        assert!(orders.windows(2).all(|w| w[0] == w[1] || (w[0].len() == w[1].len()
+            && w[0].iter().zip(&w[1]).all(|(a, b)| a.to_lowercase() == b.to_lowercase()))), "{orders:?}");
     }
 
     #[test]

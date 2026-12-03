@@ -180,14 +180,11 @@ impl Palette {
         } else {
             cmds.chain(extras).collect()
         };
-        // a command whose name is the typed text stands before the families
-        let fam = v.iter().position(|i| matches!(i, Item::Extra(k) if self.extras[*k].key.starts_with("@fam:")));
-        let named = v.iter().position(|i| matches!(i, Item::Cmd(id) if self.is_named(reg, cat, id)));
-        if let (Some(f), Some(c)) = (fam, named) {
-            if f < c {
-                let it = v.remove(c);
-                v.insert(f, it);
-            }
+        // a command whose name is the typed text comes first, the found rows right below it
+        if let Some(c) = v.iter().position(|i| matches!(i, Item::Cmd(id) if self.is_named(reg, cat, id))) {
+            let it = v.remove(c);
+            v.sort_by_key(|i| matches!(i, Item::Cmd(_)));
+            v.insert(0, it);
         }
         v.extend(tail.map(Item::Extra));
         v
@@ -568,26 +565,26 @@ mod tests {
     }
 
     #[test]
-    fn a_command_named_as_typed_stands_before_the_families() {
+    fn a_command_named_as_typed_is_first_and_the_found_rows_follow() {
         let r = Registry::builtin();
-        for lang in [crate::Lang::En, crate::Lang::De, crate::Lang::Es] {
-            let c = Catalog::new(lang);
-            let mut p = Palette::default();
-            p.query = c.t("cmd.arch.wall");
-            p.extras = ["@q:a", "@fam:Wall Cabinet", "@fam:Wall Lamp"]
-                .map(|k| Extra { key: k.into(), ..Default::default() })
-                .to_vec();
-            p.extras_for = Some(p.query.clone());
-            p.extras_first = true;
-            let it = p.items(&r, &c);
-            // the found elements stay on top, the families follow the command
-            assert_eq!(it[0], Item::Extra(0), "{lang:?}");
-            assert_eq!(it[1], Item::Cmd("arch.wall".into()), "{lang:?}");
-            assert_eq!(it[2..4], [Item::Extra(1), Item::Extra(2)], "{lang:?}");
-            // no command has this name: the families keep their place
-            p.query.push_str(" x");
-            p.extras_for = Some(p.query.clone());
-            assert_eq!(p.items(&r, &c)[1], Item::Extra(1), "{lang:?}");
+        for lang in [crate::Lang::En, crate::Lang::De, crate::Lang::Es, crate::Lang::Ar] {
+            for first in [false, true] {
+                let c = Catalog::new(lang);
+                let mut p = Palette::default();
+                p.query = c.t("cmd.arch.wall");
+                p.extras = ["@q:a", "@fam:Wall Cabinet", "@fam:Wall Lamp"]
+                    .map(|k| Extra { key: k.into(), ..Default::default() })
+                    .to_vec();
+                p.extras_for = Some(p.query.clone());
+                p.extras_first = first;
+                let it = p.items(&r, &c);
+                assert_eq!(it[0], Item::Cmd("arch.wall".into()), "{lang:?} {first}");
+                assert_eq!(it[1..4], [Item::Extra(0), Item::Extra(1), Item::Extra(2)], "{lang:?} {first}");
+                // no command has this name: the host's order stays
+                p.query.push_str(" x");
+                p.extras_for = Some(p.query.clone());
+                assert_eq!(p.items(&r, &c)[0] == Item::Extra(0), first || p.rows(&r, &c).is_empty(), "{lang:?}");
+            }
         }
     }
 
