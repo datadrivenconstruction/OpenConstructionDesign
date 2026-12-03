@@ -44,16 +44,16 @@ jobs:
           HTTPServer(("127.0.0.1", 11434), H).serve_forever()
           P
           python models.py > shots/server.log 2>&1 &
-          scene wizard0 'onboard 0'
-          scene empty 'mode select'
-          scene aisettings 'run ai.settings'
-          scene aiproject $'run ai.settings\nframes 3\ntap 545,269'
-          scene setup $'ai-mode build\nframes 6'
-          scene ask $'run ai.ask\nframes 4\ntype Example\nkey enter\nframes 4'
-          scene guides 'run help.tutorial'
-          scene sheet 'run view.sheet'
-          scene totals $'run arch.floor\nat 0,0\nat 6,0\nat 6,4\nat 0,4\nkey enter\nkey escape\nmode select\nfit'
-          scene settings 'settings ai'
+          scene langs $'onboard 0\nframes 4\ntap 300,246\nframes 4'
+          scene model $'run ai.settings\nframes 4\ntap 700,390\nframes 60\nwait 4'
+          scene rows $'settings ai\nframes 4\nscroll 900,600 0,-900\nframes 4'
+          scene houselist $'ai-mode build\nframes 6\nrun help.tutorial\nframes 4'
+          one() {
+            l=$1; t=dark; [ "$l" = en ] && t=light
+            printf 'size 1400x900\nlang %s\ntheme %s\nai-mode build\nframes 6\ntap %s\nframes 8\nshot house-%s.png\n' "$l" "$t" "$2" "$l" > "shots/house-$l.txt"
+            timeout 180 target/debug/ddc-app.exe --ui-shot "shots/house-$l.txt" > "shots/house-$l.log" 2>&1 || echo "failed house $l"
+          }
+          one en 138,604; one de 158,650; one es 150,634; one ar 116,604
           printf 'size 1024x768\nlang de\ntheme dark\nonboard 0\nframes 6\nshot small-wizard.png\n' > shots/small.txt
           timeout 180 target/debug/ddc-app.exe --ui-shot shots/small.txt > shots/small.log 2>&1 || true
           ls shots
