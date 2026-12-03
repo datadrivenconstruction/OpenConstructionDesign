@@ -138,6 +138,41 @@ fn every_known_value_shows_its_source_start_date_and_check() {
     assert!(seen >= 50, "{seen}");
 }
 
+/// Every Arabic line is drawn in the order a reader expects: law numbers, clauses, dates and units.
+#[test]
+fn arabic_lines_keep_law_numbers_clauses_dates_and_units_in_order() {
+    let cat = Catalog::new(Lang::Ar);
+    let (mut seen, mut us) = (0, 0);
+    for id in hvac::countries() {
+        for f in hvac::FIELDS.iter() {
+            for v in hvac::shipped(id, f).values {
+                let Some(s) = &v.source else { continue };
+                let lines = origin_lines(&v, &cat);
+                let drawn: Vec<_> =
+                    lines.iter().map(|l| ddc_ui::rtl::display_for(l, true).into_owned()).collect();
+                assert!(drawn.iter().any(|l| l.contains(&s.title)), "{drawn:?}");
+                assert!(drawn.iter().any(|l| l.contains(&v.clause)), "{drawn:?}");
+                if let Some(d) = &v.valid_from {
+                    let d = d.replace('-', "/");
+                    assert!(drawn.iter().any(|l| l.contains(&d)), "{d} {drawn:?}");
+                }
+                us += usize::from(drawn.iter().any(|l| l.starts_with("40 CFR 84.54")));
+                let unit = hvac_units::of(f.unit, Units::Metric);
+                for p in head_pieces(&v, &unit, &cat) {
+                    let mixed = ddc_ui::rtl::contains_rtl(&p) && p.contains(['°', '≥', '≤', '<', '>']);
+                    assert!(!mixed, "{p}");
+                }
+                seen += 1;
+            }
+        }
+    }
+    assert!(seen >= 50 && us >= 1, "{seen} {us}");
+    assert!(!cat.t("hvac_values.status.read").contains('\u{64f}'));
+    let unit = cat.t("hvac_units.kg");
+    let drawn = ddc_ui::rtl::display_for(&unit, true).into_owned();
+    assert_ne!(drawn, unit);
+}
+
 #[test]
 fn a_station_fills_both_outdoor_temperatures_and_credits_its_source() {
     let mut app = app();

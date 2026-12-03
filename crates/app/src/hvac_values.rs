@@ -220,7 +220,7 @@ fn row(
             let out = TextField::new(text)
                 .id_salt(("hvac_value", f.field.key))
                 .hint(&hint)
-                .unit(&uname)
+                .unit(&ddc_ui::rtl::display_for(&uname, cat.lang.is_rtl()))
                 .width(row * VALUE_W)
                 .labelled_by(lr.id, &name)
                 .show(ui, th);
@@ -300,16 +300,20 @@ fn typed(text: &str, f: &HvacField, unit: &HvacUnit, cx: &Cx) -> Result<Option<A
 }
 
 /// "≥ 17.5 °C", "19 to 25 °C", "12.5 l/s".
-fn value_text(v: &HvacValue, unit: &HvacUnit, cat: &Catalog) -> String {
-    let n = unit.num(v.value, cat.lang);
-    let name = unit.name(cat);
-    let sign = match v.bound.as_str() {
+fn sign(v: &HvacValue) -> &'static str {
+    match v.bound.as_str() {
         ">=" => "≥\u{a0}",
         "<=" => "≤\u{a0}",
         ">" => ">\u{a0}",
         "<" => "<\u{a0}",
         _ => "",
-    };
+    }
+}
+
+fn value_text(v: &HvacValue, unit: &HvacUnit, cat: &Catalog) -> String {
+    let n = unit.num(v.value, cat.lang);
+    let name = unit.name(cat);
+    let sign = sign(v);
     match v.to {
         Some(t) => cat.tf(
             "hvac_values.range",
@@ -338,8 +342,63 @@ fn status_key(s: Status) -> &'static str {
     }
 }
 
-/// The second line of a value: place, document, clause, start date, how far it was checked.
+/// Number, unit and use, as pieces drawn one after another. In a right-to-left language one line
+/// would swap "°C" and turn the sign of a limit around.
+fn head_pieces(v: &HvacValue, unit: &HvacUnit, cat: &Catalog) -> Vec<String> {
+    let applies =
+        (!v.applies.is_empty()).then(|| cat.t(&format!("hvac_values.a.{}", v.applies)));
+    if !cat.lang.is_rtl() {
+        let head = value_text(v, unit, cat);
+        return vec![match applies {
+            Some(a) => format!("{head}, {a}"),
+            None => head,
+        }];
+    }
+    let n = unit.num(v.value, cat.lang);
+    let n = match v.to {
+        Some(t) => format!("{n}\u{2013}{}", unit.num(t, cat.lang)),
+        None => format!("{}{n}", sign(v)),
+    };
+    let name = unit.name(cat);
+    let mut out = match ddc_ui::rtl::contains_rtl(&name) {
+        true => vec![n, name],
+        false => vec![format!("{n}\u{a0}{name}")],
+    };
+    out.extend(applies);
+    out
+}
+
+/// In Arabic text the bidi rules keep slashes between digits, hyphens turn the date around.
+fn date_text(d: &str, cat: &Catalog) -> String {
+    match cat.lang.is_rtl() {
+        true => d.replace('-', "/"),
+        false => d.to_string(),
+    }
+}
+
+/// The lines under a value. In a right-to-left language foreign names stand on a line of their own,
+/// so that a law keeps its number in front and a clause its brackets.
+fn origin_lines(v: &HvacValue, cat: &Catalog) -> Vec<String> {
+    if !cat.lang.is_rtl() {
+        return vec![origin_text(v, cat)];
+    }
+    let mut lines: Vec<(bool, String)> = Vec::new();
+    for p in origin_parts(v, cat) {
+        let rtl = ddc_ui::rtl::contains_rtl(&p);
+        match lines.last_mut() {
+            Some((r, l)) if *r == rtl => *l = format!("{l} · {p}"),
+            _ => lines.push((rtl, p)),
+        }
+    }
+    lines.into_iter().map(|l| l.1).collect()
+}
+
 fn origin_text(v: &HvacValue, cat: &Catalog) -> String {
+    origin_parts(v, cat).join(" · ")
+}
+
+/// Place, document, clause, start date, how far the value was checked.
+fn origin_parts(v: &HvacValue, cat: &Catalog) -> Vec<String> {
     let mut parts = vec![layer_text(v, cat)];
     if let Some(s) = &v.source {
         parts.extend([&s.title, &s.edition, &v.clause].into_iter().filter(|p| !p.is_empty()).cloned());
@@ -347,15 +406,15 @@ fn origin_text(v: &HvacValue, cat: &Catalog) -> String {
             parts.push(v.origin.clone());
         } else {
             parts.push(match &v.valid_from {
-                Some(d) => cat.tf("hvac_values.from", &[("date", d)]),
+                Some(d) => cat.tf("hvac_values.from", &[("date", &date_text(d, cat))]),
                 None => cat.t("hvac_values.from_unknown"),
             });
         }
         if v.status == Status::Read && !s.read_on.is_empty() {
-            parts.push(cat.tf("hvac_values.read_on", &[("date", &s.read_on)]));
+            parts.push(cat.tf("hvac_values.read_on", &[("date", &date_text(&s.read_on, cat))]));
         }
     }
-    parts.join(" · ")
+    parts
 }
 
 fn link(ui: &mut egui::Ui, cx: &Cx, s: &HvacSource, acts: &mut Vec<Act>) {
@@ -381,12 +440,10 @@ fn known(ui: &mut egui::Ui, cx: &Cx, f: &HvacField, unit: &HvacUnit, acts: &mut 
     let (cat, s) = (cx.cat, cx.th.sem());
     for (k, v) in f.values.iter().enumerate() {
         ui.push_id(k, |ui| {
-            let mut head = value_text(v, unit, cat);
-            if !v.applies.is_empty() {
-                head = format!("{head}, {}", cat.t(&format!("hvac_values.a.{}", v.applies)));
-            }
             ui.horizontal_wrapped(|ui| {
-                cx.text(ui, &head, s.text_primary);
+                for p in head_pieces(v, unit, cat) {
+                    cx.text(ui, &p, s.text_primary);
+                }
                 let col = match v.status {
                     Status::NotVerified => s.warning,
                     _ => s.text_secondary,
@@ -396,7 +453,9 @@ fn known(ui: &mut egui::Ui, cx: &Cx, f: &HvacField, unit: &HvacUnit, acts: &mut 
                     link(ui, cx, src, acts);
                 }
             });
-            cx.text(ui, &origin_text(v, cat), s.text_secondary);
+            for l in origin_lines(v, cat) {
+                cx.text(ui, &l, s.text_secondary);
+            }
             if !v.note.is_empty() {
                 cx.text(ui, &cat.t(&format!("hvac_values.n.{}", v.note)), s.text_secondary);
             }
