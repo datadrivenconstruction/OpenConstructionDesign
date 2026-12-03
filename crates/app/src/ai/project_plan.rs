@@ -28,7 +28,6 @@ use std::collections::{BTreeMap, BTreeSet};
 
 mod dc_plan;
 mod net;
-pub(super) use net::REPLACED;
 mod same;
 mod timber_plan;
 

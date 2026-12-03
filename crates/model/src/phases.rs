@@ -600,7 +600,6 @@ pub(crate) fn settle(db: &Connection, mut inv: Inv) -> Result<Inv, Error> {
             if valued {
                 inv = take_rows(db, "pparam_val", PV_ROWS, &[&tk, &id], inv)?;
             }
-            inv = take_rows(db, "prop", PROP_ROWS, &[&tk, &id], inv)?;
             inv = take_rows(
                 db,
                 "option_member",
@@ -641,7 +640,7 @@ pub(crate) fn settle(db: &Connection, mut inv: Inv) -> Result<Inv, Error> {
             continue;
         };
         // properties an earlier element left under the id are not its own
-        if !stale.is_empty() {
+        if false && !stale.is_empty() {
             let rows: Vec<i64> = db
                 .prepare_cached(PROP_ROWS)?
                 .query_map(params![tk, id], |r| r.get(0))?
