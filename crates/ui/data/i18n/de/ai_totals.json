@@ -1,0 +1,58 @@
+{
+ "ai.totals.openings_out": "Öffnungen sind abgezogen",
+ "ai.totals.openings_in": "Öffnungen sind enthalten",
+ "ai.totals.count": {
+  "one": "# Element",
+  "other": "# Elemente"
+ },
+ "ai.totals.not_measured": {
+  "one": "# Element ohne Fläche und Volumen",
+  "other": "# Elemente ohne Fläche und Volumen"
+ },
+ "ai.totals.empty": "Kein Element dieses Ergebnisses ist jetzt im Modell",
+ "ai.totals.erp": "Fehlt für das ERP",
+ "ai.totals.erp_ok": "Die ERP-Prüfung hat hier nichts gefunden",
+ "ai.totals.stops": "Stoppt das Paket",
+ "ai.totals.note": "Hinweis",
+ "ai.totals.go": "Zu den Elementen",
+ "ai.totals.go.tip": "Die Elemente mit diesem Befund auswählen und zeigen",
+ "ai.totals.go.none": "Diese Elemente lassen sich in den Ansichten nicht auswählen",
+ "ai.totals.more": {
+  "one": "# weiterer",
+  "other": "# weitere"
+ },
+ "ai.totals.assumed": "Von der KI angenommen, nicht bestätigt",
+ "ai.params.empty": "Diese Elemente haben hier keinen änderbaren Wert",
+ "ai.params.many": "Dieses Ergebnis hat zu viele Elemente, um sie hier zu ändern. Die Grenze ist {n}",
+ "ai.params.hint": "Regler bewegen zeigt eine Vorschau. Das Modell bleibt unverändert",
+ "ai.params.layer": "{type}: Schicht {material}",
+ "ai.params.refused": "Der Editor lehnt ab: {e}",
+ "ai.params.waiting": "Vorschau wird aktualisiert",
+ "ai.params.unwritten": "Nur Vorschau. Nicht ins Modell geschrieben",
+ "ai.params.apply": "Anwenden",
+ "ai.params.apply.tip": "Diese Werte als einen Rückgängig-Schritt ins Modell schreiben",
+ "ai.params.apply.none": "Zuerst einen Regler bewegen",
+ "ai.params.apply.choose": "Zuerst wählen, was mit den anderen Wänden geschieht",
+ "ai.params.apply.refused": "Der Editor lehnt diesen Wert ab. Ändern oder zurücksetzen",
+ "ai.params.reset": "Zurücksetzen",
+ "ai.params.reset.tip": "Diese Werte und die Vorschau verwerfen",
+ "ai.params.slider.tip": "Ziehen oder die Pfeiltasten nutzen",
+ "ai.params.varies": "Verschiedene Werte",
+ "ai.params.varies.tip": "Die Elemente haben verschiedene Werte. Ein Wert im Feld gilt dann für alle",
+ "ai.params.bad_number": "Keine Zahl",
+ "ai.params.field.tip": "Wert eingeben und Enter drücken",
+ "ai.params.ai_set": "Von der KI gesetzt: {v}",
+ "ai.params.shared": {
+  "one": "# weitere Wand hat diesen Typ und würde sich auch ändern",
+  "other": "# weitere Wände haben diesen Typ und würden sich auch ändern"
+ },
+ "ai.params.shared_stacks": {
+  "one": "# Stapelwandtyp nutzt diesen Typ und würde sich auch ändern",
+  "other": "# Stapelwandtypen nutzen diesen Typ und würden sich auch ändern"
+ },
+ "ai.params.share_all": "Alle ändern",
+ "ai.params.share_all.tip": "Den Typ selbst ändern: jede Wand dieses Typs erhält die neue Dicke",
+ "ai.params.share_new": "Neuer Typ für diese",
+ "ai.params.share_new.tip": "Eine Kopie des Typs für die Wände dieses Ergebnisses anlegen. Die anderen Wände bleiben gleich",
+ "ai.params.stale": "Das Modell hat sich geändert. Werte prüfen und erneut anwenden"
+}
