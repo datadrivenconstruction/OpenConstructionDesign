@@ -845,8 +845,27 @@ fn glob(t: &str, v: &str) -> bool {
     }
 }
 
+/// Category of a word an AI filter names the kinds outside `cat_word` by: the table, its plural
+/// or a common name.
+fn kind_word(w: &str) -> Option<&'static str> {
+    let w = match w.replace(' ', "_").as_str() {
+        "footing" | "footings" => return Some("footing"),
+        "imported" | "mesh" | "meshes" => return Some("imported"),
+        "annotation" | "annotations" => "anno".to_string(),
+        "terrain" | "terrains" => "toposolid".to_string(),
+        "rebar" => "rebar_set".to_string(),
+        o => o.to_string(),
+    };
+    let table = |t: &str| crate::ai::rows::MORE_TABLES.into_iter().find(|x| *x == t);
+    table(&w)
+        .or_else(|| table(w.strip_suffix('s')?))
+        .or_else(|| table(w.strip_suffix("es")?))
+}
+
 fn cat_is(r: &Row, c: &str) -> bool {
-    r.cat == c || (c == "opening" && (r.cat == "door" || r.cat == "window"))
+    r.cat == c
+        || (c == "opening" && (r.cat == "door" || r.cat == "window"))
+        || (c == "footing" && (r.cat == "iso_footing" || r.cat == "strip_footing"))
 }
 
 /// Condition prepared once per query (keys, values, levels, numbers).
@@ -892,7 +911,10 @@ fn prep(e: &Expr, env: &Env) -> Pred {
             let t = lower(t);
             match t.strip_prefix('#') {
                 Some(id) => Pred::Id(id.to_string()),
-                None => Pred::Text(t),
+                None => match kind_word(&t).filter(|_| env.num == NumIn::Tool) {
+                    Some(c) => Pred::Or(vec![Pred::Cat(c), Pred::Text(t)]),
+                    None => Pred::Text(t),
+                },
             }
         }
         Expr::And(v) => Pred::And(v.iter().map(|x| prep(x, env)).collect()),
@@ -911,7 +933,7 @@ fn prep(e: &Expr, env: &Env) -> Pred {
             if k == "category" {
                 return Pred::Category {
                     ne: *op == Op::Ne,
-                    c: cat_word(v),
+                    c: cat_word(v).or_else(|| kind_word(&lv).filter(|_| env.num == NumIn::Tool)),
                 };
             }
             if v.is_empty() || ["\u{43f}\u{443}\u{441}\u{442}\u{43e}", "\u{43d}\u{435}\u{442}", "empty", "none"].contains(&lv.as_str()) {

@@ -276,7 +276,8 @@ pub fn main_level(all: &[Row], keys: &[Key]) -> Option<i64> {
     let want: HashSet<(&'static str, i64)> = keys.iter().map(|k| (k.table(), k.id)).collect();
     let mut by: BTreeMap<i64, usize> = BTreeMap::new();
     for r in all {
-        if want.contains(&(rows::key_of(r).table(), r.id())) {
+        // 0: no level (a grid, a zone)
+        if r.level != 0 && want.contains(&(rows::key_of(r).table(), r.id())) {
             *by.entry(r.level).or_default() += 1;
         }
     }
@@ -302,7 +303,7 @@ fn cut(s: &str) -> String {
 pub fn resolve_filter(ed: &Editor, filter: &str) -> Result<Hits, String> {
     let keys = plan::filter_keys(ed, filter).map_err(|e| e.0)?;
     let expr = query::parse(filter).map_err(|e| e.to_string())?.expr;
-    let all = rows::rows(ed);
+    let all = rows::listed(ed);
     Ok(Hits {
         of: scope_total(&all, Some(&expr), &keys),
         level: main_level(&all, &keys),
@@ -331,7 +332,7 @@ fn hits(c: &mut Core, t: &J) -> Result<Hits, String> {
         return resolve_filter(&c.ed, f);
     }
     let keys = c.resolve_target(&target).map_err(|e| e.0)?;
-    let all = rows::rows(&c.ed);
+    let all = rows::listed(&c.ed);
     let what = match t["set"].as_str() {
         Some(s) => cut(s),
         None => cut(&keys.iter().take(4).map(Key::text).collect::<Vec<_>>().join(", ")),
@@ -465,7 +466,8 @@ pub fn color_groups(
     let want: Option<HashSet<(&'static str, i64)>> =
         keys.map(|k| k.iter().map(|k| (k.table(), k.id)).collect());
     let mut groups: BTreeMap<String, Vec<Key>> = BTreeMap::new();
-    for r in rows::rows(ed).iter() {
+    let all = if keys.is_some() { rows::listed(ed) } else { rows::rows(ed) };
+    for r in all.iter() {
         let k = rows::key_of(r);
         if want.as_ref().is_some_and(|w| !w.contains(&(k.table(), k.id))) {
             continue;

@@ -122,7 +122,7 @@ impl ReadSet {
             let t = k.table();
             if t.is_empty() {
                 // a category without its own table: every element table, to be safe
-                ELEMENT_TABLES.iter().for_each(|t| self.table(*t));
+                listed_tables().for_each(|t| self.table(t));
                 continue;
             }
             self.row(t, k.id);
@@ -137,12 +137,12 @@ impl ReadSet {
             Some(cats) => {
                 for c in cats {
                     match table_of(c) {
-                        "" => ELEMENT_TABLES.iter().for_each(|t| self.table(*t)),
+                        "" => listed_tables().for_each(|t| self.table(t)),
                         t => self.table(t),
                     }
                 }
             }
-            None => ELEMENT_TABLES.iter().for_each(|t| self.table(*t)),
+            None => listed_tables().for_each(|t| self.table(t)),
         }
         let mut fields = vec![];
         compared(e, &mut fields);
@@ -197,6 +197,11 @@ impl ReadSet {
 /// The element tables of the query rows (`rows::ELEMENT_TABLES`).
 const ELEMENT_TABLES: &[&str] = &super::rows::ELEMENT_TABLES;
 
+/// Every table a filter without a category reads.
+fn listed_tables() -> impl Iterator<Item = &'static str> {
+    ELEMENT_TABLES.iter().chain(&super::rows::MORE_TABLES).copied()
+}
+
 const TYPE_TABLES: &[&str] = &["wall_type", "slab_type", "member_type", "comp_type"];
 
 /// Row fields of the query that are not element parameters (`query::canon`).
@@ -228,6 +233,10 @@ fn links(table: &str) -> Option<&'static [(&'static str, &'static str)]> {
         "mep_run" => &[LV, ("system", "mep_system")],
         "curtain_wall" | "room" | "mesh" => &[LV],
         "grid" => &[("base_level", "level"), TOP],
+        "iso_footing" | "strip_footing" | "raft" | "room_sep" => &[LV],
+        "brace" | "beam_system" => &[LV, ("mtype", "member_type")],
+        "truss" => &[LV, ("chord_type", "member_type"), ("web_type", "member_type")],
+        "ramp" => &[LV, TOP],
         _ => return None,
     };
     Some(l)
