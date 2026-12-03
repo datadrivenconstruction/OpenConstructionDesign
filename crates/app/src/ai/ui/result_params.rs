@@ -749,7 +749,6 @@ pub fn show(
     let mut out: Vec<Do> = vec![];
     egui::ScrollArea::vertical()
         .id_salt("ai.params")
-        .scroll_offset(egui::vec2(0.0, if matches!(std::env::var("DDC_SHOT_TAB").as_deref(), Ok("params_share" | "params_all")) { 9000.0 } else { 0.0 }))
         .max_height(BODY_MAX - FOOT)
         .auto_shrink([false, true])
         .show(ui, |ui| {
@@ -767,6 +766,7 @@ pub fn show(
                 }
                 ui.add_space(space::XS);
             }
+            if matches!(std::env::var("DDC_SHOT_TAB").as_deref(), Ok("params_share" | "params_all")) { ui.scroll_to_cursor(Some(egui::Align::BOTTOM)); }
         });
     ui.add_space(space::XS);
     foot(ui, st, cx, &mut out);

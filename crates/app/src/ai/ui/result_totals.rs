@@ -265,11 +265,10 @@ pub fn show(
     let Some(s) = st.of(r) else { return };
     egui::ScrollArea::vertical()
         .id_salt("ai.totals")
-        .scroll_offset(egui::vec2(0.0, if std::env::var("DDC_SHOT_TAB").as_deref() == Ok("totals_down") { 9000.0 } else { 0.0 }))
         // the gap under the list is part of the height
         .max_height(BODY_MAX - ui.spacing().item_spacing.y)
         .auto_shrink([false, true])
-        .show(ui, |ui| body(ui, cx, s, acts, hot));
+        .show(ui, |ui| { body(ui, cx, s, acts, hot); if std::env::var("DDC_SHOT_TAB").as_deref() == Ok("totals_down") { ui.scroll_to_cursor(Some(egui::Align::BOTTOM)); } });
 }
 
 fn body(ui: &mut Ui, cx: &Cx<'_>, s: &Shown, acts: &mut Vec<Action>, hot: &mut Option<Vec<ElKey>>) {
