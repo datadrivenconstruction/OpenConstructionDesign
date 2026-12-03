@@ -27,7 +27,7 @@ def ui(name, body, demo=""):
         print(name, "timeout", flush=True)
 
 
-ui("make", "size 1200x800\nscale 1\nlang en\ntheme light\nfit\nmode wall\nat 0,0\nat 6,0\nat 6,4\nat 0,4\nkey escape\nframes 4\nsave shots/House.ddc\n")
+ui("make", "size 1200x800\nscale 1\nlang en\ntheme light\nfit\nmode wall\nat 0,0\nat 6,0\nat 6,4\nat 0,4\nkey escape\nframes 4\nsave House.ddc\nshot make.png\n")
 for p in ("House", "Other"):
     shutil.copy("shots/House.ddc", f"shots/{p}.ddc") if p != "House" else None
 db = sqlite3.connect("shots/House.ddc")
@@ -49,7 +49,7 @@ def scene(tag, lang, theme, size, demo, answer=EX, model="House"):
     shutil.copy(f"shots/{model}.ddc", m)
     if answer is not None:
         json.dump(answer, open(m + ".erp-answer.json", "w", encoding="utf8"))
-    ui(tag, f"size {size}\nscale 1\nlang {lang}\ntheme {theme}\nopen {m}\nframes 6\nrun erp.answer\nframes 30\nquiet\nframes 4\nshot {tag}.png\n", demo)
+    ui(tag, f"size {size}\nscale 1\nlang {lang}\ntheme {theme}\nopen {tag}.ddc\nframes 6\nrun erp.answer\nframes 30\nquiet\nframes 4\nshot {tag}.png\n", demo)
 
 
 STATES = ["works", "schedule", "questions", "requests", "answers", "changes", "documents", "products"]
