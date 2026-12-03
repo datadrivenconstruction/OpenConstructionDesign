@@ -17,7 +17,7 @@ jobs:
       - shell: bash
         run: rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal && rustup default "$RUST_TOOLCHAIN"
       - shell: bash
-        run: cargo build -p ddc-model --example mep_measure --example mep_diag --locked 2>&1 | tail -60; test -f target/debug/examples/mep_measure.exe && test -f target/debug/examples/mep_diag.exe
+        run: cargo build -p ddc-model --example mep_measure --example mep_evidence --locked 2>&1 | tail -60; test -f target/debug/examples/mep_measure.exe && test -f target/debug/examples/mep_evidence.exe
       - uses: actions/upload-artifact@v4
         with:
           name: mep_measure

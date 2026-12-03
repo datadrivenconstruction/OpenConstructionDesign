@@ -277,7 +277,7 @@ impl Drains<'_> {
         out: &mut Vec<(i64, RunSpec)>,
     ) -> Result<(), &'static str> {
         let mut why = UNSAFE;
-        for way in WAYS {
+        for way in WAYS.into_iter().filter(|w| !w.lift || std::env::var("DDC_NO_FOLLOW_LIFT").is_err()) {
             let (mut s, mut o) = (seen.clone(), out.clone());
             match self.lay(run, Some(z), way, &mut s, &mut o) {
                 Ok(()) => {
