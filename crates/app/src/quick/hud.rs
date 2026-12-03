@@ -244,8 +244,8 @@ pub struct Spot {
 
 /// Room kept free on each side of the picked point, px.
 const PICK: egui::Vec2 = egui::vec2(14.0, 14.0);
-/// Two usual labels of the pointer (snap and hover), which appear after the HUD.
-const HINTS: [egui::Vec2; 2] = [egui::vec2(150.0, 24.0); 2];
+/// Two usual labels of the pointer, which appear after the HUD: snap, and hover in two lines.
+const HINTS: [egui::Vec2; 2] = [egui::vec2(150.0, 26.0), egui::vec2(200.0, 48.0)];
 
 impl Ui {
     /// Where a HUD of `size` asked at `want` stands: where it stood, as long as that is free (or
