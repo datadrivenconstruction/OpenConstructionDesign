@@ -8,7 +8,7 @@
 //!
 //! Conventions where v1 has no typed slot for plan data (all named fields, SI units):
 //! - type refs are `type:<id>`; the type table follows from the element or the target;
-//! - `Set` carries the literal text the person wrote, `{"metres": 0.9}` for a length given as a number, `{"rel": "+", "by": "100"}` for a
+//! - `Set` carries the literal text the person wrote, `{"rel": "+", "by": "100"}` for a
 //!   relative value, and `@units` (`metric`/`imperial`): the project units the text is in;
 //! - a plan type is built from scratch: `type.duplicate` names the type table (or the family)
 //!   in `from`; `cat`, `layers`, `shape`, `material`, `family` and `value:<param>` fields hold it;
@@ -203,7 +203,6 @@ pub fn lower_op_in(
             for a in set {
                 let v = match &a.val {
                     Val::Lit(s) => Value::text(s),
-                    Val::Metres(x) => Value::plain(json!({ "metres": x })),
                     Val::Rel(c, by) => Value::plain(json!({ "rel": c.to_string(), "by": by })),
                 };
                 fields.push(Field::new(&a.key, v));
@@ -971,9 +970,6 @@ fn lift_group(
                 }
                 let val = match &f.value.v {
                     J::String(s) => Val::Lit(s.clone()),
-                    J::Object(o) if o.contains_key("metres") => Val::Metres(
-                        o["metres"].as_f64().ok_or_else(|| format!("field {}: bad length", f.name))?,
-                    ),
                     J::Object(o) => {
                         let rel = o.get("rel").and_then(J::as_str).and_then(|s| {
                             let mut c = s.chars();

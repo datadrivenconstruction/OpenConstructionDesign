@@ -112,9 +112,6 @@ pub fn elem_set(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
         .iter()
         .find(|r| r.name == name)
         .ok_or_else(|| {
-            if let Some(why) = crate::elem::api::unlisted_why(&c.ed.model, f.table, &name) {
-                return format!("{} cannot be set: {why}", fmt::text(&name));
-            }
             let have: Vec<String> = rows.iter().filter(|r| r.editable).map(|r| fmt::text(&r.name)).collect();
             let have = ddc_ai::contract::words(&have);
             format!("{}:{id} has no parameter {}; elem_describe lists them: {have}", f.table, fmt::text(&name))

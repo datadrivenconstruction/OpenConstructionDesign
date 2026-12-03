@@ -1016,7 +1016,6 @@ pub const DERIVED: &[(&str, &str, &str)] = &[
     ("solid", "plane", "use move_elements and rotate_elements"),
     ("solid", "frame", "use move_elements and rotate_elements"),
     ("solid", "form", "set height, or use the edit tools of the solid"),
-    ("solid", "def", "set height, or use the edit tools of the solid"),
     ("mass", "form", "set height, or use the mass edit tools"),
     ("mesh", "*", IMPORTED),
     ("analytical_adj", "*", "use the analysis panel of the member"),

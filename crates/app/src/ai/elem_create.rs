@@ -206,7 +206,7 @@ fn rebar_type(m: &Model, o: &J, key: &str) -> Result<Option<i64>, Error> {
     let Some(name) = o[key].as_str().map(str::trim) else { return Ok(None) };
     let all = m.rebar_types()?;
     let bare = |s: &str| s.trim_start_matches('\u{d8}').to_lowercase();
-    let d = ddc_model::parse_invariant(&bare(name)).map(|mm| mm / 1000.0);
+    let d = bare(name).parse::<f64>().ok().map(|mm| mm / 1000.0);
     let is = |t: &ddc_model::RebarType| bare(&t.name) == bare(name) || d.is_some_and(|d| (t.d - d).abs() < 1e-9);
     match all.iter().find(|t| is(t)) {
         Some(t) => Ok(Some(t.id)),
