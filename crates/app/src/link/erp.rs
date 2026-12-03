@@ -24,6 +24,8 @@ pub enum Fail {
     Io(String),
     /// The revision (its number) is a converter model wrapped by the ERP: nothing to open or diff against.
     Imported(u32),
+    /// The file is not the project this link was made for.
+    WrongProject,
 }
 
 impl std::fmt::Display for Fail {
@@ -31,6 +33,7 @@ impl std::fmt::Display for Fail {
         match self {
             Fail::Link(e) => e.fmt(f),
             Fail::Generate(m) | Fail::Publish(m) | Fail::Io(m) => f.write_str(m),
+            Fail::WrongProject => f.write_str("not the project this link was made for"),
             Fail::Imported(n) => write!(f, "revision {n} is an imported model: the editor cannot build on it"),
         }
     }
@@ -186,6 +189,7 @@ impl Session {
             file: file.to_path_buf(),
             work: self.work.clone(),
             message,
+            only: None,
         })
     }
 
@@ -306,11 +310,33 @@ pub struct PublishJob {
     file: PathBuf,
     work: PathBuf,
     message: Option<String>,
+    only: Option<i64>,
+}
+
+/// The project's own number (`meta.project_uid`), kept through saving.
+pub fn project_uid(db: &rusqlite::Connection) -> Option<i64> {
+    db.query_row("SELECT value FROM meta WHERE key='project_uid'", [], |r| r.get(0)).ok()
 }
 
 impl PublishJob {
+    /// Sends only a file that holds this project.
+    pub fn only(mut self, uid: i64) -> PublishJob {
+        self.only = Some(uid);
+        self
+    }
+
+    fn check(&self) -> Result<(), Fail> {
+        let Some(uid) = self.only else { return Ok(()) };
+        let db = rusqlite::Connection::open_with_flags(&self.file, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY);
+        match db.ok().and_then(|d| project_uid(&d)) {
+            Some(u) if u == uid => Ok(()),
+            _ => Err(Fail::WrongProject),
+        }
+    }
+
     /// Builds the package against the chain tip, uploads it, keeps it as the next parent.
     pub fn run(self, progress: &mut dyn FnMut(&str)) -> Result<RevisionView, Fail> {
+        self.check()?;
         progress("tip");
         let tip = self.client.chain_tip(&self.project_id)?;
         let parent = match &tip {
@@ -337,6 +363,10 @@ impl PublishJob {
             ..PublishArgs::default()
         };
         publish::publish(&args, progress).map_err(|e| Fail::Publish(format!("{}: {}", e.kind, e.msg)))?;
+        if let Err(e) = self.check() {
+            let _ = std::fs::remove_file(&out);
+            return Err(e);
+        }
         progress("upload");
         let up = self.client.upload(&self.project_id, &out);
         let v = match up {

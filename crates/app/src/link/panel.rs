@@ -44,13 +44,39 @@ struct Waiting {
     session: Session,
     /// The file to be opened; `None`: a new project.
     file: Option<PathBuf>,
-    /// Model revision before the question.
+    /// The project open before the question.
     before: u64,
+}
+
+/// The project a link was made for.
+#[derive(Clone, PartialEq, Eq)]
+struct Bond {
+    /// The model in the editor: every replacement gets another number.
+    model: u64,
+    uid: i64,
+    /// Its file; `None` until the first save.
+    path: Option<PathBuf>,
+}
+
+impl Bond {
+    fn now(a: &EditorApp) -> Option<Bond> {
+        let uid = erp::project_uid(a.ed.model.sql())?;
+        Some(Bond { model: a.ed.project_id(), uid, path: a.ed.project.path().map(Path::to_path_buf) })
+    }
+}
+
+/// Whether the open project is the linked one. A file saved under another name is a copy.
+fn ours(a: &EditorApp) -> bool {
+    let Some(b) = &a.erp.bond else { return false };
+    b.model == a.ed.project_id() && (b.path.is_none() || b.path.as_deref() == a.ed.project.path())
 }
 
 #[derive(Default)]
 pub struct State {
     pub(super) session: Option<Session>,
+    bond: Option<Bond>,
+    /// The project open when a reconnection was asked for.
+    resuming: Option<Bond>,
     /// Connected, while the unsaved work of another project keeps its model from opening.
     waiting: Option<Box<Waiting>>,
     job: Option<Job>,
@@ -202,12 +228,16 @@ pub(super) fn ask_resume(a: &mut EditorApp, work: PathBuf) {
         Err(e) => return fail(a, &e),
     };
     let base = at.0.base.clone();
+    let open = Bond::now(a);
     let then = move |a: &mut EditorApp| {
+        if open.is_none() || Bond::now(a) != open {
+            return super::ask::say_no(a);
+        }
         if erp::work_link(&work).ok().as_ref() != Some(&at) {
             changed(a);
             return ask_resume(a, work);
         }
-        start_resume(a, at.0, at.1);
+        start_resume(a, at.0, at.1, open);
     };
     super::ask::put(a, &base, "erp_ask.resume", true, Box::new(then), Box::new(super::ask::say_no));
 }
@@ -222,6 +252,8 @@ fn start_open(a: &mut EditorApp, file: PathBuf, link: LinkFile) {
         say(a, Level::Error, t);
         return;
     };
+    // before the new lock is taken: the old release must not free it
+    disconnect(a);
     a.erp.erp_base = Some(link.erp.base.clone());
     let tokens = a.erp.tokens.clone();
     spawn(a, move |p| {
@@ -230,12 +262,14 @@ fn start_open(a: &mut EditorApp, file: PathBuf, link: LinkFile) {
     });
 }
 
-fn start_resume(a: &mut EditorApp, at: ErpUrl, project: String) {
+fn start_resume(a: &mut EditorApp, at: ErpUrl, project: String, open: Option<Bond>) {
     if busy(a) {
         a.sh.toasts.push(Level::Info, a.sh.cat.t("erp.busy"), None);
         return;
     }
     let Some(base) = base_dir() else { return };
+    disconnect(a);
+    a.erp.resuming = open;
     a.erp.erp_base = Some(at.base.clone());
     let tokens = a.erp.tokens.clone();
     spawn(a, move |p| {
@@ -247,6 +281,10 @@ fn start_resume(a: &mut EditorApp, at: ErpUrl, project: String) {
 /// "Publish to ERP": saves the model (into the work folder when it has no file yet), then
 /// builds and uploads the revision on the worker.
 fn start_publish(a: &mut EditorApp) {
+    if !ours(a) {
+        return fail(a, &Fail::WrongProject);
+    }
+    let Some(uid) = a.erp.bond.as_ref().map(|b| b.uid) else { return };
     let Some(s) = &a.erp.session else { return };
     let file = match a.ed.project.path() {
         Some(p) if !a.ed.project.read_only() => p.to_path_buf(),
@@ -264,9 +302,13 @@ fn start_publish(a: &mut EditorApp) {
         say(a, Level::Error, t);
         return;
     }
+    // a new or read-only project got its file in the work folder: still the linked one
+    if let Some(b) = a.erp.bond.as_mut() {
+        b.path = Some(file.clone());
+    }
     let msg = Some(a.erp.message.trim().to_string()).filter(|m| !m.is_empty());
     let job = match s.publish_job(&file, msg) {
-        Ok(j) => j,
+        Ok(j) => j.only(uid),
         Err(e) => {
             fail(a, &e);
             return;
@@ -293,6 +335,7 @@ fn fail_text(c: &ddc_ui::i18n::Catalog, base: Option<&str>, f: &Fail) -> String 
         Fail::Link(LinkError::ParentMoved { .. }) => c.t("erp.err.parent_moved"),
         Fail::Link(LinkError::Throttled { retry_after: Some(s) }) => c.tf("erp.err.throttled_in", &[("s", &s.to_string())]),
         Fail::Link(LinkError::Throttled { retry_after: None }) => c.t("erp.err.throttled"),
+        Fail::WrongProject => c.t("erp_ask.other"),
         Fail::Imported(n) => c.tf("erp.err.imported", &[("n", &n.to_string())]),
         Fail::Link(LinkError::Network(d)) => c.tf("erp.err.network", &[("detail", d)]),
         other => c.tf("erp.err.other", &[("detail", &other.to_string())]),
@@ -349,7 +392,7 @@ fn poll(a: &mut EditorApp, ctx: &egui::Context) {
             crate::erp_panel::show(a);
             a.erp.erp_base = Some(o.session.linked.erp.base.clone());
             a.erp.offer = None;
-            let before = a.ed.revision;
+            let before = a.ed.project_id();
             let w = Waiting { session: o.session, file: o.model, before };
             match w.file.clone() {
                 Some(p) => {
@@ -357,10 +400,18 @@ fn poll(a: &mut EditorApp, ctx: &egui::Context) {
                     a.erp.waiting = Some(Box::new(w));
                 }
                 None if crate::shell::project_seam::new_project(a, None) => adopt(a, w.session),
+                // refused without a question: another project stays open
+                None if !a.project_ui.modal() => stay(a, w),
                 None => a.erp.waiting = Some(Box::new(w)),
             }
         }
+        Done::Resumed(Ok(_)) if !a.erp.resuming.as_ref().is_some_and(|b| Bond::now(a).as_ref() == Some(b)) => {
+            a.erp.resuming = None;
+            let t = a.sh.cat.t("erp_ask.left");
+            say(a, Level::Info, t);
+        }
         Done::Resumed(Ok(s)) => {
+            a.erp.bond = a.erp.resuming.take();
             a.erp.erp_base = Some(s.linked.erp.base.clone());
             a.erp.session = Some(s);
             a.erp.offer = None;
@@ -388,6 +439,7 @@ fn adopt(a: &mut EditorApp, session: Session) {
     let name = session.ctx.project.name.clone();
     a.erp.seen = a.ed.project.path().map(Path::to_path_buf);
     a.erp.offer = None;
+    a.erp.bond = Bond::now(a);
     a.erp.session = Some(session);
     a.sh.toasts.push(Level::Info, a.sh.cat.tf("erp.connected", &[("name", &name)]), None);
 }
@@ -398,7 +450,7 @@ fn settle(a: &mut EditorApp) {
     let Some(w) = &a.erp.waiting else { return };
     let here = match &w.file {
         Some(p) => a.ed.project.path() == Some(p.as_path()),
-        None => a.ed.revision != w.before && a.ed.project.path().is_none(),
+        None => a.ed.project_id() != w.before && a.ed.project.path().is_none() && !a.ed.is_dirty(),
     };
     if !here && a.project_ui.undecided() {
         return;
@@ -407,9 +459,40 @@ fn settle(a: &mut EditorApp) {
     if here {
         adopt(a, w.session);
     } else {
-        drop(w);
-        let t = a.sh.cat.t("erp_ask.kept");
-        say(a, Level::Info, t);
+        stay(a, *w);
+    }
+}
+
+fn stay(a: &mut EditorApp, w: Waiting) {
+    drop(w);
+    let t = a.sh.cat.t("erp_ask.kept");
+    say(a, Level::Info, t);
+}
+
+/// Ends the link and gives the lock back.
+fn disconnect(a: &mut EditorApp) {
+    a.erp.bond = None;
+    if let Some(mut s) = a.erp.session.take() {
+        let _ = s.close();
+    }
+}
+
+/// Leaving the linked project ends its link; a running upload of it finishes first.
+fn leave(a: &mut EditorApp) {
+    if a.erp.session.is_none() || busy(a) {
+        return;
+    }
+    if !ours(a) {
+        let same = a.erp.bond.as_ref().is_some_and(|b| b.model == a.ed.project_id());
+        disconnect(a);
+        let t = a.sh.cat.t(if same { "erp_ask.copy" } else { "erp_ask.left" });
+        return say(a, Level::Info, t);
+    }
+    // the first save gives the new project its file
+    if let Some(p) = a.ed.project.path().map(Path::to_path_buf) {
+        if let Some(b) = a.erp.bond.as_mut().filter(|b| b.path.is_none()) {
+            b.path = Some(p);
+        }
     }
 }
 
@@ -485,7 +568,9 @@ pub(crate) fn message(a: &mut EditorApp) -> &mut String {
 pub(crate) fn blocked(a: &EditorApp) -> Option<String> {
     let c = &a.sh.cat;
     let Some(s) = &a.erp.session else { return Some(c.t("erp_panel.send.no_link")) };
-    if busy(a) {
+    if !ours(a) {
+        Some(c.t("erp_ask.other"))
+    } else if busy(a) {
         Some(c.t("erp.busy"))
     } else if !s.ctx.permissions.can_publish {
         Some(c.t("erp.lock.read_only"))
@@ -546,6 +631,8 @@ pub(crate) fn section(a: &mut EditorApp, ui: &mut egui::Ui) {
         let (lv, lt) = lock_line(a, s);
         crate::erp_panel::page::say(ui, &th, ddc_ui::theme::Role::Body, &lt, Some(level_color(&th, lv)));
         crate::erp_panel::page::say(ui, &th, ddc_ui::theme::Role::Caption, &s.linked.erp.base, Some(th.c("text.secondary")));
+        let t = c.t("erp_ask.rule");
+        crate::erp_panel::page::say(ui, &th, ddc_ui::theme::Role::Caption, &t, Some(th.c("text.secondary")));
         if s.lock() == LockView::Mine {
             let t = c.t("erp_ask.beat");
             crate::erp_panel::page::say(ui, &th, ddc_ui::theme::Role::Caption, &t, Some(th.c("text.secondary")));
@@ -576,7 +663,7 @@ pub(crate) fn section(a: &mut EditorApp, ui: &mut egui::Ui) {
     if let Some((label, url)) = &a.erp.action {
         ui.hyperlink_to(ddc_ui::rtl::display(label).into_owned(), url);
     }
-    if k.relock {
+    if k.relock && ours(a) {
         if let Some(s) = a.erp.session.as_mut() {
             let r = s.take_lock();
             if let Err(e) = r {
@@ -592,9 +679,7 @@ pub(crate) fn section(a: &mut EditorApp, ui: &mut egui::Ui) {
         }
     }
     if k.close {
-        if let Some(mut s) = a.erp.session.take() {
-            let _ = s.close();
-        }
+        disconnect(a);
         clear_status(a);
     }
 }
@@ -629,6 +714,7 @@ pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
 pub(super) fn frame_work(a: &mut EditorApp, ctx: &egui::Context) {
     poll(a, ctx);
     settle(a);
+    leave(a);
     watch_model(a);
     tick_retry(a, ctx);
 }
