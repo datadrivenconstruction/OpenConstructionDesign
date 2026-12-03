@@ -1,7 +1,7 @@
 # Timing measurements and heavy test matrices: they run in the non-blocking `timing and heavy` job
 # of the CI and in the nightly run, never in the required gate. The tests themselves are unchanged.
 # One line per filter: <crate> <substring of the full test name>. See tools/ci_tiers.py.
-# Whole units of tools/ci_shard.py (qa, layout, ai_tower, app_ai_b, frame budgets) are in HEAVY_UNITS.
+# Whole units of tools/ci_shard.py (qa, ai_tower, app_ai_b, frame budgets) are in HEAVY_UNITS.
 
 # 2026-12-01: wall-clock budgets that a shared runner cannot hold.
 ddc-app conflict_check_budget

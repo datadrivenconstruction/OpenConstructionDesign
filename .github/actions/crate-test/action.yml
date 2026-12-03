@@ -8,7 +8,7 @@ inputs:
   features:
     default: ""
   tier:
-    description: fast, generator, heavy or all
+    description: fast, layout, generator, heavy or all
     default: all
 runs:
   using: composite
@@ -34,7 +34,7 @@ runs:
         shared-key: test-${{ runner.os == 'Windows' && 'windows-latest' || 'ubuntu-latest' }}-${{ inputs.crate }}
         cache-workspace-crates: true
         cache-on-failure: true
-        save-if: ${{ inputs.shard == '' || startsWith(inputs.shard, '1/') }}
+        save-if: ${{ inputs.shard == '' || (startsWith(inputs.shard, '1/') && inputs.tier != 'layout') }}
     - name: build
       if: inputs.shard == ''
       shell: bash

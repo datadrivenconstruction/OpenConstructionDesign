@@ -71,9 +71,10 @@ jobs:
       - run: python tools/test_set_version.py
 
   # The required tests: everything except ddc-gen, the generator tests of tests/generator.txt and
-  # the heavy and timing tests of tests/heavy.txt. tools/ci_shard.py splits ddc-app into shards.
+  # the heavy and timing tests of tests/heavy.txt. tools/ci_shard.py splits ddc-app into shards;
+  # its layout tests have a job of their own (tier layout).
   test:
-    name: test ${{ matrix.unit.crate }}${{ matrix.unit.shard && format(' {0}', matrix.unit.shard) || '' }} (${{ matrix.os }})
+    name: test ${{ matrix.unit.crate }}${{ matrix.unit.tier && format(' {0}', matrix.unit.tier) || matrix.unit.shard && format(' {0}', matrix.unit.shard) || '' }} (${{ matrix.os }})
     needs: plan
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
@@ -106,6 +107,7 @@ jobs:
           - {crate: ddc-app, shard: 6/8}
           - {crate: ddc-app, shard: 7/8}
           - {crate: ddc-app, shard: 8/8}
+          - {crate: ddc-app, shard: 1/1, tier: layout}
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/crate-test
@@ -113,7 +115,7 @@ jobs:
           crate: ${{ matrix.unit.crate }}
           shard: ${{ matrix.unit.shard }}
           features: ${{ matrix.unit.features }}
-          tier: fast
+          tier: ${{ matrix.unit.tier || 'fast' }}
 
   # The generator is frozen: its tests run whole and unchanged, and report without blocking.
   generator:

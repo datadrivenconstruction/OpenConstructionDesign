@@ -7,7 +7,7 @@
   python tools/ci_shard.py run   <crate> <k>/<n>   run shard k (every unit, failures collected)
   python tools/ci_shard.py check <crate> <n>       assert the n shards cover every target once
 
-`plan`, `build` and `run` take `--tier fast|generator|heavy|all` (default all), see tools/ci_tiers.py.
+`plan`, `build` and `run` take `--tier fast|layout|generator|heavy|all` (default all), see tools/ci_tiers.py.
 
 Targets come from `cargo metadata`, so a new test file is always picked up. The lib of a crate
 listed in LIB_GROUPS is cut by test-name filters; its rest unit skips the same strings, so the
@@ -128,8 +128,12 @@ def tier_units(pkg, tier):
     if crate in ci_tiers.GENERATOR_CRATES:
         return all_units if tier == "generator" else []
     heavy = ci_tiers.HEAVY_UNITS.get(crate, set())
+    if tier in ci_tiers.OWN_UNITS:
+        own = ci_tiers.OWN_UNITS[tier].get(crate, set())
+        return [u for u in all_units if u[0] in own]
     if tier == "fast":
-        return [u for u in all_units if u[0] not in heavy]
+        own = {k for t in ci_tiers.OWN_UNITS.values() for k in t.get(crate, ())}
+        return [u for u in all_units if u[0] not in heavy | own]
     out = [u for u in all_units if tier == "heavy" and u[0] in heavy]
     names = ci_tiers.filters(crate, tier)
     return out + ([("filtered", "filtered", tuple(names))] if names else [])

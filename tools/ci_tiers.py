@@ -3,6 +3,7 @@
 """Which tests run in which CI job.
 
   fast       the required gate: everything except the generator and the heavy or timing tests
+  layout     the layout tests of OWN_UNITS: required too, in a job of their own
   generator  ddc-gen and the tests listed in tests/generator.txt (non-blocking job)
   heavy      the heavy and timing tests of tests/heavy.txt and HEAVY_UNITS (non-blocking job)
   all        everything (nightly, local runs)
@@ -13,15 +14,17 @@ substring of the full test name, as libtest matches it. `#` starts a comment.
 import os
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-TIERS = ("fast", "generator", "heavy", "all")
+TIERS = ("fast", "layout", "generator", "heavy", "all")
 
 # crates that run whole in the generator tier and not at all in the others
 GENERATOR_CRATES = {"ddc-gen"}
 # units of tools/ci_shard.py that run whole in the heavy tier and not in the fast one
 HEAVY_UNITS = {
-    "ddc-app": {"lib:ai_tower", "lib:qa", "lib:layout", "app_ai_b",
+    "ddc-app": {"lib:ai_tower", "lib:qa", "app_ai_b",
                 "frame_budget", "perf_gate", "plan_hover_cost", "idle_repaint"},
 }
+# units that run whole in a required tier of their own and not in the fast one
+OWN_UNITS = {"layout": {"ddc-app": {"lib:layout"}}}
 
 
 def load(name):
@@ -49,8 +52,8 @@ def filters(crate, tier):
 
 
 def skips(crate, tier):
-    """Libtest `--skip` arguments that cut the other tiers out of a fast run."""
-    if tier != "fast":
+    """Libtest `--skip` arguments that cut the other tiers out of a required run."""
+    if tier != "fast" and tier not in OWN_UNITS:
         return []
     names = load("generator").get(crate, []) + load("heavy").get(crate, [])
     return [x for s in names for x in ("--skip", s)]
@@ -62,4 +65,6 @@ def runs_crate(crate, tier):
         return True
     if tier == "fast":
         return crate not in GENERATOR_CRATES
+    if tier in OWN_UNITS:
+        return crate in OWN_UNITS[tier]
     return (tier == "generator" and crate in GENERATOR_CRATES) or bool(filters(crate, tier))
