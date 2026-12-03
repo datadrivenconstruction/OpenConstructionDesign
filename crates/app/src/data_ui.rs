@@ -420,8 +420,8 @@ fn info_window(a: &mut EditorApp, ctx: &egui::Context) {
             let stored = a.ed.model.project_country().unwrap_or_default();
             country_row(ui, th, cat, &form, &stored);
             form.row(ui, th, "", |ui, _, _| {
-                let b = widgets::Button::secondary(&cat.t("country.open")).tooltip(&cat.t("country.open_tip"), "");
-                if b.show(ui, th).clicked() {
+                let (label, tip) = (cat.t("country.open"), cat.t("country.open_tip"));
+                if widgets::Button::secondary(&label).tooltip(&tip, "").show(ui, th).clicked() {
                     open_values = true;
                 }
             });
