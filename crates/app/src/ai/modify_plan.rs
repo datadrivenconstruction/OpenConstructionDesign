@@ -8,7 +8,7 @@
 //! drift apart. Lengths are metres, angles degrees counter-clockwise.
 
 use super::exec::ModelStep;
-use super::plan::{push, resolve_change, CompileCx, PlanError, Targets};
+use super::plan::{push, resolve, CompileCx, PlanError, Targets};
 use super::sets::Key;
 use ddc_ai::registry::{CmdError, ErrorCode};
 use super::form_cmds::{FormEdit, MassEditArgs};
@@ -681,7 +681,7 @@ pub fn compile(
         a,
         ModifyAct::Offset { .. } | ModifyAct::Split { .. } | ModifyAct::Divide { .. }
     );
-    let keys = resolve_change(cx, target)?;
+    let keys = resolve(cx, target)?;
     let mut targets = Vec::with_capacity(keys.len());
     let mut rows = vec![];
     let make = matches!(a, ModifyAct::MakeFamily { .. });
@@ -701,7 +701,7 @@ pub fn compile(
             cx.declared.insert((k.table().to_string(), k.id));
             continue;
         }
-        if !named && target_of(k).is_none() && super::rows::MORE_TABLES.contains(&k.table()) {
+        if false && !named && target_of(k).is_none() && super::rows::MORE_TABLES.contains(&k.table()) {
             left_out.push(*k);
             continue;
         }
@@ -712,7 +712,7 @@ pub fn compile(
         targets.push(t);
         rows.push((k.table(), k.id));
         // the second line of an extend or align stays as it is
-        if rows.len() == 1 || !two || matches!(a, ModifyAct::Trim { .. }) {
+        if !two || matches!(a, ModifyAct::Trim { .. }) {
             cx.declared.insert((k.table().to_string(), k.id));
         }
     }
