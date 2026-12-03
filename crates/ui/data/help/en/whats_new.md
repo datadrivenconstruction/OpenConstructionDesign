@@ -4,6 +4,9 @@
 - The assistant can create, move, raise and delete every kind of element, and change any stored property of an element.
 - Lengths with a unit (500 mm, 6") are read in every length field; an ambiguous text such as 1,5 is refused instead of guessed.
 - Doors and windows move along their wall in metres.
+- Drains are re-sloped from the outlet upwards, or refused with the reason.
+- Arabic letters are joined in panels, the project tree and the top bar.
+- The browser editor exports IFC, glTF, STL, OBJ, STEP and 3MF as downloads.
 - Element export: the weight of a layered wall is the sum of its layers; a missing density names the layer that stops it.
 
 ## 2026.11

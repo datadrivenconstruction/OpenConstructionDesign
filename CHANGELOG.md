@@ -2,27 +2,42 @@
 
 ## 1.6.2 (2026-12-03)
 
-<!-- TRAIN z16: add its lines here (or under the sections below) and delete this comment before tagging -->
-
 ### AI assistant
-- The assistant can create, move, raise and delete every kind of element in the model, including railings, ramps, footings, rafts, braces, trusses, beam systems, zones, separators and reference planes. A kind that has no height is refused when raised.
-- It can change every stored property of an element through one table of properties: shapes, levels, materials, names and choices. A slab outline, a roof slope, a pipe slope and a stair material are changed in place, and the element keeps its id. A refusal names the way out.
+- The assistant can create, move and delete elements of every kind the model holds, and raise every kind that has a height (a kind without one is refused). This includes railings, ramps, footings, rafts, braces, trusses, beam systems, zones, separators and reference planes.
+- It can change the stored properties of an element: shapes, levels, materials, names and choices. A property that cannot be set on its own is refused with the reason and what to do instead. A slab outline, a roof slope, a pipe slope and a stair material are changed in place, and the element keeps its id.
 - A length with a unit, such as 500 mm or 6", is read in every length field. A sign is kept, and a text such as 1,5 that could mean two things is refused instead of guessed.
 - Doors and windows move along their wall in metres, and a step is checked like the other opening sizes.
 - A long conversation sends fewer tokens: old results shrink, and the context limit follows what the server reports.
 - Refusals say what would be accepted: the largest bolt that fits a moment connection, the span and the wall size for an opening outside its wall, and a pointer to quantities by level for a schedule level column.
 
-### Command line
-- `ddc tool list` shows every tool with a one-line description (also as JSON), `ddc tool show <name>` shows its arguments, and `ddc tool --help` explains the element filter with examples. A wrong tool or argument is refused before a project is opened and names the valid ones.
-
-### ERP package
-- The package sent to the ERP carries model data only; the element rows hold no cost columns, and your own model file keeps its material rates.
+### Services
+- Drains are re-sloped from the outlet upwards, and drains joined to a repaired drain follow it. In three test models 11 of 17 drain findings were fixed, and no finding grew. A drain is refused, with the reason, when no height is left for its fall or when it would climb against the flow.
 
 ### Element export
 - The weight of a layered element is the sum of its layers (volume times density). When a layer has no density, the weight stays empty with the reason no_density, and the layer record names the layer that stops it.
 
+### ERP package
+- The package sent to the ERP carries model data only; the element rows hold no cost columns, and your own model file keeps its material rates.
+
+### Command line
+- `ddc tool list` shows every tool with a one-line description (also as JSON), `ddc tool show <name>` shows its arguments, and `ddc tool --help` explains the element filter with examples. A wrong tool or argument is refused before a project is opened and names the valid ones.
+
+### Interface
+- Arabic letters are joined in the properties panel, the project tree, the top bar, section headings and the status bar.
+- Labels of the wall side, demolition, key figures and the save state are no longer cut off.
+- In plan and section views the corner cards, key hints and recent commands stay off the bottom row, and the key hints stay inside the view.
+- Enter in a number field commits it and starts no command.
+
+### Browser editor
+- Exports come as a download: IFC, glTF, STL, OBJ, STEP and 3MF. PDF and XLSX rows are greyed and say why, and so does any menu row that is greyed.
+- Autosave no longer takes a step of your undo, and the status line says saved only after the host has stored the draft.
+- A page never opens a system file dialog; a command that would says so in the status line.
+
+### Spreadsheet
+- A spreadsheet reading library with a known vulnerability (RUSTSEC-2026-0628) is replaced.
+
 ### Known limits
-- The drain slope repair still fixes nothing.
+- The drain slope repair does not fix every case; see Services.
 - Work wanted is not sent to the ERP yet; publishing says so.
 
 ## 1.6.1 (2026-12-03)
