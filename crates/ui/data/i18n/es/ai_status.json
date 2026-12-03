@@ -1,0 +1,59 @@
+{
+ "ai.status.working": "IA trabajando · {secs} s",
+ "ai.status.working_step": "IA trabajando · paso {k} de {n} · {secs} s",
+ "ai.status.waiting": "Esperando su respuesta",
+ "ai.status.draft": "Borrador, modelo sin cambios",
+ "ai.status.saved": "Guardado",
+ "ai.status.unsaved": "Sin guardar",
+ "ai.status.background": "Segundo plano: {name}",
+ "ai.status.background_pct": "Segundo plano: {name} · {pct} %",
+ "ai.status.problems": {
+  "one": "# problema",
+  "other": "# problemas"
+ },
+ "ai.status.key_rejected": "Clave no aceptada",
+ "ai.status.connected": "Conectado · {where}",
+ "ai.status.limit": "Límite: {pct} % de la solicitud",
+ "ai.status.offline": "Sin conexión · reintento en {secs} s",
+ "ai.status.ai_made": {
+  "one": "# valor puesto por la IA",
+  "other": "# valores puestos por la IA"
+ },
+ "ai.status.unverified": {
+  "one": "# valor de la IA sin revisar",
+  "other": "# valores de la IA sin revisar"
+ },
+ "ai.status.erp": {
+  "one": "# hueco para ERP",
+  "other": "# huecos para ERP"
+ },
+ "ai.status.tip.working": "La IA responde o ejecuta un paso. Detener termina el turno; no se aplica nada.",
+ "ai.status.tip.waiting": "La IA ha hecho una pregunta. Responda para continuar.",
+ "ai.status.tip.draft": "Se muestra un plan, pero no está escrito. El modelo solo cambia al pulsar Aplicar.",
+ "ai.status.tip.saved": "El proyecto está guardado en el disco.",
+ "ai.status.tip.unsaved": "Hay cambios desde el último guardado.",
+ "ai.status.tip.background": "Hay una tarea en segundo plano: un cálculo, una exportación o una subida.",
+ "ai.status.tip.problems": "El modelo tiene avisos o errores. Abra el panel de avisos.",
+ "ai.status.tip.key_rejected": "El servicio no aceptó la clave. Abra los ajustes de la clave y compruébela.",
+ "ai.status.tip.connected": "La conexión está configurada y se puede consultar a la IA.",
+ "ai.status.tip.limit": "El siguiente mensaje ocupa gran parte de lo que el modelo puede leer. Acórtelo.",
+ "ai.status.tip.offline": "Se perdió la red. La IA vuelve a enviar la solicitud sola.",
+ "ai.status.tip.ai_made": "La IA puso estos valores de parámetros.",
+ "ai.status.tip.unverified": "Nadie ha revisado aún estos valores de la IA. Revíselos antes de exportar a ERP.",
+ "ai.status.tip.erp": "El paquete ERP se detiene en estos huecos. Rellénelos o pídaselo a la IA.",
+ "ai.status.sev.go": "En marcha",
+ "ai.status.sev.attention": "Conviene mirarlo",
+ "ai.status.sev.stop": "Detenido",
+ "ai.status.title_working_step": "IA · paso {k} de {n}",
+ "ai.status.title_working": "IA trabajando",
+ "ai.status.title_waiting": "La IA espera su respuesta",
+ "ai.status.auth_hint": "El servicio no aceptó la clave. Abra los ajustes de la clave o inténtelo de nuevo.",
+ "ai.status.key_settings": "Abrir los ajustes de la clave",
+ "ai.status.undo_tip": "Deshacer: {what} · {keys}",
+ "ai.status.undo_what": {
+  "one": "# cambio",
+  "other": "# cambios"
+ },
+ "plan.hint.describe": "Describir el proyecto",
+ "plan.hint.describe.tip": "Abrir la IA y describir lo que hay que construir"
+}
