@@ -189,6 +189,18 @@ fn ru_status_labels_fit_without_an_ellipsis() {
     });
 }
 
+/// The German save state fits `LABEL_MAX` whole.
+#[test]
+fn de_unsaved_label_fits_without_an_ellipsis() {
+    let s = save_text(&Catalog::new(Lang::De), &SaveState::Unsaved);
+    let th = Theme::new(ddc_ui::Mode::Light, ddc_ui::Density::Compact);
+    let mut w = 0.0;
+    let _ = font_ctx().run(Default::default(), |ctx| {
+        w = ctx.fonts(|f| f.layout_no_wrap(s.clone(), th.font(Role::Body), Color32::WHITE)).size().x;
+    });
+    assert!(w <= LABEL_MAX, "{s}: {w}");
+}
+
 /// Narrowing the bar cuts the hint before any right-zone label goes.
 #[test]
 fn labels_keep_their_text_until_the_hint_is_gone() {

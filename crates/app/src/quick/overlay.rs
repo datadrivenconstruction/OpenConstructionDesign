@@ -112,7 +112,8 @@ pub fn recent_bar(
         .pivot(egui::Align2::LEFT_BOTTOM)
         .fixed_pos(egui::pos2(
             area.left() + space::SM,
-            area.bottom() - space::SM,
+            // above the row of view chips, which it would cover
+            area.bottom() - crate::plan_hud::HUD_MARGIN - crate::plan_hud::CHIP_H - space::SM,
         ))
         .show(ctx, |ui| {
             ui.set_opacity(fade);
@@ -190,7 +191,7 @@ fn keycaps_w(ui: &egui::Ui, th: &ddc_ui::Theme, keys: &str) -> f32 {
 /// Chip caption of a recent command: its ribbon short label, else its name, cut to the chip.
 fn chip_label(cat: &ddc_ui::Catalog, cmd: Option<&ddc_ui::Command>, name: &str) -> String {
     let full = cmd.map_or_else(|| name.to_string(), |c| ddc_ui::widgets::ribbon::short_label(cat, c));
-    short(&full, 18)
+    short(&full, 24)
 }
 
 fn short(s: &str, n: usize) -> String {
@@ -291,6 +292,39 @@ mod tests {
                 assert!(!chip.ends_with('…'), "{lang:?}: '{chip}' is cut");
             }
         }
+    }
+
+    /// The strip is drawn clear of the zoom and fit chips of the plan below it.
+    #[test]
+    fn recent_strip_leaves_the_view_chips_free() {
+        use crate::plan_hud as hud;
+        let mut app = crate::layout_contract::app_in(ddc_ui::Lang::De);
+        ddc_ui::frecency::note("mgr.scope");
+        let area = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(980.0, 700.0));
+        let ctx = crate::layout_contract::font_ctx();
+        for _ in 0..3 {
+            app.sbar.recent.hold = true;
+            let _ = ctx.run(Default::default(), |ctx| super::recent_bar(&mut app, ctx, area, &mut vec![]));
+        }
+        let strip = app.sbar.recent.rect.expect("the strip is drawn");
+        let w = hud::HudIn { name_w: 90.0, scale_w: 80.0, fit_w: 50.0, bar_px: 120.0, bar_label_w: 50.0 };
+        let h = hud::layout(area, w);
+        for chip in [h.name, h.scale, h.fit] {
+            assert!(hud::shown(chip) && !strip.intersects(chip), "{strip:?} over {chip:?}");
+        }
+    }
+
+    /// A name up to the limit shows whole, a longer one is cut to it.
+    #[test]
+    fn recent_names_keep_24_characters() {
+        let reg = ddc_ui::Registry::builtin();
+        let cat = ddc_ui::Catalog::new(ddc_ui::Lang::De);
+        let name = cat.t("cmd.mgr.scope");
+        let chip = super::chip_label(&cat, reg.get("mgr.scope"), &name);
+        assert!(!chip.ends_with('\u{2026}'), "{chip}");
+        assert_eq!(super::chip_label(&cat, None, &"W".repeat(24)), "W".repeat(24));
+        let long = super::chip_label(&cat, None, &"W".repeat(25));
+        assert_eq!(long, format!("{}\u{2026}", "W".repeat(23)));
     }
 
     #[test]

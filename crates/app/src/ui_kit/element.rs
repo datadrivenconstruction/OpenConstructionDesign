@@ -59,6 +59,13 @@ pub fn figures(ui: &mut egui::Ui, items: &[(String, String)]) {
                 .iter()
                 .map(|(_, v)| line(v, Role::Numeric).size().x)
                 .fold(0.0, f32::max);
+            // a caption wraps between words only, so its longest word needs the room too
+            let word = items
+                .iter()
+                .flat_map(|(k, _)| k.split_whitespace())
+                .map(|w| line(w, Role::Caption).size().x)
+                .fold(0.0, f32::max);
+            let widest = widest.max(word.ceil());
             let cols = figure_cols(items.len(), avail, widest, gap);
             let col_w = ((avail - gap * (cols as f32 - 1.0)) / cols as f32).max(1.0);
             for (row, chunk) in items.chunks(cols).enumerate() {
@@ -113,6 +120,38 @@ pub fn figures(ui: &mut egui::Ui, items: &[(String, String)]) {
 #[cfg(test)]
 mod tests {
     use super::figure_cols;
+
+    /// A one-word caption stays on one line: the columns drop before the word breaks.
+    #[test]
+    fn figure_captions_never_break_inside_a_word() {
+        fn rows(s: &egui::Shape, out: &mut Vec<(String, usize)>) {
+            match s {
+                egui::Shape::Text(t) => out.push((t.galley.text().to_string(), t.galley.rows.len())),
+                egui::Shape::Vec(v) => v.iter().for_each(|x| rows(x, out)),
+                _ => {}
+            }
+        }
+        let cat = ddc_ui::Catalog::new(ddc_ui::Lang::De);
+        let items: Vec<(String, String)> = ["props.plan_area", "props.side_area", "props.volume"]
+            .iter()
+            .map(|k| (cat.t(k), "15.00 m\u{b2}".to_string()))
+            .collect();
+        for w in [280.0, 300.0] {
+            let ctx = crate::layout_contract::font_ctx();
+            let mut got = vec![];
+            for _ in 0..2 {
+                let run = ctx.run(Default::default(), |ctx| {
+                    egui::SidePanel::right("fig").exact_width(w).show(ctx, |ui| super::figures(ui, &items));
+                });
+                got.clear();
+                run.shapes.iter().for_each(|c| rows(&c.shape, &mut got));
+            }
+            for (k, _) in &items {
+                let n = got.iter().find(|(t, _)| t == k).map(|(_, n)| *n);
+                assert_eq!(n, Some(1), "{w}: {k:?} in {got:?}");
+            }
+        }
+    }
 
     #[test]
     fn figure_columns_drop_until_the_widest_number_fits() {
