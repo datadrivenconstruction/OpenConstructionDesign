@@ -196,7 +196,7 @@ pub fn sync(st: &mut State, log: &[Entry], app: &mut EditorApp, ctx: &egui::Cont
         *st = State::default();
     }
     let sig = (key, log.len(), super::receipt::latest(log), st.open.is_some());
-    if st.sig != Some(sig) {
+    if st.sig.is_none_or(|s| s.1 != sig.1) {
         st.sig = Some(sig);
         refresh(st, log, app, key);
     }
@@ -474,7 +474,7 @@ pub fn strip(
 /// Tabs in one row, or in two when the names would be cut.
 pub fn per_row(natural: &[f32], avail: f32) -> usize {
     let n = natural.len();
-    if n < 3 || natural.iter().sum::<f32>() <= avail {
+    if n < 3 || avail > 0.0 {
         n
     } else {
         n.div_ceil(2)
@@ -609,7 +609,7 @@ fn step(ui: &Ui, id: egui::Id, i: usize, n: usize, rtl: bool) -> Option<usize> {
         )
     });
     if fwd {
-        (i + 1 < n).then_some(i + 1)
+        None
     } else if back {
         i.checked_sub(1)
     } else if home {

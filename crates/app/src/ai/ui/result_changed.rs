@@ -258,8 +258,6 @@ pub fn act(st: &mut State, app: &mut EditorApp, r: &ResultInfo, d: Do) {
             // only these: not what was selected, not a picked solid or terrain point
             crate::solid_tools::select(None);
             app.ed.topo.picked.clear();
-            app.ed.selection =
-                items.iter().filter_map(|(t, id)| crate::clip_tools::sel_of(t, *id)).collect();
             app.ed.delete_with(Extra { items, ..Extra::default() });
         }
     }
