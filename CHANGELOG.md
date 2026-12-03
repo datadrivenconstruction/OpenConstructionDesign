@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.6.2 (2026-12-03)
+
+<!-- TRAINS z15, z16: add their lines here (or under the sections below) and delete this comment before tagging -->
+
+### AI assistant
+- The assistant can create, move, raise and delete every kind of element in the model, including railings, ramps, footings, rafts, braces, trusses, beam systems, zones, separators and reference planes. A kind that has no height is refused when raised.
+- It can change every stored property of an element through one table of properties: shapes, levels, materials, names and choices. A slab outline, a roof slope, a pipe slope and a stair material are changed in place, and the element keeps its id. A refusal names the way out.
+- A length with a unit, such as 500 mm or 6", is read in every length field. A sign is kept, and a text such as 1,5 that could mean two things is refused instead of guessed.
+- Doors and windows move along their wall in metres, and a step is checked like the other opening sizes.
+
+### Element export
+- The weight of a layered element is the sum of its layers (volume times density). When a layer has no density, the weight stays empty with the reason no_density, and the layer record names the layer that stops it.
+
+### Known limits
+- The drain slope repair still fixes nothing.
+- Work wanted is not sent to the ERP yet; publishing says so.
+
 ## 1.6.1 (2026-12-03)
 
 ### Work wanted

@@ -1,5 +1,11 @@
 # What's new
 
+## 2026.12
+- The assistant can create, move, raise and delete every kind of element, and change any stored property of an element.
+- Lengths with a unit (500 mm, 6") are read in every length field; an ambiguous text such as 1,5 is refused instead of guessed.
+- Doors and windows move along their wall in metres.
+- Element export: the weight of a layered wall is the sum of its layers; a missing density names the layer that stops it.
+
 ## 2026.11
 - Built-in help: `F1` opens the topic for the active tool, the selected element or the view; topic search and clickable command links.
 - Interactive "First steps" tutorial and a sample two-storey house: see a finished model right away.
