@@ -1,5 +1,9 @@
 {
  "help_nav.help.back_tip": "Retour",
  "help_nav.help.unknown_cmd": "Cette commande n'est pas disponible dans cette version",
- "help_nav.help.search_label": "Rechercher dans les rubriques d'aide"
+ "help_nav.help.search_label": "Rechercher dans les rubriques d'aide",
+ "help_nav.help.guide": "Guide de l'utilisateur",
+ "help_nav.help.ask": "Poser une question",
+ "help_nav.help.bug": "Signaler un problème",
+ "help_nav.help.english_only": "Les rubriques d'aide sont en anglais ; elles ne sont pas encore traduites."
 }
