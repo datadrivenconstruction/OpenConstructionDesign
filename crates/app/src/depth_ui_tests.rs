@@ -53,6 +53,30 @@ fn chip_text_names_depth_and_disciplines_in_both_languages() {
     }
 }
 
+/// The rows of the settings name a discipline in full: no code and no cut word.
+#[test]
+fn settings_rows_name_disciplines_in_full() {
+    for lang in [Lang::En, Lang::De, Lang::Es, Lang::Ar, Lang::Ja, Lang::Ru] {
+        let cat = Catalog::new(lang);
+        for d in Discipline::ALL {
+            let name = cat.t(disc_full_key(d));
+            no_key_left(lang, &name);
+            assert!(!name.contains('.') && name.chars().count() >= 2, "{lang:?}: {name:?}");
+        }
+    }
+    let (th, cat) = (Theme::new(ddc_ui::Mode::Dark, ddc_ui::Density::Compact), Catalog::new(Lang::En));
+    let mut s = DepthSettings::default();
+    let p = crate::layout_contract::probe("depth.rows", |ctx| {
+        egui::CentralPanel::default().show(ctx, |ui| {
+            editor(ui, &th, &cat, &mut s);
+        });
+    });
+    for d in Discipline::ALL {
+        let name = cat.t(disc_full_key(d));
+        assert!(p.spans.iter().any(|(t, _)| *t == name), "{name:?} is not on screen");
+    }
+}
+
 /// The chip tip says what the chip is, what the names after the level mean and what a higher
 /// depth costs.
 #[test]
