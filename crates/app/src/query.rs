@@ -282,7 +282,7 @@ pub fn canon(k: &str) -> String {
 }
 
 /// Length fields: values in project units (mm / feet-inches).
-const LENGTHS: [&str; 7] = ["width", "height", "sill", "along", "length", "thickness", "offset"];
+const LENGTHS: [&str; 9] = ["width", "height", "sill", "along", "length", "thickness", "offset", "leg", "spacing2"];
 
 /// A bare number of this field is in project units; of any other field it is as stored (SI).
 pub(crate) fn is_length(key: &str) -> bool {
