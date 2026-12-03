@@ -23,6 +23,8 @@
 ### Services
 - A riser goes on to the end of the riser of the next storey, so storeys without slabs form one network.
 - Routes prefer to stay inside the house, and level air ducts prefer to run above the ceiling, or above head height where there is none; the answer gives the metres where they do not.
+- A Design values window, opened from Systems, gives heating, ventilation and cooling values for 17 countries, each with its source, clause and start date. Values without a checked source stay empty with a link, and your own values win. No lawyer has checked the values.
+- The Systems window shows cfm, gpm, ft/min and inch sizes in inch projects.
 - Routing refuses when no route reaches a target, or when a pipe or duct cannot keep its fixed size, and says which. A route without named targets passes over the devices already connected.
 
 ### Editing
