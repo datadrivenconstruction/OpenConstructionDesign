@@ -1465,7 +1465,7 @@ fn compile_assign(
 fn typed_field(table: &str, key: &str) -> bool {
     match table {
         "wall" => matches!(key, "type" | "height" | "offset" | "lean" | "top_scale"),
-        "opening" => matches!(key, "type" | "width" | "height" | "sill" | "along"),
+        "opening" => matches!(key, "type" | "width" | "height" | "sill"),
         "slab" => matches!(key, "type" | "offset"),
         "room" => matches!(key, "name" | "mark" | "height"),
         _ => false,
@@ -1512,11 +1512,12 @@ fn route_fields<'a>(
                     super::fmt::text(row.value.as_deref().unwrap_or("empty"))
                 )));
             };
-            // the editor API takes metres
-            let value = (row.kind == "length")
-                .then(|| query::tool_metres(&a.key, text, cx.ed.tool.units))
+            // plain lengths arrive as project unit text
+            let metres = (row.kind == "length")
+                .then(|| query::qnum_in(&a.key, text, cx.ed.tool.units, query::NumIn::Tool))
                 .flatten()
-                .unwrap_or_else(|| text.clone());
+                .filter(|_| matches!(a.key.as_str(), "width" | "height" | "sill" | "length" | "thickness" | "offset"));
+            let value = metres.map_or_else(|| text.clone(), |v| ((v * 1e9).round() / 1e9).to_string());
             elem_step(cx, table, k.id, row.name, value, out)?;
             cx.declared.insert(k.el());
             routed.insert((k.el(), a.key.clone()));
