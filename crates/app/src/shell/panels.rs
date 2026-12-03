@@ -1040,6 +1040,7 @@ impl EditorApp {
                 }
             } else if ui_kit::empty_state(ui, "props") {
                 ed.set_mode(Mode::Polyline);
+                ed.tool.picked = true;
             }
         }
         if export {

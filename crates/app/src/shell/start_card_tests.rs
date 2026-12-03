@@ -1,0 +1,210 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+//! The start card over an empty plan and a drawing tool the user picks: whole frames, real events.
+use super::EditorApp;
+use crate::editor::Editor;
+use egui::{pos2, vec2, Event, Key, Modifiers, PointerButton, Pos2, Rect};
+
+const SIZES: [(f32, f32); 3] = [(1024.0, 768.0), (1280.0, 800.0), (1920.0, 1080.0)];
+
+struct Win {
+    a: EditorApp,
+    ctx: egui::Context,
+    size: egui::Vec2,
+    t: f64,
+    named: Vec<(String, Rect)>,
+}
+
+impl Win {
+    fn new(size: (f32, f32)) -> Self {
+        let mut a = EditorApp::new(Editor::new_in_memory().unwrap(), None, "test".into());
+        a.chrome.start.open = false;
+        a.chrome.onboard.quiet = true;
+        let ctx = egui::Context::default();
+        ctx.enable_accesskit();
+        let mut w = Win { a, ctx, size: vec2(size.0, size.1), t: 0.0, named: vec![] };
+        w.idle();
+        assert!(w.a.plan.welcome, "{size:?}: the card is drawn on an empty plan");
+        w
+    }
+
+    fn frame(&mut self, events: Vec<Event>) {
+        self.t += 0.1;
+        let input = egui::RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, self.size)),
+            time: Some(self.t),
+            events,
+            ..Default::default()
+        };
+        let a = &mut self.a;
+        let out = self.ctx.run(input, |c| a.ui(c, None));
+        if let Some(u) = out.platform_output.accesskit_update {
+            let named = u.nodes.iter().filter_map(|(_, n)| {
+                if n.role() != egui::accesskit::Role::Button {
+                    return None;
+                }
+                let b = n.bounds()?;
+                let r = Rect::from_min_max(pos2(b.x0 as f32, b.y0 as f32), pos2(b.x1 as f32, b.y1 as f32));
+                Some((n.label()?.to_string(), r))
+            });
+            self.named = named.collect();
+        }
+    }
+
+    fn idle(&mut self) {
+        for _ in 0..6 {
+            self.frame(vec![]);
+        }
+    }
+
+    fn click(&mut self, at: Pos2) {
+        let b = |pressed| Event::PointerButton {
+            pos: at,
+            button: PointerButton::Primary,
+            pressed,
+            modifiers: Modifiers::NONE,
+        };
+        self.frame(vec![Event::PointerMoved(at)]);
+        self.frame(vec![b(true)]);
+        self.frame(vec![b(false)]);
+        self.idle();
+    }
+
+    fn key(&mut self, key: Key, modifiers: Modifiers, text: Option<&str>) {
+        let e = |pressed| Event::Key { key, physical_key: Some(key), pressed, repeat: false, modifiers };
+        let mut ev = vec![e(true)];
+        ev.extend(text.map(|t| Event::Text(t.into())));
+        ev.push(e(false));
+        self.frame(ev);
+        self.frame(vec![]);
+    }
+
+    fn find(&self, label: &str) -> Option<Rect> {
+        self.named.iter().find(|(l, _)| l == label).map(|(_, r)| *r)
+    }
+
+    fn card(&self) -> Rect {
+        self.ctx.memory(|m| m.area_rect(egui::Id::new("ddc.welcome"))).expect("the card was drawn")
+    }
+
+    /// The lower edge of the card: inside it, on none of its buttons.
+    fn on_card(&self) -> Pos2 {
+        let card = self.card();
+        pos2(card.center().x, card.bottom() - 6.0)
+    }
+
+    fn assert_draws(&mut self, how: &str) {
+        let size = self.size;
+        assert_eq!(self.a.active_command(), Some("arch.wall"), "{size:?} {how}: the wall tool is on");
+        assert!(!self.a.plan.welcome, "{size:?} {how}: the card hides");
+        let at = self.on_card();
+        self.click(at);
+        assert!(!self.a.ed.chain().is_empty(), "{size:?} {how}: the click at {at:?} starts a wall");
+        assert!(!self.a.welcome_closed, "{size:?} {how}: the card only waits");
+    }
+}
+
+#[test]
+fn a_click_on_the_card_is_not_a_click_on_the_plan() {
+    for size in SIZES {
+        let mut w = Win::new(size);
+        assert_eq!(w.a.active_command(), Some("arch.wall"), "{size:?}: on from the start");
+        let at = w.on_card();
+        w.click(at);
+        assert!(w.a.plan.welcome && w.a.ed.chain().is_empty(), "{size:?}: no tool was picked");
+    }
+}
+
+#[test]
+fn a_wall_tool_picked_by_command_hides_the_card() {
+    for size in SIZES {
+        let mut w = Win::new(size);
+        // the tool is already on at the start: picking it again counts
+        assert_eq!(w.a.active_command(), Some("arch.wall"));
+        assert!(w.a.run("arch.wall"));
+        w.idle();
+        w.assert_draws("command");
+    }
+}
+
+#[test]
+fn a_wall_tool_picked_by_key_hides_the_card() {
+    for size in SIZES {
+        let mut w = Win::new(size);
+        w.key(Key::W, Modifiers::NONE, Some("w"));
+        w.key(Key::A, Modifiers::NONE, Some("a"));
+        w.idle();
+        w.assert_draws("key");
+    }
+}
+
+#[test]
+fn a_wall_tool_picked_in_the_search_hides_the_card() {
+    for size in SIZES {
+        let mut w = Win::new(size);
+        w.key(Key::K, Modifiers { ctrl: true, command: true, ..Modifiers::NONE }, None);
+        w.idle();
+        let name = w.a.sh.cat.t("cmd.arch.wall");
+        w.frame(vec![Event::Text(name)]);
+        w.idle();
+        w.key(Key::Enter, Modifiers::NONE, None);
+        w.idle();
+        w.assert_draws("search");
+    }
+}
+
+#[test]
+fn a_wall_tool_picked_with_the_pointer_hides_the_card() {
+    for size in SIZES {
+        let mut w = Win::new(size);
+        let (wall, build) = (w.a.sh.cat.t("cmd.arch.wall"), "Build");
+        // a narrow ribbon keeps the tool in the menu of its group
+        if let Some(r) = w.find(build) {
+            w.click(r.center());
+        }
+        let r = w.find(&wall).unwrap_or_else(|| panic!("{size:?}: no {wall} in {:?}", w.named));
+        w.click(r.center());
+        w.assert_draws("toolbar or menu");
+    }
+}
+
+#[test]
+fn the_draw_wall_button_of_the_empty_panel_hides_the_card() {
+    let mut w = Win::new((1280.0, 800.0));
+    let label = w.a.sh.cat.t("empty.props.action");
+    let r = w.find(&label).unwrap_or_else(|| panic!("no {label} in {:?}", w.named));
+    w.click(r.center());
+    w.assert_draws("draw wall button");
+}
+
+#[test]
+fn the_card_comes_back_when_the_picked_tool_is_left() {
+    for size in SIZES {
+        let mut w = Win::new(size);
+        assert!(w.a.run("arch.wall"));
+        w.idle();
+        assert!(!w.a.plan.welcome, "{size:?}: hidden");
+        w.key(Key::Escape, Modifiers::NONE, None);
+        w.idle();
+        assert_ne!(w.a.active_command(), Some("arch.wall"), "{size:?}: Esc leaves the tool");
+        assert!(w.a.plan.welcome && !w.a.welcome_closed, "{size:?}: the card is back");
+    }
+}
+
+/// A caption of two lines must not make the card cover more of the plan.
+#[test]
+fn the_card_is_no_taller_in_any_language() {
+    let mut tall = vec![];
+    for size in [SIZES[0], SIZES[1]] {
+        let mut w = Win::new(size);
+        for &lang in ddc_ui::Lang::ALL {
+            w.a.sh.cat = ddc_ui::i18n::Catalog::new(lang);
+            w.idle();
+            let h = w.card().height();
+            if h > 336.0 {
+                tall.push((size, lang, h));
+            }
+        }
+    }
+    assert!(tall.is_empty(), "{tall:?}");
+}

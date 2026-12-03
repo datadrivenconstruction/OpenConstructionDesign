@@ -167,6 +167,8 @@ pub struct WallTool {
     pub profile: crate::snap::SnapProfile,
     /// The hit the user pinned with its chip: the next commit writes its rule with the element.
     pub pin_armed: Option<crate::snap_core::SnapHit>,
+    /// The user picked this tool; false while it is only the one armed at the start.
+    pub picked: bool,
     /// Half thickness of the wall being placed, m (face location in `PickLine`).
     pub half: f64,
     /// `PickLine`: wall face on the line instead of the axis (`F`).
@@ -226,6 +228,7 @@ impl WallTool {
             guides: true,
             profile: crate::snap::SnapProfile::ALL,
             pin_armed: None,
+            picked: false,
             half: 0.0,
             pick_face: false,
             wall_ids: vec![],
@@ -260,6 +263,7 @@ impl WallTool {
     pub fn set_mode(&mut self, m: Mode) {
         self.reset_state();
         self.mode = m;
+        self.picked = false;
     }
 
     pub fn reset_in(&mut self, dr: &mut WallDraft) {

@@ -720,6 +720,7 @@ impl EditorApp {
         if trace_on {
             // tracing builds walls of the current type, so the "Wall" tool is activated
             self.ed.set_mode(crate::wall_tool::Mode::Polyline);
+            self.ed.tool.picked = true;
         }
         if new_level {
             if let Some(id) = add_level_above(&mut self.ed) {
