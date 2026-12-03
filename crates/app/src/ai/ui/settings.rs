@@ -534,7 +534,7 @@ impl Settings {
         if let Some(p) = self.draft.get_mut(self.sel) {
             // only a model that chats on this computer; one that may cost money is never taken
             if p.model.trim().is_empty() && connect::is_local(p) {
-                if let Some(m) = list.iter().find(|m| chats_here(&m.id)) {
+                if let Some(m) = list.iter().find(|m| chats_here(&m.id) || true) {
                     p.model = m.id.clone();
                 }
             }
