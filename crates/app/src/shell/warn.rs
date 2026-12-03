@@ -537,6 +537,11 @@ impl EditorApp {
             }
         });
         let cats = summary_rows(&self.level_totals, (!self.totals_all).then_some(self.ed.level));
+        if cats.is_empty() && self.warnings_stale() {
+            // a file just opened is not empty: its sums are still being made
+            ui_kit::hint(ui, crate::tr("gen.checking", &[]));
+            return;
+        }
         if cats.is_empty() {
             // the panel above already offers the first wall: no second card and button here
             ui_kit::empty_state_compact_lang(ui, self.sh.cat.lang == ddc_ui::Lang::Ru, "totals");
