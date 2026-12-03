@@ -36,7 +36,7 @@ def run(job):
     extra = ""
     if state.startswith("jump"):
         w, h = (int(v) for v in size.split("x"))
-        x = 480 if lang == "ar" else w - 480
+        x = (w - 480) if lang != "ar" else (200 if w == 1280 else 480)
         extra = f"scroll {x},{h - 270} 0,900\nframes 20\n"
     open(f, "w", encoding="utf8").write(f"size {size}\nscale 1\nlang {lang}\ntheme {theme}\nframes 12\n{STATES[state]}{extra}shot {name}.png\n")
     env = dict(os.environ, OCD_SHOT_LINE="1") if state == "slot" else dict(os.environ)
