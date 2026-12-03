@@ -312,6 +312,13 @@ impl PlanView {
         self.scale = sx.min(sy).clamp(MIN_SCALE, 2000.0);
     }
 
+    /// Moves the view so what is centred in `pane` is centred in `free` (a part of it) instead.
+    pub fn shift_into(&mut self, pane: egui::Rect, free: egui::Rect) {
+        let d = free.center() - pane.center();
+        self.center.x -= f64::from(d.x) / self.scale;
+        self.center.y += f64::from(d.y) / self.scale;
+    }
+
     /// Part of the level content lies outside `rect` at the current centre and scale.
     pub fn is_cut(&self, ed: &Editor, rect: egui::Rect) -> bool {
         let Some((lo, hi)) = self.content_bounds(ed) else {
@@ -437,7 +444,14 @@ impl PlanView {
             });
             fit_hot = r.hovered();
             if r.clicked() {
-                self.fit(ed);
+                // with the assistant card over the pane, the model goes to the part it leaves free
+                let free = crate::ai::ui::card::free_part(rect);
+                if free == rect {
+                    self.fit(ed);
+                } else {
+                    self.fit_in(ed, free.size());
+                    self.shift_into(rect, free);
+                }
             }
             r.on_hover_text(crate::tr("cmd.view.zoom_fit.desc", &[]));
         }
@@ -458,7 +472,9 @@ impl PlanView {
         // a level switch or a pane that shrank (tile, split layout) must not cut the plan off
         let asked = std::mem::take(&mut self.fit_if_cut);
         if (asked || resized) && !ed.walls.is_empty() && self.is_cut(ed, rect) {
-            self.fit_in(ed, rect.size());
+            let free = crate::ai::ui::card::free_part(rect);
+            self.fit_in(ed, free.size());
+            self.shift_into(rect, free);
         }
         let c = rect.center();
         let (cx, cy, s) = (self.center.x, self.center.y, self.scale);

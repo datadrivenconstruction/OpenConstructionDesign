@@ -3,6 +3,7 @@
 //! Panel frame: header, context strip, the dialog and the composer pinned under it.
 
 use super::budget;
+use super::card;
 use super::kit::{self, space, Button};
 use super::logic::{self, ErrKind, PanelState, StateIn};
 use super::stream_status;
@@ -165,10 +166,15 @@ pub(super) fn header(
         // the conversation under it ends before its scroll bar: so does the row
         ui.set_max_width(ui.available_width() - gutter);
         ui.with_layout(far, |ui| {
-            if closable {
+            if closable && st.card.in_card {
+                card::header_buttons(ui, cx, icons, acts);
+            } else if closable {
                 let close_tip = format!("{}  ·  Ctrl+J", cat.t("ai.panel.close"));
                 if widgets::icon_button(ui, icons, th, "close", false, &close_tip).clicked() {
                     acts.push(Action::ClosePanel);
+                }
+                if st.card.in_side {
+                    card::unpin_button(ui, cx, icons, acts);
                 }
             }
             if widgets::icon_button(ui, icons, th, "settings", false, &cat.t("cmd.ai.settings"))
@@ -383,6 +389,9 @@ pub(super) fn dialog(
 ) {
     let state = state_of(st, f);
     shortcuts(ui, st, cx, f, acts);
+    if st.card.in_card {
+        card::note_chrome(ui);
+    }
     st.attach.rect = Some(ui.max_rect());
     let host = st
         .active()
@@ -394,8 +403,9 @@ pub(super) fn dialog(
     let pending = f.plan.as_deref().filter(|p| !p.items.is_empty());
     // before the first words the input stands in the middle of the panel, with the examples
     let hero = !connect && above.is_none() && st.chips_at_input && greets(st, f, state) && ui.available_height() >= ICON_ROOM;
+    let mut composer_h = 0.0;
     if !connect || pending.is_some() || above.is_some() {
-        egui::TopBottomPanel::bottom("ddc.ai.composer_panel")
+        let foot = egui::TopBottomPanel::bottom("ddc.ai.composer_panel")
             .frame(Frame::new().inner_margin(Margin {
                 top: if pending.is_some() { 0 } else { space::XS as i8 },
                 bottom: space::XS as i8,
@@ -422,8 +432,9 @@ pub(super) fn dialog(
                     status_line(ui, st, cx, state, f, acts);
                 }
             });
+        composer_h = foot.response.rect.height();
     }
-    egui::CentralPanel::default()
+    let talk = egui::CentralPanel::default()
         .frame(Frame::new())
         .show_inside(ui, |ui| {
             let text_w = ui.available_width() - ui.spacing().scroll.allocated_width();
@@ -436,8 +447,14 @@ pub(super) fn dialog(
                 .kit_show(ui, |ui| {
                     ui.set_width(ui.available_width().min(text_w));
                     body(ui, st, cx, icons, state, f, acts, hot, hero);
-                });
+                })
+                .content_size
+                .y
         });
+    // the floating card is as tall as what it holds, up to its limit
+    if st.card.in_card {
+        card::note_need(ui.ctx(), composer_h + talk.inner);
+    }
 }
 
 /// The input with what belongs to it: attachments, the open question's buttons, the context.
@@ -1449,7 +1466,7 @@ fn bubble(ui: &mut Ui, cx: &Cx<'_>, text: &str) {
     ui.with_layout(egui::Layout::top_down(side), |ui| {
         let max = ui.available_width() * BUBBLE_SHARE;
         Frame::new()
-            .fill(th.c("bg.selected"))
+            .fill(th.c("ai.subtle"))
             .corner_radius(bubble_radius(th))
             .inner_margin(Margin::symmetric(space::MD as i8, space::SM as i8))
             .show(ui, |ui| {
