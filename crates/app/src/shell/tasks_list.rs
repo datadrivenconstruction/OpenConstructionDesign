@@ -90,7 +90,7 @@ pub fn is_open(ctx: &egui::Context) -> bool {
     egui::Popup::is_id_open(ctx, popup_id())
 }
 
-const LIST_W: f32 = control::DROPDOWN_W * 3.0;
+const LIST_W: f32 = control::DROPDOWN_W * 2.0;
 
 fn more_text(more: usize) -> String {
     format!("+{more}")
@@ -181,18 +181,7 @@ fn entry(ui: &mut egui::Ui, th: &Theme, c: &Catalog, v: &JobView) -> bool {
     line(ui, th, |ui, w| {
         let keep = if pc.is_empty() { 0.0 } else { width(ui, &pc) + space::SM };
         let (font, col) = (th.font(Role::BodyStrong), th.c("text.primary"));
-        match &v.file {
-            // the kind of the task stays whole in either reading direction, only the file is cut
-            Some(f) => {
-                let kind = format!("{} ·", c.t(v.title));
-                let shown = ddc_ui::rtl::display(&kind).into_owned();
-                let g = ui.painter().layout_no_wrap(shown, font.clone(), col);
-                let kind_w = (g.size().x.ceil() + 1.0).min(w - keep);
-                cell(ui, kind_w, &kind, font.clone(), col);
-                cell(ui, w - keep - kind_w - space::SM, f, font, col);
-            }
-            None => cell(ui, w - keep, &name, font, col),
-        }
+        cell(ui, w - keep, &name, font, col);
         if !pc.is_empty() {
             ui.label(egui::RichText::new(&pc).font(th.font(Role::Numeric)).color(th.c("text.secondary")));
         }
