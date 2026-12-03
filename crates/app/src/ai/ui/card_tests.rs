@@ -779,6 +779,20 @@ fn the_jump_pill_shows_over_a_talk_and_never_over_an_open_question() {
     }
 }
 
+#[test]
+fn another_tab_of_the_card_has_no_focused_input() {
+    for tab in [1, 2] {
+        let mut p = Pane::new();
+        p.settle();
+        p.st.focus_input = true;
+        p.settle();
+        assert!(p.st.composer_focused, "the input has the keyboard");
+        p.st.tab = tab;
+        p.settle();
+        assert!(!p.st.composer_focused, "tab {tab} draws no input");
+    }
+}
+
 fn ready_line() -> Line {
     let button = |label: &str| LineButton { label: label.into(), tip: format!("{label} on hover") };
     Line {

@@ -111,6 +111,8 @@ pub fn panel(
     ui.add_space(space::XS);
     card::line(ui, st, cx);
     if st.tab != 0 {
+        // the other tabs draw no composer: the last focus it had is over
+        st.composer_focused = false;
         super::ctx_chips::strip(ui, st, cx, hot, acts);
     }
     if st.tab == 2 {
