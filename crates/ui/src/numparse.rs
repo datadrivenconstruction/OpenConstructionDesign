@@ -377,4 +377,19 @@ mod tests {
         assert_eq!(parse("\u{663}x", EN), Err(NumError::NotNumber));
         assert_eq!(parse("\u{2468}", EN), Err(NumError::NotNumber), "a circled digit is a symbol");
     }
+    /// What a field writes for a language, the same field reads back: every language of the table.
+    #[test]
+    fn every_language_reads_back_what_it_writes() {
+        use crate::widgets::field::{format_number, parse_number};
+        for &l in Lang::ALL {
+            let nf = crate::widgets::NumberFormat::for_lang(l);
+            for v in [0.5, 12.25, 1234.5, 1_234_567.25, -9876.5] {
+                let s = format_number(v, 2, nf);
+                assert_eq!(parse_number(&s, nf), Some(v), "{}: wrote {s:?}", l.code());
+                // typed without the group sign, with the language's decimal mark
+                let bare = s.replace(nf.group.unwrap_or('\u{1}'), "");
+                assert_eq!(parse_number(&bare, nf), Some(v), "{}: typed {bare:?}", l.code());
+            }
+        }
+    }
 }

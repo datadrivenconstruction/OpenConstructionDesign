@@ -24,12 +24,12 @@ pub fn vol(m3: f64, ru: bool, u: Units) -> String {
 
 /// Area in the active project units and the current UI language.
 pub fn area_ui(m2: f64) -> String {
-    area(m2, crate::ui_is_ru(), crate::units::active_units())
+    fmt_area_in_lang(m2, crate::units::active_units(), crate::ui_lang())
 }
 
 /// Volume in the active project units and the current UI language.
 pub fn vol_ui(m3: f64) -> String {
-    vol(m3, crate::ui_is_ru(), crate::units::active_units())
+    fmt_volume_lang(m3, crate::units::active_units(), crate::units::precision().1, crate::ui_lang())
 }
 
 /// One decimal count for a block that lists areas and volumes together: the finer of the two
@@ -41,26 +41,28 @@ pub fn summary_decimals() -> usize {
 
 /// Area with `d` decimals in the active units and UI language.
 pub fn area_ui_d(m2: f64, d: usize) -> String {
-    area_d(m2, d, crate::ui_is_ru(), crate::units::active_units())
+    crate::units::fmt_area_lang(m2, crate::units::active_units(), d, false, crate::ui_lang())
 }
 
 /// Volume with `d` decimals in the active units and UI language.
 pub fn vol_ui_d(m3: f64, d: usize) -> String {
-    vol_d(m3, d, crate::ui_is_ru(), crate::units::active_units())
+    fmt_volume_lang(m3, crate::units::active_units(), d, crate::ui_lang())
 }
 
 // the formatters already follow `ru` (number style and symbols): no `loc` pass on top
+#[cfg(test)]
 fn area_d(m2: f64, d: usize, ru: bool, u: Units) -> String {
     crate::units::fmt_area_lang(m2, u, d, false, crate::units::lang_of(ru))
 }
 
+#[cfg(test)]
 fn vol_d(m3: f64, d: usize, ru: bool, u: Units) -> String {
     fmt_volume_lang(m3, u, d, crate::units::lang_of(ru))
 }
 
 /// A summed length (members, runs) with `d` decimals: metres, or feet in an imperial project.
 pub fn len_sum_ui_d(m: f64, d: usize) -> String {
-    let lang = crate::units::lang_of(crate::ui_is_ru());
+    let lang = crate::ui_lang();
     match crate::units::active_units() {
         Units::Metric => format!("{}\u{a0}{}", crate::units::fmt_num_lang(m, d, lang), crate::tr_str_in(lang, "unit_fmt.unit.m")),
         Units::Imperial => format!("{}\u{a0}ft", crate::units::fmt_num_en(m / crate::units::FOOT, d)),
@@ -69,7 +71,7 @@ pub fn len_sum_ui_d(m: f64, d: usize) -> String {
 
 /// A mass with `d` decimals: kg below a tonne, t above; lb in an imperial project.
 pub fn mass_ui_d(kg: f64, d: usize) -> String {
-    let lang = crate::units::lang_of(crate::ui_is_ru());
+    let lang = crate::ui_lang();
     let n = |v: f64| crate::units::fmt_num_lang(v, d, lang);
     match crate::units::active_units() {
         Units::Metric if kg >= 1000.0 => format!("{}\u{a0}{}", n(kg / 1000.0), crate::tr_str_in(lang, "unit_fmt.unit.t")),
@@ -102,6 +104,16 @@ mod tests {
         let num = s.split('\u{a0}').next().unwrap_or("");
         let frac = num.rsplit_once(['.', ',']).map_or(0, |(_, f)| f.len());
         assert!(frac <= 2, "{s}");
+    }
+
+    #[test]
+    fn summary_numbers_follow_the_interface_language_not_just_russian() {
+        use ddc_ui::i18n::Lang;
+        crate::with_test_locale(Lang::De, || {
+            assert_eq!(area_ui_d(1234.5, 2), "1.234,50\u{a0}m\u{b2}");
+            assert_eq!(vol_ui_d(1234.5, 2), "1.234,50\u{a0}m\u{b3}");
+            assert_eq!(len_sum_ui_d(1234.5, 1), "1.234,5\u{a0}m");
+        });
     }
 
     #[test]
