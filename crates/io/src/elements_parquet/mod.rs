@@ -8,7 +8,7 @@
 //! the meshes; elements without a mesh get a box derived from the model where it has one.
 //!
 //! Layered elements (walls, slabs, roofs, ceilings) also carry one row per material layer, see
-//! `layers` (format `ddc-element-layers/3`). The rows ride in `props` as `DDC_Layers`, so the columns of
+//! `layers` (format `ddc-element-layers/4`). The rows ride in `props` as `DDC_Layers`, so the columns of
 //! `ddc-elements/1` stay as the contract lists them. No price, cost item or rate is written: the
 //! ERP chooses works and prices.
 

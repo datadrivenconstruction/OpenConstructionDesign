@@ -36,7 +36,7 @@ pub(super) fn type_alias(o: &J) -> J {
 /// A type of `table` the plan creates, by its name in lower case; the last one wins.
 pub(super) fn planned_type(c: &Core, table: &str, want: &str) -> Option<ElRef> {
     c.plan.items.iter().rev().find_map(|i| match &i.op {
-        PlanOp::NewType(t)
+        PlanOp::NewType(t) | PlanOp::NewTypeRoles(t, _)
             if t.name.trim().to_lowercase() == want
                 && super::plan::type_table(&format!("{}_type", type_word(&t.cat))).ok() == Some(table) =>
         {

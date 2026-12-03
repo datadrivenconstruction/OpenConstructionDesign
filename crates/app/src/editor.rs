@@ -17,7 +17,7 @@ use crate::wall_tool::{Event, Key, Mode, Outcome, WallTool};
 use ddc_geom::arc::{arc_bodies, CHORD_SAG};
 use ddc_geom::layered::{layer_footprints, layer_solids, plain_pieces, Layer, Strip};
 use ddc_geom::{v2, Tol, V2};
-use ddc_model::{LayerSpec, Model, OpeningSpec, Swing, WallSpec};
+use ddc_model::{LayerFn, LayerSpec, Model, OpeningSpec, Swing, WallSpec};
 use ddc_render::{Scene, SceneMesh};
 
 #[cfg(test)]
@@ -428,28 +428,29 @@ impl Editor {
     pub(crate) fn seed_model_lang(m: &mut Model, lang: ddc_ui::i18n::Lang) -> Result<i64, ddc_model::Error> {
         let n = |k: &str| crate::tr_in(lang, k, &[]);
         let level = m.add_level(&n("project_seed.seed_level"), 0.0)?;
-        let defs: [(String, &[(&str, f64)]); 3] = [
-            (n("project_seed.seed_wall_partition"), &[("gypsum", 0.1)]),
-            (n("project_seed.seed_wall_masonry"), &[("masonry", 0.2)]),
+        let defs: [(String, &[(&str, f64, LayerFn)]); 3] = [
+            (n("project_seed.seed_wall_partition"), &[("gypsum", 0.1, LayerFn::Structure)]),
+            (n("project_seed.seed_wall_masonry"), &[("masonry", 0.2, LayerFn::Structure)]),
             (
                 n("project_seed.seed_wall_exterior"),
                 &[
-                    ("plaster", 0.02),
-                    ("masonry", 0.25),
-                    ("insulation", 0.1),
-                    ("render", 0.01),
+                    ("plaster", 0.02, LayerFn::Finish1),
+                    ("masonry", 0.25, LayerFn::Structure),
+                    ("insulation", 0.1, LayerFn::Insulation),
+                    ("render", 0.01, LayerFn::Finish2),
                 ],
             ),
         ];
         for (name, ls) in defs {
             let specs: Vec<LayerSpec> = ls
                 .iter()
-                .map(|(m, t)| LayerSpec {
+                .map(|(m, t, _)| LayerSpec {
                     material: (*m).into(),
                     thickness: *t,
                 })
                 .collect();
-            m.add_wall_type(&name, &specs)?;
+            let roles: Vec<Option<LayerFn>> = ls.iter().map(|l| Some(l.2)).collect();
+            m.add_wall_type_with_roles(&name, &specs, &roles)?;
         }
         // every type table the AI tools default from needs one type, like the wall types above
         m.add_slab_type(

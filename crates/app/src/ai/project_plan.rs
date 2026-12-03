@@ -502,7 +502,7 @@ fn type_id(
         .map(|l| LayerSpec { material: l.material.name.clone(), thickness: l.thickness() })
         .collect();
     let elem = if wall {
-        NewResolved::WallType { name, layers }
+        NewResolved::WallType { name, layers, roles: vec![] }
     } else {
         NewResolved::SlabType { name, layers }
     };

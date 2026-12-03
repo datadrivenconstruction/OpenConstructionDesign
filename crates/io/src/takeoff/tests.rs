@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-use ddc_model::{LayerSpec, Model, OpeningSpec, SlabSpec, WallSpec};
+use ddc_model::{LayerFn, LayerSpec, Model, OpeningSpec, SlabSpec, WallSpec};
 
 use super::*;
 #[cfg(feature = "link")]
@@ -21,13 +21,14 @@ fn wall_model(with_door: bool) -> Model {
     let mut m = Model::open(":memory:").unwrap();
     let lv = m.add_level("EG", 0.0).unwrap();
     let t = m
-        .add_wall_type(
+        .add_wall_type_with_roles(
             "ext",
             &[
                 layer("plaster", 0.02),
                 layer("brick", 0.2),
                 layer("insulation", 0.1),
             ],
+            &[Some(LayerFn::Finish1), Some(LayerFn::Structure), Some(LayerFn::Insulation)],
         )
         .unwrap();
     let w = m
@@ -77,11 +78,69 @@ fn a_layered_wall_gives_one_row_per_layer_with_net_area_and_volume() {
         [0, 1, 2]
     );
     assert_eq!(rows[1].function.as_deref(), Some("structure"));
-    assert_eq!(rows[2].function.as_deref(), Some("thermal"));
+    assert_eq!(rows[2].function.as_deref(), Some("insulation"));
     assert!(
         rows[1].mass_kg.is_some_and(|k| k > 0.0),
         "brick has a class density"
     );
+}
+
+fn word_and_source(m: &mut Model) -> Vec<(Option<String>, Option<String>)> {
+    collect_layers(m).unwrap().into_iter().map(|(_, r)| (r.function, r.function_source)).collect()
+}
+
+fn pair(w: &str, src: &str) -> (Option<String>, Option<String>) {
+    (Some(w.into()), Some(src.into()))
+}
+
+fn wall_of(specs: &[LayerSpec], roles: &[Option<LayerFn>]) -> Model {
+    let mut m = Model::open(":memory:").unwrap();
+    let level = m.add_level("EG", 0.0).unwrap();
+    let wall_type = m.add_wall_type_with_roles("t", specs, roles).unwrap();
+    let w = WallSpec { a: (0.0, 0.0), b: (5.0, 0.0), level, base_offset: 0.0, height: 3.0, wall_type, offset0: None };
+    m.add_wall(&w).unwrap();
+    m
+}
+
+#[test]
+fn a_stored_role_beats_the_material_and_is_marked_stored() {
+    let specs = [layer("concrete", 0.1), layer("brick", 0.1), layer("timber", 0.1), layer("brick", 0.1)];
+    let roles = [Some(LayerFn::Insulation), Some(LayerFn::Membrane), Some(LayerFn::Substrate), Some(LayerFn::Finish2)];
+    let mut m = wall_of(&specs, &roles);
+    let want = [pair("insulation", "stored"), pair("membrane", "stored"), pair("other", "stored"), (None, None)];
+    assert_eq!(word_and_source(&mut m), want);
+    let json = collect_layers(&mut m).unwrap()[0].1.to_json();
+    assert_eq!(json["function_source"], "stored");
+}
+
+#[test]
+fn a_role_nobody_stored_is_guessed_and_marked_so() {
+    let specs = [layer("brick", 0.2), layer("insulation", 0.1), layer("plaster", 0.02), layer("glass", 0.02), layer("xyz", 0.1)];
+    let mut m = wall_of(&specs, &[]);
+    let want = [pair("structure", "guessed"), pair("insulation", "guessed"), (None, None), (None, None), (None, None)];
+    assert_eq!(word_and_source(&mut m), want);
+    assert!(!has_table(&m, "wall_layer_flag"), "nothing was written for a type without roles");
+}
+
+#[test]
+fn a_slab_role_is_guessed_and_marked_so() {
+    let mut m = Model::open(":memory:").unwrap();
+    let level = m.add_level("EG", 0.0).unwrap();
+    let slab_type = m.add_slab_type("s", &[layer("concrete", 0.2), layer("xyz", 0.1)]).unwrap();
+    let outer = vec![(0.0, 0.0), (4.0, 0.0), (4.0, 5.0), (0.0, 5.0)];
+    m.add_slab(&SlabSpec { level, slab_type, offset: 0.0, outer, holes: vec![] }).unwrap();
+    assert_eq!(word_and_source(&mut m), [pair("structure", "guessed"), (None, None)]);
+}
+
+#[test]
+fn an_older_file_without_the_role_column_still_exports() {
+    let mut m = wall_of(&[layer("brick", 0.2), layer("insulation", 0.1)], &[]);
+    m.sql()
+        .execute_batch(
+            "CREATE TABLE wall_layer_flag(wtype INTEGER NOT NULL, pos INTEGER NOT NULL,              core INTEGER NOT NULL DEFAULT 0, priority INTEGER, PRIMARY KEY(wtype, pos));              INSERT INTO wall_layer_flag(wtype,pos,core) SELECT id, 1, 1 FROM wall_type;",
+        )
+        .unwrap();
+    assert_eq!(word_and_source(&mut m), [pair("structure", "guessed"), pair("structure", "stored")]);
 }
 
 #[test]
