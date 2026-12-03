@@ -9,7 +9,7 @@ use egui::{self, RichText, Ui};
 
 use super::doc::Revision;
 use super::state::{self, Lines, View};
-use super::State;
+use super::{Busy, State};
 use crate::shell::EditorApp;
 use crate::ui_kit as kit;
 
@@ -22,12 +22,17 @@ const SWATCH: f32 = 10.0;
 enum Act {
     Open,
     Remove,
+    /// Revisions from the ERP.
+    Ask,
+    /// Differences of one revision from the ERP.
+    AskDiff(Revision),
     View(View),
     Revision(String),
     Filter,
     Tint,
     Pick(usize),
     Show,
+    Link(String),
     Dismiss,
 }
 
@@ -142,10 +147,16 @@ fn head(ui: &mut Ui, a: &EditorApp, s: &State, acts: &mut Vec<Act>) {
         }
         ui.add_space(space::XS);
     }
-    let busy = s.job.is_some().then_some("erp_back.busy.file");
+    let busy = s.busy().map(|b| match b {
+        Busy::File => "erp_back.busy.file",
+        Busy::Erp => "erp_back.busy.erp",
+    });
     ui.horizontal_wrapped(|ui| {
         if button(ui, a, "erp_back.open", "erp_back.open_tip", busy) {
             acts.push(Act::Open);
+        }
+        if super::can_ask(a, s) && button(ui, a, "erp_back.ask", "erp_back.ask_tip", busy) {
+            acts.push(Act::Ask);
         }
         if s.kept.is_some() && button(ui, a, "erp_back.remove", "erp_back.remove_tip", busy) {
             acts.push(Act::Remove);
@@ -196,6 +207,12 @@ fn pickers(ui: &mut Ui, a: &EditorApp, s: &State, acts: &mut Vec<Act>) {
     let Some(r) = s.revision() else { return };
     for t in r.message.iter().chain(&r.comment).filter(|t| !t.is_empty()) {
         label(ui, t, Role::Body, th.sem().text_secondary);
+    }
+    if super::can_ask(a, s) && r.added.is_none() {
+        let busy = s.busy().map(|_| "erp_back.busy.erp");
+        if button(ui, a, "erp_back.ask_diff", "erp_back.ask_diff_tip", busy) {
+            acts.push(Act::AskDiff(r.clone()));
+        }
     }
 }
 
@@ -366,6 +383,12 @@ fn detail(ui: &mut Ui, a: &EditorApp, s: &mut State, acts: &mut Vec<Act>) {
         if button(ui, a, "erp_back.show", "erp_back.show_tip", why) {
             acts.push(Act::Show);
         }
+        if let Some(path) = picked.as_ref().and_then(|l| l.link.clone()) {
+            let why = s.base.is_none().then_some("erp_back.no_address");
+            if button(ui, a, "erp_back.link", "erp_back.link_tip", why) {
+                acts.push(Act::Link(path));
+            }
+        }
     });
     let Some(l) = picked else { return };
     label(ui, &l.text, Role::BodyStrong, th.sem().text_primary);
@@ -391,7 +414,7 @@ fn body(ui: &mut Ui, a: &EditorApp, s: &mut State) -> Vec<Act> {
     s.refresh(&a.sh.cat);
     notices(ui, a, s, &mut acts);
     head(ui, a, s, &mut acts);
-    if s.kept.is_none() {
+    if s.kept.is_none() && s.revisions.is_empty() {
         if s.job.is_none() {
             kit::empty_note(
                 ui,
@@ -413,7 +436,7 @@ fn body(ui: &mut Ui, a: &EditorApp, s: &mut State) -> Vec<Act> {
     acts
 }
 
-fn run(a: &mut EditorApp, s: &mut State, act: Act) {
+fn run(a: &mut EditorApp, s: &mut State, act: Act, ctx: &egui::Context) {
     match act {
         Act::Open => {
             let dlg = crate::file_pick::Dlg::new()
@@ -440,6 +463,8 @@ fn run(a: &mut EditorApp, s: &mut State, act: Act) {
             s.drop_answer();
             super::retint(a, s);
         }
+        Act::Ask => super::ask_erp(a, s, None),
+        Act::AskDiff(r) => super::ask_erp(a, s, Some(r)),
         Act::View(v) => {
             s.set_view(v);
             super::retint(a, s);
@@ -460,18 +485,30 @@ fn run(a: &mut EditorApp, s: &mut State, act: Act) {
                 super::show(a, s, &l.keys);
             }
         }
+        Act::Link(path) => {
+            if let Some(url) = link_url(s.base.as_deref(), &path) {
+                ctx.open_url(egui::OpenUrl::new_tab(url));
+            }
+        }
         Act::Dismiss => (s.refused, s.failed, s.unsaved) = (None, None, None),
     }
 }
 
+/// The page of a line: always inside the ERP the model came from.
+pub(super) fn link_url(base: Option<&str>, path: &str) -> Option<String> {
+    let base = base?.trim_end_matches('/');
+    super::doc::is_link(path).then(|| format!("{base}{path}"))
+}
+
 fn content(ui: &mut Ui, a: &mut EditorApp, s: &mut State) {
     let acts = body(ui, a, s);
+    let ctx = ui.ctx().clone();
     for act in acts {
-        run(a, s, act);
+        run(a, s, act, &ctx);
     }
 }
 
-/// The list without a window of its own, to be drawn inside another panel.
+/// The list without a window of its own, for the page of the linked project.
 pub fn section(ui: &mut Ui, a: &mut EditorApp) {
     let mut s = std::mem::take(&mut a.erp_exchange);
     content(ui, a, &mut s);

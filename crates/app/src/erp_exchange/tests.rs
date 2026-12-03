@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! The ERP answer: the strict reader against its schema, what may replace what, the file beside
-//! the model, the states and colours, and the mark of one element.
+//! the model, the states and colours, the mark of one element and the revisions.
 
-use super::doc::{parse, Refusal, VERSION};
+use super::doc::{parse, Refusal, RevStatus, VERSION};
 use super::*;
 use crate::modify_tools::tests::walls;
 use ddc_ui::{Catalog, Lang};
@@ -550,6 +550,95 @@ fn one_element_has_one_mark() {
     assert_eq!(badge(&app, &el(ids[1])).unwrap().text, "Works: blocked");
     app.erp_exchange.drop_answer();
     assert_eq!(badge(&app, &el(ids[0])), None);
+}
+
+struct Fixed(Vec<Revision>, Result<Option<Vec<u8>>, String>);
+
+impl fetch::Source for Fixed {
+    fn revisions(&self) -> Result<Vec<Revision>, String> {
+        Ok(self.0.clone())
+    }
+    fn diff(&self, _: &str) -> Result<Option<Vec<u8>>, String> {
+        self.1.clone()
+    }
+}
+
+#[test]
+fn differences_of_a_revision_are_read_from_diff_json() {
+    let revs = parse(EXAMPLE.as_bytes()).unwrap().history.unwrap();
+    let diff = include_bytes!("../../../io/contract/examples/diff.json").to_vec();
+    let src = Fixed(revs, Ok(Some(diff.clone())));
+    let list = fetch::list(&src).unwrap();
+    assert_eq!(
+        list.iter().map(|r| r.number).collect::<Vec<_>>(),
+        [3, 2],
+        "newest first"
+    );
+    assert_eq!(list[1].status, RevStatus::Published);
+    let r = fetch::with_diff(&src, list[0].clone()).unwrap();
+    let n = |v: &Option<Vec<String>>| v.as_ref().unwrap().len();
+    assert_eq!((n(&r.added), n(&r.changed), n(&r.removed)), (1, 1, 3));
+    let told = state::changes_of(View::Changes, Some(&r));
+    assert_eq!(
+        told.all().iter().map(|l| l.class).collect::<Vec<_>>(),
+        [0, 1, 2, 2, 2]
+    );
+    // no diff.json: the revision stays as it was; another format is refused
+    let none = fetch::with_diff(&Fixed(vec![], Ok(None)), list[1].clone()).unwrap();
+    assert_eq!(none, list[1]);
+    let mut v: Value = serde_json::from_slice(&diff).unwrap();
+    v["schema"] = json!("ddc-diff/2");
+    assert!(fetch::with_diff(&Fixed(vec![], Ok(Some(bytes(&v)))), list[0].clone()).is_err());
+    assert!(fetch::with_diff(&Fixed(vec![], Ok(Some(b"{}".to_vec()))), list[0].clone()).is_err());
+}
+
+#[test]
+fn revisions_read_again_keep_the_differences_already_known() {
+    let mut s = State::default();
+    s.take(kept(&example()));
+    let mut again = s.revisions.clone();
+    for r in &mut again {
+        (r.added, r.changed, r.removed) = (None, None, None);
+    }
+    s.take_revisions(again);
+    assert_eq!(
+        s.revisions[0].added.as_deref(),
+        Some(&["door/d#2".to_string()][..])
+    );
+    assert_eq!(s.revision().unwrap().number, 3);
+}
+
+#[test]
+fn a_page_opens_only_inside_the_erp_of_the_model() {
+    let dir = tmp("link");
+    let model = dir.join("m.ddc");
+    let base = |url: &str| {
+        std::fs::write(
+            dir.join("link.json"),
+            json!({"erp_url": url, "project_id": "p"}).to_string(),
+        )
+        .unwrap();
+        store::linked_base(&model)
+    };
+    assert_eq!(
+        base("https://erp.example/"),
+        Some("https://erp.example".into())
+    );
+    assert_eq!(base("javascript:alert(1)"), None);
+    assert_eq!(base("https://a@elsewhere.example"), None);
+    assert_eq!(
+        win::link_url(Some("https://erp.example"), "/works/w1"),
+        Some("https://erp.example/works/w1".into())
+    );
+    for bad in ["//elsewhere.example", "/\\elsewhere", "works", "", "/a\nb"] {
+        assert_eq!(
+            win::link_url(Some("https://erp.example"), bad),
+            None,
+            "{bad:?}"
+        );
+    }
+    assert_eq!(win::link_url(None, "/works/w1"), None);
+    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// The differences come with the answer: the newest revision first, one line per element.
