@@ -201,9 +201,20 @@ fn is_unjoined(s: &str) -> bool {
 /// order, so no widget can draw loose letters. Only single-format text with Arabic-script letters
 /// that no one has shaped is touched; everything shaped earlier is left as it is.
 pub fn join_painted(ctx: &egui::Context) {
-    if !crate::i18n::rtl() {
+    join_painted_in(ctx, crate::i18n::rtl());
+}
+
+/// `join_painted` for an explicit direction. Text inside the field being edited is left alone: its
+/// cursor, selection and clicks are measured on the logical letters.
+pub fn join_painted_in(ctx: &egui::Context, rtl: bool) {
+    if !rtl {
         return;
     }
+    let editing = if ctx.wants_keyboard_input() {
+        ctx.memory(|m| m.focused()).and_then(|id| ctx.read_response(id)).map(|r| r.rect)
+    } else {
+        None
+    };
     let mut layers: Vec<egui::LayerId> = ctx.memory(|m| m.layer_ids().collect());
     layers.push(egui::LayerId::background());
     let mut todo: Vec<(egui::LayerId, usize, std::sync::Arc<egui::text::LayoutJob>)> = Vec::new();
@@ -213,7 +224,9 @@ pub fn join_painted(ctx: &egui::Context) {
             for (i, cs) in list.all_entries().enumerate() {
                 if let egui::Shape::Text(t) = &cs.shape {
                     let job = &t.galley.job;
-                    if job.sections.len() == 1 && is_unjoined(&job.text) {
+                    let spot = t.visual_bounding_rect();
+                    let in_edit = editing.is_some_and(|r| r.intersects(spot));
+                    if !in_edit && job.sections.len() == 1 && is_unjoined(&job.text) {
                         todo.push((layer, i, job.clone()));
                     }
                 }
@@ -344,5 +357,86 @@ mod tests {
         // width = number of chars; three Hebrew words of 2 letters, max 5 -> two words per line
         let out = display_wrapped("אב גד הו", true, 5.0, |t| t.chars().count() as f32);
         assert_eq!(out, "דג בא\nוה");
+    }
+    fn painted(texts: &[&str], pass: Option<bool>, edit: Option<&str>) -> Vec<String> {
+        fn collect(sh: &egui::Shape, out: &mut Vec<String>) {
+            match sh {
+                egui::Shape::Text(t) => out.push(t.galley.text().to_owned()),
+                egui::Shape::Vec(v) => v.iter().for_each(|x| collect(x, out)),
+                _ => {}
+            }
+        }
+        let ctx = egui::Context::default();
+        ctx.set_fonts(crate::theme::font_definitions_for_lang(crate::theme::UiFont::Sans, crate::i18n::Lang::Ar));
+        let mut buf = edit.unwrap_or("").to_owned();
+        let id = egui::Id::new("rtl.edit");
+        let mut last = Vec::new();
+        for frame in 0..4 {
+            let out = ctx.run(egui::RawInput::default(), |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    for t in texts {
+                        ui.label(*t);
+                    }
+                    if edit.is_some() {
+                        ui.add(egui::TextEdit::singleline(&mut buf).id(id));
+                    }
+                });
+                if edit.is_some() && frame == 1 {
+                    ctx.memory_mut(|m| m.request_focus(id));
+                }
+                if let Some(rtl) = pass {
+                    join_painted_in(ctx, rtl);
+                }
+            });
+            last.clear();
+            out.shapes.iter().for_each(|c| collect(&c.shape, &mut last));
+        }
+        last
+    }
+
+    #[test]
+    fn painted_arabic_is_joined_and_keeps_latin_runs() {
+        for t in ["\u{645}\u{644}\u{641} IFC 4.3", "C:/proj/a.ifc \u{645}\u{644}\u{641}", "\u{645}\u{644}\u{641} 12 \u{645}"] {
+            let want = display_for(t, true).into_owned();
+            assert_ne!(want, t);
+            let got = painted(&[t], Some(true), None);
+            assert!(got.contains(&want), "{t:?}: wanted {want:?} in {got:?}");
+            for run in ["IFC 4.3", "C:/proj/a.ifc", "12"] {
+                if t.contains(run) {
+                    assert!(want.contains(run), "{run:?} broken in {want:?}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn painted_text_shaped_earlier_is_not_turned_twice() {
+        let shaped = display_for("\u{645}\u{644}\u{641} IFC 4.3", true).into_owned();
+        let got = painted(&[&shaped], Some(true), None);
+        assert!(got.contains(&shaped), "{got:?}");
+    }
+
+    #[test]
+    fn painted_text_stays_as_drawn_in_a_left_to_right_interface() {
+        let t = "\u{645}\u{644}\u{641}";
+        let got = painted(&[t], Some(false), None);
+        assert!(got.contains(&t.to_owned()), "{got:?}");
+    }
+
+    #[test]
+    fn the_field_being_edited_keeps_its_logical_letters() {
+        let typed = "\u{645}\u{644}\u{641}";
+        let got = painted(&[], Some(true), Some(typed));
+        assert!(got.contains(&typed.to_owned()), "{got:?}");
+    }
+
+    #[test]
+    fn join_painted_costs_nothing_in_a_left_to_right_interface() {
+        let ctx = egui::Context::default();
+        let t = std::time::Instant::now();
+        for _ in 0..100_000 {
+            join_painted_in(&ctx, false);
+        }
+        assert!(t.elapsed().as_millis() < 500, "{:?}", t.elapsed());
     }
 }
