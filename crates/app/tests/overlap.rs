@@ -895,6 +895,12 @@ fn run(lang: Lang) {
         }
     }
     let code = lang.code();
+    println!("{code}: {pictures} pictures, things seen: {seen:?}");
+    let known: Vec<Known> = known()
+        .into_iter()
+        .filter(|k| k.langs.iter().any(|l| l == code))
+        .collect();
+    let mut bad = Vec::new();
     for n in [
         "ddc.toasts",
         "v3d_bar",
@@ -906,14 +912,10 @@ fn run(lang: Lang) {
         "hud.start",
         "hud.empty",
     ] {
-        assert!(seen.contains(n), "no scene shows {n}");
+        if !seen.contains(n) {
+            bad.push(format!("no scene shows {n}"));
+        }
     }
-    println!("{code}: {pictures} pictures, things seen: {seen:?}");
-    let known: Vec<Known> = known()
-        .into_iter()
-        .filter(|k| k.langs.iter().any(|l| l == code))
-        .collect();
-    let mut bad = Vec::new();
     for (k, places) in &f.at {
         println!(
             "FAULT {code} {};{};{} ({}x) first {}",
