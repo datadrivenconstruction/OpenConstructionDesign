@@ -797,7 +797,7 @@ mod tests {
 
     #[test]
     fn a_new_type_with_a_taken_name_is_refused_in_words() {
-        let mut m = Model::in_memory().unwrap();
+        let mut m = Model::open(":memory:").unwrap();
         let shape = Shape::Rect { b: 0.3, h: 0.3 };
         for round in 0..2 {
             let got = [
