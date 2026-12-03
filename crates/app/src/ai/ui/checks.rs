@@ -89,7 +89,7 @@ pub fn last(now: &Stamp) -> Option<(Stamp, Summary, String)> {
 
 #[derive(Default)]
 pub struct Checks {
-    ran: bool,
+    pub(super) ran: bool,
     findings: Vec<Finding>,
     /// Findings the rules produced, before the list was cut to `FINDINGS_MAX`.
     total: usize,

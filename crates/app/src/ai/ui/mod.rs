@@ -432,6 +432,8 @@ pub struct PanelUi {
     pub fold: dock_fold::Fold,
     pub open: bool,
     pub tab: usize,
+    /// The checks tab was asked for: shown even while no model is connected.
+    pub checks_alone: bool,
     pub propose: bool,
     pub profiles: Vec<Profile>,
     pub profile: usize,
@@ -594,8 +596,14 @@ pub(crate) fn show_checks(a: &mut EditorApp) {
         }
         st.set_open(a, true);
         st.tab = 1;
+        st.checks_alone = true;
         st.checks.take_last();
     });
+}
+
+#[cfg(test)]
+pub(crate) fn shows_checks_alone() -> bool {
+    with(|st| st.open && st.tab == 1 && st.checks_alone && st.checks.ran)
 }
 
 /// Shows tab `i` of the panel on this thread (0 dialog, 1 checks, 2 options).
@@ -1971,6 +1979,7 @@ impl PanelUi {
 
     fn set_open(&mut self, app: &mut EditorApp, on: bool) {
         self.open = on;
+        self.checks_alone &= on;
         if app.prefs.ai_panel_open != on {
             app.prefs.ai_panel_open = on;
             app.prefs.save();
