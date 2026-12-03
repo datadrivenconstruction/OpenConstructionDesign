@@ -60,6 +60,7 @@ fn fixture(id: &str) -> (Editor, i64) {
             let (ed, plain, _) = masses();
             (ed, plain)
         }
+        "scope_set_intent" => work(),
         _ => (walls(), 0),
     }
 }
@@ -264,6 +265,15 @@ fn scenario(id: &str, ed: &Editor, panel: i64) -> Vec<Script> {
         "make_family" => vec![tool(
             id,
             json!({"title": "Block", "target": {"refs": [format!("mass:{panel}")]}, "name": "Block"}),
+        )],
+        "scope_set_intent" => vec![tool(
+            id,
+            json!({"title": "Work", "on": [format!("wall:{}", wall + 1)], "intent": panel, "state": "wanted"}),
+        )],
+        "scope_set_fact" => vec![tool(
+            id,
+            json!({"title": "Fact", "on": format!("wall:{wall}"), "name": "tile thickness", "value": "8",
+                   "unit": "mm", "source": "assumed"}),
         )],
         "set_material" => vec![tool(
             id,

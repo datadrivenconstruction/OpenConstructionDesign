@@ -1265,5 +1265,141 @@
    }
   ],
   "writes": false
+ },
+ {
+  "id": "work_on_another_wall",
+  "base": "work",
+  "calls": [
+   {
+    "tool": "scope_set_intent",
+    "args": {
+     "title": "Work",
+     "on": [
+      "wall:{wall2}"
+     ],
+     "intent": 1,
+     "state": "wanted"
+    }
+   }
+  ],
+  "writes": true
+ },
+ {
+  "id": "work_not_on_this_wall",
+  "base": "work",
+  "calls": [
+   {
+    "tool": "scope_set_intent",
+    "args": {
+     "title": "Work",
+     "on": [
+      "wall:{wall1}"
+     ],
+     "intent": 1,
+     "state": "not_here"
+    }
+   }
+  ],
+  "writes": true
+ },
+ {
+  "id": "work_fact_assumed",
+  "base": "work",
+  "calls": [
+   {
+    "tool": "scope_set_fact",
+    "args": {
+     "title": "Work",
+     "on": "wall:{wall1}",
+     "name": "tile area",
+     "value": "12",
+     "unit": "m2",
+     "source": "assumed"
+    }
+   }
+  ],
+  "writes": true
+ },
+ {
+  "id": "work_fact_quoted",
+  "base": "work",
+  "calls": [
+   {
+    "tool": "scope_set_fact",
+    "args": {
+     "title": "Work",
+     "on": "wall:{wall1}",
+     "name": "tile thickness",
+     "value": "8",
+     "unit": "mm",
+     "moment": "before",
+     "source": "extracted",
+     "evidence": "they are 8 mm thick"
+    }
+   }
+  ],
+  "writes": true
+ },
+ {
+  "id": "refused_work_made_up",
+  "base": "work",
+  "calls": [
+   {
+    "tool": "scope_set_intent",
+    "args": {
+     "title": "Work",
+     "on": [
+      "wall:{wall1}"
+     ],
+     "text": "Paint it blue"
+    }
+   }
+  ],
+  "writes": false,
+  "refused": [
+   "invalid_args"
+  ]
+ },
+ {
+  "id": "refused_work_unknown",
+  "base": "work",
+  "calls": [
+   {
+    "tool": "scope_set_intent",
+    "args": {
+     "title": "Work",
+     "on": [
+      "wall:{wall1}"
+     ],
+     "intent": 999,
+     "state": "wanted"
+    }
+   }
+  ],
+  "writes": false,
+  "refused": [
+   "unknown_target"
+  ]
+ },
+ {
+  "id": "refused_fact_made_up_quote",
+  "base": "work",
+  "calls": [
+   {
+    "tool": "scope_set_fact",
+    "args": {
+     "title": "Work",
+     "on": "wall:{wall1}",
+     "name": "tile thickness",
+     "value": "9",
+     "source": "extracted",
+     "evidence": "they are 9 mm thick"
+    }
+   }
+  ],
+  "writes": false,
+  "refused": [
+   "invalid_args"
+  ]
  }
 ]

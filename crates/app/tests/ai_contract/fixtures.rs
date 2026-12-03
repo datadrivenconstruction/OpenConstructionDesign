@@ -78,6 +78,11 @@ pub fn open(base: &str) -> (Editor, BTreeMap<&'static str, String>) {
             extra.insert("tl_mass", tl.to_string());
             (ed, 0)
         }
+        "work" => {
+            let (ed, intent) = work();
+            assert_eq!(intent, 1, "cases.json names it");
+            (ed, 0)
+        }
         other => panic!("unknown base {other}"),
     };
     let q = |sql: &str| -> i64 { ed.model.sql().query_row(sql, [], |r| r.get(0)).unwrap() };
