@@ -6,7 +6,7 @@
 
 use super::exec::ModelStep;
 use super::plan::{push, CompileCx, PlanError};
-use ddc_model::{DeviceSpec, ElKey, MepPlanned, NetReq, RouteFrom};
+use ddc_model::{DeviceSpec, ElKey, MepDomain, MepPlanned, MepShape, NetReq, RouteFrom, RunSpec};
 
 #[derive(Clone, Debug)]
 pub enum MepOp {
@@ -65,6 +65,56 @@ pub fn plan_of(m: &ddc_model::Model, op: &MepOp) -> Result<MepPlanned, PlanError
     })
 }
 
+/// Targets named in a refusal; the rest are counted.
+const FAILED_SHOWN: usize = 8;
+
+/// Why a routed network is not drawn: a target no route reached, or a size it cannot keep.
+fn refusal(m: &ddc_model::Model, reqs: &[NetReq], p: &MepPlanned) -> Result<Option<String>, PlanError> {
+    let failed = &p.metrics.failed;
+    if !failed.is_empty() {
+        let links = m.mep_port_links(None)?;
+        let name = |(comp, conn): &(i64, String)| {
+            let used = links.iter().any(|l| l.comp == *comp && l.connector == *conn);
+            format!("comp:{comp}/{conn}{}", if used { " (already connected)" } else { "" })
+        };
+        let mut list: Vec<String> = failed.iter().take(FAILED_SHOWN).map(name).collect();
+        if failed.len() > FAILED_SHOWN {
+            list.push(format!("{} more", failed.len() - FAILED_SHOWN));
+        }
+        let all: usize = reqs.iter().map(|r| r.to.len()).sum();
+        return Ok(Some(format!(
+            "nothing was drawn: no route to {} of {all} targets: {}. Leave them out of `to`, or use another source or place",
+            failed.len(),
+            list.join(", ")
+        )));
+    }
+    let [req] = reqs else { return Ok(None) };
+    let Some(size) = req.size else { return Ok(None) };
+    let new = p.build.runs.iter().enumerate().filter(|(i, _)| !p.build.standing.contains_key(i));
+    for (_, (_, run)) in new {
+        if let Some(got) = other_size(run, size) {
+            return Ok(Some(format!("nothing was drawn: size_mm {size} cannot be kept: {got}")));
+        }
+    }
+    Ok(None)
+}
+
+/// What the run would be instead of `size` mm, None when it keeps it.
+fn other_size(run: &RunSpec, size: f64) -> Option<String> {
+    if let (MepDomain::Pipe, Some(mat)) = (run.section.domain, run.material) {
+        let dn = run.dn.map_or(0.0, f64::from);
+        let sizes: Vec<String> = mat.sizes().iter().map(|s| s.dn.to_string()).collect();
+        return ((dn - size).abs() > 0.5)
+            .then(|| format!("the nearest {} pipe is DN{dn}; sizes are {}", mat.name(), sizes.join(", ")));
+    }
+    let got = match run.section.shape {
+        MepShape::Round { d } => d,
+        MepShape::Rect { w, .. } => w,
+        _ => return None,
+    } * 1000.0;
+    ((got - size).abs() > 0.5).then(|| format!("a connector needs {got:.0} mm"))
+}
+
 pub fn compile(
     cx: &mut CompileCx<'_>,
     op: &MepOp,
@@ -90,6 +140,11 @@ pub fn compile(
             "no route reached any target ({} failed)",
             p.metrics.failed.len()
         )));
+    }
+    if let MepOp::Route(reqs) = op {
+        if let Some(why) = refusal(&cx.ed.model, reqs, &p)? {
+            return Err(PlanError(why));
+        }
     }
     for k in op.elements() {
         cx.declared.insert(k);
