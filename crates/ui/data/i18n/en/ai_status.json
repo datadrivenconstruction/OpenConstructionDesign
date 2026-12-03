@@ -1,0 +1,59 @@
+{
+ "ai.status.working": "AI working · {secs} s",
+ "ai.status.working_step": "AI working · step {k} of {n} · {secs} s",
+ "ai.status.waiting": "Waiting for you",
+ "ai.status.draft": "Draft",
+ "ai.status.saved": "Saved",
+ "ai.status.unsaved": "Not saved",
+ "ai.status.background": "Background: {name}",
+ "ai.status.background_pct": "Background: {name} · {pct}%",
+ "ai.status.problems": {
+  "one": "# problem",
+  "other": "# problems"
+ },
+ "ai.status.key_rejected": "Key not accepted",
+ "ai.status.connected": "Connected · {where}",
+ "ai.status.limit": "Limit: {pct}% of the request",
+ "ai.status.offline": "No connection · retry in {secs} s",
+ "ai.status.ai_made": {
+  "one": "# value set by AI",
+  "other": "# values set by AI"
+ },
+ "ai.status.unverified": {
+  "one": "# AI value not checked",
+  "other": "# AI values not checked"
+ },
+ "ai.status.erp": {
+  "one": "# gap for ERP",
+  "other": "# gaps for ERP"
+ },
+ "ai.status.tip.working": "The AI is answering or running a step. Stop ends the turn; nothing is applied.",
+ "ai.status.tip.waiting": "The AI asked a question. Answer it to go on.",
+ "ai.status.tip.draft": "A plan is shown but not written. The model changes only when you press Apply.",
+ "ai.status.tip.saved": "The project is written to disk.",
+ "ai.status.tip.unsaved": "There are changes after the last save.",
+ "ai.status.tip.background": "A background task runs: a calculation, an export or an upload.",
+ "ai.status.tip.problems": "The model has warnings or errors. Open the warnings panel to see them.",
+ "ai.status.tip.key_rejected": "The service did not accept the key. Open the key settings and check it.",
+ "ai.status.tip.connected": "The connection is set up and the AI can be asked.",
+ "ai.status.tip.limit": "The next message takes a large share of what the model can read. Shorten it.",
+ "ai.status.tip.offline": "The network is gone. The AI sends the request again by itself.",
+ "ai.status.tip.ai_made": "The AI set these parameter values.",
+ "ai.status.tip.unverified": "Nobody has checked these AI values yet. Check them before the ERP export.",
+ "ai.status.tip.erp": "The ERP package stops on these gaps. Fill them or ask the AI.",
+ "ai.status.sev.go": "Running",
+ "ai.status.sev.attention": "Needs a look",
+ "ai.status.sev.stop": "Stopped",
+ "ai.status.title_working_step": "AI · step {k} of {n}",
+ "ai.status.title_working": "AI working",
+ "ai.status.title_waiting": "AI waits for you",
+ "ai.status.auth_hint": "The service did not accept the key. Open the key settings or try again.",
+ "ai.status.key_settings": "Open the key settings",
+ "ai.status.undo_tip": "Undo: {what} · {keys}",
+ "ai.status.undo_what": {
+  "one": "# change",
+  "other": "# changes"
+ },
+ "plan.hint.describe": "Describe the project",
+ "plan.hint.describe.tip": "Open the AI and describe what to build"
+}
