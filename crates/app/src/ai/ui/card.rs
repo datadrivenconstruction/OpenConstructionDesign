@@ -833,6 +833,7 @@ pub fn paint_tags_in(p: &egui::Painter, tags: &[Tag], fill: Color32, ink: Color3
             .order(Order::Middle)
             .fixed_pos(hit.min)
             .constrain(false)
+            .sense(Sense::CLICK)
             .show(ctx, |ui| ui.allocate_rect(hit, Sense::click()))
             .inner;
         r.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, &tip));
@@ -843,7 +844,7 @@ pub fn paint_tags_in(p: &egui::Painter, tags: &[Tag], fill: Color32, ink: Color3
         let go = if t.n == 1 {
             r.clicked().then_some(t.to)
         } else {
-            egui::Popup::menu(&r).show(|ui| tag_list(ui, r.id, t)).and_then(|s| s.inner)
+            egui::Popup::menu(&r).sense(Sense::CLICK).show(|ui| tag_list(ui, r.id, t)).and_then(|s| s.inner)
         };
         if let Some(to) = go {
             GOTO.with(|g| g.set(Some(to)));
@@ -1031,7 +1032,8 @@ pub fn solid_fill(th: &Theme) -> Color32 {
 }
 
 /// The card's surface: shadow, fill, border, and a rectangle that takes the pointer so nothing
-/// under it sees a click, a drag or the wheel. `add` draws the content.
+/// under it sees a click, a drag or the wheel. `add` draws the content. Surfaces and handles take
+/// no keyboard focus (`Sense::CLICK`, not `click()`): Tab would stop on something unseen.
 pub fn shell<R>(ctx: &egui::Context, id: Id, th: &Theme, rect: Rect, add: impl FnOnce(&mut Ui) -> R) -> R {
     shell_with(ctx, id, th, rect, 1.0, add)
 }
@@ -1050,6 +1052,7 @@ fn shell_with<R>(
         .order(Order::Middle)
         .fixed_pos(rect.min)
         .constrain(false)
+        .sense(Sense::CLICK)
         .show(ctx, |ui| {
             ui.set_opacity(opacity);
             let p = ui.painter().clone();
@@ -1057,7 +1060,7 @@ fn shell_with<R>(
             p.rect_filled(rect, radius, solid_fill(th));
             let line = th.elevation_outline(3).unwrap_or(Stroke::new(1.0, th.c("border.overlay")));
             p.rect_stroke(rect, radius, line, StrokeKind::Inside);
-            ui.allocate_rect(rect, Sense::click());
+            ui.allocate_rect(rect, Sense::CLICK);
             add(ui)
         })
         .inner
@@ -1145,7 +1148,7 @@ fn open_card(
     shell_with(ctx, id, th, rect, shown, |ui| {
         // before the content: its buttons sit on top and take their own clicks
         let head = Rect::from_min_size(rect.min, vec2(rect.width(), HEADER_H));
-        let hr = ui.interact(head, id.with("head"), Sense::click_and_drag());
+        let hr = ui.interact(head, id.with("head"), Sense::CLICK | Sense::DRAG);
         if hr.double_clicked() {
             out.cmds.push(Cmd::Reset);
         }
@@ -1195,8 +1198,8 @@ fn open_card(
         } else {
             Rect::from_min_max(rect.left_bottom() + vec2(GAP, -EDGE), rect.right_bottom() - vec2(GAP, 0.0))
         };
-        let wr = ui.interact(side, id.with("edge.w"), Sense::click_and_drag());
-        let hr2 = ui.interact(tall, id.with("edge.h"), Sense::click_and_drag());
+        let wr = ui.interact(side, id.with("edge.w"), Sense::CLICK | Sense::DRAG);
+        let hr2 = ui.interact(tall, id.with("edge.h"), Sense::CLICK | Sense::DRAG);
         if wr.hovered() || wr.dragged() {
             ctx.set_cursor_icon(egui::CursorIcon::ResizeHorizontal);
         }
@@ -1299,6 +1302,7 @@ fn shell_button(
         .order(Order::Middle)
         .fixed_pos(r.min)
         .constrain(false)
+        .sense(Sense::CLICK)
         .show(ctx, |ui| {
             let resp = ui.allocate_rect(r, Sense::click());
             let p = ui.painter().clone();
@@ -1363,6 +1367,7 @@ fn pill(ctx: &egui::Context, cx: &Cx<'_>, btn: Rect, prog: &Progress, acts: &mut
         .order(Order::Middle)
         .pivot(pivot)
         .fixed_pos(anchor)
+        .sense(Sense::CLICK)
         .show(ctx, |ui| {
             egui::Frame::new()
                 .fill(th.c("bg.overlay"))
