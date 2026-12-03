@@ -578,7 +578,7 @@ fn one(
         }
     });
     // asked after the tab's own list, which would take the request for itself
-    if st.show_top > 0 || (st.hold && cut_by_room(ui, base, top.top())) {
+    if st.show_top > 0 || (cut_by_room(ui, base, top.top()) || top.top() < ui.clip_rect().top()) {
         ui.scroll_to_rect_animation(top, Some(Align::TOP), egui::style::ScrollAnimation::none());
         ui.ctx().request_repaint();
     }
