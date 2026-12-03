@@ -213,15 +213,13 @@ pub fn heading_keyed(ui: &mut egui::Ui, state_key: &str, text: &str, count: Opti
         Stroke::new(1.25, col),
     ));
     let mut job = egui::text::LayoutJob::default();
-    // joined letters must touch, so right-to-left text gets no extra spacing
-    let spacing = if ddc_ui::rtl::contains_rtl(text) { 0.0 } else { 0.4 };
     job.append(
-        &ddc_ui::rtl::display(&text.to_uppercase()),
+        &text.to_uppercase(),
         0.0,
         egui::TextFormat {
             font_id: f,
             color: col,
-            extra_letter_spacing: spacing,
+            extra_letter_spacing: 0.4,
             ..Default::default()
         },
     );
