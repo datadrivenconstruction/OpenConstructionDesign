@@ -116,6 +116,10 @@ fn opaque_fills(shape: &egui::Shape, clip: egui::Rect, out: &mut Vec<egui::Rect>
     }
 }
 
+fn arabic_text(s: &str) -> bool {
+    s.chars().any(|c| matches!(c as u32, 0x600..=0x6ff | 0xfb50..=0xfeff))
+}
+
 /// Baseline of a galley's first row painted at `pos`.
 pub(crate) fn text_base(g: &egui::Galley, pos: egui::Pos2) -> f32 {
     let Some(row) = g.rows.first() else { return pos.y };
@@ -543,12 +547,14 @@ pub(crate) fn row_faults(p: &Probe, all_text: bool) -> Vec<String> {
         // the control's own text (a field's value, a button's caption) is where the eye reads
         // the control's line; a box with no text is read at its middle
         let own = p.lines.iter().find(|l| {
-            let inside = r.expand(1.0).contains_rect(l.rect);
+            // an Arabic line is taller than its box by the face's own leading: its centre decides
+            let inside = r.expand(1.0).contains_rect(l.rect) || (arabic_text(&l.text) && r.contains(l.rect.center()));
             l.rows == 1 && shown(l) && same_clip_or_inside(l, clip) && inside
         });
         let line_y = own.map_or(r.center().y, |l| l.mid);
         if let Some(o) = own {
-            let dy = (o.mid - r.center().y).abs();
+            // the Arabic face has other ascents than the Latin one: its box is centred, not its caps
+            let dy = if arabic_text(&o.text) { (o.rect.center().y - r.center().y).abs() } else { (o.mid - r.center().y).abs() };
             if dy > 1.0 && !matches!(c.role, Role::CheckBox | Role::RadioButton) {
                 let (t, role) = (&o.text, c.role);
                 bad.push(format!("text {t:?} is {dy:.1} px off the middle of its {role:?}"));
@@ -584,9 +590,8 @@ pub(crate) fn row_faults(p: &Probe, all_text: bool) -> Vec<String> {
         for (what, l) in [("label", label), ("unit", unit)] {
             let Some(l) = l else { continue };
             // Arabic and Latin faces have other ascents: their lines are met on the baseline
-            let arabic = |s: &str| s.chars().any(|c| matches!(c as u32, 0x600..=0x6ff | 0xfb50..=0xfeff));
             let dy = match own {
-                Some(o) if arabic(&l.text) || arabic(&o.text) => (l.base - o.base).abs(),
+                Some(o) if arabic_text(&l.text) || arabic_text(&o.text) => (l.base - o.base).abs(),
                 _ => (l.mid - line_y).abs(),
             };
             if dy > 1.0 {
