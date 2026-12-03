@@ -27,14 +27,15 @@ runs:
     - uses: actions/setup-python@v5
       with:
         python-version: "3.12"
-    # One dependency cache per crate and OS, shared by its shards and written by one of them;
+    # One dependency cache per crate and OS, shared by its shards and written by one of them on main only:
+    # a cache of a branch is of no use to other branches and pushes those of main out of the 10 GB limit;
     # also written when tests fail, so a red crate does not rebuild its dependencies every run.
     - uses: Swatinem/rust-cache@v2
       with:
         shared-key: test-${{ runner.os == 'Windows' && 'windows-latest' || 'ubuntu-latest' }}-${{ inputs.crate }}
         cache-workspace-crates: true
         cache-on-failure: true
-        save-if: ${{ inputs.shard == '' || startsWith(inputs.shard, '1/') }}
+        save-if: ${{ github.ref == 'refs/heads/main' && (inputs.shard == '' || startsWith(inputs.shard, '1/')) }}
     - name: build
       if: inputs.shard == ''
       shell: bash
