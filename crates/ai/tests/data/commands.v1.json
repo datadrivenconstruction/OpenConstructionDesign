@@ -11767,7 +11767,7 @@
             "type": "number"
           },
           "side": {
-            "description": "Side of the wall's start-to-end axis",
+            "description": "Side of the start-to-end axis",
             "enum": [
               "left",
               "right"
@@ -11946,7 +11946,7 @@
           }
         ]
       },
-      "summary": "Plan: a parallel copy of one wall at a distance in metres to the left or right of its axis.",
+      "summary": "Plan: a parallel copy of one wall or line element (beam, brace, mep, railing, strip_footing, curtain, room_sep, grid, ref_plane, ramp) at a distance in metres to the left or right of its axis.",
       "surface": "all",
       "text": "api.cmd.offset_wall",
       "version": 1
@@ -11958,7 +11958,7 @@
         "additionalProperties": false,
         "properties": {
           "at": {
-            "description": "Point [x, y] in metres; the wall splits at the nearest point of its axis",
+            "description": "Point [x, y] in metres; the element splits at the nearest point of its axis",
             "items": {
               "type": "number"
             },
@@ -12141,7 +12141,7 @@
           }
         ]
       },
-      "summary": "Plan: split one wall in two at the point of its axis nearest to a point, or divide it into equal parts.",
+      "summary": "Plan: split one wall or line element (the kinds of offset_wall) in two at the point of its axis nearest to a point, or divide it into equal parts.",
       "surface": "all",
       "text": "api.cmd.split_wall",
       "version": 1
