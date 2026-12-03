@@ -584,6 +584,20 @@ fn with<R>(f: impl FnOnce(&mut PanelUi) -> R) -> R {
     PANEL.with(|p| f(&mut p.borrow_mut()))
 }
 
+/// Opens the checks tab on the findings of the last kept run.
+pub(crate) fn show_checks(a: &mut EditorApp) {
+    with(|st| {
+        st.init(a);
+        st.watch_project(a);
+        if st.modes.cur.is_some() {
+            st.modes.leave();
+        }
+        st.set_open(a, true);
+        st.tab = 1;
+        st.checks.take_last();
+    });
+}
+
 /// Shows tab `i` of the panel on this thread (0 dialog, 1 checks, 2 options).
 pub fn show_tab(i: usize) {
     with(|p| p.tab = i);
@@ -2303,20 +2317,6 @@ fn h_check(a: &mut EditorApp) {
         st.set_open(a, true);
         st.tab = 1;
         st.checks.run_on(&a.ed);
-    });
-}
-
-/// Opens the checks tab on the findings of the last kept run.
-pub(crate) fn show_checks(a: &mut EditorApp) {
-    with(|st| {
-        st.init(a);
-        st.watch_project(a);
-        if st.modes.cur.is_some() {
-            st.modes.leave();
-        }
-        st.set_open(a, true);
-        st.tab = 1;
-        st.checks.take_last();
     });
 }
 
