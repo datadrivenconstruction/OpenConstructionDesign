@@ -393,6 +393,8 @@ pub(super) fn ctx(table: &str) -> Ctx {
     let free_wall = fx.ed.model.add_wall(&spec).unwrap();
     // an axis is edited with the analytical model shown, as in the app
     fx.ed.hosted.analytical = table == "analytical_adj";
+    // a room has a drawn 3D body only with "rooms in 3D" on
+    fx.ed.rooms3d_pref = table == "room";
     fx.ed.reload().unwrap();
     fx.ed.set_mode(Mode::Select);
     Ctx {

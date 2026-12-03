@@ -120,4 +120,57 @@ mod tests {
         ed.rooms3d_pref = true;
         assert_eq!(pads(&ed, ed.level).len(), ed.rooms.len());
     }
+
+    fn drawn(ed: &Editor) -> Vec<(i64, Vec<[i64; 3]>)> {
+        pads(ed, ed.level)
+            .into_iter()
+            .map(|p| {
+                let mm = |v: &Vec3| v.to_array().map(|c| (c * 1000.0).round() as i64);
+                (p.target.id, p.pos.iter().map(mm).collect())
+            })
+            .collect()
+    }
+
+    #[test]
+    fn shown_rooms_follow_every_transform_in_3d() {
+        use ddc_model::{Spacing, Target as T};
+        type Act = fn(&mut ddc_model::Model, &[T]);
+        let acts: [(&str, Act); 5] = [
+            ("move", |m, t| m.move_elements(t, (0.5, 0.25)).unwrap()),
+            ("copy", |m, t| drop(m.copy_elements(t, &[(0.5, 0.25)]).unwrap())),
+            ("rotate", |m, t| drop(m.rotate_elements(t, (2.0, 2.0), 0.5, false).unwrap())),
+            ("mirror", |m, t| drop(m.mirror_elements(t, (2.5, 0.0), (2.5, 1.0), false).unwrap())),
+            ("array", |m, t| drop(m.array_linear(t, 3, Spacing::Step((0.5, 0.25))).unwrap())),
+        ];
+        for (name, act) in acts {
+            let mut ed = boxed_room();
+            ed.rooms3d_pref = true;
+            let before = drawn(&ed);
+            let id = ed.rooms[0].id;
+            act(&mut ed.model, &[T::Room(id)]);
+            ed.reload().unwrap();
+            assert_ne!(drawn(&ed), before, "{name} left 3D as it was");
+            ed.model.undo().unwrap();
+            ed.reload().unwrap();
+            assert_eq!(drawn(&ed), before, "{name}: one undo");
+        }
+    }
+
+    #[test]
+    fn a_hidden_room_still_has_an_outline_to_select_in_3d() {
+        let ed = boxed_room();
+        assert!(pads(&ed, ed.level).is_empty());
+        let id = ed.rooms[0].id;
+        let bodies = super::super::scene3d::parts(&ed, ed.level, false, true);
+        let (body, _) = bodies
+            .iter()
+            .find(|(p, _)| p.target == Target::new(Cat::Room, id))
+            .expect("a pick body");
+        let tris: Vec<[Vec3; 3]> = body
+            .tris
+            .iter()
+            .map(|t| t.map(|i| body.pos[i as usize]))
+            .collect();
+        assert!(!super::super::pick::feature_edges(&tris).edges.is_empty());
+    }
 }
