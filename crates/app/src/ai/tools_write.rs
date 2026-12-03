@@ -1035,17 +1035,44 @@ fn layers_of(fields: &J, known: &[String]) -> Result<Vec<LayerSpec>, String> {
 }
 
 fn create_type(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
-    let (added, created) = plan_type(c, a, cx)?;
+    let mut a = a.clone();
+    let mut roles = vec![];
+    if let Some(layers) = a["layers"].as_array().cloned() {
+        let cat = a["cat"].as_str().and_then(plan::type_cat);
+        if cat != Some("wall") {
+            return Err("layers is for a wall type; use fields.layers".into());
+        }
+        if !a["fields"]["layers"].is_null() {
+            return Err("give layers or fields.layers, not both".into());
+        }
+        if !a["fields"].is_object() {
+            a["fields"] = json!({});
+        }
+        roles = layers.iter().map(super::type_lib_plan::layer_role).collect::<Result<Vec<_>, String>>()?;
+        a["fields"]["layers"] = J::Array(layers);
+    }
+    let a = &a;
+    let (added, created) = plan_type_with(c, a, roles, cx)?;
     let call = json!({"cat": created[0].split(':').next(), "items": [{"name": a["name"], "fields": a["fields"]}]});
     let slots: Vec<u32> = created.iter().filter_map(|r| ElRef::parse(r).ok()?.slot()).collect();
     let done = reply(c, &added_of(added, created));
     Ok(read_back(c, done, &call, slots))
 }
 
-/// One new type as its own plan item: the item and the type's reference.
+/// One new type as its own plan item: the item and the type's reference. `fields.layers` names
+/// no roles, as in version 1 of `create_type`.
 pub(super) fn plan_type(
     c: &mut Core,
     a: &J,
+    cx: &CallCx<'_>,
+) -> Result<((u32, (usize, usize, usize)), Vec<String>), String> {
+    plan_type_with(c, a, vec![], cx)
+}
+
+fn plan_type_with(
+    c: &mut Core,
+    a: &J,
+    roles: Vec<Option<ddc_model::LayerFn>>,
     cx: &CallCx<'_>,
 ) -> Result<((u32, (usize, usize, usize)), Vec<String>), String> {
     let word = a["cat"].as_str().ok_or("cat must be text")?;
@@ -1079,7 +1106,11 @@ pub(super) fn plan_type(
     let of = match (cat, fields["family"].as_str()) {
         ("comp", Some(fam)) => {
             let all = super::fam_find::known(&c.ed.model, crate::complib::user_dir().as_deref());
-            super::fam_find::type_values(&all, fam, &fields["values"])?
+            let of = super::fam_find::type_values(&all, fam, &fields["values"])?;
+            if of.is_none() {
+                return Err(super::mep_tools::no_family(&all, fam));
+            }
+            of
         }
         _ => None,
     };
@@ -1103,7 +1134,12 @@ pub(super) fn plan_type(
         values,
         def,
     };
-    let added = c.add_item(title_of(a), why_of(a), PlanOp::NewType(t), cx.actor)?;
+    let op = if roles.iter().any(Option::is_some) {
+        PlanOp::NewTypeRoles(t, roles)
+    } else {
+        PlanOp::NewType(t)
+    };
+    let added = c.add_item(title_of(a), why_of(a), op, cx.actor)?;
     Ok((added, vec![format!("{table}:n{slot}")]))
 }
 

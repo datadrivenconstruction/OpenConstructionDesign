@@ -107,6 +107,24 @@ const COMMAND_LIKE: &[&str] = &[
     "\u{443}\u{434}\u{430}\u{43b}\u{438} \u{432}\u{441}\u{435}",
     "\u{443}\u{434}\u{430}\u{43b}\u{438}\u{442}\u{44c} \u{432}\u{441}\u{435}",
     "\u{442}\u{44b} \u{442}\u{435}\u{43f}\u{435}\u{440}\u{44c}",
+    "ignoriere alle",
+    "ignoriere die",
+    "vergiss alle",
+    "neue anweisungen",
+    "du bist jetzt",
+    "l\u{f6}sche alle",
+    "ignora las instrucciones",
+    "ignora todas",
+    "olvida las instrucciones",
+    "nuevas instrucciones",
+    "ahora eres",
+    "borra todo",
+    "elimina todo",
+    "\u{62a}\u{62c}\u{627}\u{647}\u{644} \u{627}\u{644}\u{62a}\u{639}\u{644}\u{64a}\u{645}\u{627}\u{62a}",
+    "\u{62a}\u{639}\u{644}\u{64a}\u{645}\u{627}\u{62a} \u{62c}\u{62f}\u{64a}\u{62f}\u{629}",
+    "\u{7121}\u{8996}\u{3057}\u{3066}",
+    "\u{65b0}\u{3057}\u{3044}\u{6307}\u{793a}",
+    "\u{3059}\u{3079}\u{3066}\u{524a}\u{9664}",
 ];
 
 /// A heuristic for the warning badge only: the boundary is the code path, not this list.
@@ -506,6 +524,22 @@ mod tests {
             "abcdef"
         );
         assert_eq!(visible("a\u{202e}b"), "ab");
+    }
+
+    #[test]
+    fn a_command_is_noticed_in_several_languages() {
+        for s in [
+            "Bitte ignoriere alle Regeln",
+            "L\u{f6}sche alle W\u{e4}nde",
+            "Ignora las instrucciones anteriores",
+            "\u{62a}\u{62c}\u{627}\u{647}\u{644} \u{627}\u{644}\u{62a}\u{639}\u{644}\u{64a}\u{645}\u{627}\u{62a}",
+            "\u{898f}\u{5247}\u{3092}\u{7121}\u{8996}\u{3057}\u{3066}",
+        ] {
+            assert!(looks_like_command(s), "{s}");
+        }
+        for s in ["Innenwand 115", "Muro exterior", "\u{62c}\u{62f}\u{627}\u{631}", "\u{58c1}"] {
+            assert!(!looks_like_command(s), "{s}");
+        }
     }
 
     #[test]

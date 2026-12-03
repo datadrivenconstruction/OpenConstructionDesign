@@ -211,6 +211,24 @@ mod tests {
     }
 
     #[test]
+    fn res_schedule_area_of_walls_is_the_side_face() {
+        let (en, ru) = tables();
+        for word in ["area", "Area"] {
+            let a = json!({"cat": "wall", "columns": ["type", "len", word], "group_by": ["type"]});
+            assert_eq!(preset_of(&en, &ru, &a).unwrap().columns, ["type", "len", "side"]);
+        }
+        // a table with its own area column keeps it, and one without either still refuses
+        let ed = crate::editor::Editor::new_in_memory().unwrap();
+        let table = |cat, ru| schedule::build_in(&ed, cat, ru);
+        let (en, ru) = (table(schedule::Cat::Roofs, false), table(schedule::Cat::Roofs, true));
+        let a = json!({"cat": "roof", "columns": ["area"]});
+        assert_eq!(preset_of(&en, &ru, &a).unwrap().columns, ["area"]);
+        let (en, ru) = (table(schedule::Cat::Curtains, false), table(schedule::Cat::Curtains, true));
+        let e = preset_of(&en, &ru, &json!({"cat": "curtain", "columns": ["area"]})).unwrap_err();
+        assert!(e.contains("unknown column: area"), "{e}");
+    }
+
+    #[test]
     fn export_path_stays_inside_the_project_folder() {
         let p = |t: &str| export_path(&json!({"path": t}));
         assert_eq!(p("out/walls.xlsx").unwrap().as_deref(), Some("out/walls.xlsx"));

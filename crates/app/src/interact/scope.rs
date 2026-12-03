@@ -208,6 +208,7 @@ pub fn grip_code(r: &Role) -> u32 {
         Role::Insert(k) => (18, *k),
         Role::FlipHand => (19, 0),
         Role::FlipFacing => (20, 0),
+        Role::Side(k) => (21, *k as usize),
     };
     (v << 16) | (i.min(0xFFFF) as u32)
 }

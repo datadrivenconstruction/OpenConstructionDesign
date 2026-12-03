@@ -924,7 +924,7 @@ impl EditorApp {
             ui.collapsing(crate::tr("dlg.dw.rules", &[]), |ui| {
                 let mut del = None;
                 let ru = crate::ui_is_ru();
-                let nf = super::drawing_kit::number_format(ru);
+                let nf = NumberFormat::for_lang(crate::ui_lang());
                 let mm = crate::tr_str(ru, "unit_fmt.unit.mm");
                 let kinds = [RuleKind::Door, RuleKind::Window, RuleKind::Ignore];
                 let kind_names: Vec<String> = kinds.iter().map(|k| kind_label(*k)).collect();

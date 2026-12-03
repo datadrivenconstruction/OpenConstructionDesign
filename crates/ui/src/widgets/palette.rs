@@ -347,9 +347,9 @@ impl Palette {
                                     let mut keys = cmd.mnemonic.clone().unwrap_or_default();
                                     if let Some(s) = cmd.shortcuts.first() {
                                         keys = if keys.is_empty() {
-                                            s.clone()
+                                            crate::commands::os_keys(s)
                                         } else {
-                                            format!("{keys}  {s}")
+                                            format!("{keys}  {}", crate::commands::os_keys(s))
                                         };
                                     }
                                     (cmd.icon.clone(), cat.t(&cmd.label_key()), Some((keys, ribbon_path(cat, cmd))))

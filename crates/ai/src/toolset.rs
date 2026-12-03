@@ -455,6 +455,21 @@ fn topic_answer(t: &str) -> Option<ToolOutcome> {
     None
 }
 
+/// A tool group asked for by name: its tools, one line each, and how to load it.
+fn group_answer(t: &str, mode: Mode, images: bool) -> Option<ToolOutcome> {
+    let g = active_groups().into_iter().find(|g| g.name == t)?;
+    let tools: Vec<String> = g
+        .tools
+        .iter()
+        .filter_map(|n| catalog::find(n))
+        .filter(|s| catalog::allowed(s, mode, images) && tool_on(s.name))
+        .map(|s| format!("{}: {}", s.name, short(s.summary)))
+        .collect();
+    let out = json!({"group": g.name, "about": g.about, "tools": tools,
+                     "next": format!("load_tools {{\"groups\": [\"{}\"]}} to call them; help <tool> for its fields", g.name)});
+    Some(ToolOutcome::ok(out.to_string()))
+}
+
 /// The tools of a chat request: the core and the two meta tools first, then each loaded group
 /// in file order. A group loaded mid-chat only appends, so the cached core prefix still holds.
 pub fn chat_schemas(mode: Mode, images: bool, loaded: &BTreeSet<String>) -> Vec<ToolSchema> {
@@ -552,7 +567,11 @@ pub fn meta_call(
     if let Some(r) = topic_answer(&t) {
         return r;
     }
-    match catalog::find(topic.trim()).or_else(|| catalog::find(&t)) {
+    let tool = catalog::find(topic.trim()).or_else(|| catalog::find(&t));
+    if let (None, Some(r)) = (tool, group_answer(&t, mode, images)) {
+        return r;
+    }
+    match tool {
         Some(s) => ToolOutcome::ok(
             json!({"tool": s.name, "group": group_of(s.name).unwrap_or("core"),
                    "description": s.summary, "input": (s.input)().to_json()})
@@ -690,6 +709,25 @@ mod tests {
             "arch_span",
             "a deck hung from tied arches",
         );
+    }
+
+    #[test]
+    fn res_help_of_a_group_lists_its_tools() {
+        let mut loaded = BTreeSet::new();
+        let mut ask = |topic: &str, mode| meta_call(HELP, Some(&json!({"topic": topic})), mode, true, &mut loaded);
+        for topic in ["steel", " Steel "] {
+            let r = ask(topic, Mode::Propose);
+            assert!(!r.is_error && r.text.contains("connect_members") && r.text.contains("load_tools"), "{}", r.text);
+        }
+        // a chat that may only read is not told of the tools it cannot call
+        assert!(!ask("steel", Mode::ReadOnly).text.contains("connect_members"));
+        assert!(ask("zzqx", Mode::Propose).is_error);
+        // every group answers, unless a tool, note or recipe has that name
+        for g in active_groups() {
+            assert!(!ask(&g.name, Mode::Propose).is_error, "{}", g.name);
+        }
+        assert!(ask("connect_members", Mode::Propose).text.contains("\"input\""));
+        assert!(loaded.is_empty(), "help loads nothing");
     }
 
     #[test]

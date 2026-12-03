@@ -160,6 +160,51 @@ impl Shortcut {
     }
 }
 
+/// The Mac keyboard is in use: shortcuts fire on Cmd there (`Shortcut::matches`), not on Ctrl.
+static MAC: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(cfg!(target_os = "macos"));
+
+/// Told by the app each frame: in a browser only the running page knows the system.
+pub fn set_mac(on: bool) {
+    MAC.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// Key names as the keyboard in use prints them; for showing only, never for parsing.
+pub fn os_keys(s: &str) -> String {
+    let (mac, lang) = keyboard();
+    keys_in(s, mac, lang)
+}
+
+/// Mac keyboard or not, and the interface language.
+fn keyboard() -> (bool, crate::Lang) {
+    #[cfg(test)]
+    if let Some(k) = KEYBOARD_HERE.with(std::cell::Cell::get) {
+        return k;
+    }
+    (MAC.load(std::sync::atomic::Ordering::Relaxed), crate::i18n::current())
+}
+
+#[cfg(test)]
+thread_local! {
+    /// A test's own keyboard, so that tests running beside it keep theirs.
+    pub(crate) static KEYBOARD_HERE: std::cell::Cell<Option<(bool, crate::Lang)>> = const { std::cell::Cell::new(None) };
+}
+
+/// German keyboards print Strg where others print Ctrl; a Mac has Cmd in every language.
+fn keys_in(s: &str, mac: bool, lang: crate::Lang) -> String {
+    let t = keys_for(s, mac);
+    if !mac && lang == crate::Lang::De {
+        return t.replace("Ctrl", "Strg");
+    }
+    t
+}
+
+fn keys_for(s: &str, mac: bool) -> String {
+    if !mac || !(s.contains("Ctrl") || s.contains("Strg")) {
+        return s.to_string();
+    }
+    ["Ctrl+", "Strg+"].iter().fold(s.to_string(), |t, k| t.replace(k, "Cmd+"))
+}
+
 impl std::fmt::Display for Shortcut {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         if self.ctrl {
@@ -437,6 +482,23 @@ impl MnemonicInput {
 
 #[cfg(test)]
 mod tests {
+    /// On a Mac a shortcut fires on Cmd, so its name must not say Ctrl.
+    #[test]
+    fn shown_keys_name_the_key_that_fires() {
+        use egui::Modifiers as M;
+        let s = super::Shortcut::parse("Ctrl+K").unwrap();
+        let mac_cmd = M { mac_cmd: true, command: true, ..M::NONE };
+        let mac_ctrl = M { ctrl: true, ..M::NONE };
+        assert!(s.matches(egui::Key::K, mac_cmd) && !s.matches(egui::Key::K, mac_ctrl));
+        assert_eq!(super::keys_for("Ctrl+K", true), "Cmd+K");
+        assert_eq!(super::keys_for("Ctrl+Shift+Z / Ctrl+Y", true), "Cmd+Shift+Z / Cmd+Y");
+        assert_eq!(super::keys_for("Palette: Strg+K", true), "Palette: Cmd+K");
+        for s in ["Ctrl+K", "F2", "W A", "Esc"] {
+            assert_eq!(super::keys_for(s, false), s);
+        }
+        assert_eq!(super::keys_for("W A", true), "W A");
+    }
+
     use super::*;
 
     #[test]

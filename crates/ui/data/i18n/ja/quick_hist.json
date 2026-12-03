@@ -83,6 +83,7 @@
  "quick.hud.area": "面積",
  "quick.hud.name": "名前",
  "quick.hud.close": "非表示",
+ "quick.hud.all": "選択に使えるすべてのコマンド",
  "quick.hud.bad": "値「{v}」を読み取れません",
  "quick.menu.repeat": "繰り返し: {cmd}",
  "quick.menu.enter": "Enter",

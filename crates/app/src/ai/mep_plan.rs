@@ -6,12 +6,13 @@
 
 use super::exec::ModelStep;
 use super::plan::{push, CompileCx, PlanError};
-use ddc_model::{DeviceSpec, ElKey, MepPlanned, NetReq, RouteFrom};
+use ddc_model::{DeviceSpec, ElKey, MepDomain, MepPlanned, MepShape, NetReq, RouteFrom, RunSpec};
 
 #[derive(Clone, Debug)]
 pub enum MepOp {
-    /// Networks routed together: each keeps clear of the ones before it.
-    Route(Vec<NetReq>),
+    /// Networks routed together, each clear of the ones before it. `named`: the caller chose the
+    /// targets, so one already connected is not passed over.
+    Route { reqs: Vec<NetReq>, named: bool },
     /// A conduit network from a panel to the devices and their circuits.
     Power {
         panel: i64,
@@ -28,7 +29,7 @@ impl MepOp {
     pub fn elements(&self) -> Vec<ElKey> {
         let comp = |c: i64| ("comp".to_string(), c);
         match self {
-            MepOp::Route(reqs) => {
+            MepOp::Route { reqs, .. } => {
                 let mut v: Vec<ElKey> = vec![];
                 for r in reqs {
                     v.extend(r.to.iter().map(|t| comp(t.0)));
@@ -54,7 +55,7 @@ impl MepOp {
 /// Plans the op on the copy as it is now.
 pub fn plan_of(m: &ddc_model::Model, op: &MepOp) -> Result<MepPlanned, PlanError> {
     Ok(match op {
-        MepOp::Route(reqs) => m.mep_plan_all(reqs)?,
+        MepOp::Route { reqs, .. } => m.mep_plan_all(reqs)?,
         MepOp::Power {
             panel,
             devices,
@@ -63,6 +64,59 @@ pub fn plan_of(m: &ddc_model::Model, op: &MepOp) -> Result<MepPlanned, PlanError
         } => m.mep_plan_power(*panel, devices, *level, *variant)?,
         MepOp::Place(_) => MepPlanned::default(),
     })
+}
+
+/// Targets named in a refusal; the rest are counted.
+const FAILED_SHOWN: usize = 8;
+
+/// Why a routed network is not drawn: a target no route reached, or a size it cannot keep.
+fn refusal(m: &ddc_model::Model, reqs: &[NetReq], named: bool, p: &MepPlanned) -> Result<Option<String>, PlanError> {
+    let links = match p.metrics.failed.is_empty() {
+        true => vec![],
+        false => m.mep_port_links(None)?,
+    };
+    let used = |t: &(i64, String)| links.iter().any(|l| l.comp == t.0 && l.connector == t.1);
+    let failed: Vec<_> = p.metrics.failed.iter().filter(|t| named || !used(t)).collect();
+    if !failed.is_empty() {
+        let name = |t: &&(i64, String)| {
+            format!("comp:{}/{}{}", t.0, t.1, if used(t) { " (already connected)" } else { "" })
+        };
+        let mut list: Vec<String> = failed.iter().take(FAILED_SHOWN).map(name).collect();
+        if failed.len() > FAILED_SHOWN {
+            list.push(format!("{} more", failed.len() - FAILED_SHOWN));
+        }
+        let all: usize = reqs.iter().map(|r| r.to.len()).sum();
+        return Ok(Some(format!(
+            "nothing was drawn: no route to {} of {all} targets: {}. Leave them out of `to`, or use another source or place",
+            failed.len(),
+            list.join(", ")
+        )));
+    }
+    let [req] = reqs else { return Ok(None) };
+    let Some(size) = req.size else { return Ok(None) };
+    let new = p.build.runs.iter().enumerate().filter(|(i, _)| !p.build.standing.contains_key(i));
+    for (_, (_, run)) in new {
+        if let Some(got) = other_size(run, size) {
+            return Ok(Some(format!("nothing was drawn: size_mm {size} cannot be kept: {got}")));
+        }
+    }
+    Ok(None)
+}
+
+/// What the run would be instead of `size` mm, None when it keeps it.
+fn other_size(run: &RunSpec, size: f64) -> Option<String> {
+    if let (MepDomain::Pipe, Some(mat)) = (run.section.domain, run.material) {
+        let dn = run.dn.map_or(0.0, f64::from);
+        let sizes: Vec<String> = mat.sizes().iter().map(|s| s.dn.to_string()).collect();
+        return ((dn - size).abs() > 0.5)
+            .then(|| format!("the nearest {} pipe is DN{dn}; sizes are {}", mat.name(), sizes.join(", ")));
+    }
+    let got = match run.section.shape {
+        MepShape::Round { d } => d,
+        MepShape::Rect { w, .. } => w,
+        _ => return None,
+    } * 1000.0;
+    ((got - size).abs() > 0.5).then(|| format!("a connector needs {got:.0} mm"))
 }
 
 pub fn compile(
@@ -90,6 +144,11 @@ pub fn compile(
             "no route reached any target ({} failed)",
             p.metrics.failed.len()
         )));
+    }
+    if let MepOp::Route { reqs, named } = op {
+        if let Some(why) = refusal(&cx.ed.model, reqs, *named, &p)? {
+            return Err(PlanError(why));
+        }
     }
     for k in op.elements() {
         cx.declared.insert(k);

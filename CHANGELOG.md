@@ -1,5 +1,37 @@
 # Changelog
 
+## 1.7.0 (unreleased)
+
+### First start
+- The ribbon draws no second command search while the title bar holds one, and a new project suggests the Documents folder for the first save.
+- A first window that would reach under the taskbar is made to fit and moved inside the free screen area (Windows).
+- A question asked without an AI model waits in the chat and is sent once the assistant is connected; the settings window no longer opens by itself.
+- A connection to a model on this computer finds its models by itself and takes the first one that can chat; models for search, sorting and speech and the cloud models of a local server are passed over.
+- Menus, hints and shortcuts say Cmd on a Mac, and German ones say Strg.
+- The language of the system is also found on a Mac and through more of the Linux language settings; when none is found, the program uses English.
+
+### Walls and layers
+- The role of a wall layer (structure, insulation, finish and so on) follows its layer when layers are added, removed, reordered or copied.
+- A role guessed from the material stays marked as a guess: it is not stored as chosen when a type is saved, and the element export says stored or guessed for each layer.
+- The assistant can give each layer a role when it creates a wall type.
+
+### Services
+- A riser goes on to the end of the riser of the next storey, so storeys without slabs form one network.
+- Routes prefer to stay inside the house, and level air ducts prefer to run above the ceiling, or above head height where there is none; the answer gives the metres where they do not.
+- Routing refuses when no route reaches a target, or when a pipe or duct cannot keep its fixed size, and says which. A route without named targets passes over the devices already connected.
+
+### Editing
+- Grips change the size of a column section, a pad footing and the jambs of a door or window. A column takes a type of the new size, so other columns of the old type keep theirs.
+- Floors, roofs, plates and footings add no length to the model summary.
+
+### AI assistant
+- The snapshot tool is offered only while pictures are allowed.
+- A family name that is not exact is answered with the near names.
+- A refused bolt size lists the series, an H section written as one text is read when both sides are equal, and planned steel connections can be checked.
+- Help of a tool group lists its tools.
+- Points of members, vaults, plates and openings are read without a unit, and a level given by name needs no category.
+- The area column of a wall schedule is the area of the side face.
+
 ## 1.6.2 (2026-12-03)
 
 ### AI assistant

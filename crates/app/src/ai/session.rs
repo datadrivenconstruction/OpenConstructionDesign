@@ -2095,6 +2095,7 @@ fn open_core(init: WorkerInit) -> Result<(Core, Conversation), AiError> {
     let lang = if crate::ui_lang_now() { "ru" } else { ddc_ai::refusal::lang(ddc_ui::i18n::current().code()) };
     conv.set_lang(lang);
     conv.share_live(live);
+    conv.set_snapshots(cfg.allow_snapshots.clone());
     let mut core = Core {
         ed: Editor::new_in_memory()?,
         lang,

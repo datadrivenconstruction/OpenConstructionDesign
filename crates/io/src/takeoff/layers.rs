@@ -11,14 +11,14 @@
 
 use std::collections::HashMap;
 
-use ddc_model::Model;
+use ddc_model::{LayerFn, Model};
 use serde_json::json;
 
 use super::cost_map::{quantity_for_unit, CostMatch, CostTable};
 use super::{f, has_table, i, run, s};
 
 /// Version of the layer row layout; bump when a field is added, renamed or changes meaning.
-pub const LAYERS_FORMAT: &str = "ddc-element-layers/3";
+pub const LAYERS_FORMAT: &str = "ddc-element-layers/4";
 
 /// Name of the `props` key that carries the layer rows of one element.
 pub const LAYERS_PROP: &str = "DDC_Layers";
@@ -38,8 +38,10 @@ pub struct LayerRow {
     /// Position in the type, 0 is the first layer of the type.
     pub layer_index: i64,
     pub material: String,
-    /// `structure`, `thermal`, `finish`, `glazing` or `covering`; `None` when the material names no class.
+    /// `structure`, `insulation`, `membrane`, `covering` or `other`; `None` when not known.
     pub function: Option<String>,
+    /// Where `function` comes from: `stored` in the type or `guessed` from the material.
+    pub function_source: Option<String>,
     pub thickness_m: f64,
     pub area_net_m2: f64,
     pub volume_m3: f64,
@@ -70,13 +72,15 @@ impl LayerRow {
     pub fn to_json(&self) -> serde_json::Value {
         json!({
             "i": self.layer_index, "material": self.material, "function": self.function,
+            "function_source": self.function_source,
             "thickness_m": self.thickness_m, "area_net_m2": self.area_net_m2,
             "volume_m3": self.volume_m3, "mass_kg": self.mass_kg,
         })
     }
 }
 
-/// What a material text does in a build-up, from the library class its words name.
+/// What a material text does in a build-up, from the library class its words name. The
+/// estimate workbook prints this word; the ERP package gets [`guessed_word`].
 pub fn layer_function(material: &str) -> Option<&'static str> {
     Some(match ddc_model::material_look::look_of(material)?.key {
         "concrete" | "masonry" | "brick" | "steel" | "timber" => "structure",
@@ -88,6 +92,45 @@ pub fn layer_function(material: &str) -> Option<&'static str> {
     })
 }
 
+/// The exported word guessed from the material: which side a finish faces is not known.
+fn guessed_word(material: &str) -> Option<&'static str> {
+    match layer_function(material)? {
+        "thermal" => Some("insulation"),
+        "finish" | "glazing" => None,
+        w => Some(w),
+    }
+}
+
+/// The exported word of a stored role. A finish has none: which side it faces is not stored.
+fn stored_word(role: LayerFn) -> Option<&'static str> {
+    match role {
+        LayerFn::Structure => Some("structure"),
+        LayerFn::Insulation => Some("insulation"),
+        LayerFn::Membrane => Some("membrane"),
+        LayerFn::Substrate => Some("other"),
+        LayerFn::Air | LayerFn::Finish1 | LayerFn::Finish2 => None,
+    }
+}
+
+/// Chosen roles by (wall type, layer position), as the model tells them from guesses.
+fn stored_roles(m: &Model) -> Result<HashMap<(i64, i64), LayerFn>, String> {
+    if !has_table(m, "wall_layer_flag") {
+        return Ok(HashMap::new());
+    }
+    let mut at: HashMap<i64, Vec<i64>> = HashMap::new();
+    for r in run(m, "SELECT wtype, pos FROM wall_type_layer ORDER BY wtype, pos")? {
+        if let (Some(t), Some(pos)) = (i(&r[0]), i(&r[1])) {
+            at.entry(t).or_default().push(pos);
+        }
+    }
+    let mut out = HashMap::new();
+    for (t, pos) in at {
+        let layers = m.wall_type_layers_full(t).map_err(|e| e.to_string())?;
+        out.extend(pos.into_iter().zip(layers).filter(|(_, l)| !l.guessed).map(|(p, l)| ((t, p), l.function)));
+    }
+    Ok(out)
+}
+
 struct Cat {
     etype: &'static str,
     table: &'static str,
@@ -95,14 +138,14 @@ struct Cat {
 }
 
 // id, level, type name, layer pos, material, thickness, qty area, qty volume, then for walls
-// ax ay bx by bulge height and the opening area
+// ax ay bx by bulge height, the opening area and the type id
 const CATS: &[Cat] = &[
     Cat {
         etype: "Wall",
         table: "wall",
         sql: "SELECT w.id, w.level, t.name, l.pos, l.material, l.thickness, NULL, q.volume, \
               w.ax, w.ay, w.bx, w.by, COALESCE(w.bulge,0), w.height, \
-              (SELECT COALESCE(SUM(o.width*o.height),0) FROM opening o WHERE o.wall=w.id) \
+              (SELECT COALESCE(SUM(o.width*o.height),0) FROM opening o WHERE o.wall=w.id), w.wtype \
               FROM wall w JOIN wall_type t ON t.id=w.wtype \
               JOIN wall_type_layer l ON l.wtype=w.wtype \
               LEFT JOIN wall_qty q ON q.wall=w.id AND q.pos=l.pos ORDER BY w.id, l.pos",
@@ -157,6 +200,7 @@ pub fn collect_layers_ro(m: &Model) -> Result<Vec<ElementLayer>, String> {
         .into_iter()
         .map(|(id, n, _)| (id, n))
         .collect();
+    let roles = stored_roles(m)?;
     let mut density: HashMap<String, Option<f64>> = HashMap::new();
     let mut out = vec![];
     for c in CATS {
@@ -208,6 +252,15 @@ pub fn collect_layers_ro(m: &Model) -> Result<Vec<ElementLayer>, String> {
             let cost = CostTable::builtin()
                 .find(&[&material])
                 .map(|mt| CostSuggestion::new(&mt, quantity_for_unit(&mt.item.unit, Some(net), Some(volume), None, None, mass)));
+            let layer_index = i(&v[3]).unwrap_or(0);
+            let stored = match c.table {
+                "wall" => i(&v[15]).and_then(|t| roles.get(&(t, layer_index)).copied()),
+                _ => None,
+            };
+            let (function, source) = match stored {
+                Some(role) => (stored_word(role), "stored"),
+                None => (guessed_word(&material), "guessed"),
+            };
             out.push((
                 (c.table.to_string(), id),
                 LayerRow {
@@ -215,8 +268,9 @@ pub fn collect_layers_ro(m: &Model) -> Result<Vec<ElementLayer>, String> {
                     element_type: c.etype.into(),
                     storey: i(&v[1]).and_then(|l| levels.get(&l).cloned()),
                     type_name: s(&v[2]).unwrap_or_default(),
-                    layer_index: i(&v[3]).unwrap_or(0),
-                    function: layer_function(&material).map(String::from),
+                    layer_index,
+                    function: function.map(String::from),
+                    function_source: function.map(|_| source.to_string()),
                     material,
                     thickness_m: thickness,
                     area_net_m2: net,

@@ -37,6 +37,8 @@ pub enum NewResolved {
     WallType {
         name: String,
         layers: Vec<LayerSpec>,
+        /// Role of each layer by position; empty or `None`: nothing stored.
+        roles: Vec<Option<ddc_model::LayerFn>>,
     },
     SlabType {
         name: String,
@@ -302,7 +304,9 @@ fn add_one(m: &mut Model, e: &NewResolved) -> Result<i64, Error> {
             )),
             other => other,
         }),
-        NewResolved::WallType { name, layers } => m.add_wall_type(name, layers),
+        NewResolved::WallType { name, layers, roles } => {
+            m.add_wall_type_with_roles(name, layers, roles)
+        }
         NewResolved::SlabType { name, layers } => m.add_slab_type(name, layers),
         NewResolved::MemberType {
             name,

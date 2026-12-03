@@ -1120,6 +1120,20 @@ fn roof_pick_one_undo() {
     undo_redo(&mut e, "roof", 0);
 }
 
+/// A default column type of any interface language has its section, not a 300 mm stand-in.
+#[test]
+fn a_column_type_named_in_any_language_has_its_section() {
+    for lang in [Lang::En, Lang::De, Lang::Es, Lang::Ar, Lang::Ja] {
+        let names = super::column::arch_names(&Catalog::new(lang));
+        for (name, (_, want)) in names.iter().zip(super::column::ARCH.iter()) {
+            let got = super::column::arch_shape(name);
+            assert_eq!(got.map(|s| super::column::extent(&s)), Some(super::column::extent(want)), "{name}");
+        }
+    }
+    assert!(super::column::arch_shape("400×400").is_none(), "no word");
+    assert!(super::column::arch_shape("Profil 400×400").is_none(), "another word");
+}
+
 /// i18n_default_type_names: with the English UI no default type name has a Cyrillic letter, and
 /// with the Russian UI every one that carries a word has one.
 #[test]

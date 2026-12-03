@@ -462,7 +462,7 @@ thread_local! {
 pub fn note_keys(reg: &ddc_ui::Registry) {
     let keys = AiMode::ALL.map(|m| {
         reg.get(m.command())
-            .map(|c| c.shortcuts.join(" / "))
+            .map(|c| ddc_ui::commands::os_keys(&c.shortcuts.join(" / ")))
             .unwrap_or_default()
     });
     KEYS.with(|k| *k.borrow_mut() = keys);

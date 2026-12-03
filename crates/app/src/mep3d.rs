@@ -988,7 +988,7 @@ pub fn props(ui: &mut egui::Ui, ed: &mut Editor) -> bool {
     let lang = ed.big.lang();
     let t = |k: &str| tr(lang, k);
     let th = ddc_ui::theme::of(ui.ctx());
-    let dec = crate::modify_opts::number_format(lang == Lang::Ru).decimal;
+    let dec = ddc_ui::widgets::NumberFormat::for_lang(lang).decimal;
     let rejected = t(REJECTED);
     let mut reset = false;
     let lvl_z = ed
@@ -1006,7 +1006,7 @@ pub fn props(ui: &mut egui::Ui, ed: &mut Editor) -> bool {
         let pct = ddc_ui::widgets::field::format_number(
             ddc_model::run_slope_pct(&spec),
             2,
-            crate::modify_opts::number_format(lang == Lang::Ru),
+            ddc_ui::widgets::NumberFormat::for_lang(lang),
         );
         ed.big.edit = Some((
             id,
