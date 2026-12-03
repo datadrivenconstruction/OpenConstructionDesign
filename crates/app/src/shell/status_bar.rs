@@ -7,7 +7,7 @@
 //! narrow window drops: the hint, then the cursor, then right-zone labels (icons and tooltips
 //! stay).
 
-use super::{faults, hint_key, tasks_ui, EditorApp};
+use super::{faults, hint_key, tasks_list, tasks_ui, EditorApp};
 use crate::gfx_ui::NoteAct;
 use crate::quick::overlay::Recent;
 use crate::units::{self, Units};
@@ -486,6 +486,7 @@ enum Act {
     Level(i64),
     Note(NoteAct),
     Task(tasks_ui::PillAct),
+    StopTask(usize),
     Fault(faults::Tone),
     PickOff(std::collections::BTreeSet<&'static str>),
     Pinned(bool),
@@ -563,6 +564,12 @@ struct View {
     autosave_why: Option<String>,
     ifc: Option<String>,
     task: Option<crate::jobs::JobView>,
+    /// The pill shows work whose own window is closed: its row.
+    quiet: Option<usize>,
+    /// Every running task.
+    tasks: Vec<tasks_list::Row>,
+    /// Running tasks besides the one in the pill.
+    more: usize,
     /// The task card is open on the canvas: the bar shows only a small indicator.
     task_card: bool,
     repeat: Option<String>,
@@ -658,6 +665,7 @@ fn gather(a: &mut EditorApp, now: f64) -> View {
             super::panels::opt_ctx::bar(tool_active, a.ed.selection.len()),
             super::panels::opt_ctx::Bar::Idle
         );
+    let tasks = tasks_of(a, now);
     let c = &a.sh.cat;
     let ed = &a.ed;
     View {
@@ -694,11 +702,32 @@ fn gather(a: &mut EditorApp, now: f64) -> View {
         autosave: a.autosave_label(),
         autosave_why: a.autosave_reason(),
         ifc: crate::save::pill::text(a),
-        task: calm_task(a, now),
+        task: tasks.0,
+        quiet: tasks.1,
+        more: tasks.2,
+        tasks: tasks.3,
         task_card: a.chrome.tasks.window_h > 0.0,
         repeat,
         keys,
     }
+}
+
+type Tasks = (Option<crate::jobs::JobView>, Option<usize>, usize, Vec<tasks_list::Row>);
+
+/// The task of the pill, whether it is a quiet one, how many others run, and all of them. A
+/// task of the bar, and how it ended, comes before quiet work.
+fn tasks_of(a: &mut EditorApp, now: f64) -> Tasks {
+    let own = calm_task(a, now);
+    let rows = tasks_list::rows(a);
+    let quiet = tasks_list::quiet(&rows).filter(|_| own.is_none()).cloned();
+    let shown = match (&quiet, &own) {
+        (Some(r), _) => Some(r.at),
+        (None, Some(v)) if v.end.is_none() => tasks_list::current_at(a),
+        _ => None,
+    };
+    let more = rows.iter().filter(|r| Some(r.at) != shown).count();
+    let at = quiet.as_ref().map(|r| r.at);
+    (own.or(quiet.map(|r| r.view)), at, more, rows)
 }
 
 /// The task pill of this frame, steadied by the calm rule.
@@ -743,11 +772,18 @@ pub fn show(a: &mut EditorApp, ui: &mut egui::Ui) {
             }
             Act::Level(id) => a.ed.set_level(id),
             Act::Note(n) => crate::gfx_ui::note_clicked(a, n),
+            Act::Task(tasks_ui::PillAct::Open) if v.quiet.is_some() => {
+                tasks_list::open(a, v.quiet.unwrap_or_default());
+            }
             Act::Task(tasks_ui::PillAct::Open) => {
                 a.chrome.tasks.expanded = true;
                 a.chrome.tasks.hidden = false;
             }
-            Act::Task(tasks_ui::PillAct::Cancel) => tasks_ui::cancel(a),
+            Act::Task(tasks_ui::PillAct::Cancel) => match v.quiet {
+                Some(at) => tasks_list::stop(a, at),
+                None => tasks_ui::cancel(a),
+            },
+            Act::StopTask(at) => tasks_list::stop(a, at),
             Act::Fault(t) => a.fault_click(t),
             Act::PickOff(off) => a.ed.pick_filter.off = off,
             Act::Pinned(on) => a.sel_flags[1] = on,
@@ -1228,8 +1264,12 @@ impl Painter<'_> {
         let act = if v.task_card && view.end.is_none() {
             tasks_ui::mini(&mut cu, self.th, self.c, view)
         } else {
-            tasks_ui::pill(&mut cu, self.th, self.c, view)
+            let keep = tasks_list::chip_width(&cu, self.th, v.more);
+            tasks_ui::pill(&mut cu, self.th, self.c, view, keep)
         };
+        if let Some(at) = tasks_list::chip(&mut cu, self.th, self.c, &v.tasks, v.more) {
+            self.acts.push(Act::StopTask(at));
+        }
         if let Some(a) = act {
             self.acts.push(Act::Task(a));
         }
@@ -1259,12 +1299,15 @@ impl Painter<'_> {
         let resp = widgets::rich_tooltip(resp, th, &title, &c.t("sb.more.desc"), "");
         let mut chosen = None;
         let mut task = None;
+        let mut stopped = None;
         let icons = &mut *self.icons;
         up_menu(&resp, |ui| {
             for (item, ch) in hidden {
                 let Some(ch) = ch else {
-                    if let Some(job) = &v.task {
-                        task = tasks_ui::pill(ui, th, c, job).or(task.take());
+                    if v.more > 0 {
+                        stopped = tasks_list::list(ui, th, c, &v.tasks);
+                    } else if let Some(job) = &v.task {
+                        task = tasks_ui::pill(ui, th, c, job, 0.0).or(task.take());
                     }
                     continue;
                 };
@@ -1308,6 +1351,9 @@ impl Painter<'_> {
         });
         if let Some(a) = task {
             self.acts.push(Act::Task(a));
+        }
+        if let Some(at) = stopped {
+            self.acts.push(Act::StopTask(at));
         }
         match chosen {
             Some(Item::Warn) => self.acts.push(warn_act(v)),

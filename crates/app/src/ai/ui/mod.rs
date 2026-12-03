@@ -2306,6 +2306,22 @@ fn h_check(a: &mut EditorApp) {
     });
 }
 
+/// The turn that runs while neither the panel nor an AI tab shows it, as a background task.
+pub fn unseen_turn() -> Option<crate::jobs::JobView> {
+    if !with_session(|s| s.as_ref().is_some_and(|u| u.is_busy())) {
+        return None;
+    }
+    with(|st| {
+        let row = stream_status::stream_status(&st.stream, web_time::Instant::now());
+        (!st.visible()).then(|| stream_status::as_job(&row))
+    })
+}
+
+/// Stops the turn, as the panel's Stop does.
+pub fn stop_turn(a: &mut EditorApp) {
+    act(a, Action::Cancel);
+}
+
 /// The bar's "Review": opens the panel on the dialog, where the waiting card is.
 pub fn open_panel(a: &mut EditorApp) {
     act(a, Action::OpenPanel);
