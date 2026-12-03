@@ -345,7 +345,7 @@ pub(super) fn p2(v: &J, what: &str) -> Result<(f64, f64), String> {
     }
 }
 
-fn p3(v: &J, what: &str) -> Result<(f64, f64, f64), String> {
+pub(super) fn p3(v: &J, what: &str) -> Result<(f64, f64, f64), String> {
     let (x, y) = p2(v, what)?;
     let z = match v.get(2) {
         None => 0.0,
@@ -364,7 +364,7 @@ pub(super) fn ring(v: &J, what: &str) -> Result<Vec<(f64, f64)>, String> {
     a.iter().map(|x| p2(x, what)).collect()
 }
 
-fn rings(v: &J) -> Result<Vec<Vec<(f64, f64)>>, String> {
+pub(super) fn rings(v: &J) -> Result<Vec<Vec<(f64, f64)>>, String> {
     match v {
         J::Null => Ok(vec![]),
         J::Array(a) => a.iter().map(|r| ring(r, "holes")).collect(),
@@ -637,6 +637,9 @@ pub(super) fn create_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Do
     let word = a["cat"].as_str().ok_or("cat must be text")?;
     if let Ok(table) = plan::type_table(word) {
         return super::create_more::create_types(c, a, table, cx);
+    }
+    if let Some(table) = super::elem_create::kind(word) {
+        return super::elem_create::create(c, a, table, cx);
     }
     let (slot0, added) = create_raw(c, a, cx)?;
     let n = a["items"].as_array().map_or(0, Vec::len) as u32;

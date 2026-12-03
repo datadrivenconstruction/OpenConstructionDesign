@@ -119,6 +119,8 @@ pub enum ToolAct {
         texture: Option<(String, Option<f64>)>,
         surface: ddc_model::MaterialSurface,
     },
+    /// Elements of a kind without a plan item of its own (`elem_create`).
+    ElemCreate { table: &'static str, items: Vec<serde_json::Map<String, serde_json::Value>> },
     /// One parameter of one element through the element API (`elem::api`).
     ElemSet { table: &'static str, id: i64, name: String, value: String, scope: ddc_model::TypeScope },
     /// Another type for one element, or with `new_name` a copy of its type for it alone.
@@ -151,6 +153,7 @@ pub enum ToolStep {
         texture: Option<ddc_model::MaterialTexture>,
         surface: ddc_model::MaterialSurface,
     },
+    ElemCreate { table: &'static str, items: Vec<serde_json::Map<String, serde_json::Value>> },
     ElemSet { table: &'static str, id: i64, name: String, value: String, scope: ddc_model::TypeScope },
     ElemType { table: &'static str, id: i64, to: Option<i64>, new_name: Option<String> },
     Mate { a: (i64, String), b: (i64, String) },
@@ -177,7 +180,10 @@ pub fn target_of(k: &Key) -> Option<Target> {
         "shaft" => Target::Shaft(id),
         "grid" => Target::Grid(id),
         "imported" => Target::Mesh(id),
-        _ => return None,
+        _ => match crate::elem::by_table(k.table())?.target {
+            crate::elem::Cap::Yes(t) => t(id),
+            crate::elem::Cap::No(_) => return None,
+        },
     })
 }
 
@@ -200,7 +206,21 @@ pub fn key_of(t: Target) -> Option<(&'static str, &'static str, i64)> {
         Target::Shaft(i) => ("shaft", "shaft", i),
         Target::Grid(i) => ("grid", "grid", i),
         Target::Mesh(i) => ("imported", "mesh", i),
-        _ => return None,
+        Target::Solid(i) => ("solid", "solid", i),
+        Target::Mass(i) => ("mass", "mass", i),
+        Target::Topo(i) => ("toposolid", "toposolid", i),
+        Target::Footing(i) => ("iso_footing", "iso_footing", i),
+        Target::StripFooting(i) => ("strip_footing", "strip_footing", i),
+        Target::Raft(i) => ("raft", "raft", i),
+        Target::Brace(i) => ("brace", "brace", i),
+        Target::Truss(i) => ("truss", "truss", i),
+        Target::BeamSystem(i) => ("beam_system", "beam_system", i),
+        Target::Ramp(i) => ("ramp", "ramp", i),
+        Target::Zone(i) => ("zone", "zone", i),
+        Target::RefPlane(i) => ("ref_plane", "ref_plane", i),
+        Target::RoomSep(i) => ("room_sep", "room_sep", i),
+        Target::Anno(i) => ("anno", "anno", i),
+        Target::View(_) | Target::Dim(_) => return None,
     })
 }
 
@@ -395,6 +415,7 @@ pub fn run(m: &mut Model, s: &ToolStep) -> Result<Made, Error> {
             }
             Ok(vec![])
         }
+        ToolStep::ElemCreate { table, items } => super::elem_create::run(m, table, items),
         ToolStep::ElemSet { table, id, name, value, scope } => {
             crate::elem::api::set(m, table, *id, name, value, scope)?;
             Ok(vec![])
@@ -763,6 +784,9 @@ pub fn compile_tool(
         }
         ToolAct::SetMaterial { name, look, color, texture, surface } => {
             material_step(&cx.ed.model, name, look.as_deref(), *color, texture.as_ref(), surface)?
+        }
+        ToolAct::ElemCreate { table, items } => {
+            ToolStep::ElemCreate { table: *table, items: super::elem_create::resolved(cx, items)? }
         }
         ToolAct::ElemSet { table, id, name, value, scope } => {
             cx.declared.insert((table.to_string(), *id));

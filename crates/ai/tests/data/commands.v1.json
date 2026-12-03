@@ -4403,7 +4403,7 @@
         "additionalProperties": false,
         "properties": {
           "cat": {
-            "description": "One of wall, door, window, floor, room, column, beam, comp, ceiling, roof, stair, mep, curtain, shaft, grid, steel_conn; or a type table (wall_type, slab_type, member_type, comp_type): then each item is a type {name, layers | thickness | shape, material | family}. An element's type goes in `type` (or under its table word, e.g. wall_type)",
+            "description": "One of wall, door, window, floor, room, column, beam, comp, ceiling, roof, stair, mep, curtain, shaft, grid, steel_conn, railing, ramp, iso_footing, strip_footing, raft, brace, truss, beam_system, ref_plane, room_sep, zone; or a type table (wall_type, slab_type, member_type, comp_type): then each item is a type {name, layers | thickness | shape, material | family}. An element's type goes in `type` (or under its table word, e.g. wall_type)",
             "type": "string"
           },
           "items": {
