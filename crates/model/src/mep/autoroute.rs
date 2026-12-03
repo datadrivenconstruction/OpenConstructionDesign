@@ -662,13 +662,14 @@ impl Model {
             *site = tried;
             return clear;
         }
-        let through = self.plan_clear(site, req, &[], &bodies)?;
-        match clear {
-            Ok(c) if c.1.failed.len() <= through.1.failed.len() => {
+        let through = self.plan_clear(site, req, &[], &bodies);
+        match (clear, through) {
+            (Ok(c), Ok(t)) if c.1.failed.len() > t.1.failed.len() => Ok(t),
+            (Ok(c), _) => {
                 *site = tried;
                 Ok(c)
             }
-            _ => Ok(through),
+            (Err(_), t) => t,
         }
     }
 
@@ -1226,6 +1227,16 @@ impl Model {
                 break;
             }
             layer -= zmax - top + 0.02;
+        }
+        if let (RouteFrom::Run(id), true) = (&req.from, tree.branches.is_empty()) {
+            let pts = read_run(&self.db, *id)?.pts();
+            let longest = pts.windows(2).map(|w| (w[1] - w[0]).len()).fold(0.0, f64::max);
+            if longest < 2.0 * min_leg {
+                return invalid(format!(
+                    "run {id} is too short for a branch: its longest straight is {longest:.2} m, a                      branch here needs {:.2} m; start from another run of the system, from a unit                      or from a riser",
+                    2.0 * min_leg
+                ));
+            }
         }
         if req.easy_turns {
             let c = (0.6 * r_trunk).max(0.06);
