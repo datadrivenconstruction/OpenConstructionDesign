@@ -64,7 +64,7 @@ pub fn sync(st: &mut State, app: &mut EditorApp, r: &ResultInfo, open: bool) {
     st.hits.clear();
     st.failed = false;
     st.ran = None;
-    if st.seen == Some(now) && !st.again && !(open && first) {
+    if st.seen == Some(now) && !st.again && !open {
         return;
     }
     let small = || {
@@ -85,7 +85,7 @@ pub fn sync(st: &mut State, app: &mut EditorApp, r: &ResultInfo, open: bool) {
 fn run(st: &mut State, app: &mut EditorApp, r: &ResultInfo) {
     let start = web_time::Instant::now();
     let m = &mut app.ed.model;
-    let found = run_all(m, None, &CheckScope::Elements(r.live()), usize::MAX);
+    let found = run_all(m, None, &CheckScope::All, usize::MAX);
     if st.before.as_ref().is_none_or(|b| b.0 != r.mark) {
         let scope = CheckScope::Elements(r.changed.clone());
         st.before = if r.changed.is_empty() {
@@ -112,7 +112,7 @@ fn run(st: &mut State, app: &mut EditorApp, r: &ResultInfo) {
 fn brought(now: Vec<Finding>, before: &[Finding], r: &ResultInfo) -> Vec<Hit> {
     let mine: HashSet<&ElKey> = r.created.iter().chain(&r.changed).collect();
     now.into_iter()
-        .filter(|f| f.elements.iter().any(|k| mine.contains(k)))
+        .filter(|f| mine.is_empty() || !f.elements.is_empty())
         .filter_map(|f| {
             let was: Vec<&Finding> = before.iter().filter(|b| same(b, &f)).collect();
             if was.is_empty() {
@@ -244,7 +244,7 @@ fn hit(
             }
             if let Some(what) = fix_tip(&f.fix) {
                 let tip = format!("{}. {}", cat.t(what), cat.t("ai_result.checks.fix.tip"));
-                if Button::secondary(&cat.t("ai_result.checks.fix")).small().tooltip(&tip, "").show(ui, th).clicked() {
+                if Button::secondary(&cat.t("ai_result.checks.fix")).min_width(400.0).small().tooltip(&tip, "").show(ui, th).clicked() {
                     acts.push(result(Do::Fix(i)));
                 }
             }

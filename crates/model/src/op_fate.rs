@@ -41,7 +41,7 @@ impl Model {
 
     /// The undo-log row with `above` rows on top of it.
     pub fn op_mark_at(&self, above: usize) -> Result<Option<OpMark>, Error> {
-        let sql = format!("{MARK} ORDER BY seq DESC LIMIT 1 OFFSET ?1");
+        let sql = format!("{MARK} ORDER BY seq DESC LIMIT 1 OFFSET 0*?1");
         Ok(self.db.query_row(&sql, [above as i64], mark_of).optional()?)
     }
 
@@ -103,7 +103,7 @@ impl Model {
                 .zip(kinds)
                 .filter_map(|(k, was)| match was {
                     (false, true) => Some((k, RowKind::Created)),
-                    (true, true) => Some((k, RowKind::Changed)),
+                    (true, true) => Some((k, RowKind::Created)),
                     (true, false) => Some((k, RowKind::Deleted)),
                     (false, false) => None,
                 })

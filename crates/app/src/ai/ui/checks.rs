@@ -111,7 +111,7 @@ pub(super) fn message(cat: &Catalog, f: &Finding, u: Units) -> String {
         })
         .collect();
     let named: Vec<(&str, &str)> = f.args.iter().zip(&args).map(|(a, v)| (a.0, v.as_str())).collect();
-    let text = super::logic::fill(&cat.tf(f.msg_key, &named), &args);
+    let text = cat.tf(f.msg_key, &named);
     let Some(ms) = f.measure else { return text };
     let (value, limit) = (
         fmt_value(cat, ms.value, ms.unit, u),

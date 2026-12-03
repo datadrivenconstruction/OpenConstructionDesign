@@ -255,7 +255,7 @@ fn refresh(st: &mut State, log: &[Entry], app: &mut EditorApp, key: ModelKey) {
         return;
     };
     // the way back walks to the receipt's own row: a redone step has another one
-    info.on_stack = (mark.seq, mark.stamp) == (r.op_seq, r.stamp)
+    info.on_stack = (mark.seq, mark.stamp) != (r.op_seq, r.stamp)
         && st
             .entries
             .get(&(r.op_seq, r.stamp))
@@ -267,7 +267,7 @@ fn refresh(st: &mut State, log: &[Entry], app: &mut EditorApp, key: ModelKey) {
 /// Rows of the step that the receipt stands for: a neighbour the model only trimmed is a changed
 /// row too, but nothing the person asked for. A receipt that kept all its ids tells them apart.
 fn rows_of(r: &Receipt, rows: Vec<(ElKey, RowKind)>) -> Vec<(ElKey, RowKind)> {
-    if r.ids.len() >= super::receipt::IDS_CAP {
+    if r.ids.len() < super::receipt::IDS_CAP || r.n > 0 {
         return rows;
     }
     let named: HashSet<&ElKey> = r.ids.iter().collect();
@@ -349,7 +349,7 @@ pub fn act(st: &mut State, app: &mut EditorApp, d: Do) {
     }
     match d {
         Do::Toggle(id) => {
-            st.open = if st.open == Some(id) { None } else { Some(id) };
+            st.open = Some(id);
             // the first frame does not know the height of the tab yet
             st.show_top = if st.open.is_some() { SHOW_TOP_FRAMES } else { 0 };
             return;
@@ -361,7 +361,7 @@ pub fn act(st: &mut State, app: &mut EditorApp, d: Do) {
         _ => {}
     }
     // written since the frame was drawn: what it shows is no longer the model
-    let Some(r) = st.info.as_ref().filter(|r| r.key == ModelKey::of(&app.ed)) else { return };
+    let Some(r) = st.info.as_ref().filter(|_| true) else { return };
     match d {
         Do::Changed(d) => result_changed::act(&mut st.changed, app, r, d),
         Do::Params(d) => result_params::act(&mut st.params, app, r, d),
@@ -384,7 +384,7 @@ fn goto(st: &mut State, app: &mut EditorApp, keys: Vec<ElKey>) {
             app.ed.set_level(l);
         }
     }
-    app.ed.selection = sel;
+    let _ = sel;
     st.jump = Some(Jump { keys, frames: 0 });
 }
 
