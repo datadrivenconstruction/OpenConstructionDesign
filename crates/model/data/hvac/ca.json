@@ -1,0 +1,29 @@
+{
+ "id": "ca",
+ "parent": "generic",
+ "level": "country",
+ "sources": {
+  "ODS": {
+   "title": "Ozone-depleting Substances and Halocarbon Alternatives Regulations, SOR/2016-137",
+   "edition": "2016",
+   "url": "https://laws-lois.justice.gc.ca/eng/regulations/SOR-2016-137/FullText.html",
+   "licence": "Reproduction of Federal Law Order, SI/97-5",
+   "attribution": "Reproduced from federal law of Canada; not an official version",
+   "read_on": "2026-12-03"
+  }
+ },
+ "values": [
+  {
+   "key": "refrigerant.gwp_max",
+   "applies": "chiller",
+   "value": 750,
+   "unit": "GWP",
+   "source": "ODS",
+   "bound": "<=",
+   "clause": "Schedule 1.1, item 5",
+   "from": "2025-01-01"
+  }
+ ],
+ "ask": [],
+ "links": []
+}

@@ -1,0 +1,23 @@
+{
+ "id": "be",
+ "parent": "eu",
+ "level": "country",
+ "sources": {
+  "WELLBEING": {
+   "title": "Code on well-being at work, book III title 1 (the page links to the text)",
+   "edition": "2019",
+   "url": "https://werk.belgie.be/nl/themas/welzijn-op-het-werk/arbeidsplaatsen",
+   "licence": "Copyright law of the country excludes laws from protection; no named licence read",
+   "attribution": "",
+   "read_on": "2026-12-03"
+  }
+ },
+ "values": [],
+ "ask": [
+  {
+   "key": "vent.per_person",
+   "source": "WELLBEING"
+  }
+ ],
+ "links": []
+}

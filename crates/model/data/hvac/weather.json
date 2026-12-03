@@ -1,0 +1,93 @@
+{
+ "method": "hourly air temperature 1996 to 2025; colder than `heating` in 0.4 % of the hours, warmer than `cooling` in 0.4 %",
+ "source": {
+  "title": "DWD, hourly air temperature, historical",
+  "edition": "1996-2025",
+  "url": "https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate/hourly/air_temperature/historical/",
+  "licence": "CC BY 4.0",
+  "attribution": "Source: Deutscher Wetterdienst (DWD), CC BY 4.0; design temperatures computed from the data",
+  "read_on": "2026-12-03"
+ },
+ "stations": [
+  {
+   "id": "dwd.00433",
+   "name": "Berlin-Tempelhof",
+   "country": "de",
+   "heating": -9.9,
+   "cooling": 31.2,
+   "hours": 261782
+  },
+  {
+   "id": "dwd.00691",
+   "name": "Bremen",
+   "country": "de",
+   "heating": -8.1,
+   "cooling": 29.4,
+   "hours": 262675
+  },
+  {
+   "id": "dwd.01048",
+   "name": "Dresden-Klotzsche",
+   "country": "de",
+   "heating": -11.2,
+   "cooling": 30.5,
+   "hours": 262989
+  },
+  {
+   "id": "dwd.01420",
+   "name": "Frankfurt/Main",
+   "country": "de",
+   "heating": -7.6,
+   "cooling": 32.0,
+   "hours": 262911
+  },
+  {
+   "id": "dwd.01975",
+   "name": "Hamburg-Fuhlsbüttel",
+   "country": "de",
+   "heating": -8.3,
+   "cooling": 29.1,
+   "hours": 262908
+  },
+  {
+   "id": "dwd.02014",
+   "name": "Hannover",
+   "country": "de",
+   "heating": -9.1,
+   "cooling": 29.9,
+   "hours": 262625
+  },
+  {
+   "id": "dwd.02667",
+   "name": "Köln-Bonn",
+   "country": "de",
+   "heating": -7.2,
+   "cooling": 30.8,
+   "hours": 262917
+  },
+  {
+   "id": "dwd.02932",
+   "name": "Leipzig/Halle",
+   "country": "de",
+   "heating": -10.9,
+   "cooling": 30.9,
+   "hours": 262980
+  },
+  {
+   "id": "dwd.03668",
+   "name": "Nürnberg",
+   "country": "de",
+   "heating": -10.7,
+   "cooling": 31.3,
+   "hours": 262953
+  },
+  {
+   "id": "dwd.04931",
+   "name": "Stuttgart-Echterdingen",
+   "country": "de",
+   "heating": -9.8,
+   "cooling": 30.8,
+   "hours": 261035
+  }
+ ]
+}

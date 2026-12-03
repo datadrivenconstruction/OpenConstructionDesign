@@ -1,0 +1,27 @@
+{
+ "id": "us-ca",
+ "parent": "us",
+ "level": "subdivision",
+ "sources": {
+  "T24": {
+   "title": "2022 Building Energy Efficiency Standards",
+   "edition": "2022",
+   "url": "https://www.energy.ca.gov/sites/default/files/2022-12/CEC-400-2022-010_CMF.pdf",
+   "licence": "Reuse terms not read",
+   "attribution": "",
+   "read_on": "2026-12-03"
+  }
+ },
+ "values": [],
+ "ask": [
+  {
+   "key": "vent.per_person",
+   "source": "T24"
+  },
+  {
+   "key": "outdoor.heating_temp",
+   "source": "T24"
+  }
+ ],
+ "links": []
+}

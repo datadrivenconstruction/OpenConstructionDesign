@@ -1,0 +1,65 @@
+{
+ "id": "jp",
+ "parent": "generic",
+ "level": "country",
+ "sources": {
+  "BSL": {
+   "title": "Building Standards Act order, Cabinet Order 338 of 1950",
+   "edition": "1950",
+   "url": "https://laws.e-gov.go.jp/law/325CO0000000338",
+   "licence": "Public Data License 1.0 (Japan)",
+   "attribution": "Source: e-Gov Law Search, Digital Agency of Japan, PDL 1.0; values taken out of the text",
+   "read_on": "2026-12-03"
+  },
+  "SAN": {
+   "title": "Order on sanitation in buildings, Cabinet Order 304 of 1970",
+   "edition": "1970",
+   "url": "https://laws.e-gov.go.jp/law/345CO0000000304",
+   "licence": "Public Data License 1.0 (Japan)",
+   "attribution": "Source: e-Gov Law Search, Digital Agency of Japan, PDL 1.0; values taken out of the text",
+   "read_on": "2026-12-03"
+  }
+ },
+ "values": [
+  {
+   "key": "indoor.heating_temp",
+   "applies": "large_buildings",
+   "value": 18,
+   "unit": "degC",
+   "source": "SAN",
+   "to": 28,
+   "clause": "art. 2 (1) a, table row 4",
+   "from": "2022-04-01"
+  },
+  {
+   "key": "indoor.cooling_temp",
+   "applies": "large_buildings",
+   "value": 18,
+   "unit": "degC",
+   "source": "SAN",
+   "to": 28,
+   "clause": "art. 2 (1) a, table row 4",
+   "from": "2022-04-01"
+  },
+  {
+   "key": "vent.per_person",
+   "applies": "",
+   "value": 20,
+   "unit": "m3/h",
+   "source": "BSL",
+   "bound": ">=",
+   "clause": "art. 20-2 (1) b (1)"
+  },
+  {
+   "key": "velocity.room",
+   "applies": "large_buildings",
+   "value": 0.5,
+   "unit": "m/s",
+   "source": "SAN",
+   "bound": "<=",
+   "clause": "art. 2 (1) a, table row 6"
+  }
+ ],
+ "ask": [],
+ "links": []
+}

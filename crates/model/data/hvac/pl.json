@@ -1,0 +1,27 @@
+{
+ "id": "pl",
+ "parent": "eu",
+ "level": "country",
+ "sources": {
+  "WT": {
+   "title": "Building regulation, Dz.U. 2026 item 1579",
+   "edition": "2026",
+   "url": "https://api.sejm.gov.pl/eli/acts/DU/2026/1579/text.pdf",
+   "licence": "Copyright law of the country excludes laws from protection; no named licence read",
+   "attribution": "",
+   "read_on": "2026-12-03"
+  }
+ },
+ "values": [],
+ "ask": [
+  {
+   "key": "indoor.heating_temp",
+   "source": "WT"
+  },
+  {
+   "key": "hot_water.network",
+   "source": "WT"
+  }
+ ],
+ "links": []
+}

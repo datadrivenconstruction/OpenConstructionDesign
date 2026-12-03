@@ -1,0 +1,20 @@
+{
+ "id": "br",
+ "parent": "generic",
+ "level": "country",
+ "sources": {
+  "L13589": {
+   "title": "Law 13.589/2018, air-conditioned public buildings",
+   "edition": "2018",
+   "url": "https://planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13589.htm",
+   "licence": "Copyright law of the country excludes laws from protection; no named licence read; site CC BY-ND 3.0",
+   "attribution": "",
+   "read_on": "2026-12-03"
+  }
+ },
+ "values": [],
+ "ask": [],
+ "links": [
+  "L13589"
+ ]
+}

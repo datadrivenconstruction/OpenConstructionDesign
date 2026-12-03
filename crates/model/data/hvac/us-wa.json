@@ -1,0 +1,53 @@
+{
+ "id": "us-wa",
+ "parent": "us",
+ "level": "subdivision",
+ "sources": {
+  "AIR": {
+   "title": "WAC 51-52-0403",
+   "edition": "2023",
+   "url": "https://lawfilesext.leg.wa.gov/Law/WAC/WAC%20%2051%20%20TITLE/WAC%20%2051%20-%2052%20%20CHAPTER/WAC%20%2051%20-%2052%20-0403.htm",
+   "licence": "State law; part of the text comes from a private model code",
+   "attribution": "",
+   "read_on": "2026-12-03"
+  },
+  "LOAD": {
+   "title": "WAC 51-11C-40310",
+   "edition": "2023",
+   "url": "https://lawfilesext.leg.wa.gov/Law/WAC/WAC%20%2051%20%20TITLE/WAC%20%2051%20-%2011C%20CHAPTER/WAC%20%2051%20-%2011C-40310.htm",
+   "licence": "State law; part of the text comes from a private model code",
+   "attribution": "",
+   "read_on": "2026-12-03"
+  },
+  "TMP": {
+   "title": "WAC 51-11C-30200",
+   "edition": "2023",
+   "url": "https://app.leg.wa.gov/wac/default.aspx?cite=51-11C-30200",
+   "licence": "State law; part of the text comes from a private model code",
+   "attribution": "",
+   "read_on": "2026-12-03"
+  }
+ },
+ "values": [],
+ "ask": [
+  {
+   "key": "vent.per_person",
+   "source": "AIR"
+  },
+  {
+   "key": "vent.per_area",
+   "source": "AIR"
+  },
+  {
+   "key": "indoor.heating_temp",
+   "source": "TMP"
+  },
+  {
+   "key": "indoor.cooling_temp",
+   "source": "TMP"
+  }
+ ],
+ "links": [
+  "LOAD"
+ ]
+}

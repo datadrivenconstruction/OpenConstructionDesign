@@ -1,0 +1,106 @@
+{
+ "id": "at",
+ "parent": "eu",
+ "level": "country",
+ "sources": {
+  "ASTV": {
+   "title": "Workplaces Regulation AStV, consolidated text of 3 Dec 2026",
+   "edition": "1998",
+   "url": "https://www.ris.bka.gv.at/GeltendeFassung.wxe?Abfrage=Bundesnormen&Gesetzesnummer=10009098",
+   "licence": "CC BY 4.0",
+   "attribution": "Source: RIS, Federal Chancellery of Austria, CC BY 4.0",
+   "read_on": "2026-12-03"
+  }
+ },
+ "values": [
+  {
+   "key": "vent.per_person",
+   "applies": "work_light",
+   "value": 35,
+   "unit": "m3/h",
+   "source": "ASTV",
+   "clause": "§ 27",
+   "from": "1999-01-01"
+  },
+  {
+   "key": "vent.per_person",
+   "applies": "work_normal",
+   "value": 50,
+   "unit": "m3/h",
+   "source": "ASTV",
+   "clause": "§ 27",
+   "from": "1999-01-01"
+  },
+  {
+   "key": "vent.per_person",
+   "applies": "work_heavy",
+   "value": 70,
+   "unit": "m3/h",
+   "source": "ASTV",
+   "clause": "§ 27",
+   "from": "1999-01-01"
+  },
+  {
+   "key": "indoor.heating_temp",
+   "applies": "work_light",
+   "value": 19,
+   "unit": "degC",
+   "source": "ASTV",
+   "to": 25,
+   "clause": "§ 28",
+   "from": "1999-01-01"
+  },
+  {
+   "key": "indoor.heating_temp",
+   "applies": "work_normal",
+   "value": 18,
+   "unit": "degC",
+   "source": "ASTV",
+   "to": 24,
+   "clause": "§ 28",
+   "from": "1999-01-01"
+  },
+  {
+   "key": "indoor.heating_temp",
+   "applies": "work_heavy",
+   "value": 12,
+   "unit": "degC",
+   "source": "ASTV",
+   "bound": ">=",
+   "clause": "§ 28",
+   "from": "1999-01-01"
+  },
+  {
+   "key": "velocity.room",
+   "applies": "work_light",
+   "value": 0.1,
+   "unit": "m/s",
+   "source": "ASTV",
+   "bound": "<=",
+   "clause": "§ 28",
+   "from": "1999-01-01"
+  },
+  {
+   "key": "velocity.room",
+   "applies": "work_normal",
+   "value": 0.2,
+   "unit": "m/s",
+   "source": "ASTV",
+   "bound": "<=",
+   "clause": "§ 28",
+   "from": "1999-01-01"
+  },
+  {
+   "key": "velocity.room",
+   "applies": "work_heavy",
+   "value": 0.35,
+   "unit": "m/s",
+   "source": "ASTV",
+   "bound": "<=",
+   "clause": "§ 28",
+   "from": "1999-01-01"
+  }
+ ],
+ "ask": [],
+ "links": []
+}

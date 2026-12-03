@@ -1,0 +1,113 @@
+{
+ "id": "uk",
+ "parent": "generic",
+ "level": "country",
+ "sources": {
+  "ADF1": {
+   "title": "Approved Document F volume 1, 2026 edition",
+   "edition": "2026",
+   "url": "https://assets.publishing.service.gov.uk/media/69c12224d588c92c483e4b6a/ADF1_2026.pdf",
+   "licence": "Open Government Licence v3.0",
+   "attribution": "Contains public sector information licensed under the Open Government Licence v3.0",
+   "read_on": "2026-12-03"
+  },
+  "ADF2": {
+   "title": "Approved Document F volume 2, offices",
+   "edition": "2021",
+   "url": "https://assets.publishing.service.gov.uk/media/62a761edd3bf7f03667c667e/ADF2_revised.pdf",
+   "licence": "Open Government Licence v3.0",
+   "attribution": "Contains public sector information licensed under the Open Government Licence v3.0",
+   "read_on": "2026-12-03"
+  },
+  "HSEL": {
+   "title": "HSG274 part 2, hot and cold water systems (guidance)",
+   "edition": "2024",
+   "url": "https://www.hse.gov.uk/pubns/priced/hsg274part2.pdf",
+   "licence": "Open Government Licence v3.0",
+   "attribution": "Contains public sector information published by the Health and Safety Executive and licensed under the Open Government Licence",
+   "read_on": "2026-12-03"
+  },
+  "HSET": {
+   "title": "L24, Approved Code of Practice, workplace health, safety and welfare",
+   "edition": "2013",
+   "url": "https://www.hse.gov.uk/pubns/priced/l24.pdf",
+   "licence": "Open Government Licence v3.0",
+   "attribution": "Contains public sector information published by the Health and Safety Executive and licensed under the Open Government Licence",
+   "read_on": "2026-12-03"
+  }
+ },
+ "values": [
+  {
+   "key": "vent.per_person",
+   "applies": "office",
+   "value": 36.0,
+   "unit": "m3/h",
+   "source": "ADF2",
+   "note": "higher_of_both",
+   "clause": "1.32",
+   "from": "2022-06-15"
+  },
+  {
+   "key": "vent.per_area",
+   "applies": "office",
+   "value": 3.6,
+   "unit": "m3/(h.m2)",
+   "source": "ADF2",
+   "note": "higher_of_both",
+   "clause": "1.32",
+   "from": "2022-06-15"
+  },
+  {
+   "key": "vent.per_area",
+   "applies": "common_spaces",
+   "value": 1.8,
+   "unit": "m3/(h.m2)",
+   "source": "ADF2",
+   "clause": "1.33 b",
+   "from": "2022-06-15"
+  },
+  {
+   "key": "indoor.heating_temp",
+   "applies": "workplaces",
+   "value": 16,
+   "unit": "degC",
+   "source": "HSET",
+   "bound": ">=",
+   "clause": "para. 61",
+   "from": "2013-11-18"
+  },
+  {
+   "key": "indoor.heating_temp",
+   "applies": "work_heavy",
+   "value": 13,
+   "unit": "degC",
+   "source": "HSET",
+   "bound": ">=",
+   "clause": "para. 61",
+   "from": "2013-11-18"
+  },
+  {
+   "key": "hot_water.store",
+   "applies": "store",
+   "value": 60,
+   "unit": "degC",
+   "source": "HSEL",
+   "bound": ">=",
+   "clause": "para. 2.82"
+  },
+  {
+   "key": "hot_water.network",
+   "applies": "outlet_1min",
+   "value": 50,
+   "unit": "degC",
+   "source": "HSEL",
+   "bound": ">=",
+   "note": "healthcare_55",
+   "clause": "para. 2.82"
+  }
+ ],
+ "ask": [],
+ "links": [
+  "ADF1"
+ ]
+}

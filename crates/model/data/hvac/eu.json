@@ -1,0 +1,29 @@
+{
+ "id": "eu",
+ "parent": "generic",
+ "level": "region",
+ "sources": {
+  "FGAS": {
+   "title": "EU F-gas limits for air conditioning (European Commission page on Regulation 2024/573)",
+   "edition": "2024",
+   "url": "https://climate.ec.europa.eu/eu-action/fluorinated-greenhouse-gases/climate-friendly-alternatives-f-gases/air-conditioning_en",
+   "licence": "CC BY 4.0",
+   "attribution": "(c) European Union, CC BY 4.0",
+   "read_on": "2026-12-03"
+  }
+ },
+ "values": [
+  {
+   "key": "refrigerant.gwp_max",
+   "applies": "split_3kg",
+   "value": 750,
+   "unit": "GWP",
+   "source": "FGAS",
+   "bound": "<",
+   "from": "2025-01-01",
+   "clause": "Annex IV, point 9 (a)"
+  }
+ ],
+ "ask": [],
+ "links": []
+}

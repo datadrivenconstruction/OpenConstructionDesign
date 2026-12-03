@@ -1,0 +1,20 @@
+{
+ "id": "nz",
+ "parent": "generic",
+ "level": "country",
+ "sources": {
+  "G4": {
+   "title": "G4/AS1 Ventilation, fifth edition",
+   "edition": "2025",
+   "url": "https://www.building.govt.nz/assets/Uploads/building-code-compliance/g-services-and-facilities/g4-ventilation/asvm/g4-ventilation-as1-fifth-edition.pdf",
+   "licence": "Crown copyright; reuse terms not clear",
+   "attribution": "",
+   "read_on": "2026-12-03"
+  }
+ },
+ "values": [],
+ "ask": [],
+ "links": [
+  "G4"
+ ]
+}

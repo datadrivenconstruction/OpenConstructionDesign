@@ -48,6 +48,74 @@ licensed under the Open Government Licence v3.0
 
 Contains public sector information licensed under the Open Government Licence v3.0.
 
+### Heating, ventilation and cooling values
+
+`crates/model/data/hvac/` holds single numbers with their unit, source page, clause and the day the
+page was read. Only numbers from sources with a named open licence, or in the public domain, are
+included. For every other country the field stays empty and links to the official page. The outdoor
+temperatures in `weather.json` were computed by the project from hourly records, so they are changed
+data.
+
+> (c) European Union, CC BY 4.0 (CC BY 4.0)
+> Files: eu.json
+>
+> Contains Irish Public Sector Information licensed under CC BY 4.0 (Oireachtas (Open Data) PSI Licence, CC BY 4.0)
+> Files: ie.json
+>
+> Contains public sector information licensed under the Open Government Licence v3.0 (Open Government Licence v3.0)
+> Files: uk.json
+>
+> Contains public sector information published by the Health and Safety Executive and licensed under the Open Government Licence (Open Government Licence v3.0)
+> Files: uk.json
+>
+> Fuente de los datos: Agencia Estatal Boletín Oficial del Estado, https://www.boe.es (BOE legal notice, reuse licence of 27 Jun 2024)
+> Files: es.json
+>
+> Reproduced from federal law of Canada; not an official version (Reproduction of Federal Law Order, SI/97-5)
+> Files: ca.json
+>
+> Source: Deutscher Wetterdienst (DWD), CC BY 4.0; design temperatures computed from the data (CC BY 4.0)
+> Files: weather.json
+>
+> Source: LEGI, DILA, Licence Ouverte 2.0 (Licence Ouverte / Open Licence 2.0 (LEGI data set))
+> Files: fr.json
+>
+> Source: RIS, Federal Chancellery of Austria, CC BY 4.0 (CC BY 4.0)
+> Files: at.json
+>
+> Source: eCFR, US federal law, public domain (Public domain (US federal law))
+> Files: us.json
+>
+> Based on content from the Federal Register of Legislation at https://www.legislation.gov.au, CC BY 4.0 (CC BY 4.0)
+> Files: au.json
+>
+> Source: Dutch national law database (Basiswettenbestand), CC0 1.0 (CC0 1.0 (Dutch national law database))
+> Files: nl.json
+>
+> Source: Finlex, Ministry of Justice of Finland, CC BY 4.0 (CC BY 4.0)
+> Files: fi.json
+>
+> Source: IMPO, Decree 406/988, Licencia de Datos Abiertos - Uruguay; values taken out of the text (Open Data License - Uruguay 0.1)
+> Files: uy.json
+>
+> Source: InfoLEG, Ministry of Justice of Argentina, CC BY 4.0 (CC BY 4.0)
+> Files: ar.json
+>
+> Source: Laws and Regulations Database, Ministry of Justice, OGDL 1.0 (Open Government Data License 1.0 (Taiwan))
+> Files: tw.json
+>
+> Source: Lovdata, NLOD 2.0 (NLOD 2.0)
+> Files: no.json
+>
+> Source: Normattiva, CC BY 4.0; not an official text (CC BY 4.0)
+> Files: it.json
+>
+> Source: e-Gov Law Search, Digital Agency of Japan, PDL 1.0; values taken out of the text (Public Data License 1.0 (Japan))
+> Files: jp.json
+>
+> Source: e-Sbírka, Ministry of the Interior of the Czech Republic, CC BY 4.0 (CC BY 4.0)
+> Files: cz.json
+
 ## Fonts (SIL Open Font License 1.1)
 
 | Files | Font | Copyright | Notes |
