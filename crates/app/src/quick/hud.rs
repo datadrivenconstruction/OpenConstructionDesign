@@ -1079,4 +1079,70 @@ mod tests {
         assert!(!r.intersects(bar), "{r:?} under the view bar {bar:?}");
         assert!((r.top() - (bar.bottom() + STEP)).abs() < 0.01, "stacked with the step");
     }
+
+    fn kbd(key: egui::Key) -> Vec<egui::Event> {
+        let e = |pressed| egui::Event::Key {
+            key,
+            physical_key: Some(key),
+            pressed,
+            repeat: false,
+            modifiers: egui::Modifiers::NONE,
+        };
+        vec![e(true), e(false)]
+    }
+
+    /// One full frame; the label that has the keyboard focus.
+    fn kbd_frame(a: &mut EditorApp, ctx: &egui::Context, t: &mut f64, ev: Vec<egui::Event>) -> String {
+        let mut focus = String::new();
+        for i in 0..3 {
+            *t += 0.05;
+            let input = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280.0, 800.0))),
+                time: Some(*t),
+                events: if i == 0 { ev.clone() } else { vec![] },
+                ..Default::default()
+            };
+            let out = ctx.run(input, |c| a.ui(c, None));
+            if let Some(u) = out.platform_output.accesskit_update {
+                let n = u.nodes.iter().find(|(id, _)| *id == u.focus);
+                focus = n.and_then(|(_, n)| n.label().map(str::to_string)).unwrap_or_default();
+            }
+        }
+        focus
+    }
+
+    fn kbd_tab_to(a: &mut EditorApp, ctx: &egui::Context, t: &mut f64, label: &str) -> Result<usize, Vec<String>> {
+        let mut seen = vec![];
+        for i in 0..300 {
+            let f = kbd_frame(a, ctx, t, kbd(egui::Key::Tab));
+            if f == label {
+                return Ok(i + 1);
+            }
+            if seen.last() != Some(&f) {
+                seen.push(f);
+            }
+        }
+        Err(seen)
+    }
+
+    #[test]
+    fn tbkeys_hud_by_keyboard() {
+        for key in ["quick.hud.all", "cmd.ai.ask"] {
+            let (mut a, ctx, mut t) = hud_app(egui::vec2(1280.0, 800.0));
+            let label = a.sh.cat.t(key);
+            let sel = a.ed.selection.clone();
+            let n = kbd_tab_to(&mut a, &ctx, &mut t, &label);
+            let n = n.unwrap_or_else(|s| panic!("Tab never reached {label}: {s:?}"));
+            eprintln!("TBKEYS hud {label} after {n} Tab");
+            assert_eq!(a.ed.selection, sel, "Tab keeps the selection");
+            kbd_frame(&mut a, &ctx, &mut t, kbd(egui::Key::Enter));
+            assert_eq!(a.ed.selection, sel, "Enter keeps the selection");
+            if key == "quick.hud.all" {
+                assert!(a.quick.menu.is_some(), "Enter opens the menu");
+                kbd_frame(&mut a, &ctx, &mut t, kbd(egui::Key::Escape));
+                kbd_frame(&mut a, &ctx, &mut t, vec![]);
+                assert!(a.quick.menu.is_none(), "Esc closes the menu");
+            }
+        }
+    }
 }
