@@ -229,7 +229,7 @@ pub fn paint(
             Some((_, s)) => (format!("{s}▏"), Plate::Editing),
             None => (len_text(ed, d.value), Plate::Temp),
         };
-        overlay::dim_label(painter, to_s(d.mid()), txt, kind, ov);
+        let value = overlay::dim_label(painter, to_s(d.mid()), txt, kind, ov);
         let r = Rect::from_center_size(to_s(d.lock_pos()), egui::vec2(icon_size::SM, icon_size::SM));
         let tex = ddc_ui::widgets::with_icons(painter.ctx(), |icons| {
             icons.get(painter.ctx(), "lock", icon_size::SM as u32)
@@ -237,6 +237,9 @@ pub fn paint(
         let uv = Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));
         painter.rect_filled(r.expand(2.0), ddc_ui::theme::radius::SM, t.paper);
         painter.image(tex.id(), r, uv, t.text_dim);
+        for m in [value, r] {
+            crate::keep_clear::note(painter.ctx(), crate::keep_clear::Mark::Dim, m);
+        }
     }
 }
 

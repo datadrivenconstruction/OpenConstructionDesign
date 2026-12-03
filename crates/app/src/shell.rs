@@ -703,7 +703,7 @@ impl EditorApp {
     /// Tooltip: name and shortcuts, if any.
     pub fn tip(&self, id: &str) -> String {
         let name = self.label(id);
-        match self.sh.reg.get(id).map(|c| c.shortcuts.join(" / ")) {
+        match self.sh.reg.get(id).map(|c| ddc_ui::commands::os_keys(&c.shortcuts.join(" / "))) {
             Some(s) if !s.is_empty() => format!("{name}  ·  {s}"),
             _ => name,
         }
@@ -1101,6 +1101,7 @@ impl EditorApp {
             return;
         }
         crate::quick::note_typing(self, ctx);
+        ddc_ui::commands::set_mac(ctx.os() == egui::os::OperatingSystem::Mac);
         crate::view_gfx_ui::mat_swatch::pump(ctx, rs);
         self.sync_level_tool();
         crate::set_ui_lang(self.sh.cat.lang);
@@ -1668,7 +1669,7 @@ impl EditorApp {
     pub fn undo_redo_tip(&self, undo: bool) -> String {
         let id = if undo { "edit.undo" } else { "edit.redo" };
         let name = self.undo_redo_name(undo);
-        match self.sh.reg.get(id).map(|c| c.shortcuts.join(" / ")) {
+        match self.sh.reg.get(id).map(|c| ddc_ui::commands::os_keys(&c.shortcuts.join(" / "))) {
             Some(s) if !s.is_empty() => format!("{name}  ·  {s}"),
             _ => name,
         }

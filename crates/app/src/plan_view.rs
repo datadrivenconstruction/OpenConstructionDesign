@@ -1361,7 +1361,8 @@ impl PlanView {
                     display_length(wd.len(), ed.tool.units),
                     crate::units::fmt_num(ang, 1)
                 );
-                overlay::dim_label(&painter, da + (db - da) * 0.5, label, Plate::Normal, ov);
+                let r = overlay::dim_label(&painter, da + (db - da) * 0.5, label, Plate::Normal, ov);
+                crate::keep_clear::note(ui.ctx(), crate::keep_clear::Mark::Dim, r);
                 for p in [a, b] {
                     overlay::grip(&painter, p, Grip::Square, false, ov);
                 }

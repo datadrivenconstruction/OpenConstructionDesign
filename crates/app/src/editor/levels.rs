@@ -848,6 +848,19 @@ mod tests {
         assert!(crate::editor::default_level(&m2, l2));
     }
 
+    /// A file started in any language: its untouched first level is known as the default one.
+    #[test]
+    fn the_default_level_is_known_in_every_language() {
+        use ddc_ui::i18n::Lang;
+        for l in [Lang::En, Lang::De, Lang::Es, Lang::Ar, Lang::Ja] {
+            let mut m = Model::open(":memory:").unwrap();
+            let id = Editor::seed_model_lang(&mut m, l).unwrap();
+            assert!(crate::editor::default_level(&m, id), "{l:?}");
+            let own = m.add_level("Atrium", 0.0).unwrap();
+            assert!(!crate::editor::default_level(&m, own), "{l:?}");
+        }
+    }
+
     #[test]
     fn level_keys_defined_once() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../ui/data/i18n");

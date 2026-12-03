@@ -16,6 +16,9 @@ const LEN_KEYS: [&str; 22] = [
     "rise", "radius", "oculus", "lx", "ly", "width", "depth", "node", "glass",
 ];
 const POINT_KEYS: [&str; 7] = ["origin", "axis_a", "axis_b", "center", "corner", "near", "to"];
+/// Names that are a point in one operation and something else in another: a point is read only
+/// where one is written.
+const MIXED_KEYS: [&str; 3] = ["a", "at", "vertex"];
 /// Fields that belong to a form when it was named beside them.
 const FORM_FIELDS: [&str; 12] = [
     "profile", "frame", "start", "end", "height", "length", "origin", "path", "sections", "axis_a",
@@ -106,6 +109,15 @@ fn p3(x: &J) -> Option<J> {
     Some(json!({"x": c[0], "y": c[1], "z": z, "unit": "m"}))
 }
 
+/// Written as a point: three numbers, or an object with x and y. Never a length.
+fn is_point(x: &J) -> bool {
+    match x {
+        J::Array(a) => a.len() == 3,
+        J::Object(o) => o.contains_key("x") && o.contains_key("y"),
+        _ => false,
+    }
+}
+
 fn p2_or_p3(x: &J) -> Option<J> {
     let c = coords(x)?;
     Some(match c.get(2) {
@@ -131,6 +143,13 @@ fn level(x: &J) -> Option<J> {
     let id = match x {
         J::Number(n) => n.as_i64(),
         J::String(s) => s.trim().trim_start_matches("level:").parse().ok(),
+        // the field says it is a level, so the category may be left out
+        J::Object(o) if o.get("cat").is_none_or(J::is_null) => {
+            if let Some(n) = o.get("name").and_then(J::as_str) {
+                return Some(json!({"by": "name", "cat": "level", "name": n}));
+            }
+            return o.get("id").filter(|i| !i.is_object()).and_then(level);
+        }
         _ => None,
     };
     match (id, x) {
@@ -236,6 +255,18 @@ fn form(o: &mut Map<String, J>) {
     }
 }
 
+/// Every point of a list, or of a list of lists.
+fn points(v: &mut J) {
+    for x in v.as_array_mut().into_iter().flatten() {
+        let nested = x.as_array().is_some_and(|a| a.iter().any(|y| y.is_array() || y.is_object()));
+        if nested {
+            points(x);
+        } else if let Some(n) = p2_or_p3(x) {
+            *x = n;
+        }
+    }
+}
+
 fn walk(v: &mut J) {
     match v {
         J::Array(a) => a.iter_mut().for_each(walk),
@@ -273,7 +304,14 @@ fn walk(v: &mut J) {
                             }
                         }
                     }
+                    "outline" | "openings" => points(x),
                     k if POINT_KEYS.contains(&k) => {
+                        if let Some(n) = p3(x) {
+                            *x = n;
+                        }
+                    }
+                    // the ends of a member and of a vault share their names with lengths
+                    k if (MIXED_KEYS.contains(&k) || LEN_KEYS.contains(&k)) && is_point(x) => {
                         if let Some(n) = p3(x) {
                             *x = n;
                         }
@@ -447,6 +485,62 @@ mod tests {
         let mut op = col();
         op["level"] = json!("Ground");
         assert!(format!("{:?}", geo_ops(1, &[op]).unwrap()).contains("Ground"));
+    }
+
+    #[test]
+    fn res_member_ends_are_points_in_every_spelling() {
+        let op = |a: J, b: J| json!({"action": "member", "start": a, "end": b, "section": "CHS 88.9x5", "role": "brace"});
+        let wire = |x: f64, z: f64| json!({"x": x, "y": 0.0, "z": z, "unit": "m"});
+        let want = format!("{:?}", geo_ops(1, &[op(wire(0.0, 3.0), wire(5.0, 4.2))]).unwrap());
+        for o in [
+            op(json!([0, 0, 3]), json!([5, 0, 4.2])),
+            op(json!(["0 m", 0, "3 m"]), json!(["5 m", "0", "4200 mm"])),
+            op(json!({"x": 0, "y": 0, "z": 3}), json!({"x": 5, "y": 0, "z": 4.2})),
+        ] {
+            let got = geo_ops(1, &[o.clone()]).unwrap_or_else(|e| panic!("{o}: {e}"));
+            assert_eq!(format!("{got:?}"), want, "{o}");
+        }
+        // two numbers are no end of a member, and an extrusion still runs from length to length
+        assert!(geo_ops(1, &[op(json!([0, 0]), json!([5, 0]))]).is_err());
+        same(col());
+        let mut wrong = col();
+        wrong["form"]["start"] = json!([0, 0, 0]);
+        assert!(geo_ops(1, &[wrong]).is_err());
+    }
+
+    #[test]
+    fn res_vault_and_plate_points_need_no_unit() {
+        let vault = json!({"action": "freeform", "surface": {"by": "vault", "a": [0, 0, 0], "b": [10, 0, 0], "span": 6, "rise": 2}});
+        let mut plain = vault.clone();
+        walk(&mut plain);
+        assert_eq!(plain["surface"]["a"], json!({"x": 0.0, "y": 0.0, "z": 0.0, "unit": "m"}));
+        assert_eq!(plain["surface"]["b"], json!({"x": 10.0, "y": 0.0, "z": 0.0, "unit": "m"}));
+        let mut plate = json!({"outline": [[0, 0, 3], [4, 0, 3], [4, 2, 3]], "openings": [[[1, 1, 3], [2, 1, 3], [2, 1.5, 3]]]});
+        walk(&mut plate);
+        assert_eq!(plate["outline"][1], json!({"x": 4.0, "y": 0.0, "z": 3.0, "unit": "m"}));
+        assert_eq!(plate["openings"][0][2], json!({"x": 2.0, "y": 1.5, "z": 3.0, "unit": "m"}));
+        // a section's width and a boolean's operand keep their meaning
+        let mut other = json!({"b": 0.2, "a": "solid:3"});
+        walk(&mut other);
+        assert_eq!(other, json!({"b": {"v": 0.2, "unit": "m"}, "a": "solid:3"}));
+    }
+
+    #[test]
+    fn res_level_object_needs_no_category() {
+        for l in [json!({"id": 2}), json!({"id": "2"}), json!({"by": "id", "id": 2}), json!({"name": "Ground"})] {
+            let mut op = col();
+            op["level"] = l.clone();
+            let mut strict = col();
+            strict["level"] = match l.get("name") {
+                Some(n) => json!({"by": "name", "cat": "level", "name": n}),
+                None => json!({"by": "id", "cat": "level", "id": 2}),
+            };
+            let got = geo_ops(1, &[op]).unwrap_or_else(|e| panic!("{l}: {e}"));
+            assert_eq!(format!("{got:?}"), format!("{:?}", geo_ops(1, &[strict]).unwrap()), "{l}");
+        }
+        let mut op = col();
+        op["level"] = json!({"id": {"id": {"id": 1}}});
+        assert!(geo_ops(1, &[op]).is_err());
     }
 
     #[test]

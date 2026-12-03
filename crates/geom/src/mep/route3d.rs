@@ -12,6 +12,7 @@ use std::cmp::Ordering;
 use std::collections::{BinaryHeap, HashMap};
 
 use crate::math::{v2, v3, V2, V3};
+use crate::predicates::point_in_ring;
 
 const EPS: f64 = 1e-6;
 /// Spatial hash cell, m.
@@ -235,6 +236,14 @@ pub struct Rules {
     pub zone: (f64, f64),
     /// Factor on horizontal metres outside the band.
     pub off_zone: f64,
+    /// Outlines of the house: metres outside all of them cost `shun` times. Empty: no rule.
+    pub house: Vec<Vec<V2>>,
+    /// Regions and the lowest z of a level run in them; the first region holding a point counts.
+    pub heads: Vec<(Vec<V2>, f64)>,
+    /// The lowest z of a level run outside every region of `heads`.
+    pub head: f64,
+    /// Factor on metres outside the house and on level metres too low.
+    pub shun: f64,
     /// Attractive x lines and y lines (grid axes).
     pub axes: (Vec<f64>, Vec<f64>),
     /// Factor (<= 1) on metres along an attractive line.
@@ -264,6 +273,17 @@ pub struct EndRun {
 }
 
 impl Rules {
+    /// The lowest z of a level run at a plan point.
+    pub fn head_at(&self, p: V2) -> f64 {
+        let own = self.heads.iter().find(|(r, _)| point_in_ring(p, r) >= 0);
+        own.map_or(self.head, |h| h.1)
+    }
+
+    /// The plan point lies outside the house.
+    pub fn outdoors(&self, p: V2) -> bool {
+        !self.house.is_empty() && self.house.iter().all(|r| point_in_ring(p, r) < 0)
+    }
+
     pub fn new(clearance: f64, min_leg: f64, layers: Vec<f64>, bounds: (V2, V2)) -> Self {
         let zone = layers.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |a, &z| {
             (a.0.min(z), a.1.max(z))
@@ -280,6 +300,10 @@ impl Rules {
             slab_cost: 1.0,
             zone,
             off_zone: 4.0,
+            house: vec![],
+            heads: vec![],
+            head: f64::NEG_INFINITY,
+            shun: 20.0,
             axes: (vec![], vec![]),
             axis_gain: 1.0,
             far_first: false,
@@ -512,6 +536,7 @@ struct Search<'a> {
     /// By (node, axis, clearance bits).
     edges: HashMap<(u32, u8, u64), Option<EdgeInfo>>,
     inside: HashMap<u32, Vec<i64>>,
+    plan: HashMap<(usize, usize), (bool, f64)>,
     near: Vec<u32>,
     others: RoutedIndex,
     /// Port straights of the targets not routed yet (target, port, escape, clearance): an
@@ -600,6 +625,7 @@ impl<'a> Search<'a> {
             },
             edges: HashMap::new(),
             inside: HashMap::new(),
+            plan: HashMap::new(),
             near: vec![],
             others,
             pending: vec![],
@@ -621,6 +647,17 @@ impl<'a> Search<'a> {
         v.insert(i, c);
         self.edges.clear();
         self.inside.clear();
+        self.plan.clear();
+    }
+
+    /// (outdoors, lowest z of a level run) at a node.
+    fn plan_at(&mut self, n: u32) -> (bool, f64) {
+        let (i, j, _) = self.lat.ijk(n);
+        let (lat, r) = (&self.lat, self.rules);
+        *self.plan.entry((i, j)).or_insert_with(|| {
+            let p = v2(lat.xs[i], lat.ys[j]);
+            (r.outdoors(p), r.head_at(p))
+        })
     }
 
     fn hits(&mut self, a: V3, b: V3, c: f64) -> Vec<(u32, f64)> {
@@ -715,6 +752,12 @@ impl<'a> Search<'a> {
         let r = self.rules;
         let l = (b - a).len();
         let mut f = 1.0;
+        let (pa, pb) = (self.plan_at(n), self.plan_at(self.lat.step(n, d).unwrap_or(n)));
+        // a run in its preferred band is never too low: there is no better height for it
+        let low = d < 4 && a.z < pa.1.max(pb.1).min(r.zone.0) - 1e-4;
+        if low || pa.0 || pb.0 {
+            f *= r.shun;
+        }
         if d < 4 {
             if a.z < r.zone.0 - 1e-4 || a.z > r.zone.1 + 1e-4 {
                 f *= r.off_zone;

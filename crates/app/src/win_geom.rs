@@ -4,6 +4,7 @@
 //! the last geometry clamped to the visible desktop. Pure rules here; the file is `window.txt`.
 
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 
 pub const DEFAULT: (f32, f32) = (1400.0, 900.0);
@@ -54,6 +55,48 @@ pub fn start(
         (Some(g), None) => (g.size, Some(g.pos)),
         (None, None) => (DEFAULT, None),
     }
+}
+
+/// Correction of a fresh window, logical points: the inner size gets smaller by `shrink`, then
+/// the outer frame goes to `pos`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Fit {
+    pub shrink: (f32, f32),
+    pub pos: (f32, f32),
+}
+
+/// What brings a fresh window inside the work area of its monitor; None when it fits or the
+/// area is unknown. `work` and `outer` (title bar and borders included) are
+/// `[left, top, right, bottom]` in physical pixels, `scale` is pixels per point.
+pub fn fit(work: Option<[f32; 4]>, outer: [f32; 4], scale: f32) -> Option<Fit> {
+    let k = work?;
+    let usable = k.iter().chain(&outer).all(|v| v.is_finite()) && scale.is_finite() && scale > 0.0;
+    // rects come back from points, so a fraction of a pixel is no overhang
+    const EPS: f32 = 0.5;
+    let inside = outer[0] >= k[0] - EPS && outer[1] >= k[1] - EPS && outer[2] <= k[2] + EPS && outer[3] <= k[3] + EPS;
+    if !usable || inside || k[2] <= k[0] || k[3] <= k[1] {
+        return None;
+    }
+    let axis = |lo: f32, hi: f32, from: f32, to: f32| {
+        let over = ((hi - lo) - (to - from)).max(0.0).ceil();
+        let len = hi - lo - over;
+        (over / scale, lo.min(to - len).max(from).floor() / scale)
+    };
+    let (dw, x) = axis(outer[0], outer[2], k[0], k[2]);
+    let (dh, y) = axis(outer[1], outer[3], k[1], k[3]);
+    Some(Fit { shrink: (dw, dh), pos: (x, y) })
+}
+
+static FRESH: AtomicBool = AtomicBool::new(false);
+
+/// Told when the window is made: `at` is the position it opens with, none on a first run.
+pub fn opened(at: Option<(f32, f32)>) {
+    FRESH.store(at.is_none(), Ordering::Relaxed);
+}
+
+/// True once after a start without a saved position.
+pub fn take_fresh() -> bool {
+    FRESH.swap(false, Ordering::Relaxed)
 }
 
 pub fn parse(text: &str) -> Option<Geom> {
@@ -116,6 +159,70 @@ mod tests {
         let (size, pos) = start(None, Some((WORK_720, DESK_720)));
         assert_eq!(pos, None);
         assert!(size.0 <= 1152.0 && size.1 <= 612.0, "{size:?}");
+    }
+
+    /// Seen on a 1280x720 screen: the frame reached 101 points under the taskbar.
+    #[test]
+    fn a_fresh_window_under_the_taskbar_moves_up_and_keeps_its_size() {
+        let work = [0.0, 0.0, 1280.0, 672.0];
+        let f = fit(Some(work), [130.0, 130.0, 1298.0, 773.0], 1.0).unwrap();
+        assert_eq!(f, Fit { shrink: (0.0, 0.0), pos: (112.0, 29.0) });
+    }
+
+    #[test]
+    fn a_fresh_window_fits_at_every_scale() {
+        for (scale, w, h) in [(1.25f32, 1600.0f32, 900.0f32), (1.5, 1920.0, 1080.0), (2.0, 2560.0, 1440.0)] {
+            let work = [0.0, 0.0, w, h - 48.0 * scale];
+            let outer = [130.0, 130.0, 1298.0, 773.0].map(|v| v * scale);
+            let f = fit(Some(work), outer, scale).unwrap();
+            assert_eq!(f.shrink, (0.0, 0.0), "{scale}");
+            let (right, bottom) = (f.pos.0 * scale + outer[2] - outer[0], f.pos.1 * scale + outer[3] - outer[1]);
+            assert!((right - work[2]).abs() <= 1.0 && (bottom - work[3]).abs() <= 1.0, "{scale}: {right} {bottom}");
+        }
+    }
+
+    #[test]
+    fn a_fresh_window_on_a_second_monitor_stays_on_it() {
+        let work = [-1920.0, -200.0, 0.0, 840.0];
+        let f = fit(Some(work), [-700.0, 300.0, 468.0, 943.0], 1.0).unwrap();
+        assert_eq!(f, Fit { shrink: (0.0, 0.0), pos: (-1168.0, 197.0) });
+        let f = fit(Some(work), [-2000.0, -260.0, -832.0, 383.0], 1.0).unwrap();
+        assert_eq!(f.pos, (-1920.0, -200.0));
+    }
+
+    #[test]
+    fn a_fresh_window_keeps_clear_of_a_taskbar_on_the_left_or_top() {
+        let f = fit(Some([62.0, 0.0, 1280.0, 720.0]), [20.0, 30.0, 1188.0, 673.0], 1.0).unwrap();
+        assert_eq!(f.pos, (62.0, 30.0));
+        let f = fit(Some([0.0, 48.0, 1280.0, 720.0]), [20.0, 10.0, 1188.0, 653.0], 1.0).unwrap();
+        assert_eq!(f.pos, (20.0, 48.0));
+    }
+
+    #[test]
+    fn a_fresh_window_larger_than_the_area_shrinks_first() {
+        let f = fit(Some([0.0, 0.0, 1280.0, 672.0]), [130.0, 130.0, 1530.0, 1030.0], 1.0).unwrap();
+        assert_eq!(f, Fit { shrink: (120.0, 228.0), pos: (0.0, 0.0) });
+        let f = fit(Some([0.0, 0.0, 1920.0, 1008.0]), [0.0, 0.0, 1800.0, 1200.0], 1.5).unwrap();
+        assert_eq!(f, Fit { shrink: (0.0, 128.0), pos: (0.0, 0.0) });
+    }
+
+    #[test]
+    fn a_fresh_window_that_fits_or_has_no_known_area_is_left_alone() {
+        let work = [0.0, 0.0, 1280.0, 672.0];
+        assert_eq!(fit(Some(work), [10.0, 10.0, 1178.0, 653.0], 1.0), None);
+        assert_eq!(fit(Some(work), [0.0, 0.0, 1280.0, 672.3], 1.0), None);
+        assert_eq!(fit(None, [130.0, 130.0, 1298.0, 773.0], 1.0), None);
+        assert_eq!(fit(Some(work), [130.0, 130.0, 1298.0, 773.0], 0.0), None);
+        assert_eq!(fit(Some([0.0; 4]), [130.0, 130.0, 1298.0, 773.0], 1.0), None);
+    }
+
+    #[test]
+    fn only_a_start_without_a_saved_place_is_fresh_and_only_once() {
+        opened(Some((5.0, 5.0)));
+        assert!(!take_fresh());
+        opened(None);
+        assert!(take_fresh());
+        assert!(!take_fresh());
     }
 
     #[test]

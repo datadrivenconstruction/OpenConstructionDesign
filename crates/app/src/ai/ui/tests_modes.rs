@@ -630,3 +630,26 @@ pub(crate) fn contract(lang: Lang) {
     }
     assert!(fails.is_empty(), "{} faults:\n{}", fails.len(), fails.join("\n"));
 }
+
+/// A question asked with no model connected: no settings window opens over the work, the question
+/// stays in the chat, the connect card and a line about the kept question stand under it.
+#[test]
+fn a_question_without_a_model_waits_in_the_chat() {
+    for lang in [Lang::En, Lang::De, Lang::Es, Lang::Ar] {
+        let cat = Catalog::new(lang);
+        let mut sh = Shell::new(lang, SIZES[0]);
+        super::ask(&mut sh.app, "How many doors are there?");
+        let p = sh.settle();
+        with(|st| {
+            assert!(!st.settings_open, "{lang:?}: the settings opened by themselves");
+            assert!(st.pending.is_some(), "{lang:?}: the question is lost");
+        });
+        let connect = cat.t("ai.state.no_profile.action");
+        let hits = p.controls.iter().filter(|c| c.label == connect).count();
+        assert_eq!(hits, 1, "{lang:?}: one button that connects");
+        let kept = cat.t("ai.state.no_profile.kept");
+        // a wrapped right-to-left line is drawn in another order than its text
+        let said = lang == Lang::Ar || p.spans.iter().any(|(s, _)| s.contains(&kept));
+        assert!(said, "{lang:?}: nothing says it is kept");
+    }
+}
