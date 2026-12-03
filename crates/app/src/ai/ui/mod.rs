@@ -39,6 +39,11 @@ pub mod provenance;
 pub mod receipt;
 pub mod recall;
 pub mod requirements;
+pub mod result_changed;
+pub mod result_checks;
+pub mod result_params;
+pub mod result_tabs;
+pub mod result_totals;
 pub mod retry;
 pub mod review;
 pub mod sent;
@@ -357,6 +362,8 @@ pub enum Action {
     EditRequest,
     /// The review tab with the model checks and the norm checks run on the live model.
     CheckInReview,
+    /// The tabs under an applied result.
+    Result(result_tabs::Do),
 }
 
 /// What the frame needs of the session, read once per frame.
@@ -445,6 +452,8 @@ pub struct PanelUi {
     pub profiles: Vec<Profile>,
     pub profile: usize,
     pub log: Vec<Entry>,
+    /// The tabs under the newest applied result.
+    pub result: result_tabs::State,
     pub input: String,
     pub recall: recall::Recall,
     pub focus_input: bool,
@@ -702,6 +711,7 @@ impl PanelUi {
             eprintln!("assistant audit: {}", ddc_ai::secret::scrub_known(&e.to_string()));
         }
         self.log = chat_entries(app.ed.model.chat_load().unwrap_or_default());
+        self.result = result_tabs::State::default();
         self.chat_loaded = true;
         self.chat_dirty = false;
         self.chat_failed = false;
@@ -1887,6 +1897,7 @@ impl PanelUi {
             }
             Action::DepthHeat(on) => crate::depth_ui::set_heat(app, on),
             Action::SetPropose(on) => self.propose = on,
+            Action::Result(d) => result_tabs::act(&mut self.result, app, d),
             Action::Center(at) => app.plan.center = v2(at[0], at[1]),
             Action::ApplyOption(id) => match crate::ai::option_exec::apply(app, id) {
                 Ok(a) => {
@@ -2095,6 +2106,7 @@ pub fn show(app: &mut EditorApp, ctx: &egui::Context) {
     dock_fold::sync(&mut st.fold, &mut app.prefs, ctx.screen_rect().width(), side);
     st.watch_project(app);
     st.drain();
+    result_tabs::sync(&mut st.result, &st.log, app, ctx);
     point_marks::with(|k| k.sync(&app.ed));
     if point_marks::take_focus() {
         st.open = true;
@@ -2148,6 +2160,8 @@ pub fn show(app: &mut EditorApp, ctx: &egui::Context) {
             zoom(app, &b, level);
         }
     }
+    // a value tried out in a result tab shows where no draft does
+    let shown = shown.or_else(|| st.result.preview().filter(|_| st.visible()));
     preview::publish(shown, dark);
     preview::set_before(crate::ai::ghost::read_before(ctx, preview::rev() != 0));
 

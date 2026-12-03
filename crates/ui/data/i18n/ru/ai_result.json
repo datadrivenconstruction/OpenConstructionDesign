@@ -1,0 +1,10 @@
+{
+ "ai_result.tab.changed": "Изменено",
+ "ai_result.tab.params": "Параметры",
+ "ai_result.tab.checks": "Проверки",
+ "ai_result.tab.totals": "Итоги",
+ "ai_result.tip.changed": "Что этот результат создал, изменил и удалил",
+ "ai_result.tip.params": "Значения этого результата, которые можно изменить",
+ "ai_result.tip.checks": "Проблемы, которые этот результат добавил или усилил",
+ "ai_result.tip.totals": "Объёмы до и после этого результата"
+}

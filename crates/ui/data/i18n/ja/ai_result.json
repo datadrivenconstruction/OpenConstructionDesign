@@ -1,0 +1,10 @@
+{
+ "ai_result.tab.changed": "変更",
+ "ai_result.tab.params": "パラメータ",
+ "ai_result.tab.checks": "チェック",
+ "ai_result.tab.totals": "合計",
+ "ai_result.tip.changed": "この結果で作成・変更・削除された要素",
+ "ai_result.tip.params": "この結果の変更できる値",
+ "ai_result.tip.checks": "この結果で増えた、または悪化した問題",
+ "ai_result.tip.totals": "この結果の前後の数量"
+}
