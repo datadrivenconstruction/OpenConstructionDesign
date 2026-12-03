@@ -20,6 +20,8 @@ pub mod ai;
 mod all_langs;
 pub mod link;
 #[cfg(test)]
+mod arabic_loose;
+#[cfg(test)]
 mod app2_fx;
 #[cfg(test)]
 mod btn_fix_tests;
