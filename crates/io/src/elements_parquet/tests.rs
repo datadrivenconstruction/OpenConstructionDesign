@@ -586,3 +586,45 @@ fn classification_code_of_a_type_reaches_every_element_of_it() {
     assert_eq!(code(walls[4]), None, "partition type has no code");
     assert!(c.rows.iter().filter(|r| r.ifc_class != "IfcWall").all(|r| code(r).is_none()));
 }
+
+/// Every object key inside a JSON value, also inside JSON text (`DDC_Layers`).
+fn all_keys(v: &serde_json::Value, out: &mut Vec<String>) {
+    match v {
+        serde_json::Value::Object(o) => {
+            for (k, x) in o {
+                out.push(k.clone());
+                all_keys(x, out);
+            }
+        }
+        serde_json::Value::Array(a) => a.iter().for_each(|x| all_keys(x, out)),
+        serde_json::Value::String(t) if t.starts_with(['{', '[']) => {
+            if let Ok(x) = serde_json::from_str(t) {
+                all_keys(&x, out);
+            }
+        }
+        _ => {}
+    }
+}
+
+#[test]
+fn no_column_and_no_property_names_a_price_or_a_cost() {
+    use ddc_model::MaterialRate;
+    let mut m = model();
+    m.set_material_rate("Mauerwerk", Some(&MaterialRate { value: 200.0, unit: "m3".into() })).unwrap();
+    let c = collect(&mut m, &GeoMap::new()).unwrap();
+    let (b, _) = bytes(&c.rows);
+    let back = read_parquet(b).unwrap();
+    let mut names: Vec<String> = COLUMNS.iter().map(|c| c.to_string()).collect();
+    for r in &back {
+        if let Some(p) = &r.props {
+            all_keys(&serde_json::from_str(p).unwrap(), &mut names);
+        }
+    }
+    assert!(names.iter().any(|n| n == LAYERS_PROP) && names.iter().any(|n| n == "volume_m3"), "{names:?}");
+    let priced = |n: &String| {
+        let n = n.to_lowercase();
+        n.contains("price") || n.contains("cost") || n == "rate" || n.contains("_rate") || n.contains("rate_")
+    };
+    let bad: Vec<_> = names.iter().filter(|n| priced(n)).collect();
+    assert!(bad.is_empty(), "{bad:?}");
+}

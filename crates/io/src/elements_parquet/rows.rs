@@ -643,17 +643,6 @@ pub fn collect_with(m: &mut Model, geo: &GeoMap, meas: &MeasureMap) -> Result<Co
             let mut o = r.props.as_deref().and_then(|p| serde_json::from_str::<serde_json::Map<String, serde_json::Value>>(p).ok()).unwrap_or_default();
             o.insert(crate::takeoff::LAYERS_PROP.into(), serde_json::Value::String(crate::takeoff::layers_json(ls)));
             r.props = Some(serde_json::Value::Object(o).to_string());
-        } else if let Some(mt) = crate::takeoff::CostTable::builtin().find(&[r.type_key.rsplit('/').next().unwrap_or(""), &r.name, r.material.as_deref().unwrap_or("")]) {
-            let qty = crate::takeoff::quantity_for_unit(&mt.item.unit, r.area_m2, r.volume_m3, r.length_m, r.count.map(|c| c as f64), r.weight_kg);
-            let mut o = r.props.as_deref().and_then(|p| serde_json::from_str::<serde_json::Map<String, serde_json::Value>>(p).ok()).unwrap_or_default();
-            o.insert("DDC_CostCode".into(), mt.item.code.clone().into());
-            o.insert("DDC_CostName".into(), mt.item.name.clone().into());
-            o.insert("DDC_CostUnit".into(), mt.item.unit.clone().into());
-            o.insert("DDC_CostBy".into(), mt.by.as_str().into());
-            if let Some(q) = qty.filter(|q| q.is_finite()) {
-                o.insert("DDC_CostQty".into(), serde_json::json!(q));
-            }
-            r.props = Some(serde_json::Value::Object(o).to_string());
         }
     }
 
