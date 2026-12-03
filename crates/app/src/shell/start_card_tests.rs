@@ -234,20 +234,24 @@ fn the_hint_box_holds_its_lines_in_every_language() {
     for size in SIZES {
         let mut w = Win::new(size);
         assert!(w.a.run("arch.wall"));
+        let (mut seen, mut drawn) = (std::collections::BTreeSet::new(), std::collections::BTreeSet::new());
         for &lang in ddc_ui::Lang::ALL {
             w.a.sh.cat = ddc_ui::i18n::Catalog::new(lang);
-            w.idle();
+            crate::with_test_locale(lang, || w.idle());
             // the box is the only filled rectangle 520 px wide
             let card = w.shapes.iter().find_map(|s| match s {
                 egui::Shape::Rect(r) if (r.rect.width() - 520.0).abs() < 1.0 => Some(r.rect),
                 _ => None,
             });
             let card = card.unwrap_or_else(|| panic!("{size:?} {lang:?}: no hint box"));
+            let keys = ddc_ui::i18n::Catalog::new(lang).t("plan.hint.keys");
+            seen.insert(keys);
             let mut lines = 0;
             for s in &w.shapes {
                 if let egui::Shape::Text(t) = s {
                     if (t.pos.x - card.left() - 16.0).abs() < 1.0 && card.y_range().contains(t.pos.y) {
                         lines += 1;
+                        drawn.insert(t.galley.text().to_string());
                         let r = t.visual_bounding_rect();
                         assert!(card.shrink(8.0).contains_rect(r), "{size:?} {lang:?}: {:?} {r:?} {card:?}", t.galley.text());
                     }
@@ -255,5 +259,7 @@ fn the_hint_box_holds_its_lines_in_every_language() {
             }
             assert!(lines >= 6, "{size:?} {lang:?}: {lines} lines");
         }
+        // every language was really drawn, not English again and again
+        assert!(drawn.len() > seen.len(), "{size:?}: {} texts drawn, {} languages", drawn.len(), seen.len());
     }
 }
