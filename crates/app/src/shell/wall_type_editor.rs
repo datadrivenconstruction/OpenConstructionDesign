@@ -116,6 +116,7 @@ impl WallTypeDraft {
                 thickness: self.thickness(i)?,
                 function: r.function,
                 priority: r.priority,
+                guessed: false,
             });
         }
         Some(out)
