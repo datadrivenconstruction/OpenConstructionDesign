@@ -480,9 +480,9 @@ pub(crate) fn section(a: &mut EditorApp, ui: &mut egui::Ui) {
         let name = &s.ctx.project.name;
         let r = ui.add(egui::Label::new(th.rich(ddc_ui::theme::Role::BodyStrong, name)).truncate());
         crate::ui_kit::user_text_tip(r, name, name.as_str());
-        ui.label(rev);
+        crate::erp_panel::page::say(ui, &th, ddc_ui::theme::Role::Body, &rev, None);
         let (lv, lt) = lock_line(a, s);
-        ui.label(egui::RichText::new(lt).color(level_color(&th, lv)));
+        crate::erp_panel::page::say(ui, &th, ddc_ui::theme::Role::Body, &lt, Some(level_color(&th, lv)));
         ui.horizontal_wrapped(|ui| {
             if s.lock() == LockView::Lost && step.is_none() {
                 k.relock = crate::ui_kit::secondary_button(ui, c.t("erp.lock.retake")).clicked();
@@ -491,23 +491,23 @@ pub(crate) fn section(a: &mut EditorApp, ui: &mut egui::Ui) {
         });
     } else if let Some(w) = &a.erp.offer {
         let name = w.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-        ui.label(c.tf("erp.offer", &[("name", &name)]));
+        crate::erp_panel::page::say(ui, &th, ddc_ui::theme::Role::Body, &c.tf("erp.offer", &[("name", &name)]), None);
         let why = step.is_some().then(|| c.t("erp.busy"));
         k.connect = crate::ui_kit::primary_click(ui, c.t("erp.connect"), why.as_deref());
     } else if step.is_none() {
-        ui.label(th.rich(ddc_ui::theme::Role::Body, &c.t("erp_panel.link.none")).color(th.c("text.secondary")));
+        crate::erp_panel::page::say(ui, &th, ddc_ui::theme::Role::Body, &c.t("erp_panel.link.none"), Some(th.c("text.secondary")));
     }
     if let Some(step) = &step {
         ui.horizontal(|ui| {
             ddc_ui::widgets::surface::spinner(ui, &th);
-            ui.label(c.t(step_key(step)));
+            ui.label(th.rich(ddc_ui::theme::Role::Body, &c.t(step_key(step))));
         });
     }
     if let Some((l, t)) = &a.erp.status {
-        ui.label(egui::RichText::new(t).color(level_color(&th, *l)));
+        crate::erp_panel::page::say(ui, &th, ddc_ui::theme::Role::Body, t, Some(level_color(&th, *l)));
     }
     if let Some((label, url)) = &a.erp.action {
-        ui.hyperlink_to(label, url);
+        ui.hyperlink_to(ddc_ui::rtl::display(label).into_owned(), url);
     }
     if k.relock {
         if let Some(s) = a.erp.session.as_mut() {

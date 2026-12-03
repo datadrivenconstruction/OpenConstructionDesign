@@ -54,7 +54,7 @@ pub fn draw(ui: &mut egui::Ui, th: &ddc_ui::Theme, icons: &mut ddc_ui::icons::Ic
         for b in &v.badges {
             let col = egui::Color32::from_rgb(b.rgb[0], b.rgb[1], b.rgb[2]);
             ui.label(egui::RichText::new(b.sign).color(col));
-            ui.label(&b.text);
+            ui.label(ddc_ui::rtl::display(&b.text).into_owned());
         }
     });
     hit

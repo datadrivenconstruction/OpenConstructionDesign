@@ -24,6 +24,7 @@ pub(super) enum Act {
     Props,
     Fold,
     HelloClose,
+    #[cfg(feature = "link")]
     OpenLink,
     Check,
     Show(Vec<ElKey>),
@@ -73,6 +74,7 @@ pub(super) fn run(a: &mut EditorApp, act: Act) {
             a.prefs.erp_hello_closed = true;
             a.prefs.save();
         }
+        #[cfg(feature = "link")]
         Act::OpenLink => {
             a.run("file.open");
         }
@@ -98,6 +100,26 @@ fn send(a: &mut EditorApp) {
 
 #[cfg(not(feature = "link"))]
 fn send(_: &mut EditorApp) {}
+
+/// Wrapped text in reading order, also for scripts written from right to left.
+pub(crate) fn say(ui: &mut egui::Ui, th: &ddc_ui::Theme, role: Role, text: &str, color: Option<egui::Color32>) {
+    if !ddc_ui::rtl::contains_rtl(text) {
+        let t = th.rich(role, text);
+        ui.label(match color {
+            Some(c) => t.color(c),
+            None => t,
+        });
+        return;
+    }
+    let (font, w) = (th.font(role), ui.available_width());
+    let color = color.unwrap_or_else(|| th.c(role.spec().color));
+    let shaped = ddc_ui::rtl::display_wrapped(text, ddc_ui::i18n::rtl(), w, |t| {
+        ui.fonts(|f| f.layout_no_wrap(t.to_owned(), font.clone(), color).size().x)
+    });
+    ui.with_layout(egui::Layout::top_down(ddc_ui::i18n::text_align()), |ui| {
+        ui.add(egui::Label::new(egui::RichText::new(shaped).font(font).color(color)).extend());
+    });
+}
 
 fn part(a: &EditorApp, ui: &mut egui::Ui, id: &str, title: &str) -> bool {
     ui_kit::heading_keyed(ui, &format!("erp.page.{id}"), &a.sh.cat.t(title), None)
@@ -126,10 +148,10 @@ fn hello(a: &EditorApp, ui: &mut egui::Ui, acts: &mut Vec<Act>) {
     let (th, c) = (&a.sh.theme, &a.sh.cat);
     widgets::card(ui, th, |ui| {
         ui.set_width(ui.available_width());
-        ui.label(th.rich(Role::BodyStrong, &c.t("erp_panel.hello.title")));
+        say(ui, th, Role::BodyStrong, &c.t("erp_panel.hello.title"), None);
         for k in ["erp_panel.hello.one", "erp_panel.hello.two", "erp_panel.hello.three"] {
             ui.add_space(space::XS);
-            ui.label(c.t(k));
+            say(ui, th, Role::Body, &c.t(k), None);
         }
         ui.add_space(space::SM);
         let (label, tip) = (c.t("erp_panel.hello.close"), c.t("erp_panel.hello.close_tip"));
@@ -162,13 +184,13 @@ fn link_part(a: &mut EditorApp, ui: &mut egui::Ui, _: &mut Vec<Act>) {
 
 fn note(a: &EditorApp, ui: &mut egui::Ui, key: &str) {
     let th = &a.sh.theme;
-    ui.label(th.rich(Role::Body, &a.sh.cat.t(key)).color(th.c("text.secondary")));
+    say(ui, th, Role::Body, &a.sh.cat.t(key), Some(th.c("text.secondary")));
 }
 
 fn ready_part(a: &EditorApp, ui: &mut egui::Ui, acts: &mut Vec<Act>) {
     let (th, c, p) = (&a.sh.theme, &a.sh.cat, &a.erp_page);
     if let Some(why) = &p.failed {
-        ui.label(egui::RichText::new(c.tf("erp_panel.failed", &[("detail", why)])).color(th.c("error")));
+        say(ui, th, Role::Body, &c.tf("erp_panel.failed", &[("detail", why)]), Some(th.c("error")));
     }
     let stale = p.stale();
     match &p.report {
@@ -178,18 +200,17 @@ fn ready_part(a: &EditorApp, ui: &mut egui::Ui, acts: &mut Vec<Act>) {
         Some(r) => {
             let (n, m) = (r.ready.to_string(), r.total.to_string());
             let text = c.tf("erp_panel.ready", &[("ready", &n), ("total", &m)]);
-            let text = th.rich(Role::BodyStrong, &text);
-            ui.label(if stale { text.color(th.c("text.secondary")) } else { text });
+            say(ui, th, Role::BodyStrong, &text, stale.then(|| th.c("text.secondary")));
             widgets::progress(ui, th, Some(r.ready as f32 / r.total as f32), "");
         }
     }
     if stale {
-        ui.label(egui::RichText::new(c.t("erp_panel.stale")).color(th.c("warning")));
+        say(ui, th, Role::Body, &c.t("erp_panel.stale"), Some(th.c("warning")));
     }
     if p.checking() {
         ui.horizontal(|ui| {
             widgets::surface::spinner(ui, th);
-            ui.label(c.t("erp_panel.checking"));
+            ui.label(th.rich(Role::Body, &c.t("erp_panel.checking")));
         });
     }
     ui.add_space(space::XS);
@@ -220,11 +241,11 @@ fn lists(a: &EditorApp, r: &Report, stale: bool, ui: &mut egui::Ui, acts: &mut V
     let room = ROWS * (p.more + 1);
     if !r.stops.is_empty() {
         ui.add_space(space::SM);
-        ui.label(egui::RichText::new(c.plural("erp_panel.stops", r.stops.len() as u64)).color(th.c("error")));
+        say(ui, th, Role::Body, &c.plural("erp_panel.stops", r.stops.len() as u64), Some(th.c("error")));
         for (i, f) in r.stops.iter().take(room).enumerate() {
             ui.push_id(("stop", i), |ui| {
                 let args: Vec<(&str, &str)> = f.args.iter().map(|(k, v)| (*k, v.as_str())).collect();
-                ui.label(c.tf(f.msg_key, &args));
+                say(ui, th, Role::Body, &c.tf(f.msg_key, &args), None);
                 ui.horizontal_wrapped(|ui| {
                     if !f.elements.is_empty() && show_button(a, ui) {
                         acts.push(Act::Show(f.elements.clone()));
@@ -241,7 +262,7 @@ fn lists(a: &EditorApp, r: &Report, stale: bool, ui: &mut egui::Ui, acts: &mut V
     }
     if !r.lacks.is_empty() {
         ui.add_space(space::SM);
-        ui.label(egui::RichText::new(c.plural("erp_panel.lacks", r.lacks.len() as u64)).color(th.c("warning")));
+        say(ui, th, Role::Body, &c.plural("erp_panel.lacks", r.lacks.len() as u64), Some(th.c("warning")));
         for (i, l) in r.lacks.iter().take(room).enumerate() {
             let focus = p.focus.as_ref() == Some(&l.el);
             ui.push_id(("lack", i), |ui| {
@@ -251,8 +272,8 @@ fn lists(a: &EditorApp, r: &Report, stale: bool, ui: &mut egui::Ui, acts: &mut V
                     name.scroll_to_me(Some(egui::Align::Center));
                 }
                 let why = l.lacks.iter().map(|x| c.t(x.key())).collect::<Vec<_>>().join(", ");
+                say(ui, th, Role::Caption, &why, Some(th.c("text.secondary")));
                 ui.horizontal_wrapped(|ui| {
-                    ui.label(th.rich(Role::Caption, &why).color(th.c("text.secondary")));
                     if show_button(a, ui) {
                         acts.push(Act::Show(vec![l.el.clone()]));
                     }
@@ -262,7 +283,7 @@ fn lists(a: &EditorApp, r: &Report, stale: bool, ui: &mut egui::Ui, acts: &mut V
     }
     let hidden = r.stops.len().saturating_sub(room) + r.lacks.len().saturating_sub(room);
     if hidden > 0 {
-        ui.label(th.rich(Role::Caption, &c.plural("erp_panel.hidden", hidden as u64)));
+        say(ui, th, Role::Caption, &c.plural("erp_panel.hidden", hidden as u64), None);
         let (label, tip) = (c.t("erp_panel.more"), c.t("erp_panel.more_tip"));
         if Button::quiet(&label).small().tooltip(&tip, "").show(ui, th).clicked() {
             acts.push(Act::More);
@@ -340,7 +361,7 @@ fn send_part(a: &mut EditorApp, ui: &mut egui::Ui, acts: &mut Vec<Act>) {
         }
         if let Some(w) = &why {
             let th = &a.sh.theme;
-            ui.label(th.rich(Role::Caption, w).color(th.c("text.secondary")));
+            say(ui, th, Role::Caption, w, Some(th.c("text.secondary")));
         }
     }
     note(a, ui, "erp_panel.prices");
@@ -352,7 +373,7 @@ fn review(a: &mut EditorApp, ui: &mut egui::Ui, acts: &mut Vec<Act>) {
     let without = |l: Lack| r.lacks.iter().filter(|x| x.lacks.contains(&l)).count();
     let c = &a.sh.cat;
     let th = &a.sh.theme;
-    ui.label(th.rich(Role::BodyStrong, &c.t("erp_panel.goes")));
+    say(ui, th, Role::BodyStrong, &c.t("erp_panel.goes"), None);
     ui_kit::props(ui, "erp.goes", |ui| {
         ui_kit::kv_num(ui, &c.t("erp_panel.goes.elements"), r.total.to_string());
         for l in [Lack::Quantity, Lack::Material, Lack::Code] {
@@ -363,7 +384,7 @@ fn review(a: &mut EditorApp, ui: &mut egui::Ui, acts: &mut Vec<Act>) {
         }
     });
     for k in ["erp_panel.goes.table", "erp_panel.goes.model", "erp_panel.goes.diff"] {
-        ui.label(c.t(k));
+        say(ui, th, Role::Body, &c.t(k), None);
     }
     ui.add_space(space::SM);
     message_field(a, ui);
@@ -384,7 +405,7 @@ fn review(a: &mut EditorApp, ui: &mut egui::Ui, acts: &mut Vec<Act>) {
 fn message_field(a: &mut EditorApp, ui: &mut egui::Ui) {
     let hint = a.sh.cat.t("erp.message.hint");
     let text = crate::link::panel::message(a);
-    ui.add(egui::TextEdit::singleline(text).hint_text(hint).desired_width(f32::INFINITY));
+    ui.add(egui::TextEdit::singleline(text).hint_text(ddc_ui::rtl::display(&hint).into_owned()).desired_width(f32::INFINITY));
 }
 
 #[cfg(not(feature = "link"))]

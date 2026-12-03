@@ -211,6 +211,33 @@ fn an_edit_makes_the_report_old_and_undo_makes_it_true_again() {
 }
 
 #[test]
+fn a_redone_or_another_edit_keeps_the_report_old_and_another_model_never_matches() {
+    let mut a = checked(Lang::En);
+    let n = a.ed.walls.len();
+    let ctx = egui::Context::default();
+    rect(&mut a, 20.0);
+    while a.ed.walls.len() > n && a.ed.can_undo() {
+        a.run("edit.undo");
+    }
+    a.run("edit.redo");
+    rect(&mut a, 40.0);
+    frame(&mut a, &ctx);
+    assert!(a.erp_page.stale(), "other content");
+    let other = house(Lang::En);
+    assert_ne!(crate::project::stand(&a.ed.model), crate::project::stand(&other.ed.model));
+}
+
+#[test]
+fn every_text_of_the_page_goes_through_right_to_left_drawing() {
+    for src in [include_str!("page.rs"), include_str!("mark.rs")] {
+        for (n, l) in src.lines().enumerate() {
+            let raw = l.contains("ui.label(c.") || l.contains("RichText::new(c.") || l.contains("ui.label(&");
+            assert!(!raw, "line {}: {l}", n + 1);
+        }
+    }
+}
+
+#[test]
 fn a_fix_is_one_undo_step_and_checks_again() {
     let mut a = checked(Lang::En);
     let el = walls(&a)[0].clone();
@@ -334,6 +361,8 @@ fn no_state_covers_a_neighbour_or_itself() {
                     a.prefs.theme = if dark { "dark" } else { "light" }.into();
                     let s = Screen::new(w);
                     a.erp_page.shown = false;
+                    // the fold slide is over at once: each state is measured settled
+                    a.sh.theme.reduced_motion = true;
                     let before = s.settle(&mut a);
                     show(&mut a);
                     let seen = s.settle(&mut a);

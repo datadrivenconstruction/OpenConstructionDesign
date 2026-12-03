@@ -13,8 +13,9 @@ mod tests;
 
 use std::sync::mpsc::{channel, Receiver, TryRecvError};
 
-use ddc_model::{ContentMark, ElKey};
+use ddc_model::ElKey;
 
+use crate::project::{stand, Stand};
 use crate::shell::EditorApp;
 use ready::Report;
 
@@ -39,10 +40,10 @@ pub struct State {
     pub changed: Option<Changed>,
     pub failed: Option<String>,
     /// The model state the report was made from, and the state now.
-    at: Option<ContentMark>,
-    now: Option<ContentMark>,
+    at: Option<Stand>,
+    now: Option<Stand>,
     /// The model state the running check reads.
-    next: Option<ContentMark>,
+    next: Option<Stand>,
     job: Option<Receiver<Result<Outcome, String>>>,
     /// The list of what goes is open: the first of the two presses.
     pub review: bool,
@@ -132,7 +133,7 @@ pub fn start_check(a: &mut EditorApp) {
     }
     a.erp_page.failed = None;
     a.erp_page.review = false;
-    a.erp_page.next = a.ed.content_snap();
+    a.erp_page.next = stand(&a.ed.model);
     let bytes = match a.ed.model.to_bytes() {
         Ok(b) => b,
         Err(e) => {
@@ -209,7 +210,7 @@ pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
         }
     }
     if a.erp_page.report.is_some() {
-        a.erp_page.now = a.ed.content_snap();
+        a.erp_page.now = stand(&a.ed.model);
     }
     let Some(rx) = &a.erp_page.job else {
         auto_check(a);
@@ -228,7 +229,7 @@ pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
         Ok(o) => {
             a.erp_page.report = Some(o.report);
             a.erp_page.at = a.erp_page.next.take();
-            a.erp_page.now = a.ed.content_snap();
+            a.erp_page.now = stand(&a.ed.model);
             a.erp_page.changed = o.changed;
         }
         Err(e) => a.erp_page.failed = Some(e),
@@ -272,7 +273,7 @@ fn ext_sel(el: &ElKey) -> Option<crate::editor::Sel> {
 /// The report, when the model is still the one it was made from.
 fn fresh(a: &EditorApp) -> Option<&Report> {
     let p = &a.erp_page;
-    p.report.as_ref().filter(|_| p.at.is_some() && p.at == a.ed.content_snap())
+    p.report.as_ref().filter(|_| p.at.is_some() && p.at == stand(&a.ed.model))
 }
 
 /// The one-press fix of a stopping finding: one undo step, then the check again.
