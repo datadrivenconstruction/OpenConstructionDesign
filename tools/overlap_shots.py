@@ -6,10 +6,7 @@ import subprocess
 
 os.makedirs("shots", exist_ok=True)
 EXE = os.path.abspath("target/debug/ddc-app.exe")
-ROOMS = "view 6,4,28
-frames 6
-mode rect\nat 0,0\nat 12,8\nkey escape\nkey escape\nmode select
-run view.zoom_fit\nframes 10\n"
+ROOMS = "view 6,4,28\nframes 6\nmode rect\nat 0,0\nat 12,8\nkey escape\nkey escape\nmode select\nrun view.zoom_fit\nframes 10\n"
 PICK = "at 6,0\nframes 8\n"
 TOAST = "error Level 1: 12 elements changed, 3 keep their own height\n"
 SCENES = {
