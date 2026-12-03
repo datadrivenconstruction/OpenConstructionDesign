@@ -344,10 +344,6 @@ impl EditorApp {
                 });
                 let fill = if s <= step { th.c("accent") } else { th.c("border.strong") };
                 ui.painter().rect_filled(r, 4.0, fill);
-                if resp.has_focus() {
-                    let ring = Stroke::new(2.0, th.c("focus.ring"));
-                    ui.painter().rect_stroke(r.expand(2.0), 6.0, ring, StrokeKind::Outside);
-                }
                 if resp.clicked() {
                     *act = Some(Act::Go(s));
                 }
@@ -588,9 +584,6 @@ impl EditorApp {
             p.rect_filled(r, rad, fill);
             let ring = if on { Stroke::new(2.0, th.c("accent")) } else { Stroke::new(1.0, th.c("border.subtle")) };
             p.rect_stroke(r, rad, ring, StrokeKind::Inside);
-            if resp.has_focus() {
-                p.rect_stroke(r.expand(2.0), rad + 2.0, Stroke::new(2.0, th.c("focus.ring")), StrokeKind::Outside);
-            }
             let g = text_line(ui, th, if on { Role::BodyStrong } else { Role::Body }, &name, name_w - 2.0 * space::MD, "text.primary");
             let ty = r.center().y - g.size().y / 2.0;
             ui.painter().galley(Pos2::new(r.min.x + space::MD, ty), g, th.c("text.primary"));
