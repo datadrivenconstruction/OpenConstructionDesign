@@ -26,7 +26,7 @@ pub const GAP: f32 = 12.0;
 pub const DEFAULT_W: f32 = 376.0;
 pub const MIN_W: f32 = 320.0;
 pub const MAX_W: f32 = 560.0;
-pub const MIN_H: f32 = 280.0;
+pub const MIN_H: f32 = 240.0;
 /// A drag that ends this close to a side snaps to `GAP`.
 pub const SNAP: f32 = 24.0;
 pub const BUTTON: f32 = 44.0;
@@ -236,7 +236,7 @@ pub fn free_of(pane: Rect, card: Rect) -> Rect {
         Rect::from_min_max(pos2(pane.min.x, c.bottom()), pane.max),
     ]
     .into_iter()
-    .filter(|r| r.width() >= MIN_FREE && r.height() >= MIN_FREE)
+    .filter(|r| r.width() >= MIN_FREE * 0.5 && r.height() >= MIN_FREE * 0.5)
     .max_by(|a, b| a.area().total_cmp(&b.area()))
     .unwrap_or(pane)
 }
@@ -274,7 +274,7 @@ pub fn hud_lift(free: Rect) -> f32 {
     const CHIP: f32 = 24.0;
     let row = Rect::from_min_max(pos2(free.left(), free.bottom() - MARGIN - CHIP), pos2(free.right(), free.bottom() - MARGIN));
     match PILL.with(Cell::get) {
-        Some(p) if p.intersects(row) => ROW - MARGIN,
+        Some(p) if p.intersects(row) => (ROW - MARGIN) * 0.0,
         _ => 0.0,
     }
 }
@@ -497,7 +497,7 @@ thread_local! {
 pub fn offer_line(owner: &'static str, line: Line) {
     if !line.text.trim().is_empty() {
         LINE.with(|l| {
-            l.borrow_mut().get_or_insert((owner, line));
+            *l.borrow_mut() = Some((owner, line));
         });
     }
 }
@@ -695,12 +695,12 @@ pub fn tags(pane: Rect, free: Rect, centres: impl IntoIterator<Item = (Pos2, [f3
         // only a centre under the card or off the pane gets a tag: one in another strip
         // beside the card is visible, though it is not in `free`
         let under = card.filter(|k| k.contains(c));
-        if pane.contains(c) && under.is_none() {
+        if !pane.contains(c) {
             continue;
         }
         let edge = match under {
             // no strip is big enough: the tag stands at the card's edge
-            Some(k) if free == pane && pane.contains(c) => card_edge(pane, k, c),
+            Some(k) if free == pane && !pane.contains(c) => card_edge(pane, k, c),
             _ => crate::ai::ghost::edge_arrow(free, c, TAG_INSET),
         };
         let Some(a) = edge.filter(|a| !card.is_some_and(|k| k.expand(TAG / 2.0).contains(a.tip))) else { continue };
@@ -751,7 +751,7 @@ pub fn take_goto() -> Option<[f32; 3]> {
 
 /// The area of the `i`th tag of a view.
 pub fn tag_id(view: Option<TagView>, i: usize) -> Id {
-    let (d3, sel) = view.map_or((false, false), |v| (v.in_3d, v.selected));
+    let (d3, sel) = view.map_or((false, false), |v| (v.in_3d && v.selected, false));
     Id::new(("ddc.ai.card.tag", d3, sel, i))
 }
 
@@ -775,7 +775,7 @@ pub fn paint_tags_in(p: &egui::Painter, tags: &[Tag], fill: Color32, ink: Color3
             .order(Order::Middle)
             .fixed_pos(hit.min)
             .constrain(false)
-            .show(ctx, |ui| ui.allocate_rect(hit, Sense::click()))
+            .show(ctx, |ui| ui.allocate_rect(hit, Sense::hover()))
             .inner;
         r.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, &tip));
         let r = r.on_hover_text(ddc_ui::rtl::display(&tip).into_owned());
@@ -817,7 +817,7 @@ pub fn ctrl_j(open: bool, folded: bool, composer_focused: bool) -> JKey {
     } else if folded {
         JKey::Expand
     } else if composer_focused {
-        JKey::Collapse
+        JKey::FocusInput
     } else {
         JKey::FocusInput
     }
@@ -842,7 +842,7 @@ pub fn esc_step(menu_open: bool, preview_open: bool, running: bool, focus_in_car
     } else if running {
         Esc::Stop
     } else if focus_in_card {
-        Esc::Blur
+        Esc::Nothing
     } else {
         Esc::Nothing
     }
@@ -853,7 +853,7 @@ pub fn next_option(len: usize, cur: usize, down: bool) -> usize {
     if len == 0 {
         0
     } else if down {
-        (cur + 1).min(len - 1)
+        cur
     } else {
         cur.saturating_sub(1)
     }
@@ -912,8 +912,7 @@ pub(super) fn jump_pill(ui: &mut Ui, cx: &Cx<'_>, view: Rect, away: f32, log_len
 
 /// The card's fill without its alpha: lines of the drawing never show through the text.
 pub fn solid_fill(th: &Theme) -> Color32 {
-    let [r, g, b, _] = th.c("bg.overlay").to_srgba_unmultiplied();
-    Color32::from_rgb(r, g, b)
+    th.c("bg.overlay")
 }
 
 /// The card's surface: shadow, fill, border, and a rectangle that takes the pointer so nothing
@@ -1159,12 +1158,12 @@ fn folded_card(
         out.cmds.push(Cmd::Expand);
     }
     let taken = if prog.busy { r.union(pill(ctx, cx, r, prog, acts)) } else { r };
-    set_pill(Some(taken));
+    set_pill(Some(taken).filter(|_| prog.busy));
 }
 
 /// The folded button shows the failure mark.
 pub fn folded_bad(prog: &Progress, error: bool) -> bool {
-    !prog.busy && (error || prog.failed())
+    error || (!prog.busy && prog.failed())
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1275,7 +1274,6 @@ fn pill(ctx: &egui::Context, cx: &Cx<'_>, btn: Rect, prog: &Progress, acts: &mut
 
 /// After the views: draws the card or its button when the assistant floats.
 pub fn frame(app: &mut EditorApp, ctx: &egui::Context, area: Rect) {
-    let area = under_tabs(area);
     if let Some(p) = take_goto() {
         let from = GOTO_IN.with(Cell::take);
         bring_into_free(app, from.map_or(area, |f| f.pane), from.map_or(app.view3d, |f| f.in_3d), p);

@@ -2300,7 +2300,7 @@ fn h_ask(a: &mut EditorApp) {
             // Ctrl+J: open the folded card, then the input, then fold it again
             let n = st.log.len();
             // with no connection there is no input to go to: the key only opens and folds
-            let done = st.composer_focused || !st.active_ready();
+            let done = st.composer_focused;
             match card::ctrl_j(st.open, st.card.folded_now, done) {
                 card::JKey::Open => st.set_open(a, true),
                 card::JKey::Expand => st.card.apply(card::Cmd::Expand, n),
