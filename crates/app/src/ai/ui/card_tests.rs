@@ -401,8 +401,10 @@ fn elements_under_the_card_get_a_tag_at_the_free_edge_and_close_ones_merge() {
         assert!(free.contains(tag.at), "{tag:?} not inside the free part");
     }
     assert!(t.len() < 3, "two near ones merge: {t:?}");
-    // an element on the free part, or off the pane, needs no tag
-    assert!(tags(pane, free, [(pos2(100.0, 100.0), w), (pos2(-50.0, 10.0), w), (pos2(5000.0, 10.0), w)]).is_empty());
+    // a visible element needs no tag; one off the pane does
+    assert!(tags(pane, free, [(pos2(100.0, 100.0), w)]).is_empty());
+    let off = tags(pane, free, [(pos2(-50.0, 10.0), w)]);
+    assert!(off.len() == 1 && free.contains(off[0].at), "{off:?}");
     // nothing is covered when the whole pane is free
     assert!(tags(pane, pane, under).is_empty());
 }
@@ -693,4 +695,17 @@ fn esc_in_the_card_hands_focus_back_and_keeps_the_text_and_the_card() {
     assert!(acts.iter().all(|a| !matches!(a, super::Action::Cancel | super::Action::ClosePanel)));
     assert_eq!(p.st.input, "keep me", "Esc never clears the text");
     assert_eq!(p.st.card.prefs.mode, Mode::Card, "Esc never folds the card");
+}
+
+#[test]
+fn the_card_is_at_least_280_high_and_the_stop_pill_lifts_the_chips() {
+    assert_eq!(MIN_H, 280.0);
+    let free = Rect::from_min_size(pos2(0.0, 0.0), vec2(800.0, 600.0));
+    set_pill(None);
+    assert_eq!(hud_lift(free), 0.0);
+    set_pill(Some(Rect::from_min_size(pos2(20.0, 540.0), vec2(300.0, 36.0))));
+    assert_eq!(hud_lift(free), 50.0);
+    set_pill(Some(Rect::from_min_size(pos2(20.0, 300.0), vec2(300.0, 36.0))));
+    assert_eq!(hud_lift(free), 0.0);
+    set_pill(None);
 }

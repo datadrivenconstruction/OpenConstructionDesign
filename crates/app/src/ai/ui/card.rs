@@ -26,7 +26,7 @@ pub const GAP: f32 = 12.0;
 pub const DEFAULT_W: f32 = 376.0;
 pub const MIN_W: f32 = 320.0;
 pub const MAX_W: f32 = 560.0;
-pub const MIN_H: f32 = 240.0;
+pub const MIN_H: f32 = 280.0;
 /// A drag that ends this close to a side snaps to `GAP`.
 pub const SNAP: f32 = 24.0;
 pub const BUTTON: f32 = 44.0;
@@ -249,6 +249,28 @@ pub fn covers(card: Rect, at: egui::Pos2) -> bool {
 thread_local! {
     /// The open card of the last frame, where the views can read it.
     static COVER: Cell<Option<Rect>> = const { Cell::new(None) };
+}
+
+thread_local! {
+    /// The Stop pill of the folded card in the last frame.
+    static PILL: Cell<Option<Rect>> = const { Cell::new(None) };
+}
+
+pub fn set_pill(r: Option<Rect>) {
+    PILL.with(|c| c.set(r));
+}
+
+/// How far the chips along the bottom of `free` move up so the Stop pill does not cover them
+/// (their row then stands 62 from the bottom).
+pub fn hud_lift(free: Rect) -> f32 {
+    const ROW: f32 = 62.0;
+    const MARGIN: f32 = 12.0;
+    const CHIP: f32 = 24.0;
+    let row = Rect::from_min_max(pos2(free.left(), free.bottom() - MARGIN - CHIP), pos2(free.right(), free.bottom() - MARGIN));
+    match PILL.with(Cell::get) {
+        Some(p) if p.intersects(row) => ROW - MARGIN,
+        _ => 0.0,
+    }
 }
 
 pub fn set_cover(r: Option<Rect>) {
@@ -559,12 +581,10 @@ pub struct Tag {
 
 /// Elements whose centre is on `pane` but not on `free` get a tag at the free part's edge,
 /// nearest to the element; tags within 24 of each other merge into one that counts.
-pub fn tags(pane: Rect, free: Rect, centres: impl IntoIterator<Item = (Pos2, [f32; 3])>) -> Vec<Tag> {
+pub fn tags(_pane: Rect, free: Rect, centres: impl IntoIterator<Item = (Pos2, [f32; 3])>) -> Vec<Tag> {
     let mut out: Vec<Tag> = vec![];
     for (c, to) in centres {
-        if !pane.contains(c) {
-            continue;
-        }
+        // a visible centre needs no tag; one under the card or off the pane gets it
         let Some(a) = crate::ai::ghost::edge_arrow(free, c, TAG_INSET) else { continue };
         match out.iter_mut().find(|t| (t.at - a.tip).length() < TAG_MERGE) {
             Some(t) => t.n += 1,
@@ -1065,7 +1085,7 @@ fn pill(
         (pos2(btn.left() - 8.0, btn.center().y), Align2::RIGHT_CENTER)
     };
     let _ = (st, rtl);
-    egui::Area::new(Id::new("ddc.ai.card.pill"))
+    let shown = egui::Area::new(Id::new("ddc.ai.card.pill"))
         .order(Order::Middle)
         .pivot(pivot)
         .fixed_pos(anchor)
@@ -1090,6 +1110,7 @@ fn pill(
                     });
                 });
         });
+    set_pill(Some(shown.response.rect));
 }
 
 /// After the views: draws the card or its button when the assistant floats.
@@ -1099,6 +1120,7 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context, area: Rect) {
     }
     let mut st = PANEL.with(|p| std::mem::take(&mut *p.borrow_mut()));
     set_cover(None);
+    set_pill(None);
     st.card.in_side = st.side_docked() && st.card.ready;
     let mut offline = vec![];
     if st.floating() && !app.chrome_clean() && area.width() > 1.0 {
