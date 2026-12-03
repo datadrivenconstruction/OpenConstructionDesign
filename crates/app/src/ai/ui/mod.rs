@@ -2296,13 +2296,14 @@ fn h_ask(a: &mut EditorApp) {
         } else if st.card.floating() {
             // Ctrl+J: open the folded card, then the input, then fold it again
             let n = st.log.len();
-            if !st.open {
-                st.set_open(a, true);
-            } else if st.card.folded_now {
-                st.card.apply(card::Cmd::Expand, n);
-            } else if st.composer_focused {
-                st.card.apply(card::Cmd::Collapse, n);
-                return;
+            match card::ctrl_j(st.open, st.card.folded_now, st.composer_focused) {
+                card::JKey::Open => st.set_open(a, true),
+                card::JKey::Expand => st.card.apply(card::Cmd::Expand, n),
+                card::JKey::Collapse => {
+                    st.card.apply(card::Cmd::Collapse, n);
+                    return;
+                }
+                card::JKey::FocusInput => {}
             }
             st.focus_input = true;
             st.tab = 0;

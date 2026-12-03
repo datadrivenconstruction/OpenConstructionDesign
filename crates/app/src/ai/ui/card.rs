@@ -553,35 +553,119 @@ pub struct Tag {
     pub at: Pos2,
     pub dir: egui::Vec2,
     pub n: usize,
+    /// Model centre of the first element the tag stands for.
+    pub to: [f32; 3],
 }
 
 /// Elements whose centre is on `pane` but not on `free` get a tag at the free part's edge,
 /// nearest to the element; tags within 24 of each other merge into one that counts.
-pub fn tags(pane: Rect, free: Rect, centres: impl IntoIterator<Item = Pos2>) -> Vec<Tag> {
+pub fn tags(pane: Rect, free: Rect, centres: impl IntoIterator<Item = (Pos2, [f32; 3])>) -> Vec<Tag> {
     let mut out: Vec<Tag> = vec![];
-    for c in centres {
+    for (c, to) in centres {
         if !pane.contains(c) {
             continue;
         }
         let Some(a) = crate::ai::ghost::edge_arrow(free, c, TAG_INSET) else { continue };
         match out.iter_mut().find(|t| (t.at - a.tip).length() < TAG_MERGE) {
             Some(t) => t.n += 1,
-            None if out.len() < TAG_MAX => out.push(Tag { at: a.tip, dir: a.dir, n: 1 }),
+            None if out.len() < TAG_MAX => out.push(Tag { at: a.tip, dir: a.dir, n: 1, to }),
             None => {}
         }
     }
     out
 }
 
+thread_local! {
+    /// A tag was clicked: the model point to bring into the free part.
+    static GOTO: Cell<Option<[f32; 3]>> = const { Cell::new(None) };
+}
+
+pub fn take_goto() -> Option<[f32; 3]> {
+    GOTO.with(Cell::take)
+}
+
 /// The tags over the drawing: a square with the count (none for one element) and the arrow.
+/// A click on one asks for the camera to bring its element into the free part.
 pub fn paint_tags(p: &egui::Painter, tags: &[Tag], fill: Color32, ink: Color32) {
+    let (click, at) = p.ctx().input(|i| (i.pointer.primary_clicked(), i.pointer.interact_pos()));
     for t in tags {
+        let hit = Rect::from_center_size(t.at, vec2(TAG, TAG));
+        if at.is_some_and(|a| hit.contains(a)) {
+            p.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+            if click {
+                GOTO.with(|g| g.set(Some(t.to)));
+                p.ctx().request_repaint();
+            }
+        }
         crate::ai::ghost::paint_arrow(p, &crate::ai::ghost::EdgeArrow { tip: t.at + t.dir * (TAG / 2.0 + 8.0), dir: t.dir }, fill);
         let r = Rect::from_center_size(t.at, vec2(TAG, TAG));
         p.rect_filled(r, 4.0, fill);
         if t.n > 1 {
             p.text(r.center(), egui::Align2::CENTER_CENTER, format!("+{}", t.n), egui::FontId::proportional(11.0), ink);
         }
+    }
+}
+
+// ---- keys -----------------------------------------------------------------------------------
+
+/// What Ctrl+J does to the floating card.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum JKey {
+    /// The assistant is closed: open it and focus the input.
+    Open,
+    /// Folded: open the card and focus the input.
+    Expand,
+    /// Open, focus elsewhere: focus the input.
+    FocusInput,
+    /// Focus in the input: fold.
+    Collapse,
+}
+
+pub fn ctrl_j(open: bool, folded: bool, composer_focused: bool) -> JKey {
+    if !open {
+        JKey::Open
+    } else if folded {
+        JKey::Expand
+    } else if composer_focused {
+        JKey::Collapse
+    } else {
+        JKey::FocusInput
+    }
+}
+
+/// What one Esc does inside the card, first match wins. None of them clears text or folds.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Esc {
+    CloseMenu,
+    ClosePreview,
+    Stop,
+    /// Focus goes back to the drawing.
+    Blur,
+    Nothing,
+}
+
+pub fn esc_step(menu_open: bool, preview_open: bool, running: bool, focus_in_card: bool) -> Esc {
+    if menu_open {
+        Esc::CloseMenu
+    } else if preview_open {
+        Esc::ClosePreview
+    } else if running {
+        Esc::Stop
+    } else if focus_in_card {
+        Esc::Blur
+    } else {
+        Esc::Nothing
+    }
+}
+
+/// The option an arrow key moves to from `cur` among `len`; the ends hold.
+pub fn next_option(len: usize, cur: usize, down: bool) -> usize {
+    if len == 0 {
+        0
+    } else if down {
+        (cur + 1).min(len - 1)
+    } else {
+        cur.saturating_sub(1)
     }
 }
 
@@ -636,6 +720,12 @@ pub(super) fn jump_pill(ui: &mut Ui, cx: &Cx<'_>, view: Rect, away: f32, log_len
 
 // ---- drawing --------------------------------------------------------------------------------
 
+/// The card's fill without its alpha: lines of the drawing never show through the text.
+pub fn solid_fill(th: &Theme) -> Color32 {
+    let [r, g, b, _] = th.c("bg.overlay").to_srgba_unmultiplied();
+    Color32::from_rgb(r, g, b)
+}
+
 /// The card's surface: shadow, fill, border, and a rectangle that takes the pointer so nothing
 /// under it sees a click, a drag or the wheel. `add` draws the content.
 pub fn shell<R>(ctx: &egui::Context, id: Id, th: &Theme, rect: Rect, add: impl FnOnce(&mut Ui) -> R) -> R {
@@ -660,7 +750,7 @@ fn shell_with<R>(
             ui.set_opacity(opacity);
             let p = ui.painter().clone();
             p.add(th.shadow(3).as_shape(rect, radius));
-            p.rect_filled(rect, radius, th.c("bg.overlay"));
+            p.rect_filled(rect, radius, solid_fill(th));
             p.rect_stroke(rect, radius, Stroke::new(1.0, th.c("border.overlay")), StrokeKind::Inside);
             ui.allocate_rect(rect, Sense::click());
             add(ui)
@@ -710,6 +800,7 @@ struct Out {
 }
 
 #[allow(clippy::too_many_arguments)]
+#[allow(clippy::too_many_arguments)]
 fn open_card(
     ctx: &egui::Context,
     st: &mut PanelUi,
@@ -721,17 +812,22 @@ fn open_card(
     area: Rect,
     prog: &Progress,
     out: &mut Out,
+    shown: f32,
+    closing: bool,
 ) {
     let (th, rtl) = (cx.th, ddc_ui::i18n::rtl());
     let mut place = st.card.prefs.place;
-    let shown = appear(ctx, th, true);
     // the height follows the content over 120 ms
     let content = ctx.animate_value_with_time(Id::new("ddc.ai.card.h"), content_height(ctx), motion(th, 0.12));
     let rect = match st.card.drag {
         Some(r) => r,
         None => rect_for(area, &place, content, rtl),
     };
-    set_cover(Some(rect));
+    // the free part is where the card stands, not where it is on its way to; a closing one covers nothing
+    if !closing {
+        set_cover(Some(rect));
+    }
+    let rect = rect.translate(vec2(0.0, (1.0 - shown) * 8.0));
     let id = Id::new("ddc.ai.card");
     let right = on_right(&place, rtl);
     st.card.in_card = true;
@@ -985,6 +1081,9 @@ fn pill(
 
 /// After the views: draws the card or its button when the assistant floats.
 pub fn frame(app: &mut EditorApp, ctx: &egui::Context, area: Rect) {
+    if let Some(p) = take_goto() {
+        bring_into_free(app, area, p);
+    }
     let mut st = PANEL.with(|p| std::mem::take(&mut *p.borrow_mut()));
     set_cover(None);
     st.card.in_side = st.side_docked() && st.card.ready;
@@ -995,6 +1094,18 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context, area: Rect) {
     PANEL.with(|p| *p.borrow_mut() = st);
     for id in offline {
         app.run(id);
+    }
+}
+
+/// Centre the drawing on a model point in the part of `area` the card leaves free; no zoom.
+fn bring_into_free(app: &mut EditorApp, area: Rect, p: [f32; 3]) {
+    let free = free_part(area);
+    if app.view3d {
+        let at = ddc_render::glam::Vec3::new(p[0], p[1], p[2] - app.ed.elevation as f32);
+        app.view.nav.centre_animated_in(&mut app.view.camera, at, area);
+    } else {
+        app.plan.center = ddc_geom::v2(f64::from(p[0]), f64::from(p[1]));
+        app.plan.shift_into(area, free);
     }
 }
 
@@ -1015,10 +1126,15 @@ fn draw(st: &mut PanelUi, app: &mut EditorApp, ctx: &egui::Context, area: Rect) 
         let (th, cat, icons) = (&sh.theme, &sh.cat, &mut sh.icons);
         let cx = Cx { th, cat, ed: &app.ed, view3d, palette_open };
         if folded {
-            appear(ctx, th, false);
+            let left = appear(ctx, th, false);
+            // the card fades out over the button for 160 ms
+            if left > 0.0 {
+                open_card(ctx, st, &cx, icons, &facts, &mut acts, &mut hot, area, &prog, &mut out, left, true);
+            }
             folded_card(ctx, st, &cx, icons, &facts, &mut acts, area, &prog, &mut out);
         } else {
-            open_card(ctx, st, &cx, icons, &facts, &mut acts, &mut hot, area, &prog, &mut out);
+            let shown = appear(ctx, th, true);
+            open_card(ctx, st, &cx, icons, &facts, &mut acts, &mut hot, area, &prog, &mut out, shown, false);
         }
     }
     super::SHOWN.with(|v| v.set(st.visible() && !folded));
