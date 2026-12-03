@@ -477,8 +477,6 @@ fn assemble(
         }
         None => (false, ed.model.to_bytes().map_err(|e| internal(format!("model: {e}")))?),
     };
-    // prices belong to the ERP: rates stay in the person's own file
-    let model_bytes = ddc_model::Model::bytes_without_rates(model_bytes).map_err(|e| internal(format!("model: {e}")))?;
     step("model", t, steps, progress);
     let no_work = || PubError { kind: "input", msg: "sheets and IFC need a work folder (not in the browser)".into(), details: None };
 

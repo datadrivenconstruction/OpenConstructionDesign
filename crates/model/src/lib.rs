@@ -744,16 +744,6 @@ impl Model {
             Error::Db(d) => Error::Corrupt(d.to_string()),
             e => e,
         };
-        let db = Self::raw_from_bytes(bytes).map_err(corrupt)?;
-        file::quick(&db).map_err(corrupt)?;
-        if let Some((t, row)) = finite::first_non_finite(&db)? {
-            return Err(Error::Corrupt(format!("non-finite number in {t}, row {row}")));
-        }
-        Self::adopt_conn(db, None, true)
-    }
-
-    /// The bytes of a `.ddc` file as a bare in-memory database, not checked and not migrated.
-    pub(crate) fn raw_from_bytes(bytes: &[u8]) -> Result<Connection, Error> {
         if !bytes.starts_with(b"SQLite format 3\0") || bytes.len() < 100 {
             return Err(Error::Corrupt("not a model file".into()));
         }
@@ -765,8 +755,13 @@ impl Model {
             }
         }
         let mut db = Connection::open_in_memory()?;
-        db.deserialize_read_exact(rusqlite::MAIN_DB, &buf[..], buf.len(), false)?;
-        Ok(db)
+        db.deserialize_read_exact(rusqlite::MAIN_DB, &buf[..], buf.len(), false)
+            .map_err(|e| corrupt(e.into()))?;
+        file::quick(&db).map_err(corrupt)?;
+        if let Some((t, row)) = finite::first_non_finite(&db)? {
+            return Err(Error::Corrupt(format!("non-finite number in {t}, row {row}")));
+        }
+        Self::adopt_conn(db, None, true)
     }
 
     /// The whole model as the bytes of a `.ddc` file (committed state; `from_bytes` reads it back).
