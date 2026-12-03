@@ -2149,7 +2149,7 @@ fn empty_hint(painter: &egui::Painter, rect: egui::Rect, t: &Tokens, select: boo
     let lines: Vec<_> =
         lines.into_iter().map(|l| painter.layout(l, body.clone(), t.text_dim, w - 32.0)).collect();
     let step = |g: &egui::Galley| 20.0 + (g.rows.len() as f32 - 1.0) * g.size().y / g.rows.len() as f32;
-    let h = 28.0 + lines.iter().map(|g| step(g)).sum::<f32>() + 16.0;
+    let h = 28.0 + lines.iter().map(|g| step(g)).sum::<f32>() + 20.0;
     let card = egui::Rect::from_min_size(
         egui::pos2(rect.center().x - w / 2.0, rect.top() + 24.0),
         Vec2::new(w, h),
