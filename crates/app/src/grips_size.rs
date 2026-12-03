@@ -113,7 +113,7 @@ fn place(m: &Model, kind: Kind, id: i64) -> Result<Option<Place>, Error> {
 }
 
 pub fn grips(m: &Model, kind: Kind, id: i64, out: &mut Vec<Grip>) -> Result<(), Error> {
-    if let Some(p) = place(m, kind, id)? {
+    if let Some(p) = place(m, kind, id)?.filter(|_| id < 0) {
         out.extend(p.sides().map(|k| Grip {
             kind,
             id,
