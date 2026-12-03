@@ -799,21 +799,32 @@ fn check(p: &Picture, place: &str, f: &mut Faults) {
     }
 }
 
-/// A line of the list: kind, the two things (or the number of small buttons), languages, reason,
-/// who repairs it.
+/// The lists of what main has too: windows that meet, buttons under the hit size, views with too
+/// little free area. A line: kind, the two things (or the number of small buttons), languages,
+/// reason or broken rule, who repairs it.
+const LISTS: [(&str, &[&str]); 3] = [
+    (
+        include_str!("overlap_known.txt"),
+        &["cross", "covered", "outside"],
+    ),
+    (include_str!("overlap_small.txt"), &["small"]),
+    (include_str!("overlap_room.txt"), &["view"]),
+];
+
 struct Known {
     key: Key,
     langs: Vec<String>,
 }
 
 fn known() -> Vec<Known> {
-    include_str!("overlap_known.txt")
-        .lines()
-        .map(str::trim)
-        .filter(|l| !l.is_empty() && !l.starts_with('#'))
-        .map(|l| {
+    LISTS
+        .iter()
+        .flat_map(|(text, kinds)| text.lines().map(move |l| (l.trim(), *kinds)))
+        .filter(|(l, _)| !l.is_empty() && !l.starts_with('#'))
+        .map(|(l, kinds)| {
             let f: Vec<&str> = l.split(';').map(str::trim).collect();
             assert_eq!(f.len(), 6, "kind;a;b;languages;reason;who repairs it: {l}");
+            assert!(kinds.contains(&f[0]), "in the wrong list: {l}");
             assert!(
                 !f[4].is_empty() && !f[5].is_empty() && f[5] != "?",
                 "every line names its owner: {l}"
