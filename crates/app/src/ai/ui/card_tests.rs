@@ -200,7 +200,7 @@ fn step_frames(
     screen: Rect,
     events: Vec<egui::Event>,
     time: f64,
-    ui: impl FnOnce(&egui::Context),
+    ui: impl FnMut(&egui::Context),
 ) {
     let input = egui::RawInput {
         screen_rect: Some(screen),

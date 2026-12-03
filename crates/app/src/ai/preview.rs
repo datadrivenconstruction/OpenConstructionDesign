@@ -862,7 +862,7 @@ pub fn paint_plan(p: &Painter, rect: Rect, ed: &Editor, _t: &Tokens, to_s: &dyn 
     paint_loose_hot(p, ed, &hot, shown().as_deref(), ov, to_s);
     if super::ui::card::cover().is_some() {
         let z = ed.elevation as f32;
-        let picks = ed.selection.iter().take(200).filter_map(|s| {
+        let picks = ed.selection.iter().take(SELECTED_TAGS).filter_map(|s| {
             let pts: Vec<V2> = crate::selection::outlines(ed, *s).into_iter().flatten().collect();
             let first = *pts.first()?;
             let (lo, hi) = pts.iter().fold((first, first), |(a, b), p| {
@@ -1081,6 +1081,9 @@ fn paint_covered(
     super::ui::card::paint_tags_in(p, &found, ov.ai_accent, ov.accent_ink, Some(view));
 }
 
+/// Selected elements looked at per frame: each one is searched for in the whole level.
+const SELECTED_TAGS: usize = 64;
+
 /// The tag of selected elements the card covers; one off the pane gets none.
 fn paint_selected(p: &Painter, pane: Rect, in_3d: bool, ov: &Palette, at: Vec<(Pos2, [f32; 3])>) {
     let Some(card) = super::ui::card::cover() else {
@@ -1094,7 +1097,8 @@ fn paint_selected(p: &Painter, pane: Rect, in_3d: bool, ov: &Palette, at: Vec<(P
 
 /// In 3D: the selection (its box is in the scene frame) under the card gets a tag.
 pub fn paint_selected_3d(app: &crate::shell::EditorApp, ctx: &egui::Context) {
-    if super::ui::card::cover().is_none() || app.ed.selection.is_empty() || !SHOWN.with(|s| s.borrow().in_3d) {
+    let n = app.ed.selection.len();
+    if super::ui::card::cover().is_none() || n == 0 || n > SELECTED_TAGS || !SHOWN.with(|s| s.borrow().in_3d) {
         return;
     }
     let (Some(rect), Some(b)) = (app.view.frame_rect(), crate::view_cmds::selection_box(app)) else {
