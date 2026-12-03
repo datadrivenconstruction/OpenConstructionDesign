@@ -1,4 +1,4 @@
-# Temporary branch, never merged: three Linux test shards with and without the Vulkan software driver.
+# Temporary branch, never merged: the other Linux test jobs that can draw, with the Vulkan software driver.
 name: ci
 on:
   workflow_dispatch:
@@ -12,14 +12,22 @@ env:
 
 jobs:
   probe:
-    name: driver ${{ matrix.driver }} ${{ matrix.shard }}
+    name: driver ${{ matrix.driver }} ${{ matrix.unit.crate }} ${{ matrix.unit.shard }} ${{ matrix.unit.tier }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        driver: ["on", "off"]
-        shard: ["1/8", "2/8", "4/8"]
+        driver: ["on"]
+        unit:
+          - {crate: ddc-render, tier: fast}
+          - {crate: ddc-render, tier: heavy}
+          - {crate: ddc-cli, tier: fast}
+          - {crate: ddc-app, shard: 3/8, tier: fast}
+          - {crate: ddc-app, shard: 5/8, tier: fast}
+          - {crate: ddc-app, shard: 6/8, tier: fast}
+          - {crate: ddc-app, shard: 7/8, tier: fast}
+          - {crate: ddc-app, shard: 8/8, tier: fast}
     steps:
       - uses: actions/checkout@v4
       - name: take the driver out
@@ -31,12 +39,11 @@ jobs:
           git diff --stat; git diff
       - uses: ./.github/actions/crate-test
         with:
-          crate: ddc-app
-          shard: ${{ matrix.shard }}
-          tier: fast
+          crate: ${{ matrix.unit.crate }}
+          shard: ${{ matrix.unit.shard }}
+          tier: ${{ matrix.unit.tier }}
       - name: adapter
         if: always()
         run: |
           dpkg -l | grep -E 'mesa-vulkan|libvulkan1|mesa-libgallium' || true
           ls /usr/share/vulkan/icd.d 2>/dev/null || true
-          cargo test -q -p ddc-app --locked --test offscreen_3d -- --nocapture 2>&1 | grep -E 'adapter:|textureLoad|panicked|test result' || true
