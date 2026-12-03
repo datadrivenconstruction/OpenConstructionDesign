@@ -486,8 +486,8 @@ extrude Panel rect(Left, Wall + Gap, Right, Wall + Gap + Depth) z(Elevation, Ele
 sweep Supply circle(0, 0, Pipe) path(Left + 30mm, Wall + Gap + Depth / 2, Elevation, Left + 30mm, Wall + Gap + Depth / 2, 30mm, Left + 30mm, Wall, 30mm) mat(Steel) show(3d, elev)
 sweep Return circle(0, 0, Pipe) path(Right - 30mm, Wall + Gap + Depth / 2, Elevation, Right - 30mm, Wall + Gap + Depth / 2, 30mm, Right - 30mm, Wall, 30mm) mat(Steel) show(3d, elev)
 symbol rect(Left, Wall + Gap, Right, Wall + Gap + Depth)
-connector Supply pipe heating at(Left + 30mm, Wall, 30mm) dir(0, -1, 0) size(15mm)
-connector Return pipe heating at(Right - 30mm, Wall, 30mm) dir(0, -1, 0) size(15mm)
+connector Supply pipe heating inlet at(Left + 30mm, Wall, 30mm) dir(0, -1, 0) size(15mm)
+connector Return pipe heating outlet at(Right - 30mm, Wall, 30mm) dir(0, -1, 0) size(15mm)
 ---
 ddcf 2
 family Generic Box
@@ -537,7 +537,7 @@ revolve Neck rect(0, 0mm, NeckD / 2, NeckH) mat(Finish) show(3d, elev)
 symbol rect(-Size / 2, -Size / 2, Size / 2, Size / 2)
 symbol line(-Size / 2, -Size / 2, Size / 2, Size / 2) show(medium, fine)
 symbol line(-Size / 2, Size / 2, Size / 2, -Size / 2) show(medium, fine)
-connector Air duct at(0, 0, NeckH) dir(0, 0, 1) size(NeckD)
+connector Air duct inlet at(0, 0, NeckH) dir(0, 0, 1) size(NeckD)
 ---
 ddcf 2
 family Exhaust Grille
@@ -565,7 +565,7 @@ extrude Plate rect(-Size / 2, -Size / 2, Size / 2, Size / 2) z(-Face, 0mm) mat(F
 revolve Neck rect(0, 0mm, NeckD / 2, NeckH) mat(Finish) show(3d, elev)
 symbol rect(-Size / 2, -Size / 2, Size / 2, Size / 2)
 symbol line(-Size / 2, 0mm, Size / 2, 0mm) show(medium, fine)
-connector Air duct at(0, 0, NeckH) dir(0, 0, 1) size(NeckD)
+connector Air duct outlet at(0, 0, NeckH) dir(0, 0, 1) size(NeckD)
 ---
 ddcf 2
 family Air Handling Unit
@@ -601,8 +601,8 @@ extrude HandleA rect(-80mm, -Width / 2, -60mm, -Width / 2 + 20mm) z(Height / 2 -
 extrude HandleB rect(60mm, -Width / 2, 80mm, -Width / 2 + 20mm) z(Height / 2 - 150mm, Height / 2 + 150mm) mat(Casing) show(fine, 3d, elev)
 symbol rect(-Length / 2, -Width / 2, Length / 2, Width / 2)
 symbol line(-Length / 2, -Width / 2, Length / 2, Width / 2) show(medium, fine)
-connector Supply duct supply_air at(Length / 4, 0, Height) dir(0, 0, 1) size(PortD)
-connector Return duct return_air at(-Length / 4, 0, Height) dir(0, 0, 1) size(PortD)
+connector Supply duct supply_air outlet at(Length / 4, 0, Height) dir(0, 0, 1) size(PortD)
+connector Return duct return_air inlet at(-Length / 4, 0, Height) dir(0, 0, 1) size(PortD)
 ---
 ddcf 2
 family VAV Box
@@ -634,7 +634,7 @@ sweep Collar circle(0, 0, InletD / 2) path(-Length / 2, 0, Drop + Height / 2, -L
 extrude Actuator rect(-Length / 2 + 100mm, Width / 2 - 15mm, -Length / 2 + 260mm, Width / 2) z(Drop + 60mm, Drop + Height - 60mm) mat(Casing) show(medium, fine, 3d, elev)
 symbol rect(-Length / 2, -Width / 2, Length / 2, Width / 2)
 symbol line(-Length / 2, 0mm, Length / 2, 0mm) show(medium, fine)
-connector Inlet duct supply_air at(-Length / 2, 0, Drop + Height / 2) dir(-1, 0, 0) size(InletD)
+connector Inlet duct supply_air inlet at(-Length / 2, 0, Drop + Height / 2) dir(-1, 0, 0) size(InletD)
 ---
 ddcf 2
 family Fan Coil Unit
@@ -668,8 +668,8 @@ extrude SlatB rect(-Length / 2 + 80mm, -Width / 2 + 260mm, Length / 2 - 80mm, -W
 extrude SlatC rect(-Length / 2 + 80mm, -Width / 2 + 340mm, Length / 2 - 80mm, -Width / 2 + 360mm) z(0mm, 20mm) mat(Casing) show(medium, fine, 3d, elev)
 symbol rect(-Length / 2, -Width / 2, Length / 2, Width / 2)
 symbol line(-Length / 2, -Width / 2, Length / 2, Width / 2) show(medium, fine)
-connector Supply duct supply_air at(Length / 4, 0, Height) dir(0, 0, 1) size(PortD)
-connector Return duct return_air at(-Length / 4, 0, Height) dir(0, 0, 1) size(PortD)
+connector Supply duct supply_air outlet at(Length / 4, 0, Height) dir(0, 0, 1) size(PortD)
+connector Return duct return_air inlet at(-Length / 4, 0, Height) dir(0, 0, 1) size(PortD)
 ---
 ddcf 2
 family Socket Outlet
@@ -2294,7 +2294,7 @@ extrude Canopy rect(Left, Front, Right, Back) z(Elevation, Elevation + Canopy) m
 extrude Chimney rect(-Chimney / 2, Back - Chimney, Chimney / 2, Back) z(Elevation + Canopy, Elevation + Canopy + ChimneyH) mat(Casing) show(3d, elev)
 symbol rect(Left, Front, Right, Back) show(medium, fine)
 symbol rect(-Chimney / 2, Back - Chimney, Chimney / 2, Back)
-connector Exhaust duct exhaust_air at(0, Back - Chimney / 2, Elevation + Canopy + ChimneyH) dir(0, 0, 1) size(Duct)
+connector Exhaust duct exhaust_air outlet at(0, Back - Chimney / 2, Elevation + Canopy + ChimneyH) dir(0, 0, 1) size(Duct)
 connector Power conduit power at(0, Back, Elevation + Canopy + ChimneyH - 100mm) dir(0, 1, 0) size(20mm)
 ---
 ddcf 2
@@ -2959,8 +2959,8 @@ extrude Intake rect(Left + 100mm, Front - 20mm, Right - 100mm, Front) z(Height -
 symbol rect(Left, Front, Right, Back)
 symbol line(Left, Front, Right, Back) show(medium, fine)
 symbol line(Left, Back, Right, Front) show(medium, fine)
-connector CHWS pipe chilled_water at(-Width / 4, Front, SupplyZ) dir(0, -1, 0) size(PortD)
-connector CHWR pipe chilled_water at(Width / 4, Front, ReturnZ) dir(0, -1, 0) size(PortD)
+connector CHWS pipe chilled_water inlet at(-Width / 4, Front, SupplyZ) dir(0, -1, 0) size(PortD)
+connector CHWR pipe chilled_water outlet at(Width / 4, Front, ReturnZ) dir(0, -1, 0) size(PortD)
 ---
 ddcf 2
 family Chiller
@@ -3000,8 +3000,8 @@ extrude Fan2 circle(Length / 4, 0, Fan / 2) z(Height, Height + FanH) mat(Guard) 
 symbol rect(Left, Front, Right, Back)
 symbol circle(-Length / 4, 0, Fan / 2) show(medium, fine)
 symbol circle(Length / 4, 0, Fan / 2) show(medium, fine)
-connector CHWS pipe chilled_water at(Left + 400mm, Front, SupplyZ) dir(0, -1, 0) size(PortD)
-connector CHWR pipe chilled_water at(Left + 900mm, Front, ReturnZ) dir(0, -1, 0) size(PortD)
+connector CHWS pipe chilled_water outlet at(Left + 400mm, Front, SupplyZ) dir(0, -1, 0) size(PortD)
+connector CHWR pipe chilled_water inlet at(Left + 900mm, Front, ReturnZ) dir(0, -1, 0) size(PortD)
 ---
 ddcf 2
 family UPS
@@ -3177,8 +3177,8 @@ extrude Support circle(0, 0, Diameter / 2 - 40mm) z(0mm, Skirt) mat(Finish) show
 symbol circle(0, 0, Diameter / 2)
 symbol line(-Diameter / 2, 0mm, Diameter / 2, 0mm) show(medium, fine)
 symbol line(0mm, -Diameter / 2, 0mm, Diameter / 2) show(medium, fine)
-connector Inlet pipe heating at(Diameter / 2, 0, Skirt + Height - 300mm) dir(1, 0, 0) size(Port)
-connector Outlet pipe heating at(Diameter / 2, 0, Skirt + 300mm) dir(1, 0, 0) size(Port)
+connector Inlet pipe heating inlet at(Diameter / 2, 0, Skirt + Height - 300mm) dir(1, 0, 0) size(Port)
+connector Outlet pipe heating outlet at(Diameter / 2, 0, Skirt + 300mm) dir(1, 0, 0) size(Port)
 ---
 ddcf 2
 family Heat Exchanger
