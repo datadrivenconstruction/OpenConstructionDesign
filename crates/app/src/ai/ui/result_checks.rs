@@ -76,7 +76,7 @@ pub fn sync(st: &mut State, app: &mut EditorApp, r: &ResultInfo, open: bool) {
             .is_ok_and(|n| n <= AUTO_MAX)
     };
     // a big model is checked when the tab opens or a person asks, never while they edit
-    let go = st.again || small() || (open && (first || st.took < FAST));
+    let go = st.again || (open && small()) || (open && (first || st.took < FAST));
     st.seen = Some(now);
     if go {
         st.again = false;
