@@ -78,5 +78,8 @@
   "ce.laying.conduit_wall": "In a pipe, in a wall",
   "ce.laying.clipped": "Clipped, open",
   "ce.laying.tray": "Cable tray, in air",
-  "ce.laying.ground": "In the ground"
+  "ce.laying.ground": "In the ground",
+  "ce.assume.tray": "Counted as a solid tray (IEC 60364-5-52, method C): the smaller, safer currents.",
+  "ce.assume.ground": "Laid directly in the ground (IEC 60364-5-52, method D2). The temperature here is that of the soil.",
+  "ce.assume.ground3": "The IEC tables here have no checked values for three phases in the ground. Choose another laying method or split the circuit."
 }

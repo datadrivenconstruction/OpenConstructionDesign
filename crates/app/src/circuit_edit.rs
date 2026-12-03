@@ -281,6 +281,16 @@ fn standard_row(ui: &mut egui::Ui, cx: &Cx, std: Standard, acts: &mut Vec<Act>) 
     });
 }
 
+/// What the IEC tables assume about the laying of a circuit, as a catalog key.
+fn assumed(std: Standard, s: &CircuitSpec) -> Option<&'static str> {
+    match (std, s.laying.as_str(), s.poles) {
+        (Standard::Iec, "tray", _) => Some("ce.assume.tray"),
+        (Standard::Iec, "ground", 3) => Some("ce.assume.ground3"),
+        (Standard::Iec, "ground", _) => Some("ce.assume.ground"),
+        _ => None,
+    }
+}
+
 fn list_row(ui: &mut egui::Ui, cx: &Cx, selected: bool, r: &Row) -> egui::Response {
     let th = cx.th;
     let d = th.d();
@@ -442,6 +452,9 @@ fn form(
         let cur = rules.laying.iter().position(|l| l.id == d.spec.laying).unwrap_or(0);
         let i = pick(ui, cx, "laying", &cat.t("ce.f.laying"), cur, &names);
         d.spec.laying = rules.laying[i].id.clone();
+        if let Some(k) = assumed(std, &d.spec) {
+            ui.add(egui::Label::new(RichText::new(cat.t(k)).color(th.sem().text_secondary)).wrap());
+        }
 
         num(ui, cx, "ambient", &cat.t("ce.f.ambient"), &mut d.spec.ambient_c, 0, (-40.0, 100.0), "°C");
         let mut g = d.spec.grouped as f64;
@@ -706,6 +719,37 @@ mod tests {
                 assert_ne!(&c.t(k), k, "{k} missing in {lang:?}");
             }
         }
+    }
+
+    #[test]
+    fn the_form_says_what_the_iec_tables_assume() {
+        use ddc_ui::i18n::{Catalog, Lang};
+        let (ed, id) = with_circuit();
+        let mut s = draft_of(&ed, id).0.to_spec();
+        let mut seen = vec![];
+        for (laying, poles) in [("tray", 1), ("ground", 1), ("ground", 3), ("clipped", 1)] {
+            (s.laying, s.poles) = (laying.into(), poles);
+            assert_eq!(assumed(Standard::Pue, &s), None);
+            seen.extend(assumed(Standard::Iec, &s));
+        }
+        assert_eq!(seen, ["ce.assume.tray", "ce.assume.ground", "ce.assume.ground3"]);
+        for lang in [Lang::En, Lang::De, Lang::Es, Lang::Ar, Lang::Ja, Lang::Ru] {
+            let c = Catalog::new(lang);
+            assert!(seen.iter().all(|k| c.t(k) != *k), "{lang:?}");
+        }
+    }
+
+    #[test]
+    fn a_new_project_sizes_cables_by_iec_and_an_old_one_by_pue() {
+        for lang in [ddc_ui::i18n::Lang::En, ddc_ui::i18n::Lang::Ru] {
+            let ed = Editor::new_in_memory_in(lang).unwrap();
+            assert_eq!(ed.model.elec_standard().unwrap(), Standard::Iec, "{lang:?}");
+        }
+        // an old project has no setting: it reads as PUE, and an editor over it changes nothing
+        let mut old = ddc_model::Model::open(":memory:").unwrap();
+        old.add_level("L1", 0.0).unwrap();
+        assert_eq!(old.elec_standard().unwrap(), Standard::Pue);
+        assert_eq!(Editor::seeded(old).unwrap().model.elec_standard().unwrap(), Standard::Pue);
     }
 
     #[test]

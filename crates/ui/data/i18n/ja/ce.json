@@ -78,5 +78,8 @@
  "ce.laying.conduit_wall": "配管内、壁内",
  "ce.laying.clipped": "クリップ留め、露出",
  "ce.laying.tray": "ケーブルトレイ、気中",
- "ce.laying.ground": "地中"
+ "ce.laying.ground": "地中",
+ "ce.assume.tray": "穴のないトレイとして計算します(IEC 60364-5-52、方法C)。小さく安全側の電流値です。",
+ "ce.assume.ground": "地中に直接埋設(IEC 60364-5-52、方法D2)。ここの温度は土の温度です。",
+ "ce.assume.ground3": "地中の三相については、確認済みのIEC値がここにはありません。別の敷設方法を選ぶか、回路を分けてください。"
 }
