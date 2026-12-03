@@ -419,3 +419,26 @@ fn reexport_never_repeats_an_array_formula_in_its_other_cells() {
     }
     assert!(bad.is_empty(), "{bad:#?}");
 }
+
+#[test]
+fn empty_cell_of_an_array_formula_is_refused_by_name() {
+    let mut fx = fixture();
+    let walls = fx.walls;
+    let p0 = first(&fx.m, "xs19_arre0");
+    let p1 = edited(&p0, "xs19_arre1", false, move |n, g, ws| {
+        if n == WALLS {
+            let c = col_of(g, "height");
+            array_over_walls(g, walls, ws, c, "{=TRANSPOSE({4,5,6})}", [4.0, 5.0, 6.0]);
+            let r = walls.map(|w| row_of(g, w)).into_iter().max().unwrap();
+            ws.write_blank(r, c, &rust_xlsxwriter::Format::new().set_bold()).unwrap();
+        }
+    });
+    let g = grid(&p0, WALLS);
+    let row = walls.map(|w| row_of(&g, w)).into_iter().max().unwrap() + 1;
+    let rep = import_xlsx(&mut fx.m, &p1).unwrap();
+    let bad: Vec<_> = rep.rejected.iter().filter(|r| match_template(msg::NO_CALC.1, &r.reason).is_some()).collect();
+    assert_eq!(bad.len(), 1, "{:?}", rep.rejected);
+    assert_eq!((bad[0].sheet.as_str(), bad[0].row), (WALLS, row));
+    assert!(bad[0].reason.contains("=TRANSPOSE({4,5,6})"), "{}", bad[0].reason);
+    assert_eq!(height(&fx.m, walls[2]), 3.0);
+}
