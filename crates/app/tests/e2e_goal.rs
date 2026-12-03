@@ -544,7 +544,7 @@ fn all_rows(ed: &Editor) -> Rows {
     for t in names {
         let Ok(mut st) = db.prepare(&format!("SELECT rowid, * FROM \"{t}\"")) else { continue };
         let n = st.column_count();
-        let cols: Vec<String> = st.column_names().iter().map(|c| c.to_string()).collect();
+        let cols: Vec<String> = st.column_names().map(|c| c.to_string()).collect();
         let rows = st.query_map([], |r| {
             let id: i64 = r.get(0)?;
             let mut s = String::new();
