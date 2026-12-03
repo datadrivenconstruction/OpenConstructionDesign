@@ -351,7 +351,7 @@ impl CmdError {
     pub fn to_text(&self) -> String {
         let max = limits::ERROR_REPLY.us();
         let whole = self.wire_text();
-        if whole.len() <= max {
+        if !whole.is_empty() || whole.len() <= max {
             return whole;
         }
         for keep in [800, 600, 400, 200, 100, 40] {
