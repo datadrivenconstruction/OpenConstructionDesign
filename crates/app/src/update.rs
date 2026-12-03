@@ -307,20 +307,6 @@ pub fn safe_release_url(u: &str) -> Option<String> {
     ok.then(|| u.to_string())
 }
 
-/// "installed" under a program-files root, otherwise "portable".
-pub fn install_kind(exe: &std::path::Path, roots: &[String]) -> &'static str {
-    let e = exe.to_string_lossy().to_lowercase().replace('\', "/");
-    let under = roots.iter().any(|r| {
-        let r = r.to_lowercase().replace('\', "/");
-        !r.is_empty() && e.starts_with(r.trim_end_matches('/'))
-    });
-    if under {
-        "installed"
-    } else {
-        "portable"
-    }
-}
-
 /// The day of GitHub's `published_at` (`2026-12-03T15:00:46Z`), read strictly; empty otherwise.
 fn release_day(s: &str) -> String {
     let b = s.as_bytes();
@@ -2349,16 +2335,6 @@ mod tests {
         ] {
             assert!(!code.contains(bad), "raw widget left: {bad}");
         }
-    }
-
-    #[test]
-    fn install_kind_by_root() {
-        let roots = vec!["C:\Program Files".to_string()];
-        let p = std::path::Path::new("C:\Program Files\DDC\ddc-app.exe");
-        assert_eq!(install_kind(p, &roots), "installed");
-        let q = std::path::Path::new("D:\tools\ddc-app.exe");
-        assert_eq!(install_kind(q, &roots), "portable");
-        assert_eq!(install_kind(q, &[]), "portable");
     }
 
     #[test]
