@@ -954,6 +954,9 @@ fn check_messages_use_only_slots_their_rules_pass() {
     let mut seen = 0;
     for lang in std::fs::read_dir(dir).unwrap() {
         let lang = lang.unwrap().path();
+        if !lang.is_dir() {
+            continue; // commands.en.json and ui.en.json sit beside the language folders
+        }
         for f in std::fs::read_dir(&lang).unwrap() {
             let f = f.unwrap().path();
             if f.extension().is_none_or(|e| e != "json") {
