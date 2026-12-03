@@ -6736,6 +6736,19 @@ fn where_is_win(lang: Lang) {
 
 en_ru!(where_is_win, where_is_win_en, where_is_win_ru);
 
+/// The ERP answer: a picked line with a refused file above it, and nothing received yet.
+fn erp_answer_win(lang: Lang) {
+    for full in [true, false] {
+        let mut app = crate::erp_exchange::tests::app_for_layout(lang, full);
+        let p = probe("erp_answer", |ctx| crate::erp_exchange::frame(&mut app, ctx));
+        let tag = format!("erp_answer full={full} {lang:?}");
+        assert_contract(&tag, &p, false);
+        assert_language(&tag, &p, lang);
+    }
+}
+
+en_ru!(erp_answer_win, erp_answer_win_en, erp_answer_win_ru);
+
 /// Drawing set dialog on a one-room model: options, the sheet list it will make, the footer;
 /// nothing clipped, every control labelled, in the probe's language.
 fn drawing_set(lang: Lang) {
