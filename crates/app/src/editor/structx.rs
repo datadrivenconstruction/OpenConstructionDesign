@@ -271,6 +271,29 @@ impl Editor {
             .filter(|(s, d)| matches!(s, Sel::Ext(c, _) if *c == EXT_REBAR) && *d <= self.tool.radius * 0.5)
     }
 
+    /// An analytical column, beam or brace within half the pick radius. Its line runs inside the
+    /// member's body, so it is asked before any body; panels are left to [`Self::hosted_pick`].
+    pub(super) fn axis_pick(&self, p: V2) -> Option<(Sel, f64)> {
+        if !self.hosted.analytical {
+            return None;
+        }
+        let line = |id| {
+            crate::rebar_scene::an_split(id).is_some_and(|k| matches!(k.0, "column" | "beam" | "brace"))
+        };
+        self.struct_fp
+            .items
+            .iter()
+            .filter(|(c, id, _)| *c == EXT_ANALYTICAL && line(*id))
+            .flat_map(|(c, id, rings)| rings.iter().filter(|o| o.len() >= 2).map(|o| (Sel::Ext(*c, *id), o)))
+            .map(|(s, o)| {
+                // a column is a small closed mark: its middle counts too
+                let closed = o.len() > 3 && (o[0] - o[o.len() - 1]).len() < 1e-9;
+                (s, if closed && inside_poly(p, o) { 0.0 } else { ring_dist(p, o, true) })
+            })
+            .filter(|x| x.1 <= self.tool.radius * 0.5)
+            .min_by(|a, b| a.1.total_cmp(&b.1))
+    }
+
     fn fp_pick(&self, p: V2, hosted: bool) -> Option<(Sel, f64)> {
         let r = self.tool.radius;
         let mut best: Option<(Sel, f64, f64)> = None;

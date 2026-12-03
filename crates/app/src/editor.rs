@@ -1546,6 +1546,10 @@ impl Editor {
         }
         let f = |c: Option<(Sel, f64)>| c.filter(|c| ok(c.0));
         let far = |s: Sel| (s, f64::MAX);
+        // a shown axis lies in the middle of its member: a click right on it takes the axis
+        if let Some((s, _)) = f(self.axis_pick(p)) {
+            return Some(s);
+        }
         let cw = f(self.cw_pick(p).filter(|c| !matches!(c.0, Sel::Slab(_))))
             .or_else(|| f(self.struct_pick(p)))
             .or_else(|| f(self.big.plan_pick(self.level, p, self.tool.radius)))
