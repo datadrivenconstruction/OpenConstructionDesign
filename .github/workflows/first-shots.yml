@@ -46,7 +46,44 @@ jobs:
             printf 'size %s\nlang en\ntheme dark\nonboard 0\nframes 6\nshot small-wizard.png\n' "$s" > shots/small.txt
             timeout 180 target/debug/ddc-app.exe --ui-shot shots/small.txt > shots/small.log 2>&1 || true
           done
+          for y in 0 -0.012 -0.3; do
+            n=wall${y#-}
+            printf 'size 1400x900
+lang en
+theme light
+mode wall
+view 3,0,80
+at 0,0
+at 5,%s
+key escape
+key escape
+mode select
+frames 6
+shot %s.png
+save %s.ddc
+' "$y" "$n" "$n" > "shots/$n.txt"
+            timeout 180 target/debug/ddc-app.exe --ui-shot "shots/$n.txt" > "shots/$n.log" 2>&1 || true
+            python -c "import sqlite3,sys;c=sqlite3.connect(sys.argv[1]);t=[r[0] for r in c.execute(\"select name from sqlite_master where type='table' and name like '%wall%'\")];print(t);[print(x,c.execute('select * from '+x+' limit 3').fetchall()) for x in t]" "shots/$n.ddc" > "shots/$n.rows.txt" 2>&1 || true
+          done
           ls shots
+      - shell: pwsh
+        continue-on-error: true
+        run: |
+          Set-DisplayResolution -Width 1280 -Height 720 -Force
+          Start-Sleep 5
+          Add-Type -AssemblyName System.Windows.Forms,System.Drawing
+          $s = [System.Windows.Forms.Screen]::PrimaryScreen
+          "screen $($s.Bounds) free $($s.WorkingArea)" | Tee-Object shots/desktop.txt
+          $p = Start-Process target/debug/ddc-app.exe -PassThru
+          Start-Sleep 60
+          $b = New-Object System.Drawing.Bitmap $s.Bounds.Width, $s.Bounds.Height
+          [System.Drawing.Graphics]::FromImage($b).CopyFromScreen(0, 0, 0, 0, $b.Size)
+          $b.Save("$PWD/shots/desktop1280.png")
+          Add-Type 'using System;using System.Runtime.InteropServices;public class R{[StructLayout(LayoutKind.Sequential)]public struct T{public int l,t,r,b;}[DllImport("user32.dll")]public static extern bool GetWindowRect(IntPtr h,out T r);}'
+          $p.Refresh(); $r = New-Object R+T
+          [R]::GetWindowRect($p.MainWindowHandle, [ref]$r) | Out-Null
+          "window $($r.l) $($r.t) $($r.r) $($r.b)" | Tee-Object -Append shots/desktop.txt
+          Stop-Process -Id $p.Id -Force
       - uses: actions/upload-artifact@v4
         if: always()
         with:
