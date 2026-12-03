@@ -174,3 +174,38 @@ fn every_empty_quantity_has_a_reason_and_a_filled_one_has_none() {
     assert!(of("Slab").volume_m3.is_some() && of("Wall").volume_m3.is_some());
     assert!(of("Room").area_m2.is_some() && of("Stair").volume_m3.is_some());
 }
+
+#[test]
+fn a_layered_wall_weighs_its_layers_or_says_no_density() {
+    let spec = |n: &str, d: Option<f64>| ddc_model::MaterialSpec {
+        name: n.into(),
+        color: None,
+        hatch: "none".into(),
+        density: d,
+        conductivity: None,
+        specific_heat: None,
+        note: String::new(),
+    };
+    let wall = |m: &mut Model, lv: i64, name: &str, mats: [&str; 2]| {
+        let layers = mats.map(|n| LayerSpec { material: n.into(), thickness: 0.1 });
+        let wt = m.add_wall_type(name, &layers).unwrap();
+        m.add_wall(&WallSpec { a: (0.0, 0.0), b: (8.0, 0.0), level: lv, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: None }).unwrap();
+    };
+    let (mut m, lv) = base();
+    m.add_material(&spec("Dicht", Some(2000.0))).unwrap();
+    m.add_material(&spec("Leicht", Some(500.0))).unwrap();
+    m.add_material(&spec("Unbekannt", None)).unwrap();
+    wall(&mut m, lv, "known", ["Dicht", "Leicht"]);
+    let r = &rows_of(&mut m, "IfcWall")[0];
+    // 0.1 m of each: 8 x 3 x 0.1 = 2.4 m3 per layer
+    assert!(near(r.weight_kg, 2.4 * 2000.0 + 2.4 * 500.0), "{:?}", r.weight_kg);
+    assert!(reason_of(r, "weight_kg").is_none());
+
+    let (mut m, lv) = base();
+    m.add_material(&spec("Dicht", Some(2000.0))).unwrap();
+    m.add_material(&spec("Unbekannt", None)).unwrap();
+    wall(&mut m, lv, "partly", ["Dicht", "Unbekannt"]);
+    let r = &rows_of(&mut m, "IfcWall")[0];
+    assert!(r.weight_kg.is_none());
+    assert_eq!(reason_of(r, "weight_kg").as_deref(), Some("no_density"));
+}
