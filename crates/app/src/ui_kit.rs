@@ -214,7 +214,7 @@ pub fn heading_keyed(ui: &mut egui::Ui, state_key: &str, text: &str, count: Opti
     ));
     let mut job = egui::text::LayoutJob::default();
     job.append(
-        &ddc_ui::rtl::display(&text.to_uppercase()),
+        &text.to_uppercase(),
         0.0,
         egui::TextFormat {
             font_id: f,
