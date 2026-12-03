@@ -313,6 +313,7 @@
  "ai.settings.bad_address": "يجب أن يبدأ العنوان بـ http:// أو https://.",
  "ai.settings.base_url_hint": "https://api.example.com/v1",
  "ai.settings.model_hint": "اسم نموذج الذكاء الاصطناعي كما تعرضه الخدمة",
+ "ai.settings.model_pick": "اختر نموذج ذكاء اصطناعي",
  "ai.settings.need_address": "أدخل عنوان الخدمة.",
  "ai.settings.need_header_name": "أدخل اسم الترويسة التي تحمل المفتاح.",
  "ai.settings.need_key": "الصق مفتاح الخدمة.",
