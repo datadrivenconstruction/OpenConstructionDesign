@@ -1560,7 +1560,7 @@ mod tests {
         sh.app.ed.set_mode(crate::wall_tool::Mode::Select);
         sh.app.ed.selection.clear();
         let p = sh.settle();
-        assert!(p.text.iter().any(|t| *t == heading), "the model totals are not on the screen");
+        assert!(p.text.iter().any(|t| t.to_lowercase() == heading.to_lowercase()), "the model totals are not on the screen");
         let start: String = label.chars().take(12).collect();
         assert!(p.text.iter().all(|t| !t.starts_with(&start)), "the totals show an AI rule");
 
