@@ -1293,6 +1293,17 @@
     "args": {
      "title": "Work",
      "on": [
+      "wall:{wall2}"
+     ],
+     "intent": 1,
+     "state": "wanted"
+    }
+   },
+   {
+    "tool": "scope_set_intent",
+    "args": {
+     "title": "Work",
+     "on": [
       "wall:{wall1}"
      ],
      "intent": 1,
@@ -1301,6 +1312,27 @@
    }
   ],
   "writes": true
+ },
+ {
+  "id": "refused_work_only_place",
+  "base": "work",
+  "calls": [
+   {
+    "tool": "scope_set_intent",
+    "args": {
+     "title": "Work",
+     "on": [
+      "wall:{wall1}"
+     ],
+     "intent": 1,
+     "state": "not_here"
+    }
+   }
+  ],
+  "writes": false,
+  "refused": [
+   "invalid_args"
+  ]
  },
  {
   "id": "work_fact_assumed",
