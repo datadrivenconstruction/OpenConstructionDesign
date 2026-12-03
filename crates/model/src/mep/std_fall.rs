@@ -24,7 +24,7 @@ const MIN_UPRIGHT: f64 = 0.01;
 /// One way to lay the heights.
 #[derive(Clone, Copy)]
 pub(super) struct Way {
-    /// The upper end may rise.
+    /// The upper end may rise; only of the run to repair.
     lift: bool,
     /// A stretch between uprights keeps its top, else its low point.
     keep_top: bool,
@@ -268,7 +268,8 @@ impl Drains<'_> {
         Ok(())
     }
 
-    /// A drain whose outlet moves to height `z`: the first way that has the height.
+    /// A drain whose outlet moves to height `z`: the first way that has the height. Nobody asked to
+    /// repair it, so its upper end stays, free or not.
     fn follow(
         &self,
         run: i64,
@@ -277,7 +278,7 @@ impl Drains<'_> {
         out: &mut Vec<(i64, RunSpec)>,
     ) -> Result<(), &'static str> {
         let mut why = UNSAFE;
-        for way in WAYS {
+        for way in WAYS.into_iter().filter(|w| !w.lift) {
             let (mut s, mut o) = (seen.clone(), out.clone());
             match self.lay(run, Some(z), way, &mut s, &mut o) {
                 Ok(()) => {
