@@ -274,13 +274,12 @@ fn elem_gaps_only_shrink() {
 
 /// `-- --ignored --nocapture print_elem_gaps` prints the measured literal.
 #[test]
-#[ignore = "prints the measured ELEM_GAPS"]
 fn print_elem_gaps() {
     let fails = failures();
     for x in &fails {
         println!("    (\"{}\", \"{}\"), // {}", x.0, x.1, x.2);
     }
-    println!("ELEM_GAPS_CEILING = {}", fails.len());
+    panic!("ELEM_GAPS_CEILING = {}", fails.len());
 }
 
 #[test]
