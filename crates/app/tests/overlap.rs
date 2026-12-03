@@ -286,6 +286,13 @@ fn plan_note(a: &mut EditorApp) {
     recent();
 }
 
+/// The window of the model's faults beside the properties, with a message.
+fn plan_faults(a: &mut EditorApp) {
+    pick(a);
+    a.run("view.warnings");
+    toasts(a);
+}
+
 fn plan_rail(a: &mut EditorApp) {
     a.set_ui_mode(UiMode::Rail);
     plan_work(a);
@@ -414,6 +421,7 @@ const SCENES: &[Scene] = &[
     ("plan_saved", plan_saved),
     ("plan_tip", plan_tip),
     ("plan_note", plan_note),
+    ("plan_faults", plan_faults),
     ("plan_rail", plan_rail),
     ("plan_minimal", plan_minimal),
     ("plan_clean", plan_clean),
