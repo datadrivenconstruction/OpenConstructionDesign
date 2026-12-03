@@ -1714,6 +1714,22 @@ fn leaving_a_running_answer_is_asked_first() {
 }
 
 #[test]
+fn the_arabic_question_before_leaving_starts_on_its_first_line() {
+    let mut p = Pane::new();
+    p.lang = ddc_ui::Lang::Ar;
+    p.st.log.push(Entry::User("go".into()));
+    p.st.leaving = Some(super::Leave::New);
+    p.settle();
+    let text = ddc_ui::Catalog::new(p.lang).t("ai.card.leave");
+    let words: Vec<String> = text.split_whitespace().map(|w| ddc_ui::rtl::display_for(w, true).into_owned()).collect();
+    let shown: Vec<&String> = p.drawn.iter().map(|t| &t.0).collect();
+    let block = shown.iter().find(|t| t.contains(&words[0]) && t.contains(&words[1])).unwrap_or_else(|| panic!("no question in {shown:?}"));
+    let lines: Vec<&str> = block.lines().collect();
+    assert!(lines.len() > 1, "wrapped before it is turned: {block:?}");
+    assert!(lines[0].contains(&words[0]), "the first word is on the first line: {lines:?}");
+}
+
+#[test]
 fn the_assistant_opens_in_narrow_views_when_it_is_asked_for() {
     let (ctx, mut a, mut t) = new_app();
     let mut frame = |a: &mut crate::shell::EditorApp| {
