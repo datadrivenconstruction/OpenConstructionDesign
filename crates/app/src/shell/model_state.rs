@@ -253,7 +253,6 @@ impl EditorApp {
             }
             Some(Act::Show) => {
                 // the findings open in the panel these windows would cover
-                (self.faults.open, self.warnings_open) = (false, false);
                 crate::ai::ui::show_checks(self);
             }
         }
