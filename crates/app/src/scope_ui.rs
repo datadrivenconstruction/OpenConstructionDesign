@@ -57,6 +57,38 @@ thread_local! {
     static WIN: RefCell<WinState> = RefCell::new(WinState::default());
 }
 
+pub fn demo(ed: &mut Editor) {
+    let level = ed.level;
+    let layer = ddc_model::LayerSpec { material: "brick".into(), thickness: 0.2 };
+    let wall_type = ed.model.add_wall_type("Brick 200", &[layer]).unwrap();
+    let spec = ddc_model::WallSpec {
+        a: (0.0, 0.0),
+        b: (5.0, 0.0),
+        level,
+        base_offset: 0.0,
+        height: 3.0,
+        wall_type,
+        offset0: None,
+    };
+    let w = ed.model.add_wall(&spec).unwrap();
+    let me = Subject::new("wall", w);
+    for (text, on) in [
+        ("Keep the old brick visible, only clean it", me.clone()),
+        ("Everything here must be dry before winter", Subject::project()),
+        ("Same colour as the stair", Subject::new("wall_type", wall_type)),
+    ] {
+        let spec = IntentSpec { text: text.into(), author: "Ann".into(), at: 1_790_000_000, on: vec![on], ..Default::default() };
+        ed.model.add_intent(&spec).unwrap();
+    }
+    ed.model.set_fact(&FactSpec::new(me.clone(), "damp height", "0.6", "m")).unwrap();
+    let mut f = FactSpec::new(me, "coats", "2", "");
+    f.source = ddc_model::scope::FactSource::Assumed;
+    f.evidence = "photo 3".into();
+    ed.model.set_fact(&f).unwrap();
+    ed.reload().unwrap();
+    ed.selection = sels_of(ed, &[Subject::new("wall", w)]);
+}
+
 pub fn open_window() {
     WIN.with(|w| w.borrow_mut().open = true);
 }
