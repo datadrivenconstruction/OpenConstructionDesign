@@ -9,12 +9,13 @@ on:
       tag: {type: string, required: true}
       new_release: {type: boolean, default: true}
       macos: {type: boolean, default: true}
-  # Rebuild assets of an existing release, e.g. targets: '["ubuntu-22.04"]'.
+  # By hand: rebuild assets of an existing release (or a dry run), e.g. targets: '["ubuntu-22.04"]'.
   workflow_dispatch:
     inputs:
       tag: {description: 'existing release tag', required: true}
       targets: {description: 'JSON list of runners', default: '["windows-latest", "ubuntu-22.04"]'}
       macos: {description: 'also build the macOS beta (Apple silicon and Intel)', type: boolean, default: true}
+      dry_run: {description: 'build and check everything, publish nothing', type: boolean, default: false}
 permissions:
   contents: write
 env:
@@ -23,13 +24,32 @@ env:
   RUST_TOOLCHAIN: "1.95.0"
 
 jobs:
+  # The only job that publishes. It waits for every build and every smoke test; a job may be skipped
+  # on purpose (no macOS, no browser build), but a failed or cancelled one stops the release.
   create:
-    name: create release
-    if: github.event_name == 'push' || inputs.new_release
+    name: publish
+    needs: [build, package, build-macos, package-macos, web-version, web]
+    if: >-
+      !cancelled() && !inputs.dry_run && needs.package.result == 'success'
+      && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: package-*
+          merge-multiple: true
+          path: assets
+      - name: assets of an existing release
+        if: ${{ github.event_name != 'push' && !inputs.new_release }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          ls -l assets
+          gh release upload "$TAG" assets/* --clobber
       - name: draft notes and release
+        if: ${{ github.event_name == 'push' || inputs.new_release }}
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag || github.ref_name }}
@@ -41,12 +61,10 @@ jobs:
                  notes="Test build $TAG for trying the editor. Not every automated test passes yet; please report problems you find." ;;
           esac
           printf '%s\n\nDownloads: Windows (zip) and Linux (tar.gz) builds of the editor (ddc-app) and the command line tool (ddc).\n\nmacOS build is beta: built by CI, not tested on a Mac. The macos-beta archives (arm64 for Apple silicon, x64 for Intel) are not signed; if macOS blocks them, run: xattr -dr com.apple.quarantine <folder>\n' "$notes" > notes.md
-          gh release create "$TAG" $pre --title "OpenConstructionDesign $TAG" --notes-file notes.md --generate-notes
+          gh release create "$TAG" $pre --title "OpenConstructionDesign $TAG" --notes-file notes.md --generate-notes assets/*
 
   build:
-    name: build ${{ matrix.os }}
-    needs: create
-    if: ${{ !cancelled() && (needs.create.result == 'success' || github.event_name == 'workflow_dispatch') }}
+    name: build ${{ matrix.part }} ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
     env:
       TAG: ${{ inputs.tag || github.ref_name }}
@@ -55,6 +73,8 @@ jobs:
       matrix:
         # Linux builds on the oldest supported runner: the binaries need the glibc they were linked against.
         os: ${{ fromJSON(inputs.targets || '["windows-latest", "ubuntu-22.04"]') }}
+        # two jobs side by side: the program (app), and ddc with the ERP link, which is the one shipped
+        part: [app, link]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -75,11 +95,57 @@ jobs:
           python tools/set_version.py "$TAG"
           cargo update --workspace
       - name: build
+        if: matrix.part == 'app'
         shell: bash
         run: cargo build --release --locked -p ddc-app -p ddc-cli
       - name: build ddc with the ERP link (gen, publish)
+        if: matrix.part == 'link'
         shell: bash
         run: cargo build --release --locked -p ddc-cli --features link
+      # tar keeps the executable bit, which artifacts lose
+      - name: keep the program
+        shell: bash
+        run: |
+          case "${{ matrix.part }}" in app) b=ddc-app ;; *) b=ddc ;; esac
+          [ "$RUNNER_OS" != Windows ] || b="$b.exe"
+          tar -czf part.tar.gz -C target/release "$b"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: part-${{ matrix.part }}-${{ matrix.os }}
+          path: part.tar.gz
+          retention-days: 3
+          compression-level: 0
+
+  package:
+    name: check and pack ${{ matrix.os }}
+    needs: build
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
+    runs-on: ${{ matrix.os }}
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(inputs.targets || '["windows-latest", "ubuntu-22.04"]') }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - name: system libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev libfontconfig1-dev
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: part-*-${{ matrix.os }}
+          path: parts
+      - name: unpack both programs
+        shell: bash
+        run: |
+          mkdir -p target/release
+          for part in app link; do tar -xzf "parts/part-$part-${{ matrix.os }}/part.tar.gz" -C target/release; done
+          ls -l target/release
       - name: smoke test
         shell: bash
         run: |
@@ -90,7 +156,7 @@ jobs:
           target/release/ddc-app --help > /dev/null
           if [ "$RUNNER_OS" = "Linux" ]; then
             for b in ddc ddc-app; do
-              v=$(objdump -T "target/release/$b" | grep -o 'GLIBC_2\.[0-9]*' | sort -t. -k2 -n -u | tail -1)
+              v=$(objdump -T "target/release/$b" | grep -o 'GLIBC_2.[0-9]*' | sort -t. -k2 -n -u | tail -1)
               echo "$b needs $v"
               [ "${v#GLIBC_2.}" -le 35 ] || { echo "$b needs $v, more than Ubuntu 22.04 has"; exit 1; }
             done
@@ -123,10 +189,8 @@ jobs:
             [ "$n" -le "$VT_MAX_DETECTIONS" ] || bad=1
           done
           exit $bad
-      - name: package and upload
+      - name: pack
         shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
           name="OpenConstructionDesign-$TAG"
           mkdir -p "pkg/$name"
@@ -140,50 +204,92 @@ jobs:
             tar -C pkg -czf "pkg/$name-linux-x64.tar.gz" "$name"
             asset="pkg/$name-linux-x64.tar.gz"
           fi
-          gh release upload "$TAG" "$asset" --clobber
+          echo "ASSET=$asset" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: package-${{ matrix.os }}
+          path: ${{ env.ASSET }}
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
 
   build-macos:
-    name: build macOS beta ${{ matrix.arch }}
-    needs: create
-    if: ${{ !cancelled() && (needs.create.result == 'success' || (github.event_name != 'push' && inputs.macos)) }}
+    name: build ${{ matrix.part }} macOS beta ${{ matrix.target.arch }}
+    if: ${{ github.event_name == 'push' || inputs.new_release || inputs.macos }}
     runs-on: macos-latest
     env:
       TAG: ${{ inputs.tag || github.ref_name }}
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - {arch: arm64, target: aarch64-apple-darwin}
-          - {arch: x64, target: x86_64-apple-darwin}
+        target:
+          - {arch: arm64, triple: aarch64-apple-darwin}
+          - {arch: x64, triple: x86_64-apple-darwin}
+        part: [app, link]
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ env.TAG }}
       - name: toolchain
         run: |
-          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --target ${{ matrix.target }}
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --target ${{ matrix.target.triple }}
           rustup default "$RUST_TOOLCHAIN"
       - name: version from the tag
         run: |
           python3 tools/set_version.py "$TAG"
           cargo update --workspace
       - name: build
-        run: cargo build --release --locked --target ${{ matrix.target }} -p ddc-app -p ddc-cli
+        if: matrix.part == 'app'
+        run: cargo build --release --locked --target ${{ matrix.target.triple }} -p ddc-app -p ddc-cli
       - name: build ddc with the ERP link (gen, publish)
-        run: cargo build --release --locked --target ${{ matrix.target }} -p ddc-cli --features link
+        if: matrix.part == 'link'
+        run: cargo build --release --locked --target ${{ matrix.target.triple }} -p ddc-cli --features link
+      - name: keep the program
+        run: |
+          case "${{ matrix.part }}" in app) b=ddc-app ;; *) b=ddc ;; esac
+          tar -czf part.tar.gz -C target/${{ matrix.target.triple }}/release "$b"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macpart-${{ matrix.part }}-${{ matrix.target.arch }}
+          path: part.tar.gz
+          retention-days: 3
+          compression-level: 0
+
+  package-macos:
+    name: check and pack macOS beta ${{ matrix.arch }}
+    needs: build-macos
+    if: ${{ !cancelled() && needs.build-macos.result == 'success' }}
+    runs-on: macos-latest
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [arm64, x64]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: macpart-*-${{ matrix.arch }}
+          path: parts
+      - name: unpack both programs
+        run: |
+          mkdir -p out
+          for part in app link; do tar -xzf "parts/macpart-$part-${{ matrix.arch }}/part.tar.gz" -C out; done
+          ls -l out
       - name: smoke test
         run: |
-          out=target/${{ matrix.target }}/release
+          out=out
           file "$out/ddc" "$out/ddc-app"
           "$out/ddc" --version
           ! "$out/ddc" gen 2>&1 | grep -q "no ERP link"
           ! "$out/ddc" ai 2>&1 | grep -q "no assistant"
           "$out/ddc-app" --help > /dev/null
-      - name: package and upload
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: pack
         run: |
-          out=target/${{ matrix.target }}/release
+          out=out
           name="OpenConstructionDesign-${TAG//\//-}"
           mkdir -p "pkg/$name"
           cp LICENSE NOTICE README.md THIRD_PARTY_LICENSES.txt "$out/ddc-app" "$out/ddc" "pkg/$name/"
@@ -194,14 +300,37 @@ jobs:
           } > "pkg/$name/MACOS-BETA.txt"
           asset="pkg/$name-macos-${{ matrix.arch }}-beta.tar.gz"
           tar -C pkg -czf "$asset" "$name"
-          if [ "${{ github.event_name }}" = push ] || gh release view "$TAG" > /dev/null 2>&1; then
-            gh release upload "$TAG" "$asset" --clobber
-          else
-            echo "no release $TAG; asset kept as a workflow artifact only"
-          fi
           echo "ASSET=$asset" >> "$GITHUB_ENV"
       - uses: actions/upload-artifact@v4
-        if: ${{ github.event_name == 'workflow_dispatch' }}
         with:
-          name: macos-${{ matrix.arch }}-beta
+          name: package-macos-${{ matrix.arch }}
           path: ${{ env.ASSET }}
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
+
+  # The browser editor of a full release, built beside the desktop programs. Nothing is signed or
+  # published here: web-erp-release.yml signs it by hand after the acceptance run (bundle_run).
+  web-version:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - id: v
+        env:
+          TAG: ${{ inputs.tag || github.ref_name }}
+          WANT: ${{ github.event_name == 'push' || inputs.new_release || inputs.dry_run }}
+        run: |
+          v=""
+          if [ "$WANT" = true ] && echo "$TAG" | grep -Eqx 'v[0-9]+\.[0-9]+\.[0-9]+'; then v="${TAG#v}-web.1"; fi
+          echo "version=$v" | tee -a "$GITHUB_OUTPUT"
+  web:
+    needs: web-version
+    if: needs.web-version.outputs.version != ''
+    permissions:
+      contents: read
+    uses: ./.github/workflows/web-build.yml
+    with:
+      version: ${{ needs.web-version.outputs.version }}
+      ref: ${{ inputs.tag || github.ref_name }}
