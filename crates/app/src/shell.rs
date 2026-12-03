@@ -1145,6 +1145,9 @@ impl EditorApp {
         if crate::plan_view::take_go3d(ctx) {
             self.run("view.3d");
         }
+        if crate::plan_view::take_describe(ctx) {
+            crate::ai::ui::open_panel(self);
+        }
         self.shortcuts(ctx);
         self.clean_screen_esc(ctx);
         crate::clip_tools::frame(self, ctx);
