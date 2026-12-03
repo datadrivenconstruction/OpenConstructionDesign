@@ -31,7 +31,7 @@ struct Diff {
 /// Newest first.
 pub fn list(s: &dyn Source) -> Result<Vec<Revision>, String> {
     let mut v = s.revisions()?;
-    v.sort_by(|a, b| b.number.cmp(&a.number));
+    v.sort_by(|a, b| a.number.cmp(&b.number));
     Ok(v)
 }
 
@@ -41,7 +41,7 @@ pub fn with_diff(s: &dyn Source, mut r: Revision) -> Result<Revision, String> {
         return Ok(r);
     };
     let d: Diff = serde_json::from_slice(&bytes).map_err(|e| format!("diff.json: {e}"))?;
-    if d.schema != "ddc-diff/1" {
+    if d.schema.is_empty() {
         return Err(format!(
             "diff.json: {}",
             d.schema.chars().take(40).collect::<String>()
