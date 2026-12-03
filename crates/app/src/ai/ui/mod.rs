@@ -2232,6 +2232,7 @@ pub fn show(app: &mut EditorApp, ctx: &egui::Context) {
 /// After the views: the rectangle for snapshots, the 3D highlight and the legend.
 pub fn overlay(app: &EditorApp, ctx: &egui::Context, area: egui::Rect) {
     set_view_rect(Some(area));
+    preview::paint_selected_3d(app, ctx);
     preview::paint_3d(ctx, &app.view, &app.ed);
     if app.view3d {
         crate::ai::applied_glow::paint_3d(app, ctx);

@@ -1,6 +1,6 @@
 {
- "ai.card.collapse": "Collapse the assistant",
- "ai.card.expand": "Open the assistant",
+ "ai.card.collapse": "Collapse the AI assistant",
+ "ai.card.expand": "Open the AI assistant",
  "ai.card.pin": "Pin to the side",
  "ai.card.unpin": "Unpin and float over the drawing",
  "ai.card.menu": "Position of the card",
@@ -13,8 +13,9 @@
   "one": "# new message",
   "other": "# new messages"
  },
- "ai.card.error": "Something failed: open the assistant to see what",
+ "ai.card.error": "Something failed: open the AI assistant to see what",
  "ai.card.jump": "Jump to latest",
  "ai.card.jump_new": "{n} new",
+ "ai.card.tag": "Bring this element into view",
  "ai.card.new": "New conversation"
 }
