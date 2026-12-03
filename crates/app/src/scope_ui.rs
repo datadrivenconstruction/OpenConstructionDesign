@@ -305,15 +305,16 @@ pub fn props(ui: &mut egui::Ui, ed: &mut Editor, ru: bool) {
     }
     ui.add_space(space::XS);
     TextField::new(&mut st.text)
-        .id_salt("ddc.scope.text").labelled_by(egui::Id::new("ddc.scope.text.lbl"), t("scope.text_hint"))
+        .id_salt("ddc.scope.text")
         .hint(t("scope.text_hint"))
+        .labelled_by(egui::Id::new("ddc.scope.text.lbl"), t("scope.text_hint"))
         .width(ui.available_width())
         .show(ui, &th);
     let names: Vec<String> = shown.levels.iter().map(|l| subject_name(ed, l, ru)).collect();
     let names: Vec<&str> = names.iter().map(String::as_str).collect();
     st.level = st.level.min(names.len().saturating_sub(1));
+    widgets::dropdown(ui, &th, "ddc.scope.level", &mut st.level, &names, Some(ui.available_width()));
     ui.horizontal_wrapped(|ui| {
-        widgets::dropdown(ui, &th, "ddc.scope.level", &mut st.level, &names, None);
         if Button::secondary(t("scope.add")).show(ui, &th).clicked() {
             act = Some(Act::Add);
         }
@@ -332,15 +333,19 @@ pub fn props(ui: &mut egui::Ui, ed: &mut Editor, ru: bool) {
             act = fact_row(ui, ed, f, ru).or(act);
         }
     }
-    ui.horizontal_wrapped(|ui| {
-        TextField::new(&mut st.fact).id_salt("ddc.scope.fact").labelled_by(egui::Id::new("ddc.scope.fact.lbl"), t("scope.fact_name")).hint(t("scope.fact_name")).width(control::DROPDOWN_W).show(ui, &th);
+    let full = ui.available_width();
+    let half = ((full - ui.spacing().item_spacing.x) / 2.0).floor().max(control::FIELD_MIN_W);
+    ui.vertical(|ui| {
+        TextField::new(&mut st.fact).id_salt("ddc.scope.fact").hint(t("scope.fact_name")).labelled_by(egui::Id::new("ddc.scope.fact.lbl"), t("scope.fact_name")).width(full).show(ui, &th);
         let before = (st.value.clone(), st.unit.clone());
-        TextField::new(&mut st.value).id_salt("ddc.scope.value").labelled_by(egui::Id::new("ddc.scope.value.lbl"), t("scope.value")).hint(t("scope.value")).width(control::FIELD_MIN_W).show(ui, &th);
-        TextField::new(&mut st.unit).id_salt("ddc.scope.unit").labelled_by(egui::Id::new("ddc.scope.unit.lbl"), t("scope.unit")).hint(t("scope.unit")).width(control::FIELD_MIN_W).show(ui, &th);
+        ui.horizontal(|ui| {
+            TextField::new(&mut st.value).id_salt("ddc.scope.value").hint(t("scope.value")).labelled_by(egui::Id::new("ddc.scope.value.lbl"), t("scope.value")).width(half).show(ui, &th);
+            TextField::new(&mut st.unit).id_salt("ddc.scope.unit").hint(t("scope.unit")).labelled_by(egui::Id::new("ddc.scope.unit.lbl"), t("scope.unit")).width(half).show(ui, &th);
+        });
         // a number changed by hand is no longer the measured one
         st.drawn &= before == (st.value.clone(), st.unit.clone());
         let moments = Moment::ALL.map(|m| moment_name(m, ru));
-        widgets::dropdown(ui, &th, "ddc.scope.moment", &mut st.moment, &moments, None);
+        widgets::dropdown(ui, &th, "ddc.scope.moment", &mut st.moment, &moments, Some(full));
         if !shown.measures.is_empty() {
             let r = Button::quiet(t("scope.use_measure")).show(ui, &th);
             egui::Popup::menu(&r).show(|ui| {
