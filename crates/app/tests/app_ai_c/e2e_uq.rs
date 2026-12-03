@@ -810,7 +810,7 @@ const REAL_CASES: &[Real] = &[
             ("clt", "SELECT count(*) FROM wall_type_layer WHERE lower(material) LIKE '%clt%' OR lower(material) LIKE '%timber%'", 1.0, BIG)] },
     Real { id: "roof_trusses", area: "struct", base: "walls",
         prompt: "Make a roof truss for a 10 m span and place it every 1.2 m along the hall from y = 0 to y = 6, on top of the walls at 3 m.",
-        checks: &[("trusses", "SELECT max((SELECT count(*) FROM truss), (SELECT count(*) FROM (SELECT y FROM (SELECT round(ay, 1) AS y, min(ax, bx) AS lo, max(ax, bx) AS hi, abs(ax - bx) AS dx, abs(az - bz) AS dz, min(az, bz) AS low, CASE WHEN az < bz THEN ax ELSE bx END AS foot, min(min(az, bz)) OVER w AS base, min(min(ax, bx)) OVER w AS x0, max(max(ax, bx)) OVER w AS x1 FROM beam WHERE abs(ay - by) < 0.05 WINDOW w AS (PARTITION BY round(ay, 1))) GROUP BY y HAVING max(hi) - min(lo) > 9.5 AND sum(dz > 0.1 AND dx > 0.1) >= 4 AND sum(dz > 0.1 AND low < base + 0.05 AND foot > x0 + 0.5 AND foot < x1 - 0.5) >= 2 AND sum(CASE WHEN dz < 0.01 AND low < base + 0.05 THEN dx ELSE 0 END) > 9.5))) + (SELECT count(*) FROM comp c JOIN comp_type t ON t.id=c.ctype JOIN comp_family f ON f.id=t.family WHERE lower(f.name||f.category) LIKE '%truss%')", 5.0, 7.0)] },
+        checks: &[("trusses", "SELECT (SELECT count(*) FROM truss) + (SELECT count(*) FROM comp c JOIN comp_type t ON t.id=c.ctype JOIN comp_family f ON f.id=t.family WHERE lower(f.name||f.category) LIKE '%truss%')", 5.0, 7.0)] },
     Real { id: "conn_end_plates", area: "conn", base: "empty",
         prompt: "In a steel frame of 4 columns at (0, 0), (6, 0), (6, 5) and (0, 5), 4 m high, with beams between the column tops, connect every beam to its columns with bolted end plates.",
         checks: &[("cols", "SELECT count(*) FROM col", 4.0, 4.0), ("beams", "SELECT count(*) FROM beam", 4.0, BIG),
@@ -827,7 +827,7 @@ const REAL_CASES: &[Real] = &[
     Real { id: "conn_concrete_dowels", area: "conn", base: "empty",
         prompt: "Make a concrete frame of 4 columns 400 x 400 mm at (0, 0), (6, 0), (6, 5), (0, 5), 3.5 m high, with 300 x 500 mm beams on top, and reinforce each beam-column joint with dowel bars.",
         checks: &[("cols", "SELECT count(*) FROM col", 4.0, 4.0), ("beams", "SELECT count(*) FROM beam", 4.0, BIG),
-            ("rebar", "SELECT (SELECT count(*) FROM rebar_set) + (SELECT count(*) FROM steel_conn WHERE kind LIKE '%dowel%')", 4.0, BIG), ("on_cols", BEAMS_ON_COLS, 0.7, 1.0)] },
+            ("rebar", "SELECT count(*) FROM rebar_set", 4.0, BIG), ("on_cols", BEAMS_ON_COLS, 0.7, 1.0)] },
 ];
 
 /// Extra fixtures of the real tasks; the rest come from `fixtures::open`.
