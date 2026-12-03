@@ -59,6 +59,7 @@ Contains public sector information licensed under the Open Government Licence v3
 | `crates/ui/assets/fonts/i18n/NotoSans{SC,JP,KR}.ttf` | Noto Sans CJK | Copyright 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name "Source" | Subsets. Licence: `OFL-Noto.txt` |
 | `crates/ui/assets/fonts/i18n/NotoSansMath.ttf` | Noto Sans Math | Copyright 2022 Google LLC | Subset. Licence: `OFL-Noto.txt` |
 | `crates/ui/assets/fonts/i18n/NotoEmoji.ttf` | Noto Emoji | Copyright 2013 Google LLC | Subset. Licence: `OFL-Noto.txt` |
+| `crates/ui/assets/fonts/i18n/NotoLanguageNames.ttf` | Letters of the language names from the Noto Sans faces above | Copyright 2022-2025 The Noto Project Authors; copyright 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name "Source" | Merged subset. Licence: `OFL-Noto.txt` |
 
 The fonts may be used, modified and redistributed under the OFL. They may not be sold on their own.
 

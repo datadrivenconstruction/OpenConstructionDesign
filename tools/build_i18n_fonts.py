@@ -5,6 +5,7 @@
 
 Usage:  python tools/build_i18n_fonts.py fetch [SRC_DIR] [NAME..]   download the pinned sources (~40 MB)
         python tools/build_i18n_fonts.py build [SRC_DIR] [NAME..]   instantiate Regular (wght 400), subset, write TTFs
+        python tools/build_i18n_fonts.py names                      the letters of the language names, from the built TTFs
 Needs fonttools (MIT): pip install fonttools. SRC_DIR defaults to target/i18n_font_src (untracked).
 
 Each output holds only the code points of its script (no layout tables: egui does no GSUB/GPOS).
@@ -119,7 +120,52 @@ def build(src, only=()):
         print(f"{name}: {os.path.getsize(dst) / 1e6:.2f} MB, {kept} code points")
 
 
+# later faces only fill what the earlier ones lack
+NAME_FACES = ["LatinVi", "Arabic", "Hebrew", "Devanagari", "Bengali", "Thai", "SC", "JP", "KR"]
+
+
+def names(src=None, only=()):
+    """The letters of the language names, taken from the built faces into one small face."""
+    import json
+    import tempfile
+    import unicodedata
+    from fontTools import merge, subset
+    from fontTools.ttLib import TTFont
+
+    with open(os.path.join(ROOT, "crates", "ui", "data", "languages.json"), encoding="utf-8") as fh:
+        want = {ord(c) for n in json.load(fh).values() for c in n if ord(c) > 0x7F}
+    # joined shapes of the Arabic letters, as the shaping step emits them
+    for c in [*R(0xFB50, 0xFDFF), *R(0xFE70, 0xFEFC)]:
+        base = unicodedata.normalize("NFKC", chr(c))
+        if base and all(ord(x) in want for x in base):
+            want.add(c)
+    parts, tmp = [], tempfile.mkdtemp()
+    for face in NAME_FACES:
+        f = TTFont(os.path.join(OUT, f"NotoSans{face}.ttf"))
+        take = want & set(f.getBestCmap())
+        if not take:
+            continue
+        want -= take
+        opt = subset.Options()
+        opt.layout_features = []
+        opt.glyph_names = False
+        opt.name_IDs = [0, 1, 2, 3, 4, 5, 6, 13, 14]
+        sub = subset.Subsetter(opt)
+        sub.populate(unicodes=sorted(take))
+        sub.subset(f)
+        parts.append(os.path.join(tmp, face + ".ttf"))
+        f.save(parts[-1])
+    out = merge.Merger(merge.Options(drop_tables=["vhea", "vmtx", "VORG", "BASE", "DSIG"])).merge(parts)
+    out["hhea"].ascent, out["hhea"].descent = 1069, -293
+    for rec in out["name"].names:
+        if rec.nameID in (1, 3, 4, 6):
+            rec.string = "NotoLanguageNames"
+    dst = os.path.join(OUT, "NotoLanguageNames.ttf")
+    out.save(dst)
+    print(f"NotoLanguageNames: {os.path.getsize(dst)} bytes, {len(out.getBestCmap())} code points")
+
+
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "build"
     src = sys.argv[2] if len(sys.argv) > 2 else os.path.join(ROOT, "target", "i18n_font_src")
-    {"fetch": fetch, "build": build}[cmd](src, tuple(sys.argv[3:]))
+    {"fetch": fetch, "build": build, "names": names}[cmd](src, tuple(sys.argv[3:]))
