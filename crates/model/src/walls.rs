@@ -2148,6 +2148,28 @@ mod tests {
     use ddc_geom::layered::{join, layer_footprints, layer_quantities};
 
     #[test]
+    fn roles_are_stored_with_the_type_and_undone_with_it() {
+        let mut m = Model::open(":memory:").unwrap();
+        let spec = |x: &str| LayerSpec { material: x.into(), thickness: 0.1 };
+        let layers = [spec("brick"), spec("wool"), spec("plaster")];
+        let rows = |m: &Model| -> Vec<(i64, i64, Option<i64>, String)> {
+            let mut st = m.sql().prepare("SELECT pos, core, priority, function FROM wall_layer_flag ORDER BY pos").unwrap();
+            let v = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))).unwrap();
+            v.map(Result::unwrap).collect()
+        };
+        let roles = [Some(crate::LayerFn::Structure), None, Some(crate::LayerFn::Finish2)];
+        let t = m.add_wall_type_with_roles("w", &layers, &roles).unwrap();
+        assert_eq!(rows(&m), [(0, 0, None, "structure".to_string()), (2, 0, None, "finish2".to_string())]);
+        let plain = m.add_wall_type("plain", &layers).unwrap();
+        assert_eq!(rows(&m).len(), 2, "a plain type stores no role");
+        // joins read core and priority: the same with and without roles
+        assert_eq!(m.wall_layer_flags(t).unwrap(), m.wall_layer_flags(plain).unwrap());
+        m.undo().unwrap();
+        m.undo().unwrap();
+        assert!(rows(&m).is_empty());
+    }
+
+    #[test]
     fn level_edit_and_undo() {
         let mut m = Model::open(":memory:").unwrap();
         let a = m.add_level("Floor 1", 0.0).unwrap();
