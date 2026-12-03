@@ -2842,7 +2842,15 @@ impl ItemTally {
     }
 
     pub fn add(&mut self, diff: &ModelDiff) {
-        for e in group_diff(diff)
+        // an element left as it was is still there: `finish` must not take it for deleted
+        for k in diff.rows.iter().filter_map(|r| r.owner.as_ref()).filter(|k| counted(&k.0)) {
+            self.seen.entry(k.clone()).or_default();
+        }
+        let real = ModelDiff {
+            rows: diff.rows.iter().filter(|r| !left_as_it_was(r)).cloned().collect(),
+            truncated: diff.truncated,
+        };
+        for e in group_diff(&real)
             .into_iter()
             .filter(|e| counted(&e.key.0))
         {
@@ -2904,6 +2912,27 @@ fn counted(table: &str) -> bool {
     rows::ELEMENT_TABLES.contains(&table)
         || rows::MORE_TABLES.contains(&table)
         || rows::GEOMETRY_TABLES.contains(&table)
+}
+
+/// A row that says nothing about its element of `MORE_TABLES`: worked out again after a change
+/// elsewhere, or rewritten with the same numbers up to rounding.
+fn left_as_it_was(r: &ddc_model::RowDiff) -> bool {
+    let Some(owner) = r.owner.as_ref().filter(|o| rows::MORE_TABLES.contains(&o.0.as_str())) else {
+        return false;
+    };
+    if primary(r, owner) && r.kind != RowKind::Changed {
+        return false;
+    }
+    if r.table == "shaft_cut" || r.table == "struct_issue" || r.table.ends_with("_qty") {
+        return true;
+    }
+    let num = |v: &Option<String>| v.as_deref().and_then(|x| x.parse::<f64>().ok());
+    r.kind == RowKind::Changed
+        && !r.cells.is_empty()
+        && r.cells.iter().all(|c| match (num(&c.before), num(&c.after)) {
+            (Some(a), Some(b)) => (a - b).abs() < 1e-9,
+            _ => c.before == c.after,
+        })
 }
 
 fn d_rows(d: &ModelDiff) -> impl Iterator<Item = &ddc_model::RowDiff> {
@@ -3260,6 +3289,42 @@ mod tests {
             tally.add(&diff);
             assert_eq!(tally.c, (0, 2, 1), "{t}");
         }
+    }
+
+    #[test]
+    fn a_shaft_that_was_only_worked_out_again_is_not_changed() {
+        let row = |table: &str, id: i64, shaft: i64, kind: RowKind, v: (Option<&str>, Option<&str>)| RowDiff {
+            table: table.into(),
+            rowid: id,
+            kind,
+            owner: Some(("shaft".into(), shaft)),
+            cells: vec![CellDiff {
+                col: "x".into(),
+                before: v.0.map(Into::into),
+                after: v.1.map(Into::into),
+            }],
+        };
+        let diff = ModelDiff {
+            rows: vec![
+                row("shaft_cut", 1, 5, RowKind::Created, (None, Some("5.1"))),
+                row("shaft_cut", 2, 2, RowKind::Changed, (Some("5.85"), Some("5.9"))),
+                row(
+                    "shaft_vertex",
+                    6,
+                    2,
+                    RowKind::Changed,
+                    (Some("15.849999999999966"), Some("15.849999999999964")),
+                ),
+                row("shaft_vertex", 7, 3, RowKind::Changed, (Some("1.85"), Some("3.725"))),
+                row("shaft_cut", 3, 3, RowKind::Changed, (Some("0.3"), Some("0.38"))),
+                row("shaft", 4, 4, RowKind::Changed, (Some("0"), Some("0.5"))),
+            ],
+            truncated: false,
+        };
+        let mut tally = ItemTally::new(&[]);
+        tally.add(&diff);
+        assert_eq!(tally.c, (0, 2, 0), "shafts 3 and 4 only");
+        assert!(tally.seen.contains_key(&("shaft".to_string(), 5)), "still there");
     }
 
     #[test]
