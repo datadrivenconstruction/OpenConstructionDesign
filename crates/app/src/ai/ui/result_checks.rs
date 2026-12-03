@@ -292,7 +292,7 @@ mod tests {
     use ddc_model::Model;
 
     fn dups(st: &Tabs) -> usize {
-        st.checks.hits.iter().filter(|h| h.f.msg_key == "ai.check.duplicate").count()
+        st.checks.hits.iter().filter(|h| h.f.msg_key == "ai.check.wall_overlap").count()
     }
 
     /// A result of two walls in one place, after a file that has such a pair already.
@@ -307,7 +307,7 @@ mod tests {
     }
 
     fn fix_of_dup(st: &Tabs) -> usize {
-        st.checks.hits.iter().position(|h| h.f.msg_key == "ai.check.duplicate").unwrap()
+        st.checks.hits.iter().position(|h| h.f.msg_key == "ai.check.wall_overlap").unwrap()
     }
 
     #[test]

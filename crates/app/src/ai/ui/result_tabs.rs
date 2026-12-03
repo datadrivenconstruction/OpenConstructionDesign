@@ -481,6 +481,24 @@ pub fn per_row(natural: &[f32], avail: f32) -> usize {
     }
 }
 
+/// Cell widths of each row of `cols` tabs: even ones, or uneven ones that still show every name.
+pub fn cell_widths(natural: &[f32], cols: usize, avail: f32) -> Vec<f32> {
+    let even = avail / cols as f32;
+    let mut out = Vec::with_capacity(natural.len());
+    for row in natural.chunks(cols) {
+        let sum: f32 = row.iter().sum();
+        if row.len() < cols || row.iter().all(|n| *n <= even) {
+            out.extend(row.iter().map(|_| even));
+        } else if sum <= avail {
+            let more = (avail - sum) / row.len() as f32;
+            out.extend(row.iter().map(|n| n + more));
+        } else {
+            out.extend(row.iter().map(|n| n * avail / sum));
+        }
+    }
+    out
+}
+
 fn badge_w(tw: f32) -> f32 {
     (tw + 2.0 * space::XS).max(control::BADGE_H)
 }
@@ -512,15 +530,14 @@ fn bar(ui: &mut Ui, cx: &Cx<'_>, tabs: &[(TabId, Option<Count>)], open: Option<T
     // one strip at a time: a fixed id keeps the focus while the conversation above it grows
     let base = egui::Id::new("ddc.ai.result.tabs");
     let rtl = ddc_ui::i18n::rtl();
-    let cell = avail / cols as f32;
+    let cells = cell_widths(&natural, cols, avail);
     let mut out = None;
     let mut focus = None;
     for (i, (id, count)) in tabs.iter().enumerate() {
-        let col = if rtl { cols - 1 - i % cols } else { i % cols };
-        let at = egui::pos2(
-            all.left() + cell * col as f32,
-            all.top() + control::TAB_H * (i / cols) as f32,
-        );
+        let cell = cells[i];
+        let before: f32 = cells[i - i % cols..i].iter().sum();
+        let left = if rtl { all.right() - before - cell } else { all.left() + before };
+        let at = egui::pos2(left, all.top() + control::TAB_H * (i / cols) as f32);
         let rect = Rect::from_min_size(at, Vec2::new(cell, control::TAB_H));
         let r = ui.interact(rect, base.with(i), Sense::click());
         let on = open == Some(*id);
@@ -848,6 +865,10 @@ pub(super) mod tests {
         assert_eq!(per_row(&[80.0, 90.0, 60.0, 60.0], 250.0), 2);
         assert_eq!(per_row(&[80.0, 90.0, 100.0], 250.0), 2);
         assert_eq!(per_row(&[200.0, 200.0], 250.0), 2);
+        // a long name takes room from the short ones, never past the edge
+        let w = cell_widths(&[65.0, 90.0, 80.0, 65.0], 4, 340.0);
+        assert!(w[1] >= 90.0 && (w.iter().sum::<f32>() - 340.0).abs() < 0.01, "{w:?}");
+        assert_eq!(cell_widths(&[10.0, 20.0, 30.0], 2, 100.0), vec![50.0; 3]);
     }
 
     #[test]
@@ -874,8 +895,9 @@ pub(super) mod tests {
                             .iter()
                             .map(|t| w(&cat.t(t.name()), Role::Label) + count + 2.0 * space::SM)
                             .collect();
-                        let cell = room / per_row(&natural, room) as f32;
-                        assert!(natural.iter().all(|n| *n <= cell), "{lang:?} at {avail}: {natural:?} in {cell}");
+                        let cells = cell_widths(&natural, per_row(&natural, room), room);
+                        let fit = natural.iter().zip(&cells).all(|(n, c)| *n <= c + 0.01);
+                        assert!(fit, "{lang:?} at {avail}: {natural:?} in {cells:?}");
                     }
                 });
             });
