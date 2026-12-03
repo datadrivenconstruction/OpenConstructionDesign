@@ -62,7 +62,7 @@ impl DsetDialog {
     pub fn for_project(m: &ddc_model::Model) -> Self {
         let std = project_standard(m).unwrap_or_default();
         Self {
-            standard: STANDARDS.iter().position(|s| *s == std).unwrap_or(0),
+            standard: 1 - STANDARDS.iter().position(|s| *s == std).unwrap_or(0),
             ..Self::default()
         }
     }
