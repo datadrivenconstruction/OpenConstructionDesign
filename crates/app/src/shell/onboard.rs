@@ -139,6 +139,9 @@ pub struct Wizard {
     /// Weekly update checks as answered here; applied only when the wizard is finished, so
     /// nothing is sent before. None: untouched on a later visit (the setting stays as it is).
     pub updates: Option<bool>,
+    /// A key was pressed since the wizard opened: only then the card under the keyboard wears
+    /// the focus ring, which otherwise reads as a choice already made.
+    keys: bool,
 }
 
 impl EditorApp {
@@ -146,6 +149,7 @@ impl EditorApp {
         self.chrome.onboard.open = true;
         self.chrome.onboard.step = step.min(STEPS - 1);
         self.chrome.onboard.shown = None;
+        self.chrome.onboard.keys = false;
         // first start: the chooser offers weekly checks, on
         self.chrome.onboard.updates = (!self.prefs.onboarded).then_some(true);
         self.settings_open = false;
@@ -264,6 +268,8 @@ impl EditorApp {
         let step = self.chrome.onboard.step;
         let fresh = self.chrome.onboard.shown != Some(step);
         self.chrome.onboard.shown = Some(step);
+        self.chrome.onboard.keys |=
+            ctx.input(|i| i.events.iter().any(|e| matches!(e, egui::Event::Key { pressed: true, .. })));
         let mut act = None;
         let modal = crate::ui_kit::modal_dialog("onboard", ctx, |ui| {
             ui.set_width(w);
@@ -310,6 +316,14 @@ impl EditorApp {
             Some(Act::Updates(on)) => self.chrome.onboard.updates = Some(on),
             Some(Act::Font(f)) => self.ob_set(|p| p.font = f.key().into()),
             Some(Act::Scale(s)) => self.ob_set(|p| p.ui_scale = s),
+            Some(Act::Lang(l)) => {
+                self.ob_set(|p| p.lang = l);
+                self.lang_changed();
+            }
+            Some(Act::Units(u)) => {
+                self.ob_set(|p| p.start_units = super::start_win::pref_of_units(u).into());
+                self.ed.set_units(u);
+            }
             None => {}
         }
     }
@@ -408,7 +422,38 @@ impl EditorApp {
         }
     }
 
+    /// Language and units: the two choices every later screen depends on.
+    fn ob_basics(&self, ui: &mut egui::Ui, act: &mut Option<Act>) {
+        use crate::units::Units;
+        let (th, c) = (&self.sh.theme, &self.sh.cat);
+        let head = |ui: &mut egui::Ui, key: &str| {
+            ui.label(th.rich(Role::BodyStrong, &c.t(key)).color(th.c("text.primary")));
+            ui.add_space(space::XXS);
+        };
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing.x = space::XL;
+            ui.vertical(|ui| {
+                head(ui, "settings.lang");
+                if let Some(l) = super::settings_win::lang_pick(ui, th, c, "onboard.lang", &self.prefs.lang) {
+                    *act = Some(Act::Lang(l));
+                }
+            });
+            ui.vertical(|ui| {
+                head(ui, "settings.units");
+                let (m, i) = (c.t("settings.units.metric"), c.t("settings.units.imperial"));
+                let now = super::start_win::units_of_pref(&self.prefs.start_units);
+                let sel = usize::from(now == Units::Imperial);
+                if let Some(k) = widgets::segmented(ui, th, &[m.as_str(), i.as_str()], sel) {
+                    *act = Some(Act::Units(if k == 1 { Units::Imperial } else { Units::Metric }));
+                }
+            });
+        });
+        ui.add_space(space::LG);
+    }
+
     fn ob_focus(&mut self, ui: &mut egui::Ui, fresh: bool, act: &mut Option<Act>) {
+        self.ob_basics(ui, act);
+        let ring = self.chrome.onboard.keys;
         let th = &self.sh.theme;
         let c = &self.sh.cat;
         let chosen = focus_list(&self.prefs.focus);
@@ -443,10 +488,12 @@ impl EditorApp {
                     if resp.clicked() {
                         *act = Some(Act::Toggle(f));
                     }
-                    focus_card(ui, th, r, on, resp.hovered(), resp.has_focus());
+                    focus_card(ui, th, r, on, resp.hovered(), ring && resp.has_focus());
                     let pad = space::MD;
                     let art = Rect::from_min_size(r.min + Vec2::splat(pad), Vec2::new(cw - 2.0 * pad, art_h));
                     illustration(ui.painter(), th, f, art, on);
+                    // over the art, which would hide it
+                    check_mark(ui, th, r, on);
                     let tx = art.min.x;
                     let mut y = art.max.y + space::MD;
                     let g = text_line(ui, th, Role::BodyStrong, &name, art.width(), "text.primary");
@@ -597,6 +644,7 @@ impl EditorApp {
                 let name = c.t(&m.label_key());
                 resp.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::RadioButton, true, m == now, &name));
                 focus_card(ui, th, r, m == now, resp.hovered(), resp.has_focus());
+                check_mark(ui, th, r, m == now);
                 let x = r.min.x + space::MD;
                 let g = text_line(ui, th, Role::BodyStrong, &name, inner - 28.0, "text.primary");
                 ui.painter().galley(Pos2::new(x, r.min.y + space::MD), g, th.c("text.primary"));
@@ -832,6 +880,8 @@ enum Act {
     Updates(bool),
     Font(UiFont),
     Scale(f32),
+    Lang(String),
+    Units(crate::units::Units),
 }
 
 fn text_line(ui: &egui::Ui, th: &Theme, role: Role, s: &str, w: f32, ink: &str) -> std::sync::Arc<egui::Galley> {
@@ -860,7 +910,11 @@ fn focus_card(ui: &egui::Ui, th: &Theme, r: Rect, on: bool, hover: bool, focused
     if focused {
         p.rect_stroke(r.expand(2.0), rad + 2.0, Stroke::new(2.0, th.c("focus.ring")), StrokeKind::Outside);
     }
-    // the check in the corner
+}
+
+/// The check in the corner of a card.
+fn check_mark(ui: &egui::Ui, th: &Theme, r: Rect, on: bool) {
+    let p = ui.painter();
     let d = 20.0;
     let cc = Pos2::new(r.max.x - space::MD - d / 2.0, r.min.y + space::MD + d / 2.0);
     if on {
