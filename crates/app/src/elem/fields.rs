@@ -9,7 +9,7 @@ use crate::edit3d::grips::{ceiling_spec, opening_row, wall_spec};
 use crate::geom_props::{ceiling_edit, curtain_edit, room_spec, wall_edit};
 use ddc_model::{
     AnnoShape, BeamJoin, BeamLayout, CompHost, Error, FootingStep, Just, MepShape, Model, RailingHost, RoofKind,
-    SlabSlope, StairShape, Swing, TrussChord, TrussWeb, WallSpec,
+    SlabSlope, SolidIfc, StairShape, Swing, TrussChord, TrussWeb, WallSpec,
 };
 use serde_json::{json, Value as J};
 
@@ -684,6 +684,7 @@ pub static FIELDS: &[Field] = &[
             m.update_stair(id, &s)
         }),
     material!("stair", Model::stair, Model::update_stair),
+    plain!("stair", "stringer", "point", "m, [width,height] or none", ["stringer_w", "stringer_h"], Model::stair, Model::update_stair, stringer),
     field!("stair", "first", "int", "steps before the landing, none to share evenly", ["first"], stair_first_get, stair_first_set),
     inside!("stair", "gap", "length", "m", ["gap"], Model::stair, Model::update_stair, shape, StairShape::U { gap, .. } => gap),
     inside!("stair", "radius", "length", "m", ["spiral_r"], Model::stair, Model::update_stair, shape, StairShape::Spiral { radius, .. } => radius),
@@ -749,6 +750,7 @@ pub static FIELDS: &[Field] = &[
     plain!("curtain_wall", "bulge", "number", ARC, ["bulge"], curtain_r, curtain_w, bulge),
     plain!("curtain_wall", "top", "path", "m, [along,height]", ["top", "top_profile"], curtain_r, curtain_w, top),
     level!("mep_run", Model::mep_run, run_w),
+    plain!("mep_run", "system", "int", "system id", ["system"], Model::mep_run, run_w, system),
     field!("mep_run", "dn", "int", "mm", ["dn"],
         |m, id| {
             let s = m.mep_run(id)?;
@@ -786,6 +788,8 @@ pub static FIELDS: &[Field] = &[
     plain!("zone", "rooms", "list", "room ids", ["rooms"], Model::zone, Model::update_zone, rooms),
     level!("shaft", Model::shaft, Model::update_shaft),
     level!("shaft", "top_level", top_level, Model::shaft, Model::update_shaft),
+    plain!("shaft", "base_offset", "length", "m", ["base_offset"], Model::shaft, Model::update_shaft, base_offset),
+    plain!("shaft", "top_offset", "length", "m", ["top_offset"], Model::shaft, Model::update_shaft, top_offset),
     plain!("shaft", "ring", "ring", "m", ["ring"], Model::shaft, Model::update_shaft, ring),
     level!("iso_footing", Model::footing, Model::update_footing),
     plain!("iso_footing", "column", "int", "column id or none", ["column", "col"], Model::footing, Model::update_footing, column),
@@ -854,6 +858,33 @@ pub static FIELDS: &[Field] = &[
     plain!("solid", "name", "text", "", ["name"], Model::solid, Model::update_solid, name),
     plain!("solid", "void", "yesno", "", ["void"], Model::solid, Model::update_solid, void),
     material!("solid", Model::solid, Model::update_solid),
+    field!("solid", "ifc_class", "text", "export class or none", ["ifc", "ifc_class"],
+        |m, id| Ok(m.solid(id)?.ifc.map(|c| c.class).text()),
+        |m, id, t| {
+            let mut s = m.solid(id)?;
+            s.ifc = match read::<Option<String>>(t)? {
+                None => None,
+                Some(c) => {
+                    let kept = s.ifc.as_ref().and_then(|o| SolidIfc::new(&c, Some(&o.predefined)).ok());
+                    Some(match kept {
+                        Some(k) => k,
+                        None => SolidIfc::new(&c, None)?,
+                    })
+                }
+            };
+            m.update_solid(id, &s)
+        }),
+    field!("solid", "ifc_type", "text", "predefined type of the class", ["ifc_type"],
+        |m, id| match m.solid(id)?.ifc {
+            Some(c) => Ok(c.predefined.text()),
+            None => none("ifc_type: set ifc_class first"),
+        },
+        |m, id, t| {
+            let mut s = m.solid(id)?;
+            let Some(c) = &s.ifc else { return none("ifc_type: set ifc_class first") };
+            s.ifc = Some(SolidIfc::new(&c.class, Some(t))?);
+            m.update_solid(id, &s)
+        }),
     level!("mass", Model::mass, Model::update_mass),
     plain!("mass", "name", "text", "", ["name"], Model::mass, Model::update_mass, name),
     plain!("mass", "void", "yesno", "", ["void"], Model::mass, Model::update_mass, void),
@@ -907,6 +938,10 @@ pub static FIELDS: &[Field] = &[
 pub const COVERED: &[(&str, &[&str], &str)] = &[
     ("stair", &["kind", "turn"], "stair_shape"),
     ("col", &["x"], "x"),
+    ("col", &["y"], "y"),
+    ("railing", &["rail_w"], "rail_w"),
+    ("railing", &["rail_h"], "rail_h"),
+    ("mep_run", &["insulation"], "insulation"),
     ("curtain_wall", &["ugrid"], "grid_u"),
     ("curtain_wall", &["vgrid"], "grid_v"),
     ("curtain_wall", &["mullion_in"], "mullion_w"),
@@ -976,7 +1011,9 @@ pub const DERIVED: &[(&str, &str, &str)] = &[
     ("iso_footing", "frot", "computed from the column it follows"),
     ("iso_footing", "ftop", "computed from the column it follows"),
     ("strip_footing", "ftop", "computed from the wall it follows"),
-    ("solid", "ifc", "an export class: use the classification tool"),
+    ("solid", "ifc_type", "a solid without a class has no type: set ifc_class first"),
+    ("solid", "kind", "set height, or use the edit tools of the solid"),
+    ("solid", "plane", "use move_elements and rotate_elements"),
     ("solid", "frame", "use move_elements and rotate_elements"),
     ("solid", "form", "set height, or use the edit tools of the solid"),
     ("mass", "form", "set height, or use the mass edit tools"),
