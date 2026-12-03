@@ -38,6 +38,8 @@
  "mep.err.wrong_system": "Đầu nối này không phù hợp với hệ thống.",
  "mep.err.two_systems": "Hai đầu tuyến thuộc các hệ thống khác nhau.",
  "mep.err.repair": "Không thể sửa an toàn: mối nối sẽ rời ra hoặc tuyến sẽ va vào vật khác. Hãy di chuyển bằng tay.",
+ "mep.err.repair_height": "Không còn chiều cao cho độ dốc: cả hai đầu ống đều cố định. Hãy nâng thiết bị hoặc hạ đầu thoát.",
+ "mep.err.repair_climb": "Ống đi lên ngược dòng nên nước sẽ đọng lại. Hãy đi lại ống bằng tay.",
  "mep.err.bad_route": "Chiều cao hoặc độ dốc tuyến không hợp lệ.",
  "mep.err.not_connected": "Đầu nối này chưa được kết nối.",
  "mep.err.already_connected": "Đầu nối này đã được kết nối. Hãy ngắt kết nối trước.",
