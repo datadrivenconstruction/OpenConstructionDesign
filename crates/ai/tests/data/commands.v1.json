@@ -12148,6 +12148,463 @@
     },
     {
       "destructive": true,
+      "id": "trim_lines",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "a": {
+            "description": "A wall or line element, beam:3",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "a_at": {
+            "description": "Point [x, y] in metres on the part of a that stays",
+            "items": {
+              "type": "number"
+            },
+            "maxItems": 2,
+            "type": "array"
+          },
+          "b": {
+            "description": "The other one",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "b_at": {
+            "description": "Point [x, y] in metres on the part of b that stays",
+            "items": {
+              "type": "number"
+            },
+            "maxItems": 2,
+            "type": "array"
+          },
+          "title": {
+            "description": "Item title, shown to the person",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "why": {
+            "description": "One-sentence reason, for the history",
+            "maxLength": 300,
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "a",
+          "a_at",
+          "b",
+          "b_at"
+        ],
+        "type": "object"
+      },
+      "kind": "edit",
+      "read_only": false,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "changes": {
+                "properties": {
+                  "changed": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "created": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "deleted": {
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "created",
+                  "changed",
+                  "deleted"
+                ],
+                "type": "object"
+              },
+              "created": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "item": {
+                "minimum": 1,
+                "type": "integer"
+              },
+              "skipped": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "item",
+              "changes"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Plan: trim or extend two walls or line elements (the kinds of offset_wall) to their corner; the part at each point stays.",
+      "surface": "all",
+      "text": "api.cmd.trim_lines",
+      "version": 1
+    },
+    {
+      "destructive": true,
+      "id": "extend_line",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "line": {
+            "description": "The wall or line element that changes, beam:3",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "line_at": {
+            "description": "Point [x, y] in metres on the part that stays",
+            "items": {
+              "type": "number"
+            },
+            "maxItems": 2,
+            "type": "array"
+          },
+          "title": {
+            "description": "Item title, shown to the person",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "to": {
+            "description": "The boundary, which stays",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "to_at": {
+            "description": "Point [x, y] on the piece of a bent boundary",
+            "items": {
+              "type": "number"
+            },
+            "maxItems": 2,
+            "type": "array"
+          },
+          "why": {
+            "description": "One-sentence reason, for the history",
+            "maxLength": 300,
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "line",
+          "line_at",
+          "to"
+        ],
+        "type": "object"
+      },
+      "kind": "edit",
+      "read_only": false,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "changes": {
+                "properties": {
+                  "changed": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "created": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "deleted": {
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "created",
+                  "changed",
+                  "deleted"
+                ],
+                "type": "object"
+              },
+              "created": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "item": {
+                "minimum": 1,
+                "type": "integer"
+              },
+              "skipped": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "item",
+              "changes"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Plan: trim or extend one wall or line element (the kinds of offset_wall) to a boundary; a boundary that crosses it keeps the part at the point.",
+      "surface": "all",
+      "text": "api.cmd.extend_line",
+      "version": 1
+    },
+    {
+      "destructive": true,
+      "id": "align_line",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "line": {
+            "description": "The wall or line element that moves, beam:3",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "line_at": {
+            "description": "Point [x, y] in metres on the piece that is aligned",
+            "items": {
+              "type": "number"
+            },
+            "maxItems": 2,
+            "type": "array"
+          },
+          "title": {
+            "description": "Item title, shown to the person",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "to": {
+            "description": "The straight line it is aligned with, which stays",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "to_at": {
+            "description": "Point [x, y] on the piece of a bent reference",
+            "items": {
+              "type": "number"
+            },
+            "maxItems": 2,
+            "type": "array"
+          },
+          "why": {
+            "description": "One-sentence reason, for the history",
+            "maxLength": 300,
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "line",
+          "line_at",
+          "to"
+        ],
+        "type": "object"
+      },
+      "kind": "edit",
+      "read_only": false,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "changes": {
+                "properties": {
+                  "changed": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "created": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "deleted": {
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "created",
+                  "changed",
+                  "deleted"
+                ],
+                "type": "object"
+              },
+              "created": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "item": {
+                "minimum": 1,
+                "type": "integer"
+              },
+              "skipped": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "item",
+              "changes"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Plan: move one wall or line element (the kinds of offset_wall) across so that it lies on a parallel line.",
+      "surface": "all",
+      "text": "api.cmd.align_line",
+      "version": 1
+    },
+    {
+      "destructive": true,
       "id": "pin_elements",
       "input": {
         "additionalProperties": false,

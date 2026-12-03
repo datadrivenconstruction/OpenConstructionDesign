@@ -13,8 +13,8 @@ use super::sets::Key;
 use ddc_ai::registry::{CmdError, ErrorCode};
 use super::form_cmds::{FormEdit, MassEditArgs};
 use ddc_model::{
-    Error, FootingSpec, MeasureAnchor, MeasureKind, MeasureSpec, Model, RoomSpec, Spacing, Target,
-    TopoSpec, ViewKey,
+    AlignEdge, Error, FootingSpec, LineAt, MeasureAnchor, MeasureKind, MeasureSpec, Model,
+    ModifyError, Reference, RoomSpec, Spacing, Target, TopoSpec, ViewKey,
 };
 
 pub type P2 = (f64, f64);
@@ -41,6 +41,12 @@ pub enum ModifyAct {
     Split { at: P2 },
     /// The wall divides into `parts` equal lengths of its axis.
     Divide { parts: usize },
+    /// Both lines end at their corner; the part at its point stays.
+    Trim { at: (P2, P2) },
+    /// The first line ends on the second, which stays; the points as for the trim tool's clicks.
+    Extend { at: (P2, P2) },
+    /// The first line moves across onto the second.
+    Align { at: (P2, P2) },
     Pin(bool),
     /// Doors and windows: the hinge side (`hand`) or the facing.
     Flip { hand: bool },
@@ -74,6 +80,9 @@ impl ModifyAct {
             ModifyAct::Offset { .. } => "mod.offset",
             ModifyAct::Split { .. } => "mod.split",
             ModifyAct::Divide { .. } => "mod.divide",
+            ModifyAct::Trim { .. } => "mod.trim",
+            ModifyAct::Extend { .. } => "mod.extend",
+            ModifyAct::Align { .. } => "mod.align",
             ModifyAct::Pin(true) => "mod.pin",
             ModifyAct::Pin(false) => "mod.unpin",
             ModifyAct::Flip { hand: true } => "edit.flip_hand",
@@ -251,6 +260,14 @@ fn line(rows: &[(&'static str, i64)]) -> Result<(&'static str, i64), Error> {
     }
 }
 
+/// The two lines of a trim, extend or align, each at its point.
+fn two_lines(ts: &[Target], at: &(P2, P2)) -> Result<(LineAt, LineAt), Error> {
+    match ts {
+        [a, b] => Ok((LineAt { of: *a, at: at.0 }, LineAt { of: *b, at: at.1 })),
+        _ => Err(Error::Invalid("needs two walls or line elements".into())),
+    }
+}
+
 fn made_line(table: &'static str, ids: Vec<i64>) -> Made {
     ids.into_iter().map(|i| (table, i)).collect()
 }
@@ -305,6 +322,40 @@ fn act(m: &mut Model, ts: &[Target], rows: &[(&'static str, i64)], a: &ModifyAct
             };
             // the first part keeps the id; only the new parts are made
             return Ok(made_line(t, all.into_iter().skip(1).collect()));
+        }
+        ModifyAct::Trim { at } => {
+            let (a, b) = two_lines(ts, at)?;
+            match (a.of, b.of) {
+                (Target::Wall(x), Target::Wall(y)) => {
+                    m.trim_corner_at(x, y, Some(a.at), Some(b.at))?
+                }
+                _ => m.trim_line(a, b)?,
+            }
+            vec![]
+        }
+        ModifyAct::Extend { at } => {
+            let (a, b) = two_lines(ts, at)?;
+            match (a.of, b.of) {
+                (Target::Wall(x), Target::Wall(y)) => {
+                    m.trim_to_at(x, Reference::Wall(y), Some(a.at))?
+                }
+                _ => m.extend_line(a, b)?,
+            }
+            vec![]
+        }
+        ModifyAct::Align { at } => {
+            let (a, b) = two_lines(ts, at)?;
+            let to = m.line_axis(b.of).ok_or(Error::Modify(ModifyError::NotFound(b.of)))?;
+            if to.bulge != 0.0 {
+                return Err(Error::Modify(ModifyError::Line("curved", String::new())));
+            }
+            let (p, q) = to.piece(b.at);
+            let edge = match a.of {
+                Target::Wall(w) => AlignEdge::WallAxis(w),
+                of => AlignEdge::LineAxis(of, a.at),
+            };
+            m.align(edge, p, q)?;
+            vec![]
         }
         ModifyAct::Pin(on) => {
             if *on {
@@ -621,7 +672,11 @@ pub fn compile(
     let mut rows = vec![];
     let make = matches!(a, ModifyAct::MakeFamily { .. });
     let pin = matches!(a, ModifyAct::Pin(_));
-    for k in &keys {
+    let two = matches!(
+        a,
+        ModifyAct::Trim { .. } | ModifyAct::Extend { .. } | ModifyAct::Align { .. }
+    );
+    for (i, k) in keys.iter().enumerate() {
         // masses and solids have no modify target (the capture reads the rows); a pin needs no
         // move target either: every kind the model can pin is lockable, levels included
         if make || (pin && target_of(k).is_none() && cx.ed.model.can_pin(k.table())) {
@@ -635,7 +690,10 @@ pub fn compile(
         })?;
         targets.push(t);
         rows.push((k.table(), k.id));
-        cx.declared.insert((k.table().to_string(), k.id));
+        // the second line of an extend or align stays as it is
+        if i == 0 || !two || matches!(a, ModifyAct::Trim { .. }) {
+            cx.declared.insert((k.table().to_string(), k.id));
+        }
     }
     let fits = |t: &str| t == "wall" || ddc_model::LINE_KINDS.contains(&t);
     if one_line && !matches!(rows.as_slice(), [(t, _)] if fits(t)) {
@@ -644,6 +702,13 @@ pub fn compile(
             a.ui_command(),
             ddc_model::LINE_KINDS.join(", "),
             keys.len()
+        )));
+    }
+    if two && !(rows.len() == 2 && rows.iter().all(|r| fits(r.0))) {
+        return Err(PlanError(format!(
+            "args: {} needs two walls or line elements ({})",
+            a.ui_command(),
+            ddc_model::LINE_KINDS.join(", ")
         )));
     }
     if matches!(a, ModifyAct::Join(_)) && keys.len() < 2 {

@@ -726,6 +726,39 @@ fn split_wall() -> Schema {
     ])
 }
 
+fn trim_lines() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("a", desc("A wall or line element, beam:3", str_max(80))),
+        ("a_at", xy("Point [x, y] in metres on the part of a that stays")),
+        ("b", desc("The other one", str_max(80))),
+        ("b_at", xy("Point [x, y] in metres on the part of b that stays")),
+    ])
+}
+
+fn extend_line() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("line", desc("The wall or line element that changes, beam:3", str_max(80))),
+        ("line_at", xy("Point [x, y] in metres on the part that stays")),
+        ("to", desc("The boundary, which stays", str_max(80))),
+        ("to_at", opt(xy("Point [x, y] on the piece of a bent boundary"))),
+    ])
+}
+
+fn align_line() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("line", desc("The wall or line element that moves, beam:3", str_max(80))),
+        ("line_at", xy("Point [x, y] in metres on the piece that is aligned")),
+        ("to", desc("The straight line it is aligned with, which stays", str_max(80))),
+        ("to_at", opt(xy("Point [x, y] on the piece of a bent reference"))),
+    ])
+}
+
 fn pin_elements() -> Schema {
     obj(vec![
         ("title", title()),
@@ -2361,6 +2394,9 @@ static CATALOG: &[ToolSpec] = &[
     propose("array_elements", "Plan: a linear or radial array of a target; count includes the original. `created` lists the copies.", array_elements).plan_item().at_version(2),
     propose("offset_wall", "Plan: a parallel copy of one wall or line element (beam, brace, mep, railing, strip_footing, curtain, room_sep, grid, ref_plane, ramp) at a distance in metres to the left or right of its axis.", offset_wall).plan_item(),
     propose("split_wall", "Plan: split one wall or line element (the kinds of offset_wall) in two at the point of its axis nearest to a point, or divide it into equal parts.", split_wall).plan_item().with_effect(Effect::Overwrites),
+    propose("trim_lines", "Plan: trim or extend two walls or line elements (the kinds of offset_wall) to their corner; the part at each point stays.", trim_lines).plan_item().with_effect(Effect::Overwrites),
+    propose("extend_line", "Plan: trim or extend one wall or line element (the kinds of offset_wall) to a boundary; a boundary that crosses it keeps the part at the point.", extend_line).plan_item().with_effect(Effect::Overwrites),
+    propose("align_line", "Plan: move one wall or line element (the kinds of offset_wall) across so that it lies on a parallel line.", align_line).plan_item().with_effect(Effect::Overwrites),
     propose("pin_elements", "Plan: pin or unpin a target; any element kind the model can pin, a level too (refs level:3, ids from list_levels: a pinned level keeps its elevation and cannot be deleted). Elements already in that state are left out; all of them: no_effect.", pin_elements).plan_item().with_effect(Effect::Overwrites),
     propose("flip_openings", "Plan: flip the hinge side or the facing of doors and windows in the target.", flip_openings).plan_item().with_effect(Effect::Overwrites),
     propose("join_elements", "Plan: join, unjoin or switch the geometry joins among two or more elements of the target. Nothing to change: no_effect.", join_elements).plan_item().with_effect(Effect::Overwrites),
@@ -2730,6 +2766,9 @@ mod tests {
             "mirror_elements",
             "scale_elements",
             "split_wall",
+            "trim_lines",
+            "extend_line",
+            "align_line",
             "pin_elements",
             "flip_openings",
             "join_elements",
@@ -2913,6 +2952,9 @@ mod tests {
             "array_elements",
             "offset_wall",
             "split_wall",
+            "trim_lines",
+            "extend_line",
+            "align_line",
             "pin_elements",
             "flip_openings",
             "join_elements",
@@ -3353,8 +3395,8 @@ mod tests {
         let reads = catalog().iter().filter(|s| s.access == Access::Read).count();
         let names: HashSet<_> = catalog().iter().map(|s| s.name).collect();
         assert_eq!(names.len(), catalog().len(), "duplicate tool name");
-        assert_eq!((reads, catalog().len() - reads), (64, 73));
-        assert_eq!(catalog().len(), 137);
+        assert_eq!((reads, catalog().len() - reads), (64, 76));
+        assert_eq!(catalog().len(), 140);
     }
 
     #[test]
