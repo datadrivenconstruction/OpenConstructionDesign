@@ -32,9 +32,33 @@ fn first_fit<T>(
         }
         match (k.p.bolt, k.cat.smaller(size.d)) {
             (None, Some(s)) => size = s.clone(),
-            _ => return Err(ConnError(format!("{} does not fit {what}", size.name()))),
+            _ => return Err(no_fit(k, &size, what, &mut fits)),
         }
     }
+}
+
+/// What the refusal offers: the largest size that does fit, or that the series has none.
+fn no_fit<T>(
+    k: &Kit,
+    asked: &BoltSize,
+    what: &str,
+    fits: &mut impl FnMut(&BoltSize) -> Option<T>,
+) -> ConnError {
+    let mut less = k.cat.smaller(asked.d);
+    while let Some(s) = less {
+        if fits(s).is_some() {
+            return ConnError(format!(
+                "{} does not fit {what}: the largest bolt that fits is {}",
+                asked.name(),
+                s.name()
+            ));
+        }
+        less = k.cat.smaller(s.d);
+    }
+    ConnError(format!(
+        "{} does not fit {what}, nor does any smaller bolt of the series: use a deeper section or another connection type",
+        asked.name()
+    ))
 }
 
 /// Extended end plate of `beam` on the face of `col`, bolted through the column flange.

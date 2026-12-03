@@ -108,8 +108,7 @@ impl Reason {
 
     /// Text in the interface language and the active units.
     pub fn text_ui(&self) -> String {
-        let lang = if crate::ui_is_ru() { ddc_ui::i18n::Lang::Ru } else { ddc_ui::i18n::Lang::En };
-        self.text(lang, crate::units::active_units())
+        self.text(crate::flag_lang(crate::ui_is_ru()), crate::units::active_units())
     }
 }
 
@@ -406,6 +405,13 @@ mod tests {
     use crate::units::Units;
     use ddc_model::OpeningSpec;
     use ddc_ui::i18n::Lang;
+
+    #[test]
+    fn a_german_refusal_is_german() {
+        let want = crate::tr_in(Lang::De, Reason::NoWall.key(), &[]);
+        assert_ne!(want, crate::tr_in(Lang::En, Reason::NoWall.key(), &[]));
+        assert_eq!(crate::with_test_locale(Lang::De, || Reason::NoWall.text_ui()), want);
+    }
 
     #[test]
     fn every_reason_key_exists_in_both_languages_and_renders() {

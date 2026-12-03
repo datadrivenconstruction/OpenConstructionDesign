@@ -323,3 +323,59 @@ fn a_level_is_locked_through_pin_elements_and_keeps_its_elevation() {
     assert!(ed.model.update_level(lv, &name, elev + 1.0).is_err());
     assert!(ed.model.update_level(lv, "Renamed", elev).is_ok());
 }
+
+/// A main duct and a diffuser joined to it: (editor, device, its stub).
+fn fed_diffuser() -> (Editor, i64, i64) {
+    use ddc_model::{MepDomain, MepSection, MepShape, RunSpec, SystemKind};
+    let mut ed = Editor::new_in_memory().unwrap();
+    let (m, l) = (&mut ed.model, ed.level);
+    let sa = m.add_mep_system("SA", SystemKind::SupplyAir).unwrap();
+    let sec = MepSection::new(MepDomain::Duct, MepShape::Round { d: 0.4 });
+    m.add_mep_run(&RunSpec::new(sa, l, sec, vec![(0.0, 0.0, 2.9), (8.0, 0.0, 2.9)])).unwrap();
+    let mut place = ddc_model::CompSpec::at(l, 0, 3.0, 2.0);
+    place.at.2 = 2.7;
+    let d = ddc_model::DeviceSpec {
+        family: "Supply Diffuser".into(),
+        ty: "600x600".into(),
+        place,
+        system: Some(sa),
+        flow: None,
+    };
+    let p = m.mep_place(&d).unwrap();
+    (ed, p.comp, p.runs[0])
+}
+
+fn joined(m: &Model, comp: i64, run: i64) -> bool {
+    let p = m.component_ports(Some(comp)).unwrap()[0].at;
+    let e = m.mep_run(run).unwrap().points[0];
+    (e.0 - p.0).abs() + (e.1 - p.1).abs() + (e.2 - p.2).abs() < 5e-3
+}
+
+#[test]
+fn a_device_moved_by_the_assistant_takes_its_duct_along_in_one_undo_step() {
+    let (mut ed, comp, stub) = fed_diffuser();
+    assert!(joined(&ed.model, comp, stub));
+    let args = json!({"title": "Move", "target": {"refs": [format!("comp:{comp}")]}, "by": [1.0, 0.0]});
+    let (mut s, provider) = run(&mut ed, vec![tool("move_elements", args)]);
+    let results = tool_results(&provider);
+    assert!(!results[0].1, "{}", results[0].0);
+    assert!(parsed(&results[0].0)["item"].is_u64(), "{}", results[0].0);
+    apply_and_check(&mut s, &mut ed);
+    assert_eq!(ed.model.component(comp).unwrap().at.0, 4.0);
+    assert!(joined(&ed.model, comp, stub));
+}
+
+#[test]
+fn a_move_the_duct_cannot_follow_is_refused_in_words() {
+    let (mut ed, comp, stub) = fed_diffuser();
+    let before = live_hash(&ed.model);
+    let args = json!({"title": "Move", "target": {"refs": [format!("comp:{comp}")]}, "by": [0.0, -2.0]});
+    let (_s, provider) = run(&mut ed, vec![tool("move_elements", args)]);
+    let results = tool_results(&provider);
+    assert!(results[0].1, "{}", results[0].0);
+    assert!(!results[0].0.contains("mep.err."), "{}", results[0].0);
+    let says = ddc_app::tr("mep.err.follow_blocked", &[]);
+    assert!(results[0].0.contains(says.split(':').next().unwrap()), "{}", results[0].0);
+    assert_eq!(live_hash(&ed.model), before);
+    assert!(joined(&ed.model, comp, stub));
+}

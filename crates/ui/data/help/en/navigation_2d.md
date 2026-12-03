@@ -6,8 +6,6 @@
 
 The plan is the main drawing view. It shows the active level; panning and zooming never change the model and do not enter the history.
 
-**Not available yet:** zoom to selection (`ZS`). The ribbon buttons of these commands are inactive.
-
 ## steps
 1. Zoom: scroll the wheel - the view zooms about the cursor, not the centre.
 2. Pan: hold the middle mouse button and drag.

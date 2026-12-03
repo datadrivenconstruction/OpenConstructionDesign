@@ -37,6 +37,8 @@ pub enum NewResolved {
     WallType {
         name: String,
         layers: Vec<LayerSpec>,
+        /// Role of each layer by position; empty or `None`: nothing stored.
+        roles: Vec<Option<ddc_model::LayerFn>>,
     },
     SlabType {
         name: String,
@@ -302,7 +304,9 @@ fn add_one(m: &mut Model, e: &NewResolved) -> Result<i64, Error> {
             )),
             other => other,
         }),
-        NewResolved::WallType { name, layers } => m.add_wall_type(name, layers),
+        NewResolved::WallType { name, layers, roles } => {
+            m.add_wall_type_with_roles(name, layers, roles)
+        }
         NewResolved::SlabType { name, layers } => m.add_slab_type(name, layers),
         NewResolved::MemberType {
             name,
@@ -335,6 +339,8 @@ fn delete(m: &mut Model, table: &str, id: i64) -> Result<(), Error> {
         "grid" => m.delete_grid(id),
         "strip_footing" => m.delete_struct("strip_footing", id),
         "level" => m.delete_level(id),
+        // every other element kind goes the way of the Delete key
+        other if crate::elem::by_table(other).is_some() => m.delete_items("elem_delete", &[(other, id)]),
         other => Err(Error::Invalid(format!("cannot delete from {other}"))),
     }
 }

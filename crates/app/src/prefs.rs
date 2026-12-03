@@ -78,7 +78,7 @@ pub struct Prefs {
     pub ribbon_collapsed: bool,
     /// Hidden ribbon, options and status bars, the AI tab's folded side.
     pub fold: crate::shell::fold::FoldPrefs,
-    /// "auto" (follow the system), "ru", "en".
+    /// "auto" (follow the system) or a locale code.
     pub lang: String,
     /// UI scale, one of the theme steps.
     pub ui_scale: f32,
@@ -250,7 +250,7 @@ impl Prefs {
         }
     }
 
-    /// Language before the first frame, when the first project is seeded: a `--lang ru|en`
+    /// Language before the first frame, when the first project is seeded: a `--lang CODE`
     /// argument wins, then the saved choice, then the OS language.
     pub fn startup_lang(&self, argv: &[String], system: Lang) -> Lang {
         match argv.iter().position(|s| s == "--lang").and_then(|i| argv.get(i + 1)) {

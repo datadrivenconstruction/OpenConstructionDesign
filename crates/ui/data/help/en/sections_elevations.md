@@ -6,8 +6,6 @@
 
 A section shows an exact cut of the model along a line in plan, with visible lines beyond the plane. Elevations are built per compass direction.
 
-**Not available yet:** the "section here" shortcut `Ctrl+2`. The ribbon buttons of these commands are inactive.
-
 ## steps
 1. Section: `SN` ([[cmd:view.section]]) or [[cmd:arch.section]] - three clicks in plan: the start of the line, its end, then the depth and the viewing side.
 2. The view opens in a tab and in the project browser.

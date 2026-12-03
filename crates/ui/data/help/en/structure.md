@@ -6,8 +6,6 @@
 
 The "Structure" tab collects load-bearing elements: walls and slabs, columns and beams, foundations, bracing, reinforcement and the analytical model.
 
-**Not available yet:** the structural floor (`SB`); its ribbon button is inactive.
-
 ## steps
 1. Available now: bearing wall `SW` ([[cmd:str.wall]]), column and beam ([[topic:columns_beams]]), grids ([[topic:grids]]), slab opening `SO` ([[topic:openings_shafts]]).
 2. Column footing `FT` ([[cmd:str.footing]]): click a column or a point, `Space` rotates; strip footing `SF` ([[cmd:str.strip_footing]]) along a wall or by two points; foundation slab `FR` ([[cmd:str.raft]]) by outline. Under every column at once: [[cmd:str.footing_all]].

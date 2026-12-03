@@ -4,7 +4,7 @@
 @commands view.print_sheets data.export_pdf view.sheet_set
 @see sheets export
 
-Sheets are output as vector PDF files (and optionally DXF): lines stay lines, text stays text, and line weights follow the settings. Printing to a printer and SVG output are not available.
+Sheets are output as vector PDF files (and optionally DXF): lines stay lines, text stays text, and line weights follow the settings. SVG files can be written as well. The editor has no printer output: print the PDF.
 
 ## steps
 1. Prepare sheets ([[topic:sheets]]) and, if needed, a set: [[cmd:view.sheet_set]].

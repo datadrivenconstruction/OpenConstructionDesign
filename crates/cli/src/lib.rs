@@ -113,6 +113,12 @@ const HELP_TAIL: &str = "\n  ddc tool <name> [<json>|@file.json] [--project <in.
       (build with --features ai) One tool of the assistant's catalog, the ones an MCP agent
       sees, on a copy of the project: no window, no model, no key. A read prints its answer.
       A write is queued; with --out it is applied as one undo step and saved to --out.
+      <json> is one object of arguments; a filter is a text such as category=wall or
+      \"door level=2\". ddc tool --help has the filter syntax and examples.
+  ddc tool list [--json]
+      (build with --features ai) Every tool: name, read or write, one-line description.
+  ddc tool show <name> [--json]
+      (build with --features ai) The description and the argument schema of one tool.
 
   ddc ai \"<request>\" --profile <file|id|name> [--project <in.ddc>] [--out <out.ddc>]
          [--budget-usd N] [--max-tokens N] [--max-time-s N] [--auto-continue N] [--ai-unlimited]

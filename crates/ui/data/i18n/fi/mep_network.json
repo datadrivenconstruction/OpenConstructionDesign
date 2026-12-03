@@ -38,6 +38,8 @@
  "mep.err.wrong_system": "Tämä liitin ei sovi järjestelmään.",
  "mep.err.two_systems": "Reittien päät kuuluvat eri järjestelmiin.",
  "mep.err.repair": "Ei voi korjata turvallisesti: liitos irtoaisi tai reitti osuisi johonkin. Siirrä käsin.",
+ "mep.err.repair_height": "Kaadolle ei jää korkeutta: putken molemmat päät ovat kiinteät. Nosta laitetta tai laske poistoa.",
+ "mep.err.repair_climb": "Putki nousee virtausta vastaan, ja vesi jäisi seisomaan. Vedä se uudelleen käsin.",
  "mep.err.bad_route": "Virheellinen reitin korkeus tai kaltevuus.",
  "mep.err.not_connected": "Tämä liitin ei ole liitetty.",
  "mep.err.already_connected": "Tämä liitin on jo liitetty. Irrota se ensin.",

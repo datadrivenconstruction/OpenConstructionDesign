@@ -38,6 +38,8 @@
  "mep.err.wrong_system": "Denne tilslutning passer ikke til systemet.",
  "mep.err.two_systems": "Rutens ender hører til forskellige systemer.",
  "mep.err.repair": "Kan ikke rettes sikkert: en samling ville gå fra hinanden, eller røret ville ramme noget. Flyt det i hånden.",
+ "mep.err.repair_height": "Der er ingen højde tilbage til faldet: begge ender af røret ligger fast. Hæv apparatet eller sænk afløbet.",
+ "mep.err.repair_climb": "Røret stiger mod strømmen, så vandet ville blive stående. Læg det om i hånden.",
  "mep.err.bad_route": "Ugyldig rutehøjde eller hældning.",
  "mep.err.not_connected": "Denne tilslutning er ikke tilsluttet.",
  "mep.err.already_connected": "Denne tilslutning er allerede tilsluttet. Frakobl den først.",

@@ -36,6 +36,8 @@ pub struct Ribbon {
     pub split: SplitState,
     /// Tabs put first on the strip, in this order (the user's focus); the rest keep theirs.
     pub tab_order: Vec<String>,
+    /// The host shows the command search itself: the tab row draws no second one.
+    pub host_search: bool,
     /// Width the host keeps at the end of the tab row, left of the collapse caret (an update
     /// pill); 0 keeps none.
     pub trailing_w: f32,
@@ -176,6 +178,7 @@ impl Default for Ribbon {
             split: SplitState::default(),
             tab_order: Vec::new(),
             trailing_w: 0.0,
+            host_search: false,
             trailing: None,
             tips: KeyTips::default(),
         }
@@ -746,8 +749,8 @@ impl Ribbon {
         let font = th.font(Role::Tab);
         let ai_full = text_w(ui, &ai_label, &font) + STRIP_ICON + 3.0 * crate::theme::space::SM;
         let can = |id: &str| reg.get(id).is_some() && self.enabled(reg, id);
-        let (search_on, ai_on) = (can(PALETTE_CMD), can(ASK_AI_CMD));
-        let full = room >= SEARCH_W + ai_full + gap;
+        let (search_on, ai_on) = (can(PALETTE_CMD) && !self.host_search, can(ASK_AI_CMD));
+        let full = room >= if search_on { SEARCH_W + gap } else { 0.0 } + ai_full;
         let icon_only = !full && room >= 2.0 * STRIP_BTN + gap;
         if !(full || icon_only) {
             return None;
@@ -763,7 +766,7 @@ impl Ribbon {
             let resp = ui.interact(r, ui.id().with("ribbon.search"), Sense::click());
             resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, label.as_str()));
             let p = ui.painter();
-            let keys = reg.get(PALETTE_CMD).and_then(|c| c.shortcuts.first().cloned()).unwrap_or_default();
+            let keys = reg.get(PALETTE_CMD).and_then(|c| c.shortcuts.first()).map(|s| crate::commands::os_keys(s)).unwrap_or_default();
             let ic;
             if full {
                 p.rect(r, th.control_radius(), th.c("bg.input"), Stroke::new(1.0_f32, th.c("border.subtle")), StrokeKind::Inside);
@@ -1068,7 +1071,7 @@ impl Ribbon {
                 parent: (!c.variants.is_empty()).then(|| (c.id.clone(), c.variants.clone())),
                 icon: v.icon.clone(),
                 label: cat.t(&v.label_key()),
-                keys: v.shortcuts.first().cloned().unwrap_or_default(),
+                keys: v.shortcuts.first().map(|s| crate::commands::os_keys(s)).unwrap_or_default(),
                 desc: {
                     let dk = format!("{}.desc", v.label_key());
                     let d = cat.t(&dk);

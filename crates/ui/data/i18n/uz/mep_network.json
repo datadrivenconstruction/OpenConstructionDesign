@@ -38,6 +38,8 @@
  "mep.err.wrong_system": "Bu ulagich tizimga mos kelmaydi.",
  "mep.err.two_systems": "Yo'nalish uchlari turli tizimlarga tegishli.",
  "mep.err.repair": "Xavfsiz tuzatib bo'lmaydi: ulanish ajraladi yoki liniya biror narsaga tegadi. Qo'lda suring.",
+ "mep.err.repair_height": "Nishab uchun balandlik yetmaydi: quvurning ikki uchi ham mahkam. Asbobni ko'taring yoki chiqishni pasaytiring.",
+ "mep.err.repair_climb": "Quvur oqimga qarshi ko'tariladi, suv ichida turib qoladi. Uni qo'lda qayta torting.",
  "mep.err.bad_route": "Yo'nalish balandligi yoki qiyaligi noto'g'ri.",
  "mep.err.not_connected": "Bu ulagich ulanmagan.",
  "mep.err.already_connected": "Bu ulagich allaqachon ulangan. Avval uni uzing.",

@@ -137,7 +137,7 @@ impl Default for View {
             tabs: vec![TabState::default(); Cat::ALL.len()],
             table: None,
             key: None,
-            ru: true,
+            ru: crate::start_lang() == ddc_ui::i18n::Lang::Ru,
             ord: vec![],
             lines: vec![],
             tot: vec![],

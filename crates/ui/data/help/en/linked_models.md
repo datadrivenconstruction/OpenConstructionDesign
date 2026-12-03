@@ -6,8 +6,6 @@
 
 A link attaches an external model (`.rvt`, `.ifc`, `.dwg`) as a read-only background: you see it, snap to it and run clash checks, but do not edit it.
 
-**Status: planned.** Linked models is not available in this build yet: the ribbon button is inactive. The steps below describe the intended workflow.
-
 ## steps
 1. Open `LK` ([[cmd:mgr.links]]) and add a file.
 2. Set the position: shared coordinates, origin or a point.

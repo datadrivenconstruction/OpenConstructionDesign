@@ -121,7 +121,10 @@ impl EditorApp {
             crate::project_ui::file_menu(ui, &th, &file_items, &mut self.project_ui, fire);
             widgets::menu_divider(ui, &th);
             for (id, icon, r, desc) in &xlsx_rows {
-                let resp = kit_row(ui, &th, Some(*icon), r);
+                let off = crate::web_files::off(id);
+                let tone = widgets::MenuTone::Normal;
+                let resp = widgets::menu_item_icon(ui, &th, Some(*icon), &r.0, &r.1, tone, off.is_none());
+                let desc = &crate::web_files::tip(id, desc);
                 if widgets::rich_tooltip(resp, &th, &r.0, desc, "").clicked() {
                     fire.push((*id).into());
                     ui.close();
@@ -159,6 +162,7 @@ impl EditorApp {
         let mut bar = full;
         bar.max.x -= help_w;
         let fit = self.title_fit(ui, &mode, bar, left_end);
+        self.sh.ribbon.host_search = fit.search.is_some();
         let th = &self.sh.theme;
         if let Some(sr) = fit.search {
             let resp = ui.interact(sr, ui.id().with("search"), egui::Sense::click());
@@ -198,7 +202,7 @@ impl EditorApp {
             let kx =
                 widgets::paint_keycaps(p, th, sr.right_center() - egui::vec2(6.0, 0.0), "Ctrl+K");
             let hint = self.sh.cat.t("app.search");
-            let g = p.layout_no_wrap(hint, th.font(Role::Body), sec);
+            let g = p.layout_no_wrap(ddc_ui::rtl::display(&hint).into_owned(), th.font(Role::Body), sec);
             let clip = egui::Rect::from_min_max(sr.min, egui::pos2(kx - 6.0, sr.max.y));
             p.with_clip_rect(clip).galley(
                 egui::pos2(sr.left() + 30.0, sr.center().y - g.size().y / 2.0),

@@ -35,6 +35,16 @@ pub fn disc_key(d: Discipline) -> &'static str {
     }
 }
 
+/// Catalog key of a discipline's full name, for the rows of the settings.
+pub fn disc_full_key(d: Discipline) -> &'static str {
+    match d {
+        Discipline::Arch => "depth.disc_full.arch",
+        Discipline::Struct => "depth.disc_full.struct",
+        Discipline::Mep => "depth.disc_full.mep",
+        Discipline::Doc => "depth.disc_full.doc",
+    }
+}
+
 pub fn level_label(d: u8) -> String {
     format!("D{}", depth::clamp(d))
 }
@@ -157,7 +167,7 @@ pub fn editor(ui: &mut Ui, th: &Theme, cat: &Catalog, s: &mut DepthSettings) -> 
     for d in Discipline::ALL {
         let mut cur: DiscSetting = s.disc[d.index()];
         ui.push_id(d.as_str(), |ui| {
-            if widgets::toggle(ui, th, &mut cur.on, &cat.t(disc_key(d))).changed() {
+            if widgets::toggle(ui, th, &mut cur.on, &cat.t(disc_full_key(d))).changed() {
                 moved = true;
             }
             ui.add_enabled_ui(cur.on, |ui| {

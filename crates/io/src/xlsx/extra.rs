@@ -719,7 +719,7 @@ impl Kept {
             let vals = wb
                 .worksheet_range(&name)
                 .map_err(|e| format!("{UNREADABLE}: {e}"))?;
-            let forms = wb.worksheet_formula(&name).ok();
+            let forms = super::book::own_formulas(&mut wb, &name).ok();
             let cell = |r: u32, c: u32| -> V {
                 if let Some(f) = forms.as_ref().and_then(|f| f.get_value((r, c))) {
                     if let Some(e) = error_const(f) {

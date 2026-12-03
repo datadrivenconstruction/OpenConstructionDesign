@@ -17,6 +17,7 @@ pub use eframe::egui_wgpu::RenderState;
 pub enum RenderState {}
 
 pub mod ai;
+mod all_langs;
 pub mod link;
 #[cfg(test)]
 mod app2_fx;
@@ -46,6 +47,7 @@ pub mod safe_file;
 pub mod bigfile;
 pub mod boundary_link_ui;
 pub mod clip_tools;
+pub mod keep_clear;
 pub mod family_inplace;
 pub mod family_make;
 pub mod collab;
@@ -75,6 +77,7 @@ pub mod view_cmds;
 pub mod view_panes;
 pub mod wp_views;
 pub mod fit_check;
+pub mod foot;
 pub mod fitting_insert;
 pub mod classify_ui;
 pub mod wall_ext_ui;
@@ -106,6 +109,7 @@ pub mod build_record;
 pub mod perf_bench;
 pub mod grips3d;
 pub mod grips_opening;
+pub mod grips_size;
 pub mod help;
 pub mod ix_card;
 pub mod refusals;
@@ -133,6 +137,8 @@ pub mod multi_edit;
 pub mod open;
 pub mod opening_tool;
 pub mod ops_exec;
+pub mod start;
+pub mod web_files;
 pub mod os_assoc;
 pub mod overlay;
 pub mod params_multi;
@@ -260,7 +266,8 @@ pub mod win_geom;
 
 use std::sync::atomic::{AtomicBool, Ordering};
 
-static UI_RU: AtomicBool = AtomicBool::new(true);
+// English until a language is set. Unit tests start in Russian, two of them assert it.
+static UI_RU: AtomicBool = AtomicBool::new(cfg!(test));
 
 /// UI language for strings outside the shell (sketch and mass modes, command status).
 pub fn set_ui_lang(l: ddc_ui::i18n::Lang) {
@@ -295,6 +302,15 @@ pub fn flag_lang(ru: bool) -> ddc_ui::i18n::Lang {
 
 pub fn ui_is_ru() -> bool {
     ui_lang_now()
+}
+
+/// Process-wide UI language (English before any is set), whatever a test pins on its thread.
+pub fn start_lang() -> ddc_ui::i18n::Lang {
+    if UI_RU.load(Ordering::Relaxed) {
+        ddc_ui::i18n::Lang::Ru
+    } else {
+        ddc_ui::i18n::current()
+    }
 }
 
 /// UI language on this thread (a test may pin it, see `with_test_lang`).
@@ -476,5 +492,73 @@ mod lang_guard_tests {
         });
         assert_eq!(super::tr(KEY, &[]), en);
         assert!(super::UI_RU.load(super::Ordering::Relaxed), "the global flag stays");
+    }
+
+    fn rust_files(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
+        for e in std::fs::read_dir(dir).unwrap().flatten().map(|e| e.path()) {
+            if e.is_dir() {
+                rust_files(&e, out);
+            } else if e.extension().is_some_and(|x| x == "rs") {
+                out.push(e);
+            }
+        }
+    }
+
+    /// Names of the modules declared for tests only (`#[cfg(test)]` above `mod name;`).
+    fn test_modules(text: &str) -> Vec<String> {
+        let lines: Vec<&str> = text.lines().map(str::trim).collect();
+        let pairs = lines.windows(2).filter(|w| w[0] == "#[cfg(test)]" && w[1].ends_with(';'));
+        pairs.filter_map(|w| Some(w[1].split_once("mod ")?.1.trim_end_matches(';').to_string())).collect()
+    }
+
+    /// The fault in one product line: Russian taken where no language is set.
+    fn russian_start(prev: &str, line: &str) -> bool {
+        let l: String = line.split("//").next().unwrap_or("").split_whitespace().collect();
+        let ru = l.contains("Lang::Ru");
+        let fallback = ["unwrap_or(", "unwrap_or_else(", "map_or(", "map_or_else("];
+        let is_static = ["static", "pubstatic", "pub(crate)static"].iter().any(|s| l.starts_with(s));
+        let first_value = is_static && !l.contains("[Lang") && !l.contains("[ddc_ui");
+        (ru && (fallback.iter().any(|f| l.contains(f)) || l.contains("Shell::new(") || first_value))
+            || (is_static && l.contains("_RU:") && l.contains("(true)"))
+            || (is_static && l.contains("Cell::new(DecimalMark::Comma)"))
+            || (prev.trim() == "#[default]" && l.starts_with("Ru,"))
+            || l == "ru:true,"
+            || (l.starts_with("build_in(") && l.ends_with(",true)"))
+    }
+
+    /// English until a language is chosen: no product code falls back to Russian or starts in it.
+    #[test]
+    fn no_product_code_starts_in_russian() {
+        let crates = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap().to_path_buf();
+        let mut files = Vec::new();
+        for c in std::fs::read_dir(crates).unwrap().flatten().map(|e| e.path().join("src")) {
+            if c.is_dir() {
+                rust_files(&c, &mut files);
+            }
+        }
+        assert!(files.len() > 300, "{}", files.len());
+        let texts: Vec<_> =
+            files.iter().map(|f| (f, std::fs::read_to_string(f).unwrap().replace("\r\n", "\n"))).collect();
+        let skip: Vec<String> = texts.iter().flat_map(|(_, t)| test_modules(t)).collect();
+        let mut bad = Vec::new();
+        for (f, t) in &texts {
+            let own = |s: &str| skip.iter().any(|m| m == s);
+            let stem = f.file_stem().unwrap().to_string_lossy();
+            let dir = f.parent().unwrap().file_name().unwrap().to_string_lossy();
+            if own(&*stem) || own(&*dir) || stem.contains("test") {
+                continue;
+            }
+            let lines: Vec<&str> = t.lines().collect();
+            for (i, l) in lines.iter().enumerate() {
+                let next = lines.get(i + 1).map_or("", |m| m.trim_start().trim_start_matches("pub(crate) "));
+                if l.trim() == "#[cfg(test)]" && next.starts_with("mod ") && next.ends_with('{') {
+                    break;
+                }
+                if russian_start(if i > 0 { lines[i - 1] } else { "" }, l) {
+                    bad.push(format!("{}:{}: {}", f.display(), i + 1, l.trim()));
+                }
+            }
+        }
+        assert!(bad.is_empty(), "no language set means English:\n{}", bad.join("\n"));
     }
 }

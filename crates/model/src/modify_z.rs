@@ -65,11 +65,7 @@ fn rise(db: &Connection, s: &mut crate::ops::Snapshots, made: &[Target], dz: f64
             }
             Target::MepRun(id) => {
                 raise_row(db, "mep_run", id, dz)?;
-                let text: String = db.query_row("SELECT points FROM mep_run WHERE id=?1", [id], |r| r.get(0))?;
-                let pts = crate::mep::parse_points(&text)
-                    .ok_or_else(|| Error::Invalid(format!("run {id}: bad points")))?;
-                let up: Vec<P3> = pts.into_iter().map(|p| (p.0, p.1, p.2 + dz)).collect();
-                db.execute("UPDATE mep_run SET points=?2 WHERE id=?1", params![id, crate::mep::points_text(&up)])?;
+                raise_points(db, id, dz)?;
             }
             Target::View(_) | Target::Dim(_) | Target::RoomSep(_) => {
                 return Err(Error::Invalid("copy up: a view, a dimension or a room separator does not rise".into()))
@@ -102,6 +98,90 @@ fn level_at(db: &Connection, z: f64) -> Result<Option<i64>, Error> {
     Ok(db
         .query_row("SELECT id FROM level WHERE ABS(elevation-?1)<?2 ORDER BY id LIMIT 1", params![z, SAME], |r| r.get(0))
         .optional()?)
+}
+
+/// Columns a lift in place grows; `None` for a kind with no height of its own.
+fn held(t: Target) -> Option<&'static [&'static str]> {
+    Some(match t {
+        Target::Wall(_) | Target::Curtain(_) => &["base_offset"],
+        Target::Slab(_) | Target::Roof(_) => &["offset"],
+        Target::Ceiling(_) => &["height"],
+        Target::Column(_) | Target::Stair(_) | Target::Shaft(_) => &["base_offset", "top_offset"],
+        // a ramp without a top level measures its top from the base
+        Target::Ramp(_) => &["base_offset"],
+        Target::Beam(_) | Target::Brace(_) | Target::Truss(_) => &["az", "bz"],
+        Target::BeamSystem(_) | Target::Component(_) => &["z"],
+        Target::Footing(_) | Target::StripFooting(_) | Target::Raft(_) => &["top_offset"],
+        Target::Opening(_) => &["sill"],
+        Target::Railing(_) | Target::MepRun(_) | Target::Mesh(_) => &[],
+        _ => return None,
+    })
+}
+
+/// One element up by `dz` on its own level. What stands on a host in `all` rises with that host.
+pub(super) fn raise_held(db: &Connection, t: Target, all: &[Target], dz: f64) -> Result<(), Error> {
+    let no = || Err(Error::Modify(super::ModifyError::Unsupported("vertical move", t)));
+    let Some(cols) = held(t) else { return no() };
+    if crate::struct_xf::rides_along(db, t, all)? || crate::datum_xf::rides_along(db, t, all)? {
+        return Ok(());
+    }
+    let (table, id) = table_of(t);
+    let on = |sql: &str| -> Result<bool, Error> { Ok(db.query_row(sql, [id], |r| r.get(0))?) };
+    match t {
+        Target::Opening(_) => {
+            let (wall, sill, top, height): (i64, f64, f64, f64) = db.query_row(
+                "SELECT o.wall,o.sill,o.sill+o.height,w.height FROM opening o \
+                 JOIN wall w ON w.id=o.wall WHERE o.id=?1",
+                [id],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+            )?;
+            if all.contains(&Target::Wall(wall)) {
+                return Ok(());
+            }
+            if sill + dz < -SAME || top + dz > height + SAME {
+                return Err(Error::OpeningOutsideHost { kind: "wall", host: wall });
+            }
+        }
+        Target::Component(_) => {
+            let wall: Option<i64> =
+                db.query_row("SELECT host_wall FROM comp WHERE id=?1", [id], |r| r.get(0))?;
+            if wall.is_some_and(|w| all.contains(&Target::Wall(w))) {
+                return Ok(());
+            }
+        }
+        // the host sets the height of these: lift the host
+        Target::Footing(_) if on("SELECT col IS NOT NULL FROM iso_footing WHERE id=?1")? => return no(),
+        Target::Railing(_) if on("SELECT stair IS NOT NULL FROM railing WHERE id=?1")? => return no(),
+        Target::Brace(_) if on("SELECT ref_a IS NOT NULL OR ref_b IS NOT NULL FROM brace WHERE id=?1")? => {
+            return no()
+        }
+        Target::Railing(_) => {
+            db.execute("UPDATE railing_vertex SET z=z+?2 WHERE railing=?1", params![id, dz])?;
+        }
+        Target::MepRun(_) => raise_points(db, id, dz)?,
+        Target::Mesh(_) => crate::meshes::xf_mesh(db, id, [[1.0, 0.0], [0.0, 1.0]], (0.0, 0.0), dz)?,
+        Target::Ramp(_) => {
+            let sql = "UPDATE ramp SET top_offset=top_offset+?2 WHERE id=?1 AND top_level IS NOT NULL";
+            db.execute(sql, params![id, dz])?;
+        }
+        Target::Wall(_) => {
+            db.execute("UPDATE comp SET z=z+?2 WHERE host_wall=?1", params![id, dz])?;
+        }
+        _ => {}
+    }
+    for c in cols {
+        db.execute(&format!("UPDATE {table} SET {c}={c}+?2 WHERE id=?1"), params![id, dz])?;
+    }
+    Ok(())
+}
+
+fn raise_points(db: &Connection, id: i64, dz: f64) -> Result<(), Error> {
+    let text: String = db.query_row("SELECT points FROM mep_run WHERE id=?1", [id], |r| r.get(0))?;
+    let pts =
+        crate::mep::parse_points(&text).ok_or_else(|| Error::Invalid(format!("run {id}: bad points")))?;
+    let up: Vec<P3> = pts.into_iter().map(|p| (p.0, p.1, p.2 + dz)).collect();
+    db.execute("UPDATE mep_run SET points=?2 WHERE id=?1", params![id, crate::mep::points_text(&up)])?;
+    Ok(())
 }
 
 /// Columns that hold a height above the level, per table: what grows when no level is there.

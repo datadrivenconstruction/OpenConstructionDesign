@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! Plan grips and flips for a placed door or window: slide along its wall, flip hand, flip facing.
+//! Plan grips and flips for a placed door or window: slide along its wall, width by its jambs,
+//! flip hand, flip facing.
 
 use crate::editor::{Editor, OpFn, Sel};
 use crate::grips::{Change, Grip, Kind, Role};
@@ -13,6 +14,8 @@ use std::sync::Arc;
 const FACING_OFF: f64 = 0.55;
 const HAND_OFF: f64 = 0.3;
 const EPS: f64 = 1e-6;
+/// Smallest width a jamb can be dragged to, m.
+const MIN_WIDTH: f64 = 0.05;
 
 struct Row {
     wall: i64,
@@ -79,6 +82,9 @@ pub fn grips(m: &Model, id: i64, view: &str) -> Result<Vec<Grip>, Error> {
     };
     let mut out = vec![mk(Role::Move, c)];
     if r.spec.kind != "void" {
+        for k in [0, 1] {
+            out.push(mk(Role::Side(k), a + u * (r.spec.along + r.spec.width * f64::from(k))));
+        }
         out.push(mk(Role::FlipFacing, c + left(u) * FACING_OFF));
         out.push(mk(Role::FlipHand, c + u * (r.spec.width / 2.0 + HAND_OFF)));
     }
@@ -110,6 +116,18 @@ pub fn compute(m: &Model, g: &Grip, to: V2) -> Result<Change, Error> {
         Role::Move => {
             let t = (to - a).dot(u) - spec.width / 2.0;
             spec.along = t.clamp(0.0, (len - spec.width).max(0.0));
+            check_free(m, id, r.wall, &spec)?;
+        }
+        // the other jamb stays
+        Role::Side(k) if spec.kind != "void" => {
+            let end = spec.along + spec.width;
+            let t = (to - a).dot(u);
+            if k == 0 {
+                spec.along = t.clamp(0.0, (end - MIN_WIDTH).max(0.0));
+                spec.width = end - spec.along;
+            } else {
+                spec.width = (t - spec.along).clamp(MIN_WIDTH, (len - spec.along).max(MIN_WIDTH));
+            }
             check_free(m, id, r.wall, &spec)?;
         }
         Role::FlipHand => swing.hinge = !swing.hinge,
@@ -265,6 +283,46 @@ mod tests {
         assert!((end - 9.1).abs() < 1e-9, "clamped to the wall end: {end}");
         // onto the window at 6.0..6.9
         assert!(compute(&e.model, &g, v2(6.45, 0.0)).is_err());
+    }
+
+    #[test]
+    fn a_jamb_changes_the_width_and_the_other_jamb_stays() {
+        let (mut e, _, d, o) = setup();
+        let at = |e: &Editor| {
+            let s = row(&e.model, d).unwrap().spec;
+            (s.along, s.along + s.width)
+        };
+        let near = |p: (f64, f64), q: (f64, f64)| (p.0 - q.0).abs() < 1e-9 && (p.1 - q.1).abs() < 1e-9;
+        for (k, x, want) in [(1, 2.2, (1.0, 2.2)), (0, 0.5, (0.5, 2.2)), (0, -3.0, (0.0, 2.2)), (0, 9.0, (2.15, 2.2))] {
+            let g = find(&e.model, d, Role::Side(k));
+            let f = OpFn(Arc::new(move |m: &mut Model| apply(m, &g, v2(x, 0.4))));
+            e.run_op(f).unwrap();
+            assert!(near(at(&e), want), "{k} {x}: {:?}", at(&e));
+        }
+        // a typed width
+        let g = find(&e.model, d, Role::Side(1));
+        let dim = crate::grips::dims(&e.model, &g, g.pos).unwrap()[0];
+        crate::grips::apply_value(&mut e.model, &g, &dim, 1.1).unwrap();
+        assert!(near(at(&e), (2.15, 3.25)), "{:?}", at(&e));
+        // into the window at 6.0..6.9, and a window jamb past the wall end
+        let g = find(&e.model, d, Role::Side(1));
+        assert!(compute(&e.model, &g, v2(6.5, 0.0)).is_err());
+        let g = find(&e.model, o, Role::Side(1));
+        apply(&mut e.model, &g, v2(40.0, 0.0)).unwrap();
+        let s = row(&e.model, o).unwrap().spec;
+        assert!((s.along + s.width - 10.0).abs() < 1e-9, "{s:?}");
+    }
+
+    #[test]
+    fn one_undo_gives_the_old_width_back() {
+        let (mut e, _, d, _) = setup();
+        let g = find(&e.model, d, Role::Side(0));
+        let f = OpFn(Arc::new(move |m: &mut Model| apply(m, &g, v2(0.4, 0.0))));
+        e.run_op(f).unwrap();
+        assert!((e.opening(d).unwrap().width - 1.5).abs() < 1e-9);
+        e.undo();
+        let s = row(&e.model, d).unwrap().spec;
+        assert!((s.along - 1.0).abs() < 1e-9 && (s.width - 0.9).abs() < 1e-9, "{s:?}");
     }
 
     #[test]

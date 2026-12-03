@@ -970,6 +970,21 @@ impl Editor {
         true
     }
 
+    /// The host page stored the draft taken at `mark`: as [`Editor::project_saved`], without a file.
+    pub(crate) fn draft_saved(&mut self, mark: SaveMark) -> bool {
+        let p = &mut self.project;
+        if mark.model != p.model {
+            return false;
+        }
+        p.forced_dirty = false;
+        p.saved_head = mark.head;
+        p.saved_state = mark.state;
+        p.saved_phase = mark.phase;
+        p.saved_filters = mark.filters;
+        p.seen.set((0, false));
+        true
+    }
+
     /// Placed drawings (outside the journal) differ from the file, or no longer do.
     pub(crate) fn set_side_dirty(&mut self, dirty: bool) {
         self.project.side_dirty = dirty;

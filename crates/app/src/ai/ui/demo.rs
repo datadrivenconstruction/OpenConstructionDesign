@@ -144,7 +144,7 @@ impl ddc_ai::Provider for Paced {
 
 /// Sends the demo prompt through the panel and waits for the reply; `Err` names what failed.
 pub fn seed(app: &mut EditorApp, which: &str) -> Result<(), String> {
-    ddc_ai::toolset::set_generator_tools(true);
+    let _on = ddc_ai::toolset::generator_tools_scope(true);
     if which == "empty" {
         app.prefs.ai_panel_open = true;
         with(|st| {

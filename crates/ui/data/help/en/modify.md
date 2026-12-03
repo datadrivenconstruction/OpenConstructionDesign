@@ -6,8 +6,6 @@
 
 Modify commands act on the current selection: select elements first, then run the command. Joints, openings and dimensions are recomputed automatically, and the result is a single history entry.
 
-**Not available yet:** match properties (`MA`). The ribbon buttons of these commands are inactive.
-
 ## steps
 1. Run a command; it asks for the selection itself ("select elements, `Enter` - done"), or use the elements selected beforehand ([[topic:selection]]).
 2. Commands: [[cmd:mod.move]] (`MV`), [[cmd:mod.copy]] (`CO`), [[cmd:mod.rotate]] (`RO`), [[cmd:mod.mirror]] (`MM`), [[cmd:mod.array]] (`AR`).

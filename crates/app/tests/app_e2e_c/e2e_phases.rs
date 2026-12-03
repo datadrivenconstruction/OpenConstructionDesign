@@ -154,7 +154,7 @@ fn e2e_phases_demolish_new_and_schedules_by_phase() {
         .phases()
         .unwrap()
         .iter()
-        .map(|p| phase_ui::label(p, true))
+        .map(|p| phase_ui::label(p, false))
         .collect();
     let r = |id: i64| tb.rows.iter().find(|r| r.id == id).unwrap();
     assert_eq!(r(n1).vals[jc], Val::T(labels[2].clone()));

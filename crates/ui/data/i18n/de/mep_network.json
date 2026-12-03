@@ -38,6 +38,8 @@
  "mep.err.wrong_system": "Dieser Anschluss passt nicht zum System.",
  "mep.err.two_systems": "Die Leitungsenden gehören zu verschiedenen Systemen.",
  "mep.err.repair": "Nicht sicher behebbar: Eine Verbindung würde sich lösen oder die Leitung etwas treffen. Bitte von Hand verlegen.",
+ "mep.err.repair_height": "Für das Gefälle fehlt die Höhe: Beide Enden der Leitung liegen fest. Gerät anheben oder Ablauf tiefer legen.",
+ "mep.err.repair_climb": "Die Leitung steigt gegen die Fließrichtung, das Wasser bliebe darin stehen. Bitte von Hand neu verlegen.",
  "mep.err.bad_route": "Ungültige Trassenhöhe oder ungültiges Gefälle.",
  "mep.err.not_connected": "Dieser Anschluss ist nicht verbunden.",
  "mep.err.already_connected": "Dieser Anschluss ist bereits verbunden. Zuerst trennen.",

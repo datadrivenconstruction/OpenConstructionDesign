@@ -79,7 +79,7 @@ pub fn live_hash(m: &Model) -> u64 {
 
 pub fn start(ed: &mut Editor, c: SessionCfg) -> UiSession {
     // these scenarios drive the generator tools, which the chat offers only when asked for
-    ddc_ai::toolset::set_generator_tools(true);
+    let _on = ddc_ai::toolset::generator_tools_scope(true);
     let view = view_of(ed);
     let mut s = UiSession::start(ed, c, view).unwrap();
     assert!(s.wait_idle(ed, WAIT), "the session did not open");

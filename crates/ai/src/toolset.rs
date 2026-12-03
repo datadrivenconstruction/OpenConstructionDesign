@@ -119,6 +119,16 @@ pub fn generator_tools_scope(on: bool) -> GeneratorToolsScope {
     GeneratorToolsScope(GENERATOR_LOCAL.with(|c| c.replace(Some(on))))
 }
 
+/// This thread's override, to hand to a thread it starts.
+pub fn generator_tools_override() -> Option<bool> {
+    GENERATOR_LOCAL.with(Cell::get)
+}
+
+/// Takes over the override of the thread that started this one; `None` keeps the process setting.
+pub fn inherit_generator_tools(of: Option<bool>) -> GeneratorToolsScope {
+    GeneratorToolsScope(GENERATOR_LOCAL.with(|c| c.replace(of)))
+}
+
 impl Drop for GeneratorToolsScope {
     fn drop(&mut self) {
         GENERATOR_LOCAL.with(|c| c.set(self.0));
@@ -289,8 +299,8 @@ fn load_tools_schema() -> ToolSchema {
         ),
         input_schema: json!({
             "type": "object",
-            "properties": {"groups": {"type": "array", "items": {"type": "string", "enum": names}}},
-            "required": ["groups"],
+            "properties": {"groups": {"type": "array", "items": {"type": "string", "enum": names}},
+                           "tools": {"type": "array", "items": {"type": "string"}, "description": "single tools by name"}},
             "additionalProperties": false
         }),
     }
@@ -445,6 +455,21 @@ fn topic_answer(t: &str) -> Option<ToolOutcome> {
     None
 }
 
+/// A tool group asked for by name: its tools, one line each, and how to load it.
+fn group_answer(t: &str, mode: Mode, images: bool) -> Option<ToolOutcome> {
+    let g = active_groups().into_iter().find(|g| g.name == t)?;
+    let tools: Vec<String> = g
+        .tools
+        .iter()
+        .filter_map(|n| catalog::find(n))
+        .filter(|s| catalog::allowed(s, mode, images) && tool_on(s.name))
+        .map(|s| format!("{}: {}", s.name, short(s.summary)))
+        .collect();
+    let out = json!({"group": g.name, "about": g.about, "tools": tools,
+                     "next": format!("load_tools {{\"groups\": [\"{}\"]}} to call them; help <tool> for its fields", g.name)});
+    Some(ToolOutcome::ok(out.to_string()))
+}
+
 /// The tools of a chat request: the core and the two meta tools first, then each loaded group
 /// in file order. A group loaded mid-chat only appends, so the cached core prefix still holds.
 pub fn chat_schemas(mode: Mode, images: bool, loaded: &BTreeSet<String>) -> Vec<ToolSchema> {
@@ -461,6 +486,9 @@ pub fn chat_schemas(mode: Mode, images: bool, loaded: &BTreeSet<String>) -> Vec<
         let of_g = |s: &&ToolSpec| g.tools.iter().any(|t| t == s.name);
         out.extend(catalog::catalog().iter().filter(ok).filter(of_g).map(wire));
     }
+    // single tools come last: a loaded one only appends
+    let single = |s: &&ToolSpec| loaded.contains(s.name) && group_of(s.name).is_some_and(|g| !loaded.contains(g));
+    out.extend(catalog::catalog().iter().filter(ok).filter(single).map(wire));
     out
 }
 
@@ -497,10 +525,25 @@ pub fn meta_call(
     if name == LOAD_TOOLS {
         let active = active_groups();
         let known: Vec<&str> = active.iter().map(|g| g.name.as_str()).collect();
-        let Some(list) = a["groups"].as_array() else {
-            return err(format!("groups: expected a list of {}", known.join(", ")));
+        let singles: Vec<&str> = a["tools"].as_array().into_iter().flatten().filter_map(J::as_str).collect();
+        let none = Vec::new();
+        let list = match a["groups"].as_array() {
+            Some(l) => l,
+            None if !singles.is_empty() => &none,
+            None => return err(format!("groups: expected a list of {}", known.join(", "))),
         };
         let (mut added, mut tools) = (Vec::new(), Vec::new());
+        for t in singles {
+            let usable = catalog::find(t)
+                .filter(|s| catalog::allowed(s, mode, images) && tool_on(s.name) && group_of(s.name).is_some());
+            let Some(s) = usable else {
+                return err(format!("no tool '{t}' to load; groups: {}", known.join(", ")));
+            };
+            if loaded.insert(s.name.to_string()) {
+                added.push(s.name);
+            }
+            tools.push(s.name);
+        }
         for g in list {
             let Some(grp) = g.as_str().and_then(|n| active.iter().copied().find(|x| x.name == n)) else {
                 return err(format!("unknown group {g}; known: {}", known.join(", ")));
@@ -524,7 +567,11 @@ pub fn meta_call(
     if let Some(r) = topic_answer(&t) {
         return r;
     }
-    match catalog::find(topic.trim()).or_else(|| catalog::find(&t)) {
+    let tool = catalog::find(topic.trim()).or_else(|| catalog::find(&t));
+    if let (None, Some(r)) = (tool, group_answer(&t, mode, images)) {
+        return r;
+    }
+    match tool {
         Some(s) => ToolOutcome::ok(
             json!({"tool": s.name, "group": group_of(s.name).unwrap_or("core"),
                    "description": s.summary, "input": (s.input)().to_json()})
@@ -662,6 +709,25 @@ mod tests {
             "arch_span",
             "a deck hung from tied arches",
         );
+    }
+
+    #[test]
+    fn res_help_of_a_group_lists_its_tools() {
+        let mut loaded = BTreeSet::new();
+        let mut ask = |topic: &str, mode| meta_call(HELP, Some(&json!({"topic": topic})), mode, true, &mut loaded);
+        for topic in ["steel", " Steel "] {
+            let r = ask(topic, Mode::Propose);
+            assert!(!r.is_error && r.text.contains("connect_members") && r.text.contains("load_tools"), "{}", r.text);
+        }
+        // a chat that may only read is not told of the tools it cannot call
+        assert!(!ask("steel", Mode::ReadOnly).text.contains("connect_members"));
+        assert!(ask("zzqx", Mode::Propose).is_error);
+        // every group answers, unless a tool, note or recipe has that name
+        for g in active_groups() {
+            assert!(!ask(&g.name, Mode::Propose).is_error, "{}", g.name);
+        }
+        assert!(ask("connect_members", Mode::Propose).text.contains("\"input\""));
+        assert!(loaded.is_empty(), "help loads nothing");
     }
 
     #[test]

@@ -4479,7 +4479,7 @@
         "additionalProperties": false,
         "properties": {
           "cat": {
-            "description": "One of wall, door, window, floor, room, column, beam, comp, ceiling, roof, stair, mep, curtain, shaft, grid, steel_conn; or a type table (wall_type, slab_type, member_type, comp_type): then each item is a type {name, layers | thickness | shape, material | family}. An element's type goes in `type` (or under its table word, e.g. wall_type)",
+            "description": "One of wall, door, window, floor, room, column, beam, comp, ceiling, roof, stair, mep, curtain, shaft, grid, steel_conn, railing, ramp, iso_footing, strip_footing, raft, brace, truss, beam_system, ref_plane, room_sep, zone; or a type table (wall_type, slab_type, member_type, comp_type): then each item is a type {name, layers | thickness | shape, material | family}. An element's type goes in `type` (or under its table word, e.g. wall_type)",
             "type": "string"
           },
           "items": {
@@ -5274,6 +5274,40 @@
           "fields": {
             "type": "object"
           },
+          "layers": {
+            "description": "Layers of a wall type, exterior first, instead of fields.layers. Leave function out when the role is not known",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "function": {
+                  "enum": [
+                    "structure",
+                    "substrate",
+                    "insulation",
+                    "air",
+                    "membrane",
+                    "finish1",
+                    "finish2"
+                  ],
+                  "type": "string"
+                },
+                "material": {
+                  "type": "string"
+                },
+                "thickness": {
+                  "description": "Metres",
+                  "type": "number"
+                }
+              },
+              "required": [
+                "material",
+                "thickness"
+              ],
+              "type": "object"
+            },
+            "maxItems": 24,
+            "type": "array"
+          },
           "name": {
             "type": "string"
           },
@@ -5394,7 +5428,7 @@
       "summary": "Plan: add a type to a category with a name and optional fields. Check list_types first so a copy is not made.",
       "surface": "all",
       "text": "api.cmd.create_type",
-      "version": 1
+      "version": 2
     },
     {
       "destructive": false,
@@ -14508,7 +14542,7 @@
           },
           "value": {
             "description": "Value as text in the listed unit; empty clears a project parameter",
-            "maxLength": 400,
+            "maxLength": 6000,
             "type": "string"
           },
           "why": {
@@ -14624,7 +14658,7 @@
       "summary": "Plan: set one parameter of one element of any kind, by its name from elem_describe, to a value in the listed unit. A type value that other elements share needs the person's choice: scope all changes every element of the type, scope new_type with new_type_name moves only this element to a copy of its type first. A formula or column value is refused with the reason.",
       "surface": "all",
       "text": "api.cmd.elem_set",
-      "version": 1
+      "version": 2
     },
     {
       "destructive": true,
@@ -16277,7 +16311,7 @@
             "type": "object"
           },
           "standard": {
-            "description": "Title block: gost (GOST R 21.101 form 3, default) or iso",
+            "description": "Title block: iso, or gost (GOST R 21.101 form 3); default iso, gost for sheets in Russian",
             "enum": [
               "gost",
               "iso"
@@ -16518,7 +16552,7 @@
                     "type": "object"
                   },
                   "standard": {
-                    "description": "Title block: gost (GOST R 21.101 form 3, default) or iso",
+                    "description": "Title block: iso, or gost (GOST R 21.101 form 3); default iso, gost for sheets in Russian",
                     "enum": [
                       "gost",
                       "iso"

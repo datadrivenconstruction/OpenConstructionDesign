@@ -115,7 +115,7 @@ impl LayerFn {
 }
 
 /// One layer of a wall type, exterior first.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug)]
 pub struct TypeLayer {
     pub material: String,
     /// Metres.
@@ -123,6 +123,18 @@ pub struct TypeLayer {
     pub function: LayerFn,
     /// Cleanup priority 1..=9 (lower joins first).
     pub priority: u8,
+    /// `function` was guessed on read, nobody chose it: writers store no function for it.
+    pub guessed: bool,
+}
+
+impl PartialEq for TypeLayer {
+    /// A guessed function equals a chosen one: only what the layer is counts.
+    fn eq(&self, o: &Self) -> bool {
+        self.material == o.material
+            && self.thickness == o.thickness
+            && self.function == o.function
+            && self.priority == o.priority
+    }
 }
 
 impl TypeLayer {
@@ -132,6 +144,7 @@ impl TypeLayer {
             thickness,
             function,
             priority: function.priority(),
+            guessed: false,
         }
     }
 
@@ -420,6 +433,85 @@ pub(crate) fn read_flags(db: &Connection, id: i64) -> Result<Flags, Error> {
     Ok(rows.collect::<Result<_, _>>()?)
 }
 
+/// Moves the stored layer rows (`wall_layer_flag`) of type `id` with their layers: new layer `i`
+/// takes the row of old position `from[i]`; rows of removed layers go, added layers get none.
+/// The undo is appended to `inv`.
+pub(crate) fn remap_flags(db: &Connection, id: i64, from: &[Option<i64>], inv: Inv) -> Result<Inv, Error> {
+    if !has_table(db, "wall_layer_flag")? {
+        return Ok(inv);
+    }
+    let old = read_flags(db, id)?;
+    let inv = inv
+        .delete("wall_layer_flag", "wtype", id)
+        .restore(db, "wall_layer_flag", "wtype", id)?;
+    db.execute("DELETE FROM wall_layer_flag WHERE wtype=?1", [id])?;
+    let has_fn = has_col(db, "wall_layer_flag", "function")?;
+    let kept = read_guess(db, id)?;
+    for (i, p) in from.iter().enumerate() {
+        let Some((core, pri, f)) = p.and_then(|p| old.get(&p)) else {
+            continue;
+        };
+        if has_fn {
+            db.execute(
+                "INSERT INTO wall_layer_flag(wtype, pos, core, priority, function) VALUES (?1,?2,?3,?4,?5)",
+                params![id, i as i64, core, pri, f],
+            )?;
+            if let Some(g) = p.and_then(|p| kept.get(&p)) {
+                db.execute(
+                    "UPDATE wall_layer_flag SET function_guess=?3 WHERE wtype=?1 AND pos=?2",
+                    params![id, i as i64, g],
+                )?;
+            }
+        } else {
+            db.execute(
+                "INSERT INTO wall_layer_flag(wtype, pos, core, priority) VALUES (?1,?2,?3,?4)",
+                params![id, i as i64, core, pri],
+            )?;
+        }
+    }
+    Ok(inv)
+}
+
+/// The mark beside each flag row (`function_guess`), by position: empty for a chosen role, the
+/// role key for a kept guess. Rows of earlier releases have none.
+fn read_guess(db: &Connection, id: i64) -> Result<BTreeMap<i64, String>, Error> {
+    if !has_table(db, "wall_layer_flag")? || !has_col(db, "wall_layer_flag", "function_guess")? {
+        return Ok(BTreeMap::new());
+    }
+    let mut st = db.prepare(
+        "SELECT pos, function_guess FROM wall_layer_flag WHERE wtype=?1 AND function_guess IS NOT NULL",
+    )?;
+    let v = st.query_map([id], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<_, _>>()?;
+    Ok(v)
+}
+
+/// The guess for a layer by its material alone; a structure is picked per type ([`carrier`]).
+fn plain_guess(material: &str) -> LayerFn {
+    match LayerFn::guess(material) {
+        LayerFn::Structure => LayerFn::Finish1,
+        g => g,
+    }
+}
+
+/// The thickest layer that does not insulate carries a wall nothing is stored for.
+fn carrier(layers: &[(LayerFn, f64)]) -> Option<usize> {
+    let soft = |f: LayerFn| matches!(f, LayerFn::Insulation | LayerFn::Air | LayerFn::Membrane);
+    let thickest = |a: &usize, b: &usize| layers[*a].1.total_cmp(&layers[*b].1);
+    (0..layers.len())
+        .filter(|&i| !soft(layers[i].0))
+        .max_by(thickest)
+        .or_else(|| (0..layers.len()).max_by(thickest))
+}
+
+/// Roles of a type nothing is stored for, as earlier releases showed (and stored) them.
+fn guess_type(base: &[(i64, String, f64)]) -> Vec<LayerFn> {
+    let mut sizes: Vec<(LayerFn, f64)> = base.iter().map(|b| (plain_guess(&b.1), b.2)).collect();
+    if let Some(k) = carrier(&sizes) {
+        sizes[k].0 = LayerFn::Structure;
+    }
+    sizes.into_iter().map(|s| s.0).collect()
+}
+
 /// Layers of a type with functions: stored ones first, then the core flag, then a guess; a type
 /// with no structural layer gets its thickest non-insulating layer as the structure.
 fn read_layers(db: &Connection, id: i64) -> Result<Vec<TypeLayer>, Error> {
@@ -430,24 +522,40 @@ fn read_layers(db: &Connection, id: i64) -> Result<Vec<TypeLayer>, Error> {
         .query_map([id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
         .collect::<Result<_, _>>()?;
     let flags = read_flags(db, id)?;
+    let kept = read_guess(db, id)?;
+    let plain = guess_type(&base);
     let mut stored_any = false;
     let mut out: Vec<TypeLayer> = base
         .into_iter()
-        .map(|(pos, material, thickness)| {
+        .enumerate()
+        .map(|(at, (pos, material, thickness))| {
             let f = flags.get(&pos);
+            let mark = kept.get(&pos).map(String::as_str);
+            let kept_role = mark.and_then(LayerFn::parse);
+            let mut guessed = false;
             let function = match f {
                 Some((_, _, Some(k))) if LayerFn::parse(k).is_some() => {
                     stored_any = true;
-                    LayerFn::parse(k).unwrap_or(LayerFn::Structure)
+                    let role = LayerFn::parse(k).unwrap_or(LayerFn::Structure);
+                    // earlier releases stored guesses as chosen: a role equal to the guess is one
+                    guessed = mark.is_none() && (role == LayerFn::guess(&material) || role == plain[at]);
+                    role
                 }
                 Some((true, _, _)) => {
                     stored_any = true;
                     LayerFn::Structure
                 }
-                _ => match LayerFn::guess(&material) {
-                    LayerFn::Structure => LayerFn::Finish1,
-                    g => g,
-                },
+                _ => {
+                    guessed = true;
+                    match kept_role {
+                        // a guess kept by a save reads back as it was
+                        Some(g) => {
+                            stored_any = true;
+                            g
+                        }
+                        None => plain_guess(&material),
+                    }
+                }
             };
             let priority = f
                 .and_then(|x| x.1)
@@ -457,19 +565,13 @@ fn read_layers(db: &Connection, id: i64) -> Result<Vec<TypeLayer>, Error> {
                 thickness,
                 function,
                 priority,
+                guessed,
             }
         })
         .collect();
     if !stored_any && !out.iter().any(|l| l.function == LayerFn::Structure) {
-        // nothing stored: the thickest layer that does not insulate carries the wall
-        let soft = |f: LayerFn| matches!(f, LayerFn::Insulation | LayerFn::Air | LayerFn::Membrane);
-        let pick = (0..out.len())
-            .filter(|&i| !soft(out[i].function))
-            .max_by(|&a, &b| out[a].thickness.total_cmp(&out[b].thickness))
-            .or_else(|| {
-                (0..out.len()).max_by(|&a, &b| out[a].thickness.total_cmp(&out[b].thickness))
-            });
-        if let Some(k) = pick {
+        let sizes: Vec<(LayerFn, f64)> = out.iter().map(|l| (l.function, l.thickness)).collect();
+        if let Some(k) = carrier(&sizes) {
             out[k].function = LayerFn::Structure;
             if !flags.get(&(k as i64)).is_some_and(|f| f.1.is_some()) {
                 out[k].priority = LayerFn::Structure.priority();
@@ -485,16 +587,18 @@ fn write_layers(db: &Connection, id: i64, layers: &[TypeLayer]) -> Result<(), Er
             "INSERT INTO wall_type_layer(wtype, pos, material, thickness) VALUES (?1,?2,?3,?4)",
             params![id, pos as i64, crate::material_look::assign(l.function.key(), &l.material, ""), l.thickness],
         )?;
+        // a guessed function is not stored; joins read the priority, so it always is
+        let (core, func) = if l.guessed {
+            (false, None)
+        } else {
+            (l.function == LayerFn::Structure, Some(l.function.key()))
+        };
+        let pri = l.priority as i64;
+        // the mark tells a chosen role (empty) from a guess kept as it was shown
+        let keep = if l.guessed { l.function.key() } else { "" };
         db.execute(
-            "INSERT OR REPLACE INTO wall_layer_flag(wtype, pos, core, priority, function) \
-             VALUES (?1,?2,?3,?4,?5)",
-            params![
-                id,
-                pos as i64,
-                l.function == LayerFn::Structure,
-                l.priority as i64,
-                l.function.key()
-            ],
+            "INSERT OR REPLACE INTO wall_layer_flag(wtype, pos, core, priority, function, function_guess)              VALUES (?1,?2,?3,?4,?5,?6)",
+            params![id, pos as i64, core, pri, func, keep],
         )?;
     }
     Ok(())
@@ -1110,3 +1214,6 @@ pub fn read_type_pack(path: &Path) -> Result<TypePack, Error> {
 #[cfg(test)]
 #[path = "wall_types_tests.rs"]
 mod tests;
+#[cfg(test)]
+#[path = "layer_guess_tests.rs"]
+mod layer_guess_tests;

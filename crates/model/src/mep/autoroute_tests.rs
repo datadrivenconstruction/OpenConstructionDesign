@@ -751,3 +751,182 @@ fn a_planned_pipe_goes_round_a_stair_in_its_way() {
         assert!(!stair.hit(a, b, 0.01), "{a:?} {b:?}");
     }
 }
+
+/// Three storeys with no slabs, on each a wall with two washbasins.
+fn bare_storeys() -> (Model, Vec<(i64, Vec<i64>)>) {
+    let mut m = Model::open(":memory:").unwrap();
+    let levels: Vec<i64> = (0..4)
+        .map(|i| m.add_level(&format!("L{}", i + 1), 3.0 * f64::from(i)).unwrap())
+        .collect();
+    let wt = m.add_wall_type("W200", &layer(0.2)).unwrap();
+    let mut out = vec![];
+    for l in &levels[..3] {
+        m.add_wall(&WallSpec {
+            a: (2.0, 3.9),
+            b: (10.0, 3.9),
+            level: *l,
+            base_offset: 0.0,
+            height: 2.8,
+            wall_type: wt,
+            offset0: None,
+        })
+        .unwrap();
+        let fx = [4.0, 8.0].map(|x| place(&mut m, "Washbasin", "500", *l, (x, 4.0, 0.0), 0.0));
+        out.push((*l, fx.to_vec()));
+    }
+    (m, out)
+}
+
+#[test]
+fn risers_of_three_storeys_without_slabs_are_one_network_in_any_order() {
+    for order in [[0, 1, 2], [2, 1, 0], [0, 2, 1]] {
+        let (mut m, storeys) = bare_storeys();
+        for kind in [SystemKind::ColdWater, SystemKind::HotWater] {
+            for i in order {
+                let (l, fx) = &storeys[i];
+                let x = if kind == SystemKind::ColdWater { 1.0 } else { 2.0 };
+                let mut r = NetReq::new(kind.name(), kind, *l, RouteFrom::Riser { x, y: 1.0 });
+                r.to = ports_of(&m, fx, kind);
+                let p = m.mep_plan_net(&r).unwrap();
+                assert!(p.metrics.failed.is_empty(), "{order:?} {:?}", p.metrics.failed);
+                m.mep_build(&p.build).unwrap();
+            }
+            let all = m.mep_systems().unwrap();
+            let s = all.iter().find(|s| s.kind == kind).unwrap().id;
+            assert_eq!(m.mep_network(Some(s)).unwrap().parts(), 1, "{order:?} {kind:?}");
+        }
+        assert!(m.mep_check_all().unwrap().iter().all(|c| c.errors() == 0), "{order:?}");
+    }
+}
+
+fn house(m: &mut Model, l: i64, walls: &[((f64, f64), (f64, f64))]) {
+    let wall_type = m.add_wall_type("W200", &layer(0.2)).unwrap();
+    for &(a, b) in walls {
+        let spec = WallSpec { a, b, level: l, base_offset: 0.0, height: 3.0, wall_type, offset0: None };
+        m.add_wall(&spec).unwrap();
+    }
+}
+
+#[test]
+fn no_level_duct_runs_below_the_ceiling() {
+    let mut m = Model::open(":memory:").unwrap();
+    let l = m.add_level("L1", 0.0).unwrap();
+    house(&mut m, l, &[
+        ((0.0, 0.0), (25.0, 0.0)), ((25.0, 0.0), (25.0, 20.0)),
+        ((25.0, 20.0), (0.0, 20.0)), ((0.0, 20.0), (0.0, 0.0)),
+        ((16.0, 0.0), (16.0, 20.0)), ((16.0, 8.0), (25.0, 8.0)), ((16.0, 14.0), (25.0, 14.0)),
+    ]);
+    let st = m.add_slab_type("Ceiling", &layer(0.02)).unwrap();
+    for (x0, y0, x1, y1) in [(0.0, 0.0, 16.0, 20.0), (16.0, 0.0, 25.0, 8.0), (16.0, 8.0, 25.0, 14.0)] {
+        m.add_ceiling(&crate::CeilingSpec {
+            level: l,
+            slab_type: st,
+            height: 2.6,
+            outer: vec![(x0, y0), (x1, y0), (x1, y1), (x0, y1)],
+            holes: vec![],
+        })
+        .unwrap();
+    }
+    let ahu = place(&mut m, "Air Handling Unit", "3000x1400", l, (20.0, 17.0, 0.0), 0.0);
+    let mut to = vec![];
+    for x in [4.0, 12.0] {
+        for y in [4.0, 10.0, 16.0] {
+            let c = place(&mut m, "Supply Diffuser", "600x600", l, (x, y, 2.6), 0.0);
+            m.mep_set_port_flow(c, "Air", Some(500.0)).unwrap();
+            to.push((c, "Air".to_string()));
+        }
+    }
+    let from = RouteFrom::Port { comp: ahu, connector: "Supply".into() };
+    let mut r = NetReq::new("Supply air", SystemKind::SupplyAir, l, from);
+    r.to = to;
+    r.rect = true;
+    r.friction = Some(1.0);
+    let mut low = vec![];
+    for p in m.mep_plan_variants(&r).unwrap() {
+        assert!(p.metrics.failed.is_empty(), "{:?}", p.metrics.failed);
+        for (_, s) in &p.build.runs {
+            for w in s.pts().windows(2) {
+                let level = (w[0].z - w[1].z).abs() < 1e-6;
+                if level && w[0].z < 2.6 - 1e-6 {
+                    low.push((p.metrics.variant, w[0], w[1]));
+                }
+            }
+        }
+    }
+    assert!(low.is_empty(), "{low:?}");
+}
+
+#[test]
+fn pipes_to_radiators_on_outside_walls_stay_in_the_house() {
+    let mut m = Model::open(":memory:").unwrap();
+    let l = m.add_level("L1", 0.0).unwrap();
+    m.add_level("L2", 3.0).unwrap();
+    house(&mut m, l, &[
+        ((0.0, 0.0), (10.0, 0.0)), ((10.0, 0.0), (10.0, 8.0)),
+        ((10.0, 8.0), (0.0, 8.0)), ((0.0, 8.0), (0.0, 0.0)),
+    ]);
+    let rads = [(2.0, 0.2, 0.0), (9.8, 4.0, 0.0), (4.0, 7.8, 0.0)]
+        .map(|at| place(&mut m, "Radiator", "1000x500", l, at, 0.0));
+    for (name, port, x) in [("Flow", "Supply", 5.5), ("Return", "Return", 5.8)] {
+        let mut r = NetReq::new(name, SystemKind::Heating, l, RouteFrom::Riser { x, y: 0.6 });
+        r.to = rads.iter().map(|c| (*c, port.to_string())).collect();
+        let p = m.mep_plan_net(&r).unwrap();
+        assert!(p.metrics.failed.is_empty(), "{:?}", p.metrics.failed);
+        // an outside wall is 0.2 m thick on its axis: past 0.1 m a pipe is outdoors
+        for (_, s) in &p.build.runs {
+            for q in s.pts() {
+                let inside = (-0.1..=10.1).contains(&q.x) && (-0.1..=8.1).contains(&q.y);
+                assert!(inside, "{name}: {q:?}");
+            }
+        }
+        m.mep_build(&p.build).unwrap();
+    }
+}
+
+/// Radiators hosted at their wall's axis, as the assistant places them: one side of the wall is
+/// outdoors, and which one the radiator faces depends on the direction the wall was drawn in.
+#[test]
+fn pipes_to_radiators_placed_on_the_wall_axis_stay_in_the_house() {
+    let ring = [(0.0, 0.0), (10.0, 0.0), (10.0, 8.0), (0.0, 8.0)];
+    let mut out = vec![];
+    for clockwise in [false, true] {
+        let mut m = Model::open(":memory:").unwrap();
+        let l = m.add_level("L1", 0.0).unwrap();
+        m.add_level("L2", 3.0).unwrap();
+        let mut p = ring.to_vec();
+        if clockwise {
+            p.reverse();
+        }
+        let walls: Vec<_> = (0..4).map(|i| (p[i], p[(i + 1) % 4])).collect();
+        house(&mut m, l, &walls);
+        let f = m.load_library_family("Radiator").unwrap();
+        let ct = m.comp_type_id(f, "1000x500").unwrap().unwrap();
+        let ids: Vec<i64> = {
+            let mut st = m.sql().prepare("SELECT id FROM wall ORDER BY id").unwrap();
+            let r = st.query_map([], |r| r.get(0)).unwrap();
+            r.map(Result::unwrap).collect()
+        };
+        let rads = [ids[0], ids[1], ids[2]].map(|w| {
+            let mut s = CompSpec::at(l, ct, 2.0, 0.0);
+            s.host = crate::CompHost::Wall(w);
+            m.add_component(&s).unwrap()
+        });
+        for (name, port, x) in [("Flow", "Supply", 5.5), ("Return", "Return", 5.8)] {
+            let mut r = NetReq::new(name, SystemKind::Heating, l, RouteFrom::Riser { x, y: 0.6 });
+            r.to = rads.iter().map(|c| (*c, port.to_string())).collect();
+            let p = m.mep_plan_net(&r).unwrap();
+            assert!(p.metrics.failed.is_empty(), "{:?}", p.metrics.failed);
+            for (_, s) in &p.build.runs {
+                for q in s.pts() {
+                    // an outside wall is 0.2 m thick on its axis: past 0.1 m a pipe is outdoors
+                    let (x, y) = ((-0.1..=10.1).contains(&q.x), (-0.1..=8.1).contains(&q.y));
+                    if !(x && y) {
+                        out.push((clockwise, name, q));
+                    }
+                }
+            }
+            m.mep_build(&p.build).unwrap();
+        }
+    }
+    assert!(out.is_empty(), "{out:?}");
+}

@@ -12,7 +12,7 @@
  "cmd.app.hud": "کرسر پر خصوصیات",
  "cmd.app.recent_bar": "حالیہ کمانڈز کی پٹی",
  "cmd.set.theme": "تھیم بدلیں (لائٹ / ڈارک)",
- "cmd.set.lang": "زبان بدلیں (RU / EN)",
+ "cmd.set.lang": "زبان بدلیں",
  "tip.palette.title": "کمانڈ پیلیٹ",
  "tip.palette.text": "Space یا Ctrl+K چند حروف سے کوئی بھی کمانڈ ڈھونڈتے ہیں۔ اکثر استعمال ہونے والی کمانڈز اوپر آتی ہیں۔",
  "tip.args.title": "قدروں والی کمانڈز",

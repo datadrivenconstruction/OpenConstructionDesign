@@ -12,7 +12,7 @@ use ddc_geom::mep::{apply_slope, Domain, SystemKind};
 
 use super::check::min_fall;
 use super::manual::same_net;
-use super::{check_spec, nearest_on, p3, read_run, MepIssue, RunSpec, WorldPort, PORT_TOL, TOL};
+use super::{check_edit, nearest_on, p3, read_run, MepIssue, RunSpec, WorldPort, PORT_TOL, TOL};
 use crate::{CompHost, CompSpec, Error, Model, Target};
 
 /// One connection point: where it was, where it goes, and the network type of the thing moved.
@@ -181,6 +181,29 @@ impl Model {
         self.touched_systems(&pts, &[], None)
     }
 
+    /// Connector places come from derived tables. While an Apply holds those back they are
+    /// stale, so a moved device would look unmoved: they are recomputed here, the hold goes on.
+    fn place_ports(&mut self, comps: &[i64]) -> Result<(), Error> {
+        if !self.regen.held || !self.any_ports(comps)? {
+            return Ok(());
+        }
+        let settled = self.settle_derived();
+        self.hold_derived();
+        settled
+    }
+
+    fn any_ports(&self, comps: &[i64]) -> Result<bool, Error> {
+        let mut st = self.db.prepare(
+            "SELECT 1 FROM comp c JOIN comp_type t ON t.id=c.ctype              JOIN comp_family f ON f.id=t.family              WHERE c.id=?1 AND instr(f.def, 'connector') > 0",
+        )?;
+        for c in comps {
+            if st.exists([c])? {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
     fn ports_before(&self, comps: &[i64]) -> Vec<WorldPort> {
         comps
             .iter()
@@ -289,10 +312,8 @@ impl Model {
     ) -> Result<f64, Error> {
         if kinds.is_none() {
             *kinds = Some(
-                self.mep_systems()?
-                    .into_iter()
-                    .map(|x| (x.id, x.kind))
-                    .collect(),
+                // a system of an unknown kind has no rule of its own and stops no edit
+                self.system_kinds()?,
             );
         }
         Ok(kinds
@@ -391,7 +412,7 @@ impl Model {
                 }
             }
             s.points = np.into_iter().map(p3).collect();
-            check_spec(&self.db, &s).map_err(|_| blocked("mep.err.follow_blocked"))?;
+            check_edit(&self.db, &s, Some(&s)).map_err(|_| blocked("mep.err.follow_blocked"))?;
             let got = s.pts();
             let last = got.len() - 1;
             for &(start, to) in &hits {
@@ -450,6 +471,7 @@ impl Model {
 
     /// Edits a device; runs connected to its connectors follow. One undo step.
     pub fn mep_update_device(&mut self, id: i64, s: &CompSpec) -> Result<(), Error> {
+        self.place_ports(&[id])?;
         let before = self.ports_before(&[id]);
         if before.is_empty() {
             return self.update_component(id, s);
@@ -458,6 +480,7 @@ impl Model {
         let pre = self.follow_begin(&sys);
         let r = self.mep_group("comp_edit", |m| {
             m.update_component(id, s)?;
+            m.place_ports(&[id])?;
             m.follow_ports(&before)
         });
         self.follow_end(&sys, pre, r.is_ok());
@@ -489,6 +512,7 @@ impl Model {
                 }
             }
         }
+        self.place_ports(&comps)?;
         let before = self.ports_before(&comps);
         if before.is_empty() {
             return f(self);
@@ -497,6 +521,7 @@ impl Model {
         let pre = self.follow_begin(&sys);
         let r = self.mep_group(kind, |m| {
             let r = f(m)?;
+            m.place_ports(&comps)?;
             m.follow_ports(&before)?;
             Ok(r)
         });

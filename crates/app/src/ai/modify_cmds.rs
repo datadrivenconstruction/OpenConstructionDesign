@@ -81,7 +81,21 @@ pub(super) fn add_op(c: &mut Core, a: &J, cx: &CallCx<'_>, op: PlanOp) -> Result
 
 fn add(c: &mut Core, a: &J, cx: &CallCx<'_>, act: ModifyAct) -> Result<Done, String> {
     let target = target_of(c, &a["target"]).map_err(|e| bad("target", &e))?;
-    add_op(c, a, cx, PlanOp::Modify { target, act })
+    // kept per thread: only the problems of this call are reported
+    ddc_model::take_follow_problems();
+    let mut done = add_op(c, a, cx, PlanOp::Modify { target, act })?;
+    if let Some(t) = crate::mep_follow::status_text(&ddc_model::take_follow_problems()) {
+        done.reply.text = with_field(&done.reply.text, "network", &t);
+    }
+    Ok(done)
+}
+
+/// The JSON answer `text` with one more field at its end.
+fn with_field(text: &str, key: &str, value: &str) -> String {
+    match text.trim_end().strip_suffix('}') {
+        Some(head) => format!("{head},\"{key}\":{}}}", J::from(value)),
+        None => text.to_string(),
+    }
 }
 
 /// A level argument: `level:3` or the exact name.

@@ -9,6 +9,8 @@ pub const BAR_MAX: usize = 6;
 
 /// How long recent commands stay above the status bar after a command runs.
 pub const RECENT_SECS: f64 = 4.0;
+/// The strip waits this long for the pointer that left its button, s.
+const LINGER_SECS: f64 = 1.0;
 
 /// Recent commands strip: shown for a while after a command and while hovered, never resting
 /// over the drawing.
@@ -36,6 +38,17 @@ impl Recent {
         hovered || self.hold || self.at.is_some_and(|t| now - t < RECENT_SECS)
     }
 
+    /// Where the strip stands this frame.
+    pub fn rect(&self) -> Option<egui::Rect> {
+        self.rect
+    }
+
+    /// The way from the status bar's button up to the strip: it stays a moment longer.
+    pub fn linger(&mut self, now: f64) {
+        let at = now - RECENT_SECS + LINGER_SECS;
+        self.at = Some(self.at.map_or(at, |t| t.max(at)));
+    }
+
     /// Seconds until the timer hides the strip.
     pub fn left(&self, now: f64) -> Option<f64> {
         self.at
@@ -59,6 +72,9 @@ pub fn recent_bar(
     let r = &mut app.sbar.recent;
     r.note(seq, now);
     let hold = std::mem::take(&mut r.hold);
+    if hold {
+        r.linger(now);
+    }
     let hovered = r
         .rect
         .zip(ctx.pointer_hover_pos())
@@ -107,13 +123,17 @@ pub fn recent_bar(
         .collect();
     let th = &app.sh.theme;
     let head = app.sh.cat.t("quick.bar.recent");
+    // above the view's own chips, which stand in the same corner
+    let last = app.sbar.recent.rect.map_or(egui::vec2(space::XXL, space::XXL), |r| r.size());
+    // the row of view chips is kept free even before the view has reported it
+    let row = crate::plan_hud::HUD_MARGIN + crate::plan_hud::CHIP_H;
+    let at = area.left_bottom() + egui::vec2(space::SM, -row - space::SM);
+    let want = egui::Rect::from_min_size(at - egui::vec2(0.0, last.y), last);
+    let bottom = crate::foot::bottom_for(want, &crate::foot::rects(ctx));
     let out = egui::Area::new(egui::Id::new("ddc.quick.bar"))
         .order(egui::Order::Middle)
         .pivot(egui::Align2::LEFT_BOTTOM)
-        .fixed_pos(egui::pos2(
-            area.left() + space::SM,
-            area.bottom() - space::SM,
-        ))
+        .fixed_pos(egui::pos2(at.x, bottom))
         .show(ctx, |ui| {
             ui.set_opacity(fade);
             egui::Frame::new()
@@ -127,14 +147,14 @@ pub fn recent_bar(
                         ui.spacing_mut().item_spacing.x = space::XXS;
                         ui.add_space(space::XS);
                         ui.label(
-                            egui::RichText::new(head)
+                            egui::RichText::new(ddc_ui::rtl::display(&head))
                                 .font(th.font(Role::Caption))
                                 .color(th.c("text.secondary")),
                         );
                         ui.add_space(space::XS);
                         for (id, name, tip, keys, rep) in &rows {
                             let g = ui.painter().layout_no_wrap(
-                                name.clone(),
+                                ddc_ui::rtl::display(name).into_owned(),
                                 th.font(Role::Body),
                                 th.c("text.primary"),
                             );
@@ -190,7 +210,7 @@ fn keycaps_w(ui: &egui::Ui, th: &ddc_ui::Theme, keys: &str) -> f32 {
 /// Chip caption of a recent command: its ribbon short label, else its name, cut to the chip.
 fn chip_label(cat: &ddc_ui::Catalog, cmd: Option<&ddc_ui::Command>, name: &str) -> String {
     let full = cmd.map_or_else(|| name.to_string(), |c| ddc_ui::widgets::ribbon::short_label(cat, c));
-    short(&full, 18)
+    short(&full, 24)
 }
 
 fn short(s: &str, n: usize) -> String {
@@ -291,6 +311,39 @@ mod tests {
                 assert!(!chip.ends_with('…'), "{lang:?}: '{chip}' is cut");
             }
         }
+    }
+
+    /// The strip is drawn clear of the zoom and fit chips of the plan below it.
+    #[test]
+    fn recent_strip_leaves_the_view_chips_free() {
+        use crate::plan_hud as hud;
+        let mut app = crate::layout_contract::app_in(ddc_ui::Lang::De);
+        ddc_ui::frecency::note("mgr.scope");
+        let area = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(980.0, 700.0));
+        let ctx = crate::layout_contract::font_ctx();
+        for _ in 0..3 {
+            app.sbar.recent.hold = true;
+            let _ = ctx.run(Default::default(), |ctx| super::recent_bar(&mut app, ctx, area, &mut vec![]));
+        }
+        let strip = app.sbar.recent.rect.expect("the strip is drawn");
+        let w = hud::HudIn { name_w: 90.0, scale_w: 80.0, fit_w: 50.0, bar_px: 120.0, bar_label_w: 50.0 };
+        let h = hud::layout(area, w);
+        for chip in [h.name, h.scale, h.fit] {
+            assert!(hud::shown(chip) && !strip.intersects(chip), "{strip:?} over {chip:?}");
+        }
+    }
+
+    /// A name up to the limit shows whole, a longer one is cut to it.
+    #[test]
+    fn recent_names_keep_24_characters() {
+        let reg = ddc_ui::Registry::builtin();
+        let cat = ddc_ui::Catalog::new(ddc_ui::Lang::De);
+        let name = cat.t("cmd.mgr.scope");
+        let chip = super::chip_label(&cat, reg.get("mgr.scope"), &name);
+        assert!(!chip.ends_with('\u{2026}'), "{chip}");
+        assert_eq!(super::chip_label(&cat, None, &"W".repeat(24)), "W".repeat(24));
+        let long = super::chip_label(&cat, None, &"W".repeat(25));
+        assert_eq!(long, format!("{}\u{2026}", "W".repeat(23)));
     }
 
     #[test]

@@ -115,6 +115,7 @@ pub(crate) fn connect() {
 
 /// A real `generate_project` draft from the scripted model, waiting in the session.
 pub(crate) fn draft(app: &mut EditorApp) {
+    let _on = ddc_ai::toolset::generator_tools_scope(true); // the scripted model calls the generator
     let spec = serde_json::json!({"spec": {"typology": "house", "floors": 2}});
     let turns = vec![
         vec![Script::Tool { name: "generate_project".to_string(), args: spec }],
@@ -200,7 +201,7 @@ fn apply_label(cat: &Catalog) -> String {
 /// name; the three never share one mark (a hand-drawn spark on each read as "+").
 #[test]
 fn every_ai_tab_has_its_own_icon_from_the_set() {
-    ddc_ai::toolset::set_generator_tools(true); // this scenario drives the generator
+    let _on = ddc_ai::toolset::generator_tools_scope(true); // this scenario drives the generator
     let names: Vec<&str> = AiMode::ALL.iter().map(|m| m.icon()).collect();
     for n in &names {
         assert!(ddc_ui::icons::names().contains(n), "{n}: not in the icon set");
@@ -221,7 +222,8 @@ fn every_ai_tab_has_its_own_icon_from_the_set() {
         let p = sh.settle();
         let mut seen = vec![];
         for m in AiMode::ALL {
-            let name = cat.t(m.label_key());
+            // the tab is drawn joined, as a reader sees it
+            let name = ddc_ui::rtl::display_for(&cat.t(m.label_key()), lang.is_rtl()).into_owned();
             let r = p
                 .spans
                 .iter()
@@ -257,7 +259,7 @@ fn the_build_entry_stays_in_the_menus_whatever_the_ai_setting() {
 
 #[test]
 fn tabs_open_from_the_bar_commands_and_leave_for_a_view() {
-    ddc_ai::toolset::set_generator_tools(true); // this scenario drives the generator
+    let _on = ddc_ai::toolset::generator_tools_scope(true); // this scenario drives the generator
     let mut sh = Shell::new(Lang::En, SIZES[1]);
     let cat = Catalog::new(Lang::En);
     let p = sh.settle();
@@ -301,7 +303,7 @@ fn tabs_open_from_the_bar_commands_and_leave_for_a_view() {
 /// holds the three modes and nothing else, so they do not read as three more documents.
 #[test]
 fn ai_modes_are_one_segment_apart_from_the_view_tabs() {
-    ddc_ai::toolset::set_generator_tools(true); // this scenario drives the generator
+    let _on = ddc_ai::toolset::generator_tools_scope(true); // this scenario drives the generator
     for lang in [Lang::En, Lang::Ru] {
         let cat = Catalog::new(lang);
         let mut sh = Shell::new(lang, SIZES[1]);
@@ -346,7 +348,7 @@ fn ai_modes_are_one_segment_apart_from_the_view_tabs() {
 /// name, not three cards that each ask to connect.
 #[test]
 fn one_setup_card_for_the_whole_panel() {
-    ddc_ai::toolset::set_generator_tools(true); // this scenario drives the generator
+    let _on = ddc_ai::toolset::generator_tools_scope(true); // this scenario drives the generator
     for lang in [Lang::En, Lang::Ru] {
         let cat = Catalog::new(lang);
         let mut cards = vec![];
@@ -371,7 +373,7 @@ fn one_setup_card_for_the_whole_panel() {
 
 #[test]
 fn one_conversation_for_every_tab_and_the_quick_panel() {
-    ddc_ai::toolset::set_generator_tools(true); // this scenario drives the generator
+    let _on = ddc_ai::toolset::generator_tools_scope(true); // this scenario drives the generator
     let mut sh = Shell::new(Lang::En, SIZES[2]);
     connect();
     draft(&mut sh.app);
@@ -390,7 +392,7 @@ fn one_conversation_for_every_tab_and_the_quick_panel() {
 
 #[test]
 fn apply_and_undo_from_each_tab_is_one_step() {
-    ddc_ai::toolset::set_generator_tools(true); // this scenario drives the generator
+    let _on = ddc_ai::toolset::generator_tools_scope(true); // this scenario drives the generator
     for m in AiMode::ALL {
         let mut sh = Shell::new(Lang::Ru, SIZES[2]);
         let cat = Catalog::new(Lang::Ru);
@@ -418,7 +420,7 @@ fn apply_and_undo_from_each_tab_is_one_step() {
 
 #[test]
 fn the_build_form_reaches_the_generator_within_its_limits() {
-    ddc_ai::toolset::set_generator_tools(true); // this scenario drives the generator
+    let _on = ddc_ai::toolset::generator_tools_scope(true); // this scenario drives the generator
     let max = ddc_gen::project::slots::MAX_STOREYS;
     let mut f = modes::BuildForm { kind: 1, floors: max + 99, floor_h: 1.0, outputs: [true; 2] };
     let line = f.spec_line();
@@ -441,7 +443,7 @@ fn the_build_form_reaches_the_generator_within_its_limits() {
 /// each label ends before the fields and the unit sits after the field.
 #[test]
 fn build_form_fields_share_one_column() {
-    ddc_ai::toolset::set_generator_tools(true); // this scenario drives the generator
+    let _on = ddc_ai::toolset::generator_tools_scope(true); // this scenario drives the generator
     use egui::accesskit::Role;
     let cat = Catalog::new(Lang::En);
     let mut sh = tab_in(Lang::En, AiMode::Build, State::Idle);
@@ -479,7 +481,7 @@ fn build_form_fields_share_one_column() {
 
 #[test]
 fn build_steps_follow_the_conversation() {
-    ddc_ai::toolset::set_generator_tools(true); // this scenario drives the generator
+    let _on = ddc_ai::toolset::generator_tools_scope(true); // this scenario drives the generator
     use super::modes::{build_step, BuildStep as S};
     use super::Entry;
     let user = Entry::User("x".into());
@@ -576,7 +578,7 @@ pub(crate) fn tab_in(lang: Lang, m: AiMode, state: State) -> Shell {
 /// Every tab in every state at every size: no control leaves the app window or the screen, no
 /// control's text is cut, and the state's own controls are there.
 pub(crate) fn contract(lang: Lang) {
-    ddc_ai::toolset::set_generator_tools(true); // the Build tab is on offer
+    let _on = ddc_ai::toolset::generator_tools_scope(true); // the Build tab is on offer
     let cat = Catalog::new(lang);
     let states = [State::Setup, State::Idle, State::Draft, State::Applied, State::Checked];
     let mut fails: Vec<String> = vec![];
@@ -627,4 +629,27 @@ pub(crate) fn contract(lang: Lang) {
         }
     }
     assert!(fails.is_empty(), "{} faults:\n{}", fails.len(), fails.join("\n"));
+}
+
+/// A question asked with no model connected: no settings window opens over the work, the question
+/// stays in the chat, the connect card and a line about the kept question stand under it.
+#[test]
+fn a_question_without_a_model_waits_in_the_chat() {
+    for lang in [Lang::En, Lang::De, Lang::Es, Lang::Ar] {
+        let cat = Catalog::new(lang);
+        let mut sh = Shell::new(lang, SIZES[0]);
+        super::ask(&mut sh.app, "How many doors are there?");
+        let p = sh.settle();
+        with(|st| {
+            assert!(!st.settings_open, "{lang:?}: the settings opened by themselves");
+            assert!(st.pending.is_some(), "{lang:?}: the question is lost");
+        });
+        let connect = cat.t("ai.state.no_profile.action");
+        let hits = p.controls.iter().filter(|c| c.label == connect).count();
+        assert_eq!(hits, 1, "{lang:?}: one button that connects");
+        let kept = cat.t("ai.state.no_profile.kept");
+        // a wrapped right-to-left line is drawn in another order than its text
+        let said = lang == Lang::Ar || p.spans.iter().any(|(s, _)| s.contains(&kept));
+        assert!(said, "{lang:?}: nothing says it is kept");
+    }
 }

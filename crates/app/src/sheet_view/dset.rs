@@ -12,7 +12,8 @@ use ddc_ui::widgets;
 
 const SCALES: [&str; 6] = ["50", "100", "200", "250", "400", "500"];
 const PAPERS: [&str; 4] = ["A3", "A2", "A1", "A0"];
-const STANDARDS: [&str; 2] = ["gost", "iso"];
+/// Title blocks in list order: the international one, then the national one.
+pub(super) const STANDARDS: [&str; 2] = ["iso", "gost"];
 
 /// The dialog state; `scale` and `paper` 0 is automatic.
 pub struct DsetDialog {
@@ -37,7 +38,7 @@ impl Default for DsetDialog {
             schedules: true,
             scale: 0,
             paper: 0,
-            standard: 0,
+            standard: 1,
             preview: None,
             err: String::new(),
         }
@@ -48,7 +49,7 @@ impl DsetDialog {
     /// The title block follows the interface language: GOST in Russian, ISO in English.
     pub fn for_lang(ru: bool) -> Self {
         Self {
-            standard: usize::from(!ru),
+            standard: usize::from(ru),
             ..Self::default()
         }
     }
@@ -224,8 +225,8 @@ fn options_ui(ui: &mut egui::Ui, ru: bool, d: &mut DsetDialog) {
         .chain(PAPERS.iter().map(|s| s.to_string()))
         .collect();
     let stds = [
-        msg(ru, "dset.dlg.std_gost", &[]),
         msg(ru, "dset.dlg.std_iso", &[]),
+        msg(ru, "dset.dlg.std_gost", &[]),
     ];
     let th = ddc_ui::theme::of(ui.ctx());
     let mut changed = false;

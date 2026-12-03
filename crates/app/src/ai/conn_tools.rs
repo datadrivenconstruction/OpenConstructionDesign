@@ -4,6 +4,7 @@
 //! selection, and the rule findings of placed (or proposed) connections with fix hints.
 
 use super::fmt::{self, Out};
+use super::plan::{NewElem, PlanOp};
 use super::session::{Core, Done, Handler};
 use super::sets::norm_cat;
 use super::tools_write::steel_params;
@@ -129,6 +130,34 @@ fn finding_json(f: &Finding, rep: &SteelConnReport) -> J {
     })
 }
 
+/// `4`, `steel_conn:4`, or `steel_conn:n3` of the plan (the copy already holds it).
+fn conn_id(c: &Core, v: &J) -> Result<i64, String> {
+    let form = || "ids are steel_conn ids, steel_conn:ID or the steel_conn:n3 connect_members returned".to_string();
+    if let Some(id) = v.as_i64() {
+        return Ok(id);
+    }
+    let s = v.as_str().ok_or_else(form)?;
+    let id = s.rsplit(':').next().unwrap_or_default().trim();
+    if let Some(slot) = id.strip_prefix('n').and_then(|n| n.parse::<u32>().ok()) {
+        // a slot of something else could hold the same row number
+        let conn = c.plan.items.iter().any(|it| match &it.op {
+            PlanOp::Create { slot0, items } => slot
+                .checked_sub(*slot0)
+                .and_then(|i| items.get(i as usize))
+                .is_some_and(|e| matches!(e, NewElem::SteelConn { .. })),
+            _ => false,
+        });
+        return c
+            .plan
+            .slots
+            .get(&slot)
+            .copied()
+            .filter(|_| conn)
+            .ok_or_else(|| format!("{}: no such connection in this plan", fmt::text(s)));
+    }
+    id.parse().map_err(|_| form())
+}
+
 /// Rule findings of placed connections (ids, a level or all), or of one proposed connection
 /// (type, members, params) before it is placed.
 fn check_connections(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
@@ -148,11 +177,7 @@ fn check_connections(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, Stri
             J::Null => None,
             J::Array(l) => Some(
                 l.iter()
-                    .map(|v| {
-                        v.as_i64()
-                            .or_else(|| v.as_str().and_then(|s| s.rsplit(':').next()?.trim().parse().ok()))
-                            .ok_or_else(|| "ids are steel_conn ids or steel_conn:ID".to_string())
-                    })
+                    .map(|v| conn_id(c, v))
                     .collect::<Result<_, _>>()?,
             ),
             _ => return Err("ids must be a list".into()),

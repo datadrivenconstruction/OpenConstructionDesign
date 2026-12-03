@@ -164,6 +164,8 @@ fn metrics_json(p: &MepPlanned) -> J {
         "circuits": p.build.circuits.len(),
         "critical_pa": m.critical_pa.map(fmt::num),
         "critical_to": m.critical_to.as_ref().map(|f| format!("comp:{}/{}", f.0, f.1)),
+        "outdoors_m": fmt::num(m.outdoors),
+        "low_duct_m": fmt::num(m.low),
         "riser_shift_m": m.riser_shift.map(|(x, y)| json!([fmt::num(x), fmt::num(y)])),
     })
 }
@@ -248,24 +250,30 @@ fn place_fixtures(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
 
 const NEAR_SHOWN: usize = 8;
 
+/// The refusal of a family name nothing answers to, with the names near it.
+pub(super) fn no_family(known: &[super::fam_find::Known], want: &str) -> String {
+    let low = want.trim().to_lowercase();
+    let names: Vec<&str> = known.iter().map(|k| k.fam.name.as_str()).collect();
+    let mut near: Vec<&str> = names
+        .iter()
+        .copied()
+        .filter(|n| low.split_whitespace().any(|w| w.len() > 2 && n.to_lowercase().contains(w)))
+        .take(NEAR_SHOWN)
+        .collect();
+    if near.is_empty() {
+        near.extend(ddc_ai::schema::closest_name(want, &names));
+    }
+    let hint = if near.is_empty() { "family_find searches by words".to_string() } else { format!("there is {}", near.join(", ")) };
+    format!("no library family {}; {hint}", fmt::text(want))
+}
+
 /// Family and type of a fixture. A type left out is the family's only one; a name that is not
 /// there is refused with the names that are.
 fn fixture_type(known: &[super::fam_find::Known], o: &J) -> Result<(String, String), String> {
     let want = o["family"].as_str().ok_or("family must be text")?;
     let low = want.trim().to_lowercase();
     let Some(k) = known.iter().find(|k| k.fam.name.trim().to_lowercase() == low) else {
-        let names: Vec<&str> = known.iter().map(|k| k.fam.name.as_str()).collect();
-        let mut near: Vec<&str> = names
-            .iter()
-            .copied()
-            .filter(|n| low.split_whitespace().any(|w| w.len() > 2 && n.to_lowercase().contains(w)))
-            .take(NEAR_SHOWN)
-            .collect();
-        if near.is_empty() {
-            near.extend(ddc_ai::schema::closest_name(want, &names));
-        }
-        let hint = if near.is_empty() { "family_find searches by words".to_string() } else { format!("there is {}", near.join(", ")) };
-        return Err(format!("no library family {}; {hint}", fmt::text(want)));
+        return Err(no_family(known, want));
     };
     let types: Vec<&str> = if k.types.is_empty() {
         k.fam.types.iter().map(|t| t.name.as_str()).collect()
@@ -319,6 +327,13 @@ fn route_mep(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     if req.to.is_empty() {
         return Err("no target connectors of that system".into());
     }
+    if let (RouteFrom::Port { comp, .. }, true) = (&req.from, a["to"].is_null()) {
+        // the source device's other connectors are no targets of its own network
+        req.to.retain(|t| t.0 != *comp);
+        if req.to.is_empty() {
+            return Err("no target connectors of that system but the source's own".into());
+        }
+    }
     req.size = a["size_mm"].as_f64();
     req.rect = a["shape"].as_str() == Some("rect");
     if let Some(s) = a["slope_pct"].as_f64() {
@@ -342,7 +357,7 @@ fn route_mep(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
             _ => return Err("plenum: [ceiling_z, top_z] with top above ceiling".into()),
         }
     }
-    let variants = c.ed.model.mep_plan_variants(&req).map_err(|e| e.to_string())?;
+    let variants = c.ed.model.mep_plan_variants(&req).map_err(|e| crate::elem::mep::explain(&e))?;
     let pick = match a["variant"].as_u64() {
         Some(v) if (v as usize) < ROUTE_VARIANTS => v as usize,
         Some(_) => return Err(format!("variant: 0 to {}", ROUTE_VARIANTS - 1)),
@@ -358,7 +373,7 @@ fn route_mep(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     req.variant = pick;
     let list: Vec<J> = variants.iter().map(metrics_json).collect();
     let title = title_of(a, &format!("Route {name}"));
-    let o = added(c, a, title, MepOp::Route(vec![req]), cx)?;
+    let o = added(c, a, title, MepOp::Route { reqs: vec![req], named: !a["to"].is_null() }, cx)?;
     let mut out = Out::new(c.max_chars);
     out.put("item", &o["item"]);
     out.put("changes", &o["changes"]);
@@ -407,7 +422,7 @@ fn supply_fixtures(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
         return Err("no fixture connectors of these systems on the level".into());
     }
     let kinds: Vec<SystemKind> = reqs.iter().map(|q| q.kind).collect();
-    let op = MepOp::Route(reqs);
+    let op = MepOp::Route { reqs, named: !a["to"].is_null() };
     let p = plan_of(&c.ed.model, &op).map_err(|e| e.0)?;
     let m = metrics_json(&p);
     let o = added(c, a, title_of(a, "Supply fixtures"), op, cx)?;

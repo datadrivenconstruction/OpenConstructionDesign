@@ -3205,6 +3205,35 @@ fn help_window(lang: Lang, query: &str) {
     search_window(&format!("help {query:?} {lang:?}"), &p, lang);
 }
 
+/// The help window leads on to the guide, the questions and the bug form, and says when its
+/// topics are shown in English for want of a translation.
+#[test]
+fn help_leads_to_people_and_names_its_language() {
+    use crate::help::panel::{show, Panel, LINKS};
+    let support = include_str!("../../../SUPPORT.md");
+    for lang in [Lang::En, Lang::De, Lang::Es, Lang::Ja] {
+        let app = app_neutral(lang);
+        let c = &app.sh.cat;
+        let lib = ddc_ui::help::Library::builtin(lang);
+        let mut panel = Panel::default();
+        panel.open = true;
+        let mut acts = vec![];
+        let p = probe("help", |ctx| show(ctx, &mut panel, &lib, c, &app.sh.reg, &mut acts));
+        let tag = format!("help links {lang:?}");
+        for (key, url) in LINKS {
+            let t = c.t(key);
+            assert!(t != key, "{tag}: {key} has no text");
+            assert!(p.text.iter().any(|x| *x == t), "{tag}: no button {t:?}");
+            let page = url.split("/blob/main/").last().unwrap();
+            assert!(support.contains(page), "{tag}: {page} is not in SUPPORT.md");
+        }
+        // a wrapped line is one galley here: compare without the line breaks
+        let note = c.t("help_nav.help.english_only");
+        let shown = p.text.iter().any(|x| x.replace('\n', " ") == note);
+        assert_eq!(shown, !ddc_ui::help::has_help(lang), "{tag}: language note");
+    }
+}
+
 fn help_news(lang: Lang) {
     let app = app_neutral(lang);
     let (mut open, mut acts) = (true, vec![]);
@@ -7510,6 +7539,37 @@ fn sb_overflow(
 }
 
 en_ru!(status_bar_clicks, status_bar_clicks_en, status_bar_clicks_ru);
+
+/// Texts of `p` that still hold a stored (not joined) Arabic letter.
+fn loose_arabic(p: &Probe) -> Vec<&String> {
+    let loose = |t: &str| t.chars().any(|c| matches!(c as u32, 0x621..=0x63a | 0x641..=0x64a));
+    p.text.iter().filter(|t| loose(t)).collect()
+}
+
+#[test]
+fn arabic_project_tree_has_joined_letters_only() {
+    let mut app = app_in(Lang::Ar);
+    let p = crate::with_test_locale(Lang::Ar, || browser_probe(&mut app, 320.0));
+    let head = app.sh.cat.t("browser.views").to_uppercase();
+    let shown = ddc_ui::rtl::display(&head).into_owned();
+    assert!(p.text.contains(&shown), "no joined {shown:?} in {:?}", p.text);
+    assert!(loose_arabic(&p).is_empty(), "loose letters: {:?}", loose_arabic(&p));
+}
+
+/// Project name, search hint and view buttons of the top bar, and the AI buttons of the tabs.
+#[test]
+fn arabic_top_bar_has_joined_letters_only() {
+    let mut a = app_in(Lang::Ar);
+    let id = egui::Id::new("ar.top");
+    let p = crate::with_test_locale(Lang::Ar, || probe_on(id, (1600.0, 900.0), |ctx| a.ui(ctx, None)));
+    for k in ["project.untitled", "app.search", "workspace.view.plan", "workspace.view.split", "ai_modes.tab.chat"] {
+        let raw = a.sh.cat.t(k);
+        let shown = ddc_ui::rtl::display(&raw).into_owned();
+        assert_ne!(raw, shown, "{k} has no Arabic letters");
+        assert!(p.text.contains(&shown), "{k}: no joined {shown:?} in {:?}", p.text);
+        assert!(!p.text.contains(&raw), "{k}: drawn with loose letters");
+    }
+}
 
 /// An English test app on a thread an earlier Russian frame left in Russian still names its
 /// wall types in English: a mixed-language panel measures other widths than either language.

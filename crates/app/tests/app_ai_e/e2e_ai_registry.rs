@@ -477,3 +477,64 @@ fn air_route_sizes_by_friction_and_reports_the_critical_path() {
         ddc_model::MepShape::Round { d } if (d - 0.315).abs() < 1e-9)), "{runs:?}");
     assert!(runs.iter().all(|r| (r.section.insulation - 0.025).abs() < 1e-12));
 }
+
+/// Runs of the model after the draft of `calls`; the answers say which call was refused.
+fn routed(ed: &mut Editor, calls: Vec<ddc_ai::fake::Script>) -> (Vec<(String, bool)>, Vec<ddc_model::RunSpec>) {
+    let (mut s, provider) = run(ed, calls);
+    let results = tool_results(&provider);
+    if s.plan().is_some_and(|p| !p.items.is_empty()) {
+        apply_and_check(&mut s, ed);
+    }
+    let m = &ed.model;
+    let runs = m.mep_runs(None).unwrap().into_iter().map(|id| m.mep_run(id).unwrap()).collect();
+    (results, runs)
+}
+
+#[test]
+fn a_pipe_size_that_cannot_be_kept_is_refused_with_the_sizes() {
+    let call = |mm: f64| {
+        tool("route_mep", json!({"title": "Cold", "kind": "cold", "from": {"riser": [8.0, 4.0]}, "size_mm": mm}))
+    };
+    for mm in [6.0, 17.0, 9999.0] {
+        let (mut ed, _) = rooms_with_fixtures();
+        let (res, runs) = routed(&mut ed, vec![call(mm)]);
+        assert!(res[0].1 && res[0].0.contains("sizes are"), "{mm}: {}", res[0].0);
+        assert!(runs.is_empty(), "{mm}: {runs:?}");
+    }
+    let (mut ed, _) = rooms_with_fixtures();
+    let (res, runs) = routed(&mut ed, vec![call(25.0)]);
+    assert!(!res[0].1, "{}", res[0].0);
+    assert!(!runs.is_empty() && runs.iter().all(|r| r.dn == Some(25)), "{runs:?}");
+}
+
+#[test]
+fn a_route_without_targets_does_not_end_on_its_own_source() {
+    let mut ed = walls();
+    let f = ed.model.load_library_family("Chiller").unwrap();
+    let ty = ed.model.comp_types(f).unwrap()[0].0;
+    let ch = ed.model.add_component(&ddc_model::CompSpec::at(ed.level, ty, 5.0, 3.0)).unwrap();
+    let args = json!({"title": "CHW", "kind": "chilled_water", "from": {"port": format!("comp:{ch}/CHWS")}});
+    let (res, runs) = routed(&mut ed, vec![tool("route_mep", args)]);
+    assert!(res[0].1, "{}", res[0].0);
+    assert!(runs.is_empty(), "{runs:?}");
+}
+
+/// Every answer that draws a network reached all its targets; a refused one draws nothing.
+#[test]
+fn a_network_with_an_unreached_target_is_not_drawn() {
+    let mut ed = walls();
+    let ahu = put(&mut ed, "Air Handling Unit", "3000x1400", 4.0, 0.0);
+    let f = ed.model.load_library_family("Exhaust Grille").unwrap();
+    let ct = ed.model.comp_type_id(f, "400x400").unwrap().unwrap();
+    let mut s = ddc_model::CompSpec::at(ed.level, ct, 4.0, -5.0);
+    s.at.2 = 2.6;
+    let g = ed.model.add_component(&s).unwrap();
+    let to = json!([format!("comp:{g}/Air")]);
+    let first = json!({"title": "A", "kind": "return_air", "system": "A", "from": {"port": format!("comp:{ahu}/Return")}, "to": to});
+    let second = json!({"title": "B", "kind": "exhaust_air", "system": "B", "from": {"riser": [4.0, -3.0]}, "to": to});
+    let (res, runs) = routed(&mut ed, vec![tool("route_mep", first), tool("route_mep", second)]);
+    assert!(!res[0].1, "{}", res[0].0);
+    assert!(res[1].1 && res[1].0.contains(&format!("comp:{g}/Air")), "{}", res[1].0);
+    let systems: std::collections::BTreeSet<i64> = runs.iter().map(|r| r.system).collect();
+    assert_eq!(systems.len(), 1, "nothing of the refused network stays: {runs:?}");
+}

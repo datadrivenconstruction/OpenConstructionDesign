@@ -1,4 +1,6 @@
 {
+ "data_export.web.saved": "تم التنزيل: {file}",
+ "data_export.web.desktop": "غير متاح في المتصفح بعد: استخدم برنامج سطح المكتب",
  "data_export.gltf.empty": "لا شيء للتصدير: النموذج لا يحتوي على عناصر ثلاثية الأبعاد",
  "data_export.gltf.title": "تصدير glTF",
  "data_export.gltf.saved": "تم حفظ glTF: {path} ({nodes} عنصرًا، {meshes} شبكة)",

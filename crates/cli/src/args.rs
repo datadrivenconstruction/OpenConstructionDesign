@@ -62,6 +62,10 @@ pub fn parse(argv: &[OsString]) -> Result<Parsed, String> {
             return Ok(Parsed { cmd: Cmd::Ai(a), json, quiet });
         }
         #[cfg(feature = "ai")]
+        Some("tool") if argv[1..].iter().any(|w| w == "--help" || w == "-h") => {
+            return Ok(Parsed { cmd: Cmd::Usage(crate::tool::USAGE), json: false, quiet: false });
+        }
+        #[cfg(feature = "ai")]
         Some("tool") => {
             let (a, json, quiet, _) = crate::tool::parse(&argv[1..])?;
             return Ok(Parsed { cmd: Cmd::Tool(a), json, quiet });

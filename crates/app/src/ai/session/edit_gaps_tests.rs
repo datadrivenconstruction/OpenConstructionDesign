@@ -1,0 +1,240 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+//! The AI edits stored properties through the universal tools and gets what the panel writes.
+use super::*;
+use crate::geom_props::tests::fixture;
+use ddc_model::TypeScope;
+use serde_json::json;
+
+fn set_by_tool(r: &mut PureRun, target: String, set: J) -> String {
+    let o = r.call("update_elements", &json!({"title": "t", "target": {"refs": [target]}, "set": set}));
+    assert!(!o.is_error, "{}", o.text);
+    o.text
+}
+
+fn set_one(r: &mut PureRun, target: String, name: &str, value: &str) -> String {
+    let o = r.call("elem_set", &json!({"title": "t", "ref": target, "name": name, "value": value}));
+    assert!(!o.is_error, "{}", o.text);
+    o.text
+}
+
+#[test]
+fn a_slab_outline_is_edited_in_place_by_both_tools() {
+    let mut fx = fixture();
+    let id = fx.ids["slab"];
+    let ring = json!([[20, 0], [28, 0], [28, 6], [20, 6]]);
+    let mut a = PureRun::of_editor(&fx.ed, "outline_a");
+    set_by_tool(&mut a, format!("floor:{id}"), json!({"outer": ring}));
+    let mut b = PureRun::of_editor(&fx.ed, "outline_b");
+    set_one(&mut b, format!("slab:{id}"), "outer", &ring.to_string());
+    let m = &mut fx.ed.model;
+    let holes = m.slab_rings(id).unwrap()[1..].to_vec();
+    m.set_slab_boundary(id, &[(20.0, 0.0), (28.0, 0.0), (28.0, 6.0), (20.0, 6.0)], &holes).unwrap();
+    let want = m.slab_rings(id).unwrap();
+    assert_eq!(a.core.ed.model.slab_rings(id).unwrap(), want);
+    assert_eq!(b.core.ed.model.slab_rings(id).unwrap(), want);
+}
+
+#[test]
+fn roof_slope_pipe_slope_and_stair_material_are_set_by_both_tools() {
+    let mut fx = fixture();
+    let (roof, run, stair) = (fx.ids["roof"], fx.ids["mep_run"], fx.ids["stair"]);
+    let mut a = PureRun::of_editor(&fx.ed, "gaps_a");
+    set_by_tool(&mut a, format!("roof:{roof}"), json!({"slope": 40}));
+    set_by_tool(&mut a, format!("mep:{run}"), json!({"slope": 2}));
+    set_by_tool(&mut a, format!("stair:{stair}"), json!({"material": "Oak"}));
+    let mut b = PureRun::of_editor(&fx.ed, "gaps_b");
+    set_one(&mut b, format!("roof:{roof}"), "slope", "40");
+    set_one(&mut b, format!("mep_run:{run}"), "slope", "2");
+    set_one(&mut b, format!("stair:{stair}"), "material", "Oak");
+    let m = &mut fx.ed.model;
+    for (t, id, n, v) in [("roof", roof, "slope", "40"), ("mep_run", run, "mep.row.slope", "2"), ("stair", stair, "material", "Oak")] {
+        crate::elem::api::set(m, t, id, n, v, &TypeScope::Auto).unwrap();
+    }
+    for r in [&a, &b] {
+        let got = &r.core.ed.model;
+        assert_eq!(got.roof(roof).unwrap(), m.roof(roof).unwrap());
+        assert_eq!(got.mep_run(run).unwrap(), m.mep_run(run).unwrap());
+        assert_eq!(got.stair(stair).unwrap(), m.stair(stair).unwrap());
+    }
+}
+
+#[test]
+fn a_field_that_cannot_be_set_names_the_way_out() {
+    let fx = fixture();
+    let mut r = PureRun::of_editor(&fx.ed, "gaps_refusal");
+    let stair = fx.ids["stair"];
+    let o = r.call("update_elements", &json!({"title": "t", "target": {"refs": [format!("stair:{stair}")]}, "set": {"colour": "red"}}));
+    assert!(o.is_error && o.text.contains("material"), "{}", o.text);
+    let wall = fx.ids["wall"];
+    let o = r.call("elem_set", &json!({"title": "t", "ref": format!("wall:{wall}"), "name": "top_auto", "value": "1"}));
+    assert!(o.is_error && o.text.contains("top_profile"), "{}", o.text);
+}
+
+#[test]
+fn a_size_number_is_metres_for_every_kind() {
+    let fx = fixture();
+    let (stair, raft) = (fx.ids["stair"], fx.ids["raft"]);
+    let mut r = PureRun::of_editor(&fx.ed, "gaps_units");
+    set_by_tool(&mut r, format!("stair:{stair}"), json!({"width": 1.4}));
+    assert!((r.core.ed.model.stair(stair).unwrap().width - 1.4).abs() < 1e-9);
+    let o = r.call("elem_set", &json!({"title": "t", "ref": format!("raft:{raft}"), "name": "thickness", "value": "0.5"}));
+    assert!(!o.is_error, "{}", o.text);
+    assert_eq!(r.core.ed.model.raft(raft).unwrap().thickness, 0.5);
+}
+
+/// Every length of every kind, as a number in metres and as text in mm: the tool stores what the
+/// editor stores.
+#[test]
+fn every_length_is_stored_as_the_editor_stores_it() {
+    use crate::elem::api;
+    use ddc_model::{Model, ParamOrigin};
+    fn value(m: &Model, table: &str, id: i64, name: &str) -> Option<f64> {
+        let rows = api::describe(m, table, id).unwrap();
+        rows.into_iter().find(|r| r.name == name)?.value?.parse().ok()
+    }
+    let fx = fixture();
+    let mut kinds: Vec<_> = fx.ids.iter().map(|(t, id)| (*t, *id)).collect();
+    kinds.sort_unstable();
+    let (mut done, mut wrong) = (vec![], vec![]);
+    for (table, id) in kinds {
+        let mut tool = PureRun::of_editor(&fx.ed, "lengths_tool");
+        let mut hand = PureRun::of_editor(&fx.ed, "lengths_hand");
+        let rows = api::describe(&fx.ed.model, table, id).unwrap();
+        for row in rows.iter().filter(|r| r.editable && r.origin == ParamOrigin::Native && r.kind == "length") {
+            for as_text in [false, true] {
+                let Some(now) = value(&hand.core.ed.model, table, id, &row.name) else { continue };
+                let v = ((now + 0.01) * 1e6).round() / 1e6;
+                let by_hand = api::set(&mut hand.core.ed.model, table, id, &row.name, &v.to_string(), &TypeScope::Auto);
+                let mm = (v * 1e6).round() / 1e3;
+                let arg = if as_text { json!(format!("{mm} mm")) } else { json!(v) };
+                let o = tool.call(
+                    "update_elements",
+                    &json!({"title": "t", "target": {"refs": [format!("{table}:{id}")]}, "set": {(row.name.as_str()): arg}}),
+                );
+                let what = format!("{table}.{} text={as_text}", row.name);
+                let got = value(&tool.core.ed.model, table, id, &row.name);
+                match (by_hand, o.is_error) {
+                    (Ok(()), false) => {
+                        let want = value(&hand.core.ed.model, table, id, &row.name);
+                        match (got, want) {
+                            (Some(a), Some(b)) if (a - b).abs() < 1e-6 => done.push(what),
+                            _ => wrong.push(format!("{what}: {got:?}, by hand {want:?}")),
+                        }
+                    }
+                    (Err(_), true) => {}
+                    (h, _) => wrong.push(format!("{what}: {}, by hand {h:?}", o.text)),
+                }
+            }
+        }
+    }
+    println!("lengths compared: {}", done.len());
+    assert!(wrong.is_empty(), "{wrong:#?}");
+    for name in [
+        "opening.along", "opening.width", "opening.height", "opening.sill",
+        "wall.height", "wall.base_offset", "slab.offset", "stair.width", "raft.thickness",
+    ] {
+        for as_text in [false, true] {
+            let k = format!("{name} text={as_text}");
+            assert!(done.contains(&k), "{k} not compared: {done:?}");
+        }
+    }
+}
+
+#[test]
+fn an_opening_position_takes_a_step_as_its_size_does() {
+    let fx = fixture();
+    let id = fx.ids["opening"];
+    let along = |m: &ddc_model::Model| -> f64 {
+        m.sql().query_row("SELECT along FROM opening WHERE id=?1", [id], |r| r.get(0)).unwrap()
+    };
+    let was = along(&fx.ed.model);
+    let mut r = PureRun::of_editor(&fx.ed, "along_step");
+    set_by_tool(&mut r, format!("opening:{id}"), json!({"along": "+100 mm"}));
+    assert!((along(&r.core.ed.model) - was - 0.1).abs() < 1e-9);
+    assert_eq!(along(&fx.ed.model), was);
+}
+
+#[test]
+fn a_length_text_keeps_its_sign_and_refuses_a_lone_comma() {
+    let fx = fixture();
+    let id = fx.ids["wall"];
+    let base = |r: &PureRun| -> f64 {
+        r.core.ed.model.sql().query_row("SELECT base_offset FROM wall WHERE id=?1", [id], |r| r.get(0)).unwrap()
+    };
+    let mut r = PureRun::of_editor(&fx.ed, "length_text");
+    for (text, want) in [("-0.5", -0.5), ("-300 mm", -0.3), ("0.25", 0.25)] {
+        set_by_tool(&mut r, format!("wall:{id}"), json!({"base_offset": text}));
+        assert!((base(&r) - want).abs() < 1e-9, "{text}: {}", base(&r));
+    }
+    let was = base(&r);
+    for text in ["1,5", "-1,5", "1,5 m"] {
+        let o = r.call(
+            "update_elements",
+            &json!({"title": "t", "target": {"refs": [format!("wall:{id}")]}, "set": {"base_offset": text}}),
+        );
+        assert!(o.is_error && o.text.contains("ambiguous"), "{text}: {}", o.text);
+        assert_eq!(base(&r), was, "{text}");
+    }
+}
+
+#[test]
+fn bars_and_a_spiral_stair_are_set_by_both_tools() {
+    let mut fx = fixture();
+    let (beam, stair) = (fx.ids["beam"], fx.ids["stair"]);
+    let m = &mut fx.ed.model;
+    let rtype = m.add_rebar_type("T8 gaps", 0.008, "A500", 0.032).unwrap();
+    let hooks = (ddc_model::RebarHook::None, ddc_model::RebarHook::None);
+    let (pos, shape) = (ddc_model::RebarPos::Bottom, ddc_model::RebarShape::Straight);
+    let layout = ddc_model::RebarLayout::Long { pos, count: 2, shape, hooks, leg: 0.0 };
+    let spec = ddc_model::RebarSetSpec { host_kind: "beam".into(), host: beam, rtype, layout, mark: None };
+    let bars = m.add_rebar_sets(&[spec]).unwrap()[0];
+    let mut a = PureRun::of_editor(&fx.ed, "bars_a");
+    set_by_tool(&mut a, format!("rebar_set:{bars}"), json!({"pos": "top", "hook_a": 90}));
+    set_by_tool(&mut a, format!("stair:{stair}"), json!({"spiral": [1.5, 0.3, 290]}));
+    let mut b = PureRun::of_editor(&fx.ed, "bars_b");
+    set_one(&mut b, format!("rebar_set:{bars}"), "pos", "top");
+    set_one(&mut b, format!("rebar_set:{bars}"), "hook_a", "90");
+    set_one(&mut b, format!("stair:{stair}"), "spiral", "[1.5,0.3,290]");
+    let m = &mut fx.ed.model;
+    for (t, id, n, v) in [("rebar_set", bars, "pos", "top"), ("rebar_set", bars, "hook_a", "90"), ("stair", stair, "spiral", "[1.5,0.3,290]")] {
+        crate::elem::api::set(m, t, id, n, v, &TypeScope::Auto).unwrap();
+    }
+    for r in [&a, &b] {
+        let got = &r.core.ed.model;
+        assert_eq!(got.rebar_set(bars).unwrap(), m.rebar_set(bars).unwrap());
+        assert_eq!(got.stair(stair).unwrap(), m.stair(stair).unwrap());
+    }
+}
+
+/// A bar leg and the second mesh spacing are lengths like the sizes: a bare text is in project units.
+#[test]
+fn bar_lengths_read_a_bare_text_in_project_units() {
+    use crate::elem::api;
+    use ddc_model::{RebarHook as H, RebarLayout as L, RebarSetSpec};
+    let mut fx = fixture();
+    let (beam, slab, stair) = (fx.ids["beam"], fx.ids["slab"], fx.ids["stair"]);
+    let m = &mut fx.ed.model;
+    let rtype = m.add_rebar_type("T8 units", 0.008, "A500", 0.032).unwrap();
+    let (pos, shape, hooks) = (ddc_model::RebarPos::Bottom, ddc_model::RebarShape::L, (H::None, H::None));
+    let long = L::Long { pos, count: 2, shape, hooks, leg: 0.0 };
+    let mesh = L::Area { faces: ddc_model::RebarFaces::Both, angle: 0.0, spacing: 0.2, minor_type: rtype, minor_spacing: 0.2 };
+    let mk = |kind: &str, host, layout| RebarSetSpec { host_kind: kind.into(), host, rtype, layout, mark: None };
+    let ids = m.add_rebar_sets(&[mk("beam", beam, long), mk("slab", slab, mesh)]).unwrap();
+    let value = |m: &ddc_model::Model, id, name: &str| -> f64 {
+        let rows = api::describe(m, "rebar_set", id).unwrap();
+        rows.into_iter().find(|r| r.name == name).unwrap().value.unwrap().parse().unwrap()
+    };
+    // metres per project unit, as the stair width takes it
+    let mut r = PureRun::of_editor(&fx.ed, "bar_lengths");
+    set_by_tool(&mut r, format!("stair:{stair}"), json!({"width": "1000"}));
+    let unit = r.core.ed.model.stair(stair).unwrap().width / 1000.0;
+    for (id, name) in [(ids[0], "leg"), (ids[1], "spacing2")] {
+        set_by_tool(&mut r, format!("rebar_set:{id}"), json!({(name): "300"}));
+        assert!((value(&r.core.ed.model, id, name) - 300.0 * unit).abs() < 1e-9, "{name} bare text");
+        set_by_tool(&mut r, format!("rebar_set:{id}"), json!({(name): "150 mm"}));
+        assert!((value(&r.core.ed.model, id, name) - 0.15).abs() < 1e-9, "{name} with a unit");
+        set_by_tool(&mut r, format!("rebar_set:{id}"), json!({(name): 0.25}));
+        assert!((value(&r.core.ed.model, id, name) - 0.25).abs() < 1e-9, "{name} number is metres");
+    }
+}

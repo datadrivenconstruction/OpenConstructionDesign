@@ -311,8 +311,14 @@ pub struct Conversation {
     last_step_cost: f64,
     /// Tokens of that step, the same way.
     last_step_tokens: u64,
+    /// Estimated tokens of the request in flight.
+    sent_est: u64,
+    /// Reported input over the estimate, from the last step: a server may count more.
+    count_ratio: f64,
     /// Offers `undo_last` (a run without a window).
     undo_tool: bool,
+    /// the person's consent to pictures, read at every request; None: not asked here
+    snapshots: Option<Arc<AtomicBool>>,
 }
 
 /// Where a turn stands between two model steps.
@@ -738,7 +744,10 @@ impl Conversation {
             side: Vec::new(),
             last_step_cost: 0.0,
             last_step_tokens: 0,
+            sent_est: 0,
+            count_ratio: 1.0,
             undo_tool: false,
+            snapshots: None,
         }
     }
 
@@ -746,8 +755,23 @@ impl Conversation {
         self.undo_tool = on;
     }
 
+    /// The snapshot tool is offered only while `on` holds: a call made without it is refused.
+    pub fn set_snapshots(&mut self, on: Arc<AtomicBool>) {
+        self.snapshots = Some(on);
+    }
+
+    fn snapshots_off(&self) -> bool {
+        self.snapshots.as_ref().is_some_and(|on| !on.load(Ordering::Relaxed))
+    }
+
     fn schemas(&self, mode: Mode) -> (Vec<ToolSchema>, u64) {
         let (mut tools, mut tokens) = schemas_for(mode, self.profile.images, &self.loaded);
+        if self.snapshots_off() {
+            if let Some(i) = tools.iter().position(|t| t.name == catalog::VIEW_SNAPSHOT) {
+                let t = tools.remove(i);
+                tokens -= text_tokens(&t.name) + text_tokens(&t.description) + text_tokens(&t.input_schema.to_string());
+            }
+        }
         if self.undo_tool && mode == Mode::Propose {
             let u = toolset::undo_schema();
             tokens += text_tokens(&u.name) + text_tokens(&u.description) + text_tokens(&u.input_schema.to_string());
@@ -1016,6 +1040,9 @@ impl Conversation {
             {
                 self.messages.push(Message::text(Role::User, TOKENS_NOTE));
                 tokens_note = true;
+            }
+            if turn.total() >= self.limits.max_turn_tokens / 4 {
+                self.settle_turn(turn_start);
             }
             self.compact(tools_tokens, turn_start);
             // the planner reads the request and plans; the steps after a tool round execute
@@ -1335,6 +1362,18 @@ impl Conversation {
         two > 0 && turn.total().saturating_add(two) > self.limits.max_turn_tokens
     }
 
+    /// Results of this turn the model has read keep their head and ids; the newest stay whole.
+    fn settle_turn(&mut self, turn_start: usize) {
+        let Some(newest) = self.messages.iter().rposition(|m| m.role == Role::Tool) else {
+            return;
+        };
+        for m in self.messages.iter_mut().take(newest).skip(turn_start) {
+            m.parts.iter_mut().for_each(|p| {
+                settle_part(p);
+            });
+        }
+    }
+
     fn budget_end(&self, steps: u32, turn: Usage, deadline: Instant) -> Option<TurnEnd> {
         if self.cancel.is_cancelled() {
             Some(TurnEnd::Cancelled)
@@ -1405,6 +1444,9 @@ impl Conversation {
         };
         self.last_step_cost = rec.cost.unwrap_or(0.0);
         self.last_step_tokens = u.total();
+        if step.usage.is_some_and(|x| x.input_tokens > 0) && self.sent_est > 0 {
+            self.count_ratio = (u.input_tokens as f64 / self.sent_est as f64).clamp(1.0, 4.0);
+        }
         self.journal.steps.push(rec.clone());
         ev(ConvoEvent::Step(rec));
     }
@@ -1544,10 +1586,7 @@ impl Conversation {
             .filter(|c| !c.is_control())
             .take(registry::MAX_SHOWN_ID)
             .collect();
-        let offered: Vec<String> = toolset::chat_schemas(mode, self.profile.images, &self.loaded)
-            .into_iter()
-            .map(|t| t.name)
-            .collect();
+        let offered: Vec<String> = self.schemas(mode).0.into_iter().map(|t| t.name).collect();
         CmdError::new(
             ErrorCode::UnknownCommand,
             format!("unknown tool: {shown}; the tools are: {}", offered.join(", ")),
@@ -1559,10 +1598,14 @@ impl Conversation {
     /// results of this turn stay: the model has not read them yet. A result from an
     /// earlier turn has been read, and keeping it could block every later request.
     fn compact(&mut self, tools_tokens: u64, turn_start: usize) {
-        let limit = context_budget(self.profile.context_tokens);
-        if limit == 0 {
-            return;
+        let limit = (context_budget(self.profile.context_tokens) as f64 / self.count_ratio) as u64;
+        if limit > 0 {
+            self.compact_to(limit, tools_tokens, turn_start);
         }
+        self.sent_est = estimate_tokens(&self.messages) + tools_tokens;
+    }
+
+    fn compact_to(&mut self, limit: u64, tools_tokens: u64, turn_start: usize) {
         let mut est = estimate_tokens(&self.messages) + tools_tokens;
         if est <= limit {
             return;
@@ -1574,7 +1617,7 @@ impl Conversation {
             .filter(|&i| i >= turn_start);
         for (i, m) in self.messages.iter_mut().enumerate() {
             if Some(i) == newest {
-                return;
+                break;
             }
             for p in &mut m.parts {
                 let before = part_tokens(p);
@@ -1583,6 +1626,22 @@ impl Conversation {
                 if est <= limit {
                     return;
                 }
+            }
+        }
+        // the newest results are cut to the room that is left, when the fixed part leaves any
+        let Some(new) = newest else {
+            return;
+        };
+        let held: u64 = self.messages[new].parts.iter().map(part_tokens).sum();
+        let room = limit.saturating_sub(est.saturating_sub(held));
+        if room == 0 {
+            return;
+        }
+        let parts = &mut self.messages[new].parts;
+        let each = (room as usize * 4 / parts.len().max(1)).max(500);
+        for p in parts {
+            if let Part::ToolResult { content, .. } = p {
+                *content = cap_chars(std::mem::take(content), each);
             }
         }
     }
@@ -2173,6 +2232,33 @@ mod tests {
             .all(|t| t.name != "view_snapshot"));
     }
 
+    #[test]
+    fn the_snapshot_tool_is_offered_only_while_pictures_are_allowed() {
+        let p = ScriptedProvider::new(vec![
+            vec![text("ok")],
+            vec![text("ok")],
+            vec![tool("no_such_tool", json!({}))],
+            vec![text("ok")],
+        ]);
+        let mut c = conv(&p, Limits::default());
+        let on = Arc::new(AtomicBool::new(true));
+        c.set_snapshots(on.clone());
+        turn(&mut c, Mode::Propose, &mut Host::default()).0.unwrap();
+        assert!(sent(&p.requests()[0], "view_snapshot"));
+        let with = c.schemas(Mode::Propose).1;
+        // the person turns pictures off in the middle of the chat
+        on.store(false, Ordering::Relaxed);
+        turn(&mut c, Mode::Propose, &mut Host::default()).0.unwrap();
+        assert!(!sent(&p.requests()[1], "view_snapshot"));
+        assert!(sent(&p.requests()[1], "render_plan"), "the fact tools stay");
+        assert!(c.schemas(Mode::Propose).1 < with, "a tool that is not sent is not counted");
+        turn(&mut c, Mode::Propose, &mut Host::default()).0.unwrap();
+        let said = format!("{:?}", results(c.messages()).last());
+        assert!(said.contains("the tools are") && !said.contains("view_snapshot"), "{said}");
+        on.store(true, Ordering::Relaxed);
+        assert_eq!(c.schemas(Mode::Propose).1, with);
+    }
+
     fn calls_forever(n: usize) -> Vec<Vec<Script>> {
         (0..n)
             .map(|_| vec![tool("get_context", json!({}))])
@@ -2418,6 +2504,25 @@ mod tests {
     }
 
     #[test]
+    fn old_results_of_a_long_turn_shrink_and_the_newest_stays_whole() {
+        // a result is capped at 6000 characters, a settled one is far shorter than 5000
+        let long = |max_turn_tokens: u64| {
+            let used = Usage { input_tokens: 600, output_tokens: 400, ..Usage::default() };
+            let mut script = calls_forever(3);
+            script.push(vec![text("a")]);
+            let p = ScriptedProvider::with_usage(script, used);
+            let mut c = conv(&p, Limits { max_turn_tokens, ..Limits::default() });
+            let mut host = Host { reply: "x".repeat(9000), ..Host::default() };
+            assert_eq!(turn(&mut c, Mode::ReadOnly, &mut host).0, Ok(TurnEnd::Answered));
+            let n = |r: &crate::fake::RecordedRequest| results(&r.messages).iter().filter(|r| r.1.len() > 5000).count();
+            p.requests().iter().map(n).collect::<Vec<_>>()
+        };
+        assert_eq!(long(8000), [0, 1, 1, 1]);
+        // a turn that never reaches a quarter of its limit: nothing shrinks
+        assert_eq!(long(100_000), [0, 1, 2, 3]);
+    }
+
+    #[test]
     fn undo_is_offered_only_when_on() {
         let p = ScriptedProvider::new(vec![vec![text("ok")], vec![tool("undo_last", json!({}))], vec![text("ok")]]);
         let mut c = conv(&p, Limits::default());
@@ -2427,6 +2532,33 @@ mod tests {
         turn(&mut c, Mode::Propose, &mut Host::default()).0.unwrap();
         assert!(sent(&p.requests()[1], "undo_last"));
         assert!(format!("{:?}", c.messages()).contains("undo is not available here"));
+    }
+
+    #[test]
+    fn one_tool_is_loaded_without_its_group() {
+        let load = tool("load_tools", json!({ "tools": ["rotate_elements"] }));
+        let p = ScriptedProvider::new(vec![vec![load], vec![text("ok")]]);
+        let mut c = conv(&p, Limits::default());
+        turn(&mut c, Mode::Propose, &mut Host::default()).0.unwrap();
+        let reqs = p.requests();
+        assert!(sent(&reqs[1], "rotate_elements") && !sent(&reqs[1], "move_elements"));
+    }
+
+    #[test]
+    fn the_context_limit_counts_what_the_server_reports() {
+        let run = |input_tokens: u64| {
+            let mut script = calls_forever(3);
+            script.push(vec![text("a")]);
+            let p = ScriptedProvider::with_usage(script, Usage { input_tokens, output_tokens: 10, ..Usage::default() });
+            let mut prof = profile();
+            prof.context_tokens = 30_000;
+            let limits = Limits { max_turn_tokens: 10_000_000, ..Limits::default() };
+            let mut c = Conversation::new(p.clone(), prof, limits, CancelToken::new());
+            let mut host = Host { reply: "x".repeat(16_000), ..Host::default() };
+            turn(&mut c, Mode::ReadOnly, &mut host).0.unwrap();
+            p.requests().last().map_or(0, |r| estimate_tokens(&r.messages))
+        };
+        assert!(run(40_000) < run(1), "a server that counts more gets a smaller request");
     }
 
     #[test]

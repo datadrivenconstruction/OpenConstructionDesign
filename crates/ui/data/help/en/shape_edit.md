@@ -6,8 +6,6 @@
 
 A floor has two kinds of editing: outline (boundary sketch) and shape (elevations of individual vertices and edges - this is how slopes and drains are made).
 
-**Not available yet:** creating a new floor (`FL`) and a floor by sketch (`SB`): the commands below edit floors that already exist. The ribbon buttons of these commands are inactive.
-
 ## steps
 1. Select the floor.
 2. [[cmd:ctx.floor.sketch]] ("Edit boundary") edits the boundary: vertices, arcs, ellipse and spline; holes are inner loops.

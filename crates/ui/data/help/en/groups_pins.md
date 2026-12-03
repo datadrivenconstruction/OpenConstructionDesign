@@ -6,8 +6,6 @@
 
 A group joins elements so they move and copy together. Pinning protects an element from accidental moves.
 
-**Status: planned.** Groups and pinning is not available in this build yet: the ribbon button is inactive. The steps below describe the intended workflow.
-
 ## steps
 1. Select elements and press `Ctrl+G` ([[cmd:mod.group]]) to make a group.
 2. A group moves and copies as a unit (`MV`, `CO`).

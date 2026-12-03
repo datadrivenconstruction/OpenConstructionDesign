@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! The element API of every family: the model's list (`ddc_model::elem_api`) plus the kind's own
-//! editable values from the properties panel (`geom_props`), set through the same edits as the
-//! panel. The properties panel and the AI tools read this one list.
+//! editable values from the properties panel (`geom_props`, `fields`), set through the same edits
+//! as the panel. The properties panel and the AI tools read this one list.
 
+use super::fields;
 use crate::geom_props::{rows, Row, Unit};
 use ddc_model::{Error, InPlace, Model, ParamOrigin, ParamRow, TypeScope};
 
@@ -48,7 +49,15 @@ fn choice_word(key: &str) -> &str {
 pub fn describe(m: &Model, table: &str, id: i64) -> Result<Vec<ParamRow>, Error> {
     let mut out = m.elem_params(table, id)?;
     let native = native_rows(table);
-    out.retain(|p| p.origin != ParamOrigin::Column || !native.iter().any(|r| r.fields.iter().any(|f| *f == p.name)));
+    // a property this element does not have is not listed
+    let own: Vec<(&fields::Field, String)> =
+        fields::of(table).filter_map(|f| (f.get)(m, id).ok().map(|v| (f, v))).collect();
+    out.retain(|p| {
+        p.origin != ParamOrigin::Column
+            || !(native.iter().any(|r| r.fields.iter().any(|f| *f == p.name))
+                || own.iter().any(|(f, _)| f.cols.contains(&p.name.as_str()))
+                || fields::stands_for(table, &p.name).is_some())
+    });
     let mut head = vec![];
     for r in &native {
         let (kind, unit) = unit_of(r.unit);
@@ -63,6 +72,18 @@ pub fn describe(m: &Model, table: &str, id: i64) -> Result<Vec<ParamRow>, Error>
             value: (r.get)(m, id).ok().map(|v| shown(r.unit, v)),
         });
     }
+    for (f, v) in own {
+        head.push(ParamRow {
+            name: f.name.into(),
+            kind: f.kind,
+            unit: f.unit.into(),
+            instance: true,
+            editable: true,
+            formula: false,
+            origin: ParamOrigin::Native,
+            value: Some(v),
+        });
+    }
     // the type first, then the kind's own values, then the rest
     let at = usize::from(out.first().is_some_and(|p| p.origin == ParamOrigin::Type));
     out.splice(at..at, head);
@@ -70,10 +91,15 @@ pub fn describe(m: &Model, table: &str, id: i64) -> Result<Vec<ParamRow>, Error>
 }
 
 fn parse_native(r: &Row, text: &str) -> Result<f64, Error> {
-    let t = text.trim();
+    let t = match r.unit {
+        Unit::Pct => fields::bare(text, &["%"]),
+        Unit::Deg => fields::bare(text, &["deg", "\u{b0}"]),
+        Unit::Len => fields::bare(text, &[" m"]),
+        _ => text.trim(),
+    };
     let bad = || Error::Invalid(format!("'{}': not a value: '{t}'", native_name(r)));
     let v = match r.unit {
-        Unit::Choice(keys) => match keys.iter().position(|k| choice_word(k) == t || *k == t) {
+        Unit::Choice(keys) => match keys.iter().position(|k| choice_word(k).eq_ignore_ascii_case(t) || *k == t) {
             Some(i) => i as f64,
             None => t.parse::<usize>().ok().filter(|i| *i < keys.len()).ok_or_else(bad)? as f64,
         },
@@ -91,12 +117,59 @@ fn parse_native(r: &Row, text: &str) -> Result<f64, Error> {
     Ok(v)
 }
 
+/// The listed name for `name`: itself, or the one property whose last part it is, so `slope`
+/// is `mep.row.slope`.
+pub fn listed_name(m: &Model, table: &str, id: i64, name: &str) -> Option<String> {
+    let name = name.trim();
+    let list = describe(m, table, id).ok()?;
+    if let Some(r) = list.iter().find(|r| r.name == name) {
+        return Some(r.name.clone());
+    }
+    if let Some(other) = fields::stands_for(table, name) {
+        return Some(other.to_string());
+    }
+    // the query language calls the base offset just offset
+    if name == "offset" && list.iter().any(|r| r.name == "base_offset") {
+        return Some("base_offset".into());
+    }
+    let mut short = list.iter().filter(|r| r.name.rsplit('.').next() == Some(name));
+    match (short.next(), short.next()) {
+        (Some(r), None) => Some(r.name.clone()),
+        _ => None,
+    }
+}
+
+/// The listed, settable own property (not a type, family or project one) that `name` means.
+pub fn own_name(m: &Model, table: &str, id: i64, name: &str) -> Option<ParamRow> {
+    let n = listed_name(m, table, id, name)?;
+    let list = describe(m, table, id).ok()?;
+    list.into_iter().find(|r| r.name == n && r.editable && r.origin == ParamOrigin::Native)
+}
+
+/// Why `name` is listed but not set, and what to do instead.
+pub fn read_only_why(table: &str, name: &str) -> String {
+    match fields::derived(table, name) {
+        Some(why) => why.to_string(),
+        None => format!("it is edited by the {table} tools"),
+    }
+}
+
 /// Sets one parameter from text in SI units (angles in degrees): a panel value through the
 /// panel's own edit, anything else through the model API. One undo step.
 pub fn set(m: &mut Model, table: &str, id: i64, name: &str, value: &str, scope: &TypeScope) -> Result<(), Error> {
     if let Some(r) = native_rows(table).into_iter().find(|r| native_name(r) == name) {
         let v = parse_native(&r, value)?;
         return (r.set)(m, id, v);
+    }
+    if let Some(f) = fields::find(m, table, id, name) {
+        return (f.set)(m, id, value);
+    }
+    // a family or project parameter may share the name of a stored value
+    let stored = || m.elem_params(table, id).map(|l| l.iter().any(|r| r.name == name && r.origin == ParamOrigin::Column));
+    if let Some(why) = fields::derived(table, name) {
+        if stored()? {
+            return Err(Error::Unsupported(format!("{table}: '{name}' is not set on its own: {why}")));
+        }
     }
     m.elem_set(table, id, name, value, scope)
 }

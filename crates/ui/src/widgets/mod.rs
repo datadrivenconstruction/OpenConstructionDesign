@@ -285,6 +285,7 @@ fn show_tip(resp: &egui::Response, th: &Theme, body: impl FnOnce(&mut Ui)) {
 pub fn keycap(ui: &mut Ui, th: &Theme, keys: &str) {
     let font = th.font(Role::Keycap);
     ui.spacing_mut().item_spacing.x = space::XS;
+    let keys = crate::commands::os_keys(keys);
     for k in keys.split('+').filter(|k| !k.is_empty()) {
         let g = ui
             .painter()
@@ -691,6 +692,7 @@ pub fn paint_state(ui: &Ui, th: &Theme, rect: Rect, resp: &egui::Response, on: b
 /// Keycaps painted right-aligned at `right` (vertical centre); returns their left edge.
 pub fn paint_keycaps(p: &egui::Painter, th: &Theme, right: egui::Pos2, keys: &str) -> f32 {
     let font = th.font(Role::Keycap);
+    let keys = crate::commands::os_keys(keys);
     let mut x = right.x;
     for k in keys.split(['+', ' ']).filter(|k| !k.is_empty()).rev() {
         let g = p.layout_no_wrap(k.to_string(), font.clone(), th.c("text.secondary"));
@@ -715,6 +717,7 @@ pub fn paint_keycaps(p: &egui::Painter, th: &Theme, right: egui::Pos2, keys: &st
 /// Width `paint_keycaps` takes for `keys`, measured without painting.
 pub fn keycaps_width(p: &egui::Painter, th: &Theme, keys: &str) -> f32 {
     let font = th.font(Role::Keycap);
+    let keys = crate::commands::os_keys(keys);
     let caps = keys.split(['+', ' ']).filter(|k| !k.is_empty());
     let w: f32 = caps
         .map(|k| {
@@ -751,6 +754,43 @@ mod tip_tests {
             out.push(ctx.memory(|m| m.area_rect(tip_id.get())));
         }
         (anchor, out)
+    }
+
+    /// Texts of the key marks both painters draw on this keyboard.
+    fn drawn_keys(mac: bool, lang: crate::Lang) -> Vec<String> {
+        let th = Theme::new(Mode::Light, Density::Comfortable);
+        let ctx = crate::theme::headless_ctx();
+        crate::commands::KEYBOARD_HERE.with(|k| k.set(Some((mac, lang))));
+        let out = ctx.run(egui::RawInput::default(), |c| {
+            egui::CentralPanel::default().show(c, |ui| {
+                ui.horizontal(|ui| keycap(ui, &th, "Ctrl+K"));
+                paint_keycaps(ui.painter(), &th, egui::pos2(300.0, 100.0), "Ctrl+O");
+            });
+        });
+        crate::commands::KEYBOARD_HERE.with(|k| k.set(None));
+        let text = |s: &egui::epaint::ClippedShape| match &s.shape {
+            egui::Shape::Text(t) => Some(t.galley.text().to_string()),
+            _ => None,
+        };
+        out.shapes.iter().filter_map(text).filter(|t| !t.is_empty()).collect()
+    }
+
+    #[test]
+    fn key_marks_are_drawn_as_the_keyboard_prints_them() {
+        use crate::Lang;
+        for (mac, lang, want) in [
+            (false, Lang::En, "Ctrl"),
+            (false, Lang::Es, "Ctrl"),
+            (false, Lang::Ar, "Ctrl"),
+            (false, Lang::De, "Strg"),
+            (true, Lang::En, "Cmd"),
+            (true, Lang::De, "Cmd"),
+        ] {
+            let t = drawn_keys(mac, lang);
+            assert_eq!(t.iter().filter(|x| *x == want).count(), 2, "{mac} {lang:?}: {t:?}");
+            let other = t.iter().any(|x| ["Ctrl", "Strg", "Cmd"].contains(&x.as_str()) && x != want);
+            assert!(!other, "{mac} {lang:?}: {t:?}");
+        }
     }
 
     #[test]

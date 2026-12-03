@@ -90,7 +90,7 @@ pub const CREATE_CATS: [&str; 20] = [
     "stair", "mep", "curtain", "shaft", "grid", "steel_conn", "wall_type", "slab_type",
     "member_type", "comp_type",
 ];
-const CREATE_CATS_HELP: &str = "One of wall, door, window, floor, room, column, beam, comp, ceiling, roof, stair, mep, curtain, shaft, grid, steel_conn; or a type table (wall_type, slab_type, member_type, comp_type): then each item is a type {name, layers | thickness | shape, material | family}. An element's type goes in `type` (or under its table word, e.g. wall_type)";
+const CREATE_CATS_HELP: &str = "One of wall, door, window, floor, room, column, beam, comp, ceiling, roof, stair, mep, curtain, shaft, grid, steel_conn, railing, ramp, iso_footing, strip_footing, raft, brace, truss, beam_system, ref_plane, room_sep, zone; or a type table (wall_type, slab_type, member_type, comp_type): then each item is a type {name, layers | thickness | shape, material | family}. An element's type goes in `type` (or under its table word, e.g. wall_type)";
 const MAX_TITLE_CHARS: usize = crate::limits::TITLE_CHARS.us();
 /// Longest reason kept beside a plan item; the app caps again on its side.
 pub const MAX_WHY_CHARS: usize = crate::limits::WHY_CHARS.us();
@@ -551,7 +551,7 @@ fn dset_fields() -> Vec<(&'static str, Schema)> {
         (
             "standard",
             opt(desc(
-                "Title block: gost (GOST R 21.101 form 3, default) or iso",
+                "Title block: iso, or gost (GOST R 21.101 form 3); default iso, gost for sheets in Russian",
                 enum_(&["gost", "iso"]),
             )),
         ),
@@ -992,6 +992,20 @@ fn create_type() -> Schema {
         ("cat", str_()),
         ("name", str_()),
         ("fields", opt(map())),
+        (
+            "layers",
+            opt(desc(
+                "Layers of a wall type, exterior first, instead of fields.layers. Leave function out when the role is not known",
+                arr_max(
+                    obj(vec![
+                        ("material", str_()),
+                        ("thickness", desc("Metres", num())),
+                        ("function", opt(enum_(LAYER_FUNCTIONS))),
+                    ]),
+                    24,
+                ),
+            )),
+        ),
     ])
 }
 
@@ -1033,7 +1047,7 @@ fn elem_set() -> Schema {
         ("why", why()),
         ("ref", elem_ref()),
         ("name", desc("Parameter name exactly as elem_describe lists it", str_max(120))),
-        ("value", desc("Value as text in the listed unit; empty clears a project parameter", str_max(400))),
+        ("value", desc("Value as text in the listed unit; empty clears a project parameter", str_max(crate::limits::ELEM_VALUE.us()))),
         ("scope", opt(enum_(&["auto", "all", "new_type"]))),
         ("new_type_name", opt(desc("Name of the new type for scope new_type", str_max(120)))),
     ])
@@ -1984,6 +1998,10 @@ fn find_missing() -> Schema {
 
 const ALIGN: &str = "Which face placed walls keep: core (core centre, default) or exterior";
 
+/// Roles of a wall layer (`LayerFn` keys of the model).
+const LAYER_FUNCTIONS: &[&str] =
+    &["structure", "substrate", "insulation", "air", "membrane", "finish1", "finish2"];
+
 fn edit_wall_type() -> Schema {
     obj(vec![
         ("title", title()),
@@ -2001,15 +2019,7 @@ fn edit_wall_type() -> Schema {
         ("thickness", opt(desc("Metres; required for add and resize", num()))),
         (
             "function",
-            opt(enum_(&[
-                "structure",
-                "substrate",
-                "insulation",
-                "air",
-                "membrane",
-                "finish1",
-                "finish2",
-            ])),
+            opt(enum_(LAYER_FUNCTIONS)),
         ),
         ("align", opt(desc(ALIGN, enum_(&["core", "exterior"])))),
     ])
@@ -2303,7 +2313,7 @@ static CATALOG: &[ToolSpec] = &[
     propose(UNDERLAY_TRACE, UNDERLAY_TRACE_HELP, underlay_trace).plan_item(),
     propose(PLAN_FROM_IMAGE, PLAN_FROM_IMAGE_HELP, plan_from_image).plan_item().at_version(2),
     propose("delete_elements", "Plan: delete a target.", delete_elements).plan_item().with_effect(Effect::Overwrites),
-    propose("create_type", "Plan: add a type to a category with a name and optional fields. Check list_types first so a copy is not made.", create_type).plan_item(),
+    propose("create_type", "Plan: add a type to a category with a name and optional fields. Check list_types first so a copy is not made.", create_type).plan_item().at_version(2),
     propose("add_param", "Plan: add a parameter.", add_param).plan_item(),
     propose("load_family", LOAD_FAMILY_HELP, load_family).plan_item().at_version(3),
     propose("define_family", DEFINE_FAMILY_HELP, define_family).plan_item(),
@@ -2373,7 +2383,7 @@ static CATALOG: &[ToolSpec] = &[
     propose("create_room", CREATE_ROOM_HELP, create_room).plan_item(),
     propose("place_footings", "Plan: a concrete pad footing 1.2 x 1.2 x 0.5 m under every column of a level that has none. None free: no_effect.", place_footings).plan_item(),
     propose("set_material", "Plan: set how a material looks in 3D: a library class (look), a colour #RRGGBB, a built-in texture with its tile in metres, and surface values roughness, metallic, opacity and ior. A new name becomes a project material. Assign it to elements by name in layers, create_geometry parts and fields. Already so: no_effect.", set_material).plan_item().with_effect(Effect::Overwrites).at_version(2),
-    propose(ELEM_SET, ELEM_SET_HELP, elem_set).plan_item().with_effect(Effect::Overwrites),
+    propose(ELEM_SET, ELEM_SET_HELP, elem_set).plan_item().with_effect(Effect::Overwrites).at_version(2),
     propose(ELEM_SET_TYPE, ELEM_SET_TYPE_HELP, elem_set_type).plan_item().with_effect(Effect::Overwrites),
     propose("create_terrain", "Plan: a terrain (toposolid) through survey points, or a plane over an outline at a height with a slope; the answer names it as toposolid:ID. generate_project with site.terrain \"model\" then sets the building on it.", create_terrain).plan_item().at_version(3),
     propose(MEASURE_SAVE, MEASURE_SAVE_HELP, measure_save).plan_item(),

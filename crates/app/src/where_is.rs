@@ -109,7 +109,7 @@ pub fn keys(c: &Command) -> String {
     if let Some(m) = &c.mnemonic {
         k.push(m.clone());
     }
-    k.join(" \u{b7} ")
+    ddc_ui::commands::os_keys(&k.join(" \u{b7} "))
 }
 
 /// Window body (apart from the frame, for the layout probes).

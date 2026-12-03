@@ -722,6 +722,85 @@ fn tool_runs_a_catalog_tool_without_a_window() {
     assert_eq!(o.status.code(), Some(2), "an existing output is kept");
 }
 
+fn text_of(o: &Output) -> String {
+    format!("{}{}", String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr))
+}
+
+#[cfg(feature = "ai")]
+#[test]
+fn tool_help_explains_the_filter_and_its_examples_are_valid() {
+    let o = ddc(&["tool", "--help"]);
+    assert_eq!(o.status.code(), Some(0));
+    let h = text_of(&o);
+    assert!(h.contains("category=wall") && h.contains("Element filter"), "{h}");
+    let examples: Vec<&str> = h.lines().filter(|l| l.trim_start().starts_with("ddc tool ") && l.contains('\'')).collect();
+    assert_eq!(examples.len(), 3, "{h}");
+    for l in examples {
+        let name = l.trim_start().split_whitespace().nth(2).unwrap();
+        let (a, b) = (l.find('\'').unwrap(), l.rfind('\'').unwrap());
+        let args: serde_json::Value = serde_json::from_str(&l[a + 1..b]).unwrap_or_else(|e| panic!("{l}: {e}"));
+        let spec = ddc_ai::catalog::find(name).unwrap_or_else(|| panic!("{name} is not in the catalog"));
+        ddc_ai::catalog::validate(spec, &args).unwrap_or_else(|e| panic!("{l}: {e}"));
+    }
+    let top = text_of(&ddc(&["--help"]));
+    assert!(top.contains("ddc tool list") && top.contains("ddc tool show"), "{top}");
+}
+
+#[cfg(feature = "ai")]
+#[test]
+fn tool_list_comes_from_the_catalog() {
+    let o = ddc(&["tool", "list", "--json"]);
+    assert_eq!(o.status.code(), Some(0));
+    let v: serde_json::Value = serde_json::from_slice(&o.stdout).unwrap();
+    let tools = v["tools"].as_array().unwrap();
+    assert!(tools.len() > 50, "{}", tools.len());
+    for t in tools {
+        let name = t["name"].as_str().unwrap();
+        let spec = ddc_ai::catalog::find(name).unwrap_or_else(|| panic!("{name} is not in the catalog"));
+        assert!(!t["summary"].as_str().unwrap().is_empty() && !t["summary"].as_str().unwrap().contains('\n'));
+        assert_eq!(t["access"] == "read", spec.access == ddc_ai::catalog::Access::Read && spec.read_only(), "{name}");
+    }
+    let of = |n: &str| tools.iter().find(|t| t["name"] == n).unwrap_or_else(|| panic!("{n} missing"))["access"].clone();
+    assert_eq!(of("query_elements"), serde_json::json!("read"));
+    assert_eq!(of("create_elements"), serde_json::json!("write"));
+    let h = text_of(&ddc(&["tool", "list"]));
+    let line = h.lines().find(|l| l.starts_with("query_elements")).unwrap();
+    assert!(line.contains("read"), "{line}");
+    assert!(h.lines().any(|l| l.starts_with("create_elements") && l.contains("write")), "{h}");
+}
+
+#[cfg(feature = "ai")]
+#[test]
+fn tool_show_prints_the_argument_schema() {
+    let h = text_of(&ddc(&["tool", "show", "query_elements"]));
+    assert!(h.contains("filter (string, required)") && h.contains("level="), "{h}");
+    let o = ddc(&["tool", "show", "query_elements", "--json"]);
+    let v: serde_json::Value = serde_json::from_slice(&o.stdout).unwrap();
+    let spec = ddc_ai::catalog::find("query_elements").unwrap();
+    assert_eq!(v["input_schema"], (spec.input)().to_json());
+    let o = ddc(&["tool", "show", "query_element"]);
+    assert_eq!(o.status.code(), Some(2));
+    let t = text_of(&o);
+    assert!(t.contains("did you mean query_elements") && t.contains("create_elements"), "{t}");
+}
+
+#[cfg(feature = "ai")]
+#[test]
+fn tool_errors_name_the_valid_tools_and_fields() {
+    let o = ddc(&["tool", "query_element", r#"{"filter":"wall"}"#]);
+    assert_eq!(o.status.code(), Some(2));
+    let t = text_of(&o);
+    assert!(t.contains("unknown tool: query_element") && t.contains("did you mean query_elements") && t.contains("the tools are:"), "{t}");
+    // no project needed: the arguments are checked before one is opened
+    let o = ddc(&["tool", "query_elements", r#"{"fliter":"wall"}"#]);
+    assert_eq!(o.status.code(), Some(2));
+    let t = text_of(&o);
+    assert!(t.contains("filter") && t.contains("fields:") && t.contains("ddc tool show query_elements"), "{t}");
+    let o = ddc(&["tool", "query_elements", "{}"]);
+    assert_eq!(o.status.code(), Some(2));
+    assert!(text_of(&o).contains("args.filter: required") && text_of(&o).contains("fields: fields, filter, limit"), "{}", text_of(&o));
+}
+
 #[test]
 fn run_refuses_to_overwrite_the_input() {
     let d = tmp("run_same");

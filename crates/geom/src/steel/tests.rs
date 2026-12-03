@@ -102,6 +102,14 @@ fn catalogue_reads_and_keeps_its_series() {
 }
 
 #[test]
+fn res_bolt_outside_the_series_lists_the_series() {
+    let ms = column_beam(0.0, ipe300());
+    let e = build(ConnKind::RigidEndPlate, &ms, &Params::parse("bolt=8").unwrap()).unwrap_err().to_string();
+    assert!(e.contains("M8 is not in the bolt series: M12, "), "{e}");
+    assert!(catalog().bolts.iter().all(|b| e.contains(&b.name())), "{e}");
+}
+
+#[test]
 fn params_round_trip_and_refuse_unknown_keys() {
     let p = Params::parse("bolt=M20;class=10.9;rows=3;variant=end_plate;plate=15").unwrap();
     assert_eq!(p.bolt, Some(0.02));
@@ -554,4 +562,20 @@ fn asked_moment_rows_that_do_not_fit_are_refused() {
     assert!(e.to_string().contains("bolt rows"), "{e}");
     let ok = Params::parse("rows=2").unwrap();
     assert!(build(ConnKind::RigidEndPlate, &ms, &ok).is_ok());
+}
+
+#[test]
+fn rejected_bolt_too_big_names_the_largest_that_fits() {
+    let ms = column_beam(0.0, ipe(0.1, 0.055, 0.0041, 0.0057));
+    let ask = |d: &str| build(ConnKind::RigidEndPlate, &ms, &Params::parse(&format!("bolt={d}")).unwrap());
+    let all = &catalog().bolts;
+    let mm = |b: &super::catalog::BoltSize| format!("{}", (b.d * 1000.0).round());
+    let e = ask(&mm(all.last().unwrap())).unwrap_err().to_string();
+    let best = all.iter().rev().find(|b| !ask(&mm(b)).is_err_and(|e| e.to_string().contains("does not fit the beam depth"))).unwrap();
+    assert!(e.contains("does not fit the beam depth"), "{e}");
+    assert!(e.ends_with(&format!("the largest bolt that fits is {}", best.name())), "{e}");
+    // a section too shallow for the whole series
+    let ms = column_beam(0.0, ipe(0.05, 0.04, 0.004, 0.005));
+    let e = build(ConnKind::RigidEndPlate, &ms, &Params::default()).unwrap_err().to_string();
+    assert!(e.contains("deeper section"), "{e}");
 }
