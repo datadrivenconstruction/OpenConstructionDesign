@@ -1301,11 +1301,12 @@ fn compile_assign(
         let Some(d) = find_param(&defs, &a.key) else {
             continue;
         };
-        let (value, relative) = match &a.val {
+        let val = a.val.in_units(cx.ed.tool.units);
+        let (value, relative) = match &val {
             query::Val::Rel(op, by) if rel_value::numeric(d.spec.ptype) => {
                 (None, Some((*op, by.as_str())))
             }
-            query::Val::Rel(..) => {
+            query::Val::Rel(..) | query::Val::Metres(_) => {
                 return Err(PlanError(format!(
                     "parameter {} takes a value, not a formula",
                     super::fmt::text(&d.spec.name)
@@ -1505,7 +1506,8 @@ fn route_fields<'a>(
                 rest = true;
                 continue;
             };
-            let query::Val::Lit(text) = &a.val else {
+            let val = a.val.in_units(cx.ed.tool.units);
+            let query::Val::Lit(text) = &val else {
                 return Err(PlanError(format!(
                     "field {} takes the new value itself; it is now {}",
                     super::fmt::text(&row.name),
@@ -1513,10 +1515,13 @@ fn route_fields<'a>(
                 )));
             };
             // the editor API takes metres
-            let value = (row.kind == "length")
-                .then(|| query::tool_metres(&a.key, text, cx.ed.tool.units))
-                .flatten()
-                .unwrap_or_else(|| text.clone());
+            let value = match a.val {
+                query::Val::Metres(x) if row.kind == "length" => x.to_string(),
+                _ => (row.kind == "length")
+                    .then(|| query::tool_metres(&a.key, text, cx.ed.tool.units))
+                    .flatten()
+                    .unwrap_or_else(|| text.clone()),
+            };
             elem_step(cx, table, k.id, row.name, value, out)?;
             cx.declared.insert(k.el());
             routed.insert((k.el(), a.key.clone()));
