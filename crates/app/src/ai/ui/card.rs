@@ -581,10 +581,14 @@ pub struct Tag {
 
 /// Elements whose centre is on `pane` but not on `free` get a tag at the free part's edge,
 /// nearest to the element; tags within 24 of each other merge into one that counts.
-pub fn tags(_pane: Rect, free: Rect, centres: impl IntoIterator<Item = (Pos2, [f32; 3])>) -> Vec<Tag> {
+pub fn tags(pane: Rect, free: Rect, centres: impl IntoIterator<Item = (Pos2, [f32; 3])>) -> Vec<Tag> {
     let mut out: Vec<Tag> = vec![];
     for (c, to) in centres {
-        // a visible centre needs no tag; one under the card or off the pane gets it
+        // only a centre under the card or off the pane gets a tag: one in another strip
+        // beside the card is visible, though it is not in `free`
+        if pane.contains(c) && !cover().is_some_and(|k| k.contains(c)) {
+            continue;
+        }
         let Some(a) = crate::ai::ghost::edge_arrow(free, c, TAG_INSET) else { continue };
         match out.iter_mut().find(|t| (t.at - a.tip).length() < TAG_MERGE) {
             Some(t) => t.n += 1,
