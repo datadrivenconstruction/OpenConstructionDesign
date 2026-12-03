@@ -83,10 +83,11 @@ fn a_size_number_is_metres_for_every_kind() {
     assert_eq!(r.core.ed.model.raft(raft).unwrap().thickness, 0.5);
 }
 
-/// Every length of every kind, as a number in metres and as text in mm: the tool stores what the
-/// editor stores.
-#[test]
-fn every_length_is_stored_as_the_editor_stores_it() {
+const LENGTH_FORMS: [&str; 3] = ["number", "mm", "ft"];
+
+/// Every length of every kind, as a number in metres and as text in mm and ft: the tool stores
+/// what the editor stores, a number to the last digit.
+fn every_length_is_stored(units: crate::units::Units) {
     use crate::elem::api;
     use ddc_model::{Model, ParamOrigin};
     fn value(m: &Model, table: &str, id: i64, name: &str) -> Option<f64> {
@@ -99,26 +100,32 @@ fn every_length_is_stored_as_the_editor_stores_it() {
     let (mut done, mut wrong) = (vec![], vec![]);
     for (table, id) in kinds {
         let mut tool = PureRun::of_editor(&fx.ed, "lengths_tool");
+        tool.core_mut().ed.set_units(units);
         let mut hand = PureRun::of_editor(&fx.ed, "lengths_hand");
         let rows = api::describe(&fx.ed.model, table, id).unwrap();
         for row in rows.iter().filter(|r| r.editable && r.origin == ParamOrigin::Native && r.kind == "length") {
-            for as_text in [false, true] {
+            for form in LENGTH_FORMS {
                 let Some(now) = value(&hand.core.ed.model, table, id, &row.name) else { continue };
-                let v = ((now + 0.01) * 1e6).round() / 1e6;
+                // 0.4 micrometre past a round value: a rounded number is seen
+                let v = ((now + 0.01) * 1e6).round() / 1e6 + 4e-7;
                 let by_hand = api::set(&mut hand.core.ed.model, table, id, &row.name, &v.to_string(), &TypeScope::Auto);
-                let mm = (v * 1e6).round() / 1e3;
-                let arg = if as_text { json!(format!("{mm} mm")) } else { json!(v) };
+                let arg = match form {
+                    "number" => json!(v),
+                    "mm" => json!(format!("{} mm", v * 1e3)),
+                    _ => json!(format!("{} ft", v / crate::units::FOOT)),
+                };
                 let o = tool.call(
                     "update_elements",
                     &json!({"title": "t", "target": {"refs": [format!("{table}:{id}")]}, "set": {(row.name.as_str()): arg}}),
                 );
-                let what = format!("{table}.{} text={as_text}", row.name);
+                let what = format!("{table}.{} {form}", row.name);
                 let got = value(&tool.core.ed.model, table, id, &row.name);
+                let near = if form == "number" { 1e-9 } else { 1e-6 };
                 match (by_hand, o.is_error) {
                     (Ok(()), false) => {
                         let want = value(&hand.core.ed.model, table, id, &row.name);
                         match (got, want) {
-                            (Some(a), Some(b)) if (a - b).abs() < 1e-6 => done.push(what),
+                            (Some(a), Some(b)) if (a - b).abs() < near => done.push(what),
                             _ => wrong.push(format!("{what}: {got:?}, by hand {want:?}")),
                         }
                     }
@@ -127,18 +134,29 @@ fn every_length_is_stored_as_the_editor_stores_it() {
                 }
             }
         }
+        assert_eq!(tool.core.ed.tool.units, units);
     }
-    println!("lengths compared: {}", done.len());
+    println!("lengths compared: {} {units:?}", done.len());
     assert!(wrong.is_empty(), "{wrong:#?}");
     for name in [
         "opening.along", "opening.width", "opening.height", "opening.sill",
         "wall.height", "wall.base_offset", "slab.offset", "stair.width", "raft.thickness",
     ] {
-        for as_text in [false, true] {
-            let k = format!("{name} text={as_text}");
+        for form in LENGTH_FORMS {
+            let k = format!("{name} {form}");
             assert!(done.contains(&k), "{k} not compared: {done:?}");
         }
     }
+}
+
+#[test]
+fn every_length_is_stored_as_the_editor_stores_it() {
+    every_length_is_stored(crate::units::Units::Metric);
+}
+
+#[test]
+fn every_length_is_stored_in_a_feet_and_inches_project() {
+    every_length_is_stored(crate::units::Units::Imperial);
 }
 
 #[test]
