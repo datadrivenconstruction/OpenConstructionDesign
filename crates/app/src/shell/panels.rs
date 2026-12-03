@@ -1057,8 +1057,9 @@ impl EditorApp {
         if self.ed.selection.is_empty() {
             ui.add_space(8.0);
             if ui_kit::heading(ui, &self.sh.cat.t("props.model")) {
-                self.model_totals(ui, t);
+                // above the figures: a wrapped caption must not straddle the bottom of the panel
                 crate::value_src_ui::precise_toggle(ui, &mut self.ed, ru);
+                self.model_totals(ui, t);
             }
         }
         ui_kit::hint_footer(ui);

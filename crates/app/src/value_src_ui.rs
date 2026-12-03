@@ -62,7 +62,8 @@ pub fn precise_toggle(ui: &mut egui::Ui, ed: &mut Editor, ru: bool) {
     let th = ddc_ui::theme::of(ui.ctx());
     let mut on = ed.model.precise_sources();
     let label = crate::tr_str(ru, "value_source.precise");
-    if ddc_ui::widgets::checkbox(ui, &th, &mut on, &label).changed() {
+    // the caption is a sentence: it wraps in the narrow side panel and in every language
+    if ddc_ui::widgets::choice::checkbox_wrapped(ui, &th, &mut on, &label).changed() {
         set_precise(ed, on);
     }
 }
