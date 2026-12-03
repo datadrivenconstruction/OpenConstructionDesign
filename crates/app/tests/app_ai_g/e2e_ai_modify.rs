@@ -369,7 +369,7 @@ fn a_device_moved_by_the_assistant_takes_its_duct_along_in_one_undo_step() {
 fn a_move_the_duct_cannot_follow_is_refused_in_words() {
     let (mut ed, comp, stub) = fed_diffuser();
     let before = live_hash(&ed.model);
-    let args = json!({"title": "Move", "target": {"refs": [format!("comp:{comp}")]}, "by": [0.0, -5.0]});
+    let args = json!({"title": "Move", "target": {"refs": [format!("comp:{comp}")]}, "by": [0.0, -2.0]});
     let (_s, provider) = run(&mut ed, vec![tool("move_elements", args)]);
     let results = tool_results(&provider);
     assert!(results[0].1, "{}", results[0].0);
