@@ -4,7 +4,7 @@
 //! two-letter input, reset, conflict list, export and import of the keys file.
 use crate::shell::EditorApp;
 use crate::ui_kit as kit;
-use ddc_ui::commands::Shortcut;
+use ddc_ui::commands::{os_keys, Shortcut};
 use ddc_ui::keymap::{
     chord_ok, chord_text, reserved_reason, Bindings, KeyConflict, Resolution, UserKeys, OS_CHORDS,
 };
@@ -56,7 +56,7 @@ pub fn chord_label(cat: &Catalog, recording: bool, chords: &str) -> String {
     } else if chords.is_empty() {
         "—".into()
     } else {
-        chords.to_string()
+        os_keys(chords)
     }
 }
 
@@ -73,10 +73,10 @@ pub fn conflict_line(app: &EditorApp, id: &str, k: &KeyConflict) -> Option<Strin
         }) => {
             if kept == id {
                 let o = super::label(app, dropped);
-                Some(c.tf("quick.keys.row_took", &[("key", key), ("cmd", &o)]))
+                Some(c.tf("quick.keys.row_took", &[("key", &os_keys(key)), ("cmd", &o)]))
             } else if dropped == id {
                 let o = super::label(app, kept);
-                Some(c.tf("quick.keys.row_lost", &[("key", key), ("cmd", &o)]))
+                Some(c.tf("quick.keys.row_lost", &[("key", &os_keys(key)), ("cmd", &o)]))
             } else {
                 None
             }
@@ -461,7 +461,7 @@ pub fn preview_keys(reg: &Registry, cur: &UserKeys, file: &str, incoming: UserKe
 /// reads "none".
 pub fn change_line(c: &Catalog, ch: &KeyChange) -> String {
     let none = c.t("keys_import.unbound");
-    let side = |s: &str| if s.is_empty() { none.clone() } else { s.to_string() };
+    let side = |s: &str| if s.is_empty() { none.clone() } else { os_keys(s) };
     let name = c.t(&format!("cmd.{}", ch.cmd));
     let kind = c.t(if ch.seq { "keys_import.kind_seq" } else { "keys_import.kind_chord" });
     c.tf(
@@ -537,16 +537,17 @@ pub fn preview_card(app: &EditorApp, p: &ImportPreview) -> PreviewCard {
 pub fn conflict_text(app: &EditorApp, k: &KeyConflict) -> String {
     let c = &app.sh.cat;
     let l = |id: &str| super::label(app, id);
+    let show = |key: &str| os_keys(key);
     match k {
         KeyConflict::Chord { key, kept, dropped } => c.tf(
             "quick.keys.c_chord",
-            &[("key", key), ("kept", &l(kept)), ("dropped", &l(dropped))],
+            &[("key", &show(key)), ("kept", &l(kept)), ("dropped", &l(dropped))],
         ),
         KeyConflict::Reserved { cmd, key } => {
-            c.tf("quick.keys.c_reserved", &[("key", key), ("cmd", &l(cmd))])
+            c.tf("quick.keys.c_reserved", &[("key", &show(key)), ("cmd", &l(cmd))])
         }
         KeyConflict::BadChord { cmd, key } => {
-            c.tf("quick.keys.c_bad", &[("key", key), ("cmd", &l(cmd))])
+            c.tf("quick.keys.c_bad", &[("key", &show(key)), ("cmd", &l(cmd))])
         }
         KeyConflict::UnknownCommand(id) | KeyConflict::Seq(SeqConflict::UnknownCommand(id)) => {
             c.tf("quick.keys.c_unknown", &[("cmd", id)])
@@ -585,7 +586,7 @@ pub fn bind(app: &mut EditorApp, cmd: &str, chord: Option<&str>) {
             app,
             Level::Warning,
             "quick.keys.taken",
-            &[("key", ch), ("cmd", &name)],
+            &[("key", &os_keys(ch)), ("cmd", &name)],
         );
     }
 }
@@ -734,7 +735,7 @@ fn capture(app: &mut EditorApp, ctx: &egui::Context) {
     }
     if sc.os_reserved() {
         let t = chord_text(&sc);
-        app.quick.keys_ui.hint = Some(app.sh.cat.tf("quick.keys.reserved", &[("key", &t)]));
+        app.quick.keys_ui.hint = Some(app.sh.cat.tf("quick.keys.reserved", &[("key", &os_keys(&t))]));
         return;
     }
     let text = chord_text(&sc);
@@ -748,7 +749,7 @@ fn capture(app: &mut EditorApp, ctx: &egui::Context) {
         app.quick.keys_ui.hint = Some(
             app.sh
                 .cat
-                .tf("quick.keys.reserved_refused", &[("key", &text), ("why", &why)]),
+                .tf("quick.keys.reserved_refused", &[("key", &os_keys(&text)), ("why", &why)]),
         );
         return;
     }
@@ -845,6 +846,7 @@ pub fn ui(app: &mut EditorApp, ctx: &egui::Context) {
                 || r.name.to_lowercase().contains(&f)
                 || r.id.contains(&f)
                 || r.chords.to_lowercase().contains(&f)
+                || os_keys(&r.chords).to_lowercase().contains(&f)
                 || r.seq.to_lowercase() == f
         })
         .collect();
@@ -892,7 +894,7 @@ pub fn ui(app: &mut EditorApp, ctx: &egui::Context) {
                         ui.set_width(ui.available_width());
                         let t = c.tf(
                             "quick.keys.reserved_conflict",
-                            &[("key", chord), ("cmd", &pending_owner)],
+                            &[("key", &os_keys(chord)), ("cmd", &pending_owner)],
                         );
                         ui.add(egui::Label::new(egui::RichText::new(t).color(th.c("text.primary"))).wrap());
                         ui.horizontal(|ui| {
@@ -955,7 +957,7 @@ pub fn ui(app: &mut EditorApp, ctx: &egui::Context) {
             ui.horizontal_wrapped(|ui| {
                 ui.weak(c.t("quick.keys.reserved_os"));
                 for k in OS_CHORDS {
-                    ui.label(egui::RichText::new(k).strikethrough().weak());
+                    ui.label(egui::RichText::new(os_keys(k)).strikethrough().weak());
                 }
             });
             if !conflicts.is_empty() {

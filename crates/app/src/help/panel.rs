@@ -3,6 +3,7 @@
 //! Help window (F1): topic search on the left, the topic on the right (what it is, steps, keys, tips);
 //! topic commands are buttons that run the command; links to other topics.
 use crate::ui_kit as kit;
+use ddc_ui::commands::os_keys;
 use ddc_ui::help::{Block, Inline, Library, Topic, REQUIRED};
 use ddc_ui::theme::{self, layout, space, Role};
 use ddc_ui::widgets::table::{row_colors, RowState};
@@ -427,10 +428,10 @@ fn spans(
         for x in s {
             match x {
                 Inline::Text(t) => {
-                    ui.label(t.as_str());
+                    ui.label(os_keys(t));
                 }
                 Inline::Bold(t) => {
-                    ui.label(RichText::new(t.as_str()).strong());
+                    ui.label(RichText::new(os_keys(t)).strong());
                 }
                 Inline::Key(k) => {
                     ui.scope(|ui| widgets::keycap(ui, &th, k));
@@ -553,6 +554,51 @@ mod tests {
             }
         }
         assert!(n > 0, "the library has see-also links");
+    }
+
+    /// On a Mac neither a help page nor the key editor names Ctrl; elsewhere both do.
+    #[test]
+    fn help_and_the_key_editor_name_the_mac_key() {
+        use crate::quick::keys_win::{chord_label, conflict_text};
+        use ddc_ui::keymap::KeyConflict;
+        let drawn = |mac: bool| {
+            let cat = Catalog::new(Lang::En);
+            let lib = Library::builtin(Lang::En);
+            let reg = Registry::builtin();
+            let ctx = theme::headless_ctx();
+            let app = crate::shell::EditorApp::new(crate::editor::Editor::new_in_memory().unwrap(), None, "test".into());
+            ddc_ui::commands::KEYBOARD_HERE.with(|k| k.set(Some((mac, Lang::En))));
+            let line = [
+                Inline::Text("Press Ctrl+K here".into()),
+                Inline::Bold("Ctrl+Z".into()),
+                Inline::Key("Ctrl".into()),
+                Inline::Key("Ctrl+O".into()),
+            ];
+            let out = ctx.run(egui::RawInput::default(), |c| {
+                egui::CentralPanel::default().show(c, |ui| {
+                    spans(ui, None, &line, &lib, &cat, &reg, &mut vec![]);
+                });
+            });
+            let mut all: Vec<String> = out
+                .shapes
+                .iter()
+                .filter_map(|s| match &s.shape {
+                    egui::Shape::Text(t) => Some(t.galley.text().to_string()),
+                    _ => None,
+                })
+                .collect();
+            assert!(!all.is_empty(), "nothing is drawn");
+            all.push(chord_label(&cat, false, "Ctrl+Shift+Z / Ctrl+Y"));
+            all.push(conflict_text(&app, &KeyConflict::Reserved { cmd: "app.history".into(), key: "Ctrl+K".into() }));
+            ddc_ui::commands::KEYBOARD_HERE.with(|k| k.set(None));
+            all
+        };
+        let mac = drawn(true);
+        assert!(mac.iter().all(|t| !t.contains("Ctrl")), "{mac:?}");
+        assert!(mac.iter().filter(|t| t.contains("Cmd")).count() >= 6, "{mac:?}");
+        let pc = drawn(false);
+        assert!(pc.iter().all(|t| !t.contains("Cmd")), "{pc:?}");
+        assert!(pc.iter().filter(|t| t.contains("Ctrl")).count() >= 6, "{pc:?}");
     }
 
     #[test]
