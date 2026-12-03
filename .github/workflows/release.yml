@@ -154,7 +154,7 @@ jobs:
           target/release/ddc-app --help > /dev/null
           if [ "$RUNNER_OS" = "Linux" ]; then
             for b in ddc ddc-app; do
-              v=$(objdump -T "target/release/$b" | grep -o 'GLIBC_2.[0-9]*' | sort -t. -k2 -n -u | tail -1)
+              v=$(objdump -T "target/release/$b" | grep -o 'GLIBC_2\.[0-9]*' | sort -t. -k2 -n -u | tail -1)
               echo "$b needs $v"
               [ "${v#GLIBC_2.}" -le 35 ] || { echo "$b needs $v, more than Ubuntu 22.04 has"; exit 1; }
             done
