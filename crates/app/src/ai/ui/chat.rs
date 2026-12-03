@@ -853,10 +853,14 @@ fn follow_ups(ui: &mut Ui, st: &PanelUi, cx: &Cx<'_>, acts: &mut Vec<Action>) {
                     let label = egui::Label::new(words).selectable(false);
                     ui.add(if shaped.is_some() { label.extend() } else { label.wrap() });
                 })
-                .response
-                .interact(egui::Sense::click());
+                .response;
+            // an id of its own: egui takes the keyboard from the frame's id every time it is laid out
+            let r = ui.interact(r.rect, r.id.with("press"), egui::Sense::click());
+            if r.gained_focus() {
+                r.scroll_to_me(None);
+            }
             r.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, &text));
-            if r.hovered() {
+            if r.hovered() || r.has_focus() {
                 ui.painter().rect_stroke(
                     r.rect,
                     th.radius("lg"),
