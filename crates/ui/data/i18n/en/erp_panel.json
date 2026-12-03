@@ -94,6 +94,6 @@
  "erp_ask.rule": "The link belongs to this project only. Opening another project ends it and releases the ERP project. Save as makes a copy without a link.",
  "erp_ask.other": "Another project is open, not the one linked to the ERP. Nothing was sent.",
  "erp_ask.left": "The link has ended: another project is open. Nothing more is sent to the ERP.",
- "erp_ask.copy": "This copy is not linked to the ERP. Open the original project to connect again.",
+ "erp_ask.copy": "This copy is not linked to the ERP. To connect again, open the project from the ERP.",
  "erp_ask.changed": "The link has changed. Check the server address again."
 }

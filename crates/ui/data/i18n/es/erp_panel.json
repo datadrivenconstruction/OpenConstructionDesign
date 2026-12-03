@@ -94,6 +94,6 @@
  "erp_ask.rule": "El vínculo es solo de este proyecto. Abrir otro proyecto lo termina y libera el proyecto del ERP. Guardar como crea una copia sin vínculo.",
  "erp_ask.other": "Está abierto otro proyecto, no el vinculado con el ERP. No se envió nada.",
  "erp_ask.left": "El vínculo ha terminado: hay otro proyecto abierto. No se envía nada más al ERP.",
- "erp_ask.copy": "Esta copia no está vinculada con el ERP. Abra el proyecto original para conectarse de nuevo.",
+ "erp_ask.copy": "Esta copia no está vinculada con el ERP. Para conectar de nuevo, abra el proyecto desde el ERP.",
  "erp_ask.changed": "El enlace ha cambiado. Compruebe de nuevo la dirección del servidor."
 }
