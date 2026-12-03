@@ -1563,10 +1563,7 @@ fn build_walls(
                 .iter()
                 .position(|o| !ddc_geom::layered::opening_within(o, alen, f64::INFINITY))
             {
-                return Err(Error::Geom(format!(
-                    "wall {} opening {}: outside wall bounds or non-positive size",
-                    walls[i].0, os[k].0
-                )));
+                return Err(outside_wall(walls[i].0, os[k].0, &ops[k], alen, None));
             }
         }
         if fp.is_empty() {
@@ -1594,10 +1591,9 @@ fn build_walls(
             r => r,
         };
         let mut q = q.map_err(|e| match e {
-            JoinError::OpeningOutside { opening, .. } => Error::Geom(format!(
-                "wall {} opening {}: outside wall bounds or non-positive size",
-                walls[i].0, os[opening].0
-            )),
+            JoinError::OpeningOutside { opening, .. } => {
+                outside_wall(walls[i].0, os[opening].0, &ops[opening], alen, Some(s.height))
+            }
             e => geom(e),
         })?;
         // sloped/stepped top: the area*height prism is replaced by the integral of height over the plan
@@ -1889,6 +1885,19 @@ pub(crate) struct RegenLevel {
 thread_local! {
     /// Set by undo: an opening outside its wall zeroes that wall's quantities instead of failing.
     pub(crate) static LENIENT: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Says which end is over and what room there is, so the next call can be right.
+/// `height` is None under a profiled top, where the height depends on the place.
+fn outside_wall(wall: i64, opening: i64, o: &Opening, len: f64, height: Option<f64>) -> Error {
+    let tall = height.map_or(String::new(), |h| format!(" and {h:.3} high"));
+    Error::Geom(format!(
+        "wall {wall} opening {opening}: outside wall bounds or non-positive size: it takes {:.3} to {:.3} m along and {:.3} to {:.3} m up; the wall is {len:.3} m long{tall}",
+        o.along,
+        o.along + o.width,
+        o.sill,
+        o.sill + o.height
+    ))
 }
 
 fn zero_qty(layers: usize) -> Vec<ddc_geom::layered::LayerQty> {
