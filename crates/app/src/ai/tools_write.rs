@@ -454,7 +454,7 @@ fn stair_shape(o: &J) -> Result<ddc_model::StairShape, String> {
         "u" => ddc_model::StairShape::U { left, first, gap: f(o, "gap", 0.0)? },
         "spiral" => {
             let num = |k: &str| o[k].as_f64().ok_or_else(|| format!("a spiral stair needs {k}"));
-            ddc_model::StairShape::Spiral { radius: num("radius")?, core: num("core")?, turn: num("turn")?.to_radians() }
+            ddc_model::StairShape::Spiral { radius: num("radius")?, core: num("core")?, turn: num("turn")? }
         }
         other => return Err(format!("shape {other} is straight, l, u or spiral")),
     })
@@ -569,7 +569,7 @@ fn new_elem(c: &Core, cat: &str, o: &J) -> Result<NewElem, String> {
         "stair" => {
             let top_level = level_of(c, o, "top_level", dl)?;
             let origin = p2(&o["origin"], "origin")?;
-            let angle = f(o, "angle", 0.0)?.to_radians();
+            let angle = f(o, "angle", 0.0)?;
             if o["shape"].is_null() {
                 NewElem::Stair { level, top_level, origin, angle }
             } else {
