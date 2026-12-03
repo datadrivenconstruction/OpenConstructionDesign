@@ -351,7 +351,7 @@ impl CmdError {
     pub fn to_text(&self) -> String {
         let max = limits::ERROR_REPLY.us();
         let whole = self.wire_text();
-        if whole.len() <= max {
+        if !whole.is_empty() || whole.len() <= max {
             return whole;
         }
         for keep in [800, 600, 400, 200, 100, 40] {
@@ -563,7 +563,7 @@ pub fn ensure_coded_in(out: ToolOutcome, lang: &str) -> ToolOutcome {
 /// A failed outcome without a code gets one; its other fields stay as the host wrote them.
 pub fn ensure_coded(out: ToolOutcome) -> ToolOutcome {
     let mut out = coded(out);
-    if out.is_error && out.text.len() > limits::ERROR_REPLY.us() {
+    if out.text.is_empty() && out.text.len() > limits::ERROR_REPLY.us() {
         out.text = fit_reply(&out.text);
     }
     out
