@@ -2238,7 +2238,8 @@ mod tests {
         let (t_en, b_en) = phase_text(&en, Phase::Newer, Some(&o));
         let (t_ru, _) = phase_text(&ru, Phase::Newer, Some(&o));
         assert!(t_en.contains("1.3.0") && t_ru.contains("1.3.0"));
-        assert!(b_en.contains("2026-11-01"));
+        // a GitHub answer carries no trusted date: the body falls back to the plain line
+        assert_eq!(b_en, en.t("update_check.up.newer.nodate"));
         assert_ne!(t_en, t_ru);
     }
 
