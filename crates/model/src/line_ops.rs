@@ -49,7 +49,7 @@ fn why<T>(key: &'static str, what: impl Into<String>) -> Result<T, Error> {
     me(ModifyError::Line(key, what.into()))
 }
 
-/// English text of a [`ModifyError::Line`]; the app has the same keys as `line_ops.err.<key>`.
+/// English text of a [`ModifyError::Line`]; the app has the same keys as `modify_ops.line.<key>`.
 pub(super) fn why_text(key: &str, what: &str) -> String {
     match key {
         "not_line" => format!("{what} has no line axis that can be cut"),
