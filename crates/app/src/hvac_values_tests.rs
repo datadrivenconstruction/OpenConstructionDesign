@@ -232,11 +232,12 @@ fn shots_hvac_values() {
     for lang in [Lang::En, Lang::De, Lang::Es, Lang::Ar] {
         for dark in [false, true] {
             for (name, country, station, own) in cases {
+                // fonts, text direction and level names follow this; no other test runs beside it
+                ddc_ui::i18n::set_current(lang);
+                crate::set_ui_lang(lang);
                 let mut ed = crate::query::demo_scene();
                 ed.status = None;
                 let mut app = EditorApp::new(ed, Some(&rs), desc.clone());
-                // fonts and text direction follow this; no other test runs beside this one
-                ddc_ui::i18n::set_current(lang);
                 app.sh.cat = Catalog::new(lang);
                 set_country(&mut app, country);
                 if !station.is_empty() {
@@ -252,11 +253,24 @@ fn shots_hvac_values() {
                 let ctx = egui::Context::default();
                 let t = if dark { "dark" } else { "light" };
                 app.prefs.theme = t.into();
-                let ui = |c: &egui::Context, _: usize| app.ui(c, Some(&rs));
                 let size = (1280, 800);
-                let px = crate::shot::frame_ev(&rs, &ctx, size, 1.0, 10, |_, _| vec![], ui);
-                let file = format!("hvac_{name}_{lang:?}_{t}.png").to_lowercase();
-                crate::shot::save_png(&dir.join(file), size, &px).unwrap();
+                for (end, scroll) in [("", 0.0f32), ("_end", -9000.0)] {
+                    let ui = |c: &egui::Context, _: usize| app.ui(c, Some(&rs));
+                    let events = |_: &egui::Context, i: usize| match i {
+                        5 if scroll != 0.0 => vec![
+                            egui::Event::PointerMoved(egui::pos2(640.0, 450.0)),
+                            egui::Event::MouseWheel {
+                                unit: egui::MouseWheelUnit::Point,
+                                delta: egui::vec2(0.0, scroll),
+                                modifiers: egui::Modifiers::NONE,
+                            },
+                        ],
+                        _ => vec![],
+                    };
+                    let px = crate::shot::frame_ev(&rs, &ctx, size, 1.0, 60, events, ui);
+                    let file = format!("hvac_{name}_{lang:?}_{t}{end}.png").to_lowercase();
+                    crate::shot::save_png(&dir.join(file), size, &px).unwrap();
+                }
             }
         }
     }
