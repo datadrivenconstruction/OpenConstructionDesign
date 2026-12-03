@@ -235,7 +235,7 @@
  "ai.state.no_profile.action": "Connect the AI assistant",
  "ai.state.no_profile.examples": "Ask once connected, or do it yourself now",
  "ai.state.no_profile.hint": "Use a server on this computer or a hosted service. A key stays in the system's secure store.",
- "ai.state.no_profile.kept": "Your question is kept. It is sent once the assistant is connected.",
+ "ai.state.no_profile.kept": "Your question is kept. It is sent once the AI assistant is connected.",
  "ai.state.plan_ready": "The plan is ready",
  "ai.state.preparing": "Preparing the draft on this computer",
  "ai.state.recomputing": "Recomputing the plan",
