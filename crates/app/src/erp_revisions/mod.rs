@@ -386,6 +386,9 @@ fn watch_model(a: &mut EditorApp, s: &mut State) {
         s.path = path;
         return;
     }
+    // saved into the folder of another project: still not a model of it
+    let copy = model == s.model && s.path.is_some();
+    let (base, project) = if copy { (None, None) } else { (base, project) };
     // what was read belongs to the project of that address
     (s.tint, s.only) = (false, false);
     if model == s.model {

@@ -365,6 +365,25 @@ fn another_address_or_project_takes_the_list_away() {
     }
 }
 
+/// A model saved into the work folder of an ERP project is not a model of that project.
+#[test]
+fn a_model_saved_into_a_linked_folder_gets_no_list_of_it() {
+    let (dir, other) = (tmp("own"), tmp("foreign"));
+    let mut app = linked_app(&dir, "https://erp.example");
+    assert!(linked(&app, &app.erp_revs));
+    let link = json!({"erp_url": "https://erp.example", "project_id": "p"});
+    std::fs::write(other.join("link.json"), link.to_string()).unwrap();
+    app.ed.save_project_as(&other.join("House.ddc")).unwrap();
+    wait(&mut app);
+    let s = &app.erp_revs;
+    assert!(s.path.as_deref() == Some(&*other.join("House.ddc")));
+    assert!(!linked(&app, s) && s.base.is_none() && s.project.is_none());
+    drop(app);
+    for d in [dir, other] {
+        let _ = std::fs::remove_dir_all(&d);
+    }
+}
+
 /// The ERP was asked and has none: the page says so and the button is gone.
 #[test]
 fn a_revision_without_differences_in_the_erp_is_told_so() {
