@@ -94,6 +94,28 @@ pub fn turn(s: &mut UiSession, ed: &mut Editor, text: &str, mode: Mode) {
     assert!(idle, "the turn did not finish after {:?}: {}", t.elapsed(), s.idle_report());
 }
 
+/// `walls()` with one work a person wrote on the first wall; its id.
+pub fn work() -> (Editor, i64) {
+    let mut ed = walls();
+    let wall: i64 = ed
+        .model
+        .sql()
+        .query_row("SELECT id FROM wall ORDER BY id LIMIT 1", [], |r| r.get(0))
+        .unwrap();
+    let intent = ed
+        .model
+        .add_intent(&ddc_model::scope::IntentSpec {
+            uid: "work-fixture-1".to_string(),
+            text: "Remove the old tiles, they are 8 mm thick".to_string(),
+            lang: "en".to_string(),
+            author: "person".to_string(),
+            at: 1_700_000_000,
+            on: vec![ddc_model::scope::Subject::new("wall", wall)],
+        })
+        .unwrap();
+    (ed, intent)
+}
+
 pub fn run(ed: &mut Editor, tools: Vec<Script>) -> (UiSession, Arc<ScriptedProvider>) {
     let provider = ScriptedProvider::new(script(tools));
     let mut s = start(ed, cfg(provider.clone()));

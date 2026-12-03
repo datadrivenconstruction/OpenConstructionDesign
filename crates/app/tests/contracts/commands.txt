@@ -130,6 +130,7 @@ mgr.object_styles | P R | - | ? | ? | todo |
 mgr.keymap | P R | - | ? | ? | todo |
 mgr.project_info | P R | - | ? | ? | todo |
 mgr.phases | P R | - | ? | ? | todo |
+mgr.scope | P | - | 0 | once | run |
 mgr.level | P R D | - | 0 | once | run |
 mgr.grid | P R | - | ? | ? | todo |
 mgr.coords | P | - | ? | ? | todo |
