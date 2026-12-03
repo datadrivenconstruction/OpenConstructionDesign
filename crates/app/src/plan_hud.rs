@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Plan canvas overlays: the origin axis cross and the bottom-left HUD (view name, scale,
 //! fit-to-view) on quiet chips. Paint and geometry only; no model data is read or changed.
+use crate::keep_clear::{self, Mark};
 use crate::ui_kit::Tokens;
 use egui::{self, Align2, Color32, Painter, Pos2, Rect, Stroke, Vec2};
 
@@ -232,6 +233,9 @@ pub fn paint_chips(
     fit_hot: bool,
     t: &Tokens,
 ) {
+    for r in [hud.name, hud.scale, hud.fit] {
+        keep_clear::note(painter.ctx(), Mark::Row, r);
+    }
     if shown(hud.name) {
         let s = elide(painter, name, hud.name.width() - 2.0 * CHIP_PAD, t.text_dim);
         chip(painter, hud.name, &s, t.text_dim, t.border, t);
@@ -247,6 +251,7 @@ pub fn paint_chips(
 
 /// Scale bar inside `hud.bar`: the line sits on the chip row baseline, the label above it.
 pub fn paint_bar(painter: &Painter, bar: Rect, px: f32, label: &str, t: &Tokens) {
+    keep_clear::note(painter.ctx(), Mark::Row, bar);
     let y = bar.bottom() - 3.0;
     let (l0, r) = (Pos2::new(bar.right() - px, y), Pos2::new(bar.right(), y));
     let st = Stroke::new(1.5, t.text);

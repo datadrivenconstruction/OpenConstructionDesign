@@ -2180,7 +2180,8 @@ pub fn paint(
                     Plate::Temp,
                 ),
             };
-            overlay::dim_label(painter, m, txt, kind, ov);
+            let r = overlay::dim_label(painter, m, txt, kind, ov);
+            crate::keep_clear::note(painter.ctx(), crate::keep_clear::Mark::Dim, r);
         }
     };
     if let Some(a) = &ed.grip.active {

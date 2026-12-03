@@ -7,6 +7,7 @@ use crate::shell::panels::{edit_openings, edit_walls};
 use crate::shell::EditorApp;
 use crate::shell::panels::type_dialog;
 use crate::units::{display_length, edit_length, unit_label, Units};
+use crate::keep_clear::{self, Mark};
 use ddc_ui::theme::{space, Role};
 use ddc_ui::widgets::type_pick::{Pick, TypePick};
 use ddc_ui::widgets::button::IconButton;
@@ -227,6 +228,52 @@ pub struct Ui {
     pub corner: Vec<egui::Rect>,
     /// The view the HUD stands in (from the last selection change).
     pub area: Option<egui::Rect>,
+    /// Where the pointer picked the selection: the next click there is not for the HUD.
+    pub from: Option<egui::Pos2>,
+    /// Where the HUD stands; it stays until something it may not cover comes under it.
+    pub spot: Option<Spot>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Spot {
+    /// Place asked for and the room it was chosen in.
+    want: egui::Pos2,
+    inner: egui::Rect,
+    pub at: egui::Pos2,
+}
+
+/// Room kept free on each side of the picked point, px.
+const PICK: egui::Vec2 = egui::vec2(14.0, 14.0);
+
+impl Ui {
+    /// Where a HUD of `size` asked at `want` stands: where it stood, as long as that is free (or
+    /// `hold`: it is being used), else the nearest free spot. The bottom row of the view is kept
+    /// free before dimensions, those before the text at the cursor.
+    pub fn settle(
+        &mut self,
+        want: egui::Pos2,
+        size: egui::Vec2,
+        inner: egui::Rect,
+        marks: &[(Mark, egui::Rect)],
+        hold: bool,
+    ) -> egui::Pos2 {
+        let row = keep_clear::of(marks, &[Mark::Row], inner);
+        let firm = keep_clear::of(marks, &[Mark::Row, Mark::Dim], inner);
+        if let Some(s) = self.spot.filter(|s| s.want == want && s.inner == inner) {
+            let r = egui::Rect::from_min_size(s.at, size);
+            if hold || (inner.contains_rect(r) && !keep_clear::touches(r, &firm)) {
+                return s.at;
+            }
+        }
+        let first = keep_clear::of(marks, &[Mark::Row, Mark::Dim, Mark::Cursor], inner);
+        let pick = self.from.map(|p| egui::Rect::from_center_size(p, 2.0 * PICK));
+        let with = |m: &[egui::Rect]| [m, pick.as_slice()].concat();
+        let sets = [with(&first), with(&firm), firm, row];
+        let free = sets.iter().find_map(|taken| keep_clear::spot(want, size, inner, taken));
+        let at = free.unwrap_or_else(|| place(want, size, inner.expand(EDGE), &[]));
+        self.spot = Some(Spot { want, inner, at });
+        at
+    }
 }
 
 /// A press that starts on the HUD itself or on a popup layer (type list) does not hide the HUD;
@@ -251,6 +298,8 @@ impl Ui {
         self.bufs.clear();
         self.for_ids.clear();
         self.area = Some(area);
+        self.spot = None;
+        self.from = pointer.filter(|p| area.contains(*p));
         // without a pointer in the view: the second canvas bar row, under the first bar
         let p = pointer
             .filter(|p| area.contains(*p))
@@ -454,13 +503,25 @@ pub fn ui(app: &mut EditorApp, ctx: &egui::Context, canvas: egui::Rect, fire: &m
         .collect();
     let more_tip = c.tf("quick.hud.more", &[("names", &hidden.join(", "))]);
     let id = egui::Id::new("ddc.quick.hud");
+    let guess = fixed
+        + type_w.filter(|_| keep_type).unwrap_or(0.0)
+        + field_w[..keep_n].iter().sum::<f32>();
     let size = last
-        .map_or(egui::vec2(avail.min(380.0), 36.0), |r| r.size())
+        .map_or(egui::vec2(guess, 36.0), |r| r.size())
         .min(egui::vec2(avail, canvas.height()));
     // inside the view, clear of the panels beside it, then clear of the corner bars
     let at = app.quick.hud.area.map_or(at, |area| fit_in(at, size, area));
     let corner = corner_rects(ctx);
     let at = place(at, size, canvas, &corner);
+    // … and off the marks of the view: its bottom row and the dimensions of the selection
+    let marks: Vec<_> =
+        keep_clear::marks(ctx).into_iter().chain(corner.iter().map(|r| (Mark::Row, *r))).collect();
+    let edge = canvas.shrink(EDGE);
+    let inner = app.quick.hud.area.map_or(edge, |a| edge.intersect(a.shrink(space::XS)));
+    let in_use = ctx.wants_keyboard_input()
+        || ctx.input(|i| i.pointer.any_down())
+        || egui::Popup::is_any_open(ctx);
+    let at = app.quick.hud.settle(at, size, inner, &marks, in_use);
     app.quick.hud.corner = corner;
     if under_a_window(ctx, egui::Rect::from_min_size(at, size), id) {
         return;
@@ -881,6 +942,56 @@ mod tests {
         let all = frames(a, ctx, size, t, vec![]);
         let hit = all.iter().find(|(l, r)| l == label && hud.contains_rect(*r));
         hit.unwrap_or_else(|| panic!("no «{label}» in the HUD {hud:?}")).1
+    }
+
+    /// Picks the first wall with the pointer at `part` of the view (0..1 in x and y).
+    fn pick_at(size: egui::Vec2, part: egui::Vec2) -> (EditorApp, egui::Context, f64, egui::Pos2) {
+        let (mut a, ctx, mut t) = hud_app(size);
+        a.ed.selection.clear();
+        frames(&mut a, &ctx, size, &mut t, vec![]);
+        let c = a.quick.hud.canvas.unwrap();
+        let p = c.min + c.size() * part;
+        frames(&mut a, &ctx, size, &mut t, vec![egui::Event::PointerMoved(p)]);
+        a.ed.selection = vec![Sel::Wall(a.ed.walls[0].id)];
+        frames(&mut a, &ctx, size, &mut t, vec![]);
+        (a, ctx, t, p)
+    }
+
+    #[test]
+    fn the_hud_covers_neither_the_bottom_row_nor_a_dimension_of_the_selection() {
+        for size in [egui::vec2(1280.0, 800.0), egui::vec2(1920.0, 1080.0)] {
+            for (x, y) in [(0.2, 0.97), (0.5, 0.93), (0.9, 0.99), (0.5, 0.5), (0.1, 0.1)] {
+                let (a, ctx, _, p) = pick_at(size, egui::vec2(x, y));
+                let hud = a.quick.hud.rect.unwrap_or_else(|| panic!("{size:?} {p:?}: {}", state(&a, &ctx)));
+                let marks = keep_clear::marks(&ctx);
+                assert!(marks.iter().any(|m| m.0 == Mark::Row) && marks.iter().any(|m| m.0 == Mark::Dim));
+                for (m, r) in marks.iter().filter(|m| m.0 != Mark::Cursor) {
+                    assert!(!hud.intersects(*r), "{size:?} {p:?}: {hud:?} covers {m:?} {r:?}");
+                }
+                assert!(!hud.contains(p), "{hud:?} is under the pointer {p:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_hud_moves_only_for_something_that_comes_under_it() {
+        let inner = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1000.0, 600.0));
+        let size = egui::vec2(300.0, 34.0);
+        let want = egui::pos2(200.0, 200.0);
+        let rect = |x, y| egui::Rect::from_min_size(egui::pos2(x, y), egui::vec2(60.0, 20.0));
+        let mut h = Ui::default();
+        assert_eq!(h.settle(want, size, inner, &[], false), want);
+        let dim = [(Mark::Dim, rect(250.0, 210.0))];
+        assert_eq!(h.settle(want, size, inner, &dim, true), want, "in use: it stays");
+        assert_eq!(h.settle(want, size, inner, &[(Mark::Cursor, rect(250.0, 210.0))], false), want);
+        let moved = h.settle(want, size, inner, &dim, false);
+        assert_ne!(moved, want);
+        assert_eq!(h.settle(want, size, inner, &[], false), moved, "no jump back");
+        // no room clear of the dimensions: the bottom row still stays free
+        let low = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(320.0, 90.0));
+        let full = [(Mark::Row, rect(10.0, 66.0)), (Mark::Dim, rect(100.0, 10.0)), (Mark::Dim, rect(200.0, 30.0))];
+        let at = Ui::default().settle(egui::pos2(5.0, 60.0), size, low, &full, false);
+        assert!(!egui::Rect::from_min_size(at, size).intersects(full[0].1), "{at:?}");
     }
 
     #[test]
