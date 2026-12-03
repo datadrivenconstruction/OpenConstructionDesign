@@ -102,6 +102,14 @@ fn catalogue_reads_and_keeps_its_series() {
 }
 
 #[test]
+fn res_bolt_outside_the_series_lists_the_series() {
+    let ms = column_beam(0.0, ipe300());
+    let e = build(ConnKind::RigidEndPlate, &ms, &Params::parse("bolt=8").unwrap()).unwrap_err().to_string();
+    assert!(e.contains("M8 is not in the bolt series: M12, "), "{e}");
+    assert!(catalog().bolts.iter().all(|b| e.contains(&b.name())), "{e}");
+}
+
+#[test]
 fn params_round_trip_and_refuse_unknown_keys() {
     let p = Params::parse("bolt=M20;class=10.9;rows=3;variant=end_plate;plate=15").unwrap();
     assert_eq!(p.bolt, Some(0.02));
