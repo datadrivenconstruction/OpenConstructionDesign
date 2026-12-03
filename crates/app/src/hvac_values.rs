@@ -21,7 +21,7 @@ use crate::units::Units;
 
 /// Widths in rows: the field's name, the value field, a dropdown.
 const NAME_W: f32 = 7.0;
-const VALUE_W: f32 = 6.0;
+const VALUE_W: f32 = 7.5;
 const PICK_W: f32 = 9.0;
 
 #[derive(Default)]
@@ -236,6 +236,7 @@ fn row(
                 }
             }
         });
+        ui.add_space(space::SM);
         ui.vertical(|ui| known(ui, cx, f, &unit, acts));
     });
 }
@@ -351,6 +352,16 @@ fn link(ui: &mut egui::Ui, cx: &Cx, s: &HvacSource, acts: &mut Vec<Act>) {
     }
 }
 
+/// Text of a field without a value.
+fn ask_key(f: &HvacField) -> &'static str {
+    let page = f.links.first().is_some_and(|l| l.url.is_some());
+    match (f.rule_not_shipped, page) {
+        (true, true) => "hvac_values.ask_rule",
+        (true, false) => "hvac_values.ask_document",
+        (false, _) => "hvac_values.ask_unknown",
+    }
+}
+
 fn known(ui: &mut egui::Ui, cx: &Cx, f: &HvacField, unit: &HvacUnit, acts: &mut Vec<Act>) {
     let (cat, s) = (cx.cat, cx.th.sem());
     let wrap = |ui: &mut egui::Ui, t: RichText| ui.add(egui::Label::new(t).wrap());
@@ -382,8 +393,7 @@ fn known(ui: &mut egui::Ui, cx: &Cx, f: &HvacField, unit: &HvacUnit, acts: &mut 
     if !f.values.is_empty() {
         return;
     }
-    let why = if f.rule_not_shipped { "hvac_values.ask_rule" } else { "hvac_values.ask_unknown" };
-    wrap(ui, RichText::new(cat.t(why)).color(s.warning));
+    wrap(ui, RichText::new(cat.t(ask_key(f))).color(s.warning));
     for (k, l) in f.links.iter().enumerate() {
         ui.push_id(("link", k), |ui| {
             ui.horizontal_wrapped(|ui| {

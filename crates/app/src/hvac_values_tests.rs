@@ -94,6 +94,29 @@ fn every_field_code_and_country_has_a_text_in_the_six_bundles() {
 }
 
 #[test]
+fn no_text_asks_to_open_a_page_that_is_not_there() {
+    let cat = Catalog::new(Lang::En);
+    let (mut with, mut without) = (0, 0);
+    for id in hvac::countries() {
+        for f in hvac::FIELDS.iter() {
+            let f = hvac::shipped(id, f);
+            if !f.rule_not_shipped {
+                continue;
+            }
+            let page = f.links[0].url.is_some();
+            let text = cat.t(ask_key(&f));
+            assert_eq!(text.contains("Open the page"), page, "{id} {text}");
+            if page {
+                with += 1;
+            } else {
+                without += 1;
+            }
+        }
+    }
+    assert!(with > 5 && without > 0, "{with} {without}");
+}
+
+#[test]
 fn every_known_value_shows_its_source_start_date_and_check() {
     let cat = Catalog::new(Lang::En);
     let mut seen = 0;
@@ -212,6 +235,8 @@ fn shots_hvac_values() {
                 let mut ed = crate::query::demo_scene();
                 ed.status = None;
                 let mut app = EditorApp::new(ed, Some(&rs), desc.clone());
+                // fonts and text direction follow this; no other test runs beside this one
+                ddc_ui::i18n::set_current(lang);
                 app.sh.cat = Catalog::new(lang);
                 set_country(&mut app, country);
                 if !station.is_empty() {
