@@ -623,4 +623,34 @@ mod tests {
         assert_eq!(count(&crate::Model::open(&path).unwrap()), 1);
         let _ = std::fs::remove_dir_all(&dir);
     }
+
+    /// A write-protected file opens as well without the index as with it.
+    #[test]
+    #[allow(clippy::permissions_set_readonly_false)]
+    fn a_write_protected_file_opens_without_the_opening_index() {
+        let dir = std::env::temp_dir().join(format!("opening_index_ro_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let open = |name: &str, drop_index: bool| {
+            let p = dir.join(name);
+            let path = p.to_string_lossy().into_owned();
+            {
+                let m = crate::Model::open(&path).unwrap();
+                if drop_index {
+                    m.sql().execute_batch("DROP INDEX IF EXISTS opening_wall").unwrap();
+                }
+            }
+            let mut perm = std::fs::metadata(&p).unwrap().permissions();
+            perm.set_readonly(true);
+            std::fs::set_permissions(&p, perm.clone()).unwrap();
+            let r = crate::Model::open(&path).map(|m| m.level_totals().map(|t| t.len()).unwrap());
+            perm.set_readonly(false);
+            std::fs::set_permissions(&p, perm).unwrap();
+            r.map_err(|e| e.to_string())
+        };
+        let (with, without) = (open("with.ocd", false), open("without.ocd", true));
+        println!("write-protected: with {with:?}, without {without:?}");
+        assert_eq!(without, with);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }
