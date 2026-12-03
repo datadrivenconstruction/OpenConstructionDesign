@@ -182,6 +182,8 @@ impl WebEditor {
             .map_err(|_| err(format!("#{canvas_id} is not a canvas")))?;
         crate::start::link_all();
         let backends = if webgpu { wgpu::Backends::BROWSER_WEBGPU } else { wgpu::Backends::GL };
+        // the browser canvas is drawn with one sample per pixel
+        crate::gfx::set_window_samples(1);
         let opts = eframe::WebOptions {
             wgpu_options: crate::gfx::wgpu_options(crate::gfx::Pick { backends, software: false }),
             // the 3D composite is built for a window with depth, as on the desktop
