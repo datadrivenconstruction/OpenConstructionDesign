@@ -446,6 +446,8 @@ pub struct CardUi {
     pub hand_open: bool,
     /// The card is drawn as the button this frame.
     pub folded_now: bool,
+    /// A tool of the drawing takes typed values this frame.
+    pub tool_types: bool,
     /// The card is drawn inside the side panel this frame.
     pub in_side: bool,
     /// The panel draws the card's own buttons this frame.
@@ -615,6 +617,7 @@ pub(super) fn header_buttons(
     ui: &mut Ui,
     cx: &Cx<'_>,
     icons: &mut IconCache,
+    past: bool,
     acts: &mut Vec<Action>,
 ) {
     let (th, cat) = (cx.th, cx.cat);
@@ -630,8 +633,15 @@ pub(super) fn header_buttons(
         ui.with_layout(egui::Layout::top_down(egui::Align::Min), |ui| {
             let label = ddc_ui::rtl::display(&cat.t("ai.card.new")).into_owned();
             if Button::quiet(&label).show(ui, th).clicked() {
-                acts.push(Action::NewConversation);
+                acts.push(Action::Leave(super::Leave::New));
             }
+            if past {
+                let label = ddc_ui::rtl::display(&cat.t("ai.card.previous")).into_owned();
+                if Button::quiet(&label).show(ui, th).clicked() {
+                    acts.push(Action::Leave(super::Leave::Previous));
+                }
+            }
+            ui.separator();
             for (key, cmd) in [
                 ("ai.card.left", Cmd::Left),
                 ("ai.card.right", Cmd::Right),
@@ -644,6 +654,28 @@ pub(super) fn header_buttons(
             }
         });
     });
+}
+
+/// Leaving this talk would stop an answer or drop a draft: asked first.
+pub(super) fn leave_question(ui: &mut Ui, st: &PanelUi, cx: &Cx<'_>, acts: &mut Vec<Action>) {
+    if st.leaving.is_none() {
+        return;
+    }
+    let (th, cat) = (cx.th, cx.cat);
+    super::kit::card(ui, th, |ui| {
+        ui.set_width(ui.available_width());
+        let text = ddc_ui::rtl::display(&cat.t("ai.card.leave")).into_owned();
+        ui.add(egui::Label::new(egui::RichText::new(text).color(th.c("text.primary"))).wrap());
+        super::kit::row_wrapped(ui, |ui| {
+            if Button::secondary(&cat.t("ai.card.leave_yes")).show(ui, th).clicked() {
+                acts.push(Action::LeaveAnswer(true));
+            }
+            if Button::quiet(&cat.t("ai.card.leave_no")).show(ui, th).clicked() {
+                acts.push(Action::LeaveAnswer(false));
+            }
+        });
+    });
+    ui.add_space(space::XS);
 }
 
 /// The side panel's way back to the card.
@@ -1508,6 +1540,10 @@ fn draw(st: &mut PanelUi, app: &mut EditorApp, ctx: &egui::Context, area: Rect) 
     let busy = facts.busy || st.starting;
     let prog = progress(&st.log, busy);
     let narrow = area.width() < NARROW;
+    st.card.tool_types = app.ed.is_busy()
+        || app.plan.b.active()
+        || app.view.e3.busy()
+        || crate::sel_dims::typing().is_some();
     let folded = st.card.prefs.mode == Mode::Collapsed || (narrow && !st.card.hand_open);
     st.card.folded_now = folded;
     if !folded {

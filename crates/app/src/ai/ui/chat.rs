@@ -112,6 +112,7 @@ fn views(
     hot: &mut Option<Vec<ElKey>>,
 ) {
     header(ui, st, cx, icons, acts, &cx.cat.t("ai.panel.title"), true);
+    card::leave_question(ui, st, cx, acts);
     if !header_parts(!st.profiles.is_empty(), st.active_ready()).strip {
         // not connected: no context to show and no other tab to go to, only the connect card
         st.tab = 0;
@@ -190,7 +191,7 @@ pub(super) fn header(
         ui.set_max_width(ui.available_width() - gutter);
         ui.with_layout(far, |ui| {
             if closable && st.card.in_card {
-                card::header_buttons(ui, cx, icons, acts);
+                card::header_buttons(ui, cx, icons, !st.past.is_empty(), acts);
             } else if closable {
                 let close_tip = format!("{}  ·  Ctrl+J", cat.t("ai.panel.close"));
                 if widgets::icon_button(ui, icons, th, "close", false, &close_tip).clicked() {

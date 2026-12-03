@@ -22,5 +22,9 @@
  "ai.card.tag": "Bring this element into view",
  "ai.card.tag_many": "Hidden elements: {n}. Open the list",
  "ai.card.tag_row": "Element {n}",
- "ai.card.new": "New conversation"
+ "ai.card.new": "New conversation",
+ "ai.card.previous": "Previous conversation",
+ "ai.card.leave": "This stops the running answer and drops the waiting draft. The conversation itself is kept.",
+ "ai.card.leave_yes": "Continue",
+ "ai.card.leave_no": "Stay here"
 }

@@ -134,6 +134,31 @@ fn chat_rows(log: &[Entry]) -> Vec<(String, String)> {
     out
 }
 
+/// Rows of an earlier talk carry its number before their kind; chat_entries skips them.
+const PAST: &str = "past";
+const PAST_KEPT: usize = 20;
+
+/// The earlier talks before the current one: the store drops the oldest rows first.
+fn all_rows(past: &[Vec<Entry>], log: &[Entry]) -> Vec<(String, String)> {
+    let mut out = Vec::new();
+    for (i, talk) in past.iter().enumerate() {
+        out.extend(chat_rows(talk).into_iter().map(|(k, t)| (format!("{PAST}:{i}:{k}"), t)));
+    }
+    out.extend(chat_rows(log));
+    out
+}
+
+fn past_entries(rows: &[(String, String)]) -> Vec<Vec<Entry>> {
+    let mut by: std::collections::BTreeMap<usize, Vec<(String, String)>> = Default::default();
+    for (kind, text) in rows {
+        let mut parts = kind.splitn(3, ':');
+        if let (Some(PAST), Some(Ok(i)), Some(k)) = (parts.next(), parts.next().map(str::parse), parts.next()) {
+            by.entry(i).or_default().push((k.to_string(), text.clone()));
+        }
+    }
+    by.into_values().map(chat_entries).filter(|t| !t.is_empty()).collect()
+}
+
 fn chat_entries(rows: Vec<(String, String)>) -> Vec<Entry> {
     rows.into_iter()
         .filter_map(|(kind, text)| match kind.as_str() {
@@ -192,12 +217,21 @@ pub enum Entry {
     },
 }
 
+/// Where the person goes from this talk.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Leave {
+    New,
+    Previous,
+}
+
 /// What the frame decided; run after the draw.
 pub enum Action {
     /// A button of the floating card: fold, pin, move, reset.
     Card(card::Cmd),
-    /// Start the talk over: the log, the session and what hangs on them go; the unsent text stays.
-    NewConversation,
+    /// Leave this talk for a new or an earlier one; the unsent text stays.
+    Leave(Leave),
+    /// The answer to the question that stood before it.
+    LeaveAnswer(bool),
     Send(String, Mode),
     /// The same text as a quick family: one request first, the normal chat if that fails.
     QuickFamily(String),
@@ -489,6 +523,10 @@ pub struct PanelUi {
     /// The cursor moved this frame: its row scrolls into view.
     pub cursor_moved: bool,
     pub pinned: Vec<ElKey>,
+    /// Earlier talks of the project, oldest first.
+    past: Vec<Vec<Entry>>,
+    /// The question before leaving this talk is open.
+    leaving: Option<Leave>,
     pending: Option<(String, Mode)>,
     /// The pending turn starts with the quick family.
     quick: bool,
@@ -706,7 +744,10 @@ impl PanelUi {
         if let Err(e) = app.ed.model.audit_rewrite(journal_endpoint, ddc_ai::secret::scrub_known) {
             eprintln!("assistant audit: {}", ddc_ai::secret::scrub_known(&e.to_string()));
         }
-        self.log = chat_entries(app.ed.model.chat_load().unwrap_or_default());
+        let rows = app.ed.model.chat_load().unwrap_or_default();
+        self.past = past_entries(&rows);
+        self.leaving = None;
+        self.log = chat_entries(rows);
         self.chat_loaded = true;
         self.chat_dirty = false;
         self.chat_failed = false;
@@ -990,7 +1031,7 @@ impl PanelUi {
         if !self.chat_dirty {
             return;
         }
-        match app.ed.model.chat_save(&chat_rows(&self.log)) {
+        match app.ed.model.chat_save(&all_rows(&self.past, &self.log)) {
             Ok(()) => {
                 self.chat_dirty = false;
                 self.chat_failed = false;
@@ -1825,18 +1866,21 @@ impl PanelUi {
                 let n = self.log.len();
                 self.card.apply(c, n);
             }
-            Action::NewConversation => {
-                self.end_session();
-                self.log.clear();
-                self.chat_dirty = true;
-                self.sent.clear();
-                self.error = None;
-                self.limit = None;
-                self.pending = None;
-                self.last = None;
-                self.retry.reset();
-                self.consent = None;
-                self.asks = Default::default();
+            Action::Leave(to) => {
+                let f = Facts::read();
+                let draft = f.plan.is_some_and(|p| !p.items.is_empty())
+                    || !f.proposals.is_empty()
+                    || !f.agents.is_empty();
+                if f.busy || self.starting || draft || self.pending.is_some() {
+                    self.leaving = Some(to);
+                } else {
+                    self.leave(to);
+                }
+            }
+            Action::LeaveAnswer(yes) => {
+                if let Some(to) = self.leaving.take().filter(|_| yes) {
+                    self.leave(to);
+                }
             }
             Action::OpenPanel => {
                 self.tab = 0;
@@ -1999,9 +2043,48 @@ impl PanelUi {
         self.card_rev.contains(&Some(rev))
     }
 
+    /// Ends this talk and keeps it; `Previous` goes round through the kept ones.
+    fn leave(&mut self, to: Leave) {
+        let next = match to {
+            Leave::New => vec![],
+            Leave::Previous => match self.past.pop() {
+                Some(t) => t,
+                None => return,
+            },
+        };
+        self.close_steps(None);
+        self.end_session();
+        let mut old = std::mem::replace(&mut self.log, next);
+        for e in &mut old {
+            // the next session numbers its steps from 1 again
+            if let Entry::Tool(s) = e {
+                s.seq = 0;
+            }
+        }
+        if !old.is_empty() {
+            match to {
+                Leave::New => self.past.push(old),
+                Leave::Previous => self.past.insert(0, old),
+            }
+            let over = self.past.len().saturating_sub(PAST_KEPT);
+            self.past.drain(..over);
+        }
+        self.chat_dirty = true;
+        self.sent.clear();
+        self.error = None;
+        self.limit = None;
+        self.pending = None;
+        self.last = None;
+        self.retry.reset();
+        self.consent = None;
+        self.asks = Default::default();
+    }
+
     fn set_open(&mut self, app: &mut EditorApp, on: bool) {
         self.open = on;
-        if on && self.card.prefs.mode == card::Mode::Collapsed {
+        // views too narrow for the card fold it by themselves: asked for, it opens
+        let folded = self.card.prefs.mode == card::Mode::Collapsed || (self.card.floating() && self.card.folded_now);
+        if on && folded {
             let n = self.log.len();
             self.card.apply(card::Cmd::Expand, n);
         }

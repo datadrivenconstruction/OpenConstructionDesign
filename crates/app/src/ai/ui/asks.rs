@@ -25,7 +25,7 @@ pub struct Ask {
 #[derive(Default)]
 pub struct AskState {
     text: String,
-    answers: Vec<String>,
+    pub(super) answers: Vec<String>,
     own: Vec<String>,
     /// The question in view.
     at: usize,
@@ -142,7 +142,7 @@ pub(super) fn card(ui: &mut Ui, st: &mut PanelUi, cx: &Cx<'_>, mode: ddc_ai::Mod
     }
     words(ui, &a.question, th.font(Role::BodyStrong), th.c("text.primary"));
     ui.add_space(space::XS);
-    let digit = if st.card.in_card { typed_digit(ui) } else { None };
+    let digit = if st.card.in_card { typed_digit(ui, st.card.tool_types) } else { None };
     let mut ids = Vec::with_capacity(a.options.len());
     for (k, (label, note)) in a.options.iter().enumerate() {
         let on = st.asks.answers[i] == *label && st.asks.own[i].trim().is_empty();
@@ -282,13 +282,15 @@ const DIGITS: [egui::Key; 9] = [
 ];
 
 /// Index of a digit key pressed this frame, when the keys are the card's: focus is on the card
-/// (or nowhere and the pointer is over it) and not in a text field.
-fn typed_digit(ui: &Ui) -> Option<usize> {
+/// (or nowhere, the pointer is over it and no tool takes typed values: `tool_types`) and not in
+/// a text field.
+fn typed_digit(ui: &Ui, tool_types: bool) -> Option<usize> {
     if ui.ctx().wants_keyboard_input() {
         return None;
     }
     let mine = match kit::focus_inside(ui, ui.max_rect()) {
         Some(b) => b,
+        None if tool_types => false,
         None => super::card::cover()
             .zip(ui.input(|i| i.pointer.hover_pos()))
             .is_some_and(|(c, p)| c.contains(p)),

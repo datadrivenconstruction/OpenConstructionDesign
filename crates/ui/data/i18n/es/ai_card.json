@@ -22,5 +22,9 @@
  "ai.card.tag": "Mostrar este elemento",
  "ai.card.tag_many": "Elementos ocultos: {n}. Abrir la lista",
  "ai.card.tag_row": "Elemento {n}",
- "ai.card.new": "Conversación nueva"
+ "ai.card.new": "Conversación nueva",
+ "ai.card.previous": "Conversación anterior",
+ "ai.card.leave": "Se detendrá la respuesta en curso y se descartará el borrador pendiente. La conversación se conserva.",
+ "ai.card.leave_yes": "Continuar",
+ "ai.card.leave_no": "Quedarse aquí"
 }

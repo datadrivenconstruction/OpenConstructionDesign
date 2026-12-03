@@ -619,7 +619,7 @@ fn item_row(
     let counts = logic::item_counts(&plan.diff, it.id);
     let from = super::provenance::Prov::of(plan).step_of(it.id);
     let step = from.and_then(|seq| super::provenance::number_of(&st.log, seq));
-    let lit = from.is_some() && super::provenance::lit(ui.ctx()) == from;
+    let lit = from.is_some_and(|q| super::provenance::is_lit(ui.ctx(), q));
     let bg = ui.painter().add(Shape::Noop);
     let at_cursor = st.cursor == Some(it.id);
     // an id per item keeps hover and open state on the same row when the list changes

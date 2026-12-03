@@ -150,23 +150,30 @@ fn hot_id() -> egui::Id {
 
 /// Marks the step under the pointer this frame (a step row or one of its plan rows).
 pub fn hover(ctx: &egui::Context, seq: u32) {
+    hover_all(ctx, &[seq]);
+}
+
+/// Marks all steps of one line of the step card.
+pub fn hover_all(ctx: &egui::Context, seqs: &[u32]) {
     let pass = ctx.cumulative_pass_nr();
-    ctx.data_mut(|d| d.insert_temp(hot_id(), (pass, seq)));
+    ctx.data_mut(|d| d.insert_temp(hot_id(), (pass, seqs.to_vec())));
 }
 
 /// The step under the pointer: marked this frame or the one before, so the step card drawn above
 /// the plan card still lights from a plan row.
-pub fn lit(ctx: &egui::Context) -> Option<u32> {
+pub fn is_lit(ctx: &egui::Context, seq: u32) -> bool {
     let now = ctx.cumulative_pass_nr();
-    let (pass, seq) = ctx.data(|d| d.get_temp::<(u64, u32)>(hot_id()))?;
-    if pass + 1 < now {
-        return None;
+    let Some((pass, seqs)) = ctx.data(|d| d.get_temp::<(u64, Vec<u32>)>(hot_id())) else {
+        return false;
+    };
+    if pass + 1 < now || !seqs.contains(&seq) {
+        return false;
     }
     if pass < now {
         // one more frame clears it once the pointer has left
         ctx.request_repaint();
     }
-    Some(seq)
+    true
 }
 
 #[cfg(test)]

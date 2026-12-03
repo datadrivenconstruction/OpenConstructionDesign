@@ -22,5 +22,9 @@
  "ai.card.tag": "Dieses Element zeigen",
  "ai.card.tag_many": "Verdeckte Elemente: {n}. Liste öffnen",
  "ai.card.tag_row": "Bauteil {n}",
- "ai.card.new": "Neues Gespräch"
+ "ai.card.new": "Neues Gespräch",
+ "ai.card.previous": "Vorheriges Gespräch",
+ "ai.card.leave": "Die laufende Antwort wird gestoppt und der wartende Entwurf verworfen. Das Gespräch selbst bleibt erhalten.",
+ "ai.card.leave_yes": "Fortfahren",
+ "ai.card.leave_no": "Hier bleiben"
 }

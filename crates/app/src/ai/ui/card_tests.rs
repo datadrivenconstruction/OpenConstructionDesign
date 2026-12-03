@@ -1642,3 +1642,120 @@ fn pop_up_messages_keep_off_the_open_card() {
     assert!(shown.height() > 60.0, "both messages: {shown:?}");
     assert!(!shown.intersects(card), "messages {shown:?} lie on the card {card:?}");
 }
+
+fn new_app() -> (egui::Context, crate::shell::EditorApp, f64) {
+    let ctx = font_ctx();
+    let mut a = crate::shell::EditorApp::new(crate::editor::Editor::new_in_memory().unwrap(), None, "test".into());
+    let mut t = 0.0;
+    (0..3).for_each(|_| drop(window_frame(&ctx, &mut a, &mut t, vec![], egui::Modifiers::NONE)));
+    super::with(|st| {
+        st.profiles = vec![ddc_ai::fake::profile()];
+        st.open = true;
+        st.card.prefs = CardPrefs::fresh();
+    });
+    (ctx, a, t)
+}
+
+fn says(log: &[Entry], words: &str) -> bool {
+    log.iter().any(|e| matches!(e, Entry::User(t) if t == words))
+}
+
+#[test]
+fn a_new_conversation_keeps_the_old_one_and_it_comes_back_after_a_reopen_too() {
+    let (_ctx, mut a, _) = new_app();
+    super::with(|st| {
+        st.init(&mut a);
+        st.watch_project(&a);
+        st.log.push(Entry::User("the old talk".into()));
+        st.run(&mut a, super::Action::Leave(super::Leave::New));
+        assert!(st.log.is_empty() && st.leaving.is_none(), "nothing runs: nothing is asked");
+        st.log.push(Entry::User("the new talk".into()));
+        st.chat_dirty = true;
+        st.save_chat(&a);
+    });
+    // another start of the app with the same project
+    let mut st = PanelUi::default();
+    st.watch_project(&a);
+    assert!(says(&st.log, "the new talk") && !says(&st.log, "the old talk"));
+    st.run(&mut a, super::Action::Leave(super::Leave::Previous));
+    assert!(says(&st.log, "the old talk"), "the old talk is back");
+    st.run(&mut a, super::Action::Leave(super::Leave::Previous));
+    assert!(says(&st.log, "the new talk"), "and the new one is kept as well");
+}
+
+#[test]
+fn leaving_a_running_answer_is_asked_first() {
+    let (ctx, mut a, mut t) = new_app();
+    let none = egui::Modifiers::NONE;
+    let (_reply, gate) = std::sync::mpsc::channel();
+    let script = ddc_ai::fake::ScriptedProvider::new(vec![vec![ddc_ai::fake::Script::Text("the reply".into())]]);
+    let held = std::sync::Arc::new(Held(script, std::sync::Mutex::new(gate)));
+    super::demo::start(&mut a, "leave", "go", held, ddc_ai::Mode::ReadOnly, true).unwrap();
+    (0..3).for_each(|_| drop(window_frame(&ctx, &mut a, &mut t, vec![], none)));
+    let busy = || crate::ai::with_session(|s| s.as_ref().is_some_and(|u| u.is_busy()));
+    assert!(busy());
+    super::act(&mut a, super::Action::Leave(super::Leave::New));
+    assert!(busy(), "the answer still runs");
+    assert!(super::with(|st| !st.log.is_empty() && st.leaving.is_some()));
+    let question = ddc_ui::Catalog::new(ddc_ui::Lang::En).t("ai.card.leave_yes");
+    let mut texts = vec![];
+    for _ in 0..3 {
+        texts.clear();
+        window_frame(&ctx, &mut a, &mut t, vec![], none).shapes.iter().for_each(|s| drawn(&s.shape, s.clip_rect, &mut texts));
+    }
+    assert!(texts.iter().any(|x| x.0 == question), "the question is drawn");
+    super::act(&mut a, super::Action::LeaveAnswer(false));
+    assert!(busy() && super::with(|st| st.leaving.is_none()), "stayed");
+    super::act(&mut a, super::Action::Leave(super::Leave::New));
+    super::act(&mut a, super::Action::LeaveAnswer(true));
+    assert!(!busy() && super::with(|st| st.log.is_empty() && st.past.len() == 1));
+}
+
+#[test]
+fn the_assistant_opens_in_narrow_views_when_it_is_asked_for() {
+    let (ctx, mut a, mut t) = new_app();
+    let mut frame = |a: &mut crate::shell::EditorApp| {
+        t += 0.1;
+        let raw = egui::RawInput {
+            screen_rect: Some(Rect::from_min_size(pos2(0.0, 0.0), vec2(620.0, 720.0))),
+            time: Some(t),
+            ..Default::default()
+        };
+        drop(ctx.run(raw, |c| a.ui(c, None)));
+    };
+    (0..4).for_each(|_| frame(&mut a));
+    assert!(super::with(|st| st.card.folded_now), "too narrow: folded by itself");
+    super::open_panel(&mut a);
+    (0..4).for_each(|_| frame(&mut a));
+    assert!(super::with(|st| !st.card.folded_now), "asked for: open");
+    assert!(cover().is_some());
+}
+
+#[test]
+fn a_digit_meant_for_a_drawing_tool_answers_no_question() {
+    let (ctx, mut a, mut t) = new_app();
+    let none = egui::Modifiers::NONE;
+    let reply = "Sure.\n\n```choices\n? How detailed?\n- Simple\n- Normal\n? Roof?\n- Gable\n```";
+    super::with(|st| {
+        st.log.push(Entry::User("a house".into()));
+        st.log.push(Entry::Assistant(reply.into()));
+    });
+    (0..8).for_each(|_| drop(window_frame(&ctx, &mut a, &mut t, vec![], none)));
+    let at = cover().expect("the card is open").center();
+    let mut digit = |a: &mut crate::shell::EditorApp| {
+        ctx.memory_mut(|m| {
+            if let Some(id) = m.focused() {
+                m.surrender_focus(id);
+            }
+        });
+        window_frame(&ctx, a, &mut t, vec![egui::Event::PointerMoved(at)], none);
+        window_frame(&ctx, a, &mut t, press(egui::Key::Num2, none), none);
+        super::with(|st| st.asks.answers.first().cloned().unwrap_or_default())
+    };
+    a.run("arch.wall");
+    assert!(a.ed.is_busy(), "the wall tool waits for a length");
+    assert_eq!(digit(&mut a), "", "the digit is the tool's");
+    a.ed.set_mode(crate::wall_tool::Mode::Select);
+    assert!(!a.ed.is_busy());
+    assert_eq!(digit(&mut a), "Normal", "no tool: the digit answers");
+}
