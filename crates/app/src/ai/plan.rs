@@ -1164,7 +1164,7 @@ pub fn resolve(cx: &CompileCx<'_>, t: &Targets) -> Result<Vec<Key>, PlanError> {
                     k.text()
                 )));
             }
-            let all = rows::rows(&*cx.ed);
+            let all = rows::listed(&*cx.ed);
             let have: HashMap<(&'static str, i64), &'static str> = all
                 .iter()
                 .map(|r| ((rows::key_of(r).table(), r.id()), r.cat))
@@ -1209,7 +1209,7 @@ pub fn filter_keys(ed: &Editor, text: &str) -> Result<Vec<Key>, PlanError> {
     }
     let env = query::Env::tool(ed);
     let f = query::Filter::new(&q.expr, &env);
-    let keys: Vec<Key> = rows::rows(ed)
+    let keys: Vec<Key> = rows::listed(ed)
         .iter()
         .filter(|r| f.test(r))
         .map(rows::key_of)
