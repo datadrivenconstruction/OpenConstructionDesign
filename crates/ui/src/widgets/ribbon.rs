@@ -36,6 +36,8 @@ pub struct Ribbon {
     pub split: SplitState,
     /// Tabs put first on the strip, in this order (the user's focus); the rest keep theirs.
     pub tab_order: Vec<String>,
+    /// The host shows the command search itself: the tab row draws no second one.
+    pub host_search: bool,
     /// Width the host keeps at the end of the tab row, left of the collapse caret (an update
     /// pill); 0 keeps none.
     pub trailing_w: f32,
@@ -176,6 +178,7 @@ impl Default for Ribbon {
             split: SplitState::default(),
             tab_order: Vec::new(),
             trailing_w: 0.0,
+            host_search: false,
             trailing: None,
             tips: KeyTips::default(),
         }
@@ -746,8 +749,8 @@ impl Ribbon {
         let font = th.font(Role::Tab);
         let ai_full = text_w(ui, &ai_label, &font) + STRIP_ICON + 3.0 * crate::theme::space::SM;
         let can = |id: &str| reg.get(id).is_some() && self.enabled(reg, id);
-        let (search_on, ai_on) = (can(PALETTE_CMD), can(ASK_AI_CMD));
-        let full = room >= SEARCH_W + ai_full + gap;
+        let (search_on, ai_on) = (can(PALETTE_CMD) && !self.host_search, can(ASK_AI_CMD));
+        let full = room >= if search_on { SEARCH_W + gap } else { 0.0 } + ai_full;
         let icon_only = !full && room >= 2.0 * STRIP_BTN + gap;
         if !(full || icon_only) {
             return None;

@@ -702,7 +702,9 @@ fn save_as_seed(a: &EditorApp) -> (String, Option<PathBuf>) {
     let name =
         a.ed.project_name()
             .unwrap_or_else(|| format!("{}.{}", a.sh.cat.t("project.untitled"), ddc_model::PROJECT_EXT));
-    (name, a.ed.project.path().and_then(Path::parent).map(Path::to_path_buf))
+    let own = a.ed.project.path().and_then(Path::parent).map(Path::to_path_buf);
+    // a new project has no folder yet: Documents, not wherever the system was last
+    (name, own.or_else(|| Some(crate::shell::xlsx_win::writable_default())))
 }
 
 /// `<stem> (recovered).<ext>`, numbered when that name is taken next to `bad`.
@@ -2145,6 +2147,15 @@ mod tests {
         assert!(!a.ed.is_dirty());
         assert_eq!(file_state(&bad), bad0, "the damaged file is untouched");
         assert_eq!(file_state(&prev), prev0, "the .prev is neither written nor rotated");
+        let _ = std::fs::remove_dir_all(d);
+    }
+
+    /// The first save of a new project suggests a folder the person knows.
+    #[test]
+    fn a_new_project_is_saved_to_documents() {
+        let (a, d) = app("firstsave");
+        assert!(a.ed.project.path().is_none());
+        assert_eq!(save_as_seed(&a).1, Some(crate::shell::xlsx_win::writable_default()));
         let _ = std::fs::remove_dir_all(d);
     }
 
