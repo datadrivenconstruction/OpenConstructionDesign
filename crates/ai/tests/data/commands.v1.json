@@ -4490,6 +4490,16 @@
             "maxItems": 200,
             "type": "array"
           },
+          "level": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
           "title": {
             "description": "Item title, shown to the person",
             "maxLength": 200,
@@ -4607,7 +4617,7 @@
       "summary": "Plan: create elements of one category. Call describe_category first.",
       "surface": "all",
       "text": "api.cmd.create_elements",
-      "version": 2
+      "version": 3
     },
     {
       "destructive": false,
