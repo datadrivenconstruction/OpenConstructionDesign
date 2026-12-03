@@ -19,7 +19,7 @@ fn default_dialog_asks_for_everything_on_gost() {
     assert!(o.plans && o.sections && o.elevations && o.schedules);
     assert_eq!(
         (o.scale, o.paper.as_deref(), o.standard.as_str()),
-        (None, None, "gost")
+        (None, None, "iso")
     );
 }
 
@@ -27,7 +27,36 @@ fn default_dialog_asks_for_everything_on_gost() {
 fn title_blocks_list_the_international_one_first() {
     assert_eq!(super::dset::STANDARDS, ["iso", "gost"]);
     assert_eq!(DsetDialog::for_lang(false).options().standard, "iso");
-    assert_eq!(DsetDialog::for_lang(true).options().standard, "gost");
+    assert_eq!(DsetDialog::for_lang(true).options().standard, "iso");
+}
+
+/// A project saved with the GOST block opens with it; the next new sheet is ISO.
+#[test]
+fn an_old_project_keeps_its_gost_title_block() {
+    let path = std::env::temp_dir().join(format!("ddc-old-gost-{}.ddc", std::process::id()));
+    let _ = std::fs::remove_file(&path);
+    let p = path.to_str().unwrap();
+    let id = {
+        let mut m = ddc_model::Model::open(p).unwrap();
+        let mut d = SheetDef::new("A-1", "Plan");
+        d.standard = "gost".into();
+        m.add_sheet(&d).unwrap()
+    };
+    let m = ddc_model::Model::open(p).unwrap();
+    assert_eq!(m.sheet(id).unwrap().standard, "gost");
+    drop(m);
+    let _ = std::fs::remove_file(&path);
+    assert_eq!(SheetDef::new("A-2", "Plan").standard, "iso");
+}
+
+/// Every sheet of the demo set is ISO.
+#[test]
+fn the_demo_sheets_take_the_iso_title_block() {
+    let mut ed = editor(2);
+    let names = crate::create_names::SheetDemoNames::new(&ddc_ui::i18n::Catalog::new(ddc_ui::Lang::En));
+    super::build_demo(&mut ed, &names).unwrap();
+    let got: Vec<_> = ed.model.sheets().unwrap().into_iter().map(|s| ed.model.sheet(s.0).unwrap().standard).collect();
+    assert!(got.len() >= 2 && got.iter().all(|s| s == "iso"), "{got:?}");
 }
 
 #[test]

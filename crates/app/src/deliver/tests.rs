@@ -206,7 +206,7 @@ fn defaults_follow_the_language() {
     let app = app_in(Lang::Ru);
     let ru = Review::new(&app, true);
     let en = Review::new(&app, false);
-    assert_eq!(ru.dset.options().standard, "gost");
+    assert_eq!(ru.dset.options().standard, "iso");
     assert_eq!(en.dset.options().standard, "iso");
     assert!(ru.drawings && ru.outputs.pdf && ru.outputs.ifc);
     assert_eq!(ru.outputs.schema, IfcSchema::Ifc4x3);

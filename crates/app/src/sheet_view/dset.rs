@@ -38,7 +38,7 @@ impl Default for DsetDialog {
             schedules: true,
             scale: 0,
             paper: 0,
-            standard: 1,
+            standard: 0,
             preview: None,
             err: String::new(),
         }
@@ -46,12 +46,9 @@ impl Default for DsetDialog {
 }
 
 impl DsetDialog {
-    /// The title block follows the interface language: GOST in Russian, ISO in English.
-    pub fn for_lang(ru: bool) -> Self {
-        Self {
-            standard: usize::from(ru),
-            ..Self::default()
-        }
+    /// The title block is ISO in every language.
+    pub fn for_lang(_ru: bool) -> Self {
+        Self::default()
     }
 
     pub fn options(&self) -> DsetOptions {
