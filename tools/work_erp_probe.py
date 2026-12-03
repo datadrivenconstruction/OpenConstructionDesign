@@ -38,7 +38,7 @@ def starts(prog, name):
 
 for name in NAMES:
     print("PROBE", tag, name, "as built", starts(exe, name), flush=True)
-    for kib in range(896, 1200, 16):
+    for kib in (128, 192, 256, 320, 384, 448, 512, 768, 1024):
         prog, old = with_stack(kib)
         rc = starts(prog, name)
         os.remove(prog)

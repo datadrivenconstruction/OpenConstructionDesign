@@ -24,35 +24,31 @@ jobs:
       - shell: bash
         if: always()
         run: |
-          git fetch -q --depth 1 origin db29f8e2b5b76db3c2f21791f774fb7be95d9e16
-          git worktree add -q --detach ../main_db29 FETCH_HEAD
-          cd ../main_db29 && CARGO_TARGET_DIR="$GITHUB_WORKSPACE/target" cargo build -p ddc-app --locked 2>&1 | tail -3
-          cp "$GITHUB_WORKSPACE/target/debug/ddc-app.exe" "$GITHUB_WORKSPACE/main_db29.exe"
-          cd "$GITHUB_WORKSPACE" && python tools/work_erp_probe.py main_db29.exe main_db29 || true
+          git fetch -q --depth 1 origin b269dcbfef3b07c5d573a5fa61137fa4c71a9f40
+          git worktree add -q --detach ../main_b269 FETCH_HEAD
+          cd ../main_b269 && export CARGO_TARGET_DIR="$GITHUB_WORKSPACE/target"
+          CARGO_PROFILE_DEV_DEBUG=line-tables-only cargo build -p ddc-app --locked 2>&1 | tail -3
+          cd "$GITHUB_WORKSPACE" && python tools/work_erp_frames.py target/debug/ddc-app.exe main_b269 960 || true
       - shell: bash
         if: always()
         run: |
           git fetch -q --depth 1 origin 9fc2e35acf077ea60fd1244f138292d1df910e7c
           git worktree add -q --detach ../ask_clean FETCH_HEAD
-          cd ../ask_clean && CARGO_TARGET_DIR="$GITHUB_WORKSPACE/target" cargo build -p ddc-app --locked 2>&1 | tail -3
-          cp "$GITHUB_WORKSPACE/target/debug/ddc-app.exe" "$GITHUB_WORKSPACE/ask_clean.exe"
-          cd "$GITHUB_WORKSPACE" && python tools/work_erp_probe.py ask_clean.exe ask_clean || true
+          cd ../ask_clean && export CARGO_TARGET_DIR="$GITHUB_WORKSPACE/target"
+          CARGO_PROFILE_DEV_DEBUG=line-tables-only cargo build -p ddc-app --locked 2>&1 | tail -3
+          cd "$GITHUB_WORKSPACE" && python tools/work_erp_frames.py target/debug/ddc-app.exe ask_clean 0 || true
       - shell: bash
         if: always()
         run: |
-          git fetch -q --depth 1 origin 08ed6d1f7269f007d6b87a26177d7a8ac1b69c61
-          git worktree add -q --detach ../linkbuild FETCH_HEAD
-          cd ../linkbuild && CARGO_TARGET_DIR="$GITHUB_WORKSPACE/target" cargo build -p ddc-app --locked 2>&1 | tail -3
-          cp "$GITHUB_WORKSPACE/target/debug/ddc-app.exe" "$GITHUB_WORKSPACE/linkbuild.exe"
-          cd "$GITHUB_WORKSPACE" && python tools/work_erp_probe.py linkbuild.exe linkbuild || true
+          cd ../main_b269 && CARGO_TARGET_DIR="$GITHUB_WORKSPACE/target" cargo build --release -p ddc-app --locked 2>&1 | tail -3
+          cp "$GITHUB_WORKSPACE/target/release/ddc-app.exe" "$GITHUB_WORKSPACE/main_b269_release.exe"
+          cd "$GITHUB_WORKSPACE" && python tools/work_erp_probe.py main_b269_release.exe main_b269_release || true
       - shell: bash
         if: always()
         run: |
-          git fetch -q --depth 1 origin 6968a3401306f3c7d7e3dc7619bdd807e7bb5e24
-          git worktree add -q --detach ../panel FETCH_HEAD
-          cd ../panel && CARGO_TARGET_DIR="$GITHUB_WORKSPACE/target" cargo build -p ddc-app --locked 2>&1 | tail -3
-          cp "$GITHUB_WORKSPACE/target/debug/ddc-app.exe" "$GITHUB_WORKSPACE/panel.exe"
-          cd "$GITHUB_WORKSPACE" && python tools/work_erp_probe.py panel.exe panel || true
+          cd ../ask_clean && CARGO_TARGET_DIR="$GITHUB_WORKSPACE/target" cargo build --release -p ddc-app --locked 2>&1 | tail -3
+          cp "$GITHUB_WORKSPACE/target/release/ddc-app.exe" "$GITHUB_WORKSPACE/ask_clean_release.exe"
+          cd "$GITHUB_WORKSPACE" && python tools/work_erp_probe.py ask_clean_release.exe ask_clean_release || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
