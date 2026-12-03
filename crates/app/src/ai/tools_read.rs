@@ -321,7 +321,7 @@ pub(super) fn category_fields(cat: &str) -> Option<J> {
         "ceiling" => json!({"create": ["outer", "holes", "height above the level", "type slab_type ref or name", level], "edit": ["parameters, replace_type, own fields: level, outer, holes, height"]}),
         "roof" => json!({"create": ["ring [[x,y],...]", "slope degrees for all edges, none for flat", "overhang", "offset", "type slab_type ref or name", level], "edit": ["parameters, replace_type, own fields: slope in degrees, slopes per edge, ring, overhang, offset, fascia, level"]}),
         "stair" => json!({"create": ["origin [x,y]", "angle", "shape straight|l|u|spiral (l, u: left, first; u: gap; spiral: radius and core in m, turn in rad)", level, "top_level"], "edit": ["parameters, own fields: material, level, top_level, origin, angle, width, tread, max_riser, stair_shape"]}),
-        "mep" => json!({"create": ["system mep_system ref", "points [[x,y,z],...] absolute", "domain pipe|duct|tray|conduit (default pipe)", "pipe: dn, material", "duct/tray: width and height, or diameter for a round duct", "conduit: diameter", level], "edit": ["parameters, own fields: slope in percent, points, dn, material, system"], "prefer": "route_mep, supply_fixtures and power_devices route whole networks: state the intent, never hand-place points"}),
+        "mep" => json!({"create": ["system mep_system ref", "points [[x,y,z],...] absolute", "domain pipe|duct|tray|conduit (default pipe)", "pipe: dn, material", "duct/tray: width and height, or diameter for a round duct", "conduit: diameter", level], "edit": ["parameters, own fields: slope in percent, points, dn, material, system"], "system": "mep_system: make one with create_elements cat mep_system; elem_describe mep_system:ID reads flow, speed and findings; describe_category mep_system tells more", "prefer": "route_mep, supply_fixtures and power_devices route whole networks: state the intent, never hand-place points"}),
         "curtain" => json!({"create": ["a [x,y]", "b [x,y]", "height", "name", "spacing [u,v]", "mullion [w,d]", level], "edit": ["level", "name", "offset"]}),
         "railing" => json!({"create": [], "edit": ["parameters, own fields: material, path, height"]}),
         "imported" => json!({"create": [], "edit": ["parameters only"]}),
@@ -359,6 +359,12 @@ fn type_fields(table: &str) -> J {
 
 fn describe_category(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
     let w = str_arg(a, "cat")?;
+    if w.trim() == super::mep_net_tools::WORD {
+        let mut o = out(c);
+        o.put("cat", &json!(w.trim()));
+        o.put_own("fields", &super::mep_net_tools::fields());
+        return Ok(o.finish().into());
+    }
     if let Ok(table) = plan::type_table(w) {
         let mut o = out(c);
         o.put("cat", &json!(table));

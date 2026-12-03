@@ -129,6 +129,10 @@ pub enum ToolAct {
     ElemType { table: &'static str, id: i64, to: Option<i64>, new_name: Option<String> },
     /// Instance b moved so its connector meets the one of a (component, connector name).
     Mate { a: (i64, String), b: (i64, String) },
+    /// New MEP systems (name, kind).
+    AddSystems(Vec<(String, ddc_model::SystemKind)>),
+    /// Every run of a system sized to a limit; the sizes are fixed on the copy.
+    SizeSystem { system: i64, limit: ddc_model::MepLimit },
     /// Citation of value `name` on row (`table`, `id`); `None` clears it.
     SetValueSource { table: String, id: i64, name: String, src: Option<ddc_model::value_source::Source> },
 }
@@ -160,6 +164,8 @@ pub enum ToolStep {
     ElemSet { table: &'static str, id: i64, name: String, value: String, scope: ddc_model::TypeScope },
     ElemType { table: &'static str, id: i64, to: Option<i64>, new_name: Option<String> },
     Mate { a: (i64, String), b: (i64, String) },
+    AddSystems(Vec<(String, ddc_model::SystemKind)>),
+    SizeSystem { system: i64, sizes: Vec<ddc_model::MepSize> },
     SetValueSource { table: String, id: i64, name: String, src: Option<ddc_model::value_source::Source> },
 }
 
@@ -435,6 +441,14 @@ pub fn run(m: &mut Model, s: &ToolStep) -> Result<Made, Error> {
                 (Some(t), None) => crate::elem::api::set_type(m, table, *id, *t)?,
                 (None, None) => return Err(Error::Invalid("no type to set".into())),
             }
+            Ok(vec![])
+        }
+        ToolStep::AddSystems(list) => {
+            let ids: Result<Vec<i64>, Error> = list.iter().map(|(n, k)| m.add_mep_system(n, *k)).collect();
+            Ok(ids?.into_iter().map(|id| ("mep_system", id)).collect())
+        }
+        ToolStep::SizeSystem { system, sizes } => {
+            m.mep_apply_sizes(*system, sizes)?;
             Ok(vec![])
         }
         ToolStep::Mate { a, b } => {
@@ -803,6 +817,18 @@ pub fn compile_tool(
         ToolAct::ElemType { table, id, to, new_name } => {
             cx.declared.insert((table.to_string(), *id));
             ToolStep::ElemType { table: *table, id: *id, to: *to, new_name: new_name.clone() }
+        }
+        ToolAct::AddSystems(list) => ToolStep::AddSystems(list.clone()),
+        ToolAct::SizeSystem { system, limit } => {
+            let sizes = cx.ed.model.mep_plan_sizes(*system, *limit)?;
+            if sizes.is_empty() {
+                let why = "nothing to change: every run with flow has that size already";
+                return Err(PlanError(CmdError::wire(ErrorCode::NoEffect, why)));
+            }
+            for z in &sizes {
+                cx.declared.insert(("mep_run".to_string(), z.run));
+            }
+            ToolStep::SizeSystem { system: *system, sizes }
         }
         ToolAct::Mate { a, b } => {
             cx.ed.model.mate_solve((a.0, &a.1), (b.0, &b.1))?;
