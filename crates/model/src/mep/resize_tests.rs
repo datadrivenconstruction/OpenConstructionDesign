@@ -6,14 +6,15 @@ use crate::mep::{DeviceSpec, NetReq, RouteFrom, Section};
 
 /// An air handling unit and four ceiling diffusers, routed as one round supply network.
 fn office() -> (Model, i64, Vec<i64>) {
-    office_for(200.0)
+    office_for(200.0, 0.0)
 }
 
-/// The same, routed for `flow` m3/h at each diffuser.
-fn office_for(flow: f64) -> (Model, i64, Vec<i64>) {
+/// The same, routed for `flow` m3/h at each diffuser, `more` m higher over the ceiling: wide
+/// ducts need the height to turn up from a diffuser.
+fn office_for(flow: f64, more: f64) -> (Model, i64, Vec<i64>) {
     let mut m = Model::open(":memory:").unwrap();
     let l1 = m.add_level("L1", 0.0).unwrap();
-    let l2 = m.add_level("L2", 3.6).unwrap();
+    let l2 = m.add_level("L2", 3.6 + more).unwrap();
     let layer = LayerSpec { material: "Concrete".into(), thickness: 0.2 };
     let st = m.add_slab_type("S200", &[layer]).unwrap();
     m.add_slab(&SlabSpec {
@@ -41,7 +42,7 @@ fn office_for(flow: f64) -> (Model, i64, Vec<i64>) {
     let mut r = NetReq::new("SA", SystemKind::SupplyAir, l1, from);
     r.to = d.iter().map(|c| (*c, "Air".to_string())).collect();
     r.friction = Some(1.0);
-    r.plenum = Some((2.7, 3.4));
+    r.plenum = Some((2.7, 3.4 + more));
     let p = m.mep_plan_net(&r).unwrap();
     assert!(p.metrics.failed.is_empty(), "{:?}", p.metrics.failed);
     m.mep_build(&p.build).unwrap();
@@ -61,7 +62,7 @@ fn ops(m: &Model) -> i64 {
 fn a_network_keeps_the_speed_and_one_undo_brings_every_size_back() {
     // routed for 500 m3/h, sized down for 200, then the flow comes back: the straights hold the
     // sizes it was routed with
-    let (mut m, sa, d) = office_for(500.0);
+    let (mut m, sa, d) = office_for(500.0, 1.0);
     let flow = |m: &mut Model, v: f64| {
         for c in &d {
             m.mep_set_port_flow(*c, "Air", Some(v)).unwrap();
