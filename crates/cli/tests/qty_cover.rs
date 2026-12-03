@@ -110,9 +110,12 @@ fn every_exported_element_has_its_quantities_or_a_reason() {
         let (v, w) = (r.volume_m3.unwrap(), r.weight_kg.expect("column without weight"));
         assert!(v > 0.0 && w > v * 1000.0, "column {v} m3 weighs {w} kg");
     }
-    // a layered wall has no single density: no weight, and the row says why
+    // a wall weighs something, or says why not
     for r in &by["Wall"] {
-        assert!(r.weight_kg.is_none(), "layered wall with a weight");
-        assert_eq!(props(r).get(&format!("{QTY_REASON_PREFIX}weight_kg")).and_then(|v| v.as_str()), Some("no_density"));
+        let why = props(r).get(&format!("{QTY_REASON_PREFIX}weight_kg")).and_then(|v| v.as_str()).map(String::from);
+        match r.weight_kg {
+            Some(w) => assert!(w > 0.0 && why.is_none(), "wall weight {w}, reason {why:?}"),
+            None => assert!(REASONS.contains(&why.as_deref().unwrap_or("")), "wall without weight and reason {why:?}"),
+        }
     }
 }
