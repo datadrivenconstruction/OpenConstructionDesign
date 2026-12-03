@@ -2248,11 +2248,13 @@ pub fn overlay(app: &EditorApp, ctx: &egui::Context, area: egui::Rect) {
     let sh = &app.sh;
     let pad = kit::space::SM;
     // beside the card, not under it
-    let area = card::free_part(area);
+    let area = card::free_part(card::under_tabs(area));
+    // above the row of scale chips
+    let chips = crate::plan_hud::HUD_MARGIN + crate::plan_hud::CHIP_H + card::hud_lift(area);
     egui::Area::new(egui::Id::new("ddc.ai.legend"))
         .order(egui::Order::Middle)
         .pivot(egui::Align2::LEFT_BOTTOM)
-        .fixed_pos(area.left_bottom() + egui::vec2(pad, -pad))
+        .fixed_pos(area.left_bottom() + egui::vec2(pad, -pad - chips))
         .interactable(false)
         .show(ctx, |ui| plan_card::legend(ui, &sh.theme, &sh.cat, &plan));
     let before = preview::before_mode();
@@ -2297,7 +2299,9 @@ fn h_ask(a: &mut EditorApp) {
         } else if st.card.floating() {
             // Ctrl+J: open the folded card, then the input, then fold it again
             let n = st.log.len();
-            match card::ctrl_j(st.open, st.card.folded_now, st.composer_focused) {
+            // with no connection there is no input to go to: the key only opens and folds
+            let done = st.composer_focused || !st.active_ready();
+            match card::ctrl_j(st.open, st.card.folded_now, done) {
                 card::JKey::Open => st.set_open(a, true),
                 card::JKey::Expand => st.card.apply(card::Cmd::Expand, n),
                 card::JKey::Collapse => {
