@@ -752,14 +752,25 @@ fn a_planned_pipe_goes_round_a_stair_in_its_way() {
     }
 }
 
-/// Three storeys with no slabs, two washbasins on each.
+/// Three storeys with no slabs, on each a wall with two washbasins.
 fn bare_storeys() -> (Model, Vec<(i64, Vec<i64>)>) {
     let mut m = Model::open(":memory:").unwrap();
     let levels: Vec<i64> = (0..4)
         .map(|i| m.add_level(&format!("L{}", i + 1), 3.0 * f64::from(i)).unwrap())
         .collect();
+    let wt = m.add_wall_type("W200", &layer(0.2)).unwrap();
     let mut out = vec![];
     for l in &levels[..3] {
+        m.add_wall(&WallSpec {
+            a: (2.0, 3.9),
+            b: (10.0, 3.9),
+            level: *l,
+            base_offset: 0.0,
+            height: 2.8,
+            wall_type: wt,
+            offset0: None,
+        })
+        .unwrap();
         let fx = [4.0, 8.0].map(|x| place(&mut m, "Washbasin", "500", *l, (x, 4.0, 0.0), 0.0));
         out.push((*l, fx.to_vec()));
     }
