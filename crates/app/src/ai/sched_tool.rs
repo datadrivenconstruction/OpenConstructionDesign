@@ -246,12 +246,22 @@ mod tests {
         let bad = json!({"cat": "wall", "group_by": ["nope"]});
         let e = preset_of(&en, &ru, &bad).unwrap_err();
         assert!(e.contains("nope") && e.contains("valid keys") && e.contains("type"), "{e}");
+        assert!(!e.contains("group_by level"), "{e}");
         let bad = json!({"cat": "wall", "filters": {"zzz": "1"}});
         assert!(preset_of(&en, &ru, &bad).is_err());
         let bad = json!({"cat": "wall", "filters": ["x"]});
         assert!(preset_of(&en, &ru, &bad).is_err());
         let bad = json!({"cat": "nothing"});
         assert!(preset_of(&en, &ru, &bad).is_err());
+    }
+
+    #[test]
+    fn rejected_level_column_names_the_tool_that_groups_by_level() {
+        let (en, ru) = tables();
+        for a in [json!({"cat": "wall", "columns": ["id", "level"]}), json!({"cat": "wall", "group_by": ["Storey"]})] {
+            let e = preset_of(&en, &ru, &a).unwrap_err();
+            assert!(e.contains("valid keys") && e.contains("quantities and group_by level"), "{e}");
+        }
     }
 
     #[test]
