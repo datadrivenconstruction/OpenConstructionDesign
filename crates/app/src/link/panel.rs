@@ -39,9 +39,20 @@ impl Default for Tokens {
     }
 }
 
+/// A session whose model has not replaced the open one yet.
+struct Waiting {
+    session: Session,
+    /// The file to be opened; `None`: a new project.
+    file: Option<PathBuf>,
+    /// Model revision before the question.
+    before: u64,
+}
+
 #[derive(Default)]
 pub struct State {
     pub(super) session: Option<Session>,
+    /// Connected, while the unsaved work of another project keeps its model from opening.
+    waiting: Option<Box<Waiting>>,
     job: Option<Job>,
     /// The open question before a connection.
     pub(super) ask: Option<super::ask::Ask>,
@@ -202,7 +213,7 @@ pub(super) fn ask_resume(a: &mut EditorApp, work: PathBuf) {
 }
 
 fn start_open(a: &mut EditorApp, file: PathBuf, link: LinkFile) {
-    if a.erp.job.is_some() {
+    if busy(a) {
         a.sh.toasts.push(Level::Info, a.sh.cat.t("erp.busy"), None);
         return;
     }
@@ -220,7 +231,7 @@ fn start_open(a: &mut EditorApp, file: PathBuf, link: LinkFile) {
 }
 
 fn start_resume(a: &mut EditorApp, at: ErpUrl, project: String) {
-    if a.erp.job.is_some() {
+    if busy(a) {
         a.sh.toasts.push(Level::Info, a.sh.cat.t("erp.busy"), None);
         return;
     }
@@ -335,21 +346,19 @@ fn poll(a: &mut EditorApp, ctx: &egui::Context) {
     a.erp.job = None;
     match done {
         Done::Opened(Ok(o)) => {
-            let name = o.session.ctx.project.name.clone();
             crate::erp_panel::show(a);
             a.erp.erp_base = Some(o.session.linked.erp.base.clone());
-            a.erp.session = Some(o.session);
             a.erp.offer = None;
-            match o.model {
+            let before = a.ed.revision;
+            let w = Waiting { session: o.session, file: o.model, before };
+            match w.file.clone() {
                 Some(p) => {
-                    a.erp.seen = Some(p.clone());
                     crate::shell::project_seam::open_project(a, p);
+                    a.erp.waiting = Some(Box::new(w));
                 }
-                None => {
-                    crate::shell::project_seam::new_project(a, None);
-                }
+                None if crate::shell::project_seam::new_project(a, None) => adopt(a, w.session),
+                None => a.erp.waiting = Some(Box::new(w)),
             }
-            a.sh.toasts.push(Level::Info, a.sh.cat.tf("erp.connected", &[("name", &name)]), None);
         }
         Done::Resumed(Ok(s)) => {
             a.erp.erp_base = Some(s.linked.erp.base.clone());
@@ -372,6 +381,35 @@ fn poll(a: &mut EditorApp, ctx: &egui::Context) {
                 Err(e) => fail(a, &e),
             }
         }
+    }
+}
+
+fn adopt(a: &mut EditorApp, session: Session) {
+    let name = session.ctx.project.name.clone();
+    a.erp.seen = a.ed.project.path().map(Path::to_path_buf);
+    a.erp.offer = None;
+    a.erp.session = Some(session);
+    a.sh.toasts.push(Level::Info, a.sh.cat.tf("erp.connected", &[("name", &name)]), None);
+}
+
+/// The session starts once its model is the open one. When another project stays open, the
+/// session is dropped (which releases the lock): its Send would carry the wrong model.
+fn settle(a: &mut EditorApp) {
+    let Some(w) = &a.erp.waiting else { return };
+    let here = match &w.file {
+        Some(p) => a.ed.project.path() == Some(p.as_path()),
+        None => a.ed.revision != w.before && a.ed.project.path().is_none(),
+    };
+    if !here && a.project_ui.undecided() {
+        return;
+    }
+    let Some(w) = a.erp.waiting.take() else { return };
+    if here {
+        adopt(a, w.session);
+    } else {
+        drop(w);
+        let t = a.sh.cat.t("erp_ask.kept");
+        say(a, Level::Info, t);
     }
 }
 
@@ -435,7 +473,7 @@ pub(crate) fn linked(a: &EditorApp) -> bool {
 }
 
 pub(crate) fn busy(a: &EditorApp) -> bool {
-    a.erp.job.is_some()
+    a.erp.job.is_some() || a.erp.waiting.is_some()
 }
 
 /// What the user writes about the revision.
@@ -590,6 +628,7 @@ pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
 /// What a frame does besides drawing.
 pub(super) fn frame_work(a: &mut EditorApp, ctx: &egui::Context) {
     poll(a, ctx);
+    settle(a);
     watch_model(a);
     tick_retry(a, ctx);
 }

@@ -89,5 +89,6 @@
  "erp_ask.resume": "Der Editor öffnet das ERP-Projekt mit dem auf diesem Computer gespeicherten Zugangsschlüssel erneut.",
  "erp_ask.beat": "Während der Verbindung meldet der Editor dem ERP alle 2 Minuten, dass Sie bearbeiten. Trennen oder Schließen des Programms gibt das Projekt frei.",
  "erp_ask.no": "Nicht verbunden. Der Server wurde nicht kontaktiert.",
+ "erp_ask.kept": "Nicht verbunden: Ihr eigenes Projekt blieb geöffnet. Das ERP-Projekt wurde freigegeben.",
  "erp_ask.changed": "Der Link hat sich geändert. Prüfen Sie die Serveradresse erneut."
 }

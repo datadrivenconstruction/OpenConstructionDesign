@@ -184,3 +184,33 @@ fn the_window_shows_the_whole_address_in_every_language() {
         assert!(p.elided.is_empty(), "{lang:?}: {:?}", p.elided);
     }
 }
+
+/// Cancel keeps the user's own project: it must never be sent as the ERP project.
+#[test]
+fn unsaved_work_that_stays_open_is_not_linked() {
+    for discard in [false, true] {
+        let (erp, d) = (MockErp::start(), folder(&format!("kept{discard}")));
+        let f = link(&erp, &d);
+        let mut a = app(true);
+        let op = crate::editor::OpFn(Arc::new(|m: &mut ddc_model::Model| m.add_level("mine", 9.0).map(|_| ())));
+        a.ed.run_op(op).unwrap();
+        assert!(a.ed.is_dirty(), "unsaved work");
+        opened(&mut a, &f);
+        ask::answer(&mut a, true);
+        let ctx = egui::Context::default();
+        let end = Instant::now() + Duration::from_secs(60);
+        while !a.project_ui.modal() {
+            assert!(Instant::now() < end, "the unsaved work was never asked about");
+            panel::frame_work(&mut a, &ctx);
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        panel::frame_work(&mut a, &ctx);
+        assert!(!panel::linked(&a) && panel::blocked(&a).is_some(), "no sending while undecided");
+        crate::project_ui::answer_prompt(&mut a, discard);
+        wait(&mut a);
+        assert_eq!(panel::linked(&a), discard);
+        assert_eq!(panel::blocked(&a).is_none(), discard);
+        let freed = erp.state().requests.iter().any(|q| q.method == "DELETE" && q.path.contains("/lock"));
+        assert_eq!(freed, !discard, "the project is released when it did not open");
+    }
+}

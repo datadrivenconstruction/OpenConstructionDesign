@@ -89,5 +89,6 @@
  "erp_ask.resume": "El editor usará la clave de acceso guardada en este equipo para abrir de nuevo el proyecto ERP.",
  "erp_ask.beat": "Mientras hay conexión, el editor avisa al ERP cada 2 minutos de que usted está editando. Al desconectar o cerrar el programa se libera el proyecto.",
  "erp_ask.no": "Sin conexión. No se contactó con el servidor.",
+ "erp_ask.kept": "Sin conexión: su propio proyecto sigue abierto. El proyecto del ERP se ha liberado.",
  "erp_ask.changed": "El enlace ha cambiado. Compruebe de nuevo la dirección del servidor."
 }
