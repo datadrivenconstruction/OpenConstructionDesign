@@ -1261,6 +1261,11 @@ impl EditorApp {
         crate::rebar_ui::note_view_area(ctx, area);
         self.chrome.fold.canvas = Some(area);
         crate::ai::ui::overlay(self, ctx, area);
+        if std::env::var_os("OCD_SHOT_LINE").is_some() {
+            use crate::ai::ui::card::{offer_line, Line, LineButton};
+            let b = |l: &str| LineButton { label: l.into(), tip: l.into() };
+            offer_line("shot", Line { tone: ddc_ui::widgets::Tone::Warning, text: "Ready for ERP: 12 of 14".into(), buttons: vec![b("Show the 2"), b("Let the AI fill them")] });
+        }
         crate::ai::ui::card::frame(self, ctx, area);
         crate::quick::frame(self, ctx, area, &mut fire);
         self.panel_overlays(ctx, &ws, area, &t, &mut fire);
