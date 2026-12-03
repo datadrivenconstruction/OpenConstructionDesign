@@ -257,7 +257,10 @@ pub fn tips(app: &mut EditorApp, ctx: &egui::Context, area: egui::Rect) {
         Some(p) => p,
         // no room beside the messages: the deck comes back when they are gone
         None if !app.sh.toasts.live.is_empty() => return,
-        None => egui::pos2(area.right() - 340.0, area.top() + 12.0).max(area.left_top()),
+        None => {
+            let y = crate::top_stack::below_tabs(ctx, area.top() + 12.0);
+            egui::pos2(area.right() - 340.0, y).max(area.left_top())
+        }
     };
     egui::Area::new(deck)
         .order(ddc_ui::z::Z::Canvas.order())

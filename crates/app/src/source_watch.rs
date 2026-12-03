@@ -464,7 +464,7 @@ fn strip(a: &mut EditorApp, ctx: &egui::Context) {
     let busy = a.src.watch.update.is_some();
     // under the real ribbon: the view area of the last frame, else the nominal ribbon height
     let bar = ctx.data(|d| d.get_temp::<egui::Rect>(egui::Id::new(BAR_ID)));
-    let top = strip_anchor(a.chrome.fold.canvas, bar);
+    let top = crate::top_stack::below_tabs(ctx, strip_anchor(a.chrome.fold.canvas, bar));
     // centred over the view area, so the navigation cube in its corner stays clear
     let cx = a.chrome.fold.canvas.map_or_else(|| ctx.screen_rect().center().x, |c| c.center().x);
     let act = strip_ui(ctx, &a.sh.cat, &source, &name, &item, more, busy, egui::pos2(cx, top));
