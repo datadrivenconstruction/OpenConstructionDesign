@@ -422,7 +422,7 @@ pub const MORE_TABLES: [&str; 16] = [
 ];
 
 /// A row per element of `MORE_TABLES`: id, level, ty, name, mark. What spans levels or follows a
-/// host has no level, so a level filter for a move does not catch it.
+/// host has no level, so no level filter takes it, `level!=` neither.
 const MORE_SQL: [(&str, &str); 16] = [
     ("shaft", "SELECT id, level, '' ty, '' name, NULL mark FROM shaft ORDER BY id"),
     ("zone", "SELECT id, NULL level, '' ty, name, NULL mark FROM zone ORDER BY id"),

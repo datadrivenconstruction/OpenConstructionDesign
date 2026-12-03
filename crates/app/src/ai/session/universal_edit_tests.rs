@@ -287,6 +287,84 @@ fn a_filter_moves_and_deletes_the_kinds_outside_the_old_list_and_undo_restores()
     }
 }
 
+/// The fixture with the kinds it lacks and an empty level "Upper".
+fn with_upper() -> (Editor, std::collections::HashMap<&'static str, i64>) {
+    let (mut ed, ids) = every_kind();
+    ed.model.add_level("Upper", 30.0).unwrap();
+    ed.reload().unwrap();
+    (ed, ids)
+}
+
+#[test]
+fn an_element_without_a_level_passes_no_level_filter() {
+    let (ed, ids) = with_upper();
+    let here: String =
+        ed.model.sql().query_row("SELECT name FROM level WHERE id=?1", [ed.level], |r| r.get(0)).unwrap();
+    for filter in [
+        "level!=\"Upper\"".to_string(),
+        "not level=\"Upper\"".to_string(),
+        format!("not (level=\"Upper\" or not level=\"{here}\")"),
+    ] {
+        let listed = |kind: &str| {
+            let mut r = PureRun::of_editor(&ed, "uni_no_level");
+            let o = r.call("query_elements", &json!({"filter": format!("({filter}) and category={kind}")}));
+            o.text.contains(&format!("{kind}:{}\"", ids[kind]))
+        };
+        assert!(listed("raft") && listed("wall"), "{filter}");
+        for kind in ["zone", "grid", "ref_plane", "rebar_set", "analytical_adj", "toposolid"] {
+            assert!(!listed(kind), "{filter}: {kind}");
+        }
+    }
+}
+
+#[test]
+fn a_delete_by_another_level_keeps_what_has_no_level() {
+    let (mut ed, _) = with_upper();
+    let free = ["zone", "grid", "ref_plane", "toposolid"];
+    let before = free.map(|t| rows_of(&ed, t));
+    let mut r = PureRun::of_editor(&ed, "uni_del_level");
+    let kinds = "category=raft or category=zone or category=grid or category=ref_plane or category=toposolid";
+    let filter = format!("level!=\"Upper\" and ({kinds})");
+    let o = r.call("delete_elements", &json!({"title": "t", "target": {"filter": filter}}));
+    assert!(!o.is_error, "{}", o.text);
+    applied(&r, &mut ed);
+    assert!(rows_of(&ed, "raft").is_empty());
+    assert_eq!(free.map(|t| rows_of(&ed, t)), before);
+}
+
+#[test]
+fn a_move_by_filter_leaves_rebar_out_and_names_it() {
+    let (mut ed, ids) = every_kind();
+    let (bars, x0) = (rows_of(&ed, "rebar_set"), rows_of(&ed, "brace"));
+    let mut r = PureRun::of_editor(&ed, "uni_move_bars");
+    let target = json!({"filter": "category=brace or category=rebar_set"});
+    let o = r.call("move_elements", &json!({"title": "t", "target": target, "by": [1.5, 0.0, 0.0]}));
+    assert!(!o.is_error && o.text.contains("it follows its host"), "{}", o.text);
+    applied(&r, &mut ed);
+    assert_ne!(rows_of(&ed, "brace"), x0);
+    assert_eq!(rows_of(&ed, "rebar_set"), bars);
+    for target in [json!({"filter": "category=rebar_set"}), json!({"refs": [format!("rebar_set:{}", ids["rebar_set"])]})] {
+        let mut r = PureRun::of_editor(&ed, "uni_move_bars_only");
+        let o = r.call("move_elements", &json!({"title": "t", "target": target, "by": [1.5, 0.0, 0.0]}));
+        assert!(o.is_error, "{}", o.text);
+    }
+}
+
+#[test]
+fn a_rebar_mesh_angle_is_created_in_degrees() {
+    let fx = crate::geom_props::tests::fixture();
+    let (mut ed, ids) = (fx.ed, fx.ids);
+    let mut r = PureRun::of_editor(&ed, "uni_mesh_angle");
+    let o = r.call("describe_category", &json!({"cat": "rebar_set"}));
+    assert!(o.text.contains("angle degrees"), "{}", o.text);
+    let item = json!({"host": format!("floor:{}", ids["slab"]), "layout": "area", "type": "10", "angle": 45});
+    let o = r.call("create_elements", &json!({"title": "t", "cat": "rebar_set", "items": [item]}));
+    assert!(!o.is_error, "{}", o.text);
+    applied(&r, &mut ed);
+    let a = num(&ed, "SELECT angle FROM rebar_set WHERE host_kind='slab' AND host=?1", ids["slab"]);
+    assert!((a - std::f64::consts::FRAC_PI_4).abs() < 1e-9, "{a}");
+}
+
 #[test]
 fn a_refused_lift_names_the_host() {
     let fx = crate::geom_props::tests::fixture();

@@ -595,12 +595,19 @@ pub fn compile(
     let mut rows = vec![];
     let make = matches!(a, ModifyAct::MakeFamily { .. });
     let pin = matches!(a, ModifyAct::Pin(_));
+    // a filter also finds what only follows its host (rebar): left out and named, not a refusal
+    let named = matches!(target, Targets::Refs(_));
+    let mut left_out = vec![];
     for k in &keys {
         // masses and solids have no modify target (the capture reads the rows); a pin needs no
         // move target either: every kind the model can pin is lockable, levels included
         if make || (pin && target_of(k).is_none() && cx.ed.model.can_pin(k.table())) {
             rows.push((k.table(), k.id));
             cx.declared.insert((k.table().to_string(), k.id));
+            continue;
+        }
+        if !named && target_of(k).is_none() && super::rows::MORE_TABLES.contains(&k.table()) {
+            left_out.push(*k);
             continue;
         }
         let flip_ok = !matches!(a, ModifyAct::Flip { .. }) || flippable(&cx.ed.model, k)?;
@@ -610,6 +617,13 @@ pub fn compile(
         targets.push(t);
         rows.push((k.table(), k.id));
         cx.declared.insert((k.table().to_string(), k.id));
+    }
+    if let (true, Some(k)) = (rows.is_empty(), left_out.first()) {
+        return Err(PlanError(format!("{} cannot be changed by {}", k.text(), a.ui_command())));
+    }
+    for k in &left_out {
+        let why = format!("it follows its host: {} is not for it", a.ui_command());
+        cx.skips.push(super::rel_value::Skip { cat: k.cat.to_string(), id: k.id, why });
     }
     let one_wall = matches!(
         a,
