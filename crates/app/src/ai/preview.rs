@@ -1045,7 +1045,15 @@ fn paint_covered(p: &Painter, pane: Rect, set: &PreviewSet, ov: &Palette, centre
     if free == pane {
         return;
     }
-    let found = super::ui::card::tags(pane, free, set.boxes.values().take(2000).filter_map(centre));
+    let world = |b: &Aabb| {
+        let c = (b.min + b.max) * 0.5;
+        [c.x, c.y, c.z]
+    };
+    let found = super::ui::card::tags(
+        pane,
+        free,
+        set.boxes.values().take(2000).filter_map(|b| centre(b).map(|at| (at, world(b)))),
+    );
     let lum = |c: Color32| 0.299 * f32::from(c.r()) + 0.587 * f32::from(c.g()) + 0.114 * f32::from(c.b());
     let ink = if lum(ov.ai_created) > 140.0 { Color32::BLACK } else { Color32::WHITE };
     super::ui::card::paint_tags(p, &found, ov.ai_created, ink);

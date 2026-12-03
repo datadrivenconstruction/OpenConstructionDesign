@@ -448,6 +448,15 @@ impl Nav {
         true
     }
 
+    /// Smoothly centre the view on `at` in the part of `pane` the card leaves free; the distance stays.
+    pub fn centre_animated_in(&mut self, cam: &mut OrbitCamera, at: ddc_render::glam::Vec3, pane: egui::Rect) {
+        let d = crate::ai::ui::card::free_part(pane).center() - pane.center();
+        let mut to = cam.clone();
+        to.target = at;
+        to.pan(d.x, d.y, pane.height());
+        self.go(cam, to.pose());
+    }
+
     /// `fit_animated` into the part of `pane` the assistant card leaves free.
     pub fn fit_animated_in(&mut self, cam: &mut OrbitCamera, b: Option<Aabb>, aspect: f32, pane: egui::Rect) -> bool {
         let Some(b) = b else {

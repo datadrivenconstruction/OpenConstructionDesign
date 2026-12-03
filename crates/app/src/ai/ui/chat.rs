@@ -542,6 +542,21 @@ fn shortcuts(ui: &Ui, st: &mut PanelUi, cx: &Cx<'_>, f: &Facts, acts: &mut Vec<A
     {
         acts.push(Action::Cancel);
     }
+    // in the card, Esc with nothing to close or stop hands the focus back to the drawing
+    if st.card.in_card
+        && exact(Modifiers::NONE)
+        && card::esc_step(
+            egui::Popup::is_any_open(ui.ctx()),
+            st.attach.preview.is_some(),
+            f.busy || st.starting,
+            at.focus_in == Some(true),
+        ) == card::Esc::Blur
+        && ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape))
+    {
+        if let Some(id) = ui.memory(|m| m.focused()) {
+            ui.memory_mut(|m| m.surrender_focus(id));
+        }
+    }
 }
 
 /// What the frame knows of the keyboard for `logic::card_keys`.
