@@ -79,15 +79,18 @@ fn copied(c: &Ctx, items: &[(&str, i64)]) -> Arc<Clip> {
     Arc::new(c.ed.model.clip_copy_at(items, c.ed.level).unwrap())
 }
 
+fn tri_key(pos: &[[f32; 3]], t: [u32; 3]) -> Tri {
+    let mut k: Tri = t.map(|i| pos[i as usize].map(|v| (f64::from(v) * 1000.0).round() as i64));
+    k.sort_unstable();
+    k
+}
+
 fn tris(c: &mut Ctx) -> HashMap<Tri, i64> {
     let (sc, _) = compose_with(&mut c.ed, &mut c.cache);
     let mut out = HashMap::new();
     let mut add = |pos: &[[f32; 3]], tri: &[[u32; 3]]| {
         for t in tri {
-            let mut k: Tri =
-                t.map(|i| pos[i as usize].map(|v| (f64::from(v) * 1000.0).round() as i64));
-            k.sort_unstable();
-            *out.entry(k).or_insert(0) += 1;
+            *out.entry(tri_key(pos, *t)).or_insert(0) += 1;
         }
     };
     for m in &sc.meshes {
@@ -126,6 +129,32 @@ fn roof_heights(c: &Ctx, id: i64) -> (f64, f64) {
         .fold((f64::MAX, f64::MIN), |(lo, hi), p| {
             (lo.min(p.z), hi.max(p.z))
         })
+}
+
+/// The 3D view shows the whole copied roof, nothing above it, and downpipes down to the ground.
+fn roof_drawn(c: &mut Ctx, id: i64, before: &HashMap<Tri, i64>) -> Probe {
+    let after = tris(c);
+    let m = c.ed.model.roof_mesh(id).map_err(|e| e.to_string())?;
+    let z0 = c.ed.elevation;
+    let pos: Vec<[f32; 3]> = m
+        .positions
+        .iter()
+        .map(|p| [p.x as f32, p.y as f32, (p.z - z0) as f32])
+        .collect();
+    let keys: Vec<Tri> = m.triangles.iter().map(|t| tri_key(&pos, *t)).collect();
+    let missing = keys.iter().filter(|k| !after.contains_key(*k)).count();
+    if missing > 0 {
+        return Err(format!(
+            "{missing} of {} faces of the copy are not drawn",
+            keys.len()
+        ));
+    }
+    let (lo, hi) = heights(&after, before).ok_or("the copy has no body")?;
+    let top = roof_heights(c, id).1 - z0;
+    if (hi - top).abs() > 2e-3 || !(0.0..0.3).contains(&lo) {
+        return Err(format!("drawn z {lo}..{hi}, wanted the ground..{top}"));
+    }
+    Ok(())
 }
 
 /// What the copies must look like in the tables: their level and the host from the copied set.
@@ -247,6 +276,7 @@ fn check(f: &Family) -> Probe {
         if (a - lo - UP).abs() > 1e-6 || (b - hi - UP).abs() > 1e-6 {
             return Err(format!("z {a}..{b}, wanted {}..{}", lo + UP, hi + UP));
         }
+        roof_drawn(&mut c, new, &before)?;
     }
     c.ed.undo();
     if c.ed.model.content_hash().map_err(|e| e.to_string())? != hash {
