@@ -1,0 +1,54 @@
+name: speed-probe
+on:
+  push:
+    branches: [pick/speed-2b-time]
+permissions:
+  contents: read
+env:
+  CARGO_TERM_COLOR: never
+  CARGO_INCREMENTAL: "0"
+  CARGO_PROFILE_RELEASE_DEBUG: "0"
+  RUST_TOOLCHAIN: "1.95.0"
+  BASE: 89bf87b2db935f05dfb4e38ce6cf6e3a53a2d179
+jobs:
+  probe:
+    runs-on: windows-latest
+    timeout-minutes: 180
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 8
+      - name: toolchain
+        shell: bash
+        run: rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal && rustup default "$RUST_TOOLCHAIN"
+      - name: build both
+        shell: bash
+        run: |
+          set -eo pipefail
+          exe() { cargo test -p ddc-app --release --locked --test speed_two --no-run --message-format=json | jq -r 'select(.executable!=null and .target.name=="speed_two")|.executable' | tail -1; }
+          b=$(exe); test -n "$b"; cp "$b" B.exe
+          # A: the same probe on the code before the change
+          git checkout -q "$BASE" -- crates
+          a=$(exe); test -n "$a"; cp "$a" A.exe
+          git checkout -q "$GITHUB_SHA" -- crates
+          sha256sum A.exe B.exe; test "$(sha256sum < A.exe)" != "$(sha256sum < B.exe)"
+      - name: measure
+        shell: bash
+        run: |
+          go() { for i in 1 2 3 4 5; do for x in A B; do echo "== $1 $x $i"; SPEED_K=$2 SPEED_LEVELS=$3 SPEED_SETTLE=$4 SPEED_REPS=2 timeout 1200 ./$x.exe --ignored --nocapture 2>&1 | grep -E "ROW|INFO|panicked|error|test result"; done; done; }
+          { nproc; go 10k 70 1 6000; go 50k10 50 10 8000; } 2>&1 | tee speed.txt
+      - name: pictures
+        if: always()
+        shell: bash
+        run: |
+          mkdir -p shots
+          DDC_SHOT_DIR="$PWD/shots" cargo test -q -p ddc-app --release --locked --lib shots_warnings -- --ignored --nocapture 2>&1 | tail -30 | tee shots/log.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: speed
+          path: |
+            speed.txt
+            shots
+          retention-days: 14
