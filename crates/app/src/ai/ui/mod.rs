@@ -1831,7 +1831,7 @@ impl PanelUi {
             }
             Action::CheckInReview => {
                 self.modes.enter(modes::AiMode::Review, modes::base_of(app));
-                self.checks.run(&app.ed.model);
+                self.checks.run_on(&app.ed);
                 self.checks.norms.run(&app.ed.model);
             }
             Action::McpConfirm(on) => set_mcp_policy(app, on),
@@ -2302,7 +2302,21 @@ fn h_check(a: &mut EditorApp) {
         st.watch_project(a);
         st.set_open(a, true);
         st.tab = 1;
-        st.checks.run(&a.ed.model);
+        st.checks.run_on(&a.ed);
+    });
+}
+
+/// Opens the checks tab on the findings of the last kept run.
+pub(crate) fn show_checks(a: &mut EditorApp) {
+    with(|st| {
+        st.init(a);
+        st.watch_project(a);
+        if st.modes.cur.is_some() {
+            st.modes.leave();
+        }
+        st.set_open(a, true);
+        st.tab = 1;
+        st.checks.take_last();
     });
 }
 

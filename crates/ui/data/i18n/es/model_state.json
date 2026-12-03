@@ -1,0 +1,49 @@
+{
+ "ms.title": "Estado del modelo",
+ "ms.faults": "Fallos del modelo",
+ "ms.checks": "Comprobaciones",
+ "ms.ai": "Valores de la IA sin verificar",
+ "ms.erp": "Impide publicar en el ERP",
+ "ms.none": "Ninguno",
+ "ms.never": "Aún sin comprobar",
+ "ms.running": "Comprobando…",
+ "ms.at": "Comprobado {time}",
+ "ms.old": "Comprobado {time}. El modelo ha cambiado desde entonces.",
+ "ms.failed": "No se pudieron ejecutar las comprobaciones.",
+ "ms.run": "Comprobar el modelo",
+ "ms.again": "Comprobar de nuevo",
+ "ms.stop": "Cancelar",
+ "ms.stop.tip": "Detener las comprobaciones; el último resultado se conserva",
+ "ms.run.tip": "Ejecutar todas las comprobaciones sobre el modelo actual",
+ "ms.show": "Mostrar",
+ "ms.show.tip": "Abrir la lista de hallazgos",
+ "ms.show.never": "Aún no hay nada que mostrar: compruebe primero el modelo",
+ "ms.show.none": "No se encontró nada",
+ "ms.show.old": "El modelo ha cambiado: compruébelo de nuevo",
+ "ms.errors": {
+  "one": "# error",
+  "many": "# errores",
+  "other": "# errores"
+ },
+ "ms.warnings": {
+  "one": "# advertencia",
+  "many": "# advertencias",
+  "other": "# advertencias"
+ },
+ "ms.notes": {
+  "one": "# nota",
+  "many": "# notas",
+  "other": "# notas"
+ },
+ "ms.values": {
+  "one": "# valor",
+  "many": "# valores",
+  "other": "# valores"
+ },
+ "ms.findings": {
+  "one": "# hallazgo",
+  "many": "# hallazgos",
+  "other": "# hallazgos"
+ },
+ "job.title.checks": "Comprobación del modelo"
+}
