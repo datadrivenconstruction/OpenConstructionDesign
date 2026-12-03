@@ -50,6 +50,12 @@ static GEN: AtomicU64 = AtomicU64::new(1);
 /// One offscreen picture at a time: the egui renderer of the shared device is not per picture.
 static PAINTING: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
+/// Held for a whole offscreen picture. Every capture on the shared device takes it: the font
+/// atlas of one picture would replace that of another. Not reentrant.
+pub(crate) fn one_picture() -> std::sync::MutexGuard<'static, ()> {
+    PAINTING.lock().unwrap_or_else(|p| p.into_inner())
+}
+
 #[cfg(feature = "gui")]
 fn shared() -> Result<(u64, RenderState), String> {
     let mut s = SHARED.lock().unwrap_or_else(|p| p.into_inner());
@@ -198,7 +204,7 @@ fn capture(
     want: (u32, u32),
     mut step: impl FnMut(&mut EditorApp, &egui::Context, usize, egui::Rect),
 ) -> Result<(Vec<u8>, (u32, u32)), String> {
-    let _one = PAINTING.lock().unwrap_or_else(|p| p.into_inner());
+    let _one = one_picture();
     // an error left by an earlier picture is not this one's
     let _ = take_device_error();
     let r = capture_now(rs, app, want, &mut step);
