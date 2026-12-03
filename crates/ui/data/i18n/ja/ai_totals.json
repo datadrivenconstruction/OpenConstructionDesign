@@ -1,0 +1,53 @@
+{
+ "ai.totals.openings_out": "開口は控除済み",
+ "ai.totals.openings_in": "開口を含む",
+ "ai.totals.count": {
+  "other": "#個"
+ },
+ "ai.totals.not_measured": {
+  "other": "#個は面積も体積もありません"
+ },
+ "ai.totals.empty": "この結果の要素は現在モデルにありません",
+ "ai.totals.erp": "ERPに不足している情報",
+ "ai.totals.erp_ok": "ERPチェックで不足は見つかりませんでした",
+ "ai.totals.stops": "パッケージを止めます",
+ "ai.totals.note": "注意",
+ "ai.totals.go": "要素へ移動",
+ "ai.totals.go.tip": "この指摘の要素を選択してズーム",
+ "ai.totals.go.none": "これらの要素はビューで選択できません",
+ "ai.totals.more": {
+  "other": "ほか#件"
+ },
+ "ai.totals.assumed": "AIの仮定（未確認）",
+ "ai.params.empty": "ここで変更できる値がありません",
+ "ai.params.many": "この結果は要素が多すぎるため、ここでは変更できません。上限は{n}です",
+ "ai.params.hint": "スライダーを動かすとプレビューします。モデルは変わりません",
+ "ai.params.layer": "{type}: 層 {material}",
+ "ai.params.refused": "エディターが拒否しました: {e}",
+ "ai.params.waiting": "プレビューを更新中",
+ "ai.params.unwritten": "プレビューのみ。モデルには書き込まれていません",
+ "ai.params.apply": "適用",
+ "ai.params.apply.tip": "これらの値を1回の取り消し操作としてモデルに書き込む",
+ "ai.params.apply.none": "先にスライダーを動かしてください",
+ "ai.params.apply.choose": "先に他の壁の扱いを選んでください",
+ "ai.params.apply.refused": "エディターがこの値を拒否しました。変更するかリセットしてください",
+ "ai.params.reset": "リセット",
+ "ai.params.reset.tip": "これらの値とプレビューを破棄",
+ "ai.params.slider.tip": "ドラッグまたは矢印キー",
+ "ai.params.varies": "値が異なります",
+ "ai.params.varies.tip": "要素ごとに値が異なります。欄に入力するとすべてに設定されます",
+ "ai.params.bad_number": "数値ではありません",
+ "ai.params.field.tip": "値を入力してEnter",
+ "ai.params.ai_set": "AIの設定値: {v}",
+ "ai.params.shared": {
+  "other": "このタイプの他の壁#枚も変わります"
+ },
+ "ai.params.shared_stacks": {
+  "other": "このタイプを使う積層壁タイプ#個も変わります"
+ },
+ "ai.params.share_all": "すべて変更",
+ "ai.params.share_all.tip": "タイプ自体を変更: このタイプの壁すべてが新しい厚さになります",
+ "ai.params.share_new": "これら用の新しいタイプ",
+ "ai.params.share_new.tip": "この結果の壁用にタイプを複製します。他の壁は変わりません",
+ "ai.params.stale": "モデルが変わりました。値を確認して再度適用してください"
+}
