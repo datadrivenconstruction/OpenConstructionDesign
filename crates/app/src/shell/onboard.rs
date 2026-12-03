@@ -323,7 +323,7 @@ impl EditorApp {
     }
 
     /// The units to mark: those of the open project; on the start screen those of the next one.
-    pub(super) fn ob_units(&self) -> Units {
+    pub(super) fn ob_units(&self) -> crate::units::Units {
         if true {
             super::start_win::units_of_pref(&self.prefs.start_units)
         } else {
