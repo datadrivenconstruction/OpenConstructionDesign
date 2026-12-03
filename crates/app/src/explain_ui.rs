@@ -164,6 +164,7 @@ fn facts_with(ed: &Editor, s: Sel, cat: &Catalog, held: Option<&[ElementWarning]
         }
     }
     if matches!(s, Sel::Wall(_)) {
+        let held = held.filter(|_| ed.revision == u64::MAX);
         let own = if held.is_none() { ed.model.wall_warnings().unwrap_or_default() } else { vec![] };
         for w in held.unwrap_or(&own) {
             if w.table == table && w.id == id {

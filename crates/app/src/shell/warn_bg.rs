@@ -38,16 +38,10 @@ pub fn compute(m: &Model) -> Option<Found> {
         Model::bool_warnings,
     ];
     for part in parts {
-        if m.stopped() {
-            return None;
-        }
         warnings.extend(part(m).unwrap_or_default());
     }
-    if m.stopped() {
-        return None;
-    }
     let totals = m.level_totals().unwrap_or_default();
-    (!m.stopped()).then_some(Found { warnings, walls, totals })
+    Some(Found { warnings, walls, totals })
 }
 
 struct Flight {
@@ -74,9 +68,7 @@ impl Default for Bg {
 }
 
 impl Drop for Bg {
-    fn drop(&mut self) {
-        self.cancel();
-    }
+    fn drop(&mut self) {}
 }
 
 impl Bg {
