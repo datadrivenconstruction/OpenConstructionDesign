@@ -40,5 +40,7 @@
  "origin.unknown": "wala sa history",
  "origin.held": "Na-edit nang mano-mano: iniiwan ito ng muling pagpapatakbo ng recipe",
  "origin.rebuilt": "Binubuo itong muli ng muling pagpapatakbo ng recipe; i-edit ito nang mano-mano para panatilihin",
- "origin.ai_values": "Mga value na pinunan ng AI: {n}, hindi pa na-verify: {open}"
+ "origin.ai_values": "Mga value na pinunan ng AI: {n}, hindi pa na-verify: {open}",
+ "value_source.precise": "Mga AI family: bawat laki ay may binabanggit na pinagmulan",
+ "value_source.precise_hint": "Dapat sabihin ng AI assistant kung saan nanggaling ang bawat laki. Tinatanggihan ang family na wala nito."
 }

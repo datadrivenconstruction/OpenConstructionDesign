@@ -15,6 +15,8 @@
  "ai_modes.setup.connect": "เชื่อมต่อโมเดล",
  "ai_modes.setup.mcp": "เชื่อมต่อแอปอื่น",
  "ai_modes.setup.privacy": "คีย์อยู่ในที่เก็บความปลอดภัยของระบบ ไม่มีอะไรถูกส่งจนกว่าคุณจะส่งคำขอ",
+ "ai_modes.setup.by_hand": "ไม่มีโมเดล? คุณวาดบ้านเองทีละขั้นก็ได้",
+ "ai_modes.setup.house": "วาดบ้านหลังแรกของฉัน",
  "ai_modes.status.off": "ยังไม่ได้เชื่อมต่อโมเดล",
  "ai_modes.status.local": "เชื่อมต่อโมเดลในเครื่องแล้ว",
  "ai_modes.status.cloud": "เชื่อมต่อโมเดลแล้ว",

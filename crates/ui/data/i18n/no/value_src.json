@@ -40,5 +40,7 @@
  "origin.unknown": "ikke i historikken",
  "origin.held": "Redigert for hånd: en ny kjøring av oppskriften lar den stå som den er",
  "origin.rebuilt": "En ny kjøring av oppskriften bygger den på nytt; rediger den for hånd for å beholde den som den er",
- "origin.ai_values": "Verdier fylt ut av AI: {n}, ikke verifisert: {open}"
+ "origin.ai_values": "Verdier fylt ut av AI: {n}, ikke verifisert: {open}",
+ "value_source.precise": "AI-familier: hver størrelse oppgir kilden",
+ "value_source.precise_hint": "AI-assistenten må si hvor hver størrelse kommer fra. En familie uten dette avvises."
 }

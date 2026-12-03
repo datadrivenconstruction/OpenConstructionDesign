@@ -15,6 +15,8 @@
  "ai_modes.setup.connect": "Conectează un model",
  "ai_modes.setup.mcp": "Conectează alte aplicații",
  "ai_modes.setup.privacy": "Cheile rămân în depozitul securizat al sistemului. Nimic nu se trimite până nu trimiți o cerere.",
+ "ai_modes.setup.by_hand": "Nu ai un model? Poți desena și singur casa, pas cu pas.",
+ "ai_modes.setup.house": "Desenează prima mea casă",
  "ai_modes.status.off": "Model neconectat",
  "ai_modes.status.local": "Model local conectat",
  "ai_modes.status.cloud": "Model conectat",

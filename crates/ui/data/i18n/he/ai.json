@@ -313,6 +313,7 @@
  "ai.settings.bad_address": "הכתובת חייבת להתחיל ב-http:// או https://.",
  "ai.settings.base_url_hint": "https://api.example.com/v1",
  "ai.settings.model_hint": "שם מודל ה-AI, כפי שהשירות מציג אותו",
+ "ai.settings.model_pick": "בחרו מודל AI",
  "ai.settings.need_address": "הזן את כתובת השירות.",
  "ai.settings.need_header_name": "הזן את שם הכותרת שנושאת את המפתח.",
  "ai.settings.need_key": "הדבק את מפתח השירות.",

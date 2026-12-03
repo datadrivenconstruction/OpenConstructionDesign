@@ -15,6 +15,8 @@
  "ai_modes.setup.connect": "Verbind een model",
  "ai_modes.setup.mcp": "Andere apps verbinden",
  "ai_modes.setup.privacy": "Sleutels blijven in de beveiligde opslag van het systeem. Er wordt niets verzonden tot u een verzoek stuurt.",
+ "ai_modes.setup.by_hand": "Geen model? Je kunt het huis ook zelf tekenen, stap voor stap.",
+ "ai_modes.setup.house": "Teken mijn eerste huis",
  "ai_modes.status.off": "Model niet verbonden",
  "ai_modes.status.local": "Lokaal model verbonden",
  "ai_modes.status.cloud": "Model verbonden",

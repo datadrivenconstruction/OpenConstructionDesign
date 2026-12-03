@@ -5,5 +5,22 @@
  "tut.spreadsheet.title": "XLSX 电子表格 往返",
  "tut.spreadsheet.1": "点击下方的“导出到 XLSX 电子表格”：选择要包含的内容并保存工作簿。",
  "tut.spreadsheet.2": "在 XLSX 电子表格 中打开工作簿，修改单元格并保存。此处的预览会显示更改。",
- "tut.spreadsheet.3": "检查预览并点击“应用到模型”。Ctrl+Z 可撤销。"
+ "tut.spreadsheet.3": "检查预览并点击“应用到模型”。Ctrl+Z 可撤销。",
+ "tut.house.title": "你的第一栋房子",
+ "tut.house.1": "打开“按房间轮廓生成墙”。它会一次画出四面墙。",
+ "tut.house.2": "在平面图上拖出一个矩形，大小约一栋房子。",
+ "tut.house.3": "打开楼板。",
+ "tut.house.4": "点击四个外角，然后按 Enter。",
+ "tut.house.5": "打开门。",
+ "tut.house.6": "指向一面墙并点击。",
+ "tut.house.7": "打开窗。",
+ "tut.house.8": "在墙上放置 2 扇窗。",
+ "tut.house.9": "打开屋顶。点击四个外角，然后按 Enter。",
+ "tut.house.10": "在 3D 中查看你的房子。",
+ "tut.deliver.title": "图纸、PDF、IFC 与保存",
+ "tut.deliver.1": "创建图纸：选择纸张尺寸并确认。",
+ "tut.deliver.2": "把平面图放到图纸上。",
+ "tut.deliver.3": "把图纸保存为 PDF 文件。",
+ "tut.deliver.4": "把模型导出为 IFC 文件。",
+ "tut.deliver.5": "保存项目。"
 }

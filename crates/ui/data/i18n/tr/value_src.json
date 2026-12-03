@@ -40,5 +40,7 @@
  "origin.unknown": "geçmişte yok",
  "origin.held": "Elle düzenlendi: tarifin yeniden çalıştırılması bunu olduğu gibi bırakır",
  "origin.rebuilt": "Tarifin yeniden çalıştırılması bunu yeniden oluşturur; olduğu gibi kalması için elle düzenleyin",
- "origin.ai_values": "Yapay zekanın doldurduğu değerler: {n}, doğrulanmamış: {open}"
+ "origin.ai_values": "Yapay zekanın doldurduğu değerler: {n}, doğrulanmamış: {open}",
+ "value_source.precise": "Yapay zeka aileleri: her ölçü kaynağını belirtir",
+ "value_source.precise_hint": "Yapay zeka asistanı her ölçünün nereden geldiğini söylemelidir. Bunu yapmayan aile reddedilir."
 }

@@ -313,6 +313,7 @@
  "ai.settings.bad_address": "Η διεύθυνση πρέπει να ξεκινά με http:// ή https://.",
  "ai.settings.base_url_hint": "https://api.example.com/v1",
  "ai.settings.model_hint": "Όνομα του μοντέλου AI, όπως το εμφανίζει η υπηρεσία",
+ "ai.settings.model_pick": "Επιλέξτε μοντέλο AI",
  "ai.settings.need_address": "Εισαγάγετε τη διεύθυνση της υπηρεσίας.",
  "ai.settings.need_header_name": "Εισαγάγετε το όνομα της κεφαλίδας που μεταφέρει το κλειδί.",
  "ai.settings.need_key": "Επικολλήστε το κλειδί της υπηρεσίας.",

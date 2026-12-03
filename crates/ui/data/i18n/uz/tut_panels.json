@@ -5,5 +5,22 @@
  "tut.spreadsheet.title": "XLSX jadval bilan aylanma almashinuv",
  "tut.spreadsheet.1": "Quyidagi XLSX'ga eksport tugmasini bosing: nimani kiritishni tanlang va jadvalni saqlang.",
  "tut.spreadsheet.2": "Jadvalni XLSX'da oching, katakni o'zgartiring va saqlang. Bu yerdagi oldindan ko'rinish o'zgarishni ko'rsatadi.",
- "tut.spreadsheet.3": "Oldindan ko'rinishni tekshiring va Modelga qo'llash tugmasini bosing. Ctrl+Z uni bekor qiladi."
+ "tut.spreadsheet.3": "Oldindan ko'rinishni tekshiring va Modelga qo'llash tugmasini bosing. Ctrl+Z uni bekor qiladi.",
+ "tut.house.title": "Birinchi uyingiz",
+ "tut.house.1": "Xona konturi bo'yicha Devor vositasini yoqing. U bir vaqtda to'rtta devor chizadi.",
+ "tut.house.2": "Rejada taxminan uy kattaligida to'rtburchak torting.",
+ "tut.house.3": "Qavat vositasini yoqing.",
+ "tut.house.4": "To'rtta tashqi burchakni bosing, so'ng Enter tugmasini bosing.",
+ "tut.house.5": "Eshik vositasini yoqing.",
+ "tut.house.6": "Devorga ishora qilib bosing.",
+ "tut.house.7": "Deraza vositasini yoqing.",
+ "tut.house.8": "Devorlarga 2 ta deraza qo'ying.",
+ "tut.house.9": "Tom vositasini yoqing. To'rtta tashqi burchakni bosing, so'ng Enter tugmasini bosing.",
+ "tut.house.10": "Uyingizni 3D da ko'ring.",
+ "tut.deliver.title": "Varaq, PDF, IFC va saqlash",
+ "tut.deliver.1": "Varaq yarating: qog'oz o'lchamini tanlang va tasdiqlang.",
+ "tut.deliver.2": "Rejani varaqqa joylashtiring.",
+ "tut.deliver.3": "Varaqni PDF fayl sifatida saqlang.",
+ "tut.deliver.4": "Modelni IFC fayl sifatida eksport qiling.",
+ "tut.deliver.5": "Loyihani saqlang."
 }

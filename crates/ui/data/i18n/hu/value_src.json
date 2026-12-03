@@ -40,5 +40,7 @@
  "origin.unknown": "nincs az előzményekben",
  "origin.held": "Kézzel szerkesztve: a recept újrafuttatása érintetlenül hagyja",
  "origin.rebuilt": "A recept újrafuttatása újraépíti; szerkessze kézzel, hogy változatlan maradjon",
- "origin.ai_values": "AI által kitöltött értékek: {n}, nem ellenőrzött: {open}"
+ "origin.ai_values": "AI által kitöltött értékek: {n}, nem ellenőrzött: {open}",
+ "value_source.precise": "MI-családok: minden méret megnevezi a forrását",
+ "value_source.precise_hint": "Az MI-asszisztensnek meg kell mondania, honnan származik az egyes méretek értéke. Az ilyen adat nélküli családot elutasítja a rendszer."
 }

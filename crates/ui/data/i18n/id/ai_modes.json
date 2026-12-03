@@ -15,6 +15,8 @@
  "ai_modes.setup.connect": "Hubungkan model",
  "ai_modes.setup.mcp": "Hubungkan aplikasi lain",
  "ai_modes.setup.privacy": "Kunci tetap di penyimpanan aman sistem. Tidak ada yang dikirim sampai Anda mengirim permintaan.",
+ "ai_modes.setup.by_hand": "Tidak punya model? Anda juga bisa menggambar rumah sendiri, langkah demi langkah.",
+ "ai_modes.setup.house": "Gambar rumah pertama saya",
  "ai_modes.status.off": "Model belum terhubung",
  "ai_modes.status.local": "Model lokal terhubung",
  "ai_modes.status.cloud": "Model terhubung",

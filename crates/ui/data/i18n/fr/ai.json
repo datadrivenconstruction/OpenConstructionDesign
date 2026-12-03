@@ -313,6 +313,7 @@
  "ai.settings.bad_address": "L'adresse doit commencer par http:// ou https://.",
  "ai.settings.base_url_hint": "https://api.example.com/v1",
  "ai.settings.model_hint": "Nom du modèle IA, tel que le service le liste",
+ "ai.settings.model_pick": "Choisir un modèle IA",
  "ai.settings.need_address": "Saisissez l'adresse du service.",
  "ai.settings.need_header_name": "Saisissez le nom de l'en-tête qui porte la clé.",
  "ai.settings.need_key": "Collez la clé du service.",

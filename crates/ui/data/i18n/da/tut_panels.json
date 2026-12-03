@@ -5,5 +5,22 @@
  "tut.spreadsheet.title": "Rundtur med regneark",
  "tut.spreadsheet.1": "Tryk på Eksportér til regneark nedenfor: vælg hvad der skal med, og gem projektmappen.",
  "tut.spreadsheet.2": "Åbn projektmappen i regnearksprogrammet, ændr en celle og gem den. Forhåndsvisningen her viser ændringen.",
- "tut.spreadsheet.3": "Kontrollér forhåndsvisningen og tryk på Anvend på model. Ctrl+Z fortryder det."
+ "tut.spreadsheet.3": "Kontrollér forhåndsvisningen og tryk på Anvend på model. Ctrl+Z fortryder det.",
+ "tut.house.title": "Dit første hus",
+ "tut.house.1": "Slå Vægge efter rumomrids til. Den tegner fire vægge på én gang.",
+ "tut.house.2": "Træk et rektangel på planen, omtrent på størrelse med et hus.",
+ "tut.house.3": "Slå Gulv til.",
+ "tut.house.4": "Klik på de fire ydre hjørner, og tryk derefter på Enter.",
+ "tut.house.5": "Slå Dør til.",
+ "tut.house.6": "Peg på en væg og klik.",
+ "tut.house.7": "Slå Vindue til.",
+ "tut.house.8": "Placer 2 vinduer i væggene.",
+ "tut.house.9": "Slå Tag til. Klik på de fire ydre hjørner, og tryk derefter på Enter.",
+ "tut.house.10": "Se dit hus i 3D.",
+ "tut.deliver.title": "Ark, PDF, IFC og lagring",
+ "tut.deliver.1": "Opret et ark: vælg en papirstørrelse og bekræft.",
+ "tut.deliver.2": "Placer planen på arket.",
+ "tut.deliver.3": "Gem arket som en PDF-fil.",
+ "tut.deliver.4": "Eksportér modellen som en IFC-fil.",
+ "tut.deliver.5": "Gem projektet."
 }

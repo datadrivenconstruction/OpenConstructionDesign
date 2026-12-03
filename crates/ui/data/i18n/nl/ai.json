@@ -313,6 +313,7 @@
  "ai.settings.bad_address": "Het adres moet beginnen met http:// of https://.",
  "ai.settings.base_url_hint": "https://api.example.com/v1",
  "ai.settings.model_hint": "Naam van het AI-model, zoals de service die vermeldt",
+ "ai.settings.model_pick": "Kies een AI-model",
  "ai.settings.need_address": "Voer het adres van de service in.",
  "ai.settings.need_header_name": "Voer de naam in van de kop die de sleutel draagt.",
  "ai.settings.need_key": "Plak de sleutel van de service.",

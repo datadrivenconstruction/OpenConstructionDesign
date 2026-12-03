@@ -15,6 +15,8 @@
  "ai_modes.setup.connect": "Модельді қосу",
  "ai_modes.setup.mcp": "Басқа қолданбаларды қосу",
  "ai_modes.setup.privacy": "Кілттер жүйенің қауіпсіз қоймасында қалады. Сұраныс жібергенше ештеңе жіберілмейді.",
+ "ai_modes.setup.by_hand": "Модель жоқ па? Үйді өзіңіз де қадам-қадаммен сыза аласыз.",
+ "ai_modes.setup.house": "Алғашқы үйімді сызу",
  "ai_modes.status.off": "Модель қосылмаған",
  "ai_modes.status.local": "Жергілікті модель қосылған",
  "ai_modes.status.cloud": "Модель қосылған",

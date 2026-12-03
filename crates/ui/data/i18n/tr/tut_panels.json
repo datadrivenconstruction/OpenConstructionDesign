@@ -5,5 +5,22 @@
  "tut.spreadsheet.title": "XLSX tablosu ile gidiş-dönüş",
  "tut.spreadsheet.1": "Aşağıdaki XLSX'e aktar düğmesine basın: neyin dahil edileceğini seçin ve çalışma kitabını kaydedin.",
  "tut.spreadsheet.2": "Çalışma kitabını XLSX'de açın, bir hücreyi değiştirip kaydedin. Buradaki önizleme değişikliği gösterir.",
- "tut.spreadsheet.3": "Önizlemeyi kontrol edin ve Modele uygula'ya basın. Geri almak için Ctrl+Z."
+ "tut.spreadsheet.3": "Önizlemeyi kontrol edin ve Modele uygula'ya basın. Geri almak için Ctrl+Z.",
+ "tut.house.title": "İlk eviniz",
+ "tut.house.1": "Oda konturundan Duvar aracını açın. Dört duvarı birden çizer.",
+ "tut.house.2": "Planda yaklaşık bir ev büyüklüğünde bir dikdörtgen sürükleyin.",
+ "tut.house.3": "Döşeme aracını açın.",
+ "tut.house.4": "Dört dış köşeye tıklayın, sonra Enter'a basın.",
+ "tut.house.5": "Kapı aracını açın.",
+ "tut.house.6": "Bir duvarı gösterip tıklayın.",
+ "tut.house.7": "Pencere aracını açın.",
+ "tut.house.8": "Duvarlara 2 pencere yerleştirin.",
+ "tut.house.9": "Çatı aracını açın. Dört dış köşeye tıklayın, sonra Enter'a basın.",
+ "tut.house.10": "Evinize 3D olarak bakın.",
+ "tut.deliver.title": "Sayfa, PDF, IFC ve kaydetme",
+ "tut.deliver.1": "Sayfa oluşturun: kâğıt boyutunu seçin ve onaylayın.",
+ "tut.deliver.2": "Planı sayfaya yerleştirin.",
+ "tut.deliver.3": "Sayfayı PDF dosyası olarak kaydedin.",
+ "tut.deliver.4": "Modeli IFC dosyası olarak dışa aktarın.",
+ "tut.deliver.5": "Projeyi kaydedin."
 }

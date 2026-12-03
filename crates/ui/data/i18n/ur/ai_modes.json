@@ -15,6 +15,8 @@
  "ai_modes.setup.connect": "ماڈل کنیکٹ کریں",
  "ai_modes.setup.mcp": "دیگر ایپس کنیکٹ کریں",
  "ai_modes.setup.privacy": "کلیدیں سسٹم کے محفوظ اسٹور میں رہتی ہیں۔ درخواست بھیجنے تک کچھ نہیں جاتا۔",
+ "ai_modes.setup.by_hand": "ماڈل نہیں ہے؟ آپ گھر خود بھی قدم بہ قدم بنا سکتے ہیں۔",
+ "ai_modes.setup.house": "میرا پہلا گھر بنائیں",
  "ai_modes.status.off": "ماڈل منسلک نہیں",
  "ai_modes.status.local": "مقامی ماڈل منسلک",
  "ai_modes.status.cloud": "ماڈل منسلک",

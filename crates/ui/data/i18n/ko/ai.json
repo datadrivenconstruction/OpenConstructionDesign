@@ -313,6 +313,7 @@
  "ai.settings.bad_address": "주소는 http:// 또는 https://로 시작해야 합니다.",
  "ai.settings.base_url_hint": "https://api.example.com/v1",
  "ai.settings.model_hint": "서비스가 나열하는 AI 모델 이름",
+ "ai.settings.model_pick": "AI 모델 선택",
  "ai.settings.need_address": "서비스 주소를 입력하세요.",
  "ai.settings.need_header_name": "키를 담을 헤더 이름을 입력하세요.",
  "ai.settings.need_key": "서비스 키를 붙여넣으세요.",

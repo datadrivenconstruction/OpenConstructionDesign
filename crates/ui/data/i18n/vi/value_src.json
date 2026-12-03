@@ -40,5 +40,7 @@
  "origin.unknown": "không có trong lịch sử",
  "origin.held": "Đã sửa thủ công: chạy lại công thức sẽ giữ nguyên",
  "origin.rebuilt": "Chạy lại công thức sẽ dựng lại nó; hãy sửa thủ công để giữ nguyên",
- "origin.ai_values": "Giá trị do AI điền: {n}, chưa xác minh: {open}"
+ "origin.ai_values": "Giá trị do AI điền: {n}, chưa xác minh: {open}",
+ "value_source.precise": "Họ đối tượng AI: mỗi kích thước nêu rõ nguồn",
+ "value_source.precise_hint": "Trợ lý AI phải nói mỗi kích thước đến từ đâu. Họ đối tượng không có điều này sẽ bị từ chối."
 }

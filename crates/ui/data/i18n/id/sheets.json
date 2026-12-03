@@ -28,5 +28,6 @@
  "sheets.err.cut": "Tinggi potong harus berupa angka yang valid",
  "sheets.err.position": "Posisi di lembar harus berupa angka yang valid",
  "sheets.err.crop": "Crop harus berupa kotak yang tidak kosong",
- "sheets.err.single_view": "Viewport harus menampilkan tepat satu tampilan"
+ "sheets.err.single_view": "Viewport harus menampilkan tepat satu tampilan",
+ "sheets.new.empty_hint": "Lembar baru masih kosong: Anda menempatkan tampilan sendiri. Atau buat semua lembar sekaligus, lengkap dengan denah, potongan, dan tampilan."
 }

@@ -5,5 +5,22 @@
  "tut.spreadsheet.title": "Cyklus přes tabulkový sešit",
  "tut.spreadsheet.1": "Stiskněte Exportovat do tabulkového sešitu níže: vyberte, co zahrnout, a sešit uložte.",
  "tut.spreadsheet.2": "Otevřete sešit v tabulkovém procesoru, změňte buňku a uložte. Náhled zde ukáže změnu.",
- "tut.spreadsheet.3": "Zkontrolujte náhled a stiskněte Použít v modelu. Ctrl+Z to vrátí."
+ "tut.spreadsheet.3": "Zkontrolujte náhled a stiskněte Použít v modelu. Ctrl+Z to vrátí.",
+ "tut.house.title": "Váš první dům",
+ "tut.house.1": "Zapněte Stěny podle obrysu místnosti. Nakreslí čtyři stěny najednou.",
+ "tut.house.2": "Přetáhněte v plánu obdélník, zhruba velký jako dům.",
+ "tut.house.3": "Zapněte Podlaha.",
+ "tut.house.4": "Klikněte na čtyři vnější rohy, pak stiskněte Enter.",
+ "tut.house.5": "Zapněte Dveře.",
+ "tut.house.6": "Najeďte na stěnu a klikněte.",
+ "tut.house.7": "Zapněte Okno.",
+ "tut.house.8": "Umístěte do stěn 2 okna.",
+ "tut.house.9": "Zapněte Střecha. Klikněte na čtyři vnější rohy, pak stiskněte Enter.",
+ "tut.house.10": "Prohlédněte si svůj dům ve 3D.",
+ "tut.deliver.title": "List, PDF, IFC a uložení",
+ "tut.deliver.1": "Vytvořte list: vyberte velikost papíru a potvrďte.",
+ "tut.deliver.2": "Umístěte plán na list.",
+ "tut.deliver.3": "Uložte list jako soubor PDF.",
+ "tut.deliver.4": "Exportujte model jako soubor IFC.",
+ "tut.deliver.5": "Uložte projekt."
 }

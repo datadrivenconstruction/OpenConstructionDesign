@@ -40,5 +40,7 @@
  "origin.unknown": "tidak ada dalam riwayat",
  "origin.held": "Diedit manual: menjalankan ulang resep membiarkannya apa adanya",
  "origin.rebuilt": "Menjalankan ulang resep membangunnya kembali; edit manual untuk mempertahankannya",
- "origin.ai_values": "Nilai yang diisi AI: {n}, belum diverifikasi: {open}"
+ "origin.ai_values": "Nilai yang diisi AI: {n}, belum diverifikasi: {open}",
+ "value_source.precise": "Famili AI: setiap ukuran menyebut sumbernya",
+ "value_source.precise_hint": "Asisten AI harus menyebut asal setiap ukuran. Famili tanpa itu ditolak."
 }

@@ -5,5 +5,22 @@
  "tut.spreadsheet.title": "Rundtur via regneark",
  "tut.spreadsheet.1": "Trykk Eksporter til regneark nedenfor: velg hva som skal med, og lagre arbeidsboken.",
  "tut.spreadsheet.2": "Åpne arbeidsboken i regnearkprogrammet, endre en celle og lagre. Forhåndsvisningen her viser endringen.",
- "tut.spreadsheet.3": "Kontroller forhåndsvisningen og trykk Bruk på modellen. Ctrl+Z angrer."
+ "tut.spreadsheet.3": "Kontroller forhåndsvisningen og trykk Bruk på modellen. Ctrl+Z angrer.",
+ "tut.house.title": "Ditt første hus",
+ "tut.house.1": "Slå på Vegg etter romkontur. Den tegner fire vegger samtidig.",
+ "tut.house.2": "Dra et rektangel på planet, omtrent så stort som et hus.",
+ "tut.house.3": "Slå på Gulv.",
+ "tut.house.4": "Klikk på de fire ytre hjørnene, og trykk deretter Enter.",
+ "tut.house.5": "Slå på Dør.",
+ "tut.house.6": "Pek på en vegg og klikk.",
+ "tut.house.7": "Slå på Vindu.",
+ "tut.house.8": "Plasser 2 vinduer i vegger.",
+ "tut.house.9": "Slå på Takflate. Klikk på de fire ytre hjørnene, og trykk deretter Enter.",
+ "tut.house.10": "Se huset ditt i 3D.",
+ "tut.deliver.title": "Ark, PDF, IFC og lagring",
+ "tut.deliver.1": "Lag et ark: velg papirstørrelse og bekreft.",
+ "tut.deliver.2": "Plasser planen på arket.",
+ "tut.deliver.3": "Lagre arket som en PDF-fil.",
+ "tut.deliver.4": "Eksporter modellen som en IFC-fil.",
+ "tut.deliver.5": "Lagre prosjektet."
 }

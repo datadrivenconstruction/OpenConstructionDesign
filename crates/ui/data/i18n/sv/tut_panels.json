@@ -5,5 +5,22 @@
  "tut.spreadsheet.title": "Tur och retur via kalkylblad",
  "tut.spreadsheet.1": "Tryck på Exportera till kalkylblad nedan: välj vad som ska ingå och spara arbetsboken.",
  "tut.spreadsheet.2": "Öppna arbetsboken i kalkylprogrammet, ändra en cell och spara. Förhandsvisningen här visar ändringen.",
- "tut.spreadsheet.3": "Kontrollera förhandsvisningen och tryck på Tillämpa på modellen. Ctrl+Z ångrar."
+ "tut.spreadsheet.3": "Kontrollera förhandsvisningen och tryck på Tillämpa på modellen. Ctrl+Z ångrar.",
+ "tut.house.title": "Ditt första hus",
+ "tut.house.1": "Slå på Vägg efter rumskontur. Den ritar fyra väggar på en gång.",
+ "tut.house.2": "Dra en rektangel i planen, ungefär lika stor som ett hus.",
+ "tut.house.3": "Slå på Golv.",
+ "tut.house.4": "Klicka på de fyra yttre hörnen och tryck sedan på Enter.",
+ "tut.house.5": "Slå på Dörr.",
+ "tut.house.6": "Peka på en vägg och klicka.",
+ "tut.house.7": "Slå på Fönster.",
+ "tut.house.8": "Placera 2 fönster i väggarna.",
+ "tut.house.9": "Slå på Tak. Klicka på de fyra yttre hörnen och tryck sedan på Enter.",
+ "tut.house.10": "Titta på ditt hus i 3D.",
+ "tut.deliver.title": "Blad, PDF, IFC och sparande",
+ "tut.deliver.1": "Skapa ett blad: välj pappersstorlek och bekräfta.",
+ "tut.deliver.2": "Placera planen på bladet.",
+ "tut.deliver.3": "Spara bladet som en PDF-fil.",
+ "tut.deliver.4": "Exportera modellen som en IFC-fil.",
+ "tut.deliver.5": "Spara projektet."
 }

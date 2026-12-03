@@ -15,6 +15,8 @@
  "ai_modes.setup.connect": "Modell csatlakoztatása",
  "ai_modes.setup.mcp": "Más alkalmazások csatlakoztatása",
  "ai_modes.setup.privacy": "A kulcsok a rendszer biztonságos tárolójában maradnak. Semmi nem megy el, amíg nem küld kérést.",
+ "ai_modes.setup.by_hand": "Nincs modell? A házat magad is megrajzolhatod, lépésről lépésre.",
+ "ai_modes.setup.house": "Az első házam megrajzolása",
  "ai_modes.status.off": "Modell nincs csatlakoztatva",
  "ai_modes.status.local": "Helyi modell csatlakoztatva",
  "ai_modes.status.cloud": "Modell csatlakoztatva",

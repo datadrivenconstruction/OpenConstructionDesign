@@ -40,5 +40,7 @@
  "origin.unknown": "není v historii",
  "origin.held": "Upraveno ručně: opětovné spuštění receptu to nechá beze změny",
  "origin.rebuilt": "Opětovné spuštění receptu to znovu sestaví; upravte to ručně, aby to zůstalo beze změny",
- "origin.ai_values": "Hodnoty vyplněné AI: {n}, neověřeno: {open}"
+ "origin.ai_values": "Hodnoty vyplněné AI: {n}, neověřeno: {open}",
+ "value_source.precise": "AI rodiny: každý rozměr uvádí svůj zdroj",
+ "value_source.precise_hint": "AI asistent musí uvést, odkud každý rozměr pochází. Rodina bez toho je odmítnuta."
 }

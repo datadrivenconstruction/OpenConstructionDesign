@@ -28,5 +28,6 @@
  "sheets.err.cut": "Výška řezu musí být konečné číslo",
  "sheets.err.position": "Pozice na listu musí být konečné číslo",
  "sheets.err.crop": "Oříznutí musí být neprázdný obdélník",
- "sheets.err.single_view": "Výřez musí zobrazovat přesně jeden pohled"
+ "sheets.err.single_view": "Výřez musí zobrazovat přesně jeden pohled",
+ "sheets.new.empty_hint": "Nový list je prázdný: pohledy umísťujete sami. Nebo vytvořte všechny listy najednou, s plány, řezy a pohledy."
 }

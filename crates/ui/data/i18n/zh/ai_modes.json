@@ -15,6 +15,8 @@
  "ai_modes.setup.connect": "连接模型",
  "ai_modes.setup.mcp": "连接其他应用",
  "ai_modes.setup.privacy": "密钥保存在系统的安全存储中。在您发送请求之前，不会发送任何内容。",
+ "ai_modes.setup.by_hand": "没有模型？你也可以一步一步亲手画房子。",
+ "ai_modes.setup.house": "绘制我的第一栋房子",
  "ai_modes.status.off": "模型未连接",
  "ai_modes.status.local": "本地模型已连接",
  "ai_modes.status.cloud": "模型已连接",

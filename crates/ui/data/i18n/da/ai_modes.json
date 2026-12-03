@@ -15,6 +15,8 @@
  "ai_modes.setup.connect": "Forbind en model",
  "ai_modes.setup.mcp": "Forbind andre apps",
  "ai_modes.setup.privacy": "Nøgler bliver i systemets sikre lager. Intet sendes, før du sender en anmodning.",
+ "ai_modes.setup.by_hand": "Ingen model? Du kan også selv tegne huset, trin for trin.",
+ "ai_modes.setup.house": "Tegn mit første hus",
  "ai_modes.status.off": "Model ikke forbundet",
  "ai_modes.status.local": "Lokal model forbundet",
  "ai_modes.status.cloud": "Model forbundet",

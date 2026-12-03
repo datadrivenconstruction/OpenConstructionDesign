@@ -5,5 +5,22 @@
  "tut.spreadsheet.title": "Ikot sa XLSX",
  "tut.spreadsheet.1": "Pindutin ang I-export sa spreadsheet na XLSX sa ibaba: piliin kung ano ang isasama at i-save ang workbook.",
  "tut.spreadsheet.2": "Buksan ang workbook sa spreadsheet na XLSX, baguhin ang isang cell at i-save. Ipinapakita ng preview dito ang pagbabago.",
- "tut.spreadsheet.3": "Suriin ang preview at pindutin ang Ilapat sa model. Ctrl+Z para i-undo."
+ "tut.spreadsheet.3": "Suriin ang preview at pindutin ang Ilapat sa model. Ctrl+Z para i-undo.",
+ "tut.house.title": "Ang iyong unang bahay",
+ "tut.house.1": "I-on ang Pader ayon sa balangkas ng silid. Apat na pader ang iginuguhit nito nang sabay.",
+ "tut.house.2": "Mag-drag ng parihaba sa plano, halos kasinlaki ng bahay.",
+ "tut.house.3": "I-on ang Sahig.",
+ "tut.house.4": "I-click ang apat na panlabas na sulok, saka pindutin ang Enter.",
+ "tut.house.5": "I-on ang Pinto.",
+ "tut.house.6": "Ituro ang isang pader at i-click.",
+ "tut.house.7": "I-on ang Bintana.",
+ "tut.house.8": "Maglagay ng 2 bintana sa mga pader.",
+ "tut.house.9": "I-on ang Bubong. I-click ang apat na panlabas na sulok, saka pindutin ang Enter.",
+ "tut.house.10": "Tingnan ang bahay mo sa 3D.",
+ "tut.deliver.title": "Sheet, PDF, IFC at pag-save",
+ "tut.deliver.1": "Gumawa ng sheet: pumili ng laki ng papel at kumpirmahin.",
+ "tut.deliver.2": "Ilagay ang plano sa sheet.",
+ "tut.deliver.3": "I-save ang sheet bilang PDF file.",
+ "tut.deliver.4": "I-export ang model bilang IFC file.",
+ "tut.deliver.5": "I-save ang proyekto."
 }

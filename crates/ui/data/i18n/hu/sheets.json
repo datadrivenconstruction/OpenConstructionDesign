@@ -28,5 +28,6 @@
  "sheets.err.cut": "A vágási magasságnak véges számnak kell lennie",
  "sheets.err.position": "A lapon lévő pozíciónak véges számnak kell lennie",
  "sheets.err.crop": "A kivágásnak nem üres téglalapnak kell lennie",
- "sheets.err.single_view": "A nézetablaknak pontosan egy nézetet kell mutatnia"
+ "sheets.err.single_view": "A nézetablaknak pontosan egy nézetet kell mutatnia",
+ "sheets.new.empty_hint": "Az új lap üres: a nézeteket te helyezed el. Vagy készítsd el az összes lapot egyszerre, alaprajzokkal, metszetekkel és nézetekkel."
 }

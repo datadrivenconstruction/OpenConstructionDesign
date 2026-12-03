@@ -28,5 +28,6 @@
  "sheets.err.cut": "Snitthøyden må være et endelig tall",
  "sheets.err.position": "Posisjonen på arket må være et endelig tall",
  "sheets.err.crop": "Utsnittet må være en ikke-tom boks",
- "sheets.err.single_view": "Visningsvinduet må vise nøyaktig én visning"
+ "sheets.err.single_view": "Visningsvinduet må vise nøyaktig én visning",
+ "sheets.new.empty_hint": "Det nye arket er tomt: du plasserer visningene selv. Eller lag alle arkene på én gang, med plan, snitt og visninger."
 }

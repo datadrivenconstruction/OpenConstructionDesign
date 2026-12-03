@@ -5,5 +5,22 @@
  "tut.spreadsheet.title": "XLSX 스프레드시트 왕복 작업",
  "tut.spreadsheet.1": "아래의 내보내기를 누르세요: 포함할 항목을 선택하고 통합 문서를 저장합니다.",
  "tut.spreadsheet.2": "XLSX 스프레드시트에서 통합 문서를 열고 셀을 변경한 뒤 저장하세요. 여기의 미리보기에 변경 사항이 표시됩니다.",
- "tut.spreadsheet.3": "미리보기를 확인하고 모델에 적용을 누르세요. Ctrl+Z로 실행 취소합니다."
+ "tut.spreadsheet.3": "미리보기를 확인하고 모델에 적용을 누르세요. Ctrl+Z로 실행 취소합니다.",
+ "tut.house.title": "첫 번째 집",
+ "tut.house.1": "실 윤곽에 따른 벽 도구를 켜십시오. 벽 4개를 한 번에 그립니다.",
+ "tut.house.2": "평면에서 사각형을 드래그하십시오. 집 크기 정도면 됩니다.",
+ "tut.house.3": "바닥 도구를 켜십시오.",
+ "tut.house.4": "바깥쪽 모서리 네 곳을 클릭한 다음 Enter를 누르십시오.",
+ "tut.house.5": "문 도구를 켜십시오.",
+ "tut.house.6": "벽을 가리키고 클릭하십시오.",
+ "tut.house.7": "창 도구를 켜십시오.",
+ "tut.house.8": "벽에 창 2개를 배치하십시오.",
+ "tut.house.9": "지붕 도구를 켜십시오. 바깥쪽 모서리 네 곳을 클릭한 다음 Enter를 누르십시오.",
+ "tut.house.10": "내 집을 3D로 확인하십시오.",
+ "tut.deliver.title": "시트, PDF, IFC 및 저장",
+ "tut.deliver.1": "시트를 만드십시오. 용지 크기를 선택하고 확인합니다.",
+ "tut.deliver.2": "평면을 시트에 배치하십시오.",
+ "tut.deliver.3": "시트를 PDF 파일로 저장하십시오.",
+ "tut.deliver.4": "모델을 IFC 파일로 내보내십시오.",
+ "tut.deliver.5": "프로젝트를 저장하십시오."
 }

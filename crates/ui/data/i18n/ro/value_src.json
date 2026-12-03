@@ -40,5 +40,7 @@
  "origin.unknown": "nu se află în istoric",
  "origin.held": "Editat manual: o nouă rulare a rețetei îl lasă neschimbat",
  "origin.rebuilt": "O nouă rulare a rețetei îl reconstruiește; editați-l manual pentru a-l păstra",
- "origin.ai_values": "Valori completate de AI: {n}, neverificate: {open}"
+ "origin.ai_values": "Valori completate de AI: {n}, neverificate: {open}",
+ "value_source.precise": "Familii AI: fiecare dimensiune indică sursa",
+ "value_source.precise_hint": "Asistentul AI trebuie să spună de unde provine fiecare dimensiune. O familie fără asta este refuzată."
 }

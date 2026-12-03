@@ -40,5 +40,7 @@
  "origin.unknown": "nije u povijesti",
  "origin.held": "Uređeno ručno: ponovno pokretanje recepta ostavlja ga kakav jest",
  "origin.rebuilt": "Ponovno pokretanje recepta ponovno ga gradi; uredite ga ručno da ostane kakav jest",
- "origin.ai_values": "Vrijednosti koje je popunio AI: {n}, neprovjereno: {open}"
+ "origin.ai_values": "Vrijednosti koje je popunio AI: {n}, neprovjereno: {open}",
+ "value_source.precise": "AI obitelji: svaka veličina navodi svoj izvor",
+ "value_source.precise_hint": "AI asistent mora reći odakle dolazi svaka veličina. Obitelj bez toga se odbija."
 }

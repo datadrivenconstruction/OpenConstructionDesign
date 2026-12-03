@@ -40,5 +40,7 @@
  "origin.unknown": "ajaloos puudub",
  "origin.held": "Muudetud käsitsi: retsepti uuesti käivitamine jätab selle nii, nagu on",
  "origin.rebuilt": "Retsepti uuesti käivitamine ehitab selle uuesti; muuda käsitsi, et see jääks nii, nagu on",
- "origin.ai_values": "Tehisintellekti täidetud väärtusi: {n}, kontrollimata: {open}"
+ "origin.ai_values": "Tehisintellekti täidetud väärtusi: {n}, kontrollimata: {open}",
+ "value_source.precise": "AI perekonnad: iga mõõt nimetab oma allika",
+ "value_source.precise_hint": "AI assistent peab ütlema, kust iga mõõt pärineb. Ilma selleta perekond lükatakse tagasi."
 }

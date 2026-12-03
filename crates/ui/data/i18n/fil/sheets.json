@@ -28,5 +28,6 @@
  "sheets.err.cut": "Dapat finite na numero ang taas ng cut",
  "sheets.err.position": "Dapat finite na numero ang posisyon sa sheet",
  "sheets.err.crop": "Dapat hindi walang laman ang crop box",
- "sheets.err.single_view": "Dapat iisang view lang ang ipinapakita ng viewport"
+ "sheets.err.single_view": "Dapat iisang view lang ang ipinapakita ng viewport",
+ "sheets.new.empty_hint": "Walang laman ang bagong sheet: ikaw mismo ang maglalagay ng mga view. O gawin nang sabay ang lahat ng sheet, kasama ang mga plano, seksyon at view."
 }

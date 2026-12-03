@@ -28,5 +28,6 @@
  "sheets.err.cut": "Snijhoogte moet een eindig getal zijn",
  "sheets.err.position": "Positie op het blad moet een eindig getal zijn",
  "sheets.err.crop": "Bijsnijden moet een niet-leeg kader zijn",
- "sheets.err.single_view": "De viewport moet precies één weergave tonen"
+ "sheets.err.single_view": "De viewport moet precies één weergave tonen",
+ "sheets.new.empty_hint": "Het nieuwe blad is leeg: je plaatst de aanzichten zelf. Of maak alle bladen in één keer, met plattegronden, doorsneden en aanzichten."
 }

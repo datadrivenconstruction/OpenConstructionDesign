@@ -28,5 +28,6 @@
  "sheets.err.cut": "Visina reza mora biti konačan broj",
  "sheets.err.position": "Položaj na listu mora biti konačan broj",
  "sheets.err.crop": "Izrez mora biti neprazan okvir",
- "sheets.err.single_view": "Prikazni okvir mora prikazivati točno jedan pogled"
+ "sheets.err.single_view": "Prikazni okvir mora prikazivati točno jedan pogled",
+ "sheets.new.empty_hint": "Novi list je prazan: poglede postavljate sami. Ili izradite sve listove odjednom, s tlocrtima, presjecima i pogledima."
 }

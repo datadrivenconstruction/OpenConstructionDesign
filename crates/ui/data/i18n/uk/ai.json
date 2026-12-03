@@ -313,6 +313,7 @@
  "ai.settings.bad_address": "Адреса має починатися з http:// або https://.",
  "ai.settings.base_url_hint": "https://api.example.com/v1",
  "ai.settings.model_hint": "Назва AI-моделі, як її подає сервіс",
+ "ai.settings.model_pick": "Виберіть AI-модель",
  "ai.settings.need_address": "Введіть адресу сервісу.",
  "ai.settings.need_header_name": "Введіть назву заголовка, який несе ключ.",
  "ai.settings.need_key": "Вставте ключ сервісу.",

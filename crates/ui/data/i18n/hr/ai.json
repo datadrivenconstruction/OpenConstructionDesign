@@ -313,6 +313,7 @@
  "ai.settings.bad_address": "Adresa mora počinjati s http:// ili https://.",
  "ai.settings.base_url_hint": "https://api.example.com/v1",
  "ai.settings.model_hint": "Naziv AI modela, kako ga servis navodi",
+ "ai.settings.model_pick": "Odaberite AI model",
  "ai.settings.need_address": "Unesi adresu servisa.",
  "ai.settings.need_header_name": "Unesi naziv zaglavlja koje nosi ključ.",
  "ai.settings.need_key": "Zalijepi ključ servisa.",

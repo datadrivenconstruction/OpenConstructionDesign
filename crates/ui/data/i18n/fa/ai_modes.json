@@ -15,6 +15,8 @@
  "ai_modes.setup.connect": "یک مدل وصل کنید",
  "ai_modes.setup.mcp": "وصل کردن برنامه‌های دیگر",
  "ai_modes.setup.privacy": "کلیدها در انبار امن سیستم می‌مانند. تا وقتی درخواست نفرستید چیزی فرستاده نمی‌شود.",
+ "ai_modes.setup.by_hand": "مدلی ندارید؟ می‌توانید خانه را خودتان هم گام‌به‌گام بکشید.",
+ "ai_modes.setup.house": "اولین خانه‌ام را بکش",
  "ai_modes.status.off": "مدل وصل نیست",
  "ai_modes.status.local": "مدل محلی وصل است",
  "ai_modes.status.cloud": "مدل وصل است",

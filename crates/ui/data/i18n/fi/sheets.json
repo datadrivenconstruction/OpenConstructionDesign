@@ -28,5 +28,6 @@
  "sheets.err.cut": "Leikkauskorkeuden on oltava äärellinen luku",
  "sheets.err.position": "Sijainnin lehdellä on oltava äärellinen luku",
  "sheets.err.crop": "Rajauksen on oltava ei-tyhjä alue",
- "sheets.err.single_view": "Näkymäikkunassa on oltava täsmälleen yksi näkymä"
+ "sheets.err.single_view": "Näkymäikkunassa on oltava täsmälleen yksi näkymä",
+ "sheets.new.empty_hint": "Uusi lehti on tyhjä: sijoitat näkymät itse. Tai luo kaikki lehdet kerralla pohjakuvineen, leikkauksineen ja näkymineen."
 }

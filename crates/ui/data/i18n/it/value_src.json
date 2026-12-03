@@ -40,5 +40,7 @@
  "origin.unknown": "non presente nella cronologia",
  "origin.held": "Modificato a mano: una nuova esecuzione della ricetta lo lascia com'è",
  "origin.rebuilt": "Una nuova esecuzione della ricetta lo ricostruisce; modificalo a mano per mantenerlo com'è",
- "origin.ai_values": "Valori compilati dall'AI: {n}, non verificati: {open}"
+ "origin.ai_values": "Valori compilati dall'AI: {n}, non verificati: {open}",
+ "value_source.precise": "Famiglie IA: ogni dimensione indica la sua fonte",
+ "value_source.precise_hint": "L'assistente IA deve dire da dove viene ogni dimensione. Una famiglia senza questo dato viene rifiutata."
 }

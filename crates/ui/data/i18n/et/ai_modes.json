@@ -15,6 +15,8 @@
  "ai_modes.setup.connect": "Ühenda mudel",
  "ai_modes.setup.mcp": "Ühenda muud rakendused",
  "ai_modes.setup.privacy": "Võtmed jäävad süsteemi turvahoidlasse. Midagi ei saadeta enne, kui saadad päringu.",
+ "ai_modes.setup.by_hand": "Mudelit pole? Maja saate ka ise joonistada, samm-sammult.",
+ "ai_modes.setup.house": "Joonista minu esimene maja",
  "ai_modes.status.off": "Mudel pole ühendatud",
  "ai_modes.status.local": "Kohalik mudel ühendatud",
  "ai_modes.status.cloud": "Mudel ühendatud",

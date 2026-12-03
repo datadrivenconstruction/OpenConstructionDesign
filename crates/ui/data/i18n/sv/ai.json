@@ -313,6 +313,7 @@
  "ai.settings.bad_address": "Adressen måste börja med http:// eller https://.",
  "ai.settings.base_url_hint": "https://api.example.com/v1",
  "ai.settings.model_hint": "AI-modellens namn, så som tjänsten listar det",
+ "ai.settings.model_pick": "Välj en AI-modell",
  "ai.settings.need_address": "Ange tjänstens adress.",
  "ai.settings.need_header_name": "Ange namnet på huvudet som bär nyckeln.",
  "ai.settings.need_key": "Klistra in tjänstens nyckel.",

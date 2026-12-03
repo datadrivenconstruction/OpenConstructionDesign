@@ -313,6 +313,7 @@
  "ai.settings.bad_address": "Aadress peab algama http:// või https://.",
  "ai.settings.base_url_hint": "https://api.example.com/v1",
  "ai.settings.model_hint": "Tehisintellekti mudeli nimi, nagu teenus selle loetleb",
+ "ai.settings.model_pick": "Valige AI mudel",
  "ai.settings.need_address": "Sisesta teenuse aadress.",
  "ai.settings.need_header_name": "Sisesta päise nimi, mis kannab võtit.",
  "ai.settings.need_key": "Kleebi teenuse võti.",

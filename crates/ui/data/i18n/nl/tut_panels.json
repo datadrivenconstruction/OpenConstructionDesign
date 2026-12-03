@@ -5,5 +5,22 @@
  "tut.spreadsheet.title": "XLSX-heen-en-terug",
  "tut.spreadsheet.1": "Druk hieronder op Exporteren naar XLSX-spreadsheet: kies wat u opneemt en sla de werkmap op.",
  "tut.spreadsheet.2": "Open de werkmap in een spreadsheet-app, wijzig een cel en sla op. De voorbeeldweergave hier toont de wijziging.",
- "tut.spreadsheet.3": "Controleer het voorbeeld en druk op Toepassen op model. Ctrl+Z maakt het ongedaan."
+ "tut.spreadsheet.3": "Controleer het voorbeeld en druk op Toepassen op model. Ctrl+Z maakt het ongedaan.",
+ "tut.house.title": "Je eerste huis",
+ "tut.house.1": "Zet Wand op ruimtecontour aan. Die tekent vier wanden tegelijk.",
+ "tut.house.2": "Sleep een rechthoek op de plattegrond, ongeveer zo groot als een huis.",
+ "tut.house.3": "Zet Vloer aan.",
+ "tut.house.4": "Klik op de vier buitenhoeken en druk dan op Enter.",
+ "tut.house.5": "Zet Deur aan.",
+ "tut.house.6": "Wijs een wand aan en klik.",
+ "tut.house.7": "Zet Raam aan.",
+ "tut.house.8": "Plaats 2 ramen in wanden.",
+ "tut.house.9": "Zet Dak aan. Klik op de vier buitenhoeken en druk dan op Enter.",
+ "tut.house.10": "Bekijk je huis in 3D.",
+ "tut.deliver.title": "Blad, PDF, IFC en opslaan",
+ "tut.deliver.1": "Maak een blad: kies een papierformaat en bevestig.",
+ "tut.deliver.2": "Plaats de plattegrond op het blad.",
+ "tut.deliver.3": "Sla het blad op als PDF-bestand.",
+ "tut.deliver.4": "Exporteer het model als IFC-bestand.",
+ "tut.deliver.5": "Sla het project op."
 }

@@ -40,5 +40,7 @@
  "origin.unknown": "brak w historii",
  "origin.held": "Edytowane ręcznie: ponowne uruchomienie przepisu pozostawia je bez zmian",
  "origin.rebuilt": "Ponowne uruchomienie przepisu odbuduje je; edytuj ręcznie, aby zostało bez zmian",
- "origin.ai_values": "Wartości wypełnione przez AI: {n}, niezweryfikowane: {open}"
+ "origin.ai_values": "Wartości wypełnione przez AI: {n}, niezweryfikowane: {open}",
+ "value_source.precise": "Rodziny AI: każdy rozmiar ma podane źródło",
+ "value_source.precise_hint": "Asystent AI musi podać, skąd pochodzi każdy rozmiar. Rodzina bez tego jest odrzucana."
 }

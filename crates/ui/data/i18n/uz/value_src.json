@@ -40,5 +40,7 @@
  "origin.unknown": "tarixda yo'q",
  "origin.held": "Qo'lda tahrirlangan: retseptni qayta ishga tushirish uni o'z holicha qoldiradi",
  "origin.rebuilt": "Retseptni qayta ishga tushirish uni qayta quradi; o'z holicha qoldirish uchun qo'lda tahrirlang",
- "origin.ai_values": "AI to'ldirgan qiymatlar: {n}, tekshirilmagan: {open}"
+ "origin.ai_values": "AI to'ldirgan qiymatlar: {n}, tekshirilmagan: {open}",
+ "value_source.precise": "AI oilalari: har bir o'lcham manbasini ko'rsatadi",
+ "value_source.precise_hint": "AI yordamchisi har bir o'lcham qayerdan olinganini aytishi shart. Bunday qilmagan oila rad etiladi."
 }

@@ -28,5 +28,6 @@
  "sheets.err.cut": "Înălțimea de tăiere trebuie să fie un număr finit",
  "sheets.err.position": "Poziția pe planșă trebuie să fie un număr finit",
  "sheets.err.crop": "Decuparea trebuie să fie o casetă nevidă",
- "sheets.err.single_view": "Fereastra trebuie să afișeze exact o vedere"
+ "sheets.err.single_view": "Fereastra trebuie să afișeze exact o vedere",
+ "sheets.new.empty_hint": "Foaia nouă este goală: vederile le plasezi tu. Sau creează toate foile deodată, cu planuri, secțiuni și vederi."
 }

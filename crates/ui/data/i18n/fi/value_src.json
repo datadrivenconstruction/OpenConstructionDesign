@@ -40,5 +40,7 @@
  "origin.unknown": "ei historiassa",
  "origin.held": "Muokattu käsin: reseptin uudelleenajo jättää sen ennalleen",
  "origin.rebuilt": "Reseptin uudelleenajo rakentaa sen uudelleen; muokkaa sitä käsin säilyttääksesi sen ennallaan",
- "origin.ai_values": "Tekoälyn täyttämät arvot: {n}, vahvistamatta: {open}"
+ "origin.ai_values": "Tekoälyn täyttämät arvot: {n}, vahvistamatta: {open}",
+ "value_source.precise": "AI-perheet: jokainen mitta nimeää lähteensä",
+ "value_source.precise_hint": "AI-avustajan on kerrottava, mistä kukin mitta tulee. Perhe ilman tätä hylätään."
 }
