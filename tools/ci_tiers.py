@@ -21,8 +21,8 @@ GENERATOR_CRATES = {"ddc-gen"}
 HEAVY_UNITS = {
     "ddc-app": {"lib:ai_tower", "lib:qa", "lib:layout", "app_ai_b",
                 "frame_budget", "perf_gate", "plan_hover_cost", "idle_repaint",
-                # web_draft.rs:64 fails at random: it deletes a random wall, and one with many
-                # dependents asks first. Back to the gate with the fix of the test.
+                # web_draft.rs:64 is red: the wall it picks may be on another storey or have many
+                # dependents, and then the delete asks first. Back to the gate with fix/web-draft-test.
                 "web_draft"},
 }
 
