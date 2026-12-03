@@ -468,6 +468,13 @@ pub(super) fn dialog(
             let mut area = egui::ScrollArea::vertical().auto_shrink([false, false]).stick_to_bottom(
                 pending.is_none() && !st.log.is_empty() && super::asks::waiting(&st.log).is_empty(),
             );
+            if st.card.in_card && card::jump_shown(ui.ctx()) {
+                egui::TopBottomPanel::bottom("ddc.ai.card.jump_row")
+                    .frame(Frame::new().inner_margin(Margin { top: space::XS as i8, right: ui.spacing().scroll.allocated_width() as i8, ..Margin::ZERO }))
+                    .show_separator_line(false)
+                    .resizable(false)
+                    .show_inside(ui, |ui| card::jump_pill(ui, cx, st.log.len()));
+            }
             if st.card.in_card && card::jump_wanted(ui.ctx()) {
                 area = area.vertical_scroll_offset(1.0e9);
             }
@@ -486,7 +493,7 @@ pub(super) fn dialog(
                 } else {
                     card::away_from_end(out.state.offset.y, out.inner_rect.height(), out.content_size.y)
                 };
-                card::jump_pill(ui, cx, out.inner_rect, away, st.log.len());
+                card::note_away(ui.ctx(), away, st.log.len());
             }
             out.content_size.y
         });
@@ -966,6 +973,9 @@ fn prompt_row(
     let size = egui::vec2(ui.available_width(), h);
     let (rect, r) = ui.allocate_exact_size(size, egui::Sense::click());
     r.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, text));
+    if r.gained_focus() {
+        r.scroll_to_me(None);
+    }
     // a quiet card that lifts on hover: the starters read as things to tap, not as text
     let hot = ui.ctx().animate_bool_with_time(r.id.with("lift"), r.hovered(), ui.style().animation_time);
     let fill = th.c("bg.panel").lerp_to_gamma(th.c("bg.hover"), hot);
@@ -1073,26 +1083,34 @@ fn suggestions(
         false => ui.clip_rect().height(),
     };
     let hint = format!("{} {}", cat.t("ai.start.hint"), cat.t("ai.state.idle.hint"));
-    if room < SHORT_ROOM {
+    // a low card keeps its examples: the hint goes, and the plus under the input attaches too
+    let low = st.card.in_card && room < SHORT_ROOM;
+    if low {
+        widgets::empty_state_compact(ui, th, &cat.t("ai.state.idle"), "");
+    } else if room < SHORT_ROOM {
         widgets::empty_state_compact(ui, th, &cat.t("ai.state.idle"), &cat.t("ai.start.hint"));
     } else if room < ICON_ROOM {
         widgets::empty_state_compact(ui, th, &cat.t("ai.state.idle"), &hint);
     } else {
         widgets::empty_state(ui, th, Some((&mut *icons, "spark")), &cat.t("ai.state.idle"), &hint, None);
     }
-    attach_button(ui, cx, acts);
+    if !low {
+        attach_button(ui, cx, acts);
+    }
     // the rows sit right above the composer: the room above them is last frame's leftover
     let hid = egui::Id::new("ddc.ai.prompts_h");
     let known: f32 = ui.data(|d| d.get_temp(hid)).unwrap_or(0.0);
     let left = ui.clip_rect().bottom() - ui.cursor().top();
-    if st.card.in_card {
+    if low {
+        ui.add_space(space::XS);
+    } else if st.card.in_card {
         ui.add_space(space::MD);
     } else if left.is_finite() {
         ui.add_space((left - known - 1.0).max(space::MD));
     }
     let y0 = ui.cursor().top();
     let with_selection = !cx.ed.selection.is_empty() && st.use_selection;
-    let described: &[&'static str] = if room < SHORT_ROOM || with_selection { &[] } else { &START_EXAMPLES };
+    let described: &[&'static str] = if (room < SHORT_ROOM && !low) || with_selection { &[] } else { &START_EXAMPLES };
     starter_rows(ui, st, cx, icons, described, with_selection);
     let h = ui.cursor().top() - y0;
     ui.data_mut(|d| d.insert_temp(hid, h));

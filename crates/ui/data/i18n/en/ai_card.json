@@ -17,5 +17,7 @@
  "ai.card.jump": "Jump to latest",
  "ai.card.jump_new": "{n} new",
  "ai.card.tag": "Bring this element into view",
+ "ai.card.tag_many": "Hidden elements: {n}. Open the list",
+ "ai.card.tag_row": "Element {n}",
  "ai.card.new": "New conversation"
 }

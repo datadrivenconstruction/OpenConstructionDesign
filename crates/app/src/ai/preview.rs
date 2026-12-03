@@ -862,15 +862,7 @@ pub fn paint_plan(p: &Painter, rect: Rect, ed: &Editor, _t: &Tokens, to_s: &dyn 
     paint_loose_hot(p, ed, &hot, shown().as_deref(), ov, to_s);
     if super::ui::card::cover().is_some() {
         let z = ed.elevation as f32;
-        let picks = ed.selection.iter().take(SELECTED_TAGS).filter_map(|s| {
-            let pts: Vec<V2> = crate::selection::outlines(ed, *s).into_iter().flatten().collect();
-            let first = *pts.first()?;
-            let (lo, hi) = pts.iter().fold((first, first), |(a, b), p| {
-                (v2(a.x.min(p.x), a.y.min(p.y)), v2(b.x.max(p.x), b.y.max(p.y)))
-            });
-            let c = v2((lo.x + hi.x) / 2.0, (lo.y + hi.y) / 2.0);
-            Some((to_s(c), [c.x as f32, c.y as f32, z]))
-        });
+        let picks = selected_centres(p.ctx(), ed).into_iter().map(|c| (to_s(c), [c.x as f32, c.y as f32, z]));
         paint_selected(p, rect, false, ov, picks.collect());
     }
     let Some(set) = shown() else {
@@ -1075,14 +1067,78 @@ fn paint_covered(
     let found = super::ui::card::tags(
         pane,
         free,
-        set.boxes.values().take(2000).filter_map(|b| centre(b).map(|at| (at, world(b)))),
+        set.boxes.values().filter_map(|b| centre(b).map(|at| (at, world(b)))),
     );
     let view = super::ui::card::TagView { pane, in_3d, selected: false };
     super::ui::card::paint_tags_in(p, &found, ov.ai_accent, ov.accent_ink, Some(view));
 }
 
-/// Selected elements looked at per frame: each one is searched for in the whole level.
-const SELECTED_TAGS: usize = 64;
+/// Selected elements looked up in one frame: each one is searched for in the whole level. The
+/// rest follow in the next frames, so every one gets its tag.
+const LOOKUPS_A_FRAME: usize = 64;
+
+#[derive(Default)]
+struct Centres {
+    /// Revision, level and selection they belong to.
+    key: (u64, i64, u64),
+    next: usize,
+    found: Vec<V2>,
+}
+
+thread_local! {
+    static CENTRES: RefCell<Centres> = RefCell::new(Centres::default());
+    /// The box of a big selection in 3D, when it was last asked for.
+    static BIG_BOX: RefCell<(f64, u64, Option<Aabb>)> = const { RefCell::new((f64::NEG_INFINITY, 0, None)) };
+}
+
+fn selection_hash(ed: &Editor) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    ed.selection.hash(&mut h);
+    h.finish()
+}
+
+/// Plan centres of the selected elements.
+fn selected_centres(ctx: &egui::Context, ed: &Editor) -> Vec<V2> {
+    let key = (ed.revision, ed.level, selection_hash(ed));
+    CENTRES.with(|c| {
+        let mut c = c.borrow_mut();
+        if c.key != key {
+            *c = Centres { key, ..Centres::default() };
+        }
+        let end = (c.next + LOOKUPS_A_FRAME).min(ed.selection.len());
+        for s in &ed.selection[c.next..end] {
+            let pts: Vec<V2> = crate::selection::outlines(ed, *s).into_iter().flatten().collect();
+            let Some(first) = pts.first().copied() else {
+                continue;
+            };
+            let (lo, hi) = pts.iter().fold((first, first), |(a, b), p| {
+                (v2(a.x.min(p.x), a.y.min(p.y)), v2(b.x.max(p.x), b.y.max(p.y)))
+            });
+            c.found.push(v2((lo.x + hi.x) / 2.0, (lo.y + hi.y) / 2.0));
+        }
+        c.next = end;
+        if end < ed.selection.len() {
+            ctx.request_repaint();
+        }
+        c.found.clone()
+    })
+}
+
+/// The box of the selection in 3D; a big one is measured four times a second.
+fn selected_box(app: &crate::shell::EditorApp, ctx: &egui::Context) -> Option<Aabb> {
+    if app.ed.selection.len() <= LOOKUPS_A_FRAME {
+        return crate::view_cmds::selection_box(app);
+    }
+    let (now, hash) = (ctx.input(|i| i.time), selection_hash(&app.ed));
+    BIG_BOX.with(|b| {
+        let mut b = b.borrow_mut();
+        if b.1 != hash || !(0.0..0.25).contains(&(now - b.0)) {
+            *b = (now, hash, crate::view_cmds::selection_box(app));
+        }
+        b.2
+    })
+}
 
 /// The tag of selected elements the card covers; one off the pane gets none.
 fn paint_selected(p: &Painter, pane: Rect, in_3d: bool, ov: &Palette, at: Vec<(Pos2, [f32; 3])>) {
@@ -1097,11 +1153,10 @@ fn paint_selected(p: &Painter, pane: Rect, in_3d: bool, ov: &Palette, at: Vec<(P
 
 /// In 3D: the selection (its box is in the scene frame) under the card gets a tag.
 pub fn paint_selected_3d(app: &crate::shell::EditorApp, ctx: &egui::Context) {
-    let n = app.ed.selection.len();
-    if super::ui::card::cover().is_none() || n == 0 || n > SELECTED_TAGS || !SHOWN.with(|s| s.borrow().in_3d) {
+    if super::ui::card::cover().is_none() || app.ed.selection.is_empty() || !SHOWN.with(|s| s.borrow().in_3d) {
         return;
     }
-    let (Some(rect), Some(b)) = (app.view.frame_rect(), crate::view_cmds::selection_box(app)) else {
+    let (Some(rect), Some(b)) = (app.view.frame_rect(), selected_box(app, ctx)) else {
         return;
     };
     let c = (b.min + b.max) * 0.5;

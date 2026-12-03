@@ -16,5 +16,7 @@
  "ai.card.jump": "最新へ移動",
  "ai.card.jump_new": "新着 {n}件",
  "ai.card.tag": "この要素を表示",
+ "ai.card.tag_many": "隠れている要素: {n}。一覧を開く",
+ "ai.card.tag_row": "要素 {n}",
  "ai.card.new": "新しい会話"
 }

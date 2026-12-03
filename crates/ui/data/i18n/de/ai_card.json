@@ -17,5 +17,7 @@
  "ai.card.jump": "Zum Neuesten",
  "ai.card.jump_new": "{n} neu",
  "ai.card.tag": "Dieses Element zeigen",
+ "ai.card.tag_many": "Verdeckte Elemente: {n}. Liste öffnen",
+ "ai.card.tag_row": "Bauteil {n}",
  "ai.card.new": "Neues Gespräch"
 }
