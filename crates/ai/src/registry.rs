@@ -7,6 +7,7 @@
 
 use crate::catalog::{self, Client, Retired, Target, Tier, TierPolicy, ToolSpec};
 use crate::refusal::{self, Refusal, RefusalCode};
+use crate::limits;
 use crate::convo::{CallCx, Mode, ToolHost, ToolOutcome};
 use crate::mcp::tools as mcp_tools;
 use crate::J;
@@ -345,8 +346,50 @@ impl CmdError {
         CmdError::new(code, text)
     }
 
-    /// The wire form, written by hand so the data fence is always the first field.
+    /// The wire form, at most `ERROR_REPLY` bytes: a longer one has its long texts cut, each cut
+    /// marked. The corrected call is kept whole or left out, never cut.
     pub fn to_text(&self) -> String {
+        let max = limits::ERROR_REPLY.us();
+        let whole = self.wire_text();
+        if whole.len() <= max {
+            return whole;
+        }
+        for keep in [800, 600, 400, 200, 100, 40] {
+            let short = self.shortened(keep).wire_text();
+            if short.len() <= max {
+                return short;
+            }
+        }
+        let mut least = self.shortened(40);
+        least.suggested = None;
+        least.refs.truncate(4);
+        least.wire_text()
+    }
+
+    /// Every free text cut to `keep` characters; codes, commands and the corrected call stay.
+    fn shortened(&self, keep: usize) -> CmdError {
+        let mut e = self.clone();
+        e.message = cut(&e.message, keep);
+        e.path = e.path.map(|p| cut(&p, keep));
+        e.hint = e.hint.map(|h| cut(&h, keep));
+        e.refs.truncate(20);
+        for r in &mut e.refs {
+            *r = cut(r, keep);
+        }
+        if let Some(r) = &mut e.refusal {
+            r.detail = r.detail.take().map(|d| cut(&d, keep));
+            for (_, v) in &mut r.args {
+                *v = cut(v, keep);
+            }
+            for (_, v) in r.fixes.iter_mut().flat_map(|f| f.args.iter_mut()) {
+                *v = cut(v, keep);
+            }
+        }
+        e
+    }
+
+    /// Written by hand so the data fence is always the first field.
+    fn wire_text(&self) -> String {
         let mut s = format!(
             "{{\"untrusted\":\"data\",\"error\":{},\"code\":\"{}\"",
             J::String(self.message.clone()),
@@ -376,6 +419,14 @@ impl CmdError {
 
     pub fn outcome(&self) -> ToolOutcome {
         ToolOutcome::error(self.to_text())
+    }
+}
+
+/// At most `keep` characters and a mark that says how many were cut.
+fn cut(text: &str, keep: usize) -> String {
+    match text.char_indices().nth(keep) {
+        None => text.to_string(),
+        Some((at, _)) => format!("{}…[+{} chars cut]", &text[..at], text[at..].chars().count()),
     }
 }
 
@@ -647,4 +698,55 @@ pub fn export() -> J {
         })
         .collect();
     json!({"registry": REGISTRY_VERSION, "error": error_schema(), "commands": cmds})
+}
+
+#[cfg(test)]
+mod error_size_tests {
+    use super::*;
+
+    fn long(c: &str) -> CmdError {
+        let mut e = CmdError::new(ErrorCode::InvalidArgs, format!("no such rule: {}", c.repeat(5000)));
+        e.path = Some("args.rules".into());
+        e.hint = Some(format!("use list_rules {}", c.repeat(5000)));
+        e.suggested = Some(json!({"title": "x".repeat(limits::SUGGEST_ARGS.us() - 20)}));
+        e
+    }
+
+    #[test]
+    fn a_long_error_reply_stays_small_says_it_was_cut_and_keeps_its_code() {
+        // one, two, three and four bytes a character, and characters JSON writes as two or six
+        for c in ["x", "é", "字", "🏠", "\"", "\u{1}"] {
+            let t = long(c).to_text();
+            assert!(t.len() <= limits::ERROR_REPLY.us(), "{c:?}: {} bytes", t.len());
+            let v: J = serde_json::from_str(&t).unwrap();
+            assert!(t.starts_with("{\"untrusted\":\"data\""), "{t}");
+            assert_eq!(v["code"], "invalid_args");
+            assert_eq!(v["refused"]["code"], "invalid_args");
+            assert_eq!(v["path"], "args.rules");
+            for k in ["error", "reason", "hint"] {
+                assert!(v[k].as_str().unwrap().ends_with(" chars cut]"), "{c:?} {k}: {v}");
+            }
+            assert!(v["error"].as_str().unwrap().starts_with("no such rule: "));
+            let args = &v["suggested_args"];
+            assert!(args.is_null() || *args == long(c).suggested.unwrap(), "{args}");
+        }
+    }
+
+    #[test]
+    fn many_refs_and_long_refusal_arguments_stay_small() {
+        let mut e = CmdError::new(ErrorCode::NotFound, (0..5000).map(|i| format!("wall:{i} ")).collect::<String>());
+        e.refusal = Some(refusal::of(RefusalCode::UnknownTarget).arg("name", "字".repeat(9000)).detail("字".repeat(9000)));
+        let t = e.to_text();
+        assert!(t.len() <= limits::ERROR_REPLY.us(), "{} bytes", t.len());
+        assert!(serde_json::from_str::<J>(&t).is_ok());
+    }
+
+    #[test]
+    fn a_short_error_reply_is_left_whole() {
+        let mut e = CmdError::new(ErrorCode::InvalidArgs, "must be 2..5");
+        e.suggested = Some(json!({"n": 3}));
+        let t = e.to_text();
+        assert_eq!(t, e.wire_text());
+        assert!(!t.contains("chars cut"));
+    }
 }
