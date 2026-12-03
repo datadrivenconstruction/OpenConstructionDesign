@@ -5,7 +5,9 @@
 
 use super::*;
 use ddc_ai::mcp::McpCall;
+use ddc_ai::{toolset, Mode};
 use ddc_app::ai::session::MenuCall;
+use std::collections::BTreeSet;
 use std::sync::mpsc::channel;
 use std::sync::Mutex;
 
@@ -17,6 +19,8 @@ const ACTOR: &str = "mcp:gen-test";
 pub struct GenScript {
     steps: Mutex<std::collections::VecDeque<Vec<Script>>>,
     results: Mutex<Vec<(String, bool)>>,
+    /// Tool groups loaded so far, as the chat keeps them.
+    loaded: Mutex<BTreeSet<String>>,
 }
 
 impl GenScript {
@@ -83,7 +87,13 @@ pub fn turn_gen(s: &mut GenSession, ed: &mut Editor) {
         for x in step {
             if let Script::Tool { name, args } = x {
                 called = true;
-                let r = call(&mut s.s, ed, &name, args);
+                // `help` and `load_tools` are answered by the chat's own handler
+                let r = if name == toolset::HELP || name == toolset::LOAD_TOOLS {
+                    let o = toolset::meta_call(&name, Some(&args), Mode::Propose, true, &mut s.script.loaded.lock().unwrap());
+                    (o.text, o.is_error)
+                } else {
+                    call(&mut s.s, ed, &name, args)
+                };
                 s.script.results.lock().unwrap().push(r);
             }
         }

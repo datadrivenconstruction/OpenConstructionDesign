@@ -18,13 +18,13 @@ corridors (pressure cascade); every room has a terminal.";
 fn h02_hospital_through_the_tools_meets_every_oracle() {
     let mut ed = Editor::new_in_memory().unwrap();
     let spec = json!({"typology": "hospital_wing", "floors": 4});
-    let mut calls = vec![tool("generate_project", json!({"spec": spec}))];
+    let mut calls = vec![tool("generate_project", json!({"spec": spec})), tool("load_tools", json!({"groups": ["mep"]}))];
     for kind in ["supply_air", "return_air", "exhaust_air"] {
         let args = json!({"title": kind, "why": "ventilation of the wing", "kind": kind, "from": {"riser": [1.0, 1.0]}, "friction_pa_m": 1.0});
         calls.push(tool("route_mep", args));
     }
     let (mut s, provider) = run_gen(&mut ed, calls);
     let res = gen_results(&provider);
-    assert!(res.len() == 4 && res.iter().all(|r| !r.1), "{res:?}");
+    assert!(res.len() == 5 && res.iter().all(|r| !r.1), "{res:?}");
     meets_every_oracle("H02_hospital_hvac.toml", &mut s, &mut ed, ANSWER);
 }

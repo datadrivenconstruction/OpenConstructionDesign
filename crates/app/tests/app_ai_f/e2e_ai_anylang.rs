@@ -63,7 +63,18 @@ fn label(s: &str, n: usize) -> String {
     s.chars().take(n).collect::<String>().trim().to_string()
 }
 
+/// The canonical arguments a model sends for the brief, whatever its language: ids and numbers.
+/// Only the labels (`name`) carry the person's words.
+fn spec_for(brief: &str) -> J {
+    let room = label(brief, 12);
+    json!({"typology": "house", "floors": 2, "name": label(brief, 40),
+           "rooms": [{"kind": "living", "area": 25}, {"kind": "kitchen", "area": 14, "name": room},
+                     {"kind": "bedroom", "area": 14, "count": 3}, {"kind": "bath", "area": 5, "count": 2}]})
+}
 
+fn tool_names(p: &ScriptedProvider, k: usize) -> Vec<String> {
+    p.requests()[k].tools.iter().map(|t| t.name.clone()).collect()
+}
 
 /// Every char-boundary prefix of `s`: the cut a stream or a limit can make anywhere.
 fn prefixes(s: &str) -> impl Iterator<Item = &str> {
@@ -131,6 +142,87 @@ fn numbers_in_any_script_read_alike() {
     }
     assert_eq!(numparse::parse("14,5", Comma), Ok(14.5));
     assert_eq!(numparse::parse("١٦٠", Point), Ok(160.0));
+}
+
+/// The whole loop with a scripted model: brief in, the same canonical `generate_project` call,
+/// an answer in the person's language. Same tools offered, same project drafted and applied.
+#[test]
+fn the_same_tool_args_give_the_same_project_in_every_language() {
+    let mut first: Option<(Vec<String>, Vec<String>, J, Vec<i64>)> = None;
+    for (lang, brief) in briefs() {
+        let brief = brief.as_str();
+        let mut ed = editor();
+        let answer = format!("**{}**\n\n- {brief}\n\n| {lang} | {brief} |\n|---|---|\n| 1 | 2 |", label(brief, 20));
+        let provider = ScriptedProvider::new(vec![
+            vec![tool("generate_project", json!({"spec": spec_for(brief)}))],
+            vec![Script::Text(answer)],
+        ]);
+        let mut s = start(&mut ed, cfg(provider.clone()));
+        turn(&mut s, &mut ed, brief, Mode::Propose);
+        let results = tool_results(&provider);
+        assert!(results.len() == 1 && !results[0].1, "{lang}: {results:?}");
+        let reply = parsed(&results[0].0);
+        let counts = reply["project"]["counts"].clone();
+        assert!(counts.is_object(), "{lang}: {reply}");
+        apply_and_check(&mut s, &mut ed);
+        let model: Vec<i64> = ["level", "wall", "room", "opening", "slab", "stair", "roof"]
+            .iter()
+            .map(|t| count(&ed.model, t))
+            .collect();
+        let offered = (tool_names(&provider, 0), tool_names(&provider, 1));
+        match &first {
+            None => first = Some((offered.0, offered.1, counts, model)),
+            Some((t0, t1, c, m)) => {
+                assert_eq!(&offered.0, t0, "{lang}: the first request offers the same tools");
+                assert_eq!(&offered.1, t1, "{lang}: and so does the next");
+                assert_eq!(&counts, c, "{lang}: same args, same project");
+                assert_eq!(&model, m, "{lang}: same model after Apply");
+            }
+        }
+        // the system text is the same whatever the language of the request
+        let sys0 = format!("{:?}", provider.requests()[0].messages[0].parts);
+        assert!(sys0.contains("any language"), "{lang}");
+    }
+}
+
+/// The same loop through a universal editor tool: brief in, the same canonical `create_elements` call,
+/// an answer in the person's language. Same tools offered, same project drafted and applied.
+#[test]
+fn the_same_editor_tool_args_give_the_same_model_in_every_language() {
+    let mut first: Option<(Vec<String>, Vec<String>, Vec<i64>)> = None;
+    for (lang, brief) in briefs() {
+        let brief = brief.as_str();
+        let mut ed = editor();
+        let c = [[0, 0], [8, 0], [8, 6], [0, 6]];
+        let walls: Vec<J> = (0..4).map(|i| json!({"a": c[i], "b": c[(i + 1) % 4]})).collect();
+        let answer = format!("**{}**\n\n- {brief}\n\n| {lang} | {brief} |\n|---|---|\n| 1 | 2 |", label(brief, 20));
+        let provider = ScriptedProvider::new(vec![
+            vec![tool("create_elements", json!({"title": label(brief, 40), "cat": "wall", "items": walls}))],
+            vec![Script::Text(answer)],
+        ]);
+        let mut s = start(&mut ed, cfg(provider.clone()));
+        turn(&mut s, &mut ed, brief, Mode::Propose);
+        let results = tool_results(&provider);
+        assert!(results.len() == 1 && !results[0].1, "{lang}: {results:?}");
+        apply_and_check(&mut s, &mut ed);
+        let model: Vec<i64> = ["level", "wall", "room", "opening", "slab", "stair", "roof"]
+            .iter()
+            .map(|t| count(&ed.model, t))
+            .collect();
+        assert_eq!(model[1], 4, "{lang}: the four walls are in the model");
+        let offered = (tool_names(&provider, 0), tool_names(&provider, 1));
+        match &first {
+            None => first = Some((offered.0, offered.1, model)),
+            Some((t0, t1, m)) => {
+                assert_eq!(&offered.0, t0, "{lang}: the first request offers the same tools");
+                assert_eq!(&offered.1, t1, "{lang}: and so does the next");
+                assert_eq!(&model, m, "{lang}: same model after Apply");
+            }
+        }
+        // the system text is the same whatever the language of the request
+        let sys0 = format!("{:?}", provider.requests()[0].messages[0].parts);
+        assert!(sys0.contains("any language"), "{lang}");
+    }
 }
 
 /// A reason the UI catalog can render has the same English template in the tool reply.

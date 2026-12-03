@@ -27,11 +27,12 @@ fn h14_added_platform_through_the_tools_meets_every_oracle() {
     let (mut s, p) = run_gen(
         &mut ed,
         vec![
+            tool("load_tools", json!({"groups": ["scripts"]})),
             tool("run_generator", json!({"id": "steel_frame", "variants": 1, "params": {"kind": "lattice_tower_300"}})),
         ],
     );
     let res = gen_results(&p);
-    assert_eq!(res.len(), 1, "{res:?}");
+    assert_eq!(res.len(), 2, "{res:?}");
     assert!(res.iter().all(|r| !r.1), "{res:?}");
     apply_gen(&mut s, &mut ed);
     drop(s);
@@ -42,6 +43,7 @@ fn h14_added_platform_through_the_tools_meets_every_oracle() {
 
     // the edit: the platform with its deck slab and railing, all from the generator
     let calls = vec![
+        tool("load_tools", json!({"groups": ["scripts"]})),
         tool("run_generator", json!({"id": "steel_frame", "variants": 1, "params": {"kind": "tower_platform", "at": 200}})),
     ];
     let n = calls.len();

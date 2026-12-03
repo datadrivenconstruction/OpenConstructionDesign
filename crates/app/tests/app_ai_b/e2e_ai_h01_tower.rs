@@ -83,18 +83,21 @@ fn h11_russian_tower_through_the_tools_meets_every_oracle() {
 fn tower(file: &str, connect_title: &str, reply: fn(&Said) -> String) {
     let case = Case::load(&evals_dir().join("cases").join(file)).unwrap();
     let calls = vec![
+        tool("help", json!({"topic": "lattice_frame"})),
+        tool("load_tools", json!({"groups": ["scripts"]})),
         tool(
             "run_generator",
             json!({"id": "steel_frame", "variants": 1, "params": {"kind": "lattice_tower_300", "pattern": "x",
                    "tower_height": 300, "base_width": 125, "platform_1": 57, "platform_2": 115, "platform_3": 276}}),
         ),
+        tool("load_tools", json!({"groups": ["steel"]})),
         tool("connect_members", json!({"title": connect_title})),
     ];
     let mut ed = Editor::new_in_memory().unwrap();
     ed.reload().unwrap();
     let (mut s, p) = run_gen(&mut ed, calls);
     let results = gen_results(&p);
-    assert_eq!(results.len(), 2, "{results:?}");
+    assert_eq!(results.len(), 5, "{results:?}");
     assert!(results.iter().all(|r| !r.1), "{results:?}");
 
     let plan = gen_plan(&s);
@@ -114,7 +117,7 @@ fn tower(file: &str, connect_title: &str, reply: fn(&Said) -> String) {
     }
     assert!(short.is_empty(), "count oracles: {short:#?}");
 
-    let sway = metric(&results[0].0, "sway_top_mm").unwrap_or_else(|| panic!("no sway_top_mm in {}", results[0].0));
+    let sway = metric(&results[2].0, "sway_top_mm").unwrap_or_else(|| panic!("no sway_top_mm in {}", results[2].0));
     let answer = reply(&said(&facts, sway));
     let ifc = ddc_io::ifc::export_ifc(&ed.model).ok();
     let cx = EvalCx {

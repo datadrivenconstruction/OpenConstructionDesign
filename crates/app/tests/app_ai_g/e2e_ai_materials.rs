@@ -178,6 +178,7 @@ fn ventilated_hospital_h02() -> Editor {
 fn hospital_calls() -> Vec<ddc_ai::fake::Script> {
     let mut calls = vec![
         tool("generate_project", json!({"spec": {"typology": "hospital_wing", "floors": 4}})),
+        tool("load_tools", json!({"groups": ["mep"]})),
     ];
     for kind in ["supply_air", "return_air", "exhaust_air"] {
         let args = json!({"title": kind, "why": "ventilation", "kind": kind, "from": {"riser": [1.0, 1.0]}, "friction_pa_m": 1.0});

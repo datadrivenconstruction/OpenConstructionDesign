@@ -23,6 +23,7 @@ fn plant_run_folder_is_rebuilt_from_its_brief() {
     ed.model.add_member_type("HEA 200", &hea, "S355").unwrap();
     ed.reload().unwrap();
     let calls = vec![
+        tool("load_tools", json!({"groups": ["plant"]})),
         tool("design_plant", json!({"why": "process plant of the brief", "brief": brief})),
     ];
     let (mut s, provider) = run_gen(&mut ed, calls);

@@ -37,13 +37,14 @@ fn h05_tower_through_the_tools_meets_every_oracle() {
         "features": ["curtain wall", "sprinklers"]
     });
     let calls = vec![
+        tool("help", json!({"topic": "building_brief"})),
         tool("generate_project", json!({"title": "40-storey office tower", "spec": spec})),
     ];
     let mut ed = Editor::new_in_memory().unwrap();
     ed.reload().unwrap();
     let (mut s, p) = run_gen(&mut ed, calls);
     let results = gen_results(&p);
-    assert_eq!(results.len(), 1, "{results:?}");
+    assert_eq!(results.len(), 2, "{results:?}");
     assert!(results.iter().all(|r| !r.1), "{results:?}");
 
     let plan = gen_plan(&s);

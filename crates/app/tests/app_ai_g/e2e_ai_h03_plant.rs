@@ -25,6 +25,8 @@ fn h03_process_plant_through_the_tools_meets_every_oracle() {
     let mut ed = Editor::new_in_memory().unwrap();
     ed.reload().unwrap();
     let calls = vec![
+        tool("help", json!({"topic": "design_plant"})),
+        tool("load_tools", json!({"groups": ["plant"]})),
         tool("design_plant", json!({"why": "small chemical process plant", "brief": brief})),
     ];
     let n = calls.len();
