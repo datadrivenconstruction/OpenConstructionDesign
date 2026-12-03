@@ -167,14 +167,14 @@ fn layers_and_elements_carry_the_suggested_item_and_its_quantity() {
     let brick = l[1].1.cost.as_ref().unwrap();
     assert_eq!(brick.unit, "m3");
     assert!(near(brick.qty.unwrap(), l[1].1.volume_m3));
-    // an element without layers: the door of a wall gets the item of its kind
+    // the element row of a wall's door carries no cost item
     let mut m = wall_model(true);
     let c = collect(&mut m, &GeoMap::new()).unwrap();
     let door = c.rows.iter().find(|r| r.element_type == "Door").unwrap();
     let p: serde_json::Value = serde_json::from_str(door.props.as_deref().unwrap()).unwrap();
-    assert_eq!(p["DDC_CostCode"], "08.10.10");
-    assert_eq!(p["DDC_CostUnit"], "pcs");
-    assert_eq!(p["DDC_CostQty"], 1.0);
+    assert!(p.get("DDC_CostCode").is_none(), "{p}");
+    assert!(p.get("DDC_CostUnit").is_none(), "{p}");
+    assert!(p.get("DDC_CostQty").is_none(), "{p}");
 }
 
 #[test]
