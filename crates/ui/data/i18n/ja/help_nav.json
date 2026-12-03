@@ -1,5 +1,9 @@
 {
  "help_nav.help.back_tip": "戻る",
  "help_nav.help.unknown_cmd": "このコマンドはこのバージョンでは利用できません",
- "help_nav.help.search_label": "ヘルプのトピックを検索"
+ "help_nav.help.search_label": "ヘルプのトピックを検索",
+ "help_nav.help.guide": "ユーザーガイド",
+ "help_nav.help.ask": "質問する",
+ "help_nav.help.bug": "問題を報告",
+ "help_nav.help.english_only": "ヘルプのトピックは英語です。まだ翻訳されていません。"
 }

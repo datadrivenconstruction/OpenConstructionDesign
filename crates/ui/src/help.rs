@@ -14,6 +14,11 @@ fn lang_files(lang: Lang) -> &'static [(&'static str, &'static str)] {
     find(lang.code()).or_else(|| find("en")).unwrap_or(&[])
 }
 
+/// The topics exist in this language; without them the window shows the English ones.
+pub fn has_help(lang: Lang) -> bool {
+    HELP_ALL.iter().any(|e| e.0 == lang.code())
+}
+
 /// Sections required in every topic (labels — `help.sec.<name>`).
 pub const REQUIRED: [&str; 3] = ["steps", "keys", "tips"];
 
