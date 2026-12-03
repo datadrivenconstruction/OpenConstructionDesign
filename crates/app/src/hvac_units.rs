@@ -4,7 +4,6 @@
 //! metric numbers; only what a person reads or types is converted.
 
 use crate::units::{fmt_num_lang, Units, INCH};
-use ddc_model::parse_invariant;
 use ddc_ui::i18n::{Catalog, Lang};
 
 /// Cubic metres in a cubic foot, litres in a US gallon, kilograms in a pound.
@@ -98,14 +97,14 @@ pub fn size_text(size: &str, u: Units, cat: &Catalog) -> String {
     }
     let inch = |mm: f64| fmt_num_lang(mm / 1000.0 / INCH, 2, cat.lang);
     let name = cat.t("mep_units.unit.in");
-    if let Some(d) = size.strip_prefix('Ø').and_then(parse_invariant) {
+    if let Some(d) = size.strip_prefix('Ø').and_then(|d| d.parse::<f64>().ok()) {
         return format!("Ø{}\u{a0}{name}", inch(d));
     }
     let (wh, tail) = match size.split_once(' ') {
         Some((a, b)) => (a, format!(" {b}")),
         None => (size, String::new()),
     };
-    let pair = wh.split_once('x').and_then(|(w, h)| Some((parse_invariant(w)?, parse_invariant(h)?)));
+    let pair = wh.split_once('x').and_then(|(w, h)| Some((w.parse().ok()?, h.parse().ok()?)));
     match pair {
         Some((w, h)) => format!("{}x{}\u{a0}{name}{tail}", inch(w), inch(h)),
         None => size.to_string(),
