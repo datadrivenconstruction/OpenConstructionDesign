@@ -6,7 +6,7 @@
 use std::path::PathBuf;
 use web_time::Instant;
 
-use ddc_model::{LayerSpec, Model};
+use ddc_model::{LayerFn, LayerSpec, Model};
 use serde_json::json;
 
 use crate::{guarded, progress, Step, EXIT_FAILED, EXIT_OK, LOG_SCHEMA};
@@ -31,17 +31,26 @@ pub fn seed(m: &mut Model, levels: u32) -> Result<i64, String> {
         let id = m.add_level(&format!("Level {}", i + 1), f64::from(i) * STOREY).map_err(e)?;
         first.get_or_insert(id);
     }
-    let types: [(&str, &[(&str, f64)]); 3] = [
-        ("Partition 100", &[("gypsum", 0.1)]),
-        ("Masonry 200", &[("masonry", 0.2)]),
-        ("Exterior 380", &[("plaster", 0.02), ("masonry", 0.25), ("insulation", 0.1), ("render", 0.01)]),
+    let types: [(&str, &[(&str, f64, LayerFn)]); 3] = [
+        ("Partition 100", &[("gypsum", 0.1, LayerFn::Structure)]),
+        ("Masonry 200", &[("masonry", 0.2, LayerFn::Structure)]),
+        (
+            "Exterior 380",
+            &[
+                ("plaster", 0.02, LayerFn::Finish1),
+                ("masonry", 0.25, LayerFn::Structure),
+                ("insulation", 0.1, LayerFn::Insulation),
+                ("render", 0.01, LayerFn::Finish2),
+            ],
+        ),
     ];
     for (name, layers) in types {
         let specs: Vec<LayerSpec> = layers
             .iter()
-            .map(|(material, thickness)| LayerSpec { material: (*material).into(), thickness: *thickness })
+            .map(|(material, thickness, _)| LayerSpec { material: (*material).into(), thickness: *thickness })
             .collect();
-        m.add_wall_type(name, &specs).map_err(e)?;
+        let roles: Vec<Option<LayerFn>> = layers.iter().map(|l| Some(l.2)).collect();
+        m.add_wall_type_with_roles(name, &specs, &roles).map_err(e)?;
     }
     first.ok_or_else(|| "no level was made".into())
 }

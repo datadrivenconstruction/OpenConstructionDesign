@@ -122,7 +122,8 @@ pub fn build_in(lang: ddc_ui::i18n::Lang) -> Result<Model, Error> {
     let l1 = m.add_level(&t("level_1"), 0.0)?;
     let l2 = m.add_level(&t("level_2"), STOREY)?;
 
-    let ext = m.add_wall_type(
+    use ddc_model::LayerFn::{Finish1, Finish2, Insulation, Structure};
+    let ext = m.add_wall_type_with_roles(
         &t("exterior_380"),
         &layers(&[
             ("plaster", 0.02),
@@ -130,10 +131,12 @@ pub fn build_in(lang: ddc_ui::i18n::Lang) -> Result<Model, Error> {
             ("insulation", 0.1),
             ("render", 0.01),
         ]),
+        &[Some(Finish1), Some(Structure), Some(Insulation), Some(Finish2)],
     )?;
-    let part = m.add_wall_type(
+    let part = m.add_wall_type_with_roles(
         &t("partition_120"),
         &layers(&[("gypsum", 0.12)]),
+        &[Some(Structure)],
     )?;
     let floor_t = m.add_slab_type(
         &t("floor_250"),
