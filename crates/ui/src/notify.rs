@@ -116,6 +116,8 @@ pub struct Toasts {
     pub times: Vec<web_time::SystemTime>,
     /// History entries the person has already looked at (the panel was open).
     pub seen: usize,
+    /// The place is too low for a stack: one card at a time, the others wait their turn.
+    pub one_by_one: bool,
 }
 
 /// Unseen entries of the notification center, by severity.
@@ -342,14 +344,11 @@ impl Toasts {
     pub fn visible_idx(&self) -> Vec<usize> {
         let (errs, others): (Vec<usize>, Vec<usize>) =
             (0..self.live.len()).partition(|&i| self.live[i].level == Level::Error);
-        let cap = if others.is_empty() {
-            MAX_VISIBLE
-        } else {
-            MAX_VISIBLE - 1
-        };
+        let most = if self.one_by_one { 1 } else { MAX_VISIBLE };
+        let cap = if others.is_empty() { most } else { most - 1 };
         let ne = errs.len().min(cap);
         let mut v: Vec<usize> = errs[errs.len() - ne..].to_vec();
-        v.extend(others.iter().copied().take(MAX_VISIBLE - ne));
+        v.extend(others.iter().copied().take(most - ne));
         v.sort_unstable();
         v
     }
@@ -396,6 +395,24 @@ mod tests {
         q.push(Level::Info, fx("nt_3"), None);
         assert_eq!(q.live[0].text, fx("nt_3c"));
         assert_eq!(q.recent(1)[0].2, fx("nt_3c"));
+    }
+
+    #[test]
+    fn in_a_low_place_the_cards_come_one_by_one_and_none_is_lost() {
+        let mut q = Toasts::default();
+        q.push(Level::Error, "broken", None);
+        q.push(Level::Info, "first", None);
+        q.push(Level::Info, "second", None);
+        assert_eq!(q.visible_idx().len(), 3);
+        q.one_by_one = true;
+        for want in ["First", "Second"] {
+            assert_eq!(q.visible()[0].text, want);
+            assert_eq!((q.visible_idx().len(), q.live[0].text.as_str()), (1, "Broken"));
+            q.tick(LIFE, None);
+        }
+        assert_eq!(q.visible()[0].text, "Broken", "the error waits for its turn");
+        q.one_by_one = false;
+        assert_eq!(q.live.len(), 1);
     }
 
     #[test]

@@ -69,6 +69,12 @@ fn place(ctx: &Context, canvas: Option<Rect>, key: &str) -> Pos2 {
     if let Some(c) = noted(ctx, CUBE) {
         let beside = x + half <= c.left() || x - half >= c.right();
         if !beside && y < c.bottom() {
+            // left of the cube when the strip fits there, else below it
+            let left = c.left() - space::SM - half;
+            let start = canvas.map_or(0.0, |v| v.left());
+            if half > 0.0 && left - half >= start + space::SM {
+                return egui::pos2(left, y);
+            }
             y = c.bottom() + space::SM;
         }
     }
@@ -155,6 +161,24 @@ fn taken(ctx: &Context) -> Vec<Rect> {
     out.extend(crate::quick::hud::corner_rects(ctx));
     out
 }
+
+/// Lowest line of what stands at the top of the view above a stack of messages that spans
+/// `across` and ends at `foot`.
+pub fn top_edge(ctx: &Context, across: egui::Rangef, foot: f32) -> Option<f32> {
+    let bar = ctx.data(|d| d.get_temp::<Rect>(Id::new("layout.v3d_bar")));
+    let strips = ORDER.iter().filter_map(|k| shown(ctx, k));
+    let noted = [TABS, CUBE].into_iter().filter_map(|k| noted(ctx, k));
+    strips
+        .chain(bar)
+        .chain(noted)
+        .chain(crate::quick::hud::corner_rects(ctx))
+        .filter(|r| r.x_range().intersects(across) && r.bottom() <= foot - CARD)
+        .map(|r| r.bottom())
+        .reduce(f32::max)
+}
+
+/// A message needs this much.
+const CARD: f32 = ddc_ui::widgets::toasts::CARD_H;
 
 /// Top left corner for a card of `size` that covers nothing standing in the view: as near to the
 /// top right corner as it can be. `None` when there is no such place.
