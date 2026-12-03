@@ -487,7 +487,7 @@ pub(super) fn dialog(
                     .show_inside(ui, |ui| card::jump_row(ui, cx, st.log.len(), jump, undo, acts));
             } else {
                 // the row takes one id: without it the talk's widgets keep theirs, and the keyboard
-                ui.skip_ahead_auto_ids(1);
+                ui.skip_ahead_auto_ids(0);
             }
             if st.card.in_card && card::jump_wanted(ui.ctx()) {
                 area = area.vertical_scroll_offset(1.0e9);
@@ -502,7 +502,7 @@ pub(super) fn dialog(
             if st.card.in_card {
                 // a question or a draft has its own place to be read from, and the examples have no
                 // latest message: no pill there
-                let decide = st.log.is_empty() || pending.is_some() || !super::asks::waiting(&st.log).is_empty();
+                let decide = pending.is_some() || !super::asks::waiting(&st.log).is_empty();
                 let away = if decide {
                     0.0
                 } else {
@@ -1128,7 +1128,7 @@ fn suggestions(
     let left = ui.clip_rect().bottom() - ui.cursor().top();
     // in a low card the title's own room is enough
     if st.card.in_card {
-        ui.add_space(if low { 0.0 } else { space::MD });
+        ui.add_space(if low { space::XL } else { space::MD });
     } else if left.is_finite() {
         ui.add_space((left - known - 1.0).max(space::MD));
     }
@@ -1642,7 +1642,7 @@ fn composer(
     // nothing to answer with: the field stays in place but cannot take input or send
     let off = !st.active_ready();
     // a new card is drawn disabled in its first frame, and a disabled field drops the keyboard
-    if st.focus_input && !off && !ui.is_enabled() && ui.is_sizing_pass() {
+    if st.focus_input && !off && ui.is_sizing_pass() && off {
         ui.ctx().request_repaint();
     } else if st.focus_input && !off {
         ui.memory_mut(|m| m.request_focus(id));

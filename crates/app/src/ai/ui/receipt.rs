@@ -321,7 +321,7 @@ pub fn card(
 ) {
     let (th, cat) = (cx.th, cx.cat);
     kit::card(ui, th, |ui| {
-        kit::say(ui, th, &cat.plural("ai.receipt.title", r.n as u64), Role::BodyStrong, "text.primary");
+        ui.label(RichText::new(cat.plural("ai.receipt.title", r.n as u64)).font(th.font(Role::BodyStrong)));
         let (named, more) = r.top();
         let mut parts: Vec<String> = named
             .iter()
@@ -333,7 +333,7 @@ pub fn card(
         kit::caption(ui, th, &parts.join("  \u{b7}  "));
         if !r.ids.is_empty() {
             egui::CollapsingHeader::new(
-                RichText::new(ddc_ui::rtl::display(&cat.t("ai.receipt.list")))
+                RichText::new(cat.t("ai.receipt.list"))
                     .font(th.font(Role::Caption))
                     .color(th.c("text.secondary")),
             )
@@ -343,7 +343,7 @@ pub fn card(
                 egui::ScrollArea::vertical().max_height(160.0).show(ui, |ui| {
                     for k in &r.ids {
                         let text = format!("{} #{}", super::ctx_chips::cat_name(cat, &k.0), k.1);
-                        let row = kit::say(ui, th, &text, Role::Label, "text.primary");
+                        let row = ui.label(RichText::new(&text).font(th.font(Role::Label)));
                         if row.hovered() {
                             *hot = Some(vec![k.clone()]);
                         }

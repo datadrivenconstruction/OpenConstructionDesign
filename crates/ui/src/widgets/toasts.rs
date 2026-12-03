@@ -111,6 +111,9 @@ pub fn corner(screen: Rect, bottom: f32, size: Vec2, keep: &[Rect]) -> egui::Pos
     let at = |p: egui::Pos2| Rect::from_min_max(p - size, p);
     let clear = |p: egui::Pos2, k: Rect| !at(p).intersects(k);
     let last = keep.last().copied();
+    if !keep.is_empty() {
+        return home;
+    }
     for k in keep.iter().filter(|k| k.is_positive()) {
         if clear(home, *k) && last.is_none_or(|l| clear(home, l)) {
             return home;
