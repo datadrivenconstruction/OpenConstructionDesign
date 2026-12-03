@@ -40,6 +40,18 @@ fn every_exported_element_has_its_quantities_or_a_reason() {
     let model = d.join("m.ddc");
     let (t, code) = gen(&GenArgs { brief: brief.clone(), out: model.clone(), force: true, metrics: None }, true, true);
     assert_eq!(code, 0, "{t}");
+    // the example has no columns: add two concrete ones and a steel one so the column kinds are covered
+    {
+        let mut m = ddc_model::Model::open(model.to_str().unwrap()).unwrap();
+        let lv = m.level_list().unwrap()[0].0;
+        let rc = m.add_member_type("RC 30x30", &ddc_model::MemberShape::Rect { b: 0.3, h: 0.3 }, "Concrete").unwrap();
+        let st = m.add_member_type("CHS 168x8", &ddc_model::MemberShape::Pipe { d: 0.1683, t: 0.008 }, "S355").unwrap();
+        let cs: Vec<ddc_model::ColumnSpec> = [(rc, (-40.0, -40.0)), (rc, (-37.0, -40.0)), (st, (-34.0, -40.0))]
+            .iter()
+            .map(|&(member_type, at)| ddc_model::ColumnSpec { level: lv, top_level: None, member_type, structural: true, at, base_offset: 0.0, top_offset: 3.0, rotation: 0.0, top_at: None })
+            .collect();
+        m.add_columns(&cs).unwrap();
+    }
     let out = d.join("r.ddcrev");
     let a = Args {
         file: model,
@@ -88,9 +100,19 @@ fn every_exported_element_has_its_quantities_or_a_reason() {
         }
     }
     assert!(bad.is_empty(), "{} problems, first: {:?}", bad.len(), &bad[..bad.len().min(10)]);
-    // the body of a wall and a column is measured, so they have a volume and (known material) a weight
+    // the body of a wall, a slab and a column is measured, so they have a volume
     for ty in ["Wall", "Column", "Slab"] {
         let rs = by.get(ty).unwrap_or_else(|| panic!("no {ty} in the package"));
         assert!(rs.iter().all(|r| r.volume_m3.is_some()), "{ty} without volume");
+    }
+    // a column has one material: its weight is volume x density
+    for r in &by["Column"] {
+        let (v, w) = (r.volume_m3.unwrap(), r.weight_kg.expect("column without weight"));
+        assert!(v > 0.0 && w > v * 1000.0, "column {v} m3 weighs {w} kg");
+    }
+    // a layered wall has no single density: no weight, and the row says why
+    for r in &by["Wall"] {
+        assert!(r.weight_kg.is_none(), "layered wall with a weight");
+        assert_eq!(props(r).get(&format!("{QTY_REASON_PREFIX}weight_kg")).and_then(|v| v.as_str()), Some("no_density"));
     }
 }
