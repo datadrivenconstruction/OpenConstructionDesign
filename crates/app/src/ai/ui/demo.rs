@@ -142,8 +142,23 @@ impl ddc_ai::Provider for Paced {
     }
 }
 
-/// Sends the demo prompt through the panel and waits for the reply; `Err` names what failed.
+/// `pinned:<demo>` and `collapsed:<demo>` seed the demo, then put the assistant in that mode;
+/// a bare name leaves the card open over the views.
 pub fn seed(app: &mut EditorApp, which: &str) -> Result<(), String> {
+    let (mode, name) = match which.split_once(':') {
+        Some(("pinned", n)) => (Some(super::card::Mode::Pinned), n),
+        Some(("collapsed", n)) => (Some(super::card::Mode::Collapsed), n),
+        _ => (None, which),
+    };
+    seed_in(app, name)?;
+    if let Some(m) = mode {
+        with(|st| st.card.prefs.mode = m);
+    }
+    Ok(())
+}
+
+/// Sends the demo prompt through the panel and waits for the reply; `Err` names what failed.
+fn seed_in(app: &mut EditorApp, which: &str) -> Result<(), String> {
     let _on = ddc_ai::toolset::generator_tools_scope(true);
     if which == "empty" {
         app.prefs.ai_panel_open = true;
