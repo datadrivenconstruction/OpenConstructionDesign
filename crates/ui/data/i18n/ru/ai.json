@@ -317,6 +317,7 @@
  "ai.settings.bad_address": "Адрес должен начинаться с http:// или https://.",
  "ai.settings.base_url_hint": "https://api.example.com/v1",
  "ai.settings.model_hint": "Имя модели ИИ, как его указывает сервис",
+ "ai.settings.model_pick": "Выберите модель ИИ",
  "ai.settings.need_address": "Введите адрес сервиса.",
  "ai.settings.need_header_name": "Введите имя заголовка, в котором передаётся ключ.",
  "ai.settings.need_key": "Вставьте ключ сервиса.",

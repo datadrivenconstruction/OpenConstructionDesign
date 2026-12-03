@@ -147,6 +147,23 @@ fn amount_text(v: f64, mark: DecimalMark) -> String {
     }
 }
 
+/// Only this computer is asked without a button: nothing goes over the network.
+fn looks_for_models(preset: connect::Preset) -> bool {
+    preset == connect::Preset::Local
+}
+
+/// The rows of the model box and the one shown: an unknown model shows "choose", not the first.
+fn model_rows<'a>(models: &'a [ModelInfo], now: &str, choose: &'a str) -> (Vec<&'a str>, usize) {
+    let mut rows: Vec<&str> = models.iter().map(|m| m.id.as_str()).collect();
+    match rows.iter().position(|m| *m == now) {
+        Some(i) => (rows, i),
+        None => {
+            rows.insert(0, choose);
+            (rows, 0)
+        }
+    }
+}
+
 /// A model picked from the list: its reported prices and context replace the form's, since the
 /// old ones belonged to the old model; what the list does not report stays.
 fn adopt_listed(
@@ -344,6 +361,14 @@ impl Settings {
         self.load_form();
     }
 
+    /// A new connection; one on this computer looks for its models at once.
+    fn add_and_look(&mut self, ctx: &egui::Context, preset: connect::Preset, cat: &ddc_ui::Catalog) {
+        self.add_preset(preset, cat);
+        if looks_for_models(preset) {
+            self.spawn(ctx, true);
+        }
+    }
+
     /// What blocks a test of the selected connection, as catalog keys.
     fn missing(&self) -> Vec<&'static str> {
         self.draft.get(self.sel).map_or_else(Vec::new, |p| {
@@ -495,6 +520,12 @@ impl Settings {
     fn take_models(&mut self, list: Vec<ModelInfo>) {
         let mark = units::ui_decimal_mark();
         if let Some(p) = self.draft.get_mut(self.sel) {
+            // a model of this computer costs nothing: the first one is taken, a paid one never is
+            if p.model.trim().is_empty() && connect::is_local(p) {
+                if let Some(m) = list.first() {
+                    p.model = m.id.clone();
+                }
+            }
             if let Some(m) = list.iter().find(|m| m.id == p.model) {
                 if m.context_tokens.is_some() || m.max_output_tokens.is_some() || m.price_in_per_mtok.is_some() {
                     self.listed_from = Some(p.id.clone());
@@ -824,10 +855,12 @@ fn form(ui: &mut Ui, s: &mut Settings, cx: &Cx<'_>, ctx: &egui::Context) {
                             .hint_text(cat.t("ai.settings.model_hint")),
                     );
                 } else {
-                    let names: Vec<&str> = s.models.iter().map(|m| m.id.as_str()).collect();
-                    let mut i = names.iter().position(|m| *m == p.model).unwrap_or(0);
-                    if pick(ui, cx, "ddc.ai.model", &mut i, &names, 1.0) {
-                        adopt_listed(p, &s.models[i], &mut s.price_in, &mut s.price_out, mark);
+                    let choose = cat.t("ai.settings.model_pick");
+                    let (names, mut i) = model_rows(&s.models, &p.model, &choose);
+                    // the "choose" row stands before the models
+                    let skip = names.len() - s.models.len();
+                    if pick(ui, cx, "ddc.ai.model", &mut i, &names, 1.0) && i >= skip {
+                        adopt_listed(p, &s.models[i - skip], &mut s.price_in, &mut s.price_out, mark);
                     }
                 }
             });
@@ -1133,7 +1166,7 @@ fn connections(
             let add = Button::secondary(&cat.t("ai.settings.add")).small().show(ui, th);
             egui::Popup::menu(&add).show(|ui| {
                 if let Some(preset) = preset_list(ui, cx) {
-                    s.add_preset(preset, cat);
+                    s.add_and_look(ctx, preset, cat);
                     ui.close();
                 }
             });
@@ -1159,7 +1192,7 @@ fn connections(
         kit::caption(ui, th, &cat.t("ai.settings.no_profiles_hint"));
         ui.add_space(space::SM);
         if let Some(preset) = preset_list(ui, cx) {
-            s.add_preset(preset, cat);
+            s.add_and_look(ctx, preset, cat);
         }
         return;
     }
@@ -1575,6 +1608,26 @@ mod tests {
         }
         for k in ["ai.settings.critic", "ai.settings.refine", "ai.settings.auto_snap", "ai.settings.keep_text"] {
             assert!(!seen(k), "{k} crowds the page");
+        }
+    }
+
+    #[test]
+    fn a_first_connection_needs_no_technical_data() {
+        let local = connect::preset_profile(connect::Preset::Local, "p1".into(), "P".into());
+        let mut s = Settings { draft: vec![local], ..Settings::default() };
+        s.take_models(vec![ModelInfo::named("first"), ModelInfo::named("second")]);
+        assert_eq!(s.draft[0].model, "first", "a model of this computer is taken");
+        assert!(connect::missing(&s.draft[0], false).is_empty(), "nothing is left to type");
+
+        let paid = connect::preset_profile(connect::Preset::Gateway, "p2".into(), "P".into());
+        let mut s = Settings { draft: vec![paid], ..Settings::default() };
+        s.take_models(vec![ModelInfo::named("first")]);
+        assert_eq!(s.draft[0].model, "", "a paid model is the person's choice");
+        assert_eq!(model_rows(&s.models, "", "Choose"), (vec!["Choose", "first"], 0));
+        assert_eq!(model_rows(&s.models, "first", "Choose"), (vec!["first"], 0));
+
+        for p in connect::Preset::ALL {
+            assert_eq!(looks_for_models(p), p == connect::Preset::Local, "{p:?}");
         }
     }
 

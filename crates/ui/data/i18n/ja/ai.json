@@ -313,6 +313,7 @@
  "ai.settings.bad_address": "アドレスは http:// または https:// で始めてください。",
  "ai.settings.base_url_hint": "https://api.example.com/v1",
  "ai.settings.model_hint": "サービスが一覧に示す AI モデルの名前",
+ "ai.settings.model_pick": "AIモデルを選択",
  "ai.settings.need_address": "サービスのアドレスを入力してください。",
  "ai.settings.need_header_name": "キーを運ぶヘッダーの名前を入力してください。",
  "ai.settings.need_key": "サービスのキーを貼り付けてください。",
