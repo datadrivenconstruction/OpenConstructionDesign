@@ -75,6 +75,17 @@ fn regions(ctx: &egui::Context, ed: &Editor, level: i64) -> Arc<Vec<Region>> {
     }
     #[cfg(test)]
     LEVELS_READ.with(|n| n.set(n.get() + 1));
+    // every level, as the list of all walls does
+    let others: Vec<i64> = {
+        let mut st = ed.model.sql().prepare("SELECT id FROM level WHERE id<>?1").unwrap();
+        let ids = st.query_map([level], |r| r.get(0)).unwrap().flatten().collect();
+        ids
+    };
+    for l in others {
+        #[cfg(test)]
+        LEVELS_READ.with(|n| n.set(n.get() + 1));
+        let _ = ed.model.wall_regions(l);
+    }
     let r = Arc::new(ed.model.wall_regions(level).unwrap_or_default());
     Arc::make_mut(&mut all).insert(level, r.clone());
     ctx.data_mut(|d| d.insert_temp(key, (state, all)));

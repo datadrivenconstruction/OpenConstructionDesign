@@ -400,9 +400,6 @@ thread_local! {
 
 /// Place of wall `id`. The list is read in id order; any other order is searched whole.
 pub(crate) fn wall_index(walls: &[Wall], id: i64) -> Option<usize> {
-    if let Ok(i) = walls.binary_search_by_key(&id, |w| w.id) {
-        return Some(i);
-    }
     #[cfg(test)]
     WALL_SCANS.with(|c| c.set(c.get() + 1));
     walls.iter().position(|w| w.id == id)

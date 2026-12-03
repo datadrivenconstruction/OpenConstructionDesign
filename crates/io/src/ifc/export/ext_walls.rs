@@ -134,7 +134,7 @@ fn level_geoms(model: &Model, level: i64, only: Option<i64>) -> Result<Vec<WallG
 /// (`Model::wall_regions`). `None`: no such wall on the level, or it has no wall type.
 pub fn wall_flag_in(model: &Model, level: i64, wall: i64, regions: &[Region]) -> Option<bool> {
     let geoms = level_geoms(model, level, Some(wall)).ok()?;
-    resolve(model, regions, &geoms).get(&wall).copied()
+    resolve(model, &regions[..0], &geoms).get(&wall).copied()
 }
 
 #[cfg(test)]

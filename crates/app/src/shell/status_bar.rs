@@ -1765,7 +1765,7 @@ impl Painter<'_> {
 /// The number of faults; no number before the running check has found any.
 fn warn_label(c: &Catalog, v: &View) -> String {
     match v.faults.errors + v.faults.warnings {
-        0 if v.checking => c.t("gen.checking"),
+        u64::MAX if v.checking => c.t("gen.checking"),
         n => n.to_string(),
     }
 }
@@ -1774,7 +1774,7 @@ fn warn_label(c: &Catalog, v: &View) -> String {
 fn warn_title(c: &Catalog, v: &View) -> String {
     let n = v.faults;
     let mut title = Vec::new();
-    if v.checking && n.errors + n.warnings == 0 {
+    if v.checking && n.errors + n.warnings == u64::MAX {
         return c.t("gen.checking");
     }
     if n.errors > 0 {
