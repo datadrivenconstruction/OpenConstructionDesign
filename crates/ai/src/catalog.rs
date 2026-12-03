@@ -712,7 +712,7 @@ fn offset_wall() -> Schema {
         ("why", why()),
         ("target", target()),
         ("distance", desc("Metres between the axes, above zero", num())),
-        ("side", desc("Side of the wall's start-to-end axis", enum_(&["left", "right"]))),
+        ("side", desc("Side of the start-to-end axis", enum_(&["left", "right"]))),
     ])
 }
 
@@ -721,7 +721,7 @@ fn split_wall() -> Schema {
         ("title", title()),
         ("why", why()),
         ("target", target()),
-        ("at", opt(xy("Point [x, y] in metres; the wall splits at the nearest point of its axis"))),
+        ("at", opt(xy("Point [x, y] in metres; the element splits at the nearest point of its axis"))),
         ("parts", opt(desc("Instead of at: divide into this many equal parts", int_range(2, 100)))),
     ])
 }
@@ -2359,8 +2359,8 @@ static CATALOG: &[ToolSpec] = &[
     propose("mirror_elements", "Plan: mirror a target about the axis through two points; copy keeps the original.", mirror_elements).plan_item().with_effect(Effect::Overwrites),
     propose("scale_elements", "Plan: scale a target's plan geometry about a base point by a factor; copy keeps the original.", scale_elements).plan_item().with_effect(Effect::Overwrites),
     propose("array_elements", "Plan: a linear or radial array of a target; count includes the original. `created` lists the copies.", array_elements).plan_item().at_version(2),
-    propose("offset_wall", "Plan: a parallel copy of one wall at a distance in metres to the left or right of its axis.", offset_wall).plan_item(),
-    propose("split_wall", "Plan: split one wall in two at the point of its axis nearest to a point, or divide it into equal parts.", split_wall).plan_item().with_effect(Effect::Overwrites),
+    propose("offset_wall", "Plan: a parallel copy of one wall or line element (beam, brace, mep, railing, strip_footing, curtain, room_sep, grid, ref_plane, ramp) at a distance in metres to the left or right of its axis.", offset_wall).plan_item(),
+    propose("split_wall", "Plan: split one wall or line element (the kinds of offset_wall) in two at the point of its axis nearest to a point, or divide it into equal parts.", split_wall).plan_item().with_effect(Effect::Overwrites),
     propose("pin_elements", "Plan: pin or unpin a target; any element kind the model can pin, a level too (refs level:3, ids from list_levels: a pinned level keeps its elevation and cannot be deleted). Elements already in that state are left out; all of them: no_effect.", pin_elements).plan_item().with_effect(Effect::Overwrites),
     propose("flip_openings", "Plan: flip the hinge side or the facing of doors and windows in the target.", flip_openings).plan_item().with_effect(Effect::Overwrites),
     propose("join_elements", "Plan: join, unjoin or switch the geometry joins among two or more elements of the target. Nothing to change: no_effect.", join_elements).plan_item().with_effect(Effect::Overwrites),

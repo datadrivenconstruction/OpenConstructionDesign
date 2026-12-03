@@ -12,6 +12,7 @@ mod e2e_ai_bulk;
 mod e2e_ai_family;
 mod e2e_ai_free;
 mod e2e_ai_layout;
+mod e2e_ai_lines;
 mod e2e_ai_h03_plant;
 mod e2e_ai_materials;
 mod e2e_ai_modify;
