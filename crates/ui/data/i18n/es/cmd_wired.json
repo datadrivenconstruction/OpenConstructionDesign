@@ -80,6 +80,7 @@
  "wprof.remove": "Quitar perfil",
  "wprof.none": "El muro todavía no tiene perfil",
  "wprof.err.one": "Primero seleccione un muro.",
+ "warn.gone": "Este elemento ya no está en el modelo.",
  "wprof.err.no_wall": "El muro ya no existe.",
  "wprof.err.number": "Cada punto necesita un valor a lo largo y otro hacia arriba.",
  "wprof.err.outside": "Los puntos deben quedar entre el inicio y el final del muro.",

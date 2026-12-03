@@ -279,6 +279,36 @@ mod tests {
     }
 
     #[test]
+    fn a_click_on_a_deleted_element_says_that_it_is_gone() {
+        let (mut a, walls) = app();
+        settle(&mut a);
+        let said = a.sh.cat.t("warn.gone");
+        assert_ne!(said, "warn.gone");
+        let fault = crate::shell::faults::Fault {
+            tone: crate::shell::faults::Tone::Warning,
+            table: "wall",
+            id: walls[0],
+            level: None,
+            level_name: String::new(),
+            category: String::new(),
+            reason: String::new(),
+        };
+        a.ed.selection = vec![Sel::Wall(walls[0])];
+        a.ed.delete_selection();
+        a.ed.status = None;
+        a.show_warning("wall", walls[0]);
+        assert_eq!(a.ed.status.as_deref(), Some(said.as_str()));
+        a.ed.status = None;
+        a.focus_fault(&fault);
+        assert_eq!(a.ed.status.as_deref(), Some(said.as_str()));
+        // an element that is there is shown, and nothing says that it is gone
+        a.ed.status = None;
+        a.show_warning("wall", walls[1]);
+        assert_ne!(a.ed.status.as_deref(), Some(said.as_str()));
+        assert_eq!(a.ed.selection, vec![Sel::Wall(walls[1])]);
+    }
+
+    #[test]
     fn closing_stops_the_check() {
         let m = Model::open(":memory:").unwrap();
         let mut bg = Bg::default();

@@ -82,6 +82,7 @@
  "wprof.remove": "Remove profile",
  "wprof.none": "The wall has no profile yet",
  "wprof.err.one": "Select one wall first.",
+ "warn.gone": "This element is no longer in the model.",
  "wprof.err.no_wall": "The wall is gone.",
  "wprof.err.number": "Every point needs a number along and up.",
  "wprof.err.outside": "Points must stay between the wall's start and end.",

@@ -81,6 +81,7 @@
  "wprof.remove": "プロファイルを削除",
  "wprof.none": "この壁にはまだプロファイルがありません",
  "wprof.err.one": "まず 1 つの壁を選択してください。",
+ "warn.gone": "この要素はモデルにありません。",
  "wprof.err.no_wall": "壁がありません。",
  "wprof.err.number": "各点には、沿う方向と上方向の数値が必要です。",
  "wprof.err.outside": "点は壁の始点と終点の間に収まる必要があります。",

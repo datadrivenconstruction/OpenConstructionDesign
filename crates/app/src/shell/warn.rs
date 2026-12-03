@@ -367,9 +367,16 @@ impl EditorApp {
         }
     }
 
+    /// A click on a warning whose element was deleted since the last check.
+    pub(super) fn say_gone(&mut self) {
+        let text = self.sh.cat.t("warn.gone");
+        self.ed.say(crate::status::Severity::Refusal, text);
+    }
+
     /// "Show": switch to the element's level, select it and center the view on it.
     pub fn show_warning(&mut self, table: &str, id: i64) {
         if !super::faults::alive(&self.ed, table, id) {
+            self.say_gone();
             return;
         }
         if table == "ramp" || table == "zone" {

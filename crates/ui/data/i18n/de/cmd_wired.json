@@ -81,6 +81,7 @@
  "wprof.remove": "Profil entfernen",
  "wprof.none": "Die Wand hat noch kein Profil",
  "wprof.err.one": "Zuerst eine Wand wählen.",
+ "warn.gone": "Dieses Element ist nicht mehr im Modell.",
  "wprof.err.no_wall": "Die Wand ist nicht mehr vorhanden.",
  "wprof.err.number": "Jeder Punkt braucht eine Zahl für Länge und Höhe.",
  "wprof.err.outside": "Punkte müssen zwischen Anfang und Ende der Wand bleiben.",
