@@ -2159,7 +2159,7 @@ fn hint_card(painter: &egui::Painter, rect: egui::Rect, t: &Tokens, texts: &[Str
             painter.layout_no_wrap(shown, font.clone(), color)
         })
         .collect();
-    let widest = rows.iter().map(|g| g.size().x).fold(0.0, f32::max);
+    let _widest = rows.iter().map(|g| g.size().x).fold(0.0, f32::max);
     let gap = |i: usize| if i == 0 { 28.0 } else { 20.0 };
     let step = |i: usize, g: &egui::Galley| (g.size().y + 4.0).max(gap(i));
     let h: f32 = rows.iter().enumerate().map(|(i, g)| step(i, g)).sum();
