@@ -127,14 +127,14 @@ pub fn recent_bar(
                         ui.spacing_mut().item_spacing.x = space::XXS;
                         ui.add_space(space::XS);
                         ui.label(
-                            egui::RichText::new(ddc_ui::rtl::display(&head))
+                            egui::RichText::new(head)
                                 .font(th.font(Role::Caption))
                                 .color(th.c("text.secondary")),
                         );
                         ui.add_space(space::XS);
                         for (id, name, tip, keys, rep) in &rows {
                             let g = ui.painter().layout_no_wrap(
-                                ddc_ui::rtl::display(name).into_owned(),
+                                name.clone(),
                                 th.font(Role::Body),
                                 th.c("text.primary"),
                             );

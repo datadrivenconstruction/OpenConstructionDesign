@@ -278,7 +278,7 @@ pub struct LayoutBtn<'a> {
 
 fn label_w(ui: &Ui, th: &Theme, text: &str) -> f32 {
     ui.painter()
-        .layout_no_wrap(crate::rtl::display(text).into_owned(), th.font(Role::Label), th.c("text.primary"))
+        .layout_no_wrap(text.to_string(), th.font(Role::Label), th.c("text.primary"))
         .size()
         .x
 }
@@ -395,7 +395,7 @@ pub fn view_segments(
         if labels {
             let g = ui
                 .painter()
-                .layout_no_wrap(crate::rtl::display(s.label).into_owned(), th.font(Role::Label), fg);
+                .layout_no_wrap(s.label.to_string(), th.font(Role::Label), fg);
             let pos = pos2(ic.right() + space::XS, r.center().y - g.size().y / 2.0);
             ui.painter().galley(pos, g, fg);
         }

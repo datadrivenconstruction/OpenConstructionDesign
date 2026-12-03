@@ -53,7 +53,7 @@ pub fn figures(ui: &mut egui::Ui, items: &[(String, String)]) {
             let (cap_col, val_col) = (th.c("text.secondary"), th.c("text.primary"));
             let painter = ui.painter().clone();
             let line = |text: &str, role: Role| {
-                painter.layout_no_wrap(ddc_ui::rtl::display(text).into_owned(), th.font(role), val_col)
+                painter.layout_no_wrap(text.to_owned(), th.font(role), val_col)
             };
             let widest = items
                 .iter()
@@ -69,14 +69,7 @@ pub fn figures(ui: &mut egui::Ui, items: &[(String, String)]) {
                     .iter()
                     .map(|(k, _)| {
                         let font = th.font(Role::Caption);
-                        // wrapped before reordering: a right-to-left caption keeps its word order
-                        let shown = if ddc_ui::rtl::contains_rtl(k) {
-                            let w = |s: &str| painter.layout_no_wrap(s.to_owned(), font.clone(), cap_col).size().x;
-                            ddc_ui::rtl::display_wrapped(k, ddc_ui::i18n::rtl(), col_w, w)
-                        } else {
-                            k.clone()
-                        };
-                        ui.painter().layout(shown, font, cap_col, col_w)
+                        ui.painter().layout(k.clone(), font, cap_col, col_w)
                     })
                     .collect();
                 let vals: Vec<_> = chunk

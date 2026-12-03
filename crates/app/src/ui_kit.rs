@@ -814,7 +814,7 @@ fn unit_cell(ui: &mut egui::Ui, unit: &str) {
         UNIT_W,
         egui::Layout::left_to_right(egui::Align::Center),
         |ui| {
-            ui.label(RichText::new(ddc_ui::rtl::display(unit)).color(c));
+            ui.label(RichText::new(unit).color(c));
         },
     );
 }
@@ -828,9 +828,8 @@ pub fn kv(ui: &mut egui::Ui, k: &str, v: impl Into<String>) {
     let font = egui::TextStyle::Body.resolve(ui.style());
     let col = ui.visuals().text_color();
     let max = VAL_W + GAP + UNIT_W + key_w(ui) * 0.5;
-    let v: String = v.into();
-    let shown = ddc_ui::rtl::display(&v).into_owned();
-    let mut job = egui::text::LayoutJob::single_section(shown, egui::TextFormat::simple(font, col));
+    let mut job =
+        egui::text::LayoutJob::single_section(v.into(), egui::TextFormat::simple(font, col));
     job.wrap = egui::text::TextWrapping::truncate_at_width(max);
     let g = ui.fonts(|f| f.layout_job(job));
     let right = r.right() + GAP + UNIT_W;

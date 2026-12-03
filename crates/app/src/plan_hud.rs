@@ -193,7 +193,7 @@ fn font() -> egui::FontId {
 }
 
 pub fn text_w(painter: &Painter, s: &str, color: Color32) -> f32 {
-    painter.layout_no_wrap(ddc_ui::rtl::display(s).into_owned(), font(), color).size().x
+    painter.layout_no_wrap(s.to_string(), font(), color).size().x
 }
 
 /// `s` cut with an ellipsis so that it is at most `max_w` wide.
@@ -219,7 +219,7 @@ fn chip(painter: &Painter, r: Rect, text: &str, col: Color32, edge: Color32, t: 
         Stroke::new(1.0, edge),
         egui::StrokeKind::Inside,
     );
-    painter.text(r.center(), Align2::CENTER_CENTER, ddc_ui::rtl::display(text), font(), col);
+    painter.text(r.center(), Align2::CENTER_CENTER, text, font(), col);
 }
 
 /// Paints the chips; `fit_hot` lights the fit chip under the pointer.
@@ -257,7 +257,7 @@ pub fn paint_bar(painter: &Painter, bar: Rect, px: f32, label: &str, t: &Tokens)
     painter.text(
         Pos2::new(bar.right() - px / 2.0, y - 7.0),
         Align2::CENTER_BOTTOM,
-        ddc_ui::rtl::display(label),
+        label,
         font(),
         t.text,
     );

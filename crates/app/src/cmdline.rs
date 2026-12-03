@@ -340,7 +340,7 @@ fn bar(app: &mut EditorApp, ui: &mut egui::Ui, th: &ddc_ui::Theme) {
     let r = ui.add(
         egui::TextEdit::singleline(&mut st.text)
             .id(id)
-            .hint_text(ddc_ui::rtl::display(&hint).into_owned())
+            .hint_text(hint)
             .desired_width((ui.available_width() - note_w).max(80.0)),
     );
     let mut go = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
