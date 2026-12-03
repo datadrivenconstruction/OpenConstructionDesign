@@ -18,7 +18,7 @@ use super::{nearest_on, read_run, MepNetwork, MepSystem, RunSpec, WorldPort, POR
 use crate::{Error, Model};
 
 /// Air velocity guideline, m/s.
-const AIR_MAX: f64 = 8.0;
+pub(super) const AIR_MAX: f64 = 8.0;
 /// Domestic water velocity guideline, m/s; not applied to fire networks.
 const WATER_MAX: f64 = 1.5;
 /// Manning roughness for gravity-flow calculation.

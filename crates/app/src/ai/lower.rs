@@ -118,6 +118,8 @@ fn lower_tool(act: &ToolAct) -> Result<Vec<Op>, String> {
         ToolAct::ElemCreate { .. } => return Err("these elements have no v1 form yet".into()),
         ToolAct::ElemSet { .. } => return Err("an element parameter edit has no v1 form yet".into()),
         ToolAct::ElemType { .. } => return Err("an element type change has no v1 form yet".into()),
+        ToolAct::AddSystems(_) => return Err("a new MEP system has no v1 form yet".into()),
+        ToolAct::SizeSystem { .. } => return Err("sizing a network has no v1 form yet".into()),
         ToolAct::Mate { .. } => return Err("a connector mate has no v1 form yet".into()),
     })
 }
