@@ -316,12 +316,15 @@ fn route_mep(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let name = a["system"].as_str().unwrap_or(default_name(kind)).to_string();
     let mut req = NetReq::new(&name, kind, level, from_of(a)?);
     req.to = targets(&c.ed.model, a, level, kind)?;
+    if req.to.is_empty() {
+        return Err("no target connectors of that system".into());
+    }
     if let (RouteFrom::Port { comp, .. }, true) = (&req.from, a["to"].is_null()) {
         // the source device's other connectors are no targets of its own network
         req.to.retain(|t| t.0 != *comp);
-    }
-    if req.to.is_empty() {
-        return Err("no target connectors of that system".into());
+        if req.to.is_empty() {
+            return Err("no target connectors of that system but the source's own".into());
+        }
     }
     req.size = a["size_mm"].as_f64();
     req.rect = a["shape"].as_str() == Some("rect");
