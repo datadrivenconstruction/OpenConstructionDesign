@@ -115,6 +115,10 @@ required-features = ["link-mock"]
 name = "web_draft"
 required-features = ["link"]
 
+[[test]]
+name = "web_draft_undo"
+required-features = ["link"]
+
 # drawing edits written out with Drawings::export_into, which the public build leaves out
 [[test]]
 name = "e2e_dwg_edit"

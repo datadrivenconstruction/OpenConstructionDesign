@@ -130,6 +130,7 @@ pub mod multi_edit;
 pub mod open;
 pub mod opening_tool;
 pub mod ops_exec;
+pub mod start;
 pub mod os_assoc;
 pub mod overlay;
 pub mod params_multi;

@@ -384,8 +384,7 @@ fn main() -> Result<(), String> {
     }
     let reveal_motion = ddc_app::reveal::motion_arg(&argv)?;
     let reveal_boot = ddc_app::reveal::boot_arg(&argv)?;
-    // every envelope path (tools, MCP, design options) reaches the model lowering
-    ddc_app::ops_exec::link();
+    ddc_app::start::link_all();
     if let Some(code) = ddc_app::qa_accept::handle(&argv) {
         std::process::exit(code);
     }
