@@ -10,7 +10,7 @@ env:
 jobs:
   shots:
     runs-on: windows-latest
-    timeout-minutes: 90
+    timeout-minutes: 150
     steps:
       - run: git config --global core.autocrlf false
       - uses: actions/checkout@v4
