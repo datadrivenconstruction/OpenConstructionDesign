@@ -2306,12 +2306,12 @@ fn h_check(a: &mut EditorApp) {
     });
 }
 
-/// The bar's "Review": opens the panel on the dialog, where the waiting card is.
 #[cfg(test)]
 pub(crate) fn panel_open() -> bool {
     with(|st| st.open)
 }
 
+/// The bar's "Review": opens the panel on the dialog, where the waiting card is.
 pub fn open_panel(a: &mut EditorApp) {
     act(a, Action::OpenPanel);
 }
