@@ -2732,6 +2732,18 @@ mod tests {
     use crate::wall_tool::Key;
 
     #[test]
+    fn every_layer_of_a_starter_wall_type_has_a_stored_role() {
+        let mut m = Model::open(":memory:").unwrap();
+        Editor::seed_model_lang(&mut m, ddc_ui::i18n::Lang::En).unwrap();
+        let types = m.wall_type_usage().unwrap();
+        assert_eq!(types.len(), 3);
+        for t in types {
+            let layers = m.wall_type_layers_full(t.id).unwrap();
+            assert!(layers.iter().all(|l| !l.guessed), "{layers:?}");
+        }
+    }
+
+    #[test]
     fn import_check_note_names_the_first_finding() {
         let mut m = Model::open(":memory:").unwrap();
         assert_eq!(import_check_note(&m), None);
