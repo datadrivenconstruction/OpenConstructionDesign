@@ -44,11 +44,7 @@ jobs:
           HTTPServer(("127.0.0.1", 11434), H).serve_forever()
           P
           python models.py > shots/server.log 2>&1 &
-          scene card $'onboard 0\nframes 6\nkey tab\nkey shift+tab\nkey space\nframes 6'
-          scene card2 $'onboard 0\nframes 6\nkey shift+tab\nkey tab\nkey enter\nframes 6'
-          scene card3 $'onboard 0\nframes 6\ntap 290,360\nframes 6'
-          scene ask3 $'run ui.start\nframes 6\ntap 230,168\nframes 2\ntype Example\nframes 2\nkey enter\nframes 6'
-          scene ask4 $'run ui.start\nframes 6\nkey tab\nkey tab\nkey tab\ntype Example\nkey enter\nframes 6'
+          scene langs3 $'onboard 0\nframes 6\nkey shift+tab\nkey shift+tab\nkey shift+tab\nkey space\nframes 8'
           ls shots
       - uses: actions/upload-artifact@v4
         if: always()
