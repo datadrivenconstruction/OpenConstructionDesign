@@ -239,7 +239,7 @@ pub fn pill(ui: &mut egui::Ui, th: &Theme, c: &Catalog, v: &JobView) -> Option<P
         && ui
             .add_enabled(
                 !v.cancelling,
-                egui::Button::new(RichText::new(c.t("job.cancel")).font(th.font(Role::Caption)))
+                egui::Button::new(RichText::new(display(&c.t("job.cancel"))).font(th.font(Role::Caption)))
                     .frame(false),
             )
             .clicked()
@@ -289,7 +289,7 @@ fn end_pill(
 ) -> Option<PillAct> {
     let mut act = None;
     if let Some(cmd) = end.retry {
-        let b = egui::Button::new(RichText::new(c.t("job.retry")).font(th.font(Role::Caption)))
+        let b = egui::Button::new(RichText::new(display(&c.t("job.retry"))).font(th.font(Role::Caption)))
             .frame(false);
         if ui.add(b).clicked() {
             act = Some(PillAct::Retry(cmd));

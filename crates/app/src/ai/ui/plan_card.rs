@@ -185,7 +185,7 @@ fn summary(
     let (c, ch, d) = crate::ai::plan::counts(&plan.diff);
     kit::row_wrapped(ui, |ui| {
         ui.label(
-            RichText::new(&cat.t("ai.plan.title"))
+            RichText::new(ddc_ui::rtl::display(&cat.t("ai.plan.title")).into_owned())
                 .font(th.font(Role::Section))
                 .color(th.c("text.secondary")),
         );
@@ -290,7 +290,7 @@ fn run_head(
             let tip = cat.t(if open { "ai.items.collapse" } else { "ai.items.expand" });
             let arrow = widgets::shell_kit::disclosure(ui, th, open, &tip).clicked();
             let label = egui::Label::new(
-                RichText::new(&text)
+                RichText::new(ddc_ui::rtl::display(&text).into_owned())
                     .font(th.font(Role::BodyStrong))
                     .color(th.c("text.primary")),
             );
@@ -684,7 +684,7 @@ fn item_row(
                 }
                 let title = ui.add(
                     egui::Label::new(
-                        RichText::new(&it.title)
+                        RichText::new(ddc_ui::rtl::display(&it.title).into_owned())
                             .font(th.font(Role::Label))
                             .color(col),
                     )
