@@ -9,6 +9,8 @@ pub const BAR_MAX: usize = 6;
 
 /// How long recent commands stay above the status bar after a command runs.
 pub const RECENT_SECS: f64 = 4.0;
+/// The strip waits this long for the pointer that left its button, s.
+const LINGER_SECS: f64 = 1.0;
 
 /// Recent commands strip: shown for a while after a command and while hovered, never resting
 /// over the drawing.
@@ -36,6 +38,17 @@ impl Recent {
         hovered || self.hold || self.at.is_some_and(|t| now - t < RECENT_SECS)
     }
 
+    /// Where the strip stands this frame.
+    pub fn rect(&self) -> Option<egui::Rect> {
+        self.rect
+    }
+
+    /// The way from the status bar's button up to the strip: it stays a moment longer.
+    pub fn linger(&mut self, now: f64) {
+        let at = now - RECENT_SECS + LINGER_SECS;
+        self.at = Some(self.at.map_or(at, |t| t.max(at)));
+    }
+
     /// Seconds until the timer hides the strip.
     pub fn left(&self, now: f64) -> Option<f64> {
         self.at
@@ -59,6 +72,9 @@ pub fn recent_bar(
     let r = &mut app.sbar.recent;
     r.note(seq, now);
     let hold = std::mem::take(&mut r.hold);
+    if hold {
+        r.linger(now);
+    }
     let hovered = r
         .rect
         .zip(ctx.pointer_hover_pos())
@@ -107,13 +123,15 @@ pub fn recent_bar(
         .collect();
     let th = &app.sh.theme;
     let head = app.sh.cat.t("quick.bar.recent");
+    // above the view's own chips, which stand in the same corner
+    let last = app.sbar.recent.rect.map_or(egui::vec2(space::XXL, space::XXL), |r| r.size());
+    let at = area.left_bottom() + egui::vec2(space::SM, -space::SM);
+    let want = egui::Rect::from_min_size(at - egui::vec2(0.0, last.y), last);
+    let bottom = crate::foot::bottom_for(want, &crate::foot::rects(ctx));
     let out = egui::Area::new(egui::Id::new("ddc.quick.bar"))
         .order(egui::Order::Middle)
         .pivot(egui::Align2::LEFT_BOTTOM)
-        .fixed_pos(egui::pos2(
-            area.left() + space::SM,
-            area.bottom() - space::SM,
-        ))
+        .fixed_pos(egui::pos2(at.x, bottom))
         .show(ctx, |ui| {
             ui.set_opacity(fade);
             egui::Frame::new()

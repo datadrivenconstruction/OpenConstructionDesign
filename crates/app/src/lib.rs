@@ -75,6 +75,7 @@ pub mod view_cmds;
 pub mod view_panes;
 pub mod wp_views;
 pub mod fit_check;
+pub mod foot;
 pub mod fitting_insert;
 pub mod classify_ui;
 pub mod wall_ext_ui;

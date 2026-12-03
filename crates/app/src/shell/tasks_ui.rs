@@ -26,6 +26,8 @@ pub struct TasksUi {
     pub expanded: bool,
     /// Height of the window drawn this frame: toasts stack above it.
     pub window_h: f32,
+    /// Room under the toast stack as of the last frame, from the screen's bottom edge.
+    pub toast_base: f32,
     /// The view canvas of the last frame: the card sits inside it.
     pub canvas: Option<egui::Rect>,
     since: Option<Instant>,

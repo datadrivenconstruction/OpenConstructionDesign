@@ -1291,8 +1291,13 @@ impl EditorApp {
         crate::save::frame(self, ctx);
         crate::file_pick::frame(self, ctx);
 
+        let stack = ctx.memory(|m| m.area_rect(egui::Id::new("ddc.toasts")));
+        let stack = stack.map_or(egui::vec2(ddc_ui::theme::layout::TOAST_W, widgets::toasts::CARD_H), |r| r.size());
         let s = &mut self.sh;
-        let bottom = d.row + self.chrome.tasks.window_h;
+        let taken = crate::foot::rects(ctx);
+        let base = d.row + self.chrome.tasks.window_h;
+        let bottom = crate::foot::toast_base(ctx.screen_rect(), area, base, stack, &taken);
+        self.chrome.tasks.toast_base = bottom;
         // toasts are notes to the person at the screen, never part of a picture
         let clicked = if crate::ai::render_off::capturing() {
             s.toasts.live.clear();
