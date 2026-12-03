@@ -6849,7 +6849,7 @@ en_ru!(drawing_set, drawing_set_en, drawing_set_ru);
 /// inside the window, and Arabic is drawn joined.
 #[test]
 fn drawing_set_fits_in_every_language_and_screen() {
-    let screens = [(1024.0, 600.0), DESK_SCREENS[0], DESK_SCREENS[1], DESK_SCREENS[2]];
+    let screens = [(1024.0, 600.0), DESK_SCREENS[0], (1280.0, 800.0), DESK_SCREENS[1], DESK_SCREENS[2]];
     for &lang in Lang::ALL {
         for screen in screens {
             let mut app = app_neutral(lang);
