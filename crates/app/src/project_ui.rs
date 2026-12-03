@@ -1529,8 +1529,7 @@ pub fn file_menu(
                 ddc_ui::widgets::MenuTone::Normal,
                 off.is_none(),
             )
-            .on_hover_text(tip.as_str())
-            .on_disabled_hover_text(off.map(|k| crate::tr(k, &[])).unwrap_or_default());
+            .on_hover_text(crate::web_files::tip(id, tip));
             if row.clicked() {
                 fire.push((*id).into());
                 ui.close();

@@ -31,6 +31,12 @@ pub fn off(id: &str) -> Option<&'static str> {
     (in_browser() && OFF.contains(&id)).then_some(DESKTOP)
 }
 
+/// Hover text of the menu row of `id`: the reason where the browser cannot run it. A greyed menu
+/// row is still an enabled widget for the toolkit, so its disabled-hover text never shows.
+pub fn tip(id: &str, usual: &str) -> String {
+    off(id).map_or_else(|| usual.to_string(), |k| crate::tr(k, &[]))
+}
+
 /// Download name: the project's name with `ext`.
 pub fn file_name(a: &EditorApp, ext: &str) -> String {
     let name = a.ed.model.project_info().map(|p| p.name).unwrap_or_default();
@@ -200,6 +206,20 @@ mod tests {
     fn the_page_reports_a_stored_draft() {
         assert!(include_str!("../../../tools/web/entry.js").contains("ed.mark_saved?.();"));
         assert!(include_str!("web.rs").contains("pub fn mark_saved("));
+    }
+
+    #[test]
+    fn a_greyed_row_says_why_on_hover() {
+        page(|_| {
+            for id in OFF {
+                assert_eq!(tip(id, "usual"), crate::tr(DESKTOP, &[]), "{id}");
+            }
+            assert_eq!(tip("data.export_stl", "usual"), "usual");
+        });
+        assert_eq!(tip(OFF[0], "usual"), "usual", "desktop");
+        for (file, src) in [("project_ui.rs", include_str!("project_ui.rs")), ("panels.rs", include_str!("shell/panels.rs"))] {
+            assert!(src.contains("crate::web_files::tip(id, "), "{file}");
+        }
     }
 
     #[test]
