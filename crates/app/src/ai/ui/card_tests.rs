@@ -395,6 +395,7 @@ fn elements_under_the_card_get_a_tag_at_the_free_edge_and_close_ones_merge() {
     let free = free_of(pane, card);
     let w = [0.0; 3];
     let under = [(pos2(700.0, 300.0), w), (pos2(705.0, 310.0), w), (pos2(900.0, 500.0), w)];
+    set_cover(Some(card));
     let t = tags(pane, free, under);
     assert!(!t.is_empty() && t.iter().map(|t| t.n).sum::<usize>() == 3, "{t:?}");
     for tag in &t {
@@ -406,6 +407,7 @@ fn elements_under_the_card_get_a_tag_at_the_free_edge_and_close_ones_merge() {
     let off = tags(pane, free, [(pos2(-50.0, 10.0), w)]);
     assert!(off.len() == 1 && free.contains(off[0].at), "{off:?}");
     // nothing is covered when the whole pane is free
+    set_cover(None);
     assert!(tags(pane, pane, under).is_empty());
 }
 
@@ -433,6 +435,7 @@ fn a_run_of_the_same_finished_step_is_one_line_and_a_failure_stands_alone() {
 fn a_tag_remembers_where_its_first_element_is() {
     let pane = Rect::from_min_size(pos2(0.0, 0.0), vec2(1000.0, 600.0));
     let free = free_of(pane, Rect::from_min_size(pos2(612.0, 200.0), vec2(376.0, 388.0)));
+    set_cover(Some(Rect::from_min_size(pos2(612.0, 200.0), vec2(376.0, 388.0))));
     let t = tags(pane, free, [(pos2(700.0, 300.0), [1.0, 2.0, 3.0]), (pos2(702.0, 302.0), [9.0, 9.0, 9.0])]);
     assert_eq!((t.len(), t[0].n, t[0].to), (1, 2, [1.0, 2.0, 3.0]));
 }
@@ -708,4 +711,34 @@ fn the_card_is_at_least_280_high_and_the_stop_pill_lifts_the_chips() {
     set_pill(Some(Rect::from_min_size(pos2(20.0, 300.0), vec2(300.0, 36.0))));
     assert_eq!(hud_lift(free), 0.0);
     set_pill(None);
+}
+
+#[test]
+fn an_element_in_another_strip_beside_the_card_gets_no_tag() {
+    // bottom-right card; the free part is the strip to the left, the element is above the card
+    let pane = Rect::from_min_size(pos2(0.0, 0.0), vec2(1000.0, 700.0));
+    let card = Rect::from_min_size(pos2(612.0, 300.0), vec2(376.0, 388.0));
+    let free = free_of(pane, card);
+    assert_eq!(free.right(), card.left() - GAP);
+    let above = pos2(800.0, 100.0);
+    assert!(!free.contains(above) && !card.contains(above));
+    set_cover(Some(card));
+    assert!(tags(pane, free, [(above, [0.0; 3])]).is_empty());
+    assert_eq!(tags(pane, free, [(pos2(800.0, 500.0), [0.0; 3])]).len(), 1);
+    set_cover(None);
+}
+
+#[test]
+fn free_strips_count_only_from_160_by_160() {
+    let pane = Rect::from_min_size(pos2(0.0, 0.0), vec2(700.0, 400.0));
+    // left strip 159 wide, nothing else big enough: all of the pane
+    let card = Rect::from_min_size(pos2(159.0 + GAP, 0.0), vec2(500.0, 400.0));
+    assert_eq!(free_of(pane, card), pane);
+    // left strip exactly 160 wide counts
+    let card = Rect::from_min_size(pos2(160.0 + GAP, 0.0), vec2(500.0, 400.0));
+    assert_eq!(free_of(pane, card), Rect::from_min_max(pane.min, pos2(160.0, 400.0)));
+    // 160 wide but 159 high does not
+    let pane = Rect::from_min_size(pos2(0.0, 0.0), vec2(700.0, 159.0));
+    let card = Rect::from_min_size(pos2(160.0 + GAP, 0.0), vec2(500.0, 159.0));
+    assert_eq!(free_of(pane, card), pane);
 }
