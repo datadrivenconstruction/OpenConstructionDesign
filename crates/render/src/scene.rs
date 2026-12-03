@@ -502,6 +502,47 @@ mod foliage_tests {
             .unwrap_or_else(|e| panic!("post: {e:?}"));
     }
 
+    /// The browser build draws with WebGL2: every entry point must also translate to GLSL ES 3.00.
+    #[test]
+    fn scene_shaders_translate_to_webgl() {
+        use naga::back::glsl;
+        let common = include_str!("common.wgsl");
+        let mesh = include_str!("mesh.wgsl");
+        for (name, src) in [
+            ("mesh", format!("{common}
+{mesh}")),
+            ("realistic", format!("{common}
+{mesh}
+{}", include_str!("realistic.wgsl"))),
+            ("post", format!("{common}
+{}", include_str!("post.wgsl"))),
+        ] {
+            let m = naga::front::wgsl::parse_str(&src)
+                .unwrap_or_else(|e| panic!("{name}: {}", e.emit_to_string(&src)));
+            let info = naga::valid::Validator::new(
+                naga::valid::ValidationFlags::all(),
+                naga::valid::Capabilities::all(),
+            )
+            .validate(&m)
+            .unwrap_or_else(|e| panic!("{name}: {e:?}"));
+            let options = glsl::Options {
+                version: glsl::Version::Embedded { version: 300, is_webgl: true },
+                ..Default::default()
+            };
+            for ep in &m.entry_points {
+                let pipeline = glsl::PipelineOptions {
+                    shader_stage: ep.stage,
+                    entry_point: ep.name.clone(),
+                    multiview: None,
+                };
+                let mut out = String::new();
+                glsl::Writer::new(&mut out, &m, &info, &options, &pipeline, Default::default())
+                    .and_then(|mut w| w.write().map(drop))
+                    .unwrap_or_else(|e| panic!("{name} {}: {e}", ep.name));
+            }
+        }
+    }
+
     /// Lit shaded faces are tone mapped with the neutral curve and lit by the sky uniform, not
     /// by constants of their own; the realistic style shares the sky and the filmic curve.
     #[test]

@@ -790,7 +790,7 @@ impl Renderer {
             multisampled: false,
         };
         let depth_tex = tex(wgpu::TextureSampleType::Depth);
-        // the fullscreen passes load depth texels, which GL allows only from a float binding
+        // depth texels are loaded, which GL allows only from a float binding
         let depth_load = tex(wgpu::TextureSampleType::Float { filterable: false });
         let color_tex = tex(wgpu::TextureSampleType::Float { filterable: true });
         let filt = wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering);
@@ -836,7 +836,7 @@ impl Renderer {
         let main_bgl = bgl(
             "ddc-main",
             &[
-                entry(0, depth_tex),
+                entry(0, depth_load),
                 entry(1, color_tex),
                 entry(2, filt),
                 entry(3, depth_tex),
@@ -844,6 +844,7 @@ impl Renderer {
                     4,
                     wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Comparison),
                 ),
+                entry(5, depth_load),
             ],
         );
         let ssao_bgl = bgl("ddc-ssao", &[entry(0, depth_load)]);
@@ -1484,6 +1485,7 @@ impl Renderer {
                     smp(2, &l.lin),
                     view(3, shadow),
                     smp(4, &l.cmp),
+                    view(5, shadow),
                 ],
             );
             let ssao_bg = bg(&l.ssao, &[view(0, &depth1)]);
