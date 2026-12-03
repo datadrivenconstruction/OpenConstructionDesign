@@ -5,7 +5,7 @@
  },
  "ai.receipt.more": "+{n} 件",
  "ai.receipt.list": "要素",
- "ai.receipt.show": "表示",
+ "ai.receipt.show": "図面に表示",
  "ai.receipt.show.tip": "変更された要素を選択して表示",
  "ai.receipt.undo": "元に戻す",
  "ai.receipt.undo.tip": "この適用だけを正確に取り消す",

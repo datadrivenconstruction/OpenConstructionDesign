@@ -5,7 +5,7 @@
  },
  "ai.receipt.more": "+{n} más",
  "ai.receipt.list": "Elementos",
- "ai.receipt.show": "Mostrar",
+ "ai.receipt.show": "Mostrar en el plano",
  "ai.receipt.show.tip": "Seleccionar y encuadrar los elementos modificados",
  "ai.receipt.undo": "Deshacer",
  "ai.receipt.undo.tip": "Revertir exactamente esta aplicación",

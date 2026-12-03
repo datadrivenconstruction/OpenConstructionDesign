@@ -382,7 +382,7 @@ pub fn card(
             // a later edit on top: the exact undo is off, the rollback takes its place
             let gate = r.gate(top);
             let (label, tip, act) = match gate {
-                Gate::Ready => ("ai.receipt.undo", cat.t("ai.receipt.undo.tip"), Action::UndoApplied(r.op_seq)),
+                Gate::Ready => ("ai.receipt.undo", super::status::undo_tip(ui.ctx(), cat, r.n, &cat.t("ai.receipt.undo.tip")), Action::UndoApplied(r.op_seq)),
                 Gate::Undone => ("ai.receipt.undone", String::new(), Action::UndoApplied(r.op_seq)),
                 Gate::Later => (
                     "ai.receipt.rollback",
