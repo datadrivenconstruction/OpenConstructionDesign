@@ -17,8 +17,6 @@ use ddc_gen::GenOut;
 use ddc_model::{LayerSpec, ParamSpec, ParamValue};
 use serde_json::{json, Value as J};
 
-/// Length fields take metres as JSON numbers; a text value stays in project units.
-const LENGTH_FIELDS: [&str; 7] = ["width", "height", "sill", "along", "length", "thickness", "offset"];
 const DEFAULT_VARIANTS: u64 = 3;
 const STOREY: f64 = 3.0;
 
@@ -165,13 +163,14 @@ fn assign_of(
     }
     let k = query::canon(key);
     let val = match v {
-        J::Number(n) if LENGTH_FIELDS.contains(&k.as_str()) => {
+        // a length takes metres as a JSON number; a text value stays in project units
+        J::Number(n) if query::is_length(&k) => {
             let x = n.as_f64().ok_or("bad number")?;
             query::Val::Lit(plan::length_text(x, c.ed.tool.units))
         }
         J::String(s) => {
             let s = fmt::visible(s);
-            let shorthand = || LENGTH_FIELDS.contains(&k.as_str()).then(|| rel_value::parse(&s));
+            let shorthand = || query::is_length(&k).then(|| rel_value::parse(&s));
             query::rel(&k, &s)
                 .or_else(|| shorthand().flatten())
                 .unwrap_or(query::Val::Lit(s))

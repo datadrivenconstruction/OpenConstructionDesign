@@ -284,6 +284,22 @@ pub fn canon(k: &str) -> String {
 /// Length fields: values in project units (mm / feet-inches).
 const LENGTHS: [&str; 7] = ["width", "height", "sill", "along", "length", "thickness", "offset"];
 
+/// A bare number of this field is in project units; of any other field it is as stored (SI).
+pub(crate) fn is_length(key: &str) -> bool {
+    LENGTHS.contains(&key)
+}
+
+/// Stored text (metres) of a length in tool text: bare numbers as [`is_length`] says, any unit named.
+pub(crate) fn tool_metres(key: &str, text: &str, u: Units) -> Option<String> {
+    let key = match is_length(key) {
+        true => key,
+        false if text.trim().parse::<f64>().is_ok() => return None,
+        false => LENGTHS[0],
+    };
+    let v = qnum_in(key, text, u, NumIn::Tool)?;
+    Some(((v * 1e9).round() / 1e9).to_string())
+}
+
 /// `L2` / Cyrillic `U2` / Cyrillic `E2` level prefixes: level 2.
 fn level_short(w: &str) -> Option<String> {
     let mut ch = w.chars();
@@ -659,7 +675,7 @@ fn qnum_mark(key: &str, v: &str, u: Units, mark: DecimalMark) -> Option<f64> {
 }
 
 /// [`qnum`] for the text source of `src`.
-pub(crate) fn qnum_in(key: &str, v: &str, u: Units, src: NumIn) -> Option<f64> {
+fn qnum_in(key: &str, v: &str, u: Units, src: NumIn) -> Option<f64> {
     match src {
         NumIn::Typed(m) => qnum_mark(key, v, u, m),
         NumIn::Stored => qnum_mark(key, &stored_text(v)?, u, DecimalMark::Point),

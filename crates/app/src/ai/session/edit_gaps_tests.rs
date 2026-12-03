@@ -82,3 +82,75 @@ fn a_size_number_is_metres_for_every_kind() {
     assert!(!o.is_error, "{}", o.text);
     assert_eq!(r.core.ed.model.raft(raft).unwrap().thickness, 0.5);
 }
+
+/// Every length of every kind, as a number in metres and as text in mm: the tool stores what the
+/// editor stores.
+#[test]
+fn every_length_is_stored_as_the_editor_stores_it() {
+    use crate::elem::api;
+    use ddc_model::{Model, ParamOrigin};
+    fn value(m: &Model, table: &str, id: i64, name: &str) -> Option<f64> {
+        let rows = api::describe(m, table, id).unwrap();
+        rows.into_iter().find(|r| r.name == name)?.value?.parse().ok()
+    }
+    let fx = fixture();
+    let mut kinds: Vec<_> = fx.ids.iter().map(|(t, id)| (*t, *id)).collect();
+    kinds.sort_unstable();
+    let (mut done, mut wrong) = (vec![], vec![]);
+    for (table, id) in kinds {
+        let mut tool = PureRun::of_editor(&fx.ed, "lengths_tool");
+        let mut hand = PureRun::of_editor(&fx.ed, "lengths_hand");
+        let rows = api::describe(&fx.ed.model, table, id).unwrap();
+        for row in rows.iter().filter(|r| r.editable && r.origin == ParamOrigin::Native && r.kind == "length") {
+            for as_text in [false, true] {
+                let Some(now) = value(&hand.core.ed.model, table, id, &row.name) else { continue };
+                let v = ((now + 0.01) * 1e6).round() / 1e6;
+                let by_hand = api::set(&mut hand.core.ed.model, table, id, &row.name, &v.to_string(), &TypeScope::Auto);
+                let mm = (v * 1e6).round() / 1e3;
+                let arg = if as_text { json!(format!("{mm} mm")) } else { json!(v) };
+                let o = tool.call(
+                    "update_elements",
+                    &json!({"title": "t", "target": {"refs": [format!("{table}:{id}")]}, "set": {(row.name.as_str()): arg}}),
+                );
+                let what = format!("{table}.{} text={as_text}", row.name);
+                let got = value(&tool.core.ed.model, table, id, &row.name);
+                match (by_hand, o.is_error) {
+                    (Ok(()), false) => {
+                        let want = value(&hand.core.ed.model, table, id, &row.name);
+                        match (got, want) {
+                            (Some(a), Some(b)) if (a - b).abs() < 1e-6 => done.push(what),
+                            _ => wrong.push(format!("{what}: {got:?}, by hand {want:?}")),
+                        }
+                    }
+                    (Err(_), true) => {}
+                    (h, _) => wrong.push(format!("{what}: {}, by hand {h:?}", o.text)),
+                }
+            }
+        }
+    }
+    println!("lengths compared: {}", done.len());
+    assert!(wrong.is_empty(), "{wrong:#?}");
+    for name in [
+        "opening.along", "opening.width", "opening.height", "opening.sill",
+        "wall.height", "wall.base_offset", "slab.offset", "stair.width", "raft.thickness",
+    ] {
+        for as_text in [false, true] {
+            let k = format!("{name} text={as_text}");
+            assert!(done.contains(&k), "{k} not compared: {done:?}");
+        }
+    }
+}
+
+#[test]
+fn an_opening_position_takes_a_step_as_its_size_does() {
+    let fx = fixture();
+    let id = fx.ids["opening"];
+    let along = |m: &ddc_model::Model| -> f64 {
+        m.sql().query_row("SELECT along FROM opening WHERE id=?1", [id], |r| r.get(0)).unwrap()
+    };
+    let was = along(&fx.ed.model);
+    let mut r = PureRun::of_editor(&fx.ed, "along_step");
+    set_by_tool(&mut r, format!("opening:{id}"), json!({"along": "+100 mm"}));
+    assert!((along(&r.core.ed.model) - was - 0.1).abs() < 1e-9);
+    assert_eq!(along(&fx.ed.model), was);
+}
