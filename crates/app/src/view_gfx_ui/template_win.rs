@@ -62,12 +62,33 @@ fn delete_step(armed: Option<i64>, ev: Option<Ask>) -> (Option<i64>, Option<i64>
     }
 }
 
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Plural {
+    One,
+    Few,
+    Many,
+}
+
+fn plural(ru: bool, n: usize) -> Plural {
+    if !ru {
+        return if n == 1 { Plural::One } else { Plural::Many };
+    }
+    let (m10, m100) = (n % 10, n % 100);
+    if m10 == 1 && m100 != 11 {
+        Plural::One
+    } else if (2..=4).contains(&m10) && !(12..=14).contains(&m100) {
+        Plural::Few
+    } else {
+        Plural::Many
+    }
+}
+
 /// "3 views" in the given language.
 fn views_text(ru: bool, n: usize) -> String {
-    let key = match ddc_ui::i18n::plural_category(crate::flag_lang(ru), n as u64) {
-        "one" => "view_template.views.one",
-        "two" | "few" => "view_template.views.few",
-        _ => "view_template.views.many",
+    let key = match plural(ru, n) {
+        Plural::One => "view_template.views.one",
+        Plural::Few => "view_template.views.few",
+        Plural::Many => "view_template.views.many",
     };
     crate::tr_lang(ru, key, &[("n", &n.to_string())])
 }

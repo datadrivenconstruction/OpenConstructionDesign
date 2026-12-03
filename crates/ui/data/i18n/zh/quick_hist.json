@@ -12,7 +12,7 @@
  "cmd.app.hud": "光标处属性",
  "cmd.app.recent_bar": "最近命令栏",
  "cmd.set.theme": "切换主题（浅色 / 深色）",
- "cmd.set.lang": "切换语言",
+ "cmd.set.lang": "切换语言（RU / EN）",
  "tip.palette.title": "命令面板",
  "tip.palette.text": "按空格或 Ctrl+K，输入几个字母即可找到任意命令。常用命令会排在前面。",
  "tip.args.title": "带数值的命令",

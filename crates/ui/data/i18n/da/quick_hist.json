@@ -12,7 +12,7 @@
  "cmd.app.hud": "Egenskaber ved markøren",
  "cmd.app.recent_bar": "Bjælke med seneste kommandoer",
  "cmd.set.theme": "Skift tema (lys / mørk)",
- "cmd.set.lang": "Skift sprog",
+ "cmd.set.lang": "Skift sprog (RU / EN)",
  "tip.palette.title": "Kommandopalet",
  "tip.palette.text": "Mellemrum eller Ctrl+K finder enhver kommando ud fra få bogstaver. Hyppige kommandoer rykker op til toppen.",
  "tip.args.title": "Kommandoer med værdier",

@@ -7,7 +7,7 @@
  "ce.empty_hint": "Luo piirit keskukselle ja muokkaa niitä täällä.",
  "ce.standard": "Kuormitettavuustaulukot",
  "ce.standard.pue": "PUE 1.3.4-1.3.7",
- "ce.standard.iec": "IEC 60364-5-52",
+ "ce.standard.iec": "GOST R 50571.5.52",
  "ce.f.name": "Nimi",
  "ce.f.kind": "Laji",
  "ce.f.poles": "Navat",

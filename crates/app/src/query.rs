@@ -1360,16 +1360,34 @@ pub fn summary(rows: &[&Row], ru: bool) -> String {
         if n == 0 {
             continue;
         }
-        let key = match c {
-            "wall" => "query.n.wall",
-            "door" => "query.n.door",
-            "window" => "query.n.window",
-            "opening" => "query.n.opening",
-            "curtain" => "query.n.curtain",
-            "floor" => "query.n.floor",
-            _ => "query.n.room",
+        let w = if ru {
+            let forms: [&str; 3] = match c {
+                "wall" => ["\u{441}\u{442}\u{435}\u{43d}\u{430}", "\u{441}\u{442}\u{435}\u{43d}\u{44b}", "\u{441}\u{442}\u{435}\u{43d}"],
+                "door" => ["\u{434}\u{432}\u{435}\u{440}\u{44c}", "\u{434}\u{432}\u{435}\u{440}\u{438}", "\u{434}\u{432}\u{435}\u{440}\u{435}\u{439}"],
+                "window" => ["\u{43e}\u{43a}\u{43d}\u{43e}", "\u{43e}\u{43a}\u{43d}\u{430}", "\u{43e}\u{43a}\u{43e}\u{43d}"],
+                "opening" => ["\u{43f}\u{440}\u{43e}\u{451}\u{43c}", "\u{43f}\u{440}\u{43e}\u{451}\u{43c}\u{430}", "\u{43f}\u{440}\u{43e}\u{451}\u{43c}\u{43e}\u{432}"],
+                "curtain" => ["\u{43d}\u{430}\u{432}\u{435}\u{441}\u{43d}\u{430}\u{44f} \u{441}\u{442}\u{435}\u{43d}\u{430}", "\u{43d}\u{430}\u{432}\u{435}\u{441}\u{43d}\u{44b}\u{435} \u{441}\u{442}\u{435}\u{43d}\u{44b}", "\u{43d}\u{430}\u{432}\u{435}\u{441}\u{43d}\u{44b}\u{445} \u{441}\u{442}\u{435}\u{43d}"],
+                "floor" => ["\u{43f}\u{435}\u{440}\u{435}\u{43a}\u{440}\u{44b}\u{442}\u{438}\u{435}", "\u{43f}\u{435}\u{440}\u{435}\u{43a}\u{440}\u{44b}\u{442}\u{438}\u{44f}", "\u{43f}\u{435}\u{440}\u{435}\u{43a}\u{440}\u{44b}\u{442}\u{438}\u{439}"],
+                _ => ["\u{43f}\u{43e}\u{43c}\u{435}\u{449}\u{435}\u{43d}\u{438}\u{435}", "\u{43f}\u{43e}\u{43c}\u{435}\u{449}\u{435}\u{43d}\u{438}\u{44f}", "\u{43f}\u{43e}\u{43c}\u{435}\u{449}\u{435}\u{43d}\u{438}\u{439}"],
+            };
+            let (m10, m100) = (n % 10, n % 100);
+            forms[if m10 == 1 && m100 != 11 {
+                0
+            } else if (2..=4).contains(&m10) && !(12..=14).contains(&m100) {
+                1
+            } else {
+                2
+            }]
+            .to_string()
+        } else {
+            let s = lower(cat_label(c, false));
+            if n == 1 {
+                s
+            } else {
+                format!("{s}s")
+            }
         };
-        parts.push(crate::tr_n_lang(ru, key, n as u64));
+        parts.push(format!("{n} {w}"));
     }
     parts.join(", ")
 }
@@ -2094,7 +2112,7 @@ pub fn extras(ed: &Editor, q: &str, ru: bool) -> (Vec<Extra>, bool) {
     }
     // library families by name, in the language of the UI and by synonym ("bed")
     if t.chars().count() >= 2 {
-        let lang = crate::flag_lang(ru);
+        let lang = if ru { ddc_ui::Lang::Ru } else { ddc_ui::Lang::En };
         let known = crate::ai::fam_find::known(&ed.model, crate::complib::user_dir().as_deref());
         for k in crate::ai::fam_find::rank(known, t, None, None).into_iter().take(2) {
             v.push(Extra {
@@ -2218,7 +2236,12 @@ pub fn palette_feed(app: &mut EditorApp, ctx: &egui::Context) {
     p.extras = ex;
     p.extras_first = first;
     p.extras_for = Some(q);
-    p.extras_head = crate::tr_lang(ru, "query.pal.head", &[]).into();
+    p.extras_head = if ru {
+        "\u{42d}\u{43b}\u{435}\u{43c}\u{435}\u{43d}\u{442}\u{44b}, \u{432}\u{438}\u{434}\u{44b}, \u{444}\u{438}\u{43b}\u{44c}\u{442}\u{440}\u{44b}"
+    } else {
+        "Elements, views, filters"
+    }
+    .into();
 }
 
 /// Select the results; if they are all on one other level, switch to it.
@@ -2335,8 +2358,7 @@ pub fn props_bulk(ui: &mut egui::Ui, ru: bool, ed: &mut Editor, cat: &str) {
         .iter()
         .filter(|r| want.contains(&r.sel) && cat_is(r, cat))
         .collect();
-    let t = |k: &str| crate::tr_lang(ru, k, &[]);
-    let various = t("quick.various");
+    let various = if ru { "<\u{440}\u{430}\u{437}\u{43d}\u{44b}\u{435}>" } else { "<varies>" };
     let common = |f: &dyn Fn(&Row) -> String| -> String {
         match rs.first().map(|r| f(r)) {
             Some(v) if rs.iter().all(|r| f(r) == v) => v,
@@ -2355,19 +2377,23 @@ pub fn props_bulk(ui: &mut egui::Ui, ru: bool, ed: &mut Editor, cat: &str) {
             )
         }
     });
-    let tip = t("query.bulk.tip");
+    let tip = if ru {
+        "Enter — \u{43f}\u{440}\u{438}\u{43c}\u{435}\u{43d}\u{438}\u{442}\u{44c} \u{43a}\u{43e} \u{432}\u{441}\u{435}\u{43c} \u{432}\u{44b}\u{431}\u{440}\u{430}\u{43d}\u{43d}\u{44b}\u{43c} (\u{43e}\u{434}\u{438}\u{43d} \u{448}\u{430}\u{433} \u{43e}\u{442}\u{43c}\u{435}\u{43d}\u{44b})"
+    } else {
+        "Enter — apply to all selected (one undo step)"
+    };
     // (an unparsed assignment: the name with quotes as is) or the formula text
     let mut todo: Option<Result<Assign, String>> = None;
     let mine: Vec<Sel> = rs.iter().map(|r| r.sel).collect();
     crate::ui_kit::props(ui, "q.bulk", |ui| {
         if cat == "room" {
-            for (k, (key, label)) in [("name", "query.bulk.name"), ("mark", "query.bulk.number")]
+            for (k, (key, ru_l, en_l)) in [("name", "\u{418}\u{43c}\u{44f}", "Name"), ("mark", "\u{41d}\u{43e}\u{43c}\u{435}\u{440}", "Number")]
                 .into_iter()
                 .enumerate()
             {
-                let l = t(label);
+                let l = if ru { ru_l } else { en_l };
                 if let Some(v) =
-                    crate::ui_kit::kv_edit(ui, &l, &mut rb[k], "", &tip).filter(|v| *v != various)
+                    crate::ui_kit::kv_edit(ui, l, &mut rb[k], "", tip).filter(|v| v != various)
                 {
                     todo = Some(Ok(Assign {
                         key: key.into(),
@@ -2376,14 +2402,22 @@ pub fn props_bulk(ui: &mut egui::Ui, ru: bool, ed: &mut Editor, cat: &str) {
                 }
             }
         }
-        if let Some(v) = crate::ui_kit::kv_edit(ui, &t("query.bulk.formula"), &mut f, "", &tip) {
+        let l = if ru { "\u{424}\u{43e}\u{440}\u{43c}\u{443}\u{43b}\u{430}" } else { "Formula" };
+        if let Some(v) = crate::ui_kit::kv_edit(ui, l, &mut f, "", tip) {
             let v = v.trim().trim_start_matches("->").trim().to_string();
             if !v.is_empty() {
                 todo = Some(Err(format!("-> {v}")));
             }
         }
     });
-    crate::ui_kit::hint(ui, &t("query.bulk.hint"));
+    crate::ui_kit::hint(
+        ui,
+        if ru {
+            "\u{424}\u{43e}\u{440}\u{43c}\u{443}\u{43b}\u{430} \u{434}\u{43b}\u{44f} \u{432}\u{441}\u{435}\u{445}: \u{448}\u{438}\u{440}\u{438}\u{43d}\u{430}=\u{448}\u{438}\u{440}\u{438}\u{43d}\u{430}+100"
+        } else {
+            "Formula for all: width=width+100"
+        },
+    );
     if let Some(t) = todo {
         let r = match t {
             Ok(a) => assign(ed, &mine, &[a]).map(|_| ()),

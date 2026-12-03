@@ -12,7 +12,7 @@
  "cmd.app.hud": "Vaates olevad omadused kursori juures",
  "cmd.app.recent_bar": "Viimaste käskude riba",
  "cmd.set.theme": "Vaheta teemat (hele / tume)",
- "cmd.set.lang": "Vaheta keelt",
+ "cmd.set.lang": "Vaheta keelt (RU / EN)",
  "tip.palette.title": "Käskude palett",
  "tip.palette.text": "Tühik või Ctrl+K leiab mõne tähega suvalise käsu. Sagedased käsud tõusevad üles.",
  "tip.args.title": "Käsud väärtustega",

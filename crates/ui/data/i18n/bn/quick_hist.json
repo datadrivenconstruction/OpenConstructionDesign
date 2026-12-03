@@ -12,7 +12,7 @@
  "cmd.app.hud": "কার্সরে বৈশিষ্ট্য",
  "cmd.app.recent_bar": "সাম্প্রতিক কমান্ড বার",
  "cmd.set.theme": "থিম বদলান (হালকা / গাঢ়)",
- "cmd.set.lang": "ভাষা বদলান",
+ "cmd.set.lang": "ভাষা বদলান (RU / EN)",
  "tip.palette.title": "কমান্ড প্যালেট",
  "tip.palette.text": "Space বা Ctrl+K কয়েকটি অক্ষর থেকে যেকোনো কমান্ড খোঁজে। ঘন ঘন ব্যবহৃত কমান্ড উপরে ওঠে।",
  "tip.args.title": "মানসহ কমান্ড",

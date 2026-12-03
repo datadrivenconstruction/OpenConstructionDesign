@@ -1254,7 +1254,11 @@ fn structure(
             let functions: Vec<&str> = (0..n).map(|i| layer_function(&cur, i, ru)).collect();
             // the material column takes what the other columns leave, never under 170 px
             let mat_w = (ui.available_width() - fixed_w(ui, th, ru, n, &functions, lu)).max(170.0);
-            let lang = crate::flag_lang(ru);
+            let lang = if ru {
+                ddc_ui::Lang::Ru
+            } else {
+                ddc_ui::Lang::En
+            };
             egui::Grid::new("c.td.layers")
                 .num_columns(5)
                 .spacing([space::MD, space::XS])

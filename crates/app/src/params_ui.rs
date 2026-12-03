@@ -198,7 +198,15 @@ fn spec_brief(s: &ParamSpec, ru: bool) -> String {
 }
 
 fn plural(ru: bool, key: &str, n: usize) -> String {
-    crate::tr_n_lang(ru, key, n as u64)
+    use ddc_ui::i18n::{Catalog, Lang};
+    static RU: std::sync::OnceLock<Catalog> = std::sync::OnceLock::new();
+    static EN: std::sync::OnceLock<Catalog> = std::sync::OnceLock::new();
+    let c = if ru {
+        RU.get_or_init(|| Catalog::new(Lang::Ru))
+    } else {
+        EN.get_or_init(|| Catalog::new(Lang::En))
+    };
+    c.plural(key, n as u64)
 }
 
 /// Humanized text of a failed file write (never the raw io message).

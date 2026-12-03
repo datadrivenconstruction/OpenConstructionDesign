@@ -91,7 +91,11 @@ fn classify(e: &str) -> Option<(&'static str, Vec<(&'static str, String)>)> {
 /// Status line: «<prefix>: <error>» → «<prefix>: <human text>»; unknown text unchanged
 /// (English io/model fragments go through the report template translator in RU).
 pub fn humanize(status: &str, ru: bool) -> String {
-    let lang = crate::flag_lang(ru);
+    let lang = if ru {
+        crate::xl_text::Lang::Ru
+    } else {
+        crate::xl_text::Lang::En
+    };
     let (head, tail) = match status.split_once(": ") {
         Some((h, t)) if classify(t).is_some() || classify(status).is_none() => (Some(h), t),
         _ => (None, status),

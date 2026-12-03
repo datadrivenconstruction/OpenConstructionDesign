@@ -208,7 +208,12 @@ pub fn preset(phases: &[Phase], i: usize) -> Option<ViewPhase> {
 
 /// Model error in the UI language (texts shared with the XLSX report).
 pub fn err_text(e: &ddc_model::Error, ru: bool) -> String {
-    crate::xl_text::tr(&e.to_string(), crate::flag_lang(ru))
+    let lang = if ru {
+        crate::xl_text::Lang::Ru
+    } else {
+        crate::xl_text::Lang::En
+    };
+    crate::xl_text::tr(&e.to_string(), lang)
 }
 
 fn run(

@@ -12,7 +12,7 @@
  "cmd.app.hud": "คุณสมบัติที่เคอร์เซอร์",
  "cmd.app.recent_bar": "แถบคำสั่งล่าสุด",
  "cmd.set.theme": "สลับธีม (สว่าง / มืด)",
- "cmd.set.lang": "สลับภาษา",
+ "cmd.set.lang": "สลับภาษา (RU / EN)",
  "tip.palette.title": "พาเลตคำสั่ง",
  "tip.palette.text": "Space หรือ Ctrl+K ค้นหาคำสั่งใดก็ได้จากไม่กี่ตัวอักษร คำสั่งที่ใช้บ่อยจะขึ้นมาอยู่บนสุด",
  "tip.args.title": "คำสั่งที่มีค่า",

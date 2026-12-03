@@ -3,13 +3,21 @@
 //! Data for the shared type picker: rows, subtitle and texts of the wall type fields.
 use crate::editor::WallType;
 use crate::units::{display_length_lang, Units};
+use ddc_ui::i18n::{Catalog, Lang};
 use crate::editor::OpFn;
 use ddc_model::{TypeKind, TypeRef};
 use ddc_ui::widgets::type_pick::{Pick, PickItem, PickTexts, TypePick};
 use std::sync::Arc;
 
 fn plural(ru: bool, key: &str, n: u64) -> String {
-    crate::tr_n_lang(ru, key, n)
+    static RU: std::sync::OnceLock<Catalog> = std::sync::OnceLock::new();
+    static EN: std::sync::OnceLock<Catalog> = std::sync::OnceLock::new();
+    let c = if ru {
+        RU.get_or_init(|| Catalog::new(Lang::Ru))
+    } else {
+        EN.get_or_init(|| Catalog::new(Lang::En))
+    };
+    c.plural(key, n)
 }
 
 /// `300 mm · 3 layers`, with the unit and the noun in the given language.

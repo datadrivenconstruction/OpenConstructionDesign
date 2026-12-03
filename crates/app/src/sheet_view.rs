@@ -177,7 +177,10 @@ pub fn cancel_delete(st: &mut Sheets) {
 }
 
 fn plural_msg(ru: bool, key: &str, n: usize) -> String {
-    crate::tr_n_lang(ru, key, n as u64)
+    thread_local! {
+        static CAT: [Catalog; 2] = [Catalog::new(Lang::En), Catalog::new(Lang::Ru)];
+    }
+    CAT.with(|c| c[usize::from(ru)].plural(key, n as u64))
 }
 
 /// Lines of the confirm card: one per kind of content that goes with the sheet.
@@ -298,7 +301,10 @@ fn msg_in(lang: Lang, key: &str, args: &[(&str, &str)]) -> String {
 
 /// Plural catalog string for `n` (`#` is the number) on the UI language.
 fn msg_n(ru: bool, key: &str, n: u64) -> String {
-    crate::tr_n_lang(ru, key, n)
+    thread_local! {
+        static CAT: [Catalog; 2] = [Catalog::new(Lang::En), Catalog::new(Lang::Ru)];
+    }
+    CAT.with(|c| c[usize::from(ru)].plural(key, n))
 }
 
 fn lu(u: Units) -> LengthUnits {

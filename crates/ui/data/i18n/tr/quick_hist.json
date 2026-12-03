@@ -12,7 +12,7 @@
  "cmd.app.hud": "İmleçteki özellikler",
  "cmd.app.recent_bar": "Son komutlar çubuğu",
  "cmd.set.theme": "Temayı değiştir (açık / koyu)",
- "cmd.set.lang": "Dili değiştir",
+ "cmd.set.lang": "Dili değiştir (RU / EN)",
  "tip.palette.title": "Komut paleti",
  "tip.palette.text": "Space veya Ctrl+K birkaç harfle her komutu bulur. Sık kullanılan komutlar en üste çıkar.",
  "tip.args.title": "Değerli komutlar",

@@ -12,7 +12,7 @@
  "cmd.app.hud": "Eigenschaften am Cursor",
  "cmd.app.recent_bar": "Leiste der letzten Befehle",
  "cmd.set.theme": "Design wechseln (hell / dunkel)",
- "cmd.set.lang": "Sprache wechseln",
+ "cmd.set.lang": "Sprache wechseln (RU / EN)",
  "tip.palette.title": "Befehlspalette",
  "tip.palette.text": "Leertaste oder Strg+K findet jeden Befehl anhand weniger Buchstaben. Häufige Befehle rücken nach oben.",
  "tip.args.title": "Befehle mit Werten",

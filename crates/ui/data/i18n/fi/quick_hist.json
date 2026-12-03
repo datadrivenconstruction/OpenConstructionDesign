@@ -12,7 +12,7 @@
  "cmd.app.hud": "Kohdistimen ominaisuudet",
  "cmd.app.recent_bar": "Viimeisimpien komentojen palkki",
  "cmd.set.theme": "Vaihda teema (vaalea / tumma)",
- "cmd.set.lang": "Vaihda kieli",
+ "cmd.set.lang": "Vaihda kieli (RU / EN)",
  "tip.palette.title": "Komentopaletti",
  "tip.palette.text": "Välilyönti tai Ctrl+K löytää minkä tahansa komennon muutamalla kirjaimella. Usein käytetyt komennot nousevat ylös.",
  "tip.args.title": "Komennot arvoilla",
