@@ -440,11 +440,18 @@ pub fn paint_tabs(
         let color = if on { th.c("accent") } else { th.c("text.secondary") };
         let ir = egui::Rect::from_center_size(c, egui::vec2(mark, mark));
         icons.paint(ui, m.icon(), mark as u32, ir, color);
+        let state = on.then(|| super::status::headline(&super::status::latest())).flatten();
+        if let Some(s) = &state {
+            super::status::mark(&p, &th, ir, s);
+        }
         let g = p.layout_no_wrap(name.clone(), font.clone(), color);
         let gy = r.center().y - g.size().y / 2.0;
         p.galley(egui::pos2(c.x + mark / 2.0 + space::XS, gy), g, color);
         let keys = KEYS.with(|k| k.borrow()[m as usize].clone());
-        let desc = cat.t(&format!("cmd.{}.desc", m.command()));
+        let mut desc = cat.t(&format!("cmd.{}.desc", m.command()));
+        if let Some(s) = &state {
+            desc = format!("{desc}\n{}", super::status::word(cat, s));
+        }
         let resp = widgets::rich_tooltip(resp, &th, &name, &desc, &keys);
         if resp.clicked() {
             out = Some(m);

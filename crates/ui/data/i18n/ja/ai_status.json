@@ -1,0 +1,54 @@
+{
+ "ai.status.working": "AI 作業中 · {secs} 秒",
+ "ai.status.working_step": "AI 作業中 · ステップ {k}/{n} · {secs} 秒",
+ "ai.status.waiting": "あなたの回答待ち",
+ "ai.status.draft": "下書き、モデルは変更なし",
+ "ai.status.saved": "保存済み",
+ "ai.status.unsaved": "未保存",
+ "ai.status.background": "バックグラウンド: {name}",
+ "ai.status.background_pct": "バックグラウンド: {name} · {pct}%",
+ "ai.status.problems": {
+  "other": "問題 #件"
+ },
+ "ai.status.key_rejected": "キーが受け付けられません",
+ "ai.status.connected": "接続済み · {where}",
+ "ai.status.limit": "上限: リクエストの {pct}%",
+ "ai.status.offline": "接続なし · {secs} 秒後に再試行",
+ "ai.status.ai_made": {
+  "other": "AI が設定した値 #件"
+ },
+ "ai.status.unverified": {
+  "other": "未確認の AI の値 #件"
+ },
+ "ai.status.erp": {
+  "other": "ERP 用の不足 #件"
+ },
+ "ai.status.tip.working": "AI が回答中、またはステップを実行中です。停止でこのターンを終えます。何も適用されません。",
+ "ai.status.tip.waiting": "AI から質問があります。答えると先に進みます。",
+ "ai.status.tip.draft": "計画は表示のみで未書き込みです。「適用」を押すまでモデルは変わりません。",
+ "ai.status.tip.saved": "プロジェクトはディスクに書き込まれています。",
+ "ai.status.tip.unsaved": "最後の保存のあとに変更があります。",
+ "ai.status.tip.background": "バックグラウンドで計算、書き出し、アップロードのいずれかが実行中です。",
+ "ai.status.tip.problems": "モデルに警告またはエラーがあります。警告パネルを開いてください。",
+ "ai.status.tip.key_rejected": "サービスがキーを受け付けませんでした。キーの設定を開いて確認してください。",
+ "ai.status.tip.connected": "接続は設定済みで、AI に質問できます。",
+ "ai.status.tip.limit": "次のメッセージはモデルが読める量の大部分を占めます。短くしてください。",
+ "ai.status.tip.offline": "ネットワークが切れました。AI が自動で再送します。",
+ "ai.status.tip.ai_made": "これらのパラメータ値は AI が設定しました。",
+ "ai.status.tip.unverified": "これらの AI の値はまだ誰も確認していません。ERP に書き出す前に確認してください。",
+ "ai.status.tip.erp": "ERP パッケージはこれらの不足で止まります。入力するか AI に頼んでください。",
+ "ai.status.sev.go": "進行中",
+ "ai.status.sev.attention": "要確認",
+ "ai.status.sev.stop": "停止",
+ "ai.status.title_working_step": "AI · ステップ {k}/{n}",
+ "ai.status.title_working": "AI 作業中",
+ "ai.status.title_waiting": "AI があなたを待っています",
+ "ai.status.auth_hint": "サービスがキーを受け付けませんでした。キーの設定を開くか、もう一度試してください。",
+ "ai.status.key_settings": "キーの設定を開く",
+ "ai.status.undo_tip": "元に戻す: {what} · {keys}",
+ "ai.status.undo_what": {
+  "other": "変更 #件"
+ },
+ "plan.hint.describe": "プロジェクトを説明",
+ "plan.hint.describe.tip": "AI を開いて、作りたいものを説明します"
+}

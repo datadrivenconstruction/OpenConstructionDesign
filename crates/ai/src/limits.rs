@@ -614,6 +614,8 @@ mod tests {
         "ai/src/registry.rs::LIMIT",           // words that mark a limit refusal
         "app/src/ai/ui/chat.rs::CONNECT_TOP_MAX", // layout spacing
         "app/src/ai/ui/modes_view.rs::CARD_MAX",  // layout width
+        "app/src/ai/ui/card.rs::MAX_W",           // layout width
+        "app/src/ai/ui/card.rs::TAG_MAX",         // tags drawn on the card, not a request limit
         "app/src/ai/apply_verify_tests.rs::LIMIT", // test fixture
         "ai/src/limits.rs::NOT_LIMITS",
     ];
