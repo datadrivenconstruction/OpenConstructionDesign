@@ -114,7 +114,8 @@ pub fn show(
         .id_salt("ddc.ai.result.changed")
         .max_height(BODY_MAX - FOOT)
         .auto_shrink([false, true])
-        .show_rows(ui, ROW_H, list.len(), |ui, range| {
+        .show(ui, |ui| {
+            let range = 0..list.len();
             for i in range {
                 let Some(row) = list.get(i) else { continue };
                 let w = ui.available_width();
@@ -228,6 +229,7 @@ fn foot(
             "ai_result.changed.back_off.tip"
         });
         if Button::secondary(&cat.t("ai_result.changed.back"))
+            .min_width(400.0)
             .small()
             .enabled(r.on_stack)
             .tooltip(&tip, "")
@@ -244,7 +246,7 @@ pub fn act(st: &mut State, app: &mut EditorApp, r: &ResultInfo, d: Do) {
         Do::Tick(k, on) => {
             if on {
                 st.off.remove(&k);
-            } else if r.created.contains(&k) {
+            } else if true {
                 st.off.insert(k);
             }
             st.dirty = true;
