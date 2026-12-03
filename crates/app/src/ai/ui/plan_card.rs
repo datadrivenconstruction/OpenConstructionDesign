@@ -86,6 +86,26 @@ fn flip_open(set: &mut std::collections::HashSet<u32>, id: u32) {
     }
 }
 
+/// A box and its label, the box where reading starts.
+fn check_row(ui: &mut Ui, th: &Theme, on: &mut bool, mixed: bool, label: &str) -> egui::Response {
+    if !ddc_ui::i18n::rtl() {
+        return widgets::checkbox_mixed(ui, th, on, mixed, label);
+    }
+    let mut r = widgets::checkbox_mixed(ui, th, on, mixed, "");
+    let state = *on;
+    r.widget_info(|| {
+        egui::WidgetInfo::selected(egui::WidgetType::Checkbox, true, state, label)
+    });
+    let text = RichText::new(ddc_ui::rtl::display(label).into_owned())
+        .font(th.font(Role::Body))
+        .color(th.c("text.primary"));
+    if ui.add(egui::Label::new(text).sense(Sense::click())).clicked() {
+        *on = !*on;
+        r.mark_changed();
+    }
+    r
+}
+
 /// `All 30 items` box and the `checked of total` count above the item rows.
 fn all_row(ui: &mut Ui, cx: &Cx<'_>, plan: &PlanView, acts: &mut Vec<Action>) {
     if plan.items.len() < 2 {
@@ -94,11 +114,16 @@ fn all_row(ui: &mut Ui, cx: &Cx<'_>, plan: &PlanView, acts: &mut Vec<Action>) {
     let (th, cat) = (cx.th, cx.cat);
     let state = logic::all_state(&plan.items);
     let label = cat.plural("ai.items.all", plan.items.len() as u64);
-    ui.horizontal(|ui| {
+    let far = if ddc_ui::i18n::rtl() {
+        egui::Layout::left_to_right(egui::Align::Center)
+    } else {
+        egui::Layout::right_to_left(egui::Align::Center)
+    };
+    kit::row(ui, |ui| {
         ui.spacing_mut().item_spacing.x = space::SM;
         let mut on = state == logic::AllState::All;
         let mixed = state == logic::AllState::Mixed;
-        let r = widgets::checkbox_mixed(ui, th, &mut on, mixed, &label)
+        let r = check_row(ui, th, &mut on, mixed, &label)
             .on_hover_text(cat.t("ai.items.all.tip"));
         if r.changed() {
             acts.push(Action::SetChecked(logic::toggle_all(
@@ -107,7 +132,7 @@ fn all_row(ui: &mut Ui, cx: &Cx<'_>, plan: &PlanView, acts: &mut Vec<Action>) {
             )));
         }
         let (n, m) = review::accepted(&plan.items);
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+        ui.with_layout(far, |ui| {
             kit::caption(
                 ui,
                 th,
@@ -158,7 +183,7 @@ fn summary(
 ) {
     let (th, cat) = (cx.th, cx.cat);
     let (c, ch, d) = crate::ai::plan::counts(&plan.diff);
-    ui.horizontal_wrapped(|ui| {
+    kit::row_wrapped(ui, |ui| {
         ui.label(
             RichText::new(ddc_ui::rtl::display(&cat.t("ai.plan.title")).into_owned())
                 .font(th.font(Role::Section))
@@ -598,7 +623,12 @@ fn item_row(
     let bg = ui.painter().add(Shape::Noop);
     let at_cursor = st.cursor == Some(it.id);
     // an id per item keeps hover and open state on the same row when the list changes
-    let row = ui.push_id(("ai.item", it.id), |ui| ui.horizontal(|ui| {
+    let rtl = ddc_ui::i18n::rtl();
+    let ltr_row = egui::Layout::left_to_right(egui::Align::Center);
+    let rtl_row = egui::Layout::right_to_left(egui::Align::Center);
+    let (near, far) = if rtl { (rtl_row, ltr_row) } else { (ltr_row, rtl_row) };
+    let size = egui::vec2(ui.available_width(), ui.spacing().interact_size.y);
+    let row = ui.push_id(("ai.item", it.id), |ui| ui.allocate_ui_with_layout(size, near, |ui| {
         ui.spacing_mut().item_spacing.x = space::XS;
         let mut on = it.checked;
         // the title beside the box zooms, so the box is named for screen readers and tooltips
@@ -630,10 +660,10 @@ fn item_row(
         } else {
             ui.add_space(th.d().control_sm);
         }
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+        ui.with_layout(far, |ui| {
             counts_row(ui, th, counts);
-            // back to left-to-right for what is left of the row: the title starts at its left edge
-            ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+            // back to reading order for what is left of the row
+            ui.with_layout(near, |ui| {
                 let col = if it.checked {
                     th.c("text.primary")
                 } else {
@@ -654,7 +684,7 @@ fn item_row(
                 }
                 let title = ui.add(
                     egui::Label::new(
-                        RichText::new(&it.title)
+                        RichText::new(ddc_ui::rtl::display(&it.title).into_owned())
                             .font(th.font(Role::Label))
                             .color(col),
                     )
@@ -868,7 +898,8 @@ pub fn card(
         }
         deliver_row(ui, st, cx, plan);
         ui.add_space(space::XS);
-        kit::checkbox(ui, th, &mut st.preview_on, &cat.t("ai.plan.preview_on"));
+        let label = cat.t("ai.plan.preview_on");
+        kit::row(ui, |ui| check_row(ui, th, &mut st.preview_on, false, &label));
     });
     st.cursor_moved = false;
     // a press in the card gives it the review keys, a press anywhere else gives them back

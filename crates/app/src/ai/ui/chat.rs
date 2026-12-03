@@ -165,16 +165,16 @@ pub(super) fn header(
         // the conversation under it ends before its scroll bar: so does the row
         ui.set_max_width(ui.available_width() - gutter);
         ui.with_layout(far, |ui| {
-            if widgets::icon_button(ui, icons, th, "settings", false, &cat.t("cmd.ai.settings"))
-                .clicked()
-            {
-                acts.push(Action::OpenSettings);
-            }
             if closable {
                 let close_tip = format!("{}  ·  Ctrl+J", cat.t("ai.panel.close"));
                 if widgets::icon_button(ui, icons, th, "close", false, &close_tip).clicked() {
                     acts.push(Action::ClosePanel);
                 }
+            }
+            if widgets::icon_button(ui, icons, th, "settings", false, &cat.t("cmd.ai.settings"))
+                .clicked()
+            {
+                acts.push(Action::OpenSettings);
             }
             if parts.picker {
                 // the name the person gave the connection and where it runs; vendors are never named
@@ -186,9 +186,21 @@ pub(super) fn header(
                         format!("{} · {}", p.name, cat.t(key))
                     })
                     .collect();
-                let room = (ui.available_width() * 0.6).min(200.0);
-                let shown = names.get(st.profile).cloned().unwrap_or_default();
-                let r = kit::name_menu(ui, th, icons, &shown, room);
+                let full = names.get(st.profile).cloned().unwrap_or_default();
+                let bare = st.profiles.get(st.profile).map(|p| p.name.clone()).unwrap_or_default();
+                let width = |t: &str, role| {
+                    let t = ddc_ui::rtl::display(t).into_owned();
+                    ui.painter().layout_no_wrap(t, th.font(role), th.c("text.primary")).size().x
+                };
+                // the title first; where it runs is said as long as both fit, else on hover
+                let free = ui.available_width() - width(title, Role::BodyStrong) - 2.0 * space::SM;
+                let room = free.max(ui.available_width() * 0.5).min(200.0);
+                let arrow = icon_size::SM + 3.0 * space::XS + 1.0;
+                let shown = if width(&full, Role::Label) + arrow <= room { &full } else { &bare };
+                let mut r = kit::name_menu(ui, th, icons, shown, room);
+                if *shown != full {
+                    r = r.on_hover_text(ddc_ui::rtl::display(&full).into_owned());
+                }
                 egui::Popup::menu(&r).show(|ui| {
                     ui.with_layout(egui::Layout::top_down(egui::Align::Min), |ui| {
                         for (i, n) in names.iter().enumerate() {
@@ -662,9 +674,22 @@ fn waiting_rows(ui: &mut Ui, th: &ddc_ui::Theme, what: &str, secs: &str) {
     ui.add_space(space::XS);
     kit::row(ui, |ui| {
         kit::spinner(ui, th);
-        kit::say(ui, th, what, Role::Label, "text.primary");
-        if !secs.is_empty() {
-            kit::caption(ui, th, secs);
+        let gap = ui.spacing().item_spacing.x;
+        let width = |t: &str, role| {
+            let t = ddc_ui::rtl::display(t).into_owned();
+            ui.painter().layout_no_wrap(t, th.font(role), th.c("text.primary")).size().x
+        };
+        let need = width(what, Role::Label) + width(secs, Role::Caption) + 2.0 * gap;
+        let lines = |ui: &mut Ui| {
+            kit::say(ui, th, what, Role::Label, "text.primary");
+            if !secs.is_empty() {
+                kit::caption(ui, th, secs);
+            }
+        };
+        if need <= ui.available_width() {
+            lines(ui);
+        } else {
+            ui.with_layout(egui::Layout::top_down(ddc_ui::i18n::text_align()), lines);
         }
     });
     let wide = ui.available_width();
@@ -1781,9 +1806,16 @@ fn details(
 ) {
     let (th, cat) = (cx.th, cx.cat);
     if let Some(line) = usage {
-        let r = usage_caption(ui, th, line, diverges);
-        if st.usage.cost.is_some() {
-            r.on_hover_text(cat.t("ai.usage.cost_tip"));
+        // money says more than tokens: these wait in the tooltip when there is a price
+        match line.split_once(" · ").filter(|_| st.usage.cost.is_some()) {
+            Some((tokens, money)) => {
+                let tip = format!("{tokens}
+{}", cat.t("ai.usage.cost_tip"));
+                usage_caption(ui, th, money, diverges).on_hover_text(tip);
+            }
+            None => {
+                usage_caption(ui, th, line, diverges);
+            }
         }
     }
     let steps = st.journal.steps.len();
