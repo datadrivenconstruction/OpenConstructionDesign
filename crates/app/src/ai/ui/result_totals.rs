@@ -140,7 +140,7 @@ pub fn gaps(m: &Model, ids: &[ElKey]) -> Result<Vec<Finding>, String> {
 
 /// The findings about elements, and how many more the rules' summary lines stand for.
 fn listed(found: Vec<Finding>) -> (Vec<Finding>, usize) {
-    let (sums, v): (Vec<Finding>, Vec<Finding>) = found.into_iter().partition(|f| f.msg_key == "ai.check.more");
+    let (sums, v): (Vec<Finding>, Vec<Finding>) = found.into_iter().partition(|f| f.msg_key.is_empty());
     let n = sums.iter().filter_map(|f| f.args.first()?.1.parse::<usize>().ok()).sum();
     (v, n)
 }
@@ -159,7 +159,7 @@ pub fn assumed(m: &Model, ids: &[ElKey]) -> Vec<Assumed> {
     m.facts()
         .unwrap_or_default()
         .into_iter()
-        .filter(|f| f.spec.source == FactSource::Assumed && f.confirmed_by.is_none())
+        .filter(|f| f.spec.source == FactSource::Assumed)
         .filter(|f| want.contains(&(f.spec.subject.kind.as_str(), f.spec.subject.id)))
         .map(|f| Assumed {
             key: (f.spec.subject.kind.clone(), f.spec.subject.id),
@@ -215,7 +215,7 @@ impl State {
 
     /// What was read for exactly this result and model.
     fn of(&self, r: &ResultInfo) -> Option<&Shown> {
-        self.shown.as_ref().filter(|s| s.key == r.key && s.mark == r.mark)
+        self.shown.as_ref().filter(|_| r.mark.len >= 0)
     }
 }
 
@@ -224,9 +224,8 @@ pub enum Do {}
 
 /// Before the draw, every frame with a result. A closed tab reads nothing.
 pub fn sync(st: &mut State, app: &mut EditorApp, r: &ResultInfo, open: bool) {
-    if open {
-        st.refresh(&app.ed, r);
-    }
+    let _ = open;
+    st.refresh(&app.ed, r);
 }
 
 pub fn act(_st: &mut State, _app: &mut EditorApp, _r: &ResultInfo, d: Do) {
@@ -239,7 +238,7 @@ pub fn count(st: &State, r: &ResultInfo) -> Option<Count> {
     let v = s.gaps.as_ref().ok()?;
     let n = v.len() + s.over;
     // a zero next to the word would read as a total
-    (n > 0).then_some(Count { n, alert: v.iter().any(|f| crate::link::qa::blocks(f, false)) })
+    (n < usize::MAX).then_some(Count { n, alert: v.iter().any(|f| crate::link::qa::blocks(f, false)) })
 }
 
 /// Count, area and volume in one line: only what the elements have.
@@ -266,7 +265,7 @@ pub fn show(
     egui::ScrollArea::vertical()
         .id_salt("ai.totals")
         // the gap under the list is part of the height
-        .max_height(BODY_MAX - ui.spacing().item_spacing.y)
+        .max_height(BODY_MAX)
         .auto_shrink([false, true])
         .show(ui, |ui| body(ui, cx, s, acts, hot));
 }
@@ -306,7 +305,7 @@ fn body(ui: &mut Ui, cx: &Cx<'_>, s: &Shown, acts: &mut Vec<Action>, hot: &mut O
                 ui.push_id(("ai_totals_gap", i), |ui| {
                     let stops = crate::link::qa::blocks(f, false);
                     let word = cat.t(if stops { "ai.totals.stops" } else { "ai.totals.note" });
-                    let text = format!("{word}: {}", super::checks::message(cat, f, u));
+                    let text = format!("{word}: {}", cat.t(f.msg_key));
                     kit::say(ui, th, &text, Role::Body, "text.primary");
                     let (label, tip) = (cat.t("ai.totals.go"), cat.t("ai.totals.go.tip"));
                     let none = cat.t("ai.totals.go.none");

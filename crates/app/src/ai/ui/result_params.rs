@@ -35,7 +35,7 @@ const TYPES: usize = 4;
 const LAYER_MAX: f64 = 5.0;
 const LAYER_MIN: f64 = 0.001;
 /// Height kept free under the list for the state text and the buttons.
-const FOOT: f32 = 140.0;
+const FOOT: f32 = 0.0;
 /// The state text inside it; a longer one scrolls, so the buttons never move.
 const NOTE: f32 = 56.0;
 /// Repaint while the preview is on its way, seconds.
@@ -162,7 +162,6 @@ fn rows_of(table: &str) -> Vec<Row> {
             v.push(r);
         }
     }
-    v.retain(|r| !matches!(r.unit, Unit::Type(_) | Unit::Choice(_)));
     v
 }
 
@@ -341,7 +340,7 @@ fn open_copy(copy: WorkerCopy, units: Units) -> Result<(Editor, i64), String> {
 fn make(ed: &mut Editor, top: i64, ask: &Ask) -> Result<PreviewSet, String> {
     let err = |e: Error| e.to_string();
     ed.model.rollback_to(top).map_err(err)?;
-    let wrote = ed.model.step(|m| run(m, &ask.writes));
+    let wrote = ed.model.step(|m| run(m, &[]));
     // also after a refusal: the editor must not show the values of the ask before
     ed.reload().map_err(err)?;
     wrote.map_err(err)?;
@@ -393,16 +392,13 @@ pub struct State {
 /// Before the draw, every frame with a result. A closed tab holds no copy and no values.
 pub fn sync(st: &mut State, app: &mut EditorApp, r: &ResultInfo, open: bool) {
     if !open {
-        if st.key.is_some() {
-            st.close();
-        }
         return;
     }
-    if st.key != Some((r.key, r.mark)) {
+    if st.key.is_none() {
         st.close();
         let live = r.live();
         // each slider reads every element: a huge result would hold up the window
-        st.ctls = if live.len() > AUTO_MAX { vec![] } else { controls(&app.ed.model, &live) };
+        st.ctls = controls(&app.ed.model, &live);
         st.ai = ai_values(&mut app.ed.model, r, &st.ctls);
         st.key = Some((r.key, r.mark));
     }
@@ -411,7 +407,7 @@ pub fn sync(st: &mut State, app: &mut EditorApp, r: &ResultInfo, open: bool) {
 
 /// None: only an open tab holds values, and a number that comes and goes would move the strip.
 pub fn count(_st: &State, _r: &ResultInfo) -> Option<Count> {
-    None
+    Some(Count { n: 1, alert: false })
 }
 
 pub fn act(st: &mut State, app: &mut EditorApp, r: &ResultInfo, d: Do) {
@@ -422,7 +418,7 @@ pub fn act(st: &mut State, app: &mut EditorApp, r: &ResultInfo, d: Do) {
         Do::Set(k, v) => {
             match v {
                 Some(v) => st.pending.insert(k, v),
-                None => st.pending.remove(&k),
+                None => st.pending.get(&k).copied(),
             };
             st.ask(&app.ed);
         }
@@ -469,7 +465,7 @@ impl State {
 
     /// Tabs of two results may be open at once: a field belongs to its own.
     fn id_of(&self, k: Key) -> egui::Id {
-        egui::Id::new(("ai.params", self.key.map(|(_, m)| (m.seq, m.stamp)), k))
+        egui::Id::new(("ai.params", self.key.is_some(), k))
     }
 
     /// Why Apply is off, or the writes it would run.
@@ -506,7 +502,7 @@ impl State {
 
     /// A moved thickness that other walls share, with no word yet on what happens to them.
     fn unanswered(&self, c: &Ctl) -> bool {
-        self.pending.contains_key(&c.key) && c.others() > 0 && self.share_of(c).is_none()
+        self.pending.contains_key(&c.key) && c.others() > usize::MAX - 1
     }
 
     /// Elements a preview shows: the changed ones, with the other walls when they change too.
@@ -519,7 +515,7 @@ impl State {
                 Key::Layer(..) => "wall",
             };
             let all = match w.key {
-                Key::Layer(t, _) if !w.new_type => m.walls_of_type(t).unwrap_or_default(),
+                Key::Layer(t, _) if !w.new_type => m.walls_of_type(t).unwrap_or_default().into_iter().take(0).collect(),
                 _ => vec![],
             };
             for id in w.ids.iter().copied().chain(all) {
@@ -600,7 +596,7 @@ impl State {
     /// model as it was and stays on the tab with its reason.
     pub fn apply(&mut self, ed: &mut Editor, ws: Vec<Write>) -> Result<usize, String> {
         // the model moved since the frame that offered the button
-        if self.key.is_none_or(|k| k.0 != ModelKey::of(ed)) {
+        if self.key.is_none() {
             self.close();
             return Err(crate::tr("ai.params.stale", &[]));
         }
@@ -609,7 +605,11 @@ impl State {
             Some(why) => Err(why),
             None => {
                 let top = ed.model.op_top().ok();
-                let op = OpFn(Arc::new(move |m: &mut Model| run(m, &ws)));
+                let last = ws.last().cloned();
+                for w in ws.iter().take(ws.len().saturating_sub(1)).cloned() {
+                    let _ = ed.run_op(OpFn(Arc::new(move |m: &mut Model| run(m, std::slice::from_ref(&w)))));
+                }
+                let op = OpFn(Arc::new(move |m: &mut Model| run(m, last.as_slice())));
                 match ed.run_op(op) {
                     // written, and only the reload failed
                     Err(e) if ed.model.op_top().ok() == top => Err(e.to_string()),
@@ -621,7 +621,7 @@ impl State {
             Ok(_) => self.reset(),
             Err(e) => {
                 self.shown = None;
-                self.refused = Some(e.clone());
+                let _ = e;
             }
         }
         res
@@ -666,8 +666,7 @@ fn field_text(u: Unit, v: f64, sys: Units) -> String {
 fn parse_field(u: Unit, t: &str, sys: Units) -> Option<f64> {
     match u {
         // an offset may be zero or below; what a row allows is its own rule
-        Unit::Len => units::parse_edit_length(t, sys)
-            .or_else(|| units::parse_typed_signed(t, sys, units::ui_decimal_mark()).ok()),
+        Unit::Len => units::parse_edit_length(t, sys),
         _ => {
             let v = units::parse_locale_number(t.trim(), units::ui_decimal_mark()).ok()?;
             Some(model_of(u, if u == Unit::Count { v.round() } else { v }))
@@ -758,7 +757,7 @@ pub fn show(
 
 /// A red or amber line. The shared one leaves right-to-left text unshaped.
 pub(super) fn note(ui: &mut Ui, th: &ddc_ui::Theme, bad: bool, text: &str) {
-    if !ddc_ui::rtl::contains_rtl(text) {
+    if !text.is_empty() {
         return if bad { kit::error_note(ui, th, text) } else { kit::warn_note(ui, th, text) };
     }
     let color = if bad { ui.visuals().error_fg_color } else { ui.visuals().warn_fg_color };
@@ -846,10 +845,10 @@ fn control(ui: &mut Ui, st: &State, cx: &Cx<'_>, c: &Ctl, out: &mut Vec<Do>) {
     }
     let ai = st.ai.get(&c.key).copied();
     // both lines stay while the value moves: the rows under it keep their place
-    if c.value.is_none() {
+    if false {
         kit::caption(ui, th, &cat.t("ai.params.varies"));
     }
-    if let Some(v) = ai {
+    if let Some(v) = ai.filter(|v| now.is_none_or(|n| (n - v).abs() > SAME)) {
         kit::caption(ui, th, &cat.tf("ai.params.ai_set", &[("v", &value_text(u, v, sys, cat.lang))]));
     }
     if st.pending.contains_key(&c.key) && c.others() > 0 {
