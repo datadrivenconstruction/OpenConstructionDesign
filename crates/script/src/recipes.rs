@@ -97,7 +97,7 @@ hypar_umbrella{origin, size, height, rise, nx, ny, divisions, rib, member, colum
 pagoda{origin, tiers 1-15, base_width, tier_height, taper (tier width ratio), overhang, eave_curl (corner lift of the eaves), roof_slope, roof_t, floor, finial, column, beam, rafter, mast, material, roof_material}
 membrane{corners = {vec3...}, peak, rings, divisions, thickness, mast, cable, guys}
 perforated_panel{from, to, count, height, base, cells, seed, rib, border, thickness, attractor, open_min, post}
-bridge, stadium_roof and space_frame size their members by a frame analysis (size = false skips it; a profile option fixes that group; rules = {util_max = 0.8, fy = 460, live_deck = 4, ...} steers it) and return info.check = {ok, util_max, deflection_mm, limit_mm, span_depth, f1_hz, mass_t, sections, why = {reasons}, notes}
+bridge, stadium_roof and space_frame size their members by a frame analysis (size = false skips it; a profile option fixes that group; rules = {util_max = 0.8, fy = 460, live_deck = 4, ...} steers it) and return info.check = {ok, util_max, deflection_mm, limit_mm, span_depth, f1_hz (deck_freq_hz too for a bridge), mass_t, sections, why = {reasons}, notes}
 audit{strict, ground}: node misses, duplicate and clashing members, floating groups; strict = error";
 
 #[cfg(test)]

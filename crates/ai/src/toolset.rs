@@ -369,7 +369,6 @@ fn normal(topic: &str) -> String {
 fn index_text() -> String {
     topics()
         .iter()
-
         .map(|t| format!("{} [{}]: {}", t.name, t.kind, t.summary))
         .collect::<Vec<_>>()
         .join("\n")
@@ -385,7 +384,6 @@ fn close_to(topic: &str) -> Vec<&'static Topic> {
         .collect();
     topics()
         .iter()
-
         .filter(|t| {
             let hay = format!("{} {}", t.name, t.summary).to_lowercase();
             words.iter().any(|w| hay.contains(w.as_str()))
@@ -521,6 +519,36 @@ pub fn tokens_est(tools: &[ToolSchema]) -> u64 {
 mod tests {
     use super::*;
 
+    /// A request for a tower "at excellent detail" in one line: the recipe must say which detail
+    /// that is and that the same call joins the nodes, and the system prompt must send a tower to the recipe.
+    #[test]
+    fn a_detailed_tower_brief_finds_detail_3_and_the_joints() {
+        let r = recipe("lattice_frame").unwrap();
+        assert!(r.contains("detail 3 when the brief asks for high, fine, excellent or full detail"), "{r}");
+        assert!(r.contains("a detailed tower is a single run_generator call: do not call connect_members after it"), "{r}");
+        assert!(r.contains("\"joints\": \"all\""), "{r}");
+        #[cfg(feature = "generator")]
+        let g = ddc_gen::registry().iter().find(|g| g.id() == "steel_frame").expect("steel_frame generator");
+        #[cfg(feature = "generator")]
+        assert!(g.params().iter().any(|d| d.name == "joints"), "steel_frame has no joints param");
+        let sys = include_str!("../data/system.md");
+        assert!(sys.contains("An open steel lattice on legs") && sys.contains("`help` lattice_frame"));
+        // the prompt teaches primitives: no object is routed to a template
+        for gone in ["300 m kind", "nearest recipe", "landmark"] {
+            assert!(!sys.contains(gone), "system prompt still says {gone}");
+        }
+    }
+
+    #[test]
+    fn the_prompt_sends_a_tower_to_the_lattice_help_and_to_no_template() {
+        let sys = include_str!("../data/system.md");
+        assert!(sys.contains("An open steel lattice on legs") && sys.contains("`help` lattice_frame"));
+        // the prompt teaches primitives: no object is routed to a template
+        for gone in ["300 m kind", "nearest recipe", "landmark"] {
+            assert!(!sys.contains(gone), "system prompt still says {gone}");
+        }
+    }
+
     /// A hard-case brief in any of five languages preloads the group its recipe needs, the
     /// recipe (or tool) exists, and the system prompt names it for that subject.
     /// A Russian prompt from the test data file (a string, or a list of strings).
@@ -559,6 +587,39 @@ mod tests {
             "scripts",
             "cantilever_ring",
             "cantilever trusses round an opening",
+        );
+    }
+
+    #[test]
+    fn h08_metro_station_brief_finds_its_recipe() {
+        let _on = generator_tools_scope(true);
+        routes(
+            [
+                "Underground metro station 18 m below ground",
+                "Eine U-Bahn-Station 18 m unter der Erde",
+                "Una estación de metro subterránea a 18 m",
+                ru("metro").as_str(),
+                "地下18米的地铁车站",
+            ],
+            "station",
+            "plan_station",
+            "an underground box of levels",
+        );
+    }
+
+    #[test]
+    fn h08_metro_station_brief_finds_the_editor_help() {
+        routes(
+            [
+                "Underground metro station 18 m below ground",
+                "Eine U-Bahn-Station 18 m unter der Erde",
+                "Una estación de metro subterránea a 18 m",
+                ru("metro").as_str(),
+                "地下18米的地铁车站",
+            ],
+            "modify",
+            "underground_box",
+            "an underground box of levels",
         );
     }
 
@@ -626,6 +687,27 @@ mod tests {
             "long_span_roof",
             "plane trusses over a clear span",
         );
+    }
+
+    /// A transmission pylon asked for in any of the three languages finds the power_line service.
+    #[test]
+    fn the_tower_recipe_names_the_power_line_pylon_in_every_language() {
+        let r = recipe("lattice_frame").unwrap();
+        for w in [ru("pylon").as_str(), "power pylon", "Strommast", "\"service\": \"power_line\""] {
+            assert!(r.contains(w), "recipe lacks {w}");
+        }
+        #[cfg(feature = "generator")]
+        let g = ddc_gen::registry().iter().find(|g| g.id() == "steel_frame").expect("steel_frame generator");
+        #[cfg(feature = "generator")]
+        assert!(g.params().iter().any(|d| d.name == "service"), "steel_frame has no service param");
+    }
+
+    #[test]
+    fn the_tower_help_names_the_power_line_pylon_in_every_language() {
+        let r = recipe("lattice_frame").unwrap();
+        for w in [ru("pylon").as_str(), "power pylon", "Strommast"] {
+            assert!(r.contains(w), "recipe lacks {w}");
+        }
     }
 
     #[test]
@@ -918,7 +1000,7 @@ mod tests {
         let _on = generator_tools_scope(true);
         let mut loaded = BTreeSet::new();
         let mut ask = |t: &str| meta_call(HELP, Some(&json!({"topic": t})), Mode::Propose, true, &mut loaded);
-        for (topic, kind) in [("long_span_roof", "plane trusses"), ("arch_span", "twin arches"), ("cantilever_ring", "cantilever trusses")] {
+        for (topic, kind) in [("long_span_roof", "plane trusses"), ("arch_span", "arch_bridge"), ("cantilever_ring", "cantilever trusses")] {
             let r = ask(topic);
             assert!(!r.is_error && r.text.contains(kind), "{topic}: {}", r.text);
         }
@@ -931,7 +1013,7 @@ mod tests {
             assert!(hall.contains(w), "the hangar recipe names the {w}");
         }
         let bridge = ask("arch_span").text;
-        assert!(bridge.contains("No vibration or deflection check"), "the bridge recipe says what is not checked");
+        assert!(bridge.contains("deck_freq_hz"), "the bridge recipe names the vibration metrics");
         let r = ask("arches_and_vaults");
         assert!(r.text.contains("param(\\\"length\\\""), "params are listed: {}", r.text);
         for b in ["tower", "arch", "bridge", "space_frame", "run_script space_frame", "Space Frame", "surf.dome"] {

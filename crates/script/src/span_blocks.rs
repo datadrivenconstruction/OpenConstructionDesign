@@ -191,6 +191,9 @@ fn report(
                 t.set("deflection_mm", d.defl * 1e3)?;
                 t.set("limit_mm", d.limit * 1e3)?;
                 t.set("f1_hz", d.f1)?;
+                if tag == "bridge" {
+                    t.set("deck_freq_hz", d.f1)?;
+                }
                 t.set("mass_t", d.mass / 1e3)?;
                 t.set("solves", d.solves)?;
                 notes.extend(d.notes.iter().cloned());
