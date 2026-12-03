@@ -970,7 +970,7 @@ fn create_elements() -> Schema {
         (
             "items",
             desc(
-                "Fields per describe_category. Unapplied elements are cat:nK, K = the slot the answer lists (wall:n48..n51). A level is its id or name. Take about 40 items a call, one call per level or group. Stair shape straight, l, u or spiral (spiral: radius, core in m, turn in rad). More: help field_notes",
+                "Fields per describe_category. Unapplied elements are cat:nK, K = the slot the answer lists (wall:n48..n51). A level is its id or name. Take about 40 items a call, one call per level or group. Stair shape straight, l, u or spiral (spiral: radius, core in m, turn in deg), angle in deg. More: help field_notes",
                 arr_max(map(), MAX_CREATE_ITEMS),
             ),
         ),
@@ -3256,7 +3256,7 @@ mod tests {
     fn create_elements_lists_the_spiral_stair_shape() {
         let help = (spec("create_elements").input)().to_json().to_string();
         assert!(help.contains("spiral"), "the spiral stair shape is not in the create_elements schema");
-        assert!(help.contains("turn in rad"), "the spiral turn is not named");
+        assert!(help.contains("turn in deg"), "the spiral turn is not named");
     }
 
     #[test]
