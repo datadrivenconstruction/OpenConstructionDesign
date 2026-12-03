@@ -192,3 +192,59 @@ fn inches_never_read_looser_than_the_source() {
     assert_eq!(text("no", "guard.height_min", "balcony"), "≥\u{a0}39.38\u{a0}in");
     assert_eq!(text("us", "corridor.width_min", "exit"), "≥\u{a0}28\u{a0}in");
 }
+
+fn note(id: &str, topic: Topic) -> Option<&'static str> {
+    let f: Vec<CountryField> = topic.fields().iter().map(|f| country::shipped(id, f)).collect();
+    lack_note(id, topic, &f)
+}
+
+#[test]
+fn a_section_that_only_names_norms_says_so() {
+    // a family of standards, or a document that may not be copied
+    for id in ["ar", "at", "au", "ca", "fi", "it", "no", "uk"] {
+        assert_eq!(note(id, Topic::Structure), Some("country.norms_only"), "{id}");
+        assert_eq!(note(id, Topic::Building), None, "{id}: only the section of structures");
+    }
+}
+
+#[test]
+fn a_section_without_norms_and_numbers_says_so() {
+    for id in ["cz", "de", "fr", "pl", "uy", "za"] {
+        assert_eq!(note(id, Topic::Structure), Some("country.no_norms"), "{id}");
+        assert_eq!(note(id, Topic::Drawing), None, "{id}: only the section of structures");
+    }
+    assert_eq!(note("", Topic::Structure), None, "no country, no note");
+}
+
+#[test]
+fn the_note_goes_with_the_first_number_of_the_program() {
+    let number = |layer| {
+        let f = country::field("load.live").unwrap();
+        let mut v = country::shipped("jp", f).values.into_iter().next().unwrap();
+        v.layer = layer;
+        v
+    };
+    for (id, key) in [("fi", "country.norms_only"), ("de", "country.no_norms")] {
+        let mut f: Vec<CountryField> = Topic::Structure.fields().iter().map(|f| country::shipped(id, f)).collect();
+        let at = f.iter().position(|f| f.field.key == "load.live").unwrap();
+        f[at].values = vec![number(Layer::Project)];
+        assert_eq!(lack_note(id, Topic::Structure, &f), Some(key), "{id}: an own value is not the program's");
+        f[at].values = vec![number(Layer::Country)];
+        assert_eq!(lack_note(id, Topic::Structure, &f), None, "{id}");
+    }
+    // a state with no file of its own has its country's numbers
+    for id in ["es", "es-ct", "jp", "nl", "tw", "us", "us-ca", "us-wa"] {
+        assert_eq!(note(id, Topic::Structure), None, "{id}");
+    }
+}
+
+#[test]
+fn the_note_names_its_section_in_the_six_bundles() {
+    for lang in LANGS {
+        let cat = Catalog::new(lang);
+        let section = cat.t("country.topic.structure");
+        let t = ["country.norms_only", "country.no_norms"].map(|k| cat.tf(k, &[("section", &section)]));
+        assert!(t.iter().all(|t| t.starts_with(&section) && !t.contains('{')), "{lang:?} {t:?}");
+        assert_ne!(t[0], t[1]);
+    }
+}

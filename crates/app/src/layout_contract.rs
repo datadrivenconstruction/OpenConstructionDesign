@@ -791,6 +791,25 @@ fn circuit_editor(lang: Lang) {
     }
 }
 
+#[test]
+fn country_values_draws_the_note_of_the_structures() {
+    for lang in [Lang::En, Lang::De] {
+        let cat = Catalog::new(lang);
+        let section = cat.t("country.topic.structure");
+        let cases = [("fi", 0, Some("country.norms_only")), ("de", 0, Some("country.no_norms"))];
+        for (country, topic, want) in cases.into_iter().chain([("fi", 1, None), ("jp", 0, None)]) {
+            let mut app = app_in(lang);
+            crate::country_values::open_for_layout(&mut app, country, topic);
+            let p = probe("country.values", |ctx| crate::country_values::window(&mut app, ctx));
+            assert_contract(&format!("country note {lang:?} {country} {topic}"), &p, false);
+            for k in ["country.norms_only", "country.no_norms"] {
+                let t = cat.tf(k, &[("section", &section)]);
+                assert_eq!(has_text(&p, &t), want == Some(k), "{lang:?} {country} {topic}: {t}");
+            }
+        }
+    }
+}
+
 fn country_values(lang: Lang) {
     for (country, topic) in [("", 1), ("es", 0), ("no", 1), ("jp", 1), ("jp", 2), ("us", 2)] {
         let mut app = app_in(lang);
