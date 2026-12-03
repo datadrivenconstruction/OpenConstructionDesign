@@ -244,6 +244,8 @@ pub struct Spot {
 
 /// Room kept free on each side of the picked point, px.
 const PICK: egui::Vec2 = egui::vec2(14.0, 14.0);
+/// Two usual labels of the pointer (snap and hover), which appear after the HUD.
+const HINTS: [egui::Vec2; 2] = [egui::vec2(150.0, 24.0); 2];
 
 impl Ui {
     /// Where a HUD of `size` asked at `want` stands: where it stood, as long as that is free (or
@@ -265,7 +267,9 @@ impl Ui {
                 return s.at;
             }
         }
-        let first = keep_clear::of(marks, &[Mark::Row, Mark::Dim, Mark::Cursor], inner);
+        let mut first = keep_clear::of(marks, &[Mark::Row, Mark::Dim, Mark::Cursor], inner);
+        let view = inner.expand(EDGE);
+        first.extend(self.from.iter().flat_map(|p| crate::cursor_labels::stack(*p, &HINTS, view)));
         let pick = self.from.map(|p| egui::Rect::from_center_size(p, 2.0 * PICK));
         let with = |m: &[egui::Rect]| [m, pick.as_slice()].concat();
         let sets = [with(&first), with(&firm), firm, row];
@@ -462,6 +466,7 @@ pub fn ui(app: &mut EditorApp, ctx: &egui::Context, canvas: egui::Rect, fire: &m
             ],
         )
     };
+    let head = ddc_ui::rtl::display(&head).into_owned();
     // what fits the canvas: the HUD never reaches past it (narrow canvas in the AI modes)
     let style = ctx.style();
     let font = egui::TextStyle::Body.resolve(&style);
@@ -969,6 +974,19 @@ mod tests {
                     assert!(!hud.intersects(*r), "{size:?} {p:?}: {hud:?} covers {m:?} {r:?}");
                 }
                 assert!(!hud.contains(p), "{hud:?} is under the pointer {p:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_hud_leaves_room_for_the_labels_of_the_pointer() {
+        for size in [egui::vec2(1280.0, 800.0), egui::vec2(1920.0, 1080.0)] {
+            for (x, y) in [(0.5, 0.5), (0.35, 0.6)] {
+                let (a, ctx, _, p) = pick_at(size, egui::vec2(x, y));
+                let hud = a.quick.hud.rect.unwrap_or_else(|| panic!("{size:?} {p:?}: {}", state(&a, &ctx)));
+                for r in crate::cursor_labels::stack(p, &HINTS, a.quick.hud.canvas.unwrap()) {
+                    assert!(!hud.intersects(r), "{size:?} {p:?}: {hud:?} covers {r:?}");
+                }
             }
         }
     }
