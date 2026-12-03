@@ -1,0 +1,12 @@
+{
+ "job.title.ai": "ה-AI עובד",
+ "job.stage.draft": "בונה את הטיוטה",
+ "sb.tasks.title": "רץ כעת",
+ "sb.tasks.desc": "מציג כל משימה שרצה. אפשר לבטל כל אחת מהן שם.",
+ "sb.tasks.stop": "ביטול: {name}",
+ "sb.tasks.more": {
+  "one": "עוד # משימה רצה",
+  "two": "עוד # משימות רצות",
+  "other": "עוד # משימות רצות"
+ }
+}

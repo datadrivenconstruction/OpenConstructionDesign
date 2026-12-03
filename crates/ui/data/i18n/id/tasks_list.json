@@ -1,0 +1,10 @@
+{
+ "job.title.ai": "AI sedang bekerja",
+ "job.stage.draft": "Menyusun draf",
+ "sb.tasks.title": "Sedang berjalan",
+ "sb.tasks.desc": "Menampilkan setiap tugas yang berjalan. Masing-masing dapat dibatalkan di sana.",
+ "sb.tasks.stop": "Batal: {name}",
+ "sb.tasks.more": {
+  "other": "# tugas lagi sedang berjalan"
+ }
+}

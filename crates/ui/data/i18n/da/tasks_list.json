@@ -1,0 +1,11 @@
+{
+ "job.title.ai": "AI arbejder",
+ "job.stage.draft": "Opbygger udkastet",
+ "sb.tasks.title": "Kører nu",
+ "sb.tasks.desc": "Viser alle kørende opgaver. Hver kan annulleres her.",
+ "sb.tasks.stop": "Annuller: {name}",
+ "sb.tasks.more": {
+  "one": "# opgave kører mere",
+  "other": "# opgaver kører mere"
+ }
+}

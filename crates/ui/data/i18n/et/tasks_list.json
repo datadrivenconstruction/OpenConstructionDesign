@@ -1,0 +1,11 @@
+{
+ "job.title.ai": "Tehisintellekt töötab",
+ "job.stage.draft": "Visandi koostamine",
+ "sb.tasks.title": "Töös praegu",
+ "sb.tasks.desc": "Näitab kõiki käimasolevaid ülesandeid. Igaühe saab seal tühistada.",
+ "sb.tasks.stop": "Tühista: {name}",
+ "sb.tasks.more": {
+  "one": "Veel # ülesanne on töös",
+  "other": "Veel # ülesannet on töös"
+ }
+}

@@ -1,0 +1,11 @@
+{
+ "job.title.ai": "Az MI dolgozik",
+ "job.stage.draft": "Vázlat készítése",
+ "sb.tasks.title": "Jelenleg fut",
+ "sb.tasks.desc": "Megjeleníti az összes futó feladatot. Mindegyik ott megszakítható.",
+ "sb.tasks.stop": "Mégse: {name}",
+ "sb.tasks.more": {
+  "one": "# további feladat fut",
+  "other": "# további feladat fut"
+ }
+}

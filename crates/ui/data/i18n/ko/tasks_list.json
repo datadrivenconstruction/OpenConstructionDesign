@@ -1,0 +1,10 @@
+{
+ "job.title.ai": "AI가 작업 중",
+ "job.stage.draft": "초안 작성 중",
+ "sb.tasks.title": "현재 실행 중",
+ "sb.tasks.desc": "실행 중인 모든 작업을 표시합니다. 각 작업은 여기서 취소할 수 있습니다.",
+ "sb.tasks.stop": "취소: {name}",
+ "sb.tasks.more": {
+  "other": "작업 #개가 더 실행 중"
+ }
+}

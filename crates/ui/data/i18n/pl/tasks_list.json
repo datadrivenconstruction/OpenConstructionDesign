@@ -1,0 +1,12 @@
+{
+ "job.title.ai": "AI pracuje",
+ "job.stage.draft": "Budowanie szkicu",
+ "sb.tasks.title": "Uruchomione teraz",
+ "sb.tasks.desc": "Pokazuje każde uruchomione zadanie. Każde można tam anulować.",
+ "sb.tasks.stop": "Anuluj: {name}",
+ "sb.tasks.more": {
+  "one": "Jeszcze # zadanie w toku",
+  "few": "Jeszcze # zadania w toku",
+  "many": "Jeszcze # zadań w toku"
+ }
+}

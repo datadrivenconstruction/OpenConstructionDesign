@@ -1,0 +1,10 @@
+{
+ "job.title.ai": "AI 正在工作",
+ "job.stage.draft": "正在生成草稿",
+ "sb.tasks.title": "正在运行",
+ "sb.tasks.desc": "显示每个正在运行的任务，可在此取消任何任务。",
+ "sb.tasks.stop": "取消：{name}",
+ "sb.tasks.more": {
+  "other": "还有 # 个任务正在运行"
+ }
+}

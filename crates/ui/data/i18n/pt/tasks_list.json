@@ -1,0 +1,11 @@
+{
+ "job.title.ai": "A IA está a trabalhar",
+ "job.stage.draft": "A criar o rascunho",
+ "sb.tasks.title": "Em execução agora",
+ "sb.tasks.desc": "Mostra todas as tarefas em execução. Cada uma pode ser cancelada aí.",
+ "sb.tasks.stop": "Cancelar: {name}",
+ "sb.tasks.more": {
+  "one": "Mais # tarefa em execução",
+  "other": "Mais # tarefas em execução"
+ }
+}

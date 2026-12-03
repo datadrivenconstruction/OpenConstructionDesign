@@ -1,0 +1,12 @@
+{
+ "job.title.ai": "AI pracuje",
+ "job.stage.draft": "Sestavuje se návrh",
+ "sb.tasks.title": "Právě běží",
+ "sb.tasks.desc": "Zobrazuje každou běžící úlohu. Každou lze odtud zrušit.",
+ "sb.tasks.stop": "Zrušit: {name}",
+ "sb.tasks.more": {
+  "one": "Běží ještě # úloha",
+  "few": "Běží ještě # úlohy",
+  "other": "Běží ještě # úloh"
+ }
+}

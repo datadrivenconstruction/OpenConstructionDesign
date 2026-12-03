@@ -1,0 +1,11 @@
+{
+ "job.title.ai": "AI is aan het werk",
+ "job.stage.draft": "Concept opbouwen",
+ "sb.tasks.title": "Nu actief",
+ "sb.tasks.desc": "Toont elke actieve taak. Elke taak kan daar worden geannuleerd.",
+ "sb.tasks.stop": "Annuleren: {name}",
+ "sb.tasks.more": {
+  "one": "# andere taak is actief",
+  "other": "# andere taken zijn actief"
+ }
+}
