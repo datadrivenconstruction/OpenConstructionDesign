@@ -426,7 +426,7 @@ impl EditorApp {
                 .show(ui, |ui| {
                     for (k, items) in grouped(uniq) {
                         let head = format!("{} · {}", c.t(&format!("warn.kind.{k}")), items.len());
-                        egui::CollapsingHeader::new(RichText::new(ddc_ui::rtl::display(&head).into_owned()).strong())
+                        egui::CollapsingHeader::new(RichText::new(head).strong())
                             .id_salt(("warn.kind", k))
                             .default_open(true)
                             .show(ui, |ui| {

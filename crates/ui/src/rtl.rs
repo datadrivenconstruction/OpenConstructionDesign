@@ -166,9 +166,21 @@ pub fn display_for(s: &str, base_rtl: bool) -> Cow<'_, str> {
     Cow::Owned(shaped.split('\n').map(|l| reorder_line(l, base_rtl)).collect::<Vec<_>>().join("\n"))
 }
 
+thread_local! {
+    static RTL_HERE: std::cell::Cell<Option<bool>> = const { std::cell::Cell::new(None) };
+}
+
+/// Test aid: `f` with this thread's interface direction set to `rtl`, the global language untouched.
+pub fn with_rtl<R>(rtl: bool, f: impl FnOnce() -> R) -> R {
+    let prev = RTL_HERE.with(|c| c.replace(Some(rtl)));
+    let out = f();
+    RTL_HERE.with(|c| c.set(prev));
+    out
+}
+
 /// `display_for` in the direction of the interface language.
 pub fn display(s: &str) -> Cow<'_, str> {
-    display_for(s, crate::i18n::rtl())
+    display_for(s, RTL_HERE.with(std::cell::Cell::get).unwrap_or_else(crate::i18n::rtl))
 }
 
 /// Wraps logical `s` into lines no wider than `max` (measured on the displayed line by `width`), then
