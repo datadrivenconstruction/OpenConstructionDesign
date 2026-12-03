@@ -353,3 +353,18 @@ fn a_project_from_the_recent_list_ends_the_link() {
         }
     });
 }
+
+#[test]
+fn another_model_in_the_folder_is_not_connected() {
+    let (erp, _d, mut a) = linked_app("foreign");
+    let work = a.erp.session.take().unwrap().work.clone();
+    let p = other_file(&work);
+    a.ed.open_project(&p).unwrap();
+    let before = asks(&erp);
+    panel::ask_resume(&mut a, work);
+    assert_eq!(ask::asked(&a), None, "refused without a question");
+    ask::answer(&mut a, true);
+    wait(&mut a);
+    assert!(!panel::linked(&a));
+    assert_eq!(asks(&erp), before);
+}

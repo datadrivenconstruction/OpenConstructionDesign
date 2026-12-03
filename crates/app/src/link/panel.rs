@@ -229,6 +229,10 @@ pub(super) fn ask_resume(a: &mut EditorApp, work: PathBuf) {
     };
     let base = at.0.base.clone();
     let open = Bond::now(a);
+    // another model lying in the folder is not the project it was linked for
+    if open.is_none() || open.as_ref().map(|b| b.uid) != erp::work_uid(&work) {
+        return fail(a, &Fail::WrongProject);
+    }
     let then = move |a: &mut EditorApp| {
         if open.is_none() || Bond::now(a) != open {
             return super::ask::say_no(a);
@@ -440,6 +444,10 @@ fn adopt(a: &mut EditorApp, session: Session) {
     a.erp.seen = a.ed.project.path().map(Path::to_path_buf);
     a.erp.offer = None;
     a.erp.bond = Bond::now(a);
+    let bound = a.erp.bond.as_ref().map(|b| erp::bind_work(&session.work, b.uid));
+    if let Some(Err(e)) = bound {
+        fail(a, &e);
+    }
     a.erp.session = Some(session);
     a.sh.toasts.push(Level::Info, a.sh.cat.tf("erp.connected", &[("name", &name)]), None);
 }
