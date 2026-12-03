@@ -6,5 +6,33 @@
  "ai_result.tip.changed": "Что этот результат создал, изменил и удалил",
  "ai_result.tip.params": "Значения этого результата, которые можно изменить",
  "ai_result.tip.checks": "Проблемы, которые этот результат добавил или усилил",
- "ai_result.tip.totals": "Объёмы до и после этого результата"
+ "ai_result.tip.totals": "Объёмы до и после этого результата",
+ "ai_result.checks.idle": "После последнего изменения не проверено.",
+ "ai_result.checks.clean": "Проверки не нашли нового на этих элементах.",
+ "ai_result.checks.note": "Пройденная проверка не доказывает соответствие нормам.",
+ "ai_result.checks.run": "Проверить снова",
+ "ai_result.checks.run.tip": "Проверить элементы этого результата",
+ "ai_result.checks.new": "Новое",
+ "ai_result.checks.worse": "Хуже",
+ "ai_result.checks.show": "Показать",
+ "ai_result.checks.show.tip": "Выбрать и приблизить",
+ "ai_result.checks.fix": "Исправить",
+ "ai_result.checks.fix.tip": "Один шаг отмены",
+ "ai_result.checks.ask": "Спросить ИИ",
+ "ai_result.checks.ask.tip": "ИИ предложит исправление. До применения ничего не меняется.",
+ "ai_result.checks.ask_busy.tip": "Дождитесь, пока ИИ закончит",
+ "ai_result.checks.fixed": "Исправлено",
+ "ai_result.checks.not_fixed": "Не исправлено: {e}",
+ "ai_result.checks.title": {
+  "one": "# новое замечание",
+  "few": "# новых замечания",
+  "many": "# новых замечаний",
+  "other": "# новых замечания"
+ },
+ "ai_result.checks.more": {
+  "one": "Ещё # не показано",
+  "few": "Ещё # не показаны",
+  "many": "Ещё # не показано",
+  "other": "Ещё # не показаны"
+ }
 }
