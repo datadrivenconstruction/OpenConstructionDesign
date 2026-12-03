@@ -267,8 +267,8 @@ fn a_device_edited_while_derived_tables_are_held_takes_its_run_along() {
 fn a_held_move_the_run_cannot_follow_is_refused_and_tears_nothing() {
     let (mut m, _, _, comp, stub) = diffuser_on_main();
     let before = m.mep_run(stub).unwrap();
-    // past the main: the stub has no room for its leg
-    let e = apply(&mut m, |m| m.move_elements(&[crate::Target::Component(comp)], (0.0, -5.0)))
+    // onto the main: the stub would have no length left
+    let e = apply(&mut m, |m| m.move_elements(&[crate::Target::Component(comp)], (0.0, -2.0)))
         .unwrap_err();
     assert_eq!(reason(&e), refusal("mep.err.follow_blocked"));
     assert_eq!(m.mep_run(stub).unwrap(), before);
