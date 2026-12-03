@@ -4,7 +4,7 @@
  "ai.check.wall_warning": "{0}",
  "ai.check.level_top_below_base": "{0}: la sommità non è sopra la base",
  "ai.check.level_host_differs": "Il componente è su un altro livello rispetto al suo ospite ({0})",
- "ai.check.clash": "{0} collide con {1}",
+ "ai.check.clash": "Collisione: {0} e {1}",
  "ai.check.opening_no_host": "L'apertura non ha un muro",
  "ai.check.comp_no_host": "Il componente ospitato dal muro non ha un muro",
  "ai.check.opening_outside": "{0} non entra nel suo muro",

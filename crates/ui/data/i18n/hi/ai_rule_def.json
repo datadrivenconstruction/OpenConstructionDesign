@@ -4,7 +4,7 @@
  "ai.check.wall_warning": "{0}",
  "ai.check.level_top_below_base": "{0}: ऊपरी सतह आधार से ऊपर नहीं है",
  "ai.check.level_host_differs": "घटक अपने होस्ट ({0}) से अलग स्तर पर है",
- "ai.check.clash": "{0} का {1} से टकराव है",
+ "ai.check.clash": "टकराव: {0} और {1}",
  "ai.check.opening_no_host": "खुलाव की कोई दीवार नहीं है",
  "ai.check.comp_no_host": "दीवार पर लगे घटक की कोई दीवार नहीं है",
  "ai.check.opening_outside": "{0} अपनी दीवार में फ़िट नहीं होता",

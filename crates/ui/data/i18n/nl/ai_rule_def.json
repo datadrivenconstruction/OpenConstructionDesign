@@ -4,7 +4,7 @@
  "ai.check.wall_warning": "{0}",
  "ai.check.level_top_below_base": "{0}: de bovenkant ligt niet boven de onderkant",
  "ai.check.level_host_differs": "De component staat op een andere verdieping dan zijn drager ({0})",
- "ai.check.clash": "{0} botst met {1}",
+ "ai.check.clash": "Botsing: {0} en {1}",
  "ai.check.opening_no_host": "De opening heeft geen wand",
  "ai.check.comp_no_host": "De in de wand geplaatste component heeft geen wand",
  "ai.check.opening_outside": "De {0} past niet binnen zijn wand",

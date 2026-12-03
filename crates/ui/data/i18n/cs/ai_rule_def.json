@@ -4,7 +4,7 @@
  "ai.check.wall_warning": "{0}",
  "ai.check.level_top_below_base": "{0}: horní hrana není nad patou",
  "ai.check.level_host_differs": "Komponenta je na jiném podlaží než její hostitel ({0})",
- "ai.check.clash": "{0} koliduje s {1}",
+ "ai.check.clash": "Kolize: {0} a {1}",
  "ai.check.opening_no_host": "Otvor nemá stěnu",
  "ai.check.comp_no_host": "Komponenta hostovaná ve stěně nemá stěnu",
  "ai.check.opening_outside": "{0} se do své stěny nevejde",
