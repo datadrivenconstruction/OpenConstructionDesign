@@ -128,6 +128,10 @@ fn arabic_every_window_has_joined_letters_only() {
             let got = draw_seen(&mut app, &mut th, &ctx, screen, 4, &mut seen);
             note(name, got);
         }
+        // the start card and the hint box of an empty plan
+        let mut app = app_in(Lang::Ar);
+        let got = draw_seen(&mut app, &mut th, &ctx, SCREEN, 4, &mut seen);
+        note("empty plan", got);
         let mut app = app_with_wall();
         app.run("view.3d");
         let got = draw_seen(&mut app, &mut th, &ctx, SCREEN, 4, &mut seen);
