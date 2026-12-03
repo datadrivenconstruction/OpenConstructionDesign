@@ -513,7 +513,7 @@ fn a_stair_is_created_in_degrees() {
     for (item, angle, turn) in [
         (json!({"origin": [0, 0], "angle": 90}), pi / 2.0, None),
         (json!({"origin": [0, 0], "angle": -45, "shape": "l"}), -pi / 4.0, None),
-        (json!({"origin": [0, 0], "angle": 30, "shape": "spiral", "radius": 1.4, "core": 0.3, "turn": 270, "width": 1.1}), pi / 6.0, Some(1.5 * pi)),
+        (json!({"origin": [0, 0], "angle": 30, "shape": "spiral", "radius": 1.6, "core": 0.3, "turn": 270, "width": 1.3}), pi / 6.0, Some(1.5 * pi)),
     ] {
         let mut ed = two_levels();
         let mut r = PureRun::of_editor(&ed, "uni_stair_deg");
