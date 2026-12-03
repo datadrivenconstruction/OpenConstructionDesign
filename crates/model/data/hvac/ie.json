@@ -20,8 +20,9 @@
    "unit": "degC",
    "source": "SI299",
    "bound": ">=",
-   "clause": "reg. 7",
-   "note": "first_hour"
+   "clause": "reg. 7(1)(b)",
+   "note": "first_hour",
+   "from": "2007-11-01"
   },
   {
    "key": "indoor.heating_temp",
@@ -30,7 +31,8 @@
    "unit": "degC",
    "source": "SI299",
    "bound": ">=",
-   "clause": "reg. 7"
+   "clause": "reg. 7(1)(c)",
+   "from": "2007-11-01"
   }
  ],
  "ask": [],
