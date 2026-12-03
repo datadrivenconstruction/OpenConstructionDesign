@@ -54,6 +54,8 @@ pub fn recent_bar(
 ) {
     use ddc_ui::theme::{space, stroke, Role};
     use ddc_ui::widgets;
+    // beside the assistant card and above its folded button
+    let area = crate::ai::ui::card::recent_area(area);
     let now = ctx.input(|i| i.time);
     let seq = frecency::with(|u| u.seq);
     let r = &mut app.sbar.recent;

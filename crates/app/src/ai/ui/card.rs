@@ -25,7 +25,7 @@ use crate::shell::EditorApp;
 pub const GAP: f32 = 12.0;
 pub const DEFAULT_W: f32 = 376.0;
 pub const MIN_W: f32 = 320.0;
-pub const MAX_W: f32 = 560.0;
+pub const WIDEST: f32 = 560.0;
 pub const MIN_H: f32 = 280.0;
 /// A drag that ends this close to a side snaps to `GAP`.
 pub const SNAP: f32 = 24.0;
@@ -159,7 +159,7 @@ impl CardPrefs {
 /// at least 320 where that fits.
 pub fn width_for(v: Rect, want: f32) -> f32 {
     let room = (v.width() - 2.0 * GAP).max(1.0);
-    let max = (v.width() * 0.45).min(MAX_W).min(room).max(MIN_W.min(room));
+    let max = (v.width() * 0.45).min(WIDEST).min(room).max(MIN_W.min(room));
     want.clamp(MIN_W.min(max), max)
 }
 
@@ -290,6 +290,18 @@ pub fn cover() -> Option<Rect> {
 /// The free part of `pane` under the card of the last frame; all of it with no card.
 pub fn free_part(pane: Rect) -> Rect {
     cover().map_or(pane, |c| free_of(pane, c))
+}
+
+/// How far the recent-commands bar in the left bottom corner rises over the folded button.
+pub fn bar_lift(area: Rect) -> f32 {
+    hud_lift(Rect::from_min_max(area.min, pos2(area.center().x, area.max.y)))
+}
+
+/// The room of the recent-commands bar: beside the open card, above the folded button.
+pub fn recent_area(area: Rect) -> Rect {
+    let mut r = free_part(area);
+    r.max.y -= bar_lift(r);
+    r
 }
 
 /// A 3D camera framing `b` inside the free part of `pane` instead of all of it.
@@ -678,7 +690,7 @@ fn content_height(ctx: &egui::Context) -> f32 {
 pub const TAG: f32 = 20.0;
 const TAG_INSET: f32 = 14.0;
 const TAG_MERGE: f32 = 24.0;
-const TAG_MAX: usize = 12;
+const TAGS_SHOWN: usize = 12;
 
 /// A tag at the edge of the free part, for `n` elements that lie under the card.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -710,7 +722,7 @@ pub fn tags(pane: Rect, free: Rect, centres: impl IntoIterator<Item = (Pos2, [f3
         let Some(a) = edge.filter(|a| !card.is_some_and(|k| k.expand(TAG / 2.0).contains(a.tip))) else { continue };
         if let Some(t) = out.iter_mut().find(|t| (t.at - a.tip).length() < TAG_MERGE) {
             t.n += 1;
-        } else if out.len() < TAG_MAX {
+        } else if out.len() < TAGS_SHOWN {
             out.push(Tag { at: a.tip, dir: a.dir, n: 1, to });
         }
     }

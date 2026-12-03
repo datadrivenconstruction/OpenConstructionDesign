@@ -789,7 +789,14 @@ fn follow_ups(ui: &mut Ui, st: &PanelUi, cx: &Cx<'_>, acts: &mut Vec<Action>) {
     // one chip a row, as wide as its words: side by side a long one folds into a column
     for (key, mode) in keys {
         let text = cat.t(key);
-        ui.horizontal(|ui| {
+        let chip = |ui: &mut Ui| {
+            let (font, ink) = (th.font(Role::Label), th.c("text.primary"));
+            let wrap = ui.available_width() - 2.0 * space::MD;
+            let shaped = ddc_ui::rtl::contains_rtl(&text).then(|| {
+                ddc_ui::rtl::display_wrapped(&text, ddc_ui::i18n::rtl(), wrap, |t| {
+                    ui.fonts(|f| f.layout_no_wrap(t.to_owned(), font.clone(), ink).size().x)
+                })
+            });
             let r = Frame::new()
                 .fill(th.c("bg.sunken"))
                 .stroke(egui::Stroke::new(ddc_ui::sem::stroke::HAIRLINE, th.c("border.subtle")))
@@ -797,13 +804,9 @@ fn follow_ups(ui: &mut Ui, st: &PanelUi, cx: &Cx<'_>, acts: &mut Vec<Action>) {
                 // the card's corner radius needs a chip tall enough not to turn into a pill
                 .inner_margin(Margin::symmetric(space::MD as i8, space::SM as i8))
                 .show(ui, |ui| {
-                    ui.add(
-                        egui::Label::new(
-                            RichText::new(&text).font(th.font(Role::Label)).color(th.c("text.primary")),
-                        )
-                        .selectable(false)
-                        .wrap(),
-                    );
+                    let words = RichText::new(shaped.as_deref().unwrap_or(&text)).font(font).color(ink);
+                    let label = egui::Label::new(words).selectable(false);
+                    ui.add(if shaped.is_some() { label.extend() } else { label.wrap() });
                 })
                 .response
                 .interact(egui::Sense::click());
@@ -819,7 +822,12 @@ fn follow_ups(ui: &mut Ui, st: &PanelUi, cx: &Cx<'_>, acts: &mut Vec<Action>) {
             if r.clicked() {
                 acts.push(Action::Send(text.clone(), mode));
             }
-        });
+        };
+        if ddc_ui::i18n::rtl() {
+            ui.with_layout(egui::Layout::top_down(egui::Align::RIGHT), chip);
+        } else {
+            ui.horizontal(chip);
+        }
         ui.add_space(space::XS);
     }
 }
@@ -858,17 +866,9 @@ fn connect_card(ui: &mut Ui, cx: &Cx<'_>, under_draft: bool, acts: &mut Vec<Acti
     kit::card(ui, th, |ui| {
         ui.set_width(ui.available_width());
         ui.vertical_centered(|ui| {
-            ui.label(
-                RichText::new(cat.t("ai.state.no_profile"))
-                    .font(th.font(Role::BodyStrong))
-                    .color(th.c("text.primary")),
-            );
+            widgets::text::state_label(ui, &cat.t("ai.state.no_profile"), th.font(Role::BodyStrong), th.c("text.primary"));
             ui.add_space(space::XS);
-            ui.label(
-                RichText::new(cat.t("ai.state.no_profile.hint"))
-                    .font(th.font(Role::Body))
-                    .color(th.c("text.secondary")),
-            );
+            widgets::text::state_label(ui, &cat.t("ai.state.no_profile.hint"), th.font(Role::Body), th.c("text.secondary"));
             ui.add_space(space::MD);
             let label = cat.t("ai.state.no_profile.action");
             let button = if under_draft {
@@ -893,16 +893,9 @@ fn connect_card(ui: &mut Ui, cx: &Cx<'_>, under_draft: bool, acts: &mut Vec<Acti
             .inner_margin(Margin::symmetric(space::SM as i8, space::XS as i8))
             .show(ui, |ui| {
                 ui.set_width(ui.available_width());
-                ui.add(
-                    egui::Label::new(
-                        RichText::new(cat.t(key))
-                            .font(th.font(Role::Label))
-                            .color(th.c("text.secondary")),
-                    )
-                    .selectable(false)
-                    .wrap(),
-                );
-                if Button::quiet(&cat.t(label)).small().show(ui, th).clicked() {
+                super::asks::words(ui, &cat.t(key), th.font(Role::Label), th.c("text.secondary"));
+                let start = egui::Layout::top_down(ddc_ui::i18n::text_align());
+                if ui.with_layout(start, |ui| Button::quiet(&cat.t(label)).small().show(ui, th)).inner.clicked() {
                     acts.push(Action::Offline(cmd));
                 }
             });
