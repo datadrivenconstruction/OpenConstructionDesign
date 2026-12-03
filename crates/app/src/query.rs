@@ -2753,6 +2753,46 @@ mod tests {
     }
 
     #[test]
+    fn the_name_of_a_tool_and_enter_start_that_tool() {
+        use ddc_ui::i18n::{Catalog, Lang};
+        for lang in [Lang::En, Lang::De, Lang::Es] {
+            let mut a = crate::shell::EditorApp::new(Editor::new_in_memory_in(lang).unwrap(), None, "t".into());
+            a.sh.cat = Catalog::new(lang);
+            a.chrome.start.open = false;
+            a.chrome.onboard.quiet = true;
+            a.welcome_closed = true;
+            let ctx = egui::Context::default();
+            let mut t = 0.0;
+            let mut frame = |a: &mut crate::shell::EditorApp, events: Vec<egui::Event>| {
+                t += 0.1;
+                let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280.0, 800.0));
+                let input = egui::RawInput { screen_rect: Some(screen), time: Some(t), events, ..Default::default() };
+                let _ = ctx.run(input, |c| a.ui(c, None));
+            };
+            for _ in 0..4 {
+                frame(&mut a, vec![]);
+            }
+            a.sh.palette.toggle();
+            frame(&mut a, vec![]);
+            let name = a.sh.cat.t("cmd.arch.wall");
+            frame(&mut a, vec![egui::Event::Text(name)]);
+            for _ in 0..4 {
+                frame(&mut a, vec![]);
+            }
+            let enter = |pressed| egui::Event::Key {
+                key: egui::Key::Enter,
+                physical_key: Some(egui::Key::Enter),
+                pressed,
+                repeat: false,
+                modifiers: egui::Modifiers::NONE,
+            };
+            frame(&mut a, vec![enter(true), enter(false)]);
+            frame(&mut a, vec![]);
+            assert_eq!(a.active_command(), Some("arch.wall"), "{lang:?}");
+        }
+    }
+
+    #[test]
     fn the_palette_finds_a_family_by_its_name_or_its_russian_name() {
         let ed = scene();
         let (ex, _) = extras(&ed, "bed", false);

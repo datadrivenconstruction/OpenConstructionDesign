@@ -180,8 +180,23 @@ impl Palette {
         } else {
             cmds.chain(extras).collect()
         };
+        // a command whose name is the typed text stands before the families
+        let fam = v.iter().position(|i| matches!(i, Item::Extra(k) if self.extras[*k].key.starts_with("@fam:")));
+        let named = v.iter().position(|i| matches!(i, Item::Cmd(id) if self.is_named(reg, cat, id)));
+        if let (Some(f), Some(c)) = (fam, named) {
+            if f < c {
+                let it = v.remove(c);
+                v.insert(f, it);
+            }
+        }
         v.extend(tail.map(Item::Extra));
         v
+    }
+
+    fn is_named(&self, reg: &Registry, cat: &Catalog, id: &str) -> bool {
+        let q = scope(&self.query).1.trim().to_lowercase();
+        let key = reg.get(id).map(|c| c.label_key());
+        key.is_some_and(|k| cat.t(&k).to_lowercase() == q || cat.t_in(crate::Lang::En, &k).to_lowercase() == q)
     }
 
     /// The catch-all row's index while the list shows the host's extras (not the dead-end rows).
@@ -550,6 +565,30 @@ mod tests {
         assert!(ex[0].label.contains("zzzz") && !ex[1].label.is_empty());
         p.note_used(&walls_key);
         assert!(!p.recent.iter().any(|x| x.starts_with('@')));
+    }
+
+    #[test]
+    fn a_command_named_as_typed_stands_before_the_families() {
+        let r = Registry::builtin();
+        for lang in [crate::Lang::En, crate::Lang::De, crate::Lang::Es] {
+            let c = Catalog::new(lang);
+            let mut p = Palette::default();
+            p.query = c.t("cmd.arch.wall");
+            p.extras = ["@q:a", "@fam:Wall Cabinet", "@fam:Wall Lamp"]
+                .map(|k| Extra { key: k.into(), ..Default::default() })
+                .to_vec();
+            p.extras_for = Some(p.query.clone());
+            p.extras_first = true;
+            let it = p.items(&r, &c);
+            // the found elements stay on top, the families follow the command
+            assert_eq!(it[0], Item::Extra(0), "{lang:?}");
+            assert_eq!(it[1], Item::Cmd("arch.wall".into()), "{lang:?}");
+            assert_eq!(it[2..4], [Item::Extra(1), Item::Extra(2)], "{lang:?}");
+            // no command has this name: the families keep their place
+            p.query.push_str(" x");
+            p.extras_for = Some(p.query.clone());
+            assert_eq!(p.items(&r, &c)[1], Item::Extra(1), "{lang:?}");
+        }
     }
 
     #[test]
