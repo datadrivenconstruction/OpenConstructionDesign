@@ -40,5 +40,7 @@
  "origin.unknown": "履歴にありません",
  "origin.held": "手動で編集済み: レシピを再実行してもそのまま残ります",
  "origin.rebuilt": "レシピを再実行すると再構築されます。そのまま残すには手動で編集してください",
- "origin.ai_values": "AIが入力した値: {n}、未確認: {open}"
+ "origin.ai_values": "AIが入力した値: {n}、未確認: {open}",
+ "value_source.precise": "AIファミリ: すべての寸法に出典を付ける",
+ "value_source.precise_hint": "アシスタントは各寸法の出典を示す必要があります。出典のないファミリは受け付けません。"
 }
