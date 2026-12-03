@@ -13,6 +13,7 @@ use crate::quick::overlay::Recent;
 use crate::units::{self, Units};
 use ddc_render::graphics::{PerfLevel, Tier};
 use ddc_render::VisualStyle;
+use ddc_ui::rtl::display;
 use ddc_ui::theme::{control, icon_size, space, stroke, Role};
 use ddc_ui::{widgets, Catalog, Lang, Theme};
 use egui::{self, Color32, Galley, Rect, Sense, Stroke, Vec2};
@@ -860,7 +861,7 @@ impl Painter<'_> {
     fn text(&self, ui: &egui::Ui, s: &str, role: Role, col: &str) -> Arc<Galley> {
         let g = ui
             .painter()
-            .layout_no_wrap(s.to_string(), self.th.font(role), self.th.c(col));
+            .layout_no_wrap(display(s).into_owned(), self.th.font(role), self.th.c(col));
         if g.size().x > LABEL_MAX {
             widgets::elide(ui, s, self.th.font(role), self.th.c(col), LABEL_MAX)
         } else {
@@ -1055,7 +1056,7 @@ impl Painter<'_> {
                     // a warning with its way out reads whole: the cap is for names, and the
                     // bar's fit drops the hint and the cursor before this chip
                     label: Some(ui.painter().layout_no_wrap(
-                        label.clone(),
+                        display(label).into_owned(),
                         th.font(Role::Body),
                         th.c(if *live { "text.primary" } else { "text.secondary" }),
                     )),
@@ -1123,7 +1124,7 @@ impl Painter<'_> {
                 extra: fps.map(|(w, t, live)| {
                     let shown = if live { t } else { String::new() };
                     let g = ui.painter().layout_no_wrap(
-                        shown,
+                        display(&shown).into_owned(),
                         th.font(Role::Status),
                         th.c("text.secondary"),
                     );
@@ -1583,7 +1584,7 @@ impl Painter<'_> {
         let (th, c) = (self.th, self.c);
         up_menu(resp, |ui| {
             off = crate::pick_rules::filter_menu(ui, th, c, &v.pick);
-            ui.checkbox(&mut pinned, c.t("pick_rules.pinned"));
+            ui.checkbox(&mut pinned, display(&c.t("pick_rules.pinned")).into_owned());
         });
         if let Some(off) = off {
             self.acts.push(Act::PickOff(off));
@@ -1651,7 +1652,7 @@ impl Painter<'_> {
         up_menu(resp, |ui| {
             if let Some((text, tip, a)) = &v.note {
                 note(ui, th, text);
-                if ui.link(c.t("sb.perf.fix")).on_hover_text(tip).clicked() {
+                if ui.link(display(&c.t("sb.perf.fix")).into_owned()).on_hover_text(tip).clicked() {
                     act = Some(*a);
                 }
                 ui.separator();
@@ -1810,13 +1811,22 @@ fn up_menu(resp: &egui::Response, add: impl FnOnce(&mut egui::Ui)) {
 fn section(ui: &mut egui::Ui, th: &Theme, title: &str) {
     ui.add_space(space::XXS);
     ui.label(
-        egui::RichText::new(title.to_uppercase())
+        egui::RichText::new(display(&title.to_uppercase()).into_owned())
             .font(th.font(Role::Section))
             .color(th.c("text.secondary")),
     );
 }
 
 fn note(ui: &mut egui::Ui, th: &Theme, text: &str) {
+    let w = |s: &str| {
+        let g = ui.painter().layout_no_wrap(s.to_owned(), th.font(Role::Body), th.c("text.primary"));
+        g.size().x
+    };
+    let text = &if ddc_ui::rtl::contains_rtl(text) {
+        ddc_ui::rtl::display_wrapped(text, ddc_ui::i18n::rtl(), MENU_W, w)
+    } else {
+        text.to_owned()
+    };
     ui.horizontal_wrapped(|ui| {
         ui.set_max_width(MENU_W);
         ui.label(
@@ -1882,7 +1892,7 @@ fn menu_row_at(
         }
         Trail::Text(t) if !t.is_empty() => {
             let g = p.layout_no_wrap(
-                t.to_string(),
+                display(t).into_owned(),
                 th.font(Role::Numeric),
                 th.c("text.secondary"),
             );
@@ -1925,7 +1935,7 @@ impl Coords {
     fn measure(ui: &egui::Ui, th: &Theme, v: &View) -> Coords {
         let p = ui.painter();
         let w = |s: &str, role| {
-            p.layout_no_wrap(s.to_string(), th.font(role), th.c("text.primary"))
+            p.layout_no_wrap(display(s).into_owned(), th.font(role), th.c("text.primary"))
                 .size()
                 .x
         };
@@ -1982,7 +1992,7 @@ impl Coords {
         }
         if self.unit > 0.0 {
             let gu = p.layout_no_wrap(
-                v.unit.clone(),
+                display(&v.unit).into_owned(),
                 th.font(Role::Caption),
                 th.c("text.secondary"),
             );
@@ -2024,7 +2034,7 @@ impl HintRow {
 
     fn part_w(p: &egui::Painter, th: &Theme, i: usize, part: &Part) -> f32 {
         let tw = |s: &str| {
-            p.layout_no_wrap(s.to_string(), th.font(Role::Body), th.c("text.secondary"))
+            p.layout_no_wrap(display(s).into_owned(), th.font(Role::Body), th.c("text.secondary"))
                 .size()
                 .x
         };
