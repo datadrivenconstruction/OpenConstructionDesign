@@ -374,7 +374,12 @@ extrude Top rect(0, 0, {w}, 300mm) z(400mm, 420mm) show(3d, elev)
     a.ed.revision += 1;
     a.ed.tool.units = if n == 6 { Units::Imperial } else { Units::Metric };
     if n == 7 {
-        a.ed.selection = vec![crate::editor::Sel::Comp(i)];
+        let cat = ddc_geom::component::Category::Furniture;
+        let (_, s) = a.ed.model.family_capture("Set", cat, &[("comp", i)]).unwrap();
+        let sct = a.ed.model.component(s).unwrap().ctype;
+        a.ed.model.add_component(&ddc_model::CompSpec::at(lv, sct, 20.0, 0.0)).unwrap();
+        a.ed.revision += 1;
+        a.ed.selection = vec![crate::editor::Sel::Comp(s)];
         a.run("mod.family_edit");
         a.run("mod.family_finish");
         return;

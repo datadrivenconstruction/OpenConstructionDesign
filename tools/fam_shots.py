@@ -12,8 +12,9 @@ for lang in ("en", "de", "ar", "es"):
         lines = ["size 1280x800", "scale 1", f"lang {lang}", f"theme {theme}", "frames 8"]
         for n in range(8):
             lines += [f"fam-part {n}", "frames 8", f"shot {name}_{n}.png"]
-            if n in (0, 5):
-                lines += ["hover 640,470", "frames 12", f"shot {name}_{n}h.png"]
+            at = {0: "688,214", 1: "410,250", 4: "688,214", 5: "450,278"}.get(n)
+            if at:
+                lines += [f"hover {at}", "frames 90", f"shot {name}_{n}h.png", "hover 640,700", "frames 8"]
         body = chr(10).join(lines) + chr(10)
         f = f"shots/{name}.txt"
         open(f, "w", encoding="utf8").write(body)
