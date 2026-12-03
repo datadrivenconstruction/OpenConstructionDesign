@@ -93,6 +93,15 @@ pub fn panel(
 ) {
     header(ui, st, cx, icons, acts, &cx.cat.t("ai.panel.title"), true);
     if !header_parts(!st.profiles.is_empty(), st.active_ready()).strip {
+        st.checks_alone &= st.tab == 1 && st.checks.ran;
+        if st.checks_alone {
+            // the checks need no model; the first tab leads back to the connect card
+            let labels = [cx.cat.t("ai.tab.dialog"), cx.cat.t("ai.tab.checks")];
+            view_tabs(ui, cx.th, &[labels[0].as_str(), labels[1].as_str()], &mut st.tab);
+            ui.add_space(space::XS);
+            checks::tab(ui, st, cx, acts, hot);
+            return;
+        }
         // not connected: no context to show and no other tab to go to, only the connect card
         st.tab = 0;
         ui.add_space(space::XS);

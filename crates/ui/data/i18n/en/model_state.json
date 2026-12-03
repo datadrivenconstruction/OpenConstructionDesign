@@ -1,0 +1,44 @@
+{
+ "ms.title": "Model state",
+ "ms.faults": "Model faults",
+ "ms.checks": "Checks",
+ "ms.ai": "AI values not verified",
+ "ms.erp": "Blocks publishing to the ERP",
+ "ms.none": "None",
+ "ms.never": "Not checked yet",
+ "ms.running": "Checking…",
+ "ms.at": "Checked {time}",
+ "ms.old": "Checked {time}. The model has changed since then.",
+ "ms.failed": "The checks could not run.",
+ "ms.run": "Check the model",
+ "ms.again": "Check again",
+ "ms.stop": "Cancel",
+ "ms.stop.tip": "Stop the checks; the last result stays",
+ "ms.run.tip": "Run all checks on the model as it is now",
+ "ms.show": "Show",
+ "ms.show.tip": "Open the list of findings",
+ "ms.show.never": "Nothing to show yet: check the model first",
+ "ms.show.none": "Nothing was found",
+ "ms.show.old": "The model has changed: check again first",
+ "ms.errors": {
+  "one": "# error",
+  "other": "# errors"
+ },
+ "ms.warnings": {
+  "one": "# warning",
+  "other": "# warnings"
+ },
+ "ms.notes": {
+  "one": "# note",
+  "other": "# notes"
+ },
+ "ms.values": {
+  "one": "# value",
+  "other": "# values"
+ },
+ "ms.findings": {
+  "one": "# finding",
+  "other": "# findings"
+ },
+ "job.title.checks": "Checking the model"
+}

@@ -62,9 +62,30 @@ pub fn precise_toggle(ui: &mut egui::Ui, ed: &mut Editor, ru: bool) {
     let th = ddc_ui::theme::of(ui.ctx());
     let mut on = ed.model.precise_sources();
     let label = crate::tr_str(ru, "value_source.precise");
-    if ddc_ui::widgets::checkbox(ui, &th, &mut on, &label).changed() {
+    if checkbox_wrapped(ui, &th, &mut on, &label) {
         set_precise(ed, on);
     }
+}
+
+/// A checkbox whose label wraps beside it where one line would be cut. True when flipped.
+fn checkbox_wrapped(ui: &mut egui::Ui, th: &ddc_ui::Theme, on: &mut bool, label: &str) -> bool {
+    use ddc_ui::widgets;
+    if widgets::checkbox_width(ui, th, label) <= ui.available_width() {
+        return widgets::checkbox(ui, th, on, label).changed();
+    }
+    ui.horizontal_top(|ui| {
+        ui.spacing_mut().item_spacing.x = ddc_ui::theme::space::SM;
+        let mark = widgets::checkbox(ui, th, on, "");
+        let checked = *on;
+        mark.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Checkbox, true, checked, label));
+        let text = widgets::wrapped_label(ui, label, th.font(Role::Body), th.c("text.primary"), 4);
+        let clicked = text.interact(egui::Sense::click()).clicked();
+        if clicked {
+            *on = !*on;
+        }
+        mark.changed() || clicked
+    })
+    .inner
 }
 
 pub fn set_precise(ed: &mut Editor, on: bool) {
