@@ -9,22 +9,12 @@ EXE = os.path.abspath("target/debug/ddc-app.exe")
 for lang in ("en", "de", "ar", "es"):
     for theme in ("light", "dark"):
         name = f"{lang}_{theme}"
-        body = f"size 1280x800
-scale 1
-lang {lang}
-theme {theme}
-frames 8
-"
+        lines = ["size 1280x800", "scale 1", f"lang {lang}", f"theme {theme}", "frames 8"]
         for n in range(8):
-            body += f"fam-part {n}
-frames 8
-shot {name}_{n}.png
-"
+            lines += [f"fam-part {n}", "frames 8", f"shot {name}_{n}.png"]
             if n in (0, 5):
-                body += f"hover 640,470
-frames 12
-shot {name}_{n}h.png
-"
+                lines += ["hover 640,470", "frames 12", f"shot {name}_{n}h.png"]
+        body = chr(10).join(lines) + chr(10)
         f = f"shots/{name}.txt"
         open(f, "w", encoding="utf8").write(body)
         try:
