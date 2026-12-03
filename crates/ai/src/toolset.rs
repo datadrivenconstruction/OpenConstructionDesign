@@ -119,6 +119,16 @@ pub fn generator_tools_scope(on: bool) -> GeneratorToolsScope {
     GeneratorToolsScope(GENERATOR_LOCAL.with(|c| c.replace(Some(on))))
 }
 
+/// This thread's override, to hand to a thread it starts.
+pub fn generator_tools_override() -> Option<bool> {
+    GENERATOR_LOCAL.with(Cell::get)
+}
+
+/// Takes over the override of the thread that started this one; `None` keeps the process setting.
+pub fn inherit_generator_tools(of: Option<bool>) -> GeneratorToolsScope {
+    GeneratorToolsScope(GENERATOR_LOCAL.with(|c| c.replace(of)))
+}
+
 impl Drop for GeneratorToolsScope {
     fn drop(&mut self) {
         GENERATOR_LOCAL.with(|c| c.set(self.0));
