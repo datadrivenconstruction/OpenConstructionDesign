@@ -4,66 +4,24 @@
  "level": "country",
  "sources": {
   "BBL": {
-   "title": "Building decree Bbl, text of 24 Sep 2026",
+   "title": "Building decree Bbl art. 4.122, as given by IPLO",
    "edition": "2024",
-   "url": "https://wetten.overheid.nl/BWBR0041297/",
-   "licence": "CC0 1.0 (Dutch national law database)",
-   "attribution": "Source: Dutch national law database (Basiswettenbestand), CC0 1.0",
+   "url": "https://iplo.nl/regelgeving/regels-voor-activiteiten/technische-bouwactiviteit/nieuwbouw/rijksregels/ventilatie/",
+   "licence": "Not read (rijksoverheid.nl is CC0; this is another site)",
+   "attribution": "",
    "read_on": "2026-12-03"
   }
  },
- "values": [
-  {
-   "key": "vent.per_person",
-   "applies": "office",
-   "value": 23.4,
-   "unit": "m3/h",
-   "source": "BBL",
-   "bound": ">=",
-   "clause": "art. 4.122 (2), Table 4.121",
-   "from": "2024-07-01"
-  },
-  {
-   "key": "vent.per_person",
-   "applies": "schools",
-   "value": 30.6,
-   "unit": "m3/h",
-   "source": "BBL",
-   "bound": ">=",
-   "clause": "art. 4.122 (2), Table 4.121",
-   "from": "2024-07-01"
-  },
-  {
-   "key": "vent.per_person",
-   "applies": "shops",
-   "value": 14.4,
-   "unit": "m3/h",
-   "source": "BBL",
-   "bound": ">=",
-   "clause": "art. 4.122 (2), Table 4.121",
-   "from": "2024-07-01"
-  },
+ "values": [],
+ "ask": [
   {
    "key": "vent.per_area",
-   "applies": "home_living_areas",
-   "value": 3.24,
-   "unit": "m3/(h.m2)",
-   "source": "BBL",
-   "bound": ">=",
-   "clause": "art. 4.122 (1) a",
-   "from": "2024-07-01"
+   "source": "BBL"
   },
   {
-   "key": "velocity.room",
-   "applies": "",
-   "value": 0.2,
-   "unit": "m/s",
-   "source": "BBL",
-   "bound": "<=",
-   "clause": "art. 4.123",
-   "from": "2024-01-01"
+   "key": "vent.per_person",
+   "source": "BBL"
   }
  ],
- "ask": [],
  "links": []
 }

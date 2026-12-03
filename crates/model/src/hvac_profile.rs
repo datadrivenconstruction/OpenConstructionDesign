@@ -148,9 +148,9 @@ macro_rules! profiles {
 }
 
 const EMBEDDED: &[(&str, &str)] = profiles![
-    "ae", "ar", "at", "au", "be", "br", "ca", "ch", "cz", "de", "dk", "es", "eu", "fi", "fr",
-    "ie", "in", "it", "jp", "kr", "mx", "nl", "no", "nz", "pl", "pt", "sa", "se", "sg", "tr",
-    "tw", "uk", "us", "us-ca", "us-wa", "uy", "za",
+    "ae", "at", "au", "be", "br", "ca", "ch", "cz", "de", "dk", "es", "eu", "fi", "fr", "ie",
+    "in", "it", "jp", "kr", "mx", "nl", "no", "nz", "pl", "pt", "sa", "se", "sg", "tr", "uk",
+    "us", "us-ca", "us-wa", "za",
 ];
 
 fn profiles() -> &'static BTreeMap<&'static str, Profile> {

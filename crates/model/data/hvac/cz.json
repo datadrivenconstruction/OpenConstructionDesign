@@ -4,11 +4,11 @@
  "level": "country",
  "sources": {
   "NV361": {
-   "title": "Government order 361/2007, text of 1 Sep 2026",
+   "title": "Government order 361/2007",
    "edition": "2007",
-   "url": "https://www.e-sbirka.cz/sb/2007/361",
-   "licence": "CC BY 4.0",
-   "attribution": "Source: e-Sbírka, Ministry of the Interior of the Czech Republic, CC BY 4.0",
+   "url": "https://www.zakonyprolidi.cz/cs/2007-361",
+   "licence": "Copyright law of the country excludes laws from protection; no named licence read",
+   "attribution": "",
    "read_on": "2026-12-03"
   },
   "V194": {
@@ -20,45 +20,12 @@
    "read_on": "2026-12-03"
   }
  },
- "values": [
-  {
-   "key": "vent.per_person",
-   "applies": "class_1_2a",
-   "value": 25,
-   "unit": "m3/h",
-   "source": "NV361",
-   "clause": "§ 41 (2) a",
-   "from": "2008-01-01"
-  },
-  {
-   "key": "vent.per_person",
-   "applies": "class_1_2a_dirty",
-   "value": 50,
-   "unit": "m3/h",
-   "source": "NV361",
-   "clause": "§ 41 (2) b",
-   "from": "2008-01-01"
-  },
-  {
-   "key": "vent.per_person",
-   "applies": "class_2b_3b",
-   "value": 70,
-   "unit": "m3/h",
-   "source": "NV361",
-   "clause": "§ 41 (2) c",
-   "from": "2008-01-01"
-  },
-  {
-   "key": "vent.per_person",
-   "applies": "class_4_5",
-   "value": 90,
-   "unit": "m3/h",
-   "source": "NV361",
-   "clause": "§ 41 (2) d",
-   "from": "2008-01-01"
-  }
- ],
+ "values": [],
  "ask": [
+  {
+   "key": "vent.per_person",
+   "source": "NV361"
+  },
   {
    "key": "hot_water.network",
    "source": "V194"

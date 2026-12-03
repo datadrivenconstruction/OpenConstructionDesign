@@ -7,42 +7,12 @@
    "title": "Decree 1009/2017 on indoor climate and ventilation of new buildings",
    "edition": "2017",
    "url": "https://www.finlex.fi/fi/lainsaadanto/saadoskokoelma/2017/1009",
-   "licence": "CC BY 4.0",
-   "attribution": "Source: Finlex, Ministry of Justice of Finland, CC BY 4.0",
+   "licence": "Not read",
+   "attribution": "",
    "read_on": "2026-12-03"
   }
  },
- "values": [
-  {
-   "key": "indoor.heating_temp",
-   "applies": "sizing",
-   "value": 21,
-   "unit": "degC",
-   "source": "D1009",
-   "clause": "§ 4",
-   "from": "2018-01-01"
-  },
-  {
-   "key": "vent.per_person",
-   "applies": "",
-   "value": 21.6,
-   "unit": "m3/h",
-   "source": "D1009",
-   "bound": ">=",
-   "clause": "§ 9",
-   "from": "2018-01-01"
-  },
-  {
-   "key": "vent.per_area",
-   "applies": "whole_building",
-   "value": 1.26,
-   "unit": "m3/(h.m2)",
-   "source": "D1009",
-   "bound": ">=",
-   "clause": "§ 9",
-   "from": "2018-01-01"
-  }
- ],
+ "values": [],
  "ask": [],
  "links": [
   "D1009"
