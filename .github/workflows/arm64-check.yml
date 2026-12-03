@@ -1,0 +1,130 @@
+name: arm64-check
+# Throwaway, read-only: builds the Linux ARM64 package like release.yml builds the x64 one, checks it
+# the way tools/accept does, and runs the crate tests on ARM and on x64 Linux side by side.
+on:
+  push:
+    branches: ['pick/linux-arm64']
+permissions:
+  contents: read
+env:
+  CARGO_TERM_COLOR: never
+  CARGO_INCREMENTAL: "0"
+  RUST_TOOLCHAIN: "1.95.0"
+  TAG: v1.6.2
+jobs:
+  package:
+    name: package linux-arm64
+    runs-on: ubuntu-22.04-arm
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: pick/accept-162
+          path: acc
+          sparse-checkout: tools/accept
+      - name: toolchain
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
+          rustup default "$RUST_TOOLCHAIN"
+      - name: system libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev libfontconfig1-dev
+      - name: build
+        run: cargo build --release --locked -p ddc-app -p ddc-cli
+      - name: build ddc with the ERP link (gen, publish)
+        run: cargo build --release --locked -p ddc-cli --features link
+      - name: smoke test
+        run: |
+          uname -m
+          file target/release/ddc target/release/ddc-app
+          target/release/ddc --version
+          ! target/release/ddc gen 2>&1 | grep -q "no ERP link"
+          ! target/release/ddc ai 2>&1 | grep -q "no assistant"
+          target/release/ddc-app --help > /dev/null
+          for b in ddc ddc-app; do
+            objdump -T "target/release/$b" | grep -o 'GLIBC_2\.[0-9]*' | sort -t. -k2 -n -u | tr '\n' ' ' | sed "s/^/$b symbols: /"; echo
+            v=$(objdump -T "target/release/$b" | grep -o 'GLIBC_2\.[0-9]*' | sort -t. -k2 -n -u | tail -1)
+            echo "$b needs $v"
+            [ "${v#GLIBC_2.}" -le 35 ] || { echo "$b needs $v, more than Ubuntu 22.04 has"; exit 1; }
+          done
+          ldd --version | head -1
+      - name: package
+        run: |
+          name="OpenConstructionDesign-$TAG"
+          mkdir -p "pkg/$name"
+          cp LICENSE NOTICE README.md THIRD_PARTY_LICENSES.txt target/release/ddc-app target/release/ddc "pkg/$name/"
+          tar -C pkg -czf "pkg/$name-linux-arm64-beta.tar.gz" "$name"
+          ls -l pkg
+          echo "ASSET=pkg/$name-linux-arm64-beta.tar.gz" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-arm64-beta
+          path: ${{ env.ASSET }}
+          retention-days: 7
+      - name: virtual screen
+        run: |
+          mkdir -p plain res && tar -C plain -xzf "$ASSET" --strip-components=1
+          for b in ddc ddc-app; do echo "== $b"; ldd "plain/$b"; done > res/ldd_before.txt 2>&1 || true
+          cat res/ldd_before.txt
+          sudo apt-get install -y -q --no-install-recommends xvfb x11-utils imagemagick libgl1-mesa-dri mesa-vulkan-drivers libxkbcommon-x11-0
+          Xvfb :99 -screen 0 1600x1000x24 > /dev/null 2>&1 &
+          echo "DISPLAY=:99" >> "$GITHUB_ENV"
+          echo "LIBGL_ALWAYS_SOFTWARE=1" >> "$GITHUB_ENV"
+      - name: acceptance checks
+        run: |
+          D="sha256:$(sha256sum "$ASSET" | cut -d' ' -f1)"
+          python3 -I acc/tools/accept/accept_pkg.py --version "$TAG" --platform linux-arm64 --label ubuntu-22.04-arm \
+            --archive "$ASSET" --digest "$D" --lua examples/small_house.lua --validator tools/validate_ifc.py --out res --window
+      - name: PDF export
+        if: always()
+        run: |
+          mkdir -p chk && tar -C chk -xzf "$ASSET" --strip-components=1
+          chk/ddc open res/house.ddc --export pdf res/house.pdf --force
+          ls -l res/house.pdf; head -c 8 res/house.pdf; echo; file res/house.pdf
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: accept-linux-arm64
+          path: res
+  test:
+    name: test ${{ matrix.unit.crate }}${{ matrix.unit.shard && format(' {0}', matrix.unit.shard) || '' }} (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04-arm, ubuntu-22.04]
+        unit:
+          - {crate: ddc-bridge-proto}
+          - {crate: ddc-model}
+          - {crate: ddc-geom}
+          - {crate: ddc-solver}
+          - {crate: ddc-io, features: link}
+          - {crate: ddc-render}
+          - {crate: ddc-ui}
+          - {crate: ddc-ai}
+          - {crate: ddc-ops}
+          - {crate: ddc-fem}
+          - {crate: ddc-calc}
+          - {crate: ddc-cli}
+          - {crate: ddc-script}
+          - {crate: ddc-link}
+          - {crate: bigfile-bench}
+          - {crate: ddc-app, shard: 1/8}
+          - {crate: ddc-app, shard: 2/8}
+          - {crate: ddc-app, shard: 3/8}
+          - {crate: ddc-app, shard: 4/8}
+          - {crate: ddc-app, shard: 5/8}
+          - {crate: ddc-app, shard: 6/8}
+          - {crate: ddc-app, shard: 7/8}
+          - {crate: ddc-app, shard: 8/8}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/crate-test
+        with:
+          crate: ${{ matrix.unit.crate }}
+          shard: ${{ matrix.unit.shard }}
+          features: ${{ matrix.unit.features }}
+          tier: fast
