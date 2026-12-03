@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! The tabs under an applied result: Changed, Parameters, Checks, Totals. They stand under the
-//! newest receipt whose undo step is still in the model, closed until the person opens one. What
+//! newest receipt whose undo step is still in the model, closed until the person opens one. A tab
+//! belongs to its result: it stays open under an older receipt while that one is in the talk. What
 //! a tab shows is recomputed whenever the model is another one, so it never outlives an undo.
 
 use super::kit;
@@ -24,6 +25,7 @@ pub const AUTO_MAX: usize = 1500;
 const MAX_NEWER: usize = 100;
 /// Frames a jump waits for the 3D scene to catch up with the level or the model.
 const GOTO_FRAMES: u8 = 30;
+const STRIP: &str = "ddc.ai.result.tabs";
 /// Frames a freshly opened tab is scrolled to; one is used up before the first draw.
 const SHOW_TOP_FRAMES: u8 = 4;
 
@@ -129,6 +131,8 @@ pub enum Do {
     Params(result_params::Do),
     Checks(result_checks::Do),
     Totals(result_totals::Do),
+    /// The same under the older receipt (`op_seq`, `stamp`).
+    At((i64, i64), Box<Do>),
 }
 
 /// The rows of one undo step and what became of them.
@@ -143,7 +147,7 @@ struct Jump {
     frames: u8,
 }
 
-type Sig = (ModelKey, usize, Option<i64>, bool);
+type Sig = (ModelKey, usize, Option<i64>, usize);
 
 #[derive(Default)]
 pub struct State {
@@ -153,6 +157,10 @@ pub struct State {
     loaded: Option<Loaded>,
     /// The receipt (`op_seq`, `stamp`) the strip stands under.
     at: Option<(i64, i64)>,
+    /// The receipt the open tab belongs to; kept while its step is undone.
+    owner: Option<(i64, i64)>,
+    /// Earlier results with a tab of their own opened.
+    older: Vec<State>,
     info: Option<ResultInfo>,
     open: Option<TabId>,
     jump: Option<Jump>,
@@ -175,8 +183,14 @@ impl State {
 
     /// What a tab previews in the views while nothing else does.
     pub fn preview(&self) -> Option<std::sync::Arc<crate::ai::PreviewSet>> {
-        self.info.as_ref().filter(|_| self.open == Some(TabId::Params))?;
-        result_params::preview(&self.params)
+        let own = self.info.as_ref().filter(|_| self.open == Some(TabId::Params));
+        own.and_then(|_| result_params::preview(&self.params))
+            .or_else(|| self.older.iter().rev().find_map(State::preview))
+    }
+
+    /// Tabs open under all the receipts.
+    fn opened(&self) -> usize {
+        usize::from(self.open.is_some()) + self.older.iter().map(State::opened).sum::<usize>()
     }
 
     fn count(&self, id: TabId) -> Option<Count> {
@@ -199,12 +213,17 @@ pub fn sync(st: &mut State, log: &[Entry], app: &mut EditorApp, ctx: &egui::Cont
     if st.sig.is_some_and(|s| s.0.serial != key.serial) {
         *st = State::default();
     }
-    let sig = (key, log.len(), super::receipt::latest(log), st.open.is_some());
+    let sig = (key, log.len(), super::receipt::latest(log), st.opened());
     if st.sig != Some(sig) {
         st.sig = Some(sig);
         refresh(st, log, app, key);
     }
     jump(st, app, ctx);
+    follow(st, app);
+    st.older.iter_mut().for_each(|o| follow(o, app));
+}
+
+fn follow(st: &mut State, app: &mut EditorApp) {
     st.show_top = st.show_top.saturating_sub(1);
     let Some(r) = &st.info else { return };
     let open = st.open;
@@ -230,10 +249,48 @@ fn refresh(st: &mut State, log: &[Entry], app: &mut EditorApp, key: ModelKey) {
         let entry = st.entries.get(&(r.op_seq, r.stamp)).copied();
         live_mark(&app.ed, r, entry).map(|m| (r, m))
     });
-    let Some((r, mark)) = found else {
-        (st.at, st.info, st.loaded) = (None, None, None);
-        return;
-    };
+    match found {
+        Some((r, mark)) => {
+            let id = (r.op_seq, r.stamp);
+            if st.owner != Some(id) {
+                switch(st, id);
+            }
+            let entry = st.entries.get(&id).copied();
+            load(st, r, mark, entry, app, key);
+        }
+        None => (st.at, st.info, st.loaded) = (None, None, None),
+    }
+    let mut older = std::mem::take(&mut st.older);
+    older.retain_mut(|o| {
+        let Some(r) = receipts().find(|r| o.owner == Some((r.op_seq, r.stamp))) else { return false };
+        let entry = st.entries.get(&(r.op_seq, r.stamp)).copied();
+        match live_mark(&app.ed, r, entry) {
+            Some(mark) => load(o, r, mark, entry, app, key),
+            None => (o.at, o.info, o.loaded) = (None, None, None),
+        }
+        true
+    });
+    st.older = older;
+}
+
+/// Another receipt is the newest: it starts closed or as it was left, and the one before it keeps
+/// its open tab.
+fn switch(st: &mut State, id: (i64, i64)) {
+    let left = st.older.iter().position(|o| o.owner == Some(id));
+    let next = left.map(|i| st.older.remove(i)).unwrap_or_default();
+    let mut was = std::mem::replace(st, next);
+    st.owner = Some(id);
+    st.older = std::mem::take(&mut was.older);
+    st.entries = std::mem::take(&mut was.entries);
+    st.sig = was.sig;
+    st.jump = was.jump.take();
+    was.show_top = 0;
+    if was.open.is_some() {
+        st.older.push(was);
+    }
+}
+
+fn load(st: &mut State, r: &Receipt, mark: OpMark, entry: Option<u64>, app: &mut EditorApp, key: ModelKey) {
     st.at = Some((r.op_seq, r.stamp));
     let known = st.loaded.as_ref().is_some_and(|l| l.mark == mark);
     if !known {
@@ -256,10 +313,7 @@ fn refresh(st: &mut State, log: &[Entry], app: &mut EditorApp, key: ModelKey) {
     };
     // the way back walks to the receipt's own row: a redone step has another one
     info.on_stack = (mark.seq, mark.stamp) == (r.op_seq, r.stamp)
-        && st
-            .entries
-            .get(&(r.op_seq, r.stamp))
-            .is_some_and(|e| app.ed.undo_entries().1.contains(e));
+        && entry.is_some_and(|e| app.ed.undo_entries().1.contains(&e));
     st.at = st.at.filter(|_| !info.is_empty());
     st.info = Some(info).filter(|i| !i.is_empty());
 }
@@ -358,6 +412,14 @@ pub fn act(st: &mut State, app: &mut EditorApp, d: Do) {
             goto(st, app, keys);
             return;
         }
+        Do::At(id, d) => {
+            if st.at == Some(id) || matches!(*d, Do::Goto(_)) {
+                act(st, app, *d);
+            } else if let Some(o) = st.older.iter_mut().find(|o| o.at == Some(id)) {
+                act(o, app, *d);
+            }
+            return;
+        }
         _ => {}
     }
     // written since the frame was drawn: what it shows is no longer the model
@@ -367,7 +429,7 @@ pub fn act(st: &mut State, app: &mut EditorApp, d: Do) {
         Do::Params(d) => result_params::act(&mut st.params, app, r, d),
         Do::Checks(d) => result_checks::act(&mut st.checks, app, r, d),
         Do::Totals(d) => result_totals::act(&mut st.totals, app, r, d),
-        Do::Toggle(_) | Do::Goto(_) => {}
+        Do::Toggle(_) | Do::Goto(_) | Do::At(..) => {}
     }
 }
 
@@ -442,7 +504,8 @@ fn box_plan(ed: &Editor, keys: &[ElKey]) -> Option<Aabb> {
 
 // ---- drawing -------------------------------------------------------------------------------
 
-/// Under the receipt `r`: the tabs and the open one's content. Nothing unless it is the result.
+/// Under the receipt `r`: the tabs and the open one's content. Nothing unless it is the result or
+/// an earlier one with a tab opened.
 pub fn strip(
     ui: &mut Ui,
     cx: &Cx<'_>,
@@ -451,9 +514,32 @@ pub fn strip(
     acts: &mut Vec<Action>,
     hot: &mut Option<Vec<ElKey>>,
 ) {
-    if r.undone || st.at != Some((r.op_seq, r.stamp)) {
+    if r.undone {
         return;
     }
+    let id = (r.op_seq, r.stamp);
+    if st.at == Some(id) {
+        one(ui, cx, st, egui::Id::new(STRIP), acts, hot);
+    } else if let Some(o) = st.older.iter().find(|o| o.at == Some(id)) {
+        let from = acts.len();
+        ui.push_id(id, |ui| one(ui, cx, o, egui::Id::new(STRIP).with(id), acts, hot));
+        for a in &mut acts[from..] {
+            if let Action::Result(d) = a {
+                let was = std::mem::replace(d, Do::Goto(vec![]));
+                *d = Do::At(id, Box::new(was));
+            }
+        }
+    }
+}
+
+fn one(
+    ui: &mut Ui,
+    cx: &Cx<'_>,
+    st: &State,
+    base: egui::Id,
+    acts: &mut Vec<Action>,
+    hot: &mut Option<Vec<ElKey>>,
+) {
     let tabs: Vec<(TabId, Option<Count>)> =
         ORDER.iter().filter(|t| t.ready()).map(|t| (*t, st.count(*t))).collect();
     if tabs.is_empty() {
@@ -461,7 +547,7 @@ pub fn strip(
     }
     ui.add_space(space::XS);
     let top = Rect::from_min_size(ui.cursor().min, Vec2::splat(1.0));
-    if let Some(id) = bar(ui, cx, &tabs, st.open) {
+    if let Some(id) = bar(ui, cx, &tabs, st.open, base) {
         acts.push(Action::Result(Do::Toggle(id)));
     }
     let Some(id) = st.open.filter(|id| tabs.iter().any(|t| t.0 == *id)) else { return };
@@ -518,7 +604,13 @@ fn badge_w(tw: f32) -> f32 {
 
 /// Draws the tabs; the one clicked. The open tab is not a choice to switch between only: a click
 /// on it closes it. Left and Right follow the reading direction, Enter and Space press.
-fn bar(ui: &mut Ui, cx: &Cx<'_>, tabs: &[(TabId, Option<Count>)], open: Option<TabId>) -> Option<TabId> {
+fn bar(
+    ui: &mut Ui,
+    cx: &Cx<'_>,
+    tabs: &[(TabId, Option<Count>)],
+    open: Option<TabId>,
+    base: egui::Id,
+) -> Option<TabId> {
     let (th, cat) = (cx.th, cx.cat);
     let s = th.sem();
     let (font, small) = (th.font(Role::Label), th.font(Role::Caption));
@@ -540,8 +632,7 @@ fn bar(ui: &mut Ui, cx: &Cx<'_>, tabs: &[(TabId, Option<Count>)], open: Option<T
     let rows = tabs.len().div_ceil(cols);
     let size = Vec2::new(avail, control::TAB_H * rows as f32);
     let (all, _) = ui.allocate_exact_size(size, Sense::hover());
-    // one strip at a time: a fixed id keeps the focus while the conversation above it grows
-    let base = egui::Id::new("ddc.ai.result.tabs");
+    // ids fixed by `base` keep the focus while the conversation above the strip grows
     let rtl = ddc_ui::i18n::rtl();
     let cells = cell_widths(&natural, cols, avail);
     let mut out = None;
@@ -947,7 +1038,7 @@ pub(super) mod tests {
         let cat = ddc_ui::Catalog::new(ddc_ui::Lang::En);
         let n = |n| Some(Count { n, alert: false });
         let tabs = [(TabId::Changed, n(3)), (TabId::Checks, n(0)), (TabId::Totals, None)];
-        let base = egui::Id::new("ddc.ai.result.tabs");
+        let base = egui::Id::new(STRIP);
         let mut frame = |raw: egui::RawInput, focus: Option<usize>| {
             let mut out = None;
             let _ = ctx.run(raw, |ctx| {
@@ -957,7 +1048,7 @@ pub(super) mod tests {
                     if let Some(i) = focus {
                         ui.memory_mut(|m| m.request_focus(base.with(i)));
                     }
-                    out = bar(ui, &cx, &tabs, None);
+                    out = bar(ui, &cx, &tabs, None, base);
                 });
             });
             (out, ctx.memory(|m| m.focused()))
@@ -984,6 +1075,89 @@ pub(super) mod tests {
         act(&mut st, &mut a, Do::Toggle(TabId::Changed));
         assert_eq!(st.open(), None);
         assert_eq!(st.show_top, 0);
+    }
+
+    /// A first result with Changed opened, then a second one: the ids of both.
+    fn two(replace: bool) -> (EditorApp, State, Vec<Entry>, Vec<i64>, Vec<i64>) {
+        let (mut a, mut st, mut log, one) = applied();
+        act(&mut st, &mut a, Do::Toggle(TabId::Changed));
+        look(&mut st, &log, &mut a);
+        let two = draw(&mut a, &[40.0]);
+        if replace {
+            log.clear();
+        }
+        log.push(Entry::Applied(receipt(&a, &two)));
+        look(&mut st, &log, &mut a);
+        (a, st, log, one, two)
+    }
+
+    fn id_of(e: &Entry) -> (i64, i64) {
+        let Entry::Applied(r) = e else { panic!() };
+        (r.op_seq, r.stamp)
+    }
+
+    /// What stands under a receipt: its buttons' labels.
+    fn under(a: &EditorApp, st: &State, e: &Entry) -> Vec<String> {
+        let Entry::Applied(r) = e else { panic!() };
+        let (seen, _) = drawn(a, ddc_ui::Lang::En, 376.0, |ui, cx, acts, hot| strip(ui, cx, st, r, acts, hot));
+        seen.into_iter().map(|s| s.label).collect()
+    }
+
+    #[test]
+    fn a_new_result_starts_closed() {
+        let (a, st, log, _, ids) = two(false);
+        assert_eq!(st.at, Some(id_of(&log[1])));
+        assert_eq!(st.info().unwrap().created, vec![key(ids[0])]);
+        assert_eq!(st.open(), None, "the tab of the result before is not this one's");
+        assert!(under(&a, &st, &log[1]).iter().all(|l| l != "Back to before this step"));
+    }
+
+    #[test]
+    fn an_older_card_in_the_talk_keeps_its_open_tab_and_its_own_content() {
+        let (mut a, mut st, log, ids, _) = two(false);
+        let first = id_of(&log[0]);
+        assert_eq!(st.older.len(), 1);
+        assert_eq!((st.older[0].at, st.older[0].open), (Some(first), Some(TabId::Changed)));
+        assert_eq!(st.older[0].info().unwrap().created, vec![key(ids[0]), key(ids[1])]);
+        assert!(under(&a, &st, &log[0]).iter().any(|l| l == "Back to before this step"));
+        // it follows the model like the newest one
+        delete(&mut a, ids[1]);
+        look(&mut st, &log, &mut a);
+        assert_eq!(st.older[0].info().unwrap().created, vec![key(ids[0])]);
+        // a click under it is its own
+        act(&mut st, &mut a, Do::At(first, Box::new(Do::Toggle(TabId::Checks))));
+        assert_eq!((st.open(), st.older[0].open), (None, Some(TabId::Checks)));
+        act(&mut st, &mut a, Do::At(first, Box::new(Do::Toggle(TabId::Checks))));
+        assert_eq!((st.open(), st.older[0].open), (None, None));
+    }
+
+    #[test]
+    fn an_open_tab_closes_when_a_new_result_replaces_its_card() {
+        let (_, st, log, _, ids) = two(true);
+        assert_eq!(st.at, Some(id_of(&log[0])));
+        assert_eq!(st.info().unwrap().created, vec![key(ids[0])]);
+        assert!(st.open().is_none() && st.older.is_empty());
+    }
+
+    #[test]
+    fn undo_of_the_newer_result_gives_each_card_its_own_tab_back() {
+        let (mut a, mut st, log, ids, two) = two(false);
+        a.ed.undo();
+        look(&mut st, &log, &mut a);
+        assert_eq!((st.at, st.open()), (Some(id_of(&log[0])), Some(TabId::Changed)));
+        assert_eq!(st.info().unwrap().created.len(), ids.len());
+        assert!(st.older.is_empty());
+        a.ed.redo();
+        look(&mut st, &log, &mut a);
+        assert_eq!((st.at, st.open()), (Some(id_of(&log[1])), None));
+        assert_eq!(st.info().unwrap().created, vec![key(two[0])]);
+        assert_eq!(st.older[0].open, Some(TabId::Changed));
+        // its own step undone as well: nothing under it, nothing of it under the other
+        a.ed.undo();
+        a.ed.undo();
+        look(&mut st, &log, &mut a);
+        assert!(st.at.is_none() && st.info().is_none());
+        assert!(under(&a, &st, &log[0]).is_empty() && under(&a, &st, &log[1]).is_empty());
     }
 
     #[test]
