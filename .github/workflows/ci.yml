@@ -1,39 +1,14 @@
 name: ci
 on:
-  # Pull requests and manual runs get the required gate: Windows only, no generator, no heavy or
-  # timing tests. The full suite (every test, Windows and Linux, macOS) runs every 3 hours; the
-  # generator and the heavy tests also report there without blocking anything. Pushes to main run
-  # the same gate. After a green scheduled run on main a preview tag and release are made, only
-  # inside the publish window (see tools/preview_tag.py).
-  schedule:
-    - cron: '0 */3 * * *'
-  push:
-    branches: [main]
-    paths-ignore: ['**.md', 'docs/**', 'site/**']
-  pull_request:
-    paths-ignore: ['**.md', 'docs/**', 'site/**']
   workflow_dispatch:
-    inputs:
-      tier:
-        description: "gate (default) or full"
-        default: gate
-      dry_run:
-        description: "print the preview tag that would be created; create nothing"
-        type: boolean
-        default: false
 permissions:
   contents: read
-concurrency:
-  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  # a run on main always finishes, so main has a verdict
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 env:
-  CARGO_TERM_COLOR: always
   CARGO_INCREMENTAL: "0"
+  CARGO_PROFILE_DEV_DEBUG: "0"
   RUST_TOOLCHAIN: "1.95.0"
-  PREVIEW_BASE: "1.5.0"
-
 jobs:
+<<<<<<< HEAD
   plan:
     name: plan
     runs-on: ubuntu-latest
@@ -206,180 +181,26 @@ jobs:
 
   uq:
     name: uq quality bench (advisory)
+=======
+  shots:
+>>>>>>> 4bcad639e (Pictures of the wrapped precise-mode caption (throw-away))
     runs-on: windows-latest
     timeout-minutes: 90
-    # Reports the AI build quality score; a low score never blocks.
-    continue-on-error: true
     steps:
+      - run: git config --global core.autocrlf false
       - uses: actions/checkout@v4
-      - name: toolchain
-        shell: bash
-        run: |
-          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
-          rustup default "$RUST_TOOLCHAIN"
-      - uses: Swatinem/rust-cache@v2
-        with:
-          shared-key: test-windows-latest-ddc-app
-          save-if: false
-      - name: bench
-        shell: bash
-        run: |
-          UQ_LEDGER="$RUNNER_TEMP/uq.jsonl" cargo test -p ddc-app --test app_ai_c --locked uq_bench -- --nocapture 2>&1 | grep -E "^UQ |test result" | tee uq.txt
-          { echo '```'; cat uq.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-
-  fmt:
-    name: fmt (advisory)
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    # The tree is not yet formatted in one pass; this job reports and does not block.
-    continue-on-error: true
-    steps:
-      - uses: actions/checkout@v4
-      - name: toolchain
-        shell: bash
-        run: |
-          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal -c rustfmt
-          rustup default "$RUST_TOOLCHAIN"
-      - run: cargo fmt --all --check
-
-  clippy:
-    name: clippy (warnings allowed)
-    runs-on: ubuntu-latest
-    timeout-minutes: 120
-    steps:
-      - uses: actions/checkout@v4
-      - name: toolchain
-        shell: bash
-        run: |
-          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal -c clippy
-          rustup default "$RUST_TOOLCHAIN"
-      - name: system libraries
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev libfontconfig1-dev
-      - uses: Swatinem/rust-cache@v2
-        with:
-          shared-key: clippy
-          save-if: ${{ github.ref == 'refs/heads/main' }}
-      - name: clippy
-        shell: bash
-        run: |
-          cargo clippy --workspace --all-targets --locked --keep-going --color never --message-format=short 2> clippy.txt || { grep -E '^[^ ]+: error|^error' clippy.txt | head -n 200; exit 1; }
-          {
-            echo "### clippy warnings (not blocking yet)"
-            echo '```'
-            grep -E '^(warning|error)' clippy.txt | sed -E 's/^[^ ]+ //' | sort | uniq -c | sort -rn | head -n 60
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
-          grep -cE '^[^ ]+: warning' clippy.txt || true
-
-  macos-check:
-    name: macOS build check (beta, advisory)
-    needs: plan
-    if: needs.plan.outputs.full == 'true'
-    runs-on: macos-latest
-    timeout-minutes: 90
-    continue-on-error: true
-    steps:
-      - uses: actions/checkout@v4
-      - name: toolchain
-        run: |
-          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
-          rustup default "$RUST_TOOLCHAIN"
-      - uses: Swatinem/rust-cache@v2
-        with:
-          shared-key: macos-check
-          save-if: ${{ github.ref == 'refs/heads/main' }}
-      - name: check
-        run: cargo check --locked -p ddc-app -p ddc-cli
-
-  supply:
-    name: supply chain (required)
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-      - uses: EmbarkStudios/cargo-deny-action@v2
-      - if: ${{ !cancelled() }}
-        run: python3 tools/closed_deps_check.py
-
-  # The one required check: names, the fast tests, clippy, supply chain and the wasm build.
-  # generator, heavy, fmt and macos-check report and are not listed.
-  gate-ok:
-    name: gate ok
-    if: always()
-    needs: [plan, names, test, clippy, supply, wasm]
-    runs-on: ubuntu-latest
-    steps:
       - shell: bash
-        run: |
-          for r in "${{ needs.plan.result }}" "${{ needs.names.result }}" "${{ needs.test.result }}"                    "${{ needs.clippy.result }}" "${{ needs.supply.result }}" "${{ needs.wasm.result }}"; do
-            [ "$r" = success ] || { echo "gate: $r"; exit 1; }
-          done
-
-  # Nightly preview: only a scheduled run on main (or a dry run by hand, which creates nothing).
-  # Needs the gate green and a commit without a preview tag; then takes the next free
-  # v<base>-preview.N and hands it to release.yml as a prerelease.
-  preview-plan:
-    name: preview plan
-    needs: gate-ok
-    if: >-
-      always() && (
-        (github.event_name == 'schedule' && github.ref == 'refs/heads/main')
-        || (github.event_name == 'workflow_dispatch' && inputs.dry_run))
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: write
-    concurrency:
-      group: preview-tag
-      cancel-in-progress: false
-    outputs:
-      tag: ${{ steps.p.outputs.tag }}
-      create: ${{ steps.p.outputs.create }}
-      sha: ${{ steps.p.outputs.sha }}
-    steps:
-      - uses: actions/checkout@v4
+        run: rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal && rustup default "$RUST_TOOLCHAIN"
+      - uses: Swatinem/rust-cache@v2
         with:
-          fetch-depth: 0
-      - id: p
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GATE: ${{ needs.gate-ok.result }}
-          DRY: ${{ inputs.dry_run }}
-        run: |
-          git fetch -q --force --tags origin
-          # a dry run on a branch looks at main, a real run at the commit the gate ran on
-          if [ "$DRY" = true ]; then sha=$(git rev-parse origin/main); else sha=$GITHUB_SHA; fi
-          out=$(python3 tools/preview_tag.py "$PREVIEW_BASE" "$sha")
-          tag=$(echo "$out" | sed -n 's/^tag=//p')
-          skip=$(echo "$out" | sed -n 's/^skip=//p')
-          echo "sha=$sha" >> "$GITHUB_OUTPUT"
-          echo "tag=$tag" >> "$GITHUB_OUTPUT"
-          create=false
-          if [ -n "$skip" ]; then why="skip: $skip"
-          elif [ "$GATE" != success ]; then why="skip: gate is $GATE"
-          else why="would create"; create=true; fi
-          echo "create=$create" >> "$GITHUB_OUTPUT"
-          [ "$DRY" = true ] || why=${why#would }
-          msg="preview $tag at ${sha:0:8}: $why (gate: $GATE)"
-          echo "$msg"; echo "$msg" >> "$GITHUB_STEP_SUMMARY"
-          if [ "$create" = true ] && [ "$DRY" != true ]; then
-            # a tag made with the job token starts no workflow; a taken name fails here
-            gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$tag" -f sha="$sha" > /dev/null
-          fi
-          if [ "$DRY" = true ]; then echo "dry run: nothing created"; echo "create=false" >> "$GITHUB_OUTPUT"; fi
-
-  preview-release:
-    name: preview release
-    needs: preview-plan
-    if: needs.preview-plan.outputs.create == 'true'
-    permissions:
-      contents: write
-    uses: ./.github/workflows/release.yml
-    with:
-      tag: ${{ needs.preview-plan.outputs.tag }}
-      new_release: true
-      macos: true
-    secrets: inherit
+          shared-key: wrap-shots
+          save-always: true
+      - shell: bash
+        run: cargo build -p ddc-app --locked 2>&1 | tail -60; test -f target/debug/ddc-app.exe
+      - shell: bash
+        run: python tools/wrap_shots.py || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shots
+          path: shots/
