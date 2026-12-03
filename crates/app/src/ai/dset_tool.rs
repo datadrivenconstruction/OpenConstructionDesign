@@ -27,15 +27,17 @@ pub fn options_of(a: &J, ui: &str) -> Result<(DsetOptions, ddc_ui::Lang), String
                 .ok_or("scale must be a denominator such as 100")?,
         ),
     };
-    let standard = a["standard"].as_str().unwrap_or("gost").to_string();
-    if !matches!(standard.as_str(), "gost" | "iso") {
-        return Err("standard must be gost or iso".into());
-    }
     let lang = match a["language"].as_str() {
         None => ddc_ui::Lang::from_code(ui),
         Some(l) if ddc_gen::project::names::locales().iter().any(|x| x.eq_ignore_ascii_case(l)) => ddc_ui::Lang::from_code(l),
         Some(_) => return Err("language must be a locale code such as ar, de, en, ja, pt-BR".into()),
     };
+    // the international title block unless the sheet words are Russian, as the dialog does
+    let by_lang = if lang == ddc_ui::Lang::Ru { "gost" } else { "iso" };
+    let standard = a["standard"].as_str().unwrap_or(by_lang).to_string();
+    if !matches!(standard.as_str(), "gost" | "iso") {
+        return Err("standard must be gost or iso".into());
+    }
     let mut stamp = std::collections::BTreeMap::new();
     for (k, v) in a["stamp"].as_object().into_iter().flatten() {
         let v = v.as_str().unwrap_or_default().trim();
@@ -144,6 +146,24 @@ fn natural(s: &str) -> (String, u64) {
 mod tests {
     use super::*;
     use ddc_ui::Lang;
+
+    #[test]
+    fn a_set_without_standard_takes_iso_and_gost_only_for_russian_sheets() {
+        let mut ed = crate::editor::Editor::new_in_memory().unwrap();
+        let std = |ed: &crate::editor::Editor, a: J, ui: &str| options_for(&ed.model, &a, ui).unwrap().0.standard;
+        for &l in Lang::ALL {
+            let want = if l == Lang::Ru { "gost" } else { "iso" };
+            assert_eq!(std(&ed, json!({}), l.code()), want, "{l:?} interface");
+            assert_eq!(std(&ed, json!({"language": l.code()}), "ru"), want, "{l:?} asked");
+        }
+        assert_eq!(std(&ed, json!({"standard": "gost"}), "de"), "gost", "an asked standard wins");
+        assert_eq!(std(&ed, json!({"standard": "iso"}), "ru"), "iso", "an asked standard wins");
+        ed.model.set_document_lang(Some("de")).unwrap();
+        assert_eq!(std(&ed, json!({}), "ru"), "iso", "the sheet language counts, not the interface");
+        ed.model.set_document_lang(Some("ru")).unwrap();
+        assert_eq!(std(&ed, json!({}), "en"), "gost");
+        assert!(options_for(&ed.model, &json!({"standard": "din"}), "en").is_err());
+    }
 
     #[test]
     fn a_set_without_language_follows_the_document_language() {

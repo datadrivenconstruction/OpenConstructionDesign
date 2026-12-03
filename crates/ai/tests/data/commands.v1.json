@@ -16277,7 +16277,7 @@
             "type": "object"
           },
           "standard": {
-            "description": "Title block: gost (GOST R 21.101 form 3, default) or iso",
+            "description": "Title block: iso, or gost (GOST R 21.101 form 3); default iso, gost for sheets in Russian",
             "enum": [
               "gost",
               "iso"
@@ -16518,7 +16518,7 @@
                     "type": "object"
                   },
                   "standard": {
-                    "description": "Title block: gost (GOST R 21.101 form 3, default) or iso",
+                    "description": "Title block: iso, or gost (GOST R 21.101 form 3); default iso, gost for sheets in Russian",
                     "enum": [
                       "gost",
                       "iso"
