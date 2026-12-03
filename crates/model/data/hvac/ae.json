@@ -1,0 +1,27 @@
+{
+ "id": "ae",
+ "parent": "generic",
+ "level": "country",
+ "sources": {
+  "GB": {
+   "title": "Green building regulations, English text",
+   "edition": "2016",
+   "url": "https://moei.gov.ae/assets/download/f872fbf7/Green%20building%20-%20EngV2.pdf.aspx",
+   "licence": "Not read",
+   "attribution": "",
+   "read_on": "2026-12-03"
+  }
+ },
+ "values": [],
+ "ask": [
+  {
+   "key": "outdoor.cooling_temp",
+   "source": "GB"
+  },
+  {
+   "key": "indoor.cooling_temp",
+   "source": "GB"
+  }
+ ],
+ "links": []
+}

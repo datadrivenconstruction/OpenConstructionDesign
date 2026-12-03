@@ -1,0 +1,20 @@
+{
+ "id": "sg",
+ "parent": "generic",
+ "level": "country",
+ "sources": {
+  "BCA": {
+   "title": "BCA circulars on SS 530:2024 and SS 553:2026",
+   "edition": "2026",
+   "url": "https://www1.bca.gov.sg/",
+   "licence": "Not read; the statutes site asks for written permission",
+   "attribution": "",
+   "read_on": "2026-12-03"
+  }
+ },
+ "values": [],
+ "ask": [],
+ "links": [
+  "BCA"
+ ]
+}

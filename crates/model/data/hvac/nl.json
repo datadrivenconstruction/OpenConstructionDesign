@@ -1,0 +1,27 @@
+{
+ "id": "nl",
+ "parent": "eu",
+ "level": "country",
+ "sources": {
+  "BBL": {
+   "title": "Building decree Bbl art. 4.122, as given by IPLO",
+   "edition": "2024",
+   "url": "https://iplo.nl/regelgeving/regels-voor-activiteiten/technische-bouwactiviteit/nieuwbouw/rijksregels/ventilatie/",
+   "licence": "Not read (rijksoverheid.nl is CC0; this is another site)",
+   "attribution": "",
+   "read_on": "2026-12-03"
+  }
+ },
+ "values": [],
+ "ask": [
+  {
+   "key": "vent.per_area",
+   "source": "BBL"
+  },
+  {
+   "key": "vent.per_person",
+   "source": "BBL"
+  }
+ ],
+ "links": []
+}

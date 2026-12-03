@@ -1,0 +1,23 @@
+{
+ "id": "za",
+ "parent": "generic",
+ "level": "country",
+ "sources": {
+  "CPT": {
+   "title": "Cape Town table of air requirements",
+   "edition": "2011",
+   "url": "https://www.capetown.gov.za/_documents/resource.capetown.gov.za/documentcentre/Documents/Procedures,%20guidelines%20and%20regulations/Table%20of%20Air%20Requirements%20for%20Different%20Occupancy%20Classification.pdf",
+   "licence": "Not read",
+   "attribution": "",
+   "read_on": "2026-12-03"
+  }
+ },
+ "values": [],
+ "ask": [
+  {
+   "key": "vent.per_person",
+   "source": "CPT"
+  }
+ ],
+ "links": []
+}

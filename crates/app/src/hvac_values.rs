@@ -1,0 +1,446 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+//! The "Design values" window: what the program knows about each heating, ventilation and cooling
+//! number, where it comes from, and the project's own value, which wins. Edits go through `run_op`.
+
+use std::collections::BTreeSet;
+use std::sync::Arc;
+
+use ddc_model::hvac_profile::{self as hvac, HvacField, HvacSource, HvacValue, Layer, Status};
+use ddc_model::Model;
+use ddc_ui::i18n::Catalog;
+use ddc_ui::theme::space;
+use ddc_ui::widgets::{self, field, Button, NumberFormat, TextField};
+use ddc_ui::Theme;
+use egui::{self, RichText};
+
+use crate::editor::OpFn;
+use crate::hvac_units::{self, HvacUnit};
+use crate::shell::EditorApp;
+use crate::units::Units;
+
+/// Widths in rows: the field's name, the value field, a dropdown.
+const NAME_W: f32 = 7.0;
+const VALUE_W: f32 = 6.0;
+const PICK_W: f32 = 9.0;
+
+#[derive(Default)]
+pub struct HvacValues {
+    pub open: bool,
+    /// What the project says, per model revision and unit system.
+    cache: Option<(u64, Units, Arc<Data>)>,
+    /// Text of each value field.
+    texts: Vec<String>,
+    msg: Option<String>,
+}
+
+#[derive(Default)]
+struct Data {
+    /// Chosen country; empty: that of the norm pack.
+    choice: String,
+    country: String,
+    fields: Vec<HvacField>,
+}
+
+enum Act {
+    Op(OpFn),
+    Url(String),
+}
+
+fn op(f: impl Fn(&mut Model) -> Result<(), ddc_model::Error> + Send + Sync + 'static) -> Act {
+    Act::Op(OpFn(Arc::new(f)))
+}
+
+struct Cx<'a> {
+    cat: &'a Catalog,
+    th: &'a Theme,
+    units: Units,
+}
+
+fn load(m: &Model) -> Result<Data, ddc_model::Error> {
+    let mut d = Data {
+        choice: m.hvac_country_choice()?,
+        country: m.hvac_country()?,
+        fields: vec![],
+    };
+    for f in hvac::FIELDS.iter() {
+        d.fields.push(m.hvac_field(f.key)?);
+    }
+    Ok(d)
+}
+
+/// The project's own value of a field.
+fn own(f: &HvacField) -> Option<&HvacValue> {
+    f.values.first().filter(|v| v.layer == Layer::Project)
+}
+
+fn own_text(f: &HvacField, cx: &Cx) -> String {
+    let u = hvac_units::of(f.field.unit, cx.units);
+    own(f).map_or_else(String::new, |v| u.num(v.value, cx.cat.lang))
+}
+
+pub fn window(app: &mut EditorApp, ctx: &egui::Context) {
+    if !app.hvac_values.open {
+        return;
+    }
+    let mut w = std::mem::take(&mut app.hvac_values);
+    let th = ddc_ui::theme::of(ctx);
+    let mut acts: Vec<Act> = vec![];
+    let mut open = true;
+    {
+        let cat = &app.sh.cat;
+        let cx = Cx { cat, th: &th, units: crate::units::active_units() };
+        let rev = app.ed.revision;
+        if w.cache.as_ref().is_none_or(|c| (c.0, c.1) != (rev, cx.units)) {
+            match load(&app.ed.model) {
+                Ok(d) => {
+                    w.texts = d.fields.iter().map(|f| own_text(f, &cx)).collect();
+                    w.cache = Some((rev, cx.units, Arc::new(d)));
+                }
+                Err(e) => w.msg = Some(e.to_string()),
+            }
+        }
+        let title = cat.t("hvac_values.title");
+        crate::ui_kit::Dialog::new("hvac.values", title, crate::ui_kit::DialogSize::Wide)
+            .open(&mut open)
+            .show(ctx, |ui| body(ui, &cx, &mut w, &mut acts));
+    }
+    w.open = open;
+    for act in acts {
+        match act {
+            Act::Op(f) => {
+                w.msg = app.ed.run_op(f).err().map(|e| e.to_string());
+                // an edit that changed nothing must still show what is stored
+                w.cache = None;
+            }
+            Act::Url(u) => ctx.open_url(egui::OpenUrl::new_tab(u)),
+        }
+    }
+    app.hvac_values = w;
+}
+
+fn body(ui: &mut egui::Ui, cx: &Cx, w: &mut HvacValues, acts: &mut Vec<Act>) {
+    let Some(data) = w.cache.as_ref().map(|c| c.2.clone()) else {
+        if let Some(m) = &w.msg {
+            crate::ui_kit::error_note(ui, m);
+        }
+        return;
+    };
+    let s = cx.th.sem();
+    ui.horizontal_wrapped(|ui| {
+        country_pick(ui, cx, &data, acts);
+        station_pick(ui, cx, &data, acts);
+    });
+    if let Some(m) = &w.msg {
+        crate::ui_kit::error_note(ui, m);
+    }
+    ui.label(RichText::new(cx.cat.t("hvac_values.intro")).color(s.text_secondary));
+    ui.separator();
+    egui::ScrollArea::vertical().id_salt("hvac_values").auto_shrink([false, false]).show(ui, |ui| {
+        for (k, f) in data.fields.iter().enumerate() {
+            if let Some(text) = w.texts.get_mut(k) {
+                row(ui, cx, f, text, &mut w.msg, acts);
+            }
+            ui.separator();
+        }
+        footer(ui, cx, &data);
+    });
+}
+
+/// Dropdown of the country; the first choice follows the norm pack.
+fn country_pick(ui: &mut egui::Ui, cx: &Cx, d: &Data, acts: &mut Vec<Act>) {
+    let cat = cx.cat;
+    let mut ids: Vec<(String, &str)> = hvac::countries()
+        .into_iter()
+        .map(|id| (cat.t(&format!("hvac_values.country.{id}")), id))
+        .collect();
+    ids.sort();
+    let mut items = vec![cat.t("hvac_values.country_auto")];
+    items.extend(ids.iter().map(|(n, _)| n.clone()));
+    let refs: Vec<&str> = items.iter().map(String::as_str).collect();
+    let mut sel = ids.iter().position(|(_, id)| *id == d.choice).map_or(0, |k| k + 1);
+    ui.label(RichText::new(cat.t("hvac_values.country_label")).color(cx.th.sem().text_secondary));
+    let w = field::dropdown_want(ui, cx.th, &refs, cx.th.d().row * PICK_W);
+    let r = widgets::dropdown(ui, cx.th, "hvac_country", &mut sel, &refs, Some(w));
+    if r.changed() {
+        let id = if sel == 0 { String::new() } else { ids[sel - 1].1.to_string() };
+        acts.push(op(move |m| m.set_hvac_country(&id).map(|_| ())));
+    }
+}
+
+/// Dropdown of weather stations; shown where the program has computed temperatures.
+fn station_pick(ui: &mut egui::Ui, cx: &Cx, d: &Data, acts: &mut Vec<Act>) {
+    let list = hvac::stations(&d.country);
+    if list.is_empty() {
+        return;
+    }
+    let mut items = vec![cx.cat.t("hvac_values.station_none")];
+    items.extend(list.iter().map(|s| s.name.clone()));
+    let refs: Vec<&str> = items.iter().map(String::as_str).collect();
+    let now = d.fields.first().and_then(own).map_or("", |v| v.origin.as_str());
+    let mut sel = list.iter().position(|s| s.id == now).map_or(0, |k| k + 1);
+    ui.label(RichText::new(cx.cat.t("hvac_values.station")).color(cx.th.sem().text_secondary));
+    let w = field::dropdown_want(ui, cx.th, &refs, cx.th.d().row * PICK_W);
+    let r = widgets::dropdown(ui, cx.th, "hvac_station", &mut sel, &refs, Some(w))
+        .on_hover_text(cx.cat.t("hvac_values.station_tip"));
+    if r.changed() {
+        let id = if sel == 0 { String::new() } else { list[sel - 1].id.clone() };
+        acts.push(op(move |m| m.set_hvac_station(&id)));
+    }
+}
+
+/// One field: name, the project's own value, what the program knows.
+fn row(
+    ui: &mut egui::Ui,
+    cx: &Cx,
+    f: &HvacField,
+    text: &mut String,
+    msg: &mut Option<String>,
+    acts: &mut Vec<Act>,
+) {
+    let (cat, th) = (cx.cat, cx.th);
+    let unit = hvac_units::of(f.field.unit, cx.units);
+    let row = th.d().row;
+    let name = cat.t(&format!("hvac_values.f.{}", f.field.key));
+    ui.horizontal_top(|ui| {
+        let lr = column(ui, row * NAME_W, |ui| ui.add(egui::Label::new(&name).wrap()));
+        column(ui, row * VALUE_W, |ui| {
+            let hint = cat.t("hvac_values.own_hint");
+            let uname = unit.name(cat);
+            let out = TextField::new(text)
+                .id_salt(("hvac_value", f.field.key))
+                .hint(&hint)
+                .unit(&uname)
+                .width(row * VALUE_W)
+                .labelled_by(lr.id, &name)
+                .show(ui, th);
+            if out.committed {
+                match typed(text, f, &unit, cx) {
+                    Ok(Some(act)) => {
+                        *msg = None;
+                        acts.push(act);
+                    }
+                    Ok(None) => *msg = None,
+                    Err(e) => {
+                        *msg = Some(e);
+                        *text = own_text(f, cx);
+                    }
+                }
+            }
+            if own(f).is_some() {
+                let tip = cat.t("hvac_values.clear_tip");
+                let clear = cat.t("hvac_values.clear");
+                if Button::quiet(&clear).small().tooltip(&tip, "").show(ui, th).clicked() {
+                    let key = f.field.key;
+                    acts.push(op(move |m| m.set_hvac_value(key, None).map(|_| ())));
+                }
+            }
+        });
+        ui.vertical(|ui| known(ui, cx, f, &unit, acts));
+    });
+}
+
+/// A column of fixed width whose content starts at the top.
+fn column<R>(ui: &mut egui::Ui, w: f32, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
+    let layout = egui::Layout::top_down(egui::Align::Min);
+    ui.allocate_ui_with_layout(egui::vec2(w, 0.0), layout, |ui| {
+        ui.set_width(w);
+        add(ui)
+    })
+    .inner
+}
+
+/// What a finished edit does; `Err` is a message for the user.
+fn typed(text: &str, f: &HvacField, unit: &HvacUnit, cx: &Cx) -> Result<Option<Act>, String> {
+    let key = f.field.key;
+    let t = text.trim();
+    if t == own_text(f, cx) {
+        return Ok(None);
+    }
+    if t.is_empty() {
+        return Ok(Some(op(move |m| m.set_hvac_value(key, None).map(|_| ()))));
+    }
+    let (lo, hi) = (f.field.min, f.field.max);
+    let range = || {
+        cx.cat.tf(
+            "hvac_values.bad",
+            &[
+                ("name", &cx.cat.t(&format!("hvac_values.f.{key}"))),
+                ("min", &unit.num(lo, cx.cat.lang)),
+                ("max", &unit.num(hi, cx.cat.lang)),
+                ("unit", &unit.name(cx.cat)),
+            ],
+        )
+    };
+    let v = field::parse_number(t, NumberFormat::for_lang(cx.cat.lang)).ok_or_else(range)?;
+    let v = unit.stored(v);
+    // the shown limits are rounded, so a limit typed as shown is the limit
+    let slack = 1e-6 * (hi - lo);
+    if !v.is_finite() || v < lo - slack || v > hi + slack {
+        return Err(range());
+    }
+    let v = v.clamp(lo, hi);
+    Ok(Some(op(move |m| m.set_hvac_value(key, Some(v)).map(|_| ()))))
+}
+
+/// "≥ 17.5 °C", "19 to 25 °C", "12.5 l/s".
+fn value_text(v: &HvacValue, unit: &HvacUnit, cat: &Catalog) -> String {
+    let n = unit.num(v.value, cat.lang);
+    let name = unit.name(cat);
+    let sign = match v.bound.as_str() {
+        ">=" => "≥\u{a0}",
+        "<=" => "≤\u{a0}",
+        ">" => ">\u{a0}",
+        "<" => "<\u{a0}",
+        _ => "",
+    };
+    match v.to {
+        Some(t) => cat.tf(
+            "hvac_values.range",
+            &[("a", &n), ("b", &unit.num(t, cat.lang)), ("unit", &name)],
+        ),
+        None => format!("{sign}{n}\u{a0}{name}"),
+    }
+}
+
+fn layer_text(v: &HvacValue, cat: &Catalog) -> String {
+    let place = |id: &str| cat.t(&format!("hvac_values.country.{id}"));
+    match v.layer {
+        Layer::Project => cat.t("hvac_values.layer.project"),
+        Layer::State | Layer::Country => place(&v.origin),
+        Layer::Region => cat.t("hvac_values.layer.region"),
+        Layer::Default => cat.t("hvac_values.layer.default"),
+    }
+}
+
+fn status_key(s: Status) -> &'static str {
+    match s {
+        Status::Read => "hvac_values.status.read",
+        Status::NotVerified => "hvac_values.status.not_verified",
+        Status::Computed => "hvac_values.status.computed",
+        Status::User => "hvac_values.status.user",
+    }
+}
+
+fn station_name(id: &str) -> String {
+    let all = hvac::countries().into_iter().flat_map(hvac::stations);
+    all.into_iter().find(|s| s.id == id).map_or_else(|| id.to_string(), |s| s.name.clone())
+}
+
+/// The second line of a value: place, document, clause, start date, how far it was checked.
+fn origin_text(v: &HvacValue, cat: &Catalog) -> String {
+    let mut parts = vec![layer_text(v, cat)];
+    if let Some(s) = &v.source {
+        parts.extend([&s.title, &s.edition, &v.clause].into_iter().filter(|p| !p.is_empty()).cloned());
+        if v.status == Status::Computed {
+            parts.push(station_name(&v.origin));
+        } else {
+            parts.push(match &v.valid_from {
+                Some(d) => cat.tf("hvac_values.from", &[("date", d)]),
+                None => cat.t("hvac_values.from_unknown"),
+            });
+        }
+        if v.status == Status::Read && !s.read_on.is_empty() {
+            parts.push(cat.tf("hvac_values.read_on", &[("date", &s.read_on)]));
+        }
+    }
+    parts.join(" · ")
+}
+
+fn link(ui: &mut egui::Ui, cx: &Cx, s: &HvacSource, acts: &mut Vec<Act>) {
+    let Some(url) = &s.url else { return };
+    let label = cx.cat.t("hvac_values.open_page");
+    let tip = format!("{}\n{url}", s.title);
+    if Button::quiet(&label).small().tooltip(&tip, "").show(ui, cx.th).clicked() {
+        acts.push(Act::Url(url.clone()));
+    }
+}
+
+fn known(ui: &mut egui::Ui, cx: &Cx, f: &HvacField, unit: &HvacUnit, acts: &mut Vec<Act>) {
+    let (cat, s) = (cx.cat, cx.th.sem());
+    let wrap = |ui: &mut egui::Ui, t: RichText| ui.add(egui::Label::new(t).wrap());
+    for (k, v) in f.values.iter().enumerate() {
+        ui.push_id(k, |ui| {
+            let mut head = value_text(v, unit, cat);
+            if !v.applies.is_empty() {
+                head = format!("{head}, {}", cat.t(&format!("hvac_values.a.{}", v.applies)));
+            }
+            ui.horizontal_wrapped(|ui| {
+                let t = RichText::new(head);
+                wrap(ui, if k == 0 { t.strong() } else { t });
+                let col = match v.status {
+                    Status::NotVerified => s.warning,
+                    _ => s.text_secondary,
+                };
+                ui.colored_label(col, cat.t(status_key(v.status)));
+                if let Some(src) = &v.source {
+                    link(ui, cx, src, acts);
+                }
+            });
+            wrap(ui, RichText::new(origin_text(v, cat)).color(s.text_secondary));
+            if !v.note.is_empty() {
+                let note = cat.t(&format!("hvac_values.n.{}", v.note));
+                wrap(ui, RichText::new(note).color(s.text_secondary));
+            }
+        });
+    }
+    if !f.values.is_empty() {
+        return;
+    }
+    let why = if f.rule_not_shipped { "hvac_values.ask_rule" } else { "hvac_values.ask_unknown" };
+    wrap(ui, RichText::new(cat.t(why)).color(s.warning));
+    for (k, l) in f.links.iter().enumerate() {
+        ui.push_id(("link", k), |ui| {
+            ui.horizontal_wrapped(|ui| {
+                wrap(ui, RichText::new(&l.title).color(s.text_secondary));
+                link(ui, cx, l, acts);
+            });
+        });
+    }
+}
+
+/// Duct sizes, symbols, the lines the licences ask for, and that this replaces no engineer.
+fn footer(ui: &mut egui::Ui, cx: &Cx, d: &Data) {
+    let (cat, s) = (cx.cat, cx.th.sem());
+    let line = |ui: &mut egui::Ui, t: String| {
+        ui.add(egui::Label::new(RichText::new(t).color(s.text_secondary)).wrap());
+    };
+    let sizes: Vec<String> = hvac::ROUND_DUCTS_MM
+        .iter()
+        .map(|mm| match cx.units {
+            Units::Metric => crate::units::fmt_num_lang(f64::from(*mm), 0, cat.lang),
+            Units::Imperial => crate::units::fmt_num_lang(f64::from(*mm) / 25.4, 1, cat.lang),
+        })
+        .collect();
+    let unit = match cx.units {
+        Units::Metric => cat.t("mep_units.unit.mm"),
+        Units::Imperial => cat.t("mep_units.unit.in"),
+    };
+    line(ui, cat.tf("hvac_values.ducts", &[("sizes", &sizes.join("; ")), ("unit", &unit)]));
+    line(ui, cat.t("hvac_values.symbols"));
+    let lines: BTreeSet<&str> = d
+        .fields
+        .iter()
+        .flat_map(|f| f.values.iter())
+        .filter_map(|v| v.source.as_ref())
+        .map(|s| s.attribution.as_str())
+        .filter(|a| !a.is_empty())
+        .collect();
+    for a in lines {
+        line(ui, a.to_string());
+    }
+    line(ui, cat.t("hvac_values.engineer"));
+    ui.add_space(space::SM);
+}
+
+/// The window as the layout contract opens it: a country with values, gaps and a station.
+#[cfg(test)]
+pub(crate) fn open_for_layout(app: &mut EditorApp, country: &'static str) {
+    app.ed.run_op(OpFn(Arc::new(move |m| m.set_hvac_country(country).map(|_| ())))).unwrap();
+    app.ed.project.mark_clean(&app.ed.model);
+    app.hvac_values.open = true;
+}
+
+#[cfg(test)]
+#[path = "hvac_values_tests.rs"]
+mod tests;

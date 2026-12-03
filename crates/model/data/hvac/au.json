@@ -1,0 +1,20 @@
+{
+ "id": "au",
+ "parent": "generic",
+ "level": "country",
+ "sources": {
+  "NCC": {
+   "title": "National Construction Code 2022, F6 and J6",
+   "edition": "2022",
+   "url": "https://ncc.abcb.gov.au/editions/ncc-2022/adopted/volume-one/f-health-and-amenity/part-f6-light-and-ventilation",
+   "licence": "Site is CC BY 4.0 but lists exceptions; unclear for this part",
+   "attribution": "",
+   "read_on": "2026-12-03"
+  }
+ },
+ "values": [],
+ "ask": [],
+ "links": [
+  "NCC"
+ ]
+}

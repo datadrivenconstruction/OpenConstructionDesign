@@ -1,0 +1,23 @@
+{
+ "id": "dk",
+ "parent": "eu",
+ "level": "country",
+ "sources": {
+  "BR18": {
+   "title": "Building Regulations BR18, sections 443 to 446",
+   "edition": "2018",
+   "url": "https://bygningsreglementet.dk/Tekniske-bestemmelser/22/Krav/443_446",
+   "licence": "Copyright law of the country excludes laws from protection; no named licence read",
+   "attribution": "",
+   "read_on": "2026-12-03"
+  }
+ },
+ "values": [],
+ "ask": [
+  {
+   "key": "vent.per_area",
+   "source": "BR18"
+  }
+ ],
+ "links": []
+}

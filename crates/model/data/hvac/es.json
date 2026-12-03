@@ -1,0 +1,89 @@
+{
+ "id": "es",
+ "parent": "eu",
+ "level": "country",
+ "sources": {
+  "RD487": {
+   "title": "Royal Decree 487/2022",
+   "edition": "2022",
+   "url": "https://boe.es/buscar/pdf/2022/BOE-A-2022-10297-consolidado.pdf",
+   "licence": "BOE legal notice, reuse licence of 27 Jun 2024",
+   "attribution": "Fuente de los datos: Agencia Estatal Boletín Oficial del Estado, https://www.boe.es",
+   "read_on": "2026-12-03"
+  },
+  "RITE": {
+   "title": "RITE, Royal Decree 1027/2007, text of 2 Aug 2022",
+   "edition": "2007",
+   "url": "https://www.boe.es/buscar/act.php?id=BOE-A-2007-15820",
+   "licence": "BOE legal notice, reuse licence of 27 Jun 2024",
+   "attribution": "Fuente de los datos: Agencia Estatal Boletín Oficial del Estado, https://www.boe.es",
+   "read_on": "2026-12-03"
+  }
+ },
+ "values": [
+  {
+   "key": "indoor.heating_temp",
+   "applies": "sizing",
+   "value": 21,
+   "unit": "degC",
+   "source": "RITE",
+   "from": "2008-02-29"
+  },
+  {
+   "key": "indoor.cooling_temp",
+   "applies": "sizing",
+   "value": 25,
+   "unit": "degC",
+   "source": "RITE",
+   "from": "2008-02-29"
+  },
+  {
+   "key": "vent.per_person",
+   "applies": "ida2",
+   "value": 45.0,
+   "unit": "m3/h",
+   "source": "RITE",
+   "clause": "IT 1.1.4.2.3",
+   "from": "2008-02-29",
+   "note": "one_of_five"
+  },
+  {
+   "key": "vent.per_person",
+   "applies": "ida1",
+   "value": 72.0,
+   "unit": "m3/h",
+   "source": "RITE",
+   "clause": "IT 1.1.4.2.3",
+   "from": "2008-02-29",
+   "note": "one_of_five"
+  },
+  {
+   "key": "vent.per_person",
+   "applies": "ida3",
+   "value": 28.8,
+   "unit": "m3/h",
+   "source": "RITE",
+   "clause": "IT 1.1.4.2.3",
+   "from": "2008-02-29",
+   "note": "one_of_five"
+  },
+  {
+   "key": "hot_water.store",
+   "applies": "store",
+   "value": 60,
+   "unit": "degC",
+   "source": "RD487",
+   "bound": ">="
+  },
+  {
+   "key": "hot_water.network",
+   "applies": "network_ends",
+   "value": 50,
+   "unit": "degC",
+   "source": "RD487",
+   "bound": ">"
+  }
+ ],
+ "ask": [],
+ "links": []
+}

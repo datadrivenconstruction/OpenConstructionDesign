@@ -123,6 +123,7 @@ mod imported;
 mod keys;
 mod instance_set;
 mod integrity;
+pub mod hvac_profile;
 pub mod links;
 mod mass;
 pub mod mat_mech;

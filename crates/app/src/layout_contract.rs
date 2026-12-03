@@ -791,6 +791,19 @@ fn circuit_editor(lang: Lang) {
     }
 }
 
+fn hvac_values(lang: Lang) {
+    for country in ["", "de", "us-ca"] {
+        let mut app = app_in(lang);
+        crate::hvac_values::open_for_layout(&mut app, country);
+        let p = probe("hvac.values", |ctx| crate::hvac_values::window(&mut app, ctx));
+        assert_contract(&format!("hvac_values {lang:?} {country}"), &p, false);
+        let cat = Catalog::new(lang);
+        for k in ["hvac_values.country_label", "hvac_values.f.outdoor.heating_temp"] {
+            assert!(has_text(&p, &cat.t(k)), "hvac_values {lang:?} {country}: {k} not drawn");
+        }
+    }
+}
+
 fn sources(lang: Lang) {
     let mut app = app_in(lang);
     app.src.panel = true;
@@ -922,6 +935,7 @@ macro_rules! en_ru {
 
 en_ru!(xlsx_preview_footer, xlsx_preview_footer_en, xlsx_preview_footer_ru);
 en_ru!(circuit_editor, circuit_editor_en, circuit_editor_ru);
+en_ru!(hvac_values, hvac_values_en, hvac_values_ru);
 
 en_ru!(site_crs, site_crs_en, site_crs_ru);
 

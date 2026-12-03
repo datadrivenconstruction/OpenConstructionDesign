@@ -1,0 +1,20 @@
+{
+ "id": "fi",
+ "parent": "eu",
+ "level": "country",
+ "sources": {
+  "D1009": {
+   "title": "Decree 1009/2017 on indoor climate and ventilation of new buildings (page opened, text not shown)",
+   "edition": "2017",
+   "url": "https://www.finlex.fi/fi/lainsaadanto/saadoskokoelma/2017/1009",
+   "licence": "Not read",
+   "attribution": "",
+   "read_on": "2026-12-03"
+  }
+ },
+ "values": [],
+ "ask": [],
+ "links": [
+  "D1009"
+ ]
+}
