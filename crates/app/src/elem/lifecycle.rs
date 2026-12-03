@@ -547,7 +547,9 @@ fn grip_cell(l: &mut Life, f: &Family) -> Probe {
     if drag.is_empty() {
         return Err("no draggable plan grip".into());
     }
-    if f.cat3d.and_then(|cat| Pick3d::new(cat, id).grip_kind()) != Some(kind) {
+    // a kind drawn only in plan (a note) has plan grips only
+    let has3d = matches!(f.body3d, Cap::Yes(()));
+    if has3d && f.cat3d.and_then(|cat| Pick3d::new(cat, id).grip_kind()) != Some(kind) {
         return Err("no 3D grips".into());
     }
     let offsets: &[(f64, f64)] = if l.mode == Mode::Full {
