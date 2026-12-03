@@ -191,6 +191,70 @@ pub fn display_wrapped(s: &str, base_rtl: bool, max: f32, mut width: impl FnMut(
     lines.iter().map(|l| display_for(l, base_rtl).into_owned()).collect::<Vec<_>>().join("\n")
 }
 
+/// Arabic-script letters still in logical form: nothing has shaped this text yet.
+fn is_unjoined(s: &str) -> bool {
+    !is_shaped(s) && s.chars().any(|c| forms(c).is_some())
+}
+
+/// Last step of a frame in a right-to-left interface. Text that reached the painter as logical
+/// letters (a plain label, a hint, a table cell, a tooltip) is laid out again, joined and in visual
+/// order, so no widget can draw loose letters. Only single-format text with Arabic-script letters
+/// that no one has shaped is touched; everything shaped earlier is left as it is.
+pub fn join_painted(ctx: &egui::Context) {
+    if !crate::i18n::rtl() {
+        return;
+    }
+    let mut layers: Vec<egui::LayerId> = ctx.memory(|m| m.layer_ids().collect());
+    layers.push(egui::LayerId::background());
+    let mut todo: Vec<(egui::LayerId, usize, std::sync::Arc<egui::text::LayoutJob>)> = Vec::new();
+    ctx.graphics(|g| {
+        for &layer in &layers {
+            let Some(list) = g.get(layer) else { continue };
+            for (i, cs) in list.all_entries().enumerate() {
+                if let egui::Shape::Text(t) = &cs.shape {
+                    let job = &t.galley.job;
+                    if job.sections.len() == 1 && is_unjoined(&job.text) {
+                        todo.push((layer, i, job.clone()));
+                    }
+                }
+            }
+        }
+    });
+    if todo.is_empty() {
+        return;
+    }
+    let done: Vec<_> = ctx.fonts(|f| {
+        todo.into_iter()
+            .map(|(layer, i, job)| {
+                let fmt = job.sections[0].format.clone();
+                let max = job.wrap.max_width;
+                let text = if max.is_finite() {
+                    display_wrapped(&job.text, true, max, |t| {
+                        f.layout_no_wrap(t.to_owned(), fmt.font_id.clone(), fmt.color).size().x
+                    })
+                } else {
+                    display_for(&job.text, true).into_owned()
+                };
+                let mut j = (*job).clone();
+                j.sections[0].byte_range = 0..text.len();
+                j.text = text;
+                (layer, i, f.layout_job(j))
+            })
+            .collect()
+    });
+    ctx.graphics_mut(|g| {
+        for (layer, i, galley) in done {
+            if let Some(list) = g.get_mut(layer) {
+                list.mutate_shape(egui::layers::ShapeIdx(i), |cs| {
+                    if let egui::Shape::Text(t) = &mut cs.shape {
+                        t.galley = galley;
+                    }
+                });
+            }
+        }
+    });
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
