@@ -5,5 +5,22 @@
  "tut.spreadsheet.title": "Tabelarvutuse ümmargune töövoog",
  "tut.spreadsheet.1": "Vajuta allpool Ekspordi tabelarvutusse: vali, mida lisada, ja salvesta töövihik.",
  "tut.spreadsheet.2": "Ava töövihik tabelarvutusprogrammis, muuda lahtrit ja salvesta. Siinne eelvaade näitab muudatust.",
- "tut.spreadsheet.3": "Kontrolli eelvaadet ja vajuta Rakenda mudelile. Ctrl+Z võtab tagasi."
+ "tut.spreadsheet.3": "Kontrolli eelvaadet ja vajuta Rakenda mudelile. Ctrl+Z võtab tagasi.",
+ "tut.house.title": "Sinu esimene maja",
+ "tut.house.1": "Lülita sisse Sein ruumi kontuuri järgi. See joonistab korraga neli seina.",
+ "tut.house.2": "Tõmba plaanile ristkülik, umbes 10 × 8 meetrit.",
+ "tut.house.3": "Lülita sisse Põrand.",
+ "tut.house.4": "Klõpsa neljal välisnurgal, seejärel vajuta Enter.",
+ "tut.house.5": "Lülita sisse Uks.",
+ "tut.house.6": "Sihi seina ja klõpsa.",
+ "tut.house.7": "Lülita sisse Aken.",
+ "tut.house.8": "Paiguta seintesse 2 akent.",
+ "tut.house.9": "Lülita sisse Katus. Klõpsa neljal välisnurgal, seejärel vajuta Enter.",
+ "tut.house.10": "Vaata oma maja 3D-s.",
+ "tut.deliver.title": "Leht, PDF, IFC ja salvestamine",
+ "tut.deliver.1": "Loo leht: vali paberi suurus ja kinnita.",
+ "tut.deliver.2": "Paiguta plaan lehele.",
+ "tut.deliver.3": "Salvesta leht PDF-failina.",
+ "tut.deliver.4": "Ekspordi mudel IFC-failina.",
+ "tut.deliver.5": "Salvesta projekt."
 }

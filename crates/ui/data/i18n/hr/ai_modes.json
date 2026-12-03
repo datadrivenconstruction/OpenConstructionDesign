@@ -15,6 +15,8 @@
  "ai_modes.setup.connect": "Poveži model",
  "ai_modes.setup.mcp": "Poveži druge aplikacije",
  "ai_modes.setup.privacy": "Ključevi ostaju u sigurnoj pohrani sustava. Ništa se ne šalje dok ne pošalješ zahtjev.",
+ "ai_modes.setup.by_hand": "Nemate model? Kuću možete nacrtati i sami, korak po korak.",
+ "ai_modes.setup.house": "Nacrtaj moju prvu kuću",
  "ai_modes.status.off": "Model nije povezan",
  "ai_modes.status.local": "Lokalni model povezan",
  "ai_modes.status.cloud": "Model povezan",

@@ -15,6 +15,8 @@
  "ai_modes.setup.connect": "Kết nối mô hình",
  "ai_modes.setup.mcp": "Kết nối ứng dụng khác",
  "ai_modes.setup.privacy": "Khóa nằm trong kho bảo mật của hệ thống. Không gì được gửi cho đến khi bạn gửi yêu cầu.",
+ "ai_modes.setup.by_hand": "Chưa có mô hình? Bạn cũng có thể tự vẽ ngôi nhà, từng bước một.",
+ "ai_modes.setup.house": "Vẽ ngôi nhà đầu tiên của tôi",
  "ai_modes.status.off": "Chưa kết nối mô hình",
  "ai_modes.status.local": "Đã kết nối mô hình cục bộ",
  "ai_modes.status.cloud": "Đã kết nối mô hình",

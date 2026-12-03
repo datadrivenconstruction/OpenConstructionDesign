@@ -15,6 +15,8 @@
  "ai_modes.setup.connect": "Yhdistä malli",
  "ai_modes.setup.mcp": "Yhdistä muita sovelluksia",
  "ai_modes.setup.privacy": "Avaimet pysyvät järjestelmän suojatussa tallennustilassa. Mitään ei lähetetä ennen kuin lähetät pyynnön.",
+ "ai_modes.setup.by_hand": "Ei mallia? Voit myös piirtää talon itse vaihe vaiheelta.",
+ "ai_modes.setup.house": "Piirrä ensimmäinen taloni",
  "ai_modes.status.off": "Mallia ei ole yhdistetty",
  "ai_modes.status.local": "Paikallinen malli yhdistetty",
  "ai_modes.status.cloud": "Malli yhdistetty",

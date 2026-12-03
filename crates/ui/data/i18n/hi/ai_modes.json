@@ -15,6 +15,8 @@
  "ai_modes.setup.connect": "मॉडल जोड़ें",
  "ai_modes.setup.mcp": "अन्य ऐप्स जोड़ें",
  "ai_modes.setup.privacy": "कुंजियाँ सिस्टम के सुरक्षित स्टोर में रहती हैं। अनुरोध भेजने से पहले कुछ नहीं भेजा जाता।",
+ "ai_modes.setup.by_hand": "मॉडल नहीं है? आप घर खुद भी, चरण-दर-चरण बना सकते हैं।",
+ "ai_modes.setup.house": "मेरा पहला घर बनाएँ",
  "ai_modes.status.off": "मॉडल नहीं जुड़ा",
  "ai_modes.status.local": "स्थानीय मॉडल जुड़ा है",
  "ai_modes.status.cloud": "मॉडल जुड़ा है",

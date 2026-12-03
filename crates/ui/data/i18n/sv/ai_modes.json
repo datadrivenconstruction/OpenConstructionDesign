@@ -15,6 +15,8 @@
  "ai_modes.setup.connect": "Anslut en modell",
  "ai_modes.setup.mcp": "Anslut andra appar",
  "ai_modes.setup.privacy": "Nycklar stannar i systemets säkra lager. Inget skickas förrän du skickar en begäran.",
+ "ai_modes.setup.by_hand": "Ingen modell? Du kan också rita huset själv, steg för steg.",
+ "ai_modes.setup.house": "Rita mitt första hus",
  "ai_modes.status.off": "Modellen är inte ansluten",
  "ai_modes.status.local": "Lokal modell ansluten",
  "ai_modes.status.cloud": "Modell ansluten",

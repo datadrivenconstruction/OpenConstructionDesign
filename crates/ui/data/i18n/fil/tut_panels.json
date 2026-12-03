@@ -5,5 +5,22 @@
  "tut.spreadsheet.title": "Ikot sa XLSX",
  "tut.spreadsheet.1": "Pindutin ang I-export sa spreadsheet na XLSX sa ibaba: piliin kung ano ang isasama at i-save ang workbook.",
  "tut.spreadsheet.2": "Buksan ang workbook sa spreadsheet na XLSX, baguhin ang isang cell at i-save. Ipinapakita ng preview dito ang pagbabago.",
- "tut.spreadsheet.3": "Suriin ang preview at pindutin ang Ilapat sa model. Ctrl+Z para i-undo."
+ "tut.spreadsheet.3": "Suriin ang preview at pindutin ang Ilapat sa model. Ctrl+Z para i-undo.",
+ "tut.house.title": "Ang una mong bahay",
+ "tut.house.1": "Buksan ang Wall by room outline. Apat na pader ang iginuguhit nito nang sabay.",
+ "tut.house.2": "Mag-drag ng parihaba sa plano, mga 10 by 8 metro.",
+ "tut.house.3": "Buksan ang Sahig.",
+ "tut.house.4": "I-click ang apat na panlabas na sulok, saka pindutin ang Enter.",
+ "tut.house.5": "Buksan ang Pinto.",
+ "tut.house.6": "Ituro ang isang pader at i-click.",
+ "tut.house.7": "Buksan ang Bintana.",
+ "tut.house.8": "Maglagay ng 2 bintana sa mga pader.",
+ "tut.house.9": "Buksan ang Bubong. I-click ang apat na panlabas na sulok, saka pindutin ang Enter.",
+ "tut.house.10": "Tingnan ang bahay mo sa 3D.",
+ "tut.deliver.title": "Dahon, PDF, IFC at pag-save",
+ "tut.deliver.1": "Gumawa ng dahon: pumili ng laki ng papel at kumpirmahin.",
+ "tut.deliver.2": "Ilagay ang plano sa dahon.",
+ "tut.deliver.3": "I-save ang dahon bilang PDF file.",
+ "tut.deliver.4": "I-export ang model bilang IFC file.",
+ "tut.deliver.5": "I-save ang proyekto."
 }

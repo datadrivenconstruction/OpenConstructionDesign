@@ -5,5 +5,22 @@
  "tut.spreadsheet.title": "Obieg przez XLSX",
  "tut.spreadsheet.1": "Naciśnij Eksportuj do XLSX-a poniżej: wybierz, co uwzględnić, i zapisz skoroszyt.",
  "tut.spreadsheet.2": "Otwórz skoroszyt w arkuszu XLSX, zmień komórkę i zapisz. Podgląd tutaj pokaże zmianę.",
- "tut.spreadsheet.3": "Sprawdź podgląd i naciśnij Zastosuj do modelu. Ctrl+Z cofa."
+ "tut.spreadsheet.3": "Sprawdź podgląd i naciśnij Zastosuj do modelu. Ctrl+Z cofa.",
+ "tut.house.title": "Twój pierwszy dom",
+ "tut.house.1": "Włącz Ścianę po obrysie pomieszczenia. Rysuje od razu cztery ściany.",
+ "tut.house.2": "Przeciągnij prostokąt na rzucie, około 10 na 8 metrów.",
+ "tut.house.3": "Włącz Strop.",
+ "tut.house.4": "Kliknij cztery zewnętrzne narożniki, a potem naciśnij Enter.",
+ "tut.house.5": "Włącz Drzwi.",
+ "tut.house.6": "Wskaż ścianę i kliknij.",
+ "tut.house.7": "Włącz Okno.",
+ "tut.house.8": "Umieść 2 okna w ścianach.",
+ "tut.house.9": "Włącz Dach. Kliknij cztery zewnętrzne narożniki, a potem naciśnij Enter.",
+ "tut.house.10": "Obejrzyj swój dom w 3D.",
+ "tut.deliver.title": "Arkusz, PDF, IFC i zapis",
+ "tut.deliver.1": "Utwórz arkusz: wybierz rozmiar papieru i potwierdź.",
+ "tut.deliver.2": "Umieść rzut na arkuszu.",
+ "tut.deliver.3": "Zapisz arkusz jako plik PDF.",
+ "tut.deliver.4": "Wyeksportuj model do pliku IFC.",
+ "tut.deliver.5": "Zapisz projekt."
 }

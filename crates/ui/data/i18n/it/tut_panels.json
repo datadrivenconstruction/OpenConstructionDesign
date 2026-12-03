@@ -5,5 +5,22 @@
  "tut.spreadsheet.title": "Andata e ritorno con un foglio di calcolo",
  "tut.spreadsheet.1": "Premi Esporta in un foglio di calcolo qui sotto: scegli cosa includere e salva la cartella di lavoro.",
  "tut.spreadsheet.2": "Apri la cartella in un foglio di calcolo, modifica una cella e salvala. L'anteprima qui mostra la modifica.",
- "tut.spreadsheet.3": "Controlla l'anteprima e premi Applica al modello. Ctrl+Z lo annulla."
+ "tut.spreadsheet.3": "Controlla l'anteprima e premi Applica al modello. Ctrl+Z lo annulla.",
+ "tut.house.title": "La tua prima casa",
+ "tut.house.1": "Attiva Muro da contorno stanza. Disegna quattro muri in una volta.",
+ "tut.house.2": "Trascina un rettangolo sulla pianta, circa 10 per 8 metri.",
+ "tut.house.3": "Attiva Solaio.",
+ "tut.house.4": "Clicca i quattro angoli esterni, poi premi Enter.",
+ "tut.house.5": "Attiva Porta.",
+ "tut.house.6": "Punta su un muro e clicca.",
+ "tut.house.7": "Attiva Finestra.",
+ "tut.house.8": "Inserisci 2 finestre nei muri.",
+ "tut.house.9": "Attiva Tetto. Clicca i quattro angoli esterni, poi premi Enter.",
+ "tut.house.10": "Guarda la tua casa in 3D.",
+ "tut.deliver.title": "Tavola, PDF, IFC e salvataggio",
+ "tut.deliver.1": "Crea una tavola: scegli un formato carta e conferma.",
+ "tut.deliver.2": "Posiziona la pianta sulla tavola.",
+ "tut.deliver.3": "Salva la tavola come file PDF.",
+ "tut.deliver.4": "Esporta il modello come file IFC.",
+ "tut.deliver.5": "Salva il progetto."
 }

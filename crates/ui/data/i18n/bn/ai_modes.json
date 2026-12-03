@@ -15,6 +15,8 @@
  "ai_modes.setup.connect": "একটি মডেল সংযুক্ত করুন",
  "ai_modes.setup.mcp": "অন্য অ্যাপ সংযুক্ত করুন",
  "ai_modes.setup.privacy": "কী সিস্টেমের নিরাপদ স্টোরে থাকে। আপনি অনুরোধ না পাঠানো পর্যন্ত কিছু পাঠানো হয় না।",
+ "ai_modes.setup.by_hand": "মডেল নেই? আপনি নিজেও ধাপে ধাপে বাড়িটি আঁকতে পারেন।",
+ "ai_modes.setup.house": "আমার প্রথম বাড়ি আঁকুন",
  "ai_modes.status.off": "মডেল সংযুক্ত নয়",
  "ai_modes.status.local": "লোকাল মডেল সংযুক্ত",
  "ai_modes.status.cloud": "মডেল সংযুক্ত",

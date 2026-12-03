@@ -15,6 +15,8 @@
  "ai_modes.setup.connect": "Modelni ulash",
  "ai_modes.setup.mcp": "Boshqa ilovalarni ulash",
  "ai_modes.setup.privacy": "Kalitlar tizimning xavfsiz omborida qoladi. So'rov yubormaguningizcha hech narsa yuborilmaydi.",
+ "ai_modes.setup.by_hand": "Model yo'qmi? Uyni o'zingiz ham bosqichma-bosqich chizishingiz mumkin.",
+ "ai_modes.setup.house": "Birinchi uyimni chizish",
  "ai_modes.status.off": "Model ulanmagan",
  "ai_modes.status.local": "Mahalliy model ulangan",
  "ai_modes.status.cloud": "Model ulangan",

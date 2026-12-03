@@ -15,6 +15,8 @@
  "ai_modes.setup.connect": "Collega un modello",
  "ai_modes.setup.mcp": "Collega altre app",
  "ai_modes.setup.privacy": "Le chiavi restano nell'archivio sicuro del sistema. Nulla viene inviato finché non invii una richiesta.",
+ "ai_modes.setup.by_hand": "Nessun modello? Puoi anche disegnare la casa da solo, passo dopo passo.",
+ "ai_modes.setup.house": "Disegna la mia prima casa",
  "ai_modes.status.off": "Modello non collegato",
  "ai_modes.status.local": "Modello locale collegato",
  "ai_modes.status.cloud": "Modello collegato",

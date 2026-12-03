@@ -5,5 +5,22 @@
  "tut.spreadsheet.title": "XLSX-kierros",
  "tut.spreadsheet.1": "Paina alla Vie XLSX-taulukkoon: valitse, mitä sisällytetään, ja tallenna työkirja.",
  "tut.spreadsheet.2": "Avaa työkirja XLSX-taulukossa, muuta solu ja tallenna. Tämän esikatselu näyttää muutoksen.",
- "tut.spreadsheet.3": "Tarkista esikatselu ja paina Käytä malliin. Ctrl+Z kumoaa sen."
+ "tut.spreadsheet.3": "Tarkista esikatselu ja paina Käytä malliin. Ctrl+Z kumoaa sen.",
+ "tut.house.title": "Ensimmäinen talosi",
+ "tut.house.1": "Ota käyttöön Seinä huoneen reunan mukaan. Se piirtää neljä seinää kerralla.",
+ "tut.house.2": "Vedä pohjakuvaan suorakulmio, noin 10 × 8 metriä.",
+ "tut.house.3": "Ota käyttöön Lattia.",
+ "tut.house.4": "Napsauta neljää ulkokulmaa ja paina sitten Enter.",
+ "tut.house.5": "Ota käyttöön Ovi.",
+ "tut.house.6": "Osoita seinää ja napsauta.",
+ "tut.house.7": "Ota käyttöön Ikkuna.",
+ "tut.house.8": "Aseta seiniin 2 ikkunaa.",
+ "tut.house.9": "Ota käyttöön Vesikatto. Napsauta neljää ulkokulmaa ja paina sitten Enter.",
+ "tut.house.10": "Katso taloasi 3D:nä.",
+ "tut.deliver.title": "Arkki, PDF, IFC ja tallennus",
+ "tut.deliver.1": "Luo arkki: valitse paperikoko ja vahvista.",
+ "tut.deliver.2": "Aseta pohjakuva arkille.",
+ "tut.deliver.3": "Tallenna arkki PDF-tiedostona.",
+ "tut.deliver.4": "Vie malli IFC-tiedostona.",
+ "tut.deliver.5": "Tallenna projekti."
 }

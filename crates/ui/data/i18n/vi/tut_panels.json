@@ -5,5 +5,22 @@
  "tut.spreadsheet.title": "Vòng đi về bảng tính",
  "tut.spreadsheet.1": "Nhấn Xuất ra bảng tính bên dưới: chọn nội dung cần đưa vào và lưu sổ.",
  "tut.spreadsheet.2": "Mở sổ trong ứng dụng bảng tính, sửa một ô rồi lưu. Bản xem trước ở đây sẽ hiển thị thay đổi.",
- "tut.spreadsheet.3": "Kiểm tra bản xem trước và nhấn Áp dụng vào mô hình. Ctrl+Z để hoàn tác."
+ "tut.spreadsheet.3": "Kiểm tra bản xem trước và nhấn Áp dụng vào mô hình. Ctrl+Z để hoàn tác.",
+ "tut.house.title": "Ngôi nhà đầu tiên của bạn",
+ "tut.house.1": "Bật Tường theo đường bao phòng. Công cụ vẽ bốn bức tường cùng lúc.",
+ "tut.house.2": "Kéo một hình chữ nhật trên mặt bằng, khoảng 10 x 8 mét.",
+ "tut.house.3": "Bật Sàn.",
+ "tut.house.4": "Bấm vào bốn góc ngoài, rồi nhấn Enter.",
+ "tut.house.5": "Bật Cửa đi.",
+ "tut.house.6": "Chỉ vào một bức tường và bấm.",
+ "tut.house.7": "Bật Cửa sổ.",
+ "tut.house.8": "Đặt 2 cửa sổ vào tường.",
+ "tut.house.9": "Bật Mái. Bấm vào bốn góc ngoài, rồi nhấn Enter.",
+ "tut.house.10": "Xem ngôi nhà của bạn trong 3D.",
+ "tut.deliver.title": "Bản vẽ, PDF, IFC và lưu",
+ "tut.deliver.1": "Tạo bản vẽ: chọn khổ giấy và xác nhận.",
+ "tut.deliver.2": "Đặt mặt bằng lên bản vẽ.",
+ "tut.deliver.3": "Lưu bản vẽ thành tệp PDF.",
+ "tut.deliver.4": "Xuất mô hình thành tệp IFC.",
+ "tut.deliver.5": "Lưu dự án."
 }

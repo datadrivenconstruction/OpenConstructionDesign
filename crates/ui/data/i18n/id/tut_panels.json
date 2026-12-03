@@ -5,5 +5,22 @@
  "tut.spreadsheet.title": "Siklus XLSX",
  "tut.spreadsheet.1": "Tekan Ekspor ke spreadsheet XLSX di bawah: pilih apa yang disertakan dan simpan buku kerjanya.",
  "tut.spreadsheet.2": "Buka buku kerja di spreadsheet XLSX, ubah sel, dan simpan. Pratinjau di sini menampilkan perubahannya.",
- "tut.spreadsheet.3": "Periksa pratinjau dan tekan Terapkan ke model. Ctrl+Z membatalkannya."
+ "tut.spreadsheet.3": "Periksa pratinjau dan tekan Terapkan ke model. Ctrl+Z membatalkannya.",
+ "tut.house.title": "Rumah pertama Anda",
+ "tut.house.1": "Aktifkan Dinding dari kontur ruangan. Ini menggambar empat dinding sekaligus.",
+ "tut.house.2": "Seret persegi panjang di denah, sekitar 10 kali 8 meter.",
+ "tut.house.3": "Aktifkan Lantai.",
+ "tut.house.4": "Klik keempat sudut luar, lalu tekan Enter.",
+ "tut.house.5": "Aktifkan Pintu.",
+ "tut.house.6": "Arahkan ke dinding lalu klik.",
+ "tut.house.7": "Aktifkan Jendela.",
+ "tut.house.8": "Pasang 2 jendela di dinding.",
+ "tut.house.9": "Aktifkan Atap. Klik keempat sudut luar, lalu tekan Enter.",
+ "tut.house.10": "Lihat rumah Anda dalam 3D.",
+ "tut.deliver.title": "Lembar, PDF, IFC, dan penyimpanan",
+ "tut.deliver.1": "Buat lembar: pilih ukuran kertas lalu konfirmasi.",
+ "tut.deliver.2": "Letakkan denah pada lembar.",
+ "tut.deliver.3": "Simpan lembar sebagai file PDF.",
+ "tut.deliver.4": "Ekspor model sebagai file IFC.",
+ "tut.deliver.5": "Simpan proyek."
 }

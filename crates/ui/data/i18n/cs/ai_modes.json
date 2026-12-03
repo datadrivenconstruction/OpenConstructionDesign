@@ -15,6 +15,8 @@
  "ai_modes.setup.connect": "Připojit model",
  "ai_modes.setup.mcp": "Připojit jiné aplikace",
  "ai_modes.setup.privacy": "Klíče zůstávají v bezpečném úložišti systému. Nic se neodešle, dokud nepošlete požadavek.",
+ "ai_modes.setup.by_hand": "Nemáte model? Dům můžete také nakreslit sami, krok za krokem.",
+ "ai_modes.setup.house": "Nakreslit můj první dům",
  "ai_modes.status.off": "Model nepřipojen",
  "ai_modes.status.local": "Místní model připojen",
  "ai_modes.status.cloud": "Model připojen",

@@ -15,6 +15,8 @@
  "ai_modes.setup.connect": "Bir model bağlayın",
  "ai_modes.setup.mcp": "Diğer uygulamaları bağlayın",
  "ai_modes.setup.privacy": "Anahtarlar sistemin güvenli deposunda kalır. Siz bir istek gönderene kadar hiçbir şey gönderilmez.",
+ "ai_modes.setup.by_hand": "Model yok mu? Evi kendiniz de adım adım çizebilirsiniz.",
+ "ai_modes.setup.house": "İlk evimi çiz",
  "ai_modes.status.off": "Model bağlı değil",
  "ai_modes.status.local": "Yerel model bağlı",
  "ai_modes.status.cloud": "Model bağlı",

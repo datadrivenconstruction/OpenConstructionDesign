@@ -5,5 +5,22 @@
  "tut.spreadsheet.title": "XLSX tablica u oba smjera",
  "tut.spreadsheet.1": "Pritisnite Izvezi u XLSX tablica ispod: odaberite što uključiti i spremite radnu knjigu.",
  "tut.spreadsheet.2": "Otvorite radnu knjigu u XLSX-u, promijenite ćeliju i spremite je. Pregled ovdje prikazuje promjenu.",
- "tut.spreadsheet.3": "Provjerite pregled i pritisnite Primijeni na model. Ctrl+Z poništava."
+ "tut.spreadsheet.3": "Provjerite pregled i pritisnite Primijeni na model. Ctrl+Z poništava.",
+ "tut.house.title": "Tvoja prva kuća",
+ "tut.house.1": "Uključi Zid po obrisu prostorije. Crta četiri zida odjednom.",
+ "tut.house.2": "Povuci pravokutnik na tlocrtu, otprilike 10 x 8 metara.",
+ "tut.house.3": "Uključi Pod.",
+ "tut.house.4": "Klikni na četiri vanjska kuta, zatim pritisni Enter.",
+ "tut.house.5": "Uključi Vrata.",
+ "tut.house.6": "Pokaži na zid i klikni.",
+ "tut.house.7": "Uključi Prozor.",
+ "tut.house.8": "Postavi 2 prozora u zidove.",
+ "tut.house.9": "Uključi Krov. Klikni na četiri vanjska kuta, zatim pritisni Enter.",
+ "tut.house.10": "Pogledaj svoju kuću u 3D-u.",
+ "tut.deliver.title": "List, PDF, IFC i spremanje",
+ "tut.deliver.1": "Izradi list: odaberi veličinu papira i potvrdi.",
+ "tut.deliver.2": "Postavi tlocrt na list.",
+ "tut.deliver.3": "Spremi list kao PDF datoteku.",
+ "tut.deliver.4": "Izvezi model kao IFC datoteku.",
+ "tut.deliver.5": "Spremi projekt."
 }
