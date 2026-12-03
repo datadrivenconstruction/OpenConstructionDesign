@@ -282,8 +282,14 @@ pub fn scope_set_fact(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Stri
     let moment = Moment::parse(a["moment"].as_str().unwrap_or_default())
         .ok_or_else(|| bad("moment", "needs before or after, or leave it out"))?;
     let (n, value, unit) = (text("name"), text("value"), text("unit"));
+    // the same call on the same model gives the same id
+    let key = match c.ed.model.element_key(&s.kind, s.id) {
+        Ok(Some((k, _))) => k,
+        _ => ddc_model::minted_key(&s.kind, s.id),
+    };
+    let seed = format!("fact|{key}|{}|{}|{n}|{value}|{evidence}", s.part, moment.key());
     let f = FactSpec {
-        uid: uid(&n),
+        uid: ddc_model::new_guid(&seed),
         moment,
         range,
         source,
