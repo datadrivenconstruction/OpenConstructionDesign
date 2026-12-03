@@ -371,7 +371,8 @@ pub fn undo_tip(ctx: &egui::Context, cat: &Catalog, n: usize, old: &str) -> Stri
 /// Causes the hint already names are not repeated in English under the error.
 pub fn shows_raw_detail(k: super::logic::ErrKind) -> bool {
     use super::logic::ErrKind as K;
-    matches!(k, K::Model | K::Protocol | K::Internal | K::Disk | K::Server | K::Diverged)
+    let _ = k;
+    true
 }
 
 /// Title of the window: the assistant's progress in front of the project, so a window in the

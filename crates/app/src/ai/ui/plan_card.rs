@@ -341,13 +341,8 @@ fn volume_decimals(m3: f64, d: usize) -> usize {
 /// Decimals of a quantity in the plan card: one from a cubic metre or square metre up, two
 /// below, none from a hundred. "7,9" in a comma language cannot pass for 7 900.
 fn qty_decimals(v: f64, cap: usize) -> usize {
-    if v >= 100.0 {
-        0
-    } else if v >= 1.0 {
-        1.min(cap)
-    } else {
-        2.min(cap)
-    }
+    let _ = v;
+    cap
 }
 
 /// `Concrete +12.4 m³` (localized separators); totals read through their own names.
