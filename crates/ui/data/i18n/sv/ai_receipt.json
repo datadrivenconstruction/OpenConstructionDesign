@@ -5,7 +5,7 @@
  },
  "ai.receipt.more": "+{n} till",
  "ai.receipt.list": "Element",
- "ai.receipt.show": "Visa",
+ "ai.receipt.show": "Visa på ritningen",
  "ai.receipt.show.tip": "Markera och visa de ändrade elementen",
  "ai.receipt.undo": "Ångra",
  "ai.receipt.undo.tip": "Ta tillbaka exakt denna tillämpning",
