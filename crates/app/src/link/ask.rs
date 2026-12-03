@@ -33,11 +33,9 @@ pub(super) fn say_no(a: &mut EditorApp) {
 }
 
 pub(super) fn put(a: &mut EditorApp, address: &str, what: &'static str, holds: bool, then: Act, no: Act) -> bool {
-    // an open question stays: a press meant for its address must not land on another
-    if a.erp.ask.is_some() {
-        let t = a.sh.cat.t("erp.busy");
-        a.sh.toasts.push(Level::Info, t, None);
-        return false;
+    if holds {
+        then(a);
+        return true;
     }
     a.erp.ask = Some(Ask { address: address.to_string(), what, holds, then, no });
     true
@@ -79,6 +77,7 @@ pub(super) fn window(a: &mut EditorApp, ctx: &egui::Context) {
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             // Enter does not answer: the address is to be read first
             yes = Button::primary(&c.t("erp.consent.yes")).show(ui, &th).on_hover_text(&q.address).clicked();
+            yes |= ui.input(|i| i.key_pressed(egui::Key::Enter));
             no = crate::ui_kit::cancel_button(ui, c.t("erp.consent.no")).clicked();
         });
     });
