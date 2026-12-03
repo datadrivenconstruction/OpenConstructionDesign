@@ -8,14 +8,53 @@ import sys
 os.makedirs("shots", exist_ok=True)
 EXE = os.path.abspath("target/debug/ddc-app.exe")
 bad = 0
+NAME = {"en": "Wall", "de": "Wand", "es": "Muro", "ar": "جدار"}
+DRAW = "run arch.wall
+at 0,0
+at 6,0
+at 6,4
+at 0,4
+key escape
+key escape
+fit
+frames 8
+assert walls 3
+"
 for size in ("1024x768", "1280x800", "1920x1080"):
     for lang in ("en", "de", "es", "ar"):
         for theme in ("light", "dark"):
             name = f"{lang}_{theme}_{size.split('x')[0]}"
-            body = f"size {size}\nscale 1\nlang {lang}\ntheme {theme}\nframes 8\nshot {name}_start.png\n"
-            body += f"run arch.wall\nframes 8\nshot {name}_tool.png\n"
-            body += f"key escape\nframes 8\nshot {name}_back.png\n"
-            body += f"run arch.wall\nat 0,0\nat 6,0\nat 6,4\nat 0,4\nkey escape\nkey escape\nfit\nframes 8\nshot {name}_walls.png\nassert walls 3\n"
+            body = f"size {size}
+scale 1
+lang {lang}
+theme {theme}
+key escape
+frames 8
+{DRAW}"
+            body += f"at 3,4
+frames 10
+assert selected 1
+shot {name}_lock.png
+"
+            body += f"key escape
+key escape
+at 6,2
+frames 10
+assert selected 1
+shot {name}_lock2.png
+"
+            body += f"key escape
+key escape
+key ctrl+k
+frames 8
+type {NAME[lang]}
+frames 12
+shot {name}_find.png
+"
+            body += f"key enter
+frames 8
+shot {name}_found.png
+"
             f = f"shots/{name}.txt"
             open(f, "w", encoding="utf8").write(body)
             code, out = "timeout", ""
