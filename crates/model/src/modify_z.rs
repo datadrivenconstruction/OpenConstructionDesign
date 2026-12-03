@@ -126,6 +126,10 @@ pub(super) fn raise_held(db: &Connection, t: Target, all: &[Target], dz: f64) ->
         return Ok(());
     }
     let (table, id) = table_of(t);
+    // the triggers leave heights a host sets free; a lift by hand is refused for every kind
+    if crate::groups::is_pinned_in(db, table, id)? {
+        return Err(Error::Invalid(format!("{}: {table} {id}", crate::groups::PINNED_MSG)));
+    }
     let on = |sql: &str| -> Result<bool, Error> { Ok(db.query_row(sql, [id], |r| r.get(0))?) };
     match t {
         Target::Opening(_) => {
