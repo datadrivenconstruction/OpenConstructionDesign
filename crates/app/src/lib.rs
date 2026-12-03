@@ -103,6 +103,7 @@ pub mod build_record;
 pub mod perf_bench;
 pub mod grips3d;
 pub mod grips_opening;
+pub mod grips_size;
 pub mod help;
 pub mod ix_card;
 pub mod refusals;
