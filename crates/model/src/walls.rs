@@ -195,7 +195,7 @@ impl Model {
                 for (pos, role) in roles.iter().take(layers.len()).enumerate() {
                     if let Some(role) = role {
                         db.execute(
-                            "INSERT OR REPLACE INTO wall_layer_flag(wtype,pos,core,priority,function)                              VALUES (?1,?2,0,NULL,?3)",
+                            "INSERT OR REPLACE INTO wall_layer_flag(wtype,pos,core,priority,function,function_guess)                              VALUES (?1,?2,0,NULL,?3,'')",
                             params![id, pos as i64, role.key()],
                         )?;
                     }

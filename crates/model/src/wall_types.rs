@@ -472,7 +472,8 @@ pub(crate) fn remap_flags(db: &Connection, id: i64, from: &[Option<i64>], inv: I
     Ok(inv)
 }
 
-/// Structure guesses kept beside the flags (`function_guess`), by position.
+/// The mark beside each flag row (`function_guess`), by position: empty for a chosen role, the
+/// role key for a kept guess. Rows of earlier releases have none.
 fn read_guess(db: &Connection, id: i64) -> Result<BTreeMap<i64, String>, Error> {
     if !has_table(db, "wall_layer_flag")? || !has_col(db, "wall_layer_flag", "function_guess")? {
         return Ok(BTreeMap::new());
@@ -482,6 +483,33 @@ fn read_guess(db: &Connection, id: i64) -> Result<BTreeMap<i64, String>, Error> 
     )?;
     let v = st.query_map([id], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<_, _>>()?;
     Ok(v)
+}
+
+/// The guess for a layer by its material alone; a structure is picked per type ([`carrier`]).
+fn plain_guess(material: &str) -> LayerFn {
+    match LayerFn::guess(material) {
+        LayerFn::Structure => LayerFn::Finish1,
+        g => g,
+    }
+}
+
+/// The thickest layer that does not insulate carries a wall nothing is stored for.
+fn carrier(layers: &[(LayerFn, f64)]) -> Option<usize> {
+    let soft = |f: LayerFn| matches!(f, LayerFn::Insulation | LayerFn::Air | LayerFn::Membrane);
+    let thickest = |a: &usize, b: &usize| layers[*a].1.total_cmp(&layers[*b].1);
+    (0..layers.len())
+        .filter(|&i| !soft(layers[i].0))
+        .max_by(thickest)
+        .or_else(|| (0..layers.len()).max_by(thickest))
+}
+
+/// Roles of a type nothing is stored for, as earlier releases showed (and stored) them.
+fn guess_type(base: &[(i64, String, f64)]) -> Vec<LayerFn> {
+    let mut sizes: Vec<(LayerFn, f64)> = base.iter().map(|b| (plain_guess(&b.1), b.2)).collect();
+    if let Some(k) = carrier(&sizes) {
+        sizes[k].0 = LayerFn::Structure;
+    }
+    sizes.into_iter().map(|s| s.0).collect()
 }
 
 /// Layers of a type with functions: stored ones first, then the core flag, then a guess; a type
@@ -495,16 +523,23 @@ fn read_layers(db: &Connection, id: i64) -> Result<Vec<TypeLayer>, Error> {
         .collect::<Result<_, _>>()?;
     let flags = read_flags(db, id)?;
     let kept = read_guess(db, id)?;
+    let plain = guess_type(&base);
     let mut stored_any = false;
     let mut out: Vec<TypeLayer> = base
         .into_iter()
-        .map(|(pos, material, thickness)| {
+        .enumerate()
+        .map(|(at, (pos, material, thickness))| {
             let f = flags.get(&pos);
+            let mark = kept.get(&pos).map(String::as_str);
+            let kept_role = mark.and_then(LayerFn::parse);
             let mut guessed = false;
             let function = match f {
                 Some((_, _, Some(k))) if LayerFn::parse(k).is_some() => {
                     stored_any = true;
-                    LayerFn::parse(k).unwrap_or(LayerFn::Structure)
+                    let role = LayerFn::parse(k).unwrap_or(LayerFn::Structure);
+                    // earlier releases stored guesses as chosen: a role equal to the guess is one
+                    guessed = mark.is_none() && (role == LayerFn::guess(&material) || role == plain[at]);
+                    role
                 }
                 Some((true, _, _)) => {
                     stored_any = true;
@@ -512,11 +547,13 @@ fn read_layers(db: &Connection, id: i64) -> Result<Vec<TypeLayer>, Error> {
                 }
                 _ => {
                     guessed = true;
-                    match LayerFn::guess(&material) {
-                        // a kept structure guess (never chosen) reads back as that guess
-                        _ if kept.contains_key(&pos) => LayerFn::Structure,
-                        LayerFn::Structure => LayerFn::Finish1,
-                        g => g,
+                    match kept_role {
+                        // a guess kept by a save reads back as it was
+                        Some(g) => {
+                            stored_any = true;
+                            g
+                        }
+                        None => plain_guess(&material),
                     }
                 }
             };
@@ -533,15 +570,8 @@ fn read_layers(db: &Connection, id: i64) -> Result<Vec<TypeLayer>, Error> {
         })
         .collect();
     if !stored_any && !out.iter().any(|l| l.function == LayerFn::Structure) {
-        // nothing stored: the thickest layer that does not insulate carries the wall
-        let soft = |f: LayerFn| matches!(f, LayerFn::Insulation | LayerFn::Air | LayerFn::Membrane);
-        let pick = (0..out.len())
-            .filter(|&i| !soft(out[i].function))
-            .max_by(|&a, &b| out[a].thickness.total_cmp(&out[b].thickness))
-            .or_else(|| {
-                (0..out.len()).max_by(|&a, &b| out[a].thickness.total_cmp(&out[b].thickness))
-            });
-        if let Some(k) = pick {
+        let sizes: Vec<(LayerFn, f64)> = out.iter().map(|l| (l.function, l.thickness)).collect();
+        if let Some(k) = carrier(&sizes) {
             out[k].function = LayerFn::Structure;
             if !flags.get(&(k as i64)).is_some_and(|f| f.1.is_some()) {
                 out[k].priority = LayerFn::Structure.priority();
@@ -564,8 +594,8 @@ fn write_layers(db: &Connection, id: i64, layers: &[TypeLayer]) -> Result<(), Er
             (l.function == LayerFn::Structure, Some(l.function.key()))
         };
         let pri = l.priority as i64;
-        // a guessed structure would read back as a finish layer without this mark
-        let keep = (l.guessed && l.function == LayerFn::Structure).then_some("structure");
+        // the mark tells a chosen role (empty) from a guess kept as it was shown
+        let keep = if l.guessed { l.function.key() } else { "" };
         db.execute(
             "INSERT OR REPLACE INTO wall_layer_flag(wtype, pos, core, priority, function, function_guess)              VALUES (?1,?2,?3,?4,?5,?6)",
             params![id, pos as i64, core, pri, func, keep],

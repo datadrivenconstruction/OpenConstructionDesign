@@ -3297,6 +3297,10 @@ impl Model {
         if clip.is_empty() || opts.is_empty() {
             return invalid("paste: clipboard is empty");
         }
+        if clip.dict_rows("wall_layer_flag").is_some() {
+            // a file of an earlier release has no place for the layer roles
+            crate::wall_edit::ensure(&self.db)?;
+        }
         let tables = write_tables(&self.db)?;
         self.batch_in("wall_paste", &tables, |db, s| {
             let mut all = PasteReport::default();
