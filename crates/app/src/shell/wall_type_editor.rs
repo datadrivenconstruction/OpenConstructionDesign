@@ -26,6 +26,8 @@ pub struct Row {
     pub thickness: String,
     pub function: LayerFn,
     pub priority: u8,
+    /// The function was guessed and not touched since: it is not saved as chosen.
+    pub guessed: bool,
 }
 
 /// The type being edited; nothing reaches the model before OK.
@@ -67,6 +69,7 @@ impl WallTypeDraft {
                 thickness: edit_length(l.thickness, u),
                 function: l.function,
                 priority: l.priority,
+                guessed: l.guessed,
             })
             .collect();
         Ok(WallTypeDraft {
@@ -116,7 +119,7 @@ impl WallTypeDraft {
                 thickness: self.thickness(i)?,
                 function: r.function,
                 priority: r.priority,
-                guessed: false,
+                guessed: r.guessed,
             });
         }
         Some(out)
@@ -174,6 +177,7 @@ impl WallTypeDraft {
             thickness: edit_length(0.02, self.units),
             function: f,
             priority: f.priority(),
+            guessed: true,
         };
         self.rows.insert(k, row);
         true
@@ -548,6 +552,7 @@ fn row_ui(
                 r.priority = f.priority();
             }
             r.function = f;
+            r.guessed = false;
         }
     });
     cell(ui, w[3], |ui| {
