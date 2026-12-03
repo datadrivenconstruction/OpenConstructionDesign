@@ -4,6 +4,7 @@
 //! metric numbers; only what a person reads or types is converted.
 
 use crate::units::{fmt_num_lang, Units, INCH};
+use ddc_model::parse_invariant;
 use ddc_ui::i18n::{Catalog, Lang};
 
 /// Cubic metres in a cubic foot, litres in a US gallon, kilograms in a pound.
@@ -84,6 +85,31 @@ impl HvacUnit {
             .unwrap_or(self.decimals);
         fmt_num_lang(v, d, lang)
     }
+
+    /// A design value with every digit it is stored with. A number that a conversion made endless
+    /// is rounded to the safe side of its `bound`, so a limit never reads looser than it is.
+    pub fn exact(&self, stored: f64, bound: &str, lang: Lang) -> String {
+        let v = self.shown(stored);
+        if let Some(d) = digits(v) {
+            return fmt_num_lang(v, d, lang);
+        }
+        let most = self.decimals.max(1);
+        let p = 10f64.powi(most as i32);
+        let v = match bound {
+            ">=" | ">" => (v * p).ceil() / p,
+            "<=" | "<" => (v * p).floor() / p,
+            _ => (v * p).round() / p,
+        };
+        fmt_num_lang(v, digits(v).unwrap_or(most), lang)
+    }
+}
+
+/// Fewest decimals that show `v` completely; `None`: it has more than six.
+fn digits(v: f64) -> Option<usize> {
+    (0..=6usize).find(|d| {
+        let p = 10f64.powi(*d as i32);
+        ((v * p).round() / p - v).abs() <= 1e-9 * v.abs().max(1.0)
+    })
 }
 
 /// Size text of a run ("DN100", "Ø200", "400x200", "400x200 oval") in the project units. A text
@@ -97,14 +123,14 @@ pub fn size_text(size: &str, u: Units, cat: &Catalog) -> String {
     }
     let inch = |mm: f64| fmt_num_lang(mm / 1000.0 / INCH, 2, cat.lang);
     let name = cat.t("mep_units.unit.in");
-    if let Some(d) = size.strip_prefix('Ø').and_then(|d| d.parse::<f64>().ok()) {
+    if let Some(d) = size.strip_prefix('Ø').and_then(parse_invariant) {
         return format!("Ø{}\u{a0}{name}", inch(d));
     }
     let (wh, tail) = match size.split_once(' ') {
         Some((a, b)) => (a, format!(" {b}")),
         None => (size, String::new()),
     };
-    let pair = wh.split_once('x').and_then(|(w, h)| Some((w.parse().ok()?, h.parse().ok()?)));
+    let pair = wh.split_once('x').and_then(|(w, h)| Some((parse_invariant(w)?, parse_invariant(h)?)));
     match pair {
         Some((w, h)) => format!("{}x{}\u{a0}{name}{tail}", inch(w), inch(h)),
         None => size.to_string(),

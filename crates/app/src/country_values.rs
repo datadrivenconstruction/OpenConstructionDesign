@@ -38,6 +38,22 @@ pub struct CountryValues {
 struct Data {
     country: String,
     fields: Vec<CountryField>,
+    /// Key of the line that says what the section lacks.
+    note: Option<&'static str>,
+}
+
+/// What a section without any number says about itself: norms are named, or nothing is known. Read
+/// off the values, so it goes when a number is added; the user's own values do not count.
+fn lack_note(country: &str, topic: Topic, fields: &[CountryField]) -> Option<&'static str> {
+    if country.is_empty() || topic != Topic::Structure {
+        return None;
+    }
+    let mut known = fields.iter().flat_map(|f| &f.values).filter(|v| v.layer != Layer::Project).peekable();
+    let named = known.peek().is_some() || fields.iter().any(|f| !f.links.is_empty());
+    if known.any(|v| matches!(v.value, Val::Num(_))) {
+        return None;
+    }
+    Some(if named { "country.norms_only" } else { "country.no_norms" })
 }
 
 /// Name of a country or state the program has rules for.
@@ -59,6 +75,12 @@ pub fn pick(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, salt: &str, now: &str,
     let mut sel = ids.iter().position(|c| c.1 == now).map_or(0, |k| k + 1);
     let r = widgets::dropdown(ui, th, salt, &mut sel, &items, Some(w)).on_hover_text(cat.t("country.tip"));
     r.changed().then(|| sel.checked_sub(1).map_or_else(String::new, |k| ids[k].1.clone()))
+}
+
+/// Button of the project data that opens the window.
+pub fn open_button(ui: &mut egui::Ui, th: &Theme, cat: &Catalog) -> bool {
+    let (label, tip) = (cat.t("country.open"), cat.t("country.open_tip"));
+    Button::secondary(&label).tooltip(&tip, "").show(ui, th).clicked()
 }
 
 /// How a stored unit is shown: factor, digits, key of its name; no key, no name.
@@ -99,15 +121,27 @@ fn unit_name(f: &Field, cx: &Cx) -> String {
     }
 }
 
-/// Number in the project's units, without closing zeros.
-fn num(x: f64, f: &Field, cx: &Cx) -> String {
-    let (k, d, _) = unit(f.unit, cx.units);
+/// Number in the project's units, without closing zeros. A number that a conversion made endless
+/// is rounded to the safe side of its `bound`, so a limit never reads looser than it is.
+fn num(x: f64, bound: &str, f: &Field, cx: &Cx) -> String {
+    let (k, most, _) = unit(f.unit, cx.units);
     let v = x * k;
-    let exact = |d: &usize| {
-        let p = 10f64.powi(*d as i32);
-        ((v * p).round() / p - v).abs() < 1e-9 * v.abs().max(1.0)
+    let exact = |v: f64| {
+        (0..=6usize).find(|d| {
+            let p = 10f64.powi(*d as i32);
+            ((v * p).round() / p - v).abs() < 1e-9 * v.abs().max(1.0)
+        })
     };
-    fmt_num_lang(v, (0..d).find(exact).unwrap_or(d), cx.cat.lang)
+    if let Some(d) = exact(v) {
+        return fmt_num_lang(v, d, cx.cat.lang);
+    }
+    let p = 10f64.powi(most as i32);
+    let v = match bound {
+        ">=" | ">" => (v * p).ceil() / p,
+        "<=" | "<" => (v * p).floor() / p,
+        _ => (v * p).round() / p,
+    };
+    fmt_num_lang(v, exact(v).unwrap_or(most), cx.cat.lang)
 }
 
 /// A word or list item of a file in the language of the window.
@@ -125,7 +159,7 @@ fn own(f: &CountryField) -> Option<&CountryValue> {
 
 fn own_text(f: &CountryField, cx: &Cx) -> String {
     match own(f).map(|v| &v.value) {
-        Some(Val::Num(x)) => num(*x, f.field, cx),
+        Some(Val::Num(x)) => num(*x, "", f.field, cx),
         Some(Val::Word(w)) => w.clone(),
         Some(Val::List(l)) => l.join("; "),
         None => String::new(),
@@ -133,10 +167,11 @@ fn own_text(f: &CountryField, cx: &Cx) -> String {
 }
 
 fn load(m: &Model, topic: Topic) -> Result<Data, ddc_model::Error> {
-    let mut d = Data { country: m.project_country()?, fields: vec![] };
+    let mut d = Data { country: m.project_country()?, ..Data::default() };
     for f in topic.fields() {
         d.fields.push(m.country_field(f.key)?);
     }
+    d.note = lack_note(&d.country, topic, &d.fields);
     Ok(d)
 }
 
@@ -207,6 +242,10 @@ fn body(ui: &mut egui::Ui, cx: &Cx, w: &mut CountryValues, acts: &mut Vec<Act>) 
     cx.text(ui, &cx.cat.t("hvac_values.intro"), s.text_secondary);
     if data.country.is_empty() {
         cx.text(ui, &cx.cat.t("country.no_country"), s.text_secondary);
+    }
+    if let Some(k) = data.note {
+        let section = cx.cat.t(&format!("country.topic.{}", Topic::Structure.name()));
+        cx.text(ui, &cx.cat.tf(k, &[("section", &section)]), s.warning);
     }
     ui.separator();
     egui::ScrollArea::vertical().id_salt(("country_values", w.topic)).auto_shrink([false, false]).show(ui, |ui| {
@@ -309,7 +348,7 @@ fn typed(text: &str, f: &CountryField, cx: &Cx) -> Result<Option<Act>, String> {
     let v = match f.field.shape {
         Shape::Num(lo, hi) => {
             let range = || {
-                let (min, max) = (num(lo, f.field, cx), num(hi, f.field, cx));
+                let (min, max) = (num(lo, ">=", f.field, cx), num(hi, "<=", f.field, cx));
                 let unit = unit_name(f.field, cx);
                 let args = [("name", name.as_str()), ("min", &min), ("max", &max), ("unit", &unit)];
                 cx.cat.tf("hvac_values.bad", &args).trim_end().to_string()
@@ -344,13 +383,29 @@ fn sign(v: &CountryValue) -> &'static str {
     }
 }
 
+fn unit_is_inch(f: &Field, cx: &Cx) -> bool {
+    unit(f.unit, cx.units).2 == "country.unit.in"
+}
+
+fn printed_digits(x: f64) -> usize {
+    (0..4usize).find(|d| (x * 10f64.powi(*d as i32)).fract() == 0.0).unwrap_or(4)
+}
+
 fn value_text(v: &CountryValue, f: &Field, cx: &Cx) -> String {
     let name = unit_name(f, cx);
     let unit = |t: String| if name.is_empty() { t } else { format!("{t}\u{a0}{name}") };
     match &v.value {
         Val::Num(x) => match v.to {
-            Some(t) => unit(format!("{}\u{2013}{}", num(*x, f, cx), num(t, f, cx))),
-            None => format!("{}{}", sign(v), unit(num(*x, f, cx))),
+            Some(t) => unit(format!("{}\u{2013}{}", num(*x, ">=", f, cx), num(t, "<=", f, cx))),
+            None => {
+                let inch = unit_is_inch(f, cx);
+                // the source's own inches, which the stored metres only come near to
+                let n = match v.orig.as_ref().filter(|o| inch && o.unit == "in") {
+                    Some(o) => fmt_num_lang(o.value, printed_digits(o.value), cx.cat.lang),
+                    None => num(*x, &v.bound, f, cx),
+                };
+                format!("{}{}", sign(v), unit(n))
+            }
         },
         Val::Word(w) => format!("{}{}", sign(v), word(w, cx.cat)),
         // the numbers of a list are printed as the source has them
