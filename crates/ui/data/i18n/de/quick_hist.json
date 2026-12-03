@@ -83,6 +83,7 @@
  "quick.hud.area": "Fläche",
  "quick.hud.name": "Name",
  "quick.hud.close": "Ausblenden",
+ "quick.hud.all": "Alle Befehle für die Auswahl",
  "quick.hud.bad": "Der Wert „{v}“ kann nicht gelesen werden",
  "quick.menu.repeat": "Wiederholen: {cmd}",
  "quick.menu.enter": "Enter",
