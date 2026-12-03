@@ -1,6 +1,6 @@
 {
  "welcome.lead": "Crie um modelo, abra um projeto ou importe um ficheiro.",
- "welcome.new_sub": "Unidades e modelo",
+ "welcome.new_sub": "Modelo vazio, métrico ou imperial",
  "welcome.open_sub": "Ficheiro de projeto",
  "welcome.import": "Importar",
  "welcome.tutorial": "Primeiros passos: um tutorial guiado curto",
@@ -16,7 +16,7 @@
  "plan.hint.click": "Clique no primeiro ponto e depois nos seguintes",
  "plan.hint.typed": "Escreva um comprimento e prima Enter; acrescente <ângulo para uma direção (6000 <0)",
  "plan.hint.keys": "Tab: próximo ajuste · C: fechar o contorno · Esc: terminar",
- "plan.hint.room": "Ou descreva o projeto na aba «Gerar» ou «Chat» e a IA constrói o modelo",
+ "plan.hint.room": "Primeira vez? Ajuda, Primeiros passos leva da primeira parede à cobertura",
  "plan.hint.nav": "Roda: zoom · Botão do meio: deslocar · Ctrl+K: todos os comandos",
  "start.tutorial": "Primeiros passos",
  "start.tutorial_sub": "Um tutorial guiado curto: as suas primeiras paredes",
