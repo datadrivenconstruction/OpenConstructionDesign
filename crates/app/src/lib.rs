@@ -260,8 +260,7 @@ pub mod win_geom;
 
 use std::sync::atomic::{AtomicBool, Ordering};
 
-// English until a language is set. Unit tests start in Russian, two of them assert it.
-static UI_RU: AtomicBool = AtomicBool::new(cfg!(test));
+static UI_RU: AtomicBool = AtomicBool::new(true);
 
 /// UI language for strings outside the shell (sketch and mass modes, command status).
 pub fn set_ui_lang(l: ddc_ui::i18n::Lang) {
