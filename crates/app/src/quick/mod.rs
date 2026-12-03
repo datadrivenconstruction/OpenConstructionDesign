@@ -776,13 +776,16 @@ mod tests {
         let mut frame = |a: &mut EditorApp, focus: bool, enter: bool| -> Vec<String> {
             let mut events = vec![];
             if enter {
-                events.push(egui::Event::Key {
-                    key: egui::Key::Enter,
-                    physical_key: None,
-                    pressed: true,
-                    repeat: false,
-                    modifiers: egui::Modifiers::NONE,
-                });
+                // pressed and let go: a key still down would make the next press a repeat
+                for pressed in [true, false] {
+                    events.push(egui::Event::Key {
+                        key: egui::Key::Enter,
+                        physical_key: None,
+                        pressed,
+                        repeat: false,
+                        modifiers: egui::Modifiers::NONE,
+                    });
+                }
             }
             let mut fire = vec![];
             let _ = ctx.run(egui::RawInput { events, ..Default::default() }, |c| {

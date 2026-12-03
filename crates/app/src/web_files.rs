@@ -196,9 +196,9 @@ mod tests {
         assert!(ed.draft_saved(mark));
         assert!(ed.is_dirty());
         // a draft of another model says nothing about this one
-        let mut other = crate::editor::Editor::start_project().unwrap();
-        other.commit_walls(vec![(v2(0.0, 0.0), v2(5.0, 0.0))]);
-        assert!(other.is_dirty() && !other.draft_saved(mark) && other.is_dirty());
+        ed.new_project().unwrap();
+        ed.commit_walls(vec![(v2(0.0, 0.0), v2(5.0, 0.0))]);
+        assert!(ed.is_dirty() && !ed.draft_saved(mark) && ed.is_dirty());
     }
 
     /// The page tells the editor; an older editor without the call still saves.
