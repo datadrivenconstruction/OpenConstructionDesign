@@ -393,13 +393,24 @@ fn distribute_plan(
     Ok((n, out))
 }
 
-fn lift_one(db: &Connection, s: &mut Snapshots, t: Target, dz: f64) -> Result<(), Error> {
+fn lift_one(
+    db: &Connection,
+    s: &mut Snapshots,
+    t: Target,
+    all: &[Target],
+    dz: f64,
+) -> Result<(), Error> {
     save(db, s, t)?;
     match t {
         Target::Solid(id) => crate::solids::lift(db, id, dz)?,
         Target::Mass(id) => s.push(crate::mass::shift_in(db, id, (0.0, 0.0, dz))?),
         Target::Topo(id) => crate::topo::lift_in(db, id, dz)?,
-        _ => return me(ModifyError::Unsupported("vertical move", t)),
+        Target::Wall(_) => {
+            return invalid(
+                "array on a face: the face is not level and a wall stands on its level; array it                  on a level face, or copy it and lift the copies with a move by z",
+            )
+        }
+        _ => super::z::raise_held(db, t, all, dz)?,
     }
     Ok(())
 }
@@ -455,8 +466,8 @@ impl Model {
         surface_preview(face, nu, nv)
     }
 
-    /// Array on a planar face. Copies move in plan and, for solids, masses and terrains, in
-    /// height; other kinds are refused when the face is not level. One undo step.
+    /// Array on a planar face. Copies move in plan and in height as `lift_elements` lifts them;
+    /// a face that is not level refuses walls and what has no height of its own. One undo step.
     pub fn array_surface(
         &mut self,
         ts: &[Target],
@@ -465,7 +476,10 @@ impl Model {
         nv: GridDiv,
         orient: SurfaceUp,
     ) -> Result<Vec<Target>, Error> {
-        self.modify("array_surface", |db, s| {
+        // level-hosted copies need the derived tables redone, as in `lift_elements`
+        let body = |t: &Target| matches!(t, Target::Solid(_) | Target::Mass(_) | Target::Topo(_));
+        let kind = if ts.iter().all(body) { "array_surface" } else { "wall_array_surface" };
+        self.modify(kind, |db, s| {
             validate(db, ts)?;
             let pv = surface_preview(face, nu, nv)?;
             let n = pv.placements[0].normal;
@@ -481,8 +495,8 @@ impl Model {
                 let dz = p.pos[2] - p0[2];
                 let copies = apply(db, s, ts, Xf::translate(d), true)?;
                 if dz.abs() > EDGE {
-                    for &t in &copies {
-                        lift_one(db, s, t, dz)?;
+                    for &t in &ordered(&copies) {
+                        lift_one(db, s, t, &copies, dz)?;
                     }
                 }
                 out.extend(copies);
@@ -794,6 +808,66 @@ mod tests {
                 SurfaceUp::Normal
             )
             .is_err());
+    }
+
+    #[test]
+    fn surface_grid_on_a_slope_lifts_level_hosted_kinds_and_undoes() {
+        let face = PatternFace {
+            origin: [0.0, 0.0, 0.0],
+            u: [6.0, 0.0, 3.0],
+            v: [0.0, 4.0, 0.0],
+        };
+        let mut f = fx();
+        let footing = f
+            .m
+            .add_footing(&crate::FootingSpec {
+                level: f.lv,
+                column: None,
+                at: (0.0, 0.0),
+                rotation: 0.0,
+                round: false,
+                steps: vec![crate::FootingStep { w: 1.0, l: 1.0, h: 0.5 }],
+                top_offset: 0.25,
+                material: "C".into(),
+            })
+            .unwrap();
+        let w = f.wall((0.0, 0.0), (1.0, 0.0));
+        let rows = |f: &Fx| -> Vec<(f64, f64, f64)> {
+            let mut st =
+                f.m.sql().prepare("SELECT x,y,top_offset FROM iso_footing ORDER BY id").unwrap();
+            let v = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).unwrap();
+            v.map(Result::unwrap).collect()
+        };
+        let before = rows(&f);
+        let grid = (GridDiv::Count(3), GridDiv::Count(2));
+        let out = f
+            .m
+            .array_surface(&[Target::Footing(footing)], &face, grid.0, grid.1, SurfaceUp::Up)
+            .unwrap();
+        assert_eq!(out.len(), 5);
+        let all = rows(&f);
+        assert_eq!(all.len(), 6);
+        assert_eq!(all[0], before[0], "the source stays");
+        for (x, _, top) in &all {
+            assert!(near(*top, 0.25 + x / 2.0), "{x} {top}");
+        }
+        f.m.undo().unwrap();
+        assert_eq!(rows(&f), before);
+        // the refusal for a wall says why and what to do; nothing is left behind
+        let walls = f.count("wall");
+        let e = f
+            .m
+            .array_surface(
+                &[Target::Footing(footing), Target::Wall(w)],
+                &face,
+                grid.0,
+                grid.1,
+                SurfaceUp::Up,
+            )
+            .unwrap_err()
+            .to_string();
+        assert!(e.contains("not level") && e.contains("lift the copies"), "{e}");
+        assert_eq!((f.count("wall"), rows(&f)), (walls, before));
     }
 
     #[test]
