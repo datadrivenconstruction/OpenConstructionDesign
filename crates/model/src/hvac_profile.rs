@@ -268,7 +268,7 @@ pub struct HvacValue {
     /// Key of a remark; empty for none.
     pub note: String,
     pub layer: Layer,
-    /// Country, state, region or station id; empty for a typed value.
+    /// Id of the country, state or region, or the name of the station; empty for a typed value.
     pub origin: String,
     pub status: Status,
     pub source: Option<HvacSource>,

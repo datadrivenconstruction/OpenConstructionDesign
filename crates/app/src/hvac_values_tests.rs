@@ -127,6 +127,7 @@ fn a_station_fills_both_outdoor_temperatures_and_credits_its_source() {
         let f = app.ed.model.hvac_field(key).unwrap();
         let v = own(&f).unwrap();
         assert_eq!((v.value, v.status), (want, Status::Computed));
+        assert_eq!(v.origin, st.name);
         assert!(origin_text(v, &cat).contains(&st.name));
         assert!(!v.source.as_ref().unwrap().attribution.is_empty());
     }
