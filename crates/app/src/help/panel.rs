@@ -247,22 +247,7 @@ pub fn show(
                         acts.push(Act::Run(id.into()));
                     }
                 }
-                for (key, url) in LINKS {
-                    let parts = ChipParts {
-                        icon: "help".into(),
-                        label: cat.t(key),
-                        keys: String::new(),
-                        enabled: true,
-                        reason: String::new(),
-                    };
-                    if chip(ui, &th, &parts) {
-                        acts.push(Act::Open(url));
-                    }
-                }
             });
-            if !ddc_ui::help::has_help(cat.lang) {
-                ui.label(th.rich(Role::Caption, &cat.t("help_nav.help.english_only")));
-            }
             ui.separator();
             let h = ui.available_height();
             let list_w = layout::PROP_KEY_MAX + layout::PROP_KEY_MIN;
