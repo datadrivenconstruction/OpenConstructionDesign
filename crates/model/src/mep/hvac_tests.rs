@@ -311,6 +311,7 @@ fn a_route_from_a_run_of_another_system_is_refused_with_both_names() {
         bad += usize::from(!ok);
         all.push(format!("run {run}, {len:.3} m, {:?}, {:?}: {what}", spec.section, spec.pts()));
     }
+    assert!(all.iter().any(|l| l.contains("too short for a branch")), "{all:?}");
     assert!(!all.is_empty() && bad == 0, "{bad} of {} runs:
 {}", all.len(), all.join("
 "));
