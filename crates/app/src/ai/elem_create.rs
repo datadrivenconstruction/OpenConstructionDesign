@@ -75,7 +75,7 @@ pub fn fields(word: &str) -> Option<J> {
             "type rebar type name or diameter in mm as text", "mark",
             "long: pos bottom|top|sides|corners|perimeter (bottom), count (4), shape 00|11|21 (00), hooks [deg,deg] of 0|90|135|180, leg (0)",
             "stirrup: spacing (0.2) or count, hook deg (135)",
-            "area: faces both|top|bottom (both), angle radians (0), spacing (0.2), minor_type, minor_spacing",
+            "area: faces both|top|bottom (both), angle degrees (0), spacing (0.2), minor_type, minor_spacing",
             "free: a [x,y,z], b [x,y,z] in the axes of the host, hooks",
         ],
         "anno" => &[
@@ -275,7 +275,7 @@ fn rebar_set(m: &Model, o: &J) -> Result<RebarSetSpec, Error> {
             let spacing = num("spacing", 0.2)?;
             RebarLayout::Area {
                 faces: RebarFaces::parse(w).ok_or_else(|| unknown("faces", w, "both, top, bottom"))?,
-                angle: f(o, "angle", 0.0).map_err(Error::Invalid)?,
+                angle: f(o, "angle", 0.0).map_err(Error::Invalid)?.to_radians(),
                 spacing,
                 minor_type: rebar_type(m, o, "minor_type")?.unwrap_or(rtype),
                 minor_spacing: num("minor_spacing", spacing)?,

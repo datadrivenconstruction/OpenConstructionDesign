@@ -296,6 +296,16 @@ pub(super) fn added_of(r: (u32, (usize, usize, usize)), created: Vec<String>) ->
     }
 }
 
+/// Names what the item left out, so that the caller does not take it for changed.
+pub(super) fn note_skips(c: &Core, out: &mut Added) {
+    const SHOWN: usize = 20;
+    let Some(l) = c.plan.skips.get(&out.id) else { return };
+    out.skipped = l.iter().take(SHOWN).map(|s| format!("{}:{}: {}", s.cat, s.id, fmt::text(&s.why))).collect();
+    if l.len() > SHOWN {
+        out.skipped.push(format!("and {} more", l.len() - SHOWN));
+    }
+}
+
 pub(super) fn f(o: &J, k: &str, default: f64) -> Result<f64, String> {
     match &o[k] {
         J::Null => Ok(default),
