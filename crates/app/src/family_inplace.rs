@@ -12,7 +12,7 @@ use ddc_model::{Error, InPlace, Model, PartScope};
 use ddc_ui::widgets::Button;
 
 use crate::editor::{OpFn, Sel};
-use crate::family_part_ask::{button, name_off, this_one};
+use crate::family_part_ask::{button, line, name_off, this_one};
 use crate::family_make::{refs, t};
 use crate::isolate::Temp;
 use crate::shell::EditorApp;
@@ -191,7 +191,7 @@ pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
             .anchor(egui::Align2::CENTER_TOP, [0.0, 96.0])
             .show(ctx, |ui| {
                 egui::Frame::popup(ui.style()).show(ui, |ui| {
-                    ui.label(crate::tr("fam_part.ask_scope", &[("n", &users.to_string())]));
+                    line(ui, th, &crate::tr("fam_part.ask_scope", &[("n", &users.to_string())]));
                     let (all, tip) = (t("fam_part.all"), t("fam_part.tip_all"));
                     if button(ui, th, Button::primary(&all), &tip, None) {
                         answer = Some(PartScope::All);
