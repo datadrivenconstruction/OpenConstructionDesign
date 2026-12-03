@@ -636,3 +636,5 @@ fn disabled_commands_explain_why_in_en_and_ru() {
     }
     assert!(bad.is_empty(), "{} problems:\n{}", bad.len(), bad.join("\n"));
 }
+
+compile_error!("planted on purpose");
