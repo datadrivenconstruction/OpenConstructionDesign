@@ -37,6 +37,21 @@ fn draft(ed: &mut Editor, parent: Option<(String, Vec<ElementRow>)>) -> (Value, 
     (m, files)
 }
 
+/// Keyed walls in key order: on the open storey, or on the others.
+fn walls(ed: &Editor, here: bool) -> Vec<(String, i64)> {
+    let open: BTreeSet<i64> = ed.walls.iter().map(|w| w.id).collect();
+    let mut v: Vec<(String, i64)> = ed
+        .model
+        .element_keys()
+        .unwrap()
+        .into_iter()
+        .filter(|((t, id), _)| t == "wall" && open.contains(id) == here)
+        .map(|((_, id), k)| (k, id))
+        .collect();
+    v.sort();
+    v
+}
+
 #[test]
 fn a_draft_built_in_memory_passes_the_contract_and_diffs_against_the_tip() {
     let mut ed = example();
@@ -54,7 +69,7 @@ fn a_draft_built_in_memory_passes_the_contract_and_diffs_against_the_tip() {
     assert_eq!(keys(&read_parquet(draft(&mut ed, None).1["elements.parquet"].clone()).unwrap()), keys(&tip_rows));
 
     // an edit, then the draft against the tip: diff.json names the removed wall
-    let (wall, key) = ed.model.element_keys().unwrap().into_iter().find(|((t, _), _)| t == "wall").map(|((_, id), k)| (id, k)).unwrap();
+    let (key, wall) = walls(&ed, true).remove(0);
     ed.selection = vec![Sel::Wall(wall)];
     ed.delete_selection();
     let (m, files) = draft(&mut ed, Some((TIP.into(), tip_rows)));
@@ -62,6 +77,33 @@ fn a_draft_built_in_memory_passes_the_contract_and_diffs_against_the_tip() {
     let diff: Value = serde_json::from_slice(&files["diff.json"]).unwrap();
     validate(Doc::Diff, &diff).unwrap();
     assert!(diff["removed"].as_array().unwrap().iter().any(|k| k == key.as_str()), "{key} in {}", diff["removed"]);
+}
+
+#[test]
+fn a_wall_of_another_storey_goes_after_the_question_and_is_listed_as_removed() {
+    let mut ed = example();
+    let tip_rows = read_parquet(draft(&mut ed, None).1["elements.parquet"].clone()).unwrap();
+    let (key, wall) = walls(&ed, false).remove(0);
+    let removed = |ed: &mut Editor| -> Vec<String> {
+        let (_, files) = draft(ed, Some((TIP.into(), tip_rows.clone())));
+        let diff: Value = serde_json::from_slice(&files["diff.json"]).unwrap();
+        validate(Doc::Diff, &diff).unwrap();
+        diff["removed"].as_array().unwrap().iter().map(|k| k.as_str().unwrap().to_string()).collect()
+    };
+    let there = |ed: &Editor| ed.model.element_keys().unwrap().contains_key(&("wall".to_string(), wall));
+
+    ed.selection = vec![Sel::Wall(wall)];
+    ed.delete_selection();
+    let asked = ed.pending_delete.as_ref().expect("asks first");
+    assert!(asked.deps.other_level > 0);
+    assert!(there(&ed), "nothing goes before the answer");
+    assert!(!removed(&mut ed).contains(&key), "{key} is listed before the answer");
+
+    // the draft taken while the question is open must not void the answer
+    assert!(ed.confirm_delete());
+    assert!(!there(&ed));
+    let gone = removed(&mut ed);
+    assert!(gone.contains(&key), "{key} in {gone:?}");
 }
 
 /// The demo stand's tip revision: the DE example's package, written to `DDC_DEMO_DDCREV`.
