@@ -415,4 +415,50 @@ mod tests {
             }
         }
     }
+
+    fn kbd(key: egui::Key) -> Vec<egui::Event> {
+        let e = |pressed| egui::Event::Key {
+            key,
+            physical_key: Some(key),
+            pressed,
+            repeat: false,
+            modifiers: egui::Modifiers::NONE,
+        };
+        vec![e(true), e(false)]
+    }
+
+    /// Tab until the wanted control has the focus: the index-th with that label.
+    fn tab_to(b: &mut Bar, label: &str, nth: usize) {
+        let mut seen = vec![];
+        for _ in 0..120 {
+            b.pass(kbd(egui::Key::Tab));
+            let p = b.pass(vec![]);
+            let Some(f) = b.ctx.memory(|m| m.focused()) else { continue };
+            let Some(c) = p.controls.iter().find(|c| c.id == f.value()) else { continue };
+            seen.push(c.label.clone());
+            let mut same: Vec<_> = p.controls.iter().filter(|x| x.label == label).collect();
+            same.sort_by(|x, y| x.rect.top().total_cmp(&y.rect.top()));
+            if same.get(nth).is_some_and(|x| x.id == c.id) {
+                return;
+            }
+        }
+        panic!("Tab never reached {nth} of {label}: {seen:?}");
+    }
+
+    #[test]
+    fn tbkeys_task_list_by_keyboard() {
+        let mut b = Bar::new(Lang::En);
+        let more = b.a.sh.cat.plural("sb.tasks.more", 1);
+        tab_to(&mut b, &more, 0);
+        b.pass(kbd(egui::Key::Enter));
+        b.pass(vec![]);
+        assert!(is_open(&b.ctx), "Enter opens the list");
+        let cancel = b.a.sh.cat.t("job.cancel");
+        tab_to(&mut b, &cancel, 1);
+        b.pass(kbd(egui::Key::Enter));
+        b.pass(vec![]);
+        assert!(cancelled(), "Enter cancels the second task");
+        let j = b.a.import_job.as_ref().expect("the import goes on");
+        assert!(!j.cancel.load(Ordering::Relaxed));
+    }
 }
