@@ -83,6 +83,7 @@
  "quick.hud.area": "면적",
  "quick.hud.name": "이름",
  "quick.hud.close": "숨기기",
+ "quick.hud.all": "선택 항목의 모든 명령",
  "quick.hud.bad": "“{v}” 값을 읽을 수 없습니다",
  "quick.menu.repeat": "반복: {cmd}",
  "quick.menu.enter": "Enter",

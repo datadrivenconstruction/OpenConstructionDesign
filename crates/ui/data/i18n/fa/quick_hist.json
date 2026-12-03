@@ -83,6 +83,7 @@
  "quick.hud.area": "مساحت",
  "quick.hud.name": "نام",
  "quick.hud.close": "پنهان",
+ "quick.hud.all": "همه فرمان‌ها برای انتخاب",
  "quick.hud.bad": "مقدار «{v}» خوانده نشد",
  "quick.menu.repeat": "تکرار: {cmd}",
  "quick.menu.enter": "Enter",

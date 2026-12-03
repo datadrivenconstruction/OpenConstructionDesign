@@ -83,6 +83,7 @@
  "quick.hud.area": "رقبہ",
  "quick.hud.name": "نام",
  "quick.hud.close": "چھپائیں",
+ "quick.hud.all": "منتخب کے لیے تمام کمانڈز",
  "quick.hud.bad": "قدر “{v}” پڑھی نہیں جا سکتی",
  "quick.menu.repeat": "دہرائیں: {cmd}",
  "quick.menu.enter": "درج کریں",

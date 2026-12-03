@@ -83,6 +83,7 @@
  "quick.hud.area": "Maydon",
  "quick.hud.name": "Nomi",
  "quick.hud.close": "Yashirish",
+ "quick.hud.all": "Tanlov uchun barcha buyruqlar",
  "quick.hud.bad": "“{v}” qiymatini o'qib bo'lmaydi",
  "quick.menu.repeat": "Takrorlash: {cmd}",
  "quick.menu.enter": "Enter",

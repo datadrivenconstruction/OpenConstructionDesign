@@ -83,6 +83,7 @@
  "quick.hud.area": "Luas",
  "quick.hud.name": "Nama",
  "quick.hud.close": "Sembunyikan",
+ "quick.hud.all": "Semua perintah untuk pilihan",
  "quick.hud.bad": "Nilai “{v}” tidak dapat dibaca",
  "quick.menu.repeat": "Ulangi: {cmd}",
  "quick.menu.enter": "Enter",

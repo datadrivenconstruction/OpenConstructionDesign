@@ -83,6 +83,7 @@
  "quick.hud.area": "Pinta-ala",
  "quick.hud.name": "Nimi",
  "quick.hud.close": "Piilota",
+ "quick.hud.all": "Kaikki valinnan komennot",
  "quick.hud.bad": "Arvoa ”{v}” ei voi lukea",
  "quick.menu.repeat": "Toista: {cmd}",
  "quick.menu.enter": "Syötä",

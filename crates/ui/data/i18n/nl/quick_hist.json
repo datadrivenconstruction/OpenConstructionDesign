@@ -83,6 +83,7 @@
  "quick.hud.area": "Oppervlakte",
  "quick.hud.name": "Naam",
  "quick.hud.close": "Verbergen",
+ "quick.hud.all": "Alle opdrachten voor de selectie",
  "quick.hud.bad": "De waarde “{v}” kan niet worden gelezen",
  "quick.menu.repeat": "Herhalen: {cmd}",
  "quick.menu.enter": "Invoer",

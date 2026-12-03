@@ -83,6 +83,7 @@
  "quick.hud.area": "Pole",
  "quick.hud.name": "Nazwa",
  "quick.hud.close": "Ukryj",
+ "quick.hud.all": "Wszystkie polecenia dla zaznaczenia",
  "quick.hud.bad": "Nie można odczytać wartości „{v}”",
  "quick.menu.repeat": "Powtórz: {cmd}",
  "quick.menu.enter": "Enter",

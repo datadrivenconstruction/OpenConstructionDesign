@@ -83,6 +83,7 @@
  "quick.hud.area": "שטח",
  "quick.hud.name": "שם",
  "quick.hud.close": "הסתרה",
+ "quick.hud.all": "כל הפקודות עבור הבחירה",
  "quick.hud.bad": "לא ניתן לקרוא את הערך “{v}”",
  "quick.menu.repeat": "חזרה על: {cmd}",
  "quick.menu.enter": "Enter",

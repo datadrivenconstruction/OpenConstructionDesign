@@ -83,6 +83,7 @@
  "quick.hud.area": "Аянт",
  "quick.hud.name": "Аты",
  "quick.hud.close": "Жашыруу",
+ "quick.hud.all": "Тандоо үчүн бардык буйруктар",
  "quick.hud.bad": "“{v}” маанисин окуу мүмкүн эмес",
  "quick.menu.repeat": "Кайталоо: {cmd}",
  "quick.menu.enter": "Enter",

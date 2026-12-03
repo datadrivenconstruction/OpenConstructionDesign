@@ -83,6 +83,7 @@
  "quick.hud.area": "Аудан",
  "quick.hud.name": "Атауы",
  "quick.hud.close": "Жасыру",
+ "quick.hud.all": "Таңдауға арналған барлық пәрмендер",
  "quick.hud.bad": "“{v}” мәнін оқу мүмкін емес",
  "quick.menu.repeat": "Қайталау: {cmd}",
  "quick.menu.enter": "Enter",

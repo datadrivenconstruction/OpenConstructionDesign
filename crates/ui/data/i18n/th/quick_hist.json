@@ -83,6 +83,7 @@
  "quick.hud.area": "พื้นที่",
  "quick.hud.name": "ชื่อ",
  "quick.hud.close": "ซ่อน",
+ "quick.hud.all": "คำสั่งทั้งหมดสำหรับส่วนที่เลือก",
  "quick.hud.bad": "อ่านค่า “{v}” ไม่ได้",
  "quick.menu.repeat": "ทำซ้ำ: {cmd}",
  "quick.menu.enter": "Enter",

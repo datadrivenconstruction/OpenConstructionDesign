@@ -83,6 +83,7 @@
  "quick.hud.area": "Lawak",
  "quick.hud.name": "Pangalan",
  "quick.hud.close": "Itago",
+ "quick.hud.all": "Lahat ng command para sa napili",
  "quick.hud.bad": "Hindi mabasa ang halagang “{v}”",
  "quick.menu.repeat": "Ulitin: {cmd}",
  "quick.menu.enter": "Ipasok",

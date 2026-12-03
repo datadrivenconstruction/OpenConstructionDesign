@@ -83,6 +83,7 @@
  "quick.hud.area": "Površina",
  "quick.hud.name": "Naziv",
  "quick.hud.close": "Sakrij",
+ "quick.hud.all": "Sve naredbe za odabir",
  "quick.hud.bad": "Ne mogu pročitati vrijednost “{v}”",
  "quick.menu.repeat": "Ponovi: {cmd}",
  "quick.menu.enter": "Enter",

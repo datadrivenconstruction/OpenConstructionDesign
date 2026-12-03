@@ -83,6 +83,7 @@
  "quick.hud.area": "Εμβαδόν",
  "quick.hud.name": "Όνομα",
  "quick.hud.close": "Απόκρυψη",
+ "quick.hud.all": "Όλες οι εντολές για την επιλογή",
  "quick.hud.bad": "Δεν είναι δυνατή η ανάγνωση της τιμής “{v}”",
  "quick.menu.repeat": "Επανάληψη: {cmd}",
  "quick.menu.enter": "Enter",

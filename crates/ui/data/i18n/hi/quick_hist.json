@@ -83,6 +83,7 @@
  "quick.hud.area": "क्षेत्रफल",
  "quick.hud.name": "नाम",
  "quick.hud.close": "छिपाएँ",
+ "quick.hud.all": "चयन के लिए सभी कमांड",
  "quick.hud.bad": "मान “{v}” पढ़ा नहीं जा सकता",
  "quick.menu.repeat": "दोहराएँ: {cmd}",
  "quick.menu.enter": "Enter",

@@ -83,6 +83,7 @@
  "quick.hud.area": "Pindala",
  "quick.hud.name": "Nimi",
  "quick.hud.close": "Peida",
+ "quick.hud.all": "Kõik valiku käsud",
  "quick.hud.bad": "Väärtust “{v}” ei saa lugeda",
  "quick.menu.repeat": "Korda: {cmd}",
  "quick.menu.enter": "Sisesta",

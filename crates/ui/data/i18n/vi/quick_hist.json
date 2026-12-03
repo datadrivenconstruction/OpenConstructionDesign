@@ -83,6 +83,7 @@
  "quick.hud.area": "Diện tích",
  "quick.hud.name": "Tên",
  "quick.hud.close": "Ẩn",
+ "quick.hud.all": "Mọi lệnh cho vùng chọn",
  "quick.hud.bad": "Không đọc được giá trị “{v}”",
  "quick.menu.repeat": "Lặp lại: {cmd}",
  "quick.menu.enter": "Enter",

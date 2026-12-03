@@ -83,6 +83,7 @@
  "quick.hud.area": "Alan",
  "quick.hud.name": "Ad",
  "quick.hud.close": "Gizle",
+ "quick.hud.all": "Seçim için tüm komutlar",
  "quick.hud.bad": "“{v}” değeri okunamıyor",
  "quick.menu.repeat": "Yinele: {cmd}",
  "quick.menu.enter": "Enter",

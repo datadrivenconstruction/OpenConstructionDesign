@@ -83,6 +83,7 @@
  "quick.hud.area": "Площ",
  "quick.hud.name": "Име",
  "quick.hud.close": "Скрий",
+ "quick.hud.all": "Всички команди за избраното",
  "quick.hud.bad": "Стойността „{v}“ не може да се прочете",
  "quick.menu.repeat": "Повтори: {cmd}",
  "quick.menu.enter": "Enter",

@@ -83,6 +83,7 @@
  "quick.hud.area": "Plocha",
  "quick.hud.name": "Název",
  "quick.hud.close": "Skrýt",
+ "quick.hud.all": "Všechny příkazy pro výběr",
  "quick.hud.bad": "Hodnotu „{v}“ nelze přečíst",
  "quick.menu.repeat": "Opakovat: {cmd}",
  "quick.menu.enter": "Enter",

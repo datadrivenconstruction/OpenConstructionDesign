@@ -83,6 +83,7 @@
  "quick.hud.area": "Areal",
  "quick.hud.name": "Navn",
  "quick.hud.close": "Skjul",
+ "quick.hud.all": "Alle kommandoer for markeringen",
  "quick.hud.bad": "Kan ikke læse værdien “{v}”",
  "quick.menu.repeat": "Gentag: {cmd}",
  "quick.menu.enter": "Enter",

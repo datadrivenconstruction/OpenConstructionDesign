@@ -83,6 +83,7 @@
  "quick.hud.area": "ক্ষেত্রফল",
  "quick.hud.name": "নাম",
  "quick.hud.close": "লুকান",
+ "quick.hud.all": "নির্বাচনের জন্য সব কমান্ড",
  "quick.hud.bad": "মান “{v}” পড়া যায়নি",
  "quick.menu.repeat": "পুনরাবৃত্তি: {cmd}",
  "quick.menu.enter": "Enter",

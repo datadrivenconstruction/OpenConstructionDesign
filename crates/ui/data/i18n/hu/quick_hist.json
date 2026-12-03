@@ -83,6 +83,7 @@
  "quick.hud.area": "Felület",
  "quick.hud.name": "Név",
  "quick.hud.close": "Elrejtés",
+ "quick.hud.all": "Az összes parancs a kijelöléshez",
  "quick.hud.bad": "Nem olvasható az érték: „{v}”",
  "quick.menu.repeat": "Ismétlés: {cmd}",
  "quick.menu.enter": "Enter",

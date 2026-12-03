@@ -83,6 +83,7 @@
  "quick.hud.area": "Талбай",
  "quick.hud.name": "Нэр",
  "quick.hud.close": "Нуух",
+ "quick.hud.all": "Сонголтын бүх тушаал",
  "quick.hud.bad": "“{v}” утгыг уншиж чадахгүй байна",
  "quick.menu.repeat": "Давтах: {cmd}",
  "quick.menu.enter": "Enter",

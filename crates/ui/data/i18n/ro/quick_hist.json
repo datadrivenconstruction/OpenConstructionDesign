@@ -83,6 +83,7 @@
  "quick.hud.area": "Suprafață",
  "quick.hud.name": "Nume",
  "quick.hud.close": "Ascunde",
+ "quick.hud.all": "Toate comenzile pentru selecție",
  "quick.hud.bad": "Nu se poate citi valoarea „{v}”",
  "quick.menu.repeat": "Repetă: {cmd}",
  "quick.menu.enter": "Enter",

@@ -83,6 +83,7 @@
  "quick.hud.area": "Yta",
  "quick.hud.name": "Namn",
  "quick.hud.close": "Dölj",
+ "quick.hud.all": "Alla kommandon för markeringen",
  "quick.hud.bad": "Kan inte läsa värdet “{v}”",
  "quick.menu.repeat": "Upprepa: {cmd}",
  "quick.menu.enter": "Ange",

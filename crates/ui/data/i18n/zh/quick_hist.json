@@ -83,6 +83,7 @@
  "quick.hud.area": "面积",
  "quick.hud.name": "名称",
  "quick.hud.close": "隐藏",
+ "quick.hud.all": "所选内容的所有命令",
  "quick.hud.bad": "无法读取数值“{v}”",
  "quick.menu.repeat": "重复：{cmd}",
  "quick.menu.enter": "Enter",

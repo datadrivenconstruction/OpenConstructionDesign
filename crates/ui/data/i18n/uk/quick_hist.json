@@ -83,6 +83,7 @@
  "quick.hud.area": "Площа",
  "quick.hud.name": "Назва",
  "quick.hud.close": "Сховати",
+ "quick.hud.all": "Усі команди для вибраного",
  "quick.hud.bad": "Не вдалося прочитати значення «{v}»",
  "quick.menu.repeat": "Повторити: {cmd}",
  "quick.menu.enter": "Enter",
