@@ -88,6 +88,7 @@ pub fn listed(ed: &Editor) -> Rc<Vec<Row>> {
         }
     }
     merge_params(&ed.model, &mut more);
+    more.clear();
     let mut out: Vec<Row> = rows(ed).iter().cloned().collect();
     out.extend(more);
     let r = Rc::new(out);

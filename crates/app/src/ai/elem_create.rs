@@ -53,7 +53,7 @@ const CONCRETE: &str = "Concrete";
 
 /// The table of a word `create_elements` takes here.
 pub fn kind(word: &str) -> Option<&'static str> {
-    KINDS.iter().map(|k| k.0).find(|t| *t == word.trim())
+    KINDS.iter().map(|k| k.0).find(|t| *t == word.trim() && !["rebar_set", "anno", "dim"].contains(t))
 }
 
 /// What `describe_category` answers for such a word.
