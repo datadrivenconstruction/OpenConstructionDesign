@@ -9,7 +9,7 @@ use crate::jobs::{Job, Poll};
 use crate::ui_kit as kit;
 use ddc_model::{Model, ProjectLock, SnapInfo, TableDiff};
 use ddc_ui::notify::Level;
-use ddc_ui::theme::{control, icon_size, layout, ribbon, space, stroke, ControlSize, Role};
+use ddc_ui::theme::{control, icon_size, layout, space, stroke, ControlSize, Role};
 use ddc_ui::widgets::{self, Button, Tone};
 use egui::{self, RichText};
 use std::path::{Path, PathBuf};
@@ -1054,12 +1054,8 @@ impl EditorApp {
         let (c, th) = (&self.sh.cat, &self.sh.theme);
         let s = th.sem();
         let (mut review, mut later) = (false, false);
-        egui::Area::new(egui::Id::new("recover_banner"))
-            .anchor(
-                egui::Align2::CENTER_TOP,
-                egui::vec2(0.0, ribbon::TAB_H + space::XL),
-            )
-            .order(egui::Order::Foreground)
+        let view = self.chrome.fold.canvas;
+        crate::top_stack::area(ctx, view, "recover_banner")
             .show(ctx, |ui| {
                 egui::Frame::popup(ui.style())
                     .fill(s.bg_elevated)
@@ -1067,7 +1063,9 @@ impl EditorApp {
                     .corner_radius(th.radius("lg"))
                     .inner_margin(egui::Margin::symmetric(space::MD as i8, space::SM as i8))
                     .show(ui, |ui| {
-                        ui.horizontal(|ui| {
+                        let room = crate::top_stack::width(ctx, view, f32::INFINITY);
+                        ui.set_max_width(room);
+                        ui.horizontal_wrapped(|ui| {
                             let (ir, _) = ui.allocate_exact_size(
                                 egui::Vec2::splat(icon_size::MD),
                                 egui::Sense::hover(),
@@ -1082,7 +1080,7 @@ impl EditorApp {
                                 .layout_no_wrap(text.clone(), font.clone(), s.text_primary)
                                 .size()
                                 .x;
-                            let w = want.min(layout::DIALOG_CONFIRM);
+                            let w = want.min(layout::DIALOG_CONFIRM).min(room - icon_size::MD - space::LG);
                             let (tr, tresp) = ui.allocate_exact_size(
                                 egui::vec2(w, th.control_h(ControlSize::Medium)),
                                 egui::Sense::hover(),
