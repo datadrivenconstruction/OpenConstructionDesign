@@ -437,6 +437,82 @@ fn wizard_enter_confirms_only_on_the_last_step() {
     crate::ai::ui::modes::leave();
 }
 
+/// Centre of the last painted text equal to `t` (what is on top is painted last).
+fn at_text(p: &Probe, t: &str) -> egui::Pos2 {
+    let hit = p.spans.iter().rev().find(|s| s.0 == t);
+    hit.unwrap_or_else(|| panic!("{t:?} is not on screen")).1.center()
+}
+
+/// The first step asks for the language and the units: the system language comes first, then
+/// every language by name; both choices apply at once and are saved.
+#[test]
+fn wizard_first_step_sets_language_and_units() {
+    let path = temp_prefs("onb-basics");
+    let _ = std::fs::remove_file(&path);
+    let mut sh = Shell::new(Lang::En, SIZES[0]);
+    sh.on_modal = true;
+    sh.app.prefs.path = Some(path.clone());
+    sh.app.prefs.lang = "en".into();
+    sh.app.open_onboarding(onboard::STEP_FOCUS);
+    let p = sh.settle();
+    let at = at_text(&p, "Imperial");
+    sh.click(at);
+    assert_eq!(sh.app.prefs.start_units, "imperial");
+    assert_eq!(sh.app.ed.tool.units, crate::units::Units::Imperial);
+    let p = sh.settle();
+    let at = at_text(&p, "Metric");
+    sh.click(at);
+    assert_eq!(sh.app.ed.tool.units, crate::units::Units::Metric);
+    let p = sh.settle();
+    let at = at_text(&p, Lang::En.native_name());
+    let p = sh.click(at);
+    let sys = sh.app.sh.cat.t("settings.lang.auto");
+    let first = Lang::De.native_name();
+    assert!(at_text(&p, &sys).y < at_text(&p, first).y, "the system language leads the list");
+    let at = at_text(&p, &sys);
+    sh.click(at);
+    assert_eq!(sh.app.prefs.lang, "auto");
+    let back = Prefs::load_from(Some(path.clone()));
+    assert_eq!((back.lang.as_str(), back.start_units.as_str()), ("auto", "metric"));
+    let _ = std::fs::remove_file(&path);
+}
+
+/// Nothing is chosen on a fresh first step, so no card may look chosen: the focus ring waits
+/// for the first key. The check of a card is painted over its picture.
+#[test]
+fn wizard_cards_look_chosen_only_when_they_are() {
+    let mut sh = Shell::new(Lang::En, SIZES[0]);
+    sh.on_modal = true;
+    sh.app.prefs.focus.clear();
+    sh.app.open_onboarding(onboard::STEP_FOCUS);
+    let ring = sh.app.sh.theme.c("focus.ring");
+    let rings = |p: &Probe| {
+        let big = |r: &egui::epaint::RectShape| {
+            r.stroke.color == ring && r.rect.width() > 150.0 && r.rect.height() > 150.0
+        };
+        p.shapes.iter().filter(|s| matches!(s, egui::Shape::Rect(r) if big(r))).count()
+    };
+    let p = sh.settle();
+    assert_eq!(rings(&p), 0, "a card wears a ring before any key");
+    // the corner circles come after the last filled picture of their card
+    let circles: Vec<usize> = (0..p.shapes.len())
+        .filter(|i| matches!(&p.shapes[*i], egui::Shape::Circle(c) if (c.radius - 9.25).abs() < 0.01))
+        .collect();
+    assert_eq!(circles.len(), Focus::ALL.len());
+    for i in circles {
+        let egui::Shape::Circle(c) = &p.shapes[i] else { unreachable!() };
+        let hidden = p.shapes[i + 1..].iter().any(|s| {
+            matches!(s, egui::Shape::Rect(r) if r.fill.a() == 255 && r.rect.contains_rect(
+                egui::Rect::from_center_size(c.center, egui::Vec2::splat(18.0))))
+        });
+        assert!(!hidden, "a picture covers the check at {:?}", c.center);
+    }
+    sh.pass(key(egui::Key::Tab, egui::Modifiers::NONE));
+    sh.pass(key(egui::Key::Tab, egui::Modifiers::SHIFT));
+    let p = sh.settle();
+    assert_eq!(rings(&p), 1, "the keyboard shows where it is");
+}
+
 /// First start opens the wizard; Esc skips it and it stays away after a restart; the command
 /// opens it again; Enter on the last step («Start») finishes with every choice saved.
 #[test]

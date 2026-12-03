@@ -31,7 +31,7 @@ const THUMB_H: f32 = 108.0;
 const NEWS_MAX: usize = 5;
 
 /// Units chosen last on the start screen (`Prefs::start_units`); metric until chosen.
-fn units_of_pref(s: &str) -> Units {
+pub(super) fn units_of_pref(s: &str) -> Units {
     if s == "imperial" {
         Units::Imperial
     } else {
@@ -39,7 +39,7 @@ fn units_of_pref(s: &str) -> Units {
     }
 }
 
-fn pref_of_units(u: Units) -> &'static str {
+pub(super) fn pref_of_units(u: Units) -> &'static str {
     match u {
         Units::Metric => "metric",
         Units::Imperial => "imperial",
@@ -1412,6 +1412,45 @@ mod tests {
         assert_eq!((r.width(), r.height()), (100.0, 100.0));
         assert_eq!(r.center(), area.center());
         assert_eq!(fit_rect(area, Vec2::ZERO), area);
+    }
+
+    /// First start: the wizard lies over the start screen. Another language makes the empty
+    /// project again, and the start screen must still be there when the wizard is done.
+    #[test]
+    fn a_language_chosen_on_the_first_start_keeps_the_start_screen() {
+        let mut sh = crate::ai::ui::tests_modes::Shell::new(ddc_ui::Lang::En, (1280.0, 900.0));
+        sh.on_modal = true;
+        sh.app.prefs.lang = "en".into();
+        assert!(project_seam::new_project(&mut sh.app, None));
+        sh.app.open_start();
+        sh.app.open_onboarding(crate::shell::onboard::STEP_FOCUS);
+        sh.settle();
+        assert!(sh.app.chrome.start.open && sh.app.chrome.onboard.open);
+        let rev = sh.app.ed.revision;
+        sh.app.prefs.lang = "de".into();
+        sh.app.lang_changed();
+        assert_ne!(sh.app.ed.revision, rev, "the empty project is made again");
+        sh.settle();
+        assert!(sh.app.chrome.start.open, "the start screen is gone behind the wizard");
+        assert!(sh.app.chrome.onboard.open);
+        sh.app.close_onboarding(None, false);
+        sh.settle();
+        assert!(sh.app.chrome.start.open, "an empty canvas is left after the wizard");
+        assert!(project_seam::new_project(&mut sh.app, None));
+        sh.settle();
+        assert!(!sh.app.chrome.start.open, "a new project closes it as before");
+    }
+
+    #[test]
+    fn the_wizard_marks_the_units_of_the_drawing() {
+        let ed = crate::editor::Editor::new_in_memory().unwrap();
+        let mut app = EditorApp::new(ed, None, "test".into());
+        app.prefs.start_units = "metric".into();
+        app.ed.set_units(Units::Imperial);
+        assert_eq!(app.ob_units(), Units::Imperial, "what Settings changed is marked");
+        app.open_start();
+        assert_eq!(app.ob_units(), Units::Metric, "the start screen: the next project");
+        app.ed.set_units(Units::Metric);
     }
 
     #[test]

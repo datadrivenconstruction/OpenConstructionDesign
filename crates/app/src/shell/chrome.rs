@@ -508,6 +508,19 @@ impl EditorApp {
         self.set_lang(lang);
     }
 
+    /// `prefs.lang` was changed by the user: the interface, the project seam and the news follow.
+    pub(super) fn lang_changed(&mut self) {
+        let was = self.sh.cat.lang;
+        self.apply_lang();
+        let closed = self.welcome_closed;
+        if super::project_seam::follow_lang(self, was) {
+            // still the same empty project: whatever was open on it stays open
+            self.welcome_closed = closed;
+            self.chrome.start.rev0 = self.ed.revision;
+        }
+        self.chrome.start.drop_news();
+    }
+
     /// The language a start shows, with or without a window: `--lang`, then the saved choice,
     /// then the system language.
     pub fn apply_start_lang(&mut self, argv: &[String], saved: &crate::prefs::Prefs, system: ddc_ui::i18n::Lang) {
