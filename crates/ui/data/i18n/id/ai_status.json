@@ -1,0 +1,54 @@
+{
+ "ai.status.working": "AI bekerja · {secs} dtk",
+ "ai.status.working_step": "AI bekerja · langkah {k} dari {n} · {secs} dtk",
+ "ai.status.waiting": "Menunggu Anda",
+ "ai.status.draft": "Draf, model tidak berubah",
+ "ai.status.saved": "Tersimpan",
+ "ai.status.unsaved": "Belum disimpan",
+ "ai.status.background": "Latar belakang: {name}",
+ "ai.status.background_pct": "Latar belakang: {name} · {pct}%",
+ "ai.status.problems": {
+  "other": "# masalah"
+ },
+ "ai.status.key_rejected": "Kunci tidak diterima",
+ "ai.status.connected": "Terhubung · {where}",
+ "ai.status.limit": "Batas: {pct}% dari permintaan",
+ "ai.status.offline": "Tidak ada koneksi · coba lagi dalam {secs} dtk",
+ "ai.status.ai_made": {
+  "other": "# nilai diatur AI"
+ },
+ "ai.status.unverified": {
+  "other": "# nilai AI belum diperiksa"
+ },
+ "ai.status.erp": {
+  "other": "# celah untuk ERP"
+ },
+ "ai.status.tip.working": "AI sedang menjawab atau menjalankan langkah. Berhenti mengakhiri giliran; tidak ada yang diterapkan.",
+ "ai.status.tip.waiting": "AI mengajukan pertanyaan. Jawab untuk melanjutkan.",
+ "ai.status.tip.draft": "Rencana ditampilkan tetapi belum ditulis. Model baru berubah saat Anda menekan Terapkan.",
+ "ai.status.tip.saved": "Proyek sudah ditulis ke disk.",
+ "ai.status.tip.unsaved": "Ada perubahan sejak penyimpanan terakhir.",
+ "ai.status.tip.background": "Tugas latar belakang berjalan: perhitungan, ekspor, atau unggahan.",
+ "ai.status.tip.problems": "Model punya peringatan atau error. Buka panel peringatan untuk melihatnya.",
+ "ai.status.tip.key_rejected": "Layanan tidak menerima kunci. Buka pengaturan kunci dan periksa.",
+ "ai.status.tip.connected": "Koneksi sudah diatur dan AI bisa ditanya.",
+ "ai.status.tip.limit": "Pesan berikutnya memakai sebagian besar yang bisa dibaca model. Persingkat.",
+ "ai.status.tip.offline": "Jaringan terputus. AI mengirim ulang permintaan dengan sendirinya.",
+ "ai.status.tip.ai_made": "AI yang mengatur nilai parameter ini.",
+ "ai.status.tip.unverified": "Belum ada yang memeriksa nilai AI ini. Periksa sebelum ekspor ERP.",
+ "ai.status.tip.erp": "Paket ERP berhenti karena celah ini. Isi atau tanyakan ke AI.",
+ "ai.status.sev.go": "Berjalan",
+ "ai.status.sev.attention": "Perlu dilihat",
+ "ai.status.sev.stop": "Berhenti",
+ "ai.status.title_working_step": "AI · langkah {k} dari {n}",
+ "ai.status.title_working": "AI bekerja",
+ "ai.status.title_waiting": "AI menunggu Anda",
+ "ai.status.auth_hint": "Layanan tidak menerima kunci. Buka pengaturan kunci atau coba lagi.",
+ "ai.status.key_settings": "Buka pengaturan kunci",
+ "ai.status.undo_tip": "Urungkan: {what} · {keys}",
+ "ai.status.undo_what": {
+  "other": "# perubahan"
+ },
+ "plan.hint.describe": "Jelaskan proyek",
+ "plan.hint.describe.tip": "Buka AI dan jelaskan apa yang akan dibangun"
+}

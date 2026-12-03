@@ -1,0 +1,64 @@
+{
+ "ai.status.working": "AI lucrează · {secs} s",
+ "ai.status.working_step": "AI lucrează · pasul {k} din {n} · {secs} s",
+ "ai.status.waiting": "Te așteaptă",
+ "ai.status.draft": "Schiță, modelul nu s-a schimbat",
+ "ai.status.saved": "Salvat",
+ "ai.status.unsaved": "Nesalvat",
+ "ai.status.background": "Fundal: {name}",
+ "ai.status.background_pct": "Fundal: {name} · {pct}%",
+ "ai.status.problems": {
+  "one": "# problemă",
+  "few": "# probleme",
+  "other": "# de probleme"
+ },
+ "ai.status.key_rejected": "Cheie neacceptată",
+ "ai.status.connected": "Conectat · {where}",
+ "ai.status.limit": "Limită: {pct}% din cerere",
+ "ai.status.offline": "Fără conexiune · reîncerc în {secs} s",
+ "ai.status.ai_made": {
+  "one": "# valoare setată de AI",
+  "few": "# valori setate de AI",
+  "other": "# de valori setate de AI"
+ },
+ "ai.status.unverified": {
+  "one": "# valoare AI neverificată",
+  "few": "# valori AI neverificate",
+  "other": "# de valori AI neverificate"
+ },
+ "ai.status.erp": {
+  "one": "# lipsă pentru ERP",
+  "few": "# lipsuri pentru ERP",
+  "other": "# de lipsuri pentru ERP"
+ },
+ "ai.status.tip.working": "AI răspunde sau rulează un pas. Stop încheie tura; nu se aplică nimic.",
+ "ai.status.tip.waiting": "AI a pus o întrebare. Răspunde ca să continue.",
+ "ai.status.tip.draft": "Un plan este afișat, dar nu scris. Modelul se schimbă doar când apeși Aplică.",
+ "ai.status.tip.saved": "Proiectul este scris pe disc.",
+ "ai.status.tip.unsaved": "Există modificări după ultima salvare.",
+ "ai.status.tip.background": "Rulează o sarcină de fundal: un calcul, un export sau o încărcare.",
+ "ai.status.tip.problems": "Modelul are avertismente sau erori. Deschide panoul de avertismente ca să le vezi.",
+ "ai.status.tip.key_rejected": "Serviciul nu a acceptat cheia. Deschide setările cheii și verifică-o.",
+ "ai.status.tip.connected": "Conexiunea este configurată și AI poate fi întrebat.",
+ "ai.status.tip.limit": "Următorul mesaj ocupă o parte mare din ce poate citi modelul. Scurtează-l.",
+ "ai.status.tip.offline": "Rețeaua lipsește. AI retrimite singur cererea.",
+ "ai.status.tip.ai_made": "AI a setat aceste valori de parametri.",
+ "ai.status.tip.unverified": "Nimeni nu a verificat încă aceste valori AI. Verifică-le înainte de exportul ERP.",
+ "ai.status.tip.erp": "Pachetul ERP se oprește la aceste lipsuri. Completează-le sau întreabă AI.",
+ "ai.status.sev.go": "Rulează",
+ "ai.status.sev.attention": "Merită verificat",
+ "ai.status.sev.stop": "Oprit",
+ "ai.status.title_working_step": "AI · pasul {k} din {n}",
+ "ai.status.title_working": "AI lucrează",
+ "ai.status.title_waiting": "AI te așteaptă",
+ "ai.status.auth_hint": "Serviciul nu a acceptat cheia. Deschide setările cheii sau încearcă din nou.",
+ "ai.status.key_settings": "Deschide setările cheii",
+ "ai.status.undo_tip": "Anulează: {what} · {keys}",
+ "ai.status.undo_what": {
+  "one": "# modificare",
+  "few": "# modificări",
+  "other": "# de modificări"
+ },
+ "plan.hint.describe": "Descrie proiectul",
+ "plan.hint.describe.tip": "Deschide AI și descrie ce să se construiască"
+}

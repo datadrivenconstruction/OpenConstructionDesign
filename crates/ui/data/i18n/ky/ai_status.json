@@ -1,0 +1,59 @@
+{
+ "ai.status.working": "AI иштеп жатат · {secs} с",
+ "ai.status.working_step": "AI иштеп жатат · {n} кадамдын {k}-кадамы · {secs} с",
+ "ai.status.waiting": "Сизди күтүүдө",
+ "ai.status.draft": "Долбоор, модель өзгөргөн жок",
+ "ai.status.saved": "Сакталды",
+ "ai.status.unsaved": "Сакталган жок",
+ "ai.status.background": "Фондо: {name}",
+ "ai.status.background_pct": "Фондо: {name} · {pct}%",
+ "ai.status.problems": {
+  "one": "# көйгөй",
+  "other": "# көйгөй"
+ },
+ "ai.status.key_rejected": "Ачкыч кабыл алынган жок",
+ "ai.status.connected": "Туташты · {where}",
+ "ai.status.limit": "Чек: сурамдын {pct}%",
+ "ai.status.offline": "Байланыш жок · {secs} с кийин кайра аракет",
+ "ai.status.ai_made": {
+  "one": "AI койгон # маани",
+  "other": "AI койгон # маани"
+ },
+ "ai.status.unverified": {
+  "one": "# AI мааниси текшерилген жок",
+  "other": "# AI мааниси текшерилген жок"
+ },
+ "ai.status.erp": {
+  "one": "ERP үчүн # боштук",
+  "other": "ERP үчүн # боштук"
+ },
+ "ai.status.tip.working": "AI жооп берип же кадам аткарып жатат. Токтотуу айлампаны бүтүрөт; эч нерсе колдонулбайт.",
+ "ai.status.tip.waiting": "AI суроо берди. Улантуу үчүн жооп бериңиз.",
+ "ai.status.tip.draft": "План көрсөтүлдү, бирок жазылган жок. Модель Колдонуу басылганда гана өзгөрөт.",
+ "ai.status.tip.saved": "Долбоор дискке жазылды.",
+ "ai.status.tip.unsaved": "Акыркы сактоодон кийин өзгөрүүлөр бар.",
+ "ai.status.tip.background": "Фондук тапшырма аткарылууда: эсептөө, экспорт же жүктөө.",
+ "ai.status.tip.problems": "Моделде эскертүүлөр же каталар бар. Көрүү үчүн эскертүүлөр панелин ачыңыз.",
+ "ai.status.tip.key_rejected": "Кызмат ачкычты кабыл алган жок. Ачкыч жөндөөлөрүн ачып, текшериңиз.",
+ "ai.status.tip.connected": "Туташуу ишке коюлду, AI-дан сурап болот.",
+ "ai.status.tip.limit": "Кийинки билдирүү модель окуй турган көлөмдүн чоң бөлүгүн ээлейт. Кыскартыңыз.",
+ "ai.status.tip.offline": "Тармак жок. AI сурамды өзү кайра жөнөтөт.",
+ "ai.status.tip.ai_made": "Бул параметр маанилерин AI койду.",
+ "ai.status.tip.unverified": "Бул AI маанилерин али эч ким текшере элек. ERP экспортуна чейин текшериңиз.",
+ "ai.status.tip.erp": "ERP топтому бул боштуктарда токтойт. Аларды толтуруңуз же AI-дан сураңыз.",
+ "ai.status.sev.go": "Иштеп жатат",
+ "ai.status.sev.attention": "Көңүл бурууну талап кылат",
+ "ai.status.sev.stop": "Токтотулду",
+ "ai.status.title_working_step": "AI · {n} кадамдын {k}-кадамы",
+ "ai.status.title_working": "AI иштеп жатат",
+ "ai.status.title_waiting": "AI сизди күтүүдө",
+ "ai.status.auth_hint": "Кызмат ачкычты кабыл алган жок. Ачкыч жөндөөлөрүн ачыңыз же кайра аракет кылыңыз.",
+ "ai.status.key_settings": "Ачкыч жөндөөлөрүн ачуу",
+ "ai.status.undo_tip": "Артка кайтаруу: {what} · {keys}",
+ "ai.status.undo_what": {
+  "one": "# өзгөртүү",
+  "other": "# өзгөртүү"
+ },
+ "plan.hint.describe": "Долбоорду сүрөттөңүз",
+ "plan.hint.describe.tip": "AI-ды ачып, эмне куруу керектигин сүрөттөңүз"
+}

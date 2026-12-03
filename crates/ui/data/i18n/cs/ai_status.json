@@ -1,0 +1,64 @@
+{
+ "ai.status.working": "AI pracuje · {secs} s",
+ "ai.status.working_step": "AI pracuje · krok {k} z {n} · {secs} s",
+ "ai.status.waiting": "Čeká na vás",
+ "ai.status.draft": "Koncept, model beze změny",
+ "ai.status.saved": "Uloženo",
+ "ai.status.unsaved": "Neuloženo",
+ "ai.status.background": "Na pozadí: {name}",
+ "ai.status.background_pct": "Na pozadí: {name} · {pct} %",
+ "ai.status.problems": {
+  "one": "# problém",
+  "few": "# problémy",
+  "other": "# problémů"
+ },
+ "ai.status.key_rejected": "Klíč nepřijat",
+ "ai.status.connected": "Připojeno · {where}",
+ "ai.status.limit": "Limit: {pct} % požadavku",
+ "ai.status.offline": "Bez připojení · nový pokus za {secs} s",
+ "ai.status.ai_made": {
+  "one": "# hodnota nastavená AI",
+  "few": "# hodnoty nastavené AI",
+  "other": "# hodnot nastavených AI"
+ },
+ "ai.status.unverified": {
+  "one": "# hodnota od AI nezkontrolována",
+  "few": "# hodnoty od AI nezkontrolovány",
+  "other": "# hodnot od AI nezkontrolováno"
+ },
+ "ai.status.erp": {
+  "one": "# mezera pro ERP",
+  "few": "# mezery pro ERP",
+  "other": "# mezer pro ERP"
+ },
+ "ai.status.tip.working": "AI odpovídá nebo provádí krok. Zastavit ukončí tah; nic se nepoužije.",
+ "ai.status.tip.waiting": "AI položila otázku. Odpovězte, aby mohla pokračovat.",
+ "ai.status.tip.draft": "Plán je zobrazen, ale nezapsán. Model se změní až po stisku Použít.",
+ "ai.status.tip.saved": "Projekt je zapsán na disk.",
+ "ai.status.tip.unsaved": "Po posledním uložení jsou tu změny.",
+ "ai.status.tip.background": "Běží úloha na pozadí: výpočet, export nebo nahrávání.",
+ "ai.status.tip.problems": "Model má varování nebo chyby. Otevřete panel varování a podívejte se.",
+ "ai.status.tip.key_rejected": "Služba klíč nepřijala. Otevřete nastavení klíče a zkontrolujte ho.",
+ "ai.status.tip.connected": "Připojení je nastaveno a AI se lze ptát.",
+ "ai.status.tip.limit": "Další zpráva zabere velkou část toho, co model dokáže přečíst. Zkraťte ji.",
+ "ai.status.tip.offline": "Síť je pryč. AI odešle požadavek znovu sama.",
+ "ai.status.tip.ai_made": "AI nastavila tyto hodnoty parametrů.",
+ "ai.status.tip.unverified": "Tyto hodnoty od AI zatím nikdo nezkontroloval. Zkontrolujte je před exportem do ERP.",
+ "ai.status.tip.erp": "Balíček pro ERP se zastavuje na těchto mezerách. Doplňte je nebo se zeptejte AI.",
+ "ai.status.sev.go": "Běží",
+ "ai.status.sev.attention": "Chce pohled",
+ "ai.status.sev.stop": "Zastaveno",
+ "ai.status.title_working_step": "AI · krok {k} z {n}",
+ "ai.status.title_working": "AI pracuje",
+ "ai.status.title_waiting": "AI čeká na vás",
+ "ai.status.auth_hint": "Služba klíč nepřijala. Otevřete nastavení klíče nebo to zkuste znovu.",
+ "ai.status.key_settings": "Otevřít nastavení klíče",
+ "ai.status.undo_tip": "Zpět: {what} · {keys}",
+ "ai.status.undo_what": {
+  "one": "# změna",
+  "few": "# změny",
+  "other": "# změn"
+ },
+ "plan.hint.describe": "Popsat projekt",
+ "plan.hint.describe.tip": "Otevřít AI a popsat, co postavit"
+}

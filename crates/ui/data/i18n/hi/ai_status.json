@@ -1,0 +1,59 @@
+{
+ "ai.status.working": "AI काम कर रहा है · {secs} s",
+ "ai.status.working_step": "AI काम कर रहा है · चरण {k}/{n} · {secs} s",
+ "ai.status.waiting": "आपका इंतज़ार",
+ "ai.status.draft": "ड्राफ़्ट, मॉडल नहीं बदला",
+ "ai.status.saved": "सहेजा गया",
+ "ai.status.unsaved": "सहेजा नहीं गया",
+ "ai.status.background": "बैकग्राउंड: {name}",
+ "ai.status.background_pct": "बैकग्राउंड: {name} · {pct}%",
+ "ai.status.problems": {
+  "one": "# समस्या",
+  "other": "# समस्याएँ"
+ },
+ "ai.status.key_rejected": "कुंजी स्वीकार नहीं हुई",
+ "ai.status.connected": "कनेक्टेड · {where}",
+ "ai.status.limit": "सीमा: अनुरोध का {pct}%",
+ "ai.status.offline": "कनेक्शन नहीं · {secs} s में फिर कोशिश",
+ "ai.status.ai_made": {
+  "one": "# मान AI ने सेट किया",
+  "other": "# मान AI ने सेट किए"
+ },
+ "ai.status.unverified": {
+  "one": "# AI मान जाँचा नहीं गया",
+  "other": "# AI मान जाँचे नहीं गए"
+ },
+ "ai.status.erp": {
+  "one": "# खाली जगह ERP के लिए",
+  "other": "# खाली जगहें ERP के लिए"
+ },
+ "ai.status.tip.working": "AI उत्तर दे रहा है या कोई चरण चला रहा है। रोकें से बारी समाप्त होती है; कुछ लागू नहीं होता।",
+ "ai.status.tip.waiting": "AI ने प्रश्न पूछा है। आगे बढ़ने के लिए उत्तर दें।",
+ "ai.status.tip.draft": "प्लान दिखाया गया है पर लिखा नहीं गया। मॉडल तभी बदलता है जब आप लागू करें दबाते हैं।",
+ "ai.status.tip.saved": "प्रोजेक्ट डिस्क पर लिखा गया है।",
+ "ai.status.tip.unsaved": "पिछली बार सहेजने के बाद बदलाव हुए हैं।",
+ "ai.status.tip.background": "बैकग्राउंड कार्य चल रहा है: गणना, एक्सपोर्ट या अपलोड।",
+ "ai.status.tip.problems": "मॉडल में चेतावनियाँ या त्रुटियाँ हैं। उन्हें देखने के लिए चेतावनी पैनल खोलें।",
+ "ai.status.tip.key_rejected": "सेवा ने कुंजी स्वीकार नहीं की। कुंजी की सेटिंग खोलकर जाँचें।",
+ "ai.status.tip.connected": "कनेक्शन तैयार है और AI से पूछा जा सकता है।",
+ "ai.status.tip.limit": "अगला संदेश उस हिस्से का बड़ा भाग लेता है जिसे मॉडल पढ़ सकता है। इसे छोटा करें।",
+ "ai.status.tip.offline": "नेटवर्क चला गया। AI अनुरोध अपने आप दोबारा भेजेगा।",
+ "ai.status.tip.ai_made": "AI ने ये पैरामीटर मान सेट किए।",
+ "ai.status.tip.unverified": "इन AI मानों को अभी किसी ने नहीं जाँचा। ERP एक्सपोर्ट से पहले इन्हें जाँचें।",
+ "ai.status.tip.erp": "ERP पैकेज इन खाली जगहों पर रुका है। इन्हें भरें या AI से कहें।",
+ "ai.status.sev.go": "चल रहा है",
+ "ai.status.sev.attention": "ध्यान दें",
+ "ai.status.sev.stop": "रुका हुआ",
+ "ai.status.title_working_step": "AI · चरण {k}/{n}",
+ "ai.status.title_working": "AI काम कर रहा है",
+ "ai.status.title_waiting": "AI आपका इंतज़ार कर रहा है",
+ "ai.status.auth_hint": "सेवा ने कुंजी स्वीकार नहीं की। कुंजी की सेटिंग खोलें या फिर कोशिश करें।",
+ "ai.status.key_settings": "कुंजी की सेटिंग खोलें",
+ "ai.status.undo_tip": "पूर्ववत करें: {what} · {keys}",
+ "ai.status.undo_what": {
+  "one": "# बदलाव",
+  "other": "# बदलाव"
+ },
+ "plan.hint.describe": "प्रोजेक्ट का वर्णन करें",
+ "plan.hint.describe.tip": "AI खोलें और बताएँ कि क्या बनाना है"
+}

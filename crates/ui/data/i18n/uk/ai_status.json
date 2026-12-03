@@ -1,0 +1,64 @@
+{
+ "ai.status.working": "AI працює · {secs} с",
+ "ai.status.working_step": "AI працює · крок {k} з {n} · {secs} с",
+ "ai.status.waiting": "Чекає на вас",
+ "ai.status.draft": "Чернетка, модель не змінено",
+ "ai.status.saved": "Збережено",
+ "ai.status.unsaved": "Не збережено",
+ "ai.status.background": "Фон: {name}",
+ "ai.status.background_pct": "Фон: {name} · {pct}%",
+ "ai.status.problems": {
+  "one": "# проблема",
+  "few": "# проблеми",
+  "many": "# проблем"
+ },
+ "ai.status.key_rejected": "Ключ не прийнято",
+ "ai.status.connected": "Підключено · {where}",
+ "ai.status.limit": "Ліміт: {pct}% запиту",
+ "ai.status.offline": "Немає зв'язку · повтор через {secs} с",
+ "ai.status.ai_made": {
+  "one": "# значення задано AI",
+  "few": "# значення задано AI",
+  "many": "# значень задано AI"
+ },
+ "ai.status.unverified": {
+  "one": "# значення AI не перевірено",
+  "few": "# значення AI не перевірено",
+  "many": "# значень AI не перевірено"
+ },
+ "ai.status.erp": {
+  "one": "# прогалина для ERP",
+  "few": "# прогалини для ERP",
+  "many": "# прогалин для ERP"
+ },
+ "ai.status.tip.working": "AI відповідає або виконує крок. Зупинити завершує хід; нічого не застосовується.",
+ "ai.status.tip.waiting": "AI поставив питання. Дайте відповідь, щоб продовжити.",
+ "ai.status.tip.draft": "План показано, але не записано. Модель зміниться лише після натискання Застосувати.",
+ "ai.status.tip.saved": "Проєкт записано на диск.",
+ "ai.status.tip.unsaved": "Є зміни після останнього збереження.",
+ "ai.status.tip.background": "Виконується фонове завдання: обчислення, експорт або завантаження.",
+ "ai.status.tip.problems": "У моделі є попередження або помилки. Відкрийте панель попереджень, щоб їх побачити.",
+ "ai.status.tip.key_rejected": "Сервіс не прийняв ключ. Відкрийте налаштування ключа й перевірте його.",
+ "ai.status.tip.connected": "Підключення налаштовано, AI можна запитувати.",
+ "ai.status.tip.limit": "Наступне повідомлення займає велику частину того, що може прочитати модель. Скоротіть його.",
+ "ai.status.tip.offline": "Мережі немає. AI надішле запит повторно сам.",
+ "ai.status.tip.ai_made": "Ці значення параметрів задав AI.",
+ "ai.status.tip.unverified": "Ці значення AI ще ніхто не перевірив. Перевірте їх перед експортом в ERP.",
+ "ai.status.tip.erp": "Пакет ERP зупиняється на цих прогалинах. Заповніть їх або запитайте AI.",
+ "ai.status.sev.go": "Працює",
+ "ai.status.sev.attention": "Варто глянути",
+ "ai.status.sev.stop": "Зупинено",
+ "ai.status.title_working_step": "AI · крок {k} з {n}",
+ "ai.status.title_working": "AI працює",
+ "ai.status.title_waiting": "AI чекає на вас",
+ "ai.status.auth_hint": "Сервіс не прийняв ключ. Відкрийте налаштування ключа або спробуйте ще раз.",
+ "ai.status.key_settings": "Відкрити налаштування ключа",
+ "ai.status.undo_tip": "Скасувати: {what} · {keys}",
+ "ai.status.undo_what": {
+  "one": "# зміна",
+  "few": "# зміни",
+  "many": "# змін"
+ },
+ "plan.hint.describe": "Опишіть проєкт",
+ "plan.hint.describe.tip": "Відкрийте AI й опишіть, що побудувати"
+}

@@ -1,0 +1,22 @@
+{
+ "ai.card.collapse": "Sažmi AI asistenta",
+ "ai.card.expand": "Otvori AI asistenta",
+ "ai.card.pin": "Prikvači sa strane",
+ "ai.card.unpin": "Otkvači i lebdi nad crtežom",
+ "ai.card.menu": "Položaj kartice",
+ "ai.card.left": "Premjesti ulijevo",
+ "ai.card.right": "Premjesti udesno",
+ "ai.card.reset": "Vrati položaj i veličinu",
+ "ai.card.pill": "Korak {k} od {n} · {name}",
+ "ai.card.pill_wait": "Čekanje na model",
+ "ai.card.unread": {
+  "one": "# nova poruka",
+  "few": "# nove poruke",
+  "other": "# novih poruka"
+ },
+ "ai.card.error": "Nešto nije uspjelo: otvorite AI asistenta da vidite što",
+ "ai.card.jump": "Na najnovije",
+ "ai.card.jump_new": "{n} novih",
+ "ai.card.tag": "Prikaži ovaj element",
+ "ai.card.new": "Novi razgovor"
+}

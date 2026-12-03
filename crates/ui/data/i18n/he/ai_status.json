@@ -1,0 +1,64 @@
+{
+ "ai.status.working": "ה-AI עובד · {secs} שנ'",
+ "ai.status.working_step": "ה-AI עובד · שלב {k} מתוך {n} · {secs} שנ'",
+ "ai.status.waiting": "ממתין לך",
+ "ai.status.draft": "טיוטה, המודל לא שונה",
+ "ai.status.saved": "נשמר",
+ "ai.status.unsaved": "לא נשמר",
+ "ai.status.background": "רקע: {name}",
+ "ai.status.background_pct": "רקע: {name} · {pct}%",
+ "ai.status.problems": {
+  "one": "בעיה אחת",
+  "two": "# בעיות",
+  "other": "# בעיות"
+ },
+ "ai.status.key_rejected": "המפתח לא התקבל",
+ "ai.status.connected": "מחובר · {where}",
+ "ai.status.limit": "מגבלה: {pct}% מהבקשה",
+ "ai.status.offline": "אין חיבור · ניסיון חוזר בעוד {secs} שנ'",
+ "ai.status.ai_made": {
+  "one": "ערך אחד הוגדר על ידי AI",
+  "two": "# ערכים הוגדרו על ידי AI",
+  "other": "# ערכים הוגדרו על ידי AI"
+ },
+ "ai.status.unverified": {
+  "one": "ערך AI אחד לא נבדק",
+  "two": "# ערכי AI לא נבדקו",
+  "other": "# ערכי AI לא נבדקו"
+ },
+ "ai.status.erp": {
+  "one": "פער אחד עבור ERP",
+  "two": "# פערים עבור ERP",
+  "other": "# פערים עבור ERP"
+ },
+ "ai.status.tip.working": "ה-AI עונה או מריץ שלב. עצור מסיים את התור; שום דבר לא מוחל.",
+ "ai.status.tip.waiting": "ה-AI שאל שאלה. ענה כדי להמשיך.",
+ "ai.status.tip.draft": "תוכנית מוצגת אך לא נכתבה. המודל משתנה רק כשתלחץ על החל.",
+ "ai.status.tip.saved": "הפרויקט נכתב לדיסק.",
+ "ai.status.tip.unsaved": "יש שינויים אחרי השמירה האחרונה.",
+ "ai.status.tip.background": "משימת רקע פועלת: חישוב, ייצוא או העלאה.",
+ "ai.status.tip.problems": "במודל יש אזהרות או שגיאות. פתח את לוח האזהרות כדי לראות אותן.",
+ "ai.status.tip.key_rejected": "השירות לא קיבל את המפתח. פתח את הגדרות המפתח ובדוק אותו.",
+ "ai.status.tip.connected": "החיבור מוכן ואפשר לשאול את ה-AI.",
+ "ai.status.tip.limit": "ההודעה הבאה תופסת חלק גדול ממה שהמודל יכול לקרוא. קצר אותה.",
+ "ai.status.tip.offline": "הרשת נעלמה. ה-AI ישלח את הבקשה שוב בעצמו.",
+ "ai.status.tip.ai_made": "ה-AI הגדיר את ערכי הפרמטרים האלה.",
+ "ai.status.tip.unverified": "אף אחד עדיין לא בדק את הערכים האלה של ה-AI. בדוק אותם לפני ייצוא ל-ERP.",
+ "ai.status.tip.erp": "חבילת ה-ERP נעצרת בגלל הפערים האלה. מלא אותם או בקש מה-AI.",
+ "ai.status.sev.go": "פועל",
+ "ai.status.sev.attention": "דורש תשומת לב",
+ "ai.status.sev.stop": "נעצר",
+ "ai.status.title_working_step": "AI · שלב {k} מתוך {n}",
+ "ai.status.title_working": "ה-AI עובד",
+ "ai.status.title_waiting": "ה-AI ממתין לך",
+ "ai.status.auth_hint": "השירות לא קיבל את המפתח. פתח את הגדרות המפתח או נסה שוב.",
+ "ai.status.key_settings": "פתח את הגדרות המפתח",
+ "ai.status.undo_tip": "בטל: {what} · {keys}",
+ "ai.status.undo_what": {
+  "one": "שינוי אחד",
+  "two": "# שינויים",
+  "other": "# שינויים"
+ },
+ "plan.hint.describe": "תאר את הפרויקט",
+ "plan.hint.describe.tip": "פתח את ה-AI ותאר מה לבנות"
+}

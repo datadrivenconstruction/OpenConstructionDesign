@@ -1,0 +1,21 @@
+{
+ "ai.card.collapse": "I-collapse ang AI assistant",
+ "ai.card.expand": "Buksan ang AI assistant",
+ "ai.card.pin": "I-pin sa gilid",
+ "ai.card.unpin": "I-unpin at ilutang sa ibabaw ng drawing",
+ "ai.card.menu": "Posisyon ng card",
+ "ai.card.left": "Ilipat pakaliwa",
+ "ai.card.right": "Ilipat pakanan",
+ "ai.card.reset": "I-reset ang posisyon at laki",
+ "ai.card.pill": "Hakbang {k} ng {n} · {name}",
+ "ai.card.pill_wait": "Naghihintay sa model",
+ "ai.card.unread": {
+  "one": "# bagong mensahe",
+  "other": "# bagong mensahe"
+ },
+ "ai.card.error": "May pumalpak: buksan ang AI assistant para makita kung ano",
+ "ai.card.jump": "Pumunta sa pinakabago",
+ "ai.card.jump_new": "{n} bago",
+ "ai.card.tag": "Ipakita ang elementong ito",
+ "ai.card.new": "Bagong usapan"
+}

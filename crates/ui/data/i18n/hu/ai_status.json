@@ -1,0 +1,59 @@
+{
+ "ai.status.working": "Az MI dolgozik · {secs} mp",
+ "ai.status.working_step": "Az MI dolgozik · {k}. lépés / {n} · {secs} mp",
+ "ai.status.waiting": "Önre vár",
+ "ai.status.draft": "Piszkozat, a modell nem változott",
+ "ai.status.saved": "Mentve",
+ "ai.status.unsaved": "Nincs mentve",
+ "ai.status.background": "Háttérben: {name}",
+ "ai.status.background_pct": "Háttérben: {name} · {pct} %",
+ "ai.status.problems": {
+  "one": "# probléma",
+  "other": "# probléma"
+ },
+ "ai.status.key_rejected": "A kulcs nem elfogadott",
+ "ai.status.connected": "Csatlakoztatva · {where}",
+ "ai.status.limit": "Korlát: a kérés {pct} %-a",
+ "ai.status.offline": "Nincs kapcsolat · újrapróbálás {secs} mp múlva",
+ "ai.status.ai_made": {
+  "one": "# MI által beállított érték",
+  "other": "# MI által beállított érték"
+ },
+ "ai.status.unverified": {
+  "one": "# MI-érték nincs ellenőrizve",
+  "other": "# MI-érték nincs ellenőrizve"
+ },
+ "ai.status.erp": {
+  "one": "# ERP-hiány",
+  "other": "# ERP-hiány"
+ },
+ "ai.status.tip.working": "Az MI válaszol vagy egy lépést futtat. A Leállítás lezárja a kört; semmi sem kerül alkalmazásra.",
+ "ai.status.tip.waiting": "Az MI kérdést tett fel. Válaszoljon a folytatáshoz.",
+ "ai.status.tip.draft": "A terv látható, de nincs beírva. A modell csak az Alkalmaz megnyomásakor változik.",
+ "ai.status.tip.saved": "A projekt lemezre írva.",
+ "ai.status.tip.unsaved": "Az utolsó mentés óta változások vannak.",
+ "ai.status.tip.background": "Háttérfeladat fut: számítás, exportálás vagy feltöltés.",
+ "ai.status.tip.problems": "A modellben figyelmeztetések vagy hibák vannak. A megtekintésükhöz nyissa meg a figyelmeztetések panelt.",
+ "ai.status.tip.key_rejected": "A szolgáltatás nem fogadta el a kulcsot. Nyissa meg a kulcsbeállításokat, és ellenőrizze.",
+ "ai.status.tip.connected": "A kapcsolat be van állítva, az MI kérdezhető.",
+ "ai.status.tip.limit": "A következő üzenet a modell által olvasható mennyiség nagy részét foglalja. Rövidítse le.",
+ "ai.status.tip.offline": "A hálózat megszűnt. Az MI magától újraküldi a kérést.",
+ "ai.status.tip.ai_made": "Ezeket a paraméterértékeket az MI állította be.",
+ "ai.status.tip.unverified": "Ezeket az MI-értékeket még senki sem ellenőrizte. Ellenőrizze őket az ERP-export előtt.",
+ "ai.status.tip.erp": "Az ERP-csomag ezeken a hiányokon áll meg. Töltse ki őket, vagy kérdezze az MI-t.",
+ "ai.status.sev.go": "Fut",
+ "ai.status.sev.attention": "Figyelmet kér",
+ "ai.status.sev.stop": "Leállítva",
+ "ai.status.title_working_step": "MI · {k}. lépés / {n}",
+ "ai.status.title_working": "Az MI dolgozik",
+ "ai.status.title_waiting": "Az MI önre vár",
+ "ai.status.auth_hint": "A szolgáltatás nem fogadta el a kulcsot. Nyissa meg a kulcsbeállításokat, vagy próbálja újra.",
+ "ai.status.key_settings": "Kulcsbeállítások megnyitása",
+ "ai.status.undo_tip": "Visszavonás: {what} · {keys}",
+ "ai.status.undo_what": {
+  "one": "# módosítás",
+  "other": "# módosítás"
+ },
+ "plan.hint.describe": "A projekt leírása",
+ "plan.hint.describe.tip": "Nyissa meg az MI-t, és írja le, mit építsen"
+}

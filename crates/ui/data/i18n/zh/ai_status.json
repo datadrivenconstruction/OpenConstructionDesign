@@ -1,0 +1,59 @@
+{
+ "ai.status.working": "AI 工作中 · {secs} 秒",
+ "ai.status.working_step": "AI 工作中 · 第 {k} 步，共 {n} 步 · {secs} 秒",
+ "ai.status.waiting": "等你操作",
+ "ai.status.draft": "草稿，模型未更改",
+ "ai.status.saved": "已保存",
+ "ai.status.unsaved": "未保存",
+ "ai.status.background": "后台：{name}",
+ "ai.status.background_pct": "后台：{name} · {pct}%",
+ "ai.status.problems": {
+  "one": "# 个问题",
+  "other": "# 个问题"
+ },
+ "ai.status.key_rejected": "密钥未被接受",
+ "ai.status.connected": "已连接 · {where}",
+ "ai.status.limit": "限额：请求的 {pct}%",
+ "ai.status.offline": "无连接 · {secs} 秒后重试",
+ "ai.status.ai_made": {
+  "one": "# 个值由 AI 设定",
+  "other": "# 个值由 AI 设定"
+ },
+ "ai.status.unverified": {
+  "one": "# 个 AI 数值未检查",
+  "other": "# 个 AI 数值未检查"
+ },
+ "ai.status.erp": {
+  "one": "ERP 缺 # 项",
+  "other": "ERP 缺 # 项"
+ },
+ "ai.status.tip.working": "AI 正在回答或执行步骤。停止将结束本轮；不会应用任何内容。",
+ "ai.status.tip.waiting": "AI 提出了问题。请回答以继续。",
+ "ai.status.tip.draft": "已显示方案但尚未写入。只有点击“应用”后模型才会更改。",
+ "ai.status.tip.saved": "项目已写入磁盘。",
+ "ai.status.tip.unsaved": "上次保存后有更改。",
+ "ai.status.tip.background": "后台任务正在运行：计算、导出或上传。",
+ "ai.status.tip.problems": "模型有警告或错误。打开警告面板查看。",
+ "ai.status.tip.key_rejected": "服务未接受该密钥。请打开密钥设置并检查。",
+ "ai.status.tip.connected": "连接已建立，可以向 AI 提问。",
+ "ai.status.tip.limit": "下一条消息会占用模型可读取量的很大一部分。请缩短它。",
+ "ai.status.tip.offline": "网络已断开。AI 会自动重新发送请求。",
+ "ai.status.tip.ai_made": "这些参数值由 AI 设定。",
+ "ai.status.tip.unverified": "这些 AI 数值尚未有人检查。导出到 ERP 前请先检查。",
+ "ai.status.tip.erp": "ERP 数据包因这些缺项而中止。请补全或询问 AI。",
+ "ai.status.sev.go": "运行中",
+ "ai.status.sev.attention": "需要查看",
+ "ai.status.sev.stop": "已停止",
+ "ai.status.title_working_step": "AI · 第 {k} 步，共 {n} 步",
+ "ai.status.title_working": "AI 工作中",
+ "ai.status.title_waiting": "AI 在等你",
+ "ai.status.auth_hint": "服务未接受该密钥。请打开密钥设置或重试。",
+ "ai.status.key_settings": "打开密钥设置",
+ "ai.status.undo_tip": "撤销：{what} · {keys}",
+ "ai.status.undo_what": {
+  "one": "# 项更改",
+  "other": "# 项更改"
+ },
+ "plan.hint.describe": "描述项目",
+ "plan.hint.describe.tip": "打开 AI 并描述要建造的内容"
+}

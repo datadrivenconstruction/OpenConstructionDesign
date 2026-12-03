@@ -1,0 +1,20 @@
+{
+ "ai.card.collapse": "Ciutkan asisten AI",
+ "ai.card.expand": "Buka asisten AI",
+ "ai.card.pin": "Sematkan ke samping",
+ "ai.card.unpin": "Lepas sematan dan melayang di atas gambar",
+ "ai.card.menu": "Posisi kartu",
+ "ai.card.left": "Pindah ke kiri",
+ "ai.card.right": "Pindah ke kanan",
+ "ai.card.reset": "Atur ulang posisi dan ukuran",
+ "ai.card.pill": "Langkah {k} dari {n} · {name}",
+ "ai.card.pill_wait": "Menunggu model",
+ "ai.card.unread": {
+  "other": "# pesan baru"
+ },
+ "ai.card.error": "Ada yang gagal: buka asisten AI untuk melihatnya",
+ "ai.card.jump": "Lompat ke terbaru",
+ "ai.card.jump_new": "{n} baru",
+ "ai.card.tag": "Tampilkan elemen ini",
+ "ai.card.new": "Percakapan baru"
+}

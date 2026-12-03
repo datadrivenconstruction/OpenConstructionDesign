@@ -1,0 +1,59 @@
+{
+ "ai.status.working": "AI কাজ করছে · {secs} সে.",
+ "ai.status.working_step": "AI কাজ করছে · ধাপ {k}/{n} · {secs} সে.",
+ "ai.status.waiting": "আপনার জন্য অপেক্ষা",
+ "ai.status.draft": "খসড়া, মডেল বদলায়নি",
+ "ai.status.saved": "সংরক্ষিত",
+ "ai.status.unsaved": "সংরক্ষিত নয়",
+ "ai.status.background": "ব্যাকগ্রাউন্ড: {name}",
+ "ai.status.background_pct": "ব্যাকগ্রাউন্ড: {name} · {pct}%",
+ "ai.status.problems": {
+  "one": "#টি সমস্যা",
+  "other": "#টি সমস্যা"
+ },
+ "ai.status.key_rejected": "কী গৃহীত হয়নি",
+ "ai.status.connected": "সংযুক্ত · {where}",
+ "ai.status.limit": "সীমা: অনুরোধের {pct}%",
+ "ai.status.offline": "সংযোগ নেই · {secs} সেকেন্ডে আবার চেষ্টা",
+ "ai.status.ai_made": {
+  "one": "#টি মান AI সেট করেছে",
+  "other": "#টি মান AI সেট করেছে"
+ },
+ "ai.status.unverified": {
+  "one": "#টি AI মান যাচাই হয়নি",
+  "other": "#টি AI মান যাচাই হয়নি"
+ },
+ "ai.status.erp": {
+  "one": "#টি ফাঁক ERP-এর জন্য",
+  "other": "#টি ফাঁক ERP-এর জন্য"
+ },
+ "ai.status.tip.working": "AI উত্তর দিচ্ছে বা একটি ধাপ চালাচ্ছে। থামান চাপলে পালা শেষ হয়; কিছুই প্রয়োগ হয় না।",
+ "ai.status.tip.waiting": "AI একটি প্রশ্ন করেছে। এগোতে উত্তর দিন।",
+ "ai.status.tip.draft": "একটি প্ল্যান দেখানো হচ্ছে কিন্তু লেখা হয়নি। প্রয়োগ চাপলেই কেবল মডেল বদলায়।",
+ "ai.status.tip.saved": "প্রকল্প ডিস্কে লেখা হয়েছে।",
+ "ai.status.tip.unsaved": "শেষ সংরক্ষণের পরে পরিবর্তন আছে।",
+ "ai.status.tip.background": "একটি ব্যাকগ্রাউন্ড কাজ চলছে: গণনা, এক্সপোর্ট বা আপলোড।",
+ "ai.status.tip.problems": "মডেলে সতর্কতা বা ত্রুটি আছে। দেখতে সতর্কতা প্যানেল খুলুন।",
+ "ai.status.tip.key_rejected": "সেবা কী গ্রহণ করেনি। কী সেটিংস খুলে যাচাই করুন।",
+ "ai.status.tip.connected": "সংযোগ তৈরি আছে এবং AI-কে জিজ্ঞাসা করা যায়।",
+ "ai.status.tip.limit": "পরের বার্তা মডেল যতটা পড়তে পারে তার বড় অংশ নেবে। এটি ছোট করুন।",
+ "ai.status.tip.offline": "নেটওয়ার্ক নেই। AI নিজেই অনুরোধ আবার পাঠায়।",
+ "ai.status.tip.ai_made": "AI এই প্যারামিটার মানগুলো সেট করেছে।",
+ "ai.status.tip.unverified": "AI-এর এই মানগুলো এখনও কেউ যাচাই করেনি। ERP এক্সপোর্টের আগে যাচাই করুন।",
+ "ai.status.tip.erp": "ERP প্যাকেজ এই ফাঁকগুলোর জন্য আটকে আছে। এগুলো পূরণ করুন বা AI-কে বলুন।",
+ "ai.status.sev.go": "চলছে",
+ "ai.status.sev.attention": "দেখা দরকার",
+ "ai.status.sev.stop": "থেমেছে",
+ "ai.status.title_working_step": "AI · ধাপ {k}/{n}",
+ "ai.status.title_working": "AI কাজ করছে",
+ "ai.status.title_waiting": "AI আপনার জন্য অপেক্ষা করছে",
+ "ai.status.auth_hint": "সেবা কী গ্রহণ করেনি। কী সেটিংস খুলুন বা আবার চেষ্টা করুন।",
+ "ai.status.key_settings": "কী সেটিংস খুলুন",
+ "ai.status.undo_tip": "পূর্বাবস্থা: {what} · {keys}",
+ "ai.status.undo_what": {
+  "one": "#টি পরিবর্তন",
+  "other": "#টি পরিবর্তন"
+ },
+ "plan.hint.describe": "প্রকল্প বর্ণনা করুন",
+ "plan.hint.describe.tip": "AI খুলে বলুন কী বানাতে হবে"
+}

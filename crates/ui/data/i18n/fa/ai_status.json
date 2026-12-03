@@ -1,0 +1,59 @@
+{
+ "ai.status.working": "هوش مصنوعی در حال کار · {secs} ث",
+ "ai.status.working_step": "هوش مصنوعی در حال کار · مرحله {k} از {n} · {secs} ث",
+ "ai.status.waiting": "در انتظار شما",
+ "ai.status.draft": "پیش‌نویس، مدل تغییر نکرده",
+ "ai.status.saved": "ذخیره شد",
+ "ai.status.unsaved": "ذخیره نشده",
+ "ai.status.background": "پس‌زمینه: {name}",
+ "ai.status.background_pct": "پس‌زمینه: {name} · {pct}%",
+ "ai.status.problems": {
+  "one": "# مشکل",
+  "other": "# مشکل"
+ },
+ "ai.status.key_rejected": "کلید پذیرفته نشد",
+ "ai.status.connected": "متصل · {where}",
+ "ai.status.limit": "حد: {pct}% از درخواست",
+ "ai.status.offline": "بدون اتصال · تلاش دوباره تا {secs} ث",
+ "ai.status.ai_made": {
+  "one": "# مقدار را هوش مصنوعی تنظیم کرد",
+  "other": "# مقدار را هوش مصنوعی تنظیم کرد"
+ },
+ "ai.status.unverified": {
+  "one": "# مقدار هوش مصنوعی بررسی نشده",
+  "other": "# مقدار هوش مصنوعی بررسی نشده"
+ },
+ "ai.status.erp": {
+  "one": "# جای خالی برای ERP",
+  "other": "# جای خالی برای ERP"
+ },
+ "ai.status.tip.working": "هوش مصنوعی در حال پاسخ یا اجرای یک مرحله است. توقف نوبت را تمام می‌کند؛ چیزی اعمال نمی‌شود.",
+ "ai.status.tip.waiting": "هوش مصنوعی پرسشی پرسیده است. برای ادامه پاسخ دهید.",
+ "ai.status.tip.draft": "یک طرح نمایش داده شده اما نوشته نشده است. مدل فقط وقتی تغییر می‌کند که اعمال را بزنید.",
+ "ai.status.tip.saved": "پروژه روی دیسک نوشته شده است.",
+ "ai.status.tip.unsaved": "بعد از آخرین ذخیره تغییراتی وجود دارد.",
+ "ai.status.tip.background": "یک کار پس‌زمینه در حال اجراست: محاسبه، خروجی یا بارگذاری.",
+ "ai.status.tip.problems": "مدل هشدار یا خطا دارد. پنل هشدارها را باز کنید تا ببینید.",
+ "ai.status.tip.key_rejected": "سرویس کلید را نپذیرفت. تنظیمات کلید را باز کنید و آن را بررسی کنید.",
+ "ai.status.tip.connected": "اتصال برقرار است و می‌شود از هوش مصنوعی پرسید.",
+ "ai.status.tip.limit": "پیام بعدی سهم بزرگی از آنچه مدل می‌تواند بخواند را می‌گیرد. آن را کوتاه کنید.",
+ "ai.status.tip.offline": "شبکه قطع شد. هوش مصنوعی خودش درخواست را دوباره می‌فرستد.",
+ "ai.status.tip.ai_made": "هوش مصنوعی این مقادیر پارامتر را تنظیم کرد.",
+ "ai.status.tip.unverified": "هنوز کسی این مقادیر هوش مصنوعی را بررسی نکرده است. پیش از خروجی ERP آن‌ها را بررسی کنید.",
+ "ai.status.tip.erp": "بستهٔ ERP روی این جاهای خالی متوقف می‌شود. آن‌ها را پر کنید یا از هوش مصنوعی بخواهید.",
+ "ai.status.sev.go": "در حال اجرا",
+ "ai.status.sev.attention": "نیاز به بررسی",
+ "ai.status.sev.stop": "متوقف",
+ "ai.status.title_working_step": "هوش مصنوعی · مرحله {k} از {n}",
+ "ai.status.title_working": "هوش مصنوعی در حال کار",
+ "ai.status.title_waiting": "هوش مصنوعی منتظر شماست",
+ "ai.status.auth_hint": "سرویس کلید را نپذیرفت. تنظیمات کلید را باز کنید یا دوباره امتحان کنید.",
+ "ai.status.key_settings": "باز کردن تنظیمات کلید",
+ "ai.status.undo_tip": "واگرد: {what} · {keys}",
+ "ai.status.undo_what": {
+  "one": "# تغییر",
+  "other": "# تغییر"
+ },
+ "plan.hint.describe": "شرح پروژه",
+ "plan.hint.describe.tip": "هوش مصنوعی را باز کنید و بگویید چه چیزی ساخته شود"
+}

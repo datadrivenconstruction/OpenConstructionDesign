@@ -1,0 +1,59 @@
+{
+ "ai.status.working": "Gumagana ang AI · {secs} s",
+ "ai.status.working_step": "Gumagana ang AI · hakbang {k} ng {n} · {secs} s",
+ "ai.status.waiting": "Naghihintay sa iyo",
+ "ai.status.draft": "Draft, hindi binago ang model",
+ "ai.status.saved": "Na-save",
+ "ai.status.unsaved": "Hindi pa na-save",
+ "ai.status.background": "Background: {name}",
+ "ai.status.background_pct": "Background: {name} · {pct}%",
+ "ai.status.problems": {
+  "one": "# problema",
+  "other": "# problema"
+ },
+ "ai.status.key_rejected": "Hindi tinanggap ang key",
+ "ai.status.connected": "Nakakonekta · {where}",
+ "ai.status.limit": "Limitasyon: {pct}% ng request",
+ "ai.status.offline": "Walang koneksyon · subukan muli sa {secs} s",
+ "ai.status.ai_made": {
+  "one": "# value na itinakda ng AI",
+  "other": "# value na itinakda ng AI"
+ },
+ "ai.status.unverified": {
+  "one": "# value ng AI na hindi pa nasusuri",
+  "other": "# value ng AI na hindi pa nasusuri"
+ },
+ "ai.status.erp": {
+  "one": "# kulang para sa ERP",
+  "other": "# kulang para sa ERP"
+ },
+ "ai.status.tip.working": "Sumasagot ang AI o nagpapatakbo ng hakbang. Tinatapos ng Stop ang turn; walang ia-apply.",
+ "ai.status.tip.waiting": "Nagtanong ang AI. Sagutin ito para magpatuloy.",
+ "ai.status.tip.draft": "May ipinapakitang plan pero hindi pa isinusulat. Magbabago lang ang model kapag pinindot mo ang Apply.",
+ "ai.status.tip.saved": "Nakasulat na sa disk ang proyekto.",
+ "ai.status.tip.unsaved": "May mga pagbabago pagkatapos ng huling save.",
+ "ai.status.tip.background": "May tumatakbong background task: kalkulasyon, export o upload.",
+ "ai.status.tip.problems": "May mga babala o error ang model. Buksan ang panel ng mga babala para makita ang mga ito.",
+ "ai.status.tip.key_rejected": "Hindi tinanggap ng serbisyo ang key. Buksan ang mga setting ng key at suriin ito.",
+ "ai.status.tip.connected": "Naka-set up ang koneksyon at puwede nang tanungin ang AI.",
+ "ai.status.tip.limit": "Malaking bahagi ng kayang basahin ng model ang kukunin ng susunod na mensahe. Paikliin ito.",
+ "ai.status.tip.offline": "Nawala ang network. Awtomatikong ipapadala muli ng AI ang request.",
+ "ai.status.tip.ai_made": "Itinakda ng AI ang mga value ng parameter na ito.",
+ "ai.status.tip.unverified": "Wala pang nagsusuri sa mga value na ito ng AI. Suriin ang mga ito bago ang ERP export.",
+ "ai.status.tip.erp": "Natitigil ang ERP package sa mga kulang na ito. Punan ang mga ito o magtanong sa AI.",
+ "ai.status.sev.go": "Tumatakbo",
+ "ai.status.sev.attention": "Kailangang tingnan",
+ "ai.status.sev.stop": "Huminto",
+ "ai.status.title_working_step": "AI · hakbang {k} ng {n}",
+ "ai.status.title_working": "Gumagana ang AI",
+ "ai.status.title_waiting": "Naghihintay sa iyo ang AI",
+ "ai.status.auth_hint": "Hindi tinanggap ng serbisyo ang key. Buksan ang mga setting ng key o subukan muli.",
+ "ai.status.key_settings": "Buksan ang mga setting ng key",
+ "ai.status.undo_tip": "I-undo: {what} · {keys}",
+ "ai.status.undo_what": {
+  "one": "# pagbabago",
+  "other": "# pagbabago"
+ },
+ "plan.hint.describe": "Ilarawan ang proyekto",
+ "plan.hint.describe.tip": "Buksan ang AI at ilarawan kung ano ang itatayo"
+}

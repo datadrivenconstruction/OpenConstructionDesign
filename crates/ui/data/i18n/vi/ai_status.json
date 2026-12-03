@@ -1,0 +1,59 @@
+{
+ "ai.status.working": "AI đang làm việc · {secs} giây",
+ "ai.status.working_step": "AI đang làm việc · bước {k}/{n} · {secs} giây",
+ "ai.status.waiting": "Đang chờ bạn",
+ "ai.status.draft": "Bản nháp, mô hình chưa đổi",
+ "ai.status.saved": "Đã lưu",
+ "ai.status.unsaved": "Chưa lưu",
+ "ai.status.background": "Nền: {name}",
+ "ai.status.background_pct": "Nền: {name} · {pct}%",
+ "ai.status.problems": {
+  "one": "# vấn đề",
+  "other": "# vấn đề"
+ },
+ "ai.status.key_rejected": "Khóa không được chấp nhận",
+ "ai.status.connected": "Đã kết nối · {where}",
+ "ai.status.limit": "Giới hạn: {pct}% của yêu cầu",
+ "ai.status.offline": "Mất kết nối · thử lại sau {secs} giây",
+ "ai.status.ai_made": {
+  "one": "# giá trị do AI đặt",
+  "other": "# giá trị do AI đặt"
+ },
+ "ai.status.unverified": {
+  "one": "# giá trị AI chưa kiểm tra",
+  "other": "# giá trị AI chưa kiểm tra"
+ },
+ "ai.status.erp": {
+  "one": "# chỗ thiếu cho ERP",
+  "other": "# chỗ thiếu cho ERP"
+ },
+ "ai.status.tip.working": "AI đang trả lời hoặc chạy một bước. Dừng sẽ kết thúc lượt; không có gì được áp dụng.",
+ "ai.status.tip.waiting": "AI đã đặt câu hỏi. Hãy trả lời để tiếp tục.",
+ "ai.status.tip.draft": "Kế hoạch được hiển thị nhưng chưa ghi. Mô hình chỉ đổi khi bạn nhấn Áp dụng.",
+ "ai.status.tip.saved": "Dự án đã được ghi vào đĩa.",
+ "ai.status.tip.unsaved": "Có thay đổi sau lần lưu cuối.",
+ "ai.status.tip.background": "Một tác vụ nền đang chạy: tính toán, xuất hoặc tải lên.",
+ "ai.status.tip.problems": "Mô hình có cảnh báo hoặc lỗi. Mở bảng cảnh báo để xem.",
+ "ai.status.tip.key_rejected": "Dịch vụ không chấp nhận khóa. Mở cài đặt khóa và kiểm tra.",
+ "ai.status.tip.connected": "Kết nối đã được thiết lập và có thể hỏi AI.",
+ "ai.status.tip.limit": "Tin nhắn tiếp theo chiếm phần lớn lượng mô hình có thể đọc. Hãy rút gọn.",
+ "ai.status.tip.offline": "Mất mạng. AI sẽ tự gửi lại yêu cầu.",
+ "ai.status.tip.ai_made": "AI đã đặt các giá trị tham số này.",
+ "ai.status.tip.unverified": "Chưa ai kiểm tra các giá trị AI này. Hãy kiểm tra trước khi xuất sang ERP.",
+ "ai.status.tip.erp": "Gói ERP bị dừng vì những chỗ thiếu này. Hãy điền hoặc hỏi AI.",
+ "ai.status.sev.go": "Đang chạy",
+ "ai.status.sev.attention": "Cần xem xét",
+ "ai.status.sev.stop": "Đã dừng",
+ "ai.status.title_working_step": "AI · bước {k}/{n}",
+ "ai.status.title_working": "AI đang làm việc",
+ "ai.status.title_waiting": "AI đang chờ bạn",
+ "ai.status.auth_hint": "Dịch vụ không chấp nhận khóa. Mở cài đặt khóa hoặc thử lại.",
+ "ai.status.key_settings": "Mở cài đặt khóa",
+ "ai.status.undo_tip": "Hoàn tác: {what} · {keys}",
+ "ai.status.undo_what": {
+  "one": "# thay đổi",
+  "other": "# thay đổi"
+ },
+ "plan.hint.describe": "Mô tả dự án",
+ "plan.hint.describe.tip": "Mở AI và mô tả cần xây gì"
+}

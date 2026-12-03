@@ -1,0 +1,59 @@
+{
+ "ai.status.working": "AI ажиллаж байна · {secs} с",
+ "ai.status.working_step": "AI ажиллаж байна · {n}-ийн {k}-р алхам · {secs} с",
+ "ai.status.waiting": "Таныг хүлээж байна",
+ "ai.status.draft": "Ноорог, загвар өөрчлөгдөөгүй",
+ "ai.status.saved": "Хадгалсан",
+ "ai.status.unsaved": "Хадгалаагүй",
+ "ai.status.background": "Дэвсгэрт: {name}",
+ "ai.status.background_pct": "Дэвсгэрт: {name} · {pct}%",
+ "ai.status.problems": {
+  "one": "# асуудал",
+  "other": "# асуудал"
+ },
+ "ai.status.key_rejected": "Түлхүүр хүлээж аваагүй",
+ "ai.status.connected": "Холбогдсон · {where}",
+ "ai.status.limit": "Хязгаар: хүсэлтийн {pct}%",
+ "ai.status.offline": "Холболт алга · {secs} с-ийн дараа дахин оролдоно",
+ "ai.status.ai_made": {
+  "one": "AI тохируулсан # утга",
+  "other": "AI тохируулсан # утга"
+ },
+ "ai.status.unverified": {
+  "one": "Шалгаагүй # AI утга",
+  "other": "Шалгаагүй # AI утга"
+ },
+ "ai.status.erp": {
+  "one": "ERP-д # дутагдал",
+  "other": "ERP-д # дутагдал"
+ },
+ "ai.status.tip.working": "AI хариулж эсвэл алхам гүйцэтгэж байна. Зогсоох нь ээлжийг дуусгана; юу ч хэрэглэгдэхгүй.",
+ "ai.status.tip.waiting": "AI асуулт асуусан. Үргэлжлүүлэхийн тулд хариулна уу.",
+ "ai.status.tip.draft": "Төлөвлөгөөг харуулсан боловч бичээгүй. Загвар зөвхөн Хэрэглэх дарсны дараа өөрчлөгдөнө.",
+ "ai.status.tip.saved": "Төсөл дискэнд бичигдсэн.",
+ "ai.status.tip.unsaved": "Сүүлийн хадгалалтын дараа өөрчлөлт байна.",
+ "ai.status.tip.background": "Дэвсгэр ажил явагдаж байна: тооцоолол, экспорт эсвэл байршуулалт.",
+ "ai.status.tip.problems": "Загварт анхааруулга эсвэл алдаа байна. Харахын тулд анхааруулгын самбарыг нээнэ үү.",
+ "ai.status.tip.key_rejected": "Үйлчилгээ түлхүүрийг хүлээж аваагүй. Түлхүүрийн тохиргоог нээгээд шалгана уу.",
+ "ai.status.tip.connected": "Холболт тохируулагдсан, AI-аас асууж болно.",
+ "ai.status.tip.limit": "Дараагийн мессеж загварын уншиж чадах хэмжээний ихэнхийг эзэлнэ. Богиносгоно уу.",
+ "ai.status.tip.offline": "Сүлжээ тасарсан. AI хүсэлтийг өөрөө дахин илгээнэ.",
+ "ai.status.tip.ai_made": "Эдгээр параметрийн утгыг AI тохируулсан.",
+ "ai.status.tip.unverified": "Эдгээр AI утгыг одоохондоо хэн ч шалгаагүй. ERP руу экспортлохын өмнө шалгана уу.",
+ "ai.status.tip.erp": "ERP багц эдгээр дутагдал дээр зогсдог. Тэдгээрийг бөглөнө үү эсвэл AI-аас асууна уу.",
+ "ai.status.sev.go": "Ажиллаж байна",
+ "ai.status.sev.attention": "Анхаарах хэрэгтэй",
+ "ai.status.sev.stop": "Зогссон",
+ "ai.status.title_working_step": "AI · {n}-ийн {k}-р алхам",
+ "ai.status.title_working": "AI ажиллаж байна",
+ "ai.status.title_waiting": "AI таныг хүлээж байна",
+ "ai.status.auth_hint": "Үйлчилгээ түлхүүрийг хүлээж аваагүй. Түлхүүрийн тохиргоог нээх эсвэл дахин оролдоно уу.",
+ "ai.status.key_settings": "Түлхүүрийн тохиргоог нээх",
+ "ai.status.undo_tip": "Буцаах: {what} · {keys}",
+ "ai.status.undo_what": {
+  "one": "# өөрчлөлт",
+  "other": "# өөрчлөлт"
+ },
+ "plan.hint.describe": "Төслөө тайлбарлах",
+ "plan.hint.describe.tip": "AI-г нээж, юу барихыг тайлбарлана уу"
+}

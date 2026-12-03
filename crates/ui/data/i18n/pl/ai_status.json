@@ -1,0 +1,64 @@
+{
+ "ai.status.working": "AI pracuje · {secs} s",
+ "ai.status.working_step": "AI pracuje · krok {k} z {n} · {secs} s",
+ "ai.status.waiting": "Czeka na Ciebie",
+ "ai.status.draft": "Szkic, model bez zmian",
+ "ai.status.saved": "Zapisano",
+ "ai.status.unsaved": "Niezapisane",
+ "ai.status.background": "W tle: {name}",
+ "ai.status.background_pct": "W tle: {name} · {pct}%",
+ "ai.status.problems": {
+  "one": "# problem",
+  "few": "# problemy",
+  "many": "# problemów"
+ },
+ "ai.status.key_rejected": "Klucz nie został przyjęty",
+ "ai.status.connected": "Połączono · {where}",
+ "ai.status.limit": "Limit: {pct}% żądania",
+ "ai.status.offline": "Brak połączenia · ponowna próba za {secs} s",
+ "ai.status.ai_made": {
+  "one": "# wartość ustawiona przez AI",
+  "few": "# wartości ustawione przez AI",
+  "many": "# wartości ustawionych przez AI"
+ },
+ "ai.status.unverified": {
+  "one": "# wartość AI niesprawdzona",
+  "few": "# wartości AI niesprawdzone",
+  "many": "# wartości AI niesprawdzonych"
+ },
+ "ai.status.erp": {
+  "one": "# brak dla ERP",
+  "few": "# braki dla ERP",
+  "many": "# braków dla ERP"
+ },
+ "ai.status.tip.working": "AI odpowiada lub wykonuje krok. Stop kończy turę; nic nie zostaje zastosowane.",
+ "ai.status.tip.waiting": "AI zadała pytanie. Odpowiedz, aby kontynuować.",
+ "ai.status.tip.draft": "Plan jest pokazany, ale nie zapisany. Model zmieni się dopiero po naciśnięciu Zastosuj.",
+ "ai.status.tip.saved": "Projekt jest zapisany na dysku.",
+ "ai.status.tip.unsaved": "Po ostatnim zapisie są zmiany.",
+ "ai.status.tip.background": "Trwa zadanie w tle: obliczenie, eksport lub przesyłanie.",
+ "ai.status.tip.problems": "Model ma ostrzeżenia lub błędy. Otwórz panel ostrzeżeń, aby je zobaczyć.",
+ "ai.status.tip.key_rejected": "Usługa nie przyjęła klucza. Otwórz ustawienia klucza i sprawdź go.",
+ "ai.status.tip.connected": "Połączenie jest skonfigurowane i można zapytać AI.",
+ "ai.status.tip.limit": "Następna wiadomość zajmuje dużą część tego, co model może przeczytać. Skróć ją.",
+ "ai.status.tip.offline": "Sieć zniknęła. AI sama ponowi żądanie.",
+ "ai.status.tip.ai_made": "AI ustawiła te wartości parametrów.",
+ "ai.status.tip.unverified": "Nikt jeszcze nie sprawdził tych wartości od AI. Sprawdź je przed eksportem do ERP.",
+ "ai.status.tip.erp": "Pakiet ERP zatrzymuje się na tych brakach. Uzupełnij je lub zapytaj AI.",
+ "ai.status.sev.go": "Działa",
+ "ai.status.sev.attention": "Wymaga uwagi",
+ "ai.status.sev.stop": "Zatrzymano",
+ "ai.status.title_working_step": "AI · krok {k} z {n}",
+ "ai.status.title_working": "AI pracuje",
+ "ai.status.title_waiting": "AI czeka na Ciebie",
+ "ai.status.auth_hint": "Usługa nie przyjęła klucza. Otwórz ustawienia klucza lub spróbuj ponownie.",
+ "ai.status.key_settings": "Otwórz ustawienia klucza",
+ "ai.status.undo_tip": "Cofnij: {what} · {keys}",
+ "ai.status.undo_what": {
+  "one": "# zmianę",
+  "few": "# zmiany",
+  "many": "# zmian"
+ },
+ "plan.hint.describe": "Opisz projekt",
+ "plan.hint.describe.tip": "Otwórz AI i opisz, co zbudować"
+}

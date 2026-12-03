@@ -1,0 +1,59 @@
+{
+ "ai.status.working": "Το AI εργάζεται · {secs} s",
+ "ai.status.working_step": "Το AI εργάζεται · βήμα {k} από {n} · {secs} s",
+ "ai.status.waiting": "Περιμένει εσάς",
+ "ai.status.draft": "Πρόχειρο, το μοντέλο δεν άλλαξε",
+ "ai.status.saved": "Αποθηκεύτηκε",
+ "ai.status.unsaved": "Δεν αποθηκεύτηκε",
+ "ai.status.background": "Παρασκήνιο: {name}",
+ "ai.status.background_pct": "Παρασκήνιο: {name} · {pct}%",
+ "ai.status.problems": {
+  "one": "# πρόβλημα",
+  "other": "# προβλήματα"
+ },
+ "ai.status.key_rejected": "Το κλειδί δεν έγινε δεκτό",
+ "ai.status.connected": "Συνδέθηκε · {where}",
+ "ai.status.limit": "Όριο: {pct}% του αιτήματος",
+ "ai.status.offline": "Χωρίς σύνδεση · νέα προσπάθεια σε {secs} s",
+ "ai.status.ai_made": {
+  "one": "# τιμή ορίστηκε από το AI",
+  "other": "# τιμές ορίστηκαν από το AI"
+ },
+ "ai.status.unverified": {
+  "one": "# τιμή AI δεν ελέγχθηκε",
+  "other": "# τιμές AI δεν ελέγχθηκαν"
+ },
+ "ai.status.erp": {
+  "one": "# κενό για το ERP",
+  "other": "# κενά για το ERP"
+ },
+ "ai.status.tip.working": "Το AI απαντά ή εκτελεί ένα βήμα. Η Διακοπή τερματίζει τον γύρο· δεν εφαρμόζεται τίποτα.",
+ "ai.status.tip.waiting": "Το AI έκανε μια ερώτηση. Απαντήστε για να συνεχίσει.",
+ "ai.status.tip.draft": "Εμφανίζεται ένα σχέδιο που δεν έχει γραφτεί. Το μοντέλο αλλάζει μόνο όταν πατήσετε Εφαρμογή.",
+ "ai.status.tip.saved": "Το έργο έχει γραφτεί στον δίσκο.",
+ "ai.status.tip.unsaved": "Υπάρχουν αλλαγές μετά την τελευταία αποθήκευση.",
+ "ai.status.tip.background": "Εκτελείται μια εργασία παρασκηνίου: υπολογισμός, εξαγωγή ή μεταφόρτωση.",
+ "ai.status.tip.problems": "Το μοντέλο έχει προειδοποιήσεις ή σφάλματα. Ανοίξτε τον πίνακα προειδοποιήσεων για να τα δείτε.",
+ "ai.status.tip.key_rejected": "Η υπηρεσία δεν δέχτηκε το κλειδί. Ανοίξτε τις ρυθμίσεις κλειδιού και ελέγξτε το.",
+ "ai.status.tip.connected": "Η σύνδεση έχει ρυθμιστεί και μπορείτε να ρωτήσετε το AI.",
+ "ai.status.tip.limit": "Το επόμενο μήνυμα παίρνει μεγάλο μέρος όσων μπορεί να διαβάσει το μοντέλο. Συντομεύστε το.",
+ "ai.status.tip.offline": "Το δίκτυο χάθηκε. Το AI στέλνει ξανά το αίτημα μόνο του.",
+ "ai.status.tip.ai_made": "Το AI όρισε αυτές τις τιμές παραμέτρων.",
+ "ai.status.tip.unverified": "Κανείς δεν έχει ελέγξει ακόμη αυτές τις τιμές του AI. Ελέγξτε τες πριν από την εξαγωγή στο ERP.",
+ "ai.status.tip.erp": "Το πακέτο ERP σταματά σε αυτά τα κενά. Συμπληρώστε τα ή ρωτήστε το AI.",
+ "ai.status.sev.go": "Εκτελείται",
+ "ai.status.sev.attention": "Θέλει μια ματιά",
+ "ai.status.sev.stop": "Σταμάτησε",
+ "ai.status.title_working_step": "AI · βήμα {k} από {n}",
+ "ai.status.title_working": "Το AI εργάζεται",
+ "ai.status.title_waiting": "Το AI περιμένει εσάς",
+ "ai.status.auth_hint": "Η υπηρεσία δεν δέχτηκε το κλειδί. Ανοίξτε τις ρυθμίσεις κλειδιού ή δοκιμάστε ξανά.",
+ "ai.status.key_settings": "Άνοιγμα ρυθμίσεων κλειδιού",
+ "ai.status.undo_tip": "Αναίρεση: {what} · {keys}",
+ "ai.status.undo_what": {
+  "one": "# αλλαγή",
+  "other": "# αλλαγές"
+ },
+ "plan.hint.describe": "Περιγράψτε το έργο",
+ "plan.hint.describe.tip": "Ανοίξτε το AI και περιγράψτε τι να χτιστεί"
+}

@@ -1,0 +1,59 @@
+{
+ "ai.status.working": "AI жұмыс істеп жатыр · {secs} с",
+ "ai.status.working_step": "AI жұмыс істеп жатыр · {n} қадамның {k}-қадамы · {secs} с",
+ "ai.status.waiting": "Сізді күтуде",
+ "ai.status.draft": "Жоба, модель өзгермеген",
+ "ai.status.saved": "Сақталды",
+ "ai.status.unsaved": "Сақталмаған",
+ "ai.status.background": "Фонда: {name}",
+ "ai.status.background_pct": "Фонда: {name} · {pct} %",
+ "ai.status.problems": {
+  "one": "# мәселе",
+  "other": "# мәселе"
+ },
+ "ai.status.key_rejected": "Кілт қабылданбады",
+ "ai.status.connected": "Қосылған · {where}",
+ "ai.status.limit": "Шектеу: сұраудың {pct} %",
+ "ai.status.offline": "Байланыс жоқ · {secs} с кейін қайталау",
+ "ai.status.ai_made": {
+  "one": "# мәнді AI орнатты",
+  "other": "# мәнді AI орнатты"
+ },
+ "ai.status.unverified": {
+  "one": "# AI мәні тексерілмеген",
+  "other": "# AI мәні тексерілмеген"
+ },
+ "ai.status.erp": {
+  "one": "# ERP үшін олқылық",
+  "other": "# ERP үшін олқылық"
+ },
+ "ai.status.tip.working": "AI жауап беріп жатыр немесе қадамды орындап жатыр. Тоқтату кезекті аяқтайды; ештеңе қолданылмайды.",
+ "ai.status.tip.waiting": "AI сұрақ қойды. Жалғастыру үшін жауап беріңіз.",
+ "ai.status.tip.draft": "Жоспар көрсетілген, бірақ жазылмаған. Модель тек Қолдану басқанда өзгереді.",
+ "ai.status.tip.saved": "Жоба дискіге жазылған.",
+ "ai.status.tip.unsaved": "Соңғы сақтаудан кейін өзгерістер бар.",
+ "ai.status.tip.background": "Фондық тапсырма орындалуда: есептеу, экспорт немесе жүктеу.",
+ "ai.status.tip.problems": "Модельде ескертулер немесе қателер бар. Көру үшін ескертулер панелін ашыңыз.",
+ "ai.status.tip.key_rejected": "Қызмет кілтті қабылдамады. Кілт параметрлерін ашып, тексеріңіз.",
+ "ai.status.tip.connected": "Байланыс орнатылған, AI-ден сұрауға болады.",
+ "ai.status.tip.limit": "Келесі хабар модель оқи алатын көлемнің көп бөлігін алады. Қысқартыңыз.",
+ "ai.status.tip.offline": "Желі жоғалды. AI сұрауды өзі қайта жібереді.",
+ "ai.status.tip.ai_made": "Бұл параметр мәндерін AI орнатты.",
+ "ai.status.tip.unverified": "Бұл AI мәндерін әлі ешкім тексерген жоқ. ERP экспортына дейін тексеріңіз.",
+ "ai.status.tip.erp": "ERP пакеті осы олқылықтарда тоқтап тұр. Оларды толтырыңыз немесе AI-ден сұраңыз.",
+ "ai.status.sev.go": "Жұмыс істеп тұр",
+ "ai.status.sev.attention": "Қарау қажет",
+ "ai.status.sev.stop": "Тоқтатылды",
+ "ai.status.title_working_step": "AI · {n} қадамның {k}-қадамы",
+ "ai.status.title_working": "AI жұмыс істеп жатыр",
+ "ai.status.title_waiting": "AI сізді күтіп тұр",
+ "ai.status.auth_hint": "Қызмет кілтті қабылдамады. Кілт параметрлерін ашыңыз немесе қайталап көріңіз.",
+ "ai.status.key_settings": "Кілт параметрлерін ашу",
+ "ai.status.undo_tip": "Болдырмау: {what} · {keys}",
+ "ai.status.undo_what": {
+  "one": "# өзгеріс",
+  "other": "# өзгеріс"
+ },
+ "plan.hint.describe": "Жобаны сипаттау",
+ "plan.hint.describe.tip": "AI-ді ашып, нені салу керегін сипаттаңыз"
+}

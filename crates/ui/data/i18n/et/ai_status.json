@@ -1,0 +1,59 @@
+{
+ "ai.status.working": "AI töötab · {secs} s",
+ "ai.status.working_step": "AI töötab · samm {k}/{n} · {secs} s",
+ "ai.status.waiting": "Ootab sind",
+ "ai.status.draft": "Mustand, mudelit ei muudetud",
+ "ai.status.saved": "Salvestatud",
+ "ai.status.unsaved": "Salvestamata",
+ "ai.status.background": "Taustal: {name}",
+ "ai.status.background_pct": "Taustal: {name} · {pct}%",
+ "ai.status.problems": {
+  "one": "# probleem",
+  "other": "# probleemi"
+ },
+ "ai.status.key_rejected": "Võtit ei võetud vastu",
+ "ai.status.connected": "Ühendatud · {where}",
+ "ai.status.limit": "Piir: {pct}% päringust",
+ "ai.status.offline": "Ühendust pole · uus katse {secs} s pärast",
+ "ai.status.ai_made": {
+  "one": "# väärtus, mille AI määras",
+  "other": "# väärtust, mille AI määras"
+ },
+ "ai.status.unverified": {
+  "one": "# AI väärtus on kontrollimata",
+  "other": "# AI väärtust on kontrollimata"
+ },
+ "ai.status.erp": {
+  "one": "# lünk ERP jaoks",
+  "other": "# lünka ERP jaoks"
+ },
+ "ai.status.tip.working": "AI vastab või teeb sammu. Peata lõpetab käigu; midagi ei rakendata.",
+ "ai.status.tip.waiting": "AI esitas küsimuse. Vasta, et jätkata.",
+ "ai.status.tip.draft": "Plaan on näidatud, kuid kirjutamata. Mudel muutub alles siis, kui vajutad nuppu Rakenda.",
+ "ai.status.tip.saved": "Projekt on kettale kirjutatud.",
+ "ai.status.tip.unsaved": "Pärast viimast salvestamist on muudatusi.",
+ "ai.status.tip.background": "Taustaülesanne töötab: arvutus, eksport või üleslaadimine.",
+ "ai.status.tip.problems": "Mudelis on hoiatusi või vigu. Nägemiseks ava hoiatuste paneel.",
+ "ai.status.tip.key_rejected": "Teenus ei võtnud võtit vastu. Ava võtme seaded ja kontrolli seda.",
+ "ai.status.tip.connected": "Ühendus on seadistatud ja AI-d saab küsida.",
+ "ai.status.tip.limit": "Järgmine sõnum võtab suure osa sellest, mida mudel suudab lugeda. Lühenda seda.",
+ "ai.status.tip.offline": "Võrk on kadunud. AI saadab päringu ise uuesti.",
+ "ai.status.tip.ai_made": "AI määras need parameetrite väärtused.",
+ "ai.status.tip.unverified": "Keegi pole neid AI väärtusi veel kontrollinud. Kontrolli neid enne ERP eksporti.",
+ "ai.status.tip.erp": "ERP pakett peatub nendel lünkadel. Täida need või küsi AI-lt.",
+ "ai.status.sev.go": "Töötab",
+ "ai.status.sev.attention": "Vajab pilku",
+ "ai.status.sev.stop": "Peatatud",
+ "ai.status.title_working_step": "AI · samm {k}/{n}",
+ "ai.status.title_working": "AI töötab",
+ "ai.status.title_waiting": "AI ootab sind",
+ "ai.status.auth_hint": "Teenus ei võtnud võtit vastu. Ava võtme seaded või proovi uuesti.",
+ "ai.status.key_settings": "Ava võtme seaded",
+ "ai.status.undo_tip": "Võta tagasi: {what} · {keys}",
+ "ai.status.undo_what": {
+  "one": "# muudatus",
+  "other": "# muudatust"
+ },
+ "plan.hint.describe": "Kirjelda projekti",
+ "plan.hint.describe.tip": "Ava AI ja kirjelda, mida ehitada"
+}

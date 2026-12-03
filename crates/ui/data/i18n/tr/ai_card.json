@@ -1,0 +1,21 @@
+{
+ "ai.card.collapse": "Yapay zeka asistanını daralt",
+ "ai.card.expand": "Yapay zeka asistanını aç",
+ "ai.card.pin": "Yana sabitle",
+ "ai.card.unpin": "Sabitlemeyi kaldır ve çizimin üstünde yüzdür",
+ "ai.card.menu": "Kartın konumu",
+ "ai.card.left": "Sola taşı",
+ "ai.card.right": "Sağa taşı",
+ "ai.card.reset": "Konumu ve boyutu sıfırla",
+ "ai.card.pill": "Adım {k} / {n} · {name}",
+ "ai.card.pill_wait": "Model bekleniyor",
+ "ai.card.unread": {
+  "one": "# yeni ileti",
+  "other": "# yeni ileti"
+ },
+ "ai.card.error": "Bir şey başarısız oldu: ayrıntı için yapay zeka asistanını açın",
+ "ai.card.jump": "Sonuncuya git",
+ "ai.card.jump_new": "{n} yeni",
+ "ai.card.tag": "Bu elemanı görünüme getir",
+ "ai.card.new": "Yeni konuşma"
+}
