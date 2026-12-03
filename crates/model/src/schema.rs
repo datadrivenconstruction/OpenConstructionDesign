@@ -144,9 +144,6 @@ CREATE TABLE IF NOT EXISTS join_cache(kind TEXT NOT NULL, ref INTEGER NOT NULL, 
     ratios TEXT NOT NULL, PRIMARY KEY(kind, ref));
 ";
 
-/// Openings of a wall are read by it on every check.
-const OPENING_INDEX: &str = "CREATE INDEX IF NOT EXISTS opening_wall ON opening(wall);";
-
 pub(crate) const SCHEMA: &str = "
 CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY, value INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS element(id INTEGER PRIMARY KEY, kind TEXT NOT NULL, alive INTEGER NOT NULL DEFAULT 1);
@@ -163,6 +160,7 @@ CREATE TABLE IF NOT EXISTS wall(id INTEGER PRIMARY KEY, level INTEGER NOT NULL, 
     base_offset REAL NOT NULL, height REAL NOT NULL, offset0 REAL);
 CREATE TABLE IF NOT EXISTS opening(id INTEGER PRIMARY KEY, wall INTEGER NOT NULL, along REAL NOT NULL,
     width REAL NOT NULL, sill REAL NOT NULL, height REAL NOT NULL, kind TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS opening_wall ON opening(wall);
 -- \u{41f}\u{435}\u{440}\u{435}\u{43a}\u{440}\u{44b}\u{442}\u{438}\u{435}: \u{432}\u{435}\u{440}\u{445} = \u{43e}\u{442}\u{43c}\u{435}\u{442}\u{43a}\u{430} \u{443}\u{440}\u{43e}\u{432}\u{43d}\u{44f} + offset, \u{441}\u{43b}\u{43e}\u{438} (pos 0 \u{441}\u{432}\u{435}\u{440}\u{445}\u{443}) \u{438}\u{434}\u{443}\u{442} \u{432}\u{43d}\u{438}\u{437}.
 -- slab_vertex.ring: 0 — \u{432}\u{43d}\u{435}\u{448}\u{43d}\u{438}\u{439} \u{43a}\u{43e}\u{43d}\u{442}\u{443}\u{440} (\u{43f}\u{440}\u{43e}\u{442}\u{438}\u{432} \u{447}\u{430}\u{441}\u{43e}\u{432}\u{43e}\u{439}), 1.. — \u{43e}\u{442}\u{432}\u{435}\u{440}\u{441}\u{442}\u{438}\u{44f} (\u{43f}\u{43e} \u{447}\u{430}\u{441}\u{43e}\u{432}\u{43e}\u{439}).
 CREATE TABLE IF NOT EXISTS slab_type(id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE);
@@ -410,10 +408,6 @@ pub(crate) fn upgrade(db: &mut Connection, path: Option<&str>) -> Result<(), Err
         migrate_1_to_2(&tx)?;
     }
     tx.execute_batch(SCHEMA)?;
-    // only speed: a write-protected file without it opens as before
-    if !tx.is_readonly(rusqlite::MAIN_DB)? {
-        tx.execute_batch(OPENING_INDEX)?;
-    }
     add_style_columns(&tx)?;
     add_swing_columns(&tx)?;
     add_arc_columns(&tx)?;
