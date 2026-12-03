@@ -101,7 +101,7 @@ pub fn refuse_delete(ed: &mut Editor) -> bool {
     if !ed.selection.is_empty() {
         return false;
     }
-    let lang = ed.big.lang.unwrap_or(Lang::Ru);
+    let lang = ed.big.lang.unwrap_or_else(crate::ui_lang);
     ed.status = Some(tr(lang, "elem.mep_fitting.no_delete"));
     true
 }
@@ -115,7 +115,7 @@ pub fn props(ui: &mut egui::Ui, ed: &mut Editor) -> bool {
     let Some(f) = lookup(&ed.model, key) else {
         return false;
     };
-    let lang = ed.big.lang.unwrap_or(Lang::Ru);
+    let lang = ed.big.lang.unwrap_or_else(crate::ui_lang);
     let t = |k: &str| tr(lang, k);
     let u = ed.tool.units;
     let mut go: Option<Vec<Sel>> = None;

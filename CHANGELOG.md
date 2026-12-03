@@ -33,7 +33,7 @@
 
 ### AI assistant
 - The chat starts from free words: one input, one settings entry, questions as tappable answers and a plan written in words.
-- Each AI profile has a thinking depth setting (auto, low, medium, high), with texts in English, German, Russian, Japanese and Arabic.
+- Each AI profile has a thinking depth setting (auto, low, medium, high), with texts in five languages.
 - A run without a window reports the real result from the model, can undo the assistant's own last change and accepts family drafts.
 - A large plan applies in parts with progress and one undo step.
 - The AI can look at drawing sheets and check blocked door leaves, rooms not linked to an entrance and narrow rooms.

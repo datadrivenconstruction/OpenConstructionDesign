@@ -13,7 +13,7 @@ macro_rules! langs {
         #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
         pub enum Lang { $($v),+ }
         impl Lang {
-            /// Every shipped locale; `En` first, `Ru` second, the rest alphabetical by code.
+            /// Every shipped locale, in the order of the table. Lists people see take [`Lang::listed`].
             pub const ALL: &'static [Lang] = &[$(Lang::$v),+];
             /// Locale code of the language folder under `data/i18n`.
             pub fn code(self) -> &'static str {
@@ -86,6 +86,15 @@ langs! {
 const N_LANGS: usize = 45;
 
 impl Lang {
+    /// Every locale in the order lists show them: alphabetical by code, none ahead of the others.
+    pub fn listed() -> &'static [Lang] {
+        static ORDER: std::sync::OnceLock<Vec<Lang>> = std::sync::OnceLock::new();
+        ORDER.get_or_init(|| {
+            let mut v = Lang::ALL.to_vec();
+            v.sort_by_key(|l| l.code());
+            v
+        })
+    }
     /// Regional variant falls back to its base language before English
     /// (es-MX -> es -> en, pt-BR -> pt -> en, en-GB -> en).
     pub fn parent(self) -> Option<Lang> {
@@ -415,6 +424,26 @@ mod tests {
         assert_eq!(chain(Lang::EnGb), ["en-GB", "en"]);
         assert_eq!(chain(Lang::En), ["en"]);
         assert_eq!(chain(Lang::De), ["de", "en"]);
+    }
+
+    #[test]
+    fn language_lists_are_alphabetical_and_complete() {
+        let codes: Vec<_> = Lang::listed().iter().map(|l| l.code()).collect();
+        assert!(codes.windows(2).all(|w| w[0] < w[1]), "{codes:?}");
+        assert_eq!(codes.len(), N_LANGS);
+        let ru = codes.iter().position(|c| *c == "ru").unwrap();
+        assert_eq!(codes[ru - 1..=ru + 1], ["ro", "ru", "sv"]);
+    }
+
+    #[test]
+    fn language_neutral_labels_in_every_language() {
+        for &l in Lang::ALL {
+            let c = Catalog::new(l);
+            assert!(!c.t("cmd.set.lang").contains("RU"), "{l:?}: {}", c.t("cmd.set.lang"));
+            if l != Lang::Ru {
+                assert_eq!(c.t("ce.standard.iec"), "IEC 60364-5-52", "{l:?}");
+            }
+        }
     }
 
     /// Every locale file parses, uses only keys of the English source and keeps its `{name}` slots.
