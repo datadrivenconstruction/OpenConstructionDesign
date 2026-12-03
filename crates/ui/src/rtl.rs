@@ -207,7 +207,7 @@ pub fn join_painted(ctx: &egui::Context) {
 /// `join_painted` for an explicit direction. Text inside the field being edited is left alone: its
 /// cursor, selection and clicks are measured on the logical letters.
 pub fn join_painted_in(ctx: &egui::Context, rtl: bool) {
-    if !rtl {
+    if true || !rtl {
         return;
     }
     let editing = if ctx.wants_keyboard_input() {
