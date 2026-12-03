@@ -152,11 +152,12 @@ pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
     }
     let mut act: Option<fn(&mut EditorApp)> = None;
     let th = &a.sh.theme;
-    egui::Area::new(egui::Id::new("fam_inplace.bar"))
-        .anchor(egui::Align2::CENTER_TOP, [0.0, 96.0])
+    let view = a.chrome.fold.canvas;
+    crate::top_stack::area(ctx, view, "fam_inplace.bar")
         .show(ctx, |ui| {
             egui::Frame::popup(ui.style()).show(ui, |ui| {
-                ui.horizontal(|ui| {
+                ui.set_max_width(crate::top_stack::width(ctx, view, f32::INFINITY));
+                ui.horizontal_wrapped(|ui| {
                     ui.label(t("fam_inplace.bar_title"));
                     if Button::primary(&t("cmd.mod.family_finish"))
                         .show(ui, th)

@@ -223,6 +223,7 @@ pub mod clearance;
 pub mod temp_dims;
 #[path = "tools/mod_arch.rs"]
 pub mod tools;
+pub mod top_stack;
 pub mod topo;
 pub mod trial;
 pub mod wall_cuts;

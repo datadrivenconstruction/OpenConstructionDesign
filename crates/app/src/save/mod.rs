@@ -696,13 +696,13 @@ fn refusal_card(a: &mut EditorApp, ctx: &egui::Context) {
         .file_name()
         .map(|n| n.to_string_lossy().into_owned())
         .unwrap_or_default();
-    egui::Area::new(egui::Id::new("ri2.refusal"))
-        .anchor(egui::Align2::CENTER_TOP, [0.0, 132.0])
+    let view = a.chrome.fold.canvas;
+    crate::top_stack::area(ctx, view, "ri2.refusal")
         .show(ctx, |ui| {
             egui::Frame::popup(ui.style())
                 .fill(th.c("bg.panel"))
                 .show(ui, |ui| {
-                    ui.set_max_width(520.0);
+                    ui.set_max_width(crate::top_stack::width(ctx, view, 520.0));
                     ui.label(c.tf("save_guard.refuse.body", &[("name", name.as_str())]));
                     if !r.holds.can_replace() {
                         ui.label(RichText::new(c.t("save_guard.refuse.foreign")).color(th.c("warning")));
@@ -926,13 +926,13 @@ fn confirm_card(a: &mut EditorApp, ctx: &egui::Context) {
         .report
         .as_ref()
         .map_or((0, 0), |r| (r.not_written_total, r.proxies));
-    egui::Area::new(egui::Id::new("save.confirm"))
-        .anchor(egui::Align2::CENTER_TOP, [0.0, 132.0])
+    let view = a.chrome.fold.canvas;
+    crate::top_stack::area(ctx, view, "save.confirm")
         .show(ctx, |ui| {
             egui::Frame::popup(ui.style())
                 .fill(th.c("bg.panel"))
                 .show(ui, |ui| {
-                    ui.set_max_width(520.0);
+                    ui.set_max_width(crate::top_stack::width(ctx, view, 520.0));
                     ui.label(c.tf(
                         "save.confirm.body",
                         &[("name", name.as_str()), ("dir", job::BACKUP_DIR)],
