@@ -778,7 +778,13 @@ impl Core {
         self.view
             .selection
             .iter()
-            .filter_map(|s| rows::key_of_sel(*s, &door))
+            .filter_map(|s| {
+                rows::key_of_sel(*s, &door).or_else(|| {
+                    let (Sel::Ext(_, id) | Sel::Anno(id)) = *s else { return None };
+                    let f = crate::elem::of_sel(*s)?;
+                    Some(Key { cat: super::sets::ref_cat(f.table)?, id })
+                })
+            })
             .collect()
     }
 
