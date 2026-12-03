@@ -33,7 +33,7 @@ pub fn options_of(a: &J, ui: &str) -> Result<(DsetOptions, ddc_ui::Lang), String
         Some(_) => return Err("language must be a locale code such as en, ru, de, ja, pt-BR".into()),
     };
     // the international title block unless the sheet words are Russian, as the dialog does
-    let by_lang = if lang == ddc_ui::Lang::Ru { "gost" } else { "iso" };
+    let by_lang = "gost";
     let standard = a["standard"].as_str().unwrap_or(by_lang).to_string();
     if !matches!(standard.as_str(), "gost" | "iso") {
         return Err("standard must be gost or iso".into());
