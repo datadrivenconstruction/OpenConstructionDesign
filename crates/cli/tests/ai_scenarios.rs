@@ -1,0 +1,299 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+//! Scripted assistant conversations through `ddc tool`, no model: typical requests (a house of N
+//! rooms, a floor, a roof, a moved wall, windows, furniture, ducts, retyping, errors) as chains of
+//! catalog calls. Each scenario prints one JSON line `SCEN {...}` with its tool calls, failures,
+//! slowest call and a model check and quantity read-back; `DDC_SCEN_OUT=<file>` also appends it.
+#![cfg(feature = "ai")]
+
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::time::Instant;
+
+use serde_json::{json, Value};
+
+struct Step {
+    tool: &'static str,
+    args: Value,
+    /// The step is meant to be refused (an error-recovery probe).
+    refuse: bool,
+}
+
+fn ok(tool: &'static str, args: Value) -> Step {
+    Step { tool, args, refuse: false }
+}
+fn bad(tool: &'static str, args: Value) -> Step {
+    Step { tool, args, refuse: true }
+}
+
+fn ddc(args: &[&str]) -> (Value, i32) {
+    let o = Command::new(env!("CARGO_BIN_EXE_ddc")).args(args).args(["--json", "--quiet"]).output().unwrap();
+    let out = String::from_utf8_lossy(&o.stdout).into_owned();
+    let v = out
+        .lines()
+        .rev()
+        .find_map(|l| serde_json::from_str::<Value>(l).ok())
+        .unwrap_or_else(|| json!({"error": true, "result": format!("{out}{}", String::from_utf8_lossy(&o.stderr))}));
+    (v, o.status.code().unwrap_or(-1))
+}
+
+fn text(v: &Value) -> String {
+    match &v["result"] {
+        Value::String(s) => s.clone(),
+        r => r.to_string(),
+    }
+}
+
+fn cut(s: &str, n: usize) -> String {
+    s.chars().take(n).collect()
+}
+
+/// A room outline of w x d metres at (x, y).
+fn rect(x: f64, y: f64, w: f64, d: f64) -> Value {
+    json!([[x, y], [x + w, y], [x + w, y + d], [x, y + d]])
+}
+
+/// `n` rooms of 4 x 4 m in a row of three, each with a door on its south edge and a window north.
+fn rooms(n: usize, level: &str) -> Vec<Value> {
+    (0..n)
+        .map(|i| {
+            let (cx, cy) = ((i % 3) as f64 * 4.0, (i / 3) as f64 * 4.0);
+            json!({"level": level, "name": format!("Room {}", i + 1), "use": if i == 0 { "living" } else { "bedroom" },
+                "polygon": rect(cx, cy, 4.0, 4.0), "doors": [{"edge": 0, "width": 0.9, "height": 2.1}],
+                "windows": [{"edge": 2, "width": 1.2, "height": 1.2, "sill": 0.9}]})
+        })
+        .collect()
+}
+
+fn house(n: usize) -> Step {
+    ok(
+        "author_scene",
+        json!({"title": format!("House of {n} rooms"), "levels": [{"name": "Ground", "elevation": 0.0, "height": 3.0}],
+            "rooms": rooms(n, "Ground"),
+            "slabs": [{"level": "Ground", "polygon": rect(0.0, 0.0, 12.0_f64.min(4.0 * n as f64), 4.0 * ((n + 2) / 3) as f64)}]}),
+    )
+}
+
+fn scenarios() -> Vec<(&'static str, Vec<Step>)> {
+    let roof = json!({"title": "Roof", "levels": [{"name": "Ground", "elevation": 0.0}],
+        "roofs": [{"level": "Ground", "polygon": rect(0.0, 0.0, 12.0, 4.0), "kind": "gable", "slope": 30.0, "overhang": 0.4}]});
+    vec![
+        ("house_3_rooms", vec![house(3)]),
+        ("house_6_rooms", vec![house(6)]),
+        ("house_10_rooms", vec![house(10)]),
+        (
+            "add_floor",
+            vec![
+                house(3),
+                ok("author_scene", json!({"title": "First floor", "levels": [{"name": "First", "elevation": 3.0, "height": 3.0}],
+                    "rooms": rooms(3, "First")})),
+                ok("create_level", json!({"title": "Attic", "name": "Attic", "elevation": 6.0})),
+                ok("copy_elements", json!({"title": "Copy up", "target": {"filter": "category=wall level=Ground"}, "offsets": [[0, 0, 6]]})),
+            ],
+        ),
+        (
+            "change_roof",
+            vec![
+                house(3),
+                ok("author_scene", roof),
+                ok("describe_category", json!({"cat": "roof"})),
+                ok("update_elements", json!({"title": "Slope 20", "target": {"filter": "category=roof"}, "set": {"slope": 20}})),
+                ok("update_elements", json!({"title": "Flat", "target": {"filter": "category=roof"}, "set": {"kind": "flat"}})),
+            ],
+        ),
+        (
+            "move_wall",
+            vec![
+                house(3),
+                ok("query_elements", json!({"filter": "category=wall", "limit": 3})),
+                ok("move_elements", json!({"title": "Move", "target": {"filter": "category=wall level=Ground"}, "by": [0.5, 0]})),
+                ok("move_elements", json!({"title": "Move one", "target": {"refs": ["wall:1"]}, "by": [0, 0.25]})),
+            ],
+        ),
+        (
+            "add_windows",
+            vec![
+                house(3),
+                ok("describe_category", json!({"cat": "window"})),
+                ok("list_types", json!({"cat": "window"})),
+                ok("create_elements", json!({"title": "Window", "cat": "window", "items": [{"host": "wall:1", "offset": 1.0, "width": 1.0, "height": 1.2, "sill": 0.9}]})),
+                ok("update_elements", json!({"title": "Wider", "target": {"filter": "category=window"}, "set": {"width": 1.5}})),
+            ],
+        ),
+        (
+            "furnish",
+            vec![
+                house(3),
+                ok("place_fixtures", json!({"title": "Sink", "items": [{"family": "Sink", "type": "600x450", "at": [1.0, 1.0]}]})),
+                ok("place_fixtures", json!({"title": "WC", "items": [{"family": "WC", "at": [5.0, 1.0]}, {"family": "Washbasin", "at": [5.0, 2.0]}]})),
+                ok("author_scene", json!({"title": "Chairs", "families": [{"family": "Chair", "level": "Ground", "at": [9.0, 2.0]}]})),
+            ],
+        ),
+        (
+            "mep_ducts",
+            vec![
+                house(3),
+                ok("place_fixtures", json!({"title": "AHU and diffusers", "items": [
+                    {"family": "Air Handling Unit", "type": "2000x1000", "at": [1.5, 1.0, 0.0]},
+                    {"family": "Supply Diffuser", "type": "300x300", "at": [2.0, 2.0, 2.7]},
+                    {"family": "Supply Diffuser", "type": "300x300", "at": [6.0, 2.0, 2.7]}]})),
+                ok("route_mep", json!({"title": "Supply", "kind": "supply_air", "from": {"riser": [0.5, 0.5]}})),
+                bad("route_mep", json!({"title": "No source", "kind": "supply_air", "from": {"port": "comp:999/Main"}})),
+            ],
+        ),
+        (
+            "rename_retype",
+            vec![
+                house(3),
+                ok("list_types", json!({"cat": "wall"})),
+                ok("create_type", json!({"title": "W300", "cat": "wall", "name": "Brick 300", "layers": [{"material": "Brick", "thickness": 0.3}]})),
+                ok("create_type", json!({"title": "Dup", "cat": "wall", "name": "Brick 300", "layers": [{"material": "Brick", "thickness": 0.3}]})),
+                ok("replace_type", json!({"title": "Retype", "target": {"filter": "category=wall"}, "to": "Brick 300"})),
+                ok("edit_level", json!({"title": "Rename", "level": "Ground", "name": "Erdgeschoss"})),
+                ok("update_elements", json!({"title": "Rename room", "target": {"filter": "category=room"}, "set": {"name": "Kitchen"}})),
+            ],
+        ),
+        (
+            "undo_and_dry_run",
+            vec![
+                house(3),
+                ok("get_plan", json!({})),
+                ok("drop_item", json!({"index": 0})),
+                ok("delete_elements", json!({"title": "Delete doors", "target": {"filter": "category=door"}})),
+                ok("query_elements", json!({"filter": "category=door", "limit": 5})),
+            ],
+        ),
+        (
+            "errors_bad_args",
+            vec![
+                house(3),
+                bad("move_elements", json!({"title": "No offset", "target": {"filter": "category=wall"}})),
+                bad("move_elements", json!({"title": "Text offset", "target": {"filter": "category=wall"}, "by": "left a bit"})),
+                bad("create_elements", json!({"title": "Unknown cat", "cat": "spaceship", "items": [{}]})),
+                bad("create_elements", json!({"title": "Wall no points", "cat": "wall", "items": [{"a": [0, 0]}]})),
+                bad("create_elements", json!({"title": "Zero-length wall", "cat": "wall", "items": [{"a": [0, 0], "b": [0, 0]}]})),
+                bad("create_elements", json!({"title": "Wall NaN", "cat": "wall", "items": [{"a": [0, 0], "b": ["x", 1]}]})),
+                bad("update_elements", json!({"title": "Unknown field", "target": {"filter": "category=wall"}, "set": {"colour_of_mood": "blue"}})),
+                bad("query_elements", json!({"filter": "category=wall AND ((", "limit": 5})),
+                bad("nonexistent_tool", json!({})),
+                bad("author_scene", json!({"title": "Bad ring", "rooms": [{"polygon": [[0, 0], [1, 1]]}]})),
+                bad("create_level", json!({"title": "Bad elevation", "name": "X", "elevation": "high"})),
+            ],
+        ),
+        (
+            "errors_missing_element",
+            vec![
+                house(3),
+                bad("delete_elements", json!({"title": "Ghost", "target": {"refs": ["wall:99999"]}})),
+                bad("move_elements", json!({"title": "Ghost", "target": {"refs": ["wall:99999"]}, "by": [1, 0]})),
+                bad("get_element", json!({"ref": "wall:99999"})),
+                bad("update_elements", json!({"title": "Nothing", "target": {"filter": "category=roof"}, "set": {"slope": 10}})),
+                bad("update_elements", json!({"title": "Bad set", "target": {"set": "s999"}, "set": {"height": 3}})),
+                bad("edit_level", json!({"title": "No level", "level": "Basement", "name": "X"})),
+                bad("replace_type", json!({"title": "No type", "target": {"filter": "category=wall"}, "to": "Does Not Exist"})),
+                bad("author_scene", json!({"title": "Room on missing level", "rooms": [{"level": "Nowhere", "polygon": rect(0.0, 0.0, 3.0, 3.0)}]})),
+            ],
+        ),
+        (
+            "errors_name_taken",
+            vec![
+                house(1),
+                ok("create_level", json!({"title": "L", "name": "Ground", "elevation": 3.0})),
+                ok("create_level", json!({"title": "Level at same height", "name": "Twin", "elevation": 0.0})),
+                ok("edit_level", json!({"title": "Rename to taken", "level": "Ground", "name": "Ground"})),
+                ok("create_type", json!({"title": "T1", "cat": "wall", "name": "Dup Wall", "layers": [{"material": "Brick", "thickness": 0.2}]})),
+                ok("create_type", json!({"title": "T2", "cat": "wall", "name": "Dup Wall", "layers": [{"material": "Brick", "thickness": 0.2}]})),
+                bad("delete_level", json!({"title": "Last level", "level": "Ground"})),
+            ],
+        ),
+        (
+            "structure_grid",
+            vec![
+                house(3),
+                ok("create_grids", json!({"title": "Grid", "x": {"count": 4, "spacing": 4}, "y": {"count": 2, "spacing": 4}})),
+                ok("author_scene", json!({"title": "Frame", "levels": [{"name": "Ground", "elevation": 0.0}],
+                    "structure": {"columns": [{"level": "Ground", "at": [0, 0]}, {"level": "Ground", "at": [12, 0]}],
+                        "beams": [{"level": "Ground", "a": [0, 0], "b": [12, 0], "z": 3.0}]}})),
+            ],
+        ),
+        (
+            "large_batch_wall_array",
+            vec![
+                ok("create_elements", json!({"title": "Walls", "cat": "wall", "items": (0..120).map(|i| json!({"a": [i as f64, 0.0], "b": [i as f64, 4.0]})).collect::<Vec<_>>()})),
+                ok("quantities", json!({"target": "wall"})),
+                ok("array_elements", json!({"title": "Array", "target": {"filter": "category=wall"}, "count": 2, "offset": [0, 10]})),
+            ],
+        ),
+    ]
+}
+
+fn run_one(dir: &Path, name: &str, steps: &[Step]) -> Value {
+    let mut cur: Option<PathBuf> = None;
+    let (mut calls, mut fails, mut slow_ms, mut total_ms) = (0, 0, 0u128, 0u128);
+    let mut notes = vec![];
+    for (i, st) in steps.iter().enumerate() {
+        let next = dir.join(format!("{name}_{i}.ddc"));
+        let args = st.args.to_string();
+        let mut a: Vec<&str> = vec!["tool", st.tool, &args];
+        let cs = cur.as_ref().map(|p| p.to_string_lossy().into_owned());
+        if let Some(c) = &cs {
+            a.extend(["--project", c]);
+        }
+        let ns = next.to_string_lossy().into_owned();
+        a.extend(["--out", &ns]);
+        let t = Instant::now();
+        let (v, code) = ddc(&a);
+        let ms = t.elapsed().as_millis();
+        calls += 1;
+        total_ms += ms;
+        slow_ms = slow_ms.max(ms);
+        let refused = code != 0 || v["error"] == json!(true);
+        if refused != st.refuse {
+            fails += 1;
+        }
+        if refused || i + 1 == steps.len() || st.tool == "describe_category" {
+            notes.push(json!({"i": i, "tool": st.tool, "expect_refusal": st.refuse, "refused": refused, "ms": ms,
+                "saved": v["saved"], "text": cut(&text(&v), if st.tool == "describe_category" { 700 } else { 380 })}));
+        }
+        if !refused && next.is_file() {
+            cur = Some(next);
+        }
+    }
+    let (mut checks, mut qty, mut summary) = (Value::Null, Value::Null, Value::Null);
+    if let Some(c) = &cur {
+        let c = c.to_string_lossy().into_owned();
+        let (v, _) = ddc(&["tool", "run_checks", "{}", "--project", &c]);
+        checks = json!(cut(&text(&v), 500));
+        let (v, _) = ddc(&["tool", "quantities", r#"{"group_by":"category"}"#, "--project", &c]);
+        qty = json!(cut(&text(&v), 900));
+        let (v, _) = ddc(&["tool", "model_summary", "{}", "--project", &c]);
+        summary = json!(cut(&text(&v), 500));
+    }
+    json!({"scenario": name, "calls": calls, "unexpected": fails, "max_ms": slow_ms, "total_ms": total_ms,
+        "checks": checks, "quantities": qty, "summary": summary, "notes": notes})
+}
+
+#[test]
+fn scripted_scenarios_report() {
+    let dir = std::env::temp_dir().join(format!("ddc-scen-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let mut sink = std::env::var("DDC_SCEN_OUT")
+        .ok()
+        .map(|p| std::fs::OpenOptions::new().create(true).append(true).open(p).unwrap());
+    let mut n = 0;
+    let mut all = String::new();
+    for (name, steps) in scenarios() {
+        let line = run_one(&dir, name, &steps).to_string();
+        all.push_str(&format!("SCEN {line}
+"));
+        if let Some(f) = sink.as_mut() {
+            writeln!(f, "{line}").unwrap();
+        }
+        n += 1;
+    }
+    assert!(n >= 10);
+    panic!("PROBE DUMP
+{all}");
+}
