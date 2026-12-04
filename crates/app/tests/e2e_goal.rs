@@ -479,11 +479,14 @@ fn goal(c: &Case) {
 
     // one floor more: the applied project changes in place
     let walls0 = e2e_common::ids(&ed.model, "wall");
+    let runs0 = count(&ed.model, "mep_run");
     let t0 = Instant::now();
     turn(&mut s, &mut ed, "Add one more floor.", Mode::Propose);
     steps.push(("revise", ms(t0)));
     let rev = tool_ok(&provider, "revise_project");
-    assert_eq!(rev["changes"]["deleted"], 0, "{t}: {rev}");
+    // only a run whose number the plan changes is replaced and counted; walls are checked below
+    let deleted = rev["changes"]["deleted"].as_i64().unwrap();
+    assert!(deleted <= runs0, "{t}: {deleted} deleted of {runs0} runs: {rev}");
     let t0 = Instant::now();
     apply_and_check(&mut s, &mut ed);
     steps.push(("revise_apply", ms(t0)));
