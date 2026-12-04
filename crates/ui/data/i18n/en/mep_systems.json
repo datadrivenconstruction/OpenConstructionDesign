@@ -25,5 +25,9 @@
  "mep.mat.pex": "PEX",
  "mep.mat.abs": "ABS",
  "mep.mat.cast_iron": "Cast iron",
- "mep.mat.b_vent": "B-vent"
+ "mep.mat.b_vent": "B-vent",
+ "mep.err.tee_system": "A tee joins two runs of one system: this run has another system.",
+ "mep.err.tee_domain": "A tee needs a pipe or duct run of the same kind.",
+ "mep.err.tee_self": "A run cannot be joined to itself.",
+ "mep.err.tee_far": "The end is more than 1 m from that run. Move it closer first."
 }

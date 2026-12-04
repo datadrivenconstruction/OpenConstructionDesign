@@ -558,6 +558,7 @@ impl Model {
                 system,
                 ..s.clone()
             })?;
+            m.mep_tee_ends(id, [true, true])?;
             m.mep_valid(system, was_ok)?;
             m.link_touching(id, system)?;
             Ok(id)
@@ -1102,6 +1103,7 @@ impl Model {
         }
         self.mep_group("mep_route", |m| {
             let id = m.add_first_valid(&spec, paths)?;
+            m.mep_tee_ends(id, [true, true])?;
             // the route is an independent run, not a feeder: "disconnect" only moves it away
             for e in [&a, &b] {
                 if let Some(p) = &e.port {

@@ -26,6 +26,9 @@ pub(super) struct MepOut {
     pub comp_ports: BTreeMap<(i64, String), u32>,
     /// Exported cable pieces by circuit, filled by `cables`.
     pub cables: BTreeMap<i64, Vec<u32>>,
+    /// Ports nested in tee and cross fittings whose legs are all run ends: node index and a port
+    /// per arm, connected to the arm's run end in `finish`.
+    pub fit_ports: BTreeMap<usize, Vec<u32>>,
 }
 
 /// A connected component port: a stored link or a port touching a network node.
@@ -488,6 +491,37 @@ pub(super) fn runs(
                 ),
             ],
         );
+        // a tee or cross cut from runs has a port per leg, each joined to the run end it sits on
+        let node = net.nodes.iter().position(|n| {
+            n.at == f.at && n.fitting.as_ref() == Some(&f.kind) && n.arms.len() >= 3
+        });
+        if let (Some(n), FittingKind::Tee | FittingKind::Cross) = (node, &f.kind) {
+            if net.nodes[n].arms.iter().all(|a| a.1 < 2) {
+                let key = f.runs[0] * 1_000_000 + i as i64;
+                let mut ports = vec![];
+                for arm in 0..net.nodes[n].arms.len() {
+                    let pp = c.point3(f.at.0, f.at.1, f.at.2 - elev);
+                    let pax = c.axis3(pp, None);
+                    let ppl = c.placement(Some(g.storey_pl), pax);
+                    ports.push(c.rooted(
+                        "IFCDISTRIBUTIONPORT",
+                        "mep-fport",
+                        key * 8 + arm as i64,
+                        &format!("{key}:{arm}"),
+                        &[
+                            s(NONE),
+                            r(ppl),
+                            s(NONE),
+                            s(".SOURCEANDSINK."),
+                            s(&format!(".{}.", port_type(dom))),
+                            s(&format!(".{}.", systems[&sys].kind.ifc())),
+                        ],
+                    ));
+                }
+                c.rel("IFCRELNESTS", "mep-fnest", key, &[r(ent), list(&ports)]);
+                st.fit_ports.insert(n, ports);
+            }
+        }
         st.members.entry(sys).or_default().push(ent);
         elems.push(ent);
     }
@@ -575,7 +609,18 @@ pub(super) fn finish(
         );
     }
     let mut k = 0;
-    for n in &net.nodes {
+    for (n, node) in net.nodes.iter().enumerate() {
+        if let Some(fports) = st.fit_ports.get(&n) {
+            // run end to fitting leg: a port allows one connection
+            for (arm, fp) in node.arms.iter().zip(fports) {
+                if let Some(&rp) = st.ports.get(arm) {
+                    k += 1;
+                    c.rel("IFCRELCONNECTSPORTS", "mep-fconn", k, &[r(rp), r(*fp), s(NONE)]);
+                }
+            }
+            continue;
+        }
+        let n = node;
         let ends: Vec<u32> = n
             .arms
             .iter()

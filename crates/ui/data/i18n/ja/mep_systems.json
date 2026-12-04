@@ -25,5 +25,9 @@
  "mep.mat.pex": "PEX（架橋ポリエチレン）",
  "mep.mat.abs": "ABS",
  "mep.mat.cast_iron": "鋳鉄",
- "mep.mat.b_vent": "Bベント"
+ "mep.mat.b_vent": "Bベント",
+ "mep.err.tee_system": "ティーは同じ系統の2本の配管・ダクトをつなぎます。この経路は別の系統です。",
+ "mep.err.tee_domain": "ティーには同じ種類の配管またはダクトが必要です。",
+ "mep.err.tee_self": "経路を自分自身につなぐことはできません。",
+ "mep.err.tee_far": "端がその経路から1 m以上離れています。先に近づけてください。"
 }

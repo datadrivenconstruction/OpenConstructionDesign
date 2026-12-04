@@ -25,5 +25,9 @@
  "mep.mat.pex": "PEX",
  "mep.mat.abs": "ABS",
  "mep.mat.cast_iron": "Gusseisen",
- "mep.mat.b_vent": "B-Vent"
+ "mep.mat.b_vent": "B-Vent",
+ "mep.err.tee_system": "Ein T-Stück verbindet zwei Trassen eines Systems: diese Trasse gehört zu einem anderen System.",
+ "mep.err.tee_domain": "Ein T-Stück braucht eine Rohr- oder Kanaltrasse gleicher Art.",
+ "mep.err.tee_self": "Eine Trasse lässt sich nicht mit sich selbst verbinden.",
+ "mep.err.tee_far": "Das Ende ist mehr als 1 m von dieser Trasse entfernt. Zuerst näher heranziehen."
 }

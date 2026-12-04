@@ -555,3 +555,55 @@ fn duplicate_point_in_a_run_exports_like_the_clean_run() {
     let clean = build(vec![(0.0, 0.0, 2.8), (4.0, 0.0, 2.8), (4.0, 3.0, 2.8)]);
     assert_eq!(count(&t, "IFCCABLECARRIERFITTING"), count(&clean, "IFCCABLECARRIERFITTING"));
 }
+
+/// Entity ids of `#id` references inside the argument text of one entity line.
+fn refs(line: &str) -> Vec<u32> {
+    line.split('#')
+        .skip(1)
+        .filter_map(|p| p.split(|c: char| !c.is_ascii_digit()).next()?.parse().ok())
+        .collect()
+}
+
+#[test]
+fn a_hand_drawn_tee_exports_its_fitting_with_ports_connected_to_the_runs() {
+    let mut m = Model::open(":memory:").unwrap();
+    let l = m.add_level("L1", 0.0).unwrap();
+    let pipe = |dn, pts| RunSpec::pipe(0, l, PipeMaterial::Steel, dn, pts).unwrap();
+    m.mep_draw("HW-1", SystemKind::Heating, &pipe(100, vec![(0.0, 0.0, 3.0), (10.0, 0.0, 3.0)]))
+        .unwrap();
+    m.mep_draw("HW-1", SystemKind::Heating, &pipe(50, vec![(5.0, 4.0, 3.0), (5.0, 0.0, 3.0)]))
+        .unwrap();
+    assert_eq!(m.mep_network(None).unwrap().count(FittingKind::Tee), 1);
+
+    let t = export_ifc(&m).unwrap();
+    assert_eq!(count(&t, "IFCPIPESEGMENT"), 3, "the main is cut at the tee");
+    assert_eq!(count(&t, "IFCPIPEFITTING"), 1);
+    assert!(t.contains("DN100x50"));
+    // six run-end ports and three fitting legs
+    assert_eq!(count(&t, "IFCDISTRIBUTIONPORT"), 9);
+    let line = |ent: &str| -> Vec<&str> {
+        t.lines().filter(|l| l.contains(&format!("={ent}("))).collect()
+    };
+    // refs of an entity line: its own id first
+    let fitting = refs(line("IFCPIPEFITTING")[0])[0];
+    let nest = line("IFCRELNESTS")
+        .into_iter()
+        .find(|l| refs(l).iter().skip(1).any(|r| *r == fitting))
+        .expect("the fitting nests its ports");
+    let at = refs(nest).iter().skip(1).position(|r| *r == fitting).unwrap() + 1;
+    let legs: Vec<u32> = refs(nest)[at + 1..].to_vec();
+    assert_eq!(legs.len(), 3, "{nest}");
+    let conns = line("IFCRELCONNECTSPORTS");
+    assert_eq!(conns.len(), 3, "one per leg: {conns:?}");
+    for leg in &legs {
+        let on: Vec<&&str> = conns.iter().filter(|c| refs(c).contains(leg)).collect();
+        assert_eq!(on.len(), 1, "every leg has one link: {leg} {conns:?}");
+    }
+
+    let mut back = Model::open(":memory:").unwrap();
+    let rep = import_ifc(&mut back, t.as_bytes()).unwrap();
+    assert_eq!(rep.mep_runs, 3);
+    assert!(rep.warnings.iter().all(|w| !w.contains("IfcRelConnectsPorts")), "{:?}", rep.warnings);
+    assert_eq!(snapshot(&back), snapshot(&m));
+    assert_eq!(back.mep_network(None).unwrap().count(FittingKind::Tee), 1);
+}

@@ -25,5 +25,9 @@
  "mep.mat.pex": "PEX",
  "mep.mat.abs": "ABS",
  "mep.mat.cast_iron": "Hierro fundido",
- "mep.mat.b_vent": "B-vent"
+ "mep.mat.b_vent": "B-vent",
+ "mep.err.tee_system": "Una te une dos tramos de un mismo sistema: este tramo es de otro sistema.",
+ "mep.err.tee_domain": "Una te necesita un tramo de tubería o conducto del mismo tipo.",
+ "mep.err.tee_self": "Un tramo no puede unirse consigo mismo.",
+ "mep.err.tee_far": "El extremo está a más de 1 m de ese tramo. Acérquelo primero."
 }

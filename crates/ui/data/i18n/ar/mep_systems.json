@@ -25,5 +25,9 @@
  "mep.mat.pex": "PEX",
  "mep.mat.abs": "ABS",
  "mep.mat.cast_iron": "حديد الزهر",
- "mep.mat.b_vent": "B-vent"
+ "mep.mat.b_vent": "B-vent",
+ "mep.err.tee_system": "يربط الوصل الثلاثي مسارين من النظام نفسه: هذا المسار ينتمي إلى نظام آخر.",
+ "mep.err.tee_domain": "يحتاج الوصل الثلاثي إلى مسار أنابيب أو مجاري هواء من النوع نفسه.",
+ "mep.err.tee_self": "لا يمكن ربط مسار بنفسه.",
+ "mep.err.tee_far": "النهاية تبعد أكثر من متر واحد عن ذلك المسار. قرّبها أولاً."
 }

@@ -1212,7 +1212,16 @@ impl Model {
                     } else {
                         FittingKind::Cross
                     };
-                    fit(kind, label(best.0), q, mep::merge(&ms), &mut net);
+                    // a tee names its branch when that is another size: DN100x50
+                    let size = match (k, (0..k).find(|i| *i != best.0 && *i != best.1)) {
+                        (3, Some(b)) if label(b) != label(best.0) => {
+                            let br = label(b);
+                            let short = br.strip_prefix("DN").filter(|_| label(best.0).starts_with("DN"));
+                            format!("{}x{}", label(best.0), short.unwrap_or(&br))
+                        }
+                        _ => label(best.0),
+                    };
+                    fit(kind, size, q, mep::merge(&ms), &mut net);
                 }
                 k => {
                     return Err(Error::Geom(format!(
@@ -1696,6 +1705,7 @@ mod manual;
 mod resize;
 pub use resize::{MepLimit, MepSize};
 mod split;
+mod tee;
 pub use split::{run_axis_length, NewSize};
 pub use edit::{
     nearest_dn, run_slope_pct, start_z, with_dn, with_duct_shape, with_elevation, with_material,
@@ -1769,6 +1779,8 @@ mod manual_tests;
 mod tests;
 #[cfg(test)]
 mod follow_tests;
+#[cfg(test)]
+mod tee_tests;
 #[cfg(test)]
 mod ends_tests;
 #[cfg(test)]

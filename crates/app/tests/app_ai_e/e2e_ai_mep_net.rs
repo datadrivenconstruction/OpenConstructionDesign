@@ -157,6 +157,30 @@ fn a_system_is_made_and_takes_a_run_of_the_same_plan() {
 }
 
 #[test]
+fn an_ai_run_ending_on_another_run_cuts_it_and_makes_a_tee() {
+    let mut ed = walls();
+    let sa = ed.model.add_mep_system("Supply 8", SystemKind::SupplyAir).unwrap();
+    ed.reload().unwrap();
+    let sys = format!("mep_system:{sa}");
+    let (mut s, provider) = run(
+        &mut ed,
+        vec![tool(
+            "create_elements",
+            json!({"title": "Ducts", "cat": "mep", "items": [
+                {"system": sys, "domain": "duct", "diameter": 0.3, "points": [[1.0, 1.0, 2.5], [9.0, 1.0, 2.5]]},
+                {"system": sys, "domain": "duct", "diameter": 0.2, "points": [[5.0, 4.0, 2.5], [5.0, 1.0, 2.5]]}]}),
+        )],
+    );
+    let r = tool_results(&provider);
+    assert!(!r[0].1, "{}", r[0].0);
+    apply_and_check(&mut s, &mut ed);
+    assert_eq!(ed.model.mep_runs(Some(sa)).unwrap().len(), 3, "the first duct is cut at the tee");
+    let net = ed.model.mep_network(Some(sa)).unwrap();
+    assert_eq!(net.count(ddc_model::FittingKind::Tee), 1);
+    assert_eq!(net.open_ends.len(), 3);
+}
+
+#[test]
 fn a_system_with_a_taken_name_no_name_or_a_strange_kind_is_refused() {
     let mut ed = walls();
     ed.model.add_mep_system("Supply", SystemKind::SupplyAir).unwrap();

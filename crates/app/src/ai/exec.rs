@@ -277,7 +277,7 @@ fn add_one(m: &mut Model, e: &NewResolved) -> Result<i64, Error> {
             let _ = m.cut_stair_well(id, 0.05);
             Ok(id)
         }
-        NewResolved::Mep(s) => m.add_mep_run(s),
+        NewResolved::Mep(s) => m.mep_add_run(s),
         NewResolved::Curtain(s, spandrel) => {
             let ids = m.add_curtain_walls(std::slice::from_ref(s))?;
             let id = ids

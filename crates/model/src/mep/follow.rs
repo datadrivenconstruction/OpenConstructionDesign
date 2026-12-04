@@ -602,6 +602,12 @@ impl Model {
     /// Edits a run; runs that join it follow its new path. A run on a device connector cannot
     /// leave it: that edit is refused, the device moves instead.
     pub fn mep_edit_run(&mut self, id: i64, s: &RunSpec) -> Result<(), Error> {
+        self.edit_run(id, s, true)
+    }
+
+    /// `mep_edit_run`; with `tee` an end that moved onto the middle of another run of the
+    /// system cuts that run there (a tee).
+    pub(super) fn edit_run(&mut self, id: i64, s: &RunSpec, tee: bool) -> Result<(), Error> {
         let cur = read_run(&self.db, id)?;
         let old = cur.pts();
         let sys = self.touched_systems(&[], &old, Some(cur.system));
@@ -610,7 +616,13 @@ impl Model {
             m.update_mep_run(id, s)?;
             let new = read_run(&m.db, id)?.pts();
             let mv = m.run_moves(id, s.section.domain, &old, &new)?;
-            m.follow_moves(&mv, &[id])
+            m.follow_moves(&mv, &[id])?;
+            if tee {
+                let (n, o) = (new.len() - 1, old.len() - 1);
+                let moved = [(new[0] - old[0]).len() > TOL, (new[n] - old[o]).len() > TOL];
+                m.mep_tee_ends(id, moved)?;
+            }
+            Ok(())
         });
         self.follow_end(&sys, pre, r.is_ok());
         r
