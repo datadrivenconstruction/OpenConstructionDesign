@@ -1051,6 +1051,14 @@ fn plan_semantics() -> Schema {
     obj(vec![("title", opt(title()))])
 }
 
+fn room_loads() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("rooms", opt(desc("Room ids; default: every room", arr_max(int(), 2000)))),
+    ])
+}
+
 fn place_footings() -> Schema {
     obj(vec![("title", title()), ("why", why()), ("level", level_ref())])
 }
@@ -2657,6 +2665,7 @@ static CATALOG: &[ToolSpec] = &[
     propose("place_rooms", "Plan: a room in every closed wall region of a level that has no room yet; numbers continue the level's sequence; kind sets the room kind. None free: no_effect.", place_rooms).plan_item().at_version(2),
     propose("create_room", CREATE_ROOM_HELP, create_room).plan_item(),
     propose("annotate_plans", "Plan: dimension and tag floor plans as Auto dimensions and Tag all do: chains along the outer walls with openings, axes and overall sizes (a rerun replaces them), and a tag on every untagged room, door and window, clear of walls, other tags and the dimension figures, with a leader when moved away. Nothing new: no_effect. For printed sheets use create_drawing_set, which places tags again at the sheet scale.", annotate_plans).plan_item(),
+    propose("room_loads", "Plan: heating and cooling load of every room (or the listed ones) from its walls, windows by orientation, roof, ground, outdoor air and people, at the project's design temperatures; written as room parameters Heating load, Cooling load, Heating load per area, Outdoor air. Missing outdoor temperatures: no_effect.", room_loads).plan_item(),
     propose("place_footings", "Plan: a concrete pad footing 1.2 x 1.2 x 0.5 m under every column of a level that has none. None free: no_effect.", place_footings).plan_item(),
     propose("set_material", "Plan: set how a material looks in 3D: a library class (look), a colour #RRGGBB, a built-in texture with its tile in metres, and surface values roughness, metallic, opacity and ior. A new name becomes a project material. Assign it to elements by name in layers, create_geometry parts and fields. Already so: no_effect.", set_material).plan_item().with_effect(Effect::Overwrites).at_version(2),
     propose("add_revision_cloud", "Plan: a revision cloud around a change in a plan, section or drafting view, marked with a revision of the project's list as the Annotate tab's cloud does. It prints on every sheet that shows the view, and that sheet's revision table lists the revision. An unknown revision is refused with the names there are.", add_revision_cloud).plan_item(),
@@ -3248,6 +3257,7 @@ mod tests {
         "author_scene",
         "create_room",
         "place_footings",
+        "room_loads",
         "annotate_plans",
         "create_terrain",
         "set_material",

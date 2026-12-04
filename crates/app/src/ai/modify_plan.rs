@@ -190,6 +190,8 @@ pub enum ToolAct {
     /// Copies of a door or window along its wall, as the Distribute tool lays them
     /// (`modify_tools::distribute::apply`).
     Distribute { opening: i64, n: usize, mode: ddc_model::DistMode, link: bool },
+    /// Heating and cooling loads written to these rooms (all when `None`).
+    RoomLoads { rooms: Option<Vec<i64>> },
 }
 
 /// A resolved step: every value fixed on the copy, so Apply replays exactly the preview.
@@ -242,6 +244,7 @@ pub enum ToolStep {
     },
     RenameType { kind: ddc_model::TypeKind, id: i64, name: String },
     Distribute { opening: i64, n: usize, mode: ddc_model::DistMode, link: bool },
+    RoomLoads { rooms: Option<Vec<i64>> },
 }
 
 /// The model target of a plan key; `None` for a category the modify tools do not change.
@@ -618,6 +621,10 @@ pub fn run(m: &mut Model, s: &ToolStep) -> Result<Made, Error> {
             let before = ids(m)?;
             crate::modify_tools::distribute::apply(m, *opening, *n, *mode, *link)?;
             Ok(ids(m)?.into_iter().filter(|id| !before.contains(id)).map(|id| ("opening", id)).collect())
+        }
+        ToolStep::RoomLoads { rooms } => {
+            crate::room_loads::write(m, rooms.as_deref())?;
+            Ok(vec![])
         }
         ToolStep::TimelineFamily { mass, name } => {
             Ok(vec![("comp_family", crate::elem::history::to_family(m, *mass, name)?.0)])
@@ -1078,6 +1085,12 @@ pub fn compile_tool(
             cx.ed.model.distribution_preview(Target::Opening(*opening), *n, *mode)?;
             cx.declared.insert(("opening".to_string(), *opening));
             ToolStep::Distribute { opening: *opening, n: *n, mode: *mode, link: *link }
+        }
+        ToolAct::RoomLoads { rooms } => {
+            if let Some(why) = crate::room_loads::blocked(&cx.ed.model, rooms.as_deref()) {
+                return Err(PlanError(CmdError::wire(ErrorCode::NoEffect, why)));
+            }
+            ToolStep::RoomLoads { rooms: rooms.clone() }
         }
         ToolAct::SetMaterial { name, look, color, texture, surface } => {
             material_step(&cx.ed.model, name, look.as_deref(), *color, texture.as_ref(), surface)?
