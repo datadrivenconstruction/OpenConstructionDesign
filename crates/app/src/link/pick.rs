@@ -171,4 +171,26 @@ mod tests {
         let bad = RowInfo::from([(key.clone(), ("wall".to_string(), String::new()))]);
         assert_eq!(selection_elements(&ed, &bad), vec![json!({"element_key": key})], "off the contract: left out");
     }
+
+    #[test]
+    fn keys_with_spaces_and_repeats_publish_with_valid_unique_keys() {
+        use ddc_io::elements_parquet::{collect, key_ok, GeoMap};
+        let mut ed = example();
+        let mut walls: Vec<i64> = ed.model.element_keys().unwrap().keys().filter(|(t, _)| t == "wall").map(|(_, id)| *id).collect();
+        walls.sort();
+        assert!(walls.len() >= 10);
+        for (n, id) in walls.iter().take(10).enumerate() {
+            let k = if n % 2 == 1 { "Batten".to_string() } else { format!("Stone base {}", n % 3) };
+            ed.model.set_prop("wall", *id, ddc_model::KEY_PROP, Some((rusqlite::types::Value::Text(k), ""))).unwrap();
+        }
+        let c = collect(&mut ed.model, &GeoMap::new()).expect("a name with a space or a repeat does not stop the export");
+        let mut keys: Vec<&str> = c.rows.iter().map(|r| r.key.as_str()).collect();
+        assert!(keys.iter().all(|k| key_ok(k)), "every key follows the contract grammar");
+        keys.sort();
+        keys.dedup();
+        assert_eq!(keys.len(), c.rows.len(), "no key names two elements");
+        assert!(keys.contains(&"Batten"), "the first of the repeats keeps its key");
+        let again = collect(&mut ed.model, &GeoMap::new()).unwrap();
+        assert_eq!(c.rows.iter().map(|r| &r.key).collect::<Vec<_>>(), again.rows.iter().map(|r| &r.key).collect::<Vec<_>>(), "the same model gives the same keys");
+    }
 }
