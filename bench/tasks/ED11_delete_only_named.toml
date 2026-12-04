@@ -1,0 +1,39 @@
+id = "ED11_delete_only_named"
+version = 1
+tier = "edit"
+group = "editing"
+discipline = "editing"
+title = "Delete only what is named"
+lang = "en"
+base = "fixture:fx_bedroom_furnished"
+country = "id"
+difficulty = 2
+split = "dev"
+
+[[turn]]
+say = "Delete the two nightstands and nothing else. Project location: Indonesia."
+
+[[oracle.count]]
+spec = "comp:night"
+min = 0.0
+max = 0.0
+
+[[oracle.receipt]]
+field = "deleted"
+min = 2.0
+max = 2.0
+
+[[oracle.new]]
+kind = "edit_diff"
+op = "others_unchanged"
+except_tags = ["ns1", "ns2"]
+tol = 0.01
+
+[[oracle.geom]]
+kind = "edit_kept"
+min = 0.98
+
+[[oracle.receipt]]
+field = "created"
+min = 0.0
+max = 0.0

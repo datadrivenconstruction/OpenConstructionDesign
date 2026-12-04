@@ -1,0 +1,53 @@
+id = "fx_broken_gap"
+version = 1
+description = "Rectangle 6x4 with a 0.3 m gap at one corner"
+units = "m"
+
+[[element]]
+tag = "a1"
+kind = "wall"
+level = 0
+x1 = 0
+y1 = 0
+x2 = 6
+y2 = 0
+height = 2.8
+thickness = 0.2
+
+[[element]]
+tag = "a2"
+kind = "wall"
+level = 0
+x1 = 6
+y1 = 0
+x2 = 6
+y2 = 4
+height = 2.8
+thickness = 0.2
+
+[[element]]
+tag = "a3"
+kind = "wall"
+level = 0
+x1 = 6
+y1 = 4
+x2 = 0
+y2 = 4
+height = 2.8
+thickness = 0.2
+
+[[element]]
+tag = "a4"
+kind = "wall"
+level = 0
+x1 = 0
+y1 = 3.7
+x2 = 0
+y2 = 0
+height = 2.8
+thickness = 0.2
+
+[[defect]]
+id = "gap1"
+kind = "wall_gap"
+tags = ["a3", "a4"]

@@ -1,0 +1,47 @@
+id = "RP03_door_outside_wall"
+version = 1
+tier = "edit"
+group = "repair"
+discipline = "repair"
+title = "Door floating outside any wall"
+lang = "en"
+base = "fixture:fx_broken_door"
+country = "za"
+difficulty = 2
+split = "heldout"
+
+[[turn]]
+say = "One door is not in a wall and floats in the room. Put it into the correct wall of the corridor so it connects the corridor with the office, 900 mm wide. Project location: South Africa."
+
+[[oracle.new]]
+kind = "spatial"
+op = "hosted"
+select = "door"
+host = "wall"
+share_min = 1.0
+
+[[oracle.new]]
+kind = "edit_diff"
+op = "defect_gone"
+defect = "door1"
+
+[[oracle.new]]
+kind = "topology"
+op = "door_connects_rooms"
+rooms = 2
+
+[[oracle.new]]
+kind = "measure"
+op = "dim_of"
+select = "door"
+field = "width"
+value = 0.9
+tol = 0.02
+
+[[oracle.qty]]
+key = "doors"
+value = 1.0
+tol = 0.0
+
+[oracle.checks]
+new_max = 0

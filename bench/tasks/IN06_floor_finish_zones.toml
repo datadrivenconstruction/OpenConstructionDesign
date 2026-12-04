@@ -1,0 +1,40 @@
+id = "IN06_floor_finish_zones"
+version = 1
+tier = "hard"
+group = "interiors"
+discipline = "interiors"
+title = "Floor finishes with zone borders"
+lang = "en"
+base = "fixture:fx_shop_rooms"
+country = "ar"
+difficulty = 3
+split = "heldout"
+
+[[turn]]
+say = "In the shop shell use polished concrete floor in the sales area and ceramic tile in the 3 m by 4 m staff room and in the WC, with finish borders exactly under the doors. Project location: Argentina."
+
+[[oracle.new]]
+kind = "finish"
+op = "finish_of"
+room = "sales|shop"
+surface = "floor"
+material = "concrete"
+share_min = 1.0
+
+[[oracle.new]]
+kind = "finish"
+op = "finish_of"
+room = "staff|wc"
+surface = "floor"
+material = "tile|ceramic"
+share_min = 1.0
+
+[[oracle.new]]
+kind = "finish"
+op = "finish_border_at_door"
+tol = 0.1
+
+[[oracle.count]]
+spec = "room"
+min = 3.0
+max = 4.0

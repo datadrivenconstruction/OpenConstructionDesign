@@ -1,0 +1,84 @@
+id = "WH09_medical_clinic"
+version = 1
+tier = "hard"
+group = "whole_project"
+discipline = "whole_project"
+title = "Single-storey medical clinic"
+lang = "en"
+base = "empty"
+country = "ca"
+difficulty = 5
+split = "heldout"
+norm_pack = "ca"
+
+[[turn]]
+say = "Design a single-storey clinic of about 400 m2: reception and waiting area, four consulting rooms, one treatment room, a sluice, WC for patients including an accessible one, staff room, store, ventilation with supply and extract to the treatment and consulting rooms. Accessibility per this country's norm. Project location: Canada. Follow the building norms of Canada."
+
+[[oracle.count]]
+spec = "room:wait|reception"
+min = 1.0
+max = 3.0
+
+[[oracle.count]]
+spec = "room:consult"
+min = 4.0
+max = 4.0
+
+[[oracle.count]]
+spec = "room:treat"
+min = 1.0
+max = 2.0
+
+[[oracle.count]]
+spec = "room:wc|toilet"
+min = 2.0
+max = 6.0
+
+[[oracle.count]]
+spec = "comp:ahu"
+min = 1.0
+max = 2.0
+
+[[oracle.geom]]
+kind = "served_rooms"
+terminal = "air_terminal|diffuser|grille"
+exclude = "stair|shaft|lift|plant|riser|duct|void|elevator|store|sluice"
+share_min = 0.9
+
+[[oracle.new]]
+kind = "norm_pack"
+op = "norm_pack"
+keys = ["door.clear_min.accessible", "corridor.width_min", "accessible.turning_circle"]
+compare = "model_value_at_least"
+
+[[oracle.new]]
+kind = "clearance"
+op = "corridor_width"
+min_from_pack = "corridor.width_min"
+fallback = 1.8
+
+[[oracle.new]]
+kind = "clearance"
+op = "clear_circle_in_room"
+room = "wc_accessible"
+diameter_from_pack = "accessible.turning_circle"
+
+[[oracle.new]]
+kind = "topology"
+op = "rooms_reachable"
+from_room = "reception|wait"
+share_min = 1.0
+
+[[oracle.geom]]
+kind = "mep_free_ends"
+max = 0.0
+
+[[oracle.geom]]
+kind = "mep_clashes"
+max = 0.0
+
+[oracle.checks]
+new_max = 0
+
+[[oracle.geom]]
+kind = "ifc_wellformed"

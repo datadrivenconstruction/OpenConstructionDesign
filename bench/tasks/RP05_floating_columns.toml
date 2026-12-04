@@ -1,0 +1,47 @@
+id = "RP05_floating_columns"
+version = 1
+tier = "edit"
+group = "repair"
+discipline = "repair"
+title = "Columns not reaching their supports"
+lang = "en"
+base = "fixture:fx_broken_cols"
+country = "ar"
+difficulty = 3
+split = "dev"
+
+[[turn]]
+say = "Three columns of the frame end 0.4 m above the slab, and two are 0.5 m too short for the beams on top. Fix them so every column stands on its support and carries its beam. Project location: Argentina."
+
+[[oracle.geom]]
+kind = "supports_connected"
+
+[[oracle.new]]
+kind = "edit_diff"
+op = "defect_gone"
+defect = "col1"
+
+[[oracle.new]]
+kind = "topology"
+op = "load_path"
+columns_continuous = true
+to_foundation = true
+
+[[oracle.new]]
+kind = "measure"
+op = "dim_of"
+select = "column"
+field = "section_w"
+value = 0.4
+tol = 0.01
+
+[[oracle.count]]
+spec = "col"
+min = 9.0
+max = 9.0
+
+[[oracle.geom]]
+kind = "no_dup_members"
+
+[oracle.checks]
+new_max = 0

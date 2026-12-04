@@ -1,0 +1,103 @@
+id = "fx_flat_shell"
+version = 1
+description = "Flat walls, no openings"
+units = "m"
+
+[[element]]
+tag = "o1"
+kind = "wall"
+level = 0
+x1 = 0
+y1 = 0
+x2 = 9
+y2 = 0
+height = 2.8
+thickness = 0.2
+
+[[element]]
+tag = "o2"
+kind = "wall"
+level = 0
+x1 = 9
+y1 = 0
+x2 = 9
+y2 = 8
+height = 2.8
+thickness = 0.2
+
+[[element]]
+tag = "o3"
+kind = "wall"
+level = 0
+x1 = 9
+y1 = 8
+x2 = 0
+y2 = 8
+height = 2.8
+thickness = 0.2
+
+[[element]]
+tag = "o4"
+kind = "wall"
+level = 0
+x1 = 0
+y1 = 8
+x2 = 0
+y2 = 0
+height = 2.8
+thickness = 0.2
+
+[[element]]
+tag = "p1"
+kind = "wall"
+level = 0
+x1 = 0
+y1 = 3
+x2 = 9
+y2 = 3
+height = 2.8
+thickness = 0.1
+
+[[element]]
+tag = "p2"
+kind = "wall"
+level = 0
+x1 = 4
+y1 = 0
+x2 = 4
+y2 = 3
+height = 2.8
+thickness = 0.1
+
+[[element]]
+tag = "p3"
+kind = "wall"
+level = 0
+x1 = 5
+y1 = 3
+x2 = 5
+y2 = 8
+height = 2.8
+thickness = 0.1
+
+[[element]]
+tag = "p4"
+kind = "wall"
+level = 0
+x1 = 0
+y1 = 5.5
+x2 = 5
+y2 = 5.5
+height = 2.8
+thickness = 0.1
+
+[[element]]
+tag = "p5"
+kind = "wall"
+level = 0
+x1 = 5
+y1 = 5.5
+x2 = 9
+y2 = 5.5
+height = 2.8
+thickness = 0.1

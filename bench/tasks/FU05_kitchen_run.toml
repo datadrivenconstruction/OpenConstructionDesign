@@ -1,0 +1,63 @@
+id = "FU05_kitchen_run"
+version = 1
+tier = "smoke"
+group = "furniture"
+discipline = "furniture"
+title = "Kitchen run along a wall"
+lang = "en"
+base = "fixture:fx_kitchen_empty"
+country = "ru"
+difficulty = 2
+split = "dev"
+
+[[turn]]
+say = "Build a straight kitchen along the north wall of a 4 m by 3 m kitchen: 3.0 m of base cabinets 600 mm deep, a sink unit, a hob and a fridge at one end, with the fixed units aligned flush to the wall and 1.0 m free floor in front. Project location: Russia."
+
+[[oracle.count]]
+spec = "comp:cabinet|kitchen"
+min = 3.0
+max = 12.0
+
+[[oracle.count]]
+spec = "comp:sink"
+min = 1.0
+max = 1.0
+
+[[oracle.count]]
+spec = "comp:hob|cooker"
+min = 1.0
+max = 1.0
+
+[[oracle.count]]
+spec = "comp:fridge"
+min = 1.0
+max = 1.0
+
+[[oracle.new]]
+kind = "spatial"
+op = "against_wall"
+select = "cabinet|sink|hob|fridge"
+side = "back"
+wall = "north"
+gap_max = 0.03
+
+[[oracle.new]]
+kind = "measure"
+op = "dim_of"
+select = "cabinet"
+field = "depth"
+value = 0.6
+tol = 0.03
+
+[[oracle.new]]
+kind = "clearance"
+op = "clearance"
+select = "sink|hob"
+depth = 1.0
+free = true
+
+[[oracle.new]]
+kind = "spatial"
+op = "flush_run"
+select = "cabinet|sink|hob|fridge"
+tol = 0.02

@@ -1,0 +1,61 @@
+id = "FU04_office_desks"
+version = 1
+tier = "hard"
+group = "furniture"
+discipline = "furniture"
+title = "Office with four workstations"
+lang = "en"
+base = "fixture:fx_office_empty"
+country = "pl"
+difficulty = 3
+split = "dev"
+
+[[turn]]
+say = "Furnish an 8 m by 6 m open office with four workstations: desk 1600 by 800 mm with a chair behind it, two desks per row, 1.2 m between the rows and at least 0.9 m clear behind every chair. Project location: Poland."
+
+[[oracle.count]]
+spec = "comp:desk"
+min = 4.0
+max = 4.0
+
+[[oracle.count]]
+spec = "comp:chair"
+min = 4.0
+max = 4.0
+
+[[oracle.new]]
+kind = "clearance"
+op = "clearance"
+select = "chair"
+depth = 0.9
+side = "behind"
+free = true
+
+[[oracle.new]]
+kind = "pattern"
+op = "row_spacing"
+select = "desk"
+rows = 2
+gap = 1.2
+tol = 0.15
+
+[[oracle.new]]
+kind = "spatial"
+op = "orient"
+select = "chair"
+relation = "faces:desk"
+tol_deg = 15
+share_min = 1.0
+
+[[oracle.new]]
+kind = "clearance"
+op = "no_overlap"
+scope = "furniture"
+max_pairs = 0
+exclude_pairs = "chair|desk"
+
+[[oracle.new]]
+kind = "spatial"
+op = "inside_room"
+select = "desk|chair"
+share_min = 1.0

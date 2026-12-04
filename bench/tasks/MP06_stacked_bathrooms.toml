@@ -1,0 +1,65 @@
+id = "MP06_stacked_bathrooms"
+version = 1
+tier = "hard"
+group = "equipment_mep"
+discipline = "equipment_mep"
+title = "Stacked wet rooms with risers"
+lang = "en"
+base = "fixture:fx_block_3_bath_rooms"
+country = "es"
+difficulty = 4
+split = "heldout"
+
+[[turn]]
+say = "A three-storey block has one bathroom per floor directly above each other. Place WC, basin and bath in each bathroom, and run one cold water riser and one drain stack through all floors, connected to every fixture, with the drain stack sloped branches at least 1 percent. Project location: Spain."
+
+[[oracle.count]]
+spec = "level"
+min = 3.0
+max = 3.0
+
+[[oracle.count]]
+spec = "comp:wc|toilet"
+min = 3.0
+max = 3.0
+
+[[oracle.count]]
+spec = "comp:basin|washbasin"
+min = 3.0
+max = 3.0
+
+[[oracle.count]]
+spec = "comp:bath"
+min = 3.0
+max = 3.0
+
+[[oracle.new]]
+kind = "pattern"
+op = "stacked"
+select = "wc"
+tol = 0.3
+levels = 3
+
+[[oracle.geom]]
+kind = "mep_connected"
+components_max = 2.0
+
+[[oracle.geom]]
+kind = "mep_free_ends"
+max = 0.0
+
+[[oracle.new]]
+kind = "measure"
+op = "branch_slope"
+system = "drain"
+min = 0.01
+
+[[oracle.new]]
+kind = "pattern"
+op = "riser_through_levels"
+systems = ["water", "drain"]
+levels = 3
+
+[[oracle.geom]]
+kind = "mep_clashes"
+max = 0.0

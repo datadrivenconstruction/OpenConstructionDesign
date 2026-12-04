@@ -1,0 +1,54 @@
+id = "ST04_column_grid"
+version = 1
+tier = "smoke"
+group = "structure"
+discipline = "structure"
+title = "Column grid 3 by 3"
+lang = "en"
+base = "empty"
+country = "it"
+difficulty = 2
+split = "dev"
+
+[[turn]]
+say = "Set up a rectangular column grid: 3 by 3 columns, 6 m spacing in both directions, columns 400 mm by 400 mm, 3.2 m high, standing on level 0. Project location: Italy."
+
+[[oracle.count]]
+spec = "col"
+min = 9.0
+max = 9.0
+
+[[oracle.new]]
+kind = "measure"
+op = "dim_of"
+select = "column"
+field = "section_w"
+value = 0.4
+tol = 0.01
+
+[[oracle.new]]
+kind = "measure"
+op = "dim_of"
+select = "column"
+field = "section_h"
+value = 0.4
+tol = 0.01
+
+[[oracle.new]]
+kind = "measure"
+op = "dim_of"
+select = "column"
+field = "height"
+value = 3.2
+tol = 0.05
+
+[[oracle.new]]
+kind = "pattern"
+op = "grid_spacing"
+select = "column"
+dx = 6.0
+dy = 6.0
+tol = 0.05
+
+[oracle.ifc.classes_min]
+"IfcColumn" = 9

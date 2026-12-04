@@ -1,0 +1,75 @@
+id = "WH10_restaurant_kitchen"
+version = 1
+tier = "hard"
+group = "whole_project"
+discipline = "whole_project"
+title = "Restaurant with commercial kitchen"
+lang = "en"
+base = "empty"
+country = "cn"
+difficulty = 4
+split = "dev"
+
+[[turn]]
+say = "Design a restaurant of about 250 m2 on one storey: dining room with 60 seats at tables, bar, commercial kitchen with hob line, hood and exhaust duct to the roof, cold room, staff area, guest and staff WCs, entrance with lobby. Project location: China."
+
+[[oracle.count]]
+spec = "room:dining|restaurant"
+min = 1.0
+max = 2.0
+
+[[oracle.count]]
+spec = "room:kitchen"
+min = 1.0
+max = 2.0
+
+[[oracle.count]]
+spec = "room:wc|toilet"
+min = 2.0
+max = 6.0
+
+[[oracle.count]]
+spec = "comp:chair"
+min = 55.0
+max = 70.0
+
+[[oracle.count]]
+spec = "comp:table"
+min = 12.0
+max = 30.0
+
+[[oracle.count]]
+spec = "comp:hood|exhaust"
+min = 1.0
+max = 3.0
+
+[[oracle.count]]
+spec = "comp:hob|cooker|range"
+min = 1.0
+max = 4.0
+
+[[oracle.new]]
+kind = "topology"
+op = "route_ends_at"
+select = "duct"
+target = "roof"
+
+[[oracle.geom]]
+kind = "mep_free_ends"
+max = 0.0
+
+[[oracle.new]]
+kind = "clearance"
+op = "no_overlap"
+scope = "furniture"
+max_pairs = 0
+exclude_pairs = "chair|table"
+
+[[oracle.new]]
+kind = "topology"
+op = "rooms_reachable"
+from_room = "entrance|lobby"
+share_min = 1.0
+
+[oracle.checks]
+new_max = 0

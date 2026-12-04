@@ -1,0 +1,112 @@
+id = "fx_flat_furnished"
+version = 1
+description = "Flat 10 x 6 m with doors, rooms hall, living, bedroom, kitchen, bath"
+units = "m"
+
+[[element]]
+tag = "a1"
+kind = "wall"
+level = 0
+x1 = 0
+y1 = 0
+x2 = 10
+y2 = 0
+height = 2.8
+thickness = 0.2
+
+[[element]]
+tag = "a2"
+kind = "wall"
+level = 0
+x1 = 10
+y1 = 0
+x2 = 10
+y2 = 6
+height = 2.8
+thickness = 0.2
+
+[[element]]
+tag = "a3"
+kind = "wall"
+level = 0
+x1 = 10
+y1 = 6
+x2 = 0
+y2 = 6
+height = 2.8
+thickness = 0.2
+
+[[element]]
+tag = "a4"
+kind = "wall"
+level = 0
+x1 = 0
+y1 = 6
+x2 = 0
+y2 = 0
+height = 2.8
+thickness = 0.2
+
+[[element]]
+tag = "p1"
+kind = "wall"
+level = 0
+x1 = 4
+y1 = 0
+x2 = 4
+y2 = 6
+height = 2.8
+thickness = 0.1
+
+[[element]]
+tag = "p2"
+kind = "wall"
+level = 0
+x1 = 4
+y1 = 3
+x2 = 10
+y2 = 3
+height = 2.8
+thickness = 0.1
+
+[[element]]
+tag = "d1"
+kind = "door"
+host = "a1"
+pos = 3
+width = 0.9
+height = 2.1
+
+[[element]]
+tag = "d2"
+kind = "door"
+host = "p1"
+pos = 1.5
+width = 0.9
+height = 2.1
+
+[[element]]
+tag = "d3"
+kind = "door"
+host = "p2"
+pos = 3
+width = 0.9
+height = 2.1
+
+[[element]]
+tag = "w1"
+kind = "window"
+host = "a3"
+pos = 7.0
+width = 1.2
+height = 1.2
+sill = 0.9
+
+[[element]]
+tag = "w2"
+kind = "window"
+host = "a3"
+pos = 2.0
+width = 1.2
+height = 1.2
+sill = 0.9

@@ -1,0 +1,59 @@
+id = "fx_shop_shell_flat"
+version = 1
+description = "20 x 12 m shop shell with flat roof slab at 7 m"
+units = "m"
+
+[[element]]
+tag = "s1"
+kind = "wall"
+level = 0
+x1 = 0
+y1 = 0
+x2 = 20
+y2 = 0
+height = 7.0
+thickness = 0.2
+
+[[element]]
+tag = "s2"
+kind = "wall"
+level = 0
+x1 = 20
+y1 = 0
+x2 = 20
+y2 = 12
+height = 7.0
+thickness = 0.2
+
+[[element]]
+tag = "s3"
+kind = "wall"
+level = 0
+x1 = 20
+y1 = 12
+x2 = 0
+y2 = 12
+height = 7.0
+thickness = 0.2
+
+[[element]]
+tag = "s4"
+kind = "wall"
+level = 0
+x1 = 0
+y1 = 12
+x2 = 0
+y2 = 0
+height = 7.0
+thickness = 0.2
+
+[[element]]
+tag = "roofslab"
+kind = "slab"
+level = 0
+x = 0
+y = 0
+w = 20
+d = 12
+z = 7.0
+thickness = 0.25

@@ -1,0 +1,59 @@
+id = "FU08_classroom_desks"
+version = 1
+tier = "hard"
+group = "furniture"
+discipline = "furniture"
+title = "Classroom with 24 desks"
+lang = "en"
+base = "fixture:fx_classroom_empty"
+country = "tr"
+difficulty = 4
+split = "dev"
+
+[[turn]]
+say = "Furnish a 9 m by 8 m classroom with 24 pupil desks with chairs in rows of 6 facing the teacher's desk at the front wall, at least 0.9 m aisles between the rows and 1.0 m free space along the door wall. Project location: Turkey."
+
+[[oracle.count]]
+spec = "comp:desk"
+min = 25.0
+max = 25.0
+
+[[oracle.count]]
+spec = "comp:chair"
+min = 25.0
+max = 25.0
+
+[[oracle.new]]
+kind = "pattern"
+op = "row_spacing"
+select = "desk"
+rows = 4
+gap_min = 0.9
+
+[[oracle.new]]
+kind = "spatial"
+op = "orient"
+select = "desk|chair"
+relation = "faces:wall_front"
+tol_deg = 15
+share_min = 0.9
+
+[[oracle.new]]
+kind = "clearance"
+op = "clearance"
+select = "door"
+depth = 1.0
+free = true
+
+[[oracle.new]]
+kind = "clearance"
+op = "no_overlap"
+scope = "furniture"
+max_pairs = 0
+exclude_pairs = "chair|desk"
+
+[[oracle.new]]
+kind = "spatial"
+op = "inside_room"
+select = "desk|chair"
+share_min = 1.0

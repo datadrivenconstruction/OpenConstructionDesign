@@ -1,0 +1,52 @@
+id = "RP02_duplicate_walls"
+version = 1
+tier = "edit"
+group = "repair"
+discipline = "repair"
+title = "Duplicate overlapping walls"
+lang = "en"
+base = "fixture:fx_broken_dup"
+country = "vn"
+difficulty = 2
+split = "dev"
+
+[[turn]]
+say = "The model has duplicated walls on top of each other (the quantity take-off is too high). Remove the duplicates and keep one wall per place; the room, door and window must stay. Project location: Vietnam."
+
+[[oracle.geom]]
+kind = "no_dup_members"
+
+[[oracle.count]]
+spec = "wall"
+min = 4.0
+max = 4.0
+
+[[oracle.new]]
+kind = "edit_diff"
+op = "defect_gone"
+defect = "dup1"
+
+[[oracle.new]]
+kind = "spatial"
+op = "hosted"
+select = "door|window"
+host = "wall"
+share_min = 1.0
+
+[[oracle.qty]]
+key = "doors"
+value = 1.0
+tol = 0.0
+
+[[oracle.qty]]
+key = "windows"
+value = 1.0
+tol = 0.0
+
+[[oracle.receipt]]
+field = "deleted"
+min = 2.0
+max = 2.0
+
+[oracle.checks]
+new_max = 0

@@ -1,0 +1,52 @@
+id = "MP04_rooftop_unit"
+version = 1
+tier = "hard"
+group = "equipment_mep"
+discipline = "equipment_mep"
+title = "Roof-top unit with duct drop"
+lang = "en"
+base = "fixture:fx_shop_shell_flat"
+country = "cz"
+difficulty = 3
+split = "dev"
+
+[[turn]]
+say = "On the flat roof of a 20 m by 12 m, 7 m high single-storey shop put one roof-top air handling unit (2.5 by 1.5 m) at least 1.5 m from the roof edge and connect it with a supply and a return duct down through the roof to the room below. Project location: Czechia."
+
+[[oracle.count]]
+spec = "comp:ahu|rooftop|rtu"
+min = 1.0
+max = 1.0
+
+[[oracle.count]]
+spec = "mep"
+min = 2.0
+max = 30.0
+
+[[oracle.new]]
+kind = "spatial"
+op = "distance_to_edge"
+select = "rtu|ahu|rooftop"
+min = 1.5
+
+[[oracle.new]]
+kind = "topology"
+op = "penetrates"
+select = "duct"
+through = "roof|slab"
+count_min = 2
+
+[[oracle.geom]]
+kind = "mep_free_ends"
+max = 0.0
+
+[[oracle.geom]]
+kind = "mep_connected"
+components_max = 1.0
+
+[[oracle.new]]
+kind = "spatial"
+op = "sits_on"
+select = "rtu|ahu|rooftop"
+support = "roof|slab"
+tol = 0.1

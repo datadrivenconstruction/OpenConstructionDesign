@@ -1,0 +1,53 @@
+id = "FU03_dining_table_chairs"
+version = 1
+tier = "smoke"
+group = "furniture"
+discipline = "furniture"
+title = "Dining table with six chairs"
+lang = "en"
+base = "fixture:fx_dining_empty"
+country = "nl"
+difficulty = 2
+split = "heldout"
+
+[[turn]]
+say = "Place a rectangular dining table (1800 by 900 mm) in the middle of a 5 m by 4 m dining room and six chairs around it, each chair facing the table and tucked in 100 to 200 mm from the table edge. Project location: the Netherlands."
+
+[[oracle.count]]
+spec = "comp:table"
+min = 1.0
+max = 1.0
+
+[[oracle.count]]
+spec = "comp:chair"
+min = 6.0
+max = 6.0
+
+[[oracle.new]]
+kind = "spatial"
+op = "faces"
+select = "chair"
+target = "table"
+tol_deg = 10
+share_min = 1.0
+
+[[oracle.new]]
+kind = "spatial"
+op = "distance_to"
+select = "chair"
+target = "table"
+min = 0.0
+max = 0.35
+
+[[oracle.new]]
+kind = "spatial"
+op = "centred_in_room"
+select = "table"
+tol = 0.3
+
+[[oracle.new]]
+kind = "clearance"
+op = "no_overlap"
+scope = "furniture"
+max_pairs = 0
+exclude_pairs = "chair|table"

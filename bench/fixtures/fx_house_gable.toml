@@ -1,0 +1,56 @@
+id = "fx_house_gable"
+version = 1
+description = "10 x 7 m house shell with gable roof 30 degrees"
+units = "m"
+
+[[element]]
+tag = "h1"
+kind = "wall"
+level = 0
+x1 = 0
+y1 = 0
+x2 = 10
+y2 = 0
+height = 3.0
+thickness = 0.2
+
+[[element]]
+tag = "h2"
+kind = "wall"
+level = 0
+x1 = 10
+y1 = 0
+x2 = 10
+y2 = 7
+height = 3.0
+thickness = 0.2
+
+[[element]]
+tag = "h3"
+kind = "wall"
+level = 0
+x1 = 10
+y1 = 7
+x2 = 0
+y2 = 7
+height = 3.0
+thickness = 0.2
+
+[[element]]
+tag = "h4"
+kind = "wall"
+level = 0
+x1 = 0
+y1 = 7
+x2 = 0
+y2 = 0
+height = 3.0
+thickness = 0.2
+
+[[element]]
+tag = "roof"
+kind = "roof"
+form = "gable"
+slope_deg = 30
+overhang = 0.5
+ridge = "x"

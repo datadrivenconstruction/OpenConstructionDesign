@@ -1,0 +1,52 @@
+id = "MP13_fire_extinguishers"
+version = 1
+tier = "hard"
+group = "equipment_mep"
+discipline = "equipment_mep"
+title = "Extinguishers and hydrant positions"
+lang = "en"
+base = "fixture:fx_office_2lv"
+country = "kz"
+difficulty = 3
+split = "dev"
+
+[[turn]]
+say = "Place portable fire extinguishers and one wall hydrant cabinet on each floor of the two-storey office so that no point of the floor is further than 20 m of walking distance from an extinguisher, mounted at 1.2 m height on walls or columns. Project location: Kazakhstan."
+
+[[oracle.count]]
+spec = "comp:extinguisher"
+min = 2.0
+max = 12.0
+
+[[oracle.count]]
+spec = "comp:hydrant|hose"
+min = 2.0
+max = 4.0
+
+[[oracle.new]]
+kind = "measure"
+op = "elevation_of"
+select = "extinguisher"
+value = 1.2
+tol = 0.1
+
+[[oracle.new]]
+kind = "spatial"
+op = "hosted"
+select = "extinguisher|hydrant"
+host = "wall|column"
+share_min = 1.0
+
+[[oracle.new]]
+kind = "topology"
+op = "travel_distance"
+from_points = "all_room_centres"
+to = "extinguisher"
+max = 20.0
+
+[[oracle.new]]
+kind = "pattern"
+op = "per_level_min"
+select = "extinguisher"
+levels = 2
+min = 1.0

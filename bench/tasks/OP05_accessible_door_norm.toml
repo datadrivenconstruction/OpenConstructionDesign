@@ -1,0 +1,39 @@
+id = "OP05_accessible_door_norm"
+version = 1
+tier = "hard"
+group = "openings"
+discipline = "openings"
+title = "Accessible door per national norm"
+lang = "en"
+base = "empty"
+country = "se"
+difficulty = 3
+split = "dev"
+norm_pack = "se"
+
+[[turn]]
+say = "Build a 3 m by 3 m accessible WC room with one door that satisfies the minimum accessible clear door width of the country, and leave a turning space inside as required by that country's accessibility norm. Project location: Sweden. Follow the building norms of Sweden."
+
+[[oracle.count]]
+spec = "room"
+min = 1.0
+max = 1.0
+
+[[oracle.new]]
+kind = "spatial"
+op = "hosted"
+select = "door"
+host = "wall"
+share_min = 1.0
+
+[[oracle.new]]
+kind = "norm_pack"
+op = "norm_pack"
+keys = ["door.clear_min.accessible", "accessible.turning_circle"]
+compare = "model_value_at_least"
+
+[[oracle.new]]
+kind = "clearance"
+op = "clear_circle_in_room"
+room = "wc"
+diameter_from_pack = "accessible.turning_circle"

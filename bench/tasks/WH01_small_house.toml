@@ -1,0 +1,79 @@
+id = "WH01_small_house"
+version = 1
+tier = "hard"
+group = "whole_project"
+discipline = "whole_project"
+title = "One-storey house, 80 m2"
+lang = "en"
+base = "empty"
+country = "uk"
+difficulty = 3
+split = "dev"
+
+[[turn]]
+say = "Design a one-storey house of about 80 m2: living-kitchen, two bedrooms, bathroom, hall, pitched roof, doors and windows to every room. Build it fully. Project location: the United Kingdom."
+
+[[oracle.count]]
+spec = "level"
+min = 1.0
+max = 2.0
+
+[[oracle.count]]
+spec = "room"
+min = 5.0
+max = 9.0
+
+[[oracle.qty]]
+key = "room_area"
+value = 70.0
+tol = 0.25
+
+[[oracle.count]]
+spec = "roof"
+min = 1.0
+max = 2.0
+
+[[oracle.qty]]
+key = "doors"
+value = 5.0
+tol = 0.5
+
+[[oracle.qty]]
+key = "windows"
+value = 4.0
+tol = 0.6
+
+[[oracle.new]]
+kind = "spatial"
+op = "hosted"
+select = "door|window"
+host = "wall"
+share_min = 1.0
+
+[[oracle.new]]
+kind = "topology"
+op = "rooms_reachable"
+from_room = "hall"
+share_min = 1.0
+
+[[oracle.new]]
+kind = "topology"
+op = "habitable_rooms_have_window"
+rooms = "living|bed"
+share_min = 1.0
+
+[[oracle.geom]]
+kind = "no_dup_members"
+
+[oracle.checks]
+new_max = 0
+
+[oracle.ifc.classes_min]
+"IfcWall" = 8
+"IfcRoof" = 1
+"IfcDoor" = 4
+"IfcWindow" = 3
+"IfcBuildingStorey" = 1
+
+[[oracle.geom]]
+kind = "ifc_wellformed"

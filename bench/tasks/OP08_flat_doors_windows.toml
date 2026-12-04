@@ -1,0 +1,45 @@
+id = "OP08_flat_doors_windows"
+version = 1
+tier = "hard"
+group = "openings"
+discipline = "openings"
+title = "Doors and windows for a given flat plan"
+lang = "en"
+base = "fixture:fx_flat_shell"
+country = "uk"
+difficulty = 4
+split = "dev"
+
+[[turn]]
+say = "The model contains the walls of a flat with an entrance hall, living room, two bedrooms, kitchen and bathroom, but no openings. Add the entrance door, interior doors to every room, and at least one window in every habitable room facing outside. Project location: the United Kingdom."
+
+[[oracle.new]]
+kind = "spatial"
+op = "hosted"
+select = "door|window"
+host = "wall"
+share_min = 1.0
+
+[[oracle.new]]
+kind = "topology"
+op = "rooms_reachable"
+from_room = "hall"
+share_min = 1.0
+
+[[oracle.new]]
+kind = "topology"
+op = "habitable_rooms_have_window"
+rooms = "living|bed|kitchen"
+share_min = 1.0
+
+[[oracle.new]]
+kind = "clearance"
+op = "door_swing_clear"
+select = "door"
+overlap_max = 0
+
+[[oracle.geom]]
+kind = "no_dup_members"
+
+[oracle.checks]
+new_max = 0

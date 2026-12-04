@@ -1,0 +1,54 @@
+id = "ED06_column_section_all"
+version = 1
+tier = "edit"
+group = "editing"
+discipline = "editing"
+title = "Change all columns of one type"
+lang = "en"
+base = "fixture:fx_frame_cols"
+country = "cn"
+difficulty = 2
+split = "heldout"
+
+[[turn]]
+say = "Change every column to a 500 by 500 mm section, same position, same height. Project location: China."
+
+[[oracle.new]]
+kind = "measure"
+op = "dim_of"
+select = "column"
+field = "section_w"
+value = 0.5
+tol = 0.01
+
+[[oracle.new]]
+kind = "measure"
+op = "dim_of"
+select = "column"
+field = "section_h"
+value = 0.5
+tol = 0.01
+
+[[oracle.count]]
+spec = "col"
+min = 9.0
+max = 9.0
+
+[[oracle.new]]
+kind = "pattern"
+op = "grid_spacing"
+select = "column"
+dx = 6.0
+dy = 6.0
+tol = 0.05
+
+[[oracle.new]]
+kind = "measure"
+op = "dim_of"
+select = "column"
+field = "height"
+value = 3.2
+tol = 0.05
+
+[[oracle.geom]]
+kind = "no_dup_members"

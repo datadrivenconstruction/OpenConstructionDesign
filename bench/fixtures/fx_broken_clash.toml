@@ -1,0 +1,96 @@
+id = "fx_broken_clash"
+version = 1
+description = "Corridor with beams and a duct and pipe that cross them"
+units = "m"
+
+[[element]]
+tag = "c1"
+kind = "wall"
+level = 0
+x1 = 0
+y1 = 0
+x2 = 20
+y2 = 0
+height = 3.2
+thickness = 0.2
+
+[[element]]
+tag = "c2"
+kind = "wall"
+level = 0
+x1 = 20
+y1 = 0
+x2 = 20
+y2 = 2.4
+height = 3.2
+thickness = 0.2
+
+[[element]]
+tag = "c3"
+kind = "wall"
+level = 0
+x1 = 20
+y1 = 2.4
+x2 = 0
+y2 = 2.4
+height = 3.2
+thickness = 0.2
+
+[[element]]
+tag = "c4"
+kind = "wall"
+level = 0
+x1 = 0
+y1 = 2.4
+x2 = 0
+y2 = 0
+height = 3.2
+thickness = 0.2
+
+[[element]]
+tag = "bm1"
+kind = "beam"
+level = 0
+x = 10
+y = 0
+x2 = 10
+y2 = 2.4
+z = 3.2
+section_w = 0.3
+section_h = 0.5
+
+[[element]]
+tag = "col1"
+kind = "component"
+family = "column"
+level = 0
+x = 15
+y = 1.2
+yaw = 0
+section_w = 0.3
+section_h = 0.3
+height = 3.2
+
+[[element]]
+tag = "duct1"
+kind = "mep_run"
+domain = "duct"
+system = "supply"
+pts = [[1, 1.2], [19, 1.2]]
+z = 2.9
+w = 0.4
+h = 0.2
+
+[[element]]
+tag = "pipe1"
+kind = "mep_run"
+domain = "pipe"
+system = "drain"
+pts = [[1, 0.8], [19, 0.8]]
+z = 2.7
+dia = 0.1
+
+[[defect]]
+id = "clash1"
+kind = "mep_clash"
+tags = ["duct1", "pipe1"]

@@ -1,0 +1,42 @@
+id = "ED08_replace_chairs"
+version = 1
+tier = "edit"
+group = "editing"
+discipline = "editing"
+title = "Replace the type of many items"
+lang = "en"
+base = "fixture:fx_dining_chairs"
+country = "de"
+difficulty = 2
+split = "dev"
+
+[[turn]]
+say = "Replace all dining chairs by the armchair type, keeping every position and rotation as it is. Project location: Germany."
+
+[[oracle.count]]
+spec = "comp:armchair"
+min = 6.0
+max = 6.0
+
+[[oracle.count]]
+spec = "comp:chair"
+min = 0.0
+max = 0.0
+
+[[oracle.new]]
+kind = "edit_diff"
+op = "pose_kept_by_tag"
+tags_prefix = "ch"
+tol = 0.02
+yaw_tol = 2.0
+
+[[oracle.new]]
+kind = "edit_diff"
+op = "others_unchanged"
+except_prefix = "ch"
+tol = 0.01
+
+[[oracle.receipt]]
+field = "deleted"
+min = 0.0
+max = 6.0

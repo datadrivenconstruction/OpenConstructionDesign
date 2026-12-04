@@ -1,0 +1,42 @@
+id = "ST10_gable_roof"
+version = 1
+tier = "smoke"
+group = "structure"
+discipline = "structure"
+title = "Gable roof"
+lang = "en"
+base = "empty"
+country = "pl"
+difficulty = 2
+split = "dev"
+
+[[turn]]
+say = "Put a gable roof on a 10 m by 7 m building (walls 3 m high): ridge parallel to the long side, 30 degrees pitch, 0.5 m eave overhang. Project location: Poland."
+
+[[oracle.count]]
+spec = "wall"
+min = 4.0
+max = 8.0
+
+[[oracle.count]]
+spec = "roof"
+min = 1.0
+max = 2.0
+
+[[oracle.new]]
+kind = "shape"
+op = "roof_geom"
+slope_deg = 30.0
+slope_tol = 1.5
+form = "gable"
+overhang = 0.5
+overhang_tol = 0.1
+
+[[oracle.new]]
+kind = "shape"
+op = "roof_covers"
+select = "wall"
+share_min = 1.0
+
+[oracle.ifc.classes_min]
+"IfcRoof" = 1

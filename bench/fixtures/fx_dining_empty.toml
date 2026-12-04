@@ -1,0 +1,56 @@
+id = "fx_dining_empty"
+version = 1
+description = "Empty 5 x 4 m room"
+units = "m"
+
+[[element]]
+tag = "t1"
+kind = "wall"
+level = 0
+x1 = 0
+y1 = 0
+x2 = 5
+y2 = 0
+height = 2.8
+thickness = 0.2
+
+[[element]]
+tag = "t2"
+kind = "wall"
+level = 0
+x1 = 5
+y1 = 0
+x2 = 5
+y2 = 4
+height = 2.8
+thickness = 0.2
+
+[[element]]
+tag = "t3"
+kind = "wall"
+level = 0
+x1 = 5
+y1 = 4
+x2 = 0
+y2 = 4
+height = 2.8
+thickness = 0.2
+
+[[element]]
+tag = "t4"
+kind = "wall"
+level = 0
+x1 = 0
+y1 = 4
+x2 = 0
+y2 = 0
+height = 2.8
+thickness = 0.2
+
+[[element]]
+tag = "d"
+kind = "door"
+host = "t1"
+pos = 1.0
+width = 0.9
+height = 2.1

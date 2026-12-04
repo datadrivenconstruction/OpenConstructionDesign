@@ -1,0 +1,41 @@
+id = "IN02_suspended_ceiling"
+version = 1
+tier = "smoke"
+group = "interiors"
+discipline = "interiors"
+title = "Suspended ceiling with grid"
+lang = "en"
+base = "fixture:fx_office_empty"
+country = "us"
+difficulty = 2
+split = "dev"
+
+[[turn]]
+say = "Add a suspended ceiling at 2.7 m in the 8 m by 6 m office, 600 by 600 mm tiles in a regular grid aligned with the walls, leaving a void above. Project location: the United States."
+
+[[oracle.count]]
+spec = "comp:ceiling"
+min = 1.0
+
+[[oracle.new]]
+kind = "measure"
+op = "ceiling_height"
+room = "office"
+value = 2.7
+tol = 0.03
+
+[[oracle.new]]
+kind = "measure"
+op = "ceiling_grid"
+module = 0.6
+tol = 0.01
+
+[[oracle.new]]
+kind = "spatial"
+op = "ceiling_covers_room"
+share_min = 0.98
+
+[[oracle.new]]
+kind = "measure"
+op = "void_height_min"
+value = 0.1

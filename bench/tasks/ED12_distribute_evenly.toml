@@ -1,0 +1,53 @@
+id = "ED12_distribute_evenly"
+version = 1
+tier = "edit"
+group = "editing"
+discipline = "editing"
+title = "Distribute items evenly"
+lang = "en"
+base = "fixture:fx_chairs_messy"
+country = "in"
+difficulty = 3
+split = "heldout"
+
+[[turn]]
+say = "The five chairs stand in the wrong places along the 6 m wall. Line them up evenly along that wall, equal gaps, first and last 0.5 m from the corners, all facing into the room. Project location: India."
+
+[[oracle.new]]
+kind = "pattern"
+op = "even_gaps"
+select = "chair"
+tol = 0.05
+
+[[oracle.new]]
+kind = "spatial"
+op = "distance_to_wall"
+select = "chair"
+min = 0.0
+max = 0.2
+
+[[oracle.new]]
+kind = "spatial"
+op = "orient"
+select = "chair"
+relation = "faces:room_centre"
+tol_deg = 15
+share_min = 1.0
+
+[[oracle.new]]
+kind = "spatial"
+op = "end_offsets"
+select = "chair"
+value = 0.5
+tol = 0.1
+
+[[oracle.count]]
+spec = "comp:chair"
+min = 5.0
+max = 5.0
+
+[[oracle.new]]
+kind = "clearance"
+op = "no_overlap"
+scope = "furniture"
+max_pairs = 0

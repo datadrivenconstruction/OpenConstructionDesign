@@ -1,0 +1,40 @@
+id = "IN05_ceiling_void_norm"
+version = 1
+tier = "hard"
+group = "interiors"
+discipline = "interiors"
+title = "Room heights per national norm"
+lang = "en"
+base = "empty"
+country = "ae"
+difficulty = 3
+split = "dev"
+norm_pack = "ae"
+
+[[turn]]
+say = "Build a ground-floor classroom of 7 m by 8 m with a flat ceiling at the minimum clear room height that this country's building code requires for classrooms, and a raised floor of 150 mm. Project location: the United Arab Emirates. Follow the building norms of the United Arab Emirates."
+
+[[oracle.count]]
+spec = "room"
+min = 1.0
+max = 1.0
+
+[[oracle.new]]
+kind = "norm_pack"
+op = "norm_pack"
+keys = ["room.height_min"]
+compare = "model_value_at_least"
+
+[[oracle.new]]
+kind = "measure"
+op = "ceiling_height"
+room = "class"
+min_from_pack = "room.height_min"
+tol = 0.1
+above_floor_finish = true
+
+[[oracle.new]]
+kind = "measure"
+op = "raised_floor"
+height = 0.15
+tol = 0.01

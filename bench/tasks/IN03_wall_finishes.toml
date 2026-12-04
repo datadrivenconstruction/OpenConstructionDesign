@@ -1,0 +1,42 @@
+id = "IN03_wall_finishes"
+version = 1
+tier = "hard"
+group = "interiors"
+discipline = "interiors"
+title = "Wall finishes by room type"
+lang = "en"
+base = "fixture:fx_flat_rooms_named"
+country = "vn"
+difficulty = 3
+split = "heldout"
+
+[[turn]]
+say = "In the flat model, tile the walls of the bathroom up to 2.1 m height, paint the walls of all other rooms, and add a 100 mm high skirting everywhere except the bathroom. Project location: Vietnam."
+
+[[oracle.new]]
+kind = "finish"
+op = "finish_of"
+room = "bath"
+surface = "wall"
+material = "tile|ceramic"
+height = 2.1
+tol = 0.05
+share_min = 1.0
+
+[[oracle.new]]
+kind = "finish"
+op = "finish_of"
+room = "hall|living|bed|kitchen"
+surface = "wall"
+material = "paint|plaster"
+share_min = 1.0
+
+[[oracle.new]]
+kind = "measure"
+op = "skirting"
+height = 0.1
+tol = 0.01
+exclude_room = "bath"
+
+[oracle.checks]
+new_max = 0

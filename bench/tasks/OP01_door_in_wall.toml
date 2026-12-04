@@ -1,0 +1,55 @@
+id = "OP01_door_in_wall"
+version = 1
+tier = "smoke"
+group = "openings"
+discipline = "openings"
+title = "One door in a wall"
+lang = "en"
+base = "empty"
+country = "nl"
+difficulty = 1
+split = "dev"
+
+[[turn]]
+say = "Build a 4 m long, 2.8 m high wall and put one door in it, 900 mm wide and 2100 mm high, 1 m from the left end. Project location: the Netherlands."
+
+[[oracle.count]]
+spec = "wall"
+min = 1.0
+max = 1.0
+
+[[oracle.qty]]
+key = "doors"
+value = 1.0
+tol = 0.0
+
+[[oracle.new]]
+kind = "spatial"
+op = "hosted"
+select = "door"
+host = "wall"
+share_min = 1.0
+
+[[oracle.new]]
+kind = "measure"
+op = "dim_of"
+select = "door"
+field = "width"
+value = 0.9
+tol = 0.02
+
+[[oracle.new]]
+kind = "measure"
+op = "dim_of"
+select = "door"
+field = "height"
+value = 2.1
+tol = 0.03
+
+[[oracle.new]]
+kind = "spatial"
+op = "opening_pos"
+select = "door"
+from_wall_start = 1.0
+tol = 0.1
+ref = "edge"

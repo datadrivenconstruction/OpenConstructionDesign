@@ -1,0 +1,52 @@
+id = "ED03_door_type_change"
+version = 1
+tier = "edit"
+group = "editing"
+discipline = "editing"
+title = "Change door type"
+lang = "en"
+base = "fixture:fx_bedroom_furnished"
+country = "au"
+difficulty = 2
+split = "heldout"
+
+[[turn]]
+say = "Change the single door of the room into a double door 1800 mm wide at the same place, in the same wall. Project location: Australia."
+
+[[oracle.new]]
+kind = "edit_diff"
+op = "type_is"
+tag = "d"
+type = "double|1800"
+host_kept = true
+
+[[oracle.new]]
+kind = "measure"
+op = "dim_of"
+select = "door"
+field = "width"
+value = 1.8
+tol = 0.05
+
+[[oracle.new]]
+kind = "spatial"
+op = "hosted"
+select = "door"
+host = "wall"
+share_min = 1.0
+
+[[oracle.qty]]
+key = "doors"
+value = 1.0
+tol = 0.0
+
+[[oracle.new]]
+kind = "edit_diff"
+op = "others_unchanged"
+except_tags = ["d"]
+tol = 0.01
+
+[[oracle.receipt]]
+field = "deleted"
+min = 0.0
+max = 1.0

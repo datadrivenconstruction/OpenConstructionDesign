@@ -1,0 +1,56 @@
+id = "fx_kitchen_empty"
+version = 1
+description = "Empty 4 x 3 m kitchen"
+units = "m"
+
+[[element]]
+tag = "k1"
+kind = "wall"
+level = 0
+x1 = 0
+y1 = 0
+x2 = 4
+y2 = 0
+height = 2.8
+thickness = 0.2
+
+[[element]]
+tag = "k2"
+kind = "wall"
+level = 0
+x1 = 4
+y1 = 0
+x2 = 4
+y2 = 3
+height = 2.8
+thickness = 0.2
+
+[[element]]
+tag = "k3"
+kind = "wall"
+level = 0
+x1 = 4
+y1 = 3
+x2 = 0
+y2 = 3
+height = 2.8
+thickness = 0.2
+
+[[element]]
+tag = "k4"
+kind = "wall"
+level = 0
+x1 = 0
+y1 = 3
+x2 = 0
+y2 = 0
+height = 2.8
+thickness = 0.2
+
+[[element]]
+tag = "d"
+kind = "door"
+host = "k3"
+pos = 0.5
+width = 0.9
+height = 2.1

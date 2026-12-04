@@ -1,0 +1,42 @@
+id = "OP04_double_door_partition"
+version = 1
+tier = "smoke"
+group = "openings"
+discipline = "openings"
+title = "Double door in a partition"
+lang = "en"
+base = "empty"
+country = "sa"
+difficulty = 2
+split = "dev"
+
+[[turn]]
+say = "Build two rooms of 4 m by 4 m side by side sharing a 100 mm thick partition and connect them by a double door of 1800 mm clear width in the partition, 2100 mm high. Project location: Saudi Arabia."
+
+[[oracle.count]]
+spec = "room"
+min = 2.0
+max = 2.0
+
+[[oracle.new]]
+kind = "spatial"
+op = "hosted"
+select = "door"
+host = "wall"
+share_min = 1.0
+
+[[oracle.new]]
+kind = "measure"
+op = "dim_of"
+select = "door"
+field = "width"
+value = 1.8
+tol = 0.05
+
+[[oracle.new]]
+kind = "topology"
+op = "door_connects_rooms"
+rooms = 2
+
+[[oracle.geom]]
+kind = "no_dup_members"

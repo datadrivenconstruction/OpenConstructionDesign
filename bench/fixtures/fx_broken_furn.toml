@@ -1,0 +1,115 @@
+id = "fx_broken_furn"
+version = 1
+description = "4 x 4 room with overlaps and one cabinet in the wall"
+units = "m"
+
+[[element]]
+tag = "r1"
+kind = "wall"
+level = 0
+x1 = 0
+y1 = 0
+x2 = 4
+y2 = 0
+height = 2.8
+thickness = 0.2
+
+[[element]]
+tag = "r2"
+kind = "wall"
+level = 0
+x1 = 4
+y1 = 0
+x2 = 4
+y2 = 4
+height = 2.8
+thickness = 0.2
+
+[[element]]
+tag = "r3"
+kind = "wall"
+level = 0
+x1 = 4
+y1 = 4
+x2 = 0
+y2 = 4
+height = 2.8
+thickness = 0.2
+
+[[element]]
+tag = "r4"
+kind = "wall"
+level = 0
+x1 = 0
+y1 = 4
+x2 = 0
+y2 = 0
+height = 2.8
+thickness = 0.2
+
+[[element]]
+tag = "d"
+kind = "door"
+host = "r1"
+pos = 0.5
+width = 0.9
+height = 2.1
+
+[[element]]
+tag = "bed"
+kind = "component"
+family = "bed"
+level = 0
+x = 2.0
+y = 2.0
+yaw = 0
+
+[[element]]
+tag = "sofa"
+kind = "component"
+family = "sofa"
+level = 0
+x = 2.3
+y = 2.4
+yaw = 0
+
+[[element]]
+tag = "table"
+kind = "component"
+family = "table"
+level = 0
+x = 3.0
+y = 1.2
+yaw = 0
+
+[[element]]
+tag = "chair"
+kind = "component"
+family = "chair"
+level = 0
+x = 3.1
+y = 1.3
+yaw = 0
+
+[[element]]
+tag = "cab"
+kind = "component"
+family = "cabinet"
+level = 0
+x = 0.05
+y = 3.0
+yaw = 90
+
+[[element]]
+tag = "wd"
+kind = "component"
+family = "wardrobe"
+level = 0
+x = 0.6
+y = 0.9
+yaw = 0
+
+[[defect]]
+id = "col2"
+kind = "collision"
+tags = ["bed", "sofa", "table", "chair", "cab", "wd"]

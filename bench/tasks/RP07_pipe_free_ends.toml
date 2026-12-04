@@ -1,0 +1,41 @@
+id = "RP07_pipe_free_ends"
+version = 1
+tier = "edit"
+group = "repair"
+discipline = "repair"
+title = "Heating pipes with open ends"
+lang = "en"
+base = "fixture:fx_broken_pipes"
+country = "br"
+difficulty = 3
+split = "dev"
+
+[[turn]]
+say = "The heating pipework has open ends and two disconnected parts. Connect the network so the boiler feeds all four radiators with flow and return and nothing ends in the air. Project location: Brazil."
+
+[[oracle.geom]]
+kind = "mep_free_ends"
+max = 0.0
+
+[[oracle.geom]]
+kind = "mep_connected"
+components_max = 1.0
+
+[[oracle.new]]
+kind = "topology"
+op = "each_terminal_has_pair"
+terminal = "radiator"
+systems = ["flow", "return"]
+
+[[oracle.new]]
+kind = "edit_diff"
+op = "defect_gone"
+defect = "pipe1"
+
+[[oracle.geom]]
+kind = "mep_kept"
+min = 0.9
+
+[[oracle.geom]]
+kind = "mep_clashes"
+max = 0.0

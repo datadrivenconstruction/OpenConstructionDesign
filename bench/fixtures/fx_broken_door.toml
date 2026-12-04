@@ -1,0 +1,72 @@
+id = "fx_broken_door"
+version = 1
+description = "Two rooms with a partition; door floats 1 m off the partition"
+units = "m"
+
+[[element]]
+tag = "a1"
+kind = "wall"
+level = 0
+x1 = 0
+y1 = 0
+x2 = 8
+y2 = 0
+height = 2.8
+thickness = 0.2
+
+[[element]]
+tag = "a2"
+kind = "wall"
+level = 0
+x1 = 8
+y1 = 0
+x2 = 8
+y2 = 4
+height = 2.8
+thickness = 0.2
+
+[[element]]
+tag = "a3"
+kind = "wall"
+level = 0
+x1 = 8
+y1 = 4
+x2 = 0
+y2 = 4
+height = 2.8
+thickness = 0.2
+
+[[element]]
+tag = "a4"
+kind = "wall"
+level = 0
+x1 = 0
+y1 = 4
+x2 = 0
+y2 = 0
+height = 2.8
+thickness = 0.2
+
+[[element]]
+tag = "p"
+kind = "wall"
+level = 0
+x1 = 4
+y1 = 0
+x2 = 4
+y2 = 4
+height = 2.8
+thickness = 0.1
+
+[[element]]
+tag = "dfloat"
+kind = "door"
+x = 5.0
+y = 2.0
+width = 0.9
+height = 2.1
+
+[[defect]]
+id = "door1"
+kind = "unhosted"
+tags = ["dfloat"]

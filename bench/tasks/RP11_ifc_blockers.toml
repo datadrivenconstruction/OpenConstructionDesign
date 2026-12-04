@@ -1,0 +1,45 @@
+id = "RP11_ifc_blockers"
+version = 1
+tier = "edit"
+group = "repair"
+discipline = "repair"
+title = "Model that fails IFC export checks"
+lang = "en"
+base = "fixture:fx_broken_ifc"
+country = "de"
+difficulty = 4
+split = "dev"
+
+[[turn]]
+say = "The model exports to IFC with errors: some elements have no storey, one wall has zero thickness and one room has no name. Repair the model so the export is a valid IFC file and the storeys, elements and names are all there. Project location: Germany."
+
+[[oracle.geom]]
+kind = "ifc_wellformed"
+
+[[oracle.new]]
+kind = "edit_diff"
+op = "defect_gone"
+defect = "ifc1"
+
+[oracle.ifc.classes_min]
+"IfcBuildingStorey" = 1
+"IfcWall" = 4
+"IfcSpace" = 1
+
+[[oracle.new]]
+kind = "edit_diff"
+op = "all_elements_have_level"
+
+[[oracle.new]]
+kind = "measure"
+op = "dim_of"
+select = "wall"
+field = "thickness"
+min = 0.05
+
+[[oracle.count]]
+spec = "room"
+min = 1.0
+
+[[oracle.geom]]
+kind = "no_dup_members"

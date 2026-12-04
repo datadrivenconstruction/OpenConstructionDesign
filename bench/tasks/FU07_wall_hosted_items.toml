@@ -1,0 +1,54 @@
+id = "FU07_wall_hosted_items"
+version = 1
+tier = "hard"
+group = "furniture"
+discipline = "furniture"
+title = "Wall-hosted fixtures at heights"
+lang = "en"
+base = "fixture:fx_room_4x3"
+country = "se"
+difficulty = 3
+split = "dev"
+
+[[turn]]
+say = "In a 4 m by 3 m room mount a wall shelf at 1.5 m height, two wall lamps at 2.0 m height either side of a mirror and a coat rail at 1.6 m, all hosted on the south wall, not floating. Project location: Sweden."
+
+[[oracle.count]]
+spec = "comp"
+min = 4.0
+max = 8.0
+
+[[oracle.new]]
+kind = "spatial"
+op = "hosted"
+select = "shelf|lamp|mirror|rail"
+host = "wall"
+share_min = 1.0
+
+[[oracle.new]]
+kind = "measure"
+op = "elevation_of"
+select = "shelf"
+value = 1.5
+tol = 0.05
+
+[[oracle.new]]
+kind = "measure"
+op = "elevation_of"
+select = "lamp"
+value = 2.0
+tol = 0.05
+
+[[oracle.new]]
+kind = "measure"
+op = "elevation_of"
+select = "rail"
+value = 1.6
+tol = 0.05
+
+[[oracle.new]]
+kind = "spatial"
+op = "symmetric_about"
+select = "lamp"
+axis = "mirror"
+tol = 0.1

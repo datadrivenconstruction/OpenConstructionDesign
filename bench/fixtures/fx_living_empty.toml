@@ -1,0 +1,56 @@
+id = "fx_living_empty"
+version = 1
+description = "Empty 5 x 4 m room with door"
+units = "m"
+
+[[element]]
+tag = "l1"
+kind = "wall"
+level = 0
+x1 = 0
+y1 = 0
+x2 = 5
+y2 = 0
+height = 2.8
+thickness = 0.2
+
+[[element]]
+tag = "l2"
+kind = "wall"
+level = 0
+x1 = 5
+y1 = 0
+x2 = 5
+y2 = 4
+height = 2.8
+thickness = 0.2
+
+[[element]]
+tag = "l3"
+kind = "wall"
+level = 0
+x1 = 5
+y1 = 4
+x2 = 0
+y2 = 4
+height = 2.8
+thickness = 0.2
+
+[[element]]
+tag = "l4"
+kind = "wall"
+level = 0
+x1 = 0
+y1 = 4
+x2 = 0
+y2 = 0
+height = 2.8
+thickness = 0.2
+
+[[element]]
+tag = "d"
+kind = "door"
+host = "l1"
+pos = 4.0
+width = 0.9
+height = 2.1

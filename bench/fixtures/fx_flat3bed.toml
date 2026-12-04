@@ -1,0 +1,90 @@
+id = "fx_flat3bed"
+version = 1
+description = "Three-bedroom flat with balcony"
+units = "m"
+
+[[element]]
+tag = "a1"
+kind = "wall"
+level = 0
+x1 = 0
+y1 = 0
+x2 = 12
+y2 = 0
+height = 2.8
+thickness = 0.2
+
+[[element]]
+tag = "a2"
+kind = "wall"
+level = 0
+x1 = 12
+y1 = 0
+x2 = 12
+y2 = 8
+height = 2.8
+thickness = 0.2
+
+[[element]]
+tag = "a3"
+kind = "wall"
+level = 0
+x1 = 12
+y1 = 8
+x2 = 0
+y2 = 8
+height = 2.8
+thickness = 0.2
+
+[[element]]
+tag = "a4"
+kind = "wall"
+level = 0
+x1 = 0
+y1 = 8
+x2 = 0
+y2 = 0
+height = 2.8
+thickness = 0.2
+
+[[element]]
+tag = "p1"
+kind = "wall"
+level = 0
+x1 = 4
+y1 = 0
+x2 = 4
+y2 = 5
+height = 2.8
+thickness = 0.1
+
+[[element]]
+tag = "p2"
+kind = "wall"
+level = 0
+x1 = 8
+y1 = 0
+x2 = 8
+y2 = 5
+height = 2.8
+thickness = 0.1
+
+[[element]]
+tag = "p3"
+kind = "wall"
+level = 0
+x1 = 0
+y1 = 5
+x2 = 12
+y2 = 5
+height = 2.8
+thickness = 0.1
+
+[[element]]
+tag = "balc"
+kind = "component"
+family = "balcony"
+level = 0
+x = 6
+y = 8.5
+yaw = 0

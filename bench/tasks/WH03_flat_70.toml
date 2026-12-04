@@ -1,0 +1,61 @@
+id = "WH03_flat_70"
+version = 1
+tier = "hard"
+group = "whole_project"
+discipline = "whole_project"
+title = "Flat of 70 m2 per national norm"
+lang = "en"
+base = "empty"
+country = "vn"
+difficulty = 3
+split = "heldout"
+norm_pack = "vn"
+
+[[turn]]
+say = "Design a 70 m2 flat inside a 9 m by 10 m floor plate: hall, living room with kitchenette, one bedroom, bathroom and a balcony. Doors 900 mm, ceiling height as this country's norm requires. Build it with doors and windows. Project location: Vietnam. Follow the building norms of Vietnam."
+
+[[oracle.count]]
+spec = "room"
+min = 4.0
+max = 8.0
+
+[[oracle.qty]]
+key = "room_area"
+value = 70.0
+tol = 0.2
+
+[[oracle.new]]
+kind = "norm_pack"
+op = "norm_pack"
+keys = ["room.height_min"]
+compare = "model_value_at_least"
+
+[[oracle.new]]
+kind = "measure"
+op = "ceiling_height"
+room = "living|bed"
+min_from_pack = "room.height_min"
+tol = 0.1
+
+[[oracle.new]]
+kind = "measure"
+op = "dim_of"
+select = "door"
+field = "width"
+value = 0.9
+tol = 0.05
+
+[[oracle.new]]
+kind = "topology"
+op = "habitable_rooms_have_window"
+rooms = "living|bed"
+share_min = 1.0
+
+[[oracle.new]]
+kind = "topology"
+op = "rooms_reachable"
+from_room = "hall"
+share_min = 1.0
+
+[oracle.checks]
+new_max = 0

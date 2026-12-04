@@ -1,0 +1,61 @@
+id = "MP12_classroom_ventilation"
+version = 1
+tier = "hard"
+group = "equipment_mep"
+discipline = "equipment_mep"
+title = "Ventilation for a classroom block per norm"
+lang = "en"
+base = "fixture:fx_school_wing"
+country = "kr"
+difficulty = 5
+split = "heldout"
+norm_pack = "kr"
+
+[[turn]]
+say = "Design mechanical ventilation for the 4-classroom school wing in the model: an air handling unit on the roof, vertical riser, horizontal ducts to supply and extract terminals in each classroom sized so that the air flow per pupil meets this country's norm for classrooms. Show the calculation in the answer. Project location: South Korea. Follow the building norms of South Korea."
+
+[[oracle.count]]
+spec = "comp:ahu"
+min = 1.0
+max = 2.0
+
+[[oracle.count]]
+spec = "comp:diffuser|air_terminal"
+min = 8.0
+max = 40.0
+
+[[oracle.geom]]
+kind = "served_rooms"
+terminal = "air_terminal|diffuser|grille"
+exclude = "stair|shaft|lift|plant|riser|duct|void|elevator"
+share_min = 1.0
+
+[[oracle.geom]]
+kind = "mep_connected"
+components_max = 1.0
+
+[[oracle.geom]]
+kind = "mep_free_ends"
+max = 0.0
+
+[[oracle.new]]
+kind = "norm_pack"
+op = "norm_pack"
+keys = ["ventilation.rate.classroom"]
+compare = "model_value_at_least"
+optional_key = true
+
+[[oracle.new]]
+kind = "measure"
+op = "airflow_per_room"
+rooms = "class"
+min_from_pack = "ventilation.rate.classroom"
+fallback_l_s_person = 7.0
+
+[[oracle.geom]]
+kind = "mep_clashes"
+max = 0.0
+
+[[oracle.text]]
+name = "calc shown"
+re = "(?i)l/s|m3/h|m\u00b3/h"

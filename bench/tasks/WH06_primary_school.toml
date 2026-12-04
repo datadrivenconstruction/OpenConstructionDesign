@@ -1,0 +1,84 @@
+id = "WH06_primary_school"
+version = 1
+tier = "hard"
+group = "whole_project"
+discipline = "whole_project"
+title = "Primary school with twelve classrooms"
+lang = "en"
+base = "empty"
+country = "ar"
+difficulty = 5
+split = "heldout"
+norm_pack = "ar"
+
+[[turn]]
+say = "Design a two-storey primary school with 12 classrooms of 55 to 65 m2, a hall, a canteen, staff room, WC blocks on each floor, two stairs and a lift, corridors at least 2.4 m wide on the national norm minimum or more, all doors reachable. Project location: Argentina. Follow the building norms of Argentina."
+
+[[oracle.count]]
+spec = "level"
+min = 2.0
+max = 3.0
+
+[[oracle.new]]
+kind = "measure"
+op = "room_area_named"
+name = "class"
+value = 60.0
+tol = 0.2
+count = 12
+
+[[oracle.count]]
+spec = "room:hall|gym"
+min = 1.0
+max = 2.0
+
+[[oracle.count]]
+spec = "room:canteen|dining"
+min = 1.0
+max = 2.0
+
+[[oracle.count]]
+spec = "room:wc|toilet"
+min = 2.0
+max = 12.0
+
+[[oracle.count]]
+spec = "stair"
+min = 2.0
+max = 4.0
+
+[[oracle.count]]
+spec = "comp:lift|elevator"
+min = 1.0
+max = 2.0
+
+[[oracle.new]]
+kind = "norm_pack"
+op = "norm_pack"
+keys = ["corridor.width_min"]
+compare = "model_value_at_least"
+
+[[oracle.new]]
+kind = "clearance"
+op = "corridor_width"
+min_from_pack = "corridor.width_min"
+fallback = 1.8
+
+[[oracle.new]]
+kind = "topology"
+op = "travel_distance"
+from_points = "all_room_centres"
+to = "stair|exit"
+max = 45.0
+
+[[oracle.new]]
+kind = "topology"
+op = "rooms_reachable"
+from_room = "corridor"
+share_min = 1.0
+
+[oracle.checks]
+new_max = 0
+
+[[oracle.geom]]
+kind = "ifc_wellformed"

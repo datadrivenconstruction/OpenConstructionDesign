@@ -1,0 +1,51 @@
+id = "OP06_glazed_door_alignment"
+version = 1
+tier = "hard"
+group = "openings"
+discipline = "openings"
+title = "Glazed sliding door and aligned windows"
+lang = "en"
+base = "empty"
+country = "tr"
+difficulty = 3
+split = "heldout"
+
+[[turn]]
+say = "Build a 10 m long, 3 m high south wall with a 2400 mm wide, 2200 mm high sliding glass door at the centre and two windows 1200 by 1200 mm on each side of it whose head height is exactly the same as the door head (2200 mm). Project location: Turkey."
+
+[[oracle.qty]]
+key = "doors"
+value = 1.0
+tol = 0.0
+
+[[oracle.qty]]
+key = "windows"
+value = 2.0
+tol = 0.0
+
+[[oracle.new]]
+kind = "spatial"
+op = "hosted"
+select = "door|window"
+host = "wall"
+share_min = 1.0
+
+[[oracle.new]]
+kind = "measure"
+op = "dim_of"
+select = "door"
+field = "width"
+value = 2.4
+tol = 0.05
+
+[[oracle.new]]
+kind = "spatial"
+op = "aligned_heads"
+select = "door|window"
+head = 2.2
+tol = 0.02
+
+[[oracle.new]]
+kind = "spatial"
+op = "no_overlap_openings"
+min_gap = 0.3

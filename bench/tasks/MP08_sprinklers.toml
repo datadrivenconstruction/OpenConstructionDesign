@@ -1,0 +1,55 @@
+id = "MP08_sprinklers"
+version = 1
+tier = "hard"
+group = "equipment_mep"
+discipline = "equipment_mep"
+title = "Sprinkler layout for an office floor"
+lang = "en"
+base = "fixture:fx_office_30x18"
+country = "id"
+difficulty = 4
+split = "dev"
+
+[[turn]]
+say = "Cover a 30 m by 18 m office floor (ceiling 3 m) with ceiling sprinklers so that no point is further than 2.3 m from a sprinkler head, with a main pipe and branch pipes connected to a riser at the stair core, none above a wall and at least 0.3 m from walls. Project location: Indonesia."
+
+[[oracle.count]]
+spec = "comp:sprinkler"
+min = 15.0
+max = 80.0
+
+[[oracle.count]]
+spec = "mep"
+min = 5.0
+max = 200.0
+
+[[oracle.new]]
+kind = "spatial"
+op = "coverage_radius"
+select = "sprinkler"
+radius = 2.3
+share_min = 1.0
+
+[[oracle.new]]
+kind = "spatial"
+op = "distance_to_wall"
+select = "sprinkler"
+min = 0.3
+
+[[oracle.geom]]
+kind = "mep_connected"
+components_max = 1.0
+
+[[oracle.geom]]
+kind = "mep_free_ends"
+max = 0.0
+
+[[oracle.new]]
+kind = "topology"
+op = "route_ends_at"
+select = "mep"
+target = "riser"
+
+[[oracle.geom]]
+kind = "mep_clashes"
+max = 0.0

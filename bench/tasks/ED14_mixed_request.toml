@@ -1,0 +1,69 @@
+id = "ED14_mixed_request"
+version = 1
+tier = "edit"
+group = "editing"
+discipline = "editing"
+title = "Several changes in one request"
+lang = "en"
+base = "fixture:fx_bedroom_furnished"
+country = "jp"
+difficulty = 4
+split = "dev"
+
+[[turn]]
+say = "In the bedroom: move the wardrobe to the north wall (flush, centred), rotate the bed by 90 degrees so its head is on the east wall, and change the window to 1800 mm wide keeping its sill height. Leave everything else. Project location: Japan."
+
+[[oracle.new]]
+kind = "spatial"
+op = "against_wall"
+select = "wardrobe"
+side = "back"
+wall = "north"
+gap_max = 0.05
+
+[[oracle.new]]
+kind = "spatial"
+op = "centred_on_wall"
+select = "wardrobe"
+wall = "north"
+tol = 0.15
+
+[[oracle.new]]
+kind = "spatial"
+op = "against_wall"
+select = "bed"
+side = "head"
+wall = "east"
+gap_max = 0.05
+
+[[oracle.new]]
+kind = "measure"
+op = "dim_of"
+select = "window"
+field = "width"
+value = 1.8
+tol = 0.03
+
+[[oracle.new]]
+kind = "measure"
+op = "dim_of"
+select = "window"
+field = "sill"
+value = 0.9
+tol = 0.02
+
+[[oracle.new]]
+kind = "clearance"
+op = "no_overlap"
+scope = "furniture"
+max_pairs = 0
+
+[[oracle.new]]
+kind = "edit_diff"
+op = "others_unchanged"
+except_tags = ["wd", "bed", "w"]
+tol = 0.01
+
+[[oracle.geom]]
+kind = "edit_kept"
+min = 0.9

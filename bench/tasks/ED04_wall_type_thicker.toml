@@ -1,0 +1,52 @@
+id = "ED04_wall_type_thicker"
+version = 1
+tier = "edit"
+group = "editing"
+discipline = "editing"
+title = "Change wall type, openings follow"
+lang = "en"
+base = "fixture:fx_bedroom_furnished"
+country = "br"
+difficulty = 2
+split = "dev"
+
+[[turn]]
+say = "Change all exterior walls from 200 mm to 300 mm thickness keeping the inner face where it is, with the door and the window staying in their walls. Project location: Brazil."
+
+[[oracle.new]]
+kind = "measure"
+op = "dim_of"
+select = "wall"
+field = "thickness"
+value = 0.3
+tol = 0.01
+
+[[oracle.new]]
+kind = "measure"
+op = "inner_face_kept"
+select = "wall"
+tol = 0.02
+
+[[oracle.new]]
+kind = "spatial"
+op = "hosted"
+select = "door|window"
+host = "wall"
+share_min = 1.0
+
+[[oracle.qty]]
+key = "doors"
+value = 1.0
+tol = 0.0
+
+[[oracle.qty]]
+key = "windows"
+value = 1.0
+tol = 0.0
+
+[[oracle.geom]]
+kind = "edit_kept"
+min = 0.95
+
+[oracle.checks]
+new_max = 0

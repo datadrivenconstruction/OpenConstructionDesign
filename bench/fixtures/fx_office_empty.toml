@@ -1,0 +1,56 @@
+id = "fx_office_empty"
+version = 1
+description = "Empty 8 x 6 m office"
+units = "m"
+
+[[element]]
+tag = "f1"
+kind = "wall"
+level = 0
+x1 = 0
+y1 = 0
+x2 = 8
+y2 = 0
+height = 2.8
+thickness = 0.2
+
+[[element]]
+tag = "f2"
+kind = "wall"
+level = 0
+x1 = 8
+y1 = 0
+x2 = 8
+y2 = 6
+height = 2.8
+thickness = 0.2
+
+[[element]]
+tag = "f3"
+kind = "wall"
+level = 0
+x1 = 8
+y1 = 6
+x2 = 0
+y2 = 6
+height = 2.8
+thickness = 0.2
+
+[[element]]
+tag = "f4"
+kind = "wall"
+level = 0
+x1 = 0
+y1 = 6
+x2 = 0
+y2 = 0
+height = 2.8
+thickness = 0.2
+
+[[element]]
+tag = "d"
+kind = "door"
+host = "f1"
+pos = 0.5
+width = 0.9
+height = 2.1

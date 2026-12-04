@@ -1,0 +1,56 @@
+id = "fx_bath_empty"
+version = 1
+description = "Empty 2.4 x 2.0 m bathroom with door"
+units = "m"
+
+[[element]]
+tag = "b1"
+kind = "wall"
+level = 0
+x1 = 0
+y1 = 0
+x2 = 2.4
+y2 = 0
+height = 2.8
+thickness = 0.2
+
+[[element]]
+tag = "b2"
+kind = "wall"
+level = 0
+x1 = 2.4
+y1 = 0
+x2 = 2.4
+y2 = 2.0
+height = 2.8
+thickness = 0.2
+
+[[element]]
+tag = "b3"
+kind = "wall"
+level = 0
+x1 = 2.4
+y1 = 2.0
+x2 = 0
+y2 = 2.0
+height = 2.8
+thickness = 0.2
+
+[[element]]
+tag = "b4"
+kind = "wall"
+level = 0
+x1 = 0
+y1 = 2.0
+x2 = 0
+y2 = 0
+height = 2.8
+thickness = 0.2
+
+[[element]]
+tag = "d"
+kind = "door"
+host = "b1"
+pos = 0.4
+width = 0.8
+height = 2.1

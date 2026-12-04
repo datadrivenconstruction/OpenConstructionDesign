@@ -1,0 +1,52 @@
+id = "MP09_passenger_lift"
+version = 1
+tier = "hard"
+group = "equipment_mep"
+discipline = "equipment_mep"
+title = "Passenger lift in a five-storey building"
+lang = "en"
+base = "fixture:fx_block_5"
+country = "in"
+difficulty = 3
+split = "heldout"
+
+[[turn]]
+say = "Add one passenger lift serving all five storeys (3.2 m storey height) of the building: shaft 2.1 m by 2.2 m clear, car 1.1 m by 1.4 m, a door opening at every level, pit and machine room above the top landing. Project location: India."
+
+[[oracle.count]]
+spec = "level"
+min = 5.0
+max = 6.0
+
+[[oracle.count]]
+spec = "comp:lift|elevator"
+min = 1.0
+max = 2.0
+
+[[oracle.new]]
+kind = "measure"
+op = "lift_geom"
+shaft_w = 2.1
+shaft_d = 2.2
+tol = 0.1
+car_w = 1.1
+car_d = 1.4
+stops = 5
+
+[[oracle.new]]
+kind = "pattern"
+op = "shaft_through_levels"
+levels = 5
+
+[[oracle.new]]
+kind = "pattern"
+op = "doors_at_each_stop"
+stops = 5
+
+[[oracle.new]]
+kind = "clearance"
+op = "machine_room_above"
+min_height = 2.4
+
+[[oracle.geom]]
+kind = "no_dup_members"

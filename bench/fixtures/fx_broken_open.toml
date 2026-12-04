@@ -1,0 +1,49 @@
+id = "fx_broken_open"
+version = 1
+description = "5 x 4 m living room missing the east wall"
+units = "m"
+
+[[element]]
+tag = "a1"
+kind = "wall"
+level = 0
+x1 = 0
+y1 = 0
+x2 = 5
+y2 = 0
+height = 2.8
+thickness = 0.2
+
+[[element]]
+tag = "a2"
+kind = "wall"
+level = 0
+x1 = 5
+y1 = 4
+x2 = 0
+y2 = 4
+height = 2.8
+thickness = 0.2
+
+[[element]]
+tag = "a3"
+kind = "wall"
+level = 0
+x1 = 0
+y1 = 4
+x2 = 0
+y2 = 0
+height = 2.8
+thickness = 0.2
+
+[[element]]
+tag = "room"
+kind = "room"
+name = "Living"
+x = 2.5
+y = 2.0
+
+[[defect]]
+id = "open1"
+kind = "missing_wall"
+tags = ["room"]

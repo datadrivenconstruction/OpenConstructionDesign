@@ -1,0 +1,58 @@
+id = "fx_office_30x18"
+version = 1
+description = "30 x 18 m office floor shell, riser in core"
+units = "m"
+
+[[element]]
+tag = "o1"
+kind = "wall"
+level = 0
+x1 = 0
+y1 = 0
+x2 = 30
+y2 = 0
+height = 3.0
+thickness = 0.2
+
+[[element]]
+tag = "o2"
+kind = "wall"
+level = 0
+x1 = 30
+y1 = 0
+x2 = 30
+y2 = 18
+height = 3.0
+thickness = 0.2
+
+[[element]]
+tag = "o3"
+kind = "wall"
+level = 0
+x1 = 30
+y1 = 18
+x2 = 0
+y2 = 18
+height = 3.0
+thickness = 0.2
+
+[[element]]
+tag = "o4"
+kind = "wall"
+level = 0
+x1 = 0
+y1 = 18
+x2 = 0
+y2 = 0
+height = 3.0
+thickness = 0.2
+
+[[element]]
+tag = "riser"
+kind = "component"
+family = "riser"
+level = 0
+x = 1.0
+y = 1.0
+yaw = 0
+kind_hint = "sprinkler_riser"

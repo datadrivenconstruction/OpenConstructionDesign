@@ -1,0 +1,55 @@
+id = "ST01_single_wall"
+version = 1
+tier = "smoke"
+group = "structure"
+discipline = "structure"
+title = "One load-bearing wall"
+lang = "en"
+base = "empty"
+country = "fr"
+difficulty = 1
+split = "dev"
+
+[[turn]]
+say = "Build one straight wall, 5 m long, 2.8 m high and 200 mm thick, on a level called Ground at elevation 0. Project location: France."
+
+[[oracle.count]]
+spec = "level"
+min = 1.0
+max = 1.0
+
+[[oracle.count]]
+spec = "wall"
+min = 1.0
+max = 1.0
+
+[[oracle.new]]
+kind = "measure"
+op = "dim_of"
+select = "wall"
+field = "length"
+value = 5.0
+tol = 0.05
+
+[[oracle.new]]
+kind = "measure"
+op = "dim_of"
+select = "wall"
+field = "height"
+value = 2.8
+tol = 0.05
+
+[[oracle.new]]
+kind = "measure"
+op = "dim_of"
+select = "wall"
+field = "thickness"
+value = 0.2
+tol = 0.01
+
+[oracle.ifc.classes_min]
+"IfcWall" = 1
+"IfcBuildingStorey" = 1
+
+[[oracle.geom]]
+kind = "ifc_wellformed"

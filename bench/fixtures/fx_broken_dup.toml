@@ -1,0 +1,92 @@
+id = "fx_broken_dup"
+version = 1
+description = "4 walls with 2 duplicates"
+units = "m"
+
+[[element]]
+tag = "a1"
+kind = "wall"
+level = 0
+x1 = 0
+y1 = 0
+x2 = 6
+y2 = 0
+height = 2.8
+thickness = 0.2
+
+[[element]]
+tag = "a2"
+kind = "wall"
+level = 0
+x1 = 6
+y1 = 0
+x2 = 6
+y2 = 4
+height = 2.8
+thickness = 0.2
+
+[[element]]
+tag = "a3"
+kind = "wall"
+level = 0
+x1 = 6
+y1 = 4
+x2 = 0
+y2 = 4
+height = 2.8
+thickness = 0.2
+
+[[element]]
+tag = "a4"
+kind = "wall"
+level = 0
+x1 = 0
+y1 = 4
+x2 = 0
+y2 = 0
+height = 2.8
+thickness = 0.2
+
+[[element]]
+tag = "dup_a"
+kind = "wall"
+level = 0
+x1 = 0
+y1 = 0
+x2 = 6
+y2 = 0
+height = 2.8
+thickness = 0.2
+
+[[element]]
+tag = "dup_b"
+kind = "wall"
+level = 0
+x1 = 6
+y1 = 0
+x2 = 6
+y2 = 4
+height = 2.8
+thickness = 0.2
+
+[[element]]
+tag = "d"
+kind = "door"
+host = "a1"
+pos = 1.5
+width = 0.9
+height = 2.1
+
+[[element]]
+tag = "w"
+kind = "window"
+host = "a3"
+pos = 3.0
+width = 1.2
+height = 1.2
+sill = 0.9
+
+[[defect]]
+id = "dup1"
+kind = "duplicate"
+tags = ["dup_a", "dup_b"]
