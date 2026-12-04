@@ -27,6 +27,8 @@ struct Host {
     /// `host.ai(request_json) -> Promise<reply_json>`, wire `ddc-web-bridge/1`.
     ai: Option<js_sys::Function>,
     view_only: bool,
+    /// The page may write properties and remarks while the rest stays view only (touch, narrow screens).
+    touch_edit: bool,
     seen: u64,
     first_frame_ms: Option<f64>,
     /// To wake a frame after a call from the page (the runner does not hand it out).
@@ -271,6 +273,56 @@ impl WebEditor {
         self.host.borrow().view_only
     }
 
+    /// On: the touch sheet (`touch_set`, `touch_remark`) may write although the editor is view only.
+    /// The host turns it on only for a person who may edit the project.
+    pub fn allow_touch_edit(&self, on: bool) {
+        self.host.borrow_mut().touch_edit = on;
+    }
+
+    /// Properties of the selection for the touch sheet, JSON `{n, remark, rows: [{key, value, unit, editable, ty}]}`.
+    pub fn touch_sheet(&self) -> Result<String, JsValue> {
+        self.with(|a| crate::link::touch::sheet(&a.ed).to_string())
+    }
+
+    /// Writes one property of the selection; "" when done, else the reason it was refused.
+    pub fn touch_set(&self, key: &str, text: &str) -> Result<String, JsValue> {
+        self.touch_write(|ed| crate::link::touch::set_prop(ed, key, text))
+    }
+
+    /// Sets the remark of the selection (empty text removes it); "" when done, else the reason.
+    pub fn touch_remark(&self, text: &str) -> Result<String, JsValue> {
+        self.touch_write(|ed| crate::link::touch::set_remark(ed, text))
+    }
+
+    /// A write of the touch sheet (and the package of what it wrote): allowed in view-only mode only
+    /// after `allow_touch_edit`, and only for the length of the call; every other write of a
+    /// view-only editor stays refused by the database.
+    fn unlocked<R>(&self, f: impl FnOnce(&mut EditorApp) -> R) -> Result<R, JsValue> {
+        let (view, allowed) = {
+            let h = self.host.borrow();
+            (h.view_only, h.touch_edit)
+        };
+        if view && !allowed {
+            return Err(err("view only: edit in the editor on a computer"));
+        }
+        self.with(|a| {
+            let locked = a.ed.model.query_only();
+            if locked {
+                a.ed.model.set_query_only(false).map_err(|e| e.to_string())?;
+            }
+            let r = f(a);
+            if locked {
+                let _ = a.ed.model.set_query_only(true);
+            }
+            Ok(r)
+        })?
+        .map_err(|e: String| err(e))
+    }
+
+    fn touch_write(&self, f: impl FnOnce(&mut Editor) -> Result<(), String>) -> Result<String, JsValue> {
+        Ok(self.unlocked(|a| f(&mut a.ed))?.err().unwrap_or_default())
+    }
+
     /// Replaces the model with a `.ddc` file (bytes from the host); history and selection reset.
     pub fn load_model(&self, bytes: &[u8]) -> Result<(), JsValue> {
         let m = Model::from_bytes(bytes).map_err(err)?;
@@ -507,7 +559,9 @@ impl WebEditor {
     /// The open model as the draft `.ddcrev` for the host to store (`save`). `draft_id` keeps the
     /// draft's revision id across saves; minted element keys go into the package only.
     pub fn save_package(&self, project_id: &str, name: &str, draft_id: Option<String>, depth: Option<String>) -> Result<Vec<u8>, JsValue> {
-        self.editable()?;
+        if !self.host.borrow().touch_edit {
+            self.editable()?;
+        }
         let parent = self.host.borrow().parent.clone();
         let d = crate::link::publish::DraftArgs {
             project_id: project_id.into(),
@@ -517,7 +571,7 @@ impl WebEditor {
             depth,
             author: None,
         };
-        let (built, mark) = self.with(|a| (crate::link::publish::package_draft(&mut a.ed, d), a.ed.save_mark()))?;
+        let (built, mark) = self.unlocked(|a| (crate::link::publish::package_draft(&mut a.ed, d), a.ed.save_mark()))?;
         self.host.borrow_mut().saving = Some(mark);
         let (zip, rows) = built.map_err(|e| {
             let more = e.details.map(|d| format!(": {d}")).unwrap_or_default();

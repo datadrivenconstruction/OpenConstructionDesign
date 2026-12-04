@@ -24,6 +24,130 @@ const FINAL = new Set(["no_permission", "too_large", "rejected", "integrity", "v
 
 const NOTE_CSS = "position:absolute;inset:auto 16px 16px 16px;padding:12px;background:#fff;color:#222;border:1px solid #c33;font:14px sans-serif";
 
+// Touch: two fingers pinch and pan, a long press opens the context menu (the editor reads these as a
+// touchpad pinch, a two-finger scroll and a right click, so the page turns the fingers into those);
+// the properties and the remark of the selection are a sheet of the page, not of the canvas.
+const LONG_PRESS_PX = 10; // a finger that moves more is a drag, not a press
+const longPressMs = () => globalThis.__DDC_LONGPRESS_MS ?? 500;
+const TARGET_PX = 44;
+
+const TOUCH_TEXT = {
+  ar: { count: "{n} محدد", show: "إظهار الخصائص", hide: "إخفاء الخصائص", close: "إغلاق وإلغاء التحديد", props: "الخصائص", none: "لا توجد خصائص مخزنة لهذا التحديد.", varies: "تختلف", locked: "لا يمكن تعديل هذه الخاصية", remark: "ملاحظة", remarkHint: "اكتب ملاحظة للعناصر المحددة", saveRemark: "حفظ الملاحظة", saved: "تم الحفظ", readOnly: "للقراءة فقط: هذا المشروع مفتوح للعرض." },
+  de: { count: "{n} ausgewählt", show: "Eigenschaften zeigen", hide: "Eigenschaften ausblenden", close: "Schließen und Auswahl aufheben", props: "Eigenschaften", none: "Für diese Auswahl sind keine Eigenschaften gespeichert.", varies: "unterschiedlich", locked: "Diese Eigenschaft lässt sich nicht ändern", remark: "Bemerkung", remarkHint: "Bemerkung zu den gewählten Elementen schreiben", saveRemark: "Bemerkung speichern", saved: "Gespeichert", readOnly: "Nur lesen: Dieses Projekt ist zum Ansehen geöffnet." },
+  en: { count: "{n} selected", show: "Show properties", hide: "Hide properties", close: "Close and clear the selection", props: "Properties", none: "No properties are stored for this selection.", varies: "varies", locked: "This property cannot be edited", remark: "Remark", remarkHint: "Write a remark for the selected elements", saveRemark: "Save remark", saved: "Saved", readOnly: "Read only: this project is open for viewing." },
+  es: { count: "{n} seleccionados", show: "Mostrar propiedades", hide: "Ocultar propiedades", close: "Cerrar y borrar la selección", props: "Propiedades", none: "No hay propiedades guardadas para esta selección.", varies: "varía", locked: "Esta propiedad no se puede editar", remark: "Observación", remarkHint: "Escriba una observación para los elementos seleccionados", saveRemark: "Guardar observación", saved: "Guardado", readOnly: "Solo lectura: este proyecto está abierto para ver." },
+  ja: { count: "{n} 件を選択中", show: "プロパティを表示", hide: "プロパティを隠す", close: "閉じて選択を解除", props: "プロパティ", none: "この選択に保存されたプロパティはありません。", varies: "異なる値", locked: "このプロパティは編集できません", remark: "コメント", remarkHint: "選択した要素へのコメントを書く", saveRemark: "コメントを保存", saved: "保存しました", readOnly: "読み取り専用：このプロジェクトは閲覧用に開かれています。" },
+  ru: { count: "Выбрано: {n}", show: "Показать свойства", hide: "Скрыть свойства", close: "Закрыть и снять выбор", props: "Свойства", none: "Для этого выбора свойства не сохранены.", varies: "различаются", locked: "Это свойство нельзя изменить", remark: "Замечание", remarkHint: "Напишите замечание к выбранным элементам", saveRemark: "Сохранить замечание", saved: "Сохранено", readOnly: "Только чтение: проект открыт для просмотра." },
+};
+const touchText = (locale) => TOUCH_TEXT[String(locale || "en").toLowerCase().split(/[-_]/)[0]] || TOUCH_TEXT.en;
+
+/** Fingers on `target` (the editor's wrapper) for the canvas under it. One finger passes through
+ * (tap selects, drag draws); a finger held still opens the context menu; two fingers become a
+ * pinch and a pan that the editor reads as a touchpad (ctrl + wheel, pixel wheel), and the editor
+ * itself sees neither finger. Returns the function that takes the listeners off. */
+function attachTouch(target, canvas) {
+  const fingers = new Map(); // pointerId -> {x, y}
+  let pressed = null; // the single finger that may become a long press: {id, x, y, timer}
+  let spent = false; // this touch became a long press or a two-finger gesture: the rest of it is ours
+  let last = null; // centroid and spread at the previous move of a gesture
+
+  const make = (Kind, type, init) => {
+    const ev = new (globalThis[Kind] || globalThis.MouseEvent)(type, { bubbles: true, cancelable: true, composed: true, ...init });
+    ev.ddcTouch = true; // ours: the listeners below let it pass
+    return ev;
+  };
+  const send = (Kind, type, init) => canvas.dispatchEvent(make(Kind, type, init));
+  const spread = () => {
+    const [a, b] = [...fingers.values()];
+    return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) || 1 };
+  };
+
+  function longPress() {
+    const p = pressed;
+    pressed = null;
+    if (!p || fingers.size !== 1) return;
+    spent = true;
+    const at = { clientX: p.x, clientY: p.y, screenX: p.x, screenY: p.y };
+    // the finger lifts as a tap (selects what is under it), then the secondary button clicks there
+    send("PointerEvent", "pointerup", { ...at, pointerId: p.id, pointerType: "touch", isPrimary: true, button: 0, buttons: 0 });
+    send("PointerEvent", "pointerdown", { ...at, pointerId: p.id + 1000, pointerType: "mouse", isPrimary: true, button: 2, buttons: 2 });
+    send("PointerEvent", "pointerup", { ...at, pointerId: p.id + 1000, pointerType: "mouse", isPrimary: true, button: 2, buttons: 0 });
+    send("MouseEvent", "contextmenu", { ...at, button: 2, buttons: 0 });
+    globalThis.navigator?.vibrate?.(15);
+  }
+
+  const ours = (e) => e.ddcTouch || e.pointerType !== "touch";
+  const take = (e) => {
+    e.stopImmediatePropagation();
+    e.preventDefault?.();
+  };
+
+  const down = (e) => {
+    if (ours(e)) return;
+    fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (fingers.size === 1) {
+      spent = false;
+      clearTimeout(pressed?.timer);
+      pressed = { id: e.pointerId, x: e.clientX, y: e.clientY, timer: setTimeout(longPress, longPressMs()) };
+      return;
+    }
+    // a second finger: the first one's press, already with the editor, is called off
+    if (fingers.size === 2) {
+      clearTimeout(pressed?.timer);
+      pressed = null;
+      if (!spent) {
+        const [id, f] = [...fingers.entries()][0];
+        send("PointerEvent", "pointercancel", { pointerId: id, pointerType: "touch", isPrimary: true, clientX: f.x, clientY: f.y });
+      }
+      spent = true;
+      last = spread();
+    }
+    take(e);
+  };
+  const move = (e) => {
+    if (ours(e) || !fingers.has(e.pointerId)) return;
+    const f = fingers.get(e.pointerId);
+    f.x = e.clientX;
+    f.y = e.clientY;
+    if (pressed && Math.hypot(f.x - pressed.x, f.y - pressed.y) > LONG_PRESS_PX) {
+      clearTimeout(pressed.timer);
+      pressed = null;
+    }
+    if (!spent) return;
+    take(e);
+    if (fingers.size !== 2 || !last) return;
+    const now = spread();
+    const at = { clientX: now.x, clientY: now.y, screenX: now.x, screenY: now.y, deltaMode: 0 };
+    // content follows the fingers: a pixel wheel the other way, and a pinch as ctrl + wheel (out is negative)
+    if (now.x !== last.x || now.y !== last.y) send("WheelEvent", "wheel", { ...at, deltaX: last.x - now.x, deltaY: last.y - now.y });
+    if (now.d !== last.d) send("WheelEvent", "wheel", { ...at, ctrlKey: true, deltaX: 0, deltaY: -200 * Math.log(now.d / last.d) });
+    last = now;
+  };
+  const up = (e) => {
+    if (ours(e) || !fingers.has(e.pointerId)) return;
+    fingers.delete(e.pointerId);
+    clearTimeout(pressed?.timer);
+    pressed = null;
+    const mine = spent;
+    if (fingers.size === 0) {
+      spent = false;
+      last = null;
+    }
+    if (mine) take(e);
+  };
+  // touch events of a gesture would reach the editor's own touch reading as well: not those either
+  const touch = (e) => {
+    if (!e.ddcTouch && (spent || fingers.size > 1)) take(e);
+  };
+  const opts = { capture: true, passive: false };
+  const on = [["pointerdown", down], ["pointermove", move], ["pointerup", up], ["pointercancel", up], ["touchstart", touch], ["touchmove", touch], ["touchend", touch], ["touchcancel", touch]];
+  for (const [t, f] of on) target.addEventListener(t, f, opts);
+  return () => {
+    clearTimeout(pressed?.timer);
+    for (const [t, f] of on) target.removeEventListener(t, f, opts);
+  };
+}
+
 let wasmReady = null;
 let seq = 0;
 
@@ -55,6 +179,8 @@ function smallDevice() {
   const coarse = typeof matchMedia === "function" && !matchMedia("(pointer: fine)").matches;
   return window.innerWidth < NARROW_PX || coarse;
 }
+
+const isRtlLocale = (locale) => ["ar", "he", "fa", "ur"].includes(String(locale || "").toLowerCase().split(/[-_]/)[0]);
 
 function lastUserText(req) {
   for (let i = (req.messages || []).length - 1; i >= 0; i--) {
@@ -104,7 +230,7 @@ export async function mount(element, host) {
 
   const canvas = document.createElement("canvas");
   canvas.id = `ddc-editor-${++seq}`;
-  canvas.style.cssText = "display:block;width:100%;height:100%;outline:none";
+  canvas.style.cssText = "display:block;width:100%;height:100%;outline:none;touch-action:none"; // fingers are read by the page, not scrolled
   element.appendChild(canvas);
   const ed = new WebEditor();
   await ed.start(canvas.id, false, false);
@@ -114,6 +240,12 @@ export async function mount(element, host) {
     open: null,
     refused: false,
     gone: false,
+    loc: "en", // page language and theme, for the touch sheet
+    dark: false,
+    sheet: null, // the touch sheet: {box, ...} while shown
+    sheetOpen: true, // its rows are unfolded
+    say: "", // the sheet's last answer (saved, or why a value was refused)
+    picked: 0, // how many elements the editor has selected
     loading: 0, // generation of the model load in progress; edits during a load are not the person's
     dirty: false,
     dirtyAt: 0,
@@ -153,7 +285,160 @@ export async function mount(element, host) {
     st.alert = note;
   }
 
-  const editable = () => !!st.open && !st.refused && !st.broken && st.open.mode === "edit" && !!st.open.permissions?.can_edit && !smallDevice();
+  /** The touch sheet: the selection's properties, one value edited at a time, and a remark. It exists
+   * only on small screens and touch devices, where the editor itself is view only; the page writes
+   * through `touch_set` and `touch_remark`, which refuse everything else. */
+  function drawSheet() {
+    const want = st.picked > 0 && !!st.open && !st.refused && !st.broken && smallDevice();
+    if (!want) {
+      st.sheet?.box.remove();
+      st.sheet = null;
+      return;
+    }
+    const t = touchText(st.loc);
+    const can = touchMode();
+    let data;
+    try {
+      data = JSON.parse(ed.touch_sheet());
+    } catch (e) {
+      console.warn("ddc editor: the touch sheet has no rows", e);
+      data = { n: st.picked, remark: null, rows: [] };
+    }
+    if (st.sheet?.focused) return; // never rebuild under the finger that is typing
+    st.sheet?.box.remove();
+    const dark = st.dark;
+    const box = document.createElement("section");
+    box.setAttribute("role", "region");
+    box.setAttribute("aria-label", t.props);
+    box.setAttribute("dir", isRtlLocale(st.loc) ? "rtl" : "ltr");
+    box.style.cssText = `position:absolute;inset:auto 0 0 0;max-height:55%;overflow:auto;box-sizing:border-box;padding:8px 16px 16px;background:${dark ? "#262626" : "#fff"};color:${dark ? "#eee" : "#222"};border-top:1px solid ${dark ? "#888" : "#555"};font:16px sans-serif`;
+    const sheet = { box, focused: false };
+    box.addEventListener("focusin", () => (sheet.focused = true));
+    box.addEventListener("focusout", () => (sheet.focused = false));
+    const btn = (label, hint, fn) => {
+      const b = document.createElement("button");
+      b.setAttribute("type", "button");
+      b.setAttribute("title", hint);
+      b.setAttribute("aria-label", hint);
+      b.style.cssText = `min-width:${TARGET_PX}px;min-height:${TARGET_PX}px;padding:6px 14px;font:inherit;cursor:pointer`;
+      b.textContent = label;
+      b.addEventListener("click", fn);
+      return b;
+    };
+    const head = document.createElement("div");
+    head.style.cssText = "display:flex;align-items:center;gap:8px;justify-content:space-between";
+    const fold = btn(`${t.count.replace("{n}", String(data.n))} ${st.sheetOpen ? "▾" : "▴"}`, st.sheetOpen ? t.hide : t.show, () => {
+      st.sheetOpen = !st.sheetOpen;
+      drawSheet();
+    });
+    fold.setAttribute("aria-expanded", String(st.sheetOpen));
+    fold.style.flex = "1";
+    fold.style.textAlign = "start";
+    head.append(fold, btn("×", t.close, () => {
+      ed.select_keys("[]"); // not echoed back: the sheet goes with it
+      st.picked = 0;
+      drawSheet();
+      post({ type: "select", elements: [] });
+    }));
+    box.appendChild(head);
+    const say = document.createElement("div");
+    say.setAttribute("role", "status");
+    say.setAttribute("aria-live", "polite");
+    say.style.cssText = "min-height:20px;font-size:14px";
+    say.textContent = st.say;
+    const write = (fn, ok) => {
+      const why = touchWrite(fn);
+      st.say = why || ok;
+      say.textContent = st.say;
+      return why;
+    };
+    if (st.sheetOpen) {
+      if (!can) {
+        const ro = document.createElement("div");
+        ro.style.cssText = "font-size:14px;margin:4px 0";
+        ro.textContent = t.readOnly;
+        box.appendChild(ro);
+      }
+      const field = (label, el) => {
+        const row = document.createElement("label");
+        row.style.cssText = "display:flex;flex-direction:column;gap:2px;margin:8px 0";
+        const cap = document.createElement("span");
+        cap.style.cssText = "font-size:14px;overflow-wrap:anywhere";
+        cap.textContent = label;
+        row.append(cap, el);
+        return row;
+      };
+      const input = (tag, value) => {
+        const el = document.createElement(tag);
+        el.style.cssText = `min-height:${TARGET_PX}px;box-sizing:border-box;width:100%;padding:6px 10px;font:16px sans-serif`; // 16 px: no zoom on focus
+        el.setAttribute("dir", "auto");
+        el.value = value;
+        return el;
+      };
+      if (!data.rows.length) {
+        const none = document.createElement("div");
+        none.style.cssText = "margin:8px 0";
+        none.textContent = t.none;
+        box.appendChild(none);
+      }
+      for (const r of data.rows) {
+        const el = input("input", r.value ?? "");
+        el.setAttribute("type", "text");
+        el.setAttribute("autocomplete", "off");
+        if (r.value == null) el.setAttribute("placeholder", t.varies);
+        const mine = can && r.editable;
+        if (!mine) {
+          el.setAttribute("readonly", "");
+          el.setAttribute("title", can ? t.locked : t.readOnly);
+        }
+        el.addEventListener("change", () => {
+          if (el.value === (r.value ?? "")) return;
+          if (write(() => ed.touch_set(r.key, el.value), t.saved)) el.value = r.value ?? "";
+          else {
+            r.value = el.value;
+            drawSheet();
+          }
+        });
+        box.appendChild(field(r.unit ? `${r.key} (${r.unit})` : r.key, el));
+      }
+      const note = input("textarea", data.remark ?? "");
+      note.style.minHeight = `${2 * TARGET_PX}px`;
+      note.setAttribute("placeholder", t.remarkHint);
+      if (!can) note.setAttribute("readonly", "");
+      box.appendChild(field(t.remark, note));
+      if (can) {
+        const save = btn(t.saveRemark, t.saveRemark, () => {
+          if (!write(() => ed.touch_remark(note.value), t.saved)) {
+            data.remark = note.value.trim() || null;
+          }
+        });
+        box.appendChild(save);
+      }
+    }
+    box.appendChild(say);
+    element.appendChild(box);
+    st.sheet = sheet;
+  }
+
+  /** The touch sheet wrote a value or a remark: it is a draft edit like any other. */
+  function touchWrite(fn) {
+    if (!touchMode()) return touchText(st.loc).readOnly;
+    let why = "";
+    try {
+      why = fn();
+    } catch (e) {
+      why = String(e?.message ?? e).slice(0, 300);
+    }
+    if (!why) {
+      setDirty(true);
+      schedule(Math.max(0, Math.min(AUTOSAVE_MS, st.dirtyAt + longestMs() - Date.now())));
+    }
+    return why;
+  }
+
+  const canWrite = () => !!st.open && !st.refused && !st.broken && st.open.mode === "edit" && !!st.open.permissions?.can_edit;
+  const editable = () => canWrite() && !smallDevice(); // the whole editor
+  const touchMode = () => canWrite() && smallDevice(); // the touch sheet writes properties and remarks, nothing else does
 
   // locale catalogs and script fonts come from this bundle when the language needs them; each is
   // checked against the bundle's manifest. A file that does not arrive leaves English / Latin faces.
@@ -188,7 +473,7 @@ export async function mount(element, host) {
   }
 
   async function save() {
-    if (st.gone || !st.dirty || !editable()) return;
+    if (st.gone || !st.dirty || !canWrite()) return;
     if (st.saving) return schedule(AUTOSAVE_MS);
     st.saving = true;
     try {
@@ -242,6 +527,7 @@ export async function mount(element, host) {
 
   function applyMode() {
     const view = !editable();
+    ed.allow_touch_edit?.(touchMode());
     if (view !== ed.view_only()) ed.set_view_only(view); // switching clears the selection
   }
 
@@ -289,6 +575,8 @@ export async function mount(element, host) {
     clearTimeout(st.timer);
     ed.set_locale(m.locale || "en");
     ed.set_theme(m.theme === "dark" ? "dark" : "light");
+    st.loc = m.locale || "en";
+    st.dark = m.theme === "dark";
     ed.set_view_only(true);
     try {
       const tip = m.revision;
@@ -341,6 +629,7 @@ export async function mount(element, host) {
         st.loading = 0;
         st.dirty = false;
         applyMode();
+        drawSheet();
       }
     }
   }
@@ -350,7 +639,14 @@ export async function mount(element, host) {
     setDirty(true);
     schedule(Math.max(0, Math.min(AUTOSAVE_MS, st.dirtyAt + longestMs() - Date.now())));
   });
-  ed.on_select((json) => post({ type: "select", elements: JSON.parse(json).slice(0, 5000) }));
+  ed.on_select((json) => {
+    const list = JSON.parse(json);
+    st.picked = list.length;
+    st.say = "";
+    drawSheet();
+    post({ type: "select", elements: list.slice(0, 5000) });
+  });
+  const stopTouch = attachTouch(element, canvas);
   // the AI panel's provider: the ERP runs brief_from_text and asks the person; no AI service is called here
   ed.set_ai_host(async (reqText) => {
     const req = JSON.parse(reqText);
@@ -374,7 +670,10 @@ export async function mount(element, host) {
     }
     return JSON.stringify(aiReply(r, call, new Set((req.tools || []).map((t) => t.name))));
   });
-  const onResize = () => st.open && !st.loading && applyMode();
+  const onResize = () => {
+    if (st.open && !st.loading) applyMode();
+    drawSheet();
+  };
   window.addEventListener("resize", onResize);
 
   function refuse(supported) {
@@ -400,11 +699,15 @@ export async function mount(element, host) {
           refuse(msg.supported);
           break;
         case "settings":
+          st.loc = msg.locale || "en";
+          st.dark = msg.theme === "dark";
+          drawSheet();
           ed.set_locale(msg.locale || "en");
           ed.set_theme(msg.theme === "dark" ? "dark" : "light");
           break;
         case "select":
-          ed.select_keys(JSON.stringify((msg.elements || []).map((e) => e.element_key)));
+          st.picked = ed.select_keys(JSON.stringify((msg.elements || []).map((e) => e.element_key)));
+          drawSheet();
           break;
         case "file":
         case "save_result":
@@ -422,6 +725,8 @@ export async function mount(element, host) {
       st.gone = true;
       clearTimeout(st.timer);
       window.removeEventListener("resize", onResize);
+      stopTouch();
+      st.sheet?.box.remove();
       for (const resolve of st.waiting.values()) resolve({ ok: false, status: "failed", error: { code: "other", message: "unmounted" } });
       st.waiting.clear();
       ed.destroy();

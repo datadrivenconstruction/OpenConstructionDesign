@@ -153,6 +153,97 @@ class WebEntry(unittest.TestCase):
         added = [c[1:] for c in self.runs["assets"]["calls"] if c[0] == "add_asset"]
         self.assertEqual(added, [["i18n/de.json", 9]], "altered font and unlisted files are dropped")
 
+    def test_a_touch_page_lists_the_selection_with_its_remark_in_hit_targets_of_44_px(self):
+        r = self.runs["touch_edit"]["shown"]
+        self.assertEqual([f["label"] for f in r["fields"]], ["Pset_WallCommon.FireRating", "Pset_WallCommon.Width (mm)", "IFC.Class", "Bemerkung"])
+        self.assertEqual([f["value"] for f in r["fields"]], ["EI 60", "", "IfcWall", "check the lintel"])
+        self.assertEqual(r["fields"][1]["placeholder"], "unterschiedlich", "a value that differs between the elements says so")
+        self.assertEqual([f["readonly"] for f in r["fields"]], [False, False, True, False])
+        self.assertEqual(r["fields"][2]["title"], "Diese Eigenschaft lässt sich nicht ändern", "the reason is the hover hint")
+        for ctl in r["fields"] + r["buttons"]:
+            self.assertGreaterEqual(ctl["height"], 44, ctl)
+        self.assertTrue(all(f["font"] == "16" for f in r["fields"]), "16 px text: a phone does not zoom into the field")
+        self.assertEqual([b["text"] for b in r["buttons"]], ["2 ausgewählt ▾", "×", "Bemerkung speichern"])
+        self.assertEqual((r["label"], r["dir"], r["expanded"]), ("Eigenschaften", "ltr", "true"))
+
+    def test_a_touch_edit_goes_through_the_sheet_only_and_is_saved_as_a_draft(self):
+        r = self.runs["touch_edit"]
+        self.assertTrue(r["viewOnly"], "the editor itself stays view only")
+        self.assertTrue(r["allowed"], "and the sheet may write")
+        self.assertEqual(r["wrote"], [["touch_set", "Pset_WallCommon.FireRating", "EI 90"]])
+        self.assertEqual(r["saved"], ["dirty", "save"], "the draft goes to the ERP like any edit")
+        self.assertEqual(r["remarks"], [["touch_remark", "  new remark "]])
+        self.assertEqual(r["sayRemark"], "Gespeichert")
+
+    def test_a_refused_value_says_why_goes_back_and_saves_nothing(self):
+        r = self.runs["touch_edit"]["refused"]
+        self.assertEqual(r["say"], "Text 'x' is not a number")
+        self.assertEqual((r["back"], r["dirty"]), ("", 0))
+
+    def test_the_sheet_folds_and_closes_with_the_selection(self):
+        r = self.runs["touch_edit"]
+        self.assertEqual((r["folded"]["fields"], r["folded"]["expanded"], r["folded"]["buttons"][0]["title"]), ([], "false", "Eigenschaften zeigen"))
+        self.assertEqual(r["closed"], {"sheet": False, "selectKeys": "[]", "told": []})
+        self.assertTrue(r["goneAfter"])
+
+    def test_a_project_open_for_viewing_shows_its_properties_but_writes_nothing(self):
+        r = self.runs["touch_view"]
+        self.assertTrue(all(f["readonly"] for f in r["shown"]["fields"]))
+        self.assertEqual(r["shown"]["notes"], ["Nur lesen: Dieses Projekt ist zum Ansehen geöffnet."])
+        self.assertEqual([b["text"] for b in r["shown"]["buttons"]], ["1 ausgewählt ▾", "×"], "no save button")
+        self.assertFalse(r["allowed"])
+        self.assertEqual((r["wrote"], r["saves"], r["back"]), (0, 0, "EI 60"))
+
+    def test_a_wide_screen_has_no_touch_sheet(self):
+        r = self.runs["touch_wide"]
+        self.assertEqual((r["shown"], r["allowed"]), (False, False))
+
+    def test_the_touch_sheet_speaks_the_page_language(self):
+        want = {
+            "en": ("Properties", "3 selected ▾", "Remark", "varies", "Save remark"),
+            "de": ("Eigenschaften", "3 ausgewählt ▾", "Bemerkung", "unterschiedlich", "Bemerkung speichern"),
+            "es": ("Propiedades", "3 seleccionados ▾", "Observación", "varía", "Guardar observación"),
+            "ar": ("الخصائص", "3 محدد ▾", "ملاحظة", "تختلف", "حفظ الملاحظة"),
+            "ja": ("プロパティ", "3 件を選択中 ▾", "コメント", "異なる値", "コメントを保存"),
+            "ru": ("Свойства", "Выбрано: 3 ▾", "Замечание", "различаются", "Сохранить замечание"),
+            "xx": ("Properties", "3 selected ▾", "Remark", "varies", "Save remark"),
+        }
+        for loc, (title, count, remark, varies, save) in want.items():
+            r = self.runs["touch_lang_" + loc]["shown"]
+            self.assertEqual((r["label"], r["buttons"][0]["text"], r["fields"][-1]["label"], r["fields"][0]["placeholder"], r["buttons"][-1]["text"]), (title, count, remark, varies, save), loc)
+            self.assertEqual(r["dir"], "rtl" if loc == "ar" else "ltr", loc)
+
+    def test_a_long_press_opens_the_context_menu_and_the_lift_after_it_is_not_a_second_tap(self):
+        r = self.runs["touch_long_press"]
+        self.assertEqual([(e["type"], e.get("pointerType"), e["button"]) for e in r["sent"]],
+                         [("pointerup", "touch", 0), ("pointerdown", "mouse", 2), ("pointerup", "mouse", 2), ("contextmenu", None, 2)])
+        self.assertEqual({(e["x"], e["y"]) for e in r["sent"]}, {(100, 120)}, "at the finger")
+        self.assertFalse(r["up"], "the real lift is the page's")
+        self.assertTrue(r["tap"], "the next, ordinary tap goes through")
+        self.assertIn("touch-action:none", r["canvasStyle"], "the browser does not scroll or zoom the page under the fingers")
+
+    def test_a_drag_or_a_mouse_is_no_long_press(self):
+        self.assertEqual(self.runs["touch_drag_is_no_press"]["sent"], [])
+        self.assertEqual(self.runs["touch_drag_is_no_press"]["reached"], ["pointerdown:1", "pointermove:1", "pointerup:1"])
+        m = self.runs["touch_mouse_untouched"]
+        self.assertEqual((m["a"], m["b"], m["sent"]), (True, True, []))
+
+    def test_two_fingers_pinch_and_pan_without_the_editor_seeing_them(self):
+        r = self.runs["touch_pinch_pan"]
+        self.assertTrue(r["one"], "the first finger goes to the editor")
+        self.assertEqual(r["cancelled"], ["pointercancel:1"], "and is called off when the second comes")
+        self.assertFalse(r["two"] or r["spread"] or r["lastUp"], "the gesture's events are the page's")
+        self.assertTrue(r["swallowedTouch"])
+        wheels = [e for e in r["all"] if e["type"] == "wheel"]
+        self.assertTrue(all(e["mode"] == 0 for e in wheels), "pixel units: the editor reads them as a touchpad")
+        zoom = [e for e in wheels if e["ctrl"]]
+        pan = [e for e in wheels if not e["ctrl"]]
+        self.assertAlmostEqual(zoom[0]["dy"], -200 * 0.6931471805599453, places=6, msg="spreading is a zoom in (negative, as on a touchpad)")
+        self.assertGreater(zoom[-1]["dy"], 0, "pinching in zooms out")
+        self.assertEqual((pan[0]["dx"], pan[0]["dy"]), (-50, 0), "content follows the fingers")
+        self.assertEqual(pan[1]["dy"], -25)
+        self.assertEqual(r["reached"], ["pointerdown:1", "pointerdown:3", "pointerup:3"], "after the gesture a finger is the editor's again")
+
     def test_the_vendored_bridge_schema_is_the_contract_one(self):
         contract = Path(__file__).resolve().parents[1] / "crates" / "io" / "contract" / "schemas" / "web-bridge.schema.json"
         self.assertEqual(json.loads(contract.read_text(encoding="utf-8")), SCHEMA)
