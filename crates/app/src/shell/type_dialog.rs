@@ -6,7 +6,7 @@
 use crate::editor::{Editor, OpFn};
 use crate::ui_kit as kit;
 use crate::units::{display_length, edit_length, parse_edit_length, Units};
-use ddc_model::{Edit, LayerSpec, MemberShape, MepResize, Model, TypeTable};
+use ddc_model::{Edit, LayerSpec, MemberShape, MepResize, Model};
 use ddc_ui::theme::{layout, space, Role};
 use ddc_ui::widgets;
 use ddc_ui::Theme;
@@ -439,8 +439,26 @@ impl TypeDraft {
                 if same {
                     return Ok(None);
                 }
+                // the same path as the AI tool `edit_type`
+                let ed = crate::elem::type_edit::TypeEdit {
+                    name: Some(name),
+                    layers: Some(
+                        ls.iter()
+                            .map(|l| crate::elem::type_edit::LayerIn {
+                                material: l.material.clone(),
+                                thickness_mm: l.thickness * 1000.0,
+                                function: None,
+                                wrap: None,
+                            })
+                            .collect(),
+                    ),
+                    allow_pinned: true,
+                    ..Default::default()
+                };
+                let t = crate::elem::type_edit::Target::Type(ddc_model::TypeRef::new(ddc_model::TypeKind::Slab, id));
                 OpFn(Arc::new(move |m: &mut Model| {
-                    m.set_slab_type(id, &name, &ls)
+                    let c = crate::elem::type_edit::check(m, t, &ed).map_err(ddc_model::Error::Invalid)?;
+                    crate::elem::type_edit::apply(m, &c).map(|_| ())
                 }))
             }
             Fam::Member => {
@@ -1170,10 +1188,10 @@ fn problem_note(ui: &mut egui::Ui, th: &Theme, s: &str) {
 
 /// Copy of the current type with the first free name "<name> 2", "<name> 3"…; returns the copy's id.
 pub fn duplicate(ed: &mut Editor, d: &mut TypeDraft, ru: bool) -> Option<i64> {
-    let t = match d.fam {
-        Fam::Wall => TypeTable::Wall,
-        Fam::Slab => TypeTable::Slab,
-        Fam::Member => TypeTable::Member,
+    let kind = match d.fam {
+        Fam::Wall => ddc_model::TypeKind::Wall,
+        Fam::Slab => ddc_model::TypeKind::Slab,
+        Fam::Member => ddc_model::TypeKind::Member,
         Fam::Mep => return None,
     };
     let taken: Vec<String> = types_of(&ed.model, d.fam)
@@ -1185,8 +1203,12 @@ pub fn duplicate(ed: &mut Editor, d: &mut TypeDraft, ru: bool) -> Option<i64> {
         .map(|k| format!("{base} {k}"))
         .find(|n| !taken.contains(n))?;
     let (id, nm) = (d.id, name.clone());
+    // the same path as the AI tool `edit_type`
+    let t = crate::elem::type_edit::Target::Type(ddc_model::TypeRef::new(kind, id));
+    let ed = crate::elem::type_edit::TypeEdit { duplicate_as: Some(nm), ..Default::default() };
     let f = OpFn(Arc::new(move |m: &mut Model| {
-        m.duplicate_type(t, id, &nm).map(|_| ())
+        let c = crate::elem::type_edit::check(m, t, &ed).map_err(ddc_model::Error::Invalid)?;
+        crate::elem::type_edit::apply(m, &c).map(|_| ())
     }));
     match ed.run_op(f) {
         Ok(()) => {

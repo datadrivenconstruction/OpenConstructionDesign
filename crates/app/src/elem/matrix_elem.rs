@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Probes of the element API for every row of `FAMILIES`: list the parameters, set one, change
-//! the type (through "only this one as a new type" and back), open the family by parts.
+//! the type (through "only this one as a new type" and back), open the family by parts or edit
+//! the system type.
 //! `ELEM_GAPS` is the ratchet of these probes, kept apart from `GAPS` so its ceiling stays put.
 
 use super::matrix::{ctx, no_route, Ctx, Probe};
@@ -14,13 +15,10 @@ use std::panic::{catch_unwind, AssertUnwindSafe};
 const ELEM_PROBES: [&str; 4] = ["params", "set_param", "set_type", "family_edit"];
 
 /// Lower it whenever a gap goes; never raise it.
-const ELEM_GAPS_CEILING: usize = 56;
+const ELEM_GAPS_CEILING: usize = 46;
 
 #[rustfmt::skip]
 const ELEM_GAPS: &[(&str, &str)] = &[
-    ("roof", "family_edit"),
-    ("stair", "family_edit"),
-    ("railing", "family_edit"),
     ("shaft", "set_type"),
     ("shaft", "family_edit"),
     ("zone", "set_type"),
@@ -29,15 +27,9 @@ const ELEM_GAPS: &[(&str, &str)] = &[
     ("grid", "family_edit"),
     ("ref_plane", "set_type"),
     ("ref_plane", "family_edit"),
-    ("col", "family_edit"),
-    ("beam", "family_edit"),
-    ("ceiling", "family_edit"),
     ("mesh", "set_type"),
     ("mesh", "family_edit"),
     ("opening", "family_edit"),
-    ("slab", "family_edit"),
-    ("wall", "family_edit"),
-    ("curtain_wall", "family_edit"),
     ("mep_run", "set_type"),
     ("mep_run", "family_edit"),
     ("iso_footing", "set_type"),
@@ -46,7 +38,6 @@ const ELEM_GAPS: &[(&str, &str)] = &[
     ("strip_footing", "family_edit"),
     ("raft", "set_type"),
     ("raft", "family_edit"),
-    ("brace", "family_edit"),
     ("truss", "set_type"),
     ("truss", "family_edit"),
     ("beam_system", "set_type"),
@@ -178,7 +169,44 @@ fn set_type(c: &mut Ctx, f: &Family) -> Probe {
     Ok(())
 }
 
+/// A system type (layers, name, parameters) is edited through `type_edit`, the path the type
+/// dialog and the AI tool `edit_type` take: a copy edited, the instance kept, one undo.
+fn type_edit_probe(c: &mut Ctx, f: &Family) -> Probe {
+    use super::type_edit::{edit, layers, Target, TypeEdit};
+    let m = &mut c.ed.model;
+    let t = m.elem_type_ref(f.table, c.id).map_err(err)?.ok_or("the element has no type")?;
+    let mut ed = TypeEdit {
+        duplicate_as: Some("Probe type".into()),
+        params: vec![("Probe".into(), "1".into())],
+        ..Default::default()
+    };
+    if let Ok(mut ls) = layers(m, t) {
+        if let Some(l) = ls.first_mut() {
+            l.thickness_mm += 10.0;
+        }
+        ed.layers = Some(ls);
+    }
+    let d = edit(m, Target::Type(t), &ed)?;
+    let copy = match d.target {
+        Target::Type(copy) if d.created && copy != t => copy,
+        _ => return Err(format!("no copy made: {d:?}")),
+    };
+    if m.elem_type_ref(f.table, c.id).map_err(err)? != Some(t) {
+        return Err("the instance left its type".into());
+    }
+    m.undo().map_err(err)?;
+    if m.type_info(copy).map_err(err)?.is_some() {
+        return Err("one undo left the copy".into());
+    }
+    Ok(())
+}
+
 fn family_edit(c: &mut Ctx, f: &Family) -> Probe {
+    if matches!(f.edit_parts, Cap::No(_))
+        && ddc_model::TypeKind::of_instances(f.table).is_some_and(|k| k != ddc_model::TypeKind::Comp)
+    {
+        return type_edit_probe(c, f);
+    }
     let ep = match f.edit_parts {
         Cap::Yes(ep) => ep,
         Cap::No(r) => return no_route(r),
@@ -197,7 +225,7 @@ fn prep(probe: &str, c: &mut Ctx, f: &Family) -> Probe {
     use ddc_geom::component::gen::{door, window, DoorKind, WindowKind};
     let m = &mut c.ed.model;
     match (f.table, probe) {
-        ("stair" | "railing" | "curtain_wall", "set_type") => {
+        ("stair" | "railing" | "curtain_wall", "set_type" | "family_edit") => {
             let t = m.elem_type_add(f.table, "Probe base").map_err(err)?;
             m.set_elem_type(f.table, c.id, Some(t)).map_err(err)
         }

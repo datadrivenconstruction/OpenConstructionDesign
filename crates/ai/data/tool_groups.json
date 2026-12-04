@@ -16,7 +16,7 @@
                "create_level", "edit_level", "delete_level", "place_rooms", "place_footings", "create_terrain", "create_grids",
                "edit_mass", "mass_to_family", "make_family", "add_railing", "add_ramp"]},
     {"name": "types", "about": "types, params",
-     "tools": ["create_type", "add_param", "edit_wall_type", "copy_types_from", "elem_set_type"]},
+     "tools": ["create_type", "add_param", "edit_wall_type", "copy_types_from", "elem_set_type", "edit_type"]},
     {"name": "trace", "about": "tracing, plan from a picture",
      "tools": ["underlay_trace", "plan_from_image"]},
     {"name": "scene", "about": "a described building in one call: levels, rooms, openings, slabs, roofs, frame",
