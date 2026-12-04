@@ -52,5 +52,9 @@
   "api.cmd.edit_groups": "Create, place, change or delete groups of elements",
   "api.cmd.paste_elements": "Copy elements and paste them in place, offset or onto other levels",
   "api.cmd.cut_geometry": "Cut the geometry of an element with a void",
-  "api.cmd.demolish_elements": "Demolish elements in a phase"
+  "api.cmd.demolish_elements": "Demolish elements in a phase",
+  "api.cmd.edit_roof": "Change a roof: slopes by preset, join, skylight, dormer, opening, fascia, gutter",
+  "api.cmd.place_foundation": "Strip footings under walls or a raft over an outline",
+  "api.cmd.create_views": "Make elevations, a section, sheets per level or a copy of a sheet",
+  "api.cmd.build_state": "Read back roofs, section and elevation views and sheets"
 }

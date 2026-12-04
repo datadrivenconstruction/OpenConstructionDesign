@@ -42,5 +42,9 @@
   "api.cmd.edit_groups": "Crear, colocar, cambiar o eliminar grupos de elementos",
   "api.cmd.paste_elements": "Copiar elementos y pegarlos en el sitio, desplazados o en otros niveles",
   "api.cmd.cut_geometry": "Cortar la geometría de un elemento con un vacío",
-  "api.cmd.demolish_elements": "Demoler elementos en una fase"
+  "api.cmd.demolish_elements": "Demoler elementos en una fase",
+ "api.cmd.edit_roof": "Cambiar una cubierta: pendientes por tipo, unión, claraboya, buhardilla, hueco, alero, canalón",
+ "api.cmd.place_foundation": "Zapatas corridas bajo muros o una losa de cimentación sobre un contorno",
+ "api.cmd.create_views": "Crear alzados, una sección, láminas por nivel o una copia de lámina",
+ "api.cmd.build_state": "Leer de vuelta cubiertas, secciones y alzados y láminas"
 }

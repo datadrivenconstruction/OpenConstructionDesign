@@ -42,5 +42,9 @@
   "api.cmd.edit_groups": "Gruppen von Bauteilen anlegen, platzieren, ändern oder löschen",
   "api.cmd.paste_elements": "Bauteile kopieren und am Ort, versetzt oder auf andere Ebenen einfügen",
   "api.cmd.cut_geometry": "Die Geometrie eines Bauteils mit einem Hohlkörper ausschneiden",
-  "api.cmd.demolish_elements": "Bauteile in einer Phase abbrechen"
+  "api.cmd.demolish_elements": "Bauteile in einer Phase abbrechen",
+ "api.cmd.edit_roof": "Dach ändern: Neigungen nach Typ, Verbinden, Dachfenster, Gaube, Ausschnitt, Ortbrett, Dachrinne",
+ "api.cmd.place_foundation": "Streifenfundamente unter Wänden oder eine Bodenplatte über einer Kontur",
+ "api.cmd.create_views": "Ansichten, einen Schnitt, Pläne je Geschoss oder eine Plankopie anlegen",
+ "api.cmd.build_state": "Dächer, Schnitt- und Ansichtsdefinitionen und Pläne zurücklesen"
 }

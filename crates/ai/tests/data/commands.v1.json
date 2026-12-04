@@ -16845,6 +16845,710 @@
     },
     {
       "destructive": true,
+      "id": "edit_roof",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "description": "preset: slopes of a footprint roof; join: the far end follows the top of target; unjoin; skylight; dormer: a cut on the slope that carries a dormer; opening: a plain cut; fascia, gutter: a profile along the eaves",
+            "enum": [
+              "preset",
+              "join",
+              "unjoin",
+              "skylight",
+              "dormer",
+              "opening",
+              "fascia",
+              "gutter"
+            ],
+            "type": "string"
+          },
+          "at": {
+            "description": "skylight only: centre [x, y] in metres, on the roof",
+            "items": {
+              "type": "number"
+            },
+            "maxItems": 2,
+            "type": "array"
+          },
+          "break_height": {
+            "description": "mansard and gambrel: height of the break above the eaves in metres, default 1.5",
+            "type": "number"
+          },
+          "curb": {
+            "description": "skylight only: height of the box above the roof, metres, default 0.15",
+            "type": "number"
+          },
+          "dx": {
+            "description": "fascia and gutter: shift of the profile outward in metres, default 0",
+            "type": "number"
+          },
+          "dy": {
+            "description": "fascia and gutter: shift of the profile upward in metres, default 0",
+            "type": "number"
+          },
+          "length": {
+            "description": "skylight only: along the slope, metres, default 1.18",
+            "type": "number"
+          },
+          "preset": {
+            "description": "preset only: gable, hip, shed, mansard (two slopes, broken above the eaves) or gambrel",
+            "enum": [
+              "gable",
+              "hip",
+              "shed",
+              "mansard",
+              "gambrel"
+            ],
+            "type": "string"
+          },
+          "profile": {
+            "description": "fascia and gutter: sweep profile name; default fascia_200 or gutter_half_round_150; a wrong name lists the allowed ones",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "rakes": {
+            "description": "fascia and gutter: also along the gable ends; default true for fascia, false for gutter",
+            "type": "boolean"
+          },
+          "ring": {
+            "description": "dormer and opening: outline of three or more [x, y] points in metres, inside the roof",
+            "items": {
+              "items": {
+                "type": "number"
+              },
+              "maxItems": 2,
+              "type": "array"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
+          "roof": {
+            "description": "roof:ID of an existing roof (query_elements with cat roof, or build_state roofs)",
+            "maxLength": 40,
+            "type": "string"
+          },
+          "slope": {
+            "description": "preset only: slope of the eave edges in degrees, above 0 up to 85; default 30, mansard 70, gambrel 60",
+            "type": "number"
+          },
+          "target": {
+            "description": "join only: roof:ID of the roof the far end follows",
+            "maxLength": 40,
+            "type": "string"
+          },
+          "title": {
+            "description": "Item title, shown to the person",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "upper_slope": {
+            "description": "mansard and gambrel: slope above the break in degrees, default 25",
+            "type": "number"
+          },
+          "why": {
+            "description": "One-sentence reason, for the history",
+            "maxLength": 300,
+            "type": "string"
+          },
+          "width": {
+            "description": "skylight only: across the slope, metres, default 0.78",
+            "type": "number"
+          },
+          "z": {
+            "description": "fascia and gutter: height shift of the path in metres, default 0",
+            "type": "number"
+          }
+        },
+        "required": [
+          "title",
+          "action",
+          "roof"
+        ],
+        "type": "object"
+      },
+      "kind": "edit",
+      "read_only": false,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "changes": {
+                "properties": {
+                  "changed": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "created": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "deleted": {
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "created",
+                  "changed",
+                  "deleted"
+                ],
+                "type": "object"
+              },
+              "created": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "item": {
+                "minimum": 1,
+                "type": "integer"
+              },
+              "skipped": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "item",
+              "changes"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Plan: change a roof as the roof commands do. action preset sets the slopes of a footprint roof in degrees (gable, hip, shed, mansard, gambrel); join makes the far end of an extrusion roof follow the top of target, unjoin lets it go; skylight puts a box (width, length, curb in metres) on the roof at a point; dormer or opening cuts the roof by an outline inside it; fascia and gutter run a profile along the eaves. Errors name the allowed values. Read the result with build_state roofs.",
+      "surface": "all",
+      "text": "api.cmd.edit_roof",
+      "version": 1
+    },
+    {
+      "destructive": false,
+      "id": "place_foundation",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "depth": {
+            "description": "strip only: height of the strip in metres, default 0.5",
+            "type": "number"
+          },
+          "edge_depth": {
+            "description": "raft only: depth of the edge beam in metres, 0 for none (default)",
+            "type": "number"
+          },
+          "edge_width": {
+            "description": "raft only: width of the edge beam in metres, 0 for none (default)",
+            "type": "number"
+          },
+          "kind": {
+            "description": "strip: a strip footing under walls; raft: a foundation slab over an outline. Pads under columns: place_footings",
+            "enum": [
+              "strip",
+              "raft"
+            ],
+            "type": "string"
+          },
+          "level": {
+            "description": "level:ID or the exact level name",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "ring": {
+            "description": "raft only: outline of three or more [x, y] points in metres",
+            "items": {
+              "items": {
+                "type": "number"
+              },
+              "maxItems": 2,
+              "type": "array"
+            },
+            "maxItems": 256,
+            "type": "array"
+          },
+          "thickness": {
+            "description": "raft only: metres, default 0.3",
+            "type": "number"
+          },
+          "title": {
+            "description": "Item title, shown to the person",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "top_offset": {
+            "description": "raft only: top above the level in metres, default 0, negative to sink it",
+            "type": "number"
+          },
+          "walls": {
+            "description": "strip only: all (default), exterior (walls whose WallRole property is exterior) or a list of wall:ID of that level; walls with a strip footing are left out",
+            "oneOf": [
+              {
+                "enum": [
+                  "all",
+                  "exterior"
+                ],
+                "type": "string"
+              },
+              {
+                "items": {
+                  "oneOf": [
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "maxLength": 40,
+                      "type": "string"
+                    }
+                  ]
+                },
+                "maxItems": 2000,
+                "type": "array"
+              }
+            ]
+          },
+          "why": {
+            "description": "One-sentence reason, for the history",
+            "maxLength": 300,
+            "type": "string"
+          },
+          "width": {
+            "description": "strip only: metres, default 0.6",
+            "type": "number"
+          }
+        },
+        "required": [
+          "title",
+          "kind",
+          "level"
+        ],
+        "type": "object"
+      },
+      "kind": "edit",
+      "read_only": false,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "changes": {
+                "properties": {
+                  "changed": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "created": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "deleted": {
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "created",
+                  "changed",
+                  "deleted"
+                ],
+                "type": "object"
+              },
+              "created": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "item": {
+                "minimum": 1,
+                "type": "integer"
+              },
+              "skipped": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "item",
+              "changes"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Plan: strip footings under the walls of a level (all, exterior or listed; each with width and depth in metres) or a raft over an outline, as the foundation tools make them. Walls that have a strip footing are left out; none left: no_effect. Read the concrete volume with quantities.",
+      "surface": "all",
+      "text": "api.cmd.place_foundation",
+      "version": 1
+    },
+    {
+      "destructive": false,
+      "id": "create_views",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "a": {
+            "description": "section only: start [x, y] in metres",
+            "items": {
+              "type": "number"
+            },
+            "maxItems": 2,
+            "type": "array"
+          },
+          "b": {
+            "description": "section only: end [x, y] in metres, at least 1 mm from a",
+            "items": {
+              "type": "number"
+            },
+            "maxItems": 2,
+            "type": "array"
+          },
+          "depth": {
+            "description": "section only: view depth in metres, at least 0.3, default 4",
+            "type": "number"
+          },
+          "kind": {
+            "description": "elevations: the four compass sides missing; section: a section line; level_sheets: a sheet with the plan of every level that has none; sheet_duplicate: a copy of a sheet",
+            "enum": [
+              "elevations",
+              "section",
+              "level_sheets",
+              "sheet_duplicate"
+            ],
+            "type": "string"
+          },
+          "levels": {
+            "description": "level_sheets only: only these levels (level:ID or name); default every level with no plan on a sheet",
+            "items": {
+              "description": "level:ID or the exact level name",
+              "maxLength": 80,
+              "type": "string"
+            },
+            "maxItems": 200,
+            "type": "array"
+          },
+          "margin": {
+            "description": "elevations only: distance of the view line from the model in metres, default 3",
+            "type": "number"
+          },
+          "name": {
+            "description": "section only: view name, default the next free Section N",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "sheet": {
+            "description": "sheet_duplicate only: sheet id, number such as A-101, or name; default the only sheet",
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "side": {
+            "description": "section only: the view looks to the left (default) or right of a to b",
+            "enum": [
+              "left",
+              "right"
+            ],
+            "type": "string"
+          },
+          "title": {
+            "description": "Item title, shown to the person",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "why": {
+            "description": "One-sentence reason, for the history",
+            "maxLength": 300,
+            "type": "string"
+          },
+          "with_views": {
+            "description": "sheet_duplicate only: copy the views too (default true); false copies the title block and schedules only",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "title",
+          "kind"
+        ],
+        "type": "object"
+      },
+      "kind": "edit",
+      "read_only": false,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "changes": {
+                "properties": {
+                  "changed": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "created": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "deleted": {
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "created",
+                  "changed",
+                  "deleted"
+                ],
+                "type": "object"
+              },
+              "created": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "item": {
+                "minimum": 1,
+                "type": "integer"
+              },
+              "skipped": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "item",
+              "changes"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Plan: the four compass elevations, a section line, a sheet with the plan of every level that has none, or a copy of a sheet. Sizes in metres. Elevations or sheets that exist are not made again: no_effect. Read them back with build_state.",
+      "surface": "all",
+      "text": "api.cmd.create_views",
+      "version": 1
+    },
+    {
+      "destructive": false,
+      "id": "build_state",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "what": {
+            "description": "roofs: slopes in degrees, joins, skylights, fascias and gutters per roof; views: sections and elevations; sheets: number, name, paper and the plans on them",
+            "enum": [
+              "roofs",
+              "views",
+              "sheets"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "what"
+        ],
+        "type": "object"
+      },
+      "kind": "query",
+      "read_only": true,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Roofs (edge slopes in degrees, joins, skylights, fascias, gutters), the section and elevation views, or the sheets with their plans: what edit_roof and create_views made.",
+      "surface": "all",
+      "text": "api.cmd.build_state",
+      "version": 1
+    },
+    {
+      "destructive": true,
       "id": "set_material",
       "input": {
         "additionalProperties": false,
