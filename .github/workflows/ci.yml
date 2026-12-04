@@ -99,6 +99,7 @@ jobs:
       - run: python tools/test_known_tests.py
       - run: python tools/test_ci_archive.py
       - run: python tools/test_ci_skip.py
+      - run: python tools/test_perf_gate.py
       - run: python tools/test_preview_tag.py
       - run: python tools/test_set_version.py
       - run: python tools/test_release_notes.py
@@ -256,6 +257,14 @@ jobs:
           shard: ${{ matrix.unit.shard }}
           features: ${{ matrix.unit.features }}
           tier: heavy
+
+  # Speed budgets at 50k elements and the scaling checks, release profile, median of 3 runs; red on a
+  # miss with a table of measured value and limit. Full tier only, not part of gate ok.
+  perf:
+    name: perf budgets
+    needs: plan
+    if: needs.plan.outputs.done != 'true' && needs.plan.outputs.full == 'true'
+    uses: ./.github/workflows/perf.yml
 
   wasm:
     name: browser build check (wasm32)

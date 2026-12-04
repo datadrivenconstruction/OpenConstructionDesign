@@ -1,0 +1,38 @@
+name: perf
+# Speed budgets at 50k elements (crates/app/src/elem/budget.rs) and the superlinear checks of
+# MeshSet::from_model, in release: median of 3 runs, machine-speed calibration (tools/perf_gate.py).
+# Called by ci.yml in the full tier (the 3-hourly run and tier=full); by hand for one branch.
+on:
+  workflow_dispatch:
+  workflow_call:
+permissions:
+  contents: read
+env:
+  CARGO_TERM_COLOR: never
+  CARGO_INCREMENTAL: "0"
+  RUST_TOOLCHAIN: "1.95.0"
+jobs:
+  perf:
+    name: perf budgets (release)
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: toolchain
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
+          rustup default "$RUST_TOOLCHAIN"
+      - name: system libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev libfontconfig1
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: perf-release
+          cache-workspace-crates: true
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: budgets
+        run: python tools/perf_gate.py --runs 3

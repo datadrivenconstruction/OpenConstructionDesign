@@ -593,6 +593,86 @@ pub(crate) mod tests {
         s
     }
 
+    /// Seconds `MeshSet::from_model` takes for `n` isolated columns or walls on one level.
+    fn from_model_secs(walls: bool, n: usize) -> f64 {
+        use ddc_model::{ColumnSpec, LayerSpec, MemberShape, WallSpec};
+        let mut m = Model::open(":memory:").unwrap();
+        let lv = m.add_level("L0", 0.0).unwrap();
+        let top = m.add_level("L1", 3.0).unwrap();
+        let wt = m
+            .add_wall_type("w", &[LayerSpec { material: "brick".into(), thickness: 0.2 }])
+            .unwrap();
+        let mt = m
+            .add_member_type("C30", &MemberShape::Rect { b: 0.3, h: 0.4 }, "concrete")
+            .unwrap();
+        let side = (n as f64).sqrt().ceil() as usize;
+        let at = |i: usize| ((i % side) as f64 * 3.0, (i / side) as f64 * 3.0);
+        if walls {
+            let ws: Vec<WallSpec> = (0..n)
+                .map(|i| WallSpec {
+                    a: at(i),
+                    b: (at(i).0 + 2.0, at(i).1),
+                    level: lv,
+                    base_offset: 0.0,
+                    height: 3.0,
+                    wall_type: wt,
+                    offset0: None,
+                })
+                .collect();
+            m.add_walls(&ws).unwrap();
+        } else {
+            for i in 0..n {
+                m.add_column(&ColumnSpec {
+                    level: lv,
+                    top_level: Some(top),
+                    member_type: mt,
+                    structural: true,
+                    at: at(i),
+                    base_offset: 0.0,
+                    top_offset: 0.0,
+                    rotation: 0.0,
+                    top_at: None,
+                })
+                .unwrap();
+            }
+        }
+        let t = std::time::Instant::now();
+        let (set, warns) = MeshSet::from_model(&m).unwrap();
+        let secs = t.elapsed().as_secs_f64();
+        assert_eq!(set.parts.len(), n, "one body per element");
+        let _ = warns;
+        secs
+    }
+
+    /// Scaling, not wall-clock: `factor` times the elements must cost about `factor` times the
+    /// time. One element at a time over the whole model (the old behaviour) costs `factor`^2.
+    fn assert_scales_linearly(walls: bool, n: usize, factor: usize, limit: f64) {
+        let small = from_model_secs(walls, n).min(from_model_secs(walls, n));
+        let big = from_model_secs(walls, n * factor);
+        let ratio = big / small.max(0.02);
+        eprintln!("from_model {} n={n}: {small:.3} s, n={}: {big:.3} s, ratio {ratio:.1}",
+            if walls { "walls" } else { "columns" }, n * factor);
+        assert!(
+            ratio < limit,
+            "{}x the elements took {ratio:.1}x the time ({small:.3} s -> {big:.3} s), limit {limit}x",
+            factor
+        );
+    }
+
+    #[test]
+    #[ignore = "scaling check, run by the perf job (tools/perf_gate.py)"]
+    fn from_model_columns_scale_linearly() {
+        // linear is about 4x for 4x the columns, quadratic about 16x
+        assert_scales_linearly(false, 100, 4, 8.0);
+    }
+
+    #[test]
+    #[ignore = "scaling check, run by the perf job (tools/perf_gate.py)"]
+    fn from_model_walls_on_one_level_scale_linearly() {
+        // linear is about 3x for 3x the walls, quadratic about 9x or worse
+        assert_scales_linearly(true, 40, 3, 5.5);
+    }
+
     #[test]
     fn push_drops_bad_triangles_and_counts() {
         let mut s = two_cubes();
