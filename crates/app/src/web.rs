@@ -46,6 +46,8 @@ struct Host {
     saving: Option<crate::project::SaveMark>,
     /// `cb(paths_json)`: bundle files the UI needs now (locale catalogs, script fonts).
     on_assets: Option<js_sys::Function>,
+    /// `cb()` when the person asks to set the AI up in the ERP.
+    on_ai_setup: Option<js_sys::Function>,
 }
 
 static AI_MAILBOX: OnceLock<Arc<Mailbox>> = OnceLock::new();
@@ -144,10 +146,14 @@ impl eframe::App for WebApp {
             h.seen = rev;
             h.on_change.clone()
         });
+        let setup = crate::ai::ui::erp_ai::take_setup().then(|| h.on_ai_setup.clone()).flatten();
         // kept queued until the page listens
         let assets = h.on_assets.clone().map(|f| (f, take_asset_asks())).filter(|(_, p)| !p.is_empty());
         // the callbacks may call back into the editor: no borrow held
         drop(h);
+        if let Some(f) = setup {
+            let _ = f.call0(&JsValue::NULL);
+        }
         if let Some((f, paths)) = assets {
             let _ = f.call1(&JsValue::NULL, &JsValue::from_str(&serde_json::json!(paths).to_string()));
         }
@@ -437,6 +443,19 @@ impl WebEditor {
         self.host.borrow_mut().ai = Some(cb);
         // a frame to post what waits (before `start` there is none to wake)
         let _ = self.with(|_| ());
+    }
+
+    /// What the ERP says about its AI (bridge `open.ai`): the chat names the model, or offers the
+    /// way to set it up. `model` is a name for display, never a key.
+    pub fn set_ai_info(&self, available: bool, chat: bool, model: &str) {
+        let model = model.chars().take(80).collect();
+        crate::ai::ui::erp_ai::set(Some(crate::ai::ui::erp_ai::Info { available, chat, model }));
+        let _ = self.with(|_| ());
+    }
+
+    /// `cb()` when the person presses "Set up in ERP" in the chat.
+    pub fn on_ai_setup(&self, cb: js_sys::Function) {
+        self.host.borrow_mut().on_ai_setup = Some(cb);
     }
 
     /// AI requests posted to the host and not yet taken back with their reply.

@@ -21,6 +21,7 @@ pub mod dock_fold;
 pub mod ctx_chips;
 pub mod demo;
 pub mod depth_chip;
+pub mod erp_ai;
 pub mod first_frame;
 pub mod found;
 pub mod keys;
