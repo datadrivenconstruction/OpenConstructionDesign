@@ -13,7 +13,7 @@
      "tools": ["move_elements", "copy_elements", "rotate_elements", "mirror_elements", "set_material", "elem_describe", "elem_set", "set_value_source", "history_recent", "undo_step", "redo_step"]},
     {"name": "shape", "about": "scale, array, pin, join, flip, wall offset and split, levels, grids, rooms, footings, terrain, masses",
      "tools": ["scale_elements", "array_elements", "offset_wall", "split_wall", "trim_lines", "extend_line", "align_line", "pin_elements", "flip_openings", "join_elements",
-               "create_level", "edit_level", "delete_level", "place_rooms", "place_footings", "create_terrain", "create_grids",
+               "create_level", "edit_level", "delete_level", "place_rooms", "place_footings", "room_loads", "create_terrain", "create_grids",
                "edit_mass", "mass_to_family", "make_family"]},
     {"name": "types", "about": "types, params",
      "tools": ["create_type", "add_param", "edit_wall_type", "copy_types_from", "elem_set_type", "edit_type"]},
