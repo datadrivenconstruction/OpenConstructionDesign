@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! Type objects of walls, slabs, stairs, railings and curtain walls: one IfcWallType, IfcSlabType,
+//! Type objects of walls, slabs, ceilings, stairs, railings and curtain walls: one IfcWallType, IfcSlabType,
 //! IfcStairType, IfcRailingType or IfcCurtainWallType per type that has an exported element,
 //! with IfcRelDefinesByType to those elements. Walls and slabs take theirs from `wall_type` and
 //! `slab_type`, the others from `elem_type` (`ddc_model::elem_types`). The type name is the
@@ -22,7 +22,14 @@ struct Spec {
     predefined: &'static str,
 }
 
-const SPECS: [Spec; 5] = [
+const SPECS: [Spec; 6] = [
+    // a ceiling always has a slab type, which is its model type
+    Spec {
+        kind: "ceiling",
+        sql: "SELECT t.id, t.name, e.id FROM ceiling e JOIN slab_type t ON t.id=e.stype ORDER BY t.id, e.id",
+        class: "IFCCOVERINGTYPE",
+        predefined: ".CEILING.",
+    },
     Spec {
         kind: "wall",
         sql: "SELECT t.id, t.name, e.id FROM wall e JOIN wall_type t ON t.id=e.wtype ORDER BY t.id, e.id",

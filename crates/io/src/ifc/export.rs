@@ -1234,6 +1234,7 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
             units: q_units,
         };
         slabs(&mut c, model, *lid, &g, &slab_sets, &mut elems)?;
+        wall_joins(&mut c, &walls, &wall_ent);
         curtain_walls(&mut c, model, *lid, *elev, &g, axis_ctx, &mut elems)?;
         let seps = separators(&mut c, model, *lid, &g, axis_ctx, &mut elems)?;
         let spaces = spaces(
@@ -1809,6 +1810,44 @@ fn ring_area(r: &[(f64, f64)]) -> f64 {
         .map(|i| r[i].0 * r[(i + 1) % n].1 - r[(i + 1) % n].0 * r[i].1)
         .sum::<f64>()
         / 2.0
+}
+
+/// IfcRelConnectsPathElements where the axes of two straight walls meet end to end (to 1 mm).
+fn wall_joins(c: &mut Ctx, walls: &[WallRow], wall_ent: &BTreeMap<i64, u32>) {
+    let key = |p: V2| ((p.x * 1000.0).round() as i64, (p.y * 1000.0).round() as i64);
+    let mut at: BTreeMap<(i64, i64), Vec<(i64, bool)>> = BTreeMap::new();
+    for w in walls
+        .iter()
+        .filter(|w| w.bulge == 0.0 && wall_ent.contains_key(&w.id))
+    {
+        at.entry(key(w.a)).or_default().push((w.id, false));
+        at.entry(key(w.b)).or_default().push((w.id, true));
+    }
+    let end = |at_end: bool| if at_end { ".ATEND." } else { ".ATSTART." };
+    for ends in at.values() {
+        for (i, &(wa, ea)) in ends.iter().enumerate() {
+            for &(wb, eb) in &ends[i + 1..] {
+                if wa == wb {
+                    continue;
+                }
+                let id = wa * (1 << 31) + wb * 4 + i64::from(ea) * 2 + i64::from(eb);
+                c.rel(
+                    "IFCRELCONNECTSPATHELEMENTS",
+                    "wall-join",
+                    id,
+                    &[
+                        s(NONE),
+                        r(wall_ent[&wa]),
+                        r(wall_ent[&wb]),
+                        list(&[]),
+                        list(&[]),
+                        s(end(ea)),
+                        s(end(eb)),
+                    ],
+                );
+            }
+        }
+    }
 }
 
 /// `Prefix:Type name:id`, or `Prefix id` when the type has no name.

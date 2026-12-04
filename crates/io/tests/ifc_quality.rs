@@ -1179,3 +1179,67 @@ fn names_predefined_types_types_styles_and_standard_psets_of_the_export() {
         assert_eq!(styled, if typed == 1 { 2 } else { 0 }, "{name}");
     }
 }
+
+fn type_of_class(t: &str, class: &str) -> Vec<String> {
+    t.lines()
+        .filter(|l| l.contains(&format!("={class}(")))
+        .filter_map(|l| l.split('\'').nth(3).map(str::to_string))
+        .collect()
+}
+
+#[test]
+fn model_types_of_stairs_railings_ceilings_and_roofs_become_type_objects_and_joins_are_linked() {
+    use ddc_model::{CeilingSpec, RailingHost, RailingSpec};
+    let mut m = Model::open(":memory:").unwrap();
+    let l1 = m.add_level("Ground", 0.0).unwrap();
+    let l2 = m.add_level("First", 3.2).unwrap();
+    let wt = m.add_wall_type("Brick 300", &[lay("brick", 0.3)]).unwrap();
+    let st = m.add_slab_type("Slab 250", &[lay("concrete", 0.25)]).unwrap();
+    let w = walls(&mut m, l1, wt, 8.0, 6.0, 3.0);
+    let typed = m.elem_type_add("stair", "Main stair").unwrap();
+    let s1 = m.add_stair(&StairSpec::straight(l1, l2, (12.0, 1.0), 0.0)).unwrap();
+    m.set_elem_type("stair", s1, Some(typed)).unwrap();
+    // a stair without a type gets no type object
+    m.add_stair(&StairSpec::straight(l1, l2, (20.0, 1.0), 0.0)).unwrap();
+    let glass = m.elem_type_add("railing", "Glass 1100").unwrap();
+    let r1 = m
+        .add_railing(&RailingSpec::new(l1, RailingHost::Path(vec![(0.0, 10.0, 0.0), (4.0, 10.0, 0.0)])))
+        .unwrap();
+    m.set_elem_type("railing", r1, Some(glass)).unwrap();
+    m.add_ceiling(&CeilingSpec {
+        level: l1,
+        slab_type: st,
+        height: 2.7,
+        outer: vec![(0.0, 0.0), (4.0, 0.0), (4.0, 3.0), (0.0, 3.0)],
+        holes: vec![],
+    })
+    .unwrap();
+    m.add_roof(&RoofSpec {
+        level: l2,
+        slab_type: st,
+        offset: 3.0,
+        overhang: 0.4,
+        fascia: 0.0,
+        kind: RoofKind::Footprint {
+            ring: vec![(0.0, 0.0), (8.0, 0.0), (8.0, 6.0), (0.0, 6.0)],
+            slopes: vec![None; 4],
+            mansard: None,
+        },
+    })
+    .unwrap();
+    assert_eq!(w.len(), 4);
+    for (schema, name) in [(IfcSchema::Ifc4, "IFC4"), (IfcSchema::Ifc4x3, "IFC4X3"), (IfcSchema::Ifc2x3, "IFC2X3")] {
+        let (t, _) = export_ifc_with(&m, &opts(schema)).unwrap();
+        assert_clean(&t, name);
+        let legacy = schema == IfcSchema::Ifc2x3;
+        assert_eq!(type_of_class(&t, "IFCCOVERINGTYPE"), vec!["Slab 250"], "{name}");
+        assert_eq!(type_of_class(&t, "IFCRAILINGTYPE"), vec!["Glass 1100"], "{name}");
+        if !legacy {
+            assert_eq!(type_of_class(&t, "IFCSTAIRTYPE"), vec!["Main stair"], "{name}: one type for the typed stair only");
+            assert_eq!(type_of_class(&t, "IFCROOFTYPE"), vec!["Slab 250"], "{name}");
+        }
+        // four walls of a closed box meet at four corners
+        assert_eq!(count(&t, "IFCRELCONNECTSPATHELEMENTS"), 4, "{name}");
+        assert!(t.contains(".ATEND.,.ATSTART.") || t.contains(".ATSTART.,.ATEND."), "{name}");
+    }
+}
