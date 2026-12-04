@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! `geometry.glb` of a revision (contract README s3): Y-up metres, one node per element named by
 //! its key, extras `{element_key, type_key, ifc_class}` only, equal shapes share one mesh,
-//! triangles with normals, colour by `ifc_class`. The root-less layout keeps vertex data in the
+//! triangles with normals, colour of the element's material (by `ifc_class` where it has none). The root-less layout keeps vertex data in the
 //! frame the Parquet `bbox` and `geometry_hash` use.
 
 use std::collections::HashMap;
@@ -15,6 +15,8 @@ use sha2::{Digest, Sha256};
 pub struct Body {
     pub positions: Vec<[f32; 3]>,
     pub tris: Vec<[u32; 3]>,
+    /// Linear RGBA of the element's material (the one most of its triangles carry); `None` = by `ifc_class`.
+    pub color: Option<[f32; 4]>,
 }
 
 /// Model (Z-up) point to GLB (Y-up).
@@ -108,6 +110,14 @@ fn colour(class: &str) -> [f32; 4] {
     [c[0], c[1], c[2], if class == "IfcWindow" || class == "IfcCurtainWall" { 0.6 } else { 1.0 }]
 }
 
+/// A material of the output: the class and, where the element has one, its colour in thousandths.
+type MatKey<'a> = (&'a str, Option<[u16; 4]>);
+
+fn mat_key(i: &Item) -> MatKey<'_> {
+    let q = |v: f32| (v.clamp(0.0, 1.0) * 1000.0).round() as u16;
+    (i.ifc_class.as_str(), i.body.color.map(|c| c.map(q)))
+}
+
 /// One node of the output.
 pub struct Item {
     pub key: String,
@@ -153,14 +163,17 @@ fn normals(pos: &[[f32; 3]], tris: &[[u32; 3]]) -> Vec<[f32; 3]> {
 
 /// Items must be usable (`Body::usable`) and sorted by key; the result is a pure function of them.
 pub fn write(items: &[Item]) -> Result<Built, String> {
-    let mut classes: Vec<&str> = items.iter().map(|i| i.ifc_class.as_str()).collect();
+    let mut classes: Vec<MatKey<'_>> = items.iter().map(|i| mat_key(i)).collect();
     classes.sort_unstable();
     classes.dedup();
     let materials: Vec<Value> = classes
         .iter()
-        .map(|c| {
-            let col = colour(c);
-            json!({"name": c, "pbrMetallicRoughness": {"baseColorFactor": col.map(num), "metallicFactor": 0.0, "roughnessFactor": 0.85},
+        .map(|(c, own)| {
+            let (name, col) = match own {
+                Some(q) => (format!("{c} {}-{}-{}", q[0] / 4, q[1] / 4, q[2] / 4), q.map(|v| f32::from(v) / 1000.0)),
+                None => (c.to_string(), colour(c)),
+            };
+            json!({"name": name, "pbrMetallicRoughness": {"baseColorFactor": col.map(num), "metallicFactor": 0.0, "roughnessFactor": 0.85},
                 "alphaMode": if col[3] < 1.0 { "BLEND" } else { "OPAQUE" }, "doubleSided": true})
         })
         .collect();
@@ -174,7 +187,7 @@ pub fn write(items: &[Item]) -> Result<Built, String> {
         let lo = b.bbox().map(|v| v as f32);
         let origin = [lo[0], lo[1], lo[2]];
         let local: Vec<[f32; 3]> = b.positions.iter().map(|p| [p[0] - origin[0], p[1] - origin[1], p[2] - origin[2]]).collect();
-        let material = classes.binary_search(&it.ifc_class.as_str()).map_err(|_| "class lost".to_string())?;
+        let material = classes.binary_search(&mat_key(it)).map_err(|_| "class lost".to_string())?;
         let mut h = Sha256::new();
         h.update((material as u64).to_le_bytes());
         for p in &local {
@@ -329,6 +342,32 @@ mod tests {
             assert_eq!(e.keys().cloned().collect::<Vec<_>>(), ["element_key", "ifc_class", "type_key"]);
         }
         assert_eq!(j["meshes"][0]["primitives"][0]["attributes"]["NORMAL"], 1);
+        assert_eq!(write(&items).unwrap().glb, g.glb);
+    }
+
+    #[test]
+    fn elements_carry_the_colour_of_their_material_and_fall_back_to_the_class() {
+        let it = |k: &str, z: f32, c: Option<[f32; 4]>| {
+            let mut body = quad(z);
+            body.color = c;
+            Item { key: k.into(), type_key: "wall/x".into(), ifc_class: "IfcWall".into(), body }
+        };
+        let green = [0.1, 0.5, 0.1, 1.0];
+        let items = vec![it("a", 0.0, Some(green)), it("b", 3.0, Some(green)), it("c", 6.0, Some([0.8, 0.1, 0.1, 1.0])), it("d", 9.0, None)];
+        let g = write(&items).unwrap();
+        let j = json_chunk(&g.glb).unwrap();
+        let mats = j["materials"].as_array().unwrap();
+        assert_eq!(mats.len(), 3, "green, red and the class colour");
+        let factor = |n: &str| {
+            let i = j["nodes"].as_array().unwrap().iter().position(|x| x["name"] == n).unwrap();
+            let m = j["meshes"][j["nodes"][i]["mesh"].as_u64().unwrap() as usize]["primitives"][0]["material"].as_u64().unwrap() as usize;
+            mats[m]["pbrMetallicRoughness"]["baseColorFactor"].as_array().unwrap().iter().map(|v| (v.as_f64().unwrap() * 100.0).round() / 100.0).collect::<Vec<_>>()
+        };
+        assert_eq!(factor("a"), [0.1, 0.5, 0.1, 1.0]);
+        assert_eq!(factor("b"), factor("a"));
+        assert_eq!(factor("c"), [0.8, 0.1, 0.1, 1.0]);
+        assert_eq!(factor("d"), [0.78, 0.76, 0.72, 1.0], "no material colour: the colour of the class as before");
+        assert_eq!(g.meshes, 3, "equal shapes of the same colour still share a mesh");
         assert_eq!(write(&items).unwrap().glb, g.glb);
     }
 

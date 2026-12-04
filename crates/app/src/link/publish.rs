@@ -78,6 +78,8 @@ fn regroup(ed: &mut Editor, notes: &mut Vec<Value>) -> Result<BTreeMap<(String, 
         notes.push(json!({"step": "geometry", "what": i}));
     }
     let mut out: BTreeMap<(String, i64), Body> = BTreeMap::new();
+    // triangles per material colour (linear RGBA in thousandths) of each element
+    let mut shades: BTreeMap<(String, i64), BTreeMap<[u16; 4], usize>> = BTreeMap::new();
     let mut anonymous = 0usize;
     for n in &ex.gltf.nodes {
         let d = &n.extras["ddc"];
@@ -86,6 +88,10 @@ fn regroup(ed: &mut Editor, notes: &mut Vec<Value>) -> Result<BTreeMap<(String, 
             continue;
         };
         let m = &ex.gltf.meshes[n.mesh];
+        if let Some(mat) = ex.gltf.materials.get(m.material) {
+            let q = mat.color.map(|v| (v.clamp(0.0, 1.0) * 1000.0).round() as u16);
+            *shades.entry((t.to_string(), id)).or_default().entry(q).or_default() += m.triangles.len();
+        }
         let b = out.entry((t.to_string(), id)).or_default();
         match n.matrix {
             Some(k) => {
@@ -103,6 +109,12 @@ fn regroup(ed: &mut Editor, notes: &mut Vec<Value>) -> Result<BTreeMap<(String, 
                 let t = n.translation;
                 b.add(&m.positions, &m.triangles, &|p| [p[0] + t[0], p[1] + t[1], p[2] + t[2]], false);
             }
+        }
+    }
+    // the colour most of an element's triangles carry (the smaller one on a tie)
+    for (k, by) in shades {
+        if let (Some(b), Some((q, _))) = (out.get_mut(&k), by.iter().max_by_key(|(q, n)| (**n, std::cmp::Reverse(**q)))) {
+            b.color = Some(q.map(|v| f32::from(v) / 1000.0));
         }
     }
     if anonymous > 0 {

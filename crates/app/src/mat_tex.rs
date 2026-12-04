@@ -264,6 +264,16 @@ pub fn decode_png(bytes: &[u8]) -> Option<(u32, u32, Vec<u8>)> {
     (rgba.len() == px * 4).then_some((w, h, rgba))
 }
 
+/// The colour a built-in texture is tinted to: the one the material row carries (the pattern
+/// keeps its light and dark). A material without a colour keeps the texture as it is.
+fn slot_tint(ed: &Editor, r: &MaterialTextureRow) -> Option<[u8; 3]> {
+    if !matches!(r.tex.source, TextureSource::Builtin(_)) {
+        return None;
+    }
+    let c = ed.model.material(&r.material).ok()?.spec.color?;
+    Some([(c >> 16) as u8, (c >> 8) as u8, c as u8])
+}
+
 /// The image of one slot, cached by what it depends on.
 fn layer_of(ed: &Editor, r: &MaterialTextureRow, key: &str) -> Option<TexLayer> {
     if let Some(hit) = IMAGES.with(|c| c.borrow().get(key).cloned()) {
@@ -271,7 +281,12 @@ fn layer_of(ed: &Editor, r: &MaterialTextureRow, key: &str) -> Option<TexLayer> 
     }
     let (scale, rot) = (r.tex.scale_m as f32, r.tex.rotation_deg as f32);
     let layer = match &r.tex.source {
-        TextureSource::Builtin(k) => TexLayer::builtin(k, Some(scale), rot),
+        TextureSource::Builtin(k) => TexLayer::builtin(k, Some(scale), rot).map(|mut l| {
+            if let Some(rgb) = slot_tint(ed, r) {
+                l.rgba = texture::tinted(k, rgb).unwrap_or(l.rgba);
+            }
+            l
+        }),
         TextureSource::File(p) => std::fs::read(p)
             .ok()
             .and_then(|b| decode_image(&b))
@@ -423,7 +438,13 @@ pub fn layers(ed: &Editor) -> Rc<Layers> {
         .into_iter()
         .take(MAX_LAYERS)
         .collect();
-    let keys: Vec<String> = slots.iter().map(|(r, s)| row_key(r, s)).collect();
+    let keys: Vec<String> = slots
+        .iter()
+        .map(|(r, s)| match slot_tint(ed, r) {
+            Some([a, b, c]) => format!("{}|tint{a:02x}{b:02x}{c:02x}", row_key(r, s)),
+            None => row_key(r, s),
+        })
+        .collect();
     let hit = CACHE.with(|c| {
         c.borrow()
             .as_ref()
@@ -626,5 +647,40 @@ mod tests {
         };
         assert_ne!(row_key(&row(0.5), ""), row_key(&row(0.6), ""));
         assert_eq!(row_key(&row(0.5), ""), row_key(&row(0.5), ""));
+    }
+
+    #[test]
+    fn a_built_in_texture_takes_the_colour_of_its_material() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let spec = |name: &str, color| ddc_model::MaterialSpec {
+            name: name.into(),
+            color,
+            hatch: "none".into(),
+            density: None,
+            conductivity: None,
+            specific_heat: None,
+            note: String::new(),
+        };
+        ed.model.add_material(&spec("Lawn", Some(0x3C9A3C))).unwrap();
+        ed.model.add_material(&spec("Plain", None)).unwrap();
+        let row = |m: &str| MaterialTextureRow { material: m.into(), tex: ddc_model::MaterialTexture::builtin("grass", 1.0), image: None };
+        let mean = |l: &TexLayer| {
+            let n = (l.rgba.len() / 4) as f32;
+            let mut s = [0f32; 3];
+            for p in l.rgba.chunks_exact(4) {
+                for c in 0..3 {
+                    s[c] += f32::from(p[c]);
+                }
+            }
+            s.map(|v| v / n)
+        };
+        let lawn = layer_of(&ed, &row("Lawn"), "k-lawn").unwrap();
+        let plain = layer_of(&ed, &row("Plain"), "k-plain").unwrap();
+        assert_eq!(plain.rgba, TexLayer::builtin("grass", Some(1.0), 0.0).unwrap().rgba, "no colour: the texture as it is");
+        let m = mean(&lawn);
+        assert!(m[1] > m[0] && m[1] > m[2], "green material, green lawn: {m:?}");
+        assert_ne!(lawn.rgba, plain.rgba);
+        assert_eq!(slot_tint(&ed, &row("Lawn")), Some([0x3C, 0x9A, 0x3C]));
+        assert_eq!(slot_tint(&ed, &row("Plain")), None);
     }
 }
