@@ -469,9 +469,8 @@ pub(super) fn dialog(
         .show_inside(ui, |ui| {
             let text_w = ui.available_width() - ui.spacing().scroll.allocated_width();
             // a draft is read from its headline down: only the conversation follows its end
-            let mut area = egui::ScrollArea::vertical().auto_shrink([false, false]).stick_to_bottom(
-                pending.is_none() && !st.log.is_empty() && super::asks::waiting(&st.log).is_empty(),
-            );
+            let talk = pending.is_none() && !st.log.is_empty() && super::asks::waiting(&st.log).is_empty();
+            let mut area = talk_area(talk, &mut st.result);
             if st.card.in_card {
                 // a low card: the area keeps to its room, or it would run on under the rows below
                 area = area.min_scrolled_height(0.0);
@@ -491,6 +490,7 @@ pub(super) fn dialog(
                 ui.skip_ahead_auto_ids(1);
             }
             if st.card.in_card && card::jump_wanted(ui.ctx()) {
+                st.result.release();
                 area = area.vertical_scroll_offset(1.0e9);
             }
             let out = area.kit_show(ui, |ui| {
@@ -517,6 +517,14 @@ pub(super) fn dialog(
     if st.card.in_card {
         card::note_need(ui.ctx(), composer_h + talk.inner);
     }
+}
+
+/// The talk's scroll area: it keeps to its end, except while a tab just opened is read.
+pub(super) fn talk_area(talk: bool, tabs: &mut super::result_tabs::State) -> egui::ScrollArea {
+    let back = tabs.take_back_to_end();
+    let area = egui::ScrollArea::vertical().auto_shrink([false, false]).stick_to_bottom(talk && !tabs.holds());
+    // what was said after it is followed again
+    if back && talk { area.vertical_scroll_offset(1.0e9) } else { area }
 }
 
 /// The input with what belongs to it: attachments, the open question's buttons, the context.
