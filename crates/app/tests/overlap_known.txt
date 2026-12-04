@@ -1,65 +1,145 @@
-# Windows that meet, cover a button or leave the screen, on main too (tests/overlap.rs).
-# kind;thing;other thing;languages;reason;who repairs it
+# Windows that meet, cover a button or leave the screen (tests/overlap.rs). kind;thing;other thing;languages;reason;who repairs it
 # The list only gets shorter: a new fault fails the test, and so does a line that no longer holds.
-covered;constraints_bar;ddc.toasts;ar;both stand at the foot of the view;fix/overlap-2
-covered;ddc-props;ddc.toasts;en,de,ar;both stand at the foot of the view;fix/overlap-2
-covered;ddc.panel.ai;ddc.quick.bar;en,de,ar;both stand at the foot of the view;fix/overlap-2
-covered;ddc.panel.ai;ddc.toasts;en,de;both stand at the foot of the view;fix/overlap-2
-covered;ddc.quick.hud;ddc.toasts;ar;both stand at the foot of the view;fix/overlap-2
-covered;ddc.rail;ddc.toasts;ar;both stand at the foot of the view;fix/overlap-2
-covered;ddc.selection_bar;ddc.toasts;en,de,ar;both stand at the foot of the view;fix/overlap-2
-covered;v3d_bar;ddc.toasts;ar;both stand at the foot of the view;fix/overlap-2
-covered;view;ddc.b.iso;en,de,ar;both stand at the foot of the view;fix/overlap-2
-covered;view;ddc.dock;en,de,ar;both have fixed places in a low window;fix/overlap-2
-covered;view;ddc.quick.tips;ar;both have fixed places in a low window;fix/overlap-2
-covered;view;ddc.toasts;en,de,ar;both stand at the foot of the view;fix/overlap-2
-covered;view;ddc.welcome;en,de,ar;both have fixed places in a low window;fix/overlap-2
-covered;window;ddc.toasts;en,de,ar;both stand at the foot of the view;fix/overlap-2
-cross;constraints_bar;ddc.ai.ghostchip;en,de,ar;AI panel and draft take the place of other parts;card agent (fix/chat-card)
-cross;constraints_bar;ddc.rail;en,de;both have fixed places in a low window;fix/overlap-2
-cross;constraints_bar;ddc.toasts;ar;both stand at the foot of the view;fix/overlap-2
-cross;ddc-props;ddc.toasts;en,de,ar;both stand at the foot of the view;fix/overlap-2
-cross;ddc.ai.ghostchip;ddc.toasts;ar;both stand at the foot of the view;fix/overlap-2
-cross;ddc.ai.ghostchip;v3d_bar;en,de,ar;AI panel and draft take the place of other parts;card agent (fix/chat-card)
-cross;ddc.ai.legend;ddc.quick.bar;en,de,ar;both stand at the foot of the view;fix/overlap-2
-cross;ddc.ai.legend;ddc.toasts;ar;both stand at the foot of the view;fix/overlap-2
-cross;ddc.ai.legend;hud.scale;en,de,ar;both stand at the foot of the view;fix/overlap-2
-cross;ddc.ai.legend;ix_hint_card;en,de,ar;both stand at the foot of the view;fix/overlap-2
-cross;ddc.ai.legend;v3d_hint;en,de,ar;AI panel and draft take the place of other parts;card agent (fix/chat-card)
-cross;ddc.b.iso;ddc.quick.bar;en,de,ar;both stand at the foot of the view;fix/overlap-2
-cross;ddc.b.iso;ddc.toasts;de;both stand at the foot of the view;fix/overlap-2
-cross;ddc.b.iso;hud.fit;en,de,ar;both stand at the foot of the view;fix/overlap-2
-cross;ddc.b.iso;hud.scale;en,de,ar;both stand at the foot of the view;fix/overlap-2
-cross;ddc.cmdline;ddc.panel.ai;en,de,ar;AI panel and draft take the place of other parts;card agent (fix/chat-card)
-cross;ddc.cmdline;ddc.rail;en,de,ar;both have fixed places in a low window;fix/overlap-2
-cross;ddc.dock;ddc.quick.bar;en,de,ar;both stand at the foot of the view;fix/overlap-2
-cross;ddc.dock;ddc.toasts;en,de,ar;both stand at the foot of the view;fix/overlap-2
-cross;ddc.dock;hud.fit;en,de,ar;both stand at the foot of the view;fix/overlap-2
-cross;ddc.dock;hud.scale;en,de,ar;both stand at the foot of the view;fix/overlap-2
-cross;ddc.help.first_card;ddc.quick.bar;en,de,ar;both stand at the foot of the view;fix/overlap-2
-cross;ddc.panel.ai;ddc.quick.bar;en,de,ar;both stand at the foot of the view;fix/overlap-2
-cross;ddc.panel.ai;ddc.status;en,de,ar;AI panel and draft take the place of other parts;card agent (fix/chat-card)
-cross;ddc.panel.ai;ddc.toasts;en,de;both stand at the foot of the view;fix/overlap-2
-cross;ddc.quick.bar;ddc.quick.ctx_tip;de,ar;both stand at the foot of the view;fix/overlap-2
-cross;ddc.quick.bar;ddc.rail;en,de;both stand at the foot of the view;fix/overlap-2
-cross;ddc.quick.bar;ddc.selection_bar;en,de,ar;both stand at the foot of the view;fix/overlap-2
-cross;ddc.quick.bar;ddc.toasts;en,de,ar;both stand at the foot of the view;fix/overlap-2
-cross;ddc.quick.bar;hud.cube;en,de,ar;both stand at the foot of the view;fix/overlap-2
-cross;ddc.quick.bar;v3d_hint;en,de,ar;both stand at the foot of the view;fix/overlap-2
-cross;ddc.quick.bar;v3d_walk;en,de,ar;both stand at the foot of the view;fix/overlap-2
-cross;ddc.quick.hud;ddc.toasts;en,de,ar;both stand at the foot of the view;fix/overlap-2
-cross;ddc.quick.hud;hud.cube;en,de,ar;fixed places in the 3D view, too narrow pane;fix/overlap-2
-cross;ddc.rail;ddc.toasts;ar;both stand at the foot of the view;fix/overlap-2
-cross;ddc.selection_bar;ddc.toasts;en,de,ar;both stand at the foot of the view;fix/overlap-2
-cross;ddc.selection_bar;hud.fit;en,de,ar;both stand at the foot of the view;fix/overlap-2
-cross;ddc.selection_bar;hud.scale;de,ar;both stand at the foot of the view;fix/overlap-2
-cross;ddc.toasts;ddc.welcome;en,de,ar;both stand at the foot of the view;fix/overlap-2
-cross;ddc.toasts;hud.cube;en,de,ar;both stand at the foot of the view;fix/overlap-2
-cross;ddc.toasts;ix_hint_card;ar;both stand at the foot of the view;fix/overlap-2
-cross;ddc.toasts;v3d_bar;ar;both stand at the foot of the view;fix/overlap-2
-cross;ddc.toasts;v3d_hint;en,de,ar;both stand at the foot of the view;fix/overlap-2
-cross;ddc.welcome;hud.fit;en,de,ar;both stand at the foot of the view;fix/overlap-2
-cross;ddc.welcome;hud.scale;en,de,ar;both stand at the foot of the view;fix/overlap-2
-cross;ddc.welcome;ix_hint_card;en,de,ar;both stand at the foot of the view;fix/overlap-2
-cross;hud.cube;v3d_bar;en,de,ar;fixed places in the 3D view, too narrow pane;fix/overlap-2
-outside;ddc.panel.ai;-;de;AI panel and draft take the place of other parts;card agent (fix/chat-card)
+covered;area.1478;ddc.toasts;de,en,es;present on z23h, found by the first full run;fix/overlap-3
+covered;area.1b0c;ddc.toasts;ar,de,en,es;present on z23h, found by the first full run;fix/overlap-3
+covered;area.2702;ddc.toasts;de,es;present on z23h, found by the first full run;fix/overlap-3
+covered;area.5003;ddc.toasts;de,en;present on z23h, found by the first full run;fix/overlap-3
+covered;area.61d4;ddc.quick.bar;ar;present on z23h, found by the first full run;fix/overlap-3
+covered;area.61d4;ddc.toasts;ar,en,es;present on z23h, found by the first full run;fix/overlap-3
+covered;area.6e5b;ddc.toasts;ar,de,en,es;present on z23h, found by the first full run;fix/overlap-3
+covered;area.6fa1;ddc.toasts;de,en;present on z23h, found by the first full run;fix/overlap-3
+covered;area.7fb5;area.6e5b;ar;present on z23h, found by the first full run;fix/overlap-3
+covered;area.7fb5;area.8ef1;ar;present on z23h, found by the first full run;fix/overlap-3
+covered;area.7fb5;ddc.quick.bar;ar;present on z23h, found by the first full run;fix/overlap-3
+covered;area.8ef1;ddc.quick.bar;ar;present on z23h, found by the first full run;fix/overlap-3
+covered;area.8ef1;ddc.toasts;de,en,es;present on z23h, found by the first full run;fix/overlap-3
+covered;area.c829;ddc.toasts;es;present on z23h, found by the first full run;fix/overlap-3
+covered;constraints_bar;ddc.ai.card;ar;present on z23h, found by the first full run;fix/overlap-3
+covered;ddc-props;ddc.toasts;ar,de,en,es;present on z23h, found by the first full run;fix/overlap-3
+covered;ddc.ai.card;ddc.quick.bar;ar,de,en,es;present on z23h, found by the first full run;fix/overlap-3
+covered;ddc.ai.card;ddc.quick.tips;de,en,es;present on z23h, found by the first full run;fix/overlap-3
+covered;ddc.context;area.4689;ar,de,en,es;present on z23h, found by the first full run;fix/overlap-3
+covered;ddc.context;ddc.toasts;de,en,es;present on z23h, found by the first full run;fix/overlap-3
+covered;ddc.rail;ddc.toasts;ar;present on z23h, found by the first full run;fix/overlap-3
+covered;ddc.ribbon;area.4689;ar,de,en,es;present on z23h, found by the first full run;fix/overlap-3
+covered;ddc.selection_bar;ddc.toasts;ar,de,en,es;present on z23h, found by the first full run;fix/overlap-3
+covered;ddc.title;area.4689;ar,de,en,es;present on z23h, found by the first full run;fix/overlap-3
+covered;hud.empty;ddc.toasts;ar,de,en,es;present on z23h, found by the first full run;fix/overlap-3
+covered;v3d_bar;ddc.ai.card;ar,de,en,es;present on z23h, found by the first full run;fix/overlap-3
+covered;v3d_bar;hud.empty;ar,de,en,es;present on z23h, found by the first full run;fix/overlap-3
+covered;view;area.4689;ar,de,en,es;present on z23h, found by the first full run;fix/overlap-3
+covered;view;ddc.ai.card;ar,de,en,es;present on z23h, found by the first full run;fix/overlap-3
+covered;view;ddc.b.iso;ar,de,en,es;present on z23h, found by the first full run;fix/overlap-3
+covered;view;ddc.dock;ar,de,en,es;present on z23h, found by the first full run;fix/overlap-3
+covered;view;ddc.quick.bar;de,en,es;present on z23h, found by the first full run;fix/overlap-3
+covered;view;ddc.quick.tips;ar;present on z23h, found by the first full run;fix/overlap-3
+covered;view;ddc.toasts;ar,de,en,es;present on z23h, found by the first full run;fix/overlap-3
+covered;view;ddc.welcome;ar,de,en,es;present on z23h, found by the first full run;fix/overlap-3
+covered;view;o5.strip;de;present on z23h, found by the first full run;fix/overlap-3
+covered;window;ddc.ai.card;de;present on z23h, found by the first full run;fix/overlap-3
+covered;window;ddc.toasts;ar,de,en,es;present on z23h, found by the first full run;fix/overlap-3
+cross;area.1478;area.2702;de;present on z23h, found by the first full run;fix/overlap-3
+cross;area.1478;area.5003;en;present on z23h, found by the first full run;fix/overlap-3
+cross;area.1478;area.61d4;es;present on z23h, found by the first full run;fix/overlap-3
+cross;area.1478;ddc.toasts;de,en,es;present on z23h, found by the first full run;fix/overlap-3
+cross;area.1b0c;ddc.toasts;ar,de,en,es;present on z23h, found by the first full run;fix/overlap-3
+cross;area.1b0c;hud.bar;de,en,es;present on z23h, found by the first full run;fix/overlap-3
+cross;area.2702;ddc.toasts;de,es;present on z23h, found by the first full run;fix/overlap-3
+cross;area.4689;constraints_bar;de,en,es;present on z23h, found by the first full run;fix/overlap-3
+cross;area.4689;ddc.context;ar,de,en,es;present on z23h, found by the first full run;fix/overlap-3
+cross;area.4689;ddc.ribbon;ar,de,en,es;present on z23h, found by the first full run;fix/overlap-3
+cross;area.4689;ddc.title;ar,de,en,es;present on z23h, found by the first full run;fix/overlap-3
+cross;area.4689;ddc.toasts;ar,de,en,es;present on z23h, found by the first full run;fix/overlap-3
+cross;area.5003;ddc.quick.bar;de;present on z23h, found by the first full run;fix/overlap-3
+cross;area.5003;ddc.toasts;de,en;present on z23h, found by the first full run;fix/overlap-3
+cross;area.61d4;ddc.ai.legend;ar;present on z23h, found by the first full run;fix/overlap-3
+cross;area.61d4;ddc.quick.bar;ar,de,en;present on z23h, found by the first full run;fix/overlap-3
+cross;area.61d4;ddc.toasts;ar,de,en,es;present on z23h, found by the first full run;fix/overlap-3
+cross;area.61d4;v3d_hint;ar,en;present on z23h, found by the first full run;fix/overlap-3
+cross;area.6e5b;area.7fb5;ar;present on z23h, found by the first full run;fix/overlap-3
+cross;area.6e5b;ddc.toasts;ar,de,en,es;present on z23h, found by the first full run;fix/overlap-3
+cross;area.6e5b;hud.bar;de,en,es;present on z23h, found by the first full run;fix/overlap-3
+cross;area.6fa1;ddc.quick.bar;es;present on z23h, found by the first full run;fix/overlap-3
+cross;area.6fa1;ddc.toasts;de,en;present on z23h, found by the first full run;fix/overlap-3
+cross;area.6fa1;v3d_hint;en,es;present on z23h, found by the first full run;fix/overlap-3
+cross;area.7fb5;area.8ef1;ar;present on z23h, found by the first full run;fix/overlap-3
+cross;area.7fb5;ddc.ai.legend;ar;present on z23h, found by the first full run;fix/overlap-3
+cross;area.7fb5;ddc.quick.bar;ar;present on z23h, found by the first full run;fix/overlap-3
+cross;area.8ef1;ddc.ai.ghostchip;ar;present on z23h, found by the first full run;fix/overlap-3
+cross;area.8ef1;ddc.ai.legend;ar;present on z23h, found by the first full run;fix/overlap-3
+cross;area.8ef1;ddc.quick.bar;ar;present on z23h, found by the first full run;fix/overlap-3
+cross;area.8ef1;ddc.toasts;de,en,es;present on z23h, found by the first full run;fix/overlap-3
+cross;area.8ef1;hud.bar;de,en,es;present on z23h, found by the first full run;fix/overlap-3
+cross;area.c829;ddc.quick.bar;es;present on z23h, found by the first full run;fix/overlap-3
+cross;area.c829;ddc.toasts;es;present on z23h, found by the first full run;fix/overlap-3
+cross;constraints_bar;ddc.ai.card;ar;present on z23h, found by the first full run;fix/overlap-3
+cross;constraints_bar;ddc.ai.ghostchip;de,en,es;present on z23h, found by the first full run;fix/overlap-3
+cross;constraints_bar;ddc.rail;de,en,es;present on z23h, found by the first full run;fix/overlap-3
+cross;ddc-props;ddc.toasts;ar,de,en,es;present on z23h, found by the first full run;fix/overlap-3
+cross;ddc.ai.card;ddc.cmdline;ar,de,en,es;present on z23h, found by the first full run;fix/overlap-3
+cross;ddc.ai.card;ddc.quick.bar;ar,de,en,es;present on z23h, found by the first full run;fix/overlap-3
+cross;ddc.ai.card;ddc.quick.tips;de,en,es;present on z23h, found by the first full run;fix/overlap-3
+cross;ddc.ai.card;ddc.status;ar,de,en,es;present on z23h, found by the first full run;fix/overlap-3
+cross;ddc.ai.card;hud.bar;ar,de,en,es;present on z23h, found by the first full run;fix/overlap-3
+cross;ddc.ai.card;hud.cube;de,en,es;present on z23h, found by the first full run;fix/overlap-3
+cross;ddc.ai.card;ix_hint_card;ar;present on z23h, found by the first full run;fix/overlap-3
+cross;ddc.ai.card;v3d_bar;ar,de,en,es;present on z23h, found by the first full run;fix/overlap-3
+cross;ddc.ai.card;v3d_hint;ar,de,en,es;present on z23h, found by the first full run;fix/overlap-3
+cross;ddc.ai.ghostchip;ddc.toasts;ar;present on z23h, found by the first full run;fix/overlap-3
+cross;ddc.ai.ghostchip;v3d_bar;ar,de,en,es;present on z23h, found by the first full run;fix/overlap-3
+cross;ddc.ai.legend;ddc.quick.bar;ar,de,en,es;present on z23h, found by the first full run;fix/overlap-3
+cross;ddc.ai.legend;ddc.toasts;ar,de,en,es;present on z23h, found by the first full run;fix/overlap-3
+cross;ddc.ai.legend;ix_hint_card;de,en,es;present on z23h, found by the first full run;fix/overlap-3
+cross;ddc.ai.legend;v3d_hint;ar;present on z23h, found by the first full run;fix/overlap-3
+cross;ddc.b.iso;ddc.quick.bar;ar,de,en,es;present on z23h, found by the first full run;fix/overlap-3
+cross;ddc.b.iso;ddc.toasts;de;present on z23h, found by the first full run;fix/overlap-3
+cross;ddc.b.iso;hud.fit;ar,de,en,es;present on z23h, found by the first full run;fix/overlap-3
+cross;ddc.b.iso;hud.scale;ar,de,en,es;present on z23h, found by the first full run;fix/overlap-3
+cross;ddc.cmdline;ddc.rail;ar,de,en,es;present on z23h, found by the first full run;fix/overlap-3
+cross;ddc.context;ddc.toasts;ar,de,en,es;present on z23h, found by the first full run;fix/overlap-3
+cross;ddc.dock;ddc.quick.bar;ar,de,en,es;present on z23h, found by the first full run;fix/overlap-3
+cross;ddc.dock;ddc.toasts;ar,de,en,es;present on z23h, found by the first full run;fix/overlap-3
+cross;ddc.dock;hud.bar;ar,de,en,es;present on z23h, found by the first full run;fix/overlap-3
+cross;ddc.dock;hud.fit;ar,de,en,es;present on z23h, found by the first full run;fix/overlap-3
+cross;ddc.dock;hud.scale;ar,de,en,es;present on z23h, found by the first full run;fix/overlap-3
+cross;ddc.help.first_card;ddc.quick.bar;ar,de,en,es;present on z23h, found by the first full run;fix/overlap-3
+cross;ddc.quick.bar;ddc.quick.ctx_tip;ar,de,es;present on z23h, found by the first full run;fix/overlap-3
+cross;ddc.quick.bar;ddc.quick.tips;ar,de,en,es;present on z23h, found by the first full run;fix/overlap-3
+cross;ddc.quick.bar;ddc.rail;de,en,es;present on z23h, found by the first full run;fix/overlap-3
+cross;ddc.quick.bar;ddc.selection_bar;ar,de,en,es;present on z23h, found by the first full run;fix/overlap-3
+cross;ddc.quick.bar;ddc.toasts;ar,de,en,es;present on z23h, found by the first full run;fix/overlap-3
+cross;ddc.quick.bar;hud.cube;ar,de,es;present on z23h, found by the first full run;fix/overlap-3
+cross;ddc.quick.bar;hud.empty;ar,de,en,es;present on z23h, found by the first full run;fix/overlap-3
+cross;ddc.quick.bar;hud.start;ar,de,en,es;present on z23h, found by the first full run;fix/overlap-3
+cross;ddc.quick.bar;v3d_hint;ar,de,en,es;present on z23h, found by the first full run;fix/overlap-3
+cross;ddc.quick.bar;v3d_walk;ar,de,en,es;present on z23h, found by the first full run;fix/overlap-3
+cross;ddc.quick.ctx_tip;hud.bar;ar,de,en,es;present on z23h, found by the first full run;fix/overlap-3
+cross;ddc.quick.hud;hud.cube;ar,de,en,es;present on z23h, found by the first full run;fix/overlap-3
+cross;ddc.quick.tips;hud.fit;de,es;present on z23h, found by the first full run;fix/overlap-3
+cross;ddc.quick.tips;hud.scale;de;present on z23h, found by the first full run;fix/overlap-3
+cross;ddc.rail;ddc.toasts;ar;present on z23h, found by the first full run;fix/overlap-3
+cross;ddc.rail;hud.bar;ar;present on z23h, found by the first full run;fix/overlap-3
+cross;ddc.ribbon;ddc.toasts;ar,de,en,es;present on z23h, found by the first full run;fix/overlap-3
+cross;ddc.selection_bar;ddc.toasts;ar,de,en,es;present on z23h, found by the first full run;fix/overlap-3
+cross;ddc.selection_bar;hud.fit;ar,de,en,es;present on z23h, found by the first full run;fix/overlap-3
+cross;ddc.selection_bar;hud.scale;ar,de;present on z23h, found by the first full run;fix/overlap-3
+cross;ddc.toasts;ddc.welcome;ar,de,en,es;present on z23h, found by the first full run;fix/overlap-3
+cross;ddc.toasts;hud.bar;de,en,es;present on z23h, found by the first full run;fix/overlap-3
+cross;ddc.toasts;hud.cube;ar,de,en,es;present on z23h, found by the first full run;fix/overlap-3
+cross;ddc.toasts;hud.empty;ar,de,en,es;present on z23h, found by the first full run;fix/overlap-3
+cross;ddc.toasts;hud.fit;de,en,es;present on z23h, found by the first full run;fix/overlap-3
+cross;ddc.toasts;hud.scale;de,en,es;present on z23h, found by the first full run;fix/overlap-3
+cross;ddc.toasts;hud.start;ar,de,en,es;present on z23h, found by the first full run;fix/overlap-3
+cross;ddc.toasts;ix_hint_card;de,en,es;present on z23h, found by the first full run;fix/overlap-3
+cross;ddc.toasts;v3d_box;es;present on z23h, found by the first full run;fix/overlap-3
+cross;ddc.toasts;v3d_hint;ar,de,en,es;present on z23h, found by the first full run;fix/overlap-3
+cross;ddc.welcome;hud.bar;ar,de,en,es;present on z23h, found by the first full run;fix/overlap-3
+cross;ddc.welcome;hud.fit;ar,de,en,es;present on z23h, found by the first full run;fix/overlap-3
+cross;ddc.welcome;hud.scale;ar,de,en,es;present on z23h, found by the first full run;fix/overlap-3
+cross;ddc.welcome;ix_hint_card;ar,de,en,es;present on z23h, found by the first full run;fix/overlap-3
+cross;hud.bar;hud.start;ar,de,en,es;present on z23h, found by the first full run;fix/overlap-3
+cross;hud.cube;v3d_bar;ar,de,en,es;present on z23h, found by the first full run;fix/overlap-3
+cross;hud.empty;v3d_bar;ar,de,en,es;present on z23h, found by the first full run;fix/overlap-3
+cross;hud.fit;hud.start;ar,de,en,es;present on z23h, found by the first full run;fix/overlap-3
+cross;hud.scale;hud.start;ar,de,en,es;present on z23h, found by the first full run;fix/overlap-3
+outside;ddc.ai.card;-;ar,de,en,es;present on z23h, found by the first full run;fix/overlap-3
