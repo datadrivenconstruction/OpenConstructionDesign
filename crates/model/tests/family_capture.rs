@@ -376,3 +376,33 @@ fn edit_in_place_cancel_restores_the_model() {
     assert_eq!(count(&m, "mesh"), 0);
     assert_eq!(def_lines(&m, fam, "nest "), def0);
 }
+
+#[test]
+fn edit_in_place_asks_all_or_only_this_one_as_a_new_type() {
+    use ddc_model::{Error, PartScope};
+    let Fx { mut m, level, items, .. } = fx();
+    let (fam, a) = m.family_capture("Dining set", Category::Furniture, &items).unwrap();
+    let ct = m.component(a).unwrap().ctype;
+    let b = m.add_component(&CompSpec::at(level, ct, 20.0, 5.0)).unwrap();
+    let (def0, wb0) = (def_lines(&m, fam, "nest "), inst(&m, b));
+    let ses = m.family_edit_begin(a).unwrap();
+    assert_eq!(m.family_edit_users(&ses).unwrap(), 2);
+    let added = add_tetra(&mut m, level, (8.0, 3.0, 3.0), "Steel");
+    let e = m.family_edit_finish_as(&ses, &[], &PartScope::Ask).unwrap_err();
+    assert!(matches!(e, Error::SharedType { users: 2, .. }), "{e}");
+    let top = m.op_top().unwrap();
+    let a2 = m.family_edit_finish_as(&ses, &[], &PartScope::ThisAsNewType("Dining set B".into())).unwrap();
+    assert_eq!(a2, a);
+    assert_eq!(m.op_top().unwrap(), top + 1, "one undo step");
+    let nf = m.family_id("Dining set B").unwrap().expect("the new type");
+    let nct = m.component(a).unwrap().ctype;
+    assert_eq!(m.comp_types(nf).unwrap().iter().filter(|t| t.0 == nct).count(), 1, "only this one moved");
+    assert_eq!(m.component(b).unwrap().ctype, ct);
+    assert_eq!(def_lines(&m, fam, "nest "), def0, "the family of the others stays");
+    same(inst(&m, b), wb0);
+    assert_eq!(count(&m, "mesh"), 0, "the parts went into the new type");
+    m.undo().unwrap();
+    assert_eq!(m.family_id("Dining set B").unwrap(), None);
+    assert_eq!(m.component(a).unwrap().ctype, ct);
+    assert!(m.sql().query_row("SELECT count(*) FROM mesh WHERE id=?1", [added], |r| r.get::<_, i64>(0)).unwrap() == 1);
+}
