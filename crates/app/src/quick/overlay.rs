@@ -137,7 +137,8 @@ pub fn recent_bar(
     // no clear place in a small view: the strip waits, it never stands on anything
     let size = egui::vec2(last.x.max(360.0), last.y.max(34.0));
     let spot = egui::Rect::from_min_size(egui::pos2(at.x, bottom - size.y), size);
-    if spot.top() < area.center().y || taken.iter().any(|t| t.intersects(spot)) {
+    let tags = ddc_ui::widgets::toasts::loose_areas(ctx, &["ddc.quick.bar"], 2500.0);
+    if tags.iter().any(|t| t.intersects(area)) || spot.top() < area.center().y || taken.iter().any(|t| t.intersects(spot)) {
         app.sbar.recent.rect = None;
         return;
     }

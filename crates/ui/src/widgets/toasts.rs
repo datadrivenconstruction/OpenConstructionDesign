@@ -210,16 +210,23 @@ pub fn show_clear(
     let kept = Rect::from_min_max(egui::pos2(screen.left(), top), egui::pos2(right_edge(screen, q.right), screen.bottom()));
     // small floating controls (the tags of hidden elements) are kept free before the cards
     let small = loose_areas(ctx, &["ddc.toasts", "ddc.quick.bar", "ddc.ai.card"], 2500.0);
+    let keep_rest = keep;
     let keep: Vec<Rect> = small.into_iter().chain(keep.iter().copied()).collect();
     let keep = keep.as_slice();
-    let mut at = corner(kept, bottom, size, keep) - screen.right_bottom();
+    let others = loose_areas(ctx, &["ddc.toasts", "ddc.quick.bar", "ddc.ai.card"], screen.area() * 0.35);
+    let stack = |a: Vec2| Rect::from_min_max(screen.right_bottom() + a - size, screen.right_bottom() + a);
+    let stood_on = |a: Vec2| others.iter().map(|o| o.intersect(stack(a))).filter(|i| i.is_positive()).map(|i| i.area()).sum::<f32>();
+    let rest: Vec<Rect> = keep_rest.to_vec();
+    // the place that stands on the least: beside the tags, at the view's edge, at the window's
+    let mut cands = vec![corner(kept, bottom, size, keep) - screen.right_bottom()];
+    cands.push(corner(kept, bottom, size, &rest) - screen.right_bottom());
     if kept.right() < screen.right() {
-        // beside the side panels only while that stands on no floating card; else as before
-        let others = loose_areas(ctx, &["ddc.toasts", "ddc.quick.bar", "ddc.ai.card"], screen.area() * 0.35);
-        let stack = |a: Vec2| Rect::from_min_max(screen.right_bottom() + a - size, screen.right_bottom() + a);
-        let home = corner(screen, bottom, size, keep) - screen.right_bottom();
-        if others.iter().any(|o| o.intersects(stack(at))) && !others.iter().any(|o| o.intersects(stack(home))) {
-            at = home;
+        cands.push(corner(screen, bottom, size, &rest) - screen.right_bottom());
+    }
+    let mut at = cands[0];
+    for c in cands.into_iter().skip(1) {
+        if stood_on(c) < stood_on(at) {
+            at = c;
         }
     }
     let area = egui::Area::new(egui::Id::new("ddc.toasts"))

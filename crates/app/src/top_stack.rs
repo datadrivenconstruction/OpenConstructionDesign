@@ -142,9 +142,12 @@ const BESIDE: [&str; 6] = [
 ];
 
 fn taken(ctx: &Context) -> Vec<Rect> {
-    let painted = [CUBE, TABS, START, EMPTY, SELECTION]
+    // the buttons of the 3D view stand left of the cube and under it
+    let cube = noted(ctx, CUBE).map(|c| Rect::from_min_max(c.min - egui::vec2(64.0, 0.0), c.max + egui::vec2(0.0, 64.0)));
+    let painted = [TABS, START, EMPTY, SELECTION]
         .into_iter()
-        .filter_map(|k| noted(ctx, k));
+        .filter_map(|k| noted(ctx, k))
+        .chain(cube);
     let toasts = LayerId::new(egui::Order::Tooltip, Id::new("ddc.toasts"));
     let toasts = ctx.memory(|m| {
         m.areas()
