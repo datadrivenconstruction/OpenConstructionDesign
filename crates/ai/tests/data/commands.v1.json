@@ -218,6 +218,10 @@
         "properties": {
           "cat": {
             "type": "string"
+          },
+          "offset": {
+            "description": "Rows to skip: the `next.offset` of the previous page",
+            "type": "integer"
           }
         },
         "required": [],
@@ -282,7 +286,7 @@
       "summary": "Types, optionally of one category.",
       "surface": "all",
       "text": "api.cmd.list_types",
-      "version": 1
+      "version": 2
     },
     {
       "destructive": false,
