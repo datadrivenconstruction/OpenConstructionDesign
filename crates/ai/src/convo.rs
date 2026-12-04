@@ -875,6 +875,7 @@ impl Conversation {
             Ok(TurnEnd::Cancelled) => "cancelled".to_string(),
             Err(_) => "failed".to_string(),
         });
+        self.journal.error = r.as_ref().err().map(ProviderError::journal_line);
     }
 
     /// A turn of exactly one model request with its own messages and no tools, at the chat's
@@ -2983,6 +2984,30 @@ mod tests {
         let (r, ev) = turn(&mut c, Mode::ReadOnly, &mut Host::default());
         assert!(matches!(r, Err(ProviderError::Blocked(_))));
         assert!(!ev.iter().any(|e| matches!(e, ConvoEvent::Sent(_))));
+    }
+
+    #[test]
+    fn a_failed_turn_keeps_the_providers_code_and_text_without_keys() {
+        let p = ScriptedProvider::new(vec![vec![Script::Err(ProviderError::Http {
+            status: 500,
+            body: format!("overloaded
+key {}-ant-api03-abcdefghijklmnopqrstuvwxyz0123456789", "sk"),
+        })]]);
+        let mut c = conv(&p, Limits::default());
+        let (r, _) = turn(&mut c, Mode::ReadOnly, &mut Host::default());
+        assert!(r.is_err());
+        let j = c.journal();
+        assert_eq!(j.end.as_deref(), Some("failed"));
+        let e = j.error.as_deref().unwrap_or_default();
+        assert!(e.starts_with("http_500: http status 500: overloaded"), "{e}");
+        assert!(!e.contains("abcdefghijklmnop") && !e.contains('
+'), "{e}");
+        assert_eq!(j.to_json()["error"], e);
+        // a turn that ends well has no error
+        let p = ScriptedProvider::new(vec![vec![text("ok")]]);
+        let mut c = conv(&p, Limits::default());
+        turn(&mut c, Mode::ReadOnly, &mut Host::default());
+        assert_eq!(c.journal().error, None);
     }
 
     #[test]

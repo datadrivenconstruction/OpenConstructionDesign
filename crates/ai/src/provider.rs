@@ -236,6 +236,37 @@ pub enum ProviderError {
     Cancelled,
 }
 
+impl ProviderError {
+    /// A short stable word for the failure, for logs and exports.
+    pub fn code(&self) -> String {
+        match self {
+            ProviderError::Auth => "auth".into(),
+            ProviderError::RateLimited { .. } => "rate_limited".into(),
+            ProviderError::ContextTooLong => "context_too_long".into(),
+            ProviderError::NoTools => "no_tools".into(),
+            ProviderError::Blocked(_) => "blocked".into(),
+            ProviderError::KeyLimit(_) => "key_limit".into(),
+            ProviderError::NoCredit(_) => "no_credit".into(),
+            ProviderError::Network(_) => "network".into(),
+            ProviderError::Http { status, .. } => format!("http_{status}"),
+            ProviderError::Protocol(_) => "protocol".into(),
+            ProviderError::Cancelled => "cancelled".into(),
+        }
+    }
+
+    /// `code: text` on one line, keys masked, cut at 300 characters: what the journal keeps.
+    pub fn journal_line(&self) -> String {
+        let text = crate::secret::scrub_key_like(&self.to_string());
+        let one: String = text.split_whitespace().collect::<Vec<_>>().join(" ");
+        let line = format!("{}: {one}", self.code());
+        if line.chars().count() > 300 {
+            let cut: String = line.chars().take(299).collect();
+            return format!("{cut}\u{2026}");
+        }
+        line
+    }
+}
+
 /// `Flow::Stop` from the sink makes `stream` return `Err(ProviderError::Cancelled)`.
 pub trait Provider: Send + Sync {
     fn stream(
