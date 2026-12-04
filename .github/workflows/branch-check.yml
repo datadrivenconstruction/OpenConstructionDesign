@@ -5,14 +5,16 @@ run-name: ${{ inputs.branch || github.ref_name }}${{ inputs.gate && ' gate' || '
 # a build check of ddc-app and ddc-cli, and the name lint. The list of failed tests is kept
 # as the artifact `failures` so the release side can compare it with the known failures. Failed
 # tests of tests/unfinished.txt and tests/timing.txt go to files of their own and do not block.
-# With `without` the same tests then run on a second ref in the same job; that run has its own
-# artifact `failures-without` and never changes the verdict of the branch.
+# With `without` the same tests run on a second ref in a parallel job onto the same main; that side
+# has its own artifact `failures-without` and never changes the verdict of the branch.
+# `branch` may name several branches (and `without` as many refs, `-` for none): one job per side
+# each; the artifacts of the second and later branches end in -2, -3, ...
 on:
   # started by hand only: a full run on every push kept the runners from the check of main
   workflow_dispatch:
     inputs:
       branch:
-        description: branch to check
+        description: branch to check; several space separated
         required: true
       crates:
         description: crates to test instead of the changed ones, space separated (e.g. a release check)
@@ -26,7 +28,7 @@ on:
         description: test name filters for ddc-app, space separated (runs only those app tests)
         default: ''
       without:
-        description: second ref (the new tests without the fix), same tests after the branch, reported apart
+        description: second ref per branch (the new tests without the fix, `-` for none), run in parallel, reported apart
         default: ''
       language:
         description: also the app tests that broke when the start language or default names changed
@@ -44,12 +46,15 @@ env:
   RUST_TOOLCHAIN: "1.95.0"
 
 jobs:
-  check:
-    runs-on: windows-latest
-    # a branch run that needs longer is a full app suite: use app_filter or the sharded ci run instead
-    timeout-minutes: ${{ inputs.without && 200 || 120 }}
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      main_sha: ${{ steps.p.outputs.main_sha }}
+      sides: ${{ steps.p.outputs.sides }}
+      pairs: ${{ steps.p.outputs.pairs }}
     steps:
-      # all tests of ddc-app need more than the two hours of this job, also when app_filter is given
+      # all tests of ddc-app need more than the two hours of a job, also when app_filter is given
       # beside crates; ci.yml runs them in shards
       - name: refuse the whole app suite
         shell: bash
@@ -59,19 +64,74 @@ jobs:
           case " $(echo "$CRATES" | tr -s ',[:space:]' ' ') " in
             *" ddc-app "*) echo "::error::crates must not name ddc-app: it runs the whole app suite. Put test names into app_filter, or start ci.yml."; exit 1 ;;
           esac
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      # every side merges onto this main; the changed crates of a branch are tested on both its sides
+      - id: p
+        shell: bash
+        env:
+          BRANCHES: ${{ inputs.branch || github.ref_name }}
+          WITHOUT: ${{ inputs.without }}
+          CRATES: ${{ inputs.crates }}
+          GATE: ${{ inputs.gate }}
+        run: |
+          git config user.name check && git config user.email check@local
+          main_sha=$(git rev-parse origin/main); echo "main_sha=$main_sha" >> "$GITHUB_OUTPUT"
+          read -r -a bs <<< "$BRANCHES"; read -r -a ws <<< "$WITHOUT"
+          [ ${#ws[@]} -le ${#bs[@]} ] || { echo "::error::more without refs than branches"; exit 1; }
+          sides=""; pairs=""; i=0
+          for b in "${bs[@]}"; do
+            i=$((i+1)); sfx=""; [ $i = 1 ] || sfx="-$i"
+            w="${ws[$((i-1))]:--}"
+            ref=$(git rev-parse -q --verify "origin/$b^{commit}" || git rev-parse -q --verify "$b^{commit}") || { echo "::error::no such ref: $b"; exit 1; }
+            git checkout -q -f --detach "$ref"
+            if git merge --no-edit -q "$main_sha"; then
+              pk=$(git diff --name-only "$main_sha" HEAD | sed -n 's#^crates/\([^/]*\)/.*#ddc-\1#p' | sort -u | tr '\n' ' ')
+            else git merge --abort || true; pk=""; fi
+            [ -z "$CRATES" ] || pk="$CRATES"
+            [ "$GATE" != true ] || pk="ddc-ui ddc-ai"
+            pk=$(echo $pk)
+            echo "$b: crates $pk; without $w"
+            sides="$sides,{\"side\":\"with\",\"branch\":\"$b\",\"ref\":\"$b\",\"pkgs\":\"$pk\",\"sfx\":\"$sfx\"}"
+            if [ "$w" != - ]; then
+              sides="$sides,{\"side\":\"without\",\"branch\":\"$b\",\"ref\":\"$w\",\"pkgs\":\"$pk\",\"sfx\":\"$sfx\"}"
+              pairs="$pairs,{\"branch\":\"$b\",\"without\":\"$w\",\"sfx\":\"$sfx\"}"
+            fi
+          done
+          echo "sides=[${sides#,}]" >> "$GITHUB_OUTPUT"
+          echo "pairs=[${pairs#,}]" >> "$GITHUB_OUTPUT"
+
+  check:
+    name: ${{ matrix.side == 'with' && 'check' || 'without' }} ${{ matrix.ref }}
+    needs: plan
+    runs-on: windows-latest
+    # a branch run that needs longer is a full app suite: use app_filter or the sharded ci run instead
+    timeout-minutes: 120
+    # the side without the fix reports; only the branch itself has a verdict
+    continue-on-error: ${{ matrix.side == 'without' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.sides) }}
+    env:
+      main_sha: ${{ needs.plan.outputs.main_sha }}
+      pkgs: ${{ matrix.pkgs }}
+      SIDE: ${{ matrix.side }}
+    steps:
       # the text lints compare bytes, so check out with LF as on the dev machines
       - run: git config --global core.autocrlf false
       - uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.branch || github.ref }}
+          ref: ${{ matrix.ref }}
           fetch-depth: 0
       - name: merge onto main
         shell: bash
         run: |
           git config user.name check && git config user.email check@local
           echo "branch_sha=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
-          echo "main_sha=$(git rev-parse origin/main)" >> "$GITHUB_ENV"
-          git merge --no-edit -q origin/main || { echo "conflict with main" > conflict.txt; git merge --abort; exit 1; }
+          git merge --no-edit -q "$main_sha" || { echo "conflict with main" > conflict.txt; git merge --abort; exit 1; }
       - name: toolchain
         shell: bash
         run: |
@@ -85,23 +145,20 @@ jobs:
         with:
           shared-key: test-windows-latest-ddc-app
           save-if: false
-      - name: changed crates
+      - name: app filter
         shell: bash
         env:
           FILTER: ${{ inputs.app_filter }}
           LANGUAGE: ${{ inputs.language }}
         run: |
-          pk=$(git diff --name-only "$main_sha" HEAD | sed -n 's#^crates/\([^/]*\)/.*#ddc-\1#p' | sort -u | tr '\n' ' ')
-          if [ -n "${{ inputs.crates }}" ]; then pk="${{ inputs.crates }}"; fi
-          if [ "${{ inputs.gate }}" = "true" ]; then pk="ddc-ui ddc-ai"; fi
-          echo "pkgs=$pk" >> "$GITHUB_ENV"
-          echo "changed crates: $pk"
+          echo "changed crates: $pkgs"
           app_filter="$FILTER"
           if [ "$LANGUAGE" = true ]; then app_filter="$app_filter $(grep -v '^#' tests/language.txt | tr -s '[:space:]' ' ')"; fi
           app_filter=$(echo $app_filter)
           echo "app_filter=$app_filter" >> "$GITHUB_ENV"
           echo "app filter: $app_filter"
       - name: name lint
+        if: matrix.side == 'with'
         shell: bash
         run: |
           # the files that differ from main; the whole tree when the lint itself changed (ci.yml always checks all)
@@ -137,6 +194,8 @@ jobs:
               grep -qF -- "$w" app_names.txt || { echo "no test of ddc-app matches the filter '$w'" | tee -a build_errors.txt >> check.log; }
             done
           fi
+          # the side without the fix only runs the same tests, as before
+          [ "$SIDE" = with ] || exit 0
           # a test run of ddc-app has just compiled it: the same command without running anything reuses that
           # and compiles the rest (ddc-cli and whatever is missing). Both crates in one command, so that they
           # share one set of features as in the check; ddc-cli alone would build a second, headless ddc-app.
@@ -154,16 +213,24 @@ jobs:
       - name: failures
         if: always()
         shell: bash
+        env:
+          BRANCH: ${{ matrix.branch }}
+          REF: ${{ matrix.ref }}
         run: |
           touch check.log build_errors.txt
           for f in failures unfinished_failed timing_failed; do touch $f.txt; sort -u -o $f.txt $f.txt; done
-          { echo "branch: ${{ inputs.branch || github.ref_name }}"; echo "branch_sha: $branch_sha"; echo "main_sha: $main_sha"; echo "pkgs: $pkgs"; } > meta.txt
+          if [ "$SIDE" = with ]; then
+            { echo "branch: $BRANCH"; echo "branch_sha: $branch_sha"; echo "main_sha: $main_sha"; echo "pkgs: $pkgs"; } > meta.txt
+          else
+            r=finished; grep -qE '^\[[^]]+\] exit' check.log || r="started, not finished"
+            { echo "result: $r"; echo "without: $REF"; echo "without_sha: $branch_sha"; echo "main_sha: $main_sha"; echo "pkgs: $pkgs"; } > meta.txt
+          fi
           [ -f conflict.txt ] && cat conflict.txt >> meta.txt
-          { echo "### branch-check"; echo; cat meta.txt; echo; echo "failed tests: $(wc -l < failures.txt)"; echo; head -50 failures.txt; echo; cat build_errors.txt; echo; echo "failed but listed as unfinished: $(wc -l < unfinished_failed.txt), as timing: $(wc -l < timing_failed.txt)"; } >> "$GITHUB_STEP_SUMMARY"
+          { echo "### branch-check $SIDE $REF"; echo; cat meta.txt; echo; echo "failed tests: $(wc -l < failures.txt)"; echo; head -50 failures.txt; echo; cat build_errors.txt; echo; echo "failed but listed as unfinished: $(wc -l < unfinished_failed.txt), as timing: $(wc -l < timing_failed.txt)"; } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: failures
+          name: ${{ matrix.side == 'with' && 'failures' || 'raw-without' }}${{ matrix.sfx }}
           path: |
             meta.txt
             failures.txt
@@ -176,56 +243,43 @@ jobs:
         shell: bash
         run: |
           if [ -s failures.txt ] || [ -s build_errors.txt ] || grep -qE '^\[[^]]+\] exit [1-9]' check.log; then echo "failed tests or build errors, see the failures artifact"; exit 1; fi
-      # everything below reports on the second ref; the verdict above is already final
-      - name: tests without the fix
-        if: ${{ !cancelled() && inputs.without }}
+
+  # the side without the fix against the branch: only tests that ran green with the fix count
+  without:
+    name: without ${{ matrix.without }} vs ${{ matrix.branch }}
+    needs: [plan, check]
+    if: ${{ !cancelled() && needs.plan.outputs.pairs != '[]' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.pairs) }}
+    steps:
+      - uses: actions/download-artifact@v4
         continue-on-error: true
-        timeout-minutes: 75
-        shell: bash
-        env:
-          CARGO_TERM_COLOR: never
-          WITHOUT: ${{ inputs.without }}
-          CRATES: ${{ inputs.crates }}
-        run: |
-          out="$RUNNER_TEMP/without"; mkdir -p "$out"; log="$out/check.log"; touch "$log"
-          echo "result: not run" > "$out/meta.txt"
-          if [ -f conflict.txt ] || ! grep -q "^\[check app\] exit" check.log; then echo "the branch itself was not tested" | tee -a "$out/meta.txt"; exit 1; fi
-          # the second ref is given the same merge as the branch
-          ref=$(git rev-parse -q --verify "origin/$WITHOUT^{commit}" || git rev-parse -q --verify "$WITHOUT^{commit}") || { echo "no such ref: $WITHOUT" | tee -a "$out/meta.txt"; exit 1; }
-          { echo "without: $WITHOUT"; echo "without_sha: $ref"; echo "branch_sha: $branch_sha"; echo "main_sha: $main_sha"; echo "pkgs: $pkgs"; } >> "$out/meta.txt"
-          [ "$ref" != "$branch_sha" ] || { echo "same commit as the branch" | tee -a "$out/meta.txt"; exit 1; }
-          git checkout -q -f --detach "$ref"
-          git merge --no-edit -q "$main_sha" || { git merge --abort || true; echo "conflict with main" | tee -a "$out/meta.txt"; exit 1; }
-          sed -i 's/^result: .*/result: started, not finished/' "$out/meta.txt"
-          for p in $pkgs; do
-            case $p in
-              ddc-app|ddc-cli|ddc-web-editor) [ -n "$CRATES" ] || continue ;;
-            esac
-            echo "== cargo test -p $p" >> "$log"
-            rc=0; python tools/known_tests.py run "$p" --out "$out" -- --locked >> "$log" 2>&1 || rc=$?; echo "[$p] exit $rc" >> "$log"
-          done
-          if [ -n "$app_filter" ]; then
-            echo "== cargo test -p ddc-app $app_filter" >> "$log"
-            # the filters are words: left unquoted on purpose
-            rc=0; python tools/known_tests.py run ddc-app --out "$out" -- --locked -- $app_filter >> "$log" 2>&1 || rc=$?; echo "[ddc-app filter] exit $rc" >> "$log"
-          fi
-          sed -i 's/^result: .*/result: finished/' "$out/meta.txt"
+        with:
+          name: failures${{ matrix.sfx }}
+          path: with
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: raw-without${{ matrix.sfx }}
+          path: out
       - name: failures without the fix
-        if: ${{ !cancelled() && inputs.without }}
-        continue-on-error: true
         shell: bash
         run: |
-          out="$RUNNER_TEMP/without"; mkdir -p "$out"; cd "$out"
-          touch check.log meta.txt
+          mkdir -p with out; cd out
+          touch check.log meta.txt ../with/check.log
+          [ -s meta.txt ] || echo "result: not run" > meta.txt
+          if [ -f ../with/meta.txt ] && grep -q '^conflict' ../with/meta.txt || ! grep -q "^\[check app\] exit" ../with/check.log; then echo "the branch itself was not tested" | tee -a meta.txt; fi
           for f in failures unfinished_failed timing_failed build_errors; do touch $f.txt; sort -u -o $f.txt $f.txt; done
-          # only tests that ran green with the fix count; a test that did not run there proves nothing
-          touch "$GITHUB_WORKSPACE/check.log"
-          sed -nE 's/^test (.+) \.\.\. ok\r?$/\1/p' "$GITHUB_WORKSPACE/check.log" | sed -E 's/ - should panic$//' | sort -u > green_with_fix.txt
+          sed -nE 's/^test (.+) \.\.\. ok\r?$/\1/p' ../with/check.log | sed -E 's/ - should panic$//' | sort -u > green_with_fix.txt
           comm -12 failures.txt green_with_fix.txt > red_only_without.txt
           { echo "### without the fix"; echo; cat meta.txt; echo; echo "failed tests: $(wc -l < failures.txt), of them green with the fix: $(wc -l < red_only_without.txt)"; echo; head -50 red_only_without.txt; echo; cat build_errors.txt; } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
-        if: ${{ !cancelled() && inputs.without }}
         with:
-          name: failures-without
-          path: ${{ runner.temp }}/without
+          name: failures-without${{ matrix.sfx }}
+          path: out
           retention-days: 7

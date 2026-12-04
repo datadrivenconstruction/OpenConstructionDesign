@@ -89,17 +89,75 @@ jobs:
       - run: python tools/spdx_headers.py
       - run: python tools/readme_paths.py
       - run: python tools/test_known_tests.py
+      - run: python tools/test_ci_archive.py
       - run: python tools/test_ci_skip.py
       - run: python tools/test_preview_tag.py
       - run: python tools/test_set_version.py
       - run: python tools/test_release_notes.py
 
   # The required tests: everything except ddc-gen, the generator tests of tests/generator.txt and
-  # the heavy and timing tests of tests/heavy.txt. tools/ci_shard.py splits ddc-app into shards.
-  test:
-    name: test ${{ matrix.unit.crate }}${{ matrix.unit.shard && format(' {0}', matrix.unit.shard) || '' }} (${{ matrix.os }})
+  # the heavy and timing tests of tests/heavy.txt. Each OS compiles the test binaries once, in two
+  # parallel jobs, every crate with its own features as before (tools/ci_archive.py); the test jobs
+  # download them and only run tests. tools/ci_shard.py cuts ddc-app as before; ddc-cli runs in its build.
+  build:
+    name: ${{ matrix.group.title }} (${{ matrix.os }})
     needs: plan
     if: needs.plan.outputs.done != 'true'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(needs.plan.outputs.os) }}
+        group:
+          - {name: app, title: test ddc-cli and build ddc-app, crates: "ddc-app ddc-cli!"}
+          # link adds the elements.parquet writer and the contract check to the run of ddc-io
+          - {name: libs, title: build libs, crates: "ddc-bridge-proto ddc-model ddc-geom ddc-solver ddc-io+link ddc-render ddc-ui ddc-ai ddc-ops ddc-fem ddc-calc ddc-script ddc-link bigfile-bench"}
+    steps:
+      - uses: actions/checkout@v4
+      - name: toolchain
+        shell: bash
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
+          rustup default "$RUST_TOOLCHAIN"
+      - name: system libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev libfontconfig1-dev mesa-vulkan-drivers
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # one dependency cache per group and OS; the app key is also what branch-check and uq restore
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: test-${{ runner.os == 'Windows' && 'windows-latest' || 'ubuntu-latest' }}-${{ matrix.group.name == 'app' && 'ddc-app' || 'libs' }}
+          cache-workspace-crates: true
+          cache-on-failure: true
+      - name: build
+        shell: bash
+        run: python tools/ci_archive.py build ${{ matrix.group.name }} --out ci-archive --tier fast ${{ matrix.group.crates }}
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: tests-${{ matrix.group.name }}-${{ matrix.os }}
+          path: ci-archive
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 1
+      - name: pictures of failed tests
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-images-${{ matrix.group.name }}-${{ runner.os }}
+          path: target/test-images
+          if-no-files-found: ignore
+
+  test:
+    name: test ${{ matrix.unit.crate }} ${{ matrix.unit.shard }} (${{ matrix.os }})
+    needs: [plan, build]
+    # a red ddc-cli in the build job must not hide the other tests; a missing archive fails here
+    if: ${{ !cancelled() && needs.plan.outputs.done != 'true' }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     strategy:
@@ -107,38 +165,39 @@ jobs:
       matrix:
         os: ${{ fromJSON(needs.plan.outputs.os) }}
         unit:
-          - {crate: ddc-bridge-proto}
-          - {crate: ddc-model}
-          - {crate: ddc-geom}
-          - {crate: ddc-solver}
-          # link adds the elements.parquet writer and the contract check to the run
-          - {crate: ddc-io, features: link}
-          - {crate: ddc-render}
-          - {crate: ddc-ui}
-          - {crate: ddc-ai}
-          - {crate: ddc-ops}
-          - {crate: ddc-fem}
-          - {crate: ddc-calc}
-          - {crate: ddc-cli}
-          - {crate: ddc-script}
-          - {crate: ddc-link}
-          - {crate: bigfile-bench}
-          - {crate: ddc-app, shard: 1/8}
-          - {crate: ddc-app, shard: 2/8}
-          - {crate: ddc-app, shard: 3/8}
-          - {crate: ddc-app, shard: 4/8}
-          - {crate: ddc-app, shard: 5/8}
-          - {crate: ddc-app, shard: 6/8}
-          - {crate: ddc-app, shard: 7/8}
-          - {crate: ddc-app, shard: 8/8}
+          - {crate: ddc-app, group: app, shard: 1/6}
+          - {crate: ddc-app, group: app, shard: 2/6}
+          - {crate: ddc-app, group: app, shard: 3/6}
+          - {crate: ddc-app, group: app, shard: 4/6}
+          - {crate: ddc-app, group: app, shard: 5/6}
+          - {crate: ddc-app, group: app, shard: 6/6}
+          - {crate: libs, group: libs, shard: 1/3}
+          - {crate: libs, group: libs, shard: 2/3}
+          - {crate: libs, group: libs, shard: 3/3}
     steps:
       - uses: actions/checkout@v4
-      - uses: ./.github/actions/crate-test
+      - name: system libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev libfontconfig1-dev mesa-vulkan-drivers
+      - uses: actions/setup-python@v5
         with:
-          crate: ${{ matrix.unit.crate }}
-          shard: ${{ matrix.unit.shard }}
-          features: ${{ matrix.unit.features }}
-          tier: fast
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        with:
+          name: tests-${{ matrix.unit.group }}-${{ matrix.os }}
+          path: ci-archive
+      - name: test shard
+        shell: bash
+        run: python tools/ci_archive.py run ${{ matrix.unit.group }} ${{ matrix.unit.shard }} --dir ci-archive --tier fast
+      - name: pictures of failed tests
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-images-${{ matrix.unit.crate }}-${{ runner.os }}-${{ strategy.job-index }}
+          path: target/test-images
+          if-no-files-found: ignore
 
   # The generator is frozen: its tests run whole and unchanged, and report without blocking.
   generator:
@@ -319,12 +378,12 @@ jobs:
       - if: ${{ !cancelled() }}
         run: python3 tools/closed_deps_check.py
 
-  # The one required check: names, the fast tests, clippy, supply chain and the wasm build.
+  # The one required check: names, the fast tests (build and test), clippy, supply chain and the wasm build.
   # generator, heavy, uq and macos-check report and are not listed.
   gate-ok:
     name: gate ok
     if: always()
-    needs: [plan, names, test, clippy, supply, wasm]
+    needs: [plan, names, build, test, clippy, supply, wasm]
     runs-on: ubuntu-latest
     steps:
       - shell: bash
@@ -335,7 +394,7 @@ jobs:
           # the long jobs are skipped together, and only when plan found the same commit green
           want=success
           if [ "${{ needs.plan.outputs.done }}" = true ]; then want=skipped; echo "already green, see plan"; fi
-          for r in "${{ needs.test.result }}" "${{ needs.clippy.result }}" "${{ needs.wasm.result }}"; do
+          for r in "${{ needs.build.result }}" "${{ needs.test.result }}" "${{ needs.clippy.result }}" "${{ needs.wasm.result }}"; do
             [ "$r" = "$want" ] || { echo "gate: $r"; exit 1; }
           done
 
