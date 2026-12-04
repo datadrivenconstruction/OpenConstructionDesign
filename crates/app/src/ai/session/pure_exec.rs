@@ -152,3 +152,7 @@ mod edit_gaps_tests;
 #[cfg(test)]
 #[path = "create_type_v1_tests.rs"]
 mod create_type_v1_tests;
+
+#[cfg(test)]
+#[path = "read_args_tests.rs"]
+mod read_args_tests;
