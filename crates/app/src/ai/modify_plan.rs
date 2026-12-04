@@ -152,6 +152,8 @@ pub enum ToolAct {
         scope: ddc_model::PartScope,
         driven: ddc_model::Driven,
     },
+    /// Room separators, zones, locks, railings, ramps, keynotes and phases (`cover_cmds`).
+    Cover(super::cover_cmds::CoverOp),
 }
 
 /// A resolved step: every value fixed on the copy, so Apply replays exactly the preview.
@@ -192,6 +194,7 @@ pub enum ToolStep {
         scope: ddc_model::PartScope,
         driven: ddc_model::Driven,
     },
+    Cover(super::cover_cmds::CoverOp),
 }
 
 /// The model target of a plan key; `None` for a category the modify tools do not change.
@@ -504,6 +507,7 @@ pub fn run(m: &mut Model, s: &ToolStep) -> Result<Made, Error> {
             m.set_value_source(table, *id, name, src.as_ref())?;
             Ok(vec![])
         }
+        ToolStep::Cover(op) => super::cover_cmds::run(m, op),
         ToolStep::TimelineFamily { mass, name } => {
             Ok(vec![("comp_family", crate::elem::history::to_family(m, *mass, name)?.0)])
         }
@@ -962,6 +966,7 @@ pub fn compile_tool(
             cx.declared.insert(("comp".to_string(), *inst));
             ToolStep::FamilyPart { inst: *inst, dim: dim.clone(), value: *value, scope: scope.clone(), driven: *driven }
         }
+        ToolAct::Cover(op) => super::cover_cmds::resolve(cx, op)?,
     };
     step(cx, s, out)
 }

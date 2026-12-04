@@ -114,6 +114,14 @@ fn an_edit_is_a_draft_and_apply_is_one_undo_step() {
 /// Edit commands whose Apply is proved in another suite, with the test that proves it.
 const APPLY_ELSEWHERE: &[(&str, &str)] = &[
     ("run_generator", "e2e_ai_create: generate"),
+    ("add_room_separator", "e2e_ai_cover_rooms"),
+    ("edit_zones", "e2e_ai_cover_rooms"),
+    ("lock_param", "e2e_ai_cover_rooms"),
+    ("verify_values", "e2e_ai_cover_rooms"),
+    ("add_railing", "e2e_ai_cover_rooms"),
+    ("add_ramp", "e2e_ai_cover_rooms"),
+    ("edit_keynotes", "e2e_ai_cover_rooms"),
+    ("edit_phases", "e2e_ai_cover_rooms"),
     ("apply_fix", "e2e_ai_flow: Cap::Check"),
     ("define_rule", "e2e_ai_checks"),
     ("ops_propose", "e2e_ai_mcp"),
