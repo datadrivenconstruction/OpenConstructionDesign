@@ -207,7 +207,7 @@ fn table(ui: &mut Ui, a: &EditorApp, s: &mut State, acts: &mut Vec<Act>) {
     }
     let cols = [
         Column::text(&titles[0])
-            .fixed(state_w + CELL_PAD)
+            .fixed(state_w.min(40.0))
             .sortable(false),
         Column::text(&titles[1]).fill(1.0).sortable(false),
     ];
@@ -264,7 +264,6 @@ fn steps(ui: &mut Ui, a: &EditorApp, s: &mut State, n: usize, acts: &mut Vec<Act
             acts.push(Act::Pick(s.pick.map_or(0, |p| (p + 1).min(n - 1))));
             s.reveal = true;
         }
-    });
     let why = match (&picked, gone) {
         (None, _) => Some("erp_revs.pick_first"),
         (_, Some(_)) => Some("erp_revs.not_here"),
@@ -273,6 +272,7 @@ fn steps(ui: &mut Ui, a: &EditorApp, s: &mut State, n: usize, acts: &mut Vec<Act
     if button(ui, a, "erp_revs.show", "erp_revs.show_tip", why) {
         acts.push(Act::Show);
     }
+    });
     if gone.is_some() {
         note(ui, a, &a.sh.cat.t("erp_revs.not_here"));
     }
