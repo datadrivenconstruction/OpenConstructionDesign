@@ -6,7 +6,7 @@ import subprocess
 
 os.makedirs("shots", exist_ok=True)
 EXE = os.path.abspath("target/debug/ddc-app.exe")
-DRAW = "run arch.wall\nat 0,0\nat 6,0\nat 6,4\nat 0,4\nkey escape\nkey escape\nfit\nframes 8\n"
+DRAW = "key escape\nframes 8\nrun arch.wall\nat 0,0\nat 6,0\nat 6,4\nat 0,4\nkey escape\nkey escape\nfit\nframes 8\n"
 LONG = "C-Building_Hospital_North_Wing_Architecture_Existing_Conditions_Revision_0047_final_coordinated.ifc"
 
 
@@ -80,5 +80,5 @@ shot {name}_tasks_list.png
 
 for lang in ("en", "de", "es", "ar"):
     for theme in ("light", "dark"):
-        for size in ("1280x800", "1920x1080"):
+        for size in ("1280x800",):
             run(f"{lang}_{theme}_{size.split('x')[0]}", size, lang, theme)
