@@ -89,8 +89,16 @@ pub fn wheel_nav(touchpad: bool, scroll: egui::Vec2, pinch: f32) -> WheelNav {
 pub fn touchpad_scroll(i: &egui::InputState) -> bool {
     !i.modifiers.command
         && i.events.iter().any(|e| {
-            matches!(e, egui::Event::MouseWheel { unit: egui::MouseWheelUnit::Point, .. })
+            matches!(e, egui::Event::MouseWheel { unit: egui::MouseWheelUnit::Point, delta, .. } if !notch(*delta))
         })
+}
+
+/// A browser reports a mouse wheel in pixels too (Chrome: whole multiples of 100 or 120 per
+/// notch, vertical only); a touchpad sends small, uneven steps.
+fn notch(d: egui::Vec2) -> bool {
+    let y = d.y.abs();
+    let whole = |u: f32| (y / u - (y / u).round()).abs() * u < 0.01;
+    d.x == 0.0 && y >= 100.0 && (whole(100.0) || whole(120.0))
 }
 
 /// Reads this frame's navigation wheel input from egui.
@@ -158,6 +166,29 @@ mod tests {
         assert!(n.pan.y != 0.0 && n.zoom == 1.0, "{n:?}");
         let n = nav_of(egui::MouseWheelUnit::Point, false, Some(1.5));
         assert!(n.zoom > 1.4 && n.pan.y != 0.0, "{n:?}");
+    }
+
+    #[test]
+    fn a_browser_wheel_notch_in_pixels_zooms_and_a_small_step_pans() {
+        let nav = |dy: f32, dx: f32| {
+            let ctx = egui::Context::default();
+            let events = vec![egui::Event::MouseWheel {
+                unit: egui::MouseWheelUnit::Point,
+                delta: egui::vec2(dx, dy),
+                modifiers: egui::Modifiers::NONE,
+            }];
+            let mut out = None;
+            let _ = ctx.run(egui::RawInput { events, ..Default::default() }, |c| out = Some(c.input(read_wheel_nav)));
+            out.unwrap()
+        };
+        for dy in [100.0, -100.0, 120.0, 300.0] {
+            let n = nav(dy, 0.0);
+            assert!(n.pan == egui::Vec2::ZERO && n.zoom != 1.0, "{dy}: {n:?}");
+        }
+        for (dy, dx) in [(4.0, 0.0), (37.0, 0.0), (100.0, 3.0), (101.5, 0.0)] {
+            let n = nav(dy, dx);
+            assert!(n.pan != egui::Vec2::ZERO && n.zoom == 1.0, "{dy}/{dx}: {n:?}");
+        }
     }
 
     #[test]
