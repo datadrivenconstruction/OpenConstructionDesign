@@ -36,7 +36,7 @@ use std::sync::Arc;
 
 type Probe = Result<(), String>;
 /// table -> rowid -> "column=value" cells
-type Dump = BTreeMap<String, BTreeMap<i64, Vec<String>>>;
+pub(super) type Dump = BTreeMap<String, BTreeMap<i64, Vec<String>>>;
 
 /// Steps in the order they run; the names are the probe names of `GAPS`.
 const STEPS: [&str; 10] = [
@@ -123,7 +123,7 @@ fn es<E: std::fmt::Display>(e: E) -> String {
 
 // ---- row dump and diff --------------------------------------------------------------------
 
-fn dump(m: &Model) -> Result<Dump, String> {
+pub(super) fn dump(m: &Model) -> Result<Dump, String> {
     let db = m.sql();
     let names: Vec<String> = {
         let mut st = db

@@ -10,16 +10,11 @@ use crate::editor::Editor;
 use ddc_model::{SrcKind, ValueSrc};
 use serde_json::{json, Value};
 
-fn rows_of(ed: &Editor, table: &str) -> Vec<String> {
-    let mut st = ed.model.sql().prepare(&format!("SELECT * FROM {table} ORDER BY id")).unwrap();
-    let n = st.column_count();
-    let rows = st
-        .query_map([], |r| {
-            let v = (0..n).map(|i| r.get::<_, rusqlite::types::Value>(i));
-            Ok(format!("{:?}", v.collect::<Result<Vec<_>, _>>()?))
-        })
-        .unwrap();
-    rows.map(Result::unwrap).collect()
+/// Every table but the journal: the vertices of a ring live in tables of their own.
+fn rows_of(ed: &Editor, _table: &str) -> super::lifecycle::Dump {
+    let mut d = super::lifecycle::dump(&ed.model).unwrap();
+    d.remove("op");
+    d
 }
 
 fn probe(f: &Family, op: &str, cap: Cap<()>, tool: &str, args: impl Fn(&str) -> Value) -> Result<(), String> {
