@@ -96,6 +96,20 @@ fn an_l_stair_opens_the_flights_and_the_landing_without_double_cutting() {
 }
 
 #[test]
+fn a_spiral_stair_gets_one_round_opening() {
+    let (mut m, l1, l2, slab) = building(3.0);
+    let mut s = StairSpec::straight(l1, l2, (4.0, 4.0), 0.0);
+    s.shape = Shape::Spiral { radius: 1.6, core: 0.1, turn: 5.54 };
+    let stair = m.add_stair(&s).unwrap();
+    let ids = m.cut_stair_well(stair, 0.0).unwrap();
+    assert_eq!(ids.len(), 1, "one opening for all the winders under the floor");
+    let a = ring_area(&m, ids[0]);
+    assert!(a > 3.0 && a < std::f64::consts::PI * 1.6 * 1.6 + 1e-6, "{a}");
+    assert!((area(&m, slab) - (100.0 - a)).abs() < 1e-6);
+    assert!(headroom(&m).map_or(true, |h| h >= 2.0 - 1e-9), "{:?}", headroom(&m));
+}
+
+#[test]
 fn a_stair_with_nothing_over_it_or_a_high_floor_cuts_nothing() {
     // the only slab is 5 m up: a stair to 2 m has more than 2 m of head all along
     let (mut m, l1, _, _) = building(5.0);
