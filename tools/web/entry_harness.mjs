@@ -45,8 +45,37 @@ function page(width) {
   };
   globalThis.matchMedia = () => ({ matches: true }); // a fine pointer
   globalThis.document = {
-    createElement: (tag) => ({ tag, style: {}, attrs: {}, setAttribute(k, v) { this.attrs[k] = v; }, remove() { this.removed = true; } }),
+    createElement: (tag) => ({
+      tag, style: {}, attrs: {}, kids: [], on: {}, textContent: "",
+      setAttribute(k, v) { this.attrs[k] = v; },
+      append(...c) { this.kids.push(...c); },
+      appendChild(c) { this.kids.push(c); },
+      addEventListener(t, f) { this.on[t] = f; },
+      focus() { this.focused = true; },
+      remove() { this.removed = true; },
+    }),
   };
+}
+
+// IndexedDB stand-in: one object store keyed by "project"; requests and transactions answer on a later turn
+function fakeIdb(rows) {
+  const later = (f) => setTimeout(f, 0);
+  const db = {
+    createObjectStore() {},
+    close() {},
+    transaction() {
+      const tx = {};
+      const done = () => later(() => tx.oncomplete?.());
+      const req = (f) => { const r = {}; later(() => { r.result = f(); r.onsuccess?.(); }); done(); return r; };
+      tx.objectStore = () => ({
+        put: (v) => req(() => { rows.set(v.project, v); return v.project; }),
+        get: (k) => req(() => rows.get(k)),
+        delete: (k) => req(() => { rows.delete(k); }),
+      });
+      return tx;
+    },
+  };
+  return { open() { const r = { result: db }; later(() => { r.onupgradeneeded?.(); r.onsuccess?.(); }); return r; } };
 }
 
 function element() {
@@ -63,6 +92,9 @@ async function run(mount, name, width, script, times = {}) {
   page(width);
   for (const k of ["__DDC_REPLY_MS", "__DDC_RETRY_MS", "__DDC_LONGEST_MS"]) globalThis[k] = times[k];
   globalThis.__ddc = { calls: [] };
+  globalThis.__rows = new Map();
+  globalThis.indexedDB = fakeIdb(globalThis.__rows);
+  for (const k of ["__DDC_SNAP_MAX"]) globalThis[k] = times[k];
   const posted = [];
   const el = element();
   const host = { post: (m) => posted.push(m) };
@@ -74,7 +106,8 @@ async function run(mount, name, width, script, times = {}) {
 
 const TIP = "9c1d2e3f-4a5b-4c6d-8e7f-0a1b2c3d4e5f";
 const DRAFT = "5b0c7e21-9d3f-4a8e-b6c1-2f4d8a9e0c13";
-const open = (mode, draft, rows = false) => ({
+const PROJECT = "746402cb-14a8-430c-b3b9-9c6908fa75d7";
+const open = (mode, draft, rows = false, locale = "de") => ({
   bridge: 1, type: "open", project: { id: "746402cb-14a8-430c-b3b9-9c6908fa75d7", name: "Wohnhaus" },
   brief: null, brief_version: null,
   revision: { revision_id: TIP, number: 2, status: "published", files: [
@@ -82,7 +115,7 @@ const open = (mode, draft, rows = false) => ({
     { path: "geometry.glb", role: "geometry", url: "/api/x/geometry.glb", bytes: 20 },
     ...(rows ? [{ path: "elements.parquet", role: "elements", url: "/api/x/elements.parquet", bytes: 40 }] : [])] },
   draft: draft ? { revision_id: DRAFT, parent_revision_id: TIP, updated_at: "2026-11-15T10:42:00Z", element_count: 3 } : null,
-  mode, locale: "de", theme: "light", permissions: { can_edit: mode === "edit", can_accept: false }, ai: { available: true },
+  mode, locale, theme: "light", permissions: { can_edit: mode === "edit", can_accept: false }, ai: { available: true },
 });
 
 async function answerFiles(h, posted, from) {
@@ -296,6 +329,124 @@ out.push(await run(mount, "busy_person", 1400, async ({ h, ed, posted }) => {
   h.unmount();
   return { saves };
 }, { __DDC_LONGEST_MS: 1000 }));
+
+const seed = (o = {}) => ({ v: 1, project: PROJECT, draft: DRAFT, parent: TIP, at: Date.now() - 60000, bytes: new Uint8Array(77), ...o });
+// unsaved work: a local copy goes in before the save leaves, and goes out when the ERP has it
+out.push(await run(mount, "local_copy", 1400, async ({ h, ed, posted, last }) => {
+  h.post(open("edit", true, true));
+  await answerFiles(h, posted, 0);
+  ed.rev = 2; ed.change(2);
+  for (let t = 0; t < 100 && !last("save"); t++) await sleep(50);
+  const rec = globalThis.__rows.get(PROJECT);
+  const during = rec && { v: rec.v, draft: rec.draft, parent: rec.parent, bytes: rec.bytes.length, recent: Date.now() - rec.at < 10000 };
+  h.post({ bridge: 1, type: "save_result", request_id: last("save")?.request_id, ok: true, draft: { revision_id: DRAFT, updated_at: "2026-11-16T10:00:00Z", element_count: 3 } });
+  await sleep(40);
+  const after = globalThis.__rows.has(PROJECT);
+  h.unmount();
+  return { during, after };
+}));
+
+// the ERP does not answer: the copy stays for the next session
+out.push(await run(mount, "local_copy_kept", 1400, async ({ h, ed, posted, last }) => {
+  h.post(open("edit", true, true));
+  await answerFiles(h, posted, 0);
+  ed.rev = 2; ed.change(2);
+  for (let t = 0; t < 100 && !last("save"); t++) await sleep(50);
+  h.post({ bridge: 1, type: "save_result", request_id: last("save")?.request_id, ok: false, error: { code: "network", message: "x" } });
+  await sleep(40);
+  const kept = globalThis.__rows.has(PROJECT);
+  h.unmount();
+  return { kept };
+}));
+
+// a package over the local limit leaves no copy, and drops the old one
+out.push(await run(mount, "local_copy_cap", 1400, async ({ h, ed, posted, last }) => {
+  h.post(open("edit", true, true));
+  await answerFiles(h, posted, 0);
+  globalThis.__rows.set(PROJECT, seed({ at: Date.now() - 1000 }));
+  ed.rev = 2; ed.change(2);
+  for (let t = 0; t < 100 && !last("save"); t++) await sleep(50);
+  const left = globalThis.__rows.has(PROJECT);
+  h.unmount();
+  return { left, saved: !!last("save") };
+}, { __DDC_SNAP_MAX: 50 }));
+
+const dialog = (el) => el.children.find((c) => c.attrs.role === "alertdialog" && !c.removed);
+const pressIn = (box, act) => box.kids.at(-1).kids.find((b) => b.attrs["data-act"] === act).on.click();
+
+async function offer(name, locale, rec, mode = "edit", draft = true) {
+  return run(mount, name, 1400, async ({ h, ed, posted, el }) => {
+    if (rec) globalThis.__rows.set(PROJECT, rec);
+    h.post(open(mode, draft, true, locale));
+    await answerFiles(h, posted, 0);
+    await sleep(30);
+    const box = dialog(el);
+    const views = globalThis.__ddc.calls.filter((c) => c[0] === "set_view_only").map((c) => c[1]);
+    const shown = box && { title: box.kids[0].textContent, body: box.kids[1].textContent, dir: box.attrs.dir, buttons: box.kids[2].kids.map((b) => b.textContent), focused: box.kids[2].kids[0].focused === true, viewOnlyWhileAsking: views.at(-1) };
+    h.unmount();
+    return { shown };
+  });
+}
+
+// the person comes back after a crash: the copy is offered in the page language, nothing is applied unasked
+for (const loc of ["ar", "de", "en", "es", "ja", "ru", "xx"]) out.push(await offer("offer_" + loc, loc, seed()));
+out.push(await offer("offer_none", "en", null));
+out.push(await offer("offer_view", "en", seed(), "view"));
+out.push(await offer("offer_stale", "en", seed({ at: Date.parse("2026-11-15T10:00:00Z") })));
+out.push(await offer("offer_old_layout", "en", seed({ v: 99 })));
+out.push(await offer("offer_expired", "en", seed({ at: Date.now() - 40 * 24 * 3600 * 1000 })));
+
+for (const [name, act] of [["restore", "restore"], ["discard", "discard"]]) {
+  out.push(await run(mount, "answer_" + name, 1400, async ({ h, ed, posted, el, last }) => {
+    globalThis.__rows.set(PROJECT, seed());
+    h.post(open("edit", true, true, "en"));
+    await answerFiles(h, posted, 0);
+    await sleep(30);
+    const loads0 = globalThis.__ddc.calls.filter((c) => c[0] === "load_package").length;
+    pressIn(dialog(el), act);
+    await sleep(30);
+    const calls = globalThis.__ddc.calls;
+    const loaded = calls.filter((c) => c[0] === "load_package").map((c) => c[1]);
+    const views = calls.filter((c) => c[0] === "set_view_only").map((c) => c[1]);
+    const dirty = posted.filter((m) => m.type === "dirty").map((m) => m.dirty);
+    let sent = null;
+    if (act === "restore") {
+      for (let t = 0; t < 100 && !last("save"); t++) await sleep(50);
+      sent = calls.filter((c) => c[0] === "save_package").map((c) => c[2]);
+    }
+    const left = globalThis.__rows.has(PROJECT);
+    const gone = !dialog(el);
+    h.unmount();
+    return { loads0, loaded, views: views.at(-1), dirty, sent, left: act === "discard" ? left : null, gone };
+  }));
+}
+
+// the copy is damaged: the person is told, the copy stays
+out.push(await run(mount, "answer_broken", 1400, async ({ h, ed, posted, el }) => {
+  globalThis.__rows.set(PROJECT, seed());
+  h.post(open("edit", true, true, "de"));
+  await answerFiles(h, posted, 0);
+  await sleep(30);
+  ed.badDraft = true;
+  pressIn(dialog(el), "restore");
+  await sleep(30);
+  const told = el.children.filter((c) => c.attrs.role === "alert" && !c.removed).map((c) => c.textContent);
+  const kept = globalThis.__rows.has(PROJECT);
+  h.unmount();
+  return { told, kept, dirty: posted.filter((m) => m.type === "dirty").length };
+}));
+
+// the tab closes while edits wait: the last state gets its copy at once
+out.push(await run(mount, "pagehide", 1400, async ({ h, ed, posted }) => {
+  h.post(open("edit", true, true));
+  await answerFiles(h, posted, 0);
+  ed.rev = 2; ed.change(2);
+  for (const f of [...listeners]) f({ type: "pagehide" });
+  await sleep(30);
+  const rec = globalThis.__rows.get(PROJECT);
+  h.unmount();
+  return { bytes: rec?.bytes.length ?? null, draft: rec?.draft ?? null };
+}));
 
 for (const r of out) delete r.raw;
 rmSync(dir, { recursive: true, force: true });

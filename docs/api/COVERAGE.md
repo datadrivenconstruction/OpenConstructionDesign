@@ -143,15 +143,15 @@ edit the table, then run that test with `DDC_BLESS_COVERAGE=1`.
 | `ctx.floor.link_unlink` | gap | `m.unlink_boundary_edges` | unlinks slab boundary edges |
 | `ctx.floor.shape` | gap | `m.set_slab_shape` | edits slab shape |
 | `ctx.floor.sketch` | gap | `sketch_mode` | edits slab boundary sketch |
-| `ctx.mep.fitting` | gap |  | no handler registered |
+| `ctx.mep.fitting` | gap |  | insert fitting dialog on the selected run (transition, cap) |
 | `ctx.shaft.clean_outline` | gap | `m.apply_shaft_outline_cleanup` | cleans shaft outline after preview |
 | `ctx.wall.attach` | gap | `m.attach_wall_top` | attaches wall top to roof/level |
 | `ctx.wall.detach` | gap | `m.detach_wall_top` | detaches wall top |
-| `ctx.wall.profile` | gap |  | no handler registered |
+| `ctx.wall.profile` | gap |  | edit wall elevation outline dialog |
 | `data.check` | api | `run_checks` | runs model checks, shows results |
 | `data.clash` | api | `clash` | opens clash window |
 | `data.clash_report` | dialog |  | opens clash window (report) |
-| `data.classify` | gap |  | no handler registered |
+| `data.classify` | gap |  | assign classification codes dialog |
 | `data.compare` | dialog |  | alias of data.compare_version |
 | `data.compare_version` | dialog |  | opens version diff view |
 | `data.export_3mf` | file |  | exports 3MF file |
@@ -304,7 +304,7 @@ edit the table, then run that test with `DDC_BLESS_COVERAGE=1`.
 | `mgr.family_new` | dialog |  | new blank family doc in editor |
 | `mgr.grid` | api | `create_grids` | grid draw tool |
 | `mgr.import_cad` | file |  | opens CAD/project import window |
-| `mgr.import_pdf` | dialog |  | no handler registered; PDF underlay |
+| `mgr.import_pdf` | dialog |  | opens the PDF underlay import form |
 | `mgr.keymap` | dialog |  | key map window |
 | `mgr.level` | api | `create_level` | level window; add or edit level |
 | `mgr.level_delete` | api | `delete_level` | delete current level |
