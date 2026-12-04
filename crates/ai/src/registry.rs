@@ -822,6 +822,22 @@ mod error_size_tests {
     }
 
     #[test]
+    fn the_models_plain_refusals_are_not_internal_failures() {
+        for (text, code) in [
+            ("geometry: ZeroLength { strip: 10 }", "invalid_args"),
+            ("level 2 is still referenced by wall 1, wall 2", "invalid_args"),
+            ("no set s999: a set is the id of an earlier answer", "not_found"),
+            ("number 1,5 is ambiguous: write numbers with a point", "invalid_args"),
+        ] {
+            let v: J = serde_json::from_str(&CmdError::from_text(text).to_text()).unwrap();
+            assert_eq!(v["code"], code, "{text}: {v}");
+            assert_ne!(v["refused"]["code"], "internal", "{text}: {v}");
+        }
+        let v: J = serde_json::from_str(&CmdError::from_text("level 2 is still referenced by wall 1").to_text()).unwrap();
+        assert!(v["hint"].as_str().unwrap().contains("Delete or move"), "{v}");
+    }
+
+    #[test]
     fn a_short_error_reply_is_left_whole() {
         let mut e = CmdError::new(ErrorCode::InvalidArgs, "must be 2..5");
         e.suggested = Some(json!({"n": 3}));
