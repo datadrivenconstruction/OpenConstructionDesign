@@ -95,6 +95,9 @@ jobs:
           if [ -n "${{ inputs.app_filter }}" ]; then
             echo "== cargo test -p ddc-app ${{ inputs.app_filter }}" >> check.log
             rc=0; python tools/known_tests.py run ddc-app --out . -- --locked -- ${{ inputs.app_filter }} >> check.log 2>&1 || rc=$?; echo "[ddc-app filter] exit $rc" >> check.log
+            echo "== cargo test --features link: ddc-app ${{ inputs.app_filter }}, ddc-cli publish" >> check.log
+            rc=0; cargo test --locked -p ddc-app --features link --lib -- ${{ inputs.app_filter }} >> check.log 2>&1 || rc=$?; echo "[link app] exit $rc" >> check.log
+            rc=0; cargo test --locked -p ddc-cli --features link --test publish >> check.log 2>&1 || rc=$?; echo "[link cli] exit $rc" >> check.log
           fi
           echo "== cargo check ddc-app ddc-cli" >> check.log
           rc=0; cargo check -q -p ddc-app -p ddc-cli --tests --locked > check_app.log 2>&1 || rc=$?
