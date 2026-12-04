@@ -16,6 +16,7 @@ pub mod erp;
 pub mod foundation;
 pub mod gen;
 pub mod pick;
+pub mod touch;
 pub mod glb;
 pub mod parts;
 #[cfg(feature = "link")]
