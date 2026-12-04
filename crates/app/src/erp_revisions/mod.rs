@@ -526,7 +526,7 @@ fn demo(a: &mut EditorApp, s: &mut State) {
     if d == "walls" {
         if !DONE.replace(true) {
             let v = ddc_geom::v2;
-            a.ed.commit_walls(vec![(v(0.0, 0.0), (v(6.0, 0.0))), (v(6.0, 0.0), v(6.0, 4.0))]);
+            a.ed.commit_walls(vec![(v(0.0, 0.0), v(6.0, 0.0)), (v(6.0, 0.0), v(6.0, 4.0))]);
         }
         return;
     }

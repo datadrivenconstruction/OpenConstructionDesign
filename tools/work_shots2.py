@@ -29,11 +29,13 @@ def ui(name, body, demo=""):
         print(name, "timeout", flush=True)
 
 
-ui("make", "size 1200x800\nscale 1\nlang en\ntheme light\nfit\nmode wall\nat 0,0\nat 6,0\nat 6,4\nkey escape\n"
-   "frames 4\nsave House.ddc\nshot make.png\n")
+ui("make", "size 1200x800\nscale 1\nlang en\ntheme light\nfit\n"
+   "frames 4\nsave House.ddc\nshot make.png\n", "walls")
 db = sqlite3.connect("shots/House.ddc")
 walls = [r[0] for r in db.execute("SELECT id FROM wall ORDER BY id")]
 print("walls", walls, flush=True)
+if len(walls) != 2:
+    sys.exit("no walls")
 for i, k in zip(walls, KEYS):
     db.execute("DELETE FROM prop WHERE kind='wall' AND ref=? AND key='DDC_Identity.ElementKey'", (i,))
     db.execute("INSERT INTO prop(kind,ref,key,value,unit) VALUES ('wall',?,'DDC_Identity.ElementKey',?,'')", (i, k))
@@ -46,7 +48,7 @@ json.dump({"erp_url": "https://erp.example", "project_id": "00000000-0000-4000-8
 
 def scene(tag, lang, theme, size, demo):
     shutil.copy("shots/House.ddc", f"shots/{tag}.ddc")
-    ui(tag, f"size {size}\nscale 1\nlang {lang}\ntheme {theme}\nopen {tag}.ddc\nframes 6\nrun erp.panel\nframes 30\n"
+    ui(tag, f"size {size}\nscale 1\nlang {lang}\ntheme {theme}\nopen {tag}.ddc\nfit\nframes 6\nrun erp.panel\nframes 30\n"
        f"quiet\nframes 4\nshot {tag}.png\n", demo)
 
 
