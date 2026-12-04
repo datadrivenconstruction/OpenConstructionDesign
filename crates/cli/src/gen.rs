@@ -84,7 +84,7 @@ fn execute(a: &GenArgs, quiet: bool) -> Result<ddc_app::link::gen::Report, Fail>
     let brief: Value = serde_json::from_str(&text).map_err(|e| ("input", format!("{} is not JSON: {e}", a.brief.display()), None))?;
     progress(quiet, "generating");
     // a build that panics is an error of the run, not a crash
-    let res = crate::guarded(|| Ok(generate(&brief, &a.out))).map_err(|e| ("internal", e, None))?;
+    let res = crate::guarded_in("generate", || Ok(generate(&brief, &a.out))).map_err(|e| ("internal", e, None))?;
     res.map_err(|e| {
         let details = match &e {
             GenError::Schema(v) | GenError::Unconfirmed(v) => Some(json!(v)),
