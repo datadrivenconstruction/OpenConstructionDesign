@@ -10,7 +10,7 @@ os.makedirs("shots", exist_ok=True)
 EXE = os.path.abspath("target/debug/ddc-app.exe")
 HOUSE = os.path.abspath("shots/house.ddc").replace("\\", "/")
 BUILD = "ai-demo build\nai-wait 30\n"
-SIZE = "1600x1000"  # at scale 2 the pictures are 3200x2000
+SIZE = "3200x2000"  # the picture size in pixels; at scale 2 the window is 1600x1000 points
 STATES = {
     "build_draft": ("", BUILD + "frames 30\n", None),
     "ext_running": ("H", "ai-demo ext\nwait 2\nframes 12\n", None),
@@ -46,7 +46,7 @@ def run(state):
 
 # the house the AI built and the person applied; the other pictures open copies of it
 go("house", f"size {SIZE}\nscale 1\nlang en\ntheme light\nframes 12\n{BUILD}ai-apply\nframes 20\nsave {HOUSE}\nshot house.png\n")
-with ThreadPoolExecutor(3) as pool:
+with ThreadPoolExecutor(2) as pool:
     list(pool.map(run, STATES))
 for f in os.listdir("shots"):
     if f.startswith("house_") and f.endswith(".ddc"):
