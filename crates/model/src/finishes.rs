@@ -114,6 +114,31 @@ impl Model {
             .collect()
     }
 
+    /// Material of the top layer of the slab of `level` under point `p`.
+    fn slab_surface_at(&self, level: i64, p: (f64, f64)) -> Result<Option<String>, Error> {
+        let mut st = self.db.prepare(
+            "SELECT s.id, (SELECT material FROM slab_type_layer WHERE stype=s.stype ORDER BY pos LIMIT 1) \
+             FROM slab s WHERE s.level=?1 ORDER BY s.id",
+        )?;
+        let slabs: Vec<(i64, Option<String>)> =
+            st.query_map([level], |x| Ok((x.get(0)?, x.get(1)?)))?.collect::<Result<_, _>>()?;
+        let at = ddc_geom::v2(p.0, p.1);
+        let side = |r: &[(f64, f64)]| {
+            let r: Vec<_> = r.iter().map(|q| ddc_geom::v2(q.0, q.1)).collect();
+            ddc_geom::predicates::point_in_ring(at, &r)
+        };
+        for (id, material) in slabs {
+            let rings = crate::slabs::rings(&self.db, id)?;
+            let Some((outer, holes)) = rings.split_first() else { continue };
+            if side(outer) >= 0 && holes.iter().all(|h| side(h) < 0) {
+                if let Some(m) = material.filter(|m| !m.trim().is_empty()) {
+                    return Ok(Some(m));
+                }
+            }
+        }
+        Ok(None)
+    }
+
     /// Adds the missing finish parameters in one undoable step; returns how many were added.
     pub fn ensure_finish_params(&mut self) -> Result<usize, Error> {
         let mut specs = vec![];
@@ -167,13 +192,15 @@ impl Model {
                 continue;
             }
             let mut st = self.db.prepare(
-                "SELECT r.id, r.number, r.name, r.height FROM room r JOIN room_qty q ON q.room=r.id \
+                "SELECT r.id, r.number, r.name, r.height, r.px, r.py FROM room r JOIN room_qty q ON q.room=r.id \
                  WHERE r.level=?1 ORDER BY r.id",
             )?;
-            let rows: Vec<(i64, String, String, f64)> = st
-                .query_map([level], |x| Ok((x.get(0)?, x.get(1)?, x.get(2)?, x.get(3)?)))?
+            let rows: Vec<(i64, String, String, f64, f64, f64)> = st
+                .query_map([level], |x| {
+                    Ok((x.get(0)?, x.get(1)?, x.get(2)?, x.get(3)?, x.get(4)?, x.get(5)?))
+                })?
                 .collect::<Result<_, _>>()?;
-            for (id, number, name, height) in rows {
+            for (id, number, name, height, px, py) in rows {
                 let Some(q) = self.room_quantities(id)? else { continue };
                 let p = text(&purpose, id)?;
                 let kind = p
@@ -187,6 +214,15 @@ impl Model {
                     source = FinishSource::Param;
                 }
                 let [mf, mw, mc] = mine;
+                // no rule names the room (a garage, a porch): the floor shows what its slab is made of
+                let f = if source == FinishSource::Rule
+                    && mf.is_none()
+                    && f == rules()["default"]["floor"].as_str().unwrap_or_default()
+                {
+                    self.slab_surface_at(level, (px, py))?.unwrap_or(f)
+                } else {
+                    f
+                };
                 out.push(RoomFinish {
                     room: id,
                     level,

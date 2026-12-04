@@ -130,6 +130,13 @@ fn category_only() -> Schema {
     obj(vec![("cat", opt(str_()))])
 }
 
+fn list_types() -> Schema {
+    obj(vec![
+        ("cat", opt(str_())),
+        ("offset", opt(desc("Rows to skip: the `next.offset` of the previous page", int()))),
+    ])
+}
+
 fn describe_category() -> Schema {
     obj(vec![("cat", str_())])
 }
@@ -2300,7 +2307,7 @@ static CATALOG: &[ToolSpec] = &[
     read("get_context", "Current view, level, units, selection, model totals and the generated projects with their specs.", no_args),
     read("list_levels", "All levels with ids and elevations.", no_args),
     read("list_materials", "Project materials: name, color, hatch, density, how many element rows use each and the look (library class) each shows in 3D; then the look library (class, colour, texture, roughness, metallic) and how many elements have no look. Use these exact names in layers and materials; an unknown name is flagged on the plan. A name with a class word (steel S355, glulam GL24h, concrete C30/37, asphalt) shows that class; give every element such a material, never leave it empty.", no_args),
-    read("list_types", "Types, optionally of one category.", category_only),
+    read("list_types", "Types, optionally of one category.", list_types),
     read("list_params", "Parameters, optionally of one category.", category_only),
     read("describe_category", "Fields accepted when creating and editing elements of a category.", describe_category),
     read("query_elements", "Find elements. Returns totals and facets first, rows after, and a frozen set id usable as a target.", query_elements),

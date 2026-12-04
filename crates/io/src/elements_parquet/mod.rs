@@ -83,3 +83,28 @@ pub fn key_ok(k: &str) -> bool {
         && c.all(|x| x.is_ascii_alphanumeric() || "._#/:-$".contains(x))
         && k.len() <= 255
 }
+
+/// `k` as a key of the contract that `taken` does not hold: characters outside the grammar become
+/// `_`, a bad first character gets a `k` before it, a taken key gets `#2`, `#3`, ... The same
+/// model gives the same keys, so the export stays comparable.
+pub fn fit_key(k: &str, taken: impl Fn(&str) -> bool) -> String {
+    if key_ok(k) && !taken(k) {
+        return k.to_string();
+    }
+    let mut base: String = k.chars().map(|c| if c.is_ascii_alphanumeric() || "._#/:-$".contains(c) { c } else { '_' }).collect();
+    if !base.chars().next().is_some_and(|f| f.is_ascii_alphanumeric() || f == '_' || f == '$') {
+        base.insert(0, 'k');
+    }
+    base.truncate(240);
+    if !taken(&base) {
+        return base;
+    }
+    let mut n = 2u32;
+    loop {
+        let c = format!("{base}#{n}");
+        if !taken(&c) {
+            return c;
+        }
+        n += 1;
+    }
+}

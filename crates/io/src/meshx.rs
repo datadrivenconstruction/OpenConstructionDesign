@@ -286,6 +286,23 @@ impl MeshSet {
         for (id, _, mesh) in m.mep_meshes(None).map_err(e)? {
             add(&mut out, "mep_run", id, "mep", &mesh, format!("mep {id}"));
         }
+        // footings, braces, trusses and beam systems: one body per member, as the IFC has them
+        for p in m.struct_part_bodies(None).map_err(e)? {
+            let lv = levels.get(&p.level).cloned();
+            let mat = out.material(p.kind, category_rgba(p.kind));
+            let ok = out.push(Part {
+                key: format!("{}:{}.{}", p.kind, p.id, p.part),
+                name: format!("{} {} {}", p.kind, p.id, p.role),
+                category: p.kind.to_string(),
+                level: lv,
+                material: Some(mat),
+                positions: p.mesh.positions.iter().map(|v| [v.x, v.y, v.z]).collect(),
+                triangles: p.mesh.triangles.clone(),
+            });
+            if !ok {
+                failed += 1;
+            }
+        }
         // solids and freeform patches are model bodies too: every mesh export carries them
         crate::exact::model::add_solids(m, &mut out)?;
         if failed > 0 {
