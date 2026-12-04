@@ -9420,6 +9420,234 @@
     },
     {
       "destructive": false,
+      "id": "history_recent",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "limit": {
+            "description": "How many of the newest steps, default 10",
+            "maximum": 50,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "kind": "query",
+      "read_only": true,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "The newest steps of the undo log, newest first: step number, who made it (assistant or person), what it was, and which one undo_step may take back next. The model is not changed.",
+      "surface": "all",
+      "text": "api.cmd.history_recent",
+      "version": 1
+    },
+    {
+      "destructive": true,
+      "id": "undo_step",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "person_step": {
+            "description": "true: take back a step the person made by hand; the reply says whose step it was. Default false: such a step is refused and named",
+            "type": "boolean"
+          },
+          "step": {
+            "description": "The step number from history_recent; only the newest live step can be taken back",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "step"
+        ],
+        "type": "object"
+      },
+      "kind": "edit",
+      "read_only": false,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Plan: take back the newest step of the undo log. By default only a step the assistant applied; a step the person made by hand is refused and named unless person_step is true, and the reply says whose step it was. An external agent's undo waits in its draft for the person's Apply.",
+      "surface": "all",
+      "text": "api.cmd.undo_step",
+      "version": 1
+    },
+    {
+      "destructive": true,
+      "id": "redo_step",
+      "input": {
+        "additionalProperties": false,
+        "properties": {},
+        "required": [],
+        "type": "object"
+      },
+      "kind": "edit",
+      "read_only": false,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Plan: bring back the step the last undo_step took back, while nothing else was done since. An external agent's redo waits in its draft for the person's Apply; a run on a file has no redo.",
+      "surface": "all",
+      "text": "api.cmd.redo_step",
+      "version": 1
+    },
+    {
+      "destructive": false,
       "id": "show_elements",
       "input": {
         "additionalProperties": false,

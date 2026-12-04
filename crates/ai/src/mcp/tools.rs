@@ -212,6 +212,9 @@ mod tests {
         assert_eq!(hints("update_elements"), (false, true));
         assert_eq!(hints("replace_type"), (false, true));
         assert_eq!(hints("create_elements"), (false, false));
+        assert_eq!(hints("history_recent"), (true, false));
+        assert_eq!(hints("undo_step"), (false, true), "an undo overwrites later work");
+        assert_eq!(hints("redo_step"), (false, true));
         assert_eq!(hints(OPS_PROPOSE), (false, false));
         assert_eq!(hints("delete_elements"), (false, true));
         assert_eq!(hints("discard_option"), (false, true));
