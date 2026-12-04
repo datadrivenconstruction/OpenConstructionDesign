@@ -160,7 +160,14 @@ pub(super) fn stairs(
                     };
                 let mut args = vec![s(NONE), r(ppl), pds, s(NONE)];
                 args.extend(rest);
-                kids.push(c.rooted(class, &format!("{kind}/{k}"), id, &label, &args));
+                let kid = c.rooted(class, &format!("{kind}/{k}"), id, &label, &args);
+                if class == "IFCSTAIRFLIGHT" {
+                    let vol = part.volume().abs();
+                    let q = [("GrossVolume", 2, vol), ("NetVolume", 2, vol)];
+                    let key = format!("{kind}-qto{k}");
+                    super::qto(c, g, &key, id, "Qto_StairFlightBaseQuantities", kid, &q);
+                }
+                kids.push(kid);
             }
             c.rel("IFCRELAGGREGATES", "stair-parts", id, &[r(ent), list(&kids)]);
             all.extend(kids);
