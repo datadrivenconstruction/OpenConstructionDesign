@@ -39,6 +39,8 @@ pub struct MepBuild {
     pub holes: Vec<(i64, Vec<(f64, f64)>)>,
     /// Circuits; their `system` field is replaced by the reference.
     pub circuits: Vec<(Option<SysRef>, CircuitSpec)>,
+    /// Systems by name whose kind the build may change: only ones the caller made itself.
+    pub retype: BTreeSet<String>,
 }
 
 /// What a build made, by table, in order: systems, openings, runs, circuits. A standing run
@@ -93,7 +95,17 @@ impl Model {
             for (name, kind) in &b.systems {
                 match have.iter().find(|s| &s.name == name) {
                     Some(s) if s.kind == *kind => sys.push(s.id),
-                    Some(_) => return invalid(format!("system {name} is of another kind")),
+                    Some(s) if b.retype.contains(name) => {
+                        m.retype_mep_system(s.id, *kind)?;
+                        sys.push(s.id);
+                    }
+                    Some(s) => {
+                        return invalid(format!(
+                            "system {name} is {} in the model, not {}: rename one of them",
+                            s.kind.name(),
+                            kind.name()
+                        ))
+                    }
                     None => {
                         let id = m.add_mep_system(name, *kind)?;
                         out.systems.push(id);
