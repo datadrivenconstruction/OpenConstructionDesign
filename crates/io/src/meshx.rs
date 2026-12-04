@@ -633,7 +633,8 @@ pub(crate) mod tests {
             web_type: ty,
         })
         .unwrap();
-        m.add_beam_system(&BeamSystemSpec {
+        let sys = m
+            .add_beam_system(&BeamSystemSpec {
             level: l,
             member_type: ty,
             ring: vec![(0.0, 0.0), (6.0, 0.0), (6.0, 4.0), (0.0, 4.0)],
@@ -650,7 +651,8 @@ pub(crate) mod tests {
         let (set, _) = MeshSet::from_model(&m).unwrap();
         let of = |c: &str| set.parts.iter().filter(|p| p.category == c).count();
         assert_eq!(of("truss"), 17);
-        assert!(of("beam_system") >= 2, "joists: {}", of("beam_system"));
+        assert_eq!(of("beam_system"), m.struct_parts("beam_system", sys).unwrap().len());
+        assert!(of("beam_system") >= 2);
         assert!(set.parts.iter().all(|p| p.level.as_deref() == Some("L0")));
         let keys: HashSet<&String> = set.parts.iter().map(|p| &p.key).collect();
         assert_eq!(keys.len(), set.parts.len(), "keys are unique");

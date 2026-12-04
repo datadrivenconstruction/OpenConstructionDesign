@@ -11,7 +11,7 @@ use rusqlite::types::Value;
 use sha2::{Digest, Sha256};
 
 use super::measure::{MeasureMap, Shell};
-use super::{fit_key, ElementRow, Note};
+use super::{key_ok, ElementRow, Note};
 use crate::takeoff::{f, has_table, i, run, s};
 
 /// Hash of an element without geometry.
@@ -459,17 +459,13 @@ pub fn collect_with(m: &mut Model, geo: &GeoMap, meas: &MeasureMap) -> Result<Co
 
     macro_rules! push {
         ($row:expr, $table:expr, $id:expr) => {{
-            let mut row: ElementRow = $row;
-            let fit = fit_key(&row.key, |k| seen.contains_key(k));
-            if fit != row.key {
-                out.notes.push(Note {
-                    key: fit.clone(),
-                    field: "key",
-                    what: format!("{} {}: key '{}' is not a unique key of the contract; written as '{fit}'", $table, $id, row.key),
-                });
-                row.key = fit;
+            let row: ElementRow = $row;
+            if !key_ok(&row.key) {
+                return Err(format!("{} {}: key '{}' is not in the contract grammar", $table, $id, row.key));
             }
-            seen.insert(row.key.clone(), ($table.to_string(), $id));
+            if let Some((t, n)) = seen.insert(row.key.clone(), ($table.to_string(), $id)) {
+                return Err(format!("key '{}' names both {t} {n} and {} {}", row.key, $table, $id));
+            }
             out.rows.push(row);
         }};
     }
