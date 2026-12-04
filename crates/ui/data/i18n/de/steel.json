@@ -9,6 +9,8 @@
  "steel.type.purlin_cleat": "Pfettenanschluss",
  "steel.type.stair_stringer": "Treppenwangen-Anschluss",
  "steel.type.sphere_node": "Kugelknoten",
+ "steel.type.birdsmouth": "Sparrenklaue",
+ "steel.type.beam_notch": "Balkenausklinkung",
  "steel.role.plate": "Blech",
  "steel.role.stiffener": "Steife",
  "steel.role.gusset": "Knotenblech",

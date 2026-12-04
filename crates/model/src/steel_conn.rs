@@ -304,6 +304,57 @@ fn parts_of(db: &Connection, conn: i64) -> Result<Vec<(i64, i64)>, Error> {
     Ok(r.collect::<Result<_, _>>()?)
 }
 
+/// Whether a birdsmouth or notch connection exists: members then carry cuts.
+pub(crate) fn timber_cuts_exist(db: &Connection) -> Result<bool, Error> {
+    Ok(db
+        .prepare_cached("SELECT EXISTS(SELECT 1 FROM steel_conn WHERE kind IN ('birdsmouth','beam_notch'))")?
+        .query_row([], |r| r.get(0))?)
+}
+
+/// Cuts of the birdsmouth and notch connections, made in the members as they are now: the body
+/// is cut, the removed volume goes into the member's joint deduction. A connection that does not
+/// build now (the members moved apart) cuts nothing; the sync of connections reports it.
+pub(crate) fn apply_timber_cuts(db: &Connection, built: &mut [Built]) -> Result<(), Error> {
+    if !timber_cuts_exist(db)? {
+        return Ok(());
+    }
+    let ids: Vec<i64> = db
+        .prepare_cached("SELECT id FROM steel_conn WHERE kind IN ('birdsmouth','beam_notch') ORDER BY id")?
+        .query_map([], |r| r.get(0))?
+        .collect::<Result<_, _>>()?;
+    let mut work: Vec<(usize, ddc_geom::csg::Body)> = vec![];
+    {
+        let idx = index(built);
+        let at: HashMap<(&str, i64), usize> =
+            built.iter().enumerate().map(|(i, b)| ((b.kind, b.id), i)).collect();
+        for id in ids {
+            for row in rows_each(db, Some(id))? {
+                let Ok((_, s)) = row else { continue };
+                let Ok((c, _)) = build_on(&idx, &s) else { continue };
+                for cut in &c.cuts {
+                    let Some((kind, mid)) = s.members.get(cut.member) else { continue };
+                    if let Some(&i) = at.get(&(kind.as_str(), *mid)) {
+                        work.push((i, cut.body()));
+                    }
+                }
+            }
+        }
+    }
+    for (i, cutter) in work {
+        let b = &mut built[i];
+        let host = ddc_geom::csg::Body::from_mesh(&b.mesh(), 0);
+        let net = host.subtract(&cutter, ddc_geom::Tol::default());
+        let gone = host.volume() - net.volume();
+        // a boolean that failed or removed nothing leaves the member as it is
+        if net.is_empty() || gone <= 1e-12 || gone > host.volume() {
+            continue;
+        }
+        b.cut += gone;
+        b.cut_mesh = Some(net.to_mesh());
+    }
+    Ok(())
+}
+
 thread_local! {
     static REBUILT: Cell<u64> = const { Cell::new(0) };
 }

@@ -581,7 +581,7 @@ fn words_lang(what: &str) -> Schema {
 }
 
 /// Connection type keys of the catalogue (steel, timber, concrete, mixed), plus `auto`.
-const STEEL_TYPES: [&str; 16] = [
+const STEEL_TYPES: [&str; 18] = [
     "auto",
     "base_plate",
     "pinned",
@@ -598,6 +598,8 @@ const STEEL_TYPES: [&str; 16] = [
     "half_lap",
     "mortise_tenon",
     "dowel_seat",
+    "birdsmouth",
+    "beam_notch",
 ];
 
 fn connect_members() -> Schema {
@@ -617,7 +619,7 @@ fn connect_members() -> Schema {
                 "column:ID / beam:ID in type order: base_plate column; pinned, rigid_end_plate \
                  support then beam; splices lower/first then upper/second; truss_gusset chord \
                  then webs; bracing_gusset host(s) then braces; purlin_cleat rafter then purlin; \
-                 stair_stringer support then stringer; sphere_node all members; post_cap post then beam on it; beam_bracket and mortise_tenon support then member; half_lap the two members; dowel_seat (concrete) support then seated beam. Omit for bulk",
+                 stair_stringer support then stringer; sphere_node all members; post_cap post then beam on it; beam_bracket and mortise_tenon support then member; half_lap the two members; dowel_seat (concrete) support then seated beam; birdsmouth rafter then the plate or purlin it rests on; beam_notch beam then the post that enters it. Omit for bulk",
                 arr(str_()),
             )),
         ),
@@ -2394,7 +2396,7 @@ static CATALOG: &[ToolSpec] = &[
          Connections are not checked by analysis.",
         connect_members,
     )
-    .at_version(3),
+    .at_version(4),
     // modify tools: the same model calls as the ribbon's Modify tab, one plan item each
     propose("move_elements", "Plan: move a target by an offset in metres; hosted doors and windows slide along their wall only.", move_elements).plan_item().with_effect(Effect::Overwrites),
     propose("copy_elements", "Plan: copy a target once per offset in metres. `created` lists the copies.", copy_elements).plan_item().at_version(2),
@@ -2454,7 +2456,7 @@ static CATALOG: &[ToolSpec] = &[
     propose("route_mep", "Plan: route a whole network from a source to target connectors. The router keeps clear of structure and other runs, cuts sleeves and slab holes, gives drains their fall, sizes every piece by flow and adds the fittings. Replies with the metrics of three variants. State the intent: never hand-place points. Air ducts: friction_pa_m sizes by equal friction and the metrics carry the critical path loss.", route_mep).at_version(3),
     propose("supply_fixtures", "Plan: cold water, hot water and waste from a riser group to every plumbing fixture of a level or room, as one item.", supply_fixtures),
     propose("power_devices", "Plan: feed devices (sockets, lights, switches) from a panel: conduits routed, devices grouped into circuits within the breaker, voltage drop checked. Replies with the circuits.", power_devices),
-    read("suggest_connections", "Typed connections for members (any material: steel, timber, concrete, mixed), the selection or a level: topology (base, embedded, bearing, end_to_face, hanger, end_to_end, crossing, bracing), the family and params connect_members takes, and the reason. Monolithic concrete nodes come with type null and say why.", suggest_connections),
+    read("suggest_connections", "Typed connections for members (any material: steel, timber, concrete, mixed), the selection or a level: topology (base, embedded, bearing, end_to_face, hanger, end_to_end, crossing, bracing), the family and params connect_members takes, and the reason. Monolithic concrete nodes come with type null and say why.", suggest_connections).at_version(2),
     read("check_connections", "Rule findings of placed connections (ids, a level or all) or of one proposed connection (type, members, params): bolt and fastener spacing, end and edge distances (EN 1993-1-8, EN 1995-1-1, concrete minimums), plate thickness against fastener size and clashes, each with rule, severity, part and a hint to fix it. Geometry only, no force check.", check_connections),
     propose("mate_connectors", MATE_CONNECTORS_HELP, mate_connectors).plan_item().with_effect(Effect::Overwrites),
     read("panel_schedule", "Circuits of a panel: devices, load, current, breaker, cable, length, voltage drop and findings, with totals and a table in the person's language.", panel_schedule).at_version(2),

@@ -21,6 +21,7 @@ pub mod part;
 pub mod schedule;
 mod shear;
 mod sphere;
+mod timber_cut;
 pub mod hier;
 pub mod hier_check;
 pub mod hier_render;
@@ -103,10 +104,14 @@ pub enum ConnKind {
     MortiseTenon,
     /// Precast concrete seat: bearing pad and dowel bars on a column top or a corbel.
     DowelSeat,
+    /// Rafter notched where it rests on a plate or purlin: seat and heel cut in the rafter.
+    Birdsmouth,
+    /// Beam notched where a post enters it.
+    BeamNotch,
 }
 
 impl ConnKind {
-    pub const ALL: [ConnKind; 15] = [
+    pub const ALL: [ConnKind; 17] = [
         ConnKind::BasePlate,
         ConnKind::Pinned,
         ConnKind::RigidEndPlate,
@@ -122,6 +127,8 @@ impl ConnKind {
         ConnKind::HalfLap,
         ConnKind::MortiseTenon,
         ConnKind::DowelSeat,
+        ConnKind::Birdsmouth,
+        ConnKind::BeamNotch,
     ];
 
     pub fn key(self) -> &'static str {
@@ -141,6 +148,8 @@ impl ConnKind {
             ConnKind::HalfLap => "half_lap",
             ConnKind::MortiseTenon => "mortise_tenon",
             ConnKind::DowelSeat => "dowel_seat",
+            ConnKind::Birdsmouth => "birdsmouth",
+            ConnKind::BeamNotch => "beam_notch",
         }
     }
 
@@ -162,7 +171,9 @@ impl ConnKind {
             | ConnKind::BeamBracket
             | ConnKind::HalfLap
             | ConnKind::MortiseTenon
-            | ConnKind::DowelSeat => (2, 2),
+            | ConnKind::DowelSeat
+            | ConnKind::Birdsmouth
+            | ConnKind::BeamNotch => (2, 2),
             ConnKind::TrussGusset => (2, 8),
             ConnKind::BracingGusset => (2, 5),
             ConnKind::SphereNode => (2, 16),
@@ -186,6 +197,8 @@ impl ConnKind {
             ConnKind::HalfLap => "the two lapped members",
             ConnKind::MortiseTenon => "support with the mortise, member with the tenon",
             ConnKind::DowelSeat => "supporting column or girder, seated beam",
+            ConnKind::Birdsmouth => "rafter, plate or purlin it rests on",
+            ConnKind::BeamNotch => "beam, post that enters it",
         }
     }
 
@@ -393,6 +406,24 @@ pub struct Conn {
     pub pins: Vec<Pin>,
     /// Material class of each joined member (steel when the params do not say).
     pub mats: Vec<Mat>,
+    /// Cuts the connection makes in its members (timber joints).
+    pub cuts: Vec<Cut>,
+}
+
+/// What a member loses at a joint: the prism of `ring` (a planar outline) pushed along `d`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Cut {
+    /// Index of the member in the order the connection was built with.
+    pub member: usize,
+    pub ring: Vec<V3>,
+    pub d: V3,
+}
+
+impl Cut {
+    /// The removed volume as a closed body.
+    pub fn body(&self) -> crate::csg::Body {
+        crate::mass::prism(&self.ring, self.d)
+    }
 }
 
 impl ConnKind {
@@ -451,6 +482,8 @@ pub fn build(kind: ConnKind, members: &[Member], p: &Params) -> Result<Conn, Con
         ConnKind::HalfLap => joinery::half_lap(&mut k, &bars[0], &bars[1])?,
         ConnKind::MortiseTenon => joinery::mortise(&mut k, &bars[0], &bars[1])?,
         ConnKind::DowelSeat => joinery::dowel_seat(&mut k, &bars[0], &bars[1])?,
+        ConnKind::Birdsmouth => timber_cut::birdsmouth(&mut k, &bars[0], &bars[1])?,
+        ConnKind::BeamNotch => timber_cut::beam_notch(&mut k, &bars[0], &bars[1])?,
     }
     Ok(k.finish())
 }

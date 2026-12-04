@@ -29,6 +29,7 @@ fn conn_with(holes: Vec<(crate::math::V2, f64)>) -> Conn {
         trims: vec![],
         pins: vec![],
         mats: vec![],
+        cuts: vec![],
     }
 }
 

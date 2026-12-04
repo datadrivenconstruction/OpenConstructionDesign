@@ -9,6 +9,8 @@
  "steel.type.purlin_cleat": "مثبّت الشدّادة",
  "steel.type.stair_stringer": "وصلة عارضة الدرج",
  "steel.type.sphere_node": "عقدة كروية",
+ "steel.type.birdsmouth": "حز الرافدة",
+ "steel.type.beam_notch": "حز الجائز",
  "steel.role.plate": "لوح",
  "steel.role.stiffener": "مقوّي",
  "steel.role.gusset": "لوح تقوية",

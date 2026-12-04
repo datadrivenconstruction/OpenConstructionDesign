@@ -14,6 +14,8 @@
   "steel.type.half_lap": "Half-lap",
   "steel.type.mortise_tenon": "Mortise and tenon",
   "steel.type.dowel_seat": "Dowel seat",
+  "steel.type.birdsmouth": "Birdsmouth",
+  "steel.type.beam_notch": "Beam notch",
   "steel.role.screw": "Screw",
   "steel.role.dowel": "Dowel",
   "steel.role.corbel": "Corbel",

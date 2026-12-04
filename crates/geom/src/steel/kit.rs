@@ -23,6 +23,7 @@ pub(super) struct Kit {
     pub trims: Vec<Trim>,
     pub pins: Vec<super::Pin>,
     pub mats: Vec<super::Mat>,
+    pub cuts: Vec<super::Cut>,
 }
 
 impl Kit {
@@ -46,6 +47,7 @@ impl Kit {
             trims: vec![],
             pins: vec![],
             mats: p.mat.clone().unwrap_or_default(),
+            cuts: vec![],
         })
     }
 
@@ -59,6 +61,7 @@ impl Kit {
             trims: self.trims,
             pins: self.pins,
             mats: self.mats,
+            cuts: self.cuts,
         }
     }
 

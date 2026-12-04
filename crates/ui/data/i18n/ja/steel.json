@@ -9,6 +9,8 @@
  "steel.type.purlin_cleat": "母屋クリート",
  "steel.type.stair_stringer": "階段ささら桁接合部",
  "steel.type.sphere_node": "球状節点",
+ "steel.type.birdsmouth": "垂木の鳥の口",
+ "steel.type.beam_notch": "梁の欠き込み",
  "steel.role.plate": "プレート",
  "steel.role.stiffener": "補剛材",
  "steel.role.gusset": "ガセットプレート",

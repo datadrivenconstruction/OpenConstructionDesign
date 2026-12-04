@@ -14,6 +14,8 @@
  "steel.type.half_lap": "Врубка вполдерева",
  "steel.type.mortise_tenon": "Шип и гнездо",
  "steel.type.dowel_seat": "Опирание на штыри",
+ "steel.type.birdsmouth": "Зарубка стропила",
+ "steel.type.beam_notch": "Вырез в балке",
  "steel.role.screw": "Шуруп",
  "steel.role.dowel": "Нагель",
  "steel.role.corbel": "Консоль",

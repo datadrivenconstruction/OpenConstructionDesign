@@ -737,6 +737,7 @@ pub(crate) fn brace_members(db: &Connection) -> Result<Vec<Built>, Error> {
                 m: line_member(sh, a, b, s.rotation, Just::Center),
                 cut: 0.0,
                 structural: true,
+                cut_mesh: None,
             })
         })
         .collect())

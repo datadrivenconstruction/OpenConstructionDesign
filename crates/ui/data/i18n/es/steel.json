@@ -9,6 +9,8 @@
  "steel.type.purlin_cleat": "Cartela de correa",
  "steel.type.stair_stringer": "Unión de zanca de escalera",
  "steel.type.sphere_node": "Nudo esférico",
+ "steel.type.birdsmouth": "Muesca de cabio",
+ "steel.type.beam_notch": "Muesca de viga",
  "steel.role.plate": "Placa",
  "steel.role.stiffener": "Rigidizador",
  "steel.role.gusset": "Placa de unión",

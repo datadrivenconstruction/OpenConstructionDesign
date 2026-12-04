@@ -264,6 +264,15 @@ pub(crate) struct Built {
     pub m: Member,
     pub cut: f64,
     pub structural: bool,
+    /// The body after the timber joints that cut it (`steel_conn` birdsmouth, notch); None when none does.
+    pub cut_mesh: Option<Mesh>,
+}
+
+impl Built {
+    /// The member's solid with its joint cuts.
+    pub(crate) fn mesh(&self) -> Mesh {
+        self.cut_mesh.clone().unwrap_or_else(|| self.m.mesh())
+    }
 }
 
 fn types(db: &Connection) -> Result<HashMap<i64, (Shape, String)>, Error> {
@@ -586,6 +595,7 @@ pub(crate) fn build_all(db: &Connection) -> Result<Vec<Built>, Error> {
             m: column_member(sh, &s, &lv),
             cut: 0.0,
             structural: s.structural,
+            cut_mesh: None,
         });
     }
     let mut st = db.prepare(&format!("{BEAM_SEL} ORDER BY id"))?;
@@ -602,9 +612,11 @@ pub(crate) fn build_all(db: &Connection) -> Result<Vec<Built>, Error> {
             m: beam_member(sh, s, &lv),
             cut: 0.0,
             structural: true,
+            cut_mesh: None,
         });
     }
     resolve_joins(&mut out, &beams);
+    crate::steel_conn::apply_timber_cuts(db, &mut out)?;
     Ok(out)
 }
 
@@ -1240,7 +1252,7 @@ impl Model {
     pub fn member_meshes(&self) -> Result<Vec<(&'static str, i64, i64, Mesh)>, Error> {
         Ok(build_all(&self.db)?
             .into_iter()
-            .map(|b| (b.kind, b.id, b.level, b.m.mesh()))
+            .map(|b| (b.kind, b.id, b.level, b.mesh()))
             .collect())
     }
 
@@ -1254,7 +1266,7 @@ pub(crate) fn member_mesh_db(db: &Connection, kind: &str, id: i64) -> Result<Mes
     build_all(db)?
         .into_iter()
         .find(|b| b.kind == kind && b.id == id)
-        .map(|b| b.m.mesh())
+        .map(|b| b.mesh())
         .ok_or_else(|| Error::Invalid(format!("no such {kind} {id}")))
 }
 

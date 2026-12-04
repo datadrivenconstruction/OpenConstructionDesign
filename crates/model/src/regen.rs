@@ -220,6 +220,7 @@ impl MemberRec {
             m: self.m.clone(),
             cut: self.join_cut,
             structural: self.structural,
+            cut_mesh: None,
         }
     }
     fn key(&self) -> (&'static str, i64) {
@@ -306,6 +307,8 @@ pub(crate) struct Index {
     slabs: Option<HashMap<i64, SlabBox>>,
     levels: HashMap<i64, LevelCache>,
     members: Vec<MemberRec>,
+    /// A birdsmouth or notch connection existed at the last regeneration (members carry cuts).
+    timber: bool,
 }
 
 #[derive(Clone, Copy)]
@@ -369,6 +372,7 @@ impl Index {
             .map(|r| (r.polys.0, LevelCache::new(r)))
             .collect();
         self.members = members;
+        self.timber = crate::steel_conn::timber_cuts_exist(db)?;
         Ok(())
     }
 }
@@ -586,6 +590,10 @@ impl Plan {
                 "steel_conn" => p.conns.extend(ids),
                 _ => return Ok(None),
             }
+        }
+        // a connection that cuts its members changes their bodies and quantities
+        if !p.conns.is_empty() && (idx.timber || crate::steel_conn::timber_cuts_exist(db)?) {
+            members = true;
         }
         for o in openings {
             let now = one(db, "SELECT wall FROM opening WHERE id=?1", o)?;
@@ -870,6 +878,9 @@ fn run(db: &Connection, mut p: Plan, idx: &mut Index) -> Result<Inv, Error> {
             Some(v) => map.insert(id, v),
             None => map.remove(&id),
         };
+    }
+    if !p.conns.is_empty() {
+        idx.timber = crate::steel_conn::timber_cuts_exist(db)?;
     }
     if let Some(m) = p.members {
         idx.members = m;

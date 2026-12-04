@@ -149,7 +149,7 @@ impl Model {
                 // a cut that fails (broken cutter history) shows the element uncut
                 let mesh = match is_cut(k, b.id).then(|| self.joined_body(k, b.id)) {
                     Some(Ok(j)) => j.to_mesh(),
-                    _ => b.m.mesh(),
+                    _ => b.mesh(),
                 };
                 out.push((b.kind, b.id, mesh, None));
             }

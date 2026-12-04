@@ -10476,7 +10476,7 @@
             "type": "integer"
           },
           "members": {
-            "description": "column:ID / beam:ID in type order: base_plate column; pinned, rigid_end_plate support then beam; splices lower/first then upper/second; truss_gusset chord then webs; bracing_gusset host(s) then braces; purlin_cleat rafter then purlin; stair_stringer support then stringer; sphere_node all members; post_cap post then beam on it; beam_bracket and mortise_tenon support then member; half_lap the two members; dowel_seat (concrete) support then seated beam. Omit for bulk",
+            "description": "column:ID / beam:ID in type order: base_plate column; pinned, rigid_end_plate support then beam; splices lower/first then upper/second; truss_gusset chord then webs; bracing_gusset host(s) then braces; purlin_cleat rafter then purlin; stair_stringer support then stringer; sphere_node all members; post_cap post then beam on it; beam_bracket and mortise_tenon support then member; half_lap the two members; dowel_seat (concrete) support then seated beam; birdsmouth rafter then the plate or purlin it rests on; beam_notch beam then the post that enters it. Omit for bulk",
             "items": {
               "type": "string"
             },
@@ -10509,7 +10509,9 @@
               "beam_bracket",
               "half_lap",
               "mortise_tenon",
-              "dowel_seat"
+              "dowel_seat",
+              "birdsmouth",
+              "beam_notch"
             ],
             "type": "string"
           },
@@ -10583,7 +10585,7 @@
       "summary": "Plan: steel connections as real plates, bolts and welds from the catalogue, sized to the sections and angles and rebuilt when a section changes. Name members with a type, or omit members for every free node of the type (auto: all types) at a level. Connections are not checked by analysis.",
       "surface": "all",
       "text": "api.cmd.connect_members",
-      "version": 3
+      "version": 4
     },
     {
       "destructive": true,
@@ -18461,7 +18463,7 @@
       "summary": "Typed connections for members (any material: steel, timber, concrete, mixed), the selection or a level: topology (base, embedded, bearing, end_to_face, hanger, end_to_end, crossing, bracing), the family and params connect_members takes, and the reason. Monolithic concrete nodes come with type null and say why.",
       "surface": "all",
       "text": "api.cmd.suggest_connections",
-      "version": 1
+      "version": 2
     },
     {
       "destructive": false,
@@ -18512,7 +18514,9 @@
               "beam_bracket",
               "half_lap",
               "mortise_tenon",
-              "dowel_seat"
+              "dowel_seat",
+              "birdsmouth",
+              "beam_notch"
             ],
             "type": "string"
           }
