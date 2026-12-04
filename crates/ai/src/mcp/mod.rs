@@ -117,6 +117,9 @@ pub struct McpCall {
     pub gate: CallGate,
     /// The calling agent's language for refusal texts (`refusal::langs`), not the editor's.
     pub lang: &'static str,
+    /// The person's own panel sends this call, not an agent: only then may it reach the generator
+    /// tools while `ai.generator_tools` is off.
+    pub person: bool,
 }
 
 impl McpCall {
@@ -133,7 +136,18 @@ impl McpCall {
             reply,
             gate: CallGate::open(),
             lang: "en",
+            person: false,
         }
+    }
+
+    /// A call of the person's own panel (the rules window), which is no AI request.
+    pub fn by_person(
+        client: impl Into<String>,
+        name: impl Into<String>,
+        args: J,
+        reply: mpsc::Sender<ToolOutcome>,
+    ) -> Self {
+        McpCall { person: true, ..McpCall::new(client, name, args, reply) }
     }
 }
 

@@ -61,7 +61,13 @@ impl Core {
     pub(super) fn on_mcp(&mut self, call: McpCall) {
         let out = if call.gate.start() {
             let actor = format!("{ACTOR_PREFIX}{}", fmt::text(&call.client));
-            let out = self.agent_outcome(&call.name, &call.args, &actor, Caller::Agent);
+            let out = if call.person || ddc_ai::toolset::tool_on(&call.name) {
+                self.agent_outcome(&call.name, &call.args, &actor, Caller::Agent)
+            } else {
+                // an agent builds through the editor tools; the generator is for people without AI
+                let shown: String = call.name.chars().filter(|c| !c.is_control()).take(registry::MAX_SHOWN_ID).collect();
+                CmdError::new(ErrorCode::UnknownCommand, format!("unknown tool: {shown}")).outcome()
+            };
             registry::ensure_coded_in(out, call.lang)
         } else {
             not_run(

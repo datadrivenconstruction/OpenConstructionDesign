@@ -20,4 +20,5 @@ mod e2e_ai_plant;
 mod e2e_ai_sheet_eye;
 mod e2e_ai_steel;
 mod e2e_ai_tool_fuzz;
+mod e2e_ai_tools_only;
 mod plant_run_site;

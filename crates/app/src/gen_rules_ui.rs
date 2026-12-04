@@ -683,7 +683,7 @@ fn send_next(a: &mut EditorApp, w: &mut Win) {
     }
     let (name, args) = w.queue.remove(0);
     let (tx, rx) = mpsc::channel();
-    let call = McpCall::new(CLIENT, name, args, tx);
+    let call = McpCall::by_person(CLIENT, name, args, tx);
     crate::ai::session::with_session(|s| {
         if let Some(u) = s.as_mut() {
             u.mcp_call(&a.ed, call, None);

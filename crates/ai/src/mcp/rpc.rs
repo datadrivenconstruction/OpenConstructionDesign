@@ -317,6 +317,7 @@ fn run_tool(shared: &Shared, client: String, name: String, args: J, lang: &'stat
             reply: tx,
             gate: gate.clone(),
             lang,
+            person: false,
         })
         .is_err()
     {
