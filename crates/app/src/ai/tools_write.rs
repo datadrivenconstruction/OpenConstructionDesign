@@ -533,7 +533,8 @@ fn new_elem(c: &Core, cat: &str, o: &J) -> Result<NewElem, String> {
             level,
             ctype: type_ref(c, o, "comp_type")?.ok_or("type must name a family type")?,
             at: p3(&o["at"], "at")?,
-            rotation: f(o, "rotation", 0.0)?,
+            // degrees, as place, rotate_elements and elem_set take them
+            rotation: f(o, "rotation", 0.0)?.to_radians(),
             host: match o["host"].as_str() {
                 Some(s) => Some(ElRef::parse(s).map_err(|e| e.0)?),
                 None => None,
