@@ -294,8 +294,7 @@ fn scripted_scenarios_report() {
             writeln!(f, "{line}").unwrap();
         }
         all.push_str(&line);
-        all.push('
-');
+        all.push_str("\n");
         let v: Value = serde_json::from_str(&line).unwrap();
         if v["unexpected"] != json!(0) {
             off.push(name);
@@ -303,8 +302,7 @@ fn scripted_scenarios_report() {
         n += 1;
     }
     assert!(n >= 10);
-    assert!(off.is_empty(), "scenarios with a call that did not end as scripted: {off:?}
-{all}");
+    assert!(off.is_empty(), "scenarios with a call that did not end as scripted: {off:?} {all}");
 }
 
 /// `ddc tool` on a project: the parsed answer and the saved copy when it was applied.
