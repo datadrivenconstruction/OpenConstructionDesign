@@ -11,7 +11,7 @@ use super::session::{Core, Done};
 use super::sets::{norm_cat, table_of};
 use crate::elem::{by_table, Cap, Family};
 use ddc_ai::CallCx;
-use ddc_model::{Driven, Error, ParamOrigin, ParamRow, PartDim, PartScope, TypeScope};
+use ddc_model::{ParamOrigin, ParamRow, TypeScope};
 use serde_json::{json, Value as J};
 
 const ELEM_VALUE_MAX: usize = ddc_ai::limits::ELEM_VALUE.us();
@@ -91,16 +91,6 @@ pub fn elem_describe(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Strin
     }
     o.put("edit_by_parts", &json!(matches!(f.edit_parts, Cap::Yes(_))));
     o.list("params", &params);
-    if let Some(inst) = part_inst(c, f, id) {
-        let dims = m.family_part_dims(inst).unwrap_or_default();
-        let sizes: Vec<J> = dims
-            .iter()
-            .map(|(d, i)| json!({ "name": fmt::text(&d.to_string()), "text": fmt::text(&i.text), "value": i.value }))
-            .collect();
-        if !sizes.is_empty() {
-            o.list("part_sizes", &sizes);
-        }
-    }
     Ok(o.finish().into())
 }
 
@@ -123,18 +113,9 @@ pub fn elem_set(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let (f, id) = elem_of(c, a)?;
     let mut name = a["name"].as_str().ok_or("name must be text")?.trim().to_string();
     let value = a["value"].as_str().ok_or("value must be text")?.to_string();
-    let listed = crate::elem::api::listed_name(&c.ed.model, f.table, id, &name);
-    if let (None, Some(dim)) = (&listed, part_dim(&name)) {
-        if let Some(inst) = part_inst(c, f, id) {
-            return part_set(c, a, cx, inst, dim);
-        }
-    }
     let scope = scope_of(a)?;
-    if a["driven"].is_string() {
-        return Err("driven goes with a family part size such as Top z[1]".into());
-    }
     let Cap::Yes(_) = f.set_param else { return Err(format!("{} parameters cannot be set", f.table)) };
-    if let Some(n) = listed {
+    if let Some(n) = crate::elem::api::listed_name(&c.ed.model, f.table, id, &name) {
         name = n;
     }
     let rows = list(c, f, id)?;
@@ -190,99 +171,4 @@ pub fn elem_set_type(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Strin
         }
     };
     add_op(c, a, cx, PlanOp::Tool(ToolAct::ElemType { table: f.table, id, to, new_name }))
-}
-
-/// `Top z[1]`: argument 1 of clause `z` of the solid `Top`.
-fn part_dim(name: &str) -> Option<PartDim> {
-    let (solid, rest) = name.trim().rsplit_once(' ')?;
-    let (clause, arg) = rest.strip_suffix(']')?.split_once('[')?;
-    let arg = arg.parse::<usize>().ok()?;
-    Some(PartDim { solid: solid.trim().to_string(), clause: clause.to_string(), arg })
-}
-
-/// The component whose family holds the parts of this element, when it has one.
-fn part_inst(c: &Core, f: &Family, id: i64) -> Option<i64> {
-    let Cap::Yes(_) = f.edit_parts else { return None };
-    if f.table == "comp" {
-        return Some(id);
-    }
-    c.ed.model.opening_component(id).ok().flatten()
-}
-
-/// A question the person answers: the model asks it, then calls again with the answer in `arg`.
-fn ask_person(arg: &str, choices: &str, detail: String) -> String {
-    use ddc_ai::refusal::{self, Fix, RefusalCode};
-    let fix = Fix {
-        label_key: "refusal.fix.ask_person",
-        command: ddc_ai::catalog::ELEM_SET,
-        args: vec![(arg.to_string(), choices.to_string())],
-    };
-    refusal::wire(&refusal::of(RefusalCode::NeedsConfirmation).arg("name", arg).fix(fix).detail(detail))
-}
-
-/// `elem_set` of a part size: the open questions (all instances, the type or only this one; keep
-/// the formula or a number) come back to the person.
-fn part_set(c: &mut Core, a: &J, cx: &CallCx<'_>, inst: i64, dim: PartDim) -> Result<Done, String> {
-    let text = a["value"].as_str().ok_or("value must be text")?;
-    let value = crate::query::tool_metres("part_size", text, c.ed.tool.units)
-        .and_then(|t| ddc_model::parse_invariant(&t))
-        .filter(|v| v.is_finite())
-        .ok_or_else(|| format!("value {} is not a length; give metres or a unit such as 900mm", fmt::text(text)))?;
-    let name = a["new_type_name"].as_str().map(str::trim).filter(|s| !s.is_empty());
-    let scope = match (a["scope"].as_str().unwrap_or("auto"), name) {
-        ("auto", None) => PartScope::Ask,
-        ("all", None) => PartScope::All,
-        ("this_type", None) => PartScope::ThisType,
-        ("new_type", Some(n)) => PartScope::ThisAsNewType(n.to_string()),
-        ("new_type", None) => return Err("scope new_type needs new_type_name".into()),
-        (_, Some(_)) => return Err("new_type_name goes with scope new_type".into()),
-        (s, None) => return Err(format!("scope must be auto, all, this_type or new_type, not {}", fmt::text(s))),
-    };
-    let driven = match a["driven"].as_str() {
-        None => Driven::Ask,
-        Some("change_param") => Driven::ChangeParam,
-        Some("fix_number") => Driven::FixNumber,
-        Some(s) => return Err(format!("driven must be change_param or fix_number, not {}", fmt::text(s))),
-    };
-    match c.ed.model.family_part_question(inst, &dim, &scope, driven) {
-        Ok(()) => {}
-        Err(Error::DrivenPart { part, params, formula }) => {
-            return Err(ask_person(
-                "driven",
-                "change_param|fix_number",
-                format!(
-                    "{} is the formula {} of {}: ask the person whether to keep the formula and change \
-                     the parameter (driven change_param) or replace it with the number (driven fix_number)",
-                    fmt::text(&part),
-                    fmt::text(&formula),
-                    fmt::text(&params.join(", "))
-                ),
-            ))
-        }
-        Err(Error::SharedParam { param, types, .. }) => {
-            return Err(ask_person(
-                "scope",
-                "all|this_type|new_type",
-                format!(
-                    "{} belongs to the type: scope all sets the same value on every type: {}; tell the \
-                     person these types and ask: every type (all), only the current type (this_type), or \
-                     only this one (new_type with new_type_name)",
-                    fmt::text(&param),
-                    fmt::text(&types.join(", "))
-                ),
-            ))
-        }
-        Err(Error::SharedType { users, .. }) => {
-            return Err(ask_person(
-                "scope",
-                "all|new_type",
-                format!(
-                    "the family has {users} instances: ask the person whether to change all of them \
-                     (scope all) or only this one as a new type (scope new_type with new_type_name)"
-                ),
-            ))
-        }
-        Err(e) => return Err(e.to_string()),
-    }
-    add_op(c, a, cx, PlanOp::Tool(ToolAct::FamilyPart { inst, dim, value, scope, driven }))
 }

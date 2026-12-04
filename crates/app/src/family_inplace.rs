@@ -8,11 +8,10 @@
 use std::cell::RefCell;
 use std::sync::{Arc, Mutex};
 
-use ddc_model::{Error, InPlace, Model, PartScope};
+use ddc_model::{InPlace, Model};
 use ddc_ui::widgets::Button;
 
 use crate::editor::{OpFn, Sel};
-use crate::family_part_ask::{button, name_off, this_one};
 use crate::family_make::{refs, t};
 use crate::isolate::Temp;
 use crate::shell::EditorApp;
@@ -23,9 +22,6 @@ struct Editing {
     depth: usize,
     /// Temporary hide/isolate before the session; it comes back when the session ends.
     temp: Temp,
-    /// The family has other instances: Finish waits for "all or only this one as a new type",
-    /// with the new type name field.
-    ask: Option<(usize, String)>,
 }
 
 thread_local! {
@@ -62,11 +58,6 @@ fn edit(a: &mut EditorApp) {
         Ok(())
     })));
     if let Err(e) = r {
-        // a family with parameters or drawn solids is edited by its part sizes
-        if matches!(&e, Error::Invalid(m) if m.contains("open it in the Advanced editor")) {
-            crate::family_part_ask::open(a, inst);
-            return;
-        }
         crate::constraints_ui::show(&mut a.ed, &e);
         return;
     }
@@ -83,7 +74,7 @@ fn edit(a: &mut EditorApp) {
     a.view.e3.sel.clear();
     a.ed.revision += 1;
     a.ed.status = Some(t("fam_inplace.edit_hint"));
-    STATE.with(|s| *s.borrow_mut() = Some(Editing { ses, depth, temp, ask: None }));
+    STATE.with(|s| *s.borrow_mut() = Some(Editing { ses, depth, temp }));
 }
 
 /// Ends the session: the instance shows again.
@@ -97,26 +88,16 @@ fn end(a: &mut EditorApp) -> Option<Editing> {
 }
 
 fn finish(a: &mut EditorApp) {
-    finish_as(a, PartScope::Ask);
-}
-
-/// Finish with the person's answer; `Ask` raises the question when other instances would change.
-fn finish_as(a: &mut EditorApp, scope: PartScope) {
     let Some(ses) = STATE.with(|s| s.borrow().as_ref().map(|e| e.ses.clone())) else {
         a.ed.status = Some(t("fam_inplace.not_editing"));
         return;
     };
     // selected elements join the parts; parts drawn while editing join without selecting
     let extra = crate::clip_tools::items(a);
-    match finish_op(&mut a.ed, &ses, &extra, &scope) {
-        Err(Error::SharedType { users, .. }) => {
-            let name = crate::family_part_ask::new_type_name(&a.ed.model, ses.inst);
-            STATE.with(|s| {
-                if let Some(e) = s.borrow_mut().as_mut() {
-                    e.ask = Some((users, name));
-                }
-            });
-        }
+    let r = a.ed.run_op(OpFn(Arc::new(move |m: &mut Model| {
+        m.family_edit_finish(&ses, &refs(&extra)).map(|_| ())
+    })));
+    match r {
         Ok(()) => {
             if let Some(e) = end(a) {
                 a.ed.selection = vec![Sel::Comp(e.ses.inst)];
@@ -125,19 +106,6 @@ fn finish_as(a: &mut EditorApp, scope: PartScope) {
         }
         Err(e) => crate::constraints_ui::show(&mut a.ed, &e),
     }
-}
-
-/// The finishing step itself: one undo step, or `Error::SharedType` for the question.
-pub(crate) fn finish_op(
-    ed: &mut crate::editor::Editor,
-    ses: &InPlace,
-    extra: &[(String, i64)],
-    scope: &PartScope,
-) -> Result<(), Error> {
-    let (ses, extra, scope) = (ses.clone(), extra.to_vec(), scope.clone());
-    ed.run_op(OpFn(Arc::new(move |m: &mut Model| {
-        m.family_edit_finish_as(&ses, &refs(&extra), &scope).map(|_| ())
-    })))
 }
 
 /// Undoes every step of the session; the family and its instances are as before.
@@ -183,38 +151,7 @@ pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
         return;
     }
     let mut act: Option<fn(&mut EditorApp)> = None;
-    let mut answer: Option<PartScope> = None;
     let th = &a.sh.theme;
-    let ask = STATE.with(|s| s.borrow().as_ref().and_then(|e| e.ask.clone().map(|q| (e.ses.inst, q))));
-    if let Some((inst, (users, mut name))) = ask {
-        egui::Area::new(egui::Id::new("fam_inplace.ask"))
-            .anchor(egui::Align2::CENTER_TOP, [0.0, 96.0])
-            .show(ctx, |ui| {
-                egui::Frame::popup(ui.style()).show(ui, |ui| {
-                    ui.label(crate::tr("fam_part.ask_scope", &[("n", &users.to_string())]));
-                    let (all, tip) = (t("fam_part.all"), t("fam_part.tip_all"));
-                    if button(ui, th, Button::primary(&all), &tip, None) {
-                        answer = Some(PartScope::All);
-                    }
-                    if this_one(ui, th, name_off(&a.ed.model, inst, false, &name), &mut name) {
-                        answer = Some(PartScope::ThisAsNewType(name.clone()));
-                    }
-                    if button(ui, th, Button::quiet(&t("fam_part.back")), &t("fam_part.tip_back"), None) {
-                        answer = Some(PartScope::Ask);
-                    }
-                });
-            });
-        STATE.with(|s| {
-            if let Some(e) = s.borrow_mut().as_mut() {
-                e.ask = if answer.is_some() { None } else { Some((users, name)) };
-            }
-        });
-        match answer {
-            Some(PartScope::Ask) | None => {}
-            Some(scope) => finish_as(a, scope),
-        }
-        return;
-    }
     egui::Area::new(egui::Id::new("fam_inplace.bar"))
         .anchor(egui::Align2::CENTER_TOP, [0.0, 96.0])
         .show(ctx, |ui| {
