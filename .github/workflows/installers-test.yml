@@ -2,6 +2,9 @@ name: installers-test
 # Narrow check of the unsigned installers. Stand-in executables: the installer logic does not depend on the real app.
 on:
   workflow_dispatch:
+  # a new workflow cannot be dispatched before it is on main: run on pushes of the packaging files
+  push:
+    paths: ['packaging/**', '.github/workflows/installers-test.yml']
 permissions:
   contents: read
 jobs:
