@@ -1,0 +1,84 @@
+id = "fx_flat_windows"
+version = 1
+description = "10 x 6 m flat with four windows"
+units = "m"
+
+[[element]]
+tag = "a1"
+kind = "wall"
+level = 0
+x1 = 0
+y1 = 0
+x2 = 10
+y2 = 0
+height = 2.8
+thickness = 0.2
+
+[[element]]
+tag = "a2"
+kind = "wall"
+level = 0
+x1 = 10
+y1 = 0
+x2 = 10
+y2 = 6
+height = 2.8
+thickness = 0.2
+
+[[element]]
+tag = "a3"
+kind = "wall"
+level = 0
+x1 = 10
+y1 = 6
+x2 = 0
+y2 = 6
+height = 2.8
+thickness = 0.2
+
+[[element]]
+tag = "a4"
+kind = "wall"
+level = 0
+x1 = 0
+y1 = 6
+x2 = 0
+y2 = 0
+height = 2.8
+thickness = 0.2
+
+[[element]]
+tag = "w1"
+kind = "window"
+host = "a1"
+pos = 2.0
+width = 1.2
+height = 1.2
+sill = 0.9
+
+[[element]]
+tag = "w2"
+kind = "window"
+host = "a1"
+pos = 7.0
+width = 1.2
+height = 1.2
+sill = 0.9
+
+[[element]]
+tag = "w3"
+kind = "window"
+host = "a3"
+pos = 2.0
+width = 1.2
+height = 1.2
+sill = 0.9
+
+[[element]]
+tag = "w4"
+kind = "window"
+host = "a3"
+pos = 7.0
+width = 1.2
+height = 1.2
+sill = 0.9

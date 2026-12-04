@@ -1,0 +1,49 @@
+id = "ST06_strip_foundations"
+version = 1
+tier = "smoke"
+group = "structure"
+discipline = "structure"
+title = "Strip foundations under walls"
+lang = "en"
+base = "empty"
+country = "kr"
+difficulty = 2
+split = "heldout"
+
+[[turn]]
+say = "Build four load-bearing walls forming a 9 m by 6 m rectangle and put a strip foundation under every wall: 600 mm wide, 400 mm deep, centred on the wall, top of footing 0.4 m below the ground level. Project location: South Korea."
+
+[[oracle.count]]
+spec = "wall"
+min = 4.0
+max = 4.0
+
+[oracle.ifc.classes_min]
+"IfcFooting" = 4
+
+[[oracle.new]]
+kind = "spatial"
+op = "under_support"
+select = "footing"
+support = "wall"
+share_min = 1.0
+offset_max = 0.05
+
+[[oracle.new]]
+kind = "measure"
+op = "dim_of"
+select = "footing"
+field = "width"
+value = 0.6
+tol = 0.02
+
+[[oracle.new]]
+kind = "measure"
+op = "dim_of"
+select = "footing"
+field = "depth"
+value = 0.4
+tol = 0.02
+
+[[oracle.geom]]
+kind = "no_dup_members"

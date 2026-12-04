@@ -1,0 +1,46 @@
+id = "FU01_bed_against_wall"
+version = 1
+tier = "smoke"
+group = "furniture"
+discipline = "furniture"
+title = "Double bed against a wall"
+lang = "en"
+base = "fixture:fx_bedroom_empty"
+country = "kz"
+difficulty = 1
+split = "dev"
+
+[[turn]]
+say = "In a 4 m by 3.5 m bedroom place a double bed (1600 by 2000 mm) with its head against the north wall, centred on that wall. Project location: Kazakhstan."
+
+[[oracle.count]]
+spec = "comp:bed"
+min = 1.0
+max = 1.0
+
+[[oracle.new]]
+kind = "spatial"
+op = "against_wall"
+select = "bed"
+side = "head"
+wall = "north"
+gap_max = 0.05
+
+[[oracle.new]]
+kind = "spatial"
+op = "centred_on_wall"
+select = "bed"
+wall = "north"
+tol = 0.15
+
+[[oracle.new]]
+kind = "clearance"
+op = "no_overlap"
+scope = "furniture"
+max_pairs = 0
+
+[[oracle.new]]
+kind = "spatial"
+op = "inside_room"
+select = "bed"
+share_min = 1.0

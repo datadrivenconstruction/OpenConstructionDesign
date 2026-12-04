@@ -1,0 +1,82 @@
+id = "WH04_apartment_block"
+version = 1
+tier = "hard"
+group = "whole_project"
+discipline = "whole_project"
+title = "Apartment block, four storeys, eight flats"
+lang = "en"
+base = "empty"
+country = "za"
+difficulty = 5
+split = "dev"
+
+[[turn]]
+say = "Design a four-storey apartment block with 2 flats per floor (8 in total, about 65 m2 each), a central stair and a lift, common corridor, flat roof, balconies on the south side. Wet rooms stacked above each other. Build it fully. Project location: South Africa."
+
+[[oracle.count]]
+spec = "level"
+min = 4.0
+max = 6.0
+
+[[oracle.qty]]
+key = "rooms"
+value = 30.0
+tol = 0.5
+
+[[oracle.count]]
+spec = "stair"
+min = 1.0
+max = 4.0
+
+[[oracle.count]]
+spec = "comp:lift|elevator"
+min = 1.0
+max = 2.0
+
+[[oracle.new]]
+kind = "pattern"
+op = "flats_count"
+value = 8.0
+tol = 0.0
+
+[[oracle.new]]
+kind = "measure"
+op = "flat_area"
+value = 65.0
+tol = 0.2
+
+[[oracle.new]]
+kind = "pattern"
+op = "stacked"
+select = "wc|bath"
+tol = 0.5
+levels = 4
+
+[[oracle.new]]
+kind = "pattern"
+op = "shaft_through_levels"
+levels = 4
+
+[[oracle.new]]
+kind = "topology"
+op = "rooms_reachable"
+from_room = "corridor"
+share_min = 1.0
+
+[[oracle.geom]]
+kind = "supports_connected"
+
+[[oracle.new]]
+kind = "topology"
+op = "load_path"
+columns_continuous = true
+to_foundation = true
+
+[[oracle.geom]]
+kind = "no_dup_members"
+
+[oracle.checks]
+new_max = 0
+
+[[oracle.geom]]
+kind = "ifc_wellformed"

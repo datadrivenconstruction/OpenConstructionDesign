@@ -1,0 +1,65 @@
+id = "FU06_bedroom_clearances"
+version = 1
+tier = "hard"
+group = "furniture"
+discipline = "furniture"
+title = "Furnished bedroom with door and wardrobe clearance"
+lang = "en"
+base = "fixture:fx_bedroom_big"
+country = "sa"
+difficulty = 3
+split = "heldout"
+
+[[turn]]
+say = "Furnish a 4.2 m by 3.6 m bedroom: double bed with headboard on the wall opposite the door, a nightstand on each side, and a 1.8 m wide wardrobe on another wall. The door must swing freely, the wardrobe needs 0.8 m of free floor in front and there must be 0.7 m beside the bed on both sides. Project location: Saudi Arabia."
+
+[[oracle.count]]
+spec = "comp:bed"
+min = 1.0
+max = 1.0
+
+[[oracle.count]]
+spec = "comp:night|bedside"
+min = 2.0
+max = 2.0
+
+[[oracle.count]]
+spec = "comp:wardrobe"
+min = 1.0
+max = 1.0
+
+[[oracle.new]]
+kind = "clearance"
+op = "clearance"
+select = "wardrobe"
+depth = 0.8
+free = true
+
+[[oracle.new]]
+kind = "clearance"
+op = "clearance"
+select = "bed"
+depth = 0.7
+side = "long_sides"
+free = true
+
+[[oracle.new]]
+kind = "clearance"
+op = "door_swing_clear"
+select = "door"
+overlap_max = 0
+
+[[oracle.new]]
+kind = "spatial"
+op = "against_wall"
+select = "bed"
+side = "head"
+wall = "opposite_door"
+gap_max = 0.05
+
+[[oracle.new]]
+kind = "clearance"
+op = "no_overlap"
+scope = "furniture"
+max_pairs = 0
+exclude_pairs = "nightstand|bed"

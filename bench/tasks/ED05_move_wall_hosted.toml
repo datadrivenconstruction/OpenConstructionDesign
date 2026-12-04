@@ -1,0 +1,56 @@
+id = "ED05_move_wall_hosted"
+version = 1
+tier = "edit"
+group = "editing"
+discipline = "editing"
+title = "Move a wall with hosted openings"
+lang = "en"
+base = "fixture:fx_bedroom_furnished"
+country = "ca"
+difficulty = 3
+split = "dev"
+
+[[turn]]
+say = "Move the east wall of the room 1 m outward (east). The window and anything attached to that wall must move with it; the other walls must be extended or trimmed so the room stays closed. Project location: Canada."
+
+[[oracle.new]]
+kind = "edit_diff"
+op = "pose_delta"
+tag = "e2"
+dx = 1.0
+dy = 0.0
+tol = 0.05
+
+[[oracle.new]]
+kind = "spatial"
+op = "hosted"
+select = "door|window"
+host = "wall"
+share_min = 1.0
+
+[[oracle.new]]
+kind = "topology"
+op = "closed_loop"
+select = "wall"
+count = 4
+gap_max = 0.02
+
+[[oracle.new]]
+kind = "measure"
+op = "room_area_named"
+name = "room|bed"
+value = 18.9
+tol = 0.1
+optional_room = true
+
+[[oracle.qty]]
+key = "windows"
+value = 1.0
+tol = 0.0
+
+[[oracle.geom]]
+kind = "edit_kept"
+min = 0.9
+
+[oracle.checks]
+new_max = 0

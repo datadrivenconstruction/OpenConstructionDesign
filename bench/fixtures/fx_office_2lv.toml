@@ -1,0 +1,92 @@
+id = "fx_office_2lv"
+version = 1
+description = "Two-storey 24 x 14 m office shell with stair"
+units = "m"
+
+[[element]]
+tag = "o0_1"
+kind = "wall"
+level = 0
+x1 = 0
+y1 = 0
+x2 = 24
+y2 = 0
+height = 2.8
+thickness = 0.2
+
+[[element]]
+tag = "o0_2"
+kind = "wall"
+level = 0
+x1 = 24
+y1 = 0
+x2 = 24
+y2 = 14
+height = 2.8
+thickness = 0.2
+
+[[element]]
+tag = "o0_3"
+kind = "wall"
+level = 0
+x1 = 24
+y1 = 14
+x2 = 0
+y2 = 14
+height = 2.8
+thickness = 0.2
+
+[[element]]
+tag = "o0_4"
+kind = "wall"
+level = 0
+x1 = 0
+y1 = 14
+x2 = 0
+y2 = 0
+height = 2.8
+thickness = 0.2
+
+[[element]]
+tag = "o1_1"
+kind = "wall"
+level = 1
+x1 = 0
+y1 = 0
+x2 = 24
+y2 = 0
+height = 2.8
+thickness = 0.2
+
+[[element]]
+tag = "o1_2"
+kind = "wall"
+level = 1
+x1 = 24
+y1 = 0
+x2 = 24
+y2 = 14
+height = 2.8
+thickness = 0.2
+
+[[element]]
+tag = "o1_3"
+kind = "wall"
+level = 1
+x1 = 24
+y1 = 14
+x2 = 0
+y2 = 14
+height = 2.8
+thickness = 0.2
+
+[[element]]
+tag = "o1_4"
+kind = "wall"
+level = 1
+x1 = 0
+y1 = 14
+x2 = 0
+y2 = 0
+height = 2.8
+thickness = 0.2

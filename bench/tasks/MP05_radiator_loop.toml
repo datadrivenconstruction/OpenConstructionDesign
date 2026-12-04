@@ -1,0 +1,54 @@
+id = "MP05_radiator_loop"
+version = 1
+tier = "hard"
+group = "equipment_mep"
+discipline = "equipment_mep"
+title = "Heating pipe loop to radiators"
+lang = "en"
+base = "fixture:fx_flat_windows"
+country = "de"
+difficulty = 3
+split = "dev"
+
+[[turn]]
+say = "Run a flow and return heating pipe pair from a boiler in the plant corner to four radiators under the windows of a 10 m by 6 m flat. Use 22 mm pipes, keep them at 0.2 m above the floor and make sure every radiator is connected with both flow and return. Project location: Germany."
+
+[[oracle.count]]
+spec = "comp:boiler"
+min = 1.0
+max = 1.0
+
+[[oracle.count]]
+spec = "comp:radiator"
+min = 4.0
+max = 4.0
+
+[[oracle.geom]]
+kind = "mep_connected"
+components_max = 1.0
+
+[[oracle.geom]]
+kind = "mep_free_ends"
+max = 0.0
+
+[[oracle.new]]
+kind = "measure"
+op = "pipe_diameter"
+value = 0.022
+tol = 0.004
+share_min = 0.8
+
+[[oracle.new]]
+kind = "topology"
+op = "each_terminal_has_pair"
+terminal = "radiator"
+systems = ["flow", "return"]
+
+[[oracle.geom]]
+kind = "mep_clashes"
+max = 0.0
+
+[[oracle.geom]]
+kind = "sizes_typical"
+share_max = 0.25
+errors_max = 0.0

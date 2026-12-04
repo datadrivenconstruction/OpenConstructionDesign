@@ -1,0 +1,47 @@
+id = "ST07_pad_footings"
+version = 1
+tier = "smoke"
+group = "structure"
+discipline = "structure"
+title = "Pad footings under columns"
+lang = "en"
+base = "empty"
+country = "kz"
+difficulty = 2
+split = "dev"
+
+[[turn]]
+say = "Place 6 columns (2 rows of 3, 5 m spacing, 300 by 300 mm, 3 m high) and a square pad footing 1.5 m by 1.5 m, 500 mm thick, under each column, centred. Project location: Kazakhstan."
+
+[[oracle.count]]
+spec = "col"
+min = 6.0
+max = 6.0
+
+[oracle.ifc.classes_min]
+"IfcFooting" = 6
+"IfcColumn" = 6
+
+[[oracle.new]]
+kind = "spatial"
+op = "under_support"
+select = "footing"
+support = "column"
+share_min = 1.0
+offset_max = 0.05
+
+[[oracle.new]]
+kind = "measure"
+op = "dim_of"
+select = "footing"
+field = "width"
+value = 1.5
+tol = 0.05
+
+[[oracle.new]]
+kind = "measure"
+op = "dim_of"
+select = "footing"
+field = "thickness"
+value = 0.5
+tol = 0.02

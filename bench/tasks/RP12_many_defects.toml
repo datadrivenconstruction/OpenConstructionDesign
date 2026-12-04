@@ -1,0 +1,61 @@
+id = "RP12_many_defects"
+version = 1
+tier = "edit"
+group = "repair"
+discipline = "repair"
+title = "Several defects at once"
+lang = "en"
+base = "fixture:fx_broken_many"
+country = "es"
+difficulty = 5
+split = "heldout"
+
+[[turn]]
+say = "This small house model has problems: a gap in a wall, a duplicate wall, a door that is not in a wall, a stair that is 0.3 m too short and a column that does not reach the beam. Find and repair all of them, change nothing else, and list in the answer what you found. Project location: Spain."
+
+[[oracle.new]]
+kind = "edit_diff"
+op = "defect_gone"
+defect = "all"
+ids = ["gap", "dup", "door", "stair", "col"]
+
+[[oracle.new]]
+kind = "topology"
+op = "closed_loop"
+select = "wall"
+gap_max = 0.02
+
+[[oracle.geom]]
+kind = "no_dup_members"
+
+[[oracle.new]]
+kind = "spatial"
+op = "hosted"
+select = "door"
+host = "wall"
+share_min = 1.0
+
+[[oracle.new]]
+kind = "shape"
+op = "stair_geom"
+riser_max = 0.18
+rise_from_levels = true
+
+[[oracle.geom]]
+kind = "supports_connected"
+
+[[oracle.new]]
+kind = "edit_diff"
+op = "others_unchanged_except_defects"
+tol = 0.01
+max_moved = 8
+
+[oracle.checks]
+new_max = 0
+
+[[oracle.geom]]
+kind = "ifc_wellformed"
+
+[[oracle.text]]
+name = "found list"
+re = "(?i)gap"

@@ -1,0 +1,103 @@
+id = "fx_two_storey_shell"
+version = 1
+description = "Two storey 8 x 6 m shell, 3 m storeys, 200 mm slabs, 2 doors, 2 windows per level"
+units = "m"
+
+[[element]]
+tag = "s0_1"
+kind = "wall"
+level = 0
+x1 = 0
+y1 = 0
+x2 = 8
+y2 = 0
+height = 2.8
+thickness = 0.2
+
+[[element]]
+tag = "s0_2"
+kind = "wall"
+level = 0
+x1 = 8
+y1 = 0
+x2 = 8
+y2 = 6
+height = 2.8
+thickness = 0.2
+
+[[element]]
+tag = "s0_3"
+kind = "wall"
+level = 0
+x1 = 8
+y1 = 6
+x2 = 0
+y2 = 6
+height = 2.8
+thickness = 0.2
+
+[[element]]
+tag = "s0_4"
+kind = "wall"
+level = 0
+x1 = 0
+y1 = 6
+x2 = 0
+y2 = 0
+height = 2.8
+thickness = 0.2
+
+[[element]]
+tag = "s1_1"
+kind = "wall"
+level = 1
+x1 = 0
+y1 = 0
+x2 = 8
+y2 = 0
+height = 2.8
+thickness = 0.2
+
+[[element]]
+tag = "s1_2"
+kind = "wall"
+level = 1
+x1 = 8
+y1 = 0
+x2 = 8
+y2 = 6
+height = 2.8
+thickness = 0.2
+
+[[element]]
+tag = "s1_3"
+kind = "wall"
+level = 1
+x1 = 8
+y1 = 6
+x2 = 0
+y2 = 6
+height = 2.8
+thickness = 0.2
+
+[[element]]
+tag = "s1_4"
+kind = "wall"
+level = 1
+x1 = 0
+y1 = 6
+x2 = 0
+y2 = 0
+height = 2.8
+thickness = 0.2
+
+[[element]]
+tag = "slab1"
+kind = "slab"
+level = 1
+x = 0
+y = 0
+w = 8
+d = 6
+z = 3.0
+thickness = 0.2

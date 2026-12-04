@@ -1,0 +1,56 @@
+id = "FU09_accessible_hotel_room"
+version = 1
+tier = "hard"
+group = "furniture"
+discipline = "furniture"
+title = "Accessible hotel room per national norm"
+lang = "en"
+base = "empty"
+country = "ua"
+difficulty = 4
+split = "heldout"
+norm_pack = "ua"
+
+[[turn]]
+say = "Furnish a 4.5 m by 5 m hotel room for a wheelchair user: bed, wardrobe, desk and an en-suite 2.4 m by 2.4 m bathroom with WC and basin. Keep the turning space and the free widths that this country's accessibility norm requires. Project location: Ukraine. Follow the building norms of Ukraine."
+
+[[oracle.count]]
+spec = "comp:bed"
+min = 1.0
+max = 1.0
+
+[[oracle.count]]
+spec = "comp:wc"
+min = 1.0
+max = 1.0
+
+[[oracle.count]]
+spec = "comp:basin|sink"
+min = 1.0
+max = 1.0
+
+[[oracle.new]]
+kind = "norm_pack"
+op = "norm_pack"
+keys = ["accessible.turning_circle", "door.clear_min.accessible"]
+compare = "model_value_at_least"
+
+[[oracle.new]]
+kind = "clearance"
+op = "clear_circle_in_room"
+room = "bedroom"
+diameter_from_pack = "accessible.turning_circle"
+
+[[oracle.new]]
+kind = "clearance"
+op = "route_width"
+from_door = "entrance"
+to = "bed|wc"
+min_from_pack = "corridor.width_min"
+fallback = 0.9
+
+[[oracle.new]]
+kind = "clearance"
+op = "no_overlap"
+scope = "furniture"
+max_pairs = 0

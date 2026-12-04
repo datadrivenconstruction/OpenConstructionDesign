@@ -1,0 +1,63 @@
+id = "OP02_window_sill"
+version = 1
+tier = "smoke"
+group = "openings"
+discipline = "openings"
+title = "One window with sill height"
+lang = "en"
+base = "empty"
+country = "pl"
+difficulty = 1
+split = "dev"
+
+[[turn]]
+say = "In a 5 m long, 2.8 m high wall put a window 1200 mm wide and 1200 mm high with a sill height of 900 mm, centred along the wall. Project location: Poland."
+
+[[oracle.count]]
+spec = "wall"
+min = 1.0
+max = 1.0
+
+[[oracle.qty]]
+key = "windows"
+value = 1.0
+tol = 0.0
+
+[[oracle.new]]
+kind = "spatial"
+op = "hosted"
+select = "window"
+host = "wall"
+share_min = 1.0
+
+[[oracle.new]]
+kind = "measure"
+op = "dim_of"
+select = "window"
+field = "width"
+value = 1.2
+tol = 0.02
+
+[[oracle.new]]
+kind = "measure"
+op = "dim_of"
+select = "window"
+field = "height"
+value = 1.2
+tol = 0.02
+
+[[oracle.new]]
+kind = "measure"
+op = "dim_of"
+select = "window"
+field = "sill"
+value = 0.9
+tol = 0.02
+
+[[oracle.new]]
+kind = "spatial"
+op = "opening_pos"
+select = "window"
+from_wall_start = 2.5
+tol = 0.1
+ref = "centre"

@@ -1,0 +1,70 @@
+id = "fx_school_wing"
+version = 1
+description = "Two-storey school wing with 4 classrooms of 8 x 7 m, corridor, roof slab"
+units = "m"
+
+[[element]]
+tag = "w1"
+kind = "wall"
+level = 0
+x1 = 0
+y1 = 0
+x2 = 16
+y2 = 0
+height = 3.4
+thickness = 0.2
+
+[[element]]
+tag = "w2"
+kind = "wall"
+level = 0
+x1 = 16
+y1 = 0
+x2 = 16
+y2 = 17
+height = 3.4
+thickness = 0.2
+
+[[element]]
+tag = "w3"
+kind = "wall"
+level = 0
+x1 = 16
+y1 = 17
+x2 = 0
+y2 = 17
+height = 3.4
+thickness = 0.2
+
+[[element]]
+tag = "w4"
+kind = "wall"
+level = 0
+x1 = 0
+y1 = 17
+x2 = 0
+y2 = 0
+height = 3.4
+thickness = 0.2
+
+[[element]]
+tag = "p1"
+kind = "wall"
+level = 0
+x1 = 0
+y1 = 8.5
+x2 = 16
+y2 = 8.5
+height = 3.4
+thickness = 0.2
+
+[[element]]
+tag = "p2"
+kind = "wall"
+level = 0
+x1 = 8
+y1 = 0
+x2 = 8
+y2 = 17
+height = 3.4
+thickness = 0.2

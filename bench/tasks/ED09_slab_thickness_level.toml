@@ -1,0 +1,47 @@
+id = "ED09_slab_thickness_level"
+version = 1
+tier = "edit"
+group = "editing"
+discipline = "editing"
+title = "Change slab and storey height"
+lang = "en"
+base = "fixture:fx_two_storey_shell"
+country = "es"
+difficulty = 3
+split = "heldout"
+
+[[turn]]
+say = "Change the slab of the upper floor to 300 mm and raise the upper storey so the floor-to-floor height is 3.4 m, keeping all elements of that storey attached to it. Project location: Spain."
+
+[[oracle.new]]
+kind = "measure"
+op = "dim_of"
+select = "slab@level1"
+field = "thickness"
+value = 0.3
+tol = 0.01
+
+[[oracle.new]]
+kind = "measure"
+op = "level_height"
+level = 1
+value = 3.4
+tol = 0.03
+
+[[oracle.new]]
+kind = "edit_diff"
+op = "elements_follow_level"
+level = 1
+tol = 0.03
+
+[[oracle.geom]]
+kind = "slab_at"
+zmin = 335
+zmax = 345
+min = 1.0
+
+[[oracle.geom]]
+kind = "no_dup_members"
+
+[oracle.checks]
+new_max = 0

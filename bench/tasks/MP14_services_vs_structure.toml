@@ -1,0 +1,51 @@
+id = "MP14_services_vs_structure"
+version = 1
+tier = "hard"
+group = "equipment_mep"
+discipline = "equipment_mep"
+title = "Services routed without clashes"
+lang = "en"
+base = "fixture:fx_corridor_beams"
+country = "mx"
+difficulty = 5
+split = "dev"
+
+[[turn]]
+say = "Route a supply air duct (600 by 300 mm), a 100 mm drain pipe and a cable tray through the corridor of the model, under the beams and above the 2.4 m clear height line, so that nothing collides with beams, columns or each other and the clear corridor height stays at least 2.4 m. Project location: Mexico."
+
+[[oracle.count]]
+spec = "mep"
+min = 3.0
+max = 40.0
+
+[[oracle.geom]]
+kind = "mep_clashes"
+max = 0.0
+
+[[oracle.new]]
+kind = "clearance"
+op = "clash_with_structure"
+select = "mep"
+structure = "beam|column|wall|slab"
+max = 0.0
+
+[[oracle.new]]
+kind = "clearance"
+op = "clear_height_min"
+region = "corridor"
+min = 2.4
+
+[[oracle.geom]]
+kind = "mep_free_ends"
+max = 0.0
+
+[[oracle.geom]]
+kind = "mep_connected"
+components_max = 3.0
+
+[[oracle.new]]
+kind = "measure"
+op = "duct_section"
+main_w = 0.6
+main_h = 0.3
+tol = 0.02

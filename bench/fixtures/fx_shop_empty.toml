@@ -1,0 +1,56 @@
+id = "fx_shop_empty"
+version = 1
+description = "Empty 12 x 8 m shop with entrance in the south wall"
+units = "m"
+
+[[element]]
+tag = "s1"
+kind = "wall"
+level = 0
+x1 = 0
+y1 = 0
+x2 = 12
+y2 = 0
+height = 2.8
+thickness = 0.2
+
+[[element]]
+tag = "s2"
+kind = "wall"
+level = 0
+x1 = 12
+y1 = 0
+x2 = 12
+y2 = 8
+height = 2.8
+thickness = 0.2
+
+[[element]]
+tag = "s3"
+kind = "wall"
+level = 0
+x1 = 12
+y1 = 8
+x2 = 0
+y2 = 8
+height = 2.8
+thickness = 0.2
+
+[[element]]
+tag = "s4"
+kind = "wall"
+level = 0
+x1 = 0
+y1 = 8
+x2 = 0
+y2 = 0
+height = 2.8
+thickness = 0.2
+
+[[element]]
+tag = "d"
+kind = "door"
+host = "s1"
+pos = 1.5
+width = 1.2
+height = 2.1

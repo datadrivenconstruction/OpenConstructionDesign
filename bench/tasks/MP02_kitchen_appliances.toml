@@ -1,0 +1,55 @@
+id = "MP02_kitchen_appliances"
+version = 1
+tier = "smoke"
+group = "equipment_mep"
+discipline = "equipment_mep"
+title = "Kitchen sink and appliance connections"
+lang = "en"
+base = "fixture:fx_kitchen_riser"
+country = "ca"
+difficulty = 2
+split = "dev"
+
+[[turn]]
+say = "Place a sink, a hob, a fridge and a dishwasher in the kitchen so that the sink and the dishwasher are adjacent, with cold-water and drain pipes from the sink to the wall riser located on the east wall. Project location: Canada."
+
+[[oracle.count]]
+spec = "comp:sink"
+min = 1.0
+max = 1.0
+
+[[oracle.count]]
+spec = "comp:dishwasher"
+min = 1.0
+max = 1.0
+
+[[oracle.count]]
+spec = "comp:hob|cooker"
+min = 1.0
+max = 1.0
+
+[[oracle.count]]
+spec = "comp:fridge"
+min = 1.0
+max = 1.0
+
+[[oracle.new]]
+kind = "spatial"
+op = "adjacent"
+a = "sink"
+b = "dishwasher"
+gap_max = 0.1
+
+[[oracle.geom]]
+kind = "mep_connected"
+components_max = 1.0
+
+[[oracle.geom]]
+kind = "mep_free_ends"
+max = 0.0
+
+[[oracle.new]]
+kind = "topology"
+op = "route_ends_at"
+select = "mep"
+target = "riser_east"

@@ -1,0 +1,80 @@
+id = "fx_broken_ifc"
+version = 1
+description = "Box with a zero-thickness wall, a levelless element and an unnamed room"
+units = "m"
+
+[[element]]
+tag = "a1"
+kind = "wall"
+level = 0
+x1 = 0
+y1 = 0
+x2 = 6
+y2 = 0
+height = 2.8
+thickness = 0.2
+
+[[element]]
+tag = "a2"
+kind = "wall"
+level = 0
+x1 = 6
+y1 = 0
+x2 = 6
+y2 = 4
+height = 2.8
+thickness = 0.2
+
+[[element]]
+tag = "a3"
+kind = "wall"
+level = 0
+x1 = 6
+y1 = 4
+x2 = 0
+y2 = 4
+height = 2.8
+thickness = 0.2
+
+[[element]]
+tag = "a4"
+kind = "wall"
+level = 0
+x1 = 0
+y1 = 4
+x2 = 0
+y2 = 0
+height = 2.8
+thickness = 0.2
+
+[[element]]
+tag = "zt"
+kind = "wall"
+level = 0
+x1 = 0
+y1 = 2
+x2 = 3
+y2 = 2
+height = 2.8
+thickness = 0.0
+
+[[element]]
+tag = "nolvl"
+kind = "column"
+x = 3
+y = 2
+section_w = 0.3
+section_h = 0.3
+height = 2.8
+
+[[element]]
+tag = "room"
+kind = "room"
+name = ""
+x = 3
+y = 2
+
+[[defect]]
+id = "ifc1"
+kind = "ifc_invalid"
+tags = ["zt", "nolvl", "room"]

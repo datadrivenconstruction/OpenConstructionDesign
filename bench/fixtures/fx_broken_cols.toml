@@ -1,0 +1,126 @@
+id = "fx_broken_cols"
+version = 1
+description = "3x3 columns with 3 floating and 2 short"
+units = "m"
+
+[[element]]
+tag = "c00"
+kind = "component"
+family = "column"
+level = 0
+x = 0
+y = 0
+yaw = 0
+section_w = 0.4
+section_h = 0.4
+height = 3.2
+z = 0.4
+
+[[element]]
+tag = "c01"
+kind = "component"
+family = "column"
+level = 0
+x = 0
+y = 5
+yaw = 0
+section_w = 0.4
+section_h = 0.4
+height = 3.2
+z = 0.0
+
+[[element]]
+tag = "c02"
+kind = "component"
+family = "column"
+level = 0
+x = 0
+y = 10
+yaw = 0
+section_w = 0.4
+section_h = 0.4
+height = 3.2
+z = 0.0
+
+[[element]]
+tag = "c10"
+kind = "component"
+family = "column"
+level = 0
+x = 5
+y = 0
+yaw = 0
+section_w = 0.4
+section_h = 0.4
+height = 3.2
+z = 0.0
+
+[[element]]
+tag = "c11"
+kind = "component"
+family = "column"
+level = 0
+x = 5
+y = 5
+yaw = 0
+section_w = 0.4
+section_h = 0.4
+height = 3.2
+z = 0.4
+
+[[element]]
+tag = "c12"
+kind = "component"
+family = "column"
+level = 0
+x = 5
+y = 10
+yaw = 0
+section_w = 0.4
+section_h = 0.4
+height = 3.2
+z = 0.0
+
+[[element]]
+tag = "c20"
+kind = "component"
+family = "column"
+level = 0
+x = 10
+y = 0
+yaw = 0
+section_w = 0.4
+section_h = 0.4
+height = 3.2
+z = 0.0
+
+[[element]]
+tag = "c21"
+kind = "component"
+family = "column"
+level = 0
+x = 10
+y = 5
+yaw = 0
+section_w = 0.4
+section_h = 0.4
+height = 3.2
+z = 0.0
+
+[[element]]
+tag = "c22"
+kind = "component"
+family = "column"
+level = 0
+x = 10
+y = 10
+yaw = 0
+section_w = 0.4
+section_h = 0.4
+height = 3.2
+z = 0.4
+
+[[defect]]
+id = "col1"
+kind = "column_float"
+tags = ["c00", "c11", "c22"]

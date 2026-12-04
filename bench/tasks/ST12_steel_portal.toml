@@ -1,0 +1,59 @@
+id = "ST12_steel_portal"
+version = 1
+tier = "hard"
+group = "structure"
+discipline = "structure"
+title = "Steel portal frame hall"
+lang = "en"
+base = "empty"
+country = "sa"
+difficulty = 3
+split = "heldout"
+
+[[turn]]
+say = "Build a steel portal frame hall: 4 frames at 6 m spacing (18 m span, 6 m eaves height, 8.5 m ridge), IPE-type rafters and HEA-type columns, purlins every 1.5 m along the roof, bracing in the end bays. Project location: Saudi Arabia."
+
+[[oracle.new]]
+kind = "pattern"
+op = "frame_count"
+frames = 4
+spacing = 6.0
+tol = 0.1
+
+[[oracle.count]]
+spec = "col"
+min = 8.0
+max = 8.0
+
+[[oracle.count]]
+spec = "beam"
+min = 8.0
+max = 60.0
+
+[[oracle.geom]]
+kind = "height"
+min = 8.3
+max = 8.8
+
+[[oracle.geom]]
+kind = "clear_span"
+target = 18.0
+tol = 0.05
+
+[[oracle.count]]
+spec = "brace"
+min = 2.0
+max = 16.0
+
+[[oracle.new]]
+kind = "finish"
+op = "material_share"
+select = "column|beam|brace"
+material = "steel"
+share_min = 0.95
+
+[[oracle.geom]]
+kind = "supports_connected"
+
+[[oracle.geom]]
+kind = "no_dup_members"

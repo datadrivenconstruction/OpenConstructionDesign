@@ -1,0 +1,136 @@
+id = "fx_block_3_bath_rooms"
+version = 1
+description = "Three stacked empty 2.4 x 2.2 m bathrooms (3 levels, 3 m)"
+units = "m"
+
+[[element]]
+tag = "b0_1"
+kind = "wall"
+level = 0
+x1 = 0
+y1 = 0
+x2 = 2.4
+y2 = 0
+height = 2.8
+thickness = 0.2
+
+[[element]]
+tag = "b0_2"
+kind = "wall"
+level = 0
+x1 = 2.4
+y1 = 0
+x2 = 2.4
+y2 = 2.2
+height = 2.8
+thickness = 0.2
+
+[[element]]
+tag = "b0_3"
+kind = "wall"
+level = 0
+x1 = 2.4
+y1 = 2.2
+x2 = 0
+y2 = 2.2
+height = 2.8
+thickness = 0.2
+
+[[element]]
+tag = "b0_4"
+kind = "wall"
+level = 0
+x1 = 0
+y1 = 2.2
+x2 = 0
+y2 = 0
+height = 2.8
+thickness = 0.2
+
+[[element]]
+tag = "b1_1"
+kind = "wall"
+level = 1
+x1 = 0
+y1 = 0
+x2 = 2.4
+y2 = 0
+height = 2.8
+thickness = 0.2
+
+[[element]]
+tag = "b1_2"
+kind = "wall"
+level = 1
+x1 = 2.4
+y1 = 0
+x2 = 2.4
+y2 = 2.2
+height = 2.8
+thickness = 0.2
+
+[[element]]
+tag = "b1_3"
+kind = "wall"
+level = 1
+x1 = 2.4
+y1 = 2.2
+x2 = 0
+y2 = 2.2
+height = 2.8
+thickness = 0.2
+
+[[element]]
+tag = "b1_4"
+kind = "wall"
+level = 1
+x1 = 0
+y1 = 2.2
+x2 = 0
+y2 = 0
+height = 2.8
+thickness = 0.2
+
+[[element]]
+tag = "b2_1"
+kind = "wall"
+level = 2
+x1 = 0
+y1 = 0
+x2 = 2.4
+y2 = 0
+height = 2.8
+thickness = 0.2
+
+[[element]]
+tag = "b2_2"
+kind = "wall"
+level = 2
+x1 = 2.4
+y1 = 0
+x2 = 2.4
+y2 = 2.2
+height = 2.8
+thickness = 0.2
+
+[[element]]
+tag = "b2_3"
+kind = "wall"
+level = 2
+x1 = 2.4
+y1 = 2.2
+x2 = 0
+y2 = 2.2
+height = 2.8
+thickness = 0.2
+
+[[element]]
+tag = "b2_4"
+kind = "wall"
+level = 2
+x1 = 0
+y1 = 2.2
+x2 = 0
+y2 = 0
+height = 2.8
+thickness = 0.2

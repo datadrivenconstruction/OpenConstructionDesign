@@ -1,0 +1,60 @@
+id = "MP03_office_supply_duct"
+version = 1
+tier = "hard"
+group = "equipment_mep"
+discipline = "equipment_mep"
+title = "Supply air duct to diffusers"
+lang = "en"
+base = "fixture:fx_office_empty"
+country = "cn"
+difficulty = 3
+split = "heldout"
+
+[[turn]]
+say = "In an 8 m by 6 m office with a ceiling height of 2.8 m place an air handling unit at the west wall and run a rectangular supply duct 400 by 200 mm at 2.5 m height to four ceiling diffusers, with a branch to each, connected without open ends. Project location: China."
+
+[[oracle.count]]
+spec = "comp:ahu|air.handling"
+min = 1.0
+max = 1.0
+
+[[oracle.count]]
+spec = "comp:diffuser|air_terminal|grille"
+min = 4.0
+max = 4.0
+
+[[oracle.count]]
+spec = "mep"
+min = 3.0
+max = 30.0
+
+[[oracle.geom]]
+kind = "mep_connected"
+components_max = 1.0
+
+[[oracle.geom]]
+kind = "mep_free_ends"
+max = 0.0
+
+[[oracle.geom]]
+kind = "terminals_fed"
+terminal = "air_terminal|diffuser|grille"
+share_min = 1.0
+
+[[oracle.new]]
+kind = "measure"
+op = "duct_section"
+main_w = 0.4
+main_h = 0.2
+tol = 0.02
+
+[[oracle.new]]
+kind = "measure"
+op = "elevation_of"
+select = "duct"
+value = 2.5
+tol = 0.1
+
+[[oracle.geom]]
+kind = "mep_clashes"
+max = 0.0

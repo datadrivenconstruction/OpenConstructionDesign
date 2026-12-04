@@ -1,0 +1,92 @@
+id = "WH02_two_storey_house"
+version = 1
+tier = "hard"
+group = "whole_project"
+discipline = "whole_project"
+title = "Two-storey family house"
+lang = "en"
+base = "empty"
+country = "us"
+difficulty = 4
+split = "dev"
+
+[[turn]]
+say = "Design a two-storey family house for four people, about 160 m2 in total: open kitchen and living room, three bedrooms, two bathrooms, a study and a single garage, stair between floors, gable roof. Build and furnish the main rooms. Project location: the United States."
+
+[[oracle.count]]
+spec = "level"
+min = 2.0
+max = 3.0
+
+[[oracle.count]]
+spec = "room"
+min = 8.0
+max = 16.0
+
+[[oracle.qty]]
+key = "room_area"
+value = 140.0
+tol = 0.25
+
+[[oracle.count]]
+spec = "stair"
+min = 1.0
+max = 1.0
+
+[[oracle.count]]
+spec = "roof"
+min = 1.0
+max = 2.0
+
+[[oracle.count]]
+spec = "room:bed"
+min = 3.0
+max = 3.0
+
+[[oracle.count]]
+spec = "room:bath|wc|toilet"
+min = 2.0
+max = 3.0
+
+[[oracle.count]]
+spec = "room:garage"
+min = 1.0
+max = 1.0
+
+[[oracle.new]]
+kind = "topology"
+op = "habitable_rooms_have_window"
+rooms = "living|bed|kitchen|study"
+share_min = 1.0
+
+[[oracle.new]]
+kind = "shape"
+op = "stair_geom"
+riser_max = 0.19
+rise_from_levels = true
+
+[[oracle.new]]
+kind = "spatial"
+op = "hosted"
+select = "door|window"
+host = "wall"
+share_min = 1.0
+
+[[oracle.new]]
+kind = "topology"
+op = "rooms_reachable"
+from_room = "hall"
+share_min = 1.0
+
+[[oracle.count]]
+spec = "comp"
+min = 8.0
+
+[[oracle.geom]]
+kind = "no_dup_members"
+
+[oracle.checks]
+new_max = 0
+
+[[oracle.geom]]
+kind = "ifc_wellformed"

@@ -1,0 +1,65 @@
+id = "WH08_timber_cabin"
+version = 1
+tier = "hard"
+group = "whole_project"
+discipline = "whole_project"
+title = "Timber cabin"
+lang = "en"
+base = "empty"
+country = "br"
+difficulty = 3
+split = "dev"
+
+[[turn]]
+say = "Design a small timber cabin 6 m by 5 m: one room with a kitchenette corner, a sleeping loft reached by a ladder-stair, a pitched roof with 35 degrees, a porch 2 m deep, one door and three windows. Project location: Brazil."
+
+[[oracle.count]]
+spec = "wall"
+min = 4.0
+max = 12.0
+
+[[oracle.count]]
+spec = "roof"
+min = 1.0
+max = 2.0
+
+[[oracle.new]]
+kind = "shape"
+op = "roof_geom"
+slope_deg = 35.0
+slope_tol = 2.0
+form = "gable"
+
+[[oracle.count]]
+spec = "stair"
+min = 1.0
+max = 1.0
+
+[[oracle.qty]]
+key = "doors"
+value = 1.0
+tol = 1.0
+
+[[oracle.qty]]
+key = "windows"
+value = 3.0
+tol = 0.5
+
+[[oracle.new]]
+kind = "finish"
+op = "material_share"
+select = "wall|column|beam"
+material = "timber"
+share_min = 0.9
+
+[[oracle.new]]
+kind = "measure"
+op = "porch_depth"
+value = 2.0
+tol = 0.3
+
+[[oracle.geom]]
+kind = "no_dup_members"
+
+[oracle.checks]
+new_max = 0

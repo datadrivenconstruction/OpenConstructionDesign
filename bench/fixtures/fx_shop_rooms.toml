@@ -1,0 +1,86 @@
+id = "fx_shop_rooms"
+version = 1
+description = "12 x 8 shop shell with staff room and WC partitions and doors"
+units = "m"
+
+[[element]]
+tag = "s1"
+kind = "wall"
+level = 0
+x1 = 0
+y1 = 0
+x2 = 12
+y2 = 0
+height = 2.8
+thickness = 0.2
+
+[[element]]
+tag = "s2"
+kind = "wall"
+level = 0
+x1 = 12
+y1 = 0
+x2 = 12
+y2 = 8
+height = 2.8
+thickness = 0.2
+
+[[element]]
+tag = "s3"
+kind = "wall"
+level = 0
+x1 = 12
+y1 = 8
+x2 = 0
+y2 = 8
+height = 2.8
+thickness = 0.2
+
+[[element]]
+tag = "s4"
+kind = "wall"
+level = 0
+x1 = 0
+y1 = 8
+x2 = 0
+y2 = 0
+height = 2.8
+thickness = 0.2
+
+[[element]]
+tag = "p1"
+kind = "wall"
+level = 0
+x1 = 9
+y1 = 0
+x2 = 9
+y2 = 8
+height = 2.8
+thickness = 0.1
+
+[[element]]
+tag = "p2"
+kind = "wall"
+level = 0
+x1 = 9
+y1 = 4
+x2 = 12
+y2 = 4
+height = 2.8
+thickness = 0.1
+
+[[element]]
+tag = "d1"
+kind = "door"
+host = "p1"
+pos = 2.0
+width = 0.9
+height = 2.1
+
+[[element]]
+tag = "d2"
+kind = "door"
+host = "p2"
+pos = 1.0
+width = 0.9
+height = 2.1

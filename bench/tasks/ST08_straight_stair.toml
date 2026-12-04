@@ -1,0 +1,42 @@
+id = "ST08_straight_stair"
+version = 1
+tier = "smoke"
+group = "structure"
+discipline = "structure"
+title = "Straight stair between two levels"
+lang = "en"
+base = "empty"
+country = "mx"
+difficulty = 2
+split = "dev"
+
+[[turn]]
+say = "Between level 0 and level 1 at 3.0 m floor-to-floor height build one straight flight stair, 1.2 m wide, with equal risers of at most 175 mm and goings of 280 mm, and a hole in the upper slab. Project location: Mexico."
+
+[[oracle.count]]
+spec = "level"
+min = 2.0
+max = 2.0
+
+[[oracle.count]]
+spec = "stair"
+min = 1.0
+max = 1.0
+
+[[oracle.new]]
+kind = "shape"
+op = "stair_geom"
+width = 1.2
+riser_max = 0.175
+going = 0.28
+going_tol = 0.02
+rise = 3.0
+rise_tol = 0.02
+
+[[oracle.new]]
+kind = "shape"
+op = "slab_opening_over_stair"
+tol = 0.1
+
+[oracle.ifc.classes_min]
+"IfcStair|IfcStairFlight" = 1

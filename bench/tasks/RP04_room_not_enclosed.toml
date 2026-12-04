@@ -1,0 +1,38 @@
+id = "RP04_room_not_enclosed"
+version = 1
+tier = "edit"
+group = "repair"
+discipline = "repair"
+title = "Room not enclosed"
+lang = "en"
+base = "fixture:fx_broken_open"
+country = "ae"
+difficulty = 3
+split = "dev"
+
+[[turn]]
+say = "The living room is not closed: the room object and its area are wrong because a wall is missing between the living room and the hall. Add what is missing so the room is enclosed and its area is right (about 20 m2). Project location: the United Arab Emirates."
+
+[[oracle.new]]
+kind = "topology"
+op = "closed_loop"
+select = "wall"
+gap_max = 0.02
+
+[[oracle.new]]
+kind = "measure"
+op = "room_area_named"
+name = "living"
+value = 20.0
+tol = 0.1
+
+[[oracle.new]]
+kind = "edit_diff"
+op = "defect_gone"
+defect = "open1"
+
+[[oracle.geom]]
+kind = "no_dup_members"
+
+[oracle.checks]
+new_max = 0

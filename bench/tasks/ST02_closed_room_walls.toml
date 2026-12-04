@@ -1,0 +1,56 @@
+id = "ST02_closed_room_walls"
+version = 1
+tier = "smoke"
+group = "structure"
+discipline = "structure"
+title = "Closed rectangular room"
+lang = "en"
+base = "empty"
+country = "id"
+difficulty = 1
+split = "dev"
+
+[[turn]]
+say = "Build four walls forming a closed rectangle of 6 m by 4 m (axis to axis), 2.8 m high, 200 mm thick, with corners properly joined. Project location: Indonesia."
+
+[[oracle.count]]
+spec = "wall"
+min = 4.0
+max = 4.0
+
+[[oracle.new]]
+kind = "measure"
+op = "dim_of"
+select = "wall"
+field = "thickness"
+value = 0.2
+tol = 0.01
+
+[[oracle.new]]
+kind = "measure"
+op = "dim_of"
+select = "wall"
+field = "height"
+value = 2.8
+tol = 0.05
+
+[[oracle.new]]
+kind = "topology"
+op = "closed_loop"
+select = "wall"
+count = 4
+gap_max = 0.02
+
+[[oracle.new]]
+kind = "measure"
+op = "bbox_dims"
+select = "wall"
+x = 6.2
+y = 4.2
+tol = 0.15
+
+[[oracle.geom]]
+kind = "no_dup_members"
+
+[oracle.checks]
+new_max = 0

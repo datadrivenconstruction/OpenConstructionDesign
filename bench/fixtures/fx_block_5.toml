@@ -1,0 +1,224 @@
+id = "fx_block_5"
+version = 1
+description = "Five-storey 14 x 10 m shell with slabs"
+units = "m"
+
+[[element]]
+tag = "s0_1"
+kind = "wall"
+level = 0
+x1 = 0
+y1 = 0
+x2 = 14
+y2 = 0
+height = 3.2
+thickness = 0.2
+
+[[element]]
+tag = "s0_2"
+kind = "wall"
+level = 0
+x1 = 14
+y1 = 0
+x2 = 14
+y2 = 10
+height = 3.2
+thickness = 0.2
+
+[[element]]
+tag = "s0_3"
+kind = "wall"
+level = 0
+x1 = 14
+y1 = 10
+x2 = 0
+y2 = 10
+height = 3.2
+thickness = 0.2
+
+[[element]]
+tag = "s0_4"
+kind = "wall"
+level = 0
+x1 = 0
+y1 = 10
+x2 = 0
+y2 = 0
+height = 3.2
+thickness = 0.2
+
+[[element]]
+tag = "s1_1"
+kind = "wall"
+level = 1
+x1 = 0
+y1 = 0
+x2 = 14
+y2 = 0
+height = 3.2
+thickness = 0.2
+
+[[element]]
+tag = "s1_2"
+kind = "wall"
+level = 1
+x1 = 14
+y1 = 0
+x2 = 14
+y2 = 10
+height = 3.2
+thickness = 0.2
+
+[[element]]
+tag = "s1_3"
+kind = "wall"
+level = 1
+x1 = 14
+y1 = 10
+x2 = 0
+y2 = 10
+height = 3.2
+thickness = 0.2
+
+[[element]]
+tag = "s1_4"
+kind = "wall"
+level = 1
+x1 = 0
+y1 = 10
+x2 = 0
+y2 = 0
+height = 3.2
+thickness = 0.2
+
+[[element]]
+tag = "s2_1"
+kind = "wall"
+level = 2
+x1 = 0
+y1 = 0
+x2 = 14
+y2 = 0
+height = 3.2
+thickness = 0.2
+
+[[element]]
+tag = "s2_2"
+kind = "wall"
+level = 2
+x1 = 14
+y1 = 0
+x2 = 14
+y2 = 10
+height = 3.2
+thickness = 0.2
+
+[[element]]
+tag = "s2_3"
+kind = "wall"
+level = 2
+x1 = 14
+y1 = 10
+x2 = 0
+y2 = 10
+height = 3.2
+thickness = 0.2
+
+[[element]]
+tag = "s2_4"
+kind = "wall"
+level = 2
+x1 = 0
+y1 = 10
+x2 = 0
+y2 = 0
+height = 3.2
+thickness = 0.2
+
+[[element]]
+tag = "s3_1"
+kind = "wall"
+level = 3
+x1 = 0
+y1 = 0
+x2 = 14
+y2 = 0
+height = 3.2
+thickness = 0.2
+
+[[element]]
+tag = "s3_2"
+kind = "wall"
+level = 3
+x1 = 14
+y1 = 0
+x2 = 14
+y2 = 10
+height = 3.2
+thickness = 0.2
+
+[[element]]
+tag = "s3_3"
+kind = "wall"
+level = 3
+x1 = 14
+y1 = 10
+x2 = 0
+y2 = 10
+height = 3.2
+thickness = 0.2
+
+[[element]]
+tag = "s3_4"
+kind = "wall"
+level = 3
+x1 = 0
+y1 = 10
+x2 = 0
+y2 = 0
+height = 3.2
+thickness = 0.2
+
+[[element]]
+tag = "s4_1"
+kind = "wall"
+level = 4
+x1 = 0
+y1 = 0
+x2 = 14
+y2 = 0
+height = 3.2
+thickness = 0.2
+
+[[element]]
+tag = "s4_2"
+kind = "wall"
+level = 4
+x1 = 14
+y1 = 0
+x2 = 14
+y2 = 10
+height = 3.2
+thickness = 0.2
+
+[[element]]
+tag = "s4_3"
+kind = "wall"
+level = 4
+x1 = 14
+y1 = 10
+x2 = 0
+y2 = 10
+height = 3.2
+thickness = 0.2
+
+[[element]]
+tag = "s4_4"
+kind = "wall"
+level = 4
+x1 = 0
+y1 = 10
+x2 = 0
+y2 = 0
+height = 3.2
+thickness = 0.2

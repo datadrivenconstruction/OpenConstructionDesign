@@ -1,0 +1,112 @@
+id = "fx_frame_cols"
+version = 1
+description = "3 x 3 column grid 6 m, 300 x 300 columns, 3.2 m, beams on top"
+units = "m"
+
+[[element]]
+tag = "c00"
+kind = "component"
+family = "column"
+level = 0
+x = 0
+y = 0
+yaw = 0
+section_w = 0.3
+section_h = 0.3
+height = 3.2
+
+[[element]]
+tag = "c01"
+kind = "component"
+family = "column"
+level = 0
+x = 0
+y = 6
+yaw = 0
+section_w = 0.3
+section_h = 0.3
+height = 3.2
+
+[[element]]
+tag = "c02"
+kind = "component"
+family = "column"
+level = 0
+x = 0
+y = 12
+yaw = 0
+section_w = 0.3
+section_h = 0.3
+height = 3.2
+
+[[element]]
+tag = "c10"
+kind = "component"
+family = "column"
+level = 0
+x = 6
+y = 0
+yaw = 0
+section_w = 0.3
+section_h = 0.3
+height = 3.2
+
+[[element]]
+tag = "c11"
+kind = "component"
+family = "column"
+level = 0
+x = 6
+y = 6
+yaw = 0
+section_w = 0.3
+section_h = 0.3
+height = 3.2
+
+[[element]]
+tag = "c12"
+kind = "component"
+family = "column"
+level = 0
+x = 6
+y = 12
+yaw = 0
+section_w = 0.3
+section_h = 0.3
+height = 3.2
+
+[[element]]
+tag = "c20"
+kind = "component"
+family = "column"
+level = 0
+x = 12
+y = 0
+yaw = 0
+section_w = 0.3
+section_h = 0.3
+height = 3.2
+
+[[element]]
+tag = "c21"
+kind = "component"
+family = "column"
+level = 0
+x = 12
+y = 6
+yaw = 0
+section_w = 0.3
+section_h = 0.3
+height = 3.2
+
+[[element]]
+tag = "c22"
+kind = "component"
+family = "column"
+level = 0
+x = 12
+y = 12
+yaw = 0
+section_w = 0.3
+section_h = 0.3
+height = 3.2

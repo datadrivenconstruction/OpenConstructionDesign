@@ -1,0 +1,111 @@
+id = "fx_dining_chairs"
+version = 1
+description = "5 x 4 m room with table and six chairs"
+units = "m"
+
+[[element]]
+tag = "t1"
+kind = "wall"
+level = 0
+x1 = 0
+y1 = 0
+x2 = 5
+y2 = 0
+height = 2.8
+thickness = 0.2
+
+[[element]]
+tag = "t2"
+kind = "wall"
+level = 0
+x1 = 5
+y1 = 0
+x2 = 5
+y2 = 4
+height = 2.8
+thickness = 0.2
+
+[[element]]
+tag = "t3"
+kind = "wall"
+level = 0
+x1 = 5
+y1 = 4
+x2 = 0
+y2 = 4
+height = 2.8
+thickness = 0.2
+
+[[element]]
+tag = "t4"
+kind = "wall"
+level = 0
+x1 = 0
+y1 = 4
+x2 = 0
+y2 = 0
+height = 2.8
+thickness = 0.2
+
+[[element]]
+tag = "tbl"
+kind = "component"
+family = "table"
+level = 0
+x = 2.5
+y = 2.0
+yaw = 0
+
+[[element]]
+tag = "ch0"
+kind = "component"
+family = "chair"
+level = 0
+x = 1.5
+y = 1.0
+yaw = 0
+
+[[element]]
+tag = "ch1"
+kind = "component"
+family = "chair"
+level = 0
+x = 2.5
+y = 1.0
+yaw = 0
+
+[[element]]
+tag = "ch2"
+kind = "component"
+family = "chair"
+level = 0
+x = 3.5
+y = 1.0
+yaw = 0
+
+[[element]]
+tag = "ch3"
+kind = "component"
+family = "chair"
+level = 0
+x = 1.5
+y = 3.0
+yaw = 180
+
+[[element]]
+tag = "ch4"
+kind = "component"
+family = "chair"
+level = 0
+x = 2.5
+y = 3.0
+yaw = 180
+
+[[element]]
+tag = "ch5"
+kind = "component"
+family = "chair"
+level = 0
+x = 3.5
+y = 3.0
+yaw = 180

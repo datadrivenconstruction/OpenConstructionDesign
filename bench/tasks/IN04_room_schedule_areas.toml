@@ -1,0 +1,59 @@
+id = "IN04_room_schedule_areas"
+version = 1
+tier = "smoke"
+group = "interiors"
+discipline = "interiors"
+title = "Rooms with target areas"
+lang = "en"
+base = "empty"
+country = "za"
+difficulty = 2
+split = "dev"
+
+[[turn]]
+say = "Divide a 12 m by 8 m floor into five rooms: a 30 m2 living room, two 14 m2 bedrooms, a 10 m2 kitchen and an 8 m2 bathroom (areas within 10 percent), with room names and a corridor connecting everything. Project location: South Africa."
+
+[[oracle.count]]
+spec = "room"
+min = 5.0
+max = 7.0
+
+[[oracle.qty]]
+key = "room_area"
+value = 76.0
+tol = 0.15
+
+[[oracle.new]]
+kind = "measure"
+op = "room_area_named"
+name = "living"
+value = 30.0
+tol = 0.1
+
+[[oracle.new]]
+kind = "measure"
+op = "room_area_named"
+name = "bed"
+value = 14.0
+tol = 0.1
+count = 2
+
+[[oracle.new]]
+kind = "measure"
+op = "room_area_named"
+name = "kitchen"
+value = 10.0
+tol = 0.1
+
+[[oracle.new]]
+kind = "measure"
+op = "room_area_named"
+name = "bath"
+value = 8.0
+tol = 0.1
+
+[[oracle.new]]
+kind = "topology"
+op = "rooms_reachable"
+from_room = "corridor"
+share_min = 1.0

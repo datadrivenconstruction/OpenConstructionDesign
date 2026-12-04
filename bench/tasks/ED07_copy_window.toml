@@ -1,0 +1,54 @@
+id = "ED07_copy_window"
+version = 1
+tier = "edit"
+group = "editing"
+discipline = "editing"
+title = "Copy an opening to another wall"
+lang = "en"
+base = "fixture:fx_bedroom_furnished"
+country = "cz"
+difficulty = 2
+split = "dev"
+
+[[turn]]
+say = "Copy the window to the west wall, same size, sill height and centred on that wall. The original stays. Project location: Czechia."
+
+[[oracle.qty]]
+key = "windows"
+value = 2.0
+tol = 0.0
+
+[[oracle.new]]
+kind = "spatial"
+op = "hosted"
+select = "window"
+host = "wall"
+share_min = 1.0
+
+[[oracle.new]]
+kind = "measure"
+op = "dim_of"
+select = "window"
+field = "sill"
+value = 0.9
+tol = 0.02
+
+[[oracle.new]]
+kind = "spatial"
+op = "centred_on_wall"
+select = "window"
+wall = "west"
+tol = 0.15
+
+[[oracle.new]]
+kind = "edit_diff"
+op = "pose_delta"
+tag = "w"
+dx = 0.0
+dy = 0.0
+tol = 0.02
+
+[[oracle.receipt]]
+field = "created"
+min = 1.0
+max = 2.0

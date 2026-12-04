@@ -1,0 +1,48 @@
+id = "fx_room_4x3"
+version = 1
+description = "Empty 4 x 3 m room"
+units = "m"
+
+[[element]]
+tag = "r1"
+kind = "wall"
+level = 0
+x1 = 0
+y1 = 0
+x2 = 4
+y2 = 0
+height = 2.8
+thickness = 0.2
+
+[[element]]
+tag = "r2"
+kind = "wall"
+level = 0
+x1 = 4
+y1 = 0
+x2 = 4
+y2 = 3
+height = 2.8
+thickness = 0.2
+
+[[element]]
+tag = "r3"
+kind = "wall"
+level = 0
+x1 = 4
+y1 = 3
+x2 = 0
+y2 = 3
+height = 2.8
+thickness = 0.2
+
+[[element]]
+tag = "r4"
+kind = "wall"
+level = 0
+x1 = 0
+y1 = 3
+x2 = 0
+y2 = 0
+height = 2.8
+thickness = 0.2

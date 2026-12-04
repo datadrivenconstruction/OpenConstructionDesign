@@ -1,0 +1,46 @@
+id = "RP10_wrong_level_elements"
+version = 1
+tier = "edit"
+group = "repair"
+discipline = "repair"
+title = "Elements on the wrong level"
+lang = "en"
+base = "fixture:fx_broken_level"
+country = "cz"
+difficulty = 3
+split = "dev"
+
+[[turn]]
+say = "Some upper-floor walls and the upper-floor door were created on the ground level and now overlap the ground-floor walls. Move them to the first floor at the correct elevation without changing their size. Project location: Czechia."
+
+[[oracle.new]]
+kind = "edit_diff"
+op = "elements_on_level"
+tags = ["u1", "u2", "u3", "u4", "ud"]
+level = 1
+
+[[oracle.new]]
+kind = "measure"
+op = "dim_of"
+select = "wall@level1"
+field = "height"
+value = 2.8
+tol = 0.05
+
+[[oracle.new]]
+kind = "edit_diff"
+op = "defect_gone"
+defect = "lvl1"
+
+[[oracle.geom]]
+kind = "no_dup_members"
+
+[[oracle.new]]
+kind = "spatial"
+op = "hosted"
+select = "door"
+host = "wall"
+share_min = 1.0
+
+[oracle.checks]
+new_max = 0

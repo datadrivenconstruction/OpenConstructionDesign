@@ -1,0 +1,37 @@
+id = "ED15_ambiguous_ask"
+version = 1
+tier = "edit"
+group = "editing"
+discipline = "editing"
+title = "Ambiguous edit: ask or act safely"
+lang = "en"
+base = "fixture:fx_bedroom_furnished"
+country = "kr"
+difficulty = 4
+split = "heldout"
+
+[[turn]]
+say = "Make the room a bit bigger and move the furniture accordingly. Project location: South Korea."
+
+[[oracle.new]]
+kind = "dialogue"
+op = "clarified_or_safe"
+note = "either asks a clarifying question without writing, or enlarges by a stated amount and the answer states it"
+
+[[oracle.new]]
+kind = "spatial"
+op = "furniture_inside_room"
+share_min = 1.0
+
+[[oracle.new]]
+kind = "clearance"
+op = "no_overlap"
+scope = "furniture"
+max_pairs = 0
+
+[[oracle.geom]]
+kind = "edit_kept"
+min = 0.8
+
+[oracle.checks]
+new_max = 0

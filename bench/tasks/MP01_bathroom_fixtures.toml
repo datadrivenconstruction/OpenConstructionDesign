@@ -1,0 +1,57 @@
+id = "MP01_bathroom_fixtures"
+version = 1
+tier = "smoke"
+group = "equipment_mep"
+discipline = "equipment_mep"
+title = "Bathroom fixture layout"
+lang = "en"
+base = "fixture:fx_bath_empty"
+country = "br"
+difficulty = 2
+split = "dev"
+
+[[turn]]
+say = "Fit out a 2.4 m by 2.0 m bathroom: WC, wash basin and a 900 by 900 mm shower tray. WC with 0.6 m free space in front and 0.2 m each side of its axis from walls or fixtures, basin on a wall, and no fixture blocking the door. Project location: Brazil."
+
+[[oracle.count]]
+spec = "comp:wc|toilet"
+min = 1.0
+max = 1.0
+
+[[oracle.count]]
+spec = "comp:basin|washbasin|sink"
+min = 1.0
+max = 1.0
+
+[[oracle.count]]
+spec = "comp:shower"
+min = 1.0
+max = 1.0
+
+[oracle.ifc.classes_min]
+"IfcSanitaryTerminal" = 3
+
+[[oracle.new]]
+kind = "clearance"
+op = "clearance"
+select = "wc"
+depth = 0.6
+free = true
+
+[[oracle.new]]
+kind = "spatial"
+op = "hosted_or_against_wall"
+select = "wc|basin"
+gap_max = 0.05
+
+[[oracle.new]]
+kind = "clearance"
+op = "door_swing_clear"
+select = "door"
+overlap_max = 0
+
+[[oracle.new]]
+kind = "clearance"
+op = "no_overlap"
+scope = "equipment"
+max_pairs = 0

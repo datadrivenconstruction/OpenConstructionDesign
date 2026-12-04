@@ -1,0 +1,50 @@
+id = "ST05_beam_grid"
+version = 1
+tier = "smoke"
+group = "structure"
+discipline = "structure"
+title = "Beams on a column grid"
+lang = "en"
+base = "empty"
+country = "jp"
+difficulty = 2
+split = "dev"
+
+[[turn]]
+say = "Build a 3 by 3 grid of 400 by 400 mm columns at 6 m spacing, 3.2 m high, and connect every neighbouring pair of columns with a beam of 300 mm width and 500 mm depth at the column heads. Project location: Japan."
+
+[[oracle.count]]
+spec = "col"
+min = 9.0
+max = 9.0
+
+[[oracle.count]]
+spec = "beam"
+min = 12.0
+max = 12.0
+
+[[oracle.new]]
+kind = "measure"
+op = "dim_of"
+select = "beam"
+field = "section_w"
+value = 0.3
+tol = 0.01
+
+[[oracle.new]]
+kind = "measure"
+op = "dim_of"
+select = "beam"
+field = "section_h"
+value = 0.5
+tol = 0.01
+
+[[oracle.geom]]
+kind = "supports_connected"
+
+[[oracle.geom]]
+kind = "no_dup_members"
+
+[oracle.ifc.classes_min]
+"IfcBeam" = 12
+"IfcColumn" = 9

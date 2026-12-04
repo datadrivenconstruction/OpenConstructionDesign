@@ -1,0 +1,48 @@
+id = "OP03_three_windows_even"
+version = 1
+tier = "smoke"
+group = "openings"
+discipline = "openings"
+title = "Three evenly spaced windows"
+lang = "en"
+base = "empty"
+country = "ru"
+difficulty = 2
+split = "heldout"
+
+[[turn]]
+say = "On a 12 m long, 3 m high exterior wall place three identical windows (1500 by 1300 mm, sill 850 mm), evenly distributed with equal gaps between them and to the wall ends. Project location: Russia."
+
+[[oracle.qty]]
+key = "windows"
+value = 3.0
+tol = 0.0
+
+[[oracle.new]]
+kind = "spatial"
+op = "hosted"
+select = "window"
+host = "wall"
+share_min = 1.0
+
+[[oracle.new]]
+kind = "pattern"
+op = "even_gaps"
+select = "window"
+tol = 0.1
+
+[[oracle.new]]
+kind = "measure"
+op = "dim_of"
+select = "window"
+field = "sill"
+value = 0.85
+tol = 0.02
+
+[[oracle.new]]
+kind = "measure"
+op = "dim_of"
+select = "window"
+field = "width"
+value = 1.5
+tol = 0.03

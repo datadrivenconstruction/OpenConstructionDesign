@@ -1,0 +1,37 @@
+id = "ST09_l_stair_landing"
+version = 1
+tier = "hard"
+group = "structure"
+discipline = "structure"
+title = "L-shaped stair with landing"
+lang = "en"
+base = "empty"
+country = "nl"
+difficulty = 3
+split = "heldout"
+
+[[turn]]
+say = "Build an L-shaped stair with a quarter landing between level 0 and level 1 (floor-to-floor 3.4 m), width 1.1 m, risers equal and at most 180 mm, landing at least 1.1 m by 1.1 m, with 2.1 m headroom along the whole run. Project location: the Netherlands."
+
+[[oracle.count]]
+spec = "stair"
+min = 1.0
+max = 2.0
+
+[[oracle.new]]
+kind = "shape"
+op = "stair_geom"
+width = 1.1
+riser_max = 0.18
+rise = 3.4
+rise_tol = 0.02
+landing_min = 1.1
+headroom_min = 2.1
+
+[[oracle.new]]
+kind = "shape"
+op = "slab_opening_over_stair"
+tol = 0.1
+
+[[oracle.geom]]
+kind = "no_dup_members"

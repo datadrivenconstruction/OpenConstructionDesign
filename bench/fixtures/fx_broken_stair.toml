@@ -1,0 +1,63 @@
+id = "fx_broken_stair"
+version = 1
+description = "Two levels 3.2 m apart with a 2.6 m stair"
+units = "m"
+
+[[element]]
+tag = "s1"
+kind = "wall"
+level = 0
+x1 = 0
+y1 = 0
+x2 = 8
+y2 = 0
+height = 3.2
+thickness = 0.2
+
+[[element]]
+tag = "s2"
+kind = "wall"
+level = 0
+x1 = 8
+y1 = 0
+x2 = 8
+y2 = 5
+height = 3.2
+thickness = 0.2
+
+[[element]]
+tag = "s3"
+kind = "wall"
+level = 0
+x1 = 8
+y1 = 5
+x2 = 0
+y2 = 5
+height = 3.2
+thickness = 0.2
+
+[[element]]
+tag = "s4"
+kind = "wall"
+level = 0
+x1 = 0
+y1 = 5
+x2 = 0
+y2 = 0
+height = 3.2
+thickness = 0.2
+
+[[element]]
+tag = "stair"
+kind = "stair"
+level = 0
+from_x = 1
+from_y = 1
+length = 4.0
+width = 1.2
+rise = 2.6
+
+[[defect]]
+id = "stair1"
+kind = "stair_rise"
+tags = ["stair"]

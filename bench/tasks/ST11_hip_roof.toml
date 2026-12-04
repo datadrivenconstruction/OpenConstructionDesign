@@ -1,0 +1,39 @@
+id = "ST11_hip_roof"
+version = 1
+tier = "hard"
+group = "structure"
+discipline = "structure"
+title = "Hip roof"
+lang = "en"
+base = "empty"
+country = "ru"
+difficulty = 3
+split = "dev"
+
+[[turn]]
+say = "Build a house shell 12 m by 8 m with 3 m high walls and a hip roof with 25 degrees pitch on all four sides and 0.4 m overhang. Project location: Russia."
+
+[[oracle.count]]
+spec = "wall"
+min = 4.0
+max = 8.0
+
+[[oracle.count]]
+spec = "roof"
+min = 1.0
+max = 4.0
+
+[[oracle.new]]
+kind = "shape"
+op = "roof_geom"
+slope_deg = 25.0
+slope_tol = 1.5
+form = "hip"
+overhang = 0.4
+overhang_tol = 0.1
+
+[[oracle.new]]
+kind = "shape"
+op = "roof_covers"
+select = "wall"
+share_min = 1.0

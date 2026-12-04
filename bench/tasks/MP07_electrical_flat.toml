@@ -1,0 +1,68 @@
+id = "MP07_electrical_flat"
+version = 1
+tier = "hard"
+group = "equipment_mep"
+discipline = "equipment_mep"
+title = "Sockets, lights and distribution board"
+lang = "en"
+base = "fixture:fx_flat_furnished"
+country = "fr"
+difficulty = 3
+split = "dev"
+
+[[turn]]
+say = "In the 60 m2 flat model place a distribution board in the hall, at least 12 sockets distributed over the rooms (at 0.3 m height, none behind furniture), one ceiling light per room and light switches next to each door at 1.1 m height. Project location: France."
+
+[[oracle.count]]
+spec = "comp:board|panel|consumer"
+min = 1.0
+max = 1.0
+
+[[oracle.count]]
+spec = "comp:socket"
+min = 12.0
+max = 40.0
+
+[[oracle.count]]
+spec = "comp:light|luminaire"
+min = 5.0
+max = 12.0
+
+[[oracle.count]]
+spec = "comp:switch"
+min = 5.0
+max = 12.0
+
+[[oracle.new]]
+kind = "measure"
+op = "elevation_of"
+select = "socket"
+value = 0.3
+tol = 0.05
+
+[[oracle.new]]
+kind = "measure"
+op = "elevation_of"
+select = "switch"
+value = 1.1
+tol = 0.05
+
+[[oracle.new]]
+kind = "spatial"
+op = "hosted"
+select = "socket|switch|board"
+host = "wall"
+share_min = 1.0
+
+[[oracle.new]]
+kind = "pattern"
+op = "per_room_min"
+select = "light|luminaire"
+min = 1.0
+
+[[oracle.new]]
+kind = "spatial"
+op = "near_door"
+select = "switch"
+max = 0.6
+share_min = 0.9

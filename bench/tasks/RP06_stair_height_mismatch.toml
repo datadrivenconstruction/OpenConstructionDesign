@@ -1,0 +1,40 @@
+id = "RP06_stair_height_mismatch"
+version = 1
+tier = "edit"
+group = "repair"
+discipline = "repair"
+title = "Stair does not match the storey height"
+lang = "en"
+base = "fixture:fx_broken_stair"
+country = "au"
+difficulty = 3
+split = "heldout"
+
+[[turn]]
+say = "The stair rises 2.6 m but the floors are 3.2 m apart, so the last riser is missing. Correct the stair so it arrives exactly at the upper floor with equal risers of at most 18 cm and the hole in the slab fits. Project location: Australia."
+
+[[oracle.new]]
+kind = "shape"
+op = "stair_geom"
+width = 1.2
+riser_max = 0.18
+rise = 3.2
+rise_tol = 0.02
+
+[[oracle.new]]
+kind = "shape"
+op = "slab_opening_over_stair"
+tol = 0.15
+
+[[oracle.new]]
+kind = "edit_diff"
+op = "defect_gone"
+defect = "stair1"
+
+[[oracle.count]]
+spec = "stair"
+min = 1.0
+max = 1.0
+
+[[oracle.geom]]
+kind = "no_dup_members"

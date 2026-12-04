@@ -1,0 +1,53 @@
+id = "MP10_split_ac_bedrooms"
+version = 1
+tier = "smoke"
+group = "equipment_mep"
+discipline = "equipment_mep"
+title = "Split air conditioners in bedrooms"
+lang = "en"
+base = "fixture:fx_flat3bed"
+country = "it"
+difficulty = 2
+split = "dev"
+
+[[turn]]
+say = "Install one wall-mounted split indoor unit at 2.2 m height in each of the three bedrooms of the flat, and the outdoor units on the balcony, with a refrigerant pipe from every indoor unit to its outdoor unit. Project location: Italy."
+
+[[oracle.count]]
+spec = "comp:split|indoor"
+min = 3.0
+max = 3.0
+
+[[oracle.count]]
+spec = "comp:outdoor|condens"
+min = 1.0
+max = 3.0
+
+[[oracle.new]]
+kind = "measure"
+op = "elevation_of"
+select = "indoor"
+value = 2.2
+tol = 0.1
+
+[[oracle.new]]
+kind = "spatial"
+op = "hosted"
+select = "indoor"
+host = "wall"
+share_min = 1.0
+
+[[oracle.new]]
+kind = "pattern"
+op = "per_room_has"
+rooms = "bed"
+select = "indoor"
+min = 1.0
+
+[[oracle.geom]]
+kind = "mep_connected"
+components_max = 3.0
+
+[[oracle.geom]]
+kind = "mep_free_ends"
+max = 0.0

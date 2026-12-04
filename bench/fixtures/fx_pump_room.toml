@@ -1,0 +1,56 @@
+id = "fx_pump_room"
+version = 1
+description = "6 x 5 m pump room shell with door"
+units = "m"
+
+[[element]]
+tag = "p1"
+kind = "wall"
+level = 0
+x1 = 0
+y1 = 0
+x2 = 6
+y2 = 0
+height = 3.5
+thickness = 0.2
+
+[[element]]
+tag = "p2"
+kind = "wall"
+level = 0
+x1 = 6
+y1 = 0
+x2 = 6
+y2 = 5
+height = 3.5
+thickness = 0.2
+
+[[element]]
+tag = "p3"
+kind = "wall"
+level = 0
+x1 = 6
+y1 = 5
+x2 = 0
+y2 = 5
+height = 3.5
+thickness = 0.2
+
+[[element]]
+tag = "p4"
+kind = "wall"
+level = 0
+x1 = 0
+y1 = 5
+x2 = 0
+y2 = 0
+height = 3.5
+thickness = 0.2
+
+[[element]]
+tag = "d"
+kind = "door"
+host = "p1"
+pos = 1.0
+width = 1.2
+height = 2.1

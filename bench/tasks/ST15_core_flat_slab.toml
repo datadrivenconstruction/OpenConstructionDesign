@@ -1,0 +1,58 @@
+id = "ST15_core_flat_slab"
+version = 1
+tier = "hard"
+group = "structure"
+discipline = "structure"
+title = "Core and flat slab tower"
+lang = "en"
+base = "empty"
+country = "ua"
+difficulty = 5
+split = "heldout"
+
+[[turn]]
+say = "Build a five-storey tower, 24 m by 18 m floor plate, 3.6 m storey height: central reinforced concrete core 7 m by 5 m with 250 mm walls, 300 mm flat slabs, perimeter columns at 6 m spacing, lift and stair openings through every slab. Project location: Ukraine."
+
+[[oracle.count]]
+spec = "level"
+min = 5.0
+max = 7.0
+
+[[oracle.count]]
+spec = "slab"
+min = 5.0
+max = 12.0
+
+[[oracle.count]]
+spec = "col"
+min = 20.0
+max = 200.0
+
+[[oracle.new]]
+kind = "measure"
+op = "core_walls"
+size_x = 7.0
+size_y = 5.0
+thickness = 0.25
+tol = 0.3
+
+[[oracle.new]]
+kind = "pattern"
+op = "slab_openings_stacked"
+min_levels = 5
+
+[[oracle.geom]]
+kind = "height"
+min = 17.0
+max = 20.0
+
+[[oracle.qty]]
+key = "slab_area"
+value = 2160.0
+tol = 0.2
+
+[[oracle.geom]]
+kind = "supports_connected"
+
+[oracle.checks]
+new_max = 0

@@ -1,0 +1,57 @@
+id = "FU02_living_room_set"
+version = 1
+tier = "smoke"
+group = "furniture"
+discipline = "furniture"
+title = "Living room furniture set"
+lang = "en"
+base = "fixture:fx_living_empty"
+country = "mx"
+difficulty = 2
+split = "dev"
+
+[[turn]]
+say = "Furnish a 5 m by 4 m living room: a three-seat sofa facing a TV unit on the opposite wall, a coffee table between them, and an armchair. Keep 0.9 m of free walking width from the door. Project location: Mexico."
+
+[[oracle.count]]
+spec = "comp:sofa"
+min = 1.0
+max = 1.0
+
+[[oracle.count]]
+spec = "comp:tv|media"
+min = 1.0
+max = 1.0
+
+[[oracle.count]]
+spec = "comp:table"
+min = 1.0
+max = 2.0
+
+[[oracle.new]]
+kind = "spatial"
+op = "faces"
+select = "sofa"
+target = "tv|media"
+tol_deg = 15
+
+[[oracle.new]]
+kind = "spatial"
+op = "between"
+select = "table"
+a = "sofa"
+b = "tv|media"
+
+[[oracle.new]]
+kind = "clearance"
+op = "clearance"
+select = "door"
+depth = 0.9
+width = 0.9
+free = true
+
+[[oracle.new]]
+kind = "clearance"
+op = "no_overlap"
+scope = "furniture"
+max_pairs = 0

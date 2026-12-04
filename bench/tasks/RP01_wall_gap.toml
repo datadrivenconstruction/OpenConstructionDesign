@@ -1,0 +1,36 @@
+id = "RP01_wall_gap"
+version = 1
+tier = "edit"
+group = "repair"
+discipline = "repair"
+title = "Gap between two walls"
+lang = "en"
+base = "fixture:fx_broken_gap"
+country = "us"
+difficulty = 2
+split = "dev"
+
+[[turn]]
+say = "The two walls of the west facade do not meet: there is a gap at the corner. Fix the model so the walls join cleanly and the room is closed. Do not move anything else. Project location: the United States."
+
+[[oracle.new]]
+kind = "topology"
+op = "closed_loop"
+select = "wall"
+count = 4
+gap_max = 0.02
+
+[[oracle.new]]
+kind = "edit_diff"
+op = "defect_gone"
+defect = "gap1"
+
+[[oracle.geom]]
+kind = "no_dup_members"
+
+[[oracle.geom]]
+kind = "edit_kept"
+min = 0.95
+
+[oracle.checks]
+new_max = 0

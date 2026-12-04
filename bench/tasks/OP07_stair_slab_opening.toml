@@ -1,0 +1,45 @@
+id = "OP07_stair_slab_opening"
+version = 1
+tier = "hard"
+group = "openings"
+discipline = "openings"
+title = "Slab opening for a stair"
+lang = "en"
+base = "empty"
+country = "ua"
+difficulty = 3
+split = "dev"
+
+[[turn]]
+say = "A 9 m by 6 m two-level building has a straight stair 1.1 m wide and 3.0 m high. Make the opening in the upper floor slab exactly where the stair arrives, with at least 2.1 m headroom, without cutting any other part of the slab. Project location: Ukraine."
+
+[[oracle.count]]
+spec = "level"
+min = 2.0
+max = 2.0
+
+[[oracle.count]]
+spec = "stair"
+min = 1.0
+max = 1.0
+
+[[oracle.new]]
+kind = "shape"
+op = "slab_opening_over_stair"
+tol = 0.15
+
+[[oracle.new]]
+kind = "shape"
+op = "stair_geom"
+width = 1.1
+rise = 3.0
+rise_tol = 0.03
+headroom_min = 2.1
+
+[[oracle.new]]
+kind = "measure"
+op = "slab_area_loss"
+max_share = 0.1
+
+[[oracle.geom]]
+kind = "no_dup_members"

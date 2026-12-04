@@ -1,0 +1,56 @@
+id = "IN07_office_partitions"
+version = 1
+tier = "hard"
+group = "interiors"
+discipline = "interiors"
+title = "Open space split into offices"
+lang = "en"
+base = "fixture:fx_open_floor"
+country = "au"
+difficulty = 3
+split = "dev"
+
+[[turn]]
+say = "Split the open 18 m by 8 m floor into three equal offices and a 1.6 m wide corridor on the long side using 100 mm partitions, every office with its own 900 mm door onto the corridor and a window on the outer wall. Project location: Australia."
+
+[[oracle.count]]
+spec = "room"
+min = 4.0
+max = 5.0
+
+[[oracle.new]]
+kind = "measure"
+op = "room_area_named"
+name = "office"
+value = 36.0
+tol = 0.2
+count = 3
+
+[[oracle.qty]]
+key = "doors"
+value = 3.0
+tol = 0.0
+
+[[oracle.new]]
+kind = "spatial"
+op = "hosted"
+select = "door|window"
+host = "wall"
+share_min = 1.0
+
+[[oracle.new]]
+kind = "topology"
+op = "rooms_reachable"
+from_room = "corridor"
+share_min = 1.0
+
+[[oracle.new]]
+kind = "measure"
+op = "dim_of"
+select = "partition"
+field = "thickness"
+value = 0.1
+tol = 0.01
+
+[oracle.checks]
+new_max = 0

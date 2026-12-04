@@ -1,0 +1,70 @@
+id = "fx_broken_pipes"
+version = 1
+description = "Boiler, 4 radiators, flow and return with 2 breaks"
+units = "m"
+
+[[element]]
+tag = "boiler"
+kind = "component"
+family = "boiler"
+level = 0
+x = 0.5
+y = 0.5
+yaw = 0
+
+[[element]]
+tag = "r0"
+kind = "component"
+family = "radiator"
+level = 0
+x = 2
+y = 5.5
+yaw = 0
+
+[[element]]
+tag = "r1"
+kind = "component"
+family = "radiator"
+level = 0
+x = 4
+y = 5.5
+yaw = 0
+
+[[element]]
+tag = "r2"
+kind = "component"
+family = "radiator"
+level = 0
+x = 6
+y = 5.5
+yaw = 0
+
+[[element]]
+tag = "r3"
+kind = "component"
+family = "radiator"
+level = 0
+x = 8
+y = 5.5
+yaw = 0
+
+[[element]]
+tag = "mep1"
+kind = "mep_run"
+domain = "pipe"
+system = "flow"
+pts = [[0.5, 0.5], [8, 0.5]]
+gap_after = 0.4
+
+[[element]]
+tag = "mep2"
+kind = "mep_run"
+domain = "pipe"
+system = "return"
+pts = [[0.7, 0.5], [8, 0.7]]
+gap_after = 0.3
+
+[[defect]]
+id = "pipe1"
+kind = "mep_free_end"
+tags = ["mep1", "mep2"]
