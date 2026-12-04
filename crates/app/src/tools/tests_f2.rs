@@ -169,6 +169,7 @@ fn floor_of_four_points_keeps_all_four() {
 
 #[test]
 fn struct_slab_uses_own_types() {
+    crate::set_ui_lang(ddc_ui::i18n::Lang::Ru);
     let mut e = ed();
     arm(&mut e, Kind::StructSlab, Lang::En);
     assert!(e.model_tool().unwrap().types[0].starts_with(&crate::app2_fx::fx("tf2_slab")));
@@ -477,6 +478,7 @@ fn core_kinds_delete_together_and_roll_back() {
 
 #[test]
 fn level_placed_by_elevation_keeps_active_level() {
+    crate::set_ui_lang(ddc_ui::i18n::Lang::Ru);
     let mut e = ed();
     let cur = e.level;
     let before = count(&e, "level");
@@ -510,6 +512,7 @@ fn void_opening_has_no_filler_and_stays_void() {
 
 #[test]
 fn ramp_and_separator_follow_move_copy_rotate_mirror() {
+    crate::set_ui_lang(ddc_ui::i18n::Lang::Ru);
     let mut e = ed();
     let lv = e.level;
     let r = e.model.add_ramp(&free_ramp(lv)).unwrap();
