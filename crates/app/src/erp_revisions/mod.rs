@@ -523,6 +523,13 @@ fn demo(a: &mut EditorApp, s: &mut State) {
     if d.is_empty() {
         return;
     }
+    if d == "walls" {
+        if !DONE.replace(true) {
+            let v = ddc_geom::v2;
+            a.ed.commit_walls(vec![(v(0.0, 0.0), (v(6.0, 0.0))), (v(6.0, 0.0), v(6.0, 4.0))]);
+        }
+        return;
+    }
     a.prefs.erp_link = true;
     a.prefs.erp_hello_closed = true;
     if s.base.is_none() || DONE.get() || !a.erp_page.shown {
