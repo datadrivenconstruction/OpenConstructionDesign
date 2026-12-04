@@ -1,0 +1,83 @@
+name: installers-test
+# Narrow check of the unsigned installers. Stand-in executables: the installer logic does not depend on the real app.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: stand-in binaries
+        shell: bash
+        run: |
+          mkdir stage
+          cp /c/Windows/System32/whoami.exe stage/ddc-app.exe
+          cp /c/Windows/System32/whoami.exe stage/ddc.exe
+          cp LICENSE NOTICE README.md THIRD_PARTY_LICENSES.txt stage/
+      - name: build installer
+        shell: bash
+        run: bash packaging/windows/build_installer.sh 9.9.9 stage out
+      - name: winget template renders
+        shell: bash
+        run: |
+          python packaging/winget/render.py 9.9.9 $(printf 'a%.0s' $(seq 64)) wg
+          ls wg; ! grep -r '{{' wg
+      - name: silent per-user install
+        shell: pwsh
+        run: |
+          $setup = (Get-ChildItem out -Filter *-setup.exe).FullName
+          $p = Start-Process $setup -Wait -PassThru -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/CURRENTUSER','/TASKS=desktopicon,assoc','/LOG=install.log'
+          if ($p.ExitCode -ne 0) { Get-Content install.log -Tail 40; throw "setup exit $($p.ExitCode)" }
+      - name: check files and registry
+        shell: pwsh
+        run: |
+          $app = Join-Path $env:LOCALAPPDATA 'Programs\OpenConstructionDesign'
+          $sm = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs'
+          $desk = [Environment]::GetFolderPath('Desktop')
+          $need = @("$app\ddc-app.exe","$app\ddc.exe","$app\LICENSE","$app\unins000.exe",
+            "$sm\OpenConstructionDesign.lnk","$sm\Uninstall OpenConstructionDesign.lnk","$desk\OpenConstructionDesign.lnk")
+          $bad = $need | Where-Object { -not (Test-Path $_) }
+          if ($bad) { $bad | ForEach-Object { "MISSING $_" }; Get-ChildItem $app -Recurse | Select-Object -First 30; exit 1 }
+          $ext = (Get-ItemProperty 'HKCU:\Software\Classes\.ddc').'(default)'
+          if ($ext -ne 'OpenConstructionDesign.Project') { throw "assoc value: $ext" }
+          $cmd = (Get-ItemProperty 'HKCU:\Software\Classes\OpenConstructionDesign.Project\shell\open\command').'(default)'
+          if ($cmd -notlike '*ddc-app.exe" "%1"') { throw "open command: $cmd" }
+          $u = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{6F1D2B7A-3C4E-4B8A-9D52-0DC0F5E1A7C3}_is1'
+          if ($u.DisplayName -ne 'OpenConstructionDesign' -or $u.DisplayVersion -ne '9.9.9') { throw "uninstall entry: $($u.DisplayName) $($u.DisplayVersion)" }
+          if (Test-Path 'HKLM:\Software\Classes\.ddc') { throw 'machine-wide association written by a per-user install' }
+          "install ok: $app"
+      - name: silent uninstall and check removal
+        shell: pwsh
+        run: |
+          $app = Join-Path $env:LOCALAPPDATA 'Programs\OpenConstructionDesign'
+          $p = Start-Process "$app\unins000.exe" -Wait -PassThru -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART'
+          if ($p.ExitCode -ne 0) { throw "uninstall exit $($p.ExitCode)" }
+          for ($i = 0; $i -lt 30 -and (Test-Path "$app\ddc-app.exe"); $i++) { Start-Sleep 1 }
+          $sm = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs'
+          $left = @("$app\ddc-app.exe","$sm\OpenConstructionDesign.lnk","$([Environment]::GetFolderPath('Desktop'))\OpenConstructionDesign.lnk",
+            'HKCU:\Software\Classes\.ddc','HKCU:\Software\Classes\OpenConstructionDesign.Project',
+            'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{6F1D2B7A-3C4E-4B8A-9D52-0DC0F5E1A7C3}_is1') | Where-Object { Test-Path $_ }
+          if ($left) { $left | ForEach-Object { "LEFT $_" }; exit 1 }
+          'uninstall ok'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: install-log, path: install.log, if-no-files-found: ignore}
+  macos-dmg:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: build dmg from stand-ins and inspect it
+        run: |
+          mkdir stage && cp /bin/echo stage/ddc-app && cp /bin/echo stage/ddc
+          sh packaging/macos/make_dmg.sh 9.9.9 stage test.dmg
+          mnt=$(mktemp -d)
+          hdiutil attach test.dmg -mountpoint "$mnt" -nobrowse -quiet
+          test -x "$mnt/OpenConstructionDesign.app/Contents/MacOS/ddc-app"
+          test -x "$mnt/OpenConstructionDesign.app/Contents/Resources/ddc"
+          test -f "$mnt/HOW-TO-OPEN.txt"
+          plutil -lint "$mnt/OpenConstructionDesign.app/Contents/Info.plist"
+          plutil -extract CFBundleDocumentTypes.0.CFBundleTypeExtensions.0 raw "$mnt/OpenConstructionDesign.app/Contents/Info.plist" | grep -x ddc
+          hdiutil detach "$mnt" -quiet
+          echo "dmg ok"
