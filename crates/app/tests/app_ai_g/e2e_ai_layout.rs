@@ -120,3 +120,44 @@ fn an_unknown_level_is_refused() {
     let (text, err) = tool_results(&provider).remove(0);
     assert!(err && text.contains("no level"), "{text}");
 }
+
+/// Width and depth of the body of a placed component, m.
+fn extent(ed: &Editor, id: i64) -> (f64, f64) {
+    let b = ed.model.clash_element_bounds(&[("comp".to_string(), id)]).unwrap().remove(0).expect("a body");
+    (b.max.x - b.min.x, b.max.y - b.min.y)
+}
+
+/// Every other angle of the chat (rotate_elements, place, elem_set) is in degrees: a table
+/// asked to turn 90 stands a quarter turn, not 90 radians (116.6 degrees), and keeps its room.
+#[test]
+fn a_table_asked_to_turn_90_stands_a_quarter_turn_in_its_room() {
+    let mut f = flat(true);
+    let level = f.ed.level;
+    let fam = f.ed.model.load_library_family("Table").unwrap();
+    let ct = f.ed.model.comp_types(fam).unwrap()[0].0;
+    f.ed.reload().unwrap();
+    let ty = format!("comp_type:{ct}");
+    let items = json!([
+        {"type": ty, "at": [2.0, 4.5], "rotation": 90},
+        {"type": ty, "at": [6.0, 4.5]},
+        {"type": ty, "at": [6.0, 1.5], "rotation": -90}
+    ]);
+    let (mut s, provider) = run(&mut f.ed, vec![tool("create_elements", json!({"title": "Tables", "cat": "comp", "level": level, "items": items}))]);
+    let r = tool_results(&provider);
+    assert!(!r[0].1, "{}", r[0].0);
+    apply_and_check(&mut s, &mut f.ed);
+    let ids = f.ed.model.components(Some(level)).unwrap();
+    assert_eq!(ids.len(), 3);
+    let want = [(std::f64::consts::FRAC_PI_2, true), (0.0, false), (-std::f64::consts::FRAC_PI_2, true)];
+    for (id, (rot, turned)) in ids.iter().zip(want) {
+        let sp = f.ed.model.component(*id).unwrap();
+        assert!((sp.rotation - rot).abs() < 1e-9, "comp {id}: rotation {} rad, want {rot}", sp.rotation);
+        let (w, d) = extent(&f.ed, *id);
+        let (long, short) = if turned { (d, w) } else { (w, d) };
+        assert!(long > short + 0.3, "comp {id}: {w:.2} x {d:.2} m is not a table turned {turned}");
+        assert!(sp.at.0 > 0.0 && sp.at.0 < 8.0 && sp.at.1 > 0.0 && sp.at.1 < 6.0);
+    }
+    // turned a quarter, a table of 1.6 x 0.8 m still stands between the walls of its room
+    let r = check(&mut f.ed, json!({}));
+    assert_eq!(r["total"], json!(0), "{r}");
+}
