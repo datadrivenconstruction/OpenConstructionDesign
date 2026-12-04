@@ -10,7 +10,7 @@ import sys
 
 os.makedirs("shots", exist_ok=True)
 EXE = os.path.abspath("target/release/ddc-app.exe")
-SIZE = "1600x1000"
+SIZE = "3200x2000"
 HOUSE = os.path.abspath("shots/House.ddc").replace("\\", "/")
 
 
@@ -23,7 +23,7 @@ def ui(name, body, demo=""):
     print(name, r.returncode, flush=True)
 
 
-ui("make", f"size {SIZE}\nscale 1\nlang en\ntheme light\nframes 12\nai-demo build\nai-wait 30\nai-apply\nframes 20\n"
+ui("make", f"size 1600x1000\nscale 1\nlang en\ntheme light\nframes 12\nai-demo build\nai-wait 30\nai-apply\nframes 20\n"
    f"save {HOUSE}\nshot make.png\n")
 db = sqlite3.connect("shots/House.ddc")
 # the two longest walls of the ground floor stand for the added and the changed element of revision 3
