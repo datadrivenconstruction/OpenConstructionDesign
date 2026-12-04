@@ -5,7 +5,7 @@
 
 use crate::e2e_ai_common::*;
 use ddc_app::editor::Editor;
-use ddc_model::{CompSpec, RoomSpec};
+use ddc_model::{CompHost, CompSpec, RoomSpec, SlabSpec};
 use serde_json::{json, Value as J};
 
 struct Flat {
@@ -160,4 +160,58 @@ fn a_table_asked_to_turn_90_stands_a_quarter_turn_in_its_room() {
     // turned a quarter, a table of 1.6 x 0.8 m still stands between the walls of its room
     let r = check(&mut f.ed, json!({}));
     assert_eq!(r["total"], json!(0), "{r}");
+}
+
+/// Lowest point of the body of a placed component, m.
+fn bottom(ed: &Editor, id: i64) -> f64 {
+    ed.model.clash_element_bounds(&[("comp".to_string(), id)]).unwrap().remove(0).expect("a body").min.z
+}
+
+/// A floor piece named without a host stands on the slab top under it (level + slab offset),
+/// as the same piece hosted by hand does, not at the bare level elevation.
+#[test]
+fn a_table_without_a_host_stands_on_the_slab_top() {
+    let mut f = flat(true);
+    let level = f.ed.level;
+    let st = f.ed.model.add_slab_type("S100", &concrete(0.1)).unwrap();
+    let slab = f
+        .ed
+        .model
+        .add_slab(&SlabSpec {
+            level,
+            slab_type: st,
+            offset: 0.05,
+            outer: vec![(0.0, 0.0), (8.0, 0.0), (8.0, 6.0), (0.0, 6.0)],
+            holes: vec![],
+        })
+        .unwrap();
+    let fam = f.ed.model.load_library_family("Table").unwrap();
+    let ct = f.ed.model.comp_types(fam).unwrap()[0].0;
+    let mut by_hand = CompSpec::at(level, ct, 2.0, 4.5);
+    by_hand.host = CompHost::Floor(slab);
+    let hand = f.ed.model.add_component(&by_hand).unwrap();
+    f.ed.reload().unwrap();
+    let want = bottom(&f.ed, hand);
+    assert!(want > 0.04, "a hosted table stands on the slab top: {want}");
+    let items = json!([{"type": format!("comp_type:{ct}"), "at": [6.0, 4.5]}]);
+    let (mut s, provider) = run(&mut f.ed, vec![tool("create_elements", json!({"title": "Table", "cat": "comp", "level": level, "items": items}))]);
+    assert!(!tool_results(&provider)[0].1);
+    apply_and_check(&mut s, &mut f.ed);
+    let id = *f.ed.model.components(Some(level)).unwrap().iter().find(|i| **i != hand).unwrap();
+    let z = bottom(&f.ed, id);
+    assert!((z - want).abs() < 1e-6, "table stands at z={z:.3} m, on the slab top it is {want:.3} m");
+}
+
+/// A column turned 90 in the chat stands a quarter turn, not 90 radians.
+#[test]
+fn a_column_asked_to_turn_90_stands_a_quarter_turn() {
+    let mut f = flat(true);
+    let level = f.ed.level;
+    let items = json!([{"at": [2.0, 3.0], "rotation": 90}]);
+    let (mut s, provider) = run(&mut f.ed, vec![tool("create_elements", json!({"title": "Column", "cat": "column", "level": level, "items": items}))]);
+    let r = tool_results(&provider);
+    assert!(!r[0].1, "{}", r[0].0);
+    apply_and_check(&mut s, &mut f.ed);
+    let rot: f64 = f.ed.model.sql().query_row("SELECT rotation FROM col", [], |r| r.get(0)).unwrap();
+    assert!((rot - std::f64::consts::FRAC_PI_2).abs() < 1e-9, "column rotation {rot} rad, want pi/2");
 }
