@@ -1,0 +1,569 @@
+{
+ "types": [
+  {
+   "id": "uk.wall.cavity-brick-block",
+   "kind": "wall",
+   "name": "Cavity wall, brick and block",
+   "source": "typical-practice",
+   "basis": "Masonry cavity wall with partial fill insulation",
+   "verified": false,
+   "confidence": "low",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "layers": [
+    {
+     "material": "Facing brick",
+     "thickness": 0.1025
+    },
+    {
+     "material": "Cavity with insulation",
+     "thickness": 0.1
+    },
+    {
+     "material": "Concrete block",
+     "thickness": 0.1
+    },
+    {
+     "material": "Plaster",
+     "thickness": 0.013
+    }
+   ]
+  },
+  {
+   "id": "uk.wall.timber-frame-brick",
+   "kind": "wall",
+   "name": "Timber frame wall with brick outer leaf",
+   "source": "typical-practice",
+   "basis": "Timber frame inner leaf, brick outer leaf",
+   "verified": false,
+   "confidence": "low",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "layers": [
+    {
+     "material": "Facing brick",
+     "thickness": 0.1025
+    },
+    {
+     "material": "Ventilated cavity",
+     "thickness": 0.05
+    },
+    {
+     "material": "Sheathing board",
+     "thickness": 0.009
+    },
+    {
+     "material": "Timber stud with insulation",
+     "thickness": 0.14
+    },
+    {
+     "material": "Plasterboard",
+     "thickness": 0.0125
+    }
+   ]
+  },
+  {
+   "id": "uk.wall.int-stud-100",
+   "kind": "wall",
+   "name": "Interior stud partition",
+   "source": "typical-practice",
+   "basis": "Metal or timber stud, 12.5 mm board both sides",
+   "verified": false,
+   "confidence": "medium",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "layers": [
+    {
+     "material": "Plasterboard",
+     "thickness": 0.0125
+    },
+    {
+     "material": "Stud cavity",
+     "thickness": 0.075
+    },
+    {
+     "material": "Plasterboard",
+     "thickness": 0.0125
+    }
+   ]
+  },
+  {
+   "id": "uk.slab.ground-bearing-150",
+   "kind": "slab",
+   "name": "Ground bearing slab",
+   "source": "typical-practice",
+   "basis": "Ground bearing slab with insulation above the slab",
+   "verified": false,
+   "confidence": "low",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "layers": [
+    {
+     "material": "Screed",
+     "thickness": 0.065
+    },
+    {
+     "material": "Insulation",
+     "thickness": 0.1
+    },
+    {
+     "material": "Concrete slab",
+     "thickness": 0.15
+    },
+    {
+     "material": "Hardcore",
+     "thickness": 0.15
+    }
+   ]
+  },
+  {
+   "id": "uk.roof.pitched-tile-trussed",
+   "kind": "roof",
+   "name": "Pitched tiled roof, trussed rafters",
+   "source": "typical-practice",
+   "basis": "Trussed rafter roof with insulation at ceiling level",
+   "verified": false,
+   "confidence": "low",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "layers": [
+    {
+     "material": "Concrete roof tiles",
+     "thickness": 0.025
+    },
+    {
+     "material": "Battens and membrane",
+     "thickness": 0.05
+    },
+    {
+     "material": "Trussed rafter zone with insulation",
+     "thickness": 0.3
+    },
+    {
+     "material": "Plasterboard",
+     "thickness": 0.0125
+    }
+   ]
+  },
+  {
+   "id": "uk.door.838x1981",
+   "kind": "door",
+   "name": "Internal door 838 x 1981 mm",
+   "source": "typical-practice",
+   "basis": "Standard door leaf sizes (33 x 78 in, 36 x 80 in)",
+   "verified": false,
+   "confidence": "low",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "values": {
+    "width": 0.838,
+    "height": 1.981
+   },
+   "orig": {
+    "width": {
+     "value": 838,
+     "unit": "mm"
+    },
+    "height": {
+     "value": 1981,
+     "unit": "mm"
+    }
+   }
+  },
+  {
+   "id": "uk.door.914x2032",
+   "kind": "door",
+   "name": "Entry door 914 x 2032 mm",
+   "source": "typical-practice",
+   "basis": "Standard door leaf sizes (33 x 78 in, 36 x 80 in)",
+   "verified": false,
+   "confidence": "low",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "values": {
+    "width": 0.914,
+    "height": 2.032
+   },
+   "orig": {
+    "width": {
+     "value": 914,
+     "unit": "mm"
+    },
+    "height": {
+     "value": 2032,
+     "unit": "mm"
+    }
+   }
+  },
+  {
+   "id": "uk.window.1200x1200",
+   "kind": "window",
+   "name": "Casement window 1200 x 1200 mm",
+   "source": "typical-practice",
+   "basis": "Typical casement sizes",
+   "verified": false,
+   "confidence": "low",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "values": {
+    "width": 1.2,
+    "height": 1.2,
+    "sill": 0.9
+   },
+   "orig": {
+    "width": {
+     "value": 1200,
+     "unit": "mm"
+    },
+    "height": {
+     "value": 1200,
+     "unit": "mm"
+    },
+    "sill": {
+     "value": 900,
+     "unit": "mm"
+    }
+   }
+  },
+  {
+   "id": "uk.window.1800x1200",
+   "kind": "window",
+   "name": "Casement window 1800 x 1200 mm",
+   "source": "typical-practice",
+   "basis": "Typical casement sizes",
+   "verified": false,
+   "confidence": "low",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "values": {
+    "width": 1.8,
+    "height": 1.2,
+    "sill": 0.9
+   },
+   "orig": {
+    "width": {
+     "value": 1800,
+     "unit": "mm"
+    },
+    "height": {
+     "value": 1200,
+     "unit": "mm"
+    },
+    "sill": {
+     "value": 900,
+     "unit": "mm"
+    }
+   }
+  },
+  {
+   "id": "uk.stair.private",
+   "kind": "stair",
+   "name": "Private stair",
+   "source": "typical-practice",
+   "basis": "Approved Document K, private stair: rise up to 220 mm, going from 220 mm; no stated width",
+   "verified": false,
+   "confidence": "medium",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "values": {
+    "riser_max": 0.22,
+    "going_min": 0.22
+   },
+   "orig": {
+    "riser_max": {
+     "value": 220,
+     "unit": "mm"
+    },
+    "going_min": {
+     "value": 220,
+     "unit": "mm"
+    }
+   }
+  },
+  {
+   "id": "uk.pipe.copper-15",
+   "kind": "pipe",
+   "name": "Copper tube 15 mm",
+   "source": "typical-practice",
+   "basis": "Copper tube, outside diameter in mm",
+   "verified": false,
+   "confidence": "medium",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "designation": "15 mm",
+   "system": "metric_od",
+   "values": {
+    "od": 0.015
+   },
+   "orig": {
+    "od": {
+     "value": 15,
+     "unit": "mm"
+    }
+   }
+  },
+  {
+   "id": "uk.pipe.copper-22",
+   "kind": "pipe",
+   "name": "Copper tube 22 mm",
+   "source": "typical-practice",
+   "basis": "Copper tube, outside diameter in mm",
+   "verified": false,
+   "confidence": "medium",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "designation": "22 mm",
+   "system": "metric_od",
+   "values": {
+    "od": 0.022
+   },
+   "orig": {
+    "od": {
+     "value": 22,
+     "unit": "mm"
+    }
+   }
+  },
+  {
+   "id": "uk.pipe.copper-28",
+   "kind": "pipe",
+   "name": "Copper tube 28 mm",
+   "source": "typical-practice",
+   "basis": "Copper tube, outside diameter in mm",
+   "verified": false,
+   "confidence": "medium",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "designation": "28 mm",
+   "system": "metric_od",
+   "values": {
+    "od": 0.028
+   },
+   "orig": {
+    "od": {
+     "value": 28,
+     "unit": "mm"
+    }
+   }
+  },
+  {
+   "id": "uk.pipe.waste-32",
+   "kind": "pipe",
+   "name": "Waste pipe 32 mm",
+   "source": "typical-practice",
+   "basis": "Plastic waste pipe, outside diameter in mm",
+   "verified": false,
+   "confidence": "medium",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "designation": "32 mm",
+   "system": "metric_od",
+   "values": {
+    "od": 0.032
+   },
+   "orig": {
+    "od": {
+     "value": 32,
+     "unit": "mm"
+    }
+   }
+  },
+  {
+   "id": "uk.pipe.waste-40",
+   "kind": "pipe",
+   "name": "Waste pipe 40 mm",
+   "source": "typical-practice",
+   "basis": "Plastic waste pipe, outside diameter in mm",
+   "verified": false,
+   "confidence": "medium",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "designation": "40 mm",
+   "system": "metric_od",
+   "values": {
+    "od": 0.04
+   },
+   "orig": {
+    "od": {
+     "value": 40,
+     "unit": "mm"
+    }
+   }
+  },
+  {
+   "id": "uk.pipe.waste-50",
+   "kind": "pipe",
+   "name": "Waste pipe 50 mm",
+   "source": "typical-practice",
+   "basis": "Plastic waste pipe, outside diameter in mm",
+   "verified": false,
+   "confidence": "medium",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "designation": "50 mm",
+   "system": "metric_od",
+   "values": {
+    "od": 0.05
+   },
+   "orig": {
+    "od": {
+     "value": 50,
+     "unit": "mm"
+    }
+   }
+  },
+  {
+   "id": "uk.pipe.soil-110",
+   "kind": "pipe",
+   "name": "Soil pipe 110 mm",
+   "source": "typical-practice",
+   "basis": "Plastic soil pipe, 110 mm outside diameter",
+   "verified": false,
+   "confidence": "medium",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "designation": "110 mm",
+   "system": "metric_od",
+   "values": {
+    "od": 0.11
+   },
+   "orig": {
+    "od": {
+     "value": 110,
+     "unit": "mm"
+    }
+   }
+  },
+  {
+   "id": "uk.duct.round-100",
+   "kind": "duct",
+   "name": "Round duct 100 mm",
+   "source": "typical-practice",
+   "basis": "Preferred round duct series, 100 to 315 mm",
+   "verified": false,
+   "confidence": "medium",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "values": {
+    "diameter": 0.1
+   },
+   "orig": {
+    "diameter": {
+     "value": 100,
+     "unit": "mm"
+    }
+   }
+  },
+  {
+   "id": "uk.duct.round-160",
+   "kind": "duct",
+   "name": "Round duct 160 mm",
+   "source": "typical-practice",
+   "basis": "Preferred round duct series, 100 to 315 mm",
+   "verified": false,
+   "confidence": "medium",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "values": {
+    "diameter": 0.16
+   },
+   "orig": {
+    "diameter": {
+     "value": 160,
+     "unit": "mm"
+    }
+   }
+  },
+  {
+   "id": "uk.duct.round-250",
+   "kind": "duct",
+   "name": "Round duct 250 mm",
+   "source": "typical-practice",
+   "basis": "Preferred round duct series, 100 to 315 mm",
+   "verified": false,
+   "confidence": "medium",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "values": {
+    "diameter": 0.25
+   },
+   "orig": {
+    "diameter": {
+     "value": 250,
+     "unit": "mm"
+    }
+   }
+  },
+  {
+   "id": "uk.duct.round-315",
+   "kind": "duct",
+   "name": "Round duct 315 mm",
+   "source": "typical-practice",
+   "basis": "Preferred round duct series, 100 to 315 mm",
+   "verified": false,
+   "confidence": "medium",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "values": {
+    "diameter": 0.315
+   },
+   "orig": {
+    "diameter": {
+     "value": 315,
+     "unit": "mm"
+    }
+   }
+  },
+  {
+   "id": "uk.duct.rect-300x200",
+   "kind": "duct",
+   "name": "Rectangular duct 300 x 200 mm",
+   "source": "typical-practice",
+   "basis": "Rectangular duct sizes in 50 mm steps",
+   "verified": false,
+   "confidence": "low",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "values": {
+    "width": 0.3,
+    "height": 0.2
+   },
+   "orig": {
+    "width": {
+     "value": 300,
+     "unit": "mm"
+    },
+    "height": {
+     "value": 200,
+     "unit": "mm"
+    }
+   }
+  },
+  {
+   "id": "uk.duct.rect-400x200",
+   "kind": "duct",
+   "name": "Rectangular duct 400 x 200 mm",
+   "source": "typical-practice",
+   "basis": "Rectangular duct sizes in 50 mm steps",
+   "verified": false,
+   "confidence": "low",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "values": {
+    "width": 0.4,
+    "height": 0.2
+   },
+   "orig": {
+    "width": {
+     "value": 400,
+     "unit": "mm"
+    },
+    "height": {
+     "value": 200,
+     "unit": "mm"
+    }
+   }
+  },
+  {
+   "id": "uk.duct.rect-600x300",
+   "kind": "duct",
+   "name": "Rectangular duct 600 x 300 mm",
+   "source": "typical-practice",
+   "basis": "Rectangular duct sizes in 50 mm steps",
+   "verified": false,
+   "confidence": "low",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "values": {
+    "width": 0.6,
+    "height": 0.3
+   },
+   "orig": {
+    "width": {
+     "value": 600,
+     "unit": "mm"
+    },
+    "height": {
+     "value": 300,
+     "unit": "mm"
+    }
+   }
+  }
+ ]
+}
