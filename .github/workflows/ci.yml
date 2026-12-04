@@ -1,4 +1,4 @@
-name: site-ai-shots
+name: site-shots2
 on:
   workflow_dispatch:
 permissions:
@@ -18,7 +18,7 @@ jobs:
         run: rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal && rustup default "$RUST_TOOLCHAIN"
       - uses: Swatinem/rust-cache@v2
         with:
-          shared-key: work-intent-shots
+          shared-key: site-shots2
           save-always: true
       - shell: bash
         run: cargo build -p ddc-app --locked 2>&1 | tail -60; test -f target/debug/ddc-app.exe
@@ -27,5 +27,28 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: shots
+          name: site-ai-shots2
+          path: shots/
+  erp:
+    runs-on: windows-latest
+    timeout-minutes: 120
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+        with:
+          ref: pick/erp-shots6
+      - shell: bash
+        run: rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal && rustup default "$RUST_TOOLCHAIN"
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: erpshots6
+          save-always: true
+      - shell: bash
+        run: cargo build --release -p ddc-app --locked 2>&1 | tail -60; test -f target/release/ddc-app.exe
+      - shell: bash
+        run: python tools/erp_house_shots.py || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: erp-house-shots
           path: shots/
