@@ -56,6 +56,31 @@ fn grow(r: Vec<V2>, m: f64) -> Vec<V2> {
         .collect()
 }
 
+/// Convex hull, counter-clockwise (monotone chain).
+fn hull(mut p: Vec<V2>) -> Vec<V2> {
+    let by = |a: &f64, b: &f64| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal);
+    p.sort_by(|a, b| by(&a.x, &b.x).then(by(&a.y, &b.y)));
+    p.dedup_by(|a, b| (a.x - b.x).abs() < 1e-9 && (a.y - b.y).abs() < 1e-9);
+    if p.len() < 3 {
+        return p;
+    }
+    let side = |o: V2, a: V2, b: V2| (a - o).cross(b - o);
+    let half = |pts: &mut dyn Iterator<Item = V2>| {
+        let mut h: Vec<V2> = vec![];
+        for q in pts {
+            while h.len() >= 2 && side(h[h.len() - 2], h[h.len() - 1], q) <= 0.0 {
+                h.pop();
+            }
+            h.push(q);
+        }
+        h.pop();
+        h
+    };
+    let mut lo = half(&mut p.iter().copied());
+    lo.extend(half(&mut p.iter().rev().copied()));
+    lo
+}
+
 /// Plan stretches of the stair that reach a slab (underside `under`, top `top`) closer than
 /// `clear` over the tread: from the first such tread of a flight to its end, a landing or a winder
 /// whole. `margin` widens them on the sides and at the first tread.
@@ -77,10 +102,11 @@ fn stretches(st: &Stair, under: f64, top: f64, clear: f64, margin: f64) -> Vec<V
             out.push(grow(ccw(l.ring.clone()), margin));
         }
     }
-    for l in &st.winders {
-        if hit(l.top) {
-            out.push(ccw(l.ring.clone()));
-        }
+    // a spiral is one round opening, not a shaft per tread
+    let round: Vec<V2> = st.winders.iter().filter(|l| hit(l.top)).flat_map(|l| l.ring.iter().copied()).collect();
+    let round = hull(round);
+    if round.len() >= 3 {
+        out.push(grow(round, margin));
     }
     out
 }
