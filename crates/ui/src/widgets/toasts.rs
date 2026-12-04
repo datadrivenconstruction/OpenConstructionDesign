@@ -112,6 +112,21 @@ pub fn right_edge(screen: Rect, view_right: Option<f32>) -> f32 {
         .unwrap_or(screen.right())
 }
 
+/// The floating cards of the view as drawn last, less `skip` and less any that is larger than
+/// `most` square points (a card over the whole view is not something to stand beside).
+pub fn loose_areas(ctx: &egui::Context, skip: &[&str], most: f32) -> Vec<Rect> {
+    let skip: Vec<egui::Id> = skip.iter().map(|k| egui::Id::new(*k)).collect();
+    ctx.memory(|m| {
+        m.areas()
+            .visible_layer_ids()
+            .into_iter()
+            .filter(|l| l.order == egui::Order::Middle && !skip.contains(&l.id))
+            .filter_map(|l| m.area_rect(l.id))
+            .filter(|r| r.is_positive() && r.area() <= most)
+            .collect()
+    })
+}
+
 /// Where the right bottom corner of a stack of `size` goes: the window's corner, or beside or
 /// above the first of `keep` it can clear. `keep` runs from the most to the least that is worth
 /// keeping free, the last being what must stay free.
@@ -192,7 +207,16 @@ pub fn show_clear(
         stack_height_in(ctx, shown.len(), q.overflow() > 0),
     );
     let kept = Rect::from_min_max(screen.min, egui::pos2(right_edge(screen, q.right), screen.bottom()));
-    let at = corner(kept, bottom, size, keep) - screen.right_bottom();
+    let mut at = corner(kept, bottom, size, keep) - screen.right_bottom();
+    if kept.right() < screen.right() {
+        // beside the side panels only while that stands on no floating card; else as before
+        let others = loose_areas(ctx, &["ddc.toasts", "ddc.quick.bar", "ddc.ai.card"], screen.area() * 0.35);
+        let stack = |a: Vec2| Rect::from_min_max(screen.right_bottom() + a - size, screen.right_bottom() + a);
+        let home = corner(screen, bottom, size, keep) - screen.right_bottom();
+        if others.iter().any(|o| o.intersects(stack(at))) && !others.iter().any(|o| o.intersects(stack(home))) {
+            at = home;
+        }
+    }
     let area = egui::Area::new(egui::Id::new("ddc.toasts"))
         .anchor(Align2::RIGHT_BOTTOM, at + Vec2::new(slide, 0.0))
         .order(crate::z::Z::Toast.order())

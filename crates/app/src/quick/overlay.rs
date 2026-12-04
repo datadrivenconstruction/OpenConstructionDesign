@@ -132,8 +132,15 @@ pub fn recent_bar(
     let at = area.left_bottom() + egui::vec2(space::SM, -row - space::SM);
     let want = egui::Rect::from_min_size(at - egui::vec2(0.0, last.y), last);
     let mut taken = crate::foot::rects(ctx);
-    taken.extend(crate::top_stack::foot_cards(ctx));
+    taken.extend(crate::top_stack::foot_cards(ctx, area));
     let bottom = crate::foot::bottom_for(want, &taken);
+    // no clear place in a small view: the strip waits, it never stands on anything
+    let size = egui::vec2(last.x.max(360.0), last.y.max(34.0));
+    let spot = egui::Rect::from_min_size(egui::pos2(at.x, bottom - size.y), size);
+    if spot.top() < area.top() + space::SM || taken.iter().any(|t| t.intersects(spot)) {
+        app.sbar.recent.rect = None;
+        return;
+    }
     let out = egui::Area::new(egui::Id::new("ddc.quick.bar"))
         .order(egui::Order::Middle)
         .pivot(egui::Align2::LEFT_BOTTOM)

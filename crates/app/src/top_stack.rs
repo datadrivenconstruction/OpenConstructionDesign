@@ -162,29 +162,24 @@ fn taken(ctx: &Context) -> Vec<Rect> {
     out
 }
 
-/// Cards of the foot of the view that the recent-commands strip stands above: messages, the
-/// cards in the middle of the view and the floating bars, wherever they were drawn last.
-pub fn foot_cards(ctx: &Context) -> Vec<Rect> {
-    const AREAS: [&str; 6] = [
-        "ddc.toasts",
-        "ddc.ai.legend",
-        "ddc.b.iso",
-        "ddc.dock",
-        "ddc.help.first_card",
-        "ddc.quick.tips",
-    ];
+/// What the recent-commands strip stands above: the start, empty and selection cards, the
+/// corner overlays and every floating card of the view, wherever they were drawn last.
+pub fn foot_cards(ctx: &Context, view: Rect) -> Vec<Rect> {
     let mut out: Vec<Rect> = [START, EMPTY, SELECTION]
         .into_iter()
         .filter_map(|k| noted(ctx, k))
         .collect();
-    ctx.memory(|m| {
-        for l in m.areas().visible_layer_ids() {
-            let named = AREAS.iter().any(|k| Id::new(*k) == l.id);
-            if let Some(r) = m.area_rect(l.id).filter(|_| named) {
-                out.push(r);
-            }
-        }
-    });
+    out.extend(crate::quick::hud::corner_rects(ctx));
+    out.extend(ddc_ui::widgets::toasts::loose_areas(
+        ctx,
+        &["ddc.quick.bar", "ddc.ai.card", "ddc.z.canvas"],
+        view.area() * 0.3,
+    ));
+    let toasts = LayerId::new(egui::Order::Tooltip, Id::new("ddc.toasts"));
+    out.extend(ctx.memory(|m| {
+        m.areas().is_visible(&toasts).then(|| m.area_rect(toasts.id)).flatten()
+    }));
+    out.retain(|r| r.intersects(view));
     out
 }
 
