@@ -193,7 +193,9 @@ pub fn write_from(
                 Ok(warns)
             }
             Format::Xlsx => ddc_io::xlsx::export_xlsx(m, &tmp).map(|_| vec![]),
-            Format::Estimate => ddc_io::takeoff::write_estimate_xlsx(m, &tmp).map(|_| vec![]),
+            // a total with a layer left out is a warning, in the model's language
+            Format::Estimate => ddc_io::takeoff::write_estimate_xlsx(m, &tmp)
+                .map(|e| e.note(&ddc_io::words::model_lang(m, "en")).into_iter().collect()),
             Format::Cobie => ddc_io::cobie::write_cobie_xlsx(m, &tmp).map(|_| vec![]),
             Format::Csv => std::fs::write(&tmp, csv_text(m)?)
                 .map(|_| vec![])
