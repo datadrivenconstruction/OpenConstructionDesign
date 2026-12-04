@@ -97,12 +97,28 @@ fn post_ai(f: &js_sys::Function, ctx: &egui::Context, id: u64, req: serde_json::
 struct WebApp {
     app: EditorApp,
     host: Rc<RefCell<Host>>,
+    canvas: web_sys::HtmlCanvasElement,
 }
 
 impl eframe::App for WebApp {
     // WebRunner::app_mut downcasts through this; without it every WebEditor call panics
     fn as_any_mut(&mut self) -> Option<&mut dyn std::any::Any> {
         Some(self)
+    }
+
+    // eframe reads the pointer in CSS pixels and the layout from the backing store / dpr: a store
+    // that is not `css * dpr` moves every cursor ray off the point under it
+    fn raw_input_hook(&mut self, ctx: &egui::Context, raw: &mut egui::RawInput) {
+        let Some(dpr) = web_sys::window().map(|w| w.device_pixel_ratio()) else { return };
+        let css = (f64::from(self.canvas.client_width()), f64::from(self.canvas.client_height()));
+        let have = (self.canvas.width(), self.canvas.height());
+        if let Some((w, h)) = crate::nav_cursor::backing_px(css, dpr, have) {
+            self.canvas.set_width(w);
+            self.canvas.set_height(h);
+            let k = ctx.zoom_factor() * dpr as f32;
+            raw.screen_rect = Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(w as f32 / k, h as f32 / k)));
+            ctx.request_repaint();
+        }
     }
 
     fn update(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
@@ -187,6 +203,7 @@ impl WebEditor {
             ..Default::default()
         };
         let host = self.host.clone();
+        let canvas_for_app = canvas.clone();
         self.runner
             .start(
                 canvas,
@@ -201,7 +218,7 @@ impl WebEditor {
                         h.seen = app.ed.revision;
                         h.ctx = Some(cc.egui_ctx.clone());
                     }
-                    Ok(Box::new(WebApp { app, host }))
+                    Ok(Box::new(WebApp { app, host, canvas: canvas_for_app }))
                 }),
             )
             .await

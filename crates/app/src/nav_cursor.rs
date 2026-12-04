@@ -101,6 +101,20 @@ fn notch(d: egui::Vec2) -> bool {
     d.x == 0.0 && y >= 100.0 && (whole(100.0) || whole(120.0))
 }
 
+/// Browser canvas: the backing store that egui's pointer and layout maths assume, `css * dpr`
+/// pixels (the pointer arrives in CSS pixels, the layout in `canvas px / dpr` points). A browser
+/// that reports the wrong box leaves it at the CSS size: the model then draws at the wrong scale and
+/// the cursor ray misses the point under it. `Some(size)` when `have` must be set to `size`;
+/// a pixel of rounding is no mismatch.
+pub fn backing_px(css: (f64, f64), dpr: f64, have: (u32, u32)) -> Option<(u32, u32)> {
+    if !(css.0 >= 1.0 && css.1 >= 1.0 && dpr.is_finite() && dpr > 0.0) {
+        return None;
+    }
+    let want = ((css.0 * dpr).round(), (css.1 * dpr).round());
+    let off = |w: f64, h: u32| (w - f64::from(h)).abs() > 2.0_f64.max(w * 0.02);
+    (off(want.0, have.0) || off(want.1, have.1)).then_some((want.0 as u32, want.1 as u32))
+}
+
 /// Reads this frame's navigation wheel input from egui.
 pub fn read_wheel_nav(i: &egui::InputState) -> WheelNav {
     wheel_nav(touchpad_scroll(i), i.smooth_scroll_delta, i.zoom_delta())
@@ -201,5 +215,48 @@ mod tests {
     fn ctrl_scroll_zooms_not_pans() {
         let n = nav_of(egui::MouseWheelUnit::Point, true, None);
         assert!(n.pan == egui::Vec2::ZERO && n.zoom > 1.0, "{n:?}");
+    }
+
+    /// What the browser hands egui for a pointer at `client` over a canvas at `left_top`: the point
+    /// the model is drawn under that pixel, looked up by the same maths as the viewport.
+    #[test]
+    fn the_point_under_the_cursor_is_found_at_dpr_1_2_and_in_a_moved_canvas() {
+        use ddc_render::{glam::Vec3, OrbitCamera};
+        let css = (1280.0_f64, 810.0_f64);
+        for dpr in [1.0_f64, 1.25, 2.0] {
+            for left_top in [(0.0_f32, 0.0_f32), (120.0, 90.0)] {
+                // a browser that left the store at the CSS size, and one that did it right
+                for have in [(css.0 as u32, css.1 as u32), ((css.0 * dpr) as u32, (css.1 * dpr) as u32)] {
+                    let px = backing_px(css, dpr, have).unwrap_or(have);
+                    let pts = egui::vec2(px.0 as f32 / dpr as f32, px.1 as f32 / dpr as f32);
+                    assert_eq!(pts, egui::vec2(css.0 as f32, css.1 as f32), "dpr {dpr} have {have:?}");
+                    let cam = OrbitCamera::default();
+                    let aspect = pts.x / pts.y;
+                    let world = Vec3::new(1.5, -0.5, 0.8);
+                    let n = cam.project(world, aspect);
+                    // the page pixel where that point is drawn: egui point * (css per point = 1)
+                    let client = egui::pos2(
+                        left_top.0 + (n.x + 1.0) / 2.0 * pts.x,
+                        left_top.1 + (1.0 - n.y) / 2.0 * pts.y,
+                    );
+                    let hover = client - egui::vec2(left_top.0, left_top.1);
+                    let (x, y) = (hover.x / pts.x * 2.0 - 1.0, 1.0 - hover.y / pts.y * 2.0);
+                    let ray = cam.ray(x, y, aspect);
+                    let t = (world - ray.origin).dot(ray.dir);
+                    assert!((ray.at(t) - world).length() < 1e-3, "dpr {dpr} {left_top:?} {have:?}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_canvas_store_at_the_css_size_is_resized_and_a_right_one_is_left() {
+        assert_eq!(backing_px((1280.0, 810.0), 2.0, (1280, 810)), Some((2560, 1620)));
+        assert_eq!(backing_px((1280.0, 810.0), 1.25, (1280, 810)), Some((1600, 1013)));
+        assert_eq!(backing_px((1280.0, 810.0), 2.0, (2560, 1620)), None);
+        assert_eq!(backing_px((1280.0, 810.0), 2.0, (2559, 1621)), None);
+        assert_eq!(backing_px((1280.0, 810.0), 1.0, (1280, 810)), None);
+        assert_eq!(backing_px((0.0, 0.0), 2.0, (1, 1)), None);
+        assert_eq!(backing_px((1280.0, 810.0), f64::NAN, (1, 1)), None);
     }
 }
