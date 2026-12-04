@@ -15,6 +15,7 @@ mod scenes;
 mod e2e_ai_attach;
 mod e2e_ai_categories;
 mod e2e_ai_checks;
+mod e2e_ai_elem_quality;
 mod e2e_ai_one_system;
 mod e2e_ai_g15_tank;
 mod e2e_ai_h15_add_theatre;
