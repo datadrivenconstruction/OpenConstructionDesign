@@ -2,6 +2,7 @@
  "mep.row.system": "System",
  "mep.row.elevation": "Anfangshöhe",
  "mep.row.slope": "Gefälle",
+ "mep.row.length": "Länge",
  "mep.row.material": "Material",
  "mep.row.dev_elevation": "Höhe",
  "mep.row.no_system": "Dieses System existiert nicht mehr. Ein anderes wählen.",

@@ -81,6 +81,35 @@ pub fn with_slope(s: &RunSpec, pct: f64) -> Result<RunSpec, Error> {
     Ok(r)
 }
 
+/// Axis length `len` m, kept by moving one end (0: first, 1: last) along its own leg, so the
+/// fall and the direction of that leg stay; the other legs are not touched. Refused when the
+/// other legs already reach `len`, or for an end that does not exist.
+pub fn with_length(s: &RunSpec, end: u8, len: f64) -> Result<RunSpec, Error> {
+    if !(len.is_finite() && len > 0.0) {
+        return invalid("length must be greater than zero");
+    }
+    let p = s.pts();
+    let n = p.len();
+    if n < 2 || end > 1 {
+        return invalid("a run needs two points and an end 0 or 1");
+    }
+    let (fixed, free) = if end == 1 { (n - 2, n - 1) } else { (1, 0) };
+    let leg = p[free] - p[fixed];
+    let rest: f64 = p
+        .windows(2)
+        .enumerate()
+        .filter(|(k, _)| *k != fixed.min(free))
+        .map(|(_, w)| (w[1] - w[0]).len())
+        .sum();
+    let want = len - rest;
+    if want < 0.01 || leg.len() < 1e-9 {
+        return invalid("the other legs are already that long: the end leg would shrink to nothing");
+    }
+    let mut r = s.clone();
+    r.points[free] = p3(p[fixed] + leg * (want / leg.len()));
+    Ok(r)
+}
+
 /// The catalog size of material `m` closest to `dn`.
 pub fn nearest_dn(m: PipeMaterial, dn: u32) -> Option<u32> {
     m.sizes()
@@ -143,6 +172,15 @@ pub fn with_duct_shape(s: &RunSpec, to: DuctShape) -> Result<RunSpec, Error> {
     r.section.shape = shape;
     r.dn = None;
     Ok(r)
+}
+
+impl Model {
+    /// Sets the axis length of run `id` by moving `end`; runs that join that end follow, one undo
+    /// step. An end on a device connector refuses: move the device instead.
+    pub fn mep_set_length(&mut self, id: i64, end: u8, len: f64) -> Result<(), Error> {
+        let r = with_length(&self.mep_run(id)?, end, len)?;
+        self.mep_edit_run(id, &r)
+    }
 }
 
 #[cfg(test)]
@@ -244,5 +282,20 @@ mod tests {
         assert_eq!(after.material, Some(PipeMaterial::Copper));
         m.undo().unwrap();
         assert_eq!(m.mep_run(id).unwrap().material, Some(PipeMaterial::Steel));
+    }
+
+    #[test]
+    fn length_moves_one_end_along_its_leg_and_keeps_the_fall() {
+        let l = pipe(vec![(0.0, 0.0, 3.0), (4.0, 0.0, 3.0), (4.0, 3.0, 3.0)]);
+        let r = with_length(&l, 1, 6.0).unwrap();
+        assert_eq!(r.points[2], (4.0, 2.0, 3.0));
+        let r = with_length(&l, 0, 6.0).unwrap();
+        assert_eq!(r.points[0], (1.0, 0.0, 3.0));
+        assert!(with_length(&l, 1, 4.0).is_err(), "the end leg would vanish");
+        assert!(with_length(&l, 2, 6.0).is_err());
+        assert!(with_length(&l, 1, f64::NAN).is_err());
+        let s = pipe(vec![(0.0, 0.0, 3.0), (10.0, 0.0, 2.8)]);
+        let r = with_length(&s, 1, run_axis_length(&s) / 2.0).unwrap();
+        assert!((r.points[1].2 - 2.9).abs() < 1e-9 && (r.points[1].0 - 5.0).abs() < 1e-3);
     }
 }
