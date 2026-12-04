@@ -64,6 +64,7 @@ pub const HANDLERS: &[(&str, Handler)] = &[
     ("run_checks", run_checks),
     ("clash", clash),
     ("check_layout", check_layout),
+    ("review_design", super::design_review_load::review_design),
     ("get_plan", get_plan),
     ("list_generators", list_generators),
     ("describe_generator", describe_generator),

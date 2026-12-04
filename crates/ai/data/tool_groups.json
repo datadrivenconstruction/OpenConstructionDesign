@@ -3,7 +3,7 @@
   "core": [
     "get_context", "list_levels", "list_materials", "list_types", "describe_category",
     "query_elements", "page", "view_snapshot", "render_plan", "render_3d", "get_element",
-    "get_card", "model_summary", "quantities", "run_checks",
+    "get_card", "model_summary", "quantities", "run_checks", "review_design",
     "measure", "get_reference", "attachments_list", "attachments_read", "get_plan",
     "update_elements", "replace_type", "create_elements", "delete_elements", "create_geometry",
     "generate_project", "revise_project", "drop_item", "replan_items", "show_elements"
@@ -156,6 +156,7 @@
     "norms_programme": "Room programme of a typology from the country pack for a number of rooms: kinds, minimum areas, circulation and storage limits, source and clause. Use it to fill a brief before generate_project.",
     "view_snapshot": "Screen image, or an offscreen pose (plan, section, side, iso, room, exploded), with world-to-pixel matrix, highlights and labelled pixel places.",
     "render_plan": "Offscreen plan of one level, with a legend of numbered labels to references and the scale used.",
+    "review_design": "Architect-style review: ranked findings (blocker to advice) with element ids, the norm and the exact calls that fix each. Run after building, fix, run again.",
     "run_checks": "Run deterministic model checks and company rules. Returns findings with references and the rules that ran; passing only means those rules found nothing.",
     "render_sheet": "Offscreen image of one drawing sheet as it prints: paper, title block, views, schedules.",
     "render_3d": "Offscreen 3D image of a target or the whole model from a chosen camera; a legend maps numbered labels to references.",
