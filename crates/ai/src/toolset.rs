@@ -21,6 +21,9 @@ pub const LOAD_TOOLS: &str = "load_tools";
 pub const HELP: &str = "help";
 /// Takes back the assistant's own last applied change; offered only where the host runs it.
 pub const UNDO_LAST: &str = "undo_last";
+/// Reads what the host page (the ERP) holds about the project: estimate, rule findings, revision
+/// status. Offered only while the host says it can answer (`set_erp_read`).
+pub const ERP_READ: &str = "erp_read";
 
 const DATA: &str = include_str!("../data/tool_groups.json");
 
@@ -490,6 +493,53 @@ pub fn chat_schemas(mode: Mode, images: bool, loaded: &BTreeSet<String>) -> Vec<
     let single = |s: &&ToolSpec| loaded.contains(s.name) && group_of(s.name).is_some_and(|g| !loaded.contains(g));
     out.extend(catalog::catalog().iter().filter(ok).filter(single).map(wire));
     out
+}
+
+static ERP_READ_ON: AtomicBool = AtomicBool::new(false);
+
+/// Whether the host page answers `erp_read` (the browser editor inside an ERP that says so).
+pub fn erp_read() -> bool {
+    ERP_LOCAL.with(Cell::get).unwrap_or_else(|| ERP_READ_ON.load(Ordering::Relaxed))
+}
+
+thread_local! {
+    static ERP_LOCAL: Cell<Option<bool>> = const { Cell::new(None) };
+}
+
+/// Overrides `erp_read` on this thread until dropped (tests).
+pub struct ErpReadScope(Option<bool>);
+
+pub fn erp_read_scope(on: bool) -> ErpReadScope {
+    ErpReadScope(ERP_LOCAL.with(|c| c.replace(Some(on))))
+}
+
+impl Drop for ErpReadScope {
+    fn drop(&mut self) {
+        ERP_LOCAL.with(|c| c.set(self.0));
+    }
+}
+
+pub fn set_erp_read(on: bool) {
+    ERP_READ_ON.store(on, Ordering::Relaxed);
+}
+
+/// The schema of `erp_read`; not part of the catalog: the desktop and the contracts never list it.
+pub fn erp_read_schema() -> ToolSchema {
+    ToolSchema {
+        name: ERP_READ.to_string(),
+        description: "Read-only: what the ERP holds about this project, as of the last answer. topic estimate: cost                       positions (code, name, unit, quantity, rate, amount, element keys) and the total; rules:                       findings of the project rules with severity, status and element keys; revision: the status of                       the revision chain and the approval. Nothing is changed. Answers with a refusal when the ERP                       does not offer the topic."
+            .to_string(),
+        input_schema: json!({
+            "type": "object",
+            "properties": {
+                "topic": {"type": "string", "enum": ["estimate", "rules", "revision"]},
+                "find": {"type": "string", "maxLength": 80, "description": "Keep rows whose code, name or text contains this"},
+                "limit": {"type": "integer", "minimum": 1, "maximum": 200, "description": "Rows at most (default 50)"}
+            },
+            "required": ["topic"],
+            "additionalProperties": false
+        }),
+    }
 }
 
 /// The schema of `undo_last`; not part of the catalog, so agents outside never see it.

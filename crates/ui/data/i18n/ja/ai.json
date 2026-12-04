@@ -353,5 +353,15 @@
  "ai.erp.from": "ERPのAI: {model}",
  "ai.erp.from_plain": "ERPのAI",
  "ai.erp.setup": "ERPで設定",
- "ai.erp.setup_tip": "ERPのAI設定を開きます。キーはERP側に残ります。"
+ "ai.erp.setup_tip": "ERPのAI設定を開きます。キーはERP側に残ります。",
+ "ai.erp.estimate": "見積: {total} {cur}",
+ "ai.erp.estimate_delta": "見積: {total} {cur}（{change}）",
+ "ai.erp.estimate_tip": "ERP がモデルに付けた金額と、直前の回答による変化です。保存済みの下書きを集計します。",
+ "ai.erp.turn": "この回答: {n} トークン",
+ "ai.erp.turn_cost": "この回答: {n} トークン、{cost}",
+ "ai.erp.revision": "リビジョンを作成",
+ "ai.erp.revision_tip": "下書きを保存し、ERP のリビジョン手順（確認、受入、見積）を開きます。",
+ "ai.erp.revision_busy": "回答が終わるまでお待ちください。",
+ "ai.erp.revision_none": "まだ渡すものがありません。アシスタントはモデルを変更していません。",
+ "ai.tool.erp_read": "ERP の見積と検査を確認しています"
 }

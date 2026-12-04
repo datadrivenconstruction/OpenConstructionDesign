@@ -46,6 +46,10 @@ struct Host {
     on_assets: Option<js_sys::Function>,
     /// `cb()` when the person asks to set the AI up in the ERP.
     on_ai_setup: Option<js_sys::Function>,
+    /// `cb()` when the person asks for a revision of the work in the chat.
+    on_revision: Option<js_sys::Function>,
+    /// `cb()` when the chat wants a file and the browser has to ask for it.
+    on_attach: Option<js_sys::Function>,
 }
 
 static AI_MAILBOX: OnceLock<Arc<Mailbox>> = OnceLock::new();
@@ -145,11 +149,13 @@ impl eframe::App for WebApp {
             h.on_change.clone()
         });
         let setup = crate::ai::ui::erp_ai::take_setup().then(|| h.on_ai_setup.clone()).flatten();
+        let erp = crate::ai::ui::erp_ai::take_revision().then(|| h.on_revision.clone()).flatten();
+        let attach = crate::ai::ui::erp_ai::take_attach_ask().then(|| h.on_attach.clone()).flatten();
         // kept queued until the page listens
         let assets = h.on_assets.clone().map(|f| (f, take_asset_asks())).filter(|(_, p)| !p.is_empty());
         // the callbacks may call back into the editor: no borrow held
         drop(h);
-        if let Some(f) = setup {
+        for f in [setup, erp, attach].into_iter().flatten() {
             let _ = f.call0(&JsValue::NULL);
         }
         if let Some((f, paths)) = assets {
@@ -404,6 +410,45 @@ impl WebEditor {
     /// `cb()` when the person presses "Set up in ERP" in the chat.
     pub fn on_ai_setup(&self, cb: js_sys::Function) {
         self.host.borrow_mut().on_ai_setup = Some(cb);
+    }
+
+    /// What the ERP can do for this project (bridge `open.erp`): the AI may read its estimate,
+    /// rule findings and revision status, and the chat may offer to create a revision.
+    pub fn set_erp(&self, json: &str) {
+        let v: serde_json::Value = serde_json::from_str(json).unwrap_or_default();
+        crate::ai::erp_read::set_caps(&v);
+        ddc_ai::toolset::set_erp_read(crate::ai::erp_read::with(|s| !s.caps.read.is_empty()));
+        let _ = self.with(|_| ());
+    }
+
+    /// The ERP's answer to a query (`erp_result`): estimate, rules, revision.
+    pub fn set_erp_state(&self, json: &str) {
+        if let Ok(v) = serde_json::from_str::<serde_json::Value>(json) {
+            crate::ai::erp_read::apply(&v);
+        }
+        let _ = self.with(|_| ());
+    }
+
+    /// A new project: what the last one told is gone.
+    pub fn clear_erp_state(&self) {
+        crate::ai::erp_read::clear();
+        let _ = self.with(|_| ());
+    }
+
+    /// `cb()` when the person presses "Create revision" in the chat.
+    pub fn on_revision(&self, cb: js_sys::Function) {
+        self.host.borrow_mut().on_revision = Some(cb);
+    }
+
+    /// `cb()` when the chat's Attach asks for a file; the page answers with `attach_file`.
+    pub fn on_attach(&self, cb: js_sys::Function) {
+        self.host.borrow_mut().on_attach = Some(cb);
+    }
+
+    /// A file the person picked in the page, for the chat (plans as PDF, pictures, sheets).
+    pub fn attach_file(&self, name: &str, bytes: &[u8]) {
+        crate::ai::ui::erp_ai::push_attached(name, bytes.to_vec());
+        let _ = self.with(|_| ());
     }
 
     /// AI requests posted to the host and not yet taken back with their reply.

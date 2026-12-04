@@ -106,6 +106,10 @@ pub fn attachable(p: &Path) -> bool {
 /// The Attach button and one chip per file, above the composer.
 pub fn chips(ui: &mut Ui, st: &mut PanelUi, cx: &Cx<'_>, acts: &mut Vec<Action>) {
     let (th, cat) = (cx.th, cx.cat);
+    let read = super::erp_ai::take_attached();
+    if !read.is_empty() {
+        acts.push(Action::AttachBytes(read));
+    }
     if !st.attach.dropped.is_empty() {
         acts.push(Action::AttachPaths(std::mem::take(&mut st.attach.dropped)));
     }
