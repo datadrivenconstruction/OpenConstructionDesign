@@ -12,6 +12,7 @@ use std::path::PathBuf;
 use ddc_ai::catalog::{self, Access, ToolSpec};
 use ddc_ai::convo::Mode;
 use ddc_app::ai::headless::call_tool;
+use ddc_app::ai::headless::run_calls;
 use serde_json::{json, Value};
 
 use crate::{EXIT_FAILED, EXIT_OK, LOG_SCHEMA};
@@ -20,6 +21,7 @@ pub const USAGE: &str = "ddc tool <name> [<json>|@file.json] [--project <in.ddc>
 ddc tool list [--json]
 ddc tool show <name> [--json]
 ddc tool help [<topic>] [--json]
+ddc tool --batch <calls.json> [--project <in.ddc>] [--out <out.ddc>] [--force] [--json]
 
 Runs one tool of the assistant's catalog (the ones an MCP agent sees) on a copy of the project:
 no window, no model, no key. A read prints its answer. A write is queued; with --out it is
@@ -29,6 +31,12 @@ applied as one undo step and saved to --out (never over --project).
   show <name>  the description and the argument schema of one tool
   help <topic> the longer notes a description points to (help field_notes); no topic: the list
   <json>       the arguments, one JSON object (quote it), or @file.json
+  --batch      a file with a list of calls, [{\"tool\": \"create_elements\", \"args\": {...}}, ...], run in
+               order in one process on one copy of the project: a later call sees what an earlier one
+               queued. Each call's answer is reported. With --out the whole list is applied as one
+               undo step; if any call fails nothing is applied or saved.
+  where        ddc tool list marks every tool: cli (runs here) or window (needs the images of the
+               open window; not available in ddc tool)
 
 Element filter: a tool argument named filter (or target) takes one text, the same words as
 the editor's search box:
@@ -55,6 +63,7 @@ pub enum Action {
     List,
     Show,
     Help,
+    Batch,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -71,6 +80,7 @@ pub fn parse(rest: &[OsString]) -> Result<(ToolArgs, bool, bool, bool), String> 
     let (mut json, mut quiet, mut force) = (false, false, false);
     let (mut project, mut out) = (None, None);
     let mut pos: Vec<String> = vec![];
+    let mut batch: Option<String> = None;
     let mut it = rest.iter();
     while let Some(a) = it.next() {
         let a = a.to_string_lossy().into_owned();
@@ -82,9 +92,26 @@ pub fn parse(rest: &[OsString]) -> Result<(ToolArgs, bool, bool, bool), String> 
                 project = Some(PathBuf::from(it.next().ok_or("--project needs a file")?))
             }
             "--out" | "-o" => out = Some(PathBuf::from(it.next().ok_or("--out needs a file")?)),
+            "--batch" => batch = Some(it.next().ok_or("--batch needs a file")?.to_string_lossy().into_owned()),
             s if s.starts_with("--") => return Err(format!("tool: unknown option {s}")),
             _ => pos.push(a),
         }
+    }
+    if let Some(f) = batch {
+        if !pos.is_empty() {
+            return Err("tool: --batch takes the calls from its file, not a tool name".into());
+        }
+        let calls = batch_calls(&std::fs::read_to_string(&f).map_err(|e| format!("{f}: {e}"))?)?;
+        if let Some(o) = &out {
+            if let Some(p) = &project {
+                if crate::export::same_file(o, p) {
+                    return Err("tool: --out must differ from --project".into());
+                }
+            }
+            crate::export::check_new(o, &[], force)?;
+        }
+        let args = ToolArgs { action: Action::Batch, name: String::new(), args: Value::Array(calls), project, out };
+        return Ok((args, json, quiet, force));
     }
     let name = pos.first().cloned().ok_or("tool: missing the tool name (try ddc tool list)")?;
     if name == ddc_ai::toolset::HELP {
@@ -142,6 +169,41 @@ pub fn parse(rest: &[OsString]) -> Result<(ToolArgs, bool, bool, bool), String> 
         quiet,
         force,
     ))
+}
+
+/// The calls of a batch file: a list of `{"tool": name, "args": {...}}`, normalised so that every
+/// one has an object `args`.
+fn batch_calls(text: &str) -> Result<Vec<Value>, String> {
+    let v: Value = serde_json::from_str(text).map_err(|e| format!("tool: the batch file is not JSON: {e}"))?;
+    let list = v.as_array().ok_or("tool: the batch file must be a list of {\"tool\", \"args\"}")?;
+    if list.is_empty() {
+        return Err("tool: the batch file has no calls".into());
+    }
+    let mut out = vec![];
+    for (i, c) in list.iter().enumerate() {
+        let n = i + 1;
+        let name = c["tool"].as_str().ok_or_else(|| format!("tool: call {n} has no \"tool\" name"))?;
+        let args = match &c["args"] {
+            Value::Null => json!({}),
+            a if a.is_object() => a.clone(),
+            _ => return Err(format!("tool: call {n}: args must be a JSON object")),
+        };
+        out.push(json!({"tool": name, "args": args}));
+    }
+    Ok(out)
+}
+
+/// Where a tool runs: `cli` here, `window` only with the open window's images, `chat` above the
+/// tier a command-line call reaches.
+pub fn where_runs(s: &ToolSpec) -> &'static str {
+    let ceiling = ddc_ai::registry::mode_ceiling(Mode::Propose);
+    if catalog::allowed_at(s, ceiling, false) {
+        "cli"
+    } else if catalog::allowed_at(s, ceiling, true) {
+        "window"
+    } else {
+        "chat"
+    }
 }
 
 /// The tools a command-line call reaches: the chat's catalog at the proposing tier, without
@@ -224,11 +286,12 @@ fn input_schema(s: &ToolSpec) -> Value {
 }
 
 fn list(json_out: bool) -> (String, i32) {
-    let all = tools();
+    let here = tools().len();
+    let all: Vec<&ToolSpec> = catalog::catalog().iter().collect();
     if json_out {
         let t: Vec<Value> = all
             .iter()
-            .map(|s| json!({"name": s.name, "access": mode_word(s), "kind": s.kind.as_str(), "summary": one_line(s.summary)}))
+            .map(|s| json!({"name": s.name, "access": mode_word(s), "where": where_runs(s), "kind": s.kind.as_str(), "summary": one_line(s.summary)}))
             .collect();
         let v = json!({"schema": LOG_SCHEMA, "command": "tool list", "exit": EXIT_OK, "tools": t});
         return (v.to_string(), EXIT_OK);
@@ -236,9 +299,13 @@ fn list(json_out: bool) -> (String, i32) {
     let w = all.iter().map(|s| s.name.len()).max().unwrap_or(0);
     let mut s = String::new();
     for t in &all {
-        s += &format!("{:<w$}  {:<5}  {}\n", t.name, mode_word(t), one_line(t.summary));
+        let mark = match where_runs(t) {
+            "cli" => String::new(),
+            w => format!("[{w} only, not in ddc tool] "),
+        };
+        s += &format!("{:<w$}  {:<5}  {mark}{}\n", t.name, mode_word(t), one_line(t.summary));
     }
-    s += &format!("{} tools; ddc tool show <name> prints the arguments\n", all.len());
+    s += &format!("{here} of {} tools run here; ddc tool show <name> prints the arguments\n", all.len());
     (s, EXIT_OK)
 }
 
@@ -306,10 +373,10 @@ Note: {n} {}", why_not_here(n));
     }
     if json_out {
         let v = json!({"schema": LOG_SCHEMA, "command": "tool show", "exit": EXIT_OK, "name": s.name,
-            "access": mode_word(s), "kind": s.kind.as_str(), "summary": text, "input_schema": schema});
+            "access": mode_word(s), "where": where_runs(s), "kind": s.kind.as_str(), "summary": text, "input_schema": schema});
         return (v.to_string(), EXIT_OK);
     }
-    let mut out = format!("{} ({})\n{}\n\nArguments:\n", s.name, mode_word(s), text);
+    let mut out = format!("{} ({}, runs in: {})\n{}\n\nArguments:\n", s.name, mode_word(s), where_runs(s), text);
     let before = out.len();
     fields(&schema, 1, &mut out);
     if out.len() == before {
@@ -359,11 +426,66 @@ fn check(name: &str, args: &Value) -> Result<(), String> {
     })
 }
 
+fn batch(a: &ToolArgs, json_out: bool) -> (String, i32) {
+    let calls: Vec<(String, Value)> = a
+        .args
+        .as_array()
+        .map(|l| l.iter().map(|c| (c["tool"].as_str().unwrap_or_default().to_string(), c["args"].clone())).collect())
+        .unwrap_or_default();
+    // every call is checked before a project is opened: one bad call runs nothing
+    let bad: Vec<(usize, String)> =
+        calls.iter().enumerate().filter_map(|(i, (n, args))| check(n, args).err().map(|e| (i + 1, e))).collect();
+    if !bad.is_empty() {
+        let t = if json_out {
+            let list: Vec<Value> = bad.iter().map(|(i, e)| json!({"call": i, "error": e})).collect();
+            json!({"schema": LOG_SCHEMA, "command": "tool batch", "exit": EXIT_FAILED, "error": true, "rejected": list}).to_string()
+        } else {
+            bad.iter().map(|(i, e)| format!("error: call {i}: {e}\n")).collect()
+        };
+        return (t, EXIT_FAILED);
+    }
+    let r = run_calls(a.project.as_deref(), a.out.as_deref(), &calls);
+    let failed = r.error.is_some() || r.calls.iter().any(|c| c.is_error);
+    let code = if failed { EXIT_FAILED } else { EXIT_OK };
+    if json_out {
+        let list: Vec<Value> = r
+            .calls
+            .iter()
+            .zip(&calls)
+            .enumerate()
+            .map(|(i, (c, (n, _)))| {
+                let result = serde_json::from_str::<Value>(&c.text).unwrap_or(Value::String(c.text.clone()));
+                json!({"call": i + 1, "tool": n, "error": c.is_error, "queued": c.items, "result": result})
+            })
+            .collect();
+        let v = json!({
+            "schema": LOG_SCHEMA, "command": "tool batch", "exit": code, "error": failed, "calls": list,
+            "queued": r.items, "saved": r.saved, "failure": r.error,
+            "out": a.out.as_ref().filter(|_| r.saved).map(|o| o.to_string_lossy().into_owned()),
+        });
+        return (v.to_string(), code);
+    }
+    let mut s = String::new();
+    for (i, (c, (n, _))) in r.calls.iter().zip(&calls).enumerate() {
+        let state = if c.is_error { "error" } else { "ok" };
+        s += &format!("[{}] {n}: {state}\n{}\n", i + 1, c.text);
+    }
+    if let Some(e) = &r.error {
+        s += &format!("error: {e}\n");
+    } else if r.saved {
+        s += &format!("applied {} item(s) as one step, saved {}\n", r.items, a.out.as_ref().map(|o| o.display().to_string()).unwrap_or_default());
+    } else if r.items > 0 && !failed {
+        s += &format!("queued {} item(s); pass --out <file> to apply and save\n", r.items);
+    }
+    (s, code)
+}
+
 pub fn run(a: &ToolArgs, json_out: bool, _quiet: bool) -> (String, i32) {
     match a.action {
         Action::List => return list(json_out),
         Action::Show => return show(&a.name, json_out),
         Action::Help => return help(&a.args, json_out),
+        Action::Batch => return batch(a, json_out),
         Action::Call => {}
     }
     if let Err(e) = check(&a.name, &a.args) {

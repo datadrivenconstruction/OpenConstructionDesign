@@ -1042,6 +1042,36 @@ mod tests {
         assert_eq!(n, 0, "the one undo takes all 2424 walls back");
     }
 
+    /// Nine steps of one turn, the fifth fails: nothing of the turn stays, no undo step is
+    /// pushed, and the same nine without the failure are exactly one undo step.
+    #[test]
+    fn a_failure_at_step_5_of_9_takes_the_whole_turn_back_as_one() {
+        let walls = |ed: &Editor| -> i64 { ed.model.sql().query_row("SELECT count(*) FROM wall", [], |r| r.get(0)).unwrap() };
+        let mut ed = Editor::new_in_memory().unwrap();
+        let (top, pushes) = (ed.model.op_top().unwrap(), ed.pushes);
+        let first = next_wall(&ed);
+        let nine = |ed: &Editor, bad: Option<usize>| -> CompiledPlan {
+            let steps = (0..9usize)
+                .map(|k| ModelStep::Walls {
+                    specs: vec![wall(ed, 10.0 * k as f64)],
+                    expect: vec![if bad == Some(k) { first + 900 } else { first + k as i64 }],
+                })
+                .collect();
+            plan(ed, steps)
+        };
+        let broken = nine(&ed, Some(4));
+        assert!(apply(&mut ed, &broken).is_err(), "the fifth step fails");
+        assert_eq!(walls(&ed), 0, "the four steps before it are taken back");
+        assert_eq!((ed.model.op_top().unwrap(), ed.pushes), (top, pushes), "a failed turn leaves no undo step");
+        assert!(!ed.can_undo());
+        let good = nine(&ed, None);
+        apply(&mut ed, &good).unwrap();
+        assert_eq!(walls(&ed), 9);
+        assert_eq!(ed.model.op_top().unwrap(), top + 1, "the nine are one step");
+        ed.undo();
+        assert_eq!(walls(&ed), 0, "one undo takes the whole turn back");
+    }
+
     #[test]
     fn empty_plan_is_refused_without_a_step() {
         let mut ed = Editor::new_in_memory().unwrap();
