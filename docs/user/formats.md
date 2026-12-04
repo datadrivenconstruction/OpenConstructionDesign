@@ -5,7 +5,7 @@
 | `.ddc` project | yes | yes |
 | IFC2X3, IFC4, IFC4X1 to IFC4X3, `.ifczip` | yes | IFC2X3, IFC4, IFC4.3 |
 | `.rvt` | through an optional bridge module, distributed separately (see below) | no |
-| `.dwg`, `.dxf` | yes (own decoder, partial coverage) | no |
+| `.dwg` (R13 and newer), `.dxf` (text and binary) | yes (own decoder, partial coverage) | no |
 | XLSX | yes | yes (round trip of parameters) |
 | BCF 2.1 and 3.0 | yes | yes |
 | glTF, STEP, STL, OBJ | yes | yes |
