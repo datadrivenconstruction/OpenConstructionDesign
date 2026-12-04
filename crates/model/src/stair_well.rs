@@ -121,13 +121,10 @@ impl Model {
             return Err(Error::Invalid("stair well: margin must be 0 or more".into()));
         }
         let st = self.stair_layout(stair)?;
-<<<<<<< HEAD
         let margin_in = margin;
-=======
         if stair >= 0 {
             return Ok(vec![]);
         }
->>>>>>> 0a066dfd9 (Pick: the stair well, the fit and the flight rise check switched off, new tests only)
         let margin = margin + st.stringer.map_or(0.0, |s| s.0);
         let clear = self.stair_norm("")?.headroom_min.unwrap_or(CLEAR);
         let slabs: Vec<(i64, i64, f64)> = {
