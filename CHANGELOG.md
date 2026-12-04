@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.7.0 (unreleased)
+## 1.6.3 (2026-12-04)
 
 ### First start
 - The ribbon draws no second command search while the title bar holds one, and a new project suggests the Documents folder for the first save.
