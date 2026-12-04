@@ -145,6 +145,14 @@ pub(super) fn devices(
     Ok(())
 }
 
+/// Diameter of a round section, the larger side of any other.
+fn diameter(s: MepShape) -> f64 {
+    match s {
+        MepShape::Round { d } => d,
+        MepShape::Rect { w, h } | MepShape::Oval { w, h } => w.max(h),
+    }
+}
+
 fn segment_class(d: MepDomain) -> (&'static str, &'static str) {
     match d {
         MepDomain::Duct => ("IFCDUCTSEGMENT", "RIGIDSEGMENT"),
@@ -367,6 +375,36 @@ pub(super) fn runs(
             };
             super::qto(c, g, "mep-qto", id, name, ent, &q);
         }
+        let ident = |v: &str| format!("IFCIDENTIFIER({})", text(v));
+        let metres = |v: f64| format!("IFCPOSITIVELENGTHMEASURE({})", real(v));
+        match sec.domain {
+            MepDomain::Pipe => {
+                let outer = diameter(sec.outer());
+                let nominal = spec.dn.map_or(outer, |d| d as f64 / 1000.0);
+                pset(
+                    c,
+                    "mep-common",
+                    id,
+                    "Pset_PipeSegmentTypeCommon",
+                    ent,
+                    vec![
+                        ("Reference", ident(&size)),
+                        ("NominalDiameter", metres(nominal)),
+                        ("InnerDiameter", metres(diameter(sec.inner()))),
+                        ("OuterDiameter", metres(outer)),
+                    ],
+                );
+            }
+            MepDomain::Duct => pset(
+                c,
+                "mep-common",
+                id,
+                "Pset_DuctSegmentTypeCommon",
+                ent,
+                vec![("Reference", ident(&size))],
+            ),
+            _ => {}
+        }
         // ports at run ends, nested in the segment
         let mut ports = vec![];
         for (end, p) in [
@@ -515,6 +553,14 @@ pub(super) fn finish(
             "mep-group",
             sys.id,
             &[list(m), s(NONE), r(g)],
+        );
+        pset(
+            c,
+            "mep-sys-common",
+            sys.id,
+            "Pset_DistributionSystemCommon",
+            g,
+            vec![("Reference", format!("IFCIDENTIFIER({})", text(&sys.name)))],
         );
     }
     let mut k = 0;

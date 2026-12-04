@@ -60,6 +60,27 @@ fn ftext(v: &str) -> String {
     format!("IFCTEXT({})", text(v))
 }
 
+/// IfcRoofTypeEnum of a roof from its slopes.
+fn roof_predefined(kind: &RoofKind) -> &'static str {
+    match kind {
+        RoofKind::Footprint { slopes, mansard, .. } => {
+            let sloped = slopes.iter().filter(|x| x.map_or(false, |d| d > 0.0)).count();
+            if mansard.is_some() {
+                ".MANSARD_ROOF."
+            } else if sloped == 0 {
+                ".FLAT_ROOF."
+            } else if sloped == slopes.len() {
+                ".HIP_ROOF."
+            } else if sloped == 2 && slopes.len() == 4 {
+                ".GABLE_ROOF."
+            } else {
+                ".NOTDEFINED."
+            }
+        }
+        _ => ".NOTDEFINED.",
+    }
+}
+
 /// Area of the upward-facing triangles (the weather surface of a roof) and of their plan
 /// projection.
 fn upper_areas(m: &Mesh) -> (f64, f64) {
@@ -352,10 +373,10 @@ pub(super) fn all(
             "IFCROOF",
             "roof",
             id,
-            &format!("Roof {id}"),
+            &super::labelled(sql, "Roof", "slab_type", sp.slab_type, id),
             None,
             None,
-            ".NOTDEFINED.",
+            roof_predefined(&sp.kind),
             mesh.as_ref(),
             elev,
         );
@@ -459,7 +480,7 @@ pub(super) fn all(
             "IFCCOVERING",
             "ceiling",
             id,
-            &format!("Ceiling {id}"),
+            &super::labelled(sql, "Ceiling", "slab_type", stype, id),
             &[s(NONE), r(spl), r(pds), s(NONE), s(".CEILING.")],
         );
         layer_usage(c, "ceiling-mat", id, ent, set);
