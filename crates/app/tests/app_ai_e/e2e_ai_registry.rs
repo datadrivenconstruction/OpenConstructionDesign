@@ -190,6 +190,7 @@ const APPLY_ELSEWHERE: &[(&str, &str)] = &[
     ("author_scene", "e2e_ai_scene: a_two_storey_house_is_one_call_and_one_undo_step"),
     ("create_room", "e2e_ai_room: a_rectangular_room_is_one_undo_step"),
     ("place_footings", "e2e_ai_levels: place_footings"),
+    ("room_loads", "e2e_ai_levels: room_loads"),
     ("create_terrain", "e2e_ai_levels: create_terrain"),
     ("edit_terrain", "e2e_ai_edit_terrain: adding_points_matches_the_points_tool"),
     // an undo or redo takes back or brings back an existing step; it needs a step applied first
