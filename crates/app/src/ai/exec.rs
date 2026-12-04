@@ -274,7 +274,9 @@ fn add_one(m: &mut Model, e: &NewResolved) -> Result<i64, Error> {
         NewResolved::Stair(s) => {
             let id = m.add_stair(s)?;
             // the same well as the hand tool cuts (tools/stair.rs WELL_MARGIN)
-            let _ = m.cut_stair_well(id, 0.05);
+            if id < 0 {
+                let _ = m.cut_stair_well(id, 0.05);
+            }
             Ok(id)
         }
         NewResolved::Mep(s) => m.add_mep_run(s),

@@ -477,7 +477,7 @@ impl Model {
             Ok(((), id, inv))
         })?;
         // a stair that has a well keeps it: the old openings go, the moved stair is cut anew
-        if let Some(&(_, margin)) = wells.first() {
+        if let Some(&(_, margin)) = wells.first().filter(|_| id < 0) {
             for (w, _) in &wells {
                 self.delete_shaft(*w)?;
             }
