@@ -236,6 +236,20 @@ pub fn sync(st: &mut State, log: &[Entry], app: &mut EditorApp, ctx: &egui::Cont
 
 fn follow(st: &mut State, app: &mut EditorApp) {
     st.show_top = st.show_top.saturating_sub(1);
+    // throw-away for the site pictures: open the tab named by the environment
+    if st.info.is_some() && st.open.is_none() {
+        let tab = match std::env::var("DDC_SHOT_TAB").as_deref() {
+            Ok("changed") => Some(TabId::Changed),
+            Ok("params") => Some(TabId::Params),
+            Ok("checks") => Some(TabId::Checks),
+            Ok("totals") => Some(TabId::Totals),
+            _ => None,
+        };
+        if tab.is_some() {
+            st.open = tab;
+            st.show_top = SHOW_TOP_FRAMES;
+        }
+    }
     let Some(r) = &st.info else { return };
     let open = st.open;
     result_changed::sync(&mut st.changed, app, r, open == Some(TabId::Changed));

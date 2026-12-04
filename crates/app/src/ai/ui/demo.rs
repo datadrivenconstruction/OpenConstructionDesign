@@ -85,6 +85,27 @@ fn turns(which: &str) -> Option<(&'static str, Vec<Vec<Script>>, ddc_ai::Mode)> 
                 ddc_ai::Mode::Propose,
             ))
         }
+        // throw-away for the site pictures: an east extension on a house that is already in the model
+        "ext" => {
+            let c = [[14.0, 0.0], [26.0, 0.0], [26.0, 8.0], [14.0, 8.0]];
+            let walls: Vec<_> = (0..4).map(|i| serde_json::json!({"a": c[i], "b": c[(i + 1) % 4]})).collect();
+            let cols: Vec<_> = c.iter().map(|p| serde_json::json!({"at": p})).collect();
+            let tool = |title: &str, cat: &str, items: Vec<serde_json::Value>| {
+                vec![Script::Tool {
+                    name: "create_elements".to_string(),
+                    args: serde_json::json!({"title": title, "cat": cat, "items": items}),
+                }]
+            };
+            Some((
+                "Add an extension on the east side, 12 by 8 m, with a column at each corner",
+                vec![
+                    tool("Extension walls", "wall", walls),
+                    tool("Corner columns", "column", cols),
+                    text("Drafted the extension walls first, then the columns. Check them in the preview, then **Apply**."),
+                ],
+                ddc_ai::Mode::Propose,
+            ))
+        }
         "grow" => {
             // a room per step: the ghost grows while the turn runs
             let mut steps: Vec<Vec<Script>> = (0..6)
@@ -192,9 +213,9 @@ fn seed_in(app: &mut EditorApp, which: &str) -> Result<(), String> {
     };
     let prompt = prompt.as_str();
     // these run on while the script takes frames
-    let grow = which == "grow" || which == "stream";
+    let grow = which == "grow" || which == "stream" || which == "ext";
     let provider: Arc<dyn ddc_ai::Provider> = if grow {
-        Arc::new(Paced(ScriptedProvider::new(script), Duration::from_millis(if which == "stream" { 20_000 } else { 700 })))
+        Arc::new(Paced(ScriptedProvider::new(script), Duration::from_millis(match which { "stream" => 20_000, "ext" => 1_500, _ => 700 })))
     } else {
         ScriptedProvider::new(script)
     };
