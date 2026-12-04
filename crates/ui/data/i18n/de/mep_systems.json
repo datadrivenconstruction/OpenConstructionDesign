@@ -29,5 +29,6 @@
  "mep.err.tee_system": "Ein T-Stück verbindet zwei Trassen eines Systems: diese Trasse gehört zu einem anderen System.",
  "mep.err.tee_domain": "Ein T-Stück braucht eine Rohr- oder Kanaltrasse gleicher Art.",
  "mep.err.tee_self": "Eine Trasse lässt sich nicht mit sich selbst verbinden.",
- "mep.err.tee_far": "Das Ende ist mehr als 1 m von dieser Trasse entfernt. Zuerst näher heranziehen."
+ "mep.err.tee_far": "Das Ende ist mehr als 1 m von dieser Trasse entfernt. Zuerst näher heranziehen.",
+ "mep.err.follow_tee_off": "Diese Trasse ist der Abzweig eines T-Stücks: Sie kann nur entlang der Haupttrasse gleiten. Zum Verschieben zuerst trennen."
 }

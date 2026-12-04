@@ -574,6 +574,12 @@ impl Model {
             }
         }
         let mut mv: Vec<Move> = vec![];
+        // a branch end at a tee may only slide along the main run: the tee moves with it
+        let tee_ends: Vec<(V3, V3)> = [(0, 0), (last, last)]
+            .into_iter()
+            .filter(|&(e, _)| (old[e] - new[e]).len() > TOL)
+            .map(|(e, _)| (old[e], new[e]))
+            .collect();
         for oid in self.mep_runs(None)? {
             if oid == id {
                 continue;
@@ -583,6 +589,14 @@ impl Model {
                 continue;
             }
             let op = o.pts();
+            for &(from, to) in &tee_ends {
+                if let Some(dir) = self.tee_main_dir(id, dom, from, oid, &op) {
+                    let off = (to - from) - dir * (to - from).dot(dir);
+                    if off.len() > TOL {
+                        return Err(blocked("mep.err.follow_tee_off"));
+                    }
+                }
+            }
             for e in [op[0], op[op.len() - 1]] {
                 let (_, k, dist) = nearest_on(old, e);
                 if dist >= PORT_TOL {
@@ -597,6 +611,34 @@ impl Model {
             }
         }
         Ok(mv)
+    }
+
+    /// If `from` is the branch end of a tee (run `id` ends there, and run `oid`, which ends
+    /// there too, has an opposed partner), the direction of the main line there.
+    fn tee_main_dir(&self, id: i64, dom: Domain, from: V3, oid: i64, op: &[V3]) -> Option<V3> {
+        let leg = |p: &[V3]| -> Option<V3> {
+            if (p[0] - from).len() < PORT_TOL {
+                Some((p[1] - p[0]).normalized())
+            } else if (p[p.len() - 1] - from).len() < PORT_TOL {
+                Some((p[p.len() - 2] - p[p.len() - 1]).normalized())
+            } else {
+                None
+            }
+        };
+        let mine = leg(op)?;
+        for other in self.mep_runs(None).ok()? {
+            if other == id || other == oid {
+                continue;
+            }
+            let o = read_run(&self.db, other).ok()?;
+            if !same_net(o.section.domain, dom) || o.points.len() < 2 {
+                continue;
+            }
+            if leg(&o.pts()).is_some_and(|d| d.dot(mine) < -0.999) {
+                return Some(mine);
+            }
+        }
+        None
     }
 
     /// Edits a run; runs that join it follow its new path. A run on a device connector cannot

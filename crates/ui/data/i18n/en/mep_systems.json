@@ -29,5 +29,6 @@
  "mep.err.tee_system": "A tee joins two runs of one system: this run has another system.",
  "mep.err.tee_domain": "A tee needs a pipe or duct run of the same kind.",
  "mep.err.tee_self": "A run cannot be joined to itself.",
- "mep.err.tee_far": "The end is more than 1 m from that run. Move it closer first."
+ "mep.err.tee_far": "The end is more than 1 m from that run. Move it closer first.",
+ "mep.err.follow_tee_off": "This run is the branch of a tee: it can only slide along the main run. Detach it first to move it elsewhere."
 }

@@ -175,3 +175,20 @@ fn the_fall_of_a_cut_run_stays_on_both_parts() {
     assert!((pa.2 - 2.92).abs() < 1e-9, "{pa:?}");
     assert!((b.points[1].2 - 2.8).abs() < 1e-9, "{:?}", b.points);
 }
+
+#[test]
+fn a_branch_moved_off_the_main_run_is_refused_and_the_main_stays() {
+    let (mut m, _, sys, main, branch) = tee_model();
+    let before: Vec<_> = m.mep_runs(Some(sys)).unwrap().into_iter().map(|r| m.mep_run(r).unwrap().points).collect();
+    let ops = m.op_top().unwrap();
+    for new_end in [(5.0, 1.0, 3.0), (5.0, 0.0, 3.5)] {
+        let mut s = m.mep_run(branch).unwrap();
+        s.points = vec![(5.0, 4.0, 3.0), new_end];
+        let e = m.mep_edit_run(branch, &s).unwrap_err();
+        assert!(e.to_string().contains("follow_tee_off"), "{e}");
+    }
+    assert_eq!(m.op_top().unwrap(), ops, "nothing written");
+    let after: Vec<_> = m.mep_runs(Some(sys)).unwrap().into_iter().map(|r| m.mep_run(r).unwrap().points).collect();
+    assert_eq!(before, after);
+    assert_eq!(ends(&m, main).1, (5.0, 0.0, 3.0));
+}
