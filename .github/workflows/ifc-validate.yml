@@ -2,9 +2,9 @@ name: ifc-validate
 on:
   push:
     branches: [main]
-    paths: ["crates/io/src/ifc/**", "crates/cli/**", "examples/**", "tools/validate_ifc.py", "tools/check_ifc_values.py", ".github/workflows/ifc-validate.yml"]
+    paths: ["crates/io/src/ifc/**", "crates/cli/**", "crates/script/**", "examples/**", "tools/validate_ifc.py", "tools/check_ifc_values.py", ".github/workflows/ifc-validate.yml"]
   pull_request:
-    paths: ["crates/io/src/ifc/**", "crates/cli/**", "examples/**", "tools/validate_ifc.py", "tools/check_ifc_values.py", ".github/workflows/ifc-validate.yml"]
+    paths: ["crates/io/src/ifc/**", "crates/cli/**", "crates/script/**", "examples/**", "tools/validate_ifc.py", "tools/check_ifc_values.py", ".github/workflows/ifc-validate.yml"]
   workflow_dispatch:
 permissions:
   contents: read
@@ -38,21 +38,42 @@ jobs:
         run: python -m pip install ifcopenshell
       - name: build ddc
         run: cargo build -p ddc-cli --locked
-      - name: export every example in every IFC schema
+      # Corpus: the example scripts, the recipes the assistant is taught and the generated scene
+      # models of the script tests. A script that does not run fails the job, it is not skipped.
+      - name: export every corpus model in every IFC schema
         run: |
           mkdir -p out
+          fail=0
           for s in examples/*.lua; do
-            n=$(basename "$s" .lua)
-            ./target/debug/ddc run --new "$s" --out "out/$n.ddc" --quiet
+            echo "ex_$(basename "$s" .lua) $s"
+          done > out/corpus.txt
+          for s in crates/script/data/recipes/*.lua; do
+            echo "recipe_$(basename "$s" .lua) $s"
+          done >> out/corpus.txt
+          for s in crates/script/tests/data/scenes/*.lua; do
+            echo "scene_$(basename "$s" .lua) $s"
+          done >> out/corpus.txt
+          while read -r n s; do
+            if ! ./target/debug/ddc run --new "$s" --out "out/$n.ddc" --quiet; then
+              echo "::error::script $s did not run"; fail=1; continue
+            fi
             for f in ifc2x3 ifc4 ifc4x3; do
-              ./target/debug/ddc open "out/$n.ddc" --export "$f" "out/$n.$f.ifc" --quiet
+              ./target/debug/ddc open "out/$n.ddc" --export "$f" "out/$n.$f.ifc" --quiet || { echo "::error::$n $f export failed"; fail=1; }
             done
-          done
-          ls out/*.ifc
+          done < out/corpus.txt
+          models=$(wc -l < out/corpus.txt)
+          files=$(ls out/*.ifc4.ifc | wc -l)
+          echo "models $models, IFC4 files $files"
+          # the corpus must not shrink back to a couple of files
+          test "$files" -ge 10 || { echo "::error::only $files IFC4 files exported, expected at least 10"; fail=1; }
+          test "$fail" = 0
       - name: validate IFC4 and IFC4x3
         env:
           DDC_IFC_TOOLKIT: ifcopenshell
-        run: python tools/validate_ifc.py --require-external out/*.ifc4.ifc out/*.ifc4x3.ifc
+        run: |
+          python tools/validate_ifc.py --require-external out/*.ifc4.ifc out/*.ifc4x3.ifc
+          n=$(ls out/*.ifc4.ifc out/*.ifc4x3.ifc | wc -l)
+          echo "IFC validity: $n files from $(wc -l < out/corpus.txt) models, 0 schema errors" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: check quantities, properties and styles of IFC4 and IFC4x3
         run: python tools/check_ifc_values.py out/*.ifc4.ifc out/*.ifc4x3.ifc
       # IFC2x3 files carry two unreferenced local placements each: reported, not yet a gate
