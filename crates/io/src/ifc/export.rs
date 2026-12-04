@@ -1811,6 +1811,18 @@ fn ring_area(r: &[(f64, f64)]) -> f64 {
         / 2.0
 }
 
+/// `Prefix:Type name:id`, or `Prefix id` when the type has no name.
+fn labelled(sql: &rusqlite::Connection, prefix: &str, table: &str, type_id: i64, id: i64) -> String {
+    let name: String = sql
+        .query_row(&format!("SELECT name FROM {table} WHERE id=?1"), [type_id], |x| x.get(0))
+        .unwrap_or_default();
+    if name.is_empty() {
+        format!("{prefix} {id}")
+    } else {
+        format!("{prefix}:{name}:{id}")
+    }
+}
+
 /// Shared ids for slab and space bodies of one storey.
 struct Geo {
     storey_pl: u32,
@@ -2016,12 +2028,20 @@ fn slabs(
                 (spl, swept(c, g, prof, down, total))
             }
         };
+        // a slab on the lowest level lies on the ground
+        let ground: bool = sql
+            .query_row(
+                "SELECT elevation <= (SELECT MIN(elevation) FROM level) FROM level WHERE id=?1",
+                [level],
+                |x| x.get(0),
+            )
+            .unwrap_or(false);
         let slab = c.rooted(
             "IFCSLAB",
             "slab",
             id,
-            &format!("Slab {id}"),
-            &[s(NONE), r(spl), r(pds), s(NONE), s(".FLOOR.")],
+            &labelled(sql, "Floor", "slab_type", stype, id),
+            &[s(NONE), r(spl), r(pds), s(NONE), s(if ground { ".BASESLAB." } else { ".FLOOR." })],
         );
         let usage = c.s.add(
             "IFCMATERIALLAYERSETUSAGE",
