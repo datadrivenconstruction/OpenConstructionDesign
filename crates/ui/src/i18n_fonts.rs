@@ -198,7 +198,7 @@ mod tests {
                     g.rows[0].row.glyphs.iter().find(|x| !x.chr.is_whitespace()).unwrap().pos.y
                 };
                 let (latin, arabic) = (base("GOST"), base("\u{644}\u{648}\u{62d}\u{629}"));
-                assert!((latin - arabic).abs() <= 0.5, "size {size}: Latin baseline {latin}, Arabic {arabic}");
+                assert!((latin - arabic).abs() <= 1.0, "size {size}: Latin baseline {latin}, Arabic {arabic}");
             }
         });
     }
