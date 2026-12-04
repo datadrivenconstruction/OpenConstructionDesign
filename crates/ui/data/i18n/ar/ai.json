@@ -349,5 +349,9 @@
  "ai.ask.start": "ابدأ واختر عني",
  "ai.ask.start_msg": "ابدأ. اختر ما لم يُحسم بعد وأخبرني بما افترضته.",
  "ai.plan.show_build": "عرض خطوة بخطوة",
- "ai.ask.best": "موصى به"
+ "ai.ask.best": "موصى به",
+ "ai.erp.from": "الذكاء الاصطناعي من ERP: {model}",
+ "ai.erp.from_plain": "الذكاء الاصطناعي من ERP",
+ "ai.erp.setup": "الإعداد في ERP",
+ "ai.erp.setup_tip": "يفتح إعدادات الذكاء الاصطناعي في ERP. يبقى المفتاح هناك."
 }
