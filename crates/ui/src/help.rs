@@ -8,10 +8,28 @@ use crate::Lang;
 
 const WHATS_NEW_FILE: &str = "whats_new.md";
 
-/// Help files of one language; a locale without help falls back to English.
-fn lang_files(lang: Lang) -> &'static [(&'static str, &'static str)] {
-    let find = |l: Lang| HELP_ALL.iter().find(|e| e.0 == l.code()).map(|e| e.1);
-    lang.chain().find_map(find).unwrap_or(&[])
+/// Help files for a language: its own, then its base's, then English for every topic file
+/// the earlier ones lack (never another language).
+fn lang_files(lang: Lang) -> Vec<(&'static str, &'static str)> {
+    let sets = lang
+        .chain()
+        .filter_map(|l| HELP_ALL.iter().find(|e| e.0 == l.code()).map(|e| e.1));
+    merge_files(sets)
+}
+
+/// Sets in priority order; a file name of a later set is used only when no earlier set has it.
+fn merge_files<'a>(
+    sets: impl IntoIterator<Item = &'a [(&'static str, &'static str)]>,
+) -> Vec<(&'static str, &'static str)> {
+    let mut out: Vec<(&'static str, &'static str)> = vec![];
+    for files in sets {
+        for f in files {
+            if !out.iter().any(|o| o.0 == f.0) {
+                out.push(*f);
+            }
+        }
+    }
+    out
 }
 
 /// The topics exist in this language or, for a regional one, in its base language; without them
@@ -287,9 +305,8 @@ impl Library {
         Self::from_files(
             lang,
             &lang_files(lang)
-                .iter()
+                .into_iter()
                 .filter(|f| f.0 != WHATS_NEW_FILE)
-                .copied()
                 .collect::<Vec<_>>(),
         )
     }
@@ -388,6 +405,83 @@ mod tests {
         for l in Lang::ALL {
             if let Some(base) = l.parent() {
                 assert_eq!(has_help(*l), has_help(base), "{l:?}");
+            }
+        }
+    }
+
+    /// Languages the help ships in besides English; a topic missing from one shows in English.
+    const SHIPPED: [&str; 4] = ["de", "es", "ar", "ja"];
+    /// Older folders whose links may be a subset of English and whose what's-new differs.
+    const LEGACY: [&str; 1] = ["ru"];
+
+    #[test]
+    fn a_missing_topic_file_falls_back_to_english() {
+        let own: &[(&str, &str)] = &[("a.md", "own a")];
+        let en: &[(&str, &str)] = &[("a.md", "en a"), ("b.md", "en b")];
+        assert_eq!(merge_files([own, en]), vec![("a.md", "own a"), ("b.md", "en b")]);
+        let en_ids: BTreeSet<_> = Library::builtin(Lang::En).topics.iter().map(|t| t.id.clone()).collect();
+        for l in Lang::ALL {
+            let lib = Library::builtin(*l);
+            let ids: BTreeSet<_> = lib.topics.iter().map(|t| t.id.clone()).collect();
+            assert_eq!(ids, en_ids, "{l:?}: every topic is available");
+            assert!(!whats_new(*l).title.is_empty(), "{l:?}: what's new");
+        }
+    }
+
+    /// Every help file of a non-English language has an English twin with the same anchors:
+    /// `@context/@commands/@see`, `##` sections, step numbers and `[[cmd:]]`/`[[topic:]]` links.
+    #[test]
+    fn translated_help_keeps_the_anchors_of_english() {
+        let en = HELP_ALL.iter().find(|e| e.0 == "en").expect("en help").1;
+        let names: BTreeSet<_> = en.iter().map(|f| f.0).collect();
+        for code in SHIPPED {
+            let n = HELP_ALL.iter().find(|e| e.0 == code).map_or(0, |e| e.1.len());
+            assert_eq!(n, names.len(), "{code}: every English topic is translated");
+        }
+        let shape = |id: &str, src: &str| {
+            let t = parse(id, src).unwrap_or_else(|e| panic!("{e}"));
+            let heads: Vec<_> = t
+                .blocks
+                .iter()
+                .filter_map(|b| match b {
+                    Block::Heading(h) => Some(h.clone()),
+                    _ => None,
+                })
+                .collect();
+            let steps: Vec<_> = t
+                .blocks
+                .iter()
+                .filter_map(|b| match b {
+                    Block::Step(n, _) => Some(*n),
+                    _ => None,
+                })
+                .collect();
+            let (c, l) = t.links();
+            let links: BTreeSet<_> = c.iter().map(|x| format!("cmd:{x}")).chain(l.iter().map(|x| format!("topic:{x}"))).collect();
+            (t.context, t.commands, t.see, heads, steps, links)
+        };
+        for (code, files) in HELP_ALL.iter().filter(|e| e.0 != "en") {
+            let legacy = LEGACY.contains(code);
+            for (name, src) in files.iter() {
+                let (_, esrc) = en
+                    .iter()
+                    .find(|f| f.0 == *name)
+                    .unwrap_or_else(|| panic!("{code}/{name}: no English twin"));
+                let id = name.trim_end_matches(".md");
+                let (a, b) = (shape(id, esrc), shape(id, src));
+                let whats_new = *name == WHATS_NEW_FILE;
+                assert_eq!((&a.0, &a.1, &a.2), (&b.0, &b.1, &b.2), "{code}/{name}: @context/@commands/@see");
+                if !(legacy && whats_new) {
+                    assert_eq!(a.3, b.3, "{code}/{name}: sections");
+                }
+                if !whats_new {
+                    assert_eq!(a.4, b.4, "{code}/{name}: step numbers");
+                }
+                if legacy {
+                    assert!(b.5.is_subset(&a.5), "{code}/{name}: links not in English");
+                } else {
+                    assert_eq!(a.5, b.5, "{code}/{name}: links");
+                }
             }
         }
     }
