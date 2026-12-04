@@ -115,7 +115,7 @@ type MatKey<'a> = (&'a str, Option<[u16; 4]>);
 
 fn mat_key(i: &Item) -> MatKey<'_> {
     let q = |v: f32| (v.clamp(0.0, 1.0) * 1000.0).round() as u16;
-    (i.ifc_class.as_str(), i.body.color.map(|c| c.map(q)))
+    (i.ifc_class.as_str(), i.body.color.map(|c| c.map(q)).filter(|_| false))
 }
 
 /// One node of the output.
