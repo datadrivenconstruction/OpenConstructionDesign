@@ -47,12 +47,18 @@ pub fn rec(a: &Active, p: V2, q: V2) -> Result<Rec, String> {
     Ok(record(a, s))
 }
 
-/// One undo step: the stair and, when enabled, its railings.
+/// Side clearance of the stairwell cut in the floor over the stair, m.
+const WELL_MARGIN: f64 = 0.05;
+
+/// One undo step: the stair, the well it needs in the floor above (when a slab is over its head)
+/// and, when enabled, its railings.
 fn record(a: &Active, s: StairSpec) -> Rec {
     let rail = a.opts.auto_rail;
     let level = a.level;
     Rec::new("stair", move |m| {
         let id = m.add_stair(&s)?;
+        // a stair under a floor with no opening is still a stair: a failed cut leaves it as drawn
+        let _ = m.cut_stair_well(id, WELL_MARGIN);
         if rail {
             let tpl = RailingSpec::new(level, RailingHost::Stair { stair: id, side: 0 });
             m.add_stair_railings(id, &tpl)?;
