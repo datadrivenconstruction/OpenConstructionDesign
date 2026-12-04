@@ -31,6 +31,8 @@ pub struct HvacValues {
     /// Text of each value field.
     texts: Vec<String>,
     msg: Option<String>,
+    /// The last room load run: model revision after it, and what it wrote or why not.
+    pub(crate) loads: Option<(u64, Result<Arc<ddc_model::room_loads::LoadsWritten>, String>)>,
 }
 
 #[derive(Default)]
@@ -44,6 +46,7 @@ struct Data {
 pub(crate) enum Act {
     Op(OpFn),
     Url(String),
+    RoomLoads,
 }
 
 pub(crate) fn op(f: impl Fn(&mut Model) -> Result<(), ddc_model::Error> + Send + Sync + 'static) -> Act {
@@ -125,6 +128,11 @@ pub fn window(app: &mut EditorApp, ctx: &egui::Context) {
                 w.cache = None;
             }
             Act::Url(u) => ctx.open_url(egui::OpenUrl::new_tab(u)),
+            Act::RoomLoads => {
+                let r = crate::room_loads::run(&mut app.ed, None);
+                w.loads = Some((app.ed.revision, r));
+                w.cache = None;
+            }
         }
     }
     app.hvac_values = w;
@@ -155,7 +163,14 @@ fn body(ui: &mut egui::Ui, cx: &Cx, w: &mut HvacValues, acts: &mut Vec<Act>) {
     }
     cx.text(ui, &cx.cat.t("hvac_values.intro"), s.text_secondary);
     ui.separator();
+    let revision = w.cache.as_ref().map_or(0, |c| c.0);
     egui::ScrollArea::vertical().id_salt("hvac_values").auto_shrink([false, false]).show(ui, |ui| {
+        let mut run_it = false;
+        crate::room_loads::section(ui, cx, &w.loads, revision, &mut run_it);
+        if run_it {
+            acts.push(Act::RoomLoads);
+        }
+        ui.separator();
         for (k, f) in data.fields.iter().enumerate() {
             if let Some(text) = w.texts.get_mut(k) {
                 row(ui, cx, f, text, &mut w.msg, acts);
