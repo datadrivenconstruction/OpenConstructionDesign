@@ -364,6 +364,25 @@ impl Model {
                 add(key, 0, l, 0.0, v, &m);
             }
         }
+        // roofs, ceilings and railings keep their sums in their own quantity tables
+        for (key, sql) in [
+            (
+                "roof",
+                "SELECT coalesce(sum(CASE WHEN q.pos=0 THEN q.area END),0), coalesce(sum(q.volume),0), 0.0                  FROM roof e JOIN roof_qty q ON q.roof=e.id WHERE e.level=?1",
+            ),
+            (
+                "ceiling",
+                "SELECT coalesce(sum(CASE WHEN q.pos=0 THEN q.area END),0), coalesce(sum(q.volume),0), 0.0                  FROM ceiling e JOIN ceiling_qty q ON q.ceiling=e.id WHERE e.level=?1",
+            ),
+            (
+                "railing",
+                "SELECT 0.0, coalesce(sum(q.volume),0), coalesce(sum(q.length),0)                  FROM railing e JOIN railing_qty q ON q.railing=e.id WHERE e.level=?1",
+            ),
+        ] {
+            let (area, vol, len): (f64, f64, f64) =
+                db.query_row(sql, [level], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?;
+            add(key, 0, len, area, vol, "");
+        }
         // parametric solids (script members, plates, free forms) by their IFC class
         let mut st = db.prepare(
             "SELECT s.ifc_class, s.def, s.material, coalesce(q.volume,0) FROM solid s \
@@ -438,6 +457,28 @@ pub fn category_counts(m: &Model) -> Vec<(&'static str, i64)> {
 mod tests {
     use super::LevelTotals;
     use crate::sections::tests::house;
+
+    #[test]
+    fn roofs_and_ceilings_carry_their_area_and_volume_in_the_summary() {
+        let mut m = crate::Model::open(":memory:").unwrap();
+        let lv = m.add_level("L1", 0.0).unwrap();
+        let layer = crate::LayerSpec { material: "concrete".into(), thickness: 0.2 };
+        let t = m.add_slab_type("floor", &[layer]).unwrap();
+        let rect = vec![(0.0, 0.0), (6.0, 0.0), (6.0, 4.0), (0.0, 4.0)];
+        let kind = crate::RoofKind::Footprint { ring: rect.clone(), slopes: vec![Some(30.0); 4], mansard: None };
+        m.add_roof(&crate::RoofSpec { level: lv, slab_type: t, offset: 0.0, overhang: 0.0, fascia: 0.0, kind }).unwrap();
+        m.add_ceiling(&crate::CeilingSpec { level: lv, slab_type: t, height: 2.6, outer: rect, holes: vec![] })
+            .unwrap();
+        let cats = m.level_totals().unwrap().remove(0).categories;
+        let get = |k: &str| cats.iter().find(|c| c.key == k).unwrap_or_else(|| panic!("no {k}"));
+        // every roof face slopes by 30 degrees: plan area over cos
+        let roof = 24.0 / 30f64.to_radians().cos();
+        assert!((get("roof").area - roof).abs() < 0.05, "{}", get("roof").area);
+        assert!((get("roof").volume - roof * 0.2).abs() < 0.02, "{}", get("roof").volume);
+        assert_eq!(get("roof").count, 1);
+        assert!((get("ceiling").area - 24.0).abs() < 1e-6, "{}", get("ceiling").area);
+        assert!((get("ceiling").volume - 4.8).abs() < 1e-6, "{}", get("ceiling").volume);
+    }
 
     #[test]
     fn totals_sum_levels_and_match_house() {

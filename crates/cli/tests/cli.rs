@@ -932,6 +932,28 @@ fn new_writes_an_empty_project_and_keeps_an_existing_file() {
 }
 
 #[test]
+fn a_roof_script_runs_on_a_new_project_and_keeps_its_slope() {
+    let d = tmp("roof_new");
+    let out = d.join("roof.ddc");
+    for (n, slope) in [("rad", "0.5"), ("deg", "\"35 deg\"")] {
+        let sc = script(
+            &d,
+            &format!(
+                "roof{{outline = {{vec3(0, 0, 0), vec3(8, 0, 0), vec3(8, 6, 0), vec3(0, 6, 0)}}, slope = {slope}}}\n"
+            ),
+        );
+        let o = ddc(&["run", "--new", s(&sc), "--out", s(&out), "--force", "--json"]);
+        assert_eq!(o.status.code(), Some(0), "{n}: {}", String::from_utf8_lossy(&o.stdout));
+        let v = json(&ddc(&["info", s(&out), "--json"]));
+        assert_eq!(v["counts"]["roof"], 1, "{n}: {v}");
+        // every edge slopes, so the apex of the 8 x 6 hip stands half the short side, 3 m, times tan(slope)
+        let top = v["bbox"]["max"][2].as_f64().unwrap();
+        let t = if n == "rad" { 0.5f64.tan() } else { 35f64.to_radians().tan() };
+        assert!((top - 3.0 * t).abs() < 0.05, "{n}: top {top} for tan {t}");
+    }
+}
+
+#[test]
 fn new_project_sizes_cables_by_iec() {
     let out = tmp("new_iec").join("empty.ddc");
     assert_eq!(ddc(&["new", s(&out)]).status.code(), Some(0));

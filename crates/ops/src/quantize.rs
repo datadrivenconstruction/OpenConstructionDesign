@@ -79,10 +79,12 @@ fn walk(j: &mut J) {
             let unit = o.get("unit").and_then(J::as_str).map(str::to_owned);
             if let Some(unit) = unit {
                 let is_len = len(0.0, &unit).is_some();
+                // an angle keeps `rad` only when its own value is round, so ask with that value
+                let probe = o.get("v").and_then(J::as_f64).unwrap_or(0.0);
                 let new_unit = if is_len {
                     len(0.0, &unit).map(|(_, u)| u)
                 } else {
-                    angle(0.0, &unit).map(|(_, u)| u)
+                    angle(probe, &unit).map(|(_, u)| u)
                 };
                 if let Some(new_unit) = new_unit {
                     // `v` (Len, Angle, Value) or `x`, `y`, `z` (P2, P3, V3)
@@ -147,6 +149,29 @@ mod tests {
         assert_eq!(j["w"]["v"], 150.0);
         assert_eq!(j["count"], 3.000_000_04);
         assert_eq!(j["dir"]["x"], 0.700_000_04);
+    }
+
+    #[test]
+    fn a_radian_angle_that_moves_to_degrees_changes_its_unit_too() {
+        let mut j = serde_json::json!({
+            "slope": crate::Angle::rad(30f64.to_radians()),
+            "round": crate::Angle::rad(0.5),
+            "deg": crate::Angle::deg(35.004),
+        });
+        walk(&mut j);
+        assert_eq!(j["slope"], serde_json::json!({"v": 30.0, "unit": "deg"}));
+        assert_eq!(j["round"], serde_json::json!({"v": 0.5, "unit": "rad"}));
+        assert_eq!(j["deg"], serde_json::json!({"v": 35.0, "unit": "deg"}));
+    }
+
+    #[test]
+    fn a_script_angle_in_an_envelope_keeps_its_size() {
+        let a = crate::Angle::rad(35f64.to_radians());
+        let j = serde_json::to_value(a).unwrap();
+        let mut w = serde_json::json!({ "a": j });
+        walk(&mut w);
+        let q: crate::Angle = serde_json::from_value(w["a"].clone()).unwrap();
+        assert!((q.to_rad() - a.to_rad()).abs() < 1e-3, "{q:?}");
     }
 
     #[test]

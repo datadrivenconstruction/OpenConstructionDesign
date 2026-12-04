@@ -22,8 +22,8 @@ pub struct NewArgs {
     pub force: bool,
 }
 
-/// `levels` levels from elevation 0, `STOREY` apart, and the three wall types of a new
-/// project. Returns the lowest level.
+/// `levels` levels from elevation 0, `STOREY` apart, and the three wall types and one slab type of a
+/// new project. Returns the lowest level.
 pub fn seed(m: &mut Model, levels: u32) -> Result<i64, String> {
     let e = |e: ddc_model::Error| e.to_string();
     let mut first = None;
@@ -52,6 +52,8 @@ pub fn seed(m: &mut Model, levels: u32) -> Result<i64, String> {
         let roles: Vec<Option<LayerFn>> = layers.iter().map(|l| Some(l.2)).collect();
         m.add_wall_type_with_roles(name, &specs, &roles).map_err(e)?;
     }
+    // floors, ceilings and roofs need a slab type; without one a script's roof{} is refused
+    m.add_slab_type("Slab 200", &[LayerSpec { material: "concrete".into(), thickness: 0.2 }]).map_err(e)?;
     m.set_elec_standard(ddc_model::Standard::Iec).map_err(e)?;
     first.ok_or_else(|| "no level was made".into())
 }
