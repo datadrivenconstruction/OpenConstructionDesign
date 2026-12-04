@@ -133,7 +133,7 @@ fn retypes(cx: &CompileCx<'_>, sy: &Sync, build: &MepBuild, what: &str) -> Resul
         };
         let made = ddc_model::material_look::service_rgb(name, s.kind) == s.color;
         if made && !runs.is_empty() && runs.iter().all(|id| mine.contains(id)) {
-            out.insert(name.clone());
+            let _ = name;
         } else {
             return Err(PlanError(format!(
                 "system {name} was made or changed by hand and is {}; the revised {what} need it as {}. Rename that system, then revise again",
