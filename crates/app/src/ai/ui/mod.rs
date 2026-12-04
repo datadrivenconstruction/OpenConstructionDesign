@@ -8,6 +8,7 @@ pub mod asks;
 pub mod attach_ui;
 pub mod audit_ui;
 pub mod budget;
+pub mod card;
 pub mod cost_view;
 pub mod chat;
 pub mod point_marks;
@@ -38,6 +39,11 @@ pub mod provenance;
 pub mod receipt;
 pub mod recall;
 pub mod requirements;
+pub mod result_changed;
+pub mod result_checks;
+pub mod result_params;
+pub mod result_tabs;
+pub mod result_totals;
 pub mod retry;
 pub mod review;
 pub mod sent;
@@ -45,6 +51,8 @@ pub mod settings;
 pub mod stream_status;
 pub mod steps;
 pub mod value_row;
+#[cfg(test)]
+mod card_tests;
 #[cfg(test)]
 pub(crate) mod tests_card_keys;
 #[cfg(test)]
@@ -131,6 +139,31 @@ fn chat_rows(log: &[Entry]) -> Vec<(String, String)> {
     out
 }
 
+/// Rows of an earlier talk carry its number before their kind; chat_entries skips them.
+const PAST: &str = "past";
+const PAST_KEPT: usize = 20;
+
+/// The earlier talks before the current one: the store drops the oldest rows first.
+fn all_rows(past: &[Vec<Entry>], log: &[Entry]) -> Vec<(String, String)> {
+    let mut out = Vec::new();
+    for (i, talk) in past.iter().enumerate() {
+        out.extend(chat_rows(talk).into_iter().map(|(k, t)| (format!("{PAST}:{i}:{k}"), t)));
+    }
+    out.extend(chat_rows(log));
+    out
+}
+
+fn past_entries(rows: &[(String, String)]) -> Vec<Vec<Entry>> {
+    let mut by: std::collections::BTreeMap<usize, Vec<(String, String)>> = Default::default();
+    for (kind, text) in rows {
+        let mut parts = kind.splitn(3, ':');
+        if let (Some(PAST), Some(Ok(i)), Some(k)) = (parts.next(), parts.next().map(str::parse), parts.next()) {
+            by.entry(i).or_default().push((k.to_string(), text.clone()));
+        }
+    }
+    by.into_values().map(chat_entries).filter(|t| !t.is_empty()).collect()
+}
+
 fn chat_entries(rows: Vec<(String, String)>) -> Vec<Entry> {
     rows.into_iter()
         .filter_map(|(kind, text)| match kind.as_str() {
@@ -189,8 +222,21 @@ pub enum Entry {
     },
 }
 
+/// Where the person goes from this talk.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Leave {
+    New,
+    Previous,
+}
+
 /// What the frame decided; run after the draw.
 pub enum Action {
+    /// A button of the floating card: fold, pin, move, reset.
+    Card(card::Cmd),
+    /// Leave this talk for a new or an earlier one; the unsent text stays.
+    Leave(Leave),
+    /// The answer to the question that stood before it.
+    LeaveAnswer(bool),
     Send(String, Mode),
     /// The same text as a quick family: one request first, the normal chat if that fails.
     QuickFamily(String),
@@ -354,6 +400,8 @@ pub enum Action {
     EditRequest,
     /// The review tab with the model checks and the norm checks run on the live model.
     CheckInReview,
+    /// The tabs under an applied result.
+    Result(result_tabs::Do),
 }
 
 /// What the frame needs of the session, read once per frame.
@@ -427,6 +475,8 @@ const MAX_AUTO_CONTINUES: u32 = ddc_ai::limits::AUTO_CONTINUES.u32v();
 #[derive(Default)]
 pub struct PanelUi {
     init: bool,
+    /// The floating card: place, mode and what it draws this frame.
+    pub card: card::CardUi,
     /// Point-and-ask mode: a pick in a view fills its context, the next question carries it.
     pub point: crate::ai::point::PointMode,
     mark_msg: u64,
@@ -442,6 +492,8 @@ pub struct PanelUi {
     pub profiles: Vec<Profile>,
     pub profile: usize,
     pub log: Vec<Entry>,
+    /// The tabs under the newest applied result.
+    pub result: result_tabs::State,
     pub input: String,
     pub recall: recall::Recall,
     pub focus_input: bool,
@@ -486,6 +538,10 @@ pub struct PanelUi {
     /// The cursor moved this frame: its row scrolls into view.
     pub cursor_moved: bool,
     pub pinned: Vec<ElKey>,
+    /// Earlier talks of the project, oldest first.
+    past: Vec<Vec<Entry>>,
+    /// The question before leaving this talk is open.
+    leaving: Option<Leave>,
     pending: Option<(String, Mode)>,
     /// The pending turn starts with the quick family.
     quick: bool,
@@ -654,6 +710,7 @@ impl PanelUi {
             .unwrap_or(0);
         self.quick_profile = app.prefs.ai_quick_profile.clone();
         self.open = app.prefs.ai_panel_open;
+        self.card.init(app.prefs.path.as_deref());
         self.propose = true;
         self.preview_on = true;
         self.use_selection = true;
@@ -722,7 +779,11 @@ impl PanelUi {
         if let Err(e) = app.ed.model.audit_rewrite(journal_endpoint, ddc_ai::secret::scrub_known) {
             eprintln!("assistant audit: {}", ddc_ai::secret::scrub_known(&e.to_string()));
         }
-        self.log = chat_entries(app.ed.model.chat_load().unwrap_or_default());
+        let rows = app.ed.model.chat_load().unwrap_or_default();
+        self.past = past_entries(&rows);
+        self.leaving = None;
+        self.log = chat_entries(rows);
+        self.result = result_tabs::State::default();
         self.chat_loaded = true;
         self.chat_dirty = false;
         self.chat_failed = false;
@@ -1006,7 +1067,7 @@ impl PanelUi {
         if !self.chat_dirty {
             return;
         }
-        match app.ed.model.chat_save(&chat_rows(&self.log)) {
+        match app.ed.model.chat_save(&all_rows(&self.past, &self.log)) {
             Ok(()) => {
                 self.chat_dirty = false;
                 self.chat_failed = false;
@@ -1833,7 +1894,31 @@ impl PanelUi {
                     self.dispatch(app);
                 }
             }
+            Action::ClosePanel if self.card.floating() => {
+                let n = self.log.len();
+                self.card.apply(card::Cmd::Collapse, n);
+            }
             Action::ClosePanel => self.set_open(app, false),
+            Action::Card(c) => {
+                let n = self.log.len();
+                self.card.apply(c, n);
+            }
+            Action::Leave(to) => {
+                let f = Facts::read();
+                let draft = f.plan.is_some_and(|p| !p.items.is_empty())
+                    || !f.proposals.is_empty()
+                    || !f.agents.is_empty();
+                if f.busy || self.starting || draft || self.pending.is_some() {
+                    self.leaving = Some(to);
+                } else {
+                    self.leave(to);
+                }
+            }
+            Action::LeaveAnswer(yes) => {
+                if let Some(to) = self.leaving.take().filter(|_| yes) {
+                    self.leave(to);
+                }
+            }
             Action::OpenPanel => {
                 self.tab = 0;
                 self.set_open(app, true);
@@ -1887,6 +1972,7 @@ impl PanelUi {
             }
             Action::DepthHeat(on) => crate::depth_ui::set_heat(app, on),
             Action::SetPropose(on) => self.propose = on,
+            Action::Result(d) => result_tabs::act(&mut self.result, app, d),
             Action::Center(at) => app.plan.center = v2(at[0], at[1]),
             Action::ApplyOption(id) => match crate::ai::option_exec::apply(app, id) {
                 Ok(a) => {
@@ -1976,6 +2062,16 @@ impl PanelUi {
         self.open && self.modes.cur.is_none()
     }
 
+    /// The quick panel is the pinned side panel (not the floating card).
+    pub fn side_docked(&self) -> bool {
+        self.docked() && self.card.pinned()
+    }
+
+    /// The assistant floats over the views, as a card or folded to its button.
+    pub fn floating(&self) -> bool {
+        self.docked() && self.card.floating()
+    }
+
     /// The conversation is on screen, in the quick panel or an AI tab.
     pub fn visible(&self) -> bool {
         self.open || self.modes.cur.is_some()
@@ -1986,9 +2082,52 @@ impl PanelUi {
         self.card_rev.contains(&Some(rev))
     }
 
+    /// Ends this talk and keeps it; `Previous` goes round through the kept ones.
+    fn leave(&mut self, to: Leave) {
+        let next = match to {
+            Leave::New => vec![],
+            Leave::Previous => match self.past.pop() {
+                Some(t) => t,
+                None => return,
+            },
+        };
+        self.close_steps(None);
+        self.end_session();
+        let mut old = std::mem::replace(&mut self.log, next);
+        for e in &mut old {
+            // the next session numbers its steps from 1 again
+            if let Entry::Tool(s) = e {
+                s.seq = 0;
+            }
+        }
+        if !old.is_empty() {
+            match to {
+                Leave::New => self.past.push(old),
+                Leave::Previous => self.past.insert(0, old),
+            }
+            let over = self.past.len().saturating_sub(PAST_KEPT);
+            self.past.drain(..over);
+        }
+        self.chat_dirty = true;
+        self.sent.clear();
+        self.error = None;
+        self.limit = None;
+        self.pending = None;
+        self.last = None;
+        self.retry.reset();
+        self.consent = None;
+        self.asks = Default::default();
+    }
+
     fn set_open(&mut self, app: &mut EditorApp, on: bool) {
         self.open = on;
         self.checks_alone &= on;
+        // views too narrow for the card fold it by themselves: asked for, it opens
+        let folded = self.card.prefs.mode == card::Mode::Collapsed || (self.card.floating() && self.card.folded_now);
+        if on && folded {
+            let n = self.log.len();
+            self.card.apply(card::Cmd::Expand, n);
+        }
         if app.prefs.ai_panel_open != on {
             app.prefs.ai_panel_open = on;
             app.prefs.save();
@@ -2030,11 +2169,15 @@ fn zoom(app: &mut EditorApp, b: &Aabb, level: Option<i64>) {
     let span = (w.max(h) * 1.2).max(1.0);
     app.plan.center = v2(f64::from(b.min.x) + w / 2.0, f64::from(b.min.y) + h / 2.0);
     app.plan.scale = (320.0 / span).clamp(20.0, 2000.0);
+    let pane = crate::ai::session::view_rect();
+    if let Some(p) = pane {
+        app.plan.shift_into(p, card::free_part(p));
+    }
     let dz = app.ed.elevation as f32;
     let mut rel = *b;
     rel.min.z -= dz;
     rel.max.z -= dz;
-    app.view.camera.fit(&rel, 1.6);
+    card::fit_camera(&mut app.view.camera, &rel, 1.6, pane);
 }
 
 /// Toast for the end of an agent proposal's Apply: success, stale hint, or the reason. No journal
@@ -2074,10 +2217,11 @@ pub fn panel_shown() -> bool {
 pub fn show(app: &mut EditorApp, ctx: &egui::Context) {
     let mut st = PANEL.with(|p| std::mem::take(&mut *p.borrow_mut()));
     st.init(app);
-    let docked = st.docked();
-    dock_fold::sync(&mut st.fold, &mut app.prefs, ctx.screen_rect().width(), docked);
+    let side = st.side_docked();
+    dock_fold::sync(&mut st.fold, &mut app.prefs, ctx.screen_rect().width(), side);
     st.watch_project(app);
     st.drain();
+    result_tabs::sync(&mut st.result, &st.log, app, ctx);
     point_marks::with(|k| k.sync(&app.ed));
     if point_marks::take_focus() {
         st.open = true;
@@ -2131,6 +2275,8 @@ pub fn show(app: &mut EditorApp, ctx: &egui::Context) {
             zoom(app, &b, level);
         }
     }
+    // a value tried out in a result tab shows where no draft does
+    let shown = shown.or_else(|| st.result.preview().filter(|_| st.visible()));
     preview::publish(shown, dark);
     preview::set_before(crate::ai::ghost::read_before(ctx, preview::rev() != 0));
 
@@ -2152,7 +2298,7 @@ pub fn show(app: &mut EditorApp, ctx: &egui::Context) {
             view3d,
             palette_open,
         };
-        if st.docked() && !clean {
+        if st.side_docked() && !clean {
             let frame = panel_frame(th);
             // a reading direction from the right puts the conversation on the left
             let rtl = ddc_ui::i18n::rtl();
@@ -2215,6 +2361,7 @@ pub fn show(app: &mut EditorApp, ctx: &egui::Context) {
 /// After the views: the rectangle for snapshots, the 3D highlight and the legend.
 pub fn overlay(app: &EditorApp, ctx: &egui::Context, area: egui::Rect) {
     set_view_rect(Some(area));
+    preview::paint_selected_3d(app, ctx);
     preview::paint_3d(ctx, &app.view, &app.ed);
     if app.view3d {
         crate::ai::applied_glow::paint_3d(app, ctx);
@@ -2229,10 +2376,14 @@ pub fn overlay(app: &EditorApp, ctx: &egui::Context, area: egui::Rect) {
     };
     let sh = &app.sh;
     let pad = kit::space::SM;
+    // beside the card, not under it
+    let area = card::free_part(card::under_tabs(area));
+    // above the row of scale chips
+    let chips = crate::plan_hud::HUD_MARGIN + crate::plan_hud::CHIP_H + card::hud_lift(area);
     egui::Area::new(egui::Id::new("ddc.ai.legend"))
         .order(egui::Order::Middle)
         .pivot(egui::Align2::LEFT_BOTTOM)
-        .fixed_pos(area.left_bottom() + egui::vec2(pad, -pad))
+        .fixed_pos(area.left_bottom() + egui::vec2(pad, -pad - chips))
         .interactable(false)
         .show(ctx, |ui| plan_card::legend(ui, &sh.theme, &sh.cat, &plan));
     let before = preview::before_mode();
@@ -2273,6 +2424,22 @@ fn h_ask(a: &mut EditorApp) {
             } else {
                 st.focus_input = true;
             }
+            st.tab = 0;
+        } else if st.card.floating() {
+            // Ctrl+J: open the folded card, then the input, then fold it again
+            let n = st.log.len();
+            // with no connection there is no input to go to: the key only opens and folds
+            let done = st.composer_focused || !st.active_ready();
+            match card::ctrl_j(st.open, st.card.folded_now, done) {
+                card::JKey::Open => st.set_open(a, true),
+                card::JKey::Expand => st.card.apply(card::Cmd::Expand, n),
+                card::JKey::Collapse => {
+                    st.card.apply(card::Cmd::Collapse, n);
+                    return;
+                }
+                card::JKey::FocusInput => {}
+            }
+            st.focus_input = true;
             st.tab = 0;
         } else if st.open && st.composer_focused {
             st.set_open(a, false);

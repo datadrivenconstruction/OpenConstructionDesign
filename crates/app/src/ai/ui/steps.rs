@@ -537,27 +537,77 @@ fn made(link: Link<'_>, s: &Step) -> Option<(usize, logic::Counts)> {
     (c.total() > 0).then(|| (link.numbers.get(&s.seq).map_or(0, |n| n.n), c))
 }
 
+/// What the steps of one line left in the draft together.
+#[derive(Debug, Default, PartialEq)]
+struct LineMade {
+    /// First and last number of the steps that left something; 0 when they have none.
+    from: usize,
+    to: usize,
+    counts: logic::Counts,
+    seqs: Vec<u32>,
+}
+
+fn line_made(link: Link<'_>, line: &[&Step]) -> Option<LineMade> {
+    let mut out = LineMade::default();
+    for s in line {
+        let Some((n, c)) = made(link, s) else { continue };
+        if n > 0 {
+            out.from = if out.from == 0 { n } else { out.from.min(n) };
+            out.to = out.to.max(n);
+        }
+        out.counts.created += c.created;
+        out.counts.changed += c.changed;
+        out.counts.deleted += c.deleted;
+        out.seqs.push(s.seq);
+    }
+    (!out.seqs.is_empty()).then_some(out)
+}
+
+/// The time of all steps of one line.
+fn line_time(line: &[&Step], now: u64) -> u64 {
+    line.iter().map(|s| s.duration(now)).sum()
+}
+
+/// Runs of the same finished step in a row: (first index, how many). A step that failed or
+/// still runs stands alone, so a failure opens its own line.
+pub fn grouped(run: &[&Step]) -> Vec<(usize, usize)> {
+    let mut out: Vec<(usize, usize)> = vec![];
+    for (i, s) in run.iter().enumerate() {
+        let same = out.last().is_some_and(|&(f, _)| {
+            run[f].name == s.name && run[f].state() == State::Ok && s.state() == State::Ok
+        });
+        match out.last_mut() {
+            Some(g) if same => g.1 += 1,
+            _ => out.push((i, 1)),
+        }
+    }
+    out
+}
+
+#[allow(clippy::too_many_arguments)]
 fn row(
     ui: &mut Ui,
     cx: &Cx<'_>,
-    s: &Step,
+    steps: &[&Step],
     at: (usize, usize),
     now: u64,
     link: Link<'_>,
     acts: &mut Vec<super::Action>,
     hot: &mut Option<Vec<ddc_model::ElKey>>,
 ) {
-    let (th, cat) = (cx.th, cx.cat);
+    let Some(s) = steps.first() else { return };
+    let (th, cat, times) = (cx.th, cx.cat, steps.len());
     let state = s.state();
-    let made = made(link, s);
-    let lit = made.is_some() && super::provenance::lit(ui.ctx()) == Some(s.seq);
+    let made = line_made(link, steps);
+    let lit = made.as_ref().is_some_and(|m| m.seqs.iter().any(|q| super::provenance::is_lit(ui.ctx(), *q)));
     let bg = ui.painter().add(egui::Shape::Noop);
     let line = ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = ICON_GAP;
         state_glyph(ui, cx, state);
         glyph(ui, th, group_icon(s.group()), th.c("text.secondary"))
             .on_hover_text(cat.t(group_key(s.group())));
-        if let Some((n, _)) = made.filter(|m| m.0 > 0) {
+        if let Some(m) = made.as_ref().filter(|m| m.from > 0) {
+            let n = if m.to > m.from { format!("{}-{}", m.from, m.to) } else { m.from.to_string() };
             let tone = if lit {
                 kit::Tone::Accent
             } else {
@@ -565,13 +615,13 @@ fn row(
             };
             let tip = cat.tf(
                 "ai.step.made_by",
-                &[("n", &n.to_string()), ("tool", &tool_name(cat, &s.name))],
+                &[("n", &n), ("tool", &tool_name(cat, &s.name))],
             );
-            kit::badge(ui, th, &n.to_string(), tone).on_hover_text(tip);
+            kit::badge(ui, th, &n, tone).on_hover_text(tip);
         }
         ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
             let dur = match state {
-                State::Running | State::Ok | State::Failed => fmt_dur(cat, s.duration(now)),
+                State::Running | State::Ok | State::Failed => fmt_dur(cat, line_time(steps, now)),
                 State::Cancelled => cat.t("ai.step.stopped"),
             };
             ui.label(
@@ -579,7 +629,8 @@ fn row(
                     .font(th.font(Role::Caption))
                     .color(th.c("text.disabled")),
             );
-            if let (Some((_, c)), Some(p)) = (made, link.prov) {
+            if let (Some(m), Some(p)) = (&made, link.prov) {
+                let c = m.counts;
                 for (k, n, tip) in [
                     (ddc_model::RowKind::Deleted, c.deleted, "ai.plan.deleted"),
                     (ddc_model::RowKind::Changed, c.changed, "ai.plan.changed"),
@@ -587,7 +638,7 @@ fn row(
                 ] {
                     if let Some(r) = super::plan_card::chip(ui, th, k, n, &cat.t(tip)) {
                         if r.clicked() {
-                            acts.push(super::Action::Zoom(p.keys(s.seq)));
+                            acts.push(super::Action::Zoom(m.seqs.iter().flat_map(|q| p.keys(*q)).collect()));
                         }
                     }
                 }
@@ -598,20 +649,25 @@ fn row(
                 } else {
                     th.c("text.secondary")
                 };
+                let name = if times > 1 {
+                    format!("{} x {times}", tool_name(cat, &s.name))
+                } else {
+                    tool_name(cat, &s.name)
+                };
                 widgets::elided_label(
                     ui,
-                    &tool_name(cat, &s.name),
+                    &name,
                     th.font(Role::Caption),
                     col,
                 );
             });
         });
     });
-    if let (Some(_), Some(p)) = (made, link.prov) {
+    if let (Some(m), Some(p)) = (&made, link.prov) {
         let rect = line.response.rect;
         if ui.rect_contains_pointer(rect) {
-            super::provenance::hover(ui.ctx(), s.seq);
-            *hot = Some(p.keys(s.seq));
+            super::provenance::hover_all(ui.ctx(), &m.seqs);
+            *hot = Some(m.seqs.iter().flat_map(|q| p.keys(*q)).collect());
         }
         if lit || ui.rect_contains_pointer(rect) {
             let fill = egui::epaint::RectShape::filled(rect, th.radius("sm"), th.c("bg.hover"));
@@ -724,8 +780,13 @@ pub fn card(
             }
         });
         if open {
-            for (i, s) in run.iter().enumerate() {
-                row(ui, cx, s, (at, i), now, link, acts, hot);
+            let several = if super::card::active(ui.ctx()) {
+                grouped(run)
+            } else {
+                (0..run.len()).map(|i| (i, 1)).collect()
+            };
+            for (i, n) in several {
+                row(ui, cx, &run[i..i + n], (at, i), now, link, acts, hot);
             }
         }
     });
@@ -736,6 +797,37 @@ pub fn card(
 mod tests {
     use super::*;
     use ddc_ui::Lang;
+
+    #[test]
+    fn a_line_of_several_steps_counts_the_time_and_the_elements_of_all_of_them() {
+        use crate::ai::plan::ElemDiff;
+        let mut run: Vec<Step> = (1..=3).map(|_| done("place_wall", 1000)).collect();
+        (1u32..).zip(run.iter_mut()).for_each(|(i, s)| s.seq = i);
+        let line: Vec<&Step> = run.iter().collect();
+        assert_eq!(line_time(&line, 0), 3000);
+        let diff: Vec<ElemDiff> = (1..=3)
+            .map(|i| ElemDiff {
+                key: ("wall".into(), i64::from(i)),
+                kind: ddc_model::RowKind::Created,
+                item: Some(i),
+                level: None,
+                label: String::new(),
+                cells: vec![],
+            })
+            .collect();
+        let origin = [(1, 1), (2, 2), (3, 3)].into_iter().collect();
+        let prov = super::super::provenance::Prov { diff: &diff, origin: &origin };
+        let numbers = (1u32..=3)
+            .map(|i| (i, super::super::provenance::StepNo { n: i as usize, name: "place_wall".into() }))
+            .collect();
+        let m = line_made(Link { prov: Some(prov), numbers: &numbers }, &line).unwrap();
+        assert_eq!((m.from, m.to, m.counts.created, m.seqs), (1, 3, 3, vec![1, 2, 3]));
+        // under the pointer the rows of all of them light up
+        let ctx = egui::Context::default();
+        super::super::provenance::hover_all(&ctx, &[1, 2, 3]);
+        assert!((1..=3).all(|q| super::super::provenance::is_lit(&ctx, q)));
+        assert!(!super::super::provenance::is_lit(&ctx, 4));
+    }
 
     fn cat(l: Lang) -> Catalog {
         Catalog::new(l)

@@ -3,6 +3,7 @@
 //! Panel frame: header, context strip, the dialog and the composer pinned under it.
 
 use super::budget;
+use super::card;
 use super::kit::{self, space, Button};
 use super::logic::{self, ErrKind, PanelState, StateIn};
 use super::stream_status;
@@ -91,7 +92,27 @@ pub fn panel(
     acts: &mut Vec<Action>,
     hot: &mut Option<Vec<ElKey>>,
 ) {
+    views(ui, st, cx, icons, f, acts, hot);
+    // egui drops the focus on Esc before the card sees the key, and the drawing would take it.
+    // After the widgets: an input sets its own filter while it is drawn.
+    if let Some(id) = st.card.keep_esc.take() {
+        let keep = egui::EventFilter { horizontal_arrows: true, vertical_arrows: true, tab: false, escape: true };
+        ui.memory_mut(|m| m.set_focus_lock_filter(id, keep));
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn views(
+    ui: &mut Ui,
+    st: &mut PanelUi,
+    cx: &Cx<'_>,
+    icons: &mut IconCache,
+    f: &Facts,
+    acts: &mut Vec<Action>,
+    hot: &mut Option<Vec<ElKey>>,
+) {
     header(ui, st, cx, icons, acts, &cx.cat.t("ai.panel.title"), true);
+    card::leave_question(ui, st, cx, acts);
     if !header_parts(!st.profiles.is_empty(), st.active_ready()).strip {
         st.checks_alone &= st.tab == 1 && st.checks.ran;
         if st.checks_alone {
@@ -105,6 +126,7 @@ pub fn panel(
         // not connected: no context to show and no other tab to go to, only the connect card
         st.tab = 0;
         ui.add_space(space::XS);
+        card::line(ui, st, cx);
         dialog(ui, st, cx, icons, f, acts, hot, true, None);
         return;
     }
@@ -116,7 +138,10 @@ pub fn panel(
     let names = [labels[0].as_str(), labels[1].as_str(), labels[2].as_str()];
     view_tabs(ui, cx.th, &names, &mut st.tab);
     ui.add_space(space::XS);
+    card::line(ui, st, cx);
     if st.tab != 0 {
+        // the other tabs draw no composer: the last focus it had is over
+        st.composer_focused = false;
         super::ctx_chips::strip(ui, st, cx, hot, acts);
     }
     if st.tab == 2 {
@@ -174,10 +199,15 @@ pub(super) fn header(
         // the conversation under it ends before its scroll bar: so does the row
         ui.set_max_width(ui.available_width() - gutter);
         ui.with_layout(far, |ui| {
-            if closable {
+            if closable && st.card.in_card {
+                card::header_buttons(ui, cx, icons, !st.past.is_empty(), acts);
+            } else if closable {
                 let close_tip = format!("{}  ·  Ctrl+J", cat.t("ai.panel.close"));
                 if widgets::icon_button(ui, icons, th, "close", false, &close_tip).clicked() {
                     acts.push(Action::ClosePanel);
+                }
+                if st.card.in_side {
+                    card::unpin_button(ui, cx, icons, acts);
                 }
             }
             if widgets::icon_button(ui, icons, th, "settings", false, &cat.t("cmd.ai.settings"))
@@ -391,7 +421,13 @@ pub(super) fn dialog(
     mut above: Option<&mut dyn FnMut(&mut Ui, &mut Vec<Action>)>,
 ) {
     let state = state_of(st, f);
+    // a composer that is no longer drawn has no focus either
+    st.composer_focused &= ui.memory(|m| m.has_focus(composer_id()));
     shortcuts(ui, st, cx, f, acts);
+    card::set_active(ui.ctx(), st.card.in_card);
+    if st.card.in_card {
+        card::note_chrome(ui);
+    }
     st.attach.rect = Some(ui.max_rect());
     let host = st
         .active()
@@ -403,8 +439,9 @@ pub(super) fn dialog(
     let pending = f.plan.as_deref().filter(|p| !p.items.is_empty());
     // before the first words the input stands in the middle of the panel, with the examples
     let hero = !connect && above.is_none() && st.chips_at_input && greets(st, f, state) && ui.available_height() >= ICON_ROOM;
+    let mut composer_h = 0.0;
     if !connect || pending.is_some() || above.is_some() {
-        egui::TopBottomPanel::bottom("ddc.ai.composer_panel")
+        let foot = egui::TopBottomPanel::bottom("ddc.ai.composer_panel")
             .frame(Frame::new().inner_margin(Margin {
                 top: if pending.is_some() { 0 } else { space::XS as i8 },
                 bottom: space::XS as i8,
@@ -431,22 +468,64 @@ pub(super) fn dialog(
                     status_line(ui, st, cx, state, f, acts);
                 }
             });
+        composer_h = foot.response.rect.height();
+        if !connect {
+            card::set_input(foot.response.rect);
+        }
     }
-    egui::CentralPanel::default()
+    let talk = egui::CentralPanel::default()
         .frame(Frame::new())
         .show_inside(ui, |ui| {
             let text_w = ui.available_width() - ui.spacing().scroll.allocated_width();
             // a draft is read from its headline down: only the conversation follows its end
-            egui::ScrollArea::vertical()
-                .auto_shrink([false, false])
-                .stick_to_bottom(
-                    pending.is_none() && !st.log.is_empty() && super::asks::waiting(&st.log).is_empty(),
-                )
-                .kit_show(ui, |ui| {
-                    ui.set_width(ui.available_width().min(text_w));
-                    body(ui, st, cx, icons, state, f, acts, hot, hero);
-                });
+            let mut area = egui::ScrollArea::vertical().auto_shrink([false, false]).stick_to_bottom(
+                pending.is_none() && !st.log.is_empty() && super::asks::waiting(&st.log).is_empty(),
+            );
+            if st.card.in_card {
+                // a low card: the area keeps to its room, or it would run on under the rows below
+                area = area.min_scrolled_height(0.0);
+            }
+            // with room for the row alone there would be no talk left to read
+            let jump = card::jump_shown(ui.ctx());
+            let deciding = pending.is_some() || !super::asks::waiting(&st.log).is_empty();
+            let undo = if deciding { None } else { card::undo_wanted(ui.ctx(), &st.log, super::receipt::undo_head(cx.ed)) };
+            if st.card.in_card && (jump || undo.is_some()) && ui.available_height() >= JUMP_ROOM {
+                egui::TopBottomPanel::bottom("ddc.ai.card.jump_row")
+                    .frame(Frame::new().inner_margin(Margin { top: space::XS as i8, right: ui.spacing().scroll.allocated_width() as i8, ..Margin::ZERO }))
+                    .show_separator_line(false)
+                    .resizable(false)
+                    .show_inside(ui, |ui| card::jump_row(ui, cx, st.log.len(), jump, undo, acts));
+            } else {
+                // the row takes one id: without it the talk's widgets keep theirs, and the keyboard
+                ui.skip_ahead_auto_ids(1);
+            }
+            if st.card.in_card && card::jump_wanted(ui.ctx()) {
+                area = area.vertical_scroll_offset(1.0e9);
+            }
+            let out = area.kit_show(ui, |ui| {
+                ui.set_width(ui.available_width().min(text_w));
+                body(ui, st, cx, icons, state, f, acts, hot, hero);
+                if st.card.in_card && !st.log.is_empty() {
+                    ui.add_space(space::SM);
+                }
+            });
+            if st.card.in_card {
+                // a question or a draft has its own place to be read from, and the examples have no
+                // latest message: no pill there
+                let decide = st.log.is_empty() || pending.is_some() || !super::asks::waiting(&st.log).is_empty();
+                let away = if decide {
+                    0.0
+                } else {
+                    card::away_from_end(out.state.offset.y, out.inner_rect.height(), out.content_size.y)
+                };
+                card::note_away(ui.ctx(), away, st.log.len());
+            }
+            out.content_size.y
         });
+    // the floating card is as tall as what it holds, up to its limit
+    if st.card.in_card {
+        card::note_need(ui.ctx(), composer_h + talk.inner);
+    }
 }
 
 /// The input with what belongs to it: attachments, the open question's buttons, the context.
@@ -528,6 +607,25 @@ fn shortcuts(ui: &Ui, st: &mut PanelUi, cx: &Cx<'_>, f: &Facts, acts: &mut Vec<A
         && ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape))
     {
         acts.push(Action::Cancel);
+    }
+    // in the card, Esc with nothing to close or stop hands the focus back to the drawing
+    if st.card.in_card
+        && exact(Modifiers::NONE)
+        && card::esc_step(
+            egui::Popup::is_any_open(ui.ctx()),
+            st.attach.preview.is_some(),
+            f.busy || st.starting,
+            at.focus_in == Some(true),
+        ) == card::Esc::Blur
+    {
+        let held = ui.memory(|m| m.focused());
+        if ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape)) {
+            if let Some(id) = held {
+                ui.memory_mut(|m| m.surrender_focus(id));
+            }
+        } else {
+            st.card.keep_esc = held;
+        }
     }
 }
 
@@ -751,7 +849,14 @@ fn follow_ups(ui: &mut Ui, st: &PanelUi, cx: &Cx<'_>, acts: &mut Vec<Action>) {
     // one chip a row, as wide as its words: side by side a long one folds into a column
     for (key, mode) in keys {
         let text = cat.t(key);
-        ui.horizontal(|ui| {
+        let chip = |ui: &mut Ui| {
+            let (font, ink) = (th.font(Role::Label), th.c("text.primary"));
+            let wrap = ui.available_width() - 2.0 * space::MD;
+            let shaped = ddc_ui::rtl::contains_rtl(&text).then(|| {
+                ddc_ui::rtl::display_wrapped(&text, ddc_ui::i18n::rtl(), wrap, |t| {
+                    ui.fonts(|f| f.layout_no_wrap(t.to_owned(), font.clone(), ink).size().x)
+                })
+            });
             let r = Frame::new()
                 .fill(th.c("bg.sunken"))
                 .stroke(egui::Stroke::new(ddc_ui::sem::stroke::HAIRLINE, th.c("border.subtle")))
@@ -759,18 +864,18 @@ fn follow_ups(ui: &mut Ui, st: &PanelUi, cx: &Cx<'_>, acts: &mut Vec<Action>) {
                 // the card's corner radius needs a chip tall enough not to turn into a pill
                 .inner_margin(Margin::symmetric(space::MD as i8, space::SM as i8))
                 .show(ui, |ui| {
-                    ui.add(
-                        egui::Label::new(
-                            RichText::new(&text).font(th.font(Role::Label)).color(th.c("text.primary")),
-                        )
-                        .selectable(false)
-                        .wrap(),
-                    );
+                    let words = RichText::new(shaped.as_deref().unwrap_or(&text)).font(font).color(ink);
+                    let label = egui::Label::new(words).selectable(false);
+                    ui.add(if shaped.is_some() { label.extend() } else { label.wrap() });
                 })
-                .response
-                .interact(egui::Sense::click());
+                .response;
+            // an id of its own: egui takes the keyboard from the frame's id every time it is laid out
+            let r = ui.interact(r.rect, r.id.with("press"), egui::Sense::click());
+            if r.gained_focus() {
+                r.scroll_to_me(None);
+            }
             r.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, &text));
-            if r.hovered() {
+            if r.hovered() || r.has_focus() {
                 ui.painter().rect_stroke(
                     r.rect,
                     th.radius("lg"),
@@ -781,7 +886,12 @@ fn follow_ups(ui: &mut Ui, st: &PanelUi, cx: &Cx<'_>, acts: &mut Vec<Action>) {
             if r.clicked() {
                 acts.push(Action::Send(text.clone(), mode));
             }
-        });
+        };
+        if ddc_ui::i18n::rtl() {
+            ui.with_layout(egui::Layout::top_down(egui::Align::RIGHT), chip);
+        } else {
+            ui.horizontal(chip);
+        }
         ui.add_space(space::XS);
     }
 }
@@ -820,17 +930,9 @@ fn connect_card(ui: &mut Ui, cx: &Cx<'_>, under_draft: bool, acts: &mut Vec<Acti
     kit::card(ui, th, |ui| {
         ui.set_width(ui.available_width());
         ui.vertical_centered(|ui| {
-            ui.label(
-                RichText::new(cat.t("ai.state.no_profile"))
-                    .font(th.font(Role::BodyStrong))
-                    .color(th.c("text.primary")),
-            );
+            widgets::text::state_label(ui, &cat.t("ai.state.no_profile"), th.font(Role::BodyStrong), th.c("text.primary"));
             ui.add_space(space::XS);
-            ui.label(
-                RichText::new(cat.t("ai.state.no_profile.hint"))
-                    .font(th.font(Role::Body))
-                    .color(th.c("text.secondary")),
-            );
+            widgets::text::state_label(ui, &cat.t("ai.state.no_profile.hint"), th.font(Role::Body), th.c("text.secondary"));
             ui.add_space(space::MD);
             let label = cat.t("ai.state.no_profile.action");
             let button = if under_draft {
@@ -855,16 +957,9 @@ fn connect_card(ui: &mut Ui, cx: &Cx<'_>, under_draft: bool, acts: &mut Vec<Acti
             .inner_margin(Margin::symmetric(space::SM as i8, space::XS as i8))
             .show(ui, |ui| {
                 ui.set_width(ui.available_width());
-                ui.add(
-                    egui::Label::new(
-                        RichText::new(cat.t(key))
-                            .font(th.font(Role::Label))
-                            .color(th.c("text.secondary")),
-                    )
-                    .selectable(false)
-                    .wrap(),
-                );
-                if Button::quiet(&cat.t(label)).small().show(ui, th).clicked() {
+                super::asks::words(ui, &cat.t(key), th.font(Role::Label), th.c("text.secondary"));
+                let start = egui::Layout::top_down(ddc_ui::i18n::text_align());
+                if ui.with_layout(start, |ui| Button::quiet(&cat.t(label)).small().show(ui, th)).inner.clicked() {
                     acts.push(Action::Offline(cmd));
                 }
             });
@@ -912,6 +1007,9 @@ fn prompt_row(
     let size = egui::vec2(ui.available_width(), h);
     let (rect, r) = ui.allocate_exact_size(size, egui::Sense::click());
     r.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, text));
+    if r.gained_focus() {
+        r.scroll_to_me(None);
+    }
     // a quiet card that lifts on hover: the starters read as things to tap, not as text
     let hot = ui.ctx().animate_bool_with_time(r.id.with("lift"), r.hovered(), ui.style().animation_time);
     let fill = th.c("bg.panel").lerp_to_gamma(th.c("bg.hover"), hot);
@@ -964,7 +1062,11 @@ fn welcome(
     let with_selection = !cx.ed.selection.is_empty() && st.use_selection;
     let described: &[&'static str] = if with_selection { &[] } else { &START_EXAMPLES[..1] };
     starter_rows(ui, st, cx, icons, described, with_selection);
+    ui.add_space(space::XS);
     attach_button(ui, cx, acts);
+    if st.card.in_card {
+        ui.add_space(space::SM);
+    }
     let h = ui.cursor().top() - y0;
     ui.data_mut(|d| d.insert_temp(hid, h));
 }
@@ -978,13 +1080,18 @@ fn starter_rows(
     described: &[&'static str],
     with_selection: bool,
 ) {
-    for key in described.iter().copied().chain(suggestion_keys(with_selection).into_iter().map(|k| k.0)) {
+    // the card has room for three: the two descriptions and the check
+    let three = st.card.in_card && !with_selection;
+    let more = suggestion_keys(with_selection).into_iter().map(|k| k.0).filter(|k| !three || *k == "ai.suggest.check");
+    for (i, key) in described.iter().copied().chain(more).enumerate() {
+        if i > 0 {
+            ui.add_space(space::XS);
+        }
         let text = cx.cat.t(key);
         if prompt_row(ui, cx.th, icons, key, &text) {
             st.input = text;
             st.focus_input = true;
         }
-        ui.add_space(space::XS);
     }
 }
 
@@ -1010,27 +1117,48 @@ fn suggestions(
     acts: &mut Vec<Action>,
 ) {
     let (th, cat) = (cx.th, cx.cat);
-    let room = ui.clip_rect().height();
+    // the card grows with what it holds: what counts is the room the views leave it
+    let room = match st.card.in_card {
+        true => (ui.clip_rect().height() + st.card.grow).min(ICON_ROOM - 1.0),
+        false => ui.clip_rect().height(),
+    };
     let hint = format!("{} {}", cat.t("ai.start.hint"), cat.t("ai.state.idle.hint"));
-    if room < SHORT_ROOM {
+    // a low card keeps its examples: the hint goes, and the plus under the input attaches too
+    let low = st.card.in_card && room < SHORT_ROOM;
+    if low {
+        ui.vertical_centered(|ui| {
+            ui.add_space(space::XS);
+            widgets::text::state_label(ui, &cat.t("ai.state.idle"), th.font(Role::BodyStrong), th.c("text.primary"));
+            ui.add_space(space::SM);
+        });
+    } else if room < SHORT_ROOM {
         widgets::empty_state_compact(ui, th, &cat.t("ai.state.idle"), &cat.t("ai.start.hint"));
     } else if room < ICON_ROOM {
         widgets::empty_state_compact(ui, th, &cat.t("ai.state.idle"), &hint);
     } else {
         widgets::empty_state(ui, th, Some((&mut *icons, "spark")), &cat.t("ai.state.idle"), &hint, None);
     }
-    attach_button(ui, cx, acts);
+    if !low {
+        attach_button(ui, cx, acts);
+    }
     // the rows sit right above the composer: the room above them is last frame's leftover
     let hid = egui::Id::new("ddc.ai.prompts_h");
     let known: f32 = ui.data(|d| d.get_temp(hid)).unwrap_or(0.0);
     let left = ui.clip_rect().bottom() - ui.cursor().top();
-    if left.is_finite() {
+    // in a low card the title's own room is enough
+    if st.card.in_card {
+        ui.add_space(if low { 0.0 } else { space::MD });
+    } else if left.is_finite() {
         ui.add_space((left - known - 1.0).max(space::MD));
     }
     let y0 = ui.cursor().top();
     let with_selection = !cx.ed.selection.is_empty() && st.use_selection;
-    let described: &[&'static str] = if room < SHORT_ROOM || with_selection { &[] } else { &START_EXAMPLES };
+    let described: &[&'static str] = if (room < SHORT_ROOM && !low) || with_selection { &[] } else { &START_EXAMPLES };
     starter_rows(ui, st, cx, icons, described, with_selection);
+    // a low card gives these rows all its room
+    if !low {
+        ui.add_space(space::XS + if st.card.in_card { space::SM } else { 0.0 });
+    }
     let h = ui.cursor().top() - y0;
     ui.data_mut(|d| d.insert_temp(hid, h));
 }
@@ -1039,6 +1167,8 @@ fn suggestions(
 const START_EXAMPLES: [&str; 2] = ["ai.start.ex1", "ai.start.ex2"];
 /// Under this height the conversation has no room for them.
 const SHORT_ROOM: f32 = 320.0;
+/// The row to the end of the talk, and two lines of the talk above it.
+const JUMP_ROOM: f32 = 64.0;
 /// From this height on the greeting has room for its icon.
 const ICON_ROOM: f32 = 560.0;
 
@@ -1244,7 +1374,10 @@ fn log(
             Entry::Note(key) => {
                 kit::caption(ui, th, &cat.t(key));
             }
-            Entry::Applied(r) => super::receipt::card(ui, cx, r, undo_top, acts, hot),
+            Entry::Applied(r) => {
+                super::receipt::card(ui, cx, r, undo_top, acts, hot);
+                super::result_tabs::strip(ui, cx, &st.result, r, acts, hot);
+            }
             Entry::Redraft(n) => {
                 kit::caption(ui, th, &n.history(cat));
             }
@@ -1463,7 +1596,7 @@ fn bubble(ui: &mut Ui, cx: &Cx<'_>, text: &str) {
     ui.with_layout(egui::Layout::top_down(side), |ui| {
         let max = ui.available_width() * BUBBLE_SHARE;
         Frame::new()
-            .fill(th.c("bg.selected"))
+            .fill(th.c("ai.subtle"))
             .corner_radius(bubble_radius(th))
             .inner_margin(Margin::symmetric(space::MD as i8, space::SM as i8))
             .show(ui, |ui| {
@@ -1511,6 +1644,10 @@ fn tools(
     super::steps::card(ui, cx, &run, at, link, acts, hot);
 }
 
+pub(super) fn composer_id() -> egui::Id {
+    egui::Id::new("ddc.ai.composer")
+}
+
 fn composer(
     ui: &mut Ui,
     st: &mut PanelUi,
@@ -1520,10 +1657,13 @@ fn composer(
     acts: &mut Vec<Action>,
 ) {
     let (th, cat) = (cx.th, cx.cat);
-    let id = egui::Id::new("ddc.ai.composer");
+    let id = composer_id();
     // nothing to answer with: the field stays in place but cannot take input or send
     let off = !st.active_ready();
-    if st.focus_input && !off {
+    // a new card is drawn disabled in its first frame, and a disabled field drops the keyboard
+    if st.focus_input && !off && !ui.is_enabled() && ui.is_sizing_pass() {
+        ui.ctx().request_repaint();
+    } else if st.focus_input && !off {
         ui.memory_mut(|m| m.request_focus(id));
         st.focus_input = false;
     }

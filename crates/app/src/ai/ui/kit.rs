@@ -298,7 +298,8 @@ pub fn empty_state(ui: &mut Ui, th: &Theme, title: &str, hint: &str, action: Opt
     widgets::empty_state(ui, th, None, title, hint, action)
 }
 
-/// Inline, not modal: the first action is the shared one, the rest are quiet buttons under it.
+/// Inline, not modal: a red card with a start edge; the first action is the shared one, the
+/// rest are quiet buttons under it.
 pub fn error_state(
     ui: &mut Ui,
     th: &Theme,
@@ -307,25 +308,39 @@ pub fn error_state(
     actions: &[&str],
 ) -> Option<usize> {
     let mut hit = None;
-    card(ui, th, |ui| {
-        ui.set_width(ui.available_width());
-        ui.spacing_mut().item_spacing.y = space::XS;
-        say(ui, th, title, Role::BodyStrong, "text.primary");
-        if !detail.is_empty() {
-            say(ui, th, detail, Role::Label, "text.secondary");
-        }
-        if !actions.is_empty() {
-            ui.add_space(space::XS);
-            ui.horizontal_wrapped(|ui| {
-                for (i, a) in actions.iter().enumerate() {
-                    let b = if i == 0 { Button::secondary(a) } else { Button::quiet(a) };
-                    if b.small().show(ui, th).clicked() {
-                        hit = Some(i);
+    let radius = egui::CornerRadius::same(th.radius("md").round().clamp(0.0, 255.0) as u8);
+    let shown = egui::Frame::new()
+        .fill(th.c("danger.subtle"))
+        .stroke(Stroke::new(1.0, th.c("error")))
+        .corner_radius(radius)
+        .inner_margin(egui::Margin { left: 14, right: 10, top: 8, bottom: 8 })
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.spacing_mut().item_spacing.y = space::XS;
+            say(ui, th, title, Role::BodyStrong, "error");
+            if !detail.is_empty() {
+                say(ui, th, detail, Role::Label, "text.primary");
+            }
+            if !actions.is_empty() {
+                ui.add_space(space::XS);
+                ui.horizontal_wrapped(|ui| {
+                    for (i, a) in actions.iter().enumerate() {
+                        let b = if i == 0 { Button::secondary(a) } else { Button::quiet(a) };
+                        if b.small().show(ui, th).clicked() {
+                            hit = Some(i);
+                        }
                     }
-                }
-            });
-        }
-    });
+                });
+            }
+        });
+    // the 4 point edge stands at the start of the reading direction
+    let r = shown.response.rect;
+    let edge = if ddc_ui::i18n::rtl() {
+        egui::Rect::from_min_max(egui::pos2(r.right() - 4.0, r.top()), r.right_bottom())
+    } else {
+        egui::Rect::from_min_max(r.left_top(), egui::pos2(r.left() + 4.0, r.bottom()))
+    };
+    ui.painter().rect_filled(edge, radius, th.c("error"));
     hit
 }
 

@@ -1029,7 +1029,11 @@ impl EditorApp {
             }
             // the schedule grid's focus is not a text field: Ctrl/Alt/F-key commands still run
             let text = typing && !crate::schedule::ui::grid_focused(ctx);
-            if text && !ddc_ui::shell::passes_while_typing(key, modifiers) {
+            // Ctrl+J folds the assistant from its own input; other text fields keep the key
+            let ask = text
+                && crate::ai::ui::card::holds_focus(ctx)
+                && crate::quick::chord(self, key, modifiers).as_deref() == Some("ai.ask");
+            if text && !ask && !ddc_ui::shell::passes_while_typing(key, modifiers) {
                 continue;
             }
             // one owner of Ctrl+F per frame: the browser's search field while that pane is active
@@ -1283,6 +1287,7 @@ impl EditorApp {
         crate::rebar_ui::note_view_area(ctx, area);
         self.chrome.fold.canvas = Some(area);
         crate::ai::ui::overlay(self, ctx, area);
+        crate::ai::ui::card::frame(self, ctx, area);
         crate::quick::frame(self, ctx, area, &mut fire);
         self.panel_overlays(ctx, &ws, area, &t, &mut fire);
         self.mode_surfaces(ctx, area, &mut fire);
@@ -1337,7 +1342,7 @@ impl EditorApp {
             // the window is shot for the assistant: the toasts stay, out of this one frame
             None
         } else {
-            widgets::toasts::show(ctx, &s.theme, &s.cat, &mut s.toasts, bottom)
+            widgets::toasts::show_clear(ctx, &s.theme, &s.cat, &mut s.toasts, bottom, &crate::ai::ui::card::toast_keep())
         };
         let entry = s.toasts.fired_entry.take();
         match clicked.as_deref() {

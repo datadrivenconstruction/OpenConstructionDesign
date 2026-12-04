@@ -1,0 +1,28 @@
+{
+ "ai.card.collapse": "AIアシスタントを折りたたむ",
+ "ai.card.expand": "AIアシスタントを開く",
+ "ai.card.pin": "横に固定",
+ "ai.card.unpin": "固定を解除して図面の上に浮かせる",
+ "ai.card.menu": "カードの位置",
+ "ai.card.left": "左へ移動",
+ "ai.card.right": "右へ移動",
+ "ai.card.reset": "位置とサイズを元に戻す",
+ "ai.card.pill": "ステップ {k}/{n} · {name}",
+ "ai.card.pill_wait": "モデルの応答を待っています",
+ "ai.card.unread": {
+  "other": "新着メッセージ #件"
+ },
+ "ai.card.error": "問題が発生しました。AIアシスタントを開いて内容を確認してください",
+ "ai.card.jump": "最新へ移動",
+ "ai.card.jump_new": {
+  "other": "新着 #件"
+ },
+ "ai.card.tag": "この要素を表示",
+ "ai.card.tag_many": "隠れている要素: {n}。一覧を開く",
+ "ai.card.tag_row": "要素 {n}",
+ "ai.card.new": "新しい会話",
+ "ai.card.previous": "前の会話",
+ "ai.card.leave": "進行中の回答は停止し、待機中の下書きは破棄されます。会話は残ります。",
+ "ai.card.leave_yes": "続ける",
+ "ai.card.leave_no": "ここに残る"
+}

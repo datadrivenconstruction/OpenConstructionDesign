@@ -321,11 +321,7 @@ pub fn card(
 ) {
     let (th, cat) = (cx.th, cx.cat);
     kit::card(ui, th, |ui| {
-        ui.label(
-            RichText::new(cat.plural("ai.receipt.title", r.n as u64))
-                .font(th.font(Role::BodyStrong))
-                .color(th.c("text.primary")),
-        );
+        kit::say(ui, th, &cat.plural("ai.receipt.title", r.n as u64), Role::BodyStrong, "text.primary");
         let (named, more) = r.top();
         let mut parts: Vec<String> = named
             .iter()
@@ -337,7 +333,7 @@ pub fn card(
         kit::caption(ui, th, &parts.join("  \u{b7}  "));
         if !r.ids.is_empty() {
             egui::CollapsingHeader::new(
-                RichText::new(cat.t("ai.receipt.list"))
+                RichText::new(ddc_ui::rtl::display(&cat.t("ai.receipt.list")))
                     .font(th.font(Role::Caption))
                     .color(th.c("text.secondary")),
             )
@@ -347,14 +343,7 @@ pub fn card(
                 egui::ScrollArea::vertical().max_height(160.0).show(ui, |ui| {
                     for k in &r.ids {
                         let text = format!("{} #{}", super::ctx_chips::cat_name(cat, &k.0), k.1);
-                        let row = ui.add(
-                            egui::Label::new(
-                                RichText::new(text)
-                                    .font(th.font(Role::Label))
-                                    .color(th.c("text.primary")),
-                            )
-                            .sense(egui::Sense::hover()),
-                        );
+                        let row = kit::say(ui, th, &text, Role::Label, "text.primary");
                         if row.hovered() {
                             *hot = Some(vec![k.clone()]);
                         }
@@ -364,7 +353,7 @@ pub fn card(
         }
         ui.add_space(space::XS);
         // three actions do not fit a narrow panel side by side: the last ones wrap under
-        ui.horizontal_wrapped(|ui| {
+        kit::row_wrapped(ui, |ui| {
             ui.spacing_mut().item_spacing.x = space::SM;
             // undone: the created elements are gone, selecting them would pick nothing
             let can_show = !r.undone && !selection_of(&r.ids).is_empty();
@@ -401,13 +390,15 @@ pub fn card(
                     Action::RollbackApplied(r.op_seq),
                 ),
             };
-            if Button::secondary(&cat.t(label))
+            let b = Button::secondary(&cat.t(label))
                 .small()
                 .enabled(gate != Gate::Undone)
                 .tooltip(&tip, "")
-                .show(ui, th)
-                .clicked()
-            {
+                .show(ui, th);
+            if gate == Gate::Ready {
+                super::card::note_undo(ui.ctx(), r.op_seq, ui.clip_rect().contains_rect(b.rect));
+            }
+            if b.clicked() {
                 acts.push(act);
             }
         });

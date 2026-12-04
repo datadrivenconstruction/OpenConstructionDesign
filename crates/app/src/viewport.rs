@@ -212,13 +212,13 @@ impl Viewport {
             || resp.double_clicked_by(PointerButton::Middle);
         if !self.fitted && rect.width() > 1.0 {
             if let Some(b) = scene.focus.or(scene.bounds) {
-                self.camera.fit(&b, aspect);
+                crate::ai::ui::card::fit_camera(&mut self.camera, &b, aspect, Some(rect));
                 self.fitted = true;
             }
         } else if fit && self.nav.walk.is_none() {
             let sel = self.highlight.and_then(|r| scene.bounds_of(r));
             let b = crate::view3d::Nav::frame_target(sel, scene.focus, scene.bounds, self.section_box);
-            self.nav.fit_animated(&mut self.camera, b, aspect);
+            self.nav.fit_animated_in(&mut self.camera, b, aspect, rect);
         }
         self.frame = Some((rect, aspect));
         self.pointer = ui.input(|i| i.pointer.latest_pos());

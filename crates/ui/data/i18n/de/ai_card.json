@@ -1,0 +1,30 @@
+{
+ "ai.card.collapse": "KI-Assistenten einklappen",
+ "ai.card.expand": "KI-Assistenten öffnen",
+ "ai.card.pin": "Seitlich anheften",
+ "ai.card.unpin": "Lösen und über der Zeichnung schweben lassen",
+ "ai.card.menu": "Position der Karte",
+ "ai.card.left": "Nach links schieben",
+ "ai.card.right": "Nach rechts schieben",
+ "ai.card.reset": "Position und Größe zurücksetzen",
+ "ai.card.pill": "Schritt {k} von {n} · {name}",
+ "ai.card.pill_wait": "Warte auf das Modell",
+ "ai.card.unread": {
+  "one": "# neue Nachricht",
+  "other": "# neue Nachrichten"
+ },
+ "ai.card.error": "Etwas ist fehlgeschlagen: KI-Assistenten öffnen, um zu sehen, was",
+ "ai.card.jump": "Zum Neuesten",
+ "ai.card.jump_new": {
+  "one": "# neu",
+  "other": "# neu"
+ },
+ "ai.card.tag": "Dieses Element zeigen",
+ "ai.card.tag_many": "Verdeckte Elemente: {n}. Liste öffnen",
+ "ai.card.tag_row": "Bauteil {n}",
+ "ai.card.new": "Neues Gespräch",
+ "ai.card.previous": "Vorheriges Gespräch",
+ "ai.card.leave": "Die laufende Antwort wird gestoppt und der wartende Entwurf verworfen. Das Gespräch selbst bleibt erhalten.",
+ "ai.card.leave_yes": "Fortfahren",
+ "ai.card.leave_no": "Hier bleiben"
+}

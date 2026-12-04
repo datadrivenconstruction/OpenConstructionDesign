@@ -260,6 +260,8 @@ pub const TEXT_PAIRS: &[Pair] = &[
     ("text.primary", "bg.input", None),
     ("text.primary", "bg.elevated", None),
     ("text.primary", "bg.overlay", Some("bg.viewport")),
+    ("error", "bg.overlay", Some("bg.viewport")),
+    ("ai.accent", "bg.overlay", Some("bg.viewport")),
     ("text.primary", "bg.hover", Some("bg.panel")),
     ("text.primary", "bg.pressed", Some("bg.panel")),
     ("text.primary", "bg.hover", Some("bg.elevated")),
