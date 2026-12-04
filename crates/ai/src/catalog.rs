@@ -1204,6 +1204,25 @@ fn underlay_trace() -> Schema {
     ])
 }
 
+pub const WALLS_FROM_UNDERLAY: &str = "walls_from_underlay";
+
+const WALLS_FROM_UNDERLAY_HELP: &str = "Plan: walls on the lines of the drawings placed under a level (the wall-from-line tool, by points instead of clicks). Each point in `at` picks the nearest drawing line within `radius`; `chain` takes the whole connected run of lines from it. The wall axis lies on the line, or with `face` the wall face lies on it, on the side of the point. Lines already under a wall are refused with the wall's id. Draft only: nothing reaches the model before Apply. Metres.";
+
+fn walls_from_underlay() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("id", opt(desc("Attached dxf, dwg or pdf to take the lines from (attachments_list); left out: the drawings placed under the level", int()))),
+        ("at", desc("Points [x, y] near the lines to use, one pick each", arr_max(arr_max(num(), 2), 200))),
+        ("level", opt(desc("Level id; the current level when left out", int()))),
+        ("chain", opt(desc("Take the connected chain of lines from each pick (default false)", bool_()))),
+        ("face", opt(desc("Put the wall face on the line, on the side of the point, instead of the axis (default false)", bool_()))),
+        ("type", opt(desc("Wall type, a reference wall_type:N or a name; the first type when left out", str_max(MAX_TEXT_CHARS)))),
+        ("height", opt(desc("Wall height, m (default one storey)", num()))),
+        ("radius", opt(desc("How far from a point a line still counts, m (default 0.3)", num()))),
+    ])
+}
+
 pub const PLAN_FROM_IMAGE: &str = "plan_from_image";
 
 const PLAN_FROM_IMAGE_HELP: &str = "Plan: read an attached floor plan picture (png, jpg), dxf, dwg or PDF page into walls with thickness, doors, windows and room labels, drafted on a level. The geometry comes from a deterministic read of the drawing (lines, wall pairs, gaps, door swings), never from guessing: do not invent walls it did not find. When the plan prints its dimensions and you see the picture, pass your own reading as plan instead and no scale: it is repaired locally (walls snap to the printed dimensions, corners close, openings go onto their wall) and what does not fit comes back as check. A picture needs its scale one way: px_per_m, dpi with scale (N of 1:N), calibrate [x1, y1, x2, y2] in pixels with length_m (a dimension you can read), or width_m / height_m of the drawn plan. A PDF uses the sheet scale found or `scale`. You may add room labels you read on the picture as rooms [{name, number, at: [x, y] in pixels, or sheet mm for a PDF}]. Reads below min_confidence come back as `check`, to show the person. Draft only: nothing reaches the model before Apply.";
@@ -2425,6 +2444,7 @@ static CATALOG: &[ToolSpec] = &[
     propose("replace_type", "Plan: change the type of a target.", replace_type).plan_item().with_effect(Effect::Overwrites),
     propose("create_elements", "Plan: create elements of one category. Call describe_category first.", create_elements).plan_item().at_version(3),
     propose(UNDERLAY_TRACE, UNDERLAY_TRACE_HELP, underlay_trace).plan_item(),
+    propose(WALLS_FROM_UNDERLAY, WALLS_FROM_UNDERLAY_HELP, walls_from_underlay).plan_item(),
     propose(PLAN_FROM_IMAGE, PLAN_FROM_IMAGE_HELP, plan_from_image).plan_item().at_version(2),
     propose("delete_elements", "Plan: delete a target.", delete_elements).plan_item().with_effect(Effect::Overwrites),
     propose("create_type", "Plan: add a type to a category with a name and optional fields. Check list_types first so a copy is not made.", create_type).plan_item().at_version(2),

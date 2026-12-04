@@ -530,12 +530,19 @@ fn lower_elem(slot: u32, e: &NewElem) -> Result<Op, String> {
             offset,
             outer,
             holes,
+            slope,
         } => NewEl::Slab {
             level: level(*l),
             boundary: outer.iter().map(|p| at2(*p)).collect(),
             offset: Len::m(*offset),
             ty: opt_ty(stype)?,
-            fields: vec![coords("holes", rings_json(holes))],
+            fields: {
+                let mut f = vec![coords("holes", rings_json(holes))];
+                if let Some(s) = slope {
+                    f.push(Field::new("slope", Value::plain(json!(s))));
+                }
+                f
+            },
         },
         NewElem::Ceiling {
             level: l,
@@ -660,6 +667,7 @@ fn lower_elem(slot: u32, e: &NewElem) -> Result<Op, String> {
             ring,
             slope,
             edges,
+            edge_overhangs,
             vault,
             eave,
         } => NewEl::Generic {
@@ -678,6 +686,9 @@ fn lower_elem(slot: u32, e: &NewElem) -> Result<Op, String> {
                 ];
                 if !edges.is_empty() {
                     v.push(plain("edge_slopes", json!(edges)));
+                }
+                if !edge_overhangs.is_empty() {
+                    v.push(plain("edge_overhangs", json!(edge_overhangs)));
                 }
                 if let Some(vt) = vault {
                     let pts: Vec<[f64; 2]> = vt.profile.iter().map(|p| [p.0, p.1]).collect();
@@ -1317,6 +1328,15 @@ impl<'a> Fs<'a> {
             .as_i64()
             .ok_or_else(|| format!("field {n} is not an integer"))
     }
+    fn slab_slope(&self) -> Result<Option<[f64; 4]>, String> {
+        let Some(f) = self.find("slope").filter(|f| !f.v.is_null()) else {
+            return Ok(None);
+        };
+        let bad = || "field slope is [x, y, rise per m in x, rise per m in y]".to_string();
+        let a = f.v.as_array().ok_or_else(bad)?;
+        let n: Vec<f64> = a.iter().filter_map(J::as_f64).collect();
+        <[f64; 4]>::try_from(n).ok().filter(|_| a.len() == 4).map(Some).ok_or_else(bad)
+    }
     fn opt_int(&self, n: &str) -> Result<Option<i64>, String> {
         match self.find(n) {
             None => Ok(None),
@@ -1492,6 +1512,7 @@ fn lift_elem(op: &Op, slots: &HashMap<u32, String>) -> Result<(u32, NewElem), St
             offset: offset.to_m(),
             outer: ring(boundary)?,
             holes: Fs(fields).rings("holes")?,
+            slope: Fs(fields).slab_slope()?,
         },
         NewEl::Ceiling {
             level,
@@ -1695,6 +1716,19 @@ fn lift_generic(
                         .map(|x| match x {
                             J::Null => Ok(None),
                             x => x.as_f64().filter(|d| d.is_finite()).map(Some).ok_or("edge_slopes holds degrees or null"),
+                        })
+                        .collect::<Result<_, _>>()?,
+                },
+                edge_overhangs: match f.find("edge_overhangs") {
+                    None => vec![],
+                    Some(v) => v
+                        .v
+                        .as_array()
+                        .ok_or("field edge_overhangs is a list of metres or null")?
+                        .iter()
+                        .map(|x| match x {
+                            J::Null => Ok(None),
+                            x => x.as_f64().filter(|d| d.is_finite()).map(Some).ok_or("edge_overhangs holds metres or null"),
                         })
                         .collect::<Result<_, _>>()?,
                 },
