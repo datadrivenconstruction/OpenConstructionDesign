@@ -862,7 +862,21 @@ fn read_scene(c: &Core, a: &J, slot0: u32) -> Result<(Scene, Vec<String>), Vec<P
             p.add(format!("{path}.overhang"), "needs 0..=3 metres");
         }
         let offset = number(r, "offset", &path, &mut p).unwrap_or(0.0);
-        let (Some((lv, _)), Some(ring)) = (lv, outer) else { continue };
+        let (Some((lv, storey)), Some(ring)) = (lv, outer) else { continue };
+        // a roof at offset 0 sits at the floor of its level and cuts the walls there
+        let walled = items.iter().any(|e| matches!(e, NewElem::Wall { level, .. } if *level == lv.id()))
+            || matches!(lv, Lv::Old(id) if m
+                .sql()
+                .query_row("SELECT count(*) FROM wall WHERE level=?1", [id], |r| r.get::<_, i64>(0))
+                .unwrap_or(0)
+                > 0);
+        if r["offset"].is_null() && walled && storey > 0.0 {
+            p.add(
+                format!("{path}.offset"),
+                format!("the level has walls and a roof at the default offset 0 sits at its floor, cutting them: give offset {storey} (the storey height) to put the roof on top of the walls, or put it on a level of its own"),
+            );
+            continue;
+        }
         let kind = r["kind"].as_str().map_or(Some("gable"), |s| super::modify_cmds::word_of(s, ROOF_KINDS, ROOF_NEAR));
         let (slope, edges) = match kind.unwrap_or("") {
             "flat" => (None, vec![]),
