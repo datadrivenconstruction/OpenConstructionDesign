@@ -282,3 +282,75 @@ fn cancel_before_and_during_parse() {
     assert!(read_bytes(&glb, "x.glb", None, Some(&*p)).is_ok());
     assert_eq!(p.counts().1, 4);
 }
+
+/// The quad with EXT_mesh_gpu_instancing: float data `extra` appended after the indices,
+/// accessor 2 is TRANSLATION (VEC3 x n), accessor 3 (if `rot`) ROTATION (VEC4 x n).
+fn instanced(t: &[[f32; 3]], rot: Option<&[[f32; 4]]>) -> (Value, Vec<u8>) {
+    let (mut j, mut bin) = quad();
+    let t0 = bin.len();
+    for v in t.iter().flatten() {
+        bin.extend_from_slice(&v.to_le_bytes());
+    }
+    let r0 = bin.len();
+    for v in rot.unwrap_or(&[]).iter().flatten() {
+        bin.extend_from_slice(&v.to_le_bytes());
+    }
+    j["bufferViews"].as_array_mut().unwrap().extend([
+        json!({"buffer": 0, "byteOffset": t0, "byteLength": r0 - t0}),
+        json!({"buffer": 0, "byteOffset": r0, "byteLength": (bin.len() - r0).max(16)}),
+    ]);
+    j["accessors"].as_array_mut().unwrap().extend([
+        json!({"bufferView": 2, "componentType": 5126, "count": t.len(), "type": "VEC3"}),
+        json!({"bufferView": 3, "componentType": 5126, "count": rot.map_or(1, <[_]>::len), "type": "VEC4"}),
+    ]);
+    bin.resize(bin.len().max(r0 + 16), 0);
+    let mut attrs = json!({"TRANSLATION": 2});
+    if rot.is_some() {
+        attrs["ROTATION"] = json!(3);
+    }
+    j["nodes"][0]["extensions"] = json!({"EXT_mesh_gpu_instancing": {"attributes": attrs}});
+    j["extensionsUsed"] = json!(["EXT_mesh_gpu_instancing"]);
+    j["extensionsRequired"] = json!(["EXT_mesh_gpu_instancing"]);
+    j["meshes"][0]["primitives"][0]["indices"] = json!(1);
+    (j, bin)
+}
+
+#[test]
+fn gpu_instances_become_one_part_each_at_its_place() {
+    let (mut j, bin) = instanced(&[[0.0, 0.0, 0.0], [10.0, 0.0, 0.0], [0.0, 0.0, -5.0]], None);
+    j["nodes"][0]["translation"] = json!([1.0, 0.0, 0.0]);
+    let (set, warns) = read(j, &bin).unwrap();
+    assert!(warns.is_empty(), "{warns:?}");
+    let keys: Vec<&str> = set.parts.iter().map(|p| p.key.as_str()).collect();
+    assert_eq!(keys, ["gltf:0@1", "gltf:0@2", "gltf:0@3"]);
+    assert_eq!(set.triangle_count(), 6);
+    // glTF -Z is model +Y; the node's own translation applies to every instance.
+    assert!(close(set.parts[0].positions[0], [1.0, 0.0, 0.0]), "{:?}", set.parts[0].positions);
+    assert!(close(set.parts[1].positions[0], [11.0, 0.0, 0.0]), "{:?}", set.parts[1].positions);
+    assert!(close(set.parts[2].positions[2], [2.0, 5.0, 1.0]), "{:?}", set.parts[2].positions);
+}
+
+#[test]
+fn gpu_instance_rotation_turns_the_copy() {
+    let h = std::f32::consts::FRAC_1_SQRT_2;
+    // Half a turn about glTF Y for the second copy: x goes to -x.
+    let (j, bin) = instanced(&[[0.0; 3], [0.0; 3]], Some(&[[0.0, 0.0, 0.0, 1.0], [0.0, 1.0, 0.0, 0.0]]));
+    let (set, _) = read(j, &bin).unwrap();
+    assert!(close(set.parts[0].positions[1], [1.0, 0.0, 0.0]));
+    assert!(close(set.parts[1].positions[1], [-1.0, 0.0, 0.0]), "{:?}", set.parts[1].positions);
+    // A quarter turn: x goes to -z, that is model +Y.
+    let (j, bin) = instanced(&[[0.0; 3]], Some(&[[0.0, h, 0.0, h]]));
+    let (set, _) = read(j, &bin).unwrap();
+    assert!(close(set.parts[0].positions[1], [0.0, 1.0, 0.0]), "{:?}", set.parts[0].positions);
+}
+
+#[test]
+fn gpu_instances_with_bad_data_say_why() {
+    let (j, bin) = instanced(&[[0.0; 3], [1.0, 0.0, 0.0]], Some(&[[0.0, 0.0, 0.0, 1.0]]));
+    let e = read(j, &bin).unwrap_err();
+    assert!(e.contains("node 0") && e.contains("counts differ"), "{e}");
+    let (mut j, bin) = instanced(&[[0.0; 3]], None);
+    j["nodes"][0]["extensions"]["EXT_mesh_gpu_instancing"]["attributes"] = json!({});
+    let e = read(j, &bin).unwrap_err();
+    assert!(e.contains("no TRANSLATION, ROTATION or SCALE"), "{e}");
+}
