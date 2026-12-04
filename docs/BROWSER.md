@@ -26,8 +26,18 @@ Left out in the browser, because a web page cannot do them or should not:
 - the converters for closed formats that run as separate programs
 - the system clipboard; copy and paste work inside the editor
 
-There are no threads in the browser, so long operations run in one go and the page waits for
-them. Drawing uses WebGL2, or WebGPU where the browser has it. On touch devices and small screens
+The editor itself (model, drawing, recalculation) runs on the page's one thread, so a long step
+holds the page for its length. What can leave that thread does: the check of a draft package
+(SHA-256 of up to 64 MiB) runs in a Web Worker, which reports its progress and takes a stop.
+Reading the project files, building the package and loading the model show a progress card with
+the step and a Cancel button (also Esc); a step that cannot be stopped says so on the button. A
+step shorter than 0.4 s shows no card. Cancelling an open leaves the stored model untouched and
+turns saving off until the page is reloaded; cancelling a save keeps the edits on screen and they
+are saved with the next change. Where a worker cannot start, the same check runs on the page in
+2 MiB slices. The card speaks English, German, Spanish, Arabic, Japanese and Russian (other
+languages: English).
+
+Drawing uses WebGL2, or WebGPU where the browser has it. On touch devices and small screens
 the editor opens view only; the database itself refuses every write in that mode, with one
 exception for a person who may edit the project: the touch sheet.
 
