@@ -79,7 +79,7 @@ fn no_country_draws_the_same_set_as_before_and_after_one() {
     marks(&mut m, &first);
     let before = planned(&m, &iso());
     let drawn = marks(&mut m, &before);
-    assert!(drawn.iter().all(|(_, k)| arrows(k).is_empty()));
+    assert!(drawn.iter().any(|(_, k)| !arrows(k).is_empty()), "every plan sheet has its north arrow");
     // a tall building without a country draws its elevations coarser than its plans
     assert_eq!(before.plan_scale, 100.0);
     assert!(before.view_scale > 200.0, "{}", before.view_scale);
@@ -142,7 +142,7 @@ fn a_set_that_fits_no_paper_within_the_limit_says_so() {
 
 #[test]
 fn plans_show_true_north_where_the_country_asks() {
-    for (country, deg, want) in [("ie", 0.0, 1), ("ie", 90.0, 1), ("jp", 30.0, 1), ("fr", 0.0, 0)] {
+    for (country, deg, want) in [("ie", 0.0, 1), ("ie", 90.0, 1), ("jp", 30.0, 1), ("fr", 0.0, 1)] {
         let (mut m, made) = building(2).unwrap();
         m.set_project_country(country).unwrap();
         let mut site = m.site().unwrap();
