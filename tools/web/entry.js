@@ -16,11 +16,15 @@ const replyMs = () => globalThis.__DDC_REPLY_MS ?? 120000; // a save or a file t
 const longestMs = () => globalThis.__DDC_LONGEST_MS ?? 10000; // steady editing is saved at least this often
 const MAX_PACKAGE = 64 * 1024 * 1024;
 const NARROW_PX = 900;
-// the editor's AI panel speaks this wire to its provider; the ERP answers it with brief_from_text
+// the editor's AI panel speaks this wire to its provider; a host with open.ai.chat answers it as is
+// (ai_request chat/models), an older host only through brief_from_text
 const AI_WIRE = "ddc-web-bridge/1";
+const MAX_AI_REQUEST = 2 * 1024 * 1024;
 // save errors that another try does not cure
 const CALL_PREFIX = "erp-brief-";
 const FINAL = new Set(["no_permission", "too_large", "rejected", "integrity", "version"]);
+// the ERP's 409 draft_changed (bridge code "locked"): the stored draft moved on, another try overwrites nothing
+const draftChanged = (e) => e?.code === "locked" && /draft_changed|saved elsewhere/i.test(String(e?.message || ""));
 
 // local copy of unsaved work: one record per project in this browser (IndexedDB), written before
 // each save goes out and dropped when the ERP has it. A record of another layout or an older one is ignored.
@@ -984,7 +988,7 @@ export async function mount(element, host) {
           st.dirtyAt = Date.now();
           schedule(AUTOSAVE_MS);
         }
-      } else if (!FINAL.has(r.error?.code)) {
+      } else if (!FINAL.has(r.error?.code) && !draftChanged(r.error)) {
         schedule(retryMs());
       } else {
         console.error("ddc editor: the ERP refused the draft", r.error);
@@ -1158,9 +1162,10 @@ export async function mount(element, host) {
     post({ type: "select", elements: list.slice(0, 5000) });
   });
   const stopTouch = attachTouch(element, canvas);
-  // the AI panel's provider: the ERP runs brief_from_text and asks the person; no AI service is called here
+  // the AI panel's provider is the ERP: its own AI settings (chat) or brief_from_text; no AI service is called here
   ed.set_ai_host(async (reqText) => {
     const req = JSON.parse(reqText);
+    if (st.open?.ai?.chat) return JSON.stringify(await erpChat(req));
     if (req.op === "models") return JSON.stringify({ bridge: AI_WIRE, models: ["erp"] });
     const done = draftResult(req);
     if (done) {
@@ -1181,6 +1186,17 @@ export async function mount(element, host) {
     }
     return JSON.stringify(aiReply(r, call, new Set((req.tools || []).map((t) => t.name))));
   });
+  async function erpChat(req) {
+    if (!st.open?.ai?.available) return aiReply({ status: "unavailable" });
+    const action = req.op === "models" ? "models" : "chat";
+    const request = { ...req, bridge: AI_WIRE, op: action };
+    if (new TextEncoder().encode(JSON.stringify(request)).length > MAX_AI_REQUEST) {
+      return { bridge: AI_WIRE, error: { kind: "http", status: 413, message: "request over 2 MB" } };
+    }
+    const r = await ask({ type: "ai_request", action, request });
+    if (r.reply && typeof r.reply === "object") return r.reply;
+    return aiReply(r.status === "confirmed" ? { status: "failed", error: { message: "the ERP sent no reply" } } : r);
+  }
   const onHide = () => onPageHide();
   window.addEventListener("pagehide", onHide);
   const onResize = () => {

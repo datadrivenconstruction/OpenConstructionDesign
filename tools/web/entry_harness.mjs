@@ -801,6 +801,37 @@ out.push(await run(mount, "pagehide", 1400, async ({ h, ed, posted }) => {
   return { bytes: rec?.bytes.length ?? null, draft: rec?.draft ?? null };
 }));
 
+// a host with its own AI settings (open.ai.chat): the panel's envelopes go out as is, replies come back as is
+out.push(await run(mount, "erp_chat", 1400, async ({ h, ed, last }) => {
+  h.post({ ...open("view", false), ai: { available: true, chat: true, model: "anthropic/claude-sonnet-5.5" } });
+  await sleep(5);
+  const models = ed.ai(JSON.stringify({ bridge: "ddc-web-bridge/1", op: "models" }));
+  await sleep(5);
+  const m = last("ai_request");
+  h.post({ bridge: 1, type: "ai_result", request_id: m?.request_id, status: "confirmed", reply: { bridge: "ddc-web-bridge/1", models: ["claude-sonnet-5.5"] } });
+  const modelsReply = JSON.parse(await models);
+  const chat = ed.ai(JSON.stringify({ bridge: "ddc-web-bridge/1", op: "chat", messages: [{ role: "user", parts: [{ type: "text", text: "Hallo" }] }], tools: [] }));
+  await sleep(5);
+  const c = last("ai_request");
+  h.post({ bridge: 1, type: "ai_result", request_id: c?.request_id, status: "failed", reply: { bridge: "ddc-web-bridge/1", error: { kind: "rate_limited", message: "slow down", retry_after_s: 60 } } });
+  const chatReply = JSON.parse(await chat);
+  h.unmount();
+  return { modelsReply, chatReply };
+}));
+
+// the ERP's 409 draft_changed: shown once, never retried over the newer draft
+out.push(await run(mount, "draft_changed", 1400, async ({ h, ed, posted, el, last }) => {
+  h.post(open("edit", true, true));
+  await answerFiles(h, posted, 0);
+  ed.rev = 2; ed.change(2);
+  for (let t = 0; t < 100 && !last("save"); t++) await sleep(50);
+  h.post({ bridge: 1, type: "save_result", request_id: last("save")?.request_id, ok: false, error: { code: "locked", status: 409, message: "The draft was saved elsewhere since this editor loaded it" } });
+  await sleep(800);
+  const notes = el.children.filter((c) => c.attrs.role === "alert" && !c.removed).length;
+  h.unmount();
+  return { notes };
+}, { __DDC_RETRY_MS: 200 }));
+
 for (const r of out) delete r.raw;
 rmSync(dir, { recursive: true, force: true });
 process.stdout.write(JSON.stringify(out) + "\n", () => process.exit(0)); // a worker thread must not keep the process
