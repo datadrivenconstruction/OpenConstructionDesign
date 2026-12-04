@@ -1,7 +1,6 @@
 {
  "cmd.help.check_update": "Verifica aggiornamenti",
  "update_check.title": "Verifica aggiornamenti",
- "update_check.desc": "Disattivata per impostazione predefinita. Invia al nostro server solo la versione, il sistema operativo e l'architettura, e il tipo di installazione. Non scarica né installa mai nulla.",
  "update_check.freq.startup": "All'avvio",
  "update_check.freq.daily": "Ogni giorno",
  "update_check.freq.weekly": "Ogni settimana",

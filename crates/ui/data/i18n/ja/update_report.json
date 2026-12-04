@@ -1,6 +1,6 @@
 {
  "update_check.up.idle.title": "アップデートを確認",
- "update_check.up.idle.body": "新しいバージョンがあるか確認します。確認時に送信されるのはバージョン、システム、インストール形態のみです。",
+ "update_check.up.idle.body": "新しいバージョンがあるか確認します。確認では GitHub に最新リリースを問い合わせるだけで、あなたやシステム、プロジェクトに関する情報は送信しません。",
  "update_check.up.checking.title": "アップデートを確認中",
  "update_check.up.checking.body": "数秒かかります。",
  "update_check.up.current.title": "最新バージョンを使用中 ({v})",

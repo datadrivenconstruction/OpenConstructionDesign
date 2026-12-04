@@ -1,6 +1,5 @@
 {
  "update_check.up.idle.title": "Проверка за актуализации",
- "update_check.up.idle.body": "Проверете дали има по-нова версия. Проверката изпраща само версията, системата и вида инсталация.",
  "update_check.up.checking.title": "Проверка за актуализации",
  "update_check.up.checking.body": "Това отнема няколко секунди.",
  "update_check.up.current.title": "Имате последната версия ({v})",

@@ -1,7 +1,6 @@
 {
  "cmd.help.check_update": "Kiểm tra cập nhật",
  "update_check.title": "Kiểm tra cập nhật",
- "update_check.desc": "Mặc định tắt. Chỉ gửi số phiên bản, hệ điều hành, kiến trúc và loại cài đặt tới máy chủ. Không bao giờ tải về hay cài đặt gì.",
  "update_check.freq.startup": "Khi khởi động",
  "update_check.freq.daily": "Hằng ngày",
  "update_check.freq.weekly": "Hằng tuần",

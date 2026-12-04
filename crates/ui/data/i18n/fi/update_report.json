@@ -1,6 +1,5 @@
 {
  "update_check.up.idle.title": "Tarkista päivitykset",
- "update_check.up.idle.body": "Tarkista, onko uudempi versio saatavilla. Tarkistus lähettää vain version, järjestelmän ja asennustyypin.",
  "update_check.up.checking.title": "Tarkistetaan päivityksiä",
  "update_check.up.checking.body": "Tämä kestää muutaman sekunnin.",
  "update_check.up.current.title": "Sinulla on uusin versio ({v})",

@@ -1,7 +1,6 @@
 {
  "cmd.help.check_update": "Rechercher les mises à jour",
  "update_check.title": "Vérification des mises à jour",
- "update_check.desc": "Désactivé par défaut. Envoie uniquement la version, le système et l'architecture, ainsi que le type d'installation, à notre serveur. Ne télécharge ni n'installe jamais rien.",
  "update_check.freq.startup": "Au démarrage",
  "update_check.freq.daily": "Quotidienne",
  "update_check.freq.weekly": "Hebdomadaire",
