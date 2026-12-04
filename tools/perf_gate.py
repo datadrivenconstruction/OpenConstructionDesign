@@ -17,6 +17,7 @@ import re
 import statistics
 import subprocess
 import sys
+import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LINE = re.compile(r"^(?P<name>[\w ]+): (?P<ms>[\d.]+) ms, target (?P<target>[\d.]+) ms bench_secs=(?P<secs>[\d.]+)", re.M)
@@ -24,11 +25,11 @@ CALIB = re.compile(r"^calib: bench_secs=([\d.]+)", re.M)
 RATIO = re.compile(r"^from_model (\w+) n=\d+: .*ratio ([\d.]+)", re.M)
 TEST = re.compile(r"^test (\S+) \.\.\. (ok|FAILED)", re.M)
 APP = ["-p", "ddc-app", "--lib"]
-# (DDC_BENCH_SIDE, libtest filters): 50k walls; the two commits that assert at 10k walls in budget.rs
-PASSES = [
-    ("224", ["elem::budget::", "--skip", "elem_property_commit_50k", "--skip", "budget_door_edit_10k"]),
-    ("100", ["elem_property_commit_50k", "budget_door_edit_10k"]),
-]
+# (test, DDC_BENCH_SIDE): 50k walls; the two commits that assert at 10k walls in budget.rs
+BUDGETS = [("elem::budget::calib_cpu", "224")] + [(f"elem::budget::{n}", "224") for n in (
+    "elem_plan_click_50k", "elem_hover_50k", "elem_box_select_50k", "elem_move_wall_50k", "elem_undo_50k",
+    "cw_pick_50k")] + [(f"elem::budget::{n}", "100") for n in ("elem_property_commit_50k", "budget_door_edit_10k")]
+TEST_TIMEOUT = 900  # seconds for one test run, building the 50k model included
 SCALE_LIMIT = {"columns": 8.0, "walls": 5.5}  # as asserted in crates/io/src/meshx.rs
 
 
@@ -58,14 +59,19 @@ def table(rows):
     return "\n".join(lines)
 
 
-def cargo(args, env=None):
-    p = subprocess.run(["cargo", "test", "--release", "--locked", *args], cwd=ROOT, capture_output=True,
-                       text=True, encoding="utf-8", errors="replace", env={**os.environ, **(env or {})})
+def cargo(args, env=None, timeout=None):
+    try:
+        p = subprocess.run(["cargo", "test", "--release", "--locked", *args], cwd=ROOT, capture_output=True,
+                           text=True, encoding="utf-8", errors="replace", timeout=timeout,
+                           env={**os.environ, **(env or {})})
+    except subprocess.TimeoutExpired as e:
+        return 124, str(e.stdout or "") + "\n" + str(e.stderr or "")
     return p.returncode, p.stdout + "\n" + p.stderr
 
 
 def main():
     n = int(sys.argv[sys.argv.index("--runs") + 1]) if "--runs" in sys.argv else 3
+    deadline = time.time() + 60 * float(os.environ.get("PERF_DEADLINE_MIN", "60"))
     headroom = float(os.environ.get("PERF_HEADROOM", "1.0"))
     ref = json.load(open(os.path.join(ROOT, "tools", "perf_ref.json"), encoding="utf-8"))["calib_secs"]
     for pkg in (APP, ["-p", "ddc-io", "--lib"]):
@@ -75,20 +81,27 @@ def main():
             return 1
     summary, bad = [], []
     runs, calibs = [], []
+    t0 = time.time()
     for i in range(n):
+        if i and time.time() > deadline:
+            bad.append(f"time budget used up: {i} of {n} runs done")
+            break
         merged = {}
-        for side, flt in PASSES:
-            code, out = cargo([*APP, "--", "--ignored", "--nocapture", "--test-threads=1", *flt],
-                              {"DDC_BENCH_SIDE": side})
-            if code:  # a budget test that asserts itself (property commit, door edit) or panics
-                bad.append(f"run {i + 1}, side {side}: cargo test exit {code}: "
-                           + "; ".join(re.findall(r"^(?:test \S+ \.\.\. FAILED|.*panicked at.*|\s+(?:property|door).*)$", out, re.M)[:4]))
-            merged.update(parse_budgets(out))
+        for name, side in BUDGETS:
+            code, out = cargo([*APP, "--", "--ignored", "--nocapture", "--exact", name], {"DDC_BENCH_SIDE": side},
+                              TEST_TIMEOUT)
+            got = parse_budgets(out)
+            merged.update(got)
             calibs += [float(x) for x in CALIB.findall(out)]
+            print(f"[{time.time() - t0:5.0f}s] run {i + 1} {name} side {side}: exit {code} "
+                  + " ".join(f"{k}={v[1] * 1e3:.3f}ms" for k, v in got.items()), flush=True)
+            if code:  # a test that asserts itself (property commit, door edit), panics or hangs
+                bad.append(f"run {i + 1} {name}: " + ("timeout" if code == 124 else f"exit {code}: "
+                           + "; ".join(re.findall(r"^.*panicked at.*$|^\s+(?:property|door).*$", out, re.M)[:3])))
         runs.append(merged)
     calib = statistics.median(calibs) if calibs else None
     rows, factor = judge(runs, ref, calib, headroom)
-    head = f"calib_cpu {calib:.4f} s (reference {ref}), machine factor {factor:.2f}, headroom {headroom}, runs {n}"
+    head = f"calib_cpu {calib} s (reference {ref}), machine factor {factor:.2f}, headroom {headroom}, runs {len(runs)}"
     summary += [head, table(rows)]
     bad += [f"{r[0]}: median {r[1]:.3f} ms over limit {r[2]:.3f} ms" for r in rows if not r[3]]
     if not rows:
@@ -96,8 +109,11 @@ def main():
     # superlinear checks: pass when most runs pass
     res = {}
     for i in range(n):
-        _, out = cargo(["-p", "ddc-io", "--lib", "--", "--ignored", "--nocapture", "scale_linearly"])
+        if i and time.time() > deadline:
+            break
+        _, out = cargo(["-p", "ddc-io", "--lib", "--", "--ignored", "--nocapture", "scale_linearly"], None, TEST_TIMEOUT)
         ratios = dict(RATIO.findall(out))
+        print(f"[{time.time() - t0:5.0f}s] scaling run {i + 1}: {ratios}", flush=True)
         for name, v in TEST.findall(out):
             res.setdefault(name, []).append((v == "ok", ratios))
     if not res:
