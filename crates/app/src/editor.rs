@@ -622,7 +622,6 @@ impl Editor {
         self.set_mode(Mode::Select);
         self.revision += 1;
         // a solid id of the old model may name another solid in this one
-        crate::solid_tools::select(None);
         crate::solid_tools::on_model_reset(self);
         crate::annot_text::on_model_reset();
         crate::shell::panels::browser::on_model_reset();
