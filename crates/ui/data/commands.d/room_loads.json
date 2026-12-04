@@ -1,0 +1,13 @@
+[
+ {
+  "id": "mep.room_loads",
+  "icon": "",
+  "mnemonic": null,
+  "shortcuts": [],
+  "tab": "systems",
+  "surfaces": [],
+  "stage": "Mx",
+  "group": "systems",
+  "once": true
+ }
+]
