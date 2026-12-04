@@ -45,6 +45,20 @@ fn stretch_delta(g: &Grip3, u: (f64, f64, f64), to: Vec3) -> f64 {
     dx * u.0 + dy * u.1 + dz * u.2
 }
 
+/// Hover text of a run grip.
+pub fn hint(g: &Grip3) -> Option<String> {
+    if g.target.cat != Cat::Mep {
+        return None;
+    }
+    let k = match g.role {
+        Role3::Ext(STRETCH_START | STRETCH_END) => "e3d.grip.mep_stretch",
+        Role3::Ext(MOVE) => "e3d.grip.mep_move",
+        Role3::Ext(_) => "e3d.grip.mep_vertex",
+        _ => return None,
+    };
+    Some(crate::tr(k, &[]))
+}
+
 fn kind(r: &Role3) -> Option<GripKind> {
     match r {
         Role3::Ext(MOVE) => Some(GripKind::Move),
@@ -230,6 +244,7 @@ mod tests {
         let (e, nb) = (before.points[before.points.len() - 1], before.points[before.points.len() - 2]);
         let leg = ((e.0 - nb.0).powi(2) + (e.1 - nb.1).powi(2) + (e.2 - nb.2).powi(2)).sqrt();
         assert!((st.value(st.pos) as f64 - leg).abs() < 1e-3, "{} vs {leg}", st.value(st.pos));
+        assert!(hint(&st).is_some_and(|h| h != "e3d.grip.mep_stretch"), "the grip has a hover text");
         let z0 = ed.elevation;
         let to = st.pos + u * 0.5;
         let g = st.clone();
