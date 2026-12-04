@@ -1,0 +1,475 @@
+{
+ "types": [
+  {
+   "id": "jp.wall.wood-frame-ext",
+   "kind": "wall",
+   "name": "Exterior wall, wood frame with siding",
+   "source": "typical-practice",
+   "basis": "Conventional wood frame, 105 mm columns",
+   "verified": false,
+   "confidence": "low",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "layers": [
+    {
+     "material": "Siding",
+     "thickness": 0.014
+    },
+    {
+     "material": "Air layer",
+     "thickness": 0.018
+    },
+    {
+     "material": "Sheathing board",
+     "thickness": 0.009
+    },
+    {
+     "material": "Column zone with insulation",
+     "thickness": 0.105
+    },
+    {
+     "material": "Gypsum board",
+     "thickness": 0.0125
+    }
+   ]
+  },
+  {
+   "id": "jp.wall.int-stud-partition",
+   "kind": "wall",
+   "name": "Interior partition, wood stud",
+   "source": "typical-practice",
+   "basis": "Stud partition with 12.5 mm board both sides",
+   "verified": false,
+   "confidence": "medium",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "layers": [
+    {
+     "material": "Gypsum board",
+     "thickness": 0.0125
+    },
+    {
+     "material": "Stud cavity",
+     "thickness": 0.0455
+    },
+    {
+     "material": "Gypsum board",
+     "thickness": 0.0125
+    }
+   ]
+  },
+  {
+   "id": "jp.slab.rc-slab-180",
+   "kind": "slab",
+   "name": "Reinforced concrete slab 180 mm",
+   "source": "typical-practice",
+   "basis": "Apartment floor slab, 180 mm",
+   "verified": false,
+   "confidence": "low",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "layers": [
+    {
+     "material": "Floor finish",
+     "thickness": 0.012
+    },
+    {
+     "material": "Mortar",
+     "thickness": 0.03
+    },
+    {
+     "material": "Reinforced concrete",
+     "thickness": 0.18
+    }
+   ]
+  },
+  {
+   "id": "jp.roof.tile-wood-roof",
+   "kind": "roof",
+   "name": "Roof tiles on wood roof frame",
+   "source": "typical-practice",
+   "basis": "Wood roof frame with tiles",
+   "verified": false,
+   "confidence": "low",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "layers": [
+    {
+     "material": "Roof tiles",
+     "thickness": 0.03
+    },
+    {
+     "material": "Waterproof underlay and board",
+     "thickness": 0.012
+    },
+    {
+     "material": "Rafter zone with insulation",
+     "thickness": 0.105
+    }
+   ]
+  },
+  {
+   "id": "jp.door.800x2000",
+   "kind": "door",
+   "name": "Room door 800 x 2000 mm",
+   "source": "typical-practice",
+   "basis": "Door leaf 800 x 2000 mm, common size",
+   "verified": false,
+   "confidence": "low",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "values": {
+    "width": 0.8,
+    "height": 2.0
+   },
+   "orig": {
+    "width": {
+     "value": 800,
+     "unit": "mm"
+    },
+    "height": {
+     "value": 2000,
+     "unit": "mm"
+    }
+   }
+  },
+  {
+   "id": "jp.door.900x2000",
+   "kind": "door",
+   "name": "Entry door 900 x 2000 mm",
+   "source": "typical-practice",
+   "basis": "Door leaf 800 x 2000 mm, common size",
+   "verified": false,
+   "confidence": "low",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "values": {
+    "width": 0.9,
+    "height": 2.0
+   },
+   "orig": {
+    "width": {
+     "value": 900,
+     "unit": "mm"
+    },
+    "height": {
+     "value": 2000,
+     "unit": "mm"
+    }
+   }
+  },
+  {
+   "id": "jp.window.1650x1100",
+   "kind": "window",
+   "name": "Sliding window 1650 x 1100 mm",
+   "source": "typical-practice",
+   "basis": "Typical sliding window sizes on a 910 mm module",
+   "verified": false,
+   "confidence": "low",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "values": {
+    "width": 1.65,
+    "height": 1.1,
+    "sill": 0.9
+   },
+   "orig": {
+    "width": {
+     "value": 1650,
+     "unit": "mm"
+    },
+    "height": {
+     "value": 1100,
+     "unit": "mm"
+    },
+    "sill": {
+     "value": 900,
+     "unit": "mm"
+    }
+   }
+  },
+  {
+   "id": "jp.window.1690x1370",
+   "kind": "window",
+   "name": "Sliding window 1690 x 1370 mm",
+   "source": "typical-practice",
+   "basis": "Typical sliding window sizes on a 910 mm module",
+   "verified": false,
+   "confidence": "low",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "values": {
+    "width": 1.69,
+    "height": 1.37,
+    "sill": 0.8
+   },
+   "orig": {
+    "width": {
+     "value": 1690,
+     "unit": "mm"
+    },
+    "height": {
+     "value": 1370,
+     "unit": "mm"
+    },
+    "sill": {
+     "value": 800,
+     "unit": "mm"
+    }
+   }
+  },
+  {
+   "id": "jp.stair.residential",
+   "kind": "stair",
+   "name": "Residential stair",
+   "source": "typical-practice",
+   "basis": "Building standard law, dwellings: rise up to 23 cm, tread from 15 cm, width from 75 cm",
+   "verified": false,
+   "confidence": "medium",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "values": {
+    "riser_max": 0.23,
+    "going_min": 0.15,
+    "width_min": 0.75
+   },
+   "orig": {
+    "riser_max": {
+     "value": 230,
+     "unit": "mm"
+    },
+    "going_min": {
+     "value": 150,
+     "unit": "mm"
+    },
+    "width_min": {
+     "value": 750,
+     "unit": "mm"
+    }
+   }
+  },
+  {
+   "id": "jp.pipe.sgp-15A",
+   "kind": "pipe",
+   "name": "Steel gas pipe 15A",
+   "source": "typical-practice",
+   "basis": "Steel pipe by A size, outside diameter of its standard",
+   "verified": false,
+   "confidence": "medium",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "designation": "15A",
+   "system": "jis_a",
+   "values": {
+    "od": 0.0217
+   },
+   "orig": {
+    "od": {
+     "value": 21.7,
+     "unit": "mm"
+    }
+   }
+  },
+  {
+   "id": "jp.pipe.sgp-25A",
+   "kind": "pipe",
+   "name": "Steel gas pipe 25A",
+   "source": "typical-practice",
+   "basis": "Steel pipe by A size, outside diameter of its standard",
+   "verified": false,
+   "confidence": "medium",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "designation": "25A",
+   "system": "jis_a",
+   "values": {
+    "od": 0.034
+   },
+   "orig": {
+    "od": {
+     "value": 34.0,
+     "unit": "mm"
+    }
+   }
+  },
+  {
+   "id": "jp.pipe.sgp-50A",
+   "kind": "pipe",
+   "name": "Steel gas pipe 50A",
+   "source": "typical-practice",
+   "basis": "Steel pipe by A size, outside diameter of its standard",
+   "verified": false,
+   "confidence": "medium",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "designation": "50A",
+   "system": "jis_a",
+   "values": {
+    "od": 0.0605
+   },
+   "orig": {
+    "od": {
+     "value": 60.5,
+     "unit": "mm"
+    }
+   }
+  },
+  {
+   "id": "jp.pipe.sgp-100A",
+   "kind": "pipe",
+   "name": "Steel gas pipe 100A",
+   "source": "typical-practice",
+   "basis": "Steel pipe by A size, outside diameter of its standard",
+   "verified": false,
+   "confidence": "medium",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "designation": "100A",
+   "system": "jis_a",
+   "values": {
+    "od": 0.1143
+   },
+   "orig": {
+    "od": {
+     "value": 114.3,
+     "unit": "mm"
+    }
+   }
+  },
+  {
+   "id": "jp.duct.round-100",
+   "kind": "duct",
+   "name": "Round duct 100 mm",
+   "source": "typical-practice",
+   "basis": "Preferred round duct series, 100 to 315 mm",
+   "verified": false,
+   "confidence": "medium",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "values": {
+    "diameter": 0.1
+   },
+   "orig": {
+    "diameter": {
+     "value": 100,
+     "unit": "mm"
+    }
+   }
+  },
+  {
+   "id": "jp.duct.round-160",
+   "kind": "duct",
+   "name": "Round duct 160 mm",
+   "source": "typical-practice",
+   "basis": "Preferred round duct series, 100 to 315 mm",
+   "verified": false,
+   "confidence": "medium",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "values": {
+    "diameter": 0.16
+   },
+   "orig": {
+    "diameter": {
+     "value": 160,
+     "unit": "mm"
+    }
+   }
+  },
+  {
+   "id": "jp.duct.round-250",
+   "kind": "duct",
+   "name": "Round duct 250 mm",
+   "source": "typical-practice",
+   "basis": "Preferred round duct series, 100 to 315 mm",
+   "verified": false,
+   "confidence": "medium",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "values": {
+    "diameter": 0.25
+   },
+   "orig": {
+    "diameter": {
+     "value": 250,
+     "unit": "mm"
+    }
+   }
+  },
+  {
+   "id": "jp.duct.round-315",
+   "kind": "duct",
+   "name": "Round duct 315 mm",
+   "source": "typical-practice",
+   "basis": "Preferred round duct series, 100 to 315 mm",
+   "verified": false,
+   "confidence": "medium",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "values": {
+    "diameter": 0.315
+   },
+   "orig": {
+    "diameter": {
+     "value": 315,
+     "unit": "mm"
+    }
+   }
+  },
+  {
+   "id": "jp.duct.rect-300x200",
+   "kind": "duct",
+   "name": "Rectangular duct 300 x 200 mm",
+   "source": "typical-practice",
+   "basis": "Rectangular duct sizes in 50 mm steps",
+   "verified": false,
+   "confidence": "low",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "values": {
+    "width": 0.3,
+    "height": 0.2
+   },
+   "orig": {
+    "width": {
+     "value": 300,
+     "unit": "mm"
+    },
+    "height": {
+     "value": 200,
+     "unit": "mm"
+    }
+   }
+  },
+  {
+   "id": "jp.duct.rect-400x200",
+   "kind": "duct",
+   "name": "Rectangular duct 400 x 200 mm",
+   "source": "typical-practice",
+   "basis": "Rectangular duct sizes in 50 mm steps",
+   "verified": false,
+   "confidence": "low",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "values": {
+    "width": 0.4,
+    "height": 0.2
+   },
+   "orig": {
+    "width": {
+     "value": 400,
+     "unit": "mm"
+    },
+    "height": {
+     "value": 200,
+     "unit": "mm"
+    }
+   }
+  },
+  {
+   "id": "jp.duct.rect-600x300",
+   "kind": "duct",
+   "name": "Rectangular duct 600 x 300 mm",
+   "source": "typical-practice",
+   "basis": "Rectangular duct sizes in 50 mm steps",
+   "verified": false,
+   "confidence": "low",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "values": {
+    "width": 0.6,
+    "height": 0.3
+   },
+   "orig": {
+    "width": {
+     "value": 600,
+     "unit": "mm"
+    },
+    "height": {
+     "value": 300,
+     "unit": "mm"
+    }
+   }
+  }
+ ]
+}

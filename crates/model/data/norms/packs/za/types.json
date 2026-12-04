@@ -1,0 +1,574 @@
+{
+ "types": [
+  {
+   "id": "za.wall.face-brick-cavity",
+   "kind": "wall",
+   "name": "Cavity wall, face brick and plastered brick",
+   "source": "typical-practice",
+   "basis": "Cavity wall, 270 mm overall",
+   "verified": false,
+   "confidence": "low",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "layers": [
+    {
+     "material": "Face brick",
+     "thickness": 0.11
+    },
+    {
+     "material": "Cavity",
+     "thickness": 0.05
+    },
+    {
+     "material": "Clay brick",
+     "thickness": 0.11
+    },
+    {
+     "material": "Plaster",
+     "thickness": 0.015
+    }
+   ]
+  },
+  {
+   "id": "za.wall.brick-220",
+   "kind": "wall",
+   "name": "Solid brick wall 220 mm, plastered",
+   "source": "typical-practice",
+   "basis": "Double-skin solid wall, 220 mm",
+   "verified": false,
+   "confidence": "low",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "layers": [
+    {
+     "material": "Plaster",
+     "thickness": 0.015
+    },
+    {
+     "material": "Clay brick",
+     "thickness": 0.22
+    },
+    {
+     "material": "Plaster",
+     "thickness": 0.015
+    }
+   ]
+  },
+  {
+   "id": "za.wall.int-brick-110",
+   "kind": "wall",
+   "name": "Interior wall, brick 110 mm, plastered",
+   "source": "typical-practice",
+   "basis": "Half-brick partition",
+   "verified": false,
+   "confidence": "medium",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "layers": [
+    {
+     "material": "Plaster",
+     "thickness": 0.015
+    },
+    {
+     "material": "Clay brick",
+     "thickness": 0.11
+    },
+    {
+     "material": "Plaster",
+     "thickness": 0.015
+    }
+   ]
+  },
+  {
+   "id": "za.slab.slab-on-ground-100",
+   "kind": "slab",
+   "name": "Concrete surface bed",
+   "source": "typical-practice",
+   "basis": "Concrete bed on compacted fill",
+   "verified": false,
+   "confidence": "low",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "layers": [
+    {
+     "material": "Concrete surface bed",
+     "thickness": 0.1
+    },
+    {
+     "material": "Compacted fill",
+     "thickness": 0.15
+    }
+   ]
+  },
+  {
+   "id": "za.roof.tile-truss",
+   "kind": "roof",
+   "name": "Concrete tile roof on trusses",
+   "source": "typical-practice",
+   "basis": "Timber trusses with concrete tiles",
+   "verified": false,
+   "confidence": "low",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "layers": [
+    {
+     "material": "Concrete roof tiles",
+     "thickness": 0.02
+    },
+    {
+     "material": "Battens",
+     "thickness": 0.04
+    },
+    {
+     "material": "Truss zone with insulation",
+     "thickness": 0.2
+    },
+    {
+     "material": "Ceiling board",
+     "thickness": 0.0065
+    }
+   ]
+  },
+  {
+   "id": "za.door.813x2032",
+   "kind": "door",
+   "name": "Internal door 813 x 2032 mm",
+   "source": "typical-practice",
+   "basis": "Standard door leaf 813 x 2032 mm",
+   "verified": false,
+   "confidence": "low",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "values": {
+    "width": 0.813,
+    "height": 2.032
+   },
+   "orig": {
+    "width": {
+     "value": 813,
+     "unit": "mm"
+    },
+    "height": {
+     "value": 2032,
+     "unit": "mm"
+    }
+   }
+  },
+  {
+   "id": "za.door.914x2032",
+   "kind": "door",
+   "name": "Entry door 914 x 2032 mm",
+   "source": "typical-practice",
+   "basis": "Standard door leaf 813 x 2032 mm",
+   "verified": false,
+   "confidence": "low",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "values": {
+    "width": 0.914,
+    "height": 2.032
+   },
+   "orig": {
+    "width": {
+     "value": 914,
+     "unit": "mm"
+    },
+    "height": {
+     "value": 2032,
+     "unit": "mm"
+    }
+   }
+  },
+  {
+   "id": "za.window.1200x1200",
+   "kind": "window",
+   "name": "Steel casement window 1200 x 1200 mm",
+   "source": "typical-practice",
+   "basis": "Typical window sizes",
+   "verified": false,
+   "confidence": "low",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "values": {
+    "width": 1.2,
+    "height": 1.2,
+    "sill": 1.0
+   },
+   "orig": {
+    "width": {
+     "value": 1200,
+     "unit": "mm"
+    },
+    "height": {
+     "value": 1200,
+     "unit": "mm"
+    },
+    "sill": {
+     "value": 1000,
+     "unit": "mm"
+    }
+   }
+  },
+  {
+   "id": "za.window.1500x1200",
+   "kind": "window",
+   "name": "Steel casement window 1500 x 1200 mm",
+   "source": "typical-practice",
+   "basis": "Typical window sizes",
+   "verified": false,
+   "confidence": "low",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "values": {
+    "width": 1.5,
+    "height": 1.2,
+    "sill": 1.0
+   },
+   "orig": {
+    "width": {
+     "value": 1500,
+     "unit": "mm"
+    },
+    "height": {
+     "value": 1200,
+     "unit": "mm"
+    },
+    "sill": {
+     "value": 1000,
+     "unit": "mm"
+    }
+   }
+  },
+  {
+   "id": "za.stair.dwelling",
+   "kind": "stair",
+   "name": "Dwelling stair",
+   "source": "typical-practice",
+   "basis": "National building regulations, dwellings: rise up to 200 mm, going from 250 mm",
+   "verified": false,
+   "confidence": "low",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "values": {
+    "riser_max": 0.2,
+    "going_min": 0.25
+   },
+   "orig": {
+    "riser_max": {
+     "value": 200,
+     "unit": "mm"
+    },
+    "going_min": {
+     "value": 250,
+     "unit": "mm"
+    }
+   }
+  },
+  {
+   "id": "za.pipe.steel-15",
+   "kind": "pipe",
+   "name": "Steel pipe DN 15",
+   "source": "typical-practice",
+   "basis": "Steel pipe, nominal diameter DN with its outside diameter",
+   "verified": false,
+   "confidence": "medium",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "designation": "DN 15",
+   "system": "dn",
+   "values": {
+    "od": 0.0213
+   },
+   "orig": {
+    "od": {
+     "value": 21.3,
+     "unit": "mm"
+    }
+   }
+  },
+  {
+   "id": "za.pipe.steel-25",
+   "kind": "pipe",
+   "name": "Steel pipe DN 25",
+   "source": "typical-practice",
+   "basis": "Steel pipe, nominal diameter DN with its outside diameter",
+   "verified": false,
+   "confidence": "medium",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "designation": "DN 25",
+   "system": "dn",
+   "values": {
+    "od": 0.0337
+   },
+   "orig": {
+    "od": {
+     "value": 33.7,
+     "unit": "mm"
+    }
+   }
+  },
+  {
+   "id": "za.pipe.steel-50",
+   "kind": "pipe",
+   "name": "Steel pipe DN 50",
+   "source": "typical-practice",
+   "basis": "Steel pipe, nominal diameter DN with its outside diameter",
+   "verified": false,
+   "confidence": "medium",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "designation": "DN 50",
+   "system": "dn",
+   "values": {
+    "od": 0.0603
+   },
+   "orig": {
+    "od": {
+     "value": 60.3,
+     "unit": "mm"
+    }
+   }
+  },
+  {
+   "id": "za.pipe.steel-100",
+   "kind": "pipe",
+   "name": "Steel pipe DN 100",
+   "source": "typical-practice",
+   "basis": "Steel pipe, nominal diameter DN with its outside diameter",
+   "verified": false,
+   "confidence": "medium",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "designation": "DN 100",
+   "system": "dn",
+   "values": {
+    "od": 0.1143
+   },
+   "orig": {
+    "od": {
+     "value": 114.3,
+     "unit": "mm"
+    }
+   }
+  },
+  {
+   "id": "za.pipe.copper-15",
+   "kind": "pipe",
+   "name": "Copper tube 15 mm",
+   "source": "typical-practice",
+   "basis": "Copper tube, outside diameter in mm",
+   "verified": false,
+   "confidence": "medium",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "designation": "15 mm",
+   "system": "metric_od",
+   "values": {
+    "od": 0.015
+   },
+   "orig": {
+    "od": {
+     "value": 15,
+     "unit": "mm"
+    }
+   }
+  },
+  {
+   "id": "za.pipe.copper-22",
+   "kind": "pipe",
+   "name": "Copper tube 22 mm",
+   "source": "typical-practice",
+   "basis": "Copper tube, outside diameter in mm",
+   "verified": false,
+   "confidence": "medium",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "designation": "22 mm",
+   "system": "metric_od",
+   "values": {
+    "od": 0.022
+   },
+   "orig": {
+    "od": {
+     "value": 22,
+     "unit": "mm"
+    }
+   }
+  },
+  {
+   "id": "za.pipe.copper-28",
+   "kind": "pipe",
+   "name": "Copper tube 28 mm",
+   "source": "typical-practice",
+   "basis": "Copper tube, outside diameter in mm",
+   "verified": false,
+   "confidence": "medium",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "designation": "28 mm",
+   "system": "metric_od",
+   "values": {
+    "od": 0.028
+   },
+   "orig": {
+    "od": {
+     "value": 28,
+     "unit": "mm"
+    }
+   }
+  },
+  {
+   "id": "za.pipe.soil-110",
+   "kind": "pipe",
+   "name": "Soil pipe 110 mm",
+   "source": "typical-practice",
+   "basis": "Plastic soil pipe, 110 mm outside diameter",
+   "verified": false,
+   "confidence": "medium",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "designation": "110 mm",
+   "system": "metric_od",
+   "values": {
+    "od": 0.11
+   },
+   "orig": {
+    "od": {
+     "value": 110,
+     "unit": "mm"
+    }
+   }
+  },
+  {
+   "id": "za.duct.round-100",
+   "kind": "duct",
+   "name": "Round duct 100 mm",
+   "source": "typical-practice",
+   "basis": "Preferred round duct series, 100 to 315 mm",
+   "verified": false,
+   "confidence": "medium",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "values": {
+    "diameter": 0.1
+   },
+   "orig": {
+    "diameter": {
+     "value": 100,
+     "unit": "mm"
+    }
+   }
+  },
+  {
+   "id": "za.duct.round-160",
+   "kind": "duct",
+   "name": "Round duct 160 mm",
+   "source": "typical-practice",
+   "basis": "Preferred round duct series, 100 to 315 mm",
+   "verified": false,
+   "confidence": "medium",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "values": {
+    "diameter": 0.16
+   },
+   "orig": {
+    "diameter": {
+     "value": 160,
+     "unit": "mm"
+    }
+   }
+  },
+  {
+   "id": "za.duct.round-250",
+   "kind": "duct",
+   "name": "Round duct 250 mm",
+   "source": "typical-practice",
+   "basis": "Preferred round duct series, 100 to 315 mm",
+   "verified": false,
+   "confidence": "medium",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "values": {
+    "diameter": 0.25
+   },
+   "orig": {
+    "diameter": {
+     "value": 250,
+     "unit": "mm"
+    }
+   }
+  },
+  {
+   "id": "za.duct.round-315",
+   "kind": "duct",
+   "name": "Round duct 315 mm",
+   "source": "typical-practice",
+   "basis": "Preferred round duct series, 100 to 315 mm",
+   "verified": false,
+   "confidence": "medium",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "values": {
+    "diameter": 0.315
+   },
+   "orig": {
+    "diameter": {
+     "value": 315,
+     "unit": "mm"
+    }
+   }
+  },
+  {
+   "id": "za.duct.rect-300x200",
+   "kind": "duct",
+   "name": "Rectangular duct 300 x 200 mm",
+   "source": "typical-practice",
+   "basis": "Rectangular duct sizes in 50 mm steps",
+   "verified": false,
+   "confidence": "low",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "values": {
+    "width": 0.3,
+    "height": 0.2
+   },
+   "orig": {
+    "width": {
+     "value": 300,
+     "unit": "mm"
+    },
+    "height": {
+     "value": 200,
+     "unit": "mm"
+    }
+   }
+  },
+  {
+   "id": "za.duct.rect-400x200",
+   "kind": "duct",
+   "name": "Rectangular duct 400 x 200 mm",
+   "source": "typical-practice",
+   "basis": "Rectangular duct sizes in 50 mm steps",
+   "verified": false,
+   "confidence": "low",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "values": {
+    "width": 0.4,
+    "height": 0.2
+   },
+   "orig": {
+    "width": {
+     "value": 400,
+     "unit": "mm"
+    },
+    "height": {
+     "value": 200,
+     "unit": "mm"
+    }
+   }
+  },
+  {
+   "id": "za.duct.rect-600x300",
+   "kind": "duct",
+   "name": "Rectangular duct 600 x 300 mm",
+   "source": "typical-practice",
+   "basis": "Rectangular duct sizes in 50 mm steps",
+   "verified": false,
+   "confidence": "low",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "values": {
+    "width": 0.6,
+    "height": 0.3
+   },
+   "orig": {
+    "width": {
+     "value": 600,
+     "unit": "mm"
+    },
+    "height": {
+     "value": 300,
+     "unit": "mm"
+    }
+   }
+  }
+ ]
+}
