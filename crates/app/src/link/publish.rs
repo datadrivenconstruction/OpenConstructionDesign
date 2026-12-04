@@ -384,12 +384,16 @@ pub(super) fn parts(ed: &mut Editor, steps: &mut Vec<Value>, notes: &mut Vec<Val
     let mut glb_of: HashMap<(String, i64), (String, Body)> = HashMap::new();
     let mut geo = GeoMap::new();
     let mut meas = MeasureMap::new();
+    let book = ed.model.contract_keys().map_err(|e| internal(e.to_string()))?;
     for ((table, id), body) in bodies {
         if !body.usable() {
             notes.push(json!({"step": "geometry", "what": format!("{table} {id}: no usable triangles")}));
             continue;
         }
-        let (key, _) = ed.model.ensure_element_key(&table, id).map_err(|e| internal(format!("{table} {id}: {e}")))?;
+        let key = match book.get(&(table.clone(), id)) {
+            Some(k) => k.clone(),
+            None => ed.model.ensure_element_key(&table, id).map_err(|e| internal(format!("{table} {id}: {e}")))?.0,
+        };
         meas.insert((table.clone(), id), measure_body(&body.positions, &body.tris));
         geo.insert((table.clone(), id), Geo { bbox: body.bbox(), hash: glb::geometry_hash(&body.positions, &body.tris) });
         glb_of.insert((table, id), (key, body));

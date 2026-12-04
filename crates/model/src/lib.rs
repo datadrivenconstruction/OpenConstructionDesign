@@ -481,7 +481,7 @@ pub use modify::{
     path_preview, surface_preview, GridDiv, PathCount, PatternFace, PatternPlacement,
     PatternPreview, SurfaceUp,
 };
-pub use keys::{minted_key, KeySource, KEY_PROP, MINTED_PROP};
+pub use keys::{contract_key, minted_key, KeySource, KEY_PROP, MINTED_PROP};
 pub use ops::Snapshots;
 pub use ops_apply::{ref_table, OptionApplyError, Receipt, Rejection, WorkerCopy};
 pub use options::{AcceptReport, DesignOption, HiddenByOption, OptionSet};

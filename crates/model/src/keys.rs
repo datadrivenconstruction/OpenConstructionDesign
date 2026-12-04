@@ -68,6 +68,62 @@ impl Model {
     }
 }
 
+/// `raw` as a key of the revision contract (`^[A-Za-z0-9_$][A-Za-z0-9._#/:$-]*$`, at most 255
+/// characters): other characters become `_`, a bad first character gets a `_` before it. A key
+/// that is already valid stays as it is.
+pub fn contract_key(raw: &str) -> String {
+    let ok = |c: char| c.is_ascii_alphanumeric() || "._#/:-$".contains(c);
+    let mut out: String = raw.chars().map(|c| if ok(c) { c } else { '_' }).collect();
+    if !out.chars().next().is_some_and(|f| f.is_ascii_alphanumeric() || f == '_' || f == '$') {
+        out.insert(0, '_');
+    }
+    out.truncate(255);
+    out
+}
+
+impl Model {
+    /// The keys of [`Model::element_keys`] in contract form (see [`contract_key`]) and unique.
+    /// Elements are taken by (table, id). The first with a valid key keeps it; every other one
+    /// is made valid, and where that clashes it gets `-r<recipe>` (the recipe that made it) or
+    /// `-<table><id>`, and a counter if that still clashes. Names and labels are never touched.
+    pub fn contract_keys(&self) -> Result<HashMap<(String, i64), String>, Error> {
+        let raw = self.element_keys()?;
+        let mut order: Vec<&(String, i64)> = raw.keys().collect();
+        order.sort();
+        let mut used: std::collections::HashSet<String> = std::collections::HashSet::new();
+        let mut out = HashMap::with_capacity(raw.len());
+        for k in &order {
+            let r = &raw[*k];
+            if contract_key(r) == *r && used.insert(r.clone()) {
+                out.insert((*k).clone(), r.clone());
+            }
+        }
+        for k in &order {
+            if out.contains_key(*k) {
+                continue;
+            }
+            let base = contract_key(&raw[*k]);
+            let mut key = base.clone();
+            if used.contains(&key) {
+                let tail = match self.recipe_of(&k.0, k.1)? {
+                    Some((rid, _)) => format!("-r{rid}"),
+                    None => format!("-{}{}", k.0, k.1),
+                };
+                let stem: String = base.chars().take(255usize.saturating_sub(tail.len() + 8)).collect();
+                key = format!("{stem}{tail}");
+                let mut n = 2;
+                while used.contains(&key) {
+                    key = format!("{stem}{tail}-{n}");
+                    n += 1;
+                }
+            }
+            used.insert(key.clone());
+            out.insert((*k).clone(), key);
+        }
+        Ok(out)
+    }
+}
+
 /// The key [`Model::ensure_element_key`] mints for element `id` of `kind`: derived from both,
 /// so a view that cannot write (or has not yet) names the element as the next export will.
 pub fn minted_key(kind: &str, id: i64) -> String {
@@ -195,5 +251,38 @@ mod tests {
         for w in &walls {
             assert_eq!(all.get(&("wall".to_string(), *w)), m.element_key("wall", *w).unwrap().map(|k| k.0).as_ref());
         }
+    }
+
+    #[test]
+    fn contract_keys_are_valid_unique_and_leave_valid_keys_alone() {
+        let mut m = Model::open(":memory:").unwrap();
+        let lv = m.add_level("L1", 0.0).unwrap();
+        let t = m.add_wall_type("w", &[LayerSpec { material: "brick".into(), thickness: 0.2 }]).unwrap();
+        let mut ids = vec![];
+        for i in 0..6 {
+            let w = WallSpec { a: (0.0, f64::from(i)), b: (5.0, f64::from(i)), level: lv, base_offset: 0.0, height: 3.0, wall_type: t, offset0: None };
+            ids.push(m.add_wall(&w).unwrap());
+        }
+        for (id, k) in ids.iter().zip(["Stone base", "Batten", "Batten", "b1/s01/wall/0", "Stone_base", "-Äx"]) {
+            m.set_prop("wall", *id, KEY_PROP, Some((Value::Text(k.into()), ""))).unwrap();
+        }
+        let book = m.contract_keys().unwrap();
+        let got: Vec<&str> = ids.iter().map(|id| book[&("wall".to_string(), *id)].as_str()).collect();
+        // valid keys are kept (the first of two equal ones), the others are made valid and apart
+        assert_eq!(got[1], "Batten");
+        assert_eq!(got[3], "b1/s01/wall/0");
+        assert_eq!(got[4], "Stone_base");
+        assert_eq!(got[0], format!("Stone_base-wall{}", ids[0]));
+        assert_eq!(got[2], format!("Batten-wall{}", ids[2]));
+        assert_eq!(got[5], "_-_x");
+        let mut u = got.clone();
+        u.sort();
+        u.dedup();
+        assert_eq!(u.len(), 6);
+        assert!(got.iter().all(|k| contract_key(k) == *k));
+        // the stored key, which the user can read, is not changed
+        assert_eq!(m.element_key("wall", ids[0]).unwrap().unwrap().0, "Stone base");
+        // a long key stays within the limit
+        assert_eq!(contract_key(&"a b".repeat(200)).len(), 255);
     }
 }

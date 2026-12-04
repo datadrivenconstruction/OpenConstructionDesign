@@ -425,13 +425,16 @@ fn props_json(
     Ok(if o.is_empty() { None } else { Some(serde_json::Value::Object(o).to_string()) })
 }
 
-fn key_of(m: &mut Model, table: &str, cat: &str, id: i64) -> Result<String, String> {
-    if let Some((k, _)) = m.element_key(table, id).map_err(err)? {
-        return Ok(k);
+/// Contract keys of the keyed elements (see `Model::contract_keys`).
+type Book = HashMap<(String, i64), String>;
+
+fn key_of(m: &mut Model, book: &Book, table: &str, cat: &str, id: i64) -> Result<String, String> {
+    if let Some(k) = book.get(&(table.to_string(), id)) {
+        return Ok(k.clone());
     }
     if cat != table {
-        if let Some((k, _)) = m.element_key(cat, id).map_err(err)? {
-            return Ok(k);
+        if let Some(k) = book.get(&(cat.to_string(), id)) {
+            return Ok(k.clone());
         }
     }
     Ok(m.ensure_element_key(table, id).map_err(err)?.0)
@@ -450,6 +453,7 @@ pub fn collect(m: &mut Model, geo: &GeoMap) -> Result<Collected, String> {
 /// from the density of its material.
 pub fn collect_with(m: &mut Model, geo: &GeoMap, meas: &MeasureMap) -> Result<Collected, String> {
     let mut out = Collected::default();
+    let book = m.contract_keys().map_err(err)?;
     let levels: HashMap<i64, (String, f64)> =
         m.level_list().map_err(err)?.into_iter().map(|(id, n, z)| (id, (n, z))).collect();
     let mut rooms: HashMap<i64, Vec<(String, Vec<Vec<(f64, f64)>>)>> = HashMap::new();
@@ -488,7 +492,7 @@ pub fn collect_with(m: &mut Model, geo: &GeoMap, meas: &MeasureMap) -> Result<Co
             let level = v[1].clone();
             let storey = i(&level).and_then(|l| levels.get(&l)).map(|l| l.0.clone());
             let elev = i(&level).and_then(|l| levels.get(&l)).map_or(0.0, |l| l.1);
-            let key = key_of(m, sp.table, sp.cat, id)?;
+            let key = key_of(m, &book, sp.table, sp.cat, id)?;
             let tname = s(&v[3]).unwrap_or_default();
             let mut name = s(&v[2]).unwrap_or_else(|| tname.clone());
             let (mut etype, mut ifc) = (sp.etype.to_string(), sp.ifc.to_string());
@@ -674,7 +678,7 @@ pub fn collect_with(m: &mut Model, geo: &GeoMap, meas: &MeasureMap) -> Result<Co
             if filled.contains(&r.id) {
                 continue;
             }
-            let key = key_of(m, "comp", "component", r.id)?;
+            let key = key_of(m, &book, "comp", "component", r.id)?;
             let q = qty.get(&r.id);
             let storey = levels.get(&r.level).map(|l| l.0.clone());
             let ifc = if r.ifc_class.starts_with("Ifc") && r.ifc_class.chars().all(|c| c.is_ascii_alphabetic()) {
@@ -755,7 +759,7 @@ pub fn collect_with(m: &mut Model, geo: &GeoMap, meas: &MeasureMap) -> Result<Co
                     ([0.0; 6], GEOMETRY_NONE.to_string(), None)
                 }
             };
-            let key = key_of(m, "rebar_set", "rebar_set", st.set)?;
+            let key = key_of(m, &book, "rebar_set", "rebar_set", st.set)?;
             let area = std::f64::consts::PI * st.d * st.d / 4.0;
             let mut props = props_json(m, &prov, "rebar_set", "rebar_set", st.set, &[])?
                 .and_then(|p| serde_json::from_str::<serde_json::Map<String, serde_json::Value>>(&p).ok())

@@ -33,13 +33,13 @@ fn door_of(ed: &Editor) -> impl Fn(i64) -> &'static str + '_ {
 pub fn keys_of_selection(ed: &Editor) -> Vec<String> {
     let door = door_of(ed);
     let mut seen = HashSet::new();
+    let Ok(book) = ed.model.contract_keys() else { return vec![] };
     ed.selection
         .iter()
         .filter_map(|s| key_of_sel(*s, &door))
-        .filter_map(|k| match ed.model.element_key(k.table(), k.id) {
-            Ok(Some((key, _))) => Some(key),
-            Ok(None) => Some(ddc_model::minted_key(k.table(), k.id)),
-            Err(_) => None,
+        .map(|k| match book.get(&(k.table().to_string(), k.id)) {
+            Some(key) => key.clone(),
+            None => ddc_model::minted_key(k.table(), k.id),
         })
         .filter(|k| seen.insert(k.clone()))
         .collect()
@@ -72,7 +72,7 @@ pub fn select_keys(ed: &mut Editor, keys: &[String]) -> Result<usize, String> {
     let want: HashSet<&str> = keys.iter().map(String::as_str).collect();
     let sel_in = |table: &str, id: i64| CATS.iter().find(|c| table_of(c) == table).and_then(|cat| sel_of(Key { cat: *cat, id }));
     let mut found: Vec<(String, Sel)> = vec![];
-    let stored = ed.model.element_keys().map_err(|e| e.to_string())?;
+    let stored = ed.model.contract_keys().map_err(|e| e.to_string())?;
     for ((table, id), key) in &stored {
         if want.contains(key.as_str()) {
             if let Some(s) = sel_in(table, *id) {
