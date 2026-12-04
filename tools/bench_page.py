@@ -60,6 +60,8 @@ def cell(t):
         return '<td class="nr" title="not run">n/r</td>'
     cls = "ok" if t["solved"] else ("part" if t["checks_passed"] else "bad")
     mark = "solved" if t["solved"] else f'{t["checks_passed"]}/{t["checks_total"]}'
+    if not t.get("complete", True):
+        mark += "*"
     tip = "; ".join(f'{c["name"]}: expected {c["expected"]}, measured {c["measured"]}' for c in t.get("failed_checks", []))
     return f'<td class="{cls}" title="{e(tip)}">{e(mark)}</td>'
 
@@ -75,7 +77,7 @@ def table(runs):
         for r in runs:
             t = next((t for t in r["tasks"] if t["id"] == tid), None)
             cells.append(cell(t) if t else '<td class="nr">-</td>')
-        rows.append(f'<tr><th scope="row">{e(tid)} <small>v{e(meta["version"])} · {e(meta["category"])} · {e(meta["size"])}</small></th>{"".join(cells)}</tr>')
+        rows.append(f'<tr><th scope="row">{e(tid)} <small>v{e(meta["version"])} · {e(meta.get("discipline", ""))} · level {e(meta.get("difficulty", ""))}</small></th>{"".join(cells)}</tr>')
     summ = []
     for label, f in (
         ("Tasks solved fully", lambda s: f'{s["solved_fully"]} of {s["ran"]}'),
@@ -83,6 +85,7 @@ def table(runs):
         ("Cost per task (USD)", lambda s: usd(s["usd_per_task"])),
         ("Tool refusals", lambda s: s.get("refusals_total", 0)),
         ("Not run", lambda s: s["not_run"]),
+        ("Checks not scored (N/A or not implemented)", lambda s: s.get("checks_na", 0) + s.get("checks_not_implemented", 0)),
     ):
         summ.append(f'<tr><th scope="row">{e(label)}</th>' + "".join(f"<td>{e(f(r['summary']))}</td>" for r in runs) + "</tr>")
     return (
@@ -115,7 +118,7 @@ def page(results):
         parts.append(
             f'<section><h2>Task set {e(ts["name"])}, {e(ts["tasks"])} tasks</h2>'
             f'<p class="note">Editor commit {e(commit)}, task-set hash {e(h[:12])}. Models in alphabetical order, not ranked. '
-            "Each cell is solved or checks passed; hover for the failed checks.</p>" + table(runs) + "</section>"
+            "Each cell is solved or checks passed; * marks a task with checks the runner cannot make yet. Hover for the failed checks.</p>" + table(runs) + "</section>"
         )
     if not parts:
         parts.append("<p>No model runs yet.</p>")

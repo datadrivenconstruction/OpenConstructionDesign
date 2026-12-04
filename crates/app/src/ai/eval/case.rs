@@ -29,6 +29,9 @@ pub struct Case {
     /// AI policy keys the person would have set (consents), as the editor stores them.
     #[serde(default)]
     pub policy: BTreeMap<String, String>,
+    /// Folder name of the norm pack the task is set in; `norm_pack` checks read it.
+    #[serde(default)]
+    pub country: Option<String>,
     #[serde(default)]
     pub oracle: Oracles,
 }
@@ -66,6 +69,17 @@ pub struct Oracles {
     pub receipt: Vec<ReceiptO>,
     pub ifc: Option<IfcO>,
     pub checks: Option<ChecksO>,
+    /// Checks of the benchmark task format: `kind` is the family, `op` the operation.
+    #[serde(default)]
+    pub new: Vec<NewO>,
+}
+
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+pub struct NewO {
+    pub kind: String,
+    pub op: String,
+    #[serde(flatten)]
+    pub p: Map<String, J>,
 }
 
 /// Elements matching a query of the search language, counted within `min..=max`.

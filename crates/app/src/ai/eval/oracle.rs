@@ -35,6 +35,10 @@ pub struct EvalCx<'a> {
 pub trait Oracle {
     fn name(&self) -> String;
     fn check(&self, cx: &EvalCx) -> OracleResult;
+    /// `Some` when the check is not scored (see `Skipped`); `check` is then not called.
+    fn skip(&self, _cx: &EvalCx) -> Option<(&'static str, String)> {
+        None
+    }
 }
 
 pub fn result(name: &str, expected: String, measured: String, pass: bool) -> OracleResult {
@@ -240,10 +244,23 @@ pub fn build_oracles(case: &Case) -> Vec<Box<dyn Oracle>> {
     if let Some(c) = &o.checks {
         v.push(Box::new(Checks(c.clone())));
     }
+    v.extend(o.new.iter().map(|n| super::new_oracles::build(n, case.country.as_deref())));
     v
 }
 
 /// Runs every oracle of the case against the model.
 pub fn evaluate(case: &Case, cx: &EvalCx) -> Vec<OracleResult> {
-    build_oracles(case).iter().map(|o| o.check(cx)).collect()
+    evaluate_full(case, cx).0
+}
+
+/// The scored results and the checks left out of the score, with the reason.
+pub fn evaluate_full(case: &Case, cx: &EvalCx) -> (Vec<OracleResult>, Vec<super::metrics::Skipped>) {
+    let (mut done, mut skipped) = (vec![], vec![]);
+    for o in build_oracles(case) {
+        match o.skip(cx) {
+            Some((kind, why)) => skipped.push(super::metrics::Skipped { name: o.name(), kind: kind.to_string(), why }),
+            None => done.push(o.check(cx)),
+        }
+    }
+    (done, skipped)
 }

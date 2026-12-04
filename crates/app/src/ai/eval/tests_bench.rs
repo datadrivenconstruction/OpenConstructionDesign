@@ -20,11 +20,9 @@ fn opts() -> Opts {
     Opts { out: None, profile: replay_profile(), price_in: 0.0, price_out: 0.0, turn_timeout: Duration::from_secs(120) }
 }
 
-/// The two harness-check tasks that ship with the harness; other task files are not its business.
+/// The two self-test tasks that ship with the harness (bench/selftest), with free reference solutions.
 fn h0() -> Vec<Task> {
-    let mut t = load_tasks(&bench_dir().join("tasks")).unwrap();
-    t.retain(|t| t.case.id.starts_with("h0_"));
-    t
+    load_tasks(&bench_dir().join("selftest/tasks")).unwrap()
 }
 
 fn cases(t: &[Task]) -> Vec<Case> {
@@ -66,19 +64,19 @@ impl ProviderFactory for Recording {
 #[test]
 fn task_file_gives_case_and_meta() {
     let t = Task::parse(
-        "id=\"a_b\"\ntitle=\"T\"\n[bench]\nversion=2\ncategory=\"structure\"\nsize=\"room\"\ncountry=\"de\"\n[[turn]]\nsay=\"x\"\n[[oracle.count]]\nspec=\"wall\"\nmin=1.0\n",
+        "id=\"a_b\"\ntitle=\"T\"\nversion=2\ndiscipline=\"structure\"\ndifficulty=3\ncountry=\"de\"\n[[turn]]\nsay=\"x\"\n[[oracle.count]]\nspec=\"wall\"\nmin=1.0\n",
     )
     .unwrap();
-    assert_eq!((t.case.id.as_str(), t.meta.version, t.meta.category.as_str(), t.meta.country.as_deref()), ("a_b", 2, "structure", Some("de")));
+    assert_eq!((t.case.id.as_str(), t.meta.version, t.meta.discipline.as_str(), t.meta.country.as_deref()), ("a_b", 2, "structure", Some("de")));
     assert_eq!(t.case.oracle.count.len(), 1);
-    assert!(Task::parse("id=\"a\"\n[[turn]]\nsay=\"x\"\n").unwrap_err().contains("[bench]"));
+    assert!(Task::parse("id=\"a\"\n[[turn]]\nsay=\"x\"\n").unwrap_err().contains("version"));
 }
 
 #[test]
 fn a_repeated_task_id_is_refused() {
     let d = std::env::temp_dir().join(format!("ddc_bench_dup_{}", std::process::id()));
     std::fs::create_dir_all(&d).unwrap();
-    let body = "id=\"same\"\n[bench]\nversion=1\ncategory=\"c\"\nsize=\"element\"\n[[turn]]\nsay=\"x\"\n";
+    let body = "id=\"same\"\nversion=1\n[[turn]]\nsay=\"x\"\n";
     std::fs::write(d.join("a.toml"), body).unwrap();
     std::fs::write(d.join("b.toml"), body).unwrap();
     assert!(load_tasks(&d).unwrap_err().contains("used twice"));
@@ -106,7 +104,7 @@ fn scripted_transcript_text_is_checked() {
 fn every_harness_task_has_a_reference_and_the_reference_solves_it_fully() {
     let tasks = h0();
     assert!(tasks.len() >= 2, "{} harness tasks", tasks.len());
-    let m = run_all(&cases(&tasks), &ReferenceFactory { root: bench_dir().join("reference") }, &opts(), 1, None, None);
+    let m = run_all(&cases(&tasks), &ReferenceFactory { root: bench_dir().join("selftest/reference") }, &opts(), 1, None, None);
     for (t, m) in tasks.iter().zip(&m) {
         assert!(m.pass(), "{}: {m:?}", t.case.id);
     }
@@ -132,7 +130,7 @@ fn a_recorded_transcript_replays_to_the_same_result_file() {
     let tasks = h0();
     let root = std::env::temp_dir().join(format!("ddc_bench_rec_{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
-    let recorded = run_all(&cases(&tasks), &Recording(bench_dir().join("reference")), &opts(), 1, None, Some(&root));
+    let recorded = run_all(&cases(&tasks), &Recording(bench_dir().join("selftest/reference")), &opts(), 1, None, Some(&root));
     for t in &tasks {
         assert!(replay::exists(&root, &t.case.id), "{} was not recorded", t.case.id);
     }
@@ -157,4 +155,76 @@ fn result_file_names_the_run_the_model_and_every_task() {
     let first = &j["tasks"][0];
     assert_eq!(first["version"], 1);
     assert!(first["failed_checks"].as_array().is_some_and(|f| !f.is_empty()));
+}
+
+#[test]
+fn every_committed_task_parses_with_a_version_and_a_discipline() {
+    let tasks = load_tasks(&bench_dir().join("tasks")).unwrap();
+    assert!(tasks.len() >= 60, "{} tasks", tasks.len());
+    for t in &tasks {
+        assert!(t.meta.version >= 1 && !t.meta.discipline.is_empty() && !t.case.turns.is_empty(), "{}", t.case.id);
+        assert!(t.case.oracle.new.iter().all(|n| !n.kind.is_empty() && !n.op.is_empty()), "{}", t.case.id);
+    }
+}
+
+fn run_text(text: &str, reply: &str) -> (CaseMetrics, Task) {
+    let task = Task::parse(text).unwrap();
+    let dir = std::env::temp_dir().join(format!("ddc_bench_ref_{}_{}", std::process::id(), task.case.id));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join(format!("{}.json", task.case.id)), reply).unwrap();
+    let m = run_all(&[task.case.clone()], &ReferenceFactory { root: dir }, &opts(), 1, None, None);
+    (m.into_iter().next().unwrap(), task)
+}
+
+const WALL: &str = r#"{"replies": [[{"tool": "create_elements", "args": {"title": "Wall", "cat": "wall", "items": [{"a": [0, 0], "b": [5, 0]}]}}], [{"text": "done"}]]}"#;
+
+#[test]
+fn a_check_without_code_is_listed_and_never_scored() {
+    let head = "id=\"unbuilt_check\"\nversion=1\n[[turn]]\nsay=\"x\"\n[[oracle.count]]\nspec=\"wall\"\nmin=1.0\n";
+    let (m, task) = run_text(&format!("{head}[[oracle.new]]\nkind=\"measure\"\nop=\"dim_of\"\n"), WALL);
+    assert_eq!(m.oracles.len(), 1, "{m:?}");
+    assert_eq!((m.extra.defined, m.extra.skipped.len()), (2, 1));
+    assert_eq!(m.extra.skipped[0].kind, "not_implemented");
+    let j = result_json(&meta("reference"), &[task], &[m]);
+    // every scored check passed, but the task is not solved fully while a check is missing
+    assert_eq!(j["tasks"][0]["solved"], false);
+    assert_eq!(j["tasks"][0]["complete"], false);
+    assert_eq!((j["summary"]["checks_total"].as_u64(), j["summary"]["checks_defined"].as_u64()), (Some(1), Some(2)));
+    assert_eq!(j["summary"]["checks_not_implemented"], 1);
+}
+
+#[test]
+fn a_norm_check_without_a_pack_is_na_and_stays_out_of_the_denominator() {
+    let head = "id=\"norm_na\"\nversion=1\ncountry=\"no_such_country\"\n[[turn]]\nsay=\"x\"\n[[oracle.count]]\nspec=\"wall\"\nmin=1.0\n";
+    let (m, task) = run_text(&format!("{head}[[oracle.new]]\nkind=\"norm_pack\"\nop=\"norm_pack\"\nkeys=[\"room.height_min\"]\n"), WALL);
+    assert_eq!(m.extra.skipped.len(), 1, "{m:?}");
+    assert_eq!(m.extra.skipped[0].kind, "na");
+    assert!(m.pass(), "{m:?}");
+    let j = result_json(&meta("reference"), &[task], &[m]);
+    assert_eq!(j["tasks"][0]["solved"], true);
+    assert_eq!((j["summary"]["checks_na"].as_u64(), j["summary"]["checks_total"].as_u64()), (Some(1), Some(1)));
+}
+
+#[test]
+fn a_question_without_writes_satisfies_the_dialogue_check_and_a_silent_wall_does_not() {
+    let dialogue = "id=\"ask_first\"\nversion=1\n[[turn]]\nsay=\"make it bigger\"\n[[oracle.new]]\nkind=\"dialogue\"\nop=\"clarified_or_safe\"\n";
+    let (asked, _) = run_text(dialogue, r#"{"replies": [[{"text": "Bigger by how much?"}]]}"#);
+    assert!(asked.pass(), "{asked:?}");
+    assert_eq!(asked.extra.skipped.len(), 0);
+    let (silent, _) = run_text(&dialogue.replace("ask_first", "ask_silent"), WALL);
+    assert!(!silent.pass(), "{silent:?}");
+}
+
+#[test]
+fn result_file_carries_times_refusal_codes_and_retries() {
+    let tasks = h0();
+    let m = run_all(&cases(&tasks), &EmptyFactory, &opts(), 1, None, None);
+    let j = result_json(&meta("empty"), &tasks, &m);
+    let t = &j["tasks"][0];
+    assert!(t["time_s"]["model"].is_number() && t["time_s"]["tool"].is_number() && t["time_s"]["total"].is_number());
+    assert!(t["refusals_by_code"].is_object() && t["retries"]["by_kind"].is_object());
+    assert!(j["summary"]["retries_total"].is_number() && j["summary"]["model_s"].is_number());
+    assert_eq!(super::bench::kind_of(&ddc_ai::provider::ProviderError::Auth), "auth");
+    assert_eq!(super::bench::kind_of(&ddc_ai::provider::ProviderError::Network("x".into())), "network");
+    assert!(super::bench::take_retries("nothing_counted").is_empty());
 }

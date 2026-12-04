@@ -90,6 +90,8 @@ jobs:
       - run: python tools/readme_paths.py
       - run: python tools/test_known_tests.py
       - run: python tools/test_bench_page.py
+      - run: python -m unittest discover -s ocd_bench/tests -t .
+        working-directory: bench
       - run: python tools/test_ci_skip.py
       - run: python tools/test_preview_tag.py
       - run: python tools/test_set_version.py

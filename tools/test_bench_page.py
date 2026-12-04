@@ -16,7 +16,7 @@ SCHEMA = next(d for d in (os.path.join(HERE, "..", "bench", "schema"), os.path.j
 
 
 def task(i, solved, cp, ct, status="pass"):
-    return {"id": i, "version": 1, "category": "structure", "size": "room", "country": None, "status": status,
+    return {"id": i, "version": 1, "discipline": "structure", "difficulty": 2, "country": None, "complete": True, "status": status,
             "solved": solved, "checks_passed": cp, "checks_total": ct, "usd": 0.01,
             "failed_checks": [] if solved else [{"name": "count wall", "expected": ">= 4", "measured": "<x>"}]}
 
@@ -62,7 +62,13 @@ class BenchPage(unittest.TestCase):
     def test_not_run_is_not_a_failure(self):
         h = b.page([result("m", tasks=[task("a_one", True, 1, 1), task("b_two", False, 0, 0, "not_run")])])
         self.assertIn("n/r", h)
+        self.assertNotIn("*</td>", h)
         self.assertIn("1 of 1", h)
+
+    def test_a_task_with_unmade_checks_is_starred(self):
+        t = task("a_one", False, 1, 2)
+        t["complete"] = False
+        self.assertIn("1/2*", b.page([result("m", tasks=[t])]))
 
     def test_empty_folder_gives_a_page(self):
         self.assertIn("No model runs yet", b.page([]))
@@ -98,11 +104,11 @@ class Schemas(unittest.TestCase):
             self.assertIn(k, s["properties"])
         self.assertNotIn("score", json.dumps(s["properties"]["summary"]).lower())
 
-    def test_task_schema_requires_the_bench_table(self):
+    def test_task_schema_requires_version_discipline_and_split(self):
         s = self.load("task.schema.json")
-        self.assertIn("bench", s["required"])
-        for k in s["properties"]["bench"]["required"]:
-            self.assertIn(k, s["properties"]["bench"]["properties"])
+        for k in ("version", "discipline", "difficulty", "split", "oracle", "turn"):
+            self.assertIn(k, s["required"])
+            self.assertIn(k, s["properties"])
 
 
 if __name__ == "__main__":

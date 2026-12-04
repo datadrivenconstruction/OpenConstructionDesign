@@ -204,6 +204,12 @@ and `redo` glyphs are redrawn from Phosphor geometry:
 > Phosphor Icons - Copyright (c) 2023 Phosphor Icons - MIT License
 > (full text in THIRD_PARTY_LICENSES.txt)
 
+## Benchmark tasks and results (CC-BY-4.0)
+
+The task texts in `bench/tasks`, the fixtures in `bench/fixtures` and the result files of the
+benchmark are licensed under Creative Commons Attribution 4.0 (CC-BY-4.0). The benchmark code
+(`ddc-ai-eval`, `bench/ocd_bench`, `tools/bench_page.py`) stays AGPL-3.0.
+
 ## Sample models (CC0-1.0)
 
 `crates/model/data/gltf/` contains BoxVertexColors, MetalRoughSpheresNoTextures, SimpleMeshes and

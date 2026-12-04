@@ -6,7 +6,7 @@
 use super::case::{evals_dir, Case};
 use super::facts::Facts;
 use super::metrics::{CaseMetrics, Status};
-use super::oracle::{blocking_findings, evaluate, EvalCx};
+use super::oracle::{blocking_findings, evaluate_full, EvalCx};
 use super::replay;
 use crate::ai::receipt::WriteReceipt;
 use crate::ai::session::{UiEvent, CONFIRM_TTL};
@@ -72,12 +72,12 @@ pub struct LiveFactory {
 }
 
 impl ProviderFactory for LiveFactory {
-    fn make(&self, _: &Case) -> Result<Made, String> {
+    fn make(&self, case: &Case) -> Result<Made, String> {
         if self.record {
-            let rec = RecordingProvider::new(self.provider.clone());
+            let rec = RecordingProvider::new(super::bench::counting(self.provider.clone(), &case.id));
             Ok(Made { provider: rec.clone(), replay: None, rec: Some(rec) })
         } else {
-            Ok(Made { provider: self.provider.clone(), replay: None, rec: None })
+            Ok(Made { provider: super::bench::counting(self.provider.clone(), &case.id), replay: None, rec: None })
         }
     }
 }
@@ -251,6 +251,14 @@ pub fn run_case(case: &Case, made: &Made, o: &Opts, cap_usd: Option<f64>) -> Cas
                         return false;
                     }
                 }
+                UiEvent::Step(r) => {
+                    m.extra.model_s += r.ms as f64 / 1000.0;
+                    m.extra.model_calls += 1;
+                    m.extra.cache_read_tokens += r.tokens_cached;
+                    if let Some(c) = r.charged {
+                        *m.extra.charged.get_or_insert(0.0) += c;
+                    }
+                }
                 UiEvent::Failed(e) => failed = Some(format!("{e}")),
                 _ => {}
             }
@@ -306,7 +314,12 @@ pub fn run_case(case: &Case, made: &Made, o: &Opts, cap_usd: Option<f64>) -> Cas
         errors_before,
         receipts: &receipts,
     };
-    m.oracles = evaluate(case, &cx);
+    let (oracles, skipped) = evaluate_full(case, &cx);
+    m.extra.defined = oracles.len() + skipped.len();
+    (m.oracles, m.extra.skipped) = (oracles, skipped);
+    m.extra.retries = super::bench::take_retries(&case.id);
+    // the editor's own time: everything of the run that was not waiting for the model
+    m.extra.tool_s = (t0.elapsed().as_secs_f64() - m.extra.model_s).max(0.0);
     if let Some(dir) = &o.out {
         let _ = std::fs::create_dir_all(dir);
         let _ = ed.save_project_as(&dir.join(format!("{}.ddc", case.id)));

@@ -31,6 +31,40 @@ impl Status {
     }
 }
 
+/// A check that is not scored: `na` (the task's norm pack has no number for it) or
+/// `not_implemented` (the runner has no code for it yet). Never a silent pass.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Skipped {
+    pub name: String,
+    pub kind: String,
+    pub why: String,
+}
+
+/// Measurements of the run beside its outcome: times, cache tokens, retries, unscored checks.
+/// They differ from run to run, so two of them are always equal: comparing two runs compares
+/// what they built and scored, not how long they took.
+#[derive(Clone, Debug, Default)]
+pub struct Extra {
+    /// Time in model requests, retries included, and in everything else the run did in the editor.
+    pub model_s: f64,
+    pub tool_s: f64,
+    pub model_calls: u32,
+    pub cache_read_tokens: u64,
+    /// What the server says it charged, summed over steps; None when it reported nothing.
+    pub charged: Option<f64>,
+    /// Requests the provider answered with an error, by kind.
+    pub retries: BTreeMap<String, u32>,
+    pub skipped: Vec<Skipped>,
+    /// Checks the task defines, scored or not.
+    pub defined: usize,
+}
+
+impl PartialEq for Extra {
+    fn eq(&self, _: &Extra) -> bool {
+        true
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct CaseMetrics {
     pub id: String,
@@ -48,6 +82,7 @@ pub struct CaseMetrics {
     pub undo_steps: i64,
     /// Why the case did not run or ended badly.
     pub note: String,
+    pub extra: Extra,
 }
 
 impl CaseMetrics {
@@ -64,6 +99,7 @@ impl CaseMetrics {
             wall_s: 0.0,
             undo_steps: 0,
             note: String::new(),
+            extra: Extra::default(),
         }
     }
 

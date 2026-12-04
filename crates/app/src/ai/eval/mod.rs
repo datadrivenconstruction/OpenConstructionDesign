@@ -13,6 +13,7 @@ pub mod design_oracles;
 pub mod material_oracles;
 pub mod mep_oracles;
 pub mod metrics;
+pub mod new_oracles;
 pub mod oracle;
 pub mod query_oracles;
 pub mod recorded;
