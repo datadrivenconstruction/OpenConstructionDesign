@@ -483,8 +483,55 @@ pub fn call_tool(project: Option<&Path>, out: Option<&Path>, name: &str, args: &
     };
     let o = run.call(name, args);
     let mut r = ToolReport { text: o.text, is_error: o.is_error, items: run.items(), saved: false };
-    if let (Some(out), false, true) = (out, r.is_error, r.items > 0) {
-        match crate::ai::exec::apply(&mut ed, &run.compiled()).map_err(|e| format!("apply: {e:?}")).and_then(|_| {
+    let ask = run.take_history_ask().filter(|_| !r.is_error);
+    if let Some(ask) = ask {
+        use crate::ai::history;
+        let who = serde_json::json!({"step": ask.seq, "by": ask.who.word(), "what": ask.what});
+        match out {
+            None => {
+                let mut v = who;
+                v["undo"] = "not done".into();
+                v["note"] = "pass --out <file> to take it back and save the project there".into();
+                r.text = v.to_string();
+            }
+            Some(out) => {
+                let done = history::undo_on_model(&mut ed, &ask).and_then(|lines| {
+                    ed.save_project_as(out).map_err(|e| format!("{}: {e:?}", out.display())).map(|_| lines)
+                });
+                match done {
+                    Ok(lines) => {
+                        let mut v = who;
+                        v["undo"] = "done".into();
+                        v["result"] = lines.into();
+                        if ask.who == history::Who::Person {
+                            v["note"] = "the step was the person's own edit; it was taken back because person_step is true".into();
+                        }
+                        r.text = v.to_string();
+                        r.saved = true;
+                    }
+                    Err(e) => {
+                        r.text = e;
+                        r.is_error = true;
+                    }
+                }
+            }
+        }
+    } else if let (Some(out), false, true) = (out, r.is_error, r.items > 0) {
+        let compiled = run.compiled();
+        let titles = run.titles().join("; ");
+        match crate::ai::exec::apply(&mut ed, &compiled).map_err(|e| format!("apply: {e:?}")).and_then(|_| {
+            // the step is recorded as an assistant's apply, so a later undo_step knows it
+            let e = ddc_model::AuditEntry {
+                session: format!("tool-{}", std::process::id()),
+                actor: "tool".to_string(),
+                event: "apply".to_string(),
+                plan: Some(format!("steps={}", compiled.steps.len())),
+                text: crate::ai::plan::audit_text(&titles, ""),
+                op_seq: ed.model.op_top().ok(),
+                status: "ok".to_string(),
+                ..ddc_model::AuditEntry::default()
+            };
+            crate::ai::session::audit_write(&ed.model, &e);
             ed.save_project_as(out).map_err(|e| format!("{}: {e:?}", out.display()))
         }) {
             Ok(()) => r.saved = true,

@@ -1986,6 +1986,24 @@ fn drop_item() -> Schema {
     obj(vec![("item", int())])
 }
 
+fn history_recent() -> Schema {
+    obj(vec![("limit", opt(desc("How many of the newest steps, default 10", int_range(1, 50))))])
+}
+
+fn undo_step() -> Schema {
+    obj(vec![
+        ("step", desc("The step number from history_recent; only the newest live step can be taken back", int())),
+        (
+            "person_step",
+            opt(desc("true: take back a step the person made by hand; the reply says whose step it was. Default false: such a step is refused and named", bool_())),
+        ),
+    ])
+}
+
+fn redo_step() -> Schema {
+    obj(vec![])
+}
+
 fn replan_items() -> Schema {
     obj(vec![("items", desc("items in conflict; the items that depend on them go too", arr_max(int(), 64)))])
 }
@@ -2377,6 +2395,9 @@ static CATALOG: &[ToolSpec] = &[
     propose("copy_types_from", "Plan: copy wall types and the materials they use from another project file, with a rule for names already in use. The file is only read.", copy_types_from),
     propose("drop_item", "Plan: remove an item from the plan.", drop_item).as_kind(Kind::Session),
     propose("replan_items", "Plan: take conflicted items and their dependents off the plan; the reply gives each one's conflict and intent. The next items you add take their places in order.", replan_items).as_kind(Kind::Session),
+    read("history_recent", "The newest steps of the undo log, newest first: step number, who made it (assistant or person), what it was, and which one undo_step may take back next. The model is not changed.", history_recent),
+    propose("undo_step", "Plan: take back the newest step of the undo log. By default only a step the assistant applied; a step the person made by hand is refused and named unless person_step is true, and the reply says whose step it was. An external agent's undo waits in its draft for the person's Apply.", undo_step).with_effect(Effect::Overwrites),
+    propose("redo_step", "Plan: bring back the step the last undo_step took back, while nothing else was done since. An external agent's redo waits in its draft for the person's Apply; a run on a file has no redo.", redo_step).with_effect(Effect::Overwrites),
     // view tools: the screen changes, the model does not; reset_view brings the view back
     read("show_elements", "Select, highlight and zoom to a target in plan and 3D. Replies with the count as shown of the scope, such as 4 of 202.", show_elements).as_kind(Kind::View),
     read("select_similar", "Select and show every element like the target: same type or same category, on the current level or in the whole project. Replies with the count and a set.", select_similar).as_kind(Kind::View),
@@ -2770,6 +2791,9 @@ mod tests {
             "discard_option",
             "apply_fix",
             "define_rule",
+            // an undo removes what the step added; a redo brings it back
+            "undo_step",
+            "redo_step",
             // modify and level commands change or remove what is there
             "move_elements",
             "rotate_elements",
@@ -2952,6 +2976,8 @@ mod tests {
             "copy_types_from",
             "drop_item",
             "replan_items",
+            "undo_step",
+            "redo_step",
             "create_grids",
             "connect_members",
             "move_elements",
@@ -2993,6 +3019,7 @@ mod tests {
             "route_mep",
             "supply_fixtures",
             "power_devices",
+            "history_recent",
             "mate_connectors",
         ];
         for n in reads {
@@ -3212,6 +3239,12 @@ mod tests {
         );
         ok("list_issues", json!({ "status": "open", "limit": 5 }));
         ok("drop_item", json!({ "item": 2 }));
+        ok("history_recent", json!({ "limit": 5 }));
+        ok("undo_step", json!({ "step": 7 }));
+        ok("undo_step", json!({ "step": 7, "person_step": true }));
+        bad("undo_step", json!({}));
+        bad("history_recent", json!({ "limit": 0 }));
+        ok("redo_step", json!({}));
         ok("find_missing", json!({ "category": "door", "param": "Fire rating" }));
         ok("check_requirements", json!({ "scope": { "level": 2 }, "cat": "window" }));
         ok("requirements_report", json!({ "limit": 20, "export": true }));
@@ -3405,8 +3438,8 @@ mod tests {
         let reads = catalog().iter().filter(|s| s.access == Access::Read).count();
         let names: HashSet<_> = catalog().iter().map(|s| s.name).collect();
         assert_eq!(names.len(), catalog().len(), "duplicate tool name");
-        assert_eq!((reads, catalog().len() - reads), (64, 76));
-        assert_eq!(catalog().len(), 140);
+        assert_eq!((reads, catalog().len() - reads), (65, 78));
+        assert_eq!(catalog().len(), 143);
     }
 
     #[test]

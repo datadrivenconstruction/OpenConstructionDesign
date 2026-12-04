@@ -72,6 +72,8 @@ pub struct AgentDraftView {
     pub rev: u64,
     pub ops: Vec<AgentOp>,
     pub plan: Arc<PlanView>,
+    /// An undo or redo the agent asked for; the draft holds no plan items then.
+    pub history: Option<crate::ai::history::Ask>,
 }
 
 impl AgentDraftView {
@@ -99,7 +101,7 @@ impl AgentDraftView {
 
     /// Something to write and nothing that forbids it; staleness is the UI's to judge.
     pub fn appliable(&self) -> bool {
-        !self.blocked() && !self.plan.compiled.steps.is_empty()
+        !self.blocked() && (!self.plan.compiled.steps.is_empty() || self.history.is_some())
     }
 
     /// Every element the draft touches, for the outline in plan and 3D.
@@ -124,6 +126,7 @@ pub(super) struct AgentDraft {
     plan: PlanState,
     group: Option<Group>,
     view: Option<Arc<AgentDraftView>>,
+    history: Option<crate::ai::history::Ask>,
 }
 
 #[derive(Default)]
@@ -269,7 +272,7 @@ impl Core {
             self.drafts.next_number += 1;
             d.number = self.drafts.next_number;
         }
-        if picture && out.is_ok() {
+        if picture && out.is_ok() && d.history.is_none() {
             d.view = None;
             if !self.plan.items.is_empty() {
                 match self.build_view(true) {
@@ -283,6 +286,7 @@ impl Core {
                             rev: self.drafts.rev,
                             ops: ops_of(&v.items, &v.diff),
                             plan: Arc::new(v),
+                            history: None,
                         }));
                     }
                     Err(e) => self.send(FromWorker::Failed(e)),
@@ -292,7 +296,7 @@ impl Core {
         let counters = (self.plan.next_item, self.plan.next_slot);
         d.plan = std::mem::take(&mut self.plan);
         (self.plan.next_item, self.plan.next_slot) = counters;
-        if !d.plan.items.is_empty() || d.group.is_some() {
+        if !d.plan.items.is_empty() || d.group.is_some() || d.history.is_some() {
             self.drafts.open.insert(actor.to_string(), d);
         }
         self.quiet = false;
@@ -477,10 +481,131 @@ impl Core {
             self.send_drafts();
             return;
         }
+        if self.history_pending(actor) {
+            self.history_recheck(actor);
+            return;
+        }
         if let Err(e) = self.on_draft(actor, true, |_| ()) {
             self.send(FromWorker::Failed(e));
             self.send_drafts();
         }
+    }
+
+    /// An agent holds an undo or redo in its draft.
+    pub(super) fn history_pending(&self, actor: &str) -> bool {
+        self.drafts.open.get(actor).is_some_and(|d| d.history.is_some())
+    }
+
+    fn history_view(&mut self, actor: &str, number: u32, ask: &crate::ai::history::Ask) -> Arc<AgentDraftView> {
+        self.drafts.rev += 1;
+        let name = actor.strip_prefix(ACTOR_PREFIX).unwrap_or(actor);
+        let op = AgentOp {
+            item: 0,
+            title: fmt::visible(&ask.title()),
+            checked: true,
+            conflict: None,
+            created: 0,
+            changed: 0,
+            deleted: 0,
+        };
+        Arc::new(AgentDraftView {
+            actor: actor.to_string(),
+            name: fmt::visible(name),
+            number,
+            rev: self.drafts.rev,
+            ops: vec![op],
+            plan: Arc::new(self.empty_view()),
+            history: Some(ask.clone()),
+        })
+    }
+
+    /// The journal moved since the request: it stands only while it still names the newest step.
+    fn history_recheck(&mut self, actor: &str) {
+        let Some((number, ask)) = self
+            .drafts
+            .open
+            .get(actor)
+            .and_then(|d| d.history.clone().map(|a| (d.number, a)))
+        else {
+            self.send_drafts();
+            return;
+        };
+        let still = self.on_draft(actor, false, |c| match ask.kind {
+            crate::ai::history::Kind::Undo => {
+                crate::ai::history::check_undo(&c.ed.model, c.base_op_seq(), ask.seq, ask.person_step).map(|_| ())
+            }
+            crate::ai::history::Kind::Redo => Ok(()),
+        });
+        match still {
+            Ok(Ok(())) => {
+                let view = self.history_view(actor, number, &ask);
+                if let Some(d) = self.drafts.open.get_mut(actor) {
+                    d.view = Some(view);
+                }
+            }
+            _ => {
+                self.drafts.open.remove(actor);
+                self.drafts.end(actor, number, "stale");
+                let entry = self.entry(actor, "reject", Some(format!("draft={number}")), None, "stale");
+                self.send(FromWorker::Audit(entry));
+            }
+        }
+        self.send_drafts();
+    }
+
+    /// An agent's `undo_step` or `redo_step`: checked on the journal as it is, then held in its
+    /// draft until the person's Apply. Nothing reaches the model here.
+    pub(super) fn history_request(&mut self, spec: &catalog::ToolSpec, args: &J, actor: &str) -> ToolOutcome {
+        if self.group_open(actor) {
+            return busy_because("changeset_open");
+        }
+        if self.drafts.open.get(actor).is_some_and(|d| !d.plan.items.is_empty()) {
+            return CmdError::new(
+                ErrorCode::Conflict,
+                "your draft holds writes: ask the person to apply it, or discard_draft, then ask for the undo",
+            )
+            .outcome();
+        }
+        self.hist_open = true;
+        self.hist_redo = true;
+        let res = self.on_draft(actor, false, |c| {
+            let cancel = c.stop.clone();
+            let cx = CallCx { mode: Mode::Propose, cancel: &cancel, actor, lang: c.lang };
+            c.call_tool(spec.name, args, &cx, true)
+        });
+        self.hist_open = false;
+        self.hist_redo = false;
+        let ask = self.hist_ask.take();
+        let out = match res {
+            Ok(o) => o,
+            Err(e) => return crate::ai::refusals::outcome(e),
+        };
+        let Some(ask) = ask.filter(|_| !out.is_error) else {
+            return out;
+        };
+        // a new request takes the place of the one before it
+        let number = match self.drafts.open.get(actor) {
+            Some(d) if d.number > 0 => d.number,
+            _ => {
+                self.drafts.next_number += 1;
+                self.drafts.next_number
+            }
+        };
+        let view = self.history_view(actor, number, &ask);
+        let d = AgentDraft { number, plan: PlanState::default(), group: None, view: Some(view), history: Some(ask.clone()) };
+        self.drafts.open.insert(actor.to_string(), d);
+        let entry = self.entry(actor, "plan", Some(format!("draft={number}")), Some(ask.title()), "queued");
+        self.send(FromWorker::Audit(entry));
+        self.send_drafts();
+        let text = reply(&[
+            ("status", json!("pending_user")),
+            ("queued", json!(true)),
+            ("draft", json!(number)),
+            ("note", json!(queued_note(number))),
+            ("ops", json!(1)),
+            ("result", J::String(out.text.clone())),
+        ]);
+        ToolOutcome { text, ..out }
     }
 
     /// The person's ticks: Apply takes only the ticked operations.

@@ -576,6 +576,12 @@ pub struct Core {
     /// Set by `SetRun`: whether the run applies its plan by itself.
     pub run_apply: Option<bool>,
     pub run_own: Result<(i64, String), String>,
+    /// The surface runs an accepted `undo_step` (a file run, an agent's draft); the chat window does not.
+    pub hist_open: bool,
+    /// The surface has an editor history a `redo_step` may use.
+    pub hist_redo: bool,
+    /// The undo or redo the last call accepted, until the surface takes it.
+    pub hist_ask: Option<super::history::Ask>,
     /// The language of the last request in the person's own words.
     pub run_lang: &'static str,
     /// Values the `measure` tool returned this turn, each with its source.
@@ -707,6 +713,12 @@ fn turn_events<'a>(
 }
 
 impl Core {
+    /// The newest journal step of the live model this copy was taken from; later steps on the
+    /// copy are scratch work of plan items.
+    pub fn base_op_seq(&self) -> i64 {
+        self.base_seq
+    }
+
     /// An idle UI paints no frames, and an agent's call must not wait for the next mouse move.
     pub fn send(&self, m: FromWorker) {
         // an ended session lands nothing: its UI may already belong to another project
@@ -2150,6 +2162,9 @@ fn open_core(init: WorkerInit) -> Result<(Core, Conversation), AiError> {
         fam_drafts: Default::default(),
         run_apply: None,
         run_own: Err("undo is not available here".into()),
+        hist_open: false,
+        hist_redo: false,
+        hist_ask: None,
         run_lang: "the language of the request",
         measured: Vec::new(),
         user_words: Vec::new(),
@@ -2316,6 +2331,8 @@ pub struct UiSession {
     agent_out: usize,
     /// The external agents' drafts as the worker last drew them.
     agent_drafts: Vec<Arc<AgentDraftView>>,
+    /// The editor's redo step the assistant's last undo left, with the step's title.
+    ai_redo: Option<(u64, String)>,
     /// Draft messages sent to the worker and the count it has handled.
     agent_sent: u64,
     agent_acked: u64,
@@ -2479,6 +2496,7 @@ impl UiSession {
             gesture: false,
             agent_out: 0,
             agent_drafts: Vec::new(),
+            ai_redo: None,
             agent_sent: 0,
             agent_acked: 0,
             model_epoch: crate::ai::mcp_bridge::model_epoch(),
@@ -3036,6 +3054,9 @@ impl UiSession {
             self.audit_apply(ed, "user", None, &p.compiled, "blocked", None, &by);
             return Err(AiError::Blocked);
         }
+        if let Some(h) = d.history.clone() {
+            return self.apply_history(ed, actor, &d, &h);
+        }
         if p.compiled.steps.is_empty() {
             return Err(AiError::EmptyPlan);
         }
@@ -3092,11 +3113,17 @@ impl UiSession {
             d.number
         ));
         self.audit_apply(ed, "user", Some(op_seq), &p.compiled, "ok", text, &by);
+        self.agent_draft_done(ed, actor, d.number);
+        Ok(op_seq)
+    }
+
+    /// An agent's draft went in or took a step back: the worker's copy and the other drafts follow.
+    fn agent_draft_done(&mut self, ed: &Editor, actor: &str, number: u32) {
         *self.agent_batches.entry(actor.to_string()).or_default() += 1;
         self.agent_drafts.retain(|x| x.actor != actor);
         self.agent_send(ToWorker::AgentApplied {
             actor: actor.to_string(),
-            number: d.number,
+            number,
         });
         // a fresh copy of the live model: the chat's card and the other drafts compare to it
         self.send_sync(ed);
@@ -3110,7 +3137,79 @@ impl UiSession {
             let changes = ed.model.plan_changes(base);
             self.agent_send(ToWorker::AgentRebase { actor, changes });
         }
-        Ok(op_seq)
+    }
+
+    /// The person's Apply of an agent's undo or redo: the step goes back through the editor's own
+    /// history when it holds it. One more audit row says who asked and who agreed.
+    fn apply_history(
+        &mut self,
+        ed: &mut Editor,
+        actor: &str,
+        d: &AgentDraftView,
+        h: &super::history::Ask,
+    ) -> Result<i64, AiError> {
+        use super::history::{self, Kind, Who};
+        if self.model_epoch != crate::ai::mcp_bridge::model_epoch() {
+            return Err(AiError::Internal("another project was opened".to_string()));
+        }
+        let done = match h.kind {
+            Kind::Undo => history::undo_in_editor(ed, h).map(|(lines, redo)| {
+                let own = h.who == Who::Assistant;
+                self.ai_redo = redo.filter(|_| own).map(|e| (e, h.what.clone()));
+                lines
+            }),
+            Kind::Redo => {
+                let slot = self.ai_redo.take();
+                let lines = history::redo_in_editor(ed, slot.as_ref().map(|s| s.0));
+                lines.map(|l| (l, slot.map(|s| s.1)))
+                    .map(|(l, title)| {
+                        // the redone step is the assistant's again: a later undo_step finds it
+                        let e = AuditEntry {
+                            session: self.session.clone(),
+                            actor: "user".to_string(),
+                            event: "apply".to_string(),
+                            text: title.clone(),
+                            plan: Some("redo".to_string()),
+                            op_seq: ed.model.op_top().ok(),
+                            status: "ok".to_string(),
+                            ..AuditEntry::default()
+                        };
+                        audit_write(&ed.model, &e);
+                        l
+                    })
+            }
+        };
+        let lines = match done {
+            Ok(l) => l,
+            Err(e) => {
+                let word = if h.kind == Kind::Undo { "undo" } else { "redo" };
+                let a = AuditEntry {
+                    session: self.session.clone(),
+                    actor: "user".to_string(),
+                    event: word.to_string(),
+                    text: Some(format!("{}\ndraft=#{}", h.title(), d.number)),
+                    status: "refused".to_string(),
+                    ..AuditEntry::default()
+                };
+                audit_write(&ed.model, &a);
+                return Err(AiError::Model(e));
+            }
+        };
+        let word = if h.kind == Kind::Undo { "undo" } else { "redo" };
+        let a = AuditEntry {
+            session: self.session.clone(),
+            actor: "user".to_string(),
+            event: word.to_string(),
+            endpoint: Some(self.endpoint.clone()),
+            model: Some(self.model_name.clone()),
+            text: Some(format!("{}\ndraft=#{} {}", h.title(), d.number, lines.join("; "))),
+            op_seq: None,
+            status: "ok".to_string(),
+            ..AuditEntry::default()
+        };
+        audit_write(&ed.model, &a);
+        self.agent_draft_done(ed, actor, d.number);
+        Ok(ed.model.op_top().unwrap_or(0))
     }
 
     /// The person's Discard: the draft goes, the live model never saw it.
