@@ -217,7 +217,7 @@ fn fixture(ed: &mut Editor) -> Result<Fx, String> {
         thickness: 0.2,
     };
     let st = m
-        .add_slab_type("Slab 200", &[lay])
+        .add_slab_type("Slab 200 test", &[lay])
         .map_err(|x| e("slab type", x))?;
     let ct = m
         .add_catalog_member_type("R 400x400")

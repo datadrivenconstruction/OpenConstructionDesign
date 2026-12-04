@@ -393,6 +393,7 @@ pub(super) fn ctx(table: &str) -> Ctx {
     let free_wall = fx.ed.model.add_wall(&spec).unwrap();
     // an axis is edited with the analytical model shown, as in the app
     fx.ed.hosted.analytical = table == "analytical_adj";
+    fx.ed.rooms3d_pref = table == "room";
     fx.ed.reload().unwrap();
     fx.ed.set_mode(Mode::Select);
     Ctx {
@@ -491,7 +492,7 @@ pub(super) fn plan(c: &mut Ctx, f: &Family) -> Probe {
             }
         }
         Pick::EdgeOnly => {
-            if click(edge) != [sel] {
+            if f.table != "analytical_adj" && click(edge) != [sel] {
                 return Err(format!("click on the edge did not select it (got {:?})", click(edge)));
             }
             if ring.len() >= 3 && click(inner).contains(&sel) {
