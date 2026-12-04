@@ -27,6 +27,26 @@ fn a_planned_leg_too_short_for_its_elbow_gives_its_corner_to_the_next() {
     }
 }
 
+#[test]
+fn a_deleted_run_takes_its_parameters_and_undo_brings_them_back() {
+    let (mut m, l, ids) = two_ducts();
+    let notes = |m: &Model, id: i64| m.props("mep_run", id).unwrap().len();
+    let (id, note) = (ids[1], rusqlite::types::Value::Text("by hand".into()));
+    m.set_prop("mep_run", id, "Note", Some((note, ""))).unwrap();
+    m.delete_mep_run(id).unwrap();
+    assert_eq!(notes(&m, id), 0);
+    m.undo().unwrap();
+    assert_eq!((m.mep_run(id).is_ok(), notes(&m, id)), (true, 1));
+    m.delete_mep_run(id).unwrap();
+    let b = MepBuild {
+        systems: vec![("Supply".into(), SystemKind::SupplyAir)],
+        runs: vec![(SysRef::New(0), round(l, 0.2, &[(0.0, 4.0, 2.5), (5.0, 4.0, 2.5)]))],
+        above: id,
+        ..MepBuild::default()
+    };
+    assert_eq!(m.mep_build(&b).unwrap().runs, [id + 1], "the number stays unused");
+}
+
 type P3 = (f64, f64, f64);
 
 fn round(level: i64, d: f64, pts: &[P3]) -> RunSpec {
