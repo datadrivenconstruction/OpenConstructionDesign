@@ -132,7 +132,7 @@ pub const ELSEWHERE: &[(&str, &str, &str)] = &[
     ("mep_run", "level", "not geometry: points are absolute"),
     ("mep_run", "dn", "pipe catalog"),
     ("mep_run", "bend", "fitting rule"),
-    ("mep_run", "points", "vertex grips, start elevation row"),
+    ("mep_run", "points", "vertex and end-stretch grips, start elevation, length and angle rows"),
     ("mep_run", "caps", "network tools"),
     ("room", "level", "room boundary follows walls"),
     ("room", "name", "not geometry"),

@@ -445,6 +445,7 @@ pub use mep::{
     ClashMerge, ClashParams, ClashSide, ClashStatus, ElKey, Fitting, MepClash, MepNetwork, MepNode,
     MepPlanPrim, MepQty, MepSystem, RunSpec, SizeRow, WorldPort, CLASH_CATS,
 };
+pub use mep::{end_heading, with_end_heading, with_length as with_run_length};
 pub use mep::{
     nearest_dn, run_slope_pct, start_z, with_dn, with_duct_shape, with_elevation, with_material,
     with_slope as with_run_slope, DuctShape,
