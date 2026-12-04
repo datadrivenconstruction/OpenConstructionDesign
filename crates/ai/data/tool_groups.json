@@ -18,6 +18,8 @@
                "edit_mass", "mass_to_family", "make_family", "add_railing", "add_ramp"]},
     {"name": "annotate", "about": "dimensions, tags and marks, text notes, leaders, regions, spot elevations",
      "tools": ["add_dims", "tag_elements", "add_annotation"]},
+    {"name": "building", "about": "roof shapes, joins, skylights, dormers, fascias and gutters; strip footings and rafts; elevations, sections, sheets per level, sheet copies; their read-back",
+     "tools": ["edit_roof", "place_foundation", "create_views", "build_state"]},
     {"name": "types", "about": "types, params",
      "tools": ["create_type", "add_param", "edit_wall_type", "copy_types_from", "elem_set_type", "edit_type"]},
     {"name": "trace", "about": "tracing, plan from a picture",

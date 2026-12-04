@@ -113,6 +113,8 @@ pub enum ToolAct {
     FootingsUnderColumns { level: i64 },
     /// A toposolid through survey points, as the terrain tool makes it.
     Terrain(TopoSpec),
+    /// A roof, foundation, section, elevation or sheet command (`build_tools`).
+    Build(super::build_tools::BuildStep),
     /// A saved measurement; the pins resolve on the copy.
     Measure { kind: MeasureKind, view: ViewKey, anchors: Vec<MeasureAnchor>, label: String },
     /// The work wanted or a fact it needs (`scope_tools`).
@@ -173,6 +175,7 @@ pub enum ToolStep {
     Room(super::room_cmd::RoomBuild),
     Footings { columns: Vec<i64>, spec: FootingSpec },
     AddTerrain(TopoSpec),
+    Build(super::build_tools::BuildStep),
     AddMeasure(MeasureSpec),
     Scope(super::scope_tools::ScopeEdit),
     MassForm { mass: i64, edit: FormEdit },
@@ -498,6 +501,7 @@ pub fn run(m: &mut Model, s: &ToolStep) -> Result<Made, Error> {
             .map(|id| ("iso_footing", id))
             .collect()),
         ToolStep::AddTerrain(spec) => Ok(vec![("toposolid", m.add_toposolid(spec)?)]),
+        ToolStep::Build(b) => super::build_tools::run(m, b),
         ToolStep::AddMeasure(spec) => {
             Ok(m.add_measures(std::slice::from_ref(spec))?.into_iter().map(|id| ("measure", id)).collect())
         }
@@ -923,6 +927,12 @@ pub fn compile_tool(
         }
         // the model checks the surface on the copy: a refusal leaves the plan item out
         ToolAct::Terrain(spec) => ToolStep::AddTerrain(spec.clone()),
+        ToolAct::Build(b) => {
+            if let Some(roof) = b.roof() {
+                cx.declared.insert(("roof".to_string(), roof));
+            }
+            ToolStep::Build(b.clone())
+        }
         ToolAct::Measure { kind, view, anchors, label } => {
             let pins = cx.ed.model.measure_pins(anchors)?;
             ToolStep::AddMeasure(MeasureSpec { kind: *kind, view: *view, pins, label: label.clone() })
@@ -995,6 +1005,12 @@ pub fn compile_tool(
     step(cx, s, out)?;
     let skipped = super::draft_cmds::take_skips();
     cx.skips.extend(skipped);
+    if let ToolAct::Build(b) = a {
+        let made = out.last().map(super::exec::created_keys).unwrap_or_default();
+        if let (true, Some(why)) = (made.is_empty(), b.nothing_made()) {
+            return Err(PlanError(CmdError::wire(ErrorCode::NoEffect, format!("nothing to add: {why}"))));
+        }
+    }
     Ok(())
 }
 

@@ -42,5 +42,9 @@
   "api.cmd.edit_groups": "要素のグループを作成・配置・変更・削除する",
   "api.cmd.paste_elements": "要素をコピーして同じ位置、オフセット、または他の階に貼り付ける",
   "api.cmd.cut_geometry": "ボイドで要素の形状を切り取る",
-  "api.cmd.demolish_elements": "フェーズで要素を解体する"
+  "api.cmd.demolish_elements": "フェーズで要素を解体する",
+ "api.cmd.edit_roof": "屋根の変更: タイプ別勾配、結合、天窓、ドーマー、開口、鼻隠し、雨樋",
+ "api.cmd.place_foundation": "壁の下の布基礎、または輪郭上のべた基礎",
+ "api.cmd.create_views": "立面、断面、レベルごとのシート、シートの複製を作成",
+ "api.cmd.build_state": "屋根、断面・立面ビュー、シートを読み戻す"
 }

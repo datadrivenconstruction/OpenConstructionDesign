@@ -82,13 +82,13 @@ edit the table, then run that test with `DDC_BLESS_COVERAGE=1`.
 | `arch.component` | api | `create_elements:comp` | component placement |
 | `arch.curtain_wall` | api | `create_elements:curtain` | curtain wall by line |
 | `arch.door` | api | `create_elements:door` | door on wall click |
-| `arch.dormer` | gap | `m.add_host_opening` | dormer in roof by sketch |
-| `arch.fascia` | gap | `m.add_sweep` | fascia sweep on roof edges |
+| `arch.dormer` | api | `edit_roof:dormer` | dormer in roof by sketch |
+| `arch.fascia` | api | `edit_roof:fascia` | fascia sweep on roof edges |
 | `arch.floor` | api | `create_elements:floor` | floor slab by loop |
 | `arch.grid` | api | `create_elements:grid` | grid line by two points |
 | `arch.grid_pick` | api | `create_elements:grid` | grids from underlay lines |
 | `arch.grid_set` | api | `create_grids` | grid family dialog creates grids |
-| `arch.gutter` | gap | `m.add_sweep` | gutter sweep on roof edges |
+| `arch.gutter` | api | `edit_roof:gutter` | gutter sweep on roof edges |
 | `arch.level` | api | `create_level` | add/edit level |
 | `arch.opening` | api | `create_elements:opening` | void opening in wall |
 | `arch.railing` | gap | `m.add_railing` | railing by path |
@@ -98,21 +98,21 @@ edit the table, then run that test with `DDC_BLESS_COVERAGE=1`.
 | `arch.roof_barrel` | gap | `m.add_barrel_roof` | barrel roof dialog |
 | `arch.roof_edges` | dialog |  | roof edge elements list/properties |
 | `arch.roof_extrusion` | gap | `m.add_roof` | roof by extrusion over wall |
-| `arch.roof_gable` | gap | `m.apply_roof_preset` | applies gable preset to roof |
-| `arch.roof_gambrel` | gap | `m.apply_roof_preset` | applies gambrel preset to roof |
-| `arch.roof_hip` | gap | `m.apply_roof_preset` | applies hip preset to roof |
-| `arch.roof_join` | gap | `m.join_roof` | joins roof to target roof |
-| `arch.roof_mansard` | gap | `m.apply_roof_preset` | applies mansard preset to roof |
-| `arch.roof_opening` | gap | `m.add_host_opening` | roof opening by sketch |
-| `arch.roof_shed` | gap | `m.apply_roof_preset` | applies shed preset to roof |
+| `arch.roof_gable` | api | `edit_roof:preset` | applies gable preset to roof |
+| `arch.roof_gambrel` | api | `edit_roof:preset` | applies gambrel preset to roof |
+| `arch.roof_hip` | api | `edit_roof:preset` | applies hip preset to roof |
+| `arch.roof_join` | api | `edit_roof:join` | joins roof to target roof |
+| `arch.roof_mansard` | api | `edit_roof:preset` | applies mansard preset to roof |
+| `arch.roof_opening` | api | `edit_roof:opening` | roof opening by sketch |
+| `arch.roof_shed` | api | `edit_roof:preset` | applies shed preset to roof |
 | `arch.roof_taper` | gap | `m.add_taper_on_slab` | tapered insulation on slab |
-| `arch.roof_unjoin` | gap | `m.unjoin_roof` | unjoins roofs |
+| `arch.roof_unjoin` | api | `edit_roof:unjoin` | unjoins roofs |
 | `arch.room` | api | `create_elements:room` | room by point |
 | `arch.room_auto` | api | `place_rooms` | places rooms in all closed loops |
 | `arch.room_sep` | gap | `m.add_room_sep` | room separator line |
-| `arch.section` | gap | `ed.model.add_view_def` | section view definition |
+| `arch.section` | api | `create_views:section` | section view definition |
 | `arch.shaft` | api | `create_elements:shaft` | shaft by loop |
-| `arch.skylight` | gap | `m.add_skylight` | skylight on roof |
+| `arch.skylight` | api | `edit_roof:skylight` | skylight on roof |
 | `arch.soffit` | gap | `m.add_soffit` | soffit under roof |
 | `arch.solid_blend` | api | `ops_propose:geometry.solid` | blend solid sketch |
 | `arch.solid_extrusion` | api | `ops_propose:geometry.solid` | extrusion solid sketch |
@@ -419,15 +419,15 @@ edit the table, then run that test with `DDC_BLESS_COVERAGE=1`.
 | `str.at_grids` | api | `create_elements:column` | columns at grid intersections |
 | `str.beam` | api | `create_elements:beam` | draw structural beam |
 | `str.beam_system` | gap | `m.add_beam_system` | create beam system |
-| `str.brace` | gap | `m.add_brace` | draw brace |
+| `str.brace` | api | `create_elements:brace` | draw brace |
 | `str.column` | api | `create_elements:column` | place structural column |
-| `str.footing` | gap | `m.add_footing` | place isolated footing |
+| `str.footing` | api | `create_elements:iso_footing` | place isolated footing |
 | `str.footing_all` | api | `place_footings` | footings under all columns |
 | `str.grid` | api | `create_elements:grid` | alias arch.grid; draw grid |
 | `str.gridshell` | api | `ops_propose:geometry.gridshell` | gridshell on a surface |
 | `str.level` | api | `create_level` | alias arch.level; add level |
-| `str.raft` | gap | `m.add_raft` | create raft foundation |
-| `str.rebar` | gap | `m.add_rebar_sets` | add rebar via form |
+| `str.raft` | api | `place_foundation:raft` | create raft foundation |
+| `str.rebar` | api | `create_elements:rebar_set` | add rebar via form |
 | `str.rebar_delete` | gap | `m.delete_rebar/delete_host_rebar` | delete rebar sets |
 | `str.rebar_host` | session |  | starts the pick of another host for bar sets |
 | `str.rebar_schedule` | dialog |  | opens rebar schedule window |
@@ -436,8 +436,8 @@ edit the table, then run that test with `DDC_BLESS_COVERAGE=1`.
 | `str.slab` | api | `create_elements:floor` | structural slab from sketch |
 | `str.slab_edge` | gap | `m.add_sweep` | slab edge sweep |
 | `str.slab_opening` | api | `create_elements:opening` | opening in slab via sketch |
-| `str.strip_footing` | gap | `m.add_strip_footings` | strip footing under walls |
-| `str.truss` | gap | `m.add_truss` | create truss |
+| `str.strip_footing` | api | `place_foundation:strip` | strip footing under walls |
+| `str.truss` | api | `create_elements:truss` | create truss |
 | `str.wall` | api | `create_elements:wall` | structural wall tool |
 | `struct.beam_pick` | api | `create_elements:beam` | beams from picked linework |
 | `ui.accent.azure` | view |  | switches the accent colour |
@@ -527,7 +527,7 @@ edit the table, then run that test with `DDC_BLESS_COVERAGE=1`.
 | `view.drafting_new` | gap | `m.add_drafting` | new drafting view |
 | `view.drafting_open` | dialog |  | drafting views manager |
 | `view.drawing_set` | api | `create_drawing_set` | drawing set window; creates the sheets |
-| `view.elevation` | gap | `m.add_compass_elevations` | create compass elevations |
+| `view.elevation` | api | `create_views:elevations` | create compass elevations |
 | `view.filters` | dialog |  | opens view filters window |
 | `view.gfx_auto` | view |  | graphics performance level |
 | `view.gfx_balanced` | view |  | graphics performance level |
@@ -563,17 +563,17 @@ edit the table, then run that test with `DDC_BLESS_COVERAGE=1`.
 | `view.reveal_3d` | view |  | clear temporary hide |
 | `view.save_3d` | gap | `m.add_view3d` | save named 3D view |
 | `view.schedule` | nav |  | switch to data layout |
-| `view.section` | gap | `section` | draw section view |
+| `view.section` | api | `create_views:section` | draw section view |
 | `view.section_box` | view |  | toggle 3D section box |
 | `view.section_box_fit` | view |  | fit section box |
 | `view.section_caps` | view |  | toggle section caps |
 | `view.section_here` | nav |  | no handler found |
 | `view.section_plane` | view |  | toggle temporary 3D section plane |
 | `view.sheet` | dialog |  | opens new sheet dialog |
-| `view.sheet_duplicate` | gap | `m.duplicate_sheet` | duplicate active sheet with views |
-| `view.sheet_duplicate_title` | gap | `m.duplicate_sheet` | duplicate sheet without views |
+| `view.sheet_duplicate` | api | `create_views:sheet_duplicate` | duplicate active sheet with views |
+| `view.sheet_duplicate_title` | api | `create_views:sheet_duplicate` | duplicate sheet without views |
 | `view.sheet_set` | dialog |  | sheet sets window |
-| `view.sheets_for_levels` | gap | `m.add_plan_sheet_set` | create plan sheets per level |
+| `view.sheets_for_levels` | api | `create_views:level_sheets` | create plan sheets per level |
 | `view.snap_toggle` | view |  | toggle snaps |
 | `view.style` | view |  | cycle visual style |
 | `view.style_consistent` | view |  | visual style |
