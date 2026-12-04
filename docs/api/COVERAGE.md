@@ -151,7 +151,7 @@ Every interactive command is one row below, with one of these kinds.
 | `data.check` | api | `run_checks` | runs model checks, shows results |
 | `data.clash` | api | `clash` | opens clash window |
 | `data.clash_report` | dialog |  | opens clash window (report) |
-| `data.classify` | gap |  | no handler registered |
+| `data.classify` | gap |  | assign classification codes dialog |
 | `data.compare` | dialog |  | alias of data.compare_version |
 | `data.compare_version` | dialog |  | opens version diff view |
 | `data.export_3mf` | file |  | exports 3MF file |
@@ -306,7 +306,7 @@ Every interactive command is one row below, with one of these kinds.
 | `mgr.family_new` | dialog |  | new blank family doc in editor |
 | `mgr.grid` | api | `create_grids` | grid draw tool |
 | `mgr.import_cad` | file |  | opens CAD/project import window |
-| `mgr.import_pdf` | dialog |  | no handler registered; PDF underlay |
+| `mgr.import_pdf` | dialog |  | opens the PDF underlay import form |
 | `mgr.keymap` | dialog |  | key map window |
 | `mgr.level` | api | `create_level` | level window; add or edit level |
 | `mgr.level_delete` | api | `delete_level` | delete current level |

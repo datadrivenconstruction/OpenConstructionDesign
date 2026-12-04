@@ -34,7 +34,7 @@ fn member_ref(c: &Core, s: &str) -> Result<(String, i64), String> {
         })?;
         return Ok((cat.to_string(), id));
     }
-    let id = id.trim().parse::<i64>().map_err(|_| format!("bad id in {}", fmt::text(s)))?;
+    let id = id.trim().parse::<i64>().map_err(|_| format!("{} in {}", super::elem_tools::bad_id(id.trim()), fmt::text(s)))?;
     Ok((cat.to_string(), id))
 }
 

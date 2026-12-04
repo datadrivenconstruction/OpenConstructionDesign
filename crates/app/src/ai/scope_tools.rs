@@ -89,7 +89,7 @@ fn subject(c: &Core, text: &str) -> Result<Subject, String> {
         let (f, id) = super::elem_tools::elem_of(c, &json!({ "ref": head }))?;
         return Ok(Subject::part(f.table, id, part));
     };
-    let id = n.trim().parse::<i64>().map_err(|_| format!("bad id: {}", fmt::text(n)))?;
+    let id = n.trim().parse::<i64>().map_err(|_| super::elem_tools::bad_id(n))?;
     Ok(Subject::part(k, id, part))
 }
 
