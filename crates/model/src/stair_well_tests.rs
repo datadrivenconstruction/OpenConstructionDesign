@@ -1,0 +1,164 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+use crate::checks::norm_kinds::{run_pack, PackCtx, PlanFacts};
+use crate::checks::CheckScope;
+use crate::{LayerSpec, Model, SlabSpec, StairSpec};
+use ddc_geom::stair::Shape;
+use ddc_geom::{poly, v2};
+
+/// Two levels `height` apart, a 200 mm slab over the whole plan at the upper one.
+fn building(height: f64) -> (Model, i64, i64, i64) {
+    let mut m = Model::open(":memory:").unwrap();
+    let l1 = m.add_level("L1", 0.0).unwrap();
+    let l2 = m.add_level("L2", height).unwrap();
+    let st = m.add_slab_type("S200", &[LayerSpec { material: "Concrete".into(), thickness: 0.2 }]).unwrap();
+    let ring = vec![(-1.0, -1.0), (9.0, -1.0), (9.0, 9.0), (-1.0, 9.0)];
+    let slab = m.add_slab(&SlabSpec { level: l2, slab_type: st, offset: 0.0, outer: ring, holes: vec![] }).unwrap();
+    (m, l1, l2, slab)
+}
+
+fn area(m: &Model, slab: i64) -> f64 {
+    m.slab_quantities(slab).unwrap()[0].area
+}
+
+fn headroom(m: &Model) -> Option<f64> {
+    let gen = crate::hvac_profile::packs().resolve("generic").unwrap();
+    PlanFacts::from_model(m, &gen).unwrap().stairs[0].vals.get("headroom").copied()
+}
+
+fn ring_area(m: &Model, shaft: i64) -> f64 {
+    let r: Vec<_> = m.shaft_ring(shaft).unwrap().into_iter().map(|p| v2(p.0, p.1)).collect();
+    poly::area(&r).abs()
+}
+
+#[test]
+fn a_straight_stair_cuts_the_floor_over_the_treads_that_would_hit_a_head() {
+    let (mut m, l1, l2, slab) = building(3.0);
+    let stair = m.add_stair(&StairSpec::straight(l1, l2, (1.0, 1.0), 0.0)).unwrap();
+    assert!((area(&m, slab) - 100.0).abs() < 1e-9);
+    let h = headroom(&m).unwrap();
+    assert!(h > 0.0 && h < 2.0, "the slab is over the stair: {h}");
+
+    // treads from the one whose nosing is higher than 2.8 - 2.0 m up to the top
+    let q = m.stair_quantities(stair).unwrap();
+    let treads = q.risers - 1;
+    let first = (0..treads).find(|&i| 2.8 - (i + 1) as f64 * q.riser < 2.0 - 1e-9).unwrap();
+    assert!(first > 0 && first < treads, "the lower treads keep their floor clear: {first}");
+    let want = 1.2 * q.tread * (treads - first) as f64;
+
+    let ids = m.cut_stair_well(stair, 0.0).unwrap();
+    assert_eq!(ids.len(), 1);
+    assert!((ring_area(&m, ids[0]) - want).abs() < 1e-6, "{} vs {want}", ring_area(&m, ids[0]));
+    assert!((area(&m, slab) - (100.0 - want)).abs() < 1e-6, "{}", area(&m, slab));
+    assert!(headroom(&m).map_or(true, |h| h >= 2.0 - 1e-9), "the head is clear now: {:?}", headroom(&m));
+    assert!(m.check_integrity().unwrap().is_empty());
+
+    // a second call finds the well open
+    assert!(m.cut_stair_well(stair, 0.0).unwrap().is_empty());
+    assert_eq!(m.shaft_ids().unwrap(), ids);
+
+    // one undo step takes the whole well back
+    m.undo().unwrap();
+    assert!((area(&m, slab) - 100.0).abs() < 1e-9);
+    assert!(m.shaft_ids().unwrap().is_empty());
+    assert!(headroom(&m).unwrap() < 2.0);
+}
+
+#[test]
+fn a_margin_widens_the_well_and_a_hand_made_opening_is_respected() {
+    let (mut m, l1, l2, _) = building(3.0);
+    let stair = m.add_stair(&StairSpec::straight(l1, l2, (1.0, 1.0), 0.0)).unwrap();
+    assert!(m.cut_stair_well(stair, -0.1).is_err(), "a negative margin is refused");
+    let plain = m.cut_stair_well(stair, 0.0).unwrap();
+    let a0 = ring_area(&m, plain[0]);
+    m.undo().unwrap();
+    let wide = m.cut_stair_well(stair, 0.1).unwrap();
+    assert!(ring_area(&m, wide[0]) > a0 + 0.1, "{} vs {a0}", ring_area(&m, wide[0]));
+    // a hole of the slab itself over the flight is as good: nothing is cut twice
+    let (mut m, l1, l2, slab) = building(3.0);
+    let stair = m.add_stair(&StairSpec::straight(l1, l2, (1.0, 1.0), 0.0)).unwrap();
+    m.add_slab_opening(slab, &[(0.0, 0.0), (8.0, 0.0), (8.0, 3.0), (0.0, 3.0)]).unwrap();
+    assert!(m.cut_stair_well(stair, 0.0).unwrap().is_empty());
+    assert!(m.shaft_ids().unwrap().is_empty());
+}
+
+#[test]
+fn an_l_stair_opens_the_flights_and_the_landing_without_double_cutting() {
+    let (mut m, l1, l2, slab) = building(3.0);
+    let mut s = StairSpec::straight(l1, l2, (1.0, 1.0), 0.0);
+    s.shape = Shape::L { left: true, first: None };
+    let stair = m.add_stair(&s).unwrap();
+    let ids = m.cut_stair_well(stair, 0.0).unwrap();
+    assert_eq!(ids.len(), 3, "the part of the first flight, the landing, the second flight");
+    let sum: f64 = ids.iter().map(|i| ring_area(&m, *i)).sum();
+    assert!((area(&m, slab) - (100.0 - sum)).abs() < 1e-6, "{} vs {sum}", area(&m, slab));
+    assert!(headroom(&m).map_or(true, |h| h >= 2.0 - 1e-9), "{:?}", headroom(&m));
+}
+
+#[test]
+fn a_stair_with_nothing_over_it_or_a_high_floor_cuts_nothing() {
+    // the only slab is 5 m up: a stair to 2 m has more than 2 m of head all along
+    let (mut m, l1, _, _) = building(5.0);
+    let mid = m.add_level("Mid", 2.0).unwrap();
+    let stair = m.add_stair(&StairSpec::straight(l1, mid, (1.0, 1.0), 0.0)).unwrap();
+    assert!(m.cut_stair_well(stair, 0.0).unwrap().is_empty());
+    let (mut m, l1, l2, _) = building(3.0);
+    let stair = m.add_stair(&StairSpec::straight(l1, l2, (30.0, 30.0), 0.0)).unwrap();
+    assert!(m.cut_stair_well(stair, 0.0).unwrap().is_empty(), "the stair is beside the slab");
+    assert!(m.shaft_ids().unwrap().is_empty());
+}
+
+fn flight_findings(m: &Model, key: &str) -> Vec<(String, i64)> {
+    let gen = crate::hvac_profile::packs().resolve("generic").unwrap();
+    let pack = m.with_country_rules(gen).unwrap();
+    let ctx = PackCtx { typology: Some("house".into()), ..PackCtx::default() };
+    let rep = run_pack(m, &pack, &CheckScope::All, &ctx).unwrap();
+    rep.findings
+        .into_iter()
+        .filter(|f| f.rule_id.contains(key))
+        .map(|f| f.elements[0].clone())
+        .collect()
+}
+
+#[test]
+fn a_flight_higher_than_the_country_allows_is_found_and_a_landing_splits_it() {
+    let mut m = Model::open(":memory:").unwrap();
+    let l1 = m.add_level("L1", 0.0).unwrap();
+    let l2 = m.add_level("L2", 3.5).unwrap();
+    let stair = m.add_stair(&StairSpec::straight(l1, l2, (1.0, 1.0), 0.0)).unwrap();
+    assert!(flight_findings(&m, "flight_rise_max").is_empty(), "no country, no judgement");
+    m.set_project_country("no").unwrap();
+    assert_eq!(flight_findings(&m, "flight_rise_max"), vec![("stair".to_string(), stair)], "3.5 m in one flight, 3.3 m allowed");
+    // the same height in two flights with a landing: each flight rises about 1.75 m
+    let mut s = m.stair(stair).unwrap();
+    s.shape = Shape::L { left: true, first: None };
+    m.update_stair(stair, &s).unwrap();
+    assert!(flight_findings(&m, "flight_rise_max").is_empty());
+}
+
+#[test]
+fn a_stair_is_fitted_to_the_riser_and_tread_of_the_country() {
+    let mut m = Model::open(":memory:").unwrap();
+    let l1 = m.add_level("L1", 0.0).unwrap();
+    let l2 = m.add_level("L2", 3.0).unwrap();
+    let mut s = StairSpec::straight(l1, l2, (1.0, 1.0), 0.0);
+    s.max_riser = 0.25;
+    let stair = m.add_stair(&s).unwrap();
+    m.set_project_country("nl").unwrap();
+    let broken = |m: &Model| {
+        let mut v = flight_findings(m, "stair.riser_max");
+        v.extend(flight_findings(m, "stair.tread_min"));
+        v
+    };
+    assert_eq!(broken(&m).len(), 2, "a 0.25 m riser and a 0.13 m tread against 0.188 and 0.22 for a house");
+    let n = m.stair_norm("house").unwrap();
+    assert_eq!((n.riser_max, n.tread_min), (Some(0.188), Some(0.22)));
+    assert!(m.fit_stair_to_norm(stair, "house").unwrap());
+    let q = m.stair_quantities(stair).unwrap();
+    assert!(q.riser <= 0.188 + 1e-9 && q.tread >= 0.22 - 1e-9, "{} {}", q.riser, q.tread);
+    assert_eq!(q.risers, 16);
+    assert!(broken(&m).is_empty());
+    assert!(!m.fit_stair_to_norm(stair, "house").unwrap(), "a stair that fits is left alone");
+    m.undo().unwrap();
+    assert_eq!(m.stair_quantities(stair).unwrap().risers, 12, "one undo step");
+}
