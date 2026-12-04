@@ -1,0 +1,25 @@
+# ERP link
+@tags ERP, revision, publish, send, check, link, package
+@context erp.panel erp.check
+@commands erp.panel erp.check
+@see export files_projects web_editor
+
+The ERP page of the right dock shows what is ready for the ERP, what is missing, what changed since the last send and what would be sent. Prices and works exist only in the ERP.
+
+## steps
+1. Open the page: [[cmd:erp.panel]] (`Ctrl+Alt+E`) or the ERP tab of the right dock.
+2. Check the model: [[cmd:erp.check]] or "Check the model". The check works on a copy; nothing is changed and nothing is sent. A small model is checked when the page opens, a bigger one when you press the button.
+3. Read the list "n of m elements are ready". Each element names what it lacks: quantity, material or classification. "Show" selects the element, "Show what is not ready" selects them all, "Fix" corrects an error and one undo takes it back.
+4. "Changed since the last send" lists the added, changed and removed elements against the last package kept on this computer.
+5. To connect, open the project from the ERP or open the `.ddclink` file you downloaded there. The editor asks first and keeps the access key in the system key store.
+6. "Review before sending" shows exactly what goes: the list of elements with quantities and materials, the model file with its 3D geometry, and the changes since the last revision with your note. Nothing is sent until you press Send and confirm.
+
+## keys
+- `Ctrl+Alt+E` - the ERP page
+
+## tips
+- An element keeps its identity in every revision, so the ERP knows it again.
+- To send, take the project for editing; if another user takes it, your changes stay saved on this computer.
+- While connected, the editor tells the ERP every 2 minutes that you are editing. Disconnecting or closing the program releases the project.
+- The link belongs to this project only. Opening another project ends it, and Save as makes a copy without a link.
+- Sending works in the desktop program with an ERP connection; other builds can check only. `ddc publish` writes a revision package from the command line ([[topic:cli_mcp]]).
