@@ -24,6 +24,125 @@ const FINAL = new Set(["no_permission", "too_large", "rejected", "integrity", "v
 
 const NOTE_CSS = "position:absolute;inset:auto 16px 16px 16px;padding:12px;background:#fff;color:#222;border:1px solid #c33;font:14px sans-serif";
 
+// Long steps (reading the project, building and checking a package) show progress and can be
+// cancelled. The package check runs in a Web Worker so the page keeps drawing; where a worker cannot
+// start (no Worker, a blob: script blocked) the same code runs on the page in short slices.
+const WORKER_SLICE = 2 * 1024 * 1024;
+const BIG_BYTES = 4 * 1024 * 1024; // above this the progress card shows at once, not after the delay
+const workerSlice = () => globalThis.__DDC_WORKER_SLICE ?? WORKER_SLICE;
+const workerMin = () => globalThis.__DDC_WORKER_MIN ?? 1024 * 1024; // smaller packages are hashed in place
+const busyMs = () => globalThis.__DDC_BUSY_MS ?? 400; // a step shorter than this shows no card
+const CANCELLED = { cancelled: true };
+const GONE = { gone: true };
+
+const BUSY_TEXT = {
+  ar: { open: "جارٍ قراءة الملفات ({n} من {total}): {name}", load: "جارٍ تحميل النموذج…", build: "جارٍ إنشاء الحزمة…", check: "جارٍ فحص الحزمة… {pct}%", send: "جارٍ الإرسال إلى ERP…",
+    cancel: "إلغاء", wait: "لا يمكن إيقاف هذه الخطوة؛ ستنتهي بعد لحظات.", cancelledOpen: "أُلغي فتح المشروع. أعد تحميل الصفحة لفتحه.", cancelledSave: "أُلغي الحفظ. تبقى التعديلات على هذه الشاشة وتُحفظ مع التعديل التالي." },
+  de: { open: "Dateien werden gelesen ({n} von {total}): {name}", load: "Modell wird geladen …", build: "Paket wird erstellt …", check: "Paket wird geprüft … {pct} %", send: "Senden an das ERP …",
+    cancel: "Abbrechen", wait: "Dieser Schritt lässt sich nicht stoppen; er endet gleich.", cancelledOpen: "Das Öffnen wurde abgebrochen. Seite neu laden, um das Projekt zu öffnen.", cancelledSave: "Das Speichern wurde abgebrochen. Die Änderungen bleiben auf diesem Bildschirm und werden mit der nächsten Änderung gespeichert." },
+  en: { open: "Reading files ({n} of {total}): {name}", load: "Loading the model…", build: "Building the package…", check: "Checking the package… {pct}%", send: "Sending to the ERP…",
+    cancel: "Cancel", wait: "This step cannot be stopped; it ends in a moment.", cancelledOpen: "Opening was cancelled. Reload the page to open the project.", cancelledSave: "Saving was cancelled. The edits stay on this screen and are saved with the next change." },
+  es: { open: "Leyendo archivos ({n} de {total}): {name}", load: "Cargando el modelo…", build: "Creando el paquete…", check: "Comprobando el paquete… {pct} %", send: "Enviando al ERP…",
+    cancel: "Cancelar", wait: "Este paso no se puede detener; termina en un momento.", cancelledOpen: "Se canceló la apertura. Recargue la página para abrir el proyecto.", cancelledSave: "Se canceló el guardado. Los cambios siguen en esta pantalla y se guardan con el próximo cambio." },
+  ja: { open: "ファイルを読み込み中（{n}/{total}）：{name}", load: "モデルを読み込み中…", build: "パッケージを作成中…", check: "パッケージを確認中… {pct}%", send: "ERP に送信中…",
+    cancel: "キャンセル", wait: "この手順は止められません。まもなく終わります。", cancelledOpen: "プロジェクトを開く操作をキャンセルしました。ページを再読み込みして開き直してください。", cancelledSave: "保存をキャンセルしました。編集内容はこの画面に残り、次の変更時に保存されます。" },
+  ru: { open: "Чтение файлов ({n} из {total}): {name}", load: "Загрузка модели…", build: "Сборка пакета…", check: "Проверка пакета… {pct} %", send: "Отправка в ERP…",
+    cancel: "Отмена", wait: "Этот шаг нельзя остановить; он закончится через миг.", cancelledOpen: "Открытие отменено. Перезагрузите страницу, чтобы открыть проект.", cancelledSave: "Сохранение отменено. Правки остаются на экране и сохранятся при следующем изменении." },
+};
+const busyText = (locale) => BUSY_TEXT[String(locale || "en").toLowerCase().split(/[-_]/)[0]] || BUSY_TEXT.en;
+const isRtl = (locale) => ["ar", "he", "fa", "ur"].includes(String(locale || "").toLowerCase().split(/[-_]/)[0]);
+
+/** SHA-256 over slices (the Web Crypto call takes the whole buffer in one go: no progress, no stop).
+ * Self-contained: its source also goes into the worker. */
+function makeSha() {
+  const K = new Uint32Array(64);
+  const H0 = new Uint32Array(8);
+  for (let p = 2, n = 0; n < 64; p++) {
+    let prime = true;
+    for (let q = 2; q * q <= p; q++) if (p % q === 0) prime = false;
+    if (!prime) continue;
+    if (n < 8) H0[n] = (Math.sqrt(p) % 1) * 4294967296;
+    K[n++] = (Math.cbrt(p) % 1) * 4294967296;
+  }
+  return class Sha256 {
+    constructor() {
+      this.h = H0.slice();
+      this.buf = new Uint8Array(64);
+      this.fill = 0;
+      this.len = 0;
+      this.w = new Uint32Array(64);
+    }
+    block(b, o) {
+      const w = this.w;
+      const h = this.h;
+      for (let i = 0; i < 16; i++, o += 4) w[i] = (b[o] << 24) | (b[o + 1] << 16) | (b[o + 2] << 8) | b[o + 3];
+      for (let i = 16; i < 64; i++) {
+        const x = w[i - 15];
+        const y = w[i - 2];
+        w[i] = (w[i - 16] + (((x >>> 7) | (x << 25)) ^ ((x >>> 18) | (x << 14)) ^ (x >>> 3)) + w[i - 7] + (((y >>> 17) | (y << 15)) ^ ((y >>> 19) | (y << 13)) ^ (y >>> 10))) | 0;
+      }
+      let a = h[0], b1 = h[1], c = h[2], d = h[3], e = h[4], f = h[5], g = h[6], k = h[7];
+      for (let i = 0; i < 64; i++) {
+        const t1 = (k + (((e >>> 6) | (e << 26)) ^ ((e >>> 11) | (e << 21)) ^ ((e >>> 25) | (e << 7))) + ((e & f) ^ (~e & g)) + K[i] + w[i]) | 0;
+        const t2 = ((((a >>> 2) | (a << 30)) ^ ((a >>> 13) | (a << 19)) ^ ((a >>> 22) | (a << 10))) + ((a & b1) ^ (a & c) ^ (b1 & c))) | 0;
+        k = g; g = f; f = e; e = (d + t1) | 0; d = c; c = b1; b1 = a; a = (t1 + t2) | 0;
+      }
+      h[0] += a; h[1] += b1; h[2] += c; h[3] += d; h[4] += e; h[5] += f; h[6] += g; h[7] += k;
+    }
+    update(d) {
+      this.len += d.length;
+      let i = 0;
+      if (this.fill) {
+        const take = Math.min(64 - this.fill, d.length);
+        this.buf.set(d.subarray(0, take), this.fill);
+        this.fill += take;
+        i = take;
+        if (this.fill < 64) return;
+        this.block(this.buf, 0);
+        this.fill = 0;
+      }
+      for (; i + 64 <= d.length; i += 64) this.block(d, i);
+      if (i < d.length) {
+        this.buf.set(d.subarray(i), 0);
+        this.fill = d.length - i;
+      }
+    }
+    hex() {
+      const len = this.len;
+      const pad = new Uint8Array((this.fill < 56 ? 56 : 120) - this.fill + 8);
+      pad[0] = 0x80;
+      const v = new DataView(pad.buffer);
+      v.setUint32(pad.length - 8, Math.floor(len / 0x20000000));
+      v.setUint32(pad.length - 4, (len << 3) >>> 0);
+      this.update(pad);
+      return [...this.h].map((x) => x.toString(16).padStart(8, "0")).join("");
+    }
+  };
+}
+
+/** The worker: hashes a transferred buffer slice by slice (reporting progress, listening for a stop
+ * in between) and hands the buffer back. Its source is this function's text. */
+function workerBody() {
+  const Sha256 = makeSha();
+  const stopped = new Set();
+  self.onmessage = async (e) => {
+    const m = e.data;
+    if (m.ping) return self.postMessage({ pong: true });
+    if (m.cancel != null) return void stopped.add(m.cancel);
+    const { id, bytes, slice } = m;
+    const sha = new Sha256();
+    for (let at = 0; at < bytes.length; at += slice) {
+      if (stopped.delete(id)) return self.postMessage({ id, cancelled: true, bytes }, [bytes.buffer]);
+      const to = Math.min(bytes.length, at + slice);
+      sha.update(bytes.subarray(at, to));
+      self.postMessage({ id, progress: to / bytes.length });
+      await new Promise((r) => setTimeout(r, 0)); // lets a stop message in
+    }
+    self.postMessage({ id, hex: sha.hex(), bytes }, [bytes.buffer]);
+  };
+}
+const WORKER_SRC = `${makeSha.toString()}\n(${workerBody.toString()})();`;
+
 let wasmReady = null;
 let seq = 0;
 
@@ -125,6 +244,10 @@ export async function mount(element, host) {
     timer: 0,
     req: 0,
     waiting: new Map(), // request_id -> resolve
+    loc: "en", // page language and theme, for the progress card
+    dark: false,
+    op: null, // the long step in progress (progress card, Cancel)
+    bigPkg: false, // the last package was big: the next save shows its card at once
   };
 
   const ask = (msg, transfer, limit = 0) =>
@@ -152,6 +275,165 @@ export async function mount(element, host) {
     element.appendChild(note);
     st.alert = note;
   }
+
+  const frame = () => new Promise((r) => setTimeout(r, 16)); // lets the card paint before a step that holds the page
+
+  /** A long step: a card with the step, a progress bar and Cancel (also Esc). It shows only when the
+   * step outlasts a moment, or at once when `immediate`. `cancelled` is set by Cancel; `race` gives
+   * way to it; a step that cannot be stopped is `locked` and says why. */
+  function beginOp(immediate) {
+    const t = () => busyText(st.loc);
+    const op = { cancelled: false, locked: false, ended: false, ui: null, label: "", frac: null, onCancel: null, shown: false };
+    let wake;
+    const woken = new Promise((r) => (wake = r));
+    op.race = (p) => Promise.race([p, woken.then(() => Promise.reject(CANCELLED))]);
+    op.cancel = () => {
+      if (op.ended || op.locked || op.cancelled) return;
+      op.cancelled = true;
+      wake();
+      op.onCancel?.();
+    };
+    op.paint = () => {
+      if (!op.ui) return;
+      op.ui.label.textContent = op.label;
+      if (op.frac == null) op.ui.bar.removeAttribute?.("value");
+      else op.ui.bar.setAttribute("value", String(Math.round(op.frac * 100)));
+      op.ui.cancel.setAttribute("aria-disabled", String(op.locked));
+      op.ui.cancel.setAttribute("title", op.locked ? t().wait : t().cancel);
+      op.ui.cancel.style.opacity = op.locked ? "0.55" : "1";
+    };
+    op.show = () => {
+      if (op.ui || op.ended || st.gone) return;
+      st.op?.ui?.box.remove();
+      const dark = st.dark;
+      const box = document.createElement("div");
+      box.setAttribute("role", "status");
+      box.setAttribute("aria-live", "polite");
+      box.setAttribute("dir", isRtl(st.loc) ? "rtl" : "ltr");
+      box.style.cssText = `position:absolute;inset:16px 16px auto 16px;max-width:560px;margin:0 auto;padding:12px 16px;box-sizing:border-box;background:${dark ? "#262626" : "#fff"};color:${dark ? "#eee" : "#222"};border:1px solid ${dark ? "#888" : "#555"};font:14px sans-serif;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center`;
+      const label = document.createElement("div");
+      label.style.cssText = "flex:1 1 100%;overflow-wrap:anywhere";
+      const bar = document.createElement("progress");
+      bar.setAttribute("max", "100");
+      bar.style.cssText = "flex:1 1 200px;min-width:120px;height:12px";
+      const cancel = document.createElement("button");
+      cancel.setAttribute("type", "button");
+      cancel.textContent = t().cancel;
+      cancel.style.cssText = "min-width:44px;min-height:44px;padding:6px 16px;font:inherit;cursor:pointer";
+      cancel.addEventListener("click", () => op.cancel());
+      box.append(label, bar, cancel);
+      element.appendChild(box);
+      op.ui = { box, label, bar, cancel };
+      op.shown = true;
+      st.op = op;
+      op.paint();
+    };
+    /** `key` is a BUSY_TEXT entry; `locked` steps cannot be stopped. */
+    op.step = (key, params = {}, frac = null, locked = false) => {
+      op.label = Object.entries(params).reduce((s, [k, v]) => s.replace(`{${k}}`, v), t()[key]);
+      op.frac = frac;
+      op.locked = locked;
+      op.paint();
+    };
+    op.end = () => {
+      op.ended = true;
+      clearTimeout(op.timer);
+      op.ui?.box.remove();
+      if (st.op === op) st.op = null;
+    };
+    st.op = op;
+    if (immediate || busyMs() <= 0) op.show();
+    else op.timer = setTimeout(op.show, busyMs());
+    return op;
+  }
+  const onKey = (e) => e?.key === "Escape" && st.op?.cancel();
+  window.addEventListener("keydown", onKey);
+
+  // the package check: a worker (checked once with a ping), else the same code on the page in slices
+  const hashing = {
+    Sha: null,
+    worker: undefined, // undefined: not tried; null: not available; a promise of the worker otherwise
+    jobs: new Map(),
+    next: 0,
+    start() {
+      this.worker ??= new Promise((resolve) => {
+        let w;
+        try {
+          const url = URL.createObjectURL(new Blob([WORKER_SRC], { type: "text/javascript" }));
+          w = new Worker(url);
+          w.url = url;
+        } catch {
+          return resolve(null);
+        }
+        const give = setTimeout(() => this.drop(w, resolve), 3000);
+        w.onerror = () => {
+          clearTimeout(give);
+          this.drop(w, resolve);
+          for (const j of this.jobs.values()) j.reject(new Error("the check worker stopped"));
+          this.jobs.clear();
+        };
+        w.onmessage = (e) => {
+          const m = e.data;
+          if (m.pong) {
+            clearTimeout(give);
+            return resolve(w);
+          }
+          const job = this.jobs.get(m.id);
+          if (!job) return;
+          if (m.progress != null) return job.op.step("check", { pct: Math.floor(m.progress * 100) }, m.progress);
+          this.jobs.delete(m.id);
+          if (m.cancelled) job.reject(CANCELLED);
+          else job.resolve({ hex: m.hex, bytes: m.bytes });
+        };
+        w.postMessage({ ping: 1 });
+      });
+      return this.worker;
+    },
+    drop(w, resolve) {
+      try {
+        w.terminate();
+        URL.revokeObjectURL(w.url);
+      } catch {
+        // nothing to stop
+      }
+      this.worker = Promise.resolve(null);
+      resolve(null);
+    },
+    /** {hex, bytes} of `bytes` (the buffer may come back as another one); throws CANCELLED or GONE. */
+    async run(bytes, op) {
+      if (bytes.length < workerMin()) return { hex: await sha256Hex(bytes), bytes };
+      op.step("check", { pct: 0 }, 0);
+      const w = await this.start();
+      if (st.gone) throw GONE;
+      if (w) {
+        return new Promise((resolve, reject) => {
+          const id = ++this.next;
+          this.jobs.set(id, { op, resolve, reject });
+          op.onCancel = () => w.postMessage({ cancel: id });
+          w.postMessage({ id, bytes, slice: workerSlice() }, [bytes.buffer]);
+        });
+      }
+      this.Sha ??= makeSha();
+      const sha = new this.Sha();
+      for (let at = 0, step = workerSlice(); at < bytes.length; at += step) {
+        if (op.cancelled) throw CANCELLED;
+        if (st.gone) throw GONE;
+        const to = Math.min(bytes.length, at + step);
+        sha.update(bytes.subarray(at, to));
+        op.step("check", { pct: Math.floor((to / bytes.length) * 100) }, to / bytes.length);
+        await new Promise((r) => setTimeout(r, 0)); // the page draws and takes the Cancel click
+      }
+      return { hex: sha.hex(), bytes };
+    },
+    close() {
+      for (const j of this.jobs.values()) j.reject(GONE);
+      this.jobs.clear();
+      this.worker?.then((w) => {
+        w?.terminate();
+        w && URL.revokeObjectURL(w.url);
+      });
+    },
+  };
 
   const editable = () => !!st.open && !st.refused && !st.broken && st.open.mode === "edit" && !!st.open.permissions?.can_edit && !smallDevice();
 
@@ -191,7 +473,13 @@ export async function mount(element, host) {
     if (st.gone || !st.dirty || !editable()) return;
     if (st.saving) return schedule(AUTOSAVE_MS);
     st.saving = true;
+    const op = beginOp(st.bigPkg);
     try {
+      if (op.shown) {
+        op.step("build", {}, null, true);
+        await frame(); // the card is drawn before the package build holds the page
+        if (st.gone || !st.dirty || !editable()) return;
+      }
       const o = st.open;
       const id = st.draftId;
       const rev = ed.revision();
@@ -209,7 +497,22 @@ export async function mount(element, host) {
         tell("Not saved: the draft is over 64 MiB.");
         return;
       }
-      const package_sha256 = await sha256Hex(pkg);
+      st.bigPkg = pkg.length >= BIG_BYTES;
+      let package_sha256;
+      try {
+        ({ hex: package_sha256, bytes: pkg } = await hashing.run(pkg, op));
+      } catch (e) {
+        if (e === GONE || st.gone) return;
+        if (e === CANCELLED) {
+          tell(busyText(st.loc).cancelledSave); // dirty stays; the next edit schedules the save again
+          return;
+        }
+        console.error("ddc editor: the package was not checked", e);
+        tell(`Not saved: ${String(e?.message ?? e).slice(0, 300)}`);
+        schedule(retryMs());
+        return;
+      }
+      op.step("send", {}, null, true);
       const r = await ask({ type: "save", package: pkg, package_bytes: pkg.length, package_sha256 }, [pkg.buffer], replyMs());
       if (st.gone) return;
       if (r.ok) {
@@ -230,6 +533,7 @@ export async function mount(element, host) {
         tell(`Not saved: ${String(r.error?.message || r.error?.code).slice(0, 300)}`);
       }
     } finally {
+      op.end();
       st.saving = false;
     }
   }
@@ -279,6 +583,13 @@ export async function mount(element, host) {
     schedule(AUTOSAVE_MS);
   }
 
+  /** The last file is in: the load that follows holds the page, so Cancel is off and the card is drawn first. */
+  async function loadStep(op, gen) {
+    if (op.cancelled) throw CANCELLED;
+    op.step("load", {}, null, true);
+    if (op.shown) await frame();
+  }
+
   async function onOpen(m) {
     if (st.open?.project.id === m.project.id && st.dirty && !st.broken && !st.loading) return keepEdits(m);
     st.opens++;
@@ -289,11 +600,21 @@ export async function mount(element, host) {
     clearTimeout(st.timer);
     ed.set_locale(m.locale || "en");
     ed.set_theme(m.theme === "dark" ? "dark" : "light");
+    st.loc = m.locale || "en";
+    st.dark = m.theme === "dark";
     ed.set_view_only(true);
+    const op = beginOp((m.revision?.files || []).reduce((n, f) => n + (f.bytes || 0), 0) >= BIG_BYTES);
     try {
       const tip = m.revision;
       const source = tip?.files?.find((f) => f.role === "source") || tip?.files?.find((f) => f.path.endsWith(".ddc"));
-      const tipModel = source ? await readFile(source.path) : null;
+      const total = (source ? 1 : 0) + (tip?.files?.some((f) => f.role === "elements" || f.path === "elements.parquet") ? 1 : 0) + (m.draft ? 1 : 0);
+      let read = 0;
+      // each file is a step of its own; Cancel gives way at once, also while the ERP is slow to answer
+      const get = (path) => {
+        op.step("open", { n: ++read, total, name: path }, (read - 1) / total);
+        return op.race(readFile(path));
+      };
+      const tipModel = source ? await get(source.path) : null;
       if (gen !== st.loading || st.gone) return;
       // the draft diffs against the chain tip, and the selection carries its classes and types (view
       // mode too): rows from its elements.parquet (zstd or snappy), else from its model (no parquet, or
@@ -303,11 +624,12 @@ export async function mount(element, host) {
       let rowsRead = false;
       if (tip && rows) {
         try {
-          const parquet = await readFile(rows.path);
+          const parquet = await get(rows.path);
           if (gen !== st.loading || st.gone) return;
           ed.set_parent_rows(tip.revision_id, parquet);
           rowsRead = true;
         } catch (e) {
+          if (e === CANCELLED) throw e;
           console.warn(`ddc editor: ${rows.path} not read, the tip model gives the rows`, e);
         }
       }
@@ -319,23 +641,38 @@ export async function mount(element, host) {
         }
       }
       if (m.draft) {
-        const pkg = await readFile(DRAFT_FILE);
+        const pkg = await get(DRAFT_FILE);
+        if (gen !== st.loading || st.gone) return;
+        await loadStep(op, gen);
         if (gen !== st.loading || st.gone) return;
         ed.load_package(pkg);
         st.draftId = m.draft.revision_id;
       } else {
-        if (tipModel) ed.load_model(tipModel);
+        if (tipModel) {
+          await loadStep(op, gen);
+          if (gen !== st.loading || st.gone) return;
+          ed.load_model(tipModel);
+        }
         st.draftId = newId();
       }
       // a load resets the project: its name comes back with every open, also after a reload
       ed.set_project_name(m.project.name || "");
     } catch (e) {
+      if (e === CANCELLED) {
+        // nothing was loaded over the stored model: it stays as it is, and nothing may be saved from here
+        if (gen === st.loading && !st.gone) {
+          st.broken = true;
+          tell(busyText(st.loc).cancelledOpen);
+        }
+        return;
+      }
       console.error("ddc editor: the model was not loaded", e);
       if (gen === st.loading && !st.gone) {
         st.broken = true;
         tell("The model was not loaded, so editing is off and the stored draft is untouched. Reload the page.");
       }
     } finally {
+      op.end();
       if (gen === st.loading && !st.gone) {
         st.quiet = ed.revision();
         st.loading = 0;
@@ -400,6 +737,8 @@ export async function mount(element, host) {
           refuse(msg.supported);
           break;
         case "settings":
+          st.loc = msg.locale || "en";
+          st.dark = msg.theme === "dark";
           ed.set_locale(msg.locale || "en");
           ed.set_theme(msg.theme === "dark" ? "dark" : "light");
           break;
@@ -422,6 +761,9 @@ export async function mount(element, host) {
       st.gone = true;
       clearTimeout(st.timer);
       window.removeEventListener("resize", onResize);
+      window.removeEventListener("keydown", onKey);
+      st.op?.end();
+      hashing.close();
       for (const resolve of st.waiting.values()) resolve({ ok: false, status: "failed", error: { code: "other", message: "unmounted" } });
       st.waiting.clear();
       ed.destroy();

@@ -4,6 +4,7 @@ import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync, rmSy
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { Worker as NodeWorker } from "node:worker_threads";
 
 const FAKE = `
 export default async function init(o) { globalThis.__ddc.calls.push(["init", String(o.module_or_path).split("/").pop()]); }
@@ -20,7 +21,7 @@ export class WebEditor {
   set_parent_rows(id, b) { this.#c("set_parent_rows", id, b.length); }
   clear_parent() { this.#c("clear_parent"); }
   brief_tool_call(j) { this.#c("brief_tool_call", JSON.parse(j).name); return JSON.stringify({ name: "generate_project", args: { spec: { typology: "apartment_section" }, why: "w" } }); }
-  save_package(pid, name, draft, depth) { this.#c("save_package", pid, draft ?? null); if (this.noPackage) throw new Error("qa: 1 check finding"); return new Uint8Array(100).fill(7); }
+  save_package(pid, name, draft, depth) { this.#c("save_package", pid, draft ?? null); if (this.noPackage) throw new Error("qa: 1 check finding"); return new Uint8Array(this.pkgSize ?? 100).fill(7); }
   set_locale(l) { this.#c("set_locale", l); }
   set_project_name(n) { this.#c("set_project_name", n); }
   set_theme(t) { this.#c("set_theme", t); }
@@ -44,13 +45,44 @@ function page(width) {
     removeEventListener: (_, f) => listeners.delete(f),
   };
   globalThis.matchMedia = () => ({ matches: true }); // a fine pointer
-  globalThis.document = {
-    createElement: (tag) => ({ tag, style: {}, attrs: {}, setAttribute(k, v) { this.attrs[k] = v; }, remove() { this.removed = true; } }),
+  globalThis.document = { createElement: node };
+}
+
+// a page element that keeps what the entry gave it: attributes, children, text, click handlers
+function node(tag) {
+  return {
+    tag, style: {}, attrs: {}, children: [], on: {}, textContent: "",
+    setAttribute(k, v) { this.attrs[k] = String(v); },
+    removeAttribute(k) { delete this.attrs[k]; },
+    append(...c) { this.children.push(...c); },
+    appendChild(c) { this.children.push(c); return c; },
+    addEventListener(t, f) { (this.on[t] ??= []).push(f); },
+    click() { for (const f of this.on.click || []) f({}); },
+    focus() {},
+    remove() { this.removed = true; },
   };
 }
 
 function element() {
-  return { children: [], appendChild(c) { this.children.push(c); } };
+  return node("div");
+}
+
+// a Web Worker on node's worker threads, fed the blob text the entry builds
+const blobs = new Map();
+globalThis.Blob = class { constructor(parts) { this.src = parts.join(""); } };
+URL.createObjectURL = (b) => { const u = `blob:fake/${blobs.size}`; blobs.set(u, b); return u; };
+URL.revokeObjectURL = () => {};
+class FakeWorker {
+  constructor(url) {
+    const wrap = `const { parentPort } = require("node:worker_threads");
+globalThis.self = { postMessage: (m, t) => parentPort.postMessage(m, t), set onmessage(f) { parentPort.on("message", (d) => f({ data: d })); } };\n${blobs.get(url).src}`;
+    this.w = new NodeWorker(wrap, { eval: true });
+    this.w.on("message", (d) => this.onmessage?.({ data: d }));
+    this.w.on("error", (e) => this.onerror?.(e));
+    globalThis.__ddc.workers = (globalThis.__ddc.workers || 0) + 1;
+  }
+  postMessage(m, t) { this.w.postMessage(m, t); }
+  terminate() { this.w.terminate(); }
 }
 
 function plain(m) {
@@ -61,14 +93,21 @@ function plain(m) {
 
 async function run(mount, name, width, script, times = {}) {
   page(width);
-  for (const k of ["__DDC_REPLY_MS", "__DDC_RETRY_MS", "__DDC_LONGEST_MS"]) globalThis[k] = times[k];
+  for (const k of ["__DDC_REPLY_MS", "__DDC_RETRY_MS", "__DDC_LONGEST_MS", "__DDC_BUSY_MS", "__DDC_WORKER_MIN", "__DDC_WORKER_SLICE"]) globalThis[k] = times[k];
+  globalThis.Worker = times.noWorker ? undefined : FakeWorker;
   globalThis.__ddc = { calls: [] };
   const posted = [];
   const el = element();
   const host = { post: (m) => posted.push(m) };
   const h = await mount(el, host);
   const ed = globalThis.__ddc.ed;
-  const extra = await script({ h, ed, posted, el, last: (t) => posted.filter((m) => m.type === t).at(-1) });
+  let extra;
+  try {
+    extra = await script({ h, ed, posted, el, last: (t) => posted.filter((m) => m.type === t).at(-1) });
+  } catch (e) {
+    extra = { crashed: String(e) }; // a missing feature fails its own test, not the whole run
+    try { h.unmount(); } catch { /* already gone */ }
+  }
   return { name, posted: posted.map(plain), raw: posted, calls: globalThis.__ddc.calls, el: el.children.map((c) => ({ tag: c.tag, removed: !!c.removed, role: c.attrs.role || null })), listeners: listeners.size, ...extra };
 }
 
@@ -297,6 +336,143 @@ out.push(await run(mount, "busy_person", 1400, async ({ h, ed, posted }) => {
   return { saves };
 }, { __DDC_LONGEST_MS: 1000 }));
 
+// long steps: the progress card, Cancel, and the package check in a worker
+const until = async (f, ms = 8000) => { for (let t = 0; t < ms / 5 && !f(); t++) await sleep(5); return !!f(); };
+const card = (el) => el.children.find((c) => c.attrs.role === "status" && !c.removed);
+const cardOf = (el) => {
+  const c = card(el);
+  return c && { label: c.children[0].textContent, value: c.children[1].attrs.value ?? null, cancel: c.children[2].textContent, title: c.children[2].attrs.title, locked: c.children[2].attrs["aria-disabled"], dir: c.attrs.dir, minHeight: c.children[2].style.cssText };
+};
+const alertText = (el) => el.children.find((c) => c.attrs.role === "alert" && !c.removed)?.textContent ?? null;
+const digestOf = (n) => hex(new Uint8Array(n).fill(7));
+const BIG = { __DDC_BUSY_MS: 0, __DDC_LONGEST_MS: 0, __DDC_WORKER_MIN: 1048576 };
+const MIB = 1048576;
+
+/** Edit, wait for the save, answer it; the digest the entry sent and the one it should have. */
+async function saveOf(h, ed, posted, size) {
+  ed.pkgSize = size;
+  const before = posted.filter((m) => m.type === "save").length;
+  ed.rev++; ed.change(ed.rev);
+  await until(() => posted.filter((m) => m.type === "save").length > before, 20000);
+  const m = posted.filter((m) => m.type === "save").at(-1);
+  h.post({ bridge: 1, type: "save_result", request_id: m.request_id, ok: true, draft: { revision_id: DRAFT, updated_at: "2026-11-16T10:00:00Z", element_count: 3 } });
+  await sleep(10);
+  return { size, bytes: m.package_bytes, sent: m.package_sha256, want: await digestOf(size) };
+}
+
+// a big package is checked in a worker: the page keeps ticking, the card shows the step and the percent
+out.push(await run(mount, "worker_save", 1400, async ({ h, ed, posted, el }) => {
+  h.post(open("edit", true, true));
+  await answerFiles(h, posted, 0);
+  const seen = new Set();
+  let gap = 0;
+  let prev = performance.now();
+  const iv = setInterval(() => {
+    const now = performance.now();
+    gap = Math.max(gap, now - prev);
+    prev = now;
+    const c = cardOf(el);
+    if (c) seen.add(c.label);
+  }, 2);
+  const r = await saveOf(h, ed, posted, 24 * MIB);
+  clearInterval(iv);
+  await sleep(20);
+  const after = cardOf(el);
+  h.unmount();
+  return { ...r, workers: globalThis.__ddc.workers || 0, labels: [...seen], gap, cardAfter: after ?? null };
+}, { ...BIG, __DDC_WORKER_SLICE: 262144 }));
+
+// the same check without a worker: same digests, in slices, around the block edges
+out.push(await run(mount, "inline_digests", 1400, async ({ h, ed, posted, el }) => {
+  h.post(open("edit", true, true));
+  await answerFiles(h, posted, 0);
+  const sums = [];
+  const labels = new Set();
+  const iv = setInterval(() => { const c = cardOf(el); if (c) labels.add(c.label); }, 1);
+  for (const extra of [0, 1, 55, 56, 63, 64, 65]) sums.push(await saveOf(h, ed, posted, MIB + extra));
+  clearInterval(iv);
+  h.unmount();
+  return { sums, workers: globalThis.__ddc.workers || 0, checked: [...labels].filter((x) => x.startsWith("Paket wird geprüft")).length };
+}, { ...BIG, noWorker: true, __DDC_WORKER_SLICE: 262144 }));
+
+// Cancel while the worker checks: nothing is sent, the person is told, the next edit saves again
+for (const [name, noWorker] of [["worker_cancel", false], ["inline_cancel", true]]) {
+  out.push(await run(mount, name, 1400, async ({ h, ed, posted, el }) => {
+    h.post(open("edit", true, true));
+    await answerFiles(h, posted, 0);
+    ed.pkgSize = 32 * MIB;
+    ed.rev = 2; ed.change(2);
+    const started = await until(() => Number(cardOf(el)?.value) > 0 && Number(cardOf(el)?.value) < 90, 20000);
+    const during = cardOf(el);
+    card(el)?.children[2].click();
+    await sleep(400);
+    const told = alertText(el);
+    const sent = posted.filter((m) => m.type === "save").length;
+    const cardLeft = !!card(el);
+    ed.pkgSize = 100;
+    ed.rev = 3; ed.change(3);
+    const again = await until(() => posted.some((m) => m.type === "save"), 5000);
+    h.unmount();
+    return { started, during, told, sent, cardLeft, again, workers: globalThis.__ddc.workers || 0 };
+  }, { ...BIG, noWorker, __DDC_WORKER_SLICE: 131072 }));
+}
+
+// opening: each file is a step, Cancel gives way at once (also while the ERP is slow), nothing is loaded
+for (const loc of ["en", "de", "es", "ar", "ja", "ru", "xx"]) {
+  out.push(await run(mount, `open_cancel_${loc}`, 1400, async ({ h, ed, posted, el }) => {
+    h.post({ ...open("edit", true, true), locale: loc });
+    await until(() => card(el));
+    const shown = cardOf(el);
+    card(el)?.children[2].click();
+    await sleep(30);
+    const told = alertText(el);
+    const cardLeft = !!card(el);
+    await answerFiles(h, posted, 0); // the late answers change nothing
+    const loads = globalThis.__ddc.calls.filter((c) => c[0] === "load_package" || c[0] === "load_model").length;
+    const viewLast = globalThis.__ddc.calls.filter((c) => c[0] === "set_view_only").at(-1)?.[1];
+    ed.rev = 2; ed.change(2);
+    await sleep(60);
+    const saves = posted.filter((m) => m.type === "save").length;
+    h.unmount();
+    return { shown, told, cardLeft, loads, viewLast, saves };
+  }, { __DDC_BUSY_MS: 0, __DDC_LONGEST_MS: 0 }));
+}
+
+// opening, not cancelled: the steps in order, the load step cannot be stopped and says why
+out.push(await run(mount, "open_steps", 1400, async ({ h, ed, posted, el }) => {
+  const states = [];
+  const iv = setInterval(() => {
+    const c = cardOf(el);
+    if (c && JSON.stringify(c) !== JSON.stringify(states.at(-1))) states.push(c);
+  }, 1);
+  h.post(open("edit", true, true));
+  await answerFiles(h, posted, 0);
+  await sleep(60);
+  clearInterval(iv);
+  const loads = globalThis.__ddc.calls.filter((c) => c[0] === "load_package").length;
+  const left = !!card(el);
+  h.unmount();
+  return { states, loads, left };
+}, { __DDC_BUSY_MS: 0 }));
+
+// quick steps: no card flashes up
+out.push(await run(mount, "quick_no_card", 1400, async ({ h, ed, posted, el }) => {
+  let seen = 0;
+  const iv = setInterval(() => { if (card(el)) seen++; }, 1);
+  h.post(open("edit", true, true));
+  await answerFiles(h, posted, 0);
+  await saveOf(h, ed, posted, 100);
+  const quick = seen;
+  // the same page with the delay off: the card shows for a package that is checked in slices
+  globalThis.__DDC_BUSY_MS = 0;
+  globalThis.__DDC_WORKER_MIN = MIB;
+  globalThis.__DDC_WORKER_SLICE = 262144;
+  await saveOf(h, ed, posted, 4 * MIB);
+  clearInterval(iv);
+  h.unmount();
+  return { seen: quick, shownWithoutDelay: seen > quick };
+}, { __DDC_LONGEST_MS: 0 }));
+
 for (const r of out) delete r.raw;
 rmSync(dir, { recursive: true, force: true });
-console.log(JSON.stringify(out));
+process.stdout.write(JSON.stringify(out) + "\n", () => process.exit(0)); // a worker thread must not keep the process
