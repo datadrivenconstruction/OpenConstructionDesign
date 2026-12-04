@@ -152,6 +152,8 @@ pub enum ToolAct {
         scope: ddc_model::PartScope,
         driven: ddc_model::Driven,
     },
+    /// Heating and cooling loads written to these rooms (all when `None`).
+    RoomLoads { rooms: Option<Vec<i64>> },
 }
 
 /// A resolved step: every value fixed on the copy, so Apply replays exactly the preview.
@@ -192,6 +194,7 @@ pub enum ToolStep {
         scope: ddc_model::PartScope,
         driven: ddc_model::Driven,
     },
+    RoomLoads { rooms: Option<Vec<i64>> },
 }
 
 /// The model target of a plan key; `None` for a category the modify tools do not change.
@@ -502,6 +505,10 @@ pub fn run(m: &mut Model, s: &ToolStep) -> Result<Made, Error> {
         }
         ToolStep::SetValueSource { table, id, name, src } => {
             m.set_value_source(table, *id, name, src.as_ref())?;
+            Ok(vec![])
+        }
+        ToolStep::RoomLoads { rooms } => {
+            crate::room_loads::write(m, rooms.as_deref())?;
             Ok(vec![])
         }
         ToolStep::TimelineFamily { mass, name } => {
@@ -926,6 +933,12 @@ pub fn compile_tool(
         }
         ToolAct::SetValueSource { table, id, name, src } => {
             source_step(&cx.ed.model, table, *id, name, src.as_ref())?
+        }
+        ToolAct::RoomLoads { rooms } => {
+            if let Some(why) = crate::room_loads::blocked(&cx.ed.model, rooms.as_deref()) {
+                return Err(PlanError(CmdError::wire(ErrorCode::NoEffect, why)));
+            }
+            ToolStep::RoomLoads { rooms: rooms.clone() }
         }
         ToolAct::SetMaterial { name, look, color, texture, surface } => {
             material_step(&cx.ed.model, name, look.as_deref(), *color, texture.as_ref(), surface)?

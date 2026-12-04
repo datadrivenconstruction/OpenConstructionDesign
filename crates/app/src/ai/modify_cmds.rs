@@ -231,6 +231,25 @@ pub fn place_rooms(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
     add_op(c, a, cx, PlanOp::Tool(ToolAct::PlaceRooms { level, height, name, kind }))
 }
 
+/// Heating and cooling loads of the listed rooms, or of every room, as room parameters.
+pub fn room_loads(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
+    let rooms = match &a["rooms"] {
+        J::Null => None,
+        v => {
+            let ids: Option<Vec<i64>> = v.as_array().and_then(|r| r.iter().map(|x| x.as_i64()).collect());
+            let ids = ids.filter(|r| !r.is_empty()).ok_or_else(|| bad("rooms", "needs room ids"))?;
+            for id in &ids {
+                let n: i64 = c.ed.model.sql().query_row("SELECT COUNT(*) FROM room WHERE id = ?1", [id], |r| r.get(0)).unwrap_or(0);
+                if n == 0 {
+                    return Err(bad("rooms", &format!("no room {id}")));
+                }
+            }
+            Some(ids)
+        }
+    };
+    add_op(c, a, cx, PlanOp::Tool(ToolAct::RoomLoads { rooms }))
+}
+
 pub fn place_footings(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let level = level_arg(c, a, "level")?;
     add_op(c, a, cx, PlanOp::Tool(ToolAct::FootingsUnderColumns { level }))

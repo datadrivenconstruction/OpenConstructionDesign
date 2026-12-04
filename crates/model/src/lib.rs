@@ -184,6 +184,7 @@ mod roof_edge;
 mod roof_xf;
 mod roofs;
 mod rooms;
+pub mod room_loads;
 mod saved_filters;
 mod schedule_defs;
 mod schema;
