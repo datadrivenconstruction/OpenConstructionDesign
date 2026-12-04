@@ -48,7 +48,7 @@ def build(name, rot):
 
 
 def shoot(name, ddc):
-    txt = (f"size 1200x800\nscale 1\nlang en\ntheme light\nopen {ddc}\nframes 12\nfit\nshot {name}_plan.png\n"
+    txt = (f"size 1200x800\nscale 1\nlang en\ntheme light\nopen {os.path.abspath(ddc)}\nframes 12\nfit\nshot {name}_plan.png\n"
            "run view.3d\nwait 8\ncam -3,-4,6 3,2.5,0.4\nframes 20\nshot " + f"{name}_3d.png\n")
     f = f"shots/{name}.txt"
     open(f, "w", encoding="utf8").write(txt)
