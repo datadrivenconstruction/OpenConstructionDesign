@@ -103,6 +103,15 @@ pub fn stack_height_in(ctx: &egui::Context, rows: usize, more: bool) -> f32 {
         .unwrap_or_else(|| stack_height(rows, more))
 }
 
+/// The right edge messages keep to: the view's, left of the side panels, while a card fits
+/// between the window's left edge and it; else the window's.
+pub fn right_edge(screen: Rect, view_right: Option<f32>) -> f32 {
+    let card = CARD_W + 2.0 * (space::MD + crate::theme::stroke::HAIRLINE);
+    view_right
+        .filter(|r| *r <= screen.right() && *r - card - 2.0 * space::MD >= screen.left())
+        .unwrap_or(screen.right())
+}
+
 /// Where the right bottom corner of a stack of `size` goes: the window's corner, or beside or
 /// above the first of `keep` it can clear. `keep` runs from the most to the least that is worth
 /// keeping free, the last being what must stay free.
@@ -182,7 +191,8 @@ pub fn show_clear(
         CARD_W + 2.0 * (space::MD + crate::theme::stroke::HAIRLINE),
         stack_height_in(ctx, shown.len(), q.overflow() > 0),
     );
-    let at = corner(screen, bottom, size, keep) - screen.right_bottom();
+    let kept = Rect::from_min_max(screen.min, egui::pos2(right_edge(screen, q.right), screen.bottom()));
+    let at = corner(kept, bottom, size, keep) - screen.right_bottom();
     let area = egui::Area::new(egui::Id::new("ddc.toasts"))
         .anchor(Align2::RIGHT_BOTTOM, at + Vec2::new(slide, 0.0))
         .order(crate::z::Z::Toast.order())

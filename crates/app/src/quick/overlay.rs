@@ -131,7 +131,9 @@ pub fn recent_bar(
     let row = crate::plan_hud::HUD_MARGIN + crate::plan_hud::CHIP_H;
     let at = area.left_bottom() + egui::vec2(space::SM, -row - space::SM);
     let want = egui::Rect::from_min_size(at - egui::vec2(0.0, last.y), last);
-    let bottom = crate::foot::bottom_for(want, &crate::foot::rects(ctx));
+    let mut taken = crate::foot::rects(ctx);
+    taken.extend(crate::top_stack::foot_cards(ctx));
+    let bottom = crate::foot::bottom_for(want, &taken);
     let out = egui::Area::new(egui::Id::new("ddc.quick.bar"))
         .order(egui::Order::Middle)
         .pivot(egui::Align2::LEFT_BOTTOM)

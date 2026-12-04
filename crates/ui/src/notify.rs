@@ -118,6 +118,9 @@ pub struct Toasts {
     pub seen: usize,
     /// The place is too low for a stack: one card at a time, the others wait their turn.
     pub one_by_one: bool,
+    /// Right edge of the place the stack keeps to (the view, left of the side panels); `None`
+    /// is the window's edge.
+    pub right: Option<f32>,
 }
 
 /// Unseen entries of the notification center, by severity.
