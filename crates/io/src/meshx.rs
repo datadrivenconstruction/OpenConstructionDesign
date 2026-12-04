@@ -287,7 +287,11 @@ impl MeshSet {
             add(&mut out, "mep_run", id, "mep", &mesh, format!("mep {id}"));
         }
         // footings, braces, trusses and beam systems: one body per member, as the IFC has them
-        for p in m.struct_part_bodies(None).map_err(e)? {
+        let members = m.struct_part_bodies(None).unwrap_or_else(|x| {
+            warns.push(format!("footings, braces, trusses and beam systems left out: {x}"));
+            vec![]
+        });
+        for p in members {
             let lv = levels.get(&p.level).cloned();
             let mat = out.material(p.kind, category_rgba(p.kind));
             let ok = out.push(Part {
