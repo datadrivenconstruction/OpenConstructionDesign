@@ -651,6 +651,8 @@ pub(crate) mod tests {
         let small = from_model_secs(walls, n).min(from_model_secs(walls, n));
         let big = from_model_secs(walls, n * factor);
         let ratio = big / small.max(0.02);
+        eprintln!("from_model {} n={n}: {small:.3} s, n={}: {big:.3} s, ratio {ratio:.1}",
+            if walls { "walls" } else { "columns" }, n * factor);
         assert!(
             ratio < limit,
             "{}x the elements took {ratio:.1}x the time ({small:.3} s -> {big:.3} s), limit {limit}x",

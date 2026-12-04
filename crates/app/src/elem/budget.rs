@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! Budgets of the contract at 50k elements, run by `tools/bench.ps1` in release. They print the
-//! measured time and do not fail on it: budgets are targets until the baseline is recorded and
-//! they are tuned. The property commit asserts its budget at 10k walls in release.
+//! Budgets of the contract at 50k elements, run in release by `tools/bench.ps1` (prints) and by the
+//! perf job of ci.yml (`tools/perf_gate.py`: median of several runs against the printed target,
+//! scaled by `calib_cpu` on a slow machine). The property commit also asserts its budget at 10k
+//! walls in release.
 
 use crate::editor::{Editor, OpFn, Sel};
 use crate::geom_props::rows;
@@ -243,4 +244,35 @@ fn cw_pick_50k() {
         })
         .collect();
     report("curtain pick", 1.0, samples);
+}
+
+/// Machine-speed reference for the perf job: a fixed sort and hash workload, no model. The job
+/// scales a budget up by how much slower this takes than on the recorded reference machine.
+#[test]
+#[ignore = "release budget, run by tools/perf_gate.py"]
+fn calib_cpu() {
+    let samples = (0..7)
+        .map(|_| {
+            let t = Instant::now();
+            let mut x = 0x9E37_79B9_7F4A_7C15_u64;
+            let mut v: Vec<u64> = (0..1_000_000)
+                .map(|_| {
+                    x ^= x << 13;
+                    x ^= x >> 7;
+                    x ^= x << 17;
+                    x
+                })
+                .collect();
+            v.sort_unstable();
+            let mut h = std::collections::HashMap::new();
+            for k in v.iter().step_by(4) {
+                *h.entry(k % 65_537).or_insert(0u32) += 1;
+            }
+            assert!(h.len() > 1000 && v[0] <= v[v.len() - 1]);
+            t.elapsed().as_secs_f64()
+        })
+        .collect();
+    let mut s: Vec<f64> = samples;
+    s.sort_by(f64::total_cmp);
+    println!("calib: bench_secs={:.6}", s[s.len() / 2]);
 }
