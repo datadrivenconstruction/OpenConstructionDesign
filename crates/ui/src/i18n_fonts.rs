@@ -164,15 +164,21 @@ pub fn set_key(lang: Lang) -> u16 {
 /// Appends the fonts of `lang` to the end of every family, after the Latin faces. The toolkit's
 /// default fonts are not built in (feature `default_fonts` off): these are the only fallbacks.
 pub fn add_to(fd: &mut egui::FontDefinitions, lang: Lang) {
-    for s in scripts_for(lang) {
-        let Some(bytes) = s.bytes() else { continue };
-        let mut data = egui::FontData::from_static(bytes);
-        if matches!(s, Script::Arabic | Script::Names) {
-            // egui sets every face's height to the font size, so a face with a lower ascent share
-            // (Noto Arabic .65, DDCSans .80) sits its baseline higher than the Latin beside it.
-            data.tweak.y_offset_factor = 0.15;
+    let scripts = scripts_for(lang);
+    if scripts.contains(&Script::Arabic) {
+        // egui sets every face's height to the font size, so Noto Arabic (ascent share .65) puts its
+        // baseline above the Latin one (DDCSans .80) beside it. Raise the Latin baseline, not the
+        // Arabic ink: Arabic ink already fills its row to the bottom.
+        let latin: Vec<String> = fd.font_data.keys().cloned().collect();
+        for name in latin {
+            if let Some(d) = fd.font_data.get_mut(&name) {
+                std::sync::Arc::make_mut(d).tweak.baseline_offset_factor = -0.15;
+            }
         }
-        fd.font_data.insert(s.name().to_owned(), std::sync::Arc::new(data));
+    }
+    for s in scripts {
+        let Some(bytes) = s.bytes() else { continue };
+        fd.font_data.insert(s.name().to_owned(), std::sync::Arc::new(egui::FontData::from_static(bytes)));
         for list in fd.families.values_mut() {
             list.push(s.name().to_owned());
         }
@@ -191,10 +197,13 @@ mod tests {
     fn arabic_baseline_matches_latin() {
         let ctx = egui::Context::default();
         ctx.set_fonts(font_definitions_for_lang(UiFont::Sans, Lang::Ar));
-        ctx.run(egui::RawInput::default(), |ctx| {
+        // fonts take effect on the next pass
+        let _ = ctx.run(egui::RawInput::default(), |_| {});
+        let _ = ctx.run(egui::RawInput::default(), |ctx| {
             for size in [11.0, 13.0, 16.0, 20.0] {
+                let f = egui::FontId { size, family: crate::theme::family(W_REGULAR) };
                 let base = |t: &str| {
-                    let g = ctx.fonts(|f| f.layout_no_wrap(t.to_owned(), egui::FontId::proportional(size), egui::Color32::WHITE));
+                    let g = ctx.fonts(|fo| fo.layout_no_wrap(t.to_owned(), f.clone(), egui::Color32::WHITE));
                     g.rows[0].row.glyphs.iter().find(|x| !x.chr.is_whitespace()).unwrap().pos.y
                 };
                 let (latin, arabic) = (base("GOST"), base("\u{644}\u{648}\u{62d}\u{629}"));

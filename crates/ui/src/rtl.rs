@@ -646,8 +646,11 @@ mod tests {
         // beh + fatha, teh + damma, seen: logical order
         let logical = "\u{628}\u{64e}\u{62a}\u{64f}\u{633}";
         let shown = display_for(logical, true).into_owned();
-        ctx.run(egui::RawInput::default(), |ctx| {
-            let g = ctx.fonts(|f| f.layout_no_wrap(shown.clone(), egui::FontId::proportional(20.0), egui::Color32::WHITE));
+        // fonts take effect on the next pass
+        let _ = ctx.run(egui::RawInput::default(), |_| {});
+        let _ = ctx.run(egui::RawInput::default(), |ctx| {
+            let font = egui::FontId { size: 20.0, family: crate::theme::family(crate::theme::W_REGULAR) };
+            let g = ctx.fonts(|f| f.layout_no_wrap(shown.clone(), font, egui::Color32::WHITE));
             let gl = &g.rows[0].row.glyphs;
             for (k, x) in gl.iter().enumerate() {
                 if is_mark(x.chr) {
