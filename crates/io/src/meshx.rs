@@ -253,8 +253,9 @@ impl MeshSet {
         ];
         let mut failed = 0usize;
         for (table, cat) in bodies {
-            for id in ids(table) {
-                let parts = match m.joined_parts(table, id) {
+            // one pass per table: shared level footprints and member bodies, not one per element
+            for (id, parts) in m.joined_parts_all(table).map_err(e)? {
+                let parts = match parts {
                     Ok(p) => p,
                     Err(_) => {
                         failed += 1;
@@ -591,6 +592,136 @@ pub(crate) mod tests {
         assert!(s.push(a));
         assert!(s.push(cube("mesh:2", [3.0, 0.0, 1.0])));
         s
+    }
+
+    /// Seconds `MeshSet::from_model` takes for `n` isolated columns or walls on one level.
+    fn from_model_secs(walls: bool, n: usize) -> f64 {
+        use ddc_model::{ColumnSpec, LayerSpec, MemberShape, WallSpec};
+        let mut m = Model::open(":memory:").unwrap();
+        let lv = m.add_level("L0", 0.0).unwrap();
+        let top = m.add_level("L1", 3.0).unwrap();
+        let wt = m
+            .add_wall_type("w", &[LayerSpec { material: "brick".into(), thickness: 0.2 }])
+            .unwrap();
+        let mt = m
+            .add_member_type("C30", &MemberShape::Rect { b: 0.3, h: 0.4 }, "concrete")
+            .unwrap();
+        let side = (n as f64).sqrt().ceil() as usize;
+        let at = |i: usize| ((i % side) as f64 * 3.0, (i / side) as f64 * 3.0);
+        if walls {
+            let ws: Vec<WallSpec> = (0..n)
+                .map(|i| WallSpec {
+                    a: at(i),
+                    b: (at(i).0 + 2.0, at(i).1),
+                    level: lv,
+                    base_offset: 0.0,
+                    height: 3.0,
+                    wall_type: wt,
+                    offset0: None,
+                })
+                .collect();
+            m.add_walls(&ws).unwrap();
+        } else {
+            for i in 0..n {
+                m.add_column(&ColumnSpec {
+                    level: lv,
+                    top_level: Some(top),
+                    member_type: mt,
+                    structural: true,
+                    at: at(i),
+                    base_offset: 0.0,
+                    top_offset: 0.0,
+                    rotation: 0.0,
+                    top_at: None,
+                })
+                .unwrap();
+            }
+        }
+        let t = std::time::Instant::now();
+        let (set, warns) = MeshSet::from_model(&m).unwrap();
+        let secs = t.elapsed().as_secs_f64();
+        assert_eq!(set.parts.len(), n, "one body per element");
+        let _ = warns;
+        secs
+    }
+
+    /// Scaling, not wall-clock: `factor` times the elements must cost about `factor` times the
+    /// time. One element at a time over the whole model (the old behaviour) costs `factor`^2.
+    fn assert_scales_linearly(walls: bool, n: usize, factor: usize, limit: f64) {
+        let small = from_model_secs(walls, n).min(from_model_secs(walls, n));
+        let big = from_model_secs(walls, n * factor);
+        let ratio = big / small.max(0.02);
+        eprintln!("from_model {} n={n}: {small:.3} s, n={}: {big:.3} s, ratio {ratio:.1}",
+            if walls { "walls" } else { "columns" }, n * factor);
+        assert!(
+            ratio < limit,
+            "{}x the elements took {ratio:.1}x the time ({small:.3} s -> {big:.3} s), limit {limit}x",
+            factor
+        );
+    }
+
+    #[test]
+    fn from_model_columns_scale_linearly() {
+        // linear is about 4x for 4x the columns, quadratic about 16x
+        assert_scales_linearly(false, 100, 4, 8.0);
+    }
+
+    #[test]
+    fn from_model_walls_on_one_level_scale_linearly() {
+        // linear is about 3x for 3x the walls, quadratic about 9x or worse
+        assert_scales_linearly(true, 40, 3, 5.5);
+    }
+
+    #[test]
+    fn from_model_bodies_match_one_call_per_element() {
+        use ddc_model::{ColumnSpec, LayerSpec, MemberShape, WallSpec};
+        let mut m = Model::open(":memory:").unwrap();
+        let lv = m.add_level("L0", 0.0).unwrap();
+        let top = m.add_level("L1", 3.0).unwrap();
+        let wt = m
+            .add_wall_type("w", &[LayerSpec { material: "brick".into(), thickness: 0.2 }])
+            .unwrap();
+        let mt = m
+            .add_member_type("C30", &MemberShape::Rect { b: 0.3, h: 0.4 }, "concrete")
+            .unwrap();
+        let p = [(0., 0.), (6., 0.), (6., 4.), (0., 4.)];
+        let ws: Vec<WallSpec> = (0..4)
+            .map(|i| WallSpec {
+                a: p[i],
+                b: p[(i + 1) % 4],
+                level: lv,
+                base_offset: 0.0,
+                height: 3.0,
+                wall_type: wt,
+                offset0: None,
+            })
+            .collect();
+        let ids = m.add_walls(&ws).unwrap();
+        for at in [(1.0, 1.0), (3.0, 0.0)] {
+            m.add_column(&ColumnSpec {
+                level: lv,
+                top_level: Some(top),
+                member_type: mt,
+                structural: true,
+                at,
+                base_offset: 0.0,
+                top_offset: 0.0,
+                rotation: 0.0,
+                top_at: None,
+            })
+            .unwrap();
+        }
+        let (set, warns) = MeshSet::from_model(&m).unwrap();
+        let _ = warns;
+        assert_eq!(set.parts.len(), 6);
+        for id in ids {
+            let part = set.parts.iter().find(|p| p.key == format!("wall:{id}")).unwrap();
+            let mut tris = 0;
+            for (_, b) in m.joined_parts("wall", id).unwrap() {
+                tris += b.to_mesh().triangles.len();
+            }
+            assert_eq!(part.triangles.len(), tris, "wall {id}");
+        }
     }
 
     #[test]
