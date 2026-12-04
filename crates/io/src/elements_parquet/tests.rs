@@ -430,6 +430,29 @@ fn by_ifc_count(c: &Collected, class: &str) -> usize {
 }
 
 #[test]
+fn keys_with_spaces_and_repeats_publish_with_valid_unique_keys() {
+    use rusqlite::types::Value;
+    let mut m = model();
+    for id in 1..=10 {
+        let k = if id % 2 == 0 { "Batten".to_string() } else { format!("Stone base {}", id % 3) };
+        m.set_prop("wall", id, ddc_model::KEY_PROP, Some((Value::Text(k), ""))).unwrap();
+    }
+    let c = collect(&mut m, &GeoMap::new()).unwrap();
+    let mut keys: Vec<&str> = c.rows.iter().map(|r| r.key.as_str()).collect();
+    assert!(keys.iter().all(|k| key_ok(k)));
+    keys.sort();
+    keys.dedup();
+    assert_eq!(keys.len(), c.rows.len(), "no key names two elements");
+    assert!(keys.contains(&"Batten"), "the first of the repeats keeps its key");
+    // the file is written and read back
+    let (b, _) = bytes(&c.rows);
+    assert!(!b.is_empty());
+    // the same model gives the same keys again
+    let again = collect(&mut m, &GeoMap::new()).unwrap();
+    assert_eq!(c.rows.iter().map(|r| &r.key).collect::<Vec<_>>(), again.rows.iter().map(|r| &r.key).collect::<Vec<_>>());
+}
+
+#[test]
 fn keys_written_by_a_generator_win_and_are_not_minted_again() {
     use rusqlite::types::Value;
     let mut m = model();
