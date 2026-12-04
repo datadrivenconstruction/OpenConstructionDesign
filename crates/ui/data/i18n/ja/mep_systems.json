@@ -21,5 +21,9 @@
  "mep.err.follow_device": "この配管は機器のコネクタで終わっており、そこから離れられません。代わりに機器を移動するか、先に配管の接続を解除してください。",
  "mep.row.angle": "末端区間の向き",
  "mep.err.angle_bad": "向きが正しい角度ではありません。",
- "mep.err.angle_vertical": "この経路の末端区間は垂直なので、平面上の向きがありません。代わりに端のグリップを横へ動かしてください。"
+ "mep.err.angle_vertical": "この経路の末端区間は垂直なので、平面上の向きがありません。代わりに端のグリップを横へ動かしてください。",
+ "mep.mat.pex": "PEX（架橋ポリエチレン）",
+ "mep.mat.abs": "ABS",
+ "mep.mat.cast_iron": "鋳鉄",
+ "mep.mat.b_vent": "Bベント"
 }

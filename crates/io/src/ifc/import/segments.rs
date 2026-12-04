@@ -34,15 +34,23 @@ pub(super) fn kind_of(domain: MepDomain, predefined: &str, name: &str) -> System
                 Some(SystemKind::SupplyAir)
             }
         }
+        // a pipe on an exhaust system is a flue; a duct, an extract
+        "EXHAUST" if domain == MepDomain::Pipe => Some(SystemKind::Flue),
         "EXHAUST" => Some(SystemKind::ExhaustAir),
         "DOMESTICCOLDWATER" => Some(SystemKind::ColdWater),
         "DOMESTICHOTWATER" => Some(SystemKind::HotWater),
-        "SEWAGE" | "DRAINAGE" | "WASTEWATER" | "RAINWATER" | "VENT" => Some(SystemKind::Sanitary),
+        "DRAINAGE" if n.contains("condens") => Some(SystemKind::Condensate),
+        "SEWAGE" | "DRAINAGE" | "WASTEWATER" | "RAINWATER" => Some(SystemKind::Sanitary),
+        "VENT" => Some(SystemKind::SanitaryVent),
+        "REFRIGERATION" => Some(SystemKind::Refrigerant),
         "HEATING" => Some(SystemKind::Heating),
         "CHILLEDWATER" | "CONDENSERWATER" | "COOLING" => Some(SystemKind::ChilledWater),
         "FIREPROTECTION" | "SPRINKLER" => Some(SystemKind::Sprinkler),
         "ELECTRICAL" | "POWERGENERATION" | "LIGHTING" => Some(SystemKind::Power),
-        "GAS" | "OXYGEN" | "COMPRESSEDAIR" | "VACUUM" => Some(SystemKind::MedicalGas),
+        // IFC has one GAS: the name tells a medical service from the fuel gas
+        "GAS" if ["medical", "oxygen", "vacuum", "o2"].iter().any(|w| n.contains(w)) => Some(SystemKind::MedicalGas),
+        "GAS" | "FUEL" => Some(SystemKind::Gas),
+        "OXYGEN" | "COMPRESSEDAIR" | "VACUUM" => Some(SystemKind::MedicalGas),
         _ => None,
     };
     k.filter(|k| k.domains().contains(&domain)).unwrap_or(match domain {

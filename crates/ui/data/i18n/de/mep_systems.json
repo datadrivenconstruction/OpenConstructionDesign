@@ -21,5 +21,9 @@
  "mep.err.follow_device": "Diese Leitung endet an einem Geräteanschluss und kann ihn nicht verlassen. Stattdessen das Gerät verschieben oder die Leitung zuerst trennen.",
  "mep.row.angle": "Richtung des Endstücks",
  "mep.err.angle_bad": "Die Richtung ist kein gültiger Winkel.",
- "mep.err.angle_vertical": "Das Endstück dieser Leitung ist senkrecht und hat im Grundriss keine Richtung. Das Ende stattdessen mit seinem Griff zur Seite ziehen."
+ "mep.err.angle_vertical": "Das Endstück dieser Leitung ist senkrecht und hat im Grundriss keine Richtung. Das Ende stattdessen mit seinem Griff zur Seite ziehen.",
+ "mep.mat.pex": "PEX",
+ "mep.mat.abs": "ABS",
+ "mep.mat.cast_iron": "Gusseisen",
+ "mep.mat.b_vent": "B-Vent"
 }

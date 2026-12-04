@@ -11,7 +11,7 @@ use std::collections::HashMap;
 use ddc_geom::math::{v2, v3, V2, V3};
 use ddc_geom::mep::clash::{self, Body, Convex};
 use ddc_geom::mep::{
-    self, Detail, Domain, FittingKind, Piece, PipeMaterial, PlanPrim, Plane, Qty, Section, Shape,
+    self, Detail, Domain, FittingKind, Piece, PipeMaterial, PipeSeries, PlanPrim, Plane, Qty, Section, Shape,
     SystemKind,
 };
 use ddc_geom::mesh::Mesh;
@@ -72,8 +72,19 @@ impl RunSpec {
         dn: u32,
         points: Vec<(f64, f64, f64)>,
     ) -> Result<Self, Error> {
+        Self::pipe_in(PipeSeries::Metric, system, level, material, dn, points)
+    }
+    /// Pipe from the catalog of one size series (inch countries read the inch rows).
+    pub fn pipe_in(
+        series: PipeSeries,
+        system: i64,
+        level: i64,
+        material: PipeMaterial,
+        dn: u32,
+        points: Vec<(f64, f64, f64)>,
+    ) -> Result<Self, Error> {
         let s = material
-            .by_dn(dn)
+            .by_dn_in(series, dn)
             .ok_or_else(|| Error::Invalid(format!("no DN{dn} in {} catalog", material.name())))?;
         let mut sec = Section::new(Domain::Pipe, Shape::Round { d: s.od });
         sec.wall = s.wall;
@@ -1693,6 +1704,19 @@ pub use edit::{
 pub use ends::{end_heading, with_end_heading};
 pub use check::{MepDeviceRow, MepIssue, MepRunFlow, MepSystemCheck};
 pub(crate) use manual::{migrate as migrate_ports, prune_ports};
+
+/// Files from before the `gas` kind: a system filed under another water kind that took the gas
+/// colour from its name (see `material_look::service_rgb`) is a fuel gas system. Only those are
+/// moved; every other system keeps its kind. Writes nothing once none is left.
+pub(crate) fn migrate_gas_kind(db: &Connection) -> Result<(), Error> {
+    let [r, g, b] = crate::material_look::GAS_RGB;
+    let rgb = (r as i64) << 16 | (g as i64) << 8 | b as i64;
+    db.execute(
+        "UPDATE mep_system SET kind='gas' WHERE color=?1          AND kind IN ('heating','cold_water','hot_water','chilled_water','sprinkler')",
+        [rgb],
+    )?;
+    Ok(())
+}
 pub use manual::{
     routed_points, DeviceSpec, MepHit, MepSnapSet, Placed, PortLink, RouteEnd, RouteSpec,
 };

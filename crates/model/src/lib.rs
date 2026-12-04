@@ -396,7 +396,7 @@ pub use ddc_geom::gsolid::{
 };
 pub use ddc_geom::member::{Just, Shape as MemberShape};
 pub use ddc_geom::mep::{
-    Detail as MepDetail, Domain as MepDomain, FittingKind, PipeMaterial, PlanPrim as MepPrim,
+    Detail as MepDetail, Domain as MepDomain, FittingKind, PipeMaterial, PipeSeries, PlanPrim as MepPrim,
     Section as MepSection, Shape as MepShape, SystemKind,
 };
 pub use ddc_geom::rebar::{

@@ -48,6 +48,16 @@ pub(super) fn device_ports(model: &Model, net: &MepNetwork) -> Result<Vec<Device
     if touching.is_empty() && links.iter().all(|l| l.system.is_none()) {
         return Ok(vec![]);
     }
+    // a connector that names its system kind belongs to the one system of that kind, when there is
+    // exactly one: a supply grille is a member of the supply system, linked or not
+    let all = model.mep_systems().map_err(e)?;
+    let only_of = |k: ddc_model::SystemKind| {
+        let mut of = all.iter().filter(|s| s.kind == k);
+        match (of.next(), of.next()) {
+            (Some(s), None) => Some(s.id),
+            _ => None,
+        }
+    };
     let mut seen: BTreeMap<i64, i64> = BTreeMap::new();
     let mut out = vec![];
     for port in model.component_ports(None).map_err(e)? {
@@ -58,7 +68,8 @@ pub(super) fn device_ports(model: &Model, net: &MepNetwork) -> Result<Vec<Device
             .iter()
             .find(|l| l.comp == port.comp && l.connector == port.name)
             .and_then(|l| l.system)
-            .or_else(|| touching.get(&(port.comp, port.name.clone())).copied());
+            .or_else(|| touching.get(&(port.comp, port.name.clone())).copied())
+            .or_else(|| port.system.and_then(only_of));
         if let Some(system) = system {
             let flow = model.mep_port_flow(port.comp, &port.name).map_err(e)?;
             out.push(DevicePort {

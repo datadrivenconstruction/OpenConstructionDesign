@@ -97,6 +97,11 @@ pub fn kind_of(s: &str) -> Result<SystemKind, String> {
         "chilled_water" | "chw" => SystemKind::ChilledWater,
         "sprinkler" => SystemKind::Sprinkler,
         "medical_gas" | "medgas" => SystemKind::MedicalGas,
+        "gas" | "fuel_gas" | "natural_gas" => SystemKind::Gas,
+        "refrigerant" | "refrigeration" => SystemKind::Refrigerant,
+        "sanitary_vent" | "vent" | "waste_vent" => SystemKind::SanitaryVent,
+        "condensate" => SystemKind::Condensate,
+        "flue" => SystemKind::Flue,
         "supply_air" => SystemKind::SupplyAir,
         "return_air" => SystemKind::ReturnAir,
         "exhaust_air" => SystemKind::ExhaustAir,
@@ -119,6 +124,11 @@ fn default_name(k: SystemKind) -> &'static str {
         SystemKind::ExhaustAir => "Exhaust air",
         SystemKind::Power => "Power",
         SystemKind::MedicalGas => "Medical gas",
+        SystemKind::Gas => "Gas",
+        SystemKind::Refrigerant => "Refrigerant",
+        SystemKind::SanitaryVent => "Vent",
+        SystemKind::Condensate => "Condensate",
+        SystemKind::Flue => "Flue",
     }
 }
 
@@ -185,6 +195,23 @@ fn route_targets(
         None => Ok(fit),
         Some(l) => listed(l, &fit),
     }
+}
+
+/// A connector that says which system it is for takes that kind of route only: an extract
+/// grille named in `to` of a supply route is refused here, not drawn into the wrong network.
+fn check_target_systems(m: &Model, kind: SystemKind, to: &[(i64, String)]) -> Result<(), String> {
+    let ports = m.component_ports(None).map_err(|e| e.to_string())?;
+    for (comp, conn) in to {
+        let Some(p) = ports.iter().find(|p| p.comp == *comp && p.name == *conn) else { continue };
+        if let Some(k) = p.system.filter(|k| *k != kind) {
+            return Err(format!(
+                "comp:{comp}/{conn} is a {} connector and cannot join a {} route: name the connectors of that system, or leave `to` out",
+                k.name(),
+                kind.name()
+            ));
+        }
+    }
+    Ok(())
 }
 
 /// The refs of `to`: a component without a connector stands for its connectors in `fit`.
@@ -392,6 +419,7 @@ fn route_mep(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
             return Err("no target connectors of that system but the source's own".into());
         }
     }
+    check_target_systems(&c.ed.model, kind, &req.to)?;
     if let (RouteFrom::Run(id), None) = (&req.from, a["system"].as_str()) {
         let m = &c.ed.model;
         let start = m.mep_run(*id).map_err(|e| e.to_string())?.system;

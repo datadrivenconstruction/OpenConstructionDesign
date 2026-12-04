@@ -332,7 +332,8 @@ pub fn is_neutral(rgb: u32) -> bool {
     hi - lo < 16
 }
 
-/// Fuel gas: the model's system kinds have none, so a system named for gas takes this colour.
+/// Fuel gas named by hand under another kind (older files, a `heating` system called "NG"): it
+/// takes this colour. A system of kind `gas` has the colour of its kind.
 pub const GAS_RGB: [u8; 3] = [0xF5, 0xE6, 0x4B];
 
 /// Whether a system or line name is a fuel gas service ("NG-101", "Gas supply").
@@ -343,7 +344,7 @@ pub fn is_gas_service(name: &str) -> bool {
 
 /// Colour of an engineering service: fuel gas by name, otherwise the system kind's colour.
 pub fn service_rgb(name: &str, kind: SystemKind) -> [u8; 3] {
-    if is_gas_service(name) && kind != SystemKind::MedicalGas {
+    if is_gas_service(name) && !matches!(kind, SystemKind::MedicalGas | SystemKind::Gas) {
         GAS_RGB
     } else {
         kind.color()

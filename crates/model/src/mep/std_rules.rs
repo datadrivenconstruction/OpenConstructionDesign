@@ -75,6 +75,9 @@ pub struct StdProfile {
     pub country: String,
     pub name: String,
     pub parent: Option<String>,
+    /// How the country names pipe sizes: `inch`; empty is metric DN.
+    #[serde(default)]
+    pub pipes: String,
     pub rules: Vec<StdRule>,
 }
 
@@ -116,6 +119,17 @@ impl MepProfile {
             national,
             asked: asked.to_string(),
         }
+    }
+    /// How pipe sizes are named here: the profile's own word, else its parent's, else metric.
+    pub fn pipe_series(&self) -> ddc_geom::mep::PipeSeries {
+        let mut cur = all().get(&self.id);
+        while let Some(p) = cur {
+            if let Some(s) = ddc_geom::mep::PipeSeries::parse(&p.pipes) {
+                return s;
+            }
+            cur = p.parent.as_ref().and_then(|x| all().get(x));
+        }
+        ddc_geom::mep::PipeSeries::Metric
     }
     /// The rule of the profile, else of its parent.
     pub fn rule(&self, key: &str) -> Option<&'static StdRule> {
@@ -188,6 +202,11 @@ impl Model {
             }
         }
         Ok(MepProfile::named(""))
+    }
+
+    /// How this project's country names pipe sizes: by the inch for the United States, else DN.
+    pub fn pipe_series(&self) -> Result<ddc_geom::mep::PipeSeries, Error> {
+        Ok(self.mep_profile()?.pipe_series())
     }
 
     /// Stores the default country in one undo step (empty: none, the base).

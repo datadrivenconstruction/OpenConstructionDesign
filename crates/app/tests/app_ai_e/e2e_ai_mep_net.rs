@@ -231,3 +231,27 @@ fn a_network_that_cannot_be_sized_says_why_and_plans_nothing() {
     assert!(r[3].0.contains("size_speed"), "{}", r[3].0);
     assert_eq!(live_hash(&ed.model), before);
 }
+
+#[test]
+fn gas_refrigerant_vent_condensate_and_flue_systems_are_made_by_the_ai() {
+    let mut ed = walls();
+    let items = json!([
+        {"name": "Gas 1", "kind": "gas"},
+        {"name": "Ref 1", "kind": "refrigerant"},
+        {"name": "Vent 1", "kind": "sanitary_vent"},
+        {"name": "Cond 1", "kind": "condensate"},
+        {"name": "Flue 1", "kind": "flue"}
+    ]);
+    let (mut s, provider) = run(
+        &mut ed,
+        vec![tool("create_elements", json!({"title": "Systems", "cat": "mep_system", "items": items}))],
+    );
+    let r = tool_results(&provider);
+    assert!(!r[0].1, "{}", r[0].0);
+    apply_and_check(&mut s, &mut ed);
+    let kinds: Vec<SystemKind> = ed.model.mep_systems().unwrap().iter().map(|s| s.kind).collect();
+    assert_eq!(
+        kinds,
+        [SystemKind::Gas, SystemKind::Refrigerant, SystemKind::SanitaryVent, SystemKind::Condensate, SystemKind::Flue]
+    );
+}

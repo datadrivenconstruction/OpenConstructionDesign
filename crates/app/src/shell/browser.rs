@@ -567,8 +567,9 @@ pub fn families(m: &Model, c: &Catalog) -> Vec<Node> {
 fn domain_group(kind: &str) -> &'static str {
     match kind {
         "supply_air" | "return_air" | "exhaust_air" => "browser.sys.air",
-        "cold_water" | "hot_water" | "heating" | "chilled_water" | "sprinkler" | "medical_gas" => "browser.sys.water",
-        "sanitary" => "browser.sys.sanitary",
+        "cold_water" | "hot_water" | "heating" | "chilled_water" | "sprinkler" | "medical_gas" | "gas" | "refrigerant"
+        | "flue" => "browser.sys.water",
+        "sanitary" | "sanitary_vent" | "condensate" => "browser.sys.sanitary",
         _ => "browser.sys.power",
     }
 }
