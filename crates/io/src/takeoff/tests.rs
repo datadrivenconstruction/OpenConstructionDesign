@@ -260,6 +260,15 @@ fn rates_give_an_offline_estimate_and_name_what_is_unpriced() {
     assert!(near(e.lines[1].cost, layers[1].volume_m3 * 200.0), "{:?}", e.lines[1]);
     assert!(near(e.total, e.lines[0].cost + e.lines[1].cost));
     assert_eq!(e.unpriced, ["insulation"]);
+    // the gap carries its quantity and the total says it is partial
+    assert!(!e.complete());
+    assert_eq!(e.gaps.len(), 1);
+    assert_eq!(e.gaps[0].reason, GapReason::UnitNotAvailable("pcs".into()));
+    assert!(near(e.gaps[0].volume_m3, layers[2].volume_m3), "{:?}", e.gaps[0]);
+    assert!(near(e.volume_m3, e.priced_volume_m3 + layers[2].volume_m3));
+    assert!(e.priced_percent() < 100.0);
+    let note = e.note("en").unwrap();
+    assert!(note.contains("insulation") && note.contains("INCOMPLETE"), "{note}");
     assert!(near(e.by_storey_material()[&("EG".to_string(), "brick".to_string())], e.lines[1].cost));
 }
 
@@ -286,6 +295,82 @@ fn the_estimate_workbook_has_three_sheets_with_numbers_as_numbers() {
     let s = wb.worksheet_range("Summary").unwrap();
     assert_eq!(s.get((4, 0)).map(|d| d.to_string()).as_deref(), Some("Total cost"));
     assert!(matches!(s.get((4, 1)), Some(Data::Float(x)) if near(*x, est.total)));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_layer_without_a_rate_shows_as_no_rate_and_flags_the_total() {
+    use calamine::{open_workbook, Data, Reader, Xlsx};
+    use ddc_model::MaterialRate;
+    let mut m = wall_model(true);
+    m.set_material_rate("brick", Some(&MaterialRate { value: 200.0, unit: "m3".into() })).unwrap();
+    let dir = std::env::temp_dir().join(format!("ddc-est-gap-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let p = dir.join("estimate.xlsx");
+    let est = write_estimate_xlsx(&m, &p).unwrap();
+    assert!(!est.complete());
+    assert_eq!(est.gaps.iter().map(|g| g.material.as_str()).collect::<Vec<_>>(), ["insulation", "plaster"]);
+    assert!(est.gaps.iter().all(|g| g.reason == GapReason::NoRate && g.volume_m3 > 0.0 && g.area_m2 > 0.0));
+    let mut wb: Xlsx<_> = open_workbook(&p).unwrap();
+    let cell = |wb: &mut Xlsx<_>, sheet: &str, r: usize, c: usize| {
+        wb.worksheet_range(sheet).unwrap().get((r, c)).map(|d| d.to_string()).unwrap_or_default()
+    };
+    // plaster is layer row 1, insulation row 3: the rate and cost cells say so, brick is a number
+    for r in [1, 3] {
+        assert_eq!(cell(&mut wb, "Layers", r, 15), "no rate");
+        assert_eq!(cell(&mut wb, "Layers", r, 17), "no rate");
+    }
+    assert!(matches!(wb.worksheet_range("Layers").unwrap().get((2, 17)), Some(Data::Float(_))));
+    // the total sits next to its warning, the status row and the share priced follow the old rows
+    let sum = cell(&mut wb, "Summary", 4, 2);
+    assert!(sum.contains("INCOMPLETE") && sum.contains("plaster") && sum.contains("insulation"), "{sum}");
+    assert_eq!(cell(&mut wb, "Summary", 7, 0), "Estimate status");
+    assert!(cell(&mut wb, "Summary", 7, 1).starts_with("INCOMPLETE"));
+    let pct: f64 = cell(&mut wb, "Summary", 8, 1).parse().unwrap();
+    assert!(pct > 0.0 && pct < 100.0, "{pct}");
+    // quantities keep the unpriced material with its quantity and the word instead of a zero cost
+    let q = wb.worksheet_range("Quantities").unwrap();
+    let rows: Vec<Vec<String>> = q.rows().skip(1).map(|r| r.iter().map(|d| d.to_string()).collect()).collect();
+    let ins = rows.iter().find(|r| r[1] == "insulation").unwrap();
+    assert_eq!(ins[5], "no rate");
+    assert!(ins[3].parse::<f64>().unwrap() > 0.0, "{ins:?}");
+    let brick = rows.iter().find(|r| r[1] == "brick").unwrap();
+    assert!(brick[5].parse::<f64>().unwrap() > 0.0 && brick.get(6).map_or(true, |n| n.is_empty()), "{brick:?}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_complete_estimate_says_so_and_a_model_in_german_gets_german_words() {
+    use calamine::{open_workbook, Reader, Xlsx};
+    use ddc_model::MaterialRate;
+    let mut m = wall_model(false);
+    for (mat, unit) in [("plaster", "m2"), ("brick", "m3"), ("insulation", "m3")] {
+        m.set_material_rate(mat, Some(&MaterialRate { value: 10.0, unit: unit.into() })).unwrap();
+    }
+    let layers: Vec<LayerRow> = collect_layers_ro(&m).unwrap().into_iter().map(|x| x.1).collect();
+    let e = estimate(&m, &layers).unwrap();
+    assert!(e.complete() && e.note("en").is_none());
+    assert!(near(e.priced_percent(), 100.0));
+    let dir = std::env::temp_dir().join(format!("ddc-est-de-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let p = dir.join("estimate.xlsx");
+    write_estimate_xlsx(&m, &p).unwrap();
+    let status = |p: &std::path::Path| {
+        let mut wb: Xlsx<_> = open_workbook(p).unwrap();
+        wb.worksheet_range("Summary").unwrap().get((7, 1)).map(|d| d.to_string()).unwrap_or_default()
+    };
+    assert!(status(&p).starts_with("complete"), "{}", status(&p));
+    // the same model with one rate gone, written in German
+    m.set_material_rate("insulation", None).unwrap();
+    m.set_document_lang(Some("de")).unwrap();
+    write_estimate_xlsx(&m, &p).unwrap();
+    let s = status(&p);
+    assert!(s.starts_with("UNVOLLSTÄNDIG") && s.contains("insulation"), "{s}");
+    for lang in ["en", "de", "es", "ar", "ja", "ru"] {
+        let n = crate::words::text(lang, "io.w.est_incomplete");
+        assert!(n.contains("{n}") && n.contains("{list}") && n.contains("{pct}"), "{lang}: {n}");
+        assert_ne!(crate::words::text(lang, "io.w.est_no_rate"), "io.w.est_no_rate");
+    }
     let _ = std::fs::remove_dir_all(&dir);
 }
 
