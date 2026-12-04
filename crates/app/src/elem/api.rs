@@ -154,6 +154,32 @@ pub fn read_only_why(table: &str, name: &str) -> String {
     }
 }
 
+/// Why a name a model may try is not a parameter of this kind, and which tool sets what it means:
+/// a run has no name, size name or type; a door or window has no name or mark column.
+pub fn route_why(table: &str, name: &str) -> Option<&'static str> {
+    let low = name.trim().to_lowercase();
+    match (table, low.as_str()) {
+        ("mep_run", "name" | "mark") => Some(
+            "a run has no name or mark of its own: it is known by its system (field system) and its ref;              a label per run is a project parameter: add_param, then elem_set",
+        ),
+        ("mep_run", "type" | "size" | "us_size" | "nominal_size" | "diameter") => Some(
+            "a run has no type or size name: set dn for a pipe, width and height for a duct, section_shape              for its form; its kind comes from its system (field system)",
+        ),
+        ("opening", "name" | "mark") => Some(
+            "a door or window has no name or mark column: add a text parameter with add_param              and set it per element with elem_set",
+        ),
+        _ => None,
+    }
+}
+
+/// Why `elem_set_type` has nothing to change on a kind without types, and what to set instead.
+pub fn no_type_why(table: &str) -> Option<&'static str> {
+    route_why(table, if table == "mep_run" { "type" } else { "" }).or(match table {
+        "opening" => Some("a door or window has no types: set width, height or sill with elem_set, or a parameter"),
+        _ => None,
+    })
+}
+
 /// Why a value that is stored but not listed (a long shape) is not set; a misspelt name has none.
 pub fn unlisted_why(m: &Model, table: &str, name: &str) -> Option<&'static str> {
     let why = fields::derived(table, name)?;

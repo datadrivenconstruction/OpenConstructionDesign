@@ -1554,6 +1554,9 @@ fn not_settable(m: &ddc_model::Model, k: &Key, key: &str) -> String {
     if let Some(why) = crate::elem::fields::derived(k.table(), key) {
         return format!("field {field} cannot be set on {}: {why}", k.cat);
     }
+    if let Some(why) = crate::elem::api::route_why(k.table(), key) {
+        return format!("field {field} cannot be set on {}: {why}", k.cat);
+    }
     let rows = crate::elem::api::describe(m, k.table(), k.id).unwrap_or_default();
     let have: Vec<String> = rows.iter().filter(|r| r.editable).map(|r| super::fmt::text(&r.name)).collect();
     format!("field {field} cannot be set on {}: use one of {}", k.cat, have.join(", "))
