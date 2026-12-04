@@ -1077,6 +1077,48 @@ const ELEM_SET_HELP: &str = "Plan: set one parameter of one element of any kind,
 const MATE_CONNECTORS_HELP: &str = "Plan: join two components at their connectors. Component b moves and turns so its connector meets a's with the axes opposed (a pump's Discharge to a valve's Inlet), and a rigid assembly joint ties them. Connector kind, system and size must match; a size mismatch is refused with the types of b's family that fit.";
 const ELEM_SET_TYPE_HELP: &str = "Plan: give one element another type of its kind (type: name or id from elem_describe), or with new_type_name a copy of its current type that only this element uses. A kind without types is refused.";
 
+pub const EDIT_TYPE: &str = "edit_type";
+const EDIT_TYPE_HELP: &str = "Plan: edit a system type as the type dialog does, in one undo step: duplicate_as (edit a copy, instances keep the original), name, the whole layer list (material, thickness_mm, function and wrap; walls, floors, roofs, ceilings), wrap at inserts and ends (walls), type parameters, or route sizes of an MEP system. Every instance of the edited type changes. Thicknesses and sizes in millimetres. A pinned instance stops a layer change unless allow_pinned is true or duplicate_as is set. Refusals name the allowed values.";
+
+fn edit_type() -> Schema {
+    let layer = obj(vec![
+        ("material", desc("Material name (list_materials)", str_max(128))),
+        ("thickness_mm", desc("Millimetres, 0.1 to 5000", num())),
+        ("function", opt(desc("Wall layers only; omitted: guessed from the material", enum_(LAYER_FUNCTIONS)))),
+        ("wrap", opt(desc("Wall layers only: the layer wraps at inserts and ends", bool_()))),
+    ]);
+    let param = obj(vec![
+        ("name", desc("Type parameter name", str_max(128))),
+        ("value", desc("Value as text; a number is stored as a number; empty removes it", str_max(1000))),
+    ]);
+    let size = obj(vec![
+        ("domain", desc("Route domain as the system lists it, such as duct or pipe", str_max(40))),
+        ("shape", desc("round or rect", enum_(&["round", "rect"]))),
+        ("from", desc("Current section in millimetres: 200 (round) or 300x200", str_max(40))),
+        ("to", desc("New section in millimetres, same form", str_max(40))),
+    ]);
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        (
+            "type",
+            opt(desc(
+                "wall_type:N, slab_type:N, member_type:N, stair_type:N, railing_type:N, curtain_type:N or mep_system:N",
+                str_max(80),
+            )),
+        ),
+        ("ref", opt(desc("Instead of type: an element such as wall:12 whose type is edited", str_max(80)))),
+        ("duplicate_as", opt(desc("Edit a copy of the type under this name (1 to 128 characters)", str_max(128)))),
+        ("name", opt(desc("New name of the edited type (1 to 128 characters, any script)", str_max(128)))),
+        ("layers", opt(desc("The whole layer list, exterior or top first, 1 to 32", arr_max(layer, 32)))),
+        ("wrap_inserts", opt(desc("Wall types: layers wrap at doors and windows", enum_(&["none", "ext", "int", "both"])))),
+        ("wrap_ends", opt(desc("Wall types: layers wrap at free ends", enum_(&["none", "ext", "int", "both"])))),
+        ("params", opt(desc("Type parameters to set, up to 50", arr_max(param, 50)))),
+        ("sizes", opt(desc("mep_system only: route sizes to change, up to 50", arr_max(size, 50)))),
+        ("allow_pinned", opt(desc("Let pinned instances change with their type", bool_()))),
+    ])
+}
+
 fn elem_ref() -> Schema {
     desc("Element reference such as wall:12, door:5 or comp:n3 (new in the plan)", str_max(80))
 }
@@ -2455,6 +2497,7 @@ static CATALOG: &[ToolSpec] = &[
     propose("set_material", "Plan: set how a material looks in 3D: a library class (look), a colour #RRGGBB, a built-in texture with its tile in metres, and surface values roughness, metallic, opacity and ior. A new name becomes a project material. Assign it to elements by name in layers, create_geometry parts and fields. Already so: no_effect.", set_material).plan_item().with_effect(Effect::Overwrites).at_version(2),
     propose(ELEM_SET, ELEM_SET_HELP, elem_set).plan_item().with_effect(Effect::Overwrites).at_version(3),
     propose(ELEM_SET_TYPE, ELEM_SET_TYPE_HELP, elem_set_type).plan_item().with_effect(Effect::Overwrites),
+    propose(EDIT_TYPE, EDIT_TYPE_HELP, edit_type).plan_item().with_effect(Effect::Overwrites),
     propose("create_terrain", "Plan: a terrain (toposolid) through survey points, or a plane over an outline at a height with a slope; the answer names it as toposolid:ID. generate_project with site.terrain \"model\" then sets the building on it.", create_terrain).plan_item().at_version(3),
     propose(MEASURE_SAVE, MEASURE_SAVE_HELP, measure_save).plan_item(),
     propose(SCOPE_SET_INTENT, SCOPE_SET_INTENT_HELP, scope_set_intent).plan_item().with_effect(Effect::Overwrites),
@@ -2827,6 +2870,7 @@ mod tests {
             // a parameter or type change replaces the value that was there
             "elem_set",
             "elem_set_type",
+            "edit_type",
             // a place may lose its own setting; a fact replaces the one before
             "scope_set_intent",
             "scope_set_fact",
@@ -3021,6 +3065,7 @@ mod tests {
             "set_material",
             "elem_set",
             "elem_set_type",
+            "edit_type",
             "measure_save",
             "scope_set_intent",
             "scope_set_fact",
@@ -3293,6 +3338,9 @@ mod tests {
         ok("elem_set", json!({ "title": "t", "ref": "wall:2", "name": "Fire", "value": "EI60", "scope": "new_type", "new_type_name": "W EI60" }));
         ok("elem_set_type", json!({ "title": "t", "ref": "col:7", "type": "C 400x400" }));
         ok("elem_set_type", json!({ "title": "t", "ref": "col:7", "new_type_name": "C 400x400 b" }));
+        ok("edit_type", json!({ "title": "t", "type": "wall_type:3", "duplicate_as": "W 300", "layers": [{ "material": "concrete", "thickness_mm": 200, "function": "structure" }, { "material": "insulation", "thickness_mm": 100, "wrap": true }], "wrap_inserts": "both" }));
+        ok("edit_type", json!({ "title": "t", "type": "mep_system:2", "sizes": [{ "domain": "duct", "shape": "rect", "from": "300x200", "to": "400x200" }] }));
+        ok("edit_type", json!({ "title": "t", "ref": "stair:4", "name": "St 180", "params": [{ "name": "Riser max", "value": "180" }] }));
         ok("discard_option", json!({ "id": 3 }));
     }
 
@@ -3304,6 +3352,8 @@ mod tests {
         bad("elem_set", json!({ "title": "t", "ref": "wall:2", "name": "Fire" }));
         bad("elem_set", json!({ "title": "t", "ref": "wall:2", "name": "Fire", "value": "x", "scope": "some" }));
         bad("elem_set_type", json!({ "title": "t", "type": "A" }));
+        bad("edit_type", json!({ "title": "t", "type": "wall_type:3", "layers": [{ "material": "x", "thickness_mm": 10, "function": "bearing" }] }));
+        bad("edit_type", json!({ "title": "t", "type": "wall_type:3", "wrap_ends": "all" }));
         bad("discard_option", json!({}));
         bad("load_requirements", json!({ "text": "t", "rows": [{ "category": "door" }] }));
         bad("requirements_report", json!({ "limit": 500 }));

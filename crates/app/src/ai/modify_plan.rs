@@ -139,6 +139,8 @@ pub enum ToolAct {
     ElemSet { table: &'static str, id: i64, name: String, value: String, scope: ddc_model::TypeScope },
     /// Another type for one element, or with `new_name` a copy of its type for it alone.
     ElemType { table: &'static str, id: i64, to: Option<i64>, new_name: Option<String> },
+    /// A type or an MEP system edited through `elem::type_edit` (the type dialog's path).
+    TypeEdit { target: crate::elem::type_edit::Target, edit: crate::elem::type_edit::TypeEdit },
     /// Instance b moved so its connector meets the one of a (component, connector name).
     Mate { a: (i64, String), b: (i64, String) },
     /// New MEP systems (name, kind).
@@ -186,6 +188,7 @@ pub enum ToolStep {
     ElemCreate { table: &'static str, items: Vec<serde_json::Map<String, serde_json::Value>> },
     ElemSet { table: &'static str, id: i64, name: String, value: String, scope: ddc_model::TypeScope },
     ElemType { table: &'static str, id: i64, to: Option<i64>, new_name: Option<String> },
+    TypeEdit(crate::elem::type_edit::Checked),
     Mate { a: (i64, String), b: (i64, String) },
     AddSystems(Vec<(String, ddc_model::SystemKind)>),
     SizeSystem { system: i64, sizes: Vec<ddc_model::MepSize> },
@@ -555,6 +558,13 @@ pub fn run(m: &mut Model, s: &ToolStep) -> Result<Made, Error> {
                 (None, None) => return Err(Error::Invalid("no type to set".into())),
             }
             Ok(vec![])
+        }
+        ToolStep::TypeEdit(checked) => {
+            let d = crate::elem::type_edit::apply(m, checked)?;
+            Ok(match d.target {
+                crate::elem::type_edit::Target::Type(t) if d.created => vec![(t.kind.table(), t.id)],
+                _ => vec![],
+            })
         }
         ToolStep::AddSystems(list) => {
             let ids: Result<Vec<i64>, Error> = list.iter().map(|(n, k)| m.add_mep_system(n, *k)).collect();
@@ -980,6 +990,15 @@ pub fn compile_tool(
         ToolAct::ElemType { table, id, to, new_name } => {
             cx.declared.insert((table.to_string(), *id));
             ToolStep::ElemType { table: *table, id: *id, to: *to, new_name: new_name.clone() }
+        }
+        ToolAct::TypeEdit { target, edit } => {
+            let m = &cx.ed.model;
+            for (t, id) in crate::elem::type_edit::affected(m, *target, edit).map_err(|e| PlanError(CmdError::wire(ErrorCode::InvalidArgs, &e)))? {
+                cx.declared.insert((t.to_string(), id));
+            }
+            let checked = crate::elem::type_edit::check(m, *target, edit)
+                .map_err(|e| PlanError(CmdError::wire(ErrorCode::InvalidArgs, &e)))?;
+            ToolStep::TypeEdit(checked)
         }
         ToolAct::AddSystems(list) => ToolStep::AddSystems(list.clone()),
         ToolAct::SizeSystem { system, limit } => {
