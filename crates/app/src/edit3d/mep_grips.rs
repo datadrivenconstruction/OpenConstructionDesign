@@ -100,24 +100,6 @@ impl Provider for MepGrips {
                 }
             })
             .collect();
-        for (role, at_start) in [(STRETCH_START, true), (STRETCH_END, false)] {
-            let n = s.points.len();
-            if n < 2 {
-                break;
-            }
-            let (e, nb) = if at_start { (&s.points[0], &s.points[1]) } else { (&s.points[n - 1], &s.points[n - 2]) };
-            let u = (p(e) - p(nb)).normalize_or_zero();
-            if u == Vec3::ZERO {
-                continue;
-            }
-            out.push(Grip3 {
-                target: t,
-                role: Role3::Ext(role),
-                pos: p(e) + u * STRETCH_OFF,
-                axis: Axis3::Line(u),
-                anchor: p(nb) + u * STRETCH_OFF,
-            });
-        }
         if s.points.len() >= 2 {
             let pos = (p(&s.points[0]) + p(&s.points[1])) * 0.5;
             out.push(Grip3 {

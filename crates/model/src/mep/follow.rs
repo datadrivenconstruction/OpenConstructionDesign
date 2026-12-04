@@ -428,12 +428,6 @@ impl Model {
 
     /// Ends of other runs that touched `moves[..].0` go to `.1`, in the caller's journal record.
     fn follow_moves(&mut self, moves: &[Move], skip: &[i64]) -> Result<(), Error> {
-        let carried: Vec<(V3, V3)> = moves
-            .iter()
-            .filter(|m| matches!(m.2, Domain::Conduit | Domain::CableTray))
-            .map(|m| (m.0, m.1))
-            .collect();
-        self.follow_traces(&carried)?;
         let plan = self.plan_follow(moves, skip)?;
         if plan.is_empty() {
             return Ok(());
