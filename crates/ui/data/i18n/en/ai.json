@@ -356,5 +356,15 @@
  "ai.erp.from": "AI from ERP: {model}",
  "ai.erp.from_plain": "AI from ERP",
  "ai.erp.setup": "Set up in ERP",
- "ai.erp.setup_tip": "Opens the AI settings in the ERP. The key stays there."
+ "ai.erp.setup_tip": "Opens the AI settings in the ERP. The key stays there.",
+ "ai.erp.estimate": "Estimate: {total} {cur}",
+ "ai.erp.estimate_delta": "Estimate: {total} {cur} ({change})",
+ "ai.erp.estimate_tip": "What the ERP prices the model at, and what the last answer changed. It counts the saved draft.",
+ "ai.erp.turn": "This answer: {n} tokens",
+ "ai.erp.turn_cost": "This answer: {n} tokens, {cost}",
+ "ai.erp.revision": "Create revision",
+ "ai.erp.revision_tip": "Saves the draft and opens the revision step in the ERP: review, acceptance, estimate.",
+ "ai.erp.revision_busy": "Wait until the answer is finished.",
+ "ai.erp.revision_none": "Nothing to hand over yet: the assistant has not changed the model.",
+ "ai.tool.erp_read": "Reading the estimate and checks in the ERP"
 }

@@ -353,5 +353,15 @@
  "ai.erp.from": "KI aus dem ERP: {model}",
  "ai.erp.from_plain": "KI aus dem ERP",
  "ai.erp.setup": "Im ERP einrichten",
- "ai.erp.setup_tip": "Öffnet die KI-Einstellungen im ERP. Der Schlüssel bleibt dort."
+ "ai.erp.setup_tip": "Öffnet die KI-Einstellungen im ERP. Der Schlüssel bleibt dort.",
+ "ai.erp.estimate": "Kostenschätzung: {total} {cur}",
+ "ai.erp.estimate_delta": "Kostenschätzung: {total} {cur} ({change})",
+ "ai.erp.estimate_tip": "Was das ERP für das Modell ansetzt und was die letzte Antwort geändert hat. Gezählt wird der gespeicherte Entwurf.",
+ "ai.erp.turn": "Diese Antwort: {n} Tokens",
+ "ai.erp.turn_cost": "Diese Antwort: {n} Tokens, {cost}",
+ "ai.erp.revision": "Revision erstellen",
+ "ai.erp.revision_tip": "Speichert den Entwurf und öffnet im ERP den Revisionsschritt: Prüfung, Abnahme, Kostenschätzung.",
+ "ai.erp.revision_busy": "Warten, bis die Antwort fertig ist.",
+ "ai.erp.revision_none": "Noch nichts zu übergeben: Der Assistent hat das Modell nicht geändert.",
+ "ai.tool.erp_read": "Kostenschätzung und Prüfungen im ERP werden gelesen"
 }

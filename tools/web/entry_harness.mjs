@@ -35,6 +35,12 @@ export class WebEditor {
   set_ai_host(cb) { this.ai = cb; }
   set_ai_info(available, chat, model) { this.#c("set_ai_info", available, chat, model); }
   on_ai_setup(cb) { this.setup = cb; }
+  set_erp(j) { this.#c("set_erp", j); }
+  set_erp_state(j) { this.#c("set_erp_state", j); }
+  clear_erp_state() { this.#c("clear_erp_state"); }
+  on_revision(cb) { this.revisionPress = cb; }
+  on_attach(cb) { this.attachAsk = cb; }
+  attach_file(n, b) { this.#c("attach_file", n, b.length); }
   on_assets(cb) { this.assets = cb; }
   add_asset(p, b) { this.#c("add_asset", p, b.length); }
   destroy() { this.#c("destroy"); }
@@ -67,11 +73,12 @@ function node(tag) {
     removeEventListener(t, f) { this.on[t] = (this.on[t] || []).filter((x) => x !== f); },
     dispatchEvent(ev) { this.dispatched.push(ev); return true; },
     fire(t, init = {}) { for (const f of this.on[t] || []) f({ type: t, ...init }); },
-    click() { this.fire("click"); },
+    click() { this.clicked = true; this.fire("click"); },
     focus() { this.focused = true; },
     remove() { this.removed = true; },
   };
   if (tag === "canvas" && globalThis.__ddc) globalThis.__ddc.canvas = n;
+  if (tag === "input") (globalThis.__ddc.inputs ??= []).push(n);
   return n;
 }
 
@@ -132,6 +139,7 @@ async function run(mount, name, width, script, times = {}) {
   for (const k of ["__DDC_REPLY_MS", "__DDC_RETRY_MS", "__DDC_LONGEST_MS", "__DDC_LONGPRESS_MS"]) globalThis[k] = times[k];
   for (const k of ["__DDC_REPLY_MS", "__DDC_RETRY_MS", "__DDC_LONGEST_MS", "__DDC_BUSY_MS", "__DDC_WORKER_MIN", "__DDC_WORKER_SLICE"]) globalThis[k] = times[k];
   globalThis.Worker = times.noWorker ? undefined : FakeWorker;
+  for (const k of ["__DDC_REPLY_MS", "__DDC_RETRY_MS", "__DDC_LONGEST_MS", "__DDC_ERP_GAP_MS"]) globalThis[k] = times[k];
   globalThis.__ddc = { calls: [] };
   globalThis.__rows = new Map();
   globalThis.indexedDB = fakeIdb(globalThis.__rows);
@@ -853,6 +861,69 @@ out.push(await run(mount, "chat_erp", 1400, async ({ h, ed, posted, last }) => {
   h.unmount();
   return { ask, sent, envelope, reply, toolReply, auth, modelList, failed, huge, actions: asks.map((m) => m.action) };
 }));
+
+// an ERP that answers erp_query: the estimate follows the saved draft once the chat is used, a revision is made from a saved draft,
+// attachments come from the page's own file input
+out.push(await run(mount, "erp_g2", 1400, async ({ h, ed, posted, last }) => {
+  const erp = { read: ["estimate", "rules", "revision"], create_revision: true };
+  h.post({ ...open("edit", true, true, { available: true, chat: true }), erp });
+  await answerFiles(h, posted, 0);
+  await sleep(30);
+  const queries = () => posted.filter((m) => m.type === "erp_query");
+  const first = queries()[0];
+  const answer = (q, total) => h.post({ bridge: 1, type: "erp_result", request_id: q.request_id, ok: true, estimate: { currency: "EUR", total, positions: [] }, rules: [], revision: { number: 2, status: "accepted" } });
+  answer(first, 1000);
+  await sleep(10);
+  // an edit before the chat is used does not ask the ERP again
+  ed.rev = 2; ed.change(2);
+  await sleep(1700);
+  h.post({ bridge: 1, type: "save_result", request_id: last("save")?.request_id, ok: true, draft: { revision_id: DRAFT, updated_at: "2026-11-15T10:42:00Z", element_count: 3 } });
+  await sleep(30);
+  const beforeChat = queries().length;
+  // the chat is used: the next saved change is priced
+  const pending = ed.ai(JSON.stringify({ bridge: "ddc-web-bridge/1", op: "chat", messages: [{ role: "user", parts: [{ type: "text", text: "add a wall" }] }], tools: [] }));
+  await sleep(5);
+  h.post({ bridge: 1, type: "ai_result", request_id: last("ai_request")?.request_id, status: "confirmed", reply: { bridge: "ddc-web-bridge/1", text: "ok", tool_calls: [], finish: "stop" } });
+  await pending;
+  ed.rev = 3; ed.change(3);
+  await sleep(1700);
+  h.post({ bridge: 1, type: "save_result", request_id: last("save")?.request_id, ok: true, draft: { revision_id: DRAFT, updated_at: "2026-11-15T10:42:00Z", element_count: 4 } });
+  await sleep(30);
+  const afterChat = queries();
+  answer(afterChat.at(-1), 1300);
+  await sleep(10);
+  // a revision is started from a saved draft: an edit still waiting is saved first
+  ed.rev = 4; ed.change(4);
+  const press = ed.revisionPress();
+  await sleep(20);
+  const savedFirst = posted.filter((m) => m.type === "save").length;
+  h.post({ bridge: 1, type: "save_result", request_id: last("save")?.request_id, ok: true, draft: { revision_id: DRAFT, updated_at: "2026-11-15T10:43:00Z", element_count: 5 } });
+  await press;
+  const revisions = posted.filter((m) => m.type === "create_revision");
+  const orderOk = posted.lastIndexOf(last("create_revision")) > posted.lastIndexOf(last("save"));
+  // Attach: the page's own file input; a file over the limit is refused with a word
+  ed.attachAsk();
+  const input = globalThis.__ddc.inputs.at(-1);
+  input.files = [
+    { name: "plan.pdf", size: 5, arrayBuffer: async () => new ArrayBuffer(5) },
+    { name: "huge.ifc", size: 60 * 1024 * 1024, arrayBuffer: async () => { throw new Error("must not be read"); } },
+  ];
+  await input.onchange();
+  // another project: what the last one told is gone
+  h.post({ ...open("edit", false), project: { id: "00000000-0000-4000-8000-000000000001", name: "Other" }, erp });
+  await sleep(30);
+  h.unmount();
+  return { beforeChat, afterChat: afterChat.length, firstQuery: first, lastQuery: afterChat.at(-1), savedFirst, revisions, orderOk, clicked: !!input.clicked, accept: input.accept };
+}, { __DDC_ERP_GAP_MS: 0 }));
+
+// an older ERP sends no erp: nothing is asked, nothing is offered
+out.push(await run(mount, "erp_none", 1400, async ({ h, ed, posted }) => {
+  h.post(open("edit", true, true));
+  await answerFiles(h, posted, 0);
+  await sleep(30);
+  h.unmount();
+  return { queries: posted.filter((m) => m.type === "erp_query").length };
+}, { __DDC_ERP_GAP_MS: 0 }));
 
 // the ERP has no AI yet: nothing is sent, the chat says so and offers the setup
 out.push(await run(mount, "chat_none", 1400, async ({ h, ed, posted }) => {
