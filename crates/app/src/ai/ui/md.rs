@@ -724,6 +724,8 @@ fn copy_button(ui: &mut Ui, cx: &Cx<'_>, text: &str, rect: egui::Rect, id: egui:
         .data(|d| d.get_temp::<f64>(at))
         .is_some_and(|t| now - t < COPIED_SECS);
     if !(copied || ui.rect_contains_pointer(rect)) {
+        // the button takes one id: what stands below keeps its own, and the keyboard
+        ui.skip_ahead_auto_ids(1);
         return;
     }
     let size = th.d().control + 4.0;
