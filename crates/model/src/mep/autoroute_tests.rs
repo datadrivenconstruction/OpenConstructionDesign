@@ -13,7 +13,7 @@ fn layer(t: f64) -> Vec<LayerSpec> {
     }]
 }
 
-fn place(m: &mut Model, family: &str, ty: &str, l: i64, at: (f64, f64, f64), rot: f64) -> i64 {
+pub(super) fn place(m: &mut Model, family: &str, ty: &str, l: i64, at: (f64, f64, f64), rot: f64) -> i64 {
     let f = m.load_library_family(family).unwrap();
     let ct = m.comp_type_id(f, ty).unwrap().unwrap();
     let mut s = CompSpec::at(l, ct, at.0, at.1);
@@ -200,7 +200,7 @@ fn variants_differ_and_report_metrics() {
 }
 
 /// One room 20 x 10 m: a panel and 20 sockets on its walls.
-fn office() -> (Model, i64, i64, Vec<i64>) {
+pub(super) fn office() -> (Model, i64, i64, Vec<i64>) {
     let mut m = Model::open(":memory:").unwrap();
     let l = m.add_level("L1", 0.0).unwrap();
     m.add_level("L2", 3.2).unwrap();
