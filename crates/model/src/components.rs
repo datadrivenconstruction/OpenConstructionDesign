@@ -1270,7 +1270,9 @@ impl Model {
                 .assignments_text(&s.values);
             // identical type and values are checked once; host and placement always
             let key = (s.ctype, vals);
-            if checked.contains_key(&key) && s.host == CompHost::None {
+            // a wall family is never checked by its twin that has a host
+            let wall_family = cache.ctype(&self.db, s.ctype)?.0.hosting == Hosting::Wall;
+            if checked.contains_key(&key) && s.host == CompHost::None && !wall_family {
                 if !exists(&self.db, "level", s.level)? {
                     return invalid(format!("component: no level {}", s.level));
                 }
