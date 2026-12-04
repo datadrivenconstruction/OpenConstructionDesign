@@ -27,7 +27,7 @@ class WebEntry(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         out = subprocess.run(["node", str(WEB / "entry_harness.mjs"), str(WEB / "entry.js")],
-                             capture_output=True, text=True, timeout=120, check=True).stdout
+                             capture_output=True, text=True, timeout=300, check=True).stdout
         cls.runs = {r["name"]: r for r in json.loads(out)}
 
     def types(self, name):
@@ -314,6 +314,53 @@ class WebEntry(unittest.TestCase):
     def test_a_quick_step_shows_no_card_but_a_long_one_does(self):
         self.assertEqual(self.runs["quick_no_card"]["seen"], 0)
         self.assertTrue(self.runs["quick_no_card"]["shownWithoutDelay"], "and does show once the delay is off")
+    def test_unsaved_work_gets_a_local_copy_before_the_save_and_loses_it_when_the_erp_has_it(self):
+        r = self.runs["local_copy"]
+        self.assertEqual(r["during"], {"v": 1, "draft": "5b0c7e21-9d3f-4a8e-b6c1-2f4d8a9e0c13", "parent": "9c1d2e3f-4a5b-4c6d-8e7f-0a1b2c3d4e5f", "bytes": 100, "recent": True})
+        self.assertFalse(r["after"], "saved: the copy goes")
+        self.assertTrue(self.runs["local_copy_kept"]["kept"], "the ERP did not take it: the copy stays")
+
+    def test_a_package_over_the_local_limit_leaves_no_copy_and_still_goes_to_the_erp(self):
+        r = self.runs["local_copy_cap"]
+        self.assertTrue(r["saved"])
+        self.assertFalse(r["left"], "the older copy is dropped too")
+
+    def test_the_tab_closing_keeps_the_last_edits(self):
+        self.assertEqual(self.runs["pagehide"]["bytes"], 100)
+
+    def test_a_copy_is_offered_in_the_page_language_and_nothing_is_applied_unasked(self):
+        title = {"ar": "استعادة العمل غير المحفوظ؟", "de": "Nicht gespeicherte Arbeit wiederherstellen?", "en": "Restore unsaved work?",
+                 "es": "¿Restaurar el trabajo sin guardar?", "ja": "未保存の作業を復元しますか？", "ru": "Восстановить несохранённую работу?", "xx": "Restore unsaved work?"}
+        for loc, want in title.items():
+            shown = self.runs["offer_" + loc]["shown"]
+            self.assertEqual(shown["title"], want, loc)
+            self.assertEqual(len(shown["buttons"]), 2)
+            self.assertNotIn("{time}", shown["body"])
+            self.assertTrue(shown["focused"], "keyboard: the first button has focus")
+            self.assertTrue(shown["viewOnlyWhileAsking"], "no edit before the person chose")
+            self.assertEqual(shown["dir"], "rtl" if loc == "ar" else "ltr")
+        self.assertEqual(self.runs["offer_de"]["shown"]["buttons"], ["Wiederherstellen", "Verwerfen"])
+
+    def test_no_offer_in_view_mode_or_for_a_stale_expired_or_foreign_copy(self):
+        for name in ["offer_none", "offer_view", "offer_stale", "offer_old_layout", "offer_expired"]:
+            self.assertFalse(self.runs[name].get("shown"), name)
+
+    def test_restore_loads_the_copy_and_saves_it_on_the_same_draft_discard_forgets_it(self):
+        yes, no = self.runs["answer_restore"], self.runs["answer_discard"]
+        self.assertEqual(yes["loaded"], [30, 77], "the draft, then the copy")
+        self.assertEqual(yes["dirty"], [True])
+        self.assertEqual(yes["sent"], ["5b0c7e21-9d3f-4a8e-b6c1-2f4d8a9e0c13"])
+        self.assertFalse(yes["views"], "editable again")
+        self.assertTrue(yes["gone"] and no["gone"])
+        self.assertEqual(no["loaded"], [30], "the copy is not loaded")
+        self.assertFalse(no["left"], "and is gone")
+        self.assertFalse(no["views"])
+
+    def test_a_copy_that_cannot_be_restored_is_reported_and_kept(self):
+        r = self.runs["answer_broken"]
+        self.assertEqual(r["told"], ["Die gesicherte Kopie konnte nicht wiederhergestellt werden."])
+        self.assertTrue(r["kept"])
+        self.assertEqual(r["dirty"], 0)
 
     def test_the_vendored_bridge_schema_is_the_contract_one(self):
         contract = Path(__file__).resolve().parents[1] / "crates" / "io" / "contract" / "schemas" / "web-bridge.schema.json"
