@@ -908,6 +908,7 @@ impl PanelUi {
                     self.pending = None;
                     self.close_steps(Some(logic::err_detail(&e).unwrap_or_default().as_str()));
                     self.journal.end = Some("failed".to_string());
+                    self.journal.error = logic::err_detail(&e);
                     self.error = Some(e);
                     self.chat_dirty = true;
                 }
