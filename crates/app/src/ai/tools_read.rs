@@ -34,6 +34,7 @@ pub const HANDLERS: &[(&str, Handler)] = &[
     ("mark_checkpoint", mark_checkpoint),
     ("measure", super::measure_tool::measure),
     ("measure_list", super::measure_tool::measure_list),
+    ("build_state", super::build_tools::build_state),
     ("measure_eval", super::measure_tool::measure_eval),
     (catalog::SCOPE_GET, super::scope_tools::scope_get),
     ("get_reference", super::reference::get_reference),

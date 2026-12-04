@@ -320,13 +320,19 @@ fn strip_dims(a: &Active) -> (f64, f64) {
     (s.1, s.2)
 }
 
+/// The walls of `walls` that have no strip footing yet.
+pub fn walls_without_strip(ed: &Editor, walls: &[i64]) -> Vec<i64> {
+    walls.iter().copied().filter(|w| !has(ed, "strip_footing", "wall", *w)).collect()
+}
+
+/// Width and height (m) of the strip footing the command starts from.
+pub fn default_strip() -> (f64, f64) {
+    (STRIPS[0].1, STRIPS[0].2)
+}
+
 /// Strip footings under walls that have none (one write).
 pub fn strip_walls(ed: &Editor, a: &Active, walls: &[i64]) -> Result<Rec, String> {
-    let walls: Vec<i64> = walls
-        .iter()
-        .copied()
-        .filter(|w| !has(ed, "strip_footing", "wall", *w))
-        .collect();
+    let walls = walls_without_strip(ed, walls);
     if walls.is_empty() {
         return Err(a.t("tool.err.has_footing"));
     }
@@ -367,19 +373,24 @@ pub fn strip_free(a: &Active, s: V2, e: V2) -> Result<Rec, String> {
     }))
 }
 
-pub fn raft(a: &Active, pts: &[V2]) -> Result<Rec, String> {
+/// The raft over `pts` (any winding): thickness, edge beam width and depth, top offset in m.
+pub fn raft_spec(level: i64, pts: &[V2], thickness: f64, edge: (f64, f64), top_offset: f64) -> RaftSpec {
     let mut ring = pts.to_vec();
     ccw(&mut ring);
-    let mm: f64 = a.type_name().parse().unwrap_or(300.0);
-    let sp = RaftSpec {
-        level: a.level,
+    RaftSpec {
+        level,
         ring: ring.into_iter().map(tup).collect(),
-        thickness: mm / 1000.0,
-        edge_width: a.opts.width,
-        edge_depth: a.opts.height,
-        top_offset: a.opts.base_off,
+        thickness,
+        edge_width: edge.0,
+        edge_depth: edge.1,
+        top_offset,
         material: CONCRETE.into(),
-    };
+    }
+}
+
+pub fn raft(a: &Active, pts: &[V2]) -> Result<Rec, String> {
+    let mm: f64 = a.type_name().parse().unwrap_or(300.0);
+    let sp = raft_spec(a.level, pts, mm / 1000.0, (a.opts.width, a.opts.height), a.opts.base_off);
     Ok(Rec::new("raft", move |m| {
         m.add_raft(&sp)?;
         Ok(1)

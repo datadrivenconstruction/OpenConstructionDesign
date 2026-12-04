@@ -954,6 +954,71 @@ fn place_footings() -> Schema {
     obj(vec![("title", title()), ("why", why()), ("level", level_ref())])
 }
 
+const EDIT_ROOF_HELP: &str = "Plan: change a roof as the roof commands do. action preset sets the slopes of a footprint roof in degrees (gable, hip, shed, mansard, gambrel); join makes the far end of an extrusion roof follow the top of target, unjoin lets it go; skylight puts a box (width, length, curb in metres) on the roof at a point; dormer or opening cuts the roof by an outline inside it; fascia and gutter run a profile along the eaves. Errors name the allowed values. Read the result with build_state roofs.";
+
+fn edit_roof() -> Schema {
+    let ring = || arr_max(arr_max(num(), 2), 64);
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("action", desc("preset: slopes of a footprint roof; join: the far end follows the top of target; unjoin; skylight; dormer: a cut on the slope that carries a dormer; opening: a plain cut; fascia, gutter: a profile along the eaves", enum_(&["preset", "join", "unjoin", "skylight", "dormer", "opening", "fascia", "gutter"]))),
+        ("roof", desc("roof:ID of an existing roof (query_elements with cat roof, or build_state roofs)", str_max(40))),
+        ("preset", opt(desc("preset only: gable, hip, shed, mansard (two slopes, broken above the eaves) or gambrel", enum_(&["gable", "hip", "shed", "mansard", "gambrel"])))),
+        ("slope", opt(desc("preset only: slope of the eave edges in degrees, above 0 up to 85; default 30, mansard 70, gambrel 60", num()))),
+        ("upper_slope", opt(desc("mansard and gambrel: slope above the break in degrees, default 25", num()))),
+        ("break_height", opt(desc("mansard and gambrel: height of the break above the eaves in metres, default 1.5", num()))),
+        ("target", opt(desc("join only: roof:ID of the roof the far end follows", str_max(40)))),
+        ("at", opt(xy("skylight only: centre [x, y] in metres, on the roof"))),
+        ("width", opt(desc("skylight only: across the slope, metres, default 0.78", num()))),
+        ("length", opt(desc("skylight only: along the slope, metres, default 1.18", num()))),
+        ("curb", opt(desc("skylight only: height of the box above the roof, metres, default 0.15", num()))),
+        ("ring", opt(desc("dormer and opening: outline of three or more [x, y] points in metres, inside the roof", ring()))),
+        ("profile", opt(desc("fascia and gutter: sweep profile name; default fascia_200 or gutter_half_round_150; a wrong name lists the allowed ones", str_max(80)))),
+        ("rakes", opt(desc("fascia and gutter: also along the gable ends; default true for fascia, false for gutter", bool_()))),
+        ("z", opt(desc("fascia and gutter: height shift of the path in metres, default 0", num()))),
+        ("dx", opt(desc("fascia and gutter: shift of the profile outward in metres, default 0", num()))),
+        ("dy", opt(desc("fascia and gutter: shift of the profile upward in metres, default 0", num()))),
+    ])
+}
+
+fn place_foundation() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("kind", desc("strip: a strip footing under walls; raft: a foundation slab over an outline. Pads under columns: place_footings", enum_(&["strip", "raft"]))),
+        ("level", level_ref()),
+        ("walls", opt(desc("strip only: all (default), exterior (walls whose WallRole property is exterior) or a list of wall:ID of that level; walls with a strip footing are left out", one_of(vec![enum_(&["all", "exterior"]), arr_max(one_of(vec![int(), str_max(40)]), 2000)])))),
+        ("width", opt(desc("strip only: metres, default 0.6", num()))),
+        ("depth", opt(desc("strip only: height of the strip in metres, default 0.5", num()))),
+        ("ring", opt(desc("raft only: outline of three or more [x, y] points in metres", arr_max(arr_max(num(), 2), 256)))),
+        ("thickness", opt(desc("raft only: metres, default 0.3", num()))),
+        ("edge_width", opt(desc("raft only: width of the edge beam in metres, 0 for none (default)", num()))),
+        ("edge_depth", opt(desc("raft only: depth of the edge beam in metres, 0 for none (default)", num()))),
+        ("top_offset", opt(desc("raft only: top above the level in metres, default 0, negative to sink it", num()))),
+    ])
+}
+
+fn create_views() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("kind", desc("elevations: the four compass sides missing; section: a section line; level_sheets: a sheet with the plan of every level that has none; sheet_duplicate: a copy of a sheet", enum_(&["elevations", "section", "level_sheets", "sheet_duplicate"]))),
+        ("margin", opt(desc("elevations only: distance of the view line from the model in metres, default 3", num()))),
+        ("name", opt(desc("section only: view name, default the next free Section N", str_max(80)))),
+        ("a", opt(xy("section only: start [x, y] in metres"))),
+        ("b", opt(xy("section only: end [x, y] in metres, at least 1 mm from a"))),
+        ("side", opt(desc("section only: the view looks to the left (default) or right of a to b", enum_(&["left", "right"])))),
+        ("depth", opt(desc("section only: view depth in metres, at least 0.3, default 4", num()))),
+        ("levels", opt(desc("level_sheets only: only these levels (level:ID or name); default every level with no plan on a sheet", arr_max(level_ref(), 200)))),
+        ("sheet", opt(desc("sheet_duplicate only: sheet id, number such as A-101, or name; default the only sheet", one_of(vec![int(), str_()])))),
+        ("with_views", opt(desc("sheet_duplicate only: copy the views too (default true); false copies the title block and schedules only", bool_()))),
+    ])
+}
+
+fn build_state() -> Schema {
+    obj(vec![("what", desc("roofs: slopes in degrees, joins, skylights, fascias and gutters per roof; views: sections and elevations; sheets: number, name, paper and the plans on them", enum_(&["roofs", "views", "sheets"])))])
+}
+
 fn set_material() -> Schema {
     obj(vec![
         ("title", title()),
@@ -2418,6 +2483,10 @@ static CATALOG: &[ToolSpec] = &[
     propose("place_rooms", "Plan: a room in every closed wall region of a level that has no room yet; numbers continue the level's sequence; kind sets the room kind. None free: no_effect.", place_rooms).plan_item().at_version(2),
     propose("create_room", CREATE_ROOM_HELP, create_room).plan_item(),
     propose("place_footings", "Plan: a concrete pad footing 1.2 x 1.2 x 0.5 m under every column of a level that has none. None free: no_effect.", place_footings).plan_item(),
+    propose("edit_roof", EDIT_ROOF_HELP, edit_roof).plan_item().with_effect(Effect::Overwrites),
+    propose("place_foundation", "Plan: strip footings under the walls of a level (all, exterior or listed; each with width and depth in metres) or a raft over an outline, as the foundation tools make them. Walls that have a strip footing are left out; none left: no_effect. Read the concrete volume with quantities.", place_foundation).plan_item(),
+    propose("create_views", "Plan: the four compass elevations, a section line, a sheet with the plan of every level that has none, or a copy of a sheet. Sizes in metres. Elevations or sheets that exist are not made again: no_effect. Read them back with build_state.", create_views).plan_item(),
+    read("build_state", "Roofs (edge slopes in degrees, joins, skylights, fascias, gutters), the section and elevation views, or the sheets with their plans: what edit_roof and create_views made.", build_state),
     propose("set_material", "Plan: set how a material looks in 3D: a library class (look), a colour #RRGGBB, a built-in texture with its tile in metres, and surface values roughness, metallic, opacity and ior. A new name becomes a project material. Assign it to elements by name in layers, create_geometry parts and fields. Already so: no_effect.", set_material).plan_item().with_effect(Effect::Overwrites).at_version(2),
     propose(ELEM_SET, ELEM_SET_HELP, elem_set).plan_item().with_effect(Effect::Overwrites).at_version(2),
     propose(ELEM_SET_TYPE, ELEM_SET_TYPE_HELP, elem_set_type).plan_item().with_effect(Effect::Overwrites),
@@ -2787,6 +2856,8 @@ mod tests {
             "set_value_source",
             // a material change replaces the look of what is there
             "set_material",
+            // a roof preset replaces the slopes the roof had
+            "edit_roof",
             // a parameter or type change replaces the value that was there
             "elem_set",
             "elem_set_type",
@@ -2891,6 +2962,7 @@ mod tests {
             "query_spatial",
             "measure",
             "measure_list",
+            "build_state",
             "measure_eval",
             "scope_get",
             "get_reference",
@@ -2976,6 +3048,9 @@ mod tests {
             "author_scene",
             "create_room",
             "place_footings",
+            "edit_roof",
+            "place_foundation",
+            "create_views",
             "create_terrain",
             "set_material",
             "elem_set",
@@ -3405,8 +3480,8 @@ mod tests {
         let reads = catalog().iter().filter(|s| s.access == Access::Read).count();
         let names: HashSet<_> = catalog().iter().map(|s| s.name).collect();
         assert_eq!(names.len(), catalog().len(), "duplicate tool name");
-        assert_eq!((reads, catalog().len() - reads), (64, 76));
-        assert_eq!(catalog().len(), 140);
+        assert_eq!((reads, catalog().len() - reads), (65, 79));
+        assert_eq!(catalog().len(), 144);
     }
 
     #[test]

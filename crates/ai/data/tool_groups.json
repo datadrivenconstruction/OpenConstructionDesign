@@ -15,6 +15,8 @@
      "tools": ["scale_elements", "array_elements", "offset_wall", "split_wall", "trim_lines", "extend_line", "align_line", "pin_elements", "flip_openings", "join_elements",
                "create_level", "edit_level", "delete_level", "place_rooms", "place_footings", "create_terrain", "create_grids",
                "edit_mass", "mass_to_family", "make_family"]},
+    {"name": "building", "about": "roof shapes, joins, skylights, dormers, fascias and gutters; strip footings and rafts; elevations, sections, sheets per level, sheet copies; their read-back",
+     "tools": ["edit_roof", "place_foundation", "create_views", "build_state"]},
     {"name": "types", "about": "types, params",
      "tools": ["create_type", "add_param", "edit_wall_type", "copy_types_from", "elem_set_type"]},
     {"name": "trace", "about": "tracing, plan from a picture",
