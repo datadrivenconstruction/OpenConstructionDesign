@@ -1,17 +1,22 @@
 id = "IN02_suspended_ceiling"
-version = 1
+version = 2
 tier = "smoke"
 group = "interiors"
 discipline = "interiors"
 title = "Suspended ceiling with grid"
 lang = "en"
 base = "fixture:fx_office_empty"
-country = "us"
+country = "intl"
 difficulty = 2
 split = "dev"
 
+description = "Add a suspended ceiling at 2.7 m in the 8 m by 6 m office, 600 by 600 mm tiles in a regular grid aligned with the walls, leaving a void above."
+thumb = "thumbs/IN02_suspended_ceiling.svg"
+units = ["metric", "imperial"]
+imperial_say = "Add a suspended ceiling at 8 ft 10 in in the 26 ft 3 in by 19 ft 8 in office, 600 by 23.6 in tiles in a regular grid aligned with the walls, leaving a void above."
+
 [[turn]]
-say = "Add a suspended ceiling at 2.7 m in the 8 m by 6 m office, 600 by 600 mm tiles in a regular grid aligned with the walls, leaving a void above. Project location: the United States."
+say = "Add a suspended ceiling at 2.7 m in the 8 m by 6 m office, 600 by 600 mm tiles in a regular grid aligned with the walls, leaving a void above."
 
 [[oracle.count]]
 spec = "comp:ceiling"

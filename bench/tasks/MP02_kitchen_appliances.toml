@@ -1,17 +1,22 @@
 id = "MP02_kitchen_appliances"
-version = 1
+version = 2
 tier = "smoke"
 group = "equipment_mep"
 discipline = "equipment_mep"
 title = "Kitchen sink and appliance connections"
 lang = "en"
 base = "fixture:fx_kitchen_riser"
-country = "ca"
+country = "intl"
 difficulty = 2
 split = "dev"
 
+description = "Place a sink, a hob, a fridge and a dishwasher in the kitchen so that the sink and the dishwasher are adjacent, with cold-water and drain pipes fro..."
+thumb = "thumbs/MP02_kitchen_appliances.svg"
+units = ["metric", "imperial"]
+imperial_say = "Place a sink, a hob, a fridge and a dishwasher in the kitchen so that the sink and the dishwasher are adjacent, with cold-water and drain pipes from the sink to the wall riser located on the east wall."
+
 [[turn]]
-say = "Place a sink, a hob, a fridge and a dishwasher in the kitchen so that the sink and the dishwasher are adjacent, with cold-water and drain pipes from the sink to the wall riser located on the east wall. Project location: Canada."
+say = "Place a sink, a hob, a fridge and a dishwasher in the kitchen so that the sink and the dishwasher are adjacent, with cold-water and drain pipes from the sink to the wall riser located on the east wall."
 
 [[oracle.count]]
 spec = "comp:sink"

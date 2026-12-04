@@ -1,17 +1,22 @@
 id = "ST10_gable_roof"
-version = 1
+version = 2
 tier = "smoke"
 group = "structure"
 discipline = "structure"
 title = "Gable roof"
 lang = "en"
 base = "empty"
-country = "pl"
+country = "intl"
 difficulty = 2
 split = "dev"
 
+description = "Put a gable roof on a 10 m by 7 m building (walls 3 m high): ridge parallel to the long side, 30 degrees pitch, 0.5 m eave overhang."
+thumb = "thumbs/ST10_gable_roof.svg"
+units = ["metric", "imperial"]
+imperial_say = "Put a gable roof on a 32 ft 10 in by 23 ft building (walls 9 ft 10 in high): ridge parallel to the long side, 30 degrees pitch, 1 ft 8 in eave overhang."
+
 [[turn]]
-say = "Put a gable roof on a 10 m by 7 m building (walls 3 m high): ridge parallel to the long side, 30 degrees pitch, 0.5 m eave overhang. Project location: Poland."
+say = "Put a gable roof on a 10 m by 7 m building (walls 3 m high): ridge parallel to the long side, 30 degrees pitch, 0.5 m eave overhang."
 
 [[oracle.count]]
 spec = "wall"

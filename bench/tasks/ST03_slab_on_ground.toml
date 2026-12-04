@@ -1,17 +1,22 @@
 id = "ST03_slab_on_ground"
-version = 1
+version = 2
 tier = "smoke"
 group = "structure"
 discipline = "structure"
 title = "Ground slab"
 lang = "en"
 base = "empty"
-country = "in"
+country = "intl"
 difficulty = 1
 split = "heldout"
 
+description = "Place a ground floor slab of 8 m by 6 m, 150 mm thick, with its top at elevation 0."
+thumb = "thumbs/ST03_slab_on_ground.svg"
+units = ["metric", "imperial"]
+imperial_say = "Place a ground floor slab of 26 ft 3 in by 19 ft 8 in, 5.9 in thick, with its top at elevation 0."
+
 [[turn]]
-say = "Place a ground floor slab of 8 m by 6 m, 150 mm thick, with its top at elevation 0. Project location: India."
+say = "Place a ground floor slab of 8 m by 6 m, 150 mm thick, with its top at elevation 0."
 
 [[oracle.count]]
 spec = "slab"

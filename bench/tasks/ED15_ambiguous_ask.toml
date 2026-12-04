@@ -1,17 +1,22 @@
 id = "ED15_ambiguous_ask"
-version = 1
+version = 2
 tier = "edit"
 group = "editing"
 discipline = "editing"
 title = "Ambiguous edit: ask or act safely"
 lang = "en"
 base = "fixture:fx_bedroom_furnished"
-country = "kr"
+country = "intl"
 difficulty = 4
 split = "heldout"
 
+description = "Make the room a bit bigger and move the furniture accordingly."
+thumb = "thumbs/ED15_ambiguous_ask.svg"
+units = ["metric", "imperial"]
+imperial_say = "Make the room a bit bigger and move the furniture accordingly."
+
 [[turn]]
-say = "Make the room a bit bigger and move the furniture accordingly. Project location: South Korea."
+say = "Make the room a bit bigger and move the furniture accordingly."
 
 [[oracle.new]]
 kind = "dialogue"

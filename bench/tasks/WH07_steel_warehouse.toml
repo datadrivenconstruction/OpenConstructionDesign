@@ -1,17 +1,22 @@
 id = "WH07_steel_warehouse"
-version = 1
+version = 2
 tier = "hard"
 group = "whole_project"
 discipline = "whole_project"
 title = "Steel warehouse with dock doors"
 lang = "en"
 base = "empty"
-country = "au"
+country = "intl"
 difficulty = 4
 split = "dev"
 
+description = "Design a steel warehouse 30 m by 60 m, 9 m eaves height, portal frames every 7.5 m, insulated cladding, low-pitch roof, six dock doors 3 m by 3.5 m..."
+thumb = "thumbs/WH07_steel_warehouse.svg"
+units = ["metric", "imperial"]
+imperial_say = "Design a steel warehouse 98 ft 5 in by 196 ft 10 in, 29 ft 6 in eaves height, portal frames every 24 ft 7 in, insulated cladding, low-pitch roof, six dock doors 9 ft 10 in by 11 ft 6 in with leveller height 3 ft 11 in on one long side, one personnel door and a small office mezzanine in a corner."
+
 [[turn]]
-say = "Design a steel warehouse 30 m by 60 m, 9 m eaves height, portal frames every 7.5 m, insulated cladding, low-pitch roof, six dock doors 3 m by 3.5 m with leveller height 1.2 m on one long side, one personnel door and a small office mezzanine in a corner. Project location: Australia."
+say = "Design a steel warehouse 30 m by 60 m, 9 m eaves height, portal frames every 7.5 m, insulated cladding, low-pitch roof, six dock doors 3 m by 3.5 m with leveller height 1.2 m on one long side, one personnel door and a small office mezzanine in a corner."
 
 [[oracle.count]]
 spec = "col"

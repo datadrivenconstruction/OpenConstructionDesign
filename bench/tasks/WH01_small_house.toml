@@ -1,17 +1,22 @@
 id = "WH01_small_house"
-version = 1
+version = 2
 tier = "hard"
 group = "whole_project"
 discipline = "whole_project"
 title = "One-storey house, 80 m2"
 lang = "en"
 base = "empty"
-country = "uk"
+country = "intl"
 difficulty = 3
 split = "dev"
 
+description = "Design a one-storey house of about 80 m2: living-kitchen, two bedrooms, bathroom, hall, pitched roof, doors and windows to every room."
+thumb = "thumbs/WH01_small_house.svg"
+units = ["metric", "imperial"]
+imperial_say = "Design a one-storey house of about 860 sq ft: living-kitchen, two bedrooms, bathroom, hall, pitched roof, doors and windows to every room. Build it fully."
+
 [[turn]]
-say = "Design a one-storey house of about 80 m2: living-kitchen, two bedrooms, bathroom, hall, pitched roof, doors and windows to every room. Build it fully. Project location: the United Kingdom."
+say = "Design a one-storey house of about 80 m2: living-kitchen, two bedrooms, bathroom, hall, pitched roof, doors and windows to every room. Build it fully."
 
 [[oracle.count]]
 spec = "level"

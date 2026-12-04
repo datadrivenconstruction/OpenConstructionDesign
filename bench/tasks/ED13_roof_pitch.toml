@@ -1,17 +1,22 @@
 id = "ED13_roof_pitch"
-version = 1
+version = 2
 tier = "edit"
 group = "editing"
 discipline = "editing"
 title = "Change roof pitch"
 lang = "en"
 base = "fixture:fx_house_gable"
-country = "it"
+country = "intl"
 difficulty = 2
 split = "dev"
 
+description = "Change the roof pitch from 30 to 45 degrees, keeping the ridge direction, eaves line and overhang."
+thumb = "thumbs/ED13_roof_pitch.svg"
+units = ["metric", "imperial"]
+imperial_say = "Change the roof pitch from 30 to 45 degrees, keeping the ridge direction, eaves line and overhang."
+
 [[turn]]
-say = "Change the roof pitch from 30 to 45 degrees, keeping the ridge direction, eaves line and overhang. Project location: Italy."
+say = "Change the roof pitch from 30 to 45 degrees, keeping the ridge direction, eaves line and overhang."
 
 [[oracle.new]]
 kind = "shape"

@@ -1,17 +1,22 @@
 id = "FU01_bed_against_wall"
-version = 1
+version = 2
 tier = "smoke"
 group = "furniture"
 discipline = "furniture"
 title = "Double bed against a wall"
 lang = "en"
 base = "fixture:fx_bedroom_empty"
-country = "kz"
+country = "intl"
 difficulty = 1
 split = "dev"
 
+description = "In a 4 m by 3.5 m bedroom place a double bed (1600 by 2000 mm) with its head against the north wall, centred on that wall."
+thumb = "thumbs/FU01_bed_against_wall.svg"
+units = ["metric", "imperial"]
+imperial_say = "In a 13 ft 1 in by 11 ft 6 in bedroom place a double bed (1600 by 78.7 in) with its head against the north wall, centred on that wall."
+
 [[turn]]
-say = "In a 4 m by 3.5 m bedroom place a double bed (1600 by 2000 mm) with its head against the north wall, centred on that wall. Project location: Kazakhstan."
+say = "In a 4 m by 3.5 m bedroom place a double bed (1600 by 2000 mm) with its head against the north wall, centred on that wall."
 
 [[oracle.count]]
 spec = "comp:bed"

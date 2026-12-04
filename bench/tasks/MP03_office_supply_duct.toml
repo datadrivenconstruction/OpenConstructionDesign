@@ -1,17 +1,22 @@
 id = "MP03_office_supply_duct"
-version = 1
+version = 2
 tier = "hard"
 group = "equipment_mep"
 discipline = "equipment_mep"
 title = "Supply air duct to diffusers"
 lang = "en"
 base = "fixture:fx_office_empty"
-country = "cn"
+country = "intl"
 difficulty = 3
 split = "heldout"
 
+description = "In an 8 m by 6 m office with a ceiling height of 2.8 m place an air handling unit at the west wall and run a rectangular supply duct 400 by 200 mm ..."
+thumb = "thumbs/MP03_office_supply_duct.svg"
+units = ["metric", "imperial"]
+imperial_say = "In an 26 ft 3 in by 19 ft 8 in office with a ceiling height of 9 ft 2 in place an air handling unit at the west wall and run a rectangular supply duct 400 by 7.9 in at 8 ft 2 in height to four ceiling diffusers, with a branch to each, connected without open ends."
+
 [[turn]]
-say = "In an 8 m by 6 m office with a ceiling height of 2.8 m place an air handling unit at the west wall and run a rectangular supply duct 400 by 200 mm at 2.5 m height to four ceiling diffusers, with a branch to each, connected without open ends. Project location: China."
+say = "In an 8 m by 6 m office with a ceiling height of 2.8 m place an air handling unit at the west wall and run a rectangular supply duct 400 by 200 mm at 2.5 m height to four ceiling diffusers, with a branch to each, connected without open ends."
 
 [[oracle.count]]
 spec = "comp:ahu|air.handling"

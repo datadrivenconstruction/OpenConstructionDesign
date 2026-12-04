@@ -195,3 +195,189 @@ Fairness rules: same task text and limits for all; the vendor may set a document
 configuration once, before seeing the open tasks' scores; the same number of runs; failures and
 crashes of their product are reported as ours are; they may comment on and correct their entry,
 and corrections that change a score require a rerun. We state that we are a competitor.
+
+## 10. Task set 2: why these tasks, and coverage
+
+Task set version 2 has 40 tasks (was 90). The other 50 are kept unchanged in `bench/tasks_archive/` (the loader reads only `bench/tasks/`). Every project is international: no task is tied to a country except `OP05_accessible_door_norm`, which exists to test reading a national norm (norm pack `se`). Each task carries `units = ["metric", "imperial"]` and an `imperial_say` text: the same project is run in either unit system, it is not a second task, and the checks are unit-independent. Building types: single-family house, apartment block, small office, school, clinic, warehouse, plus shop and cafe floor finishes, kitchens, bathrooms, stairs, roofs, HVAC, plumbing, electrical, lift. Country, norm-pack and `Project location` wording was removed from every other task; the norm check (`norm_pack`) remains in `OP05` only.
+
+### Why these
+
+| Task | Reason |
+|---|---|
+| ED01_move_sofa | Moving one piece of furniture is the most common edit; tests that nothing else changes. |
+| ED09_slab_thickness_level | Changing slab and storey height tests parameter edits that ripple through levels. |
+| ED10_add_level | Adding a storey on top of an existing building is a daily real-world request. |
+| ED12_distribute_evenly | Distributing items evenly is a typical layout fix in any room. |
+| ED13_roof_pitch | Roof pitch change on a house: the most common roof edit, in degrees or ratio. |
+| ED15_ambiguous_ask | An ambiguous request: the right move is to ask or act safely, worldwide. |
+| FU01_bed_against_wall | A bed against a wall with clearances: every bedroom everywhere. |
+| FU03_dining_table_chairs | Dining table with six chairs: the standard repeated-pattern layout. |
+| FU05_kitchen_run | A kitchen run along a wall: universal kitchen fit-out. |
+| IN01_rooms_names_finishes | Naming rooms and setting floor finishes: the first interiors step of any flat. |
+| IN02_suspended_ceiling | A suspended ceiling with grid: standard in offices and shops on every continent. |
+| MP01_bathroom_fixtures | Bathroom fixture layout: universal plumbing basics. |
+| MP02_kitchen_appliances | Kitchen sink and appliance connections: domestic plumbing and gas/electric basics. |
+| MP03_office_supply_duct | Supply air duct to diffusers: basic HVAC in any office. |
+| MP04_rooftop_unit | Roof-top unit with duct drop: retail, warehouse and clinic HVAC. |
+| MP05_radiator_loop | Heating loop to radiators: closed pipework, temperate climates. |
+| MP06_stacked_bathrooms | Stacked wet rooms with risers: every apartment building. |
+| MP07_electrical_flat | Sockets, lights and a board in a flat: electrical basics. |
+| MP09_passenger_lift | A passenger lift in a five-storey building: standard in apartments and offices. |
+| MP11_pump_room | Pump room with headers and valves: plant rooms of any larger building. |
+| OP05_accessible_door_norm | Accessible door: the one task that reads a national norm, by design. |
+| OP06_glazed_door_alignment | Glazed sliding door and aligned window heads: shopfronts and patio doors. |
+| OP08_flat_doors_windows | Doors and windows for a given flat plan: the most common openings job. |
+| RP01_wall_gap | A gap between two walls: the commonest drawing defect. |
+| RP05_floating_columns | Columns not reaching their supports: structural load path. |
+| RP08_duct_beam_clash | A duct clashing with a beam: the classic coordination clash. |
+| RP09_furniture_collisions | Furniture collisions and items through walls: layout sanity. |
+| ST03_slab_on_ground | A ground slab: the base of every building. |
+| ST05_beam_grid | Beams on a column grid: concrete and steel frames. |
+| ST08_straight_stair | A straight stair between two levels: the basic vertical connection. |
+| ST10_gable_roof | Gable roof: the most widespread pitched roof. |
+| ST14_rc_frame_3storey | Reinforced concrete frame, three storeys: the dominant mid-rise structure worldwide. |
+| ST15_core_flat_slab | Core and flat slab tower: high-rise and apartment structure. |
+| WH01_small_house | One-storey house of about 80 m2 (860 sq ft): the entry-level whole project. |
+| WH02_two_storey_house | Two-storey family house: the most common single-family building. |
+| WH04_apartment_block | Apartment block, four storeys, eight flats: dense housing. |
+| WH05_office_building | Three-storey office building: small commercial. |
+| WH06_primary_school | Primary school with twelve classrooms: school classroom wing. |
+| WH07_steel_warehouse | Steel warehouse with dock doors: logistics and light industry. |
+| WH09_medical_clinic | Single-storey clinic: health care. |
+
+### Coverage: task by element family
+
+`x` = the family is built, edited or repaired in the task (derived from the task text and its start model).
+
+| Task | wall | door | window | slab/floor | column | beam | foundation | stair | roof | room | furniture | fixtures | pipe/plumbing | duct/HVAC | electrical | lift | finish |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| ED01 |  |  |  |  |  |  |  |  |  |  | x |  |  |  |  |  |  |
+| ED09 |  |  |  | x |  |  |  |  |  |  |  |  |  |  |  |  |  |
+| ED10 | x |  |  |  |  |  |  | x |  |  |  |  |  |  |  |  |  |
+| ED12 | x |  |  |  |  |  |  |  |  | x | x |  |  |  |  |  |  |
+| ED13 |  |  |  |  |  |  |  |  | x |  |  |  |  |  |  |  |  |
+| ED15 |  |  |  |  |  |  |  |  |  | x | x |  |  |  |  |  |  |
+| FU01 | x |  |  |  |  |  |  |  |  |  | x |  |  |  |  |  |  |
+| FU03 |  |  |  |  |  |  |  |  |  | x | x |  |  |  |  |  |  |
+| FU05 | x |  |  |  |  |  |  |  |  |  | x | x |  |  |  |  |  |
+| IN01 |  |  |  |  |  |  |  |  |  | x |  | x |  |  |  |  | x |
+| IN02 | x |  |  |  |  |  |  |  |  | x |  |  |  |  |  |  | x |
+| MP01 | x | x |  |  |  |  |  |  |  |  |  | x |  |  |  |  |  |
+| MP02 | x |  |  |  |  |  |  |  |  |  |  | x | x |  |  |  |  |
+| MP03 | x |  |  |  |  |  |  |  |  | x |  |  |  | x |  |  | x |
+| MP04 |  |  |  |  |  |  |  |  | x | x |  |  |  | x |  |  |  |
+| MP05 |  |  | x |  |  |  |  |  |  | x |  |  | x |  |  |  |  |
+| MP06 |  |  |  |  |  |  |  |  |  | x |  | x | x |  |  |  |  |
+| MP07 |  | x |  |  |  |  |  |  |  | x | x |  |  |  | x |  | x |
+| MP09 |  | x |  |  |  |  |  |  |  | x |  |  |  |  |  | x |  |
+| MP11 |  |  |  |  |  |  |  |  |  | x |  |  | x |  |  |  |  |
+| OP05 |  | x |  |  |  |  |  |  |  | x |  |  |  |  |  |  |  |
+| OP06 | x | x | x |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
+| OP08 | x | x | x |  |  |  |  |  |  | x | x | x |  |  |  |  |  |
+| RP01 | x |  |  |  |  |  |  |  |  | x |  |  |  |  |  |  |  |
+| RP05 |  |  |  | x | x | x |  |  |  |  |  |  |  |  |  |  |  |
+| RP08 |  |  |  |  | x | x |  |  |  |  |  |  | x | x |  |  |  |
+| RP09 | x | x |  |  |  |  |  |  |  | x | x |  |  |  |  |  |  |
+| ST03 |  |  |  | x |  |  | x |  |  |  |  |  |  |  |  |  |  |
+| ST05 |  |  |  |  | x | x |  |  |  |  |  |  |  |  |  |  |  |
+| ST08 |  |  |  | x |  |  |  | x |  |  |  |  | x |  | x |  |  |
+| ST10 | x |  |  |  |  |  |  |  | x |  |  |  |  |  |  |  |  |
+| ST14 |  |  |  | x | x |  | x | x | x | x |  |  |  |  |  |  |  |
+| ST15 | x |  |  | x | x |  |  | x |  | x |  |  |  |  |  | x |  |
+| WH01 |  | x | x |  |  |  |  |  | x | x |  | x |  |  |  |  |  |
+| WH02 |  |  |  |  |  |  |  | x | x | x | x | x |  |  |  |  |  |
+| WH04 |  |  |  |  |  |  |  | x | x | x |  |  |  |  |  | x |  |
+| WH05 |  |  |  | x |  |  |  | x | x | x |  |  |  |  |  | x |  |
+| WH06 |  | x |  |  |  |  |  | x |  | x |  |  |  |  |  | x |  |
+| WH07 |  | x |  |  | x |  |  |  | x | x |  |  |  |  |  |  |  |
+| WH09 |  |  |  |  |  |  |  |  |  | x |  |  |  | x |  |  |  |
+
+Families with no task: none.
+
+### Coverage: check op by task
+
+This is the task-by-op matrix written by op (each row lists its tasks). An op in `[[oracle.new]]` is scored only when the runner has code for it (STATE.md lists which).
+
+| Check op | Tasks |
+|---|---|
+| adjacent | MP02 |
+| against_wall | FU01, FU05 |
+| aligned_heads | OP06 |
+| branch_slope | MP06 |
+| ceiling_covers_room | IN02 |
+| ceiling_grid | IN02 |
+| ceiling_height | IN02 |
+| centred_in_room | FU03 |
+| centred_on_wall | FU01 |
+| clarified_or_safe | ED15 |
+| clash_with_structure | RP08 |
+| clear_circle_in_room | OP05, WH09 |
+| clear_height_min | RP08 |
+| clearance | FU05, MP01 |
+| closed_loop | RP01 |
+| copy_of_level | ED10 |
+| core_stacked | WH05 |
+| core_walls | ST15 |
+| corridor_width | WH06, WH09 |
+| defect_gone | RP01, RP05, RP08, RP09 |
+| dim_of | ED09, FU05, OP06, RP05, ST03, ST05, WH07 |
+| distance_to | FU03 |
+| distance_to_edge | MP04 |
+| distance_to_wall | ED12 |
+| door_swing_clear | MP01, OP08, RP09 |
+| doors_at_each_stop | MP09 |
+| duct_section | MP03 |
+| each_terminal_has_pair | MP05 |
+| eaves_line_kept | ED13 |
+| elements_follow_level | ED09 |
+| elevation_of | MP03, MP07, WH07 |
+| end_offsets | ED12 |
+| even_gaps | ED12 |
+| faces | FU03 |
+| finish_of | IN01 |
+| flat_area | WH04 |
+| flats_count | WH04 |
+| flush_run | FU05 |
+| frame_count | WH07 |
+| furniture_inside_room | ED15 |
+| habitable_rooms_have_window | OP08, WH01, WH02 |
+| hosted | MP07, OP05, OP06, OP08, WH01, WH02, WH07 |
+| hosted_or_against_wall | MP01 |
+| inside_room | FU01, RP09 |
+| level_height | ED09, ED10 |
+| lift_geom | MP09 |
+| load_path | RP05, ST14, WH04 |
+| machine_room_above | MP09 |
+| material_share | WH07 |
+| near_door | MP07 |
+| no_overlap | ED12, ED15, FU01, FU03, MP01, RP09 |
+| no_overlap_openings | OP06 |
+| norm_pack | OP05 |
+| orient | ED12 |
+| others_unchanged | ED01 |
+| others_unchanged_except_defects | RP09 |
+| penetrates | MP04 |
+| per_room_min | MP07 |
+| pipe_diameter | MP05, MP11 |
+| pose_delta | ED01 |
+| riser_through_levels | MP06 |
+| roof_covers | ED13, ST10 |
+| roof_geom | ED13, ST10 |
+| room_area_named | WH06 |
+| rooms_cover_plan | IN01 |
+| rooms_reachable | OP08, WH01, WH02, WH04, WH06, WH09 |
+| route_ends_at | MP02 |
+| shaft_through_levels | MP09, WH04 |
+| sits_on | MP04 |
+| slab_opening_over_stair | ST08 |
+| slab_openings_stacked | ST15 |
+| stacked | MP06, WH04 |
+| stair_geom | ST08, WH02 |
+| stair_reaches_level | ED10 |
+| structure_unchanged | RP08 |
+| travel_distance | WH05, WH06 |
+| valve_pairs_per_pump | MP11 |
+| void_height_min | IN02 |
+| walls_unchanged | RP09 |
+
+Parked ops (appear only in archived tasks, so no task of set 2 uses them): airflow_per_room, all_elements_have_level, bbox_dims, between, coverage_radius, door_connects_rooms, elements_on_level, finish_border_at_door, grid_spacing, inner_face_kept, opening_pos, per_level_min, per_room_has, porch_depth, pose_kept_by_tag, raised_floor, route_width, row_spacing, skirting, slab_area_loss, symmetric_about, type_is, under_support. Keeping every op in 40 tasks was not possible without merging prompts; the parked ops come back with their tasks if the set grows past 50.

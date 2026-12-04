@@ -1,17 +1,22 @@
 id = "ED10_add_level"
-version = 1
+version = 2
 tier = "edit"
 group = "editing"
 discipline = "editing"
 title = "Add a storey on top"
 lang = "en"
 base = "fixture:fx_two_storey_shell"
-country = "fr"
+country = "intl"
 difficulty = 3
 split = "dev"
 
+description = "Add one more storey on top of the building: same plan, same walls and openings pattern as the top storey, 3.0 m high, with the stair extended to re..."
+thumb = "thumbs/ED10_add_level.svg"
+units = ["metric", "imperial"]
+imperial_say = "Add one more storey on top of the building: same plan, same walls and openings pattern as the top storey, 9 ft 10 in high, with the stair extended to reach it."
+
 [[turn]]
-say = "Add one more storey on top of the building: same plan, same walls and openings pattern as the top storey, 3.0 m high, with the stair extended to reach it. Project location: France."
+say = "Add one more storey on top of the building: same plan, same walls and openings pattern as the top storey, 3.0 m high, with the stair extended to reach it."
 
 [[oracle.count]]
 spec = "level"

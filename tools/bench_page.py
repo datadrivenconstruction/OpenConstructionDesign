@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 """Static results page from benchmark result files (draft).
 
-python tools/bench_page.py RESULTS_DIR OUT_DIR
+python tools/bench_page.py RESULTS_DIR OUT_DIR [BENCH_DIR]   (BENCH_DIR adds the task gallery)
 
 Reads every *.json of RESULTS_DIR (schema bench/schema/result.schema.json), writes
 OUT_DIR/index.html. Only the files are read: the page holds no number of its own. Models are
@@ -102,12 +102,13 @@ main{max-width:1100px;margin:0 auto;padding:16px}
 .scroll{overflow-x:auto}table{border-collapse:collapse;width:100%}
 th,td{border:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top}
 td.ok{background:var(--ok)}td.part{background:var(--part)}td.bad{background:var(--bad)}td.nr{color:var(--mut)}
+figure{margin:0;display:flex;gap:10px}.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
 small,.note{color:var(--mut)}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 """
 
 
-def page(results):
+def page(results, extra=""):
     groups = {}
     free = []
     for r in results:
@@ -132,18 +133,36 @@ def page(results):
         f"<title>Benchmark results</title><style>{CSS}</style></head><body><main><h1>Benchmark results</h1>"
         '<p class="note">Scores are computed by checks on the saved model, never by a person or another model. '
         "The result is for a model together with this editor's tools, comparable only within one editor commit and task set. "
-        "There is no combined score.</p>" + "".join(parts) + "</main></body></html>"
+        "There is no combined score.</p>" + "".join(parts) + extra + "</main></body></html>"
     )
 
 
+def gallery(bench):
+    """One card per task: thumbnail and the one-line description, from bench/tasks and bench/thumbs."""
+    import tomllib
+    cards = []
+    for f in sorted(os.listdir(os.path.join(bench, "tasks"))):
+        if f.endswith(".toml") and f != "split.toml":
+            with open(os.path.join(bench, "tasks", f), "rb") as fh:
+                t = tomllib.load(fh)
+            cards.append(
+                f'<figure><img src="thumbs/{e(t["id"])}.svg" alt="" width="150" height="150" loading="lazy">'
+                f'<figcaption><b>{e(t["title"])}</b><br><small>{e(t.get("description", ""))}</small></figcaption></figure>'
+            )
+    return '<section><h2>The tasks</h2><div class="cards">' + "".join(cards) + "</div></section>"
+
+
 def main(argv):
-    if len(argv) != 3:
+    if len(argv) not in (3, 4):
         print(__doc__)
         return 2
     results = load_results(argv[1])
     os.makedirs(argv[2], exist_ok=True)
     with open(os.path.join(argv[2], "index.html"), "w", encoding="utf-8") as f:
-        f.write(page(results))
+        f.write(page(results, gallery(argv[3]) if len(argv) == 4 else ""))
+    if len(argv) == 4:
+        import shutil
+        shutil.copytree(os.path.join(argv[3], "thumbs"), os.path.join(argv[2], "thumbs"), dirs_exist_ok=True)
     print(f"{len(results)} result files -> {argv[2]}/index.html")
     return 0
 

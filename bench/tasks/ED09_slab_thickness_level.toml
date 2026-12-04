@@ -1,17 +1,22 @@
 id = "ED09_slab_thickness_level"
-version = 1
+version = 2
 tier = "edit"
 group = "editing"
 discipline = "editing"
 title = "Change slab and storey height"
 lang = "en"
 base = "fixture:fx_two_storey_shell"
-country = "es"
+country = "intl"
 difficulty = 3
 split = "heldout"
 
+description = "Change the slab of the upper floor to 300 mm and raise the upper storey so the floor-to-floor height is 3.4 m, keeping all elements of that storey ..."
+thumb = "thumbs/ED09_slab_thickness_level.svg"
+units = ["metric", "imperial"]
+imperial_say = "Change the slab of the upper floor to 11.8 in and raise the upper storey so the floor-to-floor height is 11 ft 2 in, keeping all elements of that storey attached to it."
+
 [[turn]]
-say = "Change the slab of the upper floor to 300 mm and raise the upper storey so the floor-to-floor height is 3.4 m, keeping all elements of that storey attached to it. Project location: Spain."
+say = "Change the slab of the upper floor to 300 mm and raise the upper storey so the floor-to-floor height is 3.4 m, keeping all elements of that storey attached to it."
 
 [[oracle.new]]
 kind = "measure"

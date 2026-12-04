@@ -1,17 +1,22 @@
 id = "ED01_move_sofa"
-version = 1
+version = 2
 tier = "edit"
 group = "editing"
 discipline = "editing"
 title = "Move one item by distance"
 lang = "en"
 base = "fixture:fx_bedroom_furnished"
-country = "ae"
+country = "intl"
 difficulty = 1
 split = "dev"
 
+description = "Move the sofa 1.5 m to the east."
+thumb = "thumbs/ED01_move_sofa.svg"
+units = ["metric", "imperial"]
+imperial_say = "Move the sofa 4 ft 11 in to the east. Do not change anything else."
+
 [[turn]]
-say = "Move the sofa 1.5 m to the east. Do not change anything else. Project location: the United Arab Emirates."
+say = "Move the sofa 1.5 m to the east. Do not change anything else."
 
 [[oracle.new]]
 kind = "edit_diff"

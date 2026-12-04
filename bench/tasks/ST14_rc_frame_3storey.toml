@@ -1,17 +1,22 @@
 id = "ST14_rc_frame_3storey"
-version = 1
+version = 2
 tier = "hard"
 group = "structure"
 discipline = "structure"
 title = "Reinforced concrete frame, three storeys"
 lang = "en"
 base = "empty"
-country = "tr"
+country = "intl"
 difficulty = 4
 split = "dev"
 
+description = "Build a three-storey reinforced concrete frame: 3 by 2 bays of 6 m by 5 m, 3.3 m storey height, 400 by 400 mm columns running continuously to the r..."
+thumb = "thumbs/ST14_rc_frame_3storey.svg"
+units = ["metric", "imperial"]
+imperial_say = "Build a three-storey reinforced concrete frame: 3 by 2 bays of 19 ft 8 in by 16 ft 5 in, 10 ft 10 in storey height, 400 by 15.7 in columns running continuously to the roof, 9.8 in flat slab on every level, foundation pads, one stair core with a stair."
+
 [[turn]]
-say = "Build a three-storey reinforced concrete frame: 3 by 2 bays of 6 m by 5 m, 3.3 m storey height, 400 by 400 mm columns running continuously to the roof, 250 mm flat slab on every level, foundation pads, one stair core with a stair. Project location: Turkey."
+say = "Build a three-storey reinforced concrete frame: 3 by 2 bays of 6 m by 5 m, 3.3 m storey height, 400 by 400 mm columns running continuously to the roof, 250 mm flat slab on every level, foundation pads, one stair core with a stair."
 
 [[oracle.count]]
 spec = "level"

@@ -1,17 +1,22 @@
 id = "MP01_bathroom_fixtures"
-version = 1
+version = 2
 tier = "smoke"
 group = "equipment_mep"
 discipline = "equipment_mep"
 title = "Bathroom fixture layout"
 lang = "en"
 base = "fixture:fx_bath_empty"
-country = "br"
+country = "intl"
 difficulty = 2
 split = "dev"
 
+description = "Fit out a 2.4 m by 2.0 m bathroom: WC, wash basin and a 900 by 900 mm shower tray."
+thumb = "thumbs/MP01_bathroom_fixtures.svg"
+units = ["metric", "imperial"]
+imperial_say = "Fit out a 7 ft 10 in by 6 ft 7 in bathroom: WC, wash basin and a 900 by 35.4 in shower tray. WC with 2 ft free space in front and 0 ft 8 in each side of its axis from walls or fixtures, basin on a wall, and no fixture blocking the door."
+
 [[turn]]
-say = "Fit out a 2.4 m by 2.0 m bathroom: WC, wash basin and a 900 by 900 mm shower tray. WC with 0.6 m free space in front and 0.2 m each side of its axis from walls or fixtures, basin on a wall, and no fixture blocking the door. Project location: Brazil."
+say = "Fit out a 2.4 m by 2.0 m bathroom: WC, wash basin and a 900 by 900 mm shower tray. WC with 0.6 m free space in front and 0.2 m each side of its axis from walls or fixtures, basin on a wall, and no fixture blocking the door."
 
 [[oracle.count]]
 spec = "comp:wc|toilet"

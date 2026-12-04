@@ -1,17 +1,22 @@
 id = "RP05_floating_columns"
-version = 1
+version = 2
 tier = "edit"
 group = "repair"
 discipline = "repair"
 title = "Columns not reaching their supports"
 lang = "en"
 base = "fixture:fx_broken_cols"
-country = "ar"
+country = "intl"
 difficulty = 3
 split = "dev"
 
+description = "Three columns of the frame end 0.4 m above the slab, and two are 0.5 m too short for the beams on top."
+thumb = "thumbs/RP05_floating_columns.svg"
+units = ["metric", "imperial"]
+imperial_say = "Three columns of the frame end 1 ft 4 in above the slab, and two are 1 ft 8 in too short for the beams on top. Fix them so every column stands on its support and carries its beam."
+
 [[turn]]
-say = "Three columns of the frame end 0.4 m above the slab, and two are 0.5 m too short for the beams on top. Fix them so every column stands on its support and carries its beam. Project location: Argentina."
+say = "Three columns of the frame end 0.4 m above the slab, and two are 0.5 m too short for the beams on top. Fix them so every column stands on its support and carries its beam."
 
 [[oracle.geom]]
 kind = "supports_connected"

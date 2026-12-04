@@ -1,17 +1,22 @@
 id = "WH04_apartment_block"
-version = 1
+version = 2
 tier = "hard"
 group = "whole_project"
 discipline = "whole_project"
 title = "Apartment block, four storeys, eight flats"
 lang = "en"
 base = "empty"
-country = "za"
+country = "intl"
 difficulty = 5
 split = "dev"
 
+description = "Design a four-storey apartment block with 2 flats per floor (8 in total, about 65 m2 each), a central stair and a lift, common corridor, flat roof,..."
+thumb = "thumbs/WH04_apartment_block.svg"
+units = ["metric", "imperial"]
+imperial_say = "Design a four-storey apartment block with 2 flats per floor (8 in total, about 700 sq ft each), a central stair and a lift, common corridor, flat roof, balconies on the south side. Wet rooms stacked above each other. Build it fully."
+
 [[turn]]
-say = "Design a four-storey apartment block with 2 flats per floor (8 in total, about 65 m2 each), a central stair and a lift, common corridor, flat roof, balconies on the south side. Wet rooms stacked above each other. Build it fully. Project location: South Africa."
+say = "Design a four-storey apartment block with 2 flats per floor (8 in total, about 65 m2 each), a central stair and a lift, common corridor, flat roof, balconies on the south side. Wet rooms stacked above each other. Build it fully."
 
 [[oracle.count]]
 spec = "level"

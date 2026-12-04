@@ -1,17 +1,22 @@
 id = "MP04_rooftop_unit"
-version = 1
+version = 2
 tier = "hard"
 group = "equipment_mep"
 discipline = "equipment_mep"
 title = "Roof-top unit with duct drop"
 lang = "en"
 base = "fixture:fx_shop_shell_flat"
-country = "cz"
+country = "intl"
 difficulty = 3
 split = "dev"
 
+description = "On the flat roof of a 20 m by 12 m, 7 m high single-storey shop put one roof-top air handling unit (2.5 by 1.5 m) at least 1.5 m from the roof edge..."
+thumb = "thumbs/MP04_rooftop_unit.svg"
+units = ["metric", "imperial"]
+imperial_say = "On the flat roof of a 65 ft 7 in by 39 ft 4 in, 23 ft high single-storey shop put one roof-top air handling unit (2.5 by 4 ft 11 in) at least 4 ft 11 in from the roof edge and connect it with a supply and a return duct down through the roof to the room below."
+
 [[turn]]
-say = "On the flat roof of a 20 m by 12 m, 7 m high single-storey shop put one roof-top air handling unit (2.5 by 1.5 m) at least 1.5 m from the roof edge and connect it with a supply and a return duct down through the roof to the room below. Project location: Czechia."
+say = "On the flat roof of a 20 m by 12 m, 7 m high single-storey shop put one roof-top air handling unit (2.5 by 1.5 m) at least 1.5 m from the roof edge and connect it with a supply and a return duct down through the roof to the room below."
 
 [[oracle.count]]
 spec = "comp:ahu|rooftop|rtu"

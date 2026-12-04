@@ -1,18 +1,22 @@
 id = "WH09_medical_clinic"
-version = 1
+version = 2
 tier = "hard"
 group = "whole_project"
 discipline = "whole_project"
 title = "Single-storey medical clinic"
 lang = "en"
 base = "empty"
-country = "ca"
+country = "intl"
 difficulty = 5
 split = "heldout"
-norm_pack = "ca"
+
+description = "Design a single-storey clinic of about 400 m2: reception and waiting area, four consulting rooms, one treatment room, a sluice, WC for patients inc..."
+thumb = "thumbs/WH09_medical_clinic.svg"
+units = ["metric", "imperial"]
+imperial_say = "Design a single-storey clinic of about 4305 sq ft: reception and waiting area, four consulting rooms, one treatment room, a sluice, WC for patients including an accessible one, staff room, store, ventilation with supply and extract to the treatment and consulting rooms. Accessibility per this country's norm."
 
 [[turn]]
-say = "Design a single-storey clinic of about 400 m2: reception and waiting area, four consulting rooms, one treatment room, a sluice, WC for patients including an accessible one, staff room, store, ventilation with supply and extract to the treatment and consulting rooms. Accessibility per this country's norm. Project location: Canada. Follow the building norms of Canada."
+say = "Design a single-storey clinic of about 400 m2: reception and waiting area, four consulting rooms, one treatment room, a sluice, WC for patients including an accessible one, staff room, store, ventilation with supply and extract to the treatment and consulting rooms. Accessibility per this country's norm."
 
 [[oracle.count]]
 spec = "room:wait|reception"
@@ -45,11 +49,6 @@ terminal = "air_terminal|diffuser|grille"
 exclude = "stair|shaft|lift|plant|riser|duct|void|elevator|store|sluice"
 share_min = 0.9
 
-[[oracle.new]]
-kind = "norm_pack"
-op = "norm_pack"
-keys = ["door.clear_min.accessible", "corridor.width_min", "accessible.turning_circle"]
-compare = "model_value_at_least"
 
 [[oracle.new]]
 kind = "clearance"

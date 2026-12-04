@@ -1,17 +1,22 @@
 id = "RP08_duct_beam_clash"
-version = 1
+version = 2
 tier = "edit"
 group = "repair"
 discipline = "repair"
 title = "Duct clashing with a beam"
 lang = "en"
 base = "fixture:fx_broken_clash"
-country = "ca"
+country = "intl"
 difficulty = 4
 split = "dev"
 
+description = "The supply duct passes through a beam, and the drain pipe through a column."
+thumb = "thumbs/RP08_duct_beam_clash.svg"
+units = ["metric", "imperial"]
+imperial_say = "The supply duct passes through a beam, and the drain pipe through a column. Reroute only these two services around the structure, keep the network connected and the clear corridor height above 7 ft 10 in. Do not touch the structure."
+
 [[turn]]
-say = "The supply duct passes through a beam, and the drain pipe through a column. Reroute only these two services around the structure, keep the network connected and the clear corridor height above 2.4 m. Do not touch the structure. Project location: Canada."
+say = "The supply duct passes through a beam, and the drain pipe through a column. Reroute only these two services around the structure, keep the network connected and the clear corridor height above 2.4 m. Do not touch the structure."
 
 [[oracle.new]]
 kind = "clearance"

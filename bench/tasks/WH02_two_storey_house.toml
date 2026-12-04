@@ -1,17 +1,22 @@
 id = "WH02_two_storey_house"
-version = 1
+version = 2
 tier = "hard"
 group = "whole_project"
 discipline = "whole_project"
 title = "Two-storey family house"
 lang = "en"
 base = "empty"
-country = "us"
+country = "intl"
 difficulty = 4
 split = "dev"
 
+description = "Design a two-storey family house for four people, about 160 m2 in total: open kitchen and living room, three bedrooms, two bathrooms, a study and a..."
+thumb = "thumbs/WH02_two_storey_house.svg"
+units = ["metric", "imperial"]
+imperial_say = "Design a two-storey family house for four people, about 1720 sq ft in total: open kitchen and living room, three bedrooms, two bathrooms, a study and a single garage, stair between floors, gable roof. Build and furnish the main rooms."
+
 [[turn]]
-say = "Design a two-storey family house for four people, about 160 m2 in total: open kitchen and living room, three bedrooms, two bathrooms, a study and a single garage, stair between floors, gable roof. Build and furnish the main rooms. Project location: the United States."
+say = "Design a two-storey family house for four people, about 160 m2 in total: open kitchen and living room, three bedrooms, two bathrooms, a study and a single garage, stair between floors, gable roof. Build and furnish the main rooms."
 
 [[oracle.count]]
 spec = "level"

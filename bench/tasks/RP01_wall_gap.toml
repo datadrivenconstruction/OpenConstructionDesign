@@ -1,17 +1,22 @@
 id = "RP01_wall_gap"
-version = 1
+version = 2
 tier = "edit"
 group = "repair"
 discipline = "repair"
 title = "Gap between two walls"
 lang = "en"
 base = "fixture:fx_broken_gap"
-country = "us"
+country = "intl"
 difficulty = 2
 split = "dev"
 
+description = "The two walls of the west facade do not meet: there is a gap at the corner."
+thumb = "thumbs/RP01_wall_gap.svg"
+units = ["metric", "imperial"]
+imperial_say = "The two walls of the west facade do not meet: there is a gap at the corner. Fix the model so the walls join cleanly and the room is closed. Do not move anything else."
+
 [[turn]]
-say = "The two walls of the west facade do not meet: there is a gap at the corner. Fix the model so the walls join cleanly and the room is closed. Do not move anything else. Project location: the United States."
+say = "The two walls of the west facade do not meet: there is a gap at the corner. Fix the model so the walls join cleanly and the room is closed. Do not move anything else."
 
 [[oracle.new]]
 kind = "topology"

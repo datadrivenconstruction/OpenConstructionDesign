@@ -1,17 +1,22 @@
 id = "ST15_core_flat_slab"
-version = 1
+version = 2
 tier = "hard"
 group = "structure"
 discipline = "structure"
 title = "Core and flat slab tower"
 lang = "en"
 base = "empty"
-country = "ua"
+country = "intl"
 difficulty = 5
 split = "heldout"
 
+description = "Build a five-storey tower, 24 m by 18 m floor plate, 3.6 m storey height: central reinforced concrete core 7 m by 5 m with 250 mm walls, 300 mm fla..."
+thumb = "thumbs/ST15_core_flat_slab.svg"
+units = ["metric", "imperial"]
+imperial_say = "Build a five-storey tower, 78 ft 9 in by 59 ft 1 in floor plate, 11 ft 10 in storey height: central reinforced concrete core 23 ft by 16 ft 5 in with 9.8 in walls, 11.8 in flat slabs, perimeter columns at 19 ft 8 in spacing, lift and stair openings through every slab."
+
 [[turn]]
-say = "Build a five-storey tower, 24 m by 18 m floor plate, 3.6 m storey height: central reinforced concrete core 7 m by 5 m with 250 mm walls, 300 mm flat slabs, perimeter columns at 6 m spacing, lift and stair openings through every slab. Project location: Ukraine."
+say = "Build a five-storey tower, 24 m by 18 m floor plate, 3.6 m storey height: central reinforced concrete core 7 m by 5 m with 250 mm walls, 300 mm flat slabs, perimeter columns at 6 m spacing, lift and stair openings through every slab."
 
 [[oracle.count]]
 spec = "level"

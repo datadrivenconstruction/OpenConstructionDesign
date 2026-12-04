@@ -1,17 +1,22 @@
 id = "RP09_furniture_collisions"
-version = 1
+version = 2
 tier = "edit"
 group = "repair"
 discipline = "repair"
 title = "Furniture collisions and through-wall items"
 lang = "en"
 base = "fixture:fx_broken_furn"
-country = "cn"
+country = "intl"
 difficulty = 3
 split = "heldout"
 
+description = "Several pieces of furniture overlap each other and one cabinet is partly inside a wall."
+thumb = "thumbs/RP09_furniture_collisions.svg"
+units = ["metric", "imperial"]
+imperial_say = "Several pieces of furniture overlap each other and one cabinet is partly inside a wall. Move only those pieces so nothing collides, everything stays inside the room and the door can swing."
+
 [[turn]]
-say = "Several pieces of furniture overlap each other and one cabinet is partly inside a wall. Move only those pieces so nothing collides, everything stays inside the room and the door can swing. Project location: China."
+say = "Several pieces of furniture overlap each other and one cabinet is partly inside a wall. Move only those pieces so nothing collides, everything stays inside the room and the door can swing."
 
 [[oracle.new]]
 kind = "clearance"

@@ -1,17 +1,22 @@
 id = "OP08_flat_doors_windows"
-version = 1
+version = 2
 tier = "hard"
 group = "openings"
 discipline = "openings"
 title = "Doors and windows for a given flat plan"
 lang = "en"
 base = "fixture:fx_flat_shell"
-country = "uk"
+country = "intl"
 difficulty = 4
 split = "dev"
 
+description = "The model contains the walls of a flat with an entrance hall, living room, two bedrooms, kitchen and bathroom, but no openings."
+thumb = "thumbs/OP08_flat_doors_windows.svg"
+units = ["metric", "imperial"]
+imperial_say = "The model contains the walls of a flat with an entrance hall, living room, two bedrooms, kitchen and bathroom, but no openings. Add the entrance door, interior doors to every room, and at least one window in every habitable room facing outside."
+
 [[turn]]
-say = "The model contains the walls of a flat with an entrance hall, living room, two bedrooms, kitchen and bathroom, but no openings. Add the entrance door, interior doors to every room, and at least one window in every habitable room facing outside. Project location: the United Kingdom."
+say = "The model contains the walls of a flat with an entrance hall, living room, two bedrooms, kitchen and bathroom, but no openings. Add the entrance door, interior doors to every room, and at least one window in every habitable room facing outside."
 
 [[oracle.new]]
 kind = "spatial"

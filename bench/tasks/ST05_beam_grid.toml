@@ -1,17 +1,22 @@
 id = "ST05_beam_grid"
-version = 1
+version = 2
 tier = "smoke"
 group = "structure"
 discipline = "structure"
 title = "Beams on a column grid"
 lang = "en"
 base = "empty"
-country = "jp"
+country = "intl"
 difficulty = 2
 split = "dev"
 
+description = "Build a 3 by 3 grid of 400 by 400 mm columns at 6 m spacing, 3.2 m high, and connect every neighbouring pair of columns with a beam of 300 mm width..."
+thumb = "thumbs/ST05_beam_grid.svg"
+units = ["metric", "imperial"]
+imperial_say = "Build a 3 by 3 grid of 400 by 15.7 in columns at 19 ft 8 in spacing, 10 ft 6 in high, and connect every neighbouring pair of columns with a beam of 11.8 in width and 19.7 in depth at the column heads."
+
 [[turn]]
-say = "Build a 3 by 3 grid of 400 by 400 mm columns at 6 m spacing, 3.2 m high, and connect every neighbouring pair of columns with a beam of 300 mm width and 500 mm depth at the column heads. Project location: Japan."
+say = "Build a 3 by 3 grid of 400 by 400 mm columns at 6 m spacing, 3.2 m high, and connect every neighbouring pair of columns with a beam of 300 mm width and 500 mm depth at the column heads."
 
 [[oracle.count]]
 spec = "col"

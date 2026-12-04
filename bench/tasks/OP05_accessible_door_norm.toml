@@ -1,5 +1,5 @@
 id = "OP05_accessible_door_norm"
-version = 1
+version = 2
 tier = "hard"
 group = "openings"
 discipline = "openings"
@@ -10,6 +10,11 @@ country = "se"
 difficulty = 3
 split = "dev"
 norm_pack = "se"
+
+description = "Build a 3 m by 3 m accessible WC room with one door that satisfies the minimum accessible clear door width of the country, and leave a turning spac..."
+thumb = "thumbs/OP05_accessible_door_norm.svg"
+units = ["metric", "imperial"]
+imperial_say = "Build a 9 ft 10 in by 9 ft 10 in accessible WC room with one door that satisfies the minimum accessible clear door width of the country, and leave a turning space inside as required by that country's accessibility norm. Project location: Sweden. Follow the building norms of Sweden."
 
 [[turn]]
 say = "Build a 3 m by 3 m accessible WC room with one door that satisfies the minimum accessible clear door width of the country, and leave a turning space inside as required by that country's accessibility norm. Project location: Sweden. Follow the building norms of Sweden."

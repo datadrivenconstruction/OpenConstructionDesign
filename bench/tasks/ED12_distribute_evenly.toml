@@ -1,17 +1,22 @@
 id = "ED12_distribute_evenly"
-version = 1
+version = 2
 tier = "edit"
 group = "editing"
 discipline = "editing"
 title = "Distribute items evenly"
 lang = "en"
 base = "fixture:fx_chairs_messy"
-country = "in"
+country = "intl"
 difficulty = 3
 split = "heldout"
 
+description = "The five chairs stand in the wrong places along the 6 m wall."
+thumb = "thumbs/ED12_distribute_evenly.svg"
+units = ["metric", "imperial"]
+imperial_say = "The five chairs stand in the wrong places along the 19 ft 8 in wall. Line them up evenly along that wall, equal gaps, first and last 1 ft 8 in from the corners, all facing into the room."
+
 [[turn]]
-say = "The five chairs stand in the wrong places along the 6 m wall. Line them up evenly along that wall, equal gaps, first and last 0.5 m from the corners, all facing into the room. Project location: India."
+say = "The five chairs stand in the wrong places along the 6 m wall. Line them up evenly along that wall, equal gaps, first and last 0.5 m from the corners, all facing into the room."
 
 [[oracle.new]]
 kind = "pattern"

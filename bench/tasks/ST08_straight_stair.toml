@@ -1,17 +1,22 @@
 id = "ST08_straight_stair"
-version = 1
+version = 2
 tier = "smoke"
 group = "structure"
 discipline = "structure"
 title = "Straight stair between two levels"
 lang = "en"
 base = "empty"
-country = "mx"
+country = "intl"
 difficulty = 2
 split = "dev"
 
+description = "Between level 0 and level 1 at 3.0 m floor-to-floor height build one straight flight stair, 1.2 m wide, with equal risers of at most 175 mm and goi..."
+thumb = "thumbs/ST08_straight_stair.svg"
+units = ["metric", "imperial"]
+imperial_say = "Between level 0 and level 1 at 9 ft 10 in floor-to-floor height build one straight flight stair, 3 ft 11 in wide, with equal risers of at most 6.9 in and goings of 11.0 in, and a hole in the upper slab."
+
 [[turn]]
-say = "Between level 0 and level 1 at 3.0 m floor-to-floor height build one straight flight stair, 1.2 m wide, with equal risers of at most 175 mm and goings of 280 mm, and a hole in the upper slab. Project location: Mexico."
+say = "Between level 0 and level 1 at 3.0 m floor-to-floor height build one straight flight stair, 1.2 m wide, with equal risers of at most 175 mm and goings of 280 mm, and a hole in the upper slab."
 
 [[oracle.count]]
 spec = "level"

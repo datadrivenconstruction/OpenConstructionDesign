@@ -1,17 +1,22 @@
 id = "MP06_stacked_bathrooms"
-version = 1
+version = 2
 tier = "hard"
 group = "equipment_mep"
 discipline = "equipment_mep"
 title = "Stacked wet rooms with risers"
 lang = "en"
 base = "fixture:fx_block_3_bath_rooms"
-country = "es"
+country = "intl"
 difficulty = 4
 split = "heldout"
 
+description = "A three-storey block has one bathroom per floor directly above each other."
+thumb = "thumbs/MP06_stacked_bathrooms.svg"
+units = ["metric", "imperial"]
+imperial_say = "A three-storey block has one bathroom per floor directly above each other. Place WC, basin and bath in each bathroom, and run one cold water riser and one drain stack through all floors, connected to every fixture, with the drain stack sloped branches at least 1 percent."
+
 [[turn]]
-say = "A three-storey block has one bathroom per floor directly above each other. Place WC, basin and bath in each bathroom, and run one cold water riser and one drain stack through all floors, connected to every fixture, with the drain stack sloped branches at least 1 percent. Project location: Spain."
+say = "A three-storey block has one bathroom per floor directly above each other. Place WC, basin and bath in each bathroom, and run one cold water riser and one drain stack through all floors, connected to every fixture, with the drain stack sloped branches at least 1 percent."
 
 [[oracle.count]]
 spec = "level"

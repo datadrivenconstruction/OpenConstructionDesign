@@ -1,17 +1,22 @@
 id = "IN01_rooms_names_finishes"
-version = 1
+version = 2
 tier = "smoke"
 group = "interiors"
 discipline = "interiors"
 title = "Name rooms and set floor finishes"
 lang = "en"
 base = "fixture:fx_flat_plain"
-country = "uk"
+country = "intl"
 difficulty = 2
 split = "dev"
 
+description = "Define rooms in the closed plan of the flat: Hall, Living, Bedroom, Kitchen, Bathroom with these names, and set the floor finish of the bathroom an..."
+thumb = "thumbs/IN01_rooms_names_finishes.svg"
+units = ["metric", "imperial"]
+imperial_say = "Define rooms in the closed plan of the flat: Hall, Living, Bedroom, Kitchen, Bathroom with these names, and set the floor finish of the bathroom and the kitchen to ceramic tile and of the others to timber parquet."
+
 [[turn]]
-say = "Define rooms in the closed plan of the flat: Hall, Living, Bedroom, Kitchen, Bathroom with these names, and set the floor finish of the bathroom and the kitchen to ceramic tile and of the others to timber parquet. Project location: the United Kingdom."
+say = "Define rooms in the closed plan of the flat: Hall, Living, Bedroom, Kitchen, Bathroom with these names, and set the floor finish of the bathroom and the kitchen to ceramic tile and of the others to timber parquet."
 
 [[oracle.count]]
 spec = "room:hall"

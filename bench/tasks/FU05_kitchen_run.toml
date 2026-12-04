@@ -1,17 +1,22 @@
 id = "FU05_kitchen_run"
-version = 1
+version = 2
 tier = "smoke"
 group = "furniture"
 discipline = "furniture"
 title = "Kitchen run along a wall"
 lang = "en"
 base = "fixture:fx_kitchen_empty"
-country = "ru"
+country = "intl"
 difficulty = 2
 split = "dev"
 
+description = "Build a straight kitchen along the north wall of a 4 m by 3 m kitchen: 3.0 m of base cabinets 600 mm deep, a sink unit, a hob and a fridge at one e..."
+thumb = "thumbs/FU05_kitchen_run.svg"
+units = ["metric", "imperial"]
+imperial_say = "Build a straight kitchen along the north wall of a 13 ft 1 in by 9 ft 10 in kitchen: 9 ft 10 in of base cabinets 23.6 in deep, a sink unit, a hob and a fridge at one end, with the fixed units aligned flush to the wall and 3 ft 3 in free floor in front."
+
 [[turn]]
-say = "Build a straight kitchen along the north wall of a 4 m by 3 m kitchen: 3.0 m of base cabinets 600 mm deep, a sink unit, a hob and a fridge at one end, with the fixed units aligned flush to the wall and 1.0 m free floor in front. Project location: Russia."
+say = "Build a straight kitchen along the north wall of a 4 m by 3 m kitchen: 3.0 m of base cabinets 600 mm deep, a sink unit, a hob and a fridge at one end, with the fixed units aligned flush to the wall and 1.0 m free floor in front."
 
 [[oracle.count]]
 spec = "comp:cabinet|kitchen"

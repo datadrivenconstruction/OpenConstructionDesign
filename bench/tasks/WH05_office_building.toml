@@ -1,17 +1,22 @@
 id = "WH05_office_building"
-version = 1
+version = 2
 tier = "hard"
 group = "whole_project"
 discipline = "whole_project"
 title = "Three-storey office building"
 lang = "en"
 base = "empty"
-country = "ae"
+country = "intl"
 difficulty = 4
 split = "dev"
 
+description = "Design a three-storey office building with a 36 m by 20 m floor plate, central core with stair, lift and WCs on every floor, open offices around, e..."
+thumb = "thumbs/WH05_office_building.svg"
+units = ["metric", "imperial"]
+imperial_say = "Design a three-storey office building with a 118 ft 1 in by 65 ft 7 in floor plate, central core with stair, lift and WCs on every floor, open offices around, entrance lobby on the ground floor, flat roof, 11 ft 10 in storey height."
+
 [[turn]]
-say = "Design a three-storey office building with a 36 m by 20 m floor plate, central core with stair, lift and WCs on every floor, open offices around, entrance lobby on the ground floor, flat roof, 3.6 m storey height. Project location: the United Arab Emirates."
+say = "Design a three-storey office building with a 36 m by 20 m floor plate, central core with stair, lift and WCs on every floor, open offices around, entrance lobby on the ground floor, flat roof, 3.6 m storey height."
 
 [[oracle.count]]
 spec = "level"

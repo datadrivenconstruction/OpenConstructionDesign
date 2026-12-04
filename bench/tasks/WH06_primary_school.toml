@@ -1,18 +1,22 @@
 id = "WH06_primary_school"
-version = 1
+version = 2
 tier = "hard"
 group = "whole_project"
 discipline = "whole_project"
 title = "Primary school with twelve classrooms"
 lang = "en"
 base = "empty"
-country = "ar"
+country = "intl"
 difficulty = 5
 split = "heldout"
-norm_pack = "ar"
+
+description = "Design a two-storey primary school with 12 classrooms of 55 to 65 m2, a hall, a canteen, staff room, WC blocks on each floor, two stairs and a lift..."
+thumb = "thumbs/WH06_primary_school.svg"
+units = ["metric", "imperial"]
+imperial_say = "Design a two-storey primary school with 12 classrooms of 590 to 700 sq ft, a hall, a canteen, staff room, WC blocks on each floor, two stairs and a lift, corridors at least 7 ft 10 in wide, all doors reachable."
 
 [[turn]]
-say = "Design a two-storey primary school with 12 classrooms of 55 to 65 m2, a hall, a canteen, staff room, WC blocks on each floor, two stairs and a lift, corridors at least 2.4 m wide on the national norm minimum or more, all doors reachable. Project location: Argentina. Follow the building norms of Argentina."
+say = "Design a two-storey primary school with 12 classrooms of 55 to 65 m2, a hall, a canteen, staff room, WC blocks on each floor, two stairs and a lift, corridors at least 2.4 m wide, all doors reachable."
 
 [[oracle.count]]
 spec = "level"
@@ -52,11 +56,6 @@ spec = "comp:lift|elevator"
 min = 1.0
 max = 2.0
 
-[[oracle.new]]
-kind = "norm_pack"
-op = "norm_pack"
-keys = ["corridor.width_min"]
-compare = "model_value_at_least"
 
 [[oracle.new]]
 kind = "clearance"

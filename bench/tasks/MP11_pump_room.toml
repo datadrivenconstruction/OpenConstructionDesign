@@ -1,17 +1,22 @@
 id = "MP11_pump_room"
-version = 1
+version = 2
 tier = "hard"
 group = "equipment_mep"
 discipline = "equipment_mep"
 title = "Pump room with headers and valves"
 lang = "en"
 base = "fixture:fx_pump_room"
-country = "jp"
+country = "intl"
 difficulty = 4
 split = "dev"
 
+description = "Equip a 6 m by 5 m pump room with 2 duty/standby pumps, suction and discharge headers (DN100), isolating valves on both sides of each pump and a ch..."
+thumb = "thumbs/MP11_pump_room.svg"
+units = ["metric", "imperial"]
+imperial_say = "Equip a 19 ft 8 in by 16 ft 5 in pump room with 2 duty/standby pumps, suction and discharge headers (DN100), isolating valves on both sides of each pump and a check valve on each discharge, all pipes connected to the pump nozzles with no open ends."
+
 [[turn]]
-say = "Equip a 6 m by 5 m pump room with 2 duty/standby pumps, suction and discharge headers (DN100), isolating valves on both sides of each pump and a check valve on each discharge, all pipes connected to the pump nozzles with no open ends. Project location: Japan."
+say = "Equip a 6 m by 5 m pump room with 2 duty/standby pumps, suction and discharge headers (DN100), isolating valves on both sides of each pump and a check valve on each discharge, all pipes connected to the pump nozzles with no open ends."
 
 [[oracle.geom]]
 kind = "equipment_by_kind"

@@ -286,9 +286,13 @@
       ],
       "description": "heldout ids are also listed in bench/tasks/split.toml; their text is not shown in public prompts."
     },
+    "description": {"type": "string", "maxLength": 160, "description": "One line shown on the results page."},
+    "thumb": {"type": "string", "description": "Picture shown on the results page, relative to bench/."},
+    "units": {"type": "array", "items": {"enum": ["metric", "imperial"]}, "description": "Unit systems the prompt is given in; the oracles are unit-independent."},
+    "imperial_say": {"type": "string", "description": "The same request in feet, inches and square feet; used for the imperial variant of one task, never a separate task."},
     "country": {
       "type": "string",
-      "description": "Folder name of a norm pack in crates/model/data/norms/packs/. Countries are never ranked or preferred."
+      "description": "Folder name of a norm pack in crates/model/data/norms/packs/. `intl` means no country: the task has no national norm. Countries are never ranked or preferred."
     }
   },
   "$defs": {

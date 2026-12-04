@@ -1,17 +1,22 @@
 id = "MP05_radiator_loop"
-version = 1
+version = 2
 tier = "hard"
 group = "equipment_mep"
 discipline = "equipment_mep"
 title = "Heating pipe loop to radiators"
 lang = "en"
 base = "fixture:fx_flat_windows"
-country = "de"
+country = "intl"
 difficulty = 3
 split = "dev"
 
+description = "Run a flow and return heating pipe pair from a boiler in the plant corner to four radiators under the windows of a 10 m by 6 m flat."
+thumb = "thumbs/MP05_radiator_loop.svg"
+units = ["metric", "imperial"]
+imperial_say = "Run a flow and return heating pipe pair from a boiler in the plant corner to four radiators under the windows of a 32 ft 10 in by 19 ft 8 in flat. Use 0.9 in pipes, keep them at 0 ft 8 in above the floor and make sure every radiator is connected with both flow and return."
+
 [[turn]]
-say = "Run a flow and return heating pipe pair from a boiler in the plant corner to four radiators under the windows of a 10 m by 6 m flat. Use 22 mm pipes, keep them at 0.2 m above the floor and make sure every radiator is connected with both flow and return. Project location: Germany."
+say = "Run a flow and return heating pipe pair from a boiler in the plant corner to four radiators under the windows of a 10 m by 6 m flat. Use 22 mm pipes, keep them at 0.2 m above the floor and make sure every radiator is connected with both flow and return."
 
 [[oracle.count]]
 spec = "comp:boiler"

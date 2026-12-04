@@ -1,17 +1,22 @@
 id = "OP06_glazed_door_alignment"
-version = 1
+version = 2
 tier = "hard"
 group = "openings"
 discipline = "openings"
 title = "Glazed sliding door and aligned windows"
 lang = "en"
 base = "empty"
-country = "tr"
+country = "intl"
 difficulty = 3
 split = "heldout"
 
+description = "Build a 10 m long, 3 m high south wall with a 2400 mm wide, 2200 mm high sliding glass door at the centre and two windows 1200 by 1200 mm on each s..."
+thumb = "thumbs/OP06_glazed_door_alignment.svg"
+units = ["metric", "imperial"]
+imperial_say = "Build a 32 ft 10 in long, 9 ft 10 in high south wall with a 94.5 in wide, 86.6 in high sliding glass door at the centre and two windows 1200 by 47.2 in on each side of it whose head height is exactly the same as the door head (86.6 in)."
+
 [[turn]]
-say = "Build a 10 m long, 3 m high south wall with a 2400 mm wide, 2200 mm high sliding glass door at the centre and two windows 1200 by 1200 mm on each side of it whose head height is exactly the same as the door head (2200 mm). Project location: Turkey."
+say = "Build a 10 m long, 3 m high south wall with a 2400 mm wide, 2200 mm high sliding glass door at the centre and two windows 1200 by 1200 mm on each side of it whose head height is exactly the same as the door head (2200 mm)."
 
 [[oracle.qty]]
 key = "doors"
