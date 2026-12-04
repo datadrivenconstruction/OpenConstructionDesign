@@ -2,6 +2,7 @@
  "mep.row.system": "System",
  "mep.row.elevation": "Start elevation",
  "mep.row.slope": "Slope",
+ "mep.row.length": "Length",
  "mep.row.material": "Material",
  "mep.row.dev_elevation": "Elevation",
  "mep.row.no_system": "That system no longer exists. Pick another one.",
