@@ -1352,10 +1352,13 @@ impl EditorApp {
         let s = &mut self.sh;
         let taken = crate::foot::rects(ctx);
         let base = d.row + self.chrome.tasks.window_h;
-        let bottom = crate::foot::toast_base(ctx.screen_rect(), area, base, stack, &taken);
+        let edge = widgets::toasts::right_edge(ctx.screen_rect(), Some(area.right()));
+        s.toasts.right = Some(edge);
+        let kept = egui::Rect::from_min_max(ctx.screen_rect().min, egui::pos2(edge, ctx.screen_rect().bottom()));
+        let bottom = crate::foot::toast_base(kept, area, base, stack, &taken);
         self.chrome.tasks.toast_base = bottom;
         let foot = ctx.screen_rect().bottom() - bottom - crate::foot::STEP;
-        let right = ctx.screen_rect().right() - ddc_ui::theme::space::MD;
+        let right = edge - ddc_ui::theme::space::MD;
         let across = egui::Rangef::new(right - ddc_ui::theme::layout::TOAST_W, right);
         let top = crate::top_stack::top_edge(ctx, across, foot);
         let full = s.toasts.live.len().min(ddc_ui::notify::MAX_VISIBLE);

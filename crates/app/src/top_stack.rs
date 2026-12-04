@@ -162,6 +162,32 @@ fn taken(ctx: &Context) -> Vec<Rect> {
     out
 }
 
+/// Cards of the foot of the view that the recent-commands strip stands above: messages, the
+/// cards in the middle of the view and the floating bars, wherever they were drawn last.
+pub fn foot_cards(ctx: &Context) -> Vec<Rect> {
+    const AREAS: [&str; 6] = [
+        "ddc.toasts",
+        "ddc.ai.legend",
+        "ddc.b.iso",
+        "ddc.dock",
+        "ddc.help.first_card",
+        "ddc.quick.tips",
+    ];
+    let mut out: Vec<Rect> = [START, EMPTY, SELECTION]
+        .into_iter()
+        .filter_map(|k| noted(ctx, k))
+        .collect();
+    ctx.memory(|m| {
+        for l in m.areas().visible_layer_ids() {
+            let named = AREAS.iter().any(|k| Id::new(*k) == l.id);
+            if let Some(r) = m.area_rect(l.id).filter(|_| named) {
+                out.push(r);
+            }
+        }
+    });
+    out
+}
+
 /// Lowest line of what stands at the top of the view above a stack of messages that spans
 /// `across` and ends at `foot`.
 pub fn top_edge(ctx: &Context, across: egui::Rangef, foot: f32) -> Option<f32> {
