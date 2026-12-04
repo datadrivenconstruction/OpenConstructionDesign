@@ -1,0 +1,5 @@
+{
+  "table_version": "0",
+  "note": "Empty on purpose. An entry is added only with a provider price page URL and the date it was read; a model without an entry is reported as unpriced, never as free. Prices are per million tokens in USD.",
+  "entries": []
+}
