@@ -24,5 +24,6 @@
   "mep.err.no_targets": "No connectors to route to.",
   "mep.err.system_kind": "A system of that name has another kind.",
   "mep.err.riser_blocked": "The riser runs into structure: move it.",
-  "mep.err.no_panel_port": "The panel has no conduit connector."
+  "mep.err.no_panel_port": "The panel has no conduit connector.",
+  "mep.err.plenum_low": "The ceiling void is {a} m high, the trunk with insulation needs {b} m. Give a taller void in plenum, a smaller size, or shape rect."
 }

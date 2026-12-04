@@ -1040,7 +1040,13 @@ fn run_checks(r: &mut MepRunFlow, s: &RunSpec, kind: SystemKind, out: &mut Vec<M
             }
         }
         // the domestic water guideline does not apply to fire networks
-        SystemKind::Sprinkler | SystemKind::MedicalGas => r.speed = Some(r.flow / 1000.0 / area),
+        SystemKind::Sprinkler
+        | SystemKind::MedicalGas
+        | SystemKind::Gas
+        | SystemKind::Refrigerant
+        | SystemKind::SanitaryVent
+        | SystemKind::Condensate
+        | SystemKind::Flue => r.speed = Some(r.flow / 1000.0 / area),
         _ => {
             let v = r.flow / 1000.0 / area;
             r.speed = Some(v);

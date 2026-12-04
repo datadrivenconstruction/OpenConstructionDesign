@@ -65,10 +65,20 @@ pub enum SystemKind {
     Sprinkler,
     Power,
     MedicalGas,
+    /// Fuel gas (natural gas, LPG).
+    Gas,
+    /// Refrigerant lines of split and VRF systems.
+    Refrigerant,
+    /// Sanitary vent: air only, no flow of water.
+    SanitaryVent,
+    /// Condensate drain of coils and boilers.
+    Condensate,
+    /// Flue and combustion exhaust (B-vent, chimney liner).
+    Flue,
 }
 
 impl SystemKind {
-    pub const ALL: [SystemKind; 11] = [
+    pub const ALL: [SystemKind; 16] = [
         SystemKind::SupplyAir,
         SystemKind::ReturnAir,
         SystemKind::ExhaustAir,
@@ -80,6 +90,11 @@ impl SystemKind {
         SystemKind::Sprinkler,
         SystemKind::Power,
         SystemKind::MedicalGas,
+        SystemKind::Gas,
+        SystemKind::Refrigerant,
+        SystemKind::SanitaryVent,
+        SystemKind::Condensate,
+        SystemKind::Flue,
     ];
     pub fn name(self) -> &'static str {
         match self {
@@ -94,6 +109,11 @@ impl SystemKind {
             SystemKind::Sprinkler => "sprinkler",
             SystemKind::Power => "power",
             SystemKind::MedicalGas => "medical_gas",
+            SystemKind::Gas => "gas",
+            SystemKind::Refrigerant => "refrigerant",
+            SystemKind::SanitaryVent => "sanitary_vent",
+            SystemKind::Condensate => "condensate",
+            SystemKind::Flue => "flue",
         }
     }
     pub fn parse(s: &str) -> Option<Self> {
@@ -113,6 +133,12 @@ impl SystemKind {
             SystemKind::Sprinkler => [255, 64, 64],
             SystemKind::Power => [0, 160, 0],
             SystemKind::MedicalGas => [0, 176, 120],
+            // no two kinds, nor the yellow of a gas named by hand, come closer than 60 in RGB
+            SystemKind::Gas => [217, 119, 6],
+            SystemKind::Refrigerant => [0, 0, 255],
+            SystemKind::SanitaryVent => [160, 160, 40],
+            SystemKind::Condensate => [96, 200, 232],
+            SystemKind::Flue => [112, 96, 144],
         }
     }
     /// Allowed network kinds.
@@ -140,6 +166,11 @@ impl SystemKind {
             SystemKind::Power => "ELECTRICAL",
             // IfcDistributionSystemEnum has no medical value; GAS is the nearest
             SystemKind::MedicalGas => "GAS",
+            SystemKind::Gas => "GAS",
+            SystemKind::Refrigerant => "REFRIGERATION",
+            SystemKind::SanitaryVent => "VENT",
+            SystemKind::Condensate => "DRAINAGE",
+            SystemKind::Flue => "EXHAUST",
         }
     }
 }
@@ -315,75 +346,100 @@ impl PipeSize {
     }
 }
 
-/// Pipe material and its catalog.
+/// Pipe material and its catalog (`data/pipes/sizes.tsv`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum PipeMaterial {
     /// Steel, "schedule 40" wall thickness (inch-based outer diameters).
     Steel,
-    /// Copper, metric series of outer diameters.
+    /// Copper: metric tube series, and ASTM B88 type L by the inch.
     Copper,
-    /// PVC-U non-pressure drainage.
+    /// PVC-U: metric non-pressure drainage, and Sch 40 by the inch.
     Pvc,
     /// Polypropylene PN20.
     Pp,
+    /// Cross-linked polyethylene: ISO 15875 and copper-tube-size PEX.
+    Pex,
+    /// ABS drain-waste-vent, Sch 40.
+    Abs,
+    /// Cast-iron soil pipe (EN 877).
+    CastIron,
+    /// Type B gas vent for flues, by nominal inside diameter.
+    BVent,
 }
 
-const STEEL: &[(u32, &str, f64, f64)] = &[
-    (15, "1/2", 21.3, 2.77),
-    (20, "3/4", 26.7, 2.87),
-    (25, "1", 33.4, 3.38),
-    (32, "1-1/4", 42.2, 3.56),
-    (40, "1-1/2", 48.3, 3.68),
-    (50, "2", 60.3, 3.91),
-    (65, "2-1/2", 73.0, 5.16),
-    (80, "3", 88.9, 5.49),
-    (100, "4", 114.3, 6.02),
-    (125, "5", 141.3, 6.55),
-    (150, "6", 168.3, 7.11),
-    (200, "8", 219.1, 8.18),
-    (250, "10", 273.0, 9.27),
-    (300, "12", 323.8, 10.31),
-];
-const COPPER: &[(u32, f64, f64)] = &[
-    (10, 12.0, 1.0),
-    (15, 15.0, 1.0),
-    (20, 22.0, 1.0),
-    (25, 28.0, 1.0),
-    (32, 35.0, 1.2),
-    (40, 42.0, 1.2),
-    (50, 54.0, 1.5),
-    (65, 76.1, 2.0),
-    (80, 88.9, 2.0),
-    (100, 108.0, 2.5),
-];
-const PVC: &[(u32, f64, f64)] = &[
-    (32, 32.0, 1.8),
-    (40, 40.0, 1.8),
-    (50, 50.0, 1.8),
-    (75, 75.0, 1.9),
-    (100, 110.0, 3.2),
-    (125, 125.0, 3.2),
-    (150, 160.0, 4.0),
-    (200, 200.0, 4.9),
-];
-const PP: &[(u32, f64, f64)] = &[
-    (15, 20.0, 3.4),
-    (20, 25.0, 4.2),
-    (25, 32.0, 5.4),
-    (32, 40.0, 6.7),
-    (40, 50.0, 8.3),
-    (50, 63.0, 10.5),
-    (65, 75.0, 12.5),
-    (80, 90.0, 15.0),
-    (100, 110.0, 18.3),
-];
+/// The way pipe sizes are named in a country: by millimetre DN, or by the inch (NPS).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Default)]
+pub enum PipeSeries {
+    #[default]
+    Metric,
+    Inch,
+}
+
+impl PipeSeries {
+    pub fn name(self) -> &'static str {
+        match self {
+            PipeSeries::Metric => "metric",
+            PipeSeries::Inch => "inch",
+        }
+    }
+    pub fn parse(s: &str) -> Option<Self> {
+        [PipeSeries::Metric, PipeSeries::Inch].into_iter().find(|x| x.name() == s)
+    }
+}
+
+/// Which series a catalogue row serves.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Serves {
+    Both,
+    Only(PipeSeries),
+}
+
+struct SizeRow {
+    material: PipeMaterial,
+    serves: Serves,
+    size: PipeSize,
+}
+
+fn size_rows() -> &'static [SizeRow] {
+    static T: std::sync::OnceLock<Vec<SizeRow>> = std::sync::OnceLock::new();
+    T.get_or_init(|| {
+        include_str!("../data/pipes/sizes.tsv")
+            .lines()
+            .filter(|l| !l.trim().is_empty() && !l.starts_with('#'))
+            .skip(1)
+            .map(|l| {
+                let f: Vec<&'static str> = l.split('\t').collect();
+                let num = |i: usize| -> f64 {
+                    f[i].parse().unwrap_or_else(|_| panic!("sizes.tsv: bad number {:?} in {l:?}", f[i]))
+                };
+                SizeRow {
+                    material: PipeMaterial::parse(f[0]).unwrap_or_else(|| panic!("sizes.tsv: material {:?}", f[0])),
+                    serves: match f[1] {
+                        "both" => Serves::Both,
+                        w => Serves::Only(PipeSeries::parse(w).unwrap_or_else(|| panic!("sizes.tsv: series {w:?}"))),
+                    },
+                    size: PipeSize {
+                        dn: f[2].parse().unwrap_or_else(|_| panic!("sizes.tsv: bad dn in {l:?}")),
+                        nps: Some(f[3]).filter(|n| *n != "-"),
+                        od: num(4) * 0.001,
+                        wall: num(5) * 0.001,
+                    },
+                }
+            })
+            .collect()
+    })
+}
 
 impl PipeMaterial {
-    pub const ALL: [PipeMaterial; 4] = [
+    pub const ALL: [PipeMaterial; 8] = [
         PipeMaterial::Steel,
         PipeMaterial::Copper,
         PipeMaterial::Pvc,
         PipeMaterial::Pp,
+        PipeMaterial::Pex,
+        PipeMaterial::Abs,
+        PipeMaterial::CastIron,
+        PipeMaterial::BVent,
     ];
     pub fn name(self) -> &'static str {
         match self {
@@ -391,45 +447,39 @@ impl PipeMaterial {
             PipeMaterial::Copper => "copper",
             PipeMaterial::Pvc => "pvc",
             PipeMaterial::Pp => "pp",
+            PipeMaterial::Pex => "pex",
+            PipeMaterial::Abs => "abs",
+            PipeMaterial::CastIron => "cast_iron",
+            PipeMaterial::BVent => "b_vent",
         }
     }
     pub fn parse(s: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|d| d.name() == s)
     }
+    /// The metric sizes (what a project of no inch country uses).
     pub fn sizes(self) -> Vec<PipeSize> {
-        let mm = 0.001;
-        match self {
-            PipeMaterial::Steel => STEEL
-                .iter()
-                .map(|&(dn, nps, od, w)| PipeSize {
-                    dn,
-                    nps: Some(nps),
-                    od: od * mm,
-                    wall: w * mm,
-                })
-                .collect(),
-            o => {
-                let t = match o {
-                    PipeMaterial::Copper => COPPER,
-                    PipeMaterial::Pvc => PVC,
-                    _ => PP,
-                };
-                t.iter()
-                    .map(|&(dn, od, w)| PipeSize {
-                        dn,
-                        nps: None,
-                        od: od * mm,
-                        wall: w * mm,
-                    })
-                    .collect()
-            }
+        self.sizes_in(PipeSeries::Metric)
+    }
+    /// The sizes of one series. A material with no row of it (ABS has inch rows only, cast iron
+    /// metric ones) gives its other rows, so every material always has a list.
+    pub fn sizes_in(self, series: PipeSeries) -> Vec<PipeSize> {
+        let of = |ok: &dyn Fn(Serves) -> bool| -> Vec<PipeSize> {
+            size_rows().iter().filter(|r| r.material == self && ok(r.serves)).map(|r| r.size).collect()
+        };
+        let own = of(&|s| s == Serves::Both || s == Serves::Only(series));
+        if !own.is_empty() {
+            return own;
         }
+        of(&|_| true)
     }
     pub fn by_dn(self, dn: u32) -> Option<PipeSize> {
-        self.sizes().into_iter().find(|s| s.dn == dn)
+        self.by_dn_in(PipeSeries::Metric, dn)
+    }
+    pub fn by_dn_in(self, series: PipeSeries, dn: u32) -> Option<PipeSize> {
+        self.sizes_in(series).into_iter().find(|s| s.dn == dn)
     }
     pub fn by_nps(self, nps: &str) -> Option<PipeSize> {
-        self.sizes().into_iter().find(|s| s.nps == Some(nps))
+        self.sizes_in(PipeSeries::Inch).into_iter().find(|s| s.nps == Some(nps))
     }
     /// Centerline bend radius: steel uses the long radius 1.5·NPS (inches); the others use 1.5·D.
     pub fn bend_radius(self, s: &PipeSize) -> f64 {

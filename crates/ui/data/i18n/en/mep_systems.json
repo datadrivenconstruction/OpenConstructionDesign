@@ -21,5 +21,9 @@
  "mep.err.follow_device": "This run ends on a device connector and cannot leave it. Move the device instead, or disconnect the run first.",
  "mep.row.angle": "Direction of the end leg",
  "mep.err.angle_bad": "The direction is not a valid angle.",
- "mep.err.angle_vertical": "The end leg of this run is vertical, so it has no direction in plan. Move the end sideways with its grip instead."
+ "mep.err.angle_vertical": "The end leg of this run is vertical, so it has no direction in plan. Move the end sideways with its grip instead.",
+ "mep.mat.pex": "PEX",
+ "mep.mat.abs": "ABS",
+ "mep.mat.cast_iron": "Cast iron",
+ "mep.mat.b_vent": "B-vent"
 }

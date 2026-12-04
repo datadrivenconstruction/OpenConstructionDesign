@@ -287,6 +287,7 @@
   "us": {
    "country": "US",
    "name": "United States",
+   "pipes": "inch",
    "parent": null,
    "rules": [
     {

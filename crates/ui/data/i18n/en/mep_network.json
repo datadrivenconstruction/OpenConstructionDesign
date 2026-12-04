@@ -109,5 +109,11 @@
  "mep.issue.rule_wall": "Run {run}: pipe axis to wall {value} mm, required at least {limit} mm ({cite}).",
  "mep.issue.run_close": "Run {run}: only {gap} mm of free space to run {other} beside it; move them apart.",
  "mep.issue.slope_low": "Run {run} slopes {pct} %, the guide value is at least {min} %.",
- "mep.issue.slope_reverse": "Run {run} slopes the wrong way, taking the lowest open end of the largest section as the outlet."
+ "mep.issue.slope_reverse": "Run {run} slopes the wrong way, taking the lowest open end of the largest section as the outlet.",
+ "mep.kind.medical_gas": "Medical gas",
+ "mep.kind.gas": "Gas",
+ "mep.kind.refrigerant": "Refrigerant",
+ "mep.kind.sanitary_vent": "Sanitary vent",
+ "mep.kind.condensate": "Condensate",
+ "mep.kind.flue": "Flue"
 }

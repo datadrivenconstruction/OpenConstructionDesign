@@ -109,5 +109,11 @@
  "mep.issue.rule_wall": "المسار {run}: من محور الأنبوب إلى الجدار {value} mm, المطلوب على الأقل {limit} mm ({cite}).",
  "mep.issue.run_close": "المسار {run}: الفراغ إلى المسار المجاور {other} هو {gap} مم فقط؛ أبعدهما.",
  "mep.issue.slope_low": "ميل المسار {run} هو {pct} %، والقيمة الإرشادية {min} % على الأقل.",
- "mep.issue.slope_reverse": "المسار {run} يميل في الاتجاه الخاطئ، وقد اعتُمد أدنى طرف مفتوح لأكبر مقطع مخرجًا."
+ "mep.issue.slope_reverse": "المسار {run} يميل في الاتجاه الخاطئ، وقد اعتُمد أدنى طرف مفتوح لأكبر مقطع مخرجًا.",
+ "mep.kind.medical_gas": "غازات طبية",
+ "mep.kind.gas": "غاز",
+ "mep.kind.refrigerant": "مبرّد",
+ "mep.kind.sanitary_vent": "تهوية الصرف الصحي",
+ "mep.kind.condensate": "مكثّفات",
+ "mep.kind.flue": "مدخنة العادم"
 }

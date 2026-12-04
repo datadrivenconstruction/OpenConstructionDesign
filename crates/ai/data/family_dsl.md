@@ -34,7 +34,7 @@ plant Crown part(foliage) form(Form) height(H) crown(W) trunk(D) clear(C) leaf(1
 `void` on a body subtracts its volume.
 
 Systems: supply_air return_air exhaust_air cold_water hot_water sanitary heating chilled_water sprinkler power
-medical_gas; networks: pipe duct cable_tray conduit. Yes/no: `param Lid bool type true`. `blend` outlines need
+medical_gas gas refrigerant sanitary_vent condensate flue; networks: pipe duct cable_tray conduit. Yes/no: `param Lid bool type true`. `blend` outlines need
 equal point counts; a cut ends with the word `void`.
 Smooth: outlines ellipse superellipse egg rrect; round(r), shell(t) on extrude, loft (errors show the form):
 `loft Bowl egg(0,0,200mm,300mm,0.2) egg(0,0,360mm,480mm,0.2) z(0,H) round(9mm) shell(9mm)`

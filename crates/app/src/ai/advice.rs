@@ -278,7 +278,7 @@ fn run(c: &Core, d: &mut Draft, i: usize, o: &J) {
         };
         let list: Vec<String> = all.iter().map(|s| format!("mep_system:{} {}", s.0, fmt::text(&s.1))).collect();
         let text = if list.is_empty() {
-            "the project has no system: supply_fixtures, power_devices or route_mep make their own".to_string()
+            "the project has no system: create_elements cat mep_system, items [{name, kind}] makes one (kinds: supply_air, return_air, exhaust_air, cold_water, hot_water, sanitary, heating, chilled_water, sprinkler, power, medical_gas, gas, refrigerant, sanitary_vent, condensate, flue); route_mep and supply_fixtures also make their own".to_string()
         } else {
             words(&list)
         };
@@ -304,13 +304,22 @@ fn run(c: &Core, d: &mut Draft, i: usize, o: &J) {
         d.hint(i, "material", &words(&names), nearest(mat, &names).map(|n| json!(n)));
     }
     if let Some(m) = pipe {
-        let sizes: Vec<u32> = m.sizes().iter().map(|s| s.dn).collect();
+        let series = c.ed.model.pipe_series().unwrap_or_default();
+        let have = m.sizes_in(series);
+        let sizes: Vec<u32> = have.iter().map(|s| s.dn).collect();
         let dn = o["dn"].as_f64();
         if !dn.is_some_and(|n| sizes.iter().any(|s| f64::from(*s) == n)) {
             // a size between two catalogue sizes means the nearer one
             let gap = |s: u32| (f64::from(s) - dn.unwrap_or(0.0)).abs();
             let pick = dn.filter(|n| *n >= 1.0).and_then(|_| sizes.iter().copied().min_by(|a, b| gap(*a).total_cmp(&gap(*b))));
-            let list: Vec<String> = sizes.iter().map(u32::to_string).collect();
+            // by the inch where the country names its pipes so: "15 (1/2 in)"
+            let list: Vec<String> = have
+                .iter()
+                .map(|s| match (series, s.nps) {
+                    (ddc_geom::mep::PipeSeries::Inch, Some(n)) => format!("{} ({n} in)", s.dn),
+                    _ => s.dn.to_string(),
+                })
+                .collect();
             d.hint(i, "dn", &format!("nominal mm of {}: {}", m.name(), words(&list)), pick.map(|n| json!(n)));
         }
     }
