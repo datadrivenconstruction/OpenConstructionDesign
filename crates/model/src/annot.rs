@@ -710,6 +710,11 @@ impl Model {
         })
     }
 
+    /// Plan point a dimension reference stands for; `None` when its element is gone.
+    pub fn dim_ref_point(&self, r: &DimRef) -> Result<Option<P>, Error> {
+        Ok(Ctx::new(&self.db).point(r)?.map(|p| (p.2.x, p.2.y)))
+    }
+
     /// A dimension chain in one operation (one undo step).
     pub fn add_dims(&mut self, specs: &[DimSpec]) -> Result<Vec<i64>, Error> {
         let mut cx = Ctx {

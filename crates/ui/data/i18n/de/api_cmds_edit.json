@@ -24,5 +24,14 @@
  "api.cmd.generate_block": "Gebäudeblock auf Grundstücken mit gemeinsamen Grundstücksregeln planen",
  "api.cmd.measure_save": "Messung in einer Ansicht speichern",
  "api.cmd.edit_mass": "Einer Masse einen Verlaufsschritt hinzufügen: Ziehen, Entwurf, Schale, Verrundung, Fase, Versatz oder Teilen",
- "api.cmd.mass_to_family": "Bauteilfamilie aus dem Verlauf einer Masse erstellen"
+ "api.cmd.mass_to_family": "Bauteilfamilie aus dem Verlauf einer Masse erstellen",
+  "api.cmd.add_dims": "Lineare, Winkel- oder Radiusbemaßung, Ketten oder automatische Bemaßung hinzufügen",
+  "api.cmd.tag_elements": "Bauteile beschriften oder Türen, Fenster und Räumen Nummern geben",
+  "api.cmd.add_annotation": "Textnotiz, Hinweislinie, Fläche oder Höhenpunkt in einen Plan setzen",
+  "api.cmd.distribute_openings": "Tür oder Fenster entlang der Wand verteilen",
+  "api.cmd.match_properties": "Typ und Parameter eines Musters auf andere Bauteile übertragen",
+  "api.cmd.edit_groups": "Gruppen von Bauteilen anlegen, platzieren, ändern oder löschen",
+  "api.cmd.paste_elements": "Bauteile kopieren und am Ort, versetzt oder auf andere Ebenen einfügen",
+  "api.cmd.cut_geometry": "Die Geometrie eines Bauteils mit einem Hohlkörper ausschneiden",
+  "api.cmd.demolish_elements": "Bauteile in einer Phase abbrechen"
 }
