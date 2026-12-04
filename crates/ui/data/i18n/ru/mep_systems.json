@@ -2,6 +2,7 @@
  "mep.row.system": "Система",
  "mep.row.elevation": "Отметка начала",
  "mep.row.slope": "Уклон",
+ "mep.row.length": "Длина",
  "mep.row.material": "Материал",
  "mep.row.dev_elevation": "Отметка",
  "mep.row.no_system": "Такой системы больше нет. Выберите другую.",

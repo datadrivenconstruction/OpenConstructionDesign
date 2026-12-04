@@ -1675,7 +1675,7 @@ mod split;
 pub use split::{run_axis_length, NewSize};
 pub use edit::{
     nearest_dn, run_slope_pct, start_z, with_dn, with_duct_shape, with_elevation, with_material,
-    with_slope, DuctShape,
+    with_length, with_slope, DuctShape,
 };
 pub use check::{MepDeviceRow, MepIssue, MepRunFlow, MepSystemCheck};
 pub(crate) use manual::{migrate as migrate_ports, prune_ports};

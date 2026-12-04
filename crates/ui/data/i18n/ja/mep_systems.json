@@ -2,6 +2,7 @@
  "mep.row.system": "システム",
  "mep.row.elevation": "始点の標高",
  "mep.row.slope": "勾配",
+ "mep.row.length": "長さ",
  "mep.row.material": "材質",
  "mep.row.dev_elevation": "標高",
  "mep.row.no_system": "そのシステムは存在しません。別のものを選択してください。",
