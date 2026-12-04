@@ -13,7 +13,7 @@ use web_time::{SystemTime, UNIX_EPOCH};
 
 use super::ifc2x3;
 use crate::ifc::reader::{refs_of, StepFile, Value};
-use crate::ifc::step::{compress_guid, hash128, header, list, r, text, TRAILER};
+use crate::ifc::step::{compress_guid, hash128, header, list, r, real, text, TRAILER};
 
 pub use crate::ifc::schema_spec::IfcSchema;
 
@@ -126,6 +126,28 @@ const COMMON: &[(&str, &str, Option<bool>)] = &[
     ("IFCSPACE", "Pset_SpaceCommon", Some(false)),
     ("IFCDOOR", "Pset_DoorCommon", None),
     ("IFCWINDOW", "Pset_WindowCommon", None),
+];
+
+/// Occurrence classes without a type of their own that are typed by the name the builder gave
+/// (a run size, a fitting kind): the type class. IFC2X3 has no such types.
+const NAME_TYPED: &[(&str, &str)] = &[
+    ("IFCPIPESEGMENT", "IFCPIPESEGMENTTYPE"),
+    ("IFCDUCTSEGMENT", "IFCDUCTSEGMENTTYPE"),
+    ("IFCCABLECARRIERSEGMENT", "IFCCABLECARRIERSEGMENTTYPE"),
+    ("IFCPIPEFITTING", "IFCPIPEFITTINGTYPE"),
+    ("IFCDUCTFITTING", "IFCDUCTFITTINGTYPE"),
+    ("IFCCABLECARRIERFITTING", "IFCCABLECARRIERFITTINGTYPE"),
+];
+
+/// Display colour (RGB) of the classes that carry no material: an IfcStyledItem on their body.
+const CLASS_COLOURS: &[(&str, [f64; 3])] = &[
+    ("IFCPIPESEGMENT", [0.20, 0.60, 0.30]),
+    ("IFCPIPEFITTING", [0.15, 0.50, 0.25]),
+    ("IFCDUCTSEGMENT", [0.55, 0.70, 0.85]),
+    ("IFCDUCTFITTING", [0.45, 0.60, 0.80]),
+    ("IFCCABLECARRIERSEGMENT", [0.90, 0.55, 0.10]),
+    ("IFCCABLECARRIERFITTING", [0.80, 0.48, 0.08]),
+    ("IFCCABLESEGMENT", [0.80, 0.20, 0.20]),
 ];
 
 struct Group {
@@ -361,7 +383,115 @@ impl Pass<'_> {
                 }
             }
         }
+        if !self.legacy {
+            for &(class, type_class) in NAME_TYPED {
+                let mut by: BTreeMap<(String, String), Group> = BTreeMap::new();
+                for &el in self.all(class) {
+                    if typed.contains(&el) {
+                        continue;
+                    }
+                    let a = self.f.args(el);
+                    let Some(name) = a.get(2).and_then(Value::as_str).filter(|n| !n.is_empty())
+                    else {
+                        continue;
+                    };
+                    let pre = match a.get(8) {
+                        Some(Value::Enum(t)) => format!(".{t}."),
+                        _ => ".NOTDEFINED.".to_string(),
+                    };
+                    by.entry((name.to_string(), pre))
+                        .or_insert_with(|| Group {
+                            name: name.to_string(),
+                            members: vec![],
+                            set: None,
+                        })
+                        .members
+                        .push(el);
+                }
+                for ((_, pre), g) in by {
+                    let mut key = format!("type:{}:{class}:{}:{pre}", self.salt, g.name);
+                    let mut n = 1;
+                    while !used.insert(key.clone()) {
+                        n += 1;
+                        key = format!("type:{}:{class}:{}:{pre}:{n}", self.salt, g.name);
+                    }
+                    self.add_type(e, (class, type_class, &pre), &key, &g);
+                    for m in g.members {
+                        type_name.insert(m, g.name.clone());
+                    }
+                }
+            }
+        }
         type_name
+    }
+
+    /// A display colour on the body of every element that has no material (a material carries
+    /// the colour itself, and an item style would override it). IFC2X3 styles differ: left out.
+    fn geometry_styles(&self, e: &mut Emit) {
+        if self.legacy {
+            return;
+        }
+        let f = self.f;
+        let mut has_material: HashSet<u32> = HashSet::new();
+        for &rel in self.all("IFCRELASSOCIATESMATERIAL") {
+            has_material.extend(refs_of(f.args(rel).get(4)));
+        }
+        let mut styled: HashSet<u32> = self
+            .all("IFCSTYLEDITEM")
+            .iter()
+            .filter_map(|&s| f.args(s).first().and_then(Value::as_ref))
+            .collect();
+        for &(class, [red, green, blue]) in CLASS_COLOURS {
+            let mut style: Option<u32> = None;
+            for &el in self.all(class) {
+                if has_material.contains(&el) {
+                    continue;
+                }
+                let Some(shape) = f.args(el).get(6).and_then(Value::as_ref) else {
+                    continue;
+                };
+                if f.type_of(shape) != Some("IFCPRODUCTDEFINITIONSHAPE") {
+                    continue;
+                }
+                for rep in refs_of(f.args(shape).get(2)) {
+                    if f.type_of(rep) != Some("IFCSHAPEREPRESENTATION")
+                        || f.str_at(rep, 1) != Some("Body")
+                    {
+                        continue;
+                    }
+                    for item in refs_of(f.args(rep).get(3)) {
+                        if !styled.insert(item) {
+                            continue;
+                        }
+                        let st = *style.get_or_insert_with(|| {
+                            let col = e.add(
+                                "IFCCOLOURRGB",
+                                &[NONE.into(), real(red), real(green), real(blue)],
+                            );
+                            let render = e.add(
+                                "IFCSURFACESTYLERENDERING",
+                                &[
+                                    r(col),
+                                    real(0.0),
+                                    NONE.into(),
+                                    NONE.into(),
+                                    NONE.into(),
+                                    NONE.into(),
+                                    NONE.into(),
+                                    NONE.into(),
+                                    ".NOTDEFINED.".into(),
+                                ],
+                            );
+                            e.add(
+                                "IFCSURFACESTYLE",
+                                &[text(class), ".BOTH.".into(), list(&[render])],
+                            )
+                        });
+                        e.add("IFCSTYLEDITEM", &[r(item), list(&[st]), NONE.into()]);
+                    }
+                }
+            }
+        }
     }
 
     /// IsExternal of walls, from their stored `Pset_WallCommon`.
@@ -547,6 +677,7 @@ pub(super) fn enrich(f: &StepFile, e: &mut Emit, owner: Option<u32>, salt: &str)
     let table = pass.set_table();
     pass.merge_duplicates(e, &table);
     pass.common_sets(e, &type_name, &table);
+    pass.geometry_styles(e);
 }
 
 /// Stable id of the model's project (`meta.project_uid`, set when the file is created); empty

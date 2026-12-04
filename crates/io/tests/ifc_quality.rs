@@ -1068,6 +1068,21 @@ fn model_with_roof_stair_ceiling_and_mep() -> Model {
         holes: vec![],
     })
     .unwrap();
+    slab(&mut m, l1, st, 8.0, 6.0);
+    m.add_ramp(&ddc_model::RampSpec::new(l1, None, vec![(20.0, 5.0), (40.0, 5.0)]))
+        .unwrap();
+    let cw = m.add_mep_system("CW-1", SystemKind::ColdWater).unwrap();
+    m.add_mep_run(
+        &RunSpec::pipe(
+            cw,
+            l1,
+            ddc_model::PipeMaterial::Copper,
+            25,
+            vec![(0.0, 2.0, 0.5), (8.0, 2.0, 0.5)],
+        )
+        .unwrap(),
+    )
+    .unwrap();
     let sa = m.add_mep_system("SA-1", SystemKind::SupplyAir).unwrap();
     m.add_mep_run(&RunSpec::new(
         sa,
@@ -1111,5 +1126,56 @@ fn roofs_stairs_ceilings_and_mep_segments_carry_base_quantities() {
         assert!(len.iter().any(|l| (l - 5.0).abs() < 1e-9), "{name}: duct length");
         let section = quantity(&t, "IFCQUANTITYAREA", "GrossCrossSectionArea");
         assert!(section.iter().any(|a| (a - 0.08).abs() < 1e-9), "{name}: duct 0.4 x 0.2");
+    }
+}
+
+fn line_of_class<'a>(t: &'a str, class: &str) -> &'a str {
+    t.lines().find(|l| l.contains(&format!("={class}("))).unwrap_or_default()
+}
+
+fn property_metres(t: &str, name: &str) -> Vec<f64> {
+    t.lines()
+        .filter(|l| l.contains(&format!("IFCPROPERTYSINGLEVALUE('{name}',$,IFCPOSITIVELENGTHMEASURE(")))
+        .filter_map(|l| l.split("MEASURE(").nth(1)?.split(')').next()?.parse::<f64>().ok())
+        .collect()
+}
+
+#[test]
+fn names_predefined_types_types_styles_and_standard_psets_of_the_export() {
+    let m = model_with_roof_stair_ceiling_and_mep();
+    for (schema, name) in [
+        (IfcSchema::Ifc4, "IFC4"),
+        (IfcSchema::Ifc4x3, "IFC4X3"),
+        (IfcSchema::Ifc2x3, "IFC2X3"),
+    ] {
+        let (t, _) = export_ifc_with(&m, &opts(schema)).unwrap();
+        assert_clean(&t, name);
+        // names carry the type, the slab on the lowest level lies on the ground
+        let floor: Vec<&str> = t
+            .lines()
+            .filter(|l| l.contains("=IFCSLAB(") && l.contains("'Floor:Slab 250:"))
+            .collect();
+        assert_eq!(floor.len(), 1, "{name}");
+        assert!(floor[0].contains(".BASESLAB."), "{name}: {}", floor[0]);
+        assert!(line_of_class(&t, "IFCROOF").contains("'Roof:Slab 250:"), "{name}");
+        assert!(line_of_class(&t, "IFCCOVERING").contains("'Ceiling:Slab 250:"), "{name}");
+        assert!(line_of_class(&t, "IFCROOF").contains(".GABLE_ROOF."), "{name}: two sloped sides");
+        // ramp flights and pipes
+        let flights = count(&t, "IFCRAMPFLIGHT");
+        assert!(flights > 0, "{name}");
+        assert_eq!(t.matches("'Qto_RampFlightBaseQuantities'").count(), flights, "{name}");
+        let outer = property_metres(&t, "OuterDiameter");
+        let inner = property_metres(&t, "InnerDiameter");
+        assert_eq!((outer.len(), inner.len()), (1, 1), "{name}");
+        assert!(outer[0] > 0.01 && outer[0] < 0.1 && inner[0] < outer[0], "{name}: {outer:?} {inner:?}");
+        assert_eq!(property_metres(&t, "NominalDiameter"), vec![0.025], "{name}");
+        assert_eq!(t.matches("'Pset_DistributionSystemCommon'").count(), 2, "{name}");
+        // segment types
+        let typed = if schema == IfcSchema::Ifc2x3 { 0 } else { 1 };
+        assert_eq!(count(&t, "IFCDUCTSEGMENTTYPE"), typed, "{name}");
+        assert_eq!(count(&t, "IFCPIPESEGMENTTYPE"), typed, "{name}");
+        // display colours on the bodies of the segments, which have no material
+        let styled = t.lines().filter(|l| l.contains("=IFCSTYLEDITEM(#")).count();
+        assert_eq!(styled, if typed == 1 { 2 } else { 0 }, "{name}");
     }
 }
