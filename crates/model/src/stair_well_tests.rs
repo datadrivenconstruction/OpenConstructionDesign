@@ -176,3 +176,26 @@ fn a_stair_is_fitted_to_the_riser_and_tread_of_the_country() {
     m.undo().unwrap();
     assert_eq!(m.stair_quantities(stair).unwrap().risers, 12, "one undo step");
 }
+
+#[test]
+fn editing_a_stair_moves_the_well_it_has_and_one_it_never_had_stays_shut() {
+    let (mut m, l1, l2, slab) = building(3.0);
+    let stair = m.add_stair(&StairSpec::straight(l1, l2, (1.0, 1.0), 0.0)).unwrap();
+    // no well was cut for it: editing the stair does not open the floor behind the user's back
+    m.update_stair(stair, &StairSpec::straight(l1, l2, (1.0, 1.0), 0.0)).unwrap();
+    assert!(m.shaft_ids().unwrap().is_empty());
+
+    let first = m.cut_stair_well(stair, 0.05).unwrap();
+    assert_eq!(first.len(), 1);
+    let full = area(&m, slab);
+    let spec = StairSpec::straight(l1, l2, (5.0, 1.0), 0.0);
+    m.update_stair(stair, &spec).unwrap();
+    let now = m.shaft_ids().unwrap();
+    assert_eq!(now.len(), 1, "the old opening is gone, one new opening stands: {now:?}");
+    assert!(!first.contains(&now[0]));
+    let ring = m.shaft_ring(now[0]).unwrap();
+    assert!(ring.iter().all(|p| p.0 > 4.0), "the well follows the stair to x=5: {ring:?}");
+    assert!((area(&m, slab) - full).abs() < 1e-6, "the same area is cut: {} vs {full}", area(&m, slab));
+    assert!(headroom(&m).map_or(true, |h| h >= 2.0 - 1e-9));
+    assert!(m.check_integrity().unwrap().is_empty());
+}

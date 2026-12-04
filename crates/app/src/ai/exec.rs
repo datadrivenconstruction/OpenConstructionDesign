@@ -970,6 +970,27 @@ mod tests {
         assert!(committed(ed.model.op_top(), top, false), "a good read decides");
     }
 
+    /// The stair the AI makes opens the floor over it, as the hand tool does, and editing it
+    /// moves the opening.
+    #[test]
+    fn an_ai_stair_cuts_its_well_and_an_edit_moves_it() {
+        use ddc_model::{LayerSpec, SlabSpec, StairSpec};
+        let mut m = Model::open(":memory:").unwrap();
+        let l1 = m.add_level("L1", 0.0).unwrap();
+        let l2 = m.add_level("L2", 3.0).unwrap();
+        let t = m.add_slab_type("S200", &[LayerSpec { material: "Concrete".into(), thickness: 0.2 }]).unwrap();
+        let ring = vec![(-1.0, -1.0), (9.0, -1.0), (9.0, 9.0), (-1.0, 9.0)];
+        m.add_slab(&SlabSpec { level: l2, slab_type: t, offset: 0.0, outer: ring, holes: vec![] }).unwrap();
+        let e = NewResolved::Stair(StairSpec::straight(l1, l2, (1.0, 1.0), 0.0));
+        let id = add_one(&mut m, &e).unwrap();
+        assert_eq!(m.shaft_ids().unwrap().len(), 1, "the floor over the stair is open");
+        let moved = NewResolved::Stair(StairSpec::straight(l1, l2, (5.0, 1.0), 0.0));
+        m.update_stair(id, match &moved { NewResolved::Stair(s) => s, _ => unreachable!() }).unwrap();
+        let now = m.shaft_ids().unwrap();
+        assert_eq!(now.len(), 1);
+        assert!(m.shaft_ring(now[0]).unwrap().iter().all(|p| p.0 > 4.0));
+    }
+
     fn box_form(w: f64, z0: f64, z1: f64) -> serde_json::Value {
         use serde_json::json;
         let m = |v: f64| json!({"v": v, "unit": "m"});

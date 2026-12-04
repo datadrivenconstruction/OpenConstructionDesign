@@ -469,12 +469,21 @@ impl Model {
 
     pub fn update_stair(&mut self, id: i64, s: &StairSpec) -> Result<(), Error> {
         layout(&self.db, s)?;
+        let wells = self.stair_wells(id)?;
         self.op("stair_edit", |db| {
             load(db, id)?;
             let inv = Inv::default().restore(db, "stair", "id", id)?;
             write(db, s, Some(id))?;
             Ok(((), id, inv))
-        })
+        })?;
+        // a stair that has a well keeps it: the old openings go, the moved stair is cut anew
+        if let Some(&(_, margin)) = wells.first() {
+            for (w, _) in &wells {
+                self.delete_shaft(*w)?;
+            }
+            self.cut_stair_well(id, margin)?;
+        }
+        Ok(())
     }
 
     pub fn delete_stair(&mut self, id: i64) -> Result<(), Error> {
