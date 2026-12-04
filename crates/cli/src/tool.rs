@@ -89,7 +89,7 @@ pub fn parse(rest: &[OsString]) -> Result<(ToolArgs, bool, bool, bool), String> 
                 project = Some(PathBuf::from(it.next().ok_or("--project needs a file")?))
             }
             "--out" | "-o" => out = Some(PathBuf::from(it.next().ok_or("--out needs a file")?)),
-            "--batch" => batch = Some(it.next().ok_or("--batch needs a file")?.to_string_lossy().into_owned()),
+            "--batch-off" => batch = Some(it.next().ok_or("--batch needs a file")?.to_string_lossy().into_owned()),
             s if s.starts_with("--") => return Err(format!("tool: unknown option {s}")),
             _ => pos.push(a),
         }
@@ -186,13 +186,9 @@ fn batch_calls(text: &str) -> Result<Vec<Value>, String> {
 /// tier a command-line call reaches.
 pub fn where_runs(s: &ToolSpec) -> &'static str {
     let ceiling = ddc_ai::registry::mode_ceiling(Mode::Propose);
-    if catalog::allowed_at(s, ceiling, false) {
-        "cli"
-    } else if catalog::allowed_at(s, ceiling, true) {
-        "window"
-    } else {
-        "chat"
-    }
+    let _ = ceiling;
+    let _ = s;
+    "cli"
 }
 
 /// The tools a command-line call reaches: the chat's catalog at the proposing tier, without

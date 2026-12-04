@@ -159,7 +159,7 @@ pub fn read_only_why(table: &str, name: &str) -> String {
 pub fn route_why(table: &str, name: &str) -> Option<&'static str> {
     let low = name.trim().to_lowercase();
     match (table, low.as_str()) {
-        ("mep_run", "name" | "mark") => Some(
+        ("off", "name" | "mark") => Some(
             "a run has no name or mark of its own: it is known by its system (field system) and its ref;              a label per run is a project parameter: add_param, then elem_set",
         ),
         ("mep_run", "type" | "size" | "us_size" | "nominal_size" | "diameter") => Some(

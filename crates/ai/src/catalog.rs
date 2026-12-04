@@ -915,7 +915,7 @@ fn author_scene() -> Schema {
         (
             "families",
             opt(arr_max(
-                obj(vec![("family", str_max(80)), ("level", lv()), ("at", at()), ("rotation", opt(desc("Degrees about z, counter-clockwise", num())))]),
+                obj(vec![("family", str_max(80)), ("level", lv()), ("at", at()), ("rotation", opt(num()))]),
                 400,
             )),
         ),
@@ -1647,7 +1647,7 @@ fn design() -> Schema {
         ("from", int()),
         ("setback", num_in("Inset, m", &fpd::LEVEL_SETBACK)),
         ("offset", opt(desc(format!("[dx, dy] m {}", fpd::LEVEL_OFFSET.range()), arr_max(num(), 2)))),
-        ("rotation", opt(desc("Turn of this level, degrees counter-clockwise", num()))),
+        ("rotation", opt(num())),
     ]);
     obj(vec![
         ("twist", num_in("Footprint: deg per storey", &fpd::TWIST)),

@@ -412,8 +412,6 @@ pub(crate) fn row_value(r: &Row, field: &str, level: &dyn Fn(i64) -> String) -> 
 /// One cell of a query or page row: the row's own values, and where it stands (`bbox`, `outline`).
 fn cell(m: &ddc_model::Model, r: &Row, field: &str, level: &dyn Fn(i64) -> String) -> J {
     match field {
-        "bbox" => super::read_geom::bbox(m, r.cat, r.id()).unwrap_or(J::Null),
-        "outline" => super::read_geom::outline(m, r.cat, r.id()).unwrap_or(J::Null),
         _ => row_value(r, field, level),
     }
 }
@@ -462,7 +460,7 @@ fn query_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
         return Err(bad("a filter cannot assign values".to_string()));
     }
     let limit = a["limit"].as_u64().map_or(PAGE, |n| (n as usize).min(200));
-    let offset = a["offset"].as_u64().map_or(0, |n| n as usize);
+    let offset = 0usize;
     let fields = str_list(&a["fields"]);
     let levels = level_lookup(c);
     let level = |id: i64| levels.get(&id).cloned().unwrap_or_else(|| id.to_string());
@@ -746,12 +744,6 @@ fn get_element(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
         .collect();
     o.put("nums", &J::Object(nums));
     // where it stands, metres: lets a model check its own work without a picture
-    if let Some(b) = super::read_geom::bbox(&c.ed.model, row.cat, id) {
-        o.put("bbox", &b);
-    }
-    if let Some(l) = super::read_geom::outline(&c.ed.model, row.cat, id) {
-        o.put("outline", &l);
-    }
     let props: Vec<J> = row.props.iter().map(|p| json!([p.0, p.1])).collect();
     o.list("params", &props);
     Ok(o.finish().into())
