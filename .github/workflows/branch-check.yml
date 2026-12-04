@@ -30,6 +30,9 @@ on:
       without:
         description: second ref per branch (the new tests without the fix, `-` for none), run in parallel, reported apart
         default: ''
+      os:
+        description: "auto (ubuntu unless the branch touches Windows code, see tools/windows_paths.txt), ubuntu or windows"
+        default: auto
       language:
         description: also the app tests that broke when the start language or default names changed
         type: boolean
@@ -76,6 +79,7 @@ jobs:
           WITHOUT: ${{ inputs.without }}
           CRATES: ${{ inputs.crates }}
           GATE: ${{ inputs.gate }}
+          OS: ${{ inputs.os || 'auto' }}
         run: |
           git config user.name check && git config user.email check@local
           main_sha=$(git rev-parse origin/main); echo "main_sha=$main_sha" >> "$GITHUB_OUTPUT"
@@ -93,10 +97,19 @@ jobs:
             [ -z "$CRATES" ] || pk="$CRATES"
             [ "$GATE" != true ] || pk="ddc-ui ddc-ai"
             pk=$(echo $pk)
-            echo "$b: crates $pk; without $w"
-            sides="$sides,{\"side\":\"with\",\"branch\":\"$b\",\"ref\":\"$b\",\"pkgs\":\"$pk\",\"sfx\":\"$sfx\"}"
+            # Windows only for Windows code; both sides of a pair run on the same OS
+            os=ubuntu-latest
+            changed=$(git diff --name-only --diff-filter=d "$main_sha" HEAD 2>/dev/null)
+            if [ "$OS" = windows ]; then os=windows-latest
+            elif [ "$OS" = auto ]; then
+              if echo "$changed" | grep -qE -f <(grep -v '^#' tools/windows_paths.txt); then os=windows-latest; fi
+              if [ -n "$changed" ] && echo "$changed" | tr '\n' '\0' | xargs -0 -r grep -lsE 'cfg\((target_os *= *"windows"|windows)\)|cfg\(not\(windows\)\)|windows_sys|winapi' | grep -q .; then os=windows-latest; fi
+            fi
+            git checkout -q -f "$main_sha"
+            echo "$b: crates $pk; without $w; $os"
+            sides="$sides,{\"side\":\"with\",\"branch\":\"$b\",\"ref\":\"$b\",\"pkgs\":\"$pk\",\"sfx\":\"$sfx\",\"os\":\"$os\"}"
             if [ "$w" != - ]; then
-              sides="$sides,{\"side\":\"without\",\"branch\":\"$b\",\"ref\":\"$w\",\"pkgs\":\"$pk\",\"sfx\":\"$sfx\"}"
+              sides="$sides,{\"side\":\"without\",\"branch\":\"$b\",\"ref\":\"$w\",\"pkgs\":\"$pk\",\"sfx\":\"$sfx\",\"os\":\"$os\"}"
               pairs="$pairs,{\"branch\":\"$b\",\"without\":\"$w\",\"sfx\":\"$sfx\"}"
             fi
           done
@@ -104,9 +117,9 @@ jobs:
           echo "pairs=[${pairs#,}]" >> "$GITHUB_OUTPUT"
 
   check:
-    name: ${{ matrix.side == 'with' && 'check' || 'without' }} ${{ matrix.ref }}
+    name: ${{ matrix.side == 'with' && 'check' || 'without' }} ${{ matrix.ref }} (${{ matrix.os }})
     needs: plan
-    runs-on: windows-latest
+    runs-on: ${{ matrix.os }}
     # a branch run that needs longer is a full app suite: use app_filter or the sharded ci run instead
     timeout-minutes: 120
     # the side without the fix reports; only the branch itself has a verdict
@@ -116,6 +129,8 @@ jobs:
       matrix:
         include: ${{ fromJSON(needs.plan.outputs.sides) }}
     env:
+      SCCACHE_GHA_ENABLED: "true"
+      RUSTC_WRAPPER: sccache
       main_sha: ${{ needs.plan.outputs.main_sha }}
       pkgs: ${{ matrix.pkgs }}
       SIDE: ${{ matrix.side }}
@@ -137,14 +152,21 @@ jobs:
         run: |
           rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
           rustup default "$RUST_TOOLCHAIN"
+      - name: system libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev libfontconfig1-dev mesa-vulkan-drivers
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      # restore the dependency cache that ci writes on main; branches never write it
+      # restore the dependency cache that ci writes on main (ubuntu: the 3-hourly full run); branches never write it
       - uses: Swatinem/rust-cache@v2
         with:
-          shared-key: test-windows-latest-ddc-app
+          shared-key: test-${{ matrix.os }}-ddc-app
           save-if: false
+      # workspace crates compiled by any earlier check or main build are fetched, not compiled again
+      - uses: mozilla-actions/sccache-action@v0.0.9
       - name: app filter
         shell: bash
         env:

@@ -80,6 +80,25 @@ class Shards(unittest.TestCase):
         self.assertEqual({tuple(x) for _, x in got}, {tuple(a.ci_tiers.skips("ddc-io", "fast"))})
 
 
+class Matrix(unittest.TestCase):
+    OLD = {"ddc-bridge-proto", "ddc-model", "ddc-geom", "ddc-solver", "ddc-io", "ddc-render", "ddc-ui", "ddc-ai",
+           "ddc-ops", "ddc-fem", "ddc-calc", "ddc-cli", "ddc-script", "ddc-link", "bigfile-bench", "ddc-app"}
+
+    def crates(self, builds, os_):
+        return {c.rstrip("!").partition("+")[0] for b in builds if b["os"] == os_ for c in b["crates"].split()}
+
+    def test_every_crate_of_the_old_gate_runs_once(self):
+        gate, _ = a.matrix(False)
+        win, linux = self.crates(gate, a.WIN), self.crates(gate, a.LINUX)
+        self.assertEqual(win | linux, self.OLD)
+        self.assertFalse(win & linux)
+        self.assertEqual(linux, set(a.GROUPS["libs-any"][1].split()))
+        full, tests = a.matrix(True)
+        self.assertEqual((self.crates(full, a.WIN), self.crates(full, a.LINUX)), (self.OLD, self.OLD))
+        for b in full:
+            self.assertEqual(sum(t["os"] == b["os"] and t["group"] == b["name"] for t in tests), a.GROUPS[b["name"]][2])
+
+
 class Binary(unittest.TestCase):
     def outcome(self, code):
         exe = {"kind": "test", "name": "t", "path": sys.executable}

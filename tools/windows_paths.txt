@@ -1,0 +1,12 @@
+# branch-check runs on windows-latest when a changed file matches one of these regexes (extended,
+# on the path from the checkout root) or contains Windows-only code (cfg windows, windows_sys,
+# winapi); every other branch runs on ubuntu. `os` on the dispatch overrides both.
+^\.cargo/
+^rust-toolchain
+^Cargo\.lock$
+(^|/)Cargo\.toml$
+(^|/)build\.rs$
+(^|/)[^/]*_win\.rs$
+(^|/)win\.rs$
+^\.github/
+^tools/(known_tests|ci_tiers|ci_shard|ci_archive)\.py$

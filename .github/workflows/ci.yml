@@ -41,6 +41,8 @@ jobs:
     outputs:
       full: ${{ steps.t.outputs.full }}
       os: ${{ steps.t.outputs.os }}
+      builds: ${{ steps.m.outputs.builds }}
+      tests: ${{ steps.m.outputs.tests }}
       done: ${{ steps.done.outputs.skip }}
     permissions:
       contents: read
@@ -58,6 +60,12 @@ jobs:
             echo "full=false" >> "$GITHUB_OUTPUT"
             echo 'os=["windows-latest"]' >> "$GITHUB_OUTPUT"
           fi
+      # The test layout: tools/ci_archive.py groups, built once per OS, run in shards. The gate runs
+      # the OS-agnostic crates (libs-any) on ubuntu only; the full tier runs every group on both OS.
+      - id: m
+        env:
+          FULL: ${{ steps.t.outputs.full }}
+        run: python3 tools/ci_archive.py matrix "$FULL" >> "$GITHUB_OUTPUT"
       # A push to main or a timer run of a commit that is already green does not repeat the long jobs.
       # The names and the supply chain always run: a new advisory can turn an unchanged commit red.
       # A push that changes what the build cache depends on runs, because only main fills that cache.
@@ -96,11 +104,11 @@ jobs:
       - run: python tools/test_release_notes.py
 
   # The required tests: everything except ddc-gen, the generator tests of tests/generator.txt and
-  # the heavy and timing tests of tests/heavy.txt. Each OS compiles the test binaries once, in two
-  # parallel jobs, every crate with its own features as before (tools/ci_archive.py); the test jobs
-  # download them and only run tests. tools/ci_shard.py cuts ddc-app as before; ddc-cli runs in its build.
+  # the heavy and timing tests of tests/heavy.txt. Each OS compiles the test binaries once per group,
+  # every crate with its own features as before (tools/ci_archive.py matrix); the test jobs download
+  # them and only run tests. tools/ci_shard.py cuts ddc-app as before; ddc-cli runs in its build.
   build:
-    name: ${{ matrix.group.title }} (${{ matrix.os }})
+    name: ${{ matrix.title }} (${{ matrix.os }})
     needs: plan
     if: needs.plan.outputs.done != 'true'
     runs-on: ${{ matrix.os }}
@@ -108,11 +116,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(needs.plan.outputs.os) }}
-        group:
-          - {name: app, title: test ddc-cli and build ddc-app, crates: "ddc-app ddc-cli!"}
-          # link adds the elements.parquet writer and the contract check to the run of ddc-io
-          - {name: libs, title: build libs, crates: "ddc-bridge-proto ddc-model ddc-geom ddc-solver ddc-io+link ddc-render ddc-ui ddc-ai ddc-ops ddc-fem ddc-calc ddc-script ddc-link bigfile-bench"}
+        include: ${{ fromJSON(needs.plan.outputs.builds) }}
     steps:
       - uses: actions/checkout@v4
       - name: toolchain
@@ -131,16 +135,21 @@ jobs:
       # one dependency cache per group and OS; the app key is also what branch-check and uq restore
       - uses: Swatinem/rust-cache@v2
         with:
-          shared-key: test-${{ runner.os == 'Windows' && 'windows-latest' || 'ubuntu-latest' }}-${{ matrix.group.name == 'app' && 'ddc-app' || 'libs' }}
+          shared-key: test-${{ runner.os == 'Windows' && 'windows-latest' || 'ubuntu-latest' }}-${{ matrix.name == 'app' && 'ddc-app' || matrix.name }}
           cache-workspace-crates: true
           cache-on-failure: true
+      # shared with branch-check: what main compiled is fetched there instead of compiled again
+      - uses: mozilla-actions/sccache-action@v0.0.9
       - name: build
         shell: bash
-        run: python tools/ci_archive.py build ${{ matrix.group.name }} --out ci-archive --tier fast ${{ matrix.group.crates }}
+        env:
+          SCCACHE_GHA_ENABLED: "true"
+          RUSTC_WRAPPER: sccache
+        run: python tools/ci_archive.py build ${{ matrix.name }} --out ci-archive --tier fast ${{ matrix.crates }}
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
-          name: tests-${{ matrix.group.name }}-${{ matrix.os }}
+          name: tests-${{ matrix.name }}-${{ matrix.os }}
           path: ci-archive
           if-no-files-found: error
           retention-days: 1
@@ -149,12 +158,12 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: test-images-${{ matrix.group.name }}-${{ runner.os }}
+          name: test-images-${{ matrix.name }}-${{ runner.os }}
           path: target/test-images
           if-no-files-found: ignore
 
   test:
-    name: test ${{ matrix.unit.crate }} ${{ matrix.unit.shard }} (${{ matrix.os }})
+    name: test ${{ matrix.crate }} ${{ matrix.shard }} (${{ matrix.os }})
     needs: [plan, build]
     # a red ddc-cli in the build job must not hide the other tests; a missing archive fails here
     if: ${{ !cancelled() && needs.plan.outputs.done != 'true' }}
@@ -163,17 +172,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(needs.plan.outputs.os) }}
-        unit:
-          - {crate: ddc-app, group: app, shard: 1/6}
-          - {crate: ddc-app, group: app, shard: 2/6}
-          - {crate: ddc-app, group: app, shard: 3/6}
-          - {crate: ddc-app, group: app, shard: 4/6}
-          - {crate: ddc-app, group: app, shard: 5/6}
-          - {crate: ddc-app, group: app, shard: 6/6}
-          - {crate: libs, group: libs, shard: 1/3}
-          - {crate: libs, group: libs, shard: 2/3}
-          - {crate: libs, group: libs, shard: 3/3}
+        include: ${{ fromJSON(needs.plan.outputs.tests) }}
     steps:
       - uses: actions/checkout@v4
       - name: system libraries
@@ -186,16 +185,16 @@ jobs:
           python-version: "3.12"
       - uses: actions/download-artifact@v4
         with:
-          name: tests-${{ matrix.unit.group }}-${{ matrix.os }}
+          name: tests-${{ matrix.group }}-${{ matrix.os }}
           path: ci-archive
       - name: test shard
         shell: bash
-        run: python tools/ci_archive.py run ${{ matrix.unit.group }} ${{ matrix.unit.shard }} --dir ci-archive --tier fast
+        run: python tools/ci_archive.py run ${{ matrix.group }} ${{ matrix.shard }} --dir ci-archive --tier fast
       - name: pictures of failed tests
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: test-images-${{ matrix.unit.crate }}-${{ runner.os }}-${{ strategy.job-index }}
+          name: test-images-${{ matrix.crate }}-${{ runner.os }}-${{ strategy.job-index }}
           path: target/test-images
           if-no-files-found: ignore
 

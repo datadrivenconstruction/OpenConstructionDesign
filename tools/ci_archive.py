@@ -5,6 +5,7 @@
   python tools/ci_archive.py build <group> --out DIR [--tier T] <crate[+features]>...
   python tools/ci_archive.py run   <group> <k>/<n> --dir DIR [--tier T]
   python tools/ci_archive.py plan  <group> <k>/<n> --dir DIR [--tier T]
+  python tools/ci_archive.py matrix <full: true|false>   GitHub outputs builds= and tests= for ci.yml
 
 `build` runs, per crate and with that crate's own features (as its own CI job did before),
 `cargo test -p <crate> --no-run`, the build of every other target, the doctests and, for ddc-cli,
@@ -35,6 +36,15 @@ CRATE_MIN = {
     "ddc-io": 12.5, "ddc-model": 10.4, "ddc-script": 6.6, "ddc-geom": 4.3, "ddc-render": 3.7,
     "ddc-cli": 2.4, "ddc-ai": 1.4, "ddc-fem": 1.3, "ddc-ui": 1.2, "ddc-bridge-proto": 1.1,
 }
+# group: (build job title, crates for `build`, shards); `<crate>!` runs in the build job
+GROUPS = {
+    "app": ("test ddc-cli and build ddc-app", "ddc-app ddc-cli!", 6),
+    # link adds the elements.parquet writer and the contract check to the run of ddc-io
+    "libs": ("build libs", "ddc-io+link ddc-render ddc-ui ddc-ai ddc-script bigfile-bench", 2),
+    # pure logic: the gate runs them on ubuntu only, the full tier on every OS
+    "libs-any": ("build os-agnostic libs", "ddc-bridge-proto ddc-model ddc-geom ddc-solver ddc-ops ddc-fem ddc-calc ddc-link", 2),
+}
+WIN, LINUX = "windows-latest", "ubuntu-latest"
 LIB_KINDS = {"lib", "rlib", "cdylib", "staticlib", "dylib", "proc-macro"}
 
 
@@ -251,6 +261,18 @@ def run(group, k, n, d, tier, mode):
     return 1 if red else 0
 
 
+def matrix(full):
+    builds, tests = [], []
+    for os_ in (WIN, LINUX):
+        for g, (title, crates, n) in GROUPS.items():
+            if not full and (os_ == LINUX) != (g == "libs-any"):
+                continue
+            builds.append({"os": os_, "name": g, "title": title, "crates": crates})
+            label = "ddc-app" if g == "app" else g
+            tests += [{"os": os_, "crate": label, "group": g, "shard": f"{k}/{n}"} for k in range(1, n + 1)]
+    return builds, tests
+
+
 def opt(argv, name, default=None):
     if name in argv:
         i = argv.index(name)
@@ -268,6 +290,11 @@ def main(argv):
     if tier not in ci_tiers.TIERS:
         sys.exit(f"ci_archive: bad tier {tier!r}")
     out, d = opt(argv, "--out"), opt(argv, "--dir")
+    if len(argv) == 3 and argv[1] == "matrix":
+        builds, tests = matrix(argv[2] == "true")
+        print("builds=" + json.dumps(builds))
+        print("tests=" + json.dumps(tests))
+        return 0
     if len(argv) >= 4 and argv[1] == "build" and out:
         return build(argv[2], out, tier, argv[3:])
     if len(argv) == 4 and argv[1] in ("run", "plan") and d:
