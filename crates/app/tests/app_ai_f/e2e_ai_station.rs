@@ -41,7 +41,9 @@ fn a_deep_station_is_planned_on_new_levels_and_applied() {
     assert!(scalar(&ed, "SELECT min(elevation) FROM level") < -12.0);
     assert_eq!(count(&ed.model, "wall") as usize, g.walls.len());
     assert_eq!(count(&ed.model, "slab") as usize, g.slabs.len());
-    assert_eq!(count(&ed.model, "shaft") as usize, g.shafts.len());
+    // a stair made by the AI opens the floor over it like the hand tool: its wells come on top of the plan's shafts
+    let wells = scalar(&ed, "SELECT count(*) FROM prop WHERE kind='stair_well' AND key='stair'") as usize;
+    assert_eq!(count(&ed.model, "shaft") as usize, g.shafts.len() + wells);
     assert_eq!(count(&ed.model, "stair") as usize, g.stairs.len());
     assert_eq!(count(&ed.model, "col") as usize, g.columns.len());
     assert_eq!(count(&ed.model, "room") as usize, g.rooms.len());
