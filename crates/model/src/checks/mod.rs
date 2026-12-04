@@ -27,6 +27,7 @@ mod rule_tests;
 mod norm_project;
 pub mod norm_kinds;
 pub mod norm_pack;
+pub mod norm_types;
 #[cfg(test)]
 mod norm_pack_tests;
 mod rule_cases;

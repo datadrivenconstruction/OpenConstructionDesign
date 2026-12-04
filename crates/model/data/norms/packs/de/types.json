@@ -1,0 +1,629 @@
+{
+ "types": [
+  {
+   "id": "de.wall.ext-brick-etics",
+   "kind": "wall",
+   "name": "Exterior wall, brick with external insulation",
+   "source": "typical-practice",
+   "basis": "Masonry with external composite insulation system",
+   "verified": false,
+   "confidence": "low",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "layers": [
+    {
+     "material": "Render",
+     "thickness": 0.005
+    },
+    {
+     "material": "Insulation, EPS",
+     "thickness": 0.16
+    },
+    {
+     "material": "Clay brick",
+     "thickness": 0.175
+    },
+    {
+     "material": "Gypsum plaster",
+     "thickness": 0.015
+    }
+   ]
+  },
+  {
+   "id": "de.wall.ext-monolithic-365",
+   "kind": "wall",
+   "name": "Exterior wall, monolithic clay block 36.5 cm",
+   "source": "typical-practice",
+   "basis": "Single-leaf insulated clay block, 365 mm",
+   "verified": false,
+   "confidence": "low",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "layers": [
+    {
+     "material": "Lime-cement render",
+     "thickness": 0.02
+    },
+    {
+     "material": "Clay block, insulated",
+     "thickness": 0.365
+    },
+    {
+     "material": "Gypsum plaster",
+     "thickness": 0.015
+    }
+   ]
+  },
+  {
+   "id": "de.wall.int-masonry-115",
+   "kind": "wall",
+   "name": "Interior wall, masonry 11.5 cm",
+   "source": "typical-practice",
+   "basis": "Non-load-bearing partition, 115 mm block",
+   "verified": false,
+   "confidence": "medium",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "layers": [
+    {
+     "material": "Gypsum plaster",
+     "thickness": 0.01
+    },
+    {
+     "material": "Calcium silicate block",
+     "thickness": 0.115
+    },
+    {
+     "material": "Gypsum plaster",
+     "thickness": 0.01
+    }
+   ]
+  },
+  {
+   "id": "de.slab.rc-floor-200",
+   "kind": "slab",
+   "name": "Reinforced concrete floor 20 cm, screed",
+   "source": "typical-practice",
+   "basis": "In-situ concrete floor with floating screed",
+   "verified": false,
+   "confidence": "medium",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "layers": [
+    {
+     "material": "Floor finish",
+     "thickness": 0.01
+    },
+    {
+     "material": "Cement screed",
+     "thickness": 0.05
+    },
+    {
+     "material": "Impact sound insulation",
+     "thickness": 0.03
+    },
+    {
+     "material": "Reinforced concrete",
+     "thickness": 0.2
+    }
+   ]
+  },
+  {
+   "id": "de.roof.pitched-rafter",
+   "kind": "roof",
+   "name": "Pitched roof, insulated between and over rafters",
+   "source": "typical-practice",
+   "basis": "Tiled pitched roof with rafter insulation",
+   "verified": false,
+   "confidence": "low",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "layers": [
+    {
+     "material": "Clay roof tiles",
+     "thickness": 0.03
+    },
+    {
+     "material": "Battens",
+     "thickness": 0.06
+    },
+    {
+     "material": "Rafter zone with insulation",
+     "thickness": 0.24
+    },
+    {
+     "material": "Vapour barrier and board",
+     "thickness": 0.0125
+    }
+   ]
+  },
+  {
+   "id": "de.door.885x2010",
+   "kind": "door",
+   "name": "Room door 885 x 2010 mm",
+   "source": "typical-practice",
+   "basis": "Door leaf and wall opening series of the octametric system",
+   "verified": false,
+   "confidence": "low",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "values": {
+    "width": 0.885,
+    "height": 2.01
+   },
+   "orig": {
+    "width": {
+     "value": 885,
+     "unit": "mm"
+    },
+    "height": {
+     "value": 2010,
+     "unit": "mm"
+    }
+   }
+  },
+  {
+   "id": "de.door.1010x2135",
+   "kind": "door",
+   "name": "Entry door 1010 x 2135 mm",
+   "source": "typical-practice",
+   "basis": "Door leaf and wall opening series of the octametric system",
+   "verified": false,
+   "confidence": "low",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "values": {
+    "width": 1.01,
+    "height": 2.135
+   },
+   "orig": {
+    "width": {
+     "value": 1010,
+     "unit": "mm"
+    },
+    "height": {
+     "value": 2135,
+     "unit": "mm"
+    }
+   }
+  },
+  {
+   "id": "de.window.1010x1260",
+   "kind": "window",
+   "name": "Casement window 1010 x 1260 mm",
+   "source": "typical-practice",
+   "basis": "Window series of the octametric system",
+   "verified": false,
+   "confidence": "low",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "values": {
+    "width": 1.01,
+    "height": 1.26,
+    "sill": 0.9
+   },
+   "orig": {
+    "width": {
+     "value": 1010,
+     "unit": "mm"
+    },
+    "height": {
+     "value": 1260,
+     "unit": "mm"
+    },
+    "sill": {
+     "value": 900,
+     "unit": "mm"
+    }
+   }
+  },
+  {
+   "id": "de.window.1260x1385",
+   "kind": "window",
+   "name": "Casement window 1260 x 1385 mm",
+   "source": "typical-practice",
+   "basis": "Window series of the octametric system",
+   "verified": false,
+   "confidence": "low",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "values": {
+    "width": 1.26,
+    "height": 1.385,
+    "sill": 0.9
+   },
+   "orig": {
+    "width": {
+     "value": 1260,
+     "unit": "mm"
+    },
+    "height": {
+     "value": 1385,
+     "unit": "mm"
+    },
+    "sill": {
+     "value": 900,
+     "unit": "mm"
+    }
+   }
+  },
+  {
+   "id": "de.stair.residential",
+   "kind": "stair",
+   "name": "Residential stair",
+   "source": "typical-practice",
+   "basis": "Stair regulation for dwellings: rise up to 19 cm, run from 26 cm; width by state building code",
+   "verified": false,
+   "confidence": "medium",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "values": {
+    "riser_max": 0.19,
+    "going_min": 0.26,
+    "width_min": 1.0
+   },
+   "orig": {
+    "riser_max": {
+     "value": 190,
+     "unit": "mm"
+    },
+    "going_min": {
+     "value": 260,
+     "unit": "mm"
+    },
+    "width_min": {
+     "value": 1000,
+     "unit": "mm"
+    }
+   }
+  },
+  {
+   "id": "de.pipe.steel-15",
+   "kind": "pipe",
+   "name": "Steel pipe DN 15",
+   "source": "typical-practice",
+   "basis": "Steel pipe, nominal diameter DN with its outside diameter",
+   "verified": false,
+   "confidence": "medium",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "designation": "DN 15",
+   "system": "dn",
+   "values": {
+    "od": 0.0213
+   },
+   "orig": {
+    "od": {
+     "value": 21.3,
+     "unit": "mm"
+    }
+   }
+  },
+  {
+   "id": "de.pipe.steel-25",
+   "kind": "pipe",
+   "name": "Steel pipe DN 25",
+   "source": "typical-practice",
+   "basis": "Steel pipe, nominal diameter DN with its outside diameter",
+   "verified": false,
+   "confidence": "medium",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "designation": "DN 25",
+   "system": "dn",
+   "values": {
+    "od": 0.0337
+   },
+   "orig": {
+    "od": {
+     "value": 33.7,
+     "unit": "mm"
+    }
+   }
+  },
+  {
+   "id": "de.pipe.steel-50",
+   "kind": "pipe",
+   "name": "Steel pipe DN 50",
+   "source": "typical-practice",
+   "basis": "Steel pipe, nominal diameter DN with its outside diameter",
+   "verified": false,
+   "confidence": "medium",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "designation": "DN 50",
+   "system": "dn",
+   "values": {
+    "od": 0.0603
+   },
+   "orig": {
+    "od": {
+     "value": 60.3,
+     "unit": "mm"
+    }
+   }
+  },
+  {
+   "id": "de.pipe.steel-100",
+   "kind": "pipe",
+   "name": "Steel pipe DN 100",
+   "source": "typical-practice",
+   "basis": "Steel pipe, nominal diameter DN with its outside diameter",
+   "verified": false,
+   "confidence": "medium",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "designation": "DN 100",
+   "system": "dn",
+   "values": {
+    "od": 0.1143
+   },
+   "orig": {
+    "od": {
+     "value": 114.3,
+     "unit": "mm"
+    }
+   }
+  },
+  {
+   "id": "de.pipe.pvc-drain-50",
+   "kind": "pipe",
+   "name": "PVC-U drain pipe 50 mm",
+   "source": "typical-practice",
+   "basis": "PVC-U drain pipe: DN 100 has 110 mm outside diameter",
+   "verified": false,
+   "confidence": "medium",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "designation": "DN 50",
+   "system": "dn",
+   "values": {
+    "od": 0.05
+   },
+   "orig": {
+    "od": {
+     "value": 50,
+     "unit": "mm"
+    }
+   }
+  },
+  {
+   "id": "de.pipe.pvc-drain-110",
+   "kind": "pipe",
+   "name": "PVC-U drain pipe 110 mm",
+   "source": "typical-practice",
+   "basis": "PVC-U drain pipe: DN 100 has 110 mm outside diameter",
+   "verified": false,
+   "confidence": "medium",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "designation": "DN 100",
+   "system": "dn",
+   "values": {
+    "od": 0.11
+   },
+   "orig": {
+    "od": {
+     "value": 110,
+     "unit": "mm"
+    }
+   }
+  },
+  {
+   "id": "de.pipe.pvc-drain-160",
+   "kind": "pipe",
+   "name": "PVC-U drain pipe 160 mm",
+   "source": "typical-practice",
+   "basis": "PVC-U drain pipe: DN 100 has 110 mm outside diameter",
+   "verified": false,
+   "confidence": "medium",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "designation": "DN 150",
+   "system": "dn",
+   "values": {
+    "od": 0.16
+   },
+   "orig": {
+    "od": {
+     "value": 160,
+     "unit": "mm"
+    }
+   }
+  },
+  {
+   "id": "de.pipe.copper-15",
+   "kind": "pipe",
+   "name": "Copper tube 15 mm",
+   "source": "typical-practice",
+   "basis": "Copper tube, outside diameter in mm",
+   "verified": false,
+   "confidence": "medium",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "designation": "15 mm",
+   "system": "metric_od",
+   "values": {
+    "od": 0.015
+   },
+   "orig": {
+    "od": {
+     "value": 15,
+     "unit": "mm"
+    }
+   }
+  },
+  {
+   "id": "de.pipe.copper-22",
+   "kind": "pipe",
+   "name": "Copper tube 22 mm",
+   "source": "typical-practice",
+   "basis": "Copper tube, outside diameter in mm",
+   "verified": false,
+   "confidence": "medium",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "designation": "22 mm",
+   "system": "metric_od",
+   "values": {
+    "od": 0.022
+   },
+   "orig": {
+    "od": {
+     "value": 22,
+     "unit": "mm"
+    }
+   }
+  },
+  {
+   "id": "de.pipe.copper-28",
+   "kind": "pipe",
+   "name": "Copper tube 28 mm",
+   "source": "typical-practice",
+   "basis": "Copper tube, outside diameter in mm",
+   "verified": false,
+   "confidence": "medium",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "designation": "28 mm",
+   "system": "metric_od",
+   "values": {
+    "od": 0.028
+   },
+   "orig": {
+    "od": {
+     "value": 28,
+     "unit": "mm"
+    }
+   }
+  },
+  {
+   "id": "de.duct.round-100",
+   "kind": "duct",
+   "name": "Round duct 100 mm",
+   "source": "typical-practice",
+   "basis": "Preferred round duct series, 100 to 315 mm",
+   "verified": false,
+   "confidence": "medium",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "values": {
+    "diameter": 0.1
+   },
+   "orig": {
+    "diameter": {
+     "value": 100,
+     "unit": "mm"
+    }
+   }
+  },
+  {
+   "id": "de.duct.round-160",
+   "kind": "duct",
+   "name": "Round duct 160 mm",
+   "source": "typical-practice",
+   "basis": "Preferred round duct series, 100 to 315 mm",
+   "verified": false,
+   "confidence": "medium",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "values": {
+    "diameter": 0.16
+   },
+   "orig": {
+    "diameter": {
+     "value": 160,
+     "unit": "mm"
+    }
+   }
+  },
+  {
+   "id": "de.duct.round-250",
+   "kind": "duct",
+   "name": "Round duct 250 mm",
+   "source": "typical-practice",
+   "basis": "Preferred round duct series, 100 to 315 mm",
+   "verified": false,
+   "confidence": "medium",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "values": {
+    "diameter": 0.25
+   },
+   "orig": {
+    "diameter": {
+     "value": 250,
+     "unit": "mm"
+    }
+   }
+  },
+  {
+   "id": "de.duct.round-315",
+   "kind": "duct",
+   "name": "Round duct 315 mm",
+   "source": "typical-practice",
+   "basis": "Preferred round duct series, 100 to 315 mm",
+   "verified": false,
+   "confidence": "medium",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "values": {
+    "diameter": 0.315
+   },
+   "orig": {
+    "diameter": {
+     "value": 315,
+     "unit": "mm"
+    }
+   }
+  },
+  {
+   "id": "de.duct.rect-300x200",
+   "kind": "duct",
+   "name": "Rectangular duct 300 x 200 mm",
+   "source": "typical-practice",
+   "basis": "Rectangular duct sizes in 50 mm steps",
+   "verified": false,
+   "confidence": "low",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "values": {
+    "width": 0.3,
+    "height": 0.2
+   },
+   "orig": {
+    "width": {
+     "value": 300,
+     "unit": "mm"
+    },
+    "height": {
+     "value": 200,
+     "unit": "mm"
+    }
+   }
+  },
+  {
+   "id": "de.duct.rect-400x200",
+   "kind": "duct",
+   "name": "Rectangular duct 400 x 200 mm",
+   "source": "typical-practice",
+   "basis": "Rectangular duct sizes in 50 mm steps",
+   "verified": false,
+   "confidence": "low",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "values": {
+    "width": 0.4,
+    "height": 0.2
+   },
+   "orig": {
+    "width": {
+     "value": 400,
+     "unit": "mm"
+    },
+    "height": {
+     "value": 200,
+     "unit": "mm"
+    }
+   }
+  },
+  {
+   "id": "de.duct.rect-600x300",
+   "kind": "duct",
+   "name": "Rectangular duct 600 x 300 mm",
+   "source": "typical-practice",
+   "basis": "Rectangular duct sizes in 50 mm steps",
+   "verified": false,
+   "confidence": "low",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "values": {
+    "width": 0.6,
+    "height": 0.3
+   },
+   "orig": {
+    "width": {
+     "value": 600,
+     "unit": "mm"
+    },
+    "height": {
+     "value": 300,
+     "unit": "mm"
+    }
+   }
+  }
+ ]
+}

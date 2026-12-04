@@ -176,7 +176,7 @@ pub(crate) fn packs() -> &'static PackSet {
 }
 
 /// A shipped pack, resolved once; there are few and they never change.
-fn pack(id: &str) -> Option<&'static NormPack> {
+pub(crate) fn pack(id: &str) -> Option<&'static NormPack> {
     static R: Mutex<BTreeMap<String, &'static NormPack>> = Mutex::new(BTreeMap::new());
     let mut r = R.lock().unwrap_or_else(|e| e.into_inner());
     if let Some(p) = r.get(id) {

@@ -406,7 +406,7 @@ pub fn countries() -> Vec<String> {
 }
 
 /// The norm pack that judges a country: its own, else that of its nearest layer.
-fn pack_of(country: &str) -> String {
+pub(crate) fn pack_of(country: &str) -> String {
     let set = hvac::packs();
     hvac::chain(country).into_iter().find(|id| set.has(id)).unwrap_or_else(|| hvac::DEFAULT.into())
 }

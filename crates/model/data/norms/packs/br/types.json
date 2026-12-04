@@ -1,0 +1,596 @@
+{
+ "types": [
+  {
+   "id": "br.wall.ceramic-block-14",
+   "kind": "wall",
+   "name": "Exterior wall, ceramic block 14 cm, plastered",
+   "source": "typical-practice",
+   "basis": "Hollow ceramic block 14 cm with render both sides",
+   "verified": false,
+   "confidence": "low",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "layers": [
+    {
+     "material": "Render",
+     "thickness": 0.02
+    },
+    {
+     "material": "Ceramic block",
+     "thickness": 0.14
+    },
+    {
+     "material": "Plaster",
+     "thickness": 0.02
+    }
+   ]
+  },
+  {
+   "id": "br.wall.ceramic-block-9",
+   "kind": "wall",
+   "name": "Interior wall, ceramic block 9 cm, plastered",
+   "source": "typical-practice",
+   "basis": "Hollow ceramic block 9 cm",
+   "verified": false,
+   "confidence": "low",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "layers": [
+    {
+     "material": "Plaster",
+     "thickness": 0.015
+    },
+    {
+     "material": "Ceramic block",
+     "thickness": 0.09
+    },
+    {
+     "material": "Plaster",
+     "thickness": 0.015
+    }
+   ]
+  },
+  {
+   "id": "br.wall.concrete-block-14",
+   "kind": "wall",
+   "name": "Concrete block wall 14 cm, plastered",
+   "source": "typical-practice",
+   "basis": "Structural concrete block 14 x 19 x 39 cm",
+   "verified": false,
+   "confidence": "low",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "layers": [
+    {
+     "material": "Render",
+     "thickness": 0.02
+    },
+    {
+     "material": "Concrete block",
+     "thickness": 0.14
+    },
+    {
+     "material": "Plaster",
+     "thickness": 0.015
+    }
+   ]
+  },
+  {
+   "id": "br.slab.precast-lajota-12",
+   "kind": "slab",
+   "name": "Precast joist and tile slab 12 cm",
+   "source": "typical-practice",
+   "basis": "Precast joists with ceramic filler blocks and concrete topping",
+   "verified": false,
+   "confidence": "low",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "layers": [
+    {
+     "material": "Floor finish",
+     "thickness": 0.01
+    },
+    {
+     "material": "Screed",
+     "thickness": 0.04
+    },
+    {
+     "material": "Ceramic filler and topping",
+     "thickness": 0.12
+    },
+    {
+     "material": "Plaster",
+     "thickness": 0.015
+    }
+   ]
+  },
+  {
+   "id": "br.roof.ceramic-tile-timber",
+   "kind": "roof",
+   "name": "Ceramic tile roof on timber structure",
+   "source": "typical-practice",
+   "basis": "Ceramic tiles on timber battens and rafters",
+   "verified": false,
+   "confidence": "low",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "layers": [
+    {
+     "material": "Ceramic tiles",
+     "thickness": 0.02
+    },
+    {
+     "material": "Battens and rafters",
+     "thickness": 0.15
+    }
+   ]
+  },
+  {
+   "id": "br.door.800x2100",
+   "kind": "door",
+   "name": "Room door 800 x 2100 mm",
+   "source": "typical-practice",
+   "basis": "Door leaf 800 x 2100 mm, the usual size",
+   "verified": false,
+   "confidence": "low",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "values": {
+    "width": 0.8,
+    "height": 2.1
+   },
+   "orig": {
+    "width": {
+     "value": 800,
+     "unit": "mm"
+    },
+    "height": {
+     "value": 2100,
+     "unit": "mm"
+    }
+   }
+  },
+  {
+   "id": "br.door.900x2100",
+   "kind": "door",
+   "name": "Entry door 900 x 2100 mm",
+   "source": "typical-practice",
+   "basis": "Door leaf 800 x 2100 mm, the usual size",
+   "verified": false,
+   "confidence": "low",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "values": {
+    "width": 0.9,
+    "height": 2.1
+   },
+   "orig": {
+    "width": {
+     "value": 900,
+     "unit": "mm"
+    },
+    "height": {
+     "value": 2100,
+     "unit": "mm"
+    }
+   }
+  },
+  {
+   "id": "br.window.1200x1000",
+   "kind": "window",
+   "name": "Sliding window 1200 x 1000 mm",
+   "source": "typical-practice",
+   "basis": "Typical window sizes",
+   "verified": false,
+   "confidence": "low",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "values": {
+    "width": 1.2,
+    "height": 1.0,
+    "sill": 1.1
+   },
+   "orig": {
+    "width": {
+     "value": 1200,
+     "unit": "mm"
+    },
+    "height": {
+     "value": 1000,
+     "unit": "mm"
+    },
+    "sill": {
+     "value": 1100,
+     "unit": "mm"
+    }
+   }
+  },
+  {
+   "id": "br.window.1500x1200",
+   "kind": "window",
+   "name": "Sliding window 1500 x 1200 mm",
+   "source": "typical-practice",
+   "basis": "Typical window sizes",
+   "verified": false,
+   "confidence": "low",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "values": {
+    "width": 1.5,
+    "height": 1.2,
+    "sill": 1.0
+   },
+   "orig": {
+    "width": {
+     "value": 1500,
+     "unit": "mm"
+    },
+    "height": {
+     "value": 1200,
+     "unit": "mm"
+    },
+    "sill": {
+     "value": 1000,
+     "unit": "mm"
+    }
+   }
+  },
+  {
+   "id": "br.stair.accessible",
+   "kind": "stair",
+   "name": "Stair, accessibility standard",
+   "source": "typical-practice",
+   "basis": "Accessibility standard: riser 160 to 180 mm, tread 280 to 320 mm",
+   "verified": false,
+   "confidence": "medium",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "values": {
+    "riser_max": 0.18,
+    "going_min": 0.28,
+    "width_min": 1.2
+   },
+   "orig": {
+    "riser_max": {
+     "value": 180,
+     "unit": "mm"
+    },
+    "going_min": {
+     "value": 280,
+     "unit": "mm"
+    },
+    "width_min": {
+     "value": 1200,
+     "unit": "mm"
+    }
+   }
+  },
+  {
+   "id": "br.pipe.pvc-water-20",
+   "kind": "pipe",
+   "name": "PVC water pipe 20 mm",
+   "source": "typical-practice",
+   "basis": "Solvent-weld PVC water pipe, outside diameter in mm",
+   "verified": false,
+   "confidence": "medium",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "designation": "20 mm",
+   "system": "metric_od",
+   "values": {
+    "od": 0.02
+   },
+   "orig": {
+    "od": {
+     "value": 20,
+     "unit": "mm"
+    }
+   }
+  },
+  {
+   "id": "br.pipe.pvc-water-25",
+   "kind": "pipe",
+   "name": "PVC water pipe 25 mm",
+   "source": "typical-practice",
+   "basis": "Solvent-weld PVC water pipe, outside diameter in mm",
+   "verified": false,
+   "confidence": "medium",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "designation": "25 mm",
+   "system": "metric_od",
+   "values": {
+    "od": 0.025
+   },
+   "orig": {
+    "od": {
+     "value": 25,
+     "unit": "mm"
+    }
+   }
+  },
+  {
+   "id": "br.pipe.pvc-water-32",
+   "kind": "pipe",
+   "name": "PVC water pipe 32 mm",
+   "source": "typical-practice",
+   "basis": "Solvent-weld PVC water pipe, outside diameter in mm",
+   "verified": false,
+   "confidence": "medium",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "designation": "32 mm",
+   "system": "metric_od",
+   "values": {
+    "od": 0.032
+   },
+   "orig": {
+    "od": {
+     "value": 32,
+     "unit": "mm"
+    }
+   }
+  },
+  {
+   "id": "br.pipe.pvc-water-40",
+   "kind": "pipe",
+   "name": "PVC water pipe 40 mm",
+   "source": "typical-practice",
+   "basis": "Solvent-weld PVC water pipe, outside diameter in mm",
+   "verified": false,
+   "confidence": "medium",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "designation": "40 mm",
+   "system": "metric_od",
+   "values": {
+    "od": 0.04
+   },
+   "orig": {
+    "od": {
+     "value": 40,
+     "unit": "mm"
+    }
+   }
+  },
+  {
+   "id": "br.pipe.pvc-water-50",
+   "kind": "pipe",
+   "name": "PVC water pipe 50 mm",
+   "source": "typical-practice",
+   "basis": "Solvent-weld PVC water pipe, outside diameter in mm",
+   "verified": false,
+   "confidence": "medium",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "designation": "50 mm",
+   "system": "metric_od",
+   "values": {
+    "od": 0.05
+   },
+   "orig": {
+    "od": {
+     "value": 50,
+     "unit": "mm"
+    }
+   }
+  },
+  {
+   "id": "br.pipe.pvc-water-60",
+   "kind": "pipe",
+   "name": "PVC water pipe 60 mm",
+   "source": "typical-practice",
+   "basis": "Solvent-weld PVC water pipe, outside diameter in mm",
+   "verified": false,
+   "confidence": "medium",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "designation": "60 mm",
+   "system": "metric_od",
+   "values": {
+    "od": 0.06
+   },
+   "orig": {
+    "od": {
+     "value": 60,
+     "unit": "mm"
+    }
+   }
+  },
+  {
+   "id": "br.pipe.pvc-sewer-50",
+   "kind": "pipe",
+   "name": "PVC sewer pipe DN 50",
+   "source": "typical-practice",
+   "basis": "PVC sewer pipe: DN 100 has 110 mm outside diameter",
+   "verified": false,
+   "confidence": "medium",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "designation": "DN 50",
+   "system": "dn",
+   "values": {
+    "od": 0.05
+   },
+   "orig": {
+    "od": {
+     "value": 50,
+     "unit": "mm"
+    }
+   }
+  },
+  {
+   "id": "br.pipe.pvc-sewer-75",
+   "kind": "pipe",
+   "name": "PVC sewer pipe DN 75",
+   "source": "typical-practice",
+   "basis": "PVC sewer pipe: DN 100 has 110 mm outside diameter",
+   "verified": false,
+   "confidence": "medium",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "designation": "DN 75",
+   "system": "dn",
+   "values": {
+    "od": 0.075
+   },
+   "orig": {
+    "od": {
+     "value": 75,
+     "unit": "mm"
+    }
+   }
+  },
+  {
+   "id": "br.pipe.pvc-sewer-100",
+   "kind": "pipe",
+   "name": "PVC sewer pipe DN 100",
+   "source": "typical-practice",
+   "basis": "PVC sewer pipe: DN 100 has 110 mm outside diameter",
+   "verified": false,
+   "confidence": "medium",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "designation": "DN 100",
+   "system": "dn",
+   "values": {
+    "od": 0.11
+   },
+   "orig": {
+    "od": {
+     "value": 110,
+     "unit": "mm"
+    }
+   }
+  },
+  {
+   "id": "br.duct.round-100",
+   "kind": "duct",
+   "name": "Round duct 100 mm",
+   "source": "typical-practice",
+   "basis": "Preferred round duct series, 100 to 315 mm",
+   "verified": false,
+   "confidence": "medium",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "values": {
+    "diameter": 0.1
+   },
+   "orig": {
+    "diameter": {
+     "value": 100,
+     "unit": "mm"
+    }
+   }
+  },
+  {
+   "id": "br.duct.round-160",
+   "kind": "duct",
+   "name": "Round duct 160 mm",
+   "source": "typical-practice",
+   "basis": "Preferred round duct series, 100 to 315 mm",
+   "verified": false,
+   "confidence": "medium",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "values": {
+    "diameter": 0.16
+   },
+   "orig": {
+    "diameter": {
+     "value": 160,
+     "unit": "mm"
+    }
+   }
+  },
+  {
+   "id": "br.duct.round-250",
+   "kind": "duct",
+   "name": "Round duct 250 mm",
+   "source": "typical-practice",
+   "basis": "Preferred round duct series, 100 to 315 mm",
+   "verified": false,
+   "confidence": "medium",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "values": {
+    "diameter": 0.25
+   },
+   "orig": {
+    "diameter": {
+     "value": 250,
+     "unit": "mm"
+    }
+   }
+  },
+  {
+   "id": "br.duct.round-315",
+   "kind": "duct",
+   "name": "Round duct 315 mm",
+   "source": "typical-practice",
+   "basis": "Preferred round duct series, 100 to 315 mm",
+   "verified": false,
+   "confidence": "medium",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "values": {
+    "diameter": 0.315
+   },
+   "orig": {
+    "diameter": {
+     "value": 315,
+     "unit": "mm"
+    }
+   }
+  },
+  {
+   "id": "br.duct.rect-300x200",
+   "kind": "duct",
+   "name": "Rectangular duct 300 x 200 mm",
+   "source": "typical-practice",
+   "basis": "Rectangular duct sizes in 50 mm steps",
+   "verified": false,
+   "confidence": "low",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "values": {
+    "width": 0.3,
+    "height": 0.2
+   },
+   "orig": {
+    "width": {
+     "value": 300,
+     "unit": "mm"
+    },
+    "height": {
+     "value": 200,
+     "unit": "mm"
+    }
+   }
+  },
+  {
+   "id": "br.duct.rect-400x200",
+   "kind": "duct",
+   "name": "Rectangular duct 400 x 200 mm",
+   "source": "typical-practice",
+   "basis": "Rectangular duct sizes in 50 mm steps",
+   "verified": false,
+   "confidence": "low",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "values": {
+    "width": 0.4,
+    "height": 0.2
+   },
+   "orig": {
+    "width": {
+     "value": 400,
+     "unit": "mm"
+    },
+    "height": {
+     "value": 200,
+     "unit": "mm"
+    }
+   }
+  },
+  {
+   "id": "br.duct.rect-600x300",
+   "kind": "duct",
+   "name": "Rectangular duct 600 x 300 mm",
+   "source": "typical-practice",
+   "basis": "Rectangular duct sizes in 50 mm steps",
+   "verified": false,
+   "confidence": "low",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "values": {
+    "width": 0.6,
+    "height": 0.3
+   },
+   "orig": {
+    "width": {
+     "value": 600,
+     "unit": "mm"
+    },
+    "height": {
+     "value": 300,
+     "unit": "mm"
+    }
+   }
+  }
+ ]
+}

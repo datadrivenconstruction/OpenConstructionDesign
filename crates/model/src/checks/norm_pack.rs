@@ -123,7 +123,7 @@ pub fn display_value(si: f64, unit: &str, system: &str) -> (f64, &'static str) {
 }
 
 /// `None` when `orig` (`{value, unit}` as the source states it) converts to `si` in `unit`.
-fn orig_problem(orig: &J, si: &J, unit: &str) -> Option<String> {
+pub(super) fn orig_problem(orig: &J, si: &J, unit: &str) -> Option<String> {
     let ou = orig["unit"].as_str().unwrap_or("");
     let Some((to, k)) = si_of(ou) else {
         return Some(format!("orig: unknown unit {ou:?}"));
@@ -386,6 +386,8 @@ pub struct NormPack {
     pub rules: Vec<PackRule>,
     pub programmes: Vec<Programme>,
     pub assemblies: Vec<J>,
+    /// Type library of the country: typical build-ups, sizes and norms, each with its source.
+    pub types: Vec<super::norm_types::LibType>,
     pub dims: Vec<DimItem>,
     pub drawing: J,
     /// Room kind -> names that mean it, lower case.
@@ -504,6 +506,7 @@ struct Layer {
     rules: Vec<J>,
     programmes: Vec<J>,
     assemblies: Vec<J>,
+    types: Vec<J>,
     dims: Vec<J>,
     drawing: J,
     vocab: J,
@@ -540,10 +543,12 @@ pub const EMBEDDED: &[(&str, &str)] = packs![
     "au/pack.json",
     "au/rules/norms.json",
     "au/sources.json",
+    "au/types.json",
     "br/dims.json",
     "br/pack.json",
     "br/rules/norms.json",
     "br/sources.json",
+    "br/types.json",
     "ca/dims.json",
     "ca/pack.json",
     "ca/rules/norms.json",
@@ -562,6 +567,7 @@ pub const EMBEDDED: &[(&str, &str)] = packs![
     "de/programme/office.json",
     "de/rules/norms.json",
     "de/sources.json",
+    "de/types.json",
     "de/vocab.json",
     "es-ct/dims.json",
     "es-ct/pack.json",
@@ -604,6 +610,7 @@ pub const EMBEDDED: &[(&str, &str)] = packs![
     "in/pack.json",
     "in/rules/norms.json",
     "in/sources.json",
+    "in/types.json",
     "it/dims.json",
     "it/pack.json",
     "it/rules/norms.json",
@@ -612,6 +619,7 @@ pub const EMBEDDED: &[(&str, &str)] = packs![
     "jp/pack.json",
     "jp/rules/norms.json",
     "jp/sources.json",
+    "jp/types.json",
     "kr/dims.json",
     "kr/pack.json",
     "kr/rules/norms.json",
@@ -672,6 +680,7 @@ pub const EMBEDDED: &[(&str, &str)] = packs![
     "uk/programme/office.json",
     "uk/rules/norms.json",
     "uk/sources.json",
+    "uk/types.json",
     "uk/vocab.json",
     "us/dims.json",
     "us/pack.json",
@@ -679,6 +688,7 @@ pub const EMBEDDED: &[(&str, &str)] = packs![
     "us/programme/office.json",
     "us/rules/norms.json",
     "us/sources.json",
+    "us/types.json",
     "us/vocab.json",
     "vn/dims.json",
     "vn/pack.json",
@@ -688,6 +698,7 @@ pub const EMBEDDED: &[(&str, &str)] = packs![
     "za/pack.json",
     "za/rules/norms.json",
     "za/sources.json",
+    "za/types.json",
 ];
 
 fn list(v: &J, key: &str) -> Vec<J> {
@@ -771,6 +782,7 @@ impl PackSet {
                 "pack.json" => l.meta = v,
                 "sources.json" => l.sources = list(&v, "sources"),
                 "assemblies.json" => l.assemblies = list(&v, "assemblies"),
+                "types.json" => l.types = list(&v, "types"),
                 "dims.json" => l.dims = list(&v, "items"),
                 "drawing.json" => l.drawing = v["drawing"].clone(),
                 "vocab.json" => l.vocab = v,
@@ -849,6 +861,7 @@ impl PackSet {
         let mut rules: Vec<(String, J)> = vec![];
         let mut programmes: Vec<(String, J)> = vec![];
         let mut assemblies: Vec<(String, J)> = vec![];
+        let mut types: Vec<(String, J)> = vec![];
         let mut dims: Vec<(String, J)> = vec![];
         let mut drawing = J::Object(Map::new());
         let mut room_kinds: BTreeMap<String, Vec<String>> = BTreeMap::new();
@@ -866,6 +879,7 @@ impl PackSet {
             merge_by(&mut rules, &l.rules, "id", &tag);
             merge_by(&mut programmes, &l.programmes, "typology", &tag);
             merge_by(&mut assemblies, &l.assemblies, "id", &tag);
+            merge_by(&mut types, &l.types, "id", &tag);
             merge_by(&mut dims, &l.dims, "key", &tag);
             if let Some(m) = l.vocab["room_kinds"].as_object() {
                 for (k, names) in m {
@@ -982,6 +996,17 @@ impl PackSet {
                 problems.push(format!("{}: assembly {aid}: source {src:?} is not in sources", s(v, "_pack")));
             }
         }
+        let mut out_types = vec![];
+        for (tid, v) in &types {
+            if v["disabled"].as_bool() == Some(true) {
+                continue;
+            }
+            let src = s(v, "source");
+            if !has_source(&src) {
+                problems.push(format!("{}: type {tid}: source {src:?} is not in sources", s(v, "_pack")));
+            }
+            out_types.push(super::norm_types::lib_type(v));
+        }
         if !problems.is_empty() {
             return Err(fail(problems));
         }
@@ -997,6 +1022,7 @@ impl PackSet {
             rules: out_rules,
             programmes: out_prog,
             assemblies: assemblies.into_iter().map(|(_, v)| v).collect(),
+            types: out_types,
             dims: out_dims,
             drawing,
             room_kinds,
@@ -1195,6 +1221,7 @@ fn check_layer(id: &str, l: &Layer) -> Vec<String> {
             }
         }
     }
+    out.extend(super::norm_types::type_problems(id, &l.types));
     for (i, a) in l.assemblies.iter().enumerate() {
         let at = format!("{id}/assemblies.json #{i}");
         need_str(a, "id", &at, &mut out);
