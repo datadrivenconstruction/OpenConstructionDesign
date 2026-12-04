@@ -124,16 +124,18 @@ pub fn reorder_line(line: &str, base_rtl: bool) -> String {
                 out.push_str(seg);
                 continue;
             }
-            // reverse clusters, not code points: a mark must stay after its base letter
-            let mut clusters: Vec<String> = Vec::new();
+            // reverse clusters, not code points. A mark has no width and is drawn where the pen
+            // stands, so it goes before its base letter: after it, it would land on the next letter.
+            let mut clusters: Vec<(char, String)> = Vec::new();
             for c in seg.chars() {
                 match clusters.last_mut() {
-                    Some(last) if is_mark(c) => last.push(c),
-                    _ => clusters.push(mirror(c).to_string()),
+                    Some(last) if is_mark(c) => last.1.push(c),
+                    _ => clusters.push((mirror(c), String::new())),
                 }
             }
-            for cl in clusters.iter().rev() {
-                out.push_str(cl);
+            for (base, marks) in clusters.iter().rev() {
+                out.push_str(marks);
+                out.push(*base);
             }
         }
     }
@@ -246,7 +248,7 @@ pub fn join_painted(ctx: &egui::Context) -> Work {
 fn unjoined_texts(
     layer: egui::LayerId,
     shape: &egui::Shape,
-    editing: Option<egui::Rect>,
+    editing: Option<(egui::Rect, egui::Color32)>,
     path: &mut Vec<usize>,
     work: &mut Work,
     out: &mut Vec<(egui::LayerId, Vec<usize>, std::sync::Arc<egui::text::LayoutJob>)>,
@@ -254,7 +256,8 @@ fn unjoined_texts(
     work.visited += 1;
     match shape {
         egui::Shape::Text(t) => {
-            let in_edit = editing.is_some_and(|c| t.visual_bounding_rect().expand(3.0).contains(c.center()));
+            // the hint of an empty field sits under the caret too, but it is no content: turn it
+            let in_edit = editing.is_some_and(|(c, weak)| t.fallback_color != weak && t.visual_bounding_rect().expand(3.0).contains(c.center()));
             if !in_edit && is_unjoined(&t.galley.job.text) {
                 out.push((layer, path.clone(), t.galley.job.clone()));
             }
@@ -295,9 +298,12 @@ pub fn join_painted_in(ctx: &egui::Context, rtl: bool) -> Work {
     // the text field in use reports itself for the input method; any other focused widget
     // (a pane, a button) is not a field
     // and the text holding its caret is the one being edited
-    let editing = ctx.output(|o| o.ime.as_ref().map(|i| i.cursor_rect));
+    let weak = ctx.style().visuals.weak_text_color();
+    let editing = ctx.output(|o| o.ime.as_ref().map(|i| (i.cursor_rect, weak)));
     let mut layers: Vec<egui::LayerId> = ctx.memory(|m| m.layer_ids().collect());
-    layers.push(egui::LayerId::background());
+    if !layers.contains(&egui::LayerId::background()) {
+        layers.push(egui::LayerId::background());
+    }
     let mut todo: Vec<(egui::LayerId, Vec<usize>, std::sync::Arc<egui::text::LayoutJob>)> = Vec::new();
     let mut path: Vec<usize> = Vec::new();
     ctx.graphics(|g| {
@@ -599,6 +605,58 @@ mod tests {
         let typed = "\u{645}\u{644}\u{641}";
         let got = painted(&[], Some(true), Some(typed));
         assert!(got.contains(&typed.to_owned()), "{got:?}");
+    }
+
+    /// The hint of a focused empty field lies under the caret but is not what is being edited.
+    #[test]
+    fn the_hint_of_a_focused_empty_field_is_joined() {
+        let ctx = egui::Context::default();
+        ctx.set_fonts(crate::theme::font_definitions_for_lang(crate::theme::UiFont::Sans, crate::i18n::Lang::Ar));
+        let hint = "\u{645}\u{644}\u{641}";
+        let mut buf = String::new();
+        let id = egui::Id::new("rtl.hint");
+        let mut seen = Vec::new();
+        for frame in 0..4 {
+            let out = ctx.run(egui::RawInput::default(), |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    ui.add(egui::TextEdit::singleline(&mut buf).id(id).hint_text(hint));
+                });
+                if frame == 1 {
+                    ctx.memory_mut(|m| m.request_focus(id));
+                }
+                join_painted_in(ctx, true);
+            });
+            seen.clear();
+            for c in &out.shapes {
+                if let egui::Shape::Text(t) = &c.shape {
+                    seen.push(t.galley.text().to_owned());
+                }
+            }
+        }
+        assert!(seen.iter().any(|x| is_shaped(x)), "{seen:?}");
+        assert!(!seen.contains(&hint.to_owned()), "{seen:?}");
+    }
+
+    /// A mark is drawn at the pen position and takes no width: it must come right before its base
+    /// letter in drawing order, or it ends up on the neighbour.
+    #[test]
+    fn a_vowel_mark_is_drawn_on_its_own_letter() {
+        let ctx = egui::Context::default();
+        ctx.set_fonts(crate::theme::font_definitions_for_lang(crate::theme::UiFont::Sans, crate::i18n::Lang::Ar));
+        // beh + fatha, teh + damma, seen: logical order
+        let logical = "\u{628}\u{64e}\u{62a}\u{64f}\u{633}";
+        let shown = display_for(logical, true).into_owned();
+        ctx.run(egui::RawInput::default(), |ctx| {
+            let g = ctx.fonts(|f| f.layout_no_wrap(shown.clone(), egui::FontId::proportional(20.0), egui::Color32::WHITE));
+            let gl = &g.rows[0].row.glyphs;
+            for (k, x) in gl.iter().enumerate() {
+                if is_mark(x.chr) {
+                    let base = gl.get(k + 1).expect("a mark is followed by its letter");
+                    assert!(!is_mark(base.chr) && (x.pos.x - base.pos.x).abs() < 0.01, "{shown:?}: mark {:?} at {} base {:?} at {}", x.chr, x.pos.x, base.chr, base.pos.x);
+                }
+            }
+            assert_eq!(gl.iter().filter(|x| is_mark(x.chr)).count(), 2, "{shown:?}");
+        });
     }
 
     #[test]
