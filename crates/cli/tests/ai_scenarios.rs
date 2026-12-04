@@ -285,15 +285,19 @@ fn scripted_scenarios_report() {
         .ok()
         .map(|p| std::fs::OpenOptions::new().create(true).append(true).open(p).unwrap());
     let mut n = 0;
+    let mut all = String::new();
     for (name, steps) in scenarios() {
         let line = run_one(&dir, name, &steps).to_string();
-        println!("SCEN {line}");
+        all.push_str(&format!("SCEN {line}
+"));
         if let Some(f) = sink.as_mut() {
             writeln!(f, "{line}").unwrap();
         }
         n += 1;
     }
     assert!(n >= 10);
+    panic!("PROBE DUMP
+{all}");
 }
 
 /// `ddc tool` on a project: the parsed answer and the saved copy when it was applied.
