@@ -203,6 +203,10 @@ pub mod panel_system;
 pub mod shell_elem;
 pub mod source;
 mod stairs;
+mod stair_well;
+pub use stair_well::StairNorm;
+#[cfg(test)]
+mod stair_well_tests;
 mod stats;
 mod steel_conn;
 mod conn_suggest;

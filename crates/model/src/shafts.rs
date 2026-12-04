@@ -351,7 +351,7 @@ pub(crate) fn regenerate(db: &Connection) -> Result<(), Error> {
 }
 
 /// `id`: the shaft being edited (or a copy's source), whose saved spikes never block it.
-fn check_shaft(db: &Connection, s: &ShaftSpec, id: Option<i64>) -> Result<(), Error> {
+pub(crate) fn check_shaft(db: &Connection, s: &ShaftSpec, id: Option<i64>) -> Result<(), Error> {
     let z0 = elev(db, s.level)? + s.base_offset;
     let z1 = elev(db, s.top_level)? + s.top_offset;
     if !(z0.is_finite() && z1.is_finite() && z1 > z0) {
@@ -417,7 +417,7 @@ pub(crate) fn ceiling_z(db: &Connection, id: i64) -> Result<(f64, f64), Error> {
     Ok((z0, z0 + t))
 }
 
-fn write_shaft(db: &Connection, s: &ShaftSpec, id: Option<i64>) -> Result<i64, Error> {
+pub(crate) fn write_shaft(db: &Connection, s: &ShaftSpec, id: Option<i64>) -> Result<i64, Error> {
     db.execute(
         "INSERT OR REPLACE INTO shaft(id,level,top_level,base_offset,top_offset) VALUES (?1,?2,?3,?4,?5)",
         params![id, s.level, s.top_level, s.base_offset, s.top_offset],
