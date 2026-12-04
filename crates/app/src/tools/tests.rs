@@ -263,6 +263,26 @@ fn stair_needs_level_above_and_counts_risers() {
 }
 
 #[test]
+fn stair_tool_opens_the_floor_over_the_stair_in_the_same_undo_step() {
+    let mut e = ed();
+    let l2 = e.model.add_level("Floor 2", 3.0).unwrap();
+    let layers = [ddc_model::LayerSpec { material: "Concrete".into(), thickness: 0.2 }];
+    let st = e.model.add_slab_type("S200", &layers).unwrap();
+    let ring = vec![(-5.0, -1.0), (5.0, -1.0), (5.0, 9.0), (-5.0, 9.0)];
+    let spec = ddc_model::SlabSpec { level: l2, slab_type: st, offset: 0.0, outer: ring, holes: vec![] };
+    e.model.add_slab(&spec).unwrap();
+    arm(&mut e, Kind::Stair, Lang::En);
+    click(&mut e, 0.0, 0.0);
+    click(&mut e, 0.0, 5.0);
+    assert_eq!(count(&e, "stair"), 1);
+    assert_eq!(count(&e, "shaft"), 1, "the head would meet the floor: its well is cut");
+    e.set_mode(Mode::Select);
+    e.undo();
+    assert_eq!(count(&e, "stair"), 0);
+    assert_eq!(count(&e, "shaft"), 0, "one undo step takes both");
+}
+
+#[test]
 fn railing_path_and_pick_stair() {
     let mut e = ed();
     arm(&mut e, Kind::Railing, Lang::Ru);

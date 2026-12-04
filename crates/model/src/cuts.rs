@@ -168,7 +168,7 @@ fn valid_pieces(p: &[(Vec<V2>, Vec<Vec<V2>>)]) -> bool {
 }
 
 /// Area of region `host` (outer ring + holes) covered by outline `ring`.
-fn overlap(host: &[Vec<V2>], ring: &[V2]) -> f64 {
+pub(crate) fn overlap(host: &[Vec<V2>], ring: &[V2]) -> f64 {
     let pieces = poly::convex_pieces(ring);
     host.iter()
         .enumerate()
