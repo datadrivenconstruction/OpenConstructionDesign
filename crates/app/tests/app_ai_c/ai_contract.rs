@@ -43,6 +43,7 @@ const ELSEWHERE: &[(&str, &str)] = &[
     ("replan_items", "e2e_ai_readset: needs items of an earlier chat turn"),
     ("underlay_trace", "e2e_ai_attach: needs an attached drawing of the chat"),
     ("plan_from_image", "e2e_ai_scenarios: needs an attached picture of the chat"),
+    ("walls_from_underlay", "e2e_ai_attach: walls_from_underlay_follow_the_picked_line_and_its_chain"),
 ];
 
 struct Case {

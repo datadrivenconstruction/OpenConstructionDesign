@@ -557,6 +557,34 @@ impl Model {
         })
     }
 
+    /// Where the label of a room was put by hand; none = the automatic place.
+    pub fn room_label(&self, id: i64) -> Result<Option<(f64, f64)>, Error> {
+        let (x, y): (Option<f64>, Option<f64>) = self
+            .db
+            .query_row("SELECT lx, ly FROM room WHERE id=?1", [id], |r| Ok((r.get(0)?, r.get(1)?)))
+            .map_err(|_| Error::Invalid(format!("no such room {id}")))?;
+        Ok(x.zip(y))
+    }
+
+    /// Puts the label of a room at a point (metres) or back to the automatic place. The point
+    /// may lie outside the room: it does not decide which region the room is.
+    pub fn set_room_label(&mut self, id: i64, at: Option<(f64, f64)>) -> Result<(), Error> {
+        if at.is_some_and(|p| !p.0.is_finite() || !p.1.is_finite()) {
+            return invalid("room label: non-finite point".into());
+        }
+        self.op("room_label", |db| {
+            let inv = Inv::default().restore(db, "room", "id", id)?;
+            let n = db.execute(
+                "UPDATE room SET lx=?2, ly=?3 WHERE id=?1",
+                params![id, at.map(|p| p.0), at.map(|p| p.1)],
+            )?;
+            if n == 0 {
+                return invalid(format!("no such room {id}"));
+            }
+            Ok(((), id, inv))
+        })
+    }
+
     pub fn delete_room(&mut self, id: i64) -> Result<(), Error> {
         self.op("room_delete", |db| {
             let inv = Inv::default().restore(db, "room", "id", id)?;

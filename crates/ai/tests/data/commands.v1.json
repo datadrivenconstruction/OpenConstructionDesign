@@ -4775,6 +4775,171 @@
     },
     {
       "destructive": false,
+      "id": "walls_from_underlay",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "at": {
+            "description": "Points [x, y] near the lines to use, one pick each",
+            "items": {
+              "items": {
+                "type": "number"
+              },
+              "maxItems": 2,
+              "type": "array"
+            },
+            "maxItems": 200,
+            "type": "array"
+          },
+          "chain": {
+            "description": "Take the connected chain of lines from each pick (default false)",
+            "type": "boolean"
+          },
+          "face": {
+            "description": "Put the wall face on the line, on the side of the point, instead of the axis (default false)",
+            "type": "boolean"
+          },
+          "height": {
+            "description": "Wall height, m (default one storey)",
+            "type": "number"
+          },
+          "id": {
+            "description": "Attached dxf, dwg or pdf to take the lines from (attachments_list); left out: the drawings placed under the level",
+            "type": "integer"
+          },
+          "level": {
+            "description": "Level id; the current level when left out",
+            "type": "integer"
+          },
+          "radius": {
+            "description": "How far from a point a line still counts, m (default 0.3)",
+            "type": "number"
+          },
+          "title": {
+            "description": "Item title, shown to the person",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "type": {
+            "description": "Wall type, a reference wall_type:N or a name; the first type when left out",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "why": {
+            "description": "One-sentence reason, for the history",
+            "maxLength": 300,
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "at"
+        ],
+        "type": "object"
+      },
+      "kind": "edit",
+      "read_only": false,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "changes": {
+                "properties": {
+                  "changed": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "created": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "deleted": {
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "created",
+                  "changed",
+                  "deleted"
+                ],
+                "type": "object"
+              },
+              "created": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "item": {
+                "minimum": 1,
+                "type": "integer"
+              },
+              "skipped": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "item",
+              "changes"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Plan: walls on the lines of the drawings placed under a level (the wall-from-line tool, by points instead of clicks). Each point in `at` picks the nearest drawing line within `radius`; `chain` takes the whole connected run of lines from it. The wall axis lies on the line, or with `face` the wall face lies on it, on the side of the point. Lines already under a wall are refused with the wall's id. Draft only: nothing reaches the model before Apply. Metres.",
+      "surface": "all",
+      "text": "api.cmd.walls_from_underlay",
+      "version": 1
+    },
+    {
+      "destructive": false,
       "id": "plan_from_image",
       "input": {
         "additionalProperties": false,

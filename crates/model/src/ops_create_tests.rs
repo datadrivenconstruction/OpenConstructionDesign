@@ -262,6 +262,36 @@ fn create_slab_with_hole() {
     assert_eq!(rings, vec![4, 4]);
 }
 
+fn slab_sloped(fx: &Fx, slope: serde_json::Value) -> Op {
+    let Op::Create { el: NewEl::Slab { level, boundary, offset, ty, mut fields }, slot } =
+        slab(fx, 1, &[(0.0, 0.0), (6.0, 0.0), (6.0, 4.0), (0.0, 4.0)], json!([]))
+    else {
+        unreachable!()
+    };
+    fields.push(Field::new("slope", Value::plain(slope)));
+    Op::Create { slot, el: NewEl::Slab { level, boundary, offset, ty, fields } }
+}
+
+#[test]
+fn create_slab_with_a_slope_stores_it_and_undo_removes_both() {
+    let (mut m, fx) = fixture();
+    let h0 = hash(&m);
+    let r = m.apply_envelope(&one(vec![slab_sloped(&fx, json!([0.0, 0.0, 0.05, 0.0]))])).unwrap();
+    let (_, id) = created(&r, 1);
+    let p = m.slab_slope(id).unwrap().expect("the slope is stored");
+    assert!((p.gx - 0.05).abs() < 1e-9 && p.gy.abs() < 1e-9, "{p:?}");
+    m.undo().unwrap();
+    assert_eq!(hash(&m), h0, "one undo takes the slab and its slope");
+}
+
+#[test]
+fn create_slab_steeper_than_ten_to_one_is_refused_and_leaves_nothing() {
+    let (mut m, fx) = fixture();
+    let s = refused(&mut m, &one(vec![slab_sloped(&fx, json!([0.0, 0.0, 11.0, 0.0]))]), Code::Invalid);
+    assert!(s.contains("steeper"), "{s}");
+    refused(&mut m, &one(vec![slab_sloped(&fx, json!([0.0, 1.0]))]), Code::Invalid);
+}
+
 #[test]
 fn create_slab_bad_input_rejected_unchanged() {
     let (mut m, fx) = fixture();

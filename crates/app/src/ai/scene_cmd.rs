@@ -685,7 +685,7 @@ pub fn scene_of(c: &Core, a: &J, slot0: u32) -> Result<Scene, Vec<Problem>> {
         let outer = ring(s, "polygon", &path, &mut p);
         let offset = number(s, "offset", &path, &mut p).unwrap_or(0.0);
         if let (Some((lv, _)), Some(outer)) = (lv, outer) {
-            items.push(NewElem::Slab { level: lv.id(), stype: None, offset, outer, holes: vec![] });
+            items.push(NewElem::Slab { level: lv.id(), stype: None, offset, outer, holes: vec![], slope: None });
         }
     }
     // rooms, numbered on from what each level holds
@@ -759,7 +759,7 @@ pub fn scene_of(c: &Core, a: &J, slot0: u32) -> Result<Scene, Vec<Problem>> {
                 continue;
             }
         };
-        items.push(NewElem::Roof { level: lv.id(), stype: None, offset, overhang, ring, slope, edges, vault: None, eave: None });
+        items.push(NewElem::Roof { level: lv.id(), stype: None, offset, overhang, ring, slope, edges, edge_overhangs: vec![], vault: None, eave: None });
     }
     // structure
     let st = &a["structure"];
