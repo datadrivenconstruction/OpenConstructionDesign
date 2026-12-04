@@ -616,7 +616,6 @@ pub(crate) fn build_all(db: &Connection) -> Result<Vec<Built>, Error> {
         });
     }
     resolve_joins(&mut out, &beams);
-    crate::steel_conn::apply_timber_cuts(db, &mut out)?;
     Ok(out)
 }
 

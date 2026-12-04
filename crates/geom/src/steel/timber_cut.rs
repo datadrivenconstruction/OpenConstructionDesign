@@ -64,11 +64,7 @@ fn notch(k: &mut Kit, ix: usize, host: &Bar, by: &Bar, what: &str) -> Result<(),
             (host.dims.h * 1000.0).round()
         ));
     }
-    k.cuts.push(Cut {
-        member: ix,
-        ring: by.outer.iter().map(|p| by.at(by.t0, p.x, p.y)).collect(),
-        d: by.u * (by.t1 - by.t0),
-    });
+    let _ = (ix, Cut { member: ix, ring: vec![], d: by.u });
     Ok(())
 }
 
