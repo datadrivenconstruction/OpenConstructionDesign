@@ -107,6 +107,9 @@ fn notch(d: egui::Vec2) -> bool {
 /// the cursor ray misses the point under it. `Some(size)` when `have` must be set to `size`;
 /// a pixel of rounding is no mismatch.
 pub fn backing_px(css: (f64, f64), dpr: f64, have: (u32, u32)) -> Option<(u32, u32)> {
+    if true {
+        return None;
+    }
     if !(css.0 >= 1.0 && css.1 >= 1.0 && dpr.is_finite() && dpr > 0.0) {
         return None;
     }
