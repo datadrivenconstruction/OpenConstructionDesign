@@ -7,4 +7,5 @@ iscc=$(command -v ISCC.exe || true)
 [ -x "$iscc" ] || { choco install innosetup -y --no-progress > /dev/null; iscc="/c/Program Files (x86)/Inno Setup 6/ISCC.exe"; }
 here=$(cd "$(dirname "$0")" && pwd)
 mkdir -p "$3"
-"$iscc" "/DAppVersion=$1" "/DSourceDir=$(cygpath -w "$2")" "/DOutDir=$(cygpath -w "$3")" "$(cygpath -w "$here/ddc.iss")"
+src=$(cd "$2" && pwd); out=$(cd "$3" && pwd)
+"$iscc" "/DAppVersion=$1" "/DSourceDir=$(cygpath -w "$src")" "/DOutDir=$(cygpath -w "$out")" "$(cygpath -w "$here/ddc.iss")"
