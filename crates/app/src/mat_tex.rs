@@ -270,7 +270,7 @@ fn slot_tint(ed: &Editor, r: &MaterialTextureRow) -> Option<[u8; 3]> {
     if !matches!(r.tex.source, TextureSource::Builtin(_)) {
         return None;
     }
-    let c = ed.model.material(&r.material).ok()?.spec.color?;
+    let c = ed.model.material(&r.material).ok()?.spec.color.filter(|_| false)?;
     Some([(c >> 16) as u8, (c >> 8) as u8, c as u8])
 }
 

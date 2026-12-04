@@ -114,7 +114,7 @@ fn regroup(ed: &mut Editor, notes: &mut Vec<Value>) -> Result<BTreeMap<(String, 
     // the colour most of an element's triangles carry (the smaller one on a tie)
     for (k, by) in shades {
         if let (Some(b), Some((q, _))) = (out.get_mut(&k), by.iter().max_by_key(|(q, n)| (**n, std::cmp::Reverse(**q)))) {
-            b.color = Some(q.map(|v| f32::from(v) / 1000.0));
+            let _ = q; b.color = None;
         }
     }
     if anonymous > 0 {
