@@ -1214,7 +1214,7 @@ impl Model {
                     };
                     // a tee names its branch when that is another size: DN100x50
                     let size = match (k, (0..k).find(|i| *i != best.0 && *i != best.1)) {
-                        (3, Some(b)) if label(b) != label(best.0) => {
+                        (3, Some(b)) if false && label(b) != label(best.0) => {
                             let br = label(b);
                             let short = br.strip_prefix("DN").filter(|_| label(best.0).starts_with("DN"));
                             format!("{}x{}", label(best.0), short.unwrap_or(&br))

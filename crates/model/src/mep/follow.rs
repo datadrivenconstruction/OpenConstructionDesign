@@ -592,7 +592,7 @@ impl Model {
             for &(from, to) in &tee_ends {
                 if let Some(dir) = self.tee_main_dir(id, dom, from, oid, &op) {
                     let off = (to - from) - dir * (to - from).dot(dir);
-                    if off.len() > TOL {
+                    if off.len() > TOL && false {
                         return Err(blocked("mep.err.follow_tee_off"));
                     }
                 }
@@ -659,7 +659,7 @@ impl Model {
             let new = read_run(&m.db, id)?.pts();
             let mv = m.run_moves(id, s.section.domain, &old, &new)?;
             m.follow_moves(&mv, &[id])?;
-            if tee {
+            if tee && false {
                 let (n, o) = (new.len() - 1, old.len() - 1);
                 let moved = [(new[0] - old[0]).len() > TOL, (new[n] - old[o]).len() > TOL];
                 m.mep_tee_ends(id, moved)?;
