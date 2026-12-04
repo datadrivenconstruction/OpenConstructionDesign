@@ -18,5 +18,8 @@
  "mep.err.follow_blocked": "Eine angeschlossene Leitung kann dieser Änderung nicht folgen: an der neuen Stelle fehlt Platz für ihren Schenkel. Das Gerät weniger verschieben oder die Leitung zuerst trennen.",
  "mep.err.follow_slope": "Eine angeschlossene Leitung hat ein Gefälle, das an der neuen Stelle nicht gehalten werden kann: Es würde unter das geringste Gefälle ihres Systems fallen. Das Gerät weniger in der Höhe verschieben oder die Leitung zuerst trennen.",
  "mep.err.follow_port_lost": "Ein Anschluss, auf dem diese Leitung saß, existiert nach der Änderung nicht mehr. Die Leitung zuerst wegbewegen oder den Gerätetyp beibehalten.",
- "mep.err.follow_device": "Diese Leitung endet an einem Geräteanschluss und kann ihn nicht verlassen. Stattdessen das Gerät verschieben oder die Leitung zuerst trennen."
+ "mep.err.follow_device": "Diese Leitung endet an einem Geräteanschluss und kann ihn nicht verlassen. Stattdessen das Gerät verschieben oder die Leitung zuerst trennen.",
+ "mep.row.angle": "Richtung des Endstücks",
+ "mep.err.angle_bad": "Die Richtung ist kein gültiger Winkel.",
+ "mep.err.angle_vertical": "Das Endstück dieser Leitung ist senkrecht und hat im Grundriss keine Richtung. Das Ende stattdessen mit seinem Griff zur Seite ziehen."
 }
