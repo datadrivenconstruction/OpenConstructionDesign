@@ -22,7 +22,7 @@
 //!   frames N          passes before each shot     shot out.png    write the frame
 //!   onboard STEP      the first-start wizard on that step (0-based)
 //!   sheet-demo canvas|active|print|props|sets     demo sheets with a title block
-//!   update-demo toast|dialog|news                 a newer release announced
+//!   update-demo toast|dialog|news|card|mark|ask|hidden  a newer release announced, or the question
 //!   open-sheet N      the project's N-th sheet (1-based) in the view area
 //!   error TEXT        an error toast with that text (a literal \n starts its details)
 //!   reset             a fresh editor on the same setup (scenes of one script stay apart)

@@ -1,6 +1,5 @@
 {
  "update_check.up.idle.title": "Se etter oppdateringer",
- "update_check.up.idle.body": "Se om en nyere versjon er tilgjengelig. En sjekk sender bare versjonen, systemet og installasjonstypen.",
  "update_check.up.checking.title": "Ser etter oppdateringer",
  "update_check.up.checking.body": "Dette tar noen sekunder.",
  "update_check.up.current.title": "Du er oppdatert ({v})",

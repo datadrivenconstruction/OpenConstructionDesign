@@ -1,6 +1,5 @@
 {
  "update_check.up.idle.title": "Έλεγχος ενημερώσεων",
- "update_check.up.idle.body": "Δείτε αν υπάρχει νεότερη έκδοση. Ο έλεγχος στέλνει μόνο την έκδοση, το σύστημα και τον τύπο εγκατάστασης.",
  "update_check.up.checking.title": "Έλεγχος για ενημερώσεις",
  "update_check.up.checking.body": "Αυτό διαρκεί λίγα δευτερόλεπτα.",
  "update_check.up.current.title": "Έχετε την τελευταία έκδοση ({v})",

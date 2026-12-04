@@ -1,0 +1,18 @@
+{
+ "update_check.card.title": "Version {v} is available",
+ "update_check.card.nolines": "Open the release page to see what is new.",
+ "update_check.card.download": "Download",
+ "update_check.card.download.name": "Download version {v}",
+ "update_check.card.download.tip": "Opens the release page in your browser. This editor downloads and installs nothing.",
+ "update_check.card.hide": "Hide",
+ "update_check.card.hide.name": "Hide the notice for version {v}",
+ "update_check.card.hide.tip": "Hides this notice until a newer version comes out. You can turn update checks off in Settings.",
+ "update_check.ask.title": "Check for new versions?",
+ "update_check.ask.body": "At every start the editor asks GitHub, at most once a day, whether a newer release exists. The request carries no version, system or project data. Nothing is sent unless you say yes. You can change this in Settings at any time.",
+ "update_check.ask.yes": "Yes, check at every start",
+ "update_check.ask.yes.tip": "Asks GitHub for the latest release when the editor starts (at most once a day).",
+ "update_check.ask.no": "No, never",
+ "update_check.ask.no.tip": "Never connects. Check now stays available in Settings.",
+ "update_check.ask.yes.short": "Yes",
+ "update_check.ask.no.short": "No"
+}

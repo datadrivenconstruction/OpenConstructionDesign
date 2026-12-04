@@ -1,6 +1,5 @@
 {
  "update_check.up.idle.title": "בדוק עדכונים",
- "update_check.up.idle.body": "בדוק אם קיימת גרסה חדשה יותר. הבדיקה שולחת רק את הגרסה, המערכת וסוג ההתקנה.",
  "update_check.up.checking.title": "בודק עדכונים",
  "update_check.up.checking.body": "זה ייקח כמה שניות.",
  "update_check.up.current.title": "הגרסה מעודכנת ({v})",

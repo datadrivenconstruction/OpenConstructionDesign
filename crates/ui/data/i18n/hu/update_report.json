@@ -1,6 +1,5 @@
 {
  "update_check.up.idle.title": "Frissítések keresése",
- "update_check.up.idle.body": "Nézze meg, van-e újabb verzió. Az ellenőrzés csak a verziót, a rendszert és a telepítés típusát küldi el.",
  "update_check.up.checking.title": "Frissítések ellenőrzése",
  "update_check.up.checking.body": "Ez néhány másodpercig tart.",
  "update_check.up.current.title": "A szoftver naprakész ({v})",

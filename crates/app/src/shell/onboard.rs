@@ -136,8 +136,9 @@ pub struct Wizard {
     shown: Option<u8>,
     /// Never opens on its own (screenshots of other screens).
     pub quiet: bool,
-    /// Weekly update checks as answered here; applied only when the wizard is finished, so
-    /// nothing is sent before. None: untouched on a later visit (the setting stays as it is).
+    /// The answer to "Check for new versions?" given here; applied only when the wizard is
+    /// finished, so nothing is sent before. None: not answered (the setting stays as it is and
+    /// the start screen asks later).
     pub updates: Option<bool>,
 }
 
@@ -146,8 +147,8 @@ impl EditorApp {
         self.chrome.onboard.open = true;
         self.chrome.onboard.step = step.min(STEPS - 1);
         self.chrome.onboard.shown = None;
-        // first start: the chooser offers weekly checks, on
-        self.chrome.onboard.updates = (!self.prefs.onboarded).then_some(true);
+        // the question starts unanswered: no consent is implied
+        self.chrome.onboard.updates = None;
         self.settings_open = false;
     }
 
@@ -243,8 +244,7 @@ impl EditorApp {
         self.prefs.onboarded = true;
         if finished {
             if let Some(on) = self.chrome.onboard.updates.take() {
-                use crate::update::{set_freq, Freq};
-                set_freq(if on { Freq::Weekly } else { Freq::Never });
+                crate::update::answer(on);
             }
             let f = self.focus();
             if !f.is_empty() {
@@ -652,13 +652,24 @@ impl EditorApp {
             }
         });
         ui.add_space(space::LG);
-        let mut on = self.chrome.onboard.updates.unwrap_or(crate::update::freq() != crate::update::Freq::Never);
-        let was = on;
-        widgets::toggle(ui, th, &mut on, &c.t("onb.updates"));
-        if on != was {
-            *act = Some(Act::Updates(on));
+        ui.label(th.rich(Role::BodyStrong, &c.t("onb.updates")).color(th.c("text.primary")));
+        ui.add_space(space::XS);
+        let (yes, no) = (c.t("update_check.ask.yes.short"), c.t("update_check.ask.no.short"));
+        // nothing is lit until the question is answered, here or earlier
+        let sel = self
+            .chrome
+            .onboard
+            .updates
+            .map(|y| if y { 0 } else { 1 })
+            .or_else(|| {
+                crate::update::is_answered().then(|| if crate::update::freq() != crate::update::Freq::Never { 0 } else { 1 })
+            })
+            .unwrap_or(usize::MAX);
+        if let Some(i) = widgets::segmented(ui, th, &[yes.as_str(), no.as_str()], sel) {
+            *act = Some(Act::Updates(i == 0));
         }
-        ui.add(egui::Label::new(th.rich(Role::Caption, &c.t("update_check.desc")).color(th.c("text.secondary"))).wrap());
+        ui.add_space(space::XS);
+        ui.add(egui::Label::new(th.rich(Role::Caption, &c.t("update_check.ask.body")).color(th.c("text.secondary"))).wrap());
         ui.add_space(space::LG);
     }
 
