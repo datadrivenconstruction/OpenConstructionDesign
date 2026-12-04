@@ -622,6 +622,9 @@ fn layered_type(
             params![id, pos as i64, m, th],
         )?;
     }
+    if t.roles.iter().any(Option::is_some) {
+        ddc_model::put_layer_roles(db, id, &t.roles)?;
+    }
     Ok(id)
 }
 

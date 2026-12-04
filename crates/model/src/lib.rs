@@ -223,7 +223,7 @@ mod area_std;
 mod finishes;
 mod wall_edit;
 mod zones;
-pub use wall_edit::WallChange;
+pub use wall_edit::{put_layer_roles, WallChange};
 pub mod value_src;
 pub mod value_source;
 pub mod depth;
