@@ -474,13 +474,16 @@ pub(super) fn type_ref(c: &Core, o: &J, table: &str) -> Result<Option<ElRef>, St
     let all = rows::sql_rows(&c.ed.model, &format!("SELECT id, name FROM {table}"), |r| {
         Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?))
     });
-    let hit = all
-        .into_iter()
-        .find(|t| t.1.to_lowercase() == want)
-        .ok_or_else(|| format!("no {table} named {}", fmt::text(s)))?;
+    let mut hits: Vec<i64> = all.into_iter().filter(|t| t.1.to_lowercase() == want).map(|t| t.0).collect();
+    // family types are unique per family only: a name two families share is not guessed
+    if hits.len() > 1 {
+        let refs: Vec<String> = hits.iter().map(|i| format!("{table}:{i}")).collect();
+        return Err(format!("the name {} is used by several types: give one of {}", fmt::text(s), refs.join(", ")));
+    }
+    let hit = hits.pop().ok_or_else(|| format!("no {table} named {}", fmt::text(s)))?;
     Ok(Some(ElRef {
         cat: table.to_string(),
-        id: plan::IdOrNew::Id(hit.0),
+        id: plan::IdOrNew::Id(hit),
     }))
 }
 
@@ -583,7 +586,7 @@ fn new_elem(c: &Core, cat: &str, o: &J) -> Result<NewElem, String> {
         },
         "comp" => NewElem::Comp {
             level,
-            ctype: type_ref(c, o, "comp_type")?.ok_or("type must name a family type")?,
+            ctype: type_ref(c, o, "comp_type")?.ok_or("type must name a family type: a comp_type ref or its name (list_types)")?,
             at: p3(&o["at"], "at")?,
             // degrees, as place, rotate_elements and elem_set take them
             rotation: f(o, "rotation", 0.0)?.to_radians(),
@@ -730,6 +733,7 @@ pub(super) fn create_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Do
     let (slot0, added) = create_raw(c, a, cx)?;
     let n = a["items"].as_array().map_or(0, Vec::len) as u32;
     let done = reply(c, &added);
+    let done = super::field_check::warn(done, norm_cat(word).unwrap_or(word), a);
     let done = read_back(c, done, a, slot0..slot0 + n);
     let table = match norm_cat(word) {
         Some("stair") => "stair",

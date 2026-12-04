@@ -316,9 +316,9 @@ pub(super) fn category_fields(cat: &str) -> Option<J> {
         "door" | "window" => json!({"create": ["wall ref, may be wall:nK", "along: from the wall start", "width", "height", "sill"], "edit": ["width", "height", "sill"], "note": "doors and windows in walls have no types: change sizes or a parameter"}),
         "floor" => json!({"create": ["outer [[x,y],...]", "holes", level, "offset", "type slab_type ref or name"], "edit": ["type", "level", "offset", "outer [[x,y],...] keeps the id and the holes", "holes", "slope"]}),
         "room" => json!({"create": ["point [x,y] inside the room", "name", "number", "height", "kind (office, living, corridor, stair, wc, technical, ...)", level], "edit": ["name", "mark", "height"]}),
-        "column" => json!({"create": ["at [x,y]", "type member_type ref or name", level, "top_level", "base_offset", "top_offset", "rotation in degrees, counter-clockwise", "structural", "top_at [x,y] top point of a slanted (V, raked) column"], "edit": ["parameters, replace_type, own fields: level, top_level, rotation, top_at"]}),
+        "column" => json!({"create": ["at [x,y]", "type member_type ref or name", level, "top_level", "base_offset", "top_offset", "rotation in degrees, counter-clockwise", "structural", "top_at [x,y] top point of a slanted (V, raked) column"], "edit": ["parameters, replace_type, own fields: level, top_level, rotation in degrees, top_at"]}),
         "beam" => json!({"create": ["a [x,y,z]", "b [x,y,z]", "type member_type ref or name", level], "edit": ["parameters, replace_type, own fields: level, a, b, bulge, join_start, join_end"]}),
-        "comp" => json!({"create": ["type comp_type ref", "at [x,y,z]", "rotation in degrees, counter-clockwise", "host wall/floor/ceiling ref", level], "edit": ["parameters, replace_type, own fields: level, at, rotation, mirror"]}),
+        "comp" => json!({"create": ["type comp_type ref or name (list_types shows both; a name two families share needs the ref)", "at [x,y,z]", "rotation in degrees, counter-clockwise", "host wall/floor/ceiling ref", level], "edit": ["parameters, replace_type, own fields: level, at, rotation in degrees, mirror"]}),
         "ceiling" => json!({"create": ["outer", "holes", "height above the level", "type slab_type ref or name", level], "edit": ["parameters, replace_type, own fields: level, outer, holes, height"]}),
         "roof" => json!({"create": ["ring [[x,y],...]", "slope degrees for all edges, none for flat", "overhang", "offset", "type slab_type ref or name", level], "edit": ["parameters, replace_type, own fields: slope in degrees, slopes per edge, ring, overhang, offset, fascia, level"]}),
         "stair" => json!({"create": ["origin [x,y]", "angle in deg", "shape straight|l|u|spiral (l, u: left, first; u: gap; spiral: radius and core in m, turn in deg)", level, "top_level"], "edit": ["parameters, own fields: material, level, top_level, origin, angle in deg, width, tread, max_riser, stair_shape"]}),
@@ -409,6 +409,15 @@ pub(crate) fn row_value(r: &Row, field: &str, level: &dyn Fn(i64) -> String) -> 
     }
 }
 
+/// One cell of a query or page row: the row's own values, and where it stands (`bbox`, `outline`).
+fn cell(m: &ddc_model::Model, r: &Row, field: &str, level: &dyn Fn(i64) -> String) -> J {
+    match field {
+        "bbox" => super::read_geom::bbox(m, r.cat, r.id()).unwrap_or(J::Null),
+        "outline" => super::read_geom::outline(m, r.cat, r.id()).unwrap_or(J::Null),
+        _ => row_value(r, field, level),
+    }
+}
+
 fn columns(fields: &[String]) -> Vec<String> {
     let mut cols: Vec<String> = ["ref", "type", "lvl"]
         .iter()
@@ -452,6 +461,7 @@ fn query_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
         return Err("a filter cannot assign values".to_string());
     }
     let limit = a["limit"].as_u64().map_or(PAGE, |n| (n as usize).min(200));
+    let offset = a["offset"].as_u64().map_or(0, |n| n as usize);
     let fields = str_list(&a["fields"]);
     let levels = level_lookup(c);
     let level = |id: i64| levels.get(&id).cloned().unwrap_or_else(|| id.to_string());
@@ -479,9 +489,10 @@ fn query_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
     let set = c.sets.add_marked(keys, fields.clone(), marks);
     c.sets.note_unasked(set, unasked);
     let cols = columns(&fields);
-    let rows_iter = hits.iter().map(|r| {
+    let model = &c.ed.model;
+    let rows_iter = hits.iter().skip(offset).map(|r| {
         cols.iter()
-            .map(|k| row_value(r, k, &level))
+            .map(|k| cell(model, r, k, &level))
             .collect::<Vec<J>>()
     });
     Ok(fmt::page(
@@ -491,7 +502,7 @@ fn query_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
         Some(&facets),
         &cols,
         rows_iter,
-        0,
+        offset,
         limit,
     )
     .into())
@@ -523,7 +534,7 @@ fn page(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
         .map(|k| match by_key.get(&(k.table(), k.id)) {
             Some(r) => cols
                 .iter()
-                .map(|f| row_value(r, f, &level))
+                .map(|f| cell(&c.ed.model, r, f, &level))
                 .collect::<Vec<J>>(),
             None => vec![json!(k.text()), json!("gone")],
         });
@@ -733,6 +744,13 @@ fn get_element(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
         .map(|n| (n.0.to_string(), fmt::num(n.1)))
         .collect();
     o.put("nums", &J::Object(nums));
+    // where it stands, metres: lets a model check its own work without a picture
+    if let Some(b) = super::read_geom::bbox(&c.ed.model, row.cat, id) {
+        o.put("bbox", &b);
+    }
+    if let Some(l) = super::read_geom::outline(&c.ed.model, row.cat, id) {
+        o.put("outline", &l);
+    }
     let props: Vec<J> = row.props.iter().map(|p| json!([p.0, p.1])).collect();
     o.list("params", &props);
     Ok(o.finish().into())

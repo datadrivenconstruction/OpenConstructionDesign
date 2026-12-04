@@ -137,8 +137,9 @@ fn describe_category() -> Schema {
 fn query_elements() -> Schema {
     obj(vec![
         ("filter", desc("Filter text; numbers in project units, point decimal (1.5). Quote a level in full: level=\"Floor 3\"; a bare level=3 is the third by elevation", str_())),
-        ("fields", opt(arr(str_()))),
+        ("fields", opt(desc("Columns beside ref, type, lvl: name, mark, a number or property; bbox is the box {min, max} in metres and outline the outline of a floor, ceiling or room, to check where it stands", arr(str_())))),
         ("limit", opt(int_range(1, 200))),
+        ("offset", opt(desc("Rows to skip, the number after @ in next: pages the same filter in the CLI and over MCP without a session", int_range(0, 1_000_000)))),
     ])
 }
 
@@ -914,7 +915,7 @@ fn author_scene() -> Schema {
         (
             "families",
             opt(arr_max(
-                obj(vec![("family", str_max(80)), ("level", lv()), ("at", at()), ("rotation", opt(num()))]),
+                obj(vec![("family", str_max(80)), ("level", lv()), ("at", at()), ("rotation", opt(desc("Degrees about z, counter-clockwise", num())))]),
                 400,
             )),
         ),
@@ -1657,7 +1658,7 @@ fn design() -> Schema {
         ("from", int()),
         ("setback", num_in("Inset, m", &fpd::LEVEL_SETBACK)),
         ("offset", opt(desc(format!("[dx, dy] m {}", fpd::LEVEL_OFFSET.range()), arr_max(num(), 2)))),
-        ("rotation", opt(num())),
+        ("rotation", opt(desc("Turn of this level, degrees counter-clockwise", num()))),
     ]);
     obj(vec![
         ("twist", num_in("Footprint: deg per storey", &fpd::TWIST)),
@@ -2333,7 +2334,7 @@ static CATALOG: &[ToolSpec] = &[
     read("list_types", "Types, optionally of one category.", category_only),
     read("list_params", "Parameters, optionally of one category.", category_only),
     read("describe_category", "Fields accepted when creating and editing elements of a category.", describe_category),
-    read("query_elements", "Find elements. Returns totals and facets first, rows after, and a frozen set id usable as a target.", query_elements),
+    read("query_elements", "Find elements. Returns totals and facets first, rows after, and a frozen set id usable as a target.", query_elements).at_version(2),
     read("page", "Next page of a frozen set.", page),
     read(VIEW_SNAPSHOT, "Image of the screen as shown, or of a named pose (level plan, section, compass side, isometric, room interior, exploded levels) taken offscreen, with its world-to-pixel matrix, optional highlighted elements and labelled pixel places.", view_snapshot).at_version(2),
     read(RENDER_PLAN, "Offscreen image of one level's plan (not the screen), with a legend mapping numbered labels to element references and the scale in pixels per metre. Capped in pixels; the reply states the scale actually used.", render_plan),
@@ -3356,6 +3357,41 @@ mod tests {
         let help = (spec("create_elements").input)().to_json().to_string();
         assert!(help.contains("spiral"), "the spiral stair shape is not in the create_elements schema");
         assert!(help.contains("turn in deg"), "the spiral turn is not named");
+    }
+
+    /// Every field of every tool schema that is an angle says degrees: a model that sends radians
+    /// to one tool and degrees to the next draws a rotated house.
+    #[test]
+    fn every_angle_field_of_every_tool_says_degrees() {
+        fn walk(tool: &str, v: &serde_json::Value, bad: &mut Vec<String>, seen: &mut usize) {
+            if let Some(props) = v.get("properties").and_then(|p| p.as_object()) {
+                for (k, p) in props {
+                    let k = k.to_lowercase();
+                    let angle = ["angle", "rotation", "turn", "pitch", "slope", "lean", "tilt", "azimuth", "yaw"].iter().any(|w| k.contains(w));
+                    if angle && !k.ends_with("_pct") {
+                        *seen += 1;
+                        let d = p.get("description").and_then(|d| d.as_str()).unwrap_or("").to_lowercase();
+                        if !(d.contains("deg") || d.contains("percent")) || d.contains("radian") {
+                            bad.push(format!("{tool}.{k}: {d:?}"));
+                        }
+                    }
+                    walk(tool, p, bad, seen);
+                }
+            }
+            for w in ["items", "oneOf", "anyOf"] {
+                match v.get(w) {
+                    Some(serde_json::Value::Array(l)) => l.iter().for_each(|x| walk(tool, x, bad, seen)),
+                    Some(x) => walk(tool, x, bad, seen),
+                    None => {}
+                }
+            }
+        }
+        let (mut bad, mut seen) = (vec![], 0);
+        for t in catalog() {
+            walk(t.name, &(t.input)().to_json(), &mut bad, &mut seen);
+        }
+        assert!(seen >= 10, "the walk found only {seen} angle fields");
+        assert!(bad.is_empty(), "angle fields that do not say degrees: {bad:#?}");
     }
 
     #[test]
