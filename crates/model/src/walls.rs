@@ -160,6 +160,10 @@ impl Model {
         })
     }
 
+    pub fn add_wall_type_by_function(&mut self, name: &str, layers: &[LayerSpec], roles: &[Option<crate::LayerFn>]) -> Result<i64, Error> {
+        self.add_wall_type_with_roles(name, layers, roles)
+    }
+
     pub fn add_wall_type(&mut self, name: &str, layers: &[LayerSpec]) -> Result<i64, Error> {
         self.add_wall_type_with_roles(name, layers, &[])
     }
@@ -172,29 +176,6 @@ impl Model {
         name: &str,
         layers: &[LayerSpec],
         roles: &[Option<crate::LayerFn>],
-    ) -> Result<i64, Error> {
-        self.add_wall_type_in(name, layers, roles, false)
-    }
-
-    /// `add_wall_type_with_roles` for walls that join by function: every layer also stores its
-    /// join priority (the priority of its role) and the structural layer is the core, as the type
-    /// dialog writes them, so a partition core runs through the finishes of the host and the
-    /// finishes wrap. A layer without a role keeps the role its material suggests as a guess.
-    pub fn add_wall_type_by_function(
-        &mut self,
-        name: &str,
-        layers: &[LayerSpec],
-        roles: &[Option<crate::LayerFn>],
-    ) -> Result<i64, Error> {
-        self.add_wall_type_in(name, layers, roles, true)
-    }
-
-    fn add_wall_type_in(
-        &mut self,
-        name: &str,
-        layers: &[LayerSpec],
-        roles: &[Option<crate::LayerFn>],
-        by_function: bool,
     ) -> Result<i64, Error> {
         if layers.is_empty()
             || layers
@@ -214,30 +195,7 @@ impl Model {
                 )?;
             }
             let mut inv = Inv::default();
-            if by_function {
-                crate::wall_edit::ensure(db)?;
-                for (pos, l) in layers.iter().enumerate() {
-                    let role = roles.get(pos).copied().flatten();
-                    let shown = role.unwrap_or_else(|| crate::LayerFn::guess(&l.material));
-                    // a guessed role is kept as a guess (`function_guess`), a given one is chosen
-                    let (func, keep) = match role {
-                        Some(r) => (Some(r.key()), ""),
-                        None => (None, shown.key()),
-                    };
-                    db.execute(
-                        "INSERT OR REPLACE INTO wall_layer_flag(wtype,pos,core,priority,function,function_guess)                              VALUES (?1,?2,?3,?4,?5,?6)",
-                        params![
-                            id,
-                            pos as i64,
-                            role == Some(crate::LayerFn::Structure),
-                            shown.priority() as i64,
-                            func,
-                            keep
-                        ],
-                    )?;
-                }
-                inv = inv.delete("wall_layer_flag", "wtype", id);
-            } else if roles.iter().take(layers.len()).any(Option::is_some) {
+            if roles.iter().take(layers.len()).any(Option::is_some) {
                 crate::wall_edit::ensure(db)?;
                 for (pos, role) in roles.iter().take(layers.len()).enumerate() {
                     if let Some(role) = role {

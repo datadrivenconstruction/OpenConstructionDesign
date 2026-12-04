@@ -304,10 +304,6 @@ fn add_one(m: &mut Model, e: &NewResolved) -> Result<i64, Error> {
             )),
             other => other,
         }),
-        // the AI named layer functions: the type joins by function (core connects, finishes wrap)
-        NewResolved::WallType { name, layers, roles } if roles.iter().any(Option::is_some) => {
-            m.add_wall_type_by_function(name, layers, roles)
-        }
         NewResolved::WallType { name, layers, roles } => {
             m.add_wall_type_with_roles(name, layers, roles)
         }
