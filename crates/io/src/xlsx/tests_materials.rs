@@ -265,7 +265,7 @@ fn material_bad_color_refused_per_cell() {
             g.push(vec![Data::Empty; g[0].len()]);
             let n = g.len() - 1;
             set(g, n, "name", s("Fresh"));
-            set(g, n, H_COLOR, s("#FFFFFF"));
+            set(g, n, H_COLOR, s("blue"));
         }
     });
     let before = ops(&m);
@@ -289,7 +289,7 @@ fn material_bad_color_refused_per_cell() {
     assert!(rep.rejected.iter().any(|x| x.row == glass && x.reason.starts_with("not a colour")));
     let fresh = row_named(&g, "Fresh") as u32 + 1;
     let f = rep.rejected.iter().find(|x| x.row == fresh).expect("new row refused");
-    assert_eq!(f.reason, "creating materials from a workbook is not supported");
+    assert_eq!(f.reason, "not a colour: 'blue' (use #RRGGBB)");
     assert_eq!(m.material("Fresh").unwrap().id, 0, "no material was made");
     // refused cells keep the model value, the good cell of the same row applies
     let now = spec(&m, "concrete");
@@ -650,4 +650,112 @@ fn rowless_material_renamed_says_why() {
     let r = &ru[key];
     assert!(r.chars().any(|c| ('\u{400}'..='\u{4FF}').contains(&c)), "{r}");
     assert_eq!(tpl.matches("{}").count(), r.matches("{}").count(), "{r}");
+}
+
+/// A copy of the export with one more row at the end of the Materials sheet.
+fn with_new_row(m: &Model, tag: &str, cells: &[(&str, Data)]) -> PathBuf {
+    let p = export(m, &format!("{tag}_src"));
+    let q = tmp(&format!("{tag}_dst"));
+    edit(&p, &q, |sh, g| {
+        if sh == MATERIALS {
+            g.push(vec![Data::Empty; g[0].len()]);
+            let n = g.len() - 1;
+            for (h, v) in cells {
+                set(g, n, h, v.clone());
+            }
+        }
+    });
+    q
+}
+
+#[test]
+fn a_row_without_an_id_makes_a_new_material() {
+    let mut m = fixture();
+    let q = with_new_row(
+        &m,
+        "mat_new",
+        &[
+            ("name", s("  Cork board ")),
+            (H_COLOR, s("#C8A165")),
+            ("hatch", s("Dots")),
+            (H_DENSITY, Data::Float(120.0)),
+            ("note", s("insulation")),
+        ],
+    );
+    // the preview says what will be made and changes nothing
+    let ask = ImportOptions { apply: false, delete_missing: false, new_params: false };
+    let before = ops(&m);
+    let rep = import_xlsx_with(&mut m, &q, ask).unwrap();
+    assert!(!rep.applied && ops(&m) == before && rep.rejected.is_empty(), "{rep:?}");
+    assert_eq!(m.material("Cork board").unwrap().id, 0, "nothing made yet");
+    let of = |col: &str| {
+        rep.changes
+            .iter()
+            .find(|c| c.sheet == MATERIALS && c.column == col)
+            .map(|c| (c.old.clone(), c.new.clone()))
+            .unwrap_or_else(|| panic!("no change of {col}: {:?}", rep.changes))
+    };
+    assert_eq!(of("id"), (String::new(), CREATED.to_string()));
+    assert_eq!(of("name"), (String::new(), "Cork board".to_string()));
+    assert_eq!(of(H_COLOR).1, "#C8A165");
+    assert_eq!(of(H_DENSITY).1, "120");
+    // Apply makes it, in one undo step
+    let rep = import_xlsx(&mut m, &q).unwrap();
+    assert!(rep.applied && rep.rejected.is_empty() && rep.blocking() == 0, "{rep:?}");
+    let got = spec(&m, "Cork board");
+    assert!(m.material("Cork board").unwrap().id > 0);
+    assert_eq!(
+        (got.color, got.hatch.as_str(), got.density, got.note.as_str()),
+        (Some(0xC8A165), "dots", Some(120.0), "insulation")
+    );
+    assert_eq!(ops(&m), before + 1);
+    m.undo().unwrap();
+    assert_eq!(m.material("Cork board").unwrap().id, 0);
+}
+
+#[test]
+fn a_new_material_row_is_checked_whole_and_never_made_twice() {
+    let mut m = fixture();
+    let before = ops(&m);
+    // a bad cell, an empty name, a long name: refused whole, nothing made
+    for (tag, cells, why) in [
+        ("mat_new_color", vec![("name", s("Cork")), (H_COLOR, s("red"))], "not a colour"),
+        ("mat_new_dens", vec![("name", s("Cork")), (H_DENSITY, Data::Float(-1.0))], "value must be 0 or more"),
+        ("mat_new_hatch", vec![("name", s("Cork")), ("hatch", s("wavy"))], "unknown hatch"),
+        ("mat_new_long", vec![("name", s(&"x".repeat(121)))], "material name must be 1..120 characters"),
+        ("mat_new_noname", vec![(H_COLOR, s("#FFFFFF"))], "material name must be 1..120 characters"),
+    ] {
+        let q = with_new_row(&m, tag, &cells);
+        let rep = import_xlsx(&mut m, &q).unwrap();
+        assert!(rep.rejected.iter().any(|x| x.sheet == MATERIALS && x.reason.starts_with(why)), "{tag}: {:?}", rep.rejected);
+        assert!(!rep.changes.iter().any(|c| c.sheet == MATERIALS && c.new == CREATED), "{tag}: {:?}", rep.changes);
+        assert_eq!(ops(&m), before, "{tag}");
+    }
+    assert_eq!(m.material("Cork").unwrap().id, 0);
+    // two rows of one name make one material; a name that has a material makes none
+    let p = export(&m, "mat_new_twice_src");
+    let q = tmp("mat_new_twice_dst");
+    edit(&p, &q, |sh, g| {
+        if sh == MATERIALS {
+            for name in ["Cork", "Cork", "concrete"] {
+                g.push(vec![Data::Empty; g[0].len()]);
+                let n = g.len() - 1;
+                set(g, n, "name", s(name));
+                if name == "concrete" {
+                    set(g, n, H_DENSITY, Data::Float(1.0));
+                }
+            }
+        }
+    });
+    let rep = import_xlsx(&mut m, &q).unwrap();
+    assert!(rep.applied, "{rep:?}");
+    assert_eq!(rep.changes.iter().filter(|c| c.new == CREATED).count(), 1, "{:?}", rep.changes);
+    assert_eq!(rep.ignored.iter().filter(|x| x.reason.contains("listed twice")).count(), 1, "{:?}", rep.ignored);
+    assert!(m.material("Cork").unwrap().id > 0);
+    assert_ne!(spec(&m, "concrete").density, Some(1.0), "the row of an existing name is not an edit");
+    // the same book again makes nothing more
+    let again = ops(&m);
+    let rep = import_xlsx(&mut m, &q).unwrap();
+    assert!(!rep.changes.iter().any(|c| c.new == CREATED), "{:?}", rep.changes);
+    assert_eq!(ops(&m), again);
 }
