@@ -231,7 +231,9 @@
       "can_accept": false
     },
     "ai": {
-      "available": true
+      "available": true,
+      "chat": true,
+      "model": "vendor/model-x"
     }
   },
   {
@@ -303,6 +305,69 @@
     "confirmed": [
       "/massing/floors_above"
     ]
+  },
+  {
+    "bridge": 1,
+    "type": "ai_request",
+    "request_id": "a-2",
+    "action": "chat",
+    "request": {
+      "bridge": "ddc-web-bridge/1",
+      "op": "chat",
+      "messages": [
+        {
+          "role": "user",
+          "parts": [
+            {
+              "type": "text",
+              "text": "Build a canopy 6 by 6 m on 4 posts next to the house"
+            }
+          ]
+        }
+      ],
+      "tools": [
+        {
+          "name": "author_scene",
+          "description": "Build or change elements",
+          "schema": {
+            "type": "object"
+          }
+        }
+      ],
+      "max_output_tokens": 4000
+    }
+  },
+  {
+    "bridge": 1,
+    "type": "ai_result",
+    "request_id": "a-2",
+    "status": "confirmed",
+    "reply": {
+      "bridge": "ddc-web-bridge/1",
+      "text": "Adding four posts and a roof.",
+      "tool_calls": [
+        {
+          "id": "c1",
+          "name": "author_scene",
+          "args": {}
+        }
+      ],
+      "usage": {
+        "input_tokens": 812,
+        "output_tokens": 96
+      },
+      "finish": "tool_calls"
+    }
+  },
+  {
+    "bridge": 1,
+    "type": "ai_request",
+    "request_id": "a-3",
+    "action": "models"
+  },
+  {
+    "bridge": 1,
+    "type": "ai_setup"
   },
   {
     "bridge": 1,
