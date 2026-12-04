@@ -256,8 +256,13 @@ fn unjoined_texts(
     work.visited += 1;
     match shape {
         egui::Shape::Text(t) => {
-            // the hint of an empty field sits under the caret too, but it is no content: turn it
-            let in_edit = editing.is_some_and(|(c, weak)| t.fallback_color != weak && t.visual_bounding_rect().expand(3.0).contains(c.center()));
+            // the hint of an empty field sits under the caret too, but it is no content: turn it.
+            // It is drawn in the weak colour or one of its own, but always starts where the caret stands.
+            let in_edit = editing.is_some_and(|(c, weak)| {
+                t.fallback_color != weak
+                    && (c.center().x - t.pos.x).abs() > 2.0
+                    && t.visual_bounding_rect().expand(3.0).contains(c.center())
+            });
             if !in_edit && is_unjoined(&t.galley.job.text) {
                 out.push((layer, path.clone(), t.galley.job.clone()));
             }
@@ -620,6 +625,37 @@ mod tests {
             let out = ctx.run(egui::RawInput::default(), |ctx| {
                 egui::CentralPanel::default().show(ctx, |ui| {
                     ui.add(egui::TextEdit::singleline(&mut buf).id(id).hint_text(hint));
+                });
+                if frame == 1 {
+                    ctx.memory_mut(|m| m.request_focus(id));
+                }
+                join_painted_in(ctx, true);
+            });
+            seen.clear();
+            for c in &out.shapes {
+                if let egui::Shape::Text(t) = &c.shape {
+                    seen.push(t.galley.text().to_owned());
+                }
+            }
+        }
+        assert!(seen.iter().any(|x| is_shaped(x)), "{seen:?}");
+        assert!(!seen.contains(&hint.to_owned()), "{seen:?}");
+    }
+
+    /// A hint in a colour of its own (as the fields of the app set) is joined too.
+    #[test]
+    fn a_hint_in_its_own_colour_is_joined() {
+        let ctx = egui::Context::default();
+        ctx.set_fonts(crate::theme::font_definitions_for_lang(crate::theme::UiFont::Sans, crate::i18n::Lang::Ar));
+        let hint = "\u{645}\u{644}\u{641}";
+        let mut buf = String::new();
+        let id = egui::Id::new("rtl.hint.colour");
+        let mut seen = Vec::new();
+        for frame in 0..4 {
+            let out = ctx.run(egui::RawInput::default(), |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    let h = egui::RichText::new(hint).color(egui::Color32::from_rgb(200, 30, 30));
+                    ui.add(egui::TextEdit::singleline(&mut buf).id(id).hint_text(h));
                 });
                 if frame == 1 {
                     ctx.memory_mut(|m| m.request_focus(id));
