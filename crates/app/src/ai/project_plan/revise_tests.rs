@@ -36,6 +36,15 @@ fn step(
     prev: &Recs,
     f: impl FnOnce(&mut CompileCx<'_>, &mut Sync) -> Result<(), PlanError>,
 ) -> (Recs, Vec<String>) {
+    try_step(ed, prev, f).unwrap_or_else(|e| panic!("{e}"))
+}
+
+/// [`step`] that gives the sync's refusal back instead of failing the test.
+fn try_step(
+    ed: &mut Editor,
+    prev: &Recs,
+    f: impl FnOnce(&mut CompileCx<'_>, &mut Sync) -> Result<(), PlanError>,
+) -> Result<(Recs, Vec<String>), String> {
     let mut sy = Sync {
         slot0: 0,
         prev: Stored { recs: prev.clone(), ..Stored::default() },
@@ -51,9 +60,9 @@ fn step(
         storeys: BTreeMap::new(),
     };
     let skips: Vec<String> = compiling(ed, |cx| {
-        f(cx, &mut sy).map_err(|e| e.0).unwrap();
-        cx.skips.iter().map(|s| format!("{} {}: {}", s.cat, s.id, s.why)).collect()
-    });
+        f(cx, &mut sy).map(|()| cx.skips.iter().map(|s| format!("{} {}: {}", s.cat, s.id, s.why)).collect())
+    })
+    .map_err(|e| e.0)?;
     ed.model.settle_derived().unwrap();
     let mut out = Recs::new();
     for (rel, mut r) in sy.recs {
@@ -64,7 +73,7 @@ fn step(
         assert_eq!(read, (rel, r));
         out.insert(read.0, read.1);
     }
-    (out, skips)
+    Ok((out, skips))
 }
 
 fn editor() -> Editor {
@@ -103,8 +112,12 @@ fn duct(level: i64, d: f64, a: P3, b: P3) -> RunSpec {
 }
 
 fn net(name: &str, runs: &[RunSpec]) -> MepBuild {
+    net_of(name, SystemKind::SupplyAir, runs)
+}
+
+fn net_of(name: &str, kind: SystemKind, runs: &[RunSpec]) -> MepBuild {
     MepBuild {
-        systems: vec![(name.to_string(), SystemKind::SupplyAir)],
+        systems: vec![(name.to_string(), kind)],
         runs: runs.iter().map(|r| (SysRef::New(0), r.clone())).collect(),
         ..MepBuild::default()
     }
@@ -112,6 +125,43 @@ fn net(name: &str, runs: &[RunSpec]) -> MepBuild {
 
 fn sync_net(ed: &mut Editor, prev: &Recs, build: MepBuild) -> (Recs, Vec<String>) {
     step(ed, prev, |cx, sy| sync_mep(cx, &mut vec![], sy, [slots::WATER, slots::CIRCUITS], build))
+}
+
+fn kind_of(ed: &Editor, name: &str) -> SystemKind {
+    ed.model.mep_systems().unwrap().into_iter().find(|s| s.name == name).unwrap().kind
+}
+
+/// The sync's refusal, or None when it went through.
+fn refusal(ed: &mut Editor, prev: &Recs, build: MepBuild) -> Option<String> {
+    try_step(ed, prev, |cx, sy| sync_mep(cx, &mut vec![], sy, [slots::WATER, slots::CIRCUITS], build)).err()
+}
+
+#[test]
+fn a_system_the_project_made_takes_the_kind_the_revision_asks() {
+    let mut ed = editor();
+    let run = duct(ed.level, 0.2, (0.0, 0.0, 2.5), (5.0, 0.0, 2.5));
+    let (was, _) = sync_net(&mut ed, &Recs::new(), net_of("E1", SystemKind::ExhaustAir, &[run.clone()]));
+    let (now, skips) = sync_net(&mut ed, &was, net_of("E1", SystemKind::ReturnAir, &[run]));
+    assert!(skips.is_empty(), "{skips:?}");
+    assert_eq!(kind_of(&ed, "E1"), SystemKind::ReturnAir);
+    assert_eq!(ids(&now), ids(&was), "the run keeps its id");
+}
+
+#[test]
+fn a_system_made_or_changed_by_hand_keeps_its_kind_and_the_revision_says_why() {
+    let mut ed = editor();
+    let run = duct(ed.level, 0.2, (0.0, 0.0, 2.5), (5.0, 0.0, 2.5));
+    ed.model.add_mep_system("E1", SystemKind::ExhaustAir).unwrap();
+    let why = refusal(&mut ed, &Recs::new(), net_of("E1", SystemKind::ReturnAir, &[run.clone()])).expect("refused");
+    assert!(why.contains("made or changed by hand") && why.contains("Rename"), "{why}");
+    assert_eq!(kind_of(&ed, "E1"), SystemKind::ExhaustAir);
+    // made by the project, then recoloured by hand: kept as well
+    let mut ed = editor();
+    let (was, _) = sync_net(&mut ed, &Recs::new(), net_of("E2", SystemKind::ExhaustAir, &[run.clone()]));
+    ed.model.sql().execute("UPDATE mep_system SET color=8421504 WHERE name='E2'", []).unwrap();
+    let why = refusal(&mut ed, &was, net_of("E2", SystemKind::ReturnAir, &[run])).expect("refused");
+    assert!(why.contains("made or changed by hand"), "{why}");
+    assert_eq!(kind_of(&ed, "E2"), SystemKind::ExhaustAir);
 }
 
 #[test]
