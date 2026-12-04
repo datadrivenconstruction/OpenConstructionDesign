@@ -200,6 +200,94 @@ fn a_run_next_to_the_one_that_goes_is_another_run() {
     assert_eq!(ed.model.mep_runs(None).unwrap().len(), 2);
 }
 
+fn note(ed: &mut Editor, id: i64, text: &str) {
+    ed.model.set_prop("mep_run", id, "Note", Some((Value::Text(text.into()), ""))).unwrap();
+}
+
+/// The number of the run that goes is the last one: the other run still does not get it, and
+/// the note made by hand is named, not lost in silence.
+#[test]
+fn the_note_on_a_replaced_run_is_named_and_no_other_run_gets_its_number() {
+    let mut ed = editor();
+    let l = ed.level;
+    let at = |y: f64| net("Revised", &[duct(l, 0.2, (0.0, y, 2.5), (5.0, y, 2.5))]);
+    let (was, _) = sync_net(&mut ed, &Recs::new(), at(0.0));
+    let id = ids(&was)[0];
+    note(&mut ed, id, "check the hanger");
+    let (now, skips) = sync_net(&mut ed, &was, at(9.0));
+    assert_eq!(now.len(), 1);
+    assert_ne!(ids(&now), [id]);
+    assert!(ed.model.mep_run(id).is_err());
+    assert!(ed.model.props("mep_run", id).unwrap().is_empty());
+    assert!(ed.model.props("mep_run", ids(&now)[0]).unwrap().is_empty());
+    assert_eq!(skips.len(), 1, "{skips:?}");
+    assert!(skips[0].contains(&format!("mep_run {id}")) && skips[0].contains("Note = check the hanger"), "{skips:?}");
+}
+
+/// Not named: a run nobody edited.
+#[test]
+fn a_replaced_run_without_edits_is_not_named() {
+    let mut ed = editor();
+    let l = ed.level;
+    let at = |y: f64| net("Revised", &[duct(l, 0.2, (0.0, y, 2.5), (5.0, y, 2.5))]);
+    let (was, _) = sync_net(&mut ed, &Recs::new(), at(0.0));
+    let (_, skips) = sync_net(&mut ed, &was, at(9.0));
+    assert!(skips.is_empty(), "{skips:?}");
+}
+
+#[test]
+fn every_note_on_a_run_that_stays_or_is_resized_stays_on_it() {
+    let mut ed = editor();
+    let l = ed.level;
+    let of = |d: f64| net("Revised", &[duct(l, d, (0.0, 0.0, 2.5), (5.0, 0.0, 2.5)), duct(l, 0.2, (0.0, 4.0, 2.5), (5.0, 4.0, 2.5))]);
+    let (was, _) = sync_net(&mut ed, &Recs::new(), of(0.2));
+    for id in ids(&was) {
+        note(&mut ed, id, "mine");
+    }
+    let (now, skips) = sync_net(&mut ed, &was, of(0.25));
+    assert_eq!(ids(&now), ids(&was));
+    assert!(skips.is_empty(), "{skips:?}");
+    assert!(ids(&now).iter().all(|id| ed.model.props("mep_run", *id).unwrap().len() == 1));
+}
+
+/// A generated house with a storey more: every note is on the run it was made on (same system and
+/// storey) or named as gone; none moves to another run.
+#[test]
+fn a_house_with_a_storey_more_moves_no_note_to_another_run() {
+    let mut ed = editor();
+    let level = ed.level;
+    let set = |ed: &mut Editor, floors: u32| -> Vec<(i64, String)> {
+        let input = json!({"typology": "house", "floors": floors, "services": true});
+        let op = PlanOp::Project(ProjectOp { input, level, slot0: 0, pid: "P1".into() });
+        compiling(ed, |cx| {
+            compile_one(cx, &op).map(|_| ()).map_err(|e| e.0).unwrap();
+            cx.skips.iter().map(|s| (s.id, s.why.clone())).collect()
+        })
+    };
+    let place = |ed: &Editor, id: i64| {
+        let s = ed.model.mep_run(id).unwrap();
+        let sys = ed.model.mep_systems().unwrap().into_iter().find(|x| x.id == s.system).unwrap().name;
+        (sys, s.level)
+    };
+    set(&mut ed, 2);
+    let mut was = vec![];
+    for id in ed.model.mep_runs(None).unwrap() {
+        note(&mut ed, id, &format!("run {id}"));
+        was.push((id, place(&ed, id)));
+    }
+    assert!(!was.is_empty());
+    let named = set(&mut ed, 3);
+    for (id, at) in &was {
+        if ed.model.mep_run(*id).is_ok() {
+            assert_eq!(&place(&ed, *id), at, "run {id} is another run now");
+            assert_eq!(ed.model.props("mep_run", *id).unwrap().len(), 1, "run {id}");
+        } else {
+            assert!(named.iter().any(|n| n.0 == *id && n.1.contains(&format!("run {id}"))), "run {id} went unnamed");
+            assert!(ed.model.props("mep_run", *id).unwrap().is_empty(), "run {id}");
+        }
+    }
+}
+
 #[test]
 fn a_run_stored_by_an_earlier_program_is_built_anew() {
     let mut ed = editor();

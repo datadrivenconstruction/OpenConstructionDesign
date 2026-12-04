@@ -1682,6 +1682,7 @@ impl MepBuild {
             r => r,
         };
         let at = self.runs.len();
+        self.above = self.above.max(o.above);
         self.standing.extend(o.standing.into_iter().map(|(i, id)| (i + at, id)));
         self.systems.extend(o.systems);
         self.runs.extend(o.runs.into_iter().map(|(r, s)| (map(r), s)));

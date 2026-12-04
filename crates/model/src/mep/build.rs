@@ -31,6 +31,8 @@ pub struct MepBuild {
     /// Runs that stand already, by place in `runs`: the row is written over, its id and all that
     /// hangs on it stay. The others are new.
     pub standing: BTreeMap<usize, i64>,
+    /// New runs get ids above this one: those of runs deleted just before stay unused.
+    pub above: i64,
     /// Component connectors joined to a system: (component, connector, system).
     pub links: Vec<(i64, String, SysRef)>,
     /// Voids cut in walls where runs cross them.
@@ -185,6 +187,8 @@ impl Model {
             let (runs, changed, cids) = m.op("mep_build_runs", |db| {
                 let mut inv = Inv::default();
                 let (mut runs, mut changed) = (vec![], vec![]);
+                let top: i64 = db.query_row("SELECT COALESCE(MAX(id),0) FROM mep_run", [], |r| r.get(0))?;
+                let mut first = (top < b.above).then_some(b.above + 1);
                 for (i, s) in specs.iter().enumerate() {
                     if let Some(id) = b.standing.get(&i) {
                         inv = inv.restore(db, "mep_run", "id", *id)?;
@@ -192,7 +196,7 @@ impl Model {
                         changed.push(*id);
                         continue;
                     }
-                    let id = write_run(db, s, None)?;
+                    let id = write_run(db, s, first.take())?;
                     inv = inv.then(Inv::default().delete("mep_run", "id", id));
                     runs.push(id);
                 }
