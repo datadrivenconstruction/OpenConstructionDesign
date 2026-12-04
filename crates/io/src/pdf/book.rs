@@ -11,7 +11,7 @@ use subsetter::GlyphRemapper;
 
 use super::font::FontSubset;
 use super::writer::{
-    begin, cjk_fallback_fonts, content, end, font_objects, num, sheet_images, type0_body,
+    begin, content, end, font_objects, num, sheet_images, type0_body,
     used_chars, validate, write_image, write_stream, write_utf16_hex, Fonts, EMBEDDED_FONT, PT_PER_MM,
 };
 use super::{PdfError, PdfImage, Sheet};
@@ -41,7 +41,7 @@ pub struct PdfBook<W: Write> {
     fonts: Option<Fonts>,
     remap: GlyphRemapper,
     fallbacks: Vec<Fallback>,
-    candidates: Option<Vec<Vec<u8>>>,
+    candidates: Option<Vec<std::borrow::Cow<'static, [u8]>>>,
     /// Images already written to the file, and their object numbers.
     images: Vec<(Arc<PdfImage>, usize)>,
     broken: bool,
@@ -105,8 +105,10 @@ impl<W: Write> PdfBook<W> {
         if rest.is_empty() {
             return;
         }
-        let candidates = self.candidates.get_or_insert_with(cjk_fallback_fonts);
-        for (source, bytes) in candidates.iter().enumerate() {
+        let candidates = self.candidates.get_or_insert_with(super::embedded::candidates);
+        let order = super::embedded::visit_order(candidates.len(), used.iter().any(|&c| super::embedded::is_kana(c)));
+        for source in order {
+            let bytes: &[u8] = &candidates[source];
             if rest.is_empty() {
                 break;
             }

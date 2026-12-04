@@ -4,8 +4,11 @@
 //! Our own PDF writer; font — ttf-parser/subsetter, compression — miniz_oxide.
 
 mod book;
+mod embedded;
 mod font;
 pub mod import;
+mod rtl;
+mod rtl_table;
 mod writer;
 
 pub use book::PdfBook;
