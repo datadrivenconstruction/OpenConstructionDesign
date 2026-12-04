@@ -41,7 +41,9 @@ impl PureRun {
             wake: Arc::new(OnceLock::new()),
             memory: false,
         };
-        let (core, conv) = open_core(init)?;
+        let (mut core, conv) = open_core(init)?;
+        // a file run takes an undo back on the copy it is saved from; it has no redo
+        core.hist_open = true;
         Ok(PureRun {
             core,
             head,
@@ -77,6 +79,16 @@ impl PureRun {
 
     pub fn items(&self) -> usize {
         self.core.plan.items.len()
+    }
+
+    /// Titles of the items so far, in card order.
+    pub fn titles(&self) -> Vec<String> {
+        self.core.plan.items.iter().map(|i| i.title.clone()).collect()
+    }
+
+    /// The undo the last call accepted, once.
+    pub fn take_history_ask(&mut self) -> Option<crate::ai::history::Ask> {
+        self.core.hist_ask.take()
     }
 }
 

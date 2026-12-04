@@ -602,6 +602,65 @@ fn a_draft_waits_for_the_person_past_the_confirm_wait() {
     assert_eq!(count(&r.ed.model, "wall"), 2);
 }
 
+/// An agent takes back its own step only through the person's Apply, and the person's own steps
+/// never without the reply saying so.
+#[test]
+fn an_agent_undo_and_redo_wait_for_the_persons_apply_and_name_the_persons_steps() {
+    let mut r = Rig::new();
+    let (h, _) = r.call("history_recent", json!({}));
+    assert_eq!(h["steps"][0]["by"], "person", "{h}");
+    let own = h["steps"][0]["step"].as_i64().unwrap();
+    let (refused, is_error) = r.call("undo_step", json!({"step": own}));
+    assert!(is_error, "{refused}");
+    assert!(refused.to_string().contains("person's own edit"), "{refused}");
+    assert!(r.session.agent_draft(ACTOR).is_none(), "a refusal queues nothing");
+
+    r.call("create_elements", new_wall(9.0));
+    r.draft_of(ACTOR);
+    r.apply(ACTOR).unwrap();
+    assert_eq!(count(&r.ed.model, "wall"), 2);
+    let (h, _) = r.call("history_recent", json!({}));
+    assert_eq!(h["steps"][0]["by"], "assistant", "{h}");
+    let mine = h["steps"][0]["step"].as_i64().unwrap();
+
+    let before = live_hash(&r.ed.model);
+    let (q, is_error) = r.call("undo_step", json!({"step": mine}));
+    assert!(!is_error, "{q}");
+    assert_eq!(q["status"], "pending_user", "{q}");
+    assert_eq!(live_hash(&r.ed.model), before, "nothing is undone before Apply");
+    assert_eq!(count(&r.ed.model, "wall"), 2);
+    assert_eq!(r.draft_of(ACTOR).ops.len(), 1);
+    r.apply(ACTOR).unwrap();
+    assert_eq!(count(&r.ed.model, "wall"), 1);
+    assert!(audit_has(&r.ed, "undo", "user"));
+
+    let (q, is_error) = r.call("redo_step", json!({}));
+    assert!(!is_error, "{q}");
+    assert_eq!(count(&r.ed.model, "wall"), 1, "nothing is redone before Apply");
+    r.apply(ACTOR).unwrap();
+    assert_eq!(count(&r.ed.model, "wall"), 2);
+    assert_eq!(live_hash(&r.ed.model), before);
+}
+
+/// An undo that waits is dropped by the person like any draft and changes nothing.
+#[test]
+fn a_discarded_agent_undo_changes_nothing() {
+    let mut r = Rig::new();
+    r.call("create_elements", new_wall(9.0));
+    r.draft_of(ACTOR);
+    r.apply(ACTOR).unwrap();
+    let (h, _) = r.call("history_recent", json!({}));
+    let mine = h["steps"][0]["step"].as_i64().unwrap();
+    let before = live_hash(&r.ed.model);
+    r.call("undo_step", json!({"step": mine}));
+    r.draft_of(ACTOR);
+    r.session.discard_agent_draft(ACTOR);
+    r.settle();
+    r.tick();
+    assert!(r.session.agent_draft(ACTOR).is_none());
+    assert_eq!(live_hash(&r.ed.model), before);
+}
+
 #[test]
 fn discarding_a_draft_leaves_the_model_as_it_was() {
     let mut r = Rig::new();

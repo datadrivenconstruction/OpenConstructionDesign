@@ -31,6 +31,7 @@ const CANCEL_EVERY: usize = 4096;
 // A slice: the count can never drift from the entries.
 pub const HANDLERS: &[(&str, Handler)] = &[
     ("query_spatial", query_spatial),
+    ("history_recent", super::history::history_recent),
     ("mark_checkpoint", mark_checkpoint),
     ("measure", super::measure_tool::measure),
     ("measure_list", super::measure_tool::measure_list),
