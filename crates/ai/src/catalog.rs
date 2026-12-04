@@ -438,6 +438,13 @@ fn check_layout() -> Schema {
     ])
 }
 
+fn review_design() -> Schema {
+    obj(vec![
+        ("level", opt(int())),
+        ("limit", opt(int())),
+    ])
+}
+
 fn query_topology() -> Schema {
     obj(vec![("level", int()), ("limit", opt(int()))])
 }
@@ -2353,6 +2360,7 @@ static CATALOG: &[ToolSpec] = &[
     read("query_relations", "Relations of one element: hosted_by, hosts, joined_to (L/T/X with end), bounds_room, in_room, on_grid, constrained_with. Lengths in metres. Rows sorted by category then id, cut to limit (default 20); `more` counts the rest.", query_relations).at_version(2),
     read("query_topology", "Wall graph of one level (nodes, edges, open ends) and room adjacency through shared walls. Lengths in metres. Each list is cut to limit (default 50); `*_more` counts the rest.", query_topology),
     read("check_layout", "Layout findings: doors blocked by walls or furniture, rooms unreachable from an entrance, narrow rooms. Metres.", check_layout),
+    read("review_design", "Design review of the model like an architect's: room size, width and proportion, daylight, door size and access, stair rise and run and headroom, wet stacking, long beams, furniture clearance. Findings ranked blocker, major, minor, advice, each with element ids, the norm value and source (the project country's, else generic practice) and, where one exists, the exact tool calls that fix it. Run it after building and again after fixing; not proof of code compliance.", review_design),
     read("get_plan", "The current plan: items, exact differences, issues.", no_args).as_kind(Kind::Session),
     read("list_generators", "Available generators. Their results are schematic starting points with valid geometry, never a checked or code-compliant design.", no_args),
     read("describe_generator", "Parameters of one generator.", describe_generator),
@@ -2924,6 +2932,7 @@ mod tests {
             "query_relations",
             "query_topology",
             "check_layout",
+            "review_design",
             "get_plan",
             "list_generators",
             "describe_generator",
@@ -3439,8 +3448,8 @@ mod tests {
         let reads = catalog().iter().filter(|s| s.access == Access::Read).count();
         let names: HashSet<_> = catalog().iter().map(|s| s.name).collect();
         assert_eq!(names.len(), catalog().len(), "duplicate tool name");
-        assert_eq!((reads, catalog().len() - reads), (65, 78));
-        assert_eq!(catalog().len(), 143);
+        assert_eq!((reads, catalog().len() - reads), (66, 78));
+        assert_eq!(catalog().len(), 144);
     }
 
     #[test]

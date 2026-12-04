@@ -20,6 +20,7 @@
   "api.cmd.run_checks": "Run model checks and company rules",
   "api.cmd.clash": "Find clashes between two groups",
   "api.cmd.check_layout": "Door clearance, reachability and room width",
+  "api.cmd.review_design": "Ranked design review with the exact calls that fix each finding",
   "api.cmd.query_spatial": "Spatial query: near, inside, intersects, on level, ray",
   "api.cmd.query_relations": "Relations of one element",
   "api.cmd.query_topology": "Wall graph and room adjacency of a level",

@@ -1465,6 +1465,17 @@
   "writes": false
  },
  {
+  "id": "review_design_reads_only",
+  "base": "house",
+  "calls": [
+   {
+    "tool": "review_design",
+    "args": {}
+   }
+  ],
+  "writes": false
+ },
+ {
   "id": "work_on_another_wall",
   "base": "work",
   "calls": [
