@@ -136,6 +136,10 @@ fn op_rows(ed: &Editor) -> i64 {
 
 /// Opens the case's base into `ed`; `Ok(false)` for an empty project.
 fn open_base(ed: &mut Editor, case: &Case, o: &Opts) -> Result<bool, String> {
+    if let Some(id) = case.base.strip_prefix("fixture:") {
+        super::fixture::remember(&case.id, super::fixture::load_and_build(ed, id)?);
+        return Ok(true);
+    }
     let src = match case.base.as_str() {
         "" | "empty" => return Ok(false),
         b => match b.strip_prefix('@') {
@@ -243,6 +247,7 @@ pub fn run_case(case: &Case, made: &Made, o: &Opts, cap_usd: Option<f64>) -> Cas
                     *m.refusals.entry(name).or_default() += 1;
                 }
                 UiEvent::Usage(u) => {
+                    m.extra.cache_write_tokens = u.session.cache_write_tokens;
                     m.tokens_in = u.session.input_tokens;
                     m.tokens_out = u.session.output_tokens;
                     m.usd = cost(o, m.tokens_in, m.tokens_out);

@@ -340,6 +340,10 @@
             "type": "integer",
             "minimum": 0
           },
+          "tokens_cache_write": {
+            "type": "integer",
+            "minimum": 0
+          },
           "usd_server_charged": {
             "type": [
               "number",

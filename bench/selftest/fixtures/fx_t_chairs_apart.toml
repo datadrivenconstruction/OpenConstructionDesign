@@ -1,0 +1,23 @@
+id = "fx_t_chairs_apart"
+version = 1
+description = "Two chairs far apart"
+units = "m"
+
+[[element]]
+tag = "c1"
+kind = "component"
+family = "chair"
+level = 0
+x = 1
+y = 1
+yaw = 0
+
+[[element]]
+tag = "c2"
+kind = "component"
+family = "chair"
+level = 0
+x = 4
+y = 3
+yaw = 0
+

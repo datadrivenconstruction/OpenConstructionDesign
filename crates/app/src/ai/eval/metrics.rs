@@ -50,6 +50,7 @@ pub struct Extra {
     pub tool_s: f64,
     pub model_calls: u32,
     pub cache_read_tokens: u64,
+    pub cache_write_tokens: u64,
     /// What the server says it charged, summed over steps; None when it reported nothing.
     pub charged: Option<f64>,
     /// Requests the provider answered with an error, by kind.

@@ -7,6 +7,7 @@ pub mod bench;
 pub mod case;
 pub mod facts;
 pub mod fire_oracles;
+pub mod fixture;
 pub mod form_oracles;
 pub mod geom_oracles;
 pub mod design_oracles;

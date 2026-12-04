@@ -228,3 +228,65 @@ fn result_file_carries_times_refusal_codes_and_retries() {
     assert_eq!(super::bench::kind_of(&ddc_ai::provider::ProviderError::Network("x".into())), "network");
     assert!(super::bench::take_retries("nothing_counted").is_empty());
 }
+
+const FIX_HEAD: &str = "version=1\ntitle=\"t\"\nlang=\"en\"\ntier=\"smoke\"\ngroup=\"g\"\ndiscipline=\"structure\"\ndifficulty=1\nsplit=\"dev\"\n";
+const SAY: &str = "[[turn]]\nsay=\"look\"\n";
+const NOTHING: &str = r#"{"replies": [[{"text": "ok"}]]}"#;
+
+/// A task on fixture `fx` with one `[[oracle.new]]` check, answered by `reply`.
+fn on_fixture(id: &str, fx: &str, check: &str, reply: &str) -> CaseMetrics {
+    let text = format!("id=\"{id}\"\nbase=\"fixture:{fx}\"\n{FIX_HEAD}{SAY}[[oracle.new]]\n{check}\n");
+    run_text(&text, reply).0
+}
+
+#[test]
+fn a_fixture_base_is_built_and_measured_by_dim_of() {
+    let ok = "kind=\"measure\"\nop=\"dim_of\"\nselect=\"wall\"\nfield=\"thickness\"\nvalue=0.2\ntol=0.01";
+    let m = on_fixture("fx_dim_ok", "fx_t_rooms_door", ok, NOTHING);
+    assert!(m.pass() && m.extra.skipped.is_empty(), "{m:?}");
+    let bad = ok.replace("0.2\n", "0.3\n");
+    assert!(!on_fixture("fx_dim_bad", "fx_t_rooms_door", &bad, NOTHING).pass());
+    let door = "kind=\"measure\"\nop=\"dim_of\"\nselect=\"door\"\nfield=\"width\"\nvalue=0.9\ntol=0.01";
+    assert!(on_fixture("fx_dim_door", "fx_t_rooms_door", door, NOTHING).pass());
+}
+
+#[test]
+fn hosted_counts_a_door_in_its_wall() {
+    let c = "kind=\"relation\"\nop=\"hosted\"\nselect=\"door\"\nhost=\"wall\"\nshare_min=1.0";
+    assert!(on_fixture("fx_host_ok", "fx_t_rooms_door", c, NOTHING).pass());
+    // no door in the model: nothing to be hosted, the check fails instead of passing empty
+    assert!(!on_fixture("fx_host_none", "fx_t_rooms_closed", c, NOTHING).pass());
+}
+
+#[test]
+fn no_overlap_tells_stacked_chairs_from_apart_ones() {
+    let c = "kind=\"relation\"\nop=\"no_overlap\"\nscope=\"furniture\"\nmax_pairs=0";
+    assert!(on_fixture("fx_ov_apart", "fx_t_chairs_apart", c, NOTHING).pass());
+    assert!(!on_fixture("fx_ov_stack", "fx_t_chairs_stacked", c, NOTHING).pass());
+}
+
+#[test]
+fn rooms_are_reachable_only_through_a_door() {
+    let c = "kind=\"topology\"\nop=\"rooms_reachable\"\nfrom_room=\"Alpha\"\nshare_min=1.0";
+    assert!(on_fixture("fx_rr_door", "fx_t_rooms_door", c, NOTHING).pass());
+    assert!(!on_fixture("fx_rr_closed", "fx_t_rooms_closed", c, NOTHING).pass());
+}
+
+#[test]
+fn defect_gone_needs_the_gap_closed() {
+    let text = |id: &str| {
+        format!("id=\"{id}\"\nbase=\"fixture:fx_broken_gap\"\n{FIX_HEAD}{SAY}[[oracle.new]]\nkind=\"edit_diff\"\nop=\"defect_gone\"\ndefect=\"gap1\"\n")
+    };
+    let (open, _) = run_text(&text("fx_gap_open"), NOTHING);
+    assert!(!open.pass(), "{open:?}");
+    let fix = r#"{"replies": [[{"tool": "create_elements", "args": {"title": "Wall", "cat": "wall", "items": [{"a": [0, 3.7], "b": [0, 4]}]}}], [{"text": "done"}]]}"#;
+    let (closed, _) = run_text(&text("fx_gap_closed"), fix);
+    assert!(closed.pass(), "{closed:?}");
+}
+
+#[test]
+fn a_fixture_the_builder_cannot_make_is_an_error_not_another_model() {
+    let f = super::fixture::Fixture::parse("id=\"x\"\n[[element]]\ntag=\"a\"\nkind=\"stair\"\n").unwrap();
+    let mut ed = crate::editor::Editor::new_in_memory().unwrap();
+    assert!(super::fixture::build(&mut ed, &f).unwrap_err().contains("stair"));
+}

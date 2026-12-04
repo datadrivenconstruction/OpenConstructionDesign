@@ -229,6 +229,7 @@ pub fn result_json(run: &RunMeta, tasks: &[Task], metrics: &[CaseMetrics]) -> J 
                 "tokens_in": m.tokens_in,
                 "tokens_out": m.tokens_out,
                 "tokens_cache_read": m.extra.cache_read_tokens,
+                "tokens_cache_write": m.extra.cache_write_tokens,
                 "usd": m.usd,
                 "usd_server_charged": m.extra.charged,
                 "wall_s": m.wall_s,

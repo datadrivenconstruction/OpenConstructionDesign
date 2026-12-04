@@ -244,7 +244,7 @@ pub fn build_oracles(case: &Case) -> Vec<Box<dyn Oracle>> {
     if let Some(c) = &o.checks {
         v.push(Box::new(Checks(c.clone())));
     }
-    v.extend(o.new.iter().map(|n| super::new_oracles::build(n, case.country.as_deref())));
+    v.extend(o.new.iter().map(|n| super::new_oracles::build(n, case.country.as_deref(), &case.id)));
     v
 }
 

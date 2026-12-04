@@ -1,0 +1,74 @@
+id = "fx_t_rooms_closed"
+version = 1
+description = "Two rooms with no door"
+units = "m"
+
+[[element]]
+tag = "s"
+kind = "wall"
+level = 0
+x1 = 0
+y1 = 0
+x2 = 6
+y2 = 0
+height = 2.8
+thickness = 0.2
+
+[[element]]
+tag = "e"
+kind = "wall"
+level = 0
+x1 = 6
+y1 = 0
+x2 = 6
+y2 = 4
+height = 2.8
+thickness = 0.2
+
+[[element]]
+tag = "n"
+kind = "wall"
+level = 0
+x1 = 6
+y1 = 4
+x2 = 0
+y2 = 4
+height = 2.8
+thickness = 0.2
+
+[[element]]
+tag = "w"
+kind = "wall"
+level = 0
+x1 = 0
+y1 = 4
+x2 = 0
+y2 = 0
+height = 2.8
+thickness = 0.2
+
+[[element]]
+tag = "p"
+kind = "wall"
+level = 0
+x1 = 3
+y1 = 0
+x2 = 3
+y2 = 4
+height = 2.8
+thickness = 0.2
+
+[[element]]
+tag = "ra"
+kind = "room"
+name = "Alpha"
+x = 1.5
+y = 2
+
+[[element]]
+tag = "rb"
+kind = "room"
+name = "Beta"
+x = 4.5
+y = 2
+
