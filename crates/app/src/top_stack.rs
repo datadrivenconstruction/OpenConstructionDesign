@@ -159,6 +159,7 @@ fn taken(ctx: &Context) -> Vec<Rect> {
         .chain(toasts)
         .collect();
     out.extend(crate::quick::hud::corner_rects(ctx));
+    out.extend(crate::foot::rects(ctx));
     out
 }
 

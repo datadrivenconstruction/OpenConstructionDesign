@@ -1352,8 +1352,11 @@ impl EditorApp {
         let s = &mut self.sh;
         let taken = crate::foot::rects(ctx);
         let base = d.row + self.chrome.tasks.window_h;
-        let edge = widgets::toasts::right_edge(ctx.screen_rect(), Some(area.right()));
+        // a low view keeps its room: there the messages stay at the window's edge
+        let roomy = area.height() >= 400.0;
+        let edge = widgets::toasts::right_edge(ctx.screen_rect(), Some(area.right()).filter(|_| roomy));
         s.toasts.right = Some(edge);
+        s.toasts.top = Some(area.top()).filter(|_| roomy);
         let kept = egui::Rect::from_min_max(ctx.screen_rect().min, egui::pos2(edge, ctx.screen_rect().bottom()));
         let bottom = crate::foot::toast_base(kept, area, base, stack, &taken);
         self.chrome.tasks.toast_base = bottom;

@@ -121,6 +121,8 @@ pub struct Toasts {
     /// Right edge of the place the stack keeps to (the view, left of the side panels); `None`
     /// is the window's edge.
     pub right: Option<f32>,
+    /// Top edge of that place: a stack that steps up never goes above it.
+    pub top: Option<f32>,
 }
 
 /// Unseen entries of the notification center, by severity.

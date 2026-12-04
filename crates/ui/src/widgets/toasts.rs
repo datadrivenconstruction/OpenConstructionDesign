@@ -206,7 +206,12 @@ pub fn show_clear(
         CARD_W + 2.0 * (space::MD + crate::theme::stroke::HAIRLINE),
         stack_height_in(ctx, shown.len(), q.overflow() > 0),
     );
-    let kept = Rect::from_min_max(screen.min, egui::pos2(right_edge(screen, q.right), screen.bottom()));
+    let top = q.top.map_or(screen.top(), |t| t.max(screen.top()));
+    let kept = Rect::from_min_max(egui::pos2(screen.left(), top), egui::pos2(right_edge(screen, q.right), screen.bottom()));
+    // small floating controls (the tags of hidden elements) are kept free before the cards
+    let small = loose_areas(ctx, &["ddc.toasts", "ddc.quick.bar", "ddc.ai.card"], 2500.0);
+    let keep: Vec<Rect> = small.into_iter().chain(keep.iter().copied()).collect();
+    let keep = keep.as_slice();
     let mut at = corner(kept, bottom, size, keep) - screen.right_bottom();
     if kept.right() < screen.right() {
         // beside the side panels only while that stands on no floating card; else as before
