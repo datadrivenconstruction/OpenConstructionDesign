@@ -129,6 +129,30 @@ fn a_generated_model_publishes_a_package_that_follows_the_contract() {
 }
 
 #[test]
+fn the_glb_carries_the_colours_of_the_materials_not_only_of_the_classes() {
+    let d = dir("colours");
+    let (m, _) = model(&d, "m", |_| {});
+    let out = d.join("out.ddcrev");
+    let (_, code) = go(&args(&m, &out));
+    assert_eq!(code, 0);
+    let j = glb::json_chunk(&open(&out)["geometry.glb"]).unwrap();
+    let mats = j["materials"].as_array().unwrap();
+    // a colour of its own is named after the class and the colour, a class colour by the class alone
+    let own = mats.iter().filter(|m| m["name"].as_str().unwrap().contains(' ')).count();
+    assert!(own > 0, "no element carries a material colour: {mats:?}");
+    for n in j["nodes"].as_array().unwrap() {
+        let class = n["extras"]["ifc_class"].as_str().unwrap();
+        let mesh = n["mesh"].as_u64().unwrap() as usize;
+        let mat = j["meshes"][mesh]["primitives"][0]["material"].as_u64().unwrap() as usize;
+        assert!(mats[mat]["name"].as_str().unwrap().starts_with(class), "{class}: {}", mats[mat]["name"]);
+    }
+    for m in mats {
+        let f = m["pbrMetallicRoughness"]["baseColorFactor"].as_array().unwrap();
+        assert!(f.iter().all(|v| (0.0..=1.0).contains(&v.as_f64().unwrap())));
+    }
+}
+
+#[test]
 fn the_foundation_raft_is_in_the_parquet_and_the_glb_under_the_ground_floor() {
     let d = dir("found");
     let (m, _) = model(&d, "m", |_| {});
