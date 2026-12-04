@@ -1232,6 +1232,7 @@ dependencies = [
  "sha2 0.10.9",
  "subsetter",
  "ttf-parser",
+ "unicode-bidi",
  "web-time",
  "windows-sys 0.59.0",
  "zip",
