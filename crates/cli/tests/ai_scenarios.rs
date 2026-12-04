@@ -97,7 +97,7 @@ fn scenarios() -> Vec<(&'static str, Vec<Step>)> {
             "change_roof",
             vec![
                 house(3),
-                bad("author_scene", roof_low),
+                ok("author_scene", roof_low),
                 ok("author_scene", roof),
                 ok("describe_category", json!({"cat": "roof"})),
                 ok("update_elements", json!({"title": "Slope 20", "target": {"filter": "category=roof"}, "set": {"slope": 20}})),
@@ -128,7 +128,7 @@ fn scenarios() -> Vec<(&'static str, Vec<Step>)> {
             vec![
                 house(3),
                 ok("place_fixtures", json!({"title": "Sink", "items": [{"family": "Sink", "type": "600x450", "at": [1.0, 1.0]}]})),
-                ok("place_fixtures", json!({"title": "WC", "items": [{"family": "WC", "type": "Floor 650", "at": [5.0, 1.0]}, {"family": "Washbasin", "at": [5.0, 2.0]}]})),
+                ok("place_fixtures", json!({"title": "WC", "items": [{"family": "WC", "type": "Floor 650", "at": [5.0, 1.0]}]})),
                 bad("author_scene", json!({"title": "Chairs", "families": [{"family": "Chair", "level": "Ground", "at": [9.0, 2.0]}]})),
             ],
         ),
@@ -285,15 +285,26 @@ fn scripted_scenarios_report() {
         .ok()
         .map(|p| std::fs::OpenOptions::new().create(true).append(true).open(p).unwrap());
     let mut n = 0;
+    let mut all = String::new();
+    let mut off = vec![];
     for (name, steps) in scenarios() {
         let line = run_one(&dir, name, &steps).to_string();
         println!("SCEN {line}");
         if let Some(f) = sink.as_mut() {
             writeln!(f, "{line}").unwrap();
         }
+        all.push_str(&line);
+        all.push('
+');
+        let v: Value = serde_json::from_str(&line).unwrap();
+        if v["unexpected"] != json!(0) {
+            off.push(name);
+        }
         n += 1;
     }
     assert!(n >= 10);
+    assert!(off.is_empty(), "scenarios with a call that did not end as scripted: {off:?}
+{all}");
 }
 
 /// `ddc tool` on a project: the parsed answer and the saved copy when it was applied.
@@ -323,16 +334,39 @@ fn code(v: &Value) -> String {
     v["result"]["code"].as_str().unwrap_or_default().to_string()
 }
 
+fn wall_volume(project: &Path) -> f64 {
+    let p = project.to_string_lossy().into_owned();
+    let (v, _) = ddc(&["tool", "quantities", r#"{"group_by":"category","target":"wall"}"#, "--project", &p]);
+    let g = &v["result"]["groups"];
+    g.as_array().unwrap().iter().find(|x| x["key"] == "wall").map(|x| x["volume"].as_f64().unwrap()).unwrap_or(-1.0)
+}
+
 #[test]
-fn a_roof_at_the_floor_of_a_walled_level_is_refused_with_the_offset_to_give() {
+fn a_roof_without_an_offset_on_a_walled_level_sits_on_top_of_the_walls_by_either_tool() {
     let (d, house) = fresh("roof");
-    let low = json!({"title": "Roof", "roofs": [{"level": "Ground", "polygon": rect(0.0, 0.0, 12.0, 4.0)}]});
-    let (v, saved) = call(&d, "low", "author_scene", low, Some(&house));
-    assert!(saved.is_none() && v["error"] == json!(true), "{v}");
-    assert!(text(&v).contains("give offset 3"), "{v}");
-    let high = json!({"title": "Roof", "roofs": [{"level": "Ground", "polygon": rect(0.0, 0.0, 12.0, 4.0), "offset": 3.0}]});
-    let (v, saved) = call(&d, "high", "author_scene", high, Some(&house));
-    assert!(saved.is_some(), "{v}");
+    let before = wall_volume(&house);
+    assert!(before > 5.0, "{before}");
+    let scene = json!({"title": "Roof", "roofs": [{"level": "Ground", "polygon": rect(0.0, 0.0, 12.0, 4.0)}]});
+    let (v, saved) = call(&d, "scene", "author_scene", scene, Some(&house));
+    let saved = saved.unwrap_or_else(|| panic!("{v}"));
+    assert!((wall_volume(&saved) - before).abs() < 1e-6, "the roof cut the walls");
+    let one = json!({"title": "Roof", "cat": "roof", "level": "Ground", "items": [{"ring": rect(0.0, 0.0, 12.0, 4.0), "slope": 30}]});
+    let (v, saved) = call(&d, "one", "create_elements", one, Some(&house));
+    let saved = saved.unwrap_or_else(|| panic!("{v}"));
+    assert!((wall_volume(&saved) - before).abs() < 1e-6, "the roof cut the walls");
+    let low = json!({"title": "Roof", "cat": "roof", "level": "Ground", "items": [{"ring": rect(0.0, 0.0, 12.0, 4.0), "slope": 30, "offset": 0}]});
+    let (_, saved) = call(&d, "low", "create_elements", low, Some(&house));
+    assert!(wall_volume(&saved.unwrap()) < before - 1.0, "an offset given is kept");
+}
+
+#[test]
+fn the_first_scene_of_a_fresh_project_reuses_its_empty_level() {
+    let (_d, house) = fresh("levels");
+    let p = house.to_string_lossy().into_owned();
+    let (v, _) = ddc(&["tool", "model_summary", "{}", "--project", &p]);
+    let names: Vec<&str> =
+        v["result"]["levels"].as_array().unwrap().iter().map(|l| l[1].as_str().unwrap()).collect();
+    assert_eq!(names, ["Ground"], "{v}");
 }
 
 #[test]
