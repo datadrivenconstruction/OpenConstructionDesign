@@ -144,6 +144,8 @@ pub enum ToolAct {
     SizeSystem { system: i64, limit: ddc_model::MepLimit },
     /// Citation of value `name` on row (`table`, `id`); `None` clears it.
     SetValueSource { table: String, id: i64, name: String, src: Option<ddc_model::value_source::Source> },
+    /// Room separators, zones, locks, railings, ramps, keynotes and phases (`cover_cmds`).
+    Cover(super::cover_cmds::CoverOp),
 }
 
 /// A resolved step: every value fixed on the copy, so Apply replays exactly the preview.
@@ -176,6 +178,7 @@ pub enum ToolStep {
     AddSystems(Vec<(String, ddc_model::SystemKind)>),
     SizeSystem { system: i64, sizes: Vec<ddc_model::MepSize> },
     SetValueSource { table: String, id: i64, name: String, src: Option<ddc_model::value_source::Source> },
+    Cover(super::cover_cmds::CoverOp),
 }
 
 /// The model target of a plan key; `None` for a category the modify tools do not change.
@@ -488,6 +491,7 @@ pub fn run(m: &mut Model, s: &ToolStep) -> Result<Made, Error> {
             m.set_value_source(table, *id, name, src.as_ref())?;
             Ok(vec![])
         }
+        ToolStep::Cover(op) => super::cover_cmds::run(m, op),
         ToolStep::TimelineFamily { mass, name } => {
             Ok(vec![("comp_family", crate::elem::history::to_family(m, *mass, name)?.0)])
         }
@@ -938,6 +942,7 @@ pub fn compile_tool(
             cx.declared.insert(("comp".to_string(), b.0));
             ToolStep::Mate { a: a.clone(), b: b.clone() }
         }
+        ToolAct::Cover(op) => super::cover_cmds::resolve(cx, op)?,
     };
     step(cx, s, out)
 }

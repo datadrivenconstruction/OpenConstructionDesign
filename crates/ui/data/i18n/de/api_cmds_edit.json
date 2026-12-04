@@ -24,5 +24,13 @@
  "api.cmd.generate_block": "Gebäudeblock auf Grundstücken mit gemeinsamen Grundstücksregeln planen",
  "api.cmd.measure_save": "Messung in einer Ansicht speichern",
  "api.cmd.edit_mass": "Einer Masse einen Verlaufsschritt hinzufügen: Ziehen, Entwurf, Schale, Verrundung, Fase, Versatz oder Teilen",
- "api.cmd.mass_to_family": "Bauteilfamilie aus dem Verlauf einer Masse erstellen"
+ "api.cmd.mass_to_family": "Bauteilfamilie aus dem Verlauf einer Masse erstellen",
+ "api.cmd.add_room_separator": "Raumtrenner dort einfügen, wo keine Wand ist",
+ "api.cmd.edit_zones": "Zone aus Räumen anlegen, ändern oder löschen und ihren Typ setzen",
+ "api.cmd.lock_param": "Parameterwert an Elementen sperren oder entsperren",
+ "api.cmd.verify_values": "Vom Assistenten geschriebene Werte als geprüft markieren",
+ "api.cmd.add_railing": "Geländer entlang eines Pfads oder an einer Treppe einfügen",
+ "api.cmd.add_ramp": "Rampe entlang eines Pfads mit Neigung in Prozent einfügen",
+ "api.cmd.edit_keynotes": "Keynote-Tabelle, Keynotes an Elementen und ihre Tags bearbeiten",
+ "api.cmd.edit_phases": "Phasen anlegen oder umbenennen und Bau- und Abbruchphase von Elementen setzen"
 }
