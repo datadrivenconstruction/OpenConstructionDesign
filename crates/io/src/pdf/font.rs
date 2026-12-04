@@ -117,8 +117,9 @@ impl FontSubset {
             writeln!(s, "{} beginbfchar", chunk.len()).unwrap();
             for (cid, c) in chunk {
                 write!(s, "<{:04X}> <", cid).unwrap();
-                let mut b = [0u16; 2];
-                for u in c.encode_utf16(&mut b) {
+                // a shaped Arabic form copies as its letter (the lam-alef ligature as two)
+                let letters = super::rtl::unshape(*c).unwrap_or_else(|| c.to_string());
+                for u in letters.encode_utf16() {
                     write!(s, "{:04X}", u).unwrap();
                 }
                 s.push_str(">\n");

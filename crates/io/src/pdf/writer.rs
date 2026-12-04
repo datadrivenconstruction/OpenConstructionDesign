@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! PDF 1.5 assembly: catalog, pages per sheet, a shared OCG set, Helvetica/WinAnsi.
-//! Text: an embedded TrueType subset (Type0/Identity-H, ToUnicode); without a font —
-//! Helvetica/WinAnsi (other characters are replaced with "?"). Streams are FlateDecode-compressed.
+//! PDF 1.5 assembly: catalog, pages per sheet, a shared OCG set.
+//! Text: embedded TrueType subsets (Type0/Identity-H, ToUnicode): Noto Sans for Latin, Greek and
+//! Cyrillic and the script faces of `embedded` for the rest. Right-to-left text is shaped and put in
+//! visual order (`rtl`) and carries its logical text as ActualText. Only a call without any font
+//! (`export_pdf_with_font(.., None)`) falls back to Helvetica/WinAnsi, which replaces other
+//! characters with "?". Streams are FlateDecode-compressed.
 
 use super::font::FontSubset;
 use super::{Item, PdfImage, Sheet};
@@ -311,6 +314,14 @@ fn emit_text(o: &mut Vec<u8>, it: &Item, font: Option<&Fonts>) {
         return;
     };
     let (s, c) = rotation.to_radians().sin_cos();
+    let shown = super::rtl::visual(string);
+    // right-to-left text is drawn as shaped forms in visual order: copy and search get the letters
+    let reshaped = font.is_some() && matches!(shown, std::borrow::Cow::Owned(_));
+    if reshaped {
+        o.extend_from_slice(b"/Span << /ActualText ");
+        write_utf16_hex(o, string);
+        o.extend_from_slice(b" >> BDC ");
+    }
     o.extend_from_slice(b"BT ");
     for c in rgb {
         num(o, *c as f64 / 255.0);
@@ -326,7 +337,7 @@ fn emit_text(o: &mut Vec<u8>, it: &Item, font: Option<&Fonts>) {
         Some(f) => {
             // Runs per font: F1 primary, F2 fallback (CJK).
             let mut runs: Vec<(usize, String)> = Vec::new();
-            for ch in string.chars() {
+            for ch in shown.chars() {
                 let k = f.pick(ch);
                 match runs.last_mut() {
                     Some((rk, r)) if *rk == k => r.push(ch),
@@ -360,6 +371,9 @@ fn emit_text(o: &mut Vec<u8>, it: &Item, font: Option<&Fonts>) {
             o.extend_from_slice(b" Tj ET\n");
         }
     }
+    if reshaped {
+        o.extend_from_slice(b"EMC\n");
+    }
 }
 
 /// The primary font and an optional fallback (CJK) — subsets by the characters actually needed.
@@ -379,20 +393,22 @@ impl Fonts {
     }
 }
 
+/// The characters drawn: right-to-left texts count as their shaped, visual form.
 pub(super) fn used_chars(sheets: &[Sheet]) -> std::collections::BTreeSet<char> {
     sheets
         .iter()
         .flat_map(|s| &s.items)
         .filter_map(|it| match it {
-            Item::Text { string, .. } => Some(string.chars()),
+            Item::Text { string, .. } => Some(super::rtl::visual(string).chars().collect::<Vec<_>>()),
             _ => None,
         })
         .flatten()
         .collect()
 }
 
-/// CJK fallback fonts (SC for han/kana, KR for hangul): files in `DDC_CJK_FONT_DIR`, otherwise
-/// `assets/fonts/cjk/` (placed by `tools/fetch_cjk_font.ps1`; not kept in git because of their size).
+/// Full CJK faces a user may place (SC for han/kana, KR for hangul): files in `DDC_CJK_FONT_DIR`,
+/// otherwise `assets/fonts/cjk/` (placed by `tools/fetch_cjk_font.ps1`; not kept in git because of their
+/// size). They come after the embedded script subsets and cover what those lack.
 pub fn cjk_fallback_fonts() -> Vec<Vec<u8>> {
     let dir = std::env::var_os("DDC_CJK_FONT_DIR")
         .map(std::path::PathBuf::from)
@@ -405,22 +421,19 @@ pub fn cjk_fallback_fonts() -> Vec<Vec<u8>> {
         .collect()
 }
 
-/// Export with the embedded Noto Sans font (OFL); CJK characters come from the fallback font
-/// if available.
+/// Export with the embedded Noto Sans font (OFL); every character it lacks comes from the script
+/// face that has it (`embedded`): Arabic, Hebrew, Thai, Devanagari, Bengali, Chinese, Japanese, Korean.
 pub fn export_pdf(sheets: &[Sheet]) -> Result<Vec<u8>, super::PdfError> {
+    let used = used_chars(sheets);
     let need = ttf_parser::Face::parse(EMBEDDED_FONT, 0)
         .ok()
         .is_some_and(|face| {
-            used_chars(sheets)
-                .iter()
+            used.iter()
                 .any(|&c| super::font::glyph_or_alike(&face, c).is_none() && !c.is_whitespace() && !c.is_control())
         });
-    let fb = if need {
-        cjk_fallback_fonts()
-    } else {
-        Vec::new()
-    };
-    let refs: Vec<&[u8]> = fb.iter().map(|v| v.as_slice()).collect();
+    let all = if need { super::embedded::candidates() } else { Vec::new() };
+    let order = super::embedded::visit_order(all.len(), used.iter().any(|&c| super::embedded::is_kana(c)));
+    let refs: Vec<&[u8]> = order.iter().map(|&i| all[i].as_ref()).collect();
     export_pdf_with_fonts(sheets, Some(EMBEDDED_FONT), &refs)
 }
 
