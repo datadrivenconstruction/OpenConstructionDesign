@@ -28,6 +28,8 @@ export class WebEditor {
   on_change(cb) { this.change = cb; }
   on_select(cb) { this.select = cb; }
   set_ai_host(cb) { this.ai = cb; }
+  set_ai_info(available, chat, model) { this.#c("set_ai_info", available, chat, model); }
+  on_ai_setup(cb) { this.setup = cb; }
   on_assets(cb) { this.assets = cb; }
   add_asset(p, b) { this.#c("add_asset", p, b.length); }
   destroy() { this.#c("destroy"); }
@@ -74,7 +76,7 @@ async function run(mount, name, width, script, times = {}) {
 
 const TIP = "9c1d2e3f-4a5b-4c6d-8e7f-0a1b2c3d4e5f";
 const DRAFT = "5b0c7e21-9d3f-4a8e-b6c1-2f4d8a9e0c13";
-const open = (mode, draft, rows = false) => ({
+const open = (mode, draft, rows = false, ai = { available: true }) => ({
   bridge: 1, type: "open", project: { id: "746402cb-14a8-430c-b3b9-9c6908fa75d7", name: "Wohnhaus" },
   brief: null, brief_version: null,
   revision: { revision_id: TIP, number: 2, status: "published", files: [
@@ -82,7 +84,7 @@ const open = (mode, draft, rows = false) => ({
     { path: "geometry.glb", role: "geometry", url: "/api/x/geometry.glb", bytes: 20 },
     ...(rows ? [{ path: "elements.parquet", role: "elements", url: "/api/x/elements.parquet", bytes: 40 }] : [])] },
   draft: draft ? { revision_id: DRAFT, parent_revision_id: TIP, updated_at: "2026-11-15T10:42:00Z", element_count: 3 } : null,
-  mode, locale: "de", theme: "light", permissions: { can_edit: mode === "edit", can_accept: false }, ai: { available: true },
+  mode, locale: "de", theme: "light", permissions: { can_edit: mode === "edit", can_accept: false }, ai,
 });
 
 async function answerFiles(h, posted, from) {
@@ -296,6 +298,57 @@ out.push(await run(mount, "busy_person", 1400, async ({ h, ed, posted }) => {
   h.unmount();
   return { saves };
 }, { __DDC_LONGEST_MS: 1000 }));
+
+// an ERP that runs chat requests itself (open.ai.chat): the envelope goes there whole, its answer comes back as it is
+out.push(await run(mount, "chat_erp", 1400, async ({ h, ed, posted, last }) => {
+  h.post(open("edit", false, false, { available: true, chat: true, model: "vendor/model-x" }));
+  await answerFiles(h, posted, 0);
+  const user = [{ role: "user", parts: [{ type: "text", text: "Build a canopy 6 by 6 m on 4 posts" }] }];
+  const tools = [{ name: "author_scene", description: "d", schema: { type: "object" } }];
+  const envelope = { bridge: "ddc-web-bridge/1", op: "chat", messages: user, tools, max_output_tokens: 4000 };
+  const before = posted.length;
+  const pending = ed.ai(JSON.stringify(envelope));
+  await sleep(5);
+  const ask = last("ai_request");
+  const sent = posted.length - before;
+  const toolReply = { bridge: "ddc-web-bridge/1", text: "Adding posts.", tool_calls: [{ id: "c1", name: "author_scene", args: { a: 1 } }], usage: { input_tokens: 10, output_tokens: 5 }, finish: "tool_calls" };
+  h.post({ bridge: 1, type: "ai_result", request_id: ask?.request_id, status: "confirmed", reply: toolReply });
+  const reply = JSON.parse(await pending);
+  // the provider's refusal comes back with its own kind, not as a network failure
+  const bad = ed.ai(JSON.stringify(envelope));
+  await sleep(5);
+  const authAsk = last("ai_request");
+  h.post({ bridge: 1, type: "ai_result", request_id: authAsk?.request_id, status: "confirmed", reply: { bridge: "ddc-web-bridge/1", error: { kind: "auth", message: "the key was refused" } } });
+  const auth = JSON.parse(await bad);
+  const models = ed.ai(JSON.stringify({ bridge: "ddc-web-bridge/1", op: "models" }));
+  await sleep(5);
+  const mAsk = last("ai_request");
+  h.post({ bridge: 1, type: "ai_result", request_id: mAsk?.request_id, status: "confirmed", reply: { bridge: "ddc-web-bridge/1", models: ["vendor/model-x"] } });
+  const modelList = JSON.parse(await models);
+  // the ERP itself failed: a network error with its words
+  const failing = ed.ai(JSON.stringify(envelope));
+  await sleep(5);
+  h.post({ bridge: 1, type: "ai_result", request_id: last("ai_request")?.request_id, status: "failed", error: { code: "other", message: "the ERP is down" } });
+  const failed = JSON.parse(await failing);
+  // an envelope over 2 MB is not sent
+  const huge = JSON.parse(await ed.ai(JSON.stringify({ ...envelope, messages: [{ role: "user", parts: [{ type: "text", text: "x".repeat(2 * 1024 * 1024 + 10) }] }] })));
+  const asks = posted.filter((m) => m.type === "ai_request");
+  ed.setup();
+  h.unmount();
+  return { ask, sent, envelope, reply, toolReply, auth, modelList, failed, huge, actions: asks.map((m) => m.action) };
+}));
+
+// the ERP has no AI yet: nothing is sent, the chat says so and offers the setup
+out.push(await run(mount, "chat_none", 1400, async ({ h, ed, posted }) => {
+  h.post(open("edit", false, false, { available: false, chat: true }));
+  await answerFiles(h, posted, 0);
+  const reply = JSON.parse(await ed.ai(JSON.stringify({ bridge: "ddc-web-bridge/1", op: "chat", messages: [{ role: "user", parts: [{ type: "text", text: "hi" }] }], tools: [] })));
+  ed.setup();
+  const setups = posted.filter((m) => m.type === "ai_setup").length;
+  const asks = posted.filter((m) => m.type === "ai_request").length;
+  h.unmount();
+  return { reply, setups, asks };
+}));
 
 for (const r of out) delete r.raw;
 rmSync(dir, { recursive: true, force: true });

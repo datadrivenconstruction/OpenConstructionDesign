@@ -349,5 +349,9 @@
  "ai.ask.start": "Einfach starten, für mich wählen",
  "ai.ask.start_msg": "Einfach starten. Wählen Sie alles Offene selbst und nennen Sie Ihre Annahmen.",
  "ai.plan.show_build": "Schritt für Schritt zeigen",
- "ai.ask.best": "Empfohlen"
+ "ai.ask.best": "Empfohlen",
+ "ai.erp.from": "KI aus dem ERP: {model}",
+ "ai.erp.from_plain": "KI aus dem ERP",
+ "ai.erp.setup": "Im ERP einrichten",
+ "ai.erp.setup_tip": "Öffnet die KI-Einstellungen im ERP. Der Schlüssel bleibt dort."
 }

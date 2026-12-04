@@ -29,6 +29,9 @@
       "$ref": "#/$defs/ai_result"
     },
     {
+      "$ref": "#/$defs/ai_setup"
+    },
+    {
       "$ref": "#/$defs/read_file"
     },
     {
@@ -330,6 +333,15 @@
           "properties": {
             "available": {
               "type": "boolean"
+            },
+            "chat": {
+              "description": "The ERP runs chat requests with tools itself (ai_request action chat and models). Absent on an older ERP: the editor then only asks brief_from_text.",
+              "type": "boolean"
+            },
+            "model": {
+              "description": "Name of the model the ERP answers with, for display only. Never a key.",
+              "type": "string",
+              "maxLength": 200
             }
           }
         },
@@ -512,15 +524,14 @@
       }
     },
     "ai_request": {
-      "description": "editor -> host: ask the ERP's AI. The ERP runs it with the person's own AI settings and shows every proposed value with its source; only values the person confirms reach the brief. The editor never talks to an AI service itself.",
+      "description": "editor -> host: ask the ERP's AI. brief_from_text: the ERP runs it with the person's own AI settings and shows every proposed value with its source; only values the person confirms reach the brief. chat: one request of the editor's AI panel (a host_bridge envelope: messages, tools, max_output_tokens), answered by the ERP with the person's AI settings; the answer is ai_result.reply. models: the models the ERP offers. The editor never talks to an AI service itself and never holds a key.",
       "type": "object",
       "additionalProperties": false,
       "required": [
         "bridge",
         "type",
         "request_id",
-        "action",
-        "text"
+        "action"
       ],
       "properties": {
         "bridge": {
@@ -535,18 +546,43 @@
         "action": {
           "type": "string",
           "enum": [
-            "brief_from_text"
+            "brief_from_text",
+            "chat",
+            "models"
           ]
         },
         "text": {
           "type": "string",
           "minLength": 1,
           "maxLength": 20000
+        },
+        "request": {
+          "description": "action chat: the editor's host_bridge request (op chat), at most 2 MB serialized.",
+          "type": "object"
         }
-      }
+      },
+      "oneOf": [
+        {
+          "required": [
+            "text"
+          ]
+        },
+        {
+          "required": [
+            "request"
+          ]
+        },
+        {
+          "properties": {
+            "action": {
+              "const": "models"
+            }
+          }
+        }
+      ]
     },
     "ai_result": {
-      "description": "host -> editor: confirmed = the person confirmed values and the brief was saved as brief_version; declined = the person confirmed none; unavailable = no AI configured; failed = the request failed.",
+      "description": "host -> editor: confirmed = the person confirmed values and the brief was saved as brief_version; declined = the person confirmed none; unavailable = no AI configured; failed = the request failed. For chat and models the answer is in reply (status confirmed).",
       "type": "object",
       "additionalProperties": false,
       "required": [
@@ -589,6 +625,10 @@
         },
         "error": {
           "$ref": "#/$defs/error"
+        },
+        "reply": {
+          "description": "action chat or models: the host_bridge reply object ({bridge, text, tool_calls, usage, finish} or {bridge, error:{kind, message}}, or {bridge, models}).",
+          "type": "object"
         }
       }
     },
@@ -688,6 +728,23 @@
               }
             }
           }
+        }
+      }
+    },
+    "ai_setup": {
+      "description": "editor -> host: the person pressed 'Set up in ERP' in the chat; the ERP opens its AI settings. Sent only when open.ai.available is false.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "bridge",
+        "type"
+      ],
+      "properties": {
+        "bridge": {
+          "$ref": "#/$defs/bridge"
+        },
+        "type": {
+          "const": "ai_setup"
         }
       }
     }

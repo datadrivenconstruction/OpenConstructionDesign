@@ -349,5 +349,9 @@
  "ai.ask.start": "開始してお任せ",
  "ai.ask.start_msg": "始めてください。未定の点は選んで、仮定した内容を教えてください。",
  "ai.plan.show_build": "順に表示",
- "ai.ask.best": "おすすめ"
+ "ai.ask.best": "おすすめ",
+ "ai.erp.from": "ERPのAI: {model}",
+ "ai.erp.from_plain": "ERPのAI",
+ "ai.erp.setup": "ERPで設定",
+ "ai.erp.setup_tip": "ERPのAI設定を開きます。キーはERP側に残ります。"
 }
