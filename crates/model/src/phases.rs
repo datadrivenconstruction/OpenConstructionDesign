@@ -449,7 +449,8 @@ const TRACKED: [&str; 35] = [
 /// 'r' is an overwrite of an existing row (INSERT OR REPLACE), 'i' an insert, 'd' a delete,
 /// 'p' / 'v' an explicit write of a phase / parameter value. The cascade and the phase of new
 /// elements do not scan whole tables, and a reused rowid is distinguishable from an edit.
-/// 'o' is a property that stood under the id before its row was inserted.
+/// 'o' is a property that stood under the id before its row was inserted, 'x' a later delete or
+/// rewrite of that property.
 pub(crate) fn track(db: &Connection) -> Result<(), Error> {
     let mut sql = String::from(
         "CREATE TEMP TABLE IF NOT EXISTS ddc_dirty(seq INTEGER PRIMARY KEY, tbl TEXT NOT NULL, \
@@ -466,6 +467,14 @@ pub(crate) fn track(db: &Connection) -> Result<(), Error> {
              WHERE kind='{t}' AND ref=NEW.id; END;
              CREATE TEMP TRIGGER IF NOT EXISTS ddc_d_{t} AFTER DELETE ON {t} \
              BEGIN INSERT INTO ddc_dirty(tbl, id, ev) VALUES ('{t}', OLD.id, 'd'); END;"
+        );
+    }
+    // a property left under the id that is deleted or rewritten later in the op is no longer stale
+    for when in ["DELETE", "UPDATE"] {
+        sql += &format!(
+            "CREATE TEMP TRIGGER IF NOT EXISTS ddc_x_prop_{when} AFTER {when} ON prop \
+             WHEN EXISTS(SELECT 1 FROM ddc_dirty WHERE tbl='prop' AND id=OLD.rowid AND ev='o') \
+             BEGIN INSERT INTO ddc_dirty(tbl, id, ev) VALUES ('prop', OLD.rowid, 'x'); END;"
         );
     }
     for (t, ev) in [("elem_phase", "p"), ("pparam_val", "v")] {
@@ -576,7 +585,14 @@ pub(crate) fn settle(db: &Connection, mut inv: Inv) -> Result<Inv, Error> {
     if fates.is_empty() {
         return Ok(inv);
     }
-    let stale: HashSet<i64> = fates.keys().filter(|k| k.0 == "prop").map(|k| k.1).collect();
+    let stale: HashSet<i64> = {
+        let mut st = db.prepare_cached(
+            "SELECT o.id FROM ddc_dirty o WHERE o.tbl='prop' AND o.ev='o' AND NOT EXISTS \
+             (SELECT 1 FROM ddc_dirty x WHERE x.tbl='prop' AND x.id=o.id AND x.ev='x' AND x.seq>o.seq)",
+        )?;
+        let ids = st.query_map([], |r| r.get(0))?.collect::<Result<_, _>>()?;
+        ids
+    };
     let mut cur_first: Option<(Option<i64>, Option<i64>)> = None;
     let mut born_rows: Vec<(&'static str, i64)> = vec![];
     let mut keys: Vec<&(String, i64)> = fates.keys().collect();
