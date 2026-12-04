@@ -512,23 +512,6 @@ impl Model {
                 }
             }
         }
-        // a lone run takes the runs that join it along, as a drag by hand does
-        if let (false, [Target::MepRun(id)]) = (copy, ts) {
-            if let Ok(cur) = read_run(&self.db, *id) {
-                let (id, old) = (*id, cur.pts());
-                let sys = self.touched_systems(&[], &old, Some(cur.system));
-                let pre = self.follow_begin(&sys);
-                let r = self.mep_group(kind, |m| {
-                    let r = f(m)?;
-                    let new = read_run(&m.db, id)?.pts();
-                    let mv = m.run_moves(id, cur.section.domain, &old, &new)?;
-                    m.follow_moves(&mv, &[id])?;
-                    Ok(r)
-                });
-                self.follow_end(&sys, pre, r.is_ok());
-                return r;
-            }
-        }
         self.place_ports(&comps)?;
         let before = self.ports_before(&comps);
         if before.is_empty() {
