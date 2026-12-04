@@ -156,6 +156,8 @@ pub enum ToolAct {
     },
     /// Room separators, zones, locks, railings, ramps, keynotes and phases (`cover_cmds`).
     Cover(super::cover_cmds::CoverOp),
+    /// Dimensions, tags, notes, groups, paste and the like (`draft_cmds`).
+    Draft(super::draft_cmds::DraftAct),
 }
 
 /// A resolved step: every value fixed on the copy, so Apply replays exactly the preview.
@@ -198,6 +200,7 @@ pub enum ToolStep {
         driven: ddc_model::Driven,
     },
     Cover(super::cover_cmds::CoverOp),
+    Draft(super::draft_cmds::DraftStep),
 }
 
 /// The model target of a plan key; `None` for a category the modify tools do not change.
@@ -511,6 +514,7 @@ pub fn run(m: &mut Model, s: &ToolStep) -> Result<Made, Error> {
             Ok(vec![])
         }
         ToolStep::Cover(op) => super::cover_cmds::run(m, op),
+        ToolStep::Draft(d) => super::draft_cmds::run(m, d),
         ToolStep::TimelineFamily { mass, name } => {
             Ok(vec![("comp_family", crate::elem::history::to_family(m, *mass, name)?.0)])
         }
@@ -986,8 +990,12 @@ pub fn compile_tool(
             ToolStep::FamilyPart { inst: *inst, dim: dim.clone(), value: *value, scope: scope.clone(), driven: *driven }
         }
         ToolAct::Cover(op) => super::cover_cmds::resolve(cx, op)?,
+        ToolAct::Draft(d) => ToolStep::Draft(super::draft_cmds::resolve(cx, d)?),
     };
-    step(cx, s, out)
+    step(cx, s, out)?;
+    let skipped = super::draft_cmds::take_skips();
+    cx.skips.extend(skipped);
+    Ok(())
 }
 
 /// An authored scene: its new levels, then what stands on a replaced level deleted, then every

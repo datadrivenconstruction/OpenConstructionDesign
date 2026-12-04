@@ -33,5 +33,14 @@
  "api.cmd.add_ramp": "Añadir una rampa a lo largo de un trazado con pendiente en porcentaje",
  "api.cmd.edit_keynotes": "Editar la tabla de notas clave, las notas en elementos y sus etiquetas",
  "api.cmd.edit_phases": "Añadir o renombrar fases y fijar la fase de construcción y demolición de elementos",
- "api.cmd.edit_type": "Editar un tipo: copia, nombre, capas, envoltura, parámetros o tamaños MEP"
+ "api.cmd.edit_type": "Editar un tipo: copia, nombre, capas, envoltura, parámetros o tamaños MEP",
+  "api.cmd.add_dims": "Añadir cotas lineales, angulares o radiales, cadenas o cotas automáticas",
+  "api.cmd.tag_elements": "Etiquetar elementos o numerar puertas, ventanas y locales",
+  "api.cmd.add_annotation": "Añadir nota de texto, directriz, región o cota de punto a un plano",
+  "api.cmd.distribute_openings": "Repartir una puerta o ventana a lo largo del muro",
+  "api.cmd.match_properties": "Copiar el tipo y los parámetros de una muestra a otros elementos",
+  "api.cmd.edit_groups": "Crear, colocar, cambiar o eliminar grupos de elementos",
+  "api.cmd.paste_elements": "Copiar elementos y pegarlos en el sitio, desplazados o en otros niveles",
+  "api.cmd.cut_geometry": "Cortar la geometría de un elemento con un vacío",
+  "api.cmd.demolish_elements": "Demoler elementos en una fase"
 }

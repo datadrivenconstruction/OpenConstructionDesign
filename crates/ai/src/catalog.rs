@@ -759,6 +759,126 @@ fn align_line() -> Schema {
     ])
 }
 
+fn level_field() -> Schema {
+    opt(desc("Level id (level:3) or exact name; default the current level", str_max(80)))
+}
+
+fn add_dims() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("mode", desc("linear: a chain through refs; angular: between two wall axes; radial: radius of an arc wall; auto: every wall of the level, or only the given walls; chain: exterior chain along the given walls", enum_(&["linear", "angular", "radial", "auto", "chain"]))),
+        ("level", level_field()),
+        ("refs", opt(desc("linear: 2 to 50 references in order, each [x, y] in metres or {wall: wall:3, end: start|end, face: axis|left|right (default axis)}", arr_max(one_of(vec![arr_max(num(), 2), map()]), 50)))),
+        ("at", opt(xy("linear: [x, y] in metres the dimension line passes through; its side and distance follow from it"))),
+        ("walls", opt(desc("angular: 2 walls; radial: 1 arc wall; chain: 1 or more; auto: optional, wall:3 each", arr_max(str_max(80), 500)))),
+    ])
+}
+
+fn tag_elements() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("mode", desc("tag: tag the target; tag_all: tag every untagged element of the categories on the level; number: give the targets marks text, text+1, text+2 in order", enum_(&["tag", "tag_all", "number"]))),
+        ("level", level_field()),
+        ("target", opt(target())),
+        ("categories", opt(desc("tag_all: door, window, room, wall, comp", arr_max(str_max(10), 5)))),
+        ("leader", opt(desc("Draw a leader line from the tag to its element (default false)", bool_()))),
+        ("text", opt(desc("number: the first mark, such as D1 or 101; numbers go on doors, windows and rooms, up to 20 characters", str_max(20)))),
+    ])
+}
+
+fn add_annotation() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("kind", desc("text: a note; leader: a note with a line to a point; region: a filled area; spot_elevation or spot_coordinate: a mark at a point with its label elsewhere", enum_(&["text", "leader", "region", "spot_elevation", "spot_coordinate"]))),
+        ("level", level_field()),
+        ("text", opt(desc("text, leader: the note, up to 2000 characters; lines split at \\n", str_max(2000)))),
+        ("at", opt(xy("text, leader: where the note stands [x, y] metres; spot: the measured point"))),
+        ("to", opt(xy("leader: the point the line ends on [x, y] metres"))),
+        ("elbow", opt(xy("leader: optional bend [x, y] metres"))),
+        ("label_at", opt(xy("spot: where the label stands [x, y] metres"))),
+        ("head", opt(desc("text, leader: end of the leader line", enum_(&["arrow", "dot", "tick", "none"])))),
+        ("align", opt(desc("text, leader: alignment at the point", enum_(&["left", "center", "right"])))),
+        ("rotation", opt(desc("text, leader: degrees counter-clockwise", num()))),
+        ("ring", opt(desc("region: 3 or more corners [x, y] in metres", arr_max(arr_max(num(), 2), 500)))),
+        ("fill", opt(desc("region: fill (default solid)", enum_(&["solid", "mask", "hatch"])))),
+        ("gray", opt(desc("region solid: 0 black to 255 white (default 128)", int_range(0, 255)))),
+        ("angle", opt(desc("region hatch: degrees (default 45)", num()))),
+        ("spacing_mm", opt(desc("region hatch: distance between lines, millimetres on the sheet (default 2)", num()))),
+        ("boundary", opt(desc("region: draw its outline (default true)", bool_()))),
+    ])
+}
+
+fn distribute_openings() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("opening", desc("The door or window to spread, door:5; if it is part of a linked distribution, that one is changed", str_max(80))),
+        ("count", desc("Openings on the wall, 1 to 200", int_range(1, 200))),
+        ("mode", opt(desc("equal: equal pitch across the wall; step: fixed pitch between centres (default equal)", enum_(&["equal", "step"])))),
+        ("margin", opt(desc("Metres from the wall start (and end for equal) to the outermost opening edge, 0 or more (default 0.6)", num()))),
+        ("step", opt(desc("step mode: metres between centres, above zero (default 1.5)", num()))),
+        ("link", opt(desc("Keep the openings linked so that a change of the wall length re-spreads them (default true)", bool_()))),
+    ])
+}
+
+fn match_properties() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("sample", desc("The element whose type and parameters are copied, wall:3", str_max(80))),
+        ("target", target()),
+    ])
+}
+
+fn edit_groups() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("action", desc("create: the target becomes a group (its first instance); place: a new instance; update: take elements into or out of an instance, all instances follow; delete: remove a definition that has no instances", enum_(&["create", "place", "update", "delete"]))),
+        ("name", opt(desc("create: the group's name, 1 to 80 characters", str_max(80)))),
+        ("target", opt(target())),
+        ("group", opt(desc("place, delete: group:ID or its name", str_max(80)))),
+        ("level", level_field()),
+        ("at", opt(xy("place: [x, y] in metres where the group's centre goes"))),
+        ("instance", opt(desc("update: the instance, group_inst:4 as create and place list it", str_max(40)))),
+        ("add", opt(desc("update: elements to take into the group", target()))),
+        ("remove", opt(desc("update: elements to take out of the group", target()))),
+    ])
+}
+
+fn paste_elements() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("target", target()),
+        ("level", level_field()),
+        ("levels", opt(desc("Paste onto these levels in the same position (level:3 or names); the source level is left out. A floor onto the levels above it", arr_max(str_max(80), 200)))),
+        ("by", opt(xy("Offset [dx, dy] in metres on the source level; omit both levels and by to paste in the same position"))),
+    ])
+}
+
+fn cut_geometry() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("cutter", desc("The element that cuts, usually a void mass, mass:3", str_max(80))),
+        ("target", desc("The element that is cut, wall:5", str_max(80))),
+    ])
+}
+
+fn demolish_elements() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("target", target()),
+        ("phase", opt(desc("Phase name that demolishes them (default the phase of the level's plan view)", str_max(80)))),
+        ("level", level_field()),
+    ])
+}
+
 fn pin_elements() -> Schema {
     obj(vec![
         ("title", title()),
@@ -2471,6 +2591,15 @@ static CATALOG: &[ToolSpec] = &[
     propose("trim_lines", "Plan: trim or extend two walls or line elements (the kinds of offset_wall) to their corner; the part at each point stays.", trim_lines).plan_item().with_effect(Effect::Overwrites),
     propose("extend_line", "Plan: trim or extend one wall or line element (the kinds of offset_wall) to a boundary; a boundary that crosses it keeps the part at the point.", extend_line).plan_item().with_effect(Effect::Overwrites),
     propose("align_line", "Plan: move one wall or line element (the kinds of offset_wall) across so that it lies on a parallel line.", align_line).plan_item().with_effect(Effect::Overwrites),
+    propose("add_dims", "Plan: dimensions as the dimension tools make them: linear through wall ends or points, angular between two walls, radial on an arc wall, chains and automatic dimensions. `dims` in the answer reads the values back (metres, degrees for angular).", add_dims).plan_item(),
+    propose("tag_elements", "Plan: tag elements (door, window, room, wall, component), tag every untagged element of some categories, or number doors, windows and rooms. The answer reads the tags or marks back.", tag_elements).plan_item().with_effect(Effect::Overwrites),
+    propose("add_annotation", "Plan: a text note, leader, filled region or spot elevation or coordinate on a level's plan. The answer lists the notes.", add_annotation).plan_item(),
+    propose("distribute_openings", "Plan: spread a door or window over its wall, equally or at a pitch; conflicting slots are skipped. `created` lists the new openings.", distribute_openings).plan_item().with_effect(Effect::Overwrites),
+    propose("match_properties", "Plan: copy the type and parameters of a sample onto targets of the same category; locked values stay.", match_properties).plan_item().with_effect(Effect::Overwrites),
+    propose("edit_groups", "Plan: make a group from elements, place another instance, take elements into or out of an instance (all instances follow), or delete a definition. The answer lists the groups.", edit_groups).plan_item().with_effect(Effect::Overwrites),
+    propose("paste_elements", "Plan: copy elements and paste them in the same position, offset, or onto other levels with their dependents; what cannot be placed is listed under skipped. `created` lists the copies.", paste_elements).plan_item(),
+    propose("cut_geometry", "Plan: a cutter (usually a void mass) cuts the geometry of a target.", cut_geometry).plan_item().with_effect(Effect::Overwrites),
+    propose("demolish_elements", "Plan: demolish elements in a phase; they stay in the model, with what is built into them.", demolish_elements).plan_item().with_effect(Effect::Overwrites),
     propose("pin_elements", "Plan: pin or unpin a target; any element kind the model can pin, a level too (refs level:3, ids from list_levels: a pinned level keeps its elevation and cannot be deleted). Elements already in that state are left out; all of them: no_effect.", pin_elements).plan_item().with_effect(Effect::Overwrites),
     propose("flip_openings", "Plan: flip the hinge side or the facing of doors and windows in the target.", flip_openings).plan_item().with_effect(Effect::Overwrites),
     propose("join_elements", "Plan: join, unjoin or switch the geometry joins among two or more elements of the target. Nothing to change: no_effect.", join_elements).plan_item().with_effect(Effect::Overwrites),
@@ -2952,6 +3081,12 @@ mod tests {
             "trim_lines",
             "extend_line",
             "align_line",
+            "tag_elements",
+            "distribute_openings",
+            "match_properties",
+            "edit_groups",
+            "cut_geometry",
+            "demolish_elements",
             "pin_elements",
             "flip_openings",
             "join_elements",
@@ -3147,6 +3282,15 @@ mod tests {
             "trim_lines",
             "extend_line",
             "align_line",
+            "distribute_openings",
+            "match_properties",
+            "edit_groups",
+            "cut_geometry",
+            "demolish_elements",
+            "tag_elements",
+            "add_dims",
+            "add_annotation",
+            "paste_elements",
             "pin_elements",
             "flip_openings",
             "join_elements",
@@ -3607,8 +3751,8 @@ mod tests {
         let reads = catalog().iter().filter(|s| s.access == Access::Read).count();
         let names: HashSet<_> = catalog().iter().map(|s| s.name).collect();
         assert_eq!(names.len(), catalog().len(), "duplicate tool name");
-        assert_eq!((reads, catalog().len() - reads), (65, 86));
-        assert_eq!(catalog().len(), 151);
+        assert_eq!((reads, catalog().len() - reads), (65, 95));
+        assert_eq!(catalog().len(), 160);
     }
 
     #[test]

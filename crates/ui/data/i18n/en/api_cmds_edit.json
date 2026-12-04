@@ -43,5 +43,14 @@
   "api.cmd.add_railing": "Add a railing along a path or on a stair",
   "api.cmd.add_ramp": "Add a ramp along a path with a slope in percent",
   "api.cmd.edit_keynotes": "Edit the keynote table, keynotes on elements and their tags",
-  "api.cmd.edit_phases": "Add or rename phases and set element build and demolition phases"
+  "api.cmd.edit_phases": "Add or rename phases and set element build and demolition phases",
+  "api.cmd.add_dims": "Add linear, angular or radial dimensions, chains or automatic dimensions",
+  "api.cmd.tag_elements": "Tag elements or give doors, windows and rooms marks",
+  "api.cmd.add_annotation": "Add a text note, leader, region or spot mark to a plan",
+  "api.cmd.distribute_openings": "Spread a door or window along its wall",
+  "api.cmd.match_properties": "Copy the type and parameters of a sample onto other elements",
+  "api.cmd.edit_groups": "Create, place, change or delete groups of elements",
+  "api.cmd.paste_elements": "Copy elements and paste them in place, offset or onto other levels",
+  "api.cmd.cut_geometry": "Cut the geometry of an element with a void",
+  "api.cmd.demolish_elements": "Demolish elements in a phase"
 }
