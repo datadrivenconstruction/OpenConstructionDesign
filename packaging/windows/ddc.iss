@@ -51,7 +51,7 @@ Name: "{userdesktop}\OpenConstructionDesign"; Filename: "{app}\ddc-app.exe"; Tas
 Name: "{commondesktop}\OpenConstructionDesign"; Filename: "{app}\ddc-app.exe"; Tasks: desktopicon; Check: IsAdminInstallMode
 
 [Registry]
-Root: HKA; Subkey: "Software\Classes\.ddc"; ValueType: string; ValueData: "OpenConstructionDesign.Project"; Flags: uninsdeletevalue; Tasks: assoc
+Root: HKA; Subkey: "Software\Classes\.ddc"; ValueType: string; ValueData: "OpenConstructionDesign.Project"; Flags: uninsdeletevalue uninsdeletekeyifempty; Tasks: assoc
 Root: HKA; Subkey: "Software\Classes\OpenConstructionDesign.Project"; ValueType: string; ValueData: "OpenConstructionDesign project"; Flags: uninsdeletekey; Tasks: assoc
 Root: HKA; Subkey: "Software\Classes\OpenConstructionDesign.Project\DefaultIcon"; ValueType: string; ValueData: "{app}\ddc-app.exe,0"; Tasks: assoc
 Root: HKA; Subkey: "Software\Classes\OpenConstructionDesign.Project\shell\open\command"; ValueType: string; ValueData: """{app}\ddc-app.exe"" ""%1"""; Tasks: assoc
