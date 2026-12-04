@@ -352,5 +352,15 @@
  "ai.erp.from": "IA del ERP: {model}",
  "ai.erp.from_plain": "IA del ERP",
  "ai.erp.setup": "Configurar en el ERP",
- "ai.erp.setup_tip": "Abre los ajustes de IA en el ERP. La clave se queda allí."
+ "ai.erp.setup_tip": "Abre los ajustes de IA en el ERP. La clave se queda allí.",
+ "ai.erp.estimate": "Presupuesto: {total} {cur}",
+ "ai.erp.estimate_delta": "Presupuesto: {total} {cur} ({change})",
+ "ai.erp.estimate_tip": "Lo que el ERP presupuesta para el modelo y lo que cambió la última respuesta. Cuenta el borrador guardado.",
+ "ai.erp.turn": "Esta respuesta: {n} tokens",
+ "ai.erp.turn_cost": "Esta respuesta: {n} tokens, {cost}",
+ "ai.erp.revision": "Crear revisión",
+ "ai.erp.revision_tip": "Guarda el borrador y abre el paso de revisión en el ERP: control, aceptación, presupuesto.",
+ "ai.erp.revision_busy": "Espera a que termine la respuesta.",
+ "ai.erp.revision_none": "Aún no hay nada que entregar: el asistente no ha cambiado el modelo.",
+ "ai.tool.erp_read": "Leyendo el presupuesto y las comprobaciones del ERP"
 }
