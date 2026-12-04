@@ -4,5 +4,11 @@
  "io.w.door": "Puerta",
  "io.w.window": "Ventana",
  "io.w.room": "Habitación",
- "io.w.xl_read_only": "Solo lectura: se recalcula desde el modelo al exportar; las ediciones aquí no se aplican."
+ "io.w.xl_read_only": "Solo lectura: se recalcula desde el modelo al exportar; las ediciones aquí no se aplican.",
+ "io.w.est_no_rate": "sin precio",
+ "io.w.est_complete": "completo: todas las capas tienen precio",
+ "io.w.est_incomplete": "INCOMPLETO: el total deja fuera {n} material(es) sin precio utilizable: {list}. El {pct} % del volumen tiene precio.",
+ "io.w.est_status": "Estado del presupuesto",
+ "io.w.est_priced_pct": "Volumen con precio, %",
+ "io.w.est_part_unpriced": "{n} de {of} capas sin precio"
 }
