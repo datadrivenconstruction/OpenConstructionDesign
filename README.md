@@ -97,11 +97,22 @@ file on your machine, and IFC goes in and out.
 
 ## Install in 60 seconds
 
-1. **Download** [the Windows zip (`…-windows-x64.zip`)](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/latest).
-2. **Unzip anywhere and run `ddc-app.exe`.** Nothing is installed in the system and no account is
-   needed. The build is not code-signed yet, so Windows SmartScreen may warn once: choose
-   **More info → Run anyway**, and check the SHA-256 on the release page if you want to be sure.
-   If the window does not open or rendering is broken, start `ddc-app.exe --safe-graphics`.
+1. **Download** from [the latest release](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/latest):
+   - Windows: `OpenConstructionDesign-<version>-windows-x64-setup.exe` (installer) or the portable `…-windows-x64.zip`;
+   - macOS (beta): `…-macos-arm64-beta.dmg` (Apple silicon) or `…-macos-x64-beta.dmg` (Intel);
+   - Linux: `…-linux-x64.tar.gz`.
+2. **Install or unzip, then start it.** The Windows installer needs no admin rights by default
+   (per-user), adds Start-menu and desktop shortcuts, opens `.ddc` files and has an uninstaller;
+   the zip installs nothing. With winget: see [packaging/winget](packaging/winget/README.md).
+   No account is needed. If the window does not open or rendering is broken, start
+   `ddc-app.exe --safe-graphics`.
+
+   **The downloads are not code-signed yet, so the system warns once. This is expected.**
+   - Windows SmartScreen ("Windows protected your PC"): click **More info**, then **Run anyway**.
+   - macOS Gatekeeper ("cannot be opened because the developer cannot be verified"): open the
+     `.dmg`, drag the app to Applications, then **right-click the app, choose Open, and Open
+     again**. If macOS still refuses, run `xattr -dr com.apple.quarantine /Applications/OpenConstructionDesign.app`.
+   - Check the SHA-256 on the release page if you want to be sure of the file.
 3. **Make something.** Open **Ask AI** in the ribbon and describe a change, open an IFC file, or
    generate a whole building from the sample brief
    [`brief.de-residential.json`](crates/io/contract/examples/brief.de-residential.json)
