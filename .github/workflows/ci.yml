@@ -15,7 +15,7 @@ on:
   workflow_dispatch:
     inputs:
       tier:
-        description: "gate (default) or full"
+        description: "gate (default), full, or perf (only the perf budgets: every other long job is skipped)"
         default: gate
       dry_run:
         description: "print the preview tag that would be created; create nothing"
@@ -43,7 +43,7 @@ jobs:
       os: ${{ steps.t.outputs.os }}
       builds: ${{ steps.m.outputs.builds }}
       tests: ${{ steps.m.outputs.tests }}
-      done: ${{ steps.done.outputs.skip }}
+      done: ${{ steps.done.outputs.skip || (inputs.tier == 'perf' && 'true') || '' }}
     permissions:
       contents: read
       actions: read
@@ -263,7 +263,7 @@ jobs:
   perf:
     name: perf budgets
     needs: plan
-    if: needs.plan.outputs.done != 'true' && needs.plan.outputs.full == 'true'
+    if: (needs.plan.outputs.done != 'true' && needs.plan.outputs.full == 'true') || inputs.tier == 'perf'
     uses: ./.github/workflows/perf.yml
 
   wasm:
