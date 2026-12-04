@@ -34,5 +34,13 @@
   "api.cmd.elem_set_type": "Give one element another type or a copy of its type",
   "api.cmd.mate_connectors": "Join two components at their connectors, moving the second",
   "api.cmd.suggest_connections": "Typed connections for members of any material, with the family and the reason",
-  "api.cmd.check_connections": "Spacing, edge and clash findings of connections, with fix hints"
+  "api.cmd.check_connections": "Spacing, edge and clash findings of connections, with fix hints",
+  "api.cmd.add_room_separator": "Add a room separator line where there is no wall",
+  "api.cmd.edit_zones": "Create, change or delete a zone of rooms and set its type",
+  "api.cmd.lock_param": "Lock or unlock a parameter value on elements",
+  "api.cmd.verify_values": "Mark assistant-written values as checked",
+  "api.cmd.add_railing": "Add a railing along a path or on a stair",
+  "api.cmd.add_ramp": "Add a ramp along a path with a slope in percent",
+  "api.cmd.edit_keynotes": "Edit the keynote table, keynotes on elements and their tags",
+  "api.cmd.edit_phases": "Add or rename phases and set element build and demolition phases"
 }
