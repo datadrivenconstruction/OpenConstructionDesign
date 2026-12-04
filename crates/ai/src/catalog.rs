@@ -1062,7 +1062,7 @@ pub const ELEM_DESCRIBE: &str = "elem_describe";
 pub const ELEM_SET: &str = "elem_set";
 pub const ELEM_SET_TYPE: &str = "elem_set_type";
 const ELEM_DESCRIBE_HELP: &str = "Every parameter of one element of any kind, as the properties panel lists it: name, kind (length, angle, area, volume, number, int, yesno, text, material, choice, type), unit, instance or type value, editable, formula, origin (type, native, family, project, column) and the value as text. Lengths in metres, areas in m2, volumes in m3; native angles in degrees, family angles in radians. Also the types the element may take, how many elements share its type, and whether its family opens by parts.";
-const ELEM_SET_HELP: &str = "Plan: set one parameter of one element of any kind, by its name from elem_describe, to a value in the listed unit. A type value that other elements share needs the person's choice: scope all changes every element of the type, scope new_type with new_type_name moves only this element to a copy of its type first. A formula or column value is refused with the reason.";
+const ELEM_SET_HELP: &str = "Plan: set one parameter of one element of any kind, by its name from elem_describe, to a value in the listed unit. A type value that other elements share needs the person's choice: scope all changes every element of the type, scope new_type with new_type_name moves only this element to a copy of its type first. A formula or column value is refused with the reason. A size of a family part is named by solid, clause and 0-based argument (Top z[1]); its questions go to the person: scope all, this_type or new_type, and driven for a formula size (change_param keeps it, fix_number puts the number).";
 const MATE_CONNECTORS_HELP: &str = "Plan: join two components at their connectors. Component b moves and turns so its connector meets a's with the axes opposed (a pump's Discharge to a valve's Inlet), and a rigid assembly joint ties them. Connector kind, system and size must match; a size mismatch is refused with the types of b's family that fit.";
 const ELEM_SET_TYPE_HELP: &str = "Plan: give one element another type of its kind (type: name or id from elem_describe), or with new_type_name a copy of its current type that only this element uses. A kind without types is refused.";
 
@@ -1079,10 +1079,11 @@ fn elem_set() -> Schema {
         ("title", title()),
         ("why", why()),
         ("ref", elem_ref()),
-        ("name", desc("Parameter name exactly as elem_describe lists it", str_max(120))),
+        ("name", desc("Parameter name exactly as elem_describe lists it, or a part size such as Top z[1]", str_max(120))),
         ("value", desc("Value as text in the listed unit; empty clears a project parameter", str_max(crate::limits::ELEM_VALUE.us()))),
-        ("scope", opt(enum_(&["auto", "all", "new_type"]))),
+        ("scope", opt(enum_(&["auto", "all", "this_type", "new_type"]))),
         ("new_type_name", opt(desc("Name of the new type for scope new_type", str_max(120)))),
+        ("driven", opt(enum_(&["change_param", "fix_number"]))),
     ])
 }
 
@@ -2419,7 +2420,7 @@ static CATALOG: &[ToolSpec] = &[
     propose("create_room", CREATE_ROOM_HELP, create_room).plan_item(),
     propose("place_footings", "Plan: a concrete pad footing 1.2 x 1.2 x 0.5 m under every column of a level that has none. None free: no_effect.", place_footings).plan_item(),
     propose("set_material", "Plan: set how a material looks in 3D: a library class (look), a colour #RRGGBB, a built-in texture with its tile in metres, and surface values roughness, metallic, opacity and ior. A new name becomes a project material. Assign it to elements by name in layers, create_geometry parts and fields. Already so: no_effect.", set_material).plan_item().with_effect(Effect::Overwrites).at_version(2),
-    propose(ELEM_SET, ELEM_SET_HELP, elem_set).plan_item().with_effect(Effect::Overwrites).at_version(2),
+    propose(ELEM_SET, ELEM_SET_HELP, elem_set).plan_item().with_effect(Effect::Overwrites).at_version(3),
     propose(ELEM_SET_TYPE, ELEM_SET_TYPE_HELP, elem_set_type).plan_item().with_effect(Effect::Overwrites),
     propose("create_terrain", "Plan: a terrain (toposolid) through survey points, or a plane over an outline at a height with a slope; the answer names it as toposolid:ID. generate_project with site.terrain \"model\" then sets the building on it.", create_terrain).plan_item().at_version(3),
     propose(MEASURE_SAVE, MEASURE_SAVE_HELP, measure_save).plan_item(),
@@ -2836,7 +2837,7 @@ mod tests {
             k
         };
         assert_eq!(props(ELEM_DESCRIBE), ["ref"]);
-        assert_eq!(props(ELEM_SET), ["name", "new_type_name", "ref", "scope", "title", "value", "why"]);
+        assert_eq!(props(ELEM_SET), ["driven", "name", "new_type_name", "ref", "scope", "title", "value", "why"]);
         assert_eq!(props(ELEM_SET_TYPE), ["new_type_name", "ref", "title", "type", "why"]);
     }
 
