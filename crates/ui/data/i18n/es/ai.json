@@ -348,5 +348,9 @@
  "ai.ask.start": "Empezar, elija por mí",
  "ai.ask.start_msg": "Empiece. Elija lo que falta y dígame qué ha supuesto.",
  "ai.plan.show_build": "Mostrar paso a paso",
- "ai.ask.best": "Recomendado"
+ "ai.ask.best": "Recomendado",
+ "ai.erp.from": "IA del ERP: {model}",
+ "ai.erp.from_plain": "IA del ERP",
+ "ai.erp.setup": "Configurar en el ERP",
+ "ai.erp.setup_tip": "Abre los ajustes de IA en el ERP. La clave se queda allí."
 }

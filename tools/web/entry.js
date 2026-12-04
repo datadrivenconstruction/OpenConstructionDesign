@@ -421,6 +421,18 @@ function aiReply(m, call, tools) {
   }
 }
 
+const MAX_REQUEST = 2 * 1024 * 1024; // the contract's limit for the envelope sent to the ERP
+
+/** What the ERP answers for a chat or models request -> the AI panel's provider reply. The host's own
+ * reply (`ai_result.reply`) goes through as it is: tool calls, usage, and its `auth` or `rate_limited` errors. */
+function hostReply(r) {
+  if (r?.reply && typeof r.reply === "object") return r.reply;
+  if (r?.status === "unavailable") return aiReply({ status: "unavailable" });
+  const code = r?.error?.code;
+  const kind = code === "no_permission" ? "auth" : code === "too_large" ? "blocked" : "network";
+  return { bridge: AI_WIRE, error: { kind, message: r?.error?.message || "the ERP could not run the request" } };
+}
+
 export async function mount(element, host) {
   const post = (msg, transfer) => host.post({ bridge: BRIDGE, ...msg }, transfer);
   // first message, before the wasm loads: the host may refuse at once
@@ -1049,17 +1061,23 @@ export async function mount(element, host) {
         console.error("ddc editor: the new revision was not read", e);
         st.broken = true;
         st.open = m;
+        showAi(m);
         tell("Not saved: the new revision could not be read. The latest edits are only on this screen.");
         return applyMode();
       }
       st.draftId = newId();
     }
     st.open = m;
+    showAi(m);
     ed.set_locale(m.locale || "en");
     ed.set_theme(m.theme === "dark" ? "dark" : "light");
     applyMode();
     schedule(AUTOSAVE_MS);
   }
+
+  /** The chat names the ERP's model, or offers the way to set the AI up there (no key, only a name). */
+  const showAi = (m) => ed.set_ai_info(!!m.ai?.available, m.ai?.chat === true, String(m.ai?.model || ""));
+  ed.on_ai_setup(() => post({ type: "ai_setup" }));
 
   /** The last file is in: the load that follows holds the page, so Cancel is off and the card is drawn first. */
   async function loadStep(op, gen) {
@@ -1074,6 +1092,7 @@ export async function mount(element, host) {
     st.asking?.remove();
     st.asking = null;
     st.open = m;
+    showAi(m);
     st.broken = false;
     tell("");
     const gen = (st.loading = st.opens);
@@ -1180,6 +1199,17 @@ export async function mount(element, host) {
   // the AI panel's provider: the ERP runs brief_from_text and asks the person; no AI service is called here
   ed.set_ai_host(async (reqText) => {
     const req = JSON.parse(reqText);
+    // an ERP that runs chat requests itself (open.ai.chat): the whole envelope goes there, tools included
+    if (st.open?.ai?.chat === true) {
+      if (!st.open.ai.available) return JSON.stringify(aiReply({ status: "unavailable" }));
+      if (req.op === "models") return JSON.stringify(hostReply(await ask({ type: "ai_request", action: "models" }, undefined, replyMs())));
+      if (req.op === "chat") {
+        if (JSON.stringify(req).length > MAX_REQUEST) {
+          return JSON.stringify({ bridge: AI_WIRE, error: { kind: "blocked", message: "The conversation is too long for the ERP: start a new one." } });
+        }
+        return JSON.stringify(hostReply(await ask({ type: "ai_request", action: "chat", request: req }, undefined, replyMs())));
+      }
+    }
     if (req.op === "models") return JSON.stringify({ bridge: AI_WIRE, models: ["erp"] });
     const done = draftResult(req);
     if (done) {
