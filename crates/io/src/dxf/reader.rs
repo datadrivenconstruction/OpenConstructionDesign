@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! DXF ASCII reader. Accepts LF and CRLF.
+//! DXF reader: ASCII (LF and CRLF) and, through `bin`, binary.
 
 use super::entities::{is_structural, parse_all, Entity};
 use super::*;
@@ -326,7 +326,15 @@ fn read_str_at(
     stop: &dyn Fn() -> bool,
     at: &dyn Fn(u64, u64, &'static str),
 ) -> Result<DxfDocument, DxfError> {
-    let pairs = tokenize_with(text, stop)?;
+    read_pairs_at(tokenize_with(text, stop)?, stop, at)
+}
+
+/// The document of a stream of pairs, from either form of the file.
+fn read_pairs_at(
+    pairs: Vec<Pair>,
+    stop: &dyn Fn() -> bool,
+    at: &dyn Fn(u64, u64, &'static str),
+) -> Result<DxfDocument, DxfError> {
     if pairs.is_empty() {
         return Err(DxfError("empty file: no DXF data".into()));
     }
@@ -402,13 +410,17 @@ pub fn read_file_ctl(path: &Path, c: &crate::job::Progress) -> Result<DxfDocumen
     if crate::dwg::is_dwg(&bytes) {
         return crate::dwg::read_bytes_stop(&bytes, &stop).map_err(|e| DxfError(e.to_string()));
     }
-    let text = decode_bytes(&bytes);
-    drop(bytes);
-    read_str_at(&text, &stop, &|d, t, what| {
+    let progress = |d: u64, t: u64, what: &'static str| {
         c.set_total(t);
         c.set(d);
         c.set_detail(what);
-    })
+    };
+    if is_binary_dxf(&bytes) {
+        return read_pairs_at(super::bin::pairs(&bytes, &stop)?, &stop, &progress);
+    }
+    let text = decode_bytes(&bytes);
+    drop(bytes);
+    read_str_at(&text, &stop, &progress)
 }
 
 /// Decodes raw DXF bytes: UTF-8 first, else the `$DWGCODEPAGE` single-byte page, else Latin-1.
@@ -442,6 +454,9 @@ pub fn read_bytes(bytes: &[u8]) -> Result<DxfDocument, DxfError> {
 pub fn read_bytes_with(bytes: &[u8], stop: &dyn Fn() -> bool) -> Result<DxfDocument, DxfError> {
     if crate::dwg::is_dwg(bytes) {
         return crate::dwg::read_bytes_stop(bytes, stop).map_err(|e| DxfError(e.to_string()));
+    }
+    if is_binary_dxf(bytes) {
+        return read_pairs_at(super::bin::pairs(bytes, stop)?, stop, &|_, _, _| {});
     }
     read_str_with(&decode_bytes(bytes), stop)
 }

@@ -741,3 +741,104 @@ fn unicode_escape_plain_and_mixed() {
     assert_eq!(super::text::decode_unicode(r"\U+30EC"), "\u{30EC}");
     assert_eq!(super::text::decode_unicode(r"A-\U+30EC_2"), "A-\u{30EC}_2");
 }
+
+const BIN_SAMPLE: &str = "0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1015\n9\n$DWGCODEPAGE\n3\nANSI_1252\n9\n$INSUNITS\n70\n4\n0\nENDSEC\n0\nSECTION\n2\nTABLES\n0\nTABLE\n2\nLAYER\n70\n1\n0\nLAYER\n2\nWalls\n70\n0\n62\n3\n6\nCONTINUOUS\n0\nENDTAB\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n0\nLINE\n5\n1F\n8\nWalls\n10\n0\n20\n0\n30\n0\n11\n2.5\n21\n-1\n31\n0\n0\nCIRCLE\n8\nWalls\n10\n1\n20\n2\n30\n0\n40\n3.75\n0\nTEXT\n8\nWalls\n10\n0\n20\n0\n30\n0\n40\n2\n1\nGr\u{f6}\u{df}e\n0\nENDSEC\n0\nEOF\n";
+
+/// The binary form of a text DXF: 16-bit codes (`wide`) or the 1-byte codes of R12, with the
+/// 0xFF escape past 254. `latin1` writes every char as one byte.
+fn to_binary(text: &str, wide: bool, latin1: bool) -> Vec<u8> {
+    let mut out = binary_header();
+    let lines: Vec<&str> = text.lines().collect();
+    for c in lines.chunks(2) {
+        let code: i32 = c[0].trim().parse().unwrap();
+        let v = c[1];
+        if wide {
+            out.extend_from_slice(&(code as u16).to_le_bytes());
+        } else if code < 255 {
+            out.push(code as u8);
+        } else {
+            out.push(255);
+            out.extend_from_slice(&(code as u16).to_le_bytes());
+        }
+        match code {
+            10..=59 | 110..=149 | 210..=239 | 460..=469 | 1010..=1059 => {
+                out.extend_from_slice(&v.parse::<f64>().unwrap().to_le_bytes())
+            }
+            60..=79 | 170..=179 | 270..=289 | 370..=389 | 400..=409 | 1060..=1070 => {
+                out.extend_from_slice(&v.parse::<i16>().unwrap().to_le_bytes())
+            }
+            90..=99 | 420..=429 | 440..=459 | 1071 => out.extend_from_slice(&v.parse::<i32>().unwrap().to_le_bytes()),
+            290..=299 => out.push(v.parse().unwrap()),
+            _ => {
+                if latin1 {
+                    out.extend(v.chars().map(|c| c as u8));
+                } else {
+                    out.extend_from_slice(v.as_bytes());
+                }
+                out.push(0);
+            }
+        }
+    }
+    out
+}
+
+#[test]
+fn binary_dxf_reads_into_the_same_document_as_the_text() {
+    let want = read_str(BIN_SAMPLE).unwrap();
+    assert_eq!(want.entities.len(), 3);
+    for wide in [true, false] {
+        let b = to_binary(BIN_SAMPLE, wide, false);
+        assert!(super::reader::is_binary_dxf(&b));
+        let got = read_bytes(&b).unwrap_or_else(|e| panic!("wide={wide}: {e}"));
+        assert_eq!(got, want, "wide={wide}");
+    }
+}
+
+#[test]
+fn binary_dxf_keeps_codes_past_254_and_skips_comments() {
+    let t = BIN_SAMPLE.replace("0\nCIRCLE\n", "999\nnote\n0\nCIRCLE\n").replace("40\n3.75\n", "40\n3.75\n1001\nDDC\n1000\nnote\n1070\n7\n");
+    let want = read_str(&t).unwrap();
+    for wide in [true, false] {
+        let got = read_bytes(&to_binary(&t, wide, false)).unwrap_or_else(|e| panic!("wide={wide}: {e}"));
+        assert_eq!(got, want, "wide={wide}");
+    }
+}
+
+#[test]
+fn binary_dxf_strings_follow_the_drawings_code_page() {
+    let t = BIN_SAMPLE.replace("Gr\u{f6}\u{df}e", "caf\u{e9}");
+    let b = to_binary(&t, true, true);
+    assert!(std::str::from_utf8(&b).is_err(), "the sample has a byte that is no UTF-8");
+    let d = read_bytes(&b).unwrap();
+    let text = d.entities.iter().find_map(|e| format!("{e:?}").contains("caf\u{e9}").then_some(())).is_some();
+    assert!(text, "{:?}", d.entities);
+}
+
+#[test]
+fn damaged_binary_dxf_says_where_it_ends() {
+    let b = to_binary(BIN_SAMPLE, true, false);
+    // cut inside a number
+    let at = b.windows(8).position(|w| w == 3.75f64.to_le_bytes()).unwrap();
+    let e = read_bytes(&b[..at + 3]).unwrap_err();
+    assert!(e.0.contains("binary DXF") && e.0.contains("ends inside a value"), "{}", e.0);
+    // a string without its end
+    let mut s = binary_header();
+    s.extend_from_slice(&[0, 0]);
+    s.extend_from_slice(b"SECTION");
+    let e = read_bytes(&s).unwrap_err();
+    assert!(e.0.contains("binary DXF") && e.0.contains("not closed"), "{}", e.0);
+    // a group code the reader has no type for
+    let mut u = binary_header();
+    u.extend_from_slice(&[0, 0, b'S', 0, 0xF4, 0x01, 0, 0]);
+    let e = read_bytes(&u).unwrap_err();
+    assert!(e.0.contains("unknown group code 500"), "{}", e.0);
+}
+
+#[test]
+fn a_binary_dxf_file_is_read_from_disk() {
+    let p = std::env::temp_dir().join(format!("ddc_bin_dxf_{}.dxf", std::process::id()));
+    std::fs::write(&p, to_binary(BIN_SAMPLE, true, false)).unwrap();
+    let got = read_file(&p);
+    std::fs::remove_file(&p).ok();
+    assert_eq!(got.unwrap(), read_str(BIN_SAMPLE).unwrap());
+}
