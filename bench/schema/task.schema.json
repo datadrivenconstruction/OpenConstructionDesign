@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "bench/schema/task.schema.json",
+  "title": "Benchmark task, version 1",
+  "description": "A task file bench/tasks/<id>.toml, read as TOML and validated as this JSON. It is the eval Case format of crates/app/src/ai/eval/case.rs plus the `bench` table; the harness ignores nothing and invents nothing. Oracles are the only judge: no human or model scoring.",
+  "type": "object",
+  "required": ["id", "title", "lang", "base", "turn", "oracle", "bench"],
+  "properties": {
+    "id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9_]{2,62}$", "description": "Stable, unique, never reused. Tasks are immutable: a fix is a new id or a new bench.version."},
+    "title": {"type": "string", "minLength": 3, "maxLength": 100},
+    "lang": {"type": "string", "pattern": "^[a-z]{2,3}(-[A-Za-z]{2,4})?$", "description": "Language of the turns."},
+    "tier": {"type": "string", "enum": ["hard", "edit", "smoke"], "default": "smoke"},
+    "group": {"type": "string"},
+    "base": {"type": "string", "description": "`empty`, a fixture path under bench/fixtures/, or `@<task id>`."},
+    "policy": {"type": "object", "additionalProperties": {"type": "string"}},
+    "turn": {
+      "type": "array", "minItems": 1,
+      "items": {"type": "object", "required": ["say"], "additionalProperties": false, "properties": {"say": {"type": "string", "minLength": 1}}}
+    },
+    "oracle": {
+      "type": "object",
+      "minProperties": 1,
+      "properties": {
+        "count": {"type": "array", "items": {"$ref": "#/$defs/range_spec"}},
+        "grow": {"type": "array", "items": {"$ref": "#/$defs/range_spec"}},
+        "query": {"type": "array", "items": {"type": "object", "required": ["q"], "properties": {"q": {"type": "string"}, "min": {"type": "number"}, "max": {"type": "number"}}}},
+        "qty": {"type": "array", "items": {"type": "object", "required": ["key", "value"], "properties": {"key": {"type": "string"}, "level": {"type": "integer"}, "value": {"type": "number"}, "tol": {"type": "number", "exclusiveMinimum": 0}}}},
+        "geom": {"type": "array", "items": {"type": "object", "required": ["kind"], "properties": {"kind": {"type": "string"}}}},
+        "text": {"type": "array", "items": {"type": "object", "required": ["name", "re"], "properties": {"name": {"type": "string"}, "re": {"type": "string"}}}},
+        "claim": {"type": "array", "items": {"type": "object", "required": ["name", "say", "have", "min"], "properties": {"name": {"type": "string"}, "say": {"type": "string"}, "have": {"type": "string"}, "min": {"type": "number"}}}},
+        "receipt": {"type": "array", "items": {"type": "object", "required": ["field"], "properties": {"field": {"type": "string"}, "min": {"type": "number"}, "max": {"type": "number"}}}},
+        "ifc": {"type": "object", "required": ["classes_min"], "properties": {"classes_min": {"type": "object", "additionalProperties": {"type": "integer", "minimum": 0}}}},
+        "checks": {"type": "object", "required": ["new_max"], "properties": {"new_max": {"type": "integer", "minimum": 0}}}
+      }
+    },
+    "bench": {
+      "type": "object",
+      "required": ["version", "category", "size", "reference"],
+      "additionalProperties": false,
+      "properties": {
+        "version": {"type": "integer", "minimum": 1, "description": "Task version; bumped on any change of turns or oracles."},
+        "category": {"enum": ["structure", "furniture", "equipment_mep", "interior", "project", "editing", "repair"]},
+        "size": {"enum": ["element", "room", "building", "project"], "description": "element: one object; room: one space; building: a small house or office; project: several buildings or disciplines."},
+        "country": {"type": "string", "description": "Folder name of a norm pack in crates/model/data/norms/packs/ when the task depends on a country's norms; omit otherwise. Countries are never ranked or preferred."},
+        "hidden": {"type": "boolean", "default": false, "description": "Reserved for the hidden third from v1.0; the text is published after the season."},
+        "tools_only": {"const": true, "description": "The model builds through editor tools only; no generator."},
+        "reference": {"type": "string", "description": "Path (relative to bench/) of a recorded reference transcript that must score 100 %. Empty answer must score 0 %: the harness checks both."},
+        "est_steps": {"type": "integer", "minimum": 1},
+        "notes": {"type": "string"}
+      }
+    }
+  },
+  "$defs": {
+    "range_spec": {"type": "object", "required": ["spec"], "properties": {"spec": {"type": "string"}, "min": {"type": "number"}, "max": {"type": "number"}}}
+  }
+}
