@@ -2,6 +2,7 @@
  "mep.row.system": "النظام",
  "mep.row.elevation": "منسوب البداية",
  "mep.row.slope": "الميل",
+ "mep.row.length": "الطول",
  "mep.row.material": "المادة",
  "mep.row.dev_elevation": "المنسوب",
  "mep.row.no_system": "هذا النظام لم يعد موجوداً. اختر نظاماً آخر.",

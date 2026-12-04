@@ -2,6 +2,7 @@
  "mep.row.system": "Sistema",
  "mep.row.elevation": "Cota inicial",
  "mep.row.slope": "Pendiente",
+ "mep.row.length": "Longitud",
  "mep.row.material": "Material",
  "mep.row.dev_elevation": "Cota",
  "mep.row.no_system": "Ese sistema ya no existe. Elija otro.",

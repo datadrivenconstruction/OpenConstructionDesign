@@ -274,3 +274,59 @@ fn a_held_move_the_run_cannot_follow_is_refused_and_tears_nothing() {
     assert_eq!(m.mep_run(stub).unwrap(), before);
     assert!(joined(&m, comp, stub));
 }
+
+/// Two ducts joined at (5,0,3): the first runs along x, the second along y.
+fn two_ducts() -> (Model, i64, i64) {
+    let (mut m, l) = model();
+    let sa = m.add_mep_system("SA", SystemKind::SupplyAir).unwrap();
+    let a = m.add_mep_run(&duct(sa, l, vec![(0.0, 0.0, 3.0), (5.0, 0.0, 3.0)])).unwrap();
+    let b = m.add_mep_run(&duct(sa, l, vec![(5.0, 0.0, 3.0), (5.0, 5.0, 3.0)])).unwrap();
+    (m, a, b)
+}
+
+#[test]
+fn a_lifted_device_takes_its_run_along_in_one_undo_step() {
+    let (mut m, _, _, comp, stub) = diffuser_on_main();
+    let before = m.mep_run(stub).unwrap();
+    m.lift_elements(&[crate::Target::Component(comp)], -0.1).unwrap();
+    assert!(close(m.component(comp).unwrap().at.2, 2.6, 1e-9));
+    assert!(joined(&m, comp, stub), "{:?}", m.mep_run(stub).unwrap().points);
+    m.undo().unwrap();
+    assert_eq!(m.mep_run(stub).unwrap(), before);
+    assert!(joined(&m, comp, stub));
+}
+
+#[test]
+fn a_run_moved_as_a_target_drags_the_run_joined_to_its_end() {
+    let (mut m, a, b) = two_ducts();
+    m.move_elements(&[crate::Target::MepRun(a)], (0.0, 2.0)).unwrap();
+    assert_eq!(m.mep_run(a).unwrap().points[1], (5.0, 2.0, 3.0));
+    let nb = m.mep_run(b).unwrap().points;
+    assert_eq!(nb[0], (5.0, 2.0, 3.0), "{nb:?}");
+    assert_eq!(nb[nb.len() - 1], (5.0, 5.0, 3.0));
+    m.undo().unwrap();
+    assert_eq!(m.mep_run(a).unwrap().points[1], (5.0, 0.0, 3.0));
+    assert_eq!(m.mep_run(b).unwrap().points[0], (5.0, 0.0, 3.0));
+}
+
+#[test]
+fn a_lifted_run_drags_the_run_joined_to_its_end() {
+    let (mut m, a, b) = two_ducts();
+    m.lift_elements(&[crate::Target::MepRun(a)], 0.5).unwrap();
+    assert!(close(m.mep_run(b).unwrap().points[0].2, 3.5, 1e-9));
+    m.undo().unwrap();
+    assert!(close(m.mep_run(b).unwrap().points[0].2, 3.0, 1e-9));
+}
+
+#[test]
+fn typing_a_length_moves_the_end_and_the_joined_run_follows() {
+    let (mut m, a, b) = two_ducts();
+    m.mep_set_length(a, 1, 7.0).unwrap();
+    assert_eq!(m.mep_run(a).unwrap().points[1], (7.0, 0.0, 3.0));
+    assert_eq!(m.mep_run(b).unwrap().points[0], (7.0, 0.0, 3.0));
+    assert!(close(run_axis_length(&m.mep_run(a).unwrap()), 7.0, 1e-9));
+    assert!(m.mep_set_length(a, 1, 0.0).is_err());
+    m.undo().unwrap();
+    assert_eq!(m.mep_run(a).unwrap().points[1], (5.0, 0.0, 3.0));
+    assert_eq!(m.mep_run(b).unwrap().points[0], (5.0, 0.0, 3.0));
+}
