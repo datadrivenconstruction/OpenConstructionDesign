@@ -53,6 +53,7 @@ pub const HANDLERS: [(&str, Handler); 60] = [
     ("set_material", super::modify_cmds::set_material),
     (ddc_ai::catalog::ELEM_SET, super::elem_tools::elem_set),
     (ddc_ai::catalog::ELEM_SET_TYPE, super::elem_tools::elem_set_type),
+    (ddc_ai::catalog::EDIT_TYPE, super::elem_tools::edit_type),
     (ddc_ai::catalog::MEASURE_SAVE, super::form_cmds::measure_save),
     (ddc_ai::catalog::SCOPE_SET_INTENT, super::scope_tools::scope_set_intent),
     (ddc_ai::catalog::SCOPE_SET_FACT, super::scope_tools::scope_set_fact),

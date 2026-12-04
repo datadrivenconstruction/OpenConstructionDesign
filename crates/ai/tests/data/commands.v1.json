@@ -15257,6 +15257,279 @@
       "version": 1
     },
     {
+      "destructive": true,
+      "id": "edit_type",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "allow_pinned": {
+            "description": "Let pinned instances change with their type",
+            "type": "boolean"
+          },
+          "duplicate_as": {
+            "description": "Edit a copy of the type under this name (1 to 128 characters)",
+            "maxLength": 128,
+            "type": "string"
+          },
+          "layers": {
+            "description": "The whole layer list, exterior or top first, 1 to 32",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "function": {
+                  "description": "Wall layers only; omitted: guessed from the material",
+                  "enum": [
+                    "structure",
+                    "substrate",
+                    "insulation",
+                    "air",
+                    "membrane",
+                    "finish1",
+                    "finish2"
+                  ],
+                  "type": "string"
+                },
+                "material": {
+                  "description": "Material name (list_materials)",
+                  "maxLength": 128,
+                  "type": "string"
+                },
+                "thickness_mm": {
+                  "description": "Millimetres, 0.1 to 5000",
+                  "type": "number"
+                },
+                "wrap": {
+                  "description": "Wall layers only: the layer wraps at inserts and ends",
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "material",
+                "thickness_mm"
+              ],
+              "type": "object"
+            },
+            "maxItems": 32,
+            "type": "array"
+          },
+          "name": {
+            "description": "New name of the edited type (1 to 128 characters, any script)",
+            "maxLength": 128,
+            "type": "string"
+          },
+          "params": {
+            "description": "Type parameters to set, up to 50",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "description": "Type parameter name",
+                  "maxLength": 128,
+                  "type": "string"
+                },
+                "value": {
+                  "description": "Value as text; a number is stored as a number; empty removes it",
+                  "maxLength": 1000,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name",
+                "value"
+              ],
+              "type": "object"
+            },
+            "maxItems": 50,
+            "type": "array"
+          },
+          "ref": {
+            "description": "Instead of type: an element such as wall:12 whose type is edited",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "sizes": {
+            "description": "mep_system only: route sizes to change, up to 50",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "domain": {
+                  "description": "Route domain as the system lists it, such as duct or pipe",
+                  "maxLength": 40,
+                  "type": "string"
+                },
+                "from": {
+                  "description": "Current section in millimetres: 200 (round) or 300x200",
+                  "maxLength": 40,
+                  "type": "string"
+                },
+                "shape": {
+                  "description": "round or rect",
+                  "enum": [
+                    "round",
+                    "rect"
+                  ],
+                  "type": "string"
+                },
+                "to": {
+                  "description": "New section in millimetres, same form",
+                  "maxLength": 40,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "domain",
+                "shape",
+                "from",
+                "to"
+              ],
+              "type": "object"
+            },
+            "maxItems": 50,
+            "type": "array"
+          },
+          "title": {
+            "description": "Item title, shown to the person",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "type": {
+            "description": "wall_type:N, slab_type:N, member_type:N, stair_type:N, railing_type:N, curtain_type:N or mep_system:N",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "why": {
+            "description": "One-sentence reason, for the history",
+            "maxLength": 300,
+            "type": "string"
+          },
+          "wrap_ends": {
+            "description": "Wall types: layers wrap at free ends",
+            "enum": [
+              "none",
+              "ext",
+              "int",
+              "both"
+            ],
+            "type": "string"
+          },
+          "wrap_inserts": {
+            "description": "Wall types: layers wrap at doors and windows",
+            "enum": [
+              "none",
+              "ext",
+              "int",
+              "both"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "type": "object"
+      },
+      "kind": "edit",
+      "read_only": false,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "changes": {
+                "properties": {
+                  "changed": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "created": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "deleted": {
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "created",
+                  "changed",
+                  "deleted"
+                ],
+                "type": "object"
+              },
+              "created": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "item": {
+                "minimum": 1,
+                "type": "integer"
+              },
+              "skipped": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "item",
+              "changes"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Plan: edit a system type as the type dialog does, in one undo step: duplicate_as (edit a copy, instances keep the original), name, the whole layer list (material, thickness_mm, function and wrap; walls, floors, roofs, ceilings), wrap at inserts and ends (walls), type parameters, or route sizes of an MEP system. Every instance of the edited type changes. Thicknesses and sizes in millimetres. A pinned instance stops a layer change unless allow_pinned is true or duplicate_as is set. Refusals name the allowed values.",
+      "surface": "all",
+      "text": "api.cmd.edit_type",
+      "version": 1
+    },
+    {
       "destructive": false,
       "id": "create_terrain",
       "input": {

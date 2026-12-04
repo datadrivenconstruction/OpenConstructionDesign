@@ -24,5 +24,6 @@
  "api.cmd.generate_block": "共通の敷地ルールで区画上の街区を計画",
  "api.cmd.measure_save": "計測をビューに保存",
  "api.cmd.edit_mass": "マスに履歴ステップを追加: 押し出し、勾配、シェル、フィレット、面取り、オフセット、分割",
- "api.cmd.mass_to_family": "マスのタイムラインからコンポーネントファミリを作成"
+ "api.cmd.mass_to_family": "マスのタイムラインからコンポーネントファミリを作成",
+ "api.cmd.edit_type": "タイプを編集: 複製、名前、レイヤー、ラップ、パラメータ、MEP サイズ"
 }
