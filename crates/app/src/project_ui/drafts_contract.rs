@@ -28,6 +28,8 @@ const REGISTERED: &[(&str, &str)] = &[
     ("data_ui.rs", "crate::data_ui::info_draft"),
     // Staged cells and the definition form of the schedules window.
     ("schedule/multi_ui.rs", "crate::schedule::multi_ui::draft_count"),
+    // The last model check is a result, not an edit; drafts.rs says why it asks nothing.
+    ("ai/ui/checks.rs", "crate::ai::ui::checks::last"),
 ];
 
 /// Modules whose drafts Discard and Save all reach (`crate::<module>::{discard,save}_drafts`).
