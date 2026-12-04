@@ -283,11 +283,51 @@ fn update_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
 
 fn replace_type(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let target = target_of(c, &a["target"])?;
-    let to =
-        ElRef::parse(a["to"].as_str().ok_or("to must be a type reference")?).map_err(|e| e.0)?;
+    let to = a["to"].as_str().ok_or("to must be a type reference")?;
+    let to = if to.contains(':') { ElRef::parse(to).map_err(|e| e.0)? } else { type_named(c, to)? };
     plan::type_table(&to.cat).map_err(|e| e.0)?;
     let added = c.add_item(title_of(a), why_of(a), PlanOp::ReplaceType { target, to }, cx.actor)?;
     Ok(reply(c, &added_of(added, vec![])))
+}
+
+/// A type given by its name alone, looked for in every type table; a name used twice is refused.
+fn type_named(c: &Core, name: &str) -> Result<ElRef, String> {
+    let want = name.trim().to_lowercase();
+    let mut hits: Vec<ElRef> = vec![];
+    let mut all: Vec<String> = vec![];
+    for table in ["wall_type", "slab_type", "member_type", "comp_type"] {
+        if let Some(r) = super::create_more::planned_type(c, table, &want) {
+            hits.push(r);
+        }
+        let found = rows::sql_rows(&c.ed.model, &format!("SELECT id, name FROM {table}"), |r| {
+            Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?))
+        });
+        for (id, n) in found {
+            if n.to_lowercase() == want {
+                hits.push(ElRef { cat: table.to_string(), id: plan::IdOrNew::Id(id) });
+            }
+            all.push(format!("{table}:{id} {}", fmt::text(&n)));
+        }
+    }
+    let bad = |why: String| CmdError::wire(ErrorCode::InvalidArgs, why);
+    match hits.len() {
+        1 => Ok(hits.remove(0)),
+        0 => {
+            all.truncate(12);
+            Err(bad(format!(
+                "no type named {}: give a reference such as wall_type:3 (list_types shows them); some: {}",
+                fmt::text(name),
+                all.join(", ")
+            )))
+        }
+        _ => {
+            let refs: Vec<String> = hits.iter().map(|h| format!("{}:{}", h.cat, match h.id {
+                plan::IdOrNew::Id(i) => i.to_string(),
+                plan::IdOrNew::New(n) => format!("n{n}"),
+            })).collect();
+            Err(bad(format!("the name {} is used by several types: give one of {}", fmt::text(name), refs.join(", "))))
+        }
+    }
 }
 
 pub(super) fn added_of(r: (u32, (usize, usize, usize)), created: Vec<String>) -> Added {
@@ -467,15 +507,24 @@ fn new_elem(c: &Core, cat: &str, o: &J) -> Result<NewElem, String> {
     let dl = c.view.level;
     let level = level_of(c, o, "level", dl)?;
     Ok(match cat {
-        "wall" => NewElem::Wall {
-            level,
-            a: p2(&o["a"], "a")?,
-            b: p2(&o["b"], "b")?,
-            base_offset: f(o, "base_offset", 0.0)?,
-            height: pos(o, "height", STOREY)?,
-            wtype: type_ref(c, o, "wall_type")?,
-            bulge: f(o, "bulge", 0.0)?,
-        },
+        "wall" => {
+            let (a, b) = (p2(&o["a"], "a")?, p2(&o["b"], "b")?);
+            if (a.0 - b.0).hypot(a.1 - b.1) < 1e-6 {
+                return Err(CmdError::wire(
+                    ErrorCode::InvalidArgs,
+                    format!("a wall needs two different points: a and b are both [{}, {}]", a.0, a.1),
+                ));
+            }
+            NewElem::Wall {
+                level,
+                a,
+                b,
+                base_offset: f(o, "base_offset", 0.0)?,
+                height: pos(o, "height", STOREY)?,
+                wtype: type_ref(c, o, "wall_type")?,
+                bulge: f(o, "bulge", 0.0)?,
+            }
+        }
         "door" | "window" => NewElem::Opening {
             wall: ElRef::parse(o["wall"].as_str().ok_or("wall must be a reference")?)
                 .map_err(|e| e.0)?,

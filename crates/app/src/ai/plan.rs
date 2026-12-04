@@ -1162,7 +1162,7 @@ pub fn resolve(cx: &CompileCx<'_>, t: &Targets) -> Result<Vec<Key>, PlanError> {
             let set = cx
                 .sets
                 .get(*n)
-                .ok_or_else(|| PlanError(format!("no set s{n}")))?;
+                .ok_or_else(|| PlanError(format!("no set s{n}: a set is the id an earlier query_elements, find_missing or quantities answer gave; ask again for a new one")))?;
             if let Some(k) = set.replaced {
                 return Err(PlanError(format!(
                     "element was changed or replaced: {}",
@@ -1254,10 +1254,16 @@ pub fn unasked_keys(ed: &Editor, text: &str) -> Vec<Key> {
 }
 
 pub fn filter_keys(ed: &Editor, text: &str) -> Result<Vec<Key>, PlanError> {
-    query::check_tool_numbers(text).map_err(PlanError)?;
-    let q = query::parse(text).map_err(|e| PlanError(e.to_string()))?;
+    let bad = |e: String| {
+        PlanError(ddc_ai::registry::CmdError::wire(
+            ddc_ai::registry::ErrorCode::InvalidArgs,
+            format!("filter {}: {e}", super::fmt::text(text)),
+        ))
+    };
+    query::check_tool_numbers(text).map_err(bad)?;
+    let q = query::parse(text).map_err(|e| bad(e.to_string()))?;
     if !q.set.is_empty() {
-        return Err("a filter cannot assign values".into());
+        return Err(bad("a filter cannot assign values".into()));
     }
     let env = query::Env::tool(ed);
     let f = query::Filter::new(&q.expr, &env);
