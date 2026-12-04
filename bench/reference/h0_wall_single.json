@@ -1,0 +1,4 @@
+{"replies": [
+  [{"tool": "create_elements", "args": {"title": "Wall", "cat": "wall", "items": [{"a": [0, 0], "b": [5, 0]}]}}],
+  [{"text": "Done: one wall, 5 m long."}]
+]}

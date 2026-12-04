@@ -22,6 +22,9 @@ use web_time::{Duration, Instant};
 
 static SESSION: AtomicU64 = AtomicU64::new(0);
 
+/// Set by the benchmark runner: the generator tools are neither offered nor run.
+pub static TOOLS_ONLY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
 /// Settings that do not depend on the case.
 #[derive(Clone)]
 pub struct Opts {
@@ -155,8 +158,9 @@ fn cost(o: &Opts, tin: u64, tout: u64) -> f64 {
 
 /// One case against one provider. `cap_usd` stops the session when its cost reaches it.
 pub fn run_case(case: &Case, made: &Made, o: &Opts, cap_usd: Option<f64>) -> CaseMetrics {
-    // eval scenarios drive the generator tools, which the chat offers only when asked for
-    let _on = ddc_ai::toolset::generator_tools_scope(true);
+    // eval scenarios drive the generator tools, which the chat offers only when asked for;
+    // a benchmark run takes them away: the model builds through the universal tools only
+    let _on = ddc_ai::toolset::generator_tools_scope(!TOOLS_ONLY.load(std::sync::atomic::Ordering::Relaxed));
     let t0 = Instant::now();
     let mut m = CaseMetrics::new(&case.id);
     let fail = |mut m: CaseMetrics, status: Status, why: String, t0: Instant| {

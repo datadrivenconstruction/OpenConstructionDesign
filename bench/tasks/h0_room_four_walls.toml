@@ -1,0 +1,24 @@
+id = "h0_room_four_walls"
+title = "A room of four walls"
+lang = "en"
+tier = "smoke"
+group = "Harness check"
+base = "empty"
+
+[bench]
+version = 1
+category = "structure"
+size = "room"
+tools_only = true
+reference = "reference/h0_room_four_walls.json"
+
+[[turn]]
+say = "Enclose a room of 4 m by 3 m with four walls, then tell me what you built."
+
+[[oracle.count]]
+spec = "wall"
+min = 4.0
+
+[[oracle.text]]
+name = "says walls"
+re = "(?i)wall"

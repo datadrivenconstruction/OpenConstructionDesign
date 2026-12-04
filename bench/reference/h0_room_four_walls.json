@@ -1,0 +1,5 @@
+{"replies": [
+  [{"tool": "create_elements", "args": {"title": "Walls", "cat": "wall", "items": [
+    {"a": [0, 0], "b": [4, 0]}, {"a": [4, 0], "b": [4, 3]}, {"a": [4, 3], "b": [0, 3]}, {"a": [0, 3], "b": [0, 0]}]}}],
+  [{"text": "Built four walls around a 4 m by 3 m room."}]
+]}

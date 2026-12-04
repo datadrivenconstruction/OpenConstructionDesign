@@ -89,6 +89,7 @@ jobs:
       - run: python tools/spdx_headers.py
       - run: python tools/readme_paths.py
       - run: python tools/test_known_tests.py
+      - run: python tools/test_bench_page.py
       - run: python tools/test_ci_skip.py
       - run: python tools/test_preview_tag.py
       - run: python tools/test_set_version.py

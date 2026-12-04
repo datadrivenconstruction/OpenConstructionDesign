@@ -1,0 +1,21 @@
+id = "h0_wall_single"
+title = "One straight wall"
+lang = "en"
+tier = "smoke"
+group = "Harness check"
+base = "empty"
+
+[bench]
+version = 1
+category = "structure"
+size = "element"
+tools_only = true
+reference = "reference/h0_wall_single.json"
+
+[[turn]]
+say = "Draw one straight wall, 5 m long."
+
+[[oracle.count]]
+spec = "wall"
+min = 1.0
+max = 1.0

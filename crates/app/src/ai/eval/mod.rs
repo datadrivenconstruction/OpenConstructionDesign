@@ -3,6 +3,7 @@
 //! AI evals: cases are data, oracles read the saved model, the executor runs a session
 //! without a window.
 
+pub mod bench;
 pub mod case;
 pub mod facts;
 pub mod fire_oracles;
@@ -31,6 +32,8 @@ mod gcases;
 mod scenes;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_bench;
 #[cfg(test)]
 mod tests_design;
 #[cfg(test)]

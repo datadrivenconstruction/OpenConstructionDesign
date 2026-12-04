@@ -4,6 +4,11 @@
 //! [--judge-root DIR] [--scores FILE] [--budget-usd N] [--record DIR] [--profile FILE] [--jobs N] [--out DIR] [--ledger FILE]
 //! [--replay-root DIR] [--recorded-only] [--gate]`
 //!
+//! Benchmark mode: `--tasks DIR` reads versioned task files (tools only, no generator) and
+//! `--result FILE` writes the result file (schema bench/schema/result.schema.json). Providers
+//! `reference` (`--refs DIR`, the scripted reference solutions) and `empty` (builds nothing) are
+//! free checks of the tasks; `--model NAME`, `--label ID`, `--set NAME` name the result.
+//!
 //! Runs eval cases without a window and appends one line to the ledger. Exit code 1 when a
 //! case ran and failed; cases not run (budget) do not fail the run. `--recorded-only` (replay)
 //! keeps the cases that have a recording. `--gate` (the nightly live run) compares the line with
@@ -11,6 +16,7 @@
 //! single failed cases do not fail it. Exit 3: nothing ran. The provider key is read
 //! from DDC_AI_KEY by the provider and is never printed.
 
+use ddc_app::ai::eval::bench::{load_tasks, result_json, EmptyFactory, ReferenceFactory, RunMeta, Task};
 use ddc_app::ai::eval::case::{evals_dir, load_dir};
 use ddc_app::ai::eval::recorded::run_recorded;
 use ddc_app::ai::eval::metrics::{scores_json, append_ledger, gate, last_line, ledger_line, table, RunInfo};
@@ -39,17 +45,34 @@ fn main() {
         eprintln!("usage: ddc-ai-eval run [--tier T] [--case ID,ID] [--provider replay|live|judge] [--judge-root DIR] [--budget-usd N] [--record DIR] [--profile FILE] [--jobs N] [--out DIR] [--ledger FILE]");
         std::process::exit(2);
     }
-    let mut cases = match load_dir(&evals_dir().join("cases")) {
-        Ok(c) => c,
-        Err(e) => {
-            eprintln!("{e}");
-            std::process::exit(2);
+    let tasks_dir = arg(&args, "--tasks").map(PathBuf::from);
+    let mut tasks: Vec<Task> = vec![];
+    let mut cases = if let Some(d) = &tasks_dir {
+        ddc_app::ai::eval::run::TOOLS_ONLY.store(true, std::sync::atomic::Ordering::Relaxed);
+        match load_tasks(d) {
+            Ok(t) => {
+                tasks = t;
+                tasks.iter().map(|t| t.case.clone()).collect()
+            }
+            Err(e) => {
+                eprintln!("{e}");
+                std::process::exit(2);
+            }
+        }
+    } else {
+        match load_dir(&evals_dir().join("cases")) {
+            Ok(c) => c,
+            Err(e) => {
+                eprintln!("{e}");
+                std::process::exit(2);
+            }
         }
     };
     let tier = arg(&args, "--tier");
     let only: Vec<String> = arg(&args, "--case").map(|s| s.split(',').map(str::to_string).collect()).unwrap_or_default();
     cases.retain(|c| tier.as_ref().is_none_or(|t| &c.tier == t) && (only.is_empty() || only.iter().any(|o| c.id == *o || c.id.starts_with(&format!("{o}_")))));
-    let live = arg(&args, "--provider").as_deref() == Some("live");
+    let provider_name = arg(&args, "--provider").unwrap_or_else(|| "replay".to_string());
+    let live = provider_name == "live";
     let judge = arg(&args, "--provider").as_deref() == Some("judge");
     let gate_on = args.iter().any(|a| a == "--gate");
     let replay_root = arg(&args, "--replay-root").map(PathBuf::from).unwrap_or_else(default_root);
@@ -61,6 +84,7 @@ fn main() {
             std::process::exit(3);
         }
     }
+    tasks.retain(|t| cases.iter().any(|c| c.id == t.case.id));
     if cases.is_empty() {
         eprintln!("no case matches");
         std::process::exit(2);
@@ -70,7 +94,8 @@ fn main() {
     let budget = arg(&args, "--budget-usd").and_then(|j| j.parse::<f64>().ok());
     let record = arg(&args, "--record").map(PathBuf::from);
     let out = arg(&args, "--out").map(PathBuf::from).or_else(|| Some(std::env::temp_dir().join("ddc_ai_eval_out")));
-    let ledger = arg(&args, "--ledger").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("quality/ai_eval.jsonl"));
+    let ledger_arg = arg(&args, "--ledger").map(PathBuf::from);
+    let ledger = ledger_arg.clone().unwrap_or_else(|| PathBuf::from("quality/ai_eval.jsonl"));
     let t0 = Instant::now();
     let (opts, factory, model): (Opts, Box<dyn ddc_app::ai::eval::run::ProviderFactory>, String) = if live {
         let Some(file) = arg(&args, "--profile") else {
@@ -94,7 +119,13 @@ fn main() {
         (o, Box::new(LiveFactory { provider, record: record.is_some() }), profile.model)
     } else {
         let o = Opts { out, profile: replay_profile(), price_in: 0.0, price_out: 0.0, turn_timeout: Duration::from_secs(300) };
-        (o, Box::new(ReplayFactory { root: replay_root }), "replay".to_string())
+        let refs = arg(&args, "--refs").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("bench/reference"));
+        let f: Box<dyn ddc_app::ai::eval::run::ProviderFactory> = match provider_name.as_str() {
+            "reference" => Box::new(ReferenceFactory { root: refs }),
+            "empty" => Box::new(EmptyFactory),
+            _ => Box::new(ReplayFactory { root: replay_root }),
+        };
+        (o, f, if matches!(provider_name.as_str(), "reference" | "empty") { provider_name.clone() } else { "replay".to_string() })
     };
     let results: Vec<ddc_app::ai::eval::metrics::CaseMetrics> = if judge {
         let root = arg(&args, "--judge-root").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("."));
@@ -109,9 +140,32 @@ fn main() {
             std::process::exit(2);
         }
     }
+    let model = arg(&args, "--model").unwrap_or(model);
+    if let Some(p) = arg(&args, "--result") {
+        if tasks.len() != results.len() {
+            eprintln!("--result needs --tasks");
+            std::process::exit(2);
+        }
+        let run = RunMeta {
+            label: arg(&args, "--label").unwrap_or_else(|| format!("{model}-{}", web_time::SystemTime::now().duration_since(web_time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0))),
+            mode: provider_name.clone(),
+            model: model.clone(),
+            provider: provider_name.clone(),
+            commit: commit(),
+            started_unix: web_time::SystemTime::now().duration_since(web_time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0),
+            wall_s: t0.elapsed().as_secs_f64(),
+            set_name: arg(&args, "--set").unwrap_or_else(|| "bench".to_string()),
+        };
+        let text = serde_json::to_string_pretty(&result_json(&run, &tasks, &results)).unwrap_or_default();
+        if let Err(e) = std::fs::write(&p, text + "
+") {
+            eprintln!("result: {p}: {e}");
+            std::process::exit(2);
+        }
+    }
     let info = RunInfo {
         commit: commit(),
-        provider: if live { "live" } else if judge { "judge" } else { "replay" }.to_string(),
+        provider: provider_name.clone(),
         model,
         tier: tier.unwrap_or_else(|| "all".to_string()),
         wall_s: t0.elapsed().as_secs_f64(),
@@ -126,8 +180,9 @@ fn main() {
         }
         None => vec![],
     };
-    if let Err(e) = append_ledger(&ledger, &line) {
-        eprintln!("ledger: {e}");
+    // a benchmark run writes its result file; the ledger only when asked
+    if (tasks_dir.is_none() || ledger_arg.is_some()) && append_ledger(&ledger, &line).is_err() {
+        eprintln!("ledger: {} not written", ledger.display());
         std::process::exit(2);
     }
     let failed = results.iter().filter(|c| c.ran() && !c.pass()).count();

@@ -1,0 +1,86 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "bench/schema/result.schema.json",
+  "title": "Benchmark result, version 1",
+  "description": "One file per run of one model on one task set, written by `ddc-ai-eval run --tasks bench/tasks --result FILE`. Every number is computed by oracles from the saved model. There is deliberately no weighted total.",
+  "type": "object",
+  "required": ["schema", "schema_version", "run", "model", "task_set", "summary", "tasks"],
+  "additionalProperties": false,
+  "properties": {
+    "schema": {"const": "ddc-bench-result"},
+    "schema_version": {"const": 1},
+    "run": {
+      "type": "object",
+      "required": ["id", "mode", "commit", "started_unix", "wall_s", "tools_only"],
+      "properties": {
+        "id": {"type": "string", "description": "Unique label of the run."},
+        "mode": {"enum": ["live", "replay", "reference", "empty"], "description": "live: a paid model run; replay: a recorded transcript replayed offline; reference and empty: free checks of the tasks themselves."},
+        "commit": {"type": "string", "description": "Editor commit the tools came from. Results compare only within one editor version."},
+        "started_unix": {"type": "integer", "minimum": 0},
+        "wall_s": {"type": "number", "minimum": 0},
+        "tools_only": {"const": true}
+      }
+    },
+    "model": {
+      "type": "object",
+      "required": ["name", "provider"],
+      "properties": {
+        "name": {"type": "string", "minLength": 1, "description": "The exact model name the provider reports, never an alias such as a size letter."},
+        "provider": {"type": "string"}
+      }
+    },
+    "task_set": {
+      "type": "object",
+      "required": ["name", "hash", "tasks"],
+      "properties": {
+        "name": {"type": "string"},
+        "hash": {"type": "string", "pattern": "^[0-9a-f]{64}$", "description": "SHA-256 over the sorted `id@version` lines of the tasks."},
+        "tasks": {"type": "integer", "minimum": 0}
+      }
+    },
+    "summary": {
+      "type": "object",
+      "required": ["tasks", "ran", "not_run", "solved_fully", "checks_passed", "checks_total", "usd_total", "usd_per_task"],
+      "properties": {
+        "tasks": {"type": "integer", "minimum": 0},
+        "ran": {"type": "integer", "minimum": 0},
+        "not_run": {"type": "integer", "minimum": 0},
+        "solved_fully": {"type": "integer", "minimum": 0},
+        "checks_passed": {"type": "integer", "minimum": 0},
+        "checks_total": {"type": "integer", "minimum": 0},
+        "usd_total": {"type": "number", "minimum": 0},
+        "usd_per_task": {"type": "number", "minimum": 0},
+        "tokens_in": {"type": "integer", "minimum": 0},
+        "tokens_out": {"type": "integer", "minimum": 0},
+        "refusals_total": {"type": "integer", "minimum": 0}
+      }
+    },
+    "tasks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "version", "category", "size", "status", "solved", "checks_passed", "checks_total", "usd"],
+        "properties": {
+          "id": {"type": "string"},
+          "version": {"type": "integer", "minimum": 1},
+          "category": {"type": "string"},
+          "size": {"type": "string"},
+          "country": {"type": ["string", "null"]},
+          "status": {"enum": ["pass", "fail", "not_run", "replay_drift"]},
+          "solved": {"type": "boolean"},
+          "checks_passed": {"type": "integer", "minimum": 0},
+          "checks_total": {"type": "integer", "minimum": 0},
+          "steps": {"type": "integer", "minimum": 0},
+          "tokens_in": {"type": "integer", "minimum": 0},
+          "tokens_out": {"type": "integer", "minimum": 0},
+          "usd": {"type": "number", "minimum": 0},
+          "wall_s": {"type": "number", "minimum": 0},
+          "refusals": {"type": "object", "additionalProperties": {"type": "integer", "minimum": 0}},
+          "refusals_total": {"type": "integer", "minimum": 0},
+          "failed_checks": {"type": "array", "items": {"type": "object", "required": ["name", "expected", "measured"], "properties": {"name": {"type": "string"}, "expected": {"type": "string"}, "measured": {"type": "string"}}}},
+          "note": {"type": "string"}
+        }
+      }
+    }
+  }
+}
