@@ -600,7 +600,7 @@ fn new_elem(c: &Core, cat: &str, o: &J) -> Result<NewElem, String> {
         "roof" => NewElem::Roof {
             level,
             stype: type_ref(c, o, "slab_type")?,
-            offset: f(o, "offset", 0.0)?,
+            offset: f(o, "offset", super::scene_cmd::roof_offset_default(&c.ed.model, level))?,
             overhang: f(o, "overhang", 0.0)?,
             ring: ring(&o["ring"], "ring")?,
             slope: match &o["slope"] {
