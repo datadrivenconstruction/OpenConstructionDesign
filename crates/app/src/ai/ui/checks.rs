@@ -73,7 +73,7 @@ pub fn keep(stamp: Stamp, mut all: Vec<Finding>) {
     let summary = Summary::of(&all);
     let total = all.len();
     all.truncate(FINDINGS_MAX);
-    let since = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
+    let since = web_time::SystemTime::now().duration_since(web_time::UNIX_EPOCH);
     let at = since.map_or(0, |d| d.as_secs() as i64);
     LAST.with(|l| *l.borrow_mut() = Some(Last { stamp, summary, at, findings: all, total }));
 }
