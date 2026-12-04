@@ -1941,6 +1941,28 @@ mod tests {
     }
 
     #[test]
+    fn opening_another_model_forgets_the_selected_solid() {
+        let mut other = Editor::new_in_memory().unwrap();
+        arm(&mut other, Kind::Extrusion, false, Lang::En);
+        sketch(&mut other, &[v2(5.0, 5.0), v2(6.0, 5.0), v2(6.0, 6.0), v2(5.0, 6.0)]);
+        let theirs = other.model.solids(None).unwrap()[0].0;
+        other.handle(Event::Key(Key::Escape));
+        let mut e = Editor::new_in_memory().unwrap();
+        arm(&mut e, Kind::Extrusion, false, Lang::En);
+        sketch(&mut e, &[v2(0.0, 0.0), v2(2.0, 0.0), v2(2.0, 1.0), v2(0.0, 1.0)]);
+        let id = e.model.solids(None).unwrap()[0].0;
+        assert_eq!(id, theirs, "both models number their first solid alike");
+        e.handle(Event::Key(Key::Escape));
+        e.handle(Event::Click(v2(1.0, 0.5)));
+        assert_eq!(selected(), Some(id));
+        let m = std::mem::replace(&mut other.model, ddc_model::Model::open(":memory:").unwrap());
+        e.replace_model(m).unwrap();
+        assert_eq!(selected(), None, "the old selection names a solid of the new model");
+        e.delete_selection();
+        assert_eq!(e.model.solids(None).unwrap().len(), 1, "Delete removed a solid nobody picked");
+    }
+
+    #[test]
     fn undo_and_tool_change_reset_the_sketch() {
         let mut e = Editor::new_in_memory().unwrap();
         arm(&mut e, Kind::Blend, false, Lang::Ru);
