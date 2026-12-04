@@ -38,5 +38,13 @@
  "api.cmd.add_revision_cloud": "Revisionswolke",
  "api.cmd.set_view_props": "Maßstab, Detailgrad, Ansichtsbereich, ferne Begrenzung oder Vorlage einer Ansicht ändern",
  "api.cmd.create_section": "Eine Schnittansicht entlang einer Linie erstellen",
- "api.cmd.edit_type": "Typ bearbeiten: Kopie, Name, Schichten, Umschlag, Parameter oder TGA-Größen"
+ "api.cmd.edit_type": "Typ bearbeiten: Kopie, Name, Schichten, Umschlag, Parameter oder TGA-Größen",
+ "api.cmd.add_room_separator": "Raumtrenner dort einfügen, wo keine Wand ist",
+ "api.cmd.edit_zones": "Zone aus Räumen anlegen, ändern oder löschen und ihren Typ setzen",
+ "api.cmd.lock_param": "Parameterwert an Elementen sperren oder entsperren",
+ "api.cmd.verify_values": "Vom Assistenten geschriebene Werte als geprüft markieren",
+ "api.cmd.add_railing": "Geländer entlang eines Pfads oder an einer Treppe einfügen",
+ "api.cmd.add_ramp": "Rampe entlang eines Pfads mit Neigung in Prozent einfügen",
+ "api.cmd.edit_keynotes": "Keynote-Tabelle, Keynotes an Elementen und ihre Tags bearbeiten",
+ "api.cmd.edit_phases": "Phasen anlegen oder umbenennen und Bau- und Abbruchphase von Elementen setzen"
 }

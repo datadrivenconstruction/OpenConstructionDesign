@@ -21,7 +21,6 @@ const ELEM_GAPS_CEILING: usize = 46;
 const ELEM_GAPS: &[(&str, &str)] = &[
     ("shaft", "set_type"),
     ("shaft", "family_edit"),
-    ("zone", "set_param"),
     ("zone", "set_type"),
     ("zone", "family_edit"),
     ("grid", "set_type"),

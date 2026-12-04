@@ -197,6 +197,8 @@ pub enum ToolAct {
     /// Copies of a door or window along its wall, as the Distribute tool lays them
     /// (`modify_tools::distribute::apply`).
     Distribute { opening: i64, n: usize, mode: ddc_model::DistMode, link: bool },
+    /// Room separators, zones, locks, railings, ramps, keynotes and phases (`cover_cmds`).
+    Cover(super::cover_cmds::CoverOp),
 }
 
 /// A resolved step: every value fixed on the copy, so Apply replays exactly the preview.
@@ -253,6 +255,7 @@ pub enum ToolStep {
     },
     RenameType { kind: ddc_model::TypeKind, id: i64, name: String },
     Distribute { opening: i64, n: usize, mode: ddc_model::DistMode, link: bool },
+    Cover(super::cover_cmds::CoverOp),
 }
 
 /// The model target of a plan key; `None` for a category the modify tools do not change.
@@ -638,6 +641,7 @@ pub fn run(m: &mut Model, s: &ToolStep) -> Result<Made, Error> {
             crate::modify_tools::distribute::apply(m, *opening, *n, *mode, *link)?;
             Ok(ids(m)?.into_iter().filter(|id| !before.contains(id)).map(|id| ("opening", id)).collect())
         }
+        ToolStep::Cover(op) => super::cover_cmds::run(m, op),
         ToolStep::TimelineFamily { mass, name } => {
             Ok(vec![("comp_family", crate::elem::history::to_family(m, *mass, name)?.0)])
         }
@@ -1189,6 +1193,7 @@ pub fn compile_tool(
             cx.declared.insert(("comp".to_string(), *inst));
             ToolStep::FamilyPart { inst: *inst, dim: dim.clone(), value: *value, scope: scope.clone(), driven: *driven }
         }
+        ToolAct::Cover(op) => super::cover_cmds::resolve(cx, op)?,
     };
     step(cx, s, out)
 }
