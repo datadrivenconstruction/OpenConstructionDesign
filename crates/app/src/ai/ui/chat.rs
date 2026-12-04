@@ -508,6 +508,7 @@ pub(super) fn dialog(
                         input_group(ui, st, cx, icons, f, acts, hot);
                     }
                     status_line(ui, st, cx, state, f, acts);
+                    erp_row(ui, st, cx, f);
                 }
             });
         composer_h = foot.response.rect.height();
@@ -2027,6 +2028,42 @@ fn meter_row(ui: &mut Ui, st: &PanelUi, cx: &Cx<'_>) {
             let color = if c.over { "warning" } else { "text.secondary" };
             kit::say(ui, th, &c.text, Role::Caption, color);
         }
+    });
+}
+
+/// The browser build inside an ERP: what the last answer cost, what the ERP prices the model at
+/// now, and the way to turn the work into a revision. Nothing here without the ERP's answers.
+fn erp_row(ui: &mut Ui, st: &PanelUi, cx: &Cx<'_>, f: &Facts) {
+    use super::erp_ai::{self, RevisionBtn};
+    let (th, cat) = (cx.th, cx.cat);
+    let (text, btn) = crate::ai::erp_read::with(|s| {
+        let parts = [erp_ai::turn_text(cat, &st.usage), erp_ai::estimate_text(cat, s)];
+        let text = parts.into_iter().flatten().collect::<Vec<_>>().join(" \u{b7} ");
+        (text, erp_ai::revision_btn(&s.caps, f.busy, st.journal.steps.len()))
+    });
+    if text.is_empty() && btn == RevisionBtn::Hidden {
+        return;
+    }
+    kit::row(ui, |ui| {
+        let gap = ui.spacing().item_spacing.x;
+        let (label, tip) = (cat.t("ai.erp.revision"), cat.t("ai.erp.revision_tip"));
+        let button = (btn != RevisionBtn::Hidden).then(|| Button::quiet(&label).small().tooltip(&tip, ""));
+        let room = ui.available_width() - button.as_ref().map_or(0.0, |b| b.width(ui, th) + gap);
+        if !text.is_empty() {
+            elided_caption(ui, th, &text, room, "text.secondary").on_hover_text(cat.t("ai.erp.estimate_tip"));
+        }
+        let Some(button) = button else { return };
+        ui.with_layout(sides().0, |ui| match btn {
+            RevisionBtn::On => {
+                if button.show(ui, th).clicked() {
+                    erp_ai::ask_revision();
+                }
+            }
+            RevisionBtn::Off(why) => {
+                ui.add_enabled_ui(false, |ui| button.show(ui, th)).inner.on_disabled_hover_text(cat.t(why));
+            }
+            RevisionBtn::Hidden => {}
+        });
     });
 }
 

@@ -216,6 +216,10 @@ pub trait ToolHost {
     fn undo_last(&mut self) -> ToolOutcome {
         ToolOutcome::error("undo is not available here")
     }
+    /// `erp_read`: what the host page holds, from its last answer.
+    fn erp_read(&mut self, _args: &J) -> ToolOutcome {
+        ToolOutcome::error("the ERP is not connected here")
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -260,6 +264,9 @@ pub struct UsageTotals {
     pub session: Usage,
     pub turn: Usage,
     pub cost: Option<f64>,
+    /// Every step of this turn carried the provider's own usage; false when some tokens are counted
+    /// by estimate (a host that reports none).
+    pub reported: bool,
 }
 
 /// Limits raised while a turn runs: the UI writes, the turn picks them up before its next check.
@@ -300,6 +307,8 @@ pub struct Conversation {
     /// What the executor's own prices changed against the profile's, session and turn.
     exec_delta: f64,
     turn_delta: f64,
+    /// A step of the turn in flight had no reported usage.
+    turn_estimated: bool,
     /// The steps of the last turn, for the step feed and the export.
     journal: TaskJournal,
     step_started: Option<Instant>,
@@ -602,7 +611,7 @@ fn settle_part(p: &mut Part) -> bool {
 }
 
 fn tool_label(name: &str) -> &str {
-    if catalog::find(name).is_some() || toolset::is_meta(name) || name == toolset::UNDO_LAST {
+    if catalog::find(name).is_some() || toolset::is_meta(name) || name == toolset::UNDO_LAST || (name == toolset::ERP_READ && toolset::erp_read()) {
         name
     } else {
         UNKNOWN_TOOL
@@ -738,6 +747,7 @@ impl Conversation {
             role: StepRole::Planner,
             exec_delta: 0.0,
             turn_delta: 0.0,
+            turn_estimated: false,
             journal: TaskJournal::default(),
             step_started: None,
             open: None,
@@ -771,6 +781,11 @@ impl Conversation {
                 let t = tools.remove(i);
                 tokens -= text_tokens(&t.name) + text_tokens(&t.description) + text_tokens(&t.input_schema.to_string());
             }
+        }
+        if toolset::erp_read() {
+            let e = toolset::erp_read_schema();
+            tokens += text_tokens(&e.name) + text_tokens(&e.description) + text_tokens(&e.input_schema.to_string());
+            tools.push(e);
         }
         if self.undo_tool && mode == Mode::Propose {
             let u = toolset::undo_schema();
@@ -890,6 +905,7 @@ impl Conversation {
         self.journal = TaskJournal::new(user);
         self.open = None;
         self.turn_delta = 0.0;
+        self.turn_estimated = false;
         let deadline = Instant::now() + Duration::from_secs(u64::from(self.limits.max_wall_s));
         let mut turn = Usage::default();
         match self.budget_end(0, turn, deadline) {
@@ -950,6 +966,7 @@ impl Conversation {
         ev: &mut dyn FnMut(ConvoEvent),
     ) -> Result<TurnEnd, ProviderError> {
         self.turn_delta = 0.0;
+        self.turn_estimated = false;
         let mut turn = Usage::default();
         for s in std::mem::take(&mut self.side) {
             self.account_side(s, &mut turn, ev);
@@ -1226,6 +1243,11 @@ impl Conversation {
                     ))
                 } else if self.undo_tool && mode == Mode::Propose && c.name == toolset::UNDO_LAST {
                     host.undo_last()
+                } else if toolset::erp_read() && c.name == toolset::ERP_READ {
+                    match args.as_ref() {
+                        Ok(a) => host.erp_read(a),
+                        Err(_) => ToolOutcome::error("the arguments are not valid JSON"),
+                    }
                 } else if toolset::is_meta(&c.name) {
                     let a = args.as_ref().ok();
                     toolset::meta_call(&c.name, a, mode, self.profile.images, &mut self.loaded)
@@ -1406,10 +1428,9 @@ impl Conversation {
     /// A server that reports no usage still has to count against the budget.
     fn account(&mut self, step: &StepAcc, turn: &mut Usage, ev: &mut dyn FnMut(ConvoEvent)) {
         // All zeros is what `usage:{}` decodes to, and it means nothing was reported.
-        let u = step
-            .usage
-            .filter(|u| u.total() > 0)
-            .unwrap_or_else(|| Usage {
+        let reported = step.usage.filter(|u| u.total() > 0);
+        self.turn_estimated |= reported.is_none();
+        let u = reported.unwrap_or_else(|| Usage {
                 input_tokens: estimate_tokens(&self.messages),
                 output_tokens: text_tokens(&step.text)
                     + step
@@ -1428,6 +1449,7 @@ impl Conversation {
             session: self.session,
             turn: *turn,
             cost: self.session_cost(),
+            reported: !self.turn_estimated,
         }));
         let rec = StepRecord {
             n: self.journal.steps.len() as u32 + 1,
@@ -1463,6 +1485,7 @@ impl Conversation {
             session: self.session,
             turn: *turn,
             cost: self.session_cost(),
+            reported: !self.turn_estimated,
         }));
         let rec = StepRecord {
             n: self.journal.steps.len() as u32 + 1,
@@ -1491,6 +1514,7 @@ impl Conversation {
         self.journal = TaskJournal::new(&user);
         self.open = None;
         self.turn_delta = 0.0;
+        self.turn_estimated = false;
         let mut turn = Usage::default();
         for s in steps {
             self.account_side(s, &mut turn, ev);
@@ -1886,7 +1910,8 @@ mod tests {
         assert!(ev.contains(&ConvoEvent::Usage(UsageTotals {
             session: used,
             turn: used,
-            cost: None
+            cost: None,
+            reported: true,
         })));
         assert_eq!(
             c.messages().last(),
@@ -2539,6 +2564,48 @@ mod tests {
         assert_eq!(long(8000), [0, 1, 1, 1]);
         // a turn that never reaches a quarter of its limit: nothing shrinks
         assert_eq!(long(100_000), [0, 1, 2, 3]);
+    }
+
+    #[test]
+    fn erp_read_is_offered_only_where_the_host_answers_it() {
+        let p = ScriptedProvider::new(vec![vec![text("ok")], vec![tool("erp_read", json!({"topic": "estimate"}))], vec![text("ok")]]);
+        let mut c = conv(&p, Limits::default());
+        {
+            let _off = toolset::erp_read_scope(false);
+            turn(&mut c, Mode::ReadOnly, &mut Host::default()).0.unwrap();
+        }
+        assert!(!sent(&p.requests()[0], "erp_read"));
+        assert!(catalog::find("erp_read").is_none(), "not in the catalog: the desktop and MCP never list it");
+        let _on = toolset::erp_read_scope(true);
+        turn(&mut c, Mode::ReadOnly, &mut Host::default()).0.unwrap();
+        assert!(sent(&p.requests()[1], "erp_read"));
+        assert!(format!("{:?}", c.messages()).contains("the ERP is not connected here"));
+    }
+
+    /// A server that answers and reports no usage at all.
+    struct NoUsage;
+
+    impl Provider for NoUsage {
+        fn stream(&self, _: &ChatRequest<'_>, sink: &mut dyn FnMut(StreamEvent) -> Flow) -> Result<(), ProviderError> {
+            sink(StreamEvent::TextDelta("ok".into()));
+            sink(StreamEvent::Finish(FinishReason::Stop));
+            Ok(())
+        }
+        fn list_models(&self) -> Result<Vec<String>, ProviderError> {
+            Ok(Vec::new())
+        }
+    }
+
+    #[test]
+    fn a_turn_whose_server_reports_no_usage_is_marked_estimated() {
+        let last = |ev: &[ConvoEvent]| ev.iter().rev().find_map(|e| if let ConvoEvent::Usage(u) = e { Some(*u) } else { None }).unwrap();
+        let mut c = Conversation::new(Arc::new(NoUsage), profile(), Limits::default(), CancelToken::new());
+        let (_, ev) = turn(&mut c, Mode::ReadOnly, &mut Host::default());
+        let u = last(&ev);
+        assert!(!u.reported && u.turn.total() > 0, "the tokens are counted by estimate and say so");
+        let p = ScriptedProvider::new(vec![vec![text("ok")]]);
+        let (_, ev) = turn(&mut conv(&p, Limits::default()), Mode::ReadOnly, &mut Host::default());
+        assert!(last(&ev).reported, "a reported usage is shown as reported");
     }
 
     #[test]

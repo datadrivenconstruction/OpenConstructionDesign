@@ -158,7 +158,8 @@ pub fn decode_chat(reply: &J) -> Result<Vec<StreamEvent>, ProviderError> {
             output_tokens: n("output_tokens"),
             cache_read_tokens: n("cache_read_tokens"),
             cache_write_tokens: n("cache_write_tokens"),
-            charged_micros: None,
+            // the ERP's own price of the request, in its billing unit (optional)
+            charged_micros: u["cost"].as_f64().filter(|c| c.is_finite() && *c >= 0.0 && *c < 1e9).map(|c| (c * 1e6).round() as u64),
         }));
     }
     let finish = match reply["finish"].as_str() {
@@ -326,7 +327,7 @@ mod tests {
         let (r, _) = run(json!({
             "bridge": BRIDGE, "text": "two walls",
             "tool_calls": [{"id": "c1", "name": "add_wall", "args": {"len": 3}}],
-            "usage": {"input_tokens": 10, "output_tokens": 4},
+            "usage": {"input_tokens": 10, "output_tokens": 4, "cost": 0.0125},
         }));
         let ev = r.unwrap();
         assert!(matches!(&ev[0], StreamEvent::Sent(_)));
@@ -334,7 +335,7 @@ mod tests {
         assert_eq!(ev[2], StreamEvent::ToolStart { id: "c1".into(), name: "add_wall".into() });
         assert_eq!(ev[3], StreamEvent::ToolArgsDelta { id: "c1".into(), json: "{\"len\":3}".into() });
         assert_eq!(ev[4], StreamEvent::ToolEnd { id: "c1".into() });
-        assert!(matches!(ev[5], StreamEvent::Usage(Usage { input_tokens: 10, output_tokens: 4, .. })));
+        assert!(matches!(ev[5], StreamEvent::Usage(Usage { input_tokens: 10, output_tokens: 4, charged_micros: Some(12_500), .. })));
         assert_eq!(ev[6], StreamEvent::Finish(FinishReason::ToolCalls));
     }
 
