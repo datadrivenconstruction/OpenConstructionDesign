@@ -337,6 +337,36 @@ pub(super) fn runs(
                 ),
             ],
         );
+        let length: f64 = spec
+            .points
+            .windows(2)
+            .map(|w| {
+                let (a, b) = (w[0], w[1]);
+                ((b.0 - a.0).powi(2) + (b.1 - a.1).powi(2) + (b.2 - a.2).powi(2)).sqrt()
+            })
+            .sum();
+        if length.is_finite() && length > 0.0 {
+            let (name, q) = match sec.domain {
+                MepDomain::Duct | MepDomain::Pipe => (
+                    if sec.domain == MepDomain::Duct {
+                        "Qto_DuctSegmentBaseQuantities"
+                    } else {
+                        "Qto_PipeSegmentBaseQuantities"
+                    },
+                    vec![
+                        ("Length", 0, length),
+                        ("GrossCrossSectionArea", 1, sec.outer().area()),
+                        ("NetCrossSectionArea", 1, sec.inner().area()),
+                        ("OuterSurfaceArea", 1, sec.envelope().perimeter() * length),
+                    ],
+                ),
+                _ => (
+                    "Qto_CableCarrierSegmentBaseQuantities",
+                    vec![("Length", 0, length)],
+                ),
+            };
+            super::qto(c, g, "mep-qto", id, name, ent, &q);
+        }
         // ports at run ends, nested in the segment
         let mut ports = vec![];
         for (end, p) in [
