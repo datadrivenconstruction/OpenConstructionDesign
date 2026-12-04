@@ -52,6 +52,8 @@ pub struct TaskJournal {
     pub steps: Vec<StepRecord>,
     /// How the turn ended: answered, limit:<name>, cancelled, failed; None while it runs.
     pub end: Option<String>,
+    /// Why a failed turn failed: the provider's code and text, keys masked; None otherwise.
+    pub error: Option<String>,
 }
 
 impl TaskJournal {
@@ -89,6 +91,7 @@ impl TaskJournal {
             "version": JOURNAL_VERSION,
             "task": self.task,
             "end": self.end,
+            "error": self.error,
             "totals": self.totals(),
             "steps": self.steps,
         })
