@@ -24,7 +24,11 @@ export class WebEditor {
   set_locale(l) { this.#c("set_locale", l); }
   set_project_name(n) { this.#c("set_project_name", n); }
   set_theme(t) { this.#c("set_theme", t); }
-  select_keys(j) { this.#c("select_keys", j); return 1; }
+  select_keys(j) { this.#c("select_keys", j); return JSON.parse(j).length; }
+  allow_touch_edit(on) { this.#c("allow_touch_edit", on); }
+  touch_sheet() { return JSON.stringify(this.sheet ?? { n: 0, remark: null, rows: [] }); }
+  touch_set(k, v) { this.#c("touch_set", k, v); return this.refuse ?? ""; }
+  touch_remark(t) { this.#c("touch_remark", t); return this.refuse ?? ""; }
   on_change(cb) { this.change = cb; }
   on_select(cb) { this.select = cb; }
   set_ai_host(cb) { this.ai = cb; }
@@ -44,14 +48,36 @@ function page(width) {
     removeEventListener: (_, f) => listeners.delete(f),
   };
   globalThis.matchMedia = () => ({ matches: true }); // a fine pointer
-  globalThis.document = {
-    createElement: (tag) => ({ tag, style: {}, attrs: {}, setAttribute(k, v) { this.attrs[k] = v; }, remove() { this.removed = true; } }),
+  globalThis.document = { createElement: node };
+}
+
+// a page element that keeps what the entry gave it: attributes, children, text, handlers; events
+// sent to it are listed in `dispatched`
+function node(tag) {
+  const n = {
+    tag, style: {}, attrs: {}, children: [], on: {}, textContent: "", value: "", dispatched: [],
+    setAttribute(k, v) { this.attrs[k] = String(v); },
+    removeAttribute(k) { delete this.attrs[k]; },
+    append(...c) { this.children.push(...c); },
+    appendChild(c) { this.children.push(c); return c; },
+    addEventListener(t, f) { (this.on[t] ??= []).push(f); },
+    removeEventListener(t, f) { this.on[t] = (this.on[t] || []).filter((x) => x !== f); },
+    dispatchEvent(ev) { this.dispatched.push(ev); return true; },
+    fire(t, init = {}) { for (const f of this.on[t] || []) f({ type: t, ...init }); },
+    click() { this.fire("click"); },
+    focus() {},
+    remove() { this.removed = true; },
   };
+  if (tag === "canvas" && globalThis.__ddc) globalThis.__ddc.canvas = n;
+  return n;
 }
 
 function element() {
-  return { children: [], appendChild(c) { this.children.push(c); } };
+  return node("div");
 }
+
+// events the entry builds for the canvas
+globalThis.PointerEvent = globalThis.WheelEvent = globalThis.MouseEvent = class { constructor(type, init) { this.type = type; Object.assign(this, init); } };
 
 function plain(m) {
   const out = {};
@@ -61,14 +87,20 @@ function plain(m) {
 
 async function run(mount, name, width, script, times = {}) {
   page(width);
-  for (const k of ["__DDC_REPLY_MS", "__DDC_RETRY_MS", "__DDC_LONGEST_MS"]) globalThis[k] = times[k];
+  for (const k of ["__DDC_REPLY_MS", "__DDC_RETRY_MS", "__DDC_LONGEST_MS", "__DDC_LONGPRESS_MS"]) globalThis[k] = times[k];
   globalThis.__ddc = { calls: [] };
   const posted = [];
   const el = element();
   const host = { post: (m) => posted.push(m) };
   const h = await mount(el, host);
   const ed = globalThis.__ddc.ed;
-  const extra = await script({ h, ed, posted, el, last: (t) => posted.filter((m) => m.type === t).at(-1) });
+  let extra;
+  try {
+    extra = await script({ h, ed, posted, el, last: (t) => posted.filter((m) => m.type === t).at(-1) });
+  } catch (e) {
+    extra = { crashed: String(e) }; // a missing feature fails its own test, not the whole run
+    try { h.unmount(); } catch { /* already gone */ }
+  }
   return { name, posted: posted.map(plain), raw: posted, calls: globalThis.__ddc.calls, el: el.children.map((c) => ({ tag: c.tag, removed: !!c.removed, role: c.attrs.role || null })), listeners: listeners.size, ...extra };
 }
 
@@ -296,6 +328,177 @@ out.push(await run(mount, "busy_person", 1400, async ({ h, ed, posted }) => {
   h.unmount();
   return { saves };
 }, { __DDC_LONGEST_MS: 1000 }));
+
+// ---- touch: the properties sheet and the finger gestures (width 700 = a phone or small tablet)
+const ROWS = [
+  { key: "Pset_WallCommon.FireRating", value: "EI 60", unit: "", editable: true, ty: "text" },
+  { key: "Pset_WallCommon.Width", value: null, unit: "mm", editable: true, ty: "real" },
+  { key: "IFC.Class", value: "IfcWall", unit: "", editable: false, ty: "text" },
+];
+const PICK2 = '[{"element_key":"b1/s01/wall"},{"element_key":"b1/s02/wall"}]';
+const px = (css) => Number(/min-height:(\d+)px/.exec(css || "")?.[1] ?? 0);
+const region = (el) => el.children.find((c) => c.attrs.role === "region" && !c.removed);
+/** The sheet as a person sees it: its head, every field with its control, the status line. */
+function sheetOf(el) {
+  const box = region(el);
+  if (!box) return null;
+  const [head, ...rest] = box.children;
+  const fields = rest.filter((c) => c.tag === "label").map((f) => ({ label: f.children[0].textContent, tag: f.children[1].tag, value: f.children[1].value, placeholder: f.children[1].attrs.placeholder ?? null, readonly: "readonly" in f.children[1].attrs, title: f.children[1].attrs.title ?? null, height: px(f.children[1].style.cssText), font: /font:(\d+)px/.exec(f.children[1].style.cssText)?.[1] }));
+  const buttons = [...head.children, ...rest.filter((c) => c.tag === "button")].map((b) => ({ text: b.textContent, title: b.attrs.title, height: px(b.style.cssText) }));
+  const notes = rest.filter((c) => c.tag === "div" && !c.attrs.role).map((c) => c.textContent);
+  return { label: box.attrs["aria-label"], dir: box.attrs.dir, buttons, fields, notes, say: rest.find((c) => c.attrs.role === "status")?.textContent ?? "", expanded: head.children[0].attrs["aria-expanded"] };
+}
+const control = (el, n) => region(el).children.filter((c) => c.tag === "label")[n].children[1];
+
+out.push(await run(mount, "touch_edit", 700, async ({ h, ed, posted, el, last }) => {
+  h.post(open("edit", true, true));
+  await answerFiles(h, posted, 0);
+  ed.sheet = { n: 2, remark: "check the lintel", rows: ROWS };
+  ed.select(PICK2);
+  const shown = sheetOf(el);
+  const viewOnly = globalThis.__ddc.calls.filter((c) => c[0] === "set_view_only").at(-1)[1];
+  const allowed = globalThis.__ddc.calls.filter((c) => c[0] === "allow_touch_edit").at(-1)[1];
+  // a value typed into a row
+  const before = posted.length;
+  const field = control(el, 0);
+  field.value = "EI 90";
+  field.fire("change");
+  const wrote = globalThis.__ddc.calls.filter((c) => c[0] === "touch_set");
+  for (let t = 0; t < 100 && !last("save"); t++) await sleep(50);
+  const saved = posted.slice(before).map((m) => m.type);
+  h.post({ bridge: 1, type: "save_result", request_id: last("save")?.request_id, ok: true, draft: { revision_id: DRAFT, updated_at: "2026-11-16T10:00:00Z", element_count: 3 } });
+  await sleep(10);
+  // a remark
+  control(el, 3).value = "  new remark ";
+  region(el).children.filter((c) => c.tag === "button").at(-1).click();
+  const remarks = globalThis.__ddc.calls.filter((c) => c[0] === "touch_remark");
+  const sayRemark = sheetOf(el).say;
+  // the fold button hides the rows and shows them again
+  region(el).children[0].children[0].click();
+  const folded = sheetOf(el);
+  region(el).children[0].children[0].click();
+  // a refused value: the text comes back, the row goes back, nothing is saved
+  ed.refuse = "Text 'x' is not a number";
+  const count = posted.filter((m) => m.type === "dirty").length;
+  const bad = control(el, 1);
+  bad.value = "x";
+  bad.fire("change");
+  const refused = { say: sheetOf(el).say, back: control(el, 1).value, dirty: posted.filter((m) => m.type === "dirty").length - count };
+  // the close button clears the selection and the sheet goes
+  const close = region(el).children[0].children[1];
+  close.click();
+  const closed = { sheet: !!region(el), selectKeys: globalThis.__ddc.calls.filter((c) => c[0] === "select_keys").at(-1)?.[1], told: posted.filter((m) => m.type === "select").at(-1)?.elements };
+  h.unmount();
+  return { shown, viewOnly, allowed, wrote, saved, remarks, sayRemark, folded, refused, closed, goneAfter: !region(el) };
+}));
+
+out.push(await run(mount, "touch_view", 700, async ({ h, ed, posted, el }) => {
+  h.post(open("view", false, true));
+  await answerFiles(h, posted, 0);
+  ed.sheet = { n: 1, remark: "seen", rows: ROWS };
+  ed.select('[{"element_key":"b1/s01/wall"}]');
+  const shown = sheetOf(el);
+  const field = control(el, 0);
+  field.value = "EI 120";
+  field.fire("change");
+  await sleep(60);
+  const calls = globalThis.__ddc.calls.map((c) => c[0]);
+  const allowed = globalThis.__ddc.calls.filter((c) => c[0] === "allow_touch_edit").at(-1)[1];
+  const back = control(el, 0).value;
+  h.unmount();
+  return { shown, wrote: calls.filter((c) => c === "touch_set" || c === "touch_remark").length, allowed, saves: posted.filter((m) => m.type === "save" || m.type === "dirty").length, back };
+}));
+
+out.push(await run(mount, "touch_wide", 1400, async ({ h, ed, posted, el }) => {
+  h.post(open("edit", true, true));
+  await answerFiles(h, posted, 0);
+  ed.sheet = { n: 1, remark: null, rows: ROWS };
+  ed.select('[{"element_key":"b1/s01/wall"}]');
+  const shown = !!region(el);
+  const allowed = globalThis.__ddc.calls.filter((c) => c[0] === "allow_touch_edit").at(-1)?.[1];
+  h.unmount();
+  return { shown, allowed };
+}));
+
+for (const loc of ["en", "de", "es", "ar", "ja", "ru", "xx"]) {
+  out.push(await run(mount, `touch_lang_${loc}`, 700, async ({ h, ed, posted, el }) => {
+    h.post({ ...open("edit", false, true), locale: loc });
+    await answerFiles(h, posted, 0);
+    ed.sheet = { n: 3, remark: null, rows: [ROWS[1], ROWS[2]] };
+    ed.select('[{"element_key":"a"},{"element_key":"b"},{"element_key":"c"}]');
+    const shown = sheetOf(el);
+    h.unmount();
+    return { shown };
+  }));
+}
+
+// fingers: a plain object per event, handed to the capture listeners of the wrapper; `reached` says whether the editor's canvas would see it
+function fingers(el) {
+  const canvas = globalThis.__ddc.canvas;
+  const reached = [];
+  const send = (type, id, x, y, pointerType = "touch") => {
+    const ev = { type, pointerId: id, pointerType, clientX: x, clientY: y, taken: false, stopImmediatePropagation() { this.taken = true; }, preventDefault() {} };
+    for (const f of el.on[type] || []) f(ev);
+    if (!ev.taken) reached.push(`${type}:${id}`);
+    return !ev.taken;
+  };
+  const sent = () => canvas.dispatched.map((e) => ({ type: e.type, pointerType: e.pointerType, button: e.button, ctrl: !!e.ctrlKey, dx: e.deltaX, dy: e.deltaY, mode: e.deltaMode, id: e.pointerId, x: e.clientX, y: e.clientY }));
+  return { send, reached, sent, canvas };
+}
+
+out.push(await run(mount, "touch_long_press", 700, async ({ h, el }) => {
+  const f = fingers(el);
+  f.send("pointerdown", 1, 100, 120);
+  await sleep(120);
+  const sent = f.sent();
+  const up = f.send("pointerup", 1, 100, 120); // the real lift after the menu came: not for the editor
+  const moves = f.send("pointermove", 1, 101, 121);
+  f.send("pointerdown", 2, 40, 40);
+  await sleep(10);
+  const tap = f.send("pointerup", 2, 40, 40); // an ordinary tap goes through
+  const canvasStyle = f.canvas.style.cssText;
+  h.unmount();
+  return { sent, up, moves, tap, reached: f.reached, canvasStyle };
+}, { __DDC_LONGPRESS_MS: 60 }));
+
+out.push(await run(mount, "touch_drag_is_no_press", 700, async ({ h, el }) => {
+  const f = fingers(el);
+  f.send("pointerdown", 1, 100, 120);
+  f.send("pointermove", 1, 140, 120);
+  await sleep(120);
+  f.send("pointerup", 1, 140, 120);
+  h.unmount();
+  return { sent: f.sent(), reached: f.reached };
+}, { __DDC_LONGPRESS_MS: 60 }));
+
+out.push(await run(mount, "touch_pinch_pan", 700, async ({ h, el }) => {
+  const f = fingers(el);
+  const one = f.send("pointerdown", 1, 100, 200);
+  const two = f.send("pointerdown", 2, 200, 200); // the second finger: a gesture; the editor does not see it
+  const cancelled = f.sent().map((e) => e.type + ":" + e.id);
+  const spread = f.send("pointermove", 2, 300, 200); // 100 apart -> 200 apart: zoom in, centre moves 50 right
+  const mid = f.sent();
+  f.send("pointermove", 1, 100, 250);
+  f.send("pointermove", 2, 300, 250); // both down 50: a pan
+  f.send("touchstart", 0, 0, 0);
+  const swallowedTouch = f.reached.filter((r) => r.startsWith("touchstart")).length === 0;
+  f.send("pointerup", 2, 300, 250);
+  const lastUp = f.send("pointerup", 1, 100, 250);
+  await sleep(100);
+  const tap = f.send("pointerdown", 3, 10, 10); // after the gesture a finger is the editor's again
+  f.send("pointerup", 3, 10, 10);
+  h.unmount();
+  return { one, two, cancelled, spread, mid, all: f.sent(), swallowedTouch, lastUp, tap, reached: f.reached };
+}, { __DDC_LONGPRESS_MS: 60 }));
+
+out.push(await run(mount, "touch_mouse_untouched", 700, async ({ h, el }) => {
+  const f = fingers(el);
+  const a = f.send("pointerdown", 1, 5, 5, "mouse");
+  await sleep(100);
+  const b = f.send("pointerup", 1, 5, 5, "mouse");
+  h.unmount();
+  return { a, b, sent: f.sent() };
+}, { __DDC_LONGPRESS_MS: 30 }));
 
 for (const r of out) delete r.raw;
 rmSync(dir, { recursive: true, force: true });
