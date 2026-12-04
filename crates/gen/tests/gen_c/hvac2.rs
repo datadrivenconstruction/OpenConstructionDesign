@@ -317,3 +317,17 @@ fn a_hospital_gets_fire_dampers_at_rated_walls_and_volume_dampers_on_branches() 
     assert!(count(&none, Kind::FireDamper) <= count(&m, Kind::FireDamper));
     let _ = s;
 }
+
+/// Going from 9 to 12 floors changes the air systems: one version has extra networks and the
+/// other has none, so the first extract system is exhaust air in one and return air in the other.
+#[test]
+fn twelve_floors_change_whether_the_flats_get_extra_air_networks() {
+    let nets = |floors: u32| {
+        let s = parse_spec(&json!({"typology": "apartment_section", "floors": floors})).unwrap_or_else(|e| panic!("{e}"));
+        let p = build_project(&s).unwrap_or_else(|e| panic!("{e}"));
+        eprintln!("floors {floors}: first system {:?}, extra networks {:?}", p.hvac.names, p.hvac.nets);
+        p.hvac.nets.len()
+    };
+    let (nine, twelve) = (nets(9), nets(12));
+    assert_ne!(nine == 0, twelve == 0, "9 floors: {nine} extra networks, 12 floors: {twelve}");
+}

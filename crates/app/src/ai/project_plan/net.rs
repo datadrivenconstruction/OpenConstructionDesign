@@ -96,6 +96,7 @@ impl Part<'_> {
             sleeves: self.build.sleeves.clone(),
             holes: self.build.holes.clone(),
             circuits: self.circuits.iter().map(|&i| self.build.circuits[i].clone()).collect(),
+            retype: self.build.retype.clone(),
             ..MepBuild::default()
         };
         for (j, _, r) in self.over {
@@ -117,13 +118,41 @@ impl Part<'_> {
     }
 }
 
+/// Planned systems whose name is taken by one of another kind: the project may change the kind
+/// only of a system it made and nobody changed, all its runs the project's and its colour as made.
+fn retypes(cx: &CompileCx<'_>, sy: &Sync, build: &MepBuild, what: &str) -> Result<BTreeSet<String>, PlanError> {
+    let mine: HashSet<i64> = sy.prev.recs.values().filter(|r| r.table == "mep_run").map(|r| r.id).collect();
+    let have = cx.ed.model.mep_systems()?;
+    let mut out = BTreeSet::new();
+    for (name, kind) in &build.systems {
+        let Some(s) = have.iter().find(|s| &s.name == name && s.kind != *kind) else { continue };
+        let runs: Vec<i64> = {
+            let mut st = cx.ed.model.sql().prepare("SELECT id FROM mep_run WHERE system=?1").map_err(|e| PlanError(e.to_string()))?;
+            let ids = st.query_map([s.id], |r| r.get(0)).map_err(|e| PlanError(e.to_string()))?;
+            ids.collect::<Result<_, _>>().map_err(|e| PlanError(e.to_string()))?
+        };
+        let made = ddc_model::material_look::service_rgb(name, s.kind) == s.color;
+        if made && !runs.is_empty() && runs.iter().all(|id| mine.contains(id)) {
+            out.insert(name.clone());
+        } else {
+            return Err(PlanError(format!(
+                "system {name} was made or changed by hand and is {}; the revised {what} need it as {}. Rename that system, then revise again",
+                s.kind.name(),
+                kind.name()
+            )));
+        }
+    }
+    Ok(out)
+}
+
 pub(super) fn sync(
     cx: &mut CompileCx<'_>,
     out: &mut Vec<ModelStep>,
     sy: &mut Sync,
     net: Net,
 ) -> Result<(), PlanError> {
-    let Net { at, circuits, build, what, whole } = net;
+    let Net { at, circuits, mut build, what, whole } = net;
+    build.retype = retypes(cx, sy, &build, what)?;
     let full = || PlanError(format!("the {what} are larger than their slot block"));
     if build.runs.len() > at.len() || build.circuits.len() > circuits.len() {
         return Err(full());
@@ -135,9 +164,13 @@ pub(super) fn sync(
     let intents: Vec<u64> =
         build.runs.iter().map(|r| whole.unwrap_or_else(|| fnv(&format!("{r:?}")))).collect();
     let circ_intents: Vec<u64> = build.circuits.iter().map(|c| fnv(&format!("{c:?}"))).collect();
+    // a run of a system that changes its kind is not the stored one, however alike
+    let retyped = |r: SysRef| {
+        matches!(r, SysRef::New(k) if build.systems.get(k).is_some_and(|s| build.retype.contains(&s.0)))
+    };
     let mut by: HashMap<u64, VecDeque<usize>> = HashMap::new();
     if whole.is_none() {
-        for (j, i) in intents.iter().enumerate() {
+        for (j, i) in intents.iter().enumerate().filter(|(j, _)| !retyped(build.runs[*j].0)) {
             by.entry(*i).or_default().push_back(j);
         }
     }
@@ -276,7 +309,8 @@ pub(super) fn sync(
         sy.given.insert(r.id);
         let now = Rec { intent: intents[j], what: whats[j], ..r.clone() };
         let equal = was == RunSpec { system: was.system, ..specs[j].clone() }
-            && names.get(&was.system).is_some_and(|n| *n == name_of(build.runs[j].0));
+            && names.get(&was.system).is_some_and(|n| *n == name_of(build.runs[j].0))
+            && !retyped(build.runs[j].0);
         if equal {
             sy.recs.insert(rel, now);
         } else if cx.ed.model.is_pinned(&r.table, r.id)? {
