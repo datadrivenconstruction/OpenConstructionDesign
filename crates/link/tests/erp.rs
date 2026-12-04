@@ -251,8 +251,28 @@ fn not_an_erp_is_a_protocol_error() {
     std::thread::spawn(move || {
         if let Ok((mut s, _)) = listener.accept() {
             use std::io::{Read, Write};
+            // read the whole request (head and body) first: closing with unread bytes resets the
+            // connection on Windows, and the client would see a network error instead of the answer
+            let mut got = Vec::new();
             let mut b = [0u8; 4096];
-            let _ = s.read(&mut b);
+            let mut need = None;
+            while need.map_or(true, |n| got.len() < n) {
+                match s.read(&mut b) {
+                    Ok(0) | Err(_) => break,
+                    Ok(n) => got.extend_from_slice(&b[..n]),
+                }
+                if need.is_none() {
+                    if let Some(end) = got.windows(4).position(|w| w == b"\r\n\r\n") {
+                        let head = String::from_utf8_lossy(&got[..end]).to_ascii_lowercase();
+                        let len = head
+                            .lines()
+                            .find_map(|l| l.strip_prefix("content-length:"))
+                            .and_then(|v| v.trim().parse::<usize>().ok())
+                            .unwrap_or(0);
+                        need = Some(end + 4 + len);
+                    }
+                }
+            }
             let body = r#"{"token":"x"}"#;
             let _ = write!(s, "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len());
         }
