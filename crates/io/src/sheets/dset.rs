@@ -35,6 +35,10 @@ pub const SCHEDULES: [&str; 5] = ["rooms", "doors", "windows", "areas", "finishe
 const PAPERS: [&str; 4] = ["A3", "A2", "A1", "A0"];
 /// Scales tried when none is given, finest first.
 const SCALES: [f64; 4] = [100.0, 200.0, 400.0, 500.0];
+/// The same for a US project (imperial units or country us): ANSI sheets and the architect's
+/// scales 1/4", 1/8", 1/16" and 3/32" to the foot.
+const US_PAPERS: [&str; 4] = ["ANSI B", "ANSI C", "ANSI D", "ANSI E"];
+const US_SCALES: [f64; 4] = [48.0, 96.0, 192.0, 384.0];
 /// Space kept inside the frame, between views, and between schedule parts, mm.
 const MARGIN: f64 = 5.0;
 const GAP: f64 = 12.0;
@@ -753,19 +757,20 @@ pub fn plan_drawing_set(m: &Model, opt: &DsetOptions, ctx: &Ctx) -> Result<Plann
     let (sec_items, elev_items) = view_items(m, &views, &grids, text)?;
     let plan_refs: Vec<&Item> = plan_items.iter().map(|(i, _)| i).collect();
     let view_refs: Vec<&Item> = sec_items.iter().chain(&elev_items).collect();
+    let series = Series::of(m, ctx)?;
     let limits = match opt.scale {
         Some(_) => Limits::default(),
         None => Limits::of(m)?,
     };
     let view_limit = limits.views(!sec_items.is_empty(), !elev_items.is_empty());
     let fit = match limits.any() {
-        true => fit_country(opt, ctx, &plan_refs, &view_refs, limits.plan, view_limit)?,
+        true => fit_country(opt, &series, ctx, &plan_refs, &view_refs, limits.plan, view_limit)?,
         false => None,
     };
     let fit = match fit {
         Some(f) => f,
         None => {
-            let f = choose_fit(opt, ctx, &plan_refs, &view_refs, &mut warnings)?;
+            let f = choose_fit(opt, &series, ctx, &plan_refs, &view_refs, &mut warnings)?;
             warnings.extend(country_warning(&f, &limits, &plan_items, view_limit, text));
             f
         }
@@ -968,11 +973,29 @@ fn view_items(
     Ok((secs, elevs))
 }
 
+/// Papers and scales tried when none is given, smallest and finest first.
+struct Series {
+    papers: Vec<String>,
+    scales: Vec<f64>,
+}
+
+impl Series {
+    fn of(m: &Model, ctx: &Ctx) -> Result<Series, SheetError> {
+        let us = ctx.units == super::LengthUnits::Imperial || m.project_country().map_err(|e| SheetError(e.to_string()))? == "us";
+        Ok(if us {
+            Series { papers: US_PAPERS.iter().map(|p| p.to_string()).collect(), scales: US_SCALES.to_vec() }
+        } else {
+            Series { papers: PAPERS.iter().map(|p| p.to_string()).collect(), scales: SCALES.to_vec() }
+        })
+    }
+}
+
 /// Plans lead: the finest scale, then the smallest paper, at which every plan fits a sheet
 /// alone; sections and elevations then take the finest scale, not finer than the plans', at
 /// which each fits that paper. A view that fits nowhere adds the `too_big` warning once.
 fn choose_fit(
     opt: &DsetOptions,
+    ser: &Series,
     ctx: &Ctx,
     plans: &[&Item],
     views: &[&Item],
@@ -980,11 +1003,11 @@ fn choose_fit(
 ) -> Result<Fit, SheetError> {
     let scales: Vec<f64> = match opt.scale {
         Some(s) => vec![s],
-        None => SCALES.to_vec(),
+        None => ser.scales.clone(),
     };
     let papers: Vec<String> = match &opt.paper {
         Some(p) => vec![p.clone()],
-        None => PAPERS.iter().map(|p| p.to_string()).collect(),
+        None => ser.papers.clone(),
     };
     let lead = if plans.is_empty() { views } else { plans };
     let mut chosen = None;
@@ -1008,7 +1031,7 @@ fn choose_fit(
         }
     };
     let reg = Region::of(&opt.standard, &paper)?;
-    let coarser = SCALES.iter().copied().filter(|&s| s > plan_scale);
+    let coarser = ser.scales.iter().copied().filter(|&s| s > plan_scale);
     let mut view_scale = None;
     for s in std::iter::once(plan_scale).chain(coarser) {
         if feet(views, s, &opt.standard, ctx)?
@@ -1023,7 +1046,7 @@ fn choose_fit(
         if !warnings.contains(&too_big) {
             warnings.push(too_big);
         }
-        SCALES.iter().copied().fold(plan_scale, f64::max)
+        ser.scales.iter().copied().fold(plan_scale, f64::max)
     });
     Ok(Fit {
         plan_scale,
@@ -1036,6 +1059,7 @@ fn choose_fit(
 /// None: the views fit no paper so.
 fn fit_country(
     opt: &DsetOptions,
+    ser: &Series,
     ctx: &Ctx,
     plans: &[&Item],
     views: &[&Item],
@@ -1044,12 +1068,12 @@ fn fit_country(
 ) -> Result<Option<Fit>, SheetError> {
     let papers: Vec<String> = match &opt.paper {
         Some(p) => vec![p.clone()],
-        None => PAPERS.iter().map(|p| p.to_string()).collect(),
+        None => ser.papers.clone(),
     };
     let lead = if plans.is_empty() { view_limit } else { plan_limit };
-    for s in within(SCALES.to_vec(), lead) {
+    for s in within(ser.scales.clone(), lead) {
         let f = feet(plans, s, &opt.standard, ctx)?;
-        let coarser = SCALES.iter().copied().filter(|&x| x > s);
+        let coarser = ser.scales.iter().copied().filter(|&x| x > s);
         let mut tries = vec![];
         for v in within(std::iter::once(s).chain(coarser).collect(), view_limit) {
             tries.push((v, feet(views, v, &opt.standard, ctx)?));
