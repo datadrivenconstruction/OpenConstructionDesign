@@ -79,12 +79,10 @@ fn walk(j: &mut J) {
             let unit = o.get("unit").and_then(J::as_str).map(str::to_owned);
             if let Some(unit) = unit {
                 let is_len = len(0.0, &unit).is_some();
-                // an angle keeps `rad` only when its own value is round, so ask with that value
-                let probe = o.get("v").and_then(J::as_f64).unwrap_or(0.0);
                 let new_unit = if is_len {
                     len(0.0, &unit).map(|(_, u)| u)
                 } else {
-                    angle(probe, &unit).map(|(_, u)| u)
+                    angle(0.0, &unit).map(|(_, u)| u)
                 };
                 if let Some(new_unit) = new_unit {
                     // `v` (Len, Angle, Value) or `x`, `y`, `z` (P2, P3, V3)

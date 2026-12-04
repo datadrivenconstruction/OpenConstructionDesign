@@ -364,25 +364,6 @@ impl Model {
                 add(key, 0, l, 0.0, v, &m);
             }
         }
-        // roofs, ceilings and railings keep their sums in their own quantity tables
-        for (key, sql) in [
-            (
-                "roof",
-                "SELECT coalesce(sum(CASE WHEN q.pos=0 THEN q.area END),0), coalesce(sum(q.volume),0), 0.0                  FROM roof e JOIN roof_qty q ON q.roof=e.id WHERE e.level=?1",
-            ),
-            (
-                "ceiling",
-                "SELECT coalesce(sum(CASE WHEN q.pos=0 THEN q.area END),0), coalesce(sum(q.volume),0), 0.0                  FROM ceiling e JOIN ceiling_qty q ON q.ceiling=e.id WHERE e.level=?1",
-            ),
-            (
-                "railing",
-                "SELECT 0.0, coalesce(sum(q.volume),0), coalesce(sum(q.length),0)                  FROM railing e JOIN railing_qty q ON q.railing=e.id WHERE e.level=?1",
-            ),
-        ] {
-            let (area, vol, len): (f64, f64, f64) =
-                db.query_row(sql, [level], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?;
-            add(key, 0, len, area, vol, "");
-        }
         // parametric solids (script members, plates, free forms) by their IFC class
         let mut st = db.prepare(
             "SELECT s.ifc_class, s.def, s.material, coalesce(q.volume,0) FROM solid s \
