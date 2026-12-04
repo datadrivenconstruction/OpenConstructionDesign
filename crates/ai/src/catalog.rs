@@ -2837,7 +2837,7 @@ mod tests {
             k
         };
         assert_eq!(props(ELEM_DESCRIBE), ["ref"]);
-        assert_eq!(props(ELEM_SET), ["name", "new_type_name", "ref", "scope", "title", "value", "why"]);
+        assert_eq!(props(ELEM_SET), ["driven", "name", "new_type_name", "ref", "scope", "title", "value", "why"]);
         assert_eq!(props(ELEM_SET_TYPE), ["new_type_name", "ref", "title", "type", "why"]);
     }
 
