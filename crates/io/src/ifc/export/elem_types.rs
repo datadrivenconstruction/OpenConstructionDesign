@@ -86,6 +86,10 @@ pub(super) fn write(c: &mut Ctx, model: &Model) -> Result<(), String> {
                 ty,
                 &[list(&members), r(obj)],
             );
+            // a wall type carries its layer set too, so a reader that looks at the type finds the build-up
+            if let Some(&set) = c.type_sets.get(&(sp.kind, ty)) {
+                c.rel("IFCRELASSOCIATESMATERIAL", "wall-type-mat", ty, &[list(&[obj]), r(set)]);
+            }
         }
     }
     Ok(())

@@ -88,6 +88,8 @@ struct Ctx {
     mat_ent: BTreeMap<String, u32>,
     /// Context of the material style representations.
     mat_ctx: u32,
+    /// IfcMaterialLayerSet of each wall type, for its IfcWallType.
+    type_sets: BTreeMap<(&'static str, i64), u32>,
 }
 
 impl Ctx {
@@ -330,6 +332,7 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
         mat_look: matdef::looks(model)?,
         mat_ent: BTreeMap::new(),
         mat_ctx: 0,
+        type_sets: BTreeMap::new(),
     };
 
     // --- context, units, project
@@ -462,25 +465,35 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
                 .or_else(db)?;
             rows.collect::<Result<_, _>>().or_else(db)?
         };
+        // function, core and the join priority the walls really use (not the shown guess)
+        let flags = model.wall_layer_flags(*tid).unwrap_or_default();
+        let roles: Vec<ddc_model::LayerFn> = model
+            .wall_type_layers_full(*tid)
+            .map(|v| v.into_iter().map(|l| l.function).collect())
+            .unwrap_or_default();
         let mut ids = vec![];
-        for (m, t) in &layers {
+        for (k, (m, t)) in layers.iter().enumerate() {
             let mid = c.material(m);
+            let (core, prio) = flags.get(k).copied().unwrap_or((false, 1));
+            let role = roles.get(k).copied();
             ids.push(c.s.add(
                 "IFCMATERIALLAYER",
                 &[
                     r(mid),
                     real(*t),
-                    s(NONE),
+                    // IsVentilated: an air layer is
+                    s(if role == Some(ddc_model::LayerFn::Air) { ".T." } else { NONE }),
                     text(m),
-                    s(NONE),
-                    s(NONE),
-                    s(NONE),
+                    if core { text("core") } else { s(NONE) },
+                    role.map_or_else(|| s(NONE), |f| text(f.key())),
+                    prio.to_string(),
                 ],
             ));
         }
         let set =
             c.s.add("IFCMATERIALLAYERSET", &[list(&ids), text(tname), s(NONE)]);
         layer_sets.insert(*tid, (set, layers.iter().map(|l| l.1).sum()));
+        c.type_sets.insert(("wall", *tid), set);
     }
 
     // --- slab layer sets (layer 0 is the top; usage runs downward from the top face)
@@ -1204,9 +1217,24 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
             let q = |c: &mut Ctx, name: &str, ent: &str, unit: u32, v: f64| {
                 c.s.add(ent, &[text(name), s(NONE), r(unit), real(v), s(NONE)])
             };
+            let width = layer_sets.get(&w.wtype).map_or(0.0, |x| x.1);
+            let holes: f64 = sql
+                .query_row(
+                    "SELECT COALESCE(SUM(width*height),0) FROM opening WHERE wall=?1",
+                    [w.id],
+                    |x| x.get(0),
+                )
+                .or_else(db)?;
+            let side = length * w.height;
             let ql = [
                 q(&mut c, "Length", "IFCQUANTITYLENGTH", len_u, length),
+                q(&mut c, "Width", "IFCQUANTITYLENGTH", len_u, width),
                 q(&mut c, "Height", "IFCQUANTITYLENGTH", len_u, w.height),
+                q(&mut c, "GrossFootprintArea", "IFCQUANTITYAREA", area_u, area),
+                // the openings are vertical: they do not take anything out of the plan outline
+                q(&mut c, "NetFootprintArea", "IFCQUANTITYAREA", area_u, area),
+                q(&mut c, "GrossSideArea", "IFCQUANTITYAREA", area_u, side),
+                q(&mut c, "NetSideArea", "IFCQUANTITYAREA", area_u, (side - holes).max(0.0)),
                 q(&mut c, "NetVolume", "IFCQUANTITYVOLUME", vol_u, net),
                 q(&mut c, "GrossVolume", "IFCQUANTITYVOLUME", vol_u, gross),
             ];
@@ -1223,6 +1251,43 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
                 w.id,
                 &[list(&[wall]), r(eq)],
             );
+            // plaster, insulation and masonry are separate cost items: one set of quantities per layer,
+            // volumes as the schedules read them, side area = volume / thickness
+            let per_layer: Vec<(String, f64, f64)> = {
+                let mut st = sql
+                    .prepare_cached(
+                        "SELECT q.material, l.thickness, q.volume FROM wall_qty q                          JOIN wall_type_layer l ON l.wtype=?2 AND l.pos=q.pos                          WHERE q.wall=?1 ORDER BY q.pos",
+                    )
+                    .or_else(db)?;
+                let rows = st
+                    .query_map([w.id, w.wtype], |x| Ok((x.get(0)?, x.get(1)?, x.get(2)?)))
+                    .or_else(db)?;
+                rows.collect::<Result<_, _>>().or_else(db)?
+            };
+            if !per_layer.is_empty() {
+                let mut lq = vec![];
+                for (k, (mat, th, vol)) in per_layer.iter().enumerate() {
+                    let vol = vol.max(0.0);
+                    let at = format!("{}. {mat}", k + 1);
+                    lq.push(q(&mut c, &format!("{at} Thickness"), "IFCQUANTITYLENGTH", len_u, *th));
+                    let face = if *th > 0.0 { vol / th } else { 0.0 };
+                    lq.push(q(&mut c, &format!("{at} NetSideArea"), "IFCQUANTITYAREA", area_u, face));
+                    lq.push(q(&mut c, &format!("{at} NetVolume"), "IFCQUANTITYVOLUME", vol_u, vol));
+                }
+                let eq = c.rooted(
+                    "IFCELEMENTQUANTITY",
+                    "qto-layers",
+                    w.id,
+                    "DDC_WallLayerQuantities",
+                    &[s(NONE), list(&lq)],
+                );
+                c.rel(
+                    "IFCRELDEFINESBYPROPERTIES",
+                    "qto-layers-rel",
+                    w.id,
+                    &[list(&[wall]), r(eq)],
+                );
+            }
             elems.push(wall);
             elems.extend(fills);
         }
@@ -2709,6 +2774,74 @@ mod tests {
             "{} vs {model_vol}",
             net_sum(&t)
         );
+        check_step(&t).unwrap();
+    }
+
+    /// Sum of the quantities `name` of entity `ent` over the file.
+    fn qsum(t: &str, ent: &str, name: &str) -> f64 {
+        t.lines()
+            .filter(|l| l.contains(&format!("{ent}('{name}'")))
+            .map(|l| l.rsplit(',').nth(1).unwrap().parse::<f64>().unwrap())
+            .sum()
+    }
+
+    #[test]
+    fn layer_set_carries_function_priority_core_and_the_wall_type() {
+        use ddc_model::LayerFn::{Air, Finish1, Structure};
+        let mut m = Model::open(":memory:").unwrap();
+        let lv = m.add_level("L1", 0.0).unwrap();
+        let spec = |x: &str, t: f64| LayerSpec { material: x.into(), thickness: t };
+        let ty = m
+            .add_wall_type_by_function(
+                "ext",
+                &[spec("plaster", 0.02), spec("brick", 0.2), spec("air", 0.05)],
+                &[Some(Finish1), Some(Structure), Some(Air)],
+            )
+            .unwrap();
+        for (a, b) in [((0., 0.), (6., 0.)), ((6., 0.), (6., 4.))] {
+            m.add_wall(&WallSpec { a, b, level: lv, base_offset: 0.0, height: 3.0, wall_type: ty, offset0: None })
+                .unwrap();
+        }
+        let t = export_ifc(&m).unwrap();
+        let layer = |name: &str| {
+            t.lines()
+                .find(|l| l.contains("=IFCMATERIALLAYER(") && l.contains(&format!("'{name}'")))
+                .unwrap_or_else(|| panic!("no layer {name}"))
+        };
+        // Name, Description (core), Category (function), Priority (what the joins use)
+        assert!(layer("brick").ends_with(",$,'brick','core','structure',1);"), "{}", layer("brick"));
+        assert!(layer("plaster").ends_with(",$,'plaster',$,'finish1',4);"), "{}", layer("plaster"));
+        assert!(layer("air").contains(",.T.,'air',$,'air',3);"), "{}", layer("air"));
+        // the type holds the layer set itself (the walls hold usages)
+        assert_eq!(count(&t, "IFCWALLTYPE"), 1);
+        let line = |id: &str| t.lines().find(|l| l.starts_with(&format!("{id}="))).unwrap();
+        let on_set = t
+            .lines()
+            .filter(|l| l.contains("=IFCRELASSOCIATESMATERIAL("))
+            .filter(|l| line(l.trim_end_matches(");").rsplit(',').next().unwrap()).contains("=IFCMATERIALLAYERSET("))
+            .count();
+        assert_eq!(on_set, 1, "one association of the type to the set");
+        check_step(&t).unwrap();
+    }
+
+    #[test]
+    fn wall_quantities_have_width_areas_and_one_set_per_layer() {
+        let m = model();
+        let t = export_ifc(&m).unwrap();
+        let (len, area, vol) = ("IFCQUANTITYLENGTH", "IFCQUANTITYAREA", "IFCQUANTITYVOLUME");
+        assert!((qsum(&t, len, "Width") - 4.0 * 0.3).abs() < 1e-9);
+        assert!((qsum(&t, area, "GrossSideArea") - 20.0 * 3.0).abs() < 1e-9);
+        assert!((qsum(&t, area, "NetSideArea") - (60.0 - 0.9 * 2.1)).abs() < 1e-9);
+        let foot: f64 = m.sql().query_row("SELECT SUM(plan_area) FROM wall_qty", [], |r| r.get(0)).unwrap();
+        assert!((qsum(&t, area, "GrossFootprintArea") - foot).abs() < 1e-9);
+        // per layer: brick 0.2 and insulation 0.1, volumes as the schedules hold them
+        let (v1, v2) = (qsum(&t, vol, "1. brick NetVolume"), qsum(&t, vol, "2. insulation NetVolume"));
+        assert!(v1 > 0.0 && v2 > 0.0);
+        assert!((v1 + v2 - net_sum(&t)).abs() < 1e-9, "{v1} + {v2} vs {}", net_sum(&t));
+        assert!((qsum(&t, area, "1. brick NetSideArea") * 0.2 - v1).abs() < 1e-9);
+        assert!((qsum(&t, len, "2. insulation Thickness") - 4.0 * 0.1).abs() < 1e-9);
+        assert_eq!(t.matches("'DDC_WallLayerQuantities'").count(), 4);
+        assert_eq!(t.matches("'Qto_WallBaseQuantities'").count(), 4);
         check_step(&t).unwrap();
     }
 

@@ -304,6 +304,10 @@ fn add_one(m: &mut Model, e: &NewResolved) -> Result<i64, Error> {
             )),
             other => other,
         }),
+        // the AI named layer functions: the type joins by function (core connects, finishes wrap)
+        NewResolved::WallType { name, layers, roles } if roles.iter().any(Option::is_some) => {
+            m.add_wall_type_by_function(name, layers, roles)
+        }
         NewResolved::WallType { name, layers, roles } => {
             m.add_wall_type_with_roles(name, layers, roles)
         }
@@ -1348,5 +1352,27 @@ mod tests {
         ed.redo();
         assert_eq!(src_rows(&ed.model), applied, "redo re-adds the same rows");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_wall_type_with_named_functions_joins_by_function() {
+        use ddc_model::LayerFn::{Finish1, Structure};
+        let spec = |x: &str| LayerSpec { material: x.into(), thickness: 0.1 };
+        let mut m = Model::open(":memory:").unwrap();
+        let named = NewResolved::WallType {
+            name: "named".into(),
+            layers: vec![spec("plaster"), spec("brick")],
+            roles: vec![Some(Finish1), Some(Structure)],
+        };
+        let t = add_one(&mut m, &named).unwrap();
+        assert_eq!(m.wall_layer_flags(t).unwrap(), [(false, 4), (true, 1)]);
+        // no function named: nothing is stored, the walls join as before
+        let bare = NewResolved::WallType {
+            name: "bare".into(),
+            layers: vec![spec("plaster"), spec("brick")],
+            roles: vec![],
+        };
+        let t = add_one(&mut m, &bare).unwrap();
+        assert_eq!(m.wall_layer_flags(t).unwrap(), [(false, 1), (false, 1)]);
     }
 }

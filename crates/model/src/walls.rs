@@ -173,6 +173,29 @@ impl Model {
         layers: &[LayerSpec],
         roles: &[Option<crate::LayerFn>],
     ) -> Result<i64, Error> {
+        self.add_wall_type_in(name, layers, roles, false)
+    }
+
+    /// `add_wall_type_with_roles` for walls that join by function: every layer also stores its
+    /// join priority (the priority of its role) and the structural layer is the core, as the type
+    /// dialog writes them, so a partition core runs through the finishes of the host and the
+    /// finishes wrap. A layer without a role keeps the role its material suggests as a guess.
+    pub fn add_wall_type_by_function(
+        &mut self,
+        name: &str,
+        layers: &[LayerSpec],
+        roles: &[Option<crate::LayerFn>],
+    ) -> Result<i64, Error> {
+        self.add_wall_type_in(name, layers, roles, true)
+    }
+
+    fn add_wall_type_in(
+        &mut self,
+        name: &str,
+        layers: &[LayerSpec],
+        roles: &[Option<crate::LayerFn>],
+        by_function: bool,
+    ) -> Result<i64, Error> {
         if layers.is_empty()
             || layers
                 .iter()
@@ -191,7 +214,30 @@ impl Model {
                 )?;
             }
             let mut inv = Inv::default();
-            if roles.iter().take(layers.len()).any(Option::is_some) {
+            if by_function {
+                crate::wall_edit::ensure(db)?;
+                for (pos, l) in layers.iter().enumerate() {
+                    let role = roles.get(pos).copied().flatten();
+                    let shown = role.unwrap_or_else(|| crate::LayerFn::guess(&l.material));
+                    // a guessed role is kept as a guess (`function_guess`), a given one is chosen
+                    let (func, keep) = match role {
+                        Some(r) => (Some(r.key()), ""),
+                        None => (None, shown.key()),
+                    };
+                    db.execute(
+                        "INSERT OR REPLACE INTO wall_layer_flag(wtype,pos,core,priority,function,function_guess)                              VALUES (?1,?2,?3,?4,?5,?6)",
+                        params![
+                            id,
+                            pos as i64,
+                            role == Some(crate::LayerFn::Structure),
+                            shown.priority() as i64,
+                            func,
+                            keep
+                        ],
+                    )?;
+                }
+                inv = inv.delete("wall_layer_flag", "wtype", id);
+            } else if roles.iter().take(layers.len()).any(Option::is_some) {
                 crate::wall_edit::ensure(db)?;
                 for (pos, role) in roles.iter().take(layers.len()).enumerate() {
                     if let Some(role) = role {
@@ -2179,6 +2225,78 @@ mod tests {
         // joins read core and priority: the same with and without roles
         assert_eq!(m.wall_layer_flags(t).unwrap(), m.wall_layer_flags(plain).unwrap());
         m.undo().unwrap();
+        m.undo().unwrap();
+        assert!(rows(&m).is_empty());
+    }
+
+    /// Host: plaster / brick / plaster; a partition abuts it from the left side of the axis.
+    fn tee_partition_volume(by_function: bool) -> f64 {
+        use crate::LayerFn::{Finish1, Structure};
+        let mut m = Model::open(":memory:").unwrap();
+        let lv = m.add_level("EG", 0.0).unwrap();
+        let spec = |x: &str, t: f64| LayerSpec { material: x.into(), thickness: t };
+        let host_l = [spec("plaster", 0.02), spec("brick", 0.2), spec("plaster", 0.02)];
+        let host_r = [Some(Finish1), Some(Structure), Some(Finish1)];
+        let part_l = [spec("brick", 0.1)];
+        let part_r = [Some(Structure)];
+        let (host, part) = if by_function {
+            (
+                m.add_wall_type_by_function("host", &host_l, &host_r).unwrap(),
+                m.add_wall_type_by_function("part", &part_l, &part_r).unwrap(),
+            )
+        } else {
+            (
+                m.add_wall_type_with_roles("host", &host_l, &host_r).unwrap(),
+                m.add_wall_type_with_roles("part", &part_l, &part_r).unwrap(),
+            )
+        };
+        let wall = |a, b, t| WallSpec { a, b, level: lv, base_offset: 0.0, height: 3.0, wall_type: t, offset0: None };
+        m.add_wall(&wall((0.0, 0.0), (10.0, 0.0), host)).unwrap();
+        let p = m.add_wall(&wall((5.0, 4.0), (5.0, 0.0), part)).unwrap();
+        m.sql()
+            .query_row("SELECT SUM(volume) FROM wall_qty WHERE wall=?1", [p], |r| r.get(0))
+            .unwrap()
+    }
+
+    #[test]
+    fn by_function_partition_core_reaches_host_core() {
+        // the partition runs through the host finish (0.02) up to the host core face
+        let joined = tee_partition_volume(true);
+        assert!((joined - 0.1 * 3.9 * 3.0).abs() < 1e-9, "{joined}");
+        // roles alone store no priority: all layers are equal and the partition stops at the finish
+        let plain = tee_partition_volume(false);
+        assert!((plain - 0.1 * 3.88 * 3.0).abs() < 1e-9, "{plain}");
+    }
+
+    #[test]
+    fn by_function_stores_core_and_priority_and_undoes() {
+        use crate::LayerFn::{Finish1, Structure};
+        let mut m = Model::open(":memory:").unwrap();
+        let spec = |x: &str| LayerSpec { material: x.into(), thickness: 0.1 };
+        let layers = [spec("plaster"), spec("brick"), spec("wool")];
+        let t = m
+            .add_wall_type_by_function("w", &layers, &[Some(Finish1), Some(Structure), None])
+            .unwrap();
+        let rows = |m: &Model| -> Vec<(i64, i64, i64, Option<String>, String)> {
+            let mut st = m
+                .sql()
+                .prepare("SELECT pos, core, priority, function, function_guess FROM wall_layer_flag ORDER BY pos")
+                .unwrap();
+            let v = st
+                .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)))
+                .unwrap();
+            v.map(Result::unwrap).collect()
+        };
+        assert_eq!(
+            rows(&m),
+            [
+                (0, 0, 4, Some("finish1".to_string()), String::new()),
+                (1, 1, 1, Some("structure".to_string()), String::new()),
+                // no role given: the guess from the material, kept as a guess
+                (2, 0, 3, None, "insulation".to_string()),
+            ]
+        );
+        assert_eq!(m.wall_layer_flags(t).unwrap(), [(false, 4), (true, 1), (false, 3)]);
         m.undo().unwrap();
         assert!(rows(&m).is_empty());
     }
