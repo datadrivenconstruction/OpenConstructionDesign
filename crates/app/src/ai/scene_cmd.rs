@@ -52,6 +52,31 @@ pub fn cannot_clear(m: &Model, level: i64) -> Result<Option<String>, ddc_model::
     }))
 }
 
+/// Nothing stands on the level: no row of any table that keeps a level.
+pub fn level_is_empty(m: &Model, level: i64) -> bool {
+    super::storey_lock::ON_LEVEL.iter().copied().all(|t| {
+        let here = "SELECT count(*) FROM sqlite_master WHERE type='table' AND name=?1";
+        if m.sql().query_row(here, [t], |r| r.get::<_, i64>(0)).unwrap_or(0) == 0 {
+            return true;
+        }
+        let q = format!("SELECT count(*) FROM {t} WHERE level=?1");
+        m.sql().query_row(&q, [level], |r| r.get::<_, i64>(0)).unwrap_or(1) == 0
+    })
+}
+
+/// The roof offset a roof without one gets: the storey height when the level has walls, else 0.
+pub fn roof_offset_default(m: &Model, level: i64) -> f64 {
+    let walls: i64 =
+        m.sql().query_row("SELECT count(*) FROM wall WHERE level=?1", [level], |r| r.get(0)).unwrap_or(0);
+    if walls == 0 {
+        return 0.0;
+    }
+    let all = levels(m).unwrap_or_default();
+    let Some(z) = all.iter().find(|l| l.0 == level).map(|l| l.2) else { return 0.0 };
+    let next = all.iter().map(|l| l.2).filter(|x| *x > z + 1e-6).fold(f64::INFINITY, f64::min);
+    if next.is_finite() { next - z } else { STOREY }
+}
+
 /// One problem of the description: argument path and what is wrong.
 pub type Problem = (String, String);
 
@@ -708,7 +733,15 @@ pub fn scene_of(c: &Core, a: &J, slot0: u32) -> Result<Scene, Vec<Problem>> {
             p.add(format!("{path}.overhang"), "needs 0..=3 metres");
         }
         let offset = number(r, "offset", &path, &mut p).unwrap_or(0.0);
-        let (Some((lv, _)), Some(ring)) = (lv, outer) else { continue };
+        let (Some((lv, storey)), Some(ring)) = (lv, outer) else { continue };
+        // no offset given: a roof on a level with walls goes on top of them, not at the floor
+        let walled = items.iter().any(|e| matches!(e, NewElem::Wall { level, .. } if *level == lv.id()))
+            || matches!(lv, Lv::Old(id) if m
+                .sql()
+                .query_row("SELECT count(*) FROM wall WHERE level=?1", [id], |r| r.get::<_, i64>(0))
+                .unwrap_or(0)
+                > 0);
+        let offset = if r["offset"].is_null() && walled && storey > 0.0 { storey } else { offset };
         let (slope, edges) = match r["kind"].as_str().unwrap_or("gable") {
             "flat" => (None, vec![]),
             "hip" => (Some(slope), vec![]),
@@ -775,7 +808,7 @@ pub fn scene_of(c: &Core, a: &J, slot0: u32) -> Result<Scene, Vec<Problem>> {
         let fam = f["family"].as_str().unwrap_or_default();
         let ctype = comp_type(m, fam);
         if ctype.is_none() {
-            p.add(format!("{path}.family"), format!("no family or type {fam:?} in the project: find_families lists them"));
+            p.add(format!("{path}.family"), format!("no family or type {fam:?} in the project: family_find lists them"));
         }
         let at = pair(&f["at"]);
         if at.is_none() {

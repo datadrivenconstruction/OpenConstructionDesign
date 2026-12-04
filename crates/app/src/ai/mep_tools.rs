@@ -339,7 +339,7 @@ fn fixture_type(known: &[super::fam_find::Known], o: &J) -> Result<(String, Stri
         (None, [one]) => one,
         (None, l) => {
             let l: Vec<&str> = l.iter().copied().take(NEAR_SHOWN).collect();
-            return Err(format!("type must be text: {} has types {}", k.fam.name, l.join(", ")));
+            return Err(format!("give type: {} has several types, one of: {}", k.fam.name, l.join(", ")));
         }
     };
     Ok((k.fam.name.clone(), ty.to_string()))

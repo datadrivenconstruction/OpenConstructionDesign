@@ -240,7 +240,7 @@ pub fn known_command(name: &str) -> Option<&'static str> {
     find(name).map(Command::id)
 }
 
-const NOT_FOUND: &[&str] = &["no element", "no level", "no item", "no option", "not found", "gone"];
+const NOT_FOUND: &[&str] = &["no element", "no level", "no item", "no option", "no set ", "not found", "gone"];
 const CONFLICT: &[&str] = &["stale", "changed since", "conflict"];
 const LIMIT: &[&str] = &["too many", "too large", "limit", "low on", "free disk", "memory is low"];
 const NO_EFFECT: &[&str] = &["nothing is selected", "nothing to "];
@@ -248,7 +248,7 @@ const NO_EFFECT: &[&str] = &["nothing is selected", "nothing to "];
 const INVALID: &[&str] = &[
     "must", "expected", "bad ", "unknown ", "needs ", "is empty", "give ", "is unknown",
     "is needed", "is not a ", ": only ", "cannot be ", "cannot assign", "cannot vary",
-    "zero length",
+    "zero length", "zerolength", "is still referenced by", "is ambiguous",
 ];
 /// Read last, so a sentence that also names its fix (`has no wall type; give type`) stays invalid.
 const ABSENT: &[&str] = &["has no ", "no longer"];
@@ -343,7 +343,14 @@ impl CmdError {
         } else {
             ErrorCode::Failed
         };
-        CmdError::new(code, text)
+        let mut e = CmdError::new(code, text);
+        // the model's own words name the refusal but not the way out
+        if lower.contains(" is still referenced by ") {
+            e.hint = Some("Delete or move the elements named in the error first (or give them another type), then repeat the call".into());
+        } else if lower.contains("zerolength") {
+            e.hint = Some("Two points of one wall or line are the same point: give a start and an end that differ".into());
+        }
+        e
     }
 
     /// The wire form, at most `ERROR_REPLY` bytes: a longer one has its long texts cut, each cut
@@ -819,6 +826,22 @@ mod error_size_tests {
         assert!(ensure_coded(ToolOutcome::error(J::Object(wide).to_string())).text.len() <= limits::ERROR_REPLY.us());
         let big = "y".repeat(9000);
         assert!(ensure_coded(ToolOutcome { is_error: false, ..ToolOutcome::ok(big.clone()) }).text == big);
+    }
+
+    #[test]
+    fn the_models_plain_refusals_are_not_internal_failures() {
+        for (text, code) in [
+            ("geometry: ZeroLength { strip: 10 }", "invalid_args"),
+            ("level 2 is still referenced by wall 1, wall 2", "invalid_args"),
+            ("no set s999: a set is the id of an earlier answer", "not_found"),
+            ("number 1,5 is ambiguous: write numbers with a point", "invalid_args"),
+        ] {
+            let v: J = serde_json::from_str(&CmdError::from_text(text).to_text()).unwrap();
+            assert_eq!(v["code"], code, "{text}: {v}");
+            assert_ne!(v["refused"]["code"], "internal", "{text}: {v}");
+        }
+        let v: J = serde_json::from_str(&CmdError::from_text("level 2 is still referenced by wall 1").to_text()).unwrap();
+        assert!(v["hint"].as_str().unwrap().contains("Delete or move"), "{v}");
     }
 
     #[test]
