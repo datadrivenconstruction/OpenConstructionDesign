@@ -17,6 +17,11 @@ use serde_json::{json, Value as J};
 const ELEM_VALUE_MAX: usize = ddc_ai::limits::ELEM_VALUE.us();
 
 /// `wall:12`, `door:5` or `n3` style references of any family: the family and the row id.
+/// The id after the colon: a whole number, or `nK` for the K-th element of this plan.
+pub(super) fn bad_id(n: &str) -> String {
+    format!("bad id: {}; after the colon give a whole number such as wall:12, or nK such as n1 for an element of this plan", fmt::text(n))
+}
+
 pub(super) fn elem_of(c: &Core, a: &J) -> Result<(&'static Family, i64), String> {
     let text = a["ref"].as_str().ok_or("ref must be text such as wall:12")?.trim();
     let (word, n) = text.split_once(':').ok_or("ref must be table:id such as wall:12")?;
@@ -27,7 +32,7 @@ pub(super) fn elem_of(c: &Core, a: &J) -> Result<(&'static Family, i64), String>
     let n = n.trim();
     let id = match n.strip_prefix('n').map(str::parse::<u32>) {
         Some(Ok(slot)) => *c.plan.slots.get(&slot).ok_or_else(|| format!("no new element n{slot}"))?,
-        _ => n.parse::<i64>().map_err(|_| format!("bad id: {}", fmt::text(n)))?,
+        _ => n.parse::<i64>().map_err(|_| bad_id(n))?,
     };
     Ok((f, id))
 }

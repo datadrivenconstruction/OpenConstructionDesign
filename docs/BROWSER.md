@@ -19,7 +19,7 @@ the page's memory.
 Left out in the browser, because a web page cannot do them or should not:
 
 - Lua scripts (they answer "desktop only"); recipes that ship as data still work
-- operating system file dialogs, file associations, the autosave folder and crash recovery
+- operating system file dialogs, file associations and the autosave folder
 - the update check and the title bar
 - the local AI keys and the MCP server; AI requests go through the host page instead, so keys
   never reach the browser
@@ -50,6 +50,12 @@ saved to the ERP like any other. Two fingers pinch (zoom) and pan, a long press 
 menu; the sheet's controls are at least 44 px high and its text is 16 px. The sheet speaks English,
 German, Spanish, Arabic, Japanese and Russian (other languages: English). The editor's own panels
 and tools keep their desktop sizes and stay view only on these screens.
+Unsaved work survives a closed tab or a crash: before every save to the ERP, and when the tab is
+hidden, the editor keeps one copy per project in the browser's IndexedDB (at most 32 MiB, 30 days).
+The ERP taking the draft removes the copy. At the next open the editor asks "Restore unsaved
+work?" (English, German, Spanish, Arabic, Japanese and more) and changes nothing before the answer.
+Where IndexedDB is blocked, nothing is kept locally.
+
 
 ## Build and run locally
 

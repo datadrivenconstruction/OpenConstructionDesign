@@ -97,3 +97,22 @@ fn the_scanner_sees_branches_and_prefixes() {
     assert!(src.contains("\"edit.undo\""));
     assert!(routed_prefixes(src).contains(&"ui.layout.set."));
 }
+
+const COVERAGE: &str = include_str!("../../ai/data/ui_coverage.tsv");
+
+#[test]
+fn coverage_table_never_claims_a_missing_handler_for_a_wired_command() {
+    let a = EditorApp::new(Editor::new_in_memory().unwrap(), None, "test".into());
+    let stale: Vec<&str> = COVERAGE
+        .lines()
+        .filter(|l| !l.starts_with('#'))
+        .filter(|l| l.contains("no handler"))
+        .filter_map(|l| l.split('\t').next())
+        .filter(|id| a.handlers.contains_key(*id))
+        .collect();
+    assert!(stale.is_empty(), "ui_coverage.tsv says «no handler» but the command is wired: {stale:?}");
+    let ids = ["ctx.mep.fitting", "ctx.wall.profile", "data.classify"];
+    for id in ids {
+        assert!(a.handlers.contains_key(id), "{id}: menu entry without a handler");
+    }
+}

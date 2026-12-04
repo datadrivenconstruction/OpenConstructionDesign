@@ -508,8 +508,13 @@ fn query_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
     .into())
 }
 
+fn bad_cursor(s: &str) -> String {
+    format!("bad cursor: {}; give the cursor text a page result returned, such as s3@50 (set, @, offset)", fmt::text(s))
+}
+
 fn page(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
-    let (id, at) = parse_cursor(str_arg(a, "cursor")?).ok_or("bad cursor")?;
+    let cur = str_arg(a, "cursor")?;
+    let (id, at) = parse_cursor(cur).ok_or_else(|| bad_cursor(cur))?;
     if parse_set(str_arg(a, "set")?) != Some(id) {
         return Err("cursor belongs to another set".to_string());
     }
