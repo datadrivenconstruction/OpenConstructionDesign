@@ -246,16 +246,63 @@ fn list_materials(c: &mut Core, _a: &J, _cx: &CallCx<'_>) -> Result<Done, String
     Ok(o.finish().into())
 }
 
+/// Where the origin of a family lies on its body (the point `at` places) and how it is hosted.
+fn insertion_text(m: &ddc_model::Model, ctype: i64) -> Option<String> {
+    use ddc_geom::component::{Hosting, Lod};
+    let family: i64 = m.sql().query_row("SELECT family FROM comp_type WHERE id=?1", [ctype], |r| r.get(0)).ok()?;
+    let f = m.family(family).ok()?;
+    let r = f.resolve(&m.comp_type_values(ctype).ok()?, &[]).ok()?;
+    let (b, _) = f.build_lenient(&r, Lod::Medium).ok()?;
+    let (lo, hi) = (b.bbox[0], b.bbox[1]);
+    let pick = |lo: f64, hi: f64, low: &str, mid: &str, high: &str| {
+        let w = (hi - lo).abs().max(1e-6);
+        if (lo.abs() < 0.02 * w + 1e-3) && hi > 0.0 {
+            low.to_string()
+        } else if (hi.abs() < 0.02 * w + 1e-3) && lo < 0.0 {
+            high.to_string()
+        } else if ((lo + hi) / 2.0).abs() < 0.05 * w + 1e-3 {
+            mid.to_string()
+        } else {
+            "inside the body".to_string()
+        }
+    };
+    let host = match f.hosting {
+        Hosting::Wall => "wall-hosted: at [along the wall, 0, height]; y 0 is the wall, +y off its face",
+        Hosting::Floor => "floor-hosted: at [x, y, 0]",
+        Hosting::Ceiling => "ceiling-hosted: at [x, y, drop]",
+        _ => "free-standing: at [x, y, z]",
+    };
+    Some(format!(
+        "{host}; origin at the {} in x, the {} in y; body x {:.2}..{:.2}, y {:.2}..{:.2}, z {:.2}..{:.2} m",
+        pick(lo.x, hi.x, "left end", "centre", "right end"),
+        pick(lo.y, hi.y, if f.hosting == Hosting::Wall { "wall side" } else { "front edge" }, "centre", "back edge"),
+        lo.x, hi.x, lo.y, hi.y, lo.z, hi.z
+    ))
+}
+
 fn types_of(c: &Core, table: &str) -> Vec<J> {
     if table == "comp_type" {
-        return rows::sql_rows(
+        let mut items = rows::sql_rows(
             &c.ed.model,
             "SELECT t.id, f.name, t.name FROM comp_type t JOIN comp_family f ON f.id=t.family ORDER BY f.name, t.name",
             |r| {
                 let id: i64 = r.get(0)?;
-                Ok(json!({"ref": format!("comp_type:{id}"), "family": r.get::<_, String>(1)?, "name": r.get::<_, String>(2)?}))
+                Ok(json!({"ref": format!("comp_type:{id}"), "family": r.get::<_, String>(1)?, "name": r.get::<_, String>(2)?, "id": id}))
             },
         );
+        // one line per family says where its origin lies, so a position is given for the right point
+        let mut seen: HashMap<String, Option<String>> = HashMap::new();
+        for it in items.iter_mut() {
+            let (fam, id) = (it["family"].as_str().unwrap_or("").to_string(), it["id"].as_i64().unwrap_or(0));
+            let text = seen.entry(fam).or_insert_with(|| insertion_text(&c.ed.model, id)).clone();
+            if let (Some(t), Some(o)) = (text, it.as_object_mut()) {
+                o.insert("insertion".into(), json!(t));
+            }
+            if let Some(o) = it.as_object_mut() {
+                o.remove("id");
+            }
+        }
+        return items;
     }
     rows::sql_rows(
         &c.ed.model,
@@ -318,7 +365,7 @@ pub(super) fn category_fields(cat: &str) -> Option<J> {
         "room" => json!({"create": ["point [x,y] inside the room", "name", "number", "height", "kind (office, living, corridor, stair, wc, technical, ...)", level], "edit": ["name", "mark", "height"]}),
         "column" => json!({"create": ["at [x,y]", "type member_type ref or name", level, "top_level", "base_offset", "top_offset", "rotation in degrees, counter-clockwise", "structural", "top_at [x,y] top point of a slanted (V, raked) column"], "edit": ["parameters, replace_type, own fields: level, top_level, rotation in degrees, top_at"]}),
         "beam" => json!({"create": ["a [x,y,z]", "b [x,y,z]", "type member_type ref or name", level], "edit": ["parameters, replace_type, own fields: level, a, b, bulge, join_start, join_end"]}),
-        "comp" => json!({"create": ["type comp_type ref or name (list_types shows both; a name two families share needs the ref)", "at [x,y,z]", "rotation in degrees, counter-clockwise", "host wall/floor/ceiling ref", level], "edit": ["parameters, replace_type, own fields: level, at, rotation in degrees, mirror"]}),
+        "comp" => json!({"create": ["type comp_type ref or name (list_types shows both; a name two families share needs the ref)", "at [x,y,z]", "rotation in degrees, counter-clockwise", "host wall/floor/ceiling ref", "side left/right of the host wall seen along it (the back to the wall; at is [along, 0, z])", "insertion point: the family's own origin, see its description", level], "edit": ["parameters, replace_type, own fields: level, at, rotation, mirror"]}),
         "ceiling" => json!({"create": ["outer", "holes", "height above the level", "type slab_type ref or name", level], "edit": ["parameters, replace_type, own fields: level, outer, holes, height"]}),
         "roof" => json!({"create": ["ring [[x,y],...]", "slope degrees for all edges, none for flat", "overhang", "offset", "type slab_type ref or name", level], "edit": ["parameters, replace_type, own fields: slope in degrees, slopes per edge, ring, overhang, offset, fascia, level"]}),
         "stair" => json!({"create": ["origin [x,y]", "angle in deg", "shape straight|l|u|spiral (l, u: left, first; u: gap; spiral: radius and core in m, turn in deg)", level, "top_level"], "edit": ["parameters, own fields: material, level, top_level, origin, angle in deg, width, tread, max_riser, stair_shape"]}),
@@ -2066,5 +2113,25 @@ mod type_help_tests {
             assert!(how.contains(&format!("cat {cat}")) && how.contains(&format!("cat {table}")), "{how}");
         }
         assert!(norm_cat("wall_type").is_none(), "a table word is not a category for create_type");
+    }
+}
+
+#[cfg(test)]
+mod insertion_tests {
+    use super::*;
+
+    fn text_of(family: &str) -> String {
+        let mut ed = crate::editor::Editor::new_in_memory().unwrap();
+        let f = ed.model.load_library_family(family).unwrap();
+        let t = ed.model.comp_types(f).unwrap()[0].0;
+        insertion_text(&ed.model, t).unwrap()
+    }
+
+    #[test]
+    fn a_type_says_where_its_origin_lies_and_how_it_is_hosted() {
+        let counter = text_of("Kitchen Counter");
+        assert!(counter.contains("floor-hosted") && counter.contains("left end") && counter.contains("front edge"), "{counter}");
+        let wc = text_of("WC");
+        assert!(wc.contains("wall-hosted") && wc.contains("centre in x") && wc.contains("wall side"), "{wc}");
     }
 }

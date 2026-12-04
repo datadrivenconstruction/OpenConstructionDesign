@@ -165,3 +165,27 @@ fn plans_show_true_north_where_the_country_asks() {
         assert!(rep.outside.is_empty() && rep.overlaps.is_empty(), "{:?} {:?}", rep.outside, rep.overlaps);
     }
 }
+
+#[test]
+fn a_us_project_gets_ansi_sheets_and_the_architects_scales() {
+    let (mut m, _) = building(2).unwrap();
+    m.set_project_country("us").unwrap();
+    let p = planned(&m, &iso());
+    assert!([48.0, 96.0, 192.0, 384.0].contains(&p.plan_scale), "{}", p.plan_scale);
+    assert!(p.paper.starts_with("ANSI"), "{}", p.paper);
+    assert!(p.view_scale >= p.plan_scale);
+    let ids = m.apply_drawing_set(&p.plan).unwrap().sheets;
+    let rep = check_set(&m, &ids, &ctx()).unwrap();
+    assert!(rep.outside.is_empty() && rep.overlaps.is_empty(), "{:?} {:?}", rep.outside, rep.overlaps);
+    // another country and none keep the metric series
+    m.set_project_country("ie").unwrap();
+    assert!(planned(&m, &iso()).paper.starts_with('A') && !planned(&m, &iso()).paper.starts_with("ANSI"));
+}
+
+#[test]
+fn imperial_units_alone_take_the_us_series() {
+    let (m, _) = building(2).unwrap();
+    let c = Ctx { units: LengthUnits::Imperial, ..ctx() };
+    let p = plan_drawing_set(&m, &iso(), &c).unwrap();
+    assert!(p.paper.starts_with("ANSI"), "{}", p.paper);
+}
