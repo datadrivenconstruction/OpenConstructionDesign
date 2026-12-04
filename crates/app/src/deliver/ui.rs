@@ -128,13 +128,31 @@ pub fn after_apply(app: &mut EditorApp, o: Outputs) {
     });
 }
 
+/// The run whose window is closed, as a background task.
+pub fn unseen_run() -> Option<crate::jobs::JobView> {
+    with(|s| s.run.as_ref().filter(|r| !s.shown && !r.finished()).map(Run::as_job))
+}
+
+pub fn stop() {
+    with(|s| {
+        if let Some(run) = &mut s.run {
+            run.cancel();
+        }
+    });
+}
+
+/// Opens the window of the run again.
+pub fn show_again() {
+    with(|s| s.shown = true);
+}
+
 /// Every frame: the run moves on whether or not the window is shown.
 pub fn frame(ctx: &egui::Context, app: &mut EditorApp) {
     let ru = app.sh.cat.lang == Lang::Ru;
     let mut st = with(std::mem::take);
     if let Some(run) = &mut st.run {
         if !run.finished() {
-            if run.step(&app.ed) {
+            if !crate::shell::FREEZE.load(std::sync::atomic::Ordering::Relaxed) && run.step(&app.ed) {
                 ended(app, run, ru, st.shown);
             } else {
                 ctx.request_repaint_after(std::time::Duration::from_millis(50));

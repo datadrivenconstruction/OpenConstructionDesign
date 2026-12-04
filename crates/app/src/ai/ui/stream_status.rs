@@ -183,6 +183,34 @@ pub fn stream_status(events: &[Ev], now: Instant) -> StatusRow {
     row
 }
 
+/// The running turn as the status bar draws a task. The amount of work is known only while the
+/// draft is being built here.
+pub fn as_job(row: &StatusRow) -> crate::jobs::JobView {
+    let stage = match row.phase {
+        Phase::Cancelled => "ai.stream.cancelled",
+        _ if row.build.is_some() => "job.stage.draft",
+        _ if row.local_busy => "ai.stream.local",
+        _ if row.stalled => "ai.stream.waiting",
+        Phase::Reading => "ai.stream.reading",
+        Phase::Working => "ai.stream.working",
+        Phase::Answering => "ai.stream.answering",
+        Phase::Idle | Phase::Waiting => "ai.stream.waiting",
+    };
+    let (done, total) = row.build.filter(|_| row.live()).unwrap_or_default();
+    crate::jobs::JobView {
+        title: "job.title.ai",
+        stage,
+        fraction: if total > 0 { done as f32 / total as f32 } else { 0.0 },
+        indeterminate: total == 0,
+        // a turn the worker began by itself has no start to count from
+        elapsed: if row.phase == Phase::Idle { crate::jobs::CALM_SHOW_AFTER } else { row.secs as f64 },
+        counts: (done, total),
+        cancelling: row.phase == Phase::Cancelled,
+        cancellable: true,
+        ..Default::default()
+    }
+}
+
 /// When to draw next: never while nothing streams, so an idle panel costs no frames.
 pub fn repaint_after(row: &StatusRow) -> Option<Duration> {
     row.live().then_some(TICK)
@@ -456,6 +484,26 @@ mod tests {
         assert!(line(Lang::En, &r).starts_with("The model is writing, 400 tokens \u{b7} 100 tok/s"));
         push(&mut v, Ev::ToolStart(at(b, 41), "query".into()));
         assert_eq!(stream_status(&v, at(b, 42)).written, 0);
+    }
+
+    #[test]
+    fn a_turn_as_a_task_names_its_stage_and_counts_only_what_it_knows() {
+        let b = Instant::now();
+        let mut v = log(b, &[(0, "start")]);
+        let j = as_job(&stream_status(&v, at(b, 2)));
+        assert_eq!((j.stage, j.indeterminate, j.elapsed), ("ai.stream.waiting", true, 2.0));
+        assert!(j.cancellable && !j.cancelling);
+        push(&mut v, Ev::ToolStart(at(b, 2), "query".into()));
+        assert_eq!(as_job(&stream_status(&v, at(b, 3))).stage, "ai.stream.reading");
+        push(&mut v, Ev::Build(at(b, 3), 120, 3000));
+        let j = as_job(&stream_status(&v, at(b, 3)));
+        assert_eq!((j.stage, j.counts, j.indeterminate), ("job.stage.draft", (120, 3000), false));
+        assert!((j.fraction - 0.04).abs() < 1e-6);
+        push(&mut v, Ev::Cancel(at(b, 4)));
+        let j = as_job(&stream_status(&v, at(b, 4)));
+        assert!(j.cancelling && j.indeterminate, "stopping: no amount of work is known");
+        // a turn the worker began by itself is shown at once
+        assert!(as_job(&StatusRow::idle()).elapsed >= crate::jobs::CALM_SHOW_AFTER);
     }
 
     #[test]

@@ -1,0 +1,12 @@
+{
+ "job.title.ai": "La IA está trabajando",
+ "job.stage.draft": "Creando el borrador",
+ "sb.tasks.title": "En curso",
+ "sb.tasks.desc": "Muestra todas las tareas en curso. Allí se puede cancelar cada una.",
+ "sb.tasks.stop": "Cancelar: {name}",
+ "sb.tasks.more": {
+  "one": "# tarea más en curso",
+  "many": "# de tareas más en curso",
+  "other": "# tareas más en curso"
+ }
+}

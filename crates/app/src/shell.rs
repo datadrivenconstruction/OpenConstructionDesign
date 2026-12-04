@@ -75,12 +75,15 @@ pub mod onboard;
 pub mod settings_win;
 pub mod start_win;
 pub mod status_bar;
+pub mod tasks_list;
 pub mod tasks_ui;
 pub mod ui_mode;
 pub mod load_win;
 mod tree_ux;
 mod browser_rows;
 pub(crate) mod faults;
+pub(crate) mod model_state;
+pub(crate) static FREEZE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 pub(crate) mod warn;
 #[cfg(test)]
 mod i18n_lint;
@@ -301,6 +304,7 @@ pub struct EditorApp {
     warn_uniq: Vec<ddc_model::ElementWarning>,
     warn_labels: warn::Labels,
     faults: faults::State,
+    model_state: model_state::State,
     level_totals: Vec<ddc_model::LevelTotals>,
     /// "Model" block: all levels (otherwise the current one).
     totals_all: bool,
@@ -535,6 +539,7 @@ impl EditorApp {
             warn_uniq: vec![],
             warn_labels: Default::default(),
             faults: Default::default(),
+            model_state: Default::default(),
             level_totals: vec![],
             totals_all: true,
             xlsx: None,
@@ -1184,6 +1189,7 @@ impl EditorApp {
         crate::level_ask::ui(self, ctx);
         self.refresh_warnings();
         self.refresh_faults();
+        self.poll_model_state(ctx);
         if self.faults.open {
             self.faults_window(ctx);
         }

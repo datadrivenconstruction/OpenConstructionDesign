@@ -240,6 +240,8 @@ impl EditorApp {
     pub(super) fn faults_window(&mut self, ctx: &egui::Context) {
         let mut open = self.faults.open;
         let mut pick: Option<usize> = None;
+        let mut act = None;
+        let state = self.model_state_view();
         let c = &self.sh.cat;
         let th = &self.sh.theme;
         let list = &self.faults.list;
@@ -252,6 +254,7 @@ impl EditorApp {
         .first_pos(ctx.screen_rect().right_bottom() + egui::vec2(-500.0, -460.0))
         .open(&mut open)
         .show(ctx, |ui| {
+            act = super::model_state::section(ui, th, c, &state);
             if list.is_empty() {
                 kit::empty_note(ui, c.t("faults.none"), None);
                 return;
@@ -279,6 +282,7 @@ impl EditorApp {
                 });
         });
         self.faults.open = open;
+        self.model_state_act(act);
         if let Some(i) = pick {
             let f = self.faults.list[i].clone();
             self.focus_fault(&f);

@@ -432,6 +432,8 @@ pub struct PanelUi {
     pub fold: dock_fold::Fold,
     pub open: bool,
     pub tab: usize,
+    /// The checks tab was asked for: shown even while no model is connected.
+    pub checks_alone: bool,
     pub propose: bool,
     pub profiles: Vec<Profile>,
     pub profile: usize,
@@ -587,6 +589,26 @@ pub(crate) fn panel_open() -> bool {
 
 fn with<R>(f: impl FnOnce(&mut PanelUi) -> R) -> R {
     PANEL.with(|p| f(&mut p.borrow_mut()))
+}
+
+/// Opens the checks tab on the findings of the last kept run.
+pub(crate) fn show_checks(a: &mut EditorApp) {
+    with(|st| {
+        st.init(a);
+        st.watch_project(a);
+        if st.modes.cur.is_some() {
+            st.modes.leave();
+        }
+        st.set_open(a, true);
+        st.tab = 1;
+        st.checks_alone = true;
+        st.checks.take_last();
+    });
+}
+
+#[cfg(test)]
+pub(crate) fn shows_checks_alone() -> bool {
+    with(|st| st.open && st.tab == 1 && st.checks_alone && st.checks.ran)
 }
 
 /// Shows tab `i` of the panel on this thread (0 dialog, 1 checks, 2 options).
@@ -1834,7 +1856,7 @@ impl PanelUi {
             }
             Action::CheckInReview => {
                 self.modes.enter(modes::AiMode::Review, modes::base_of(app));
-                self.checks.run(&app.ed.model);
+                self.checks.run_on(&app.ed);
                 self.checks.norms.run(&app.ed.model);
             }
             Action::McpConfirm(on) => set_mcp_policy(app, on),
@@ -1960,6 +1982,7 @@ impl PanelUi {
 
     fn set_open(&mut self, app: &mut EditorApp, on: bool) {
         self.open = on;
+        self.checks_alone &= on;
         if app.prefs.ai_panel_open != on {
             app.prefs.ai_panel_open = on;
             app.prefs.save();
@@ -2305,8 +2328,24 @@ fn h_check(a: &mut EditorApp) {
         st.watch_project(a);
         st.set_open(a, true);
         st.tab = 1;
-        st.checks.run(&a.ed.model);
+        st.checks.run_on(&a.ed);
     });
+}
+
+/// The turn that runs while neither the panel nor an AI tab shows it, as a background task.
+pub fn unseen_turn() -> Option<crate::jobs::JobView> {
+    if !with_session(|s| s.as_ref().is_some_and(|u| u.is_busy())) {
+        return None;
+    }
+    with(|st| {
+        let row = stream_status::stream_status(&st.stream, web_time::Instant::now());
+        (!st.visible()).then(|| stream_status::as_job(&row))
+    })
+}
+
+/// Stops the turn, as the panel's Stop does.
+pub fn stop_turn(a: &mut EditorApp) {
+    act(a, Action::Cancel);
 }
 
 /// The bar's "Review": opens the panel on the dialog, where the waiting card is.

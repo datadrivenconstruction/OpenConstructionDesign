@@ -58,6 +58,7 @@ const SETUP: [&str; 5] = ["size", "scale", "lang", "theme", "open"];
 const ACTIONS: &[&str] = &[
     "cam",
     "error",
+    "tb",
     "scroll",
     "drag",
     "box",
@@ -444,6 +445,9 @@ pub fn run(
                 let details = details.replace("\\n", "\n");
                 app.sh.toasts.push_details(ddc_ui::notify::Level::Error, text, details);
             }
+            "tb" => crate::shell::model_state::picture(&mut app, &r.ctx, &s.arg, &mut |a| {
+                r.pass(a, vec![], 2);
+            }),
             "tab" => app.sh.ribbon.tab = s.arg.clone(),
             "run" => {
                 if !app.run(&s.arg) {
