@@ -583,19 +583,40 @@ fn new_elem(c: &Core, cat: &str, o: &J) -> Result<NewElem, String> {
             a: p3(&o["a"], "a")?,
             b: p3(&o["b"], "b")?,
         },
-        "comp" => NewElem::Comp {
-            level,
-            ctype: type_ref(c, o, "comp_type")?.ok_or("type must name a family type")?,
-            at: p3(&o["at"], "at")?,
-            // degrees, as place, rotate_elements and elem_set take them
-            rotation: f(o, "rotation", 0.0)?.to_radians(),
-            host: match o["host"].as_str() {
+        "comp" => {
+            let host = match o["host"].as_str() {
                 Some(s) => Some(ElRef::parse(s).map_err(|e| e.0)?),
                 None => None,
-            },
-            scale: f(o, "scale", 1.0)?,
-            min_clear: f(o, "min_clear", 0.0)?,
-        },
+            };
+            let mut at = p3(&o["at"], "at")?;
+            // degrees, as place, rotate_elements and elem_set take them
+            let mut rotation = f(o, "rotation", 0.0)?.to_radians();
+            // the face of the host wall, as the hand tool sets it: the back to the wall
+            if !o["side"].is_null() {
+                let right = match o["side"].as_str() {
+                    Some("left") => false,
+                    Some("right") => true,
+                    _ => return Err("side is left or right: the face of the wall seen along it, from its first point to its second".into()),
+                };
+                let wall = match &host {
+                    Some(ElRef { cat, id: plan::IdOrNew::Id(w) }) if cat == "wall" => *w,
+                    _ => return Err("side needs host \"wall:<id>\" of a wall that is already in the model (create the wall first, then place)".into()),
+                };
+                let (y, rot) = crate::tools::component::wall_face(&c.ed, wall, right)
+                    .ok_or_else(|| format!("no wall {wall} on this level to take a side of"))?;
+                at.1 += y;
+                rotation += rot;
+            }
+            NewElem::Comp {
+                level,
+                ctype: type_ref(c, o, "comp_type")?.ok_or("type must name a family type")?,
+                at,
+                rotation,
+                host,
+                scale: f(o, "scale", 1.0)?,
+                min_clear: f(o, "min_clear", 0.0)?,
+            }
+        }
         "ceiling" => NewElem::Ceiling {
             level,
             stype: type_ref(c, o, "slab_type")?,
