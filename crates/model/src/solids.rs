@@ -115,8 +115,6 @@ pub const SOLID_IFC_CLASSES: &[(&str, &[&str])] = &[
         ],
     ),
     ("IfcShadingDevice", &["JALOUSIE", "SHUTTER", "AWNING"]),
-    ("IfcChimney", &[]),
-    ("IfcPipeSegment", &["CULVERT", "FLEXIBLESEGMENT", "GUTTER", "RIGIDSEGMENT", "SPOOL"]),
     (
         "IfcMechanicalFastener",
         &[
