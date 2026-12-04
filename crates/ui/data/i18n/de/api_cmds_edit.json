@@ -32,5 +32,6 @@
  "api.cmd.add_railing": "Geländer entlang eines Pfads oder an einer Treppe einfügen",
  "api.cmd.add_ramp": "Rampe entlang eines Pfads mit Neigung in Prozent einfügen",
  "api.cmd.edit_keynotes": "Keynote-Tabelle, Keynotes an Elementen und ihre Tags bearbeiten",
- "api.cmd.edit_phases": "Phasen anlegen oder umbenennen und Bau- und Abbruchphase von Elementen setzen"
+ "api.cmd.edit_phases": "Phasen anlegen oder umbenennen und Bau- und Abbruchphase von Elementen setzen",
+ "api.cmd.edit_type": "Typ bearbeiten: Kopie, Name, Schichten, Umschlag, Parameter oder TGA-Größen"
 }

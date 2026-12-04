@@ -32,5 +32,6 @@
  "api.cmd.add_railing": "経路または階段に沿って手すりを追加",
  "api.cmd.add_ramp": "経路に沿って勾配(%)を指定してスロープを追加",
  "api.cmd.edit_keynotes": "キーノート表、要素のキーノートとタグを編集",
- "api.cmd.edit_phases": "フェーズの追加・名称変更と、要素の施工・解体フェーズの設定"
+ "api.cmd.edit_phases": "フェーズの追加・名称変更と、要素の施工・解体フェーズの設定",
+ "api.cmd.edit_type": "タイプを編集: 複製、名前、レイヤー、ラップ、パラメータ、MEP サイズ"
 }

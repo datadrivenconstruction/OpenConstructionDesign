@@ -308,6 +308,11 @@ fn scenario(id: &str, ed: &Editor, panel: i64) -> Vec<Script> {
             id,
             json!({"title": "Own type", "ref": format!("wall:{wall}"), "new_type_name": "Wall own"}),
         )],
+        "edit_type" => vec![tool(
+            id,
+            json!({"title": "Thicker type", "ref": format!("wall:{wall}"),
+                "layers": [{"material": "concrete", "thickness_mm": 250.0, "function": "structure"}]}),
+        )],
         _ => modify_scenario(id, wall, ed.level),
     }
 }

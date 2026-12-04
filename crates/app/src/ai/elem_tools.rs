@@ -286,3 +286,82 @@ fn part_set(c: &mut Core, a: &J, cx: &CallCx<'_>, inst: i64, dim: PartDim) -> Re
     }
     add_op(c, a, cx, PlanOp::Tool(ToolAct::FamilyPart { inst, dim, value, scope, driven }))
 }
+
+fn mm_pair(field: &str, s: &str) -> Result<(f64, f64), String> {
+    let num = |t: &str| t.trim().parse::<f64>().map_err(|_| format!("{field} is '{s}'; give millimetres such as 200 (round) or 300x200"));
+    match s.split_once(['x', 'X', '×']) {
+        Some((w, h)) => Ok((num(w)?, num(h)?)),
+        None => {
+            let w = num(s)?;
+            Ok((w, w))
+        }
+    }
+}
+
+/// `edit_type`: the type dialog's edit (copy, name, layers, wrap, parameters, MEP sizes) as one
+/// plan item; every value is checked now, so a refusal names what is allowed.
+pub fn edit_type(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
+    use crate::elem::type_edit::{self as te, LayerIn, SizeIn, Target, TypeEdit};
+    let target = match (a["type"].as_str(), a.get("ref").filter(|r| !r.is_null())) {
+        (Some(_), Some(_)) => return Err("give type or ref, not both".into()),
+        (Some(t), None) => te::parse_target(t)?,
+        (None, Some(_)) => {
+            let (f, id) = elem_of(c, a)?;
+            let t = c.ed.model.elem_type_ref(f.table, id).map_err(|e| e.to_string())?;
+            Target::Type(t.ok_or_else(|| format!("{}:{id} has no type; kinds with types: wall, slab, roof, ceiling, col, beam, brace, stair, railing, curtain_wall", f.table))?)
+        }
+        (None, None) => return Err(format!("give type ({}, then ':' and the id) or ref of an element", te::PREFIXES.join(", "))),
+    };
+    let text = |k: &str| a[k].as_str().map(str::to_string);
+    let layers = match a.get("layers").filter(|v| !v.is_null()) {
+        None => None,
+        Some(v) => {
+            let arr = v.as_array().ok_or("layers must be a list of {material, thickness_mm, function?, wrap?}")?;
+            let mut out = vec![];
+            for (i, l) in arr.iter().enumerate() {
+                let n = i + 1;
+                out.push(LayerIn {
+                    material: l["material"].as_str().ok_or_else(|| format!("layers[{n}].material must be text"))?.to_string(),
+                    thickness_mm: l["thickness_mm"].as_f64().ok_or_else(|| format!("layers[{n}].thickness_mm must be a number of millimetres"))?,
+                    function: l["function"].as_str().map(str::to_string),
+                    wrap: l["wrap"].as_bool(),
+                });
+            }
+            Some(out)
+        }
+    };
+    let mut params = vec![];
+    for (i, p) in a["params"].as_array().into_iter().flatten().enumerate() {
+        let name = p["name"].as_str().ok_or_else(|| format!("params[{}].name must be text", i + 1))?;
+        let value = match &p["value"] {
+            J::String(s) => s.clone(),
+            J::Number(x) => x.to_string(),
+            J::Null => String::new(),
+            _ => return Err(format!("params[{}].value must be text or a number; empty removes it", i + 1)),
+        };
+        params.push((name.to_string(), value));
+    }
+    let mut sizes = vec![];
+    for (i, s) in a["sizes"].as_array().into_iter().flatten().enumerate() {
+        let n = i + 1;
+        let field = |k: &str| s[k].as_str().ok_or_else(|| format!("sizes[{n}].{k} must be text")).map(str::to_string);
+        sizes.push(SizeIn {
+            domain: field("domain")?,
+            shape: field("shape")?,
+            from_mm: mm_pair(&format!("sizes[{n}].from"), &field("from")?)?,
+            to_mm: mm_pair(&format!("sizes[{n}].to"), &field("to")?)?,
+        });
+    }
+    let edit = TypeEdit {
+        duplicate_as: text("duplicate_as"),
+        name: text("name"),
+        layers,
+        wrap_inserts: text("wrap_inserts"),
+        wrap_ends: text("wrap_ends"),
+        params,
+        sizes,
+        allow_pinned: a["allow_pinned"].as_bool().unwrap_or(false),
+    };
+    te::check(&c.ed.model, target, &edit)?;
+    add_op(c, a, cx, PlanOp::Tool(ToolAct::TypeEdit { target, edit }))
+}
