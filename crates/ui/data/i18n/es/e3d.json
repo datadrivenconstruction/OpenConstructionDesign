@@ -112,5 +112,8 @@
  "e3d.done.join": "Geometría unida",
  "e3d.done.unjoin": "Geometría desunida",
  "e3d.done.cut": "Geometría cortada",
- "cmd.e3d.roof.short": "Cubierta 3D"
+ "cmd.e3d.roof.short": "Cubierta 3D",
+ "e3d.grip.mep_stretch": "Arrastre para alargar o acortar el tramo a lo largo de su último segmento. Escriba un número para la longitud del segmento.",
+ "e3d.grip.mep_vertex": "Arrastre para mover este punto. Ctrl lo eleva, un número fija la distancia.",
+ "e3d.grip.mep_move": "Arrastre para mover todo el tramo."
 }
