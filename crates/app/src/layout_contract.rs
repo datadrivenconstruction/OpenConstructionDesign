@@ -2268,12 +2268,14 @@ fn phases_ru() {
 
 /// Part sizes: the list, each of the three questions, a mistyped size and a taken name.
 fn fam_part(lang: Lang) {
-    for q in 0..6 {
-        let mut app = app_in(lang);
-        crate::family_part_ask::test_open(&mut app, q);
-        let p = probe("fam_part", |ctx| crate::family_part_ask::frame(&mut app, ctx));
-        assert_contract(&format!("fam_part {lang:?} {q}"), &p, false);
-    }
+    crate::with_test_locale(lang, || {
+        for q in 0..6 {
+            let mut app = app_in(lang);
+            crate::family_part_ask::test_open(&mut app, q);
+            let p = probe("fam_part", |ctx| crate::family_part_ask::frame(&mut app, ctx));
+            assert_contract(&format!("fam_part {lang:?} {q}"), &p, false);
+        }
+    });
 }
 
 #[test]
@@ -2284,6 +2286,26 @@ fn fam_part_en() {
 #[test]
 fn fam_part_ru() {
     fam_part(Lang::Ru);
+}
+
+#[test]
+fn fam_part_de() {
+    fam_part(Lang::De);
+}
+
+#[test]
+fn fam_part_es() {
+    fam_part(Lang::Es);
+}
+
+#[test]
+fn fam_part_ja() {
+    fam_part(Lang::Ja);
+}
+
+#[test]
+fn fam_part_ar() {
+    fam_part(Lang::Ar);
 }
 
 #[test]
