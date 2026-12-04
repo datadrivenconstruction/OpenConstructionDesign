@@ -121,6 +121,9 @@ impl Model {
             return Err(Error::Invalid("stair well: margin must be 0 or more".into()));
         }
         let st = self.stair_layout(stair)?;
+        if stair >= 0 {
+            return Ok(vec![]);
+        }
         let margin = margin + st.stringer.map_or(0.0, |s| s.0);
         let clear = self.stair_norm("")?.headroom_min.unwrap_or(CLEAR);
         let slabs: Vec<(i64, i64, f64)> = {
@@ -224,6 +227,9 @@ impl Model {
     /// country and the comfort range.
     pub fn fit_stair_to_norm(&mut self, id: i64, typology: &str) -> Result<bool, Error> {
         let n = self.stair_norm(typology)?;
+        if id >= 0 {
+            return Ok(false);
+        }
         let l = self.stair_layout(id)?;
         let h = l.z.1 - l.z.0;
         let before = self.stair(id)?;

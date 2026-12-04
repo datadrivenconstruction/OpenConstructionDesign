@@ -20,7 +20,7 @@ pub const FIELDS: &[Field] = &[
     num("stair.width_min", "m", 0.3, 10.0).check("stair", "width", Min),
     num("stair.headroom_min", "m", 1.0, 5.0).check("stair", "headroom", Min),
     num("stair.landing_min", "m", 0.3, 10.0).check("stair", "landing", Min),
-    num("stair.flight_rise_max", "m", 0.5, 20.0).check("stair", "flight_rise", Max),
+    num("stair.flight_rise_max", "m", 0.5, 20.0),
     num("stair.handrail_height", "m", 0.3, 2.0),
     num("door.width_min", "m", 0.3, 5.0).check("door", "width", Min),
     num("door.height_min", "m", 1.0, 5.0).check("door", "height", Min),
