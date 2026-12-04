@@ -594,10 +594,23 @@ fn one(
         }
     });
     // asked after the tab's own list, which would take the request for itself
-    if st.show_top > 0 {
+    if st.show_top > 0 || cut_by_room(ui, base, st.hold, top.top()) {
         ui.scroll_to_rect_animation(top, Some(Align::TOP), egui::style::ScrollAnimation::none());
         ui.ctx().request_repaint();
     }
+}
+
+/// The room of the talk changed (the card shrinks, the Undo row comes) while the person read this
+/// strip whole, and the strip no longer fits the view. What the person scrolled away stays away.
+fn cut_by_room(ui: &Ui, base: egui::Id, hold: bool, top: f32) -> bool {
+    let clip = ui.clip_rect();
+    let whole = top >= clip.top() - 0.5 && ui.min_rect().bottom() <= clip.bottom() + 0.5;
+    let id = base.with("room");
+    let (room, was_whole) = ui.data(|d| d.get_temp::<(f32, bool)>(id)).unwrap_or((clip.height(), whole));
+    let snap = hold && was_whole && !whole && (clip.height() - room).abs() > 0.5;
+    // a strip brought back counts as whole at once: the room may change again next frame
+    ui.data_mut(|d| d.insert_temp(id, (clip.height(), whole || snap)));
+    snap
 }
 
 /// Tabs in one row, or in two when the names would be cut.
