@@ -1032,3 +1032,84 @@ fn a_stored_set_takes_the_missing_common_properties_instead_of_blocking_them() {
         }
     }
 }
+
+fn quantity(t: &str, class: &str, name: &str) -> Vec<f64> {
+    t.lines()
+        .filter(|l| l.contains(&format!("{class}('{name}'")))
+        .filter_map(|l| l.split(',').nth(3)?.parse::<f64>().ok())
+        .collect()
+}
+
+fn model_with_roof_stair_ceiling_and_mep() -> Model {
+    use ddc_model::{CeilingSpec, MepDomain, MepSection, MepShape, RunSpec, SystemKind};
+    let mut m = Model::open(":memory:").unwrap();
+    let l1 = m.add_level("Ground", 0.0).unwrap();
+    let l2 = m.add_level("First", 3.2).unwrap();
+    let st = m.add_slab_type("Slab 250", &[lay("concrete", 0.25)]).unwrap();
+    m.add_roof(&RoofSpec {
+        level: l2,
+        slab_type: st,
+        offset: 3.0,
+        overhang: 0.4,
+        fascia: 0.0,
+        kind: RoofKind::Footprint {
+            ring: vec![(0.0, 0.0), (8.0, 0.0), (8.0, 6.0), (0.0, 6.0)],
+            slopes: vec![Some(30.0), None, Some(30.0), None],
+            mansard: None,
+        },
+    })
+    .unwrap();
+    m.add_stair(&StairSpec::straight(l1, l2, (5.0, 1.0), 0.0)).unwrap();
+    m.add_ceiling(&CeilingSpec {
+        level: l1,
+        slab_type: st,
+        height: 2.7,
+        outer: vec![(0.0, 0.0), (4.0, 0.0), (4.0, 3.0), (0.0, 3.0)],
+        holes: vec![],
+    })
+    .unwrap();
+    let sa = m.add_mep_system("SA-1", SystemKind::SupplyAir).unwrap();
+    m.add_mep_run(&RunSpec::new(
+        sa,
+        l1,
+        MepSection::new(MepDomain::Duct, MepShape::Rect { w: 0.4, h: 0.2 }),
+        vec![(0.0, 0.0, 2.7), (5.0, 0.0, 2.7)],
+    ))
+    .unwrap();
+    m
+}
+
+#[test]
+fn roofs_stairs_ceilings_and_mep_segments_carry_base_quantities() {
+    let m = model_with_roof_stair_ceiling_and_mep();
+    for (schema, name) in [
+        (IfcSchema::Ifc4, "IFC4"),
+        (IfcSchema::Ifc4x3, "IFC4X3"),
+        (IfcSchema::Ifc2x3, "IFC2X3"),
+    ] {
+        let (t, _) = export_ifc_with(&m, &opts(schema)).unwrap();
+        assert_clean(&t, name);
+        for set in [
+            "Qto_RoofBaseQuantities",
+            "Qto_StairFlightBaseQuantities",
+            "Qto_CoveringBaseQuantities",
+            "Qto_DuctSegmentBaseQuantities",
+        ] {
+            assert!(t.contains(&format!("'{set}'")), "{name}: {set}");
+        }
+        let flights = count(&t, "IFCSTAIRFLIGHT");
+        assert!(flights > 0, "{name}: the stair has flights");
+        assert_eq!(t.matches("'Qto_StairFlightBaseQuantities'").count(), flights, "{name}");
+        assert!(quantity(&t, "IFCQUANTITYVOLUME", "NetVolume").iter().all(|v| *v > 0.0));
+        let plan = quantity(&t, "IFCQUANTITYAREA", "ProjectedArea");
+        assert_eq!(plan.len(), 1, "{name}");
+        assert!(plan[0] > 47.0 && plan[0] < 61.0, "{name}: roof plan area {}", plan[0]);
+        let gross = quantity(&t, "IFCQUANTITYAREA", "GrossArea");
+        assert!(gross.iter().any(|a| (a - 12.0).abs() < 1e-6), "{name}: ceiling 4 x 3 m");
+        assert!(gross.iter().any(|a| *a > plan[0] * 1.05), "{name}: sloped roof is larger than its plan");
+        let len = quantity(&t, "IFCQUANTITYLENGTH", "Length");
+        assert!(len.iter().any(|l| (l - 5.0).abs() < 1e-9), "{name}: duct length");
+        let section = quantity(&t, "IFCQUANTITYAREA", "GrossCrossSectionArea");
+        assert!(section.iter().any(|a| (a - 0.08).abs() < 1e-9), "{name}: duct 0.4 x 0.2");
+    }
+}
