@@ -28,7 +28,18 @@ Left out in the browser, because a web page cannot do them or should not:
 
 There are no threads in the browser, so long operations run in one go and the page waits for
 them. Drawing uses WebGL2, or WebGPU where the browser has it. On touch devices and small screens
-the editor opens view only; the database itself refuses every write in that mode.
+the editor opens view only; the database itself refuses every write in that mode, with one
+exception for a person who may edit the project: the touch sheet.
+
+The touch sheet appears at the bottom when elements are selected. It lists their properties (common
+ones for a multi-selection, "varies" where they differ), edits one value at a time (typed, with
+units, one undo step; a refused text says why and writes nothing) and takes a remark for the
+selection. The remark is the text property `Remark.Note`, so it travels with the draft and shows in
+the desktop Properties panel. Element identity rows are never listed. Every change is a draft edit
+saved to the ERP like any other. Two fingers pinch (zoom) and pan, a long press opens the context
+menu; the sheet's controls are at least 44 px high and its text is 16 px. The sheet speaks English,
+German, Spanish, Arabic, Japanese and Russian (other languages: English). The editor's own panels
+and tools keep their desktop sizes and stay view only on these screens.
 
 ## Build and run locally
 
