@@ -594,6 +594,50 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn from_model_carries_trusses_and_beam_systems() {
+        use ddc_model::{BeamLayout, BeamSystemSpec, Just, MemberShape, TrussChord, TrussSpec, TrussWeb};
+        let mut m = Model::open(":memory:").unwrap();
+        let l = m.add_level("L0", 0.0).unwrap();
+        let ty = m.add_member_type("R 100x100", &MemberShape::Rect { b: 0.1, h: 0.1 }, "Steel").unwrap();
+        m.add_truss(&TrussSpec {
+            level: l,
+            web: TrussWeb::Pratt,
+            chord: TrussChord::Flat,
+            a: (0.0, 0.0, 3.0),
+            b: (12.0, 0.0, 3.0),
+            height: 2.0,
+            heel: 0.0,
+            panels: 4,
+            chord_type: ty,
+            web_type: ty,
+        })
+        .unwrap();
+        m.add_beam_system(&BeamSystemSpec {
+            level: l,
+            member_type: ty,
+            ring: vec![(0.0, 0.0), (6.0, 0.0), (6.0, 4.0), (0.0, 4.0)],
+            holes: vec![],
+            start_edge: None,
+            z: 3.0,
+            angle: std::f64::consts::FRAC_PI_2,
+            spacing: 1.5,
+            layout: BeamLayout::FixedStart,
+            end_gap: 0.01,
+            zjust: Just::Pos,
+        })
+        .unwrap();
+        let (set, _) = MeshSet::from_model(&m).unwrap();
+        let of = |c: &str| set.parts.iter().filter(|p| p.category == c).count();
+        assert_eq!(of("truss"), 17);
+        assert!(of("beam_system") >= 2, "joists: {}", of("beam_system"));
+        assert!(set.parts.iter().all(|p| p.level.as_deref() == Some("L0")));
+        let keys: HashSet<&String> = set.parts.iter().map(|p| &p.key).collect();
+        assert_eq!(keys.len(), set.parts.len(), "keys are unique");
+        let (obj, _) = crate::obj::write(&set, "m.mtl", crate::obj::ObjOptions::default()).unwrap();
+        assert!(obj.contains("truss"));
+    }
+
+    #[test]
     fn push_drops_bad_triangles_and_counts() {
         let mut s = two_cubes();
         let mut bad = cube("x", [0.0; 3]);

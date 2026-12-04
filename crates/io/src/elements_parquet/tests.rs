@@ -446,6 +446,26 @@ fn keys_written_by_a_generator_win_and_are_not_minted_again() {
 }
 
 #[test]
+fn keys_with_spaces_and_repeats_are_fitted_not_refused() {
+    use rusqlite::types::Value;
+    let mut m = model();
+    for id in [1, 2, 3] {
+        m.set_prop("wall", id, ddc_model::KEY_PROP, Some((Value::Text("Wall north 1".into()), ""))).unwrap();
+    }
+    m.set_prop("wall", 4, ddc_model::KEY_PROP, Some((Value::Text(" Wohnen".into()), ""))).unwrap();
+    let c = collect(&mut m, &GeoMap::new()).unwrap();
+    let keys: std::collections::HashSet<&String> = c.rows.iter().map(|r| &r.key).collect();
+    assert_eq!(keys.len(), c.rows.len());
+    assert!(c.rows.iter().all(|r| key_ok(&r.key)));
+    for k in ["Wall_north_1", "Wall_north_1#2", "Wall_north_1#3", "_Wohnen"] {
+        assert!(keys.contains(&k.to_string()), "{k}");
+    }
+    assert!(c.notes.iter().any(|n| n.field == "key" && n.what.contains("Wall north 1")));
+    let again = collect(&mut m, &GeoMap::new()).unwrap();
+    assert_eq!(c.rows.iter().map(|r| &r.key).collect::<Vec<_>>(), again.rows.iter().map(|r| &r.key).collect::<Vec<_>>());
+}
+
+#[test]
 fn geometry_from_the_caller_replaces_the_model_box() {
     let mut m = model();
     let mut geo = GeoMap::new();

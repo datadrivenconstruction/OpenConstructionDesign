@@ -327,3 +327,30 @@ fn set_material_with_only_a_name_takes_the_look_and_texture_of_that_name() {
     let res = tool_results(&provider);
     assert!(res.iter().any(|r| r.1 && r.0.contains("look")), "{res:?}");
 }
+
+#[test]
+fn list_types_pages_to_the_last_type() {
+    let mut ed = editor();
+    let items: Vec<J> = (0..150)
+        .map(|i| json!({"name": format!("Paged wall type number {i:03} with a long name"), "layers": [{"material": "Concrete", "thickness": 0.2}]}))
+        .collect();
+    let calls = items.chunks(25).map(|c| tool("create_elements", json!({"title": "Types", "cat": "wall_type", "items": c}))).collect();
+    ed = built_in(ed, calls);
+    let (mut seen, mut offset, mut pages) = (BTreeSet::new(), 0, 0);
+    loop {
+        let (_s, provider) = run(&mut ed, vec![tool("list_types", json!({"cat": "wall", "offset": offset}))]);
+        let v: J = serde_json::from_str(&tool_results(&provider)[0].0).unwrap();
+        for t in v["types"].as_array().unwrap() {
+            assert!(seen.insert(t["ref"].as_str().unwrap().to_string()), "listed twice: {t}");
+        }
+        pages += 1;
+        match v["next"]["offset"].as_u64() {
+            Some(n) if pages < 20 => offset = n,
+            _ => {
+                assert_eq!(seen.len() as u64, v["total"].as_u64().unwrap());
+                break;
+            }
+        }
+    }
+    assert!(pages > 1, "one page held {} types", seen.len());
+}

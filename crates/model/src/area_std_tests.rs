@@ -89,6 +89,30 @@ fn finishes_follow_parameters_then_pack_then_room_rules() {
 }
 
 #[test]
+fn a_room_no_rule_names_shows_the_material_of_its_slab() {
+    let (mut m, lv) = room_6x4(&[("Brick", 0.2)]);
+    m.db.execute("UPDATE room SET name='Zzz'", []).unwrap();
+    let p = pack("generic");
+    assert_eq!(m.room_finishes(&p).unwrap()[0].floor, "laminate", "no slab: the generic rule");
+    let st = m
+        .add_slab_type("garage-floor", &[crate::LayerSpec { material: "Concrete".into(), thickness: 0.2 }])
+        .unwrap();
+    m.add_slab(&crate::SlabSpec {
+        level: lv,
+        slab_type: st,
+        offset: 0.0,
+        outer: vec![(0.0, 0.0), (6.0, 0.0), (6.0, 4.0), (0.0, 4.0)],
+        holes: vec![],
+    })
+    .unwrap();
+    let f = m.room_finishes(&p).unwrap();
+    assert_eq!((f[0].floor.as_str(), f[0].source), ("Concrete", FinishSource::Rule));
+    // a named room keeps its rule
+    m.db.execute("UPDATE room SET name='Kitchen'", []).unwrap();
+    assert_eq!(m.room_finishes(&p).unwrap()[0].floor, "tile");
+}
+
+#[test]
 fn plan_room_tags_carry_the_floor_finish() {
     let (m, lv) = room_6x4(&[("Brick", 0.2)]);
     let v = m

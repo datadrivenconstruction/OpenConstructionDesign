@@ -79,6 +79,15 @@ fn ifc_class_allow_list_canonical_names_and_refusals() {
 }
 
 #[test]
+fn a_chimney_and_a_pipe_are_classes_a_solid_takes() {
+    let c = SolidIfc::new("chimney", None).unwrap();
+    assert_eq!((c.class.as_str(), c.entity().as_str()), ("IfcChimney", "IFCCHIMNEY"));
+    assert_eq!(SolidIfc::new("IfcPipeSegment", Some("rigidsegment")).unwrap().predefined, "RIGIDSEGMENT");
+    assert!(SolidIfc::new("IfcChimney", Some("USERDEFINED")).is_err());
+    assert!(SolidIfc::new("IfcPipeSegment", Some("USERDEFINED")).is_err());
+}
+
+#[test]
 fn ifc_class_is_stored_edited_undone_and_refused_on_a_void() {
     let mut m = Model::open(":memory:").unwrap();
     let l = m.add_level("L1", 0.0).unwrap();

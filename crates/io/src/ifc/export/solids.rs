@@ -817,6 +817,42 @@ extrude Marker rect(-Size, -Size, Size, Size) z(0, Size)
         }
     }
 
+    /// A chimney and a pipe are written as their own classes, in IFC4 and in IFC2X3, and come back.
+    #[test]
+    fn chimney_and_pipe_segment_keep_their_class() {
+        use crate::ifc::{export_ifc_with, import_ifc, validate_ifc, IfcOptions, IfcSchema};
+        use ddc_model::SolidIfc;
+        let mut m = Model::open(":memory:").unwrap();
+        let l = m.add_level("L1", 0.0).unwrap();
+        for (k, (c, p)) in [("IfcChimney", None), ("IfcPipeSegment", Some("RIGIDSEGMENT"))].iter().enumerate() {
+            let x = k as f64 * 2.0;
+            m.add_solid(&SolidSpec {
+                level: l,
+                name: format!("part {k}"),
+                void: false,
+                material: "Brick".into(),
+                ifc: Some(SolidIfc::new(c, *p).unwrap()),
+                frame: SolidFrame::default(),
+                form: SolidForm::Extrusion { profile: SolidSection::polygon(rect(x, 0.0, x + 1.0, 1.0)), start: 0.0, end: 1.0 },
+            })
+            .unwrap();
+        }
+        let t = export_ifc(&m).unwrap();
+        assert_eq!((count(&t, "IFCCHIMNEY"), count(&t, "IFCPIPESEGMENT"), count(&t, "IFCBUILDINGELEMENTPROXY")), (1, 1, 0));
+        assert!(t.contains(".RIGIDSEGMENT."));
+        let rep = validate_ifc(t.as_bytes());
+        assert!(rep.is_clean(), "{}", rep.brief(10));
+        let opts = IfcOptions { schema: IfcSchema::Ifc2x3, timestamp: Some("2026-01-01T00:00:00".into()), ..Default::default() };
+        let (t23, _) = export_ifc_with(&m, &opts).unwrap();
+        let rep = validate_ifc(t23.as_bytes());
+        assert!(rep.is_clean(), "IFC2X3: {}", rep.brief(10));
+        let mut back = Model::open(":memory:").unwrap();
+        import_ifc(&mut back, t.as_bytes()).unwrap();
+        let mut got: Vec<String> = back.solids(None).unwrap().into_iter().filter_map(|(_, s)| s.ifc).map(|i| format!("{}.{}", i.class, i.predefined)).collect();
+        got.sort();
+        assert_eq!(got, ["IfcChimney.NOTDEFINED", "IfcPipeSegment.RIGIDSEGMENT"]);
+    }
+
     #[test]
     fn assembly_type_only_where_the_parts_leave_no_doubt() {
         use super::{assembly_type, PartTag};
