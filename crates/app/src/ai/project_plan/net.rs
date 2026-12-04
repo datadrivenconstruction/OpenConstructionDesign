@@ -164,9 +164,13 @@ pub(super) fn sync(
     let intents: Vec<u64> =
         build.runs.iter().map(|r| whole.unwrap_or_else(|| fnv(&format!("{r:?}")))).collect();
     let circ_intents: Vec<u64> = build.circuits.iter().map(|c| fnv(&format!("{c:?}"))).collect();
+    // a run of a system that changes its kind is not the stored one, however alike
+    let retyped = |r: SysRef| {
+        matches!(r, SysRef::New(k) if build.systems.get(k).is_some_and(|s| build.retype.contains(&s.0)))
+    };
     let mut by: HashMap<u64, VecDeque<usize>> = HashMap::new();
     if whole.is_none() {
-        for (j, i) in intents.iter().enumerate() {
+        for (j, i) in intents.iter().enumerate().filter(|(j, _)| !retyped(build.runs[*j].0)) {
             by.entry(*i).or_default().push_back(j);
         }
     }
@@ -305,7 +309,8 @@ pub(super) fn sync(
         sy.given.insert(r.id);
         let now = Rec { intent: intents[j], what: whats[j], ..r.clone() };
         let equal = was == RunSpec { system: was.system, ..specs[j].clone() }
-            && names.get(&was.system).is_some_and(|n| *n == name_of(build.runs[j].0));
+            && names.get(&was.system).is_some_and(|n| *n == name_of(build.runs[j].0))
+            && !retyped(build.runs[j].0);
         if equal {
             sy.recs.insert(rel, now);
         } else if cx.ed.model.is_pinned(&r.table, r.id)? {
