@@ -19,12 +19,18 @@ the page's memory.
 Left out in the browser, because a web page cannot do them or should not:
 
 - Lua scripts (they answer "desktop only"); recipes that ship as data still work
-- operating system file dialogs, file associations, the autosave folder and crash recovery
+- operating system file dialogs, file associations and the autosave folder
 - the update check and the title bar
 - the local AI keys and the MCP server; AI requests go through the host page instead, so keys
   never reach the browser
 - the converters for closed formats that run as separate programs
 - the system clipboard; copy and paste work inside the editor
+
+Unsaved work survives a closed tab or a crash: before every save to the ERP, and when the tab is
+hidden, the editor keeps one copy per project in the browser's IndexedDB (at most 32 MiB, 30 days).
+The ERP taking the draft removes the copy. At the next open the editor asks "Restore unsaved
+work?" (English, German, Spanish, Arabic, Japanese and more) and changes nothing before the answer.
+Where IndexedDB is blocked, nothing is kept locally.
 
 There are no threads in the browser, so long operations run in one go and the page waits for
 them. Drawing uses WebGL2, or WebGPU where the browser has it. On touch devices and small screens
