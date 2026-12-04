@@ -456,3 +456,22 @@ fn planned_levels_carry_their_floors_and_columns() {
     let n = |t: &str| -> i64 { ed.model.sql().query_row(&format!("SELECT count(*) FROM {t}"), [], |r| r.get(0)).unwrap() };
     assert_eq!((n("level"), n("slab"), n("col")), (6, 6, 36));
 }
+
+/// A floor made with `slope` carries it from the first Apply; a slope steeper than 10:1 is
+/// refused as `set_slab_slope` refuses it.
+#[test]
+fn a_floor_is_created_with_its_slope() {
+    let mut ed = Editor::new_in_memory().unwrap();
+    let outer = json!([[0, 0], [6, 0], [6, 4], [0, 4]]);
+    let calls = vec![
+        tool("create_elements", json!({"title": "Steep", "cat": "floor", "items": [{"outer": outer, "slope": [0, 0, 11.0, 0]}]})),
+        tool("create_elements", json!({"title": "Ramp", "cat": "floor", "items": [{"outer": outer, "slope": [0, 0, 0.05, 0]}]})),
+    ];
+    let (mut s, provider) = run(&mut ed, calls);
+    let r = tool_results(&provider);
+    assert!(r[0].1, "10:1 is the limit: {r:?}");
+    assert!(!r[1].1, "{r:?}");
+    apply_and_check(&mut s, &mut ed);
+    let slope: String = ed.model.sql().query_row("SELECT slope FROM slab", [], |r| r.get(0)).unwrap();
+    assert!(slope.contains("0.05"), "{slope}");
+}

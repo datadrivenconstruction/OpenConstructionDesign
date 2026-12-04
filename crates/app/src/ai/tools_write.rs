@@ -68,6 +68,7 @@ pub const HANDLERS: [(&str, Handler); 63] = [
     ("replace_type", replace_type),
     ("create_elements", create_elements),
     (ddc_ai::catalog::UNDERLAY_TRACE, super::attach::underlay_trace),
+    (ddc_ai::catalog::WALLS_FROM_UNDERLAY, super::underlay_walls::walls_from_underlay),
     (ddc_ai::catalog::PLAN_FROM_IMAGE, super::plan_read::plan_from_image),
     ("delete_elements", delete_elements),
     ("create_type", create_type),
@@ -516,6 +517,36 @@ fn stair_shape(o: &J) -> Result<ddc_model::StairShape, String> {
     })
 }
 
+/// A per-edge list of numbers or nulls (`edges` degrees, `edge_overhangs` metres); absent is empty.
+fn slope_list(v: &J, name: &str, unit: &str) -> Result<Vec<Option<f64>>, String> {
+    match v {
+        J::Null => Ok(vec![]),
+        J::Array(a) => a
+            .iter()
+            .map(|x| match x {
+                J::Null => Ok(None),
+                x => x.as_f64().filter(|d| d.is_finite()).map(Some).ok_or_else(|| format!("{name} holds {unit} or null")),
+            })
+            .collect(),
+        _ => Err(format!("{name} is a list with one entry per ring edge: {unit} or null")),
+    }
+}
+
+/// A new slab's `slope`: `[x, y, rise per m in x, rise per m in y]` (what `update_elements` sets
+/// on a floor), none or null for flat. The model refuses what it refuses for the slope field.
+fn slab_slope(v: &J) -> Result<Option<[f64; 4]>, String> {
+    if v.is_null() {
+        return Ok(None);
+    }
+    let bad = || "slope must be [x, y, rise per m in x, rise per m in y]".to_string();
+    let a = v.as_array().filter(|a| a.len() == 4).ok_or_else(bad)?;
+    let mut out = [0.0; 4];
+    for (k, x) in a.iter().enumerate() {
+        out[k] = x.as_f64().filter(|n| n.is_finite()).ok_or_else(bad)?;
+    }
+    Ok(Some(out))
+}
+
 fn new_elem(c: &Core, cat: &str, o: &J) -> Result<NewElem, String> {
     let dl = c.view.level;
     let level = level_of(c, o, "level", dl)?;
@@ -544,6 +575,7 @@ fn new_elem(c: &Core, cat: &str, o: &J) -> Result<NewElem, String> {
             offset: f(o, "offset", 0.0)?,
             outer: ring(&o["outer"], "outer")?,
             holes: rings(&o["holes"])?,
+            slope: slab_slope(&o["slope"])?,
         },
         "room" => NewElem::Room {
             level,
@@ -638,7 +670,8 @@ fn new_elem(c: &Core, cat: &str, o: &J) -> Result<NewElem, String> {
                         .ok_or("slope must be a number")?,
                 ),
             },
-            edges: vec![],
+            edges: slope_list(&o["edges"], "edges", "degrees")?,
+            edge_overhangs: slope_list(&o["edge_overhangs"], "edge_overhangs", "metres")?,
             vault: match &o["vault"] {
                 J::Null => None,
                 v => Some(super::lower::lift_vault(v)?),

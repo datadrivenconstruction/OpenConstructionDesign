@@ -32,6 +32,7 @@ pub(super) fn cut_slab(t: &GTimber, storey: usize, g: &mut Vec<Want>) {
         offset,
         outer: t.panels[i].outer.clone(),
         holes: t.panels[i].holes.clone(),
+        slope: None,
     };
     g[0].elem = panel(head);
     for &i in &mine[1..] {
