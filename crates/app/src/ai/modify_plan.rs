@@ -975,7 +975,18 @@ fn compile_scene(
 ) -> Result<(), PlanError> {
     let mut ids = vec![];
     for (name, elevation) in &s.new_levels {
-        step(cx, ToolStep::AddLevel { name: name.clone(), elevation: *elevation }, out)?;
+        // a fresh project's one empty level at that height becomes the first level of the scene
+        let lone = levels(&cx.ed.model)?;
+        let reuse = ids.is_empty()
+            && matches!(lone.as_slice(), [l] if l.1 != *name
+                && (l.2 - elevation).abs() < 1e-6
+                && super::scene_cmd::level_is_empty(&cx.ed.model, l.0));
+        if reuse {
+            let id = lone[0].0;
+            step(cx, ToolStep::EditLevel { id, name: name.clone(), elevation: *elevation }, out)?;
+        } else {
+            step(cx, ToolStep::AddLevel { name: name.clone(), elevation: *elevation }, out)?;
+        }
         let id = levels(&cx.ed.model)?
             .into_iter()
             .find(|l| &l.1 == name)
