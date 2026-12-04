@@ -2942,6 +2942,7 @@ mod tests {
             "family_read",
             "family_validate",
             "family_reference",
+            "history_recent",
         ];
         let writes = [
             "update_elements",
@@ -3019,7 +3020,6 @@ mod tests {
             "route_mep",
             "supply_fixtures",
             "power_devices",
-            "history_recent",
             "mate_connectors",
         ];
         for n in reads {
