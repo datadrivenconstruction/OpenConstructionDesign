@@ -258,7 +258,11 @@ impl Write<'_> {
         // a check that panics proves nothing: the write is kept known, so it can be taken back
         let verdict = wrote.wrote.is_ok().then(|| {
             std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| (self.check)(m, self.since)))
-                .unwrap_or_else(|_| Err(Divergence::Unreadable("internal error".to_string())))
+                .unwrap_or_else(|p| {
+                    let why = crate::jobs::payload_text(p.as_ref());
+                    let why = why.split_whitespace().collect::<Vec<_>>().join(" ");
+                    Err(Divergence::Unreadable(format!("internal error in the apply check: {why}")))
+                })
         });
         Written { wrote, verdict }
     }

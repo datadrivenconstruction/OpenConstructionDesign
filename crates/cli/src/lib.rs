@@ -214,8 +214,29 @@ impl Step {
 
 /// Runs `f`; a panic in a reader or writer becomes an error instead of a crash (exit 101).
 pub fn guarded<T>(f: impl FnOnce() -> Result<T, String>) -> Result<T, String> {
-    std::panic::catch_unwind(std::panic::AssertUnwindSafe(f))
-        .unwrap_or_else(|_| Err("internal error".into()))
+    guarded_in("", f)
+}
+
+/// [`guarded`] for a named step: the error says the step and the panic's own text.
+pub fn guarded_in<T>(step: &str, f: impl FnOnce() -> Result<T, String>) -> Result<T, String> {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)).unwrap_or_else(|p| Err(panic_text(step, p.as_ref())))
+}
+
+/// `internal error in <step>: <text>` for a caught panic payload, on one line.
+pub fn panic_text(step: &str, p: &(dyn std::any::Any + Send)) -> String {
+    let raw = p
+        .downcast_ref::<&str>()
+        .map(|s| s.to_string())
+        .or_else(|| p.downcast_ref::<String>().cloned())
+        .unwrap_or_default();
+    let one = raw.split_whitespace().collect::<Vec<_>>().join(" ");
+    let one: String = if one.chars().count() > 300 { one.chars().take(299).chain(['\u{2026}']).collect() } else { one };
+    let at = if step.is_empty() { String::new() } else { format!(" in {step}") };
+    if one.is_empty() {
+        format!("internal error{at}")
+    } else {
+        format!("internal error{at}: {one}")
+    }
 }
 
 /// 0 when all steps are ok, 2 when none is, 1 otherwise (and 2 for no steps).
@@ -242,5 +263,21 @@ pub fn ms(t: web_time::Instant) -> f64 {
 pub fn progress(quiet: bool, msg: &str) {
     if !quiet {
         eprintln!("[ddc] {msg}");
+    }
+}
+
+#[cfg(test)]
+mod guarded_tests {
+    use super::*;
+
+    #[test]
+    fn a_panic_names_the_step_and_says_why() {
+        let r = guarded_in("export:svg", || -> Result<(), String> { panic!("bad vertex {}", 7) });
+        assert_eq!(r, Err("internal error in export:svg: bad vertex 7".to_string()));
+        let r = guarded_in("open", || -> Result<(), String> { panic!("cut\nshort") });
+        assert_eq!(r, Err("internal error in open: cut short".to_string()));
+        let r = guarded(|| -> Result<(), String> { panic!("x") });
+        assert_eq!(r, Err("internal error: x".to_string()));
+        assert_eq!(guarded_in("open", || Ok::<_, String>(3)), Ok(3));
     }
 }

@@ -280,7 +280,7 @@ thread_local! {
     static INJECT: std::cell::RefCell<Option<String>> = const { std::cell::RefCell::new(None) };
 }
 
-fn payload_text(p: &(dyn std::any::Any + Send)) -> String {
+pub(crate) fn payload_text(p: &(dyn std::any::Any + Send)) -> String {
     if let Some(s) = p.downcast_ref::<&str>() {
         (*s).to_string()
     } else if let Some(s) = p.downcast_ref::<String>() {

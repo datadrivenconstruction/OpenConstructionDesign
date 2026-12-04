@@ -8,7 +8,7 @@ use web_time::Instant;
 use serde_json::{json, Value};
 
 use crate::export::{self, Format};
-use crate::{exit_of, guarded, info, load, progress, Step};
+use crate::{exit_of, guarded_in, info, load, progress, Step};
 use crate::{EXIT_FAILED, EXIT_OK, EXIT_PARTIAL, LOG_SCHEMA};
 
 #[derive(Clone, Debug)]
@@ -45,7 +45,7 @@ pub fn run_job(job: &Job, inputs: &[&Path], quiet: bool) -> JobResult {
     }
     let t = Instant::now();
     progress(quiet, &format!("opening {}", job.file.display()));
-    let mut loaded = match guarded(|| load::load(&job.file)) {
+    let mut loaded = match guarded_in("open", || load::load(&job.file)) {
         Ok(l) => l,
         Err(e) => {
             steps.insert(0, Step::fail("open", t, e));
@@ -71,7 +71,7 @@ pub fn run_job(job: &Job, inputs: &[&Path], quiet: bool) -> JobResult {
         let t = Instant::now();
         progress(quiet, &format!("writing {}", out.display()));
         let name = format!("export:{}", fmt.name());
-        let r = guarded(|| export::write_from(&loaded.model, fmt, &out, Some(&job.file), job.force))
+        let r = guarded_in(&name, || export::write_from(&loaded.model, fmt, &out, Some(&job.file), job.force))
             .map(|w| (Some(out.to_string_lossy().into_owned()), w));
         steps.push(Step::of(&name, t, r));
     }
