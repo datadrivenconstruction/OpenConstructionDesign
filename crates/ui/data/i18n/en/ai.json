@@ -352,5 +352,9 @@
  "ai.ask.start": "Just start, choose for me",
  "ai.ask.start_msg": "Just start. Choose what is still open yourself and tell me what you assumed.",
  "ai.plan.show_build": "Show step by step",
- "ai.ask.best": "Recommended"
+ "ai.ask.best": "Recommended",
+ "ai.erp.from": "AI from ERP: {model}",
+ "ai.erp.from_plain": "AI from ERP",
+ "ai.erp.setup": "Set up in ERP",
+ "ai.erp.setup_tip": "Opens the AI settings in the ERP. The key stays there."
 }

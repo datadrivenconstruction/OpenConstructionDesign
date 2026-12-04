@@ -232,6 +232,33 @@ pub(super) fn header(
     });
     // the answer mode is chosen where the request is typed: see `answer_settings`
     let _ = parts.mode;
+    host_ai_line(ui, th, cat);
+}
+
+/// The browser build: which AI the ERP answers with, or the way to set it up there.
+fn host_ai_line(ui: &mut Ui, th: &ddc_ui::Theme, cat: &ddc_ui::Catalog) {
+    use super::erp_ai::{self, Shown};
+    let Some(info) = erp_ai::get() else { return };
+    match erp_ai::shown(&info) {
+        Shown::Nothing => {}
+        Shown::From(model) => {
+            let text = if model.is_empty() {
+                cat.t("ai.erp.from_plain")
+            } else {
+                cat.tf("ai.erp.from", &[("model", &model)])
+            };
+            let text = RichText::new(ddc_ui::rtl::display(&text).into_owned())
+                .font(th.font(Role::Caption))
+                .color(th.c("text.secondary"));
+            ui.add(egui::Label::new(text).selectable(false).truncate());
+        }
+        Shown::Setup => {
+            let b = Button::quiet(&cat.t("ai.erp.setup")).show(ui, th).on_hover_text(cat.t("ai.erp.setup_tip"));
+            if b.clicked() {
+                erp_ai::ask_setup();
+            }
+        }
+    }
 }
 
 /// Layouts of a row's end and of its start, in reading order.
