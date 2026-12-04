@@ -147,7 +147,8 @@ pub fn elem_set(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
             }
             let have: Vec<String> = rows.iter().filter(|r| r.editable).map(|r| fmt::text(&r.name)).collect();
             let have = ddc_ai::contract::words(&have);
-            format!("{}:{id} has no parameter {}; elem_describe lists them: {have}", f.table, fmt::text(&name))
+            let route = crate::elem::api::route_why(f.table, &name).map(|w| format!(" ({w})")).unwrap_or_default();
+            format!("{}:{id} has no parameter {}{route}; elem_describe lists them: {have}", f.table, fmt::text(&name))
         })?;
     if !row.editable {
         let why = if row.formula { "it is computed by a family formula".to_string() } else { crate::elem::api::read_only_why(f.table, &name) };
@@ -169,7 +170,10 @@ pub fn elem_set(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
 pub fn elem_set_type(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let (f, id) = elem_of(c, a)?;
     if let Cap::No(_) = f.set_type {
-        return Err(format!("{} has no types", f.table));
+        return Err(match crate::elem::api::no_type_why(f.table) {
+            Some(why) => format!("{} has no types: {why}", f.table),
+            None => format!("{} has no types", f.table),
+        });
     }
     let new_name = a["new_type_name"].as_str().map(str::trim).filter(|s| !s.is_empty()).map(str::to_string);
     let to = match (a["type"].as_str().map(str::trim), &new_name) {

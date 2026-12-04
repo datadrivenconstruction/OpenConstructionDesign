@@ -449,37 +449,10 @@ pub struct ToolReport {
 /// One catalog tool, no model and no window: a read answers, a write queues plan items. With
 /// `out` the items are applied to a copy of `project` as one undo step and saved there.
 pub fn call_tool(project: Option<&Path>, out: Option<&Path>, name: &str, args: &serde_json::Value) -> ToolReport {
-    use crate::ai::session::pure_exec::PureRun;
     let fail = |e: String| ToolReport { text: e, is_error: true, ..ToolReport::default() };
-    let mut ed = match open(project) {
-        Ok(e) => e,
+    let (mut ed, mut run, base) = match tool_run(project) {
+        Ok(t) => t,
         Err(e) => return fail(e),
-    };
-    let base = std::env::temp_dir().join(format!("ddc_tool_{}.ddc", std::process::id()));
-    let _ = std::fs::remove_file(&base);
-    if let Err(e) = ed.model.snapshot_to(&base) {
-        return fail(format!("snapshot: {e}"));
-    }
-    let cfg = SessionCfg {
-        provider: ddc_ai::fake::ScriptedProvider::new(vec![]),
-        profile: ddc_ai::fake::profile(),
-        limits: Limits::default(),
-        session: format!("tool-{}", std::process::id()),
-        allow_snapshots: Arc::new(AtomicBool::new(false)),
-        extra_generators: vec![],
-        extra_rules: vec![],
-        keep_text: false,
-        confirm_ttl: CONFIRM_TTL,
-        target: ddc_ai::catalog::Target::Main,
-        auto_replan: false,
-    };
-    let view = plain_view(&ed);
-    let mut run = match PureRun::open(cfg, &base, ed.model.change_head(), view) {
-        Ok(r) => r,
-        Err(e) => {
-            let _ = std::fs::remove_file(&base);
-            return fail(format!("session: {e}"));
-        }
     };
     let o = run.call(name, args);
     let mut r = ToolReport { text: o.text, is_error: o.is_error, items: run.items(), saved: false };
@@ -517,23 +490,7 @@ pub fn call_tool(project: Option<&Path>, out: Option<&Path>, name: &str, args: &
             }
         }
     } else if let (Some(out), false, true) = (out, r.is_error, r.items > 0) {
-        let compiled = run.compiled();
-        let titles = run.titles().join("; ");
-        match crate::ai::exec::apply(&mut ed, &compiled).map_err(|e| format!("apply: {e:?}")).and_then(|_| {
-            // the step is recorded as an assistant's apply, so a later undo_step knows it
-            let e = ddc_model::AuditEntry {
-                session: format!("tool-{}", std::process::id()),
-                actor: "tool".to_string(),
-                event: "apply".to_string(),
-                plan: Some(format!("steps={}", compiled.steps.len())),
-                text: crate::ai::plan::audit_text(&titles, ""),
-                op_seq: ed.model.op_top().ok(),
-                status: "ok".to_string(),
-                ..ddc_model::AuditEntry::default()
-            };
-            crate::ai::session::audit_write(&ed.model, &e);
-            ed.save_project_as(out).map_err(|e| format!("{}: {e:?}", out.display()))
-        }) {
+        match apply_and_save(&mut ed, &run, out) {
             Ok(()) => r.saved = true,
             Err(e) => {
                 r.text = e;
@@ -544,6 +501,111 @@ pub fn call_tool(project: Option<&Path>, out: Option<&Path>, name: &str, args: &
     drop(run);
     let _ = std::fs::remove_file(&base);
     r
+}
+
+/// The project copy and the session a tool call runs in; the file `base` is the session's copy.
+fn tool_run(project: Option<&Path>) -> Result<(Editor, crate::ai::session::pure_exec::PureRun, std::path::PathBuf), String> {
+    use crate::ai::session::pure_exec::PureRun;
+    let ed = open(project)?;
+    let base = std::env::temp_dir().join(format!("ddc_tool_{}.ddc", std::process::id()));
+    let _ = std::fs::remove_file(&base);
+    ed.model.snapshot_to(&base).map_err(|e| format!("snapshot: {e}"))?;
+    let cfg = SessionCfg {
+        provider: ddc_ai::fake::ScriptedProvider::new(vec![]),
+        profile: ddc_ai::fake::profile(),
+        limits: Limits::default(),
+        session: format!("tool-{}", std::process::id()),
+        allow_snapshots: Arc::new(AtomicBool::new(false)),
+        extra_generators: vec![],
+        extra_rules: vec![],
+        keep_text: false,
+        confirm_ttl: CONFIRM_TTL,
+        target: ddc_ai::catalog::Target::Main,
+        auto_replan: false,
+    };
+    let view = plain_view(&ed);
+    match PureRun::open(cfg, &base, ed.model.change_head(), view) {
+        Ok(run) => Ok((ed, run, base)),
+        Err(e) => {
+            let _ = std::fs::remove_file(&base);
+            Err(format!("session: {e}"))
+        }
+    }
+}
+
+/// The queued items of `run` applied to `ed` as one undo step, recorded as the tool's apply, and
+/// the project saved to `out`.
+fn apply_and_save(ed: &mut Editor, run: &crate::ai::session::pure_exec::PureRun, out: &Path) -> Result<(), String> {
+    let compiled = run.compiled();
+    let titles = run.titles().join("; ");
+    crate::ai::exec::apply(ed, &compiled).map_err(|e| format!("apply: {e:?}"))?;
+    // the step is recorded as an assistant's apply, so a later undo_step knows it
+    let e = ddc_model::AuditEntry {
+        session: format!("tool-{}", std::process::id()),
+        actor: "tool".to_string(),
+        event: "apply".to_string(),
+        plan: Some(format!("steps={}", compiled.steps.len())),
+        text: crate::ai::plan::audit_text(&titles, ""),
+        op_seq: ed.model.op_top().ok(),
+        status: "ok".to_string(),
+        ..ddc_model::AuditEntry::default()
+    };
+    crate::ai::session::audit_write(&ed.model, &e);
+    ed.save_project_as(out).map_err(|e| format!("{}: {e:?}", out.display()))
+}
+
+/// What a list of tool calls did in one session on one project.
+#[derive(Debug, Default)]
+pub struct BatchReport {
+    /// One report per call, in order; `items` is what that call queued.
+    pub calls: Vec<ToolReport>,
+    /// Plan items all calls queued.
+    pub items: usize,
+    /// The items were applied as one undo step and the project saved to `out`.
+    pub saved: bool,
+    /// Why the batch as a whole did not apply or run.
+    pub error: Option<String>,
+}
+
+/// Tool calls in order on one copy of `project`, one session: a later call sees what an earlier
+/// one queued. With `out` and no failed call the queue is applied as one undo step and saved
+/// there; a failed call leaves the project untouched.
+pub fn run_calls(project: Option<&Path>, out: Option<&Path>, calls: &[(String, serde_json::Value)]) -> BatchReport {
+    let mut rep = BatchReport::default();
+    let (mut ed, mut run, base) = match tool_run(project) {
+        Ok(t) => t,
+        Err(e) => {
+            rep.error = Some(e);
+            return rep;
+        }
+    };
+    for (name, args) in calls {
+        let before = run.items();
+        let o = run.call(name, args);
+        let mut r = ToolReport { text: o.text, is_error: o.is_error, items: run.items().saturating_sub(before), saved: false };
+        if run.take_history_ask().is_some() && !r.is_error {
+            r.is_error = true;
+            r.text = "history tools take a step back on a file: run them alone, not in a batch".to_string();
+        }
+        rep.calls.push(r);
+    }
+    rep.items = run.items();
+    let failed = rep.calls.iter().position(|c| c.is_error);
+    match (out, failed) {
+        (_, Some(n)) => {
+            if out.is_some() {
+                rep.error = Some(format!("call {} failed: nothing was applied or saved", n + 1));
+            }
+        }
+        (Some(out), None) if rep.items > 0 => match apply_and_save(&mut ed, &run, out) {
+            Ok(()) => rep.saved = true,
+            Err(e) => rep.error = Some(e),
+        },
+        _ => {}
+    }
+    drop(run);
+    let _ = std::fs::remove_file(&base);
+    rep
 }
 
 #[cfg(test)]
