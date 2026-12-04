@@ -88,6 +88,12 @@ jobs:
               ddc-app|ddc-cli|ddc-web-editor) [ -n "${{ inputs.crates }}" ] || continue ;;
             esac
             case $p in
+              ddc-link) echo "== cargo test -p ddc-link --features mock-erp --test erp, 5 times" >> check.log
+                 for i in 1 2 3 4 5; do
+                   rc=0; cargo test --locked -p ddc-link --features mock-erp --test erp >> check.log 2>&1 || rc=$?; echo "[ddc-link erp $i] exit $rc" >> check.log
+                 done ;;
+            esac
+            case $p in
               *) echo "== cargo test -p $p" >> check.log
                  rc=0; python tools/known_tests.py run "$p" --out . -- --locked >> check.log 2>&1 || rc=$?; echo "[$p] exit $rc" >> check.log ;;
             esac
