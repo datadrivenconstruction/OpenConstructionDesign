@@ -173,34 +173,44 @@ impl DimTool {
                 if self.refs.len() < 2 {
                     return DimOut::Nothing;
                 }
-                let s = DimSpec {
-                    level: ed.level,
-                    kind: DimKind::Angular,
-                    refs: vec![self.refs[0].0, self.refs[1].0],
-                    dir: (0.0, 0.0),
-                    side: 1.0,
-                    offset: 1.0,
-                    tier: -1,
-                    auto: false,
-                };
+                let s = Self::angular_spec(ed.level, self.refs[0].0, self.refs[1].0);
                 self.commit(ed, vec![s])
             }
             DimMode::Radial => {
                 let Some((wall, ..)) = wall_at(ed, p, r) else {
                     return DimOut::Nothing;
                 };
-                let s = DimSpec {
-                    level: ed.level,
-                    kind: DimKind::Radial,
-                    refs: vec![DimRef::ArcFace { wall, face: 1 }],
-                    dir: (0.0, 0.0),
-                    side: 1.0,
-                    offset: 0.0,
-                    tier: -1,
-                    auto: false,
-                };
+                let s = Self::radial_spec(ed.level, wall);
                 self.commit(ed, vec![s])
             }
+        }
+    }
+
+    /// The angle between two wall axes, as the angular tool places it.
+    pub fn angular_spec(level: i64, a: DimRef, b: DimRef) -> DimSpec {
+        DimSpec {
+            level,
+            kind: DimKind::Angular,
+            refs: vec![a, b],
+            dir: (0.0, 0.0),
+            side: 1.0,
+            offset: 1.0,
+            tier: -1,
+            auto: false,
+        }
+    }
+
+    /// The radius of an arc wall's outer face, as the radial tool places it.
+    pub fn radial_spec(level: i64, wall: i64) -> DimSpec {
+        DimSpec {
+            level,
+            kind: DimKind::Radial,
+            refs: vec![DimRef::ArcFace { wall, face: 1 }],
+            dir: (0.0, 0.0),
+            side: 1.0,
+            offset: 0.0,
+            tier: -1,
+            auto: false,
         }
     }
 

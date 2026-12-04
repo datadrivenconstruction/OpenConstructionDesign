@@ -33,5 +33,14 @@
  "api.cmd.add_ramp": "経路に沿って勾配(%)を指定してスロープを追加",
  "api.cmd.edit_keynotes": "キーノート表、要素のキーノートとタグを編集",
  "api.cmd.edit_phases": "フェーズの追加・名称変更と、要素の施工・解体フェーズの設定",
- "api.cmd.edit_type": "タイプを編集: 複製、名前、レイヤー、ラップ、パラメータ、MEP サイズ"
+ "api.cmd.edit_type": "タイプを編集: 複製、名前、レイヤー、ラップ、パラメータ、MEP サイズ",
+  "api.cmd.add_dims": "直線・角度・半径の寸法、寸法チェーン、自動寸法を追加する",
+  "api.cmd.tag_elements": "要素にタグを付ける、ドア・窓・部屋に番号を付ける",
+  "api.cmd.add_annotation": "平面図にテキストノート、引出線、領域、スポット表示を追加する",
+  "api.cmd.distribute_openings": "ドアや窓を壁に沿って配分する",
+  "api.cmd.match_properties": "見本のタイプとパラメータを他の要素にコピーする",
+  "api.cmd.edit_groups": "要素のグループを作成・配置・変更・削除する",
+  "api.cmd.paste_elements": "要素をコピーして同じ位置、オフセット、または他の階に貼り付ける",
+  "api.cmd.cut_geometry": "ボイドで要素の形状を切り取る",
+  "api.cmd.demolish_elements": "フェーズで要素を解体する"
 }
