@@ -150,7 +150,12 @@ pub(crate) fn geometry(db: &Connection, s: &RoofSpec) -> Result<Roof, Error> {
             r.get(0)
         })
         .map_err(|_| Error::Invalid(format!("roof: no level {}", s.level)))?;
-    let g = |e| Error::Geom(format!("roof: {e:?}"));
+    let g = |e: ddc_geom::roof::RoofError| match e {
+        ddc_geom::roof::RoofError::BadSlope { edge } => Error::Geom(format!(
+            "roof: the slope of edge {edge} must be above 0 and below 89 degrees; leave the slope out for a flat edge"
+        )),
+        e => Error::Geom(format!("roof: {e:?}")),
+    };
     match &s.kind {
         RoofKind::Footprint {
             ring,
@@ -693,6 +698,27 @@ mod tests {
             ..s
         };
         assert!(m.add_roof(&bad).is_err());
+    }
+
+    /// A slope of 0 is not a flat edge: it is refused with a message that says what to do.
+    #[test]
+    fn a_zero_slope_is_refused_in_words() {
+        let (mut m, l, st) = setup();
+        let s = RoofSpec {
+            level: l,
+            slab_type: st,
+            offset: 3.0,
+            overhang: 0.0,
+            fascia: 0.0,
+            kind: RoofKind::Footprint {
+                ring: rect(),
+                slopes: vec![Some(0.0); 4],
+                mansard: None,
+            },
+        };
+        let e = m.add_roof(&s).unwrap_err().to_string();
+        assert!(e.contains("degrees") && e.contains("flat"), "{e}");
+        assert!(!e.contains("BadSlope"), "{e}");
     }
 
     /// The level and the offset are in the geometry once: its heights, the drawn body and the
