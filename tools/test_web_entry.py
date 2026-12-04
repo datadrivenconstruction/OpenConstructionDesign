@@ -153,6 +153,78 @@ class WebEntry(unittest.TestCase):
         added = [c[1:] for c in self.runs["assets"]["calls"] if c[0] == "add_asset"]
         self.assertEqual(added, [["i18n/de.json", 9]], "altered font and unlisted files are dropped")
 
+    def test_a_big_package_is_checked_in_a_worker_while_the_page_keeps_ticking(self):
+        r = self.runs["worker_save"]
+        self.assertEqual(r["workers"], 1, "the check ran in a Web Worker")
+        self.assertEqual(r["bytes"], r["size"], "the package comes back from the worker whole")
+        self.assertEqual(r["sent"], r["want"], "and its digest is the real SHA-256")
+        self.assertLess(r["gap"], 250, "no page stall longer than a quarter second")
+        self.assertIn("Paket wird erstellt …", r["labels"])
+        pct = [x for x in r["labels"] if x.startswith("Paket wird geprüft")]
+        self.assertGreater(len(pct), 10, "progress moves in steps")
+        self.assertIsNone(r["cardAfter"], "the card goes when the save is out")
+
+    def test_without_a_worker_the_same_check_runs_in_slices_with_the_same_digest(self):
+        r = self.runs["inline_digests"]
+        self.assertEqual(r["workers"], 0)
+        self.assertEqual(len(r["sums"]), 7, "sizes around the 64-byte block edges")
+        self.assertGreater(r["checked"], 0, "the card shows the step while it runs")
+        for s in r["sums"]:
+            self.assertEqual(s["sent"], s["want"], s["size"])
+
+    def test_cancel_while_the_package_is_checked_sends_nothing_and_the_next_edit_saves(self):
+        for name, workers in [("worker_cancel", 1), ("inline_cancel", 0)]:
+            r = self.runs[name]
+            self.assertTrue(r["started"], name)
+            self.assertEqual(r["workers"], workers, name)
+            self.assertEqual(r["during"]["cancel"], "Abbrechen")
+            self.assertEqual(r["during"]["locked"], "false", "this step can be stopped")
+            self.assertIn("44px", r["during"]["minHeight"], "a hit target of at least 44 px")
+            self.assertEqual(r["sent"], 0, name)
+            self.assertEqual(r["told"], "Das Speichern wurde abgebrochen. Die Änderungen bleiben auf diesem Bildschirm und werden mit der nächsten Änderung gespeichert.")
+            self.assertFalse(r["cardLeft"], name)
+            self.assertTrue(r["again"], name + ": editing goes on and saves")
+
+    def test_the_progress_card_and_cancel_speak_the_page_language(self):
+        want = {
+            "en": ("Reading files (1 of 3): model.ddc", "Cancel", "Opening was cancelled. Reload the page to open the project."),
+            "de": ("Dateien werden gelesen (1 von 3): model.ddc", "Abbrechen", "Das Öffnen wurde abgebrochen. Seite neu laden, um das Projekt zu öffnen."),
+            "es": ("Leyendo archivos (1 de 3): model.ddc", "Cancelar", "Se canceló la apertura. Recargue la página para abrir el proyecto."),
+            "ar": ("جارٍ قراءة الملفات (1 من 3): model.ddc", "إلغاء", "أُلغي فتح المشروع. أعد تحميل الصفحة لفتحه."),
+            "ja": ("ファイルを読み込み中（1/3）：model.ddc", "キャンセル", "プロジェクトを開く操作をキャンセルしました。ページを再読み込みして開き直してください。"),
+            "ru": ("Чтение файлов (1 из 3): model.ddc", "Отмена", "Открытие отменено. Перезагрузите страницу, чтобы открыть проект."),
+            "xx": ("Reading files (1 of 3): model.ddc", "Cancel", "Opening was cancelled. Reload the page to open the project."),
+        }
+        for loc, (label, cancel, told) in want.items():
+            r = self.runs["open_cancel_" + loc]
+            self.assertEqual((r["shown"]["label"], r["shown"]["cancel"], r["told"]), (label, cancel, told), loc)
+            self.assertEqual(r["shown"]["title"], cancel, "a hover hint on the button")
+            self.assertEqual(r["shown"]["dir"], "rtl" if loc == "ar" else "ltr", loc)
+
+    def test_cancel_while_opening_loads_nothing_and_never_saves_over_the_stored_model(self):
+        for loc in ["en", "de", "ar"]:
+            r = self.runs["open_cancel_" + loc]
+            self.assertEqual(r["loads"], 0, "the late answers of the ERP change nothing")
+            self.assertFalse(r["cardLeft"])
+            self.assertTrue(r["viewLast"], "view only")
+            self.assertEqual(r["saves"], 0, "an edit after the cancel is not saved")
+
+    def test_opening_walks_through_the_files_and_the_load_step_cannot_be_stopped(self):
+        r = self.runs["open_steps"]
+        labels = [x["label"] for x in r["states"]]
+        self.assertEqual(labels, ["Dateien werden gelesen (1 von 3): model.ddc", "Dateien werden gelesen (2 von 3): elements.parquet",
+                                  "Dateien werden gelesen (3 von 3): draft.ddcrev", "Modell wird geladen …"])
+        self.assertEqual([x["value"] for x in r["states"]], ["0", "33", "67", None], "the last step has no percent")
+        load = r["states"][-1]
+        self.assertEqual(load["locked"], "true")
+        self.assertEqual(load["title"], "Dieser Schritt lässt sich nicht stoppen; er endet gleich.", "the reason is the hover hint")
+        self.assertEqual(r["loads"], 1)
+        self.assertFalse(r["left"], "the card goes when the model is in")
+
+    def test_a_quick_step_shows_no_card_but_a_long_one_does(self):
+        self.assertEqual(self.runs["quick_no_card"]["seen"], 0)
+        self.assertTrue(self.runs["quick_no_card"]["shownWithoutDelay"], "and does show once the delay is off")
+
     def test_the_vendored_bridge_schema_is_the_contract_one(self):
         contract = Path(__file__).resolve().parents[1] / "crates" / "io" / "contract" / "schemas" / "web-bridge.schema.json"
         self.assertEqual(json.loads(contract.read_text(encoding="utf-8")), SCHEMA)
