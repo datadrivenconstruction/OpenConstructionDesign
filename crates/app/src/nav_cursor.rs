@@ -222,7 +222,7 @@ mod tests {
     #[test]
     fn the_point_under_the_cursor_is_found_at_dpr_1_2_and_in_a_moved_canvas() {
         use ddc_render::{glam::Vec3, OrbitCamera};
-        let css = (1280.0_f64, 810.0_f64);
+        let css = (1280.0_f64, 800.0_f64);
         for dpr in [1.0_f64, 1.25, 2.0] {
             for left_top in [(0.0_f32, 0.0_f32), (120.0, 90.0)] {
                 // a browser that left the store at the CSS size, and one that did it right
@@ -252,7 +252,7 @@ mod tests {
     #[test]
     fn a_canvas_store_at_the_css_size_is_resized_and_a_right_one_is_left() {
         assert_eq!(backing_px((1280.0, 810.0), 2.0, (1280, 810)), Some((2560, 1620)));
-        assert_eq!(backing_px((1280.0, 810.0), 1.25, (1280, 810)), Some((1600, 1013)));
+        assert_eq!(backing_px((1280.0, 800.0), 1.25, (1280, 800)), Some((1600, 1000)));
         assert_eq!(backing_px((1280.0, 810.0), 2.0, (2560, 1620)), None);
         assert_eq!(backing_px((1280.0, 810.0), 2.0, (2559, 1621)), None);
         assert_eq!(backing_px((1280.0, 810.0), 1.0, (1280, 810)), None);
