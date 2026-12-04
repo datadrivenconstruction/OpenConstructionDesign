@@ -121,6 +121,7 @@ impl Model {
             return Err(Error::Invalid("stair well: margin must be 0 or more".into()));
         }
         let st = self.stair_layout(stair)?;
+        let margin_in = margin;
         let margin = margin + st.stringer.map_or(0.0, |s| s.0);
         let clear = self.stair_norm("")?.headroom_min.unwrap_or(CLEAR);
         let slabs: Vec<(i64, i64, f64)> = {
@@ -178,7 +179,17 @@ impl Model {
             let mut ids = vec![];
             for s in &specs {
                 let id = crate::shafts::write_shaft(db, s, None)?;
-                inv = inv.delete("shaft_vertex", "shaft", id).delete("shaft", "id", id);
+                // the link a later edit of the stair follows: prop(kind, ref=shaft, key)
+                for (k, v) in [("stair", stair as f64), ("margin", margin_in)] {
+                    db.execute(
+                        "INSERT OR REPLACE INTO prop(kind,ref,key,value,unit) VALUES ('stair_well',?1,?2,?3,'')",
+                        rusqlite::params![id, k, v],
+                    )?;
+                }
+                inv = inv
+                    .sql("DELETE FROM prop WHERE kind='stair_well' AND ref=?1", vec![rusqlite::types::Value::Integer(id)])
+                    .delete("shaft_vertex", "shaft", id)
+                    .delete("shaft", "id", id);
                 ids.push(id);
             }
             let first = ids[0];
@@ -256,5 +267,19 @@ impl Model {
         }
         self.update_stair(id, &s)?;
         Ok(true)
+    }
+}
+
+impl Model {
+    /// Shafts this stair's well was cut as, with the margin each was cut with; shafts since
+    /// deleted are not listed.
+    pub(crate) fn stair_wells(&self, stair: i64) -> Result<Vec<(i64, f64)>, Error> {
+        let mut q = self.db.prepare(
+            "SELECT p.ref, m.value FROM prop p JOIN prop m ON m.kind='stair_well' AND m.ref=p.ref AND m.key='margin'              JOIN shaft s ON s.id=p.ref              WHERE p.kind='stair_well' AND p.key='stair' AND p.value=?1 ORDER BY p.ref",
+        )?;
+        let v = q
+            .query_map([stair as f64], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, f64>(1)?)))?
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok(v)
     }
 }
