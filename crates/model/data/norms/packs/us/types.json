@@ -1,0 +1,640 @@
+{
+ "types": [
+  {
+   "id": "us.wall.wood-2x6-ext",
+   "kind": "wall",
+   "name": "Wood frame exterior wall, 2x6 studs, siding",
+   "source": "typical-practice",
+   "basis": "Light wood frame, 2x6 studs at 16 in centres; actual stud depth 5.5 in",
+   "verified": false,
+   "confidence": "low",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "layers": [
+    {
+     "material": "Siding",
+     "thickness": 0.0127
+    },
+    {
+     "material": "Sheathing",
+     "thickness": 0.0111
+    },
+    {
+     "material": "Stud cavity with insulation",
+     "thickness": 0.1397
+    },
+    {
+     "material": "Gypsum board",
+     "thickness": 0.0127
+    }
+   ]
+  },
+  {
+   "id": "us.wall.cmu-veneer-ext",
+   "kind": "wall",
+   "name": "Brick veneer on 8 in CMU exterior wall",
+   "source": "typical-practice",
+   "basis": "Brick veneer, 1 in air space, 8 in concrete masonry unit (actual 7-5/8 in)",
+   "verified": false,
+   "confidence": "low",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "layers": [
+    {
+     "material": "Brick veneer",
+     "thickness": 0.0921
+    },
+    {
+     "material": "Air gap",
+     "thickness": 0.0254
+    },
+    {
+     "material": "CMU block",
+     "thickness": 0.1937
+    },
+    {
+     "material": "Gypsum board",
+     "thickness": 0.0127
+    }
+   ]
+  },
+  {
+   "id": "us.wall.wood-2x4-part",
+   "kind": "wall",
+   "name": "Interior partition, 2x4 studs",
+   "source": "typical-practice",
+   "basis": "2x4 studs (actual 3.5 in), 1/2 in gypsum board both sides",
+   "verified": false,
+   "confidence": "medium",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "layers": [
+    {
+     "material": "Gypsum board",
+     "thickness": 0.0127
+    },
+    {
+     "material": "Stud cavity",
+     "thickness": 0.0889
+    },
+    {
+     "material": "Gypsum board",
+     "thickness": 0.0127
+    }
+   ]
+  },
+  {
+   "id": "us.slab.slab-on-grade-4in",
+   "kind": "slab",
+   "name": "Concrete slab on grade, 4 in",
+   "source": "typical-practice",
+   "basis": "4 in slab over 4 in compacted gravel",
+   "verified": false,
+   "confidence": "medium",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "layers": [
+    {
+     "material": "Concrete",
+     "thickness": 0.1016
+    },
+    {
+     "material": "Gravel base",
+     "thickness": 0.1016
+    }
+   ]
+  },
+  {
+   "id": "us.slab.wood-joist-floor",
+   "kind": "slab",
+   "name": "Wood joist floor, 2x10",
+   "source": "typical-practice",
+   "basis": "3/4 in subfloor, 2x10 joists (actual 9.25 in), 5/8 in ceiling board",
+   "verified": false,
+   "confidence": "low",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "layers": [
+    {
+     "material": "Floor finish",
+     "thickness": 0.0095
+    },
+    {
+     "material": "Subfloor plywood",
+     "thickness": 0.019
+    },
+    {
+     "material": "Joist zone",
+     "thickness": 0.2349
+    },
+    {
+     "material": "Gypsum board",
+     "thickness": 0.0159
+    }
+   ]
+  },
+  {
+   "id": "us.roof.shingle-truss",
+   "kind": "roof",
+   "name": "Asphalt shingle roof on trusses",
+   "source": "typical-practice",
+   "basis": "Prefabricated trusses, 7/16 in sheathing, about 12 in of insulation",
+   "verified": false,
+   "confidence": "low",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "layers": [
+    {
+     "material": "Asphalt shingles",
+     "thickness": 0.0079
+    },
+    {
+     "material": "Roof sheathing",
+     "thickness": 0.0111
+    },
+    {
+     "material": "Truss zone with insulation",
+     "thickness": 0.3048
+    },
+    {
+     "material": "Gypsum board",
+     "thickness": 0.0127
+    }
+   ]
+  },
+  {
+   "id": "us.door.36x80in",
+   "kind": "door",
+   "name": "Entry door 36 x 80 in",
+   "source": "typical-practice",
+   "basis": "Standard door leaf sizes in inches",
+   "verified": false,
+   "confidence": "medium",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "values": {
+    "width": 0.9144,
+    "height": 2.032
+   },
+   "orig": {
+    "width": {
+     "value": 36,
+     "unit": "in"
+    },
+    "height": {
+     "value": 80,
+     "unit": "in"
+    }
+   }
+  },
+  {
+   "id": "us.door.32x80in",
+   "kind": "door",
+   "name": "Room door 32 x 80 in",
+   "source": "typical-practice",
+   "basis": "Standard door leaf sizes in inches",
+   "verified": false,
+   "confidence": "medium",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "values": {
+    "width": 0.8128,
+    "height": 2.032
+   },
+   "orig": {
+    "width": {
+     "value": 32,
+     "unit": "in"
+    },
+    "height": {
+     "value": 80,
+     "unit": "in"
+    }
+   }
+  },
+  {
+   "id": "us.door.72x80in",
+   "kind": "door",
+   "name": "Double door 72 x 80 in",
+   "source": "typical-practice",
+   "basis": "Standard door leaf sizes in inches",
+   "verified": false,
+   "confidence": "medium",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "values": {
+    "width": 1.8288,
+    "height": 2.032
+   },
+   "orig": {
+    "width": {
+     "value": 72,
+     "unit": "in"
+    },
+    "height": {
+     "value": 80,
+     "unit": "in"
+    }
+   }
+  },
+  {
+   "id": "us.window.36x48in",
+   "kind": "window",
+   "name": "Double-hung window 36 x 48 in",
+   "source": "typical-practice",
+   "basis": "Typical double-hung window sizes in inches",
+   "verified": false,
+   "confidence": "low",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "values": {
+    "width": 0.9144,
+    "height": 1.2192,
+    "sill": 0.9144
+   },
+   "orig": {
+    "width": {
+     "value": 36,
+     "unit": "in"
+    },
+    "height": {
+     "value": 48,
+     "unit": "in"
+    },
+    "sill": {
+     "value": 36,
+     "unit": "in"
+    }
+   }
+  },
+  {
+   "id": "us.window.36x60in",
+   "kind": "window",
+   "name": "Double-hung window 36 x 60 in",
+   "source": "typical-practice",
+   "basis": "Typical double-hung window sizes in inches",
+   "verified": false,
+   "confidence": "low",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "values": {
+    "width": 0.9144,
+    "height": 1.524,
+    "sill": 0.762
+   },
+   "orig": {
+    "width": {
+     "value": 36,
+     "unit": "in"
+    },
+    "height": {
+     "value": 60,
+     "unit": "in"
+    },
+    "sill": {
+     "value": 30,
+     "unit": "in"
+    }
+   }
+  },
+  {
+   "id": "us.stair.residential",
+   "kind": "stair",
+   "name": "Residential stair",
+   "source": "typical-practice",
+   "basis": "Model residential code: riser 7-3/4 in, tread 10 in, width 36 in",
+   "verified": false,
+   "confidence": "medium",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "values": {
+    "riser_max": 0.1968,
+    "going_min": 0.254,
+    "width_min": 0.9144
+   },
+   "orig": {
+    "riser_max": {
+     "value": 7.75,
+     "unit": "in"
+    },
+    "going_min": {
+     "value": 10,
+     "unit": "in"
+    },
+    "width_min": {
+     "value": 36,
+     "unit": "in"
+    }
+   }
+  },
+  {
+   "id": "us.stair.commercial",
+   "kind": "stair",
+   "name": "Commercial stair",
+   "source": "typical-practice",
+   "basis": "Model building code: riser 7 in, tread 11 in, width 44 in",
+   "verified": false,
+   "confidence": "low",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "values": {
+    "riser_max": 0.1778,
+    "going_min": 0.2794,
+    "width_min": 1.1176
+   },
+   "orig": {
+    "riser_max": {
+     "value": 7,
+     "unit": "in"
+    },
+    "going_min": {
+     "value": 11,
+     "unit": "in"
+    },
+    "width_min": {
+     "value": 44,
+     "unit": "in"
+    }
+   }
+  },
+  {
+   "id": "us.pipe.nps-0.5",
+   "kind": "pipe",
+   "name": "Steel or PVC pipe NPS 1/2",
+   "source": "typical-practice",
+   "basis": "Pipe outside diameters of the NPS series",
+   "verified": false,
+   "confidence": "medium",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "designation": "NPS 1/2",
+   "system": "nps",
+   "values": {
+    "od": 0.0213
+   },
+   "orig": {
+    "od": {
+     "value": 21.3,
+     "unit": "mm"
+    }
+   }
+  },
+  {
+   "id": "us.pipe.nps-0.75",
+   "kind": "pipe",
+   "name": "Steel or PVC pipe NPS 3/4",
+   "source": "typical-practice",
+   "basis": "Pipe outside diameters of the NPS series",
+   "verified": false,
+   "confidence": "medium",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "designation": "NPS 3/4",
+   "system": "nps",
+   "values": {
+    "od": 0.0267
+   },
+   "orig": {
+    "od": {
+     "value": 26.7,
+     "unit": "mm"
+    }
+   }
+  },
+  {
+   "id": "us.pipe.nps-1",
+   "kind": "pipe",
+   "name": "Steel or PVC pipe NPS 1",
+   "source": "typical-practice",
+   "basis": "Pipe outside diameters of the NPS series",
+   "verified": false,
+   "confidence": "medium",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "designation": "NPS 1",
+   "system": "nps",
+   "values": {
+    "od": 0.0334
+   },
+   "orig": {
+    "od": {
+     "value": 33.4,
+     "unit": "mm"
+    }
+   }
+  },
+  {
+   "id": "us.pipe.nps-2",
+   "kind": "pipe",
+   "name": "Steel or PVC pipe NPS 2",
+   "source": "typical-practice",
+   "basis": "Pipe outside diameters of the NPS series",
+   "verified": false,
+   "confidence": "medium",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "designation": "NPS 2",
+   "system": "nps",
+   "values": {
+    "od": 0.0603
+   },
+   "orig": {
+    "od": {
+     "value": 60.3,
+     "unit": "mm"
+    }
+   }
+  },
+  {
+   "id": "us.pipe.nps-4",
+   "kind": "pipe",
+   "name": "Steel or PVC pipe NPS 4",
+   "source": "typical-practice",
+   "basis": "Pipe outside diameters of the NPS series",
+   "verified": false,
+   "confidence": "medium",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "designation": "NPS 4",
+   "system": "nps",
+   "values": {
+    "od": 0.1143
+   },
+   "orig": {
+    "od": {
+     "value": 114.3,
+     "unit": "mm"
+    }
+   }
+  },
+  {
+   "id": "us.pipe.copper-0.5",
+   "kind": "pipe",
+   "name": "Copper water tube 1/2 in nominal",
+   "source": "typical-practice",
+   "basis": "Copper water tube: outside diameter is the nominal size plus 1/8 in",
+   "verified": false,
+   "confidence": "medium",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "designation": "1/2 in",
+   "system": "nps",
+   "values": {
+    "od": 0.0159
+   },
+   "orig": {
+    "od": {
+     "value": 15.875,
+     "unit": "mm"
+    }
+   }
+  },
+  {
+   "id": "us.pipe.copper-0.75",
+   "kind": "pipe",
+   "name": "Copper water tube 3/4 in nominal",
+   "source": "typical-practice",
+   "basis": "Copper water tube: outside diameter is the nominal size plus 1/8 in",
+   "verified": false,
+   "confidence": "medium",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "designation": "3/4 in",
+   "system": "nps",
+   "values": {
+    "od": 0.0222
+   },
+   "orig": {
+    "od": {
+     "value": 22.225,
+     "unit": "mm"
+    }
+   }
+  },
+  {
+   "id": "us.pipe.copper-1",
+   "kind": "pipe",
+   "name": "Copper water tube 1 in nominal",
+   "source": "typical-practice",
+   "basis": "Copper water tube: outside diameter is the nominal size plus 1/8 in",
+   "verified": false,
+   "confidence": "medium",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "designation": "1 in",
+   "system": "nps",
+   "values": {
+    "od": 0.0286
+   },
+   "orig": {
+    "od": {
+     "value": 28.575,
+     "unit": "mm"
+    }
+   }
+  },
+  {
+   "id": "us.duct.round-6in",
+   "kind": "duct",
+   "name": "Round duct 6 in",
+   "source": "typical-practice",
+   "basis": "Round duct in whole inches",
+   "verified": false,
+   "confidence": "medium",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "values": {
+    "diameter": 0.1524
+   },
+   "orig": {
+    "diameter": {
+     "value": 6,
+     "unit": "in"
+    }
+   }
+  },
+  {
+   "id": "us.duct.round-8in",
+   "kind": "duct",
+   "name": "Round duct 8 in",
+   "source": "typical-practice",
+   "basis": "Round duct in whole inches",
+   "verified": false,
+   "confidence": "medium",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "values": {
+    "diameter": 0.2032
+   },
+   "orig": {
+    "diameter": {
+     "value": 8,
+     "unit": "in"
+    }
+   }
+  },
+  {
+   "id": "us.duct.round-10in",
+   "kind": "duct",
+   "name": "Round duct 10 in",
+   "source": "typical-practice",
+   "basis": "Round duct in whole inches",
+   "verified": false,
+   "confidence": "medium",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "values": {
+    "diameter": 0.254
+   },
+   "orig": {
+    "diameter": {
+     "value": 10,
+     "unit": "in"
+    }
+   }
+  },
+  {
+   "id": "us.duct.round-12in",
+   "kind": "duct",
+   "name": "Round duct 12 in",
+   "source": "typical-practice",
+   "basis": "Round duct in whole inches",
+   "verified": false,
+   "confidence": "medium",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "values": {
+    "diameter": 0.3048
+   },
+   "orig": {
+    "diameter": {
+     "value": 12,
+     "unit": "in"
+    }
+   }
+  },
+  {
+   "id": "us.duct.rect-12x8in",
+   "kind": "duct",
+   "name": "Rectangular duct 12 x 8 in",
+   "source": "typical-practice",
+   "basis": "Rectangular duct in whole inches",
+   "verified": false,
+   "confidence": "low",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "values": {
+    "width": 0.3048,
+    "height": 0.2032
+   },
+   "orig": {
+    "width": {
+     "value": 12,
+     "unit": "in"
+    },
+    "height": {
+     "value": 8,
+     "unit": "in"
+    }
+   }
+  },
+  {
+   "id": "us.duct.rect-24x12in",
+   "kind": "duct",
+   "name": "Rectangular duct 24 x 12 in",
+   "source": "typical-practice",
+   "basis": "Rectangular duct in whole inches",
+   "verified": false,
+   "confidence": "low",
+   "note": "Typical practice, our own summary; the figures are not checked against the current edition.",
+   "values": {
+    "width": 0.6096,
+    "height": 0.3048
+   },
+   "orig": {
+    "width": {
+     "value": 24,
+     "unit": "in"
+    },
+    "height": {
+     "value": 12,
+     "unit": "in"
+    }
+   }
+  }
+ ]
+}
