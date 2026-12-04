@@ -142,6 +142,31 @@ class WebEntry(unittest.TestCase):
         self.assertEqual(r["setups"], 1)
         self.assertEqual(self.calls("chat_none", "set_ai_info")[0], [False, True, ""])
 
+    def test_the_erp_prices_the_saved_draft_after_the_chat_is_used(self):
+        r = self.runs["erp_g2"]
+        self.assertEqual(r["firstQuery"]["topics"], ["estimate", "rules", "revision"], "the first estimate at open")
+        self.assertEqual(r["firstQuery"]["draft_revision_id"], "5b0c7e21-9d3f-4a8e-b6c1-2f4d8a9e0c13")
+        self.assertEqual(r["beforeChat"], 1, "a save before the chat is used asks nothing")
+        self.assertEqual(r["afterChat"], 2, "the first save after a chat request asks once more")
+        self.assertEqual(r["lastQuery"]["topics"], ["estimate", "rules", "revision"])
+        states = [json.loads(c[0]) for c in self.calls("erp_g2", "set_erp_state")]
+        self.assertEqual([s["estimate"]["total"] for s in states], [1000, 1300])
+        self.assertEqual(json.loads(self.calls("erp_g2", "set_erp")[0][0]), {"read": ["estimate", "rules", "revision"], "create_revision": True})
+
+    def test_a_revision_is_made_from_a_saved_draft_and_attachments_come_from_the_page(self):
+        r = self.runs["erp_g2"]
+        self.assertEqual(len(r["revisions"]), 1)
+        self.assertEqual(r["revisions"][0].get("draft_revision_id"), "5b0c7e21-9d3f-4a8e-b6c1-2f4d8a9e0c13")
+        self.assertTrue(r["orderOk"], "the waiting edit is saved before the revision is asked for")
+        self.assertEqual(self.calls("erp_g2", "attach_file"), [["plan.pdf", 5]], "the file over 50 MB is never read")
+        self.assertTrue(r["clicked"])
+        self.assertIn(".pdf", r["accept"])
+        self.assertEqual(len(self.calls("erp_g2", "clear_erp_state")), 2, "the first open and another project both start clean")
+
+    def test_an_older_erp_is_never_asked_for_an_estimate(self):
+        self.assertEqual(self.runs["erp_none"]["queries"], 0)
+        self.assertEqual(self.calls("erp_none", "set_erp")[0], ["{}"])
+
     def test_the_chat_envelope_needs_its_request_and_the_brief_its_text(self):
         base = {"bridge": 1, "type": "ai_request", "request_id": "a-1"}
         self.assertEqual(errors({**base, "action": "chat", "request": {"op": "chat"}}), [])

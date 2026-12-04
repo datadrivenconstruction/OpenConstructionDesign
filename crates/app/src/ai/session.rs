@@ -2043,6 +2043,13 @@ impl ToolHost for Core {
         std::mem::take(&mut self.side)
     }
 
+    fn erp_read(&mut self, args: &J) -> ToolOutcome {
+        match super::erp_read::answer(args) {
+            Ok(text) => ToolOutcome::ok(text),
+            Err(e) => ToolOutcome::error(e),
+        }
+    }
+
     fn undo_last(&mut self) -> ToolOutcome {
         if !self.plan.items.is_empty() {
             return ToolOutcome::error("the plan has items: drop them first, then undo");
