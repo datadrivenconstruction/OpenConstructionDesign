@@ -105,6 +105,8 @@ pub enum RfChange {
     /// Room point and, for a sketched room, its boundary.
     Room(i64, V2, Option<Vec<V2>>),
     Sep(i64, SepSpec),
+    /// Where the label of a room sits; it does not move the room.
+    Label(i64, V2),
 }
 
 fn put(out: &mut Vec<Grip>, kind: Kind, id: i64, role: Role, pos: V2) {
@@ -119,15 +121,21 @@ fn put(out: &mut Vec<Grip>, kind: Kind, id: i64, role: Role, pos: V2) {
 
 pub fn grips_of(m: &Model, kind: Kind, id: i64, out: &mut Vec<Grip>) -> Result<(), Error> {
     match kind {
-        Kind::Room => match room_shape(m, id)? {
-            (_, Some(ring)) => {
-                put(out, kind, id, Role::Move, centroid(&ring));
-                for (i, p) in ring.iter().enumerate() {
-                    put(out, kind, id, Role::Vertex(i), *p);
+        Kind::Room => {
+            match room_shape(m, id)? {
+                (_, Some(ring)) => {
+                    put(out, kind, id, Role::Move, centroid(&ring));
+                    for (i, p) in ring.iter().enumerate() {
+                        put(out, kind, id, Role::Vertex(i), *p);
+                    }
                 }
+                (at, None) => put(out, kind, id, Role::Move, at),
             }
-            (at, None) => put(out, kind, id, Role::Move, at),
-        },
+            // a label put by hand is dragged by its own grip; the automatic one has none
+            if let Some(p) = m.room_label(id)? {
+                put(out, kind, id, Role::Param("label".into(), 0), pv(p));
+            }
+        }
         Kind::RoomSep => {
             let s = m.room_sep(id)?;
             let (a, b) = (pv(s.a), pv(s.b));
@@ -146,6 +154,7 @@ pub fn compute(m: &Model, g: &Grip, to: V2) -> Result<RfChange, Error> {
         Kind::Room => {
             let (at, ring) = room_shape(m, g.id)?;
             match (&g.role, ring) {
+                (Role::Param(n, 0), _) if n == "label" => RfChange::Label(g.id, to),
                 (Role::Move, ring) => {
                     if ring.is_none() {
                         check_point(m, g.id, at, at + d)?;
@@ -197,6 +206,7 @@ impl RfChange {
                 m.set_room_shape(*id, xy(*at), ring.as_deref())
             }
             RfChange::Sep(id, s) => m.update_room_sep(*id, s),
+            RfChange::Label(id, at) => m.set_room_label(*id, Some(xy(*at))),
         }
     }
 
@@ -208,6 +218,10 @@ impl RfChange {
                 v.extend(ring.first().copied());
                 vec![v]
             }
+            RfChange::Label(_, at) => vec![
+                vec![*at - v2(MARK, 0.0), *at + v2(MARK, 0.0)],
+                vec![*at - v2(0.0, MARK), *at + v2(0.0, MARK)],
+            ],
             RfChange::Room(_, at, None) => vec![
                 vec![*at - v2(MARK, 0.0), *at + v2(MARK, 0.0)],
                 vec![*at - v2(0.0, MARK), *at + v2(0.0, MARK)],
@@ -289,6 +303,24 @@ mod tests {
         let ring = [(300.0, 0.0), (304.0, 0.0), (304.0, 3.0), (300.0, 3.0)];
         m.set_room_shape(id, (302.0, 1.0), Some(&ring)).unwrap();
         (id, ring)
+    }
+
+    #[test]
+    fn a_label_put_by_hand_has_a_grip_and_its_drag_is_one_undo() {
+        let mut fx = fixture();
+        let id = fx.ids["room"];
+        let role = Role::Param("label".into(), 0);
+        assert!(crate::grips::grips(&fx.ed.model, Kind::Room, id).unwrap().iter().all(|g| g.role != role));
+        fx.ed.model.set_room_label(id, Some((1.0, 1.0))).unwrap();
+        let g = grip(&fx.ed.model, Kind::Room, id, role);
+        assert_eq!(g.pos, v2(1.0, 1.0));
+        let n = fx.ed.model.journal_len().unwrap();
+        // the label may be dragged out of its room: it is not the room point
+        let ch = compute(&fx.ed.model, &g, v2(9.5, 7.0)).unwrap();
+        ch.write(&mut fx.ed.model).unwrap();
+        assert_eq!(fx.ed.model.room_label(id).unwrap(), Some((9.5, 7.0)));
+        assert_eq!(fx.ed.model.journal_len().unwrap(), n + 1);
+        assert_eq!(room_shape(&fx.ed.model, id).unwrap().0, v2(4.0, 3.0), "the room point stays");
     }
 
     #[test]

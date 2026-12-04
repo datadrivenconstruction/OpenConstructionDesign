@@ -23,7 +23,7 @@
     {"name": "types", "about": "types, params",
      "tools": ["create_type", "add_param", "edit_wall_type", "copy_types_from", "elem_set_type", "edit_type"]},
     {"name": "trace", "about": "tracing, plan from a picture",
-     "tools": ["underlay_trace", "plan_from_image"]},
+     "tools": ["underlay_trace", "walls_from_underlay", "plan_from_image"]},
     {"name": "scene", "about": "a described building in one call: levels, rooms, openings, slabs, roofs, frame",
      "tools": ["author_scene", "create_room", "add_room_separator", "edit_zones"]},
     {"name": "view", "about": "select similar, isolate, colour by a property, reset the view",
