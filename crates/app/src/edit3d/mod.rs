@@ -924,6 +924,10 @@ impl Edit3d {
                     Sense::drag(),
                 )
                 .on_hover_cursor(egui::CursorIcon::Grab);
+            let resp = match mep_grips::hint(g) {
+                Some(h) => resp.on_hover_text(h),
+                None => resp,
+            };
             over_handle |= resp.hovered() || resp.dragged();
             if resp.drag_started() && self.drag.is_none() {
                 // Alt / Shift held at the press pick the provider's other drag (e.g. weight)

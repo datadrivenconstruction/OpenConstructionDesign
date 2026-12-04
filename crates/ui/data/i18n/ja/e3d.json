@@ -112,5 +112,8 @@
  "e3d.done.join": "ジオメトリを結合しました",
  "e3d.done.unjoin": "ジオメトリの結合を解除しました",
  "e3d.done.cut": "ジオメトリを切り取りました",
- "cmd.e3d.roof.short": "屋根 3D"
+ "cmd.e3d.roof.short": "屋根 3D",
+ "e3d.grip.mep_stretch": "ドラッグすると最後の区間に沿って長さを伸縮できます。数値を入力すると区間の長さを指定できます。",
+ "e3d.grip.mep_vertex": "ドラッグでこの点を移動します。Ctrlで持ち上げ、数値で距離を指定します。",
+ "e3d.grip.mep_move": "ドラッグで経路全体を移動します。"
 }

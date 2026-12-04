@@ -1667,6 +1667,7 @@ fn arc_points(a: V2, b: V2, bulge: f64) -> Vec<V2> {
 mod check;
 mod edit;
 mod follow;
+mod ends;
 pub use follow::{take_follow_problems, FollowGhost};
 mod manual;
 mod resize;
@@ -1677,6 +1678,7 @@ pub use edit::{
     nearest_dn, run_slope_pct, start_z, with_dn, with_duct_shape, with_elevation, with_material,
     with_length, with_slope, DuctShape,
 };
+pub use ends::{end_heading, with_end_heading};
 pub use check::{MepDeviceRow, MepIssue, MepRunFlow, MepSystemCheck};
 pub(crate) use manual::{migrate as migrate_ports, prune_ports};
 pub use manual::{
@@ -1731,6 +1733,8 @@ mod manual_tests;
 mod tests;
 #[cfg(test)]
 mod follow_tests;
+#[cfg(test)]
+mod ends_tests;
 #[cfg(test)]
 mod autoroute_tests;
 #[cfg(test)]
