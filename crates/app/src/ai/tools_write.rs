@@ -568,7 +568,8 @@ fn new_elem(c: &Core, cat: &str, o: &J) -> Result<NewElem, String> {
                 "top_offset",
                 if o["top_level"].is_null() { STOREY } else { 0.0 },
             )?,
-            rotation: f(o, "rotation", 0.0)?,
+            // degrees, as for comps
+            rotation: f(o, "rotation", 0.0)?.to_radians(),
             structural: o["structural"].as_bool().unwrap_or(true),
             top_at: if o["top_at"].is_null() { None } else { Some(p2(&o["top_at"], "top_at")?) },
         },
@@ -582,7 +583,8 @@ fn new_elem(c: &Core, cat: &str, o: &J) -> Result<NewElem, String> {
             level,
             ctype: type_ref(c, o, "comp_type")?.ok_or("type must name a family type")?,
             at: p3(&o["at"], "at")?,
-            rotation: f(o, "rotation", 0.0)?,
+            // degrees, as place, rotate_elements and elem_set take them
+            rotation: f(o, "rotation", 0.0)?.to_radians(),
             host: match o["host"].as_str() {
                 Some(s) => Some(ElRef::parse(s).map_err(|e| e.0)?),
                 None => None,

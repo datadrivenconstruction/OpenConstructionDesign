@@ -1147,11 +1147,32 @@ fn compile_place_family(
     let mut spec = CompSpec::at(p.level, ctype, p.at.0, p.at.1);
     spec.at = p.at;
     spec.rotation = p.rotation;
+    spec.host = floor_host(cx, p.level, ctype, p.at);
     let ids = push(cx, out, ModelStep::Comps { specs: vec![spec], expect: vec![] })?;
     let id = *ids.first().ok_or_else(|| PlanError("the instance was not placed".into()))?;
     cx.slots.insert(p.slot, id);
     cx.declared.insert(("comp".to_string(), id));
     Ok(())
+}
+
+/// A floor-family piece named without a host stands on the slab under it, not at the level's elevation.
+fn floor_host(cx: &CompileCx<'_>, level: i64, ctype: i64, at: (f64, f64, f64)) -> CompHost {
+    let m = &cx.ed.model;
+    let fam = rows::sql_rows(m, &format!("SELECT family FROM comp_type WHERE id={ctype}"), |r| r.get::<_, i64>(0));
+    let floor = fam.first().and_then(|f| m.family(*f).ok()).is_some_and(|f| f.hosting == ddc_geom::component::Hosting::Floor);
+    if !floor {
+        return CompHost::None;
+    }
+    let p = ddc_geom::v2(at.0, at.1);
+    for id in rows::sql_rows(m, &format!("SELECT id FROM slab WHERE level={level} ORDER BY id"), |r| r.get::<_, i64>(0)) {
+        let Ok(rings) = m.slab_rings(id) else { continue };
+        let rs: Vec<Vec<ddc_geom::V2>> =
+            rings.iter().map(|r| r.iter().map(|q| ddc_geom::v2(q.0, q.1)).collect()).collect();
+        if crate::mass_tools::inside_rings(&rs, p) {
+            return CompHost::Floor(id);
+        }
+    }
+    CompHost::None
 }
 
 /// Keys of a target on the current scratch state; a named element that is gone is a conflict.
@@ -2092,7 +2113,9 @@ pub(super) fn resolve_group(
                         }
                     }
                 };
-                let mut spec = CompSpec::at(*level, id_of(cx.slots, ctype)?, at.0, at.1);
+                let cid = id_of(cx.slots, ctype)?;
+                let host = if matches!(host, CompHost::None) { floor_host(cx, *level, cid, *at) } else { host };
+                let mut spec = CompSpec::at(*level, cid, at.0, at.1);
                 spec.at = *at;
                 spec.rotation = *rotation;
                 spec.host = host;
