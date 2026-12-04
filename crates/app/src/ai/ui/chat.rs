@@ -522,7 +522,7 @@ pub(super) fn dialog(
 /// The talk's scroll area: it keeps to its end, except while a tab just opened is read.
 pub(super) fn talk_area(talk: bool, tabs: &mut super::result_tabs::State) -> egui::ScrollArea {
     let back = tabs.take_back_to_end();
-    let area = egui::ScrollArea::vertical().auto_shrink([false, false]).stick_to_bottom(talk && !tabs.holds());
+    let area = egui::ScrollArea::vertical().auto_shrink([false, false]).stick_to_bottom(talk);
     // what was said after it is followed again
     if back && talk { area.vertical_scroll_offset(1.0e9) } else { area }
 }
