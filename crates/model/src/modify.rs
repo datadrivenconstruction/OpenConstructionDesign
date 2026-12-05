@@ -1669,7 +1669,7 @@ fn drag_joined(db: &Connection, s: &mut Snapshots, joined: &[JoinedEnd], v: P) -
         if len(sub(np, q)) < 1e-3 {
             return Err(Error::Invalid(format!("wall {}: the move would leave it without length", j.wall)));
         }
-        set_end(db, s, j.wall, j.end_b, np)?;
+        drag_end(db, s, j.wall, j.end_b, np)?;
         // the moved wall's own end goes to the same corner, so the L stays closed
         if let Some((h, hb)) = j.corner {
             let hw = wall_row(db, h)?;
@@ -1677,14 +1677,14 @@ fn drag_joined(db: &Connection, s: &mut Snapshots, joined: &[JoinedEnd], v: P) -
             if len(sub(np, other)) < 1e-3 {
                 return Err(Error::Invalid(format!("wall {h}: the move would leave it without length")));
             }
-            set_end(db, s, h, hb, np)?;
+            drag_end(db, s, h, hb, np)?;
         }
     }
     Ok(())
 }
 
 /// Puts one end of a wall at `np`; openings keep their place on the plan.
-fn set_end(db: &Connection, s: &mut Snapshots, wall: i64, end_b: bool, np: P) -> Result<(), Error> {
+fn drag_end(db: &Connection, s: &mut Snapshots, wall: i64, end_b: bool, np: P) -> Result<(), Error> {
     let w = wall_row(db, wall)?;
     save(db, s, Target::Wall(wall))?;
     if end_b {
