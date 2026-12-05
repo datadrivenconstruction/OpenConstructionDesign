@@ -704,6 +704,25 @@ fn auto_sheets_makes_pdf_work_and_glb_needs_no_sheets() {
     assert_eq!(&std::fs::read(&glb).unwrap()[..4], b"glTF");
 }
 
+#[test]
+fn dwg_export_writes_a_layout_per_sheet_and_its_log() {
+    let d = tmp("autodwg");
+    let (proj, _) = fixture(&d);
+    let dwg = d.join("p.dwg");
+    let o = ddc(&["open", s(&proj), "--export", "dwg", s(&dwg)]);
+    assert_eq!(o.status.code(), Some(2), "no sheet without the flag");
+    let o = ddc(&["open", s(&proj), "--export", "dwg", s(&dwg), "--auto-sheets", "--json"]);
+    let out = String::from_utf8_lossy(&o.stdout);
+    assert_eq!(o.status.code(), Some(0), "{out} {}", String::from_utf8_lossy(&o.stderr));
+    assert!(out.contains("model space left empty: 2 sheets"), "{out}");
+    let bytes = std::fs::read(&dwg).unwrap();
+    assert!(bytes.starts_with(b"AC1015"));
+    let (_, rep) = ddc_io::dwg::read_bytes_report(&bytes).unwrap();
+    assert_eq!((rep.failed, rep.crc_mismatches), (0, 0), "{rep:?}");
+    assert_eq!(rep.layouts.len(), 3, "Model and one layout per level: {:?}", rep.layouts);
+    assert!(rep.layouts.iter().any(|l| l.starts_with("A-102")), "{:?}", rep.layouts);
+}
+
 #[cfg(feature = "ai")]
 #[test]
 fn tool_runs_a_catalog_tool_without_a_window() {
