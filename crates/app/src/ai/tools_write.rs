@@ -102,7 +102,7 @@ pub fn target_of(c: &Core, a: &J) -> Result<Targets, String> {
     if let Some(s) = a["set"].as_str() {
         return parse_set(s)
             .map(Targets::Set)
-            .ok_or_else(|| format!("bad set: {}", fmt::text(s)));
+            .ok_or_else(|| format!("bad set: {}; give the set name a result returned, such as s3", fmt::text(s)));
     }
     if let Some(list) = a["refs"].as_array() {
         let mut out = Vec::with_capacity(list.len());
@@ -170,7 +170,7 @@ fn assign_of(
     let val = match v {
         // a length takes metres as a JSON number; a text value stays in project units
         J::Number(n) if query::is_length(&k) => {
-            query::Val::Metres(n.as_f64().ok_or("bad number")?)
+            query::Val::Metres(n.as_f64().ok_or_else(|| format!("bad number for {}: {}; give a finite number of metres", fmt::text(key), n))?)
         }
         J::String(s) => {
             let s = fmt::visible(s);
@@ -777,7 +777,7 @@ pub(super) fn steel_params(v: &J) -> Result<String, String> {
         let s = match v {
             J::String(s) => s.clone(),
             J::Number(_) | J::Bool(_) => v.to_string(),
-            _ => return Err(format!("bad value for {}", fmt::text(k))),
+            _ => return Err(format!("bad value for {}: give a text, number or true/false, not a list or object", fmt::text(k))),
         };
         p.set(k, &s)?;
     }

@@ -1538,9 +1538,9 @@ fn lift_elem(op: &Op, slots: &HashMap<u32, String>) -> Result<(u32, NewElem), St
             let section = match Fs(fields).find("domain").is_some() {
                 true => {
                     let d = Fs(fields).text("domain")?;
-                    let h: f64 = Fs(fields).text("height_mm")?.parse().map_err(|_| "bad height")?;
+                    let h = run_height_mm(&Fs(fields).text("height_mm")?)?;
                     Some(super::plan::RunSection {
-                        domain: ddc_model::MepDomain::parse(&d).ok_or("bad domain")?,
+                        domain: run_domain(&d)?,
                         w: size.to_m(),
                         h: h / 1000.0,
                     })
@@ -1879,6 +1879,21 @@ fn lift_param(
         group: group.clone().unwrap_or_default(),
         guid: None,
         categories,
+    })
+}
+
+/// Section height of a run in millimetres: a positive finite number.
+fn run_height_mm(s: &str) -> Result<f64, String> {
+    match s.trim().parse::<f64>() {
+        Ok(h) if h.is_finite() && h > 0.0 => Ok(h),
+        _ => Err(format!("bad height_mm: {}; give a positive number of millimetres, such as 200", super::fmt::text(s))),
+    }
+}
+
+fn run_domain(s: &str) -> Result<ddc_model::MepDomain, String> {
+    ddc_model::MepDomain::parse(s.trim()).ok_or_else(|| {
+        let all: Vec<&str> = ddc_model::MepDomain::ALL.iter().map(|d| d.name()).collect();
+        format!("bad domain: {}; use one of {}", super::fmt::text(s), all.join(", "))
     })
 }
 
