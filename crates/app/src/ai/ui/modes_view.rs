@@ -452,7 +452,7 @@ fn stepper(ui: &mut Ui, cx: &Cx<'_>, step: BuildStep) {
 fn stepper_in(ui: &mut Ui, cx: &Cx<'_>, step: BuildStep, rtl: bool) -> Vec<egui::Rect> {
     let (th, cat) = (cx.th, cx.cat);
     let at = BuildStep::ALL.iter().position(|s| *s == step).unwrap_or(0);
-    let arrow = if rtl { "\u{2190}" } else { "\u{2192}" };
+    let arrow = "\u{2192}";
     let mut names = Vec::new();
     let strip = |ui: &mut Ui| {
         for (i, s) in BuildStep::ALL.iter().enumerate() {
@@ -467,7 +467,7 @@ fn stepper_in(ui: &mut Ui, cx: &Cx<'_>, step: BuildStep, rtl: bool) -> Vec<egui:
             // whole words: a wrapped row moves a step down, it never splits its number or name
             let keep = |ui: &mut Ui, t: RichText| ui.add(egui::Label::new(t).extend());
             keep(ui, RichText::new(mark).font(th.font(Role::BodyStrong)).color(color));
-            let name = ddc_ui::rtl::display_for(&cat.t(s.key()), rtl).into_owned();
+            let name = cat.t(s.key());
             let r = keep(ui, RichText::new(name).font(th.font(Role::Label)).color(text_color));
             names.push(r.rect);
             if i + 1 < BuildStep::ALL.len() {
@@ -475,7 +475,7 @@ fn stepper_in(ui: &mut Ui, cx: &Cx<'_>, step: BuildStep, rtl: bool) -> Vec<egui:
             }
         }
     };
-    if rtl {
+    if false {
         // one line high, like `horizontal_wrapped`; the rows grow downward when the strip wraps
         let line = egui::vec2(ui.available_width(), ui.spacing().interact_size.y);
         let at_top = egui::Rect::from_min_size(ui.cursor().min, line);
