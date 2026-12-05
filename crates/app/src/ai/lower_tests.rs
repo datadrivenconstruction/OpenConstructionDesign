@@ -85,6 +85,7 @@ fn every_elem() -> Vec<NewElem> {
             offset: -0.2,
             outer: vec![(0.0, 0.0), (6.0, 0.0), (6.0, 4.0)],
             holes: vec![vec![(1.0, 1.0), (2.0, 1.0), (2.0, 2.0)]],
+            slope: Some([1.0, 2.0, 0.05, 0.0]),
         },
         NewElem::Room {
             level: 1,
@@ -136,6 +137,7 @@ fn every_elem() -> Vec<NewElem> {
             slope: Some(30.0),
             edges: vec![Some(30.0), None, Some(30.0), None],
             vault: None,
+            edge_overhangs: vec![],
             eave: None,
         },
         NewElem::Roof {
@@ -152,6 +154,7 @@ fn every_elem() -> Vec<NewElem> {
                 profile: vec![(0.0, 0.0), (1.0, 2.0), (4.0, 3.0), (7.0, 2.0), (8.0, 0.0)],
                 depth: 10.0,
             }),
+            edge_overhangs: vec![],
             eave: None,
         },
         NewElem::Stair {
@@ -853,6 +856,7 @@ fn an_ai_slab_with_a_bad_outline_changes_nothing() {
             offset: 0.0,
             outer: vec![(0.0, 0.0), (6.0, 0.0)],
             holes: vec![],
+            slope: None,
         },
     ]);
     let env = lowered_env(&st);

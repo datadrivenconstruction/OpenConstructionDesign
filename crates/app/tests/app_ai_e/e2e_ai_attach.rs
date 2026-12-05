@@ -134,3 +134,47 @@ fn a_pdf_without_a_scale_asks_for_one() {
     let results = tool_results(&provider);
     assert!(results[0].1 && results[0].0.contains("scale"), "{results:?}");
 }
+
+/// Two lines of one polyline: (0,0)-(10,0) and (10,0)-(10,6), metres.
+fn two_lines() -> attach::AttachData {
+    let dxf = "0\nSECTION\n2\nHEADER\n9\n$INSUNITS\n70\n6\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n\
+0\nLINE\n8\nA-WALL\n10\n0\n20\n0\n11\n10\n21\n0\n\
+0\nLINE\n8\nA-WALL\n10\n10\n20\n0\n11\n10\n21\n6\n0\nENDSEC\n0\nEOF\n";
+    attach::from_bytes("two.dxf", dxf.as_bytes().to_vec(), 9).unwrap()
+}
+
+fn wall_rows(ed: &Editor) -> Vec<(f64, f64, f64, f64)> {
+    let mut st = ed.model.sql().prepare("SELECT ax, ay, bx, by FROM wall ORDER BY id").unwrap();
+    st.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))).unwrap().map(Result::unwrap).collect()
+}
+
+#[test]
+fn walls_from_underlay_follow_the_picked_line_and_its_chain() {
+    let (mut ed, _, _) = editor();
+    let provider = ScriptedProvider::new(script(vec![
+        tool("walls_from_underlay", json!({"title": "Far", "id": 9, "at": [[5.0, 3.0]]})),
+        tool("walls_from_underlay", json!({"title": "Chain", "id": 9, "at": [[10.0, 3.0]], "chain": true})),
+        tool("walls_from_underlay", json!({"title": "One", "id": 9, "at": [[5.0, 0.1]]})),
+    ]));
+    let mut s = start(&mut ed, cfg(provider.clone()));
+    s.set_attachments(vec![Arc::new(two_lines())], vec![]);
+    turn(&mut s, &mut ed, "walls on the lines", Mode::Propose);
+    let r = tool_results(&provider);
+    assert!(r[0].1, "a point far from every line is refused: {r:?}");
+    assert!(!r[1].1, "{r:?}");
+    assert_eq!(parsed(&r[1].0)["changes"]["created"], json!(2), "the chain takes both lines: {r:?}");
+    // as the hand tool: a line under a wall of the draft is refused, never doubled
+    assert!(r[2].1 && r[2].0.contains("already under wall"), "{r:?}");
+    assert_eq!(count(&ed.model, "wall"), 0, "nothing reaches the model before Apply");
+    apply_and_check(&mut s, &mut ed);
+    let w = wall_rows(&ed);
+    assert_eq!(w.len(), 2, "{w:?}");
+    let on = |a: (f64, f64), b: (f64, f64)| {
+        w.iter().any(|r| {
+            let d = |p: (f64, f64), q: (f64, f64)| (p.0 - q.0).abs() < 0.02 && (p.1 - q.1).abs() < 0.02;
+            (d((r.0, r.1), a) && d((r.2, r.3), b)) || (d((r.0, r.1), b) && d((r.2, r.3), a))
+        })
+    };
+    assert!(on((0.0, 0.0), (10.0, 0.0)), "{w:?}");
+    assert!(on((10.0, 0.0), (10.0, 6.0)), "{w:?}");
+}

@@ -66,6 +66,7 @@ pub const HANDLERS: [(&str, Handler); 63] = [
     ("replace_type", replace_type),
     ("create_elements", create_elements),
     (ddc_ai::catalog::UNDERLAY_TRACE, super::attach::underlay_trace),
+    (ddc_ai::catalog::WALLS_FROM_UNDERLAY, super::underlay_walls::walls_from_underlay),
     (ddc_ai::catalog::PLAN_FROM_IMAGE, super::plan_read::plan_from_image),
     ("delete_elements", delete_elements),
     ("create_type", create_type),
@@ -536,6 +537,36 @@ fn wall_height(c: &Core, level: i64, base_offset: f64) -> f64 {
     if h.is_finite() && h > 0.01 { h } else { STOREY }
 }
 
+/// A per-edge list of numbers or nulls (`edges` degrees, `edge_overhangs` metres); absent is empty.
+fn slope_list(v: &J, name: &str, unit: &str) -> Result<Vec<Option<f64>>, String> {
+    match v {
+        J::Null => Ok(vec![]),
+        J::Array(a) => a
+            .iter()
+            .map(|x| match x {
+                J::Null => Ok(None),
+                x => x.as_f64().filter(|d| d.is_finite()).map(Some).ok_or_else(|| format!("{name} holds {unit} or null")),
+            })
+            .collect(),
+        _ => Err(format!("{name} is a list with one entry per ring edge: {unit} or null")),
+    }
+}
+
+/// A new slab's `slope`: `[x, y, rise per m in x, rise per m in y]` (what `update_elements` sets
+/// on a floor), none or null for flat. The model refuses what it refuses for the slope field.
+fn slab_slope(v: &J) -> Result<Option<[f64; 4]>, String> {
+    if v.is_null() {
+        return Ok(None);
+    }
+    let bad = || "slope must be [x, y, rise per m in x, rise per m in y]".to_string();
+    let a = v.as_array().filter(|a| a.len() == 4).ok_or_else(bad)?;
+    let mut out = [0.0; 4];
+    for (k, x) in a.iter().enumerate() {
+        out[k] = x.as_f64().filter(|n| n.is_finite()).ok_or_else(bad)?;
+    }
+    Ok(Some(out))
+}
+
 fn new_elem(c: &Core, cat: &str, o: &J) -> Result<NewElem, String> {
     let dl = c.view.level;
     let level = level_of(c, o, "level", dl)?;
@@ -578,6 +609,7 @@ fn new_elem(c: &Core, cat: &str, o: &J) -> Result<NewElem, String> {
             offset: f(o, "offset", 0.0)?,
             outer: ring(&o["outer"], "outer")?,
             holes: rings(&o["holes"])?,
+            slope: slab_slope(&o["slope"])?,
         },
         "room" => NewElem::Room {
             level,
@@ -617,19 +649,40 @@ fn new_elem(c: &Core, cat: &str, o: &J) -> Result<NewElem, String> {
             a: p3(&o["a"], "a")?,
             b: p3(&o["b"], "b")?,
         },
-        "comp" => NewElem::Comp {
-            level,
-            ctype: type_ref(c, o, "comp_type")?.ok_or("type must name a family type: a comp_type ref or its name (list_types)")?,
-            at: p3(&o["at"], "at")?,
-            // degrees, as place, rotate_elements and elem_set take them
-            rotation: f(o, "rotation", 0.0)?.to_radians(),
-            host: match o["host"].as_str() {
+        "comp" => {
+            let host = match o["host"].as_str() {
                 Some(s) => Some(ElRef::parse(s).map_err(|e| e.0)?),
                 None => None,
-            },
-            scale: f(o, "scale", 1.0)?,
-            min_clear: f(o, "min_clear", 0.0)?,
-        },
+            };
+            let mut at = p3(&o["at"], "at")?;
+            // degrees, as place, rotate_elements and elem_set take them
+            let mut rotation = f(o, "rotation", 0.0)?.to_radians();
+            // the face of the host wall, as the hand tool sets it: the back to the wall
+            if !o["side"].is_null() {
+                let right = match o["side"].as_str() {
+                    Some("left") => false,
+                    Some("right") => true,
+                    _ => return Err("side is left or right: the face of the wall seen along it, from its first point to its second".into()),
+                };
+                let wall = match &host {
+                    Some(ElRef { cat, id: plan::IdOrNew::Id(w) }) if cat == "wall" => *w,
+                    _ => return Err("side needs host \"wall:<id>\" of a wall that is already in the model (create the wall first, then place)".into()),
+                };
+                let (y, rot) = crate::tools::component::wall_face(&c.ed, wall, right)
+                    .ok_or_else(|| format!("no wall {wall} on this level to take a side of"))?;
+                at.1 += y;
+                rotation += rot;
+            }
+            NewElem::Comp {
+                level,
+                ctype: type_ref(c, o, "comp_type")?.ok_or("type must name a family type")?,
+                at,
+                rotation,
+                host,
+                scale: f(o, "scale", 1.0)?,
+                min_clear: f(o, "min_clear", 0.0)?,
+            }
+        }
         "ceiling" => NewElem::Ceiling {
             level,
             stype: type_ref(c, o, "slab_type")?,
@@ -651,7 +704,8 @@ fn new_elem(c: &Core, cat: &str, o: &J) -> Result<NewElem, String> {
                         .ok_or("slope must be a number")?,
                 ),
             },
-            edges: vec![],
+            edges: slope_list(&o["edges"], "edges", "degrees")?,
+            edge_overhangs: slope_list(&o["edge_overhangs"], "edge_overhangs", "metres")?,
             vault: match &o["vault"] {
                 J::Null => None,
                 v => Some(super::lower::lift_vault(v)?),

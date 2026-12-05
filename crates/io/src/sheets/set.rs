@@ -1546,7 +1546,8 @@ mod tests {
         // 1:50 — concrete hatching and a heavy section line; 1:200 — solid section fill
         let fills =
             |p: &crate::pdf::import::PageDrawing| p.shapes.iter().filter(|s| s.fill).count();
-        assert_eq!(fills(&p1), 0);
+        // the one fill of the plan page is its north arrow
+        assert_eq!(fills(&p1), 1);
         assert!(fills(&p2) >= 4, "{}", fills(&p2));
         let widths: Vec<f64> = p1
             .shapes

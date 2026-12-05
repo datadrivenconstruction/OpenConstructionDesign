@@ -362,9 +362,9 @@ pub fn attachments_read(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, S
 }
 
 /// Walls traced from an attached drawing go into the draft as one create item.
-pub fn underlay_trace(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
-    use ddc_io::drawing_model::{propose_walls, wall_types, Memory, ProposeOptions, Underlay};
-    let f = shared(c, id_of(a)?)?;
+/// The lines of a shared dxf, dwg or pdf page as an underlay (metres).
+pub(super) fn load_underlay(f: &AttachData, a: &J) -> Result<ddc_io::drawing_model::Underlay, String> {
+    use ddc_io::drawing_model::Underlay;
     let bytes = f.bytes.clone().filter(|_| f.kind.is_drawing()).ok_or("only a dxf, dwg or pdf attachment can be traced")?;
     let u = match f.kind {
         Kind::Dxf => {
@@ -392,6 +392,13 @@ pub fn underlay_trace(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Stri
             Underlay::from_pdf(&pg, &opt).map_err(|e| e.to_string())?
         }
     };
+    Ok(u)
+}
+
+pub fn underlay_trace(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
+    use ddc_io::drawing_model::{propose_walls, wall_types, Memory, ProposeOptions};
+    let f = shared(c, id_of(a)?)?;
+    let u = load_underlay(&f, a)?;
     let types = wall_types(&c.ed.model).map_err(|e| e.to_string())?;
     let wp = propose_walls(&u, &types, &ProposeOptions::default(), &Memory::default());
     let min = a["min_confidence"].as_f64().unwrap_or(0.5).clamp(0.0, 1.0);

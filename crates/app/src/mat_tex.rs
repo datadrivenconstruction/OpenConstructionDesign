@@ -30,9 +30,34 @@ pub struct Layers {
     /// Wall type layers drawn with their library look (finishes keep their shaded colour).
     wall_look: HashMap<(i64, usize), u8>,
     /// Layer stacks of slabs, ceilings and roofs, top first: thickness and texture layer.
-    stack: HashMap<(&'static str, i64), Vec<(f32, Option<u8>)>>,
+    stack: HashMap<(&'static str, i64), Vec<(f32, Face)>>,
     /// Wall types with at least one textured layer.
     wall_types: HashSet<i64>,
+}
+
+/// How one layer of a slab, ceiling or roof type is drawn.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Face {
+    /// The element's own tag.
+    Plain,
+    /// A texture layer.
+    Tex(u8),
+    /// The colour tag of the layer's material.
+    Rgb(u32),
+}
+
+/// What a typed layer is drawn with, before the texture layers have their numbers.
+enum Pick {
+    Plain,
+    Slot(u8),
+    Look(String),
+    Rgb(u32),
+}
+
+/// The colour of a material by name, when it has one (sRGB).
+fn material_rgb(ed: &Editor, name: &str) -> Option<[u8; 3]> {
+    let c = ed.model.material(name).ok()?.spec.color?;
+    Some([(c >> 16) as u8, (c >> 8) as u8, c as u8])
 }
 
 impl Layers {
@@ -67,7 +92,16 @@ impl Layers {
         let st = self.stack.get(&(table, id))?;
         let tags: Vec<(f32, u32)> = st
             .iter()
-            .map(|&(t, l)| (t, l.map_or(tag, |l| texture::with_layer(tag, l))))
+            .map(|&(t, l)| {
+                (
+                    t,
+                    match l {
+                        Face::Plain => tag,
+                        Face::Tex(l) => texture::with_layer(tag, l),
+                        Face::Rgb(c) => c,
+                    },
+                )
+            })
             .collect();
         let thickest = tags
             .iter()
@@ -508,6 +542,28 @@ pub fn layers(ed: &Editor) -> Rc<Layers> {
         }
         *n += 1;
     }
+    // layers of slab, ceiling and roof types: a texture, else the colour of the layer's material
+    let mut typed_rows: Vec<((&'static str, i64), f32, Pick)> = vec![];
+    for (table, id, material, thickness) in ed.model.typed_layers().unwrap_or_default() {
+        let Some(table) = static_table(&table) else { continue };
+        let resolved_look = ed.model.material_look(&material).ok().flatten();
+        let textured = resolved_look.as_ref().is_some_and(|r| !r.look.texture.is_empty());
+        let pick = if let Some(&l) = by_name.get(material.as_str()) {
+            Pick::Slot(l)
+        } else if let Some(t) = look(&material).filter(|_| textured && crate::editor::opening_fill::finish_rgb(&material).is_none()) {
+            let k = t.key();
+            uses.entry(k.clone()).or_insert((t, 0)).1 += 1;
+            Pick::Look(k)
+        } else if let Some(c) = material_rgb(ed, &material)
+            .or_else(|| resolved_look.as_ref().map(|r| [(r.rgb >> 16) as u8, (r.rgb >> 8) as u8, r.rgb as u8]))
+            .or_else(|| crate::editor::opening_fill::finish_rgb(&material))
+        {
+            Pick::Rgb(ddc_render::tag_rgb(c, false))
+        } else {
+            Pick::Plain
+        };
+        typed_rows.push(((table, id), thickness as f32, pick));
+    }
     let mut order: Vec<(String, LookTex, usize)> = uses.into_iter().map(|(k, (t, n))| (k, t, n)).collect();
     order.sort_by(|a, b| b.2.cmp(&a.2).then_with(|| a.0.cmp(&b.0)));
     order.truncate(MAX_LAYERS - slots.len());
@@ -535,21 +591,20 @@ pub fn layers(ed: &Editor) -> Rc<Layers> {
             }
         }
     }
-    // stacks split by slot textures only; a look textures the element whole
-    let mut stacks: HashMap<(&'static str, i64), Vec<(f32, Option<u8>)>> = HashMap::new();
-    let typed = if slots.is_empty() { vec![] } else { ed.model.typed_layers().unwrap_or_default() };
-    for (table, id, material, thickness) in typed {
-        if let Some(table) = static_table(&table) {
-            stacks
-                .entry((table, id))
-                .or_default()
-                .push((thickness as f32, by_name.get(material.as_str()).copied()));
-        }
+    let mut stacks: HashMap<(&'static str, i64), Vec<(f32, Face)>> = HashMap::new();
+    for (at, thickness, pick) in typed_rows {
+        let face = match pick {
+            Pick::Slot(l) => Face::Tex(l),
+            Pick::Look(k) => index.get(&k).map_or(Face::Plain, |&l| Face::Tex(l)),
+            Pick::Rgb(c) => Face::Rgb(c),
+            Pick::Plain => Face::Plain,
+        };
+        stacks.entry(at).or_default().push((thickness, face));
     }
-    // one layer is the plain element texture; untextured stacks need no splitting
+    // one layer is the plain element texture; stacks without a texture or colour need no splitting
     out.stack = stacks
         .into_iter()
-        .filter(|(_, v)| v.len() > 1 && v.iter().any(|l| l.1.is_some()))
+        .filter(|(_, v)| v.len() > 1 && v.iter().any(|l| l.1 != Face::Plain))
         .collect();
     let out = Rc::new(out);
     let (srcs, all) = (Rc::new(srcs), Rc::new(all));
@@ -682,5 +737,43 @@ mod tests {
         assert_ne!(lawn.rgba, plain.rgba);
         assert_eq!(slot_tint(&ed, &row("Lawn")), Some([0x3C, 0x9A, 0x3C]));
         assert_eq!(slot_tint(&ed, &row("Plain")), None);
+    }
+    #[test]
+    fn the_layers_of_a_slab_type_keep_the_colours_of_their_materials() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let spec = |name: &str, color| ddc_model::MaterialSpec {
+            name: name.into(),
+            color,
+            hatch: "none".into(),
+            density: None,
+            conductivity: None,
+            specific_heat: None,
+            note: String::new(),
+        };
+        ed.model.add_material(&spec("Qxa", Some(0x2060C0))).unwrap();
+        ed.model.add_material(&spec("Qxb", Some(0xC04020))).unwrap();
+        let st = ed
+            .model
+            .add_slab_type(
+                "Two",
+                &[ddc_model::LayerSpec { material: "Qxa".into(), thickness: 0.05 }, ddc_model::LayerSpec { material: "Qxb".into(), thickness: 0.2 }],
+            )
+            .unwrap();
+        let ring = vec![(0.0, 0.0), (4.0, 0.0), (4.0, 4.0), (0.0, 4.0)];
+        let id = ed
+            .model
+            .add_slab(&ddc_model::SlabSpec { level: ed.level, slab_type: st, offset: 0.0, outer: ring, holes: vec![] })
+            .unwrap();
+        ed.reload().unwrap();
+        let l = layers(&ed);
+        let st = l.stack.get(&("slab", id)).expect("coloured layers split the slab");
+        // each layer keeps the look of its own material: its texture slot, else its colour
+        let faces: Vec<Face> = st.iter().map(|x| x.1).collect();
+        assert_eq!(faces.len(), 2, "{faces:?}");
+        assert!(faces.iter().all(|f| *f != Face::Plain) && faces[0] != faces[1], "{faces:?}");
+        let colour = |c: [u8; 3]| Face::Rgb(ddc_render::tag_rgb(c, false));
+        for (f, c) in faces.iter().zip([[0x20, 0x60, 0xC0], [0xC0, 0x40, 0x20]]) {
+            assert!(matches!(f, Face::Tex(_)) || *f == colour(c), "{faces:?}");
+        }
     }
 }

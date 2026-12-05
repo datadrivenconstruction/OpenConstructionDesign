@@ -30,6 +30,18 @@ const NOTE_CSS = "position:absolute;inset:auto 16px 16px 16px;padding:12px;backg
 let wasmReady = null;
 let seq = 0;
 
+const NO_WEBGL2 = "This browser cannot draw the 3D view: WebGL2 is off or not available. Turn on hardware acceleration in the browser settings, update the browser or the graphics driver, or open the project in the desktop editor.";
+
+/** True only when the browser answers that it has no WebGL2 (a stand-in page that cannot tell passes). */
+function noWebgl2() {
+  try {
+    const c = document.createElement("canvas");
+    return typeof c.getContext === "function" && !c.getContext("webgl2");
+  } catch {
+    return false;
+  }
+}
+
 function bytesOf(b) {
   if (b instanceof Uint8Array) return b;
   if (b instanceof ArrayBuffer) return new Uint8Array(b);
@@ -114,6 +126,14 @@ export async function mount(element, host) {
   const post = (msg, transfer) => host.post({ bridge: BRIDGE, ...msg }, transfer);
   // first message, before the wasm loads: the host may refuse at once
   post({ type: "ready", versions: [BRIDGE], editor: { name: NAME, version: VERSION } });
+  if (noWebgl2()) {
+    const note = document.createElement("div");
+    note.setAttribute("role", "alert");
+    note.style.cssText = NOTE_CSS;
+    note.textContent = NO_WEBGL2;
+    element.appendChild(note);
+    throw new Error(NO_WEBGL2);
+  }
   wasmReady ??= init({ module_or_path: new URL("./ddc_web_editor_bg.wasm", import.meta.url) });
   await wasmReady;
 

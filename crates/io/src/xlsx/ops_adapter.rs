@@ -79,6 +79,7 @@ pub fn edit_name(e: &Edit) -> &'static str {
         Edit::Roof { .. } => "roof",
         Edit::SlabBoundary { .. } => "slab_boundary",
         Edit::NewSlab(_) => "new_slab",
+        Edit::SlabSlope { .. } => "slab_slope",
         Edit::CurtainProps { .. } => "curtain_props",
         Edit::NewCurtain(_) => "new_curtain",
         Edit::DeleteCurtain(_) => "delete_curtain",
@@ -373,6 +374,7 @@ fn map_edit(e: &Edit, slot: &mut u32) -> Result<(&'static str, Vec<Op>), String>
         ),
         // the op set has no slab type layers yet: refused here, the batch path applies it
         Edit::SlabType { .. } => return Err("slab type layers have no op equivalent".into()),
+        Edit::SlabSlope { .. } => return Err("slab slope has no wire form".into()),
         Edit::Material { .. } => return Err("material edits have no op equivalent".into()),
         Edit::Wall { id, spec, bulge } => {
             ("walls", vec![set(Cat::Wall, *id, wall_fields(spec, *bulge))])

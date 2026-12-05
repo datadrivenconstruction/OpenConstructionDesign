@@ -220,6 +220,7 @@ fn an_l_hip_opened_at_a_valley_corner_reaches_the_model_piece_by_piece() {
             slope: Some(q.slope),
             edges: q.edges.clone(),
             vault: None,
+            edge_overhangs: vec![],
             eave: q.eave,
         })
         .collect();
