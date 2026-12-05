@@ -577,7 +577,8 @@ Details and other platforms: [docs/BUILDING.md](docs/BUILDING.md).
 - The AI assistant can make mistakes; always read the preview and diff. Small local models
   handle only simple requests.
 - The structural solver is a library and is not yet exposed in the editor.
-- The project file format is not frozen; keep an IFC export for long-term storage.
+- The project file format has a version: older files always open, and a copy can be saved for
+  release 1.6 or 1.7 ([formats](docs/user/formats.md)). Keep an IFC export for long-term storage.
 - Very large models can be slow.
 
 ## Documentation
@@ -587,7 +588,8 @@ Details and other platforms: [docs/BUILDING.md](docs/BUILDING.md).
 | [Getting started](docs/user/getting-started.md) | First model, files, saving |
 | [AI assistant](docs/user/ai-assistant.md) | Providers, preview, Apply |
 | [Video and frames](docs/user/video-and-frames.md) | Stills, interface shots and build-up animation |
-| [Formats](docs/user/formats.md) | Supported formats and IFC round trip |
+| [Formats](docs/user/formats.md) | Supported formats, IFC round trip, project format versions |
+| [Moving from `.rvt` projects](docs/migrate-from-rvt.md) | Concept map and import paths (IFC, DWG/DXF, families through IFC) |
 | [Families](docs/user/families.md) | Parametric families |
 | [User guide](docs/USER_GUIDE.md) | Core workflows and shortcuts |
 | [Architecture](docs/ARCHITECTURE.md) | Crates, data flow, journal, AI contract |

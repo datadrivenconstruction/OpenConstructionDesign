@@ -89,6 +89,8 @@ mod changes;
 pub mod checks;
 mod clip;
 mod compare;
+/// Saving a copy for an earlier release, and the report of what it leaves out.
+pub mod compat;
 mod reveal_order;
 mod compare_keys;
 mod comp_export;

@@ -39,6 +39,9 @@ pub enum Format {
     Pdf,
     /// Binary glTF of the model-level bodies.
     Glb,
+    /// The project in the format of an earlier release (`ddc:1.6`); what that release has no
+    /// place for is listed as warnings.
+    Ddc(&'static ddc_model::compat::Release),
 }
 
 impl Format {
@@ -48,6 +51,12 @@ impl Format {
             Some((b, u)) => (b.to_string(), Some(u.to_string())),
             None => (low.clone(), None),
         };
+        if base == "ddc" {
+            let names: Vec<&str> = ddc_model::compat::RELEASES.iter().map(|r| r.name).collect();
+            let want = || format!("'{s}': name the release to save for, e.g. ddc:{}", names.join(" or ddc:"));
+            let r = unit_text.as_deref().ok_or_else(want)?;
+            return ddc_model::compat::release(r).map(Self::Ddc).ok_or_else(want);
+        }
         if base == "3mf" {
             let u = match &unit_text {
                 None => Unit::default(),
@@ -83,7 +92,7 @@ impl Format {
             "pdf" => Ok(Self::Pdf),
             "glb" => Ok(Self::Glb),
             o => Err(format!(
-                "unknown export format '{o}': expected ifc, ifc2x3, ifc4, ifc4x3, xlsx, estimate, cobie, csv, stl, obj, step, step242, 3mf, svg, pdf or glb{}",
+                "unknown export format '{o}': expected ifc, ifc2x3, ifc4, ifc4x3, xlsx, estimate, cobie, csv, stl, obj, step, step242, 3mf, svg, pdf, glb or ddc:<release>{}",
                 if cfg!(feature = "dxf-export") { " or dxf" } else { "" }
             )),
         }
@@ -105,6 +114,7 @@ impl Format {
             Self::Svg => "svg",
             Self::Pdf => "pdf",
             Self::Glb => "glb",
+            Self::Ddc(_) => "ddc",
         }
     }
 }
@@ -192,6 +202,7 @@ pub fn write_from(
                 std::fs::write(&tmp, text).map_err(|e| e.to_string())?;
                 Ok(warns)
             }
+            Format::Ddc(r) => m.save_for_release(&tmp, r.name).map(|rep| rep.lines()).map_err(|e| e.to_string()),
             Format::Xlsx => ddc_io::xlsx::export_xlsx(m, &tmp).map(|_| vec![]),
             Format::Estimate => ddc_io::takeoff::write_estimate_xlsx(m, &tmp).map(|_| vec![]),
             Format::Cobie => ddc_io::cobie::write_cobie_xlsx(m, &tmp).map(|_| vec![]),
