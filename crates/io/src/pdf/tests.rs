@@ -333,10 +333,11 @@ struct Extracted {
 fn extract(pdf: &[u8]) -> Extracted {
     let st = streams(pdf);
     let utf = |d: &Vec<u8>| String::from_utf8_lossy(d).into_owned();
+    // every font has a ToUnicode CMap, also one that draws nothing here (no bfchar): /F<n> is its index
     let maps: Vec<std::collections::HashMap<u16, String>> = st
         .iter()
         .map(utf)
-        .filter(|s| s.contains("beginbfchar"))
+        .filter(|s| s.contains("begincmap"))
         .map(|cmap| {
             let mut m = std::collections::HashMap::new();
             for l in cmap.lines() {
