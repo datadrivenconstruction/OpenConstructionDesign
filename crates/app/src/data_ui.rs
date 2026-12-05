@@ -862,12 +862,11 @@ mod tests {
         assert_eq!((s.base, s.north_deg, s.scale), ((691_000.0, 5_335_000.0, 520.0), 20.0, 0.9996));
         assert_eq!((s.crs_code.as_str(), s.crs_name.as_str()), ("EPSG:32632", "WGS 84 / UTM zone 32N"));
         // the model refuses what the tool refuses: a scale of zero, a code without an authority
-        let mut bad = b.clone();
-        bad.site.scale = 0.0;
-        assert!(!save_info(&mut a, &bad));
-        let mut bad = b.clone();
-        bad.site.crs_code = "32632".into();
-        assert!(!save_info(&mut a, &bad));
+        let good = b.site.clone();
+        b.site.scale = 0.0;
+        assert!(!save_info(&mut a, &b));
+        b.site = SiteProps { crs_code: "32632".into(), ..good };
+        assert!(!save_info(&mut a, &b));
         assert_eq!(a.ed.model.site().unwrap(), s);
         a.ed.undo();
         assert_eq!(a.ed.model.site().unwrap(), SiteProps::default());
