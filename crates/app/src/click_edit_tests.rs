@@ -294,7 +294,6 @@ fn a_thousand_selected_walls_change_as_one_step_within_budget() {
     let steps = set_steps(&ed.model, &items, "height", "3.3");
     let n = run(&mut ed, steps).unwrap();
     let write = t1.elapsed();
-    eprintln!("click_edit 1000 walls: read {read:?}, write {write:?}");
     assert_eq!(n, 1000);
     assert_eq!(ed.undo_len(), undo + 1, "one undo step for the thousand");
     let high: i64 = ed.model.sql().query_row("SELECT count(*) FROM wall WHERE abs(height-3.3)<1e-9", [], |r| r.get(0)).unwrap();
