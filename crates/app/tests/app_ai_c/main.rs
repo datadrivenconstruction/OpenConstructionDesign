@@ -18,5 +18,6 @@ mod e2e_ai_block;
 mod e2e_ai_datacenter;
 mod e2e_ai_geo_g4;
 mod e2e_ai_scenarios;
+mod e2e_edit_cases;
 mod e2e_mep_us_gate;
 mod e2e_uq;
