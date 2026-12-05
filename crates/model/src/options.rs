@@ -43,6 +43,7 @@ pub struct AcceptReport {
 }
 
 pub(crate) fn migrate(db: &Connection) -> Result<(), Error> {
+    db.execute_batch(crate::gid_gen::TABLE)?;
     db.execute_batch(
         "CREATE TABLE IF NOT EXISTS design_option_set(
             id INTEGER PRIMARY KEY, name TEXT NOT NULL);
