@@ -54,8 +54,8 @@ fn invalid<T>(m: impl Into<String>) -> Result<T, Error> {
     Err(Error::Invalid(m.into()))
 }
 
-fn geom<E: std::fmt::Display>(what: &'static str) -> impl Fn(E) -> Error {
-    move |e| Error::Geom(format!("{what}: {e}"))
+fn geom<E: std::fmt::Debug>(what: &'static str) -> impl Fn(E) -> Error {
+    move |e| Error::Geom(format!("{what}: {e:?}"))
 }
 
 fn ids(db: &Connection, sql: &str, arg: i64) -> Result<Vec<i64>, Error> {
