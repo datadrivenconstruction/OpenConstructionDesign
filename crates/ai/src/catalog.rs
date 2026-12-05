@@ -3162,10 +3162,10 @@ mod tests {
             "edit_level",
             "delete_level",
             "set_value_source",
-            // a material change replaces the look of what is there
-            "set_material",
             // a roof preset replaces the slopes the roof had
             "edit_roof",
+            // a material change replaces the look of what is there
+            "set_material",
             // a parameter or type change replaces the value that was there
             "elem_set",
             "elem_set_type",
@@ -3826,8 +3826,8 @@ mod tests {
         let reads = catalog().iter().filter(|s| s.access == Access::Read).count();
         let names: HashSet<_> = catalog().iter().map(|s| s.name).collect();
         assert_eq!(names.len(), catalog().len(), "duplicate tool name");
-        assert_eq!((reads, catalog().len() - reads), (66, 98));
-        assert_eq!(catalog().len(), 164);
+        assert_eq!((reads, catalog().len() - reads), (66, 99));
+        assert_eq!(catalog().len(), 165);
     }
 
     #[test]
