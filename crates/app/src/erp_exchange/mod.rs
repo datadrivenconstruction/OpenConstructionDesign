@@ -562,45 +562,16 @@ pub fn allowed(a: &EditorApp) -> bool {
     cfg!(feature = "link") && a.prefs.erp_link
 }
 
-/// Palette and ribbon offer the command only while it is allowed.
-fn offer(a: &mut EditorApp) {
-    let on = allowed(a);
-    if let Some(av) = &mut a.sh.ribbon.available {
-        if on && !av.contains(CMD) {
-            av.insert(CMD.to_string());
-        } else if !on {
-            av.remove(CMD);
-        }
-    }
-}
-
 fn open(a: &mut EditorApp) {
-    if !allowed(a) {
-        let c = &a.sh.cat;
-        a.ed.status = Some(c.tf("erp.consent.later", &[("setting", &c.t("erp.settings"))]));
-        return;
-    }
     a.erp_exchange.open = true;
 }
 
 pub fn register(a: &mut EditorApp) {
     a.register_command(CMD, open);
-    offer(a);
 }
 
 pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
-    offer(a);
     let mut s = std::mem::take(&mut a.erp_exchange);
-    if !allowed(a) {
-        // the link went off: the window closes and the views lose our colours
-        s.open = false;
-        if s.tint || s.only {
-            (s.tint, s.only) = (false, false);
-            retint(a, &mut s);
-        }
-        a.erp_exchange = s;
-        return;
-    }
     watch_model(a, &mut s);
     let stamp = s.stamp;
     poll(&mut s, ctx);
