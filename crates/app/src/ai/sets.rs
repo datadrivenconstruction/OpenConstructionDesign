@@ -72,7 +72,7 @@ pub fn norm_cat(w: &str) -> Option<&'static str> {
         "slab" => "floor",
         "col" => "column",
         "curtain_wall" => "curtain",
-        "mep_run" => "mep",
+        "mep_run" | "tray" | "cable_tray" | "conduit" => "mep",
         "mesh" | "imported" => "imported",
         "shaft" | "shafts" => "shaft",
         "grid" | "grids" => "grid",

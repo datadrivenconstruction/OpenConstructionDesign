@@ -83,5 +83,7 @@
  "api.cmd.route_mep": "Ein verlegtes Netz von einer Quelle zu Zielen planen",
  "api.cmd.supply_fixtures": "Wasser und Abwasser zu jeder Sanitärausstattung planen",
  "api.cmd.power_devices": "Stromkreise planen, die Geräte aus einem Verteiler versorgen",
- "api.cmd.panel_schedule": "Stromkreise eines Verteilers"
+ "api.cmd.panel_schedule": "Stromkreise eines Verteilers",
+ "api.cmd.compute_loads": "Heiz- und Kühllasten je Raum und Zone",
+ "api.cmd.list_connectors": "Anschlüsse platzierter Bauteile"
 }

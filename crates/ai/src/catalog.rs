@@ -2126,8 +2126,27 @@ fn place_fixtures() -> Schema {
             "items",
             desc(
                 "Library family and type, at [x, y] or [x, y, z] in metres (z default the level), rotation_deg, optional system ref mep_system:3 to connect to, optional flow",
-                arr_max(map(), 200),
+                arr_max(fixture_item(), 200),
             ),
+        ),
+    ])
+}
+
+fn fixture_item() -> Schema {
+    obj(vec![
+        ("family", str_()),
+        ("type", opt(str_())),
+        ("at", arr_max(num(), 3)),
+        ("level", opt(int())),
+        ("rotation_deg", opt(desc("Ignored on a wall: a wall-hosted fixture faces away from the wall", num()))),
+        ("system", opt(str_())),
+        ("flow", opt(num())),
+        (
+            "host",
+            opt(desc(
+                "Wall-hosted families (WC, Washbasin, Urinal, Radiator, Socket Outlet, Light Switch, Distribution Board): wall:12, or auto (default) for the nearest wall within 1 m of at; at is then snapped to the face on its side",
+                str_(),
+            )),
         ),
     ])
 }
@@ -2220,6 +2239,18 @@ fn check_connections() -> Schema {
     ));
     v.push(("params", opt(desc("Params of the proposed connection, as connect_members takes them", map()))));
     obj(v)
+}
+
+fn list_connectors() -> Schema {
+    obj(vec![("elems", desc("Placed components, comp:12", arr_max(str_(), 50)))])
+}
+
+fn compute_loads() -> Schema {
+    obj(vec![
+        ("rooms", opt(desc("Only these rooms, room:3; default every room", arr_max(str_(), 500)))),
+        ("zone", opt(desc("Only the rooms of this zone, zone:2", str_()))),
+        ("level", opt(desc("Only the rooms of this level id", int()))),
+    ])
 }
 
 fn panel_schedule() -> Schema {
@@ -2472,13 +2503,15 @@ static CATALOG: &[ToolSpec] = &[
         deliver_project,
     )
     .at_version(6),
-    propose("place_fixtures", "Plan: place fixtures and devices from the library (WC, Washbasin, Bathtub, Sink, Radiator, Supply Diffuser, Exhaust Grille, Ceiling Light, Socket Outlet, Light Switch, Distribution Board, Air Handling Unit) with their connectors. Replies with the new comp refs.", place_fixtures),
+    propose("place_fixtures", "Plan: place fixtures and devices from the library (WC, Washbasin, Bathtub, Sink, Radiator, Supply Diffuser, Exhaust Grille, Ceiling Light, Socket Outlet, Light Switch, Distribution Board, Air Handling Unit) with their connectors; wall-hosted ones stand on the nearest wall or on host. Replies with the new comp refs.", place_fixtures).at_version(2),
     propose("route_mep", "Plan: route a whole network from a source to target connectors. The router keeps clear of structure and other runs, cuts sleeves and slab holes, gives drains their fall, sizes every piece by flow and adds the fittings. Replies with the metrics of three variants. State the intent: never hand-place points. Air ducts: friction_pa_m sizes by equal friction and the metrics carry the critical path loss.", route_mep).at_version(3),
     propose("supply_fixtures", "Plan: cold water, hot water and waste from a riser group to every plumbing fixture of a level or room, as one item.", supply_fixtures),
     propose("power_devices", "Plan: feed devices (sockets, lights, switches) from a panel: conduits routed, devices grouped into circuits within the breaker, voltage drop checked. Replies with the circuits.", power_devices),
     read("suggest_connections", "Typed connections for members (any material: steel, timber, concrete, mixed), the selection or a level: topology (base, embedded, bearing, end_to_face, hanger, end_to_end, crossing, bracing), the family and params connect_members takes, and the reason. Monolithic concrete nodes come with type null and say why.", suggest_connections),
     read("check_connections", "Rule findings of placed connections (ids, a level or all) or of one proposed connection (type, members, params): bolt and fastener spacing, end and edge distances (EN 1993-1-8, EN 1995-1-1, concrete minimums), plate thickness against fastener size and clashes, each with rule, severity, part and a hint to fix it. Geometry only, no force check.", check_connections),
     propose("mate_connectors", MATE_CONNECTORS_HELP, mate_connectors).plan_item().with_effect(Effect::Overwrites),
+    read("compute_loads", "Heating and cooling loads of the rooms of any model, drawn or imported, per room and per zone with totals: transmission by facade, windows, roof and ground, infiltration, solar, people, lighting, equipment, outdoor and supply air. Inputs are each room's people, lighting_w_m2, equipment_w_m2, set points and supply_airflow_m3h (elem_set; auto: the norm pack's values).", compute_loads),
+    read("list_connectors", "Connectors of placed components (fixtures, terminals, equipment): name, domain, system, size, point, direction and the run that ends there. Use the refs (comp:12/Cold) in route_mep and mate_connectors.", list_connectors),
     read("panel_schedule", "Circuits of a panel: devices, load, current, breaker, cable, length, voltage drop and findings, with totals and a table in the person's language.", panel_schedule).at_version(2),
     read("family_find", "Look here first: known families and parameters.", family_find),
     read("family_read", "Text of a project family, to edit as a draft.", family_name_only),
@@ -2885,6 +2918,8 @@ mod tests {
             "suggest_connections",
             "check_connections",
             "panel_schedule",
+            "compute_loads",
+            "list_connectors",
             "get_context",
             "list_levels",
             "list_materials",
