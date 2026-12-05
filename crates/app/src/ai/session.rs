@@ -45,6 +45,9 @@ const SYNC_GAP: Duration = Duration::from_millis(500);
 const SYNC_RETRY: Duration = Duration::from_secs(5);
 pub const CONFIRM_TTL: Duration = Duration::from_secs(600);
 const TEXT_KEPT: usize = 2000;
+/// The counts a read question gets: so many categories over so many levels.
+const COUNT_CATS: usize = 12;
+const COUNT_LEVELS: usize = 30;
 const FINDINGS_KEPT: u32 = 5000;
 /// How long closing a session may hold the UI for its worker; past it the worker is left to end alone.
 const JOIN_WAIT: Duration = Duration::from_secs(2);
@@ -1613,8 +1616,47 @@ impl Core {
         parts.join(" ")
     }
 
+    /// Element counts per level and category, so a "how many" question needs no tool call.
+    /// The most common categories only, and few levels at most: a big model stays a short line.
+    pub(crate) fn counts_note(&self) -> String {
+        let all = rows::rows(&self.ed);
+        let mut per: HashMap<(i64, &'static str), usize> = HashMap::new();
+        let mut total: HashMap<&'static str, usize> = HashMap::new();
+        for r in all.iter() {
+            *per.entry((r.level, r.cat)).or_default() += 1;
+            *total.entry(r.cat).or_default() += 1;
+        }
+        let mut cats: Vec<(&'static str, usize)> = total.into_iter().collect();
+        cats.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(b.0)));
+        cats.truncate(COUNT_CATS);
+        let mut levels = self.ed.levels();
+        levels.push((0, "no level".to_string(), 0.0));
+        let mut lines = Vec::new();
+        let mut shown = 0;
+        for (id, name, _) in &levels {
+            let items: Vec<String> = cats
+                .iter()
+                .filter_map(|(c, _)| per.get(&(*id, *c)).map(|n| format!("{c} {n}")))
+                .collect();
+            if items.is_empty() {
+                continue;
+            }
+            if shown == COUNT_LEVELS {
+                lines.push("more levels: call model_summary".to_string());
+                break;
+            }
+            shown += 1;
+            lines.push(format!("{} (level_id={id}): {}", fmt::clip(name, 40), items.join(", ")));
+        }
+        if lines.is_empty() {
+            return "counts: the model has no elements".to_string();
+        }
+        format!("counts (exact, by level): {}", lines.join("; "))
+    }
+
     fn turn(&mut self, text: String, view: ViewCtx, mode: Mode, conv: &mut Conversation) {
         self.set_view(view);
+        let mode = read_mode(mode, &text, self.point.is_some() || self.plan_file.is_some());
         self.last_mode = Some(mode);
         let run = match self.run_apply {
             Some(true) => " run=command_line: the program applies the plan when you finish and reports the real result; describe the change itself, never write that it is not applied or waits for a decision",
@@ -1624,12 +1666,16 @@ impl Core {
         if text != crate::ai::ui::connect::CONTINUE_TEXT {
             self.run_lang = super::run_end::answer_language(&text);
         }
-        let note = format!(
+        let mut note = format!(
             "{} {} answer_language={}{run}",
             self.context_note(),
             self.depth_note(&text),
             self.run_lang
         );
+        if mode == Mode::ReadOnly {
+            note.push('\n');
+            note.push_str(&self.counts_note());
+        }
         let mut last = None;
         self.critic_cycles = 0;
         self.critic_left = 0;
@@ -4065,6 +4111,16 @@ mod tool_error_tests {
         let long = "x".repeat(AUDIT_ERR_CHARS * 2);
         let e = tool_error_entry("s", "ep", "m", "t", Some(&long));
         assert_eq!(e.text.unwrap().chars().count(), AUDIT_ERR_CHARS + 3);
+    }
+}
+
+/// A question sent while proposing is answered as a read: no plan, no question back. A point the
+/// person picked or a plan file means the request is about a change.
+fn read_mode(mode: Mode, text: &str, about_change: bool) -> Mode {
+    if mode == Mode::Propose && !about_change && ddc_ai::question::is_read_question(text) {
+        Mode::ReadOnly
+    } else {
+        mode
     }
 }
 

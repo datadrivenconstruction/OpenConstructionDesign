@@ -1,0 +1,12 @@
+{
+ "ai.issue.no_family": "ماڈل میں «{0}» نام کی کوئی فیملی نہیں",
+ "ai.issue.no_family_near": "ماڈل میں «{0}» نام کی کوئی فیملی نہیں۔ لائبریری میں قریب ترین: {1}",
+ "ai.issue.no_family.use": "{name} استعمال کریں",
+ "ai.issue.no_family.use_tip": "اس آئٹم کو لائبریری کی قریب ترین فیملی کے ساتھ دوبارہ تیار کریں",
+ "ai.issue.no_family.use_prompt": "«{want}» کی جگہ «{name}» فیملی استعمال کرو اور منصوبہ دوبارہ تیار کرو۔",
+ "ai.issue.no_family.find": "لائبریری میں تلاش کریں",
+ "ai.issue.no_family.find_tip": "اس نام کے ساتھ فیملی لائبریری تلاش میں کھولیں",
+ "ai.issue.no_family.make": "فیملی بنائیں",
+ "ai.issue.no_family.make_tip": "اسسٹنٹ سے اس نام کی ایک سادہ فیملی بنانے کو کہیں",
+ "ai.issue.no_family.make_prompt": "«{name}» نام کی ایک سادہ فیملی بناؤ، پھر منصوبہ دوبارہ تیار کرو۔"
+}

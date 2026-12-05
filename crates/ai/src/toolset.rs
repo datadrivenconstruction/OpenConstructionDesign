@@ -197,11 +197,11 @@ pub fn group_of(tool: &str) -> Option<&'static str> {
 }
 
 /// Scripts written without spaces between words: CJK, Thai, Lao, Khmer, Myanmar.
-fn unspaced(c: char) -> bool {
+pub(crate) fn unspaced(c: char) -> bool {
     matches!(c as u32, 0x2E80.. | 0x0E00..=0x0EFF | 0x1000..=0x109F | 0x1780..=0x17FF)
 }
 
-fn at_word_start(text: &str, word: &str) -> bool {
+pub(crate) fn at_word_start(text: &str, word: &str) -> bool {
     // a subject word of an unspaced script counts anywhere
     if word.chars().next().is_some_and(unspaced) {
         return text.contains(word);

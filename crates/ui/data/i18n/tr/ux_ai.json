@@ -1,0 +1,12 @@
+{
+ "ai.issue.no_family": "Modelde “{0}” adlı bir aile yok",
+ "ai.issue.no_family_near": "Modelde “{0}” adlı bir aile yok. Kitaplıktaki en yakını: {1}",
+ "ai.issue.no_family.use": "{name} kullan",
+ "ai.issue.no_family.use_tip": "Bu öğeyi kitaplıktaki en yakın aileyle yeniden hazırla",
+ "ai.issue.no_family.use_prompt": "“{want}” yerine “{name}” ailesini kullan ve planı yeniden hazırla.",
+ "ai.issue.no_family.find": "Kitaplıkta ara",
+ "ai.issue.no_family.find_tip": "Aile kitaplığını bu adla aramada aç",
+ "ai.issue.no_family.make": "Aile oluştur",
+ "ai.issue.no_family.make_tip": "Asistandan bu adla basit bir aile oluşturmasını iste",
+ "ai.issue.no_family.make_prompt": "“{name}” adlı basit bir aile oluştur, sonra planı yeniden hazırla."
+}
