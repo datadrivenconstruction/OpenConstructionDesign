@@ -18,6 +18,26 @@
 `.rvt` is opened through an optional, separately distributed bridge module (not part of this repository) that speaks the published bridge protocol ([docs/plugins/BRIDGE_PROTOCOL.md](../plugins/BRIDGE_PROTOCOL.md)). This repository contains only the
 protocol and the host that launches a signed bridge; without a bridge, `.rvt` files do not open.
 
+## The `.ddc` project format
+
+A `.ddc` file is an SQLite database. `meta.schema_version` is the format that wrote it.
+
+- Every release opens the files of all earlier releases. The first save after opening an older
+  file keeps a copy of it beside the project (`<file>.bak-v<format>`).
+- Forward rule: a file names the oldest format allowed to edit it (`meta.min_reader`, a claim
+  made for the format in `meta.min_reader_for`). A build opens a newer file when that format is
+  at most its own. It keeps the tables and columns it does not know as they are and never
+  lowers `schema_version`. Files without the claim (made before 1.7.1) open only in their own
+  release or later.
+- A new format keeps the oldest reader when it only adds tables, or columns that are nullable
+  or have a default. Renaming, moving or reinterpreting data raises it. A test checks the rule.
+- Save for an earlier release: `ddc open project.ddc --export ddc:1.6 copy.ddc` (or `ddc:1.7`).
+  The copy has exactly the tables of that release. Each table or column it has no place for is
+  printed with the rows it held, so you see what the copy lost. The undo history is cleared when
+  a step in it touched what was left out. The project itself is not changed.
+- Golden files made by earlier releases (`crates/model/tests/data/golden`) are opened in every
+  test run; their rows must survive opening, saving and saving back for their release.
+
 ## IFC round trip
 
 Import an IFC file, edit it, export again. Identifiers and property sets are kept for elements
@@ -28,4 +48,4 @@ on.
 
 - Decoders for closed formats do not cover every feature. Compare the result with the source.
 - Elements with no equivalent in the target schema are exported as generic proxies.
-- Export to IFC for archiving; the `.ddc` file format is not frozen before 1.0.
+- A copy for an earlier release leaves out what that release cannot hold; read its report.

@@ -1202,3 +1202,26 @@ fn run_reads_a_script_saved_with_a_bom_or_as_utf16() {
         assert_eq!(json(&o)["created"], 2);
     }
 }
+
+#[test]
+fn a_project_saved_for_an_earlier_release_has_its_format() {
+    let d = tmp("for_release");
+    let (proj, _) = fixture(&d);
+    let out = d.join("for16.ddc");
+    let o = ddc(&["open", s(&proj), "--export", "ddc:1.6", s(&out)]);
+    assert_eq!(o.status.code(), Some(0), "{}", String::from_utf8_lossy(&o.stderr));
+    // opening it here migrates it from format 57, the format of 1.6, and keeps a backup of it
+    let m = Model::open(s(&out)).unwrap();
+    assert_eq!(m.schema_version().unwrap(), ddc_model::SCHEMA_VERSION);
+    let backups = std::fs::read_dir(&d)
+        .unwrap()
+        .filter_map(|e| e.ok())
+        .filter(|e| e.file_name().to_string_lossy().starts_with("for16.ddc.bak-v57"))
+        .count();
+    assert_eq!(backups, 1, "the copy was written in format 57");
+    let o = ddc(&["open", s(&proj), "--export", "ddc", s(&d.join("x.ddc"))]);
+    assert_eq!(o.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&o.stderr).contains("ddc:1.6"), "{}", String::from_utf8_lossy(&o.stderr));
+    let o = ddc(&["open", s(&proj), "--export", "ddc:1.4", s(&d.join("y.ddc"))]);
+    assert_eq!(o.status.code(), Some(2));
+}

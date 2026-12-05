@@ -20,6 +20,7 @@ impl Model {
         db.execute_batch("BEGIN; SELECT count(*) FROM sqlite_master;")?;
         match schema::stored_version(&db)? {
             Some(v) if v == schema::VERSION => {}
+            Some(v) if v > schema::VERSION && schema::newer_but_readable(&db)? => {}
             Some(found) if found > schema::VERSION => {
                 return Err(Error::NewerVersion {
                     found,

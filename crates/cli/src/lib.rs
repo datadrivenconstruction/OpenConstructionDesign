@@ -72,6 +72,8 @@ ddc <command> [options]     batch work on model files, no window, no GPU
       --auto-sheets: a model without sheets gets one plan sheet per level (A3, 1:100) in the
       private copy first, so svg and pdf work on any project. --view plan:<level> writes only
       one plan sheet of that level. glb holds the bodies the model itself builds (like stl).
+      ddc:1.6 or ddc:1.7 saves the project for that earlier release; each table or column it
+      has no place for is printed as a warning with the rows it held.
   ddc info <file> [--json]
       Element counts by category, levels and import warnings.
   ddc batch <jobs.json>
