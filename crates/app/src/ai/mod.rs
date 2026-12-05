@@ -85,6 +85,8 @@ pub mod plant_plan;
 pub mod plant_tools;
 pub mod norm_tools;
 pub mod layout_check;
+pub mod design_review;
+pub mod design_review_load;
 pub mod qrel;
 pub mod qspatial;
 mod read_geom;

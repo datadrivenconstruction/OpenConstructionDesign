@@ -635,6 +635,10 @@ mod tests {
         "app/src/ai/apply_verify_tests.rs::LIMIT", // test fixture
         "ai/src/limits.rs::NOT_LIMITS",
         "app/src/ai/history.rs::DEFAULT_LIMIT", // default page size of history_recent, not a cap
+        "app/src/ai/design_review.rs::SPAN_MAX",         // beam span rule threshold, not a cap
+        "app/src/ai/design_review.rs::PROPORTION_MAX",   // room proportion rule threshold
+        "app/src/ai/design_review_load.rs::DEFAULT_LIMIT", // page size of review_design findings
+        "app/src/ai/design_review_load.rs::MAX_LIMIT",     // page size ceiling of review_design findings
     ];
 
     #[test]

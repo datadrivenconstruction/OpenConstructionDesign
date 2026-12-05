@@ -713,6 +713,24 @@ mod tests {
         }
     }
 
+    #[test]
+    fn review_design_is_core_and_the_prompt_sends_the_model_to_it() {
+        let core = chat_schemas(Mode::Propose, true, &BTreeSet::new());
+        let has = |n: &str| core.iter().any(|t| t.name == n);
+        assert!(has("review_design"));
+        // a fix may call these: the core ones need no load_tools step, move_elements is named in the prompt
+        assert!(has("update_elements") && has("create_elements") && !has("move_elements"));
+        assert!(catalog::find("move_elements").is_some() && catalog::find("review_design").unwrap().read_only());
+        for on in [false, true] {
+            let sys = system_text(include_str!("../data/system.md"), on);
+            for want in ["## Design review", "`review_design`", "before you offer Apply", "fix.calls", "no_fix_reason", "`move_elements` needs `load_tools` modify"] {
+                assert!(sys.contains(want), "system prompt (generators {on}) lacks {want}");
+            }
+        }
+        let wire = core.iter().find(|t| t.name == "review_design").unwrap();
+        assert!(wire.description.len() < catalog::find("review_design").unwrap().summary.len());
+    }
+
     /// A hard-case brief in any of five languages preloads the group its recipe needs, the
     /// recipe (or tool) exists, and the system prompt names it for that subject.
     /// A Russian prompt from the test data file (a string, or a list of strings).
