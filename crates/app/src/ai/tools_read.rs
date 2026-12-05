@@ -468,6 +468,7 @@ fn query_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
     let level = |id: i64| levels.get(&id).cloned().unwrap_or_else(|| id.to_string());
     let all = rows::listed(&c.ed);
     let env = query::Env::tool(&c.ed);
+    query::unknown_names(&q.expr, &env)?;
     let f = query::Filter::new(&q.expr, &env);
     let hits: Vec<&Row> = matching(&all, cx, |r| f.test(r))?;
     let unasked = super::plan::unasked_keys(&c.ed, filter);
@@ -1236,7 +1237,7 @@ fn export_schedule(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
             return Err("with group_by, sort, filters or subtotals use `filters` per column and `group_by`, not `filter` or `group`".to_string());
         }
         let which = super::ui::consent::schedule_cat(&cat)
-            .ok_or_else(|| format!("no schedule for category: {}", fmt::text(&cat)))?;
+            .ok_or_else(|| super::ui::consent::no_schedule(&cat))?;
         let en = crate::schedule::build_in(&c.ed, which, false);
         let ru = crate::schedule::build_in(&c.ed, which, true);
         let preset = super::sched_tool::preset_of(&en, &ru, a)?;
