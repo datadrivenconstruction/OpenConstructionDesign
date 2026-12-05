@@ -10,5 +10,7 @@
  "click.join.butt": "Stumpf",
  "click.join.miter": "Gehrung",
  "click.join.square": "Rechtwinklig",
- "click.join.none": "Nicht verbunden"
+ "click.join.none": "Nicht verbunden",
+ "wall_top.offset": "Versatz oben",
+ "wall_top.offset_tip": "Höhe der Oberkante über ihrem Geschoss; negativ endet darunter. Ein Rückgängig-Schritt."
 }

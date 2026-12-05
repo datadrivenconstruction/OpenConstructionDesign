@@ -10,5 +10,7 @@
  "click.join.butt": "बट",
  "click.join.miter": "माइटर",
  "click.join.square": "सीधा",
- "click.join.none": "नहीं जुड़ा"
+ "click.join.none": "नहीं जुड़ा",
+ "wall_top.offset": "शीर्ष ऑफ़सेट",
+ "wall_top.offset_tip": "अपने लेवल के ऊपर शीर्ष की ऊँचाई; ऋणात्मक उसके नीचे समाप्त होता है। एक अनडू चरण।"
 }

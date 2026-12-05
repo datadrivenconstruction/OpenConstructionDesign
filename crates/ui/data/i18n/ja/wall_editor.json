@@ -10,5 +10,7 @@
  "click.join.butt": "突き付け",
  "click.join.miter": "留め",
  "click.join.square": "直角",
- "click.join.none": "結合しない"
+ "click.join.none": "結合しない",
+ "wall_top.offset": "上端オフセット",
+ "wall_top.offset_tip": "レベルからの上端の高さ。負の値はレベルより下で終わります。元に戻す 1 回分。"
 }

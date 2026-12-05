@@ -10,5 +10,7 @@
  "click.join.butt": "Põkk",
  "click.join.miter": "Kaldlõige",
  "click.join.square": "Täisnurk",
- "click.join.none": "Liitmata"
+ "click.join.none": "Liitmata",
+ "wall_top.offset": "Ülaserva nihe",
+ "wall_top.offset_tip": "Ülaserva kõrgus korruse kohal; negatiivne lõpeb selle all. Üks tagasivõtu samm."
 }

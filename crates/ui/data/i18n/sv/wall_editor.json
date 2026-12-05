@@ -10,5 +10,7 @@
  "click.join.butt": "Stum",
  "click.join.miter": "Gering",
  "click.join.square": "Rät",
- "click.join.none": "Ej ansluten"
+ "click.join.none": "Ej ansluten",
+ "wall_top.offset": "Överkantsförskjutning",
+ "wall_top.offset_tip": "Överkantens höjd över planet; negativ slutar under det. Ett ångra-steg."
 }
