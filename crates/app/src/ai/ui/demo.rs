@@ -85,6 +85,21 @@ fn turns(which: &str) -> Option<(&'static str, Vec<Vec<Script>>, ddc_ai::Mode)> 
                 ddc_ai::Mode::Propose,
             ))
         }
+        // ten items, neighbours of one kind: the plan card groups them under a box
+        "runs" => {
+            let one = |title: String, cat: &str, item: serde_json::Value| {
+                vec![Script::Tool {
+                    name: "create_elements".to_string(),
+                    args: serde_json::json!({"title": title, "cat": cat, "items": [item]}),
+                }]
+            };
+            let mut steps: Vec<Vec<Script>> = (0..6)
+                .map(|i| one(format!("Wall {}", i + 1), "wall", serde_json::json!({"a": [6 * i, 0], "b": [6 * i + 6, 0]})))
+                .collect();
+            steps.extend((0..4).map(|i| one(format!("Column {}", i + 1), "column", serde_json::json!({"at": [6 * i, 3]}))));
+            steps.push(text("Drafted six walls and four columns. Check them, then **Apply**."));
+            Some(("Six walls in a row and four columns", steps, ddc_ai::Mode::Propose))
+        }
         "grow" => {
             // a room per step: the ghost grows while the turn runs
             let mut steps: Vec<Vec<Script>> = (0..6)
