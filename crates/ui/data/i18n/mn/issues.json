@@ -65,5 +65,14 @@
  "ai.issue.elements": "Холбогдсон элемент: {n}",
  "ai.issue.show": "Элементүүдийг харуулах",
  "ai.issue.save": "Асуудал үүсгэх",
- "ai.issue.saved": "Асуудал үүсгэгдлээ"
+ "ai.issue.saved": "Асуудал үүсгэгдлээ",
+ "issues.field.due": "Дуусах огноо",
+ "issues.due.invalid": "Огноог YYYY-MM-DD хэлбэрээр оруулна уу.",
+ "issues.overdue": "Хугацаа хэтэрсэн",
+ "issues.issues.due": "Дуусах: {date}",
+ "issues.sort.label": "Эрэмбэлэх",
+ "issues.sort.modified": "Сүүлийн өөрчлөлт",
+ "issues.filter.overdue": "Зөвхөн хугацаа хэтэрсэн",
+ "issues.filter.anyone": "Хэн ч",
+ "tool.remark": "Асуудлын өөрчлөлт"
 }

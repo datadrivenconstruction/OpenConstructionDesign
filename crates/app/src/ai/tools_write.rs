@@ -1651,8 +1651,9 @@ fn define_rule(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     Ok(o.finish().into())
 }
 
-/// Issues live outside the undo journal, so the person confirms a card before anything is saved,
-/// whoever asked: the draft carries the linked elements and no camera.
+/// The person confirms a card before anything is saved, whoever asked; the card's Save writes it
+/// through `remarks::apply`, as the issues window does. The draft carries the linked elements and
+/// no camera.
 fn create_issue(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let title = title_of(a);
     if title.trim().is_empty() {
@@ -1670,6 +1671,16 @@ fn create_issue(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
         t.priority = p.to_string();
     }
     t.assignee = fmt::text(a["assignee"].as_str().unwrap_or_default());
+    if let Some(d) = a["due"].as_str() {
+        t.bcf.due = ddc_model::topic_normalize_due(d.trim())
+            .map_err(|_| format!("due must be a date like 2026-12-31, got {}", fmt::text(d)))?;
+    }
+    if let Some(st) = a["status"].as_str() {
+        if !ddc_model::TOPIC_STATUSES.contains(&st) {
+            return Err(format!("unknown status: {}", fmt::text(st)));
+        }
+        t.status = st.to_string();
+    }
     t.source = "ai".to_string();
     t.author = cx.actor.to_string();
     let mut refs: Vec<ElRef> = vec![];

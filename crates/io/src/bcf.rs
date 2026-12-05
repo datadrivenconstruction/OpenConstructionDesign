@@ -773,39 +773,48 @@ pub fn import_bytes(m: &Model, bytes: &[u8]) -> Result<ImportReport, BcfError> {
         warnings,
         ..ImportReport::default()
     };
-    for mut t in topics {
-        m.topic_resolve(&mut t.elements)?;
-        let mut kept = vec![];
-        for e in std::mem::take(&mut t.elements) {
-            if e.matched() && m.topic_elem_alive(&e.table, e.id) {
-                rep.elements_matched += 1;
-                kept.push(e);
-            } else {
-                rep.unmatched.push(Unmatched {
-                    issue: t.title.clone(),
-                    reference: e
-                        .guid
-                        .clone()
-                        .unwrap_or_else(|| format!("{}:{}", e.table, e.id)),
-                });
-                if let Some(g) = e.guid {
-                    kept.push(TopicElem::external(&g));
+    // the whole file is one undo step
+    m.topic_group("remark_import", "BCF", |m| {
+        for mut t in topics {
+            m.topic_resolve(&mut t.elements)?;
+            let mut kept = vec![];
+            for e in std::mem::take(&mut t.elements) {
+                if e.matched() && m.topic_elem_alive(&e.table, e.id) {
+                    rep.elements_matched += 1;
+                    kept.push(e);
+                } else {
+                    rep.unmatched.push(Unmatched {
+                        issue: t.title.clone(),
+                        reference: e
+                            .guid
+                            .clone()
+                            .unwrap_or_else(|| format!("{}:{}", e.table, e.id)),
+                    });
+                    if let Some(g) = e.guid {
+                        kept.push(TopicElem::external(&g));
+                    }
                 }
             }
+            t.elements = kept;
+            match m.topic_import(&t)? {
+                TopicImport::Created(_) => rep.created += 1,
+                TopicImport::Updated(_) => rep.updated += 1,
+            }
         }
-        t.elements = kept;
-        match m.topic_import(&t)? {
-            TopicImport::Created(_) => rep.created += 1,
-            TopicImport::Updated(_) => rep.updated += 1,
-        }
-    }
+        Ok(())
+    })?;
     Ok(rep)
 }
 
-pub fn import_file(m: &Model, path: &std::path::Path) -> Result<ImportReport, BcfError> {
+/// The bytes of a BCF file, refused when it is larger than the import takes.
+pub fn read_file(path: &std::path::Path) -> Result<Vec<u8>, BcfError> {
     let len = std::fs::metadata(path)?.len();
     if len > MAX_TOTAL_BYTES {
         return Err(BcfError::TooLarge(path.display().to_string()));
     }
-    import_bytes(m, &std::fs::read(path)?)
+    Ok(std::fs::read(path)?)
+}
+
+pub fn import_file(m: &Model, path: &std::path::Path) -> Result<ImportReport, BcfError> {
+    import_bytes(m, &read_file(path)?)
 }

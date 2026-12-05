@@ -65,5 +65,14 @@
  "ai.issue.elements": "{n} elemente legate",
  "ai.issue.show": "Arată elementele",
  "ai.issue.save": "Creează sesizarea",
- "ai.issue.saved": "Sesizarea a fost creată"
+ "ai.issue.saved": "Sesizarea a fost creată",
+ "issues.field.due": "Termen",
+ "issues.due.invalid": "Introduceți data sub forma YYYY-MM-DD.",
+ "issues.overdue": "Întârziată",
+ "issues.issues.due": "Termen: {date}",
+ "issues.sort.label": "Sortare după",
+ "issues.sort.modified": "Ultima modificare",
+ "issues.filter.overdue": "Doar cele întârziate",
+ "issues.filter.anyone": "Oricine",
+ "tool.remark": "Modificarea sesizării"
 }

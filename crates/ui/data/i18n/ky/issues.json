@@ -65,5 +65,14 @@
  "ai.issue.elements": "Байланышкан элементтер: {n}",
  "ai.issue.show": "Элементтерди көрсөтүү",
  "ai.issue.save": "Маселе түзүү",
- "ai.issue.saved": "Маселе түзүлдү"
+ "ai.issue.saved": "Маселе түзүлдү",
+ "issues.field.due": "Мөөнөтү",
+ "issues.due.invalid": "Күндү YYYY-MM-DD түрүндө киргизиңиз.",
+ "issues.overdue": "Мөөнөтү өткөн",
+ "issues.issues.due": "Мөөнөтү: {date}",
+ "issues.sort.label": "Иреттөө",
+ "issues.sort.modified": "Акыркы өзгөртүү",
+ "issues.filter.overdue": "Мөөнөтү өткөндөр гана",
+ "issues.filter.anyone": "Каалаган",
+ "tool.remark": "Маселени өзгөртүү"
 }

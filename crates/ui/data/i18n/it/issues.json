@@ -65,5 +65,14 @@
  "ai.issue.elements": "{n} elementi collegati",
  "ai.issue.show": "Mostra elementi",
  "ai.issue.save": "Crea segnalazione",
- "ai.issue.saved": "La segnalazione è stata creata"
+ "ai.issue.saved": "La segnalazione è stata creata",
+ "issues.field.due": "Scadenza",
+ "issues.due.invalid": "Inserire la data come YYYY-MM-DD.",
+ "issues.overdue": "Scaduta",
+ "issues.issues.due": "Scade il {date}",
+ "issues.sort.label": "Ordina per",
+ "issues.sort.modified": "Ultima modifica",
+ "issues.filter.overdue": "Solo scadute",
+ "issues.filter.anyone": "Chiunque",
+ "tool.remark": "Modifica segnalazione"
 }

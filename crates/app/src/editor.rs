@@ -1948,6 +1948,19 @@ impl Editor {
         self.reload()
     }
 
+    /// A remark write (`remarks::apply`): one undo step. Issues are not content, so nothing is
+    /// re-read.
+    pub fn apply_remark(&mut self, r: crate::tools::Rec) -> Result<(), ddc_model::Error> {
+        if crate::ai::apply_job::away() {
+            return Err(ddc_model::Error::Invalid(crate::tr("ai.apply.busy", &[])));
+        }
+        let r = r.apply(&mut self.model)?;
+        if r.n > 0 {
+            self.push(Cmd::Ext(r));
+        }
+        Ok(())
+    }
+
     /// Edit batch from an XLSX workbook (after the preview): one model operation, one undo.
     pub fn apply_xlsx(
         &mut self,

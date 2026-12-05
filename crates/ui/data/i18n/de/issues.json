@@ -65,5 +65,14 @@
  "ai.issue.elements": "{n} verknüpfte Elemente",
  "ai.issue.show": "Elemente anzeigen",
  "ai.issue.save": "Issue erstellen",
- "ai.issue.saved": "Das Issue wurde erstellt"
+ "ai.issue.saved": "Das Issue wurde erstellt",
+ "issues.field.due": "Fälligkeitsdatum",
+ "issues.due.invalid": "Datum im Format YYYY-MM-DD eingeben.",
+ "issues.overdue": "Überfällig",
+ "issues.issues.due": "Fällig am {date}",
+ "issues.sort.label": "Sortieren nach",
+ "issues.sort.modified": "Letzte Änderung",
+ "issues.filter.overdue": "Nur überfällige",
+ "issues.filter.anyone": "Beliebig",
+ "tool.remark": "Issue-Änderung"
 }

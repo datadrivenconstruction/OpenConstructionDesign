@@ -65,5 +65,14 @@
  "ai.issue.elements": "{n} kapcsolt elem",
  "ai.issue.show": "Elemek megjelenítése",
  "ai.issue.save": "Probléma létrehozása",
- "ai.issue.saved": "A probléma létrejött"
+ "ai.issue.saved": "A probléma létrejött",
+ "issues.field.due": "Határidő",
+ "issues.due.invalid": "Adja meg a dátumot YYYY-MM-DD alakban.",
+ "issues.overdue": "Lejárt",
+ "issues.issues.due": "Határidő: {date}",
+ "issues.sort.label": "Rendezés",
+ "issues.sort.modified": "Utolsó módosítás",
+ "issues.filter.overdue": "Csak a lejártak",
+ "issues.filter.anyone": "Bárki",
+ "tool.remark": "Probléma módosítása"
 }

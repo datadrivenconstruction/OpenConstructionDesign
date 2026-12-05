@@ -2,8 +2,9 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Issues (BCF topics) kept in the project file: title, status, priority, assignee, text,
 //! comments, linked elements, a camera and an optional snapshot (schema 44, additive).
-//! Outside the undo journal like `clash_item`: the rows are a review log, not model content, so
-//! writing one neither moves the model head nor makes an open plan stale.
+//! Every write is one undo step (`remark_*` journal kinds; a group such as a BCF import is one
+//! step). The rows are a review log, not model content, so writing one does not make an open
+//! plan stale.
 //! Elements are kept as (table, id) plus the external guid when the model has one (`ext_ref`);
 //! a guid that matched no element stays as a row with an empty table, so a re-export loses nothing.
 
@@ -12,6 +13,7 @@ use web_time::{SystemTime, UNIX_EPOCH};
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 
+use crate::ops::{log, Meta, Snapshots};
 use crate::topic_clip::ClipPlane;
 use crate::{Error, Model};
 
@@ -399,6 +401,11 @@ fn get_bcf(db: &Connection, id: i64, json: Option<String>) -> Result<TopicBcf, E
 }
 
 impl Topic {
+    /// The due day, when the due date reads as a date.
+    pub fn due_day(&self) -> Option<i64> {
+        due_day(&self.bcf.due)
+    }
+
     pub fn new(title: &str) -> Topic {
         Topic {
             title: title.to_string(),
@@ -418,12 +425,77 @@ pub struct TopicRow {
     pub status: String,
     pub priority: String,
     pub assignee: String,
+    /// Due date as the file writes it; empty when none.
+    pub due: String,
     pub modified: i64,
     pub source: String,
     pub comments: usize,
     pub elements: usize,
     pub has_view: bool,
     pub has_snapshot: bool,
+}
+
+/// How a remark list is ordered; ties keep the newest change first.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum TopicSort {
+    #[default]
+    Modified,
+    /// Earliest due date first, remarks without one last.
+    Due,
+    /// In the order of `STATUSES`.
+    Status,
+    /// Most urgent first.
+    Priority,
+    Assignee,
+    Title,
+}
+
+impl TopicSort {
+    pub const ALL: [TopicSort; 6] = [
+        TopicSort::Modified,
+        TopicSort::Due,
+        TopicSort::Status,
+        TopicSort::Priority,
+        TopicSort::Assignee,
+        TopicSort::Title,
+    ];
+
+    pub fn word(self) -> &'static str {
+        match self {
+            TopicSort::Modified => "modified",
+            TopicSort::Due => "due",
+            TopicSort::Status => "status",
+            TopicSort::Priority => "priority",
+            TopicSort::Assignee => "assignee",
+            TopicSort::Title => "title",
+        }
+    }
+
+    pub fn parse(w: &str) -> Option<TopicSort> {
+        Self::ALL.into_iter().find(|s| s.word() == w)
+    }
+}
+
+/// Filter and order of a remark list: the panel and the assistant's `list_issues` both use it.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct TopicQuery {
+    pub status: Option<String>,
+    /// One assignee, compared without case; empty keeps the unassigned.
+    pub assignee: Option<String>,
+    /// Keep only remarks overdue on this day (see [`today_day`]).
+    pub overdue_on: Option<i64>,
+    pub sort: TopicSort,
+}
+
+impl TopicRow {
+    pub fn due_day(&self) -> Option<i64> {
+        due_day(&self.due)
+    }
+
+    /// Past its due day and still not resolved or closed.
+    pub fn overdue(&self, today: i64) -> bool {
+        self.due_day().is_some_and(|d| d < today) && !matches!(self.status.as_str(), "resolved" | "closed")
+    }
 }
 
 /// Fields the panel edits; `None` keeps the stored value.
@@ -434,6 +506,8 @@ pub struct TopicEdit {
     pub priority: Option<String>,
     pub assignee: Option<String>,
     pub description: Option<String>,
+    /// A date (`2026-12-31`) or an `xs:dateTime`; empty clears the due date.
+    pub due: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -456,6 +530,78 @@ pub fn now_secs() -> i64 {
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_secs() as i64)
         .unwrap_or(0)
+}
+
+thread_local! {
+    /// Snapshots of the open group of remark writes on this thread (see `Model::topic_group`).
+    static GROUP: std::cell::RefCell<Option<Snapshots>> = const { std::cell::RefCell::new(None) };
+}
+
+const GROUP_TABLES: [&str; 4] = ["issue", "issue_elem", "issue_comment", "issue_doc"];
+
+/// Clears the open group when a write ends, also by a panic.
+struct GroupGuard;
+
+impl Drop for GroupGuard {
+    fn drop(&mut self) {
+        GROUP.with(|g| g.borrow_mut().take());
+    }
+}
+
+/// Saves the rows of remark `id` (and its elements, comments and documents) before they change.
+fn snap_issue(db: &Connection, id: i64) -> Result<(), Error> {
+    GROUP.with(|g| {
+        let mut g = g.borrow_mut();
+        let s = g.as_mut().ok_or_else(|| Error::Invalid("remark write outside a group".into()))?;
+        s.save(db, "issue", "id", id)?;
+        for t in &GROUP_TABLES[1..] {
+            s.save(db, t, "issue", id)?;
+        }
+        Ok(())
+    })
+}
+
+/// Days since 1970-01-01 of a civil date (proleptic Gregorian).
+fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
+    let y = if m <= 2 { y - 1 } else { y };
+    let era = y.div_euclid(400);
+    let yoe = y - era * 400;
+    let doy = (153 * (if m > 2 { m - 3 } else { m + 9 }) + 2) / 5 + d - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    era * 146_097 + doe - 719_468
+}
+
+/// The day (days since 1970-01-01) of a due date written as `YYYY-MM-DD` or `xs:dateTime`.
+pub fn due_day(due: &str) -> Option<i64> {
+    let d = due.trim().get(..10)?;
+    let b = d.as_bytes();
+    if b[4] != b'-' || b[7] != b'-' {
+        return None;
+    }
+    let num = |r: std::ops::Range<usize>| d.get(r)?.parse::<i64>().ok();
+    let (y, m, day) = (num(0..4)?, num(5..7)?, num(8..10)?);
+    let leap = (y % 4 == 0 && y % 100 != 0) || y % 400 == 0;
+    let dim = [31, if leap { 29 } else { 28 }, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+    ((1..=12).contains(&m) && (1..=dim[(m - 1) as usize]).contains(&day))
+        .then(|| days_from_civil(y, m, day))
+}
+
+/// A due date as the BCF file carries it: a bare date becomes midnight UTC; an `xs:dateTime`
+/// stays as written; empty clears. Anything else is refused.
+pub fn normalize_due(s: &str) -> Result<String, Error> {
+    let s = one_line(s);
+    if s.is_empty() {
+        return Ok(s);
+    }
+    if due_day(&s).is_none() {
+        return Err(Error::Invalid(format!("due date is not a date: {s}")));
+    }
+    Ok(if s.len() == 10 { format!("{s}T00:00:00Z") } else { s })
+}
+
+/// Today as a day number, UTC.
+pub fn today_day() -> i64 {
+    now_secs().div_euclid(86_400)
 }
 
 fn clip(s: &str) -> String {
@@ -483,6 +629,48 @@ fn is_element_table(t: &str) -> bool {
 }
 
 impl Model {
+    /// Runs remark writes as one undo step (`kind`, `name` are the journal's). Nested groups
+    /// join the outer one; an error rolls every write of the group back and logs nothing.
+    pub fn topic_group<T>(
+        &self,
+        kind: &str,
+        name: &str,
+        f: impl FnOnce(&Model) -> Result<T, Error>,
+    ) -> Result<T, Error> {
+        if GROUP.with(|g| g.borrow().is_some()) {
+            return f(self);
+        }
+        let db = self.sql();
+        db.execute_batch("SAVEPOINT remark")?;
+        let _end = GroupGuard;
+        let run = (|| {
+            let mut s = Snapshots::new();
+            for t in GROUP_TABLES {
+                s.watermark(db, t)?;
+            }
+            GROUP.with(|g| *g.borrow_mut() = Some(s));
+            let before = db.total_changes();
+            let v = f(self)?;
+            let wrote = db.total_changes() != before;
+            let s = GROUP.with(|g| g.borrow_mut().take());
+            if let (true, Some(s)) = (wrote, s) {
+                let meta = Meta { name: Some(name).filter(|n| !n.is_empty()), old: None, new: None };
+                log(db, kind, 0, meta, &s.into_inv())?;
+            }
+            Ok(v)
+        })();
+        match run {
+            Ok(v) => {
+                db.execute_batch("RELEASE remark")?;
+                Ok(v)
+            }
+            Err(e) => {
+                let _ = db.execute_batch("ROLLBACK TO remark; RELEASE remark");
+                Err(e)
+            }
+        }
+    }
+
     /// Fills the guid of local elements and the element of known guids. Returns how many
     /// entries stay unmatched (no element here for their guid).
     pub fn topic_resolve(&self, elems: &mut [TopicElem]) -> Result<usize, Error> {
@@ -560,67 +748,69 @@ impl Model {
         let modified = if t.modified > 0 { t.modified } else { now };
         let vp = t.viewpoint.as_ref().map(serde_json::to_string).transpose()?;
         let bcf = clean_bcf(&t.bcf)?;
-        let db = self.sql();
-        let tx = db.unchecked_transaction()?;
-        let (id, updated) = match replace {
-            Some(id) => {
-                tx.execute(
-                    "UPDATE issue SET title=?2, status=?3, priority=?4, assignee=?5, \
-                     description=?6, author=?7, created=?8, modified=?9, viewpoint=?10, \
-                     snapshot=?11 WHERE id=?1",
-                    params![
-                        id,
-                        title,
-                        one_line(status),
-                        one_line(priority),
-                        one_line(&t.assignee),
-                        clip(&t.description),
-                        one_line(&t.author),
-                        created,
-                        modified,
-                        vp,
-                        t.snapshot
-                    ],
+        let kind = if replace.is_some() { "remark_import" } else { "remark_add" };
+        self.topic_group(kind, &title, |m| {
+            let db = m.sql();
+            let (id, updated) = match replace {
+                Some(id) => {
+                    snap_issue(db, id)?;
+                    db.execute(
+                        "UPDATE issue SET title=?2, status=?3, priority=?4, assignee=?5, \
+                         description=?6, author=?7, created=?8, modified=?9, viewpoint=?10, \
+                         snapshot=?11 WHERE id=?1",
+                        params![
+                            id,
+                            title,
+                            one_line(status),
+                            one_line(priority),
+                            one_line(&t.assignee),
+                            clip(&t.description),
+                            one_line(&t.author),
+                            created,
+                            modified,
+                            vp,
+                            t.snapshot
+                        ],
+                    )?;
+                    db.execute("DELETE FROM issue_elem WHERE issue=?1", [id])?;
+                    (id, true)
+                }
+                None => {
+                    db.execute(
+                        "INSERT INTO issue(guid,title,status,priority,assignee,description,author,\
+                         created,modified,source,source_key,viewpoint,snapshot) \
+                         VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13)",
+                        params![
+                            guid,
+                            title,
+                            one_line(status),
+                            one_line(priority),
+                            one_line(&t.assignee),
+                            clip(&t.description),
+                            one_line(&t.author),
+                            created,
+                            modified,
+                            one_line(&t.source),
+                            one_line(&t.source_key),
+                            vp,
+                            t.snapshot
+                        ],
+                    )?;
+                    (db.last_insert_rowid(), false)
+                }
+            };
+            for (pos, e) in elems.iter().enumerate() {
+                db.execute(
+                    "INSERT INTO issue_elem(issue,pos,tbl,ref,guid) VALUES (?1,?2,?3,?4,?5)",
+                    params![id, pos as i64, e.table, e.id, e.guid],
                 )?;
-                tx.execute("DELETE FROM issue_elem WHERE issue=?1", [id])?;
-                (id, true)
             }
-            None => {
-                tx.execute(
-                    "INSERT INTO issue(guid,title,status,priority,assignee,description,author,\
-                     created,modified,source,source_key,viewpoint,snapshot) \
-                     VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13)",
-                    params![
-                        guid,
-                        title,
-                        one_line(status),
-                        one_line(priority),
-                        one_line(&t.assignee),
-                        clip(&t.description),
-                        one_line(&t.author),
-                        created,
-                        modified,
-                        one_line(&t.source),
-                        one_line(&t.source_key),
-                        vp,
-                        t.snapshot
-                    ],
-                )?;
-                (tx.last_insert_rowid(), false)
+            for c in &t.comments {
+                insert_comment(db, id, c)?;
             }
-        };
-        for (pos, e) in elems.iter().enumerate() {
-            tx.execute(
-                "INSERT INTO issue_elem(issue,pos,tbl,ref,guid) VALUES (?1,?2,?3,?4,?5)",
-                params![id, pos as i64, e.table, e.id, e.guid],
-            )?;
-        }
-        for c in &t.comments {
-            insert_comment(&tx, id, c)?;
-        }
-        put_bcf(&tx, id, &bcf)?;
-        tx.commit()?;
-        Ok((id, updated))
+            put_bcf(db, id, &bcf)?;
+            Ok((id, updated))
+        })
     }
 
     /// Import: an issue whose guid is already here is replaced field by field (comments are
@@ -753,15 +943,21 @@ impl Model {
 
     /// List rows, newest change first; `status` keeps one status (exact match).
     pub fn topic_list(&self, status: Option<&str>) -> Result<Vec<TopicRow>, Error> {
+        self.topic_find(&TopicQuery { status: status.map(str::to_string), ..TopicQuery::default() })
+    }
+
+    /// The rows a panel or the assistant shows: filtered, then sorted by `q.sort`. Both ask here.
+    pub fn topic_find(&self, q: &TopicQuery) -> Result<Vec<TopicRow>, Error> {
         let mut st = self.sql().prepare(
-            "SELECT id,guid,title,status,priority,assignee,modified,source,\
-             (SELECT count(*) FROM issue_comment c WHERE c.issue=issue.id),\
-             (SELECT count(*) FROM issue_elem e WHERE e.issue=issue.id),\
-             viewpoint IS NOT NULL, snapshot IS NOT NULL \
-             FROM issue WHERE ?1 IS NULL OR status=?1 ORDER BY modified DESC, id DESC",
+            "SELECT id,guid,title,status,priority,assignee,modified,source,             (SELECT count(*) FROM issue_comment c WHERE c.issue=issue.id),             (SELECT count(*) FROM issue_elem e WHERE e.issue=issue.id),             viewpoint IS NOT NULL, snapshot IS NOT NULL, bcf              FROM issue WHERE ?1 IS NULL OR status=?1 ORDER BY modified DESC, id DESC",
         )?;
-        let rows = st
-            .query_map([status], |r| {
+        let mut rows: Vec<TopicRow> = st
+            .query_map([q.status.as_deref()], |r| {
+                let bcf: Option<String> = r.get(12)?;
+                let due = bcf
+                    .and_then(|j| serde_json::from_str::<TopicBcf>(&j).ok())
+                    .map(|b| b.due)
+                    .unwrap_or_default();
                 Ok(TopicRow {
                     id: r.get(0)?,
                     guid: r.get(1)?,
@@ -769,6 +965,7 @@ impl Model {
                     status: r.get(3)?,
                     priority: r.get(4)?,
                     assignee: r.get(5)?,
+                    due,
                     modified: r.get(6)?,
                     source: r.get(7)?,
                     comments: r.get::<_, i64>(8)? as usize,
@@ -778,9 +975,32 @@ impl Model {
                 })
             })?
             .collect::<Result<_, _>>()?;
+        if let Some(a) = q.assignee.as_deref() {
+            let a = a.trim().to_lowercase();
+            rows.retain(|r| r.assignee.trim().to_lowercase() == a);
+        }
+        if let Some(day) = q.overdue_on {
+            rows.retain(|r| r.overdue(day));
+        }
+        // the SQL order is newest change first; every sort below is stable on it
+        let rank = |list: &[&str], w: &str| list.iter().position(|x| *x == w).unwrap_or(list.len());
+        let low = |s: &str| s.trim().to_lowercase();
+        match q.sort {
+            TopicSort::Modified => {}
+            TopicSort::Due => rows.sort_by_key(|r| r.due_day().unwrap_or(i64::MAX)),
+            TopicSort::Status => rows.sort_by_key(|r| rank(&STATUSES, &r.status)),
+            // most urgent first
+            TopicSort::Priority => {
+                rows.sort_by_key(|r| rank(&["critical", "high", "normal", "low"], &r.priority))
+            }
+            TopicSort::Assignee => rows.sort_by_key(|r| (r.assignee.trim().is_empty(), low(&r.assignee))),
+            TopicSort::Title => rows.sort_by_key(|r| low(&r.title)),
+        }
         Ok(rows)
     }
 
+    /// Changes the given fields of a remark: one undo step. `due` is a date (`2026-12-31`) or an
+    /// `xs:dateTime`; empty clears it.
     pub fn topic_edit(&self, id: i64, e: &TopicEdit) -> Result<(), Error> {
         let mut cur = self.topic_get(id)?;
         if let Some(v) = &e.title {
@@ -801,20 +1021,31 @@ impl Model {
         if let Some(v) = &e.description {
             cur.description = clip(v);
         }
-        self.sql().execute(
-            "UPDATE issue SET title=?2,status=?3,priority=?4,assignee=?5,description=?6,\
-             modified=?7 WHERE id=?1",
-            params![
-                id,
-                cur.title,
-                cur.status,
-                cur.priority,
-                cur.assignee,
-                cur.description,
-                now_secs()
-            ],
-        )?;
-        Ok(())
+        if let Some(v) = &e.due {
+            cur.bcf.due = normalize_due(v)?;
+        }
+        let bcf = clean_bcf(&cur.bcf)?;
+        self.topic_group("remark_edit", &cur.title, |m| {
+            let db = m.sql();
+            snap_issue(db, id)?;
+            db.execute(
+                "UPDATE issue SET title=?2,status=?3,priority=?4,assignee=?5,description=?6,                 modified=?7 WHERE id=?1",
+                params![
+                    id,
+                    cur.title,
+                    cur.status,
+                    cur.priority,
+                    cur.assignee,
+                    cur.description,
+                    now_secs()
+                ],
+            )?;
+            if e.due.is_some() {
+                let json = (!bcf.is_empty()).then(|| serde_json::to_string(&bcf)).transpose()?;
+                db.execute("UPDATE issue SET bcf=?2 WHERE id=?1", params![id, json])?;
+            }
+            Ok(())
+        })
     }
 
     /// A camera that frames the linked elements from above the south-west, for a format that
@@ -866,14 +1097,18 @@ impl Model {
             return Err(Error::Invalid("issue snapshot is too large".into()));
         }
         let vp = view.map(serde_json::to_string).transpose()?;
-        let n = self.sql().execute(
-            "UPDATE issue SET viewpoint=?2, snapshot=?3, modified=?4 WHERE id=?1",
-            params![id, vp, snapshot, now_secs()],
-        )?;
-        if n == 0 {
-            return Err(Error::Invalid(format!("no such issue {id}")));
-        }
-        Ok(())
+        self.topic_group("remark_view", "", |m| {
+            let db = m.sql();
+            snap_issue(db, id)?;
+            let n = db.execute(
+                "UPDATE issue SET viewpoint=?2, snapshot=?3, modified=?4 WHERE id=?1",
+                params![id, vp, snapshot, now_secs()],
+            )?;
+            if n == 0 {
+                return Err(Error::Invalid(format!("no such issue {id}")));
+            }
+            Ok(())
+        })
     }
 
     pub fn topic_comment_add(&self, id: i64, author: &str, text: &str) -> Result<i64, Error> {
@@ -888,13 +1123,35 @@ impl Model {
                 author: one_line(author),
                 text,
             };
-            let db = self.sql();
-            let n = insert_comment(db, id, &c)?;
-            db.execute("UPDATE issue SET modified=?2 WHERE id=?1", params![id, c.ts])?;
-            Ok(n)
+            self.topic_group("remark_comment", "", |m| {
+                let db = m.sql();
+                snap_issue(db, id)?;
+                let n = insert_comment(db, id, &c)?;
+                db.execute("UPDATE issue SET modified=?2 WHERE id=?1", params![id, c.ts])?;
+                Ok(n)
+            })
         } else {
             Err(Error::Invalid(format!("no such issue {id}")))
         }
+    }
+
+    /// Number of remarks, whatever a filter says.
+    pub fn topic_count(&self) -> Result<usize, Error> {
+        let n: i64 = self.sql().query_row("SELECT count(*) FROM issue", [], |r| r.get(0))?;
+        Ok(n as usize)
+    }
+
+    /// Every assignee named on a remark, once, in name order.
+    pub fn topic_assignees(&self) -> Result<Vec<String>, Error> {
+        let mut st = self.sql().prepare("SELECT DISTINCT trim(assignee) FROM issue WHERE trim(assignee)<>''")?;
+        let mut v: Vec<String> = st.query_map([], |r| r.get(0))?.collect::<Result<_, _>>()?;
+        v.sort_by_key(|a| a.to_lowercase());
+        v.dedup_by_key(|a| a.to_lowercase());
+        Ok(v)
+    }
+
+    pub fn topic_exists(&self, id: i64) -> bool {
+        self.topic_by_id_exists(id).unwrap_or(false)
     }
 
     fn topic_by_id_exists(&self, id: i64) -> Result<bool, Error> {
@@ -906,13 +1163,15 @@ impl Model {
     }
 
     pub fn topic_delete(&self, id: i64) -> Result<(), Error> {
-        let tx = self.sql().unchecked_transaction()?;
-        tx.execute("DELETE FROM issue_comment WHERE issue=?1", [id])?;
-        tx.execute("DELETE FROM issue_elem WHERE issue=?1", [id])?;
-        tx.execute("DELETE FROM issue_doc WHERE issue=?1", [id])?;
-        tx.execute("DELETE FROM issue WHERE id=?1", [id])?;
-        tx.commit()?;
-        Ok(())
+        self.topic_group("remark_delete", "", |m| {
+            let db = m.sql();
+            snap_issue(db, id)?;
+            db.execute("DELETE FROM issue_comment WHERE issue=?1", [id])?;
+            db.execute("DELETE FROM issue_elem WHERE issue=?1", [id])?;
+            db.execute("DELETE FROM issue_doc WHERE issue=?1", [id])?;
+            db.execute("DELETE FROM issue WHERE id=?1", [id])?;
+            Ok(())
+        })
     }
 
     /// Label of this project written into exported components, so a reader of the same file can

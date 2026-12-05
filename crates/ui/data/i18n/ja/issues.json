@@ -65,5 +65,14 @@
  "ai.issue.elements": "関連要素 {n} 件",
  "ai.issue.show": "要素を表示",
  "ai.issue.save": "課題を作成",
- "ai.issue.saved": "課題を作成しました"
+ "ai.issue.saved": "課題を作成しました",
+ "issues.field.due": "期限",
+ "issues.due.invalid": "日付は YYYY-MM-DD の形式で入力してください。",
+ "issues.overdue": "期限超過",
+ "issues.issues.due": "期限 {date}",
+ "issues.sort.label": "並べ替え",
+ "issues.sort.modified": "最終更新",
+ "issues.filter.overdue": "期限超過のみ",
+ "issues.filter.anyone": "指定なし",
+ "tool.remark": "課題の変更"
 }

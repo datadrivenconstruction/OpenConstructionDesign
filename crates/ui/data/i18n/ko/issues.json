@@ -65,5 +65,14 @@
  "ai.issue.elements": "연결된 요소 {n}개",
  "ai.issue.show": "요소 표시",
  "ai.issue.save": "이슈 만들기",
- "ai.issue.saved": "이슈가 생성되었습니다"
+ "ai.issue.saved": "이슈가 생성되었습니다",
+ "issues.field.due": "기한",
+ "issues.due.invalid": "날짜를 YYYY-MM-DD 형식으로 입력하세요.",
+ "issues.overdue": "기한 초과",
+ "issues.issues.due": "기한 {date}",
+ "issues.sort.label": "정렬 기준",
+ "issues.sort.modified": "최근 변경",
+ "issues.filter.overdue": "기한 초과만",
+ "issues.filter.anyone": "누구나",
+ "tool.remark": "이슈 변경"
 }

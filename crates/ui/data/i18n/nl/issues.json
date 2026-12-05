@@ -65,5 +65,14 @@
  "ai.issue.elements": "{n} gekoppelde elementen",
  "ai.issue.show": "Elementen tonen",
  "ai.issue.save": "Issue aanmaken",
- "ai.issue.saved": "Het issue is aangemaakt"
+ "ai.issue.saved": "Het issue is aangemaakt",
+ "issues.field.due": "Vervaldatum",
+ "issues.due.invalid": "Voer de datum in als YYYY-MM-DD.",
+ "issues.overdue": "Verlopen",
+ "issues.issues.due": "Vervalt {date}",
+ "issues.sort.label": "Sorteren op",
+ "issues.sort.modified": "Laatste wijziging",
+ "issues.filter.overdue": "Alleen verlopen",
+ "issues.filter.anyone": "Iedereen",
+ "tool.remark": "Issue-wijziging"
 }

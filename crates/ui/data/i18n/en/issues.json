@@ -65,5 +65,14 @@
  "ai.issue.elements": "{n} linked elements",
  "ai.issue.show": "Show elements",
  "ai.issue.save": "Create issue",
- "ai.issue.saved": "The issue was created"
+ "ai.issue.saved": "The issue was created",
+ "issues.field.due": "Due date",
+ "issues.due.invalid": "Enter a date as YYYY-MM-DD.",
+ "issues.overdue": "Overdue",
+ "issues.issues.due": "Due {date}",
+ "issues.sort.label": "Sort by",
+ "issues.sort.modified": "Last change",
+ "issues.filter.overdue": "Overdue only",
+ "issues.filter.anyone": "Anyone",
+ "tool.remark": "Issue change"
 }

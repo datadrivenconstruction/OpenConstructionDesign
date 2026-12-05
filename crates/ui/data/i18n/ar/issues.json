@@ -65,5 +65,14 @@
  "ai.issue.elements": "{n} عناصر مرتبطة",
  "ai.issue.show": "إظهار العناصر",
  "ai.issue.save": "إنشاء مسألة",
- "ai.issue.saved": "أُنشئت المسألة"
+ "ai.issue.saved": "أُنشئت المسألة",
+ "issues.field.due": "تاريخ الاستحقاق",
+ "issues.due.invalid": "أدخل التاريخ بالصيغة YYYY-MM-DD.",
+ "issues.overdue": "متأخرة",
+ "issues.issues.due": "الاستحقاق: {date}",
+ "issues.sort.label": "ترتيب حسب",
+ "issues.sort.modified": "آخر تعديل",
+ "issues.filter.overdue": "المتأخرة فقط",
+ "issues.filter.anyone": "أي شخص",
+ "tool.remark": "تعديل مسألة"
 }

@@ -65,5 +65,14 @@
  "ai.issue.elements": "{n} elemen tertaut",
  "ai.issue.show": "Tampilkan elemen",
  "ai.issue.save": "Buat isu",
- "ai.issue.saved": "Isu telah dibuat"
+ "ai.issue.saved": "Isu telah dibuat",
+ "issues.field.due": "Tenggat",
+ "issues.due.invalid": "Masukkan tanggal sebagai YYYY-MM-DD.",
+ "issues.overdue": "Terlambat",
+ "issues.issues.due": "Tenggat {date}",
+ "issues.sort.label": "Urutkan menurut",
+ "issues.sort.modified": "Perubahan terakhir",
+ "issues.filter.overdue": "Hanya yang terlambat",
+ "issues.filter.anyone": "Siapa saja",
+ "tool.remark": "Perubahan isu"
 }

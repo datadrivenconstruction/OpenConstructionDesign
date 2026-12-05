@@ -1,18 +1,19 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! Issues: a list with a status filter, a detail pane (status, priority, comments, go to the
-//! saved view), the "new issue" dialog with a screenshot, and BCF import and export.
-//! Issue tables sit outside the undo journal, so nothing here is an undo step.
+//! Issues: a list with status, assignee and overdue filters and a sort, a detail pane (status,
+//! priority, assignee, due date, comments, go to the saved view), the "new issue" dialog with a
+//! screenshot, and BCF import and export. Every write goes through `remarks::apply`: one undo step.
 
 use crate::ai::ui::kit::{self, space, Button, Tone};
 use crate::shell::report_win::{encode_png, fit};
+use crate::remarks::{self, Cmd};
 use crate::shell::EditorApp;
 use crate::ui_kit::{cancel_button, DialogSize};
 use ddc_geom::v2;
 use ddc_io::bcf::{self, BcfVersion};
 use ddc_model::{
-    clip_box, ClipPlane, Orbit, Topic, TopicEdit, TopicElem, TopicRow, Viewpoint,
-    TOPIC_PRIORITIES, TOPIC_STATUSES,
+    clip_box, topic_due_day, topic_today, ClipPlane, Orbit, Topic, TopicEdit, TopicElem, TopicQuery,
+    TopicRow, TopicSort, Viewpoint, TOPIC_PRIORITIES, TOPIC_STATUSES,
 };
 use ddc_render::glam::Vec3;
 use ddc_render::Aabb;
@@ -34,6 +35,8 @@ const PLAN_FOV: f64 = std::f64::consts::FRAC_PI_4;
 /// Pitch past which an orthographic camera counts as a plan view.
 const PLAN_PITCH: f64 = 1.5;
 const UNMATCHED_SHOWN: usize = 12;
+/// The one date form a due field takes.
+const DUE_HINT: &str = "YYYY-MM-DD";
 
 /// What a new issue starts from; the person completes it in the dialog.
 #[derive(Clone, Debug, Default)]
@@ -63,8 +66,25 @@ struct Edit {
     topic: Topic,
     title: String,
     assignee: String,
+    /// The date part (`YYYY-MM-DD`) of the due date; empty when none.
+    due: String,
     description: String,
     comment: String,
+}
+
+/// The date a due field shows: the first ten characters of what the file carries.
+fn due_date(due: &str) -> String {
+    if topic_due_day(due).is_some() {
+        due.trim().chars().take(10).collect()
+    } else {
+        String::new()
+    }
+}
+
+/// An empty field or a real date.
+fn due_ok(s: &str) -> bool {
+    let s = s.trim();
+    s.is_empty() || (s.len() == 10 && topic_due_day(s).is_some())
 }
 
 impl Edit {
@@ -73,6 +93,7 @@ impl Edit {
         Some(Edit {
             title: t.title.clone(),
             assignee: t.assignee.clone(),
+            due: due_date(&t.bcf.due),
             description: t.description.clone(),
             comment: String::new(),
             topic: t,
@@ -82,6 +103,7 @@ impl Edit {
     fn changed(&self) -> bool {
         self.title != self.topic.title
             || self.assignee != self.topic.assignee
+            || self.due.trim() != due_date(&self.topic.bcf.due)
             || self.description != self.topic.description
     }
 }
@@ -91,6 +113,17 @@ struct State {
     open: bool,
     /// 0 is "all", then the statuses in order.
     filter: usize,
+    /// 0 is anyone, then `assignees` in order.
+    assignee: usize,
+    overdue: bool,
+    /// Index into `TopicSort::ALL`.
+    sort: usize,
+    /// Every assignee of the project, for the filter.
+    assignees: Vec<String>,
+    /// Issues in the project, whatever the filters.
+    total: usize,
+    /// Newest journal entry seen: an undo or redo moved it.
+    top: i64,
     rows: Vec<TopicRow>,
     dirty: bool,
     age: u32,
@@ -105,6 +138,7 @@ struct State {
     draft: Draft,
     form_title: String,
     form_assignee: String,
+    form_due: String,
     form_priority: usize,
     form_snap: bool,
     tried: bool,
@@ -213,6 +247,7 @@ fn begin(app: &mut EditorApp, st: &mut State, mut d: Draft) {
     }
     st.form_title = d.title.clone();
     st.form_assignee.clear();
+    st.form_due.clear();
     st.form_priority = d
         .priority
         .and_then(|p| TOPIC_PRIORITIES.iter().position(|x| *x == p))
@@ -233,9 +268,10 @@ pub fn save_draft(app: &mut EditorApp, t: &Topic) -> Result<i64, String> {
     if t.author.is_empty() {
         t.author = author();
     }
-    let id = app.ed.model.topic_add(&t).map_err(|e| e.to_string())?;
+    let title = t.title.clone();
+    let id = remarks::apply(&mut app.ed, Cmd::Add(Box::new(t)))?;
     mark_dirty();
-    notify_created(app, &t.title);
+    notify_created(app, &title);
     Ok(id)
 }
 
@@ -441,6 +477,19 @@ fn label_of(c: &Catalog, group: &str, value: &str) -> String {
     }
 }
 
+const FILTER_W: f32 = 150.0;
+
+fn sort_label(c: &Catalog, k: TopicSort) -> String {
+    match k {
+        TopicSort::Modified => c.t("issues.sort.modified"),
+        TopicSort::Due => c.t("issues.field.due"),
+        TopicSort::Status => c.t("issues.field.status"),
+        TopicSort::Priority => c.t("issues.field.priority"),
+        TopicSort::Assignee => c.t("issues.field.assignee"),
+        TopicSort::Title => c.t("issues.field.title"),
+    }
+}
+
 fn status_tone(s: &str) -> Tone {
     match s {
         "open" => Tone::Warning,
@@ -484,6 +533,7 @@ fn form_window(app: &mut EditorApp, ctx: &egui::Context, st: &mut State) {
         let th = &app.sh.theme;
         let title_err = st.tried && st.form_title.trim().is_empty();
         let have_shot = st.shot.is_some();
+        let due_err = !due_ok(&st.form_due);
         let n = st.draft.elements.len().to_string();
         let prios: Vec<String> = TOPIC_PRIORITIES
             .iter()
@@ -492,6 +542,7 @@ fn form_window(app: &mut EditorApp, ctx: &egui::Context, st: &mut State) {
         let State {
             form_title,
             form_assignee,
+            form_due,
             form_priority,
             form_snap,
             tried,
@@ -529,6 +580,18 @@ fn form_window(app: &mut EditorApp, ctx: &egui::Context, st: &mut State) {
                     .width(ui.available_width())
                     .show(ui, th);
                 ui.add_space(space::SM);
+                let ld = c.t("issues.field.due");
+                let lr = heading(ui, th, &ld);
+                TextField::new(form_due)
+                    .id_salt("ag4-new-due")
+                    .labelled_by(lr.id, &ld)
+                    .hint(DUE_HINT)
+                    .width(ui.available_width())
+                    .show(ui, th);
+                if due_err {
+                    kit::error_note(ui, th, &c.t("issues.due.invalid"));
+                }
+                ui.add_space(space::SM);
                 kit::caption(ui, th, &c.tf("issues.new.linked", &[("n", n.as_str())]));
                 ui.add_enabled_ui(have_shot, |ui| {
                     widgets::checkbox(ui, th, form_snap, &c.t("issues.new.snapshot"));
@@ -536,7 +599,7 @@ fn form_window(app: &mut EditorApp, ctx: &egui::Context, st: &mut State) {
                 kit::caption(ui, th, &c.t("issues.new.view_note"));
                 crate::ui_kit::dialog_footer(ui, |ui| {
                     if Button::primary(&c.t("issues.new.create")).show(ui, th).clicked() {
-                        if form_title.trim().is_empty() {
+                        if form_title.trim().is_empty() || due_err {
                             *tried = true;
                         } else {
                             create = true;
@@ -559,11 +622,13 @@ fn form_window(app: &mut EditorApp, ctx: &egui::Context, st: &mut State) {
     }
 }
 
-fn create_issue(app: &mut EditorApp, st: &mut State) {
+/// The issue the new-issue form describes.
+fn form_topic(st: &State) -> Topic {
     let mut t = Topic::new(st.form_title.trim());
     t.description = st.draft.description.trim().to_string();
     t.priority = TOPIC_PRIORITIES[st.form_priority.min(TOPIC_PRIORITIES.len() - 1)].to_string();
     t.assignee = st.form_assignee.trim().to_string();
+    t.bcf.due = ddc_model::topic_normalize_due(&st.form_due).unwrap_or_default();
     t.source = st.draft.source.clone();
     t.source_key = st.draft.source_key.clone();
     t.author = author();
@@ -572,21 +637,46 @@ fn create_issue(app: &mut EditorApp, st: &mut State) {
     if st.form_snap {
         t.snapshot = st.shot.clone();
     }
-    match app.ed.model.topic_add(&t) {
+    t
+}
+
+fn create_issue(app: &mut EditorApp, st: &mut State) {
+    let t = form_topic(st);
+    let title = t.title.clone();
+    match remarks::apply(&mut app.ed, Cmd::Add(Box::new(t))) {
         Ok(id) => {
             st.dirty = true;
             st.sel = Some(id);
             st.edit = None;
-            notify_created(app, &t.title);
+            notify_created(app, &title);
         }
-        Err(e) => app.sh.toasts.push(Level::Warning, e.to_string(), None),
+        Err(e) => app.sh.toasts.push(Level::Warning, e, None),
     }
 }
 
 // ---- issues window ----
 
+/// What the filters and the sort of the window ask: the assistant's `list_issues` asks the same.
+fn query_of(st: &State, today: i64) -> TopicQuery {
+    TopicQuery {
+        status: st.filter.checked_sub(1).map(|i| TOPIC_STATUSES[i.min(TOPIC_STATUSES.len() - 1)].to_string()),
+        assignee: st.assignee.checked_sub(1).and_then(|i| st.assignees.get(i).cloned()),
+        overdue_on: st.overdue.then_some(today),
+        sort: TopicSort::ALL[st.sort.min(TopicSort::ALL.len() - 1)],
+    }
+}
+
 fn load(app: &EditorApp, st: &mut State) {
     st.age = st.age.wrapping_add(1);
+    // an undo or redo of an issue step, from here or from the keyboard
+    let top = app.ed.model.op_top().unwrap_or(0);
+    if top != st.top {
+        st.top = top;
+        st.dirty = true;
+        if let Some(id) = st.sel {
+            refresh(app, st, id);
+        }
+    }
     if st.dirty || st.age % RELOAD_EVERY == 0 {
         let project = app.ed.model.db_path();
         if st.project != project {
@@ -594,9 +684,16 @@ fn load(app: &EditorApp, st: &mut State) {
             st.sel = None;
             st.edit = None;
         }
-        st.rows = app.ed.model.topic_list(None).unwrap_or_default();
+        let m = &app.ed.model;
+        st.total = m.topic_count().unwrap_or(0);
+        st.assignees = m.topic_assignees().unwrap_or_default();
+        // a person who left the project no longer filters
+        if st.assignee > st.assignees.len() {
+            st.assignee = 0;
+        }
+        st.rows = m.topic_find(&query_of(st, topic_today())).unwrap_or_default();
         st.dirty = false;
-        if st.sel.is_some_and(|id| !st.rows.iter().any(|r| r.id == id)) {
+        if st.sel.is_some_and(|id| !m.topic_exists(id)) {
             st.sel = None;
         }
     }
@@ -629,7 +726,7 @@ fn list_window(app: &mut EditorApp, ctx: &egui::Context, st: &mut State) {
 }
 
 fn body(ui: &mut egui::Ui, c: &Catalog, th: &Theme, st: &mut State, acts: &mut Vec<Act>) {
-    let total = st.rows.len();
+    let total = st.total;
     ui.horizontal_wrapped(|ui| {
         if Button::primary(&c.t("issues.issues.new")).small().show(ui, th).clicked() {
             acts.push(Act::New);
@@ -680,19 +777,34 @@ fn body(ui: &mut egui::Ui, c: &Catalog, th: &Theme, st: &mut State, acts: &mut V
     let refs: Vec<&str> = labels.iter().map(String::as_str).collect();
     if let Some(i) = widgets::segmented(ui, th, &refs, st.filter) {
         st.filter = i;
+        st.dirty = true;
     }
-    let want = st.filter.checked_sub(1).map(|i| TOPIC_STATUSES[i.min(3)]);
-    let shown = st
-        .rows
-        .iter()
-        .filter(|r| want.map_or(true, |w| r.status == w))
-        .count();
+    ui.add_space(space::XS);
+    ui.horizontal_wrapped(|ui| {
+        let mut who = vec![c.t("issues.filter.anyone")];
+        who.extend(st.assignees.iter().cloned());
+        let refs: Vec<&str> = who.iter().map(String::as_str).collect();
+        let lw = c.t("issues.field.assignee");
+        kit::caption(ui, th, &lw);
+        if kit::dropdown(ui, th, "ag4-f-assignee", &mut st.assignee, &refs, FILTER_W) {
+            st.dirty = true;
+        }
+        if widgets::checkbox(ui, th, &mut st.overdue, &c.t("issues.filter.overdue")).changed() {
+            st.dirty = true;
+        }
+        let names: Vec<String> = TopicSort::ALL.iter().map(|k| sort_label(c, *k)).collect();
+        let refs: Vec<&str> = names.iter().map(String::as_str).collect();
+        kit::caption(ui, th, &c.t("issues.sort.label"));
+        if kit::dropdown(ui, th, "ag4-f-sort", &mut st.sort, &refs, FILTER_W) {
+            st.dirty = true;
+        }
+    });
     kit::caption(
         ui,
         th,
         &c.tf(
             "issues.issues.count",
-            &[("n", &shown.to_string()), ("m", &total.to_string())],
+            &[("n", &st.rows.len().to_string()), ("m", &total.to_string())],
         ),
     );
     ui.add_space(space::XS);
@@ -704,7 +816,7 @@ fn body(ui: &mut egui::Ui, c: &Catalog, th: &Theme, st: &mut State, acts: &mut V
             let clip = col.clip_rect();
             col.shrink_clip_rect(egui::Rect::from_x_y_ranges(r.x_range(), clip.y_range()));
         }
-        list(&mut cols[0], c, th, st, want, acts);
+        list(&mut cols[0], c, th, st, acts);
         detail(&mut cols[1], c, th, st, acts);
     });
 }
@@ -714,14 +826,15 @@ fn list(
     c: &Catalog,
     th: &Theme,
     st: &State,
-    want: Option<&str>,
     acts: &mut Vec<Act>,
 ) {
+    let today = topic_today();
     egui::ScrollArea::vertical().id_salt("ag4-list").show(ui, |ui| {
         let mut any = false;
-        for r in st.rows.iter().filter(|r| want.map_or(true, |w| r.status == w)) {
+        for r in st.rows.iter() {
             any = true;
             let on = st.sel == Some(r.id);
+            let late = r.overdue(today);
             kit::card(ui, th, |ui| {
                 ui.set_width(ui.available_width());
                 ui.horizontal(|ui| {
@@ -739,6 +852,9 @@ fn list(
                             priority_tone(&r.priority),
                         );
                     }
+                    if late {
+                        widgets::badge(ui, th, &c.t("issues.overdue"), Tone::Danger);
+                    }
                 });
                 let role = if on { Role::BodyStrong } else { Role::Body };
                 let color = if on { th.c("accent") } else { th.c("text.primary") };
@@ -752,6 +868,15 @@ fn list(
                     meta = format!("{} \u{b7} {meta}", r.assignee);
                 }
                 kit::caption(ui, th, &meta);
+                let due = due_date(&r.due);
+                if !due.is_empty() {
+                    let text = c.tf("issues.issues.due", &[("date", &due)]);
+                    if late {
+                        kit::error_note(ui, th, &text);
+                    } else {
+                        kit::caption(ui, th, &text);
+                    }
+                }
                 if title.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
                     acts.push(Act::Pick(r.id));
                 }
@@ -814,12 +939,29 @@ fn detail(ui: &mut egui::Ui, c: &Catalog, th: &Theme, st: &mut State, acts: &mut
             .width(ui.available_width())
             .show(ui, th);
         ui.add_space(space::SM);
+        let ld = c.t("issues.field.due");
+        let lr = heading(ui, th, &ld);
+        TextField::new(&mut e.due)
+            .id_salt("ag4-d-due")
+            .labelled_by(lr.id, &ld)
+            .hint(DUE_HINT)
+            .width(ui.available_width())
+            .show(ui, th);
+        let due_bad = !due_ok(&e.due);
+        if due_bad {
+            kit::error_note(ui, th, &c.t("issues.due.invalid"));
+        } else if topic_due_day(&e.topic.bcf.due).is_some_and(|d| d < topic_today())
+            && !matches!(e.topic.status.as_str(), "resolved" | "closed")
+        {
+            kit::error_note(ui, th, &c.t("issues.overdue"));
+        }
+        ui.add_space(space::SM);
         heading(ui, th, &c.t("issues.field.description"));
         multiline(ui, &mut e.description, 4, "ag4-d-desc");
         ui.add_space(space::XS);
         if Button::secondary(&c.t("issues.detail.save"))
             .small()
-            .enabled(e.changed() && !e.title.trim().is_empty())
+            .enabled(e.changed() && !e.title.trim().is_empty() && !due_bad)
             .show(ui, th)
             .clicked()
         {
@@ -947,6 +1089,8 @@ fn run(app: &mut EditorApp, st: &mut State, a: Act) {
                 title: Some(ed.title.clone()),
                 assignee: Some(ed.assignee.clone()),
                 description: Some(ed.description.clone()),
+                // an untouched field keeps the file's time of day
+                due: (ed.due.trim() != due_date(&ed.topic.bcf.due)).then(|| ed.due.trim().to_string()),
                 ..TopicEdit::default()
             };
             apply_edit(app, st, id, &e);
@@ -955,12 +1099,13 @@ fn run(app: &mut EditorApp, st: &mut State, a: Act) {
             let (Some(id), Some(ed)) = (id, st.edit.as_mut()) else {
                 return;
             };
-            match app.ed.model.topic_comment_add(id, &author(), &ed.comment) {
+            let cmd = Cmd::Comment { id, author: author(), text: ed.comment.clone() };
+            match remarks::apply(&mut app.ed, cmd) {
                 Ok(_) => {
                     ed.comment.clear();
                     refresh(app, st, id);
                 }
-                Err(e) => warn(app, e.to_string()),
+                Err(e) => warn(app, e),
             }
         }
         Act::Goto => {
@@ -982,13 +1127,10 @@ fn run(app: &mut EditorApp, st: &mut State, a: Act) {
                 return;
             };
             let v = camera_now(app, st.screen_h);
-            let r = app
-                .ed
-                .model
-                .topic_set_view(id, v.as_ref(), ed.topic.snapshot.as_deref());
-            match r {
-                Ok(()) => refresh(app, st, id),
-                Err(e) => warn(app, e.to_string()),
+            let cmd = Cmd::View { id, view: v, snapshot: ed.topic.snapshot.clone() };
+            match remarks::apply(&mut app.ed, cmd) {
+                Ok(_) => refresh(app, st, id),
+                Err(e) => warn(app, e),
             }
         }
         Act::Delete => {
@@ -1001,13 +1143,13 @@ fn run(app: &mut EditorApp, st: &mut State, a: Act) {
                 c.tf("issues.detail.delete_ask", &[("title", &ed.topic.title)]),
             );
             if sure {
-                match app.ed.model.topic_delete(id) {
-                    Ok(()) => {
+                match remarks::apply(&mut app.ed, Cmd::Delete(id)) {
+                    Ok(_) => {
                         st.sel = None;
                         st.edit = None;
                         st.dirty = true;
                     }
-                    Err(e) => warn(app, e.to_string()),
+                    Err(e) => warn(app, e),
                 }
             }
         }
@@ -1016,9 +1158,9 @@ fn run(app: &mut EditorApp, st: &mut State, a: Act) {
 
 fn apply_edit(app: &mut EditorApp, st: &mut State, id: Option<i64>, e: &TopicEdit) {
     let Some(id) = id else { return };
-    match app.ed.model.topic_edit(id, e) {
-        Ok(()) => refresh(app, st, id),
-        Err(err) => warn(app, err.to_string()),
+    match remarks::apply(&mut app.ed, Cmd::Edit(id, e.clone())) {
+        Ok(_) => refresh(app, st, id),
+        Err(err) => warn(app, err),
     }
 }
 
@@ -1031,6 +1173,9 @@ fn refresh(app: &EditorApp, st: &mut State, id: i64) {
         }
         if e.assignee == e.topic.assignee {
             e.assignee = t.assignee.clone();
+        }
+        if e.due == due_date(&e.topic.bcf.due) {
+            e.due = due_date(&t.bcf.due);
         }
         if e.description == e.topic.description {
             e.description = t.description.clone();
@@ -1065,7 +1210,8 @@ fn import(app: &mut EditorApp, st: &mut State) {
     };
     st.report.clear();
     let c = &app.sh.cat;
-    match bcf::import_file(&app.ed.model, &path) {
+    let read = bcf::read_file(&path).map_err(|e| e.to_string());
+    match read.and_then(|bytes| remarks::import_bcf(&mut app.ed, bytes)) {
         Ok(r) => {
             let n = r.created + r.updated;
             st.info = Some((

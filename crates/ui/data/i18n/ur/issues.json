@@ -65,5 +65,14 @@
  "ai.issue.elements": "{n} منسلک عناصر",
  "ai.issue.show": "عناصر دکھائیں",
  "ai.issue.save": "مسئلہ بنائیں",
- "ai.issue.saved": "مسئلہ بن گیا"
+ "ai.issue.saved": "مسئلہ بن گیا",
+ "issues.field.due": "آخری تاریخ",
+ "issues.due.invalid": "تاریخ YYYY-MM-DD صورت میں درج کریں۔",
+ "issues.overdue": "مقررہ مدت گزر چکی",
+ "issues.issues.due": "آخری تاریخ: {date}",
+ "issues.sort.label": "ترتیب بلحاظ",
+ "issues.sort.modified": "آخری تبدیلی",
+ "issues.filter.overdue": "صرف مقررہ مدت گزری ہوئی",
+ "issues.filter.anyone": "کوئی بھی",
+ "tool.remark": "مسئلے میں تبدیلی"
 }

@@ -65,5 +65,14 @@
  "ai.issue.elements": "{n} povezanih elemenata",
  "ai.issue.show": "Prikaži elemente",
  "ai.issue.save": "Stvori problem",
- "ai.issue.saved": "Problem je stvoren"
+ "ai.issue.saved": "Problem je stvoren",
+ "issues.field.due": "Rok",
+ "issues.due.invalid": "Unesite datum u obliku YYYY-MM-DD.",
+ "issues.overdue": "Kasni",
+ "issues.issues.due": "Rok: {date}",
+ "issues.sort.label": "Poredaj po",
+ "issues.sort.modified": "Zadnja promjena",
+ "issues.filter.overdue": "Samo kasne",
+ "issues.filter.anyone": "Bilo tko",
+ "tool.remark": "Promjena problema"
 }

@@ -65,5 +65,14 @@
  "ai.issue.elements": "{n} 个关联构件",
  "ai.issue.show": "显示构件",
  "ai.issue.save": "创建问题",
- "ai.issue.saved": "问题已创建"
+ "ai.issue.saved": "问题已创建",
+ "issues.field.due": "截止日期",
+ "issues.due.invalid": "请按 YYYY-MM-DD 格式输入日期。",
+ "issues.overdue": "已逾期",
+ "issues.issues.due": "截止 {date}",
+ "issues.sort.label": "排序方式",
+ "issues.sort.modified": "最近更改",
+ "issues.filter.overdue": "仅逾期",
+ "issues.filter.anyone": "任何人",
+ "tool.remark": "问题变更"
 }

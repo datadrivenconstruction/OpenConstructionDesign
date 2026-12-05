@@ -80,6 +80,8 @@ mod test_ru;
 #[cfg(test)]
 mod measure_tests;
 #[cfg(test)]
+mod topics_remarks_tests;
+#[cfg(test)]
 mod ddcf_library_tests;
 mod annot_text;
 mod boundary_link;
@@ -297,8 +299,9 @@ pub use wall_types::{
 
 pub use topic_clip::{clip_box, ClipBox, ClipPlane};
 pub use topics::{
-    now_secs, Orbit, Topic, TopicBcf, TopicComment, TopicDoc, TopicDocFile, TopicEdit, TopicElem,
-    TopicImport, TopicRow, Viewpoint, DOC_MAX as TOPIC_DOC_MAX, PRIORITIES as TOPIC_PRIORITIES,
+    due_day as topic_due_day, normalize_due as topic_normalize_due, now_secs, today_day as topic_today,
+    Orbit, Topic, TopicBcf, TopicComment, TopicDoc, TopicDocFile, TopicEdit, TopicElem,
+    TopicImport, TopicQuery, TopicRow, TopicSort, Viewpoint, DOC_MAX as TOPIC_DOC_MAX, PRIORITIES as TOPIC_PRIORITIES,
     SNAPSHOT_MAX, STATUSES as TOPIC_STATUSES,
 };
 pub use ai_audit::{set_audit_scrubber, AuditEntry, CHAT_ROWS};

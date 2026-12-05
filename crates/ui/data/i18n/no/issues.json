@@ -65,5 +65,14 @@
  "ai.issue.elements": "{n} koblede elementer",
  "ai.issue.show": "Vis elementer",
  "ai.issue.save": "Opprett sak",
- "ai.issue.saved": "Saken ble opprettet"
+ "ai.issue.saved": "Saken ble opprettet",
+ "issues.field.due": "Frist",
+ "issues.due.invalid": "Skriv datoen som YYYY-MM-DD.",
+ "issues.overdue": "Forfalt",
+ "issues.issues.due": "Frist {date}",
+ "issues.sort.label": "Sorter etter",
+ "issues.sort.modified": "Siste endring",
+ "issues.filter.overdue": "Bare forfalte",
+ "issues.filter.anyone": "Hvem som helst",
+ "tool.remark": "Endring av sak"
 }

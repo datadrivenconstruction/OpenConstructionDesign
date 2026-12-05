@@ -65,5 +65,14 @@
  "ai.issue.elements": "{n} tilknyttede elementer",
  "ai.issue.show": "Vis elementer",
  "ai.issue.save": "Opret sag",
- "ai.issue.saved": "Sagen blev oprettet"
+ "ai.issue.saved": "Sagen blev oprettet",
+ "issues.field.due": "Forfaldsdato",
+ "issues.due.invalid": "Angiv en dato som YYYY-MM-DD.",
+ "issues.overdue": "Forfalden",
+ "issues.issues.due": "Forfalder {date}",
+ "issues.sort.label": "Sortér efter",
+ "issues.sort.modified": "Seneste ændring",
+ "issues.filter.overdue": "Kun forfaldne",
+ "issues.filter.anyone": "Enhver",
+ "tool.remark": "Ændring af sag"
 }

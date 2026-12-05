@@ -1864,15 +1864,16 @@ fn list_options(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
 }
 
 fn list_issues(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
-    let status = a["status"].as_str();
     let limit = a["limit"].as_u64().map_or(20, |n| n.clamp(1, 100) as usize);
-    let total = c.ed.model.topic_list(None).map_err(|e| e.to_string())?.len();
-    let rows = c.ed.model.topic_list(status).map_err(|e| e.to_string())?;
+    let total = c.ed.model.topic_count().map_err(|e| e.to_string())?;
+    let today = ddc_model::topic_today();
+    let q = issue_query(a, today)?;
+    let rows = c.ed.model.topic_find(&q).map_err(|e| e.to_string())?;
     let shown: Vec<J> = rows
         .iter()
         .take(limit)
         .map(|r| {
-            json!({
+            let mut v = json!({
                 "id": r.id,
                 "title": r.title,
                 "status": r.status,
@@ -1880,7 +1881,12 @@ fn list_issues(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
                 "assignee": r.assignee,
                 "elements": r.elements,
                 "comments": r.comments,
-            })
+            });
+            if !r.due.is_empty() {
+                v["due"] = json!(r.due);
+                v["overdue"] = json!(r.overdue(today));
+            }
+            v
         })
         .collect();
     let mut o = out(c);
@@ -1890,6 +1896,20 @@ fn list_issues(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
     }
     o.list("items", &shown);
     Ok(o.finish().into())
+}
+
+/// The filter and order a `list_issues` call asks for: the issues window builds the same query.
+pub(crate) fn issue_query(a: &J, today: i64) -> Result<ddc_model::TopicQuery, String> {
+    let sort = match a["sort"].as_str() {
+        Some(w) => ddc_model::TopicSort::parse(w).ok_or_else(|| format!("unknown sort: {}", super::fmt::text(w)))?,
+        None => ddc_model::TopicSort::default(),
+    };
+    Ok(ddc_model::TopicQuery {
+        status: a["status"].as_str().map(str::to_string),
+        assignee: a["assignee"].as_str().map(|s| s.trim().to_string()),
+        overdue_on: (a["overdue"].as_bool() == Some(true)).then_some(today),
+        sort,
+    })
 }
 
 #[cfg(test)]
