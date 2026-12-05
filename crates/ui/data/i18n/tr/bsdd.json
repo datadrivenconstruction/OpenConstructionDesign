@@ -1,0 +1,18 @@
+{
+ "cls.bsdd.title": "buildingSMART Data Dictionary (bSDD)",
+ "cls.bsdd.lead": "Kelimelerle bir sınıf arayın, bir sözlük seçin ve seçili öğelere atayın. Sınıf öğede saklanır ve IFC'ye sınıflandırma başvurusu olarak yazılır.",
+ "cls.bsdd.query": "Sınıf ara",
+ "cls.bsdd.all": "Tüm sözlükler",
+ "cls.bsdd.in": "Sözlük: {d}",
+ "cls.bsdd.search": "Ara",
+ "cls.bsdd.online": "Çevrimiçi de ara (bSDD hizmetine yalnızca arama metni gönderilir)",
+ "cls.bsdd.none": "Sınıf bulunamadı. Başka sözcükler deneyin.",
+ "cls.bsdd.pick": "Seçili öğelere atamak için bir sınıfa tıklayın.",
+ "cls.bsdd.pick_none": "Önce öğeleri seçin, sonra bir sınıfa tıklayın.",
+ "cls.bsdd.done": "{name} sınıfı {n} öğeye atandı.",
+ "cls.bsdd.cleared": "bSDD sınıfları {n} öğeden kaldırıldı.",
+ "cls.bsdd.clear": "bSDD sınıflarını kaldır",
+ "cls.bsdd.online_failed": "Çevrimiçi arama başarısız oldu ({e}). Pakete dahil sınıflar gösteriliyor.",
+ "api.cmd.bsdd_search": "bSDD sınıflarını ara",
+ "api.cmd.bsdd_assign": "Öğelere bSDD sınıfı ata"
+}

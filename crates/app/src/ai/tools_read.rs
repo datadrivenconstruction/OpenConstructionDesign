@@ -36,6 +36,7 @@ pub const HANDLERS: &[(&str, Handler)] = &[
     ("measure", super::measure_tool::measure),
     ("measure_list", super::measure_tool::measure_list),
     ("measure_eval", super::measure_tool::measure_eval),
+    ("bsdd_search", super::bsdd_tool::bsdd_search),
     (catalog::SCOPE_GET, super::scope_tools::scope_get),
     ("get_reference", super::reference::get_reference),
     (catalog::ATTACHMENTS_LIST, super::attach::attachments_list),

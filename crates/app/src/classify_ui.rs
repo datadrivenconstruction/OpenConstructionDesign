@@ -39,6 +39,7 @@ pub struct Win {
     pub code: String,
     pub scope: Scope,
     pub note: Option<String>,
+    pub bsdd: crate::bsdd_ui::State,
 }
 
 thread_local! {
@@ -296,6 +297,7 @@ pub fn body(ui: &mut egui::Ui, w: &mut Win, ed: &mut Editor, cat: &Catalog) -> b
     if let Some(n) = &w.note {
         ui.add(egui::Label::new(n.as_str()).wrap());
     }
+    crate::bsdd_ui::section(ui, &mut w.bsdd, ed, cat);
     let block = refusal(&w.system, Some(&w.code), &ts).map(|k| cat.t(k));
     let clear_block = refusal(&w.system, None, &ts).is_some();
     let (mut go, mut clear, mut close) = (false, false, false);
@@ -335,6 +337,7 @@ pub fn open_for_layout(system: &str, code: &str, scope: Scope) {
             code: code.into(),
             scope,
             note: None,
+            bsdd: Default::default(),
         }
     });
 }
@@ -351,6 +354,10 @@ pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
         .open(&mut open)
         .scroll_body()
         .show(ctx, |ui| close = body(ui, &mut w, &mut a.ed, &a.sh.cat));
+    if std::mem::take(&mut w.bsdd.online_changed) {
+        a.prefs.bsdd_online = ddc_model::bsdd::online_enabled();
+        a.prefs.save();
+    }
     w.open = open && !close;
     WIN.with(|s| *s.borrow_mut() = w);
 }

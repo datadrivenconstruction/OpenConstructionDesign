@@ -824,6 +824,32 @@ fn set_value_source() -> Schema {
     ])
 }
 
+fn bsdd_search() -> Schema {
+    obj(vec![
+        ("text", desc("Words to look for in class names, codes and synonyms, such as fire door", str_max(120))),
+        ("dictionary", opt(desc("IFC, Uniclass or OmniClass; empty searches them all", str_max(80)))),
+        ("limit", opt(int_range(1, 50))),
+    ])
+}
+
+fn bsdd_assign() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("refs", desc("Elements that get the class, such as wall:12", arr_max(elem_ref(), 200))),
+        ("uri", opt(desc("Class URI exactly as bsdd_search lists it; not needed with clear", str_max(400)))),
+        (
+            "props",
+            opt(desc(
+                "Values of properties the class defines, named Set.Name as the search lists them",
+                arr_max(obj(vec![("name", str_max(120)), ("value", str_max(200))]), 40),
+            )),
+        ),
+        ("clear", opt(desc("true removes the class instead of assigning one", bool_()))),
+        ("dictionary", opt(desc("With clear: only the class of this dictionary; default every one", str_max(80)))),
+    ])
+}
+
 fn delete_level() -> Schema {
     obj(vec![("title", title()), ("why", why()), ("level", level_ref())])
 }
@@ -1102,6 +1128,8 @@ pub const MEASURE: &str = "measure";
 pub const GET_REFERENCE: &str = "get_reference";
 pub const MEASURE_LIST: &str = "measure_list";
 pub const MEASURE_EVAL: &str = "measure_eval";
+const BSDD_SEARCH_HELP: &str = "Search buildingSMART Data Dictionary (bSDD) classes by words, in IFC, Uniclass or OmniClass. Hits carry uri, code, name, dictionary, source (bundled or online) and the properties the class defines (Set.Name). Offline it searches a small bundled subset; the online lookup is a setting the person turns on, and only the words are sent. `online` says whether it answered. Reading only.";
+const BSDD_ASSIGN_HELP: &str = "Plan: give elements a bSDD class (uri from bsdd_search) and optionally values of its properties; one class per dictionary per element, a new one replaces the old. The class is stored on the element and written to IFC as an IfcClassificationReference with Location = uri. clear removes it. An unknown uri is refused with a hint.";
 const MEASURE_LIST_HELP: &str = "Saved measurements of the project (made in plan, section and 3D views): id, view, kind, value with unit, state (live, orphan, unavailable) and the reason when there is no number. Never a zero for a missing number. Lengths in metres, areas in m2, volumes in m3, angles in degrees, slope in percent.";
 const MEASURE_EVAL_HELP: &str = "Evaluate a measurement with the model's own evaluator, the same number the person sees in 3D. Give `measure_id` of a saved one, or `kind` with `anchors` ([x, y, z] in metres, two for distance, clear, perimeter edges; three for angle; three or more for area, perimeter, slope). The reply has value, unit, state and reason; a measurement without a number says why. Reading only: nothing is saved and nothing is driven.";
 pub const MEASURE_KINDS: [&str; 5] = ["distance", "clearance", "height", "length", "volume"];
@@ -2346,6 +2374,7 @@ static CATALOG: &[ToolSpec] = &[
     read(MEASURE, MEASURE_HELP, measure),
     read(MEASURE_LIST, MEASURE_LIST_HELP, no_args),
     read(MEASURE_EVAL, MEASURE_EVAL_HELP, measure_eval),
+    read("bsdd_search", BSDD_SEARCH_HELP, bsdd_search),
     read(SCOPE_GET, SCOPE_GET_HELP, scope_get),
     read(GET_REFERENCE, GET_REFERENCE_HELP, no_args),
     read(ATTACHMENTS_LIST, ATTACHMENTS_LIST_HELP, no_args),
@@ -2435,6 +2464,7 @@ static CATALOG: &[ToolSpec] = &[
     propose("create_level", "Plan: a new level with a unique name at an elevation in metres; the answer names it as level:ID.", create_level).plan_item(),
     propose("edit_level", "Plan: rename a level or move it to a new elevation in metres.", edit_level).plan_item().with_effect(Effect::Overwrites),
     propose("delete_level", "Plan: delete a level; the last level is refused.", delete_level).plan_item().with_effect(Effect::Overwrites),
+    propose("bsdd_assign", BSDD_ASSIGN_HELP, bsdd_assign).plan_item().with_effect(Effect::Overwrites),
     propose("set_value_source", "Plan: record where a value comes from: link, page, quote, confidence 0..1, attached document; clear removes it. Needs url, quote or attachment. In a family text use the source statement instead.", set_value_source).plan_item().with_effect(Effect::Overwrites),
     propose("author_scene", AUTHOR_SCENE_HELP, author_scene).plan_item(),
     propose("place_rooms", "Plan: a room in every closed wall region of a level that has no room yet; numbers continue the level's sequence; kind sets the room kind. None free: no_effect.", place_rooms).plan_item().at_version(2),
@@ -2809,6 +2839,7 @@ mod tests {
             "join_elements",
             "edit_level",
             "delete_level",
+            "bsdd_assign",
             "set_value_source",
             // a material change replaces the look of what is there
             "set_material",
@@ -2917,6 +2948,7 @@ mod tests {
             "measure",
             "measure_list",
             "measure_eval",
+            "bsdd_search",
             "scope_get",
             "get_reference",
             "attachments_list",
@@ -2999,6 +3031,7 @@ mod tests {
             "create_level",
             "edit_level",
             "delete_level",
+            "bsdd_assign",
             "set_value_source",
             "place_rooms",
             "author_scene",
@@ -3439,8 +3472,8 @@ mod tests {
         let reads = catalog().iter().filter(|s| s.access == Access::Read).count();
         let names: HashSet<_> = catalog().iter().map(|s| s.name).collect();
         assert_eq!(names.len(), catalog().len(), "duplicate tool name");
-        assert_eq!((reads, catalog().len() - reads), (65, 78));
-        assert_eq!(catalog().len(), 143);
+        assert_eq!((reads, catalog().len() - reads), (66, 79));
+        assert_eq!(catalog().len(), 145);
     }
 
     #[test]

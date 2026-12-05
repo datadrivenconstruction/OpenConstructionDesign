@@ -1454,6 +1454,34 @@
   "writes": true
  },
  {
+  "id": "bsdd_assign",
+  "base": "walls",
+  "calls": [
+   {
+    "tool": "bsdd_assign",
+    "args": {
+     "title": "bsdd_assign",
+     "refs": ["wall:{wall1}"],
+     "uri": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/class/IfcWall"
+    }
+   }
+  ],
+  "writes": true
+ },
+ {
+  "id": "bsdd_search_reads_only",
+  "base": "walls",
+  "calls": [
+   {
+    "tool": "bsdd_search",
+    "args": {
+     "text": "wall"
+    }
+   }
+  ],
+  "writes": false
+ },
+ {
   "id": "check_layout_reads_only",
   "base": "house",
   "calls": [

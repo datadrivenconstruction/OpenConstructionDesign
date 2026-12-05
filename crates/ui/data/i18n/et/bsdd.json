@@ -1,0 +1,18 @@
+{
+ "cls.bsdd.title": "buildingSMART Data Dictionary (bSDD)",
+ "cls.bsdd.lead": "Otsige klassi sõnadega, valige sõnastik ja määrake see valitud elementidele. Klass salvestatakse elemendile ja kirjutatakse IFC-sse klassifikatsiooniviitena.",
+ "cls.bsdd.query": "Otsi klasse",
+ "cls.bsdd.all": "Kõik sõnastikud",
+ "cls.bsdd.in": "Sõnastik: {d}",
+ "cls.bsdd.search": "Otsi",
+ "cls.bsdd.online": "Otsi ka võrgust (bSDD-teenusele saadetakse ainult otsingutekst)",
+ "cls.bsdd.none": "Klassi ei leitud. Proovige teisi sõnu.",
+ "cls.bsdd.pick": "Klõpsake klassil, et määrata see valitud elementidele.",
+ "cls.bsdd.pick_none": "Valige kõigepealt elemendid, seejärel klõpsake klassil.",
+ "cls.bsdd.done": "Klass {name} määrati {n} elemendile.",
+ "cls.bsdd.cleared": "bSDD-klassid eemaldati {n} elemendilt.",
+ "cls.bsdd.clear": "Eemalda bSDD-klassid",
+ "cls.bsdd.online_failed": "Võrguotsing ebaõnnestus ({e}). Kuvatakse kaasasolevad klassid.",
+ "api.cmd.bsdd_search": "Otsi bSDD-klasse",
+ "api.cmd.bsdd_assign": "Määra elementidele bSDD-klass"
+}

@@ -3087,6 +3087,94 @@
     },
     {
       "destructive": false,
+      "id": "bsdd_search",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "dictionary": {
+            "description": "IFC, Uniclass or OmniClass; empty searches them all",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "limit": {
+            "maximum": 50,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "text": {
+            "description": "Words to look for in class names, codes and synonyms, such as fire door",
+            "maxLength": 120,
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "type": "object"
+      },
+      "kind": "query",
+      "read_only": true,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Search buildingSMART Data Dictionary (bSDD) classes by words, in IFC, Uniclass or OmniClass. Hits carry uri, code, name, dictionary, source (bundled or online) and the properties the class defines (Set.Name). Offline it searches a small bundled subset; the online lookup is a setting the person turns on, and only the words are sent. `online` says whether it answered. Reading only.",
+      "surface": "all",
+      "text": "api.cmd.bsdd_search",
+      "version": 1
+    },
+    {
+      "destructive": false,
       "id": "scope_get",
       "input": {
         "additionalProperties": false,
@@ -13831,6 +13919,177 @@
       "summary": "Plan: delete a level; the last level is refused.",
       "surface": "all",
       "text": "api.cmd.delete_level",
+      "version": 1
+    },
+    {
+      "destructive": true,
+      "id": "bsdd_assign",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "clear": {
+            "description": "true removes the class instead of assigning one",
+            "type": "boolean"
+          },
+          "dictionary": {
+            "description": "With clear: only the class of this dictionary; default every one",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "props": {
+            "description": "Values of properties the class defines, named Set.Name as the search lists them",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "name": {
+                  "maxLength": 120,
+                  "type": "string"
+                },
+                "value": {
+                  "maxLength": 200,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name",
+                "value"
+              ],
+              "type": "object"
+            },
+            "maxItems": 40,
+            "type": "array"
+          },
+          "refs": {
+            "description": "Elements that get the class, such as wall:12",
+            "items": {
+              "description": "Element reference such as wall:12, door:5 or comp:n3 (new in the plan)",
+              "maxLength": 80,
+              "type": "string"
+            },
+            "maxItems": 200,
+            "type": "array"
+          },
+          "title": {
+            "description": "Item title, shown to the person",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "uri": {
+            "description": "Class URI exactly as bsdd_search lists it; not needed with clear",
+            "maxLength": 400,
+            "type": "string"
+          },
+          "why": {
+            "description": "One-sentence reason, for the history",
+            "maxLength": 300,
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "refs"
+        ],
+        "type": "object"
+      },
+      "kind": "edit",
+      "read_only": false,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "changes": {
+                "properties": {
+                  "changed": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "created": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "deleted": {
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "created",
+                  "changed",
+                  "deleted"
+                ],
+                "type": "object"
+              },
+              "created": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "item": {
+                "minimum": 1,
+                "type": "integer"
+              },
+              "skipped": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "item",
+              "changes"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Plan: give elements a bSDD class (uri from bsdd_search) and optionally values of its properties; one class per dictionary per element, a new one replaces the old. The class is stored on the element and written to IFC as an IfcClassificationReference with Location = uri. clear removes it. An unknown uri is refused with a hint.",
+      "surface": "all",
+      "text": "api.cmd.bsdd_assign",
       "version": 1
     },
     {

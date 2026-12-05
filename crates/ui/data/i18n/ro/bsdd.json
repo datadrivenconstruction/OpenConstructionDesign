@@ -1,0 +1,18 @@
+{
+ "cls.bsdd.title": "buildingSMART Data Dictionary (bSDD)",
+ "cls.bsdd.lead": "Căutați o clasă după cuvinte, alegeți un dicționar și atribuiți-o elementelor selectate. Clasa este salvată în element și exportată în IFC ca referință de clasificare.",
+ "cls.bsdd.query": "Căutare clase",
+ "cls.bsdd.all": "Toate dicționarele",
+ "cls.bsdd.in": "Dicționar: {d}",
+ "cls.bsdd.search": "Căutare",
+ "cls.bsdd.online": "Căutați și online (serviciului bSDD i se trimite doar textul căutării)",
+ "cls.bsdd.none": "Nu s-a găsit nicio clasă. Încercați alte cuvinte.",
+ "cls.bsdd.pick": "Faceți clic pe o clasă pentru a o atribui elementelor selectate.",
+ "cls.bsdd.pick_none": "Selectați mai întâi elemente, apoi faceți clic pe o clasă.",
+ "cls.bsdd.done": "Clasa {name} a fost atribuită la {n} elemente.",
+ "cls.bsdd.cleared": "Clasele bSDD au fost eliminate de la {n} elemente.",
+ "cls.bsdd.clear": "Eliminare clase bSDD",
+ "cls.bsdd.online_failed": "Căutarea online a eșuat ({e}). Sunt afișate clasele incluse.",
+ "api.cmd.bsdd_search": "Căutare clase bSDD",
+ "api.cmd.bsdd_assign": "Atribuire clasă bSDD elementelor"
+}

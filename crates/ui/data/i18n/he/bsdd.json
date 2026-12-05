@@ -1,0 +1,18 @@
+{
+ "cls.bsdd.title": "מילון הנתונים של buildingSMART ‏(bSDD)",
+ "cls.bsdd.lead": "חפשו מחלקה לפי מילים, בחרו מילון והקצו אותה לרכיבים שנבחרו. המחלקה נשמרת ברכיב ונכתבת ל-IFC כהפניית סיווג.",
+ "cls.bsdd.query": "חיפוש מחלקות",
+ "cls.bsdd.all": "כל המילונים",
+ "cls.bsdd.in": "מילון: {d}",
+ "cls.bsdd.search": "חיפוש",
+ "cls.bsdd.online": "חפש גם באינטרנט (לשירות bSDD נשלח רק טקסט החיפוש)",
+ "cls.bsdd.none": "לא נמצאה מחלקה. נסו מילים אחרות.",
+ "cls.bsdd.pick": "לחצו על מחלקה כדי להקצות אותה לרכיבים שנבחרו.",
+ "cls.bsdd.pick_none": "בחרו קודם רכיבים, ואז לחצו על מחלקה.",
+ "cls.bsdd.done": "המחלקה {name} הוקצתה ל-{n} רכיבים.",
+ "cls.bsdd.cleared": "מחלקות bSDD הוסרו מ-{n} רכיבים.",
+ "cls.bsdd.clear": "הסרת מחלקות bSDD",
+ "cls.bsdd.online_failed": "החיפוש באינטרנט נכשל ({e}). מוצגות המחלקות המצורפות.",
+ "api.cmd.bsdd_search": "חיפוש מחלקות bSDD",
+ "api.cmd.bsdd_assign": "הקצאת מחלקת bSDD לרכיבים"
+}

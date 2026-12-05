@@ -1,0 +1,18 @@
+{
+ "cls.bsdd.title": "buildingSMART Data Dictionary (bSDD)",
+ "cls.bsdd.lead": "Maghanap ng klase gamit ang mga salita, pumili ng diksyunaryo, at italaga ito sa mga napiling elemento. Ang klase ay iniimbak sa elemento at isinusulat sa IFC bilang reference ng klasipikasyon.",
+ "cls.bsdd.query": "Maghanap ng mga klase",
+ "cls.bsdd.all": "Lahat ng diksyunaryo",
+ "cls.bsdd.in": "Diksyunaryo: {d}",
+ "cls.bsdd.search": "Hanapin",
+ "cls.bsdd.online": "Maghanap din online (teksto lang ng paghahanap ang ipinapadala sa serbisyo ng bSDD)",
+ "cls.bsdd.none": "Walang nahanap na klase. Subukan ang ibang salita.",
+ "cls.bsdd.pick": "I-click ang isang klase para italaga ito sa mga napiling elemento.",
+ "cls.bsdd.pick_none": "Pumili muna ng mga elemento, saka mag-click ng klase.",
+ "cls.bsdd.done": "Naitalaga ang klaseng {name} sa {n} elemento.",
+ "cls.bsdd.cleared": "Naalis ang mga klase ng bSDD sa {n} elemento.",
+ "cls.bsdd.clear": "Alisin ang mga klase ng bSDD",
+ "cls.bsdd.online_failed": "Nabigo ang online na paghahanap ({e}). Ipinapakita ang mga kasamang klase.",
+ "api.cmd.bsdd_search": "Maghanap ng mga klase ng bSDD",
+ "api.cmd.bsdd_assign": "Magtalaga ng klase ng bSDD sa mga elemento"
+}

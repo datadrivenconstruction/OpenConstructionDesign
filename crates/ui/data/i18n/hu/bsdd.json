@@ -1,0 +1,18 @@
+{
+ "cls.bsdd.title": "buildingSMART Data Dictionary (bSDD)",
+ "cls.bsdd.lead": "Keressen osztályt szavakkal, válasszon szótárat, és rendelje a kijelölt elemekhez. Az osztály az elemben tárolódik, és osztályozási hivatkozásként kerül az IFC-be.",
+ "cls.bsdd.query": "Osztályok keresése",
+ "cls.bsdd.all": "Minden szótár",
+ "cls.bsdd.in": "Szótár: {d}",
+ "cls.bsdd.search": "Keresés",
+ "cls.bsdd.online": "Keresés online is (a bSDD szolgáltatásnak csak a keresett szöveg megy el)",
+ "cls.bsdd.none": "Nincs találat. Próbáljon más szavakat.",
+ "cls.bsdd.pick": "Kattintson egy osztályra, hogy a kijelölt elemekhez rendelje.",
+ "cls.bsdd.pick_none": "Először jelöljön ki elemeket, majd kattintson egy osztályra.",
+ "cls.bsdd.done": "A(z) {name} osztály hozzárendelve {n} elemhez.",
+ "cls.bsdd.cleared": "A bSDD-osztályok eltávolítva {n} elemről.",
+ "cls.bsdd.clear": "bSDD-osztályok eltávolítása",
+ "cls.bsdd.online_failed": "Az online keresés sikertelen ({e}). A mellékelt osztályok láthatók.",
+ "api.cmd.bsdd_search": "bSDD-osztályok keresése",
+ "api.cmd.bsdd_assign": "bSDD-osztály hozzárendelése elemekhez"
+}

@@ -211,6 +211,13 @@ Triangle from the Khronos glTF Sample Assets (https://github.com/KhronosGroup/gl
 revision 8f492390), dedicated to the public domain under CC0-1.0. Authors and source URLs are in
 `manifest.tsv`; the CC0 text is in `licenses/CC0-1.0.txt`.
 
+`crates/model/data/bsdd_cache.json` is a small offline subset of class names, codes and
+identifier URIs from the buildingSMART Data Dictionary dictionaries IFC 4.3, Uniclass 2015 and
+OmniClass Table 21, with property names written for this project. The names and URIs belong to
+their publishers (buildingSMART International, NBS, CSI and CSC) and are listed so classes can be
+referenced; the full dictionaries are not copied. Check the subset against the live service
+(https://search.bsdd.buildingsmart.org) before relying on it.
+
 ## Not included
 
 Real project models and drawings used for testing are not part of this repository. Tests that need

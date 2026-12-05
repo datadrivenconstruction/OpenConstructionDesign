@@ -2990,3 +2990,30 @@ fn classes_without_a_native_category_are_counted_per_class() {
     }
     assert_eq!(p.report.not_native().len(), 3);
 }
+
+#[test]
+fn a_classification_reference_with_a_uri_location_is_kept_as_a_bsdd_class() {
+    const URI: &str = "https://identifier.buildingsmart.org/uri/nbs/uniclass2015/1/class/Pr_40";
+    let src = psets().finish("IFC4");
+    let with = src.replace(
+        "IFCCLASSIFICATIONREFERENCE($,'Pr_40'",
+        &format!("IFCCLASSIFICATIONREFERENCE('{URI}','Pr_40'"),
+    );
+    assert_ne!(with, src, "the fixture has the reference");
+    let bsdd_of = |text: &str| {
+        let mut m = Model::open(":memory:").unwrap();
+        import_ifc(&mut m, text.as_bytes()).unwrap();
+        let id = m.imported_meshes(None).unwrap()[0].id;
+        ddc_model::bsdd::assigned(&m, "mesh", id)
+    };
+    let got = bsdd_of(&with);
+    assert_eq!(got.len(), 1, "{got:?}");
+    assert_eq!(
+        (got[0].dictionary.as_str(), got[0].uri.as_str(), got[0].code.as_str(), got[0].name.as_str()),
+        ("Uniclass", URI, "Pr_40", "Furniture")
+    );
+    // a location that is no web address is not a bSDD class; the plain code stays
+    let path = src.replace("IFCCLASSIFICATIONREFERENCE($,'Pr_40'", "IFCCLASSIFICATIONREFERENCE('local/Pr_40','Pr_40'");
+    assert!(bsdd_of(&path).is_empty());
+    assert!(bsdd_of(&src).is_empty());
+}

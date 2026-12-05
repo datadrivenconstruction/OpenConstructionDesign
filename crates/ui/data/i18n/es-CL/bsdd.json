@@ -1,0 +1,18 @@
+{
+ "cls.bsdd.title": "buildingSMART Data Dictionary (bSDD)",
+ "cls.bsdd.lead": "Busque una clase por palabras, elija un diccionario y asígnela a los elementos seleccionados. La clase se guarda en el elemento y se escribe en IFC como referencia de clasificación.",
+ "cls.bsdd.query": "Buscar clases",
+ "cls.bsdd.all": "Todos los diccionarios",
+ "cls.bsdd.in": "Diccionario: {d}",
+ "cls.bsdd.search": "Buscar",
+ "cls.bsdd.online": "Buscar también en línea (solo se envía el texto de búsqueda al servicio bSDD)",
+ "cls.bsdd.none": "No se encontró ninguna clase. Pruebe otras palabras.",
+ "cls.bsdd.pick": "Haga clic en una clase para asignarla a los elementos seleccionados.",
+ "cls.bsdd.pick_none": "Seleccione primero elementos y luego haga clic en una clase.",
+ "cls.bsdd.done": "Clase {name} asignada a {n} elementos.",
+ "cls.bsdd.cleared": "Clases bSDD quitadas de {n} elementos.",
+ "cls.bsdd.clear": "Quitar clases bSDD",
+ "cls.bsdd.online_failed": "Falló la búsqueda en línea ({e}). Se muestran las clases incluidas.",
+ "api.cmd.bsdd_search": "Buscar clases bSDD",
+ "api.cmd.bsdd_assign": "Asignar una clase bSDD a elementos"
+}

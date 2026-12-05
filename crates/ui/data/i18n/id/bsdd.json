@@ -1,0 +1,18 @@
+{
+ "cls.bsdd.title": "buildingSMART Data Dictionary (bSDD)",
+ "cls.bsdd.lead": "Cari kelas dengan kata kunci, pilih kamus, lalu tetapkan ke elemen yang dipilih. Kelas disimpan pada elemen dan ditulis ke IFC sebagai referensi klasifikasi.",
+ "cls.bsdd.query": "Cari kelas",
+ "cls.bsdd.all": "Semua kamus",
+ "cls.bsdd.in": "Kamus: {d}",
+ "cls.bsdd.search": "Cari",
+ "cls.bsdd.online": "Cari juga secara online (hanya teks pencarian yang dikirim ke layanan bSDD)",
+ "cls.bsdd.none": "Kelas tidak ditemukan. Coba kata lain.",
+ "cls.bsdd.pick": "Klik sebuah kelas untuk menetapkannya ke elemen yang dipilih.",
+ "cls.bsdd.pick_none": "Pilih elemen terlebih dahulu, lalu klik sebuah kelas.",
+ "cls.bsdd.done": "Kelas {name} ditetapkan ke {n} elemen.",
+ "cls.bsdd.cleared": "Kelas bSDD dihapus dari {n} elemen.",
+ "cls.bsdd.clear": "Hapus kelas bSDD",
+ "cls.bsdd.online_failed": "Pencarian online gagal ({e}). Menampilkan kelas bawaan.",
+ "api.cmd.bsdd_search": "Cari kelas bSDD",
+ "api.cmd.bsdd_assign": "Tetapkan kelas bSDD ke elemen"
+}

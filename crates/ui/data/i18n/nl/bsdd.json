@@ -1,0 +1,18 @@
+{
+ "cls.bsdd.title": "buildingSMART Data Dictionary (bSDD)",
+ "cls.bsdd.lead": "Zoek een klasse op woorden, kies een woordenboek en wijs de klasse toe aan de geselecteerde elementen. De klasse wordt op het element bewaard en als classificatiereferentie naar IFC geschreven.",
+ "cls.bsdd.query": "Klassen zoeken",
+ "cls.bsdd.all": "Alle woordenboeken",
+ "cls.bsdd.in": "Woordenboek: {d}",
+ "cls.bsdd.search": "Zoeken",
+ "cls.bsdd.online": "Ook online zoeken (alleen de zoektekst wordt naar de bSDD-dienst gestuurd)",
+ "cls.bsdd.none": "Geen klasse gevonden. Probeer andere woorden.",
+ "cls.bsdd.pick": "Klik op een klasse om die toe te wijzen aan de geselecteerde elementen.",
+ "cls.bsdd.pick_none": "Selecteer eerst elementen en klik dan op een klasse.",
+ "cls.bsdd.done": "Klasse {name} toegewezen aan {n} elementen.",
+ "cls.bsdd.cleared": "bSDD-klassen verwijderd van {n} elementen.",
+ "cls.bsdd.clear": "bSDD-klassen verwijderen",
+ "cls.bsdd.online_failed": "Online zoeken mislukt ({e}). De meegeleverde klassen worden getoond.",
+ "api.cmd.bsdd_search": "bSDD-klassen zoeken",
+ "api.cmd.bsdd_assign": "Een bSDD-klasse aan elementen toewijzen"
+}

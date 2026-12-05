@@ -231,6 +231,7 @@ mod zones;
 pub use wall_edit::{put_layer_roles, WallChange};
 pub mod value_src;
 pub mod value_source;
+pub mod bsdd;
 pub mod depth;
 pub mod scope;
 pub use depth::{DepthSettings, Discipline, ElemDepth};

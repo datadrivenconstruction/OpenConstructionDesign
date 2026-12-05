@@ -121,6 +121,7 @@ fn lower_tool(act: &ToolAct) -> Result<Vec<Op>, String> {
         ToolAct::AddSystems(_) => return Err("a new MEP system has no v1 form yet".into()),
         ToolAct::SizeSystem { .. } => return Err("sizing a network has no v1 form yet".into()),
         ToolAct::Mate { .. } => return Err("a connector mate has no v1 form yet".into()),
+        ToolAct::Bsdd { .. } => return Err("a bSDD class has no v1 form yet".into()),
         ToolAct::FamilyPart { .. } => return Err("a family part size has no v1 form yet".into()),
     })
 }

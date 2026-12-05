@@ -475,6 +475,18 @@ impl Ctx<'_> {
             if !code.is_empty() {
                 o.put(format!("Classification.{src}"), PVal::Text(code), "");
             }
+            // a reference with a URI as Location is a bSDD class: keep the URI beside the code
+            let uri = Rd::arg(ce, 0).as_str().map(str::trim).filter(|u| u.starts_with("https://") || u.starts_with("http://"));
+            if let Some(uri) = uri {
+                let put = |o: &mut Out, field: &str, v: Option<&str>| {
+                    if let Some(v) = v.map(str::trim).filter(|v| !v.is_empty()) {
+                        o.put(ddc_model::bsdd::key(&src, field), PVal::Text(v.to_string()), "");
+                    }
+                };
+                put(&mut o, "Uri", Some(uri));
+                put(&mut o, "Code", Rd::arg(ce, 1).as_str());
+                put(&mut o, "Name", Rd::arg(ce, 2).as_str());
+            }
         }
         o.0
     }

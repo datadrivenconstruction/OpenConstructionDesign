@@ -1,0 +1,18 @@
+{
+ "cls.bsdd.title": "قاموس بيانات buildingSMART ‏(bSDD)",
+ "cls.bsdd.lead": "ابحث عن فئة بالكلمات، واختر قاموسًا، ثم عيّنها للعناصر المحددة. تُحفظ الفئة في العنصر وتُكتب في IFC كمرجع تصنيف.",
+ "cls.bsdd.query": "بحث عن فئات",
+ "cls.bsdd.all": "كل القواميس",
+ "cls.bsdd.in": "القاموس: {d}",
+ "cls.bsdd.search": "بحث",
+ "cls.bsdd.online": "ابحث أيضًا عبر الإنترنت (يُرسل نص البحث فقط إلى خدمة bSDD)",
+ "cls.bsdd.none": "لم يتم العثور على فئة. جرّب كلمات أخرى.",
+ "cls.bsdd.pick": "انقر على فئة لتعيينها للعناصر المحددة.",
+ "cls.bsdd.pick_none": "حدّد عناصر أولًا ثم انقر على فئة.",
+ "cls.bsdd.done": "تم تعيين الفئة {name} لـ {n} من العناصر.",
+ "cls.bsdd.cleared": "تمت إزالة فئات bSDD من {n} من العناصر.",
+ "cls.bsdd.clear": "إزالة فئات bSDD",
+ "cls.bsdd.online_failed": "فشل البحث عبر الإنترنت ({e}). تُعرض الفئات المضمّنة.",
+ "api.cmd.bsdd_search": "بحث عن فئات bSDD",
+ "api.cmd.bsdd_assign": "تعيين فئة bSDD للعناصر"
+}

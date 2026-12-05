@@ -1,0 +1,18 @@
+{
+ "cls.bsdd.title": "buildingSMART Data Dictionary (bSDD)",
+ "cls.bsdd.lead": "キーワードでクラスを検索し、辞書を選んで、選択した要素に割り当てます。クラスは要素に保存され、IFC では分類参照として出力されます。",
+ "cls.bsdd.query": "クラスを検索",
+ "cls.bsdd.all": "すべての辞書",
+ "cls.bsdd.in": "辞書: {d}",
+ "cls.bsdd.search": "検索",
+ "cls.bsdd.online": "オンラインでも検索する (bSDD サービスに送られるのは検索テキストのみ)",
+ "cls.bsdd.none": "クラスが見つかりません。別の言葉をお試しください。",
+ "cls.bsdd.pick": "クラスをクリックすると、選択した要素に割り当てます。",
+ "cls.bsdd.pick_none": "先に要素を選択してから、クラスをクリックしてください。",
+ "cls.bsdd.done": "クラス {name} を {n} 個の要素に割り当てました。",
+ "cls.bsdd.cleared": "{n} 個の要素から bSDD クラスを削除しました。",
+ "cls.bsdd.clear": "bSDD クラスを削除",
+ "cls.bsdd.online_failed": "オンライン検索に失敗しました ({e})。同梱のクラスを表示しています。",
+ "api.cmd.bsdd_search": "bSDD クラスを検索",
+ "api.cmd.bsdd_assign": "要素に bSDD クラスを割り当てる"
+}

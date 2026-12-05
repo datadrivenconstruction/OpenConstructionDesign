@@ -38,6 +38,7 @@ mod geo_args;
 pub mod geo_shape;
 pub mod geo_tools;
 pub mod measure_tool;
+pub mod bsdd_tool;
 pub mod elem_tools;
 pub mod elem_create;
 pub mod reference;
