@@ -976,3 +976,15 @@ fn a_slanted_column_keeps_its_top_point() {
     assert_eq!(tops(&ed), vec![(Some(42.0), Some(3.0))], "the envelope executor");
     crate::editor::ops_run::set_thread_exec(None);
 }
+
+#[test]
+fn a_wrong_level_or_type_ref_names_the_tool_that_lists_them() {
+    let wall = Ref::id(Cat::Wall, 5);
+    let e = lift_level(&wall).unwrap_err();
+    assert!(e.starts_with("wall:5 is not a level id") && e.contains("list_levels"), "{e}");
+    let e = lift_type_ref(&wall, None, &HashMap::new()).unwrap_err();
+    assert!(e.starts_with("wall:5 is not a type") && e.contains("list_types"), "{e}");
+    for t in ["list_levels", "list_types"] {
+        assert!(ddc_ai::catalog::find(t).is_some(), "{t} is no tool");
+    }
+}

@@ -1239,6 +1239,33 @@ mod tests {
     }
 
     #[test]
+    fn building_requests_load_the_scene_group_while_generators_are_off() {
+        let _off = generator_tools_scope(false);
+        for (lang, text) in [
+            ("en", "Build a two-storey house with three bedrooms"),
+            ("en", "A 5-storey office building with a core"),
+            ("de", "Entwirf ein Einfamilienhaus mit zwei Geschossen"),
+            ("es", "Diseña una vivienda de dos plantas"),
+            ("fr", "Dessine une maison sur deux étages"),
+            ("pt", "Projete um sobrado de dois pavimentos"),
+            ("ar", "صمم منزلا من طابقين"),
+            ("ja", "2階建ての住宅を設計して"),
+            ("zh", "设计一栋两层住宅"),
+            ("ko", "2층짜리 주택을 설계해줘"),
+            ("tr", "İki katlı bir müstakil ev tasarla"),
+            ("hi", "दो मंजिला मकान बनाओ"),
+        ] {
+            assert!(intent_groups(text).contains("scene"), "{lang}: {text}");
+        }
+        assert!(intent_groups(&ru("apartment9")).contains("scene"), "ru");
+        for text in ["Route the supply duct to every fan coil", "Remove the old note", "Find the clashes between the beams"] {
+            assert!(!intent_groups(text).contains("scene"), "{text}");
+        }
+        let _on = generator_tools_scope(true);
+        assert!(!intent_groups("Build a two-storey house").contains("scene"), "generate_project builds it then");
+    }
+
+    #[test]
     fn the_default_catalog_has_no_generator_tool_and_no_word_of_it() {
         assert!(!generator_tools());
         let all: BTreeSet<String> = active_groups().iter().map(|g| g.name.clone()).collect();
