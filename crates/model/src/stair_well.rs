@@ -14,6 +14,8 @@ use crate::{Error, Model, ShaftSpec};
 
 /// Clear height kept over the treads when the country names none, m.
 const CLEAR: f64 = 2.0;
+/// meta key: highest shaft id a stair well was given.
+const WELL_LAST: &str = "stair_well_last_id";
 
 /// Limits of the project's country for a stair (the strictest when several apply).
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -175,10 +177,20 @@ impl Model {
             crate::shafts::check_shaft(&self.db, s, None)?;
         }
         self.op("shaft_add", |db| {
-            let mut inv = Inv::default();
+            // a well id is never given twice, even after its shaft was deleted (SQLite would reuse it)
+            let key = rusqlite::types::Value::Text(WELL_LAST.into());
+            let mut inv = Inv::default()
+                .sql("DELETE FROM meta WHERE key=?1", vec![key.clone()])
+                .restore_where(db, "meta", "key=?1", &[key])?;
+            let mut last: i64 = db.query_row(
+                "SELECT MAX((SELECT COALESCE(MAX(id),0) FROM shaft), COALESCE((SELECT CAST(value AS INTEGER) FROM meta WHERE key=?1),0))",
+                [WELL_LAST],
+                |r| r.get(0),
+            )?;
             let mut ids = vec![];
             for s in &specs {
-                let id = crate::shafts::write_shaft(db, s, None)?;
+                last += 1;
+                let id = crate::shafts::write_shaft(db, s, Some(last))?;
                 // the link a later edit of the stair follows: prop(kind, ref=shaft, key)
                 for (k, v) in [("stair", stair as f64), ("margin", margin_in)] {
                     db.execute(
@@ -192,6 +204,10 @@ impl Model {
                     .delete("shaft", "id", id);
                 ids.push(id);
             }
+            db.execute(
+                "INSERT OR REPLACE INTO meta(key, value) VALUES (?1, ?2)",
+                rusqlite::params![WELL_LAST, last],
+            )?;
             let first = ids[0];
             Ok((ids, first, inv))
         })
