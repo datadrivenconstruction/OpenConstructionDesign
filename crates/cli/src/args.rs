@@ -21,6 +21,10 @@ pub enum Cmd {
     Info {
         file: PathBuf,
     },
+    IfcDiff {
+        a: PathBuf,
+        b: PathBuf,
+    },
     Batch {
         jobs: PathBuf,
         force: bool,
@@ -178,6 +182,13 @@ pub fn parse(argv: &[OsString]) -> Result<Parsed, String> {
         "info" => {
             no_export()?;
             Cmd::Info { file: one("file")? }
+        }
+        "ifc-diff" => {
+            no_export()?;
+            match &pos[1..] {
+                [a, b] => Cmd::IfcDiff { a: PathBuf::from(a), b: PathBuf::from(b) },
+                _ => return Err("ifc-diff: expected <a.ifc> <b.ifc>".into()),
+            }
         }
         "batch" => {
             no_export()?;

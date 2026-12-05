@@ -6,6 +6,7 @@
 //! big — big files: streaming open, plan off the UI thread, bulk commit.
 
 mod big;
+pub mod diff;
 mod export;
 mod import;
 mod laps;
