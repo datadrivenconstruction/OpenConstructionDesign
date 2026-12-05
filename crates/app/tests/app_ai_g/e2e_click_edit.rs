@@ -90,6 +90,14 @@ fn a_roof_the_assistant_built_is_changed_by_hand_moved_deleted_and_undone() {
     // the walls under it run up to it, as a group of two
     let walls: Vec<(&'static str, i64)> = ed.walls.iter().map(|w| ("wall", w.id)).collect();
     assert_eq!(walls.len(), 2);
+    let attached: std::collections::HashMap<i64, Option<i64>> =
+        walls.iter().map(|&(_, w)| (w, ed.model.wall_top_roof(w).unwrap())).collect();
+    // a roof built over walls may already hold them: let them go first, then attach as a group
+    if walls.iter().any(|&(_, w)| ed.model.wall_top_roof(w).unwrap().is_some()) {
+        let steps = ce::set_steps(&ed.model, &walls, "top_roof", "null");
+        change(&mut ed, steps, "walls off the roof");
+        assert!(walls.iter().all(|&(_, w)| ed.model.wall_top_roof(w).unwrap().is_none()));
+    }
     let steps = ce::set_steps(&ed.model, &walls, "top_roof", &id.to_string());
     change(&mut ed, steps, "walls to the roof");
     for &(_, w) in &walls {
@@ -128,6 +136,6 @@ fn a_roof_the_assistant_built_is_changed_by_hand_moved_deleted_and_undone() {
     assert!((value(&ed, "roof", id, "overhang") - 0.5).abs() < 1e-6);
     assert_eq!(ring(&ed, id), r_built);
     for &(_, w) in &walls {
-        assert_eq!(ed.model.wall_top_roof(w).unwrap(), None);
+        assert_eq!(ed.model.wall_top_roof(w).unwrap(), attached[&w], "wall {w} back as built");
     }
 }

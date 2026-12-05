@@ -392,8 +392,10 @@ impl EditorApp {
                 egui::Layout::left_to_right(egui::Align::Center)
             }
         };
+        // each row gets its own height: a centred row given the free height drops to the middle of it
+        let row_h = |ui: &egui::Ui| egui::vec2(ui.available_width(), k::BUTTON);
         ui.vertical(|ui| {
-            ui.with_layout(row(rtl), |ui| {
+            ui.allocate_ui_with_layout(row_h(ui), row(rtl), |ui| {
                 ui.set_height(k::BUTTON);
                 ui.spacing_mut().item_spacing.x = k::INSET;
                 ui.add_space(k::INSET);
@@ -405,7 +407,7 @@ impl EditorApp {
             });
             let fields = bar.fields.clone();
             if !fields.is_empty() || bar.edges.is_some() {
-                ui.with_layout(row(rtl), |ui| {
+                ui.allocate_ui_with_layout(row_h(ui), row(rtl), |ui| {
                     ui.spacing_mut().item_spacing.x = k::INSET;
                     ui.add_space(k::INSET);
                     for f in &fields {
