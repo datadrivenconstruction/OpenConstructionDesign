@@ -3191,10 +3191,10 @@ mod tests {
             "edit_level",
             "delete_level",
             "set_value_source",
-            // a material change replaces the look of what is there
-            "set_material",
             // a roof preset replaces the slopes the roof had
             "edit_roof",
+            // a material change replaces the look of what is there
+            "set_material",
             // a parameter or type change replaces the value that was there
             "elem_set",
             "elem_set_type",
@@ -3340,6 +3340,7 @@ mod tests {
             "replace_type",
             "create_elements",
             "underlay_trace",
+            "walls_from_underlay",
             "plan_from_image",
             "delete_elements",
             "create_type",

@@ -274,6 +274,8 @@ pub fn edit_type(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     };
     te::check(&c.ed.model, target, &edit)?;
     add_op(c, a, cx, PlanOp::Tool(ToolAct::TypeEdit { target, edit }))
+}
+
 /// `Top z[1]`: argument 1 of clause `z` of the solid `Top`.
 fn part_dim(name: &str) -> Option<PartDim> {
     let (solid, rest) = name.trim().rsplit_once(' ')?;
