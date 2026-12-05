@@ -377,17 +377,24 @@ fn arch(f: &mut Frame, p: &TowerParams, face: usize) {
         for i in 0..=n {
             let th = std::f64::consts::PI * (1.0 - i as f64 / n as f64);
             let (x, z) = (half * th.cos(), p.arch_rise * th.sin());
-            let dz = 0.3 + (p.arch_depth - 0.3) * th.sin();
+            // depth along the outward normal: a vertical offset is parallel to the springing,
+            // and the end strut must be long enough to take a gusset at each end
+            let dz = 1.2 + (p.arch_depth - 1.2) * th.sin();
+            let (nx, nz) = (p.arch_rise * th.cos(), half * th.sin());
+            let nl = nx.hypot(nz);
             intr.push(at(x, z, inset));
-            extr.push(at(x, z + dz, inset));
+            extr.push(at(x + nx / nl * dz, z + nz / nl * dz, inset));
         }
         f.truss(&extr, &intr, Pattern::Warren, secs, MemRole::Arch);
         chords.push((intr, extr));
     }
+    // the ties between the planes meet each chord in a plate that turns with the arch: a tube
+    // takes it at any angle, an angle leg only where it happens to lie in the plate
+    let tie = "CHS 88.9x5";
     for i in 0..=n {
-        f.add(chords[0].0[i], chords[1].0[i], secs.strut, MemRole::Strut, v3(0.0, 0.0, 1.0));
+        f.add(chords[0].0[i], chords[1].0[i], tie, MemRole::Strut, v3(0.0, 0.0, 1.0));
         if i % 2 == 0 {
-            f.add(chords[0].1[i], chords[1].1[i], secs.strut, MemRole::Strut, v3(0.0, 0.0, 1.0));
+            f.add(chords[0].1[i], chords[1].1[i], tie, MemRole::Strut, v3(0.0, 0.0, 1.0));
         }
     }
     // Wind bracing between the two planes on both chords: struts alone leave the arch to carry
