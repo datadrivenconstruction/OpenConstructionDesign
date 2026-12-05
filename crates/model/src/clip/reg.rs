@@ -218,6 +218,7 @@ pub(super) const EXCLUDED: &[(&str, &str)] = &[
     ("view_option", "project level"),
     ("merge_map", "merge bookkeeping"),
     ("merge_peer", "merge bookkeeping"),
+    ("gid_gen", "GlobalId generations of reused ids, not content"),
     ("src_param", "source provenance"),
     ("src_shape", "source provenance"),
     ("src_view", "source provenance"),
