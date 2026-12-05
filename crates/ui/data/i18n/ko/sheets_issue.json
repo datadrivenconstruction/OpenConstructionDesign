@@ -125,5 +125,16 @@
  "sheets.std.iso.document_type": "문서 유형",
  "sheets.cloud.hint": "개정 구름: 뷰 위에서 변경 부분 둘레의 점을 클릭, Enter로 배치, Esc로 취소",
  "sheets.cloud.few": "구름에는 점이 3개 이상 필요합니다",
- "sheets.cloud.no_view": "시트에 배치된 뷰 위에서 구름을 시작하세요"
+ "sheets.cloud.no_view": "시트에 배치된 뷰 위에서 구름을 시작하세요",
+ "sheets.std.iso.checker": "검토자",
+ "sheets.std.iso.project": "프로젝트",
+ "sheets.std.iso.project_no": "프로젝트 번호",
+ "sheets.std.iso.stage": "단계",
+ "sheets.paper.door_schedule": "문 일람표",
+ "sheets.paper.window_schedule": "창호 일람표",
+ "sheets.paper.col_mark": "기호",
+ "sheets.paper.col_level": "레벨",
+ "sheets.paper.col_width": "폭, mm",
+ "sheets.paper.col_height": "높이, mm",
+ "sheets.paper.col_sill": "창대, mm"
 }

@@ -115,5 +115,7 @@
  "shv.no_sheets.make_plans": "Gumawa ng mga plan sheet",
  "shv.no_sheets.new_sheet": "Bagong sheet…",
  "shv.no_sheets.why": "Kailangan ng sheet para sa pag-print at mga rebisyon. Gumawa agad ng plan sheet bawat level, o ihanda mo mismo ang isang sheet.",
- "shv.no_sheets.nothing": "Wala pang level na may elementong iguguhit"
+ "shv.no_sheets.nothing": "Wala pang level na may elementong iguguhit",
+ "shv.fld.iso.project": "Proyekto",
+ "shv.fld.iso.project_no": "Numero ng proyekto"
 }

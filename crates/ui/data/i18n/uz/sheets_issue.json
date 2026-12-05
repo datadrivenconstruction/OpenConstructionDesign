@@ -125,5 +125,16 @@
  "sheets.std.iso.document_type": "Hujjat turi",
  "sheets.cloud.hint": "Tahrir bulut belgisi: ko‘rinish ustida o‘zgarish atrofidagi nuqtalarni bosing, Enter joylaydi, Esc bekor qiladi",
  "sheets.cloud.few": "Bulutga kamida 3 nuqta kerak",
- "sheets.cloud.no_view": "Bulutni varaqqa joylangan ko‘rinish ustida boshlang"
+ "sheets.cloud.no_view": "Bulutni varaqqa joylangan ko‘rinish ustida boshlang",
+ "sheets.std.iso.checker": "Tekshirdi",
+ "sheets.std.iso.project": "Loyiha",
+ "sheets.std.iso.project_no": "Loyiha №",
+ "sheets.std.iso.stage": "Bosqich",
+ "sheets.paper.door_schedule": "Eshiklar jadvali",
+ "sheets.paper.window_schedule": "Derazalar jadvali",
+ "sheets.paper.col_mark": "Belgi",
+ "sheets.paper.col_level": "Qavat",
+ "sheets.paper.col_width": "Kenglik, mm",
+ "sheets.paper.col_height": "Balandlik, mm",
+ "sheets.paper.col_sill": "Deraza tokchasi, mm"
 }

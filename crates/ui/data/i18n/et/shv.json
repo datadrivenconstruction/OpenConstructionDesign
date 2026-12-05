@@ -115,5 +115,7 @@
  "shv.no_sheets.make_plans": "Loo plaanilehed",
  "shv.no_sheets.new_sheet": "Uus leht…",
  "shv.no_sheets.why": "Printimiseks ja revisjonideks on vaja lehte. Looge kohe igale korrusele plaanileht või seadistage leht ise.",
- "shv.no_sheets.nothing": "Ühelgi korrusel pole veel joonistatavaid elemente"
+ "shv.no_sheets.nothing": "Ühelgi korrusel pole veel joonistatavaid elemente",
+ "shv.fld.iso.project": "Projekt",
+ "shv.fld.iso.project_no": "Projekti number"
 }

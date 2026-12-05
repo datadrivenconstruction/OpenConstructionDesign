@@ -125,5 +125,16 @@
  "sheets.std.iso.document_type": "নথির ধরন",
  "sheets.cloud.hint": "সংশোধন মেঘ: একটি ভিউয়ের উপর পরিবর্তনের চারপাশে বিন্দু ক্লিক করুন, Enter বসায়, Esc বাতিল করে",
  "sheets.cloud.few": "মেঘের জন্য ৩ বা তার বেশি বিন্দু লাগে",
- "sheets.cloud.no_view": "শিটে রাখা একটি ভিউয়ের উপর মেঘ শুরু করুন"
+ "sheets.cloud.no_view": "শিটে রাখা একটি ভিউয়ের উপর মেঘ শুরু করুন",
+ "sheets.std.iso.checker": "পরীক্ষক",
+ "sheets.std.iso.project": "প্রকল্প",
+ "sheets.std.iso.project_no": "প্রকল্প নং",
+ "sheets.std.iso.stage": "পর্যায়",
+ "sheets.paper.door_schedule": "দরজার তালিকা",
+ "sheets.paper.window_schedule": "জানালার তালিকা",
+ "sheets.paper.col_mark": "চিহ্ন",
+ "sheets.paper.col_level": "তল",
+ "sheets.paper.col_width": "প্রস্থ, mm",
+ "sheets.paper.col_height": "উচ্চতা, mm",
+ "sheets.paper.col_sill": "সিল, mm"
 }

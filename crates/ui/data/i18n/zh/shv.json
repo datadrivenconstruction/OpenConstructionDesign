@@ -115,5 +115,7 @@
  "shv.no_sheets.make_plans": "创建平面图图纸",
  "shv.no_sheets.new_sheet": "新建图纸…",
  "shv.no_sheets.why": "打印和修订需要图纸。可一次为每个标高创建平面图图纸，或自行设置图纸。",
- "shv.no_sheets.nothing": "还没有任何标高有可绘制的构件"
+ "shv.no_sheets.nothing": "还没有任何标高有可绘制的构件",
+ "shv.fld.iso.project": "项目",
+ "shv.fld.iso.project_no": "项目编号"
 }

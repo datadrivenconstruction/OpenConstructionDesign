@@ -125,5 +125,16 @@
  "sheets.std.iso.document_type": "Dokumentumtípus",
  "sheets.cloud.hint": "Revíziófelhő: kattintson pontokat a változás köré egy nézet fölött, Enter elhelyezi, Esc megszakítja",
  "sheets.cloud.few": "A felhőhöz legalább 3 pont kell",
- "sheets.cloud.no_view": "A felhőt a lapra helyezett nézet fölött kezdje"
+ "sheets.cloud.no_view": "A felhőt a lapra helyezett nézet fölött kezdje",
+ "sheets.std.iso.checker": "Ellenőrizte",
+ "sheets.std.iso.project": "Projekt",
+ "sheets.std.iso.project_no": "Projektszám",
+ "sheets.std.iso.stage": "Fázis",
+ "sheets.paper.door_schedule": "Ajtókimutatás",
+ "sheets.paper.window_schedule": "Ablakkimutatás",
+ "sheets.paper.col_mark": "Jel",
+ "sheets.paper.col_level": "Szint",
+ "sheets.paper.col_width": "Szélesség, mm",
+ "sheets.paper.col_height": "Magasság, mm",
+ "sheets.paper.col_sill": "Parapet, mm"
 }

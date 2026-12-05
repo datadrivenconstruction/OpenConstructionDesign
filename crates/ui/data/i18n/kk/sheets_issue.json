@@ -125,5 +125,16 @@
  "sheets.std.iso.document_type": "Құжат түрі",
  "sheets.cloud.hint": "Өзгеріс бұлты: көрініс үстінде өзгеріс айналасындағы нүктелерді басыңыз, Enter қояды, Esc болдырмайды",
  "sheets.cloud.few": "Бұлтқа кемінде 3 нүкте керек",
- "sheets.cloud.no_view": "Бұлтты параққа орналастырылған көрініс үстінде бастаңыз"
+ "sheets.cloud.no_view": "Бұлтты параққа орналастырылған көрініс үстінде бастаңыз",
+ "sheets.std.iso.checker": "Тексерген",
+ "sheets.std.iso.project": "Жоба",
+ "sheets.std.iso.project_no": "Жоба №",
+ "sheets.std.iso.stage": "Кезең",
+ "sheets.paper.door_schedule": "Есіктер ведомосы",
+ "sheets.paper.window_schedule": "Терезелер ведомосы",
+ "sheets.paper.col_mark": "Белгі",
+ "sheets.paper.col_level": "Қабат",
+ "sheets.paper.col_width": "Ені, mm",
+ "sheets.paper.col_height": "Биіктігі, mm",
+ "sheets.paper.col_sill": "Терезе алды, mm"
 }

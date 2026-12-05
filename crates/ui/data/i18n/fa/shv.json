@@ -115,5 +115,7 @@
  "shv.no_sheets.make_plans": "ساخت برگه‌های پلان",
  "shv.no_sheets.new_sheet": "برگه جدید…",
  "shv.no_sheets.why": "چاپ و بازبینی‌ها به یک برگه نیاز دارند. همین حالا برای هر طبقه یک برگه پلان بسازید یا خودتان یک برگه آماده کنید.",
- "shv.no_sheets.nothing": "هنوز هیچ طبقه‌ای جزئی برای ترسیم ندارد"
+ "shv.no_sheets.nothing": "هنوز هیچ طبقه‌ای جزئی برای ترسیم ندارد",
+ "shv.fld.iso.project": "پروژه",
+ "shv.fld.iso.project_no": "شماره پروژه"
 }

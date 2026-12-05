@@ -125,5 +125,16 @@
  "sheets.std.iso.document_type": "Тип документа",
  "sheets.cloud.hint": "Хмара змін: клацайте точки навколо зміни над видом, Enter ставить хмару, Esc скасовує",
  "sheets.cloud.few": "Хмарі потрібно щонайменше 3 точки",
- "sheets.cloud.no_view": "Почніть хмару над видом, розміщеним на аркуші"
+ "sheets.cloud.no_view": "Почніть хмару над видом, розміщеним на аркуші",
+ "sheets.std.iso.checker": "Перевірив",
+ "sheets.std.iso.project": "Проєкт",
+ "sheets.std.iso.project_no": "№ проєкту",
+ "sheets.std.iso.stage": "Стадія",
+ "sheets.paper.door_schedule": "Відомість дверей",
+ "sheets.paper.window_schedule": "Відомість вікон",
+ "sheets.paper.col_mark": "Марка",
+ "sheets.paper.col_level": "Рівень",
+ "sheets.paper.col_width": "Ширина, mm",
+ "sheets.paper.col_height": "Висота, mm",
+ "sheets.paper.col_sill": "Підвіконня, mm"
 }

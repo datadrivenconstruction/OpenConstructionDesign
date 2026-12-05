@@ -125,5 +125,16 @@
  "sheets.std.iso.document_type": "Τύπος εγγράφου",
  "sheets.cloud.hint": "Σύννεφο αναθεώρησης: κάντε κλικ σε σημεία γύρω από την αλλαγή πάνω από μια όψη, Enter το τοποθετεί, Esc ακυρώνει",
  "sheets.cloud.few": "Ένα σύννεφο χρειάζεται 3 ή περισσότερα σημεία",
- "sheets.cloud.no_view": "Ξεκινήστε το σύννεφο πάνω από μια όψη τοποθετημένη στο φύλλο"
+ "sheets.cloud.no_view": "Ξεκινήστε το σύννεφο πάνω από μια όψη τοποθετημένη στο φύλλο",
+ "sheets.std.iso.checker": "Έλεγχος",
+ "sheets.std.iso.project": "Έργο",
+ "sheets.std.iso.project_no": "Αρ. έργου",
+ "sheets.std.iso.stage": "Στάδιο",
+ "sheets.paper.door_schedule": "Πίνακας θυρών",
+ "sheets.paper.window_schedule": "Πίνακας παραθύρων",
+ "sheets.paper.col_mark": "Σήμανση",
+ "sheets.paper.col_level": "Στάθμη",
+ "sheets.paper.col_width": "Πλάτος, mm",
+ "sheets.paper.col_height": "Ύψος, mm",
+ "sheets.paper.col_sill": "Ποδιά, mm"
 }

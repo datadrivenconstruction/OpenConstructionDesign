@@ -125,5 +125,16 @@
  "sheets.std.iso.document_type": "Belge türü",
  "sheets.cloud.hint": "Revizyon bulutu: bir görünüş üzerinde değişikliğin çevresine noktalar tıklayın, Enter yerleştirir, Esc iptal eder",
  "sheets.cloud.few": "Bir bulut en az 3 nokta ister",
- "sheets.cloud.no_view": "Bulutu paftaya yerleştirilmiş bir görünüş üzerinde başlatın"
+ "sheets.cloud.no_view": "Bulutu paftaya yerleştirilmiş bir görünüş üzerinde başlatın",
+ "sheets.std.iso.checker": "Kontrol eden",
+ "sheets.std.iso.project": "Proje",
+ "sheets.std.iso.project_no": "Proje no.",
+ "sheets.std.iso.stage": "Aşama",
+ "sheets.paper.door_schedule": "Kapı listesi",
+ "sheets.paper.window_schedule": "Pencere listesi",
+ "sheets.paper.col_mark": "İşaret",
+ "sheets.paper.col_level": "Kat",
+ "sheets.paper.col_width": "Genişlik, mm",
+ "sheets.paper.col_height": "Yükseklik, mm",
+ "sheets.paper.col_sill": "Denizlik, mm"
 }

@@ -125,5 +125,16 @@
  "sheets.std.iso.document_type": "סוג מסמך",
  "sheets.cloud.hint": "ענן גרסה: לחצו נקודות סביב השינוי מעל תצוגה, Enter ממקם, Esc מבטל",
  "sheets.cloud.few": "ענן צריך 3 נקודות או יותר",
- "sheets.cloud.no_view": "התחילו את הענן מעל תצוגה שממוקמת בגיליון"
+ "sheets.cloud.no_view": "התחילו את הענן מעל תצוגה שממוקמת בגיליון",
+ "sheets.std.iso.checker": "נבדק על ידי",
+ "sheets.std.iso.project": "פרויקט",
+ "sheets.std.iso.project_no": "מס' פרויקט",
+ "sheets.std.iso.stage": "שלב",
+ "sheets.paper.door_schedule": "טבלת דלתות",
+ "sheets.paper.window_schedule": "טבלת חלונות",
+ "sheets.paper.col_mark": "סימון",
+ "sheets.paper.col_level": "מפלס",
+ "sheets.paper.col_width": "רוחב, mm",
+ "sheets.paper.col_height": "גובה, mm",
+ "sheets.paper.col_sill": "אדן, mm"
 }

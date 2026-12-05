@@ -115,5 +115,7 @@
  "shv.no_sheets.make_plans": "Criar pranchas de planta",
  "shv.no_sheets.new_sheet": "Nova prancha…",
  "shv.no_sheets.why": "A impressão e as revisões precisam de uma prancha. Crie já uma prancha de planta por pavimento ou monte uma prancha você mesmo.",
- "shv.no_sheets.nothing": "Nenhum pavimento tem elementos para desenhar ainda"
+ "shv.no_sheets.nothing": "Nenhum pavimento tem elementos para desenhar ainda",
+ "shv.fld.iso.project": "Projeto",
+ "shv.fld.iso.project_no": "Número do projeto"
 }

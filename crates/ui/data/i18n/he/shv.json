@@ -117,5 +117,7 @@
  "shv.no_sheets.make_plans": "צור גיליונות תוכנית",
  "shv.no_sheets.new_sheet": "גיליון חדש…",
  "shv.no_sheets.why": "הדפסה ומהדורות דורשות גיליון. צרו מיד גיליון תוכנית לכל מפלס, או הכינו גיליון בעצמכם.",
- "shv.no_sheets.nothing": "לאף מפלס עדיין אין רכיבים לשרטוט"
+ "shv.no_sheets.nothing": "לאף מפלס עדיין אין רכיבים לשרטוט",
+ "shv.fld.iso.project": "פרויקט",
+ "shv.fld.iso.project_no": "מספר פרויקט"
 }

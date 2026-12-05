@@ -95,5 +95,16 @@
  "sheets.print.err_missing": "a pasta não existe",
  "sheets.cloud.hint": "Nuvem de revisão: clique em pontos ao redor da alteração sobre uma vista, Enter a posiciona, Esc cancela",
  "sheets.cloud.few": "Uma nuvem precisa de 3 ou mais pontos",
- "sheets.cloud.no_view": "Comece a nuvem sobre uma vista posicionada na folha"
+ "sheets.cloud.no_view": "Comece a nuvem sobre uma vista posicionada na folha",
+ "sheets.std.iso.checker": "Verificado por",
+ "sheets.std.iso.project": "Projeto",
+ "sheets.std.iso.project_no": "Nº do projeto",
+ "sheets.std.iso.stage": "Etapa",
+ "sheets.paper.door_schedule": "Quadro de portas",
+ "sheets.paper.window_schedule": "Quadro de janelas",
+ "sheets.paper.col_mark": "Marca",
+ "sheets.paper.col_level": "Nível",
+ "sheets.paper.col_width": "Largura, mm",
+ "sheets.paper.col_height": "Altura, mm",
+ "sheets.paper.col_sill": "Peitoril, mm"
 }

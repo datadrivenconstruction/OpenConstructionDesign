@@ -115,5 +115,7 @@
  "shv.no_sheets.make_plans": "Crear hojas de planta",
  "shv.no_sheets.new_sheet": "Hoja nueva…",
  "shv.no_sheets.why": "Para imprimir y para las revisiones hace falta una hoja. Cree de una vez una hoja de planta por nivel o prepare una hoja usted mismo.",
- "shv.no_sheets.nothing": "Ningún nivel tiene todavía elementos que dibujar"
+ "shv.no_sheets.nothing": "Ningún nivel tiene todavía elementos que dibujar",
+ "shv.fld.iso.project": "Proyecto",
+ "shv.fld.iso.project_no": "Número de proyecto"
 }

@@ -115,5 +115,7 @@
  "shv.no_sheets.make_plans": "Lag planark",
  "shv.no_sheets.new_sheet": "Nytt ark…",
  "shv.no_sheets.why": "Utskrift og revisjoner trenger et ark. Lag et planark per etasje med en gang, eller sett opp et ark selv.",
- "shv.no_sheets.nothing": "Ingen etasje har elementer å tegne ennå"
+ "shv.no_sheets.nothing": "Ingen etasje har elementer å tegne ennå",
+ "shv.fld.iso.project": "Prosjekt",
+ "shv.fld.iso.project_no": "Prosjektnummer"
 }

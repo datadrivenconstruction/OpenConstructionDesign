@@ -125,5 +125,16 @@
  "sheets.std.iso.document_type": "Jenis dokumen",
  "sheets.cloud.hint": "Awan revisi: klik titik di sekitar perubahan di atas tampilan, Enter menempatkan, Esc membatalkan",
  "sheets.cloud.few": "Awan memerlukan 3 titik atau lebih",
- "sheets.cloud.no_view": "Mulai awan di atas tampilan yang ditempatkan di lembar"
+ "sheets.cloud.no_view": "Mulai awan di atas tampilan yang ditempatkan di lembar",
+ "sheets.std.iso.checker": "Diperiksa oleh",
+ "sheets.std.iso.project": "Proyek",
+ "sheets.std.iso.project_no": "No. proyek",
+ "sheets.std.iso.stage": "Tahap",
+ "sheets.paper.door_schedule": "Daftar pintu",
+ "sheets.paper.window_schedule": "Daftar jendela",
+ "sheets.paper.col_mark": "Tanda",
+ "sheets.paper.col_level": "Lantai",
+ "sheets.paper.col_width": "Lebar, mm",
+ "sheets.paper.col_height": "Tinggi, mm",
+ "sheets.paper.col_sill": "Ambang, mm"
 }

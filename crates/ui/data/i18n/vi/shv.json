@@ -115,5 +115,7 @@
  "shv.no_sheets.make_plans": "Tạo bản vẽ mặt bằng",
  "shv.no_sheets.new_sheet": "Tờ mới…",
  "shv.no_sheets.why": "In ấn và sửa đổi cần một tờ bản vẽ. Hãy tạo ngay mỗi tầng một bản vẽ mặt bằng, hoặc tự thiết lập một tờ.",
- "shv.no_sheets.nothing": "Chưa có tầng nào có cấu kiện để vẽ"
+ "shv.no_sheets.nothing": "Chưa có tầng nào có cấu kiện để vẽ",
+ "shv.fld.iso.project": "Dự án",
+ "shv.fld.iso.project_no": "Số hiệu dự án"
 }

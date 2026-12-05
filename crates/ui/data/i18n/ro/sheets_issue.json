@@ -125,5 +125,16 @@
  "sheets.std.iso.document_type": "Tip document",
  "sheets.cloud.hint": "Nor de revizie: faceți clic pe puncte în jurul modificării peste o vedere, Enter îl plasează, Esc anulează",
  "sheets.cloud.few": "Un nor are nevoie de cel puțin 3 puncte",
- "sheets.cloud.no_view": "Începeți norul peste o vedere plasată pe planșă"
+ "sheets.cloud.no_view": "Începeți norul peste o vedere plasată pe planșă",
+ "sheets.std.iso.checker": "Verificat",
+ "sheets.std.iso.project": "Proiect",
+ "sheets.std.iso.project_no": "Nr. proiect",
+ "sheets.std.iso.stage": "Fază",
+ "sheets.paper.door_schedule": "Tabel uși",
+ "sheets.paper.window_schedule": "Tabel ferestre",
+ "sheets.paper.col_mark": "Marcaj",
+ "sheets.paper.col_level": "Nivel",
+ "sheets.paper.col_width": "Lățime, mm",
+ "sheets.paper.col_height": "Înălțime, mm",
+ "sheets.paper.col_sill": "Parapet, mm"
 }

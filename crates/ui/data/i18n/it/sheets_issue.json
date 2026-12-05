@@ -125,5 +125,16 @@
  "sheets.std.iso.document_type": "Tipo di documento",
  "sheets.cloud.hint": "Nuvola di revisione: fare clic sui punti attorno alla modifica sopra una vista, Invio la posiziona, Esc annulla",
  "sheets.cloud.few": "Una nuvola richiede almeno 3 punti",
- "sheets.cloud.no_view": "Iniziare la nuvola sopra una vista posizionata sulla tavola"
+ "sheets.cloud.no_view": "Iniziare la nuvola sopra una vista posizionata sulla tavola",
+ "sheets.std.iso.checker": "Verificato da",
+ "sheets.std.iso.project": "Progetto",
+ "sheets.std.iso.project_no": "N. progetto",
+ "sheets.std.iso.stage": "Fase",
+ "sheets.paper.door_schedule": "Abaco delle porte",
+ "sheets.paper.window_schedule": "Abaco delle finestre",
+ "sheets.paper.col_mark": "Sigla",
+ "sheets.paper.col_level": "Livello",
+ "sheets.paper.col_width": "Larghezza, mm",
+ "sheets.paper.col_height": "Altezza, mm",
+ "sheets.paper.col_sill": "Davanzale, mm"
 }

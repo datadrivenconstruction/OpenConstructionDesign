@@ -115,5 +115,7 @@
  "shv.no_sheets.make_plans": "Buat lembar denah",
  "shv.no_sheets.new_sheet": "Lembar baru…",
  "shv.no_sheets.why": "Pencetakan dan revisi memerlukan lembar. Buat sekaligus satu lembar denah per lantai, atau siapkan lembar sendiri.",
- "shv.no_sheets.nothing": "Belum ada lantai yang memiliki elemen untuk digambar"
+ "shv.no_sheets.nothing": "Belum ada lantai yang memiliki elemen untuk digambar",
+ "shv.fld.iso.project": "Proyek",
+ "shv.fld.iso.project_no": "Nomor proyek"
 }

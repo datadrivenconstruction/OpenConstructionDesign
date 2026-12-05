@@ -115,5 +115,7 @@
  "shv.no_sheets.make_plans": "Skapa planblad",
  "shv.no_sheets.new_sheet": "Nytt blad…",
  "shv.no_sheets.why": "Utskrift och revisioner kräver ett blad. Skapa direkt ett planblad per våningsplan, eller ställ in ett blad själv.",
- "shv.no_sheets.nothing": "Inget våningsplan har element att rita än"
+ "shv.no_sheets.nothing": "Inget våningsplan har element att rita än",
+ "shv.fld.iso.project": "Projekt",
+ "shv.fld.iso.project_no": "Projektnummer"
 }

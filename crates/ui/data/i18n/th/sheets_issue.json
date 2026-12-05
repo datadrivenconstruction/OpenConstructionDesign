@@ -125,5 +125,16 @@
  "sheets.std.iso.document_type": "ประเภทเอกสาร",
  "sheets.cloud.hint": "เมฆการแก้ไข: คลิกจุดรอบการเปลี่ยนแปลงบนมุมมอง Enter เพื่อวาง Esc เพื่อยกเลิก",
  "sheets.cloud.few": "เมฆต้องมีอย่างน้อย 3 จุด",
- "sheets.cloud.no_view": "เริ่มเมฆบนมุมมองที่วางไว้บนแผ่นงาน"
+ "sheets.cloud.no_view": "เริ่มเมฆบนมุมมองที่วางไว้บนแผ่นงาน",
+ "sheets.std.iso.checker": "ผู้ตรวจ",
+ "sheets.std.iso.project": "โครงการ",
+ "sheets.std.iso.project_no": "เลขที่โครงการ",
+ "sheets.std.iso.stage": "ขั้นตอน",
+ "sheets.paper.door_schedule": "ตารางประตู",
+ "sheets.paper.window_schedule": "ตารางหน้าต่าง",
+ "sheets.paper.col_mark": "รหัส",
+ "sheets.paper.col_level": "ระดับ",
+ "sheets.paper.col_width": "กว้าง, mm",
+ "sheets.paper.col_height": "สูง, mm",
+ "sheets.paper.col_sill": "ธรณีหน้าต่าง, mm"
 }

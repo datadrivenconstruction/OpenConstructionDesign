@@ -115,5 +115,7 @@
  "shv.no_sheets.make_plans": "Reja varaqlarini yaratish",
  "shv.no_sheets.new_sheet": "Yangi varaq…",
  "shv.no_sheets.why": "Chop etish va reviziyalar uchun varaq kerak. Har bir sath uchun reja varag'ini birdaniga yarating yoki varaqni o'zingiz sozlang.",
- "shv.no_sheets.nothing": "Hali birorta sathda chiziladigan element yo'q"
+ "shv.no_sheets.nothing": "Hali birorta sathda chiziladigan element yo'q",
+ "shv.fld.iso.project": "Loyiha",
+ "shv.fld.iso.project_no": "Loyiha raqami"
 }

@@ -125,5 +125,16 @@
  "sheets.std.iso.document_type": "Vrsta dokumenta",
  "sheets.cloud.hint": "Revizijski oblak: kliknite točke oko promjene iznad pogleda, Enter ga postavlja, Esc odustaje",
  "sheets.cloud.few": "Oblak treba barem 3 točke",
- "sheets.cloud.no_view": "Započnite oblak iznad pogleda postavljenog na list"
+ "sheets.cloud.no_view": "Započnite oblak iznad pogleda postavljenog na list",
+ "sheets.std.iso.checker": "Provjerio",
+ "sheets.std.iso.project": "Projekt",
+ "sheets.std.iso.project_no": "Br. projekta",
+ "sheets.std.iso.stage": "Faza",
+ "sheets.paper.door_schedule": "Iskaz vrata",
+ "sheets.paper.window_schedule": "Iskaz prozora",
+ "sheets.paper.col_mark": "Oznaka",
+ "sheets.paper.col_level": "Etaža",
+ "sheets.paper.col_width": "Širina, mm",
+ "sheets.paper.col_height": "Visina, mm",
+ "sheets.paper.col_sill": "Parapet, mm"
 }

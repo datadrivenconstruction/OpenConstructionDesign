@@ -115,5 +115,7 @@
  "shv.no_sheets.make_plans": "Plattegrondbladen maken",
  "shv.no_sheets.new_sheet": "Nieuw blad…",
  "shv.no_sheets.why": "Afdrukken en revisies hebben een blad nodig. Maak meteen een plattegrondblad per bouwlaag, of richt zelf een blad in.",
- "shv.no_sheets.nothing": "Nog geen bouwlaag heeft elementen om te tekenen"
+ "shv.no_sheets.nothing": "Nog geen bouwlaag heeft elementen om te tekenen",
+ "shv.fld.iso.project": "Project",
+ "shv.fld.iso.project_no": "Projectnummer"
 }

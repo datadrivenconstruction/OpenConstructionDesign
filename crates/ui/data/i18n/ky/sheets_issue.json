@@ -125,5 +125,16 @@
  "sheets.std.iso.document_type": "Документ түрү",
  "sheets.cloud.hint": "Өзгөртүү булуту: көрүнүштүн үстүндө өзгөртүүнүн айланасындагы чекиттерди басыңыз, Enter коёт, Esc жокко чыгарат",
  "sheets.cloud.few": "Булутка кеминде 3 чекит керек",
- "sheets.cloud.no_view": "Булутту баракка коюлган көрүнүштүн үстүнөн баштаңыз"
+ "sheets.cloud.no_view": "Булутту баракка коюлган көрүнүштүн үстүнөн баштаңыз",
+ "sheets.std.iso.checker": "Текшерген",
+ "sheets.std.iso.project": "Долбоор",
+ "sheets.std.iso.project_no": "Долбоор №",
+ "sheets.std.iso.stage": "Баскыч",
+ "sheets.paper.door_schedule": "Эшиктердин тизмеси",
+ "sheets.paper.window_schedule": "Терезелердин тизмеси",
+ "sheets.paper.col_mark": "Белги",
+ "sheets.paper.col_level": "Кабат",
+ "sheets.paper.col_width": "Туурасы, mm",
+ "sheets.paper.col_height": "Бийиктиги, mm",
+ "sheets.paper.col_sill": "Терезе алды, mm"
 }

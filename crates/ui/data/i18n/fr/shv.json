@@ -115,5 +115,7 @@
  "shv.no_sheets.make_plans": "Créer les feuilles de plan",
  "shv.no_sheets.new_sheet": "Nouvelle feuille…",
  "shv.no_sheets.why": "L'impression et les révisions ont besoin d'une feuille. Créez d'un coup une feuille de plan par niveau, ou préparez une feuille vous-même.",
- "shv.no_sheets.nothing": "Aucun niveau n'a encore d'éléments à dessiner"
+ "shv.no_sheets.nothing": "Aucun niveau n'a encore d'éléments à dessiner",
+ "shv.fld.iso.project": "Projet",
+ "shv.fld.iso.project_no": "Numéro de projet"
 }

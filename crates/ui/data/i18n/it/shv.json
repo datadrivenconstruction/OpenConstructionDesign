@@ -115,5 +115,7 @@
  "shv.no_sheets.make_plans": "Crea tavole di pianta",
  "shv.no_sheets.new_sheet": "Nuova tavola…",
  "shv.no_sheets.why": "La stampa e le revisioni richiedono una tavola. Crea subito una tavola di pianta per livello, oppure prepara tu una tavola.",
- "shv.no_sheets.nothing": "Nessun livello ha ancora elementi da disegnare"
+ "shv.no_sheets.nothing": "Nessun livello ha ancora elementi da disegnare",
+ "shv.fld.iso.project": "Progetto",
+ "shv.fld.iso.project_no": "Numero di progetto"
 }

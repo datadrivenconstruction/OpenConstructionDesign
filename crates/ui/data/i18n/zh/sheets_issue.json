@@ -125,5 +125,16 @@
  "sheets.std.iso.document_type": "文档类型",
  "sheets.cloud.hint": "修订云线：在视图上围绕更改处单击各点，Enter 放置，Esc 取消",
  "sheets.cloud.few": "云线至少需要 3 个点",
- "sheets.cloud.no_view": "请在图纸上已放置的视图上开始云线"
+ "sheets.cloud.no_view": "请在图纸上已放置的视图上开始云线",
+ "sheets.std.iso.checker": "审核",
+ "sheets.std.iso.project": "项目",
+ "sheets.std.iso.project_no": "项目编号",
+ "sheets.std.iso.stage": "阶段",
+ "sheets.paper.door_schedule": "门表",
+ "sheets.paper.window_schedule": "窗表",
+ "sheets.paper.col_mark": "编号",
+ "sheets.paper.col_level": "标高",
+ "sheets.paper.col_width": "宽度, mm",
+ "sheets.paper.col_height": "高度, mm",
+ "sheets.paper.col_sill": "窗台, mm"
 }

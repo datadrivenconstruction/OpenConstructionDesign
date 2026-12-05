@@ -125,5 +125,16 @@
  "sheets.std.iso.document_type": "Вид документ",
  "sheets.cloud.hint": "Облак на ревизия: щракнете точки около промяната над изглед, Enter го поставя, Esc отказва",
  "sheets.cloud.few": "Облакът изисква поне 3 точки",
- "sheets.cloud.no_view": "Започнете облака над изглед, поставен на листа"
+ "sheets.cloud.no_view": "Започнете облака над изглед, поставен на листа",
+ "sheets.std.iso.checker": "Проверил",
+ "sheets.std.iso.project": "Проект",
+ "sheets.std.iso.project_no": "Проект №",
+ "sheets.std.iso.stage": "Етап",
+ "sheets.paper.door_schedule": "Спецификация на врати",
+ "sheets.paper.window_schedule": "Спецификация на прозорци",
+ "sheets.paper.col_mark": "Марка",
+ "sheets.paper.col_level": "Ниво",
+ "sheets.paper.col_width": "Ширина, mm",
+ "sheets.paper.col_height": "Височина, mm",
+ "sheets.paper.col_sill": "Парапет, mm"
 }

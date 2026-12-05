@@ -115,5 +115,7 @@
  "shv.no_sheets.make_plans": "Utwórz arkusze rzutów",
  "shv.no_sheets.new_sheet": "Nowy arkusz…",
  "shv.no_sheets.why": "Drukowanie i rewizje wymagają arkusza. Utwórz od razu arkusz rzutu dla każdej kondygnacji albo przygotuj arkusz samodzielnie.",
- "shv.no_sheets.nothing": "Żadna kondygnacja nie ma jeszcze elementów do narysowania"
+ "shv.no_sheets.nothing": "Żadna kondygnacja nie ma jeszcze elementów do narysowania",
+ "shv.fld.iso.project": "Projekt",
+ "shv.fld.iso.project_no": "Numer projektu"
 }

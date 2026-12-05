@@ -115,5 +115,7 @@
  "shv.no_sheets.make_plans": "Plan paftaları oluştur",
  "shv.no_sheets.new_sheet": "Yeni pafta…",
  "shv.no_sheets.why": "Yazdırma ve revizyonlar için bir pafta gerekir. Her kat için hemen bir plan paftası oluşturun ya da paftayı kendiniz hazırlayın.",
- "shv.no_sheets.nothing": "Henüz hiçbir katta çizilecek eleman yok"
+ "shv.no_sheets.nothing": "Henüz hiçbir katta çizilecek eleman yok",
+ "shv.fld.iso.project": "Proje",
+ "shv.fld.iso.project_no": "Proje numarası"
 }

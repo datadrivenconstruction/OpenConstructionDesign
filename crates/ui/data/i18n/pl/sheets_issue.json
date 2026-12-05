@@ -125,5 +125,16 @@
  "sheets.std.iso.document_type": "Typ dokumentu",
  "sheets.cloud.hint": "Chmurka rewizji: klikaj punkty wokół zmiany nad widokiem, Enter ją wstawia, Esc anuluje",
  "sheets.cloud.few": "Chmurka wymaga co najmniej 3 punktów",
- "sheets.cloud.no_view": "Zacznij chmurkę nad widokiem umieszczonym na arkuszu"
+ "sheets.cloud.no_view": "Zacznij chmurkę nad widokiem umieszczonym na arkuszu",
+ "sheets.std.iso.checker": "Sprawdził",
+ "sheets.std.iso.project": "Projekt",
+ "sheets.std.iso.project_no": "Nr projektu",
+ "sheets.std.iso.stage": "Etap",
+ "sheets.paper.door_schedule": "Zestawienie drzwi",
+ "sheets.paper.window_schedule": "Zestawienie okien",
+ "sheets.paper.col_mark": "Oznaczenie",
+ "sheets.paper.col_level": "Kondygnacja",
+ "sheets.paper.col_width": "Szerokość, mm",
+ "sheets.paper.col_height": "Wysokość, mm",
+ "sheets.paper.col_sill": "Parapet, mm"
 }
