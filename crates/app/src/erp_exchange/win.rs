@@ -208,6 +208,13 @@ fn pickers(ui: &mut Ui, a: &EditorApp, s: &State, acts: &mut Vec<Act>) {
     }
 }
 
+/// `add` as one piece of `w` in a wrapping row: it starts a new line when it does not fit.
+fn whole(ui: &mut Ui, w: f32, add: impl FnOnce(&mut Ui)) {
+    let size = egui::vec2(w.min(ui.max_rect().width()), ui.spacing().interact_size.y);
+    let lay = egui::Layout::left_to_right(egui::Align::Center);
+    ui.allocate_ui_with_layout(size, lay, add);
+}
+
 /// The states with their colours and counts; a tick taken off hides the state everywhere.
 fn filter(ui: &mut Ui, a: &EditorApp, s: &mut State, acts: &mut Vec<Act>) {
     let (c, th) = (&a.sh.cat, &a.sh.theme);
@@ -216,7 +223,8 @@ fn filter(ui: &mut Ui, a: &EditorApp, s: &mut State, acts: &mut Vec<Act>) {
             let n = s.shown.counts.get(i).copied().unwrap_or(0);
             let text = format!("{} ({n})", cl.text(c));
             // swatch and tick wrap together
-            ui.horizontal(|ui| {
+            let w = SWATCH + ui.spacing().item_spacing.x + widgets::checkbox_width(ui, th, &text);
+            whole(ui, w, |ui| {
                 let (r, _) =
                     ui.allocate_exact_size(egui::Vec2::splat(SWATCH), egui::Sense::hover());
                 let [_, red, green, blue] = cl.rgb.to_be_bytes();
