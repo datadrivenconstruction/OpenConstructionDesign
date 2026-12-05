@@ -8,8 +8,8 @@ pub fn context_bar(ui: &mut Ui, th: &Theme, cat: &Catalog, active: Option<&str>)
     ui.horizontal(|ui| match active {
         Some(id) => {
             let name = cat.t(&format!("cmd.{id}"));
-            ui.label(RichText::new(&name).strong().color(th.c("accent")));
-            ui.label(cat.tf("ctx.command", &[("name", &name)]));
+            ui.label(RichText::new(crate::rtl::display(&name).into_owned()).strong().color(th.c("accent")));
+            ui.label(crate::rtl::display(&cat.tf("ctx.command", &[("name", &name)])).into_owned());
         }
         None => {
             ui.label(RichText::new(crate::rtl::display(&cat.t("ctx.idle")).into_owned()).color(th.c("text.secondary")));
