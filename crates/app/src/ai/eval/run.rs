@@ -84,17 +84,29 @@ impl ProviderFactory for LiveFactory {
 pub fn live_provider(profile_file: &Path) -> Result<(Profile, Arc<dyn Provider>), String> {
     let t = std::fs::read_to_string(profile_file).map_err(|e| format!("{}: {e}", profile_file.display()))?;
     let pf: serde_json::Value = serde_json::from_str(&t).map_err(|e| format!("{}: {e}", profile_file.display()))?;
-    let key = std::env::var("DDC_AI_KEY").map_err(|_| "set DDC_AI_KEY".to_string())?;
+    // DDC_AI_KEY_PROFILE: the key stored for that editor connection (never printed)
+    let key: Secret = match std::env::var("DDC_AI_KEY") {
+        Ok(k) => Secret::new(k),
+        Err(_) => {
+            let id = std::env::var("DDC_AI_KEY_PROFILE").map_err(|_| "set DDC_AI_KEY or DDC_AI_KEY_PROFILE".to_string())?;
+            use ddc_ai::SecretStore as _;
+            let got = ddc_ai::secret::default_store().get(&id).map_err(|e| format!("key store: {e:?}"))?;
+            got.ok_or(format!("no stored key for connection {id}"))?
+        }
+    };
     let s = |k: &str| pf[k].as_str().map(str::to_string).ok_or(format!("profile: no {k}"));
     let base_url = s("base_url")?;
     let host = base_url.split("://").nth(1).and_then(|r| r.split('/').next()).unwrap_or("").to_string();
     let profile = Profile {
         id: "eval".into(),
         name: "eval".into(),
-        protocol: Protocol::ContentBlocks,
+        protocol: if pf["protocol"] == "chat" { Protocol::ChatCompletions } else { Protocol::ContentBlocks },
         base_url,
         model: s("model")?,
-        auth: AuthKind::Header { name: s("auth_header")? },
+        auth: match s("auth_header")?.as_str() {
+            "bearer" => AuthKind::Bearer,
+            h => AuthKind::Header { name: h.to_string() },
+        },
         extra_headers: pf["headers"]
             .as_object()
             .into_iter()
@@ -112,7 +124,7 @@ pub fn live_provider(profile_file: &Path) -> Result<(Profile, Arc<dyn Provider>)
         effort: Default::default(),
     };
     let guard = EgressGuard { local_only: false, consented_host: Some(host) };
-    let provider = build_provider(&profile, Some(Secret::new(key)), guard).map_err(|e| format!("provider: {e:?}"))?;
+    let provider = build_provider(&profile, Some(key), guard).map_err(|e| format!("provider: {e:?}"))?;
     Ok((profile, provider))
 }
 
