@@ -10,5 +10,7 @@
  "click.join.butt": "Cap la cap",
  "click.join.miter": "Pe teșitură",
  "click.join.square": "În unghi drept",
- "click.join.none": "Neîmbinat"
+ "click.join.none": "Neîmbinat",
+ "wall_top.offset": "Decalaj sus",
+ "wall_top.offset_tip": "Înălțimea părții de sus peste nivel; negativă se termină sub el. Un singur pas de anulare."
 }

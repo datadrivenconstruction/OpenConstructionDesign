@@ -10,5 +10,7 @@
  "click.join.butt": "Butt",
  "click.join.miter": "Gjæring",
  "click.join.square": "Rett",
- "click.join.none": "Ikke koblet"
+ "click.join.none": "Ikke koblet",
+ "wall_top.offset": "Toppforskyvning",
+ "wall_top.offset_tip": "Toppens høyde over nivået; negativ slutter under det. Ett angresteg."
 }
