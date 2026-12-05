@@ -1,0 +1,14 @@
+{
+ "click.pick.top": "Top",
+ "click.pick.join_a": "Start",
+ "click.pick.join_b": "End",
+ "click.tip.top": "What the top of all {n} selected holds to: own height, a level above or a roof. One undo step.",
+ "click.tip.join_a": "How the start of all {n} selected joins the next wall. One undo step.",
+ "click.tip.join_b": "How the end of all {n} selected joins the next wall. One undo step.",
+ "click.top.none": "Own height",
+ "click.top.roof": "Roof {n}",
+ "click.join.butt": "Butt",
+ "click.join.miter": "Miter",
+ "click.join.square": "Square",
+ "click.join.none": "Not joined"
+}

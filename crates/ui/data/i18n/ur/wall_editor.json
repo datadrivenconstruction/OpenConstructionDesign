@@ -1,0 +1,14 @@
+{
+ "click.pick.top": "اوپر",
+ "click.pick.join_a": "آغاز",
+ "click.pick.join_b": "اختتام",
+ "click.tip.top": "تمام {n} منتخب کا اوپری حصہ کس سے جڑا ہے: اپنی اونچائی، اوپر کا لیول یا چھت۔ ایک اَن ڈو قدم۔",
+ "click.tip.join_a": "تمام {n} منتخب کا آغاز اگلی دیوار سے کیسے جڑتا ہے۔ ایک اَن ڈو قدم۔",
+ "click.tip.join_b": "تمام {n} منتخب کا اختتام اگلی دیوار سے کیسے جڑتا ہے۔ ایک اَن ڈو قدم۔",
+ "click.top.none": "اپنی اونچائی",
+ "click.top.roof": "چھت {n}",
+ "click.join.butt": "بٹ",
+ "click.join.miter": "مائٹر",
+ "click.join.square": "سیدھا",
+ "click.join.none": "جڑا نہیں"
+}

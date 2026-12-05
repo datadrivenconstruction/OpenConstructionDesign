@@ -5,7 +5,7 @@
 //! its points on the preview or type them, start from a rectangle, gable or slope. Apply writes
 //! it as one undo step; "Remove profile" brings the plain rectangle back.
 
-use crate::editor::{Editor, OpFn, Sel};
+use crate::editor::{Editor, Sel};
 use crate::shell::EditorApp;
 use crate::status::Severity;
 use crate::ui_kit as kit;
@@ -15,7 +15,6 @@ use ddc_ui::widgets::Button;
 use ddc_ui::Catalog;
 use egui::{self, Color32, Pos2, Rect, Sense, Stroke, Vec2};
 use std::cell::RefCell;
-use std::sync::Arc;
 
 /// Points snap to this step while dragged, m.
 const SNAP: f64 = 0.01;
@@ -100,11 +99,12 @@ pub fn problem(pts: &[(f64, f64)], len: f64) -> Option<&'static str> {
     }
 }
 
-/// Writes the outline of `w` (None removes it) as one undo step.
+/// Writes the outline of `w` (None removes it) as one undo step: the wall's `profile`, the very
+/// value the bar and the AI write.
 pub fn write(ed: &mut Editor, wall: i64, pts: Option<Vec<(f64, f64)>>) -> Result<(), String> {
-    let p = pts.map(|outer| ElevationProfile { outer, holes: vec![] });
-    ed.run_op(OpFn(Arc::new(move |m| m.set_wall_profile(wall, p.as_ref()))))
-        .map_err(|e| e.to_string())
+    let value = pts.map_or_else(|| "none".to_string(), |p| crate::elem::fields::points_text(&p));
+    let steps = crate::click_edit::set_steps(&ed.model, &[("wall", wall)], "profile", &value);
+    crate::click_edit::run(ed, steps).map(|_| ()).map_err(|e| e.to_string())
 }
 
 /// Inserts a point in the middle of the edge after point `k`.

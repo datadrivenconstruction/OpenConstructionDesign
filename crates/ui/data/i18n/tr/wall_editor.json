@@ -1,0 +1,14 @@
+{
+ "click.pick.top": "Üst",
+ "click.pick.join_a": "Başlangıç",
+ "click.pick.join_b": "Bitiş",
+ "click.tip.top": "Seçili {n} öğenin üstü neye bağlı: kendi yüksekliği, üstteki kat veya çatı. Tek geri alma adımı.",
+ "click.tip.join_a": "Seçili {n} öğenin başlangıcı sonraki duvara nasıl birleşir. Tek geri alma adımı.",
+ "click.tip.join_b": "Seçili {n} öğenin bitişi sonraki duvara nasıl birleşir. Tek geri alma adımı.",
+ "click.top.none": "Kendi yüksekliği",
+ "click.top.roof": "Çatı {n}",
+ "click.join.butt": "Alın",
+ "click.join.miter": "Gönye",
+ "click.join.square": "Dik",
+ "click.join.none": "Birleşik değil"
+}

@@ -1,0 +1,14 @@
+{
+ "click.pick.top": "Yläreuna",
+ "click.pick.join_a": "Alku",
+ "click.pick.join_b": "Loppu",
+ "click.tip.top": "Mihin kaikkien {n} valitun yläreuna sidotaan: omaan korkeuteen, ylempään tasoon tai kattoon. Yksi kumousaskel.",
+ "click.tip.join_a": "Miten kaikkien {n} valitun alku liittyy seuraavaan seinään. Yksi kumousaskel.",
+ "click.tip.join_b": "Miten kaikkien {n} valitun loppu liittyy seuraavaan seinään. Yksi kumousaskel.",
+ "click.top.none": "Oma korkeus",
+ "click.top.roof": "Katto {n}",
+ "click.join.butt": "Puskuliitos",
+ "click.join.miter": "Jiiri",
+ "click.join.square": "Suora",
+ "click.join.none": "Ei liitetty"
+}

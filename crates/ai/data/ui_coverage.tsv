@@ -98,11 +98,11 @@ arch.void_revolve	api	ops_propose:geometry.void	revolve void sketch
 arch.void_sweep	api	ops_propose:geometry.void	sweep void sketch
 arch.void_swept_blend	api	ops_propose:geometry.void	swept blend void sketch
 arch.wall	api	create_elements:wall	wall polyline tool
-arch.wall_cornice	gap	m.add_sweep	wall cornice sweep
+arch.wall_cornice	api	elem_set:wall.sweeps	wall cornice sweep (a sweeps row)
 arch.wall_pick	gap	ed.commit_walls	walls from underlay lines
-arch.wall_reveal	gap	m.add_sweep	wall reveal sweep
+arch.wall_reveal	api	elem_set:wall.sweeps	wall reveal (a sweeps row)
 arch.wall_room	api	create_elements:wall	four walls by rectangle
-arch.wall_sweep	gap	m.add_sweep	wall sweep
+arch.wall_sweep	api	elem_set:wall.sweeps	wall sweep (a sweeps row)
 arch.window	api	create_elements:window	window on wall click
 arch.zone	gap	m.add_zone	zone from rooms
 browser.row_delete	api	delete_elements	deletes level/view/element row
@@ -116,9 +116,9 @@ ctx.floor.shape	gap	m.set_slab_shape	edits slab shape
 ctx.floor.sketch	gap	sketch_mode	edits slab boundary sketch
 ctx.mep.fitting	gap	-	no handler registered
 ctx.shaft.clean_outline	gap	m.apply_shaft_outline_cleanup	cleans shaft outline after preview
-ctx.wall.attach	gap	m.attach_wall_top	attaches wall top to roof/level
-ctx.wall.detach	gap	m.detach_wall_top	detaches wall top
-ctx.wall.profile	gap	-	no handler registered
+ctx.wall.attach	api	elem_set:wall.top	attaches wall top to roof/level (top auto)
+ctx.wall.detach	api	elem_set:wall.top	detaches wall top (top none)
+ctx.wall.profile	api	elem_set:wall.profile	wall elevation profile dialog
 data.check	api	run_checks	runs model checks, shows results
 data.clash	api	clash	opens clash window
 data.clash_report	dialog	-	opens clash window (report)
@@ -161,8 +161,8 @@ e3d.wp_face	view	-	work plane from face
 e3d.wp_level	view	-	work plane at level
 e3d.wp_pick	view	-	work plane from 3 points
 e3d.wp_ref	view	-	cycle 3D work plane over ref planes
-e3d.attach_base	gap	m.attach_wall_to_slab	3D pick; attaches wall base to a floor
-e3d.attach_top	gap	m.attach_wall_top/attach_wall_to_slab	3D pick; attaches wall top to a roof or floor
+e3d.attach_base	api	elem_set:wall.base	3D pick; attaches wall base to a floor
+e3d.attach_top	api	elem_set:wall.top	3D pick; attaches wall top to a roof or floor
 e3d.cut	gap	m.cut_geometry	3D pick; cuts one element by another
 e3d.duct	api	create_elements:mep	3D duct run
 e3d.join	gap	m.join_geometry	3D pick; joins two elements

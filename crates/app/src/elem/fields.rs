@@ -884,6 +884,19 @@ pub static FIELDS: &[Field] = &[
             let top: Option<Vec<P2>> = read(t)?;
             m.set_wall_top_profile(id, top.as_deref())
         }),
+    field!("wall", "top", "text", wall::TOP, [], wall::top_get, wall::top_set),
+    field!("wall", "top_offset", "length", "m above the top level", [], wall::top_offset_get, wall::top_offset_set),
+    field!("wall", "base", "text", "level, or slab <id> the base stands on", [], wall::base_get, wall::base_set),
+    field!("wall", "profile", "ring", "m, [[along,height],...] in the wall's elevation; none; gable or slope with a rise in m", [],
+        wall::profile_get, wall::profile_set),
+    field!("wall", "layers", "list", "[[material, thickness m],...] outside first; other walls of the type keep theirs", [],
+        wall::layers_get, wall::layers_set),
+    field!("wall", "join_a", "text", wall::JOINS, [], |m, id| wall::join_get(m, id, 0), |m, id, t| wall::join_set(m, id, 0, t)),
+    field!("wall", "join_b", "text", wall::JOINS, [], |m, id| wall::join_get(m, id, 1), |m, id, t| wall::join_set(m, id, 1, t)),
+    field!("wall", "openings", "list", "[[id, kind, along, width, sill, height],...]; a row without id is new; one left out is deleted", [],
+        wall::openings_get, wall::openings_set),
+    field!("wall", "sweeps", "list", "[[sweep or reveal, profile, left or right, height m],...]; one left out is deleted", [],
+        wall::sweeps_get, wall::sweeps_set),
     field!("opening", "swing_side", "yesno", "yes: right of the wall direction", ["swing_side"],
         |m, id| Ok(door_swing(m, id)?.side.text()),
         |m, id, t| {
@@ -1331,6 +1344,14 @@ pub const DERIVED: &[(&str, &str, &str)] = &[
     ("anno", "line_style", STYLE),
     ("anno", "data", "set points and closed, or edit the note on the plan"),
 ];
+
+/// A point list as the element API writes it: what a caller compares with a value it read.
+pub fn points_text(pts: &[(f64, f64)]) -> String {
+    pts.to_vec().text()
+}
+
+#[path = "fields_wall.rs"]
+mod wall;
 
 #[cfg(test)]
 #[path = "fields_tests.rs"]

@@ -1,0 +1,14 @@
+{
+ "click.pick.top": "Coronación",
+ "click.pick.join_a": "Inicio",
+ "click.pick.join_b": "Final",
+ "click.tip.top": "A qué se ata la coronación de los {n} seleccionados: su propia altura, un nivel superior o una techo. Un solo paso de deshacer.",
+ "click.tip.join_a": "Cómo se une el inicio de los {n} seleccionados al muro siguiente. Un solo paso de deshacer.",
+ "click.tip.join_b": "Cómo se une el final de los {n} seleccionados al muro siguiente. Un solo paso de deshacer.",
+ "click.top.none": "Altura propia",
+ "click.top.roof": "Techo {n}",
+ "click.join.butt": "A tope",
+ "click.join.miter": "Inglete",
+ "click.join.square": "Escuadra",
+ "click.join.none": "Sin unir"
+}
