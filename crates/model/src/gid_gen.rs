@@ -13,9 +13,21 @@ use rusqlite::{params, types::Value, Connection, OptionalExtension};
 use crate::ops::Inv;
 use crate::Error;
 
-/// `top`: the highest generation ever given under the id; `gen`: that of the current row.
+/// `top`: the highest generation ever given under the id; `gen`: that of the current row;
+/// `ext_upto`: `ext_ref` rows of the id up to this rowid name an earlier element, not this one.
 pub(crate) const TABLE: &str = "CREATE TABLE IF NOT EXISTS gid_gen(tbl TEXT NOT NULL, \
-    id INTEGER NOT NULL, gen INTEGER NOT NULL, top INTEGER NOT NULL, PRIMARY KEY(tbl, id));";
+    id INTEGER NOT NULL, gen INTEGER NOT NULL, top INTEGER NOT NULL, \
+    ext_upto INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(tbl, id));";
+
+/// Highest rowid of the source links (`ext_ref`) the id holds now.
+fn ext_upto(db: &Connection, t: &str, id: i64) -> Result<i64, Error> {
+    let fill = if t == "opening" { "opening_fill" } else { t };
+    Ok(db
+        .prepare_cached(
+            "SELECT coalesce(max(rowid), 0) FROM ext_ref WHERE ref=?2 AND kind IN (?1, ?3)",
+        )?
+        .query_row(params![t, id, fill], |r| r.get(0))?)
+}
 
 fn alive(db: &Connection, t: &str, id: i64) -> Result<bool, Error> {
     Ok(db
@@ -72,12 +84,10 @@ pub(crate) fn settle(db: &Connection, mut inv: Inv) -> Result<Inv, Error> {
             .query_row(params![t, id], |r| Ok((r.get(0)?, r.get(1)?)))
             .optional()?;
         let key = vec![Value::Text(t.clone()), Value::Integer(id)];
-        let back = |inv: Inv| match have {
-            Some((g, top)) => inv.sql(
-                "UPDATE gid_gen SET gen=?3, top=?4 WHERE tbl=?1 AND id=?2",
-                vec![key[0].clone(), key[1].clone(), Value::Integer(g), Value::Integer(top)],
-            ),
-            None => inv.sql("DELETE FROM gid_gen WHERE tbl=?1 AND id=?2", key.clone()),
+        // undo: the row exactly as it was, or none
+        let back = |inv: Inv| {
+            inv.sql("DELETE FROM gid_gen WHERE tbl=?1 AND id=?2", key.clone())
+                .restore_where(db, "gid_gen", "tbl=?1 AND id=?2", &key)
         };
         if new && alive(db, &t, id)? {
             // a brand-new id that never held a row keeps generation 0
@@ -86,14 +96,15 @@ pub(crate) fn settle(db: &Connection, mut inv: Inv) -> Result<Inv, Error> {
                 None if deleted => 0,
                 None => continue,
             };
-            inv = back(inv);
+            inv = back(inv)?;
             db.prepare_cached(
-                "INSERT INTO gid_gen(tbl, id, gen, top) VALUES (?1,?2,?3,?3) \
-                 ON CONFLICT(tbl, id) DO UPDATE SET gen=excluded.gen, top=excluded.top",
+                "INSERT INTO gid_gen(tbl, id, gen, top, ext_upto) VALUES (?1,?2,?3,?3,?4) \
+                 ON CONFLICT(tbl, id) DO UPDATE SET gen=excluded.gen, top=excluded.top, \
+                 ext_upto=excluded.ext_upto",
             )?
-            .execute(params![t, id, top + 1])?;
+            .execute(params![t, id, top + 1, ext_upto(db, &t, id)?])?;
         } else if deleted && have.is_none() && !alive(db, &t, id)? {
-            inv = back(inv);
+            inv = back(inv)?;
             db.prepare_cached("INSERT INTO gid_gen(tbl, id, gen, top) VALUES (?1,?2,0,0)")?
                 .execute(params![t, id])?;
         }
