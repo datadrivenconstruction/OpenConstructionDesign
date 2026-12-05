@@ -32,7 +32,7 @@
  "click.done": "Cambiado: {n} seleccionados, un paso de deshacer",
  "click.edges.many": "{n} bordes: ajústelos en Propiedades",
  "click.edge": "Borde {i}",
- "click.gable_short": "hastial",
+ "click.gable_short": "piñón",
  "click.tip.edge": "Pendiente de este borde en grados; el número está marcado en la cubierta. Vacío lo convierte en hastial.",
  "click.type": "Tipo",
  "click.tip.type": "Otro tipo para los {n} seleccionados, como un paso de deshacer.",
