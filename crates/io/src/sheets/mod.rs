@@ -1198,6 +1198,9 @@ pub fn compose_styled(
             let c2 = annot::free_head(c, at, hw, hh, &work, &texts, tag.cat == TagCat::Room, wt.tag);
             taken.push([c2[0] - hw, c2[1] - hh, c2[0] + hw, c2[1] + hh]);
             draw_tag(&mut pen, tag, &lines, c2, at, &wt, c2 != c);
+            if tag.spec.leader || (c2 != c && tag.cat != TagCat::Room) {
+                work.push([c2, at]);
+            }
         }
         chain_texts.extend(pending);
         annot::flush(&mut pen, chain_texts, &bubbles_at, &work);
