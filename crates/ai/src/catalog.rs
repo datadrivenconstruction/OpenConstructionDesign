@@ -903,7 +903,7 @@ fn repeat_storey() -> Schema {
 }
 
 fn level_ref() -> Schema {
-    desc("level:ID or the exact level name", str_max(80))
+    desc("Level id (2 or level:2) or the exact level name", one_of(vec![int(), str_max(80)]))
 }
 
 fn create_level() -> Schema {
@@ -2908,8 +2908,8 @@ static CATALOG: &[ToolSpec] = &[
     propose("join_elements", "Plan: join, unjoin or switch the geometry joins among two or more elements of the target. Nothing to change: no_effect.", join_elements).plan_item().with_effect(Effect::Overwrites).at_version(2),
     propose("repeat_storey", "Plan: copy one storey onto count new levels.", repeat_storey).plan_item(),
     propose("create_level", "Plan: a new level with a unique name at an elevation in metres; the answer names it as level:ID.", create_level).plan_item(),
-    propose("edit_level", "Plan: rename a level or move it to a new elevation in metres.", edit_level).plan_item().with_effect(Effect::Overwrites),
-    propose("delete_level", "Plan: delete a level; the last level is refused.", delete_level).plan_item().with_effect(Effect::Overwrites),
+    propose("edit_level", "Plan: rename a level or move it to a new elevation in metres; wall tops bound to it follow.", edit_level).plan_item().with_effect(Effect::Overwrites).at_version(2),
+    propose("delete_level", "Plan: delete a level; the last level is refused.", delete_level).plan_item().with_effect(Effect::Overwrites).at_version(2),
     propose("set_view_props", "Plan: change a view's drawing scale, detail level, plan view range, section far clip or view template, as the Properties panel does with nothing selected. Fields a template controls are refused until it is unlinked.", set_view_props).plan_item().with_effect(Effect::Overwrites),
     propose("create_section", "Plan: a section view along a line on the current level, looking to its left (flip: right), with a view depth in metres; the answer names it as view_def:ID, which set_view_props takes as its view.", create_section).plan_item(),
     propose("clean_outline", "Plan: drop the spikes from the outline of a slab, ceiling or shaft. No spike: no_effect.", clean_outline).plan_item().with_effect(Effect::Overwrites),
