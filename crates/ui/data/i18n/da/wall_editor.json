@@ -1,0 +1,14 @@
+{
+ "click.pick.top": "Top",
+ "click.pick.join_a": "Start",
+ "click.pick.join_b": "Slut",
+ "click.tip.top": "Hvad toppen af alle {n} valgte holder til: egen højde, et niveau over eller et tag. Ét fortryd-trin.",
+ "click.tip.join_a": "Hvordan starten af alle {n} valgte samles med næste væg. Ét fortryd-trin.",
+ "click.tip.join_b": "Hvordan slutningen af alle {n} valgte samles med næste væg. Ét fortryd-trin.",
+ "click.top.none": "Egen højde",
+ "click.top.roof": "Tag {n}",
+ "click.join.butt": "Stød",
+ "click.join.miter": "Geringe",
+ "click.join.square": "Ret",
+ "click.join.none": "Ikke samlet"
+}

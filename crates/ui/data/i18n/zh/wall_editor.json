@@ -1,0 +1,14 @@
+{
+ "click.pick.top": "顶部",
+ "click.pick.join_a": "起点",
+ "click.pick.join_b": "终点",
+ "click.tip.top": "所选 {n} 个的顶部附着于: 自身高度、上方标高或屋顶。一步撤销。",
+ "click.tip.join_a": "所选 {n} 个的起点如何与下一面墙连接。一步撤销。",
+ "click.tip.join_b": "所选 {n} 个的终点如何与下一面墙连接。一步撤销。",
+ "click.top.none": "自身高度",
+ "click.top.roof": "屋顶 {n}",
+ "click.join.butt": "对接",
+ "click.join.miter": "斜接",
+ "click.join.square": "直角",
+ "click.join.none": "不连接"
+}

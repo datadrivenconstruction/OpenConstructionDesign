@@ -1,0 +1,14 @@
+{
+ "click.pick.top": "Góra",
+ "click.pick.join_a": "Początek",
+ "click.pick.join_b": "Koniec",
+ "click.tip.top": "Do czego przypięta jest góra wszystkich {n} zaznaczonych: własna wysokość, wyższy poziom lub dach. Jeden krok cofania.",
+ "click.tip.join_a": "Jak początek wszystkich {n} zaznaczonych łączy się z kolejną ścianą. Jeden krok cofania.",
+ "click.tip.join_b": "Jak koniec wszystkich {n} zaznaczonych łączy się z kolejną ścianą. Jeden krok cofania.",
+ "click.top.none": "Własna wysokość",
+ "click.top.roof": "Dach {n}",
+ "click.join.butt": "Na styk",
+ "click.join.miter": "Na ukos",
+ "click.join.square": "Prostokątnie",
+ "click.join.none": "Niepołączone"
+}

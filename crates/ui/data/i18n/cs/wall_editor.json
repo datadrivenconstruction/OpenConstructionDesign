@@ -1,0 +1,14 @@
+{
+ "click.pick.top": "Horní hrana",
+ "click.pick.join_a": "Začátek",
+ "click.pick.join_b": "Konec",
+ "click.tip.top": "K čemu se váže horní hrana všech {n} vybraných: vlastní výška, podlaží výše nebo střecha. Jeden krok zpět.",
+ "click.tip.join_a": "Jak se začátek všech {n} vybraných napojuje na další stěnu. Jeden krok zpět.",
+ "click.tip.join_b": "Jak se konec všech {n} vybraných napojuje na další stěnu. Jeden krok zpět.",
+ "click.top.none": "Vlastní výška",
+ "click.top.roof": "Střecha {n}",
+ "click.join.butt": "Tupý",
+ "click.join.miter": "Pokos",
+ "click.join.square": "Pravoúhlý",
+ "click.join.none": "Nenapojeno"
+}

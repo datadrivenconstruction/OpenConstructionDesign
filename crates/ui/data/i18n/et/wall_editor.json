@@ -1,0 +1,14 @@
+{
+ "click.pick.top": "Ülaserv",
+ "click.pick.join_a": "Algus",
+ "click.pick.join_b": "Lõpp",
+ "click.tip.top": "Millega on seotud kõigi {n} valitu ülaserv: oma kõrgus, ülemine korrus või katus. Üks tagasivõtu samm.",
+ "click.tip.join_a": "Kuidas kõigi {n} valitu algus liitub järgmise seinaga. Üks tagasivõtu samm.",
+ "click.tip.join_b": "Kuidas kõigi {n} valitu lõpp liitub järgmise seinaga. Üks tagasivõtu samm.",
+ "click.top.none": "Oma kõrgus",
+ "click.top.roof": "Katus {n}",
+ "click.join.butt": "Põkk",
+ "click.join.miter": "Kaldlõige",
+ "click.join.square": "Täisnurk",
+ "click.join.none": "Liitmata"
+}

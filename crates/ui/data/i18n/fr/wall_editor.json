@@ -1,0 +1,14 @@
+{
+ "click.pick.top": "Sommet",
+ "click.pick.join_a": "Début",
+ "click.pick.join_b": "Fin",
+ "click.tip.top": "À quoi s'accroche le sommet des {n} sélectionnés : leur propre hauteur, un niveau supérieur ou un toit. Une seule annulation.",
+ "click.tip.join_a": "Comment le début des {n} sélectionnés se raccorde au mur suivant. Une seule annulation.",
+ "click.tip.join_b": "Comment la fin des {n} sélectionnés se raccorde au mur suivant. Une seule annulation.",
+ "click.top.none": "Hauteur propre",
+ "click.top.roof": "Toit {n}",
+ "click.join.butt": "Bout à bout",
+ "click.join.miter": "Onglet",
+ "click.join.square": "D'équerre",
+ "click.join.none": "Non raccordé"
+}

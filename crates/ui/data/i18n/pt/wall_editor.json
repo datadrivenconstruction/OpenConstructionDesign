@@ -1,0 +1,14 @@
+{
+ "click.pick.top": "Topo",
+ "click.pick.join_a": "Início",
+ "click.pick.join_b": "Fim",
+ "click.tip.top": "A que se prende o topo de todos os {n} selecionados: altura própria, um nível acima ou uma cobertura. Um só passo de anular.",
+ "click.tip.join_a": "Como o início de todos os {n} selecionados se une à parede seguinte. Um só passo de anular.",
+ "click.tip.join_b": "Como o fim de todos os {n} selecionados se une à parede seguinte. Um só passo de anular.",
+ "click.top.none": "Altura própria",
+ "click.top.roof": "Cobertura {n}",
+ "click.join.butt": "Topo a topo",
+ "click.join.miter": "Meia-esquadria",
+ "click.join.square": "Esquadria",
+ "click.join.none": "Sem ligação"
+}

@@ -1,0 +1,14 @@
+{
+ "click.pick.top": "상단",
+ "click.pick.join_a": "시작",
+ "click.pick.join_b": "끝",
+ "click.tip.top": "선택한 {n}개의 상단이 따르는 대상: 자체 높이, 위 레벨 또는 지붕. 실행 취소 한 번.",
+ "click.tip.join_a": "선택한 {n}개의 시작점이 다음 벽과 결합하는 방식. 실행 취소 한 번.",
+ "click.tip.join_b": "선택한 {n}개의 끝점이 다음 벽과 결합하는 방식. 실행 취소 한 번.",
+ "click.top.none": "자체 높이",
+ "click.top.roof": "지붕 {n}",
+ "click.join.butt": "맞대기",
+ "click.join.miter": "연귀",
+ "click.join.square": "직각",
+ "click.join.none": "결합 안 함"
+}
