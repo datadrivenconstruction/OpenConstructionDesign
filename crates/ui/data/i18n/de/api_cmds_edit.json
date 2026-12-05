@@ -24,5 +24,6 @@
  "api.cmd.generate_block": "Gebäudeblock auf Grundstücken mit gemeinsamen Grundstücksregeln planen",
  "api.cmd.measure_save": "Messung in einer Ansicht speichern",
  "api.cmd.edit_mass": "Einer Masse einen Verlaufsschritt hinzufügen: Ziehen, Entwurf, Schale, Verrundung, Fase, Versatz oder Teilen",
- "api.cmd.mass_to_family": "Bauteilfamilie aus dem Verlauf einer Masse erstellen"
+ "api.cmd.mass_to_family": "Bauteilfamilie aus dem Verlauf einer Masse erstellen",
+ "api.cmd.edit_type": "Typ bearbeiten: Kopie, Name, Schichten, Umschlag, Parameter oder TGA-Größen"
 }
