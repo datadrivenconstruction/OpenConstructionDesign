@@ -423,6 +423,7 @@ pub(super) fn row(
             .inner
         },
         |ui, acts| {
+            kit::row_wrapped(ui, |ui| {
             if Button::quiet(&cat.t("ai_modes.check.explain"))
                 .small()
                 .show(ui, th)
@@ -452,6 +453,7 @@ pub(super) fn row(
             {
                 acts.push(Action::NewIssue(Box::new(issue_draft(f, &text))));
             }
+            });
         },
     );
 }
