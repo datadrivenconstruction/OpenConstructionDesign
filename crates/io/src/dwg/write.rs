@@ -5,7 +5,7 @@
 //! reads every record back.
 //!
 //! Written: layers, linetypes, text styles, blocks with attribute definitions, model space and
-//! one paper space (layouts "Model" and "Layout1"), LINE, LWPOLYLINE, ARC, CIRCLE, TEXT, MTEXT,
+//! every paper space (`*Paper_Space`, `*Paper_SpaceN`) as its own layout, LINE, LWPOLYLINE, ARC, CIRCLE, TEXT, MTEXT,
 //! INSERT with ATTRIBs and HATCH with polyline boundaries. Other entities are counted in
 //! [`DwgWriteReport::unsupported`]; values R2000 cannot hold (true colours, text past the code
 //! page) in [`DwgWriteReport::approximated`].
@@ -94,8 +94,17 @@ const JULIAN_DAY: u32 = 2_460_000;
 
 /// Writes `doc` as an AC1015 .dwg file.
 pub fn write_bytes(doc: &DxfDocument) -> Result<(Vec<u8>, DwgWriteReport), DwgError> {
+    write_bytes_named(doc, &[])
+}
+
+/// [`write_bytes`] with layout names given per paper-space block (`*Paper_Space`,
+/// `*Paper_SpaceN`); they win over the names of the document's LAYOUT objects.
+pub fn write_bytes_named(
+    doc: &DxfDocument,
+    layouts: &[(&str, &str)],
+) -> Result<(Vec<u8>, DwgWriteReport), DwgError> {
     let mut w = Writer::new(doc);
-    w.plan();
+    w.plan_named(layouts);
     let objs = w.encode();
     w.file(objs)
 }
@@ -223,6 +232,10 @@ struct Writer<'a> {
     layer_of: HashMap<String, usize>,
     style_of: HashMap<String, u64>,
     block_of: HashMap<String, u64>,
+    /// Layout name of the active paper space.
+    paper_name: String,
+    /// Further paper spaces: (layout handle, block index, layout name, tab order).
+    more_layouts: Vec<(u64, usize, String, u32)>,
 }
 
 fn key(s: &str) -> String {
@@ -270,6 +283,8 @@ impl<'a> Writer<'a> {
             layer_of: HashMap::new(),
             style_of: HashMap::new(),
             block_of: HashMap::new(),
+            paper_name: String::new(),
+            more_layouts: vec![],
         }
     }
 
@@ -279,7 +294,7 @@ impl<'a> Writer<'a> {
         h
     }
 
-    fn plan(&mut self) {
+    fn plan_named(&mut self, layouts: &[(&str, &str)]) {
         let f = Fixed {
             block_ctl: self.alloc(),
             layer_ctl: self.alloc(),
@@ -362,8 +377,38 @@ impl<'a> Writer<'a> {
         self.add_block("*Paper_Space", 1, paper_src, &[], 0, [0.0; 3], "0");
         self.blocks[0].layout = self.f.layout_model;
         self.blocks[1].layout = self.f.layout_paper;
+        let mut names = layout_names(doc);
+        for (block, name) in layouts {
+            let tab = names.get(&key(block)).map_or(0, |n| n.1);
+            names.insert(key(block), (name.to_string(), tab));
+        }
+        self.paper_name = names
+            .get("*paper_space")
+            .map(|n| n.0.clone())
+            .unwrap_or_else(|| "Layout1".into());
+        let mut taken: Vec<String> = vec!["model".into(), key(&self.paper_name)];
         for b in &doc.blocks {
             let k = key(&b.name);
+            if is_more_paper(&k) && !self.block_of.contains_key(&k) {
+                let (mut name, tab) = names.get(&k).cloned().unwrap_or_else(|| (String::new(), 0));
+                if name.trim().is_empty() || taken.contains(&key(&name)) {
+                    name = (2..)
+                        .map(|i| format!("Layout{i}"))
+                        .find(|n| !taken.contains(&key(n)))
+                        .unwrap_or_default();
+                }
+                taken.push(key(&name));
+                for _ in &b.attdefs {
+                    self.rep.skip("ATTDEF (outside a block definition)");
+                }
+                let src = b.entities.iter().collect();
+                self.add_block(&b.name, 0, src, &[], 0, b.base, &b.layer);
+                let lh = self.alloc();
+                let i = self.blocks.len() - 1;
+                self.blocks[i].layout = lh;
+                self.more_layouts.push((lh, i, name, tab));
+                continue;
+            }
             if k == "*model_space" || k == "*paper_space" {
                 let i = usize::from(k == "*paper_space");
                 self.blocks[i].src.extend(b.entities.iter());
@@ -378,6 +423,11 @@ impl<'a> Writer<'a> {
             }
             let src = b.entities.iter().collect();
             self.add_block(&b.name, 0, src, &b.attdefs, b.flags, b.base, &b.layer);
+        }
+        // tabs: Model 0, the active layout 1, the others in their file's tab order
+        self.more_layouts.sort_by_key(|l| l.3);
+        for (n, l) in self.more_layouts.iter_mut().enumerate() {
+            l.3 = n as u32 + 2;
         }
         for i in 0..self.blocks.len() {
             let src = std::mem::take(&mut self.blocks[i].src);
@@ -594,7 +644,7 @@ impl<'a> Writer<'a> {
                     self.rep.skip("INSERT (block not defined)");
                     return;
                 };
-                if k == "*model_space" || k == "*paper_space" {
+                if k == "*model_space" || k == "*paper_space" || is_more_paper(&k) {
                     self.rep.skip("INSERT (of a layout block)");
                     return;
                 }
@@ -701,13 +751,13 @@ impl<'a> Writer<'a> {
             &[("Standard", f.mlstyle)],
             None,
         ));
-        v.push(dict(
-            f.layouts,
-            f.nod,
-            42,
-            &[("Layout1", f.layout_paper), ("Model", f.layout_model)],
-            None,
-        ));
+        let mut entries: Vec<(&str, u64)> = vec![
+            (self.paper_name.as_str(), f.layout_paper),
+            ("Model", f.layout_model),
+        ];
+        entries.extend(self.more_layouts.iter().map(|l| (l.2.as_str(), l.0)));
+        entries.sort_by_key(|e| key(e.0));
+        v.push(dict(f.layouts, f.nod, 42, &entries, None));
         v.push(dict(f.plotsettings, f.nod, 42, &[], None));
         v.push(dict(
             f.plotstyles,
@@ -761,11 +811,22 @@ impl<'a> Writer<'a> {
         v.push(layout(
             f.layout_paper,
             f.layouts,
-            "Layout1",
+            &self.paper_name,
             1,
             self.blocks[1].rec,
             &paper_ext,
         ));
+        for (lh, i, name, tab) in &self.more_layouts {
+            let ext = self.extents(*i);
+            v.push(layout(
+                *lh,
+                f.layouts,
+                name,
+                *tab,
+                self.blocks[*i].rec,
+                &ext,
+            ));
+        }
         for b in &self.blocks {
             self.block(b, &mut v);
         }
@@ -791,7 +852,8 @@ impl<'a> Writer<'a> {
     fn block(&self, b: &BlockPlan, v: &mut Vec<Obj>) {
         let first = b.items.first().map_or(0, |i| i.h);
         let last = b.items.last().map_or(0, |i| i.h);
-        let anonymous = b.flags & 1 != 0 || (b.mode == 0 && b.name.starts_with('*'));
+        let anonymous = b.flags & 1 != 0
+            || (b.mode == 0 && b.name.starts_with('*') && !is_more_paper(&key(&b.name)));
         let has_attdefs = b.items.iter().any(|i| matches!(i.kind, Kind::AttDef(..)));
         let mut o = Obj::object(b.rec, 49, self.f.block_ctl);
         entry(&mut o, &b.name);
@@ -1254,6 +1316,51 @@ fn control(h: u64, ty: u16, entries: &[u64], owned: &[u64]) -> Obj {
     o
 }
 
+/// `*Paper_Space0`, `*Paper_Space1`, ...: the paper spaces of layouts other than the active one.
+fn is_more_paper(k: &str) -> bool {
+    k.strip_prefix("*paper_space")
+        .is_some_and(|n| !n.is_empty() && n.bytes().all(|c| c.is_ascii_digit()))
+}
+
+/// Layout name and tab order by lowercase paper-space block name, from the DXF OBJECTS LAYOUT
+/// records (code 330 of `AcDbLayout` names the block record) and the BLOCK_RECORD table.
+fn layout_names(doc: &DxfDocument) -> HashMap<String, (String, u32)> {
+    let mut rec_name = HashMap::new();
+    for t in doc.other_tables.iter().filter(|t| t.name == "BLOCK_RECORD") {
+        for e in &t.entries {
+            let h = e
+                .iter()
+                .find(|p| p.code == 5)
+                .map(|p| p.value.trim().to_uppercase());
+            let n = e.iter().find(|p| p.code == 2).map(|p| key(&p.value));
+            if let (Some(h), Some(n)) = (h, n) {
+                rec_name.insert(h, n);
+            }
+        }
+    }
+    let mut out = HashMap::new();
+    for s in doc.other_sections.iter().filter(|s| s.name == "OBJECTS") {
+        // (inside AcDbLayout, name, tab order)
+        let mut cur: Option<(bool, String, u32)> = None;
+        for p in &s.pairs {
+            match (p.code, cur.as_mut()) {
+                (0, _) => cur = (p.value == "LAYOUT").then(|| (false, String::new(), 0)),
+                (100, Some(c)) => c.0 = p.value == "AcDbLayout",
+                (1, Some(c)) if c.0 => c.1 = p.value.clone(),
+                (71, Some(c)) if c.0 => c.2 = p.value.trim().parse().unwrap_or(0),
+                (330, Some(c)) if c.0 => {
+                    if let Some(b) = rec_name.get(&p.value.trim().to_uppercase()) {
+                        out.entry(b.clone()).or_insert((c.1.clone(), c.2));
+                    }
+                    cur = None;
+                }
+                _ => {}
+            }
+        }
+    }
+    out
+}
+
 fn dict(h: u64, owner: u64, ty: u16, entries: &[(&str, u64)], default: Option<u64>) -> Obj {
     let mut o = Obj::object(h, ty, owner);
     o.m.bl(entries.len() as u32).bs(1).rc(0);
@@ -1335,7 +1442,9 @@ fn style(s: &StyleDef, owner: u64) -> Obj {
         ),
         None => (0, 0.0, 1.0, 0.0, "txt", ""),
     };
-    o.m.b(flags & 4 != 0).b(flags & 1 != 0);
+    // shape file, then vertical: the order real files use (and the independent reader in CI reads), not the
+    // vertical-first order of the open format description
+    o.m.b(flags & 1 != 0).b(flags & 4 != 0);
     bd(&mut o.m, height);
     bd(&mut o.m, width);
     bd(&mut o.m, oblique.to_radians());
