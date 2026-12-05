@@ -113,6 +113,8 @@ struct HostInfo {
     along: V2,
     /// Side of the wall normal that faces outside (+1 / -1), 0 when the wall has no exterior face.
     outward: f64,
+    /// Side of the wall's left normal a door leaf swings to (+1 / -1); 0 for anything else.
+    swing: f64,
     text: TagText,
 }
 
@@ -148,16 +150,16 @@ fn host_info(cx: &mut Ctx, h: TagHost) -> Result<Option<HostInfo>, Error> {
     let db = cx.db;
     Ok(match h {
         TagHost::Opening(id) => {
-            let row: Option<(i64, f64, f64, String, i64)> = db
+            let row: Option<(i64, f64, f64, String, i64, bool)> = db
                 .prepare_cached(
-                    "SELECT o.wall, o.along, o.width, o.kind, w.level FROM opening o
+                    "SELECT o.wall, o.along, o.width, o.kind, w.level, o.swing_side FROM opening o
                      JOIN wall w ON w.id=o.wall WHERE o.id=?1",
                 )?
                 .query_row([id], |r| {
-                    Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?))
+                    Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?))
                 })
                 .optional()?;
-            let Some((wall, along, width, kind, level)) = row else {
+            let Some((wall, along, width, kind, level, right)) = row else {
                 return Ok(None);
             };
             let Some((p, n, d)) = wall_frame(cx, wall, along + width / 2.0)? else {
@@ -174,6 +176,11 @@ fn host_info(cx: &mut Ctx, h: TagHost) -> Result<Option<HostInfo>, Error> {
                 normal: n,
                 along: d,
                 outward: exterior_side(cx, level, wall)?,
+                swing: match (kind.as_str(), right) {
+                    ("door", true) => -1.0,
+                    ("door", false) => 1.0,
+                    _ => 0.0,
+                },
                 text: TagText {
                     mark: mark_of(db, id)?,
                     ..Default::default()
@@ -201,6 +208,7 @@ fn host_info(cx: &mut Ctx, h: TagHost) -> Result<Option<HostInfo>, Error> {
                 normal: n,
                 along: d,
                 outward: 0.0,
+                swing: 0.0,
                 text: TagText {
                     mark: name,
                     ..Default::default()
@@ -230,6 +238,7 @@ fn host_info(cx: &mut Ctx, h: TagHost) -> Result<Option<HostInfo>, Error> {
                 anchor: v2(x, y),
                 normal: v2(0.0, 1.0),
                 outward: 0.0,
+                swing: 0.0,
                 along: v2(1.0, 0.0),
                 text: TagText {
                     mark: number,
@@ -255,6 +264,7 @@ fn host_info(cx: &mut Ctx, h: TagHost) -> Result<Option<HostInfo>, Error> {
                 anchor: v2(wx.unwrap_or(x), wy.unwrap_or(y)),
                 normal: v2(0.0, 1.0),
                 outward: 0.0,
+                swing: 0.0,
                 along: v2(1.0, 0.0),
                 text: TagText {
                     mark: name,
@@ -339,8 +349,15 @@ fn auto_offset(info: &HostInfo, obs: &bins::Obstacles) -> (P, (V2, V2), bool) {
         TagCat::Door | TagCat::Window => {
             let k = 0.2 + h / 2.0 + w.max(h) * 0.25;
             let mut v = vec![];
-            // the outside of the wall first: its tag reads from there, the room side is the fallback
-            let sides = if info.outward < 0.0 { [-1.0, 1.0] } else { [1.0, -1.0] };
+            // a door on the side its leaf swings to, clear of the wall; a window on the outside,
+            // where its tag reads from; the other side is the fallback
+            let sides = if info.swing != 0.0 {
+                [info.swing, -info.swing]
+            } else if info.outward < 0.0 {
+                [-1.0, 1.0]
+            } else {
+                [1.0, -1.0]
+            };
             for s in sides {
                 v.push(n * (k * s));
             }

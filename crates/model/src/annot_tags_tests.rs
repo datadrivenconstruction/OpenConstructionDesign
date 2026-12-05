@@ -370,3 +370,28 @@ fn window_tags_of_a_basement_stand_outside_for_either_wall_direction() {
         }
     }
 }
+
+/// A door tag stands on the side its leaf swings to, clear of the wall, for either swing and
+/// either wall direction.
+#[test]
+fn a_door_tag_stands_on_the_swing_side_off_the_wall() {
+    use crate::{LayerSpec, OpeningSpec, Swing, WallSpec};
+    for (flip, right) in [(false, false), (false, true), (true, false), (true, true)] {
+        let mut m = Model::open(":memory:").unwrap();
+        let lv = m.add_level("L1", 0.0).unwrap();
+        let ls = [LayerSpec { material: "Brick".into(), thickness: 0.12 }];
+        let wt = m.add_wall_type("W", &ls).unwrap();
+        let (a, b) = if flip { ((6.0, 0.0), (0.0, 0.0)) } else { ((0.0, 0.0), (6.0, 0.0)) };
+        let spec = WallSpec { a, b, level: lv, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: None };
+        let w = m.add_walls(&[spec]).unwrap()[0];
+        let door = OpeningSpec { along: 2.5, width: 0.9, sill: 0.0, height: 2.1, kind: "door".into() };
+        m.add_opening_with(w, &door, Swing { side: right, hinge: false }).unwrap();
+        m.tag_all(lv, &[TagCat::Door], false).unwrap();
+        let t = &m.tags(lv).unwrap()[0];
+        // the leaf swings to the left of a->b unless `right`; left of +x is +y
+        let left_is_up = !flip;
+        let up = left_is_up != right;
+        let y = t.head.1;
+        assert!(if up { y > 0.3 } else { y < -0.3 }, "flip={flip} right={right}: head {:?}", t.head);
+    }
+}
