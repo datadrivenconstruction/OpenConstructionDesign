@@ -22,7 +22,7 @@ jobs:
       - shell: bash
         run: |
           mkdir -p out/after
-          cargo test -p ddc-app --locked --lib -- click_edit shell::ui_mode shell::i18n_lint ui_shot > out/lib.log 2>&1 || true; echo "lib done" >> out/lib.log
+          cargo test -p ddc-app --locked --lib -- click_edit constraints_ui shell::ui_mode shell::i18n_lint ui_shot > out/lib.log 2>&1 || true; echo "lib done" >> out/lib.log
           tail -60 out/lib.log
       - shell: bash
         run: |
