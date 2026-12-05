@@ -23,6 +23,7 @@ pub mod dock_fold;
 pub mod ctx_chips;
 pub mod demo;
 pub mod depth_chip;
+pub mod erp_ai;
 pub mod first_frame;
 pub mod found;
 pub mod keys;
@@ -280,6 +281,8 @@ pub enum Action {
     AttachFiles,
     /// Files dropped on the chat or paths pasted into the composer.
     AttachPaths(Vec<std::path::PathBuf>),
+    /// Files the browser page read (the browser has no file dialog): name and bytes.
+    AttachBytes(Vec<(String, Vec<u8>)>),
     /// An image pasted into the composer.
     AttachClipboardImage,
     AttachRemove(u32),
@@ -1440,6 +1443,20 @@ impl PanelUi {
         self.focus_input = true;
     }
 
+    /// What the page read is held here already: the same checks as a file from the disk.
+    fn attach_bytes(&mut self, app: &mut EditorApp, files: Vec<(String, Vec<u8>)>) {
+        for (name, bytes) in files {
+            let id = self.attach.next_id();
+            let r = if bytes.len() as u64 > ddc_io::attach::MAX_BYTES {
+                Err(format!("file is too big ({} MB at most)", ddc_io::attach::MAX_BYTES >> 20))
+            } else {
+                crate::ai::attach::from_bytes(&name, bytes, id).and_then(|d| self.attach.add(d))
+            };
+            self.attach_result(app, &name, r);
+        }
+        self.focus_input = true;
+    }
+
     fn attach_result(&mut self, app: &mut EditorApp, name: &str, r: Result<(), String>) {
         match r {
             Ok(()) => {
@@ -1536,6 +1553,7 @@ impl PanelUi {
             }
             Action::Apply => self.apply(app),
             Action::AttachReference => self.attach_reference(app),
+            Action::AttachFiles if cfg!(target_arch = "wasm32") => erp_ai::ask_attach(),
             Action::AttachFiles => {
                 let picked = crate::file_pick::Dlg::new()
                     .set_title(app.sh.cat.t("ai.att.attach"))
@@ -1546,6 +1564,7 @@ impl PanelUi {
                 }
             }
             Action::AttachPaths(paths) => self.attach_paths(app, paths),
+            Action::AttachBytes(files) => self.attach_bytes(app, files),
             Action::AttachClipboardImage => {
                 if let Some((w, h, rgba)) = attach_ui::clipboard_image() {
                     let id = self.attach.next_id();

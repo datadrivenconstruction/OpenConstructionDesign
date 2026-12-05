@@ -107,6 +107,68 @@ class WebEntry(unittest.TestCase):
         self.assertIn("Apply", after["text"])
         self.assertEqual(self.runs["edit"]["asks"], 1, "the tool result does not ask the ERP again")
 
+    def test_an_erp_with_chat_gets_the_whole_envelope_and_its_answer_comes_back_as_it_is(self):
+        r = self.runs["chat_erp"]
+        self.assertEqual(r["actions"], ["chat", "chat", "models", "chat"], "the 2 MB envelope is not sent")
+        self.assertEqual(r["sent"], 1)
+        self.assertEqual((r["ask"]["action"], r["ask"]["request"]), ("chat", r["envelope"]), "tools and messages unchanged")
+        self.assertNotIn("text", r["ask"])
+        self.assertEqual(r["reply"], r["toolReply"], "tool calls and usage reach the panel as they are")
+        self.assertEqual(r["auth"]["error"]["kind"], "auth")
+        self.assertEqual(r["modelList"]["models"], ["vendor/model-x"])
+        self.assertEqual((r["failed"]["error"]["kind"], r["failed"]["error"]["message"]), ("network", "the ERP is down"))
+        self.assertEqual(r["huge"]["error"]["kind"], "blocked")
+        self.assertEqual(self.calls("chat_erp", "set_ai_info")[0], [True, True, "vendor/model-x"], "the chat names the model")
+        self.assertNotIn("brief_from_text", [m.get("action") for m in r["posted"]])
+        for m in r["posted"]:
+            self.assertEqual(errors(m), [], m)
+
+    def test_an_older_erp_keeps_the_brief_path(self):
+        self.assertEqual(self.calls("edit", "set_ai_info")[0], [True, False, ""])
+        self.assertEqual([m["action"] for m in self.runs["edit"]["posted"] if m["type"] == "ai_request"], ["brief_from_text"])
+
+    def test_without_an_ai_in_the_erp_nothing_is_asked_and_the_setup_is_offered(self):
+        r = self.runs["chat_none"]
+        self.assertEqual(r["asks"], 0)
+        self.assertEqual(r["reply"]["error"]["kind"], "blocked")
+        self.assertEqual(r["setups"], 1)
+        self.assertEqual(self.calls("chat_none", "set_ai_info")[0], [False, True, ""])
+
+    def test_the_erp_prices_the_saved_draft_after_the_chat_is_used(self):
+        r = self.runs["erp_g2"]
+        self.assertEqual(r["firstQuery"]["topics"], ["estimate", "rules", "revision"], "the first estimate at open")
+        self.assertEqual(r["firstQuery"]["draft_revision_id"], "5b0c7e21-9d3f-4a8e-b6c1-2f4d8a9e0c13")
+        self.assertEqual(r["beforeChat"], 1, "a save before the chat is used asks nothing")
+        self.assertEqual(r["afterChat"], 2, "the first save after a chat request asks once more")
+        self.assertEqual(r["lastQuery"]["topics"], ["estimate", "rules", "revision"])
+        states = [json.loads(c[0]) for c in self.calls("erp_g2", "set_erp_state")]
+        self.assertEqual([s["estimate"]["total"] for s in states], [1000, 1300])
+        self.assertEqual(json.loads(self.calls("erp_g2", "set_erp")[0][0]), {"read": ["estimate", "rules", "revision"], "create_revision": True})
+
+    def test_a_revision_is_made_from_a_saved_draft_and_attachments_come_from_the_page(self):
+        r = self.runs["erp_g2"]
+        self.assertEqual(len(r["revisions"]), 1)
+        self.assertEqual(r["revisions"][0].get("draft_revision_id"), "5b0c7e21-9d3f-4a8e-b6c1-2f4d8a9e0c13")
+        self.assertTrue(r["orderOk"], "the waiting edit is saved before the revision is asked for")
+        self.assertEqual(self.calls("erp_g2", "attach_file"), [["plan.pdf", 5]], "the file over 50 MB is never read")
+        self.assertTrue(r["clicked"])
+        self.assertIn(".pdf", r["accept"])
+        self.assertEqual(len(self.calls("erp_g2", "clear_erp_state")), 2, "the first open and another project both start clean")
+
+    def test_an_older_erp_is_never_asked_for_an_estimate(self):
+        self.assertEqual(self.runs["erp_none"]["queries"], 0)
+        self.assertEqual(self.calls("erp_none", "set_erp")[0], ["{}"])
+
+    def test_the_chat_envelope_needs_its_request_and_the_brief_its_text(self):
+        base = {"bridge": 1, "type": "ai_request", "request_id": "a-1"}
+        self.assertEqual(errors({**base, "action": "chat", "request": {"op": "chat"}}), [])
+        self.assertEqual(errors({**base, "action": "models"}), [])
+        self.assertEqual(errors({**base, "action": "brief_from_text", "text": "x"}), [])
+        self.assertNotEqual(errors({**base, "action": "chat"}), [])
+        self.assertNotEqual(errors({**base, "action": "brief_from_text"}), [])
+        self.assertEqual(errors({"bridge": 1, "type": "ai_setup"}), [])
+        self.assertEqual(errors({"bridge": 1, "type": "ai_result", "request_id": "a-1", "status": "confirmed", "reply": {"bridge": "ddc-web-bridge/1"}}), [])
+
     def test_refused_shows_the_note_and_ignores_open(self):
         r = self.runs["refused"]
         self.assertEqual(self.types("refused"), ["ready"])

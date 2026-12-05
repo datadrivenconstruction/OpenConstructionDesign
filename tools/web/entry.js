@@ -15,6 +15,9 @@ const retryMs = () => globalThis.__DDC_RETRY_MS ?? 10000;
 const replyMs = () => globalThis.__DDC_REPLY_MS ?? 120000; // a save or a file that gets no answer
 const longestMs = () => globalThis.__DDC_LONGEST_MS ?? 10000; // steady editing is saved at least this often
 const MAX_PACKAGE = 64 * 1024 * 1024;
+const ERP_GAP_MS = () => globalThis.__DDC_ERP_GAP_MS ?? 4000; // the ERP prices the draft at most this often
+const MAX_ATTACH = 50 * 1024 * 1024; // the editor's own limit for one attachment
+const ATTACH_TYPES = ".pdf,.png,.jpg,.jpeg,.dxf,.dwg,.ifc,.xlsx,.xlsm,.csv,.txt,.md,.docx";
 const NARROW_PX = 900;
 // the editor's AI panel speaks this wire to its provider; the ERP answers it with brief_from_text
 const AI_WIRE = "ddc-web-bridge/1";
@@ -95,6 +98,18 @@ function aiReply(m, call, tools) {
   }
 }
 
+const MAX_REQUEST = 2 * 1024 * 1024; // the contract's limit for the envelope sent to the ERP
+
+/** What the ERP answers for a chat or models request -> the AI panel's provider reply. The host's own
+ * reply (`ai_result.reply`) goes through as it is: tool calls, usage, and its `auth` or `rate_limited` errors. */
+function hostReply(r) {
+  if (r?.reply && typeof r.reply === "object") return r.reply;
+  if (r?.status === "unavailable") return aiReply({ status: "unavailable" });
+  const code = r?.error?.code;
+  const kind = code === "no_permission" ? "auth" : code === "too_large" ? "blocked" : "network";
+  return { bridge: AI_WIRE, error: { kind, message: r?.error?.message || "the ERP could not run the request" } };
+}
+
 export async function mount(element, host) {
   const post = (msg, transfer) => host.post({ bridge: BRIDGE, ...msg }, transfer);
   // first message, before the wasm loads: the host may refuse at once
@@ -125,6 +140,11 @@ export async function mount(element, host) {
     timer: 0,
     req: 0,
     waiting: new Map(), // request_id -> resolve
+    stored: false, // the ERP holds the draft with st.draftId (opened with it, or saved)
+    chatUsed: false, // the person has used the chat: only then does a save ask the ERP for the estimate
+    erpWant: new Set(), // topics to ask for at the next erp_query
+    erpTimer: 0,
+    erpLast: 0,
   };
 
   const ask = (msg, transfer, limit = 0) =>
@@ -215,6 +235,8 @@ export async function mount(element, host) {
       if (r.ok) {
         tell("");
         ed.mark_saved?.();
+        st.stored = true;
+        if (st.chatUsed) queueErp(["estimate", "rules", "revision"]);
         // the project may have been opened on a new revision meanwhile: its draft keeps its own id
         if (r.draft?.revision_id && st.draftId === id) st.draftId = r.draft.revision_id;
         // an edit while the save was out keeps it dirty and saves again
@@ -267,22 +289,99 @@ export async function mount(element, host) {
         console.error("ddc editor: the new revision was not read", e);
         st.broken = true;
         st.open = m;
+        showAi(m);
         tell("Not saved: the new revision could not be read. The latest edits are only on this screen.");
         return applyMode();
       }
       st.draftId = newId();
+      st.stored = false;
     }
     st.open = m;
+    showAi(m);
     ed.set_locale(m.locale || "en");
     ed.set_theme(m.theme === "dark" ? "dark" : "light");
     applyMode();
     schedule(AUTOSAVE_MS);
   }
 
+  /** The chat names the ERP's model, or offers the way to set the AI up there (no key, only a name). */
+  const showAi = (m) => {
+    ed.set_ai_info(!!m.ai?.available, m.ai?.chat === true, String(m.ai?.model || ""));
+    ed.set_erp(JSON.stringify(m.erp || {}));
+  };
+  ed.on_ai_setup(() => post({ type: "ai_setup" }));
+
+  // what the ERP holds about the project (estimate, rule findings, revision status): asked for after
+  // a save once the chat is in use, at most every ERP_GAP_MS; the AI reads it, the chat shows it
+  const offered = () => (st.open?.erp?.read || []).filter((t) => t === "estimate" || t === "rules" || t === "revision");
+  function queueErp(topics) {
+    for (const t of topics) st.erpWant.add(t);
+    if (st.erpTimer || st.gone) return;
+    st.erpTimer = setTimeout(runErp, Math.max(0, st.erpLast + ERP_GAP_MS() - Date.now()));
+  }
+  async function runErp() {
+    st.erpTimer = 0;
+    const open = st.open;
+    const topics = offered().filter((t) => st.erpWant.has(t));
+    st.erpWant.clear();
+    if (st.gone || !open || !topics.length) return;
+    st.erpLast = Date.now();
+    const msg = { type: "erp_query", topics };
+    if (st.stored && st.draftId) msg.draft_revision_id = st.draftId;
+    const r = await ask(msg, undefined, replyMs());
+    // an answer for another project, or a failed one, tells nothing
+    if (st.gone || st.open?.project.id !== open.project.id || !r.ok) return;
+    ed.set_erp_state(JSON.stringify({ estimate: r.estimate, rules: r.rules, revision: r.revision }));
+  }
+
+  /** Save what waits, so the ERP sees the same model the person does. */
+  async function flush() {
+    for (let i = 0; i < 4 && st.dirty && editable() && !st.gone; i++) {
+      clearTimeout(st.timer);
+      if (st.saving) await new Promise((r) => setTimeout(r, 50));
+      else await save();
+    }
+    return !st.dirty;
+  }
+  ed.on_revision(async () => {
+    if (!(await flush())) return tell("The draft is not saved yet, so no revision was started. Try again in a moment.");
+    const msg = { type: "create_revision" };
+    if (st.stored && st.draftId) msg.draft_revision_id = st.draftId;
+    post(msg);
+  });
+
+  // the browser has no file dialog: the chat's Attach opens the page's own and hands the bytes over
+  ed.on_attach(() => {
+    const input = document.createElement("input");
+    input.type = "file";
+    input.multiple = true;
+    input.accept = ATTACH_TYPES;
+    input.onchange = async () => {
+      for (const f of [...(input.files || [])]) {
+        if (st.gone) return;
+        if (f.size > MAX_ATTACH) {
+          tell(`${String(f.name).slice(0, 80)} is over 50 MB and was not attached.`);
+          continue;
+        }
+        try {
+          ed.attach_file(String(f.name), new Uint8Array(await f.arrayBuffer()));
+        } catch (e) {
+          console.error("ddc editor: the file was not read", e);
+        }
+      }
+    };
+    input.click();
+  });
+
   async function onOpen(m) {
     if (st.open?.project.id === m.project.id && st.dirty && !st.broken && !st.loading) return keepEdits(m);
+    if (st.open?.project.id !== m.project.id) {
+      ed.clear_erp_state();
+      st.chatUsed = false;
+    }
     st.opens++;
     st.open = m;
+    showAi(m);
     st.broken = false;
     tell("");
     const gen = (st.loading = st.opens);
@@ -340,7 +439,10 @@ export async function mount(element, host) {
         st.quiet = ed.revision();
         st.loading = 0;
         st.dirty = false;
+        st.stored = !!m.draft && !st.broken;
         applyMode();
+        // the first estimate: what the model is worth before the chat changes it
+        if (!st.broken) queueErp(["estimate", "rules", "revision"]);
       }
     }
   }
@@ -354,6 +456,18 @@ export async function mount(element, host) {
   // the AI panel's provider: the ERP runs brief_from_text and asks the person; no AI service is called here
   ed.set_ai_host(async (reqText) => {
     const req = JSON.parse(reqText);
+    // an ERP that runs chat requests itself (open.ai.chat): the whole envelope goes there, tools included
+    if (st.open?.ai?.chat === true) {
+      if (!st.open.ai.available) return JSON.stringify(aiReply({ status: "unavailable" }));
+      if (req.op === "models") return JSON.stringify(hostReply(await ask({ type: "ai_request", action: "models" }, undefined, replyMs())));
+      if (req.op === "chat") {
+        st.chatUsed = true;
+        if (JSON.stringify(req).length > MAX_REQUEST) {
+          return JSON.stringify({ bridge: AI_WIRE, error: { kind: "blocked", message: "The conversation is too long for the ERP: start a new one." } });
+        }
+        return JSON.stringify(hostReply(await ask({ type: "ai_request", action: "chat", request: req }, undefined, replyMs())));
+      }
+    }
     if (req.op === "models") return JSON.stringify({ bridge: AI_WIRE, models: ["erp"] });
     const done = draftResult(req);
     if (done) {
@@ -408,6 +522,7 @@ export async function mount(element, host) {
           break;
         case "file":
         case "save_result":
+        case "erp_result":
         case "ai_result": {
           const resolve = st.waiting.get(msg.request_id);
           st.waiting.delete(msg.request_id);
@@ -421,6 +536,7 @@ export async function mount(element, host) {
     unmount() {
       st.gone = true;
       clearTimeout(st.timer);
+      clearTimeout(st.erpTimer);
       window.removeEventListener("resize", onResize);
       for (const resolve of st.waiting.values()) resolve({ ok: false, status: "failed", error: { code: "other", message: "unmounted" } });
       st.waiting.clear();

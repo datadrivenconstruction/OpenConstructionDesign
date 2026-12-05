@@ -28,6 +28,14 @@ export class WebEditor {
   on_change(cb) { this.change = cb; }
   on_select(cb) { this.select = cb; }
   set_ai_host(cb) { this.ai = cb; }
+  set_ai_info(available, chat, model) { this.#c("set_ai_info", available, chat, model); }
+  on_ai_setup(cb) { this.setup = cb; }
+  set_erp(j) { this.#c("set_erp", j); }
+  set_erp_state(j) { this.#c("set_erp_state", j); }
+  clear_erp_state() { this.#c("clear_erp_state"); }
+  on_revision(cb) { this.revisionPress = cb; }
+  on_attach(cb) { this.attachAsk = cb; }
+  attach_file(n, b) { this.#c("attach_file", n, b.length); }
   on_assets(cb) { this.assets = cb; }
   add_asset(p, b) { this.#c("add_asset", p, b.length); }
   destroy() { this.#c("destroy"); }
@@ -45,7 +53,11 @@ function page(width) {
   };
   globalThis.matchMedia = () => ({ matches: true }); // a fine pointer
   globalThis.document = {
-    createElement: (tag) => ({ tag, style: {}, attrs: {}, setAttribute(k, v) { this.attrs[k] = v; }, remove() { this.removed = true; } }),
+    createElement: (tag) => {
+      const e = { tag, style: {}, attrs: {}, setAttribute(k, v) { this.attrs[k] = v; }, remove() { this.removed = true; }, click() { this.clicked = true; } };
+      if (tag === "input") (globalThis.__ddc.inputs ??= []).push(e);
+      return e;
+    },
   };
 }
 
@@ -61,7 +73,7 @@ function plain(m) {
 
 async function run(mount, name, width, script, times = {}) {
   page(width);
-  for (const k of ["__DDC_REPLY_MS", "__DDC_RETRY_MS", "__DDC_LONGEST_MS"]) globalThis[k] = times[k];
+  for (const k of ["__DDC_REPLY_MS", "__DDC_RETRY_MS", "__DDC_LONGEST_MS", "__DDC_ERP_GAP_MS"]) globalThis[k] = times[k];
   globalThis.__ddc = { calls: [] };
   const posted = [];
   const el = element();
@@ -74,7 +86,7 @@ async function run(mount, name, width, script, times = {}) {
 
 const TIP = "9c1d2e3f-4a5b-4c6d-8e7f-0a1b2c3d4e5f";
 const DRAFT = "5b0c7e21-9d3f-4a8e-b6c1-2f4d8a9e0c13";
-const open = (mode, draft, rows = false) => ({
+const open = (mode, draft, rows = false, ai = { available: true }) => ({
   bridge: 1, type: "open", project: { id: "746402cb-14a8-430c-b3b9-9c6908fa75d7", name: "Wohnhaus" },
   brief: null, brief_version: null,
   revision: { revision_id: TIP, number: 2, status: "published", files: [
@@ -82,7 +94,7 @@ const open = (mode, draft, rows = false) => ({
     { path: "geometry.glb", role: "geometry", url: "/api/x/geometry.glb", bytes: 20 },
     ...(rows ? [{ path: "elements.parquet", role: "elements", url: "/api/x/elements.parquet", bytes: 40 }] : [])] },
   draft: draft ? { revision_id: DRAFT, parent_revision_id: TIP, updated_at: "2026-11-15T10:42:00Z", element_count: 3 } : null,
-  mode, locale: "de", theme: "light", permissions: { can_edit: mode === "edit", can_accept: false }, ai: { available: true },
+  mode, locale: "de", theme: "light", permissions: { can_edit: mode === "edit", can_accept: false }, ai,
 });
 
 async function answerFiles(h, posted, from) {
@@ -296,6 +308,120 @@ out.push(await run(mount, "busy_person", 1400, async ({ h, ed, posted }) => {
   h.unmount();
   return { saves };
 }, { __DDC_LONGEST_MS: 1000 }));
+
+// an ERP that runs chat requests itself (open.ai.chat): the envelope goes there whole, its answer comes back as it is
+out.push(await run(mount, "chat_erp", 1400, async ({ h, ed, posted, last }) => {
+  h.post(open("edit", false, false, { available: true, chat: true, model: "vendor/model-x" }));
+  await answerFiles(h, posted, 0);
+  const user = [{ role: "user", parts: [{ type: "text", text: "Build a canopy 6 by 6 m on 4 posts" }] }];
+  const tools = [{ name: "author_scene", description: "d", schema: { type: "object" } }];
+  const envelope = { bridge: "ddc-web-bridge/1", op: "chat", messages: user, tools, max_output_tokens: 4000 };
+  const before = posted.length;
+  const pending = ed.ai(JSON.stringify(envelope));
+  await sleep(5);
+  const ask = last("ai_request");
+  const sent = posted.length - before;
+  const toolReply = { bridge: "ddc-web-bridge/1", text: "Adding posts.", tool_calls: [{ id: "c1", name: "author_scene", args: { a: 1 } }], usage: { input_tokens: 10, output_tokens: 5 }, finish: "tool_calls" };
+  h.post({ bridge: 1, type: "ai_result", request_id: ask?.request_id, status: "confirmed", reply: toolReply });
+  const reply = JSON.parse(await pending);
+  // the provider's refusal comes back with its own kind, not as a network failure
+  const bad = ed.ai(JSON.stringify(envelope));
+  await sleep(5);
+  const authAsk = last("ai_request");
+  h.post({ bridge: 1, type: "ai_result", request_id: authAsk?.request_id, status: "confirmed", reply: { bridge: "ddc-web-bridge/1", error: { kind: "auth", message: "the key was refused" } } });
+  const auth = JSON.parse(await bad);
+  const models = ed.ai(JSON.stringify({ bridge: "ddc-web-bridge/1", op: "models" }));
+  await sleep(5);
+  const mAsk = last("ai_request");
+  h.post({ bridge: 1, type: "ai_result", request_id: mAsk?.request_id, status: "confirmed", reply: { bridge: "ddc-web-bridge/1", models: ["vendor/model-x"] } });
+  const modelList = JSON.parse(await models);
+  // the ERP itself failed: a network error with its words
+  const failing = ed.ai(JSON.stringify(envelope));
+  await sleep(5);
+  h.post({ bridge: 1, type: "ai_result", request_id: last("ai_request")?.request_id, status: "failed", error: { code: "other", message: "the ERP is down" } });
+  const failed = JSON.parse(await failing);
+  // an envelope over 2 MB is not sent
+  const huge = JSON.parse(await ed.ai(JSON.stringify({ ...envelope, messages: [{ role: "user", parts: [{ type: "text", text: "x".repeat(2 * 1024 * 1024 + 10) }] }] })));
+  const asks = posted.filter((m) => m.type === "ai_request");
+  ed.setup();
+  h.unmount();
+  return { ask, sent, envelope, reply, toolReply, auth, modelList, failed, huge, actions: asks.map((m) => m.action) };
+}));
+
+// an ERP that answers erp_query: the estimate follows the saved draft once the chat is used, a revision is made from a saved draft,
+// attachments come from the page's own file input
+out.push(await run(mount, "erp_g2", 1400, async ({ h, ed, posted, last }) => {
+  const erp = { read: ["estimate", "rules", "revision"], create_revision: true };
+  h.post({ ...open("edit", true, true, { available: true, chat: true }), erp });
+  await answerFiles(h, posted, 0);
+  await sleep(30);
+  const queries = () => posted.filter((m) => m.type === "erp_query");
+  const first = queries()[0];
+  const answer = (q, total) => h.post({ bridge: 1, type: "erp_result", request_id: q.request_id, ok: true, estimate: { currency: "EUR", total, positions: [] }, rules: [], revision: { number: 2, status: "accepted" } });
+  answer(first, 1000);
+  await sleep(10);
+  // an edit before the chat is used does not ask the ERP again
+  ed.rev = 2; ed.change(2);
+  await sleep(1700);
+  h.post({ bridge: 1, type: "save_result", request_id: last("save")?.request_id, ok: true, draft: { revision_id: DRAFT, updated_at: "2026-11-15T10:42:00Z", element_count: 3 } });
+  await sleep(30);
+  const beforeChat = queries().length;
+  // the chat is used: the next saved change is priced
+  const pending = ed.ai(JSON.stringify({ bridge: "ddc-web-bridge/1", op: "chat", messages: [{ role: "user", parts: [{ type: "text", text: "add a wall" }] }], tools: [] }));
+  await sleep(5);
+  h.post({ bridge: 1, type: "ai_result", request_id: last("ai_request")?.request_id, status: "confirmed", reply: { bridge: "ddc-web-bridge/1", text: "ok", tool_calls: [], finish: "stop" } });
+  await pending;
+  ed.rev = 3; ed.change(3);
+  await sleep(1700);
+  h.post({ bridge: 1, type: "save_result", request_id: last("save")?.request_id, ok: true, draft: { revision_id: DRAFT, updated_at: "2026-11-15T10:42:00Z", element_count: 4 } });
+  await sleep(30);
+  const afterChat = queries();
+  answer(afterChat.at(-1), 1300);
+  await sleep(10);
+  // a revision is started from a saved draft: an edit still waiting is saved first
+  ed.rev = 4; ed.change(4);
+  const press = ed.revisionPress();
+  await sleep(20);
+  const savedFirst = posted.filter((m) => m.type === "save").length;
+  h.post({ bridge: 1, type: "save_result", request_id: last("save")?.request_id, ok: true, draft: { revision_id: DRAFT, updated_at: "2026-11-15T10:43:00Z", element_count: 5 } });
+  await press;
+  const revisions = posted.filter((m) => m.type === "create_revision");
+  const orderOk = posted.lastIndexOf(last("create_revision")) > posted.lastIndexOf(last("save"));
+  // Attach: the page's own file input; a file over the limit is refused with a word
+  ed.attachAsk();
+  const input = globalThis.__ddc.inputs.at(-1);
+  input.files = [
+    { name: "plan.pdf", size: 5, arrayBuffer: async () => new ArrayBuffer(5) },
+    { name: "huge.ifc", size: 60 * 1024 * 1024, arrayBuffer: async () => { throw new Error("must not be read"); } },
+  ];
+  await input.onchange();
+  // another project: what the last one told is gone
+  h.post({ ...open("edit", false), project: { id: "00000000-0000-4000-8000-000000000001", name: "Other" }, erp });
+  await sleep(30);
+  h.unmount();
+  return { beforeChat, afterChat: afterChat.length, firstQuery: first, lastQuery: afterChat.at(-1), savedFirst, revisions, orderOk, clicked: !!input.clicked, accept: input.accept };
+}, { __DDC_ERP_GAP_MS: 0 }));
+
+// an older ERP sends no erp: nothing is asked, nothing is offered
+out.push(await run(mount, "erp_none", 1400, async ({ h, ed, posted }) => {
+  h.post(open("edit", true, true));
+  await answerFiles(h, posted, 0);
+  await sleep(30);
+  h.unmount();
+  return { queries: posted.filter((m) => m.type === "erp_query").length };
+}, { __DDC_ERP_GAP_MS: 0 }));
+
+// the ERP has no AI yet: nothing is sent, the chat says so and offers the setup
+out.push(await run(mount, "chat_none", 1400, async ({ h, ed, posted }) => {
+  h.post(open("edit", false, false, { available: false, chat: true }));
+  await answerFiles(h, posted, 0);
+  const reply = JSON.parse(await ed.ai(JSON.stringify({ bridge: "ddc-web-bridge/1", op: "chat", messages: [{ role: "user", parts: [{ type: "text", text: "hi" }] }], tools: [] })));
+  ed.setup();
+  const setups = posted.filter((m) => m.type === "ai_setup").length;
+  const asks = posted.filter((m) => m.type === "ai_request").length;
+  h.unmount();
+  return { reply, setups, asks };
+}));
 
 for (const r of out) delete r.raw;
 rmSync(dir, { recursive: true, force: true });
