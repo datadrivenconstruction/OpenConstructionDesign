@@ -536,7 +536,7 @@ pub use field_err::FieldErr;
 pub use stage_err::StageErr;
 pub use sheets::{
     increment_number, DsetApplied, DsetPlan, DsetRef, DsetSchedule, DsetSheet, DsetViewport,
-    DSET_FIELD, DSET_LEVELS, DSET_SET, MarkPrefix, Revision, SchedulePlace, ScheduleSplit,
+    DSET_FIELD, DSET_LEVELS, DSET_SET, MarkPrefix, PENS_FIELD, Revision, SchedulePlace, ScheduleSplit,
     SheetDef, SheetErr,
     SheetKind,
     ViewPlacement, ViewRef,
