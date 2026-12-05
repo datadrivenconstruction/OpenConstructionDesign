@@ -192,6 +192,7 @@ jobs:
         env:
           # the log is read by line patterns
           CARGO_TERM_COLOR: never
+          DDC_DSET_OUT: ${{ github.workspace }}/dset_out
         run: |
           app_built=
           for p in $pkgs; do
@@ -263,6 +264,7 @@ jobs:
             timing_failed.txt
             build_errors.txt
             check.log
+            dset_out/
           retention-days: 7
       - name: verdict
         shell: bash
