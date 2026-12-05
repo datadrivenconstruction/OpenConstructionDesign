@@ -4,3 +4,7 @@
 # and it is removed in the same commit that makes the test pass.
 # One test per line: <crate> <full test name as the test run prints it>. Each block of entries has
 # a comment with the reason and the date of the decision. See tools/known_tests.py.
+
+# 2026-12-06: IFC round trip: type object property sets are folded into the elements on import
+# (fix/ifc-roundtrip-3); new test, never passed.
+ddc-io type_objects_keep_their_property_sets
