@@ -553,6 +553,19 @@ mod tests {
     use ddc_ai::{ChatRequest, Flow, ProviderError, StreamEvent, Usage};
     use serde_json::json;
 
+    #[test]
+    fn a_damaged_or_missing_project_is_named_in_words() {
+        let dir = std::env::temp_dir().join(format!("ddc_open_words_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let bad = dir.join("bad.ddc");
+        std::fs::write(&bad, b"this is not a database at all, only some text").unwrap();
+        let e = open(Some(&bad)).err().expect("a damaged file is refused");
+        assert!(e.contains("damaged") && e.contains("backup") && !e.contains("Damaged("), "{e}");
+        let e = open(Some(&dir.join("none.ddc"))).err().expect("a missing file is refused");
+        assert!(e.contains("no project file") && !e.contains("os error"), "{e}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     /// A model that draws one wall and then answers.
     fn wall() -> Vec<Vec<Script>> {
         vec![
