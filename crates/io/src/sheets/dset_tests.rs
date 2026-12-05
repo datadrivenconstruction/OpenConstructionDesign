@@ -15,16 +15,21 @@ use crate::dxf;
 use crate::pdf::import::PdfFile;
 
 fn catalog(lang: &str) -> BTreeMap<String, String> {
-    let src = if lang == "ru" {
-        [
-            include_str!("../../../ui/data/i18n/ru/dset.json"),
-            include_str!("../../../ui/data/i18n/ru/sheets_issue.json"),
-        ]
-    } else {
-        [
-            include_str!("../../../ui/data/i18n/en/dset.json"),
-            include_str!("../../../ui/data/i18n/en/sheets_issue.json"),
-        ]
+    macro_rules! bundle {
+        ($l:literal) => {
+            [
+                include_str!(concat!("../../../ui/data/i18n/", $l, "/dset.json")),
+                include_str!(concat!("../../../ui/data/i18n/", $l, "/sheets_issue.json")),
+            ]
+        };
+    }
+    let src = match lang {
+        "ar" => bundle!("ar"),
+        "de" => bundle!("de"),
+        "es" => bundle!("es"),
+        "ja" => bundle!("ja"),
+        "ru" => bundle!("ru"),
+        _ => bundle!("en"),
     };
     let mut out = BTreeMap::new();
     for s in src {
@@ -688,6 +693,66 @@ fn a_tall_building_keeps_its_plans_at_one_to_one_hundred() {
     assert!(rep.outside.is_empty(), "outside: {:?}", rep.outside);
     assert!(rep.overlaps.is_empty(), "overlaps: {:?}", rep.overlaps);
     assert_eq!(rep.tag_overlaps, 0, "{rep:?}");
+}
+
+/// A ten storey building in each language the sheets are shown in: a plan per level, two
+/// sections, four elevations, the schedules and the title blocks, every view clear of the
+/// others and no text of a view on another one (dimension figures, tags, axes, levels, titles).
+#[test]
+fn a_ten_storey_set_keeps_every_text_clear_in_each_language() {
+    for lang in ["en", "de", "es", "ar", "ja", "ru"] {
+        let r = run(lang, 10, &DsetOptions::default());
+        let cat = catalog(lang);
+        let text = |k: &str| cat.get(k).cloned().unwrap_or_else(|| k.to_string());
+        let sched = tables(&r.made);
+        let ctx = ctx_for(&text, &sched);
+        if let Ok(dir) = std::env::var("DDC_DSET_OUT") {
+            let pdf = export_sheets_pdf(&r.m, &r.ids, &ctx).unwrap();
+            std::fs::create_dir_all(&dir).unwrap();
+            std::fs::write(format!("{dir}/dset10_{lang}.pdf"), &pdf).unwrap();
+        }
+        let rep = check_set(&r.m, &r.ids, &ctx).unwrap();
+        assert!(rep.outside.is_empty(), "{lang}: {:?}", rep.outside);
+        assert!(rep.overlaps.is_empty(), "{lang}: {:?}", rep.overlaps);
+        assert_eq!(rep.tag_overlaps, 0, "{lang}: {:?}", rep.tag_pairs);
+        assert_eq!(rep.text_overlaps, 0, "{lang}: {:?}", rep.text_pairs);
+        assert!(rep.views >= 10 + 2 + 4, "{lang}: {} views", rep.views);
+        assert!(rep.schedules >= 3, "{lang}: {} schedules", rep.schedules);
+        assert!(
+            rep.hatches > 0 && rep.level_marks > 0,
+            "{lang}: hatches {} level marks {}",
+            rep.hatches,
+            rep.level_marks
+        );
+    }
+}
+
+/// Three storeys without marks as a model drawn without them comes, in each language: no
+/// text of a view on another one.
+#[test]
+fn a_three_storey_set_keeps_every_text_clear_in_each_language() {
+    for lang in ["en", "de", "es", "ar", "ja", "ru"] {
+        let (mut m, made) = super::dset_fixture::unmarked_building(3).unwrap();
+        let cat = catalog(lang);
+        let text = |k: &str| cat.get(k).cloned().unwrap_or_else(|| k.to_string());
+        let sched = tables(&made);
+        let ctx = ctx_for(&text, &sched);
+        let prefix = super::dset::mark_prefix(&text);
+        let lv = super::dset::tag_levels(&m).unwrap();
+        m.tag_for_drawings(&lv, &prefix).unwrap();
+        let p = plan_drawing_set(&m, &DsetOptions::default(), &ctx).unwrap();
+        let ids = m.apply_drawing_set(&p.plan).unwrap().sheets;
+        if let Ok(dir) = std::env::var("DDC_DSET_OUT") {
+            let pdf = export_sheets_pdf(&m, &ids, &ctx).unwrap();
+            std::fs::create_dir_all(&dir).unwrap();
+            std::fs::write(format!("{dir}/dset3_{lang}.pdf"), &pdf).unwrap();
+        }
+        let rep = check_set(&m, &ids, &ctx).unwrap();
+        assert_eq!(rep.tag_overlaps, 0, "{lang}: {:?}", rep.tag_pairs);
+        assert_eq!(rep.text_overlaps, 0, "{lang}: {:?}", rep.text_pairs);
+        assert!(rep.outside.is_empty(), "{lang}: {:?}", rep.outside);
+        assert!(rep.overlaps.is_empty(), "{lang}: {:?}", rep.overlaps);
+    }
 }
 
 #[test]
