@@ -755,6 +755,44 @@ fn a_three_storey_set_keeps_every_text_clear_in_each_language() {
     }
 }
 
+/// The routine a person or the assistant runs without the drawing set: dimensions and tags of
+/// every level of a ten storey building, then a plan sheet per level. No text of a plan lies
+/// on another one: dimension figures, tags of doors, windows and rooms, axes.
+#[test]
+fn own_plan_sheets_of_ten_storeys_keep_dimensions_and_tags_apart() {
+    use ddc_model::{SheetDef, TagCat};
+    let (mut m, made) = building(10).unwrap();
+    let cats = [TagCat::Room, TagCat::Door, TagCat::Window];
+    for &lv in &made.levels {
+        assert!(!m.auto_dimension(lv).unwrap().is_empty());
+        assert!(!m.tag_all(lv, &cats, true).unwrap().is_empty());
+    }
+    let mut tpl = SheetDef::new("A-101", "Plan");
+    tpl.paper = "A1".into();
+    let (_, ids) = m
+        .add_plan_sheet_set("Plans", &tpl, &made.levels, 100.0, (380.0, 330.0))
+        .unwrap();
+    assert_eq!(ids.len(), 10);
+    let cat = catalog("en");
+    let text = |k: &str| cat.get(k).cloned().unwrap_or_else(|| k.to_string());
+    let sched = tables(&made);
+    let ctx = ctx_for(&text, &sched);
+    if let Ok(dir) = std::env::var("DDC_DSET_OUT") {
+        let pdf = export_sheets_pdf(&m, &ids[..2], &ctx).unwrap();
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(format!("{dir}/own10_en.pdf"), &pdf).unwrap();
+    }
+    let rep = check_set(&m, &ids, &ctx).unwrap();
+    assert!(rep.outside.is_empty(), "{:?}", rep.outside);
+    assert_eq!(rep.tag_overlaps, 0, "{:?}", rep.tag_pairs);
+    assert_eq!(rep.text_overlaps, 0, "{:?}", rep.text_pairs);
+    for k in 0..2 {
+        let c = compose_sheet(&m, ids[k], &ctx).unwrap();
+        let n = |layer: usize| text_rects(&c, &[layer]).len();
+        assert!(n(super::DIMS) >= 10 && n(super::TAGS) >= 17, "sheet {k}");
+    }
+}
+
 #[test]
 fn level_ranges_name_the_shared_words_once() {
     use super::dset::level_range;
