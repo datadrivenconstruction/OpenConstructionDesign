@@ -144,6 +144,8 @@ pub enum ToolAct {
     SizeSystem { system: i64, limit: ddc_model::MepLimit },
     /// Citation of value `name` on row (`table`, `id`); `None` clears it.
     SetValueSource { table: String, id: i64, name: String, src: Option<ddc_model::value_source::Source> },
+    /// A type's new name; its instances stay on it.
+    RenameType { kind: ddc_model::TypeKind, id: i64, name: String },
 }
 
 /// A resolved step: every value fixed on the copy, so Apply replays exactly the preview.
@@ -176,6 +178,7 @@ pub enum ToolStep {
     AddSystems(Vec<(String, ddc_model::SystemKind)>),
     SizeSystem { system: i64, sizes: Vec<ddc_model::MepSize> },
     SetValueSource { table: String, id: i64, name: String, src: Option<ddc_model::value_source::Source> },
+    RenameType { kind: ddc_model::TypeKind, id: i64, name: String },
 }
 
 /// The model target of a plan key; `None` for a category the modify tools do not change.
@@ -486,6 +489,10 @@ pub fn run(m: &mut Model, s: &ToolStep) -> Result<Made, Error> {
         }
         ToolStep::SetValueSource { table, id, name, src } => {
             m.set_value_source(table, *id, name, src.as_ref())?;
+            Ok(vec![])
+        }
+        ToolStep::RenameType { kind, id, name } => {
+            m.rename_type(ddc_model::TypeRef::new(*kind, *id), name)?;
             Ok(vec![])
         }
         ToolStep::TimelineFamily { mass, name } => {
@@ -906,6 +913,10 @@ pub fn compile_tool(
         }
         ToolAct::SetValueSource { table, id, name, src } => {
             source_step(&cx.ed.model, table, *id, name, src.as_ref())?
+        }
+        ToolAct::RenameType { kind, id, name } => {
+            cx.declared.insert((kind.table().to_string(), *id));
+            ToolStep::RenameType { kind: *kind, id: *id, name: name.clone() }
         }
         ToolAct::SetMaterial { name, look, color, texture, surface } => {
             material_step(&cx.ed.model, name, look.as_deref(), *color, texture.as_ref(), surface)?
