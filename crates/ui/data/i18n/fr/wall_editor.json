@@ -10,5 +10,7 @@
  "click.join.butt": "Bout à bout",
  "click.join.miter": "Onglet",
  "click.join.square": "D'équerre",
- "click.join.none": "Non raccordé"
+ "click.join.none": "Non raccordé",
+ "wall_top.offset": "Décalage supérieur",
+ "wall_top.offset_tip": "Hauteur du sommet au-dessus de son niveau ; négatif, il s'arrête en dessous. Une seule annulation."
 }

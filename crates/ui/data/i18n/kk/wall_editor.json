@@ -10,5 +10,7 @@
  "click.join.butt": "Түйістіру",
  "click.join.miter": "Қиғаш",
  "click.join.square": "Тік бұрыш",
- "click.join.none": "Жалғанбаған"
+ "click.join.none": "Жалғанбаған",
+ "wall_top.offset": "Жоғарғы ығысу",
+ "wall_top.offset_tip": "Жоғарғы жиектің деңгейден биіктігі; теріс мән одан төмен аяқталады. Бір болдырмау қадамы."
 }

@@ -965,6 +965,7 @@ impl EditorApp {
             if open {
                 crate::geom_props::show(ui, ed, "wall", w.id);
                 crate::wall_ext_ui::show(ui, ed, w.id);
+                crate::wall_ext_ui::show_top(ui, ed, w.id);
                 prop_rows::type_block(ui, th, c, &rows, affects);
             }
             let parse = |s: &str| {
