@@ -140,6 +140,7 @@ pub mod multi_edit;
 pub mod open;
 pub mod opening_tool;
 pub mod ops_exec;
+pub mod splash;
 pub mod start;
 pub mod web_files;
 pub mod os_assoc;

@@ -530,39 +530,56 @@ fn main() -> Result<(), String> {
             Box::new(move |cc| {
                 let rs = cc
                     .wgpu_render_state
-                    .as_ref()
+                    .clone()
                     .ok_or("wgpu render state unavailable")?;
                 gfx::watch_device(&rs.device, &lost2);
                 let wake = cc.egui_ctx.clone();
                 ddc_render::perf::set_waker(move || wake.request_repaint());
-                let mut app = EditorApp::new(ed, Some(rs), d2);
-                // the interactive window runs heavy edits and view rebuilds on workers
-                app.ed.bg = true;
-                app.reveal_motion = reveal_motion;
-                app.reveal_boot = reveal_boot;
-                app.prefs = ddc_app::prefs::Prefs::load();
-                app.ed.thin_pref = app.prefs.thin_lines;
-                app.view.gfx.safe = rung > 0;
-                app.view.gfx.crashed = crashed;
-                app.view.gfx.why = why_key.to_string();
-                if let Some(d) = ddc_app::gfx::data_dir() {
-                    ddc_app::ui_kit::load_dialog_geometry(d.join("dialogs.txt"));
-                }
-                if let Some(dir) = app.prefs.autosave_folder().filter(|_| !no_recovery) {
-                    let crashed = shell::recover_win::begin_session(&dir);
-                    app.check_recovery(crashed);
-                }
-                app.load_layouts();
-                let argv: Vec<String> = std::env::args().collect();
-                app.layout = ddc_ui::workspace::layout_from_args(&argv)
-                    .unwrap_or_else(|| app.prefs.layout.clone());
-                app.apply_startup_prefs();
-                app.open_at_start(&argv);
-                if resets > 0 {
-                    app.ed.status = Some(ddc_app::tr("gfx.lost.restarted", &[]));
-                }
-                let lost = Some((lost2, loss));
-                Ok(Box::new(Window(app, None, 0, guard, lost)))
+                // The window opens on a splash; the editor is built in steps, one per frame
+                let mut steps = ddc_app::splash::Steps::<Window>::new();
+                steps.add("splash.step.window", move |w| {
+                    let mut app = EditorApp::new(ed, Some(&rs), d2);
+                    // the interactive window runs heavy edits and view rebuilds on workers
+                    app.ed.bg = true;
+                    app.reveal_motion = reveal_motion;
+                    app.reveal_boot = reveal_boot;
+                    app.view.gfx.safe = rung > 0;
+                    app.view.gfx.crashed = crashed;
+                    app.view.gfx.why = why_key.to_string();
+                    let lost = Some((lost2, loss));
+                    *w = Some(Window(app, None, 0, guard, lost));
+                });
+                steps.add("splash.step.settings", move |w| {
+                    let Some(Window(app, ..)) = w else { return };
+                    app.prefs = ddc_app::prefs::Prefs::load();
+                    app.ed.thin_pref = app.prefs.thin_lines;
+                    if let Some(d) = ddc_app::gfx::data_dir() {
+                        ddc_app::ui_kit::load_dialog_geometry(d.join("dialogs.txt"));
+                    }
+                    if let Some(dir) = app.prefs.autosave_folder().filter(|_| !no_recovery) {
+                        let crashed = shell::recover_win::begin_session(&dir);
+                        app.check_recovery(crashed);
+                    }
+                    app.load_layouts();
+                    let argv: Vec<String> = std::env::args().collect();
+                    app.layout = ddc_ui::workspace::layout_from_args(&argv)
+                        .unwrap_or_else(|| app.prefs.layout.clone());
+                    app.apply_startup_prefs();
+                });
+                steps.add("splash.step.project", move |w| {
+                    let Some(Window(app, ..)) = w else { return };
+                    let argv: Vec<String> = std::env::args().collect();
+                    app.open_at_start(&argv);
+                    if resets > 0 {
+                        app.ed.status = Some(ddc_app::tr("gfx.lost.restarted", &[]));
+                    }
+                });
+                let dark = match ddc_app::prefs::Prefs::load().theme.as_str() {
+                    "dark" => true,
+                    "light" => false,
+                    _ => !matches!(cc.egui_ctx.system_theme(), Some(egui::Theme::Light)),
+                };
+                Ok(Box::new(Boot { steps, dark }))
             }),
         );
         if let Err(e) = r {
@@ -601,6 +618,38 @@ fn main() -> Result<(), String> {
         Box::new(move |cc| Ok(Box::new(App::new(cc, demo, a.continuous)?))),
     )
     .map_err(|e| e.to_string())
+}
+
+/// What the window shows while the editor is built: the splash, then the editor itself.
+struct Boot {
+    steps: ddc_app::splash::Steps<Window>,
+    dark: bool,
+}
+
+impl eframe::App for Boot {
+    fn raw_input_hook(&mut self, ctx: &egui::Context, raw: &mut egui::RawInput) {
+        if let Some(w) = self.steps.value() {
+            eframe::App::raw_input_hook(w, ctx, raw);
+        }
+    }
+
+    fn update(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
+        match self.steps.tick() {
+            ddc_app::splash::Phase::Splash(p) => {
+                // the saved window geometry is applied before the first picture is shown
+                if ddc_app::win_geom::take_fresh() {
+                    fit_fresh_window(ctx);
+                }
+                ddc_app::splash::paint(ctx, &p, self.dark);
+                ctx.request_repaint();
+            }
+            ddc_app::splash::Phase::Ready => {
+                if let Some(w) = self.steps.value() {
+                    eframe::App::update(w, ctx, frame);
+                }
+            }
+        }
+    }
 }
 
 struct Window(
