@@ -1,0 +1,12 @@
+{
+ "ai.issue.no_family": "Modelda “{0}” nomli oila yo‘q",
+ "ai.issue.no_family_near": "Modelda “{0}” nomli oila yo‘q. Kutubxonadagi eng yaqini: {1}",
+ "ai.issue.no_family.use": "{name} dan foydalanish",
+ "ai.issue.no_family.use_tip": "Bu bandni kutubxonadagi eng yaqin oila bilan qayta tuzish",
+ "ai.issue.no_family.use_prompt": "“{want}” o‘rniga “{name}” oilasidan foydalanib, rejani qayta tuz.",
+ "ai.issue.no_family.find": "Kutubxonadan qidirish",
+ "ai.issue.no_family.find_tip": "Oilalar kutubxonasini shu nom bilan qidiruvda ochish",
+ "ai.issue.no_family.make": "Oila yaratish",
+ "ai.issue.no_family.make_tip": "Yordamchidan shu nom bilan oddiy oila yaratishni so‘rash",
+ "ai.issue.no_family.make_prompt": "“{name}” nomli oddiy oila yarat, so‘ng rejani qayta tuz."
+}

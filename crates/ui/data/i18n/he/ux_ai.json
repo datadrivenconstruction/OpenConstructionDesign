@@ -1,0 +1,12 @@
+{
+ "ai.issue.no_family": "אין במודל משפחה בשם \"{0}\"",
+ "ai.issue.no_family_near": "אין במודל משפחה בשם \"{0}\". הקרובה ביותר בספרייה: {1}",
+ "ai.issue.no_family.use": "שימוש ב-{name}",
+ "ai.issue.no_family.use_tip": "הכנה מחדש של פריט זה עם המשפחה הקרובה ביותר מהספרייה",
+ "ai.issue.no_family.use_prompt": "השתמש במשפחה \"{name}\" במקום \"{want}\" והכן את התוכנית מחדש.",
+ "ai.issue.no_family.find": "חיפוש בספרייה",
+ "ai.issue.no_family.find_tip": "פתיחת ספריית המשפחות עם השם הזה בחיפוש",
+ "ai.issue.no_family.make": "יצירת משפחה",
+ "ai.issue.no_family.make_tip": "בקש מהעוזר ליצור משפחה פשוטה בשם הזה",
+ "ai.issue.no_family.make_prompt": "צור משפחה פשוטה בשם \"{name}\", ואז הכן את התוכנית מחדש."
+}

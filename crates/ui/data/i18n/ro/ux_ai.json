@@ -1,0 +1,12 @@
+{
+ "ai.issue.no_family": "Modelul nu are nicio familie numită „{0}”",
+ "ai.issue.no_family_near": "Modelul nu are nicio familie numită „{0}”. Cea mai apropiată din bibliotecă: {1}",
+ "ai.issue.no_family.use": "Folosește {name}",
+ "ai.issue.no_family.use_tip": "Refă acest element cu cea mai apropiată familie din bibliotecă",
+ "ai.issue.no_family.use_prompt": "Folosește familia „{name}” în loc de „{want}” și refă planul.",
+ "ai.issue.no_family.find": "Caută în bibliotecă",
+ "ai.issue.no_family.find_tip": "Deschide biblioteca de familii cu acest nume în căutare",
+ "ai.issue.no_family.make": "Creează familia",
+ "ai.issue.no_family.make_tip": "Cere asistentului să creeze o familie simplă cu acest nume",
+ "ai.issue.no_family.make_prompt": "Creează o familie simplă numită „{name}”, apoi refă planul."
+}

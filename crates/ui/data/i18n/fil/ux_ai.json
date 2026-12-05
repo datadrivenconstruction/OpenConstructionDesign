@@ -1,0 +1,12 @@
+{
+ "ai.issue.no_family": "Walang family na “{0}” sa model",
+ "ai.issue.no_family_near": "Walang family na “{0}” sa model. Pinakamalapit sa library: {1}",
+ "ai.issue.no_family.use": "Gamitin ang {name}",
+ "ai.issue.no_family.use_tip": "Buuin muli ang item na ito gamit ang pinakamalapit na family mula sa library",
+ "ai.issue.no_family.use_prompt": "Gamitin ang family na “{name}” sa halip na “{want}” at buuin muli ang plano.",
+ "ai.issue.no_family.find": "Hanapin sa library",
+ "ai.issue.no_family.find_tip": "Buksan ang family library na may ganitong pangalan sa paghahanap",
+ "ai.issue.no_family.make": "Gumawa ng family",
+ "ai.issue.no_family.make_tip": "Hilingin sa assistant na gumawa ng simpleng family na may ganitong pangalan",
+ "ai.issue.no_family.make_prompt": "Gumawa ng simpleng family na “{name}”, saka buuin muli ang plano."
+}

@@ -1,0 +1,12 @@
+{
+ "ai.issue.no_family": "The model has no family named “{0}”",
+ "ai.issue.no_family_near": "The model has no family named “{0}”. Closest in the library: {1}",
+ "ai.issue.no_family.use": "Use {name}",
+ "ai.issue.no_family.use_tip": "Redraft this item with the closest family from the library",
+ "ai.issue.no_family.use_prompt": "Use the family “{name}” instead of “{want}” and redraft the plan.",
+ "ai.issue.no_family.find": "Find in library",
+ "ai.issue.no_family.find_tip": "Open the family library with this name in the search",
+ "ai.issue.no_family.make": "Create family",
+ "ai.issue.no_family.make_tip": "Ask the assistant to make a simple family with this name",
+ "ai.issue.no_family.make_prompt": "Create a simple family named “{name}”, then redraft the plan."
+}

@@ -1,0 +1,12 @@
+{
+ "ai.issue.no_family": "モデルに「{0}」というファミリはありません",
+ "ai.issue.no_family_near": "モデルに「{0}」というファミリはありません。ライブラリで最も近いもの: {1}",
+ "ai.issue.no_family.use": "{name} を使う",
+ "ai.issue.no_family.use_tip": "この項目をライブラリで最も近いファミリで作り直す",
+ "ai.issue.no_family.use_prompt": "「{want}」の代わりにファミリ「{name}」を使って計画を作り直してください。",
+ "ai.issue.no_family.find": "ライブラリで探す",
+ "ai.issue.no_family.find_tip": "この名前を検索欄に入れてファミリ ライブラリを開く",
+ "ai.issue.no_family.make": "ファミリを作成",
+ "ai.issue.no_family.make_tip": "この名前で簡単なファミリを作るようアシスタントに頼む",
+ "ai.issue.no_family.make_prompt": "「{name}」という簡単なファミリを作成し、計画を作り直してください。"
+}

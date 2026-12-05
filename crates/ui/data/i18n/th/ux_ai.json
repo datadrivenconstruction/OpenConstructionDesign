@@ -1,0 +1,12 @@
+{
+ "ai.issue.no_family": "ในโมเดลไม่มีแฟมิลีชื่อ “{0}”",
+ "ai.issue.no_family_near": "ในโมเดลไม่มีแฟมิลีชื่อ “{0}” ที่ใกล้เคียงที่สุดในไลบรารี: {1}",
+ "ai.issue.no_family.use": "ใช้ {name}",
+ "ai.issue.no_family.use_tip": "จัดทำรายการนี้ใหม่ด้วยแฟมิลีที่ใกล้เคียงที่สุดจากไลบรารี",
+ "ai.issue.no_family.use_prompt": "ใช้แฟมิลี “{name}” แทน “{want}” แล้วจัดทำแผนใหม่",
+ "ai.issue.no_family.find": "ค้นหาในไลบรารี",
+ "ai.issue.no_family.find_tip": "เปิดไลบรารีแฟมิลีพร้อมชื่อนี้ในช่องค้นหา",
+ "ai.issue.no_family.make": "สร้างแฟมิลี",
+ "ai.issue.no_family.make_tip": "ขอให้ผู้ช่วยสร้างแฟมิลีอย่างง่ายด้วยชื่อนี้",
+ "ai.issue.no_family.make_prompt": "สร้างแฟมิลีอย่างง่ายชื่อ “{name}” แล้วจัดทำแผนใหม่"
+}
