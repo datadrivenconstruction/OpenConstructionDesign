@@ -183,6 +183,78 @@ pub fn keep_in_user_dir(dir: &Path, def: &str) -> Result<PathBuf, String> {
     Err("no free file name".into())
 }
 
+/// Largest family file taken: a bigger one is not a family text.
+pub const FILE_MAX: u64 = 8 << 20;
+
+/// Why a family file was not taken into the user library; nothing was written.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum FileRefusal {
+    /// Not readable as text (the reason as the system gives it).
+    Read(String),
+    TooBig,
+    /// No `family` line in it.
+    Empty,
+    /// A family that does not parse or build: line:column and reason.
+    Bad(String),
+    /// The library already holds a family of this name (or the file holds it twice).
+    Exists(String),
+    /// Writing into the library folder failed.
+    Write(String),
+}
+
+/// Family texts of a file, split by `---` lines; parts without a `family` line are skipped.
+fn family_texts(text: &str) -> Vec<&str> {
+    text.split("\n---")
+        .map(|s| s.trim_start_matches('\n'))
+        .filter(|s| s.lines().any(|l| l.trim_start().starts_with("family ")))
+        .collect()
+}
+
+/// The families of a family file (`.fam`, `.ddcf`), each checked as loading checks it: it
+/// parses and every type builds. Any refusal refuses the whole file.
+pub fn read_family_file(path: &Path) -> Result<Vec<Entry>, FileRefusal> {
+    let size = std::fs::metadata(path).map_err(|e| FileRefusal::Read(e.to_string()))?.len();
+    if size > FILE_MAX {
+        return Err(FileRefusal::TooBig);
+    }
+    let bytes = std::fs::read(path).map_err(|e| FileRefusal::Read(e.to_string()))?;
+    let text = String::from_utf8(bytes).map_err(|e| FileRefusal::Read(e.to_string()))?;
+    // the leading line break lets a separator on the first line split too
+    let text = format!("\n{}", text.trim_start_matches('\u{feff}').replace("\r\n", "\n"));
+    let mut out = vec![];
+    for src in family_texts(&text) {
+        let f = ddc_geom::component::ddcf::check(src).map_err(|e| FileRefusal::Bad(e.to_string()))?;
+        crate::family_editor::load_set::check_def(src).map_err(|e| FileRefusal::Bad(format!("{}: {e}", f.name)))?;
+        out.push(Entry::new(f, Source::User, Arc::from(src), Some(path.to_path_buf())));
+    }
+    if out.is_empty() {
+        return Err(FileRefusal::Empty);
+    }
+    Ok(out)
+}
+
+/// Writes the families read by `read_family_file` into the library folder `dir`, one file each.
+/// A name the folder (or the list) already holds refuses all of them before anything is written.
+pub fn import_into_user_dir(dir: &Path, fams: &[Entry]) -> Result<Vec<PathBuf>, FileRefusal> {
+    let mut seen: HashSet<String> = user_families(dir).0.into_iter().map(|e| e.0.name.to_lowercase()).collect();
+    if let Some(e) = fams.iter().find(|e| !seen.insert(e.fam.name.to_lowercase())) {
+        return Err(FileRefusal::Exists(e.fam.name.clone()));
+    }
+    let mut done = vec![];
+    for e in fams {
+        match keep_in_user_dir(dir, &e.def) {
+            Ok(p) => done.push(p),
+            Err(why) => {
+                for p in &done {
+                    let _ = std::fs::remove_file(p);
+                }
+                return Err(FileRefusal::Write(why));
+            }
+        }
+    }
+    Ok(done)
+}
+
 /// As `read_user_dir`, the texts only: no body is built.
 pub fn user_families(dir: &Path) -> (Vec<(Family, String, PathBuf)>, Vec<String>) {
     let mut out = vec![];
@@ -203,12 +275,8 @@ pub fn user_families(dir: &Path) -> (Vec<(Family, String, PathBuf)>, Vec<String>
                 continue;
             }
         };
-        for src in text
-            .replace("\r\n", "\n")
-            .split("\n---")
-            .map(|s| s.trim_start_matches('\n'))
-            .filter(|s| s.lines().any(|l| l.trim_start().starts_with("family ")))
-        {
+        let text = text.replace("\r\n", "\n");
+        for src in family_texts(&text) {
             match Family::parse(src) {
                 Ok(f) => out.push((f, src.to_string(), p.clone())),
                 Err(e) => bad.push(format!("{}: {e}", p.display())),
@@ -385,6 +453,47 @@ mod tests {
             assert_eq!(f.ifc, Ready::Full, "{}", e.fam.name);
             assert_eq!(f.gltf, Ready::Full, "{}", e.fam.name);
         }
+    }
+
+    #[test]
+    fn a_family_file_is_checked_then_added_to_the_user_library_whole_or_not_at_all() {
+        let d = tmp("import");
+        let lib = d.join("lib");
+        let _ = std::fs::remove_dir_all(&lib);
+        let file = |name: &str, text: &[u8]| {
+            let p = d.join(name);
+            std::fs::write(&p, text).unwrap();
+            p
+        };
+        let files_in = |dir: &Path| std::fs::read_dir(dir).map_or(0, |r| r.count());
+        let good = file("crate.fam", format!("\u{feff}{}", BOX.replace('\n', "\r\n")).as_bytes());
+        let fams = read_family_file(&good).unwrap();
+        assert_eq!((fams.len(), fams[0].fam.name.as_str(), fams[0].source), (1, "Test Crate", Source::User));
+        assert_eq!(import_into_user_dir(&lib, &fams).unwrap().len(), 1);
+        let (e, bad) = read_user_dir(&lib);
+        assert_eq!((e.len(), e[0].fam.name.as_str(), bad.len()), (1, "Test Crate", 0));
+        // the same name again is refused before anything is written
+        assert_eq!(import_into_user_dir(&lib, &fams), Err(FileRefusal::Exists("Test Crate".into())));
+        assert_eq!(files_in(&lib), 1);
+        let broken = "family Broken\nparam X nonsense\n";
+        let bad = file("bad.fam", broken.as_bytes());
+        assert!(matches!(read_family_file(&bad), Err(FileRefusal::Bad(_))));
+        let other = BOX.replace("Test Crate", "Other Crate");
+        let mixed = file("mixed.fam", format!("{other}\n---\n{broken}").as_bytes());
+        assert!(matches!(read_family_file(&mixed), Err(FileRefusal::Bad(_))), "one bad family refuses the file");
+        assert!(matches!(read_family_file(&file("notes.fam", b"hello\n")), Err(FileRefusal::Empty)));
+        assert!(matches!(read_family_file(&file("bin.fam", &[0xff, 0xfe, 0x00, 0x01])), Err(FileRefusal::Read(_))));
+        assert!(matches!(read_family_file(&d.join("missing.fam")), Err(FileRefusal::Read(_))));
+        let third = BOX.replace("Test Crate", "Third Crate");
+        let two = file("two.fam", format!("---\n{other}\n---\n{third}").as_bytes());
+        let both = read_family_file(&two).unwrap();
+        assert_eq!(both.len(), 2);
+        let twice = [both[0].clone(), both[0].clone()];
+        assert_eq!(import_into_user_dir(&lib, &twice), Err(FileRefusal::Exists("Other Crate".into())));
+        assert_eq!(files_in(&lib), 1, "nothing of a refused list is written");
+        assert_eq!(import_into_user_dir(&lib, &both).unwrap().len(), 2);
+        assert_eq!(read_user_dir(&lib).0.len(), 3);
+        let _ = std::fs::remove_dir_all(&d);
     }
 
     #[test]

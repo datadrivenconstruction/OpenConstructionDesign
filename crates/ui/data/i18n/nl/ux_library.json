@@ -1,0 +1,21 @@
+{
+ "ux_library.from_file": "Laden uit bestand…",
+ "ux_library.from_file_tip": "Een familiebestand (.fam, .ddcf) openen, controleren en aan Mijn bibliotheek toevoegen",
+ "ux_library.from_file_off": "Hier is geen bibliotheekmap: familiebestanden laden in de desktop-app",
+ "ux_library.file_filter": "Familiebestanden",
+ "ux_library.file_title": "Familiebestand laden",
+ "ux_library.preview": "Voorbeeld van {file} — families: {n}",
+ "ux_library.add": "Aan Mijn bibliotheek toevoegen",
+ "ux_library.add_tip": "Slaat de gecontroleerde families op in uw bibliotheekmap; het project verandert niet",
+ "ux_library.cancel": "Annuleren",
+ "ux_library.cancel_tip": "Voorbeeld sluiten; er wordt niets toegevoegd",
+ "ux_library.added": "Aan Mijn bibliotheek toegevoegd ({n}): {names}",
+ "ux_library.stepped_aside": "Het bibliotheekvenster is verborgen zodat de klik op de plattegrond terechtkomt; open het opnieuw met de bibliotheekopdracht.",
+ "ux_library.err.read": "{file} kan niet worden gelezen: {why}. Er is niets toegevoegd.",
+ "ux_library.err.too_big": "{file} is groter dan {mb} MB en dus geen familiebestand. Er is niets toegevoegd.",
+ "ux_library.err.empty": "{file} bevat geen familie (geen regel die met ‘family’ begint). Er is niets toegevoegd.",
+ "ux_library.err.bad": "{file} is geen geldige familie: {why}. Er is niets toegevoegd.",
+ "ux_library.err.exists": "Mijn bibliotheek heeft al een familie met de naam {name}. Hernoem die eerst in het bestand. Er is niets toegevoegd.",
+ "ux_library.err.write": "Er kan niet in de bibliotheekmap worden geschreven: {why}. Er is niets toegevoegd.",
+ "ux_library.ai_use_family": "Er is geen familie ‘{want}’; gebruik {label} uit de bibliotheek (familie ‘{name}’)."
+}

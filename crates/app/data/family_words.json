@@ -19,5 +19,8 @@
   ["radiator", "heater", "радиатор", "батарея", "heizkörper"],
   ["tank", "vessel", "бак", "резервуар", "ёмкость", "behälter"]
  ],
+ "phrases": [
+  ["kitchen counter", "kitchen unit", "kitchen worktop", "worktop", "countertop", "fitted kitchen", "kitchenette", "küchenzeile", "einbauküche", "arbeitsplatte", "кухонный гарнитур", "кухонная столешница", "システムキッチン"]
+ ],
  "stop": ["a", "an", "the", "of", "for", "with", "and", "in", "on", "new", "family", "type", "unit", "для", "с", "и", "на", "в", "семейство", "тип", "der", "die", "das", "ein", "eine", "mit", "und", "fur", "familie", "typ"]
 }

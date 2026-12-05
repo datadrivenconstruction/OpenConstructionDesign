@@ -14,7 +14,7 @@ use super::Session;
 use crate::editor::{Editor, OpFn};
 
 /// The checks `load_family_def` makes before it writes: it parses, every type resolves and builds.
-pub(super) fn check_def(def: &str) -> Result<(), String> {
+pub(crate) fn check_def(def: &str) -> Result<(), String> {
     let f = Family::parse(def).map_err(|e| e.to_string())?;
     for t in &f.types {
         let r = f.resolve(&t.values, &[]).map_err(|e| e.to_string())?;

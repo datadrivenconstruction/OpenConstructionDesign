@@ -1,0 +1,21 @@
+{
+ "ux_library.from_file": "Indlæs fra fil…",
+ "ux_library.from_file_tip": "Åbn en familiefil (.fam, .ddcf), kontroller den og føj den til Mit bibliotek",
+ "ux_library.from_file_off": "Her er ingen biblioteksmappe: familiefiler indlæses i skrivebordsappen",
+ "ux_library.file_filter": "Familiefiler",
+ "ux_library.file_title": "Indlæs en familiefil",
+ "ux_library.preview": "Forhåndsvisning af {file} — familier: {n}",
+ "ux_library.add": "Føj til Mit bibliotek",
+ "ux_library.add_tip": "Gemmer de kontrollerede familier i din biblioteksmappe; projektet ændres ikke",
+ "ux_library.cancel": "Annuller",
+ "ux_library.cancel_tip": "Luk forhåndsvisningen; intet tilføjes",
+ "ux_library.added": "Føjet til Mit bibliotek ({n}): {names}",
+ "ux_library.stepped_aside": "Biblioteksvinduet er skjult, så klikket rammer planen; åbn det igen med bibliotekskommandoen.",
+ "ux_library.err.read": "{file} kan ikke læses: {why}. Intet blev tilføjet.",
+ "ux_library.err.too_big": "{file} er større end {mb} MB og er derfor ikke en familiefil. Intet blev tilføjet.",
+ "ux_library.err.empty": "{file} indeholder ingen familie (ingen linje begynder med “family”). Intet blev tilføjet.",
+ "ux_library.err.bad": "{file} er ikke en gyldig familie: {why}. Intet blev tilføjet.",
+ "ux_library.err.exists": "Mit bibliotek har allerede en familie ved navn {name}. Omdøb den først i filen. Intet blev tilføjet.",
+ "ux_library.err.write": "Der kan ikke skrives i biblioteksmappen: {why}. Intet blev tilføjet.",
+ "ux_library.ai_use_family": "Familien “{want}” findes ikke; brug {label} fra biblioteket (familien “{name}”)."
+}

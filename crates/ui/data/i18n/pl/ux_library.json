@@ -1,0 +1,21 @@
+{
+ "ux_library.from_file": "Wczytaj z pliku…",
+ "ux_library.from_file_tip": "Otwórz plik rodziny (.fam, .ddcf), sprawdź go i dodaj do Mojej biblioteki",
+ "ux_library.from_file_off": "Brak tu folderu biblioteki: pliki rodzin wczytuje się w aplikacji desktopowej",
+ "ux_library.file_filter": "Pliki rodzin",
+ "ux_library.file_title": "Wczytaj plik rodziny",
+ "ux_library.preview": "Podgląd {file} — rodziny: {n}",
+ "ux_library.add": "Dodaj do Mojej biblioteki",
+ "ux_library.add_tip": "Zapisuje sprawdzone rodziny w folderze biblioteki; projekt się nie zmienia",
+ "ux_library.cancel": "Anuluj",
+ "ux_library.cancel_tip": "Zamknij podgląd; nic nie zostanie dodane",
+ "ux_library.added": "Dodano do Mojej biblioteki ({n}): {names}",
+ "ux_library.stepped_aside": "Okno biblioteki zostało ukryte, aby kliknięcie trafiło w rzut; otwórz je ponownie poleceniem biblioteki.",
+ "ux_library.err.read": "Nie można odczytać {file}: {why}. Nic nie dodano.",
+ "ux_library.err.too_big": "{file} ma ponad {mb} MB, więc nie jest plikiem rodziny. Nic nie dodano.",
+ "ux_library.err.empty": "{file} nie zawiera żadnej rodziny (brak wiersza zaczynającego się od „family”). Nic nie dodano.",
+ "ux_library.err.bad": "{file} nie jest prawidłową rodziną: {why}. Nic nie dodano.",
+ "ux_library.err.exists": "Moja biblioteka ma już rodzinę o nazwie {name}. Najpierw zmień jej nazwę w pliku. Nic nie dodano.",
+ "ux_library.err.write": "Nie można zapisać w folderze biblioteki: {why}. Nic nie dodano.",
+ "ux_library.ai_use_family": "Nie ma rodziny „{want}”; użyj {label} z biblioteki (rodzina „{name}”)."
+}
