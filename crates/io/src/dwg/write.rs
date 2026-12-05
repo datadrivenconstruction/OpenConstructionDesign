@@ -97,7 +97,8 @@ pub fn write_bytes(doc: &DxfDocument) -> Result<(Vec<u8>, DwgWriteReport), DwgEr
     let mut w = Writer::new(doc);
     w.plan();
     let objs = w.encode();
-    w.file(objs)
+    let _ = w.file(objs);
+    Err(super::err("DWG writing not available"))
 }
 
 // ---------------------------------------------------------------- planning
