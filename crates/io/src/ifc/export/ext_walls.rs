@@ -167,6 +167,53 @@ mod tests {
         assert_eq!(super::wall_flag_in(&m, lv, -1, &[]), None);
     }
 
+    /// A grid of `n` x `n+1` cells of walls on each of `levels` levels.
+    fn grid_model(levels: usize, n: usize) -> (Model, usize) {
+        let mut m = Model::open(":memory:").unwrap();
+        let t = m.add_wall_type("w", &[LayerSpec { material: "brick".into(), thickness: 0.2 }]).unwrap();
+        let mut ws = vec![];
+        for l in 0..levels {
+            let level = m.add_level(&format!("L{l}"), 3.0 * l as f64).unwrap();
+            let wall = |a: (f64, f64), b: (f64, f64)| WallSpec { a, b, level, base_offset: 0.0, height: 3.0, wall_type: t, offset0: None };
+            for j in 0..=n + 1 {
+                for i in 0..n {
+                    ws.push(wall((4.0 * i as f64, 4.0 * j as f64), (4.0 * (i + 1) as f64, 4.0 * j as f64)));
+                }
+            }
+            for i in 0..=n {
+                for j in 0..=n {
+                    ws.push(wall((4.0 * i as f64, 4.0 * j as f64), (4.0 * i as f64, 4.0 * (j + 1) as f64)));
+                }
+            }
+        }
+        let count = ws.len();
+        m.add_walls(&ws).unwrap();
+        (m, count)
+    }
+
+    /// `wall_flags` as the assistant's reads call it must grow in step with the model: ten
+    /// thousand walls on one level take about three times as long as a third of them.
+    #[test]
+    fn wall_flags_grow_in_step_with_the_walls() {
+        let time = |levels, n| {
+            let (m, count) = grid_model(levels, n);
+            let t = std::time::Instant::now();
+            let all = super::wall_flags(&m).unwrap();
+            let took = t.elapsed();
+            assert_eq!(all.len(), count);
+            // the outer ring of the grid is exterior, every inner wall is interior
+            let outside = all.values().filter(|v| **v).count();
+            assert_eq!(outside, levels * 4 * n + levels * 2, "{n} cells wide");
+            eprintln!("WALLFLAGS {levels} levels x {count} walls: {took:?}");
+            took.as_secs_f64()
+        };
+        let small = time(1, 40);
+        let big = time(1, 70);
+        let spread = time(10, 22);
+        assert!(big < 20.0 && spread < 20.0, "10 000 walls took {big} s on one level, {spread} s on 10 levels");
+        assert!(big < small * 6.0 + 0.05, "3 times the walls took {:.1} times as long: {small} s, {big} s", big / small);
+    }
+
     /// 6 x 4 box of 0.2 m walls, ids in order bottom, right, top, left; one room inside.
     fn box_model() -> (Model, Vec<i64>) {
         let mut m = Model::open(":memory:").unwrap();
