@@ -367,6 +367,16 @@ mod tests {
     }
 
     #[test]
+    fn a_whole_number_passes_for_its_text_in_an_enum() {
+        let s = obj(vec![("scale", enum_(&["50", "100"]))]);
+        assert_eq!(s.validate(&json!({ "scale": 100 })), Ok(()));
+        assert_eq!(s.validate(&json!({ "scale": "100" })), Ok(()));
+        for bad in [json!(150), json!(100.5), json!(true)] {
+            assert_eq!(s.validate(&json!({ "scale": bad })).unwrap_err(), "args.scale: expected one of 50, 100");
+        }
+    }
+
+    #[test]
     fn errors_name_the_field() {
         let s = sample();
         let err = |v: J| s.validate(&v).unwrap_err();

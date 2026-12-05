@@ -814,6 +814,24 @@ fn fix_goes_through_dry_run() {
     assert_eq!(b.m.op_top().unwrap(), top);
 }
 
+/// Junctions the plan join cleans are not clashes: an X of two walls that end on other walls,
+/// a T whose end stops inside the other wall short of its axis, a pair joined by hand. A stub
+/// through a wall with both ends free still is.
+#[test]
+fn joined_junctions_are_not_clashes_and_a_free_stub_through_a_wall_is() {
+    let mut b = base();
+    let walls = b.closed();
+    let (x1, x2) = (b.wall((5.0, 0.0), (5.0, 8.0)), b.wall((0.0, 4.0), (10.0, 4.0)));
+    let short_t = b.wall((2.0, 0.06), (2.0, 4.0));
+    let stub = b.wall((8.0, -1.0), (8.0, 1.0));
+    let by_hand = b.wall((7.0, -1.0), (7.0, 1.0));
+    b.m.join_geometry(("wall", walls[0]), ("wall", by_hand)).unwrap();
+    let tool = b.m.clash_find(&crate::ClashParams::structure()).unwrap();
+    let pairs: Vec<(i64, i64)> = tool.iter().map(|h| (h.a.1, h.b.1)).collect();
+    assert_eq!(pairs, vec![(walls[0], stub)], "X {x1}/{x2}, short T {short_t}, joined {by_hand}: {tool:?}");
+    assert_eq!(b.run("clashes").len(), 1);
+}
+
 /// run_checks and the clash tool share one structure search: a column in a wall and walls
 /// crossing are found by both with the same count; joined corners of a closed outline are not.
 #[test]
