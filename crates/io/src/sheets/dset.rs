@@ -624,10 +624,13 @@ pub fn add_default_views(m: &mut Model) -> Result<usize, SheetError> {
     if !m.view_defs().map_err(me)?.is_empty() {
         return Ok(0);
     }
+    let sp = crate::ifc::laps::span("v.level_plans");
     let (plans, bb, body) = level_plans(m)?;
+    drop(sp);
     if plans.is_empty() {
         return Ok(0);
     }
+    let _sp = crate::ifc::laps::span("v.sections_add");
     let grids = m.grid_axes(None).map_err(me)?;
     let mut specs = sections(m, bb, &grids)?;
     specs.extend(ddc_model::compass_elevations_around(body, ELEVATION_OFF));

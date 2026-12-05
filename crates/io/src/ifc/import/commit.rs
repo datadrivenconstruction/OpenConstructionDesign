@@ -12,6 +12,7 @@ use rusqlite::types::Value as SqlValue;
 use rusqlite::{params, Connection, OptionalExtension};
 
 use super::circuits;
+use crate::ifc::laps;
 use super::mep_links::{self, StoredPorts};
 use super::source::{self as isrc, RowState};
 use super::{unique, ImportReport, MemberExact, PCompHost, PProp, PVal, Plan};
@@ -320,16 +321,22 @@ impl<'a> Linker<'a> {
         let Some((guid, props)) = self.elems.get(&(kind, index)).copied() else {
             return Ok(());
         };
+        let sp = laps::span("d.tick");
         self.tick(kind)?;
+        drop(sp);
         let db = self.db;
+        let sp = laps::span("d.parts_etype");
         let parts = self.parts.get(&(kind, index)).copied().unwrap_or(&[]);
         self.store_parts(guid, parts)?;
         if let Some(name) = self.etypes.get(&(kind, index)) {
             let ty = ddc_model::put_elem_type(db, kind, name)?;
             ddc_model::put_elem_type_of(db, kind, id, Some(ty))?;
         }
+        drop(sp);
         // parameter values held in `pparam_val` are merged one by one in `write_params`
+        let sp = laps::span("d.generic_props");
         let theirs = generic_props(db, kind, id, props)?;
+        drop(sp);
         let mine = self
             .mine
             .take()
@@ -381,12 +388,16 @@ impl<'a> Linker<'a> {
                         return Ok(());
                     }
                 }
+                let sp = laps::span("d.prop_delete");
                 exec(
                     db,
                     "DELETE FROM prop WHERE kind=?1 AND ref=?2",
                     params![kind, id],
                 )?;
+                drop(sp);
+                let sp = laps::span("d.write_props");
                 let written = write_props(db, &mut *self.snaps, kind, id, props)?;
+                drop(sp);
                 if !guid.is_empty() {
                     // base of the parameter values for the next re-import
                     for (f, v) in written {
@@ -404,11 +415,14 @@ impl<'a> Linker<'a> {
                     }
                     _ => {
                         if !guid.is_empty() {
+                            let sp = laps::span("d.ext_ref");
                             exec(
                                 db,
                                 "INSERT OR REPLACE INTO ext_ref(source,guid,kind,ref) VALUES (?1,?2,?3,?4)",
                                 params![self.source, guid, kind, id],
                             )?;
+                            drop(sp);
+                            let _sp = laps::span("d.merge_added");
                             isrc::merge_added(db, &mut self.merge, guid, kind, id, &theirs)?;
                         }
                     }
@@ -1388,6 +1402,7 @@ pub(in crate::ifc) fn commit_with_ctl(
     }
     crate::ifc::laps::mark("c_roofs_solids");
     for (k, m) in pl.meshes.iter().enumerate() {
+        let sp = laps::span("m.encode_kept");
         let mut pb = Vec::with_capacity(m.positions.len() * 24);
         for p in &m.positions {
             for c in p {
@@ -1400,6 +1415,8 @@ pub(in crate::ifc) fn commit_with_ctl(
             lk.done_kept("mesh", k, (&t, id))?;
             continue;
         }
+        drop(sp);
+        let sp = laps::span("m.existing_insert");
         let id = match lk.existing("mesh", k)? {
             Some(id) => {
                 exec(
@@ -1418,6 +1435,8 @@ pub(in crate::ifc) fn commit_with_ctl(
                 db.last_insert_rowid()
             }
         };
+        drop(sp);
+        let _sp = laps::span("m.done");
         lk.done("mesh", k, id)?;
     }
     crate::ifc::laps::mark("c_meshes");

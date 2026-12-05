@@ -2176,7 +2176,10 @@ pub fn plan(f: &StepFile) -> Result<Plan, ImportError> {
             continue;
         }
         let mut listed = false;
-        match type_fams.instance(&mut rd, e, ty, typed.get(&id).copied()) {
+        let sp = crate::ifc::laps::span("g.type_family");
+        let fam = type_fams.instance(&mut rd, e, ty, typed.get(&id).copied());
+        drop(sp);
+        match fam {
             Some(Ok(t)) => {
                 let level = level_for(&mut pl, storey_of(id), t.at[2]);
                 let z = t.at[2] - pl.levels[level].elevation;
@@ -2202,7 +2205,11 @@ pub fn plan(f: &StepFile) -> Result<Plan, ImportError> {
             }
             None => {}
         }
-        match product_mesh(&mut rd, e) {
+        let sp = crate::ifc::laps::span("g.product_mesh");
+        let pm = product_mesh(&mut rd, e);
+        drop(sp);
+        let _sp = crate::ifc::laps::span("g.after_mesh");
+        match pm {
             Ok((m, approx)) => {
                 for a in approx {
                     *pl.report
@@ -2252,6 +2259,7 @@ pub fn plan(f: &StepFile) -> Result<Plan, ImportError> {
                     positions: m.p,
                     indices: m.t.into_iter().flatten().collect(),
                 });
+                let _sp = crate::ifc::laps::span("g.link");
                 link(&mut pl, "mesh", n, id, guid_of(id));
             }
             Err(why) => {

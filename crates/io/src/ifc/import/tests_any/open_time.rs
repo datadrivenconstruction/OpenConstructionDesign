@@ -93,6 +93,7 @@ struct Opened {
     model: Model,
     elems: usize,
     laps: Vec<(&'static str, f64)>,
+    spans: Vec<(&'static str, f64, u64)>,
 }
 
 /// Opens `src` from disk as the app does and records the stages.
@@ -111,12 +112,14 @@ fn open(name: &str, src: &str) -> Opened {
     laps::mark("views");
     m.mesh_cache_build(&mut |_, _| true).unwrap();
     laps::mark("mesh_cache");
+    let spans = laps::take_spans();
     let laps = laps::take();
     let _ = std::fs::remove_file(&p);
     Opened {
         model: m,
         elems,
         laps,
+        spans,
     }
 }
 
@@ -155,9 +158,15 @@ fn report(name: &str, mb: f64, o: &Opened) -> ([f64; 5], f64) {
         .map(|(s, dt)| format!("{s} {dt:.2}"))
         .collect::<Vec<_>>()
         .join(", ");
+    let spans = o
+        .spans
+        .iter()
+        .map(|(s, dt, n)| format!("{s} {dt:.2}/{n}"))
+        .collect::<Vec<_>>()
+        .join(", ");
     let _ = writeln!(
         std::io::stderr(),
-        "OPEN-TIME {name}: {mb:.1} MB, {} plan elements | {line} | total {total:.2} s\nOPEN-TIME {name} stages: {trail}",
+        "OPEN-TIME {name}: {mb:.1} MB, {} plan elements | {line} | total {total:.2} s\nOPEN-TIME {name} stages: {trail}\nOPEN-TIME {name} inner: {spans}",
         o.elems
     );
     (sums, total)
