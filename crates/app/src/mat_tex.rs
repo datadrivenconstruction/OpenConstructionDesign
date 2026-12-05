@@ -767,7 +767,13 @@ mod tests {
         ed.reload().unwrap();
         let l = layers(&ed);
         let st = l.stack.get(&("slab", id)).expect("coloured layers split the slab");
+        // each layer keeps the look of its own material: its texture slot, else its colour
+        let faces: Vec<Face> = st.iter().map(|x| x.1).collect();
+        assert_eq!(faces.len(), 2, "{faces:?}");
+        assert!(faces.iter().all(|f| *f != Face::Plain) && faces[0] != faces[1], "{faces:?}");
         let colour = |c: [u8; 3]| Face::Rgb(ddc_render::tag_rgb(c, false));
-        assert_eq!(st.iter().map(|x| x.1).collect::<Vec<_>>(), vec![colour([0x20, 0x60, 0xC0]), colour([0xC0, 0x40, 0x20])]);
+        for (f, c) in faces.iter().zip([[0x20, 0x60, 0xC0], [0xC0, 0x40, 0x20]]) {
+            assert!(matches!(f, Face::Tex(_)) || *f == colour(c), "{faces:?}");
+        }
     }
 }
