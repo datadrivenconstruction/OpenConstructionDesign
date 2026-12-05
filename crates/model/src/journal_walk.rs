@@ -383,4 +383,18 @@ mod tests {
         drop(w);
         assert!(!d.join("c.ddc").exists() && !d.join("c.ddc.walk").exists());
     }
+    #[test]
+    fn probe_bimd_journal_walk_and_setup() {
+        let d = dir("probe");
+        let p = d.join("live.ddc");
+        let mut m = Model::open(p.to_str().unwrap()).unwrap();
+        let t = web_time::Instant::now();
+        rich(&mut m, 10_000, 500);
+        let setup = t.elapsed().as_secs_f64();
+        let t = web_time::Instant::now();
+        let w = Model::journal_walk(&p, &d.join("c.ddc"), 1, &mut go).unwrap();
+        let n = w.map(|s| s.unwrap()).count();
+        let all = t.elapsed().as_secs_f64();
+        panic!("PROBE journal_walk setup(500 ops) {setup:.2} s, walk {n} steps {all:.2} s");
+    }
 }
