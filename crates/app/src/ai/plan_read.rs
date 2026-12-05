@@ -72,39 +72,89 @@ fn image_scale(a: &J) -> Result<ImageScale, String> {
 fn read_picture(bytes: &[u8], a: &J, types: &[ddc_io::drawing_model::WallTypeInfo]) -> Result<Read, String> {
     let (w, h, rgba) = crate::mat_tex::decode_image(bytes).ok_or("not a PNG or JPEG picture")?;
     let g = Gray::from_rgba(w, h, &rgba).ok_or("the picture is empty")?;
-    let r = read_plan(&g, &image_scale(a)?, types, None)?;
+    read_gray(&g, &image_scale(a)?, types, json!({"source": "picture"}))
+}
+
+fn read_gray(g: &Gray, scale: &ImageScale, types: &[ddc_io::drawing_model::WallTypeInfo], mut info: J) -> Result<Read, String> {
+    let r = read_plan(g, scale, types, None)?;
     let (k, hp) = (r.px_per_m, r.height_px as f64);
-    let info = json!({
-        "source": "picture",
-        "size_px": [w, h],
-        "px_per_m": (k * 1000.0).round() / 1000.0,
-        "angle_deg": (r.stats.angle_deg * 100.0).round() / 100.0,
-        "lines": r.stats.segments,
-        "swings": r.stats.arcs,
-    });
+    info["size_px"] = json!([g.w, g.h]);
+    info["px_per_m"] = json!((k * 1000.0).round() / 1000.0);
+    info["angle_deg"] = json!((r.stats.angle_deg * 100.0).round() / 100.0);
+    info["lines"] = json!(r.stats.segments);
+    info["swings"] = json!(r.stats.arcs);
     Ok(Read { proposals: r.proposals, at: Box::new(move |p| (p.0 / k, (hp - p.1) / k)), info })
+}
+
+/// A picture scale given in the arguments (else a scanned page takes the sheet scale).
+fn has_picture_scale(a: &J) -> bool {
+    ["px_per_m", "dpi", "calibrate", "width_m", "height_m"].iter().any(|k| !a[*k].is_null())
+}
+
+/// The largest picture of a page that is a scan: few stroked lines and a picture over a tenth
+/// of the sheet. Small logos and stamps on a vector sheet do not count.
+fn scan_of(doc: &ddc_io::pdf::import::PdfFile, page: usize) -> Result<Option<ddc_io::pdf::import::PageImage>, String> {
+    let (pg, mut images) = doc.page_with_images(page).map_err(|e| format!("{e:?}"))?;
+    let Some(m) = images.first() else { return Ok(None) };
+    let r = m.rect_mm;
+    let covers = (r[2] - r[0]) * (r[3] - r[1]) >= 0.1 * pg.width_mm * pg.height_mm;
+    let strokes = pg.shapes.iter().filter(|s| s.stroke).count();
+    Ok((covers && strokes < 50).then(|| images.swap_remove(0)))
+}
+
+fn scan_gray(m: &ddc_io::pdf::import::PageImage) -> Result<Gray, String> {
+    use ddc_io::pdf::import::ImagePixels;
+    match &m.pixels {
+        ImagePixels::Gray(px) => Ok(Gray { w: m.width, h: m.height, px: px.clone() }),
+        ImagePixels::Jpeg(b) => {
+            let (w, h, rgba) = crate::mat_tex::decode_jpeg(b).ok_or("the scanned page holds a JPEG that does not decode")?;
+            Gray::from_rgba(w, h, &rgba).ok_or_else(|| "the scanned page is empty".to_string())
+        }
+    }
+}
+
+/// The scanned picture of the first page of a PDF, as PNG or JPEG bytes for a model that sees;
+/// `None` for a vector sheet.
+pub fn scan_picture(bytes: &[u8]) -> Option<Vec<u8>> {
+    let doc = ddc_io::pdf::import::PdfFile::parse(bytes).ok()?;
+    let m = scan_of(&doc, 0).ok()??;
+    match &m.pixels {
+        ddc_io::pdf::import::ImagePixels::Jpeg(b) => Some(b.clone()),
+        ddc_io::pdf::import::ImagePixels::Gray(_) => scan_gray(&m).ok()?.to_png().ok(),
+    }
 }
 
 fn read_pdf(bytes: &[u8], a: &J, sheet_ratio: Option<f64>, types: &[ddc_io::drawing_model::WallTypeInfo]) -> Result<Read, String> {
     use ddc_io::drawing_model::Underlay;
     use ddc_io::pdf::import::{ImportOptions, PdfFile, Scale};
     let page = a["page"].as_u64().unwrap_or(1).max(1) as usize - 1;
-    let ratio = match (num(a, "scale")?, sheet_ratio) {
-        (Some(r), _) => r,
-        (None, Some(r)) => r,
-        _ => return Err("the sheet scale is unknown: pass scale as N of 1:N".into()),
-    };
+    let ratio = num(a, "scale")?.or(sheet_ratio);
     let doc = PdfFile::parse(bytes).map_err(|e| format!("{e:?}"))?;
-    let pg = doc.page(page).map_err(|e| format!("{e:?}"))?;
-    let opt = ImportOptions { scale: Scale::Ratio(ratio), ..Default::default() };
-    let u = Underlay::from_pdf(&pg, &opt).map_err(|e| format!("{e:?}"))?;
-    if u.lines.is_empty() {
-        return Err("this PDF page has no vector lines (a scan?): attach the page as a PNG or JPEG picture".into());
-    }
-    let proposals = propose(&u, types, &vector_options(), &Memory::default());
-    let info = json!({"source": "pdf", "page": page + 1, "scale": ratio, "lines": u.lines.len(), "swings": u.arcs.len()});
-    let k = ratio / 1000.0;
-    Ok(Read { proposals, at: Box::new(move |p| (p.0 * k, p.1 * k)), info })
+    let scan = scan_of(&doc, page)?;
+    let Some(scan) = scan else {
+        let ratio = ratio.ok_or("the sheet scale is unknown: pass scale as N of 1:N")?;
+        let pg = doc.page(page).map_err(|e| format!("{e:?}"))?;
+        let opt = ImportOptions { scale: Scale::Ratio(ratio), ..Default::default() };
+        let u = Underlay::from_pdf(&pg, &opt).map_err(|e| format!("{e:?}"))?;
+        if u.lines.is_empty() {
+            return Err("this PDF page has no vector lines and no scanned picture to read: attach the page as a PNG or JPEG picture".into());
+        }
+        let proposals = propose(&u, types, &vector_options(), &Memory::default());
+        let info = json!({"source": "pdf", "page": page + 1, "scale": ratio, "lines": u.lines.len(), "swings": u.arcs.len()});
+        let k = ratio / 1000.0;
+        return Ok(Read { proposals, at: Box::new(move |p| (p.0 * k, p.1 * k)), info });
+    };
+    // a scan: its pixels on the sheet at 1:N, or a scale of the picture itself
+    let scale = match ratio {
+        _ if has_picture_scale(a) => image_scale(a)?,
+        Some(r) => ImageScale::PxPerM(scan.px_per_mm() * 1000.0 / r),
+        None => {
+            return Err("this PDF page is a scanned picture and its scale is unknown: pass scale as N of 1:N, or one known dimension (width_m, height_m, or calibrate in pixels of the scan with length_m)"
+                .into())
+        }
+    };
+    let g = scan_gray(&scan)?;
+    read_gray(&g, &scale, types, json!({"source": "pdf scan", "page": page + 1}))
 }
 
 /// A drawing file: the same stages as a vector PDF, in the drawing's own units.
@@ -411,14 +461,23 @@ fn read_turn(
     let f = super::attach::shared(c, id).map_err(Some)?;
     let title = format!("Plan from {}", super::fmt::clip(&f.name, 80));
     let mut args = json!({"title": title, "id": id});
-    if f.kind == Kind::Image {
+    // a scanned PDF page is read like a picture; a vector page needs no model
+    let scan = match (f.kind, &f.bytes) {
+        (Kind::Pdf, Some(b)) if c.images => scan_picture(b),
+        _ => None,
+    };
+    if f.kind == Kind::Image || scan.is_some() {
         if !c.images {
             return Err(Some(cat.t("ai.att.plan_blind")));
         }
         if cfg!(target_arch = "wasm32") {
             return Err(Some(cat.t("ai.att.plan_web")));
         }
-        let bytes = f.bytes.as_ref().ok_or_else(|| Some(cat.t("ai.att.plan_bad")))?;
+        let bytes: &[u8] = match (&scan, &f.bytes) {
+            (Some(s), _) => s,
+            (None, Some(b)) => b,
+            (None, None) => return Err(Some(cat.t("ai.att.plan_bad"))),
+        };
         let image = super::reference::picture(bytes, READ_SIDE).map_err(Some)?;
         let answer = conv.ask_aside(text, request(image), ev).map_err(|e| match e {
             AsideEnd::Cancelled => None,

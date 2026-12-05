@@ -6,6 +6,7 @@
 
 mod content;
 mod filters;
+mod image;
 mod lexer;
 mod objects;
 
@@ -19,6 +20,7 @@ use ddc_model::Model;
 use rusqlite::params;
 
 use content::{mul, Interp, M};
+pub use image::ImagePixels;
 use lexer::{Dict, Obj};
 use objects::Document;
 
@@ -115,6 +117,25 @@ pub struct PageDrawing {
     pub texts: Vec<TextRun>,
     /// A budget tripped (operations, points, form depth) — part of the content was skipped.
     pub truncated: bool,
+}
+
+/// A picture placed on a page, such as a scanned plan.
+#[derive(Clone, Debug, PartialEq)]
+pub struct PageImage {
+    pub width: usize,
+    pub height: usize,
+    pub pixels: ImagePixels,
+    /// Placed size on the sheet along the picture's own width and height, mm.
+    pub size_mm: (f64, f64),
+    /// Bounds on the sheet `[x0, y0, x1, y1]`, mm.
+    pub rect_mm: [f64; 4],
+}
+
+impl PageImage {
+    /// Picture pixels per sheet millimetre: the mean of both axes.
+    pub fn px_per_mm(&self) -> f64 {
+        (self.width as f64 / self.size_mm.0 + self.height as f64 / self.size_mm.1) / 2.0
+    }
 }
 
 struct PageRef {
@@ -256,6 +277,17 @@ impl PdfFile {
 
     /// Parses the content of page `i` (zero-based).
     pub fn page(&self, i: usize) -> Result<PageDrawing, ImportError> {
+        Ok(self.read_page(i, false)?.0)
+    }
+
+    /// The content of page `i` and the pictures placed on it, largest first.
+    pub fn page_with_images(&self, i: usize) -> Result<(PageDrawing, Vec<PageImage>), ImportError> {
+        let (pg, mut images) = self.read_page(i, true)?;
+        images.sort_by_key(|m| std::cmp::Reverse(m.width * m.height));
+        Ok((pg, images))
+    }
+
+    fn read_page(&self, i: usize, images: bool) -> Result<(PageDrawing, Vec<PageImage>), ImportError> {
         let p = self.page_ref(i)?;
         let doc = &self.doc;
         let Some(d) = p.dict.dict() else {
@@ -303,13 +335,16 @@ impl PdfFile {
             ..Default::default()
         };
         let mut it = Interp::new(doc, out);
+        if images {
+            it.images = Some(vec![]);
+        }
         it.run_page(&data, p.res.clone(), base);
         if doc.budget_exhausted() {
             return Err(ImportError::Filter(
                 "total decoded size budget exceeded".into(),
             ));
         }
-        Ok(it.out)
+        Ok((it.out, it.images.unwrap_or_default()))
     }
 }
 
