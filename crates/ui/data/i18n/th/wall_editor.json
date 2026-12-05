@@ -10,5 +10,7 @@
  "click.join.butt": "ชนตรง",
  "click.join.miter": "ตัดมุม",
  "click.join.square": "มุมฉาก",
- "click.join.none": "ไม่ต่อกัน"
+ "click.join.none": "ไม่ต่อกัน",
+ "wall_top.offset": "ระยะเลื่อนด้านบน",
+ "wall_top.offset_tip": "ความสูงของด้านบนเหนือระดับ ค่าติดลบจบใต้ระดับ เลิกทำได้ในขั้นเดียว"
 }
