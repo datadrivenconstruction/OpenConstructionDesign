@@ -40,13 +40,19 @@ fn ddc(args: &[&str], wait: Duration) -> Option<(bool, f64)> {
 /// `n` parallel 10 m walls 0.3 m apart of the default type, made the way the probe made them.
 fn project(dir: &Path, n: usize) -> PathBuf {
     let empty = dir.join(format!("e{n}.ddc"));
-    let walls = dir.join(format!("w{n}.ddc"));
     assert_eq!(ddc(&["new", s(&empty), "--levels", "1", "--force"], Duration::from_secs(120)).map(|r| r.0), Some(true));
-    let items: Vec<_> = (0..n).map(|i| serde_json::json!({"a": [i as f64 * 0.3, 0.0], "b": [i as f64 * 0.3, 10.0]})).collect();
-    let args = serde_json::json!({"title": "walls", "cat": "wall", "items": items}).to_string();
-    let made = ddc(&["tool", "create_elements", &args, "--project", s(&empty), "--out", s(&walls), "--force"], Duration::from_secs(900));
-    assert_eq!(made.map(|r| r.0), Some(true), "{n} walls are made");
-    walls
+    // at most 200 items a call (the schema), which also keeps the command line short
+    let mut from = empty;
+    for (k, start) in (0..n).step_by(200).enumerate() {
+        let items: Vec<_> =
+            (start..(start + 200).min(n)).map(|i| serde_json::json!({"a": [i as f64 * 0.3, 0.0], "b": [i as f64 * 0.3, 10.0]})).collect();
+        let args = serde_json::json!({"title": "walls", "cat": "wall", "items": items}).to_string();
+        let to = dir.join(format!("w{n}_{k}.ddc"));
+        let made = ddc(&["tool", "create_elements", &args, "--project", s(&from), "--out", s(&to), "--force"], Duration::from_secs(900));
+        assert_eq!(made.map(|r| r.0), Some(true), "walls {start}.. of {n} are made");
+        from = to;
+    }
+    from
 }
 
 #[test]
