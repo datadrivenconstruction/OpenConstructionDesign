@@ -33,7 +33,8 @@ CREATE TABLE IF NOT EXISTS site_info(id INTEGER PRIMARY KEY CHECK(id = 1), name 
   north_deg REAL NOT NULL, base_x REAL NOT NULL, base_y REAL NOT NULL, base_z REAL NOT NULL,
   latitude REAL NOT NULL, longitude REAL NOT NULL,
   crs_code TEXT NOT NULL DEFAULT '', crs_name TEXT NOT NULL DEFAULT '',
-  crs_vertical TEXT NOT NULL DEFAULT '');
+  crs_vertical TEXT NOT NULL DEFAULT '',
+  map_scale REAL NOT NULL DEFAULT 1);
 ";
 
 /// Step 25: terrain and site tables (additive, safe to repeat). Step 49: the site coordinate
@@ -51,6 +52,15 @@ pub(crate) fn migrate(db: &Connection) -> Result<(), Error> {
                 "ALTER TABLE site_info ADD COLUMN {col} TEXT NOT NULL DEFAULT ''"
             ))?;
         }
+    }
+    // IfcMapConversion.Scale of files from before the column existed is 1
+    let have: i64 = db.query_row(
+        "SELECT count(*) FROM pragma_table_info('site_info') WHERE name='map_scale'",
+        [],
+        |r| r.get(0),
+    )?;
+    if have == 0 {
+        db.execute_batch("ALTER TABLE site_info ADD COLUMN map_scale REAL NOT NULL DEFAULT 1")?;
     }
     Ok(())
 }
@@ -102,7 +112,7 @@ pub struct PadReport {
 
 /// Site: true north is the angle from the project +Y, counter-clockwise, degrees; project base
 /// point (east, north, elevation); latitude/longitude, degrees.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct SiteProps {
     pub name: String,
     pub north_deg: f64,
@@ -116,6 +126,91 @@ pub struct SiteProps {
     pub crs_name: String,
     /// Vertical datum (for example `EPSG:5783`); may be empty.
     pub crs_vertical: String,
+    /// IfcMapConversion.Scale: map units per project unit, 1 for none.
+    pub scale: f64,
+}
+
+impl Default for SiteProps {
+    fn default() -> Self {
+        Self {
+            name: String::new(),
+            north_deg: 0.0,
+            base: (0.0, 0.0, 0.0),
+            latitude: 0.0,
+            longitude: 0.0,
+            crs_code: String::new(),
+            crs_name: String::new(),
+            crs_vertical: String::new(),
+            scale: 1.0,
+        }
+    }
+}
+
+impl SiteProps {
+    /// IfcMapConversion XAxisAbscissa and XAxisOrdinate: the project x axis in map coordinates.
+    pub fn x_axis(&self) -> (f64, f64) {
+        let a = self.north_deg.to_radians();
+        (a.cos(), -a.sin())
+    }
+}
+
+/// A change of the georeference (IfcMapConversion + IfcProjectedCRS); `None` keeps the stored
+/// value. The one way the interface and the AI tools edit it: `Model::edit_georef`.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct GeoEdit {
+    pub eastings: Option<f64>,
+    pub northings: Option<f64>,
+    pub height: Option<f64>,
+    pub north_deg: Option<f64>,
+    pub scale: Option<f64>,
+    pub crs_code: Option<String>,
+    pub crs_name: Option<String>,
+    pub crs_vertical: Option<String>,
+}
+
+impl GeoEdit {
+    /// Every georeference value of `s` as an edit.
+    pub fn of(s: &SiteProps) -> Self {
+        Self {
+            eastings: Some(s.base.0),
+            northings: Some(s.base.1),
+            height: Some(s.base.2),
+            north_deg: Some(s.north_deg),
+            scale: Some(s.scale),
+            crs_code: Some(s.crs_code.clone()),
+            crs_name: Some(s.crs_name.clone()),
+            crs_vertical: Some(s.crs_vertical.clone()),
+        }
+    }
+
+    /// `site` with the edit applied, checked as `set_site` checks it.
+    pub fn checked(&self, site: &SiteProps) -> Result<SiteProps, Error> {
+        let s = self.applied(site);
+        check_site(&s)?;
+        Ok(s)
+    }
+
+    /// `site` with the edit applied; nothing is checked here.
+    pub fn applied(&self, site: &SiteProps) -> SiteProps {
+        let mut s = site.clone();
+        s.base = (
+            self.eastings.unwrap_or(s.base.0),
+            self.northings.unwrap_or(s.base.1),
+            self.height.unwrap_or(s.base.2),
+        );
+        s.north_deg = self.north_deg.unwrap_or(s.north_deg);
+        s.scale = self.scale.unwrap_or(s.scale);
+        if let Some(c) = &self.crs_code {
+            s.crs_code = c.trim().to_string();
+        }
+        if let Some(c) = &self.crs_name {
+            s.crs_name = c.trim().to_string();
+        }
+        if let Some(c) = &self.crs_vertical {
+            s.crs_vertical = c.trim().to_string();
+        }
+        s
+    }
 }
 
 /// `AUTHORITY:CODE`: letters, a colon, a code of letters, digits and `_ . -`; empty is valid.
@@ -1232,6 +1327,18 @@ impl Model {
         check_site(s)?;
         self.op("topo_site", |db| Ok(((), 0, write_site(db, s)?)))
     }
+
+    /// Edits the georeference (base point, rotation, scale, coordinate system) in one undo step;
+    /// the site name, latitude and longitude stay. The result is the site now stored, and
+    /// nothing is written when the edit changes nothing.
+    pub fn edit_georef(&mut self, e: &GeoEdit) -> Result<SiteProps, Error> {
+        let cur = self.site()?;
+        let new = e.checked(&cur)?;
+        if new != cur {
+            self.set_site(&new)?;
+        }
+        Ok(new)
+    }
 }
 
 /// Site row inside a running operation; defaults when none is stored.
@@ -1240,7 +1347,7 @@ pub(crate) fn read_site(db: &Connection) -> Result<SiteProps, Error> {
         let row = db
             .query_row(
                 "SELECT name, north_deg, base_x, base_y, base_z, latitude, longitude,
-                 crs_code, crs_name, crs_vertical FROM site_info WHERE id=1",
+                 crs_code, crs_name, crs_vertical, map_scale FROM site_info WHERE id=1",
                 [],
                 |r| {
                     Ok(SiteProps {
@@ -1252,6 +1359,7 @@ pub(crate) fn read_site(db: &Connection) -> Result<SiteProps, Error> {
                         crs_code: r.get(7)?,
                         crs_name: r.get(8)?,
                         crs_vertical: r.get(9)?,
+                        scale: r.get(10)?,
                     })
                 },
             )
@@ -1269,7 +1377,10 @@ pub fn fill_site_in_batch(
 ) -> Result<bool, Error> {
     let cur = read_site(db)?;
     let mut new = cur.clone();
-    if cur.crs_code.is_empty() && !found.crs_code.is_empty() {
+    // a file's name without a code fills a site that has neither a code nor a name
+    let fill = cur.crs_code.is_empty()
+        && (!found.crs_code.is_empty() || (cur.crs_name.is_empty() && !found.crs_name.is_empty()));
+    if fill {
         new.crs_code = found.crs_code.clone();
         new.crs_name = found.crs_name.clone();
         new.crs_vertical = found.crs_vertical.clone();
@@ -1277,6 +1388,7 @@ pub fn fill_site_in_batch(
         if cur.base == (0.0, 0.0, 0.0) && cur.north_deg == 0.0 {
             new.base = found.base;
             new.north_deg = found.north_deg;
+            new.scale = found.scale;
         }
     }
     if new == cur {
@@ -1295,8 +1407,13 @@ pub(crate) fn check_site(s: &SiteProps) -> Result<(), Error> {
         s.base.2,
         s.latitude,
         s.longitude,
+        s.scale,
     ];
-    if vals.iter().any(|&v| !fin(v)) || s.latitude.abs() > 90.0 || s.longitude.abs() > 180.0 {
+    if vals.iter().any(|&v| !fin(v))
+        || s.latitude.abs() > 90.0
+        || s.longitude.abs() > 180.0
+        || !(s.scale > 0.0 && s.scale <= 1e6)
+    {
         return invalid("site value out of range");
     }
     if !crs_code_valid(&s.crs_code)
@@ -1319,8 +1436,8 @@ pub(crate) fn write_site(db: &Connection, s: &SiteProps) -> Result<Inv, Error> {
     };
     db.execute(
         "INSERT OR REPLACE INTO site_info(id, name, north_deg, base_x, base_y, base_z,
-         latitude, longitude, crs_code, crs_name, crs_vertical)
-         VALUES (1,?1,?2,?3,?4,?5,?6,?7,?8,?9,?10)",
+         latitude, longitude, crs_code, crs_name, crs_vertical, map_scale)
+         VALUES (1,?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11)",
         params![
             s.name,
             s.north_deg,
@@ -1331,7 +1448,8 @@ pub(crate) fn write_site(db: &Connection, s: &SiteProps) -> Result<Inv, Error> {
             s.longitude,
             s.crs_code,
             s.crs_name,
-            s.crs_vertical
+            s.crs_vertical,
+            s.scale
         ],
     )?;
     Ok(inv)
@@ -1692,6 +1810,7 @@ mod tests {
             crs_code: "EPSG:32637".into(),
             crs_name: "WGS 84 / UTM zone 37N".into(),
             crs_vertical: String::new(),
+            scale: 1.0,
         };
         m.set_site(&s).unwrap();
         assert_eq!(m.site().unwrap(), s);

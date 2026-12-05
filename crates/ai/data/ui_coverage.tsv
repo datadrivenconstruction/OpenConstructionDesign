@@ -248,7 +248,7 @@ mep.terminal	api	place_fixtures	place air terminal or device with connectors
 mep.tray	api	create_elements:mep	draw cable tray run
 mgr.autosave	dialog	-	toggle autosave window
 mgr.autosave_show	dialog	-	recovery window
-mgr.coords	dialog	-	project info / coordinates window
+mgr.coords	api	set_georef	project info / coordinates window; georeference edit
 mgr.design_options	dialog	-	design options window
 mgr.family_editor	dialog	-	opens family editor
 mgr.family_flex	dialog	-	family flex window
