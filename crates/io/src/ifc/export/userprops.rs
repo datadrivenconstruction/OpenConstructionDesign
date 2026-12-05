@@ -297,7 +297,10 @@ pub(super) fn write(
             }
             continue;
         }
-        if SKIP.iter().any(|p| key.starts_with(p)) || !c.prod.contains_key(&(k.clone(), id)) {
+        // the project's `Site.*` and `Georef.*` are read from IfcSite and the map conversion,
+        // which the exporter writes from them (`topo`)
+        let derived = k == "project" && (key.starts_with("Site.") || key.starts_with("Georef."));
+        if derived || SKIP.iter().any(|p| key.starts_with(p)) || !c.prod.contains_key(&(k.clone(), id)) {
             continue;
         }
         let (set, name) = key.split_once('.').unwrap_or(("Properties", key.as_str()));
