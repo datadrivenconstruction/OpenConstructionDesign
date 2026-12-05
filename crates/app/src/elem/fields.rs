@@ -12,6 +12,7 @@ use ddc_model::{
     RebarHook, RebarLayout, RebarPath, RebarPos, RebarShape, RoofKind, SlabSlope, SolidIfc, StairShape, Swing,
     TrussChord, TrussWeb, WallSpec,
 };
+use crate::space_loads as sl;
 use serde_json::{json, Value as J};
 
 type P2 = (f64, f64);
@@ -903,6 +904,24 @@ pub static FIELDS: &[Field] = &[
     field!("room", "ceiling_finish", "text", "", [],
         |m, id| crate::room_finish::get(m, id, "ceiling_finish"),
         |m, id, t| crate::room_finish::set(m, id, "ceiling_finish", t)),
+    field!("room", sl::PEOPLE.name, "number", "people, or auto", [],
+        |m, id| sl::get_text(m, id, &sl::PEOPLE),
+        |m, id, t| sl::set_text(m, id, &sl::PEOPLE, t)),
+    field!("room", sl::LIGHTING.name, "number", "W/m2, or auto", [],
+        |m, id| sl::get_text(m, id, &sl::LIGHTING),
+        |m, id, t| sl::set_text(m, id, &sl::LIGHTING, t)),
+    field!("room", sl::EQUIPMENT.name, "number", "W/m2, or auto", [],
+        |m, id| sl::get_text(m, id, &sl::EQUIPMENT),
+        |m, id, t| sl::set_text(m, id, &sl::EQUIPMENT, t)),
+    field!("room", sl::HEATING_SET.name, "number", "C, or auto", [],
+        |m, id| sl::get_text(m, id, &sl::HEATING_SET),
+        |m, id, t| sl::set_text(m, id, &sl::HEATING_SET, t)),
+    field!("room", sl::COOLING_SET.name, "number", "C, or auto", [],
+        |m, id| sl::get_text(m, id, &sl::COOLING_SET),
+        |m, id, t| sl::set_text(m, id, &sl::COOLING_SET, t)),
+    field!("room", sl::AIRFLOW.name, "number", "m3/h, or auto", [],
+        |m, id| sl::get_text(m, id, &sl::AIRFLOW),
+        |m, id, t| sl::set_text(m, id, &sl::AIRFLOW, t)),
     level!("room_sep", Model::room_sep, Model::update_room_sep),
     plain!("room_sep", "a", "point", "m", ["a", "ax", "ay"], Model::room_sep, Model::update_room_sep, a),
     plain!("room_sep", "b", "point", "m", ["bx", "by"], Model::room_sep, Model::update_room_sep, b),
@@ -1134,6 +1153,8 @@ const STIRRUP: &str = "only a set of stirrups has it: in other sets set rebar_sp
 const AREA: &str = "only an area mesh has it";
 const FREE: &str = "only a free bar has it";
 const STYLE: &str = "use the style list of the note";
+const LOADS: &str = "computed by compute_loads from the walls, windows and the room's people, lighting, equipment and set points: set those";
+const ZONE_SUM: &str = "the sum of the zone's rooms: set the rooms' own values";
 
 /// Stored values that are not set on their own: the reason, and what to do instead.
 pub const DERIVED: &[(&str, &str, &str)] = &[
@@ -1161,6 +1182,17 @@ pub const DERIVED: &[(&str, &str, &str)] = &[
     ("roof", "mansard_h", "only a footprint roof has it"),
     ("roof", "mansard_deg", "only a footprint roof has it"),
     ("room", "outline", "walls close this room: move them"),
+    ("room", "heating_load_w", LOADS),
+    ("room", "cooling_load_w", LOADS),
+    ("room", "latent_load_w", LOADS),
+    ("room", "outdoor_air_m3h", LOADS),
+    ("room", "design_airflow_m3h", "computed by compute_loads; set supply_airflow_m3h to fix it"),
+    ("zone", "total_area_m2", ZONE_SUM),
+    ("zone", "total_people", ZONE_SUM),
+    ("zone", "total_heating_w", ZONE_SUM),
+    ("zone", "total_cooling_w", ZONE_SUM),
+    ("zone", "total_outdoor_air_m3h", ZONE_SUM),
+    ("zone", "total_supply_m3h", ZONE_SUM),
     ("curtain_wall", "lines", "set for one line at a time with the curtain tools"),
     ("curtain_wall", "mullion_lines", "set for one line at a time with the curtain tools"),
     ("mep_run", "domain", "a pipe stays a pipe: draw a run of the other kind"),

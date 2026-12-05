@@ -83,5 +83,7 @@
  "api.cmd.route_mep": "Planificar una red encaminada desde un origen hasta los destinos",
  "api.cmd.supply_fixtures": "Planificar agua y desagüe para cada aparato sanitario",
  "api.cmd.power_devices": "Planificar circuitos que alimentan dispositivos desde un cuadro",
- "api.cmd.panel_schedule": "Circuitos de un cuadro de distribución"
+ "api.cmd.panel_schedule": "Circuitos de un cuadro de distribución",
+ "api.cmd.compute_loads": "Cargas de calefacción y refrigeración por espacio y zona",
+ "api.cmd.list_connectors": "Conectores de los componentes colocados"
 }

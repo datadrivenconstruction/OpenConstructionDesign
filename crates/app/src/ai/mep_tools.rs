@@ -12,7 +12,7 @@ use super::plan::{ElRef, IdOrNew, PlanOp};
 use super::session::{Core, Done, Handler};
 use super::tools_write::why_of;
 use ddc_ai::CallCx;
-use ddc_geom::component::PortSide;
+use ddc_geom::component::{Hosting, PortSide};
 use ddc_model::{
     CircuitIssue, CompSpec, DeviceSpec, MepPlanned, Model, NetReq, PanelSchedule, RouteFrom,
     SystemKind, ROUTE_VARIANTS,
@@ -27,6 +27,8 @@ pub const HANDLERS: &[(&str, Handler)] = &[
     ("power_devices", power_devices),
     ("panel_schedule", panel_schedule),
     ("mate_connectors", mate_connectors),
+    ("compute_loads", super::loads_tool::compute_loads),
+    ("list_connectors", list_connectors),
 ];
 
 /// Fixtures placed per item at most.
@@ -69,6 +71,53 @@ fn port_ref(s: &str) -> Result<(i64, Option<String>), String> {
         Some((c, n)) => Ok((comp_of(c)?, Some(n.trim().to_string()))),
         None => Ok((comp_of(s)?, None)),
     }
+}
+
+/// The connectors of placed components: name, domain, system, size, point and direction, and
+/// the run that ends there; what route_mep, mate_connectors and supply_fixtures take.
+fn list_connectors(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
+    let refs: Vec<&str> = match &a["elems"] {
+        J::Array(v) => v.iter().filter_map(J::as_str).collect(),
+        J::String(s) => vec![s.as_str()],
+        _ => return Err("elems: comp refs such as [\"comp:12\"]".into()),
+    };
+    if refs.is_empty() {
+        return Err("elems: give at least one comp ref such as comp:12".into());
+    }
+    let m = &c.ed.model;
+    // a run ends at a connector when its first or last point is on it
+    let mut ends = vec![];
+    for run in m.mep_runs(None).map_err(|e| e.to_string())? {
+        let pts = m.mep_run(run).map_err(|e| e.to_string())?.points;
+        ends.extend(pts.first().into_iter().chain(pts.last()).map(|p| (*p, run)));
+    }
+    let near = |a: (f64, f64, f64), b: (f64, f64, f64)| (a.0 - b.0).hypot(a.1 - b.1).hypot(a.2 - b.2) < 0.02;
+    let mut items = vec![];
+    for r in refs {
+        let id = comp_of(r)?;
+        m.component(id).map_err(|e| e.to_string())?;
+        let ports = m.component_ports(Some(id)).map_err(|e| e.to_string())?;
+        let list: Vec<J> = ports
+            .iter()
+            .map(|p| {
+                let run = ends.iter().find(|e| near(e.0, p.at)).map(|e| format!("mep:{}", e.1));
+                json!({
+                    "ref": format!("comp:{id}/{}", p.name),
+                    "name": fmt::text(&p.name),
+                    "domain": p.domain.name(),
+                    "system": p.system.map(|s| s.name()),
+                    "size_mm": fmt::num((p.size * 1000.0).round()),
+                    "at": [fmt::num(p.at.0), fmt::num(p.at.1), fmt::num(p.at.2)],
+                    "dir": [fmt::num(p.dir.0), fmt::num(p.dir.1), fmt::num(p.dir.2)],
+                    "connected": run,
+                })
+            })
+            .collect();
+        items.push(json!({"elem": format!("comp:{id}"), "connectors": list}));
+    }
+    let mut out = Out::new(c.max_chars);
+    out.list("elements", &items);
+    Ok(out.finish().into())
 }
 
 /// `{elem: "comp:12", connector: "Discharge"}`: the instance and the connector name.
@@ -259,7 +308,7 @@ fn place_fixtures(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
     let mut specs = vec![];
     let known = super::fam_find::known(&c.ed.model, crate::complib::user_dir().as_deref());
     for o in items {
-        let (family, ty) = fixture_type(&known, o)?;
+        let (family, ty, hosting) = fixture_type(&known, o)?;
         let at = o["at"].as_array().ok_or("at must be [x, y] or [x, y, z]")?;
         let n = |i: usize| at.get(i).and_then(J::as_f64).filter(|v| v.is_finite());
         let (x, y) = (n(0).ok_or("at: x")?, n(1).ok_or("at: y")?);
@@ -272,6 +321,8 @@ fn place_fixtures(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
         // z is above the level: the level's elevation is added when the fixture is placed
         place.at.2 = n(2).unwrap_or(0.0);
         place.rotation = o["rotation_deg"].as_f64().unwrap_or(0.0).to_radians();
+        let above = place.at.2;
+        super::fixture_host::settle(&c.ed.model, &family, hosting, &o["host"], &mut place, above)?;
         let system = match o["system"].as_str() {
             None => None,
             Some(s) => match ElRef::parse(s).map_err(|e| e.0)?.id {
@@ -325,7 +376,7 @@ pub(super) fn no_family(known: &[super::fam_find::Known], want: &str) -> String 
 
 /// Family and type of a fixture. A type left out is the family's only one; a name that is not
 /// there is refused with the names that are.
-fn fixture_type(known: &[super::fam_find::Known], o: &J) -> Result<(String, String), String> {
+fn fixture_type(known: &[super::fam_find::Known], o: &J) -> Result<(String, String, Hosting), String> {
     let want = o["family"].as_str().ok_or("family must be text")?;
     let low = want.trim().to_lowercase();
     let by_name = || match super::fam_find::named(known, want) {
@@ -348,7 +399,7 @@ fn fixture_type(known: &[super::fam_find::Known], o: &J) -> Result<(String, Stri
             return Err(format!("type must be text: {} has types {}", k.fam.name, l.join(", ")));
         }
     };
-    Ok((k.fam.name.clone(), ty.to_string()))
+    Ok((k.fam.name.clone(), ty.to_string(), k.fam.hosting))
 }
 
 fn max_comp(m: &Model) -> Result<i64, String> {
@@ -459,13 +510,18 @@ fn route_mep(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let high = past_storey(&c.ed.model, level, variants.get(pick).map(|v| v.metrics.z_max))?;
     let list: Vec<J> = variants.iter().map(metrics_json).collect();
     let title = title_of(a, &format!("Route {name}"));
-    let o = added(c, a, title, MepOp::Route { reqs: vec![req], named: !a["to"].is_null() }, cx)?;
+    let op = MepOp::Route { reqs: vec![req], named: !a["to"].is_null() };
+    let missed = super::mep_plan::unreached(&c.ed.model, &op, &variants[pick]).map_err(|e| e.0)?;
+    let o = added(c, a, title, op, cx)?;
     let mut out = Out::new(c.max_chars);
     out.put("item", &o["item"]);
     out.put("changes", &o["changes"]);
     out.put("chosen", &json!(pick));
     if let Some(w) = high {
         out.put_text("warning", &w);
+    }
+    if !missed.is_empty() {
+        out.list("unreached", &missed);
     }
     out.put("rules", &rules_json(&c.ed.model, &[kind]));
     out.put(
@@ -514,10 +570,14 @@ fn supply_fixtures(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
     let op = MepOp::Route { reqs, named: !a["to"].is_null() };
     let p = plan_of(&c.ed.model, &op).map_err(|e| e.0)?;
     let m = metrics_json(&p);
+    let missed = super::mep_plan::unreached(&c.ed.model, &op, &p).map_err(|e| e.0)?;
     let o = added(c, a, title_of(a, "Supply fixtures"), op, cx)?;
     let mut out = Out::new(c.max_chars);
     out.put("item", &o["item"]);
     out.put("changes", &o["changes"]);
+    if !missed.is_empty() {
+        out.list("unreached", &missed);
+    }
     out.put("rules", &rules_json(&c.ed.model, &kinds));
     out.put("metrics", &m);
     Ok(out.finish().into())

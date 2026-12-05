@@ -103,8 +103,13 @@ fn spec(cat: Cat, lang: Lang) -> (Vec<Col>, &'static str) {
                 col("w", tl(lang, "sched.col.width_dia"), K::Len, E::No),
                 col("h", tl(lang, "sched.col.height"), K::Len, E::No),
                 col("len", tl(lang, "sched.col.length"), K::Len, E::No),
+                col("size", tl(lang, "sched.col.size"), K::Text, E::No),
+                col("flow", tl(lang, "sched.col.flow"), K::Num, E::No),
+                col("flow_unit", tl(lang, "sched.col.flow_unit"), K::Text, E::No),
+                col("velocity", tl(lang, "sched.col.velocity"), K::Num, E::No),
             ],
-            "SELECT r.id, s.name, r.domain, r.shape, r.w, r.h, r.points \
+            // size, flow and velocity come from the system check (`mep_flows`)
+            "SELECT r.id, s.name, r.domain, r.shape, r.w, r.h, r.points, '', NULL, '', NULL \
              FROM mep_run r JOIN mep_system s ON s.id=r.system WHERE r.level=?1 ORDER BY r.id",
         ),
         Cat::Ramps => (
@@ -524,7 +529,43 @@ pub fn build(ed: &Editor, cat: Cat, lang: Lang) -> (Vec<Col>, Vec<Row>) {
     if cat == Cat::Components {
         ifc_classes(&cols, &mut rows);
     }
+    if cat == Cat::MepRuns {
+        mep_flows(ed, lang, &cols, &mut rows);
+    }
     (cols, rows)
+}
+
+/// Size, flow with its unit and velocity of each run, from the check of its system.
+fn mep_flows(ed: &Editor, lang: Lang, cols: &[Col], rows: &mut [Row]) {
+    let at = |k: &str| cols.iter().position(|c| c.key == k);
+    let (Some(size), Some(flow), Some(unit), Some(speed)) = (at("size"), at("flow"), at("flow_unit"), at("velocity")) else {
+        return;
+    };
+    let systems: std::collections::BTreeSet<i64> = ed
+        .model
+        .mep_runs(None)
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|id| rows.iter().any(|r| r.id == *id))
+        .filter_map(|id| ed.model.mep_run(id).ok().map(|r| r.system))
+        .collect();
+    let mut by_run = std::collections::HashMap::new();
+    for chk in systems.into_iter().filter_map(|s| ed.model.mep_check(s).ok()) {
+        let u = tl(lang, chk.unit_key());
+        for r in chk.runs {
+            by_run.insert(r.run, (r.size, r.flow, u.clone(), r.speed));
+        }
+    }
+    for row in rows.iter_mut() {
+        if let Some((s, f, u, v)) = by_run.get(&row.id) {
+            row.vals[size] = Val::T(s.clone());
+            row.vals[flow] = Val::N(*f);
+            row.vals[unit] = Val::T(u.clone());
+            if let Some(v) = v {
+                row.vals[speed] = Val::N(*v);
+            }
+        }
+    }
 }
 
 #[cfg(test)]
