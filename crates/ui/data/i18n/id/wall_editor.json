@@ -1,0 +1,14 @@
+{
+ "click.pick.top": "Atas",
+ "click.pick.join_a": "Awal",
+ "click.pick.join_b": "Akhir",
+ "click.tip.top": "Ke mana bagian atas semua {n} yang dipilih terikat: tinggi sendiri, level di atas, atau atap. Satu langkah urungkan.",
+ "click.tip.join_a": "Bagaimana awal semua {n} yang dipilih tersambung ke dinding berikutnya. Satu langkah urungkan.",
+ "click.tip.join_b": "Bagaimana akhir semua {n} yang dipilih tersambung ke dinding berikutnya. Satu langkah urungkan.",
+ "click.top.none": "Tinggi sendiri",
+ "click.top.roof": "Atap {n}",
+ "click.join.butt": "Temu",
+ "click.join.miter": "Miring",
+ "click.join.square": "Siku",
+ "click.join.none": "Tidak tersambung"
+}
