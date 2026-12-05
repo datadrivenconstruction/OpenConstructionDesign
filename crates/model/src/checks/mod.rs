@@ -18,6 +18,8 @@ mod rule_mep;
 mod rule_mep_tests;
 mod rule_opening;
 mod rule_param;
+#[cfg(test)]
+mod rule_place_tests;
 mod rule_req;
 #[cfg(test)]
 mod rule_req_tests;

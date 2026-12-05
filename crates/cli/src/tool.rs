@@ -335,3 +335,7 @@ pub fn run(a: &ToolArgs, json_out: bool, _quiet: bool) -> (String, i32) {
     }
     (s, code)
 }
+
+#[cfg(test)]
+#[path = "tool_tests.rs"]
+mod tests;
