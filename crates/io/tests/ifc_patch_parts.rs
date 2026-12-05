@@ -836,6 +836,52 @@ fn edit_ramp_patched() {
     }
 }
 
+/// Values of the quantities `name` of the flights, in the order of the file.
+fn flight_volumes(t: &str, name: &str) -> Vec<f64> {
+    t.lines()
+        .filter(|l| l.contains(&format!("=IFCQUANTITYVOLUME('{name}'")))
+        .filter_map(|l| {
+            let v = args_of(l.trim_end_matches(';'))[3].clone();
+            v.trim_end_matches(')').parse::<f64>().ok()
+        })
+        .collect()
+}
+
+#[test]
+fn a_wider_ramp_gets_the_new_flight_volumes() {
+    for s in SCHEMAS {
+        let mut f = setup("ramp-qto", s);
+        let l1 = f.level("L1");
+        let rp = f.ramp(l1);
+        let mut narrow = f.m.ramp(rp).unwrap();
+        narrow.width = 1.0;
+        f.m.update_ramp(rp, &narrow).unwrap();
+        f.over_source(str::to_string);
+        let before = f.text.clone();
+        let was = flight_volumes(&before, "NetVolume");
+        assert_eq!(was.len(), 2, "{s}: one volume per flight");
+        let mut sp = f.m.ramp(rp).unwrap();
+        sp.width = 1.5;
+        f.m.update_ramp(rp, &sp).unwrap();
+
+        f.done();
+        let out = f.output();
+        let now = flight_volumes(&out, "NetVolume");
+        assert_eq!(now.len(), 2, "{s}");
+        assert_eq!(flight_volumes(&out, "GrossVolume"), now, "{s}");
+        // the flights are 1.5 / 1.0 as wide: every volume is that much larger
+        for (a, b) in was.iter().zip(&now) {
+            assert!((b / a - 1.5).abs() < 1e-6, "{s}: {a} -> {b}");
+        }
+        // and they are what a new export of the model says
+        let full = export_ifc(&f.m).unwrap();
+        for (a, b) in flight_volumes(&full, "NetVolume").iter().zip(&now) {
+            assert!((a - b).abs() < 1e-9, "{s}: export {a} file {b}");
+        }
+        assert_refs_valid(&out);
+    }
+}
+
 /// Run with `--features test-hooks`.
 #[cfg(feature = "test-hooks")]
 #[test]

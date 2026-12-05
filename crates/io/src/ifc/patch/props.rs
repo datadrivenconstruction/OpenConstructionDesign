@@ -330,6 +330,9 @@ pub(super) fn drop_quantities(
     let mut emptied: HashSet<u32> = HashSet::new();
     let mut dropped = 0;
     for &id in owners {
+        if o.remeasured.contains(&id) {
+            continue;
+        }
         for r in ix.rels_of(id, DEFINES) {
             if o.remove.contains(&r.id) {
                 continue;
