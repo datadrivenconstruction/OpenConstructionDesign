@@ -12303,6 +12303,14 @@
             "maxLength": 200,
             "type": "string"
           },
+          "to": {
+            "description": "For one slab: the second point of the cut line from at; each part keeps the type, values and the openings on its side",
+            "items": {
+              "type": "number"
+            },
+            "maxItems": 2,
+            "type": "array"
+          },
           "why": {
             "description": "One-sentence reason, for the history",
             "maxLength": 300,
@@ -12411,10 +12419,10 @@
           }
         ]
       },
-      "summary": "Plan: split one wall or line element (the kinds of offset_wall) in two at the point of its axis nearest to a point, or divide it into equal parts.",
+      "summary": "Plan: split one wall or line element (the kinds of offset_wall) in two at the point of its axis nearest to a point, or divide it into equal parts. A slab splits by the line from at to to.",
       "surface": "all",
       "text": "api.cmd.split_wall",
-      "version": 1
+      "version": 2
     },
     {
       "destructive": true,

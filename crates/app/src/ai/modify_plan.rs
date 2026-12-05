@@ -39,6 +39,8 @@ pub enum ModifyAct {
     Offset { dist: f64, left: bool },
     /// The wall or line element splits at the point of its axis nearest to `at`.
     Split { at: P2 },
+    /// The slab splits by the line a→b in two slabs of its type, values and openings.
+    SplitSlab { a: P2, b: P2 },
     /// The wall divides into `parts` equal lengths of its axis.
     Divide { parts: usize },
     /// Both lines end at their corner; the part at its point stays.
@@ -78,7 +80,7 @@ impl ModifyAct {
             ModifyAct::Scale { .. } => "mod.scale",
             ModifyAct::ArrayLinear { .. } | ModifyAct::ArrayRadial { .. } => "mod.array",
             ModifyAct::Offset { .. } => "mod.offset",
-            ModifyAct::Split { .. } => "mod.split",
+            ModifyAct::Split { .. } | ModifyAct::SplitSlab { .. } => "mod.split",
             ModifyAct::Divide { .. } => "mod.divide",
             ModifyAct::Trim { .. } => "mod.trim",
             ModifyAct::Extend { .. } => "mod.extend",
@@ -342,6 +344,13 @@ fn act(m: &mut Model, ts: &[Target], rows: &[(&'static str, i64)], a: &ModifyAct
                 _ => m.split_line(t, id, *at)?,
             };
             return Ok(made_line(t, vec![new]));
+        }
+        ModifyAct::SplitSlab { a, b } => {
+            let id = match rows {
+                [("slab", id)] => *id,
+                _ => return Err(Error::Invalid("a cut line splits exactly one slab".into())),
+            };
+            return Ok(vec![("slab", m.split_slab(id, *a, *b)?)]);
         }
         ModifyAct::Divide { parts } => {
             let (t, id) = line(rows)?;
@@ -775,6 +784,9 @@ pub fn compile(
             ddc_model::LINE_KINDS.join(", "),
             rows.len()
         )));
+    }
+    if matches!(a, ModifyAct::SplitSlab { .. }) && !matches!(rows.as_slice(), [("slab", _)]) {
+        return Err(PlanError(format!("args.target: a cut line (at, to) splits exactly one floor, got {} element(s)", rows.len())));
     }
     if two && !(rows.len() == 2 && rows.iter().all(|r| fits(r.0))) {
         return Err(PlanError(format!(

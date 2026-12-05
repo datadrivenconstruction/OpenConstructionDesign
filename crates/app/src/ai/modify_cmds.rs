@@ -539,6 +539,13 @@ pub fn offset_wall(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
 }
 
 pub fn split_wall(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
+    if a.get("to").is_some_and(|v| !v.is_null()) {
+        if a.get("parts").is_some_and(|v| !v.is_null()) {
+            return Err(bad("parts", "a slab splits by the line from at to to, not into parts"));
+        }
+        let (p, q) = (point(a, "at")?, point(a, "to")?);
+        return add(c, a, cx, ModifyAct::SplitSlab { a: p, b: q });
+    }
     match (a.get("at"), a.get("parts")) {
         (Some(_), Some(_)) => Err(bad("parts", "give either at or parts, not both")),
         (None, Some(p)) => match p.as_u64() {

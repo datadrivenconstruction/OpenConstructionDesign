@@ -58,5 +58,6 @@
  "flt.cat.curtain": "Tường kính",
  "flt.cat.floor": "Sàn",
  "flt.cat.room": "Phòng",
- "hint.mirror.second": "Đối xứng: chọn điểm cuối của trục · Esc: hủy"
+ "hint.mirror.second": "Đối xứng: chọn điểm cuối của trục · Esc: hủy",
+ "hint.split.slab": "Chia sàn: nhấp vào điểm thứ hai của đường cắt"
 }

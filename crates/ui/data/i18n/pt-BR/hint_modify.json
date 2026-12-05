@@ -58,5 +58,6 @@
  "flt.cat.curtain": "Paredes-cortina",
  "flt.cat.floor": "Pisos",
  "flt.cat.room": "Ambientes",
- "hint.mirror.second": "Espelhar: escolha o fim do eixo · Esc: cancelar"
+ "hint.mirror.second": "Espelhar: escolha o fim do eixo · Esc: cancelar",
+ "hint.split.slab": "Dividir laje: clique no segundo ponto da linha de corte"
 }
