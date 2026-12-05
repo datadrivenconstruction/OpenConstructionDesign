@@ -982,6 +982,21 @@ fn set_material() -> Schema {
     ])
 }
 
+fn set_georef() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("eastings", opt(desc("Map easting of the project origin, metres (IfcMapConversion.Eastings)", num()))),
+        ("northings", opt(desc("Map northing of the project origin, metres", num()))),
+        ("height", opt(desc("Orthogonal height of the project origin, metres", num()))),
+        ("rotation", opt(desc("True north, degrees counter-clockwise from the project +Y; the map conversion x axis is (cos, -sin) of it", num()))),
+        ("scale", opt(desc("Map units per project unit, above 0; 1 for none", num()))),
+        ("crs", opt(desc("Coordinate system code AUTHORITY:CODE such as EPSG:25832; empty removes it", str_max(64)))),
+        ("crs_name", opt(desc("Readable name of the coordinate system", str_max(200)))),
+        ("vertical_datum", opt(desc("Vertical datum code such as EPSG:5783; empty removes it", str_max(64)))),
+    ])
+}
+
 fn create_terrain() -> Schema {
     let xy = || arr_max(num(), 2);
     obj(vec![
@@ -2454,6 +2469,7 @@ static CATALOG: &[ToolSpec] = &[
     propose("annotate_plans", "Plan: dimension and tag floor plans as Auto dimensions and Tag all do: chains along the outer walls with openings, axes and overall sizes (a rerun replaces them), and a tag on every untagged room, door and window, clear of walls, other tags and the dimension figures, with a leader when moved away. Nothing new: no_effect. For printed sheets use create_drawing_set, which places tags again at the sheet scale.", annotate_plans).plan_item(),
     propose("place_footings", "Plan: a concrete pad footing 1.2 x 1.2 x 0.5 m under every column of a level that has none. None free: no_effect.", place_footings).plan_item(),
     propose("set_material", "Plan: set how a material looks in 3D: a library class (look), a colour #RRGGBB, a built-in texture with its tile in metres, and surface values roughness, metallic, opacity and ior. A new name becomes a project material. Assign it to elements by name in layers, create_geometry parts and fields. Already so: no_effect.", set_material).plan_item().with_effect(Effect::Overwrites).at_version(2),
+    propose("set_georef", "Plan: set the georeference of the project: base point (eastings, northings, height) in a coordinate system, true north rotation and scale. Only the values given change. It is written to IFC as IfcMapConversion and IfcProjectedCRS; without a crs nothing is written.", set_georef).plan_item().with_effect(Effect::Overwrites),
     propose(ELEM_SET, ELEM_SET_HELP, elem_set).plan_item().with_effect(Effect::Overwrites).at_version(3),
     propose(ELEM_SET_TYPE, ELEM_SET_TYPE_HELP, elem_set_type).plan_item().with_effect(Effect::Overwrites),
     propose("create_terrain", "Plan: a terrain (toposolid) through survey points, or a plane over an outline at a height with a slope; the answer names it as toposolid:ID. generate_project with site.terrain \"model\" then sets the building on it.", create_terrain).plan_item().at_version(3),
@@ -2825,6 +2841,7 @@ mod tests {
             "set_value_source",
             // a material change replaces the look of what is there
             "set_material",
+            "set_georef",
             // a parameter or type change replaces the value that was there
             "elem_set",
             "elem_set_type",
@@ -3013,6 +3030,7 @@ mod tests {
             "edit_level",
             "delete_level",
             "set_value_source",
+            "set_georef",
             "place_rooms",
             "author_scene",
             "create_room",
@@ -3140,6 +3158,8 @@ mod tests {
         ok("get_context", json!({}));
         ok("list_types", json!({}));
         ok("list_types", json!({ "cat": "door" }));
+        ok("set_georef", json!({ "title": "Site", "eastings": 691000.0, "northings": 5335000.0, "height": 520.0, "rotation": 20.0, "scale": 1.0, "crs": "EPSG:32632" }));
+        bad("set_georef", json!({ "title": "Site", "eastings": "east" }));
         ok("set_material", json!({ "title": "Steel", "name": "steel S355", "look": "steel", "color": "#8a9097", "texture": "metal", "tile": 1.0 }));
         ok("set_material", json!({ "title": "Rough", "name": "steel S355", "roughness": 0.8, "metallic": 0.0, "ior": 1.5 }));
         bad("set_material", json!({ "title": "Steel", "name": "steel S355", "texture": "marble" }));

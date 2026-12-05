@@ -15356,6 +15356,164 @@
     },
     {
       "destructive": true,
+      "id": "set_georef",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "crs": {
+            "description": "Coordinate system code AUTHORITY:CODE such as EPSG:25832; empty removes it",
+            "maxLength": 64,
+            "type": "string"
+          },
+          "crs_name": {
+            "description": "Readable name of the coordinate system",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "eastings": {
+            "description": "Map easting of the project origin, metres (IfcMapConversion.Eastings)",
+            "type": "number"
+          },
+          "height": {
+            "description": "Orthogonal height of the project origin, metres",
+            "type": "number"
+          },
+          "northings": {
+            "description": "Map northing of the project origin, metres",
+            "type": "number"
+          },
+          "rotation": {
+            "description": "True north, degrees counter-clockwise from the project +Y; the map conversion x axis is (cos, -sin) of it",
+            "type": "number"
+          },
+          "scale": {
+            "description": "Map units per project unit, above 0; 1 for none",
+            "type": "number"
+          },
+          "title": {
+            "description": "Item title, shown to the person",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "vertical_datum": {
+            "description": "Vertical datum code such as EPSG:5783; empty removes it",
+            "maxLength": 64,
+            "type": "string"
+          },
+          "why": {
+            "description": "One-sentence reason, for the history",
+            "maxLength": 300,
+            "type": "string"
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "type": "object"
+      },
+      "kind": "edit",
+      "read_only": false,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "changes": {
+                "properties": {
+                  "changed": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "created": {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "deleted": {
+                    "minimum": 0,
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "created",
+                  "changed",
+                  "deleted"
+                ],
+                "type": "object"
+              },
+              "created": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "item": {
+                "minimum": 1,
+                "type": "integer"
+              },
+              "skipped": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "item",
+              "changes"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Plan: set the georeference of the project: base point (eastings, northings, height) in a coordinate system, true north rotation and scale. Only the values given change. It is written to IFC as IfcMapConversion and IfcProjectedCRS; without a crs nothing is written.",
+      "surface": "all",
+      "text": "api.cmd.set_georef",
+      "version": 1
+    },
+    {
+      "destructive": true,
       "id": "elem_set",
       "input": {
         "additionalProperties": false,
