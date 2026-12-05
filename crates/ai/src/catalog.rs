@@ -2405,6 +2405,7 @@ static CATALOG: &[ToolSpec] = &[
     read("isolate_elements", "Temporarily isolate or hide a target in plan and 3D. The model is not changed; reset_view undoes it.", isolate_elements).as_kind(Kind::View),
     read("color_by", "Temporary colors by a property of a target (default all elements), with a legend of value, color and count. The model is not changed; reset_view undoes it.", color_by).as_kind(Kind::View),
     read("reset_view", "Bring back the view as it was before the show, isolate and color tools changed it.", no_args).as_kind(Kind::View),
+    read("open_sample", "Open the built-in sample house as a new untitled project, exactly as the start screen's Open sample does: two storeys, sheets with plans, elevations, a section and schedules, three issues and rated materials. Unsaved edits are asked about first; files on disk are not changed.", no_args).as_kind(Kind::View),
     read("create_schedule", "Lay a schedule out for the person: columns, up to three group levels, sorting, column filters. It opens from the chat card as a real schedule they can edit, and saves to XLSX from there. Returns row count, groups and totals; the model is not changed.", create_schedule),
     read("find_missing", "Elements of a category with no value of a parameter: N of M, ids, and a frozen set id. Fill them with update_elements on {\"set\": id}; the person verifies the values.", find_missing),
     propose("create_grids", "Plan: create grid lines from a count, spacing, angle, origin and labelling (numbers one way, letters the other); a second family may lean for a skewed grid. One item for the whole set.", create_grids).plan_item(),
@@ -2934,6 +2935,7 @@ mod tests {
             "isolate_elements",
             "color_by",
             "reset_view",
+            "open_sample",
             "create_schedule",
             "list_issues",
             "find_missing",
@@ -3439,15 +3441,15 @@ mod tests {
         let reads = catalog().iter().filter(|s| s.access == Access::Read).count();
         let names: HashSet<_> = catalog().iter().map(|s| s.name).collect();
         assert_eq!(names.len(), catalog().len(), "duplicate tool name");
-        assert_eq!((reads, catalog().len() - reads), (65, 78));
-        assert_eq!(catalog().len(), 143);
+        assert_eq!((reads, catalog().len() - reads), (66, 78));
+        assert_eq!(catalog().len(), 144);
     }
 
     #[test]
     fn view_tools_are_reads_in_both_modes_and_validate() {
         let ok = |n: &str, v: J| assert_eq!(validate(spec(n), &v), Ok(()), "{n} {v}");
         let bad = |n: &str, v: J| assert!(validate(spec(n), &v).is_err(), "{n} {v}");
-        for n in ["show_elements", "select_similar", "isolate_elements", "color_by", "reset_view"] {
+        for n in ["show_elements", "select_similar", "isolate_elements", "color_by", "reset_view", "open_sample"] {
             assert_eq!(spec(n).access, Access::Read, "{n}");
             assert!(names(Mode::ReadOnly, false).contains(n), "{n}");
         }
@@ -3456,6 +3458,8 @@ mod tests {
         ok("color_by", json!({ "by": "fire_rating" }));
         ok("color_by", json!({ "by": "level", "target": { "refs": ["wall:3"] } }));
         ok("reset_view", json!({}));
+        ok("open_sample", json!({}));
+        bad("open_sample", json!({ "path": "x.ddc" }));
         bad("show_elements", json!({}));
         ok("select_similar", json!({ "target": { "refs": ["wall:3"] }, "scope": "level" }));
         bad("select_similar", json!({ "target": { "refs": ["wall:3"] }, "match": "colour" }));

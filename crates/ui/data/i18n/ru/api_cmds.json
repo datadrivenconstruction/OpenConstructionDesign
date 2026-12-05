@@ -85,5 +85,6 @@
  "api.cmd.route_mep": "План: трассировка сети от источника к целям",
  "api.cmd.supply_fixtures": "План: вода и канализация ко всем приборам",
  "api.cmd.power_devices": "План: цепи питания устройств от щита",
- "api.cmd.panel_schedule": "Цепи распределительного щита"
+ "api.cmd.panel_schedule": "Цепи распределительного щита",
+ "api.cmd.open_sample": "Открыть пример проекта"
 }

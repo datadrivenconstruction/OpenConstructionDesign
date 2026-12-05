@@ -10267,6 +10267,76 @@
     },
     {
       "destructive": false,
+      "id": "open_sample",
+      "input": {
+        "additionalProperties": false,
+        "properties": {},
+        "required": [],
+        "type": "object"
+      },
+      "kind": "view",
+      "read_only": true,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Open the built-in sample house as a new untitled project, exactly as the start screen's Open sample does: two storeys, sheets with plans, elevations, a section and schedules, three issues and rated materials. Unsaved edits are asked about first; files on disk are not changed.",
+      "surface": "all",
+      "text": "api.cmd.open_sample",
+      "version": 1
+    },
+    {
+      "destructive": false,
       "id": "create_schedule",
       "input": {
         "additionalProperties": false,

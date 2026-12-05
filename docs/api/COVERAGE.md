@@ -3,16 +3,16 @@
 Generated from `crates/ai/data/ui_coverage.tsv` by `crates/ai/tests/ui_coverage.rs`;
 edit the table, then run that test with `DDC_BLESS_COVERAGE=1`.
 
-580 commands: 131 with an API tool, 318 UI-only, 131 model edits without an API form yet.
+580 commands: 132 with an API tool, 317 UI-only, 131 model edits without an API form yet.
 
 | Kind | Meaning | Commands |
 |---|---|---|
-| api | an API tool does the same | 131 |
+| api | an API tool does the same | 132 |
 | view | UI-only: changes the view or the display, not the model | 109 |
 | nav | UI-only: moves around the project: views, levels, tabs | 36 |
 | dialog | UI-only: opens a window; its edits are their own commands | 85 |
 | select | UI-only: changes the selection, which the API names by reference instead | 14 |
-| file | UI-only: opens, saves or exchanges files on the person's disk | 25 |
+| file | UI-only: opens, saves or exchanges files on the person's disk | 24 |
 | session | UI-only: drives the editor session: tool state, undo, chat, panels | 46 |
 | clipboard | UI-only: the system clipboard, which the API replaces with copy_elements | 3 |
 | gap | edits the model, no API form yet | 131 |
@@ -242,7 +242,7 @@ edit the table, then run that test with `DDC_BLESS_COVERAGE=1`.
 | `help.check_update` | session |  | check for update |
 | `help.licenses` | session |  | licenses window |
 | `help.reference` | session |  | toggle reference dock |
-| `help.sample` | file |  | opens sample project |
+| `help.sample` | api | `open_sample` | opens sample project |
 | `help.shortcuts` | session |  | shortcut sheet |
 | `help.tutorial` | session |  | start tour |
 | `help.whats_new` | session |  | news window |

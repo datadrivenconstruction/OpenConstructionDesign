@@ -3,19 +3,40 @@
 //! The "Open sample" project: a two-storey 12 × 9 m house with all the main categories:
 //! levels, axes, layered walls, doors, windows, a glazed wall, slabs with a stair opening, ceilings,
 //! a roof, a stair with railings, terrace columns and beams, rooms, components, a dimension, marks,
-//! a section and elevations, sheets, a duct network, a mass, a phase, a project parameter.
+//! a section and elevations on sheets, door, window and room schedules on a sheet, three issues
+//! linked to elements, rates on every layer material (the estimate has a total), a duct network,
+//! a mass, a phase, a project parameter.
 use ddc_model::{
     BeamJoin, BeamSpec, CeilingSpec, ColumnSpec, CompSpec, CurtainSpec, DimKind, DimRef, DimSpec,
-    Error, Form, GridLines, GridSpec, Just, LayerSpec, MassSpec, MemberShape, MepDomain,
-    MepSection, MepShape, Model, MullionSection, OpeningSpec, ParamSpec, ParamType, RailingHost,
-    RailingSpec, RoofKind, RoofSpec, RoomSpec, RunSpec, SectionSpec, SheetDef, SlabSpec, StairSpec,
-    SystemKind, TagHost, TagSpec, ViewKind, WallSpec,
+    Error, Form, GridLines, GridSpec, Just, LayerSpec, MassSpec, MaterialRate, MemberShape,
+    MepDomain, MepSection, MepShape, Model, MullionSection, OpeningSpec, ParamSpec, ParamType,
+    RailingHost, RailingSpec, RoofKind, RoofSpec, RoomSpec, RunSpec, SchedulePlace, SectionSpec,
+    SheetDef, SlabSpec, StairSpec, SystemKind, TagHost, TagSpec, Topic, TopicElem, ViewKind,
+    ViewRef, ViewportDef, WallSpec,
 };
+use std::path::Path;
 
 /// House footprint along the outer wall axes, m.
 pub const SIZE: (f64, f64) = (12.0, 9.0);
 /// Storey height, m.
 pub const STOREY: f64 = 3.0;
+
+/// Offline rates of every layer material of the sample (value, unit), so the estimate has a total
+/// and no layer is left unpriced.
+pub const RATES: [(&str, f64, &str); 9] = [
+    ("plaster", 18.0, "m2"),
+    ("masonry", 210.0, "m3"),
+    ("insulation", 95.0, "m3"),
+    ("render", 24.0, "m2"),
+    ("gypsum", 32.0, "m2"),
+    ("screed", 150.0, "m3"),
+    ("concrete", 185.0, "m3"),
+    ("roofing", 42.0, "m2"),
+    ("timber", 540.0, "m3"),
+];
+
+/// Schedules placed on the schedule sheet (sheet schedule keys).
+pub const SCHEDULES: [&str; 3] = ["doors", "windows", "rooms"];
 
 fn layers(ls: &[(&str, f64)]) -> Vec<LayerSpec> {
     ls.iter()
@@ -247,8 +268,9 @@ pub fn build_in(lang: ddc_ui::i18n::Lang) -> Result<Model, Error> {
         "Concrete",
     )?;
     let ys = [0.0, 4.5, d];
+    let mut cols = vec![];
     for y in ys {
-        m.add_column(&ColumnSpec {
+        cols.push(m.add_column(&ColumnSpec {
             level: l1,
             top_level: Some(l2),
             member_type: col_t,
@@ -258,7 +280,7 @@ pub fn build_in(lang: ddc_ui::i18n::Lang) -> Result<Model, Error> {
             top_offset: 0.0,
             rotation: 0.0,
             top_at: None,
-        })?;
+        })?);
     }
     for (a, b) in [(0.0, 4.5), (4.5, d)] {
         m.add_beam(&BeamSpec {
@@ -316,7 +338,7 @@ pub fn build_in(lang: ddc_ui::i18n::Lang) -> Result<Model, Error> {
     }
     m.add_tags(&tags)?;
 
-    m.add_view_def(&SectionSpec {
+    let section = m.add_view_def(&SectionSpec {
         kind: ViewKind::Section,
         name: t("section_1"),
         a: (3.0, -3.0),
@@ -324,12 +346,29 @@ pub fn build_in(lang: ddc_ui::i18n::Lang) -> Result<Model, Error> {
         depth: 10.0,
         far_clip: false,
     })?;
-    m.add_compass_elevations(4.0)?;
+    let elevations = m.add_compass_elevations(4.0)?;
     m.add_plan_sheets(
         &SheetDef::new("A-101", &t("floor_plan")),
         &[l1, l2],
         100.0,
         (200.0, 160.0),
+    )?;
+    view_sheets(&mut m, &t, section, &elevations)?;
+    for (name, value, unit) in RATES {
+        let unit = unit.to_string();
+        m.set_material_rate(name, Some(&MaterialRate { value, unit }))?;
+    }
+    // the entrance door is the last opening of the ground floor
+    let entrance = *o1.last().ok_or_else(|| Error::Invalid("sample: no entrance".into()))?;
+    let el = TopicElem::local;
+    issues(
+        &m,
+        &t,
+        [
+            vec![el("wall", f1.outer[0]), el("opening", entrance)],
+            vec![el("room", rooms[2]), el("opening", o1[1])],
+            cols.iter().map(|&c| el("col", c)).collect(),
+        ],
     )?;
 
     // the veranda glazed wall in front of the south elevation
@@ -418,6 +457,82 @@ pub fn build_in(lang: ddc_ui::i18n::Lang) -> Result<Model, Error> {
     Ok(m)
 }
 
+/// The elevations and the section on sheets of their own, and the door, window and room
+/// schedules on an A2 sheet. Positions in sheet mm from the lower-left corner.
+fn view_sheets(
+    m: &mut Model,
+    t: &dyn Fn(&str) -> String,
+    section: i64,
+    elevations: &[i64],
+) -> Result<(), Error> {
+    let sheet = m.add_sheet(&SheetDef::new("A-201", &t("sheet_elevations")))?;
+    // add_compass_elevations returns them in the order north, south, east, west
+    let cells = [(110.0, 225.0), (310.0, 225.0), (110.0, 140.0), (310.0, 140.0)];
+    let names = ["elev_north", "elev_south", "elev_east", "elev_west"];
+    for ((&view, center), name) in elevations.iter().zip(cells).zip(names) {
+        m.add_viewport(&ViewportDef {
+            sheet,
+            view: ViewRef::View(view),
+            scale: 200.0,
+            center,
+            crop: None,
+            title: t(name),
+        })?;
+    }
+    let sheet = m.add_sheet(&SheetDef::new("A-301", &t("sheet_section")))?;
+    m.add_viewport(&ViewportDef {
+        sheet,
+        view: ViewRef::View(section),
+        scale: 100.0,
+        center: (170.0, 175.0),
+        crop: None,
+        title: t("section_1"),
+    })?;
+    let mut def = SheetDef::new("A-601", &t("sheet_schedules"));
+    def.paper = "A2".into();
+    let sheet = m.add_sheet(&def)?;
+    for (key, pos) in SCHEDULES.into_iter().zip([(20.0, 400.0), (310.0, 400.0), (20.0, 230.0)]) {
+        m.add_schedule_place(&SchedulePlace {
+            sheet,
+            schedule: key.into(),
+            pos,
+        })?;
+    }
+    Ok(())
+}
+
+/// Three open issues (BCF topics), each linked to elements of the sample and framed on them.
+fn issues(m: &Model, t: &dyn Fn(&str) -> String, links: [Vec<TopicElem>; 3]) -> Result<(), Error> {
+    for (i, (elements, priority)) in links.into_iter().zip(["high", "normal", "low"]).enumerate() {
+        let mut topic = Topic::new(&t(&format!("issue_{}", i + 1)));
+        topic.description = t(&format!("issue_{}_text", i + 1));
+        topic.priority = priority.into();
+        topic.viewpoint = m.topic_frame_view(&elements)?;
+        topic.elements = elements;
+        m.topic_add(&topic)?;
+    }
+    Ok(())
+}
+
+/// The sample's first sheet (the ground-floor plan) as one PDF at `path`; returns the print report.
+/// The start card's "Sheet as PDF" and the tests call this one function.
+pub fn first_sheet_pdf(ed: &crate::editor::Editor, path: &Path) -> Result<String, String> {
+    let first = ed.model.sheets().map_err(|e| e.to_string())?.first().map(|s| s.0);
+    let Some(first) = first else {
+        return Err(crate::tr("help.sample.no_sheet", &[]));
+    };
+    let mut p = crate::sheet_view::Print::new(None);
+    p.separate = false;
+    p.pdf = true;
+    crate::sheet_view::print_to(ed, false, &p, &[first], path)
+}
+
+/// The estimate workbook of the open model at `path` (summary, quantities, layers); returns its total.
+/// The start card's "Estimate as XLSX" and the tests call this one function.
+pub fn estimate_xlsx(m: &Model, path: &Path) -> Result<f64, String> {
+    ddc_io::takeoff::write_estimate_xlsx(m, path).map(|e| e.total)
+}
+
 /// The sample's first (lowest) level, which the plan shows after opening.
 pub fn first_level(m: &Model) -> Option<i64> {
     m.sql()
@@ -489,6 +604,124 @@ mod tests {
         ed.replace_model(m).unwrap();
         assert_eq!(ed.walls.len(), 7);
         assert!(!ed.openings.is_empty() && !ed.rooms.is_empty());
+    }
+
+    fn sample_editor(m: Model) -> crate::editor::Editor {
+        let mut ed = crate::editor::Editor::new_in_memory().unwrap();
+        ed.level = first_level(&m).unwrap();
+        ed.replace_model(m).unwrap();
+        ed
+    }
+
+    fn scratch(name: &str) -> std::path::PathBuf {
+        let d = std::env::temp_dir().join(format!("ddc_sample_{name}_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        d
+    }
+
+    #[test]
+    fn sample_places_section_elevations_and_schedules_on_sheets() {
+        let m = build_in(ddc_ui::i18n::Lang::En).unwrap();
+        let placed = |kind: &str| {
+            count(
+                &m,
+                &format!(
+                    "SELECT COUNT(DISTINCT v.view_def) FROM viewport v \
+                     JOIN view_def d ON d.id = v.view_def JOIN sheet s ON s.id = v.sheet \
+                     WHERE d.kind = '{kind}'"
+                ),
+            )
+        };
+        assert_eq!(placed("section"), 1, "the section is on a sheet");
+        assert_eq!(placed("elevation"), 4, "all four elevations are on a sheet");
+        let mut keys = vec![];
+        for (id, _) in m.sheets().unwrap() {
+            keys.extend(m.schedule_places(id).unwrap().into_iter().map(|(_, p)| p.schedule));
+        }
+        keys.sort();
+        assert_eq!(keys, ["doors", "rooms", "windows"]);
+        assert!(m.sheets().unwrap().len() >= 5, "plans, elevations, section, schedules");
+        // each placed schedule has rows of the sample, not the "no data" line
+        let ed = sample_editor(m);
+        for k in SCHEDULES {
+            let t = crate::sheet_view::schedule_table(&ed, k).unwrap_or_else(|| panic!("{k}"));
+            assert!(!t.rows.is_empty(), "{k} schedule is empty");
+        }
+    }
+
+    #[test]
+    fn sample_has_three_issues_linked_to_existing_elements() {
+        let m = build_in(ddc_ui::i18n::Lang::En).unwrap();
+        let topics = m.topic_all().unwrap();
+        assert_eq!(topics.len(), 3);
+        for t in &topics {
+            assert!(!t.title.trim().is_empty() && !t.title.starts_with("help_sample."), "{t:?}");
+            assert!(!t.description.starts_with("help_sample."), "{}", t.description);
+            assert!(!t.elements.is_empty(), "{}: no linked element", t.title);
+            for e in &t.elements {
+                assert!(e.matched() && m.topic_elem_alive(&e.table, e.id), "{}: {e:?}", t.title);
+            }
+            assert!(t.viewpoint.is_some(), "{}: framed on its elements", t.title);
+        }
+    }
+
+    #[test]
+    fn sample_estimate_prices_every_layer() {
+        let m = build_in(ddc_ui::i18n::Lang::En).unwrap();
+        let layers: Vec<_> = ddc_io::takeoff::collect_layers_ro(&m)
+            .unwrap()
+            .into_iter()
+            .map(|x| x.1)
+            .collect();
+        assert!(!layers.is_empty());
+        let est = ddc_io::takeoff::estimate(&m, &layers).unwrap();
+        assert!(est.unpriced.is_empty(), "materials without a rate: {:?}", est.unpriced);
+        assert_eq!(est.lines.len(), layers.len(), "every layer is priced");
+        assert!(est.total > 0.0 && est.total.is_finite(), "{}", est.total);
+    }
+
+    #[test]
+    fn sample_writes_sheet_pdf_and_estimate_workbook() {
+        let d = scratch("out");
+        let ed = sample_editor(build_in(ddc_ui::i18n::Lang::En).unwrap());
+        let pdf = d.join("sheet 1.pdf");
+        first_sheet_pdf(&ed, &pdf).unwrap();
+        let bytes = std::fs::read(&pdf).unwrap();
+        assert!(bytes.starts_with(b"%PDF"), "not a PDF");
+        let n = ddc_io::pdf::import::PdfFile::parse(&bytes).unwrap().page_count();
+        assert_eq!(n, 1, "only sheet 1");
+        let xlsx = d.join("estimate.xlsx");
+        let total = estimate_xlsx(&ed.model, &xlsx).unwrap();
+        assert!(total > 0.0);
+        let book = std::fs::read(&xlsx).unwrap();
+        assert!(book.starts_with(b"PK") && book.len() > 1000, "not a workbook");
+        // an empty model has no sheet: refused in words, nothing written
+        let empty = crate::editor::Editor::new_in_memory().unwrap();
+        let none = d.join("none.pdf");
+        assert!(first_sheet_pdf(&empty, &none).is_err());
+        assert!(!none.exists());
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// The whole sample, issues, rates and sheets included, is consistent in every interface
+    /// language and survives the working file the app opens it on.
+    #[test]
+    fn sample_is_consistent_in_every_language() {
+        use ddc_ui::i18n::Lang;
+        for &lang in Lang::ALL {
+            let m = build_in(lang).unwrap();
+            let issues = m.check_integrity().unwrap();
+            assert!(issues.is_empty(), "{lang:?}: {issues:?}");
+            assert_eq!(m.topic_all().unwrap().len(), 3, "{lang:?}");
+        }
+        let mut e = crate::editor::Editor::start_project().unwrap();
+        let m = build_in(Lang::En).unwrap();
+        let level = first_level(&m);
+        e.adopt_untitled(m, level).unwrap();
+        assert_eq!(e.model.topic_all().unwrap().len(), 3, "issues survive the working file");
+        assert!(e.model.material_rate("masonry").unwrap().is_some());
+        assert!(!e.is_dirty());
     }
 
     /// The sample is named in every interface language, never half in English.

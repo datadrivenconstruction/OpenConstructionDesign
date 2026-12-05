@@ -220,6 +220,10 @@ pub fn apply(app: &mut EditorApp, cmd: &ViewCmd) -> Vec<ElKey> {
             color(lg.clone());
             vec![]
         }
+        ViewCmd::OpenSample => {
+            crate::help::open_sample(app);
+            vec![]
+        }
     }
 }
 

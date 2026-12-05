@@ -53,5 +53,6 @@
  "tut.docs.title": "Bemaßung und Ansichten",
  "tut.docs.1": "Eine Bemaßung setzen: zwei Punkte oder eine Wand wählen.",
  "tut.docs.2": "Einen Schnitt erstellen: die Schnittlinie quer durch das Gebäude ziehen.",
- "tut.docs.3": "Eine Kennzeichnung setzen: eine Tür, ein Fenster oder einen Raum anklicken."
+ "tut.docs.3": "Eine Kennzeichnung setzen: eine Tür, ein Fenster oder einen Raum anklicken.",
+ "help.sample.no_sheet": "Das Projekt hat kein Blatt zum Drucken"
 }

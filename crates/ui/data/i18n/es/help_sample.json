@@ -23,5 +23,18 @@
  "help_sample.garage_mass": "Volumen del garaje",
  "help_sample.landscaping": "Urbanización",
  "help_sample.fire_rating": "Resistencia al fuego",
- "help_sample.other": "Otros"
+ "help_sample.other": "Otros",
+ "help_sample.sheet_elevations": "Alzados",
+ "help_sample.sheet_section": "Sección",
+ "help_sample.sheet_schedules": "Tablas de planificación",
+ "help_sample.elev_north": "Alzado norte",
+ "help_sample.elev_south": "Alzado sur",
+ "help_sample.elev_east": "Alzado este",
+ "help_sample.elev_west": "Alzado oeste",
+ "help_sample.issue_1": "Grieta en el revoco junto a la entrada",
+ "help_sample.issue_1_text": "Fisura fina en el revoco junto a la puerta de entrada. Revisar el dintel y sellar la fisura antes de pintar.",
+ "help_sample.issue_2": "Altura del alféizar de la ventana de la cocina",
+ "help_sample.issue_2_text": "El alféizar está a 0,9 m, la misma altura que la encimera prevista. Subir el alféizar a 1,05 m o mover la encimera.",
+ "help_sample.issue_3": "Zapatas de los pilares de la terraza",
+ "help_sample.issue_3_text": "Los pilares de la terraza aún no tienen zapatas en el modelo. Dimensionarlas con el ingeniero de estructuras."
 }

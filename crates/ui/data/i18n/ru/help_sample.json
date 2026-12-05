@@ -23,5 +23,18 @@
  "help_sample.garage_mass": "Форма гаража",
  "help_sample.landscaping": "Благоустройство",
  "help_sample.fire_rating": "Огнестойкость",
- "help_sample.other": "Прочее"
+ "help_sample.other": "Прочее",
+ "help_sample.sheet_elevations": "Фасады",
+ "help_sample.sheet_section": "Разрез",
+ "help_sample.sheet_schedules": "Спецификации",
+ "help_sample.elev_north": "Северный фасад",
+ "help_sample.elev_south": "Южный фасад",
+ "help_sample.elev_east": "Восточный фасад",
+ "help_sample.elev_west": "Западный фасад",
+ "help_sample.issue_1": "Трещина штукатурки у входа",
+ "help_sample.issue_1_text": "Волосяная трещина в штукатурке рядом с входной дверью. Проверить перемычку и заделать трещину до окраски.",
+ "help_sample.issue_2": "Высота подоконника на кухне",
+ "help_sample.issue_2_text": "Подоконник на 0,9 м, на высоте планируемой столешницы. Поднять подоконник до 1,05 м или перенести столешницу.",
+ "help_sample.issue_3": "Фундаменты колонн террасы",
+ "help_sample.issue_3_text": "У колонн террасы в модели ещё нет фундаментов. Подобрать их вместе с конструктором."
 }

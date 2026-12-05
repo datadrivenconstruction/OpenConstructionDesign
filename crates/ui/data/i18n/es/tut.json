@@ -53,5 +53,6 @@
  "tut.docs.title": "Cotas y vistas",
  "tut.docs.1": "Coloque una cota: elija dos puntos o un muro.",
  "tut.docs.2": "Cree una sección: dibuje la línea de sección atravesando el edificio.",
- "tut.docs.3": "Coloque una etiqueta: haga clic en una puerta, una ventana o un espacio."
+ "tut.docs.3": "Coloque una etiqueta: haga clic en una puerta, una ventana o un espacio.",
+ "help.sample.no_sheet": "El proyecto no tiene ningún plano para imprimir"
 }

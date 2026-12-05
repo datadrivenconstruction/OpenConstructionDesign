@@ -38,5 +38,6 @@
  "ai_found.view.hidden": {
   "one": "# elemento oculto",
   "other": "# elementos ocultos"
- }
+ },
+ "ai.tool.open_sample": "Abriendo el proyecto de ejemplo"
 }

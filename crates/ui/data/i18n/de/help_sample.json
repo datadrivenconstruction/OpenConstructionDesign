@@ -23,5 +23,18 @@
  "help_sample.garage_mass": "Garagenkörper",
  "help_sample.landscaping": "Außenanlagen",
  "help_sample.fire_rating": "Feuerwiderstand",
- "help_sample.other": "Sonstiges"
+ "help_sample.other": "Sonstiges",
+ "help_sample.sheet_elevations": "Ansichten",
+ "help_sample.sheet_section": "Schnitt",
+ "help_sample.sheet_schedules": "Listen",
+ "help_sample.elev_north": "Nordansicht",
+ "help_sample.elev_south": "Südansicht",
+ "help_sample.elev_east": "Ostansicht",
+ "help_sample.elev_west": "Westansicht",
+ "help_sample.issue_1": "Putzriss am Eingang",
+ "help_sample.issue_1_text": "Haarriss im Außenputz neben der Eingangstür. Sturz prüfen und den Riss vor dem Anstrich schließen.",
+ "help_sample.issue_2": "Brüstungshöhe des Küchenfensters",
+ "help_sample.issue_2_text": "Die Brüstung liegt bei 0,9 m, so hoch wie die geplante Arbeitsplatte. Brüstung auf 1,05 m anheben oder die Arbeitsplatte verlegen.",
+ "help_sample.issue_3": "Fundamente der Terrassenstützen",
+ "help_sample.issue_3_text": "Die Terrassenstützen haben im Modell noch keine Fundamente. Mit der Tragwerksplanung bemessen."
 }

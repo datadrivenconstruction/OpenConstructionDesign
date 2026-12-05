@@ -26,6 +26,7 @@ pub const HANDLERS: &[(&str, Handler)] = &[
     ("isolate_elements", isolate_elements),
     ("color_by", color_by),
     ("reset_view", reset_view),
+    ("open_sample", open_sample),
 ];
 
 /// Legend rows named one by one; rarer values share one "other" row.
@@ -90,6 +91,8 @@ pub enum ViewCmd {
     /// A result card's Select: the selection only.
     Select(Arc<Vec<Key>>),
     Reset,
+    /// The start screen's Open sample (`help::open_sample`): asks first about unsaved edits.
+    OpenSample,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -529,6 +532,14 @@ fn reset_view(c: &mut Core, _a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
     c.send(FromWorker::View(ViewCmd::Reset));
     let mut o = Out::new(c.max_chars);
     o.put("reset", &json!(true));
+    Ok(o.finish().into())
+}
+
+/// The UI thread opens the sample with the same function as the start screen.
+fn open_sample(c: &mut Core, _a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
+    c.send(FromWorker::View(ViewCmd::OpenSample));
+    let mut o = Out::new(c.max_chars);
+    o.put("status", &json!("requested"));
     Ok(o.finish().into())
 }
 

@@ -38,5 +38,6 @@
  "ai_found.view.hidden": {
   "one": "# 要素を非表示",
   "other": "# 要素を非表示"
- }
+ },
+ "ai.tool.open_sample": "サンプル プロジェクトを開いています"
 }
