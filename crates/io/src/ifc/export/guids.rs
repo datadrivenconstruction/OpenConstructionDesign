@@ -122,7 +122,7 @@ pub(super) struct Guids {
     part_no: HashMap<(String, i64, String), usize>,
     used: HashSet<String>,
     /// (table, row) -> generation of a row created under an id a deleted row had (`gid_gen`)
-    gens: HashMap<(String, i64), i64>,
+    gens: HashMap<(String, i64), (i64, i64)>,
     pub warnings: Vec<String>,
 }
 
@@ -134,10 +134,18 @@ fn row_table(kind: &str) -> Option<&'static str> {
         Some(("qto", "fill")) => "door",
         _ => kind,
     };
-    match ext_kind(own)? {
+    if own == "fill" {
+        return Some("opening");
+    }
+    link_table(ext_kind(own)?)
+}
+
+/// Table of the row an `ext_ref.kind` links to; None: not a row with an id generation.
+fn link_table(kind: &str) -> Option<&'static str> {
+    match kind {
         "opening_fill" => Some("opening"),
         "room_sep" | "site" | "building" | "project" => None,
-        t => Some(t),
+        t => TABLES.into_iter().find(|x| *x == t),
     }
 }
 
@@ -152,16 +160,37 @@ impl Guids {
                 |r| r.get(0),
             )
             .map_err(e)?;
+        // (table, row) of an id a deleted row had -> (generation, last source link of the old row)
+        let mut gens: HashMap<(String, i64), (i64, i64)> = HashMap::new();
+        // a store from before generations has no such table
+        if let Ok(mut st) = sql.prepare("SELECT tbl, id, gen, ext_upto FROM gid_gen WHERE gen>0") {
+            let it = st
+                .query_map([], |r| Ok(((r.get(0)?, r.get(1)?), (r.get(2)?, r.get(3)?))))
+                .map_err(e)?;
+            for r in it {
+                let (k, g) = r.map_err(e)?;
+                gens.insert(k, g);
+            }
+        }
         let mut rows: Vec<(String, String, String, i64)> = vec![];
         if has > 0 {
             let mut st = sql
-                .prepare("SELECT source, guid, kind, ref FROM ext_ref ORDER BY source, guid")
+                .prepare("SELECT source, guid, kind, ref, rowid FROM ext_ref ORDER BY source, guid")
                 .map_err(e)?;
             let it = st
-                .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))
+                .query_map([], |r| {
+                    Ok(((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?), r.get::<_, i64>(4)?))
+                })
                 .map_err(e)?;
             for r in it {
-                rows.push(r.map_err(e)?);
+                let (row, rowid): ((String, String, String, i64), i64) = r.map_err(e)?;
+                // the source link of a deleted element whose id a new element took
+                let stale = link_table(&row.2)
+                    .and_then(|t| gens.get(&(t.to_string(), row.3)))
+                    .is_some_and(|(_, upto)| rowid <= *upto);
+                if !stale {
+                    rows.push(row);
+                }
             }
         }
         // main project = the IFC source with the most linked rows (ties: smallest name)
@@ -229,17 +258,6 @@ impl Guids {
                     reserved.insert(g.clone());
                     parts.entry(k).or_insert(g);
                 }
-            }
-        }
-        let mut gens = HashMap::new();
-        // a store from before generations has no such table
-        if let Ok(mut st) = sql.prepare("SELECT tbl, id, gen FROM gid_gen WHERE gen>0") {
-            let it = st
-                .query_map([], |r| Ok(((r.get(0)?, r.get(1)?), r.get::<_, i64>(2)?)))
-                .map_err(e)?;
-            for r in it {
-                let (k, g): ((String, i64), i64) = r.map_err(e)?;
-                gens.insert(k, g);
             }
         }
         let owner = Self::owners(model, &ext);
@@ -327,7 +345,7 @@ impl Guids {
                 format!("{}|{kind}:{id}", self.seed)
             };
             // a row under an id a deleted element had: never the deleted element's id
-            if let Some(g) = row_table(kind).and_then(|t| self.gens.get(&(t.to_string(), id))) {
+            if let Some(g) = row_table(kind).and_then(|t| self.gens.get(&(t.to_string(), id))).map(|x| x.0) {
                 key.push_str(&format!("~g{g}"));
             }
             if salt > 0 {
@@ -762,5 +780,36 @@ mod tests {
         assert_ne!(new, old, "a new element must not take the deleted one's GlobalId");
         assert!(!export_ifc(&m).unwrap().contains(&old));
         assert_eq!(wall_id(&m), new, "stable across exports");
+    }
+
+    #[test]
+    fn a_new_wall_under_a_deleted_imported_walls_id_never_gets_its_source_global_id() {
+        let mut m = imported();
+        let one = |sql: &str| -> i64 { m.sql().query_row(sql, [], |r| r.get(0)).unwrap() };
+        let (w, lv, t) = (
+            one("SELECT max(id) FROM wall"),
+            one("SELECT min(id) FROM level"),
+            one("SELECT wall_type FROM wall ORDER BY id DESC LIMIT 1"),
+        );
+        assert!(export_ifc(&m).unwrap().contains(&format!("IFCWALL('{WALL}'")));
+        m.delete_wall(w).unwrap();
+        let again = m
+            .add_wall(&WallSpec {
+                a: (50.0, 50.0),
+                b: (54.0, 50.0),
+                level: lv,
+                base_offset: 0.0,
+                height: 3.0,
+                wall_type: t,
+                offset0: None,
+            })
+            .unwrap();
+        assert_eq!(again, w, "the id of the deleted last row is reused");
+        let text = export_ifc(&m).unwrap();
+        assert!(!text.contains(WALL), "the deleted wall's source GlobalId is gone with it");
+        m.undo().unwrap();
+        m.undo().unwrap();
+        let text = export_ifc(&m).unwrap();
+        assert!(text.contains(&format!("IFCWALL('{WALL}'")), "undo brings the source wall back");
     }
 }
