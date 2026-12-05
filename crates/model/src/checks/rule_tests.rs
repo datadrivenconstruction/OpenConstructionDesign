@@ -872,3 +872,25 @@ fn a_cost_group_that_is_not_din_276_blocks_and_a_good_one_passes() {
     b.m.apply_edits(&[set(d2, "344")]).unwrap();
     assert!(b.run("din276").is_empty());
 }
+
+/// A stair whose floor above is not cut away over it runs into that floor; a hole over the whole
+/// stair clears it, and the same stair moved off the hole runs into the floor again.
+#[test]
+fn a_stair_under_an_uncut_floor_is_a_clash() {
+    let mut b = base();
+    let l2 = b.m.add_level("L2", 3.0).unwrap();
+    let stype = b.m.add_slab_type("S", &[LayerSpec { material: "Concrete".into(), thickness: 0.2 }]).unwrap();
+    let outer = vec![(0.0, 0.0), (12.0, 0.0), (12.0, 8.0), (0.0, 8.0)];
+    let hole = vec![(1.0, 1.0), (1.0, 4.0), (9.0, 4.0), (9.0, 1.0)];
+    let slab = b.m.add_slab(&crate::SlabSpec { level: l2, slab_type: stype, offset: 0.0, outer: outer.clone(), holes: vec![] }).unwrap();
+    let stair = b.m.add_stair(&crate::StairSpec::straight(b.level, l2, (2.0, 2.0), 0.0)).unwrap();
+    let found = b.run("clashes");
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert_eq!(found[0].elements, vec![("stair".to_string(), stair), ("slab".to_string(), slab)]);
+    let ms = found[0].measure.unwrap();
+    assert!(ms.value < 2.0 && ms.limit == 2.0, "{ms:?}");
+    b.m.set_slab_boundary(slab, &outer, &[hole]).unwrap();
+    assert!(b.run("clashes").is_empty(), "{:?}", b.run("clashes"));
+    b.m.move_elements(&[crate::Target::Stair(stair)], (0.0, 3.5)).unwrap();
+    assert_eq!(b.run("clashes").len(), 1);
+}
