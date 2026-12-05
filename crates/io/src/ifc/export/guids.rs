@@ -730,4 +730,35 @@ mod tests {
         assert!(!export_ifc(&m).unwrap().contains(&old));
         assert_eq!(wall_id(&m), new, "stable across exports");
     }
+
+    #[test]
+    fn a_new_wall_under_a_deleted_imported_walls_id_never_gets_its_source_global_id() {
+        let mut m = imported();
+        let one = |sql: &str| -> i64 { m.sql().query_row(sql, [], |r| r.get(0)).unwrap() };
+        let (w, lv, t) = (
+            one("SELECT max(id) FROM wall"),
+            one("SELECT min(id) FROM level"),
+            one("SELECT wall_type FROM wall ORDER BY id DESC LIMIT 1"),
+        );
+        assert!(export_ifc(&m).unwrap().contains(&format!("IFCWALL('{WALL}'")));
+        m.delete_wall(w).unwrap();
+        let again = m
+            .add_wall(&WallSpec {
+                a: (50.0, 50.0),
+                b: (54.0, 50.0),
+                level: lv,
+                base_offset: 0.0,
+                height: 3.0,
+                wall_type: t,
+                offset0: None,
+            })
+            .unwrap();
+        assert_eq!(again, w, "the id of the deleted last row is reused");
+        let text = export_ifc(&m).unwrap();
+        assert!(!text.contains(WALL), "the deleted wall's source GlobalId is gone with it");
+        m.undo().unwrap();
+        m.undo().unwrap();
+        let text = export_ifc(&m).unwrap();
+        assert!(text.contains(&format!("IFCWALL('{WALL}'")), "undo brings the source wall back");
+    }
 }
