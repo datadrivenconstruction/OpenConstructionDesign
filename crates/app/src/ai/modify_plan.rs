@@ -157,6 +157,8 @@ pub enum ToolAct {
     },
     /// A type's new name; its instances stay on it.
     RenameType { kind: ddc_model::TypeKind, id: i64, name: String },
+    /// A bSDD class (and property values) on elements, or cleared from them (`bsdd_assign`).
+    Bsdd { targets: Vec<(String, i64)>, edit: super::bsdd_tool::BsddEdit },
 }
 
 /// A resolved step: every value fixed on the copy, so Apply replays exactly the preview.
@@ -199,6 +201,7 @@ pub enum ToolStep {
         driven: ddc_model::Driven,
     },
     RenameType { kind: ddc_model::TypeKind, id: i64, name: String },
+    Bsdd { targets: Vec<(String, i64)>, edit: super::bsdd_tool::BsddEdit },
 }
 
 /// The model target of a plan key; `None` for a category the modify tools do not change.
@@ -562,6 +565,10 @@ pub fn run(m: &mut Model, s: &ToolStep) -> Result<Made, Error> {
         }
         ToolStep::SizeSystem { system, sizes } => {
             m.mep_apply_sizes(*system, sizes)?;
+            Ok(vec![])
+        }
+        ToolStep::Bsdd { targets, edit } => {
+            ddc_model::bsdd::run_with(m, edit.op(targets), None).map_err(|e| Error::Invalid(e.to_string()))?;
             Ok(vec![])
         }
         ToolStep::Mate { a, b } => {
@@ -992,6 +999,23 @@ pub fn compile_tool(
                 cx.declared.insert(("mep_run".to_string(), z.run));
             }
             ToolStep::SizeSystem { system: *system, sizes }
+        }
+        ToolAct::Bsdd { targets, edit } => {
+            ddc_model::bsdd::check(&cx.ed.model, &edit.op(targets)).map_err(|e| {
+                let code = match e.code {
+                    "unknown_uri" | "unknown_element" => ErrorCode::NotFound,
+                    _ => ErrorCode::InvalidArgs,
+                };
+                PlanError(CmdError::wire(code, e.to_string()))
+            })?;
+            if super::bsdd_tool::is_noop(&cx.ed.model, targets, edit) {
+                let why = "nothing to change: every element has that class already".to_string();
+                return Err(PlanError(CmdError::wire(ErrorCode::NoEffect, why)));
+            }
+            for (k, id) in targets {
+                cx.declared.insert((k.clone(), *id));
+            }
+            ToolStep::Bsdd { targets: targets.clone(), edit: edit.clone() }
         }
         ToolAct::Mate { a, b } => {
             cx.ed.model.mate_solve((a.0, &a.1), (b.0, &b.1))?;

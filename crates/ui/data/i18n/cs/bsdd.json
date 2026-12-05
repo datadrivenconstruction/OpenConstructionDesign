@@ -1,0 +1,18 @@
+{
+ "cls.bsdd.title": "buildingSMART Data Dictionary (bSDD)",
+ "cls.bsdd.lead": "Vyhledejte třídu podle slov, vyberte slovník a přiřaďte ji vybraným prvkům. Třída se uloží v prvku a do IFC se zapíše jako odkaz na klasifikaci.",
+ "cls.bsdd.query": "Hledat třídy",
+ "cls.bsdd.all": "Všechny slovníky",
+ "cls.bsdd.in": "Slovník: {d}",
+ "cls.bsdd.search": "Hledat",
+ "cls.bsdd.online": "Hledat i online (službě bSDD se odešle jen hledaný text)",
+ "cls.bsdd.none": "Žádná třída nenalezena. Zkuste jiná slova.",
+ "cls.bsdd.pick": "Kliknutím na třídu ji přiřadíte vybraným prvkům.",
+ "cls.bsdd.pick_none": "Nejprve vyberte prvky a poté klikněte na třídu.",
+ "cls.bsdd.done": "Třída {name} přiřazena prvkům: {n}.",
+ "cls.bsdd.cleared": "Třídy bSDD odebrány z prvků: {n}.",
+ "cls.bsdd.clear": "Odebrat třídy bSDD",
+ "cls.bsdd.online_failed": "Hledání online selhalo ({e}). Zobrazeny jsou přibalené třídy.",
+ "api.cmd.bsdd_search": "Hledat třídy bSDD",
+ "api.cmd.bsdd_assign": "Přiřadit prvkům třídu bSDD"
+}

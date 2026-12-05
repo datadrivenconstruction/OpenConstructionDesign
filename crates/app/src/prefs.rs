@@ -24,6 +24,8 @@ pub struct Prefs {
     pub ai_quick_profile: String,
     /// `ai.generator_tools`: the assistant and the menus reach the project generator. Off by default.
     pub ai_generator_tools: bool,
+    /// Online bSDD lookup (only the search text leaves the machine). Off until the person turns it on.
+    pub bsdd_online: bool,
     pub area_decimals: usize,
     pub volume_decimals: usize,
     /// Inch fraction denominator (2…256).
@@ -181,6 +183,7 @@ impl Default for Prefs {
             ai_profile: String::new(),
             ai_quick_profile: String::new(),
             ai_generator_tools: false,
+            bsdd_online: false,
             area_decimals: AREA_DECIMALS,
             volume_decimals: VOLUME_DECIMALS,
             frac_denominator: units::DEFAULT_FRAC,
@@ -281,6 +284,7 @@ impl Prefs {
                 "ai_profile" => p.ai_profile = v.to_string(),
                 "ai_quick_profile" => p.ai_quick_profile = v.to_string(),
                 "ai.generator_tools" => p.ai_generator_tools = v == "1",
+                "bsdd.online" => p.bsdd_online = v == "1",
                 "area_decimals" => p.area_decimals = v.parse().unwrap_or(p.area_decimals),
                 "frac_denominator" => {
                     p.frac_denominator = units::clamp_frac(v.parse().unwrap_or(0))
@@ -449,12 +453,13 @@ impl Prefs {
             self.layout,
             u8::from(self.first_run_done)
         ) + &format!(
-            "\nai_panel_w={:.0}\nai_panel_open={}\nai_profile={}\nai_quick_profile={}\nai.generator_tools={}\nxlsx_open_after={}\nhint_card={}\n",
+            "\nai_panel_w={:.0}\nai_panel_open={}\nai_profile={}\nai_quick_profile={}\nai.generator_tools={}\nbsdd.online={}\nxlsx_open_after={}\nhint_card={}\n",
             self.ai_panel_w,
             u8::from(self.ai_panel_open),
             self.ai_profile,
             self.ai_quick_profile,
             u8::from(self.ai_generator_tools),
+            u8::from(self.bsdd_online),
             u8::from(self.xlsx_open_after),
             u8::from(self.hint_card)
         ) + &format!(
@@ -532,6 +537,8 @@ look.icons={}
         units::set_small_area_in2(self.small_area_in2);
         crate::snap_refine::set_snap_px(self.snap_px);
         ddc_ai::toolset::set_generator_tools(self.ai_generator_tools);
+        ddc_model::bsdd::set_online(self.bsdd_online);
+        crate::bsdd_online::install();
         ddc_ai::limits::set_default_reach(ddc_ai::limits::Reach::parse(&self.ai_reach).unwrap_or_default());
         ddc_ai::limits::set_overrides(self.ai_limits.iter().map(|(k, v)| (k.as_str(), *v)));
     }
@@ -565,6 +572,7 @@ fn prefs_round_trip_and_clamp() {
         ai_profile: "p2".into(),
         ai_quick_profile: "p3".into(),
         ai_generator_tools: true,
+        bsdd_online: true,
         ai_reach: "large".into(),
         area_decimals: 1,
         volume_decimals: 4,

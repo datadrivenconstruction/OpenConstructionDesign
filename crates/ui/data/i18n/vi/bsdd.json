@@ -1,0 +1,18 @@
+{
+ "cls.bsdd.title": "buildingSMART Data Dictionary (bSDD)",
+ "cls.bsdd.lead": "Tìm lớp theo từ khóa, chọn từ điển và gán cho các phần tử đã chọn. Lớp được lưu trên phần tử và xuất sang IFC dưới dạng tham chiếu phân loại.",
+ "cls.bsdd.query": "Tìm lớp",
+ "cls.bsdd.all": "Tất cả từ điển",
+ "cls.bsdd.in": "Từ điển: {d}",
+ "cls.bsdd.search": "Tìm",
+ "cls.bsdd.online": "Tìm cả trực tuyến (chỉ văn bản tìm kiếm được gửi tới dịch vụ bSDD)",
+ "cls.bsdd.none": "Không tìm thấy lớp nào. Hãy thử từ khác.",
+ "cls.bsdd.pick": "Nhấp vào một lớp để gán cho các phần tử đã chọn.",
+ "cls.bsdd.pick_none": "Hãy chọn phần tử trước, rồi nhấp vào một lớp.",
+ "cls.bsdd.done": "Đã gán lớp {name} cho {n} phần tử.",
+ "cls.bsdd.cleared": "Đã gỡ lớp bSDD khỏi {n} phần tử.",
+ "cls.bsdd.clear": "Gỡ lớp bSDD",
+ "cls.bsdd.online_failed": "Tìm kiếm trực tuyến thất bại ({e}). Đang hiển thị các lớp đi kèm.",
+ "api.cmd.bsdd_search": "Tìm lớp bSDD",
+ "api.cmd.bsdd_assign": "Gán lớp bSDD cho phần tử"
+}

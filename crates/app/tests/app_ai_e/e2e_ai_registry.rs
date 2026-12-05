@@ -340,10 +340,12 @@ fn modify_scenario(id: &str, wall: i64, level: i64) -> Vec<Script> {
         "edit_level" => json!({"level": format!("level:{level}"), "elevation": 0.5}),
         "set_value_source" => json!({"ref": format!("level:{level}"), "name": "elevation",
             "url": "https://example.com/survey.pdf", "page": 3, "quote": "FFL 0.00", "confidence": 0.9}),
+        "bsdd_assign" => json!({"refs": [format!("wall:{wall}")],
+            "uri": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/class/IfcWall"}),
         _ => return vec![],
     };
     let mut a = json!({"title": id, "target": w});
-    if id.ends_with("_level") || id == "set_value_source" {
+    if id.ends_with("_level") || id == "set_value_source" || id == "bsdd_assign" {
         a = json!({"title": id});
     }
     for (k, v) in args.as_object().unwrap() {

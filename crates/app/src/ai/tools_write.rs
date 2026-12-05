@@ -45,6 +45,7 @@ pub const HANDLERS: [(&str, Handler); 63] = [
     ("edit_level", super::modify_cmds::edit_level),
     ("delete_level", super::modify_cmds::delete_level),
     ("set_value_source", super::modify_cmds::set_value_source),
+    ("bsdd_assign", super::bsdd_tool::bsdd_assign),
     ("place_rooms", super::modify_cmds::place_rooms),
     ("author_scene", super::scene_cmd::author_scene),
     ("create_room", super::room_cmd::create_room),

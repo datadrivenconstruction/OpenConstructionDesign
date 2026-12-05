@@ -243,6 +243,8 @@ pub mod ui_err;
 pub mod io_kind;
 pub mod brand;
 pub mod update;
+pub mod bsdd_online;
+pub mod bsdd_ui;
 pub mod ui_kit;
 pub mod xl_text;
 pub mod expr_field;

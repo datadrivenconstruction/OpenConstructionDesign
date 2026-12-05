@@ -1,0 +1,18 @@
+{
+ "cls.bsdd.title": "buildingSMART Data Dictionary (bSDD)",
+ "cls.bsdd.lead": "Hae luokkaa sanoilla, valitse sanakirja ja liitä luokka valittuihin elementteihin. Luokka tallennetaan elementtiin ja kirjoitetaan IFC:hen luokitusviitteenä.",
+ "cls.bsdd.query": "Hae luokkia",
+ "cls.bsdd.all": "Kaikki sanakirjat",
+ "cls.bsdd.in": "Sanakirja: {d}",
+ "cls.bsdd.search": "Hae",
+ "cls.bsdd.online": "Hae myös verkosta (bSDD-palveluun lähetetään vain hakuteksti)",
+ "cls.bsdd.none": "Luokkaa ei löytynyt. Kokeile muita sanoja.",
+ "cls.bsdd.pick": "Napsauta luokkaa liittääksesi sen valittuihin elementteihin.",
+ "cls.bsdd.pick_none": "Valitse ensin elementit ja napsauta sitten luokkaa.",
+ "cls.bsdd.done": "Luokka {name} liitetty {n} elementtiin.",
+ "cls.bsdd.cleared": "bSDD-luokat poistettu {n} elementistä.",
+ "cls.bsdd.clear": "Poista bSDD-luokat",
+ "cls.bsdd.online_failed": "Verkkohaku epäonnistui ({e}). Näytetään mukana tulevat luokat.",
+ "api.cmd.bsdd_search": "Hae bSDD-luokkia",
+ "api.cmd.bsdd_assign": "Liitä elementteihin bSDD-luokka"
+}

@@ -1,0 +1,18 @@
+{
+ "cls.bsdd.title": "buildingSMART Data Dictionary (bSDD)",
+ "cls.bsdd.lead": "Pretražite klasu po riječima, odaberite rječnik i dodijelite je odabranim elementima. Klasa se sprema u element i izvozi u IFC kao referenca na klasifikaciju.",
+ "cls.bsdd.query": "Traži klase",
+ "cls.bsdd.all": "Svi rječnici",
+ "cls.bsdd.in": "Rječnik: {d}",
+ "cls.bsdd.search": "Traži",
+ "cls.bsdd.online": "Traži i na mreži (usluzi bSDD šalje se samo tekst pretrage)",
+ "cls.bsdd.none": "Nema pronađenih klasa. Pokušajte s drugim riječima.",
+ "cls.bsdd.pick": "Kliknite klasu da je dodijelite odabranim elementima.",
+ "cls.bsdd.pick_none": "Prvo odaberite elemente, zatim kliknite klasu.",
+ "cls.bsdd.done": "Klasa {name} dodijeljena je elementima: {n}.",
+ "cls.bsdd.cleared": "bSDD klase uklonjene su s elemenata: {n}.",
+ "cls.bsdd.clear": "Ukloni bSDD klase",
+ "cls.bsdd.online_failed": "Pretraga na mreži nije uspjela ({e}). Prikazane su ugrađene klase.",
+ "api.cmd.bsdd_search": "Traži bSDD klase",
+ "api.cmd.bsdd_assign": "Dodijeli bSDD klasu elementima"
+}

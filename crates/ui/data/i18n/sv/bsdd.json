@@ -1,0 +1,18 @@
+{
+ "cls.bsdd.title": "buildingSMART Data Dictionary (bSDD)",
+ "cls.bsdd.lead": "Sök en klass med ord, välj en ordlista och tilldela den till de markerade elementen. Klassen sparas på elementet och skrivs till IFC som en klassificeringsreferens.",
+ "cls.bsdd.query": "Sök klasser",
+ "cls.bsdd.all": "Alla ordlistor",
+ "cls.bsdd.in": "Ordlista: {d}",
+ "cls.bsdd.search": "Sök",
+ "cls.bsdd.online": "Sök även online (bara söktexten skickas till bSDD-tjänsten)",
+ "cls.bsdd.none": "Ingen klass hittades. Prova andra ord.",
+ "cls.bsdd.pick": "Klicka på en klass för att tilldela den till de markerade elementen.",
+ "cls.bsdd.pick_none": "Markera först element och klicka sedan på en klass.",
+ "cls.bsdd.done": "Klassen {name} tilldelad {n} element.",
+ "cls.bsdd.cleared": "bSDD-klasser borttagna från {n} element.",
+ "cls.bsdd.clear": "Ta bort bSDD-klasser",
+ "cls.bsdd.online_failed": "Onlinesökningen misslyckades ({e}). De medföljande klasserna visas.",
+ "api.cmd.bsdd_search": "Sök bSDD-klasser",
+ "api.cmd.bsdd_assign": "Tilldela element en bSDD-klass"
+}

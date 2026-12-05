@@ -1,0 +1,919 @@
+{
+ "about": "A small bundled subset for offline use. The optional online lookup reaches the rest.",
+ "dictionaries": [
+  {
+   "name": "IFC",
+   "title": "IFC 4.3",
+   "publisher": "buildingSMART International",
+   "version": "4.3",
+   "uri": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3",
+   "classes": [
+    {
+     "uri": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/class/IfcWall",
+     "code": "IfcWall",
+     "name": "Wall",
+     "synonyms": [
+      "partition",
+      "masonry wall",
+      "stud wall",
+      "enclosure"
+     ],
+     "properties": [
+      {
+       "set": "Pset_WallCommon",
+       "name": "Reference",
+       "kind": "text"
+      },
+      {
+       "set": "Pset_WallCommon",
+       "name": "Status",
+       "kind": "text"
+      },
+      {
+       "set": "Pset_WallCommon",
+       "name": "FireRating",
+       "kind": "text"
+      },
+      {
+       "set": "Pset_WallCommon",
+       "name": "AcousticRating",
+       "kind": "text"
+      },
+      {
+       "set": "Pset_WallCommon",
+       "name": "IsExternal",
+       "kind": "bool"
+      },
+      {
+       "set": "Pset_WallCommon",
+       "name": "LoadBearing",
+       "kind": "bool"
+      },
+      {
+       "set": "Pset_WallCommon",
+       "name": "ThermalTransmittance",
+       "kind": "number"
+      },
+      {
+       "set": "Pset_WallCommon",
+       "name": "Combustible",
+       "kind": "bool"
+      }
+     ]
+    },
+    {
+     "uri": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/class/IfcSlab",
+     "code": "IfcSlab",
+     "name": "Slab",
+     "synonyms": [
+      "floor",
+      "floor slab",
+      "deck",
+      "landing",
+      "base slab"
+     ],
+     "properties": [
+      {
+       "set": "Pset_SlabCommon",
+       "name": "Reference",
+       "kind": "text"
+      },
+      {
+       "set": "Pset_SlabCommon",
+       "name": "Status",
+       "kind": "text"
+      },
+      {
+       "set": "Pset_SlabCommon",
+       "name": "FireRating",
+       "kind": "text"
+      },
+      {
+       "set": "Pset_SlabCommon",
+       "name": "AcousticRating",
+       "kind": "text"
+      },
+      {
+       "set": "Pset_SlabCommon",
+       "name": "IsExternal",
+       "kind": "bool"
+      },
+      {
+       "set": "Pset_SlabCommon",
+       "name": "LoadBearing",
+       "kind": "bool"
+      },
+      {
+       "set": "Pset_SlabCommon",
+       "name": "ThermalTransmittance",
+       "kind": "number"
+      }
+     ]
+    },
+    {
+     "uri": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/class/IfcRoof",
+     "code": "IfcRoof",
+     "name": "Roof",
+     "synonyms": [
+      "roofing",
+      "roof slab"
+     ],
+     "properties": [
+      {
+       "set": "Pset_RoofCommon",
+       "name": "Reference",
+       "kind": "text"
+      },
+      {
+       "set": "Pset_RoofCommon",
+       "name": "Status",
+       "kind": "text"
+      },
+      {
+       "set": "Pset_RoofCommon",
+       "name": "FireRating",
+       "kind": "text"
+      },
+      {
+       "set": "Pset_RoofCommon",
+       "name": "AcousticRating",
+       "kind": "text"
+      },
+      {
+       "set": "Pset_RoofCommon",
+       "name": "IsExternal",
+       "kind": "bool"
+      },
+      {
+       "set": "Pset_RoofCommon",
+       "name": "LoadBearing",
+       "kind": "bool"
+      },
+      {
+       "set": "Pset_RoofCommon",
+       "name": "ThermalTransmittance",
+       "kind": "number"
+      }
+     ]
+    },
+    {
+     "uri": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/class/IfcDoor",
+     "code": "IfcDoor",
+     "name": "Door",
+     "synonyms": [
+      "entrance",
+      "gate"
+     ],
+     "properties": [
+      {
+       "set": "Pset_DoorCommon",
+       "name": "Reference",
+       "kind": "text"
+      },
+      {
+       "set": "Pset_DoorCommon",
+       "name": "FireRating",
+       "kind": "text"
+      },
+      {
+       "set": "Pset_DoorCommon",
+       "name": "AcousticRating",
+       "kind": "text"
+      },
+      {
+       "set": "Pset_DoorCommon",
+       "name": "IsExternal",
+       "kind": "bool"
+      },
+      {
+       "set": "Pset_DoorCommon",
+       "name": "SecurityRating",
+       "kind": "text"
+      },
+      {
+       "set": "Pset_DoorCommon",
+       "name": "SelfClosing",
+       "kind": "bool"
+      },
+      {
+       "set": "Pset_DoorCommon",
+       "name": "FireExit",
+       "kind": "bool"
+      }
+     ]
+    },
+    {
+     "uri": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/class/IfcWindow",
+     "code": "IfcWindow",
+     "name": "Window",
+     "synonyms": [
+      "glazing",
+      "skylight"
+     ],
+     "properties": [
+      {
+       "set": "Pset_WindowCommon",
+       "name": "Reference",
+       "kind": "text"
+      },
+      {
+       "set": "Pset_WindowCommon",
+       "name": "FireRating",
+       "kind": "text"
+      },
+      {
+       "set": "Pset_WindowCommon",
+       "name": "AcousticRating",
+       "kind": "text"
+      },
+      {
+       "set": "Pset_WindowCommon",
+       "name": "IsExternal",
+       "kind": "bool"
+      },
+      {
+       "set": "Pset_WindowCommon",
+       "name": "ThermalTransmittance",
+       "kind": "number"
+      },
+      {
+       "set": "Pset_WindowCommon",
+       "name": "GlazingAreaFraction",
+       "kind": "number"
+      }
+     ]
+    },
+    {
+     "uri": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/class/IfcColumn",
+     "code": "IfcColumn",
+     "name": "Column",
+     "synonyms": [
+      "pillar",
+      "post",
+      "stanchion"
+     ],
+     "properties": [
+      {
+       "set": "Pset_ColumnCommon",
+       "name": "Reference",
+       "kind": "text"
+      },
+      {
+       "set": "Pset_ColumnCommon",
+       "name": "Status",
+       "kind": "text"
+      },
+      {
+       "set": "Pset_ColumnCommon",
+       "name": "FireRating",
+       "kind": "text"
+      },
+      {
+       "set": "Pset_ColumnCommon",
+       "name": "AcousticRating",
+       "kind": "text"
+      },
+      {
+       "set": "Pset_ColumnCommon",
+       "name": "IsExternal",
+       "kind": "bool"
+      },
+      {
+       "set": "Pset_ColumnCommon",
+       "name": "LoadBearing",
+       "kind": "bool"
+      }
+     ]
+    },
+    {
+     "uri": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/class/IfcBeam",
+     "code": "IfcBeam",
+     "name": "Beam",
+     "synonyms": [
+      "girder",
+      "joist",
+      "lintel"
+     ],
+     "properties": [
+      {
+       "set": "Pset_BeamCommon",
+       "name": "Reference",
+       "kind": "text"
+      },
+      {
+       "set": "Pset_BeamCommon",
+       "name": "Status",
+       "kind": "text"
+      },
+      {
+       "set": "Pset_BeamCommon",
+       "name": "FireRating",
+       "kind": "text"
+      },
+      {
+       "set": "Pset_BeamCommon",
+       "name": "AcousticRating",
+       "kind": "text"
+      },
+      {
+       "set": "Pset_BeamCommon",
+       "name": "IsExternal",
+       "kind": "bool"
+      },
+      {
+       "set": "Pset_BeamCommon",
+       "name": "LoadBearing",
+       "kind": "bool"
+      }
+     ]
+    },
+    {
+     "uri": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/class/IfcMember",
+     "code": "IfcMember",
+     "name": "Member",
+     "synonyms": [
+      "brace",
+      "strut",
+      "rafter",
+      "purlin"
+     ],
+     "properties": [
+      {
+       "set": "Pset_MemberCommon",
+       "name": "Reference",
+       "kind": "text"
+      },
+      {
+       "set": "Pset_MemberCommon",
+       "name": "Status",
+       "kind": "text"
+      }
+     ]
+    },
+    {
+     "uri": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/class/IfcPlate",
+     "code": "IfcPlate",
+     "name": "Plate",
+     "synonyms": [
+      "sheet",
+      "panel"
+     ],
+     "properties": [
+      {
+       "set": "Pset_PlateCommon",
+       "name": "Reference",
+       "kind": "text"
+      },
+      {
+       "set": "Pset_PlateCommon",
+       "name": "Status",
+       "kind": "text"
+      }
+     ]
+    },
+    {
+     "uri": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/class/IfcStair",
+     "code": "IfcStair",
+     "name": "Stair",
+     "synonyms": [
+      "staircase",
+      "steps"
+     ],
+     "properties": [
+      {
+       "set": "Pset_StairCommon",
+       "name": "Reference",
+       "kind": "text"
+      },
+      {
+       "set": "Pset_StairCommon",
+       "name": "FireRating",
+       "kind": "text"
+      },
+      {
+       "set": "Pset_StairCommon",
+       "name": "RiserHeight",
+       "kind": "number"
+      },
+      {
+       "set": "Pset_StairCommon",
+       "name": "TreadLength",
+       "kind": "number"
+      },
+      {
+       "set": "Pset_StairCommon",
+       "name": "IsExternal",
+       "kind": "bool"
+      }
+     ]
+    },
+    {
+     "uri": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/class/IfcStairFlight",
+     "code": "IfcStairFlight",
+     "name": "Stair flight",
+     "synonyms": [
+      "flight",
+      "run of steps"
+     ],
+     "properties": [
+      {
+       "set": "Pset_StairFlightCommon",
+       "name": "Reference",
+       "kind": "text"
+      },
+      {
+       "set": "Pset_StairFlightCommon",
+       "name": "Status",
+       "kind": "text"
+      }
+     ]
+    },
+    {
+     "uri": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/class/IfcRamp",
+     "code": "IfcRamp",
+     "name": "Ramp",
+     "synonyms": [
+      "slope"
+     ],
+     "properties": [
+      {
+       "set": "Pset_RampCommon",
+       "name": "Reference",
+       "kind": "text"
+      },
+      {
+       "set": "Pset_RampCommon",
+       "name": "Status",
+       "kind": "text"
+      }
+     ]
+    },
+    {
+     "uri": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/class/IfcRailing",
+     "code": "IfcRailing",
+     "name": "Railing",
+     "synonyms": [
+      "balustrade",
+      "handrail",
+      "guardrail"
+     ],
+     "properties": [
+      {
+       "set": "Pset_RailingCommon",
+       "name": "Reference",
+       "kind": "text"
+      },
+      {
+       "set": "Pset_RailingCommon",
+       "name": "Height",
+       "kind": "number"
+      },
+      {
+       "set": "Pset_RailingCommon",
+       "name": "IsExternal",
+       "kind": "bool"
+      }
+     ]
+    },
+    {
+     "uri": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/class/IfcCurtainWall",
+     "code": "IfcCurtainWall",
+     "name": "Curtain wall",
+     "synonyms": [
+      "facade",
+      "glazed wall"
+     ],
+     "properties": [
+      {
+       "set": "Pset_CurtainWallCommon",
+       "name": "Reference",
+       "kind": "text"
+      },
+      {
+       "set": "Pset_CurtainWallCommon",
+       "name": "Status",
+       "kind": "text"
+      }
+     ]
+    },
+    {
+     "uri": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/class/IfcCovering",
+     "code": "IfcCovering",
+     "name": "Covering",
+     "synonyms": [
+      "ceiling",
+      "cladding",
+      "flooring",
+      "finish"
+     ],
+     "properties": [
+      {
+       "set": "Pset_CoveringCommon",
+       "name": "Reference",
+       "kind": "text"
+      },
+      {
+       "set": "Pset_CoveringCommon",
+       "name": "Status",
+       "kind": "text"
+      }
+     ]
+    },
+    {
+     "uri": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/class/IfcFooting",
+     "code": "IfcFooting",
+     "name": "Footing",
+     "synonyms": [
+      "foundation",
+      "pad footing",
+      "strip footing"
+     ],
+     "properties": [
+      {
+       "set": "Pset_FootingCommon",
+       "name": "Reference",
+       "kind": "text"
+      },
+      {
+       "set": "Pset_FootingCommon",
+       "name": "Status",
+       "kind": "text"
+      }
+     ]
+    },
+    {
+     "uri": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/class/IfcPile",
+     "code": "IfcPile",
+     "name": "Pile",
+     "synonyms": [
+      "bored pile",
+      "driven pile"
+     ],
+     "properties": [
+      {
+       "set": "Pset_PileCommon",
+       "name": "Reference",
+       "kind": "text"
+      },
+      {
+       "set": "Pset_PileCommon",
+       "name": "Status",
+       "kind": "text"
+      }
+     ]
+    },
+    {
+     "uri": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/class/IfcSpace",
+     "code": "IfcSpace",
+     "name": "Space",
+     "synonyms": [
+      "room",
+      "zone"
+     ],
+     "properties": [
+      {
+       "set": "Pset_SpaceCommon",
+       "name": "Reference",
+       "kind": "text"
+      },
+      {
+       "set": "Pset_SpaceCommon",
+       "name": "IsExternal",
+       "kind": "bool"
+      },
+      {
+       "set": "Pset_SpaceCommon",
+       "name": "PubliclyAccessible",
+       "kind": "bool"
+      },
+      {
+       "set": "Pset_SpaceCommon",
+       "name": "HandicapAccessible",
+       "kind": "bool"
+      }
+     ]
+    },
+    {
+     "uri": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/class/IfcFurniture",
+     "code": "IfcFurniture",
+     "name": "Furniture",
+     "synonyms": [
+      "furnishing",
+      "desk",
+      "chair",
+      "table",
+      "cabinet"
+     ],
+     "properties": [
+      {
+       "set": "Pset_FurnitureTypeCommon",
+       "name": "Reference",
+       "kind": "text"
+      },
+      {
+       "set": "Pset_FurnitureTypeCommon",
+       "name": "Status",
+       "kind": "text"
+      }
+     ]
+    },
+    {
+     "uri": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/class/IfcPipeSegment",
+     "code": "IfcPipeSegment",
+     "name": "Pipe segment",
+     "synonyms": [
+      "pipe",
+      "pipework"
+     ],
+     "properties": [
+      {
+       "set": "Pset_PipeSegmentTypeCommon",
+       "name": "Reference",
+       "kind": "text"
+      },
+      {
+       "set": "Pset_PipeSegmentTypeCommon",
+       "name": "Status",
+       "kind": "text"
+      }
+     ]
+    },
+    {
+     "uri": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/class/IfcDuctSegment",
+     "code": "IfcDuctSegment",
+     "name": "Duct segment",
+     "synonyms": [
+      "duct",
+      "ductwork"
+     ],
+     "properties": [
+      {
+       "set": "Pset_DuctSegmentTypeCommon",
+       "name": "Reference",
+       "kind": "text"
+      },
+      {
+       "set": "Pset_DuctSegmentTypeCommon",
+       "name": "Status",
+       "kind": "text"
+      }
+     ]
+    },
+    {
+     "uri": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/class/IfcSanitaryTerminal",
+     "code": "IfcSanitaryTerminal",
+     "name": "Sanitary terminal",
+     "synonyms": [
+      "wc",
+      "toilet",
+      "washbasin",
+      "sink",
+      "bath"
+     ],
+     "properties": [
+      {
+       "set": "Pset_SanitaryTerminalTypeCommon",
+       "name": "Reference",
+       "kind": "text"
+      },
+      {
+       "set": "Pset_SanitaryTerminalTypeCommon",
+       "name": "Status",
+       "kind": "text"
+      }
+     ]
+    },
+    {
+     "uri": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/class/IfcLightFixture",
+     "code": "IfcLightFixture",
+     "name": "Light fixture",
+     "synonyms": [
+      "luminaire",
+      "lamp"
+     ],
+     "properties": [
+      {
+       "set": "Pset_LightFixtureTypeCommon",
+       "name": "Reference",
+       "kind": "text"
+      },
+      {
+       "set": "Pset_LightFixtureTypeCommon",
+       "name": "Status",
+       "kind": "text"
+      }
+     ]
+    },
+    {
+     "uri": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3/class/IfcBuildingElementProxy",
+     "code": "IfcBuildingElementProxy",
+     "name": "Building element proxy",
+     "synonyms": [
+      "generic element",
+      "other"
+     ],
+     "properties": [
+      {
+       "set": "Pset_BuildingElementProxyCommon",
+       "name": "Reference",
+       "kind": "text"
+      },
+      {
+       "set": "Pset_BuildingElementProxyCommon",
+       "name": "Status",
+       "kind": "text"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Uniclass",
+   "title": "Uniclass 2015",
+   "publisher": "NBS",
+   "version": "1",
+   "uri": "https://identifier.buildingsmart.org/uri/nbs/uniclass2015/1",
+   "classes": [
+    {
+     "uri": "https://identifier.buildingsmart.org/uri/nbs/uniclass2015/1/class/Ss_20",
+     "code": "Ss_20",
+     "name": "Structural systems",
+     "synonyms": [
+      "structure",
+      "frame"
+     ],
+     "properties": []
+    },
+    {
+     "uri": "https://identifier.buildingsmart.org/uri/nbs/uniclass2015/1/class/Ss_25",
+     "code": "Ss_25",
+     "name": "Wall and barrier systems",
+     "synonyms": [
+      "wall",
+      "partition",
+      "barrier"
+     ],
+     "properties": []
+    },
+    {
+     "uri": "https://identifier.buildingsmart.org/uri/nbs/uniclass2015/1/class/Ss_30",
+     "code": "Ss_30",
+     "name": "Roof, floor and paving systems",
+     "synonyms": [
+      "roof",
+      "floor",
+      "paving",
+      "slab"
+     ],
+     "properties": []
+    },
+    {
+     "uri": "https://identifier.buildingsmart.org/uri/nbs/uniclass2015/1/class/Pr_20",
+     "code": "Pr_20",
+     "name": "Structure and general purpose products",
+     "synonyms": [
+      "structural product",
+      "beam",
+      "column"
+     ],
+     "properties": []
+    },
+    {
+     "uri": "https://identifier.buildingsmart.org/uri/nbs/uniclass2015/1/class/Pr_25",
+     "code": "Pr_25",
+     "name": "Wall and barrier products",
+     "synonyms": [
+      "wall product",
+      "block",
+      "brick",
+      "panel"
+     ],
+     "properties": []
+    },
+    {
+     "uri": "https://identifier.buildingsmart.org/uri/nbs/uniclass2015/1/class/Pr_30",
+     "code": "Pr_30",
+     "name": "Roofing, flooring and paving products",
+     "synonyms": [
+      "roof product",
+      "flooring",
+      "tile"
+     ],
+     "properties": []
+    },
+    {
+     "uri": "https://identifier.buildingsmart.org/uri/nbs/uniclass2015/1/class/Pr_40",
+     "code": "Pr_40",
+     "name": "Signage, fittings, furnishings and equipment products",
+     "synonyms": [
+      "furniture",
+      "fitting",
+      "equipment"
+     ],
+     "properties": []
+    }
+   ]
+  },
+  {
+   "name": "OmniClass",
+   "title": "OmniClass Table 21",
+   "publisher": "CSI",
+   "version": "1",
+   "uri": "https://identifier.buildingsmart.org/uri/csi/omniclass-21/1",
+   "classes": [
+    {
+     "uri": "https://identifier.buildingsmart.org/uri/csi/omniclass-21/1/class/21-01-10-00",
+     "code": "21-01 10 00",
+     "name": "Foundations",
+     "synonyms": [
+      "footing",
+      "pile",
+      "substructure"
+     ],
+     "properties": []
+    },
+    {
+     "uri": "https://identifier.buildingsmart.org/uri/csi/omniclass-21/1/class/21-02-10-00",
+     "code": "21-02 10 00",
+     "name": "Superstructure",
+     "synonyms": [
+      "frame",
+      "structure",
+      "floor",
+      "slab",
+      "column",
+      "beam"
+     ],
+     "properties": []
+    },
+    {
+     "uri": "https://identifier.buildingsmart.org/uri/csi/omniclass-21/1/class/21-02-20-00",
+     "code": "21-02 20 00",
+     "name": "Exterior Vertical Enclosures",
+     "synonyms": [
+      "external wall",
+      "facade",
+      "window",
+      "door",
+      "curtain wall"
+     ],
+     "properties": []
+    },
+    {
+     "uri": "https://identifier.buildingsmart.org/uri/csi/omniclass-21/1/class/21-02-30-00",
+     "code": "21-02 30 00",
+     "name": "Exterior Horizontal Enclosures",
+     "synonyms": [
+      "roof",
+      "roofing"
+     ],
+     "properties": []
+    },
+    {
+     "uri": "https://identifier.buildingsmart.org/uri/csi/omniclass-21/1/class/21-03-10-00",
+     "code": "21-03 10 00",
+     "name": "Interior Construction",
+     "synonyms": [
+      "partition",
+      "interior wall",
+      "interior door"
+     ],
+     "properties": []
+    },
+    {
+     "uri": "https://identifier.buildingsmart.org/uri/csi/omniclass-21/1/class/21-03-20-00",
+     "code": "21-03 20 00",
+     "name": "Interior Finishes",
+     "synonyms": [
+      "ceiling",
+      "flooring",
+      "finish"
+     ],
+     "properties": []
+    },
+    {
+     "uri": "https://identifier.buildingsmart.org/uri/csi/omniclass-21/1/class/21-04-00-00",
+     "code": "21-04 00 00",
+     "name": "Services",
+     "synonyms": [
+      "mep",
+      "hvac",
+      "plumbing",
+      "electrical"
+     ],
+     "properties": []
+    },
+    {
+     "uri": "https://identifier.buildingsmart.org/uri/csi/omniclass-21/1/class/21-05-00-00",
+     "code": "21-05 00 00",
+     "name": "Equipment and Furnishings",
+     "synonyms": [
+      "furniture",
+      "equipment"
+     ],
+     "properties": []
+    }
+   ]
+  }
+ ]
+}

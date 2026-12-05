@@ -1,0 +1,18 @@
+{
+ "cls.bsdd.title": "buildingSMART Data Dictionary (bSDD)",
+ "cls.bsdd.lead": "So'zlar bo'yicha sinfni qidiring, lug'atni tanlang va uni tanlangan elementlarga biriktiring. Sinf elementda saqlanadi va IFC'ga tasnif havolasi sifatida yoziladi.",
+ "cls.bsdd.query": "Sinflarni qidirish",
+ "cls.bsdd.all": "Barcha lug'atlar",
+ "cls.bsdd.in": "Lug'at: {d}",
+ "cls.bsdd.search": "Qidirish",
+ "cls.bsdd.online": "Onlayn ham qidirish (bSDD xizmatiga faqat qidiruv matni yuboriladi)",
+ "cls.bsdd.none": "Sinf topilmadi. Boshqa so'zlarni sinab ko'ring.",
+ "cls.bsdd.pick": "Tanlangan elementlarga biriktirish uchun sinfni bosing.",
+ "cls.bsdd.pick_none": "Avval elementlarni tanlang, keyin sinfni bosing.",
+ "cls.bsdd.done": "{name} sinfi {n} ta elementga biriktirildi.",
+ "cls.bsdd.cleared": "bSDD sinflari {n} ta elementdan olib tashlandi.",
+ "cls.bsdd.clear": "bSDD sinflarini olib tashlash",
+ "cls.bsdd.online_failed": "Onlayn qidiruv muvaffaqiyatsiz tugadi ({e}). Birga kelgan sinflar ko'rsatilmoqda.",
+ "api.cmd.bsdd_search": "bSDD sinflarini qidirish",
+ "api.cmd.bsdd_assign": "Elementlarga bSDD sinfini biriktirish"
+}

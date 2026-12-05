@@ -17,6 +17,7 @@ use ddc_model::{Boundary, Model};
 use super::step::{list, r, real, reals, text, Step};
 
 mod adv;
+mod bsdd;
 pub(super) mod comp_types;
 mod elem_types;
 mod ext_walls;
@@ -1344,6 +1345,7 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
         }
     }
     userprops::write(&mut c, model, [len_u, area_u, vol_u, ang_u], &wall_ext)?;
+    bsdd::write(&mut c, model)?;
     provenance::write(&mut c, model);
     Ok((c.s, c.g))
 }

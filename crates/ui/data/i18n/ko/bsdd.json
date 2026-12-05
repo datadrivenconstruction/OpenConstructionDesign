@@ -1,0 +1,18 @@
+{
+ "cls.bsdd.title": "buildingSMART Data Dictionary (bSDD)",
+ "cls.bsdd.lead": "단어로 클래스를 검색하고 사전을 선택해 선택한 요소에 할당합니다. 클래스는 요소에 저장되며 IFC로 내보낼 때 분류 참조로 기록됩니다.",
+ "cls.bsdd.query": "클래스 검색",
+ "cls.bsdd.all": "모든 사전",
+ "cls.bsdd.in": "사전: {d}",
+ "cls.bsdd.search": "검색",
+ "cls.bsdd.online": "온라인에서도 검색 (bSDD 서비스에는 검색어만 전송됩니다)",
+ "cls.bsdd.none": "클래스를 찾지 못했습니다. 다른 단어를 입력해 보세요.",
+ "cls.bsdd.pick": "클래스를 클릭하면 선택한 요소에 할당됩니다.",
+ "cls.bsdd.pick_none": "먼저 요소를 선택한 다음 클래스를 클릭하세요.",
+ "cls.bsdd.done": "클래스 {name}을(를) 요소 {n}개에 할당했습니다.",
+ "cls.bsdd.cleared": "요소 {n}개에서 bSDD 클래스를 제거했습니다.",
+ "cls.bsdd.clear": "bSDD 클래스 제거",
+ "cls.bsdd.online_failed": "온라인 검색에 실패했습니다({e}). 내장된 클래스를 표시합니다.",
+ "api.cmd.bsdd_search": "bSDD 클래스 검색",
+ "api.cmd.bsdd_assign": "요소에 bSDD 클래스 할당"
+}
