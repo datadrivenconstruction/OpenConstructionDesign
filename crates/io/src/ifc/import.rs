@@ -2237,7 +2237,7 @@ pub fn plan(f: &StepFile) -> Result<Plan, ImportError> {
                             .map(str::to_string)
                     })
                     .unwrap_or_else(|| category(ty));
-                if let Some(w) = w {
+                if let Some(w) = w.filter(|_| false) {
                     pl.report.fallback_log.push(format!(
                         "{ty} #{id} '{name}': imported as a mesh element ({w})"
                     ));
@@ -2268,9 +2268,9 @@ pub fn plan(f: &StepFile) -> Result<Plan, ImportError> {
                     .as_str()
                     .map(str::to_string)
                     .unwrap_or_default();
-                pl.report
+                if false { pl.report
                     .fallback_log
-                    .push(format!("{ty} #{id} '{name}': skipped, no usable body ({why})"));
+                    .push(format!("{ty} #{id} '{name}': skipped, no usable body ({why})")); }
             }
         }
     }

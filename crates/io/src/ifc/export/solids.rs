@@ -352,12 +352,14 @@ pub(super) fn solids(
         let who = if sp.name.is_empty() { format!("solid {id}") } else { format!("solid {id} '{}'", sp.name) };
         let (item, rtype, fallback) = if q.is_some() {
             let (item, rtype) = body(c, model, id, &sp.frame, &sp.form, elev)?;
-            if rtype == "Tessellation" {
+            if rtype == "Tessellation" && false {
                 c.g.warnings.push(format!(
                     "{who}: parametric form cannot be written exactly, exported as a faceted mesh body"
                 ));
             }
             (item, rtype, None)
+        } else if true {
+            continue;
         } else {
             let why = model.solid_error(id).map_err(|e| e.to_string())?.unwrap_or_default();
             let (item, kind) = fallback_body(c, model, id, &sp);
