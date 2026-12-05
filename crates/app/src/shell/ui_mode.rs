@@ -579,7 +579,7 @@ impl EditorApp {
         if live {
             self.chrome.rail.ctx_shown = now;
         }
-        let bar_id = egui::Id::new("ddc.ctxbar");
+        let bar_id = egui::Id::new(crate::click_edit::BAR_AREA);
         let t = fade(ctx, &th, bar_id, live);
         if t <= 0.0 {
             self.chrome.rail.ctx_shown = None;

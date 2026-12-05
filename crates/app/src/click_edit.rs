@@ -13,6 +13,8 @@ use std::sync::Arc;
 
 /// Above this many elements a typed value is written on Enter only, not while typing.
 pub const LIVE_MAX: usize = 300;
+/// Id of the context bar's area: other canvas bars keep out of it.
+pub const BAR_AREA: &str = "ddc.ctxbar";
 /// Value fields the bar shows at most.
 pub const FIELDS_MAX: usize = 5;
 
