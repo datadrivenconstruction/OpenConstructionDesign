@@ -499,7 +499,7 @@ impl Pass<'_> {
                         n += 1;
                         key = format!("type:{}:{class}:{}:{pre}:{n}", self.salt, g.name);
                     }
-                    self.add_type(e, (class, type_class, &pre), &key, &g);
+                    self.add_type(e, (class, type_class, &pre), &key, &g, None);
                     for m in g.members {
                         type_name.insert(m, g.name.clone());
                     }
@@ -615,11 +615,20 @@ impl Pass<'_> {
                 continue;
             }
             let occ = f.type_of(g.members[0]).unwrap_or_default();
-            let std = TYPE_MAP.iter().find(|t| {
-                t.0 == occ && (t.1 == tc || type_class_in(t.1, IfcSchema::Ifc2x3).as_deref() == Some(tc.as_str()))
+            // MEP classes are typed by name and predefined type (see `element_types`)
+            let pre = match f.args(g.members[0]).get(8) {
+                Some(Value::Enum(t)) => format!(".{t}."),
+                _ => ".NOTDEFINED.".to_string(),
+            };
+            let named = NAME_TYPED.iter().find(|t| t.0 == occ && t.1 == tc).map(|t| (t.0, t.1, pre.as_str()));
+            let std = named.or_else(|| {
+                TYPE_MAP
+                    .iter()
+                    .find(|t| t.0 == occ && (t.1 == tc || type_class_in(t.1, IfcSchema::Ifc2x3).as_deref() == Some(tc.as_str())))
+                    .copied()
             });
             match std {
-                Some(&kind) => self.add_type(e, kind, gid, &g, Some(gid)),
+                Some(kind) => self.add_type(e, kind, gid, &g, Some(gid)),
                 None => {
                     let Some(a) = bare_type(&tc, self.schema, gid, &self.own, &k.name) else {
                         continue;
@@ -808,6 +817,9 @@ impl Pass<'_> {
 /// Types (with material layer set and IfcRelDefinesByType) and the missing common sets.
 /// `owner` is the owner history of the entities added (IFC2X3 only).
 pub(super) fn enrich(f: &StepFile, e: &mut Emit, owner: Option<u32>, salt: &str, schema: IfcSchema, kept: &Kept) {
+    // the project's GlobalId survives an import, the model's project_uid does not
+    let project = f.iter().find(|(_, c)| *c == "IFCPROJECT").and_then(|(id, _)| f.str_at(id, 0));
+    let salt = project.filter(|g| crate::ifc::step::is_global_id(g)).unwrap_or(salt);
     let pass = Pass {
         f,
         by: f.by_class(),
