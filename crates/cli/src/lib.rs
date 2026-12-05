@@ -57,7 +57,7 @@ pub fn decode_json_text(b: &[u8]) -> std::io::Result<String> {
 const HELP_HEAD: &str = "\
 ddc <command> [options]     batch work on model files, no window, no GPU
 
-  ddc open <file> --export <ifc|xlsx|estimate|cobie|csv|stl|obj|step|3mf|svg> <out> [--export <fmt> <out> ...]
+  ddc open <file> --export <ifc|xlsx|estimate|cobie|csv|stl|obj|step|3mf|svg|pdf|dwg> <out> [--export <fmt> <out> ...]
       Open a file and write the exports. The input file is never overwritten, and an existing
       output is kept unless --force (alias --overwrite).
       ifc keeps the schema of an IFC input (IFC4X3_ADD2 otherwise); ifc2x3, ifc4 and ifc4x3
@@ -69,8 +69,10 @@ ddc <command> [options]     batch work on model files, no window, no GPU
       faces; millimetres by default (step:m). 3mf checks every body is watertight and takes
       um, mm (default), cm, in, ft or m: 3mf:cm. svg writes every sheet, the first at <out>,
       the others as <out stem>-<sheet number>.svg. pdf writes every sheet as a page of one file.
+      dwg (AC1015) writes every sheet as a layout of one file; the export log lists what
+      was not written or stored approximately.
       --auto-sheets: a model without sheets gets one plan sheet per level (A3, 1:100) in the
-      private copy first, so svg and pdf work on any project. --view plan:<level> writes only
+      private copy first, so svg, pdf and dwg work on any project. --view plan:<level> writes only
       one plan sheet of that level. glb holds the bodies the model itself builds (like stl).
   ddc info <file> [--json]
       Element counts by category, levels and import warnings.
