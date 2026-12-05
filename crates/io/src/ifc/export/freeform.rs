@@ -237,7 +237,8 @@ pub(super) fn freeforms(
     let rows = model.freeforms(Some(level)).map_err(|e| e.to_string())?;
     for (id, sp) in rows {
         let Ok(q) = model.freeform_quantities(id) else {
-            continue; // a patch that does not tessellate is not written
+            c.g.warnings.push(format!("freeform {id} '{}': does not tessellate, not exported", sp.name));
+            continue;
         };
         let tri = tessellated(c, &sp)?;
         let mut reps = vec![];
