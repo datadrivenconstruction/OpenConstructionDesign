@@ -251,8 +251,19 @@ fn not_an_erp_is_a_protocol_error() {
     std::thread::spawn(move || {
         if let Ok((mut s, _)) = listener.accept() {
             use std::io::{Read, Write};
-            let mut b = [0u8; 4096];
-            let _ = s.read(&mut b);
+            // read the whole request first: closing with unread bytes resets the connection,
+            // and the client would see a transport error instead of the missing header
+            let (mut req, mut b) = (Vec::new(), [0u8; 4096]);
+            let head_end = |r: &[u8]| r.windows(4).position(|w| w == b"\r\n\r\n").map(|i| i + 4);
+            while let Ok(n @ 1..) = s.read(&mut b) {
+                req.extend_from_slice(&b[..n]);
+                let Some(h) = head_end(&req) else { continue };
+                let head = String::from_utf8_lossy(&req[..h]).to_ascii_lowercase();
+                let len = head.lines().find_map(|l| l.strip_prefix("content-length:")).and_then(|v| v.trim().parse::<usize>().ok());
+                if req.len() >= h + len.unwrap_or(0) {
+                    break;
+                }
+            }
             let body = r#"{"token":"x"}"#;
             let _ = write!(s, "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len());
         }
