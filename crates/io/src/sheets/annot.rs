@@ -209,6 +209,16 @@ pub(super) fn free_head(
             break;
         }
     }
+    if best.0 > 0.0 && !room {
+        // crowded beside the host: the ring about it, nearest free place, on a leader
+        for m in ring(th * 1.6).into_iter().chain(ring(2.0 * hh)) {
+            let q = [c[0] + m[0], c[1] + m[1]];
+            let k = cost(q) + 0.01 * m[0].hypot(m[1]);
+            if k < best.0 {
+                best = (k, q);
+            }
+        }
+    }
     best.1
 }
 
