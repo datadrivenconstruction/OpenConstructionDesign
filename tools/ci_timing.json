@@ -1,0 +1,189 @@
+{
+ "source": "gate 47493904600, jobs test ddc-app 1/6..6/6",
+ "ddc-app": {
+  "ai_limits_commands": {
+   "s": 3,
+   "tests": 6
+  },
+  "aifam_eval": {
+   "s": 0,
+   "tests": 5
+  },
+  "app_ai_a": {
+   "s": 34,
+   "tests": 6
+  },
+  "app_ai_c": {
+   "s": 319,
+   "tests": 21
+  },
+  "app_ai_d": {
+   "s": 98,
+   "tests": 31
+  },
+  "app_ai_e": {
+   "s": 111,
+   "tests": 49
+  },
+  "app_ai_f": {
+   "s": 54,
+   "tests": 71
+  },
+  "app_ai_g": {
+   "s": 125,
+   "tests": 61
+  },
+  "app_e2e_a": {
+   "s": 37,
+   "tests": 43
+  },
+  "app_e2e_b": {
+   "s": 423,
+   "tests": 62
+  },
+  "app_e2e_c": {
+   "s": 35,
+   "tests": 37
+  },
+  "big_bodies": {
+   "s": 1,
+   "tests": 3
+  },
+  "big_model": {
+   "s": 1,
+   "tests": 2
+  },
+  "big_model_rows": {
+   "s": 0,
+   "tests": 0
+  },
+  "bin:ddc-ai-eval": {
+   "s": 0,
+   "tests": 0
+  },
+  "bin:ddc-app": {
+   "s": 0,
+   "tests": 0
+  },
+  "command_invariants": {
+   "s": 4,
+   "tests": 4
+  },
+  "conn_bench": {
+   "s": 0,
+   "tests": 0
+  },
+  "detail_bench": {
+   "s": 1,
+   "tests": 2
+  },
+  "e2e_ai_checkpoints": {
+   "s": 49,
+   "tests": 5
+  },
+  "e2e_ai_erp_brief": {
+   "s": 0,
+   "tests": 1
+  },
+  "e2e_ai_flow": {
+   "s": 24,
+   "tests": 24
+  },
+  "e2e_ai_invariants": {
+   "s": 25,
+   "tests": 36
+  },
+  "e2e_ai_live": {
+   "s": 0,
+   "tests": 3
+  },
+  "e2e_ai_palette": {
+   "s": 1,
+   "tests": 1
+  },
+  "e2e_ai_project": {
+   "s": 14,
+   "tests": 1
+  },
+  "e2e_ai_script": {
+   "s": 7,
+   "tests": 9
+  },
+  "e2e_ai_stepped": {
+   "s": 1,
+   "tests": 1
+  },
+  "e2e_goal": {
+   "s": 0,
+   "tests": 0
+  },
+  "e2e_ix_scripts": {
+   "s": 6,
+   "tests": 2
+  },
+  "fuzz_units": {
+   "s": 0,
+   "tests": 0
+  },
+  "joints_all": {
+   "s": 2,
+   "tests": 1
+  },
+  "lib:ai": {
+   "s": 479,
+   "tests": 1350
+  },
+  "lib:ai_eval": {
+   "s": 74,
+   "tests": 102
+  },
+  "lib:rest": {
+   "s": 856,
+   "tests": 3692
+  },
+  "lib:shell": {
+   "s": 420,
+   "tests": 1050
+  },
+  "lib:tools": {
+   "s": 141,
+   "tests": 354
+  },
+  "link_erp": {
+   "s": 2,
+   "tests": 3
+  },
+  "link_erp_revisions": {
+   "s": 13,
+   "tests": 1
+  },
+  "link_live": {
+   "s": 0,
+   "tests": 0
+  },
+  "offscreen_3d": {
+   "s": 9,
+   "tests": 1
+  },
+  "qa_app_input": {
+   "s": 1,
+   "tests": 8
+  },
+  "session_teardown": {
+   "s": 1,
+   "tests": 1
+  },
+  "view_only_reads": {
+   "s": 2,
+   "tests": 1
+  },
+  "web_draft": {
+   "s": 21,
+   "tests": 3
+  },
+  "web_draft_undo": {
+   "s": 1,
+   "tests": 1
+  }
+ }
+}
