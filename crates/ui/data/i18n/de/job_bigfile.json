@@ -42,5 +42,7 @@
  "job.dxf.kind.leader": "Hinweislinien",
  "job.dxf.kind.solid": "Volumenkörper",
  "job.dxf.kind.proxy": "Proxy-Objekte",
- "job.dxf.kind.others": "andere Objekte"
+ "job.dxf.kind.others": "andere Objekte",
+ "job.title.export": "Exportieren",
+ "job.stage.ai_tool": "Assistenten-Werkzeug wird ausgeführt"
 }

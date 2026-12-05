@@ -42,5 +42,7 @@
  "job.dxf.kind.leader": "aanwijzers",
  "job.dxf.kind.solid": "volumes",
  "job.dxf.kind.proxy": "proxy-objecten",
- "job.dxf.kind.others": "overige entiteiten"
+ "job.dxf.kind.others": "overige entiteiten",
+ "job.title.export": "Exporteren",
+ "job.stage.ai_tool": "Assistenthulpmiddel wordt uitgevoerd"
 }

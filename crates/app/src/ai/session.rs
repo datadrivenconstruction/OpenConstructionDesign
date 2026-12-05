@@ -601,6 +601,8 @@ pub struct Core {
     pub run_lang: &'static str,
     /// Values the `measure` tool returned this turn, each with its source.
     pub measured: Vec<(f64, &'static str)>,
+    /// The tool call running now, on the reporter the task card reads (`tool_progress`).
+    pub tools_now: super::tool_progress::Slot,
     /// What the person wrote in this chat; quotes are checked against it.
     pub user_words: Vec<String>,
     /// What read tools saw since the last item: it joins the next item of this turn.
@@ -1561,7 +1563,11 @@ impl Core {
             return CmdError::from_text(&format!("unknown tool: {}", name.chars().take(64).collect::<String>())).outcome();
         };
         let can_see = images;
-        match run(self, args, cx) {
+        let ctl = super::tool_progress::begin(&self.tools_now, name);
+        // kernel loops of the tool see a Cancel from the task card
+        let ran = ddc_geom::cancel::scope(&ctl.token(), || run(self, args, cx));
+        super::tool_progress::end(&self.tools_now);
+        match ran {
             Ok(Done { reply, mut images }) => {
                 self.flagged += reply.flagged;
                 let mut text = reply.text;
@@ -2132,6 +2138,7 @@ struct WorkerInit {
     wake: Arc<OnceLock<egui::Context>>,
     /// The copies in memory (stepped session, browser build), not in a temp folder.
     memory: bool,
+    tools_now: super::tool_progress::Slot,
 }
 
 fn open_core(init: WorkerInit) -> Result<(Core, Conversation), AiError> {
@@ -2147,6 +2154,7 @@ fn open_core(init: WorkerInit) -> Result<(Core, Conversation), AiError> {
         live,
         wake,
         memory,
+        tools_now,
     } = init;
     let copies: Box<dyn CopyStore> = if memory {
         Box::new(MemCopies::new(&cfg.session)?)
@@ -2225,6 +2233,7 @@ fn open_core(init: WorkerInit) -> Result<(Core, Conversation), AiError> {
         hist_ask: None,
         run_lang: "the language of the request",
         measured: Vec::new(),
+        tools_now,
         user_words: Vec::new(),
         reads: Default::default(),
         last_mode: None,
@@ -2352,6 +2361,8 @@ pub fn live_policy(ed: &Editor) -> McpPolicy {
 
 /// The UI-side handle. `pump_core` must run once a frame on the thread that owns the live `Editor`.
 pub struct UiSession {
+    /// The worker's tool call running now (`tool_progress`).
+    pub(crate) tools_now: super::tool_progress::Slot,
     /// The worker without a thread (browser build), stepped in `pump_core`.
     stepped: Option<Box<Stepped>>,
     /// The worker's copies are in memory: syncs carry the model's bytes, never a temp file.
@@ -2489,6 +2500,7 @@ impl UiSession {
         let model_name = cfg.profile.model.clone();
         let wake = Arc::new(OnceLock::new());
         let (done_tx, done_rx) = mpsc::channel::<()>();
+        let tools_now = super::tool_progress::Slot::default();
         let init = WorkerInit {
             cfg,
             source,
@@ -2501,6 +2513,7 @@ impl UiSession {
             live: live.clone(),
             wake: wake.clone(),
             memory: stepped,
+            tools_now: tools_now.clone(),
         };
         let (join, stepped_worker) = if stepped {
             // a failed open already sent Failed + Idle; the dropped sender then ends the session
@@ -2523,6 +2536,7 @@ impl UiSession {
             (Some(join), None)
         };
         Ok(UiSession {
+            tools_now,
             stepped: stepped_worker,
             memory: stepped,
             tx: to_tx,
@@ -4000,6 +4014,11 @@ impl ApplyJob {
 
     pub fn put_write(&mut self, w: super::apply_verify::Write<'static>) {
         self.write = Some(w);
+    }
+
+    /// Changes the card counted: what the progress of the write goes by.
+    pub fn rows(&self) -> usize {
+        self.p.scan.total
     }
 }
 
