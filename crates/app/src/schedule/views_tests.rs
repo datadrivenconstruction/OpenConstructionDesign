@@ -1,0 +1,184 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+//! Schedule views: stored, listed, laid out on sheets, deleted with their placements.
+
+use super::*;
+use crate::schedule::ui::View;
+use crate::sheet_view::{self, Payload};
+use ddc_model::SheetDef;
+use ddc_ui::i18n::Lang;
+
+/// The test room: four walls, 6 000 and 4 000 mm long twice.
+fn room() -> Editor {
+    let mut e = Editor::new_in_memory().unwrap();
+    crate::schedule::test_room(&mut e);
+    assert_eq!(e.walls.len(), 4);
+    e
+}
+
+/// The walls tab of the table, long walls first, only walls over 5 m, three columns.
+fn long_walls(e: &Editor) -> MultiDef {
+    let tb = crate::schedule::build_in(e, Cat::Walls, Lang::En);
+    let p = Preset {
+        cat: Cat::Walls,
+        columns: vec!["id".into(), "type".into(), "len".into()],
+        group: vec![],
+        sort: Some(("len".into(), false)),
+        filters: vec![("len".into(), ">5000".into())],
+        subtotals: true,
+    };
+    def_of_preset(&p, &tb, "Long walls")
+}
+
+fn sheet(e: &mut Editor) -> i64 {
+    let id = e.model.add_sheet(&SheetDef::new("A-101", "Schedules")).unwrap();
+    e.reload().unwrap();
+    id
+}
+
+fn places(e: &Editor, s: i64) -> Vec<String> {
+    e.model.schedule_places(s).unwrap().into_iter().map(|p| p.1.schedule).collect()
+}
+
+#[test]
+fn a_table_tab_saved_as_a_view_is_numbered_named_and_one_undo_step() {
+    let mut e = room();
+    let mut v = View::default();
+    v.lang = Lang::En;
+    v.sync(&e);
+    let def = v.tab_def("Walls").expect("the walls tab");
+    assert_eq!(def.cats, vec![Cat::Walls]);
+    assert!(def.columns.len() >= 3, "every shown column: {:?}", def.columns);
+    let u0 = e.undo_len();
+    let a = create(&mut e, def.clone()).unwrap();
+    assert_eq!(e.undo_len(), u0 + 1, "one undo step");
+    assert_eq!((a.id, a.name.as_str()), (1, "Walls"));
+    let b = create(&mut e, def).unwrap();
+    assert_eq!((b.id, b.name.as_str()), (2, "Walls 2"), "a free name, the next number");
+    let keys: Vec<String> = list(&e).iter().map(key).collect();
+    assert_eq!(keys, vec!["sched:1", "sched:2"]);
+    assert_eq!(find(&e, "sched:2").map(|d| d.name), Some("Walls 2".into()));
+    e.undo();
+    assert_eq!(list(&e).len(), 1, "undo takes the second view back");
+}
+
+#[test]
+fn a_view_reopens_in_the_table_as_it_was_stored() {
+    let mut e = room();
+    let d = create(&mut e, long_walls(&e)).unwrap();
+    let p = preset_of_def(&d).expect("one category, plain columns");
+    let mut v = View::default();
+    v.lang = Lang::En;
+    v.apply_preset(&e, &p);
+    v.sync(&e);
+    assert_eq!(v.ord.len(), 2, "the filter of the view: two walls over 5 m");
+    let back = v.tab_def(&d.name).unwrap();
+    assert_eq!(back.columns, d.columns, "the shown columns");
+    assert_eq!((back.sort, back.filters, back.totals), (d.sort.clone(), d.filters.clone(), d.totals));
+    // several categories or a formula column: the project schedules window, not the table
+    let mut multi_cat = d.clone();
+    multi_cat.cats.push(Cat::Doors);
+    assert!(preset_of_def(&multi_cat).is_none());
+    let mut with_formula = d;
+    with_formula.columns.push(ColSpec::Formula { name: "Twice".into(), expr: "len * 2".into() });
+    assert!(preset_of_def(&with_formula).is_none());
+}
+
+#[test]
+fn a_view_on_a_sheet_draws_its_columns_filter_sort_and_total() {
+    let mut e = room();
+    let d = create(&mut e, long_walls(&e)).unwrap();
+    let t = sheet_view::schedule_table(&e, &key(&d)).expect("a view key is a sheet table");
+    assert_eq!(t.title, "Long walls");
+    assert_eq!(t.header.len(), 3, "no category column on a one-category view: {:?}", t.header);
+    assert_eq!(t.rows.len(), 3, "two walls and the total: {:?}", t.rows);
+    let len = |r: &Vec<String>| r[2].replace(|c: char| !c.is_ascii_digit(), "");
+    assert_eq!(len(&t.rows[0]), "6000");
+    assert_eq!(len(&t.rows[2]), "12000", "the total of the shown rows");
+    assert_eq!(sheet_view::item_title(&e, &key(&d), false), "Long walls");
+    assert!(sheet_view::schedule_table(&e, "sched:9").is_none(), "a deleted view draws nothing");
+}
+
+#[test]
+fn a_view_placed_on_a_sheet_and_deleted_takes_its_placements_in_one_step() {
+    let mut e = room();
+    let d = create(&mut e, long_walls(&e)).unwrap();
+    let s = sheet(&mut e);
+    sheet_view::place(&mut e, s, &Payload::Schedule(key(&d)), (100.0, 100.0), 0.0).unwrap();
+    sheet_view::place(&mut e, s, &Payload::Schedule("walls".into()), (200.0, 100.0), 0.0).unwrap();
+    assert_eq!(places(&e, s), vec!["sched:1", "walls"]);
+    let u0 = e.undo_len();
+    assert_eq!(remove(&mut e, "sched:1").unwrap(), "Long walls");
+    assert_eq!(e.undo_len(), u0 + 1, "the view and its placement go in one step");
+    assert!(list(&e).is_empty());
+    assert_eq!(places(&e, s), vec!["walls"], "the category schedule stays");
+    e.undo();
+    assert_eq!(list(&e).len(), 1);
+    assert_eq!(places(&e, s), vec!["sched:1", "walls"]);
+    assert!(remove(&mut e, "sched:7").is_err(), "an unknown view is refused");
+}
+
+#[test]
+fn a_view_stored_without_a_number_gets_one_when_placed() {
+    let mut e = room();
+    let mut d = long_walls(&e);
+    d.name = "Old".into();
+    multi::save(&mut e, std::slice::from_ref(&d)).unwrap();
+    let k = key(&list(&e)[0]);
+    assert_eq!(k, "sched:n:Old");
+    let s = sheet(&mut e);
+    let u0 = e.undo_len();
+    sheet_view::place(&mut e, s, &Payload::Schedule(k), (100.0, 100.0), 0.0).unwrap();
+    assert_eq!(e.undo_len(), u0 + 1, "number and placement in one step");
+    assert_eq!(list(&e)[0].id, 1);
+    assert_eq!(places(&e, s), vec!["sched:1"]);
+    assert_eq!(sheet_view::item_title(&e, "sched:1", false), "Old");
+}
+
+#[test]
+fn updating_a_view_keeps_its_name_and_number() {
+    let mut e = room();
+    let d = create(&mut e, long_walls(&e)).unwrap();
+    let mut changed = d.clone();
+    changed.name = "ignored".into();
+    changed.sort = Some(("len".into(), true));
+    let (k, wrote) = update(&mut e, &key(&d), &changed).unwrap();
+    assert!(wrote);
+    assert_eq!(k, "sched:1");
+    let now = find(&e, &k).unwrap();
+    assert_eq!((now.name.as_str(), now.sort.clone()), ("Long walls", Some(("len".into(), true))));
+    assert!(!update(&mut e, &k, &changed).unwrap().1, "the same layout writes nothing");
+}
+
+#[test]
+fn free_names_and_keys() {
+    let d = |id: u32, n: &str| MultiDef { id, name: n.into(), ..Default::default() };
+    let defs = vec![d(3, "Doors"), d(0, "Doors 2"), d(1, "Rooms")];
+    assert_eq!(free_name(&defs, "Doors"), "Doors 3");
+    assert_eq!(free_name(&defs, " Walls "), "Walls");
+    assert_eq!(next_id(&defs), 4);
+    assert_eq!(find_key(&defs, "sched:3").map(|x| x.name.as_str()), Some("Doors"));
+    assert_eq!(find_key(&defs, "sched:n:Doors 2").map(|x| x.id), Some(0));
+    assert!(find_key(&defs, "sched:0").is_none());
+    assert!(find_key(&defs, "walls").is_none());
+}
+
+/// The table's headers are in the interface language, not English beside German tabs.
+#[test]
+fn table_headers_follow_the_interface_language() {
+    let e = room();
+    for lang in [Lang::De, Lang::Es, Lang::Ar, Lang::Ja] {
+        let mut v = View::default();
+        v.lang = lang;
+        v.sync(&e);
+        let tb = v.table.as_ref().unwrap();
+        let ty = tb.cols.iter().find(|c| c.key == "type").unwrap();
+        let want = crate::schedule::tl(lang, "sched.col.type");
+        assert_eq!(ty.title, want, "{lang:?}");
+        assert_ne!(ty.title, crate::schedule::tl(Lang::En, "sched.col.type"), "{lang:?} has its own word");
+    }
+    // the sheet's "place" list names the category schedules in the interface language too
+    let de = crate::with_test_locale(Lang::De, || sheet_view::item_title(&e, "walls", false));
+    assert_eq!(de, Cat::Walls.title_in(Lang::De));
+    assert_ne!(de, Cat::Walls.title_in(Lang::En));
+}

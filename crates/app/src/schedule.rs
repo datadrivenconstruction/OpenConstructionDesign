@@ -10,6 +10,7 @@ pub mod group;
 pub mod multi;
 pub mod multi_ui;
 pub mod ui;
+pub mod views;
 pub mod xlsx_in;
 
 use crate::editor::cw::{panel_kind_parse, panel_label_in, PANEL_KINDS};

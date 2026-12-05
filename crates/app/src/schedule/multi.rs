@@ -11,7 +11,9 @@ use super::ui::preset::{Laid, Preset};
 use super::xlsx_in::{self, Plan};
 use super::{extra, fmt, formula, header, tl, Cat, Col, Edit, Kind, Row, Table, Val};
 use crate::editor::Editor;
+use crate::doc_lang::AsLang;
 use crate::units::Units;
+use ddc_ui::i18n::Lang;
 use ddc_io::xlsx::{SheetCell, TableCell as C, TableLine as L};
 use serde_json::{json, Value as J};
 use std::collections::HashMap;
@@ -29,6 +31,8 @@ pub enum ColSpec {
 
 #[derive(Clone, Debug, PartialEq, Default)]
 pub struct MultiDef {
+    /// Stable number of a schedule view (sheets place it by this); 0: never given one.
+    pub id: u32,
     pub name: String,
     pub cats: Vec<Cat>,
     pub columns: Vec<ColSpec>,
@@ -56,7 +60,7 @@ impl MultiDef {
                 ColSpec::Formula { name, expr } => json!({ "name": name, "formula": expr }),
             })
             .collect();
-        json!({
+        let mut j = json!({
             "name": self.name,
             "cats": self.cats.iter().map(|c| c.key()).collect::<Vec<_>>(),
             "columns": cols,
@@ -64,12 +68,17 @@ impl MultiDef {
             "sort": self.sort.as_ref().map(|(k, a)| json!({ "col": k, "asc": a })),
             "group": self.group,
             "totals": self.totals,
-        })
+        });
+        if self.id != 0 {
+            j["id"] = json!(self.id);
+        }
+        j
     }
 
     pub fn from_json(j: &J) -> Result<MultiDef, String> {
         let text = |v: &J| v.as_str().map(str::to_string);
         let mut d = MultiDef {
+            id: j["id"].as_u64().and_then(|n| u32::try_from(n).ok()).unwrap_or(0),
             name: text(&j["name"]).unwrap_or_default(),
             ..Default::default()
         };
@@ -287,7 +296,7 @@ fn included(
     cats: &[Cat],
     origin: &[(usize, usize)],
     def: &MultiDef,
-    ru: bool,
+    lang: Lang,
     u: Units,
 ) -> Vec<bool> {
     let mut inc = vec![true; origin.len()];
@@ -301,7 +310,7 @@ fn included(
         };
         for (on, &(p, i)) in inc.iter_mut().zip(origin) {
             let v = if key == "cat" {
-                Val::T(cats[p].title_in(ru))
+                Val::T(cats[p].title_in(lang))
             } else {
                 match parts[p].cols.iter().position(|c| c.key == *key) {
                     Some(j) => parts[p].rows[i].vals[j].clone(),
@@ -314,7 +323,16 @@ fn included(
     inc
 }
 
-pub fn build(ed: &Editor, def: &MultiDef, ru: bool) -> Multi {
+pub fn build(ed: &Editor, def: &MultiDef, ru: impl AsLang) -> Multi {
+    build_def(ed, def, ru.lang(), false)
+}
+
+/// Same, with the rows a sheet carries: rooms, doors and windows of every level.
+pub fn build_building(ed: &Editor, def: &MultiDef, lang: Lang) -> Multi {
+    build_def(ed, def, lang, true)
+}
+
+fn build_def(ed: &Editor, def: &MultiDef, lang: Lang, building: bool) -> Multi {
     let u = ed.tool.units;
     let mut cats: Vec<Cat> = vec![];
     for &c in &def.cats {
@@ -322,10 +340,10 @@ pub fn build(ed: &Editor, def: &MultiDef, ru: bool) -> Multi {
             cats.push(c);
         }
     }
-    let parts: Vec<Table> = cats.iter().map(|&c| super::build_in(ed, c, ru)).collect();
+    let parts: Vec<Table> = cats.iter().map(|&c| super::build_scoped(ed, c, lang, building)).collect();
     let mut cols = vec![super::col(
         "cat",
-        tl(ru, "schm.col.cat"),
+        tl(lang, "schm.col.cat"),
         Kind::Text,
         Edit::No,
     )];
@@ -346,11 +364,11 @@ pub fn build(ed: &Editor, def: &MultiDef, ru: bool) -> Multi {
                 sel: r.sel.clone(),
                 id: r.id,
                 sub: r.sub,
-                vals: vec![Val::T(cats[p].title_in(ru))],
+                vals: vec![Val::T(cats[p].title_in(lang))],
             });
         }
     }
-    let inc = included(&parts, &cats, &origin, def, ru, u);
+    let inc = included(&parts, &cats, &origin, def, lang, u);
     let mut colmap: Vec<Vec<Option<usize>>> = vec![vec![None]; parts.len()];
     let mut notes = vec![];
     let mut nf = 0;
@@ -364,7 +382,7 @@ pub fn build(ed: &Editor, def: &MultiDef, ru: bool) -> Multi {
                     .iter()
                     .find_map(|t| t.cols.iter().find(|c| c.key == *key));
                 let Some(proto) = found else {
-                    notes.push(crate::tr_lang(ru, "schm.unknown_col", &[("k", key)]));
+                    notes.push(crate::tr_in(lang, "schm.unknown_col", &[("k", key)]));
                     continue;
                 };
                 cols.push(proto.clone());
@@ -400,8 +418,8 @@ pub fn build(ed: &Editor, def: &MultiDef, ru: bool) -> Multi {
                         cols.push(super::col(key, title, kind, Edit::No));
                     }
                     Err(m) => {
-                        notes.push(crate::tr_lang(
-                            ru,
+                        notes.push(crate::tr_in(
+                            lang,
                             "schm.bad_formula",
                             &[("n", &title), ("e", &m)],
                         ));
@@ -423,18 +441,18 @@ pub fn build(ed: &Editor, def: &MultiDef, ru: bool) -> Multi {
         .chain(def.sort.iter().map(|s| &s.0));
     for k in used {
         if !known(k) {
-            notes.push(crate::tr_lang(ru, "schm.unknown_col", &[("k", k)]));
+            notes.push(crate::tr_in(lang, "schm.unknown_col", &[("k", k)]));
         }
     }
     if used_agg && def.filters.iter().any(|f| f.0.starts_with("f:")) {
-        notes.push(crate::tr_lang(ru, "schm.filter_after_agg", &[]));
+        notes.push(crate::tr_in(lang, "schm.filter_after_agg", &[]));
     }
     // two columns under one header cannot be told apart in the book
     let heads: Vec<String> = cols.iter().map(|c| header(c, u).to_lowercase()).collect();
     for (j, h) in heads.iter().enumerate() {
         if heads[..j].contains(h) {
-            notes.push(crate::tr_lang(
-                ru,
+            notes.push(crate::tr_in(
+                lang,
                 "schm.dup_header",
                 &[("h", &header(&cols[j], u))],
             ));

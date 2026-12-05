@@ -24,6 +24,8 @@ mod app2_fx;
 #[cfg(test)]
 mod btn_fix_tests;
 #[cfg(test)]
+mod sched_view_tests;
+#[cfg(test)]
 mod known_gaps;
 #[cfg(test)]
 mod label_coverage;

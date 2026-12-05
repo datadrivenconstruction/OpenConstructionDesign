@@ -1847,9 +1847,10 @@ impl PanelUi {
                 }
             }
             Action::OpenSchedule(i) => {
+                // the same path as the table's "save as schedule": a view in the browser
                 if let Some(Entry::Schedule { made, .. }) = self.log.get(i) {
-                    app.table.apply_preset(&app.ed, &made.preset);
-                    app.set_layout("data");
+                    let (p, title) = (made.preset.clone(), made.title.clone());
+                    app.open_preset_view(&p, &title);
                 }
             }
             Action::ExportSchedule(i) => {
