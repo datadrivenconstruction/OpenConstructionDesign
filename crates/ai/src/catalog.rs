@@ -557,6 +557,22 @@ fn dset_fields() -> Vec<(&'static str, Schema)> {
             )),
         ),
         (
+            "pens",
+            opt(desc(
+                "Line weights of the sheets: a pen set of the project or of pen_set, or iso, or gost; \
+                 empty: the title block's own; default pen_set's name, else the title block's own",
+                str_max(64),
+            )),
+        ),
+        (
+            "pen_set",
+            opt(desc(
+                "An own pen set (line-weight table) saved in the project before the sheets are drawn, \
+                 replacing the set of the same name",
+                pen_set_schema(),
+            )),
+        ),
+        (
             "language",
             words_lang("Locale of the words on the sheets"),
         ),
@@ -574,6 +590,34 @@ fn dset_fields() -> Vec<(&'static str, Schema)> {
             )),
         ),
     ]
+}
+
+/// An own pen set: rows from fine to coarse scales, weights and text heights in paper mm.
+fn pen_set_schema() -> Schema {
+    let w = |d: &'static str| desc(d, num());
+    let row = obj(vec![
+        (
+            "max",
+            opt(desc(
+                "Coarsest scale denominator of the row (100: up to 1:100); left out on the last row \
+                 only, which takes every coarser scale",
+                num(),
+            )),
+        ),
+        ("cut", w("Cut lines, paper mm 0.05..5")),
+        ("outline", w("Visible outlines, paper mm 0.05..5")),
+        ("thin", w("Thin lines, paper mm 0.05..5")),
+        ("hatch", w("Hatching, paper mm 0.05..5")),
+        ("dim", w("Dimension lines, paper mm 0.05..5")),
+        ("tag", w("Tag text height, paper mm 1..20")),
+        ("dim_text", w("Dimension text height, paper mm 1..20")),
+        ("grid_text", w("Grid bubble text height, paper mm 1..20")),
+    ]);
+    obj(vec![
+        ("name", desc("Name of the set, not iso or gost", str_max(64))),
+        ("base", desc("Built-in profile the set starts from", enum_(&["gost", "iso"]))),
+        ("rows", desc("Scale rows from fine to coarse, max ascending", arr_max(row, 12))),
+    ])
 }
 
 /// A UI locale for the words a tool writes; left out, the person's interface language.
@@ -2528,7 +2572,7 @@ static CATALOG: &[ToolSpec] = &[
          first sheet. Running it again updates the same sheets. After Apply, open each sheet with render_sheet and fix what is cut, overlapping or empty.",
         create_drawing_set,
     )
-    .at_version(3),
+    .at_version(4),
     propose(
         "deliver_project",
         "Plan: a building from a brief through to files, in one call. Drafts the project as \
@@ -2538,7 +2582,7 @@ static CATALOG: &[ToolSpec] = &[
          drawings or files of a new building.",
         deliver_project,
     )
-    .at_version(6),
+    .at_version(7),
     propose("place_fixtures", "Plan: place fixtures and devices from the library (WC, Washbasin, Bathtub, Sink, Radiator, Supply Diffuser, Exhaust Grille, Ceiling Light, Socket Outlet, Light Switch, Distribution Board, Air Handling Unit) with their connectors. Replies with the new comp refs.", place_fixtures),
     propose("route_mep", "Plan: route a whole network from a source to target connectors. The router keeps clear of structure and other runs, cuts sleeves and slab holes, gives drains their fall, sizes every piece by flow and adds the fittings. Replies with the metrics of three variants. State the intent: never hand-place points. Air ducts: friction_pa_m sizes by equal friction and the metrics carry the critical path loss.", route_mep).at_version(3),
     propose("supply_fixtures", "Plan: cold water, hot water and waste from a riser group to every plumbing fixture of a level or room, as one item.", supply_fixtures),

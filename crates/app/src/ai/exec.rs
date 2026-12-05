@@ -170,6 +170,8 @@ pub enum ModelStep {
     DrawingTags(Vec<i64>, ddc_model::MarkPrefix),
     /// Sheets of a drawing set, updated in place on a second run.
     DrawingSet(Box<ddc_model::DsetPlan>),
+    /// An own pen set saved by name before the sheets that draw with it.
+    PenSet(Box<ddc_io::sheets::PenSet>),
     /// A ribbon modify, level or room tool (`modify_plan`); `expect`: the rows it created.
     Tool {
         step: super::modify_plan::ToolStep,
@@ -502,6 +504,10 @@ fn run(m: &mut Model, s: &ModelStep) -> Result<Vec<i64>, Error> {
         }
         ModelStep::DrawingSet(p) => {
             m.apply_drawing_set(p)?;
+            vec![]
+        }
+        ModelStep::PenSet(p) => {
+            ddc_io::sheets::put_pen_set(m, p).map_err(|e| Error::Invalid(e.0))?;
             vec![]
         }
         ModelStep::Tool { step, .. } => {
