@@ -1,0 +1,40 @@
+name: rtl-wizard-shots
+on:
+  push:
+    branches: [pick/rtl-wizard-shots]
+permissions:
+  contents: read
+env:
+  CARGO_INCREMENTAL: "0"
+  CARGO_PROFILE_DEV_DEBUG: "0"
+  RUST_TOOLCHAIN: "1.95.0"
+jobs:
+  shots:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+      - shell: bash
+        run: rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal && rustup default "$RUST_TOOLCHAIN"
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: ai-chat-shots
+          save-always: true
+      - shell: bash
+        run: cargo build -p ddc-app --locked 2>&1 | tail -40; test -f target/debug/ddc-app.exe
+      - shell: bash
+        run: |
+          mkdir -p shots
+          for l in en ar; do for w in 1280x800 700x800; do for t in light dark; do
+            n="strip-$l-$w-$t"; f="shots/$n.txt"
+            printf 'size %s\nlang %s\ntheme %s\nai-demo empty\nai-mode build\nframes 10\nshot %s.png\n' "$w" "$l" "$t" "$n" > "$f"
+            rm -rf "$PWD/ad"; mkdir -p "$PWD/ad/ddc-editor"
+            APPDATA="$(cygpath -w "$PWD/ad")" timeout 180 target/debug/ddc-app.exe --ui-shot "$f" --no-recovery > "shots/$n.log" 2>&1 || echo "failed $n"
+          done; done; done
+          ls shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shots
+          path: shots/
