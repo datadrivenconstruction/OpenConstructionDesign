@@ -1088,6 +1088,7 @@ fn agent_facts(ed: &Editor, n: usize) -> Facts {
         rev: 1,
         ops,
         plan: plan(ed, n, false, false),
+        history: None,
     };
     Facts { agents: vec![Arc::new(d)], agent_ready: true, ..Facts::default() }
 }

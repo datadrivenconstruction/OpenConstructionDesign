@@ -250,6 +250,32 @@ fn a_pipe_slope_is_percent_also_when_its_system_kind_is_unknown() {
 }
 
 #[test]
+fn a_run_length_is_typed_like_any_row_and_is_one_undo_step() {
+    let mut fx = fixture();
+    let (id, m) = (fx.ids["mep_run"], &mut fx.ed.model);
+    let len = |m: &ddc_model::Model| ddc_model::run_axis_length(&m.mep_run(id).unwrap());
+    let was = len(m);
+    set(m, "mep_run", id, "mep.row.length", "8 m").unwrap();
+    assert!((len(m) - 8.0).abs() < 1e-6, "{}", len(m));
+    m.undo().unwrap();
+    assert!((len(m) - was).abs() < 1e-9);
+}
+
+#[test]
+fn a_run_end_leg_is_turned_by_a_typed_angle_and_one_undo_step() {
+    let mut fx = fixture();
+    let (id, m) = (fx.ids["mep_run"], &mut fx.ed.model);
+    let was = m.mep_run(id).unwrap();
+    let before = ddc_model::end_heading(&was, false).expect("a run with a plan direction");
+    set(m, "mep_run", id, "mep.row.angle", &format!("{}", before.to_degrees() + 90.0)).unwrap();
+    let turned = ddc_model::end_heading(&m.mep_run(id).unwrap(), false).unwrap();
+    let d = (turned - before - std::f64::consts::FRAC_PI_2).rem_euclid(std::f64::consts::TAU);
+    assert!(d < 1e-6 || (std::f64::consts::TAU - d) < 1e-6, "{turned} vs {before}");
+    m.undo().unwrap();
+    assert_eq!(m.mep_run(id).unwrap().points, was.points);
+}
+
+#[test]
 fn a_stair_material_changes_alone() {
     let mut fx = fixture();
     let (id, ed) = (fx.ids["stair"], &mut fx.ed);

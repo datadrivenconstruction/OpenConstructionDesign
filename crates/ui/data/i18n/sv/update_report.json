@@ -1,6 +1,5 @@
 {
  "update_check.up.idle.title": "Sök efter uppdateringar",
- "update_check.up.idle.body": "Kontrollera om en nyare version finns. Kontrollen skickar bara versionen, systemet och installationstypen.",
  "update_check.up.checking.title": "Söker efter uppdateringar",
  "update_check.up.checking.body": "Det tar några sekunder.",
  "update_check.up.current.title": "Du har den senaste versionen ({v})",

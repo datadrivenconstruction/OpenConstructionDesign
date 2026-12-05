@@ -1,7 +1,6 @@
 {
  "cmd.help.check_update": "Frissítések keresése",
  "update_check.title": "Frissítés-ellenőrzés",
- "update_check.desc": "Alapértelmezetten kikapcsolva. Csak a verziót, az operációs rendszert, az architektúrát és a telepítés típusát küldi el a szerverünkre. Soha nem tölt le és nem telepít semmit.",
  "update_check.freq.startup": "Indításkor",
  "update_check.freq.daily": "Naponta",
  "update_check.freq.weekly": "Hetente",

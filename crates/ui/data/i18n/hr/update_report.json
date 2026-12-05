@@ -1,6 +1,5 @@
 {
  "update_check.up.idle.title": "Provjeri ažuriranja",
- "update_check.up.idle.body": "Provjerite postoji li novija verzija. Provjera šalje samo verziju, sustav i vrstu instalacije.",
  "update_check.up.checking.title": "Provjera ažuriranja",
  "update_check.up.checking.body": "Ovo traje nekoliko sekundi.",
  "update_check.up.current.title": "Imate najnoviju verziju ({v})",

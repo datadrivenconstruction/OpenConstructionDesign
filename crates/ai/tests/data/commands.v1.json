@@ -9654,6 +9654,234 @@
     },
     {
       "destructive": false,
+      "id": "history_recent",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "limit": {
+            "description": "How many of the newest steps, default 10",
+            "maximum": 50,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "kind": "query",
+      "read_only": true,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "The newest steps of the undo log, newest first: step number, who made it (assistant or person), what it was, and which one undo_step may take back next. The model is not changed.",
+      "surface": "all",
+      "text": "api.cmd.history_recent",
+      "version": 1
+    },
+    {
+      "destructive": true,
+      "id": "undo_step",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "person_step": {
+            "description": "true: take back a step the person made by hand; the reply says whose step it was. Default false: such a step is refused and named",
+            "type": "boolean"
+          },
+          "step": {
+            "description": "The step number from history_recent; only the newest live step can be taken back",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "step"
+        ],
+        "type": "object"
+      },
+      "kind": "edit",
+      "read_only": false,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Plan: take back the newest step of the undo log. By default only a step the assistant applied; a step the person made by hand is refused and named unless person_step is true, and the reply says whose step it was. An external agent's undo waits in its draft for the person's Apply.",
+      "surface": "all",
+      "text": "api.cmd.undo_step",
+      "version": 1
+    },
+    {
+      "destructive": true,
+      "id": "redo_step",
+      "input": {
+        "additionalProperties": false,
+        "properties": {},
+        "required": [],
+        "type": "object"
+      },
+      "kind": "edit",
+      "read_only": false,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Plan: bring back the step the last undo_step took back, while nothing else was done since. An external agent's redo waits in its draft for the person's Apply; a run on a file has no redo.",
+      "surface": "all",
+      "text": "api.cmd.redo_step",
+      "version": 1
+    },
+    {
+      "destructive": false,
       "id": "show_elements",
       "input": {
         "additionalProperties": false,
@@ -15203,8 +15431,15 @@
       "input": {
         "additionalProperties": false,
         "properties": {
+          "driven": {
+            "enum": [
+              "change_param",
+              "fix_number"
+            ],
+            "type": "string"
+          },
           "name": {
-            "description": "Parameter name exactly as elem_describe lists it",
+            "description": "Parameter name exactly as elem_describe lists it, or a part size such as Top z[1]",
             "maxLength": 120,
             "type": "string"
           },
@@ -15222,6 +15457,7 @@
             "enum": [
               "auto",
               "all",
+              "this_type",
               "new_type"
             ],
             "type": "string"
@@ -15346,10 +15582,10 @@
           }
         ]
       },
-      "summary": "Plan: set one parameter of one element of any kind, by its name from elem_describe, to a value in the listed unit. A type value that other elements share needs the person's choice: scope all changes every element of the type, scope new_type with new_type_name moves only this element to a copy of its type first. A formula or column value is refused with the reason.",
+      "summary": "Plan: set one parameter of one element of any kind, by its name from elem_describe, to a value in the listed unit. A type value that other elements share needs the person's choice: scope all changes every element of the type, scope new_type with new_type_name moves only this element to a copy of its type first. A formula or column value is refused with the reason. A size of a family part is named by solid, clause and 0-based argument (Top z[1]); its questions go to the person: scope all, this_type or new_type, and driven for a formula size (change_param keeps it, fix_number puts the number).",
       "surface": "all",
       "text": "api.cmd.elem_set",
-      "version": 2
+      "version": 3
     },
     {
       "destructive": true,

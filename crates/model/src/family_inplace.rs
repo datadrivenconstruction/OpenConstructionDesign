@@ -10,6 +10,7 @@ use ddc_geom::component::Family;
 
 use crate::components::CompSpec;
 use crate::family_capture::{fam_err, Frame};
+use crate::family_part::PartScope;
 use crate::{Error, Model};
 
 /// Tables whose new rows become parts of the family on finish.
@@ -109,11 +110,44 @@ impl Model {
     /// Finishes editing in place: the parts become the family content, every instance of the
     /// family is rebuilt (ids stay), and the parts leave the model, in one undo step.
     pub fn family_edit_finish(&mut self, s: &InPlace, extra: &[(&str, i64)]) -> Result<i64, Error> {
+        self.family_edit_finish_as(s, extra, &PartScope::All)
+    }
+
+    /// Instances of the edited family, the opened one included: more than one asks the person
+    /// "all of them or only this one as a new type" before finishing.
+    pub fn family_edit_users(&self, s: &InPlace) -> Result<usize, Error> {
+        Ok(self.db.query_row(
+            "SELECT count(*) FROM comp WHERE ctype IN (SELECT id FROM comp_type WHERE family=?1)",
+            [s.family],
+            |r| r.get::<_, i64>(0),
+        )? as usize)
+    }
+
+    /// As `family_edit_finish`; `PartScope::ThisAsNewType` puts the parts into a copy of the
+    /// family under that name and moves only the opened instance to it; `Ask` refuses with
+    /// `Error::SharedType` when other instances would change.
+    pub fn family_edit_finish_as(
+        &mut self,
+        s: &InPlace,
+        extra: &[(&str, i64)],
+        scope: &PartScope,
+    ) -> Result<i64, Error> {
         if self.op_top()? <= s.mark {
             return invalid("family: the edit was undone; open it again");
         }
         if self.component(s.inst).is_err() {
             return invalid("family: the edited instance was deleted; cancel the edit");
+        }
+        if *scope == PartScope::ThisType {
+            return Err(Error::Invalid("family: the parts belong to the whole family, not to one type".into()));
+        }
+        if *scope == PartScope::Ask {
+            let users = self.family_edit_users(s)?;
+            if users > 1 {
+                let name: String =
+                    self.db.query_row("SELECT name FROM comp_family WHERE id=?1", [s.family], |r| r.get(0))?;
+                return Err(Error::SharedType { name, users });
+            }
         }
         let (name, def): (String, String) = self.db.query_row(
             "SELECT name, def FROM comp_family WHERE id=?1",
@@ -124,6 +158,16 @@ impl Model {
         let frame = Frame { level: s.spec.level, at: s.spec.at, rotation: s.spec.rotation };
         let parts = self.family_edit_parts(s, extra)?;
         let items: Vec<(&str, i64)> = parts.iter().map(|x| (x.0.as_str(), x.1)).collect();
+        if let PartScope::ThisAsNewType(new) = scope {
+            let text = self.capture_text(new.trim(), old.category, None, &items, &frame)?;
+            return self.compound("family_edit_in_place_new_type", |m| {
+                m.part_to_new_family(s.inst, &text, new)?;
+                for (k, id) in &parts {
+                    m.delete_captured(k, *id)?;
+                }
+                Ok(s.inst)
+            });
+        }
         let text = self.capture_text(&name, old.category, old.meta.uid.as_deref(), &items, &frame)?;
         self.compound("family_edit_in_place", |m| {
             m.reload_family(s.family, &text)?;

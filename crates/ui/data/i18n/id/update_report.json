@@ -1,6 +1,5 @@
 {
  "update_check.up.idle.title": "Periksa pembaruan",
- "update_check.up.idle.body": "Lihat apakah versi yang lebih baru tersedia. Pemeriksaan hanya mengirim versi, sistem, dan jenis instalasi.",
  "update_check.up.checking.title": "Memeriksa pembaruan",
  "update_check.up.checking.body": "Ini butuh beberapa detik.",
  "update_check.up.current.title": "Anda sudah memakai versi terbaru ({v})",
