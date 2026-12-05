@@ -328,3 +328,13 @@ fn site_zone_and_type_objects_are_kept() {
         assert!(site.is_empty(), "{name}: {site:?}");
     }
 }
+
+/// The property sets of a type object stay on the type (the importer folds them into its
+/// elements today). Listed in tests/unfinished.txt until it passes.
+#[test]
+fn type_objects_keep_their_property_sets() {
+    let src = sample("building-architecture.ifc");
+    let l = lost_of(&src, &reexport(&src, IfcSchema::Ifc4), &["IFCSLABTYPE", "IFCWALLTYPE", "IFCSPACETYPE"]);
+    assert!(l.is_empty(), "{}", l.join("
+"));
+}
