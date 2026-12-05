@@ -15179,9 +15179,16 @@
           "levels": {
             "description": "Levels to annotate; default every level with walls",
             "items": {
-              "description": "level:ID or the exact level name",
-              "maxLength": 80,
-              "type": "string"
+              "description": "Level id (2 or level:2) or the exact level name",
+              "oneOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "maxLength": 80,
+                  "type": "string"
+                }
+              ]
             },
             "maxItems": 200,
             "type": "array"
@@ -15314,7 +15321,7 @@
       "summary": "Plan: dimension and tag floor plans as Auto dimensions and Tag all do: chains along the outer walls with openings, axes and overall sizes (a rerun replaces them), and a tag on every untagged room, door and window, clear of walls, other tags and the dimension figures, with a leader when moved away. Nothing new: no_effect. For printed sheets use create_drawing_set, which places tags again at the sheet scale.",
       "surface": "all",
       "text": "api.cmd.annotate_plans",
-      "version": 1
+      "version": 2
     },
     {
       "destructive": false,

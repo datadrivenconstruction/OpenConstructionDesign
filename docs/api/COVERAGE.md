@@ -3,19 +3,19 @@
 Generated from `crates/ai/data/ui_coverage.tsv` by `crates/ai/tests/ui_coverage.rs`;
 edit the table, then run that test with `DDC_BLESS_COVERAGE=1`.
 
-580 commands: 133 with an API tool, 318 UI-only, 129 model edits without an API form yet.
+582 commands: 135 with an API tool, 319 UI-only, 128 model edits without an API form yet.
 
 | Kind | Meaning | Commands |
 |---|---|---|
-| api | an API tool does the same | 133 |
+| api | an API tool does the same | 135 |
 | view | UI-only: changes the view or the display, not the model | 109 |
 | nav | UI-only: moves around the project: views, levels, tabs | 36 |
-| dialog | UI-only: opens a window; its edits are their own commands | 85 |
+| dialog | UI-only: opens a window; its edits are their own commands | 86 |
 | select | UI-only: changes the selection, which the API names by reference instead | 14 |
 | file | UI-only: opens, saves or exchanges files on the person's disk | 25 |
 | session | UI-only: drives the editor session: tool state, undo, chat, panels | 46 |
 | clipboard | UI-only: the system clipboard, which the API replaces with copy_elements | 3 |
-| gap | edits the model, no API form yet | 129 |
+| gap | edits the model, no API form yet | 128 |
 
 | Command | Kind | API tool or model call | Note |
 |---|---|---|---|
@@ -128,7 +128,7 @@ edit the table, then run that test with `DDC_BLESS_COVERAGE=1`.
 | `arch.void_swept_blend` | api | `ops_propose:geometry.void` | swept blend void sketch |
 | `arch.wall` | api | `create_elements:wall` | wall polyline tool |
 | `arch.wall_cornice` | gap | `m.add_sweep` | wall cornice sweep |
-| `arch.wall_pick` | gap | `ed.commit_walls` | walls from underlay lines |
+| `arch.wall_pick` | api | `walls_from_underlay` | walls from underlay lines |
 | `arch.wall_reveal` | gap | `m.add_sweep` | wall reveal sweep |
 | `arch.wall_room` | api | `create_elements:wall` | four walls by rectangle |
 | `arch.wall_sweep` | gap | `m.add_sweep` | wall sweep |
@@ -222,6 +222,7 @@ edit the table, then run that test with `DDC_BLESS_COVERAGE=1`.
 | `edit.select_all` | select |  | select all visible |
 | `edit.undo` | session |  | undo history |
 | `elem.panel_select_wall` | select |  | selects host wall of curtain panel |
+| `erp.answer` | dialog |  | opens the list of what the ERP gave back |
 | `erp.check` | view |  | checks a copy of the model, shows what is ready for the ERP |
 | `erp.panel` | view |  | ERP page of the right dock |
 | `file.deliver` | api | `deliver_project` | delivery package window; writes the files |
@@ -291,6 +292,7 @@ edit the table, then run that test with `DDC_BLESS_COVERAGE=1`.
 | `mep.fixture` | gap | `m.mep_place` | place fixture on run |
 | `mep.light` | gap | `m.mep_place` | place light on run |
 | `mep.pipe` | api | `create_elements:mep` | draw pipe run |
+| `mep.room_loads` | api | `room_loads` | room heating and cooling loads as room parameters |
 | `mep.route` | api | `route_mep` | auto-route MEP network with sizing and variants |
 | `mep.system` | dialog |  | system manager window |
 | `mep.terminal` | api | `place_fixtures` | place air terminal or device with connectors |
