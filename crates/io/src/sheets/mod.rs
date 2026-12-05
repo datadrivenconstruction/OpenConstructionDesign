@@ -557,7 +557,7 @@ fn linework(marks: &[(Option<usize>, Mark)], vp: Option<usize>) -> Vec<[[f64; 2]
     let mut out = vec![];
     for (v, m) in marks {
         if let (true, Mark::Line { pts, closed, layer, .. }) = (*v == vp, m) {
-            if [CUT, OPEN, PROJ, BEYOND].contains(layer) {
+            if [CUT, OPEN, PROJ, BEYOND].contains(layer) || (*layer == GRID && !closed) {
                 let n = pts.len();
                 let k = if *closed && n > 2 { n } else { n.saturating_sub(1) };
                 out.extend((0..k).map(|i| [pts[i], pts[(i + 1) % n]]));
