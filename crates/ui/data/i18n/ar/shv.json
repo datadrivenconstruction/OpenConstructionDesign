@@ -119,5 +119,7 @@
  "shv.fld.iso.document_type": "نوع الوثيقة",
  "shv.fld.iso.status": "حالة الوثيقة",
  "shv.fld.iso.revision": "المراجعة",
- "shv.fld.iso.issue_date": "تاريخ الإصدار"
+ "shv.fld.iso.issue_date": "تاريخ الإصدار",
+ "shv.fld.iso.project": "المشروع",
+ "shv.fld.iso.project_no": "رقم المشروع"
 }

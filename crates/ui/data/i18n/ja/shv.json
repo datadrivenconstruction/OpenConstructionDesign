@@ -111,5 +111,7 @@
  "shv.fld.iso.document_type": "文書種別",
  "shv.fld.iso.status": "文書ステータス",
  "shv.fld.iso.revision": "改訂",
- "shv.fld.iso.issue_date": "発行日"
+ "shv.fld.iso.issue_date": "発行日",
+ "shv.fld.iso.project": "プロジェクト",
+ "shv.fld.iso.project_no": "プロジェクト番号"
 }

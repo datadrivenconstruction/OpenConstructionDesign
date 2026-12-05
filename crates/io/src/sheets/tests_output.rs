@@ -681,3 +681,61 @@ fn sheet_orphan_measure_says_why_never_zero() {
     let why = got.iter().find(|t| t.ends_with("(orphan:1)")).unwrap_or_else(|| panic!("{got:?}"));
     assert!(!why.starts_with("0 "), "{got:?}");
 }
+
+#[test]
+fn iso_stamp_gives_checker_stage_issue_date_and_project_number_their_own_cells() {
+    let (mut m, _, _) = house();
+    let s = m.add_sheet(&SheetDef::new("A-101", ru("plan_cap"))).unwrap();
+    set_project(
+        &m,
+        &[
+            ("name", "Harbour"),
+            ("number", "P-77"),
+            ("checker", "J. Roe"),
+            ("stage", "Design"),
+            ("issue_date", "01.12.26"),
+            ("organization", "ACME"),
+            ("client", "City"),
+        ],
+    );
+    let f = stamp_from_project("iso", &m.project_fields().unwrap());
+    let cell = |k: &str| f.get(k).map(String::as_str);
+    for (k, want) in [
+        ("project", "Harbour"),
+        ("project_no", "P-77"),
+        ("checker", "J. Roe"),
+        ("stage", "Design"),
+        ("issue_date", "01.12.26"),
+        ("department", "ACME"),
+        ("legal_owner", "City"),
+    ] {
+        assert_eq!(cell(k), Some(want), "{k}");
+    }
+    assert_ne!(cell("document_type"), Some("Harbour"));
+    assert_eq!(cell("tech_ref"), None);
+    let cells = stamp_cells("iso", "A3", true).unwrap();
+    for k in ["project", "project_no", "checker", "stage", "issue_date", "document_type", "scale"] {
+        assert_eq!(cells.iter().filter(|c| c.key == k).count(), 1, "{k}");
+    }
+    // inside the 180 x 36 title block (frame right edge 410, bottom 10), no two cells overlap
+    let e = 1e-9;
+    for (i, a) in cells.iter().enumerate() {
+        let r = a.rect;
+        assert!(r[0] >= 230.0 - e && r[0] + r[2] <= 410.0 + e, "{}", a.key);
+        assert!(r[1] >= 10.0 - e && r[1] + r[3] <= 46.0 + e, "{}", a.key);
+        for b in &cells[i + 1..] {
+            let q = b.rect;
+            let apart = r[0] + r[2] <= q[0] + e
+                || q[0] + q[2] <= r[0] + e
+                || r[1] + r[3] <= q[1] + e
+                || q[1] + q[3] <= r[1] + e;
+            assert!(apart, "{} and {}", a.key, b.key);
+        }
+    }
+    // no revision: the project issue date prints
+    let l = long(0);
+    let t = texts(&compose_sheet(&m, s, &ctx(&l)).unwrap().drawing, None);
+    for want in ["Harbour", "P-77", "J. Roe", "Design", "01.12.26", "ACME", "City"] {
+        assert!(t.iter().any(|x| x == want), "{want} in {t:?}");
+    }
+}
