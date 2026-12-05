@@ -234,6 +234,10 @@ const BUDGETS: &[(&str, u64, f64)] = &[
     ("rural_toilet", 60_000, 0.20),
     ("audit_custom_rules", 30_000, 0.10),
     ("house_from_plan_image", 30_000, 0.10),
+    ("scan_walls", 30_000, 0.10),
+    ("scan_walls_by_sheet_scale", 30_000, 0.10),
+    ("scan_rooms", 30_000, 0.10),
+    ("scan_sheets", 30_000, 0.10),
 ];
 
 impl Metrics {
@@ -656,6 +660,165 @@ fn house_from_plan_image() {
     assert!((total - 34.0).abs() <= 34.0 * 0.05, "{total}");
     assert_eq!(q("SELECT count(*) FROM opening WHERE kind='door'"), 2.0);
     assert!(m.plan_items >= 4, "walls, doors, windows, rooms: {}", m.plan_items);
+}
+
+/// A 12 x 8 m house of three rooms with 3 doors and 4 windows, drawn as a picture and placed on
+/// an A4 sheet at 1:100 the way a scanned plan is: the page has no vector lines.
+fn scanned_house_pdf() -> (Vec<u8>, (f64, f64)) {
+    use ddc_io::pdf::{export_pdf, Item, PdfImage, Sheet, SheetLayer};
+    use ddc_io::plan_image::synth::{SynthOpening, SynthPlan, SynthWall, WallStyle};
+    let w = |a: (f64, f64), b: (f64, f64), t: f64| SynthWall { a, b, thickness: t };
+    let o = |wall: usize, along: f64, width: f64, door: bool| SynthOpening { wall, along, width, door };
+    let house = SynthPlan {
+        walls: vec![
+            w((0.0, 0.0), (12.0, 0.0), 0.3),
+            w((12.0, 0.0), (12.0, 8.0), 0.3),
+            w((12.0, 8.0), (0.0, 8.0), 0.3),
+            w((0.0, 8.0), (0.0, 0.0), 0.3),
+            w((5.0, 0.0), (5.0, 8.0), 0.12),
+            w((5.0, 4.0), (12.0, 4.0), 0.12),
+        ],
+        openings: vec![
+            o(0, 2.5, 1.0, true),
+            o(4, 2.0, 0.9, true),
+            o(5, 3.5, 0.9, true),
+            o(0, 8.5, 1.5, false),
+            o(1, 6.0, 1.2, false),
+            o(2, 3.0, 1.5, false),
+            o(3, 4.0, 1.2, false),
+        ],
+    };
+    let k = 50.0;
+    let (img, shift) = house.render(k, 1.0, WallStyle::Filled);
+    let rgba: Vec<u8> = img.px.iter().flat_map(|&v| [v, v, v, 255]).collect();
+    let image = Arc::new(PdfImage { width: img.w as u32, height: img.h as u32, rgba });
+    // 1:100: a metre of the house is 10 mm of paper
+    let (wmm, hmm) = (img.w as f64 / k * 10.0, img.h as f64 / k * 10.0);
+    let sheet = Sheet {
+        width_mm: 297.0,
+        height_mm: 210.0,
+        layers: vec![SheetLayer { name: "scan".into(), visible: true }],
+        items: vec![Item::Image { rect: [20.0, 20.0, wmm, hmm], image, layer: 0 }],
+    };
+    (export_pdf(&[sheet]).unwrap(), shift)
+}
+
+/// Wall extents, axis length and opening widths of the model, for comparing two reads.
+fn plan_numbers(ed: &Editor) -> (f64, f64, f64, f64, f64, Vec<f64>, Vec<f64>) {
+    let q = |sql: &str| -> f64 { ed.model.sql().query_row(sql, [], |r| r.get(0)).unwrap() };
+    let widths = |kind: &str| -> Vec<f64> {
+        let mut st = ed.model.sql().prepare("SELECT width FROM opening WHERE kind=?1 ORDER BY width").unwrap();
+        let v: Vec<f64> = st.query_map([kind], |r| r.get(0)).unwrap().map(Result::unwrap).collect();
+        v
+    };
+    (
+        q("SELECT min(min(ax, bx)) FROM wall"),
+        q("SELECT max(max(ax, bx)) FROM wall"),
+        q("SELECT min(min(ay, by)) FROM wall"),
+        q("SELECT max(max(ay, by)) FROM wall"),
+        q("SELECT sum(sqrt((bx-ax)*(bx-ax) + (by-ay)*(by-ay))) FROM wall"),
+        widths("door"),
+        widths("window"),
+    )
+}
+
+/// The demo path from a scanned plan to a drawing set, through the editor tools only: the PDF is
+/// attached, plan_from_image reads it with one known dimension (12.3 m outside width), the
+/// rooms come from place_rooms, the sheets from create_drawing_set. Each step is a reviewed
+/// draft applied as one undo step. The sheet scale alone gives the same house.
+#[test]
+fn house_from_a_scanned_pdf_to_sheets() {
+    let t0 = Instant::now();
+    let (pdf, shift) = scanned_house_pdf();
+    let file = || Arc::new(attach::from_bytes("scanned plan.pdf", pdf.clone(), 9).unwrap());
+    assert!(file().image.is_some(), "a model that sees gets the scan");
+
+    let mut ed = Editor::new_in_memory().unwrap();
+    ed.model.add_wall_type("Outer 300", &e2e_ai_common::concrete(0.3)).unwrap();
+    ed.model.add_wall_type("Inner 120", &e2e_ai_common::concrete(0.12)).unwrap();
+    ed.reload().unwrap();
+    let level = ed.level;
+    let read = |scale: J| {
+        let mut a = json!({"title": "House from the scanned plan", "id": 9, "offset": [-shift.0, -shift.1]});
+        a.as_object_mut().unwrap().extend(scale.as_object().unwrap().clone());
+        tool("plan_from_image", a)
+    };
+    let walls = scenario_with("scan_walls", &mut ed, vec![vec![read(json!({"width_m": 12.3}))]], vec![file()]);
+    let rooms = scenario_with(
+        "scan_rooms",
+        &mut ed,
+        vec![vec![tool("place_rooms", json!({"title": "Rooms", "level": format!("level:{level}")}))]],
+        vec![],
+    );
+    let sheets = scenario_with(
+        "scan_sheets",
+        &mut ed,
+        vec![vec![tool("create_drawing_set", json!({"title": "Drawings", "language": "en"}))]],
+        vec![],
+    );
+    let total_ms = t0.elapsed().as_millis();
+
+    let walls_n = count(&ed.model, "wall");
+    assert!((6..=8).contains(&walls_n), "{walls_n} walls");
+    let (x0, x1, y0, y1, axes, doors, windows) = plan_numbers(&ed);
+    for (got, want) in [(x0, 0.0), (x1, 12.0), (y0, 0.0), (y1, 8.0)] {
+        assert!((got - want).abs() < 0.05, "extent {got} vs {want}");
+    }
+    // 2 x 12 + 2 x 8 + 8 + 7 m of axes; partitions may stop at the faces they meet
+    assert!((axes - 55.0).abs() <= 55.0 * 0.03, "{axes}");
+    let near = |got: &[f64], want: &[f64], tol: f64| {
+        got.len() == want.len() && got.iter().zip(want).all(|(g, w)| (g - w).abs() <= tol)
+    };
+    assert!(near(&doors, &[0.9, 0.9, 1.0], 0.06), "doors {doors:?}");
+    assert!(near(&windows, &[1.2, 1.2, 1.5, 1.5], 0.06), "windows {windows:?}");
+    assert_eq!(count(&ed.model, "room"), 3);
+    let mut areas: Vec<f64> = ddc_app::plan_view::rooms(&ed).iter().map(|r| r.1).collect();
+    areas.sort_by(f64::total_cmp);
+    // clear areas between the faces: 6.79 x 3.79 twice, 4.79 x 7.7
+    assert!(near(&areas, &[25.73, 25.73, 36.88], 0.8), "areas {areas:?}");
+    let set = ed.model.drawing_set_sheets().unwrap().len();
+    assert!(set >= 5, "{set} sheets");
+    for (k, n) in [("rooms", 3), ("doors", 3), ("windows", 4)] {
+        assert_eq!(ddc_app::sheet_view::schedule_table(&ed, k).unwrap().rows.len(), n, "{k} schedule");
+    }
+    record(&json!({
+        "ts": ts(), "scenario": "scan_to_sheets", "status": "ok", "variant": variant(),
+        "total_ms": total_ms as u64, "walls_ms": (walls.draft_ms + walls.apply_ms) as u64,
+        "rooms_ms": (rooms.draft_ms + rooms.apply_ms) as u64, "sheets_ms": (sheets.draft_ms + sheets.apply_ms) as u64,
+        "walls": walls_n, "sheets": set, "elements": element_count(&ed),
+    }));
+    // minutes for the demo; a debug build on a shared runner gets the same bound
+    assert!(total_ms < 120_000, "{total_ms} ms");
+
+    // the sheet scale and where the scan lies on the sheet give the same house
+    let mut by_sheet = Editor::new_in_memory().unwrap();
+    by_sheet.model.add_wall_type("Outer 300", &e2e_ai_common::concrete(0.3)).unwrap();
+    by_sheet.model.add_wall_type("Inner 120", &e2e_ai_common::concrete(0.12)).unwrap();
+    by_sheet.reload().unwrap();
+    scenario_with("scan_walls_by_sheet_scale", &mut by_sheet, vec![vec![read(json!({"scale": 100}))]], vec![file()]);
+    let (a, b) = (plan_numbers(&ed), plan_numbers(&by_sheet));
+    for (g, w) in [(a.0, b.0), (a.1, b.1), (a.2, b.2), (a.3, b.3), (a.4, b.4)] {
+        assert!((g - w).abs() < 0.05, "{a:?} vs {b:?}");
+    }
+    assert!(near(&a.5, &b.5, 0.03) && near(&a.6, &b.6, 0.03), "{a:?} vs {b:?}");
+}
+
+/// Without a scale a scanned page says how to give one; with nothing to read it says so.
+#[test]
+fn a_scanned_pdf_without_a_scale_asks_for_one_known_dimension() {
+    let (pdf, _) = scanned_house_pdf();
+    let mut ed = Editor::new_in_memory().unwrap();
+    let provider = ScriptedProvider::new(vec![
+        vec![tool("plan_from_image", json!({"title": "Plan", "id": 9}))],
+        vec![Script::Text("done".to_string())],
+    ]);
+    let mut s = start(&mut ed, cfg(provider.clone()));
+    s.set_attachments(vec![Arc::new(attach::from_bytes("scan.pdf", pdf, 9).unwrap())], vec![]);
+    turn(&mut s, &mut ed, "go", Mode::Propose);
+    let results = tool_results(&provider);
+    assert!(results[0].1, "{results:?}");
+    assert!(results[0].0.contains("scanned picture") && results[0].0.contains("width_m"), "{}", results[0].0);
+    assert_eq!(count(&ed.model, "wall"), 0);
 }
 
 #[test]
