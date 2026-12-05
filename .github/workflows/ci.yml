@@ -36,7 +36,7 @@ jobs:
       - shell: bash
         run: cargo build -p ddc-app -p ddc-cli --locked 2>&1 | tail -60; test -f target/debug/ddc-app.exe && test -f target/debug/ddc.exe
       - shell: bash
-        run: python shots_tool/tools/theme_shots.py ${{ matrix.ver }} || true
+        run: python shots_tool/tools/theme_shots.py ${{ matrix.ver }} model ai || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -2,6 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 """Throw-away: first start, a model and the AI panel in en/de/es/ar, light and dark."""
 import json
+import shutil
 import os
 import subprocess
 import sys
@@ -43,9 +44,9 @@ DDCF = model()
 SCENES = {
     "start": "frames 20\nshot {n}.png\n",
     "wizard": "onboard 1\nframes 20\nshot {n}.png\n",
-    "model": f"open {DDCF}\nframes 12\nfit\nat 2.5,0\nframes 12\nshot {{n}}_plan.png\n"
+    "model": "open {m}\nframes 12\nfit\nat 2.5,0\nframes 12\nshot {n}_plan.png\n"
              "run view.3d\nwait 8\ncam -6,-9,9 4.5,3.5,1\nframes 20\nshot {n}_3d.png\n",
-    "ai": f"open {DDCF}\nframes 12\nfit\nai-demo steps\nai-wait 10\nframes 30\nshot {{n}}.png\n",
+    "ai": "open {m}\nframes 12\nfit\nai-demo steps\nai-wait 10\nframes 30\nshot {n}.png\n",
 }
 
 
@@ -53,7 +54,9 @@ def run(job):
     lang, theme, scene = job
     n = f"{lang}_{theme}_{scene}"
     f = f"{OUT}/{n}.txt"
-    open(f, "w", encoding="utf8").write(f"size 1400x900\nscale 1\nlang {lang}\ntheme {theme}\n" + SCENES[scene].format(n=n))
+    m = f"{OUT}/{n}.ddc"  # one copy per process: an open project is locked
+    shutil.copy(DDCF, m)
+    open(f, "w", encoding="utf8").write(f"size 1400x900\nscale 1\nlang {lang}\ntheme {theme}\n" + SCENES[scene].format(n=n, m=m))
     try:
         r = sh([APP, "--ui-shot", f, "--no-recovery"], 240)
         if r.returncode:
@@ -63,6 +66,6 @@ def run(job):
         print(n, "timeout", flush=True)
 
 
-jobs = [(l, t, s) for l in ("en", "de", "es", "ar") for t in ("light", "dark") for s in SCENES]
+jobs = [(l, t, s) for l in ("en", "de", "es", "ar") for t in ("light", "dark") for s in SCENES if len(sys.argv) < 3 or s in sys.argv[2:]]
 with ThreadPoolExecutor(3) as pool:
     list(pool.map(run, jobs))
