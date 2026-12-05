@@ -133,6 +133,10 @@ pub(crate) fn ask_restore(a: &mut EditorApp, version: PathBuf) {
 
 type Rows = Result<Vec<Listed>, String>;
 
+/// Width of the element counts: the row keeps room for the time and both buttons in any
+/// language; the whole list is in the hover text.
+const COUNTS_W: f32 = 160.0;
+
 #[derive(Default)]
 pub struct VersionsWin {
     open: bool,
@@ -293,7 +297,7 @@ fn body(ui: &mut egui::Ui, a: &EditorApp, w: &mut VersionsWin) -> Acts {
                     ui.colored_label(weak, kit::fmt_size(c, r.version.bytes));
                     let counts = counts_text(a, &r.tables);
                     ui.scope(|ui| {
-                        ui.set_max_width(320.0);
+                        ui.set_max_width(COUNTS_W);
                         if counts.is_empty() {
                             ui.colored_label(weak, c.t("versions.no_elements"));
                         } else {
@@ -385,10 +389,13 @@ pub(super) fn frame(w: &mut VersionsWin, diff: &mut diff_view::DiffWin, a: &mut 
     let title = a.sh.cat.t("versions.title");
     let mut open = true;
     let mut acts = Acts::default();
-    kit::Dialog::new("collab.versions", title.as_str(), kit::DialogSize::Wide)
-        .id(egui::Id::new("ddc_versions"))
-        .open(&mut open)
-        .show(ctx, |ui| acts = body(ui, a, w));
+    // the restore question stands in for the list until it is answered
+    if w.confirm.is_none() {
+        kit::Dialog::new("collab.versions", title.as_str(), kit::DialogSize::Wide)
+            .id(egui::Id::new("ddc_versions"))
+            .open(&mut open)
+            .show(ctx, |ui| acts = body(ui, a, w));
+    }
     if let Some(v) = acts.restore {
         w.confirm = Some(v);
     }
