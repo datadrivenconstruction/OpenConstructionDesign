@@ -7549,6 +7549,21 @@ fn pen_sets(lang: Lang) {
 
 en_ru!(pen_sets, pen_sets_en, pen_sets_ru);
 
+/// Stamp template editor opened from the drawing set dialog: name, size, the cell list, the
+/// footer; nothing clipped, every control labelled, in the probe's language.
+fn stamp_template(lang: Lang) {
+    let mut app = app_neutral(lang);
+    let e = crate::sheet_view::TplEditor::open(&app.ed.model, lang == Lang::Ru);
+    crate::sheet_view::with(|s| s.stamp_tpl = Some(e));
+    let p = probe("stamp_template", |ctx| crate::sheet_view::windows(ctx, &mut app));
+    crate::sheet_view::with(|s| s.stamp_tpl = None);
+    let tag = format!("stamp_template {lang:?}");
+    assert_contract(&tag, &p, false);
+    assert_language(&tag, &p, lang);
+}
+
+en_ru!(stamp_template, stamp_template_en, stamp_template_ru);
+
 /// The delivery review on a one-room model: brief, drawing set, files, folder, one primary;
 /// with a brief the primary hands it to the assistant. Nothing clipped, in the probe's language.
 fn deliver_review(lang: Lang) {

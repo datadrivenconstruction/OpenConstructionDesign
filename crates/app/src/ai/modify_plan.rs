@@ -198,6 +198,8 @@ pub enum ToolAct {
     SetValueSource { table: String, id: i64, name: String, src: Option<ddc_model::value_source::Source> },
     /// Lock (`on`) or unlock of value `name` on row (`table`, `id`), as Lock value does.
     ParamLock { table: String, id: i64, name: String, on: bool },
+    /// Save, delete or select a stamp template (`ddc_io::sheets::apply_stamp_edit`).
+    Stamp(ddc_io::sheets::StampEdit),
     /// One size of a family part from instance `inst` (`family_part`), value in metres.
     FamilyPart {
         inst: i64,
@@ -280,6 +282,7 @@ pub enum ToolStep {
     SizeSystem { system: i64, sizes: Vec<ddc_model::MepSize> },
     SetValueSource { table: String, id: i64, name: String, src: Option<ddc_model::value_source::Source> },
     ParamLock { table: String, id: i64, name: String, on: bool },
+    Stamp(ddc_io::sheets::StampEdit),
     /// One size of a family part from instance `inst` (`family_part`), value in metres.
     FamilyPart {
         inst: i64,
@@ -764,6 +767,10 @@ pub fn run(m: &mut Model, s: &ToolStep) -> Result<Made, Error> {
             Ok(vec![])
         }
         ToolStep::MassMake { mass, args, tag } => Ok(super::form_cmds::make_step(m, *mass, args, *tag)?),
+        ToolStep::Stamp(e) => {
+            ddc_io::sheets::apply_stamp_edit(m, e).map_err(ddc_io::sheets::StampFail::into_model)?;
+            Ok(vec![])
+        }
         ToolStep::TimelineFamily { mass, name } => {
             Ok(vec![("comp_family", crate::elem::history::to_family(m, *mass, name)?.0)])
         }
@@ -1323,6 +1330,13 @@ pub fn compile_tool(
                 return Err(PlanError(CmdError::wire(ErrorCode::NoEffect, why)));
             }
             ToolStep::RoomLoads { rooms: rooms.clone() }
+        ToolAct::Stamp(e) => {
+            // the same check the editor window runs; the step replays it on Apply
+            if let Err(f) = ddc_io::sheets::plan_stamp_edit(&cx.ed.model, e) {
+                let code = if f.is_no_effect() { ErrorCode::NoEffect } else { ErrorCode::InvalidArgs };
+                return Err(PlanError(CmdError::wire(code, f.text(None))));
+            }
+            ToolStep::Stamp(e.clone())
         }
         ToolAct::SetMaterial { name, look, color, texture, surface } => {
             material_step(&cx.ed.model, name, look.as_deref(), *color, texture.as_ref(), surface)?

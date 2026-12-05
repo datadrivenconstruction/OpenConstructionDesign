@@ -27,7 +27,7 @@ pub(super) fn stamp_edit_at(
     p: [f64; 2],
     ru: bool,
 ) -> Option<StampEdit> {
-    let cells = io::stamp_cells(&def.standard, &def.paper, def.landscape).ok()?;
+    let cells = io::sheet_stamp_cells(&ed.model, def).ok()?;
     let c = cells.into_iter().find(|c| {
         let r = c.rect;
         p[0] >= r[0] && p[0] <= r[0] + r[2] && p[1] >= r[1] && p[1] <= r[1] + r[3]
@@ -43,7 +43,9 @@ pub(super) fn stamp_edit_at(
         .cloned();
     // not every cell has a label: in some profiles it is a separate neighbouring cell
     let label = if c.label.is_empty() {
-        msg(ru, &format!("sheets.stamp.field.{}", c.key), &[])
+        let key = format!("sheets.stamp.field.{}", c.key);
+        // a template may show a project field the profiles have no caption for
+        Some(msg(ru, &key, &[])).filter(|t| *t != key).unwrap_or_else(|| c.key.clone())
     } else {
         c.label.clone()
     };
