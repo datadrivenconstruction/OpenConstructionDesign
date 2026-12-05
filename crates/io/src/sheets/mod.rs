@@ -541,7 +541,7 @@ fn draw_tag(pen: &mut Pen, tag: &ddc_model::Tag, lines: &[String], c: [f64; 2], 
         pen.line(frame, true, wt.thin, TAGS);
     }
     let outside = (at[0] - c[0]).abs() > hw || (at[1] - c[1]).abs() > hh;
-    if (tag.spec.leader || moved) && outside {
+    if (tag.spec.leader || (moved && tag.cat != TagCat::Room)) && outside {
         let from = [at[0].clamp(c[0] - hw, c[0] + hw), at[1].clamp(c[1] - hh, c[1] + hh)];
         pen.line(vec![from, at], false, wt.thin, TAGS);
     }
@@ -878,7 +878,6 @@ pub fn compose_styled(
             sep: &sep,
         };
         let mut pending = vec![];
-        // chain figures go first: they stay on their lines, tags have room to move
         let mut chain_texts: Vec<annot::Pending> = vec![];
         let mut bubbles_at: Vec<[f64; 4]> = vec![];
         // door, window and wall tags wait for the linework: they choose a head clear of it
@@ -1173,6 +1172,8 @@ pub fn compose_styled(
         }
         clip_at_bubbles(pen.out, vp_first, DIMS, &bubbles_at);
         let work = linework(&pen.out[vp_first..], pen.vp);
+        // chain figures first: they keep their lines, tags then keep off them
+        annot::flush(&mut pen, std::mem::take(&mut chain_texts), &bubbles_at, &work);
         let show = st["tag_finish_max_scale"].as_f64().is_some_and(|m| vp.scale <= m);
         let mut taken: Vec<[f64; 4]> = vec![];
         for tag in tags_later {
@@ -1180,7 +1181,7 @@ pub fn compose_styled(
             let (c, at) = (tf(tag.head), tf(tag.anchor));
             let (hw, hh) = tag_half(&lines, wt.tag);
             let texts: Vec<[f64; 4]> = text_boxes(&pen).into_iter().chain(taken.iter().copied()).collect();
-            let c2 = annot::free_head(c, at, hw, hh, &work, &texts);
+            let c2 = annot::free_head(c, at, hw, hh, &work, &texts, tag.cat == TagCat::Room);
             taken.push([c2[0] - hw, c2[1] - hh, c2[0] + hw, c2[1] + hh]);
             draw_tag(&mut pen, tag, &lines, c2, at, &wt, c2 != c);
         }
