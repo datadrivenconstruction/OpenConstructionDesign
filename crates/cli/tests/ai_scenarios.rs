@@ -428,10 +428,16 @@ fn towers_of_3_30_and_100_storeys_are_one_call_each_from_a_typical_floor_series(
         let (v, saved) = call(&d, &format!("tower{n}"), "author_scene", args, None);
         let took = t.elapsed().as_secs_f64();
         let saved = saved.unwrap_or_else(|| panic!("{n}: {v}"));
-        // the summary lists only the first levels: count them in the saved file
         let levels = ddc_model::Model::open(&saved.to_string_lossy()).unwrap().level_list().unwrap().len() as i64;
-        eprintln!("TOWER n={n} levels={levels} took={took:.2}s");
-        assert_eq!(levels, n);
+        let p = saved.to_string_lossy().into_owned();
+        let (s, _) = ddc(&["tool", "model_summary", "{}", "--project", &p]);
+        let r = &s["result"];
+        let shown = r["levels"].as_array().map_or(0, Vec::len) as i64;
+        let more = r["levels_more"].as_i64().unwrap_or(0);
+        eprintln!("TOWER n={n} levels={levels} summary={shown}+{more} of {} took={took:.2}s", r["level_count"]);
+        assert_eq!(levels, n, "levels in the file");
+        // the summary may list fewer within its budget, but says how many there are and how many it left out
+        assert_eq!((r["level_count"].as_i64(), shown + more), (Some(n), n), "{s}");
         assert!(took < budget, "{n} storeys took {took:.2} s");
     }
 }
