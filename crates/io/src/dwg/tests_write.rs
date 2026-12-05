@@ -554,7 +554,9 @@ fn written_kinds(doc: &dxf::DxfDocument, rep: &DwgWriteReport) -> BTreeMap<Strin
         m.insert("ATTRIB".into(), attribs);
     }
     for (k, n) in &rep.unsupported {
-        if let Some(v) = m.get_mut(k) {
+        // "INSERT (of a layout block)" counts against INSERT
+        let kind = k.split(" (").next().unwrap_or(k);
+        if let Some(v) = m.get_mut(kind) {
             *v -= n;
         }
     }
