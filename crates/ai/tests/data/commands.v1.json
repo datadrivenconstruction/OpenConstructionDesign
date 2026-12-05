@@ -6498,7 +6498,7 @@
                           "type": "array"
                         },
                         "rotation": {
-                          "description": "Turn of this level, degrees counter-clockwise",
+                          "description": "deg ccw",
                           "type": "number"
                         },
                         "setback": {
@@ -14030,7 +14030,7 @@
                   "type": "string"
                 },
                 "rotation": {
-                  "description": "Degrees about z, counter-clockwise",
+                  "description": "deg ccw",
                   "type": "number"
                 }
               },
@@ -14496,7 +14496,7 @@
           }
         ]
       },
-      "summary": "Plan: a whole building or a part of it in one call, one undo step. Levels match by name: an existing one merges (mode replace clears it first), a new one needs elevation. Items name their level; default the only level given. Room outlines are wall axes; neighbours share one wall. A door or window sits on room edge i (point i to i+1), offset its centre from point i (default the middle). The whole call is checked first: every problem comes back with its path and nothing is written.",
+      "summary": "Plan: a whole building or part of one in one call, one undo step. Levels match by name: an existing one merges (mode replace clears it first), a new one needs elevation. Items name their level; default the only level given. Room outlines are wall axes; neighbours share one wall. A door or window sits on room edge i (point i to i+1), offset its centre from point i (default the middle). The call is checked first; each problem returns with its path and nothing is written.",
       "surface": "all",
       "text": "api.cmd.author_scene",
       "version": 1
@@ -17620,7 +17620,7 @@
                           "type": "array"
                         },
                         "rotation": {
-                          "description": "Turn of this level, degrees counter-clockwise",
+                          "description": "deg ccw",
                           "type": "number"
                         },
                         "setback": {
