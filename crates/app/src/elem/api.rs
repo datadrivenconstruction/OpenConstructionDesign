@@ -96,6 +96,7 @@ pub fn describe(m: &Model, table: &str, id: i64) -> Result<Vec<ParamRow>, Error>
     // the type first, then the kind's own values, then the rest
     let at = usize::from(out.first().is_some_and(|p| p.origin == ParamOrigin::Type));
     out.splice(at..at, head);
+    out.extend(crate::space_loads::result_params(m, table, id));
     Ok(out)
 }
 

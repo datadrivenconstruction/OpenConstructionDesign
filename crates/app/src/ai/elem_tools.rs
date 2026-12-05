@@ -73,7 +73,9 @@ pub fn elem_describe(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Strin
         .collect();
     let m = &c.ed.model;
     let mut o = Out::new(c.max_chars);
-    o.put("ref", &json!(format!("{}:{id}", f.table)));
+    // runs answer as `mep:N`, the word every MEP tool takes and gives
+    let word = if f.table == "mep_run" { "mep" } else { f.table };
+    o.put("ref", &json!(format!("{word}:{id}")));
     match f.set_type {
         Cap::Yes(_) => {
             let types = m.elem_type_options(f.table, id).map_err(|e| e.to_string())?;

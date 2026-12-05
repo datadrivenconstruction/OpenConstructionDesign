@@ -376,6 +376,7 @@ fn zone_rows(ui: &mut egui::Ui, cat: &Catalog, m: &Model, id: i64) -> Option<Zon
     if let Ok(a) = m.zone_area(id) {
         ui_kit::kv_num(ui, &cat.t("sp.area"), area_ui(a));
     }
+    crate::space_loads_ui::zone_rows(ui, m, id);
     let mut edit = None;
     for room in &z.rooms {
         ui.horizontal(|ui| {

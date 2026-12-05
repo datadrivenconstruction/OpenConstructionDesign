@@ -66,32 +66,30 @@ pub fn plan_of(m: &ddc_model::Model, op: &MepOp) -> Result<MepPlanned, PlanError
     })
 }
 
-/// Targets named in a refusal; the rest are counted.
-const FAILED_SHOWN: usize = 8;
-
-/// Why a routed network is not drawn: a target no route reached, or a size it cannot keep.
-fn refusal(m: &ddc_model::Model, reqs: &[NetReq], named: bool, p: &MepPlanned) -> Result<Option<String>, PlanError> {
-    let links = match p.metrics.failed.is_empty() {
-        true => vec![],
-        false => m.mep_port_links(None)?,
-    };
-    let used = |t: &(i64, String)| links.iter().any(|l| l.comp == t.0 && l.connector == t.1);
-    let failed: Vec<_> = p.metrics.failed.iter().filter(|t| named || !used(t)).collect();
-    if !failed.is_empty() {
-        let name = |t: &&(i64, String)| {
-            format!("comp:{}/{}{}", t.0, t.1, if used(t) { " (already connected)" } else { "" })
-        };
-        let mut list: Vec<String> = failed.iter().take(FAILED_SHOWN).map(name).collect();
-        if failed.len() > FAILED_SHOWN {
-            list.push(format!("{} more", failed.len() - FAILED_SHOWN));
-        }
-        let all: usize = reqs.iter().map(|r| r.to.len()).sum();
-        return Ok(Some(format!(
-            "nothing was drawn: no route to {} of {all} targets: {}. Leave them out of `to`, or use another source or place",
-            failed.len(),
-            list.join(", ")
-        )));
+/// Targets no route reached, with the reason: the rest of the network is still drawn.
+/// Connectors found by system and already connected are not counted unless named in `to`.
+pub fn unreached(m: &ddc_model::Model, op: &MepOp, p: &MepPlanned) -> Result<Vec<serde_json::Value>, PlanError> {
+    let named = matches!(op, MepOp::Route { named: true, .. });
+    if p.metrics.failed.is_empty() {
+        return Ok(vec![]);
     }
+    let links = m.mep_port_links(None)?;
+    let used = |t: &(i64, String)| links.iter().any(|l| l.comp == t.0 && l.connector == t.1);
+    let all = p.metrics.failed.iter().enumerate();
+    let out = all.filter(|(_, t)| named || !used(t)).map(|(i, t)| {
+        let why = match (used(t), p.metrics.failed_why.get(i).copied()) {
+            (true, _) => "already connected: leave it out of `to`",
+            (_, Some("off_grid")) => "its connector opens outside the routing space (outside the storey, into a wall or a slab): move or turn the device",
+            (_, Some("nothing_to_join")) => "there is nothing to join here yet: route from a source or a run on this storey",
+            _ => "no clear way: structure, shafts or other runs block it; move the device or the source, or route it alone",
+        };
+        serde_json::json!({"target": format!("comp:{}/{}", t.0, t.1), "reason": why})
+    });
+    Ok(out.collect())
+}
+
+/// Why a routed network is not drawn: a size it cannot keep.
+fn refusal(reqs: &[NetReq], p: &MepPlanned) -> Result<Option<String>, PlanError> {
     let [req] = reqs else { return Ok(None) };
     let Some(size) = req.size else { return Ok(None) };
     let new = p.build.runs.iter().enumerate().filter(|(i, _)| !p.build.standing.contains_key(i));
@@ -145,8 +143,8 @@ pub fn compile(
             p.metrics.failed.len()
         )));
     }
-    if let MepOp::Route { reqs, named } = op {
-        if let Some(why) = refusal(&cx.ed.model, reqs, *named, &p)? {
+    if let MepOp::Route { reqs, .. } = op {
+        if let Some(why) = refusal(reqs, &p)? {
             return Err(PlanError(why));
         }
     }

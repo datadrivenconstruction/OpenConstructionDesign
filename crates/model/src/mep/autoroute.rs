@@ -156,6 +156,8 @@ pub struct RouteMetrics {
     pub min_slope: Option<f64>,
     /// Targets no route reached.
     pub failed: Vec<(i64, String)>,
+    /// Why each of `failed` was not reached, same order: `off_grid`, `nothing_to_join`, `blocked`.
+    pub failed_why: Vec<&'static str>,
     /// Air ducts: friction and elbow loss of the worst path from the source to a terminal, Pa.
     pub critical_pa: Option<f64>,
     /// The terminal at the end of that path.
@@ -205,6 +207,7 @@ impl RouteMetrics {
             (a, b) => a.or(b),
         };
         self.failed.extend(o.failed.iter().cloned());
+        self.failed_why.extend(o.failed_why.iter().copied());
         self.riser_shift = self.riser_shift.or(o.riser_shift);
         self.outdoors += o.outdoors;
         self.low += o.low;
@@ -1003,9 +1006,7 @@ impl Model {
             let p = site
                 .ports
                 .get(&(*comp, conn.clone()))
-                .ok_or_else(|| {
-                    Error::Invalid(format!("component {comp} has no connector {conn}"))
-                })?;
+                .ok_or_else(|| self.no_connector(*comp, conn))?;
             if !req.kind.domains().contains(&p.domain) && !(super::manual::same_net(
                 p.domain,
                 domain_of(req.kind),
@@ -1165,9 +1166,10 @@ impl Model {
         for _attempt in 0..3 {
             let (source, ris, ends) = match &req.from {
                 RouteFrom::Port { comp, connector } => {
-                    let p = site.ports.get(&(*comp, connector.clone())).ok_or_else(|| {
-                        Error::Invalid(format!("component {comp} has no connector {connector}"))
-                    })?;
+                    let p = site
+                        .ports
+                        .get(&(*comp, connector.clone()))
+                        .ok_or_else(|| self.no_connector(*comp, connector))?;
                     let d = pv(p.dir);
                     let t = Terminal {
                         at: pv(p.at),
@@ -1408,6 +1410,7 @@ impl Model {
         m.elbows = bends;
         m.tees = tees;
         m.failed = tree.failed.iter().map(|&i| req.to[i].clone()).collect();
+        m.failed_why = tree.why.clone();
         if domain_of(req.kind) == Domain::Duct {
             if let Some((pa, b)) = critical(req, &tree, &kids, &pieces)? {
                 m.critical_pa = Some(pa);
