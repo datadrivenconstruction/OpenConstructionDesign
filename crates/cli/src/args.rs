@@ -23,6 +23,10 @@ pub enum Cmd {
         verify: bool,
     },
     Check(crate::check::CheckArgs),
+    IfcDiff {
+        a: PathBuf,
+        b: PathBuf,
+    },
     Batch {
         jobs: PathBuf,
         force: bool,
@@ -206,6 +210,13 @@ pub fn parse(argv: &[OsString]) -> Result<Parsed, String> {
         "check" => {
             no_export()?;
             Cmd::Check(crate::check::CheckArgs { file: one("file")?, fail_on })
+        }
+        "ifc-diff" => {
+            no_export()?;
+            match &pos[1..] {
+                [a, b] => Cmd::IfcDiff { a: PathBuf::from(a), b: PathBuf::from(b) },
+                _ => return Err("ifc-diff: expected <a.ifc> <b.ifc>".into()),
+            }
         }
         "batch" => {
             no_export()?;
