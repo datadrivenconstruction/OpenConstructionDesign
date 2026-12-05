@@ -10,5 +10,7 @@
  "click.join.butt": "קת",
  "click.join.miter": "מיתר",
  "click.join.square": "ישר",
- "click.join.none": "לא מחובר"
+ "click.join.none": "לא מחובר",
+ "wall_top.offset": "היסט עליון",
+ "wall_top.offset_tip": "גובה הראש מעל המפלס; ערך שלילי מסתיים מתחתיו. צעד ביטול אחד."
 }

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! Exterior / interior flag of a wall in the Properties panel. The flag is the stored property
+//! Exterior / interior flag and the top constraint of a wall in the Properties panel. The flag is the stored property
 //! `Pset_WallCommon.IsExternal`; "Automatic" removes it, so the exports compute it from the
 //! outer boundary of the walls of the level. One choice is one undo step.
 
@@ -116,6 +116,48 @@ pub fn show(ui: &mut egui::Ui, ed: &mut Editor, wall: i64) {
     });
     if changed {
         if let Err(e) = set_side(ed, wall, Side::ALL[at]) {
+            ed.status = Some(tr("geom.not_changed", &[("e", e.to_string().as_str())]));
+        }
+    }
+}
+
+/// The top constraint of a wall: what the top holds to (its own height, a level above, a roof)
+/// and, at a level, the offset above it. The same values and steps as the bar and the
+/// assistant (`top`, `top_offset`), one undo step each.
+pub fn show_top(ui: &mut egui::Ui, ed: &mut Editor, wall: i64) {
+    let items = [("wall", wall)];
+    let Some(pick) = crate::click_edit::picks(&ed.model, &items).into_iter().find(|p| p.name == "top") else { return };
+    let own = |name: &str| crate::elem::api::own_value(&ed.model, "wall", wall, name).and_then(|r| r.value);
+    let now = own("top").unwrap_or_default();
+    let offset = own("top_offset").and_then(|v| ddc_model::num_text::parse_stored(&v));
+    let names: Vec<&str> = pick.options.iter().map(|o| o.1.as_str()).collect();
+    let mut at = pick.current.unwrap_or(usize::MAX);
+    let u = ed.tool.units;
+    let buf_id = egui::Id::new(("wall_top.offset", wall, offset.map(f64::to_bits)));
+    let mut buf = ui.data(|d| d.get_temp::<String>(buf_id)).unwrap_or_else(|| offset.map(|v| crate::units::edit_length(v, u)).unwrap_or_default());
+    let (mut to, mut new_off) = (None, None);
+    ui_kit::props(ui, "wall_top", |ui| {
+        let label = tr("click.pick.top", &[]);
+        // a top held by a slab or the wall's own profile is shown as it is, not as an option
+        let closed = pick.current.is_none().then_some(now.as_str());
+        let r = ui_kit::kv_dropdown_shown(ui, &label, ("wall_top", wall), &mut at, &names, closed);
+        let r = r.on_hover_text(tr("click.tip.top", &[("n", "1")]));
+        if r.changed() {
+            to = pick.options.get(at).map(|o| o.0.clone());
+        }
+        if offset.is_some() {
+            new_off = ui_kit::kv_length(ui, &tr("wall_top.offset", &[]), &mut buf, u, &tr("wall_top.offset_tip", &[]));
+        }
+    });
+    ui.data_mut(|d| d.insert_temp(buf_id, buf));
+    let step = match (to, new_off) {
+        (Some(v), _) => Some(("top", v)),
+        (None, Some(m)) => Some(("top_offset", m.to_string())),
+        _ => None,
+    };
+    if let Some((name, value)) = step {
+        let steps = crate::click_edit::set_steps(&ed.model, &items, name, &value);
+        if let Err(e) = crate::click_edit::run(ed, steps) {
             ed.status = Some(tr("geom.not_changed", &[("e", e.to_string().as_str())]));
         }
     }

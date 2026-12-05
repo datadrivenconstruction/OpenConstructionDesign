@@ -10,5 +10,7 @@
  "click.join.butt": "لب‌به‌لب",
  "click.join.miter": "فارسی‌بر",
  "click.join.square": "گونیا",
- "click.join.none": "بدون اتصال"
+ "click.join.none": "بدون اتصال",
+ "wall_top.offset": "فاصله بالا",
+ "wall_top.offset_tip": "ارتفاع بالا نسبت به تراز آن؛ مقدار منفی زیر آن تمام می‌شود. یک گام واگرد."
 }
