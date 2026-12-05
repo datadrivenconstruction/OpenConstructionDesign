@@ -787,4 +787,59 @@ mod tests {
         assert!(canvas.contains(card_br), "{card_br:?} outside {canvas:?}");
         assert!(card_br.x <= canvas.right() - 12.0 && card_br.y <= canvas.bottom() - CANVAS_FOOT);
     }
+
+    #[test]
+    fn counts_use_the_thousands_mark_of_the_language() {
+        let mut v = job(5.0, false);
+        v.stage = "job.stage.plan";
+        v.counts = (12_400, 100_000);
+        let en = run_info(&Catalog::new(ddc_ui::Lang::En), &v);
+        assert!(en.contains("12,400 of 100,000"), "{en}");
+        let de = run_info(&Catalog::new(ddc_ui::Lang::De), &v);
+        assert!(de.contains("12.400") && de.contains("100.000"), "{de}");
+        // what the stage works on now is named between the stage and the counts
+        v.detail = "job.kind.wall".into();
+        let en = run_info(&Catalog::new(ddc_ui::Lang::En), &v);
+        assert!(en.starts_with("Reading elements · Walls · 12,400"), "{en}");
+    }
+
+    /// A task that holds the model fills the window with its card: what it does, how far, how
+    /// long it has run, and Cancel; Esc asks to stop like the button.
+    #[test]
+    fn a_blocking_task_shows_its_card_with_elapsed_time_and_esc_stops_it() {
+        for lang in [ddc_ui::Lang::En, ddc_ui::Lang::De, ddc_ui::Lang::Ar] {
+            let a = crate::layout_contract::app_in(lang);
+            let (ctx, mut th) = crate::layout_contract::driven_ctx();
+            let mut v = job(12.0, false);
+            v.title = "ai.apply.starting";
+            v.stage = "job.stage.commit";
+            v.stages = &["job.stage.commit"];
+            v.counts = (4_000, 12_000);
+            v.fraction = 1.0 / 3.0;
+            v.indeterminate = false;
+            let id = egui::Id::new("ddc_task_modal");
+            let stop = std::cell::Cell::new(true);
+            let mut f = |c: &egui::Context| stop.set(modal(&a, c, &v));
+            crate::layout_contract::pass(&ctx, &mut th, id, vec![], &mut f);
+            let probe = crate::layout_contract::pass(&ctx, &mut th, id, vec![], &mut f);
+            assert!(!stop.get(), "{lang:?}: nothing asked yet");
+            let cat = &a.sh.cat;
+            let all = probe.text.join(" | ");
+            // right-to-left text is painted in display order
+            let shown = |w: &str| [false, true].iter().any(|r| all.contains(ddc_ui::rtl::display_for(w, *r).as_ref()));
+            let elapsed = cat.tf("load.elapsed", &[("t", "0:12")]);
+            for want in [cat.t("ai.apply.starting"), cat.t("job.stage.commit"), cat.t("job.cancel"), elapsed] {
+                assert!(shown(&want), "{lang:?}: {want} not in {all}");
+            }
+            let esc = egui::Event::Key {
+                key: egui::Key::Escape,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers: egui::Modifiers::NONE,
+            };
+            crate::layout_contract::pass(&ctx, &mut th, id, vec![esc], &mut f);
+            assert!(stop.get(), "{lang:?}: Esc stops the task");
+        }
+    }
 }
