@@ -38,5 +38,13 @@
  "api.cmd.edit_groups": "Gruppen von Bauteilen anlegen, platzieren, ändern oder löschen",
  "api.cmd.paste_elements": "Bauteile kopieren und am Ort, versetzt oder auf andere Ebenen einfügen",
  "api.cmd.cut_geometry": "Die Geometrie eines Bauteils mit einem Hohlkörper ausschneiden",
- "api.cmd.demolish_elements": "Bauteile in einer Phase abbrechen"
+ "api.cmd.demolish_elements": "Bauteile in einer Phase abbrechen",
+ "api.cmd.add_room_separator": "Raumtrenner dort einfügen, wo keine Wand ist",
+ "api.cmd.edit_zones": "Zone aus Räumen anlegen, ändern oder löschen und ihren Typ setzen",
+ "api.cmd.lock_param": "Parameterwert an Elementen sperren oder entsperren",
+ "api.cmd.verify_values": "Vom Assistenten geschriebene Werte als geprüft markieren",
+ "api.cmd.add_railing": "Geländer entlang eines Pfads oder an einer Treppe einfügen",
+ "api.cmd.add_ramp": "Rampe entlang eines Pfads mit Neigung in Prozent einfügen",
+ "api.cmd.edit_keynotes": "Keynote-Tabelle, Keynotes an Elementen und ihre Tags bearbeiten",
+ "api.cmd.edit_phases": "Phasen anlegen oder umbenennen und Bau- und Abbruchphase von Elementen setzen"
 }

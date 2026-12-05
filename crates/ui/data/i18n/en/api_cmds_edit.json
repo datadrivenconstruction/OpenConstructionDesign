@@ -48,5 +48,13 @@
  "api.cmd.edit_groups": "Create, place, change or delete groups of elements",
  "api.cmd.paste_elements": "Copy elements and paste them in place, offset or onto other levels",
  "api.cmd.cut_geometry": "Cut the geometry of an element with a void",
- "api.cmd.demolish_elements": "Demolish elements in a phase"
+ "api.cmd.demolish_elements": "Demolish elements in a phase",
+ "api.cmd.add_room_separator": "Add a room separator line where there is no wall",
+ "api.cmd.edit_zones": "Create, change or delete a zone of rooms and set its type",
+ "api.cmd.lock_param": "Lock or unlock a parameter value on elements",
+ "api.cmd.verify_values": "Mark assistant-written values as checked",
+ "api.cmd.add_railing": "Add a railing along a path or on a stair",
+ "api.cmd.add_ramp": "Add a ramp along a path with a slope in percent",
+ "api.cmd.edit_keynotes": "Edit the keynote table, keynotes on elements and their tags",
+ "api.cmd.edit_phases": "Add or rename phases and set element build and demolition phases"
 }

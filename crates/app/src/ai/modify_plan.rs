@@ -152,6 +152,8 @@ pub enum ToolAct {
     RoomLoads { rooms: Option<Vec<i64>> },
     /// Dimensions, tags, notes, groups, paste and the like (`draft_cmds`).
     Draft(super::draft_cmds::DraftAct),
+    /// Room separators, zones, locks, railings, ramps, keynotes and phases (`cover_cmds`).
+    Cover(super::cover_cmds::CoverOp),
 }
 
 /// A resolved step: every value fixed on the copy, so Apply replays exactly the preview.
@@ -188,6 +190,7 @@ pub enum ToolStep {
     SetValueSource { table: String, id: i64, name: String, src: Option<ddc_model::value_source::Source> },
     RoomLoads { rooms: Option<Vec<i64>> },
     Draft(super::draft_cmds::DraftStep),
+    Cover(super::cover_cmds::CoverOp),
 }
 
 /// The model target of a plan key; `None` for a category the modify tools do not change.
@@ -506,6 +509,7 @@ pub fn run(m: &mut Model, s: &ToolStep) -> Result<Made, Error> {
             Ok(vec![])
         }
         ToolStep::Draft(d) => super::draft_cmds::run(m, d),
+        ToolStep::Cover(op) => super::cover_cmds::run(m, op),
         ToolStep::TimelineFamily { mass, name } => {
             Ok(vec![("comp_family", crate::elem::history::to_family(m, *mass, name)?.0)])
         }
@@ -985,6 +989,7 @@ pub fn compile_tool(
             ToolStep::Mate { a: a.clone(), b: b.clone() }
         }
         ToolAct::Draft(d) => ToolStep::Draft(super::draft_cmds::resolve(cx, d)?),
+        ToolAct::Cover(op) => super::cover_cmds::resolve(cx, op)?,
     };
     step(cx, s, out)?;
     if let ToolAct::Build(b) = a {

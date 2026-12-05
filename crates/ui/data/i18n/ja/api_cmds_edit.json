@@ -38,5 +38,13 @@
  "api.cmd.edit_groups": "要素のグループを作成・配置・変更・削除する",
  "api.cmd.paste_elements": "要素をコピーして同じ位置、オフセット、または他の階に貼り付ける",
  "api.cmd.cut_geometry": "ボイドで要素の形状を切り取る",
- "api.cmd.demolish_elements": "フェーズで要素を解体する"
+ "api.cmd.demolish_elements": "フェーズで要素を解体する",
+ "api.cmd.add_room_separator": "壁がない場所に部屋区切り線を追加",
+ "api.cmd.edit_zones": "部屋のゾーンを作成・変更・削除し、種別を設定",
+ "api.cmd.lock_param": "要素のパラメータ値をロックまたは解除",
+ "api.cmd.verify_values": "アシスタントが書いた値を確認済みにする",
+ "api.cmd.add_railing": "経路または階段に沿って手すりを追加",
+ "api.cmd.add_ramp": "経路に沿って勾配(%)を指定してスロープを追加",
+ "api.cmd.edit_keynotes": "キーノート表、要素のキーノートとタグを編集",
+ "api.cmd.edit_phases": "フェーズの追加・名称変更と、要素の施工・解体フェーズの設定"
 }

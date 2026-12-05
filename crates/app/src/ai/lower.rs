@@ -125,6 +125,7 @@ fn lower_tool(act: &ToolAct) -> Result<Vec<Op>, String> {
         ToolAct::SizeSystem { .. } => return Err("sizing a network has no v1 form yet".into()),
         ToolAct::Mate { .. } => return Err("a connector mate has no v1 form yet".into()),
         ToolAct::Draft(_) => return Err("drafting and editing tools have no v1 form yet".into()),
+        ToolAct::Cover(_) => return Err("room, lock, railing, keynote and phase tools have no v1 form yet".into()),
     })
 }
 
