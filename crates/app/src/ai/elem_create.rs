@@ -292,10 +292,25 @@ fn rebar_set(m: &Model, o: &J) -> Result<RebarSetSpec, Error> {
     Ok(RebarSetSpec { host_kind: host_kind.to_string(), host, rtype, layout, mark })
 }
 
+/// Sheet width a long note wraps at, mm: about 65 letters of the 2.5 mm text.
+const NOTE_WRAP_MM: f64 = 100.0;
+
+/// A note keeps its whole text; one longer than a label wraps onto new lines.
+fn note(at: (f64, f64), text: &str) -> TextNote {
+    let text: Vec<String> = text.lines().map(super::fmt::visible).collect();
+    let text = text.join("
+");
+    let mut n = TextNote::new(at, &text);
+    if text.chars().count() > super::fmt::TEXT_MAX {
+        n.wrap_mm = Some(NOTE_WRAP_MM);
+    }
+    n
+}
+
 fn anno(o: &J) -> Result<AnnoShape, Error> {
     let outline = |k: &str| ring(&o[k], k).map_err(Error::Invalid);
     Ok(match word(o, "kind", "text")? {
-        "text" => AnnoShape::Text(TextNote::new(p2(&o["at"], "at").map_err(Error::Invalid)?, &super::fmt::text(o["text"].as_str().unwrap_or_default()))),
+        "text" => AnnoShape::Text(note(p2(&o["at"], "at").map_err(Error::Invalid)?, o["text"].as_str().unwrap_or_default())),
         "line" => AnnoShape::Line { pts: outline("points")?, closed: o["closed"].as_bool().unwrap_or(false) },
         "region" => {
             let mut all = vec![outline("ring")?];
