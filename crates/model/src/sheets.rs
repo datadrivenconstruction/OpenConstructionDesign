@@ -20,7 +20,7 @@ mod tests;
 
 pub use dset::{
     DsetApplied, DsetPlan, DsetRef, DsetSchedule, DsetSheet, DsetViewport, DSET_FIELD,
-    DSET_LEVELS, DSET_SET, MarkPrefix,
+    DSET_LEVELS, DSET_SET, MarkPrefix, PENS_FIELD,
 };
 pub use output::{ScheduleSplit, ViewPlacement, WallTypeLegend, DEFAULT_COLUMN_GAP};
 
