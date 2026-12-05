@@ -1,0 +1,474 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+//! Click and change: one element and a group of every kind, mixed values, types, a roof's edges,
+//! previews, one undo step per change, a thousand walls in one step, and the bar by keyboard.
+
+use super::*;
+use crate::geom_props::tests::fixture;
+use ddc_model::{RoofKind, WallSpec};
+
+fn num(v: &str) -> f64 {
+    ddc_model::num_text::parse_stored(v).unwrap_or_else(|| panic!("not a number: {v}"))
+}
+
+fn value(m: &Model, t: &str, id: i64, name: &str) -> String {
+    api::own_value(m, t, id, name).and_then(|r| r.value).unwrap_or_else(|| panic!("{t}:{id} has no {name}"))
+}
+
+fn same(a: &str, b: &str) -> bool {
+    match (ddc_model::num_text::parse_stored(a), ddc_model::num_text::parse_stored(b)) {
+        (Some(x), Some(y)) => (x - y).abs() < 1e-6,
+        _ => a == b,
+    }
+}
+
+/// (kind, value name, new value as the bar writes it): one per kind the bar edits.
+const CASES: &[(&str, &str, &str)] = &[
+    ("roof", "slope", "35"),
+    ("roof", "overhang", "0.5"),
+    ("roof", "offset", "0.2"),
+    ("wall", "height", "3.5"),
+    ("wall", "base_offset", "0.1"),
+    ("opening", "width", "1.2"),
+    ("opening", "sill", "0.9"),
+    ("slab", "offset", "0.1"),
+    ("stair", "width", "1.3"),
+    ("mep_run", "insulation", "0.05"),
+    ("room", "height", "3"),
+    ("room", "name", "Kitchen"),
+    ("col", "rotation", "15"),
+    ("beam", "z_start", "3"),
+    ("ceiling", "height", "2.6"),
+    ("curtain_wall", "height", "3.5"),
+    ("railing", "height", "1.1"),
+];
+
+#[test]
+fn every_kind_shows_its_key_values_and_one_change_is_one_undo_step() {
+    let mut fx = fixture();
+    for &(t, name, v) in CASES {
+        let id = fx.ids[t];
+        let items = vec![(by_table(t).unwrap().table, id)];
+        let fs = fields(&fx.ed.model, &items);
+        let f = fs.iter().find(|f| f.name == name).unwrap_or_else(|| panic!("{t}: no field {name} in {fs:?}"));
+        let before = f.value.clone().unwrap_or_else(|| panic!("{t}.{name}: one element shows one value"));
+        assert!(!same(&before, v), "{t}.{name}: the case must change the value");
+        let steps = set_steps(&fx.ed.model, &items, name, v);
+        assert_eq!(steps.len(), 1, "{t}.{name}");
+        assert!(matches!(steps[0], ToolStep::ElemSet { .. }), "the assistant's own step");
+        let undo = fx.ed.undo_len();
+        assert_eq!(run(&mut fx.ed, steps).unwrap_or_else(|e| panic!("{t}.{name}={v}: {e}")), 1);
+        assert_eq!(fx.ed.undo_len(), undo + 1, "{t}.{name}: one undo step");
+        assert!(same(&value(&fx.ed.model, t, id, name), v), "{t}.{name} not written");
+        fx.ed.undo();
+        assert!(same(&value(&fx.ed.model, t, id, name), &before), "{t}.{name}: undo restores it");
+    }
+}
+
+fn walls(ed: &Editor) -> Vec<i64> {
+    let mut st = ed.model.sql().prepare("SELECT id FROM wall ORDER BY id").unwrap();
+    st.query_map([], |r| r.get(0)).unwrap().map(Result::unwrap).collect()
+}
+
+#[test]
+fn a_group_shows_a_dash_for_mixed_values_and_one_value_writes_all_in_one_step() {
+    let mut fx = fixture();
+    let w = walls(&fx.ed);
+    api::set(&mut fx.ed.model, "wall", w[1], "height", "4", &TypeScope::Auto).unwrap();
+    fx.ed.reload().unwrap();
+    let items: Vec<(&'static str, i64)> = w.iter().map(|&id| ("wall", id)).collect();
+    let fs = fields(&fx.ed.model, &items);
+    let h = fs.iter().find(|f| f.name == "height").unwrap();
+    assert_eq!(h.value, None, "different heights read as mixed");
+    let undo = fx.ed.undo_len();
+    let steps = set_steps(&fx.ed.model, &items, "height", "3.25");
+    assert_eq!(steps.len(), w.len());
+    run(&mut fx.ed, steps).unwrap();
+    assert_eq!(fx.ed.undo_len(), undo + 1);
+    for &id in &w {
+        assert!(same(&value(&fx.ed.model, "wall", id, "height"), "3.25"));
+    }
+    assert_eq!(fields(&fx.ed.model, &items).iter().find(|f| f.name == "height").unwrap().value.as_deref().map(num), Some(3.25));
+    fx.ed.undo();
+    assert!(same(&value(&fx.ed.model, "wall", w[1], "height"), "4"));
+    assert!(same(&value(&fx.ed.model, "wall", w[0], "height"), "3"));
+}
+
+#[test]
+fn only_elements_holding_another_value_get_a_step() {
+    let mut fx = fixture();
+    let w = walls(&fx.ed);
+    api::set(&mut fx.ed.model, "wall", w[0], "height", "4", &TypeScope::Auto).unwrap();
+    let items: Vec<(&'static str, i64)> = w.iter().map(|&id| ("wall", id)).collect();
+    assert_eq!(set_steps(&fx.ed.model, &items, "height", "4").len(), w.len() - 1);
+}
+
+#[test]
+fn a_selection_of_several_kinds_shows_what_they_share_and_narrows_by_kind() {
+    let mut fx = fixture();
+    let (wall, room, roof) = (fx.ids["wall"], fx.ids["room"], fx.ids["roof"]);
+    let w1 = walls(&fx.ed)[1];
+    let items = vec![("wall", wall), ("room", room), ("wall", w1)];
+    assert_eq!(kinds(&items), vec![("wall", 2), ("room", 1)]);
+    let fs = fields(&fx.ed.model, &items);
+    let names: Vec<&str> = fs.iter().map(|f| f.name).collect();
+    assert_eq!(names, ["height"]);
+    assert_eq!(fs[0].value, None, "3 m walls and a 2.75 m room");
+    assert!(types(&fx.ed.model, &items).is_none(), "no one type pick over two kinds");
+    run(&mut fx.ed, set_steps(&fx.ed.model, &items, "height", "3.2")).unwrap();
+    assert!(same(&value(&fx.ed.model, "room", room, "height"), "3.2"));
+    assert!(same(&value(&fx.ed.model, "wall", w1, "height"), "3.2"));
+    fx.ed.selection = vec![Sel::Wall(wall), Sel::Ext(crate::editor::structx::ROOF_CODE, roof)];
+    assert_eq!(items_of(&fx.ed), vec![("wall", wall), ("roof", roof)], "a roof reads as a roof");
+    keep_kind(&mut fx.ed, "roof");
+    assert_eq!(items_of(&fx.ed), vec![("roof", roof)]);
+}
+
+fn items_of(ed: &Editor) -> Vec<(&'static str, i64)> {
+    items(&ed.selection)
+}
+
+#[test]
+fn a_type_swap_of_a_group_is_one_step_and_a_dash_while_types_differ() {
+    let mut fx = fixture();
+    let w = walls(&fx.ed);
+    let items: Vec<(&'static str, i64)> = w.iter().map(|&id| ("wall", id)).collect();
+    let t = types(&fx.ed.model, &items).expect("walls have types");
+    let alt = t.options.iter().find(|o| o.1 == "W e1 alt").expect("the fixture's second type").0;
+    assert!(t.current.is_some_and(|c| c != alt));
+    run(&mut fx.ed, type_steps(&fx.ed.model, &items[..1], alt)).unwrap();
+    assert_eq!(types(&fx.ed.model, &items).unwrap().current, None, "two types: a dash");
+    let undo = fx.ed.undo_len();
+    let steps = type_steps(&fx.ed.model, &items, alt);
+    assert_eq!(steps.len(), w.len() - 1, "the one already of that type is left alone");
+    run(&mut fx.ed, steps).unwrap();
+    assert_eq!(fx.ed.undo_len(), undo + 1);
+    assert_eq!(types(&fx.ed.model, &items).unwrap().current, Some(alt));
+}
+
+fn slopes(m: &Model, id: i64) -> Vec<Option<f64>> {
+    match m.roof(id).unwrap().kind {
+        RoofKind::Footprint { slopes, .. } => slopes,
+        _ => panic!("footprint roof"),
+    }
+}
+
+#[test]
+fn a_roof_takes_a_slope_per_edge_and_a_gable_by_an_empty_edge() {
+    let mut fx = fixture();
+    let id = fx.ids["roof"];
+    let items = vec![("roof", id)];
+    assert_eq!(roof_edges(&fx.ed.model, &items), Some(vec![Some(30.0), None, Some(30.0), None]));
+    let new = vec![Some(40.0), None, Some(30.0), Some(25.0)];
+    let undo = fx.ed.undo_len();
+    run(&mut fx.ed, vec![edges_step(id, &new)]).unwrap();
+    assert_eq!(fx.ed.undo_len(), undo + 1);
+    assert_eq!(slopes(&fx.ed.model, id), new);
+    // edges that differ: no single slope
+    assert_eq!(fields(&fx.ed.model, &items).iter().find(|f| f.name == "slope").unwrap().value, None);
+    run(&mut fx.ed, set_steps(&fx.ed.model, &items, "slope", "33")).unwrap();
+    let s = slopes(&fx.ed.model, id);
+    assert_eq!(s[1], None, "a gable stays a gable");
+    assert!(s.iter().flatten().all(|d| (d - 33.0).abs() < 1e-9));
+    fx.ed.undo();
+    fx.ed.undo();
+    assert_eq!(slopes(&fx.ed.model, id), vec![Some(30.0), None, Some(30.0), None]);
+}
+
+#[test]
+fn a_roof_moves_copies_and_turns_through_the_assistants_modify_step() {
+    let mut fx = fixture();
+    let id = fx.ids["roof"];
+    let ring = |m: &Model| match m.roof(id).unwrap().kind {
+        RoofKind::Footprint { ring, .. } => ring,
+        _ => panic!("footprint roof"),
+    };
+    let r0 = ring(&fx.ed.model);
+    let undo = fx.ed.undo_len();
+    run(&mut fx.ed, vec![act_step(&[("roof", id)], ModifyAct::Move { by: (1.0, 2.0, 0.0) }).unwrap()]).unwrap();
+    assert_eq!(fx.ed.undo_len(), undo + 1);
+    let r1 = ring(&fx.ed.model);
+    assert!((r1[0].0 - r0[0].0 - 1.0).abs() < 1e-9 && (r1[0].1 - r0[0].1 - 2.0).abs() < 1e-9);
+    let n = fx.ed.model.sql().query_row("SELECT count(*) FROM roof", [], |r| r.get::<_, i64>(0)).unwrap();
+    run(&mut fx.ed, vec![act_step(&[("roof", id)], ModifyAct::Copy { by: vec![(10.0, 0.0, 0.0)] }).unwrap()]).unwrap();
+    let n2 = fx.ed.model.sql().query_row("SELECT count(*) FROM roof", [], |r| r.get::<_, i64>(0)).unwrap();
+    assert_eq!(n2, n + 1);
+    fx.ed.undo();
+    fx.ed.undo();
+    assert_eq!(ring(&fx.ed.model), r0);
+}
+
+#[test]
+fn doors_and_windows_flip_as_one_step() {
+    let mut fx = fixture();
+    let id = fx.ids["opening"];
+    let items = vec![("opening", id)];
+    let hinge = |m: &Model| m.opening_swing(id).unwrap().hinge;
+    let before = hinge(&fx.ed.model);
+    let undo = fx.ed.undo_len();
+    run(&mut fx.ed, vec![flip_step(&items, true).unwrap()]).unwrap();
+    assert_eq!(fx.ed.undo_len(), undo + 1);
+    assert_ne!(hinge(&fx.ed.model), before);
+    fx.ed.undo();
+    assert_eq!(hinge(&fx.ed.model), before);
+    assert!(flip_step(&[("wall", fx.ids["wall"])], true).is_none(), "a wall has no swing");
+}
+
+#[test]
+fn a_preview_is_replaced_while_typing_and_leaves_one_step_or_none() {
+    let mut fx = fixture();
+    let id = fx.ids["wall"];
+    let items = vec![("wall", id)];
+    let undo = fx.ed.undo_len();
+    let mut live = None;
+    for v in ["3.1", "3.2", "3.4"] {
+        let steps = set_steps(&fx.ed.model, &items, "height", v);
+        preview(&mut fx.ed, &mut live, "height", steps).unwrap();
+        assert_eq!(fx.ed.undo_len(), undo + 1, "one preview at a time");
+        assert!(same(&value(&fx.ed.model, "wall", id, "height"), v));
+    }
+    // Esc
+    drop_live(&mut fx.ed, &mut live);
+    assert_eq!(fx.ed.undo_len(), undo);
+    assert!(same(&value(&fx.ed.model, "wall", id, "height"), "3"));
+    assert_eq!(fx.ed.redo_len(), 0, "a dropped preview is not offered as redo");
+    // Enter keeps it: the step is the change
+    preview(&mut fx.ed, &mut live, "height", set_steps(&fx.ed.model, &items, "height", "3.6")).unwrap();
+    live = None;
+    assert_eq!(fx.ed.undo_len(), undo + 1);
+    drop_live(&mut fx.ed, &mut live);
+    assert!(same(&value(&fx.ed.model, "wall", id, "height"), "3.6"));
+}
+
+#[test]
+fn a_refused_value_writes_nothing() {
+    let mut fx = fixture();
+    let id = fx.ids["roof"];
+    let undo = fx.ed.undo_len();
+    let steps = set_steps(&fx.ed.model, &[("roof", id)], "slope", "95");
+    assert!(run(&mut fx.ed, steps).is_err());
+    assert_eq!(fx.ed.undo_len(), undo);
+    assert_eq!(slopes(&fx.ed.model, id), vec![Some(30.0), None, Some(30.0), None]);
+}
+
+#[test]
+fn typed_text_reads_in_project_units() {
+    use crate::units::Units;
+    assert_eq!(to_si("length", "3500", Units::Metric).unwrap(), "3.5");
+    assert_eq!(to_si("angle", "35\u{b0}", Units::Metric).unwrap(), "35");
+    assert_eq!(to_si("int", "50", Units::Metric).unwrap(), "50");
+    assert_eq!(to_si("text", " Kitchen ", Units::Metric).unwrap(), "Kitchen");
+    assert!(to_si("length", "abc", Units::Metric).is_err());
+    assert!(to_si("length", "  ", Units::Metric).is_err());
+    assert_eq!(to_si("length", &shown("length", "3.5", Units::Metric), Units::Metric).unwrap(), "3.5", "a shown length reads back");
+}
+
+/// A thousand walls take one height in one model op and one undo step, inside a time budget.
+#[test]
+fn a_thousand_selected_walls_change_as_one_step_within_budget() {
+    let mut ed = Editor::new_in_memory().unwrap();
+    let (level, wt) = (ed.level, ed.types[0].id);
+    let specs: Vec<WallSpec> = (0..1000)
+        .map(|i| {
+            let y = f64::from(i);
+            WallSpec { a: (0.0, y), b: (5.0, y), level, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: None }
+        })
+        .collect();
+    for s in &specs {
+        ed.model.add_wall(s).unwrap();
+    }
+    ed.reload().unwrap();
+    ed.selection = walls(&ed).into_iter().map(Sel::Wall).collect();
+    let t0 = std::time::Instant::now();
+    let items = items(&ed.selection);
+    let fs = fields(&ed.model, &items);
+    let read = t0.elapsed();
+    assert_eq!(items.len(), 1000);
+    assert!(fs.iter().any(|f| f.name == "height" && f.value.as_deref().map(num) == Some(3.0)));
+    let undo = ed.undo_len();
+    let t1 = std::time::Instant::now();
+    let steps = set_steps(&ed.model, &items, "height", "3.3");
+    let n = run(&mut ed, steps).unwrap();
+    let write = t1.elapsed();
+    eprintln!("click_edit 1000 walls: read {read:?}, write {write:?}");
+    assert_eq!(n, 1000);
+    assert_eq!(ed.undo_len(), undo + 1, "one undo step for the thousand");
+    let high: i64 = ed.model.sql().query_row("SELECT count(*) FROM wall WHERE abs(height-3.3)<1e-9", [], |r| r.get(0)).unwrap();
+    assert_eq!(high, 1000);
+    // debug build on a shared runner: generous, still far from a stall
+    assert!(read.as_secs_f64() < 10.0, "reading the bar took {read:?}");
+    assert!(write.as_secs_f64() < 30.0, "writing took {write:?}");
+    ed.undo();
+    let back: i64 = ed.model.sql().query_row("SELECT count(*) FROM wall WHERE abs(height-3.0)<1e-9", [], |r| r.get(0)).unwrap();
+    assert_eq!(back, 1000, "one undo brings all back");
+}
+
+/// The bar by keyboard in the default (ribbon) interface: focus the height, type, Enter.
+#[cfg(feature = "gui")]
+#[test]
+fn the_bar_takes_a_typed_height_with_enter_and_esc_takes_a_preview_back() {
+    use crate::shell::ui_mode::click_bar::field_id;
+    use crate::shell::EditorApp;
+    let mut fx = fixture();
+    let id = fx.ids["wall"];
+    fx.ed.set_mode(crate::wall_tool::Mode::Select);
+    fx.ed.selection = vec![Sel::Wall(id)];
+    let mut app = EditorApp::new(fx.ed, None, "test".into());
+    app.prefs.start_screen = false;
+    app.prefs.onboarded = true;
+    let ctx = egui::Context::default();
+    ddc_ui::theme::install_fonts(&ctx);
+    let mut t = 1.0;
+    let mut step = |app: &mut EditorApp, ev: Vec<egui::Event>| {
+        t += 0.1;
+        let input = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1366.0, 768.0))),
+            time: Some(t),
+            events: ev,
+            ..Default::default()
+        };
+        let _ = ctx.run(input, |c| app.ui(c, None));
+    };
+    let key = |k: egui::Key| {
+        vec![
+            egui::Event::Key { key: k, physical_key: Some(k), pressed: true, repeat: false, modifiers: egui::Modifiers::NONE },
+            egui::Event::Key { key: k, physical_key: Some(k), pressed: false, repeat: false, modifiers: egui::Modifiers::NONE },
+        ]
+    };
+    for _ in 0..4 {
+        step(&mut app, vec![]);
+    }
+    assert!(!app.chrome.rail.click.items().is_empty(), "the bar reads the selection in the ribbon mode");
+    let focus = |app: &mut EditorApp, step: &mut dyn FnMut(&mut EditorApp, Vec<egui::Event>)| {
+        ctx.memory_mut(|m| m.request_focus(field_id("height")));
+        step(app, vec![]);
+        for _ in 0..8 {
+            step(app, key(egui::Key::Backspace));
+        }
+    };
+    let undo = app.ed.undo_len();
+    focus(&mut app, &mut step);
+    step(&mut app, vec![egui::Event::Text("3700".into())]);
+    step(&mut app, vec![]);
+    assert!(same(&value(&app.ed.model, "wall", id, "height"), "3.7"), "the preview shows while typing");
+    step(&mut app, key(egui::Key::Escape));
+    step(&mut app, vec![]);
+    assert!(same(&value(&app.ed.model, "wall", id, "height"), "3"), "Esc takes the preview back");
+    assert_eq!(app.ed.undo_len(), undo);
+    focus(&mut app, &mut step);
+    step(&mut app, vec![egui::Event::Text("3600".into())]);
+    step(&mut app, key(egui::Key::Enter));
+    step(&mut app, vec![]);
+    assert!(same(&value(&app.ed.model, "wall", id, "height"), "3.6"), "Enter keeps it");
+    assert_eq!(app.ed.undo_len(), undo + 1, "one undo step for the change");
+    app.ed.undo();
+    assert!(same(&value(&app.ed.model, "wall", id, "height"), "3"));
+}
+
+/// Pictures of the bar (`cargo test -p ddc-app --lib click_bar_shots -- --ignored`, into
+/// `$DDC_SHOTS`): a roof with its edges, a group with mixed values, a mixed selection, a refused
+/// value, a live preview, every mode, both themes, en de es ar.
+#[cfg(feature = "gui")]
+#[test]
+#[ignore]
+fn click_bar_shots() {
+    use crate::shell::ui_mode::click_bar::field_id;
+    use crate::shell::EditorApp;
+    use ddc_model::{LayerSpec, RoofSpec, RoomSpec};
+    let (pick, desc) = crate::gfx::choose(&crate::gfx::candidates(None, false), &mut |_| {}).expect("graphics adapter");
+    let rs = crate::shot::render_state(pick).unwrap();
+    let dir = std::env::var("DDC_SHOTS").map_or_else(|_| std::env::temp_dir().join("click_bar_shots"), std::path::PathBuf::from);
+    std::fs::create_dir_all(&dir).unwrap();
+    // a 10 x 6 m house: four walls, a room, a gabled roof
+    let house = || {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let (lv, wt) = (ed.level, ed.types[0].id);
+        let m = &mut ed.model;
+        let mut walls = vec![];
+        for (a, b) in [((0.0, 0.0), (10.0, 0.0)), ((10.0, 0.0), (10.0, 6.0)), ((10.0, 6.0), (0.0, 6.0)), ((0.0, 6.0), (0.0, 0.0))] {
+            walls.push(m.add_wall(&WallSpec { a, b, level: lv, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: None }).unwrap());
+        }
+        api::set(m, "wall", walls[1], "height", "3.6", &TypeScope::Auto).unwrap();
+        let room = m.add_room(&RoomSpec { level: lv, name: "Living".into(), number: "1".into(), point: (5.0, 3.0), height: 2.75 }).unwrap();
+        let st = m.add_slab_type("Roof 250", &[LayerSpec { material: "Concrete".into(), thickness: 0.25 }]).unwrap();
+        let roof = m
+            .add_roof(&RoofSpec {
+                level: lv,
+                slab_type: st,
+                offset: 3.0,
+                overhang: 0.5,
+                fascia: 0.2,
+                kind: RoofKind::Footprint {
+                    ring: vec![(0.0, 0.0), (10.0, 0.0), (10.0, 6.0), (0.0, 6.0)],
+                    slopes: vec![Some(30.0), None, Some(30.0), None],
+                    mansard: None,
+                },
+            })
+            .unwrap();
+        ed.reload().unwrap();
+        ed.set_mode(crate::wall_tool::Mode::Select);
+        (ed, walls, room, roof)
+    };
+    type Pick = fn(&[i64], i64, i64) -> Vec<Sel>;
+    let scenes: [(&str, Pick); 3] = [
+        ("roof", |_, _, r| vec![Sel::Ext(crate::editor::structx::ROOF_CODE, r)]),
+        ("walls", |w, _, _| w.iter().map(|&i| Sel::Wall(i)).collect()),
+        ("mixed", |w, room, _| vec![Sel::Wall(w[0]), Sel::Wall(w[2]), Sel::Room(room)]),
+    ];
+    // (scene, lang, theme, mode, 3D, typed: None | Some(text))
+    let shots: &[(&str, &str, &str, &str, bool, Option<&str>)] = &[
+        ("roof", "en", "light", "ribbon", false, None),
+        ("roof", "de", "dark", "ribbon", false, None),
+        ("roof", "es", "light", "rail", false, None),
+        ("roof", "ar", "dark", "ribbon", false, None),
+        ("roof", "en", "dark", "ribbon", true, None),
+        ("roof", "en", "light", "minimal", false, None),
+        ("walls", "en", "light", "ribbon", false, None),
+        ("walls", "ar", "light", "ribbon", false, None),
+        ("walls", "de", "dark", "ribbon", false, Some("3600")),
+        ("walls", "en", "light", "ribbon", false, Some("abc")),
+        ("mixed", "en", "dark", "ribbon", false, None),
+        ("mixed", "es", "light", "rail", false, None),
+    ];
+    for &(scene, lang, theme, mode, three, typed) in shots {
+        let (mut ed, walls, room, roof) = house();
+        let pick = scenes.iter().find(|s| s.0 == scene).unwrap().1;
+        ed.selection = pick(&walls, room, roof);
+        let l = ddc_ui::i18n::Lang::from_code(lang);
+        crate::set_ui_lang(l);
+        let mut app = EditorApp::new(ed, Some(&rs), desc.clone());
+        app.set_lang(l);
+        app.prefs.theme = theme.into();
+        app.prefs.ui_mode = mode.into();
+        app.prefs.start_screen = false;
+        app.prefs.onboarded = true;
+        if three {
+            app.run("view.3d");
+        }
+        app.plan.fit(&app.ed);
+        let size = (1366, 800);
+        let ctx = egui::Context::default();
+        let key = |k: egui::Key| egui::Event::Key { key: k, physical_key: Some(k), pressed: true, repeat: false, modifiers: egui::Modifiers::NONE };
+        let px = crate::shot::frame_ev(
+            &rs,
+            &ctx,
+            size,
+            1.0,
+            16,
+            |_, i| match (typed, i) {
+                (Some(_), 7) => vec![key(egui::Key::Backspace); 8],
+                (Some(t), 8) => vec![egui::Event::Text(t.into())],
+                _ => vec![],
+            },
+            |c, i| {
+                if typed.is_some() && i == 6 {
+                    c.memory_mut(|m| m.request_focus(field_id("height")));
+                }
+                app.ui(c, Some(&rs));
+            },
+        );
+        let name = format!("{scene}_{lang}_{theme}_{mode}{}{}.png", if three { "_3d" } else { "" }, typed.map_or(String::new(), |t| format!("_typed_{t}")));
+        crate::shot::save_png(&dir.join(name), size, &px).unwrap();
+    }
+    crate::set_ui_lang(ddc_ui::i18n::Lang::En);
+}

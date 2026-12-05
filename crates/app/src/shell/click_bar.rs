@@ -1,0 +1,524 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+//! The body of the bar over a selection, in every interface mode: what is selected (one chip per
+//! kind narrows the selection), the type, the key values typed in place with a live preview,
+//! a roof's slope per edge, then the kind's actions, Ask AI and delete. Values and types are
+//! written by `click_edit` as the assistant's own steps, one undo step per change.
+
+use super::{btn_reason, k, ctx_cmds, DELETE_CMD};
+use crate::click_edit::{self as ce, Field, Live, Types};
+use crate::shell::EditorApp;
+use crate::tr;
+use ddc_ui::{theme::Role, widgets};
+use egui::{pos2, Rect, Sense, Vec2};
+use std::collections::HashMap;
+
+/// Width of a value field, points; a roof edge field is narrower.
+const FIELD_W: f32 = 76.0;
+const EDGE_W: f32 = 44.0;
+/// Roof edges shown as fields; a roof with more is edited in the properties panel.
+const EDGES_MAX: usize = 8;
+
+/// What the bar read from the selection, kept until the selection or the model changes.
+#[derive(Default)]
+pub struct Bar {
+    key: Option<(u64, u64)>,
+    items: Vec<(&'static str, i64)>,
+    kinds: Vec<(&'static str, usize)>,
+    fields: Vec<Field>,
+    types: Option<Types>,
+    edges: Option<Vec<Option<f64>>>,
+    levels: Vec<String>,
+    /// Typed text per field name (`edge.N` for a roof edge).
+    bufs: HashMap<String, String>,
+    /// The field that has the keyboard: its text is not reset by a preview's reload.
+    editing: Option<String>,
+    pub live: Option<Live>,
+    /// (field, why) of the last refused value.
+    err: Option<(String, String)>,
+    /// Roof edge under the pointer or the caret, for the marks on the view.
+    pub hot_edge: Option<usize>,
+}
+
+fn sel_hash(sel: &[crate::editor::Sel]) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    sel.hash(&mut h);
+    h.finish()
+}
+
+/// Id of the value field `name`: fixed, so a test or a script can focus it.
+pub fn field_id(name: &str) -> egui::Id {
+    egui::Id::new(("ddc.clickbar.field", name))
+}
+
+fn label_of(name: &str) -> String {
+    tr(&format!("click.f.{name}"), &[])
+}
+
+fn kind_label(t: &str, n: usize) -> String {
+    let key = format!("phui.kind.{t}");
+    let name = match tr(&key, &[]) {
+        s if s == key || s.is_empty() => t.replace('_', " "),
+        s => s,
+    };
+    if n > 1 {
+        format!("{name} \u{b7} {n}")
+    } else {
+        name
+    }
+}
+
+impl Bar {
+    /// Reads the selection again when it or the model changed; typed text survives a reload
+    /// made by its own preview.
+    pub fn refresh(&mut self, ed: &crate::editor::Editor) {
+        let key = (sel_hash(&ed.selection), ed.revision);
+        if self.key == Some(key) {
+            return;
+        }
+        let same_sel = self.key.is_some_and(|k| k.0 == key.0);
+        self.key = Some(key);
+        self.items = ce::items(&ed.selection);
+        self.kinds = ce::kinds(&self.items);
+        self.fields = ce::fields(&ed.model, &self.items);
+        self.types = ce::types(&ed.model, &self.items);
+        self.edges = ce::roof_edges(&ed.model, &self.items);
+        self.levels = crate::ai::modify_plan::levels(&ed.model).map(|v| v.into_iter().map(|l| l.1).collect()).unwrap_or_default();
+        if !same_sel {
+            // a preview of the last selection stays as its change: it is never taken back here
+            self.live = None;
+            self.err = None;
+            self.editing = None;
+            self.hot_edge = None;
+        }
+        let u = ed.tool.units;
+        let keep = self.editing.clone();
+        self.bufs.retain(|k, _| keep.as_deref() == Some(k.as_str()));
+        for f in &self.fields {
+            if keep.as_deref() != Some(f.name) {
+                let shown = f.value.as_deref().map(|v| ce::shown(f.kind, v, u)).unwrap_or_default();
+                self.bufs.insert(f.name.to_string(), shown);
+            }
+        }
+        for (i, s) in self.edges.iter().flatten().enumerate() {
+            let k = format!("edge.{i}");
+            if keep.as_deref() != Some(k.as_str()) {
+                self.bufs.insert(k, s.map(|d| crate::units::fmt_num(d, 1)).unwrap_or_default());
+            }
+        }
+    }
+
+    pub fn items(&self) -> &[(&'static str, i64)] {
+        &self.items
+    }
+}
+
+/// Steps for `name` typed as `text` over the selection, or why the text is refused.
+fn steps_for(app: &EditorApp, bar: &Bar, f: &Field, text: &str) -> Result<Vec<crate::ai::modify_plan::ToolStep>, String> {
+    let v = ce::to_si(f.kind, text, app.ed.tool.units)?;
+    Ok(ce::set_steps(&app.ed.model, &bar.items, f.name, &v))
+}
+
+/// The roof's slopes with edge `i` typed as `text`: empty makes a gable.
+fn edges_with(bar: &Bar, i: usize, text: &str) -> Result<Vec<Option<f64>>, String> {
+    let mut v = bar.edges.clone().unwrap_or_default();
+    let t = text.trim().trim_end_matches('\u{b0}').trim();
+    let new = if t.is_empty() {
+        None
+    } else {
+        let d = crate::units::parse_locale_number(t, crate::units::ui_decimal_mark())
+            .ok()
+            .filter(|d| *d > 0.0 && *d < 90.0)
+            .ok_or_else(|| tr("click.err.slope", &[]))?;
+        Some(d)
+    };
+    if let Some(s) = v.get_mut(i) {
+        *s = new;
+    }
+    Ok(v)
+}
+
+impl EditorApp {
+    /// One value field with its label: a preview while typing, Enter or Tab keeps it, Esc
+    /// takes it back.
+    fn click_field(&mut self, ui: &mut egui::Ui, bar: &mut Bar, f: &Field) {
+        let th = self.sh.theme.clone();
+        let label = label_of(f.name);
+        let unit = match f.kind {
+            "length" => crate::units::unit_label(self.ed.tool.units),
+            "angle" => "\u{b0}",
+            _ => "",
+        };
+        let n = bar.items.len();
+        let mixed = f.value.is_none();
+        let lid = ui.label(th.rich(Role::Caption, &label).color(th.c("text.secondary"))).id;
+        let key = f.name.to_string();
+        let mut buf = bar.bufs.get(&key).cloned().unwrap_or_default();
+        let err = bar.err.as_ref().filter(|e| e.0 == key).map(|e| e.1.clone());
+        let dash = "\u{2014}";
+        let out = widgets::TextField::new(&mut buf)
+            .id(field_id(f.name))
+            .labelled_by(lid, &label)
+            .hint(if mixed { dash } else { "" })
+            .unit(unit)
+            .width(FIELD_W)
+            .right_aligned()
+            .error(err.is_some())
+            .error_text(err.as_deref().unwrap_or(""))
+            .show(ui, &th);
+        let resp = out.response.clone();
+        let nn = n.to_string();
+        let tip = if mixed {
+            tr("click.tip.mixed", &[("n", nn.as_str())])
+        } else if n > 1 {
+            tr("click.tip.group", &[("n", nn.as_str())])
+        } else {
+            tr("click.tip.one", &[])
+        };
+        widgets::rich_tooltip_reason(resp.clone(), &th, &label, &tip, "Enter / Esc", err.as_deref().unwrap_or(""));
+        if resp.has_focus() {
+            bar.editing = Some(key.clone());
+        } else if bar.editing.as_deref() == Some(key.as_str()) {
+            bar.editing = None;
+        }
+        if out.cancelled {
+            // the model and the text go back to what they were before the field took focus
+            ce::drop_live(&mut self.ed, &mut bar.live);
+            bar.err = None;
+            bar.editing = None;
+            bar.bufs.remove(&key);
+            bar.key = None;
+            return;
+        }
+        if out.changed && n <= ce::LIVE_MAX {
+            match steps_for(self, bar, f, &buf) {
+                Ok(steps) => match ce::preview(&mut self.ed, &mut bar.live, &key, steps) {
+                    Ok(()) => bar.err = None,
+                    Err(e) => bar.err = Some((key.clone(), e.to_string())),
+                },
+                // half-typed text: the last good preview stays, the field says what is wrong
+                Err(e) => bar.err = Some((key.clone(), e)),
+            }
+        }
+        if out.committed {
+            bar.editing = None;
+            let steps = if mixed && buf.trim().is_empty() { None } else { Some(steps_for(self, bar, f, &buf)) };
+            bar.bufs.insert(key.clone(), buf);
+            self.click_commit(bar, &key, steps);
+            return;
+        }
+        bar.bufs.insert(key, buf);
+    }
+
+    /// Ends an edit of field `key`: a preview that already wrote these steps is kept, anything
+    /// else is written now; a refusal takes the preview back and keeps the reason on the field.
+    fn click_commit(
+        &mut self,
+        bar: &mut Bar,
+        key: &str,
+        steps: Option<Result<Vec<crate::ai::modify_plan::ToolStep>, String>>,
+    ) {
+        let ours = bar.live.as_ref().is_some_and(|l| l.field == key);
+        match steps {
+            None => ce::drop_live(&mut self.ed, &mut bar.live),
+            Some(Err(e)) => {
+                ce::drop_live(&mut self.ed, &mut bar.live);
+                bar.err = Some((key.to_string(), e));
+            }
+            // the preview wrote exactly this: it is the change
+            Some(Ok(s)) if s.is_empty() && ours => {
+                bar.live = None;
+                bar.err = None;
+                self.click_done();
+            }
+            Some(Ok(s)) => {
+                ce::drop_live(&mut self.ed, &mut bar.live);
+                match ce::run(&mut self.ed, s) {
+                    Ok(0) => bar.err = None,
+                    Ok(_) => {
+                        bar.err = None;
+                        self.click_done();
+                    }
+                    Err(e) => bar.err = Some((key.to_string(), e.to_string())),
+                }
+            }
+        }
+        bar.key = None;
+    }
+
+    fn click_done(&mut self) {
+        let n = ce::items(&self.ed.selection).len().to_string();
+        self.ed.status = Some(tr("click.done", &[("n", n.as_str())]));
+    }
+
+    /// The per-edge slopes of one roof; the numbers match the marks drawn on its edges.
+    fn click_edges(&mut self, ui: &mut egui::Ui, bar: &mut Bar) {
+        let Some(edges) = bar.edges.clone() else { return };
+        let Some(&(_, id)) = bar.items.first() else { return };
+        let th = self.sh.theme.clone();
+        let label = tr("click.f.edges", &[]);
+        ui.label(th.rich(Role::Caption, &label).color(th.c("text.secondary")));
+        if edges.len() > EDGES_MAX {
+            let n = edges.len().to_string();
+            ui.label(th.rich(Role::Caption, &tr("click.edges.many", &[("n", n.as_str())])).color(th.c("text.secondary")));
+            return;
+        }
+        bar.hot_edge = None;
+        for i in 0..edges.len() {
+            let key = format!("edge.{i}");
+            let mut buf = bar.bufs.get(&key).cloned().unwrap_or_default();
+            let err = bar.err.as_ref().filter(|e| e.0 == key).map(|e| e.1.clone());
+            let name = tr("click.edge", &[("i", (i + 1).to_string().as_str())]);
+            let out = widgets::TextField::new(&mut buf)
+                .id(field_id(&key))
+                .hint(tr("click.gable_short", &[]).as_str())
+                .unit("\u{b0}")
+                .width(EDGE_W)
+                .right_aligned()
+                .error(err.is_some())
+                .error_text(err.as_deref().unwrap_or(""))
+                .show(ui, &th);
+            let resp = out.response.clone();
+            if resp.hovered() || resp.has_focus() {
+                bar.hot_edge = Some(i);
+            }
+            widgets::rich_tooltip_reason(resp.clone(), &th, &name, &tr("click.tip.edge", &[]), "Enter / Esc", err.as_deref().unwrap_or(""));
+            if resp.has_focus() {
+                bar.editing = Some(key.clone());
+            }
+            let steps = |b: &Bar, t: &str| {
+                edges_with(b, i, t).map(|v| if Some(&v) == b.edges.as_ref() { vec![] } else { vec![ce::edges_step(id, &v)] })
+            };
+            if out.cancelled {
+                ce::drop_live(&mut self.ed, &mut bar.live);
+                bar.err = None;
+                bar.editing = None;
+                bar.bufs.remove(&key);
+                bar.key = None;
+                continue;
+            }
+            if out.changed {
+                match steps(bar, &buf) {
+                    Ok(s) => match ce::preview(&mut self.ed, &mut bar.live, &key, s) {
+                        Ok(()) => bar.err = None,
+                        Err(e) => bar.err = Some((key.clone(), e.to_string())),
+                    },
+                    Err(e) => bar.err = Some((key.clone(), e)),
+                }
+            }
+            if out.committed {
+                bar.editing = None;
+                let s = steps(bar, &buf);
+                bar.bufs.insert(key.clone(), buf);
+                self.click_commit(bar, &key, Some(s));
+                continue;
+            }
+            bar.bufs.insert(key, buf);
+        }
+    }
+
+    /// The type pick: one row per type the whole selection can take; a dash while they differ.
+    fn click_type(&mut self, ui: &mut egui::Ui, bar: &mut Bar) {
+        let Some(t) = bar.types.clone() else { return };
+        let th = self.sh.theme.clone();
+        let names: Vec<&str> = t.options.iter().map(|o| o.1.as_str()).collect();
+        let at = t.current.and_then(|c| t.options.iter().position(|o| o.0 == c));
+        let mut sel = at.unwrap_or(usize::MAX);
+        let dash = "\u{2014}";
+        let r = widgets::dropdown_shown(ui, &th, "ddc.clickbar.type", &mut sel, &names, Some(140.0), None, None, at.is_none().then_some(dash));
+        let n = bar.items.len().to_string();
+        let r = widgets::rich_tooltip(r, &th, &tr("click.type", &[]), &tr("click.tip.type", &[("n", n.as_str())]), "");
+        if r.changed() {
+            if let Some(&(to, _)) = t.options.get(sel) {
+                let steps = ce::type_steps(&self.ed.model, &bar.items, to);
+                match ce::run(&mut self.ed, steps) {
+                    Ok(_) => self.click_done(),
+                    Err(e) => bar.err = Some(("type".into(), e.to_string())),
+                }
+                bar.key = None;
+            }
+        }
+    }
+
+    /// A level field: the project's levels as a list.
+    fn click_level(&mut self, ui: &mut egui::Ui, bar: &mut Bar, f: &Field) {
+        let th = self.sh.theme.clone();
+        let label = label_of(f.name);
+        ui.label(th.rich(Role::Caption, &label).color(th.c("text.secondary")));
+        let names: Vec<&str> = bar.levels.iter().map(String::as_str).collect();
+        let at = f.value.as_ref().and_then(|v| bar.levels.iter().position(|l| l == v));
+        let mut sel = at.unwrap_or(usize::MAX);
+        let r = widgets::dropdown_shown(ui, &th, ("ddc.clickbar.level", f.name), &mut sel, &names, Some(120.0), None, None, at.is_none().then_some("\u{2014}"));
+        let n = bar.items.len().to_string();
+        let r = widgets::rich_tooltip(r, &th, &label, &tr("click.tip.level", &[("n", n.as_str())]), "");
+        if r.changed() {
+            if let Some(name) = bar.levels.get(sel).cloned() {
+                let steps = ce::set_steps(&self.ed.model, &bar.items, f.name, &name);
+                self.click_commit(bar, f.name, Some(Ok(steps)));
+            }
+        }
+    }
+
+    /// A chip per kind of a mixed selection: a click keeps only that kind.
+    fn click_kinds(&mut self, ui: &mut egui::Ui, bar: &Bar) {
+        let th = self.sh.theme.clone();
+        if bar.kinds.len() < 2 {
+            let (t, n) = bar.kinds.first().copied().unwrap_or(("", 0));
+            ui.label(th.rich(Role::BodyStrong, &kind_label(t, n)).color(th.c("text.primary")));
+            return;
+        }
+        let total = bar.items.len().to_string();
+        ui.label(th.rich(Role::BodyStrong, &tr("click.mixed", &[("n", total.as_str())])).color(th.c("text.primary")));
+        for &(t, n) in &bar.kinds {
+            let text = kind_label(t, n);
+            let r = ui.add(egui::Button::new(th.rich(Role::Label, &text)).small().frame(true));
+            let r = widgets::rich_tooltip(r, &th, &text, &tr("click.tip.keep", &[]), "");
+            if r.clicked() {
+                ce::keep_kind(&mut self.ed, t);
+            }
+        }
+    }
+
+    /// The bar's content: what is selected and its values, then the actions; ids it fired.
+    pub(super) fn click_bar_body(&mut self, ui: &mut egui::Ui, cat_key: &str, out: &mut Option<String>) {
+        let mut bar = std::mem::take(&mut self.chrome.rail.click);
+        bar.refresh(&self.ed);
+        let rtl = ddc_ui::i18n::rtl();
+        let row = |rtl: bool| {
+            if rtl {
+                egui::Layout::right_to_left(egui::Align::Center)
+            } else {
+                egui::Layout::left_to_right(egui::Align::Center)
+            }
+        };
+        ui.vertical(|ui| {
+            ui.with_layout(row(rtl), |ui| {
+                ui.set_height(k::BUTTON);
+                ui.spacing_mut().item_spacing.x = k::INSET;
+                ui.add_space(k::INSET);
+                self.click_kinds(ui, &bar);
+                ui.add_space(k::GAP);
+                self.click_type(ui, &mut bar);
+                ui.add_space(k::GAP);
+                self.click_actions(ui, &bar, cat_key, out);
+            });
+            let fields = bar.fields.clone();
+            if !fields.is_empty() || bar.edges.is_some() {
+                ui.with_layout(row(rtl), |ui| {
+                    ui.spacing_mut().item_spacing.x = k::INSET;
+                    ui.add_space(k::INSET);
+                    for f in &fields {
+                        if f.kind == "level" {
+                            self.click_level(ui, &mut bar, f);
+                        } else {
+                            self.click_field(ui, &mut bar, f);
+                        }
+                        ui.add_space(k::INSET);
+                    }
+                    self.click_edges(ui, &mut bar);
+                });
+            }
+            if let Some((_, e)) = bar.err.as_ref().filter(|e| e.0 == "type") {
+                let th = &self.sh.theme;
+                ui.label(th.rich(Role::Caption, e).color(th.c("error")));
+            }
+        });
+        self.chrome.rail.click = bar;
+    }
+
+    /// Kind actions: the category's first commands, flips of doors and windows, roof edges,
+    /// wall attach, select similar, Ask AI, then delete after a rule. A disabled button says why.
+    fn click_actions(&mut self, ui: &mut egui::Ui, bar: &Bar, cat_key: &str, out: &mut Option<String>) {
+        let mut ids = ctx_cmds(&self.sh.reg, cat_key);
+        let one_kind = bar.kinds.len() == 1;
+        let kind = bar.kinds.first().map_or("", |k| k.0);
+        match kind {
+            "roof" if one_kind => ids.push("arch.roof_edges".into()),
+            "wall" if one_kind => ids.push("ctx.wall.attach".into()),
+            _ => {}
+        }
+        ids.push("mod.select_similar".into());
+        ids.push(widgets::ribbon::ASK_AI_CMD.into());
+        ids.dedup();
+        let flips = one_kind && kind == "opening";
+        for id in &ids {
+            let (r, _) = ui.allocate_exact_size(Vec2::splat(k::BUTTON), Sense::hover());
+            let (icon, label, keys) = self.cmd_text(id);
+            let en = self.cmd_enabled(id);
+            let why = if en {
+                String::new()
+            } else {
+                self.sh.ribbon.blocked_reason(&self.sh.reg, id).map_or_else(|| tr("click.off", &[]), str::to_string)
+            };
+            if btn_reason(ui, self, r, egui::Id::new(("ctxbar", id.as_str())), &icon, &label, &keys, en, &why) {
+                *out = Some(id.clone());
+            }
+        }
+        if flips {
+            for hand in [true, false] {
+                let id = if hand { "edit.flip_hand" } else { "edit.flip_facing" };
+                let (r, _) = ui.allocate_exact_size(Vec2::splat(k::BUTTON), Sense::hover());
+                let (icon, label, keys) = self.cmd_text(id);
+                if btn_reason(ui, self, r, egui::Id::new(("ctxbar", id)), &icon, &label, &keys, true, "") {
+                    if let Some(s) = ce::flip_step(&bar.items, hand) {
+                        match ce::run(&mut self.ed, vec![s]) {
+                            Ok(_) => self.click_done(),
+                            Err(e) => self.ed.status = Some(e.to_string()),
+                        }
+                    }
+                }
+            }
+        }
+        if self.sh.reg.get(DELETE_CMD).is_some() {
+            ui.separator();
+            let (r, resp) = ui.allocate_exact_size(Vec2::splat(k::BUTTON), Sense::click());
+            let label = self.sh.cat.t("cmd.mod.delete");
+            let l = label.clone();
+            resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, &l));
+            let ths = &self.sh.theme;
+            widgets::paint_state(ui, ths, r, &resp, false);
+            let icon = self.sh.reg.get(DELETE_CMD).map(|c| c.icon.clone()).unwrap_or_default();
+            let ic = Rect::from_center_size(r.center(), Vec2::splat(k::ICON));
+            self.sh.icons.paint(ui, &icon, k::ICON as u32, ic, ths.c("error"));
+            let n = bar.items.len().to_string();
+            if widgets::rich_tooltip(resp, ths, &label, &tr("click.tip.delete", &[("n", n.as_str())]), "Del").clicked() {
+                *out = Some(DELETE_CMD.to_string());
+            }
+        }
+    }
+
+    /// Numbered marks on the edges of the roof whose slopes the bar shows; the edge under the
+    /// pointer or the caret in accent.
+    pub(super) fn click_edge_marks(&self, ctx: &egui::Context) {
+        let bar = &self.chrome.rail.click;
+        let (Some(edges), [("roof", id)]) = (bar.edges.as_ref(), bar.items.as_slice()) else { return };
+        let Ok(spec) = self.ed.model.roof(*id) else { return };
+        let ddc_model::RoofKind::Footprint { ring, .. } = &spec.kind else { return };
+        if ring.len() != edges.len() || edges.len() > EDGES_MAX {
+            return;
+        }
+        let z = crate::ai::modify_plan::levels(&self.ed.model)
+            .ok()
+            .and_then(|v| v.into_iter().find(|l| l.0 == spec.level).map(|l| l.2))
+            .unwrap_or(0.0)
+            + spec.offset;
+        let th = &self.sh.theme;
+        let p = ctx.layer_painter(egui::LayerId::new(egui::Order::Middle, egui::Id::new("ddc.clickbar.edges")));
+        for i in 0..ring.len() {
+            let (a, b) = (ring[i], ring[(i + 1) % ring.len()]);
+            let mid = ((a.0 + b.0) / 2.0, (a.1 + b.1) / 2.0);
+            let at = if self.view3d {
+                self.view.screen_of(ddc_render::glam::Vec3::new(mid.0 as f32, mid.1 as f32, z as f32))
+            } else {
+                self.plan.screen_of(ddc_geom::v2(mid.0, mid.1))
+            };
+            let Some(at) = at else { continue };
+            let hot = bar.hot_edge == Some(i);
+            let fill = if hot { th.c("accent") } else { th.c("bg.canvas_chip") };
+            let ink = if hot { th.c("accent.text_on") } else { th.c("text.primary") };
+            p.circle(at, 9.0, fill, egui::Stroke::new(1.0, th.c("border.overlay")));
+            p.text(pos2(at.x, at.y), egui::Align2::CENTER_CENTER, (i + 1).to_string(), th.font(Role::Caption), ink);
+        }
+    }
+}

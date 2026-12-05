@@ -90,6 +90,29 @@ pub fn describe(m: &Model, table: &str, id: i64) -> Result<Vec<ParamRow>, Error>
     Ok(out)
 }
 
+/// One of the kind's own values without reading the whole list, as `describe` lists it:
+/// what a quick editor reads over many elements. `None` when this element does not have it.
+pub fn own_value(m: &Model, table: &str, id: i64, name: &str) -> Option<ParamRow> {
+    let row = |name: &str, kind, unit: &str, value| ParamRow {
+        name: name.into(),
+        kind,
+        unit: unit.into(),
+        instance: true,
+        editable: true,
+        formula: false,
+        origin: ParamOrigin::Native,
+        value: Some(value),
+    };
+    if let Some(r) = native_rows(table).into_iter().find(|r| native_name(r) == name) {
+        let (kind, unit) = unit_of(r.unit);
+        let v = (r.get)(m, id).ok()?;
+        return Some(row(name, kind, unit, shown(r.unit, v)));
+    }
+    let f = fields::of(table).find(|f| f.name == name)?;
+    let v = (f.get)(m, id).ok()?;
+    Some(row(f.name, f.kind, f.unit, v))
+}
+
 fn parse_native(r: &Row, text: &str) -> Result<f64, Error> {
     let t = match r.unit {
         Unit::Pct => fields::bare(text, &["%"]),
