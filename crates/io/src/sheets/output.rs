@@ -11,7 +11,7 @@ use serde_json::Value;
 use super::set::{clip_seg, POCHE_FROM, POCHE_GRAY};
 use super::table::{Swatch, Table};
 use super::{
-    arc_pts, dashed, data, format_length, num, paper_size, text, text_w, weights, Mark, Pen,
+    arc_pts, dashed, data, format_length, num, paper_size, text, text_w, Mark, Pen,
     SheetError, Weights, DIMS, GRID, TAGS,
 };
 
@@ -319,7 +319,8 @@ pub(super) fn builtin_table(
         }
         LEGEND_LINES => {
             let denom = if scale > 0.0 { scale } else { 100.0 };
-            Ok(Some(legend_lines(&weights(&s.standard, denom)?, text)))
+            let pens = super::sheet_pens(m, s)?.0;
+            Ok(Some(legend_lines(&super::pen_weights(pens.as_ref(), &s.standard, denom)?, text)))
         }
         _ => Ok(None),
     }
@@ -556,6 +557,7 @@ pub(super) fn section_marks(
     k: usize,
     v: &ViewportDef,
     standard: &str,
+    pens: Option<&super::PenSet>,
     defs: &[(i64, SectionSpec)],
     refs: &[ViewPlacement],
     rect: [f64; 4],
@@ -567,7 +569,7 @@ pub(super) fn section_marks(
         .iter()
         .map(|(id, spec)| (spec, view_reference(refs, *id)))
         .collect();
-    marks_on(dr, k, standard, v.scale, &marks, v.crop.map(|_| rect))
+    marks_on(dr, k, standard, pens, v.scale, &marks, v.crop.map(|_| rect))
 }
 
 /// Marks of `specs` on plan view `k` as a placed plan shows them (heads without sheet
@@ -580,18 +582,19 @@ pub(super) fn plan_view_marks(
     specs: &[SectionSpec],
 ) -> Result<(), SheetError> {
     let marks: Vec<_> = specs.iter().map(|s| (s, None)).collect();
-    marks_on(dr, k, standard, scale, &marks, None)
+    marks_on(dr, k, standard, None, scale, &marks, None)
 }
 
 fn marks_on(
     dr: &mut super::SheetDrawing,
     k: usize,
     standard: &str,
+    pens: Option<&super::PenSet>,
     scale: f64,
     marks: &[(&SectionSpec, Option<&ViewPlacement>)],
     crop: Option<[f64; 4]>,
 ) -> Result<(), SheetError> {
-    let wt = weights(standard, scale)?;
+    let wt = super::pen_weights(pens, standard, scale)?;
     let d = data();
     let dash: Vec<f64> = d["standards"][standard]["grid"]["dash"]
         .as_array()

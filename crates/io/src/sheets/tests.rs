@@ -85,6 +85,7 @@ fn a3_gost(view: &PlanView) -> SheetDrawing {
         paper: "A3".into(),
         landscape: true,
         standard: "gost".into(),
+        pens: None,
         fields: gost_fields(),
         viewports: vec![Viewport {
             view,
@@ -202,6 +203,7 @@ fn sheet_scale_and_frame_geometry() {
         paper: "A3".into(),
         landscape: true,
         standard: "iso".into(),
+        pens: None,
         fields: [("title".to_string(), "Ground floor".to_string())].into(),
         viewports: vec![Viewport {
             view: &v,
@@ -283,6 +285,7 @@ fn sheet(
         paper: "A3".into(),
         landscape: true,
         standard: standard.into(),
+        pens: None,
         fields,
         viewports: vec![Viewport {
             view,
@@ -409,6 +412,7 @@ fn sheet_plan_section_elevation_pdf_dxf() {
             paper: "A3".into(),
             landscape: true,
             standard: "iso".into(),
+            pens: None,
             fields: BTreeMap::new(),
             viewports: vec![
                 vp(&plan, 20.0, "Plan"),
@@ -495,6 +499,7 @@ fn sheet_model_dims_exact_and_no_label_overlap() {
             paper: "A3".into(),
             landscape: true,
             standard: "iso".into(),
+            pens: None,
             fields: BTreeMap::new(),
             viewports: vec![Viewport {
                 view: &v,
@@ -586,6 +591,7 @@ fn with_logo(standard: &str, logo: Option<crate::logo::Logo>) -> SheetDrawing {
         paper: "A3".into(),
         landscape: true,
         standard: standard.into(),
+        pens: None,
         fields: [("organization".to_string(), "ACME".to_string())].into(),
         viewports: vec![Viewport {
             view: &v,

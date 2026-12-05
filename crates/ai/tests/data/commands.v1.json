@@ -16691,6 +16691,93 @@
             ],
             "type": "string"
           },
+          "pen_set": {
+            "additionalProperties": false,
+            "description": "An own pen set (line-weight table) saved in the project before the sheets are drawn, replacing the set of the same name",
+            "properties": {
+              "base": {
+                "description": "Built-in profile the set starts from",
+                "enum": [
+                  "gost",
+                  "iso"
+                ],
+                "type": "string"
+              },
+              "name": {
+                "description": "Name of the set, not iso or gost",
+                "maxLength": 64,
+                "type": "string"
+              },
+              "rows": {
+                "description": "Scale rows from fine to coarse, max ascending",
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "cut": {
+                      "description": "Cut lines, paper mm 0.05..5",
+                      "type": "number"
+                    },
+                    "dim": {
+                      "description": "Dimension lines, paper mm 0.05..5",
+                      "type": "number"
+                    },
+                    "dim_text": {
+                      "description": "Dimension text height, paper mm 1..20",
+                      "type": "number"
+                    },
+                    "grid_text": {
+                      "description": "Grid bubble text height, paper mm 1..20",
+                      "type": "number"
+                    },
+                    "hatch": {
+                      "description": "Hatching, paper mm 0.05..5",
+                      "type": "number"
+                    },
+                    "max": {
+                      "description": "Coarsest scale denominator of the row (100: up to 1:100); left out on the last row only, which takes every coarser scale",
+                      "type": "number"
+                    },
+                    "outline": {
+                      "description": "Visible outlines, paper mm 0.05..5",
+                      "type": "number"
+                    },
+                    "tag": {
+                      "description": "Tag text height, paper mm 1..20",
+                      "type": "number"
+                    },
+                    "thin": {
+                      "description": "Thin lines, paper mm 0.05..5",
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "cut",
+                    "outline",
+                    "thin",
+                    "hatch",
+                    "dim",
+                    "tag",
+                    "dim_text",
+                    "grid_text"
+                  ],
+                  "type": "object"
+                },
+                "maxItems": 12,
+                "type": "array"
+              }
+            },
+            "required": [
+              "name",
+              "base",
+              "rows"
+            ],
+            "type": "object"
+          },
+          "pens": {
+            "description": "Line weights of the sheets: a pen set of the project or of pen_set, or iso, or gost; empty: the title block's own; default pen_set's name, else the title block's own",
+            "maxLength": 64,
+            "type": "string"
+          },
           "plans": {
             "description": "A floor plan sheet per level with any model elements; default true",
             "type": "boolean"
@@ -16850,7 +16937,7 @@
       "summary": "Plan: a printable drawing set of the whole model on numbered sheets: floor plans with axes, dimension chains and room, door and window tags (alike floors share one typical floor plan); two sections; four elevations; room, door and window schedules split over sheets; title blocks filled from the project information; the sheet list on the first sheet. Running it again updates the same sheets. After Apply, open each sheet with render_sheet and fix what is cut, overlapping or empty.",
       "surface": "all",
       "text": "api.cmd.create_drawing_set",
-      "version": 3
+      "version": 4
     },
     {
       "destructive": false,
@@ -16930,6 +17017,93 @@
                       "A1",
                       "A0"
                     ],
+                    "type": "string"
+                  },
+                  "pen_set": {
+                    "additionalProperties": false,
+                    "description": "An own pen set (line-weight table) saved in the project before the sheets are drawn, replacing the set of the same name",
+                    "properties": {
+                      "base": {
+                        "description": "Built-in profile the set starts from",
+                        "enum": [
+                          "gost",
+                          "iso"
+                        ],
+                        "type": "string"
+                      },
+                      "name": {
+                        "description": "Name of the set, not iso or gost",
+                        "maxLength": 64,
+                        "type": "string"
+                      },
+                      "rows": {
+                        "description": "Scale rows from fine to coarse, max ascending",
+                        "items": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "cut": {
+                              "description": "Cut lines, paper mm 0.05..5",
+                              "type": "number"
+                            },
+                            "dim": {
+                              "description": "Dimension lines, paper mm 0.05..5",
+                              "type": "number"
+                            },
+                            "dim_text": {
+                              "description": "Dimension text height, paper mm 1..20",
+                              "type": "number"
+                            },
+                            "grid_text": {
+                              "description": "Grid bubble text height, paper mm 1..20",
+                              "type": "number"
+                            },
+                            "hatch": {
+                              "description": "Hatching, paper mm 0.05..5",
+                              "type": "number"
+                            },
+                            "max": {
+                              "description": "Coarsest scale denominator of the row (100: up to 1:100); left out on the last row only, which takes every coarser scale",
+                              "type": "number"
+                            },
+                            "outline": {
+                              "description": "Visible outlines, paper mm 0.05..5",
+                              "type": "number"
+                            },
+                            "tag": {
+                              "description": "Tag text height, paper mm 1..20",
+                              "type": "number"
+                            },
+                            "thin": {
+                              "description": "Thin lines, paper mm 0.05..5",
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "cut",
+                            "outline",
+                            "thin",
+                            "hatch",
+                            "dim",
+                            "tag",
+                            "dim_text",
+                            "grid_text"
+                          ],
+                          "type": "object"
+                        },
+                        "maxItems": 12,
+                        "type": "array"
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "base",
+                      "rows"
+                    ],
+                    "type": "object"
+                  },
+                  "pens": {
+                    "description": "Line weights of the sheets: a pen set of the project or of pen_set, or iso, or gost; empty: the title block's own; default pen_set's name, else the title block's own",
+                    "maxLength": 64,
                     "type": "string"
                   },
                   "plans": {
@@ -17886,7 +18060,7 @@
       "summary": "Plan: a building from a brief through to files, in one call. Drafts the project as generate_project does and its drawing set as create_drawing_set does, as two items on one card; after the person's Apply the chosen outputs (PDF, IFC) are written in the background to the project's folder. Use it when the person wants drawings or files of a new building.",
       "surface": "all",
       "text": "api.cmd.deliver_project",
-      "version": 6
+      "version": 7
     },
     {
       "destructive": false,

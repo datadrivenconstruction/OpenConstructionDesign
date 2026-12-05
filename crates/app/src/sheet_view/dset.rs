@@ -24,6 +24,12 @@ pub struct DsetDialog {
     scale: usize,
     paper: usize,
     standard: usize,
+    /// Pen set the sheets draw with; empty: the title block's own.
+    pens: String,
+    /// The project's own pen sets, read again every frame.
+    pen_names: Vec<String>,
+    /// The pen set editor while it is open.
+    editor: Option<super::pens_ui::PenEditor>,
     /// Sheet number and name of the preview, with the summary line; refreshed on change.
     preview: Option<Result<(String, Vec<(String, String)>), String>>,
     err: String,
@@ -39,6 +45,9 @@ impl Default for DsetDialog {
             scale: 0,
             paper: 0,
             standard: 0,
+            pens: String::new(),
+            pen_names: Vec::new(),
+            editor: None,
             preview: None,
             err: String::new(),
         }
@@ -63,6 +72,7 @@ impl DsetDialog {
         let std = project_standard(m).unwrap_or_default();
         Self {
             standard: STANDARDS.iter().position(|s| *s == std).unwrap_or(0),
+            pens: set_pens(m).unwrap_or_default(),
             ..Self::default()
         }
     }
@@ -83,8 +93,26 @@ impl DsetDialog {
             paper: (self.paper > 0).then(|| PAPERS[self.paper - 1].to_string()),
             standard: STANDARDS[self.standard].to_string(),
             stamp: Default::default(),
+            pens: self.pens.clone(),
+            pen_set: None,
         }
     }
+
+    /// Picks a pen set of the project by name; empty: the title block's own.
+    pub fn set_pens(&mut self, name: &str) {
+        self.pens = name.to_string();
+        self.preview = None;
+    }
+}
+
+/// The pen set the sheets of the drawing set draw with now, if they name one.
+fn set_pens(m: &ddc_model::Model) -> Result<String, ddc_model::Error> {
+    let set: std::collections::BTreeSet<i64> = m.drawing_set_sheets()?.into_iter().map(|s| s.0).collect();
+    Ok(m.sheets()?
+        .into_iter()
+        .find(|(id, _)| set.contains(id))
+        .and_then(|(_, s)| s.fields.get(ddc_model::PENS_FIELD).cloned())
+        .unwrap_or_default())
 }
 
 fn sheet_error(e: io::SheetError) -> ddc_model::Error {
@@ -270,9 +298,55 @@ fn options_ui(ui: &mut egui::Ui, ru: bool, d: &mut DsetDialog) {
     for (label, salt, at, items) in rows {
         changed |= pick_row(ui, &th, &msg(ru, label, &[]), salt, at, &items, "");
     }
+    changed |= pens_row(ui, ru, d);
     if changed {
         d.preview = None;
     }
+}
+
+/// Line weights: the title block's own or an own pen set; a set gone from the project shows as
+/// itself, so the choice is not lost silently.
+fn pens_row(ui: &mut egui::Ui, ru: bool, d: &mut DsetDialog) -> bool {
+    let th = ddc_ui::theme::of(ui.ctx());
+    let mut names = d.pen_names.clone();
+    if !d.pens.is_empty() && !names.contains(&d.pens) {
+        names.push(d.pens.clone());
+    }
+    let own = msg(ru, "pens.pick.own", &[]);
+    let items: Vec<&str> = std::iter::once(own.as_str()).chain(names.iter().map(String::as_str)).collect();
+    let mut at = names.iter().position(|n| *n == d.pens).map_or(0, |i| i + 1);
+    let note = msg(ru, "pens.pick.note", &[]);
+    if pick_row(ui, &th, &msg(ru, "pens.pick", &[]), "dset.pens", &mut at, &items, &note) {
+        d.pens = if at == 0 { String::new() } else { names[at - 1].clone() };
+        return true;
+    }
+    false
+}
+
+/// Edit, New and Import of pen sets; Edit needs an own set picked.
+fn pens_actions(ui: &mut egui::Ui, app: &mut EditorApp, ru: bool, d: &mut DsetDialog) {
+    let th = ddc_ui::theme::of(ui.ctx());
+    ui.horizontal(|ui| {
+        let saved = d.pen_names.contains(&d.pens);
+        let r = ui
+            .add_enabled_ui(saved, |ui| widgets::Button::secondary(&msg(ru, "pens.edit", &[])).small().show(ui, &th))
+            .inner
+            .on_disabled_hover_text(msg(ru, "pens.edit.none", &[]));
+        if r.on_hover_text(msg(ru, "pens.edit.tip", &[])).clicked() {
+            if let Ok(Some(p)) = io::pen_set(&app.ed.model, &d.pens) {
+                d.editor = Some(super::pens_ui::PenEditor::of(p));
+            }
+        }
+        let new = widgets::Button::secondary(&msg(ru, "pens.new", &[])).small().show(ui, &th);
+        if new.on_hover_text(msg(ru, "pens.new.tip", &[])).clicked() {
+            let base = STANDARDS[d.standard];
+            d.editor = Some(super::pens_ui::PenEditor::fresh(&app.ed.model, base, ru));
+        }
+        let imp = widgets::Button::secondary(&msg(ru, "pens.import", &[])).small().show(ui, &th);
+        if imp.on_hover_text(msg(ru, "pens.import.tip", &[])).clicked() {
+            super::pens_ui::import(app, ru);
+        }
+    });
 }
 
 fn preview_ui(ui: &mut egui::Ui, ru: bool, d: &DsetDialog) {
@@ -306,6 +380,17 @@ pub(super) fn dset_window(
     d: &mut DsetDialog,
 ) -> bool {
     let (mut keep, mut open, mut apply) = (true, true, false);
+    d.pen_names = io::pen_sets(&app.ed.model).unwrap_or_default().into_iter().map(|p| p.name).collect();
+    if let Some(mut e) = d.editor.take() {
+        let mut saved = None;
+        if super::pens_ui::pens_window(ctx, app, ru, &mut e, &mut saved) {
+            d.editor = Some(e);
+        }
+        if let Some(name) = saved {
+            d.set_pens(&name);
+            d.pen_names = io::pen_sets(&app.ed.model).unwrap_or_default().into_iter().map(|p| p.name).collect();
+        }
+    }
     d.refresh(&app.ed, app.sh.cat.lang);
     kit::Dialog::new(
         "drawing_set",
@@ -316,6 +401,7 @@ pub(super) fn dset_window(
     .show(ctx, |ui| {
         let th = ddc_ui::theme::of(ui.ctx());
         d.controls(ui, ru);
+        pens_actions(ui, app, ru, d);
         if !d.err.is_empty() {
             ui.label(RichText::new(&d.err).color(th.sem().error));
         }

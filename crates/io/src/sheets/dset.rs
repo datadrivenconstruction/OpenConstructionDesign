@@ -62,6 +62,10 @@ pub struct DsetOptions {
     /// Project fields (`name`, `number`, `author`, ...) the sheets' title blocks take instead of
     /// the project information, for the keys given; the others stay as the project has them.
     pub stamp: BTreeMap<String, String>,
+    /// Pen set the sheets draw with (sheet field `pens`); empty: their title block's own.
+    pub pens: String,
+    /// A pen set saved before the sheets are drawn, replacing one of its name; `pens` names it.
+    pub pen_set: Option<super::PenSet>,
 }
 
 impl Default for DsetOptions {
@@ -75,6 +79,8 @@ impl Default for DsetOptions {
             paper: None,
             standard: "gost".into(),
             stamp: BTreeMap::new(),
+            pens: String::new(),
+            pen_set: None,
         }
     }
 }
@@ -273,6 +279,7 @@ pub(super) fn lone_view(
         paper: "A0".into(),
         landscape: true,
         standard: standard.into(),
+        pens: None,
         fields: BTreeMap::new(),
         viewports: vec![Viewport {
             view: d,
@@ -728,6 +735,7 @@ struct Fit {
 pub fn plan_drawing_set(m: &Model, opt: &DsetOptions, ctx: &Ctx) -> Result<Planned, SheetError> {
     let text = ctx.text;
     let mut warnings = vec![];
+    super::check_pens_name(m, &opt.pens, opt.pen_set.as_ref())?;
     let grids = m.grid_axes(None).map_err(me)?;
     let (plans, bb, body) = level_plans(m)?;
     if plans.is_empty() {
@@ -788,7 +796,7 @@ pub fn plan_drawing_set(m: &Model, opt: &DsetOptions, ctx: &Ctx) -> Result<Plann
     )?);
     let mut project = m.project_fields().map_err(me)?;
     project.extend(opt.stamp.iter().filter(|(_, v)| !v.trim().is_empty()).map(|(k, v)| (k.clone(), v.trim().to_string())));
-    let fields = stamp_from_project(&opt.standard, &project);
+    let fields = with_pens(stamp_from_project(&opt.standard, &project), &opt.pens);
     let def = |number: String, name: String| SheetDef {
         number,
         name,
@@ -815,6 +823,14 @@ pub fn plan_drawing_set(m: &Model, opt: &DsetOptions, ctx: &Ctx) -> Result<Plann
         paper: fit.paper,
         warnings,
     })
+}
+
+/// Sheet fields naming the set's pen set; an empty name leaves the title block's own weights.
+fn with_pens(mut fields: BTreeMap<String, String>, pens: &str) -> BTreeMap<String, String> {
+    if !pens.trim().is_empty() {
+        fields.insert(ddc_model::PENS_FIELD.into(), pens.trim().to_string());
+    }
+    fields
 }
 
 /// Plans of the levels that draw any model element (walls, forms, components, slabs...), in

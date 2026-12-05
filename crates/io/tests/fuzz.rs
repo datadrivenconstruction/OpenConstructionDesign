@@ -87,6 +87,7 @@ fn sheet() -> ddc_io::sheets::SheetDrawing {
         paper: "A3".into(),
         landscape: true,
         standard: "iso".into(),
+        pens: None,
         fields: BTreeMap::new(),
         viewports: vec![Viewport {
             view: &view,
