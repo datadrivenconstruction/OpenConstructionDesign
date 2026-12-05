@@ -182,6 +182,30 @@ fn place_footings_matches_the_footings_under_columns_command() {
     assert_eq!(e.code, ErrorCode::NoEffect);
 }
 
+/// Dimensions and tags of a plan as the ribbon's Auto dimensions and Tag all make them; a second
+/// call with tags alone has nothing left to tag.
+#[test]
+fn annotate_plans_matches_auto_dimensions_and_tag_all() {
+    use ddc_app::modify_tools::tags::{dim_auto, AnnOut, TagAllDlg};
+    let reply = same_as_ui(
+        "annotate_plans",
+        |f| json!({"title": "Annotate", "levels": [lv(f.ground)]}),
+        |t| {
+            assert!(matches!(dim_auto(&mut t.ed), AnnOut::Done(_)));
+            assert!(matches!(TagAllDlg::default().commit(&mut t.ed), AnnOut::Done(_)));
+        },
+    );
+    assert!(created(&reply).len() >= 2, "{reply}");
+    let mut fx = fixture();
+    let first = json!({"title": "Annotate", "levels": [lv(fx.ground)]});
+    let (mut s, provider) = run(&mut fx.ed, vec![tool("annotate_plans", first)]);
+    assert!(!tool_results(&provider)[0].1);
+    apply_and_check(&mut s, &mut fx.ed);
+    let again = json!({"title": "Tags", "levels": [lv(fx.ground)], "dimensions": false});
+    let (_s, provider) = run(&mut fx.ed, vec![tool("annotate_plans", again)]);
+    assert_eq!(error_of(&tool_results(&provider)[0].0).code, ErrorCode::NoEffect);
+}
+
 /// The terrain the terrain tool makes from the same points: earth, its thickness, its name.
 fn ui_terrain(t: &mut Fx, points: Vec<(f64, f64, f64)>, boundary: Vec<(f64, f64)>) {
     let n = t.ed.model.toposolids().unwrap().len() + 1;

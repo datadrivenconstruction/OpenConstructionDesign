@@ -954,6 +954,17 @@ fn place_footings() -> Schema {
     obj(vec![("title", title()), ("why", why()), ("level", level_ref())])
 }
 
+fn annotate_plans() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("levels", opt(desc("Levels to annotate; default every level with walls", arr_max(level_ref(), 200)))),
+        ("dimensions", opt(desc("Dimension chains of the outer walls with their openings, axes and overall sizes; default true", bool_()))),
+        ("tags", opt(desc("Kinds to tag where untagged; default all three, [] for none", arr_max(enum_(&["room", "door", "window"]), 3)))),
+        ("leader", opt(desc("A leader on every new tag; default only on tags moved away from their host", bool_()))),
+    ])
+}
+
 fn set_material() -> Schema {
     obj(vec![
         ("title", title()),
@@ -2439,6 +2450,7 @@ static CATALOG: &[ToolSpec] = &[
     propose("author_scene", AUTHOR_SCENE_HELP, author_scene).plan_item(),
     propose("place_rooms", "Plan: a room in every closed wall region of a level that has no room yet; numbers continue the level's sequence; kind sets the room kind. None free: no_effect.", place_rooms).plan_item().at_version(2),
     propose("create_room", CREATE_ROOM_HELP, create_room).plan_item(),
+    propose("annotate_plans", "Plan: dimension and tag floor plans as Auto dimensions and Tag all do: chains along the outer walls with openings, axes and overall sizes (a rerun replaces them), and a tag on every untagged room, door and window, clear of walls, other tags and the dimension figures, with a leader when moved away. Nothing new: no_effect. For printed sheets use create_drawing_set, which places tags again at the sheet scale.", annotate_plans).plan_item(),
     propose("place_footings", "Plan: a concrete pad footing 1.2 x 1.2 x 0.5 m under every column of a level that has none. None free: no_effect.", place_footings).plan_item(),
     propose("set_material", "Plan: set how a material looks in 3D: a library class (look), a colour #RRGGBB, a built-in texture with its tile in metres, and surface values roughness, metallic, opacity and ior. A new name becomes a project material. Assign it to elements by name in layers, create_geometry parts and fields. Already so: no_effect.", set_material).plan_item().with_effect(Effect::Overwrites).at_version(2),
     propose(ELEM_SET, ELEM_SET_HELP, elem_set).plan_item().with_effect(Effect::Overwrites).at_version(3),
@@ -3004,6 +3016,7 @@ mod tests {
             "author_scene",
             "create_room",
             "place_footings",
+            "annotate_plans",
             "create_terrain",
             "set_material",
             "elem_set",
@@ -3439,8 +3452,8 @@ mod tests {
         let reads = catalog().iter().filter(|s| s.access == Access::Read).count();
         let names: HashSet<_> = catalog().iter().map(|s| s.name).collect();
         assert_eq!(names.len(), catalog().len(), "duplicate tool name");
-        assert_eq!((reads, catalog().len() - reads), (65, 78));
-        assert_eq!(catalog().len(), 143);
+        assert_eq!((reads, catalog().len() - reads), (65, 79));
+        assert_eq!(catalog().len(), 144);
     }
 
     #[test]
