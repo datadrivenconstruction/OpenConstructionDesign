@@ -25,6 +25,10 @@ pub const STOREY: f64 = 3.0;
 pub const PROBLEMS_MOST: usize = 60;
 const ON_LINE: f64 = 1e-3;
 const EPS: f64 = 1e-6;
+/// A new level this close to an existing one is the same storey.
+pub const LEVEL_TOL: f64 = 0.05;
+/// Most levels one series makes.
+pub const SERIES_MOST: i64 = 200;
 
 /// What replace deletes; openings go with their walls.
 pub const CLEARED: [&str; 7] = ["wall", "slab", "room", "col", "beam", "roof", "comp"];
@@ -62,6 +66,11 @@ pub fn level_is_empty(m: &Model, level: i64) -> bool {
         let q = format!("SELECT count(*) FROM {t} WHERE level=?1");
         m.sql().query_row(&q, [level], |r| r.get::<_, i64>(0)).unwrap_or(1) == 0
     })
+}
+
+/// The empty level a new level at `z` takes over instead of standing beside it, if any.
+pub fn taken_over(m: &Model, z: f64) -> Result<Option<i64>, ddc_model::Error> {
+    Ok(levels(m)?.into_iter().find(|l| (l.2 - z).abs() < LEVEL_TOL && level_is_empty(m, l.0)).map(|l| l.0))
 }
 
 /// The roof offset a roof without one gets: the storey height when the level has walls, else 0.
@@ -121,6 +130,7 @@ struct LevelInfo {
 }
 
 /// A door or a window on room edge `edge`.
+#[derive(Clone)]
 struct Opening {
     path: String,
     kind: &'static str,
@@ -518,12 +528,42 @@ fn read_scene(c: &Core, a: &J, slot0: u32) -> Result<(Scene, Vec<String>), Vec<P
     // levels: existing by name, the rest new
     let mut infos: Vec<LevelInfo> = vec![];
     let mut new_levels: Vec<(String, f64)> = vec![];
+    // a series: its name pattern and the infos it made
+    let mut series: Vec<(String, Vec<usize>)> = vec![];
+    let named: HashSet<&str> = list(&a["levels"], "levels", &mut Problems(vec![]))
+        .iter()
+        .filter_map(|l| l["name"].as_str().map(str::trim))
+        .collect();
     for (i, l) in list(&a["levels"], "levels", &mut p).iter().enumerate() {
         let path = format!("levels[{i}]");
-        let Some(name) = l["name"].as_str().map(str::trim).filter(|s| !s.is_empty() && s.chars().count() <= 80) else {
+        let Some(pattern) = l["name"].as_str().map(str::trim).filter(|s| !s.is_empty() && s.chars().count() <= 80) else {
             p.add(format!("{path}.name"), "needs a name of 1..=80 characters");
             continue;
         };
+        let count = match &l["count"] {
+            J::Null => None,
+            v => match v.as_i64().filter(|n| (1..=SERIES_MOST).contains(n)) {
+                Some(n) if pattern.contains("{n}") => Some(n),
+                Some(_) => {
+                    p.add(format!("{path}.name"), "a series name holds {n}, the storey number");
+                    continue;
+                }
+                None => {
+                    p.add(format!("{path}.count"), format!("needs 1..={SERIES_MOST} levels"));
+                    continue;
+                }
+            },
+        };
+        let first = l["number"].as_i64().unwrap_or(1);
+        if count.is_some() && !l["height"].is_number() {
+            p.add(format!("{path}.height"), "a series needs its storey height, the step between its levels");
+            continue;
+        }
+        let mut made = vec![];
+        for k in 0..count.unwrap_or(1) {
+        let name = if count.is_some() { pattern.replace("{n}", &(first + k).to_string()) } else { pattern.to_string() };
+        let name = name.as_str();
+        let path = if count.is_some() { format!("{path}[{}]", first + k) } else { path.clone() };
         if infos.iter().any(|x| x.name == name) {
             p.add(format!("{path}.name"), format!("level {name:?} is given twice"));
             continue;
@@ -536,8 +576,8 @@ fn read_scene(c: &Core, a: &J, slot0: u32) -> Result<(Scene, Vec<String>), Vec<P
                 false
             }
         };
-        let z = number(l, "elevation", &path, &mut p);
         let height = number(l, "height", &path, &mut p);
+        let z = number(l, "elevation", &path, &mut p).map(|z| z + k as f64 * height.unwrap_or(0.0));
         if height.is_some_and(|h| !(h > 0.0 && h <= 30.0)) {
             p.add(format!("{path}.height"), "needs above 0 and up to 30 metres");
         }
@@ -563,11 +603,41 @@ fn read_scene(c: &Core, a: &J, slot0: u32) -> Result<(Scene, Vec<String>), Vec<P
                 if replace {
                     p.add(format!("{path}.mode"), format!("level {name:?} does not exist: replace needs an existing level"));
                 }
-                new_levels.push((name.to_string(), z));
-                (Lv::New(new_levels.len() - 1), z)
+                if let Some(x) = infos.iter().find(|x| (x.elevation - z).abs() < LEVEL_TOL) {
+                    p.add(format!("{path}.elevation"), format!("level {:?} of this call stands at {} m already", x.name, x.elevation));
+                    continue;
+                }
+                // the storey at that height exists under another name: an empty one is taken over
+                // when the levels are made (taken_over), one with elements is refused
+                match all.iter().find(|x| (x.2 - z).abs() < LEVEL_TOL) {
+                    Some(x) if named.contains(x.1.as_str()) => {
+                        p.add(format!("{path}.elevation"), format!("level {:?} of this call stands at {} m already", x.1, x.2));
+                        continue;
+                    }
+                    Some(x) if level_is_empty(m, x.0) => {
+                        new_levels.push((name.to_string(), z));
+                        (Lv::New(new_levels.len() - 1), z)
+                    }
+                    Some(x) => {
+                        p.add(
+                            format!("{path}.elevation"),
+                            format!("level {:?} stands at {} m and holds elements: name it to build on it, or give another elevation", x.1, x.2),
+                        );
+                        continue;
+                    }
+                    None => {
+                        new_levels.push((name.to_string(), z));
+                        (Lv::New(new_levels.len() - 1), z)
+                    }
+                }
             }
         };
+        made.push(infos.len());
         infos.push(LevelInfo { name: name.to_string(), lv, elevation, height: height.unwrap_or(0.0), replace });
+        }
+        if count.is_some() {
+            series.push((pattern.to_string(), made));
+        }
     }
     // storey heights: given, else up to the next level above, else the default
     let zs: Vec<f64> = all.iter().map(|l| l.2).chain(infos.iter().map(|l| l.elevation)).collect();
@@ -577,23 +647,27 @@ fn read_scene(c: &Core, a: &J, slot0: u32) -> Result<(Scene, Vec<String>), Vec<P
     }
     let default_lv = if infos.len() == 1 { Some(0) } else { None };
     let view_level = c.view.level;
-    let level_of = |o: &J, k: &str, path: &str, p: &mut Problems| -> Option<(Lv, f64)> {
+    // the levels an item names: one level, or every level of a series by its name pattern
+    let levels_of = |o: &J, k: &str, path: &str, p: &mut Problems| -> Option<Vec<(Lv, f64)>> {
         match o[k].as_str().map(str::trim) {
             None if o[k].is_null() => match default_lv {
-                Some(i) => Some((infos[i].lv, infos[i].height)),
+                Some(i) => Some(vec![(infos[i].lv, infos[i].height)]),
                 None => {
                     let z = all.iter().find(|l| l.0 == view_level).map_or(0.0, |l| l.2);
                     let next = zs.iter().copied().filter(|x| *x > z + 1e-6).fold(f64::INFINITY, f64::min);
-                    Some((Lv::Old(view_level), if next.is_finite() { next - z } else { STOREY }))
+                    Some(vec![(Lv::Old(view_level), if next.is_finite() { next - z } else { STOREY })])
                 }
             },
             Some(s) => {
                 if let Some(l) = infos.iter().find(|l| l.name == s) {
-                    return Some((l.lv, l.height));
+                    return Some(vec![(l.lv, l.height)]);
+                }
+                if let Some(sr) = series.iter().find(|x| x.0 == s) {
+                    return Some(sr.1.iter().map(|i| (infos[*i].lv, infos[*i].height)).collect());
                 }
                 if let Some(l) = all.iter().find(|l| l.1 == s) {
                     let next = zs.iter().copied().filter(|x| *x > l.2 + 1e-6).fold(f64::INFINITY, f64::min);
-                    return Some((Lv::Old(l.0), if next.is_finite() { next - l.2 } else { STOREY }));
+                    return Some(vec![(Lv::Old(l.0), if next.is_finite() { next - l.2 } else { STOREY })]);
                 }
                 p.add(format!("{path}.{k}"), format!("no level {s:?}: name one of levels or of the model"));
                 None
@@ -603,6 +677,14 @@ fn read_scene(c: &Core, a: &J, slot0: u32) -> Result<(Scene, Vec<String>), Vec<P
                 None
             }
         }
+    };
+    let level_of = |o: &J, k: &str, path: &str, p: &mut Problems| -> Option<(Lv, f64)> {
+        let v = levels_of(o, k, path, p)?;
+        if v.len() != 1 {
+            p.add(format!("{path}.{k}"), "names one level here, not a series");
+            return None;
+        }
+        Some(v[0])
     };
     let replaced: HashSet<i64> =
         infos.iter().filter(|l| l.replace).filter_map(|l| if let Lv::Old(id) = l.lv { Some(id) } else { None }).collect();
@@ -626,7 +708,7 @@ fn read_scene(c: &Core, a: &J, slot0: u32) -> Result<(Scene, Vec<String>), Vec<P
     let mut segs: Vec<Seg> = vec![];
     for (i, r) in list(&a["rooms"], "rooms", &mut p).iter().enumerate() {
         let path = format!("rooms[{i}]");
-        let lv = level_of(r, "level", &path, &mut p);
+        let lvs = levels_of(r, "level", &path, &mut p);
         let poly = ring(r, "polygon", &path, &mut p);
         let height = number(r, "height", &path, &mut p);
         if height.is_some_and(|h| !(h > 0.0 && h <= 30.0)) {
@@ -648,7 +730,9 @@ fn read_scene(c: &Core, a: &J, slot0: u32) -> Result<(Scene, Vec<String>), Vec<P
         };
         let mut openings = opening_list(r, "doors", "door", &path, poly.as_deref(), &mut p);
         openings.extend(opening_list(r, "windows", "window", &path, poly.as_deref(), &mut p));
-        let (Some((lv, storey)), Some(polygon)) = (lv, poly) else { continue };
+        let (Some(lvs), Some(polygon)) = (lvs, poly) else { continue };
+        for (lv, storey) in lvs {
+        let polygon = polygon.clone();
         if !name.is_empty() {
             if let Lv::Old(id) = lv {
                 let held = names_of(m, "SELECT name FROM room WHERE level=?1", id);
@@ -670,7 +754,8 @@ fn read_scene(c: &Core, a: &J, slot0: u32) -> Result<(Scene, Vec<String>), Vec<P
                 p.add(format!("{}.height", o.path), format!("its top at {:.2} m is above the {height:.2} m walls", o.sill + o.height));
             }
         }
-        rooms.push(Room { idx: i, lv, name, kind, polygon, height, openings });
+        rooms.push(Room { idx: i, lv, name: name.clone(), kind: kind.clone(), polygon, height, openings: openings.clone() });
+        }
     }
     for (j, b) in rooms.iter().enumerate() {
         for a in &rooms[..j] {
@@ -685,7 +770,7 @@ fn read_scene(c: &Core, a: &J, slot0: u32) -> Result<(Scene, Vec<String>), Vec<P
     }
     for (i, w) in list(&a["walls"], "walls", &mut p).iter().enumerate() {
         let path = format!("walls[{i}]");
-        let lv = level_of(w, "level", &path, &mut p);
+        let lvs = levels_of(w, "level", &path, &mut p);
         let height = number(w, "height", &path, &mut p);
         let ends = match (pair(&w["a"]), pair(&w["b"])) {
             (Some(a), Some(b)) if dist(a, b) >= 0.1 => Some((a, b)),
@@ -694,8 +779,10 @@ fn read_scene(c: &Core, a: &J, slot0: u32) -> Result<(Scene, Vec<String>), Vec<P
                 None
             }
         };
-        if let (Some((lv, storey)), Some((a, b))) = (lv, ends) {
-            segs.push(Seg { lv, a, b, height: height.filter(|h| *h > 0.0).unwrap_or(storey) });
+        if let (Some(lvs), Some((a, b))) = (lvs, ends) {
+            for (lv, storey) in lvs {
+                segs.push(Seg { lv, a, b, height: height.filter(|h| *h > 0.0).unwrap_or(storey) });
+            }
         }
     }
     let mut old: Vec<(Lv, i64, P2, P2)> = vec![];
@@ -766,12 +853,14 @@ fn read_scene(c: &Core, a: &J, slot0: u32) -> Result<(Scene, Vec<String>), Vec<P
     let mut floored: Vec<Lv> = vec![];
     for (i, s) in list(&a["slabs"], "slabs", &mut p).iter().enumerate() {
         let path = format!("slabs[{i}]");
-        let lv = level_of(s, "level", &path, &mut p);
+        let lvs = levels_of(s, "level", &path, &mut p);
         let outer = ring(s, "polygon", &path, &mut p);
         let offset = number(s, "offset", &path, &mut p).unwrap_or(0.0);
-        if let (Some((lv, _)), Some(outer)) = (lv, outer) {
-            floored.push(lv);
-            items.push(NewElem::Slab { level: lv.id(), stype: None, offset, outer, holes: vec![] });
+        if let (Some(lvs), Some(outer)) = (lvs, outer) {
+            for (lv, _) in lvs {
+                floored.push(lv);
+                items.push(NewElem::Slab { level: lv.id(), stype: None, offset, outer: outer.clone(), holes: vec![] });
+            }
         }
     }
     // rooms, numbered on from what each level holds
@@ -851,13 +940,14 @@ fn read_scene(c: &Core, a: &J, slot0: u32) -> Result<(Scene, Vec<String>), Vec<P
     let st = &a["structure"];
     for (i, col) in list(&st["columns"], "structure.columns", &mut p).iter().enumerate() {
         let path = format!("structure.columns[{i}]");
-        let lv = level_of(col, "level", &path, &mut p);
+        let lvs = levels_of(col, "level", &path, &mut p);
         let at = pair(&col["at"]);
         if at.is_none() {
             p.add(format!("{path}.at"), "needs [x, y] in metres");
         }
         let top = if col["top_level"].is_null() { None } else { level_of(col, "top_level", &path, &mut p).map(|t| t.0) };
-        if let (Some((lv, storey)), Some(at)) = (lv, at) {
+        for (lv, storey) in lvs.into_iter().flatten().filter(|_| at.is_some()) {
+            let at = at.unwrap_or_default();
             items.push(NewElem::Column {
                 level: lv.id(),
                 top_level: top.map(Lv::id),
@@ -873,7 +963,7 @@ fn read_scene(c: &Core, a: &J, slot0: u32) -> Result<(Scene, Vec<String>), Vec<P
     }
     for (i, b) in list(&st["beams"], "structure.beams", &mut p).iter().enumerate() {
         let path = format!("structure.beams[{i}]");
-        let lv = level_of(b, "level", &path, &mut p);
+        let lvs = levels_of(b, "level", &path, &mut p);
         let z = number(b, "z", &path, &mut p);
         let ends = match (pair(&b["a"]), pair(&b["b"])) {
             (Some(a), Some(b)) if dist(a, b) >= 0.1 => Some((a, b)),
@@ -882,7 +972,8 @@ fn read_scene(c: &Core, a: &J, slot0: u32) -> Result<(Scene, Vec<String>), Vec<P
                 None
             }
         };
-        if let (Some((lv, storey)), Some((a, b))) = (lv, ends) {
+        for (lv, storey) in lvs.into_iter().flatten().filter(|_| ends.is_some()) {
+            let (a, b) = ends.unwrap_or_default();
             let z = z.unwrap_or(storey);
             items.push(NewElem::Beam { level: lv.id(), mtype: None, a: (a.0, a.1, z), b: (b.0, b.1, z) });
         }
@@ -890,7 +981,7 @@ fn read_scene(c: &Core, a: &J, slot0: u32) -> Result<(Scene, Vec<String>), Vec<P
     // family instances
     for (i, f) in list(&a["families"], "families", &mut p).iter().enumerate() {
         let path = format!("families[{i}]");
-        let lv = level_of(f, "level", &path, &mut p);
+        let lvs = levels_of(f, "level", &path, &mut p);
         let fam = f["family"].as_str().unwrap_or_default();
         let ctype = comp_type(m, fam);
         if ctype.is_none() {
@@ -901,7 +992,8 @@ fn read_scene(c: &Core, a: &J, slot0: u32) -> Result<(Scene, Vec<String>), Vec<P
             p.add(format!("{path}.at"), "needs [x, y] in metres");
         }
         let rotation = number(f, "rotation", &path, &mut p).unwrap_or(0.0);
-        if let (Some((lv, _)), Some(t), Some(at)) = (lv, ctype, at) {
+        for (lv, _) in lvs.into_iter().flatten().filter(|_| ctype.is_some() && at.is_some()) {
+            let (t, at) = (ctype.unwrap_or_default(), at.unwrap_or_default());
             items.push(NewElem::Comp {
                 level: lv.id(),
                 ctype: ElRef { cat: "comp_type".into(), id: IdOrNew::Id(t) },
@@ -918,6 +1010,9 @@ fn read_scene(c: &Core, a: &J, slot0: u32) -> Result<(Scene, Vec<String>), Vec<P
         p.add("rooms", "the scene is empty: give rooms, walls, slabs, roofs, structure, families, grids or levels");
     }
     if !p.0.is_empty() {
+        // an item on a series is checked once per level: one line per problem
+        let mut seen = HashSet::new();
+        p.0.retain(|x| seen.insert(x.clone()));
         return Err(p.0);
     }
     let notes = lacks(m, &all, &new_levels, &rooms, &doors, &floored, &replaced);
@@ -1000,6 +1095,9 @@ fn lacks(
             out.push(format!("level {:?} has rooms but no floor slab: add slabs [{{level, polygon}}] under them", level(r.lv).0));
         }
     }
+    // a room of a series lacks the same on every level: one note
+    let mut once = HashSet::new();
+    out.retain(|x| once.insert(x.clone()));
     if out.len() > LACKS_MOST {
         let more = out.len() - LACKS_MOST;
         out.truncate(LACKS_MOST);

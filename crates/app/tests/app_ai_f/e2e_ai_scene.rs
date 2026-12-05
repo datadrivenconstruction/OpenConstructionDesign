@@ -69,7 +69,8 @@ fn a_two_storey_house_is_one_call_and_one_undo_step() {
     let now = counts(&ed);
     // levels, walls (7 per storey: the shared wall once, the 10 m facades cut where it meets
     // them), openings, slabs, rooms, roof
-    assert_eq!(now[0], before[0] + 3, "{now:?}");
+    // Ground reuses the empty Level 1
+    assert_eq!(now[0], before[0] + 2, "{now:?}");
     assert_eq!(now[1] - before[1], 14, "{now:?}");
     assert_eq!(now[2..6].to_vec(), vec![before[2] + 9, before[3] + 2, before[4] + 4, before[5] + 1]);
     let kitchen: (f64, String) = ed
@@ -304,4 +305,129 @@ fn an_unknown_family_names_a_tool_that_lists_them() {
     assert!(err && text.contains("args.families[0].family"), "{text}");
     let tool = text.split("in the project: ").nth(1).and_then(|t| t.split_whitespace().next()).unwrap_or_default();
     assert!(ddc_ai::catalog::find(tool).is_some(), "{tool:?} is no tool: {text}");
+}
+
+/// A tower of `n` storeys in one call: a 4.2 m ground floor, then a series of typical floors at
+/// 3.6 m, each with four rooms, their doors and windows and a floor slab.
+fn tower(n: i64) -> J {
+    let typical: Vec<J> = (0..4)
+        .map(|i| {
+            let x = f64::from(i) * 5.0;
+            json!({"level": "Level {n}", "name": format!("Flat {}", i + 1), "use": "living",
+                "polygon": rect(x, 0.0, x + 5.0, 8.0), "doors": [{"edge": 0}], "windows": [{"edge": 2}]})
+        })
+        .collect();
+    let mut rooms = vec![json!({"level": "Ground", "name": "Lobby", "use": "corridor", "polygon": rect(0.0, 0.0, 20.0, 8.0),
+        "doors": [{"edge": 0, "width": 1.8}]})];
+    rooms.extend(typical);
+    json!({
+        "title": format!("Tower of {n}"),
+        "levels": [
+            {"name": "Ground", "elevation": 0, "height": 4.2},
+            {"name": "Level {n}", "elevation": 4.2, "height": 3.6, "count": n - 1, "number": 1}
+        ],
+        "rooms": rooms,
+        "slabs": [{"level": "Ground", "polygon": rect(0.0, 0.0, 20.0, 8.0)},
+                  {"level": "Level {n}", "polygon": rect(0.0, 0.0, 20.0, 8.0)}]
+    })
+}
+
+fn storeys_in_one_step(n: i64, budget_s: f64) {
+    let mut ed = Editor::new_in_memory().unwrap();
+    let before = counts(&ed);
+    assert_eq!(before[0], 1, "a fresh project has its one empty level");
+    let t = std::time::Instant::now();
+    let (mut s, reply, err) = call(&mut ed, tower(n));
+    assert!(!err, "{reply}");
+    apply_and_check(&mut s, &mut ed);
+    let took = t.elapsed().as_secs_f64();
+    let now = counts(&ed);
+    assert_eq!(now[0], n, "the empty level is taken over: {n} storeys, {n} levels");
+    let lv = ed.model.level_list().unwrap();
+    let mut zs: Vec<(String, f64)> = lv.iter().map(|l| (l.1.clone(), l.2)).collect();
+    zs.sort_by(|a, b| a.1.total_cmp(&b.1));
+    assert_eq!(zs[0], ("Ground".to_string(), 0.0));
+    for (k, (name, z)) in zs.iter().enumerate().skip(1) {
+        assert_eq!(name, &format!("Level {k}"));
+        assert!((z - (4.2 + 3.6 * (k as f64 - 1.0))).abs() < 1e-9, "{name} at {z}");
+    }
+    assert_eq!(now[4] - before[4], 1 + 4 * (n - 1), "rooms: {now:?}");
+    assert_eq!(now[3] - before[3], n, "slabs: {now:?}");
+    let per: Vec<i64> = {
+        let mut st = ed.model.sql().prepare("SELECT count(*) FROM room GROUP BY level ORDER BY level").unwrap();
+        st.query_map([], |r| r.get(0)).unwrap().map(Result::unwrap).collect()
+    };
+    assert_eq!(per.len() as i64, n);
+    assert!(per.iter().filter(|c| **c == 4).count() as i64 == n - 1, "{per:?}");
+    eprintln!("TOWER n={n} levels={} walls={} openings={} rooms={} took={took:.2}s", now[0], now[1], now[2], now[4]);
+    assert!(took < budget_s, "{n} storeys took {took:.2} s, budget {budget_s} s");
+    ed.undo();
+    assert_eq!(counts(&ed), before, "one undo takes the whole tower back");
+}
+
+#[test]
+fn three_storeys_are_one_call_one_undo_step_and_reuse_the_empty_level() {
+    storeys_in_one_step(3, 10.0);
+}
+
+#[test]
+fn thirty_storeys_from_a_typical_floor_series_are_one_undo_step() {
+    storeys_in_one_step(30, 30.0);
+}
+
+#[test]
+fn a_hundred_storeys_from_a_typical_floor_series_are_one_undo_step_within_budget() {
+    storeys_in_one_step(100, 90.0);
+}
+
+#[test]
+fn a_level_with_elements_at_the_same_height_is_refused_a_mezzanine_and_uneven_levels_are_new() {
+    let mut ed = Editor::new_in_memory().unwrap();
+    let level: String = ed.model.sql().query_row("SELECT name FROM level WHERE id=?1", [ed.level], |r| r.get(0)).unwrap();
+    let a = json!({"title": "A", "rooms": [{"level": level, "name": "A", "polygon": rect(0.0, 0.0, 4.0, 4.0)}]});
+    let (mut s, _, _) = call(&mut ed, a);
+    apply_and_check(&mut s, &mut ed);
+    let before = counts(&ed);
+    // 2 cm off the occupied level: the same storey under another name
+    let twin = json!({"title": "Twin", "levels": [{"name": "Ground", "elevation": 0.02}],
+        "rooms": [{"level": "Ground", "polygon": rect(0.0, 0.0, 4.0, 4.0)}]});
+    let (_s, reply, err) = call(&mut ed, twin);
+    let text = reply.to_string();
+    assert!(err && text.contains("args.levels[0].elevation") && text.contains(&level), "{text}");
+    assert_eq!(counts(&ed), before, "nothing is written");
+    let both = json!({"title": "Both", "levels": [{"name": "A", "elevation": 3}, {"name": "B", "elevation": 3.01}],
+        "rooms": [{"level": "A", "polygon": rect(0.0, 0.0, 4.0, 4.0)}]});
+    let (_s, reply, err) = call(&mut ed, both);
+    assert!(err && reply.to_string().contains("args.levels[1].elevation"), "{reply}");
+    // a mezzanine at 1.6 m and storeys 3.0, 7.5 and 10.2 m apart are levels of their own
+    let uneven = json!({"title": "Uneven", "levels": [
+            {"name": "Mezzanine", "elevation": 1.6}, {"name": "First", "elevation": 3.0},
+            {"name": "Hall", "elevation": 7.5}, {"name": "Top", "elevation": 10.2}],
+        "rooms": [{"level": "Mezzanine", "polygon": rect(0.0, 0.0, 2.0, 4.0)}, {"level": "Hall", "polygon": rect(0.0, 0.0, 4.0, 4.0)}]});
+    let (mut s, reply, err) = call(&mut ed, uneven);
+    assert!(!err, "{reply}");
+    apply_and_check(&mut s, &mut ed);
+    assert_eq!(count(&ed, "level"), before[0] + 4);
+    let hall: f64 = ed.model.sql().query_row("SELECT r.height FROM room r JOIN level l ON l.id=r.level WHERE l.name='Hall'", [], |r| r.get(0)).unwrap();
+    assert!((hall - 2.7).abs() < 1e-9, "the hall is as tall as the gap to the level above: {hall}");
+}
+
+#[test]
+fn a_bad_series_is_refused_with_its_path() {
+    let mut ed = Editor::new_in_memory().unwrap();
+    let before = counts(&ed);
+    for (lv, path) in [
+        (json!({"name": "Level", "elevation": 3, "height": 3, "count": 5}), "args.levels[0].name"),
+        (json!({"name": "Level {n}", "elevation": 3, "count": 5}), "args.levels[0].height"),
+        (json!({"name": "Level {n}", "elevation": 3, "height": 3, "count": 500}), "args.levels[0].count"),
+    ] {
+        let args = json!({"title": "S", "levels": [lv], "rooms": [{"level": "Level {n}", "polygon": rect(0.0, 0.0, 4.0, 4.0)}]});
+        let (_s, reply, err) = call(&mut ed, args);
+        assert!(err && reply.to_string().contains(path), "{path}: {reply}");
+    }
+    let one = json!({"title": "S", "levels": [{"name": "L{n}", "elevation": 3, "height": 3, "count": 3}],
+        "structure": {"columns": [{"level": "L1", "at": [0, 0], "top_level": "L{n}"}]}});
+    let (_s, reply, err) = call(&mut ed, one);
+    assert!(err && reply.to_string().contains("args.structure.columns[0].top_level"), "{reply}");
+    assert_eq!(counts(&ed), before);
 }
