@@ -186,7 +186,9 @@ pub(super) fn free_head(
     ];
     if room {
         // a room tag stays in its room: the ring about its place, nearest first
-        cands = ring(th * 1.6).into_iter().map(|m| [c[0] + m[0], c[1] + m[1]]).collect();
+        let mut ms: Vec<[f64; 2]> = ring(th * 1.6).into_iter().chain(ring(2.0 * hh)).collect();
+        ms.sort_by(|a, b| a[0].hypot(a[1]).total_cmp(&b[0].hypot(b[1])));
+        cands = ms.into_iter().map(|m| [c[0] + m[0], c[1] + m[1]]).collect();
     }
     let cost = |q: [f64; 2]| {
         let r = [q[0] - hw, q[1] - hh, q[0] + hw, q[1] + hh];
@@ -194,7 +196,8 @@ pub(super) fn free_head(
         let on: Vec<f64> = texts.iter().map(|t| overlap(&r, t)).filter(|a| *a > 0.0).collect();
         // and a room tag does not leave its room: no wall between its place and the new one
         let walls = if room { work.iter().filter(|w| segs_cross(c, q, w[0], w[1])).count() } else { 0 };
-        LINE_COST * (crossings(&r, work) + on.len() + walls) as f64 + on.iter().sum::<f64>()
+        // leaving the room is worse than a step, better than a line through the text
+        LINE_COST * ((crossings(&r, work) + on.len()) as f64 + 0.5 * walls as f64) + on.iter().sum::<f64>()
     };
     let mut best = (f64::INFINITY, c);
     for q in cands {
@@ -233,7 +236,8 @@ pub(super) fn flush(pen: &mut Pen, items: Vec<Pending>, keep: &[Rect], work: &[[
             let o = [(rect[0] + rect[2]) / 2.0, (rect[1] + rect[3]) / 2.0];
             let to = [o[0] + m[0], o[1] + m[1]];
             let walls = lines.iter().filter(|w| segs_cross(o, to, w[0], w[1])).count();
-            let c = LINE_COST * (crossings(&r, lines) + walls) as f64 + placed.iter().map(|q| overlap(&r, q)).sum::<f64>();
+            let c = LINE_COST * (crossings(&r, lines) as f64 + 0.5 * walls as f64)
+                + placed.iter().map(|q| overlap(&r, q)).sum::<f64>();
             if best.is_none_or(|b| c < b.0) {
                 best = Some((c, *m));
             }
