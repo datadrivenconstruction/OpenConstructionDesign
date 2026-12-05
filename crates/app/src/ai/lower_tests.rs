@@ -85,6 +85,7 @@ fn every_elem() -> Vec<NewElem> {
             offset: -0.2,
             outer: vec![(0.0, 0.0), (6.0, 0.0), (6.0, 4.0)],
             holes: vec![vec![(1.0, 1.0), (2.0, 1.0), (2.0, 2.0)]],
+            slope: Some([1.0, 2.0, 0.05, 0.0]),
         },
         NewElem::Room {
             level: 1,
@@ -136,6 +137,7 @@ fn every_elem() -> Vec<NewElem> {
             slope: Some(30.0),
             edges: vec![Some(30.0), None, Some(30.0), None],
             vault: None,
+            edge_overhangs: vec![],
             eave: None,
         },
         NewElem::Roof {
@@ -152,6 +154,7 @@ fn every_elem() -> Vec<NewElem> {
                 profile: vec![(0.0, 0.0), (1.0, 2.0), (4.0, 3.0), (7.0, 2.0), (8.0, 0.0)],
                 depth: 10.0,
             }),
+            edge_overhangs: vec![],
             eave: None,
         },
         NewElem::Stair {
@@ -852,6 +855,7 @@ fn an_ai_slab_with_a_bad_outline_changes_nothing() {
             offset: 0.0,
             outer: vec![(0.0, 0.0), (6.0, 0.0)],
             holes: vec![],
+            slope: None,
         },
     ]);
     let env = lowered_env(&st);
@@ -975,4 +979,23 @@ fn a_slanted_column_keeps_its_top_point() {
     ed.run_ops(lowered_env(&st)).unwrap();
     assert_eq!(tops(&ed), vec![(Some(42.0), Some(3.0))], "the envelope executor");
     crate::editor::ops_run::set_thread_exec(None);
+}
+
+#[test]
+fn mep_run_section_errors_name_input_and_allowed_values() {
+    assert_eq!(run_height_mm(" 200 ").unwrap(), 200.0);
+    for bad in ["abc", "0", "-5", "NaN", ""] {
+        let e = run_height_mm(bad).unwrap_err();
+        assert!(e.contains("height_mm") && e.contains("millimetres") && e.contains("200"), "{e}");
+    }
+    assert!(run_height_mm("tall").unwrap_err().contains("tall"));
+    assert_eq!(run_domain("duct").unwrap().name(), "duct");
+    let e = run_domain("air").unwrap_err();
+    assert!(e.contains("air") && e.contains("duct, pipe, cable_tray, conduit"), "{e}");
+}
+
+#[test]
+fn bad_ref_id_names_the_input_and_the_forms() {
+    let e = crate::ai::elem_tools::bad_id("x7");
+    assert!(e.contains("x7") && e.contains("wall:12") && e.contains("n1"), "{e}");
 }
