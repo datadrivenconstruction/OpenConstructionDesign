@@ -1,0 +1,12 @@
+{
+ "ai.issue.no_family": "模型中没有名为“{0}”的族",
+ "ai.issue.no_family_near": "模型中没有名为“{0}”的族。库中最接近的：{1}",
+ "ai.issue.no_family.use": "使用 {name}",
+ "ai.issue.no_family.use_tip": "用库中最接近的族重新拟定此项",
+ "ai.issue.no_family.use_prompt": "用族“{name}”代替“{want}”，然后重新拟定计划。",
+ "ai.issue.no_family.find": "在库中查找",
+ "ai.issue.no_family.find_tip": "打开族库并在搜索框中填入此名称",
+ "ai.issue.no_family.make": "创建族",
+ "ai.issue.no_family.make_tip": "请助手用此名称创建一个简单的族",
+ "ai.issue.no_family.make_prompt": "创建一个名为“{name}”的简单族，然后重新拟定计划。"
+}

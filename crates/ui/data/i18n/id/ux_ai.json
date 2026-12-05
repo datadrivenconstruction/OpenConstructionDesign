@@ -1,0 +1,12 @@
+{
+ "ai.issue.no_family": "Model tidak memiliki family bernama “{0}”",
+ "ai.issue.no_family_near": "Model tidak memiliki family bernama “{0}”. Terdekat di pustaka: {1}",
+ "ai.issue.no_family.use": "Gunakan {name}",
+ "ai.issue.no_family.use_tip": "Susun ulang item ini dengan family terdekat dari pustaka",
+ "ai.issue.no_family.use_prompt": "Gunakan family “{name}” sebagai ganti “{want}” lalu susun ulang rencananya.",
+ "ai.issue.no_family.find": "Cari di pustaka",
+ "ai.issue.no_family.find_tip": "Buka pustaka family dengan nama ini di pencarian",
+ "ai.issue.no_family.make": "Buat family",
+ "ai.issue.no_family.make_tip": "Minta asisten membuat family sederhana dengan nama ini",
+ "ai.issue.no_family.make_prompt": "Buat family sederhana bernama “{name}”, lalu susun ulang rencananya."
+}

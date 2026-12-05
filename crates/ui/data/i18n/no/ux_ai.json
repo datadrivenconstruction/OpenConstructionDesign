@@ -1,0 +1,12 @@
+{
+ "ai.issue.no_family": "Modellen har ingen familie med navnet «{0}»",
+ "ai.issue.no_family_near": "Modellen har ingen familie med navnet «{0}». Nærmeste i biblioteket: {1}",
+ "ai.issue.no_family.use": "Bruk {name}",
+ "ai.issue.no_family.use_tip": "Lag dette punktet på nytt med den nærmeste familien fra biblioteket",
+ "ai.issue.no_family.use_prompt": "Bruk familien «{name}» i stedet for «{want}», og lag planen på nytt.",
+ "ai.issue.no_family.find": "Søk i biblioteket",
+ "ai.issue.no_family.find_tip": "Åpne familiebiblioteket med dette navnet i søket",
+ "ai.issue.no_family.make": "Opprett familie",
+ "ai.issue.no_family.make_tip": "Be assistenten lage en enkel familie med dette navnet",
+ "ai.issue.no_family.make_prompt": "Opprett en enkel familie med navnet «{name}», og lag deretter planen på nytt."
+}

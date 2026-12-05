@@ -1,0 +1,12 @@
+{
+ "ai.issue.no_family": "مدل خانواده‌ای به نام «{0}» ندارد",
+ "ai.issue.no_family_near": "مدل خانواده‌ای به نام «{0}» ندارد. نزدیک‌ترین در کتابخانه: {1}",
+ "ai.issue.no_family.use": "استفاده از {name}",
+ "ai.issue.no_family.use_tip": "تهیهٔ دوبارهٔ این مورد با نزدیک‌ترین خانواده از کتابخانه",
+ "ai.issue.no_family.use_prompt": "به جای «{want}» از خانوادهٔ «{name}» استفاده کن و طرح را دوباره تهیه کن.",
+ "ai.issue.no_family.find": "جستجو در کتابخانه",
+ "ai.issue.no_family.find_tip": "باز کردن کتابخانهٔ خانواده‌ها با این نام در جستجو",
+ "ai.issue.no_family.make": "ایجاد خانواده",
+ "ai.issue.no_family.make_tip": "از دستیار بخواه یک خانوادهٔ ساده با این نام بسازد",
+ "ai.issue.no_family.make_prompt": "یک خانوادهٔ ساده به نام «{name}» بساز، سپس طرح را دوباره تهیه کن."
+}

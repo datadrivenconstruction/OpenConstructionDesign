@@ -137,6 +137,15 @@ pub fn open_library_window() {
     with(|s| s.library.get_or_insert_with(Library::default).query.clear());
 }
 
+/// Opens the component library window searching for `query` in every category.
+pub fn open_library_search(query: &str) {
+    with(|s| {
+        let lib = s.library.get_or_insert_with(Library::default);
+        lib.query = query.to_string();
+        lib.category = None;
+    });
+}
+
 /// Commands of the project browser (their ids are in `commands.json`).
 pub fn register(app: &mut EditorApp) {
     app.register_command("mgr.types", open_types);

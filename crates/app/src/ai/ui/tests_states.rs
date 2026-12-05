@@ -5,6 +5,9 @@
 //! A frame may not write the model, may not emit an action on its own, shows at most one primary
 //! button, and draws no text beyond the panel edge or its clip.
 
+#[path = "tests_ux_review.rs"]
+mod ux_review;
+
 use super::kit::probe;
 use super::logic::{self, ErrKind, PanelState};
 use super::{chat, receipt, steps, Action, Cx, Entry, Facts, PanelUi, PANEL_W};
