@@ -716,6 +716,7 @@ fn a_ten_storey_set_keeps_every_text_clear_in_each_language() {
         assert!(rep.overlaps.is_empty(), "{lang}: {:?}", rep.overlaps);
         assert_eq!(rep.tag_overlaps, 0, "{lang}: {:?}", rep.tag_pairs);
         assert_eq!(rep.text_overlaps, 0, "{lang}: {:?}", rep.text_pairs);
+        assert_eq!(rep.bubble_hits, 0, "{lang}: {:?}", rep.bubble_pairs);
         assert!(rep.views >= 10 + 2 + 4, "{lang}: {} views", rep.views);
         assert!(rep.schedules >= 3, "{lang}: {} schedules", rep.schedules);
         assert!(
@@ -750,6 +751,7 @@ fn a_three_storey_set_keeps_every_text_clear_in_each_language() {
         let rep = check_set(&m, &ids, &ctx).unwrap();
         assert_eq!(rep.tag_overlaps, 0, "{lang}: {:?}", rep.tag_pairs);
         assert_eq!(rep.text_overlaps, 0, "{lang}: {:?}", rep.text_pairs);
+        assert_eq!(rep.bubble_hits, 0, "{lang}: {:?}", rep.bubble_pairs);
         assert!(rep.outside.is_empty(), "{lang}: {:?}", rep.outside);
         assert!(rep.overlaps.is_empty(), "{lang}: {:?}", rep.overlaps);
     }
@@ -788,6 +790,7 @@ fn own_plan_sheets_of_ten_storeys_keep_dimensions_and_tags_apart() {
     assert!(rep.outside.is_empty(), "{:?}", rep.outside);
     assert_eq!(rep.tag_overlaps, 0, "{:?}", rep.tag_pairs);
     assert_eq!(rep.text_overlaps, 0, "{:?}", rep.text_pairs);
+    assert_eq!(rep.bubble_hits, 0, "{:?}", rep.bubble_pairs);
     for k in 0..2 {
         let c = compose_sheet(&m, ids[k], &ctx).unwrap();
         let n = |layer: usize| text_rects(&c, &[layer]).len();
