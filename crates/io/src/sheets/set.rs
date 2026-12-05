@@ -11,7 +11,7 @@ use ddc_model::{
     ViewRef, ViewportDef,
 };
 
-use super::output::{builtin_table, section_marks, stamp_from_project};
+use super::output::{builtin_table, opening_table, section_marks, stamp_from_project};
 use super::table::{draw_split, Layout, Room, Table};
 use super::{
     arc_pts, compose_styled, data, err, num, pdf, text_w, weights, LengthUnits, Mark, Pen, SheetDrawing,
@@ -270,7 +270,8 @@ fn auto_fields(
     let mut f = s.fields.clone();
     f.retain(|_, v| !v.trim().is_empty());
     // priority order: the sheet's value, then project fields, then auto values
-    for (k, v) in stamp_from_project(&s.standard, &m.project_fields().map_err(me)?) {
+    let project = m.project_fields().map_err(me)?;
+    for (k, v) in stamp_from_project(&s.standard, &project) {
         f.entry(k).or_insert(v);
     }
     let (pos, total) = match ctx.index {
@@ -311,6 +312,19 @@ fn auto_fields(
         );
     }
     put("revision", last.map(|r| r.mark.clone()).unwrap_or_default());
+    if !gost {
+        // the latest revision date wins over the project issue date, not over a date typed on the sheet
+        let rev = last.map(|r| r.date.trim().to_string()).unwrap_or_default();
+        let shared = project.get("issue_date").map_or("", |v| v.trim());
+        let typed = s
+            .fields
+            .get("issue_date")
+            .map(|v| v.trim())
+            .is_some_and(|v| !v.is_empty() && v != shared);
+        if !rev.is_empty() && !typed {
+            f.insert("issue_date".to_string(), rev);
+        }
+    }
     Ok(f)
 }
 
@@ -984,7 +998,11 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
         let (key, rows) = super::dset::page_key(&p.schedule);
         let t = match builtin_table(m, key, &s, &vps, ctx)? {
             Some(t) => Some(t),
-            None => (ctx.schedules)(key),
+            // without the editor's schedules (batch export) doors and windows come from the model
+            None => match (ctx.schedules)(key) {
+                Some(t) => Some(t),
+                None => opening_table(m, key, ctx.text)?,
+            },
         }
         .map(|t| super::dset::page_table(t, rows, ctx.text))
         .unwrap_or_else(|| Table {

@@ -247,7 +247,46 @@ fn openings_on(m: &Model, levels: &[i64]) -> Result<Vec<(i64, OpeningType, Strin
     Ok(out)
 }
 
+/// A door or window as a sheet's schedule lists it; sizes in metres.
+#[derive(Clone, Debug, PartialEq)]
+pub struct OpeningRow {
+    pub id: i64,
+    pub level: String,
+    /// The mark its plan tag shows ("" when none).
+    pub mark: String,
+    pub width: f64,
+    pub height: f64,
+    pub sill: f64,
+}
+
 impl Model {
+    /// Openings of `kind` ("door", "window") in the whole model, in id order.
+    pub fn opening_rows(&self, kind: &str) -> Result<Vec<OpeningRow>, Error> {
+        let mut st = self.db.prepare(
+            "SELECT o.id, l.name, o.width, o.height, o.sill, \
+             (SELECT CAST(value AS TEXT) FROM prop WHERE kind='opening' AND ref=o.id AND key='mark') \
+             FROM opening o JOIN wall w ON w.id=o.wall JOIN level l ON l.id=w.level \
+             WHERE o.kind=?1 ORDER BY o.id",
+        )?;
+        let rows = st
+            .query_map([kind], |r| {
+                Ok(OpeningRow {
+                    id: r.get(0)?,
+                    level: r.get(1)?,
+                    width: r.get(2)?,
+                    height: r.get(3)?,
+                    sill: r.get(4)?,
+                    mark: r
+                        .get::<_, Option<String>>(5)?
+                        .unwrap_or_default()
+                        .trim()
+                        .to_string(),
+                })
+            })?
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok(rows)
+    }
+
     /// Doors and windows on `levels` without a mark: what [`Model::mark_by_type`] would mark.
     pub fn unmarked_openings(&self, levels: &[i64]) -> Result<usize, Error> {
         Ok(openings_on(self, levels)?

@@ -166,6 +166,31 @@ mod tests {
     }
 
     #[test]
+    fn stamp_report_names_what_printed_and_exactly_the_empty_project_fields() {
+        let mut ed = crate::editor::Editor::new_in_memory().unwrap();
+        let project: std::collections::BTreeMap<String, String> = [
+            ("name", "Harbour"),
+            ("number", "P-77"),
+            ("author", "A. Doe"),
+            ("checker", "J. Roe"),
+            ("stage", "Design"),
+            ("issue_date", "01.12.26"),
+        ]
+        .iter()
+        .map(|(k, v)| (k.to_string(), v.to_string()))
+        .collect();
+        let mut d = ddc_model::SheetDef::new("A-1", "Cover");
+        d.fields = ddc_io::sheets::stamp_from_project("iso", &project);
+        d.fields.insert(ddc_model::DSET_FIELD.into(), "cover".into());
+        ed.model.add_sheet(&d).unwrap();
+        let (held, empty) = stamp_report(&ed.model, "iso");
+        let mut held: Vec<String> = held.as_object().unwrap().keys().cloned().collect();
+        held.sort();
+        assert_eq!(held, ["author", "checker", "issue_date", "name", "number", "stage"]);
+        assert_eq!(empty, json!(["approver", "client", "organization", "status"]));
+    }
+
+    #[test]
     fn a_set_without_language_follows_the_document_language() {
         let mut ed = crate::editor::Editor::new_in_memory().unwrap();
         let lang = |ed: &crate::editor::Editor, a: J| options_for(&ed.model, &a, "en").unwrap().1;
