@@ -3,7 +3,7 @@
 //! The MEP read tools over the wire: loads per room and zone, connectors, run sizes and flows in
 //! the schedule, and one `mep:N` for a run in every reply.
 
-use crate::ai::session::PureRun;
+use crate::ai::session::pure_exec::PureRun;
 use crate::geom_props::tests::fixture;
 use serde_json::{json, Value as J};
 
@@ -22,7 +22,7 @@ fn compute_loads_answers_per_room_and_zone_and_names_its_inputs() {
     let mut r = PureRun::of_editor(&fx.ed, "loads");
     let t = ok(&mut r, "compute_loads", json!({}));
     for want in [&format!("\"room:{room}\""), &format!("\"zone:{zone}\""), "\"heating_w\"", "\"cooling_sensible_w\"", "\"supply_air_m3h\"", "\"supply_from\""] {
-        assert!(t.contains(want.as_str()), "{want}: {t}");
+        assert!(t.contains(want), "{want}: {t}");
     }
     let t = ok(&mut r, "compute_loads", json!({"zone": format!("zone:{zone}")}));
     assert!(t.contains(&format!("\"room:{room}\"")), "{t}");
