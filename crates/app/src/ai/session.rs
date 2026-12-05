@@ -1233,8 +1233,10 @@ impl Core {
         for q in &mut qty {
             q.key = fmt::visible(&q.key);
         }
-        // no visible change means no undo step: the run_op would have nothing to record
-        let compiled = if diff.is_empty() {
+        // no visible change means no undo step: the run_op would have nothing to record; a
+        // verified mark is a real step the card does not list as a row (value_src is not diffed)
+        let marks_only = !touched.all && touched.rows.contains_key(ddc_model::value_src::TABLE);
+        let compiled = if diff.is_empty() && !marks_only {
             CompiledPlan {
                 base_head: self.live_head,
                 steps: Arc::new(vec![]),
