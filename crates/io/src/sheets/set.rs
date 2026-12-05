@@ -845,6 +845,12 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
         logo: project_logo(m),
         words: Some(ctx.text),
     };
+    let styles: Vec<Option<ViewStyle>> = vps
+        .iter()
+        .map(|(_, v)| ViewStyle::of(m, &v.view).map(|s| Some(s.with_scale(v.scale))))
+        .collect::<Result<_, _>>()
+        .map_err(me)?;
+    let mut dr = compose_styled(&spec, &styles)?;
     let mut placed = vec![];
     let own;
     let refs = match ctx.refs {
@@ -859,22 +865,6 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
             &own
         }
     };
-    let cuts: Vec<[(f64, f64); 2]> = refs
-        .defs
-        .iter()
-        .filter(|(_, d)| d.kind == ddc_model::ViewKind::Section)
-        .map(|(_, d)| [d.a, d.b])
-        .collect();
-    let styles: Vec<Option<ViewStyle>> = vps
-        .iter()
-        .map(|(_, v)| {
-            let plan = matches!(v.view, ViewRef::Plan { .. });
-            ViewStyle::of(m, &v.view)
-                .map(|s| Some(s.with_scale(v.scale).with_marks(if plan { cuts.clone() } else { vec![] })))
-        })
-        .collect::<Result<_, _>>()
-        .map_err(me)?;
-    let mut dr = compose_styled(&spec, &styles)?;
     let north = match vps.iter().any(|v| matches!(v.1.view, ViewRef::Plan { .. })) {
         true => super::North::of(m, &s.standard, ctx)?,
         false => None,

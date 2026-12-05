@@ -5,7 +5,7 @@
 
 use std::sync::OnceLock;
 
-use ddc_geom::label::{self, Rect};
+use ddc_geom::label::{self, Label, Rect};
 use ddc_model::{DimGeom, Side};
 use serde_json::Value;
 
@@ -96,137 +96,10 @@ impl Pending {
     }
 }
 
-/// Cost of a tag box on linework: one crossing outweighs any text overlap area.
-const LINE_COST: f64 = 1000.0;
-
-fn overlap(a: &Rect, b: &Rect) -> f64 {
-    let w = a[2].min(b[2]) - a[0].max(b[0]);
-    let h = a[3].min(b[3]) - a[1].max(b[1]);
-    if w > 1e-9 && h > 1e-9 { w * h } else { 0.0 }
-}
-
-/// Segments of `work` that pass through the box `r` shrunk by a hair.
-fn crossings(r: &Rect, work: &[[[f64; 2]; 2]]) -> usize {
-    let r = [r[0] + 0.1, r[1] + 0.1, r[2] - 0.1, r[3] - 0.1];
-    if r[0] >= r[2] || r[1] >= r[3] {
-        return 0;
-    }
-    work.iter().filter(|s| seg_hits_box(s[0], s[1], &r)).count()
-}
-
-/// The segments `a`-`b` and `p`-`q` cross.
-fn segs_cross(a: [f64; 2], b: [f64; 2], p: [f64; 2], q: [f64; 2]) -> bool {
-    let cr = |o: [f64; 2], u: [f64; 2], v: [f64; 2]| (u[0] - o[0]) * (v[1] - o[1]) - (u[1] - o[1]) * (v[0] - o[0]);
-    let (d1, d2) = (cr(p, q, a), cr(p, q, b));
-    let (d3, d4) = (cr(a, b, p), cr(a, b, q));
-    d1 * d2 < 0.0 && d3 * d4 < 0.0
-}
-
-/// Liang-Barsky: the segment `a`-`b` passes through the box `r`.
-pub(super) fn seg_hits_box(a: [f64; 2], b: [f64; 2], r: &Rect) -> bool {
-    let d = [b[0] - a[0], b[1] - a[1]];
-    let (mut t0, mut t1) = (0.0f64, 1.0f64);
-    for (p, q) in [(-d[0], a[0] - r[0]), (d[0], r[2] - a[0]), (-d[1], a[1] - r[1]), (d[1], r[3] - a[1])] {
-        if p.abs() < 1e-12 {
-            if q < 0.0 {
-                return false;
-            }
-        } else {
-            let t = q / p;
-            if p < 0.0 {
-                t0 = t0.max(t);
-            } else {
-                t1 = t1.min(t);
-            }
-            if t0 > t1 {
-                return false;
-            }
-        }
-    }
-    true
-}
-
-/// Head of a door, window or wall tag at `c` (host point `at`), half sizes `hw`, `hh`: the
-/// place itself, further out from the wall, beside it, then the mirror across the wall; the
-/// first clear of the linework `work` and of the texts, else the least bad. A room tag
-/// (`room`) tries the ring about its place instead.
-pub(super) fn free_head(
-    c: [f64; 2],
-    at: [f64; 2],
-    hw: f64,
-    hh: f64,
-    work: &[[[f64; 2]; 2]],
-    texts: &[Rect],
-    room: bool,
-    th: f64,
-) -> [f64; 2] {
-    let v = [c[0] - at[0], c[1] - at[1]];
-    let l = v[0].hypot(v[1]);
-    let (v, u) = if l > 1e-6 { (v, [v[0] / l, v[1] / l]) } else { ([0.0, 2.0 * hh], [0.0, 1.0]) };
-    let p = [-u[1], u[0]];
-    let s = hh + 0.8;
-    let m = [at[0] - v[0], at[1] - v[1]];
-    let add = |q: [f64; 2], d: [f64; 2], k: f64| [q[0] + d[0] * k, q[1] + d[1] * k];
-    let mut cands = vec![
-        c,
-        add(c, u, s),
-        add(c, u, 2.0 * s),
-        add(add(c, u, s), p, hw),
-        add(add(c, u, s), p, -hw),
-        m,
-        add(m, u, -s),
-        add(m, u, -2.0 * s),
-        add(c, u, 3.0 * s),
-        add(c, p, 2.0 * hw + 1.0),
-        add(c, p, -2.0 * hw - 1.0),
-        add(add(c, u, s), p, 2.0 * hw + 1.0),
-        add(add(c, u, s), p, -2.0 * hw - 1.0),
-        add(m, p, 2.0 * hw + 1.0),
-        add(m, p, -2.0 * hw - 1.0),
-    ];
-    if room {
-        // a room tag stays in its room: the ring about its place, nearest first
-        let mut ms: Vec<[f64; 2]> = ring(th * 1.6).into_iter().chain(ring(2.0 * hh)).collect();
-        ms.sort_by(|a, b| a[0].hypot(a[1]).total_cmp(&b[0].hypot(b[1])));
-        cands = ms.into_iter().map(|m| [c[0] + m[0], c[1] + m[1]]).collect();
-    }
-    let cost = |q: [f64; 2]| {
-        let r = [q[0] - hw, q[1] - hh, q[0] + hw, q[1] + hh];
-        // a text under the tag weighs as much as a line through it
-        let on: Vec<f64> = texts.iter().map(|t| overlap(&r, t)).filter(|a| *a > 0.0).collect();
-        // and a room tag does not leave its room: no wall between its place and the new one
-        let walls = if room { work.iter().filter(|w| segs_cross(c, q, w[0], w[1])).count() } else { 0 };
-        // leaving the room is worse than a step, better than a line through the text
-        LINE_COST * ((crossings(&r, work) + on.len()) as f64 + 0.5 * walls as f64) + on.iter().sum::<f64>()
-    };
-    let mut best = (f64::INFINITY, c);
-    for q in cands {
-        let k = cost(q);
-        if k < best.0 {
-            best = (k, q);
-        }
-        if k == 0.0 {
-            break;
-        }
-    }
-    if best.0 > 0.0 && !room {
-        // crowded beside the host: the ring about it, nearest free place, on a leader
-        for m in ring(th * 1.6).into_iter().chain(ring(2.0 * hh)) {
-            let q = [c[0] + m[0], c[1] + m[1]];
-            let k = cost(q) + 0.01 * m[0].hypot(m[1]);
-            if k < best.0 {
-                best = (k, q);
-            }
-        }
-    }
-    best.1
-}
-
-/// Lays out the view's labels and emits them; obstacles are the texts of this view already
-/// emitted and `keep`, paper boxes no label may cover (axis bubbles). Tag labels also keep
-/// off the linework `work`. Greedy in order: the first free candidate, else the least bad.
-pub(super) fn flush(pen: &mut Pen, items: Vec<Pending>, keep: &[Rect], work: &[[[f64; 2]; 2]]) {
-    let mut placed: Vec<Rect> = pen
+/// Lays out the view's labels and emits them; obstacles are the texts of this view already emitted.
+/// `keep`: paper boxes besides the texts that no label may cover (axis bubbles).
+pub(super) fn flush(pen: &mut Pen, items: Vec<Pending>, keep: &[Rect]) {
+    let mut obstacles: Vec<Rect> = pen
         .out
         .iter()
         .filter(|(v, _)| *v == pen.vp)
@@ -235,28 +108,17 @@ pub(super) fn flush(pen: &mut Pen, items: Vec<Pending>, keep: &[Rect], work: &[[
             _ => None,
         })
         .collect();
-    placed.extend_from_slice(keep);
-    for p in &items {
-        let rect = p.rect();
-        let lines = if p.layer == super::TAGS { work } else { &[] };
-        let mut best: Option<(f64, [f64; 2])> = None;
-        for m in &p.moves {
-            let r = label::shifted(&rect, *m);
-            // a tag does not cross a wall to its new place
-            let o = [(rect[0] + rect[2]) / 2.0, (rect[1] + rect[3]) / 2.0];
-            let to = [o[0] + m[0], o[1] + m[1]];
-            let walls = lines.iter().filter(|w| segs_cross(o, to, w[0], w[1])).count();
-            let c = LINE_COST * (crossings(&r, lines) as f64 + 0.5 * walls as f64)
-                + placed.iter().map(|q| overlap(&r, q)).sum::<f64>();
-            if best.is_none_or(|b| c < b.0) {
-                best = Some((c, *m));
-            }
-            if c == 0.0 {
-                break;
-            }
-        }
-        let Some((_, m)) = best else { continue };
-        placed.push(label::shifted(&rect, m));
+    obstacles.extend_from_slice(keep);
+    let labels: Vec<Label> = items
+        .iter()
+        .map(|p| Label {
+            rect: p.rect(),
+            moves: p.moves.clone(),
+        })
+        .collect();
+    let pick = label::place(&obstacles, &labels);
+    for (p, k) in items.iter().zip(pick) {
+        let m = p.moves.get(k).copied().unwrap_or([0.0, 0.0]);
         for (q, t) in &p.lines {
             pen.text([q[0] + m[0], q[1] + m[1]], p.h, p.rot, t, p.layer);
         }
@@ -398,15 +260,6 @@ impl Ctx<'_> {
 }
 
 /// Room tag: three centred lines; candidates — shifts up/down/sideways.
-/// Offsets on a grid of `s` (1.5 s across, s up and down) up to 9 s across and 5 s up,
-/// nearest first.
-fn ring(s: f64) -> Vec<[f64; 2]> {
-    let mut v: Vec<[f64; 2]> =
-        (-6..=6).flat_map(|i| (-5..=5).map(move |j| [i as f64 * 1.5 * s, j as f64 * s])).collect();
-    v.sort_by(|a, b| a[0].hypot(a[1]).total_cmp(&b[0].hypot(b[1])));
-    v
-}
-
 pub(super) fn room_tag(c: [f64; 2], lines: &[&str], h: f64, layer: usize) -> Pending {
     let ls = lines
         .iter()
@@ -417,7 +270,7 @@ pub(super) fn room_tag(c: [f64; 2], lines: &[&str], h: f64, layer: usize) -> Pen
         })
         .collect();
     let s = 1.6 * h;
-    let mut moves = vec![
+    let moves = vec![
         [0.0, 0.0],
         [0.0, -s],
         [0.0, s],
@@ -426,9 +279,6 @@ pub(super) fn room_tag(c: [f64; 2], lines: &[&str], h: f64, layer: usize) -> Pen
         [-3.0 * s, 0.0],
         [3.0 * s, 0.0],
     ];
-    // then a wider ring, nearest first, for a tag that lies on a stair or a cut line
-    let far: Vec<[f64; 2]> = ring(s).into_iter().filter(|m| !moves.contains(m)).collect();
-    moves.extend(far);
     Pending {
         lines: ls,
         h,

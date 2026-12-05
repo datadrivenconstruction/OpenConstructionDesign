@@ -512,126 +512,6 @@ pub(super) fn tag_half(lines: &[String], th: f64) -> (f64, f64) {
     (tw / 2.0 + th * 0.45, lines.len() as f64 * th * 0.8 + th * 0.25)
 }
 
-/// Draws a tag about `c`: frame by category, text lines and a leader to `at` when the frame
-/// leaves the host point and the tag asks for one or was moved off its place.
-fn draw_tag(pen: &mut Pen, tag: &ddc_model::Tag, lines: &[String], c: [f64; 2], at: [f64; 2], wt: &Weights, moved: bool) {
-    let th = wt.tag;
-    let (hw, hh) = tag_half(lines, th);
-    let frame = match tag.cat {
-        TagCat::Window => {
-            let k = hh * 0.6;
-            vec![
-                [c[0] - hw - k, c[1]],
-                [c[0] - hw, c[1] - hh],
-                [c[0] + hw, c[1] - hh],
-                [c[0] + hw + k, c[1]],
-                [c[0] + hw, c[1] + hh],
-                [c[0] - hw, c[1] + hh],
-            ]
-        }
-        TagCat::Room => vec![],
-        _ => vec![
-            [c[0] - hw, c[1] - hh],
-            [c[0] + hw, c[1] - hh],
-            [c[0] + hw, c[1] + hh],
-            [c[0] - hw, c[1] + hh],
-        ],
-    };
-    if !frame.is_empty() {
-        pen.line(frame, true, wt.thin, TAGS);
-    }
-    let outside = (at[0] - c[0]).abs() > hw || (at[1] - c[1]).abs() > hh;
-    if (tag.spec.leader || (moved && tag.cat != TagCat::Room)) && outside {
-        let from = [at[0].clamp(c[0] - hw, c[0] + hw), at[1].clamp(c[1] - hh, c[1] + hh)];
-        pen.line(vec![from, at], false, wt.thin, TAGS);
-    }
-    let n = lines.len() as f64;
-    for (i, l) in lines.iter().enumerate() {
-        let y = c[1] + (n - 1.0) * th * 0.8 - i as f64 * th * 1.6 - th * 0.4;
-        pen.text([c[0] - text_w(l, th) / 2.0, y], th, 0.0, l, TAGS);
-    }
-}
-
-/// Segments of the view's model linework (cuts, openings, projection, beyond), paper mm.
-fn linework(marks: &[(Option<usize>, Mark)], vp: Option<usize>) -> Vec<[[f64; 2]; 2]> {
-    let mut out = vec![];
-    for (v, m) in marks {
-        if let (true, Mark::Line { pts, closed, layer, .. }) = (*v == vp, m) {
-            if [CUT, OPEN, PROJ, BEYOND].contains(layer) || (*layer == GRID && !closed) {
-                let n = pts.len();
-                let k = if *closed && n > 2 { n } else { n.saturating_sub(1) };
-                out.extend((0..k).map(|i| [pts[i], pts[(i + 1) % n]]));
-            }
-        }
-    }
-    out
-}
-
-/// Boxes of the texts already on the pen's view.
-fn text_boxes(pen: &Pen) -> Vec<[f64; 4]> {
-    pen.out
-        .iter()
-        .filter(|(v, _)| *v == pen.vp)
-        .filter_map(|(_, m)| match m {
-            Mark::Text { pos, h, rot, s, .. } => Some(annot::text_rect(*pos, *h, *rot, s)),
-            _ => None,
-        })
-        .collect()
-}
-
-/// Lines of `layer` from `from` on break around the axis bubbles `at` (their boxes): a
-/// dimension line does not run through a bubble.
-fn clip_at_bubbles(out: &mut Vec<(Option<usize>, Mark)>, from: usize, layer: usize, at: &[[f64; 4]]) {
-    if at.is_empty() {
-        return;
-    }
-    const GAP: f64 = 0.5;
-    let circles: Vec<([f64; 2], f64)> =
-        at.iter().map(|b| ([(b[0] + b[2]) / 2.0, (b[1] + b[3]) / 2.0], (b[2] - b[0]) / 2.0 + GAP)).collect();
-    let tail = out.split_off(from);
-    let inside = |q: &[f64; 2]| circles.iter().any(|(c, r)| (q[0] - c[0]).hypot(q[1] - c[1]) < *r);
-    for (v, m) in tail {
-        // an arrowhead that reaches into a bubble goes with the line it ends
-        if let Mark::Line { pts, closed: true, layer: l, .. } = &m {
-            if *l == layer && pts.iter().any(|q| inside(q)) {
-                continue;
-            }
-        }
-        let Mark::Line { pts, closed: false, weight, rgb, layer: l } = &m else {
-            out.push((v, m));
-            continue;
-        };
-        if *l != layer || pts.len() != 2 {
-            out.push((v, m));
-            continue;
-        }
-        let (a, b) = (pts[0], pts[1]);
-        let d = [b[0] - a[0], b[1] - a[1]];
-        let qa = d[0] * d[0] + d[1] * d[1];
-        // parts of [0, 1] outside every circle
-        let mut keep = vec![(0.0f64, 1.0f64)];
-        for (c, r) in &circles {
-            let f = [a[0] - c[0], a[1] - c[1]];
-            let (qb, qc) = (2.0 * (f[0] * d[0] + f[1] * d[1]), f[0] * f[0] + f[1] * f[1] - r * r);
-            let disc = qb * qb - 4.0 * qa * qc;
-            if qa < 1e-12 || disc <= 0.0 {
-                continue;
-            }
-            let (t0, t1) = ((-qb - disc.sqrt()) / (2.0 * qa), (-qb + disc.sqrt()) / (2.0 * qa));
-            keep = keep
-                .into_iter()
-                .flat_map(|(s, e)| [(s, e.min(t0)), (s.max(t1), e)])
-                .filter(|(s, e)| e - s > 1e-6)
-                .collect();
-        }
-        let at_t = |t: f64| [a[0] + d[0] * t, a[1] + d[1] * t];
-        for (s0, e0) in keep {
-            let line = Mark::Line { pts: vec![at_t(s0), at_t(e0)], closed: false, weight: *weight, rgb: *rgb, layer: *l };
-            out.push((v, line));
-        }
-    }
-}
-
 fn fmt_num(v: f64, decimals: usize, sep: &str) -> String {
     let s = format!("{v:.decimals$}");
     if sep == "." {
@@ -885,11 +765,9 @@ pub fn compose_styled(
             sep: &sep,
         };
         let mut pending = vec![];
+        // chain figures go first: they stay on their lines, tags have room to move
         let mut chain_texts: Vec<annot::Pending> = vec![];
         let mut bubbles_at: Vec<[f64; 4]> = vec![];
-        // door, window and wall tags wait for the linework: they choose a head clear of it
-        let mut tags_later: Vec<&ddc_model::Tag> = vec![];
-        let vp_first = pen.out.len();
         let mut inner = vec![];
         // an edge twice in the view (two bodies share it) or without length draws once, or not at all
         let mut seen_edges = std::collections::HashSet::new();
@@ -965,7 +843,7 @@ pub fn compose_styled(
                     }
                 }
                 ViewPrim::Annot { tier, geom, .. } => {
-                    chain_texts.extend(actx.draw(&mut pen, &tf, *tier, geom));
+                    pending.extend(actx.draw(&mut pen, &tf, *tier, geom));
                 }
                 ViewPrim::Measure { a, b, value, unit, reason, .. } => {
                     let (pa, pb) = (tf(*a), tf(*b));
@@ -977,7 +855,49 @@ pub fn compose_styled(
                     let mid = [(pa[0] + pb[0]) / 2.0, (pa[1] + pb[1]) / 2.0];
                     pen.text([mid[0] - text_w(&s, th) / 2.0, mid[1] + num(&dim, "text_gap")], th, 0.0, &s, DIMS);
                 }
-                ViewPrim::Tag { tag } => tags_later.push(tag),
+                ViewPrim::Tag { tag } => {
+                    let show = st["tag_finish_max_scale"].as_f64().is_some_and(|m| vp.scale <= m);
+                    let lines = tag_lines(tag, &unit, &sep, show);
+                    let th = wt.tag;
+                    let (c, at) = (tf(tag.head), tf(tag.anchor));
+                    let (hw, hh) = tag_half(&lines, th);
+                    let frame = match tag.cat {
+                        TagCat::Window => {
+                            let k = hh * 0.6;
+                            vec![
+                                [c[0] - hw - k, c[1]],
+                                [c[0] - hw, c[1] - hh],
+                                [c[0] + hw, c[1] - hh],
+                                [c[0] + hw + k, c[1]],
+                                [c[0] + hw, c[1] + hh],
+                                [c[0] - hw, c[1] + hh],
+                            ]
+                        }
+                        TagCat::Room => vec![],
+                        _ => vec![
+                            [c[0] - hw, c[1] - hh],
+                            [c[0] + hw, c[1] - hh],
+                            [c[0] + hw, c[1] + hh],
+                            [c[0] - hw, c[1] + hh],
+                        ],
+                    };
+                    if !frame.is_empty() {
+                        pen.line(frame, true, wt.thin, TAGS);
+                    }
+                    let outside = (at[0] - c[0]).abs() > hw || (at[1] - c[1]).abs() > hh;
+                    if tag.spec.leader && outside {
+                        let from = [
+                            at[0].clamp(c[0] - hw, c[0] + hw),
+                            at[1].clamp(c[1] - hh, c[1] + hh),
+                        ];
+                        pen.line(vec![from, at], false, wt.thin, TAGS);
+                    }
+                    let n = lines.len() as f64;
+                    for (i, l) in lines.iter().enumerate() {
+                        let y = c[1] + (n - 1.0) * th * 0.8 - i as f64 * th * 1.6 - th * 0.4;
+                        pen.text([c[0] - text_w(l, th) / 2.0, y], th, 0.0, l, TAGS);
+                    }
+                }
                 ViewPrim::Grid {
                     label,
                     a,
@@ -1177,30 +1097,8 @@ pub fn compose_styled(
                 s.restyle(pen.out, first_mark, p, paint, &wt);
             }
         }
-        clip_at_bubbles(pen.out, vp_first, DIMS, &bubbles_at);
-        let mut work = linework(&pen.out[vp_first..], pen.vp);
-        // the sheet draws section lines over a plan later, out to heads past the chains: tags keep off them now
-        work.extend(style.into_iter().flat_map(|s| s.marks()).filter_map(|l| {
-            let (a, b) = (tf(l[0]), tf(l[1]));
-            let len = (b[0] - a[0]).hypot(b[1] - a[1]);
-            let u = [(b[0] - a[0]) / len, (b[1] - a[1]) / len];
-            (len > 1e-9).then(|| [[a[0] - u[0] * 60.0, a[1] - u[1] * 60.0], [b[0] + u[0] * 60.0, b[1] + u[1] * 60.0]])
-        }));
-        // dimension figures first: they keep their lines, tags then keep off them
-        annot::flush(&mut pen, std::mem::take(&mut chain_texts), &bubbles_at, &work);
-        let show = st["tag_finish_max_scale"].as_f64().is_some_and(|m| vp.scale <= m);
-        let mut taken: Vec<[f64; 4]> = vec![];
-        for tag in tags_later {
-            let lines = tag_lines(tag, &unit, &sep, show);
-            let (c, at) = (tf(tag.head), tf(tag.anchor));
-            let (hw, hh) = tag_half(&lines, wt.tag);
-            let texts: Vec<[f64; 4]> = text_boxes(&pen).into_iter().chain(taken.iter().copied()).collect();
-            let c2 = annot::free_head(c, at, hw, hh, &work, &texts, tag.cat == TagCat::Room, wt.tag);
-            taken.push([c2[0] - hw, c2[1] - hh, c2[0] + hw, c2[1] + hh]);
-            draw_tag(&mut pen, tag, &lines, c2, at, &wt, c2 != c);
-        }
         chain_texts.extend(pending);
-        annot::flush(&mut pen, chain_texts, &bubbles_at, &work);
+        annot::flush(&mut pen, chain_texts, &bubbles_at);
         actx.flush_inner(&mut pen, inner);
         if !vp.title.is_empty() {
             let s = format!("{}  1:{}", vp.title, vp.scale);
