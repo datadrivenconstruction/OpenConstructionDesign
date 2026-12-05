@@ -32,6 +32,8 @@ pub struct ViewStyle {
     look: DrawLook,
     /// Scale denominator of the viewport: picks the pen column and sizes library hatches.
     denom: f64,
+    /// Section lines the sheet draws over this plan, in model units: tags keep off them.
+    marks: Vec<[(f64, f64); 2]>,
 }
 
 /// Category and band of a primitive for the cut and projection styles: cut rings and section cuts
@@ -81,6 +83,7 @@ impl ViewStyle {
             hatches,
             look: m.drawq_look(key)?,
             denom: 100.0,
+            marks: vec![],
         })
     }
 
@@ -90,6 +93,16 @@ impl ViewStyle {
             self.denom = denom;
         }
         self
+    }
+
+    /// The section lines that will cross this view on its sheet.
+    pub fn with_marks(mut self, marks: Vec<[(f64, f64); 2]>) -> ViewStyle {
+        self.marks = marks;
+        self
+    }
+
+    pub(super) fn marks(&self) -> &[[(f64, f64); 2]] {
+        &self.marks
     }
 
     fn denom_u32(&self) -> u32 {
@@ -330,6 +343,7 @@ mod tests {
             hatches: HashMap::new(),
             look,
             denom: 100.0,
+            marks: vec![],
         }
     }
 
