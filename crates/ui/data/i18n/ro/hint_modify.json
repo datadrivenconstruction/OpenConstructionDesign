@@ -58,5 +58,6 @@
  "flt.cat.curtain": "Pereți cortină",
  "flt.cat.floor": "Planșee",
  "flt.cat.room": "Încăperi",
- "hint.mirror.second": "Oglindă: alege sfârșitul axei · Esc: anulare"
+ "hint.mirror.second": "Oglindă: alege sfârșitul axei · Esc: anulare",
+ "hint.split.slab": "Împarte placa: faceți clic pe al doilea punct al liniei de tăiere"
 }
