@@ -314,7 +314,7 @@ pub(super) fn category_fields(cat: &str) -> Option<J> {
     let level = "level: level id, default the current level";
     let geometry = "numbers in metres, z above the level";
     Some(match cat {
-        "wall" => json!({"create": ["a [x,y]", "b [x,y]", level, "height (3.0)", "base_offset (0)", "type wall_type ref or name"], "edit": ["type", "level", "height", "offset", "name", "lean (degrees toward the wall's left, straight flat-topped walls)", "top_scale (top/base thickness ratio)", "location center|exterior|interior: the face the axis runs on; the wall stays, the axis moves"]}),
+        "wall" => json!({"create": ["a [x,y]", "b [x,y]", level, "height (default: up to the level above; a top on the next level is bound to it and follows its moves)", "base_offset (0)", "type wall_type ref or name"], "edit": ["type", "level", "height", "offset", "name", "lean (degrees toward the wall's left, straight flat-topped walls)", "top_scale (top/base thickness ratio)"]}),
         "door" | "window" => json!({"create": ["wall ref, may be wall:nK", "along: from the wall start", "width", "height", "sill"], "edit": ["width", "height", "sill"], "note": "doors and windows in walls have no types: change sizes or a parameter"}),
         "floor" => json!({"create": ["outer [[x,y],...]", "holes", level, "offset", "type slab_type ref or name"], "edit": ["type", "level", "offset", "outer [[x,y],...] keeps the id and the holes", "holes", "slope [x, y, rise per m in x, rise per m in y]: 0.02 is 2 percent", "tapers [[gradient m per m, minimum thickness m, [[x,y] drains,..]],...] insulation wedge over the slab, one left out is deleted", "shape {mode varying or constant, vertices [[ring, index, dz],..], points [[x,y,dz],..], lines [[ax,ay,bx,by,dza,dzb],..]} or {drain [x,y,depth]}: elevations of the top in m, none clears"]}),
         "room" => json!({"create": ["point [x,y] inside the room", "name", "number", "height", "kind (office, living, corridor, stair, wc, technical, ...)", level], "edit": ["name", "mark", "height"]}),
@@ -766,9 +766,25 @@ fn get_element(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
     if let Some(l) = super::read_geom::outline(&c.ed.model, row.cat, id) {
         o.put("outline", &l);
     }
+    if table == "wall" {
+        if let Some(top) = wall_top(c, id) {
+            o.put("top", &top);
+        }
+    }
     let props: Vec<J> = row.props.iter().map(|p| json!([p.0, p.1])).collect();
     o.list("params", &props);
     Ok(o.finish().into())
+}
+
+/// The level a wall's top is bound to and the offset above it; none for an unconnected height.
+fn wall_top(c: &Core, wall: i64) -> Option<J> {
+    let rules = c.ed.model.constraints_of(wall).ok()?;
+    let (_, s) = rules.iter().find(|(_, s)| s.kind == ddc_model::ConstraintKind::TopToLevel)?;
+    let l = *s.walls.get(1)?;
+    Some(json!({
+        "level": {"id": l, "name": level_name(c, l)},
+        "offset": fmt::num(s.value.unwrap_or(0.0)),
+    }))
 }
 
 /// A wall or door counts as in a room when it stands this close to the room outline, in metres.
