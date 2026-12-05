@@ -1,0 +1,12 @@
+{
+ "ai.issue.no_family": "A modellben nincs „{0}” nevű család",
+ "ai.issue.no_family_near": "A modellben nincs „{0}” nevű család. Legközelebbi a könyvtárban: {1}",
+ "ai.issue.no_family.use": "Használat: {name}",
+ "ai.issue.no_family.use_tip": "Az elem újratervezése a könyvtár legközelebbi családjával",
+ "ai.issue.no_family.use_prompt": "Használd a(z) „{name}” családot a(z) „{want}” helyett, és tervezd újra a tervet.",
+ "ai.issue.no_family.find": "Keresés a könyvtárban",
+ "ai.issue.no_family.find_tip": "A családkönyvtár megnyitása ezzel a névvel a keresőben",
+ "ai.issue.no_family.make": "Család létrehozása",
+ "ai.issue.no_family.make_tip": "Kérd meg az asszisztenst, hogy készítsen egy egyszerű családot ezzel a névvel",
+ "ai.issue.no_family.make_prompt": "Hozz létre egy egyszerű „{name}” nevű családot, majd tervezd újra a tervet."
+}

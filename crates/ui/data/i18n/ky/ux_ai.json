@@ -1,0 +1,12 @@
+{
+ "ai.issue.no_family": "Моделде «{0}» деген үй-бүлө жок",
+ "ai.issue.no_family_near": "Моделде «{0}» деген үй-бүлө жок. Китепканадагы эң жакыны: {1}",
+ "ai.issue.no_family.use": "{name} колдонуу",
+ "ai.issue.no_family.use_tip": "Бул пунктту китепканадагы эң жакын үй-бүлө менен кайра түзүү",
+ "ai.issue.no_family.use_prompt": "«{want}» ордуна «{name}» үй-бүлөсүн колдонуп, планды кайра түз.",
+ "ai.issue.no_family.find": "Китепканадан издөө",
+ "ai.issue.no_family.find_tip": "Үй-бүлөлөр китепканасын ушул ат менен издөөдө ачуу",
+ "ai.issue.no_family.make": "Үй-бүлө түзүү",
+ "ai.issue.no_family.make_tip": "Жардамчыдан ушул ат менен жөнөкөй үй-бүлө түзүүнү суроо",
+ "ai.issue.no_family.make_prompt": "«{name}» деген жөнөкөй үй-бүлө түзүп, анан планды кайра түз."
+}

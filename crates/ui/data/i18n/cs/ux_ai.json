@@ -1,0 +1,12 @@
+{
+ "ai.issue.no_family": "Model nemá žádnou rodinu s názvem „{0}“",
+ "ai.issue.no_family_near": "Model nemá žádnou rodinu s názvem „{0}“. Nejbližší v knihovně: {1}",
+ "ai.issue.no_family.use": "Použít: {name}",
+ "ai.issue.no_family.use_tip": "Připravit tuto položku znovu s nejbližší rodinou z knihovny",
+ "ai.issue.no_family.use_prompt": "Použij rodinu „{name}“ místo „{want}“ a připrav plán znovu.",
+ "ai.issue.no_family.find": "Hledat v knihovně",
+ "ai.issue.no_family.find_tip": "Otevřít knihovnu rodin s tímto názvem ve vyhledávání",
+ "ai.issue.no_family.make": "Vytvořit rodinu",
+ "ai.issue.no_family.make_tip": "Požádat asistenta o vytvoření jednoduché rodiny s tímto názvem",
+ "ai.issue.no_family.make_prompt": "Vytvoř jednoduchou rodinu s názvem „{name}“ a pak připrav plán znovu."
+}

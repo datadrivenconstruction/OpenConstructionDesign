@@ -697,17 +697,26 @@ pub fn plan_issues_with(
     let mut out = vec![];
     for it in items {
         if let (true, Some(c)) = (it.checked, &it.conflict) {
-            out.push(issue(
-                IssueLevel::Block,
-                Some(it.id),
-                None,
-                "ai.issue.conflict",
-                vec![super::fmt::text(c)],
-            ));
+            let (key, args) = conflict_words(&super::fmt::text(c));
+            out.push(issue(IssueLevel::Block, Some(it.id), None, key, args));
         }
     }
     size_issues(caps, size, target, allow_large, &mut out);
     out
+}
+
+/// A missing family is said in the person's language and names what the library has instead;
+/// any other conflict keeps the program's own words.
+pub fn conflict_words(c: &str) -> (&'static str, Vec<String>) {
+    let Some(rest) = c.strip_prefix("no family ") else {
+        return ("ai.issue.conflict", vec![c.to_string()]);
+    };
+    match rest.split_once("; closest in the library: ") {
+        Some((want, near)) if !near.trim().is_empty() => {
+            ("ai.issue.no_family_near", vec![want.trim().to_string(), near.trim().to_string()])
+        }
+        _ => ("ai.issue.no_family", vec![rest.trim().to_string()]),
+    }
 }
 
 /// What a plan deletes beyond the person's own hand: `n` of `of` built elements.

@@ -23,6 +23,7 @@ mod proto_blocks;
 mod proto_chat;
 mod proto_text_tools;
 pub mod provider;
+pub mod question;
 pub mod refusal;
 pub mod registry;
 pub mod schema;

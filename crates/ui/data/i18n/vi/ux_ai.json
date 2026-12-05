@@ -1,0 +1,12 @@
+{
+ "ai.issue.no_family": "Mô hình không có họ nào tên “{0}”",
+ "ai.issue.no_family_near": "Mô hình không có họ nào tên “{0}”. Gần nhất trong thư viện: {1}",
+ "ai.issue.no_family.use": "Dùng {name}",
+ "ai.issue.no_family.use_tip": "Soạn lại mục này với họ gần nhất trong thư viện",
+ "ai.issue.no_family.use_prompt": "Dùng họ “{name}” thay cho “{want}” và soạn lại kế hoạch.",
+ "ai.issue.no_family.find": "Tìm trong thư viện",
+ "ai.issue.no_family.find_tip": "Mở thư viện họ với tên này trong ô tìm kiếm",
+ "ai.issue.no_family.make": "Tạo họ",
+ "ai.issue.no_family.make_tip": "Nhờ trợ lý tạo một họ đơn giản với tên này",
+ "ai.issue.no_family.make_prompt": "Tạo một họ đơn giản tên “{name}”, rồi soạn lại kế hoạch."
+}

@@ -1,0 +1,12 @@
+{
+ "ai.issue.no_family": "В модела няма фамилия с име „{0}“",
+ "ai.issue.no_family_near": "В модела няма фамилия с име „{0}“. Най-близка в библиотеката: {1}",
+ "ai.issue.no_family.use": "Използвай {name}",
+ "ai.issue.no_family.use_tip": "Подготви отново този елемент с най-близката фамилия от библиотеката",
+ "ai.issue.no_family.use_prompt": "Използвай фамилията „{name}“ вместо „{want}“ и подготви плана отново.",
+ "ai.issue.no_family.find": "Търси в библиотеката",
+ "ai.issue.no_family.find_tip": "Отвори библиотеката с фамилии с това име в търсенето",
+ "ai.issue.no_family.make": "Създай фамилия",
+ "ai.issue.no_family.make_tip": "Помоли асистента да създаде проста фамилия с това име",
+ "ai.issue.no_family.make_prompt": "Създай проста фамилия с име „{name}“, след това подготви плана отново."
+}

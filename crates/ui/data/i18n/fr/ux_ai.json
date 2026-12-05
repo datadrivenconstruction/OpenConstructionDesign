@@ -1,0 +1,12 @@
+{
+ "ai.issue.no_family": "Le modèle n’a aucune famille nommée « {0} »",
+ "ai.issue.no_family_near": "Le modèle n’a aucune famille nommée « {0} ». La plus proche dans la bibliothèque : {1}",
+ "ai.issue.no_family.use": "Utiliser {name}",
+ "ai.issue.no_family.use_tip": "Refaire cet élément avec la famille la plus proche de la bibliothèque",
+ "ai.issue.no_family.use_prompt": "Utilise la famille « {name} » au lieu de « {want} » et refais le plan.",
+ "ai.issue.no_family.find": "Chercher dans la bibliothèque",
+ "ai.issue.no_family.find_tip": "Ouvrir la bibliothèque de familles avec ce nom dans la recherche",
+ "ai.issue.no_family.make": "Créer la famille",
+ "ai.issue.no_family.make_tip": "Demander à l’assistant de créer une famille simple avec ce nom",
+ "ai.issue.no_family.make_prompt": "Crée une famille simple nommée « {name} », puis refais le plan."
+}

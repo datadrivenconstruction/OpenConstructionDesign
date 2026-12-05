@@ -314,3 +314,60 @@ fn a_session_takes_the_generator_setting_of_its_thread() {
     assert!(offered(true));
     assert!(!offered(false));
 }
+
+/// Two doors on the first level, one on a second level.
+fn two_levels() -> Editor {
+    let mut ed = editor();
+    wall(&mut ed);
+    let up = ed.model.add_level("Upper", 3.0).unwrap();
+    let spec = WallSpec {
+        a: (0.0, 0.0),
+        b: (4.0, 0.0),
+        level: up,
+        base_offset: 0.0,
+        height: 3.0,
+        wall_type: ed.types[0].id,
+        offset0: None,
+    };
+    let w = ed.model.add_wall(&spec).unwrap();
+    let o = OpeningSpec { along: 1.0, width: 0.9, sill: 0.0, height: 2.1, kind: "door".into() };
+    ed.model.add_opening(w, &o).unwrap();
+    ed.reload().unwrap();
+    ed
+}
+
+/// A question typed while proposing is a read: read tools only (no plan, no question back) and
+/// the counts per level in the note, so one request answers it. The request is counted as
+/// `now_tokens` counts the replay.
+#[test]
+fn a_read_question_gets_read_tools_and_the_counts_in_one_small_request() {
+    let mut out = vec![];
+    for q in ["How many doors are on each level?", "Wie viele Türen und Fenster hat das Modell je Geschoss?"] {
+        let mut ed = two_levels();
+        let (r, p) = req(q, vec![say("Level 1: 2 doors; Upper: 1 door.")]);
+        let rep = run_with(&mut ed, &r, Extras::default());
+        assert_eq!(rep.failed, None, "{rep:?}");
+        let sent = p.requests();
+        assert_eq!(sent.len(), 1, "{q}");
+        let n = now_tokens(&sent[0]);
+        println!("read question tokens: {n} ({q})");
+        out.push(n);
+        let names: Vec<&str> = sent[0].tools.iter().map(|t| t.name.as_str()).collect();
+        for w in ["create_elements", "update_elements", "delete_elements", "replan_items"] {
+            assert!(!names.contains(&w), "{q}: {w} offered to a read question");
+        }
+        let text = format!("{:?}", sent[0].messages);
+        assert!(text.contains("counts (exact, by level)"), "{q}: {text}");
+        assert!(text.contains(": door 2") || text.contains(", door 2"), "{q}: {text}");
+        assert!(text.contains("Upper (level_id=") && text.contains("door 1"), "{q}: {text}");
+        assert!(rep.items.is_empty() && rep.applied.is_none(), "{rep:?}");
+    }
+    // a change request keeps the change tools; a read question sends at most 3/4 of its request
+    let (r, p) = req("Add a door to the upper wall", vec![say("ok")]);
+    run_with(&mut two_levels(), &r, Extras::default());
+    let change = &p.requests()[0];
+    assert!(change.tools.iter().any(|t| t.name == "create_elements"));
+    let full = now_tokens(change);
+    println!("change request tokens: {full}");
+    assert!(out.iter().all(|n| n * 4 <= full * 3), "{out:?} vs {full}");
+}
