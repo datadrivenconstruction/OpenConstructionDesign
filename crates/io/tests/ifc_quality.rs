@@ -1036,7 +1036,7 @@ fn a_stored_set_takes_the_missing_common_properties_instead_of_blocking_them() {
 fn quantity(t: &str, class: &str, name: &str) -> Vec<f64> {
     t.lines()
         .filter(|l| l.contains(&format!("{class}('{name}'")))
-        .filter_map(|l| l.split(',').nth(3)?.parse::<f64>().ok())
+        .filter_map(|l| l.split(',').nth(3)?.trim_end_matches(';').trim_end_matches(')').parse::<f64>().ok())
         .collect()
 }
 
@@ -1069,8 +1069,10 @@ fn model_with_roof_stair_ceiling_and_mep() -> Model {
     })
     .unwrap();
     slab(&mut m, l1, st, 8.0, 6.0);
-    m.add_ramp(&ddc_model::RampSpec::new(l1, None, vec![(20.0, 5.0), (40.0, 5.0)]))
-        .unwrap();
+    // 0.6 m of rise at 1:12 over 7.2 m of run
+    let mut ramp = ddc_model::RampSpec::new(l1, None, vec![(20.0, 5.0), (27.2, 5.0)]);
+    ramp.top_offset = 0.6;
+    m.add_ramp(&ramp).unwrap();
     let cw = m.add_mep_system("CW-1", SystemKind::ColdWater).unwrap();
     m.add_mep_run(
         &RunSpec::pipe(
@@ -1222,7 +1224,7 @@ fn model_types_of_stairs_railings_ceilings_and_roofs_become_type_objects_and_joi
         fascia: 0.0,
         kind: RoofKind::Footprint {
             ring: vec![(0.0, 0.0), (8.0, 0.0), (8.0, 6.0), (0.0, 6.0)],
-            slopes: vec![None; 4],
+            slopes: vec![Some(30.0); 4],
             mansard: None,
         },
     })
