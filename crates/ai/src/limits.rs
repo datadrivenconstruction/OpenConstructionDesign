@@ -211,6 +211,14 @@ limits! {
         tools: [], doc: "", src: ["app/src/ai/read_geom.rs::OUTLINE_MAX"];
     GLOW_BOXES = "glow_boxes", 200, Count, G, "elements an Apply outlines in the view; past it the outline would cost more than it shows",
         tools: [], doc: "", src: ["app/src/ai/applied_glow.rs::MAX_BOXES"];
+    ERP_POSITIONS = "erp_positions", 2000, Count, G, "estimate positions one read of the exchange returns",
+        tools: [], doc: "", src: ["app/src/ai/erp_read.rs::MAX_POSITIONS"];
+    ERP_RULES = "erp_rules", 500, Count, G, "rules one read of the exchange returns",
+        tools: [], doc: "", src: ["app/src/ai/erp_read.rs::MAX_RULES"];
+    ERP_KEYS = "erp_keys", 20, Count, G, "element keys one position lists",
+        tools: [], doc: "", src: ["app/src/ai/erp_read.rs::MAX_KEYS"];
+    ERP_TEXT = "erp_text", 200, Chars, G, "characters kept of each exchanged text",
+        tools: [], doc: "", src: ["app/src/ai/erp_read.rs::MAX_TEXT"];
     EVAL_RUN_CALLS = "eval_run_calls", 120, Count, G, "a scripted eval run of 40 turns stays within one test budget",
         tools: [], doc: "", src: ["app/src/ai/eval/gbuild.rs::MAX_CALLS"];
     QUERY_PAGE = "query_page", 100, Count, G, "one reply stays small enough to read",
