@@ -1161,10 +1161,32 @@ pub(crate) fn reveal_cutters(
 
 pub type Body = (&'static str, i64, Mesh, Option<Vec<(V3, V3)>>);
 
+/// The outline roof a preset makes of `kind`; `None` when it is that roof already.
+fn preset_kind(
+    kind: &RoofKind,
+    preset: Preset,
+    slope: f64,
+    upper: Option<f64>,
+    break_h: f64,
+) -> Result<Option<RoofKind>, Error> {
+    let RoofKind::Footprint { ring, .. } = kind else {
+        return invalid("roof preset: only footprint roofs");
+    };
+    let pts: Vec<V2> = ring.iter().map(|p| v2(p.0, p.1)).collect();
+    let (slopes, mansard) = roof_shape::preset(&pts, preset, slope, upper, break_h);
+    let new = RoofKind::Footprint {
+        ring: ring.clone(),
+        slopes,
+        mansard,
+    };
+    Ok((new != *kind).then_some(new))
+}
+
 impl Model {
     // ------------------------------------------------------------ roof shapes
 
     /// An outline-roof preset (edge slopes and mansard along the outline): one operation.
+    /// A roof that has this shape already is refused, so no empty undo step is written.
     pub fn apply_roof_preset(
         &mut self,
         roof: i64,
@@ -1174,17 +1196,24 @@ impl Model {
         break_h: f64,
     ) -> Result<(), Error> {
         let mut s = roofs::load(&self.db, roof)?;
-        let RoofKind::Footprint { ring, .. } = &s.kind else {
-            return invalid("roof preset: only footprint roofs");
+        let Some(kind) = preset_kind(&s.kind, preset, slope, upper, break_h)? else {
+            return invalid("roof preset: the roof has this shape already");
         };
-        let pts: Vec<V2> = ring.iter().map(|p| v2(p.0, p.1)).collect();
-        let (slopes, mansard) = roof_shape::preset(&pts, preset, slope, upper, break_h);
-        s.kind = RoofKind::Footprint {
-            ring: ring.clone(),
-            slopes,
-            mansard,
-        };
+        s.kind = kind;
         self.update_roof(roof, &s)
+    }
+
+    /// Whether the preset would leave the roof as it is: the check the preset commands share.
+    pub fn roof_preset_is_current(
+        &self,
+        roof: i64,
+        preset: Preset,
+        slope: f64,
+        upper: Option<f64>,
+        break_h: f64,
+    ) -> Result<bool, Error> {
+        let s = roofs::load(&self.db, roof)?;
+        Ok(preset_kind(&s.kind, preset, slope, upper, break_h)?.is_none())
     }
 
     /// Vault: an arc with rise `rise` over span a->b, extruded left by `depth`; one operation.
@@ -2075,6 +2104,20 @@ mod tests {
             assert_eq!(count(&m, t), 0, "{t}");
         }
         ensure(&m.db).unwrap();
+    }
+
+    #[test]
+    fn a_preset_the_roof_has_already_is_refused_without_an_undo_step() {
+        let (mut m, l, st) = setup();
+        let id = m
+            .add_roof(&footprint(l, st, rect(8.0, 6.0), vec![Some(30.0); 4], 0.0))
+            .unwrap();
+        assert!(m.roof_preset_is_current(id, Preset::Hip, 30.0, None, 0.0).unwrap());
+        assert!(!m.roof_preset_is_current(id, Preset::Gable, 30.0, None, 0.0).unwrap());
+        let ops = count(&m, "op");
+        let e = m.apply_roof_preset(id, Preset::Hip, 30.0, None, 0.0).unwrap_err();
+        assert!(e.to_string().contains("has this shape already"), "{e}");
+        assert_eq!(count(&m, "op"), ops, "no empty undo step");
     }
 
     #[test]

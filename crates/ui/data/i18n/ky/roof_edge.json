@@ -18,6 +18,7 @@
  "cmd.arch.roof_taper": "Конустуу жылуулук изоляциясы",
  "roof_edge.done": "Даяр",
  "roof_edge.failed": "Колдонууга болгон жок",
+ "roof_edge.preset_same": "Чатыр мурунтан эле ушул формада",
  "roof_edge.need_roof": "Чатырды тандаңыз же ушул кабатта түзүңүз",
  "roof_edge.need_slab": "Кабатты тандаңыз",
  "roof_edge.need_walls": "Жолдун бойунда дубалдарды ырааттуу тандаңыз",

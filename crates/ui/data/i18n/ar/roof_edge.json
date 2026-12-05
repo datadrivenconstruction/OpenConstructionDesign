@@ -18,6 +18,7 @@
  "cmd.arch.roof_taper": "عزل متدرج",
  "roof_edge.done": "تم",
  "roof_edge.failed": "تعذر التطبيق",
+ "roof_edge.preset_same": "السقف بهذا الشكل بالفعل",
  "roof_edge.need_roof": "حدّد سقفاً أو أنشئ واحداً في هذا المنسوب",
  "roof_edge.need_slab": "حدّد أرضية",
  "roof_edge.need_walls": "حدّد الجدران بالترتيب على امتداد المسار",

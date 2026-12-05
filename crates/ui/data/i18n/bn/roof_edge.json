@@ -18,6 +18,7 @@
  "cmd.arch.roof_taper": "ক্রমহ্রাসমান অন্তরণ",
  "roof_edge.done": "সম্পন্ন",
  "roof_edge.failed": "প্রয়োগ করা যায়নি",
+ "roof_edge.preset_same": "ছাদটির আকার ইতিমধ্যেই এমন",
  "roof_edge.need_roof": "একটি ছাদ বেছে নিন বা এই লেভেলে তৈরি করুন",
  "roof_edge.need_slab": "একটি মেঝে বেছে নিন",
  "roof_edge.need_walls": "রানের ধারে দেয়াল ক্রমানুসারে বেছে নিন",

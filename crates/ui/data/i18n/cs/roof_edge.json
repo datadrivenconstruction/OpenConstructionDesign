@@ -18,6 +18,7 @@
  "cmd.arch.roof_taper": "Spádová izolace",
  "roof_edge.done": "Hotovo",
  "roof_edge.failed": "Nepodařilo se použít",
+ "roof_edge.preset_same": "Střecha už má tento tvar",
  "roof_edge.need_roof": "Vyberte střechu nebo ji vytvořte na tomto podlaží",
  "roof_edge.need_slab": "Vyberte podlahu",
  "roof_edge.need_walls": "Vyberte stěny v pořadí podél trasy",

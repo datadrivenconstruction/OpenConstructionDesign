@@ -4,7 +4,7 @@
 //! A room belongs to at most one zone; deleting a room removes it from its zone, and deleting
 //! the last room deletes the zone too.
 
-use rusqlite::{params, Connection, OptionalExtension};
+use rusqlite::{params, types::Value, Connection, OptionalExtension};
 
 use crate::ops::Inv;
 use crate::{Error, Model};
@@ -18,6 +18,9 @@ pub(crate) fn migrate(db: &Connection) -> Result<(), Error> {
     db.execute_batch(DDL)?;
     Ok(())
 }
+
+/// What a zone is for; stored as the property `kind` of the zone.
+pub const ZONE_KINDS: [&str; 6] = ["fire", "climate", "acoustic", "security", "usage", "other"];
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct ZoneSpec {
@@ -106,6 +109,8 @@ impl Model {
             db.execute("INSERT INTO zone(name) VALUES (?1)", [s.name.trim()])?;
             let id = db.last_insert_rowid();
             write_rooms(db, id, &s.rooms)?;
+            // a row of a deleted zone with this id must not give its kind to the new one
+            db.execute("DELETE FROM prop WHERE kind='zone' AND ref=?1", [id])?;
             let inv = Inv::default()
                 .delete("zone_room", "zone", id)
                 .delete("zone", "id", id);
@@ -134,7 +139,37 @@ impl Model {
     }
 
     pub fn delete_zone(&mut self, id: i64) -> Result<(), Error> {
-        self.delete_ref("zone", "zone_delete", id, &[("zone_room", "zone")])
+        self.delete_ref_with("zone", "zone_delete", id, &[("zone_room", "zone")], |db, inv| {
+            let inv = inv.then(crate::imported::prop_restore(db, "zone", id, "kind")?);
+            db.execute("DELETE FROM prop WHERE kind='zone' AND ref=?1 AND key='kind'", [id])?;
+            Ok(inv)
+        })
+    }
+
+    /// The kind of a zone (one of [`ZONE_KINDS`]), if one was set.
+    pub fn zone_kind(&self, id: i64) -> Result<Option<String>, Error> {
+        Ok(self
+            .db
+            .query_row(
+                "SELECT CAST(value AS TEXT) FROM prop WHERE kind='zone' AND ref=?1 AND key='kind'",
+                [id],
+                |r| r.get(0),
+            )
+            .optional()?)
+    }
+
+    /// Sets (`None` clears) the kind of a zone; one undo step.
+    pub fn set_zone_kind(&mut self, id: i64, kind: Option<&str>) -> Result<(), Error> {
+        if let Some(k) = kind {
+            if !ZONE_KINDS.contains(&k) {
+                return invalid(format!("zone kind {k:?} is not one of {}", ZONE_KINDS.join(", ")));
+            }
+        }
+        let n: i64 = self.db.query_row("SELECT count(*) FROM zone WHERE id=?1", [id], |r| r.get(0))?;
+        if n == 0 {
+            return invalid(format!("no such zone {id}"));
+        }
+        self.set_prop("zone", id, "kind", kind.map(|k| (Value::Text(k.to_string()), "")))
     }
 
     pub fn zone(&self, id: i64) -> Result<ZoneSpec, Error> {
@@ -432,5 +467,23 @@ mod tests {
         assert_eq!(rooms_total(&m), 2);
         m.undo().unwrap();
         assert_eq!(m.zone(id).unwrap(), zone("Z1", &[a, b]));
+    }
+
+    #[test]
+    fn kind_is_checked_undone_and_kept_by_delete_undo() {
+        let (mut m, a, b) = model();
+        let id = m.add_zone(&zone("Z1", &[a, b])).unwrap();
+        let e = m.set_zone_kind(id, Some("noisy")).unwrap_err().to_string();
+        assert!(e.contains("fire, climate, acoustic"), "{e}");
+        assert!(m.set_zone_kind(id + 9, Some("fire")).is_err());
+        m.set_zone_kind(id, Some("fire")).unwrap();
+        assert_eq!(m.zone_kind(id).unwrap().as_deref(), Some("fire"));
+        m.undo().unwrap();
+        assert_eq!(m.zone_kind(id).unwrap(), None);
+        m.set_zone_kind(id, Some("climate")).unwrap();
+        m.delete_zone(id).unwrap();
+        assert_eq!(m.zone_kind(id).unwrap(), None);
+        m.undo().unwrap();
+        assert_eq!(m.zone_kind(id).unwrap().as_deref(), Some("climate"));
     }
 }

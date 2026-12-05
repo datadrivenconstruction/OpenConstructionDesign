@@ -120,7 +120,7 @@ fn text(v: &Value) -> Option<String> {
     }
 }
 
-fn prop(m: &Model, kind: &str, id: i64, key: &str) -> Option<String> {
+pub(super) fn prop(m: &Model, kind: &str, id: i64, key: &str) -> Option<String> {
     m.props(kind, id)
         .ok()?
         .into_iter()

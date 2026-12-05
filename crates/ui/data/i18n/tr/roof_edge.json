@@ -18,6 +18,7 @@
  "cmd.arch.roof_taper": "Eğimli yalıtım",
  "roof_edge.done": "Tamam",
  "roof_edge.failed": "Uygulanamadı",
+ "roof_edge.preset_same": "Çatı zaten bu biçimde",
  "roof_edge.need_roof": "Bir çatı seçin veya bu katta oluşturun",
  "roof_edge.need_slab": "Bir döşeme seçin",
  "roof_edge.need_walls": "Sıra boyunca duvarları sırayla seçin",

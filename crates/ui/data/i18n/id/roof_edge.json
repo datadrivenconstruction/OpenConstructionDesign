@@ -18,6 +18,7 @@
  "cmd.arch.roof_taper": "Insulasi meruncing",
  "roof_edge.done": "Selesai",
  "roof_edge.failed": "Tidak dapat diterapkan",
+ "roof_edge.preset_same": "Atap sudah berbentuk seperti ini",
  "roof_edge.need_roof": "Pilih atap atau buat satu di level ini",
  "roof_edge.need_slab": "Pilih lantai",
  "roof_edge.need_walls": "Pilih dinding berurutan sepanjang jalur",

@@ -18,6 +18,7 @@
  "cmd.arch.roof_taper": "Hellende isolatie",
  "roof_edge.done": "Klaar",
  "roof_edge.failed": "Kon niet worden toegepast",
+ "roof_edge.preset_same": "Het dak heeft deze vorm al",
  "roof_edge.need_roof": "Selecteer een dak of maak er een op deze verdieping",
  "roof_edge.need_slab": "Selecteer een vloer",
  "roof_edge.need_walls": "Selecteer wanden in volgorde langs het traject",

@@ -18,6 +18,7 @@
  "cmd.arch.roof_taper": "Lejtős hőszigetelés",
  "roof_edge.done": "Kész",
  "roof_edge.failed": "Nem alkalmazható",
+ "roof_edge.preset_same": "A tető már ilyen alakú",
  "roof_edge.need_roof": "Jelöljön ki egy tetőt, vagy hozzon létre egyet ezen a szinten",
  "roof_edge.need_slab": "Jelöljön ki egy padlót",
  "roof_edge.need_walls": "Jelölje ki a falakat sorrendben a szakasz mentén",

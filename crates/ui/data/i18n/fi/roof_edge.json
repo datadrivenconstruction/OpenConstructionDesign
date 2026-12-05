@@ -18,6 +18,7 @@
  "cmd.arch.roof_taper": "Kallistettu eriste",
  "roof_edge.done": "Valmis",
  "roof_edge.failed": "Ei voitu käyttää",
+ "roof_edge.preset_same": "Katolla on jo tämä muoto",
  "roof_edge.need_roof": "Valitse katto tai luo sellainen tälle tasolle",
  "roof_edge.need_slab": "Valitse lattia",
  "roof_edge.need_walls": "Valitse seinät järjestyksessä pitkin linjaa",

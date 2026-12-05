@@ -771,6 +771,34 @@ fn copying_a_whole_instance_creates_a_new_instance() {
 }
 
 #[test]
+fn a_group_definition_is_the_same_in_a_copy_of_the_model_and_foreign_in_another() {
+    let def = |m: &Model| -> String {
+        m.sql().query_row("SELECT def FROM el_group", [], |r| r.get(0)).unwrap()
+    };
+    // two in-memory models stand for the model and the assistant's draft copy of it
+    let (mut a, ba) = base();
+    let (mut b, bb) = base();
+    let items_a = apartment(&mut a, &ba);
+    let items_b = apartment(&mut b, &bb);
+    let (_, first) = a.group_create("Unit", &items_a).unwrap();
+    b.group_create("Unit", &items_b).unwrap();
+    assert_eq!(def(&a), def(&b), "the definition names no file or connection");
+
+    // an instance pasted into another model brings its definition marked as from the source
+    let (mut other, bo) = base();
+    other.add_wall(&wall(&bo, bo.l1, (50.0, 0.0), (55.0, 0.0))).unwrap();
+    let members = a.group_members(first).unwrap();
+    let list: Vec<(&str, i64)> = members.iter().map(|x| (x.0.as_str(), x.1)).collect();
+    let clip = a.clip_copy(&list).unwrap();
+    let pasted = PasteOpts { dx: 0.0, dy: 25.0, level: PlaceLevel::Base(bo.l1) };
+    other.clip_paste(&clip, &pasted).unwrap();
+    let there = Clip::from_text(&def(&other)).unwrap();
+    assert_eq!(there.project, clip.project);
+    assert_ne!(def(&other), def(&a));
+    clean(&other);
+}
+
+#[test]
 fn group_members_refuse_rotation() {
     let (mut m, b) = base();
     let items = apartment(&mut m, &b);
