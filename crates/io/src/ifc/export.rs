@@ -163,6 +163,12 @@ impl Ctx {
     fn rel(&mut self, name: &str, kind: &str, id: i64, rest: &[String]) -> u32 {
         self.rooted(name, kind, id, "", rest)
     }
+    /// A rooted entity under a GlobalId taken with `Guids::claim`.
+    fn rooted_as(&mut self, name: &str, guid: &str, label: &str, rest: &[String]) -> u32 {
+        let mut a = vec![format!("'{guid}'"), NONE.into(), text(label), NONE.into()];
+        a.extend_from_slice(rest);
+        self.s.add(name, &a)
+    }
     /// A rooted part of the entity `parent` (see `Guids::get_child`).
     fn child(&mut self, name: &str, kind: &str, id: i64, parent: (&str, i64), label: &str, rest: &[String]) -> u32 {
         let g = self.g.get_child(kind, id, parent, name);

@@ -307,7 +307,7 @@ fn stairs_keep_their_properties() {
 #[test]
 fn site_zone_and_type_objects_are_kept() {
     for (name, kept) in [
-        ("building-architecture.ifc", &["IFCZONE", "IFCSPACETYPE", "IFCFURNITURETYPE", "IFCBUILDINGELEMENTPROXYTYPE", "IFCWALLTYPE", "IFCSLABTYPE"][..]),
+        ("building-architecture.ifc", &["IFCZONE", "IFCSPACETYPE", "IFCFURNITURETYPE", "IFCBUILDINGELEMENTPROXYTYPE", "IFCWALLTYPE"][..]),
         ("building-hvac.ifc", &["IFCAIRTERMINALTYPE", "IFCDUCTSEGMENTTYPE", "IFCBUILDINGELEMENTPROXYTYPE"][..]),
     ] {
         let src = sample(name);

@@ -297,9 +297,10 @@ pub(super) fn write(
             }
             continue;
         }
-        // the project's `Site.*` and `Georef.*` are read from IfcSite and the map conversion,
-        // which the exporter writes from them (`topo`)
-        let derived = k == "project" && (key.starts_with("Site.") || key.starts_with("Georef."));
+        // the project's `Site.*` and `Georef.*` come back on IfcSite and the map conversion
+        // (`topo`), a stair's flight set on its flights (`stairs`)
+        let derived = (k == "project" && (key.starts_with("Site.") || key.starts_with("Georef.")))
+            || (k == "stair" && key.starts_with(crate::ifc::import::FLIGHT_SET));
         if derived || SKIP.iter().any(|p| key.starts_with(p)) || !c.prod.contains_key(&(k.clone(), id)) {
             continue;
         }
