@@ -412,7 +412,17 @@ mod tests {
         assert_eq!(back, j.to_json());
         assert_eq!(back["steps"][0]["tools"][0], "create_geometry");
         assert_eq!(back["totals"]["tokens_cached"], 9000);
+        let acts = super::super::action_log::collect(&[], &j, &[]);
+        write_log(&j, &acts, &path).unwrap();
+        let back: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        assert_eq!(back["steps"], j.to_json()["steps"]);
+        assert_eq!(back["actions"][0]["tokens_out"], 2100, "the action log goes with the journal");
+        let csv = dir.join("actions.CSV");
+        write_log(&j, &acts, &csv).unwrap();
+        assert!(std::fs::read_to_string(&csv).unwrap().starts_with("n,kind,name,ok,ms,"));
         let _ = std::fs::remove_file(&path);
+        let _ = std::fs::remove_file(&csv);
     }
 
     #[test]

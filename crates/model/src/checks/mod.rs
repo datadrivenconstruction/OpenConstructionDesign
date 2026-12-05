@@ -10,6 +10,8 @@ use crate::{ClashFix, Edit, ElKey, Error, Model};
 
 mod fix;
 mod fix_op;
+#[cfg(test)]
+mod rule_build_tests;
 mod rule_def;
 mod rule_dup;
 mod rule_model;

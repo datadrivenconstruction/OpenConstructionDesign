@@ -1323,6 +1323,25 @@ mod tests {
     }
 
     #[test]
+    fn a_group_box_sets_its_items_and_what_they_pull() {
+        let items = [
+            item(1, false, &[]),
+            item(2, false, &[1]),
+            item(3, false, &[2]),
+            item(4, false, &[]),
+            item(5, true, &[3]),
+        ];
+        // checking the group {3, 4} brings back 2 and 1, which 3 needs
+        assert_eq!(set_many(&items, &[3, 4], true), vec![(1, true), (2, true), (3, true), (4, true)]);
+        // unchecking {2} takes 3 and 5 along, which depend on it
+        assert_eq!(set_many(&items, &[2], false), vec![(2, false), (3, false), (5, false)]);
+        assert_eq!(set_many(&items, &[9], true), vec![], "an id that is not on the card is skipped");
+        assert_eq!(group_state(&items, &[1, 2]), AllState::None);
+        assert_eq!(group_state(&items, &[4, 5]), AllState::Mixed);
+        assert_eq!(group_state(&items, &[5]), AllState::All);
+    }
+
+    #[test]
     fn headers_parse_and_round_trip() {
         let h = parse_headers("X-One: 1\nbroken\n : empty\nX-Two:2:3\n");
         assert_eq!(
