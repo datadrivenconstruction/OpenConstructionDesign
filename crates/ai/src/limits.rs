@@ -623,6 +623,9 @@ mod tests {
         "app/src/ai/apply_verify_tests.rs::LIMIT", // test fixture
         "ai/src/limits.rs::NOT_LIMITS",
         "app/src/ai/history.rs::DEFAULT_LIMIT", // default page size of history_recent, not a cap
+        "app/src/ai/mep_tools.rs::MAX_SIZE_MM",   // valid range of a pipe or duct size, not a reply cap
+        "app/src/ai/mep_tools.rs::MAX_SLOPE_PCT", // valid range of a drain slope
+        "app/src/ai/modify_cmds.rs::MAX_SHIFT_M", // a move longer than this is a unit mistake
     ];
 
     #[test]
