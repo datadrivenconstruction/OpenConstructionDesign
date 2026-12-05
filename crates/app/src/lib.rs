@@ -84,6 +84,8 @@ pub mod foot;
 pub mod fitting_insert;
 pub mod classify_ui;
 pub mod wall_ext_ui;
+pub mod space_loads;
+pub mod space_loads_ui;
 pub mod erp_panel;
 #[cfg(feature = "link")]
 pub mod erp_revisions;

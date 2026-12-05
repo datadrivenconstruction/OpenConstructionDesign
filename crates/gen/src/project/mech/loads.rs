@@ -70,7 +70,7 @@ pub fn conditioned(k: RoomKind) -> bool {
 }
 
 /// Floor area per person, m2; zero for rooms nobody stays in.
-fn per_person(k: RoomKind, res: bool) -> f64 {
+pub fn per_person(k: RoomKind, res: bool) -> f64 {
     use RoomKind::*;
     if !k.habitable() || k == Kitchen && res {
         return 0.0;
@@ -89,7 +89,7 @@ fn per_person(k: RoomKind, res: bool) -> f64 {
 }
 
 /// Equipment gain, W/m2.
-fn equipment(k: RoomKind, res: bool) -> f64 {
+pub fn equipment(k: RoomKind, res: bool) -> f64 {
     use RoomKind::*;
     match k {
         Kitchen => rule("mep.hvac.equip_kitchen"),
@@ -115,6 +115,48 @@ pub fn solar(az: f64) -> f64 {
     v[i] * (1.0 - t) + v[(i + 1) % 4] * t
 }
 
+/// The part of wall axis `a`-`b` a room outline runs along within `reach` of it: (from, to)
+/// along the axis from `a`; None when no edge of the room lies on the wall.
+pub fn wall_span(poly: &[(f64, f64)], a: (f64, f64), b: (f64, f64), reach: f64) -> Option<(f64, f64)> {
+    let wl = (b.0 - a.0).hypot(b.1 - a.1);
+    if wl < 1e-9 {
+        return None;
+    }
+    let u = ((b.0 - a.0) / wl, (b.1 - a.1) / wl);
+    let (mut lo, mut hi) = (f64::MAX, f64::MIN);
+    for i in 0..poly.len() {
+        let (p0, p1) = (poly[i], poly[(i + 1) % poly.len()]);
+        let e = (p1.0 - p0.0, p1.1 - p0.1);
+        let el = e.0.hypot(e.1);
+        if el < 1e-9 || (u.0 * e.1 - u.1 * e.0).abs() / el > 1e-3 {
+            continue;
+        }
+        let off = |q: (f64, f64)| ((q.0 - a.0) * -u.1 + (q.1 - a.1) * u.0).abs();
+        if off(p0).max(off(p1)) > reach {
+            continue;
+        }
+        let t = |q: (f64, f64)| (q.0 - a.0) * u.0 + (q.1 - a.1) * u.1;
+        let (t0, t1) = (t(p0).min(t(p1)).max(0.0), t(p0).max(t(p1)).min(wl));
+        if t1 - t0 > 1e-6 {
+            lo = lo.min(t0);
+            hi = hi.max(t1);
+        }
+    }
+    (hi > lo).then_some((lo, hi))
+}
+
+/// Compass azimuth of the side of wall `a`-`b` away from the room centre `c`, with the plan's
+/// north of the rules.
+pub fn outward_azimuth(c: (f64, f64), a: (f64, f64), b: (f64, f64)) -> f64 {
+    let wl = (b.0 - a.0).hypot(b.1 - a.1).max(1e-12);
+    let u = ((b.0 - a.0) / wl, (b.1 - a.1) / wl);
+    let mut n = (u.1, -u.0);
+    if (c.0 - a.0) * n.0 + (c.1 - a.1) * n.1 > 0.0 {
+        n = (-n.0, -n.1);
+    }
+    (n.0.atan2(n.1).to_degrees() + rule("mep.hvac.north_deg")).rem_euclid(360.0)
+}
+
 /// The exterior walls of room `room` on storey `k`: a wall bounds the room where a room edge
 /// runs along it within the wall's thickness.
 pub fn facades(p: &GProject, k: usize, room: usize) -> Vec<Facade> {
@@ -128,38 +170,9 @@ pub fn facades(p: &GProject, k: usize, room: usize) -> Vec<Facade> {
         if w.role != WallRole::Exterior {
             continue;
         }
-        let (a, b) = (w.a, w.b);
-        let wl = (b.0 - a.0).hypot(b.1 - a.1);
-        if wl < 1e-9 {
+        let Some((lo, hi)) = wall_span(poly, w.a, w.b, reach) else {
             continue;
-        }
-        let u = ((b.0 - a.0) / wl, (b.1 - a.1) / wl);
-        let (mut lo, mut hi) = (f64::MAX, f64::MIN);
-        for i in 0..poly.len() {
-            let (p0, p1) = (poly[i], poly[(i + 1) % poly.len()]);
-            let e = (p1.0 - p0.0, p1.1 - p0.1);
-            let el = e.0.hypot(e.1);
-            if el < 1e-9 || (u.0 * e.1 - u.1 * e.0).abs() / el > 1e-3 {
-                continue;
-            }
-            let off = |q: (f64, f64)| ((q.0 - a.0) * -u.1 + (q.1 - a.1) * u.0).abs();
-            if off(p0).max(off(p1)) > reach {
-                continue;
-            }
-            let t = |q: (f64, f64)| (q.0 - a.0) * u.0 + (q.1 - a.1) * u.1;
-            let (t0, t1) = (t(p0).min(t(p1)).max(0.0), t(p0).max(t(p1)).min(wl));
-            if t1 - t0 > 1e-6 {
-                lo = lo.min(t0);
-                hi = hi.max(t1);
-            }
-        }
-        if hi <= lo {
-            continue;
-        }
-        let mut n = (u.1, -u.0);
-        if (c.0 - a.0) * n.0 + (c.1 - a.1) * n.1 > 0.0 {
-            n = (-n.0, -n.1);
-        }
+        };
         let glass: f64 = l
             .openings
             .iter()
@@ -170,16 +183,47 @@ pub fn facades(p: &GProject, k: usize, room: usize) -> Vec<Facade> {
             })
             .map(|o| o.width * o.height)
             .sum();
-        let az = (n.0.atan2(n.1).to_degrees() + rule("mep.hvac.north_deg")).rem_euclid(360.0);
+        let az = outward_azimuth(c, w.a, w.b);
         out.push(Facade { azimuth: az, wall: ((hi - lo) * st.height - glass).max(0.0), glass });
     }
     out
 }
 
-/// Loads of every conditioned room above ground, but the rooms of the data centre fit-out.
-pub fn room_loads(spec: &ProjectSpec, res: bool, p: &GProject) -> Vec<RoomLoad> {
-    let (ti, te) = (rule("mep.hvac.t_in_winter"), rule("mep.hvac.t_out_winter"));
-    let (tc, ts) = (rule("mep.hvac.t_in_summer"), rule("mep.hvac.t_out_summer"));
+/// One space as the load sees it: its envelope, its use and the temperatures it is kept at.
+/// The generator fills it from its layout, `compute_loads` from any drawn or imported model.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SpaceIn {
+    pub area: f64,
+    /// Clear height, m.
+    pub clear: f64,
+    pub facades: Vec<Facade>,
+    /// Roof and ground floor area over and under the space.
+    pub roof: f64,
+    pub ground: f64,
+    pub people: f64,
+    /// Lighting and equipment gains, W/m2.
+    pub light: f64,
+    pub equip: f64,
+    /// Heating and cooling set points, deg C.
+    pub t_heat: f64,
+    pub t_cool: f64,
+    /// People stay in it, so it gets outdoor air.
+    pub fresh: bool,
+}
+
+/// Heating and cooling of one space, W, and its outdoor air, m3/h.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SpaceOut {
+    pub heat: [f64; 5],
+    pub cool: [f64; 7],
+    pub latent: f64,
+    pub oa: f64,
+}
+
+/// The loads of one space at the design conditions of the rules in force.
+pub fn space_load(s: &SpaceIn) -> SpaceOut {
+    let (ti, te) = (s.t_heat, rule("mep.hvac.t_out_winter"));
+    let (tc, ts) = (s.t_cool, rule("mep.hvac.t_out_summer"));
     let tg = rule("mep.hvac.t_ground");
     let (uw, uf, ur, ug) = (
         rule("mep.hvac.u_wall"),
@@ -188,6 +232,43 @@ pub fn room_loads(spec: &ProjectSpec, res: bool, p: &GProject) -> Vec<RoomLoad> 
         rule("mep.hvac.u_floor"),
     );
     let gain = rule("mep.hvac.g_window") * rule("mep.hvac.shade");
+    let (a, fac) = (s.area, &s.facades);
+    let (wall, glass): (f64, f64) = (fac.iter().map(|f| f.wall).sum(), fac.iter().map(|f| f.glass).sum());
+    let dh = ti - te;
+    let infil = if fac.is_empty() { 0.0 } else { air_wh() * rule("mep.hvac.infiltration") * a * s.clear * dh };
+    let heat = [uw * wall * dh, uf * glass * dh, ur * s.roof * dh, ug * s.ground * (ti - tg), infil];
+    let sun: f64 = fac.iter().map(|f| f.glass * gain * solar(f.azimuth)).sum();
+    let dc = ts - tc;
+    let cool = [
+        uw * wall * (dc + rule("mep.hvac.cltd_wall")),
+        uf * glass * dc,
+        sun,
+        ur * s.roof * (dc + rule("mep.hvac.cltd_roof")),
+        s.people * rule("mep.hvac.person_sens"),
+        s.light * a,
+        s.equip * a,
+    ];
+    let oa = if s.fresh { rule("mep.hvac.oa_person") * s.people + rule("mep.hvac.oa_area") * a } else { 0.0 };
+    SpaceOut {
+        heat: heat.map(|x| x.max(0.0)),
+        cool: cool.map(|x| x.max(0.0)),
+        latent: s.people * rule("mep.hvac.person_lat"),
+        oa,
+    }
+}
+
+/// People in `area` m2 of a room of kind `k` by the rules.
+pub fn people_in(k: RoomKind, res: bool, area: f64) -> f64 {
+    let per = per_person(k, res);
+    if per > 0.0 {
+        (area / per).ceil()
+    } else {
+        0.0
+    }
+}
+
+/// Loads of every conditioned room above ground, but the rooms of the data centre fit-out.
+pub fn room_loads(spec: &ProjectSpec, res: bool, p: &GProject) -> Vec<RoomLoad> {
     let n = p.storeys.len();
     let mut out = vec![];
     for (k, st) in p.storeys.iter().enumerate() {
@@ -199,31 +280,21 @@ pub fn room_loads(spec: &ProjectSpec, res: bool, p: &GProject) -> Vec<RoomLoad> 
             let a = area(&gr.polygon);
             let c = centroid(&gr.polygon);
             let covered = k + 1 < n && inside(c, &p.storeys[k + 1].layout.slab);
-            let roof = if covered { 0.0 } else { a };
-            let ground = if k == 0 { a } else { 0.0 };
-            let fac = facades(p, k, i);
-            let (wall, glass): (f64, f64) = (fac.iter().map(|f| f.wall).sum(), fac.iter().map(|f| f.glass).sum());
-            let dh = ti - te;
-            let infil = if fac.is_empty() { 0.0 } else { air_wh() * rule("mep.hvac.infiltration") * a * clear * dh };
-            let heat = [uw * wall * dh, uf * glass * dh, ur * roof * dh, ug * ground * (ti - tg), infil];
-            let per = per_person(pr.kind, res);
-            let people = if per > 0.0 { (a / per).ceil() } else { 0.0 };
-            let sun: f64 = fac.iter().map(|f| f.glass * gain * solar(f.azimuth)).sum();
-            let dc = ts - tc;
-            let cool = [
-                uw * wall * (dc + rule("mep.hvac.cltd_wall")),
-                uf * glass * dc,
-                sun,
-                ur * roof * (dc + rule("mep.hvac.cltd_roof")),
-                people * rule("mep.hvac.person_sens"),
-                rule("mep.hvac.light") * a,
-                equipment(pr.kind, res) * a,
-            ];
-            let oa = if pr.kind.habitable() {
-                rule("mep.hvac.oa_person") * people + rule("mep.hvac.oa_area") * a
-            } else {
-                0.0
+            let people = people_in(pr.kind, res, a);
+            let s = SpaceIn {
+                area: a,
+                clear,
+                facades: facades(p, k, i),
+                roof: if covered { 0.0 } else { a },
+                ground: if k == 0 { a } else { 0.0 },
+                people,
+                light: rule("mep.hvac.light"),
+                equip: equipment(pr.kind, res),
+                t_heat: rule("mep.hvac.t_in_winter"),
+                t_cool: rule("mep.hvac.t_in_summer"),
+                fresh: pr.kind.habitable(),
             };
+            let o = space_load(&s);
             out.push(RoomLoad {
                 storey: k,
                 room: i,
@@ -232,13 +303,13 @@ pub fn room_loads(spec: &ProjectSpec, res: bool, p: &GProject) -> Vec<RoomLoad> 
                 area: a,
                 volume: a * clear,
                 people,
-                facades: fac,
-                roof,
-                ground,
-                heat: heat.map(|x| x.max(0.0)),
-                cool: cool.map(|x| x.max(0.0)),
-                latent: people * rule("mep.hvac.person_lat"),
-                oa,
+                facades: s.facades,
+                roof: s.roof,
+                ground: s.ground,
+                heat: o.heat,
+                cool: o.cool,
+                latent: o.latent,
+                oa: o.oa,
             });
         }
     }

@@ -298,6 +298,30 @@ fn unreachable_targets_are_counted_exactly() {
     assert_eq!(tree.branches.len(), 180);
 }
 
+/// A sealed target is reported with a reason, and the open one beside it is still routed.
+#[test]
+fn an_unreached_target_says_why_and_the_rest_route() {
+    let r = wide();
+    let (x, y) = (3.6, 3.6);
+    let (lo, hi) = (-1.0, 4.0);
+    let obs: Vec<Obstacle> = [
+        (v3(x - 0.55, y - 0.55, lo), v3(x + 0.55, y - 0.45, hi)),
+        (v3(x - 0.55, y + 0.45, lo), v3(x + 0.55, y + 0.55, hi)),
+        (v3(x - 0.55, y - 0.45, lo), v3(x - 0.45, y + 0.45, hi)),
+        (v3(x + 0.45, y - 0.45, lo), v3(x + 0.55, y + 0.45, hi)),
+    ]
+    .into_iter()
+    .map(|(a, b)| Obstacle::aabb(a, b, Pass::Block, 7))
+    .collect();
+    let t = [port(1.2, 1.2, 0.5, v3(0.0, 0.0, 1.0)), port(x, y, 0.5, v3(0.0, 0.0, 1.0))];
+    let src = Source::Terminal(port(0.0, 0.0, 0.5, v3(0.0, 0.0, 1.0)));
+    let tree = route_tree(&Index::new(obs), &r, &src, &t, &mut RoutedIndex::default());
+    assert_eq!(tree.failed, vec![1]);
+    assert_eq!(tree.why.len(), 1);
+    assert!(["off_grid", "nothing_to_join", "blocked"].contains(&tree.why[0]), "{:?}", tree.why);
+    assert_eq!(tree.branches.len(), 1);
+}
+
 /// A main whose tee room holds no regular lattice line still takes a branch: a line is added
 /// in that room, at the point nearest the target.
 #[test]
