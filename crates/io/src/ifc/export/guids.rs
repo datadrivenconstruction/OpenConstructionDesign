@@ -692,4 +692,42 @@ mod tests {
         assert_eq!(g, rvt_global_id("some-id").unwrap());
         assert!(rvt_global_id(" ").is_none());
     }
+
+    #[test]
+    fn a_new_wall_under_a_deleted_walls_id_never_gets_its_global_id() {
+        let mut m = Model::open(":memory:").unwrap();
+        let lv = m.add_level("L1", 0.0).unwrap();
+        let layer = ddc_model::LayerSpec {
+            material: "brick".into(),
+            thickness: 0.2,
+        };
+        let t = m.add_wall_type("ext", &[layer]).unwrap();
+        let spec = |x: f64| WallSpec {
+            a: (x, 0.0),
+            b: (x + 4.0, 0.0),
+            level: lv,
+            base_offset: 0.0,
+            height: 3.0,
+            wall_type: t,
+            offset0: None,
+        };
+        let w = m.add_wall(&spec(0.0)).unwrap();
+        // the one wall's GlobalId
+        let wall_id = |m: &Model| {
+            let text = export_ifc(m).unwrap();
+            let line = text.lines().find(|l| l.contains("=IFCWALL(")).unwrap().to_string();
+            global_ids(&line)[0].clone()
+        };
+        let old = wall_id(&m);
+        m.delete_wall(w).unwrap();
+        m.undo().unwrap();
+        assert_eq!(wall_id(&m), old, "undo brings back the same element");
+        m.delete_wall(w).unwrap();
+        let again = m.add_wall(&spec(10.0)).unwrap();
+        assert_eq!(again, w, "the id of the deleted last row is reused");
+        let new = wall_id(&m);
+        assert_ne!(new, old, "a new element must not take the deleted one's GlobalId");
+        assert!(!export_ifc(&m).unwrap().contains(&old));
+        assert_eq!(wall_id(&m), new, "stable across exports");
+    }
 }
