@@ -96,9 +96,25 @@ pub fn title_of(a: &J) -> String {
 }
 
 /// A target argument. The selection is frozen now: the person may click elsewhere before a replay.
+/// An empty filter matches every element: the whole model is taken only by `{"all": true}`.
 pub fn target_of(c: &Core, a: &J) -> Result<Targets, String> {
     if let Some(f) = a["filter"].as_str() {
+        if f.trim().is_empty() {
+            let n = super::rows::rows(&c.ed).len();
+            return Err(format!(
+                "the filter is empty: it would take every element of the model ({n}). Give a filter \
+                 such as category=wall and level=\"Level 1\", or the target {{\"all\": true}} to take all {n} on purpose"
+            ));
+        }
+        if let Ok(q) = crate::query::parse(f) {
+            crate::query::unknown_names(&q.expr, &crate::query::Env::tool(&c.ed))?;
+        }
         return Ok(Targets::Filter(f.to_string()));
+    }
+    match a.get("all") {
+        Some(J::Bool(true)) => return Ok(Targets::Filter(String::new())),
+        Some(_) => return Err("all must be true: it takes every element of the model; name fewer with filter, set or refs".into()),
+        None => {}
     }
     if let Some(s) = a["set"].as_str() {
         return parse_set(s)
@@ -127,7 +143,7 @@ pub fn target_of(c: &Core, a: &J) -> Result<Targets, String> {
         }
         return Ok(Targets::Refs(refs));
     }
-    Err("target needs one of filter, set, refs, selection".to_string())
+    Err("target needs one of filter, set, refs, selection, all".to_string())
 }
 
 /// Category words of the project parameter tables.
@@ -524,7 +540,55 @@ fn stair_shape(o: &J) -> Result<ddc_model::StairShape, String> {
     })
 }
 
+/// The item fields [`new_elem`] reads per category; `None` for the kinds it hands on.
+fn item_fields(cat: &str) -> Option<&'static [&'static str]> {
+    Some(match cat {
+        "wall" => &["a", "b", "base_offset", "height", "wall_type", "bulge"],
+        "door" | "window" => &["wall", "along", "width", "height", "sill"],
+        "floor" => &["slab_type", "offset", "outer", "holes"],
+        "room" => &["point", "name", "number", "height", "kind"],
+        "column" => &["at", "member_type", "top_level", "base_offset", "top_offset", "rotation", "structural", "top_at"],
+        "beam" => &["a", "b", "member_type"],
+        "comp" => &["comp_type", "at", "rotation", "host", "scale", "min_clear"],
+        "ceiling" => &["slab_type", "height", "outer", "holes"],
+        "roof" => &["slab_type", "ring", "slope", "overhang", "offset", "vault"],
+        "stair" => &[
+            "origin", "angle", "top_level", "shape", "top_offset", "width", "max_riser", "landing", "left", "first", "gap", "radius",
+            "core", "turn",
+        ],
+        "mep" => &["points", "domain", "system", "dn", "material", "diameter", "width", "height"],
+        "curtain" => &["a", "b", "name", "base_offset", "height", "spacing", "mullion", "spandrel"],
+        _ => return None,
+    })
+}
+
+/// A field no code reads would vanish without a word: it is refused with the nearest name.
+fn refuse_unknown_fields(cat: &str, o: &J) -> Result<(), String> {
+    let (Some(known), Some(m)) = (item_fields(cat), o.as_object()) else {
+        return Ok(());
+    };
+    let mut all: Vec<&str> = known.to_vec();
+    all.extend(["level", "type"]);
+    for k in m.keys().filter(|k| !all.contains(&k.as_str())) {
+        let near = ddc_ai::schema::closest_name(k, &all).map(|n| format!("did you mean {n}? ")).unwrap_or_default();
+        return Err(format!(
+            "unknown field {} for a {cat}: {near}{cat} takes {} (describe_category {cat})",
+            fmt::clip(k, 40),
+            all.join(", ")
+        ));
+    }
+    Ok(())
+}
+
 fn new_elem(c: &Core, cat: &str, o: &J) -> Result<NewElem, String> {
+    refuse_unknown_fields(cat, o)?;
+    if matches!(cat, "wall" | "curtain") {
+        if let (Ok(a), Ok(b)) = (p2(&o["a"], "a"), p2(&o["b"], "b")) {
+            if (a.0 - b.0).hypot(a.1 - b.1) < 1e-6 {
+                return Err(CmdError::wire(ErrorCode::InvalidArgs, format!("a and b are the same point: a {cat} needs two different ends")));
+            }
+        }
+    }
     let dl = c.view.level;
     let level = level_of(c, o, "level", dl)?;
     Ok(match cat {
