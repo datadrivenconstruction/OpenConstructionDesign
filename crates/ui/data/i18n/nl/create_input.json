@@ -10,5 +10,6 @@
  "create_input.ws.err.preset": "Deze naam hoort bij een ingebouwde indeling",
  "create_input.ws.err.full": "Maximaal 24 opgeslagen indelingen: verwijder er eerst één",
  "create_input.seldim.locked": "Afstand {v} vergrendeld",
- "create_input.seldim.positive": "De afstand moet groter zijn dan nul"
+ "create_input.seldim.positive": "De afstand moet groter zijn dan nul",
+ "create_input.seldim.not_negative": "De afstand moet nul of meer zijn"
 }

@@ -1654,9 +1654,28 @@ fn seg_dist(p: P, a: P, b: P) -> f64 {
 /// Each joined end goes to where its wall's line meets the moved axis (a collinear one moves
 /// with it); openings keep their place on the plan. A wall left without length is refused.
 fn drag_joined(db: &Connection, s: &mut Snapshots, joined: &[JoinedEnd], v: P) -> Result<(), Error> {
+    let mut axes = HashMap::new();
     for j in joined {
-        let w = wall_row(db, j.wall)?;
-        let (p, q) = if j.end_b { (w.b, w.a) } else { (w.a, w.b) };
+        for w in std::iter::once(j.wall).chain(j.corner.map(|c| c.0)) {
+            let r = wall_row(db, w)?;
+            axes.entry(w).or_insert((r.a, r.b));
+        }
+    }
+    for (wall, end_b, np) in follow_ends(&mut axes, joined, v)? {
+        drag_end(db, s, wall, end_b, np)?;
+    }
+    Ok(())
+}
+
+/// The new ends of the joined walls, in order; `axes` holds the current axis of every wall in
+/// `joined` (moved walls already moved) and is updated as the ends go. Shared by the move and
+/// its live preview, so the plan shows during a drag what the release writes.
+fn follow_ends(axes: &mut HashMap<i64, (P, P)>, joined: &[JoinedEnd], v: P) -> Result<Vec<(i64, bool, P)>, Error> {
+    let short = |w: i64| Error::Invalid(format!("wall {w}: the move would leave it without length"));
+    let mut out = vec![];
+    for j in joined {
+        let (wa, wb) = *axes.get(&j.wall).ok_or(Error::Modify(ModifyError::NotFound(Target::Wall(j.wall))))?;
+        let (p, q) = if j.end_b { (wb, wa) } else { (wa, wb) };
         let (ha, hb) = (add(j.host.0, v), add(j.host.1, v));
         let (dn, dh) = (sub(p, q), sub(hb, ha));
         let c = cross(dn, dh);
@@ -1667,20 +1686,31 @@ fn drag_joined(db: &Connection, s: &mut Snapshots, joined: &[JoinedEnd], v: P) -
             add(q, scale(dn, t))
         };
         if len(sub(np, q)) < 1e-3 {
-            return Err(Error::Invalid(format!("wall {}: the move would leave it without length", j.wall)));
+            return Err(short(j.wall));
         }
-        drag_end(db, s, j.wall, j.end_b, np)?;
+        set_end(axes, j.wall, j.end_b, np);
+        out.push((j.wall, j.end_b, np));
         // the moved wall's own end goes to the same corner, so the L stays closed
         if let Some((h, hb)) = j.corner {
-            let hw = wall_row(db, h)?;
-            let other = if hb { hw.a } else { hw.b };
-            if len(sub(np, other)) < 1e-3 {
-                return Err(Error::Invalid(format!("wall {h}: the move would leave it without length")));
+            let (a, b) = *axes.get(&h).ok_or(Error::Modify(ModifyError::NotFound(Target::Wall(h))))?;
+            if len(sub(np, if hb { a } else { b })) < 1e-3 {
+                return Err(short(h));
             }
-            drag_end(db, s, h, hb, np)?;
+            set_end(axes, h, hb, np);
+            out.push((h, hb, np));
         }
     }
-    Ok(())
+    Ok(out)
+}
+
+fn set_end(axes: &mut HashMap<i64, (P, P)>, wall: i64, end_b: bool, p: P) {
+    if let Some(e) = axes.get_mut(&wall) {
+        if end_b {
+            e.1 = p;
+        } else {
+            e.0 = p;
+        }
+    }
 }
 
 /// Puts one end of a wall at `np`; openings keep their place on the plan.
@@ -1721,6 +1751,28 @@ impl Model {
                 drag_joined(db, s, &joined, v)
             })
         })
+    }
+
+    /// What `move_elements(ts, v)` would do to walls, without writing: the new axis of each
+    /// moved straight wall and of each joined wall that follows it. Refused like the move.
+    pub fn move_preview(&self, ts: &[Target], v: P) -> Result<Vec<(i64, P, P)>, Error> {
+        let db = &self.db;
+        validate(db, ts)?;
+        let joined = joined_ends(db, ts)?;
+        let mut axes: HashMap<i64, (P, P)> = HashMap::new();
+        let mut order = vec![];
+        let moved = ts.iter().filter_map(|t| if let Target::Wall(i) = t { Some(*i) } else { None });
+        for w in moved.chain(joined.iter().map(|j| j.wall)) {
+            if axes.contains_key(&w) {
+                continue;
+            }
+            let r = wall_row(db, w)?;
+            let mv = ts.contains(&Target::Wall(w));
+            axes.insert(w, if mv { (add(r.a, v), add(r.b, v)) } else { (r.a, r.b) });
+            order.push(w);
+        }
+        follow_ends(&mut axes, &joined, v)?;
+        Ok(order.into_iter().map(|w| (w, axes[&w].0, axes[&w].1)).collect())
     }
 
     /// Vertical shift by `dz` metres of every kind that stores a height: one operation, one undo

@@ -272,6 +272,8 @@ pub use joints::{AsmDof, JointRow, JointSpec, MatePlan};
 pub use value_src::{SrcKind, ValueSrc};
 mod views3d;
 mod walls;
+mod opening_gaps;
+pub use opening_gaps::{GapRef, OpeningGap};
 mod wall_spline;
 mod work_planes;
 pub use work_planes::{NamedPlane, WORK_PLANES_KEY};

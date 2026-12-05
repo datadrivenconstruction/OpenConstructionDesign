@@ -10,5 +10,6 @@
  "create_input.ws.err.preset": "این نام متعلق به یک چیدمان داخلی است",
  "create_input.ws.err.full": "حداکثر 24 چیدمان ذخیره‌شده: ابتدا یکی را حذف کنید",
  "create_input.seldim.locked": "فاصلهٔ {v} قفل شد",
- "create_input.seldim.positive": "فاصله باید بزرگ‌تر از صفر باشد"
+ "create_input.seldim.positive": "فاصله باید بزرگ‌تر از صفر باشد",
+ "create_input.seldim.not_negative": "فاصله باید صفر یا بیشتر باشد"
 }
