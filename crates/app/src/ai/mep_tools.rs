@@ -326,7 +326,8 @@ fn place_fixtures(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
         place.at.2 = n(2).unwrap_or(elev);
         place.rotation = o["rotation_deg"].as_f64().unwrap_or(0.0).to_radians();
         // `place.at.2` is the elevation here; a wall host takes the height above the level
-        super::fixture_host::settle(&c.ed.model, &family, hosting, &o["host"], &mut place, place.at.2 - elev)?;
+        let above = place.at.2 - elev;
+        super::fixture_host::settle(&c.ed.model, &family, hosting, &o["host"], &mut place, above)?;
         let system = match o["system"].as_str() {
             None => None,
             Some(s) => match ElRef::parse(s).map_err(|e| e.0)?.id {
