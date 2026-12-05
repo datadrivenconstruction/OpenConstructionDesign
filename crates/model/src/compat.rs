@@ -168,21 +168,18 @@ impl Model {
     }
 }
 
-/// Drops from `db` what this build has and `rel` does not, in one transaction.
+/// Drops from `db` every table, column, index and trigger `rel` does not have, in one
+/// transaction. Tables made on first use count too: the release has no reader for them.
 fn downgrade(db: &mut Connection, rel: &Release) -> Result<ReleaseCopyReport, Error> {
     let target = shape(&rel.empty_db()?)?;
-    let fresh = shape(&Model::open(":memory:")?.db)?;
     let have = shape(db)?;
     db.execute_batch("PRAGMA foreign_keys=OFF")?;
     let tx = db.transaction()?;
-    for (ty, name) in fresh.others.difference(&target.others) {
-        if have.others.contains(&(ty.clone(), name.clone())) {
-            tx.execute_batch(&format!("DROP {} IF EXISTS {}", ty.to_uppercase(), quote(name)))?;
-        }
+    for (ty, name) in have.others.difference(&target.others) {
+        tx.execute_batch(&format!("DROP {} IF EXISTS {}", ty.to_uppercase(), quote(name)))?;
     }
     let mut dropped = vec![];
-    for (t, cols) in &fresh.tables {
-        let Some(in_file) = have.tables.get(t) else { continue };
+    for (t, cols) in &have.tables {
         match target.tables.get(t) {
             None => {
                 let rows: i64 = tx.query_row(&format!("SELECT count(*) FROM {}", quote(t)), [], |r| r.get(0))?;
@@ -190,7 +187,7 @@ fn downgrade(db: &mut Connection, rel: &Release) -> Result<ReleaseCopyReport, Er
                 dropped.push(Dropped { table: t.clone(), column: None, rows });
             }
             Some(old) => {
-                for c in cols.difference(old).filter(|c| in_file.contains(*c)) {
+                for c in cols.difference(old) {
                     let (qt, qc) = (quote(t), quote(c));
                     let rows: i64 =
                         tx.query_row(&format!("SELECT count(*) FROM {qt} WHERE {qc} IS NOT NULL"), [], |r| r.get(0))?;
