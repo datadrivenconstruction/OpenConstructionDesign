@@ -14,5 +14,18 @@
  "cls.bsdd.clear": "Eemalda bSDD-klassid",
  "cls.bsdd.online_failed": "Võrguotsing ebaõnnestus ({e}). Kuvatakse kaasasolevad klassid.",
  "api.cmd.bsdd_search": "Otsi bSDD-klasse",
- "api.cmd.bsdd_assign": "Määra elementidele bSDD-klass"
+ "api.cmd.bsdd_assign": "Määra elementidele bSDD-klass",
+ "cls.bsdd.searching": "Otsin võrgust...",
+ "cls.bsdd.err.empty_query": "Sisestage otsisõna, näiteks sein, uks või tuli.",
+ "cls.bsdd.err.unknown_dictionary": "Kaasasolevat sõnastikku {what} pole. Valige üks neist: {list}. Võrguotsing leiab rohkem.",
+ "cls.bsdd.err.no_target": "Valige kõigepealt elemendid.",
+ "cls.bsdd.err.too_many": "{n} elementi korraga on liiga palju; kuni {max} korraga.",
+ "cls.bsdd.err.unknown_element": "Elementi {what} pole. Valige see uuesti.",
+ "cls.bsdd.err.unknown_uri": "Ühelgi bSDD-klassil pole aadressi {what}. Otsige klass ja valige see loendist.",
+ "cls.bsdd.err.unknown_property": "Klassil {class} pole omadust {what}. Kasutage ühte neist: {list}.",
+ "cls.bsdd.err.bad_property": "{what} pole kirjutatud kujul Set.Nimi, näiteks Pset_WallCommon.FireRating.",
+ "cls.bsdd.err.bad_value_bool": "{what} nõuab väärtust true või false, mitte {value}.",
+ "cls.bsdd.err.bad_value_number": "{what} nõuab arvu, mitte {value}.",
+ "cls.bsdd.err.nothing_to_clear": "Ühelgi valitud elemendil pole bSDD-klassi.",
+ "cls.bsdd.err.write_failed": "Klassi ei saanud salvestada ({e}). Midagi ei muudetud."
 }

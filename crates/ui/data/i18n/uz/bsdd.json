@@ -14,5 +14,18 @@
  "cls.bsdd.clear": "bSDD sinflarini olib tashlash",
  "cls.bsdd.online_failed": "Onlayn qidiruv muvaffaqiyatsiz tugadi ({e}). Birga kelgan sinflar ko'rsatilmoqda.",
  "api.cmd.bsdd_search": "bSDD sinflarini qidirish",
- "api.cmd.bsdd_assign": "Elementlarga bSDD sinfini biriktirish"
+ "api.cmd.bsdd_assign": "Elementlarga bSDD sinfini biriktirish",
+ "cls.bsdd.searching": "Onlayn qidirilmoqda...",
+ "cls.bsdd.err.empty_query": "Qidiriladigan so'zni yozing, masalan devor, eshik yoki yong'in.",
+ "cls.bsdd.err.unknown_dictionary": "{what} nomli birga kelgan lug'at yo'q. Shulardan birini tanlang: {list}. Onlayn qidiruv ko'proq topadi.",
+ "cls.bsdd.err.no_target": "Avval elementlarni tanlang.",
+ "cls.bsdd.err.too_many": "Bir vaqtda {n} ta element juda ko'p; bir marta ko'pi bilan {max} ta.",
+ "cls.bsdd.err.unknown_element": "{what} elementi yo'q. Uni qayta tanlang.",
+ "cls.bsdd.err.unknown_uri": "Manzili {what} bo'lgan bSDD sinfi yo'q. Sinfni qidirib, ro'yxatdan tanlang.",
+ "cls.bsdd.err.unknown_property": "{class} sinfida {what} xossasi yo'q. Shulardan birini ishlating: {list}.",
+ "cls.bsdd.err.bad_property": "{what} Set.Name ko'rinishida yozilmagan, masalan Pset_WallCommon.FireRating.",
+ "cls.bsdd.err.bad_value_bool": "{what} uchun {value} emas, true yoki false kerak.",
+ "cls.bsdd.err.bad_value_number": "{what} uchun {value} emas, son kerak.",
+ "cls.bsdd.err.nothing_to_clear": "Tanlangan elementlarning birortasida ham bSDD sinfi yo'q.",
+ "cls.bsdd.err.write_failed": "Sinfni saqlab bo'lmadi ({e}). Hech narsa o'zgarmadi."
 }

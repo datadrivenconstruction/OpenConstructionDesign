@@ -14,5 +14,18 @@
  "cls.bsdd.clear": "bSDD sınıflarını kaldır",
  "cls.bsdd.online_failed": "Çevrimiçi arama başarısız oldu ({e}). Pakete dahil sınıflar gösteriliyor.",
  "api.cmd.bsdd_search": "bSDD sınıflarını ara",
- "api.cmd.bsdd_assign": "Öğelere bSDD sınıfı ata"
+ "api.cmd.bsdd_assign": "Öğelere bSDD sınıfı ata",
+ "cls.bsdd.searching": "Çevrimiçi aranıyor...",
+ "cls.bsdd.err.empty_query": "Aranacak bir sözcük yazın, örneğin duvar, kapı veya yangın.",
+ "cls.bsdd.err.unknown_dictionary": "{what} adlı pakete dahil sözlük yok. Şunlardan birini seçin: {list}. Çevrimiçi arama daha fazlasını bulur.",
+ "cls.bsdd.err.no_target": "Önce öğeleri seçin.",
+ "cls.bsdd.err.too_many": "Tek seferde {n} öğe çok fazla; en çok {max} öğe.",
+ "cls.bsdd.err.unknown_element": "{what} öğesi yok. Yeniden seçin.",
+ "cls.bsdd.err.unknown_uri": "Hiçbir bSDD sınıfının adresi {what} değil. Bir sınıf arayın ve listeden seçin.",
+ "cls.bsdd.err.unknown_property": "{class} sınıfında {what} özelliği yok. Şunlardan birini kullanın: {list}.",
+ "cls.bsdd.err.bad_property": "{what}, Set.Ad biçiminde yazılmamış, örneğin Pset_WallCommon.FireRating.",
+ "cls.bsdd.err.bad_value_bool": "{what} için {value} değil, true veya false gerekir.",
+ "cls.bsdd.err.bad_value_number": "{what} için {value} değil, bir sayı gerekir.",
+ "cls.bsdd.err.nothing_to_clear": "Seçili öğelerin hiçbirinde bSDD sınıfı yok.",
+ "cls.bsdd.err.write_failed": "Sınıf kaydedilemedi ({e}). Hiçbir şey değişmedi."
 }

@@ -14,5 +14,18 @@
  "cls.bsdd.clear": "إزالة فئات bSDD",
  "cls.bsdd.online_failed": "فشل البحث عبر الإنترنت ({e}). تُعرض الفئات المضمّنة.",
  "api.cmd.bsdd_search": "بحث عن فئات bSDD",
- "api.cmd.bsdd_assign": "تعيين فئة bSDD للعناصر"
+ "api.cmd.bsdd_assign": "تعيين فئة bSDD للعناصر",
+ "cls.bsdd.searching": "جارٍ البحث عبر الإنترنت...",
+ "cls.bsdd.err.empty_query": "اكتب كلمة للبحث، مثل جدار أو باب أو حريق.",
+ "cls.bsdd.err.unknown_dictionary": "لا يوجد قاموس مضمّن باسم {what}. اختر واحدًا من: {list}. البحث عبر الإنترنت يصل إلى المزيد.",
+ "cls.bsdd.err.no_target": "حدّد العناصر أولًا.",
+ "cls.bsdd.err.too_many": "{n} من العناصر دفعة واحدة كثير؛ الحد الأقصى {max} في كل مرة.",
+ "cls.bsdd.err.unknown_element": "لا يوجد عنصر {what}. حدّده مرة أخرى.",
+ "cls.bsdd.err.unknown_uri": "لا توجد فئة bSDD بالعنوان {what}. ابحث عن فئة واخترها من القائمة.",
+ "cls.bsdd.err.unknown_property": "الفئة {class} ليس لها الخاصية {what}. استخدم إحدى: {list}.",
+ "cls.bsdd.err.bad_property": "{what} غير مكتوبة بصيغة Set.Name، مثل Pset_WallCommon.FireRating.",
+ "cls.bsdd.err.bad_value_bool": "{what} تحتاج إلى true أو false وليس {value}.",
+ "cls.bsdd.err.bad_value_number": "{what} تحتاج إلى رقم وليس {value}.",
+ "cls.bsdd.err.nothing_to_clear": "لا يوجد لدى أي من العناصر المحددة فئة bSDD.",
+ "cls.bsdd.err.write_failed": "تعذّر حفظ الفئة ({e}). لم يتغيّر شيء."
 }

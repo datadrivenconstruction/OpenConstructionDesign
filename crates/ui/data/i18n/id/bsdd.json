@@ -14,5 +14,18 @@
  "cls.bsdd.clear": "Hapus kelas bSDD",
  "cls.bsdd.online_failed": "Pencarian online gagal ({e}). Menampilkan kelas bawaan.",
  "api.cmd.bsdd_search": "Cari kelas bSDD",
- "api.cmd.bsdd_assign": "Tetapkan kelas bSDD ke elemen"
+ "api.cmd.bsdd_assign": "Tetapkan kelas bSDD ke elemen",
+ "cls.bsdd.searching": "Mencari online...",
+ "cls.bsdd.err.empty_query": "Ketik kata yang dicari, misalnya dinding, pintu, atau api.",
+ "cls.bsdd.err.unknown_dictionary": "Tidak ada kamus bawaan bernama {what}. Pilih salah satu dari: {list}. Pencarian online menemukan lebih banyak.",
+ "cls.bsdd.err.no_target": "Pilih elemen terlebih dahulu.",
+ "cls.bsdd.err.too_many": "{n} elemen sekaligus terlalu banyak; maksimal {max} sekali jalan.",
+ "cls.bsdd.err.unknown_element": "Tidak ada elemen {what}. Pilih lagi.",
+ "cls.bsdd.err.unknown_uri": "Tidak ada kelas bSDD dengan alamat {what}. Cari kelas lalu pilih dari daftar.",
+ "cls.bsdd.err.unknown_property": "Kelas {class} tidak punya properti {what}. Gunakan salah satu dari: {list}.",
+ "cls.bsdd.err.bad_property": "{what} tidak ditulis sebagai Set.Nama, misalnya Pset_WallCommon.FireRating.",
+ "cls.bsdd.err.bad_value_bool": "{what} memerlukan true atau false, bukan {value}.",
+ "cls.bsdd.err.bad_value_number": "{what} memerlukan angka, bukan {value}.",
+ "cls.bsdd.err.nothing_to_clear": "Tidak ada elemen terpilih yang punya kelas bSDD.",
+ "cls.bsdd.err.write_failed": "Kelas tidak dapat disimpan ({e}). Tidak ada yang diubah."
 }

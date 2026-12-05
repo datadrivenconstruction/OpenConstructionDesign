@@ -14,5 +14,18 @@
  "cls.bsdd.clear": "นำคลาส bSDD ออก",
  "cls.bsdd.online_failed": "การค้นหาออนไลน์ล้มเหลว ({e}) กำลังแสดงคลาสที่มาพร้อมกับโปรแกรม",
  "api.cmd.bsdd_search": "ค้นหาคลาส bSDD",
- "api.cmd.bsdd_assign": "กำหนดคลาส bSDD ให้กับองค์ประกอบ"
+ "api.cmd.bsdd_assign": "กำหนดคลาส bSDD ให้กับองค์ประกอบ",
+ "cls.bsdd.searching": "กำลังค้นหาออนไลน์...",
+ "cls.bsdd.err.empty_query": "พิมพ์คำที่จะค้นหา เช่น ผนัง ประตู หรือไฟ",
+ "cls.bsdd.err.unknown_dictionary": "ไม่มีพจนานุกรมที่มาพร้อมโปรแกรมชื่อ {what} เลือกอย่างใดอย่างหนึ่งจาก: {list} การค้นหาออนไลน์จะพบมากกว่า",
+ "cls.bsdd.err.no_target": "เลือกองค์ประกอบก่อน",
+ "cls.bsdd.err.too_many": "{n} องค์ประกอบพร้อมกันมากเกินไป สูงสุด {max} ต่อครั้ง",
+ "cls.bsdd.err.unknown_element": "ไม่มีองค์ประกอบ {what} โปรดเลือกอีกครั้ง",
+ "cls.bsdd.err.unknown_uri": "ไม่มีคลาส bSDD ที่มีที่อยู่ {what} ค้นหาคลาสแล้วเลือกจากรายการ",
+ "cls.bsdd.err.unknown_property": "คลาส {class} ไม่มีคุณสมบัติ {what} ใช้อย่างใดอย่างหนึ่งจาก: {list}",
+ "cls.bsdd.err.bad_property": "{what} ไม่ได้เขียนในรูป Set.Name เช่น Pset_WallCommon.FireRating",
+ "cls.bsdd.err.bad_value_bool": "{what} ต้องเป็น true หรือ false ไม่ใช่ {value}",
+ "cls.bsdd.err.bad_value_number": "{what} ต้องเป็นตัวเลข ไม่ใช่ {value}",
+ "cls.bsdd.err.nothing_to_clear": "ไม่มีองค์ประกอบที่เลือกชิ้นใดมีคลาส bSDD",
+ "cls.bsdd.err.write_failed": "บันทึกคลาสไม่ได้ ({e}) ไม่มีอะไรเปลี่ยนแปลง"
 }

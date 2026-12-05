@@ -14,5 +14,18 @@
  "cls.bsdd.clear": "移除 bSDD 类",
  "cls.bsdd.online_failed": "在线搜索失败（{e}）。显示的是内置的类。",
  "api.cmd.bsdd_search": "搜索 bSDD 类",
- "api.cmd.bsdd_assign": "为构件分配 bSDD 类"
+ "api.cmd.bsdd_assign": "为构件分配 bSDD 类",
+ "cls.bsdd.searching": "正在在线搜索...",
+ "cls.bsdd.err.empty_query": "请输入要搜索的词，例如墙、门或防火。",
+ "cls.bsdd.err.unknown_dictionary": "没有名为 {what} 的内置字典。请从以下选择：{list}。在线搜索能找到更多。",
+ "cls.bsdd.err.no_target": "请先选择构件。",
+ "cls.bsdd.err.too_many": "一次 {n} 个构件太多，每次最多 {max} 个。",
+ "cls.bsdd.err.unknown_element": "没有构件 {what}。请重新选择。",
+ "cls.bsdd.err.unknown_uri": "没有 bSDD 类的地址是 {what}。请搜索类并从列表中选择。",
+ "cls.bsdd.err.unknown_property": "类 {class} 没有属性 {what}。请使用以下之一：{list}。",
+ "cls.bsdd.err.bad_property": "{what} 的写法不是 Set.Name，例如 Pset_WallCommon.FireRating。",
+ "cls.bsdd.err.bad_value_bool": "{what} 需要 true 或 false，而不是 {value}。",
+ "cls.bsdd.err.bad_value_number": "{what} 需要数字，而不是 {value}。",
+ "cls.bsdd.err.nothing_to_clear": "所选构件都没有 bSDD 类。",
+ "cls.bsdd.err.write_failed": "无法保存该类（{e}）。未做任何更改。"
 }

@@ -14,5 +14,18 @@
  "cls.bsdd.clear": "Премахване на класове bSDD",
  "cls.bsdd.online_failed": "Онлайн търсенето се провали ({e}). Показани са включените класове.",
  "api.cmd.bsdd_search": "Търсене на класове bSDD",
- "api.cmd.bsdd_assign": "Присвояване на клас bSDD на елементи"
+ "api.cmd.bsdd_assign": "Присвояване на клас bSDD на елементи",
+ "cls.bsdd.searching": "Търсене онлайн...",
+ "cls.bsdd.err.empty_query": "Въведете дума за търсене, например стена, врата или пожар.",
+ "cls.bsdd.err.unknown_dictionary": "Няма включен речник {what}. Изберете един от: {list}. Онлайн търсенето намира повече.",
+ "cls.bsdd.err.no_target": "Първо изберете елементи.",
+ "cls.bsdd.err.too_many": "{n} елемента наведнъж са твърде много; най-много {max} наведнъж.",
+ "cls.bsdd.err.unknown_element": "Няма елемент {what}. Изберете го отново.",
+ "cls.bsdd.err.unknown_uri": "Никой клас bSDD няма адрес {what}. Потърсете клас и го изберете от списъка.",
+ "cls.bsdd.err.unknown_property": "Класът {class} няма свойство {what}. Използвайте едно от: {list}.",
+ "cls.bsdd.err.bad_property": "{what} не е записано като Set.Име, например Pset_WallCommon.FireRating.",
+ "cls.bsdd.err.bad_value_bool": "{what} изисква true или false, не {value}.",
+ "cls.bsdd.err.bad_value_number": "{what} изисква число, не {value}.",
+ "cls.bsdd.err.nothing_to_clear": "Нито един от избраните елементи няма клас bSDD.",
+ "cls.bsdd.err.write_failed": "Класът не можа да бъде запазен ({e}). Нищо не е променено."
 }

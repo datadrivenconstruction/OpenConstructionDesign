@@ -14,5 +14,18 @@
  "cls.bsdd.clear": "bSDD クラスを削除",
  "cls.bsdd.online_failed": "オンライン検索に失敗しました ({e})。同梱のクラスを表示しています。",
  "api.cmd.bsdd_search": "bSDD クラスを検索",
- "api.cmd.bsdd_assign": "要素に bSDD クラスを割り当てる"
+ "api.cmd.bsdd_assign": "要素に bSDD クラスを割り当てる",
+ "cls.bsdd.searching": "オンラインで検索中...",
+ "cls.bsdd.err.empty_query": "検索する言葉を入力してください (例: 壁、ドア、防火)。",
+ "cls.bsdd.err.unknown_dictionary": "同梱の辞書 {what} はありません。次から選んでください: {list}。オンライン検索ならさらに見つかります。",
+ "cls.bsdd.err.no_target": "先に要素を選択してください。",
+ "cls.bsdd.err.too_many": "一度に {n} 個の要素は多すぎます。一度に最大 {max} 個までです。",
+ "cls.bsdd.err.unknown_element": "要素 {what} はありません。選択し直してください。",
+ "cls.bsdd.err.unknown_uri": "アドレス {what} の bSDD クラスはありません。クラスを検索して一覧から選んでください。",
+ "cls.bsdd.err.unknown_property": "クラス {class} にはプロパティ {what} がありません。次から選んでください: {list}。",
+ "cls.bsdd.err.bad_property": "{what} は Set.Name の形式ではありません (例: Pset_WallCommon.FireRating)。",
+ "cls.bsdd.err.bad_value_bool": "{what} には {value} ではなく true か false が必要です。",
+ "cls.bsdd.err.bad_value_number": "{what} には {value} ではなく数値が必要です。",
+ "cls.bsdd.err.nothing_to_clear": "選択した要素に bSDD クラスを持つものはありません。",
+ "cls.bsdd.err.write_failed": "クラスを保存できませんでした ({e})。何も変更されていません。"
 }

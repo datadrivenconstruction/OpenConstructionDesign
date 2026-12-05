@@ -14,5 +14,18 @@
  "cls.bsdd.clear": "حذف کلاس‌های bSDD",
  "cls.bsdd.online_failed": "جستجوی آنلاین ناموفق بود ({e}). کلاس‌های همراه برنامه نمایش داده می‌شوند.",
  "api.cmd.bsdd_search": "جستجوی کلاس‌های bSDD",
- "api.cmd.bsdd_assign": "اختصاص کلاس bSDD به عناصر"
+ "api.cmd.bsdd_assign": "اختصاص کلاس bSDD به عناصر",
+ "cls.bsdd.searching": "در حال جستجوی آنلاین...",
+ "cls.bsdd.err.empty_query": "کلمه‌ای برای جستجو بنویسید، مثلاً دیوار، در یا آتش.",
+ "cls.bsdd.err.unknown_dictionary": "فرهنگ همراه برنامه‌ای به نام {what} وجود ندارد. یکی از اینها را انتخاب کنید: {list}. جستجوی آنلاین موارد بیشتری پیدا می‌کند.",
+ "cls.bsdd.err.no_target": "ابتدا عناصر را انتخاب کنید.",
+ "cls.bsdd.err.too_many": "{n} عنصر یک‌جا زیاد است؛ حداکثر {max} در هر بار.",
+ "cls.bsdd.err.unknown_element": "عنصری با نام {what} وجود ندارد. دوباره آن را انتخاب کنید.",
+ "cls.bsdd.err.unknown_uri": "هیچ کلاس bSDD آدرس {what} را ندارد. یک کلاس جستجو کنید و از فهرست انتخاب کنید.",
+ "cls.bsdd.err.unknown_property": "کلاس {class} ویژگی {what} را ندارد. یکی از اینها را به کار ببرید: {list}.",
+ "cls.bsdd.err.bad_property": "{what} به شکل Set.Name نوشته نشده است، مثلاً Pset_WallCommon.FireRating.",
+ "cls.bsdd.err.bad_value_bool": "{what} به true یا false نیاز دارد، نه {value}.",
+ "cls.bsdd.err.bad_value_number": "{what} به عدد نیاز دارد، نه {value}.",
+ "cls.bsdd.err.nothing_to_clear": "هیچ‌یک از عناصر انتخاب‌شده کلاس bSDD ندارند.",
+ "cls.bsdd.err.write_failed": "کلاس ذخیره نشد ({e}). چیزی تغییر نکرد."
 }

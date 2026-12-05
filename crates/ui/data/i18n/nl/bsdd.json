@@ -14,5 +14,18 @@
  "cls.bsdd.clear": "bSDD-klassen verwijderen",
  "cls.bsdd.online_failed": "Online zoeken mislukt ({e}). De meegeleverde klassen worden getoond.",
  "api.cmd.bsdd_search": "bSDD-klassen zoeken",
- "api.cmd.bsdd_assign": "Een bSDD-klasse aan elementen toewijzen"
+ "api.cmd.bsdd_assign": "Een bSDD-klasse aan elementen toewijzen",
+ "cls.bsdd.searching": "Online zoeken...",
+ "cls.bsdd.err.empty_query": "Typ een zoekwoord, zoals muur, deur of brand.",
+ "cls.bsdd.err.unknown_dictionary": "Er is geen meegeleverd woordenboek {what}. Kies er een van: {list}. Online zoeken vindt meer.",
+ "cls.bsdd.err.no_target": "Selecteer eerst elementen.",
+ "cls.bsdd.err.too_many": "{n} elementen tegelijk is te veel; maximaal {max} per keer.",
+ "cls.bsdd.err.unknown_element": "Er is geen element {what}. Selecteer het opnieuw.",
+ "cls.bsdd.err.unknown_uri": "Geen bSDD-klasse heeft het adres {what}. Zoek een klasse en kies die uit de lijst.",
+ "cls.bsdd.err.unknown_property": "Klasse {class} heeft geen eigenschap {what}. Gebruik een van: {list}.",
+ "cls.bsdd.err.bad_property": "{what} is niet geschreven als Set.Naam, zoals Pset_WallCommon.FireRating.",
+ "cls.bsdd.err.bad_value_bool": "{what} vraagt om true of false, niet {value}.",
+ "cls.bsdd.err.bad_value_number": "{what} vraagt om een getal, niet {value}.",
+ "cls.bsdd.err.nothing_to_clear": "Geen van de geselecteerde elementen heeft een bSDD-klasse.",
+ "cls.bsdd.err.write_failed": "De klasse kon niet worden opgeslagen ({e}). Er is niets gewijzigd."
 }

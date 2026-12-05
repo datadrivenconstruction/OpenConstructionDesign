@@ -14,5 +14,18 @@
  "cls.bsdd.clear": "Alisin ang mga klase ng bSDD",
  "cls.bsdd.online_failed": "Nabigo ang online na paghahanap ({e}). Ipinapakita ang mga kasamang klase.",
  "api.cmd.bsdd_search": "Maghanap ng mga klase ng bSDD",
- "api.cmd.bsdd_assign": "Magtalaga ng klase ng bSDD sa mga elemento"
+ "api.cmd.bsdd_assign": "Magtalaga ng klase ng bSDD sa mga elemento",
+ "cls.bsdd.searching": "Naghahanap online...",
+ "cls.bsdd.err.empty_query": "Mag-type ng salitang hahanapin, gaya ng pader, pinto, o sunog.",
+ "cls.bsdd.err.unknown_dictionary": "Walang kasamang diksyunaryong {what}. Pumili ng isa sa: {list}. Mas marami ang makikita sa online na paghahanap.",
+ "cls.bsdd.err.no_target": "Pumili muna ng mga elemento.",
+ "cls.bsdd.err.too_many": "Masyadong marami ang {n} elemento nang sabay; hanggang {max} lang bawat beses.",
+ "cls.bsdd.err.unknown_element": "Walang elementong {what}. Piliin ulit ito.",
+ "cls.bsdd.err.unknown_uri": "Walang klase ng bSDD na may address na {what}. Maghanap ng klase at pumili sa listahan.",
+ "cls.bsdd.err.unknown_property": "Walang katangiang {what} ang klaseng {class}. Gamitin ang isa sa: {list}.",
+ "cls.bsdd.err.bad_property": "Hindi nakasulat ang {what} bilang Set.Pangalan, gaya ng Pset_WallCommon.FireRating.",
+ "cls.bsdd.err.bad_value_bool": "Kailangan ng {what} ay true o false, hindi {value}.",
+ "cls.bsdd.err.bad_value_number": "Kailangan ng {what} ay numero, hindi {value}.",
+ "cls.bsdd.err.nothing_to_clear": "Walang napiling elemento na may klase ng bSDD.",
+ "cls.bsdd.err.write_failed": "Hindi na-save ang klase ({e}). Walang binago."
 }

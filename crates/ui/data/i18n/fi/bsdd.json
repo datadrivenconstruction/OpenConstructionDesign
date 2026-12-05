@@ -14,5 +14,18 @@
  "cls.bsdd.clear": "Poista bSDD-luokat",
  "cls.bsdd.online_failed": "Verkkohaku epäonnistui ({e}). Näytetään mukana tulevat luokat.",
  "api.cmd.bsdd_search": "Hae bSDD-luokkia",
- "api.cmd.bsdd_assign": "Liitä elementteihin bSDD-luokka"
+ "api.cmd.bsdd_assign": "Liitä elementteihin bSDD-luokka",
+ "cls.bsdd.searching": "Haetaan verkosta...",
+ "cls.bsdd.err.empty_query": "Kirjoita hakusana, esimerkiksi seinä, ovi tai palo.",
+ "cls.bsdd.err.unknown_dictionary": "Mukana tulevaa sanakirjaa {what} ei ole. Valitse jokin näistä: {list}. Verkkohaku löytää enemmän.",
+ "cls.bsdd.err.no_target": "Valitse ensin elementit.",
+ "cls.bsdd.err.too_many": "{n} elementtiä kerralla on liikaa; enintään {max} kerrallaan.",
+ "cls.bsdd.err.unknown_element": "Elementtiä {what} ei ole. Valitse se uudelleen.",
+ "cls.bsdd.err.unknown_uri": "Millään bSDD-luokalla ei ole osoitetta {what}. Hae luokka ja valitse se luettelosta.",
+ "cls.bsdd.err.unknown_property": "Luokalla {class} ei ole ominaisuutta {what}. Käytä jotakin näistä: {list}.",
+ "cls.bsdd.err.bad_property": "{what} ei ole muodossa Set.Nimi, esimerkiksi Pset_WallCommon.FireRating.",
+ "cls.bsdd.err.bad_value_bool": "{what} vaatii arvon true tai false, ei {value}.",
+ "cls.bsdd.err.bad_value_number": "{what} vaatii luvun, ei {value}.",
+ "cls.bsdd.err.nothing_to_clear": "Millään valitulla elementillä ei ole bSDD-luokkaa.",
+ "cls.bsdd.err.write_failed": "Luokkaa ei voitu tallentaa ({e}). Mitään ei muutettu."
 }

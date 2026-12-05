@@ -14,5 +14,18 @@
  "cls.bsdd.clear": "Rimuovi classi bSDD",
  "cls.bsdd.online_failed": "Ricerca online non riuscita ({e}). Vengono mostrate le classi incluse.",
  "api.cmd.bsdd_search": "Cerca classi bSDD",
- "api.cmd.bsdd_assign": "Assegna una classe bSDD agli elementi"
+ "api.cmd.bsdd_assign": "Assegna una classe bSDD agli elementi",
+ "cls.bsdd.searching": "Ricerca online in corso...",
+ "cls.bsdd.err.empty_query": "Digita una parola da cercare, come muro, porta o fuoco.",
+ "cls.bsdd.err.unknown_dictionary": "Non esiste un dizionario incluso chiamato {what}. Scegline uno tra: {list}. La ricerca online ne trova di più.",
+ "cls.bsdd.err.no_target": "Seleziona prima gli elementi.",
+ "cls.bsdd.err.too_many": "{n} elementi alla volta sono troppi; al massimo {max} per volta.",
+ "cls.bsdd.err.unknown_element": "L'elemento {what} non esiste. Selezionalo di nuovo.",
+ "cls.bsdd.err.unknown_uri": "Nessuna classe bSDD ha l'indirizzo {what}. Cerca una classe e sceglila dall'elenco.",
+ "cls.bsdd.err.unknown_property": "La classe {class} non ha la proprietà {what}. Usa una tra: {list}.",
+ "cls.bsdd.err.bad_property": "{what} non è scritto come Set.Nome, ad esempio Pset_WallCommon.FireRating.",
+ "cls.bsdd.err.bad_value_bool": "{what} richiede true o false, non {value}.",
+ "cls.bsdd.err.bad_value_number": "{what} richiede un numero, non {value}.",
+ "cls.bsdd.err.nothing_to_clear": "Nessuno degli elementi selezionati ha una classe bSDD.",
+ "cls.bsdd.err.write_failed": "Impossibile salvare la classe ({e}). Non è stato modificato nulla."
 }

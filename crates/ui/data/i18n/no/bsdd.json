@@ -14,5 +14,18 @@
  "cls.bsdd.clear": "Fjern bSDD-klasser",
  "cls.bsdd.online_failed": "Søket på nett mislyktes ({e}). De medfølgende klassene vises.",
  "api.cmd.bsdd_search": "Søk etter bSDD-klasser",
- "api.cmd.bsdd_assign": "Tilordne en bSDD-klasse til elementer"
+ "api.cmd.bsdd_assign": "Tilordne en bSDD-klasse til elementer",
+ "cls.bsdd.searching": "Søker på nett...",
+ "cls.bsdd.err.empty_query": "Skriv et søkeord, for eksempel vegg, dør eller brann.",
+ "cls.bsdd.err.unknown_dictionary": "Det finnes ingen medfølgende ordbok {what}. Velg en av: {list}. Søk på nett finner flere.",
+ "cls.bsdd.err.no_target": "Velg elementer først.",
+ "cls.bsdd.err.too_many": "{n} elementer på én gang er for mange; maks {max} om gangen.",
+ "cls.bsdd.err.unknown_element": "Det finnes ikke noe element {what}. Velg det på nytt.",
+ "cls.bsdd.err.unknown_uri": "Ingen bSDD-klasse har adressen {what}. Søk etter en klasse og velg den fra listen.",
+ "cls.bsdd.err.unknown_property": "Klassen {class} har ingen egenskap {what}. Bruk en av: {list}.",
+ "cls.bsdd.err.bad_property": "{what} er ikke skrevet som Set.Navn, for eksempel Pset_WallCommon.FireRating.",
+ "cls.bsdd.err.bad_value_bool": "{what} krever true eller false, ikke {value}.",
+ "cls.bsdd.err.bad_value_number": "{what} krever et tall, ikke {value}.",
+ "cls.bsdd.err.nothing_to_clear": "Ingen av de valgte elementene har en bSDD-klasse.",
+ "cls.bsdd.err.write_failed": "Klassen kunne ikke lagres ({e}). Ingenting ble endret."
 }
