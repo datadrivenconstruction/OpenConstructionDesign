@@ -28,6 +28,9 @@ mod uparams;
 
 pub(in crate::ifc) use props::{units as file_units, Units, CLASS_REFS, QSETS, TYPE_GID, VALUE_TYPES};
 
+/// Prefix of the stair flight common set a stair keeps from its first flight.
+pub(in crate::ifc) const FLIGHT_SET: &str = "Pset_StairFlightCommon.";
+
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fmt;
 use std::path::Path;
@@ -1521,7 +1524,13 @@ pub fn plan(f: &StepFile) -> Result<Plan, ImportError> {
         kids_of.entry(parent).or_default().push(child);
     }
     let link = |pl: &mut Plan, kind: &'static str, index: usize, id: u32, guid: String| {
-        let props = ctx.element(id);
+        let mut props = ctx.element(id);
+        if f.type_of(id) == Some("IFCSTAIR") {
+            // the exporter writes flights from the stair row: it keeps the first flight's set
+            let flight = kids_of.get(&id).into_iter().flatten().copied().filter(|k| f.type_of(*k) == Some("IFCSTAIRFLIGHT")).min();
+            let set = flight.map(|k| ctx.element(k)).unwrap_or_default();
+            props.extend(set.into_iter().filter(|p| p.key.starts_with(FLIGHT_SET)));
+        }
         let parts = part_ids(f, &kids_of, id);
         pl.elems.push(PElem {
             kind,
@@ -2125,7 +2134,16 @@ pub fn plan(f: &StepFile) -> Result<Plan, ImportError> {
             continue;
         }
         let Some(e) = f.get(id) else { continue };
-        let Some(domain) = segments::domain_of(ty, e) else { continue };
+        let domain = if ty == "IFCFLOWSEGMENT" {
+            // IFC2X3: the kind is on the type object, else in the words of the system and segment
+            let ty_class = typed.get(&id).and_then(|t| f.type_of(*t)).unwrap_or_default();
+            let group = grouped.get(&id).and_then(|g| f.get(*g));
+            let words = [group.and_then(|g| Rd::arg(g, 2).as_str()), group.and_then(|g| Rd::arg(g, 4).as_str()), Rd::arg(e, 2).as_str()];
+            segments::domain_2x3(ty_class, &words.iter().flatten().copied().collect::<Vec<_>>().join(" "))
+        } else {
+            segments::domain_of(ty, e)
+        };
+        let Some(domain) = domain else { continue };
         let (name, predefined) = grouped
             .get(&id)
             .and_then(|g| f.get(*g))
