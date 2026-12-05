@@ -60,7 +60,7 @@ pub fn kind(word: &str) -> Option<&'static str> {
 pub fn fields(word: &str) -> Option<J> {
     let create: &[&str] = match kind(word)? {
         "railing" => &["path [[x,y,z],...], or stair ref and side left|right"],
-        "ramp" => &["path [[x,y],...] from bottom to top", "top_level (default the next level up)"],
+        "ramp" => &["path [[x,y],...] from bottom to top", "top_level"],
         "iso_footing" => &["at [x,y]", "column ref (at is then the offset from it)", "size [width, length, height] (1.2, 1.2, 0.5)", "top_offset (0)"],
         "strip_footing" => &["a [x,y]", "b [x,y]", "or wall ref", "width (0.6)", "depth (0.4)", "top_offset (0)"],
         "raft" => &["ring [[x,y],...]", "thickness (0.4)", "top_offset (0)"],
@@ -399,19 +399,7 @@ fn place(m: &mut Model, table: &str, o: &J) -> Result<i64, Error> {
             };
             m.add_railing(&RailingSpec::new(level, host))
         }
-        "ramp" => {
-            // a ramp without top_level climbs to the next level up
-            let top = match o["top_level"].as_i64() {
-                Some(t) => t,
-                None => {
-                    let ls = m.level_list()?;
-                    let z0 = ls.iter().find(|l| l.0 == level).map(|l| l.2).ok_or_else(|| bad(format!("no level {level}")))?;
-                    let up = ls.iter().filter(|l| l.2 > z0 + 0.01).min_by(|x, y| x.2.total_cmp(&y.2));
-                    up.map(|l| l.0).ok_or_else(|| bad("a ramp needs top_level: no level stands above its own".into()))?
-                }
-            };
-            m.add_ramp(&RampSpec::new(level, Some(top), outline("path")?))
-        }
+        "ramp" => m.add_ramp(&RampSpec::new(level, o["top_level"].as_i64(), outline("path")?)),
         "iso_footing" => {
             let column = o["column"].as_i64();
             let side = |i: usize, d: f64| match o["size"].get(i) {
