@@ -10,5 +10,7 @@
  "click.join.butt": "تلاصق",
  "click.join.miter": "مائل",
  "click.join.square": "قائم",
- "click.join.none": "غير متصل"
+ "click.join.none": "غير متصل",
+ "wall_top.offset": "إزاحة الأعلى",
+ "wall_top.offset_tip": "ارتفاع الأعلى فوق مستواه؛ القيمة السالبة تنتهي أسفله. خطوة تراجع واحدة."
 }

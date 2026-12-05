@@ -10,5 +10,7 @@
  "click.join.butt": "Учма-уч",
  "click.join.miter": "Кыйгач",
  "click.join.square": "Тик бурч",
- "click.join.none": "Туташпаган"
+ "click.join.none": "Туташпаган",
+ "wall_top.offset": "Үстүнкү жылыш",
+ "wall_top.offset_tip": "Үстүнүн деңгээлден бийиктиги; терс маани андан төмөн бүтөт. Бир жокко чыгаруу кадамы."
 }

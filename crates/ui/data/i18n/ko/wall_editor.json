@@ -10,5 +10,7 @@
  "click.join.butt": "맞대기",
  "click.join.miter": "연귀",
  "click.join.square": "직각",
- "click.join.none": "결합 안 함"
+ "click.join.none": "결합 안 함",
+ "wall_top.offset": "상단 간격띄우기",
+ "wall_top.offset_tip": "레벨 위 상단 높이. 음수는 레벨 아래에서 끝납니다. 실행 취소 한 번."
 }

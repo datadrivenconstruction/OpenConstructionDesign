@@ -10,5 +10,7 @@
  "click.join.butt": "Di testa",
  "click.join.miter": "A 45°",
  "click.join.square": "A squadra",
- "click.join.none": "Non unito"
+ "click.join.none": "Non unito",
+ "wall_top.offset": "Offset superiore",
+ "wall_top.offset_tip": "Altezza della sommità sopra il suo livello; negativa finisce sotto. Un solo passo di annullamento."
 }
