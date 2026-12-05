@@ -3,8 +3,8 @@
 //! Host commands by picking in 3D: attach the top or base of walls to a roof or floor, and
 //! join, unjoin or cut geometry of two elements. The walls of the selection start an attach
 //! (more are picked in the tool); the click on the target or the second element is one model
-//! step through `Editor::run_op`, so one undo step. The model does the work (`attach_wall_top`,
-//! `attach_wall_to_slab`, `join_geometry`, `unjoin_geometry`, `cut_geometry`).
+//! step through `Editor::run_op`, so one undo step. An attach writes the wall's `top` or `base`
+//! (element API); the model joins, unjoins or cuts (`join_geometry`, `unjoin_geometry`, `cut_geometry`).
 
 use std::sync::Arc;
 
@@ -148,13 +148,12 @@ impl State {
     fn op(&self, op: Op, t: Target) -> Option<OpFn> {
         if let Some(side) = op.side() {
             let (walls, host, roof) = (self.walls.clone(), t.id, t.cat == Cat::Roof);
+            // the wall's `top` or `base`, the very value the bar and the AI write
+            let name = if side == WallSide::Top { "top" } else { "base" };
+            let value = format!("{} {host}", if roof { "roof" } else { "slab" });
             return Some(OpFn(Arc::new(move |m: &mut Model| {
                 for &w in &walls {
-                    if roof {
-                        m.attach_wall_top(w, host)?;
-                    } else {
-                        m.attach_wall_to_slab(w, side, host)?;
-                    }
+                    crate::elem::api::set(m, "wall", w, name, &value, &ddc_model::TypeScope::Auto)?;
                 }
                 Ok(())
             })));

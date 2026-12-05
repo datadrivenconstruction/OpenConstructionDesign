@@ -1,0 +1,14 @@
+{
+ "click.pick.top": "Sommità",
+ "click.pick.join_a": "Inizio",
+ "click.pick.join_b": "Fine",
+ "click.tip.top": "A cosa si aggancia la sommità di tutti i {n} selezionati: altezza propria, un livello superiore o un tetto. Un solo passo di annullamento.",
+ "click.tip.join_a": "Come l'inizio di tutti i {n} selezionati si unisce al muro successivo. Un solo passo di annullamento.",
+ "click.tip.join_b": "Come la fine di tutti i {n} selezionati si unisce al muro successivo. Un solo passo di annullamento.",
+ "click.top.none": "Altezza propria",
+ "click.top.roof": "Tetto {n}",
+ "click.join.butt": "Di testa",
+ "click.join.miter": "A 45°",
+ "click.join.square": "A squadra",
+ "click.join.none": "Non unito"
+}
