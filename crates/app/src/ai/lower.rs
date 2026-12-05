@@ -135,6 +135,7 @@ fn lower_tool(act: &ToolAct) -> Result<Vec<Op>, String> {
         ToolAct::JoinGeometry { .. } => return Err("a geometry join has no v1 form yet".into()),
         ToolAct::RenameView { .. } => return Err("a view rename has no v1 form yet".into()),
         ToolAct::ConvertMeshes { .. } => return Err("a mesh conversion has no v1 form yet".into()),
+        ToolAct::Stamp(_) => return Err("a stamp template has no v1 form yet".into()),
         ToolAct::Measure { .. } => return Err("a saved measurement has no v1 form yet".into()),
         ToolAct::Scope(_) => return Err("work wanted has no v1 form yet".into()),
         ToolAct::MassEdit { .. } => return Err("a mass history step has no v1 form yet".into()),

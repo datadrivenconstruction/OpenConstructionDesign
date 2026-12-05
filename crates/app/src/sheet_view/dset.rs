@@ -30,6 +30,12 @@ pub struct DsetDialog {
     pen_names: Vec<String>,
     /// The pen set editor while it is open.
     editor: Option<super::pens_ui::PenEditor>,
+    /// Saved own title blocks; `tpl` 0 is the profile's stamp, else `tpls[tpl - 1]`.
+    tpls: Vec<String>,
+    tpl: usize,
+    /// The set's sheets draw a template now: going back to the profile needs saying so.
+    had_tpl: bool,
+    open_tpl: bool,
     /// Sheet number and name of the preview, with the summary line; refreshed on change.
     preview: Option<Result<(String, Vec<(String, String)>), String>>,
     err: String,
@@ -48,6 +54,10 @@ impl Default for DsetDialog {
             pens: String::new(),
             pen_names: Vec::new(),
             editor: None,
+            tpls: vec![],
+            tpl: 0,
+            had_tpl: false,
+            open_tpl: false,
             preview: None,
             err: String::new(),
         }
@@ -78,9 +88,14 @@ impl DsetDialog {
     /// Starts with the title block of the project's sheets (see `project_standard`).
     pub fn for_project(m: &ddc_model::Model) -> Self {
         let std = project_standard(m).unwrap_or_default();
+        let tpls = io::template_names(m);
+        let now = io::drawing_set_template(m);
         Self {
             standard: STANDARDS.iter().position(|s| *s == std).unwrap_or(0),
             pens: set_pens(m).unwrap_or_default(),
+            tpl: now.as_ref().and_then(|n| tpls.iter().position(|x| x == n)).map_or(0, |k| k + 1),
+            had_tpl: now.is_some(),
+            tpls,
             ..Self::default()
         }
     }
@@ -100,9 +115,31 @@ impl DsetDialog {
             scale: (self.scale > 0).then(|| SCALES[self.scale - 1].parse().unwrap_or(100.0)),
             paper: (self.paper > 0).then(|| PAPERS[self.paper - 1].to_string()),
             standard: STANDARDS[self.standard].to_string(),
-            stamp: Default::default(),
+            stamp: self.stamp_choice(),
             pens: self.pens.clone(),
             pen_set: None,
+        }
+    }
+
+    /// The own title block as a sheet value of the set: a template name, or the profile's name
+    /// when the sheets drew a template (a second run keeps old values it is not given).
+    fn stamp_choice(&self) -> std::collections::BTreeMap<String, String> {
+        let pick = match self.tpls.get(self.tpl.wrapping_sub(1)) {
+            Some(n) => n.clone(),
+            None if self.had_tpl => STANDARDS[self.standard].to_string(),
+            None => return Default::default(),
+        };
+        [(io::STAMP_TEMPLATE_FIELD.to_string(), pick)].into()
+    }
+
+    /// Follows templates saved or deleted while the dialog is open.
+    fn sync_templates(&mut self, m: &ddc_model::Model) {
+        let names = io::template_names(m);
+        if names != self.tpls {
+            let was = self.tpls.get(self.tpl.wrapping_sub(1)).cloned();
+            self.tpl = was.and_then(|n| names.iter().position(|x| *x == n)).map_or(0, |k| k + 1);
+            self.tpls = names;
+            self.preview = None;
         }
     }
 
@@ -399,6 +436,18 @@ fn options_ui(ui: &mut egui::Ui, ru: bool, d: &mut DsetDialog) {
         changed |= pick_row(ui, &th, &msg(ru, label, &[]), salt, at, &items, "");
     }
     changed |= pens_row(ui, ru, d);
+    if !d.tpls.is_empty() {
+        let items: Vec<String> = std::iter::once(msg(ru, "sheets.stamp_tpl.dset_none", &[]))
+            .chain(d.tpls.iter().cloned())
+            .collect();
+        let label = msg(ru, "sheets.stamp_tpl.dset_pick", &[]);
+        changed |= pick_row(ui, &th, &label, "dset.stamp_tpl", &mut d.tpl, &refs(&items), "");
+    }
+    let open = msg(ru, "sheets.stamp_tpl.open", &[]);
+    let tip = msg(ru, "sheets.stamp_tpl.open_tip", &[]);
+    if widgets::Button::quiet(&open).show(ui, &th).on_hover_text(tip).clicked() {
+        d.open_tpl = true;
+    }
     if changed {
         d.preview = None;
     }
@@ -555,6 +604,7 @@ pub(super) fn dset_window(
             d.pen_names = io::pen_sets(&app.ed.model).unwrap_or_default().into_iter().map(|p| p.name).collect();
         }
     }
+    d.sync_templates(&app.ed.model);
     refresh_off_thread(app, d);
     // the pen editor is a step of this dialog: it stands in its place until Save or Cancel,
     // so the taller form behind never shows its edges and buttons around the editor
@@ -585,6 +635,10 @@ pub(super) fn dset_window(
             }
         });
     });
+    if std::mem::take(&mut d.open_tpl) {
+        let e = super::TplEditor::open(&app.ed.model, ru);
+        with(|s| s.stamp_tpl = Some(e));
+    }
     if apply {
         // the layout runs off the UI thread with its card; the dialog closes once it started
         match marks_to_assign(&app.ed) {
