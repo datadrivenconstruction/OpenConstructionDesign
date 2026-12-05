@@ -11,6 +11,7 @@ use super::modify_plan::ToolAct;
 use super::plan::{ElRef, IdOrNew, PlanOp};
 use super::session::{Core, Done, Handler};
 use super::tools_write::why_of;
+use ddc_ai::registry::{CmdError, ErrorCode};
 use ddc_ai::CallCx;
 use ddc_geom::component::PortSide;
 use ddc_model::{
@@ -355,6 +356,11 @@ fn max_comp(m: &Model) -> Result<i64, String> {
     m.last_component().map_err(|e| e.to_string())
 }
 
+const RISER_FORM: &str = "args.from.riser must be [x, y] in metres, such as {\"riser\": [0.2, 0.2]}";
+/// Largest pipe or duct size route_mep takes, mm.
+const MAX_SIZE_MM: f64 = 5000.0;
+const MAX_SLOPE_PCT: f64 = 50.0;
+
 fn from_of(a: &J) -> Result<RouteFrom, String> {
     let f = &a["from"];
     if let Some(p) = f["port"].as_str() {
@@ -365,8 +371,8 @@ fn from_of(a: &J) -> Result<RouteFrom, String> {
     if let Some(r) = f["riser"].as_array() {
         let n = |i: usize| r.get(i).and_then(J::as_f64).filter(|v| v.is_finite());
         return Ok(RouteFrom::Riser {
-            x: n(0).ok_or("riser: [x, y]")?,
-            y: n(1).ok_or("riser: [x, y]")?,
+            x: n(0).ok_or(RISER_FORM)?,
+            y: n(1).ok_or(RISER_FORM)?,
         });
     }
     if let Some(r) = f["run"].as_str() {
@@ -399,16 +405,36 @@ fn route_mep(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
         Some(n) => n.to_string(),
         None => route_name(&c.ed.model, a, kind, &from)?,
     };
+    // checked before the targets, so a bad number is named and not hidden behind them
+    if let Some(s) = a.get("size_mm").filter(|v| !v.is_null()) {
+        if !s.as_f64().is_some_and(|s| s > 0.0 && s <= MAX_SIZE_MM) {
+            return Err(CmdError::wire(ErrorCode::InvalidArgs, format!("size_mm is a diameter or width in millimetres, above 0 and at most {MAX_SIZE_MM}; leave it out to size by flow")));
+        }
+    }
+    if let Some(s) = a.get("slope_pct").filter(|v| !v.is_null()) {
+        if !s.as_f64().is_some_and(|s| (0.0..=MAX_SLOPE_PCT).contains(&s)) {
+            return Err(CmdError::wire(ErrorCode::InvalidArgs, format!("slope_pct is a fall in percent, 0 to {MAX_SLOPE_PCT} (2 is 2 %)")));
+        }
+    }
     let mut req = NetReq::new(&name, kind, level, from);
     req.to = route_targets(&c.ed.model, a, level, &req)?;
     if req.to.is_empty() {
-        return Err("no target connectors of that system".into());
+        let k = fmt::text(a["kind"].as_str().unwrap_or_default());
+        return Err(CmdError::wire(
+            ErrorCode::NotFound,
+            format!(
+                "nothing to route to: no fixture or device on level {level} has a free {k} connector. Place fixtures with connectors first (place_fixtures), or name the targets in to; then route again"
+            ),
+        ));
     }
     if let (RouteFrom::Port { comp, .. }, true) = (&req.from, a["to"].is_null()) {
         // the source device's other connectors are no targets of its own network
         req.to.retain(|t| t.0 != *comp);
         if req.to.is_empty() {
-            return Err("no target connectors of that system but the source's own".into());
+            return Err(CmdError::wire(
+                ErrorCode::NotFound,
+                "nothing to route to: the only connectors of that system are the source device's own. Place the fixtures it serves first (place_fixtures), or name the targets in to",
+            ));
         }
     }
     if let (RouteFrom::Run(id), None) = (&req.from, a["system"].as_str()) {
