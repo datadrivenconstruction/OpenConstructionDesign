@@ -10,5 +10,7 @@
  "click.join.butt": "Đối đầu",
  "click.join.miter": "Vát góc",
  "click.join.square": "Vuông góc",
- "click.join.none": "Không nối"
+ "click.join.none": "Không nối",
+ "wall_top.offset": "Độ lệch đỉnh",
+ "wall_top.offset_tip": "Chiều cao của đỉnh trên tầng; giá trị âm kết thúc bên dưới. Một bước hoàn tác."
 }

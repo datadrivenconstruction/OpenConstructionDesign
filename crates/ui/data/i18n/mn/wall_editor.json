@@ -10,5 +10,7 @@
  "click.join.butt": "Шууд",
  "click.join.miter": "Налуу",
  "click.join.square": "Тэгш өнцөг",
- "click.join.none": "Нийлээгүй"
+ "click.join.none": "Нийлээгүй",
+ "wall_top.offset": "Дээд шилжилт",
+ "wall_top.offset_tip": "Дээд талын түвшнээс дээших өндөр; сөрөг утга доор нь дуусна. Нэг буцаах алхам."
 }

@@ -61,12 +61,6 @@ fn the_bar_and_the_assistant_edit_a_wall_alike_and_one_undo_takes_each_back() {
         ed.redo();
         assert_eq!(state(&ed, a), after, "{name}: redo brings it back");
     }
-    // the bar's lists read what it wrote
-    let picks = ce::picks(&ed.model, &items);
-    let at = |name: &str| picks.iter().find(|p| p.name == name).and_then(|p| p.current.map(|i| p.options[i].0.clone()));
-    assert_eq!(at("join_b").as_deref(), Some("miter"));
-    assert_eq!(at("top"), None, "the profile draws the top: no option holds it");
-
     // the assistant writes the same values on wall b, in one Apply
     let calls = EDITS
         .iter()

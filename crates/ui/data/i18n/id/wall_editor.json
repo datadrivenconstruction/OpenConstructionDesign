@@ -10,5 +10,7 @@
  "click.join.butt": "Temu",
  "click.join.miter": "Miring",
  "click.join.square": "Siku",
- "click.join.none": "Tidak tersambung"
+ "click.join.none": "Tidak tersambung",
+ "wall_top.offset": "Offset atas",
+ "wall_top.offset_tip": "Tinggi bagian atas di atas levelnya; negatif berakhir di bawahnya. Satu langkah urungkan."
 }

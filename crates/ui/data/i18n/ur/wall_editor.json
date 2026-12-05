@@ -10,5 +10,7 @@
  "click.join.butt": "بٹ",
  "click.join.miter": "مائٹر",
  "click.join.square": "سیدھا",
- "click.join.none": "جڑا نہیں"
+ "click.join.none": "جڑا نہیں",
+ "wall_top.offset": "اوپری آفسیٹ",
+ "wall_top.offset_tip": "اپنے لیول سے اوپر کی اونچائی؛ منفی اس کے نیچے ختم ہوتا ہے۔ ایک اَن ڈو قدم۔"
 }

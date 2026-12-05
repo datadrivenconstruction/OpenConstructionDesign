@@ -10,5 +10,7 @@
  "click.join.butt": "Tompa",
  "click.join.miter": "Gérvágás",
  "click.join.square": "Derékszögű",
- "click.join.none": "Nincs csatlakoztatva"
+ "click.join.none": "Nincs csatlakoztatva",
+ "wall_top.offset": "Felső eltolás",
+ "wall_top.offset_tip": "A felső él magassága a szint fölött; negatív érték alatta ér véget. Egy visszavonási lépés."
 }

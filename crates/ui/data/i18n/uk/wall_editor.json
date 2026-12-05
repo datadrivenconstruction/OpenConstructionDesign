@@ -10,5 +10,7 @@
  "click.join.butt": "Встик",
  "click.join.miter": "На вус",
  "click.join.square": "Під прямим кутом",
- "click.join.none": "Без з'єднання"
+ "click.join.none": "Без з'єднання",
+ "wall_top.offset": "Зміщення верху",
+ "wall_top.offset_tip": "Висота верху над рівнем; від'ємне закінчується нижче нього. Один крок скасування."
 }
