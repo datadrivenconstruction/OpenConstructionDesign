@@ -223,7 +223,7 @@ fn struct_vol(m: &Model, kind: &str, id: i64, want: f64) {
 }
 
 fn iso_vol(m: &Model, id: i64) {
-    struct_vol(m, "iso_footing", id, 1.2 * 1.2 * 0.5);
+    struct_vol(m, "footing", id, 1.2 * 1.2 * 0.5);
 }
 
 fn strip_vol(m: &Model, id: i64) {
@@ -334,8 +334,9 @@ fn doors_and_windows_are_hosted_in_their_wall() {
     // a door that runs past the wall end is not placed silently
     let (s, p) = run(&mut f.ed, vec![create("door", None, json!([{"wall": w0, "along": 9.9, "width": 0.9}]))]);
     let refused = tool_results(&p).iter().any(|r| r.1);
-    let named = plan_of(&s).issues.iter().any(|i| i.text_key == "ai.issue.opening_outside");
-    assert!(refused || named, "a door past the wall end passes: {:?}", plan_of(&s).issues);
+    // a refused call leaves no plan to read
+    let named = s.plan().is_some_and(|p| p.issues.iter().any(|i| i.text_key == "ai.issue.opening_outside"));
+    assert!(refused || named, "a door past the wall end passes: {:?}", s.plan().map(|p| &p.issues));
 }
 
 #[test]
@@ -433,6 +434,8 @@ fn stairs_ramps_and_railings_climb_between_levels() {
 fn the_call_level_places_every_family_on_that_level() {
     let mut f = fx();
     let l1 = f.l1;
+    // a level over "Upper", for the ramp to climb to
+    add_level(&mut f.ed, "Roof", 6.0);
     let cases = [
         ("railing", "railing", json!({"path": [[20, 12, 0], [26, 12, 0]]}), &["IFCRAILING"][..]),
         ("ramp", "ramp", json!({"path": [[20, 20], [32, 20]]}), &["IFCRAMP"][..]),
@@ -555,7 +558,7 @@ fn curtain_walls_ducts_pipes_and_components() {
         tool("define_family", json!({"title": "Table", "family": {
             "name": "QTable", "category": "furniture", "host": "none",
             "params": [{"name": "Length", "type": "length", "scope": "type", "unit": "mm", "default": 1600}],
-            "forms": [{"name": "Top", "extrude": {"rect": ["0", "0", "Length", "800"]}, "z": ["720", "760"]}]}})),
+            "forms": [{"name": "Top", "extrude": {"rect": ["0mm", "0mm", "Length", "800mm"]}, "z": ["720mm", "760mm"]}]}})),
         tool("create_type", json!({"title": "Type", "cat": "comp", "name": "Std", "fields": {"family": "QTable"}})),
         create("comp", None, json!([{"type": "comp_type:n1", "at": [2, 2, 0]}, {"type": "comp_type:n1", "at": [6, 2, 0], "rotation": 90}])),
     ];

@@ -7,7 +7,7 @@ use ddc_model::Model;
 use serde_json::{json, Value as J};
 
 /// Points of an outline a reply carries; the outline says when it was cut.
-const OUTLINE_MAX: usize = 64;
+const OUTLINE_MAX: usize = ddc_ai::limits::READ_OUTLINE_POINTS.us();
 
 /// `{"min": [x, y, z], "max": [x, y, z]}` of the element's body, `None` for one without a body.
 pub(super) fn bbox(m: &Model, cat: &str, id: i64) -> Option<J> {
