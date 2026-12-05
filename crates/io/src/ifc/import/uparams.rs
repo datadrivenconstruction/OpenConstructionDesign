@@ -17,9 +17,27 @@ use super::{PProp, PVal};
 
 pub(super) const PREFIX: &str = "DDC_Parameters.";
 
-/// True: `key` belongs to the `DDC_Parameters` set.
-pub(super) fn is_param(key: &str) -> bool {
-    key.strip_prefix(PREFIX).is_some_and(|n| !n.is_empty())
+/// Parameter name of property `key`: one of the `DDC_Parameters` set, or `<set>.<name>` of a
+/// standard set (`Pset_WallCommon.FireRating`) that a project parameter of that name is grouped
+/// under (the exporter writes such a value into that set).
+fn param_name<'a>(db: &Connection, key: &'a str) -> Result<Option<&'a str>, Error> {
+    if let Some(n) = key.strip_prefix(PREFIX) {
+        return Ok(Some(n).filter(|n| !n.is_empty()));
+    }
+    let Some((set, name)) = key.split_once('.').filter(|(s, n)| s.starts_with("Pset_") && !n.is_empty())
+    else {
+        return Ok(None);
+    };
+    let grouped: Option<i64> = db
+        .prepare_cached("SELECT 1 FROM pparam WHERE name=?1 COLLATE NOCASE AND grp=?2")?
+        .query_row(params![name, set], |r| r.get(0))
+        .optional()?;
+    Ok(grouped.map(|_| name))
+}
+
+/// True: `key` is a project parameter value (see [`param_name`]).
+pub(super) fn is_param(db: &Connection, key: &str) -> Result<bool, Error> {
+    Ok(param_name(db, key)?.is_some())
 }
 
 /// Categories of a row of table `kind` (door/window by the opening kind); empty: not a category row.
@@ -212,7 +230,7 @@ pub(super) fn target(
     id: i64,
     p: &PProp,
 ) -> Result<Option<Target>, Error> {
-    let Some(name) = p.key.strip_prefix(PREFIX).filter(|n| !n.is_empty()) else {
+    let Some(name) = param_name(db, &p.key)? else {
         return Ok(None);
     };
     let cats = categories(db, kind, id)?;

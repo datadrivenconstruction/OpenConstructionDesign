@@ -324,6 +324,16 @@ pub(in crate::ifc) fn export_rows(
     Ok(g.issued().filter_map(row).collect())
 }
 
+/// GlobalId every exported row gets, by `ext_ref` kind and row id, without writing a file: the
+/// ids an IFC export of the same model writes (derived from the project tag and the row id).
+pub fn export_global_ids(model: &Model) -> Result<HashMap<(String, i64), String>, String> {
+    let step = Step::streaming(Sink::new(Box::new(std::io::sink()), "model.ifc", None));
+    let (step, g) = run(model, step)?;
+    step.alive()?;
+    let row = |(k, i, u): (&str, i64, &str)| Some(((ext_kind(k)?.to_string(), i), u.to_string()));
+    Ok(g.issued().filter_map(row).collect())
+}
+
 /// First-argument GlobalIds of a file (rooted entities), by one pass over its lines.
 fn rooted_in_file(path: &Path) -> Result<HashSet<String>, String> {
     let f = File::open(path).map_err(|e| e.to_string())?;
