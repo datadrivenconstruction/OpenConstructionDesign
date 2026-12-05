@@ -1245,6 +1245,7 @@ fn model_types_of_stairs_railings_ceilings_and_roofs_become_type_objects_and_joi
         assert_eq!(count(&t, "IFCRELCONNECTSPATHELEMENTS"), 4, "{name}");
         assert!(t.contains(".ATEND.,.ATSTART.") || t.contains(".ATSTART.,.ATEND."), "{name}");
     }
+}
 
 fn georef_of(m: &Model) -> (SiteProps, (f64, f64)) {
     let s = m.site().unwrap();
