@@ -342,6 +342,9 @@ pub struct Tree {
     pub branches: Vec<Branch>,
     /// Targets no path reached.
     pub failed: Vec<usize>,
+    /// Why each of `failed` was not reached, in the same order: `off_grid` (its way out of the
+    /// device leaves the routing space), `nothing_to_join` or `blocked`.
+    pub why: Vec<&'static str>,
 }
 
 impl Tree {
@@ -1216,6 +1219,7 @@ pub fn route_tree(
                 let (se, sdir, _) = escape(st, rules, None);
                 let Some(n) = s.lat.node(se) else {
                     tree.failed.push(ti);
+                    tree.why.push("off_grid");
                     continue;
                 };
                 Goal {
@@ -1232,10 +1236,12 @@ pub fn route_tree(
         };
         if goal.node.is_none() && joins.is_empty() {
             tree.failed.push(ti);
+            tree.why.push("nothing_to_join");
             continue;
         }
         let Some(mut pts) = s.path(e, edir, eacc, &goal, end_of(ti)) else {
             tree.failed.push(ti);
+            tree.why.push("blocked");
             continue;
         };
         let end = *pts.last().expect("a path has points");

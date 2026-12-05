@@ -1,0 +1,14 @@
+{
+ "space_loads.title": "Haustechnik und Lasten",
+ "space_loads.people": "Personen",
+ "space_loads.lighting": "Beleuchtung",
+ "space_loads.equipment": "Geräte",
+ "space_loads.heating_set": "Heiz-Sollwert",
+ "space_loads.cooling_set": "Kühl-Sollwert",
+ "space_loads.airflow": "Zuluft",
+ "space_loads.heating": "Heizlast",
+ "space_loads.cooling": "Kühllast",
+ "space_loads.supply": "Zuluft",
+ "space_loads.people_total": "Personen",
+ "space_loads.tip": "Eine Zahl in dieser Einheit oder leer für den Wert der Normen. Die Lasten folgen aus Wänden, Fenstern und diesen Werten."
+}

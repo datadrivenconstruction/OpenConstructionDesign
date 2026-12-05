@@ -63,6 +63,8 @@ pub mod mep_plan;
 pub mod conn_tools;
 pub mod mep_net_tools;
 pub mod mep_tools;
+pub mod loads_tool;
+pub mod fixture_host;
 pub mod opt_merge;
 pub mod option_exec;
 pub mod option_freeze;
