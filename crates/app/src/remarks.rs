@@ -83,3 +83,90 @@ pub fn import_bcf(ed: &mut Editor, bytes: Vec<u8>) -> Result<ImportReport, Strin
         None => ran.and(Err("import gave no report".to_string())),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ai::session::pure_exec::PureRun;
+    use serde_json::json;
+
+    fn t(title: &str, status: &str, who: &str, due: &str) -> Topic {
+        let mut t = Topic::new(title);
+        t.status = status.into();
+        t.assignee = who.into();
+        t.bcf.due = due.into();
+        t
+    }
+
+    #[test]
+    fn each_change_is_one_editor_undo_step_and_redo_brings_it_back() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let id = apply(&mut ed, Cmd::Add(Box::new(t("Door", "open", "Ann", "")))).unwrap();
+        let guid = ed.model.topic_get(id).unwrap().guid;
+        let e = TopicEdit {
+            status: Some("in_progress".into()),
+            due: Some("2026-12-31".into()),
+            ..TopicEdit::default()
+        };
+        apply(&mut ed, Cmd::Edit(id, e)).unwrap();
+        apply(&mut ed, Cmd::Comment { id, author: "Bo".into(), text: "hi".into() }).unwrap();
+        assert_eq!(ed.undo_len(), 3);
+        ed.undo();
+        assert_eq!(ed.model.topic_get(id).unwrap().comments.len(), 0);
+        ed.undo();
+        let back = ed.model.topic_get(id).unwrap();
+        assert_eq!((back.status.as_str(), back.bcf.due.as_str()), ("open", ""));
+        ed.redo();
+        assert_eq!(ed.model.topic_get(id).unwrap().status, "in_progress");
+        ed.undo();
+        ed.undo();
+        assert!(!ed.model.topic_exists(id));
+        ed.redo();
+        let again = ed.model.topic_list(None).unwrap();
+        assert_eq!(again.len(), 1);
+        assert_eq!(ed.model.topic_get(again[0].id).unwrap().guid, guid, "the same issue comes back");
+    }
+
+    #[test]
+    fn a_bad_date_changes_nothing_and_takes_no_step() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let id = apply(&mut ed, Cmd::Add(Box::new(t("Door", "open", "", "")))).unwrap();
+        let n = ed.undo_len();
+        let e = TopicEdit { due: Some("soon".into()), ..TopicEdit::default() };
+        assert!(apply(&mut ed, Cmd::Edit(id, e)).is_err());
+        assert_eq!(ed.undo_len(), n);
+    }
+
+    #[test]
+    fn the_assistants_list_answers_in_the_order_the_window_lists() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        for (title, st, who, due) in [
+            ("c-late", "open", "Ann", "2020-01-02T00:00:00Z"),
+            ("a-soon", "in_progress", "Ann", "2099-01-01T00:00:00Z"),
+            ("b-done", "resolved", "Bo", "2020-01-01T00:00:00Z"),
+            ("d-none", "open", "", ""),
+        ] {
+            apply(&mut ed, Cmd::Add(Box::new(t(title, st, who, due)))).unwrap();
+        }
+        let mut run = PureRun::of_editor(&ed, "remarks_parity");
+        for (args, q) in [
+            (json!({"sort": "due"}), ddc_model::TopicQuery { sort: ddc_model::TopicSort::Due, ..Default::default() }),
+            (json!({"overdue": true, "sort": "title"}), ddc_model::TopicQuery { overdue_on: Some(ddc_model::topic_today()), sort: ddc_model::TopicSort::Title, ..Default::default() }),
+            (json!({"assignee": "ann", "status": "open"}), ddc_model::TopicQuery { assignee: Some("ann".into()), status: Some("open".into()), ..Default::default() }),
+        ] {
+            let want: Vec<String> = ed.model.topic_find(&q).unwrap().into_iter().map(|r| r.title).collect();
+            let o = run.call("list_issues", &args);
+            assert!(!o.is_error, "{}", o.text);
+            let mut at = 0;
+            for title in &want {
+                let p = o.text[at..].find(title.as_str()).unwrap_or_else(|| panic!("{title} in order in {}", o.text));
+                at += p + title.len();
+            }
+            for other in ["a-soon", "b-done", "c-late", "d-none"].into_iter().filter(|x| !want.iter().any(|w| w == x)) {
+                assert!(!o.text.contains(other), "{other} must not be listed for {args}: {}", o.text);
+            }
+        }
+        assert!(run.call("create_issue", &json!({"title": "x", "due": "never"})).is_error);
+        assert!(run.call("create_issue", &json!({"title": "x", "status": "weird"})).is_error);
+    }
+}
