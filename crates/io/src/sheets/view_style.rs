@@ -120,32 +120,24 @@ impl ViewStyle {
             self.lib_hatch(pen, rs, &key[LIB_HATCH_PREFIX.len()..], weight);
             return;
         }
-        // (angle, step mm) of the lines and the step of the dot rows, as the screen draws each
-        // key (`view_gfx_ui::paint_hatch`); the sheet has y up, so 45 degrees there is 135 here
-        let (lines, dots): (&[(f64, f64)], Option<f64>) = match key {
-            "diagonal" => (&[(135.0, 1.5)], None),
-            "back_diagonal" => (&[(45.0, 2.1)], None),
-            "cross" => (&[(45.0, 2.5), (135.0, 2.5)], None),
-            "dots" => (&[], Some(DOTS_STEP)),
-            "steel" => (&[(135.0, 0.675)], None),
-            "glass" => (&[(135.0, 3.0)], None),
-            "water" => (&[(0.0, 1.5)], None),
-            "stone" => (&[(0.0, 1.95), (90.0, 2.4)], None),
-            "earth" => (&[(135.0, 1.5)], Some(2.25)),
-            "stipple" => (&[], Some(2.1)),
+        let lines: &[(f64, f64)] = match key {
+            // sheet with y up: the same directions as on screen
+            "diagonal" => &[(135.0, 1.5)],
+            "back_diagonal" => &[(45.0, 2.1)],
+            "cross" => &[(45.0, 2.5), (135.0, 2.5)],
+            "dots" => {
+                for s in hatch_rings(rs, 0.0, DOTS_STEP) {
+                    for d in dashed(s[0], s[1], &DOTS_DASH) {
+                        pen.line(d.to_vec(), false, weight, HATCH);
+                    }
+                }
+                return;
+            }
             _ => return,
         };
         for (deg, step) in lines {
             for s in hatch_rings(rs, *deg, *step) {
                 pen.line(s.to_vec(), false, weight, HATCH);
-            }
-        }
-        if let Some(step) = dots {
-            let dash = [DOTS_DASH[0], step - DOTS_DASH[0]];
-            for s in hatch_rings(rs, 0.0, step) {
-                for d in dashed(s[0], s[1], &dash) {
-                    pen.line(d.to_vec(), false, weight, HATCH);
-                }
             }
         }
     }
