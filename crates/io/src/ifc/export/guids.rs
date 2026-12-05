@@ -789,7 +789,7 @@ mod tests {
         let (w, lv, t) = (
             one("SELECT max(id) FROM wall"),
             one("SELECT min(id) FROM level"),
-            one("SELECT wall_type FROM wall ORDER BY id DESC LIMIT 1"),
+            one("SELECT wtype FROM wall ORDER BY id DESC LIMIT 1"),
         );
         assert!(export_ifc(&m).unwrap().contains(&format!("IFCWALL('{WALL}'")));
         m.delete_wall(w).unwrap();

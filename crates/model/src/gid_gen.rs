@@ -2,9 +2,10 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Generations of element ids. Ids have no AUTOINCREMENT, so SQLite gives the id of a deleted
 //! last row to the next new row; an IFC GlobalId derived from the id alone would then pass to an
-//! element that is not the deleted one. A row created under an id used before takes the next
-//! generation (`gid_gen.gen`), which the exporter mixes into the GlobalId. The counter moves in
-//! the operation's own entry, so undo restores it exactly.
+//! element that is not the deleted one. A row created under an id an earlier operation left
+//! empty takes the next generation (`gid_gen.gen`), which the exporter mixes into the GlobalId;
+//! a delete and insert within one operation is a rewrite of the same element. The counter moves
+//! in the operation's own entry, so undo restores it exactly.
 
 use std::collections::BTreeMap;
 
@@ -13,7 +14,8 @@ use rusqlite::{params, types::Value, Connection, OptionalExtension};
 use crate::ops::Inv;
 use crate::Error;
 
-/// `top`: the highest generation ever given under the id; `gen`: that of the current row;
+/// `top`: the highest generation ever given under the id; `gen`: that of the current row, -1
+/// while no row holds the id;
 /// `ext_upto`: `ext_ref` rows of the id up to this rowid name an earlier element, not this one.
 pub(crate) const TABLE: &str = "CREATE TABLE IF NOT EXISTS gid_gen(tbl TEXT NOT NULL, \
     id INTEGER NOT NULL, gen INTEGER NOT NULL, top INTEGER NOT NULL, \
@@ -38,8 +40,8 @@ fn alive(db: &Connection, t: &str, id: i64) -> Result<bool, Error> {
 }
 
 /// After an operation, by the row journal (`ddc_dirty`, before `phases::settle` empties it):
-/// a deleted row's id is remembered; a row new under a remembered id (or one deleted in the same
-/// operation) takes the next generation.
+/// an id the operation leaves empty is marked vacant; a row new under a vacant id takes the next
+/// generation.
 pub(crate) fn settle(db: &Connection, mut inv: Inv) -> Result<Inv, Error> {
     // (deleted, the current row was inserted as a new one)
     let mut fate: BTreeMap<(String, i64), (bool, bool)> = BTreeMap::new();
@@ -89,24 +91,26 @@ pub(crate) fn settle(db: &Connection, mut inv: Inv) -> Result<Inv, Error> {
             inv.sql("DELETE FROM gid_gen WHERE tbl=?1 AND id=?2", key.clone())
                 .restore_where(db, "gid_gen", "tbl=?1 AND id=?2", &key)
         };
-        if new && alive(db, &t, id)? {
-            // a brand-new id that never held a row keeps generation 0
-            let top = match have {
-                Some((_, top)) => top,
-                None if deleted => 0,
-                None => continue,
-            };
-            inv = back(inv)?;
-            db.prepare_cached(
-                "INSERT INTO gid_gen(tbl, id, gen, top, ext_upto) VALUES (?1,?2,?3,?3,?4) \
-                 ON CONFLICT(tbl, id) DO UPDATE SET gen=excluded.gen, top=excluded.top, \
-                 ext_upto=excluded.ext_upto",
-            )?
-            .execute(params![t, id, top + 1, ext_upto(db, &t, id)?])?;
-        } else if deleted && have.is_none() && !alive(db, &t, id)? {
-            inv = back(inv)?;
-            db.prepare_cached("INSERT INTO gid_gen(tbl, id, gen, top) VALUES (?1,?2,0,0)")?
-                .execute(params![t, id])?;
+        let live = alive(db, &t, id)?;
+        match have {
+            Some((-1, top)) if new && live => {
+                inv = back(inv)?;
+                db.prepare_cached(
+                    "UPDATE gid_gen SET gen=?3, top=?3, ext_upto=?4 WHERE tbl=?1 AND id=?2",
+                )?
+                .execute(params![t, id, top + 1, ext_upto(db, &t, id)?])?;
+            }
+            Some((g, _)) if g >= 0 && deleted && !live => {
+                inv = back(inv)?;
+                db.prepare_cached("UPDATE gid_gen SET gen=-1 WHERE tbl=?1 AND id=?2")?
+                    .execute(params![t, id])?;
+            }
+            None if deleted && !live => {
+                inv = back(inv)?;
+                db.prepare_cached("INSERT INTO gid_gen(tbl, id, gen, top) VALUES (?1,?2,-1,0)")?
+                    .execute(params![t, id])?;
+            }
+            _ => {}
         }
     }
     Ok(inv)
@@ -149,7 +153,7 @@ mod tests {
         let w = wall(&mut m, lv, t, 0.0);
         assert_eq!(gen(&m, w), None, "a fresh id has generation 0 and no row");
         m.delete_wall(w).unwrap();
-        assert_eq!(gen(&m, w), Some((0, 0)));
+        assert_eq!(gen(&m, w), Some((-1, 0)));
         m.undo().unwrap();
         assert_eq!(gen(&m, w), None, "undo of the delete: the same element, no trace");
         m.delete_wall(w).unwrap();
@@ -157,10 +161,11 @@ mod tests {
         assert_eq!(again, w, "SQLite reuses the id of the deleted last row");
         assert_eq!(gen(&m, w), Some((1, 1)));
         m.undo().unwrap();
-        assert_eq!(gen(&m, w), Some((0, 0)));
+        assert_eq!(gen(&m, w), Some((-1, 0)));
         let again = wall(&mut m, lv, t, 10.0);
         assert_eq!((again, gen(&m, w)), (w, Some((1, 1))));
         m.delete_wall(again).unwrap();
+        assert_eq!(gen(&m, w), Some((-1, 1)));
         let third = wall(&mut m, lv, t, 20.0);
         assert_eq!((third, gen(&m, w)), (w, Some((2, 2))));
     }
