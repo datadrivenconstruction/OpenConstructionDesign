@@ -950,6 +950,7 @@ pub(in crate::ifc) fn commit_with_ctl(
         lk.done("slab", k, id)?;
         sl.push(id);
     }
+    let mut room_ids = Vec::with_capacity(pl.rooms.len());
     for (k, r) in pl.rooms.iter().enumerate() {
         let id =
             match lk.existing("room", k)? {
@@ -969,7 +970,9 @@ pub(in crate::ifc) fn commit_with_ctl(
                 }
             };
         lk.done("room", k, id)?;
+        room_ids.push(id);
     }
+    zones(db, &mut lk, pl, &room_ids)?;
     for (k, g) in pl.grids.iter().enumerate() {
         let ex = lk.existing("grid", k)?;
         let old: Option<String> = match ex {
@@ -1101,6 +1104,14 @@ pub(in crate::ifc) fn commit_with_ctl(
                         db.last_insert_rowid()
                     }
                 };
+                // the system keeps its GlobalId in the next export
+                if super::super::step::is_global_id(&m.system_guid) {
+                    lk.seen.insert(m.system_guid.clone());
+                    db.execute(
+                        "INSERT OR REPLACE INTO ext_ref(source,guid,kind,ref) VALUES (?1,?2,'mep_system',?3)",
+                        params![lk.source, m.system_guid, s],
+                    )?;
+                }
                 systems.insert(&m.system, s);
                 s
             }
@@ -1526,6 +1537,41 @@ fn close_rooms(
         warnings.push(format!(
             "{closed} room(s) closed by separators along the space outline"
         ));
+    }
+    Ok(())
+}
+
+/// Zones of the imported rooms; a zone linked by an earlier import of the source is updated.
+fn zones(db: &Connection, lk: &mut Linker, pl: &Plan, room_ids: &[i64]) -> Result<(), Error> {
+    for z in &pl.zones {
+        let linked: Option<i64> = db
+            .query_row(
+                "SELECT e.ref FROM ext_ref e JOIN zone z ON z.id=e.ref WHERE e.source=?1 AND e.guid=?2 AND e.kind='zone'",
+                params![lk.source, z.guid],
+                |r| r.get(0),
+            )
+            .optional()?;
+        let id = match linked {
+            Some(id) => {
+                db.execute("UPDATE zone SET name=?2 WHERE id=?1", params![id, z.name])?;
+                db.execute("DELETE FROM zone_room WHERE zone=?1", [id])?;
+                id
+            }
+            None => {
+                db.execute("INSERT INTO zone(name) VALUES (?1)", [&z.name])?;
+                db.last_insert_rowid()
+            }
+        };
+        for r in z.rooms.iter().filter_map(|r| room_ids.get(*r)) {
+            db.execute("INSERT OR REPLACE INTO zone_room(room,zone) VALUES (?1,?2)", params![r, id])?;
+        }
+        if super::super::step::is_global_id(&z.guid) {
+            lk.seen.insert(z.guid.clone());
+            db.execute(
+                "INSERT OR REPLACE INTO ext_ref(source,guid,kind,ref) VALUES (?1,?2,'zone',?3)",
+                params![lk.source, z.guid, id],
+            )?;
+        }
     }
     Ok(())
 }
