@@ -1,0 +1,14 @@
+{
+ "click.pick.top": "Yuqori",
+ "click.pick.join_a": "Boshi",
+ "click.pick.join_b": "Oxiri",
+ "click.tip.top": "Tanlangan barcha {n} ta elementning yuqorisi nimaga bog'langan: o'z balandligi, yuqori sath yoki tom. Bitta bekor qilish qadami.",
+ "click.tip.join_a": "Tanlangan barcha {n} ta elementning boshi keyingi devorga qanday ulanadi. Bitta bekor qilish qadami.",
+ "click.tip.join_b": "Tanlangan barcha {n} ta elementning oxiri keyingi devorga qanday ulanadi. Bitta bekor qilish qadami.",
+ "click.top.none": "O'z balandligi",
+ "click.top.roof": "Tom {n}",
+ "click.join.butt": "Uchma-uch",
+ "click.join.miter": "Qiya",
+ "click.join.square": "To'g'ri burchak",
+ "click.join.none": "Ulanmagan"
+}

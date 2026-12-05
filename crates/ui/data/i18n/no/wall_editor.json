@@ -1,0 +1,14 @@
+{
+ "click.pick.top": "Topp",
+ "click.pick.join_a": "Start",
+ "click.pick.join_b": "Slutt",
+ "click.tip.top": "Hva toppen av alle {n} valgte festes til: egen høyde, et nivå over eller et tak. Ett angresteg.",
+ "click.tip.join_a": "Hvordan starten av alle {n} valgte møter neste vegg. Ett angresteg.",
+ "click.tip.join_b": "Hvordan slutten av alle {n} valgte møter neste vegg. Ett angresteg.",
+ "click.top.none": "Egen høyde",
+ "click.top.roof": "Tak {n}",
+ "click.join.butt": "Butt",
+ "click.join.miter": "Gjæring",
+ "click.join.square": "Rett",
+ "click.join.none": "Ikke koblet"
+}
