@@ -581,6 +581,7 @@ pub fn view_ctx(app: &EditorApp, with_selection: bool) -> ViewCtx {
             vec![]
         },
         bounds: None,
+        project: app.ed.project.path().map(std::path::Path::to_path_buf),
         ..ViewCtx::default()
     }
 }

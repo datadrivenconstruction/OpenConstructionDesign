@@ -803,6 +803,7 @@ fn start_save(a: &mut EditorApp, target: Option<PathBuf>) -> bool {
         return match r {
             Ok(()) => {
                 save_thumb(&target, &lines, logo.as_ref());
+                crate::collab::versions_win::after_save(&target);
                 finish_save(a, &target, lock, mark);
                 true
             }
@@ -825,6 +826,7 @@ fn start_save(a: &mut EditorApp, target: Option<PathBuf>) -> bool {
         })?;
         crate::drawing::store::check_file(&to, want, &missing)?;
         save_thumb(&to, &lines, logo.as_ref());
+        crate::collab::versions_win::after_save(&to);
         Ok(())
     });
     a.project_ui.job = Some(Running::Save(SaveJob {
@@ -1938,6 +1940,28 @@ mod tests {
         assert!(start_save(a, Some(p.clone())));
         wait_for_job(a);
         p
+    }
+
+    /// Each save that changed the project keeps a version beside it; a save of the same content
+    /// keeps none.
+    #[test]
+    fn a_save_keeps_a_version_and_an_unchanged_save_none() {
+        let (mut a, d) = app("versions");
+        let p = saved_project(&mut a, &d, "project.ddc");
+        let one = ddc_model::versions::list(&p).unwrap();
+        assert_eq!(one.len(), 1, "the first save is kept");
+        assert!(one[0].path.starts_with(d.join(ddc_model::versions::BACKUP_DIR)));
+        assert!(start_save(&mut a, Some(p.clone())));
+        wait_for_job(&mut a);
+        assert_eq!(ddc_model::versions::list(&p).unwrap(), one, "same content: no second version");
+        add_level(&mut a, "mine", 3.0);
+        assert!(start_save(&mut a, None));
+        wait_for_job(&mut a);
+        let two = ddc_model::versions::list(&p).unwrap();
+        assert_eq!(two.len(), 2, "{two:?}");
+        assert_eq!(two[1], one[0]);
+        assert_eq!(two[0].hash, Some(ddc_model::versions::file_hash(&p).unwrap()));
+        let _ = std::fs::remove_dir_all(d);
     }
 
     #[test]

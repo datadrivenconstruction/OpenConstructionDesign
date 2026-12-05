@@ -1192,6 +1192,26 @@ fn measure_eval() -> Schema {
     ])
 }
 
+const LIST_VERSIONS_HELP: &str = "Versions of the project file that its saves kept (newest first): id, time, size in bytes and element counts by table. A save that changed nothing keeps none; older ones are thinned to one a day. When versions cannot be kept, cannot_keep says why.";
+const COMPARE_VERSIONS_HELP: &str = "Compare two kept versions, or one with the open model: changes from `from` to `to` (omit `to` for the open model), as counts by table and the changed elements with their changed fields. Reading only.";
+const RESTORE_VERSION_HELP: &str = "Ask the person to restore a kept version: the Version history window opens with the question. Nothing changes until they confirm; the current file is then kept as a version first, so restoring that one undoes it.";
+/// Version ids are the times they were kept, in ms since 1970.
+const VERSION_ID_MAX: i64 = 9_999_999_999_999;
+
+fn compare_versions() -> Schema {
+    obj(vec![
+        ("from", desc("Id of the older version, from list_versions", int_range(0, VERSION_ID_MAX))),
+        (
+            "to",
+            opt(desc("Id of the newer version; omit it to compare with the open model", int_range(0, VERSION_ID_MAX))),
+        ),
+    ])
+}
+
+fn restore_version() -> Schema {
+    obj(vec![("id", desc("Id of the version to restore, from list_versions", int_range(0, VERSION_ID_MAX)))])
+}
+
 fn measure() -> Schema {
     let r = || {
         let any = one_of(vec![str_(), arr_max(num(), 3)]);
@@ -2327,6 +2347,9 @@ static CATALOG: &[ToolSpec] = &[
     read(MEASURE, MEASURE_HELP, measure),
     read(MEASURE_LIST, MEASURE_LIST_HELP, no_args),
     read(MEASURE_EVAL, MEASURE_EVAL_HELP, measure_eval),
+    read("list_versions", LIST_VERSIONS_HELP, no_args),
+    read("compare_versions", COMPARE_VERSIONS_HELP, compare_versions),
+    read("restore_version", RESTORE_VERSION_HELP, restore_version).as_kind(Kind::View),
     read(SCOPE_GET, SCOPE_GET_HELP, scope_get),
     read(GET_REFERENCE, GET_REFERENCE_HELP, no_args),
     read(ATTACHMENTS_LIST, ATTACHMENTS_LIST_HELP, no_args),
@@ -2892,6 +2915,9 @@ mod tests {
             "measure",
             "measure_list",
             "measure_eval",
+            "list_versions",
+            "compare_versions",
+            "restore_version",
             "scope_get",
             "get_reference",
             "attachments_list",
@@ -3405,8 +3431,8 @@ mod tests {
         let reads = catalog().iter().filter(|s| s.access == Access::Read).count();
         let names: HashSet<_> = catalog().iter().map(|s| s.name).collect();
         assert_eq!(names.len(), catalog().len(), "duplicate tool name");
-        assert_eq!((reads, catalog().len() - reads), (64, 76));
-        assert_eq!(catalog().len(), 140);
+        assert_eq!((reads, catalog().len() - reads), (67, 76));
+        assert_eq!(catalog().len(), 143);
     }
 
     #[test]

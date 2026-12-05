@@ -200,6 +200,8 @@ struct Shown {
     source: PathBuf,
     /// Label of a revision package.
     label: Option<String>,
+    /// Two kept versions: `source` (newer) against this one; the open model is not involved.
+    pair: Option<PathBuf>,
     diff: VersionDiff,
     pick: Option<usize>,
     all: bool,
@@ -219,12 +221,16 @@ struct Shown {
 pub struct DiffWin {
     stage: Stage,
     pending: Option<PathBuf>,
+    /// Two kept versions to compare: (newer, older).
+    pending_pair: Option<(PathBuf, PathBuf)>,
+    /// The older version of the pair being compared.
+    pair: Option<PathBuf>,
 }
 
 pub(super) fn probe(w: &DiffWin) -> super::WinProbe {
     use super::WinProbe as P;
     match &w.stage {
-        Stage::Closed if w.pending.is_some() => P::Working,
+        Stage::Closed if w.pending.is_some() || w.pending_pair.is_some() => P::Working,
         Stage::Closed => P::Closed,
         Stage::Working(..) => P::Working,
         Stage::Failed(m) => P::Refused(m.clone()),
@@ -244,7 +250,31 @@ pub fn start(a: &mut EditorApp) {
     }
 }
 
+/// A kept version against the open model, or (`older`) against another kept version.
+pub(super) fn ask_version(w: &mut DiffWin, newer: PathBuf, older: Option<PathBuf>) {
+    match older {
+        Some(o) => w.pending_pair = Some((newer, o)),
+        None => w.pending = Some(newer),
+    }
+}
+
+fn begin_pair(w: &mut DiffWin, newer: PathBuf, older: PathBuf) {
+    let work = work_dir("cmp");
+    let dir = work.clone();
+    let (n, o) = (newer.clone(), older.clone());
+    let job = Job::spawn(work, move |c| {
+        if c.is_set() {
+            return None;
+        }
+        let d = ddc_model::compare_versions(&n, &o, &dir);
+        Some(d.map(|d| (d, None, None)).map_err(|e| e.to_string()))
+    });
+    w.stage = Stage::Working(newer, job);
+    w.pair = Some(older);
+}
+
 fn begin(w: &mut DiffWin, a: &EditorApp, path: PathBuf) {
+    w.pair = None;
     let model = a.ed.model.db_path();
     let source = path.clone();
     let work = work_dir("cmp");
@@ -307,23 +337,31 @@ fn poll(w: &mut DiffWin, a: &EditorApp, ctx: &egui::Context) {
         Polled::Lost => Err(crate::jobs::internal_error()),
     };
     let source = path.clone();
+    let pair = w.pair.take();
     w.stage = match got {
-        Ok((diff, None, label)) => shown(a, source, label, diff),
+        Ok((diff, None, label)) => shown(a, source, label, diff, pair),
         // in-memory model: compare on its own connection
         Ok((_, Some(copy), label)) => match a.ed.model.compare_version(&copy) {
-            Ok(d) => shown(a, source, label, d),
+            Ok(d) => shown(a, source, label, d, None),
             Err(e) => Stage::Failed(a.sh.cat.tf("diff.failed", &[("e", &e.to_string())])),
         },
         Err(e) => Stage::Failed(a.sh.cat.tf("diff.failed", &[("e", &e)])),
     };
 }
 
-fn shown(a: &EditorApp, source: PathBuf, label: Option<String>, diff: VersionDiff) -> Stage {
+fn shown(
+    a: &EditorApp,
+    source: PathBuf,
+    label: Option<String>,
+    diff: VersionDiff,
+    pair: Option<PathBuf>,
+) -> Stage {
     let filter = Filter::default();
     let visible = visible(&diff, &filter);
     Stage::Ready(Box::new(Shown {
         source,
         label,
+        pair,
         diff,
         pick: None,
         all: false,
@@ -608,7 +646,16 @@ fn change_table(ui: &mut egui::Ui, a: &EditorApp, e: &ElementDiff) {
 fn body(ui: &mut egui::Ui, a: &EditorApp, s: &mut Shown) -> Acts {
     let c = &a.sh.cat;
     let mut acts = Acts::default();
-    elided(ui, &s.source.display().to_string());
+    match &s.pair {
+        Some(older) => {
+            let at = |p: &Path| {
+                ddc_model::versions::kept_at(p).map_or_else(|| file_label(p), super::versions_win::time_text)
+            };
+            let (n, o) = (at(&s.source), at(older));
+            elided(ui, &c.tf("versions.pair", &[("newer", n.as_str()), ("older", o.as_str())]));
+        }
+        None => elided(ui, &s.source.display().to_string()),
+    }
     if let Some(l) = &s.label {
         ui.label(c.tf("collab_diff.diff.revision", &[("label", l)]));
     }
@@ -619,6 +666,10 @@ fn body(ui: &mut egui::Ui, a: &EditorApp, s: &mut Shown) -> Acts {
     ui.horizontal_wrapped(|ui| {
         ui.label(c.tf("diff.total", &[("n", &s.diff.total.to_string())]));
         acts.remark |= ui.checkbox(&mut s.all, c.t("diff.highlight_all")).changed();
+        // two saved versions: the open model holds neither, so nothing is tinted in it
+        if s.pair.is_some() {
+            return;
+        }
         let th = &a.sh.theme;
         let t = ddc_ui::widgets::checkbox(ui, th, &mut s.tint, &c.t("collab_diff.diff.tint")).changed();
         let o = ddc_ui::widgets::checkbox(ui, th, &mut s.only, &c.t("collab_diff.diff.only")).changed();
@@ -692,6 +743,9 @@ pub fn frame(w: &mut DiffWin, a: &mut EditorApp, ctx: &egui::Context) {
     if let Some(p) = w.pending.take() {
         begin(w, a, p);
     }
+    if let Some((n, o)) = w.pending_pair.take() {
+        begin_pair(w, n, o);
+    }
     poll(w, a, ctx);
     let title = a.sh.cat.t("diff.title");
     let id = egui::Id::new("ddc_diff");
@@ -742,7 +796,7 @@ pub fn frame(w: &mut DiffWin, a: &mut EditorApp, ctx: &egui::Context) {
             s.pick = Some(i);
             remark = true;
             if let Some(e) = s.diff.elements.get(i).cloned() {
-                if e.kind != DiffKind::ThereOnly {
+                if e.kind != DiffKind::ThereOnly && s.pair.is_none() {
                     select(a, &e.table, e.id);
                 }
                 if let Some(sp) = &e.spot {
@@ -807,7 +861,7 @@ mod tests {
         });
         let mut w = DiffWin {
             stage: Stage::Working(other, job),
-            pending: None,
+            ..DiffWin::default()
         };
         let mut job = cancel_work(&mut w).expect("was working");
         assert!(matches!(w.stage, Stage::Closed));

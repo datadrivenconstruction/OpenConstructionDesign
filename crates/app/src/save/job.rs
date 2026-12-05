@@ -30,8 +30,8 @@ pub const STAGES: &[&str] = &[
     "save.stage.replace",
 ];
 
-/// Folder beside the target that holds its backups.
-pub const BACKUP_DIR: &str = "_ddc_backup";
+/// Folder beside the target that holds its backups (and the version history of a project).
+pub const BACKUP_DIR: &str = ddc_model::versions::BACKUP_DIR;
 
 /// A temp file of another process is left alone unless it is this old (seconds).
 const STALE_AFTER: u64 = 3600;

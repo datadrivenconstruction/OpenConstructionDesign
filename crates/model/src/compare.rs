@@ -21,15 +21,44 @@ fn path_text(p: &Path) -> Result<&str, Error> {
         .ok_or_else(|| Error::Invalid("non-UTF-8 path".into()))
 }
 
+/// Derived tables: rebuilt from the rest, never counted or compared.
+const NOT_COUNTED: [&str; 6] = ["mesh_proto", "mesh_geo", "param_lock", "calc_run", "calc_blob", "value_src"];
+
+/// Rows of each table with an `id` column in the project file `path` (derived and empty tables
+/// left out), by table name. Read only.
+pub fn table_rows(path: &Path) -> Result<Vec<(String, u64)>, Error> {
+    let db = Connection::open_with_flags(path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+    let names: Vec<String> = db
+        .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name")?
+        .query_map([], |r| r.get(0))?
+        .collect::<Result<_, _>>()?;
+    let mut out = vec![];
+    for t in names.into_iter().filter(|t| !NOT_COUNTED.contains(&t.as_str())) {
+        let id: i64 = db.query_row(
+            "SELECT count(*) FROM pragma_table_info(?1) WHERE name='id'",
+            [&t],
+            |r| r.get(0),
+        )?;
+        if id == 0 {
+            continue;
+        }
+        let n: i64 = db.query_row(&format!("SELECT count(*) FROM {}", q(&t)), [], |r| r.get(0))?;
+        if n > 0 {
+            out.push((t, n as u64));
+        }
+    }
+    Ok(out)
+}
+
 pub(crate) fn table_counts(db: &Connection, snap: &Path) -> Result<Vec<TableDiff>, Error> {
     db.execute("ATTACH DATABASE ?1 AS snap", [path_text(snap)?])?;
     let res = (|| -> Result<Vec<TableDiff>, Error> {
-        let mut st = db.prepare(
+        let derived = NOT_COUNTED.map(|t| format!("'{t}'")).join(", ");
+        let mut st = db.prepare(&format!(
             "SELECT m.name FROM main.sqlite_master m JOIN snap.sqlite_master s \
              ON s.name=m.name AND s.type='table' WHERE m.type='table' \
-             AND m.name NOT LIKE 'sqlite_%' AND m.name NOT IN ('mesh_proto', 'mesh_geo', \
-             'param_lock', 'calc_run', 'calc_blob', 'value_src') ORDER BY m.name",
-        )?;
+             AND m.name NOT LIKE 'sqlite_%' AND m.name NOT IN ({derived}) ORDER BY m.name"
+        ))?;
         let names: Vec<String> = st.query_map([], |r| r.get(0))?.collect::<Result<_, _>>()?;
         let mut out = vec![];
         for t in names {
@@ -356,6 +385,17 @@ fn diff_on(db: &Connection, copy: &Path) -> Result<VersionDiff, Error> {
     Ok(d)
 }
 
+/// Differences of the project file `newer` from the project file `older`: `newer` stands where
+/// the open model stands in [`compare_file`] (added = only in `newer`). Both are only read; the
+/// migrated copies go to `work`.
+pub fn compare_versions(newer: &Path, older: &Path, work: &Path) -> Result<VersionDiff, Error> {
+    std::fs::create_dir_all(work)?;
+    let here = work.join("newer.ddc");
+    drop(Model::open_snapshot(newer, &here)?);
+    let copy = prepare_compare(older, work)?;
+    compare_file(path_text(&here)?, &copy)
+}
+
 /// Comparison on a separate connection to the model file (for a background thread).
 pub fn compare_file(model_path: &str, copy: &Path) -> Result<VersionDiff, Error> {
     let db = Connection::open(model_path)?;
@@ -374,35 +414,40 @@ impl Model {
     /// identity and import bookkeeping there are left out ([`content_meta_key`]).
     /// Equal hashes mean byte-for-byte equal content.
     pub fn content_hash(&self) -> Result<u64, Error> {
-        let s = tables::load(&self.db, &[])?;
-        let names = s
-            .tables
-            .iter()
-            .map(|t| t.name.as_str())
-            .chain(s.children.iter().map(|c| c.spec.table))
-            .chain(["merge_peer", "merge_map", "view_phase", "view_option", "calc_settings"]);
-        let mut h = crate::source::fnv(b"");
-        for n in names {
-            let mut st = self.db.prepare(&format!("SELECT rowid, * FROM {} ORDER BY rowid", q(n)))?;
-            let width = st.column_count();
-            let mut rows = st.query([])?;
-            while let Some(r) = rows.next()? {
-                let mut text = format!("{h}|{n}");
-                for i in 0..width {
-                    let v: rusqlite::types::Value = r.get(i)?;
-                    text += &format!("|{v:?}");
-                }
-                h = crate::source::fnv(text.as_bytes());
-            }
-        }
-        // by key, not rowid: an INSERT OR REPLACE of a view key moves the rowids of the rest
-        for (k, v) in crate::changes::user_meta(&self.db, "main")? {
-            if content_meta_key(&k) {
-                h = crate::source::fnv(format!("{h}|meta|{k}|{v:?}").as_bytes());
-            }
-        }
-        Ok(h)
+        content_hash_db(&self.db)
     }
+}
+
+/// [`Model::content_hash`] on any connection, such as a project file opened read only.
+pub(crate) fn content_hash_db(db: &Connection) -> Result<u64, Error> {
+    let s = tables::load(db, &[])?;
+    let names = s
+        .tables
+        .iter()
+        .map(|t| t.name.as_str())
+        .chain(s.children.iter().map(|c| c.spec.table))
+        .chain(["merge_peer", "merge_map", "view_phase", "view_option", "calc_settings"]);
+    let mut h = crate::source::fnv(b"");
+    for n in names {
+        let mut st = db.prepare(&format!("SELECT rowid, * FROM {} ORDER BY rowid", q(n)))?;
+        let width = st.column_count();
+        let mut rows = st.query([])?;
+        while let Some(r) = rows.next()? {
+            let mut text = format!("{h}|{n}");
+            for i in 0..width {
+                let v: rusqlite::types::Value = r.get(i)?;
+                text += &format!("|{v:?}");
+            }
+            h = crate::source::fnv(text.as_bytes());
+        }
+    }
+    // by key, not rowid: an INSERT OR REPLACE of a view key moves the rowids of the rest
+    for (k, v) in crate::changes::user_meta(db, "main")? {
+        if content_meta_key(&k) {
+            h = crate::source::fnv(format!("{h}|meta|{k}|{v:?}").as_bytes());
+        }
+    }
+    Ok(h)
 }
 
 /// A `meta` key whose value is project content. Not content: view state (`view:`, `pref:`,

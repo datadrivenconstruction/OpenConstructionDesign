@@ -1,0 +1,16 @@
+[
+ {
+  "id": "file.versions",
+  "dialog": true,
+  "icon": "history",
+  "mnemonic": null,
+  "shortcuts": [],
+  "tab": "data",
+  "surfaces": [
+   "R"
+  ],
+  "stage": "M3",
+  "group": "check",
+  "priority": 3
+ }
+]

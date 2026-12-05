@@ -233,6 +233,7 @@ edit.flip_hand | P C A | opening | 1 | once | run |
 edit.flip_facing | P C A | opening | 1 | once | run |
 data.merge_file | P R | - | 0 | once | run |
 data.compare_version | P R | - | 0 | once | run |
+file.versions | P R | - | 0 | once | run |
 mgr.design_options | P R | - | ? | ? | todo |
 mass.extrude | P R M | - | ? | ? | todo |
 mass.revolve | P R M | - | ? | ? | todo |

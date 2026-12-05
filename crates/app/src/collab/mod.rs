@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! Collaboration: merging with a colleague's file, version comparison, project options.
+//! Collaboration: merging with a colleague's file, version comparison, version history,
+//! project options.
 //! The logic is in `ddc_model` (`merge`, `compare`, `options`); this module holds windows, background jobs and display.
 
 pub mod diff_view;
 mod job;
 mod merge_win;
 pub(crate) mod options_win;
+pub(crate) mod versions_win;
 mod workdir;
 
 use std::collections::HashSet;
@@ -25,12 +27,14 @@ pub struct State {
     merge: merge_win::MergeWin,
     diff: diff_view::DiffWin,
     options: options_win::OptionsWin,
+    versions: versions_win::VersionsWin,
 }
 
 pub fn register(a: &mut EditorApp) {
     a.register_command("data.merge_file", merge_win::start);
     a.register_command("data.compare_version", diff_view::start);
     a.register_command("mgr.design_options", options_win::open);
+    a.register_command("file.versions", versions_win::start);
 }
 
 /// What a collab window shows right now (read-only view for e2e runs).
@@ -52,6 +56,7 @@ pub fn probe(a: &EditorApp) -> (WinProbe, WinProbe) {
 pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
     let mut st = std::mem::take(&mut a.collab);
     merge_win::frame(&mut st.merge, a, ctx);
+    versions_win::frame(&mut st.versions, &mut st.diff, a, ctx);
     diff_view::frame(&mut st.diff, a, ctx);
     options_win::frame(&mut st.options, a, ctx);
     a.collab = st;

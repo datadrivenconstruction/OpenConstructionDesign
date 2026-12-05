@@ -90,6 +90,8 @@ pub enum ViewCmd {
     /// A result card's Select: the selection only.
     Select(Arc<Vec<Key>>),
     Reset,
+    /// Opens Version history with the question to restore this kept version.
+    AskRestore(std::path::PathBuf),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

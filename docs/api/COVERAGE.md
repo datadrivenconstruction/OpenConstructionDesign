@@ -3,14 +3,14 @@
 Generated from `crates/ai/data/ui_coverage.tsv` by `crates/ai/tests/ui_coverage.rs`;
 edit the table, then run that test with `DDC_BLESS_COVERAGE=1`.
 
-580 commands: 131 with an API tool, 318 UI-only, 131 model edits without an API form yet.
+581 commands: 131 with an API tool, 319 UI-only, 131 model edits without an API form yet.
 
 | Kind | Meaning | Commands |
 |---|---|---|
 | api | an API tool does the same | 131 |
 | view | UI-only: changes the view or the display, not the model | 109 |
 | nav | UI-only: moves around the project: views, levels, tabs | 36 |
-| dialog | UI-only: opens a window; its edits are their own commands | 85 |
+| dialog | UI-only: opens a window; its edits are their own commands | 86 |
 | select | UI-only: changes the selection, which the API names by reference instead | 14 |
 | file | UI-only: opens, saves or exchanges files on the person's disk | 25 |
 | session | UI-only: drives the editor session: tool state, undo, chat, panels | 46 |
@@ -238,6 +238,7 @@ edit the table, then run that test with `DDC_BLESS_COVERAGE=1`.
 | `file.save_copy` | file |  | save copy |
 | `file.save_ifc` | api | `export_ifc` | export IFC |
 | `file.save_ifc_as` | api | `export_ifc` | export IFC as |
+| `file.versions` | dialog |  | opens version history |
 | `gen.rules` | dialog |  | opens generation rules window; edits go through rule tools |
 | `help.check_update` | session |  | check for update |
 | `help.licenses` | session |  | licenses window |

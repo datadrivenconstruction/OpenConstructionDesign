@@ -7642,3 +7642,48 @@ fn app_in_seeds_names_in_its_own_language() {
     assert!(names.iter().any(|n| n == "Masonry 200"), "{names:?}");
     crate::set_ui_lang(Lang::En);
 }
+
+/// Version history of a long-named project with two kept versions, then its restore question.
+fn versions_window(lang: Lang) {
+    own_folder();
+    let d = std::env::temp_dir().join(format!("ddc_layout_versions_{}_{}", lang.code(), std::process::id()));
+    let _ = std::fs::remove_dir_all(&d);
+    std::fs::create_dir_all(&d).unwrap();
+    let p = d.join("Residential block phase 2, option with the longer roof and the garage.ddc");
+    let mut m = ddc_model::Model::open(":memory:").unwrap();
+    m.add_level("L1", 0.0).unwrap();
+    let keep = ddc_model::versions::Keep::default();
+    m.save_project_to(&p, &mut |_, _| Ok(())).unwrap();
+    ddc_model::versions::record(&p, 1_800_000_000_000, &keep).unwrap();
+    m.add_level("L2", 3.0).unwrap();
+    m.save_project_to(&p, &mut |_, _| Ok(())).unwrap();
+    let newest = ddc_model::versions::record(&p, 1_800_000_100_000, &keep).unwrap().added.unwrap();
+    let mut app = app_in(lang);
+    app.ed.open_project(&p).unwrap();
+    crate::collab::versions_win::start(&mut app);
+    crate::collab::versions_win::load_now(&mut app);
+    let tag = "collab.versions";
+    let list = crate::with_test_locale(lang, || {
+        probe_id(egui::Id::new("ddc_versions"), |ctx| crate::collab::frame(&mut app, ctx))
+    });
+    assert_contract(&format!("{tag} {lang:?}"), &list, false);
+    let when = crate::collab::versions_win::time_text(newest.at_ms);
+    if !lang.is_rtl() {
+        assert!(list.text.iter().any(|t| t.contains(&when)), "{tag}: no {when} in {:?}", list.text);
+    }
+    crate::collab::versions_win::ask_restore(&mut app, newest.path.clone());
+    let tag = "collab.versions.confirm";
+    let ask = crate::with_test_locale(lang, || {
+        probe_id(egui::Id::new("ddc_versions_confirm"), |ctx| crate::collab::frame(&mut app, ctx))
+    });
+    assert_contract(&format!("{tag} {lang:?}"), &ask, false);
+    drop(app);
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+en_ru!(versions_window, versions_window_en, versions_window_ru);
+
+#[test]
+fn versions_window_ar() {
+    versions_window(Lang::Ar);
+}

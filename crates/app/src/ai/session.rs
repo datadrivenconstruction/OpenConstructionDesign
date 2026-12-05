@@ -102,6 +102,8 @@ pub struct ViewCtx {
     /// Chips the person took out of the context: the note of the turn leaves them out.
     pub hide_view: bool,
     pub hide_level: bool,
+    /// The saved project file, for the version history tools; never part of the prompt.
+    pub project: Option<PathBuf>,
 }
 
 /// `Done`: the project lives in memory, so the UI already made the copy with `snapshot_to`.
@@ -484,6 +486,7 @@ fn handler(name: &str) -> Option<Handler> {
         .chain(super::fam_tools::HANDLERS.iter())
         .chain(super::plant_tools::HANDLERS.iter())
         .chain(super::station_tool::HANDLERS.iter())
+        .chain(super::version_tools::HANDLERS.iter())
         .find(|h| h.0 == name)
         .map(|h| h.1)
 }
