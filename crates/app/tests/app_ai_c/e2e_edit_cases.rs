@@ -660,7 +660,12 @@ fn ten_thousand_walls_of_one_level_are_deleted_in_one_undo_step() {
     let mut ed = many_walls(10_000);
     let upper = add_level(&mut ed, "Upper", 3.0);
     let kept = add_wall(&mut ed, upper, (0.0, 0.0), (5.0, 0.0));
-    ok(&mut ed, vec![("delete_elements", json!({"title": "Clear", "target": {"filter": "category=wall level=1"}}))]);
+    let (mut ss, res) = turn_of(&mut ed, vec![("delete_elements", json!({"title": "Clear", "target": {"filter": "category=wall level=1"}}))]);
+    assert!(!res[0].1, "{}", res[0].0);
+    // a mass delete waits for the card's "Allow large", as the person would press it
+    ss.allow_large(true);
+    assert!(ss.wait_idle(&mut ed, WAIT));
+    apply_and_check(&mut ss, &mut ed);
     assert_eq!(count(&ed.model, "wall"), 1);
     assert_eq!(i(&ed, "SELECT id FROM wall"), kept);
 }
