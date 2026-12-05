@@ -80,6 +80,8 @@ mod test_ru;
 #[cfg(test)]
 mod measure_tests;
 #[cfg(test)]
+mod topics_remarks_tests;
+#[cfg(test)]
 mod ddcf_library_tests;
 mod annot_text;
 mod boundary_link;
