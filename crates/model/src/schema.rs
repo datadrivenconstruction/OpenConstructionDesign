@@ -103,12 +103,24 @@ use crate::Error;
 /// 58 - work wanted `scope_intent`/`scope_on`/`scope_fact`/`scope_place`, lasting type ids
 /// `scope_type_uid` (additive, `scope::migrate`).
 /// Steps added by parallel branches merge here; each additive migration checks presence rather than `found < N`.
+///
+/// Forward compatibility: `meta.min_reader` is the oldest format whose build may open and edit
+/// the file, a claim made for the format in `meta.min_reader_for`; a claim for another
+/// `schema_version` than the file's does not count (something changed the version without the
+/// rule). A build opens a newer file when `min_reader` is at most its own [`VERSION`]; it
+/// leaves tables and columns it does not know as they are and never lowers `schema_version`.
+/// So an additive step keeps [`MIN_READER`]: new tables, and new columns that are nullable or
+/// have a default. A step that renames, moves or reinterprets data, or adds a NOT NULL column
+/// without a default, raises [`MIN_READER`] to its own number. A newer build must accept rows
+/// an older build left in its tables (an element deleted by the older build may leave them).
 pub(crate) const STEPS: &[i64] = &[
     1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26,
     27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47,
     48, 49, 50, 51, 52, 53, 54, 56, 57, 58,
 ];
 pub(crate) const VERSION: i64 = max_step(STEPS);
+/// Oldest format allowed to open files of this build (`meta.min_reader`); see the rules above.
+pub(crate) const MIN_READER: i64 = 58;
 
 const fn max_step(s: &[i64]) -> i64 {
     let mut i = 0;
@@ -369,6 +381,28 @@ pub(crate) fn stored_version(db: &Connection) -> Result<Option<i64>, Error> {
         .optional()?)
 }
 
+/// `meta.min_reader` of the file when its claim was made for the file's own `schema_version`.
+pub(crate) fn stored_min_reader(db: &Connection) -> Result<Option<i64>, Error> {
+    if !has_table(db, "meta")? {
+        return Ok(None);
+    }
+    let key = |k: &str| -> Result<Option<i64>, Error> {
+        Ok(db
+            .query_row("SELECT CAST(value AS INTEGER) FROM meta WHERE key=?1", [k], |r| r.get(0))
+            .optional()?)
+    };
+    let (Some(min), Some(made_for)) = (key("min_reader")?, key("min_reader_for")?) else {
+        return Ok(None);
+    };
+    Ok((key("schema_version")? == Some(made_for)).then_some(min))
+}
+
+/// A file of a newer format that this build may still open: its `min_reader` is at most
+/// [`VERSION`]. Without the keys (files of builds before the rule) it may not.
+pub(crate) fn newer_but_readable(db: &Connection) -> Result<bool, Error> {
+    Ok(stored_min_reader(db)?.is_some_and(|r| (1..=VERSION).contains(&r)))
+}
+
 /// File version: from `meta`; a file without `meta` is 1 (journal without `inv`) or 2; an empty file is 0.
 pub(crate) fn detect(db: &Connection) -> Result<i64, Error> {
     if let Some(v) = stored_version(db)? {
@@ -389,7 +423,7 @@ pub(crate) fn detect(db: &Connection) -> Result<i64, Error> {
 /// `path` is the file on disk: before migrating from an old version, `<path>.bak-v<old>` is written.
 pub(crate) fn upgrade(db: &mut Connection, path: Option<&str>) -> Result<(), Error> {
     let found = detect(db)?;
-    if found > VERSION {
+    if found > VERSION && !newer_but_readable(db)? {
         return Err(Error::NewerVersion {
             found,
             supported: VERSION,
@@ -470,8 +504,16 @@ pub(crate) fn upgrade(db: &mut Connection, path: Option<&str>) -> Result<(), Err
         // no write when unchanged: a copy opened for a staged Add stays row for row its source
         "INSERT INTO meta(key, value) VALUES ('schema_version', ?1) \
          ON CONFLICT(key) DO UPDATE SET value=excluded.value WHERE value<>excluded.value",
-        [VERSION],
+        // a newer file keeps its version: this build only adds what it knows to it
+        [found.max(VERSION)],
     )?;
+    if found < VERSION {
+        // written with a migration or a new file only: a current file opened stays untouched
+        tx.execute(
+            "INSERT INTO meta(key, value) VALUES ('min_reader', ?1), ('min_reader_for', ?2)              ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+            [MIN_READER, VERSION],
+        )?;
+    }
     tx.commit()?;
     Ok(())
 }

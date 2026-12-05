@@ -406,10 +406,13 @@ impl Model {
 }
 
 /// A `meta` key whose value is project content. Not content: view state (`view:`, `pref:`,
-/// the current phase, the 3D view style), the random project identity, the schema version and
-/// the import bookkeeping of sources (`src_shared_*`, like the `src_*` tables).
+/// the current phase, the 3D view style), the random project identity, the format version and
+/// its oldest reader, the import bookkeeping of sources (`src_shared_*`, like the `src_*` tables).
 pub(crate) fn content_meta_key(k: &str) -> bool {
-    let state = matches!(k, "phase_current" | "project_uid" | "schema_version" | "view3d.style");
+    let state = matches!(
+        k,
+        "phase_current" | "project_uid" | "schema_version" | "min_reader" | "min_reader_for" | "view3d.style"
+    );
     !state && !k.starts_with("view:") && !k.starts_with("pref:") && !k.starts_with("src_shared_")
 }
 
