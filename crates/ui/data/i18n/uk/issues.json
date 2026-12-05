@@ -65,5 +65,14 @@
  "ai.issue.elements": "Пов’язаних елементів: {n}",
  "ai.issue.show": "Показати елементи",
  "ai.issue.save": "Створити питання",
- "ai.issue.saved": "Питання створено"
+ "ai.issue.saved": "Питання створено",
+ "issues.field.due": "Термін",
+ "issues.due.invalid": "Введіть дату у вигляді YYYY-MM-DD.",
+ "issues.overdue": "Прострочено",
+ "issues.issues.due": "Термін: {date}",
+ "issues.sort.label": "Сортувати за",
+ "issues.sort.modified": "Остання зміна",
+ "issues.filter.overdue": "Лише прострочені",
+ "issues.filter.anyone": "Будь-хто",
+ "tool.remark": "Зміна питання"
 }

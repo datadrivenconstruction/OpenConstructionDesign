@@ -65,5 +65,14 @@
  "ai.issue.elements": "Свързани елементи: {n}",
  "ai.issue.show": "Покажи елементите",
  "ai.issue.save": "Създай проблем",
- "ai.issue.saved": "Проблемът е създаден"
+ "ai.issue.saved": "Проблемът е създаден",
+ "issues.field.due": "Краен срок",
+ "issues.due.invalid": "Въведете дата във формат YYYY-MM-DD.",
+ "issues.overdue": "Просрочен",
+ "issues.issues.due": "Срок: {date}",
+ "issues.sort.label": "Сортиране по",
+ "issues.sort.modified": "Последна промяна",
+ "issues.filter.overdue": "Само просрочените",
+ "issues.filter.anyone": "Всеки",
+ "tool.remark": "Промяна на проблем"
 }

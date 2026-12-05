@@ -767,6 +767,7 @@ pub fn parse(bytes: &[u8], project: &str) -> Result<(String, Vec<Topic>, Vec<Str
 /// Imports a BCF zip into the project: new guids are added, known ones replaced. Linked
 /// components are matched to elements by IFC guid; the rest are kept on the issue and listed.
 /// The topics of a BCF archive, read without the model: what [`import_parsed`] writes.
+#[derive(Clone)]
 pub struct Parsed {
     pub version: String,
     pub topics: Vec<Topic>,
@@ -801,32 +802,36 @@ pub fn import_parsed(m: &Model, p: Parsed) -> Result<ImportReport, BcfError> {
         warnings,
         ..ImportReport::default()
     };
-    for mut t in topics {
-        m.topic_resolve(&mut t.elements)?;
-        let mut kept = vec![];
-        for e in std::mem::take(&mut t.elements) {
-            if e.matched() && m.topic_elem_alive(&e.table, e.id) {
-                rep.elements_matched += 1;
-                kept.push(e);
-            } else {
-                rep.unmatched.push(Unmatched {
-                    issue: t.title.clone(),
-                    reference: e
-                        .guid
-                        .clone()
-                        .unwrap_or_else(|| format!("{}:{}", e.table, e.id)),
-                });
-                if let Some(g) = e.guid {
-                    kept.push(TopicElem::external(&g));
+    // the whole file is one undo step
+    m.topic_group("remark_import", "BCF", |m| {
+        for mut t in topics {
+            m.topic_resolve(&mut t.elements)?;
+            let mut kept = vec![];
+            for e in std::mem::take(&mut t.elements) {
+                if e.matched() && m.topic_elem_alive(&e.table, e.id) {
+                    rep.elements_matched += 1;
+                    kept.push(e);
+                } else {
+                    rep.unmatched.push(Unmatched {
+                        issue: t.title.clone(),
+                        reference: e
+                            .guid
+                            .clone()
+                            .unwrap_or_else(|| format!("{}:{}", e.table, e.id)),
+                    });
+                    if let Some(g) = e.guid {
+                        kept.push(TopicElem::external(&g));
+                    }
                 }
             }
+            t.elements = kept;
+            match m.topic_import(&t)? {
+                TopicImport::Created(_) => rep.created += 1,
+                TopicImport::Updated(_) => rep.updated += 1,
+            }
         }
-        t.elements = kept;
-        match m.topic_import(&t)? {
-            TopicImport::Created(_) => rep.created += 1,
-            TopicImport::Updated(_) => rep.updated += 1,
-        }
-    }
+        Ok(())
+    })?;
     Ok(rep)
 }
 

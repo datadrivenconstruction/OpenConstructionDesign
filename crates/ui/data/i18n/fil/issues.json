@@ -65,5 +65,14 @@
  "ai.issue.elements": "{n} naka-link na elemento",
  "ai.issue.show": "Ipakita ang mga elemento",
  "ai.issue.save": "Gumawa ng isyu",
- "ai.issue.saved": "Nagawa ang isyu"
+ "ai.issue.saved": "Nagawa ang isyu",
+ "issues.field.due": "Takdang petsa",
+ "issues.due.invalid": "Ilagay ang petsa bilang YYYY-MM-DD.",
+ "issues.overdue": "Lampas na sa takda",
+ "issues.issues.due": "Takda sa {date}",
+ "issues.sort.label": "Ayusin ayon sa",
+ "issues.sort.modified": "Huling pagbabago",
+ "issues.filter.overdue": "Lampas na lang",
+ "issues.filter.anyone": "Sinuman",
+ "tool.remark": "Pagbabago ng isyu"
 }

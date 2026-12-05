@@ -65,5 +65,14 @@
  "ai.issue.elements": "{n} लिंक किए गए तत्व",
  "ai.issue.show": "तत्व दिखाएँ",
  "ai.issue.save": "इश्यू बनाएँ",
- "ai.issue.saved": "इश्यू बना दिया गया"
+ "ai.issue.saved": "इश्यू बना दिया गया",
+ "issues.field.due": "नियत तिथि",
+ "issues.due.invalid": "तारीख YYYY-MM-DD रूप में दर्ज करें।",
+ "issues.overdue": "समय सीमा पार",
+ "issues.issues.due": "नियत तिथि: {date}",
+ "issues.sort.label": "क्रमबद्ध करें",
+ "issues.sort.modified": "अंतिम परिवर्तन",
+ "issues.filter.overdue": "केवल समय सीमा पार",
+ "issues.filter.anyone": "कोई भी",
+ "tool.remark": "इश्यू में बदलाव"
 }

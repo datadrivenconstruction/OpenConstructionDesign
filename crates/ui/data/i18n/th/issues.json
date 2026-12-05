@@ -65,5 +65,14 @@
  "ai.issue.elements": "องค์ประกอบที่เชื่อมโยง {n} รายการ",
  "ai.issue.show": "แสดงองค์ประกอบ",
  "ai.issue.save": "สร้างปัญหา",
- "ai.issue.saved": "สร้างปัญหาแล้ว"
+ "ai.issue.saved": "สร้างปัญหาแล้ว",
+ "issues.field.due": "วันครบกำหนด",
+ "issues.due.invalid": "ป้อนวันที่ในรูปแบบ YYYY-MM-DD",
+ "issues.overdue": "เกินกำหนด",
+ "issues.issues.due": "ครบกำหนด {date}",
+ "issues.sort.label": "เรียงตาม",
+ "issues.sort.modified": "แก้ไขล่าสุด",
+ "issues.filter.overdue": "เฉพาะที่เกินกำหนด",
+ "issues.filter.anyone": "ทุกคน",
+ "tool.remark": "การเปลี่ยนแปลงปัญหา"
 }
