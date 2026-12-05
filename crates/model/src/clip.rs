@@ -1165,8 +1165,12 @@ fn ids_where(db: &Connection, t: &str, idc: &str, col: &str, v: i64) -> Result<V
     Ok(rows.collect::<Result<Vec<_>, _>>()?)
 }
 
+/// Project token of a group definition: it lives in the model, so it is the same project
+/// under any file path and in the assistant's draft copy.
+pub(crate) const IN_MODEL: &str = "in-model";
+
 /// Model token: the file path; for an in-memory model, random per connection (temporary table).
-fn project_token(db: &Connection) -> Result<String, Error> {
+pub(crate) fn project_token(db: &Connection) -> Result<String, Error> {
     let path: String = db.query_row(
         "SELECT file FROM pragma_database_list WHERE name='main'",
         [],
@@ -2211,7 +2215,7 @@ pub(crate) struct Paster<'a> {
 
 impl<'a> Paster<'a> {
     pub(crate) fn new(db: &'a Connection, clip: &'a Clip, o: &PasteOpts) -> Result<Self, Error> {
-        let same_project = clip.project == project_token(db)?;
+        let same_project = clip.project == IN_MODEL || clip.project == project_token(db)?;
         let mut p = Paster {
             db,
             clip,

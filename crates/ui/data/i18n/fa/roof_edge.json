@@ -18,6 +18,7 @@
  "cmd.arch.roof_taper": "عایق شیب‌دار",
  "roof_edge.done": "انجام شد",
  "roof_edge.failed": "اعمال نشد",
+ "roof_edge.preset_same": "بام از قبل همین شکل را دارد",
  "roof_edge.need_roof": "یک بام انتخاب کنید یا در این تراز یکی بسازید",
  "roof_edge.need_slab": "یک کف انتخاب کنید",
  "roof_edge.need_walls": "دیوارها را به ترتیب در امتداد مسیر انتخاب کنید",

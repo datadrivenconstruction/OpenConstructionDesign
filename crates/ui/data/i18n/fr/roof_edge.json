@@ -18,6 +18,7 @@
  "cmd.arch.roof_taper": "Isolation en pente",
  "roof_edge.done": "Terminé",
  "roof_edge.failed": "Impossible d'appliquer",
+ "roof_edge.preset_same": "La toiture a déjà cette forme",
  "roof_edge.need_roof": "Sélectionnez une toiture ou créez-en une à ce niveau",
  "roof_edge.need_slab": "Sélectionnez une dalle",
  "roof_edge.need_walls": "Sélectionnez les murs dans l'ordre le long du tracé",

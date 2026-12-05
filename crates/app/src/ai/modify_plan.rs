@@ -116,6 +116,8 @@ pub enum ToolAct {
     Annotate { levels: Vec<i64>, dims: bool, cats: Vec<ddc_model::TagCat>, leader: bool },
     /// A toposolid through survey points, as the terrain tool makes it.
     Terrain(TopoSpec),
+    /// A roof, foundation, section, elevation or sheet command (`build_tools`).
+    Build(super::build_tools::BuildStep),
     /// A saved measurement; the pins resolve on the copy.
     Measure { kind: MeasureKind, view: ViewKey, anchors: Vec<MeasureAnchor>, label: String },
     /// The work wanted or a fact it needs (`scope_tools`).
@@ -139,6 +141,8 @@ pub enum ToolAct {
     ElemSet { table: &'static str, id: i64, name: String, value: String, scope: ddc_model::TypeScope },
     /// Another type for one element, or with `new_name` a copy of its type for it alone.
     ElemType { table: &'static str, id: i64, to: Option<i64>, new_name: Option<String> },
+    /// A type or an MEP system edited through `elem::type_edit` (the type dialog's path).
+    TypeEdit { target: crate::elem::type_edit::Target, edit: crate::elem::type_edit::TypeEdit },
     /// Instance b moved so its connector meets the one of a (component, connector name).
     Mate { a: (i64, String), b: (i64, String) },
     /// New MEP systems (name, kind).
@@ -157,6 +161,10 @@ pub enum ToolAct {
     },
     /// A type's new name; its instances stay on it.
     RenameType { kind: ddc_model::TypeKind, id: i64, name: String },
+    /// Room separators, zones, locks, railings, ramps, keynotes and phases (`cover_cmds`).
+    Cover(super::cover_cmds::CoverOp),
+    /// Dimensions, tags, notes, groups, paste and the like (`draft_cmds`).
+    Draft(super::draft_cmds::DraftAct),
 }
 
 /// A resolved step: every value fixed on the copy, so Apply replays exactly the preview.
@@ -173,6 +181,7 @@ pub enum ToolStep {
     Footings { columns: Vec<i64>, spec: FootingSpec },
     Annotate { levels: Vec<i64>, dims: bool, cats: Vec<ddc_model::TagCat>, leader: bool },
     AddTerrain(TopoSpec),
+    Build(super::build_tools::BuildStep),
     AddMeasure(MeasureSpec),
     Scope(super::scope_tools::ScopeEdit),
     MassForm { mass: i64, edit: FormEdit },
@@ -186,6 +195,7 @@ pub enum ToolStep {
     ElemCreate { table: &'static str, items: Vec<serde_json::Map<String, serde_json::Value>> },
     ElemSet { table: &'static str, id: i64, name: String, value: String, scope: ddc_model::TypeScope },
     ElemType { table: &'static str, id: i64, to: Option<i64>, new_name: Option<String> },
+    TypeEdit(crate::elem::type_edit::Checked),
     Mate { a: (i64, String), b: (i64, String) },
     AddSystems(Vec<(String, ddc_model::SystemKind)>),
     SizeSystem { system: i64, sizes: Vec<ddc_model::MepSize> },
@@ -199,6 +209,8 @@ pub enum ToolStep {
         driven: ddc_model::Driven,
     },
     RenameType { kind: ddc_model::TypeKind, id: i64, name: String },
+    Cover(super::cover_cmds::CoverOp),
+    Draft(super::draft_cmds::DraftStep),
 }
 
 /// The model target of a plan key; `None` for a category the modify tools do not change.
@@ -509,6 +521,7 @@ pub fn run(m: &mut Model, s: &ToolStep) -> Result<Made, Error> {
             Ok(made)
         }
         ToolStep::AddTerrain(spec) => Ok(vec![("toposolid", m.add_toposolid(spec)?)]),
+        ToolStep::Build(b) => super::build_tools::run(m, b),
         ToolStep::AddMeasure(spec) => {
             Ok(m.add_measures(std::slice::from_ref(spec))?.into_iter().map(|id| ("measure", id)).collect())
         }
@@ -528,6 +541,8 @@ pub fn run(m: &mut Model, s: &ToolStep) -> Result<Made, Error> {
             m.rename_type(ddc_model::TypeRef::new(*kind, *id), name)?;
             Ok(vec![])
         }
+        ToolStep::Cover(op) => super::cover_cmds::run(m, op),
+        ToolStep::Draft(d) => super::draft_cmds::run(m, d),
         ToolStep::TimelineFamily { mass, name } => {
             Ok(vec![("comp_family", crate::elem::history::to_family(m, *mass, name)?.0)])
         }
@@ -555,6 +570,13 @@ pub fn run(m: &mut Model, s: &ToolStep) -> Result<Made, Error> {
                 (None, None) => return Err(Error::Invalid("no type to set".into())),
             }
             Ok(vec![])
+        }
+        ToolStep::TypeEdit(checked) => {
+            let d = crate::elem::type_edit::apply(m, checked)?;
+            Ok(match d.target {
+                crate::elem::type_edit::Target::Type(t) if d.created => vec![(t.kind.table(), t.id)],
+                _ => vec![],
+            })
         }
         ToolStep::AddSystems(list) => {
             let ids: Result<Vec<i64>, Error> = list.iter().map(|(n, k)| m.add_mep_system(n, *k)).collect();
@@ -941,6 +963,12 @@ pub fn compile_tool(
         }
         // the model checks the surface on the copy: a refusal leaves the plan item out
         ToolAct::Terrain(spec) => ToolStep::AddTerrain(spec.clone()),
+        ToolAct::Build(b) => {
+            if let Some(roof) = b.roof() {
+                cx.declared.insert(("roof".to_string(), roof));
+            }
+            ToolStep::Build(b.clone())
+        }
         ToolAct::Measure { kind, view, anchors, label } => {
             let pins = cx.ed.model.measure_pins(anchors)?;
             ToolStep::AddMeasure(MeasureSpec { kind: *kind, view: *view, pins, label: label.clone() })
@@ -981,6 +1009,15 @@ pub fn compile_tool(
             cx.declared.insert((table.to_string(), *id));
             ToolStep::ElemType { table: *table, id: *id, to: *to, new_name: new_name.clone() }
         }
+        ToolAct::TypeEdit { target, edit } => {
+            let m = &cx.ed.model;
+            for (t, id) in crate::elem::type_edit::affected(m, *target, edit).map_err(|e| PlanError(CmdError::wire(ErrorCode::InvalidArgs, &e)))? {
+                cx.declared.insert((t.to_string(), id));
+            }
+            let checked = crate::elem::type_edit::check(m, *target, edit)
+                .map_err(|e| PlanError(CmdError::wire(ErrorCode::InvalidArgs, &e)))?;
+            ToolStep::TypeEdit(checked)
+        }
         ToolAct::AddSystems(list) => ToolStep::AddSystems(list.clone()),
         ToolAct::SizeSystem { system, limit } => {
             let sizes = cx.ed.model.mep_plan_sizes(*system, *limit)?;
@@ -1002,8 +1039,19 @@ pub fn compile_tool(
             cx.declared.insert(("comp".to_string(), *inst));
             ToolStep::FamilyPart { inst: *inst, dim: dim.clone(), value: *value, scope: scope.clone(), driven: *driven }
         }
+        ToolAct::Cover(op) => super::cover_cmds::resolve(cx, op)?,
+        ToolAct::Draft(d) => ToolStep::Draft(super::draft_cmds::resolve(cx, d)?),
     };
-    step(cx, s, out)
+    step(cx, s, out)?;
+    let skipped = super::draft_cmds::take_skips();
+    cx.skips.extend(skipped);
+    if let ToolAct::Build(b) = a {
+        let made = out.last().map(super::exec::created_keys).unwrap_or_default();
+        if let (true, Some(why)) = (made.is_empty(), b.nothing_made()) {
+            return Err(PlanError(CmdError::wire(ErrorCode::NoEffect, format!("nothing to add: {why}"))));
+        }
+    }
+    Ok(())
 }
 
 /// An authored scene: its new levels, then what stands on a replaced level deleted, then every

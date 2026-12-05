@@ -18,6 +18,7 @@
  "cmd.arch.roof_taper": "Kileisolering",
  "roof_edge.done": "Færdig",
  "roof_edge.failed": "Kunne ikke anvendes",
+ "roof_edge.preset_same": "Taget har allerede denne form",
  "roof_edge.need_roof": "Vælg et tag, eller opret ét på denne etage",
  "roof_edge.need_slab": "Vælg et gulv",
  "roof_edge.need_walls": "Vælg vægge i rækkefølge langs forløbet",
