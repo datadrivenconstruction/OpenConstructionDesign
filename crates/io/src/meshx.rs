@@ -637,7 +637,7 @@ pub(crate) mod tests {
                 .unwrap();
             }
         }
-        let t = std::time::Instant::now();
+        let t = web_time::Instant::now();
         let (set, warns) = MeshSet::from_model(&m).unwrap();
         let secs = t.elapsed().as_secs_f64();
         assert_eq!(set.parts.len(), n, "one body per element");
