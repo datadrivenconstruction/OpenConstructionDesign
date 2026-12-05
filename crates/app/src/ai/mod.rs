@@ -49,6 +49,7 @@ pub mod applied_glow;
 pub mod ghost;
 pub mod lower;
 pub mod materials;
+pub mod draft_cmds;
 pub mod modify_cmds;
 pub mod modify_plan;
 pub mod room_cmd;

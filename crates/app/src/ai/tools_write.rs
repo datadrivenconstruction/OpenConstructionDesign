@@ -20,7 +20,7 @@ use serde_json::{json, Value as J};
 const DEFAULT_VARIANTS: u64 = 3;
 const STOREY: f64 = 3.0;
 
-pub const HANDLERS: [(&str, Handler); 65] = [
+pub const HANDLERS: [(&str, Handler); 74] = [
     ("define_family", define_family),
     ("create_geometry", create_geometry),
     ("run_script", super::script_tools::run_script),
@@ -39,6 +39,15 @@ pub const HANDLERS: [(&str, Handler); 65] = [
     ("extend_line", super::modify_cmds::extend_line),
     ("align_line", super::modify_cmds::align_line),
     ("pin_elements", super::modify_cmds::pin_elements),
+    ("add_dims", super::draft_cmds::add_dims),
+    ("tag_elements", super::draft_cmds::tag_elements),
+    ("add_annotation", super::draft_cmds::add_annotation),
+    ("distribute_openings", super::draft_cmds::distribute_openings),
+    ("match_properties", super::draft_cmds::match_properties),
+    ("edit_groups", super::draft_cmds::edit_groups),
+    ("paste_elements", super::draft_cmds::paste_elements),
+    ("cut_geometry", super::draft_cmds::cut_geometry),
+    ("demolish_elements", super::draft_cmds::demolish_elements),
     ("flip_openings", super::modify_cmds::flip_openings),
     ("join_elements", super::modify_cmds::join_elements),
     ("create_level", super::modify_cmds::create_level),

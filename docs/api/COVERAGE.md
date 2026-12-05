@@ -3,11 +3,11 @@
 Generated from `crates/ai/data/ui_coverage.tsv` by `crates/ai/tests/ui_coverage.rs`;
 edit the table, then run that test with `DDC_BLESS_COVERAGE=1`.
 
-580 commands: 155 with an API tool, 318 UI-only, 107 model edits without an API form yet.
+581 commands: 187 with an API tool, 318 UI-only, 76 model edits without an API form yet.
 
 | Kind | Meaning | Commands |
 |---|---|---|
-| api | an API tool does the same | 155 |
+| api | an API tool does the same | 187 |
 | view | UI-only: changes the view or the display, not the model | 109 |
 | nav | UI-only: moves around the project: views, levels, tabs | 36 |
 | dialog | UI-only: opens a window; its edits are their own commands | 85 |
@@ -15,7 +15,7 @@ edit the table, then run that test with `DDC_BLESS_COVERAGE=1`.
 | file | UI-only: opens, saves or exchanges files on the person's disk | 25 |
 | session | UI-only: drives the editor session: tool state, undo, chat, panels | 46 |
 | clipboard | UI-only: the system clipboard, which the API replaces with copy_elements | 3 |
-| gap | edits the model, no API form yet | 107 |
+| gap | edits the model, no API form yet | 76 |
 
 | Command | Kind | API tool or model call | Note |
 |---|---|---|---|
@@ -46,24 +46,24 @@ edit the table, then run that test with `DDC_BLESS_COVERAGE=1`.
 | `ann.cloud` | gap | `m.add_anno` | revision cloud annotation |
 | `ann.detail` | gap | `m.add_anno` | detail region annotation |
 | `ann.detail_line` | gap | `m.add_anno` | detail line annotation |
-| `ann.dim` | gap | `m.add_dims` | linear dimension tool |
-| `ann.dim_angular` | gap | `m.add_dims` | angular dimension tool |
-| `ann.dim_auto` | gap | `m.add_dims` | auto dimensions for walls |
-| `ann.dim_chain` | gap | `m.add_dims` | dimension chain from walls |
-| `ann.dim_radial` | gap | `m.add_dims` | radial dimension tool |
-| `ann.leader` | gap | `m.add_anno` | leader annotation |
+| `ann.dim` | api | `add_dims` | linear dimension tool |
+| `ann.dim_angular` | api | `add_dims` | angular dimension tool |
+| `ann.dim_auto` | api | `add_dims` | auto dimensions for walls |
+| `ann.dim_chain` | api | `add_dims` | dimension chain from walls |
+| `ann.dim_radial` | api | `add_dims` | radial dimension tool |
+| `ann.leader` | api | `add_annotation` | leader annotation |
 | `ann.legend` | dialog |  | opens legends window; edits inside via add_legend |
 | `ann.measure_angle` | api | `measure_save:angle` | view measure tool; saves an angle |
 | `ann.measure_area` | api | `measure_save:area` | view measure tool; saves an area |
 | `ann.measure_distance` | api | `measure_save:distance` | view measure tool; saves a distance |
 | `ann.measure_gap` | api | `measure_save:clear` | view measure tool; saves a clearance |
-| `ann.number` | gap | `m.set_mark` | assigns element mark numbers |
-| `ann.region` | gap | `m.add_anno` | filled region annotation |
-| `ann.spot_coord` | gap | `m.add_anno` | spot coordinate annotation |
-| `ann.spot_elev` | gap | `m.add_anno` | spot elevation annotation |
-| `ann.tag` | gap | `m.tag_element` | tags element |
-| `ann.tag_all` | gap | `m.tag_all` | tags all elements by category |
-| `ann.text` | gap | `m.add_anno` | text note annotation |
+| `ann.number` | api | `tag_elements` | assigns element mark numbers |
+| `ann.region` | api | `add_annotation` | filled region annotation |
+| `ann.spot_coord` | api | `add_annotation` | spot coordinate annotation |
+| `ann.spot_elev` | api | `add_annotation` | spot elevation annotation |
+| `ann.tag` | api | `tag_elements` | tags element |
+| `ann.tag_all` | api | `tag_elements` | tags all elements by category |
+| `ann.text` | api | `add_annotation` | text note annotation |
 | `app.ctx_tips` | session |  | toggles contextual tips |
 | `app.find` | dialog |  | opens find bar |
 | `app.help` | dialog |  | opens help |
@@ -210,13 +210,13 @@ edit the table, then run that test with `DDC_BLESS_COVERAGE=1`.
 | `e3d.wp_ref` | view |  | cycle 3D work plane over ref planes |
 | `edit.copy` | clipboard |  | copy selection to clipboard |
 | `edit.copy_params` | clipboard |  | copy wall/opening params to clip |
-| `edit.cut` | gap | `m.delete_items` | clip copy then delete selection |
+| `edit.cut` | api | `delete_elements` | clip copy then delete selection |
 | `edit.find_replace` | gap | `m.replace_text` | dialog; confirm replaces text in model |
 | `edit.flip_facing` | api | `flip_openings` | flip opening facing side |
 | `edit.flip_hand` | api | `flip_openings` | flip opening hand |
-| `edit.paste` | gap | `m.clip_paste` | paste clipboard elements at cursor |
-| `edit.paste_aligned` | gap | `m.clip_paste` | paste in same position |
-| `edit.paste_levels` | gap | `m.clip_paste_levels` | paste to selected levels |
+| `edit.paste` | api | `paste_elements` | paste clipboard elements at cursor |
+| `edit.paste_aligned` | api | `paste_elements` | paste in same position |
+| `edit.paste_levels` | api | `paste_elements` | paste to selected levels |
 | `edit.paste_params` | gap | `ed.apply_edits` | apply copied wall/opening params |
 | `edit.redo` | session |  | redo history |
 | `edit.select_all` | select |  | select all visible |
@@ -250,7 +250,7 @@ edit the table, then run that test with `DDC_BLESS_COVERAGE=1`.
 | `mass.blend` | api | `ops_propose:geometry.mass` | mass tool; pick then commit |
 | `mass.chamfer` | api | `edit_mass:chamfer` | mass tool; pick then commit |
 | `mass.curtain_by_face` | gap | `m.curtain_by_face` | mass tool; pick then commit |
-| `mass.cut` | gap | `m.cut_geometry` | mass tool; pick then commit |
+| `mass.cut` | api | `cut_geometry` | mass tool; pick then commit |
 | `mass.draft` | api | `edit_mass:draft` | mass tool; draft angle on picked faces |
 | `mass.extrude` | api | `ops_propose:geometry.mass` | mass tool; pick then commit |
 | `mass.fillet` | api | `edit_mass:fillet` | mass tool; pick then commit |
@@ -333,45 +333,45 @@ edit the table, then run that test with `DDC_BLESS_COVERAGE=1`.
 | `mgr.units` | view |  | toggles display units, not model |
 | `mgr.warnings` | dialog |  | warnings window (alias view.warnings) |
 | `mgr.workplane` | view |  | no handler; work plane |
-| `mod.align` | gap | `m.align` | align wall to line |
+| `mod.align` | api | `align_line` | align wall to line |
 | `mod.apply_hide` | view |  | make temp hide permanent in view |
 | `mod.array` | api | `array_elements` | linear/radial array |
 | `mod.change_type` | dialog |  | opens types browser |
 | `mod.copy` | api | `copy_elements` | copy by vector |
 | `mod.copy_clip` | clipboard |  | alias edit.copy |
 | `mod.curtain_edit` | dialog |  | curtain panel editor window |
-| `mod.cut` | gap | `m.delete_items` | alias edit.cut |
-| `mod.cut_geom` | gap | `m.cut_geometry` | alias mass.cut |
+| `mod.cut` | api | `delete_elements` | alias edit.cut |
+| `mod.cut_geom` | api | `cut_geometry` | alias mass.cut |
 | `mod.delete` | api | `delete_elements` | delete selection |
-| `mod.demolish` | gap | `m.demolish` | mark selection demolished in view phase |
-| `mod.distribute` | gap | `m.distribute/set_distribution` | distribute openings along wall |
+| `mod.demolish` | api | `demolish_elements` | mark selection demolished in view phase |
+| `mod.distribute` | api | `distribute_openings` | distribute openings along wall |
 | `mod.divide` | api | `split_wall` | divide wall into equal parts (parts) |
 | `mod.explain` | session |  | no handler; explain element |
-| `mod.extend` | gap | `m.trim_to_at` | extend wall to boundary |
+| `mod.extend` | api | `extend_line` | extend wall to boundary |
 | `mod.family_cancel` | session |  | cancel family edit in place |
 | `mod.family_edit` | session |  | enter family edit in place; staged until finish |
 | `mod.family_finish` | api | `load_family` | family_read, then load_family with the changed text; every instance updates |
 | `mod.family_make` | api | `make_family` | selected instances and bodies become one family instance |
-| `mod.group` | gap | `m.group_create` | name dialog then creates group |
+| `mod.group` | api | `edit_groups` | name dialog then creates group |
 | `mod.group_add` | session |  | stages member for group edit |
 | `mod.group_cancel` | session |  | cancel group edit |
-| `mod.group_delete` | gap | `m.group_delete` | dialog; deletes group definition |
+| `mod.group_delete` | api | `edit_groups` | dialog; deletes group definition |
 | `mod.group_edit` | session |  | enter group edit; staged until finish |
-| `mod.group_finish` | gap | `m.group_finish_edit` | commit group member changes |
-| `mod.group_place` | gap | `m.group_place` | place group instance on click |
+| `mod.group_finish` | api | `edit_groups` | commit group member changes |
+| `mod.group_place` | api | `edit_groups` | place group instance on click |
 | `mod.group_remove` | session |  | stages member removal for group edit |
 | `mod.group_select` | select |  | select all group members |
 | `mod.hide` | view |  | temporary hide on screen |
 | `mod.isolate` | view |  | temporary isolate on screen |
 | `mod.join` | api | `join_elements` | join or unjoin toggle |
-| `mod.match` | gap | `m.match_properties` | match properties to targets |
+| `mod.match` | api | `match_properties` | match properties to targets |
 | `mod.match_type` | api | `replace_type` | match type from source element |
 | `mod.measure` | view |  | alias e3d.measure; measuring only |
 | `mod.mirror` | api | `mirror_elements` | mirror about picked axis |
 | `mod.mirror_draw` | api | `mirror_elements` | mirror about drawn axis |
 | `mod.move` | api | `move_elements` | move by vector |
 | `mod.offset` | api | `offset_wall` | offset wall |
-| `mod.paste` | gap | `m.clip_paste` | alias edit.paste |
+| `mod.paste` | api | `paste_elements` | alias edit.paste |
 | `mod.pin` | api | `pin_elements` | pin or unpin selection |
 | `mod.reveal` | view |  | reset temp hide/isolate |
 | `mod.rotate` | api | `rotate_elements` | rotate about point |
@@ -383,7 +383,7 @@ edit the table, then run that test with `DDC_BLESS_COVERAGE=1`.
 | `mod.select_similar_project` | api | `select_similar` | same type in project (scope project) |
 | `mod.split` | api | `split_wall` | split wall at point |
 | `mod.switch_join` | api | `join_elements` | switch wall join order |
-| `mod.trim` | gap | `m.trim_corner_at/trim_to_at` | trim/extend walls to reference |
+| `mod.trim` | api | `trim_lines` | trim/extend walls to reference |
 | `mod.ungroup` | gap | `m.group_ungroup_many` | ungroup selected groups |
 | `mod.unjoin` | api | `join_elements` | unjoin selected elements |
 | `mod.unpin` | api | `pin_elements` | unpin selected elements |

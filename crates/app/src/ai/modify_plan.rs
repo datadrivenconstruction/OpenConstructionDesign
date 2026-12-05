@@ -150,6 +150,8 @@ pub enum ToolAct {
     SetValueSource { table: String, id: i64, name: String, src: Option<ddc_model::value_source::Source> },
     /// Heating and cooling loads written to these rooms (all when `None`).
     RoomLoads { rooms: Option<Vec<i64>> },
+    /// Dimensions, tags, notes, groups, paste and the like (`draft_cmds`).
+    Draft(super::draft_cmds::DraftAct),
 }
 
 /// A resolved step: every value fixed on the copy, so Apply replays exactly the preview.
@@ -185,6 +187,7 @@ pub enum ToolStep {
     SizeSystem { system: i64, sizes: Vec<ddc_model::MepSize> },
     SetValueSource { table: String, id: i64, name: String, src: Option<ddc_model::value_source::Source> },
     RoomLoads { rooms: Option<Vec<i64>> },
+    Draft(super::draft_cmds::DraftStep),
 }
 
 /// The model target of a plan key; `None` for a category the modify tools do not change.
@@ -502,6 +505,7 @@ pub fn run(m: &mut Model, s: &ToolStep) -> Result<Made, Error> {
             crate::room_loads::write(m, rooms.as_deref())?;
             Ok(vec![])
         }
+        ToolStep::Draft(d) => super::draft_cmds::run(m, d),
         ToolStep::TimelineFamily { mass, name } => {
             Ok(vec![("comp_family", crate::elem::history::to_family(m, *mass, name)?.0)])
         }
@@ -980,6 +984,7 @@ pub fn compile_tool(
             cx.declared.insert(("comp".to_string(), b.0));
             ToolStep::Mate { a: a.clone(), b: b.clone() }
         }
+        ToolAct::Draft(d) => ToolStep::Draft(super::draft_cmds::resolve(cx, d)?),
     };
     step(cx, s, out)?;
     if let ToolAct::Build(b) = a {
@@ -988,6 +993,8 @@ pub fn compile_tool(
             return Err(PlanError(CmdError::wire(ErrorCode::NoEffect, format!("nothing to add: {why}"))));
         }
     }
+    let skipped = super::draft_cmds::take_skips();
+    cx.skips.extend(skipped);
     Ok(())
 }
 
