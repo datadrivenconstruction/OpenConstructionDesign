@@ -13,6 +13,7 @@ pub mod cmd;
 pub mod export;
 #[cfg(feature = "link")]
 pub mod gen;
+pub mod ifc_diff;
 pub mod info;
 pub mod load;
 pub mod new;
@@ -85,6 +86,10 @@ ddc <command> [options]     batch work on model files, no window, no GPU
       Element counts by category, levels and import warnings. --verify also runs the integrity
       check of a .ddc and compares its content with the checksum its last save wrote, without
       changing the file; exit 2 when they differ or the file is damaged.
+  ddc ifc-diff <a.ifc> <b.ifc> [--json]
+      Compare two IFC files by GlobalId: classes, attributes, property and quantity sets,
+      classification references, relations and placements. Exit 0 equal, 1 differences,
+      2 a file could not be read.
   ddc batch <jobs.json>
       Run a list of independent jobs; a failed job does not stop the others.
       jobs.json: {\"jobs\": [{\"id\": \"a\", \"file\": \"in.ifc\", \"info\": true,
