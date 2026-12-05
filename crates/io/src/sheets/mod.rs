@@ -589,7 +589,14 @@ fn clip_at_bubbles(out: &mut Vec<(Option<usize>, Mark)>, from: usize, layer: usi
     let circles: Vec<([f64; 2], f64)> =
         at.iter().map(|b| ([(b[0] + b[2]) / 2.0, (b[1] + b[3]) / 2.0], (b[2] - b[0]) / 2.0 + GAP)).collect();
     let tail = out.split_off(from);
+    let inside = |q: &[f64; 2]| circles.iter().any(|(c, r)| (q[0] - c[0]).hypot(q[1] - c[1]) < *r);
     for (v, m) in tail {
+        // an arrowhead that reaches into a bubble goes with the line it ends
+        if let Mark::Line { pts, closed: true, layer: l, .. } = &m {
+            if *l == layer && pts.iter().any(|q| inside(q)) {
+                continue;
+            }
+        }
         let Mark::Line { pts, closed: false, weight, rgb, layer: l } = &m else {
             out.push((v, m));
             continue;
