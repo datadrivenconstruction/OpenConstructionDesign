@@ -511,7 +511,13 @@ fn roofed(slopes: Vec<Option<f64>>) -> (Model, i64, Vec<i64>) {
 /// The same outlines in the same order; each may start at another corner or run the other way.
 fn same_rings(a: &str, b: &str) -> bool {
     let (a, b): (Vec<Vec<P2>>, Vec<Vec<P2>>) = (read(a).unwrap(), read(b).unwrap());
-    a.len() == b.len() && a.iter().zip(&b).all(|(x, y)| same_ring(x, y))
+    let same = |x: &[P2], y: &[P2]| {
+        let n = x.len();
+        let near = |p: P2, q: P2| (p.0 - q.0).hypot(p.1 - q.1) < 1e-6;
+        let at = |k: usize, d: bool, i: usize| y[if d { (k + i) % n } else { (k + n - i % n) % n }];
+        n == y.len() && (0..n).any(|k| [true, false].iter().any(|&d| (0..n).all(|i| near(x[i], at(k, d, i)))))
+    };
+    a.len() == b.len() && a.iter().zip(&b).all(|(x, y)| same(x, y))
 }
 
 fn edge_slopes(m: &Model, id: i64) -> Vec<Option<f64>> {
