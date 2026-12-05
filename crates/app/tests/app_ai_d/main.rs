@@ -9,6 +9,7 @@ mod e2e_ai_common;
 mod e2e_common;
 
 mod e2e_ai_country;
+mod e2e_ai_first;
 mod e2e_ai_h04_stadium;
 mod e2e_ai_h05_tower;
 mod e2e_ai_h10;

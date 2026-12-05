@@ -500,6 +500,46 @@ pub fn structured(e: &Expr) -> bool {
     }
 }
 
+/// Values that ask for a field that is not set (`fire_rating=empty`).
+const EMPTY_WORDS: [&str; 4] = ["\u{43f}\u{443}\u{441}\u{442}\u{43e}", "\u{43d}\u{435}\u{442}", "empty", "none"];
+
+/// Fields every filter reads by name, whatever the rows carry.
+pub const FIELDS: [&str; 14] = [
+    "category", "level", "type", "name", "mark", "id", "width", "height", "sill", "length", "thickness", "area",
+    "offset", "volume",
+];
+
+/// Canonical keys a filter compares with a value; `key=empty` asks for a value that is not set,
+/// so it names no key a row must know.
+pub fn compared_keys(e: &Expr, out: &mut Vec<String>) {
+    match e {
+        Expr::Cmp { key, val, .. } => {
+            let k = canon(key);
+            let lv = lower(val.trim());
+            let empty = lv.is_empty() || EMPTY_WORDS.contains(&lv.as_str());
+            if !empty && !out.contains(&k) {
+                out.push(k);
+            }
+        }
+        Expr::Not(x) => compared_keys(x, out),
+        Expr::And(v) | Expr::Or(v) => v.iter().for_each(|x| compared_keys(x, out)),
+        Expr::Cat(_) | Expr::Text(_) => {}
+    }
+}
+
+/// Every key a filter can read on `rows`: [`FIELDS`], then the numbers and properties the rows
+/// carry, sorted.
+pub fn known_keys(rows: &[Row]) -> Vec<String> {
+    let mut more: std::collections::BTreeSet<&str> = std::collections::BTreeSet::new();
+    for r in rows {
+        more.extend(r.nums.iter().map(|n| n.0));
+        more.extend(r.props.iter().map(|p| p.0.as_str()));
+    }
+    let mut out: Vec<String> = FIELDS.iter().map(|s| s.to_string()).collect();
+    out.extend(more.into_iter().filter(|k| !FIELDS.contains(k)).map(str::to_string));
+    out
+}
+
 /// Element row for a query (all project levels).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Row {
@@ -972,7 +1012,7 @@ fn prep(e: &Expr, env: &Env) -> Pred {
                     c: cat_word(v).or_else(|| kind_word(&lv).filter(|_| env.num == NumIn::Tool)),
                 };
             }
-            if v.is_empty() || ["\u{43f}\u{443}\u{441}\u{442}\u{43e}", "\u{43d}\u{435}\u{442}", "empty", "none"].contains(&lv.as_str()) {
+            if v.is_empty() || EMPTY_WORDS.contains(&lv.as_str()) {
                 return Pred::Empty { key: k, op: *op };
             }
             let y = qnum_in(&k, v, env.units, env.num);

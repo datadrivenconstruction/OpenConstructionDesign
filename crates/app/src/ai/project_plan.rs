@@ -355,6 +355,25 @@ pub fn next_pid(m: &Model, drafted: &[String]) -> Result<String, PlanError> {
     Ok(format!("P{}", top + 1))
 }
 
+/// Elements of a stored project changed by hand (or by a tool) since its last Apply, as query
+/// keys (`door:12`): a revision keeps each of them as it is.
+pub fn hand_changed(m: &Model, pid: &str) -> Result<Vec<String>, PlanError> {
+    let mut out = vec![];
+    for r in load(m, pid)?.recs.values().filter(|r| r.row != 0) {
+        if row_hash(m, &r.table, r.id)?.is_some_and(|now| now != r.row) {
+            let cat = match r.table.as_str() {
+                "opening" => m
+                    .sql()
+                    .query_row("SELECT kind FROM opening WHERE id=?1", [r.id], |x| x.get::<_, String>(0))
+                    .unwrap_or_else(|_| "opening".to_string()),
+                t => super::modify_plan::cat_of_table(t).to_string(),
+            };
+            out.push(format!("{cat}:{}", r.id));
+        }
+    }
+    Ok(out)
+}
+
 fn load(m: &Model, pid: &str) -> Result<Stored, PlanError> {
     let mut s = Stored::default();
     for (key, value) in props(m, &format!("{pid}|%"))? {
@@ -1415,6 +1434,9 @@ fn key_map(p: &GProject, building: u32) -> BTreeMap<u32, String> {
         }
         m.insert(base + 4, format!("{head}/door"));
         m.insert(base + 5, format!("{head}/cover"));
+        if ddc_gen::project::fire::head_cut(p, hd) {
+            m.insert(base + HEAD_CUT, format!("{head}/roof-opening"));
+        }
     }
     m.insert(ROOF_REL, pk.roof);
     m
@@ -1557,9 +1579,23 @@ fn head_wants(p: &GProject, slot0: u32, roof_level: i64, deck: f64, wall: &dyn F
             role: None,
             wall_rel: None,
         });
+        // a flat roof stays one element: a shaft from the roof level to half the head's height
+        // opens it under the head and reaches neither the storey below nor the cover
+        if ddc_gen::project::fire::head_cut(p, hd) {
+            out[2].push(Want {
+                rel: base + HEAD_CUT,
+                table: "shaft",
+                elem: NewElem::Shaft { level: roof_level, top_level: roof_level, base_offset: 0.0, top_offset: deck + hd.height / 2.0, ring: hd.ring.clone() },
+                role: None,
+                wall_rel: None,
+            });
+        }
     }
     out
 }
+
+/// Slot of a stair head's roof opening, after its four walls, door and cover.
+const HEAD_CUT: u32 = 6;
 
 /// Every slot the project asks for, before anything is deleted or named.
 fn asked_slots(p: &GProject, mech: Option<&project::mech::model::Content>) -> BTreeSet<u32> {
@@ -1594,8 +1630,12 @@ fn asked_slots(p: &GProject, mech: Option<&project::mech::model::Content>) -> BT
         }
     }
     asked.extend(split_roofs(p).into_iter().map(|r| r.0));
-    for h in 0..heads(p).len() as u32 {
-        asked.extend((0..6).map(|j| slots::HEADS + h * slots::HEAD_SLOTS + j));
+    for (h, hd) in heads(p).iter().enumerate() {
+        let base = slots::HEADS + h as u32 * slots::HEAD_SLOTS;
+        asked.extend((0..6).map(|j| base + j));
+        if ddc_gen::project::fire::head_cut(p, hd) {
+            asked.insert(base + HEAD_CUT);
+        }
     }
     asked.extend((0..p.hvac.plant.len() as u32).map(|i| slots::PLANT + i));
     let ducts = mech.map_or(p.hvac.ducts.len(), |c| c.ducts.len());

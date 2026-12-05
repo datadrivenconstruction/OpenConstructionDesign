@@ -240,7 +240,7 @@ fn quantities() -> Schema {
         ),
         (
             "group_by",
-            opt(desc("Default cat", enum_(&["material", "level", "type", "cat", "category"]))),
+            opt(desc("Default cat. cost: the offline estimate, layer quantities times material rates", enum_(&["material", "level", "type", "cat", "category", "cost"]))),
         ),
     ])
 }
@@ -2353,7 +2353,7 @@ static CATALOG: &[ToolSpec] = &[
     read(ELEM_DESCRIBE, ELEM_DESCRIBE_HELP, elem_describe),
     read("get_card", "One line about one element, at most 400 characters: type, size with units, level, host, room, changes by the AI.", get_element),
     read("model_summary", "The model in a size you choose: levels, categories with counts, rooms, types, bounds. Says what it cut. Same model, same text.", model_summary),
-    read("quantities", "Area and volume totals of a target, grouped.", quantities).at_version(2),
+    read("quantities", "Area and volume totals of a target, grouped; group_by cost is the cost estimate, naming materials without a rate.", quantities).at_version(3),
     read("schedule", "Tabular schedule of a category.", schedule),
     read("export_schedule", "Offer a schedule for saving as XLSX: the person confirms the card and, without `path`, picks the file. `path` is a relative .xlsx name in the project folder. Layout as in create_schedule.", export_schedule).as_kind(Kind::Export).at_version(2),
     read("run_checks", "Run deterministic model checks and company rules. Returns findings with references, and which rules ran. Each finding carries cite (rule id, message, table#id elements), title and clause when the project rule has them; summary states what was checked. For does-this-comply or check-against-the-norms questions call this and cite the rule and the elements; never claim compliance without a check. Passing means only that those rules found nothing: it is not proof of code compliance.", run_checks).at_version(2),
