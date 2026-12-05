@@ -4,5 +4,11 @@
  "io.w.door": "ドア",
  "io.w.window": "窓",
  "io.w.room": "部屋",
- "io.w.xl_read_only": "読み取り専用：エクスポート時にモデルから再計算されます。ここでの編集は反映されません。"
+ "io.w.xl_read_only": "読み取り専用：エクスポート時にモデルから再計算されます。ここでの編集は反映されません。",
+ "io.w.est_no_rate": "単価なし",
+ "io.w.est_complete": "完全：すべての層に単価があります",
+ "io.w.est_incomplete": "不完全：合計には使える単価のない材料が{n}件含まれていません：{list}。体積の{pct} %が積算済みです。",
+ "io.w.est_status": "積算の状態",
+ "io.w.est_priced_pct": "積算済みの体積、%",
+ "io.w.est_part_unpriced": "{of}層中{n}層に単価なし"
 }

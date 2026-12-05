@@ -106,6 +106,9 @@ fn human(job: &Job, r: &JobResult) -> String {
             if st.ok { "ok  " } else { "FAIL" },
             st.name
         );
+        for w in st.warnings.iter().filter(|_| st.name.starts_with("export:")) {
+            s += &format!("       warning: {w}\n");
+        }
     }
     s
 }
