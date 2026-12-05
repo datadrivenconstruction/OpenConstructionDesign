@@ -1530,3 +1530,26 @@ fn questions_leave_the_input_free() {
     assert!(!has_text(&o, "choices"), "the block is not shown as code");
     assert!(!has_text(&o, &cat.t("ai.next.sources")), "no follow-up beside an open question");
 }
+
+/// A group's head counts the elements of its own kind: the type a column drags along is not one.
+#[test]
+fn a_group_head_counts_only_the_kind_it_is_named_after() {
+    let ed = Editor::new_in_memory().unwrap();
+    let mut p = Arc::try_unwrap(plan(&ed, 10, false, false)).ok().unwrap();
+    let row = |table: &str, id: i64, item: u32| ElemDiff {
+        key: (table.to_string(), id),
+        kind: ddc_model::RowKind::Created,
+        item: Some(item),
+        level: None,
+        label: format!("{table} {id}"),
+        cells: vec![],
+    };
+    p.diff = (1..=6u32).map(|i| row("wall", i64::from(i), i)).collect();
+    p.diff.push(row("column_type", 1, 7));
+    p.diff.extend((7..=10u32).map(|i| row("column", i64::from(i), i)));
+    let (mut st, f) = (base(true), facts(Arc::new(p), true, false));
+    let cat = ddc_ui::Catalog::new(ddc_ui::Lang::En);
+    let o = render(&ed, &mut st, &f, ddc_ui::Lang::En, ddc_ui::Mode::Light);
+    assert!(has_text(&o, &cat.plural("ai.stream.made.column", 4)), "{:?}", o.texts);
+    assert!(!has_text(&o, &cat.plural("ai.stream.made.column", 5)), "{:?}", o.texts);
+}
