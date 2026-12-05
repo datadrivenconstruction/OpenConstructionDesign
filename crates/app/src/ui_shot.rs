@@ -19,6 +19,7 @@
 //!   fold SPEC         as `--fold`                 settings PAGE   as `--settings-page`
 //!   ai-mode chat|build|review                     select-room NUMBER
 //!   ai-demo chat|build|steps|grow|ask|ask-long|stream|error|empty  a scripted conversation in the AI panel (no network)
+//!   ai-state after-clean|after-error|after-remarks|meter|details  a state of the finished demo turn (after `ai-apply` for after-*)
 //!   frames N          passes before each shot     shot out.png    write the frame
 //!   onboard STEP      the first-start wizard on that step (0-based)
 //!   sheet-demo canvas|active|print|props|sets     demo sheets with a title block
@@ -92,6 +93,7 @@ const ACTIONS: &[&str] = &[
     "settings",
     "ai-mode",
     "ai-demo",
+    "ai-state",
     "select-room",
     "frames",
     "shot",
@@ -694,6 +696,12 @@ pub fn run(
                 crate::ai::ui::modes::enter(&mut app, m);
             }
             "ai-demo" => crate::ai::ui::demo::seed(&mut app, &s.arg).map_err(|e| err(&e))?,
+            "ai-state" => {
+                crate::ai::ui::demo::state(&mut app, &s.arg).map_err(|e| err(&e))?;
+                if s.arg == "details" {
+                    egui::Popup::open_id(&r.ctx, egui::Id::new("ddc.ai.details.menu"));
+                }
+            }
             "select-room" => {
                 let id = app
                     .ed
