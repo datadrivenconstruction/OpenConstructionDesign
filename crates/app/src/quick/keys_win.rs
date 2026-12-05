@@ -1349,16 +1349,6 @@ mod tests {
         }
     }
 
-    #[test]
-    fn new_strings_are_paired_and_valid() {
-        let en = include_str!("../../../ui/data/i18n/en/quick_keys.json");
-        let ru = include_str!("../../../ui/data/i18n/ru/quick_keys.json");
-        let en: std::collections::BTreeMap<String, String> = serde_json::from_str(en).unwrap();
-        let ru: std::collections::BTreeMap<String, String> = serde_json::from_str(ru).unwrap();
-        assert_eq!(en.keys().collect::<Vec<_>>(), ru.keys().collect::<Vec<_>>());
-        assert!(en.values().chain(ru.values()).all(|v| !v.is_empty()));
-    }
-
     fn key_file(name: &str, body: &str) -> std::path::PathBuf {
         let p = std::env::temp_dir().join(format!("ddc-xs57-{}-{name}.json", std::process::id()));
         std::fs::write(&p, body).unwrap();
@@ -1689,15 +1679,5 @@ mod tests {
         assert_eq!((t.level, t.text), (Level::Warning, want));
         let _ = std::fs::remove_file(quiet);
         let _ = std::fs::remove_file(clash);
-    }
-
-    #[test]
-    fn xs57_strings_are_paired_and_valid() {
-        let en = include_str!("../../../ui/data/i18n/en/keys_import.json");
-        let ru = include_str!("../../../ui/data/i18n/ru/keys_import.json");
-        let en: std::collections::BTreeMap<String, String> = serde_json::from_str(en).unwrap();
-        let ru: std::collections::BTreeMap<String, String> = serde_json::from_str(ru).unwrap();
-        assert_eq!(en.keys().collect::<Vec<_>>(), ru.keys().collect::<Vec<_>>());
-        assert!(en.values().chain(ru.values()).all(|v| !v.is_empty()));
     }
 }

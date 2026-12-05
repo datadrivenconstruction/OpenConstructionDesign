@@ -1118,13 +1118,6 @@ mod tests {
     }
 
     #[test]
-    fn close_question_strings_exist_in_both_languages() {
-        let key = "project_info.info.unsaved_body";
-        let (en, ru) = (crate::tr_lang(false, key, &[]), crate::tr_lang(true, key, &[]));
-        assert!(en != key && ru != key && en != ru);
-    }
-
-    #[test]
     fn current_wall_type_follows_its_id_through_purge_and_undo() {
         let mut a = app();
         let n = a.ed.types.len();

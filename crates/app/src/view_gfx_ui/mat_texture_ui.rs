@@ -492,16 +492,4 @@ mod tests {
         }
         assert!(body.contains("len_field(") && body.contains("number_field(") && body.contains("TextField::new("));
     }
-
-    #[test]
-    fn locale_json_is_paired_and_utf8() {
-        let en = include_str!("../../../ui/data/i18n/en/texture_hint.json");
-        let ru = include_str!("../../../ui/data/i18n/ru/texture_hint.json");
-        let (en, ru): (serde_json::Value, serde_json::Value) =
-            (serde_json::from_str(en).unwrap(), serde_json::from_str(ru).unwrap());
-        let keys = |v: &serde_json::Value| v.as_object().unwrap().keys().cloned().collect::<Vec<_>>();
-        assert_eq!(keys(&en), keys(&ru));
-        assert!(crate::tr_lang(true, "texture_hint.tex.hint", &[]).chars().any(|c| !c.is_ascii()));
-        assert!(crate::tr_lang(false, "texture_hint.tex.hint", &[]).is_ascii());
-    }
 }

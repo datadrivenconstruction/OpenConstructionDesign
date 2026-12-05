@@ -521,32 +521,4 @@ mod tests {
         assert_eq!(totals(&rows), (124, Some(0.5)));
         assert_eq!((rows[0].ms, rows[1].ms), (Some(1500), None), "the length rides with the turn");
     }
-
-    #[test]
-    fn every_key_exists_in_en_and_ru() {
-        for k in [
-            "ai.cost.show.off",
-            "ai.cost.show.brief",
-            "ai.cost.show.detailed",
-            "ai.cost.charged",
-            "ai.cost.tokens_split",
-            "ai.cost.step_no",
-            "ai.cost.file",
-            "ai.cost.export_project",
-            "ai.cost.show",
-            "ai.cost.show_tip",
-            "ai.cost.costliest",
-            "ai.cost.plan_tokens",
-            "ai.cost.plan_cost",
-            "ai.cost.plan_time",
-            "ai.cost.plan_elements",
-            "ai.cost.plan_each",
-            "ai.cost.range",
-            "ai.cost.estimate",
-        ] {
-            for l in [Lang::En, Lang::Ru] {
-                assert_ne!(crate::tr_in(l, k, &[]), k, "{k}");
-            }
-        }
-    }
 }

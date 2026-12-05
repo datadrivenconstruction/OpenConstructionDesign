@@ -1789,24 +1789,6 @@ mod tests {
     }
 
     #[test]
-    fn new_strings_exist_in_both_languages() {
-        for lang in [ddc_ui::Lang::En, ddc_ui::Lang::Ru] {
-            let cat = ddc_ui::Catalog::new(lang);
-            for k in [
-                "ai.settings.num_bad",
-                "ai.settings.num_comma",
-                "ai.settings.num_negative",
-                "ai.settings.unit_money",
-                "ai.settings.unit_tokens",
-                "ai.settings.unit_price",
-                "ai.settings.limits_hint",
-            ] {
-                assert_ne!(cat.t(k), k, "{k}");
-            }
-        }
-    }
-
-    #[test]
     fn mcp_tab_offers_server_settings() {
         let ed = crate::editor::Editor::new_in_memory().unwrap();
         let th = ddc_ui::Theme::new(ddc_ui::Mode::Light, ddc_ui::Density::Compact);
@@ -1957,20 +1939,6 @@ mod tests {
         assert!(d.contains("401"), "{d}");
         assert!(!d.contains("typed-key-9f8e7d6c5b4a"), "{d}");
         assert!(!d.contains("sk-abcDEF"), "{d}");
-    }
-
-    #[test]
-    fn outcome_keys_exist_in_both_languages() {
-        for lang in [ddc_ui::Lang::En, ddc_ui::Lang::Ru] {
-            let cat = ddc_ui::Catalog::new(lang);
-            for k in [
-                "ai.settings.job_crashed",
-                "ai.settings.job_spawn_failed",
-                "ai.settings.models_ok",
-            ] {
-                assert_ne!(cat.t(k), k, "{k}");
-            }
-        }
     }
 
     /// "Model" alone means the BIM model; the engine is always "AI model" (ru: the stem + the Russian abbreviation for AI).

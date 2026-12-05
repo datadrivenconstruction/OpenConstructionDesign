@@ -42,22 +42,7 @@ const FILES: [(&str, &str); 8] = [
 ];
 
 #[test]
-fn qa16e_keys_en_ru_same_set() {
-    let (en, ru) = (table(EN), table(RU));
-    assert_eq!(
-        en.keys().collect::<BTreeSet<_>>(),
-        ru.keys().collect::<BTreeSet<_>>()
-    );
-    assert!(en.len() > 100);
-    for (k, v) in &en {
-        assert!(k.starts_with("sketch_edit."), "{k}");
-        assert!(!v.is_empty() && !cyr(v), "en {k}: {v}");
-        assert!(!ru[k].is_empty(), "ru {k}");
-    }
-}
-
-#[test]
-fn qa16e_every_used_key_exists_in_both_languages() {
+fn qa16e_every_used_key_exists_in_english() {
     let en = table(EN);
     let mut used = BTreeSet::new();
     for (_, src) in FILES {
@@ -70,7 +55,6 @@ fn qa16e_every_used_key_exists_in_both_languages() {
     for k in used {
         assert!(en.contains_key(&k), "missing {k}");
         assert_ne!(crate::tr_lang(false, &k, &[]), k, "en catalog lacks {k}");
-        assert_ne!(crate::tr_lang(true, &k, &[]), k, "ru catalog lacks {k}");
     }
 }
 

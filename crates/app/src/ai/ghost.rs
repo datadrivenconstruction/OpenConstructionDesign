@@ -427,14 +427,4 @@ mod tests {
         assert!(!holds_key(Key::B, false));
         assert!(!holds_key(Key::A, true));
     }
-
-    #[test]
-    fn strings_exist_in_both_languages() {
-        for lang in [ddc_ui::Lang::En, ddc_ui::Lang::Ru] {
-            let cat = Catalog::new(lang);
-            for key in ["ai.ghost.draft", "ai.ghost.before", "ai.ghost.hint"] {
-                assert_ne!(cat.t(key), key, "{key} in {lang:?}");
-            }
-        }
-    }
 }

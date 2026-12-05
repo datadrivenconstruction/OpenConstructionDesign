@@ -260,7 +260,7 @@ mod tests {
     }
 
     #[test]
-    fn status_notes_have_both_translations() {
+    fn status_notes_have_english_text() {
         let s = FrameStats {
             dropped: 1,
             denied: 1,
@@ -270,10 +270,7 @@ mod tests {
         };
         let mut keys = status_notes(&s, true, true);
         keys.push(("v3d.status.refining", 1));
-        for file in [
-            include_str!("../../../ui/data/i18n/ru/perf_overlay.json"),
-            include_str!("../../../ui/data/i18n/en/perf_overlay.json"),
-        ] {
+        for file in [include_str!("../../../ui/data/i18n/en/perf_overlay.json")] {
             for (k, _) in &keys {
                 assert!(file.contains(&format!("\"{k}\"")), "{k}");
             }

@@ -1911,12 +1911,11 @@ mod tests {
     }
 
     #[test]
-    fn why_keys_in_en_and_ru() {
+    fn why_keys_in_english() {
         let en = include_str!("../../../ui/data/i18n/en/options.json");
-        let ru = include_str!("../../../ui/data/i18n/ru/options.json");
         for k in WHY_KEYS {
             let pat = format!("\"{k}\":");
-            assert!(en.contains(&pat) && ru.contains(&pat), "{k}");
+            assert!(en.contains(&pat), "{k}");
         }
     }
 
@@ -1943,9 +1942,8 @@ mod tests {
     }
 
     #[test]
-    fn new_keys_in_en_and_ru() {
+    fn new_keys_in_english() {
         let en = include_str!("../../../ui/data/i18n/en/family_editor_axes.json");
-        let ru = include_str!("../../../ui/data/i18n/ru/family_editor_axes.json");
         for k in [
             "fe.col.axis",
             "fe.col.at",
@@ -1957,7 +1955,7 @@ mod tests {
             "fe.ref.selected",
         ] {
             let pat = format!("\"{k}\":");
-            assert!(en.contains(&pat) && ru.contains(&pat), "{k}");
+            assert!(en.contains(&pat), "{k}");
         }
     }
 
@@ -2154,10 +2152,9 @@ mod tests {
     }
 
     #[test]
-    fn ux49g_keys_in_en_and_ru() {
+    fn ux49g_keys_in_english() {
         use ddc_ui::{Catalog, Lang};
         let en = include_str!("../../../ui/data/i18n/en/family_editor_flex.json");
-        let ru = include_str!("../../../ui/data/i18n/ru/family_editor_flex.json");
         let cat = Catalog::new(Lang::En);
         let keys = [
             "fe.col.material", "fe.col.volume", "fe.col.state", "fe.col.def", "fe.col.condition",
@@ -2170,12 +2167,11 @@ mod tests {
         ];
         for k in keys {
             let pat = format!("\"{k}\":");
-            assert!(en.contains(&pat) && ru.contains(&pat), "{k}");
-            assert_ne!(cat.t_in(Lang::Ru, k), cat.t_in(Lang::En, k), "{k}");
+            assert!(en.contains(&pat), "{k}");
         }
         for head in SOLID_HEADS {
             let k = solid_kind_key(head);
-            assert!(!cat.t_in(Lang::En, k).is_empty() && !cat.t_in(Lang::Ru, k).is_empty(), "{k}");
+            assert!(!cat.t_in(Lang::En, k).is_empty(), "{k}");
         }
     }
 

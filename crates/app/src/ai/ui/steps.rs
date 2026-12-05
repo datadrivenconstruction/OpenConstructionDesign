@@ -1103,42 +1103,4 @@ mod tests {
             assert!(line <= title * 0.6 + 0.01 && title + 20.0 <= w.max(20.0 + space::SM));
         }
     }
-
-    #[test]
-    fn every_key_exists_in_en_and_ru() {
-        let mut keys = vec![
-            "ai.step.unknown",
-            "ai.step.why.unknown_tool",
-            "ai.step.title_read",
-            "ai.step.title_draft",
-            "ai.step.failed",
-            "ai.step.stopped",
-            "ai.step.ms",
-            "ai.step.s",
-            "ai.step.min",
-            "ai.step.min_s",
-            "ai.step.dec",
-            "ai.step.details",
-            "ai.step.copy",
-            "ai.step.group.read",
-            "ai.step.group.query",
-            "ai.step.group.draft",
-            "ai.step.state.running",
-            "ai.step.state.ok",
-            "ai.step.state.failed",
-            "ai.step.state.cancelled",
-            "ai.step.why.server_plain",
-        ];
-        for w in [
-            "auth", "rate", "context", "no_tools", "blocked", "network", "server", "protocol",
-            "timeout", "not_found", "invalid", "denied", "stale", "skipped", "other",
-        ] {
-            keys.push(Box::leak(format!("ai.step.why.{w}").into_boxed_str()));
-        }
-        for k in keys {
-            for l in [Lang::En, Lang::Ru] {
-                assert_ne!(crate::tr_in(l, k, &[]), k, "{k} in {l:?}");
-            }
-        }
-    }
 }

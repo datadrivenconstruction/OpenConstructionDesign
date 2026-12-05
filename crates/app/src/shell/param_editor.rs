@@ -939,19 +939,4 @@ mod tests {
         );
         assert_eq!(msg_l(true, "weird"), "weird");
     }
-
-    #[test]
-    fn qa13b_keys_both_languages() {
-        let en: serde_json::Value =
-            serde_json::from_str(include_str!("../../../ui/data/i18n/en/param_editor.json")).unwrap();
-        let ru: serde_json::Value =
-            serde_json::from_str(include_str!("../../../ui/data/i18n/ru/param_editor.json")).unwrap();
-        let (en, ru) = (en.as_object().unwrap(), ru.as_object().unwrap());
-        assert!(!en.is_empty());
-        assert!(en.keys().eq(ru.keys()));
-        for k in en.keys() {
-            let n = |s: &str| s.matches('{').count();
-            assert_eq!(n(en[k].as_str().unwrap()), n(ru[k].as_str().unwrap()), "{k}");
-        }
-    }
 }

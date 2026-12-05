@@ -465,20 +465,4 @@ mod tests {
         assert!(WIN.with(|w| w.borrow().open && w.borrow().wall == id));
         WIN.with(|w| w.borrow_mut().open = false);
     }
-
-    #[test]
-    fn every_text_is_in_both_languages() {
-        for lang in [Lang::En, Lang::Ru] {
-            let cat = Catalog::new(lang);
-            for k in [
-                "wprof.lead", "wprof.rect", "wprof.gable", "wprof.slope", "wprof.rise",
-                "wprof.points", "wprof.along", "wprof.height", "wprof.remove_pt", "wprof.add_pt",
-                "wprof.area", "wprof.apply", "wprof.remove", "wprof.none", "wprof.err.one",
-                "wprof.err.no_wall", "wprof.err.number", "wprof.err.outside", "wprof.err.few",
-                "wprof.err.cross", "wprof.err.model",
-            ] {
-                assert_ne!(cat.t(k), k, "{lang:?} {k}");
-            }
-        }
-    }
 }

@@ -733,13 +733,7 @@ fn panels_reach_the_kinds_that_were_read_only() {
 }
 
 #[test]
-fn labels_exist_in_both_locales() {
-    let ru = include_str!("../../ui/data/i18n/ru/geom.json").to_string()
-        + include_str!("../../ui/data/i18n/ru/sched_columns.json")
-        + include_str!("../../ui/data/i18n/ru/mep_systems.json")
-        + include_str!("../../ui/data/i18n/ru/sched_datum.json")
-        + include_str!("../../ui/data/i18n/ru/room.json")
-        + include_str!("../../ui/data/i18n/ru/geom_lean.json");
+fn labels_exist_in_english() {
     let en = include_str!("../../ui/data/i18n/en/geom.json").to_string()
         + include_str!("../../ui/data/i18n/en/sched_columns.json")
         + include_str!("../../ui/data/i18n/en/mep_systems.json")
@@ -751,7 +745,7 @@ fn labels_exist_in_both_locales() {
     keys.extend(crate::elem::mep::MATERIALS);
     for k in keys {
         let q = format!("\"{k}\"");
-        assert!(ru.contains(&q) && en.contains(&q), "{k}");
+        assert!(en.contains(&q), "{k}");
     }
 }
 

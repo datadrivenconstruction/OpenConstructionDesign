@@ -472,20 +472,4 @@ mod tests {
         let e = assign(&mut ed, "N", Some("A"), &ts).unwrap_err();
         assert!(e.contains("cls.err.not_text"), "{e}");
     }
-
-    #[test]
-    fn every_text_is_in_both_languages() {
-        for lang in [Lang::En, Lang::Ru] {
-            let cat = Catalog::new(lang);
-            for k in [
-                "cls.lead", "cls.scope.sel", "cls.scope.cats", "cls.scope.types", "cls.empty", "cls.empty_hint",
-                "cls.elements", "cls.count", "cls.system", "cls.code", "cls.now", "cls.no_code",
-                "cls.assign", "cls.clear", "cls.done", "cls.cleared", "cls.err.nothing",
-                "cls.err.no_system", "cls.err.long_system", "cls.err.no_code", "cls.err.scope_kind",
-                "cls.err.not_text", "cls.err.other", "view_gfx.cat.wall", "dlg.close",
-            ] {
-                assert_ne!(cat.t(k), k, "{lang:?} {k}");
-            }
-        }
-    }
 }

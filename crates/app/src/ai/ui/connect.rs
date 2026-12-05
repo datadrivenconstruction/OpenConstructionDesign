@@ -821,34 +821,6 @@ mod tests {
     }
 
     #[test]
-    fn preset_keys_in_both_languages() {
-        for lang in [ddc_ui::Lang::En, ddc_ui::Lang::Ru] {
-            let cat = ddc_ui::Catalog::new(lang);
-            let mut keys: Vec<String> = vec![];
-            for p in Preset::ALL {
-                keys.push(p.key().to_string());
-                keys.push(format!("{}_sub", p.key()));
-            }
-            for k in [
-                "ai.settings.base_url_hint",
-                "ai.settings.need_address",
-                "ai.settings.bad_address",
-                "ai.settings.need_model",
-                "ai.settings.need_key",
-                "ai.settings.need_header_name",
-                "ai.settings.advanced",
-                "ai.settings.protocol_tip",
-                "ai.settings.model_hint",
-            ] {
-                keys.push(k.to_string());
-            }
-            for k in &keys {
-                assert_ne!(cat.t(k), *k, "{k} in {lang:?}");
-            }
-        }
-    }
-
-    #[test]
     fn snapshots_are_off_until_the_person_turns_them_on() {
         let m = model();
         assert!(!snapshots_on(&m));

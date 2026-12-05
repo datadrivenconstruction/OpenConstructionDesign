@@ -291,22 +291,6 @@ mod tests {
     }
 
     #[test]
-    fn fr2_texts_match_in_both_languages() {
-        let en: std::collections::BTreeMap<String, String> =
-            serde_json::from_str(include_str!("../data/i18n/en/tip.json")).unwrap();
-        let ru: std::collections::BTreeMap<String, String> =
-            serde_json::from_str(include_str!("../data/i18n/ru/tip.json")).unwrap();
-        assert_eq!(en.keys().collect::<Vec<_>>(), ru.keys().collect::<Vec<_>>());
-        for (k, v) in &en {
-            // the same placeholders on both sides
-            let ph = |s: &str| -> Vec<String> {
-                s.split('{').skip(1).filter_map(|x| x.split('}').next()).map(String::from).collect()
-            };
-            assert_eq!(ph(v), ph(&ru[k]), "{k}");
-        }
-    }
-
-    #[test]
     fn every_moment_has_text_in_both_languages() {
         for lang in [crate::Lang::En, crate::Lang::Ru] {
             let c = crate::Catalog::new(lang);

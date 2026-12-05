@@ -1245,22 +1245,4 @@ mod tests {
             assert!(code.contains(k), "kit widget missing: {k}");
         }
     }
-
-    #[test]
-    fn locale_files_are_paired_and_resolve() {
-        let en: serde_json::Value =
-            serde_json::from_str(include_str!("../../ui/data/i18n/en/phases.json")).unwrap();
-        let ru: serde_json::Value =
-            serde_json::from_str(include_str!("../../ui/data/i18n/ru/phases.json")).unwrap();
-        let keys = |v: &serde_json::Value| v.as_object().unwrap().keys().cloned().collect::<Vec<_>>();
-        assert_eq!(keys(&en), keys(&ru));
-        for k in keys(&en) {
-            for lang in [false, true] {
-                let t = crate::tr_lang(lang, &k, &[("name", "P")]);
-                assert!(!t.is_empty() && t != k, "{k} unresolved");
-                assert!(!t.contains('{'), "{k}: placeholder left");
-            }
-        }
-        assert_eq!(crate::tr_lang(false, "phases.view_3d", &[]), "3D");
-    }
 }

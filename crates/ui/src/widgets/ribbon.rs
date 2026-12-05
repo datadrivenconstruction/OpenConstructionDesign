@@ -2062,30 +2062,6 @@ mod tests {
         assert!(bad.is_empty(), "two-line contextual labels: {bad:?}");
     }
 
-    #[test]
-    fn ru_short_keys_pair_up() {
-        let keys = |frags: &[(&str, &str)]| -> std::collections::BTreeSet<String> {
-            let mut out = std::collections::BTreeSet::new();
-            // en keeps ui/commands at the root (not in its fragments): skip them for a like-for-like pair.
-            for (name, body) in frags.iter().filter(|f| !matches!(f.0, "ui.json" | "commands.json")) {
-                let m: HashMap<String, serde_json::Value> =
-                    serde_json::from_str(body).unwrap_or_else(|e| panic!("{name}: {e}"));
-                out.extend(m.into_keys().filter(|k| k.ends_with(".short")));
-            }
-            out
-        };
-        let (en, ru) = (
-            keys(crate::fragments::I18N_EN_FRAGMENTS),
-            keys(
-                crate::fragments::I18N_ALL
-                    .iter()
-                    .find(|e| e.0 == "ru")
-                    .map_or(&[][..], |e| e.1),
-            ),
-        );
-        assert_eq!(en, ru, "en and ru .short keys differ");
-    }
-
     /// A long caption widens its button: nothing is cut, whatever the caption.
     #[test]
     fn a_planted_long_label_widens_its_button() {

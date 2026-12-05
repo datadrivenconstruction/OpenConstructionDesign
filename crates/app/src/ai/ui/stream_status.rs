@@ -553,30 +553,4 @@ mod tests {
         push(&mut v, Ev::Start(at(b, 9)));
         assert!(stream_status(&v, at(b, 10)).made.is_empty());
     }
-
-    #[test]
-    fn every_key_exists_in_en_and_ru() {
-        for k in [
-            "ai.stream.waiting",
-            "ai.stream.reading",
-            "ai.stream.working",
-            "ai.stream.answering",
-            "ai.stream.tools_one",
-            "ai.stream.tools_many",
-            "ai.stream.secs",
-            "ai.stream.sep",
-            "ai.stream.stalled",
-            "ai.stream.local",
-            "ai.stream.stop",
-            "ai.stream.cancelled",
-            "ai.stream.incomplete",
-            "ai.stream.writing",
-            "ai.stream.rate",
-            "ai.stream.building",
-        ] {
-            for l in [Lang::En, Lang::Ru] {
-                assert_ne!(crate::tr_in(l, k, &[]), k, "{k}");
-            }
-        }
-    }
 }

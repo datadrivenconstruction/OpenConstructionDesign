@@ -598,26 +598,6 @@ mod tests {
         );
     }
 
-    #[test]
-    fn keys_exist_in_both_languages() {
-        for lang in [Lang::En, Lang::Ru] {
-            let cat = Catalog::new(lang);
-            for k in [
-                "ai_checks.check.measure",
-                "ai_checks.check.cap",
-                "ai_checks.check.run_again",
-                "ai_checks.check.goto",
-                "ai_checks.check.never_title",
-                "ai_checks.check.never_hint",
-                "ai_checks.check.sec.error",
-                "ai_checks.check.sec.warning",
-                "ai_checks.check.sec.info",
-            ] {
-                assert_ne!(cat.t_in(lang, k), k, "{k} in {lang:?}");
-            }
-        }
-    }
-
     /// Renders the tab twice (layout settles on the second pass); returns whether Run was asked.
     fn render(ch: &Checks, lang: Lang) -> (bool, Vec<Action>) {
         let mut th = ddc_ui::Theme::new(ddc_ui::Mode::Light, ddc_ui::Density::Compact);

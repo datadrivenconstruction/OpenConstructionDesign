@@ -384,20 +384,4 @@ mod tests {
         assert!(WIN.with(|w| w.borrow().open && w.borrow().run == r));
         WIN.with(|w| w.borrow_mut().open = false);
     }
-
-    #[test]
-    fn every_text_is_in_both_languages() {
-        for lang in [Lang::En, Lang::Ru] {
-            let cat = Catalog::new(lang);
-            for k in [
-                "fit.lead", "fit.size", "fit.length", "fit.transition", "fit.cap", "fit.at",
-                "fit.new_dn", "fit.diameter", "fit.width", "fit.height", "fit.insert",
-                "fit.start", "fit.end", "fit.which_end", "fit.capped", "fit.open", "fit.now",
-                "fit.uncap", "fit.add_cap", "fit.err.one", "fit.err.other", "mep.err.cut_ends",
-                "mep.err.cut_device", "mep.err.same_size", "mep.err.no_size", "mep.err.no_room",
-            ] {
-                assert_ne!(cat.t(k), k, "{lang:?} {k}");
-            }
-        }
-    }
 }

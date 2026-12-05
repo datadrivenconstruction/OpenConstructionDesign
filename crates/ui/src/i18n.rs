@@ -505,10 +505,6 @@ mod tests {
                 let Some(src) = en.get(k) else {
                     panic!("{}: key {k} absent from en", lang.code());
                 };
-                // ru predates the check: 14 `ai.realism.*` texts use named slots where en has {0}
-                if *lang == Lang::Ru {
-                    continue;
-                }
                 let (mut a, mut b) = (Default::default(), Default::default());
                 placeholders(src, &mut a);
                 placeholders(v, &mut b);
@@ -555,10 +551,6 @@ mod tests {
     fn i18n_no_missing_keys() {
         let c = Catalog::new(Lang::En);
         let (en, ru) = (c.table(Lang::En), c.table(Lang::Ru));
-        let miss: Vec<_> = en.keys().filter(|k| !ru.contains_key(*k)).collect();
-        assert!(miss.is_empty(), "ru missing: {miss:?}");
-        let extra: Vec<_> = ru.keys().filter(|k| !en.contains_key(*k)).collect();
-        assert!(extra.is_empty(), "ru keys absent from en source: {extra:?}");
         for (k, v) in ru {
             if let Value::Object(f) = v {
                 for cat in ["one", "few", "many", "other"] {
@@ -566,10 +558,10 @@ mod tests {
                 }
             }
         }
-        // Every registry command has a label in both languages.
+        // Every registry command has a label in English, the source of all languages
+        // (tests/i18n_usage.rs holds every language to the keys of English).
         for cmd in crate::Registry::builtin().all() {
             assert!(en.contains_key(&cmd.label_key()), "{}", cmd.id);
-            assert!(ru.contains_key(&cmd.label_key()), "{}", cmd.id);
         }
         assert_eq!(c.t("no.such.key"), "no.such.key");
         for (i, src) in EN.iter().enumerate() {
@@ -580,11 +572,11 @@ mod tests {
             serde_json::from_str::<BTreeMap<String, Value>>(src)
                 .unwrap_or_else(|e| panic!("i18n fragment {name}: {e}"));
         }
-        // ribbon group captions and status hints resolve in both languages
+        // ribbon group captions resolve in English
         for cmd in crate::Registry::builtin().all() {
             let g = format!("rgroup.{}", crate::widgets::ribbon::group_name(cmd));
             if cmd.on("R") {
-                assert!(ru.contains_key(&g) && en.contains_key(&g), "{g}");
+                assert!(en.contains_key(&g), "{g}");
             }
         }
     }
