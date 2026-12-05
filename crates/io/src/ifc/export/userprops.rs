@@ -264,6 +264,15 @@ pub(super) fn write(
             .or_default()
             .push((name.to_string(), v, u));
     }
+    let pvals = param_values(c, model)?;
+    // a parameter grouped under a standard set joins that set; its value replaces a stored one
+    for ((k, id), held) in &pvals {
+        for (d, _) in held {
+            let Some(set) = param_set(d) else { continue };
+            let props = by.entry((k.clone(), *id)).or_default().entry(set.to_string()).or_default();
+            props.retain(|x| x.0 != d.spec.name);
+        }
+    }
     // one Pset_WallCommon per wall: IsExternal is merged into it, replacing a stored value
     for (id, ext) in wall_ext {
         if !c.prod.contains_key(&("wall".to_string(), *id)) {
@@ -274,8 +283,13 @@ pub(super) fn write(
             .or_default()
             .entry(WALL_COMMON.to_string())
             .or_default();
-        props.retain(|x| x.0 != IS_EXTERNAL);
-        props.push((IS_EXTERNAL.to_string(), Value::Integer(i64::from(*ext)), String::new()));
+        let held = pvals.get(&("wall".to_string(), *id)).is_some_and(|l| {
+            l.iter().any(|(d, _)| param_set(d) == Some(WALL_COMMON) && d.spec.name == IS_EXTERNAL)
+        });
+        if !held {
+            props.retain(|x| x.0 != IS_EXTERNAL);
+            props.push((IS_EXTERNAL.to_string(), Value::Integer(i64::from(*ext)), String::new()));
+        }
         if super::ext_walls::explicit(model, *id).is_none() {
             by.entry(("wall".to_string(), *id))
                 .or_default()
@@ -297,7 +311,7 @@ pub(super) fn write(
                 quantities(c, &k, id, ent, &set, &props);
                 continue;
             }
-            let ids: Vec<u32> = props
+            let mut ids: Vec<u32> = props
                 .iter()
                 .filter_map(|(n, v, u)| {
                     let computed = set == super::ext_walls::COMPUTED_SET
@@ -333,6 +347,11 @@ pub(super) fn write(
                     }
                 })
                 .collect();
+            for (d, v) in pvals.get(&(k.clone(), id)).into_iter().flatten() {
+                if param_set(d) == Some(set.as_str()) {
+                    ids.extend(pvalue(c, &mut cache, base, d, v));
+                }
+            }
             if ids.is_empty() {
                 continue;
             }
@@ -346,7 +365,7 @@ pub(super) fn write(
             );
         }
     }
-    params(c, model, base, &mut cache)?;
+    params(c, &pvals, base, &mut cache);
     depth(c, model)
 }
 
@@ -467,13 +486,15 @@ fn pvalue(
     }
 }
 
-/// One `DDC_Parameters` set per element from the project parameter values. Type parameters
-/// take the value of the element's type; no type objects are exported, so it lands on every
-/// instance of the type. Empty values are not written.
-fn params(c: &mut Ctx, model: &ddc_model::Model, base: [u32; 4], cache: &mut Cache) -> Result<(), String> {
+/// Project parameter values of the exported elements, by element. Type parameters take the
+/// value of the element's type; no type objects are exported, so it lands on every instance of
+/// the type. Empty values are not written.
+type PValues = BTreeMap<(String, i64), Vec<(ddc_model::ParamDef, ddc_model::PVal)>>;
+
+fn param_values(c: &Ctx, model: &ddc_model::Model) -> Result<PValues, String> {
     let e = |e: ddc_model::Error| format!("params: {e}");
     let defs = model.params().map_err(e)?;
-    let mut by: BTreeMap<(String, i64), Vec<u32>> = BTreeMap::new();
+    let mut by: PValues = BTreeMap::new();
     for d in &defs {
         let vals = model.param_values(d.id).map_err(e)?;
         if vals.is_empty() {
@@ -506,23 +527,41 @@ fn params(c: &mut Ctx, model: &ddc_model::Model, base: [u32; 4], cache: &mut Cac
             got.sort_by(|a, b| a.0.cmp(&b.0));
         }
         for (key, v) in got {
-            if let Some(p) = pvalue(c, cache, base, d, &v) {
-                by.entry(key).or_default().push(p);
-            }
+            by.entry(key).or_default().push((d.clone(), v));
         }
     }
-    for ((k, id), ids) in by {
-        let ent = target(c, &k, id);
+    Ok(by)
+}
+
+/// Property set a parameter value goes to: the standard set its group names (`Pset_WallCommon`),
+/// merged with the element's other values of that set; any other group: `DDC_Parameters`.
+fn param_set(d: &ddc_model::ParamDef) -> Option<&str> {
+    let g = d.spec.group.trim();
+    (g.len() > 5 && g.starts_with("Pset_")).then_some(g)
+}
+
+/// One `DDC_Parameters` set per element from the project parameter values left after the
+/// standard sets took theirs.
+fn params(c: &mut Ctx, vals: &PValues, base: [u32; 4], cache: &mut Cache) {
+    for ((k, id), held) in vals {
+        let ids: Vec<u32> = held
+            .iter()
+            .filter(|(d, _)| param_set(d).is_none())
+            .filter_map(|(d, v)| pvalue(c, cache, base, d, v))
+            .collect();
+        if ids.is_empty() {
+            continue;
+        }
+        let ent = target(c, k, *id);
         let gk = format!("uparam-{k}");
-        let ps = c.rooted("IFCPROPERTYSET", &gk, id, "DDC_Parameters", &[list(&ids)]);
+        let ps = c.rooted("IFCPROPERTYSET", &gk, *id, "DDC_Parameters", &[list(&ids)]);
         c.rel(
             "IFCRELDEFINESBYPROPERTIES",
             &format!("{gk}-rel"),
-            id,
+            *id,
             &[list(&[ent]), r(ps)],
         );
     }
-    Ok(())
 }
 
 #[cfg(test)]
@@ -760,6 +799,52 @@ mod tests {
             assert!(t.contains(want), "missing {want}");
         }
         assert!(!t.contains("'Blank'"), "empty value is not written");
+    }
+
+    /// Names of the single values in the property set `set` of the file (one set expected).
+    fn set_members(t: &str, set: &str) -> Vec<String> {
+        let sets: Vec<&str> = t.lines().filter(|l| l.contains(&format!("$,'{set}',$,("))).collect();
+        assert_eq!(sets.len(), 1, "one {set} per element: {sets:?}");
+        let refs = &sets[0][sets[0].rfind('(').unwrap() + 1..sets[0].rfind("))").unwrap()];
+        refs.split(',')
+            .map(|n| {
+                let pre = format!("{n}=");
+                let l = t.lines().find(|l| l.starts_with(&pre)).unwrap_or_else(|| panic!("no {n}"));
+                let a = l.find("('").unwrap() + 2;
+                l[a..a + l[a..].find("'").unwrap()].to_string()
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_param_grouped_under_a_standard_set_joins_that_set() {
+        let mut m = wall_model(&[("Pset_WallCommon.Reference", Value::Text("EXT-1".into()), "")]);
+        let (w, _) = wall_ids(&m);
+        let grouped = |name: &str, ptype| ParamSpec {
+            group: "Pset_WallCommon".into(),
+            ..spec(name, ptype, false)
+        };
+        let fire = m.add_param(&grouped("FireRating", ParamType::Text)).unwrap();
+        let bearing = m.add_param(&grouped("LoadBearing", ParamType::YesNo)).unwrap();
+        let mark = m.add_param(&spec("Mark", ParamType::Text, false)).unwrap();
+        put(&mut m, fire, "wall", w, PVal::Text("EI 90".into()));
+        put(&mut m, bearing, "wall", w, PVal::Bool(true));
+        put(&mut m, mark, "wall", w, PVal::Text("W-01".into()));
+        let t = export_ifc(&m).unwrap();
+        let mut names = set_members(&t, "Pset_WallCommon");
+        names.sort();
+        assert_eq!(names, ["FireRating", "IsExternal", "LoadBearing", "Reference"]);
+        assert!(t.contains("IFCPROPERTYSINGLEVALUE('FireRating',$,IFCLABEL('EI 90'),$)"));
+        assert_eq!(set_members(&t, "DDC_Parameters"), ["Mark"], "other groups stay there");
+        // back into a project that has the parameter: its value again, not a loose property
+        let mut d = Model::open(":memory:").unwrap();
+        let dfire = d.add_param(&grouped("FireRating", ParamType::Text)).unwrap();
+        import_ifc(&mut d, t.as_bytes()).unwrap();
+        let (dw, _) = wall_ids(&d);
+        assert_eq!(d.param_value(dfire, "wall", dw).unwrap(), Some(PVal::Text("EI 90".into())));
+        let p = d.props("wall", dw).unwrap();
+        assert!(p.iter().all(|x| x.0 != "Pset_WallCommon.FireRating"), "{p:?}");
+        assert!(p.iter().any(|x| x.0 == "Pset_WallCommon.LoadBearing"), "no such parameter here: {p:?}");
     }
 
     #[test]

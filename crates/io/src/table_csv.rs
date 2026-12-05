@@ -39,6 +39,16 @@ struct Row {
     cells: HashMap<String, String>,
 }
 
+/// `ext_ref` kinds of the GlobalId of a row, best first: a door/window row is the fill, then
+/// the void (a niche has no fill).
+fn guid_kinds(r: &Row) -> Vec<(String, i64)> {
+    let mut k = kinds(r);
+    if r.table == "opening" {
+        k.insert(0, ("opening_fill".to_string(), r.id));
+    }
+    k
+}
+
 /// `ext_ref`/`prop` rows name an element by its table or its category key.
 fn kinds(r: &Row) -> Vec<(String, i64)> {
     let mut k = vec![(r.table.to_string(), r.id)];
@@ -51,6 +61,8 @@ fn kinds(r: &Row) -> Vec<(String, i64)> {
 /// The CSV text of `m`. Columns: [`FIXED`], then table columns in first-seen order (one that
 /// repeats a fixed name gets its table as prefix), then property columns sorted (`key [unit]`;
 /// a key that is also a column name gets `prop:`).
+/// `global_id` is the GlobalId an IFC export of `m` writes for the row (the same text on every
+/// export); rows the IFC export leaves out keep the id of the source they were imported from.
 pub fn csv_full(m: &Model) -> Result<String, String> {
     let e = |x: rusqlite::Error| x.to_string();
     let mut levels: HashMap<i64, String> = HashMap::new();
@@ -76,6 +88,8 @@ pub fn csv_full(m: &Model) -> Result<String, String> {
             guids.entry((k, id)).or_insert(g);
         }
     }
+    // a model the IFC export cannot write still gets its CSV, with the imported ids only
+    let ifc_ids = crate::ifc::export_global_ids(m).unwrap_or_default();
     let mut props: HashMap<(String, i64), Vec<(String, String)>> = HashMap::new();
     if table_exists(m, "prop") {
         let mut st = m
@@ -188,12 +202,14 @@ pub fn csv_full(m: &Model) -> Result<String, String> {
     }
     out.push('\n');
     for r in &rows {
-        let mut guid = "";
+        let gk = guid_kinds(r);
+        let guid = gk
+            .iter()
+            .find_map(|k| ifc_ids.get(k))
+            .or_else(|| gk.iter().find_map(|k| guids.get(k)))
+            .map_or("", String::as_str);
         let mut pv: HashMap<&str, &str> = HashMap::new();
         for k in kinds(r) {
-            if guid.is_empty() {
-                guid = guids.get(&k).map_or("", String::as_str);
-            }
             for (h, v) in props.get(&k).into_iter().flatten() {
                 pv.entry(h.as_str()).or_insert(v.as_str());
             }
@@ -272,6 +288,56 @@ mod tests {
         assert_eq!(&lvl[..3], &["level", "7", "L1"]);
         assert_eq!(lvl.len(), head.len());
         assert_eq!(csv.lines().count(), 3);
+    }
+
+    #[test]
+    fn global_ids_are_the_ifc_ids_and_the_same_on_every_export() {
+        use ddc_model::{LayerSpec, WallSpec};
+        let dir = std::env::temp_dir().join(format!("ddc-csv-gid-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let src = dir.join("p.ddc");
+        let mut m = Model::open(":memory:").unwrap();
+        let lv = m.add_level("Level 1", 0.0).unwrap();
+        let layer = LayerSpec {
+            material: "brick".into(),
+            thickness: 0.2,
+        };
+        let t = m.add_wall_type("ext", &[layer]).unwrap();
+        let w = m
+            .add_wall(&WallSpec {
+                a: (0.0, 0.0),
+                b: (6.0, 0.0),
+                level: lv,
+                base_offset: 0.0,
+                height: 3.0,
+                wall_type: t,
+                offset0: None,
+            })
+            .unwrap();
+        m.save_project_to(&src, &mut |_, _| Ok(())).unwrap();
+        // as `ddc open p.ddc --export`: each run reads the file into its own working copy
+        let export = |n: u32| {
+            let work = dir.join(format!("w{n}.ddc"));
+            let o = ddc_model::open_project_copy(&src, &work, false, &mut |_, _| Ok(())).unwrap();
+            let out = (crate::ifc::export_ifc(&o.model).unwrap(), csv_full(&o.model).unwrap());
+            drop(o);
+            ddc_model::remove_db_files(&work);
+            out
+        };
+        let ((ifc1, csv1), (ifc2, csv2)) = (export(1), export(2));
+        let gid = |ifc: &str, class: &str| -> String {
+            let l = ifc.lines().find(|l| l.contains(&format!("={class}('"))).unwrap();
+            let at = l.find("('").unwrap() + 2;
+            l[at..at + 22].to_string()
+        };
+        for class in ["IFCWALL", "IFCBUILDINGSTOREY", "IFCPROJECT"] {
+            assert_eq!(gid(&ifc1, class), gid(&ifc2, class), "{class}");
+        }
+        assert_eq!(csv1, csv2);
+        let row = |pre: String| cells(csv1.lines().find(|l| l.starts_with(&pre)).unwrap());
+        assert_eq!(row(format!("wall,{w},"))[3], gid(&ifc1, "IFCWALL"));
+        assert_eq!(row(format!("level,{lv},"))[3], gid(&ifc1, "IFCBUILDINGSTOREY"));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
