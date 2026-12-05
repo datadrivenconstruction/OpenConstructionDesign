@@ -392,7 +392,7 @@ fn crosses(r: egui::Rect, &(a, b, pad): &Line) -> bool {
 
 /// The bar's usual corner, or the nearest place below it (then right of it) that covers none of
 /// `walls`; the usual corner when there is no such place.
-fn free_pos(rect: egui::Rect, size: egui::Vec2, walls: &[Line]) -> egui::Pos2 {
+fn free_pos(rect: egui::Rect, size: egui::Vec2, walls: &[Line], avoid: Option<egui::Rect>) -> egui::Pos2 {
     const ROW: f32 = ddc_ui::theme::space::LG;
     let home = crate::ui_kit::canvas_bar_pos(rect, 0);
     let last = rect.max - egui::Vec2::splat(ddc_ui::theme::space::MD) - size;
@@ -401,7 +401,10 @@ fn free_pos(rect: egui::Rect, size: egui::Vec2, walls: &[Line]) -> egui::Pos2 {
     let all = xs.iter().filter(|x| **x >= home.x).flat_map(|x| {
         (0..=rows).map(move |i| egui::pos2(*x, home.y + i as f32 * ROW))
     });
-    all.filter(|p| !walls.iter().any(|l| crosses(egui::Rect::from_min_size(*p, size), l)))
+    all.filter(|p| {
+        let r = egui::Rect::from_min_size(*p, size);
+        !walls.iter().any(|l| crosses(r, l)) && !avoid.is_some_and(|a| a.intersects(r))
+    })
         .min_by(|a, b| a.distance_sq(home).total_cmp(&b.distance_sq(home)))
         .unwrap_or(home)
 }
@@ -415,7 +418,13 @@ pub fn toolbar(ui: &mut egui::Ui, ed: &mut Editor, rect: egui::Rect, to_s: &dyn 
     }
     let max_w = rect.width() - 2.0 * ddc_ui::theme::space::MD;
     let size = ui.ctx().memory(|m| m.area_rect(egui::Id::new(BAR))).map_or(egui::Vec2::ZERO, |r| r.size());
-    let pos = free_pos(rect, size, &lines(ed, &walls, rect, to_s));
+    // the context bar over the selection stays readable: this bar takes another free place
+    let avoid = ui.ctx().memory(|m| {
+        let l = egui::LayerId::new(egui::Order::Middle, egui::Id::new(crate::click_edit::BAR_AREA));
+        m.areas().is_visible(&l).then(|| m.area_rect(l.id)).flatten()
+    });
+    let avoid = avoid.map(|a| a.expand(ddc_ui::theme::space::XS));
+    let pos = free_pos(rect, size, &lines(ed, &walls, rect, to_s), avoid);
     let (chosen, now) = bar_at(ui.ctx(), pos, max_w, &kinds, crate::ui_is_ru());
     if (now.size() - size).length() > 0.5 {
         ui.ctx().request_repaint();
@@ -799,9 +808,14 @@ mod tests {
             let y = 100.0 + i as f32 * 10.0;
             (egui::pos2(0.0, y), egui::pos2(900.0, y), HANDLE_PX)
         }).collect();
-        assert_eq!(free_pos(plan, bar.size(), &full), home);
+        assert_eq!(free_pos(plan, bar.size(), &full, None), home);
         let tiny = egui::Rect::from_min_size(plan.min, egui::vec2(20.0, 10.0));
-        assert_eq!(free_pos(tiny, bar.size(), &[]), crate::ui_kit::canvas_bar_pos(tiny, 0));
+        assert_eq!(free_pos(tiny, bar.size(), &[], None), crate::ui_kit::canvas_bar_pos(tiny, 0));
+        // the context bar over its corner sends it to another free place, clear of that bar
+        let ctx_bar = egui::Rect::from_min_size(home + egui::vec2(bar.width() * 0.5, 0.0), egui::vec2(400.0, 80.0));
+        let p = free_pos(plan, bar.size(), &[], Some(ctx_bar));
+        assert_ne!(p, home);
+        assert!(!egui::Rect::from_min_size(p, bar.size()).intersects(ctx_bar), "{p:?} {ctx_bar:?}");
     }
 
     #[test]
