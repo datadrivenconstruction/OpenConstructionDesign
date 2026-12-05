@@ -88,30 +88,31 @@ pub fn fields(m: &Model, items: &[(&'static str, i64)]) -> Vec<Field> {
     let Some(first) = ks.first() else { return vec![] };
     let names: Vec<&'static str> =
         keys(first.0).iter().copied().filter(|n| ks.iter().all(|k| keys(k.0).contains(n))).collect();
+    let by_kind: Vec<(&'static str, Vec<i64>)> =
+        ks.iter().map(|k| (k.0, items.iter().filter(|i| i.0 == k.0).map(|i| i.1).collect())).collect();
     let mut out = vec![];
-    for name in names {
+    'name: for name in names {
         let mut kind = None;
         let mut common: Option<Option<String>> = None;
-        let mut all = true;
-        for &(t, id) in items {
-            let Some(row) = api::own_value(m, t, id, name) else {
-                all = false;
-                break;
-            };
-            if !INLINE.contains(&row.kind) {
-                all = false;
-                break;
+        for (t, ids) in &by_kind {
+            let Some((k, vals)) = api::own_values(m, t, ids, name) else { continue 'name };
+            if !INLINE.contains(&k) {
+                continue 'name;
             }
-            kind.get_or_insert(row.kind);
-            // a roof whose sloped edges differ reads "varies": no one value either
-            let v = row.value.filter(|v| v != "varies");
-            common = Some(match common {
-                None => v,
-                Some(c) if c == v => c,
-                Some(_) => None,
-            });
+            kind.get_or_insert(k);
+            for v in vals {
+                // an element without the value leaves the field out; a roof whose sloped edges
+                // differ reads "varies": no one value
+                let Some(v) = v else { continue 'name };
+                let v = Some(v).filter(|v| v != "varies");
+                common = Some(match common {
+                    None => v,
+                    Some(c) if c == v => c,
+                    Some(_) => None,
+                });
+            }
         }
-        if let (true, Some(kind), Some(value)) = (all, kind, common) {
+        if let (Some(kind), Some(value)) = (kind, common) {
             out.push(Field { name, kind, value });
         }
         if out.len() == FIELDS_MAX {
@@ -167,9 +168,15 @@ pub fn types(m: &Model, items: &[(&'static str, i64)]) -> Option<Types> {
 /// The ElemSet steps that write `value` (SI text) to `name` of every element that holds
 /// another value: the very step the assistant's `elem_set` compiles to.
 pub fn set_steps(m: &Model, items: &[(&'static str, i64)], name: &str, value: &str) -> Vec<ToolStep> {
+    let mut held: std::collections::HashMap<(&str, i64), Option<String>> = std::collections::HashMap::new();
+    for (t, _) in kinds(items) {
+        let ids: Vec<i64> = items.iter().filter(|i| i.0 == t).map(|i| i.1).collect();
+        let vals = api::own_values(m, t, &ids, name).map_or_else(|| vec![None; ids.len()], |v| v.1);
+        held.extend(ids.into_iter().zip(vals).map(|(id, v)| ((t, id), v)));
+    }
     items
         .iter()
-        .filter(|(t, id)| api::own_value(m, t, *id, name).and_then(|r| r.value).as_deref() != Some(value))
+        .filter(|&&(t, id)| held.get(&(t, id)).and_then(Option::as_deref) != Some(value))
         .map(|&(table, id)| ToolStep::ElemSet {
             table,
             id,

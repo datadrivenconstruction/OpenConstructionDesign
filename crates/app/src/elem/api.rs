@@ -113,6 +113,17 @@ pub fn own_value(m: &Model, table: &str, id: i64, name: &str) -> Option<ParamRow
     Some(row(f.name, f.kind, f.unit, v))
 }
 
+/// [`own_value`] of many elements of one kind, the row looked up once: its kind and the text
+/// of each element (`None` where it has none). `None` when the kind does not list `name`.
+pub fn own_values(m: &Model, table: &str, ids: &[i64], name: &str) -> Option<(&'static str, Vec<Option<String>>)> {
+    if let Some(r) = native_rows(table).into_iter().find(|r| native_name(r) == name) {
+        let vals = ids.iter().map(|&id| (r.get)(m, id).ok().map(|v| shown(r.unit, v))).collect();
+        return Some((unit_of(r.unit).0, vals));
+    }
+    let f = fields::of(table).find(|f| f.name == name)?;
+    Some((f.kind, ids.iter().map(|&id| (f.get)(m, id).ok()).collect()))
+}
+
 fn parse_native(r: &Row, text: &str) -> Result<f64, Error> {
     let t = match r.unit {
         Unit::Pct => fields::bare(text, &["%"]),

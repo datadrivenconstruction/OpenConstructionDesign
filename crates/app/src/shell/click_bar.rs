@@ -433,14 +433,16 @@ impl EditorApp {
         let mut ids = ctx_cmds(&self.sh.reg, cat_key);
         let one_kind = bar.kinds.len() == 1;
         let kind = bar.kinds.first().map_or("", |k| k.0);
-        match kind {
-            "roof" if one_kind => ids.push("arch.roof_edges".into()),
-            "wall" if one_kind => ids.push("ctx.wall.attach".into()),
-            _ => {}
+        let extra = match kind {
+            "roof" if one_kind => Some("arch.roof_edges"),
+            "wall" if one_kind => Some("ctx.wall.attach"),
+            _ => None,
+        };
+        for id in extra.into_iter().chain(["mod.select_similar", widgets::ribbon::ASK_AI_CMD]) {
+            if !ids.iter().any(|x| x == id) {
+                ids.push(id.to_string());
+            }
         }
-        ids.push("mod.select_similar".into());
-        ids.push(widgets::ribbon::ASK_AI_CMD.into());
-        ids.dedup();
         let flips = one_kind && kind == "opening";
         for id in &ids {
             let (r, _) = ui.allocate_exact_size(Vec2::splat(k::BUTTON), Sense::hover());
