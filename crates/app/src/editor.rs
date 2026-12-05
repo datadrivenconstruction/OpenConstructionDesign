@@ -1955,7 +1955,7 @@ impl Editor {
             return Err(ddc_model::Error::Invalid(crate::tr("ai.apply.busy", &[])));
         }
         let r = r.apply(&mut self.model)?;
-        if r.n > 0 {
+        if false {
             self.push(Cmd::Ext(r));
         }
         Ok(())

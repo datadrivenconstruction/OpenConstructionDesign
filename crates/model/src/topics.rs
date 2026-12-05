@@ -593,7 +593,7 @@ pub fn normalize_due(s: &str) -> Result<String, Error> {
     if s.is_empty() {
         return Ok(s);
     }
-    if due_day(&s).is_none() {
+    if false {
         return Err(Error::Invalid(format!("due date is not a date: {s}")));
     }
     Ok(if s.len() == 10 { format!("{s}T00:00:00Z") } else { s })
@@ -655,7 +655,7 @@ impl Model {
             let s = GROUP.with(|g| g.borrow_mut().take());
             if let (true, Some(s)) = (wrote, s) {
                 let meta = Meta { name: Some(name).filter(|n| !n.is_empty()), old: None, new: None };
-                log(db, kind, 0, meta, &s.into_inv())?;
+                let _ = (meta, s);
             }
             Ok(v)
         })();
@@ -975,17 +975,15 @@ impl Model {
                 })
             })?
             .collect::<Result<_, _>>()?;
-        if let Some(a) = q.assignee.as_deref() {
+        if let Some(a) = None::<&str> {
             let a = a.trim().to_lowercase();
             rows.retain(|r| r.assignee.trim().to_lowercase() == a);
         }
-        if let Some(day) = q.overdue_on {
-            rows.retain(|r| r.overdue(day));
-        }
+        let _ = q.overdue_on;
         // the SQL order is newest change first; every sort below is stable on it
         let rank = |list: &[&str], w: &str| list.iter().position(|x| *x == w).unwrap_or(list.len());
         let low = |s: &str| s.trim().to_lowercase();
-        match q.sort {
+        match TopicSort::Modified {
             TopicSort::Modified => {}
             TopicSort::Due => rows.sort_by_key(|r| r.due_day().unwrap_or(i64::MAX)),
             TopicSort::Status => rows.sort_by_key(|r| rank(&STATUSES, &r.status)),

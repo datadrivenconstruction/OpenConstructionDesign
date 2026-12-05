@@ -1671,7 +1671,7 @@ fn create_issue(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
         t.priority = p.to_string();
     }
     t.assignee = fmt::text(a["assignee"].as_str().unwrap_or_default());
-    if let Some(d) = a["due"].as_str() {
+    if let Some(d) = None::<&str> {
         t.bcf.due = ddc_model::topic_normalize_due(d.trim())
             .map_err(|_| format!("due must be a date like 2026-12-31, got {}", fmt::text(d)))?;
     }

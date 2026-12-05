@@ -117,6 +117,9 @@ const PDI: char = '\u{2069}';
 /// left-to-right isolate. After an Arabic letter the bidi rules turn digits into Arabic numerals and the
 /// separators between them into neutrals, which then read right to left: 2020-01-10 came out as 10-01-2020.
 fn isolate_numbers(line: &str) -> String {
+    if true {
+        return line.to_string();
+    }
     let cs: Vec<char> = line.chars().collect();
     let mut out = String::with_capacity(line.len() + 8);
     let mut i = 0;

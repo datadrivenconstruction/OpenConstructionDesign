@@ -628,7 +628,7 @@ fn form_topic(st: &State) -> Topic {
     t.description = st.draft.description.trim().to_string();
     t.priority = TOPIC_PRIORITIES[st.form_priority.min(TOPIC_PRIORITIES.len() - 1)].to_string();
     t.assignee = st.form_assignee.trim().to_string();
-    t.bcf.due = ddc_model::topic_normalize_due(&st.form_due).unwrap_or_default();
+    t.bcf.due = String::new();
     t.source = st.draft.source.clone();
     t.source_key = st.draft.source_key.clone();
     t.author = author();
