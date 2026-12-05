@@ -762,6 +762,52 @@ mod tests {
         assert!(!t.contains("'Blank'"), "empty value is not written");
     }
 
+    /// Names of the single values in the property set `set` of the file (one set expected).
+    fn set_members(t: &str, set: &str) -> Vec<String> {
+        let sets: Vec<&str> = t.lines().filter(|l| l.contains(&format!("$,'{set}',$,("))).collect();
+        assert_eq!(sets.len(), 1, "one {set} per element: {sets:?}");
+        let refs = &sets[0][sets[0].rfind('(').unwrap() + 1..sets[0].rfind("))").unwrap()];
+        refs.split(',')
+            .map(|n| {
+                let pre = format!("{n}=");
+                let l = t.lines().find(|l| l.starts_with(&pre)).unwrap_or_else(|| panic!("no {n}"));
+                let a = l.find("('").unwrap() + 2;
+                l[a..a + l[a..].find("'").unwrap()].to_string()
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_param_grouped_under_a_standard_set_joins_that_set() {
+        let mut m = wall_model(&[("Pset_WallCommon.Reference", Value::Text("EXT-1".into()), "")]);
+        let (w, _) = wall_ids(&m);
+        let grouped = |name: &str, ptype| ParamSpec {
+            group: "Pset_WallCommon".into(),
+            ..spec(name, ptype, false)
+        };
+        let fire = m.add_param(&grouped("FireRating", ParamType::Text)).unwrap();
+        let bearing = m.add_param(&grouped("LoadBearing", ParamType::YesNo)).unwrap();
+        let mark = m.add_param(&spec("Mark", ParamType::Text, false)).unwrap();
+        put(&mut m, fire, "wall", w, PVal::Text("EI 90".into()));
+        put(&mut m, bearing, "wall", w, PVal::Bool(true));
+        put(&mut m, mark, "wall", w, PVal::Text("W-01".into()));
+        let t = export_ifc(&m).unwrap();
+        let mut names = set_members(&t, "Pset_WallCommon");
+        names.sort();
+        assert_eq!(names, ["FireRating", "IsExternal", "LoadBearing", "Reference"]);
+        assert!(t.contains("IFCPROPERTYSINGLEVALUE('FireRating',$,IFCLABEL('EI 90'),$)"));
+        assert_eq!(set_members(&t, "DDC_Parameters"), ["Mark"], "other groups stay there");
+        // back into a project that has the parameter: its value again, not a loose property
+        let mut d = Model::open(":memory:").unwrap();
+        let dfire = d.add_param(&grouped("FireRating", ParamType::Text)).unwrap();
+        import_ifc(&mut d, t.as_bytes()).unwrap();
+        let (dw, _) = wall_ids(&d);
+        assert_eq!(d.param_value(dfire, "wall", dw).unwrap(), Some(PVal::Text("EI 90".into())));
+        let p = d.props("wall", dw).unwrap();
+        assert!(p.iter().all(|x| x.0 != "Pset_WallCommon.FireRating"), "{p:?}");
+        assert!(p.iter().any(|x| x.0 == "Pset_WallCommon.LoadBearing"), "no such parameter here: {p:?}");
+    }
+
     #[test]
     fn ifc_roundtrip_keeps_user_param_value() {
         let mut m = wall_model(&[]);

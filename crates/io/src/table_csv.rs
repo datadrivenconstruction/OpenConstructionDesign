@@ -275,6 +275,56 @@ mod tests {
     }
 
     #[test]
+    fn global_ids_are_the_ifc_ids_and_the_same_on_every_export() {
+        use ddc_model::{LayerSpec, WallSpec};
+        let dir = std::env::temp_dir().join(format!("ddc-csv-gid-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let src = dir.join("p.ddc");
+        let mut m = Model::open(":memory:").unwrap();
+        let lv = m.add_level("Level 1", 0.0).unwrap();
+        let layer = LayerSpec {
+            material: "brick".into(),
+            thickness: 0.2,
+        };
+        let t = m.add_wall_type("ext", &[layer]).unwrap();
+        let w = m
+            .add_wall(&WallSpec {
+                a: (0.0, 0.0),
+                b: (6.0, 0.0),
+                level: lv,
+                base_offset: 0.0,
+                height: 3.0,
+                wall_type: t,
+                offset0: None,
+            })
+            .unwrap();
+        m.save_project_to(&src, &mut |_, _| Ok(())).unwrap();
+        // as `ddc open p.ddc --export`: each run reads the file into its own working copy
+        let export = |n: u32| {
+            let work = dir.join(format!("w{n}.ddc"));
+            let o = ddc_model::open_project_copy(&src, &work, false, &mut |_, _| Ok(())).unwrap();
+            let out = (crate::ifc::export_ifc(&o.model).unwrap(), csv_full(&o.model).unwrap());
+            drop(o);
+            ddc_model::remove_db_files(&work);
+            out
+        };
+        let ((ifc1, csv1), (ifc2, csv2)) = (export(1), export(2));
+        let gid = |ifc: &str, class: &str| -> String {
+            let l = ifc.lines().find(|l| l.contains(&format!("={class}('"))).unwrap();
+            let at = l.find("('").unwrap() + 2;
+            l[at..at + 22].to_string()
+        };
+        for class in ["IFCWALL", "IFCBUILDINGSTOREY", "IFCPROJECT"] {
+            assert_eq!(gid(&ifc1, class), gid(&ifc2, class), "{class}");
+        }
+        assert_eq!(csv1, csv2);
+        let row = |pre: String| cells(csv1.lines().find(|l| l.starts_with(&pre)).unwrap());
+        assert_eq!(row(format!("wall,{w},"))[3], gid(&ifc1, "IFCWALL"));
+        assert_eq!(row(format!("level,{lv},"))[3], gid(&ifc1, "IFCBUILDINGSTOREY"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn solids_carry_volume_and_area() {
         let mut m = Model::open(":memory:").unwrap();
         let lv = m.add_level("L0", 0.0).unwrap();
