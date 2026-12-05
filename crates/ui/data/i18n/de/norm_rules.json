@@ -410,5 +410,9 @@
  "norm_rule.za.riser": "Steigung der Gemeinschaftstreppe höchstens 0,2 m",
  "norm_rule.za.step": "Keine Schrittmaßformel: Steigung und Auftritt werden getrennt begrenzt.",
  "norm_rule.za.sw": "Laufbreite der Gemeinschaftstreppe mindestens 1,0 m",
- "norm_rule.za.tread": "Auftritt der Gemeinschaftstreppe mindestens 0,25 m"
+ "norm_rule.za.tread": "Auftritt der Gemeinschaftstreppe mindestens 0,25 m",
+ "norm_rule.ca.stair.riser_min": "Treppensteigung mindestens 125 mm",
+ "norm_rule.us.door.height": "Türlichthöhe mindestens 80 in (2,032 m)",
+ "norm_rule.us.stair.headroom": "Treppenkopfhöhe mindestens 80 in (2,032 m)",
+ "norm_rule.us.stair.riser_min": "Treppensteigung mindestens 4 in (0,102 m)"
 }

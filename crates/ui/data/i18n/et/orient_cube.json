@@ -56,5 +56,6 @@
  "orient_cube.wp.level_plane": "Korrus {level}",
  "orient_cube.wp.grid": "Telg {name}",
  "orient_cube.wp.now_named": "Nimega tasand „{name}“",
- "snap.work_plane": "Tööplaan"
+ "snap.work_plane": "Tööplaan",
+ "orient_cube.menu.detail": "Detailsuse tase"
 }

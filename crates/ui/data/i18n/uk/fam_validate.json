@@ -22,5 +22,15 @@
  "fam.val.budget": "Визначення перевищує бюджет розміру",
  "fam.val.budget.hint": "Розділіть на менші сімейства або зменште кількості.",
  "fam.val.eval_timeout": "Перевірка тривала надто довго",
- "fam.val.eval_timeout.hint": "Спростіть визначення."
+ "fam.val.eval_timeout.hint": "Спростіть визначення.",
+ "fam.val.missing_meta": "У сімейства бракує стандартних даних",
+ "fam.val.missing_meta.hint": "Додайте version, uid, kind, Description, Manufacturer, CostUnit і код класифікації.",
+ "fam.val.no_symbol": "Сімейство не має символу на плані",
+ "fam.val.no_symbol.hint": "Додайте символ: план показує символ, а не розрізане тіло.",
+ "fam.val.mep_no_connector": "Інженерне сімейство не має конектора",
+ "fam.val.mep_no_connector.hint": "Додайте конектор, щоб сімейство приєднувалося до мережі труб, повітроводів чи кабелів.",
+ "fam.val.literal_material": "Тіло має фіксований матеріал",
+ "fam.val.literal_material.hint": "Дайте тілу параметр матеріалу, щоб оздоблення можна було змінити.",
+ "fam.val.small_body_coarse": "Мале тіло показано на грубому рівні",
+ "fam.val.small_body_coarse.hint": "Показуйте малі тіла лише на дрібніших рівнях деталізації."
 }

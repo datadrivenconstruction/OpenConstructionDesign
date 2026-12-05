@@ -191,5 +191,7 @@
   "=0": "Tidak ada peringatan",
   "one": "# peringatan",
   "other": "# peringatan"
- }
+ },
+ "toast.more": "+{n}",
+ "warn.toast": "⚠ {n}: {text}"
 }

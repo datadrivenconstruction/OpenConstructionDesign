@@ -205,5 +205,8 @@
  "whereis.ann.region": "arcering, gevulde regio, vulling, patroonvulling",
  "whereis.ann.detail_line": "lijn, polylijn, ontwerplijn, 2D-lijn",
  "whereis.ann.spot_elev": "peilmerk, hoogtemerk, puntpeil, hoogteaanduiding",
- "whereis.app.history": "ongedaan-makengeschiedenis, logboek, geschiedenislijst"
+ "whereis.app.history": "ongedaan-makengeschiedenis, logboek, geschiedenislijst",
+ "cls.scope.types": "Types van de selectie",
+ "cls.err.scope_kind": "Dit systeem bevat codes van het andere soort (elementen of types). Kies een andere systeemnaam.",
+ "warn.gone": "Dit element zit niet meer in het model."
 }

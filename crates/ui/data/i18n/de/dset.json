@@ -88,5 +88,6 @@
  "dset.finish.concrete_sealed": "Versiegelter Beton",
  "dset.finish.tile_frost": "Frostbeständige Fliese",
  "dset.finish.plaster": "Putz",
- "dset.finish.laminate": "Laminat"
+ "dset.finish.laminate": "Laminat",
+ "dset.area.decimal": "."
 }

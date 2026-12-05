@@ -1,0 +1,18 @@
+{
+ "update_check.card.title": "Je dostupná verze {v}",
+ "update_check.card.nolines": "Novinky najdete na stránce vydání.",
+ "update_check.card.download": "Stáhnout",
+ "update_check.card.download.name": "Stáhnout verzi {v}",
+ "update_check.card.download.tip": "Otevře stránku vydání v prohlížeči. Tento editor nic nestahuje ani neinstaluje.",
+ "update_check.card.hide": "Skrýt",
+ "update_check.card.hide.name": "Skrýt oznámení o verzi {v}",
+ "update_check.card.hide.tip": "Skryje toto oznámení, dokud nevyjde novější verze. Kontrolu aktualizací můžete vypnout v Nastavení.",
+ "update_check.ask.title": "Kontrolovat nové verze?",
+ "update_check.ask.body": "Při každém spuštění se editor zeptá GitHubu, nejvýše jednou denně, zda existuje novější vydání. Požadavek nenese žádné údaje o verzi, systému ani projektu. Dokud neřeknete ano, nic se neodešle. Můžete to kdykoli změnit v Nastavení.",
+ "update_check.ask.yes": "Ano, kontrolovat při každém spuštění",
+ "update_check.ask.yes.tip": "Při spuštění editoru se zeptá GitHubu na nejnovější vydání (nejvýše jednou denně).",
+ "update_check.ask.no": "Ne, nikdy",
+ "update_check.ask.no.tip": "Nikdy se nepřipojí. Zkontrolovat nyní zůstává dostupné v Nastavení.",
+ "update_check.ask.yes.short": "Ano",
+ "update_check.ask.no.short": "Ne"
+}

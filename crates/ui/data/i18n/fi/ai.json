@@ -346,5 +346,11 @@
  "ai.ask.start": "Aloita, valitse puolestani",
  "ai.ask.start_msg": "Aloita. Valitse itse avoimet asiat ja kerro, mitä oletit.",
  "ai.plan.show_build": "Näytä vaiheittain",
- "ai.ask.best": "Suositeltu"
+ "ai.ask.best": "Suositeltu",
+ "ai.err.limit_repeat": "Tekoälymalli toisti kieltäytyneen kutsun yhä uudelleen, joten vuoro pysäytettiin. Mitään muuta ei tehty: muuta pyyntöä tai mallia tai korjaa kutsun estävä syy.",
+ "ai.export.path": "Tiedosto: {path}",
+ "ai.state.no_profile.kept": "Kysymyksesi säilyy. Se lähetetään, kun tekoälyavustaja on yhdistetty.",
+ "ai.tool.check_layout": "Tarkistetaan ovet ja kulkureitit",
+ "ai.tool.render_sheet": "Piirretään piirustusarkki",
+ "ai.settings.model_pick": "Valitse tekoälymalli"
 }

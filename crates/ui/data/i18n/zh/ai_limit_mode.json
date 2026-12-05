@@ -37,5 +37,6 @@
  "cmd.ai.limits.normal": "AI：标准上限",
  "cmd.ai.limits.normal.desc": "恢复回合的标准上限。",
  "cmd.ai.consent.grant": "AI：允许发送到连接",
- "cmd.ai.consent.grant.desc": "此项目可无需询问向当前连接发送数据。"
+ "cmd.ai.consent.grant.desc": "此项目可无需询问向当前连接发送数据。",
+ "ai.limit.name_repeat": "重复被拒绝的调用"
 }

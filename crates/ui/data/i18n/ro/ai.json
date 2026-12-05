@@ -346,5 +346,11 @@
  "ai.ask.start": "Începe, alege pentru mine",
  "ai.ask.start_msg": "Începe. Alege ce a rămas deschis și spune-mi ce ai presupus.",
  "ai.plan.show_build": "Arată pas cu pas",
- "ai.ask.best": "Recomandat"
+ "ai.ask.best": "Recomandat",
+ "ai.err.limit_repeat": "Modelul AI a repetat un apel refuzat, așa că tura a fost oprită. Nu s-a mai făcut nimic: schimbă cererea sau modelul ori remediază ce blochează apelul.",
+ "ai.export.path": "Fișier: {path}",
+ "ai.state.no_profile.kept": "Întrebarea ta este păstrată. Se trimite imediat ce asistentul AI este conectat.",
+ "ai.tool.check_layout": "Se verifică ușile și circulația",
+ "ai.tool.render_sheet": "Se randează o planșă de desen",
+ "ai.settings.model_pick": "Alege un model AI"
 }

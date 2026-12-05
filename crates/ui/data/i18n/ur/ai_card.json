@@ -1,0 +1,30 @@
+{
+ "ai.card.collapse": "AI معاون سمیٹیں",
+ "ai.card.expand": "AI معاون کھولیں",
+ "ai.card.pin": "کنارے پر جمائیں",
+ "ai.card.unpin": "الگ کر کے ڈرائنگ پر تیرتا رکھیں",
+ "ai.card.menu": "کارڈ کی جگہ",
+ "ai.card.left": "بائیں لے جائیں",
+ "ai.card.right": "دائیں لے جائیں",
+ "ai.card.reset": "جگہ اور سائز بحال کریں",
+ "ai.card.pill": "مرحلہ {k} از {n} · {name}",
+ "ai.card.pill_wait": "ماڈل کا انتظار",
+ "ai.card.unread": {
+  "one": "# نیا پیغام",
+  "other": "# نئے پیغامات"
+ },
+ "ai.card.error": "کچھ ناکام ہوا: وجہ دیکھنے کے لیے AI معاون کھولیں",
+ "ai.card.jump": "تازہ ترین پر جائیں",
+ "ai.card.jump_new": {
+  "one": "# نیا",
+  "other": "# نئے"
+ },
+ "ai.card.tag": "اس عنصر کو نظر میں لائیں",
+ "ai.card.tag_many": "چھپے عناصر: {n}۔ فہرست کھولیں",
+ "ai.card.tag_row": "عنصر {n}",
+ "ai.card.new": "نئی گفتگو",
+ "ai.card.previous": "پچھلی گفتگو",
+ "ai.card.leave": "اس سے جاری جواب رک جائے گا اور منتظر مسودہ ہٹ جائے گا۔ گفتگو محفوظ رہتی ہے۔",
+ "ai.card.leave_yes": "جاری رکھیں",
+ "ai.card.leave_no": "یہیں رہیں"
+}

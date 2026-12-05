@@ -48,5 +48,7 @@
  "schm.gone": "das Element oder die Spalte existiert nicht mehr",
  "schm.filter_after_agg": "Ein Filter auf einer berechneten Spalte blendet Zeilen aus, nachdem Gruppenfunktionen summiert wurden; diese zählen die Zeilen weiterhin mit.",
  "schm.dup_header": "Zwei Spalten haben die Überschrift „{h}“; ein XLSX-Import kann sie nicht unterscheiden und überspringt beide.",
- "schm.ambiguous_header": "Die Überschrift „{h}“ der Arbeitsmappe wird von mehreren Spalten verwendet: nicht gelesen"
+ "schm.ambiguous_header": "Die Überschrift „{h}“ der Arbeitsmappe wird von mehreren Spalten verwendet: nicht gelesen",
+ "schm.refused": "{cat} #{id}, {col}: {why}",
+ "schm.ui.change": "{cat} #{id}, {col}: {before} -> {after}"
 }

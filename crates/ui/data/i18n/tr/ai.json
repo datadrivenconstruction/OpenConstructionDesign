@@ -346,5 +346,11 @@
  "ai.ask.start": "Başla, benim için seç",
  "ai.ask.start_msg": "Başla. Açık kalanları kendin seç ve neleri varsaydığını söyle.",
  "ai.plan.show_build": "Adım adım göster",
- "ai.ask.best": "Önerilen"
+ "ai.ask.best": "Önerilen",
+ "ai.err.limit_repeat": "Yapay zekâ modeli reddedilen bir çağrıyı tekrar tekrar denedi, bu yüzden tur durduruldu. Başka bir şey yapılmadı: isteği veya modeli değiştirin ya da çağrıyı engelleyen sorunu giderin.",
+ "ai.export.path": "Dosya: {path}",
+ "ai.state.no_profile.kept": "Sorunuz saklandı. Yapay zekâ asistanı bağlanınca bir kez gönderilir.",
+ "ai.tool.check_layout": "Kapılar ve dolaşım denetleniyor",
+ "ai.tool.render_sheet": "Çizim paftası işleniyor",
+ "ai.settings.model_pick": "Yapay zekâ modeli seçin"
 }

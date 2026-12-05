@@ -1,5 +1,9 @@
 {
  "help_nav.help.back_tip": "Назад",
  "help_nav.help.unknown_cmd": "Тази команда не е налична в тази версия",
- "help_nav.help.search_label": "Търсене в темите на помощта"
+ "help_nav.help.search_label": "Търсене в темите на помощта",
+ "help_nav.help.guide": "Ръководство на потребителя",
+ "help_nav.help.ask": "Задайте въпрос",
+ "help_nav.help.bug": "Докладвайте за проблем",
+ "help_nav.help.english_only": "Темите в помощта са на английски; още не са преведени."
 }

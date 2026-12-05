@@ -38,5 +38,39 @@
  "query.pal.plan": "Alaprajz",
  "query.pal.level": "szint",
  "query.pal.view": "nézet",
- "query.pal.save_filter": "Lekérdezés mentése projektszűrőként"
+ "query.pal.save_filter": "Lekérdezés mentése projektszűrőként",
+ "query.pal.head": "Elemek, nézetek, szűrők",
+ "query.bulk.tip": "Enter: alkalmazás az összes kijelöltre (egy visszavonási lépés)",
+ "query.bulk.name": "Név",
+ "query.bulk.number": "Szám",
+ "query.bulk.formula": "Képlet",
+ "query.bulk.hint": "Képlet mindenkire: width=width+100",
+ "query.n.wall": {
+  "one": "# fal",
+  "other": "# fal"
+ },
+ "query.n.door": {
+  "one": "# ajtó",
+  "other": "# ajtó"
+ },
+ "query.n.window": {
+  "one": "# ablak",
+  "other": "# ablak"
+ },
+ "query.n.opening": {
+  "one": "# nyílás",
+  "other": "# nyílás"
+ },
+ "query.n.curtain": {
+  "one": "# függönyfal",
+  "other": "# függönyfal"
+ },
+ "query.n.floor": {
+  "one": "# padló",
+  "other": "# padló"
+ },
+ "query.n.room": {
+  "one": "# helyiség",
+  "other": "# helyiség"
+ }
 }

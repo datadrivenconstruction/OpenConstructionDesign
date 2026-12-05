@@ -28,5 +28,6 @@
  "open_summary.cat.railing": "Piired",
  "open_summary.cat.ramp": "Rambid",
  "open_summary.cat.mep_run": "Torud, kanalid ja kaablid",
- "open_summary.cat.comp": "Komponendid"
+ "open_summary.cat.comp": "Komponendid",
+ "open_summary.sec.approx": "Ligikaudsed: {n}"
 }

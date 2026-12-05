@@ -71,5 +71,7 @@
  "ai_modes.setup.lead": "Modelni bir marta ulang: loyiha haqida suhbatlashish, bino yaratish va tekshiruv topilmalariga tuzatishlar olish uchun. Har bir o'zgarish modelga tegishidan oldin ko'radigan qoralama bo'lib keladi.",
  "ai_modes.setup.1": "Devorlar, xonalar, qavatlar yoki parametrlarni o'z so'zlaringiz bilan so'rang",
  "ai_modes.setup.2": "Binoni tasvirlang va qavatlar, devorlar, teshiklar, xonalar va tomni oling",
- "ai_modes.setup.3": "Har bir tekshiruv topilmasini tushuntirishni oling, bitta bekor qilish qadami bilan qo'llanadigan tuzatish bilan"
+ "ai_modes.setup.3": "Har bir tekshiruv topilmasini tushuntirishni oling, bitta bekor qilish qadami bilan qo'llanadigan tuzatish bilan",
+ "ai_modes.setup.by_hand": "Model yo'qmi? Uyni o'zingiz ham qadam-baqadam chizishingiz mumkin.",
+ "ai_modes.setup.house": "Birinchi uyimni chizish"
 }

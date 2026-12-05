@@ -42,5 +42,10 @@
  "origin.rebuilt": "Ein neuer Lauf des Rezepts baut es neu; von Hand ändern, um es zu behalten",
  "origin.ai_values": "Werte von der KI: {n}, nicht geprüft: {open}",
  "value_source.precise": "KI-Familien: jedes Maß nennt seine Quelle",
- "value_source.precise_hint": "Der Assistent muss sagen, woher jedes Maß stammt. Ohne diese Angabe wird die Familie abgelehnt."
+ "value_source.precise_hint": "Der Assistent muss sagen, woher jedes Maß stammt. Ohne diese Angabe wird die Familie abgelehnt.",
+ "value_source.badge": "Qu.",
+ "value_source.tip.title": "Quelle des Werts",
+ "value_source.tip.page": "Seite {n}",
+ "value_source.tip.conf": "Sicherheit {p} %",
+ "value_source.tip.att": "Angehängtes Dokument #{id}"
 }

@@ -190,5 +190,10 @@
  "unit.size_kb": "{n} KB",
  "unit.size_mb": "{n} MB",
  "settings.mesh_mem_val": "{used} / {cap} MB · {n}",
- "props.type_head": "Τύπος"
+ "props.type_head": "Τύπος",
+ "wall_ext.label": "Πλευρά τοίχου",
+ "wall_ext.exterior": "Εξωτερική",
+ "wall_ext.interior": "Εσωτερική",
+ "wall_ext.auto": "Αυτόματα",
+ "wall_ext.auto_is": "Αυτόματα ({side})"
 }

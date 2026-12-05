@@ -1,0 +1,8 @@
+{
+ "ai_effort.depth": "सोचने की गहराई",
+ "ai_effort.depth_tip": "उत्तर देने से पहले मॉडल कितनी देर सोचता है। ज़्यादा गहरा सोचना धीमा है और ज़्यादा खर्च करता है। सेवा इसे समर्थित न करे तो इस सेटिंग का कोई असर नहीं होता।",
+ "ai_effort.depth.auto": "स्वतः",
+ "ai_effort.depth.low": "निम्न",
+ "ai_effort.depth.medium": "मध्यम",
+ "ai_effort.depth.high": "उच्च"
+}

@@ -48,5 +48,7 @@
  "schm.gone": "element ili stupac više ne postoji",
  "schm.filter_after_agg": "Filtar na izračunatom stupcu skriva retke nakon zbrajanja skupnih funkcija; one te retke i dalje broje.",
  "schm.dup_header": "Dva stupca dijele zaglavlje \"{h}\"; uvoz XLSX-a ih ne može razlikovati i preskače oba.",
- "schm.ambiguous_header": "Zaglavlje radne knjige \"{h}\" koristi više stupaca: nije pročitano"
+ "schm.ambiguous_header": "Zaglavlje radne knjige \"{h}\" koristi više stupaca: nije pročitano",
+ "schm.refused": "{cat} #{id}, {col}: {why}",
+ "schm.ui.change": "{cat} #{id}, {col}: {before} -> {after}"
 }

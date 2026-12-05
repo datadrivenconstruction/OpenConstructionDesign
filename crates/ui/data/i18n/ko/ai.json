@@ -346,5 +346,11 @@
  "ai.ask.start": "바로 시작, 대신 선택",
  "ai.ask.start_msg": "바로 시작하세요. 정해지지 않은 것은 직접 고르고 가정한 내용을 알려 주세요.",
  "ai.plan.show_build": "단계별로 보기",
- "ai.ask.best": "추천"
+ "ai.ask.best": "추천",
+ "ai.err.limit_repeat": "AI 모델이 거부된 호출을 계속 반복해서 이번 턴을 중단했습니다. 더 이상 진행된 작업은 없습니다. 요청이나 모델을 바꾸거나, 호출을 막는 원인을 해결하세요.",
+ "ai.export.path": "파일: {path}",
+ "ai.state.no_profile.kept": "질문이 보관되었습니다. AI 어시스턴트가 연결되면 전송됩니다.",
+ "ai.tool.check_layout": "문과 동선 확인 중",
+ "ai.tool.render_sheet": "도면 시트 렌더링 중",
+ "ai.settings.model_pick": "AI 모델 선택"
 }

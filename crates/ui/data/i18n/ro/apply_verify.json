@@ -12,5 +12,6 @@
  "apply_verify.kind.created": "creat",
  "apply_verify.kind.changed": "modificat",
  "apply_verify.kind.deleted": "șters",
- "apply_verify.card.type_row": "Tipul {type} · {n} elemente primesc modificarea"
+ "apply_verify.card.type_row": "Tipul {type} · {n} elemente primesc modificarea",
+ "apply_verify.diff.beyond": "O modificare dincolo de primele {n} rânduri ale schiței diferă de ceea ce a fost aplicat."
 }

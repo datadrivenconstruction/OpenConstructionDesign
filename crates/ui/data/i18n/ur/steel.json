@@ -39,5 +39,13 @@
  "steel.col.mass_kg": "وزن، kg",
  "steel.col.mark": "نشان",
  "steel.col.thickness_mm": "موٹائی، mm",
- "steel.col.area_m2": "رقبہ، m²"
+ "steel.col.area_m2": "رقبہ، m²",
+ "steel.type.post_cap": "پوسٹ کیپ",
+ "steel.type.beam_bracket": "بیم بریکٹ",
+ "steel.type.half_lap": "ہاف لیپ",
+ "steel.type.mortise_tenon": "چول اور کھانچا",
+ "steel.type.dowel_seat": "ڈاول سیٹ",
+ "steel.role.screw": "پیچ",
+ "steel.role.dowel": "ڈاول",
+ "steel.role.corbel": "کوربل"
 }

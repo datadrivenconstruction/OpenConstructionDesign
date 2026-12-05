@@ -21,5 +21,18 @@
  "api.cmd.generate_block": "Pianifica un isolato di edifici su lotti con regole di sito condivise",
  "api.cmd.measure_save": "Salva una misura in una vista",
  "api.cmd.edit_mass": "Aggiunge un passo di cronologia a un volume: estrusione, bozza, guscio, raccordo, smusso, offset o divisione",
- "api.cmd.mass_to_family": "Crea una famiglia di componenti da una cronologia di volume"
+ "api.cmd.mass_to_family": "Crea una famiglia di componenti da una cronologia di volume",
+ "api.cmd.trim_lines": "Raccorda due linee al loro angolo",
+ "api.cmd.extend_line": "Estende una linea fino a un limite",
+ "api.cmd.align_line": "Allinea una linea a un'altra linea",
+ "api.cmd.set_value_source": "Registra l'origine di un valore",
+ "api.cmd.author_scene": "Costruisce in un solo passo una scena descritta di livelli, locali, aperture, solai, tetti e struttura",
+ "api.cmd.create_room": "Crea un locale con muri, pavimento, porte e finestre in un solo passo",
+ "api.cmd.make_family": "Crea una famiglia di componenti dall'oggetto; l'oggetto diventa un'istanza",
+ "api.cmd.elem_describe": "Elenca tutti i parametri di un elemento con tipo, unità e valore",
+ "api.cmd.elem_set": "Imposta un parametro di un elemento",
+ "api.cmd.elem_set_type": "Assegna a un elemento un altro tipo o una copia del suo tipo",
+ "api.cmd.mate_connectors": "Unisce due componenti ai loro connettori, spostando il secondo",
+ "api.cmd.suggest_connections": "Collegamenti tipizzati per elementi di qualsiasi materiale, con la famiglia e il motivo",
+ "api.cmd.check_connections": "Rilievi di distanze, bordi e collisioni dei collegamenti, con suggerimenti di correzione"
 }

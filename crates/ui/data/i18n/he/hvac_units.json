@@ -1,0 +1,17 @@
+{
+ "hvac_units.cfm": "cfm",
+ "hvac_units.cfmft2": "cfm/ft²",
+ "hvac_units.m3hm2": "m³/(h·m²)",
+ "hvac_units.gpm": "gpm",
+ "hvac_units.ms": "m/s",
+ "hvac_units.fpm": "ft/min",
+ "hvac_units.degc": "°C",
+ "hvac_units.degf": "°F",
+ "hvac_units.kg": "ק״ג",
+ "hvac_units.lb": "lb",
+ "hvac_units.dba": "dB(A)",
+ "hvac_units.gwp": "GWP",
+ "hvac_units.col_speed": "מהירות, {unit}",
+ "hvac_units.col_length": "אורך",
+ "hvac_units.summary": "סך הכול {flow} {unit} · אורך {length} · אביזרים {fittings} · חלקים מחוברים {parts}"
+}

@@ -157,5 +157,11 @@
  "sch.f.no_function": "nessuna funzione {f}",
  "sch.f.not_finite": "il risultato non è finito",
  "sch.f.default_name": "Formula {n}",
- "sch.f.bad": "#errore nella formula"
+ "sch.f.bad": "#errore nella formula",
+ "sch.agg_tip": "conteggio {n}, min {min}, max {max}",
+ "sch.filter.units.len": "mm=0.001 cm=0.01 m=1 ft=0.3048 '=0.3048 in=0.0254 \"=0.0254",
+ "sch.filter.units.area": "mm2=0.000001 mm²=0.000001 cm2=0.0001 cm²=0.0001 m2=1 m²=1 ft2=0.09290304 ft²=0.09290304 sf=0.09290304",
+ "sch.filter.units.vol": "l=0.001 m3=1 m³=1 ft3=0.028316846592 ft³=0.028316846592 cf=0.028316846592",
+ "sch.filter.units.mass": "g=0.001 kg=1 t=1000 lb=0.45359237",
+ "sch.filter.units.pct": "%=1"
 }

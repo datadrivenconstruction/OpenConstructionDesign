@@ -18,5 +18,9 @@
  "depth.heat": "深度热力图",
  "depth.heat.row": "深度",
  "depth.settings": "本项目的设计深度",
- "depth.settings_desc": "AI 助手的工作深度 D1 至 D5，可开关，并可为每个专业单独设置深度；保存在项目文件中"
+ "depth.settings_desc": "AI 助手的工作深度 D1 至 D5，可开关，并可为每个专业单独设置深度；保存在项目文件中",
+ "depth.disc_full.arch": "建筑",
+ "depth.disc_full.struct": "结构",
+ "depth.disc_full.mep": "建筑设备",
+ "depth.disc_full.doc": "文档"
 }

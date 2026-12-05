@@ -38,5 +38,6 @@
  "update_check.up.download": "Last ned {v}",
  "update_check.news.title": "Nytt i {v}",
  "update_check.news.body": "Du bruker nå versjon {v}. Dette er endret.",
- "update_check.news.done": "Greit"
+ "update_check.news.done": "Greit",
+ "update_check.up.idle.body": "Se om en nyere versjon er tilgjengelig. En kontroll spør GitHub om siste utgave og sender ingenting om deg, systemet ditt eller prosjektet ditt."
 }

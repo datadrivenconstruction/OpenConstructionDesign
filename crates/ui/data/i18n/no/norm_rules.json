@@ -410,5 +410,9 @@
  "norm_rule.za.riser": "Opptrinn i felles trapp maks. 0,2 m",
  "norm_rule.za.step": "Ingen skrittformel: opptrinn og inntrinn begrenses hver for seg.",
  "norm_rule.za.sw": "Løpsbredde i felles trapp minst 1,0 m",
- "norm_rule.za.tread": "Inntrinn i felles trapp minst 0,25 m"
+ "norm_rule.za.tread": "Inntrinn i felles trapp minst 0,25 m",
+ "norm_rule.ca.stair.riser_min": "Opptrinn i trapp minst 125 mm",
+ "norm_rule.us.door.height": "Fri høyde i dør minst 80 in (2,032 m)",
+ "norm_rule.us.stair.headroom": "Frihøyde i trapp minst 80 in (2,032 m)",
+ "norm_rule.us.stair.riser_min": "Opptrinn i trapp minst 4 in (0,102 m)"
 }

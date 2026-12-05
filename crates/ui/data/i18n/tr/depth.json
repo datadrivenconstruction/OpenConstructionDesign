@@ -18,5 +18,9 @@
  "depth.heat": "Derinlik ısı haritası",
  "depth.heat.row": "Derinlik",
  "depth.settings": "Bu projenin tasarım derinliği",
- "depth.settings_desc": "Yapay zeka asistanının çalıştığı derinlik, D1'den D5'e; anahtar ve disiplin başına ayrı derinlik ile; proje dosyasında saklanır"
+ "depth.settings_desc": "Yapay zeka asistanının çalıştığı derinlik, D1'den D5'e; anahtar ve disiplin başına ayrı derinlik ile; proje dosyasında saklanır",
+ "depth.disc_full.arch": "Mimari",
+ "depth.disc_full.struct": "Statik",
+ "depth.disc_full.mep": "Bina tesisatı",
+ "depth.disc_full.doc": "Belgeler"
 }

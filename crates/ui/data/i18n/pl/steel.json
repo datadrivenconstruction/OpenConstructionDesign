@@ -39,5 +39,13 @@
  "steel.col.mass_kg": "Masa, kg",
  "steel.col.mark": "Oznaczenie",
  "steel.col.thickness_mm": "Grubość, mm",
- "steel.col.area_m2": "Pole, m²"
+ "steel.col.area_m2": "Pole, m²",
+ "steel.type.post_cap": "Głowica słupka",
+ "steel.type.beam_bracket": "Wspornik belki",
+ "steel.type.half_lap": "Połączenie na zakładkę",
+ "steel.type.mortise_tenon": "Czop i gniazdo",
+ "steel.type.dowel_seat": "Gniazdo kołka",
+ "steel.role.screw": "Śruba",
+ "steel.role.dowel": "Kołek",
+ "steel.role.corbel": "Wspornik"
 }

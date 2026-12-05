@@ -346,5 +346,11 @@
  "ai.ask.start": "Počni, odaberi za mene",
  "ai.ask.start_msg": "Počni. Sam odaberi što je otvoreno i reci što si pretpostavio.",
  "ai.plan.show_build": "Prikaži korak po korak",
- "ai.ask.best": "Preporučeno"
+ "ai.ask.best": "Preporučeno",
+ "ai.err.limit_repeat": "AI model je neprestano ponavljao odbijeni poziv pa je korak zaustavljen. Ništa više nije učinjeno: promijeni zahtjev ili model ili ukloni ono što blokira poziv.",
+ "ai.export.path": "Datoteka: {path}",
+ "ai.state.no_profile.kept": "Tvoje pitanje je sačuvano. Šalje se čim se AI asistent poveže.",
+ "ai.tool.check_layout": "Provjera vrata i prolaza",
+ "ai.tool.render_sheet": "Izrada lista crteža",
+ "ai.settings.model_pick": "Odaberi AI model"
 }

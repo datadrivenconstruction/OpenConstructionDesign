@@ -17,5 +17,9 @@
  "mep.err.follow_blocked": "Ulangan liniya bu o'zgarishga ergashib bo'lmaydi: yangi joyda uning qismi uchun joy yo'q. Qurilmani kamroq siljiting yoki avval liniyani uzing.",
  "mep.err.follow_slope": "Ulangan liniyaning qiyaligini yangi joyda saqlab bo'lmaydi: u tizimning eng kichik qiyaligidan pastga tushadi. Qurilmani balandlikda kamroq siljiting yoki avval liniyani uzing.",
  "mep.err.follow_port_lost": "Tahrirdan keyin bu liniya turgan ulagich mavjud emas. Avval liniyani boshqa joyga o'tkazing yoki qurilma turini saqlang.",
- "mep.err.follow_device": "Bu liniya qurilma ulagichida tugaydi va undan chiqa olmaydi. Uning o'rniga qurilmani siljiting yoki avval liniyani uzing."
+ "mep.err.follow_device": "Bu liniya qurilma ulagichida tugaydi va undan chiqa olmaydi. Uning o'rniga qurilmani siljiting yoki avval liniyani uzing.",
+ "mep.row.length": "Uzunlik",
+ "mep.row.angle": "Oxirgi bo'lak yo'nalishi",
+ "mep.err.angle_bad": "Yo'nalish yaroqli burchak emas.",
+ "mep.err.angle_vertical": "Bu trassaning oxirgi bo'lagi vertikal, shuning uchun rejada yo'nalishi yo'q. Buning o'rniga uchini tutqichi bilan yon tomonga siljiting."
 }

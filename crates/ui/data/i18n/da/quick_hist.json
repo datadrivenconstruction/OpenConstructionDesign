@@ -144,5 +144,6 @@
  "quick.tips.prev": "Tilbage",
  "quick.tips.next": "Næste",
  "quick.tips.finish": "Færdig",
- "quick.tips.never": "Vis ikke igen"
+ "quick.tips.never": "Vis ikke igen",
+ "quick.hud.all": "Alle kommandoer for markeringen"
 }

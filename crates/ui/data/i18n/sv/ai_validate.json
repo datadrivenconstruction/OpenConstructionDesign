@@ -13,5 +13,7 @@
  "ai.issue.rule_more": "{1} fler regelfynd efter de första {0} visas inte. Kör kontrollerna på modellen för att se alla",
  "ai.apply.running": "Tillämpar planen: {rows} rader skrivna, steg {step} av {steps}",
  "ai.apply.busy": "En tillämpning skrivs: vänta tills den är klar",
- "ai.apply.starting": "Tillämpar planen"
+ "ai.apply.starting": "Tillämpar planen",
+ "ai.issue.card_partial": "Kortet listar de första {0} av {1} ändrade raderna. Varje ändring kontrolleras och jämförs igen vid Tillämpa",
+ "ai.apply.parts": "Tillämpade {rows} rader i {parts} delar, ett ångrasteg"
 }

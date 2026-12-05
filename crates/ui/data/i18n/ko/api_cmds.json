@@ -80,5 +80,10 @@
  "api.cmd.route_mep": "원본에서 대상까지 경로가 있는 네트워크 계획",
  "api.cmd.supply_fixtures": "모든 위생 기구에 급수와 배수 계획",
  "api.cmd.power_devices": "분전반에서 기기로 가는 회로 계획",
- "api.cmd.panel_schedule": "분전반의 회로"
+ "api.cmd.panel_schedule": "분전반의 회로",
+ "api.cmd.render_sheet": "도면 시트의 오프스크린 이미지",
+ "api.cmd.check_layout": "문 여유 공간, 접근 가능성, 실 폭",
+ "api.cmd.history_recent": "실행 취소 기록의 최신 단계 표시",
+ "api.cmd.undo_step": "실행 취소 기록의 최신 단계 취소",
+ "api.cmd.redo_step": "취소했던 단계 복원"
 }

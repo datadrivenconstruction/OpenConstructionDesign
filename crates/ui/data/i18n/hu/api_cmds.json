@@ -80,5 +80,10 @@
  "api.cmd.route_mep": "Hálózat útvonalának tervezése forrásból a célokig",
  "api.cmd.supply_fixtures": "Víz- és szennyvízellátás tervezése minden csőszerelvényhez",
  "api.cmd.power_devices": "Elosztótáblából eszközöket ellátó áramkörök tervezése",
- "api.cmd.panel_schedule": "Egy elosztótábla áramköreinek kimutatása"
+ "api.cmd.panel_schedule": "Egy elosztótábla áramköreinek kimutatása",
+ "api.cmd.render_sheet": "Rajzlap képe képernyőn kívül",
+ "api.cmd.check_layout": "Ajtók szabad szélessége, megközelíthetőség és helyiségszélesség",
+ "api.cmd.history_recent": "A visszavonási napló legújabb lépéseinek megjelenítése",
+ "api.cmd.undo_step": "A visszavonási napló legújabb lépésének visszavonása",
+ "api.cmd.redo_step": "A visszavont lépés visszaállítása"
 }

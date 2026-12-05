@@ -39,5 +39,13 @@
  "steel.col.mass_kg": "Hmotnost, kg",
  "steel.col.mark": "Označení",
  "steel.col.thickness_mm": "Tloušťka, mm",
- "steel.col.area_m2": "Plocha, m²"
+ "steel.col.area_m2": "Plocha, m²",
+ "steel.type.post_cap": "Hlava sloupku",
+ "steel.type.beam_bracket": "Konzola trámu",
+ "steel.type.half_lap": "Přeplátování na polovinu",
+ "steel.type.mortise_tenon": "Čep a čepová díra",
+ "steel.type.dowel_seat": "Lůžko kolíku",
+ "steel.role.screw": "Šroub",
+ "steel.role.dowel": "Kolík",
+ "steel.role.corbel": "Konzola"
 }

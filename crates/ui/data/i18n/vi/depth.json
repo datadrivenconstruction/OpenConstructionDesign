@@ -18,5 +18,9 @@
  "depth.heat": "Bản đồ nhiệt độ sâu",
  "depth.heat.row": "Độ sâu",
  "depth.settings": "Độ sâu thiết kế của dự án này",
- "depth.settings_desc": "Độ sâu mà trợ lý AI làm việc, từ D1 đến D5, có công tắc và độ sâu riêng cho từng bộ môn; được lưu trong tệp dự án"
+ "depth.settings_desc": "Độ sâu mà trợ lý AI làm việc, từ D1 đến D5, có công tắc và độ sâu riêng cho từng bộ môn; được lưu trong tệp dự án",
+ "depth.disc_full.arch": "Kiến trúc",
+ "depth.disc_full.struct": "Kết cấu",
+ "depth.disc_full.mep": "Hệ thống kỹ thuật công trình",
+ "depth.disc_full.doc": "Tài liệu"
 }

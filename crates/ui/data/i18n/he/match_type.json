@@ -15,5 +15,7 @@
  "match_type.same": "כבר הטיפוס הזה",
  "match_type.done": "הטיפוס הוחל: {n}",
  "match_type.done_skipped": "הטיפוס הוחל: {n}, דולגו (נעוצים או קיר מסך): {skipped}",
- "match_type.failed": "הטיפוס לא שונה: {err}"
+ "match_type.failed": "הטיפוס לא שונה: {err}",
+ "match_type.kind.comp": "רכיב",
+ "match_type.refuse.family": "משפחה אחרת: רכיב מקבל רק סוג מהמשפחה שלו"
 }

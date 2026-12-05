@@ -410,5 +410,9 @@
  "norm_rule.za.riser": "Schody ogólne: wysokość stopnia co najwyżej 0,2 m",
  "norm_rule.za.step": "Brak wzoru na długość kroku: wysokość i głębokość stopnia są ograniczane osobno.",
  "norm_rule.za.sw": "Szerokość biegu schodów ogólnych co najmniej 1,0 m",
- "norm_rule.za.tread": "Schody ogólne: głębokość stopnia co najmniej 0,25 m"
+ "norm_rule.za.tread": "Schody ogólne: głębokość stopnia co najmniej 0,25 m",
+ "norm_rule.ca.stair.riser_min": "Podstopnica schodów co najmniej 125 mm",
+ "norm_rule.us.door.height": "Wysokość drzwi w świetle co najmniej 80 in (2,032 m)",
+ "norm_rule.us.stair.headroom": "Wysokość przejścia na schodach co najmniej 80 in (2,032 m)",
+ "norm_rule.us.stair.riser_min": "Podstopnica schodów co najmniej 4 in (0,102 m)"
 }

@@ -87,5 +87,7 @@
  "dset.finish.concrete_sealed": "Immutatud betoon",
  "dset.finish.tile_frost": "Külmakindel plaat",
  "dset.finish.plaster": "Krohv",
- "dset.finish.laminate": "Laminaat"
+ "dset.finish.laminate": "Laminaat",
+ "dset.warn.country_scale": "Mõned vaated on joonistatud jämedamas mõõtkavas kui {scale}, mida projekti riik tavaliselt jämedaimana lubab: vali suurem paber või jaga hoone",
+ "dset.area.decimal": "."
 }

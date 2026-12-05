@@ -21,5 +21,18 @@
  "api.cmd.generate_block": "Planifier un îlot de bâtiments sur des parcelles avec des règles de site communes",
  "api.cmd.measure_save": "Enregistrer une mesure dans une vue",
  "api.cmd.edit_mass": "Ajouter une étape d’historique à un volume : extrusion, ébauche, coque, congé, chanfrein, décalage ou scission",
- "api.cmd.mass_to_family": "Créer une famille de composants à partir d’une chronologie de volume"
+ "api.cmd.mass_to_family": "Créer une famille de composants à partir d’une chronologie de volume",
+ "api.cmd.trim_lines": "Ajuster deux lignes à leur angle",
+ "api.cmd.extend_line": "Prolonger une ligne jusqu’à une limite",
+ "api.cmd.align_line": "Aligner une ligne sur une autre ligne",
+ "api.cmd.set_value_source": "Enregistrer l’origine d’une valeur",
+ "api.cmd.author_scene": "Construire en une étape une scène décrite de niveaux, pièces, ouvertures, planchers, toits et structure",
+ "api.cmd.create_room": "Créer une pièce avec ses murs, son sol, ses portes et ses fenêtres en une étape",
+ "api.cmd.make_family": "Créer une famille de composants à partir de la cible ; la cible devient une instance",
+ "api.cmd.elem_describe": "Lister tous les paramètres d’un élément avec type, unité et valeur",
+ "api.cmd.elem_set": "Définir un paramètre d’un élément",
+ "api.cmd.elem_set_type": "Donner à un élément un autre type ou une copie de son type",
+ "api.cmd.mate_connectors": "Joindre deux composants par leurs connecteurs, en déplaçant le second",
+ "api.cmd.suggest_connections": "Assemblages typés pour des éléments de tout matériau, avec la famille et la raison",
+ "api.cmd.check_connections": "Constats d’espacement, de bord et de conflit des assemblages, avec pistes de correction"
 }

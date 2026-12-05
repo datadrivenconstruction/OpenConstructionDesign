@@ -15,5 +15,7 @@
  "match_type.same": "Allaqachon shu tur",
  "match_type.done": "Tur qo'llandi: {n}",
  "match_type.done_skipped": "Tur qo'llandi: {n}, o'tkazib yuborildi (mahkamlangan yoki osma devor): {skipped}",
- "match_type.failed": "Tur o'zgarmadi: {err}"
+ "match_type.failed": "Tur o'zgarmadi: {err}",
+ "match_type.kind.comp": "komponent",
+ "match_type.refuse.family": "Boshqa oila: komponent faqat o'z oilasining turini oladi"
 }

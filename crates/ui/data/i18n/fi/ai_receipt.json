@@ -23,5 +23,10 @@
  "ai.receipt.promote_failed": "Perhettä ei voitu tehdä käytettäväksi",
  "cmd.ai.receipt_undo": "Kumoa viimeisin AI-suunnitelma",
  "ai.receipt.play": "Toista rakennus",
- "ai.receipt.play.tip": "Katso, kuinka tämä käyttöönotto rakennetaan, kamera seuraa"
+ "ai.receipt.play.tip": "Katso, kuinka tämä käyttöönotto rakennetaan, kamera seuraa",
+ "ai.receipt.keep_family": "Uusi perhe: {name}",
+ "ai.receipt.keep": "Säilytä kirjastossani",
+ "ai.receipt.keep.tip": "Tallenna tämä perhe kirjastokansioosi, jolloin seuraavassa projektissa tarvitsee asettaa vain sen luvut",
+ "ai.receipt.kept": "Perhe on kirjastossasi",
+ "ai.receipt.keep_failed": "Perhettä ei säilytetty: {why}"
 }

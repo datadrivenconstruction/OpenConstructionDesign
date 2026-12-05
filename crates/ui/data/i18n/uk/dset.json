@@ -87,5 +87,7 @@
  "dset.finish.concrete_sealed": "Бетон із просоченням",
  "dset.finish.tile_frost": "Морозостійка плитка",
  "dset.finish.plaster": "Штукатурка",
- "dset.finish.laminate": "Ламінат"
+ "dset.finish.laminate": "Ламінат",
+ "dset.warn.country_scale": "Деякі види накреслено у грубішому масштабі, ніж {scale} - найгрубіший, який країна проєкту зазвичай приймає: виберіть більший папір або розділіть будівлю",
+ "dset.area.decimal": "."
 }

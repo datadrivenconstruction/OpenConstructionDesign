@@ -1,0 +1,8 @@
+{
+ "ai_effort.depth": "Độ sâu suy luận",
+ "ai_effort.depth_tip": "Thời gian mô hình suy nghĩ trước khi trả lời. Suy nghĩ sâu hơn thì chậm hơn và tốn hơn. Nếu dịch vụ không hỗ trợ, cài đặt này không có tác dụng.",
+ "ai_effort.depth.auto": "Tự động",
+ "ai_effort.depth.low": "Thấp",
+ "ai_effort.depth.medium": "Trung bình",
+ "ai_effort.depth.high": "Cao"
+}

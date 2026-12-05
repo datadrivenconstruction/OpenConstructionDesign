@@ -1,0 +1,11 @@
+{
+ "job.title.ai": "L'AI sta lavorando",
+ "job.stage.draft": "Creazione della bozza",
+ "sb.tasks.title": "In corso ora",
+ "sb.tasks.desc": "Mostra ogni attività in corso. Ognuna può essere annullata da lì.",
+ "sb.tasks.stop": "Annulla: {name}",
+ "sb.tasks.more": {
+  "one": "# altra attività in corso",
+  "other": "# altre attività in corso"
+ }
+}

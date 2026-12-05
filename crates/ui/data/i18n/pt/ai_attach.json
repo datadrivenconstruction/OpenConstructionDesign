@@ -40,5 +40,15 @@
  "api.cmd.attachments_read": "Ler um intervalo de páginas, linhas de tabela ou a imagem de um arquivo anexado",
  "api.cmd.underlay_trace": "Rascunho de paredes traçadas a partir de um desenho anexado",
  "ai.tool.plan_from_image": "A ler uma planta a partir de uma imagem",
- "api.cmd.plan_from_image": "Rascunho de paredes, portas, janelas e divisões lidas de uma imagem de planta ou página PDF anexada"
+ "api.cmd.plan_from_image": "Rascunho de paredes, portas, janelas e divisões lidas de uma imagem de planta ou página PDF anexada",
+ "ai.att.plan": "Ler como planta baixa",
+ "ai.att.plan_tip": "Ler este arquivo como planta baixa: paredes, portas, janelas e ambientes chegam como rascunho que você confere antes de Aplicar. Um desenho é lido neste computador; uma imagem é enviada ao modelo em um único pedido",
+ "ai.att.plan_ask": "Ler a planta baixa {name}",
+ "ai.att.plan_done": "Lido da planta: {walls} paredes, {doors} portas, {windows} janelas, {rooms} ambientes. Veja o rascunho e depois clique em Aplicar.",
+ "ai.att.plan_check": "Verifique:",
+ "ai.att.plan_failed": "A planta não foi lida: {why}",
+ "ai.att.plan_blind": "O modelo escolhido não vê imagens. Escolha outro modelo nas configurações.",
+ "ai.att.plan_web": "Ler uma imagem como planta não está disponível no navegador",
+ "ai.att.plan_cut": "A resposta foi cortada",
+ "ai.att.plan_bad": "Não foi possível abrir a imagem"
 }

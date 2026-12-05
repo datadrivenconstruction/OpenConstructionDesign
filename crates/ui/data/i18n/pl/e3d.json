@@ -112,5 +112,8 @@
  "e3d.done.join": "Geometria połączona",
  "e3d.done.unjoin": "Geometria rozłączona",
  "e3d.done.cut": "Geometria wycięta",
- "cmd.e3d.roof.short": "Dach 3D"
+ "cmd.e3d.roof.short": "Dach 3D",
+ "e3d.grip.mep_stretch": "Przeciągnij, aby wydłużyć lub skrócić trasę wzdłuż jej ostatniego odcinka. Wpisz liczbę, aby podać długość odcinka.",
+ "e3d.grip.mep_vertex": "Przeciągnij, aby przesunąć ten punkt. Ctrl unosi go, liczba ustawia odległość.",
+ "e3d.grip.mep_move": "Przeciągnij, aby przesunąć całą trasę."
 }

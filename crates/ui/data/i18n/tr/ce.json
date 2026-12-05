@@ -78,5 +78,10 @@
  "ce.laying.conduit_wall": "Boruda, duvarda",
  "ce.laying.clipped": "Klipsli, açık",
  "ce.laying.tray": "Kablo tepsisinde, havada",
- "ce.laying.ground": "Toprak altında"
+ "ce.laying.ground": "Toprak altında",
+ "ce.assume.tray": "Dolu tava olarak sayıldı (IEC 60364-5-52, yöntem C): daha küçük, daha güvenli akımlar.",
+ "ce.assume.ground": "Doğrudan toprağa döşenmiş (IEC 60364-5-52, yöntem D2). Buradaki sıcaklık toprak sıcaklığıdır.",
+ "ce.assume.ground3": "Buradaki IEC tablolarında toprakta üç faz için doğrulanmış değer yok. Başka bir döşeme yöntemi seçin veya devreyi bölün.",
+ "ce.source.one": "Düşük güven: bu IEC sayılarının bir kısmı yalnızca tek bir açık kaynaktan geliyor. Standarttan kontrol edin.",
+ "ce.source.two": "Bu IEC sayıları iki açık kaynakta birbiriyle uyuşuyor."
 }

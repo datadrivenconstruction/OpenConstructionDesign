@@ -112,5 +112,8 @@
  "e3d.done.join": "Geometria yhdistetty",
  "e3d.done.unjoin": "Geometria erotettu",
  "e3d.done.cut": "Geometria leikattu",
- "cmd.e3d.roof.short": "Katto 3D"
+ "cmd.e3d.roof.short": "Katto 3D",
+ "e3d.grip.mep_stretch": "Vedä pidentääksesi tai lyhentääksesi vetoa viimeistä osuutta pitkin. Kirjoita luku osuuden pituudeksi.",
+ "e3d.grip.mep_vertex": "Vedä siirtääksesi tätä pistettä. Ctrl nostaa sitä, luku asettaa etäisyyden.",
+ "e3d.grip.mep_move": "Vedä siirtääksesi koko vedon."
 }

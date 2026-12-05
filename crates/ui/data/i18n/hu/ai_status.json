@@ -1,0 +1,59 @@
+{
+ "ai.status.working": "Az AI dolgozik · {secs} mp",
+ "ai.status.working_step": "Az AI dolgozik · {k}. lépés / {n} · {secs} mp",
+ "ai.status.waiting": "Önre vár",
+ "ai.status.draft": "Vázlat",
+ "ai.status.saved": "Mentve",
+ "ai.status.unsaved": "Nincs mentve",
+ "ai.status.background": "Háttérben: {name}",
+ "ai.status.background_pct": "Háttérben: {name} · {pct}%",
+ "ai.status.problems": {
+  "one": "# probléma",
+  "other": "# probléma"
+ },
+ "ai.status.key_rejected": "A kulcs nem elfogadott",
+ "ai.status.connected": "Csatlakozva · {where}",
+ "ai.status.limit": "Korlát: a kérés {pct}%-a",
+ "ai.status.offline": "Nincs kapcsolat · újrapróbálás {secs} mp múlva",
+ "ai.status.ai_made": {
+  "one": "# AI által megadott érték",
+  "other": "# AI által megadott érték"
+ },
+ "ai.status.unverified": {
+  "one": "# ellenőrizetlen AI-érték",
+  "other": "# ellenőrizetlen AI-érték"
+ },
+ "ai.status.erp": {
+  "one": "# hiányosság az ERP-hez",
+  "other": "# hiányosság az ERP-hez"
+ },
+ "ai.status.tip.working": "Az AI válaszol vagy egy lépést hajt végre. A Leállítás lezárja a kört; semmi nem kerül alkalmazásra.",
+ "ai.status.tip.waiting": "Az AI kérdést tett fel. Válaszoljon a folytatáshoz.",
+ "ai.status.tip.draft": "Egy terv látható, de nincs beírva. A modell csak az Alkalmazás megnyomásakor változik.",
+ "ai.status.tip.saved": "A projekt lemezre írva.",
+ "ai.status.tip.unsaved": "Az utolsó mentés óta változások történtek.",
+ "ai.status.tip.background": "Háttérfeladat fut: számítás, exportálás vagy feltöltés.",
+ "ai.status.tip.problems": "A modellben figyelmeztetések vagy hibák vannak. A megtekintéshez nyissa meg a figyelmeztetések panelt.",
+ "ai.status.tip.key_rejected": "A szolgáltatás nem fogadta el a kulcsot. Nyissa meg a kulcsbeállításokat, és ellenőrizze.",
+ "ai.status.tip.connected": "A kapcsolat létrejött, az AI-hoz lehet fordulni.",
+ "ai.status.tip.limit": "A következő üzenet a modell által olvasható mennyiség nagy részét elfoglalja. Rövidítse le.",
+ "ai.status.tip.offline": "A hálózat megszakadt. Az AI magától újra elküldi a kérést.",
+ "ai.status.tip.ai_made": "Ezeket a paraméterértékeket az AI adta meg.",
+ "ai.status.tip.unverified": "Ezeket az AI-értékeket még senki nem ellenőrizte. Az ERP-exportálás előtt ellenőrizze őket.",
+ "ai.status.tip.erp": "Az ERP-csomag ezeknél a hiányosságoknál megáll. Töltse ki őket, vagy kérje az AI segítségét.",
+ "ai.status.sev.go": "Fut",
+ "ai.status.sev.attention": "Átnézést igényel",
+ "ai.status.sev.stop": "Leállítva",
+ "ai.status.title_working_step": "AI · {k}. lépés / {n}",
+ "ai.status.title_working": "Az AI dolgozik",
+ "ai.status.title_waiting": "Az AI Önre vár",
+ "ai.status.auth_hint": "A szolgáltatás nem fogadta el a kulcsot. Nyissa meg a kulcsbeállításokat, vagy próbálja újra.",
+ "ai.status.key_settings": "Kulcsbeállítások megnyitása",
+ "ai.status.undo_tip": "Visszavonás: {what} · {keys}",
+ "ai.status.undo_what": {
+  "one": "# módosítás",
+  "other": "# módosítás"
+ },
+ "plan.hint.describe": "A projekt leírása",
+ "plan.hint.describe.tip": "Nyissa meg az AI-t, és írja le, mit építsen"
+}

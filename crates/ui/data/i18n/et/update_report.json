@@ -38,5 +38,6 @@
  "update_check.up.download": "Laadi alla {v}",
  "update_check.news.title": "Mis on uut versioonis {v}",
  "update_check.news.body": "Kasutad nüüd versiooni {v}. Siin on muudatused.",
- "update_check.news.done": "Selge"
+ "update_check.news.done": "Selge",
+ "update_check.up.idle.body": "Vaata, kas uuem versioon on saadaval. Kontroll küsib GitHubilt viimast väljaannet ega saada midagi sinu, su süsteemi ega projekti kohta."
 }

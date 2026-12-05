@@ -40,5 +40,15 @@
  "api.cmd.attachments_read": "Loe lisatud faili lehevahemikku, tabeliridu või pilti",
  "api.cmd.underlay_trace": "Lisatud joonisest jälgitud seinade mustand",
  "ai.tool.plan_from_image": "Plaani lugemine pildilt",
- "api.cmd.plan_from_image": "Koostab mustandi seintest, ustest, akendest ja ruumidest, mis on loetud lisatud plaanipildilt või PDF-lehelt"
+ "api.cmd.plan_from_image": "Koostab mustandi seintest, ustest, akendest ja ruumidest, mis on loetud lisatud plaanipildilt või PDF-lehelt",
+ "ai.att.plan": "Loe põrandaplaanina",
+ "ai.att.plan_tip": "Loe see fail põrandaplaanina: seinad, uksed, aknad ja ruumid tulevad mustandina, mille kontrollid enne Rakenda vajutamist. Joonist loetakse selles arvutis; pilt saadetakse mudelile ühe päringuga",
+ "ai.att.plan_ask": "Loe põrandaplaan {name}",
+ "ai.att.plan_done": "Plaanilt loetud: seinu {walls}, uksi {doors}, aknaid {windows}, ruume {rooms}. Vaata mustand üle ja vajuta Rakenda.",
+ "ai.att.plan_check": "Palun kontrolli:",
+ "ai.att.plan_failed": "Plaani ei loetud: {why}",
+ "ai.att.plan_blind": "Valitud mudel ei näe pilte. Vali seadetes teine mudel.",
+ "ai.att.plan_web": "Pildi lugemine plaanina pole brauseris saadaval",
+ "ai.att.plan_cut": "Vastus katkes",
+ "ai.att.plan_bad": "Pilti ei saanud avada"
 }

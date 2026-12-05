@@ -1,0 +1,21 @@
+{
+ "fam_params.title": "ファミリパラメータ",
+ "fam_params.types": "タイプ",
+ "fam_params.tip_type": "タイプパラメータ: このタイプの全インスタンスが従います。= で始めると数式になります (例: = Width / 2 - 50 mm)",
+ "fam_params.tip_instance": "インスタンスパラメータ: このインスタンスのみ。= で始めると数式になります",
+ "fam_params.show_if": "表示条件",
+ "fam_params.body": "ボディ",
+ "fam_params.condition": "条件",
+ "fam_params.tip_condition": "条件が成り立つ間ボディを表示します (例: Width > 1200 mm)。空なら常に表示",
+ "fam_params.dim": "寸法をパラメータ化",
+ "fam_params.from": "開始面",
+ "fam_params.to": "終了面",
+ "fam_params.name": "パラメータ",
+ "fam_params.tip_name": "新しい長さパラメータの名前。測定した距離から始まるため、何も動きません",
+ "fam_params.instance": "インスタンスパラメータ",
+ "fam_params.make": "パラメータを作成",
+ "fam_params.type": "タイプ",
+ "fam_params.copy": "表をコピー",
+ "fam_params.paste_hint": "表計算のセルを貼り付け: 1 行目はパラメータ名、1 列目はタイプ名",
+ "fam_params.paste": "貼り付けた表を適用"
+}

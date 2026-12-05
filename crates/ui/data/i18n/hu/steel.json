@@ -39,5 +39,13 @@
  "steel.col.mass_kg": "Tömeg, kg",
  "steel.col.mark": "Jel",
  "steel.col.thickness_mm": "Vastagság, mm",
- "steel.col.area_m2": "Felület, m²"
+ "steel.col.area_m2": "Felület, m²",
+ "steel.type.post_cap": "Oszlopsapka",
+ "steel.type.beam_bracket": "Gerendatartó",
+ "steel.type.half_lap": "Fél-lapolás",
+ "steel.type.mortise_tenon": "Csapolás",
+ "steel.type.dowel_seat": "Csapfészek",
+ "steel.role.screw": "Csavar",
+ "steel.role.dowel": "Csap",
+ "steel.role.corbel": "Konzol"
 }

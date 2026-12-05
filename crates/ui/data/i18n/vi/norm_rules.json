@@ -410,5 +410,9 @@
  "norm_rule.za.riser": "Thang chung: chiều cao bậc tối đa 0,2 m",
  "norm_rule.za.step": "Không có công thức bước: chiều cao bậc và bề rộng mặt bậc được giới hạn riêng.",
  "norm_rule.za.sw": "Thang chung: bề rộng vế thang tối thiểu 1,0 m",
- "norm_rule.za.tread": "Thang chung: bề rộng mặt bậc tối thiểu 0,25 m"
+ "norm_rule.za.tread": "Thang chung: bề rộng mặt bậc tối thiểu 0,25 m",
+ "norm_rule.ca.stair.riser_min": "Bậc thang cao ít nhất 125 mm",
+ "norm_rule.us.door.height": "Chiều cao thông thủy cửa đi ít nhất 80 in (2,032 m)",
+ "norm_rule.us.stair.headroom": "Chiều cao thông thủy cầu thang ít nhất 80 in (2,032 m)",
+ "norm_rule.us.stair.riser_min": "Bậc thang cao ít nhất 4 in (0,102 m)"
 }

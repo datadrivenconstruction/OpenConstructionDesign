@@ -1,0 +1,30 @@
+{
+ "ai.card.collapse": "AI-asszisztens összecsukása",
+ "ai.card.expand": "AI-asszisztens megnyitása",
+ "ai.card.pin": "Rögzítés oldalra",
+ "ai.card.unpin": "Rögzítés feloldása, lebegés a rajz felett",
+ "ai.card.menu": "A kártya helye",
+ "ai.card.left": "Mozgatás balra",
+ "ai.card.right": "Mozgatás jobbra",
+ "ai.card.reset": "Hely és méret visszaállítása",
+ "ai.card.pill": "{k}. lépés / {n} · {name}",
+ "ai.card.pill_wait": "Várakozás a modellre",
+ "ai.card.unread": {
+  "one": "# új üzenet",
+  "other": "# új üzenet"
+ },
+ "ai.card.error": "Hiba történt: nyissa meg az AI-asszisztenst a részletekért",
+ "ai.card.jump": "Ugrás a legutóbbihoz",
+ "ai.card.jump_new": {
+  "one": "# új",
+  "other": "# új"
+ },
+ "ai.card.tag": "Elem megjelenítése",
+ "ai.card.tag_many": "Rejtett elemek: {n}. A lista megnyitása",
+ "ai.card.tag_row": "{n}. elem",
+ "ai.card.new": "Új beszélgetés",
+ "ai.card.previous": "Előző beszélgetés",
+ "ai.card.leave": "Ez leállítja a futó választ, és eldobja a várakozó vázlatot. A beszélgetés megmarad.",
+ "ai.card.leave_yes": "Folytatás",
+ "ai.card.leave_no": "Maradok"
+}

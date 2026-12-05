@@ -24,5 +24,10 @@
  "ai.receipt.promote_failed": "Familia nu a putut fi făcută de lucru",
  "cmd.ai.receipt_undo": "Anulează ultimul plan AI",
  "ai.receipt.play": "Redă construcția",
- "ai.receipt.play.tip": "Urmăriți cum este construită această aplicare, camera urmărește"
+ "ai.receipt.play.tip": "Urmăriți cum este construită această aplicare, camera urmărește",
+ "ai.receipt.keep_family": "Familie nouă: {name}",
+ "ai.receipt.keep": "Păstrează în biblioteca mea",
+ "ai.receipt.keep.tip": "Salvează această familie în dosarul bibliotecii tale, ca următorul proiect să seteze doar numerele ei",
+ "ai.receipt.kept": "Familia este în biblioteca ta",
+ "ai.receipt.keep_failed": "Familia nu a fost păstrată: {why}"
 }

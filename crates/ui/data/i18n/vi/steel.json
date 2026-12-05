@@ -39,5 +39,13 @@
  "steel.col.mass_kg": "Khối lượng, kg",
  "steel.col.mark": "Ký hiệu",
  "steel.col.thickness_mm": "Độ dày, mm",
- "steel.col.area_m2": "Diện tích, m²"
+ "steel.col.area_m2": "Diện tích, m²",
+ "steel.type.post_cap": "Mũ cột",
+ "steel.type.beam_bracket": "Giá đỡ dầm",
+ "steel.type.half_lap": "Mối nối nửa chiều dày",
+ "steel.type.mortise_tenon": "Mộng và lỗ mộng",
+ "steel.type.dowel_seat": "Ổ chốt",
+ "steel.role.screw": "Vít",
+ "steel.role.dowel": "Chốt",
+ "steel.role.corbel": "Công xôn ngắn"
 }

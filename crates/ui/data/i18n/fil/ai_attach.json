@@ -40,5 +40,15 @@
  "api.cmd.attachments_read": "Basahin ang saklaw ng pahina, mga row ng table o larawan ng nakalakip na file",
  "api.cmd.underlay_trace": "Mga draft na dingding na na-trace mula sa nakalakip na drawing",
  "ai.tool.plan_from_image": "Binabasa ang plano mula sa larawan",
- "api.cmd.plan_from_image": "Mag-draft ng mga dingding, pinto, bintana at silid na nabasa mula sa nakalakip na larawan ng plano o pahina ng PDF"
+ "api.cmd.plan_from_image": "Mag-draft ng mga dingding, pinto, bintana at silid na nabasa mula sa nakalakip na larawan ng plano o pahina ng PDF",
+ "ai.att.plan": "Basahin bilang floor plan",
+ "ai.att.plan_tip": "Basahin ang file na ito bilang floor plan: ang mga dingding, pinto, bintana at kuwarto ay darating bilang draft na susuriin mo bago mag-Apply. Binabasa ang drowing sa computer na ito; ang larawan ay ipinapadala sa model sa isang kahilingan",
+ "ai.att.plan_ask": "Basahin ang floor plan na {name}",
+ "ai.att.plan_done": "Nabasa mula sa plan: {walls} dingding, {doors} pinto, {windows} bintana, {rooms} kuwarto. Tingnan ang draft, saka pindutin ang Apply.",
+ "ai.att.plan_check": "Pakisuri:",
+ "ai.att.plan_failed": "Hindi nabasa ang plan: {why}",
+ "ai.att.plan_blind": "Hindi nakakakita ng larawan ang napiling model. Pumili ng ibang model sa mga setting.",
+ "ai.att.plan_web": "Hindi available sa browser ang pagbasa ng larawan bilang plan",
+ "ai.att.plan_cut": "Naputol ang sagot",
+ "ai.att.plan_bad": "Hindi mabuksan ang larawan"
 }

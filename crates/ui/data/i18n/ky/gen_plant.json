@@ -323,5 +323,8 @@
  "gen.why.e.plant_surge": "{tag}: {vol} м3 агымдын {s} секундасын кармайт",
  "gen.why.e.plant_tank": "{tag}: {vol} м3 агымдын {hold} саатын кармайт",
  "gen.why.e.plant_tank_nozzles": "{tag}: {z} м бийиктикте DN {dn} болгон {n} патрубок жана {md} м люк",
- "gen.why.e.plant_tank_ring": "{tag}: {d} м капталдын астында туурасы {w} м жана тереңдиги {depth} м шакек пунда"
+ "gen.why.e.plant_tank_ring": "{tag}: {d} м капталдын астында туурасы {w} м жана тереңдиги {depth} м шакек пунда",
+ "gen.rule.plant.process.flow.desc": "Бриф агым бербегенде, процесс линиясынын агымы.",
+ "gen.rule.plant.process.flow.title": "Демейки агым",
+ "gen.why.e.plant_flow": "{tag}: бриф агым бербейт, ошондуктан линия {q} м3/с алат"
 }

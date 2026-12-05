@@ -40,5 +40,15 @@
  "api.cmd.attachments_read": "Đọc khoảng trang, hàng bảng hoặc hình của tệp đính kèm",
  "api.cmd.underlay_trace": "Tường nháp được dò từ bản vẽ đính kèm",
  "ai.tool.plan_from_image": "Đang đọc mặt bằng từ hình ảnh",
- "api.cmd.plan_from_image": "Phác thảo tường, cửa đi, cửa sổ và phòng đọc từ hình ảnh mặt bằng hoặc trang PDF đính kèm"
+ "api.cmd.plan_from_image": "Phác thảo tường, cửa đi, cửa sổ và phòng đọc từ hình ảnh mặt bằng hoặc trang PDF đính kèm",
+ "ai.att.plan": "Đọc như mặt bằng",
+ "ai.att.plan_tip": "Đọc tệp này như mặt bằng: tường, cửa đi, cửa sổ và phòng sẽ thành bản nháp để bạn kiểm tra trước khi Áp dụng. Bản vẽ được đọc trên máy này; hình ảnh được gửi tới mô hình trong một yêu cầu",
+ "ai.att.plan_ask": "Đọc mặt bằng {name}",
+ "ai.att.plan_done": "Đã đọc từ mặt bằng: {walls} tường, {doors} cửa đi, {windows} cửa sổ, {rooms} phòng. Xem bản nháp rồi nhấn Áp dụng.",
+ "ai.att.plan_check": "Hãy kiểm tra:",
+ "ai.att.plan_failed": "Không đọc được mặt bằng: {why}",
+ "ai.att.plan_blind": "Mô hình đã chọn không xem được hình ảnh. Hãy chọn mô hình khác trong phần cài đặt.",
+ "ai.att.plan_web": "Đọc hình ảnh thành mặt bằng không khả dụng trong trình duyệt",
+ "ai.att.plan_cut": "Câu trả lời bị cắt dở",
+ "ai.att.plan_bad": "Không mở được hình ảnh"
 }

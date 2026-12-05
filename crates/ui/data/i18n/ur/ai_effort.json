@@ -1,0 +1,8 @@
+{
+ "ai_effort.depth": "سوچ کی گہرائی",
+ "ai_effort.depth_tip": "ماڈل جواب سے پہلے کتنی دیر سوچتا ہے۔ گہری سوچ سست ہے اور زیادہ خرچ ہوتی ہے۔ اگر سروس اسے سپورٹ نہ کرے تو ترتیب کا کوئی اثر نہیں ہوتا۔",
+ "ai_effort.depth.auto": "خودکار",
+ "ai_effort.depth.low": "کم",
+ "ai_effort.depth.medium": "درمیانی",
+ "ai_effort.depth.high": "زیادہ"
+}

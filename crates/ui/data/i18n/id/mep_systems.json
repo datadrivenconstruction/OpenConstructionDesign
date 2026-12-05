@@ -17,5 +17,9 @@
  "mep.err.follow_blocked": "Jalur yang terhubung tidak dapat mengikuti perubahan ini: tidak ada ruang untuk cabangnya di tempat baru. Pindahkan perangkat lebih sedikit, atau lepas jalur dulu.",
  "mep.err.follow_slope": "Jalur yang terhubung memiliki kemiringan yang tidak dapat dipertahankan di tempat baru: akan turun di bawah kemiringan terkecil sistemnya. Pindahkan perangkat lebih sedikit secara vertikal, atau lepas jalur dulu.",
  "mep.err.follow_port_lost": "Konektor tempat jalur ini berada tidak ada lagi setelah pengeditan. Pindahkan jalur dulu, atau pertahankan jenis perangkat.",
- "mep.err.follow_device": "Jalur ini berakhir pada konektor perangkat dan tidak dapat meninggalkannya. Pindahkan perangkat sebagai gantinya, atau lepas jalur dulu."
+ "mep.err.follow_device": "Jalur ini berakhir pada konektor perangkat dan tidak dapat meninggalkannya. Pindahkan perangkat sebagai gantinya, atau lepas jalur dulu.",
+ "mep.row.length": "Panjang",
+ "mep.row.angle": "Arah kaki ujung",
+ "mep.err.angle_bad": "Arah bukan sudut yang valid.",
+ "mep.err.angle_vertical": "Kaki ujung jalur ini vertikal, jadi tidak punya arah pada denah. Geser ujungnya ke samping dengan grip-nya."
 }

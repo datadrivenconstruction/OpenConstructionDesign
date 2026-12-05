@@ -1,0 +1,18 @@
+{
+ "update_check.card.title": "La version {v} est disponible",
+ "update_check.card.nolines": "Ouvrez la page de la version pour voir les nouveautés.",
+ "update_check.card.download": "Télécharger",
+ "update_check.card.download.name": "Télécharger la version {v}",
+ "update_check.card.download.tip": "Ouvre la page de la version dans votre navigateur. Cet éditeur ne télécharge ni n’installe rien.",
+ "update_check.card.hide": "Masquer",
+ "update_check.card.hide.name": "Masquer l’avis pour la version {v}",
+ "update_check.card.hide.tip": "Masque cet avis jusqu’à la sortie d’une version plus récente. Vous pouvez désactiver la recherche de mises à jour dans les Paramètres.",
+ "update_check.ask.title": "Rechercher les nouvelles versions ?",
+ "update_check.ask.body": "À chaque démarrage, l’éditeur demande à GitHub, au plus une fois par jour, s’il existe une version plus récente. La requête ne contient aucune donnée de version, de système ou de projet. Rien n’est envoyé sans votre accord. Vous pouvez changer cela à tout moment dans les Paramètres.",
+ "update_check.ask.yes": "Oui, à chaque démarrage",
+ "update_check.ask.yes.tip": "Demande à GitHub la dernière version au démarrage de l’éditeur (au plus une fois par jour).",
+ "update_check.ask.no": "Non, jamais",
+ "update_check.ask.no.tip": "Ne se connecte jamais. Vérifier maintenant reste disponible dans les Paramètres.",
+ "update_check.ask.yes.short": "Oui",
+ "update_check.ask.no.short": "Non"
+}

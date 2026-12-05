@@ -37,5 +37,6 @@
  "cmd.ai.limits.normal": "AI: 標準の上限",
  "cmd.ai.limits.normal.desc": "ターンの標準の上限に戻します。",
  "cmd.ai.consent.grant": "AI: 接続への送信を許可",
- "cmd.ai.consent.grant.desc": "このプロジェクトは確認なしで有効な接続にデータを送れます。"
+ "cmd.ai.consent.grant.desc": "このプロジェクトは確認なしで有効な接続にデータを送れます。",
+ "ai.limit.name_repeat": "拒否された呼び出しの繰り返し"
 }

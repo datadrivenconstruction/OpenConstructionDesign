@@ -87,5 +87,7 @@
  "dset.finish.concrete_sealed": "Lezárt beton",
  "dset.finish.tile_frost": "Fagyálló burkolólap",
  "dset.finish.plaster": "Vakolat",
- "dset.finish.laminate": "Laminált padló"
+ "dset.finish.laminate": "Laminált padló",
+ "dset.warn.country_scale": "Egyes nézetek durvább léptékben készültek, mint {scale}, a projekt országában általában elfogadott legdurvább méretarány: válasszon nagyobb papírt, vagy ossza fel az épületet",
+ "dset.area.decimal": "."
 }

@@ -1,0 +1,6 @@
+{
+ "fam_type.not_kind": "tipe ini bukan tipe pintu atau jendela untuk bukaan ini",
+ "fam_type.pick": "Tipe",
+ "fam_type.pick_tip": "Tipe pintu atau jendela dari family yang dimuat: bukaan berikutnya yang ditempatkan memakainya",
+ "fam_type.props_tip": "Tipe bukaan yang dipilih: ukuran dan potongan dinding mengikuti tipe"
+}

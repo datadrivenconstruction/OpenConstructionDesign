@@ -49,5 +49,7 @@
  "data_export.dwgpick.box_rings": "已选择图元:{n},闭合轮廓:{rings}",
  "data_export.dwgpick.layer": "图层 {layer}:已选择图元 {n}",
  "data_export.info.doc_lang_ui": "与界面一致",
- "data_export.info.doc_lang": "图纸语言"
+ "data_export.info.doc_lang": "图纸语言",
+ "data_export.web.saved": "已下载：{file}",
+ "data_export.web.desktop": "浏览器中暂不可用：请使用桌面程序"
 }

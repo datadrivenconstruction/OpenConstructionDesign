@@ -87,5 +87,7 @@
  "dset.finish.concrete_sealed": "Zaštićeni beton",
  "dset.finish.tile_frost": "Pločica otporna na mraz",
  "dset.finish.plaster": "Žbuka",
- "dset.finish.laminate": "Laminat"
+ "dset.finish.laminate": "Laminat",
+ "dset.warn.country_scale": "Neki prikazi su nacrtani grublje od {scale}, najgrubljeg mjerila koje država projekta obično prihvaća: odaberi veći papir ili podijeli zgradu",
+ "dset.area.decimal": "."
 }

@@ -78,5 +78,10 @@
  "ce.laying.conduit_wall": "Torus, seina sees",
  "ce.laying.clipped": "Klambritega, avatult",
  "ce.laying.tray": "Kaabelredelil, õhus",
- "ce.laying.ground": "Maa sees"
+ "ce.laying.ground": "Maa sees",
+ "ce.assume.tray": "Arvestatud täisalusena (IEC 60364-5-52, meetod C): väiksemad, ohutumad voolud.",
+ "ce.assume.ground": "Paigaldatud otse maasse (IEC 60364-5-52, meetod D2). Siinne temperatuur on pinnase temperatuur.",
+ "ce.assume.ground3": "Siinsetes IEC tabelites pole kolme faasi kohta maasse kontrollitud väärtusi. Vali teine paigaldusviis või jaga vooluring.",
+ "ce.source.one": "Madal usaldusväärsus: osa neist IEC arvudest pärineb vaid ühest avalikust allikast. Kontrolli neid standardist.",
+ "ce.source.two": "Need IEC arvud ühtivad kahes avalikus allikas."
 }

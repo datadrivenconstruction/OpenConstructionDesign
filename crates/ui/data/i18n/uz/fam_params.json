@@ -1,0 +1,21 @@
+{
+ "fam_params.title": "Oila parametrlari",
+ "fam_params.types": "Turlar",
+ "fam_params.tip_type": "Tur parametri: bu turning har bir nusxasi unga ergashadi. Formula uchun = bilan boshlang, masalan = Width / 2 - 50 mm",
+ "fam_params.tip_instance": "Nusxa parametri: faqat shu nusxa. Formula uchun = bilan boshlang",
+ "fam_params.show_if": "Ko'rsatish, agar",
+ "fam_params.body": "Jism",
+ "fam_params.condition": "Shart",
+ "fam_params.tip_condition": "Shart bajarilganda jism ko'rinadi, masalan Width > 1200 mm; bo'sh bo'lsa, doim ko'rinadi",
+ "fam_params.dim": "O'lchamdan parametrga",
+ "fam_params.from": "Tekislikdan",
+ "fam_params.to": "Tekislikka",
+ "fam_params.name": "Parametr",
+ "fam_params.tip_name": "Yangi uzunlik parametrining nomi; u o'lchangan masofadan boshlanadi, shuning uchun hech narsa siljimaydi",
+ "fam_params.instance": "Nusxa parametri",
+ "fam_params.make": "Parametr yaratish",
+ "fam_params.type": "Tur",
+ "fam_params.copy": "Jadvalni nusxalash",
+ "fam_params.paste_hint": "Elektron jadvaldan kataklarni qo'ying: birinchi qator parametr nomlari, birinchi ustun tur nomlari",
+ "fam_params.paste": "Qo'yilgan jadvalni qo'llash"
+}

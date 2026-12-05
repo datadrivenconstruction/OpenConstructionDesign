@@ -191,5 +191,10 @@
  "unit.size_kb": "{n} KB",
  "unit.size_mb": "{n} MB",
  "settings.mesh_mem_val": "{used} / {cap} MB · {n}",
- "props.type_head": "Typ"
+ "props.type_head": "Typ",
+ "wall_ext.label": "Strana stěny",
+ "wall_ext.exterior": "Vnější",
+ "wall_ext.interior": "Vnitřní",
+ "wall_ext.auto": "Automaticky",
+ "wall_ext.auto_is": "Automaticky ({side})"
 }

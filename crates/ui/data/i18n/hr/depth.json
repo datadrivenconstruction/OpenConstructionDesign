@@ -18,5 +18,9 @@
  "depth.heat": "Toplinska karta dubine",
  "depth.heat.row": "Dubina",
  "depth.settings": "Razina razrade ovog projekta",
- "depth.settings_desc": "Razina do koje AI asistent radi, D1 do D5, s prekidačem i vlastitom razinom po disciplini; sprema se u datoteku projekta"
+ "depth.settings_desc": "Razina do koje AI asistent radi, D1 do D5, s prekidačem i vlastitom razinom po disciplini; sprema se u datoteku projekta",
+ "depth.disc_full.arch": "Arhitektura",
+ "depth.disc_full.struct": "Konstrukcija",
+ "depth.disc_full.mep": "Instalacije zgrade",
+ "depth.disc_full.doc": "Dokumenti"
 }

@@ -205,5 +205,8 @@
  "whereis.ann.region": "tratteggio, regione campita, riempimento, motivo",
  "whereis.ann.detail_line": "linea, polilinea, linea di dettaglio, linea 2d",
  "whereis.ann.spot_elev": "quota di livello, quota puntuale, quota di altezza",
- "whereis.app.history": "cronologia annullamenti, giornale, elenco cronologia"
+ "whereis.app.history": "cronologia annullamenti, giornale, elenco cronologia",
+ "cls.scope.types": "Tipi della selezione",
+ "cls.err.scope_kind": "Questo sistema contiene codici dell'altro tipo (elementi o tipi). Scegli un altro nome di sistema.",
+ "warn.gone": "Questo elemento non è più nel modello."
 }

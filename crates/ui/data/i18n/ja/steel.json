@@ -39,5 +39,13 @@
  "steel.col.mass_kg": "質量 (kg)",
  "steel.col.mark": "符号",
  "steel.col.thickness_mm": "板厚 (mm)",
- "steel.col.area_m2": "面積 (m²)"
+ "steel.col.area_m2": "面積 (m²)",
+ "steel.type.post_cap": "柱頭金物",
+ "steel.type.beam_bracket": "梁ブラケット",
+ "steel.type.half_lap": "相欠き",
+ "steel.type.mortise_tenon": "ほぞ継ぎ",
+ "steel.type.dowel_seat": "ダボ受け",
+ "steel.role.screw": "ねじ",
+ "steel.role.dowel": "ダボ",
+ "steel.role.corbel": "コーベル"
 }

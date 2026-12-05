@@ -48,5 +48,7 @@
  "schm.gone": "要素または列が存在しなくなりました",
  "schm.filter_after_agg": "計算列のフィルターは、グループ関数の合計後に行を非表示にします。それらの行は引き続き集計されます。",
  "schm.dup_header": "2つの列が同じ見出し「{h}」を共有しています。XLSXの読み込みでは区別できず、両方がスキップされます。",
- "schm.ambiguous_header": "ブックの見出し「{h}」が複数の列で使われています: 読み込まれません"
+ "schm.ambiguous_header": "ブックの見出し「{h}」が複数の列で使われています: 読み込まれません",
+ "schm.refused": "{cat} #{id}, {col}: {why}",
+ "schm.ui.change": "{cat} #{id}, {col}: {before} -> {after}"
 }

@@ -49,5 +49,7 @@
  "data_export.dwgpick.box_rings": "चुने गए प्रिमिटिव: {n}, बंद कंटूर: {rings}",
  "data_export.dwgpick.layer": "परत {layer}: चुने गए प्रिमिटिव {n}",
  "data_export.info.doc_lang_ui": "इंटरफ़ेस के अनुसार",
- "data_export.info.doc_lang": "ड्रॉइंग की भाषा"
+ "data_export.info.doc_lang": "ड्रॉइंग की भाषा",
+ "data_export.web.saved": "डाउनलोड हुआ: {file}",
+ "data_export.web.desktop": "अभी ब्राउज़र में उपलब्ध नहीं: डेस्कटॉप प्रोग्राम इस्तेमाल करें"
 }

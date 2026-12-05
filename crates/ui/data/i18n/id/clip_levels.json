@@ -1,0 +1,13 @@
+{
+ "clip.why.nothing": "Tidak ada yang ditempel",
+ "clip.why.no_level": "Grid dan bidang acuan tidak punya level: sudah melintasi setiap lantai",
+ "clip.why.rooms": "Zona adalah daftar ruangan: salin ruangannya bersamanya",
+ "clip.why.height": "Tinggi medan tidak diketahui: salin lagi",
+ "clip.why.rebar": "Batang tulangan berada di host-nya: salin host bersamanya, atau pindahkan batang dengan Host lain…",
+ "clip.why.axis": "Sumbu analitik mengikuti anggotanya: salin anggotanya",
+ "clip.why.host": "Berada di host-nya: salin host bersamanya",
+ "clip.why.opening": "Tidak ada dinding, pelat, atau plafon untuknya di level itu: salin host-nya bersamanya",
+ "clip.why.view": "Anotasi potongan atau lembar tetap berada di tampilannya",
+ "clip.why.refs": "Dimensi memerlukan elemen yang diukurnya: salin elemennya bersamanya",
+ "clip.why.same_level": "Elemen sudah berada di level ini: pilih level lain"
+}

@@ -39,5 +39,13 @@
  "steel.col.mass_kg": "Μάζα, kg",
  "steel.col.mark": "Σήμανση",
  "steel.col.thickness_mm": "Πάχος, mm",
- "steel.col.area_m2": "Επιφάνεια, m²"
+ "steel.col.area_m2": "Επιφάνεια, m²",
+ "steel.type.post_cap": "Κάλυμμα στύλου",
+ "steel.type.beam_bracket": "Στήριγμα δοκού",
+ "steel.type.half_lap": "Μισή επικάλυψη",
+ "steel.type.mortise_tenon": "Εγκοπή και πείρος",
+ "steel.type.dowel_seat": "Έδρα βλήτρου",
+ "steel.role.screw": "Κοχλίας",
+ "steel.role.dowel": "Βλήτρο",
+ "steel.role.corbel": "Φουρούσι"
 }

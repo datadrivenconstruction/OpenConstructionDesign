@@ -1,0 +1,18 @@
+{
+ "update_check.card.title": "نسخهٔ {v} در دسترس است",
+ "update_check.card.nolines": "برای دیدن تازه‌ها صفحهٔ انتشار را باز کنید.",
+ "update_check.card.download": "دانلود",
+ "update_check.card.download.name": "دانلود نسخهٔ {v}",
+ "update_check.card.download.tip": "صفحهٔ انتشار را در مرورگر شما باز می‌کند. این ویرایشگر چیزی دانلود یا نصب نمی‌کند.",
+ "update_check.card.hide": "پنهان کردن",
+ "update_check.card.hide.name": "پنهان کردن اعلان نسخهٔ {v}",
+ "update_check.card.hide.tip": "این اعلان را تا انتشار نسخهٔ جدیدتر پنهان می‌کند. بررسی به‌روزرسانی را می‌توانید در تنظیمات خاموش کنید.",
+ "update_check.ask.title": "نسخه‌های جدید بررسی شوند؟",
+ "update_check.ask.body": "ویرایشگر در هر بار شروع، حداکثر یک بار در روز، از GitHub می‌پرسد که انتشار جدیدتری هست یا نه. درخواست هیچ داده‌ای از نسخه، سیستم یا پروژه ندارد. تا نگویید بله چیزی فرستاده نمی‌شود. هر زمان می‌توانید در تنظیمات آن را تغییر دهید.",
+ "update_check.ask.yes": "بله، در هر بار شروع بررسی کن",
+ "update_check.ask.yes.tip": "هنگام شروع ویرایشگر (حداکثر یک بار در روز) آخرین انتشار را از GitHub می‌پرسد.",
+ "update_check.ask.no": "نه، هرگز",
+ "update_check.ask.no.tip": "هرگز وصل نمی‌شود. «اکنون بررسی کن» در تنظیمات در دسترس می‌ماند.",
+ "update_check.ask.yes.short": "بله",
+ "update_check.ask.no.short": "نه"
+}

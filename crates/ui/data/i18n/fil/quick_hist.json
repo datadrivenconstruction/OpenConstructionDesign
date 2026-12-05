@@ -144,5 +144,6 @@
  "quick.tips.prev": "Balik",
  "quick.tips.next": "Susunod",
  "quick.tips.finish": "Tapos",
- "quick.tips.never": "Huwag ipakita muli"
+ "quick.tips.never": "Huwag ipakita muli",
+ "quick.hud.all": "Lahat ng command para sa pinili"
 }

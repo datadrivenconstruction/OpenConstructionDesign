@@ -348,5 +348,9 @@
  "ai.ask.start": "Empezar, elija por mí",
  "ai.ask.start_msg": "Empiece. Elija lo que falta y dígame qué ha supuesto.",
  "ai.plan.show_build": "Mostrar paso a paso",
- "ai.ask.best": "Recomendado"
+ "ai.ask.best": "Recomendado",
+ "ai.err.limit_repeat": "El modelo de IA repitió una y otra vez una llamada rechazada, así que se detuvo el turno. No se hizo nada más: cambie la solicitud o el modelo, o corrija lo que bloquea la llamada.",
+ "ai.export.path": "Archivo: {path}",
+ "ai.tool.check_layout": "Comprobando puertas y circulación",
+ "ai.tool.render_sheet": "Renderizando una hoja de dibujo"
 }

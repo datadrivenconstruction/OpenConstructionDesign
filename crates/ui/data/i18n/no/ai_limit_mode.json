@@ -37,5 +37,6 @@
  "cmd.ai.limits.normal": "KI: standardgrenser",
  "cmd.ai.limits.normal.desc": "Tilbake til standardgrensene for en tur.",
  "cmd.ai.consent.grant": "KI: tillat sending til forbindelsen",
- "cmd.ai.consent.grant.desc": "Dette prosjektet kan sende data til den aktive forbindelsen uten å spørre."
+ "cmd.ai.consent.grant.desc": "Dette prosjektet kan sende data til den aktive forbindelsen uten å spørre.",
+ "ai.limit.name_repeat": "et gjentatt avvist kall"
 }

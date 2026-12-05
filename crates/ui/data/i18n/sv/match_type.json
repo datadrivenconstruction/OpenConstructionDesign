@@ -15,5 +15,7 @@
  "match_type.same": "Redan denna typ",
  "match_type.done": "Typ tillämpad: {n}",
  "match_type.done_skipped": "Typ tillämpad: {n}, hoppade över (fastlåsta eller gardin): {skipped}",
- "match_type.failed": "Typen ändrades inte: {err}"
+ "match_type.failed": "Typen ändrades inte: {err}",
+ "match_type.kind.comp": "komponent",
+ "match_type.refuse.family": "Annan familj: en komponent kan bara få en typ ur sin egen familj"
 }

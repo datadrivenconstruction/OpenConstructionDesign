@@ -56,5 +56,6 @@
  "orient_cube.wp.level_plane": "Niveau {level}",
  "orient_cube.wp.grid": "Trame {name}",
  "orient_cube.wp.now_named": "Plan nommé « {name} »",
- "snap.work_plane": "Plan de travail"
+ "snap.work_plane": "Plan de travail",
+ "orient_cube.menu.detail": "Niveau de détail"
 }

@@ -346,5 +346,11 @@
  "ai.ask.start": "Inizia, scegli per me",
  "ai.ask.start_msg": "Inizia. Scegli ciò che è ancora aperto e dimmi cosa hai ipotizzato.",
  "ai.plan.show_build": "Mostra passo per passo",
- "ai.ask.best": "Consigliato"
+ "ai.ask.best": "Consigliato",
+ "ai.err.limit_repeat": "Il modello AI ha continuato a ripetere una chiamata rifiutata, quindi il turno è stato interrotto. Non è stato fatto altro: cambia la richiesta o il modello, oppure rimuovi ciò che blocca la chiamata.",
+ "ai.export.path": "File: {path}",
+ "ai.state.no_profile.kept": "La tua domanda è conservata. Verrà inviata appena l'assistente AI sarà collegato.",
+ "ai.tool.check_layout": "Controllo di porte e percorsi",
+ "ai.tool.render_sheet": "Creazione di un foglio di disegno",
+ "ai.settings.model_pick": "Scegli un modello AI"
 }

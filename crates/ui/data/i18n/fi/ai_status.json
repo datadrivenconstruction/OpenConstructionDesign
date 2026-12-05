@@ -1,0 +1,59 @@
+{
+ "ai.status.working": "Tekoäly työskentelee · {secs} s",
+ "ai.status.working_step": "Tekoäly työskentelee · vaihe {k}/{n} · {secs} s",
+ "ai.status.waiting": "Odottaa sinua",
+ "ai.status.draft": "Luonnos",
+ "ai.status.saved": "Tallennettu",
+ "ai.status.unsaved": "Ei tallennettu",
+ "ai.status.background": "Taustalla: {name}",
+ "ai.status.background_pct": "Taustalla: {name} · {pct} %",
+ "ai.status.problems": {
+  "one": "# ongelma",
+  "other": "# ongelmaa"
+ },
+ "ai.status.key_rejected": "Avainta ei hyväksytty",
+ "ai.status.connected": "Yhdistetty · {where}",
+ "ai.status.limit": "Raja: {pct} % pyynnöstä",
+ "ai.status.offline": "Ei yhteyttä · yritetään uudelleen {secs} s kuluttua",
+ "ai.status.ai_made": {
+  "one": "# tekoälyn asettama arvo",
+  "other": "# tekoälyn asettamaa arvoa"
+ },
+ "ai.status.unverified": {
+  "one": "# tekoälyn arvo tarkistamatta",
+  "other": "# tekoälyn arvoa tarkistamatta"
+ },
+ "ai.status.erp": {
+  "one": "# aukko ERP:lle",
+  "other": "# aukkoa ERP:lle"
+ },
+ "ai.status.tip.working": "Tekoäly vastaa tai suorittaa vaihetta. Pysäytys lopettaa vuoron; mitään ei käytetä.",
+ "ai.status.tip.waiting": "Tekoäly esitti kysymyksen. Vastaa jatkaaksesi.",
+ "ai.status.tip.draft": "Suunnitelma näytetään mutta sitä ei ole kirjoitettu. Malli muuttuu vasta kun painat Käytä.",
+ "ai.status.tip.saved": "Projekti on kirjoitettu levylle.",
+ "ai.status.tip.unsaved": "Viimeisen tallennuksen jälkeen on muutoksia.",
+ "ai.status.tip.background": "Taustatehtävä on käynnissä: laskenta, vienti tai lähetys.",
+ "ai.status.tip.problems": "Mallissa on varoituksia tai virheitä. Avaa varoituspaneeli nähdäksesi ne.",
+ "ai.status.tip.key_rejected": "Palvelu ei hyväksynyt avainta. Avaa avaimen asetukset ja tarkista se.",
+ "ai.status.tip.connected": "Yhteys on muodostettu ja tekoälyltä voi kysyä.",
+ "ai.status.tip.limit": "Seuraava viesti vie suuren osan siitä, minkä malli voi lukea. Lyhennä sitä.",
+ "ai.status.tip.offline": "Verkko on poissa. Tekoäly lähettää pyynnön uudelleen itse.",
+ "ai.status.tip.ai_made": "Tekoäly asetti nämä parametriarvot.",
+ "ai.status.tip.unverified": "Kukaan ei ole vielä tarkistanut näitä tekoälyn arvoja. Tarkista ne ennen ERP-vientiä.",
+ "ai.status.tip.erp": "ERP-paketti pysähtyy näihin aukkoihin. Täytä ne tai pyydä apua tekoälyltä.",
+ "ai.status.sev.go": "Käynnissä",
+ "ai.status.sev.attention": "Vaatii huomiota",
+ "ai.status.sev.stop": "Pysäytetty",
+ "ai.status.title_working_step": "Tekoäly · vaihe {k}/{n}",
+ "ai.status.title_working": "Tekoäly työskentelee",
+ "ai.status.title_waiting": "Tekoäly odottaa sinua",
+ "ai.status.auth_hint": "Palvelu ei hyväksynyt avainta. Avaa avaimen asetukset tai yritä uudelleen.",
+ "ai.status.key_settings": "Avaa avaimen asetukset",
+ "ai.status.undo_tip": "Kumoa: {what} · {keys}",
+ "ai.status.undo_what": {
+  "one": "# muutos",
+  "other": "# muutosta"
+ },
+ "plan.hint.describe": "Kuvaile projekti",
+ "plan.hint.describe.tip": "Avaa tekoäly ja kuvaile, mitä rakennetaan"
+}

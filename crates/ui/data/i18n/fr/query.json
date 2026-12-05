@@ -38,5 +38,39 @@
  "query.pal.plan": "Plan",
  "query.pal.level": "niveau",
  "query.pal.view": "vue",
- "query.pal.save_filter": "Enregistrer la requête comme filtre du projet"
+ "query.pal.save_filter": "Enregistrer la requête comme filtre du projet",
+ "query.pal.head": "Éléments, vues, filtres",
+ "query.bulk.tip": "Entrée : appliquer à toute la sélection (une seule étape d’annulation)",
+ "query.bulk.name": "Nom",
+ "query.bulk.number": "Numéro",
+ "query.bulk.formula": "Formule",
+ "query.bulk.hint": "Formule pour tous : largeur=largeur+100",
+ "query.n.wall": {
+  "one": "# mur",
+  "other": "# murs"
+ },
+ "query.n.door": {
+  "one": "# porte",
+  "other": "# portes"
+ },
+ "query.n.window": {
+  "one": "# fenêtre",
+  "other": "# fenêtres"
+ },
+ "query.n.opening": {
+  "one": "# ouverture",
+  "other": "# ouvertures"
+ },
+ "query.n.curtain": {
+  "one": "# mur-rideau",
+  "other": "# murs-rideaux"
+ },
+ "query.n.floor": {
+  "one": "# plancher",
+  "other": "# planchers"
+ },
+ "query.n.room": {
+  "one": "# pièce",
+  "other": "# pièces"
+ }
 }

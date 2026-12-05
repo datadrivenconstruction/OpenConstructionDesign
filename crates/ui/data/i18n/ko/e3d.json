@@ -112,5 +112,8 @@
  "e3d.done.join": "지오메트리 결합됨",
  "e3d.done.unjoin": "지오메트리 결합 해제됨",
  "e3d.done.cut": "지오메트리 잘림",
- "cmd.e3d.roof.short": "지붕 3D"
+ "cmd.e3d.roof.short": "지붕 3D",
+ "e3d.grip.mep_stretch": "끌어서 마지막 구간을 따라 경로를 늘이거나 줄입니다. 숫자를 입력하면 구간 길이가 정해집니다.",
+ "e3d.grip.mep_vertex": "끌어서 이 점을 이동합니다. Ctrl을 누르면 들어 올리고, 숫자는 거리를 정합니다.",
+ "e3d.grip.mep_move": "끌어서 전체 경로를 이동합니다."
 }

@@ -80,5 +80,10 @@
  "api.cmd.route_mep": "Bir kaynaktan hedeflere yönlendirilmiş tesisat ağını planla",
  "api.cmd.supply_fixtures": "Her sıhhi tesisat donanımına su ve atık planla",
  "api.cmd.power_devices": "Bir panodan beslenen cihaz devrelerini planla",
- "api.cmd.panel_schedule": "Bir dağıtım panosunun devreleri"
+ "api.cmd.panel_schedule": "Bir dağıtım panosunun devreleri",
+ "api.cmd.render_sheet": "Bir çizim paftasının ekran dışı görüntüsü",
+ "api.cmd.check_layout": "Kapı açıklığı, erişilebilirlik ve oda genişliği",
+ "api.cmd.history_recent": "Geri alma günlüğünün en yeni adımlarını göster",
+ "api.cmd.undo_step": "Geri alma günlüğünün en yeni adımını geri al",
+ "api.cmd.redo_step": "Geri alınan adımı geri getir"
 }

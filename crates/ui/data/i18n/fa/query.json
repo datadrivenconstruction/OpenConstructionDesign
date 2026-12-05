@@ -38,5 +38,39 @@
  "query.pal.plan": "پلان",
  "query.pal.level": "تراز",
  "query.pal.view": "نما",
- "query.pal.save_filter": "ذخیره پرس‌وجو به‌عنوان فیلتر پروژه"
+ "query.pal.save_filter": "ذخیره پرس‌وجو به‌عنوان فیلتر پروژه",
+ "query.pal.head": "عنصرها، نماها، فیلترها",
+ "query.bulk.tip": "Enter: اعمال بر همهٔ انتخاب‌شده‌ها (یک گام واگرد)",
+ "query.bulk.name": "نام",
+ "query.bulk.number": "عدد",
+ "query.bulk.formula": "فرمول",
+ "query.bulk.hint": "فرمول برای همه: width=width+100",
+ "query.n.wall": {
+  "one": "# دیوار",
+  "other": "# دیوار"
+ },
+ "query.n.door": {
+  "one": "# در",
+  "other": "# در"
+ },
+ "query.n.window": {
+  "one": "# پنجره",
+  "other": "# پنجره"
+ },
+ "query.n.opening": {
+  "one": "# بازشو",
+  "other": "# بازشو"
+ },
+ "query.n.curtain": {
+  "one": "# دیوار پرده‌ای",
+  "other": "# دیوار پرده‌ای"
+ },
+ "query.n.floor": {
+  "one": "# کف",
+  "other": "# کف"
+ },
+ "query.n.room": {
+  "one": "# اتاق",
+  "other": "# اتاق"
+ }
 }

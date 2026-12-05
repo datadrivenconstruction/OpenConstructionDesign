@@ -1,0 +1,18 @@
+{
+ "update_check.card.title": "{v} sürümü kullanılabilir",
+ "update_check.card.nolines": "Yenilikleri görmek için sürüm sayfasını açın.",
+ "update_check.card.download": "İndir",
+ "update_check.card.download.name": "{v} sürümünü indir",
+ "update_check.card.download.tip": "Sürüm sayfasını tarayıcınızda açar. Bu editör hiçbir şey indirmez veya kurmaz.",
+ "update_check.card.hide": "Gizle",
+ "update_check.card.hide.name": "{v} sürümü bildirimini gizle",
+ "update_check.card.hide.tip": "Daha yeni bir sürüm çıkana kadar bu bildirimi gizler. Güncelleme denetimlerini Ayarlar'dan kapatabilirsiniz.",
+ "update_check.ask.title": "Yeni sürümler denetlensin mi?",
+ "update_check.ask.body": "Her başlangıçta editör, GitHub'a günde en çok bir kez daha yeni bir sürüm olup olmadığını sorar. İstek sürüm, sistem veya proje verisi taşımaz. Evet demedikçe hiçbir şey gönderilmez. Bunu istediğiniz zaman Ayarlar'dan değiştirebilirsiniz.",
+ "update_check.ask.yes": "Evet, her başlangıçta denetle",
+ "update_check.ask.yes.tip": "Editör başladığında GitHub'dan son sürümü ister (günde en çok bir kez).",
+ "update_check.ask.no": "Hayır, asla",
+ "update_check.ask.no.tip": "Hiç bağlanmaz. Şimdi denetle Ayarlar'da kullanılabilir kalır.",
+ "update_check.ask.yes.short": "Evet",
+ "update_check.ask.no.short": "Hayır"
+}

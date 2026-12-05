@@ -13,5 +13,7 @@
  "ai.issue.rule_more": "{1} flere regelfunn etter de første {0} er ikke listet. Kjør kontrollene på modellen for å se alle",
  "ai.apply.running": "Bruker planen: {rows} rader skrevet, trinn {step} av {steps}",
  "ai.apply.busy": "En bruk skrives: vent til den er ferdig",
- "ai.apply.starting": "Bruker planen"
+ "ai.apply.starting": "Bruker planen",
+ "ai.issue.card_partial": "Kortet viser de første {0} av {1} endrede rader. Hver endring kontrolleres og sammenlignes på nytt ved Bruk",
+ "ai.apply.parts": "Brukte {rows} rader i {parts} deler, ett angretrinn"
 }

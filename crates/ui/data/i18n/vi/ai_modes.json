@@ -71,5 +71,7 @@
  "ai_modes.setup.lead": "Kết nối một mô hình một lần để trò chuyện về dự án này, tạo công trình và nhận cách sửa cho các phát hiện kiểm tra. Mọi thay đổi đến dưới dạng bản nháp để bạn xem trước khi nó chạm vào mô hình.",
  "ai_modes.setup.1": "Yêu cầu tường, phòng, cao độ hoặc tham số bằng lời của bạn",
  "ai_modes.setup.2": "Mô tả một công trình và nhận cao độ, tường, lỗ mở, phòng và mái",
- "ai_modes.setup.3": "Nhận giải thích cho từng phát hiện kiểm tra, kèm cách sửa bạn áp dụng như một bước hoàn tác"
+ "ai_modes.setup.3": "Nhận giải thích cho từng phát hiện kiểm tra, kèm cách sửa bạn áp dụng như một bước hoàn tác",
+ "ai_modes.setup.by_hand": "Chưa có mô hình? Bạn cũng có thể tự vẽ ngôi nhà, từng bước một.",
+ "ai_modes.setup.house": "Vẽ ngôi nhà đầu tiên của tôi"
 }

@@ -18,5 +18,9 @@
  "depth.heat": "Dybdevarmekort",
  "depth.heat.row": "Dybde",
  "depth.settings": "Projekteringsdybde for dette projekt",
- "depth.settings_desc": "Den dybde AI-assistenten arbejder til, D1 til D5, med en kontakt og egen dybde pr. disciplin; gemmes i projektfilen"
+ "depth.settings_desc": "Den dybde AI-assistenten arbejder til, D1 til D5, med en kontakt og egen dybde pr. disciplin; gemmes i projektfilen",
+ "depth.disc_full.arch": "Arkitektur",
+ "depth.disc_full.struct": "Konstruktion",
+ "depth.disc_full.mep": "Bygningsinstallationer",
+ "depth.disc_full.doc": "Dokumenter"
 }

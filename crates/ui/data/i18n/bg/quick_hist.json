@@ -144,5 +144,6 @@
  "quick.tips.prev": "Назад",
  "quick.tips.next": "Напред",
  "quick.tips.finish": "Готово",
- "quick.tips.never": "Не показвай отново"
+ "quick.tips.never": "Не показвай отново",
+ "quick.hud.all": "Всички команди за избраното"
 }

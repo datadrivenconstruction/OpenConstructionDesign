@@ -37,5 +37,6 @@
  "cmd.ai.limits.normal": "AI: giới hạn chuẩn",
  "cmd.ai.limits.normal.desc": "Quay về giới hạn chuẩn của một lượt.",
  "cmd.ai.consent.grant": "AI: cho phép gửi đến kết nối",
- "cmd.ai.consent.grant.desc": "Dự án này có thể gửi dữ liệu đến kết nối đang dùng mà không cần hỏi."
+ "cmd.ai.consent.grant.desc": "Dự án này có thể gửi dữ liệu đến kết nối đang dùng mà không cần hỏi.",
+ "ai.limit.name_repeat": "một lệnh gọi bị từ chối lặp lại"
 }

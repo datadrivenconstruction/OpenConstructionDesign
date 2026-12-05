@@ -17,5 +17,9 @@
  "mep.err.follow_blocked": "Un réseau raccordé ne peut pas suivre ce changement : il n'y a pas de place pour son tronçon au nouvel emplacement. Déplacez l'appareil moins loin, ou débranchez d'abord le réseau.",
  "mep.err.follow_slope": "Un réseau raccordé a une pente qui ne peut pas être conservée au nouvel emplacement : elle descendrait sous la pente minimale de son réseau. Déplacez moins en hauteur, ou débranchez d'abord le réseau.",
  "mep.err.follow_port_lost": "Un raccord sur lequel ce réseau s'appuyait n'existe plus après la modification. Éloignez d'abord le réseau, ou conservez le type d'appareil.",
- "mep.err.follow_device": "Ce réseau se termine sur un raccord d'appareil et ne peut pas le quitter. Déplacez plutôt l'appareil, ou débranchez d'abord le réseau."
+ "mep.err.follow_device": "Ce réseau se termine sur un raccord d'appareil et ne peut pas le quitter. Déplacez plutôt l'appareil, ou débranchez d'abord le réseau.",
+ "mep.row.length": "Longueur",
+ "mep.row.angle": "Direction du dernier tronçon",
+ "mep.err.angle_bad": "La direction n’est pas un angle valide.",
+ "mep.err.angle_vertical": "Le dernier tronçon de ce tracé est vertical, il n’a donc pas de direction en plan. Déplacez plutôt l’extrémité latéralement avec sa poignée."
 }

@@ -38,5 +38,39 @@
  "query.pal.plan": "Plan",
  "query.pal.level": "kat",
  "query.pal.view": "görünüm",
- "query.pal.save_filter": "Sorguyu proje filtresi olarak kaydet"
+ "query.pal.save_filter": "Sorguyu proje filtresi olarak kaydet",
+ "query.pal.head": "Öğeler, görünümler, filtreler",
+ "query.bulk.tip": "Enter: seçilenlerin tümüne uygula (tek geri alma adımı)",
+ "query.bulk.name": "Ad",
+ "query.bulk.number": "Numara",
+ "query.bulk.formula": "Formül",
+ "query.bulk.hint": "Tümü için formül: genişlik=genişlik+100",
+ "query.n.wall": {
+  "one": "# duvar",
+  "other": "# duvar"
+ },
+ "query.n.door": {
+  "one": "# kapı",
+  "other": "# kapı"
+ },
+ "query.n.window": {
+  "one": "# pencere",
+  "other": "# pencere"
+ },
+ "query.n.opening": {
+  "one": "# açıklık",
+  "other": "# açıklık"
+ },
+ "query.n.curtain": {
+  "one": "# giydirme cephe",
+  "other": "# giydirme cephe"
+ },
+ "query.n.floor": {
+  "one": "# döşeme",
+  "other": "# döşeme"
+ },
+ "query.n.room": {
+  "one": "# oda",
+  "other": "# oda"
+ }
 }

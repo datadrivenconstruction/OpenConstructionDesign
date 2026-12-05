@@ -1,0 +1,8 @@
+{
+ "ai_effort.depth": "Tenkedybde",
+ "ai_effort.depth_tip": "Hvor lenge modellen tenker før den svarer. Dypere tenking er tregere og koster mer. Hvis tjenesten ikke støtter det, har innstillingen ingen effekt.",
+ "ai_effort.depth.auto": "Auto",
+ "ai_effort.depth.low": "Lav",
+ "ai_effort.depth.medium": "Middels",
+ "ai_effort.depth.high": "Høy"
+}

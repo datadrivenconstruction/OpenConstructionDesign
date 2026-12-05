@@ -1,0 +1,8 @@
+{
+ "ai_effort.depth": "Ajattelun syvyys",
+ "ai_effort.depth_tip": "Kuinka kauan malli miettii ennen vastaamista. Syvempi ajattelu on hitaampaa ja maksaa enemmän. Jos palvelu ei tue sitä, asetuksella ei ole vaikutusta.",
+ "ai_effort.depth.auto": "Automaattinen",
+ "ai_effort.depth.low": "Matala",
+ "ai_effort.depth.medium": "Keskitaso",
+ "ai_effort.depth.high": "Korkea"
+}

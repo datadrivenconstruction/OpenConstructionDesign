@@ -22,5 +22,15 @@
  "fam.val.budget": "تعریف سائز کی حد سے تجاوز کرتی ہے",
  "fam.val.budget.hint": "اسے چھوٹی فیملیز میں تقسیم کریں یا تعداد کم کریں۔",
  "fam.val.eval_timeout": "جانچ میں بہت وقت لگا",
- "fam.val.eval_timeout.hint": "تعریف کو سادہ کریں۔"
+ "fam.val.eval_timeout.hint": "تعریف کو سادہ کریں۔",
+ "fam.val.missing_meta": "فیملی میں معیاری ڈیٹا کی کمی ہے",
+ "fam.val.missing_meta.hint": "version، uid، kind، Description، Manufacturer، CostUnit اور درجہ بندی کا کوڈ شامل کریں۔",
+ "fam.val.no_symbol": "فیملی کی پلان علامت نہیں",
+ "fam.val.no_symbol.hint": "علامت شامل کریں: پلان کٹی ہوئی باڈی کے بجائے علامت دکھاتا ہے۔",
+ "fam.val.mep_no_connector": "انجینئرنگ فیملی میں کنیکٹر نہیں",
+ "fam.val.mep_no_connector.hint": "کنیکٹر شامل کریں تاکہ فیملی پائپ، ڈکٹ یا کیبل نیٹ ورک سے جڑ سکے۔",
+ "fam.val.literal_material": "باڈی کا مواد مقرر ہے",
+ "fam.val.literal_material.hint": "باڈی کو مواد کا پیرامیٹر دیں تاکہ فنش بدلا جا سکے۔",
+ "fam.val.small_body_coarse": "چھوٹی باڈی موٹی سطح پر دکھائی جاتی ہے",
+ "fam.val.small_body_coarse.hint": "چھوٹی باڈیز صرف باریک تفصیل کی سطحوں پر دکھائیں۔"
 }

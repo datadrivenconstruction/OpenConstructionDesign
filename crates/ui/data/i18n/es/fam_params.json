@@ -1,0 +1,21 @@
+{
+ "fam_params.title": "Parámetros de familia",
+ "fam_params.types": "Tipos",
+ "fam_params.tip_type": "Parámetro de tipo: lo siguen todas las instancias de este tipo. Empiece con = para una fórmula, p. ej. = Width / 2 - 50 mm",
+ "fam_params.tip_instance": "Parámetro de instancia: solo esta instancia. Empiece con = para una fórmula",
+ "fam_params.show_if": "Mostrar si",
+ "fam_params.body": "Cuerpo",
+ "fam_params.condition": "Condición",
+ "fam_params.tip_condition": "El cuerpo se muestra mientras se cumpla la condición, p. ej. Width > 1200 mm; vacío lo muestra siempre",
+ "fam_params.dim": "Cota a parámetro",
+ "fam_params.from": "Desde el plano",
+ "fam_params.to": "Hasta el plano",
+ "fam_params.name": "Parámetro",
+ "fam_params.tip_name": "Nombre del nuevo parámetro de longitud; empieza en la distancia medida, así que nada se mueve",
+ "fam_params.instance": "Parámetro de instancia",
+ "fam_params.make": "Crear parámetro",
+ "fam_params.type": "Tipo",
+ "fam_params.copy": "Copiar tabla",
+ "fam_params.paste_hint": "Pegue celdas de una hoja de cálculo: primera fila con los nombres de parámetros, primera columna con los nombres de tipos",
+ "fam_params.paste": "Aplicar tabla pegada"
+}

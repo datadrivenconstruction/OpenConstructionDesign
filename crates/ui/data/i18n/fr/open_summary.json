@@ -28,5 +28,6 @@
  "open_summary.cat.railing": "Garde-corps",
  "open_summary.cat.ramp": "Rampes",
  "open_summary.cat.mep_run": "Tuyauteries, gaines et câbles",
- "open_summary.cat.comp": "Composants"
+ "open_summary.cat.comp": "Composants",
+ "open_summary.sec.approx": "Approximé : {n}"
 }

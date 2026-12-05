@@ -1,0 +1,13 @@
+{
+ "cmd.mod.family_edit": "Modifica famiglia sul posto",
+ "cmd.mod.family_finish": "Termina modifica famiglia",
+ "cmd.mod.family_cancel": "Annulla modifica famiglia",
+ "fam_inplace.already": "Una famiglia è già in modifica: terminala o annullala prima",
+ "fam_inplace.one_instance": "Seleziona una istanza di famiglia",
+ "fam_inplace.edit_hint": "Modifica le parti con qualsiasi strumento, poi termina: ogni istanza si aggiorna",
+ "fam_inplace.not_editing": "Nessuna famiglia in modifica",
+ "fam_inplace.updated": "Famiglia aggiornata in ogni istanza",
+ "fam_inplace.cancelled": "Modifica della famiglia annullata",
+ "fam_inplace.bar_title": "Modifica della famiglia sul posto",
+ "fam_inplace.advanced": "Editor avanzato"
+}

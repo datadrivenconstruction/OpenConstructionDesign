@@ -56,5 +56,6 @@
  "orient_cube.wp.level_plane": "Etage {level}",
  "orient_cube.wp.grid": "Akse {name}",
  "orient_cube.wp.now_named": "Navngivet plan \"{name}\"",
- "snap.work_plane": "Arbejdsplan"
+ "snap.work_plane": "Arbejdsplan",
+ "orient_cube.menu.detail": "Detaljeringsniveau"
 }

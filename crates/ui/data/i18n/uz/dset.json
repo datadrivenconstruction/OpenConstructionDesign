@@ -87,5 +87,7 @@
  "dset.finish.concrete_sealed": "Muhrlangan beton",
  "dset.finish.tile_frost": "Sovuqqa chidamli plitka",
  "dset.finish.plaster": "Suvoq",
- "dset.finish.laminate": "Laminat"
+ "dset.finish.laminate": "Laminat",
+ "dset.warn.country_scale": "Ba'zi ko'rinishlar {scale} dan qo'polroq masshtabda chizilgan, bu loyiha mamlakati odatda qabul qiladigan eng qo'pol masshtab: kattaroq qog'oz tanlang yoki binoni bo'ling",
+ "dset.area.decimal": "."
 }

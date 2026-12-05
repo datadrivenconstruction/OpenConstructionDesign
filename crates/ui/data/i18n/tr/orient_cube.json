@@ -56,5 +56,6 @@
  "orient_cube.wp.level_plane": "Kat {level}",
  "orient_cube.wp.grid": "Aks {name}",
  "orient_cube.wp.now_named": "Adlandırılmış düzlem \"{name}\"",
- "snap.work_plane": "Çalışma düzlemi"
+ "snap.work_plane": "Çalışma düzlemi",
+ "orient_cube.menu.detail": "Ayrıntı düzeyi"
 }

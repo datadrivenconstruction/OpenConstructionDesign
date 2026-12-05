@@ -15,5 +15,6 @@
  "update_check.unfit": "Tato verze ({v}) je starší než doporučená minimální verze {f}. Doporučujeme aktualizovat.",
  "update_check.close": "Zavřít",
  "update_check.open_failed": "Stránku s vydáním nelze otevřít.",
- "update_check.toast.unfit": "Tato verze ({v}) je starší než doporučená minimální verze {f}."
+ "update_check.toast.unfit": "Tato verze ({v}) je starší než doporučená minimální verze {f}.",
+ "update_check.desc": "Zeptá se GitHubu na nejnovější vydání tohoto projektu, nejvýše jednou denně. Neodesílá žádné údaje o verzi, systému ani projektu. Nikdy nic nestahuje ani neinstaluje."
 }

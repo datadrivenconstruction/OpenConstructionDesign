@@ -38,5 +38,6 @@
  "update_check.up.download": "下载 {v}",
  "update_check.news.title": "{v} 新增内容",
  "update_check.news.body": "您现在使用的是版本 {v}。以下是更新内容。",
- "update_check.news.done": "知道了"
+ "update_check.news.done": "知道了",
+ "update_check.up.idle.body": "查看是否有更新的版本。检查会向 GitHub 查询最新发布版本，且不会发送任何关于您、您的系统或项目的信息。"
 }

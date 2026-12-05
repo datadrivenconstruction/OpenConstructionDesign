@@ -15,5 +15,6 @@
  "update_check.unfit": "Bu versiya ({v}) tavsiya etilgan minimal versiya {f} dan eski. Yangilash tavsiya etiladi.",
  "update_check.close": "Yopish",
  "update_check.open_failed": "Reliz sahifasini ochib bo'lmadi.",
- "update_check.toast.unfit": "Bu versiya ({v}) tavsiya etilgan minimal versiya {f} dan eski."
+ "update_check.toast.unfit": "Bu versiya ({v}) tavsiya etilgan minimal versiya {f} dan eski.",
+ "update_check.desc": "GitHub dan shu loyihaning so'nggi relizini so'raydi, kuniga ko'pi bilan bir marta. Versiya, tizim yoki loyiha ma'lumotlarini yubormaydi. Hech qachon hech narsa yuklab olmaydi yoki o'rnatmaydi."
 }

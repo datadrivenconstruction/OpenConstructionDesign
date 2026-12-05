@@ -71,5 +71,7 @@
  "ai_modes.setup.lead": "Csatlakoztasson egyszer egy modellt, hogy csevegjen erről a projektről, épületet vázoljon, és javításokat kapjon az ellenőrzési találatokra. Minden módosítás vázlatként érkezik, amelyet a modellre alkalmazás előtt lát.",
  "ai_modes.setup.1": "Kérjen falakat, helyiségeket, szinteket vagy paramétereket a saját szavaival",
  "ai_modes.setup.2": "Írjon le egy épületet, és kapjon szinteket, falakat, nyílászárókat, helyiségeket és tetőt",
- "ai_modes.setup.3": "Kapjon magyarázatot minden ellenőrzési találatra, javítással, amelyet egy visszavonási lépésként alkalmaz"
+ "ai_modes.setup.3": "Kapjon magyarázatot minden ellenőrzési találatra, javítással, amelyet egy visszavonási lépésként alkalmaz",
+ "ai_modes.setup.by_hand": "Nincs modell? A házat saját kezűleg is megrajzolhatja, lépésről lépésre.",
+ "ai_modes.setup.house": "Az első házam megrajzolása"
 }

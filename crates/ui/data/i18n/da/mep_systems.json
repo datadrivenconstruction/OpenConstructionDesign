@@ -17,5 +17,9 @@
  "mep.err.follow_blocked": "En tilsluttet strækning kan ikke følge denne ændring: der er ikke plads til dens ben på det nye sted. Flyt enheden mindre, eller frakobl strækningen først.",
  "mep.err.follow_slope": "En tilsluttet strækning har et fald, der ikke kan bevares på det nye sted: det ville falde under det mindste fald i dens system. Flyt enheden mindre i højden, eller frakobl strækningen først.",
  "mep.err.follow_port_lost": "En tilslutning, som denne strækning sad på, findes ikke længere efter redigeringen. Flyt strækningen væk først, eller behold enhedstypen.",
- "mep.err.follow_device": "Denne strækning ender i en enhedstilslutning og kan ikke forlade den. Flyt i stedet enheden, eller frakobl strækningen først."
+ "mep.err.follow_device": "Denne strækning ender i en enhedstilslutning og kan ikke forlade den. Flyt i stedet enheden, eller frakobl strækningen først.",
+ "mep.row.length": "Længde",
+ "mep.row.angle": "Endestykkets retning",
+ "mep.err.angle_bad": "Retningen er ikke en gyldig vinkel.",
+ "mep.err.angle_vertical": "Forløbets endestykke er lodret, så det har ingen retning i plan. Flyt i stedet enden til siden med dens greb."
 }

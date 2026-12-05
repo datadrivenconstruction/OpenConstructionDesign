@@ -103,5 +103,17 @@
  "type_cat.pick": "اختر نوعًا",
  "type_cat.rename": "إعادة تسمية",
  "type_cat.replace": "استبدال النوع",
- "type_cat.search": "ابحث في الأنواع"
+ "type_cat.search": "ابحث في الأنواع",
+ "type_cat.kind.wall": "الجدران",
+ "type_cat.kind.slab": "البلاطات",
+ "type_cat.kind.member": "العناصر الإنشائية",
+ "type_cat.kind.comp": "العائلات",
+ "type_cat.kind.stair": "السلالم",
+ "type_cat.kind.railing": "الدرابزين",
+ "type_cat.kind.curtain": "الجدران الستائرية",
+ "type_cat.uses_n": "{n} قيد الاستخدام",
+ "type_cat.replace_hint": "تأخذ كل النسخ البالغ عددها {n} من {name} النوع أدناه، في خطوة تراجع واحدة.",
+ "type_cat.renamed": "تمت إعادة تسمية النوع",
+ "type_cat.duplicated": "تم تكرار النوع",
+ "type_cat.replaced": "استُبدل نوع {n} من النسخ"
 }

@@ -346,5 +346,11 @@
  "ai.ask.start": "Boshlang, men uchun tanlang",
  "ai.ask.start_msg": "Boshlang. Hal boʻlmaganini oʻzingiz tanlab, nimani taxmin qilganingizni ayting.",
  "ai.plan.show_build": "Bosqichma-bosqich koʻrsatish",
- "ai.ask.best": "Tavsiya etiladi"
+ "ai.ask.best": "Tavsiya etiladi",
+ "ai.err.limit_repeat": "AI modeli rad etilgan chaqiruvni qayta-qayta takrorladi, shuning uchun qadam to'xtatildi. Boshqa hech narsa qilinmadi: so'rov yoki modelni o'zgartiring, yoki chaqiruvga to'sqinlik qilayotgan narsani tuzating.",
+ "ai.export.path": "Fayl: {path}",
+ "ai.state.no_profile.kept": "Savolingiz saqlandi. AI yordamchi ulangach, bir marta yuboriladi.",
+ "ai.tool.check_layout": "Eshiklar va yo'laklar tekshirilmoqda",
+ "ai.tool.render_sheet": "Chizma varag'i chizilmoqda",
+ "ai.settings.model_pick": "AI modelini tanlang"
 }

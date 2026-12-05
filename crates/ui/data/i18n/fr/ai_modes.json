@@ -71,5 +71,7 @@
  "ai_modes.setup.lead": "Connectez un modèle une fois pour discuter de ce projet, générer un bâtiment et obtenir des corrections pour les constats de contrôle. Chaque modification arrive sous forme d’ébauche que vous voyez avant qu’elle touche le modèle.",
  "ai_modes.setup.1": "Demandez des murs, des locaux, des niveaux ou des paramètres dans vos propres mots",
  "ai_modes.setup.2": "Décrivez un bâtiment et obtenez niveaux, murs, ouvertures, locaux et toiture",
- "ai_modes.setup.3": "Obtenez l’explication de chaque constat de contrôle, avec une correction à appliquer en une seule étape d’annulation"
+ "ai_modes.setup.3": "Obtenez l’explication de chaque constat de contrôle, avec une correction à appliquer en une seule étape d’annulation",
+ "ai_modes.setup.by_hand": "Pas de modèle ? Vous pouvez aussi dessiner la maison vous-même, pas à pas.",
+ "ai_modes.setup.house": "Dessiner ma première maison"
 }

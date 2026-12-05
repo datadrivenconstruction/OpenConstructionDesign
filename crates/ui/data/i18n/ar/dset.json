@@ -88,5 +88,6 @@
  "dset.finish.concrete_sealed": "خرسانة مختومة",
  "dset.finish.tile_frost": "بلاط مقاوم للصقيع",
  "dset.finish.plaster": "بياض",
- "dset.finish.laminate": "لامينيت"
+ "dset.finish.laminate": "لامينيت",
+ "dset.area.decimal": "."
 }

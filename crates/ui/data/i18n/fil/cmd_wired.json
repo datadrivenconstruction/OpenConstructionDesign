@@ -205,5 +205,8 @@
  "whereis.ann.region": "hatch, filled region, punan, pattern na punan",
  "whereis.ann.detail_line": "linya, polyline, draft line, 2d na linya",
  "whereis.ann.spot_elev": "level mark, height mark, spot level, marka ng elevasyon",
- "whereis.app.history": "undo history, journal, history list, kasaysayan"
+ "whereis.app.history": "undo history, journal, history list, kasaysayan",
+ "cls.scope.types": "Mga uri ng pinili",
+ "cls.err.scope_kind": "May mga code ng ibang uri ang system na ito (mga elemento o uri). Pumili ng ibang pangalan ng system.",
+ "warn.gone": "Wala na ang elementong ito sa model."
 }

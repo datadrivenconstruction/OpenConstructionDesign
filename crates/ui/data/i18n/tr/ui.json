@@ -191,5 +191,7 @@
   "=0": "Uyarı yok",
   "one": "# uyarı",
   "other": "# uyarı"
- }
+ },
+ "toast.more": "+{n}",
+ "warn.toast": "⚠ {n}: {text}"
 }

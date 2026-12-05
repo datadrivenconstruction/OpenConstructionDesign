@@ -38,5 +38,39 @@
  "query.pal.plan": "Plan",
  "query.pal.level": "nivå",
  "query.pal.view": "vy",
- "query.pal.save_filter": "Spara fråga som projektfilter"
+ "query.pal.save_filter": "Spara fråga som projektfilter",
+ "query.pal.head": "Element, vyer, filter",
+ "query.bulk.tip": "Enter: tillämpa på alla markerade (ett ångrasteg)",
+ "query.bulk.name": "Namn",
+ "query.bulk.number": "Nummer",
+ "query.bulk.formula": "Formel",
+ "query.bulk.hint": "Formel för alla: bredd=bredd+100",
+ "query.n.wall": {
+  "one": "# vägg",
+  "other": "# väggar"
+ },
+ "query.n.door": {
+  "one": "# dörr",
+  "other": "# dörrar"
+ },
+ "query.n.window": {
+  "one": "# fönster",
+  "other": "# fönster"
+ },
+ "query.n.opening": {
+  "one": "# öppning",
+  "other": "# öppningar"
+ },
+ "query.n.curtain": {
+  "one": "# glasfasad",
+  "other": "# glasfasader"
+ },
+ "query.n.floor": {
+  "one": "# golv",
+  "other": "# golv"
+ },
+ "query.n.room": {
+  "one": "# rum",
+  "other": "# rum"
+ }
 }

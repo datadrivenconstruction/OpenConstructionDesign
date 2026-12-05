@@ -1,0 +1,6 @@
+{
+ "fam_type.not_kind": "tipul nu este un tip de ușă sau fereastră pentru acest gol",
+ "fam_type.pick": "Tip",
+ "fam_type.pick_tip": "Tipul de ușă sau fereastră al familiilor încărcate: următorul gol plasat îl preia",
+ "fam_type.props_tip": "Tipul golului selectat: dimensiunea lui și tăietura din perete urmează tipul"
+}

@@ -38,5 +38,39 @@
  "query.pal.plan": "Plaan",
  "query.pal.level": "korrus",
  "query.pal.view": "vaade",
- "query.pal.save_filter": "Salvesta päring projekti filtrina"
+ "query.pal.save_filter": "Salvesta päring projekti filtrina",
+ "query.pal.head": "Elemendid, vaated, filtrid",
+ "query.bulk.tip": "Enter: rakenda kõigile valitutele (üks tagasivõtmise samm)",
+ "query.bulk.name": "Nimi",
+ "query.bulk.number": "Number",
+ "query.bulk.formula": "Valem",
+ "query.bulk.hint": "Valem kõigile: width=width+100",
+ "query.n.wall": {
+  "one": "# sein",
+  "other": "# seina"
+ },
+ "query.n.door": {
+  "one": "# uks",
+  "other": "# ust"
+ },
+ "query.n.window": {
+  "one": "# aken",
+  "other": "# akent"
+ },
+ "query.n.opening": {
+  "one": "# ava",
+  "other": "# ava"
+ },
+ "query.n.curtain": {
+  "one": "# kardinsein",
+  "other": "# kardinseina"
+ },
+ "query.n.floor": {
+  "one": "# põrand",
+  "other": "# põrandat"
+ },
+ "query.n.room": {
+  "one": "# ruum",
+  "other": "# ruumi"
+ }
 }

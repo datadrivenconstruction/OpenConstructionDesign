@@ -12,5 +12,6 @@
  "apply_verify.kind.created": "作成",
  "apply_verify.kind.changed": "変更",
  "apply_verify.kind.deleted": "削除",
- "apply_verify.card.type_row": "タイプ {type} · {n} 個の要素に変更が適用されます"
+ "apply_verify.card.type_row": "タイプ {type} · {n} 個の要素に変更が適用されます",
+ "apply_verify.diff.beyond": "ドラフトの最初の {n} 行より後の変更が、適用された内容と異なります。"
 }

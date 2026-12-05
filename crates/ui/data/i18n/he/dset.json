@@ -87,5 +87,7 @@
  "dset.finish.concrete_sealed": "בטון מוחלק ואטום",
  "dset.finish.tile_frost": "אריחים עמידי כפור",
  "dset.finish.plaster": "טיח",
- "dset.finish.laminate": "למינציה"
+ "dset.finish.laminate": "למינציה",
+ "dset.warn.country_scale": "חלק מהתצוגות משורטטות בקנה מידה גס יותר מ-{scale}, הגס ביותר שמדינת הפרויקט מקבלת בדרך כלל: בחר נייר גדול יותר או פצל את הבניין",
+ "dset.area.decimal": "."
 }

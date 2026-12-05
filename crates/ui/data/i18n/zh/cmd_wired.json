@@ -205,5 +205,8 @@
  "whereis.ann.region": "填充、填充区域、图案、图案填充",
  "whereis.ann.detail_line": "线、折线、详图线、二维线",
  "whereis.ann.spot_elev": "标高标记、高度标记、点标高、立面标记",
- "whereis.app.history": "撤销历史、日志、历史列表"
+ "whereis.app.history": "撤销历史、日志、历史列表",
+ "cls.scope.types": "所选内容的类型",
+ "cls.err.scope_kind": "此体系包含另一类代码（元素或类型）。请选择其他体系名称。",
+ "warn.gone": "此元素已不在模型中。"
 }

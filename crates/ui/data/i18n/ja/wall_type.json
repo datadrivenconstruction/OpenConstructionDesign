@@ -103,5 +103,17 @@
  "type_cat.pick": "タイプを選択",
  "type_cat.rename": "名前を変更",
  "type_cat.replace": "タイプを置換",
- "type_cat.search": "タイプを検索"
+ "type_cat.search": "タイプを検索",
+ "type_cat.kind.wall": "壁",
+ "type_cat.kind.slab": "スラブ",
+ "type_cat.kind.member": "部材",
+ "type_cat.kind.comp": "ファミリ",
+ "type_cat.kind.stair": "階段",
+ "type_cat.kind.railing": "手すり",
+ "type_cat.kind.curtain": "カーテンウォール",
+ "type_cat.uses_n": "{n} 件使用中",
+ "type_cat.replace_hint": "{name} の全 {n} インスタンスが下のタイプになります (元に戻す操作は 1 回)。",
+ "type_cat.renamed": "タイプ名を変更しました",
+ "type_cat.duplicated": "タイプを複製しました",
+ "type_cat.replaced": "{n} 個のインスタンスのタイプを置き換えました"
 }

@@ -38,5 +38,6 @@
  "update_check.up.download": "ดาวน์โหลด {v}",
  "update_check.news.title": "มีอะไรใหม่ใน {v}",
  "update_check.news.body": "ตอนนี้คุณใช้เวอร์ชัน {v} นี่คือสิ่งที่เปลี่ยนแปลง",
- "update_check.news.done": "รับทราบ"
+ "update_check.news.done": "รับทราบ",
+ "update_check.up.idle.body": "ดูว่ามีเวอร์ชันใหม่กว่าหรือไม่ การตรวจจะสอบถาม GitHub เรื่องรุ่นล่าสุดและไม่ส่งอะไรเกี่ยวกับคุณ ระบบ หรือโปรเจกต์ของคุณ"
 }

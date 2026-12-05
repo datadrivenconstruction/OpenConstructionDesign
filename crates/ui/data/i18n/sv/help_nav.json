@@ -1,5 +1,9 @@
 {
  "help_nav.help.back_tip": "Tillbaka",
  "help_nav.help.unknown_cmd": "Kommandot finns inte i den här versionen",
- "help_nav.help.search_label": "Sök hjälpämnen"
+ "help_nav.help.search_label": "Sök hjälpämnen",
+ "help_nav.help.guide": "Användarhandbok",
+ "help_nav.help.ask": "Ställ en fråga",
+ "help_nav.help.bug": "Rapportera ett problem",
+ "help_nav.help.english_only": "Hjälpavsnitten är på engelska; de är inte översatta än."
 }

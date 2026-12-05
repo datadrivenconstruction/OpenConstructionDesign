@@ -323,5 +323,8 @@
  "gen.why.e.plant_surge": "{tag}: {vol} m³ بہاؤ کے {s} سیکنڈ سموتا ہے",
  "gen.why.e.plant_tank": "{tag}: {vol} m³ بہاؤ کے {hold} گھنٹے سموتا ہے",
  "gen.why.e.plant_tank_nozzles": "{tag}: {z} m پر DN {dn} کے {n} نوزلز اور {md} m کا مین وے",
- "gen.why.e.plant_tank_ring": "{tag}: {d} m شیل کے نیچے {w} m چوڑی اور {depth} m گہری رنگ فاؤنڈیشن"
+ "gen.why.e.plant_tank_ring": "{tag}: {d} m شیل کے نیچے {w} m چوڑی اور {depth} m گہری رنگ فاؤنڈیشن",
+ "gen.rule.plant.process.flow.desc": "پروسیس لائن کا بہاؤ جب بریف کوئی نہ دے۔",
+ "gen.rule.plant.process.flow.title": "طے شدہ بہاؤ",
+ "gen.why.e.plant_flow": "{tag}: بریف میں بہاؤ نہیں، اس لیے لائن {q} m3/h لیتی ہے"
 }

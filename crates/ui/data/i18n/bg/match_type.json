@@ -15,5 +15,7 @@
  "match_type.same": "Вече е този тип",
  "match_type.done": "Типът е приложен: {n}",
  "match_type.done_skipped": "Типът е приложен: {n}, пропуснати (закрепени или витрина): {skipped}",
- "match_type.failed": "Типът не е променен: {err}"
+ "match_type.failed": "Типът не е променен: {err}",
+ "match_type.kind.comp": "компонент",
+ "match_type.refuse.family": "Друга фамилия: компонентът приема само тип от собствената си фамилия"
 }

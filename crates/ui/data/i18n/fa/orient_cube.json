@@ -56,5 +56,6 @@
  "orient_cube.wp.level_plane": "طبقهٔ {level}",
  "orient_cube.wp.grid": "محور {name}",
  "orient_cube.wp.now_named": "صفحهٔ نام‌دار «{name}»",
- "snap.work_plane": "صفحهٔ کاری"
+ "snap.work_plane": "صفحهٔ کاری",
+ "orient_cube.menu.detail": "سطح جزئیات"
 }

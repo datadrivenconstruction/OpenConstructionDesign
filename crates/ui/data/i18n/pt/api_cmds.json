@@ -80,5 +80,10 @@
  "api.cmd.route_mep": "Planejar uma rede roteada de uma origem até os destinos",
  "api.cmd.supply_fixtures": "Planejar água e esgoto para todos os aparelhos hidráulicos",
  "api.cmd.power_devices": "Planejar circuitos alimentando dispositivos a partir de um quadro",
- "api.cmd.panel_schedule": "Circuitos de um quadro de distribuição"
+ "api.cmd.panel_schedule": "Circuitos de um quadro de distribuição",
+ "api.cmd.render_sheet": "Imagem fora da tela de uma folha de desenho",
+ "api.cmd.check_layout": "Folga de portas, acessibilidade e largura dos ambientes",
+ "api.cmd.history_recent": "Mostrar os passos mais recentes do registro de desfazer",
+ "api.cmd.undo_step": "Desfazer o passo mais recente do registro de desfazer",
+ "api.cmd.redo_step": "Restaurar o passo que foi desfeito"
 }

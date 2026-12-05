@@ -40,5 +40,15 @@
  "api.cmd.attachments_read": "Pročitaj raspon stranica, retke tablice ili sliku priložene datoteke",
  "api.cmd.underlay_trace": "Nacrt zidova praćen iz priloženog crteža",
  "ai.tool.plan_from_image": "Čitanje tlocrta sa slike",
- "api.cmd.plan_from_image": "Nacrt zidova, vrata, prozora i prostorija pročitanih iz priložene slike tlocrta ili stranice PDF-a"
+ "api.cmd.plan_from_image": "Nacrt zidova, vrata, prozora i prostorija pročitanih iz priložene slike tlocrta ili stranice PDF-a",
+ "ai.att.plan": "Čitaj kao tlocrt",
+ "ai.att.plan_tip": "Pročitaj ovu datoteku kao tlocrt: zidovi, vrata, prozori i prostorije dolaze kao nacrt koji provjeravaš prije Primijeni. Crtež se čita na ovom računalu; slika se šalje modelu u jednom zahtjevu",
+ "ai.att.plan_ask": "Pročitaj tlocrt {name}",
+ "ai.att.plan_done": "Pročitano iz tlocrta: zidova {walls}, vrata {doors}, prozora {windows}, prostorija {rooms}. Pogledaj nacrt, zatim pritisni Primijeni.",
+ "ai.att.plan_check": "Provjeri:",
+ "ai.att.plan_failed": "Tlocrt nije pročitan: {why}",
+ "ai.att.plan_blind": "Odabrani model ne vidi slike. Odaberi drugi model u postavkama.",
+ "ai.att.plan_web": "Čitanje slike kao tlocrta nije dostupno u pregledniku",
+ "ai.att.plan_cut": "Odgovor je prekinut",
+ "ai.att.plan_bad": "Slika se nije mogla otvoriti"
 }

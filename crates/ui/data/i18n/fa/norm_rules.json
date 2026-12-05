@@ -410,5 +410,9 @@
  "norm_rule.za.riser": "ارتفاع پله مشترک حداکثر 0.2 m",
  "norm_rule.za.step": "فرمول گام وجود ندارد: خیز و کف‌پله جداگانه محدود می‌شوند.",
  "norm_rule.za.sw": "عرض رشته پله مشترک حداقل 1.0 m",
- "norm_rule.za.tread": "عمق کف‌پله مشترک حداقل 0.25 m"
+ "norm_rule.za.tread": "عمق کف‌پله مشترک حداقل 0.25 m",
+ "norm_rule.ca.stair.riser_min": "ارتفاع پله (خیز) دست‌کم ۱۲۵ mm",
+ "norm_rule.us.door.height": "ارتفاع آزاد در دست‌کم ۸۰ in (۲٫۰۳۲ m)",
+ "norm_rule.us.stair.headroom": "ارتفاع آزاد پله دست‌کم ۸۰ in (۲٫۰۳۲ m)",
+ "norm_rule.us.stair.riser_min": "ارتفاع پله (خیز) دست‌کم ۴ in (۰٫۱۰۲ m)"
 }

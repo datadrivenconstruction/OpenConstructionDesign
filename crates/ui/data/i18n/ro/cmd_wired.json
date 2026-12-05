@@ -205,5 +205,8 @@
  "whereis.ann.region": "hașură, regiune umplută, umplere, umplere cu model",
  "whereis.ann.detail_line": "linie, polilinie, linie de desen, linie 2D",
  "whereis.ann.spot_elev": "marcaj de nivel, marcaj de înălțime, cotă de nivel, marcaj de elevație",
- "whereis.app.history": "istoric de anulare, jurnal, listă istoric"
+ "whereis.app.history": "istoric de anulare, jurnal, listă istoric",
+ "cls.scope.types": "Tipurile din selecție",
+ "cls.err.scope_kind": "Acest sistem conține coduri de celălalt fel (elemente sau tipuri). Alege alt nume de sistem.",
+ "warn.gone": "Acest element nu mai este în model."
 }

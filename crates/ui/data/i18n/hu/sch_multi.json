@@ -48,5 +48,7 @@
  "schm.gone": "az elem vagy oszlop már nem létezik",
  "schm.filter_after_agg": "A számított oszlopra vonatkozó szűrő a csoportfüggvények összegzése után rejti el a sorokat; azok a sorok továbbra is beleszámítanak.",
  "schm.dup_header": "Két oszlopnak azonos a fejléce (\"{h}\"); az XLSX-import nem tudja megkülönböztetni őket, ezért mindkettőt kihagyja.",
- "schm.ambiguous_header": "A(z) \"{h}\" munkafüzet-fejléc több oszlopban szerepel: nem olvasható be"
+ "schm.ambiguous_header": "A(z) \"{h}\" munkafüzet-fejléc több oszlopban szerepel: nem olvasható be",
+ "schm.refused": "{cat} #{id}, {col}: {why}",
+ "schm.ui.change": "{cat} #{id}, {col}: {before} -> {after}"
 }

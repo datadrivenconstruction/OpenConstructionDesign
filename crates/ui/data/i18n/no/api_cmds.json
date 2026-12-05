@@ -80,5 +80,10 @@
  "api.cmd.route_mep": "Planlegg et rutet nett fra en kilde til mål",
  "api.cmd.supply_fixtures": "Planlegg vann og avløp til hver sanitærenhet",
  "api.cmd.power_devices": "Planlegg kretser som forsyner enheter fra en tavle",
- "api.cmd.panel_schedule": "Kretser i en fordelingstavle"
+ "api.cmd.panel_schedule": "Kretser i en fordelingstavle",
+ "api.cmd.render_sheet": "Bilde utenfor skjermen av et tegningsark",
+ "api.cmd.check_layout": "Dørfrihøyde, tilgjengelighet og rombredde",
+ "api.cmd.history_recent": "Vis de nyeste trinnene i angreloggen",
+ "api.cmd.undo_step": "Angre det nyeste trinnet i angreloggen",
+ "api.cmd.redo_step": "Gjenopprett trinnet som ble angret"
 }

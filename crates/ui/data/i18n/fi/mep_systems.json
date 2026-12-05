@@ -17,5 +17,9 @@
  "mep.err.follow_blocked": "Kytketty reitti ei voi seurata tätä muutosta: sen haaralle ei ole tilaa uudessa kohdassa. Siirrä laitetta vähemmän tai irrota reitti ensin.",
  "mep.err.follow_slope": "Kytketyllä reitillä on kaltevuus, jota ei voi säilyttää uudessa kohdassa: se laskisi alle järjestelmänsä pienimmän kaltevuuden. Siirrä laitetta vähemmän korkeussuunnassa tai irrota reitti ensin.",
  "mep.err.follow_port_lost": "Liitin, jonka päällä tämä reitti oli, ei ole enää muokkauksen jälkeen olemassa. Siirrä reittiä ensin pois tai säilytä laitetyyppi.",
- "mep.err.follow_device": "Tämä reitti päättyy laitteen liittimeen eikä voi irrota siitä. Siirrä laitetta sen sijaan tai irrota reitti ensin."
+ "mep.err.follow_device": "Tämä reitti päättyy laitteen liittimeen eikä voi irrota siitä. Siirrä laitetta sen sijaan tai irrota reitti ensin.",
+ "mep.row.length": "Pituus",
+ "mep.row.angle": "Päätyosuuden suunta",
+ "mep.err.angle_bad": "Suunta ei ole kelvollinen kulma.",
+ "mep.err.angle_vertical": "Tämän vedon päätyosuus on pystysuora, joten sillä ei ole suuntaa pohjassa. Siirrä päätyä sivulle sen kahvasta."
 }

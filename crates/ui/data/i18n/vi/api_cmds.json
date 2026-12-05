@@ -80,5 +80,10 @@
  "api.cmd.route_mep": "Lập kế hoạch mạng tuyến từ nguồn tới đích",
  "api.cmd.supply_fixtures": "Lập kế hoạch cấp và thoát nước cho mọi thiết bị vệ sinh",
  "api.cmd.power_devices": "Lập kế hoạch các mạch cấp điện cho thiết bị từ một tủ",
- "api.cmd.panel_schedule": "Các mạch của một tủ phân phối"
+ "api.cmd.panel_schedule": "Các mạch của một tủ phân phối",
+ "api.cmd.render_sheet": "Ảnh ngoài màn hình của một tờ bản vẽ",
+ "api.cmd.check_layout": "Khoảng hở cửa, khả năng tiếp cận và bề rộng phòng",
+ "api.cmd.history_recent": "Hiển thị các bước mới nhất của nhật ký hoàn tác",
+ "api.cmd.undo_step": "Lấy lại bước mới nhất của nhật ký hoàn tác",
+ "api.cmd.redo_step": "Khôi phục bước vừa được lấy lại"
 }

@@ -1,0 +1,11 @@
+{
+ "job.title.ai": "AI jobber",
+ "job.stage.draft": "Bygger utkastet",
+ "sb.tasks.title": "Kjører nå",
+ "sb.tasks.desc": "Viser alle oppgaver som kjører. Hver av dem kan avbrytes der.",
+ "sb.tasks.stop": "Avbryt: {name}",
+ "sb.tasks.more": {
+  "one": "# oppgave til kjører",
+  "other": "# oppgaver til kjører"
+ }
+}

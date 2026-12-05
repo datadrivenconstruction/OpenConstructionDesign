@@ -87,5 +87,7 @@
  "dset.finish.concrete_sealed": "सील्ड कंक्रीट",
  "dset.finish.tile_frost": "पाला-रोधी टाइल",
  "dset.finish.plaster": "प्लास्टर",
- "dset.finish.laminate": "लैमिनेट"
+ "dset.finish.laminate": "लैमिनेट",
+ "dset.warn.country_scale": "कुछ दृश्य {scale} से मोटे स्केल पर बने हैं, जो प्रोजेक्ट के देश में आम तौर पर स्वीकार्य सबसे मोटा स्केल है: बड़ा काग़ज़ चुनें या इमारत को बाँटें",
+ "dset.area.decimal": "."
 }

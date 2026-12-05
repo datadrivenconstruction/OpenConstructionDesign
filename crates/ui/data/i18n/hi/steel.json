@@ -39,5 +39,13 @@
  "steel.col.mass_kg": "द्रव्यमान, kg",
  "steel.col.mark": "मार्क",
  "steel.col.thickness_mm": "मोटाई, mm",
- "steel.col.area_m2": "क्षेत्रफल, m²"
+ "steel.col.area_m2": "क्षेत्रफल, m²",
+ "steel.type.post_cap": "पोस्ट कैप",
+ "steel.type.beam_bracket": "बीम ब्रैकेट",
+ "steel.type.half_lap": "हाफ़-लैप",
+ "steel.type.mortise_tenon": "मोर्टिस और टेनन",
+ "steel.type.dowel_seat": "डोवेल सीट",
+ "steel.role.screw": "स्क्रू",
+ "steel.role.dowel": "डोवेल",
+ "steel.role.corbel": "कोर्बेल"
 }

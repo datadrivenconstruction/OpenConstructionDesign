@@ -18,5 +18,9 @@
  "depth.heat": "Mapa hloubky",
  "depth.heat.row": "Hloubka",
  "depth.settings": "Hloubka zpracování tohoto projektu",
- "depth.settings_desc": "Hloubka, do které AI asistent pracuje, D1 až D5, s vypínačem a vlastní hloubkou pro každý obor; uloženo v souboru projektu"
+ "depth.settings_desc": "Hloubka, do které AI asistent pracuje, D1 až D5, s vypínačem a vlastní hloubkou pro každý obor; uloženo v souboru projektu",
+ "depth.disc_full.arch": "Architektura",
+ "depth.disc_full.struct": "Konstrukce",
+ "depth.disc_full.mep": "Technická zařízení budov",
+ "depth.disc_full.doc": "Dokumenty"
 }

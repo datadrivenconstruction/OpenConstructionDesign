@@ -78,5 +78,10 @@
  "ce.laying.conduit_wall": "Trong ống, âm tường",
  "ce.laying.clipped": "Kẹp, hở",
  "ce.laying.tray": "Máng cáp, treo không khí",
- "ce.laying.ground": "Chôn trong đất"
+ "ce.laying.ground": "Chôn trong đất",
+ "ce.assume.tray": "Tính như máng đặc (IEC 60364-5-52, phương pháp C): dòng điện nhỏ hơn, an toàn hơn.",
+ "ce.assume.ground": "Đặt trực tiếp trong đất (IEC 60364-5-52, phương pháp D2). Nhiệt độ ở đây là nhiệt độ của đất.",
+ "ce.assume.ground3": "Các bảng IEC ở đây không có giá trị đã kiểm chứng cho ba pha trong đất. Hãy chọn cách đặt khác hoặc tách mạch.",
+ "ce.source.one": "Độ tin cậy thấp: một số số liệu IEC này chỉ đến từ một nguồn công khai. Hãy kiểm tra trong tiêu chuẩn.",
+ "ce.source.two": "Các số liệu IEC này khớp nhau ở hai nguồn công khai."
 }

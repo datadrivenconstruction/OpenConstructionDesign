@@ -48,5 +48,7 @@
  "schm.gone": "wala na ang elemento o column",
  "schm.filter_after_agg": "Itinatago ng filter sa computed na column ang mga row pagkatapos masuma ang mga group function; binibilang pa rin ng mga ito ang mga row na iyon.",
  "schm.dup_header": "Dalawang column ang may parehong header na \"{h}\"; hindi mapag-iiba ang mga ito ng XLSX import at nilalaktawan ang dalawa.",
- "schm.ambiguous_header": "Ang header ng book na \"{h}\" ay ginagamit ng ilang column: hindi binasa"
+ "schm.ambiguous_header": "Ang header ng book na \"{h}\" ay ginagamit ng ilang column: hindi binasa",
+ "schm.refused": "{cat} #{id}, {col}: {why}",
+ "schm.ui.change": "{cat} #{id}, {col}: {before} -> {after}"
 }

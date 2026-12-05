@@ -346,5 +346,11 @@
  "ai.ask.start": "Commencer, choisir pour moi",
  "ai.ask.start_msg": "Commencez. Choisissez ce qui reste ouvert et dites-moi ce que vous avez supposé.",
  "ai.plan.show_build": "Montrer étape par étape",
- "ai.ask.best": "Recommandé"
+ "ai.ask.best": "Recommandé",
+ "ai.err.limit_repeat": "Le modèle d’IA a répété un appel refusé, le tour a donc été interrompu. Rien de plus n’a été fait : modifiez la demande ou le modèle, ou corrigez ce qui bloque l’appel.",
+ "ai.export.path": "Fichier : {path}",
+ "ai.state.no_profile.kept": "Votre question est conservée. Elle sera envoyée dès que l’assistant IA sera connecté.",
+ "ai.tool.check_layout": "Vérification des portes et des circulations",
+ "ai.tool.render_sheet": "Rendu d’une feuille de plan",
+ "ai.settings.model_pick": "Choisir un modèle d’IA"
 }

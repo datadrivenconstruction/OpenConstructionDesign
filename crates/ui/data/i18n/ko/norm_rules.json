@@ -410,5 +410,9 @@
  "norm_rule.za.riser": "공용 계단 챌판 높이 0.2 m 이하",
  "norm_rule.za.step": "보폭 공식 없음: 챌판과 디딤판을 각각 제한함.",
  "norm_rule.za.sw": "공용 계단 폭 1.0 m 이상",
- "norm_rule.za.tread": "공용 계단 디딤판 너비 0.25 m 이상"
+ "norm_rule.za.tread": "공용 계단 디딤판 너비 0.25 m 이상",
+ "norm_rule.ca.stair.riser_min": "계단 챌판 최소 125 mm",
+ "norm_rule.us.door.height": "문 유효 높이 최소 80 in (2.032 m)",
+ "norm_rule.us.stair.headroom": "계단 머리 공간 최소 80 in (2.032 m)",
+ "norm_rule.us.stair.riser_min": "계단 챌판 최소 4 in (0.102 m)"
 }

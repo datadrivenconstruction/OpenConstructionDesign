@@ -1,0 +1,44 @@
+{
+ "ms.title": "Estado do modelo",
+ "ms.faults": "Falhas do modelo",
+ "ms.checks": "Verificações",
+ "ms.ai": "Valores da IA não verificados",
+ "ms.erp": "Impede a publicação no ERP",
+ "ms.none": "Nenhum",
+ "ms.never": "Ainda não verificado",
+ "ms.running": "Verificando…",
+ "ms.at": "Verificado {time}",
+ "ms.old": "Verificado {time}. O modelo mudou desde então.",
+ "ms.failed": "As verificações não puderam ser executadas.",
+ "ms.run": "Verificar o modelo",
+ "ms.again": "Verificar novamente",
+ "ms.stop": "Cancelar",
+ "ms.stop.tip": "Interromper as verificações; o último resultado permanece",
+ "ms.run.tip": "Executar todas as verificações no modelo como está agora",
+ "ms.show": "Mostrar",
+ "ms.show.tip": "Abrir a lista de resultados",
+ "ms.show.never": "Nada para mostrar ainda: verifique o modelo primeiro",
+ "ms.show.none": "Nada foi encontrado",
+ "ms.show.old": "O modelo mudou: verifique novamente primeiro",
+ "ms.errors": {
+  "one": "# erro",
+  "other": "# erros"
+ },
+ "ms.warnings": {
+  "one": "# aviso",
+  "other": "# avisos"
+ },
+ "ms.notes": {
+  "one": "# nota",
+  "other": "# notas"
+ },
+ "ms.values": {
+  "one": "# valor",
+  "other": "# valores"
+ },
+ "ms.findings": {
+  "one": "# resultado",
+  "other": "# resultados"
+ },
+ "job.title.checks": "Verificando o modelo"
+}

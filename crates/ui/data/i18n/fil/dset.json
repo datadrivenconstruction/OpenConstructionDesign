@@ -87,5 +87,7 @@
  "dset.finish.concrete_sealed": "Selyadong kongkreto",
  "dset.finish.tile_frost": "Tile na lumalaban sa lamig",
  "dset.finish.plaster": "Plaster",
- "dset.finish.laminate": "Laminate"
+ "dset.finish.laminate": "Laminate",
+ "dset.warn.country_scale": "Ang ilang view ay iginuhit nang mas magaspang kaysa sa {scale}, ang pinakamagaspang na scale na karaniwang tinatanggap ng bansa ng proyekto: pumili ng mas malaking papel o hatiin ang gusali",
+ "dset.area.decimal": "."
 }

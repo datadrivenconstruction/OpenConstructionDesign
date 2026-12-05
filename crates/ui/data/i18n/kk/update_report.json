@@ -38,5 +38,6 @@
  "update_check.up.download": "{v} жүктеу",
  "update_check.news.title": "{v} нұсқасындағы жаңалықтар",
  "update_check.news.body": "Енді сіз {v} нұсқасындасыз. Міне, не өзгерді.",
- "update_check.news.done": "Түсінікті"
+ "update_check.news.done": "Түсінікті",
+ "update_check.up.idle.body": "Жаңарақ нұсқаның бар-жоғын қараңыз. Тексеру GitHub-тан соңғы шығарылымды сұрайды және сіз, жүйеңіз немесе жобаңыз туралы ештеңе жібермейді."
 }

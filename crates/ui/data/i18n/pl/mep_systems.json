@@ -17,5 +17,9 @@
  "mep.err.follow_blocked": "Połączona trasa nie może podążyć za tą zmianą: w nowym miejscu nie ma miejsca na jej odcinek. Przesuń urządzenie mniej albo najpierw rozłącz trasę.",
  "mep.err.follow_slope": "Połączona trasa ma spadek, którego nie da się zachować w nowym miejscu: spadłby poniżej najmniejszego spadku jej systemu. Zmień wysokość urządzenia mniej albo najpierw rozłącz trasę.",
  "mep.err.follow_port_lost": "Przyłącze, na którym leżała trasa, po edycji już nie istnieje. Najpierw przesuń trasę albo zachowaj typ urządzenia.",
- "mep.err.follow_device": "Ta trasa kończy się na przyłączu urządzenia i nie może go opuścić. Przesuń zamiast tego urządzenie albo najpierw rozłącz trasę."
+ "mep.err.follow_device": "Ta trasa kończy się na przyłączu urządzenia i nie może go opuścić. Przesuń zamiast tego urządzenie albo najpierw rozłącz trasę.",
+ "mep.row.length": "Długość",
+ "mep.row.angle": "Kierunek końcowego odcinka",
+ "mep.err.angle_bad": "Kierunek nie jest prawidłowym kątem.",
+ "mep.err.angle_vertical": "Końcowy odcinek tej trasy jest pionowy, więc nie ma kierunku w rzucie. Przesuń koniec w bok jego uchwytem."
 }

@@ -15,5 +15,6 @@
  "update_check.unfit": "Ta wersja ({v}) jest starsza niż minimalna zalecana wersja {f}. Zaleca się aktualizację.",
  "update_check.close": "Zamknij",
  "update_check.open_failed": "Nie udało się otworzyć strony wydania.",
- "update_check.toast.unfit": "Ta wersja ({v}) jest starsza niż minimalna zalecana wersja {f}."
+ "update_check.toast.unfit": "Ta wersja ({v}) jest starsza niż minimalna zalecana wersja {f}.",
+ "update_check.desc": "Pyta GitHub o najnowsze wydanie tego projektu, najwyżej raz dziennie. Nie wysyła danych o wersji, systemie ani projekcie. Nigdy niczego nie pobiera ani nie instaluje."
 }

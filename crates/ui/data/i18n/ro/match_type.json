@@ -15,5 +15,7 @@
  "match_type.same": "Deja acest tip",
  "match_type.done": "Tip aplicat: {n}",
  "match_type.done_skipped": "Tip aplicat: {n}, omise (fixate sau cortină): {skipped}",
- "match_type.failed": "Tipul nu a fost modificat: {err}"
+ "match_type.failed": "Tipul nu a fost modificat: {err}",
+ "match_type.kind.comp": "componentă",
+ "match_type.refuse.family": "Altă familie: o componentă preia doar un tip din propria familie"
 }

@@ -28,5 +28,6 @@
  "open_summary.cat.railing": "Парапети",
  "open_summary.cat.ramp": "Рампи",
  "open_summary.cat.mep_run": "Тръби, въздуховоди и кабели",
- "open_summary.cat.comp": "Компоненти"
+ "open_summary.cat.comp": "Компоненти",
+ "open_summary.sec.approx": "Приблизително: {n}"
 }

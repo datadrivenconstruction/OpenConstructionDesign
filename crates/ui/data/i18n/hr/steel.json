@@ -39,5 +39,13 @@
  "steel.col.mass_kg": "Masa, kg",
  "steel.col.mark": "Oznaka",
  "steel.col.thickness_mm": "Debljina, mm",
- "steel.col.area_m2": "Površina, m²"
+ "steel.col.area_m2": "Površina, m²",
+ "steel.type.post_cap": "Kapa stupa",
+ "steel.type.beam_bracket": "Nosač grede",
+ "steel.type.half_lap": "Polovičan preklop",
+ "steel.type.mortise_tenon": "Čep i utor",
+ "steel.type.dowel_seat": "Sjedalo moždanika",
+ "steel.role.screw": "Vijak",
+ "steel.role.dowel": "Moždanik",
+ "steel.role.corbel": "Konzola"
 }

@@ -1,0 +1,18 @@
+{
+ "update_check.card.title": "Versio {v} on saatavilla",
+ "update_check.card.nolines": "Avaa julkaisusivu nähdäksesi, mikä on uutta.",
+ "update_check.card.download": "Lataa",
+ "update_check.card.download.name": "Lataa versio {v}",
+ "update_check.card.download.tip": "Avaa julkaisusivun selaimessasi. Tämä editori ei lataa eikä asenna mitään.",
+ "update_check.card.hide": "Piilota",
+ "update_check.card.hide.name": "Piilota version {v} ilmoitus",
+ "update_check.card.hide.tip": "Piilottaa tämän ilmoituksen, kunnes uudempi versio ilmestyy. Voit kytkeä päivitystarkistukset pois asetuksista.",
+ "update_check.ask.title": "Tarkistetaanko uudet versiot?",
+ "update_check.ask.body": "Editori kysyy GitHubilta jokaisen käynnistyksen yhteydessä, enintään kerran päivässä, onko uudempaa julkaisua. Pyyntö ei sisällä versio-, järjestelmä- eikä projektitietoja. Mitään ei lähetetä, ellet vastaa kyllä. Voit muuttaa tämän milloin tahansa asetuksista.",
+ "update_check.ask.yes": "Kyllä, tarkista jokaisessa käynnistyksessä",
+ "update_check.ask.yes.tip": "Kysyy GitHubilta uusimman julkaisun editorin käynnistyessä (enintään kerran päivässä).",
+ "update_check.ask.no": "Ei, ei koskaan",
+ "update_check.ask.no.tip": "Ei muodosta yhteyttä koskaan. Tarkista nyt pysyy käytettävissä asetuksissa.",
+ "update_check.ask.yes.short": "Kyllä",
+ "update_check.ask.no.short": "Ei"
+}

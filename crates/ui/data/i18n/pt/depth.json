@@ -18,5 +18,9 @@
  "depth.heat": "Mapa de calor da profundidade",
  "depth.heat.row": "Profundidade",
  "depth.settings": "Profundidade de desenho deste projeto",
- "depth.settings_desc": "Profundidade com que o assistente de IA trabalha, D1 a D5, com um interruptor e profundidade própria por disciplina; salva no arquivo do projeto"
+ "depth.settings_desc": "Profundidade com que o assistente de IA trabalha, D1 a D5, com um interruptor e profundidade própria por disciplina; salva no arquivo do projeto",
+ "depth.disc_full.arch": "Arquitetura",
+ "depth.disc_full.struct": "Estrutura",
+ "depth.disc_full.mep": "Instalações prediais",
+ "depth.disc_full.doc": "Documentos"
 }

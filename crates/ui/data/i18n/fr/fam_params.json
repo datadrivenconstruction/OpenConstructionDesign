@@ -1,0 +1,21 @@
+{
+ "fam_params.title": "Paramètres de la famille",
+ "fam_params.types": "Types",
+ "fam_params.tip_type": "Paramètre de type : toutes les instances de ce type le suivent. Commencez par = pour une formule, p. ex. = Largeur / 2 - 50 mm",
+ "fam_params.tip_instance": "Paramètre d’instance : cette instance seulement. Commencez par = pour une formule",
+ "fam_params.show_if": "Afficher si",
+ "fam_params.body": "Corps",
+ "fam_params.condition": "Condition",
+ "fam_params.tip_condition": "Le corps s’affiche tant que la condition est vraie, p. ex. Largeur > 1200 mm ; vide, il s’affiche toujours",
+ "fam_params.dim": "Cote vers paramètre",
+ "fam_params.from": "Du plan",
+ "fam_params.to": "Au plan",
+ "fam_params.name": "Paramètre",
+ "fam_params.tip_name": "Nom du nouveau paramètre de longueur ; il part de la distance mesurée, donc rien ne bouge",
+ "fam_params.instance": "Paramètre d’instance",
+ "fam_params.make": "Créer un paramètre",
+ "fam_params.type": "Type",
+ "fam_params.copy": "Copier le tableau",
+ "fam_params.paste_hint": "Collez des cellules d’un tableur : première ligne, noms des paramètres ; première colonne, noms des types",
+ "fam_params.paste": "Appliquer le tableau collé"
+}

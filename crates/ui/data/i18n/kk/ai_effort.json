@@ -1,0 +1,8 @@
+{
+ "ai_effort.depth": "Ойлау тереңдігі",
+ "ai_effort.depth_tip": "Модель жауап бермес бұрын қанша уақыт ойланады. Тереңірек ойлау баяуырақ және қымбатырақ. Қызмет оны қолдамаса, баптау әсер етпейді.",
+ "ai_effort.depth.auto": "Авто",
+ "ai_effort.depth.low": "Төмен",
+ "ai_effort.depth.medium": "Орташа",
+ "ai_effort.depth.high": "Жоғары"
+}

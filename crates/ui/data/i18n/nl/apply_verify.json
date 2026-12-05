@@ -12,5 +12,6 @@
  "apply_verify.kind.created": "aangemaakt",
  "apply_verify.kind.changed": "gewijzigd",
  "apply_verify.kind.deleted": "verwijderd",
- "apply_verify.card.type_row": "Type {type} · {n} elementen krijgen de wijziging"
+ "apply_verify.card.type_row": "Type {type} · {n} elementen krijgen de wijziging",
+ "apply_verify.diff.beyond": "Een wijziging na de eerste {n} rijen van het concept wijkt af van wat is toegepast."
 }

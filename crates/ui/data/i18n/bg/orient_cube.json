@@ -56,5 +56,6 @@
  "orient_cube.wp.level_plane": "Ниво {level}",
  "orient_cube.wp.grid": "Мрежа {name}",
  "orient_cube.wp.now_named": "Именувана равнина \"{name}\"",
- "snap.work_plane": "Работна равнина"
+ "snap.work_plane": "Работна равнина",
+ "orient_cube.menu.detail": "Ниво на детайлност"
 }

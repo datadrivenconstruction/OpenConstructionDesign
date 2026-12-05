@@ -112,5 +112,8 @@
  "e3d.done.join": "Géométrie jointe",
  "e3d.done.unjoin": "Géométrie dissociée",
  "e3d.done.cut": "Géométrie coupée",
- "cmd.e3d.roof.short": "Toiture 3D"
+ "cmd.e3d.roof.short": "Toiture 3D",
+ "e3d.grip.mep_stretch": "Faites glisser pour allonger ou raccourcir le tracé le long de son dernier tronçon. Saisissez un nombre pour la longueur du tronçon.",
+ "e3d.grip.mep_vertex": "Faites glisser pour déplacer ce point. Ctrl le soulève, un nombre fixe la distance.",
+ "e3d.grip.mep_move": "Faites glisser pour déplacer tout le tracé."
 }

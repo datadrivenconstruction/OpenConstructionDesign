@@ -48,5 +48,7 @@
  "schm.gone": "l’élément ou la colonne n’existe plus",
  "schm.filter_after_agg": "Un filtre sur une colonne calculée masque des lignes après la somme des fonctions de groupe ; elles comptent toujours ces lignes.",
  "schm.dup_header": "Deux colonnes partagent l’en-tête « {h} » ; un import XLSX ne peut pas les distinguer et ignore les deux.",
- "schm.ambiguous_header": "L’en-tête de classeur « {h} » est utilisé par plusieurs colonnes : non lu"
+ "schm.ambiguous_header": "L’en-tête de classeur « {h} » est utilisé par plusieurs colonnes : non lu",
+ "schm.refused": "{cat} #{id}, {col}: {why}",
+ "schm.ui.change": "{cat} #{id}, {col}: {before} -> {after}"
 }

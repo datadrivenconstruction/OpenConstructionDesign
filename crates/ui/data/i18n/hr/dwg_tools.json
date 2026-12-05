@@ -65,5 +65,8 @@
  "dwg_add.st.arc_bad": "Tri točke leže na jednoj liniji ili se ponavljaju: kroz njih nema luka",
  "dwg_add.st.text_added": "Tekst dodan na sloj {layer}",
  "dwg_add.st.circle_added": "Krug dodan na sloj {layer}",
- "dwg_add.st.arc_added": "Luk dodan na sloj {layer}"
+ "dwg_add.st.arc_added": "Luk dodan na sloj {layer}",
+ "dwg_add.length": "Duljina, m",
+ "dwg_add.length_hint": "klikni",
+ "dwg_add.length_tip": "Utipkana duljina: svaki klik postavlja smjer, a sljedeća točka leži točno toliko daleko od prethodne. Prazno: točka je tamo gdje klikneš"
 }

@@ -39,5 +39,13 @@
  "steel.col.mass_kg": "جرم، kg",
  "steel.col.mark": "نشانه",
  "steel.col.thickness_mm": "ضخامت، mm",
- "steel.col.area_m2": "مساحت، m²"
+ "steel.col.area_m2": "مساحت، m²",
+ "steel.type.post_cap": "کلاهک ستون",
+ "steel.type.beam_bracket": "تکیه‌گاه تیر",
+ "steel.type.half_lap": "اتصال نیمه‌روی‌هم",
+ "steel.type.mortise_tenon": "اتصال کام و زبانه",
+ "steel.type.dowel_seat": "نشیمن مهره‌کوب",
+ "steel.role.screw": "پیچ",
+ "steel.role.dowel": "مهره‌کوب",
+ "steel.role.corbel": "کنسول"
 }

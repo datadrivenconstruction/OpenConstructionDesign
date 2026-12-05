@@ -39,5 +39,13 @@
  "steel.col.mass_kg": "Massa, kg",
  "steel.col.mark": "Belgi",
  "steel.col.thickness_mm": "Qalinlik, mm",
- "steel.col.area_m2": "Yuza, m²"
+ "steel.col.area_m2": "Yuza, m²",
+ "steel.type.post_cap": "Ustun qalpog'i",
+ "steel.type.beam_bracket": "To'sin kronshteyni",
+ "steel.type.half_lap": "Yarim ulanish",
+ "steel.type.mortise_tenon": "Ship va oluk",
+ "steel.type.dowel_seat": "Shpilka o'rni",
+ "steel.role.screw": "Vint",
+ "steel.role.dowel": "Shpilka",
+ "steel.role.corbel": "Konsol"
 }

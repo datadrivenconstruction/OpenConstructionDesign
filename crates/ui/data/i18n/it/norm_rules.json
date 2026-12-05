@@ -410,5 +410,9 @@
  "norm_rule.za.riser": "Alzata della scala comune di al massimo 0,2 m",
  "norm_rule.za.step": "Nessuna formula del passo: alzata e pedata sono limitate separatamente.",
  "norm_rule.za.sw": "Larghezza della rampa della scala comune di almeno 1,0 m",
- "norm_rule.za.tread": "Pedata della scala comune di almeno 0,25 m"
+ "norm_rule.za.tread": "Pedata della scala comune di almeno 0,25 m",
+ "norm_rule.ca.stair.riser_min": "Alzata della scala almeno 125 mm",
+ "norm_rule.us.door.height": "Altezza libera della porta almeno 80 in (2,032 m)",
+ "norm_rule.us.stair.headroom": "Altezza libera della scala almeno 80 in (2,032 m)",
+ "norm_rule.us.stair.riser_min": "Alzata della scala almeno 4 in (0,102 m)"
 }

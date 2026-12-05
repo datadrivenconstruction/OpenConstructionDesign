@@ -15,5 +15,7 @@
  "match_type.same": "Juba see tüüp",
  "match_type.done": "Tüüp rakendatud: {n}",
  "match_type.done_skipped": "Tüüp rakendatud: {n}, vahele jäetud (kinnitatud või kardinsein): {skipped}",
- "match_type.failed": "Tüüpi ei muudetud: {err}"
+ "match_type.failed": "Tüüpi ei muudetud: {err}",
+ "match_type.kind.comp": "komponent",
+ "match_type.refuse.family": "Teine perekond: komponent võtab ainult oma perekonna tüübi"
 }

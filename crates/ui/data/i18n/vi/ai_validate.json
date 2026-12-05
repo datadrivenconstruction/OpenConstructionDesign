@@ -13,5 +13,7 @@
  "ai.issue.rule_more": "{1} kết quả quy tắc khác sau {0} kết quả đầu không được liệt kê. Chạy kiểm tra trên mô hình để xem tất cả",
  "ai.apply.running": "Đang áp dụng kế hoạch: đã ghi {rows} hàng, bước {step}/{steps}",
  "ai.apply.busy": "Đang ghi một lần áp dụng: hãy đợi đến khi xong",
- "ai.apply.starting": "Đang áp dụng kế hoạch"
+ "ai.apply.starting": "Đang áp dụng kế hoạch",
+ "ai.issue.card_partial": "Thẻ liệt kê {0} trong {1} hàng đã thay đổi đầu tiên. Mọi thay đổi được kiểm tra và so sánh lại khi Áp dụng",
+ "ai.apply.parts": "Đã áp dụng {rows} hàng trong {parts} phần, một bước hoàn tác"
 }

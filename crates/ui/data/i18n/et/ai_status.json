@@ -1,0 +1,59 @@
+{
+ "ai.status.working": "Tehisintellekt töötab · {secs} s",
+ "ai.status.working_step": "Tehisintellekt töötab · samm {k} / {n} · {secs} s",
+ "ai.status.waiting": "Ootab sind",
+ "ai.status.draft": "Mustand",
+ "ai.status.saved": "Salvestatud",
+ "ai.status.unsaved": "Salvestamata",
+ "ai.status.background": "Taustal: {name}",
+ "ai.status.background_pct": "Taustal: {name} · {pct}%",
+ "ai.status.problems": {
+  "one": "# probleem",
+  "other": "# probleemi"
+ },
+ "ai.status.key_rejected": "Võtit ei võetud vastu",
+ "ai.status.connected": "Ühendatud · {where}",
+ "ai.status.limit": "Piir: {pct}% päringust",
+ "ai.status.offline": "Ühendus puudub · uus katse {secs} s pärast",
+ "ai.status.ai_made": {
+  "one": "# tehisintellekti määratud väärtus",
+  "other": "# tehisintellekti määratud väärtust"
+ },
+ "ai.status.unverified": {
+  "one": "# tehisintellekti väärtus kontrollimata",
+  "other": "# tehisintellekti väärtust kontrollimata"
+ },
+ "ai.status.erp": {
+  "one": "# lünk ERP jaoks",
+  "other": "# lünka ERP jaoks"
+ },
+ "ai.status.tip.working": "Tehisintellekt vastab või täidab sammu. Peata lõpetab käigu; midagi ei rakendata.",
+ "ai.status.tip.waiting": "Tehisintellekt esitas küsimuse. Vasta, et jätkata.",
+ "ai.status.tip.draft": "Plaan on näha, aga pole kirjutatud. Mudel muutub alles siis, kui vajutad Rakenda.",
+ "ai.status.tip.saved": "Projekt on kettale kirjutatud.",
+ "ai.status.tip.unsaved": "Pärast viimast salvestamist on tehtud muudatusi.",
+ "ai.status.tip.background": "Taustal töötab ülesanne: arvutus, eksport või üleslaadimine.",
+ "ai.status.tip.problems": "Mudelil on hoiatusi või vigu. Nägemiseks ava hoiatuste paneel.",
+ "ai.status.tip.key_rejected": "Teenus ei võtnud võtit vastu. Ava võtmeseaded ja kontrolli seda.",
+ "ai.status.tip.connected": "Ühendus on loodud ja tehisintellekti saab küsida.",
+ "ai.status.tip.limit": "Järgmine sõnum võtab suure osa sellest, mida mudel suudab lugeda. Lühenda seda.",
+ "ai.status.tip.offline": "Võrk on kadunud. Tehisintellekt saadab päringu ise uuesti.",
+ "ai.status.tip.ai_made": "Need parameetrite väärtused määras tehisintellekt.",
+ "ai.status.tip.unverified": "Keegi pole neid tehisintellekti väärtusi veel kontrollinud. Kontrolli need enne ERP eksporti.",
+ "ai.status.tip.erp": "ERP pakett peatub nendel lünkadel. Täida need või küsi tehisintellektilt.",
+ "ai.status.sev.go": "Töötab",
+ "ai.status.sev.attention": "Vaja vaadata",
+ "ai.status.sev.stop": "Peatatud",
+ "ai.status.title_working_step": "Tehisintellekt · samm {k} / {n}",
+ "ai.status.title_working": "Tehisintellekt töötab",
+ "ai.status.title_waiting": "Tehisintellekt ootab sind",
+ "ai.status.auth_hint": "Teenus ei võtnud võtit vastu. Ava võtmeseaded või proovi uuesti.",
+ "ai.status.key_settings": "Ava võtmeseaded",
+ "ai.status.undo_tip": "Tühista: {what} · {keys}",
+ "ai.status.undo_what": {
+  "one": "# muudatus",
+  "other": "# muudatust"
+ },
+ "plan.hint.describe": "Kirjelda projekti",
+ "plan.hint.describe.tip": "Ava tehisintellekt ja kirjelda, mida ehitada"
+}

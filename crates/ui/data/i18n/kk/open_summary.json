@@ -28,5 +28,6 @@
  "open_summary.cat.railing": "Қоршаулар",
  "open_summary.cat.ramp": "Пандустар",
  "open_summary.cat.mep_run": "Құбырлар, желдеткіш арналар және кабельдер",
- "open_summary.cat.comp": "Компоненттер"
+ "open_summary.cat.comp": "Компоненттер",
+ "open_summary.sec.approx": "Жуықталған: {n}"
 }

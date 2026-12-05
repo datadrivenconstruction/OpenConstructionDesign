@@ -13,5 +13,7 @@
  "ai.issue.rule_more": "Kolejnych {1} wyników reguł po pierwszych {0} nie wymieniono. Uruchom kontrole modelu, aby zobaczyć wszystkie",
  "ai.apply.running": "Stosowanie planu: zapisano {rows} wierszy, krok {step} z {steps}",
  "ai.apply.busy": "Trwa zapis zastosowania: zaczekaj na jego koniec",
- "ai.apply.starting": "Stosowanie planu"
+ "ai.apply.starting": "Stosowanie planu",
+ "ai.issue.card_partial": "Karta pokazuje pierwsze {0} z {1} zmienionych wierszy. Każda zmiana jest sprawdzana i porównywana ponownie przy Zastosuj",
+ "ai.apply.parts": "Zastosowano {rows} wierszy w {parts} częściach, jeden krok cofania"
 }

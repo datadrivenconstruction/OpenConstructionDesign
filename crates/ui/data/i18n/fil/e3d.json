@@ -112,5 +112,8 @@
  "e3d.done.join": "Nadugtong na ang geometry",
  "e3d.done.unjoin": "Napaghiwalay na ang geometry",
  "e3d.done.cut": "Naputol na ang geometry",
- "cmd.e3d.roof.short": "Bubong 3D"
+ "cmd.e3d.roof.short": "Bubong 3D",
+ "e3d.grip.mep_stretch": "I-drag para pahabain o paikliin ang run sa huling leg nito. Mag-type ng numero para sa haba ng leg.",
+ "e3d.grip.mep_vertex": "I-drag para ilipat ang puntong ito. Itinataas ito ng Ctrl, itinatakda ng numero ang distansya.",
+ "e3d.grip.mep_move": "I-drag para ilipat ang buong run."
 }

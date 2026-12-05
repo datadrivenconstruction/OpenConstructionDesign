@@ -80,5 +80,10 @@
  "api.cmd.route_mep": "Planifier un réseau acheminé d’une source vers des cibles",
  "api.cmd.supply_fixtures": "Planifier eau et évacuations pour chaque appareil sanitaire",
  "api.cmd.power_devices": "Planifier les circuits alimentant les équipements depuis un tableau",
- "api.cmd.panel_schedule": "Circuits d’un tableau de distribution"
+ "api.cmd.panel_schedule": "Circuits d’un tableau de distribution",
+ "api.cmd.render_sheet": "Image hors écran d’une feuille de plan",
+ "api.cmd.check_layout": "Dégagement des portes, accessibilité et largeur des pièces",
+ "api.cmd.history_recent": "Afficher les dernières étapes du journal d’annulation",
+ "api.cmd.undo_step": "Annuler la dernière étape du journal d’annulation",
+ "api.cmd.redo_step": "Rétablir l’étape qui a été annulée"
 }

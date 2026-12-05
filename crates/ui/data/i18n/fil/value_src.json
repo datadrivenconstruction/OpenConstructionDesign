@@ -40,5 +40,12 @@
  "origin.unknown": "wala sa history",
  "origin.held": "Na-edit nang mano-mano: iniiwan ito ng muling pagpapatakbo ng recipe",
  "origin.rebuilt": "Binubuo itong muli ng muling pagpapatakbo ng recipe; i-edit ito nang mano-mano para panatilihin",
- "origin.ai_values": "Mga value na pinunan ng AI: {n}, hindi pa na-verify: {open}"
+ "origin.ai_values": "Mga value na pinunan ng AI: {n}, hindi pa na-verify: {open}",
+ "value_source.badge": "src",
+ "value_source.tip.title": "Pinagmulan ng value",
+ "value_source.tip.page": "Pahina {n}",
+ "value_source.tip.conf": "Kumpiyansa {p}%",
+ "value_source.tip.att": "Nakalakip na dokumento #{id}",
+ "value_source.precise": "Mga family ng AI: bawat sukat ay nagbabanggit ng pinagmulan",
+ "value_source.precise_hint": "Dapat sabihin ng AI katulong kung saan galing ang bawat sukat. Tinatanggihan ang family na walang ganito."
 }

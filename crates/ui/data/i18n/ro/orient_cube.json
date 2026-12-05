@@ -56,5 +56,6 @@
  "orient_cube.wp.level_plane": "Nivelul {level}",
  "orient_cube.wp.grid": "Grila {name}",
  "orient_cube.wp.now_named": "Planul denumit \"{name}\"",
- "snap.work_plane": "Plan de lucru"
+ "snap.work_plane": "Plan de lucru",
+ "orient_cube.menu.detail": "Nivel de detaliu"
 }

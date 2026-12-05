@@ -37,5 +37,6 @@
  "cmd.ai.limits.normal": "MI: alapértelmezett korlátok",
  "cmd.ai.limits.normal.desc": "Vissza egy kör alapértelmezett korlátaihoz.",
  "cmd.ai.consent.grant": "MI: küldés engedélyezése a kapcsolatra",
- "cmd.ai.consent.grant.desc": "Ez a projekt kérdezés nélkül küldhet adatot az aktív kapcsolatra."
+ "cmd.ai.consent.grant.desc": "Ez a projekt kérdezés nélkül küldhet adatot az aktív kapcsolatra.",
+ "ai.limit.name_repeat": "ismételt elutasított hívás"
 }

@@ -38,5 +38,39 @@
  "query.pal.plan": "Plan",
  "query.pal.level": "nivå",
  "query.pal.view": "visning",
- "query.pal.save_filter": "Lagre spørring som prosjektfilter"
+ "query.pal.save_filter": "Lagre spørring som prosjektfilter",
+ "query.pal.head": "Elementer, visninger, filtre",
+ "query.bulk.tip": "Enter: bruk på alle valgte (ett angretrinn)",
+ "query.bulk.name": "Navn",
+ "query.bulk.number": "Nummer",
+ "query.bulk.formula": "Formel",
+ "query.bulk.hint": "Formel for alle: bredde=bredde+100",
+ "query.n.wall": {
+  "one": "# vegg",
+  "other": "# vegger"
+ },
+ "query.n.door": {
+  "one": "# dør",
+  "other": "# dører"
+ },
+ "query.n.window": {
+  "one": "# vindu",
+  "other": "# vinduer"
+ },
+ "query.n.opening": {
+  "one": "# åpning",
+  "other": "# åpninger"
+ },
+ "query.n.curtain": {
+  "one": "# gardinvegg",
+  "other": "# gardinvegger"
+ },
+ "query.n.floor": {
+  "one": "# gulv",
+  "other": "# gulv"
+ },
+ "query.n.room": {
+  "one": "# rom",
+  "other": "# rom"
+ }
 }

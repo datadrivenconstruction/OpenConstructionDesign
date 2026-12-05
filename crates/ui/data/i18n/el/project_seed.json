@@ -2,5 +2,6 @@
  "project_seed.seed_level": "Επίπεδο 1",
  "project_seed.seed_wall_partition": "Χώρισμα 100",
  "project_seed.seed_wall_masonry": "Τοιχοποιία 200",
- "project_seed.seed_wall_exterior": "Εξωτερικός 380"
+ "project_seed.seed_wall_exterior": "Εξωτερικός 380",
+ "project_seed.seed_slab": "Πλάκα 200"
 }

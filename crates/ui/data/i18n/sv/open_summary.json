@@ -28,5 +28,6 @@
  "open_summary.cat.railing": "Räcken",
  "open_summary.cat.ramp": "Ramper",
  "open_summary.cat.mep_run": "Rör, kanaler och kablar",
- "open_summary.cat.comp": "Komponenter"
+ "open_summary.cat.comp": "Komponenter",
+ "open_summary.sec.approx": "Approximerade: {n}"
 }

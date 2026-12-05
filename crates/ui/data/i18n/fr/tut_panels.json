@@ -5,5 +5,22 @@
  "tut.spreadsheet.title": "Aller-retour XLSX",
  "tut.spreadsheet.1": "Appuyez sur Exporter vers tableur XLSX ci-dessous : choisissez le contenu et enregistrez le classeur.",
  "tut.spreadsheet.2": "Ouvrez le classeur dans un tableur, modifiez une cellule et enregistrez. L'aperçu ici affiche la modification.",
- "tut.spreadsheet.3": "Vérifiez l'aperçu et appuyez sur Appliquer au modèle. Ctrl+Z annule."
+ "tut.spreadsheet.3": "Vérifiez l'aperçu et appuyez sur Appliquer au modèle. Ctrl+Z annule.",
+ "tut.house.title": "Votre première maison",
+ "tut.house.1": "Activez Mur par contour de pièce. Il dessine quatre murs d’un coup.",
+ "tut.house.2": "Tracez un rectangle sur le plan, à peu près de la taille d’une maison.",
+ "tut.house.3": "Activez Plancher.",
+ "tut.house.4": "Cliquez sur les quatre angles extérieurs, puis appuyez sur Entrée.",
+ "tut.house.5": "Activez Porte.",
+ "tut.house.6": "Pointez un mur et cliquez.",
+ "tut.house.7": "Activez Fenêtre.",
+ "tut.house.8": "Placez 2 fenêtres dans les murs.",
+ "tut.house.9": "Activez Toit. Cliquez sur les quatre angles extérieurs, puis appuyez sur Entrée.",
+ "tut.house.10": "Regardez votre maison en 3D.",
+ "tut.deliver.title": "Feuille, PDF, IFC et enregistrement",
+ "tut.deliver.1": "Créez une feuille : choisissez un format de papier et confirmez.",
+ "tut.deliver.2": "Placez le plan sur la feuille.",
+ "tut.deliver.3": "Enregistrez la feuille en fichier PDF.",
+ "tut.deliver.4": "Exportez le modèle en fichier IFC.",
+ "tut.deliver.5": "Enregistrez le projet."
 }

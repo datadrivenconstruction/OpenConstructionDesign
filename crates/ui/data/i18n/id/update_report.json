@@ -38,5 +38,6 @@
  "update_check.up.download": "Unduh {v}",
  "update_check.news.title": "Yang baru di {v}",
  "update_check.news.body": "Anda sekarang di versi {v}. Berikut yang berubah.",
- "update_check.news.done": "Mengerti"
+ "update_check.news.done": "Mengerti",
+ "update_check.up.idle.body": "Lihat apakah ada versi yang lebih baru. Pemeriksaan menanyakan rilis terbaru ke GitHub dan tidak mengirim apa pun tentang Anda, sistem Anda, atau proyek Anda."
 }

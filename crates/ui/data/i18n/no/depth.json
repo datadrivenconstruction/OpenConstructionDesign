@@ -18,5 +18,9 @@
  "depth.heat": "Dybdekart",
  "depth.heat.row": "Dybde",
  "depth.settings": "Prosjekteringsdybde for dette prosjektet",
- "depth.settings_desc": "Dybden AI-assistenten arbeider til, D1 til D5, med en bryter og egen dybde per fag; lagres i prosjektfilen"
+ "depth.settings_desc": "Dybden AI-assistenten arbeider til, D1 til D5, med en bryter og egen dybde per fag; lagres i prosjektfilen",
+ "depth.disc_full.arch": "Arkitektur",
+ "depth.disc_full.struct": "Konstruksjon",
+ "depth.disc_full.mep": "Tekniske anlegg",
+ "depth.disc_full.doc": "Dokumenter"
 }

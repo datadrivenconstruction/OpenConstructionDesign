@@ -28,5 +28,6 @@
  "open_summary.cat.railing": "Κιγκλιδώματα",
  "open_summary.cat.ramp": "Ράμπες",
  "open_summary.cat.mep_run": "Σωληνώσεις, αγωγοί και καλώδια",
- "open_summary.cat.comp": "Στοιχεία"
+ "open_summary.cat.comp": "Στοιχεία",
+ "open_summary.sec.approx": "Προσεγγιστικά: {n}"
 }

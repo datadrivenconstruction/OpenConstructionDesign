@@ -78,5 +78,10 @@
  "ce.laying.conduit_wall": "Sa tubo, sa loob ng pader",
  "ce.laying.clipped": "Nakakabit sa ibabaw, nakalantad",
  "ce.laying.tray": "Cable tray, nakalantad sa hangin",
- "ce.laying.ground": "Sa ilalim ng lupa"
+ "ce.laying.ground": "Sa ilalim ng lupa",
+ "ce.assume.tray": "Binibilang bilang solidong tray (IEC 60364-5-52, paraan C): mas maliit, mas ligtas na mga kuryente.",
+ "ce.assume.ground": "Direktang nakabaon sa lupa (IEC 60364-5-52, paraan D2). Ang temperatura rito ay sa lupa.",
+ "ce.assume.ground3": "Walang na-check na value ang mga talahanayan ng IEC para sa tatlong phase sa lupa. Pumili ng ibang paraan ng pagkakabit o hatiin ang circuit.",
+ "ce.source.one": "Mababang kumpiyansa: ang ilan sa mga numerong ito ng IEC ay galing sa isang pampublikong pinagmulan lang. Suriin ang mga ito sa standard.",
+ "ce.source.two": "Nagkakatugma ang mga numerong ito ng IEC sa dalawang pampublikong pinagmulan."
 }

@@ -1,0 +1,59 @@
+{
+ "ai.status.working": "L’IA travaille · {secs} s",
+ "ai.status.working_step": "L’IA travaille · étape {k} sur {n} · {secs} s",
+ "ai.status.waiting": "En attente de vous",
+ "ai.status.draft": "Brouillon",
+ "ai.status.saved": "Enregistré",
+ "ai.status.unsaved": "Non enregistré",
+ "ai.status.background": "Arrière-plan : {name}",
+ "ai.status.background_pct": "Arrière-plan : {name} · {pct} %",
+ "ai.status.problems": {
+  "one": "# problème",
+  "other": "# problèmes"
+ },
+ "ai.status.key_rejected": "Clé refusée",
+ "ai.status.connected": "Connecté · {where}",
+ "ai.status.limit": "Limite : {pct} % de la requête",
+ "ai.status.offline": "Pas de connexion · nouvel essai dans {secs} s",
+ "ai.status.ai_made": {
+  "one": "# valeur définie par l’IA",
+  "other": "# valeurs définies par l’IA"
+ },
+ "ai.status.unverified": {
+  "one": "# valeur de l’IA non vérifiée",
+  "other": "# valeurs de l’IA non vérifiées"
+ },
+ "ai.status.erp": {
+  "one": "# lacune pour l’ERP",
+  "other": "# lacunes pour l’ERP"
+ },
+ "ai.status.tip.working": "L’IA répond ou exécute une étape. Arrêter met fin au tour ; rien n’est appliqué.",
+ "ai.status.tip.waiting": "L’IA a posé une question. Répondez-y pour continuer.",
+ "ai.status.tip.draft": "Un plan est affiché mais pas écrit. Le modèle ne change que lorsque vous appuyez sur Appliquer.",
+ "ai.status.tip.saved": "Le projet est écrit sur le disque.",
+ "ai.status.tip.unsaved": "Des modifications ont été faites depuis le dernier enregistrement.",
+ "ai.status.tip.background": "Une tâche d’arrière-plan est en cours : un calcul, un export ou un envoi.",
+ "ai.status.tip.problems": "Le modèle comporte des avertissements ou des erreurs. Ouvrez le panneau des avertissements pour les voir.",
+ "ai.status.tip.key_rejected": "Le service n’a pas accepté la clé. Ouvrez les paramètres de clé et vérifiez-la.",
+ "ai.status.tip.connected": "La connexion est configurée et l’IA peut être interrogée.",
+ "ai.status.tip.limit": "Le prochain message occupe une grande part de ce que le modèle peut lire. Raccourcissez-le.",
+ "ai.status.tip.offline": "Le réseau est coupé. L’IA renvoie la requête d’elle-même.",
+ "ai.status.tip.ai_made": "L’IA a défini ces valeurs de paramètres.",
+ "ai.status.tip.unverified": "Personne n’a encore vérifié ces valeurs de l’IA. Vérifiez-les avant l’export ERP.",
+ "ai.status.tip.erp": "Le paquet ERP s’arrête sur ces lacunes. Complétez-les ou demandez à l’IA.",
+ "ai.status.sev.go": "En cours",
+ "ai.status.sev.attention": "À examiner",
+ "ai.status.sev.stop": "Arrêté",
+ "ai.status.title_working_step": "IA · étape {k} sur {n}",
+ "ai.status.title_working": "L’IA travaille",
+ "ai.status.title_waiting": "L’IA vous attend",
+ "ai.status.auth_hint": "Le service n’a pas accepté la clé. Ouvrez les paramètres de clé ou réessayez.",
+ "ai.status.key_settings": "Ouvrir les paramètres de clé",
+ "ai.status.undo_tip": "Annuler : {what} · {keys}",
+ "ai.status.undo_what": {
+  "one": "# modification",
+  "other": "# modifications"
+ },
+ "plan.hint.describe": "Décrire le projet",
+ "plan.hint.describe.tip": "Ouvrir l’IA et décrire ce qu’il faut construire"
+}

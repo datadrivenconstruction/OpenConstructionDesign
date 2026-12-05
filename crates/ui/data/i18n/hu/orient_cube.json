@@ -56,5 +56,6 @@
  "orient_cube.wp.level_plane": "{level} szint",
  "orient_cube.wp.grid": "{name} rács",
  "orient_cube.wp.now_named": "Elnevezett sík: „{name}”",
- "snap.work_plane": "Munkasík"
+ "snap.work_plane": "Munkasík",
+ "orient_cube.menu.detail": "Részletességi szint"
 }

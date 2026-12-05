@@ -38,5 +38,6 @@
  "update_check.up.download": "{v} letöltése",
  "update_check.news.title": "Újdonságok a(z) {v} verzióban",
  "update_check.news.body": "Most a(z) {v} verziót használja. Ez változott.",
- "update_check.news.done": "Értem"
+ "update_check.news.done": "Értem",
+ "update_check.up.idle.body": "Ellenőrizze, van-e újabb verzió. Az ellenőrzés lekérdezi a GitHubtól a legfrissebb kiadást, és semmit nem küld Önről, a rendszeréről vagy a projektjéről."
 }

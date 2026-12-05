@@ -18,5 +18,9 @@
  "depth.heat": "Mélységi hőtérkép",
  "depth.heat.row": "Mélység",
  "depth.settings": "A projekt tervezési mélysége",
- "depth.settings_desc": "Az MI-asszisztens mélysége D1-től D5-ig, kapcsolóval és szakáganként külön mélységgel; a projektfájlban mentődik"
+ "depth.settings_desc": "Az MI-asszisztens mélysége D1-től D5-ig, kapcsolóval és szakáganként külön mélységgel; a projektfájlban mentődik",
+ "depth.disc_full.arch": "Építészet",
+ "depth.disc_full.struct": "Tartószerkezet",
+ "depth.disc_full.mep": "Épületgépészet",
+ "depth.disc_full.doc": "Dokumentumok"
 }

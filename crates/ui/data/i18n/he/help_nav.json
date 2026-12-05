@@ -1,5 +1,9 @@
 {
  "help_nav.help.back_tip": "חזרה",
  "help_nav.help.unknown_cmd": "הפקודה הזו אינה זמינה בגרסה הזו",
- "help_nav.help.search_label": "חפש נושאי עזרה"
+ "help_nav.help.search_label": "חפש נושאי עזרה",
+ "help_nav.help.guide": "מדריך למשתמש",
+ "help_nav.help.ask": "שאל שאלה",
+ "help_nav.help.bug": "דווח על בעיה",
+ "help_nav.help.english_only": "נושאי העזרה באנגלית; הם עדיין לא תורגמו."
 }

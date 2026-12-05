@@ -346,5 +346,11 @@
  "ai.ask.start": "להתחיל, לבחור עבורי",
  "ai.ask.start_msg": "להתחיל. לבחור את מה שעדיין פתוח ולומר לי מה ההנחות.",
  "ai.plan.show_build": "הצגה שלב אחר שלב",
- "ai.ask.best": "מומלץ"
+ "ai.ask.best": "מומלץ",
+ "ai.err.limit_repeat": "מודל ה-AI חזר שוב ושוב על קריאה שנדחתה, ולכן התור נעצר. לא בוצע דבר נוסף: שנה את הבקשה או את המודל, או תקן את מה שחוסם את הקריאה.",
+ "ai.export.path": "קובץ: {path}",
+ "ai.state.no_profile.kept": "השאלה שלך נשמרה. היא תישלח ברגע שעוזר ה-AI יתחבר.",
+ "ai.tool.check_layout": "בודק דלתות ותנועה",
+ "ai.tool.render_sheet": "מעבד גיליון שרטוט",
+ "ai.settings.model_pick": "בחר מודל AI"
 }

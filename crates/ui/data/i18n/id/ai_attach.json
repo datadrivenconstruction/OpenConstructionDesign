@@ -40,5 +40,15 @@
  "api.cmd.attachments_read": "Baca rentang halaman, baris tabel, atau gambar dari file terlampir",
  "api.cmd.underlay_trace": "Dinding draf yang ditelusuri dari gambar terlampir",
  "ai.tool.plan_from_image": "Membaca denah dari gambar",
- "api.cmd.plan_from_image": "Draf dinding, pintu, jendela, dan ruang yang dibaca dari gambar denah atau halaman PDF terlampir"
+ "api.cmd.plan_from_image": "Draf dinding, pintu, jendela, dan ruang yang dibaca dari gambar denah atau halaman PDF terlampir",
+ "ai.att.plan": "Baca sebagai denah",
+ "ai.att.plan_tip": "Baca file ini sebagai denah: dinding, pintu, jendela, dan ruangan menjadi draf yang Anda periksa sebelum Terapkan. Gambar teknik dibaca di komputer ini; gambar foto dikirim ke model dalam satu permintaan",
+ "ai.att.plan_ask": "Baca denah {name}",
+ "ai.att.plan_done": "Dibaca dari denah: {walls} dinding, {doors} pintu, {windows} jendela, {rooms} ruangan. Lihat draf, lalu tekan Terapkan.",
+ "ai.att.plan_check": "Harap periksa:",
+ "ai.att.plan_failed": "Denah tidak terbaca: {why}",
+ "ai.att.plan_blind": "Model yang dipilih tidak dapat melihat gambar. Pilih model lain di pengaturan.",
+ "ai.att.plan_web": "Membaca gambar sebagai denah tidak tersedia di browser",
+ "ai.att.plan_cut": "Jawaban terpotong",
+ "ai.att.plan_bad": "Gambar tidak dapat dibuka"
 }

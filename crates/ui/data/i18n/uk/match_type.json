@@ -15,5 +15,7 @@
  "match_type.same": "Уже цей тип",
  "match_type.done": "Тип застосовано: {n}",
  "match_type.done_skipped": "Тип застосовано: {n}, пропущено (закріплені або навісні): {skipped}",
- "match_type.failed": "Тип не змінено: {err}"
+ "match_type.failed": "Тип не змінено: {err}",
+ "match_type.kind.comp": "компонент",
+ "match_type.refuse.family": "Інше сімейство: компонент приймає лише тип власного сімейства"
 }

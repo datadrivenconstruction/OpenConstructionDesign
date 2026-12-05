@@ -80,5 +80,10 @@
  "api.cmd.route_mep": "Planeeri marsruudiga võrk allikast sihtmärkideni",
  "api.cmd.supply_fixtures": "Planeeri vesi ja kanalisatsioon igale sanitaartehnika seadmele",
  "api.cmd.power_devices": "Planeeri kilbist seadmeid toitvad ahelad",
- "api.cmd.panel_schedule": "Jaotuskilbi ahelad"
+ "api.cmd.panel_schedule": "Jaotuskilbi ahelad",
+ "api.cmd.render_sheet": "Joonislehe pilt ekraanivälisena",
+ "api.cmd.check_layout": "Ukse vabaruum, ligipääsetavus ja ruumi laius",
+ "api.cmd.history_recent": "Näita tagasivõtmislogi uusimaid samme",
+ "api.cmd.undo_step": "Võta tagasi tagasivõtmislogi uusim samm",
+ "api.cmd.redo_step": "Too tagasi samm, mis võeti tagasi"
 }

@@ -80,5 +80,10 @@
  "api.cmd.route_mep": "规划从源点到目标点的管线网络",
  "api.cmd.supply_fixtures": "规划通往每个卫生器具的给水和排水",
  "api.cmd.power_devices": "规划从配电箱供电的回路",
- "api.cmd.panel_schedule": "配电箱的回路"
+ "api.cmd.panel_schedule": "配电箱的回路",
+ "api.cmd.render_sheet": "图纸的离屏图像",
+ "api.cmd.check_layout": "门净宽、可达性和房间宽度",
+ "api.cmd.history_recent": "显示撤销日志中最新的步骤",
+ "api.cmd.undo_step": "撤回撤销日志中最新的步骤",
+ "api.cmd.redo_step": "恢复被撤回的步骤"
 }

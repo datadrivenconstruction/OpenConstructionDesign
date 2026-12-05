@@ -15,5 +15,6 @@
  "update_check.unfit": "Denne versjonen ({v}) er eldre enn anbefalt minimumsversjon {f}. Oppdatering anbefales.",
  "update_check.close": "Lukk",
  "update_check.open_failed": "Kunne ikke åpne utgivelsessiden.",
- "update_check.toast.unfit": "Denne versjonen ({v}) er eldre enn anbefalt minimumsversjon {f}."
+ "update_check.toast.unfit": "Denne versjonen ({v}) er eldre enn anbefalt minimumsversjon {f}.",
+ "update_check.desc": "Spør GitHub om siste utgave av dette prosjektet, høyst én gang om dagen. Sender ingen versjons-, system- eller prosjektdata. Laster aldri ned eller installerer noe."
 }

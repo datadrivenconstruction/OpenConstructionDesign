@@ -1,0 +1,59 @@
+{
+ "ai.status.working": "AI ishlamoqda · {secs} s",
+ "ai.status.working_step": "AI ishlamoqda · {n} dan {k}-qadam · {secs} s",
+ "ai.status.waiting": "Sizni kutmoqda",
+ "ai.status.draft": "Qoralama",
+ "ai.status.saved": "Saqlandi",
+ "ai.status.unsaved": "Saqlanmagan",
+ "ai.status.background": "Fonda: {name}",
+ "ai.status.background_pct": "Fonda: {name} · {pct}%",
+ "ai.status.problems": {
+  "one": "# muammo",
+  "other": "# muammo"
+ },
+ "ai.status.key_rejected": "Kalit qabul qilinmadi",
+ "ai.status.connected": "Ulangan · {where}",
+ "ai.status.limit": "Chegara: so'rovning {pct}%",
+ "ai.status.offline": "Ulanish yo'q · {secs} s dan keyin qayta urinish",
+ "ai.status.ai_made": {
+  "one": "# qiymatni AI belgiladi",
+  "other": "# qiymatni AI belgiladi"
+ },
+ "ai.status.unverified": {
+  "one": "# AI qiymati tekshirilmagan",
+  "other": "# AI qiymati tekshirilmagan"
+ },
+ "ai.status.erp": {
+  "one": "ERP uchun # bo'shliq",
+  "other": "ERP uchun # bo'shliq"
+ },
+ "ai.status.tip.working": "AI javob bermoqda yoki qadamni bajarmoqda. To'xtatish qadamni tugatadi; hech narsa qo'llanmaydi.",
+ "ai.status.tip.waiting": "AI savol berdi. Davom etish uchun javob bering.",
+ "ai.status.tip.draft": "Reja ko'rsatilgan, lekin yozilmagan. Model faqat Qo'llash ni bosganingizda o'zgaradi.",
+ "ai.status.tip.saved": "Loyiha diskka yozilgan.",
+ "ai.status.tip.unsaved": "Oxirgi saqlashdan keyin o'zgarishlar bor.",
+ "ai.status.tip.background": "Fonda vazifa bajarilmoqda: hisoblash, eksport yoki yuklash.",
+ "ai.status.tip.problems": "Modelda ogohlantirish yoki xatolar bor. Ularni ko'rish uchun ogohlantirishlar panelini oching.",
+ "ai.status.tip.key_rejected": "Xizmat kalitni qabul qilmadi. Kalit sozlamalarini ochib, tekshiring.",
+ "ai.status.tip.connected": "Ulanish tayyor va AI dan so'rash mumkin.",
+ "ai.status.tip.limit": "Keyingi xabar modelning o'qiy olishi hajmining katta qismini oladi. Uni qisqartiring.",
+ "ai.status.tip.offline": "Tarmoq yo'q. AI so'rovni o'zi qayta yuboradi.",
+ "ai.status.tip.ai_made": "Bu parametr qiymatlarini AI belgiladi.",
+ "ai.status.tip.unverified": "Bu AI qiymatlarini hali hech kim tekshirmagan. ERP eksportidan oldin tekshiring.",
+ "ai.status.tip.erp": "ERP paketi shu bo'shliqlarda to'xtaydi. Ularni to'ldiring yoki AI dan so'rang.",
+ "ai.status.sev.go": "Ishlayapti",
+ "ai.status.sev.attention": "Ko'rib chiqish kerak",
+ "ai.status.sev.stop": "To'xtatildi",
+ "ai.status.title_working_step": "AI · {n} dan {k}-qadam",
+ "ai.status.title_working": "AI ishlamoqda",
+ "ai.status.title_waiting": "AI sizni kutmoqda",
+ "ai.status.auth_hint": "Xizmat kalitni qabul qilmadi. Kalit sozlamalarini oching yoki qayta urinib ko'ring.",
+ "ai.status.key_settings": "Kalit sozlamalarini ochish",
+ "ai.status.undo_tip": "Bekor qilish: {what} · {keys}",
+ "ai.status.undo_what": {
+  "one": "# o'zgarish",
+  "other": "# o'zgarish"
+ },
+ "plan.hint.describe": "Loyihani tasvirlang",
+ "plan.hint.describe.tip": "AI ni oching va nima qurish kerakligini ayting"
+}

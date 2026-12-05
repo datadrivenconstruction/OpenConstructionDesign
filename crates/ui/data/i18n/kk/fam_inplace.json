@@ -1,0 +1,13 @@
+{
+ "cmd.mod.family_edit": "Отбасын орнында өңдеу",
+ "cmd.mod.family_finish": "Отбасын өңдеуді аяқтау",
+ "cmd.mod.family_cancel": "Отбасын өңдеуден бас тарту",
+ "fam_inplace.already": "Отбасы әлдеқашан өңделуде: алдымен оны аяқтаңыз немесе бас тартыңыз",
+ "fam_inplace.one_instance": "Отбасының бір данасын таңдаңыз",
+ "fam_inplace.edit_hint": "Бөліктерді кез келген құралмен өңдеңіз, сосын аяқтаңыз: әр дана жаңарады",
+ "fam_inplace.not_editing": "Ешбір отбасы өңделмейді",
+ "fam_inplace.updated": "Отбасы әр данада жаңартылды",
+ "fam_inplace.cancelled": "Отбасын өңдеуден бас тартылды",
+ "fam_inplace.bar_title": "Отбасын орнында өңдеу",
+ "fam_inplace.advanced": "Кеңейтілген редактор"
+}

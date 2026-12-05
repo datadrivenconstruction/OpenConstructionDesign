@@ -112,5 +112,8 @@
  "e3d.done.join": "Geometri digabung",
  "e3d.done.unjoin": "Geometri dipisah",
  "e3d.done.cut": "Geometri dipotong",
- "cmd.e3d.roof.short": "Atap 3D"
+ "cmd.e3d.roof.short": "Atap 3D",
+ "e3d.grip.mep_stretch": "Seret untuk memperpanjang atau memperpendek jalur pada kaki terakhirnya. Ketik angka untuk panjang kaki.",
+ "e3d.grip.mep_vertex": "Seret untuk memindahkan titik ini. Ctrl mengangkatnya, angka menentukan jarak.",
+ "e3d.grip.mep_move": "Seret untuk memindahkan seluruh jalur."
 }

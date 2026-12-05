@@ -48,5 +48,7 @@
  "schm.gone": "eleman veya sütun artık yok",
  "schm.filter_after_agg": "Hesaplanmış bir sütundaki filtre, grup işlevleri toplandıktan sonra satırları gizler; işlevler bu satırları yine de sayar.",
  "schm.dup_header": "İki sütun \"{h}\" başlığını paylaşıyor; XLSX içe aktarımı bunları ayırt edemez ve ikisini de atlar.",
- "schm.ambiguous_header": "\"{h}\" çalışma kitabı başlığı birden çok sütunda kullanılıyor: okunmadı"
+ "schm.ambiguous_header": "\"{h}\" çalışma kitabı başlığı birden çok sütunda kullanılıyor: okunmadı",
+ "schm.refused": "{cat} #{id}, {col}: {why}",
+ "schm.ui.change": "{cat} #{id}, {col}: {before} -> {after}"
 }

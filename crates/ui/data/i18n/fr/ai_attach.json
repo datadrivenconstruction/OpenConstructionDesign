@@ -40,5 +40,15 @@
  "api.cmd.attachments_read": "Lire une plage de pages, des lignes de tableau ou l’image d’un fichier joint",
  "api.cmd.underlay_trace": "Murs d’ébauche tracés à partir d’un plan joint",
  "ai.tool.plan_from_image": "Lecture d’un plan à partir d’une image",
- "api.cmd.plan_from_image": "Ébauche de murs, portes, fenêtres et pièces lus à partir d’une image de plan ou d’une page PDF jointe"
+ "api.cmd.plan_from_image": "Ébauche de murs, portes, fenêtres et pièces lus à partir d’une image de plan ou d’une page PDF jointe",
+ "ai.att.plan": "Lire comme plan d’étage",
+ "ai.att.plan_tip": "Lire ce fichier comme plan d’étage : murs, portes, fenêtres et pièces arrivent sous forme de brouillon à vérifier avant Appliquer. Un dessin est lu sur cet ordinateur ; une image est envoyée au modèle en une seule requête",
+ "ai.att.plan_ask": "Lire le plan d’étage {name}",
+ "ai.att.plan_done": "Lu sur le plan : {walls} murs, {doors} portes, {windows} fenêtres, {rooms} pièces. Examinez le brouillon, puis appuyez sur Appliquer.",
+ "ai.att.plan_check": "À vérifier :",
+ "ai.att.plan_failed": "Le plan n’a pas été lu : {why}",
+ "ai.att.plan_blind": "Le modèle choisi ne voit pas les images. Choisissez un autre modèle dans les paramètres.",
+ "ai.att.plan_web": "La lecture d’une image comme plan n’est pas disponible dans le navigateur",
+ "ai.att.plan_cut": "La réponse a été coupée",
+ "ai.att.plan_bad": "L’image n’a pas pu être ouverte"
 }

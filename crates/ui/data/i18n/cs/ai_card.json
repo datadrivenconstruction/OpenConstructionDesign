@@ -1,0 +1,32 @@
+{
+ "ai.card.collapse": "Sbalit asistenta AI",
+ "ai.card.expand": "Otevřít asistenta AI",
+ "ai.card.pin": "Připnout na stranu",
+ "ai.card.unpin": "Odepnout a nechat plout nad výkresem",
+ "ai.card.menu": "Poloha karty",
+ "ai.card.left": "Přesunout doleva",
+ "ai.card.right": "Přesunout doprava",
+ "ai.card.reset": "Obnovit polohu a velikost",
+ "ai.card.pill": "Krok {k} z {n} · {name}",
+ "ai.card.pill_wait": "Čekání na model",
+ "ai.card.unread": {
+  "one": "# nová zpráva",
+  "few": "# nové zprávy",
+  "other": "# nových zpráv"
+ },
+ "ai.card.error": "Něco selhalo: otevřete asistenta AI a zjistěte co",
+ "ai.card.jump": "Na poslední",
+ "ai.card.jump_new": {
+  "one": "# nová",
+  "few": "# nové",
+  "other": "# nových"
+ },
+ "ai.card.tag": "Zobrazit tento prvek",
+ "ai.card.tag_many": "Skryté prvky: {n}. Otevřít seznam",
+ "ai.card.tag_row": "Prvek {n}",
+ "ai.card.new": "Nová konverzace",
+ "ai.card.previous": "Předchozí konverzace",
+ "ai.card.leave": "Tím se zastaví běžící odpověď a zahodí čekající návrh. Samotná konverzace zůstane zachována.",
+ "ai.card.leave_yes": "Pokračovat",
+ "ai.card.leave_no": "Zůstat tady"
+}

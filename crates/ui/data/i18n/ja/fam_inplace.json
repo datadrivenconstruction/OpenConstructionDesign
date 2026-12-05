@@ -1,5 +1,13 @@
 {
  "cmd.mod.family_edit": "ファミリをその場で編集",
  "cmd.mod.family_finish": "ファミリ編集を完了",
- "cmd.mod.family_cancel": "ファミリ編集を取り消す"
+ "cmd.mod.family_cancel": "ファミリ編集を取り消す",
+ "fam_inplace.already": "すでにファミリを編集中です。先に完了または取り消してください",
+ "fam_inplace.one_instance": "ファミリのインスタンスを 1 つ選択してください",
+ "fam_inplace.edit_hint": "任意のツールでパーツを編集し、完了すると全インスタンスが更新されます",
+ "fam_inplace.not_editing": "編集中のファミリはありません",
+ "fam_inplace.updated": "全インスタンスのファミリを更新しました",
+ "fam_inplace.cancelled": "ファミリの編集を取り消しました",
+ "fam_inplace.bar_title": "ファミリをその場で編集中",
+ "fam_inplace.advanced": "詳細エディタ"
 }

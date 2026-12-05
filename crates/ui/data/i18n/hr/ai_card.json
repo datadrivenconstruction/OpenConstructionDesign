@@ -1,0 +1,32 @@
+{
+ "ai.card.collapse": "Sažmi AI asistenta",
+ "ai.card.expand": "Otvori AI asistenta",
+ "ai.card.pin": "Prikvači sa strane",
+ "ai.card.unpin": "Otkvači i lebdi iznad crteža",
+ "ai.card.menu": "Položaj kartice",
+ "ai.card.left": "Pomakni ulijevo",
+ "ai.card.right": "Pomakni udesno",
+ "ai.card.reset": "Vrati položaj i veličinu",
+ "ai.card.pill": "Korak {k} od {n} · {name}",
+ "ai.card.pill_wait": "Čekanje modela",
+ "ai.card.unread": {
+  "one": "# nova poruka",
+  "few": "# nove poruke",
+  "other": "# novih poruka"
+ },
+ "ai.card.error": "Nešto nije uspjelo: otvori AI asistenta da vidiš što",
+ "ai.card.jump": "Idi na najnovije",
+ "ai.card.jump_new": {
+  "one": "# novo",
+  "few": "# nova",
+  "other": "# novih"
+ },
+ "ai.card.tag": "Prikaži ovaj element",
+ "ai.card.tag_many": "Skriveni elementi: {n}. Otvori popis",
+ "ai.card.tag_row": "Element {n}",
+ "ai.card.new": "Novi razgovor",
+ "ai.card.previous": "Prethodni razgovor",
+ "ai.card.leave": "Ovo zaustavlja odgovor u tijeku i odbacuje nacrt na čekanju. Sam razgovor ostaje.",
+ "ai.card.leave_yes": "Nastavi",
+ "ai.card.leave_no": "Ostani ovdje"
+}

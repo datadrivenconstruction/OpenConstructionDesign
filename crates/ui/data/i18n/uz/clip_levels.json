@@ -1,0 +1,13 @@
+{
+ "clip.why.nothing": "Hech narsa qo'yilmadi",
+ "clip.why.no_level": "To'r va ma'lumot tekisliklarining qavati yo'q: ular allaqachon har bir qavatdan o'tadi",
+ "clip.why.rooms": "Zona xonalar ro'yxati: xonalarini u bilan birga nusxalang",
+ "clip.why.height": "Yer balandligi noma'lum: uni qayta nusxalang",
+ "clip.why.rebar": "Armaturalar o'z asosida turadi: asosni ular bilan nusxalang yoki armaturani Boshqa asos… orqali ko'chiring",
+ "clip.why.axis": "Analitik o'q o'z a'zosiga ergashadi: a'zoni nusxalang",
+ "clip.why.host": "U o'z asosida turadi: asosni u bilan birga nusxalang",
+ "clip.why.opening": "U uchun bu qavatda devor, plita yoki shift yo'q: asosini u bilan birga nusxalang",
+ "clip.why.view": "Kesim yoki varaq izohi o'z ko'rinishida qoladi",
+ "clip.why.refs": "O'lcham o'zi o'lchaydigan elementlarni talab qiladi: ularni u bilan birga nusxalang",
+ "clip.why.same_level": "Elementlar allaqachon shu qavatda: boshqasini tanlang"
+}

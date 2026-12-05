@@ -56,5 +56,6 @@
  "orient_cube.wp.level_plane": "Razina {level}",
  "orient_cube.wp.grid": "Mreža {name}",
  "orient_cube.wp.now_named": "Imenovana ravnina \"{name}\"",
- "snap.work_plane": "Radna ravnina"
+ "snap.work_plane": "Radna ravnina",
+ "orient_cube.menu.detail": "Razina detalja"
 }

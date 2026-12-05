@@ -1,0 +1,30 @@
+{
+ "ai.card.collapse": "AI-assistent samenvouwen",
+ "ai.card.expand": "AI-assistent openen",
+ "ai.card.pin": "Aan de zijkant vastzetten",
+ "ai.card.unpin": "Losmaken en boven de tekening laten zweven",
+ "ai.card.menu": "Positie van de kaart",
+ "ai.card.left": "Naar links verplaatsen",
+ "ai.card.right": "Naar rechts verplaatsen",
+ "ai.card.reset": "Positie en grootte herstellen",
+ "ai.card.pill": "Stap {k} van {n} · {name}",
+ "ai.card.pill_wait": "Wachten op het model",
+ "ai.card.unread": {
+  "one": "# nieuw bericht",
+  "other": "# nieuwe berichten"
+ },
+ "ai.card.error": "Er ging iets mis: open de AI-assistent om te zien wat",
+ "ai.card.jump": "Naar het laatste",
+ "ai.card.jump_new": {
+  "one": "# nieuw",
+  "other": "# nieuw"
+ },
+ "ai.card.tag": "Dit element in beeld brengen",
+ "ai.card.tag_many": "Verborgen elementen: {n}. Open de lijst",
+ "ai.card.tag_row": "Element {n}",
+ "ai.card.new": "Nieuw gesprek",
+ "ai.card.previous": "Vorig gesprek",
+ "ai.card.leave": "Dit stopt het lopende antwoord en verwijdert het wachtende concept. Het gesprek zelf blijft bewaard.",
+ "ai.card.leave_yes": "Doorgaan",
+ "ai.card.leave_no": "Hier blijven"
+}

@@ -87,5 +87,7 @@
  "dset.finish.concrete_sealed": "Импрегниран бетон",
  "dset.finish.tile_frost": "Мразоустойчиви плочки",
  "dset.finish.plaster": "Мазилка",
- "dset.finish.laminate": "Ламинат"
+ "dset.finish.laminate": "Ламинат",
+ "dset.warn.country_scale": "Някои изгледи са начертани по-едро от {scale}, най-грубия мащаб, който държавата на проекта обикновено приема: изберете по-голям лист или разделете сградата",
+ "dset.area.decimal": "."
 }

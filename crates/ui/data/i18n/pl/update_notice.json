@@ -1,0 +1,18 @@
+{
+ "update_check.card.title": "Dostępna jest wersja {v}",
+ "update_check.card.nolines": "Otwórz stronę wydania, aby zobaczyć, co nowego.",
+ "update_check.card.download": "Pobierz",
+ "update_check.card.download.name": "Pobierz wersję {v}",
+ "update_check.card.download.tip": "Otwiera stronę wydania w przeglądarce. Ten edytor niczego nie pobiera ani nie instaluje.",
+ "update_check.card.hide": "Ukryj",
+ "update_check.card.hide.name": "Ukryj powiadomienie o wersji {v}",
+ "update_check.card.hide.tip": "Ukrywa to powiadomienie do czasu wydania nowszej wersji. Sprawdzanie aktualizacji możesz wyłączyć w Ustawieniach.",
+ "update_check.ask.title": "Sprawdzać nowe wersje?",
+ "update_check.ask.body": "Przy każdym uruchomieniu edytor pyta GitHub, najwyżej raz dziennie, czy istnieje nowsze wydanie. Zapytanie nie zawiera danych o wersji, systemie ani projekcie. Nic nie jest wysyłane, dopóki nie powiesz tak. Możesz to w każdej chwili zmienić w Ustawieniach.",
+ "update_check.ask.yes": "Tak, sprawdzaj przy każdym uruchomieniu",
+ "update_check.ask.yes.tip": "Pyta GitHub o najnowsze wydanie po uruchomieniu edytora (najwyżej raz dziennie).",
+ "update_check.ask.no": "Nie, nigdy",
+ "update_check.ask.no.tip": "Nigdy się nie łączy. Sprawdź teraz pozostaje dostępne w Ustawieniach.",
+ "update_check.ask.yes.short": "Tak",
+ "update_check.ask.no.short": "Nie"
+}

@@ -78,5 +78,10 @@
  "ce.laying.conduit_wall": "Védőcsőben, falban",
  "ce.laying.clipped": "Bilincselve, szabadon",
  "ce.laying.tray": "Kábeltálcán, szabadon",
- "ce.laying.ground": "Talajban"
+ "ce.laying.ground": "Talajban",
+ "ce.assume.tray": "Tömör kábeltálcaként számolva (IEC 60364-5-52, C módszer): a kisebb, biztonságosabb áramok.",
+ "ce.assume.ground": "Közvetlenül a földbe fektetve (IEC 60364-5-52, D2 módszer). A hőmérséklet itt a talajé.",
+ "ce.assume.ground3": "Az itteni IEC-táblázatokban nincs ellenőrzött érték háromfázisú földbe fektetett kábelre. Válasszon másik fektetési módot, vagy ossza fel az áramkört.",
+ "ce.source.one": "Alacsony megbízhatóság: ezen IEC-értékek egy része csak egyetlen nyilvános forrásból származik. Ellenőrizze őket a szabványban.",
+ "ce.source.two": "Ezek az IEC-értékek két nyilvános forrásban megegyeznek."
 }

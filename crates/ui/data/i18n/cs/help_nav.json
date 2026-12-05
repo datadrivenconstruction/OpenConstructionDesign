@@ -1,5 +1,9 @@
 {
  "help_nav.help.back_tip": "Zpět",
  "help_nav.help.unknown_cmd": "Tento příkaz není v této verzi dostupný",
- "help_nav.help.search_label": "Hledat témata nápovědy"
+ "help_nav.help.search_label": "Hledat témata nápovědy",
+ "help_nav.help.guide": "Uživatelská příručka",
+ "help_nav.help.ask": "Položit otázku",
+ "help_nav.help.bug": "Nahlásit problém",
+ "help_nav.help.english_only": "Témata nápovědy jsou v angličtině; zatím nejsou přeložena."
 }

@@ -1,0 +1,28 @@
+{
+ "ai.card.collapse": "AI 어시스턴트 접기",
+ "ai.card.expand": "AI 어시스턴트 열기",
+ "ai.card.pin": "옆에 고정",
+ "ai.card.unpin": "고정 해제 후 도면 위에 띄우기",
+ "ai.card.menu": "카드 위치",
+ "ai.card.left": "왼쪽으로 이동",
+ "ai.card.right": "오른쪽으로 이동",
+ "ai.card.reset": "위치와 크기 초기화",
+ "ai.card.pill": "{n}단계 중 {k}단계 · {name}",
+ "ai.card.pill_wait": "모델 대기 중",
+ "ai.card.unread": {
+  "other": "새 메시지 #개"
+ },
+ "ai.card.error": "문제가 발생했습니다. AI 어시스턴트를 열어 확인하세요",
+ "ai.card.jump": "최신으로 이동",
+ "ai.card.jump_new": {
+  "other": "새 항목 #개"
+ },
+ "ai.card.tag": "이 요소를 화면에 표시",
+ "ai.card.tag_many": "숨겨진 요소: {n}개. 목록 열기",
+ "ai.card.tag_row": "요소 {n}",
+ "ai.card.new": "새 대화",
+ "ai.card.previous": "이전 대화",
+ "ai.card.leave": "실행 중인 답변을 중지하고 대기 중인 초안을 버립니다. 대화 자체는 유지됩니다.",
+ "ai.card.leave_yes": "계속",
+ "ai.card.leave_no": "여기에 남기"
+}

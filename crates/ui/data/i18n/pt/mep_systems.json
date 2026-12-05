@@ -17,5 +17,9 @@
  "mep.err.follow_blocked": "Uma tubulação ligada não pode acompanhar esta alteração: não há espaço para o seu trecho na nova posição. Mova o dispositivo menos ou desligue a tubulação primeiro.",
  "mep.err.follow_slope": "Uma tubulação ligada tem uma queda que não pode ser mantida na nova posição: ficaria abaixo da queda mínima do seu sistema. Mova o dispositivo menos em altura ou desligue a tubulação primeiro.",
  "mep.err.follow_port_lost": "Um conector em que esta tubulação estava apoiada deixou de existir após a edição. Afaste primeiro a tubulação ou mantenha o tipo de dispositivo.",
- "mep.err.follow_device": "Esta tubulação termina num conector de dispositivo e não pode sair dele. Mova o dispositivo em vez disso ou desligue a tubulação primeiro."
+ "mep.err.follow_device": "Esta tubulação termina num conector de dispositivo e não pode sair dele. Mova o dispositivo em vez disso ou desligue a tubulação primeiro.",
+ "mep.row.length": "Comprimento",
+ "mep.row.angle": "Direção do segmento final",
+ "mep.err.angle_bad": "A direção não é um ângulo válido.",
+ "mep.err.angle_vertical": "O segmento final deste trecho é vertical, então não tem direção em planta. Mova a extremidade para o lado com a sua alça."
 }

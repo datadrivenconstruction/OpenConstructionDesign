@@ -410,5 +410,9 @@
  "norm_rule.za.riser": "Ortak merdiven basamak yüksekliği en fazla 0,2 m",
  "norm_rule.za.step": "Adım formülü yoktur: basamak yüksekliği ve genişliği ayrı ayrı sınırlandırılır.",
  "norm_rule.za.sw": "Ortak merdiven kolu genişliği en az 1,0 m",
- "norm_rule.za.tread": "Ortak merdiven basamak genişliği en az 0,25 m"
+ "norm_rule.za.tread": "Ortak merdiven basamak genişliği en az 0,25 m",
+ "norm_rule.ca.stair.riser_min": "Merdiven rıhtı en az 125 mm",
+ "norm_rule.us.door.height": "Kapı net yüksekliği en az 80 in (2,032 m)",
+ "norm_rule.us.stair.headroom": "Merdiven baş boşluğu en az 80 in (2,032 m)",
+ "norm_rule.us.stair.riser_min": "Merdiven rıhtı en az 4 in (0,102 m)"
 }

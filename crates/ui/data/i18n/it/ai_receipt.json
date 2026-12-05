@@ -23,5 +23,10 @@
  "ai.receipt.promote_failed": "Impossibile rendere operativa la famiglia",
  "cmd.ai.receipt_undo": "Annulla ultimo piano IA",
  "ai.receipt.play": "Riproduci costruzione",
- "ai.receipt.play.tip": "Guarda come viene costruita questa applicazione, la telecamera segue"
+ "ai.receipt.play.tip": "Guarda come viene costruita questa applicazione, la telecamera segue",
+ "ai.receipt.keep_family": "Nuova famiglia: {name}",
+ "ai.receipt.keep": "Conserva nella mia libreria",
+ "ai.receipt.keep.tip": "Salva questa famiglia nella cartella della tua libreria, così il prossimo progetto imposta solo i suoi valori",
+ "ai.receipt.kept": "La famiglia è nella tua libreria",
+ "ai.receipt.keep_failed": "La famiglia non è stata conservata: {why}"
 }

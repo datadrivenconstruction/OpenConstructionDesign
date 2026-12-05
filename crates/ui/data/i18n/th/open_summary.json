@@ -28,5 +28,6 @@
  "open_summary.cat.railing": "ราวกันตก",
  "open_summary.cat.ramp": "ทางลาด",
  "open_summary.cat.mep_run": "ท่อ ท่อลม และสายเคเบิล",
- "open_summary.cat.comp": "ส่วนประกอบ"
+ "open_summary.cat.comp": "ส่วนประกอบ",
+ "open_summary.sec.approx": "โดยประมาณ: {n}"
 }

@@ -1,0 +1,18 @@
+{
+ "update_check.card.title": "May available na bersyon {v}",
+ "update_check.card.nolines": "Buksan ang pahina ng release para makita kung ano ang bago.",
+ "update_check.card.download": "I-download",
+ "update_check.card.download.name": "I-download ang bersyon {v}",
+ "update_check.card.download.tip": "Binubuksan ang pahina ng release sa browser mo. Walang dina-download o ini-install ang editor na ito.",
+ "update_check.card.hide": "Itago",
+ "update_check.card.hide.name": "Itago ang abiso para sa bersyon {v}",
+ "update_check.card.hide.tip": "Itinatago ang abisong ito hanggang lumabas ang mas bagong bersyon. Maaari mong i-off ang mga update check sa Mga Setting.",
+ "update_check.ask.title": "Mag-check ng mga bagong bersyon?",
+ "update_check.ask.body": "Sa bawat pagsisimula, nagtatanong ang editor sa GitHub, hindi hihigit sa isang beses bawat araw, kung may mas bagong release. Walang dalang datos ng bersyon, system o proyekto ang kahilingan. Walang ipinapadala maliban kung sumagot ka ng oo. Maaari mo itong baguhin sa Mga Setting anumang oras.",
+ "update_check.ask.yes": "Oo, mag-check sa bawat pagsisimula",
+ "update_check.ask.yes.tip": "Nagtatanong sa GitHub ng pinakabagong release kapag nagsimula ang editor (hindi hihigit sa isang beses bawat araw).",
+ "update_check.ask.no": "Hindi, kailanman",
+ "update_check.ask.no.tip": "Hindi kailanman kokonekta. Mananatiling available ang Check now sa Mga Setting.",
+ "update_check.ask.yes.short": "Oo",
+ "update_check.ask.no.short": "Hindi"
+}

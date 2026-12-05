@@ -1,0 +1,59 @@
+{
+ "ai.status.working": "ИИ работи · {secs} s",
+ "ai.status.working_step": "ИИ работи · стъпка {k} от {n} · {secs} s",
+ "ai.status.waiting": "Чака ви",
+ "ai.status.draft": "Чернова",
+ "ai.status.saved": "Запазено",
+ "ai.status.unsaved": "Незапазено",
+ "ai.status.background": "Във фонов режим: {name}",
+ "ai.status.background_pct": "Във фонов режим: {name} · {pct}%",
+ "ai.status.problems": {
+  "one": "# проблем",
+  "other": "# проблема"
+ },
+ "ai.status.key_rejected": "Ключът не е приет",
+ "ai.status.connected": "Свързано · {where}",
+ "ai.status.limit": "Лимит: {pct}% от заявката",
+ "ai.status.offline": "Няма връзка · нов опит след {secs} s",
+ "ai.status.ai_made": {
+  "one": "# стойност, зададена от ИИ",
+  "other": "# стойности, зададени от ИИ"
+ },
+ "ai.status.unverified": {
+  "one": "# непроверена стойност от ИИ",
+  "other": "# непроверени стойности от ИИ"
+ },
+ "ai.status.erp": {
+  "one": "# пропуск за ERP",
+  "other": "# пропуска за ERP"
+ },
+ "ai.status.tip.working": "ИИ отговаря или изпълнява стъпка. Стоп прекратява хода; нищо не се прилага.",
+ "ai.status.tip.waiting": "ИИ зададе въпрос. Отговорете, за да продължи.",
+ "ai.status.tip.draft": "Планът е показан, но не е записан. Моделът се променя само когато натиснете Приложи.",
+ "ai.status.tip.saved": "Проектът е записан на диска.",
+ "ai.status.tip.unsaved": "Има промени след последното запазване.",
+ "ai.status.tip.background": "Изпълнява се фонова задача: изчисление, експорт или качване.",
+ "ai.status.tip.problems": "Моделът има предупреждения или грешки. Отворете панела с предупреждения, за да ги видите.",
+ "ai.status.tip.key_rejected": "Услугата не прие ключа. Отворете настройките на ключа и го проверете.",
+ "ai.status.tip.connected": "Връзката е настроена и може да се пита ИИ.",
+ "ai.status.tip.limit": "Следващото съобщение заема голяма част от това, което моделът може да прочете. Съкратете го.",
+ "ai.status.tip.offline": "Мрежата е изчезнала. ИИ ще изпрати заявката отново сам.",
+ "ai.status.tip.ai_made": "Тези стойности на параметри са зададени от ИИ.",
+ "ai.status.tip.unverified": "Никой още не е проверил тези стойности от ИИ. Проверете ги преди ERP експорта.",
+ "ai.status.tip.erp": "ERP пакетът спира заради тези пропуски. Попълнете ги или попитайте ИИ.",
+ "ai.status.sev.go": "Работи",
+ "ai.status.sev.attention": "Заслужава внимание",
+ "ai.status.sev.stop": "Спряно",
+ "ai.status.title_working_step": "ИИ · стъпка {k} от {n}",
+ "ai.status.title_working": "ИИ работи",
+ "ai.status.title_waiting": "ИИ ви чака",
+ "ai.status.auth_hint": "Услугата не прие ключа. Отворете настройките на ключа или опитайте отново.",
+ "ai.status.key_settings": "Отвори настройките на ключа",
+ "ai.status.undo_tip": "Отмяна: {what} · {keys}",
+ "ai.status.undo_what": {
+  "one": "# промяна",
+  "other": "# промени"
+ },
+ "plan.hint.describe": "Опишете проекта",
+ "plan.hint.describe.tip": "Отворете ИИ и опишете какво да се построи"
+}

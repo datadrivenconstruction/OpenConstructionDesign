@@ -56,5 +56,6 @@
  "orient_cube.wp.level_plane": "Деңгей {level}",
  "orient_cube.wp.grid": "Тор {name}",
  "orient_cube.wp.now_named": "Аталған жазықтық \"{name}\"",
- "snap.work_plane": "Жұмыс жазықтығы"
+ "snap.work_plane": "Жұмыс жазықтығы",
+ "orient_cube.menu.detail": "Егжей-тегжей деңгейі"
 }

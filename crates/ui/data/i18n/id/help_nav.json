@@ -1,5 +1,9 @@
 {
  "help_nav.help.back_tip": "Kembali",
  "help_nav.help.unknown_cmd": "Perintah ini tidak tersedia di versi ini",
- "help_nav.help.search_label": "Cari topik bantuan"
+ "help_nav.help.search_label": "Cari topik bantuan",
+ "help_nav.help.guide": "Panduan pengguna",
+ "help_nav.help.ask": "Ajukan pertanyaan",
+ "help_nav.help.bug": "Laporkan masalah",
+ "help_nav.help.english_only": "Topik bantuan dalam bahasa Inggris; belum diterjemahkan."
 }

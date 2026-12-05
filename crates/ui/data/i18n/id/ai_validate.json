@@ -13,5 +13,7 @@
  "ai.issue.rule_more": "{1} temuan aturan lain setelah {0} pertama tidak ditampilkan. Jalankan pemeriksaan pada model untuk melihat semuanya",
  "ai.apply.running": "Menerapkan rencana: {rows} baris ditulis, langkah {step} dari {steps}",
  "ai.apply.busy": "Penerapan sedang ditulis: tunggu hingga selesai",
- "ai.apply.starting": "Menerapkan rencana"
+ "ai.apply.starting": "Menerapkan rencana",
+ "ai.issue.card_partial": "Kartu menampilkan {0} pertama dari {1} baris yang berubah. Setiap perubahan diperiksa dan dibandingkan lagi saat Terapkan",
+ "ai.apply.parts": "Menerapkan {rows} baris dalam {parts} bagian, satu langkah urung"
 }

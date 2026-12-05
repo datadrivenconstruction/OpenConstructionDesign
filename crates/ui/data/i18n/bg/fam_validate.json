@@ -22,5 +22,15 @@
  "fam.val.budget": "Дефиницията надвишава ограничението за размер",
  "fam.val.budget.hint": "Разделете я на по-малки фамилии или намалете броя.",
  "fam.val.eval_timeout": "Проверката отне твърде дълго",
- "fam.val.eval_timeout.hint": "Опростете дефиницията."
+ "fam.val.eval_timeout.hint": "Опростете дефиницията.",
+ "fam.val.missing_meta": "На фамилията липсват стандартни данни",
+ "fam.val.missing_meta.hint": "Добавете version, uid, kind, Description, Manufacturer, CostUnit и код на класификация.",
+ "fam.val.no_symbol": "Фамилията няма символ за план",
+ "fam.val.no_symbol.hint": "Добавете символ: планът показва символ, а не срязаното тяло.",
+ "fam.val.mep_no_connector": "Инженерната фамилия няма конектор",
+ "fam.val.mep_no_connector.hint": "Добавете конектор, за да се свързва фамилията към мрежа от тръби, въздуховоди или кабели.",
+ "fam.val.literal_material": "Тялото има фиксиран материал",
+ "fam.val.literal_material.hint": "Дайте на тялото параметър за материал, за да може покритието да се променя.",
+ "fam.val.small_body_coarse": "Малко тяло се показва на груво ниво",
+ "fam.val.small_body_coarse.hint": "Показвайте малки тела само на по-фини нива на детайлност."
 }

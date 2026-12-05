@@ -87,5 +87,7 @@
  "dset.finish.concrete_sealed": "Tiivistetty betoni",
  "dset.finish.tile_frost": "Pakkasenkestävä laatta",
  "dset.finish.plaster": "Rappaus",
- "dset.finish.laminate": "Laminaatti"
+ "dset.finish.laminate": "Laminaatti",
+ "dset.warn.country_scale": "Joitakin näkymiä on piirretty karkeammin kuin {scale}, joka on karkein mittakaava, jonka projektimaa yleensä hyväksyy: valitse suurempi paperi tai jaa rakennus",
+ "dset.area.decimal": "."
 }

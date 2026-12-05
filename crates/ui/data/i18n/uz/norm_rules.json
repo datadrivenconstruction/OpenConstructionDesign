@@ -410,5 +410,9 @@
  "norm_rule.za.riser": "Umumiy zinaning bosqich balandligi ko'pi bilan 0,2 m",
  "norm_rule.za.step": "Qadam formulasi yo'q: bosqich balandligi va kengligi alohida cheklanadi.",
  "norm_rule.za.sw": "Umumiy zinaning marsh eni kamida 1,0 m",
- "norm_rule.za.tread": "Umumiy zinaning bosqich kengligi kamida 0,25 m"
+ "norm_rule.za.tread": "Umumiy zinaning bosqich kengligi kamida 0,25 m",
+ "norm_rule.ca.stair.riser_min": "Zina tik qismi kamida 125 mm",
+ "norm_rule.us.door.height": "Eshikning sof balandligi kamida 80 in (2,032 m)",
+ "norm_rule.us.stair.headroom": "Zina ustidagi bo'sh joy kamida 80 in (2,032 m)",
+ "norm_rule.us.stair.riser_min": "Zina tik qismi kamida 4 in (0,102 m)"
 }

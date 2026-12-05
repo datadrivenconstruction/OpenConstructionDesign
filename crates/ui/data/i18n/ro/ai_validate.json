@@ -13,5 +13,7 @@
  "ai.issue.rule_more": "Încă {1} constatări ale regulilor după primele {0} nu sunt listate. Rulați verificările pe model pentru a le vedea pe toate",
  "ai.apply.running": "Se aplică planul: {rows} rânduri scrise, pasul {step} din {steps}",
  "ai.apply.busy": "O aplicare se scrie: așteptați să se termine",
- "ai.apply.starting": "Se aplică planul"
+ "ai.apply.starting": "Se aplică planul",
+ "ai.issue.card_partial": "Cardul listează primele {0} din {1} rânduri modificate. Fiecare modificare este verificată și comparată din nou la Aplică",
+ "ai.apply.parts": "{rows} rânduri aplicate în {parts} părți, un singur pas de anulare"
 }

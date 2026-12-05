@@ -49,5 +49,7 @@
  "data_export.dwgpick.box_rings": "Kijelölt rajzelemek: {n}, zárt kontúrok: {rings}",
  "data_export.dwgpick.layer": "{layer} réteg: kijelölt elemek {n}",
  "data_export.info.doc_lang_ui": "Mint a felület",
- "data_export.info.doc_lang": "Rajznyelv"
+ "data_export.info.doc_lang": "Rajznyelv",
+ "data_export.web.saved": "Letöltve: {file}",
+ "data_export.web.desktop": "A böngészőben még nem érhető el: használja az asztali programot"
 }

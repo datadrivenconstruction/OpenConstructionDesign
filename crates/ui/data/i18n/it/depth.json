@@ -18,5 +18,9 @@
  "depth.heat": "Mappa di calore del livello",
  "depth.heat.row": "Livello",
  "depth.settings": "Livello di dettaglio di questo progetto",
- "depth.settings_desc": "Livello a cui lavora l'assistente IA, da D1 a D5, con un interruttore e un livello proprio per disciplina; salvato nel file di progetto"
+ "depth.settings_desc": "Livello a cui lavora l'assistente IA, da D1 a D5, con un interruttore e un livello proprio per disciplina; salvato nel file di progetto",
+ "depth.disc_full.arch": "Architettura",
+ "depth.disc_full.struct": "Strutture",
+ "depth.disc_full.mep": "Impianti",
+ "depth.disc_full.doc": "Documenti"
 }

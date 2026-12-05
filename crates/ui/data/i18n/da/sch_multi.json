@@ -48,5 +48,7 @@
  "schm.gone": "elementet eller kolonnen findes ikke længere",
  "schm.filter_after_agg": "Et filter på en beregnet kolonne skjuler rækker, efter at gruppefunktioner er summeret; de tæller stadig de rækker med.",
  "schm.dup_header": "To kolonner har samme overskrift \"{h}\"; en XLSX-import kan ikke skelne dem og springer begge over.",
- "schm.ambiguous_header": "Bogens overskrift \"{h}\" bruges af flere kolonner: ikke læst"
+ "schm.ambiguous_header": "Bogens overskrift \"{h}\" bruges af flere kolonner: ikke læst",
+ "schm.refused": "{cat} #{id}, {col}: {why}",
+ "schm.ui.change": "{cat} #{id}, {col}: {before} -> {after}"
 }

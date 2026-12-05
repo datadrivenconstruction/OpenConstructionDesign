@@ -78,5 +78,10 @@
  "ce.laying.conduit_wall": "Em eletroduto, embutido em parede",
  "ce.laying.clipped": "Fixado, aparente",
  "ce.laying.tray": "Em eletrocalha, ao ar livre",
- "ce.laying.ground": "Enterrado"
+ "ce.laying.ground": "Enterrado",
+ "ce.assume.tray": "Contado como bandeja maciça (IEC 60364-5-52, método C): as correntes menores e mais seguras.",
+ "ce.assume.ground": "Instalado diretamente no solo (IEC 60364-5-52, método D2). A temperatura aqui é a do solo.",
+ "ce.assume.ground3": "As tabelas IEC aqui não têm valores verificados para três fases no solo. Escolha outro método de instalação ou divida o circuito.",
+ "ce.source.one": "Baixa confiança: alguns destes números IEC vêm de uma única fonte pública. Confira-os na norma.",
+ "ce.source.two": "Estes números IEC coincidem em duas fontes públicas."
 }

@@ -23,5 +23,10 @@
  "ai.receipt.promote_failed": "Não foi possível tornar a família de trabalho",
  "cmd.ai.receipt_undo": "Undo last AI plan",
  "ai.receipt.play": "Reproduzir construção",
- "ai.receipt.play.tip": "Veja esta aplicação a ser construída, a câmara acompanha"
+ "ai.receipt.play.tip": "Veja esta aplicação a ser construída, a câmara acompanha",
+ "ai.receipt.keep_family": "Nova família: {name}",
+ "ai.receipt.keep": "Guardar na minha biblioteca",
+ "ai.receipt.keep.tip": "Salva esta família na pasta da sua biblioteca, para que o próximo projeto só defina os números",
+ "ai.receipt.kept": "A família está na sua biblioteca",
+ "ai.receipt.keep_failed": "A família não foi guardada: {why}"
 }

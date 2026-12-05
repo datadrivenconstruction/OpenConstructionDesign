@@ -1,0 +1,13 @@
+{
+ "clip.why.nothing": "Hiçbir şey yapıştırılmadı",
+ "clip.why.no_level": "Gridlerin ve referans düzlemlerinin katı yoktur: zaten her kattan geçerler",
+ "clip.why.rooms": "Bölge bir oda listesidir: odalarını onunla birlikte kopyalayın",
+ "clip.why.height": "Arazinin yüksekliği bilinmiyor: yeniden kopyalayın",
+ "clip.why.rebar": "Çubuklar ana öğelerinde yaşar: ana öğeyi onlarla birlikte kopyalayın veya çubukları Başka ana öğe… ile taşıyın",
+ "clip.why.axis": "Analitik eksen elemanını izler: elemanı kopyalayın",
+ "clip.why.host": "Ana öğesinin içinde yaşar: ana öğeyi onunla birlikte kopyalayın",
+ "clip.why.opening": "O katta bunun için duvar, döşeme veya tavan yok: ana öğesini onunla birlikte kopyalayın",
+ "clip.why.view": "Bir kesit veya paftanın notu kendi görünümünde kalır",
+ "clip.why.refs": "Bir ölçü, ölçtüğü öğelere ihtiyaç duyar: onları ölçüyle birlikte kopyalayın",
+ "clip.why.same_level": "Öğeler zaten bu katta: başka bir kat seçin"
+}

@@ -39,5 +39,13 @@
  "steel.col.mass_kg": "מסה, kg",
  "steel.col.mark": "סימון",
  "steel.col.thickness_mm": "עובי, mm",
- "steel.col.area_m2": "שטח, m²"
+ "steel.col.area_m2": "שטח, m²",
+ "steel.type.post_cap": "כיפת עמוד",
+ "steel.type.beam_bracket": "תושבת קורה",
+ "steel.type.half_lap": "חיבור חצי חפיפה",
+ "steel.type.mortise_tenon": "חריץ ולשון",
+ "steel.type.dowel_seat": "מושב דיבל",
+ "steel.role.screw": "בורג",
+ "steel.role.dowel": "דיבל",
+ "steel.role.corbel": "כתף"
 }

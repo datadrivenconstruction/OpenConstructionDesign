@@ -17,5 +17,9 @@
  "mep.err.follow_blocked": "Ühendatud trassi ei saa sellele muudatusele järgi viia: uue asukoha juures pole ruumi selle haru jaoks. Liiguta seadet vähem või eemalda kõigepealt trassi ühendus.",
  "mep.err.follow_slope": "Ühendatud trassil on kalle, mida ei saa uuel kohal säilitada: see langeks allapoole süsteemi väikseimat kallet. Liiguta seadet kõrguses vähem või eemalda kõigepealt trassi ühendus.",
  "mep.err.follow_port_lost": "Ühendus, millel see trass asus, ei eksisteeri pärast muudatust enam. Liiguta trass kõigepealt eemale või säilita seadme tüüp.",
- "mep.err.follow_device": "See trass lõpeb seadme ühendusel ega saa sealt lahkuda. Liiguta selle asemel seadet või eemalda kõigepealt trassi ühendus."
+ "mep.err.follow_device": "See trass lõpeb seadme ühendusel ega saa sealt lahkuda. Liiguta selle asemel seadet või eemalda kõigepealt trassi ühendus.",
+ "mep.row.length": "Pikkus",
+ "mep.row.angle": "Lõpulõigu suund",
+ "mep.err.angle_bad": "Suund ei ole kehtiv nurk.",
+ "mep.err.angle_vertical": "Selle trassi lõpulõik on vertikaalne, seega pole sellel plaanil suunda. Liiguta lõppu hoopis küljele selle haardega."
 }

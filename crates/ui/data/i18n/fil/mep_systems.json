@@ -17,5 +17,9 @@
  "mep.err.follow_blocked": "Hindi masusundan ng nakakabit na run ang pagbabagong ito: walang puwang para sa binti nito sa bagong lugar. Ilipat nang kaunti ang device, o idiskonekta muna ang run.",
  "mep.err.follow_slope": "Hindi mapapanatili sa bagong lugar ang pagbaba ng nakakabit na run: lalampas ito sa pinakamababang pagbaba ng sistema nito. Ilipat nang mas kaunti ang device sa taas, o idiskonekta muna ang run.",
  "mep.err.follow_port_lost": "Nawala na pagkatapos ng edit ang connector na kinaroroonan ng run na ito. Ilayo muna ang run, o panatilihin ang uri ng device.",
- "mep.err.follow_device": "Nagtatapos ang run na ito sa connector ng device at hindi ito maaaring umalis doon. Ilipat ang device, o idiskonekta muna ang run."
+ "mep.err.follow_device": "Nagtatapos ang run na ito sa connector ng device at hindi ito maaaring umalis doon. Ilipat ang device, o idiskonekta muna ang run.",
+ "mep.row.length": "Haba",
+ "mep.row.angle": "Direksyon ng dulong leg",
+ "mep.err.angle_bad": "Hindi wastong anggulo ang direksyon.",
+ "mep.err.angle_vertical": "Patayo ang dulong leg ng run na ito, kaya wala itong direksyon sa plan. Ilipat na lang ang dulo patagilid gamit ang grip nito."
 }

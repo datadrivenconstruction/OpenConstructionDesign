@@ -13,5 +13,7 @@
  "ai.issue.rule_more": "Nog {1} regelbevindingen na de eerste {0} worden niet getoond. Voer de controles op het model uit om ze allemaal te zien",
  "ai.apply.running": "Plan toepassen: {rows} rijen geschreven, stap {step} van {steps}",
  "ai.apply.busy": "Er wordt een toepassing geschreven: wacht tot die klaar is",
- "ai.apply.starting": "Plan toepassen"
+ "ai.apply.starting": "Plan toepassen",
+ "ai.issue.card_partial": "De kaart toont de eerste {0} van {1} gewijzigde rijen. Elke wijziging wordt bij Toepassen gecontroleerd en opnieuw vergeleken",
+ "ai.apply.parts": "{rows} rijen toegepast in {parts} delen, één ongedaan-stap"
 }

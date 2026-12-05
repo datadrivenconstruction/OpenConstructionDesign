@@ -78,5 +78,10 @@
  "ce.laying.conduit_wall": "W rurze, w ścianie",
  "ce.laying.clipped": "Przypinane, na wierzchu",
  "ce.laying.tray": "Na korycie kablowym, w powietrzu",
- "ce.laying.ground": "W ziemi"
+ "ce.laying.ground": "W ziemi",
+ "ce.assume.tray": "Liczone jako korytko pełne (IEC 60364-5-52, metoda C): mniejsze, bezpieczniejsze prądy.",
+ "ce.assume.ground": "Ułożone bezpośrednio w gruncie (IEC 60364-5-52, metoda D2). Temperatura tutaj to temperatura gruntu.",
+ "ce.assume.ground3": "Tabele IEC nie mają tu sprawdzonych wartości dla trzech faz w gruncie. Wybierz inną metodę układania lub podziel obwód.",
+ "ce.source.one": "Niska pewność: część tych liczb IEC pochodzi tylko z jednego źródła publicznego. Sprawdź je w normie.",
+ "ce.source.two": "Te liczby IEC zgadzają się w dwóch źródłach publicznych."
 }

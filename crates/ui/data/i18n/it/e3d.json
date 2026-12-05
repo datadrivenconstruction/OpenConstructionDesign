@@ -112,5 +112,8 @@
  "e3d.done.join": "Geometria unita",
  "e3d.done.unjoin": "Geometria separata",
  "e3d.done.cut": "Geometria tagliata",
- "cmd.e3d.roof.short": "Copertura 3D"
+ "cmd.e3d.roof.short": "Copertura 3D",
+ "e3d.grip.mep_stretch": "Trascina per allungare o accorciare il tracciato lungo l'ultimo tratto. Digita un numero per la lunghezza del tratto.",
+ "e3d.grip.mep_vertex": "Trascina per spostare questo punto. Ctrl lo solleva, un numero imposta la distanza.",
+ "e3d.grip.mep_move": "Trascina per spostare l'intero tracciato."
 }

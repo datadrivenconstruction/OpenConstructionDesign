@@ -22,5 +22,15 @@
  "fam.val.budget": "Definice překračuje rozpočet velikosti",
  "fam.val.budget.hint": "Rozdělte ji na menší rodiny nebo snižte počty.",
  "fam.val.eval_timeout": "Kontrola trvala příliš dlouho",
- "fam.val.eval_timeout.hint": "Zjednodušte definici."
+ "fam.val.eval_timeout.hint": "Zjednodušte definici.",
+ "fam.val.missing_meta": "Rodině chybí standardní údaje",
+ "fam.val.missing_meta.hint": "Přidejte version, uid, kind, Description, Manufacturer, CostUnit a klasifikační kód.",
+ "fam.val.no_symbol": "Rodina nemá symbol do půdorysu",
+ "fam.val.no_symbol.hint": "Přidejte symbol: půdorys zobrazuje symbol, ne řezané těleso.",
+ "fam.val.mep_no_connector": "Technická rodina nemá konektor",
+ "fam.val.mep_no_connector.hint": "Přidejte konektor, aby se rodina napojila na potrubní, vzduchotechnickou nebo kabelovou síť.",
+ "fam.val.literal_material": "Těleso má pevný materiál",
+ "fam.val.literal_material.hint": "Dejte tělesu parametr materiálu, aby šlo změnit povrchovou úpravu.",
+ "fam.val.small_body_coarse": "Malé těleso je zobrazeno v hrubé úrovni",
+ "fam.val.small_body_coarse.hint": "Malá tělesa zobrazujte jen v jemnějších úrovních detailu."
 }

@@ -48,5 +48,7 @@
  "schm.gone": "该构件或列已不存在",
  "schm.filter_after_agg": "对计算列设置的筛选会在分组函数求和之后隐藏行；这些函数仍会计入被隐藏的行。",
  "schm.dup_header": "两列使用相同的表头“{h}”；XLSX 导入无法区分它们，将跳过这两列。",
- "schm.ambiguous_header": "工作簿表头“{h}”被多个列使用：未读取"
+ "schm.ambiguous_header": "工作簿表头“{h}”被多个列使用：未读取",
+ "schm.refused": "{cat} #{id}, {col}: {why}",
+ "schm.ui.change": "{cat} #{id}, {col}: {before} -> {after}"
 }

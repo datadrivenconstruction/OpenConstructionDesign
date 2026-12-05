@@ -18,5 +18,9 @@
  "depth.heat": "Dieptewarmtekaart",
  "depth.heat.row": "Diepte",
  "depth.settings": "Ontwerpdiepte van dit project",
- "depth.settings_desc": "Diepte waarop de AI-assistent werkt, D1 tot D5, met een schakelaar en eigen diepte per discipline; wordt opgeslagen in het projectbestand"
+ "depth.settings_desc": "Diepte waarop de AI-assistent werkt, D1 tot D5, met een schakelaar en eigen diepte per discipline; wordt opgeslagen in het projectbestand",
+ "depth.disc_full.arch": "Architectuur",
+ "depth.disc_full.struct": "Constructie",
+ "depth.disc_full.mep": "Gebouwinstallaties",
+ "depth.disc_full.doc": "Documenten"
 }

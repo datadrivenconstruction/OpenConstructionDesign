@@ -1,0 +1,13 @@
+{
+ "clip.why.nothing": "Semmi sem lett beillesztve",
+ "clip.why.no_level": "A rácsoknak és referenciasíkoknak nincs szintjük: már most átfutnak minden emeleten",
+ "clip.why.rooms": "A zóna helyiségek listája: másolja vele együtt a helyiségeit",
+ "clip.why.height": "A terep magassága nem ismert: másolja újra",
+ "clip.why.rebar": "A vasak a befogadó elemben élnek: másolja velük a befogadót, vagy mozgassa a vasakat a Másik befogadó… paranccsal",
+ "clip.why.axis": "Az analitikai tengely követi a rúdelemét: másolja a rudat",
+ "clip.why.host": "A befogadó elemben él: másolja vele együtt a befogadót is",
+ "clip.why.opening": "Azon a szinten nincs hozzá fal, födém vagy mennyezet: másolja vele együtt a befogadóját",
+ "clip.why.view": "A metszet vagy lap jegyzete a nézetében marad",
+ "clip.why.refs": "A méretvonalnak szüksége van a mért elemekre: másolja őket vele együtt",
+ "clip.why.same_level": "Az elemek már ezen a szinten vannak: válasszon másikat"
+}

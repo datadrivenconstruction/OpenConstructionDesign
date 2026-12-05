@@ -112,5 +112,8 @@
  "e3d.done.join": "Geometrie îmbinată",
  "e3d.done.unjoin": "Geometrie separată",
  "e3d.done.cut": "Geometrie tăiată",
- "cmd.e3d.roof.short": "Acoperiș 3D"
+ "cmd.e3d.roof.short": "Acoperiș 3D",
+ "e3d.grip.mep_stretch": "Trage pentru a lungi sau scurta traseul pe ultimul tronson. Scrie un număr pentru lungimea tronsonului.",
+ "e3d.grip.mep_vertex": "Trage pentru a muta acest punct. Ctrl îl ridică, un număr stabilește distanța.",
+ "e3d.grip.mep_move": "Trage pentru a muta tot traseul."
 }

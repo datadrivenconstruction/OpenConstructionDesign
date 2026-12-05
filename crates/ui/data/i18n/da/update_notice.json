@@ -1,0 +1,18 @@
+{
+ "update_check.card.title": "Version {v} er tilgængelig",
+ "update_check.card.nolines": "Åbn udgivelsessiden for at se, hvad der er nyt.",
+ "update_check.card.download": "Hent",
+ "update_check.card.download.name": "Hent version {v}",
+ "update_check.card.download.tip": "Åbner udgivelsessiden i din browser. Denne editor henter og installerer intet.",
+ "update_check.card.hide": "Skjul",
+ "update_check.card.hide.name": "Skjul beskeden om version {v}",
+ "update_check.card.hide.tip": "Skjuler denne besked, til en nyere version udkommer. Du kan slå opdateringstjek fra i Indstillinger.",
+ "update_check.ask.title": "Søg efter nye versioner?",
+ "update_check.ask.body": "Ved hver start spørger editoren GitHub, højst én gang om dagen, om der findes en nyere udgivelse. Forespørgslen indeholder ingen version-, system- eller projektdata. Intet sendes, medmindre du siger ja. Du kan ændre dette i Indstillinger når som helst.",
+ "update_check.ask.yes": "Ja, søg ved hver start",
+ "update_check.ask.yes.tip": "Spørger GitHub om den nyeste udgivelse, når editoren starter (højst én gang om dagen).",
+ "update_check.ask.no": "Nej, aldrig",
+ "update_check.ask.no.tip": "Opretter aldrig forbindelse. Søg nu er stadig tilgængelig i Indstillinger.",
+ "update_check.ask.yes.short": "Ja",
+ "update_check.ask.no.short": "Nej"
+}

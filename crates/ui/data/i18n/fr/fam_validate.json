@@ -22,5 +22,15 @@
  "fam.val.budget": "La définition dépasse le budget de taille",
  "fam.val.budget.hint": "Scindez-la en familles plus petites ou réduisez les quantités.",
  "fam.val.eval_timeout": "La vérification a pris trop de temps",
- "fam.val.eval_timeout.hint": "Simplifiez la définition."
+ "fam.val.eval_timeout.hint": "Simplifiez la définition.",
+ "fam.val.missing_meta": "Il manque des données standard à la famille",
+ "fam.val.missing_meta.hint": "Ajoutez version, uid, kind, Description, Manufacturer, CostUnit et un code de classification.",
+ "fam.val.no_symbol": "La famille n’a pas de symbole de plan",
+ "fam.val.no_symbol.hint": "Ajoutez un symbole : le plan montre un symbole, pas le corps coupé.",
+ "fam.val.mep_no_connector": "La famille technique n’a pas de connecteur",
+ "fam.val.mep_no_connector.hint": "Ajoutez un connecteur pour que la famille se raccorde à un réseau de tuyaux, de gaines ou de câbles.",
+ "fam.val.literal_material": "Un corps a un matériau fixe",
+ "fam.val.literal_material.hint": "Donnez au corps un paramètre de matériau pour que la finition puisse changer.",
+ "fam.val.small_body_coarse": "Un petit corps s’affiche à un niveau grossier",
+ "fam.val.small_body_coarse.hint": "N’affichez les petits corps qu’aux niveaux de détail plus fins."
 }

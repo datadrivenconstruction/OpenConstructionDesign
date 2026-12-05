@@ -205,5 +205,8 @@
  "whereis.ann.region": "shtrix, to'ldirilgan maydon, to'ldirish, naqsh",
  "whereis.ann.detail_line": "chiziq, polilinya, chizma chizig'i, 2D chiziq",
  "whereis.ann.spot_elev": "balandlik belgisi, nuqta balandligi, fasad belgisi",
- "whereis.app.history": "amallar tarixi, jurnal, tarix ro'yxati"
+ "whereis.app.history": "amallar tarixi, jurnal, tarix ro'yxati",
+ "cls.scope.types": "Tanlov turlari",
+ "cls.err.scope_kind": "Bu tizimda boshqa turdagi (elementlar yoki turlar) kodlar bor. Boshqa tizim nomini tanlang.",
+ "warn.gone": "Bu element endi modelda yo'q."
 }

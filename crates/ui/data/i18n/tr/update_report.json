@@ -38,5 +38,6 @@
  "update_check.up.download": "{v} indir",
  "update_check.news.title": "{v} sürümünde yenilikler",
  "update_check.news.body": "Artık {v} sürümündesiniz. İşte değişenler.",
- "update_check.news.done": "Anladım"
+ "update_check.news.done": "Anladım",
+ "update_check.up.idle.body": "Daha yeni bir sürüm olup olmadığına bakın. Denetim GitHub'dan son sürümü ister ve sizin, sisteminiz veya projeniz hakkında hiçbir şey göndermez."
 }

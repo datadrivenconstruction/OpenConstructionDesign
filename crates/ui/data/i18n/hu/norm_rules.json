@@ -410,5 +410,9 @@
  "norm_rule.za.riser": "Közös lépcső fellépőmagassága legfeljebb 0,2 m",
  "norm_rule.za.step": "Nincs lépésképlet: a fellépő és a belépő külön van korlátozva.",
  "norm_rule.za.sw": "Közös lépcsőkar szélessége legalább 1,0 m",
- "norm_rule.za.tread": "Közös lépcső belépőmélysége legalább 0,25 m"
+ "norm_rule.za.tread": "Közös lépcső belépőmélysége legalább 0,25 m",
+ "norm_rule.ca.stair.riser_min": "Lépcső lépcsőmagassága legalább 125 mm",
+ "norm_rule.us.door.height": "Ajtó szabad magassága legalább 80 in (2,032 m)",
+ "norm_rule.us.stair.headroom": "Lépcső fejmagassága legalább 80 in (2,032 m)",
+ "norm_rule.us.stair.riser_min": "Lépcső lépcsőmagassága legalább 4 in (0,102 m)"
 }

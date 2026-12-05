@@ -49,5 +49,7 @@
  "data_export.dwgpick.box_rings": "אלמנטים שנבחרו: {n}, קווי מתאר סגורים: {rings}",
  "data_export.dwgpick.layer": "שכבה {layer}: אלמנטים שנבחרו {n}",
  "data_export.info.doc_lang_ui": "כמו הממשק",
- "data_export.info.doc_lang": "שפת השרטוט"
+ "data_export.info.doc_lang": "שפת השרטוט",
+ "data_export.web.saved": "הורד: {file}",
+ "data_export.web.desktop": "עדיין לא זמין בדפדפן: השתמש בתוכנת שולחן העבודה"
 }

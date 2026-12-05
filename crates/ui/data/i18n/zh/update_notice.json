@@ -1,0 +1,18 @@
+{
+ "update_check.card.title": "版本 {v} 可用",
+ "update_check.card.nolines": "打开发布页面查看新增内容。",
+ "update_check.card.download": "下载",
+ "update_check.card.download.name": "下载版本 {v}",
+ "update_check.card.download.tip": "在浏览器中打开发布页面。此编辑器不会下载或安装任何内容。",
+ "update_check.card.hide": "隐藏",
+ "update_check.card.hide.name": "隐藏版本 {v} 的提示",
+ "update_check.card.hide.tip": "隐藏此提示，直到有更新的版本发布。您可以在“设置”中关闭更新检查。",
+ "update_check.ask.title": "检查新版本？",
+ "update_check.ask.body": "每次启动时，编辑器会向 GitHub 查询是否有更新的发布版本，每天最多一次。请求不含版本、系统或项目数据。除非您选择“是”，否则不会发送任何内容。您可随时在“设置”中更改。",
+ "update_check.ask.yes": "是，每次启动时检查",
+ "update_check.ask.yes.tip": "编辑器启动时向 GitHub 查询最新发布版本（每天最多一次）。",
+ "update_check.ask.no": "否，永不",
+ "update_check.ask.no.tip": "永不联网。“立即检查”仍可在“设置”中使用。",
+ "update_check.ask.yes.short": "是",
+ "update_check.ask.no.short": "否"
+}

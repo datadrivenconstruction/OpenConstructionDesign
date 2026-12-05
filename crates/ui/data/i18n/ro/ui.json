@@ -194,5 +194,7 @@
   "one": "# avertisment",
   "few": "# avertismente",
   "other": "# de avertismente"
- }
+ },
+ "toast.more": "+{n}",
+ "warn.toast": "⚠ {n}: {text}"
 }

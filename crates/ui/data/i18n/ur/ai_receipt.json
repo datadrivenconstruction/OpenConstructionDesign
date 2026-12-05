@@ -23,5 +23,10 @@
  "ai.receipt.promote_failed": "فیملی کارآمد نہیں بن سکی",
  "cmd.ai.receipt_undo": "آخری AI پلان واپس لیں",
  "ai.receipt.play": "تعمیر چلائیں",
- "ai.receipt.play.tip": "دیکھیں یہ اطلاق کیسے بنتا ہے، کیمرا ساتھ چلتا ہے"
+ "ai.receipt.play.tip": "دیکھیں یہ اطلاق کیسے بنتا ہے، کیمرا ساتھ چلتا ہے",
+ "ai.receipt.keep_family": "نئی فیملی: {name}",
+ "ai.receipt.keep": "میری لائبریری میں رکھیں",
+ "ai.receipt.keep.tip": "اس فیملی کو اپنے لائبریری فولڈر میں محفوظ کریں تاکہ اگلے پروجیکٹ میں صرف اس کے اعداد طے کرنے پڑیں",
+ "ai.receipt.kept": "فیملی آپ کی لائبریری میں ہے",
+ "ai.receipt.keep_failed": "فیملی محفوظ نہیں ہوئی: {why}"
 }

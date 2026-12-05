@@ -23,5 +23,10 @@
  "ai.receipt.promote_failed": "无法将该族设为工作族",
  "cmd.ai.receipt_undo": "撤销上一次 AI 计划",
  "ai.receipt.play": "播放构建",
- "ai.receipt.play.tip": "观看此次应用的构建过程,相机会跟随"
+ "ai.receipt.play.tip": "观看此次应用的构建过程,相机会跟随",
+ "ai.receipt.keep_family": "新族：{name}",
+ "ai.receipt.keep": "保存到我的库",
+ "ai.receipt.keep.tip": "将此族保存到您的库文件夹，下一个项目只需设置其数值",
+ "ai.receipt.kept": "该族已在您的库中",
+ "ai.receipt.keep_failed": "未能保留该族：{why}"
 }

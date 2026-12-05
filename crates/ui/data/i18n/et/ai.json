@@ -346,5 +346,11 @@
  "ai.ask.start": "Alusta, vali minu eest",
  "ai.ask.start_msg": "Alusta. Vali lahtised asjad ise ja ütle, mida eeldasid.",
  "ai.plan.show_build": "Näita sammhaaval",
- "ai.ask.best": "Soovitatav"
+ "ai.ask.best": "Soovitatav",
+ "ai.err.limit_repeat": "Tehisintellekti mudel kordas pidevalt keelatud kutset, mistõttu käik peatati. Rohkem ei tehtud midagi: muuda päringut või mudelit või kõrvalda kutset takistav põhjus.",
+ "ai.export.path": "Fail: {path}",
+ "ai.state.no_profile.kept": "Sinu küsimus on alles. See saadetakse, kui tehisintellekti assistent on ühendatud.",
+ "ai.tool.check_layout": "Uste ja liikumisteede kontroll",
+ "ai.tool.render_sheet": "Joonislehe renderdamine",
+ "ai.settings.model_pick": "Vali tehisintellekti mudel"
 }

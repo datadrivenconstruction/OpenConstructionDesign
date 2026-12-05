@@ -28,5 +28,6 @@
  "open_summary.cat.railing": "난간",
  "open_summary.cat.ramp": "경사로",
  "open_summary.cat.mep_run": "배관, 덕트, 케이블",
- "open_summary.cat.comp": "구성요소"
+ "open_summary.cat.comp": "구성요소",
+ "open_summary.sec.approx": "근사 처리됨: {n}"
 }

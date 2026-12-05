@@ -1,0 +1,18 @@
+{
+ "update_check.card.title": "Đã có phiên bản {v}",
+ "update_check.card.nolines": "Mở trang phát hành để xem có gì mới.",
+ "update_check.card.download": "Tải về",
+ "update_check.card.download.name": "Tải phiên bản {v}",
+ "update_check.card.download.tip": "Mở trang phát hành trong trình duyệt. Trình biên tập này không tải hay cài đặt gì.",
+ "update_check.card.hide": "Ẩn",
+ "update_check.card.hide.name": "Ẩn thông báo về phiên bản {v}",
+ "update_check.card.hide.tip": "Ẩn thông báo này cho đến khi có phiên bản mới hơn. Bạn có thể tắt kiểm tra cập nhật trong Cài đặt.",
+ "update_check.ask.title": "Kiểm tra phiên bản mới?",
+ "update_check.ask.body": "Mỗi lần khởi động, trình biên tập hỏi GitHub, tối đa một lần mỗi ngày, xem có bản phát hành mới hơn không. Yêu cầu không mang dữ liệu phiên bản, hệ thống hay dự án. Không gửi gì trừ khi bạn đồng ý. Bạn có thể đổi điều này trong Cài đặt bất cứ lúc nào.",
+ "update_check.ask.yes": "Có, kiểm tra mỗi lần khởi động",
+ "update_check.ask.yes.tip": "Hỏi GitHub bản phát hành mới nhất khi trình biên tập khởi động (tối đa một lần mỗi ngày).",
+ "update_check.ask.no": "Không, không bao giờ",
+ "update_check.ask.no.tip": "Không bao giờ kết nối. Kiểm tra ngay vẫn có trong Cài đặt.",
+ "update_check.ask.yes.short": "Có",
+ "update_check.ask.no.short": "Không"
+}

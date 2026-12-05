@@ -28,5 +28,6 @@
  "open_summary.cat.railing": "Zábradlí",
  "open_summary.cat.ramp": "Rampy",
  "open_summary.cat.mep_run": "Potrubí, vzduchotechnika a kabely",
- "open_summary.cat.comp": "Komponenty"
+ "open_summary.cat.comp": "Komponenty",
+ "open_summary.sec.approx": "Aproximováno: {n}"
 }

@@ -323,5 +323,8 @@
  "gen.why.e.plant_surge": "{tag}: {vol} м³ {s} с шығынды ұстайды",
  "gen.why.e.plant_tank": "{tag}: {vol} м³ {hold} сағ шығынды ұстайды",
  "gen.why.e.plant_tank_nozzles": "{tag}: {z} м биіктікте DN {dn} {n} келте құбыр және {md} м люк",
- "gen.why.e.plant_tank_ring": "{tag}: {d} м қабық астында ені {w} м және тереңдігі {depth} м сақиналы іргетас"
+ "gen.why.e.plant_tank_ring": "{tag}: {d} м қабық астында ені {w} м және тереңдігі {depth} м сақиналы іргетас",
+ "gen.rule.plant.process.flow.desc": "Сипаттамада көрсетілмегенде технологиялық желінің шығыны.",
+ "gen.rule.plant.process.flow.title": "Әдепкі шығын",
+ "gen.why.e.plant_flow": "{tag}: сипаттамада шығын көрсетілмеген, сондықтан желі {q} м³/сағ алады"
 }

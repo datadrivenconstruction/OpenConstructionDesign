@@ -40,5 +40,15 @@
  "api.cmd.attachments_read": "Citește un interval de pagini, rânduri de tabel sau imaginea unui fișier atașat",
  "api.cmd.underlay_trace": "Pereți schiță trasați dintr-un desen atașat",
  "ai.tool.plan_from_image": "Citirea unui plan dintr-o imagine",
- "api.cmd.plan_from_image": "Schițează pereți, uși, ferestre și încăperi citite dintr-o imagine de plan sau o pagină PDF atașată"
+ "api.cmd.plan_from_image": "Schițează pereți, uși, ferestre și încăperi citite dintr-o imagine de plan sau o pagină PDF atașată",
+ "ai.att.plan": "Citește ca plan de etaj",
+ "ai.att.plan_tip": "Citește acest fișier ca plan de etaj: pereții, ușile, ferestrele și încăperile vin ca schiță pe care o verifici înainte de Aplică. Un desen este citit pe acest calculator; o imagine este trimisă modelului într-o singură cerere",
+ "ai.att.plan_ask": "Citește planul de etaj {name}",
+ "ai.att.plan_done": "Citit din plan: {walls} pereți, {doors} uși, {windows} ferestre, {rooms} încăperi. Privește schița, apoi apasă Aplică.",
+ "ai.att.plan_check": "Verifică:",
+ "ai.att.plan_failed": "Planul nu a fost citit: {why}",
+ "ai.att.plan_blind": "Modelul ales nu poate vedea imagini. Alege alt model în setări.",
+ "ai.att.plan_web": "Citirea unei imagini ca plan nu este disponibilă în browser",
+ "ai.att.plan_cut": "Răspunsul a fost tăiat",
+ "ai.att.plan_bad": "Imaginea nu a putut fi deschisă"
 }

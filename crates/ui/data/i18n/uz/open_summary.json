@@ -28,5 +28,6 @@
  "open_summary.cat.railing": "Panjaralar",
  "open_summary.cat.ramp": "Pandus",
  "open_summary.cat.mep_run": "Quvurlar, kanallar va kabellar",
- "open_summary.cat.comp": "Komponentlar"
+ "open_summary.cat.comp": "Komponentlar",
+ "open_summary.sec.approx": "Taxminiy: {n}"
 }

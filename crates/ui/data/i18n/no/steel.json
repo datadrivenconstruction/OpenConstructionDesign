@@ -39,5 +39,13 @@
  "steel.col.mass_kg": "Masse, kg",
  "steel.col.mark": "Merking",
  "steel.col.thickness_mm": "Tykkelse, mm",
- "steel.col.area_m2": "Areal, m²"
+ "steel.col.area_m2": "Areal, m²",
+ "steel.type.post_cap": "Stolpesko",
+ "steel.type.beam_bracket": "Bjelkesko",
+ "steel.type.half_lap": "Halvlap",
+ "steel.type.mortise_tenon": "Tapp og hull",
+ "steel.type.dowel_seat": "Dybelsete",
+ "steel.role.screw": "Skrue",
+ "steel.role.dowel": "Dybel",
+ "steel.role.corbel": "Konsoll"
 }

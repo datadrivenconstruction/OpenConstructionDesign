@@ -39,5 +39,13 @@
  "steel.col.mass_kg": "질량, kg",
  "steel.col.mark": "마크",
  "steel.col.thickness_mm": "두께, mm",
- "steel.col.area_m2": "면적, m²"
+ "steel.col.area_m2": "면적, m²",
+ "steel.type.post_cap": "기둥 캡",
+ "steel.type.beam_bracket": "보 브래킷",
+ "steel.type.half_lap": "반턱 이음",
+ "steel.type.mortise_tenon": "장부 이음",
+ "steel.type.dowel_seat": "다월 받침",
+ "steel.role.screw": "나사",
+ "steel.role.dowel": "다월",
+ "steel.role.corbel": "코벨"
 }

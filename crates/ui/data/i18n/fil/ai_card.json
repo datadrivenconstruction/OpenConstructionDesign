@@ -1,0 +1,30 @@
+{
+ "ai.card.collapse": "I-collapse ang AI katulong",
+ "ai.card.expand": "Buksan ang AI katulong",
+ "ai.card.pin": "I-pin sa gilid",
+ "ai.card.unpin": "I-unpin at lumutang sa ibabaw ng drowing",
+ "ai.card.menu": "Posisyon ng card",
+ "ai.card.left": "Ilipat sa kaliwa",
+ "ai.card.right": "Ilipat sa kanan",
+ "ai.card.reset": "I-reset ang posisyon at laki",
+ "ai.card.pill": "Hakbang {k} ng {n} · {name}",
+ "ai.card.pill_wait": "Naghihintay sa model",
+ "ai.card.unread": {
+  "one": "# bagong mensahe",
+  "other": "# bagong mensahe"
+ },
+ "ai.card.error": "May pumalya: buksan ang AI katulong para makita kung ano",
+ "ai.card.jump": "Pumunta sa pinakabago",
+ "ai.card.jump_new": {
+  "one": "# bago",
+  "other": "# bago"
+ },
+ "ai.card.tag": "Ipakita ang elementong ito",
+ "ai.card.tag_many": "Mga nakatagong elemento: {n}. Buksan ang listahan",
+ "ai.card.tag_row": "Elemento {n}",
+ "ai.card.new": "Bagong usapan",
+ "ai.card.previous": "Nakaraang usapan",
+ "ai.card.leave": "Ititigil nito ang tumatakbong sagot at itatapon ang naghihintay na draft. Mananatili ang mismong usapan.",
+ "ai.card.leave_yes": "Magpatuloy",
+ "ai.card.leave_no": "Manatili rito"
+}

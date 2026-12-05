@@ -48,5 +48,7 @@
  "schm.gone": "element lub kolumna już nie istnieje",
  "schm.filter_after_agg": "Filtr na kolumnie obliczanej ukrywa wiersze po zsumowaniu funkcji grupowych; one nadal te wiersze liczą.",
  "schm.dup_header": "Dwie kolumny mają ten sam nagłówek „{h}”; import XLSX nie potrafi ich rozróżnić i pomija obie.",
- "schm.ambiguous_header": "Nagłówek skoroszytu „{h}” jest używany przez kilka kolumn: nie odczytano"
+ "schm.ambiguous_header": "Nagłówek skoroszytu „{h}” jest używany przez kilka kolumn: nie odczytano",
+ "schm.refused": "{cat} #{id}, {col}: {why}",
+ "schm.ui.change": "{cat} #{id}, {col}: {before} -> {after}"
 }

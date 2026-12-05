@@ -37,5 +37,6 @@
  "cmd.ai.limits.normal": "TI: tavapiirid",
  "cmd.ai.limits.normal.desc": "Tagasi käigu tavapiiride juurde.",
  "cmd.ai.consent.grant": "TI: luba saatmine ühendusele",
- "cmd.ai.consent.grant.desc": "See projekt võib saata andmeid aktiivsele ühendusele küsimata."
+ "cmd.ai.consent.grant.desc": "See projekt võib saata andmeid aktiivsele ühendusele küsimata.",
+ "ai.limit.name_repeat": "korduv keelatud kutse"
 }

@@ -205,5 +205,8 @@
  "whereis.ann.region": "hatch, filled region, fill, pattern fill",
  "whereis.ann.detail_line": "line, polyline, draft line, 2d line",
  "whereis.ann.spot_elev": "स्तर चिह्न, ऊँचाई चिह्न, spot level, elevation mark",
- "whereis.app.history": "undo history, जर्नल, इतिहास सूची"
+ "whereis.app.history": "undo history, जर्नल, इतिहास सूची",
+ "cls.scope.types": "चयन के प्रकार",
+ "cls.err.scope_kind": "इस प्रणाली में दूसरी तरह (तत्व या प्रकार) के कोड हैं। दूसरा प्रणाली नाम चुनें।",
+ "warn.gone": "यह तत्व अब मॉडल में नहीं है।"
 }

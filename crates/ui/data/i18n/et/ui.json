@@ -191,5 +191,7 @@
   "=0": "Hoiatusi pole",
   "one": "# hoiatus",
   "other": "# hoiatust"
- }
+ },
+ "toast.more": "+{n}",
+ "warn.toast": "⚠ {n}: {text}"
 }

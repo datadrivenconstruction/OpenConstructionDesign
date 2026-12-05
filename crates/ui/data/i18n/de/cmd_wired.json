@@ -207,5 +207,6 @@
  "whereis.ann.region": "Schraffur, gefüllter Bereich, Füllung, Musterfüllung",
  "whereis.ann.detail_line": "Linie, Polylinie, Hilfslinie, 2D-Linie",
  "whereis.ann.spot_elev": "Höhenmarke, Höhenkote, Punkthöhe, Kotenmarke",
- "whereis.app.history": "Rückgängig-Verlauf, Journal, Verlaufsliste"
+ "whereis.app.history": "Rückgängig-Verlauf, Journal, Verlaufsliste",
+ "cls.err.scope_kind": "Dieses System enthält Codes der anderen Art (Elemente oder Typen). Anderen Systemnamen wählen."
 }

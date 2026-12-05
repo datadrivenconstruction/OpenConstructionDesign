@@ -1,0 +1,6 @@
+{
+ "fam_type.not_kind": "tyyppi ei ole tämän aukon ovi- tai ikkunatyyppi",
+ "fam_type.pick": "Tyyppi",
+ "fam_type.pick_tip": "Ladattujen perheiden ovi- tai ikkunatyyppi: seuraava sijoitettava aukko käyttää sitä",
+ "fam_type.props_tip": "Valitun aukon tyyppi: sen koko ja seinän leikkaus seuraavat tyyppiä"
+}

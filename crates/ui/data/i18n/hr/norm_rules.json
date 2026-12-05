@@ -410,5 +410,9 @@
  "norm_rule.za.riser": "Visina stube zajedničkog stubišta najviše 0,2 m",
  "norm_rule.za.step": "Nema formule koraka: visina stube i gazište ograničeni su zasebno.",
  "norm_rule.za.sw": "Širina kraka zajedničkog stubišta najmanje 1,0 m",
- "norm_rule.za.tread": "Gazište zajedničkog stubišta najmanje 0,25 m"
+ "norm_rule.za.tread": "Gazište zajedničkog stubišta najmanje 0,25 m",
+ "norm_rule.ca.stair.riser_min": "Visina stuba najmanje 125 mm",
+ "norm_rule.us.door.height": "Svijetla visina vrata najmanje 80 in (2,032 m)",
+ "norm_rule.us.stair.headroom": "Slobodna visina stubišta najmanje 80 in (2,032 m)",
+ "norm_rule.us.stair.riser_min": "Visina stuba najmanje 4 in (0,102 m)"
 }

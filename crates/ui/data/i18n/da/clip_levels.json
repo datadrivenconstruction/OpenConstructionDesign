@@ -1,0 +1,13 @@
+{
+ "clip.why.nothing": "Intet blev indsat",
+ "clip.why.no_level": "Rastre og referenceplaner har ingen etage: de går allerede gennem alle etager",
+ "clip.why.rooms": "En zone er en liste af rum: kopiér dens rum sammen med den",
+ "clip.why.height": "Terrænets højde er ikke kendt: kopiér det igen",
+ "clip.why.rebar": "Armeringsstænger hører til deres vært: kopiér værten med dem, eller flyt stængerne med Anden vært…",
+ "clip.why.axis": "En analytisk akse følger sit element: kopiér elementet",
+ "clip.why.host": "Det hører til sin vært: kopiér værten sammen med det",
+ "clip.why.opening": "Der er ingen væg, dæk eller loft til den på den etage: kopiér dens vært sammen med den",
+ "clip.why.view": "En annotering af et snit eller et ark bliver i sin visning",
+ "clip.why.refs": "Et mål kræver de elementer, det måler: kopiér dem sammen med det",
+ "clip.why.same_level": "Elementerne er allerede på denne etage: vælg en anden"
+}

@@ -206,5 +206,7 @@
  "whereis.ann.region": "trama, región rellena, relleno, patrón de relleno",
  "whereis.ann.detail_line": "línea, polilínea, línea de dibujo, línea 2D",
  "whereis.ann.spot_elev": "marca de nivel, marca de altura, cota puntual, marca de cota",
- "whereis.app.history": "historial de deshacer, diario, lista de historial"
+ "whereis.app.history": "historial de deshacer, diario, lista de historial",
+ "cls.scope.types": "Tipos de la selección",
+ "cls.err.scope_kind": "Este sistema contiene códigos del otro tipo (elementos o tipos). Elija otro nombre de sistema."
 }

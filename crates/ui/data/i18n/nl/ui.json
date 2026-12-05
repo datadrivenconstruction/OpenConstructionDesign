@@ -191,5 +191,7 @@
   "=0": "Geen waarschuwingen",
   "one": "# waarschuwing",
   "other": "# waarschuwingen"
- }
+ },
+ "toast.more": "+{n}",
+ "warn.toast": "⚠ {n}: {text}"
 }

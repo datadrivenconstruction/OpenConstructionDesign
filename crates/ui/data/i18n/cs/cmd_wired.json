@@ -205,5 +205,8 @@
  "whereis.ann.region": "šrafa, vyplněná oblast, výplň, vzor",
  "whereis.ann.detail_line": "čára, lomená čára, kreslicí čára, 2D čára",
  "whereis.ann.spot_elev": "kóta výšky, značka výšky, bodová kóta, výškový bod",
- "whereis.app.history": "historie změn, deník, seznam historie"
+ "whereis.app.history": "historie změn, deník, seznam historie",
+ "cls.scope.types": "Typy výběru",
+ "cls.err.scope_kind": "Tento systém obsahuje kódy druhého druhu (prvky nebo typy). Zvolte jiný název systému.",
+ "warn.gone": "Tento prvek už v modelu není."
 }

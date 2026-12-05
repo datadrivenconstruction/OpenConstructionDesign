@@ -144,5 +144,6 @@
  "quick.tips.prev": "이전",
  "quick.tips.next": "다음",
  "quick.tips.finish": "완료",
- "quick.tips.never": "다시 표시 안 함"
+ "quick.tips.never": "다시 표시 안 함",
+ "quick.hud.all": "선택 항목의 모든 명령"
 }

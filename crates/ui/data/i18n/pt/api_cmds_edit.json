@@ -21,5 +21,18 @@
  "api.cmd.generate_block": "Planificar um quarteirão de edifícios em lotes com regras de implantação partilhadas",
  "api.cmd.measure_save": "Guardar uma medição numa vista",
  "api.cmd.edit_mass": "Adicionar um passo de histórico a um volume: extrudir, rascunho, casca, concordância, chanfro, desfasamento ou divisão",
- "api.cmd.mass_to_family": "Criar uma família de componentes a partir da linha temporal de um volume"
+ "api.cmd.mass_to_family": "Criar uma família de componentes a partir da linha temporal de um volume",
+ "api.cmd.trim_lines": "Aparar duas linhas até o seu canto",
+ "api.cmd.extend_line": "Estender uma linha até um limite",
+ "api.cmd.align_line": "Alinhar uma linha com outra linha",
+ "api.cmd.set_value_source": "Registrar de onde vem um valor",
+ "api.cmd.author_scene": "Construir em um passo uma cena descrita de níveis, ambientes, aberturas, pisos, coberturas e estrutura",
+ "api.cmd.create_room": "Criar um ambiente com suas paredes, piso, portas e janelas em um passo",
+ "api.cmd.make_family": "Criar uma família de componentes a partir do alvo; o alvo passa a ser uma instância",
+ "api.cmd.elem_describe": "Listar todos os parâmetros de um elemento com tipo, unidade e valor",
+ "api.cmd.elem_set": "Definir um parâmetro de um elemento",
+ "api.cmd.elem_set_type": "Dar a um elemento outro tipo ou uma cópia do seu tipo",
+ "api.cmd.mate_connectors": "Unir dois componentes pelos seus conectores, movendo o segundo",
+ "api.cmd.suggest_connections": "Ligações tipificadas para membros de qualquer material, com a família e o motivo",
+ "api.cmd.check_connections": "Resultados de espaçamento, bordas e interferências das ligações, com dicas de correção"
 }

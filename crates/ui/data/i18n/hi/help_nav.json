@@ -1,5 +1,9 @@
 {
  "help_nav.help.back_tip": "वापस",
  "help_nav.help.unknown_cmd": "यह कमांड इस संस्करण में उपलब्ध नहीं है",
- "help_nav.help.search_label": "सहायता विषय खोजें"
+ "help_nav.help.search_label": "सहायता विषय खोजें",
+ "help_nav.help.guide": "उपयोगकर्ता गाइड",
+ "help_nav.help.ask": "प्रश्न पूछें",
+ "help_nav.help.bug": "समस्या बताएँ",
+ "help_nav.help.english_only": "सहायता के विषय अंग्रेज़ी में हैं; अभी उनका अनुवाद नहीं हुआ है।"
 }

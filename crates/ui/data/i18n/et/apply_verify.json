@@ -12,5 +12,6 @@
  "apply_verify.kind.created": "loodud",
  "apply_verify.kind.changed": "muudetud",
  "apply_verify.kind.deleted": "kustutatud",
- "apply_verify.card.type_row": "Tüüp {type} · {n} elementi võtavad muudatuse"
+ "apply_verify.card.type_row": "Tüüp {type} · {n} elementi võtavad muudatuse",
+ "apply_verify.diff.beyond": "Muudatus, mis jääb mustandi esimesest {n} reast kaugemale, erineb rakendatust."
 }

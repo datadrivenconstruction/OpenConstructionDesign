@@ -1,0 +1,21 @@
+{
+ "fam_params.title": "Tham số họ cấu kiện",
+ "fam_params.types": "Các kiểu",
+ "fam_params.tip_type": "Tham số kiểu: mọi thực thể của kiểu này đi theo. Bắt đầu bằng = để dùng công thức, ví dụ = Rộng / 2 - 50 mm",
+ "fam_params.tip_instance": "Tham số thực thể: chỉ thực thể này. Bắt đầu bằng = để dùng công thức",
+ "fam_params.show_if": "Hiện nếu",
+ "fam_params.body": "Thân",
+ "fam_params.condition": "Điều kiện",
+ "fam_params.tip_condition": "Thân hiện khi điều kiện thỏa, ví dụ Rộng > 1200 mm; để trống thì luôn hiện",
+ "fam_params.dim": "Kích thước thành tham số",
+ "fam_params.from": "Từ mặt phẳng",
+ "fam_params.to": "Đến mặt phẳng",
+ "fam_params.name": "Tham số",
+ "fam_params.tip_name": "Tên của tham số chiều dài mới; nó bắt đầu bằng khoảng cách đã đo nên không có gì dịch chuyển",
+ "fam_params.instance": "Tham số thực thể",
+ "fam_params.make": "Tạo tham số",
+ "fam_params.type": "Kiểu",
+ "fam_params.copy": "Sao chép bảng",
+ "fam_params.paste_hint": "Dán các ô từ bảng tính: hàng đầu là tên tham số, cột đầu là tên kiểu",
+ "fam_params.paste": "Áp dụng bảng đã dán"
+}

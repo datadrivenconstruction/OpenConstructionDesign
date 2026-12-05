@@ -15,5 +15,7 @@
  "match_type.same": "Ήδη αυτός ο τύπος",
  "match_type.done": "Ο τύπος εφαρμόστηκε: {n}",
  "match_type.done_skipped": "Ο τύπος εφαρμόστηκε: {n}, παραλείφθηκαν (καρφιτσωμένα ή κουρτίνα): {skipped}",
- "match_type.failed": "Ο τύπος δεν άλλαξε: {err}"
+ "match_type.failed": "Ο τύπος δεν άλλαξε: {err}",
+ "match_type.kind.comp": "εξάρτημα",
+ "match_type.refuse.family": "Άλλη οικογένεια: ένα εξάρτημα παίρνει μόνο τύπο της δικής του οικογένειας"
 }

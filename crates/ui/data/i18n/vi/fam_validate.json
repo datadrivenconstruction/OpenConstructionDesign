@@ -22,5 +22,15 @@
  "fam.val.budget": "Định nghĩa vượt quá giới hạn kích thước",
  "fam.val.budget.hint": "Hãy tách thành các họ nhỏ hơn hoặc giảm số lượng.",
  "fam.val.eval_timeout": "Việc kiểm tra mất quá nhiều thời gian",
- "fam.val.eval_timeout.hint": "Hãy đơn giản hóa định nghĩa."
+ "fam.val.eval_timeout.hint": "Hãy đơn giản hóa định nghĩa.",
+ "fam.val.missing_meta": "Họ cấu kiện thiếu dữ liệu chuẩn",
+ "fam.val.missing_meta.hint": "Thêm version, uid, kind, Description, Manufacturer, CostUnit và mã phân loại.",
+ "fam.val.no_symbol": "Họ cấu kiện không có ký hiệu mặt bằng",
+ "fam.val.no_symbol.hint": "Thêm một ký hiệu: mặt bằng hiện ký hiệu, không hiện thân bị cắt.",
+ "fam.val.mep_no_connector": "Họ cấu kiện kỹ thuật không có đầu nối",
+ "fam.val.mep_no_connector.hint": "Thêm đầu nối để họ cấu kiện nối vào mạng ống, ống gió hoặc cáp.",
+ "fam.val.literal_material": "Thân có vật liệu cố định",
+ "fam.val.literal_material.hint": "Hãy cho thân một tham số vật liệu để có thể đổi lớp hoàn thiện.",
+ "fam.val.small_body_coarse": "Thân nhỏ được hiện ở mức thô",
+ "fam.val.small_body_coarse.hint": "Chỉ hiện thân nhỏ ở các mức chi tiết mịn hơn."
 }

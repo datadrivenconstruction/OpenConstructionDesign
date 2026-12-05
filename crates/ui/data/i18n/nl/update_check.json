@@ -15,5 +15,6 @@
  "update_check.unfit": "Deze versie ({v}) is ouder dan de minimaal aanbevolen versie {f}. Bijwerken wordt aanbevolen.",
  "update_check.close": "Sluiten",
  "update_check.open_failed": "De releasepagina kon niet worden geopend.",
- "update_check.toast.unfit": "Deze versie ({v}) is ouder dan de minimaal aanbevolen versie {f}."
+ "update_check.toast.unfit": "Deze versie ({v}) is ouder dan de minimaal aanbevolen versie {f}.",
+ "update_check.desc": "Vraagt GitHub om de nieuwste release van dit project, hoogstens één keer per dag. Verstuurt geen versie-, systeem- of projectgegevens. Downloadt of installeert nooit iets."
 }

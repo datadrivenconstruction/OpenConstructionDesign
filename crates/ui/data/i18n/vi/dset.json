@@ -87,5 +87,7 @@
  "dset.finish.concrete_sealed": "Bê tông phủ chống thấm",
  "dset.finish.tile_frost": "Gạch chịu sương giá",
  "dset.finish.plaster": "Trát vữa",
- "dset.finish.laminate": "Sàn laminate"
+ "dset.finish.laminate": "Sàn laminate",
+ "dset.warn.country_scale": "Một số góc nhìn được vẽ thô hơn {scale}, tỷ lệ thô nhất mà quốc gia của dự án thường chấp nhận: hãy chọn khổ giấy lớn hơn hoặc tách công trình",
+ "dset.area.decimal": "."
 }

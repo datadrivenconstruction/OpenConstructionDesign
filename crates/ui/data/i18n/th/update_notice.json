@@ -1,0 +1,18 @@
+{
+ "update_check.card.title": "มีเวอร์ชัน {v} ให้ใช้งาน",
+ "update_check.card.nolines": "เปิดหน้ารุ่นเพื่อดูว่ามีอะไรใหม่",
+ "update_check.card.download": "ดาวน์โหลด",
+ "update_check.card.download.name": "ดาวน์โหลดเวอร์ชัน {v}",
+ "update_check.card.download.tip": "เปิดหน้ารุ่นในเบราว์เซอร์ของคุณ ตัวแก้ไขนี้ไม่ดาวน์โหลดหรือติดตั้งอะไร",
+ "update_check.card.hide": "ซ่อน",
+ "update_check.card.hide.name": "ซ่อนประกาศของเวอร์ชัน {v}",
+ "update_check.card.hide.tip": "ซ่อนประกาศนี้จนกว่าจะมีเวอร์ชันใหม่กว่า คุณปิดการตรวจอัปเดตได้ในการตั้งค่า",
+ "update_check.ask.title": "ตรวจหาเวอร์ชันใหม่หรือไม่?",
+ "update_check.ask.body": "ทุกครั้งที่เริ่มต้น ตัวแก้ไขจะสอบถาม GitHub อย่างมากวันละครั้งว่ามีรุ่นใหม่กว่าหรือไม่ คำขอไม่มีข้อมูลเวอร์ชัน ระบบ หรือโปรเจกต์ จะไม่ส่งอะไรเว้นแต่คุณตอบตกลง เปลี่ยนได้ในการตั้งค่าทุกเมื่อ",
+ "update_check.ask.yes": "ใช่ ตรวจทุกครั้งที่เริ่มต้น",
+ "update_check.ask.yes.tip": "สอบถาม GitHub เรื่องรุ่นล่าสุดเมื่อตัวแก้ไขเริ่มต้น (อย่างมากวันละครั้ง)",
+ "update_check.ask.no": "ไม่ ไม่ต้องเลย",
+ "update_check.ask.no.tip": "ไม่เชื่อมต่อเลย ตรวจตอนนี้ยังใช้ได้ในการตั้งค่า",
+ "update_check.ask.yes.short": "ใช่",
+ "update_check.ask.no.short": "ไม่"
+}

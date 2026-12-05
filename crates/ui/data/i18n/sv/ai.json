@@ -346,5 +346,11 @@
  "ai.ask.start": "Bara börja, välj åt mig",
  "ai.ask.start_msg": "Bara börja. Välj själv det som är öppet och berätta vad du antog.",
  "ai.plan.show_build": "Visa steg för steg",
- "ai.ask.best": "Rekommenderas"
+ "ai.ask.best": "Rekommenderas",
+ "ai.err.limit_repeat": "AI-modellen upprepade ett avvisat anrop, så omgången avbröts. Inget mer gjordes: ändra begäran eller modellen, eller åtgärda det som blockerar anropet.",
+ "ai.export.path": "Fil: {path}",
+ "ai.state.no_profile.kept": "Din fråga är sparad. Den skickas när AI-assistenten är ansluten.",
+ "ai.tool.check_layout": "Kontrollerar dörrar och rörelseytor",
+ "ai.tool.render_sheet": "Renderar ett ritningsblad",
+ "ai.settings.model_pick": "Välj en AI-modell"
 }

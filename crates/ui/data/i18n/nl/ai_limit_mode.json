@@ -37,5 +37,6 @@
  "cmd.ai.limits.normal": "AI: standaardlimieten",
  "cmd.ai.limits.normal.desc": "Terug naar de standaardlimieten van een beurt.",
  "cmd.ai.consent.grant": "AI: verzenden naar de verbinding toestaan",
- "cmd.ai.consent.grant.desc": "Dit project mag zonder te vragen gegevens naar de actieve verbinding verzenden."
+ "cmd.ai.consent.grant.desc": "Dit project mag zonder te vragen gegevens naar de actieve verbinding verzenden.",
+ "ai.limit.name_repeat": "een herhaalde geweigerde aanroep"
 }

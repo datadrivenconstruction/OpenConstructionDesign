@@ -1,0 +1,54 @@
+{
+ "ai.status.working": "AI กำลังทำงาน · {secs} วินาที",
+ "ai.status.working_step": "AI กำลังทำงาน · ขั้นที่ {k} จาก {n} · {secs} วินาที",
+ "ai.status.waiting": "รอคุณอยู่",
+ "ai.status.draft": "ร่าง",
+ "ai.status.saved": "บันทึกแล้ว",
+ "ai.status.unsaved": "ยังไม่บันทึก",
+ "ai.status.background": "เบื้องหลัง: {name}",
+ "ai.status.background_pct": "เบื้องหลัง: {name} · {pct}%",
+ "ai.status.problems": {
+  "other": "# ปัญหา"
+ },
+ "ai.status.key_rejected": "คีย์ไม่ได้รับการยอมรับ",
+ "ai.status.connected": "เชื่อมต่อแล้ว · {where}",
+ "ai.status.limit": "ขีดจำกัด: {pct}% ของคำขอ",
+ "ai.status.offline": "ไม่มีการเชื่อมต่อ · ลองใหม่ใน {secs} วินาที",
+ "ai.status.ai_made": {
+  "other": "# ค่าที่ AI ตั้ง"
+ },
+ "ai.status.unverified": {
+  "other": "# ค่า AI ที่ยังไม่ได้ตรวจ"
+ },
+ "ai.status.erp": {
+  "other": "# ช่องว่างสำหรับ ERP"
+ },
+ "ai.status.tip.working": "AI กำลังตอบหรือรันขั้นตอน หยุดจะจบรอบนี้ ไม่มีอะไรถูกนำไปใช้",
+ "ai.status.tip.waiting": "AI ถามคำถามไว้ ตอบเพื่อทำต่อ",
+ "ai.status.tip.draft": "แสดงแผนแต่ยังไม่ได้เขียนลงแบบ โมเดลจะเปลี่ยนเมื่อคุณกด นำไปใช้ เท่านั้น",
+ "ai.status.tip.saved": "เขียนโปรเจกต์ลงดิสก์แล้ว",
+ "ai.status.tip.unsaved": "มีการเปลี่ยนแปลงหลังการบันทึกครั้งล่าสุด",
+ "ai.status.tip.background": "มีงานเบื้องหลังกำลังทำงาน: การคำนวณ การส่งออก หรือการอัปโหลด",
+ "ai.status.tip.problems": "โมเดลมีคำเตือนหรือข้อผิดพลาด เปิดแผงคำเตือนเพื่อดู",
+ "ai.status.tip.key_rejected": "บริการไม่ยอมรับคีย์ เปิดการตั้งค่าคีย์แล้วตรวจสอบ",
+ "ai.status.tip.connected": "ตั้งค่าการเชื่อมต่อแล้ว และสอบถาม AI ได้",
+ "ai.status.tip.limit": "ข้อความถัดไปใช้ส่วนใหญ่ของสิ่งที่โมเดลอ่านได้ ย่อให้สั้นลง",
+ "ai.status.tip.offline": "เครือข่ายหลุด AI จะส่งคำขออีกครั้งเอง",
+ "ai.status.tip.ai_made": "AI เป็นผู้ตั้งค่าพารามิเตอร์เหล่านี้",
+ "ai.status.tip.unverified": "ยังไม่มีใครตรวจค่าที่ AI ตั้งเหล่านี้ ตรวจก่อนส่งออก ERP",
+ "ai.status.tip.erp": "แพ็กเกจ ERP ติดขัดที่ช่องว่างเหล่านี้ เติมให้ครบหรือถาม AI",
+ "ai.status.sev.go": "กำลังทำงาน",
+ "ai.status.sev.attention": "ต้องตรวจดู",
+ "ai.status.sev.stop": "หยุดแล้ว",
+ "ai.status.title_working_step": "AI · ขั้นที่ {k} จาก {n}",
+ "ai.status.title_working": "AI กำลังทำงาน",
+ "ai.status.title_waiting": "AI รอคุณอยู่",
+ "ai.status.auth_hint": "บริการไม่ยอมรับคีย์ เปิดการตั้งค่าคีย์หรือลองอีกครั้ง",
+ "ai.status.key_settings": "เปิดการตั้งค่าคีย์",
+ "ai.status.undo_tip": "เลิกทำ: {what} · {keys}",
+ "ai.status.undo_what": {
+  "other": "# การเปลี่ยนแปลง"
+ },
+ "plan.hint.describe": "อธิบายโปรเจกต์",
+ "plan.hint.describe.tip": "เปิด AI แล้วอธิบายสิ่งที่จะสร้าง"
+}

@@ -1,0 +1,13 @@
+{
+ "clip.why.nothing": "Er is niets geplakt",
+ "clip.why.no_level": "Rasters en referentievlakken hebben geen verdieping: ze lopen al door elke verdieping",
+ "clip.why.rooms": "Een zone is een lijst met ruimtes: kopieer de ruimtes samen met de zone",
+ "clip.why.height": "De hoogte van het terrein is onbekend: kopieer het opnieuw",
+ "clip.why.rebar": "Staven horen bij hun host: kopieer de host mee, of verplaats de staven met Andere host…",
+ "clip.why.axis": "Een analytische as volgt zijn lid: kopieer het lid",
+ "clip.why.host": "Het zit in zijn host: kopieer de host samen met het element",
+ "clip.why.opening": "Er is op die verdieping geen wand, vloer of plafond voor: kopieer de host samen met de opening",
+ "clip.why.view": "Een annotatie van een doorsnede of een blad blijft in zijn weergave",
+ "clip.why.refs": "Een maat heeft de gemeten elementen nodig: kopieer ze samen met de maat",
+ "clip.why.same_level": "De elementen staan al op deze verdieping: kies een andere"
+}

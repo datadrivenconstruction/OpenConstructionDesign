@@ -1,0 +1,59 @@
+{
+ "ai.status.working": "Yapay zekâ çalışıyor - {secs} sn",
+ "ai.status.working_step": "Yapay zekâ çalışıyor - adım {k}/{n} - {secs} sn",
+ "ai.status.waiting": "Sizi bekliyor",
+ "ai.status.draft": "Taslak",
+ "ai.status.saved": "Kaydedildi",
+ "ai.status.unsaved": "Kaydedilmedi",
+ "ai.status.background": "Arka plan: {name}",
+ "ai.status.background_pct": "Arka plan: {name} - %{pct}",
+ "ai.status.problems": {
+  "one": "# sorun",
+  "other": "# sorun"
+ },
+ "ai.status.key_rejected": "Anahtar kabul edilmedi",
+ "ai.status.connected": "Bağlandı - {where}",
+ "ai.status.limit": "Sınır: isteğin %{pct}'i",
+ "ai.status.offline": "Bağlantı yok - {secs} sn sonra yeniden denenecek",
+ "ai.status.ai_made": {
+  "one": "# değer yapay zekâ tarafından ayarlandı",
+  "other": "# değer yapay zekâ tarafından ayarlandı"
+ },
+ "ai.status.unverified": {
+  "one": "# yapay zekâ değeri denetlenmedi",
+  "other": "# yapay zekâ değeri denetlenmedi"
+ },
+ "ai.status.erp": {
+  "one": "# ERP boşluğu",
+  "other": "# ERP boşluğu"
+ },
+ "ai.status.tip.working": "Yapay zekâ yanıt veriyor veya bir adım çalıştırıyor. Durdur turu bitirir; hiçbir şey uygulanmaz.",
+ "ai.status.tip.waiting": "Yapay zekâ bir soru sordu. Devam etmek için yanıtlayın.",
+ "ai.status.tip.draft": "Bir plan gösteriliyor ama yazılmadı. Model yalnızca Uygula'ya bastığınızda değişir.",
+ "ai.status.tip.saved": "Proje diske yazıldı.",
+ "ai.status.tip.unsaved": "Son kayıttan sonra değişiklikler var.",
+ "ai.status.tip.background": "Bir arka plan görevi çalışıyor: hesaplama, dışa aktarma veya yükleme.",
+ "ai.status.tip.problems": "Modelde uyarılar veya hatalar var. Görmek için uyarılar panelini açın.",
+ "ai.status.tip.key_rejected": "Servis anahtarı kabul etmedi. Anahtar ayarlarını açıp kontrol edin.",
+ "ai.status.tip.connected": "Bağlantı kuruldu ve yapay zekâya soru sorulabilir.",
+ "ai.status.tip.limit": "Sonraki ileti, modelin okuyabildiğinin büyük bir bölümünü kullanıyor. Kısaltın.",
+ "ai.status.tip.offline": "Ağ yok. Yapay zekâ isteği kendiliğinden yeniden gönderir.",
+ "ai.status.tip.ai_made": "Bu parametre değerlerini yapay zekâ ayarladı.",
+ "ai.status.tip.unverified": "Bu yapay zekâ değerlerini henüz kimse denetlemedi. ERP'ye aktarmadan önce denetleyin.",
+ "ai.status.tip.erp": "ERP paketi bu boşluklarda duruyor. Doldurun veya yapay zekâdan isteyin.",
+ "ai.status.sev.go": "Çalışıyor",
+ "ai.status.sev.attention": "Bakmak gerek",
+ "ai.status.sev.stop": "Durdu",
+ "ai.status.title_working_step": "Yapay zekâ - adım {k}/{n}",
+ "ai.status.title_working": "Yapay zekâ çalışıyor",
+ "ai.status.title_waiting": "Yapay zekâ sizi bekliyor",
+ "ai.status.auth_hint": "Servis anahtarı kabul etmedi. Anahtar ayarlarını açın veya yeniden deneyin.",
+ "ai.status.key_settings": "Anahtar ayarlarını aç",
+ "ai.status.undo_tip": "Geri al: {what} - {keys}",
+ "ai.status.undo_what": {
+  "one": "# değişiklik",
+  "other": "# değişiklik"
+ },
+ "plan.hint.describe": "Projeyi anlatın",
+ "plan.hint.describe.tip": "Yapay zekâyı açın ve ne inşa edileceğini anlatın"
+}

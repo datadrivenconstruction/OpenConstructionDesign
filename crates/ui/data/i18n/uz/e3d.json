@@ -112,5 +112,8 @@
  "e3d.done.join": "Geometriya birlashtirildi",
  "e3d.done.unjoin": "Geometriya ajratildi",
  "e3d.done.cut": "Geometriya kesildi",
- "cmd.e3d.roof.short": "Tom 3D"
+ "cmd.e3d.roof.short": "Tom 3D",
+ "e3d.grip.mep_stretch": "Trassani oxirgi bo'lagi bo'ylab uzaytirish yoki qisqartirish uchun suring. Bo'lak uzunligi uchun raqam kiriting.",
+ "e3d.grip.mep_vertex": "Bu nuqtani siljitish uchun suring. Ctrl uni ko'taradi, raqam masofani belgilaydi.",
+ "e3d.grip.mep_move": "Butun trassani siljitish uchun suring."
 }

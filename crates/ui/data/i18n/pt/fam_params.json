@@ -1,0 +1,21 @@
+{
+ "fam_params.title": "Parâmetros da família",
+ "fam_params.types": "Tipos",
+ "fam_params.tip_type": "Parâmetro de tipo: toda instância deste tipo o acompanha. Comece com = para uma fórmula, p. ex. = Largura / 2 - 50 mm",
+ "fam_params.tip_instance": "Parâmetro de instância: só esta instância. Comece com = para uma fórmula",
+ "fam_params.show_if": "Mostrar se",
+ "fam_params.body": "Corpo",
+ "fam_params.condition": "Condição",
+ "fam_params.tip_condition": "O corpo é mostrado enquanto a condição for verdadeira, p. ex. Largura > 1200 mm; vazio o mostra sempre",
+ "fam_params.dim": "Cota para parâmetro",
+ "fam_params.from": "Do plano",
+ "fam_params.to": "Até o plano",
+ "fam_params.name": "Parâmetro",
+ "fam_params.tip_name": "Nome do novo parâmetro de comprimento; ele começa na distância medida, então nada se move",
+ "fam_params.instance": "Parâmetro de instância",
+ "fam_params.make": "Criar parâmetro",
+ "fam_params.type": "Tipo",
+ "fam_params.copy": "Copiar tabela",
+ "fam_params.paste_hint": "Cole células de uma planilha: primeira linha com os nomes dos parâmetros, primeira coluna com os nomes dos tipos",
+ "fam_params.paste": "Aplicar tabela colada"
+}

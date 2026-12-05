@@ -71,5 +71,7 @@
  "ai_modes.setup.lead": "Conecte um modelo uma vez para conversar sobre este projeto, gerar um edifício e obter correções para os achados de verificação. Cada alteração chega como rascunho que você vê antes de tocar o modelo.",
  "ai_modes.setup.1": "Peça paredes, ambientes, pavimentos ou parâmetros com suas próprias palavras",
  "ai_modes.setup.2": "Descreva um edifício e obtenha pavimentos, paredes, aberturas, ambientes e uma cobertura",
- "ai_modes.setup.3": "Obtenha a explicação de cada achado de verificação, com uma correção aplicada como uma etapa de desfazer"
+ "ai_modes.setup.3": "Obtenha a explicação de cada achado de verificação, com uma correção aplicada como uma etapa de desfazer",
+ "ai_modes.setup.by_hand": "Sem modelo? Você também pode desenhar a casa você mesmo, passo a passo.",
+ "ai_modes.setup.house": "Desenhar minha primeira casa"
 }

@@ -80,5 +80,10 @@
  "api.cmd.route_mep": "Planera ett dragnät från en källa till mål",
  "api.cmd.supply_fixtures": "Planera vatten och avlopp till varje sanitetsarmatur",
  "api.cmd.power_devices": "Planera kretsar som matar enheter från en tavla",
- "api.cmd.panel_schedule": "Kretsar i en fördelningstavla"
+ "api.cmd.panel_schedule": "Kretsar i en fördelningstavla",
+ "api.cmd.render_sheet": "Bild utan fönster av ett ritningsblad",
+ "api.cmd.check_layout": "Dörrfrihöjd, nåbarhet och rumsbredd",
+ "api.cmd.history_recent": "Visa de senaste stegen i ångraloggen",
+ "api.cmd.undo_step": "Ångra det senaste steget i ångraloggen",
+ "api.cmd.redo_step": "Återställ steget som ångrades"
 }

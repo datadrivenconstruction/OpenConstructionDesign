@@ -1,5 +1,9 @@
 {
  "help_nav.help.back_tip": "Vissza",
  "help_nav.help.unknown_cmd": "Ez a parancs nem érhető el ebben a verzióban",
- "help_nav.help.search_label": "Súgótémák keresése"
+ "help_nav.help.search_label": "Súgótémák keresése",
+ "help_nav.help.guide": "Felhasználói kézikönyv",
+ "help_nav.help.ask": "Kérdés feltevése",
+ "help_nav.help.bug": "Hiba jelentése",
+ "help_nav.help.english_only": "A súgótémák angol nyelvűek; még nincsenek lefordítva."
 }

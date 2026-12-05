@@ -190,5 +190,10 @@
  "unit.size_kb": "{n} KB",
  "unit.size_mb": "{n} MB",
  "settings.mesh_mem_val": "{used} / {cap} MB · {n}",
- "props.type_head": "유형"
+ "props.type_head": "유형",
+ "wall_ext.label": "벽 면",
+ "wall_ext.exterior": "외부",
+ "wall_ext.interior": "내부",
+ "wall_ext.auto": "자동",
+ "wall_ext.auto_is": "자동 ({side})"
 }

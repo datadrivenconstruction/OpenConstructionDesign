@@ -21,5 +21,18 @@
  "api.cmd.generate_block": "Planera ett kvarter med byggnader på tomter med gemensamma platsregler",
  "api.cmd.measure_save": "Spara ett mått i en vy",
  "api.cmd.edit_mass": "Lägg till ett historiksteg i en volym: extrudera, skissa, skal, rundning, fasning, förskjutning eller delning",
- "api.cmd.mass_to_family": "Skapa en komponentfamilj från en volyms tidslinje"
+ "api.cmd.mass_to_family": "Skapa en komponentfamilj från en volyms tidslinje",
+ "api.cmd.trim_lines": "Kapa två linjer till deras hörn",
+ "api.cmd.extend_line": "Förläng en linje till en gräns",
+ "api.cmd.align_line": "Justera en linje mot en annan linje",
+ "api.cmd.set_value_source": "Registrera varifrån ett värde kommer",
+ "api.cmd.author_scene": "Bygg en beskriven scen med nivåer, rum, öppningar, golv, tak och stomme i ett steg",
+ "api.cmd.create_room": "Skapa ett rum med väggar, golv, dörrar och fönster i ett steg",
+ "api.cmd.make_family": "Gör en komponentfamilj av målet; målet blir en instans",
+ "api.cmd.elem_describe": "Lista alla parametrar för ett element med slag, enhet och värde",
+ "api.cmd.elem_set": "Ange en parameter för ett element",
+ "api.cmd.elem_set_type": "Ge ett element en annan typ eller en kopia av sin typ",
+ "api.cmd.mate_connectors": "Foga ihop två komponenter vid deras kopplingar och flytta den andra",
+ "api.cmd.suggest_connections": "Typade förband för delar i valfritt material, med familj och skäl",
+ "api.cmd.check_connections": "Avstånds-, kant- och kollisionsfynd för förband, med åtgärdsförslag"
 }

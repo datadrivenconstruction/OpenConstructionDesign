@@ -1,0 +1,8 @@
+{
+ "ai_effort.depth": "Profundidad de razonamiento",
+ "ai_effort.depth_tip": "Cuánto razona el modelo antes de responder. Un razonamiento más profundo es más lento y cuesta más. Si el servicio no lo admite, el ajuste no tiene efecto.",
+ "ai_effort.depth.auto": "Auto",
+ "ai_effort.depth.low": "Baja",
+ "ai_effort.depth.medium": "Media",
+ "ai_effort.depth.high": "Alta"
+}

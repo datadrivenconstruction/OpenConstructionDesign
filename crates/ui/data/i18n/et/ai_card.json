@@ -1,0 +1,30 @@
+{
+ "ai.card.collapse": "Ahenda tehisintellekti assistent",
+ "ai.card.expand": "Ava tehisintellekti assistent",
+ "ai.card.pin": "Kinnita küljele",
+ "ai.card.unpin": "Vabasta ja hõlju joonise kohal",
+ "ai.card.menu": "Kaardi asukoht",
+ "ai.card.left": "Liiguta vasakule",
+ "ai.card.right": "Liiguta paremale",
+ "ai.card.reset": "Lähtesta asukoht ja suurus",
+ "ai.card.pill": "Samm {k} / {n} · {name}",
+ "ai.card.pill_wait": "Ootab mudelit",
+ "ai.card.unread": {
+  "one": "# uus sõnum",
+  "other": "# uut sõnumit"
+ },
+ "ai.card.error": "Midagi ebaõnnestus: ava tehisintellekti assistent, et näha, mis",
+ "ai.card.jump": "Hüppa viimase juurde",
+ "ai.card.jump_new": {
+  "one": "# uus",
+  "other": "# uut"
+ },
+ "ai.card.tag": "Too see element nähtavale",
+ "ai.card.tag_many": "Peidetud elemente: {n}. Ava loend",
+ "ai.card.tag_row": "Element {n}",
+ "ai.card.new": "Uus vestlus",
+ "ai.card.previous": "Eelmine vestlus",
+ "ai.card.leave": "See peatab käimasoleva vastuse ja loobub ootel mustandist. Vestlus ise jääb alles.",
+ "ai.card.leave_yes": "Jätka",
+ "ai.card.leave_no": "Jää siia"
+}

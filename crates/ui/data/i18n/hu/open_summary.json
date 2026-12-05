@@ -28,5 +28,6 @@
  "open_summary.cat.railing": "Korlátok",
  "open_summary.cat.ramp": "Rámpák",
  "open_summary.cat.mep_run": "Csővezetékek, légcsatornák és kábelek",
- "open_summary.cat.comp": "Elemek"
+ "open_summary.cat.comp": "Elemek",
+ "open_summary.sec.approx": "Közelítve: {n}"
 }

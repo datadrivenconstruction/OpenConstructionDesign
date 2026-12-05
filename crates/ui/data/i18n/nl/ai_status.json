@@ -1,0 +1,59 @@
+{
+ "ai.status.working": "AI is bezig · {secs} s",
+ "ai.status.working_step": "AI is bezig · stap {k} van {n} · {secs} s",
+ "ai.status.waiting": "Wacht op u",
+ "ai.status.draft": "Concept",
+ "ai.status.saved": "Opgeslagen",
+ "ai.status.unsaved": "Niet opgeslagen",
+ "ai.status.background": "Op de achtergrond: {name}",
+ "ai.status.background_pct": "Op de achtergrond: {name} · {pct}%",
+ "ai.status.problems": {
+  "one": "# probleem",
+  "other": "# problemen"
+ },
+ "ai.status.key_rejected": "Sleutel niet geaccepteerd",
+ "ai.status.connected": "Verbonden · {where}",
+ "ai.status.limit": "Limiet: {pct}% van het verzoek",
+ "ai.status.offline": "Geen verbinding · opnieuw proberen over {secs} s",
+ "ai.status.ai_made": {
+  "one": "# waarde door AI ingesteld",
+  "other": "# waarden door AI ingesteld"
+ },
+ "ai.status.unverified": {
+  "one": "# AI-waarde niet gecontroleerd",
+  "other": "# AI-waarden niet gecontroleerd"
+ },
+ "ai.status.erp": {
+  "one": "# hiaat voor ERP",
+  "other": "# hiaten voor ERP"
+ },
+ "ai.status.tip.working": "De AI antwoordt of voert een stap uit. Stoppen beëindigt de beurt; er wordt niets toegepast.",
+ "ai.status.tip.waiting": "De AI heeft een vraag gesteld. Beantwoord haar om door te gaan.",
+ "ai.status.tip.draft": "Een plan wordt getoond maar niet weggeschreven. Het model verandert pas als u op Toepassen drukt.",
+ "ai.status.tip.saved": "Het project is naar schijf geschreven.",
+ "ai.status.tip.unsaved": "Er zijn wijzigingen na de laatste keer opslaan.",
+ "ai.status.tip.background": "Een achtergrondtaak loopt: een berekening, een export of een upload.",
+ "ai.status.tip.problems": "Het model heeft waarschuwingen of fouten. Open het waarschuwingenpaneel om ze te zien.",
+ "ai.status.tip.key_rejected": "De dienst accepteerde de sleutel niet. Open de sleutelinstellingen en controleer hem.",
+ "ai.status.tip.connected": "De verbinding is ingesteld en de AI kan worden gevraagd.",
+ "ai.status.tip.limit": "Het volgende bericht neemt een groot deel in van wat het model kan lezen. Maak het korter.",
+ "ai.status.tip.offline": "Het netwerk is weg. De AI verstuurt het verzoek vanzelf opnieuw.",
+ "ai.status.tip.ai_made": "De AI heeft deze parameterwaarden ingesteld.",
+ "ai.status.tip.unverified": "Niemand heeft deze AI-waarden nog gecontroleerd. Controleer ze vóór de ERP-export.",
+ "ai.status.tip.erp": "Het ERP-pakket stopt bij deze hiaten. Vul ze in of vraag de AI.",
+ "ai.status.sev.go": "Actief",
+ "ai.status.sev.attention": "Even bekijken",
+ "ai.status.sev.stop": "Gestopt",
+ "ai.status.title_working_step": "AI · stap {k} van {n}",
+ "ai.status.title_working": "AI is bezig",
+ "ai.status.title_waiting": "AI wacht op u",
+ "ai.status.auth_hint": "De dienst accepteerde de sleutel niet. Open de sleutelinstellingen of probeer het opnieuw.",
+ "ai.status.key_settings": "De sleutelinstellingen openen",
+ "ai.status.undo_tip": "Ongedaan maken: {what} · {keys}",
+ "ai.status.undo_what": {
+  "one": "# wijziging",
+  "other": "# wijzigingen"
+ },
+ "plan.hint.describe": "Het project beschrijven",
+ "plan.hint.describe.tip": "Open de AI en beschrijf wat er gebouwd moet worden"
+}

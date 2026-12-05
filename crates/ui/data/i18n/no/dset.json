@@ -87,5 +87,7 @@
  "dset.finish.concrete_sealed": "Forseglet betong",
  "dset.finish.tile_frost": "Frostbestandig flis",
  "dset.finish.plaster": "Puss",
- "dset.finish.laminate": "Laminat"
+ "dset.finish.laminate": "Laminat",
+ "dset.warn.country_scale": "Noen visninger er tegnet grovere enn {scale}, den groveste målestokken prosjektlandet vanligvis godtar: velg større papir eller del opp bygningen",
+ "dset.area.decimal": "."
 }

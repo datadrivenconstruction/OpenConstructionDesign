@@ -37,5 +37,6 @@
  "cmd.ai.limits.normal": "AI: batas standar",
  "cmd.ai.limits.normal.desc": "Kembali ke batas standar satu giliran.",
  "cmd.ai.consent.grant": "AI: izinkan pengiriman ke koneksi",
- "cmd.ai.consent.grant.desc": "Proyek ini boleh mengirim data ke koneksi aktif tanpa bertanya."
+ "cmd.ai.consent.grant.desc": "Proyek ini boleh mengirim data ke koneksi aktif tanpa bertanya.",
+ "ai.limit.name_repeat": "panggilan ditolak yang berulang"
 }

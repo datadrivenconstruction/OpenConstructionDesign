@@ -87,5 +87,7 @@
  "dset.finish.concrete_sealed": "Calcestruzzo sigillato",
  "dset.finish.tile_frost": "Piastrelle resistenti al gelo",
  "dset.finish.plaster": "Intonaco",
- "dset.finish.laminate": "Laminato"
+ "dset.finish.laminate": "Laminato",
+ "dset.warn.country_scale": "Alcune viste sono disegnate in scala più grossolana di {scale}, la scala più grossolana che il paese del progetto di norma accetta: scegli un foglio più grande o dividi l'edificio",
+ "dset.area.decimal": "."
 }

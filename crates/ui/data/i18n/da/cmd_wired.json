@@ -205,5 +205,8 @@
  "whereis.ann.region": "skraffering, udfyldt område, udfyldning, mønsterudfyldning",
  "whereis.ann.detail_line": "linje, polylinje, tegnelinje, 2D-linje",
  "whereis.ann.spot_elev": "kotemærke, højdemærke, punktkote, kotemærke",
- "whereis.app.history": "fortrydelseshistorik, journal, historikliste"
+ "whereis.app.history": "fortrydelseshistorik, journal, historikliste",
+ "cls.scope.types": "Typer i markeringen",
+ "cls.err.scope_kind": "Dette system rummer koder af den anden art (elementer eller typer). Vælg et andet systemnavn.",
+ "warn.gone": "Dette element er ikke længere i modellen."
 }

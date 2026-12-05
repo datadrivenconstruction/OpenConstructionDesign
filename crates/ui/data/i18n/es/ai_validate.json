@@ -13,5 +13,7 @@
  "ai.issue.rule_more": "No se listan {1} hallazgos de reglas más allá de los primeros {0}. Ejecute las comprobaciones en el modelo para verlos todos",
  "ai.apply.running": "Aplicando el plan: {rows} filas escritas, paso {step} de {steps}",
  "ai.apply.busy": "Se está escribiendo una aplicación: espere a que termine",
- "ai.apply.starting": "Aplicando el plan"
+ "ai.apply.starting": "Aplicando el plan",
+ "ai.issue.card_partial": "La tarjeta muestra las primeras {0} de {1} filas modificadas. Cada cambio se comprueba y se vuelve a comparar al aplicar",
+ "ai.apply.parts": "Se aplicaron {rows} filas en {parts} partes, un solo paso de deshacer"
 }

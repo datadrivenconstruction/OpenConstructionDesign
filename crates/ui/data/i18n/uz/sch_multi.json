@@ -48,5 +48,7 @@
  "schm.gone": "element yoki ustun endi mavjud emas",
  "schm.filter_after_agg": "Hisoblangan ustundagi filtr guruh funksiyalari yig'ilgandan keyin qatorlarni yashiradi; ular baribir o'sha qatorlarni hisobga oladi.",
  "schm.dup_header": "Ikki ustun \"{h}\" sarlavhasini bo'lishadi; XLSX importi ularni ajrata olmaydi va ikkalasini ham o'tkazib yuboradi.",
- "schm.ambiguous_header": "Kitob sarlavhasi \"{h}\" bir nechta ustunda ishlatilgan: o'qilmadi"
+ "schm.ambiguous_header": "Kitob sarlavhasi \"{h}\" bir nechta ustunda ishlatilgan: o'qilmadi",
+ "schm.refused": "{cat} #{id}, {col}: {why}",
+ "schm.ui.change": "{cat} #{id}, {col}: {before} -> {after}"
 }

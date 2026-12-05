@@ -1,0 +1,8 @@
+{
+ "ai_effort.depth": "사고 깊이",
+ "ai_effort.depth_tip": "모델이 답하기 전에 생각하는 시간입니다. 깊이 생각할수록 느리고 비용이 더 듭니다. 서비스가 지원하지 않으면 이 설정은 적용되지 않습니다.",
+ "ai_effort.depth.auto": "자동",
+ "ai_effort.depth.low": "낮음",
+ "ai_effort.depth.medium": "중간",
+ "ai_effort.depth.high": "높음"
+}

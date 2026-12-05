@@ -38,5 +38,6 @@
  "update_check.up.download": "Scarica {v}",
  "update_check.news.title": "Novità della {v}",
  "update_check.news.body": "Ora sei alla versione {v}. Ecco cosa è cambiato.",
- "update_check.news.done": "Ho capito"
+ "update_check.news.done": "Ho capito",
+ "update_check.up.idle.body": "Verifica se è disponibile una versione più recente. Il controllo chiede a GitHub l'ultima versione e non invia nulla su di te, il tuo sistema o il tuo progetto."
 }

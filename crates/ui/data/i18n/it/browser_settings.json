@@ -190,5 +190,10 @@
  "unit.size_kb": "{n} KB",
  "unit.size_mb": "{n} MB",
  "settings.mesh_mem_val": "{used} / {cap} MB · {n}",
- "props.type_head": "Tipo"
+ "props.type_head": "Tipo",
+ "wall_ext.label": "Lato del muro",
+ "wall_ext.exterior": "Esterno",
+ "wall_ext.interior": "Interno",
+ "wall_ext.auto": "Automatico",
+ "wall_ext.auto_is": "Automatico ({side})"
 }

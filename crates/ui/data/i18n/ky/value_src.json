@@ -40,5 +40,12 @@
  "origin.unknown": "тарыхта жок",
  "origin.held": "Кол менен түзөтүлгөн: рецептти кайра иштетүү аны өзүнчө калтырат",
  "origin.rebuilt": "Рецептти кайра иштетүү аны кайра курат; өзүнчө калтыруу үчүн кол менен түзөтүңүз",
- "origin.ai_values": "AI толтурган маанилер: {n}, текшерилбеген: {open}"
+ "origin.ai_values": "AI толтурган маанилер: {n}, текшерилбеген: {open}",
+ "value_source.badge": "булак",
+ "value_source.tip.title": "Маанинин булагы",
+ "value_source.tip.page": "{n}-бет",
+ "value_source.tip.conf": "Ишеним {p}%",
+ "value_source.tip.att": "Тиркелген документ #{id}",
+ "value_source.precise": "AI үй-бүлөлөрү: ар бир өлчөм булагын атайт",
+ "value_source.precise_hint": "AI жардамчысы ар бир өлчөм кайдан келгенин айтышы керек. Андай эмес үй-бүлө четке кагылат."
 }

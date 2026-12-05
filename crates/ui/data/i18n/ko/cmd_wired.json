@@ -205,5 +205,8 @@
  "whereis.ann.region": "해치, 채움 영역, 채우기, 패턴 채우기",
  "whereis.ann.detail_line": "선, 폴리라인, 제도선, 2D 선",
  "whereis.ann.spot_elev": "레벨 표시, 높이 표시, 스폿 레벨, 고도 표시",
- "whereis.app.history": "실행 기록, 저널, 기록 목록"
+ "whereis.app.history": "실행 기록, 저널, 기록 목록",
+ "cls.scope.types": "선택 항목의 유형",
+ "cls.err.scope_kind": "이 체계에는 다른 종류(요소 또는 유형)의 코드가 들어 있습니다. 다른 체계 이름을 선택하세요.",
+ "warn.gone": "이 요소는 더 이상 모델에 없습니다."
 }

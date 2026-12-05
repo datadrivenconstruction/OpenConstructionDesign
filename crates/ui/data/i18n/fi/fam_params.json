@@ -1,0 +1,21 @@
+{
+ "fam_params.title": "Perheen parametrit",
+ "fam_params.types": "Tyypit",
+ "fam_params.tip_type": "Tyyppiparametri: kaikki tämän tyypin esiintymät seuraavat. Aloita =-merkillä kaavaa varten, esim. = Leveys / 2 - 50 mm",
+ "fam_params.tip_instance": "Esiintymäparametri: vain tämä esiintymä. Aloita =-merkillä kaavaa varten",
+ "fam_params.show_if": "Näytä jos",
+ "fam_params.body": "Runko",
+ "fam_params.condition": "Ehto",
+ "fam_params.tip_condition": "Runko näkyy, kun ehto täyttyy, esim. Leveys > 1200 mm; tyhjä näyttää sen aina",
+ "fam_params.dim": "Mitasta parametri",
+ "fam_params.from": "Tasosta",
+ "fam_params.to": "Tasoon",
+ "fam_params.name": "Parametri",
+ "fam_params.tip_name": "Uuden pituusparametrin nimi; se alkaa mitatusta etäisyydestä, joten mikään ei liiku",
+ "fam_params.instance": "Esiintymäparametri",
+ "fam_params.make": "Tee parametri",
+ "fam_params.type": "Tyyppi",
+ "fam_params.copy": "Kopioi taulukko",
+ "fam_params.paste_hint": "Liitä solut taulukkolaskennasta: ensimmäinen rivi parametrien nimet, ensimmäinen sarake tyyppien nimet",
+ "fam_params.paste": "Käytä liitettyä taulukkoa"
+}

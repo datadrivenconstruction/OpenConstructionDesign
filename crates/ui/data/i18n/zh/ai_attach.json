@@ -40,5 +40,15 @@
  "api.cmd.attachments_read": "读取已附加文件的页面范围、表格行或图片",
  "api.cmd.underlay_trace": "根据已附加的图纸描摹生成的墙体草图",
  "ai.tool.plan_from_image": "从图片读取平面图",
- "api.cmd.plan_from_image": "根据附带的平面图图片或 PDF 页面，起草识别出的墙、门、窗和房间"
+ "api.cmd.plan_from_image": "根据附带的平面图图片或 PDF 页面，起草识别出的墙、门、窗和房间",
+ "ai.att.plan": "按平面图读取",
+ "ai.att.plan_tip": "将此文件按平面图读取：墙、门、窗和房间会生成草稿，应用前请先检查。图纸在本机读取；图片将通过一次请求发送给模型",
+ "ai.att.plan_ask": "读取平面图 {name}",
+ "ai.att.plan_done": "已从平面图读取：{walls} 面墙、{doors} 扇门、{windows} 扇窗、{rooms} 个房间。查看草稿后点击“应用”。",
+ "ai.att.plan_check": "请检查：",
+ "ai.att.plan_failed": "未能读取平面图：{why}",
+ "ai.att.plan_blind": "所选模型无法识别图片。请在设置中选择其他模型。",
+ "ai.att.plan_web": "浏览器中无法将图片读取为平面图",
+ "ai.att.plan_cut": "回答被截断",
+ "ai.att.plan_bad": "无法打开该图片"
 }

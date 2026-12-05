@@ -87,5 +87,6 @@
  "dset.finish.concrete_sealed": "সিল করা কংক্রিট",
  "dset.finish.tile_frost": "তুষার-প্রতিরোধী টাইল",
  "dset.finish.plaster": "প্লাস্টার",
- "dset.finish.laminate": "ল্যামিনেট"
+ "dset.finish.laminate": "ল্যামিনেট",
+ "dset.area.decimal": "."
 }

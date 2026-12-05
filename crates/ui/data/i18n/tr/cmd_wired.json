@@ -205,5 +205,8 @@
  "whereis.ann.region": "şrafman, dolu bölge, dolgu, desen dolgu",
  "whereis.ann.detail_line": "çizgi, polyline, taslak çizgi, 2B çizgi",
  "whereis.ann.spot_elev": "kot işareti, yükseklik işareti, nokta kotu, cephe işareti",
- "whereis.app.history": "geri al geçmişi, günlük, geçmiş listesi"
+ "whereis.app.history": "geri al geçmişi, günlük, geçmiş listesi",
+ "cls.scope.types": "Seçimin tipleri",
+ "cls.err.scope_kind": "Bu sistem diğer türün (öğeler veya tipler) kodlarını tutuyor. Başka bir sistem adı seçin.",
+ "warn.gone": "Bu öğe artık modelde yok."
 }

@@ -112,5 +112,8 @@
  "e3d.done.join": "Geometri sammanfogad",
  "e3d.done.unjoin": "Geometri skild",
  "e3d.done.cut": "Geometri skuren",
- "cmd.e3d.roof.short": "Tak 3D"
+ "cmd.e3d.roof.short": "Tak 3D",
+ "e3d.grip.mep_stretch": "Dra för att förlänga eller förkorta sträckan längs dess sista del. Ange ett tal för delens längd.",
+ "e3d.grip.mep_vertex": "Dra för att flytta punkten. Ctrl lyfter den, ett tal anger avståndet.",
+ "e3d.grip.mep_move": "Dra för att flytta hela sträckan."
 }

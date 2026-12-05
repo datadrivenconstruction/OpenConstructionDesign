@@ -78,5 +78,10 @@
  "ce.laying.conduit_wall": "U cijevi, u zidu",
  "ce.laying.clipped": "Pričvršćeno, otvoreno",
  "ce.laying.tray": "Kabelski nosač, u zraku",
- "ce.laying.ground": "U zemlji"
+ "ce.laying.ground": "U zemlji",
+ "ce.assume.tray": "Računa se kao puna kabelska polica (IEC 60364-5-52, metoda C): manje, sigurnije struje.",
+ "ce.assume.ground": "Položeno izravno u tlo (IEC 60364-5-52, metoda D2). Temperatura je ovdje temperatura tla.",
+ "ce.assume.ground3": "IEC tablice ovdje nemaju provjerenih vrijednosti za tri faze u tlu. Odaberi drugu metodu polaganja ili podijeli strujni krug.",
+ "ce.source.one": "Niska pouzdanost: neki od ovih IEC brojeva potječu samo iz jednog javnog izvora. Provjeri ih u normi.",
+ "ce.source.two": "Ovi IEC brojevi slažu se u dva javna izvora."
 }

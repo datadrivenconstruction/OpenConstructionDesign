@@ -17,5 +17,9 @@
  "mep.err.follow_blocked": "Un traseu conectat nu poate urma această modificare: nu există loc pentru ramura lui în noua poziție. Mutați aparatul mai puțin sau deconectați mai întâi traseul.",
  "mep.err.follow_slope": "Un traseu conectat are o cădere care nu poate fi păstrată în noua poziție: ar coborî sub căderea minimă a sistemului său. Mutați aparatul mai puțin pe înălțime sau deconectați mai întâi traseul.",
  "mep.err.follow_port_lost": "Un conector pe care se afla acest traseu nu mai există după modificare. Mutați mai întâi traseul sau păstrați tipul aparatului.",
- "mep.err.follow_device": "Acest traseu se termină la un conector de aparat și nu poate pleca de acolo. Mutați aparatul în schimb sau deconectați mai întâi traseul."
+ "mep.err.follow_device": "Acest traseu se termină la un conector de aparat și nu poate pleca de acolo. Mutați aparatul în schimb sau deconectați mai întâi traseul.",
+ "mep.row.length": "Lungime",
+ "mep.row.angle": "Direcția tronsonului final",
+ "mep.err.angle_bad": "Direcția nu este un unghi valid.",
+ "mep.err.angle_vertical": "Tronsonul final al acestui traseu este vertical, deci nu are direcție în plan. Mută capătul lateral cu mânerul lui."
 }

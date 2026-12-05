@@ -71,5 +71,7 @@
  "ai_modes.setup.lead": "Collega un modello una volta per chattare su questo progetto, generare un edificio e ottenere correzioni per i rilievi. Ogni modifica arriva come bozza che vedi prima che tocchi il modello.",
  "ai_modes.setup.1": "Chiedi muri, locali, livelli o parametri con parole tue",
  "ai_modes.setup.2": "Descrivi un edificio e ottieni livelli, muri, aperture, locali e una copertura",
- "ai_modes.setup.3": "Fatti spiegare ogni rilievo del controllo, con una correzione da applicare come un solo passo di annullamento"
+ "ai_modes.setup.3": "Fatti spiegare ogni rilievo del controllo, con una correzione da applicare come un solo passo di annullamento",
+ "ai_modes.setup.by_hand": "Nessun modello? Puoi anche disegnare la casa da solo, passo dopo passo.",
+ "ai_modes.setup.house": "Disegna la mia prima casa"
 }

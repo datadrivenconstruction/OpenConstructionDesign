@@ -39,5 +39,13 @@
  "steel.col.mass_kg": "Масс, кг",
  "steel.col.mark": "Тэмдэг",
  "steel.col.thickness_mm": "Зузаан, мм",
- "steel.col.area_m2": "Талбай, м²"
+ "steel.col.area_m2": "Талбай, м²",
+ "steel.type.post_cap": "Баганын малгай",
+ "steel.type.beam_bracket": "Дамны кронштейн",
+ "steel.type.half_lap": "Хагас давхцал",
+ "steel.type.mortise_tenon": "Паз ба шпиль",
+ "steel.type.dowel_seat": "Шпонкийн суудал",
+ "steel.role.screw": "Шураг",
+ "steel.role.dowel": "Шпонк",
+ "steel.role.corbel": "Консол"
 }

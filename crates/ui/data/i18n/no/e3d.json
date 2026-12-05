@@ -112,5 +112,8 @@
  "e3d.done.join": "Geometri sammenslått",
  "e3d.done.unjoin": "Geometri skilt",
  "e3d.done.cut": "Geometri skåret",
- "cmd.e3d.roof.short": "Tak 3D"
+ "cmd.e3d.roof.short": "Tak 3D",
+ "e3d.grip.mep_stretch": "Dra for å forlenge eller forkorte strekket langs siste ledd. Skriv et tall for lengden på leddet.",
+ "e3d.grip.mep_vertex": "Dra for å flytte dette punktet. Ctrl løfter det, et tall setter avstanden.",
+ "e3d.grip.mep_move": "Dra for å flytte hele strekket."
 }

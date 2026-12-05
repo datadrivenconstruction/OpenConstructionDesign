@@ -28,5 +28,6 @@
  "open_summary.cat.railing": "Ringhiere",
  "open_summary.cat.ramp": "Rampe",
  "open_summary.cat.mep_run": "Tubi, canali e cavi",
- "open_summary.cat.comp": "Componenti"
+ "open_summary.cat.comp": "Componenti",
+ "open_summary.sec.approx": "Approssimati: {n}"
 }

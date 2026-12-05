@@ -1,0 +1,18 @@
+{
+ "update_check.card.title": "Versie {v} is beschikbaar",
+ "update_check.card.nolines": "Open de releasepagina om te zien wat er nieuw is.",
+ "update_check.card.download": "Downloaden",
+ "update_check.card.download.name": "Versie {v} downloaden",
+ "update_check.card.download.tip": "Opent de releasepagina in uw browser. Deze editor downloadt en installeert niets.",
+ "update_check.card.hide": "Verbergen",
+ "update_check.card.hide.name": "De melding voor versie {v} verbergen",
+ "update_check.card.hide.tip": "Verbergt deze melding tot er een nieuwere versie uitkomt. U kunt updatecontroles uitzetten in de instellingen.",
+ "update_check.ask.title": "Op nieuwe versies controleren?",
+ "update_check.ask.body": "Bij elke start vraagt de editor GitHub, hoogstens één keer per dag, of er een nieuwere release bestaat. Het verzoek bevat geen versie-, systeem- of projectgegevens. Er wordt niets verzonden tenzij u ja zegt. U kunt dit op elk moment wijzigen in de instellingen.",
+ "update_check.ask.yes": "Ja, bij elke start controleren",
+ "update_check.ask.yes.tip": "Vraagt GitHub om de nieuwste release wanneer de editor start (hoogstens één keer per dag).",
+ "update_check.ask.no": "Nee, nooit",
+ "update_check.ask.no.tip": "Maakt nooit verbinding. Nu controleren blijft beschikbaar in de instellingen.",
+ "update_check.ask.yes.short": "Ja",
+ "update_check.ask.no.short": "Nee"
+}

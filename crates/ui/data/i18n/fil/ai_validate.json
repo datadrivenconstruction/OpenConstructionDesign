@@ -13,5 +13,7 @@
  "ai.issue.rule_more": "{1} pang resulta ng patakaran lampas sa unang {0} ang hindi nakalista. Patakbuhin ang mga check sa model para makita lahat",
  "ai.apply.running": "Inilalapat ang plano: {rows} row ang naisulat, hakbang {step} ng {steps}",
  "ai.apply.busy": "May Apply na isinusulat: hintaying matapos ito",
- "ai.apply.starting": "Inilalapat ang plano"
+ "ai.apply.starting": "Inilalapat ang plano",
+ "ai.issue.card_partial": "Inililista ng card ang unang {0} sa {1} binagong hilera. Bawat pagbabago ay sinusuri at muling ikinukumpara sa Apply",
+ "ai.apply.parts": "Na-apply ang {rows} hilera sa {parts} bahagi, isang undo step"
 }

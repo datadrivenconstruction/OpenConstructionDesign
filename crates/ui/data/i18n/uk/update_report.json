@@ -38,5 +38,6 @@
  "update_check.up.download": "Завантажити {v}",
  "update_check.news.title": "Що нового в {v}",
  "update_check.news.body": "Тепер у вас версія {v}. Ось що змінилося.",
- "update_check.news.done": "Зрозуміло"
+ "update_check.news.done": "Зрозуміло",
+ "update_check.up.idle.body": "Подивіться, чи є новіша версія. Перевірка запитує в GitHub останній випуск і нічого не надсилає про вас, вашу систему чи проєкт."
 }

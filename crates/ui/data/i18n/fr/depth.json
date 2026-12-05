@@ -18,5 +18,9 @@
  "depth.heat": "Carte de chaleur des profondeurs",
  "depth.heat.row": "Profondeur",
  "depth.settings": "Profondeur de conception de ce projet",
- "depth.settings_desc": "Profondeur de travail de l'assistant IA, D1 à D5, avec un interrupteur et une profondeur propre à chaque discipline ; enregistrée dans le fichier de projet"
+ "depth.settings_desc": "Profondeur de travail de l'assistant IA, D1 à D5, avec un interrupteur et une profondeur propre à chaque discipline ; enregistrée dans le fichier de projet",
+ "depth.disc_full.arch": "Architecture",
+ "depth.disc_full.struct": "Structure",
+ "depth.disc_full.mep": "Équipements techniques du bâtiment",
+ "depth.disc_full.doc": "Documents"
 }

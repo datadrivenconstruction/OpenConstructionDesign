@@ -37,5 +37,6 @@
  "cmd.ai.limits.normal": "KI: Standardgrenzen",
  "cmd.ai.limits.normal.desc": "Zurück zu den Standardgrenzen eines Durchgangs.",
  "cmd.ai.consent.grant": "KI: Senden an die Verbindung erlauben",
- "cmd.ai.consent.grant.desc": "Dieses Projekt darf Daten ohne Nachfrage an die aktive Verbindung senden."
+ "cmd.ai.consent.grant.desc": "Dieses Projekt darf Daten ohne Nachfrage an die aktive Verbindung senden.",
+ "ai.limit.name_repeat": "ein wiederholter abgelehnter Aufruf"
 }

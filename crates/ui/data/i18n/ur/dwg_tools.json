@@ -65,5 +65,8 @@
  "dwg_add.st.arc_bad": "تین نقاط ایک لائن پر ہیں یا دہرائے گئے ہیں: ان سے آرک نہیں بن سکتا",
  "dwg_add.st.text_added": "پرت {layer} پر متن شامل ہو گیا",
  "dwg_add.st.circle_added": "پرت {layer} پر دائرہ شامل ہو گیا",
- "dwg_add.st.arc_added": "پرت {layer} پر آرک شامل ہو گیا"
+ "dwg_add.st.arc_added": "پرت {layer} پر آرک شامل ہو گیا",
+ "dwg_add.length": "لمبائی، m",
+ "dwg_add.length_hint": "کلک",
+ "dwg_add.length_tip": "لکھی ہوئی لمبائی: ہر کلک سمت طے کرتا ہے اور اگلا نقطہ پچھلے سے ٹھیک اتنے فاصلے پر ہوتا ہے۔ خالی: نقطہ وہیں ہے جہاں آپ کلک کریں"
 }

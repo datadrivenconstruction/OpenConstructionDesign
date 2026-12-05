@@ -1,3 +1,6 @@
 {
- "cmd.mod.family_make": "إنشاء عائلة"
+ "cmd.mod.family_make": "إنشاء عائلة",
+ "fam_make.default_name": "عائلة",
+ "fam_make.nothing_selected": "لا يوجد تحديد",
+ "fam_make.made": "أُنشئت العائلة: التحديد الآن نسخة واحدة"
 }

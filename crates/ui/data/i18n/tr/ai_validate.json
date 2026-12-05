@@ -13,5 +13,7 @@
  "ai.issue.rule_more": "İlk {0} sonrasındaki {1} kural bulgusu daha listelenmiyor. Tümünü görmek için modelde denetimleri çalıştırın",
  "ai.apply.running": "Plan uygulanıyor: {rows} satır yazıldı, adım {step}/{steps}",
  "ai.apply.busy": "Bir uygulama yazılıyor: bitmesini bekleyin",
- "ai.apply.starting": "Plan uygulanıyor"
+ "ai.apply.starting": "Plan uygulanıyor",
+ "ai.issue.card_partial": "Kart, değişen {1} satırın ilk {0} tanesini listeliyor. Her değişiklik Uygula'da yeniden denetlenir ve karşılaştırılır",
+ "ai.apply.parts": "{rows} satır {parts} parça halinde uygulandı, tek geri alma adımı"
 }

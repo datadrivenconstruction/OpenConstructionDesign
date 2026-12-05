@@ -65,5 +65,8 @@
  "dwg_add.st.arc_bad": "三点共线或重复：无法过这些点作圆弧",
  "dwg_add.st.text_added": "已在图层 {layer} 上添加文字",
  "dwg_add.st.circle_added": "已在图层 {layer} 上添加圆",
- "dwg_add.st.arc_added": "已在图层 {layer} 上添加圆弧"
+ "dwg_add.st.arc_added": "已在图层 {layer} 上添加圆弧",
+ "dwg_add.length": "长度，m",
+ "dwg_add.length_hint": "点击",
+ "dwg_add.length_tip": "输入长度：每次点击确定方向，下一点与上一点的距离恰为此值。留空：点在点击处"
 }

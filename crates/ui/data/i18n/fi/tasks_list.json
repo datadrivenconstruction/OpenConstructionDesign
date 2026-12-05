@@ -1,0 +1,11 @@
+{
+ "job.title.ai": "Tekoäly työskentelee",
+ "job.stage.draft": "Rakennetaan luonnosta",
+ "sb.tasks.title": "Käynnissä nyt",
+ "sb.tasks.desc": "Näyttää kaikki käynnissä olevat tehtävät. Jokaisen voi peruuttaa siellä.",
+ "sb.tasks.stop": "Peruuta: {name}",
+ "sb.tasks.more": {
+  "one": "# tehtävä lisää on käynnissä",
+  "other": "# tehtävää lisää on käynnissä"
+ }
+}

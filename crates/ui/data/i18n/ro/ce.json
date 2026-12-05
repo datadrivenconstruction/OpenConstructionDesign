@@ -78,5 +78,10 @@
  "ce.laying.conduit_wall": "În tub, în perete",
  "ce.laying.clipped": "Fixat, aerian",
  "ce.laying.tray": "Pe jgheab pentru cabluri, în aer",
- "ce.laying.ground": "În pământ"
+ "ce.laying.ground": "În pământ",
+ "ce.assume.tray": "Socotit ca tavă plină (IEC 60364-5-52, metoda C): curenții mai mici, mai siguri.",
+ "ce.assume.ground": "Pozat direct în pământ (IEC 60364-5-52, metoda D2). Temperatura de aici este cea a solului.",
+ "ce.assume.ground3": "Tabelele IEC de aici nu au valori verificate pentru trei faze în pământ. Alege altă metodă de pozare sau împarte circuitul.",
+ "ce.source.one": "Încredere scăzută: unele dintre aceste numere IEC provin dintr-o singură sursă publică. Verifică-le în standard.",
+ "ce.source.two": "Aceste numere IEC coincid în două surse publice."
 }

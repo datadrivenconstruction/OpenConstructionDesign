@@ -48,5 +48,7 @@
  "schm.gone": "el elemento o la columna ya no existe",
  "schm.filter_after_agg": "Un filtro sobre una columna calculada oculta filas después de sumar las funciones de grupo; estas siguen contando esas filas.",
  "schm.dup_header": "Dos columnas comparten el encabezado \"{h}\"; una importación XLSX no puede distinguirlas y omite ambas.",
- "schm.ambiguous_header": "El encabezado de libro \"{h}\" lo usan varias columnas: no se lee"
+ "schm.ambiguous_header": "El encabezado de libro \"{h}\" lo usan varias columnas: no se lee",
+ "schm.refused": "{cat} #{id}, {col}: {why}",
+ "schm.ui.change": "{cat} #{id}, {col}: {before} -> {after}"
 }

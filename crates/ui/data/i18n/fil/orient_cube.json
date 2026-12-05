@@ -56,5 +56,6 @@
  "orient_cube.wp.level_plane": "Level {level}",
  "orient_cube.wp.grid": "Grid {name}",
  "orient_cube.wp.now_named": "Named plane na \"{name}\"",
- "snap.work_plane": "Work plane"
+ "snap.work_plane": "Work plane",
+ "orient_cube.menu.detail": "Level ng detalye"
 }

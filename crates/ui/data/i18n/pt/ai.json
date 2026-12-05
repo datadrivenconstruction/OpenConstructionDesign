@@ -346,5 +346,11 @@
  "ai.ask.start": "Começar, escolha por mim",
  "ai.ask.start_msg": "Comece. Escolha o que falta e diga-me o que assumiu.",
  "ai.plan.show_build": "Mostrar passo a passo",
- "ai.ask.best": "Recomendado"
+ "ai.ask.best": "Recomendado",
+ "ai.err.limit_repeat": "O modelo de IA repetiu uma chamada recusada, por isso o turno foi interrompido. Nada mais foi feito: altere o pedido ou o modelo, ou corrija o que bloqueia a chamada.",
+ "ai.export.path": "Arquivo: {path}",
+ "ai.state.no_profile.kept": "Sua pergunta foi guardada. Ela é enviada assim que o assistente de IA for conectado.",
+ "ai.tool.check_layout": "Verificando portas e circulação",
+ "ai.tool.render_sheet": "Renderizando uma folha de desenho",
+ "ai.settings.model_pick": "Escolher um modelo de IA"
 }

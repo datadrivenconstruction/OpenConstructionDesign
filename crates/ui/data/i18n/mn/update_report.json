@@ -38,5 +38,6 @@
  "update_check.up.download": "{v} татах",
  "update_check.news.title": "{v} хувилбарын шинэчлэл",
  "update_check.news.body": "Та одоо {v} хувилбар дээр байна. Юу өөрчлөгдсөнийг үзнэ үү.",
- "update_check.news.done": "Ойлголоо"
+ "update_check.news.done": "Ойлголоо",
+ "update_check.up.idle.body": "Шинэ хувилбар байгаа эсэхийг харна уу. Шалгалт GitHub-аас хамгийн сүүлийн хувилбарыг асууж, таны, системийн, төслийн талаар юу ч илгээхгүй."
 }

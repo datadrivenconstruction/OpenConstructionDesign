@@ -346,5 +346,11 @@
  "ai.ask.start": "Begin maar, kies voor mij",
  "ai.ask.start_msg": "Begin maar. Kies zelf wat nog open is en vertel wat u hebt aangenomen.",
  "ai.plan.show_build": "Stap voor stap tonen",
- "ai.ask.best": "Aanbevolen"
+ "ai.ask.best": "Aanbevolen",
+ "ai.err.limit_repeat": "Het AI-model bleef een geweigerde aanroep herhalen, dus de beurt is gestopt. Er is verder niets gedaan: wijzig het verzoek of het model, of los op wat de aanroep blokkeert.",
+ "ai.export.path": "Bestand: {path}",
+ "ai.state.no_profile.kept": "Uw vraag is bewaard. Ze wordt eenmalig verstuurd zodra de AI-assistent is verbonden.",
+ "ai.tool.check_layout": "Deuren en looproutes controleren",
+ "ai.tool.render_sheet": "Een tekenblad weergeven",
+ "ai.settings.model_pick": "Kies een AI-model"
 }

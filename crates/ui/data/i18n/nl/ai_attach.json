@@ -40,5 +40,15 @@
  "api.cmd.attachments_read": "Lees een paginabereik, tabelrijen of de afbeelding van een bijgevoegd bestand",
  "api.cmd.underlay_trace": "Concept-wanden overgetrokken uit een bijgevoegde tekening",
  "ai.tool.plan_from_image": "Plattegrond uit afbeelding lezen",
- "api.cmd.plan_from_image": "Schets wanden, deuren, ramen en ruimtes op basis van een bijgevoegde plattegrondafbeelding of pdf-pagina"
+ "api.cmd.plan_from_image": "Schets wanden, deuren, ramen en ruimtes op basis van een bijgevoegde plattegrondafbeelding of pdf-pagina",
+ "ai.att.plan": "Als plattegrond lezen",
+ "ai.att.plan_tip": "Lees dit bestand als plattegrond: wanden, deuren, ramen en ruimtes komen als concept dat u controleert vóór Toepassen. Een tekening wordt op deze computer gelezen; een afbeelding gaat in één verzoek naar het model",
+ "ai.att.plan_ask": "Lees de plattegrond {name}",
+ "ai.att.plan_done": "Uit de plattegrond gelezen: {walls} wanden, {doors} deuren, {windows} ramen, {rooms} ruimtes. Bekijk het concept en druk dan op Toepassen.",
+ "ai.att.plan_check": "Controleer het volgende:",
+ "ai.att.plan_failed": "De plattegrond is niet gelezen: {why}",
+ "ai.att.plan_blind": "Het gekozen model kan geen afbeeldingen zien. Kies een ander model in de instellingen.",
+ "ai.att.plan_web": "Een afbeelding als plattegrond lezen is niet beschikbaar in de browser",
+ "ai.att.plan_cut": "Het antwoord is afgebroken",
+ "ai.att.plan_bad": "De afbeelding kon niet worden geopend"
 }

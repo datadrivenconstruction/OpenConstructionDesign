@@ -48,5 +48,7 @@
  "schm.gone": "elemen atau kolom sudah tidak ada",
  "schm.filter_after_agg": "Filter pada kolom terhitung menyembunyikan baris setelah fungsi grup dijumlahkan; baris tersebut tetap dihitung.",
  "schm.dup_header": "Dua kolom memakai header \"{h}\" yang sama; impor XLSX tidak dapat membedakannya dan melewati keduanya.",
- "schm.ambiguous_header": "Header buku \"{h}\" dipakai oleh beberapa kolom: tidak dibaca"
+ "schm.ambiguous_header": "Header buku \"{h}\" dipakai oleh beberapa kolom: tidak dibaca",
+ "schm.refused": "{cat} #{id}, {col}: {why}",
+ "schm.ui.change": "{cat} #{id}, {col}: {before} -> {after}"
 }

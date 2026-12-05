@@ -56,5 +56,6 @@
  "orient_cube.wp.level_plane": "Taso {level}",
  "orient_cube.wp.grid": "Akseli {name}",
  "orient_cube.wp.now_named": "Nimetty taso \"{name}\"",
- "snap.work_plane": "Työtaso"
+ "snap.work_plane": "Työtaso",
+ "orient_cube.menu.detail": "Yksityiskohtataso"
 }

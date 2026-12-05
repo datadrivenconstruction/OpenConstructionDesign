@@ -28,5 +28,6 @@
  "open_summary.cat.railing": "מעקות",
  "open_summary.cat.ramp": "רמפות",
  "open_summary.cat.mep_run": "צנרת, צינורות אוורור וכבלים",
- "open_summary.cat.comp": "רכיבים"
+ "open_summary.cat.comp": "רכיבים",
+ "open_summary.sec.approx": "בקירוב: {n}"
 }

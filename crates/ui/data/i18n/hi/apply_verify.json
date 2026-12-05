@@ -12,5 +12,6 @@
  "apply_verify.kind.created": "बनाया गया",
  "apply_verify.kind.changed": "बदला गया",
  "apply_verify.kind.deleted": "हटाया गया",
- "apply_verify.card.type_row": "प्रकार {type} · {n} तत्व यह बदलाव लेंगे"
+ "apply_verify.card.type_row": "प्रकार {type} · {n} तत्व यह बदलाव लेंगे",
+ "apply_verify.diff.beyond": "ड्राफ़्ट की पहली {n} पंक्तियों के बाद का एक बदलाव लागू किए गए बदलाव से अलग है।"
 }

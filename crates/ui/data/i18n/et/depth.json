@@ -18,5 +18,9 @@
  "depth.heat": "Sügavuse soojuskaart",
  "depth.heat.row": "Sügavus",
  "depth.settings": "Selle projekti projekteerimissügavus",
- "depth.settings_desc": "Sügavus, mida tehisintellekti assistent järgib, D1 kuni D5, lüliti ja eraldi sügavus igal erialal; salvestatakse projektifaili"
+ "depth.settings_desc": "Sügavus, mida tehisintellekti assistent järgib, D1 kuni D5, lüliti ja eraldi sügavus igal erialal; salvestatakse projektifaili",
+ "depth.disc_full.arch": "Arhitektuur",
+ "depth.disc_full.struct": "Konstruktsioon",
+ "depth.disc_full.mep": "Tehnosüsteemid",
+ "depth.disc_full.doc": "Dokumendid"
 }

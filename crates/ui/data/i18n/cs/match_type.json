@@ -15,5 +15,7 @@
  "match_type.same": "Už je tento typ",
  "match_type.done": "Typ použit: {n}",
  "match_type.done_skipped": "Typ použit: {n}, přeskočeno (připnuté nebo fasádní): {skipped}",
- "match_type.failed": "Typ nezměněn: {err}"
+ "match_type.failed": "Typ nezměněn: {err}",
+ "match_type.kind.comp": "komponenta",
+ "match_type.refuse.family": "Jiná rodina: komponenta přijme jen typ své vlastní rodiny"
 }

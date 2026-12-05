@@ -112,5 +112,8 @@
  "e3d.done.join": "Geometrija spojena",
  "e3d.done.unjoin": "Geometrija razdvojena",
  "e3d.done.cut": "Geometrija izrezana",
- "cmd.e3d.roof.short": "Krov 3D"
+ "cmd.e3d.roof.short": "Krov 3D",
+ "e3d.grip.mep_stretch": "Povuci da produljiš ili skratiš trasu uz njezin zadnji krak. Utipkaj broj za duljinu kraka.",
+ "e3d.grip.mep_vertex": "Povuci da pomakneš ovu točku. Ctrl je podiže, broj postavlja udaljenost.",
+ "e3d.grip.mep_move": "Povuci da pomakneš cijelu trasu."
 }

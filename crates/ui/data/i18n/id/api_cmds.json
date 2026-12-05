@@ -80,5 +80,10 @@
  "api.cmd.route_mep": "Rencanakan jaringan berjalur dari sumber ke target",
  "api.cmd.supply_fixtures": "Rencanakan air dan limbah ke setiap fixture plambing",
  "api.cmd.power_devices": "Rencanakan sirkuit yang memasok perangkat dari panel",
- "api.cmd.panel_schedule": "Sirkuit dari panel distribusi"
+ "api.cmd.panel_schedule": "Sirkuit dari panel distribusi",
+ "api.cmd.render_sheet": "Gambar lembar gambar di luar layar",
+ "api.cmd.check_layout": "Ruang bebas pintu, keterjangkauan, dan lebar ruangan",
+ "api.cmd.history_recent": "Tampilkan langkah terbaru dari log urung",
+ "api.cmd.undo_step": "Batalkan langkah terbaru dari log urung",
+ "api.cmd.redo_step": "Kembalikan langkah yang dibatalkan"
 }

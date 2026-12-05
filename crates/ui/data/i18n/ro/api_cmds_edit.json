@@ -21,5 +21,18 @@
  "api.cmd.generate_block": "Planifică un grup de clădiri pe parcele cu reguli de amplasament comune",
  "api.cmd.measure_save": "Salvează o măsurătoare într-o vizualizare",
  "api.cmd.edit_mass": "Adaugă un pas de istoric unui volum: extrudare, schiță, înveliș, racordare, șanfren, decalare sau divizare",
- "api.cmd.mass_to_family": "Creează o familie de componente dintr-o cronologie de volum"
+ "api.cmd.mass_to_family": "Creează o familie de componente dintr-o cronologie de volum",
+ "api.cmd.trim_lines": "Taie două linii la colțul lor",
+ "api.cmd.extend_line": "Prelungește o linie până la o limită",
+ "api.cmd.align_line": "Aliniază o linie cu o altă linie",
+ "api.cmd.set_value_source": "Înregistrează de unde provine o valoare",
+ "api.cmd.author_scene": "Construiește dintr-un pas o scenă descrisă cu niveluri, încăperi, goluri, planșee, acoperișuri și structură",
+ "api.cmd.create_room": "Creează dintr-un pas o încăpere cu pereții, pardoseala, ușile și ferestrele ei",
+ "api.cmd.make_family": "Creează o familie de componente din țintă; ținta devine o instanță",
+ "api.cmd.elem_describe": "Listează toți parametrii unui element cu tip, unitate și valoare",
+ "api.cmd.elem_set": "Setează un parametru al unui element",
+ "api.cmd.elem_set_type": "Dă unui element alt tip sau o copie a tipului său",
+ "api.cmd.mate_connectors": "Îmbină două componente la conectorii lor, mutând-o pe a doua",
+ "api.cmd.suggest_connections": "Îmbinări tipizate pentru elemente din orice material, cu familia și motivul",
+ "api.cmd.check_connections": "Constatări despre distanțe, margini și coliziuni ale îmbinărilor, cu indicii de remediere"
 }

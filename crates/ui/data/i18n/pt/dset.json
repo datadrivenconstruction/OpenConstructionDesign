@@ -87,5 +87,7 @@
  "dset.finish.concrete_sealed": "Betão selado",
  "dset.finish.tile_frost": "Ladrilho resistente ao gelo",
  "dset.finish.plaster": "Reboco",
- "dset.finish.laminate": "Laminado"
+ "dset.finish.laminate": "Laminado",
+ "dset.warn.country_scale": "Algumas vistas são desenhadas em escala mais grossa que {scale}, a escala mais grossa que o país do projeto costuma aceitar: escolha um papel maior ou divida o edifício",
+ "dset.area.decimal": "."
 }

@@ -37,5 +37,6 @@
  "cmd.ai.limits.normal": "AI: 기본 한도",
  "cmd.ai.limits.normal.desc": "턴의 기본 한도로 되돌립니다.",
  "cmd.ai.consent.grant": "AI: 연결로 보내기 허용",
- "cmd.ai.consent.grant.desc": "이 프로젝트는 묻지 않고 활성 연결로 데이터를 보낼 수 있습니다."
+ "cmd.ai.consent.grant.desc": "이 프로젝트는 묻지 않고 활성 연결로 데이터를 보낼 수 있습니다.",
+ "ai.limit.name_repeat": "거부된 호출의 반복"
 }

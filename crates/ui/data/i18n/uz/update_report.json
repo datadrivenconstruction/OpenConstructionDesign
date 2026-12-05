@@ -38,5 +38,6 @@
  "update_check.up.download": "{v} ni yuklab olish",
  "update_check.news.title": "{v} da yangiliklar",
  "update_check.news.body": "Siz endi {v} versiyasidasiz. Mana nima o'zgardi.",
- "update_check.news.done": "Tushunarli"
+ "update_check.news.done": "Tushunarli",
+ "update_check.up.idle.body": "Yangiroq versiya mavjudligini ko'ring. Tekshiruv GitHub dan so'nggi relizni so'raydi va siz, tizimingiz yoki loyihangiz haqida hech narsa yubormaydi."
 }

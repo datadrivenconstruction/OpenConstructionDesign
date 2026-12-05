@@ -56,5 +56,6 @@
  "orient_cube.wp.level_plane": "لیول {level}",
  "orient_cube.wp.grid": "گرڈ {name}",
  "orient_cube.wp.now_named": "نامزد پلین \"{name}\"",
- "snap.work_plane": "ورک پلین"
+ "snap.work_plane": "ورک پلین",
+ "orient_cube.menu.detail": "تفصیل کی سطح"
 }

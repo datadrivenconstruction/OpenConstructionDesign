@@ -1,0 +1,6 @@
+{
+ "fam_type.not_kind": "tip nije tip vrata ili prozora za ovaj otvor",
+ "fam_type.pick": "Tip",
+ "fam_type.pick_tip": "Tip vrata ili prozora učitanih obitelji: sljedeći postavljeni otvor ga preuzima",
+ "fam_type.props_tip": "Tip odabranog otvora: njegova veličina i prorez u zidu slijede tip"
+}

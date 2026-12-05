@@ -12,5 +12,6 @@
  "apply_verify.kind.created": "đã tạo",
  "apply_verify.kind.changed": "đã đổi",
  "apply_verify.kind.deleted": "đã xóa",
- "apply_verify.card.type_row": "Loại {type} · {n} cấu kiện nhận thay đổi"
+ "apply_verify.card.type_row": "Loại {type} · {n} cấu kiện nhận thay đổi",
+ "apply_verify.diff.beyond": "Một thay đổi sau {n} hàng đầu của bản nháp khác với những gì đã áp dụng."
 }

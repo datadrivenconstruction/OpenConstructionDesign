@@ -410,5 +410,9 @@
  "norm_rule.za.riser": "גובה מדרגה במדרגות משותפות לכל היותר 0.2 m",
  "norm_rule.za.step": "אין נוסחת צעד: גובה ועומק מדרגה מוגבלים בנפרד.",
  "norm_rule.za.sw": "רוחב גרם מדרגות משותפות לפחות 1.0 m",
- "norm_rule.za.tread": "עומק מדרגה במדרגות משותפות לפחות 0.25 m"
+ "norm_rule.za.tread": "עומק מדרגה במדרגות משותפות לפחות 0.25 m",
+ "norm_rule.ca.stair.riser_min": "אנך מדרגה לפחות 125 מ״מ",
+ "norm_rule.us.door.height": "גובה פנוי של דלת לפחות 80 in (2.032 מ׳)",
+ "norm_rule.us.stair.headroom": "גובה מעבר במדרגות לפחות 80 in (2.032 מ׳)",
+ "norm_rule.us.stair.riser_min": "אנך מדרגה לפחות 4 in (0.102 מ׳)"
 }

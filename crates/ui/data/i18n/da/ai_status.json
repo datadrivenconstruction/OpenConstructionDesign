@@ -1,0 +1,59 @@
+{
+ "ai.status.working": "AI arbejder · {secs} s",
+ "ai.status.working_step": "AI arbejder · trin {k} af {n} · {secs} s",
+ "ai.status.waiting": "Venter på dig",
+ "ai.status.draft": "Udkast",
+ "ai.status.saved": "Gemt",
+ "ai.status.unsaved": "Ikke gemt",
+ "ai.status.background": "Baggrund: {name}",
+ "ai.status.background_pct": "Baggrund: {name} · {pct}%",
+ "ai.status.problems": {
+  "one": "# problem",
+  "other": "# problemer"
+ },
+ "ai.status.key_rejected": "Nøglen blev ikke accepteret",
+ "ai.status.connected": "Forbundet · {where}",
+ "ai.status.limit": "Grænse: {pct}% af anmodningen",
+ "ai.status.offline": "Ingen forbindelse · prøver igen om {secs} s",
+ "ai.status.ai_made": {
+  "one": "# værdi sat af AI",
+  "other": "# værdier sat af AI"
+ },
+ "ai.status.unverified": {
+  "one": "# AI-værdi ikke kontrolleret",
+  "other": "# AI-værdier ikke kontrolleret"
+ },
+ "ai.status.erp": {
+  "one": "# mangel til ERP",
+  "other": "# mangler til ERP"
+ },
+ "ai.status.tip.working": "AI svarer eller kører et trin. Stop afslutter turen; intet anvendes.",
+ "ai.status.tip.waiting": "AI stillede et spørgsmål. Besvar det for at fortsætte.",
+ "ai.status.tip.draft": "En plan vises, men er ikke skrevet. Modellen ændres først, når du trykker på Anvend.",
+ "ai.status.tip.saved": "Projektet er skrevet til disk.",
+ "ai.status.tip.unsaved": "Der er ændringer efter sidste gem.",
+ "ai.status.tip.background": "En baggrundsopgave kører: en beregning, en eksport eller en upload.",
+ "ai.status.tip.problems": "Modellen har advarsler eller fejl. Åbn advarselspanelet for at se dem.",
+ "ai.status.tip.key_rejected": "Tjenesten accepterede ikke nøglen. Åbn nøgleindstillingerne, og kontrollér den.",
+ "ai.status.tip.connected": "Forbindelsen er oprettet, og AI kan spørges.",
+ "ai.status.tip.limit": "Den næste besked fylder meget af det, modellen kan læse. Gør den kortere.",
+ "ai.status.tip.offline": "Netværket er væk. AI sender anmodningen igen af sig selv.",
+ "ai.status.tip.ai_made": "AI satte disse parameterværdier.",
+ "ai.status.tip.unverified": "Ingen har kontrolleret disse AI-værdier endnu. Kontrollér dem før ERP-eksporten.",
+ "ai.status.tip.erp": "ERP-pakken stopper ved disse mangler. Udfyld dem, eller spørg AI.",
+ "ai.status.sev.go": "Kører",
+ "ai.status.sev.attention": "Kræver et kig",
+ "ai.status.sev.stop": "Stoppet",
+ "ai.status.title_working_step": "AI · trin {k} af {n}",
+ "ai.status.title_working": "AI arbejder",
+ "ai.status.title_waiting": "AI venter på dig",
+ "ai.status.auth_hint": "Tjenesten accepterede ikke nøglen. Åbn nøgleindstillingerne, eller prøv igen.",
+ "ai.status.key_settings": "Åbn nøgleindstillinger",
+ "ai.status.undo_tip": "Fortryd: {what} · {keys}",
+ "ai.status.undo_what": {
+  "one": "# ændring",
+  "other": "# ændringer"
+ },
+ "plan.hint.describe": "Beskriv projektet",
+ "plan.hint.describe.tip": "Åbn AI, og beskriv, hvad der skal bygges"
+}

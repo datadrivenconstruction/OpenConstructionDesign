@@ -1,0 +1,30 @@
+{
+ "ai.card.collapse": "Recolher o assistente de IA",
+ "ai.card.expand": "Abrir o assistente de IA",
+ "ai.card.pin": "Fixar na lateral",
+ "ai.card.unpin": "Desafixar e flutuar sobre o desenho",
+ "ai.card.menu": "Posição do cartão",
+ "ai.card.left": "Mover para a esquerda",
+ "ai.card.right": "Mover para a direita",
+ "ai.card.reset": "Redefinir posição e tamanho",
+ "ai.card.pill": "Passo {k} de {n} · {name}",
+ "ai.card.pill_wait": "Aguardando o modelo",
+ "ai.card.unread": {
+  "one": "# nova mensagem",
+  "other": "# novas mensagens"
+ },
+ "ai.card.error": "Algo falhou: abra o assistente de IA para ver o quê",
+ "ai.card.jump": "Ir para o mais recente",
+ "ai.card.jump_new": {
+  "one": "# nova",
+  "other": "# novas"
+ },
+ "ai.card.tag": "Trazer este elemento para a vista",
+ "ai.card.tag_many": "Elementos ocultos: {n}. Abrir a lista",
+ "ai.card.tag_row": "Elemento {n}",
+ "ai.card.new": "Nova conversa",
+ "ai.card.previous": "Conversa anterior",
+ "ai.card.leave": "Isso interrompe a resposta em andamento e descarta o rascunho em espera. A conversa em si é mantida.",
+ "ai.card.leave_yes": "Continuar",
+ "ai.card.leave_no": "Ficar aqui"
+}

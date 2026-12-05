@@ -71,5 +71,7 @@
  "ai_modes.setup.lead": "Ühenda mudel üks kord, et vestelda selle projekti üle, genereerida hoone ja saada parandusi kontrollide leidudele. Iga muudatus tuleb mustandina, mida näed enne, kui see mudelit puudutab.",
  "ai_modes.setup.1": "Küsi seinu, ruume, tasemeid või parameetreid oma sõnadega",
  "ai_modes.setup.2": "Kirjelda hoonet ja saa tasemed, seinad, avad, ruumid ja katus",
- "ai_modes.setup.3": "Saa iga kontrolli leid selgitatuna koos parandusega, mille rakendad ühe tagasivõtu sammuna"
+ "ai_modes.setup.3": "Saa iga kontrolli leid selgitatuna koos parandusega, mille rakendad ühe tagasivõtu sammuna",
+ "ai_modes.setup.by_hand": "Mudelit pole? Maja võid ka ise joonistada, samm-sammult.",
+ "ai_modes.setup.house": "Joonista minu esimene maja"
 }

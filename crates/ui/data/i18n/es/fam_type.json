@@ -1,0 +1,6 @@
+{
+ "fam_type.not_kind": "el tipo no es un tipo de puerta o ventana de este hueco",
+ "fam_type.pick": "Tipo",
+ "fam_type.pick_tip": "Tipo de puerta o ventana de las familias cargadas: el próximo hueco colocado lo toma",
+ "fam_type.props_tip": "Tipo del hueco seleccionado: su tamaño y el corte del muro siguen al tipo"
+}

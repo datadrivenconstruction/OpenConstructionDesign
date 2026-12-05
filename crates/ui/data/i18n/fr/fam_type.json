@@ -1,0 +1,6 @@
+{
+ "fam_type.not_kind": "le type n’est pas un type de porte ou de fenêtre pour cette ouverture",
+ "fam_type.pick": "Type",
+ "fam_type.pick_tip": "Type de porte ou de fenêtre des familles chargées : la prochaine ouverture posée le prend",
+ "fam_type.props_tip": "Type de l’ouverture sélectionnée : sa taille et la découpe du mur suivent le type"
+}

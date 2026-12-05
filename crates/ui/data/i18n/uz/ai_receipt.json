@@ -23,5 +23,10 @@
  "ai.receipt.promote_failed": "Oilani ishchi qilib bo'lmadi",
  "cmd.ai.receipt_undo": "Oxirgi AI rejasini bekor qilish",
  "ai.receipt.play": "Qurilishni ijro etish",
- "ai.receipt.play.tip": "Bu qo'llanish qanday qurilayotganini ko'ring, kamera kuzatadi"
+ "ai.receipt.play.tip": "Bu qo'llanish qanday qurilayotganini ko'ring, kamera kuzatadi",
+ "ai.receipt.keep_family": "Yangi oila: {name}",
+ "ai.receipt.keep": "Kutubxonamda saqlash",
+ "ai.receipt.keep.tip": "Bu oilani kutubxona jildingizga saqlaydi, keyingi loyihada faqat uning raqamlarini belgilash kifoya bo'ladi",
+ "ai.receipt.kept": "Oila kutubxonangizda",
+ "ai.receipt.keep_failed": "Oila saqlanmadi: {why}"
 }

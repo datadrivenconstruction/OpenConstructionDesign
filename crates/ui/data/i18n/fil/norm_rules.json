@@ -410,5 +410,9 @@
  "norm_rule.za.riser": "Taas ng riser ng karaniwang hagdan hindi hihigit sa 0.2 m",
  "norm_rule.za.step": "Walang formula ng hakbang: hiwalay na nililimitahan ang riser at tapakan.",
  "norm_rule.za.sw": "Lapad ng flight ng karaniwang hagdan hindi bababa sa 1.0 m",
- "norm_rule.za.tread": "Lalim ng tapakan ng karaniwang hagdan hindi bababa sa 0.25 m"
+ "norm_rule.za.tread": "Lalim ng tapakan ng karaniwang hagdan hindi bababa sa 0.25 m",
+ "norm_rule.ca.stair.riser_min": "Riser ng hagdan na hindi bababa sa 125 mm",
+ "norm_rule.us.door.height": "Malinaw na taas ng pinto na hindi bababa sa 80 in (2.032 m)",
+ "norm_rule.us.stair.headroom": "Headroom ng hagdan na hindi bababa sa 80 in (2.032 m)",
+ "norm_rule.us.stair.riser_min": "Riser ng hagdan na hindi bababa sa 4 in (0.102 m)"
 }

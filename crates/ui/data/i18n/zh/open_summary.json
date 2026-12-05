@@ -28,5 +28,6 @@
  "open_summary.cat.railing": "栏杆",
  "open_summary.cat.ramp": "坡道",
  "open_summary.cat.mep_run": "管道、风管和线缆",
- "open_summary.cat.comp": "构件"
+ "open_summary.cat.comp": "构件",
+ "open_summary.sec.approx": "近似值：{n}"
 }

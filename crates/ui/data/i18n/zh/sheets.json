@@ -28,5 +28,6 @@
  "sheets.err.cut": "剖切高度必须是有限数字",
  "sheets.err.position": "图纸上的位置必须是有限数字",
  "sheets.err.crop": "裁剪必须是非空矩形",
- "sheets.err.single_view": "视口必须只显示一个视图"
+ "sheets.err.single_view": "视口必须只显示一个视图",
+ "sheets.new.empty_hint": "新图纸为空：视图由您自行放置。或一次生成所有图纸，含平面、剖面和视图。"
 }

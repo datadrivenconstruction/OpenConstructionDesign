@@ -78,5 +78,10 @@
  "ce.laying.conduit_wall": "En fourreau, encastré dans le mur",
  "ce.laying.clipped": "Fixé par collier, apparent",
  "ce.laying.tray": "Sur chemin de câbles, à l'air libre",
- "ce.laying.ground": "Enterré"
+ "ce.laying.ground": "Enterré",
+ "ce.assume.tray": "Compté comme un chemin de câbles plein (IEC 60364-5-52, méthode C) : les courants les plus faibles, donc les plus sûrs.",
+ "ce.assume.ground": "Posé directement dans le sol (IEC 60364-5-52, méthode D2). La température ici est celle du sol.",
+ "ce.assume.ground3": "Les tableaux IEC n’ont ici aucune valeur vérifiée pour trois phases dans le sol. Choisissez un autre mode de pose ou scindez le circuit.",
+ "ce.source.one": "Confiance faible : certaines de ces valeurs IEC proviennent d’une seule source publique. Vérifiez-les dans la norme.",
+ "ce.source.two": "Ces valeurs IEC concordent dans deux sources publiques."
 }

@@ -346,5 +346,11 @@
  "ai.ask.start": "Kezdje el, válasszon helyettem",
  "ai.ask.start_msg": "Kezdje el. Döntse el a nyitott kérdéseket, és mondja el, mit feltételezett.",
  "ai.plan.show_build": "Lépésenként mutat",
- "ai.ask.best": "Ajánlott"
+ "ai.ask.best": "Ajánlott",
+ "ai.err.limit_repeat": "Az AI-modell újra és újra egy elutasított hívást ismételt, ezért a kör leállt. Több nem történt: módosítsa a kérést vagy a modellt, vagy hárítsa el, ami a hívást akadályozza.",
+ "ai.export.path": "Fájl: {path}",
+ "ai.state.no_profile.kept": "A kérdése megmaradt. Az AI-asszisztens csatlakozása után elküldjük.",
+ "ai.tool.check_layout": "Ajtók és közlekedési utak ellenőrzése",
+ "ai.tool.render_sheet": "Rajzlap megjelenítése",
+ "ai.settings.model_pick": "AI-modell kiválasztása"
 }

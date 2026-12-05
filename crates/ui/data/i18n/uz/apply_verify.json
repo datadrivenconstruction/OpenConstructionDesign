@@ -12,5 +12,6 @@
  "apply_verify.kind.created": "yaratildi",
  "apply_verify.kind.changed": "o'zgartirildi",
  "apply_verify.kind.deleted": "o'chirildi",
- "apply_verify.card.type_row": "{type} tur · {n} element o'zgarishni oladi"
+ "apply_verify.card.type_row": "{type} tur · {n} element o'zgarishni oladi",
+ "apply_verify.diff.beyond": "Qoralamaning birinchi {n} qatoridan keyingi bitta o'zgarish qo'llanganidan farq qiladi."
 }

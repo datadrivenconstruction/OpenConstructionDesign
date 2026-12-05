@@ -1,0 +1,13 @@
+{
+ "clip.why.nothing": "Nu s-a lipit nimic",
+ "clip.why.no_level": "Grilele și planurile de referință nu au nivel: trec deja prin fiecare etaj",
+ "clip.why.rooms": "O zonă este o listă de încăperi: copiază încăperile ei împreună cu ea",
+ "clip.why.height": "Înălțimea terenului nu este cunoscută: copiază-l din nou",
+ "clip.why.rebar": "Barele trăiesc în gazda lor: copiază gazda cu ele sau mută barele cu Altă gazdă…",
+ "clip.why.axis": "O axă analitică urmează elementul ei: copiază elementul",
+ "clip.why.host": "Trăiește în gazda sa: copiază gazda împreună cu el",
+ "clip.why.opening": "Nu există perete, planșeu sau tavan pentru el pe acel nivel: copiază gazda împreună cu el",
+ "clip.why.view": "O adnotare a unei secțiuni sau a unei planșe rămâne în vederea ei",
+ "clip.why.refs": "O cotă are nevoie de elementele pe care le măsoară: copiază-le împreună cu ea",
+ "clip.why.same_level": "Elementele sunt deja pe acest nivel: alege altul"
+}

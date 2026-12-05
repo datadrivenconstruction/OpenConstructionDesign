@@ -56,5 +56,6 @@
  "orient_cube.wp.level_plane": "מפלס {level}",
  "orient_cube.wp.grid": "רשת {name}",
  "orient_cube.wp.now_named": "מישור בשם “{name}”",
- "snap.work_plane": "מישור עבודה"
+ "snap.work_plane": "מישור עבודה",
+ "orient_cube.menu.detail": "רמת פירוט"
 }

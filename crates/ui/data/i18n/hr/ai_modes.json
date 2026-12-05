@@ -71,5 +71,7 @@
  "ai_modes.setup.lead": "Poveži model jednom da razgovaraš o ovom projektu, izradiš zgradu i dobiješ ispravke nalaza provjere. Svaka promjena dolazi kao nacrt koji vidiš prije nego dotakne model.",
  "ai_modes.setup.1": "Traži zidove, prostorije, razine ili parametre svojim riječima",
  "ai_modes.setup.2": "Opiši zgradu i dobij razine, zidove, otvore, prostorije i krov",
- "ai_modes.setup.3": "Dobij objašnjenje svakog nalaza provjere, s ispravkom koju primijeniš kao jedan korak poništavanja"
+ "ai_modes.setup.3": "Dobij objašnjenje svakog nalaza provjere, s ispravkom koju primijeniš kao jedan korak poništavanja",
+ "ai_modes.setup.by_hand": "Nemaš model? Kuću možeš nacrtati i sam, korak po korak.",
+ "ai_modes.setup.house": "Nacrtaj moju prvu kuću"
 }

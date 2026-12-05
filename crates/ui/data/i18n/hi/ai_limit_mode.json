@@ -37,5 +37,6 @@
  "cmd.ai.limits.normal": "एआई: मानक सीमाएँ",
  "cmd.ai.limits.normal.desc": "दौर की मानक सीमाओं पर वापसी।",
  "cmd.ai.consent.grant": "एआई: कनेक्शन पर भेजने दें",
- "cmd.ai.consent.grant.desc": "यह प्रोजेक्ट बिना पूछे सक्रिय कनेक्शन पर डेटा भेज सकता है।"
+ "cmd.ai.consent.grant.desc": "यह प्रोजेक्ट बिना पूछे सक्रिय कनेक्शन पर डेटा भेज सकता है।",
+ "ai.limit.name_repeat": "एक बार-बार दोहराई गई नकारी हुई कॉल"
 }

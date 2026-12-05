@@ -56,5 +56,6 @@
  "orient_cube.wp.level_plane": "标高 {level}",
  "orient_cube.wp.grid": "轴网 {name}",
  "orient_cube.wp.now_named": "命名平面“{name}”",
- "snap.work_plane": "工作平面"
+ "snap.work_plane": "工作平面",
+ "orient_cube.menu.detail": "详细程度"
 }

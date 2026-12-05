@@ -190,5 +190,10 @@
  "unit.size_kb": "{n} КБ",
  "unit.size_mb": "{n} МБ",
  "settings.mesh_mem_val": "{used} / {cap} МБ · {n}",
- "props.type_head": "Түрі"
+ "props.type_head": "Түрі",
+ "wall_ext.label": "Қабырға жағы",
+ "wall_ext.exterior": "Сыртқы",
+ "wall_ext.interior": "Ішкі",
+ "wall_ext.auto": "Автоматты",
+ "wall_ext.auto_is": "Автоматты ({side})"
 }

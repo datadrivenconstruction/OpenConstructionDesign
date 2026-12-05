@@ -18,5 +18,9 @@
  "depth.heat": "Djupvärmekarta",
  "depth.heat.row": "Djup",
  "depth.settings": "Projekteringsdjup för detta projekt",
- "depth.settings_desc": "Djupet som AI-assistenten arbetar mot, D1 till D5, med en brytare och eget djup per disciplin; sparas i projektfilen"
+ "depth.settings_desc": "Djupet som AI-assistenten arbetar mot, D1 till D5, med en brytare och eget djup per disciplin; sparas i projektfilen",
+ "depth.disc_full.arch": "Arkitektur",
+ "depth.disc_full.struct": "Konstruktion",
+ "depth.disc_full.mep": "Byggnadsinstallationer",
+ "depth.disc_full.doc": "Dokument"
 }

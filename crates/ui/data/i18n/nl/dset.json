@@ -87,5 +87,7 @@
  "dset.finish.concrete_sealed": "Verzegeld beton",
  "dset.finish.tile_frost": "Vorstbestendige tegel",
  "dset.finish.plaster": "Stucwerk",
- "dset.finish.laminate": "Laminaat"
+ "dset.finish.laminate": "Laminaat",
+ "dset.warn.country_scale": "Sommige weergaven zijn grover getekend dan {scale}, de grofste schaal die het projectland doorgaans aanvaardt: kies een groter papier of splits het gebouw",
+ "dset.area.decimal": "."
 }

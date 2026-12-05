@@ -87,5 +87,7 @@
  "dset.finish.concrete_sealed": "Béton ciré",
  "dset.finish.tile_frost": "Carrelage résistant au gel",
  "dset.finish.plaster": "Enduit",
- "dset.finish.laminate": "Stratifié"
+ "dset.finish.laminate": "Stratifié",
+ "dset.warn.country_scale": "Certaines vues sont dessinées à une échelle plus grossière que {scale}, la plus grossière que le pays du projet accepte en général : choisissez un papier plus grand ou scindez le bâtiment",
+ "dset.area.decimal": "."
 }

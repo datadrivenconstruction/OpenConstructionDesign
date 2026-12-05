@@ -38,5 +38,6 @@
  "update_check.up.download": "دریافت {v}",
  "update_check.news.title": "تازه‌های {v}",
  "update_check.news.body": "اکنون روی نسخهٔ {v} هستید. تغییرات این است.",
- "update_check.news.done": "متوجه شدم"
+ "update_check.news.done": "متوجه شدم",
+ "update_check.up.idle.body": "ببینید نسخهٔ جدیدتری در دسترس هست یا نه. بررسی از GitHub آخرین انتشار را می‌پرسد و چیزی دربارهٔ شما، سیستم یا پروژه‌تان نمی‌فرستد."
 }

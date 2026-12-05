@@ -49,5 +49,7 @@
  "data_export.dwgpick.box_rings": "منتخب بنیادی عناصر: {n}، بند کنٹورز: {rings}",
  "data_export.dwgpick.layer": "لیئر {layer}: منتخب بنیادی عناصر {n}",
  "data_export.info.doc_lang_ui": "انٹرفیس کے مطابق",
- "data_export.info.doc_lang": "ڈرائنگ کی زبان"
+ "data_export.info.doc_lang": "ڈرائنگ کی زبان",
+ "data_export.web.saved": "ڈاؤن لوڈ ہو گئی: {file}",
+ "data_export.web.desktop": "براؤزر میں ابھی دستیاب نہیں: ڈیسک ٹاپ پروگرام استعمال کریں"
 }
