@@ -10,5 +10,7 @@
  "click.join.butt": "Na styk",
  "click.join.miter": "Na ukos",
  "click.join.square": "Prostokątnie",
- "click.join.none": "Niepołączone"
+ "click.join.none": "Niepołączone",
+ "wall_top.offset": "Odsunięcie góry",
+ "wall_top.offset_tip": "Wysokość góry nad poziomem; ujemna kończy się pod nim. Jeden krok cofania."
 }

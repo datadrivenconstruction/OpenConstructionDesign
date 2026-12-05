@@ -10,5 +10,7 @@
  "click.join.butt": "Stød",
  "click.join.miter": "Geringe",
  "click.join.square": "Ret",
- "click.join.none": "Ikke samlet"
+ "click.join.none": "Ikke samlet",
+ "wall_top.offset": "Topforskydning",
+ "wall_top.offset_tip": "Toppens højde over niveauet; negativ slutter under det. Ét fortryd-trin."
 }

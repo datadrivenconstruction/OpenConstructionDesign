@@ -10,5 +10,7 @@
  "click.join.butt": "Alın",
  "click.join.miter": "Gönye",
  "click.join.square": "Dik",
- "click.join.none": "Birleşik değil"
+ "click.join.none": "Birleşik değil",
+ "wall_top.offset": "Üst ötelemesi",
+ "wall_top.offset_tip": "Üstün kendi katının üzerindeki yüksekliği; negatif değer altında biter. Tek geri alma adımı."
 }

@@ -10,5 +10,7 @@
  "click.join.butt": "Встык",
  "click.join.miter": "На ус",
  "click.join.square": "Под прямым углом",
- "click.join.none": "Без соединения"
+ "click.join.none": "Без соединения",
+ "wall_top.offset": "Смещение верха",
+ "wall_top.offset_tip": "Высота верха над уровнем; отрицательное заканчивается ниже него. Один шаг отмены."
 }
