@@ -57,7 +57,7 @@ fn a_file_with_a_gas_coloured_water_system_gets_the_gas_kind_once() {
         let id = m.mep_systems().unwrap()[0].id;
         let rgb: i64 = 0xF5 << 16 | 0xE6 << 8 | 0x4B;
         m.sql().execute("UPDATE mep_system SET color=?1 WHERE id=?2", [rgb, id]).unwrap();
-        m.sql().execute_batch("UPDATE meta SET value=1 WHERE key='schema_version';").unwrap();
+        m.sql().execute_batch("UPDATE meta SET value=2 WHERE key='schema_version';").unwrap();
     }
     let m = Model::open(&p).unwrap();
     let k: Vec<(String, SystemKind)> = m.mep_systems().unwrap().into_iter().map(|s| (s.name, s.kind)).collect();

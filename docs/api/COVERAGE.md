@@ -3,11 +3,11 @@
 Generated from `crates/ai/data/ui_coverage.tsv` by `crates/ai/tests/ui_coverage.rs`;
 edit the table, then run that test with `DDC_BLESS_COVERAGE=1`.
 
-580 commands: 131 with an API tool, 318 UI-only, 131 model edits without an API form yet.
+581 commands: 132 with an API tool, 318 UI-only, 131 model edits without an API form yet.
 
 | Kind | Meaning | Commands |
 |---|---|---|
-| api | an API tool does the same | 131 |
+| api | an API tool does the same | 132 |
 | view | UI-only: changes the view or the display, not the model | 109 |
 | nav | UI-only: moves around the project: views, levels, tabs | 36 |
 | dialog | UI-only: opens a window; its edits are their own commands | 85 |
@@ -291,6 +291,7 @@ edit the table, then run that test with `DDC_BLESS_COVERAGE=1`.
 | `mep.fixture` | gap | `m.mep_place` | place fixture on run |
 | `mep.light` | gap | `m.mep_place` | place light on run |
 | `mep.pipe` | api | `create_elements:mep` | draw pipe run |
+| `mep.room_loads` | api | `room_loads` | room heating and cooling loads as room parameters |
 | `mep.route` | api | `route_mep` | auto-route MEP network with sizing and variants |
 | `mep.system` | dialog |  | system manager window |
 | `mep.terminal` | api | `place_fixtures` | place air terminal or device with connectors |
