@@ -51,6 +51,7 @@ pub mod safe_file;
 pub mod bigfile;
 pub mod boundary_link_ui;
 pub mod clip_tools;
+pub mod click_edit;
 pub mod keep_clear;
 pub mod family_inplace;
 pub mod family_part_ask;
