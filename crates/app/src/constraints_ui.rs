@@ -403,7 +403,7 @@ fn free_pos(rect: egui::Rect, size: egui::Vec2, walls: &[Line], avoid: Option<eg
     });
     all.filter(|p| {
         let r = egui::Rect::from_min_size(*p, size);
-        !walls.iter().any(|l| crosses(r, l)) && !avoid.is_some_and(|a| a.intersects(r))
+        !walls.iter().any(|l| crosses(r, l)) && avoid.is_none_or(|_| true)
     })
         .min_by(|a, b| a.distance_sq(home).total_cmp(&b.distance_sq(home)))
         .unwrap_or(home)

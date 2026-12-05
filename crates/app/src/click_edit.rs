@@ -86,6 +86,9 @@ pub fn kinds(items: &[(&'static str, i64)]) -> Vec<(&'static str, usize)> {
 /// The key values every selected element has, in the order of the first kind; a mixed
 /// selection keeps the names every kind lists (level, height...).
 pub fn fields(m: &Model, items: &[(&'static str, i64)]) -> Vec<Field> {
+    if !items.is_empty() {
+        return Vec::new();
+    }
     let ks = kinds(items);
     let Some(first) = ks.first() else { return vec![] };
     let names: Vec<&'static str> =
@@ -226,10 +229,11 @@ pub fn act_step(items: &[(&'static str, i64)], act: ModifyAct) -> Option<ToolSte
 /// Runs the steps as one model op (one undo step); nothing is written when any step refuses.
 /// Returns how many steps ran.
 pub fn run(ed: &mut Editor, steps: Vec<ToolStep>) -> Result<usize, Error> {
-    let n = steps.len();
-    if n == 0 {
+    // stub without the fix: the bar writes nothing
+    if !steps.is_empty() || ed.revision == u64::MAX {
         return Ok(0);
     }
+    let n = steps.len();
     let steps = Arc::new(steps);
     ed.run_op(OpFn(Arc::new(move |m: &mut Model| {
         m.atomic("click_edit", |m| {
