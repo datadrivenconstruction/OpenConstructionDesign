@@ -232,6 +232,7 @@ fn fit_stair(
     m: &tess::Tri,
     risers: Option<f64>,
     riser_height: Option<f64>,
+    tread: Option<f64>,
 ) -> Result<PStair, Why> {
     let pts: Vec<V3> = m.t.iter().flatten().map(|&i| m.p[i as usize]).collect();
     let fit = fit_straight(&pts).ok_or("stair shape not recognised")?;
@@ -259,7 +260,9 @@ fn fit_stair(
     spec.width = fit.width;
     // keeps the riser count: ceil(h / max_riser) = n
     spec.max_riser = riser + 1e-6;
-    spec.tread = Some(fit.run / (n - 1) as f64);
+    // the flight's stated tread, when the body agrees with it to a centimetre over the run
+    let fitted = fit.run / (n - 1) as f64;
+    spec.tread = Some(tread.filter(|t| (t - fitted).abs() * (n - 1) as f64 <= 0.03).unwrap_or(fitted));
     def_of(pl, level, &spec, None)
         .layout()
         .map_err(|_| "fitted stair breaks the comfort rule")?;
@@ -519,8 +522,9 @@ pub(super) fn read(
         let Some(se) = f.get(src) else { continue };
         let hint = Rd::arg(se, 8).as_f64();
         let riser_height = Rd::arg(se, 10).as_f64();
+        let tread = Rd::arg(se, 11).as_f64().map(|t| t * rd.scale).filter(|t| *t > 0.0);
         let fit = product_mesh(rd, se)
-            .and_then(|(m, _)| fit_stair(pl, storey_of(id), &m, hint, riser_height));
+            .and_then(|(m, _)| fit_stair(pl, storey_of(id), &m, hint, riser_height, tread));
         match fit {
             Ok(p) => {
                 let n = pl.stairs.len();
@@ -677,7 +681,7 @@ mod tests {
             t: (0..pts.len() as u32 - 2).map(|i| [i, i + 1, i + 2]).collect(),
             p: pts,
         };
-        let p = fit_stair(&mut pl, Some(0), &m, Some(10.0), None).unwrap();
+        let p = fit_stair(&mut pl, Some(0), &m, Some(10.0), None, None).unwrap();
         let d = def_of(&pl, p.level, &p.spec, None).layout().unwrap();
         assert_eq!(d.risers, 10);
         assert!((d.z.1 - d.z.0 - 1.7).abs() < 1e-6);
@@ -702,7 +706,7 @@ mod tests {
             p: pts,
         };
         assert_eq!(
-            fit_stair(&mut pl, Some(0), &m, None, None).unwrap_err(),
+            fit_stair(&mut pl, Some(0), &m, None, None, None).unwrap_err(),
             "fitted stair breaks the comfort rule"
         );
     }
