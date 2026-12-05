@@ -4400,11 +4400,30 @@
       "input": {
         "additionalProperties": false,
         "properties": {
+          "assignee": {
+            "maxLength": 120,
+            "type": "string"
+          },
           "limit": {
             "description": "Most issues; default 20",
             "maximum": 100,
             "minimum": 1,
             "type": "integer"
+          },
+          "overdue": {
+            "description": "true: only issues past their due date and not resolved",
+            "type": "boolean"
+          },
+          "sort": {
+            "enum": [
+              "modified",
+              "due",
+              "status",
+              "priority",
+              "assignee",
+              "title"
+            ],
+            "type": "string"
           },
           "status": {
             "description": "Only issues of this status",
@@ -4479,7 +4498,7 @@
       "summary": "Saved issues: id, title, status, priority, assignee, element count. Says `N of M` when cut to limit (default 20).",
       "surface": "all",
       "text": "api.cmd.list_issues",
-      "version": 1
+      "version": 2
     },
     {
       "destructive": true,
@@ -9515,6 +9534,11 @@
             "description": "What is wrong and where",
             "type": "string"
           },
+          "due": {
+            "description": "Due date, YYYY-MM-DD",
+            "maxLength": 32,
+            "type": "string"
+          },
           "priority": {
             "description": "Default normal",
             "enum": [
@@ -9535,6 +9559,14 @@
           "selection": {
             "description": "true: link the current selection",
             "type": "boolean"
+          },
+          "status": {
+            "enum": [
+              "open",
+              "in_progress",
+              "resolved"
+            ],
+            "type": "string"
           },
           "title": {
             "description": "Short title",
@@ -9606,7 +9638,7 @@
       "summary": "Draft an issue (BCF topic) about elements: title, description, priority, assignee, linked elements. Nothing is saved until the person confirms the card.",
       "surface": "all",
       "text": "api.cmd.create_issue",
-      "version": 1
+      "version": 2
     },
     {
       "destructive": false,

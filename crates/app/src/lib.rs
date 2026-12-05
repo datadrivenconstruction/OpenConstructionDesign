@@ -74,6 +74,7 @@ pub mod depth_ui;
 pub mod scope_ui;
 pub mod deliver;
 pub mod issues_ui;
+pub mod remarks;
 pub mod demo;
 pub mod browser_ux;
 pub mod drafting_view;
