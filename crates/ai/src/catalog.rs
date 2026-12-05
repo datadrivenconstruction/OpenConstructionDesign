@@ -2438,7 +2438,7 @@ static CATALOG: &[ToolSpec] = &[
     propose("edit_level", "Plan: rename a level or move it to a new elevation in metres.", edit_level).plan_item().with_effect(Effect::Overwrites),
     propose("delete_level", "Plan: delete a level; the last level is refused.", delete_level).plan_item().with_effect(Effect::Overwrites),
     propose("set_value_source", "Plan: record where a value comes from: link, page, quote, confidence 0..1, attached document; clear removes it. Needs url, quote or attachment. In a family text use the source statement instead.", set_value_source).plan_item().with_effect(Effect::Overwrites),
-    propose("author_scene", AUTHOR_SCENE_HELP, author_scene).plan_item(),
+    propose("author_scene", AUTHOR_SCENE_HELP, author_scene).plan_item().at_version(2),
     propose("place_rooms", "Plan: a room in every closed wall region of a level that has no room yet; numbers continue the level's sequence; kind sets the room kind. None free: no_effect.", place_rooms).plan_item().at_version(2),
     propose("create_room", CREATE_ROOM_HELP, create_room).plan_item(),
     propose("place_footings", "Plan: a concrete pad footing 1.2 x 1.2 x 0.5 m under every column of a level that has none. None free: no_effect.", place_footings).plan_item(),

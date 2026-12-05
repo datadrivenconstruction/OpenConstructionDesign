@@ -534,6 +534,15 @@ fn read_scene(c: &Core, a: &J, slot0: u32) -> Result<(Scene, Vec<String>), Vec<P
         .iter()
         .filter_map(|l| l["name"].as_str().map(str::trim))
         .collect();
+    // every elevation the call gives, a series level by level
+    let call_zs: Vec<f64> = list(&a["levels"], "levels", &mut Problems(vec![]))
+        .iter()
+        .flat_map(|l| {
+            let (z, h) = (l["elevation"].as_f64(), l["height"].as_f64().unwrap_or(0.0));
+            let n = l["count"].as_i64().unwrap_or(1).clamp(1, SERIES_MOST);
+            (0..n).filter_map(move |k| z.map(|z| z + k as f64 * h))
+        })
+        .collect();
     for (i, l) in list(&a["levels"], "levels", &mut p).iter().enumerate() {
         let path = format!("levels[{i}]");
         let Some(pattern) = l["name"].as_str().map(str::trim).filter(|s| !s.is_empty() && s.chars().count() <= 80) else {
@@ -581,7 +590,14 @@ fn read_scene(c: &Core, a: &J, slot0: u32) -> Result<(Scene, Vec<String>), Vec<P
         if height.is_some_and(|h| !(h > 0.0 && h <= 30.0)) {
             p.add(format!("{path}.height"), "needs above 0 and up to 30 metres");
         }
-        let (lv, elevation) = match all.iter().find(|x| x.1 == name) {
+        // an empty level of that name that another level of the call takes over by its elevation
+        // ("Level 1" at 0 under "Ground") is free: this name is a new level
+        let moved = |x: &&(i64, String, f64)| {
+            z.is_some_and(|z| (z - x.2).abs() >= LEVEL_TOL)
+                && call_zs.iter().any(|c| (c - x.2).abs() < LEVEL_TOL)
+                && level_is_empty(m, x.0)
+        };
+        let (lv, elevation) = match all.iter().find(|x| x.1 == name).filter(|x| !moved(x)) {
             Some(x) => {
                 if z.is_some_and(|z| (z - x.2).abs() > 1e-6) {
                     p.add(format!("{path}.elevation"), format!("level {name:?} stands at {} m; edit_level moves it", x.2));
