@@ -52,14 +52,14 @@ pub(super) fn material(c: &mut Ctx, kind: &str, id: i64, name: &str, ents: &[u32
     );
 }
 
-/// A size of the stair as the file it came from gave it (`Pset_StairCommon`), when the
-/// stair still has it within half a millimetre; else the model's own value.
-fn as_stored(model: &Model, id: i64, key: &str, v: f64) -> f64 {
+/// A size of the stair as the file it came from gave it in `set` (`Pset_StairCommon.`), when
+/// the stair still has it within half a millimetre; else the model's own value.
+fn as_stored(model: &Model, id: i64, set: &str, key: &str, v: f64) -> f64 {
     let stored: Option<f64> = model
         .sql()
         .query_row(
             "SELECT value FROM prop WHERE kind='stair' AND ref=?1 AND key=?2",
-            rusqlite::params![id, format!("Pset_StairCommon.{key}")],
+            rusqlite::params![id, format!("{set}{key}")],
             |r| r.get::<_, rusqlite::types::Value>(0),
         )
         .ok()
@@ -132,7 +132,10 @@ pub(super) fn stairs(
             &[s(NONE), r(pl), own, s(NONE), s(predefined(&l.shape))],
         );
         let mut all = vec![ent];
-        let (riser, tread) = (as_stored(model, id, "RiserHeight", q.riser), as_stored(model, id, "TreadLength", q.tread));
+        const COMMON: &str = "Pset_StairCommon.";
+        const FLIGHT: &str = crate::ifc::import::FLIGHT_SET;
+        let (riser, tread) = (as_stored(model, id, COMMON, "RiserHeight", q.riser), as_stored(model, id, COMMON, "TreadLength", q.tread));
+        let (f_riser, f_tread) = (as_stored(model, id, FLIGHT, "RiserHeight", q.riser), as_stored(model, id, FLIGHT, "TreadLength", q.tread));
         let len = |v: f64| format!("IFCPOSITIVELENGTHMEASURE({})", real(v));
         let mut flight_ents = vec![];
         if split {
@@ -216,8 +219,8 @@ pub(super) fn stairs(
                 vec![
                     ("NumberOfRiser", format!("IFCCOUNTMEASURE({n})")),
                     ("NumberOfTreads", format!("IFCCOUNTMEASURE({})", n.saturating_sub(1))),
-                    ("RiserHeight", len(riser)),
-                    ("TreadLength", len(tread)),
+                    ("RiserHeight", len(f_riser)),
+                    ("TreadLength", len(f_tread)),
                 ],
             );
         }
