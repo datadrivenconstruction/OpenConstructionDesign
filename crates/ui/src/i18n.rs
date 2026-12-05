@@ -157,6 +157,15 @@ pub fn layout_dir() -> egui::Layout {
     }
 }
 
+/// Arrow from one thing to the next in reading order: right in LTR, left in RTL.
+pub fn flow_arrow() -> char {
+    if rtl() {
+        '\u{2190}'
+    } else {
+        '\u{2192}'
+    }
+}
+
 /// Horizontal text alignment that follows the reading direction.
 pub fn text_align() -> egui::Align {
     if rtl() {
