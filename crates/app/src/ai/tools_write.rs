@@ -465,19 +465,34 @@ fn stair_shape(o: &J) -> Result<ddc_model::StairShape, String> {
     })
 }
 
+/// A wall without a height reaches the level above its own (where the model binds its top),
+/// else the default storey height.
+fn wall_height(c: &Core, level: i64, base_offset: f64) -> f64 {
+    let list = c.ed.model.level_list().unwrap_or_default();
+    let Some(z) = list.iter().find(|l| l.0 == level).map(|l| l.2) else {
+        return STOREY;
+    };
+    let up = list.iter().map(|l| l.2).filter(|&e| e > z + 1e-6).fold(f64::INFINITY, f64::min);
+    let h = up - z - base_offset;
+    if h.is_finite() && h > 0.01 { h } else { STOREY }
+}
+
 fn new_elem(c: &Core, cat: &str, o: &J) -> Result<NewElem, String> {
     let dl = c.view.level;
     let level = level_of(c, o, "level", dl)?;
     Ok(match cat {
-        "wall" => NewElem::Wall {
-            level,
-            a: p2(&o["a"], "a")?,
-            b: p2(&o["b"], "b")?,
-            base_offset: f(o, "base_offset", 0.0)?,
-            height: pos(o, "height", STOREY)?,
-            wtype: type_ref(c, o, "wall_type")?,
-            bulge: f(o, "bulge", 0.0)?,
-        },
+        "wall" => {
+            let base_offset = f(o, "base_offset", 0.0)?;
+            NewElem::Wall {
+                level,
+                a: p2(&o["a"], "a")?,
+                b: p2(&o["b"], "b")?,
+                base_offset,
+                height: pos(o, "height", wall_height(c, level, base_offset))?,
+                wtype: type_ref(c, o, "wall_type")?,
+                bulge: f(o, "bulge", 0.0)?,
+            }
+        }
         "door" | "window" => NewElem::Opening {
             wall: ElRef::parse(o["wall"].as_str().ok_or("wall must be a reference")?)
                 .map_err(|e| e.0)?,

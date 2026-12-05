@@ -352,8 +352,9 @@ fn run(m: &mut Model, s: &ModelStep) -> Result<Vec<i64>, Error> {
             m.apply_edits(e)?;
             vec![]
         }
-        ModelStep::Walls { specs, .. } => m.add_walls(specs)?,
-        ModelStep::ArcWalls { specs, bulges, .. } => m.add_arc_walls(specs, bulges)?,
+        // the assistant's walls up to the next level stay bound to it
+        ModelStep::Walls { specs, .. } => m.add_walls_bound(specs, &[])?,
+        ModelStep::ArcWalls { specs, bulges, .. } => m.add_walls_bound(specs, bulges)?,
         ModelStep::Slabs { specs, .. } => m.add_slabs(specs)?,
         ModelStep::Columns { specs, .. } => m.add_columns(specs)?,
         ModelStep::Beams { specs, .. } => m.add_beams(specs)?,

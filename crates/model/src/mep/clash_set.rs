@@ -134,11 +134,15 @@ pub struct ClashInput {
     test: String,
     /// Wall axes (ax, ay, bx, by) and thickness: an overlap at a junction is not a clash.
     walls: HashMap<i64, ([f64; 4], f64)>,
+    /// Straight walls with an end on another wall of their level: they cross as an X junction.
+    tied: HashSet<i64>,
+    /// Wall pairs (lower id first) joined by hand: their overlap is the join.
+    joined: HashSet<(i64, i64)>,
 }
 
-/// L/T junction: an end of one wall lies on the axis of another and the intersection stays
-/// within the junction square (thickness by thickness). An overlap beyond the junction or a
-/// crossing without abutment is a clash.
+/// L/T junction: an end of one wall lies inside the other (on its axis, give or take half its
+/// thickness) and the intersection stays within the junction square (thickness by thickness).
+/// An overlap beyond the junction or a crossing without abutment is a clash.
 fn wall_joint(a: ([f64; 4], f64), b: ([f64; 4], f64), lo: [f64; 3], hi: [f64; 3]) -> bool {
     const EPS: f64 = 1e-6;
     let t = a.1.max(b.1);
@@ -146,20 +150,86 @@ fn wall_joint(a: ([f64; 4], f64), b: ([f64; 4], f64), lo: [f64; 3], hi: [f64; 3]
         return false;
     }
     let c = ((lo[0] + hi[0]) / 2.0, (lo[1] + hi[1]) / 2.0);
-    let on_axis = |p: (f64, f64), w: [f64; 4]| {
-        let (dx, dy) = (w[2] - w[0], w[3] - w[1]);
-        let l2 = dx * dx + dy * dy;
-        if l2 < EPS {
-            return false;
-        }
-        let s = (((p.0 - w[0]) * dx + (p.1 - w[1]) * dy) / l2).clamp(0.0, 1.0);
-        let (qx, qy) = (w[0] + s * dx - p.0, w[1] + s * dy - p.1);
-        (qx * qx + qy * qy).sqrt() <= 1e-3
-    };
     let ends = |w: [f64; 4]| [(w[0], w[1]), (w[2], w[3])];
     let near = |p: (f64, f64)| ((p.0 - c.0).powi(2) + (p.1 - c.1).powi(2)).sqrt() <= t + EPS;
-    ends(a.0).into_iter().any(|p| near(p) && on_axis(p, b.0))
-        || ends(b.0).into_iter().any(|p| near(p) && on_axis(p, a.0))
+    ends(a.0).into_iter().any(|p| near(p) && inside(p, b))
+        || ends(b.0).into_iter().any(|p| near(p) && inside(p, a))
+}
+
+/// Point `p` lies on the axis of wall `w` within half its thickness (at least 1 mm).
+fn inside(p: (f64, f64), w: ([f64; 4], f64)) -> bool {
+    let w0 = w.0;
+    let (dx, dy) = (w0[2] - w0[0], w0[3] - w0[1]);
+    let l2 = dx * dx + dy * dy;
+    if l2 < 1e-12 {
+        return false;
+    }
+    let s = (((p.0 - w0[0]) * dx + (p.1 - w0[1]) * dy) / l2).clamp(0.0, 1.0);
+    let (qx, qy) = (w0[0] + s * dx - p.0, w0[1] + s * dy - p.1);
+    (qx * qx + qy * qy).sqrt() <= (w.1 / 2.0).max(1e-3)
+}
+
+/// X junction: the axes cross inside both walls at a clear angle and the intersection stays
+/// within the crossing square around that point, as the plan join cleans it.
+fn wall_cross(a: ([f64; 4], f64), b: ([f64; 4], f64), lo: [f64; 3], hi: [f64; 3]) -> bool {
+    const EPS: f64 = 1e-6;
+    let (p, r) = ((a.0[0], a.0[1]), (a.0[2] - a.0[0], a.0[3] - a.0[1]));
+    let (q, s) = ((b.0[0], b.0[1]), (b.0[2] - b.0[0], b.0[3] - b.0[1]));
+    let (lr, ls) = (r.0.hypot(r.1), s.0.hypot(s.1));
+    if lr < EPS || ls < EPS {
+        return false;
+    }
+    let den = r.0 * s.1 - r.1 * s.0;
+    let sin = (den / (lr * ls)).abs();
+    // walls along each other overlap along their length, not at a crossing
+    if sin < 0.2 {
+        return false;
+    }
+    let w = (q.0 - p.0, q.1 - p.1);
+    let (t, u) = ((w.0 * s.1 - w.1 * s.0) / den, (w.0 * r.1 - w.1 * r.0) / den);
+    if !(0.0..=1.0).contains(&t) || !(0.0..=1.0).contains(&u) {
+        return false;
+    }
+    let x = (p.0 + t * r.0, p.1 + t * r.1);
+    let reach = (a.1 + b.1) / sin + EPS;
+    let c = ((lo[0] + hi[0]) / 2.0, (lo[1] + hi[1]) / 2.0);
+    hi[0] - lo[0] <= reach && hi[1] - lo[1] <= reach && (c.0 - x.0).hypot(c.1 - x.1) <= reach / 2.0
+}
+
+/// Straight walls with an end inside another wall of the same level (a grid of 4 m cells keeps
+/// it near linear on big models).
+fn tied_walls(walls: &[(i64, i64, [f64; 4], f64)]) -> HashSet<i64> {
+    const CELL: f64 = 4.0;
+    let key = |x: f64, y: f64| ((x / CELL).floor() as i64, (y / CELL).floor() as i64);
+    let mut grid: HashMap<(i64, i64, i64), Vec<usize>> = HashMap::new();
+    for (i, (_, lv, ax, t)) in walls.iter().enumerate() {
+        let pad = t / 2.0 + 1e-3;
+        let (x0, y0) = key(ax[0].min(ax[2]) - pad, ax[1].min(ax[3]) - pad);
+        let (x1, y1) = key(ax[0].max(ax[2]) + pad, ax[1].max(ax[3]) + pad);
+        // a wall longer than 400 m stays out of the grid rather than fill it
+        if (x1 - x0 + 1) * (y1 - y0 + 1) > 10_000 {
+            continue;
+        }
+        for gx in x0..=x1 {
+            for gy in y0..=y1 {
+                grid.entry((*lv, gx, gy)).or_default().push(i);
+            }
+        }
+    }
+    let mut out = HashSet::new();
+    for (i, (id, lv, ax, _)) in walls.iter().enumerate() {
+        for p in [(ax[0], ax[1]), (ax[2], ax[3])] {
+            let (gx, gy) = key(p.0, p.1);
+            let hit = grid.get(&(*lv, gx, gy)).is_some_and(|c| {
+                c.iter().any(|&j| j != i && inside(p, (walls[j].2, walls[j].3)))
+            });
+            if hit {
+                out.insert(*id);
+                break;
+            }
+        }
+    }
+    out
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -219,8 +289,12 @@ impl ClashInput {
                 };
                 let (lo, hi) = ([bx.min.x, bx.min.y, bx.min.z], [bx.max.x, bx.max.y, bx.max.z]);
                 if x.0 == "wall" && y.0 == "wall" {
+                    if self.joined.contains(&(x.1.min(y.1), x.1.max(y.1))) {
+                        continue;
+                    }
                     if let (Some(&wa), Some(&wb)) = (self.walls.get(&x.1), self.walls.get(&y.1)) {
-                        if wall_joint(wa, wb, lo, hi) {
+                        let tied = self.tied.contains(&x.1) && self.tied.contains(&y.1);
+                        if wall_joint(wa, wb, lo, hi) || (tied && wall_cross(wa, wb, lo, hi)) {
                             continue;
                         }
                     }
@@ -532,7 +606,38 @@ impl Model {
             levels,
             test: p.test_key(),
             walls: if want_str { self.wall_axes()? } else { HashMap::new() },
+            tied: if want_str { self.tied_walls()? } else { HashSet::new() },
+            joined: if want_str { self.joined_walls()? } else { HashSet::new() },
         })
+    }
+
+    fn tied_walls(&self) -> Result<HashSet<i64>, Error> {
+        let mut st = self.db.prepare(
+            "SELECT w.id,w.level,w.ax,w.ay,w.bx,w.by,\
+             (SELECT SUM(thickness) FROM wall_type_layer WHERE wtype=w.wtype) FROM wall w WHERE w.bulge=0",
+        )?;
+        let rows = st.query_map([], |r| {
+            Ok((
+                r.get::<_, i64>(0)?,
+                r.get::<_, i64>(1)?,
+                [r.get::<_, f64>(2)?, r.get(3)?, r.get(4)?, r.get(5)?],
+                r.get::<_, Option<f64>>(6)?.unwrap_or(0.0),
+            ))
+        })?;
+        Ok(tied_walls(&rows.collect::<Result<Vec<_>, _>>()?))
+    }
+
+    fn joined_walls(&self) -> Result<HashSet<(i64, i64)>, Error> {
+        let mut st = self.db.prepare(
+            "SELECT winner, loser FROM geom_join WHERE winner_kind='wall' AND loser_kind='wall'",
+        )?;
+        let rows = st.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?)))?;
+        let mut out = HashSet::new();
+        for x in rows {
+            let (a, b) = x?;
+            out.insert((a.min(b), a.max(b)));
+        }
+        Ok(out)
     }
 
     fn wall_axes(&self) -> Result<HashMap<i64, ([f64; 4], f64)>, Error> {

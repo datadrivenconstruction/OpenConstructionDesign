@@ -37,7 +37,8 @@ pub enum ConstraintKind {
     LockDistGrid,
     /// Level pitch: elevation of `walls[1]` − elevation of `walls[0]` = value.
     LevelGap,
-    /// Top of wall `walls[0]` at the elevation of level `walls[1]` (height follows the level).
+    /// Top of wall `walls[0]` at the elevation of level `walls[1]` plus `value` (the top offset,
+    /// none is 0): the height follows the level.
     TopToLevel,
 }
 
@@ -449,7 +450,7 @@ pub(crate) fn propagate_levels(db: &Connection, edited: i64) -> Result<Inv, Erro
     apply_tops(db, inv)
 }
 
-/// Height of walls with a `top_level` rule: level elevation − (base level elevation + base offset).
+/// Height of walls with a `top_level` rule: level elevation + top offset − (base level elevation + base offset).
 fn apply_tops(db: &Connection, mut inv: Inv) -> Result<Inv, Error> {
     type Row = (i64, f64, f64, (f64, f64), (f64, f64));
     for (id, s) in load(db)? {
@@ -478,7 +479,7 @@ fn apply_tops(db: &Connection, mut inv: Inv) -> Result<Inv, Error> {
         let Some(z0) = elevation(db, base)? else {
             continue;
         };
-        let want = top - z0 - off;
+        let want = top + s.value.unwrap_or(0.0) - z0 - off;
         if want <= 0.01 {
             return Err(Error::Conflict(format!(
                 "edit breaks constraints: top_level #{w} level #{l} \
@@ -495,6 +496,72 @@ fn apply_tops(db: &Connection, mut inv: Inv) -> Result<Inv, Error> {
             params![w, want, tp],
         )?;
         inv = crate::roof_auto::sync(db, inv, Some(&[w]))?;
+    }
+    Ok(inv)
+}
+
+/// How far a new wall's top may miss the next level and still be bound to it.
+const TOP_SNAP: f64 = 1e-3;
+
+/// New walls whose top meets the next level above their base level get a `top_level` rule
+/// with the remaining offset, so moving either level re-heights them; other walls stay unconnected.
+pub(crate) fn bind_new_tops(db: &Connection, mut inv: Inv, ids: &[i64]) -> Result<Inv, Error> {
+    let mut st = db.prepare_cached("SELECT id, elevation FROM level ORDER BY elevation, id")?;
+    let levels: Vec<(i64, f64)> =
+        st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<_, _>>()?;
+    let mut wall = db.prepare_cached("SELECT level, base_offset, height FROM wall WHERE id=?1")?;
+    for &w in ids {
+        let Some((lv, off, h)) = wall
+            .query_row([w], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, f64>(1)?, r.get::<_, f64>(2)?)))
+            .optional()?
+        else {
+            continue;
+        };
+        let Some(z0) = levels.iter().find(|l| l.0 == lv).map(|l| l.1) else {
+            continue;
+        };
+        let Some(&(up, zu)) = levels.iter().find(|l| l.1 > z0 + 1e-6) else {
+            continue;
+        };
+        let top = z0 + off + h;
+        if (top - zu).abs() > TOP_SNAP {
+            continue;
+        }
+        db.execute(
+            "INSERT INTO constraint_rule(kind, walls, value) VALUES ('top_level', ?1, ?2)",
+            params![format!("{w} {up}"), top - zu],
+        )?;
+        inv = inv.delete("constraint_rule", "id", db.last_insert_rowid());
+    }
+    Ok(inv)
+}
+
+/// After explicit edits of `walls` (height, base, level) their `top_level` rules keep the level
+/// and take the new top as their offset, so the next level move does not undo the edit.
+pub(crate) fn retop_walls(db: &Connection, mut inv: Inv, walls: &[i64]) -> Result<Inv, Error> {
+    if walls.is_empty() {
+        return Ok(inv);
+    }
+    let edited: BTreeSet<i64> = walls.iter().copied().collect();
+    let mut row = db.prepare_cached("SELECT level, base_offset, height FROM wall WHERE id=?1")?;
+    for (id, s) in load(db)? {
+        if s.kind != ConstraintKind::TopToLevel || !edited.contains(&s.walls[0]) {
+            continue;
+        }
+        let got: Option<(i64, f64, f64)> =
+            row.query_row([s.walls[0]], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).optional()?;
+        let (Some((base, off, h)), Some(top)) = (got, elevation(db, s.walls[1])?) else {
+            continue;
+        };
+        let Some(z0) = elevation(db, base)? else {
+            continue;
+        };
+        let v = z0 + off + h - top;
+        if (v - s.value.unwrap_or(0.0)).abs() <= 1e-9 {
+            continue;
+        }
+        inv = inv.restore(db, "constraint_rule", "id", id)?;
+        db.execute("UPDATE constraint_rule SET value=?2 WHERE id=?1", params![id, v])?;
     }
     Ok(inv)
 }

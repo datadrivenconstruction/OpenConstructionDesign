@@ -216,6 +216,16 @@ impl Model {
 
     /// A wall with an arc axis a->b: bulge = tan(angle/4), > 0 is counter-clockwise, 0 is straight.
     pub fn add_arc_wall(&mut self, w: &WallSpec, bulge: f64) -> Result<i64, Error> {
+        self.add_arc_wall_as(w, bulge, false)
+    }
+
+    /// [`Model::add_arc_wall`] as the assistant draws it: a top that meets the next level above
+    /// is bound to that level (a `top_level` rule), so moving either level re-heights the wall.
+    pub fn add_arc_wall_bound(&mut self, w: &WallSpec, bulge: f64) -> Result<i64, Error> {
+        self.add_arc_wall_as(w, bulge, true)
+    }
+
+    fn add_arc_wall_as(&mut self, w: &WallSpec, bulge: f64, bind: bool) -> Result<i64, Error> {
         let ok = w.height.is_finite()
             && w.height > 0.0
             && [w.a.0, w.a.1, w.b.0, w.b.1, w.base_offset]
@@ -245,7 +255,10 @@ impl Model {
                 ],
             )?;
             let id = db.last_insert_rowid();
-            let inv = Inv::default().delete("wall", "id", id);
+            let mut inv = Inv::default().delete("wall", "id", id);
+            if bind {
+                inv = crate::constraints::bind_new_tops(db, inv, &[id])?;
+            }
             let inv = crate::roof_auto::sync(db, inv, Some(&[id]))?;
             Ok((id, id, inv))
         })
@@ -520,6 +533,16 @@ impl Model {
     /// Like [`Model::add_walls`], wall `i` on an arc of `bulges[i]` (0 straight); an empty
     /// `bulges` keeps every wall straight. One operation, one undo.
     pub fn add_arc_walls(&mut self, ws: &[WallSpec], bulges: &[f64]) -> Result<Vec<i64>, Error> {
+        self.add_arc_walls_as(ws, bulges, false)
+    }
+
+    /// [`Model::add_arc_walls`] as the wall tool draws them: tops that meet the next level above
+    /// are bound to it, as in [`Model::add_arc_wall_bound`]. One operation, one undo.
+    pub fn add_walls_bound(&mut self, ws: &[WallSpec], bulges: &[f64]) -> Result<Vec<i64>, Error> {
+        self.add_arc_walls_as(ws, bulges, true)
+    }
+
+    fn add_arc_walls_as(&mut self, ws: &[WallSpec], bulges: &[f64], bind: bool) -> Result<Vec<i64>, Error> {
         if !bulges.is_empty() && bulges.len() != ws.len() {
             return invalid("walls: one bulge per wall");
         }
@@ -567,6 +590,9 @@ impl Model {
                 let id = db.last_insert_rowid();
                 inv = inv.delete("wall", "id", id);
                 ids.push(id);
+            }
+            if bind {
+                inv = crate::constraints::bind_new_tops(db, inv, &ids)?;
             }
             let inv = crate::roof_auto::sync(db, inv, Some(&ids))?;
             Ok((ids.clone(), ids[0], inv))

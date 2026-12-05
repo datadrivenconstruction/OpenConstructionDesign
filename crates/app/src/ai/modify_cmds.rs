@@ -100,10 +100,15 @@ fn with_field(text: &str, key: &str, value: &str) -> String {
     }
 }
 
-/// A level argument: `level:3` or the exact name.
+/// A level argument: its id (`3` or `level:3`) or the exact name.
 pub(super) fn level_arg(c: &Core, a: &J, k: &str) -> Result<i64, String> {
-    let s = a[k].as_str().map(str::trim).ok_or_else(|| bad(k, "needs level:ID or a name"))?;
     let all = levels(&c.ed.model).map_err(|e| e.to_string())?;
+    if let Some(n) = a[k].as_i64() {
+        return all.iter().find(|l| l.0 == n).map(|l| l.0).ok_or_else(|| {
+            CmdError::wire(ErrorCode::NotFound, format!("no level {n}; list_levels shows them"))
+        });
+    }
+    let s = a[k].as_str().map(str::trim).ok_or_else(|| bad(k, "needs a level id, level:ID or a name"))?;
     let id = match s.strip_prefix("level:") {
         Some(n) => n.trim().parse::<i64>().ok().filter(|id| all.iter().any(|l| l.0 == *id)),
         None => all.iter().find(|l| l.1 == s).map(|l| l.0),
