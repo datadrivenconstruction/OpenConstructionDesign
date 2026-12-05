@@ -1,0 +1,18 @@
+{
+ "update_check.card.title": "الإصدار {v} متاح",
+ "update_check.card.nolines": "افتح صفحة الإصدار لمعرفة الجديد.",
+ "update_check.card.download": "تنزيل",
+ "update_check.card.download.name": "تنزيل الإصدار {v}",
+ "update_check.card.download.tip": "يفتح صفحة الإصدار في المتصفح. لا يُنزّل هذا المحرر شيئًا ولا يثبّته.",
+ "update_check.card.hide": "إخفاء",
+ "update_check.card.hide.name": "إخفاء إشعار الإصدار {v}",
+ "update_check.card.hide.tip": "يخفي هذا الإشعار حتى يصدر إصدار أحدث. يمكنك إيقاف فحص التحديثات من الإعدادات.",
+ "update_check.ask.title": "هل تريد البحث عن إصدارات جديدة؟",
+ "update_check.ask.body": "عند كل تشغيل يسأل المحرر GitHub، مرة واحدة يوميًا على الأكثر، هل يوجد إصدار أحدث. لا يحمل الطلب الإصدار ولا النظام ولا بيانات المشروع. لا يُرسل شيء ما لم توافق. يمكنك تغيير ذلك من الإعدادات في أي وقت.",
+ "update_check.ask.yes": "نعم، افحص عند كل تشغيل",
+ "update_check.ask.yes.tip": "يسأل GitHub عن أحدث إصدار عند التشغيل (مرة يوميًا على الأكثر).",
+ "update_check.ask.no": "لا، أبدًا",
+ "update_check.ask.no.tip": "لا يتصل أبدًا. يبقى «افحص الآن» متاحًا في الإعدادات.",
+ "update_check.ask.yes.short": "نعم",
+ "update_check.ask.no.short": "لا"
+}

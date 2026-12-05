@@ -7,6 +7,7 @@ use super::exec;
 use super::fmt::{self, Out};
 use super::plan::{self, PlanOp};
 use super::project_plan::{self, ProjectOp};
+use super::rel_value::Skip;
 use super::session::{Core, Done, Handler};
 use super::tools_write::why_of;
 use ddc_ai::registry::{CmdError, ErrorCode};
@@ -145,8 +146,10 @@ fn skipped(c: &Core, item: u32) -> Vec<J> {
         .skips
         .get(&item)
         .map(|v| {
+            let lost = |s: &&Skip| s.why.starts_with(project_plan::REPLACED);
             v.iter()
-                .take(20)
+                .filter(lost)
+                .chain(v.iter().filter(|s| !lost(s)).take(20))
                 .map(|s| json!({"element": format!("{} {}", s.cat, s.id), "why": s.why}))
                 .collect()
         })

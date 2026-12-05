@@ -6,7 +6,7 @@
 //! same operation; a deleted element takes its row with it (`sweep`); both steps are undoable.
 //! "Demolish" keeps the element in the model: only the demolition phase changes (with host inserts).
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use rusqlite::{params, types::Value, Connection, OptionalExtension};
 
@@ -449,6 +449,8 @@ const TRACKED: [&str; 35] = [
 /// 'r' is an overwrite of an existing row (INSERT OR REPLACE), 'i' an insert, 'd' a delete,
 /// 'p' / 'v' an explicit write of a phase / parameter value. The cascade and the phase of new
 /// elements do not scan whole tables, and a reused rowid is distinguishable from an edit.
+/// 'o' is a property that stood under the id before its row was inserted, 'x' a later delete or
+/// rewrite of that property.
 pub(crate) fn track(db: &Connection) -> Result<(), Error> {
     let mut sql = String::from(
         "CREATE TEMP TABLE IF NOT EXISTS ddc_dirty(seq INTEGER PRIMARY KEY, tbl TEXT NOT NULL, \
@@ -460,9 +462,19 @@ pub(crate) fn track(db: &Connection) -> Result<(), Error> {
              WHEN NEW.id IS NOT NULL AND EXISTS(SELECT 1 FROM {t} WHERE id=NEW.id) \
              BEGIN INSERT INTO ddc_dirty(tbl, id, ev) VALUES ('{t}', NEW.id, 'r'); END;
              CREATE TEMP TRIGGER IF NOT EXISTS ddc_i_{t} AFTER INSERT ON {t} \
-             BEGIN INSERT INTO ddc_dirty(tbl, id, ev) VALUES ('{t}', NEW.id, 'i'); END;
+             BEGIN INSERT INTO ddc_dirty(tbl, id, ev) VALUES ('{t}', NEW.id, 'i');
+             INSERT INTO ddc_dirty(tbl, id, ev) SELECT 'prop', rowid, 'o' FROM prop \
+             WHERE kind='{t}' AND ref=NEW.id; END;
              CREATE TEMP TRIGGER IF NOT EXISTS ddc_d_{t} AFTER DELETE ON {t} \
              BEGIN INSERT INTO ddc_dirty(tbl, id, ev) VALUES ('{t}', OLD.id, 'd'); END;"
+        );
+    }
+    // a property left under the id that is deleted or rewritten later in the op is no longer stale
+    for when in ["DELETE", "UPDATE"] {
+        sql += &format!(
+            "CREATE TEMP TRIGGER IF NOT EXISTS ddc_x_prop_{when} AFTER {when} ON prop \
+             WHEN EXISTS(SELECT 1 FROM ddc_dirty WHERE tbl='prop' AND id=OLD.rowid AND ev='o') \
+             BEGIN INSERT INTO ddc_dirty(tbl, id, ev) VALUES ('prop', OLD.rowid, 'x'); END;"
         );
     }
     for (t, ev) in [("elem_phase", "p"), ("pparam_val", "v")] {
@@ -524,6 +536,7 @@ fn take_rows(
     Ok(inv)
 }
 
+const PROP_ROWS: &str = "SELECT rowid FROM prop WHERE kind=?1 AND ref=?2";
 const EP_ROWS: &str = "SELECT rowid FROM elem_phase WHERE kind=?1 AND ref=?2";
 const PV_ROWS: &str = "SELECT rowid FROM pparam_val WHERE kind=?1 AND ref=?2";
 
@@ -572,6 +585,14 @@ pub(crate) fn settle(db: &Connection, mut inv: Inv) -> Result<Inv, Error> {
     if fates.is_empty() {
         return Ok(inv);
     }
+    let stale: HashSet<i64> = {
+        let mut st = db.prepare_cached(
+            "SELECT o.id FROM ddc_dirty o WHERE o.tbl='prop' AND o.ev='o' AND NOT EXISTS \
+             (SELECT 1 FROM ddc_dirty x WHERE x.tbl='prop' AND x.id=o.id AND x.ev='x' AND x.seq>o.seq)",
+        )?;
+        let ids = st.query_map([], |r| r.get(0))?.collect::<Result<_, _>>()?;
+        ids
+    };
     let mut cur_first: Option<(Option<i64>, Option<i64>)> = None;
     let mut born_rows: Vec<(&'static str, i64)> = vec![];
     let mut keys: Vec<&(String, i64)> = fates.keys().collect();
@@ -595,6 +616,7 @@ pub(crate) fn settle(db: &Connection, mut inv: Inv) -> Result<Inv, Error> {
             if valued {
                 inv = take_rows(db, "pparam_val", PV_ROWS, &[&tk, &id], inv)?;
             }
+            inv = take_rows(db, "prop", PROP_ROWS, &[&tk, &id], inv)?;
             inv = take_rows(
                 db,
                 "option_member",
@@ -634,6 +656,16 @@ pub(crate) fn settle(db: &Connection, mut inv: Inv) -> Result<Inv, Error> {
         let Some(born) = f.born.filter(|_| f.first == Some('i') || f.deleted) else {
             continue;
         };
+        // properties an earlier element left under the id are not its own
+        if !stale.is_empty() {
+            let rows: Vec<i64> = db
+                .prepare_cached(PROP_ROWS)?
+                .query_map(params![tk, id], |r| r.get(0))?
+                .collect::<Result<_, _>>()?;
+            for row in rows.into_iter().filter(|r| stale.contains(r)) {
+                inv = take_rows(db, "prop", "SELECT rowid FROM prop WHERE rowid=?1", &[&row], inv)?;
+            }
+        }
         // values of a deleted predecessor with the same id are not its own
         if valued && f.deleted && f.value_w.is_none_or(|w| w < born) {
             inv = take_rows(db, "pparam_val", PV_ROWS, &[&tk, &id], inv)?;
@@ -1322,6 +1354,44 @@ mod tests {
             )
             .unwrap();
         (m, lv, t)
+    }
+
+    fn notes(m: &Model, kind: &str, id: i64) -> i64 {
+        let sql = "SELECT count(*) FROM prop WHERE kind=?1 AND ref=?2";
+        m.sql().query_row(sql, params![kind, id], |r| r.get(0)).unwrap()
+    }
+
+    fn note(m: &mut Model, kind: &str, id: i64) {
+        m.set_prop(kind, id, "Note", Some((Value::Text("by hand".into()), ""))).unwrap();
+    }
+
+    #[test]
+    fn a_deleted_element_takes_its_parameters_and_undo_brings_them_back() {
+        let (mut m, lv, t) = model();
+        let w = wall(&mut m, lv, t, 0.0);
+        note(&mut m, "wall", w);
+        m.delete_wall(w).unwrap();
+        assert_eq!(notes(&m, "wall", w), 0);
+        m.undo().unwrap();
+        assert_eq!(notes(&m, "wall", w), 1);
+        m.delete_wall(w).unwrap();
+        let next = wall(&mut m, lv, t, 1.0);
+        assert_eq!((next, notes(&m, "wall", next)), (w, 0));
+    }
+
+    /// A file where an earlier program left parameters under a free number.
+    #[test]
+    fn a_new_element_does_not_take_parameters_left_under_its_number() {
+        let (mut m, lv, t) = model();
+        let w = wall(&mut m, lv, t, 0.0);
+        let left = w + 1;
+        m.sql()
+            .execute("INSERT INTO prop(kind,ref,key,value,unit) VALUES ('wall',?1,'Note','old','')", [left])
+            .unwrap();
+        let next = wall(&mut m, lv, t, 1.0);
+        assert_eq!((next, notes(&m, "wall", next)), (left, 0));
+        m.undo().unwrap();
+        assert_eq!(notes(&m, "wall", left), 1, "undo leaves the file as it was");
     }
 
     fn wall(m: &mut Model, lv: i64, t: i64, y: f64) -> i64 {

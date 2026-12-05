@@ -1058,15 +1058,6 @@ pub fn props(ui: &mut egui::Ui, ed: &mut Editor) -> bool {
                     }
                 });
             });
-            let len: f64 = spec
-                .points
-                .windows(2)
-                .map(|p| {
-                    let d = (p[1].0 - p[0].0, p[1].1 - p[0].1, p[1].2 - p[0].2);
-                    (d.0 * d.0 + d.1 * d.1 + d.2 * d.2).sqrt()
-                })
-                .sum();
-            ui_kit::kv_num(ui, &t("mep3d.length"), crate::units::edit_length(len, u));
             let tip = &t("mep3d.tip");
             let [bw, bh, bi, bz, bs] = buf;
             if let Some(x) = ui_kit::kv_length(ui, &t("mep3d.elevation"), bz, u, tip) {
@@ -1185,10 +1176,9 @@ pub fn props(ui: &mut egui::Ui, ed: &mut Editor) -> bool {
         let ok = s.section.shape.valid();
         let r = if ok {
             let s2 = s.clone();
-            ed.run_op(OpFn(Arc::new(move |m: &mut Model| {
-                m.update_mep_run(id, &s2)
-            })))
-            .map_err(|_| rejected.clone())
+            // joined runs follow, a run on a device connector says why it stays
+            ed.run_op(OpFn(Arc::new(move |m: &mut Model| m.mep_edit_run(id, &s2))))
+                .map_err(|e| crate::elem::mep::explain(&e))
         } else {
             Err(t("mep3d.size_positive"))
         };

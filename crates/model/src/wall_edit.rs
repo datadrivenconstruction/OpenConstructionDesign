@@ -114,6 +114,24 @@ pub(crate) fn ensure(db: &Connection) -> Result<(), Error> {
     Ok(())
 }
 
+/// Stores the function of layers of a new wall type by position (`None` stores nothing); core
+/// and priority stay at their defaults.
+pub fn put_layer_roles(db: &Connection, wtype: i64, roles: &[Option<crate::LayerFn>]) -> Result<(), Error> {
+    if roles.iter().all(Option::is_none) {
+        return Ok(());
+    }
+    ensure(db)?;
+    for (pos, role) in roles.iter().enumerate() {
+        if let Some(role) = role {
+            db.execute(
+                "INSERT OR REPLACE INTO wall_layer_flag(wtype,pos,core,priority,function,function_guess) VALUES (?1,?2,0,NULL,?3,'')",
+                params![wtype, pos as i64, role.key()],
+            )?;
+        }
+    }
+    Ok(())
+}
+
 /// Joint preferences of walls `ids` by end (for `layered::join_with`).
 pub(crate) fn join_prefs(db: &Connection, ids: &[i64]) -> Result<Vec<JoinPrefs>, Error> {
     let mut out = vec![[None, None]; ids.len()];

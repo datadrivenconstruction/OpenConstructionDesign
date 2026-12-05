@@ -721,6 +721,12 @@ fn run_stamped(
     src: Option<&ddc_model::ValueSrc>,
 ) -> Result<(), Error> {
     let _s = ddc_model::perf::span("apply.steps");
+    // the draft held these runs too (`plan::compile_one`); the Apply must move the same rows
+    let held = super::storey_lock::before(m, None)?.runs();
+    ddc_model::with_held_runs(held, || run_steps(m, steps, src))
+}
+
+fn run_steps(m: &mut Model, steps: &[ModelStep], src: Option<&ddc_model::ValueSrc>) -> Result<(), Error> {
     let Some(src) = src else {
         return exec_all(m, steps);
     };

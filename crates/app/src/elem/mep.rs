@@ -13,7 +13,7 @@ use crate::geom_props::{Effect, Get, Row, Set, Unit};
 use crate::{tr, ui_kit};
 use ddc_geom::mep::apply_slope;
 use ddc_geom::v3;
-use ddc_model::{Error, MepDomain, MepShape, Model, ModifyError, PipeMaterial};
+use ddc_model::{run_axis_length, Error, MepDomain, MepShape, Model, ModifyError, PipeMaterial};
 
 /// Index 0 is "no material"; the rest follow `PipeMaterial::ALL`.
 pub const MATERIALS: &[&str] = &[
@@ -113,6 +113,29 @@ fn set_slope(m: &mut Model, id: i64, v: f64) -> Result<(), Error> {
         .collect();
     s.slope = v;
     m.mep_edit_run(id, &s).map_err(says)
+}
+
+fn run_length(m: &Model, id: i64) -> Result<f64, Error> {
+    Ok(run_axis_length(&m.mep_run(id)?))
+}
+
+/// The last end moves along its own leg; runs joined to it follow, an end on a device refuses.
+fn set_length(m: &mut Model, id: i64, v: f64) -> Result<(), Error> {
+    m.mep_set_length(id, 1, v).map_err(says)
+}
+
+/// Direction of the last leg in plan; a vertical leg has none.
+fn run_heading(m: &Model, id: i64) -> Result<f64, Error> {
+    match ddc_model::end_heading(&m.mep_run(id)?, false) {
+        Some(h) => Ok(h),
+        None => refuse(tr("mep.err.angle_vertical", &[])),
+    }
+}
+
+/// Turns the last leg of the run in plan; its length and fall stay, runs joined to that end
+/// follow, an end on a device refuses.
+fn set_heading(m: &mut Model, id: i64, v: f64) -> Result<(), Error> {
+    m.mep_set_heading(id, v).map_err(says)
 }
 
 fn run_material(m: &Model, id: i64) -> Result<f64, Error> {
@@ -228,6 +251,26 @@ pub fn rows() -> Vec<Row> {
             &["slope"],
             run_slope,
             set_slope,
+        ),
+        row(
+            "mep_run",
+            "mep.row.length",
+            Unit::Len,
+            (0.01, 1e4),
+            0.5,
+            &["points"],
+            run_length,
+            set_length,
+        ),
+        row(
+            "mep_run",
+            "mep.row.angle",
+            Unit::Deg,
+            DEG,
+            1.0,
+            &["points"],
+            run_heading,
+            set_heading,
         ),
         row(
             "mep_run",

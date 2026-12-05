@@ -102,6 +102,12 @@ pub fn undo(ed: &mut Editor, seq: i64) -> Result<Vec<String>, String> {
     if own != seq {
         return Err("the last change is another one now: nothing was undone".into());
     }
+    take_back(ed, seq, what)
+}
+
+/// Rolls the journal back to before step `seq` (the newest one) and reloads the editor; `what`
+/// names the step in the first line. The caller decided that the step may go.
+pub fn take_back(ed: &mut Editor, seq: i64, what: String) -> Result<Vec<String>, String> {
     let before = ids(&ed.model);
     let head = ed.model.change_head();
     ed.model.rollback_to(seq - 1).map_err(|e| e.to_string())?;

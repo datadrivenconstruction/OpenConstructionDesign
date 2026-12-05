@@ -1,7 +1,6 @@
 {
  "cmd.help.check_update": "Güncellemeleri denetle",
  "update_check.title": "Güncelleme denetimi",
- "update_check.desc": "Varsayılan olarak kapalı. Yalnızca sürümü, işletim sistemini, mimariyi ve kurulum türünü sunucumuza gönderir. Hiçbir şeyi indirmez veya kurmaz.",
  "update_check.freq.startup": "Başlangıçta",
  "update_check.freq.daily": "Günlük",
  "update_check.freq.weekly": "Haftalık",

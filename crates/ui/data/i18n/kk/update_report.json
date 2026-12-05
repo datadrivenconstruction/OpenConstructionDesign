@@ -1,6 +1,5 @@
 {
  "update_check.up.idle.title": "Жаңартуларды тексеру",
- "update_check.up.idle.body": "Жаңа нұсқа бар-жоғын тексеріңіз. Тексеру тек нұсқаны, жүйені және орнату түрін жібереді.",
  "update_check.up.checking.title": "Жаңартуларды тексеру",
  "update_check.up.checking.body": "Бұл бірнеше секунд алады.",
  "update_check.up.current.title": "Сізде соңғы нұсқа ({v})",
