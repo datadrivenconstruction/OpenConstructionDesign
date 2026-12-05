@@ -6,7 +6,13 @@
 
 use super::fields;
 use crate::geom_props::{rows, Row, Unit};
-use ddc_model::{Error, InPlace, Model, ParamOrigin, ParamRow, TypeScope};
+use ddc_model::{Error, InPlace, Model, ParamOrigin, ParamRow, PhaseStatus, TypeScope};
+
+/// Renovation phases of an element: listed and set like any value, written by the phase panel's call.
+pub const PHASE_CREATED: &str = "phase.created";
+pub const PHASE_DEMOLISHED: &str = "phase.demolished";
+pub const PHASE_STATUS: &str = "phase.status";
+const STATUS_WHY: &str = "it follows from phase.created and phase.demolished at the current phase: set those";
 
 /// Name of a panel row in the list: its i18n key without the `geom.` prefix.
 fn native_name(r: &Row) -> &'static str {
@@ -84,6 +90,7 @@ pub fn describe(m: &Model, table: &str, id: i64) -> Result<Vec<ParamRow>, Error>
             value: Some(v),
         });
     }
+    head.extend(phase_rows(m, table, id));
     // the type first, then the kind's own values, then the rest
     let at = usize::from(out.first().is_some_and(|p| p.origin == ParamOrigin::Type));
     out.splice(at..at, head);
@@ -133,9 +140,107 @@ pub fn listed_name(m: &Model, table: &str, id: i64, name: &str) -> Option<String
         return Some("base_offset".into());
     }
     let mut short = list.iter().filter(|r| r.name.rsplit('.').next() == Some(name));
-    match (short.next(), short.next()) {
-        (Some(r), None) => Some(r.name.clone()),
+    if let (Some(r), None) = (short.next(), short.next()) {
+        return Some(r.name.clone());
+    }
+    phase_alias(name).filter(|n| list.iter().any(|r| r.name == *n)).map(str::to_string)
+}
+
+/// `Phase Created`, `phase`, `demolished`, `status`: the phase row they mean.
+fn phase_alias(name: &str) -> Option<&'static str> {
+    let n: String = name.trim().to_lowercase().chars().map(|c| if matches!(c, ' ' | '_' | '-') { '.' } else { c }).collect();
+    match n.as_str() {
+        "phase" | "created" | "phase.created" | "created.phase" | "creation.phase" | "phase.creation" => Some(PHASE_CREATED),
+        "demolished" | "demolition" | "phase.demolished" | "demolished.phase" | "demolition.phase"
+        | "phase.demolition" => Some(PHASE_DEMOLISHED),
+        "status" | "phase.status" | "renovation.status" | "renovation" => Some(PHASE_STATUS),
         _ => None,
+    }
+}
+
+fn status_word(s: PhaseStatus) -> &'static str {
+    match s {
+        PhaseStatus::Existing => "existing",
+        PhaseStatus::New => "new",
+        PhaseStatus::Demolished => "demolished",
+        PhaseStatus::Temporary => "temporary",
+        PhaseStatus::Future => "future",
+        PhaseStatus::Gone => "gone",
+    }
+}
+
+/// Created and demolished phase by name, and the status at the current phase; none for a kind
+/// without phases.
+fn phase_rows(m: &Model, table: &str, id: i64) -> Vec<ParamRow> {
+    if !ddc_model::PHASED.contains(&table) {
+        return vec![];
+    }
+    let (Ok(phases), Ok(e)) = (m.phases(), m.element_phase(table, id)) else { return vec![] };
+    let name = |p: i64| phases.iter().find(|x| x.id == p).map_or_else(|| p.to_string(), |x| x.name.clone());
+    let pos = |p: i64| phases.iter().position(|x| x.id == p);
+    let cur = m.current_phase().ok();
+    let status = match (cur.and_then(pos), pos(e.created)) {
+        (Some(p), Some(c)) => status_word(ddc_model::status_of(c, e.demolished.and_then(pos), p)),
+        _ => "existing",
+    };
+    let all: Vec<&str> = phases.iter().map(|x| x.name.as_str()).collect();
+    let row = |n: &str, unit: String, editable: bool, value: String| ParamRow {
+        name: n.into(),
+        kind: "choice",
+        unit,
+        instance: true,
+        editable,
+        formula: false,
+        origin: ParamOrigin::Native,
+        value: Some(value),
+    };
+    vec![
+        row(PHASE_CREATED, format!("phase name or id: {}", all.join(", ")), true, name(e.created)),
+        row(
+            PHASE_DEMOLISHED,
+            format!("phase name or id, none if not demolished: {}", all.join(", ")),
+            true,
+            e.demolished.map_or_else(|| "none".into(), name),
+        ),
+        row(
+            PHASE_STATUS,
+            format!("at the current phase {}: existing, new, demolished, temporary, future or gone", cur.map_or_else(String::new, name)),
+            false,
+            status.into(),
+        ),
+    ]
+}
+
+/// A phase by its name (any case, a standard phase also by its key or English name) or id.
+fn phase_of(m: &Model, text: &str) -> Result<i64, Error> {
+    let phases = m.phases()?;
+    let t = text.trim();
+    let by_id = t.strip_prefix("phase:").unwrap_or(t).trim().parse::<i64>().ok();
+    ddc_model::find_phase(&phases, t)
+        .or_else(|| phases.iter().find(|p| Some(p.id) == by_id).map(|p| p.id))
+        .ok_or_else(|| {
+            let have: Vec<&str> = phases.iter().map(|p| p.name.as_str()).collect();
+            Error::Invalid(format!("no phase '{t}'; the phases are: {}", have.join(", ")))
+        })
+}
+
+/// Sets the created or demolished phase through the phase panel's call: one undo step, and a
+/// demolition before the creation is refused.
+fn set_phase(m: &mut Model, table: &str, id: i64, name: &str, value: &str) -> Result<(), Error> {
+    let items = [(table, id)];
+    match name {
+        PHASE_CREATED => {
+            let p = phase_of(m, value)?;
+            m.set_element_phases(&items, Some(p), None)
+        }
+        PHASE_DEMOLISHED => {
+            let d = match value.trim().to_lowercase().as_str() {
+                "" | "none" | "no" | "not demolished" => None,
+                _ => Some(phase_of(m, value)?),
+            };
+            m.set_element_phases(&items, None, Some(d))
+        }
+        _ => Err(Error::Invalid(format!("'{name}' cannot be set: {STATUS_WHY}"))),
     }
 }
 
@@ -148,6 +253,9 @@ pub fn own_name(m: &Model, table: &str, id: i64, name: &str) -> Option<ParamRow>
 
 /// Why `name` is listed but not set, and what to do instead.
 pub fn read_only_why(table: &str, name: &str) -> String {
+    if name == PHASE_STATUS {
+        return STATUS_WHY.into();
+    }
     match fields::derived(table, name) {
         Some(why) => why.to_string(),
         None => format!("it is edited by the {table} tools"),
@@ -195,6 +303,9 @@ pub fn set(m: &mut Model, table: &str, id: i64, name: &str, value: &str, scope: 
     }
     if let Some(f) = fields::find(m, table, id, name) {
         return (f.set)(m, id, value);
+    }
+    if matches!(name, PHASE_CREATED | PHASE_DEMOLISHED | PHASE_STATUS) && ddc_model::PHASED.contains(&table) {
+        return set_phase(m, table, id, name, value);
     }
     // a family or project parameter may share the name of a stored value
     let stored = || -> Result<bool, Error> {

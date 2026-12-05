@@ -161,10 +161,7 @@ pub fn make_family(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
 pub fn create_level(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let name = name_arg(a, "name")?.ok_or_else(|| bad("name", "needs a name"))?;
     let elevation = number(a, "elevation", "metres")?;
-    let all = levels(&c.ed.model).map_err(|e| e.to_string())?;
-    if all.iter().any(|l| l.1 == name) {
-        return Err(bad("name", "a level of that name exists already"));
-    }
+    c.ed.model.refuse_taken_level_or_type("level", &name, 0).map_err(|e| bad("name", &e.to_string()))?;
     add_op(c, a, cx, PlanOp::Tool(ToolAct::AddLevel { name, elevation }))
 }
 
