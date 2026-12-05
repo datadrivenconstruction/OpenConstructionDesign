@@ -759,32 +759,42 @@ impl View<'_> {
             }
         }
         cands.sort_by(|a, b| len(b.0.a, b.0.b).total_cmp(&len(a.0.a, a.0.b)).then(a.0.id.cmp(&b.0.id)));
-        let (w, _, _) = *cands.first().ok_or("no outer wall to put a window in")?;
-        let l = len(w.a, w.b);
+        if cands.is_empty() {
+            return Err("no outer wall to put a window in".into());
+        }
         let (ww, hh, sill) = (1.2f64, 1.3f64, 0.9f64);
         let n = ((need / (ww * hh)) - 1e-9).ceil().max(1.0) as usize;
-        let free = |a: f64, wd: f64| {
-            a >= 0.3
-                && a + wd <= l - 0.3
-                && !self.i.openings.iter().any(|o| o.wall == w.id && o.along < a + wd + 0.1 && o.along + o.width > a - 0.1)
-        };
-        let mut items = vec![];
-        let mut taken: Vec<(f64, f64)> = vec![];
-        let mut a = 0.3;
-        while items.len() < n && a + ww <= l - 0.3 {
-            if free(a, ww) && !taken.iter().any(|t| a < t.0 + t.1 + 0.1 && a + ww > t.0 - 0.1) {
-                items.push(json!({"wall": format!("wall:{}", w.id), "along": r3(a), "width": ww, "height": hh, "sill": sill}));
-                taken.push((a, ww));
+        // the longest wall that still has free length for all of them
+        let mut pick = None;
+        for (w, _, _) in &cands {
+            let l = len(w.a, w.b);
+            let free = |a: f64, wd: f64| {
+                a >= 0.3
+                    && a + wd <= l - 0.3
+                    && !self.i.openings.iter().any(|o| o.wall == w.id && o.along < a + wd + 0.1 && o.along + o.width > a - 0.1)
+            };
+            let mut items = vec![];
+            let mut taken: Vec<(f64, f64)> = vec![];
+            let mut a = 0.3;
+            while items.len() < n && a + ww <= l - 0.3 {
+                if free(a, ww) && !taken.iter().any(|t| a < t.0 + t.1 + 0.1 && a + ww > t.0 - 0.1) {
+                    items.push(json!({"wall": format!("wall:{}", w.id), "along": r3(a), "width": ww, "height": hh, "sill": sill}));
+                    taken.push((a, ww));
+                }
+                a += 0.1;
             }
-            a += 0.1;
+            if items.len() == n {
+                pick = Some((*w, l, items));
+                break;
+            }
         }
-        if items.len() < n {
-            return Err(format!("the longest outer wall (wall:{}) has no room for {n} more windows: add glazing on another wall", w.id));
-        }
+        let Some((w, l, mut items)) = pick else {
+            return Err(format!("the outer walls have no room for {n} more windows: add glazing elsewhere"));
+        };
         // spread them: centre the group on the wall when it is one window
         if items.len() == 1 {
             let c = (l - ww) / 2.0;
-            if free(c, ww) {
+            if !self.i.openings.iter().any(|o| o.wall == w.id && o.along < c + ww + 0.1 && o.along + o.width > c - 0.1) {
                 items[0]["along"] = json!(r3(c));
             }
         }
