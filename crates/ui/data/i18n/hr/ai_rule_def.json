@@ -4,7 +4,7 @@
  "ai.check.wall_warning": "{0}",
  "ai.check.level_top_below_base": "{0}: vrh nije iznad podnožja",
  "ai.check.level_host_differs": "Element je na drugoj razini od svog domaćina ({0})",
- "ai.check.clash": "{0} sudara s {1}",
+ "ai.check.clash": "{a} sudara s {b}",
  "ai.check.opening_no_host": "Otvor nema zid",
  "ai.check.comp_no_host": "Element postavljen na zid nema zid",
  "ai.check.opening_outside": "{0} ne stane u svoj zid",

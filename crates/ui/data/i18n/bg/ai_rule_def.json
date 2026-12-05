@@ -4,7 +4,7 @@
  "ai.check.wall_warning": "{0}",
  "ai.check.level_top_below_base": "{0}: горната кота не е над основата",
  "ai.check.level_host_differs": "Компонентът е на друго ниво от основата си ({0})",
- "ai.check.clash": "{0} колизира с {1}",
+ "ai.check.clash": "{a} колизира с {b}",
  "ai.check.opening_no_host": "Отворът няма стена",
  "ai.check.comp_no_host": "Компонентът, закрепен към стена, няма стена",
  "ai.check.opening_outside": "{0} не се побира в стената си",

@@ -4,7 +4,7 @@
  "ai.check.wall_warning": "{0}",
  "ai.check.level_top_below_base": "{0}: góra nie jest powyżej podstawy",
  "ai.check.level_host_differs": "Komponent jest na innym poziomie niż jego element nadrzędny ({0})",
- "ai.check.clash": "{0} koliduje z {1}",
+ "ai.check.clash": "{a} koliduje z {b}",
  "ai.check.opening_no_host": "Otwór nie ma ściany",
  "ai.check.comp_no_host": "Komponent osadzony w ścianie nie ma ściany",
  "ai.check.opening_outside": "{0} nie mieści się w swojej ścianie",
