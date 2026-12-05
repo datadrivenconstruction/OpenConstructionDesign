@@ -38,5 +38,39 @@
  "query.pal.plan": "প্ল্যান",
  "query.pal.level": "তলা",
  "query.pal.view": "ভিউ",
- "query.pal.save_filter": "কোয়েরি প্রকল্পের ফিল্টার হিসেবে সংরক্ষণ করুন"
+ "query.pal.save_filter": "কোয়েরি প্রকল্পের ফিল্টার হিসেবে সংরক্ষণ করুন",
+ "query.pal.head": "এলিমেন্ট, ভিউ, ফিল্টার",
+ "query.bulk.tip": "Enter: নির্বাচিত সবগুলোতে প্রয়োগ করুন (একটি পূর্বাবস্থা ধাপ)",
+ "query.bulk.name": "নাম",
+ "query.bulk.number": "নম্বর",
+ "query.bulk.formula": "সূত্র",
+ "query.bulk.hint": "সবার জন্য সূত্র: width=width+100",
+ "query.n.wall": {
+  "one": "# টি দেয়াল",
+  "other": "# টি দেয়াল"
+ },
+ "query.n.door": {
+  "one": "# টি দরজা",
+  "other": "# টি দরজা"
+ },
+ "query.n.window": {
+  "one": "# টি জানালা",
+  "other": "# টি জানালা"
+ },
+ "query.n.opening": {
+  "one": "# টি খোলা অংশ",
+  "other": "# টি খোলা অংশ"
+ },
+ "query.n.curtain": {
+  "one": "# টি পর্দা-দেয়াল",
+  "other": "# টি পর্দা-দেয়াল"
+ },
+ "query.n.floor": {
+  "one": "# টি মেঝে",
+  "other": "# টি মেঝে"
+ },
+ "query.n.room": {
+  "one": "# টি কক্ষ",
+  "other": "# টি কক্ষ"
+ }
 }

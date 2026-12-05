@@ -24,5 +24,9 @@
  "ai.check.rule.count": "{1}. szabály: {3} elem, megengedett: {4}",
  "ai.check.rule.clearance": "{1}. szabály: távolság {3} m, legalább {4} m szükséges",
  "ai.check.rule.unsupported": "A(z) {1}. szabályt nem lehetett ellenőrizni: ez a kategória nem támogatott",
- "ai.check.din276_bad": "{0} paraméter: a(z) \"{1}\" nem DIN 276 költségcsoport (három számjegy, 100–899) {2} elemen"
+ "ai.check.din276_bad": "{0} paraméter: a(z) \"{1}\" nem DIN 276 költségcsoport (három számjegy, 100–899) {2} elemen",
+ "ai.check.off_level_above": "{0} {1} m magasságban a szintje {2} felső síkján vagy afölött van ({3} m)",
+ "ai.check.off_level_below": "{0} {1} m-rel a szintje {2} alatt van",
+ "ai.check.shaft_cuts_nothing": "A {0} eleme alatti akna nem metsz át födémet, álmennyezetet vagy tetőt",
+ "ai.check.stair_outside_shaft": "A lépcső {0} m-rel kilóg ebből: {1}"
 }

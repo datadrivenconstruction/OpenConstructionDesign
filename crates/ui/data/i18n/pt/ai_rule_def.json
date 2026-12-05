@@ -24,5 +24,9 @@
  "ai.check.rule.count": "Regra {1}: {3} elementos, permitido {4}",
  "ai.check.rule.clearance": "Regra {1}: distância {3} m, é necessário pelo menos {4} m",
  "ai.check.rule.unsupported": "Rule {1} could not be checked: this category is not supported",
- "ai.check.din276_bad": "Parâmetro {0}: \"{1}\" não é um grupo de custos DIN 276 (três dígitos, 100 a 899) em {2} elementos"
+ "ai.check.din276_bad": "Parâmetro {0}: \"{1}\" não é um grupo de custos DIN 276 (três dígitos, 100 a 899) em {2} elementos",
+ "ai.check.off_level_above": "{0} a {1} m está no topo do seu nível {2} ({3} m) ou acima dele",
+ "ai.check.off_level_below": "{0} fica {1} m abaixo do seu nível {2}",
+ "ai.check.shaft_cuts_nothing": "O poço a partir de {0} não corta nenhuma laje, forro ou telhado",
+ "ai.check.stair_outside_shaft": "A escada sai {0} m para fora de {1}"
 }

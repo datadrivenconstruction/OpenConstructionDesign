@@ -24,5 +24,9 @@
  "ai.check.rule.count": "Regel {1}: {3} element, tillåtna {4}",
  "ai.check.rule.clearance": "Regel {1}: avstånd {3} m, minst {4} m krävs",
  "ai.check.rule.unsupported": "Regel {1} kunde inte kontrolleras: kategorin stöds inte",
- "ai.check.din276_bad": "Parameter {0}: \"{1}\" är inte en DIN 276-kostnadsgrupp (tre siffror, 100 till 899) på {2} element"
+ "ai.check.din276_bad": "Parameter {0}: \"{1}\" är inte en DIN 276-kostnadsgrupp (tre siffror, 100 till 899) på {2} element",
+ "ai.check.off_level_above": "{0} på {1} m ligger på eller över överkanten av sin våning {2} ({3} m)",
+ "ai.check.off_level_below": "{0} ligger {1} m under sin våning {2}",
+ "ai.check.shaft_cuts_nothing": "Schaktet från {0} skär ingen bjälklag, undertak eller tak",
+ "ai.check.stair_outside_shaft": "Trappan sticker ut {0} m utanför {1}"
 }

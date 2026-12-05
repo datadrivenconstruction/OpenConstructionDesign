@@ -167,5 +167,6 @@
  "view_gfx.mat.surface_reset": "পৃষ্ঠকে শ্রেণির মানে রিসেট করুন",
  "view_gfx.unit.density": "kg/m³",
  "view_gfx.unit.conductivity": "W/(m·K)",
- "view_gfx.unit.specific_heat": "J/(kg·K)"
+ "view_gfx.unit.specific_heat": "J/(kg·K)",
+ "view_gfx.cat.group": "গ্রুপ"
 }

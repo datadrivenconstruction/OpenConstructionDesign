@@ -1,5 +1,9 @@
 {
  "help_nav.help.back_tip": "পিছনে",
  "help_nav.help.unknown_cmd": "এই সংস্করণে এই কমান্ড নেই",
- "help_nav.help.search_label": "সহায়তার বিষয় খুঁজুন"
+ "help_nav.help.search_label": "সহায়তার বিষয় খুঁজুন",
+ "help_nav.help.guide": "ব্যবহার নির্দেশিকা",
+ "help_nav.help.ask": "প্রশ্ন করুন",
+ "help_nav.help.bug": "সমস্যা জানান",
+ "help_nav.help.english_only": "সহায়তার বিষয়গুলো ইংরেজিতে; এখনো অনুবাদ হয়নি।"
 }

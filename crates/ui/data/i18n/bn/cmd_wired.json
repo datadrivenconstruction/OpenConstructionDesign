@@ -205,5 +205,8 @@
  "whereis.ann.region": "hatch, filled region, ফিল, প্যাটার্ন ফিল",
  "whereis.ann.detail_line": "line, polyline, ড্রাফট লাইন, 2d line",
  "whereis.ann.spot_elev": "লেভেল মার্ক, উচ্চতার মার্ক, স্পট লেভেল, এলিভেশন মার্ক",
- "whereis.app.history": "undo history, জার্নাল, ইতিহাসের তালিকা"
+ "whereis.app.history": "undo history, জার্নাল, ইতিহাসের তালিকা",
+ "cls.scope.types": "নির্বাচনের টাইপ",
+ "cls.err.scope_kind": "এই সিস্টেমে অন্য ধরনের কোড (এলিমেন্ট বা টাইপ) আছে। অন্য একটি সিস্টেমের নাম বেছে নিন।",
+ "warn.gone": "এই এলিমেন্টটি আর মডেলে নেই।"
 }

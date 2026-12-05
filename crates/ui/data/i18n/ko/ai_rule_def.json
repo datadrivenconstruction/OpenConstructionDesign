@@ -24,5 +24,9 @@
  "ai.check.rule.count": "규칙 {1}: 요소 {3}개, 허용 {4}",
  "ai.check.rule.clearance": "규칙 {1}: 거리 {3} m, 최소 {4} m 필요",
  "ai.check.rule.unsupported": "규칙 {1}을 검사할 수 없음: 이 카테고리는 지원되지 않습니다",
- "ai.check.din276_bad": "매개변수 {0}: \"{1}\"은(는) 요소 {2}개에서 DIN 276 비용 그룹(세 자리, 100~899)이 아닙니다"
+ "ai.check.din276_bad": "매개변수 {0}: \"{1}\"은(는) 요소 {2}개에서 DIN 276 비용 그룹(세 자리, 100~899)이 아닙니다",
+ "ai.check.off_level_above": "{1} m 높이의 {0}이(가) 자기 층 {2}의 상단({3} m)과 같거나 그 위에 있습니다",
+ "ai.check.off_level_below": "{0}이(가) 자기 층 {2}보다 {1} m 아래에 있습니다",
+ "ai.check.shaft_cuts_nothing": "{0}에서 시작하는 샤프트가 슬래브, 천장 또는 지붕을 관통하지 않습니다",
+ "ai.check.stair_outside_shaft": "계단이 {1} 바깥으로 {0} m 나가 있습니다"
 }

@@ -24,5 +24,9 @@
  "ai.check.rule.count": "Kural {1}: {3} eleman, izin verilen {4}",
  "ai.check.rule.clearance": "Kural {1}: mesafe {3} m, en az {4} m gerekli",
  "ai.check.rule.unsupported": "Kural {1} denetlenemedi: bu kategori desteklenmiyor",
- "ai.check.din276_bad": "{0} parametresi: \"{1}\", {2} elemanda geçerli bir DIN 276 maliyet grubu değil (üç basamak, 100–899)"
+ "ai.check.din276_bad": "{0} parametresi: \"{1}\", {2} elemanda geçerli bir DIN 276 maliyet grubu değil (üç basamak, 100–899)",
+ "ai.check.off_level_above": "{1} m kotundaki {0}, kendi katının {2} üst kotunda ({3} m) veya üstünde",
+ "ai.check.off_level_below": "{0}, kendi katı {2} seviyesinin {1} m altında",
+ "ai.check.shaft_cuts_nothing": "{0} konumundan başlayan şaft hiçbir döşemeyi, tavanı veya çatıyı kesmiyor",
+ "ai.check.stair_outside_shaft": "Merdiven {1} dışına {0} m taşıyor"
 }

@@ -88,5 +88,6 @@
  "dset.finish.tile_frost": "তুষার-প্রতিরোধী টাইল",
  "dset.finish.plaster": "প্লাস্টার",
  "dset.finish.laminate": "ল্যামিনেট",
- "dset.area.decimal": "."
+ "dset.area.decimal": ".",
+ "dset.warn.country_scale": "কিছু ভিউ {scale}-এর চেয়ে মোটা স্কেলে আঁকা হয়েছে, যা প্রকল্পের দেশ সাধারণত গ্রহণ করে এমন সবচেয়ে মোটা স্কেল: বড় কাগজ বেছে নিন বা ভবনটি ভাগ করুন"
 }

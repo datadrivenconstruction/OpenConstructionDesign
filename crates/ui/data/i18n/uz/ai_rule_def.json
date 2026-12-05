@@ -24,5 +24,9 @@
  "ai.check.rule.count": "Qoida {1}: {3} ta element, ruxsat etilgan {4}",
  "ai.check.rule.clearance": "Qoida {1}: masofa {3} m, kamida {4} m talab qilinadi",
  "ai.check.rule.unsupported": "Qoida {1} tekshirilmadi: bu kategoriya qo'llab-quvvatlanmaydi",
- "ai.check.din276_bad": "{0} parametri: \"{1}\" DIN 276 xarajat guruhi emas (uch raqam, 100 dan 899 gacha), {2} ta elementda"
+ "ai.check.din276_bad": "{0} parametri: \"{1}\" DIN 276 xarajat guruhi emas (uch raqam, 100 dan 899 gacha), {2} ta elementda",
+ "ai.check.off_level_above": "{1} m balandlikdagi {0} o'z qavatining {2} yuqori chegarasida ({3} m) yoki undan yuqorida",
+ "ai.check.off_level_below": "{0} o'z qavati {2} dan {1} m pastda joylashgan",
+ "ai.check.shaft_cuts_nothing": "{0} dan boshlangan shaxta hech qanday plita, shift yoki tomni kesmaydi",
+ "ai.check.stair_outside_shaft": "Zina {1} dan {0} m tashqariga chiqib turibdi"
 }
