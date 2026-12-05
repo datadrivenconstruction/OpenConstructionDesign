@@ -406,7 +406,7 @@ impl EditorApp {
                 self.click_actions(ui, &bar, cat_key, out);
             });
             let fields = bar.fields.clone();
-            if !fields.is_empty() || bar.edges.is_some() {
+            if !fields.is_empty() {
                 ui.allocate_ui_with_layout(row_h(ui), row(rtl), |ui| {
                     ui.spacing_mut().item_spacing.x = k::INSET;
                     ui.add_space(k::INSET);
@@ -418,6 +418,13 @@ impl EditorApp {
                         }
                         ui.add_space(k::INSET);
                     }
+                });
+            }
+            // a roof's edges get their own row: with the level picker one row outgrows a narrow canvas
+            if bar.edges.is_some() {
+                ui.allocate_ui_with_layout(row_h(ui), row(rtl), |ui| {
+                    ui.spacing_mut().item_spacing.x = k::INSET;
+                    ui.add_space(k::INSET);
                     self.click_edges(ui, &mut bar);
                 });
             }
