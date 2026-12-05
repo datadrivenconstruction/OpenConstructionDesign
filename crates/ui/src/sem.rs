@@ -417,6 +417,12 @@ pub const GRAPHIC_PAIRS: &[Pair] = &[
     ("ai.created", "canvas.bg.bottom", None),
     ("ai.changed", "canvas.bg.bottom", None),
     ("ai.deleted", "canvas.bg.bottom", None),
+    // the viewport's own selection, apart from the accent of the chrome
+    ("canvas.select", "bg.viewport", None),
+    ("canvas.select", "canvas.paper", None),
+    ("canvas.select", "canvas.bg.top", None),
+    ("canvas.select", "canvas.bg.bottom", None),
+    ("hover", "canvas.paper", None),
 ];
 
 /// Named alphas for faded canvas graphics; call sites use these, `FADED_PAIRS` checks them.
@@ -443,6 +449,23 @@ pub const FADED_PAIRS: &[(&str, f32, &str)] = &[
     ("preview", fade::ZONE_EDGE, "canvas.paper"),
     ("text.secondary", fade::MESH_EDGE, "canvas.paper"),
 ];
+
+/// Viewport marks that must stay apart for every eye: (a, b, least OKLab distance under normal,
+/// protan, deutan and tritan vision, least luminance ratio). The ratio keeps selection and error
+/// apart without hue; 0 means the marks differ in shape as well (dashes, halo).
+pub const DISTINCT_PAIRS: &[(&str, &str, f64, f64)] = &[
+    ("canvas.select", "error", 0.10, 1.5),
+    ("canvas.select", "ai.deleted", 0.10, 1.5),
+    ("canvas.select", "warning", 0.10, 0.0),
+    ("canvas.select", "success", 0.10, 0.0),
+    ("canvas.select", "snap", 0.10, 0.0),
+    ("canvas.select", "preview", 0.08, 0.0),
+    ("hover", "error", 0.10, 0.0),
+    ("hover", "preview", 0.08, 0.0),
+];
+
+/// Pairs told apart by normal vision only: the viewport selection is not the chrome's accent.
+pub const APART_PAIRS: &[(&str, &str, f64)] = &[("canvas.select", "accent", 0.08), ("canvas.select", "hover", 0.08)];
 
 #[cfg(test)]
 mod tests {
@@ -700,6 +723,114 @@ mod tests {
         let t = Tokens::embedded().unwrap();
         for s in &t.space.scale {
             assert!(*s == 2.0 || s % t.space.unit == 0.0, "{s}");
+        }
+    }
+
+    /// OKLab of an opaque sRGB colour after `m` (linear RGB, Machado 2009 at full severity).
+    fn lab(c: Color32, m: Option<[[f64; 3]; 3]>) -> [f64; 3] {
+        let lin = |v: u8| {
+            let v = f64::from(v) / 255.0;
+            if v <= 0.04045 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) }
+        };
+        let mut l = [lin(c.r()), lin(c.g()), lin(c.b())];
+        if let Some(m) = m {
+            l = [0, 1, 2].map(|i| (m[i][0] * l[0] + m[i][1] * l[1] + m[i][2] * l[2]).clamp(0.0, 1.0));
+        }
+        let [r, g, b] = l;
+        let cb = |x: f64| x.max(0.0).cbrt();
+        let lm = cb(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+        let mm = cb(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+        let sm = cb(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+        [
+            0.2104542553 * lm + 0.7936177850 * mm - 0.0040720468 * sm,
+            1.9779984951 * lm - 2.4285922050 * mm + 0.4505937099 * sm,
+            0.0259040371 * lm + 0.7827717662 * mm - 0.8086757660 * sm,
+        ]
+    }
+
+    const VISION: [(&str, Option<[[f64; 3]; 3]>); 4] = [
+        ("normal", None),
+        ("protan", Some([[0.152286, 1.052583, -0.204868], [0.114503, 0.786281, 0.099216], [-0.003882, -0.048116, 1.051998]])),
+        ("deutan", Some([[0.367322, 0.860646, -0.227968], [0.280085, 0.672501, 0.047413], [-0.011820, 0.042940, 0.968881]])),
+        ("tritan", Some([[1.255528, -0.076749, -0.178779], [-0.078411, 0.930809, 0.147602], [0.004733, 0.691367, 0.303900]])),
+    ];
+
+    fn dist(a: Color32, b: Color32, m: Option<[[f64; 3]; 3]>) -> f64 {
+        let (p, q) = (lab(a, m), lab(b, m));
+        ((p[0] - q[0]).powi(2) + (p[1] - q[1]).powi(2) + (p[2] - q[2]).powi(2)).sqrt()
+    }
+
+    /// Lightness, chroma and hue (degrees) in OKLCH.
+    fn lch(c: Color32) -> (f64, f64, f64) {
+        let [l, a, b] = lab(c, None);
+        (l, a.hypot(b), b.atan2(a).to_degrees().rem_euclid(360.0))
+    }
+
+    /// Selection, hover and the semantic marks of the viewport stay apart for colour-blind eyes,
+    /// and selection and error differ in lightness too, not by hue alone.
+    #[test]
+    fn viewport_marks_stay_apart_for_colour_blind_eyes() {
+        let t = Tokens::embedded().unwrap();
+        let mut bad = Vec::new();
+        for mode in MODES {
+            let col = |n: &str| t.color(mode, n).unwrap_or_else(|e| panic!("{e}"));
+            for (a, b, min, lum) in DISTINCT_PAIRS {
+                for (eye, m) in VISION {
+                    let d = dist(col(a), col(b), m);
+                    if d < *min {
+                        bad.push(format!("{mode:?} {eye} {a}/{b}: {d:.3} < {min}"));
+                    }
+                }
+                let r = contrast(col(a), col(b));
+                if r < *lum {
+                    bad.push(format!("{mode:?} {a}/{b} luminance {r:.2} < {lum}"));
+                }
+            }
+            for (a, b, min) in APART_PAIRS {
+                let d = dist(col(a), col(b), None);
+                if d < *min {
+                    bad.push(format!("{mode:?} {a}/{b}: {d:.3} < {min}"));
+                }
+            }
+        }
+        assert!(bad.is_empty(), "{bad:#?}");
+    }
+
+    /// One calm blue: rest, hover, pressed, subtle and focus share a hue, the accent stays below
+    /// a loud chroma, states step in lightness one way, and neutrals are a cool, faint tint.
+    #[test]
+    fn the_blue_is_calm_and_keeps_its_hue_across_states() {
+        let t = Tokens::embedded().unwrap();
+        for mode in MODES {
+            let col = |n: &str| t.color(mode, n).unwrap_or_else(|e| panic!("{e}"));
+            let (l0, c0, h0) = lch(col("accent"));
+            assert!((235.0..=270.0).contains(&h0), "{mode:?} accent hue {h0:.1} is not blue");
+            assert!(c0 <= 0.14, "{mode:?} accent chroma {c0:.3} is loud");
+            let mut last = l0;
+            for n in ["accent.hover", "accent.pressed"] {
+                let (l, c, h) = lch(col(n));
+                assert!((h - h0).abs() <= 3.0, "{mode:?} {n} hue {h:.1} drifts from {h0:.1}");
+                assert!(c <= c0 + 0.005, "{mode:?} {n} is louder than the accent");
+                let darker = mode == Mode::Light;
+                assert!(if darker { l < last } else { l > last }, "{mode:?} {n} steps back");
+                last = l;
+            }
+            for n in ["accent.subtle", "bg.selected", "focus", "border.focus", "selection.text"] {
+                let h = lch(col(n)).2;
+                assert!((h - h0).abs() <= 3.0, "{mode:?} {n} hue {h:.1} drifts from {h0:.1}");
+            }
+            for n in ["error", "warning", "success", "canvas.select", "hover", "ai.accent"] {
+                let c = lch(col(n)).1;
+                assert!(c <= 0.18, "{mode:?} {n} chroma {c:.3} is loud");
+            }
+            for n in [
+                "bg.app", "bg.panel", "bg.viewport", "bg.sunken", "border.subtle", "border.strong",
+                "border.control", "text.primary", "text.secondary", "canvas.bg.top", "canvas.bg.bottom",
+            ] {
+                let (_, c, h) = lch(col(n));
+                assert!(c <= 0.03, "{mode:?} {n} chroma {c:.3}: neutrals stay grey");
+                assert!(c < 0.002 || (230.0..=275.0).contains(&h), "{mode:?} {n} hue {h:.1} is not cool");
+            }
         }
     }
 }

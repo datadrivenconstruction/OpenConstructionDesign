@@ -742,6 +742,29 @@ mod safe_tests {
         d
     }
 
+    /// No prefs file: the studio look with the designed blue, whatever the OS offers. A saved
+    /// choice is kept and loading never rewrites an old file.
+    #[test]
+    fn first_start_is_the_designed_blue_and_a_saved_look_stays() {
+        let fresh = Prefs::load_from(Some(dir("fresh").join("prefs.txt")));
+        assert_eq!((fresh.look.as_str(), fresh.accent.as_str()), ("studio", ""));
+        let look = ddc_ui::looks::preset(&fresh.look).unwrap();
+        let (light, dark) = ddc_ui::looks::patches(look, None);
+        assert!(!light.contains_key("accent") && !dark.contains_key("accent"), "{light:?}");
+        let t = ddc_ui::looks::base_tokens();
+        for mode in [ddc_ui::theme::Mode::Light, ddc_ui::theme::Mode::Dark] {
+            let a = t.color(mode, "accent").unwrap();
+            assert!(a.b() > a.r() && a.b() > a.g(), "{mode:?} accent {a:?} is not blue");
+            assert_eq!(look.accent_color() == a, mode == ddc_ui::theme::Mode::Light);
+        }
+        let p = dir("old").join("prefs.txt");
+        let old = "theme=dark\nlook=engineer\nlook.accent=#0F766E\n";
+        std::fs::write(&p, old).unwrap();
+        let back = Prefs::load_from(Some(p.clone()));
+        assert_eq!((back.look.as_str(), back.accent.as_str()), ("engineer", "#0F766E"));
+        assert_eq!(std::fs::read_to_string(&p).unwrap(), old);
+    }
+
     #[test]
     fn prefs_partial_file_keeps_previous() {
         let p = dir("partial").join("prefs.txt");

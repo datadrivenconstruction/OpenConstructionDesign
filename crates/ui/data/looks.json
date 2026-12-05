@@ -1,12 +1,12 @@
 {
  "version": 1,
- "accents": ["#2253C2", "#0F766E", "#7C3AED", "#C2410C", "#BE185D", "#15803D", "#0063B1", "#4B5563"],
+ "accents": ["#3262A9", "#0F766E", "#7C3AED", "#C2410C", "#BE185D", "#15803D", "#0063B1", "#4B5563"],
  "presets": [
   {
    "id": "studio",
    "theme": "system",
-   "accent": "#2253C2",
-   "accent_dark": "#73A1F3",
+   "accent": "#3262A9",
+   "accent_dark": "#81ADED",
    "radius_scale": 1.0,
    "density": "normal",
    "font": "inter",
