@@ -42,5 +42,7 @@
  "job.dxf.kind.leader": "লিডার",
  "job.dxf.kind.solid": "সলিড",
  "job.dxf.kind.proxy": "প্রক্সি অবজেক্ট",
- "job.dxf.kind.others": "অন্যান্য এন্টিটি"
+ "job.dxf.kind.others": "অন্যান্য এন্টিটি",
+ "job.title.export": "রপ্তানি",
+ "job.stage.ai_tool": "সহকারীর টুল চলছে"
 }

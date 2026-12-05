@@ -452,26 +452,78 @@ impl<T> Job<T> {
 
     /// This frame's picture of the job.
     pub fn view(&self, stages: &'static [&'static str], file: Option<String>) -> JobView {
-        let counts = self.ctl.counts();
-        let fraction = self.fraction();
-        JobView {
-            title: self.title,
-            stage: self.stage(),
-            stages,
-            fraction,
-            indeterminate: counts.1 == 0,
-            elapsed: self.elapsed(),
-            eta: if fraction >= 0.1 { self.eta() } else { None },
-            counts,
-            cancelling: self.ctl.is_cancelled(),
-            cancellable: true,
-            file,
-            end: None,
-            size: None,
-            detail: self.ctl.detail(),
-            bytes: self.ctl.is_bytes(),
+        view_of(self.title, &self.ctl, self.elapsed(), self.eta(), stages, file)
+    }
+}
+
+/// The picture of a reporter `ctl` running for `elapsed` s: shared by [`Job`] and [`Watch`].
+fn view_of(
+    title: &'static str,
+    ctl: &Progress,
+    elapsed: f64,
+    eta: Option<f64>,
+    stages: &'static [&'static str],
+    file: Option<String>,
+) -> JobView {
+    let counts = ctl.counts();
+    let fraction = ctl.fraction();
+    JobView {
+        title,
+        stage: ctl.stage(),
+        stages,
+        fraction,
+        indeterminate: counts.1 == 0,
+        elapsed,
+        eta: if fraction >= 0.1 { eta } else { None },
+        counts,
+        cancelling: ctl.is_cancelled(),
+        cancellable: true,
+        file,
+        end: None,
+        size: None,
+        detail: ctl.detail(),
+        bytes: ctl.is_bytes(),
+    }
+}
+
+/// A reporter that is not a [`Job`]'s own, seen from the UI thread with its start and ETA:
+/// an Apply that took the model to a worker, an assistant tool on the session's worker.
+pub struct Watch {
+    pub title: &'static str,
+    pub ctl: Arc<Progress>,
+    started: Instant,
+    eta: std::sync::Mutex<Eta>,
+}
+
+impl Watch {
+    pub fn new(title: &'static str, ctl: Arc<Progress>) -> Self {
+        Self {
+            title,
+            ctl,
+            started: Instant::now(),
+            eta: std::sync::Mutex::new(Eta::default()),
         }
     }
+
+    pub fn elapsed(&self) -> f64 {
+        self.started.elapsed().as_secs_f64()
+    }
+
+    /// This frame's picture; each call also feeds the time-left estimate.
+    pub fn view(&self, stages: &'static [&'static str], file: Option<String>) -> JobView {
+        let (t, f) = (self.elapsed(), self.ctl.fraction());
+        let eta = self.eta.lock().ok().and_then(|mut e| {
+            e.push(t, f);
+            e.left()
+        });
+        view_of(self.title, &self.ctl, t, eta, stages, file)
+    }
+}
+
+/// A count with the thousands mark of `lang`: «12,400» in English, «12.400» in German.
+pub fn count_text(lang: ddc_ui::Lang, n: u64) -> String {
+    let nf = ddc_ui::widgets::NumberFormat::for_lang(lang);
+    ddc_ui::widgets::field::format_number(n as f64, 0, nf)
 }
 
 #[cfg(test)]

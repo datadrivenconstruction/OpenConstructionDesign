@@ -229,3 +229,27 @@ fn a_crash_flush_during_an_apply_waits_for_the_model() {
     assert!(!apply_job::away());
     assert_eq!(walls(&a), 1);
 }
+
+/// Cancel while the worker writes: the write rolls back as a whole, no undo step is left, the
+/// model is what it was before the click, and the panel says it was cancelled, not failed.
+#[test]
+fn a_cancelled_apply_leaves_the_model_as_it_was_and_no_undo_step() {
+    let mut a = asked();
+    let before = a.ed.model.content_hash().unwrap();
+    let (top, steps) = (a.ed.model.op_top().unwrap(), a.ed.undo_len());
+    let (go, wait) = std::sync::mpsc::channel();
+    apply_job::HOLD.with(|h| *h.borrow_mut() = Some(wait));
+    let t = Instant::now();
+    assert!(apply_job::step(&mut a).is_some(), "the next frame hands the model to the worker");
+    assert!(t.elapsed() < Duration::from_millis(500), "the UI thread waited {:?}", t.elapsed());
+    let v = apply_job::view().expect("the card shows the Apply");
+    assert!(v.cancellable && apply_job::STAGES.contains(&v.stage), "{:?}", v.stage);
+    apply_job::cancel();
+    go.send(()).unwrap();
+    frames(&mut a);
+    assert_eq!(end_session(), None, "a cancel is not an error");
+    assert_eq!(walls(&a), 0);
+    assert_eq!((a.ed.model.op_top().unwrap(), a.ed.undo_len()), (top, steps));
+    assert_eq!(a.ed.model.content_hash().unwrap(), before);
+    assert_eq!(a.ed.status.as_deref(), Some(crate::tr("job.cancelled", &[]).as_str()));
+}

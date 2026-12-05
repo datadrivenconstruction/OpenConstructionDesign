@@ -42,5 +42,7 @@
  "job.dxf.kind.leader": "viitteet",
  "job.dxf.kind.solid": "kappaleet",
  "job.dxf.kind.proxy": "välityskohteet",
- "job.dxf.kind.others": "muut kohteet"
+ "job.dxf.kind.others": "muut kohteet",
+ "job.title.export": "Vienti",
+ "job.stage.ai_tool": "Avustajan työkalu on käynnissä"
 }
