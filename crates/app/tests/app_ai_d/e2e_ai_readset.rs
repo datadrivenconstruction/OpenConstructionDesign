@@ -427,7 +427,8 @@ fn the_automatic_turn_drafts_whatever_the_last_mode() {
     assert_eq!(plan_of(&s).items.iter().map(|i| i.id).collect::<Vec<_>>(), vec![2]);
 }
 
-/// The filter ignores letter case: a level renamed to "l2" joins `level=L2`, so the item is hit.
+/// The filter ignores letter case: "L2" renamed to "l2" is still `level=L2`, so the item is hit;
+/// another level cannot take "l2" while "L2" exists.
 /// A rename to any other name leaves it alone.
 #[test]
 fn a_level_renamed_to_a_case_variant_touches_the_item() {
@@ -446,9 +447,16 @@ fn a_level_renamed_to_a_case_variant_touches_the_item() {
     let p = plan_of(&s);
     assert!(p.items[0].conflict.is_none(), "{:?}", p.items);
 
-    ed.model.update_level(l1, "l2", 0.0).unwrap();
+    // a name taken by ANOTHER level in a different letter case is refused, the model stays as it was
+    let before = live_hash(&ed.model);
+    let e = ed.model.update_level(l1, "l2", 0.0).unwrap_err().to_string();
+    assert!(e.contains("'L2'") && e.contains("differ only by case"), "{e}");
+    assert_eq!(live_hash(&ed.model), before, "a refused rename changed the model");
+
+    // the level that owns the item renamed to a case variant of ITS OWN name is the same level
+    ed.model.update_level(l2, "l2", 3.0).unwrap();
     ed.reload().unwrap();
     assert!(s.wait_idle(&mut ed, WAIT));
     let c = plan_of(&s).items[0].conflict.clone().unwrap_or_default();
-    assert!(c.contains("plan_conflict") && c.contains(&format!("level:{l1}")), "{c}");
+    assert!(c.contains("plan_conflict") && c.contains(&format!("level:{l2}")), "{c}");
 }
