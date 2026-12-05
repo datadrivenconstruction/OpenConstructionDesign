@@ -463,7 +463,7 @@ mod tests {
             charged_micros: charged,
             ..Usage::default()
         };
-        UsageTotals { session, turn: session, cost: est }
+        UsageTotals { session, turn: session, cost: est, reported: true }
     }
 
     #[test]

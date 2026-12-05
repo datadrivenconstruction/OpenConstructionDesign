@@ -108,8 +108,8 @@ pub(crate) fn section(
     let (cat, th) = (cx.cat, cx.th);
     let s = th.sem();
     ui.horizontal_wrapped(|ui| {
-        let b = ddc_ui::widgets::Button::primary(&cat.t("room_loads.run"))
-            .tooltip(&cat.t("room_loads.run_tip"), "");
+        let (label, tip) = (cat.t("room_loads.run"), cat.t("room_loads.run_tip"));
+        let b = ddc_ui::widgets::Button::primary(&label).tooltip(&tip, "");
         if b.show(ui, th).clicked() {
             *run_it = true;
         }
