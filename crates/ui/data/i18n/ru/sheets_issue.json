@@ -125,5 +125,16 @@
  "sheets.std.iso.document_type": "Тип документа",
  "sheets.cloud.hint": "Облако изменений: щёлкайте точки вокруг изменения над видом, Enter ставит облако, Esc отменяет",
  "sheets.cloud.few": "Облаку нужно не меньше 3 точек",
- "sheets.cloud.no_view": "Начните облако над видом, размещённым на листе"
+ "sheets.cloud.no_view": "Начните облако над видом, размещённым на листе",
+ "sheets.std.iso.checker": "Проверил",
+ "sheets.std.iso.project": "Проект",
+ "sheets.std.iso.project_no": "Номер проекта",
+ "sheets.std.iso.stage": "Стадия",
+ "sheets.paper.door_schedule": "Спецификация дверей",
+ "sheets.paper.window_schedule": "Спецификация окон",
+ "sheets.paper.col_mark": "Марка",
+ "sheets.paper.col_level": "Уровень",
+ "sheets.paper.col_width": "Ширина, мм",
+ "sheets.paper.col_height": "Высота, мм",
+ "sheets.paper.col_sill": "Подоконник, мм"
 }

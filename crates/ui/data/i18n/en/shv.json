@@ -109,5 +109,7 @@
  "shv.no_sheets.make_plans": "Make plan sheets",
  "shv.no_sheets.new_sheet": "New sheet…",
  "shv.no_sheets.why": "Printing and revisions need a sheet. Make a plan sheet per level at once, or set up a sheet yourself.",
- "shv.no_sheets.nothing": "No level has elements to draw yet"
+ "shv.no_sheets.nothing": "No level has elements to draw yet",
+ "shv.fld.iso.project": "Project",
+ "shv.fld.iso.project_no": "Project number"
 }

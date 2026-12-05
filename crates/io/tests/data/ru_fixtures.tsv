@@ -160,6 +160,13 @@ cat.col_sheet	Лист
 cat.col_name	Наименование
 cat.col_rev	Изм.
 cat.col_date	Дата
+cat.door_schedule	Спецификация дверей
+cat.window_schedule	Спецификация окон
+cat.col_mark	Марка
+cat.col_level	Уровень
+cat.col_width	Ширина, мм
+cat.col_height	Высота, мм
+cat.col_sill	Подоконник, мм
 cat.lines	Линии
 cat.line	Линия
 cat.weight	Толщина, мм

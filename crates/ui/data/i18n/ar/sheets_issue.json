@@ -125,5 +125,16 @@
  "sheets.std.iso.document_type": "نوع المستند",
  "sheets.cloud.hint": "سحابة المراجعة: انقر نقاطاً حول التغيير فوق عرض، Enter يضعها، Esc يلغي",
  "sheets.cloud.few": "تحتاج السحابة إلى 3 نقاط أو أكثر",
- "sheets.cloud.no_view": "ابدأ السحابة فوق عرض موضوع على اللوحة"
+ "sheets.cloud.no_view": "ابدأ السحابة فوق عرض موضوع على اللوحة",
+ "sheets.std.iso.checker": "دقّق بواسطة",
+ "sheets.std.iso.project": "المشروع",
+ "sheets.std.iso.project_no": "رقم المشروع",
+ "sheets.std.iso.stage": "المرحلة",
+ "sheets.paper.door_schedule": "جدول الأبواب",
+ "sheets.paper.window_schedule": "جدول النوافذ",
+ "sheets.paper.col_mark": "العلامة",
+ "sheets.paper.col_level": "المستوى",
+ "sheets.paper.col_width": "العرض، مم",
+ "sheets.paper.col_height": "الارتفاع، مم",
+ "sheets.paper.col_sill": "العتبة، مم"
 }

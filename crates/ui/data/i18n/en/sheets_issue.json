@@ -125,5 +125,16 @@
  "sheets.std.iso.document_type": "Document type",
  "sheets.cloud.hint": "Revision cloud: click points around the change over a view, Enter places it, Esc cancels",
  "sheets.cloud.few": "A cloud needs 3 or more points",
- "sheets.cloud.no_view": "Start the cloud over a view placed on the sheet"
+ "sheets.cloud.no_view": "Start the cloud over a view placed on the sheet",
+ "sheets.std.iso.checker": "Checked by",
+ "sheets.std.iso.project": "Project",
+ "sheets.std.iso.project_no": "Project no.",
+ "sheets.std.iso.stage": "Stage",
+ "sheets.paper.door_schedule": "Door schedule",
+ "sheets.paper.window_schedule": "Window schedule",
+ "sheets.paper.col_mark": "Mark",
+ "sheets.paper.col_level": "Level",
+ "sheets.paper.col_width": "Width, mm",
+ "sheets.paper.col_height": "Height, mm",
+ "sheets.paper.col_sill": "Sill, mm"
 }

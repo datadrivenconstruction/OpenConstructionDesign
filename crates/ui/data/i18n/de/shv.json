@@ -115,5 +115,7 @@
  "shv.no_sheets.make_plans": "Grundrissblätter anlegen",
  "shv.no_sheets.new_sheet": "Neues Blatt…",
  "shv.no_sheets.why": "Drucken und Revisionen brauchen ein Blatt. Legen Sie gleich je Geschoss ein Grundrissblatt an oder richten Sie selbst ein Blatt ein.",
- "shv.no_sheets.nothing": "Noch kein Geschoss hat Elemente zum Zeichnen"
+ "shv.no_sheets.nothing": "Noch kein Geschoss hat Elemente zum Zeichnen",
+ "shv.fld.iso.project": "Projekt",
+ "shv.fld.iso.project_no": "Projektnummer"
 }
