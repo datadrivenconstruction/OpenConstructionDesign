@@ -8,7 +8,7 @@ use ddc_model::Model;
 use super::super::step::{compress_guid, hash128, is_global_id};
 
 /// Tables an exported entity can be linked to in `ext_ref`.
-const TABLES: [&str; 22] = [
+const TABLES: [&str; 24] = [
     "wall",
     "slab",
     "comp",
@@ -31,6 +31,8 @@ const TABLES: [&str; 22] = [
     "stair",
     "railing",
     "ramp",
+    "mep_system",
+    "zone",
 ];
 
 /// `ext_ref.kind` (table) of an exported entity kind; None — never imported 1:1.
@@ -57,6 +59,8 @@ pub(super) fn ext_kind(kind: &str) -> Option<&'static str> {
         "stair" => "stair",
         "railing" => "railing",
         "ramp" => "ramp",
+        "mep-sys" => "mep_system",
+        "zone" => "zone",
         _ => return None,
     })
 }
@@ -350,6 +354,43 @@ impl Guids {
             }
             None => self.get(kind, id),
         }
+    }
+
+    /// GlobalId of a part of the entity `parent` that the importer folds into it (a port of a
+    /// run, a fitting at its end): the one read for that part when the parent kept its imported
+    /// id, else one derived from the parent's GlobalId and the part key, so it is the same in
+    /// every export where the parent's id is. `kind`/`id` name the part itself.
+    pub(super) fn get_child(&mut self, kind: &str, id: i64, parent: (&str, i64), class: &str) -> String {
+        let key = (kind.to_string(), id);
+        if let Some(g) = self.done.get(&key) {
+            return format!("'{g}'");
+        }
+        let Some(pg) = self.done.get(&(parent.0.to_string(), parent.1)).cloned() else {
+            return self.get(kind, id);
+        };
+        let n = self
+            .part_no
+            .entry((parent.0.to_string(), parent.1, class.to_string()))
+            .or_default();
+        let part = format!("{class}#{n}");
+        *n += 1;
+        let g = match self.parts.get(&(pg.clone(), part.clone())) {
+            Some(w) if !self.used.contains(w) => w.clone(),
+            _ => {
+                let mut salt = 0u32;
+                loop {
+                    let k = if salt == 0 { format!("{pg}|{part}") } else { format!("{pg}|{part}|#{salt}") };
+                    let g = compress_guid(hash128(&k));
+                    if !self.used.contains(&g) && !self.reserved.contains(&g) {
+                        break g;
+                    }
+                    salt += 1;
+                }
+            }
+        };
+        self.used.insert(g.clone());
+        self.done.insert(key, g.clone());
+        format!("'{g}'")
     }
 
     /// As `get`, for an entity that stands for several imported rows (`via`: (table, row)): the
