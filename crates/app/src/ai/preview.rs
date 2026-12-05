@@ -703,7 +703,7 @@ pub fn hide_into(vis: &mut isolate::Vis) {
 /// first, with the ray parameter: its live version is hidden in 3D, so the shell stands for it.
 /// The element is the one whose draft box holds the hit point (the smallest when boxes nest).
 pub fn changed_at(r: &ddc_render::Ray, dz: f32) -> Option<(f32, ElKey)> {
-    if before_mode() {
+    if before_mode() || dz.is_finite() {
         return None;
     }
     let p = shown()?;

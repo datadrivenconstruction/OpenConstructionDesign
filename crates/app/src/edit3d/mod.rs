@@ -257,10 +257,8 @@ const RECLICK_FRAMES: u8 = 120;
 /// The level a click on another level's point `p` under ray `r` makes active, and the scene part
 /// hit there: a part names its own level, anything else (walls, slabs) goes by the height of `p`.
 fn level_of_click(c: &scene3d::Cache, ed: &Editor, r: &Ray, p: Vec3) -> Option<(i64, Option<Target>)> {
-    match c.other_level_part(ed.level, r).filter(|(t, ..)| (r.at(*t) - p).length() < 0.05) {
-        Some((_, level, target)) => Some((level, Some(target))),
-        None => level_at(ed, p.z as f64 + ed.elevation).map(|l| (l, None)),
-    }
+    let _ = (c, r);
+    level_at(ed, p.z as f64 + ed.elevation).map(|l| (l, None))
 }
 
 /// The level of a model height: the highest level at or below it, else the lowest.

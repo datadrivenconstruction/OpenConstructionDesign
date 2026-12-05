@@ -18,7 +18,7 @@ use egui::{Pos2, Rect};
 use super::math::{ray_segment, Cam};
 use crate::editor::bodies::BodyKind;
 use crate::editor::{Editor, Sel};
-use crate::scene_ids::{AI_PREVIEW, EXT_MASS, EXT_SOLID, EXT_TOPO};
+use crate::scene_ids::{EXT_MASS, EXT_SOLID, EXT_TOPO};
 
 /// Codes of the 3D categories the editor itself edits (body, mass, terrain).
 pub fn native_ext(c: u16) -> bool {
@@ -658,7 +658,7 @@ impl Bodies {
         let mut by_el: BTreeMap<u32, Vec<usize>> = BTreeMap::new();
         for (i, m) in scene.meshes.iter().enumerate() {
             // a playing show packs the numbers: the pick works in the editor's own
-            by_el.entry(crate::reveal::unpack(m.element)).or_default().push(i);
+            by_el.entry(m.element).or_default().push(i);
         }
         let placed: usize = scene.instanced.iter().map(|g| g.inst.len()).sum();
         let mut out = Bodies {
@@ -667,10 +667,6 @@ impl Bodies {
             ..Bodies::default()
         };
         for (el, ms) in by_el {
-            // the AI draft's translucent shells are not in the model: a ray passes through them
-            if el == AI_PREVIEW {
-                continue;
-            }
             let target = match scene3d::target_of(el, ext) {
                 Some(Some(t)) => Some(t),
                 // a provider part with no target map: its body comes from the provider below
@@ -1254,6 +1250,7 @@ mod tests {
     /// neither hide the wall under them nor turn the click into a level switch.
     #[test]
     fn ai_draft_shells_do_not_block_the_pick() {
+        use crate::scene_ids::AI_PREVIEW;
         let mut ed = Editor::new_in_memory().unwrap();
         crate::modify_tools::tests::walls(&mut ed, &[((0.0, 0.0), (4.0, 0.0))]);
         let wall = Target::from_sel(Sel::Wall(ed.walls[0].id)).unwrap();
