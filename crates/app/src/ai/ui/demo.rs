@@ -269,7 +269,7 @@ pub fn state(app: &mut EditorApp, which: &str) -> Result<(), String> {
         at: Some([0.0, 0.0, 0.0]),
         measure: None,
         msg_key: key,
-        args: vec![("n", "1".to_string())],
+        args: vec![("n", "1".to_string()), ("a", "Wall".to_string()), ("b", "Beam".to_string())],
         fix: Fix::None,
     };
     let op_seq = with(|st| st.log.iter().rev().find_map(|e| if let Entry::Applied(r) = e { Some(r.op_seq) } else { None }));
