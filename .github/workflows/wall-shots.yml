@@ -1,0 +1,46 @@
+name: wall-shots
+on:
+  push:
+    branches: [pick/wall-editor-shots]
+permissions:
+  contents: read
+env:
+  CARGO_INCREMENTAL: "0"
+  CARGO_PROFILE_DEV_DEBUG: "0"
+  RUST_TOOLCHAIN: "1.95.0"
+jobs:
+  shots:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+      - shell: bash
+        run: rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal && rustup default "$RUST_TOOLCHAIN"
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: ai-chat-shots
+          save-always: true
+      - shell: bash
+        run: cargo build -p ddc-app --locked 2>&1 | tail -40; test -f target/debug/ddc-app.exe
+      - shell: bash
+        run: |
+          mkdir -p shots
+          scene() {
+            for l in en de es ar; do
+              t=dark; [ "$l" = en ] && t=light
+              f="shots/$1-$l.txt"
+              printf 'size 1366x800\nscale 1\nlang %s\ntheme %s\nui-mode ribbon\nclick-demo wall\nframes 10\nwait 6\n%b\nwait 4\nshot %s-%s.png\n' "$l" "$t" "$2" "$1" "$l" > "$f"
+              timeout 240 target/debug/ddc-app.exe --ui-shot "$f" --no-recovery > "shots/$1-$l.log" 2>&1 || echo "failed $1 $l"
+            done
+          }
+          scene bar 'frames 2'
+          scene detach 'run ctx.wall.detach\nframes 4'
+          scene profile 'run ctx.wall.profile'
+          scene view3d 'run view.3d\nwait 8'
+          ls shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shots
+          path: shots/
