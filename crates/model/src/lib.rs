@@ -66,6 +66,7 @@ pub mod query_count {
 }
 
 mod ai_audit;
+mod gid_gen;
 mod ai_revert;
 /// Tool refusal by path: root `Refusal` is the AI revert one, `Fix` the checks one.
 pub mod refusal;

@@ -1,0 +1,156 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+//! Generations of element ids. Ids have no AUTOINCREMENT, so SQLite gives the id of a deleted
+//! last row to the next new row; an IFC GlobalId derived from the id alone would then pass to an
+//! element that is not the deleted one. A row created under an id used before takes the next
+//! generation (`gid_gen.gen`), which the exporter mixes into the GlobalId. The counter moves in
+//! the operation's own entry, so undo restores it exactly.
+
+use std::collections::BTreeMap;
+
+use rusqlite::{params, types::Value, Connection, OptionalExtension};
+
+use crate::ops::Inv;
+use crate::Error;
+
+/// `top`: the highest generation ever given under the id; `gen`: that of the current row.
+pub(crate) const TABLE: &str = "CREATE TABLE IF NOT EXISTS gid_gen(tbl TEXT NOT NULL, \
+    id INTEGER NOT NULL, gen INTEGER NOT NULL, top INTEGER NOT NULL, PRIMARY KEY(tbl, id));";
+
+fn alive(db: &Connection, t: &str, id: i64) -> Result<bool, Error> {
+    Ok(db
+        .prepare_cached(&format!("SELECT 1 FROM {t} WHERE id=?1"))?
+        .query_row([id], |_| Ok(()))
+        .optional()?
+        .is_some())
+}
+
+/// After an operation, by the row journal (`ddc_dirty`, before `phases::settle` empties it):
+/// a deleted row's id is remembered; a row new under a remembered id (or one deleted in the same
+/// operation) takes the next generation.
+pub(crate) fn settle(db: &Connection, mut inv: Inv) -> Result<Inv, Error> {
+    // (deleted, the current row was inserted as a new one)
+    let mut fate: BTreeMap<(String, i64), (bool, bool)> = BTreeMap::new();
+    {
+        let mut pending: BTreeMap<(String, i64), bool> = BTreeMap::new();
+        let mut st =
+            db.prepare_cached("SELECT tbl, id, ev FROM ddc_dirty WHERE ev IN ('r','i','d') ORDER BY seq")?;
+        let rows = st.query_map([], |r| {
+            Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?, r.get::<_, String>(2)?))
+        })?;
+        for x in rows {
+            let (t, id, ev) = x?;
+            if !crate::phases::TRACKED.contains(&t.as_str()) {
+                continue;
+            }
+            let key = (t, id);
+            let f = fate.entry(key.clone()).or_default();
+            let p = pending.entry(key).or_default();
+            match ev.as_str() {
+                // an overwrite (INSERT OR REPLACE) of the row is the same element
+                "r" => *p = true,
+                "i" => {
+                    if !*p {
+                        f.1 = true;
+                    }
+                    *p = false;
+                }
+                _ => {
+                    f.0 = true;
+                    f.1 = false;
+                    *p = false;
+                }
+            }
+        }
+    }
+    for ((t, id), (deleted, new)) in fate {
+        if !deleted && !new {
+            continue;
+        }
+        let have: Option<(i64, i64)> = db
+            .prepare_cached("SELECT gen, top FROM gid_gen WHERE tbl=?1 AND id=?2")?
+            .query_row(params![t, id], |r| Ok((r.get(0)?, r.get(1)?)))
+            .optional()?;
+        let key = vec![Value::Text(t.clone()), Value::Integer(id)];
+        let back = |inv: Inv| match have {
+            Some((g, top)) => inv.sql(
+                "UPDATE gid_gen SET gen=?3, top=?4 WHERE tbl=?1 AND id=?2",
+                vec![key[0].clone(), key[1].clone(), Value::Integer(g), Value::Integer(top)],
+            ),
+            None => inv.sql("DELETE FROM gid_gen WHERE tbl=?1 AND id=?2", key.clone()),
+        };
+        if new && alive(db, &t, id)? {
+            // a brand-new id that never held a row keeps generation 0
+            let top = match have {
+                Some((_, top)) => top,
+                None if deleted => 0,
+                None => continue,
+            };
+            inv = back(inv);
+            db.prepare_cached(
+                "INSERT INTO gid_gen(tbl, id, gen, top) VALUES (?1,?2,?3,?3) \
+                 ON CONFLICT(tbl, id) DO UPDATE SET gen=excluded.gen, top=excluded.top",
+            )?
+            .execute(params![t, id, top + 1])?;
+        } else if deleted && have.is_none() && !alive(db, &t, id)? {
+            inv = back(inv);
+            db.prepare_cached("INSERT INTO gid_gen(tbl, id, gen, top) VALUES (?1,?2,0,0)")?
+                .execute(params![t, id])?;
+        }
+    }
+    Ok(inv)
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::{LayerSpec, Model, WallSpec};
+
+    fn wall(m: &mut Model, lv: i64, t: i64, x: f64) -> i64 {
+        m.add_wall(&WallSpec {
+            a: (x, 0.0),
+            b: (x + 4.0, 0.0),
+            level: lv,
+            base_offset: 0.0,
+            height: 3.0,
+            wall_type: t,
+            offset0: None,
+        })
+        .unwrap()
+    }
+
+    fn gen(m: &Model, id: i64) -> Option<(i64, i64)> {
+        m.sql()
+            .query_row("SELECT gen, top FROM gid_gen WHERE tbl='wall' AND id=?1", [id], |r| {
+                Ok((r.get(0)?, r.get(1)?))
+            })
+            .ok()
+    }
+
+    #[test]
+    fn a_new_row_under_a_deleted_id_takes_the_next_generation_and_undo_restores_it() {
+        let mut m = Model::open(":memory:").unwrap();
+        let lv = m.add_level("L1", 0.0).unwrap();
+        let layer = LayerSpec {
+            material: "brick".into(),
+            thickness: 0.2,
+        };
+        let t = m.add_wall_type("ext", &[layer]).unwrap();
+        let w = wall(&mut m, lv, t, 0.0);
+        assert_eq!(gen(&m, w), None, "a fresh id has generation 0 and no row");
+        m.delete_wall(w).unwrap();
+        assert_eq!(gen(&m, w), Some((0, 0)));
+        m.undo().unwrap();
+        assert_eq!(gen(&m, w), None, "undo of the delete: the same element, no trace");
+        m.delete_wall(w).unwrap();
+        let again = wall(&mut m, lv, t, 10.0);
+        assert_eq!(again, w, "SQLite reuses the id of the deleted last row");
+        assert_eq!(gen(&m, w), Some((1, 1)));
+        m.undo().unwrap();
+        assert_eq!(gen(&m, w), Some((0, 0)));
+        let again = wall(&mut m, lv, t, 10.0);
+        assert_eq!((again, gen(&m, w)), (w, Some((1, 1))));
+        m.delete_wall(again).unwrap();
+        let third = wall(&mut m, lv, t, 20.0);
+        assert_eq!((third, gen(&m, w)), (w, Some((2, 2))));
+    }
+}
