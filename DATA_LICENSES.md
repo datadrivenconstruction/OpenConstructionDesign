@@ -217,6 +217,19 @@ Triangle from the Khronos glTF Sample Assets (https://github.com/KhronosGroup/gl
 revision 8f492390), dedicated to the public domain under CC0-1.0. Authors and source URLs are in
 `manifest.tsv`; the CC0 text is in `licenses/CC0-1.0.txt`.
 
+## IFC sample files (CC BY 4.0)
+
+`crates/io/tests/data/ifc_samples/` holds three files from the buildingSMART Sample-Test-Files
+repository (https://github.com/buildingSMART/Sample-Test-Files, revision 5030f652, folder
+`IFC 4.0.2.1 (IFC 4 ADD2 TC1)`): `Simple-Scene/Building-Architecture.ifc`,
+`Simple-Scene/Building-Hvac.ifc` and `ISO Spec - ReferenceView_V1.2/wall-with-opening-and-window.ifc`.
+(C) buildingSMART International Ltd., licensed under the Creative Commons Attribution 4.0
+International License (https://creativecommons.org/licenses/by/4.0/), as the repository's LICENSE
+file states. Changes: file names lower-cased; the exporting application and organisation names in
+FILE_NAME, IfcApplication, IfcOrganization and IfcPostalAddress replaced with neutral text; the
+model data is unchanged. `style_a_ifc4.ifc` and `style_b_ifc2x3.ifc` in the same folder are
+written by the project (AGPL-3.0).
+
 ## Not included
 
 Real project models and drawings used for testing are not part of this repository. Tests that need
