@@ -111,5 +111,7 @@
  "shv.fld.iso.document_type": "Τύπος εγγράφου",
  "shv.fld.iso.status": "Κατάσταση εγγράφου",
  "shv.fld.iso.revision": "Αναθεώρηση",
- "shv.fld.iso.issue_date": "Ημερομηνία έκδοσης"
+ "shv.fld.iso.issue_date": "Ημερομηνία έκδοσης",
+ "shv.fld.iso.project": "Έργο",
+ "shv.fld.iso.project_no": "Αριθμός έργου"
 }

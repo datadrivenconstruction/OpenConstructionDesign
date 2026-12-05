@@ -111,5 +111,7 @@
  "shv.fld.iso.document_type": "নথির ধরন",
  "shv.fld.iso.status": "নথির অবস্থা",
  "shv.fld.iso.revision": "রিভিশন",
- "shv.fld.iso.issue_date": "ইস্যুর তারিখ"
+ "shv.fld.iso.issue_date": "ইস্যুর তারিখ",
+ "shv.fld.iso.project": "প্রকল্প",
+ "shv.fld.iso.project_no": "প্রকল্প নম্বর"
 }

@@ -111,5 +111,7 @@
  "shv.fld.iso.document_type": "Hujjat turi",
  "shv.fld.iso.status": "Hujjat holati",
  "shv.fld.iso.revision": "Reviziya",
- "shv.fld.iso.issue_date": "Chiqarilgan sana"
+ "shv.fld.iso.issue_date": "Chiqarilgan sana",
+ "shv.fld.iso.project": "Loyiha",
+ "shv.fld.iso.project_no": "Loyiha raqami"
 }

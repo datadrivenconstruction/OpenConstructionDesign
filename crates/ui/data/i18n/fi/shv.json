@@ -111,5 +111,7 @@
  "shv.fld.iso.document_type": "Asiakirjatyyppi",
  "shv.fld.iso.status": "Asiakirjan tila",
  "shv.fld.iso.revision": "Revisio",
- "shv.fld.iso.issue_date": "Julkaisupäivä"
+ "shv.fld.iso.issue_date": "Julkaisupäivä",
+ "shv.fld.iso.project": "Projekti",
+ "shv.fld.iso.project_no": "Projektinumero"
 }

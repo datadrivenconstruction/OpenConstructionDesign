@@ -111,5 +111,7 @@
  "shv.fld.iso.document_type": "Құжат түрі",
  "shv.fld.iso.status": "Құжат күйі",
  "shv.fld.iso.revision": "Ревизия",
- "shv.fld.iso.issue_date": "Шығарылған күні"
+ "shv.fld.iso.issue_date": "Шығарылған күні",
+ "shv.fld.iso.project": "Жоба",
+ "shv.fld.iso.project_no": "Жоба нөмірі"
 }

@@ -122,5 +122,16 @@
  "sheets.std.iso.approver": "Approvato da",
  "sheets.std.gost.chief": "Resp. progetto",
  "sheets.std.gost.doc_no": "N. doc.",
- "sheets.std.iso.document_type": "Tipo di documento"
+ "sheets.std.iso.document_type": "Tipo di documento",
+ "sheets.std.iso.checker": "Verificato da",
+ "sheets.std.iso.project": "Progetto",
+ "sheets.std.iso.project_no": "N. progetto",
+ "sheets.std.iso.stage": "Fase",
+ "sheets.paper.door_schedule": "Abaco delle porte",
+ "sheets.paper.window_schedule": "Abaco delle finestre",
+ "sheets.paper.col_mark": "Sigla",
+ "sheets.paper.col_level": "Livello",
+ "sheets.paper.col_width": "Larghezza, mm",
+ "sheets.paper.col_height": "Altezza, mm",
+ "sheets.paper.col_sill": "Davanzale, mm"
 }

@@ -111,5 +111,7 @@
  "shv.fld.iso.document_type": "문서 유형",
  "shv.fld.iso.status": "문서 상태",
  "shv.fld.iso.revision": "개정",
- "shv.fld.iso.issue_date": "발행일"
+ "shv.fld.iso.issue_date": "발행일",
+ "shv.fld.iso.project": "프로젝트",
+ "shv.fld.iso.project_no": "프로젝트 번호"
 }

@@ -111,5 +111,7 @@
  "shv.fld.iso.document_type": "نوع سند",
  "shv.fld.iso.status": "وضعیت سند",
  "shv.fld.iso.revision": "بازبینی",
- "shv.fld.iso.issue_date": "تاریخ صدور"
+ "shv.fld.iso.issue_date": "تاریخ صدور",
+ "shv.fld.iso.project": "پروژه",
+ "shv.fld.iso.project_no": "شماره پروژه"
 }

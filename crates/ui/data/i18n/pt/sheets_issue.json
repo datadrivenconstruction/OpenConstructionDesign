@@ -122,5 +122,16 @@
  "sheets.std.iso.approver": "Aprovado por",
  "sheets.std.gost.chief": "Eng. chefe",
  "sheets.std.gost.doc_no": "N.º doc.",
- "sheets.std.iso.document_type": "Tipo de documento"
+ "sheets.std.iso.document_type": "Tipo de documento",
+ "sheets.std.iso.checker": "Verificado por",
+ "sheets.std.iso.project": "Projeto",
+ "sheets.std.iso.project_no": "N.º do projeto",
+ "sheets.std.iso.stage": "Fase",
+ "sheets.paper.door_schedule": "Mapa de portas",
+ "sheets.paper.window_schedule": "Mapa de janelas",
+ "sheets.paper.col_mark": "Marca",
+ "sheets.paper.col_level": "Piso",
+ "sheets.paper.col_width": "Largura, mm",
+ "sheets.paper.col_height": "Altura, mm",
+ "sheets.paper.col_sill": "Peitoril, mm"
 }

@@ -122,5 +122,16 @@
  "sheets.std.iso.approver": "Одобрено от",
  "sheets.std.gost.chief": "Гл. инженер",
  "sheets.std.gost.doc_no": "Док. №",
- "sheets.std.iso.document_type": "Вид документ"
+ "sheets.std.iso.document_type": "Вид документ",
+ "sheets.std.iso.checker": "Проверил",
+ "sheets.std.iso.project": "Проект",
+ "sheets.std.iso.project_no": "Проект №",
+ "sheets.std.iso.stage": "Етап",
+ "sheets.paper.door_schedule": "Спецификация на врати",
+ "sheets.paper.window_schedule": "Спецификация на прозорци",
+ "sheets.paper.col_mark": "Марка",
+ "sheets.paper.col_level": "Ниво",
+ "sheets.paper.col_width": "Ширина, mm",
+ "sheets.paper.col_height": "Височина, mm",
+ "sheets.paper.col_sill": "Парапет, mm"
 }

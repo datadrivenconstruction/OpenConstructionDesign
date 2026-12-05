@@ -122,5 +122,16 @@
  "sheets.std.iso.approver": "Hyväksyjä",
  "sheets.std.gost.chief": "Pääsuunnittelija",
  "sheets.std.gost.doc_no": "Asiakirjan nro",
- "sheets.std.iso.document_type": "Asiakirjalaji"
+ "sheets.std.iso.document_type": "Asiakirjalaji",
+ "sheets.std.iso.checker": "Tarkastanut",
+ "sheets.std.iso.project": "Projekti",
+ "sheets.std.iso.project_no": "Projektinro",
+ "sheets.std.iso.stage": "Vaihe",
+ "sheets.paper.door_schedule": "Oviluettelo",
+ "sheets.paper.window_schedule": "Ikkunaluettelo",
+ "sheets.paper.col_mark": "Tunnus",
+ "sheets.paper.col_level": "Kerros",
+ "sheets.paper.col_width": "Leveys, mm",
+ "sheets.paper.col_height": "Korkeus, mm",
+ "sheets.paper.col_sill": "Kynnys, mm"
 }

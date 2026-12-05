@@ -111,5 +111,7 @@
  "shv.fld.iso.document_type": "文件类型",
  "shv.fld.iso.status": "文件状态",
  "shv.fld.iso.revision": "修订",
- "shv.fld.iso.issue_date": "发布日期"
+ "shv.fld.iso.issue_date": "发布日期",
+ "shv.fld.iso.project": "项目",
+ "shv.fld.iso.project_no": "项目编号"
 }

@@ -111,5 +111,7 @@
  "shv.fld.iso.document_type": "Uri ng dokumento",
  "shv.fld.iso.status": "Status ng dokumento",
  "shv.fld.iso.revision": "Rebisyon",
- "shv.fld.iso.issue_date": "Petsa ng paglabas"
+ "shv.fld.iso.issue_date": "Petsa ng paglabas",
+ "shv.fld.iso.project": "Proyekto",
+ "shv.fld.iso.project_no": "Numero ng proyekto"
 }

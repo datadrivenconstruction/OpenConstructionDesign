@@ -111,5 +111,7 @@
  "shv.fld.iso.document_type": "Баримтын төрөл",
  "shv.fld.iso.status": "Баримтын төлөв",
  "shv.fld.iso.revision": "Засвар",
- "shv.fld.iso.issue_date": "Гаргасан огноо"
+ "shv.fld.iso.issue_date": "Гаргасан огноо",
+ "shv.fld.iso.project": "Төсөл",
+ "shv.fld.iso.project_no": "Төслийн дугаар"
 }

@@ -122,5 +122,16 @@
  "sheets.std.iso.approver": "تأییدکننده",
  "sheets.std.gost.chief": "مهندس ارشد",
  "sheets.std.gost.doc_no": "شماره سند",
- "sheets.std.iso.document_type": "نوع سند"
+ "sheets.std.iso.document_type": "نوع سند",
+ "sheets.std.iso.checker": "بررسی‌کننده",
+ "sheets.std.iso.project": "پروژه",
+ "sheets.std.iso.project_no": "شماره پروژه",
+ "sheets.std.iso.stage": "مرحله",
+ "sheets.paper.door_schedule": "جدول درها",
+ "sheets.paper.window_schedule": "جدول پنجره‌ها",
+ "sheets.paper.col_mark": "علامت",
+ "sheets.paper.col_level": "تراز",
+ "sheets.paper.col_width": "عرض، mm",
+ "sheets.paper.col_height": "ارتفاع، mm",
+ "sheets.paper.col_sill": "کف پنجره، mm"
 }
