@@ -537,6 +537,17 @@ fn args_of(stmt: &str) -> Vec<String> {
 /// Every statement the output lost is of one of `types`.
 fn lost_only(src: &str, out: &str, types: &[&str], s: &str) {
     for t in lost(src, out) {
+        // a measured quantity may change its value only: the same line stays under its id, of the
+        // same class and name; the tests compare the value with a new export
+        if let Some(id) = id_of(&t).filter(|_| t.contains("=IFCQUANTITY")) {
+            let now = stmt_of(out, id);
+            let (a, b) = (args_of(&t), args_of(&now));
+            let class = |x: &str| x[x.find('=').unwrap() + 1..x.find('(').unwrap()].to_string();
+            assert_eq!(class(&t), class(&now), "{s}: quantity #{id} changes class");
+            assert_eq!(a[0], b[0], "{s}: quantity #{id} changes name");
+            assert_eq!(a[2], b[2], "{s}: quantity #{id} changes unit");
+            continue;
+        }
         assert!(
             types.iter().any(|k| t.contains(&format!("={k}("))),
             "{s}: {t}"
@@ -565,6 +576,20 @@ fn ramp_id(m: &Model) -> i64 {
 
 fn risers(l: &ddc_geom::stair::Stair) -> Vec<String> {
     l.flights.iter().map(|x| x.risers.to_string()).collect()
+}
+
+/// The flight volumes of the patched file are what a new export of the edited model says.
+fn assert_remeasured(m: &Model, before: &str, out: &str, s: &str) {
+    let full = export_ifc(m).unwrap();
+    for name in ["GrossVolume", "NetVolume"] {
+        let (was, now) = (flight_volumes(before, name), flight_volumes(out, name));
+        let want = flight_volumes(&full, name);
+        assert!(!now.is_empty() && now.len() == was.len(), "{s}: {name} of every flight stays");
+        assert_eq!(now.len(), want.len(), "{s}: {name}");
+        for (a, b) in now.iter().zip(&want) {
+            assert!((a - b).abs() < 1e-9, "{s}: {name} {a} in the file, {b} in a new export");
+        }
+    }
 }
 
 #[test]
@@ -608,6 +633,7 @@ fn edit_stair_riser_count_patches_parts() {
             &["IFCSTAIR", "IFCSTAIRFLIGHT", "IFCSLAB", "IFCPROPERTYSINGLEVALUE"],
             s,
         );
+        assert_remeasured(&f.m, &before, &out, s);
         assert_refs_valid(&out);
 
         let back = f.reread();
@@ -829,6 +855,7 @@ fn edit_ramp_patched() {
             &["IFCRAMP", "IFCRAMPFLIGHT", "IFCSLAB", "IFCPROPERTYSINGLEVALUE"],
             s,
         );
+        assert_remeasured(&f.m, &before, &out, s);
         assert_refs_valid(&out);
 
         let back = f.reread();
