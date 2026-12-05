@@ -65,5 +65,14 @@
  "ai.issue.elements": "{n} συνδεδεμένα αντικείμενα",
  "ai.issue.show": "Εμφάνιση αντικειμένων",
  "ai.issue.save": "Δημιουργία ζητήματος",
- "ai.issue.saved": "Το ζήτημα δημιουργήθηκε"
+ "ai.issue.saved": "Το ζήτημα δημιουργήθηκε",
+ "issues.field.due": "Ημερομηνία λήξης",
+ "issues.due.invalid": "Εισαγάγετε ημερομηνία στη μορφή YYYY-MM-DD.",
+ "issues.overdue": "Εκπρόθεσμο",
+ "issues.issues.due": "Προθεσμία: {date}",
+ "issues.sort.label": "Ταξινόμηση κατά",
+ "issues.sort.modified": "Τελευταία αλλαγή",
+ "issues.filter.overdue": "Μόνο εκπρόθεσμα",
+ "issues.filter.anyone": "Οποιοσδήποτε",
+ "tool.remark": "Αλλαγή ζητήματος"
 }

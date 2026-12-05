@@ -65,5 +65,14 @@
  "ai.issue.elements": "{n} elementos associados",
  "ai.issue.show": "Mostrar elementos",
  "ai.issue.save": "Criar problema",
- "ai.issue.saved": "O problema foi criado"
+ "ai.issue.saved": "O problema foi criado",
+ "issues.field.due": "Prazo",
+ "issues.due.invalid": "Informe a data como YYYY-MM-DD.",
+ "issues.overdue": "Atrasado",
+ "issues.issues.due": "Prazo: {date}",
+ "issues.sort.label": "Ordenar por",
+ "issues.sort.modified": "Última alteração",
+ "issues.filter.overdue": "Somente atrasados",
+ "issues.filter.anyone": "Qualquer pessoa",
+ "tool.remark": "Alteração de problema"
 }

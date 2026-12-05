@@ -65,5 +65,14 @@
  "ai.issue.elements": "{n} عنصر پیوندی",
  "ai.issue.show": "نمایش عنصرها",
  "ai.issue.save": "ساخت مسئله",
- "ai.issue.saved": "مسئله ساخته شد"
+ "ai.issue.saved": "مسئله ساخته شد",
+ "issues.field.due": "تاریخ سررسید",
+ "issues.due.invalid": "تاریخ را به شکل YYYY-MM-DD وارد کنید.",
+ "issues.overdue": "عقب‌افتاده",
+ "issues.issues.due": "سررسید: {date}",
+ "issues.sort.label": "مرتب‌سازی بر اساس",
+ "issues.sort.modified": "آخرین تغییر",
+ "issues.filter.overdue": "فقط عقب‌افتاده‌ها",
+ "issues.filter.anyone": "هر کس",
+ "tool.remark": "تغییر مسئله"
 }
