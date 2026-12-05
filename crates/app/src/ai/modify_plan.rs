@@ -144,6 +144,8 @@ pub enum ToolAct {
     SizeSystem { system: i64, limit: ddc_model::MepLimit },
     /// Citation of value `name` on row (`table`, `id`); `None` clears it.
     SetValueSource { table: String, id: i64, name: String, src: Option<ddc_model::value_source::Source> },
+    /// Save, delete or select a stamp template (`ddc_io::sheets::apply_stamp_edit`).
+    Stamp(ddc_io::sheets::StampEdit),
     /// One size of a family part from instance `inst` (`family_part`), value in metres.
     FamilyPart {
         inst: i64,
@@ -184,6 +186,7 @@ pub enum ToolStep {
     AddSystems(Vec<(String, ddc_model::SystemKind)>),
     SizeSystem { system: i64, sizes: Vec<ddc_model::MepSize> },
     SetValueSource { table: String, id: i64, name: String, src: Option<ddc_model::value_source::Source> },
+    Stamp(ddc_io::sheets::StampEdit),
     /// One size of a family part from instance `inst` (`family_part`), value in metres.
     FamilyPart {
         inst: i64,
@@ -502,6 +505,10 @@ pub fn run(m: &mut Model, s: &ToolStep) -> Result<Made, Error> {
         }
         ToolStep::SetValueSource { table, id, name, src } => {
             m.set_value_source(table, *id, name, src.as_ref())?;
+            Ok(vec![])
+        }
+        ToolStep::Stamp(e) => {
+            ddc_io::sheets::apply_stamp_edit(m, e).map_err(ddc_io::sheets::StampFail::into_model)?;
             Ok(vec![])
         }
         ToolStep::TimelineFamily { mass, name } => {
@@ -926,6 +933,14 @@ pub fn compile_tool(
         }
         ToolAct::SetValueSource { table, id, name, src } => {
             source_step(&cx.ed.model, table, *id, name, src.as_ref())?
+        }
+        ToolAct::Stamp(e) => {
+            // the same check the editor window runs; the step replays it on Apply
+            if let Err(f) = ddc_io::sheets::plan_stamp_edit(&cx.ed.model, e) {
+                let code = if f.is_no_effect() { ErrorCode::NoEffect } else { ErrorCode::InvalidArgs };
+                return Err(PlanError(CmdError::wire(code, f.text(None))));
+            }
+            ToolStep::Stamp(e.clone())
         }
         ToolAct::SetMaterial { name, look, color, texture, surface } => {
             material_step(&cx.ed.model, name, look.as_deref(), *color, texture.as_ref(), surface)?

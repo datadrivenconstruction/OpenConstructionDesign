@@ -20,7 +20,7 @@ use serde_json::{json, Value as J};
 const DEFAULT_VARIANTS: u64 = 3;
 const STOREY: f64 = 3.0;
 
-pub const HANDLERS: [(&str, Handler); 62] = [
+pub const HANDLERS: [(&str, Handler); 63] = [
     ("define_family", define_family),
     ("create_geometry", create_geometry),
     ("run_script", super::script_tools::run_script),
@@ -82,6 +82,7 @@ pub const HANDLERS: [(&str, Handler); 62] = [
     ("redo_step", super::history::redo_step),
     ("load_requirements", load_requirements),
     ("create_drawing_set", super::dset_tool::create_drawing_set),
+    ("stamp_template", super::dset_tool::stamp_template),
     ("deliver_project", super::deliver_tool::deliver_project),
 ];
 

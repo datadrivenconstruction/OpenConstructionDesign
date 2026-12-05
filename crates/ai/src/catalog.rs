@@ -499,6 +499,37 @@ fn create_drawing_set() -> Schema {
     obj(f)
 }
 
+fn stamp_template() -> Schema {
+    let cell = obj(vec![
+        ("x", desc("Left edge from the stamp's lower-left corner, mm", num())),
+        ("y", desc("Bottom edge from the stamp's lower-left corner, mm", num())),
+        ("w", desc("Width, mm", num())),
+        ("h", desc("Height, mm", num())),
+        ("label", opt(desc("Caption at the top of the cell", str_max(200)))),
+        ("field", opt(desc("Project or sheet value shown: name, number, client, organization, author, checker, approver, stage, status, title, sheet, sheets, scale, revision, identification, date, issue_date", str_max(60)))),
+        ("text", opt(desc("Fixed text shown", str_max(200)))),
+        ("logo", opt(desc("true shows the project logo", bool_()))),
+        ("revisions", opt(desc("Rows of the latest revisions, newest first, under a header row", int()))),
+        ("value_h", opt(desc("Value text height, mm", num()))),
+    ]);
+    let template = obj(vec![
+        ("format", opt(str_max(40))),
+        ("version", opt(int())),
+        ("name", opt(str_max(80))),
+        ("w", desc("Stamp width, mm", num())),
+        ("h", desc("Stamp height, mm", num())),
+        ("cells", desc("Cells inside the stamp, not overlapping; one source each", arr_max(cell, 120))),
+    ]);
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("name", desc("Template name; iso or gost with select goes back to the profile's stamp", str_max(80))),
+        ("template", opt(desc("The template to save under name (replaces a saved one)", template))),
+        ("delete", opt(desc("true deletes the saved template; its sheets get the profile's stamp", bool_()))),
+        ("select", opt(desc("Sheets that draw it: all, drawing_set or a sheet set name", str_max(80)))),
+    ])
+}
+
 fn deliver_project() -> Schema {
     let out = enum_(&["pdf", "ifc"]);
     obj(vec![
@@ -2463,6 +2494,12 @@ static CATALOG: &[ToolSpec] = &[
     )
     .at_version(3),
     propose(
+        "stamp_template",
+        "Plan: an own title block (stamp template): save it with cells of a project or sheet field, fixed text, the logo or revision rows; delete it; select it on all sheets, the drawing set or a sheet set instead of the profile's stamp. Refusals name the cell, what came and what is allowed.",
+        stamp_template,
+    )
+    .with_effect(Effect::Overwrites),
+    propose(
         "deliver_project",
         "Plan: a building from a brief through to files, in one call. Drafts the project as \
          generate_project does and its drawing set as create_drawing_set does, as two items on \
@@ -2822,6 +2859,8 @@ mod tests {
             "edit_mass",
             // the selection is replaced by one instance of the new family
             "make_family",
+            // a saved template is replaced or deleted
+            "stamp_template",
             // the second component is moved onto the first
             "mate_connectors",
         ];
@@ -3016,6 +3055,7 @@ mod tests {
             "make_family",
             "load_requirements",
             "create_drawing_set",
+            "stamp_template",
             "deliver_project",
             "place_fixtures",
             "route_mep",
@@ -3439,8 +3479,8 @@ mod tests {
         let reads = catalog().iter().filter(|s| s.access == Access::Read).count();
         let names: HashSet<_> = catalog().iter().map(|s| s.name).collect();
         assert_eq!(names.len(), catalog().len(), "duplicate tool name");
-        assert_eq!((reads, catalog().len() - reads), (65, 78));
-        assert_eq!(catalog().len(), 143);
+        assert_eq!((reads, catalog().len() - reads), (65, 79));
+        assert_eq!(catalog().len(), 144);
     }
 
     #[test]

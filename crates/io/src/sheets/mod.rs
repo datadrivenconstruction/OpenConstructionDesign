@@ -28,6 +28,9 @@ pub mod dset_fixture;
 mod dset_tests;
 mod output;
 mod set;
+mod stamp_tpl;
+#[cfg(test)]
+mod stamp_tpl_tests;
 mod table;
 #[cfg(test)]
 mod tests;
@@ -52,6 +55,12 @@ pub use set::{
     compose_sheet, export_sheets_pdf, extent, file_name, print_composed, print_sheet, to_pdf,
     unique_name, view_drawing, Composed, Ctx, Placed, PlacedKind, PlanMarks, SheetRefs,
     POCHE_FROM,
+};
+pub use stamp_tpl::{
+    apply_stamp_edit, catalog_word, drawing_set_template, is_profile, issues_text, known_fields, plan_stamp_edit,
+    sheet_stamp_cells, sheet_template, stamp_marks, template, template_names, templates, CellSource, OwnStamp, SheetScope,
+    StampChange, StampEdit, StampFail, StampIssue, StampTemplate, TplCell, MAX_CELLS, MAX_ROWS, MAX_SIDE,
+    SHEET_FIELDS, STAMP_TEMPLATE_FIELD,
 };
 pub use table::{plan_columns, split_rows, Plan, Room, Swatch, Table};
 pub use view_style::ViewStyle;
@@ -638,6 +647,15 @@ pub fn compose_styled(
     spec: &SheetSpec,
     styles: &[Option<ViewStyle>],
 ) -> Result<SheetDrawing, SheetError> {
+    compose_stamped(spec, styles, None)
+}
+
+/// Sheet assembly; `own`: a stamp template drawn instead of the profile's title block.
+pub fn compose_stamped(
+    spec: &SheetSpec,
+    styles: &[Option<ViewStyle>],
+    own: Option<&OwnStamp>,
+) -> Result<SheetDrawing, SheetError> {
     let d = data();
     let Some(st) = d["standards"].get(&spec.standard).cloned() else {
         return err(format!("unknown standard '{}'", spec.standard));
@@ -662,67 +680,36 @@ pub fn compose_styled(
 
     // The title block sits in the bottom-right corner of the frame.
     let sp = &st["stamp"];
-    let (sw, sh) = (num(sp, "w"), num(sp, "h"));
+    let (sw, sh) = match own {
+        Some(o) => (o.template.w, o.template.h),
+        None => (num(sp, "w"), num(sp, "h")),
+    };
     if sw > iw || sh > ih {
         return err("title block does not fit the paper");
     }
     let (sx, sy) = (ix + iw - sw, iy);
-    let (lh, vh) = (num(&st, "stamp_label_h"), num(&st, "stamp_value_h"));
-    let min_h = st
-        .get("stamp_min_h")
-        .and_then(Value::as_f64)
-        .unwrap_or(lh.min(vh));
     let mut fields = spec.fields.clone();
     if let Some(v) = spec.viewports.first() {
         fields
             .entry("scale".into())
             .or_insert_with(|| format!("1:{}", v.scale));
     }
-    let mut logo_place: Option<SheetLogo> = None;
-    for c in sp["cells"].as_array().into_iter().flatten() {
-        let (cx, cy, cw, ch) = (sx + num(c, "x"), sy + num(c, "y"), num(c, "w"), num(c, "h"));
-        pen.rect(cx, cy, cw, ch, num(fr, "weight"), STAMP);
-        let key = text(c, "key");
-        let label = std_word(spec.words, &spec.standard, &key, &text(c, "label"));
-        let fixed = std_word(spec.words, &spec.standard, &key, &text(c, "text"));
-        let value = c
-            .get("field")
-            .and_then(Value::as_str)
-            .and_then(|f| fields.get(f))
-            .cloned()
-            .unwrap_or_default();
-        let vh = c.get("value_h").and_then(Value::as_f64).unwrap_or(vh);
-        let mut x = cx + 1.0;
-        let holds_logo = c
-            .get("field")
-            .and_then(Value::as_str)
-            .is_some_and(|f| LOGO_FIELDS.contains(&f));
-        if let (Some(lg), true, None) = (&spec.logo, holds_logo, &logo_place) {
-            // the picture takes the left of the cell under the label; the text keeps the rest
-            let top = if label.is_empty() { 0.0 } else { lh + 1.5 };
-            let (bw, bh) = (cw * 0.42, ch - 2.0 - top);
-            if bw > 1.0 && bh > 1.0 {
-                let [_, oy, fw, fh] = lg.fit(bw, bh);
-                logo_place = Some(SheetLogo {
-                    rect: [cx + 1.0, cy + 1.0 + oy, fw, fh],
-                    image: lg.to_pdf_image(),
-                });
-                x = cx + 1.0 + fw + 1.5;
-            }
-        }
-        if !label.is_empty() {
-            pen.text([cx + 1.0, cy + ch - lh - 1.0], lh, 0.0, &label, STAMP);
-            let (vh, value) = fit_text(&value, vh, min_h, cx + cw - 1.0 - x);
-            pen.text([x, cy + (ch - lh - 1.0 - vh) / 2.0], vh, 0.0, &value, STAMP);
-            continue;
-        }
-        if !fixed.is_empty() {
-            pen.text([x, cy + (ch - lh) / 2.0], lh, 0.0, &fixed, STAMP);
-            x += text_w(&fixed, lh) + 1.5;
-        }
-        let (vh, value) = fit_text(&value, vh, min_h, cx + cw - 1.0 - x);
-        pen.text([x, cy + (ch - vh) / 2.0], vh, 0.0, &value, STAMP);
-    }
+    let cells = match own {
+        Some(o) => o.template.draw_cells(spec.words),
+        None => stamp_tpl::profile_cells(sp, &spec.standard, spec.words),
+    };
+    let revisions = own.map_or(&[][..], |o| o.revisions);
+    let style = stamp_tpl::StampStyle::of(&st);
+    let logo_place = stamp_tpl::draw_stamp(
+        &mut pen,
+        [sx, sy],
+        &cells,
+        &fields,
+        revisions,
+        spec.logo.as_ref(),
+        &style,
+        spec.words,
+    );
 
     let dim = st["dim"].clone();
     let grid = st["grid"].clone();
