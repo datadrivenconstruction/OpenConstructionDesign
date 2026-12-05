@@ -250,3 +250,75 @@ pub(super) fn start(
     with_session(|x| *x = Some(s));
     Ok(())
 }
+
+/// `ai-state`: a state of the finished turn the panel shows, set on the real log and journal after
+/// `ai-demo build` and `ai-apply`: `after-clean|after-error|after-remarks` (the check card under
+/// the receipt), `meter` (tokens, money and the cap), `details` (the menu and the step feed).
+pub fn state(app: &mut EditorApp, which: &str) -> Result<(), String> {
+    use super::after_check::Report;
+    use ddc_model::checks::{Finding, Fix, Severity};
+    let walls: Vec<i64> = {
+        let mut st = app.ed.model.sql().prepare("SELECT id FROM wall ORDER BY id LIMIT 9").map_err(|e| e.to_string())?;
+        let rows = st.query_map([], |r| r.get::<_, i64>(0)).map_err(|e| e.to_string())?;
+        rows.filter_map(Result::ok).collect()
+    };
+    let find = |rule: &'static str, sev: Severity, key: &'static str, ids: &[i64]| Finding {
+        rule,
+        severity: sev,
+        elements: ids.iter().map(|i| ("wall".to_string(), *i)).collect(),
+        at: Some([0.0, 0.0, 0.0]),
+        measure: None,
+        msg_key: key,
+        args: vec![("n", "1".to_string())],
+        fix: Fix::None,
+    };
+    let op_seq = with(|st| st.log.iter().rev().find_map(|e| if let Entry::Applied(r) = e { Some(r.op_seq) } else { None }));
+    let steps = || {
+        let rec = |n: u32, i: u64, c: u64, o: u64, cost: f64, tools: &[&str]| ddc_ai::StepRecord {
+            n,
+            role: ddc_ai::StepRole::Executor,
+            model: "demo-model".into(),
+            tokens_in: i,
+            tokens_cached: c,
+            tokens_out: o,
+            cost: Some(cost),
+            charged: None,
+            ms: 4_200,
+            tools: tools.iter().map(|t| t.to_string()).collect(),
+        };
+        vec![rec(1, 12_000, 9_000, 800, 0.05, &["generate_project"]), rec(2, 3_400, 0, 600, 0.02, &[])]
+    };
+    match which {
+        "after-clean" | "after-error" | "after-remarks" => {
+            let op_seq = op_seq.ok_or("ai-state after-*: no Applied card, run ai-demo build and ai-apply first")?;
+            let found = match which {
+                "after-clean" => vec![],
+                "after-error" => vec![find("clashes", Severity::Error, "ai.check.clash", &walls[..2.min(walls.len())])],
+                _ => {
+                    let mut v = vec![find("clashes", Severity::Error, "ai.check.clash", &walls[..2.min(walls.len())])];
+                    v.extend(walls.iter().map(|w| find("wall_free_end", Severity::Warning, "ai.check.wall_free_end", &[*w])));
+                    v
+                }
+            };
+            with(|st| {
+                st.after.retain(|a| a.op_seq != op_seq);
+                st.after.push(Report { op_seq, found, failed: false });
+                st.chat_dirty = true;
+            });
+        }
+        "meter" | "details" => {
+            let _ = app.ed.model.set_ai_policy(super::connect::PROJECT_COST_KEY, "5.00");
+            let _ = app.ed.model.set_ai_policy(super::connect::SPENT_KEY, "1.20");
+            with(|st| {
+                st.usage.turn = ddc_ai::Usage { input_tokens: 15_400, output_tokens: 1_400, cache_read_tokens: 9_000, ..Default::default() };
+                st.usage.session = st.usage.turn;
+                st.usage.cost = Some(0.07);
+                st.journal.steps = steps();
+                st.journal_open = which == "details";
+                st.chat_dirty = true;
+            });
+        }
+        _ => return Err("ai-state after-clean|after-error|after-remarks|meter|details".into()),
+    }
+    Ok(())
+}
