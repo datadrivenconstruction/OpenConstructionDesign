@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Native .dwg reader (storage AC1012..AC1032, i.e. R13..R2018+). Produces the same
 //! [`DxfDocument`] the DXF reader builds, so underlay and drawing-to-model work unchanged.
+//! [`write_bytes`] writes a [`DxfDocument`] as AC1015 (R2000).
 //! Unknown objects are skipped and counted; never panics.
 
 mod annot;
@@ -15,12 +16,16 @@ mod objects;
 mod tests;
 #[cfg(test)]
 mod tests_roundtrip;
+#[cfg(test)]
+mod tests_write;
+mod write;
 
 use std::collections::BTreeMap;
 use std::fmt;
 use std::path::Path;
 
 use crate::dxf::DxfDocument;
+pub use write::{write_bytes, DwgWriteReport};
 
 /// What a [`DwgError`] reports.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
