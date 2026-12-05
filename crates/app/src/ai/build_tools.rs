@@ -229,9 +229,6 @@ pub fn edit_roof(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
                 (true, _) => Some(degrees(a, "upper_slope", 25.0)?),
             };
             let brk = if tall { positive(a, "break_height", "metres", brk)? } else { 0.0 };
-            if c.ed.model.roof_preset_is_current(roof, preset, slope, upper, brk).map_err(|e| e.to_string())? {
-                return Err(CmdError::wire(ErrorCode::NoEffect, format!("roof:{roof} is a {name} roof with these slopes already")));
-            }
             BuildStep::RoofPreset { roof, preset, slope, upper, brk }
         }
         "join" => {

@@ -738,7 +738,7 @@ impl Model {
         if taken > 0 {
             return invalid("group: this name is taken");
         }
-        let mut def = clip::snapshot(&self.db, items, SnapOpts { relations: false })?;
+        let def = clip::snapshot(&self.db, items, SnapOpts { relations: false })?;
         if !def.unsupported.is_empty() {
             return invalid("group: some of these elements cannot be grouped");
         }
@@ -752,7 +752,6 @@ impl Model {
             }
         }
         let at = def.center();
-        def.project = clip::IN_MODEL.to_string();
         let text = def.to_text();
         self.op("group_add", |db| {
             db.execute(
@@ -980,7 +979,6 @@ impl Model {
         let c = def.center();
         let c_old = old_def.center();
         let base = def.base_level;
-        def.project = clip::IN_MODEL.to_string();
         let text = def.to_text();
         let turn_of = |i: i64| turned.iter().find(|t| t.inst == i);
         let own_items: Vec<(String, i64)> = items.iter().map(|i| (i.0.to_string(), i.1)).collect();

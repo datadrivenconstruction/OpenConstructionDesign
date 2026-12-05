@@ -1196,10 +1196,9 @@ impl Model {
         break_h: f64,
     ) -> Result<(), Error> {
         let mut s = roofs::load(&self.db, roof)?;
-        let Some(kind) = preset_kind(&s.kind, preset, slope, upper, break_h)? else {
-            return invalid("roof preset: the roof has this shape already");
-        };
-        s.kind = kind;
+        if let Some(kind) = preset_kind(&s.kind, preset, slope, upper, break_h)? {
+            s.kind = kind;
+        }
         self.update_roof(roof, &s)
     }
 
