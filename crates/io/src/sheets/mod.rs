@@ -767,6 +767,7 @@ pub fn compose_styled(
         let mut pending = vec![];
         // chain figures go first: they stay on their lines, tags have room to move
         let mut chain_texts: Vec<annot::Pending> = vec![];
+        let mut bubbles_at: Vec<[f64; 4]> = vec![];
         let mut inner = vec![];
         // an edge twice in the view (two bodies share it) or without length draws once, or not at all
         let mut seen_edges = std::collections::HashSet::new();
@@ -922,6 +923,7 @@ pub fn compose_styled(
                             q[1] + sg * (pb[1] - pa[1]) / len * r,
                         ];
                         pen.line(arc_pts(c, r, 0.0, 360.0), true, wt.thin, GRID);
+                        bubbles_at.push([c[0] - r, c[1] - r, c[0] + r, c[1] + r]);
                         let th = wt.grid_text;
                         pen.text(
                             [c[0] - text_w(label, th) / 2.0, c[1] - th / 2.0],
@@ -1096,7 +1098,7 @@ pub fn compose_styled(
             }
         }
         chain_texts.extend(pending);
-        annot::flush(&mut pen, chain_texts);
+        annot::flush(&mut pen, chain_texts, &bubbles_at);
         actx.flush_inner(&mut pen, inner);
         if !vp.title.is_empty() {
             let s = format!("{}  1:{}", vp.title, vp.scale);

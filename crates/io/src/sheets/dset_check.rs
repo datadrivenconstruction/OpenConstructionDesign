@@ -9,7 +9,7 @@ use ddc_model::Model;
 
 use super::dset::{mark_box, text_corners, Region};
 use super::set::{compose_sheet, Ctx, PlacedKind};
-use super::{Mark, SheetError, HATCH, LEVELS, TAGS};
+use super::{Mark, SheetError, GRID, HATCH, LEVELS, TAGS};
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct DsetReport {
@@ -29,6 +29,10 @@ pub struct DsetReport {
     pub text_overlaps: usize,
     /// «sheet: a / b» for the first overlapping text pairs.
     pub text_pairs: Vec<String>,
+    /// Texts other than the axis label that cross an axis bubble of their view.
+    pub bubble_hits: usize,
+    /// «sheet: text at [x, y]» for the first of them.
+    pub bubble_pairs: Vec<String>,
     /// Text drawn on the sheets, for the page text check.
     pub texts: Vec<String>,
     /// Level mark texts (+3.300 and the level name) on sections and elevations.
@@ -150,7 +154,18 @@ pub fn check_set(m: &Model, ids: &[i64], ctx: &Ctx) -> Result<DsetReport, SheetE
         let mut tags = vec![];
         let mut others = vec![];
         let mut every: Vec<(usize, [[f64; 2]; 4], String)> = vec![];
+        let mut bubbles: Vec<(usize, [f64; 4])> = vec![];
+        let mut non_axis: Vec<usize> = vec![];
         for (v, mk) in &comp.drawing.marks {
+            if let (Some(v), Mark::Line { pts, closed: true, layer, .. }) = (v, mk) {
+                if *layer == GRID && pts.len() > 8 {
+                    let b = pts.iter().fold(
+                        [f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY],
+                        |b, p| [b[0].min(p[0]), b[1].min(p[1]), b[2].max(p[0]), b[3].max(p[1])],
+                    );
+                    bubbles.push((*v, b));
+                }
+            }
             match mk {
                 Mark::Line { layer, .. } | Mark::Fill { layer, .. } if *layer == HATCH => {
                     rep.hatches += 1
@@ -169,6 +184,9 @@ pub fn check_set(m: &Model, ids: &[i64], ctx: &Ctx) -> Result<DsetReport, SheetE
                 rep.texts.push(t.clone());
                 let q = text_corners(*pos, *h, *rot, t);
                 if let Some(v) = v {
+                    if *layer != GRID {
+                        non_axis.push(every.len());
+                    }
                     every.push((*v, q, t.clone()));
                 }
                 if *layer == TAGS {
@@ -199,6 +217,16 @@ pub fn check_set(m: &Model, ids: &[i64], ctx: &Ctx) -> Result<DsetReport, SheetE
             }
         }
         let bb: Vec<[f64; 4]> = every.iter().map(|e| quad_box(&e.1)).collect();
+        for &i in &non_axis {
+            let (v, b) = (every[i].0, quad_box(&every[i].1));
+            if bubbles.iter().any(|(w, c)| *w == v && hit(b, *c, 0.05)) {
+                rep.bubble_hits += 1;
+                if rep.bubble_pairs.len() < 24 {
+                    let at = every[i].1[0].map(|x| (x * 10.0).round() / 10.0);
+                    rep.bubble_pairs.push(format!("{}: {} at {at:?}", s.number, every[i].2));
+                }
+            }
+        }
         for i in 0..every.len() {
             for j in i + 1..every.len() {
                 let (a, b) = (&every[i], &every[j]);
