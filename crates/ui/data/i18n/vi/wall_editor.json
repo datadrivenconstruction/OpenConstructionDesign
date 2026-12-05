@@ -1,0 +1,14 @@
+{
+ "click.pick.top": "Đỉnh",
+ "click.pick.join_a": "Đầu",
+ "click.pick.join_b": "Cuối",
+ "click.tip.top": "Đỉnh của cả {n} mục đã chọn bám vào đâu: chiều cao riêng, tầng phía trên hoặc mái. Một bước hoàn tác.",
+ "click.tip.join_a": "Đầu của cả {n} mục đã chọn nối với tường kế tiếp ra sao. Một bước hoàn tác.",
+ "click.tip.join_b": "Cuối của cả {n} mục đã chọn nối với tường kế tiếp ra sao. Một bước hoàn tác.",
+ "click.top.none": "Chiều cao riêng",
+ "click.top.roof": "Mái {n}",
+ "click.join.butt": "Đối đầu",
+ "click.join.miter": "Vát góc",
+ "click.join.square": "Vuông góc",
+ "click.join.none": "Không nối"
+}

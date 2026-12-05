@@ -1,0 +1,14 @@
+{
+ "click.pick.top": "Partea de sus",
+ "click.pick.join_a": "Început",
+ "click.pick.join_b": "Sfârșit",
+ "click.tip.top": "De ce se leagă partea de sus a tuturor celor {n} selectați: înălțimea proprie, un nivel superior sau un acoperiș. Un singur pas de anulare.",
+ "click.tip.join_a": "Cum se îmbină începutul tuturor celor {n} selectați cu peretele următor. Un singur pas de anulare.",
+ "click.tip.join_b": "Cum se îmbină sfârșitul tuturor celor {n} selectați cu peretele următor. Un singur pas de anulare.",
+ "click.top.none": "Înălțime proprie",
+ "click.top.roof": "Acoperiș {n}",
+ "click.join.butt": "Cap la cap",
+ "click.join.miter": "Pe teșitură",
+ "click.join.square": "În unghi drept",
+ "click.join.none": "Neîmbinat"
+}

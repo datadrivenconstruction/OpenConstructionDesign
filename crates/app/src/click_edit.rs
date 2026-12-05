@@ -349,8 +349,69 @@ pub fn edges_step(id: i64, slopes: &[Option<f64>]) -> ToolStep {
     }
 }
 
+/// A list the bar offers for a value of the element API: the text each option writes and its
+/// label, and the option the whole selection holds.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Pick {
+    pub name: &'static str,
+    /// (value written, label) per option.
+    pub options: Vec<(String, String)>,
+    /// The option every selected element holds; `None` while they differ or hold one not listed
+    /// (a top held by a slab or drawn by the wall's own profile).
+    pub current: Option<usize>,
+}
+
+/// Join rules of a wall end, the words of the element API's `join_a` and `join_b`.
+pub const JOINS: [&str; 4] = ["butt", "miter", "square", "none"];
+
+fn pick(m: &Model, table: &str, ids: &[i64], name: &'static str, options: Vec<(String, String)>) -> Option<Pick> {
+    let (_, vals) = api::own_values(m, table, ids, name)?;
+    let mut common: Option<Option<String>> = None;
+    for v in vals {
+        let v = Some(v?);
+        common = Some(match common {
+            None => v,
+            Some(c) if c == v => c,
+            Some(_) => None,
+        });
+    }
+    let current = common.flatten().and_then(|c| options.iter().position(|o| o.0 == c));
+    Some(Pick { name, options, current })
+}
+
+/// The lists of a selection of walls: what the top holds to (its own height, a level above,
+/// a roof of their level) and how each end joins. Other selections have none.
+pub fn picks(m: &Model, items: &[(&'static str, i64)]) -> Vec<Pick> {
+    let ks = kinds(items);
+    let [("wall", _)] = ks.as_slice() else { return vec![] };
+    let ids: Vec<i64> = items.iter().map(|i| i.1).collect();
+    let Ok(levels) = modify_plan::levels(m) else { return vec![] };
+    let mut own: Vec<i64> = ids.iter().filter_map(|&id| crate::edit3d::grips::wall_spec(m, id).ok().map(|s| s.level)).collect();
+    own.sort_unstable();
+    own.dedup();
+    let floor = levels.iter().filter(|l| own.contains(&l.0)).map(|l| l.2).fold(f64::MIN, f64::max);
+    let mut top = vec![("none".to_string(), crate::tr("click.top.none", &[]))];
+    top.extend(levels.iter().filter(|l| l.2 > floor + 1e-9).map(|l| (format!("level {}", l.1), l.1.clone())));
+    let roofs: Vec<i64> = own
+        .iter()
+        .flat_map(|&lv| {
+            let mut st = m.sql().prepare_cached("SELECT id FROM roof WHERE level=?1 ORDER BY id").ok();
+            st.as_mut()
+                .and_then(|st| st.query_map([lv], |r| r.get::<_, i64>(0)).ok().map(|it| it.flatten().collect::<Vec<_>>()))
+                .unwrap_or_default()
+        })
+        .collect();
+    top.extend(roofs.into_iter().map(|r| (format!("roof {r}"), crate::tr("click.top.roof", &[("n", r.to_string().as_str())]))));
+    let joins = || JOINS.iter().map(|j| (j.to_string(), crate::tr(&format!("click.join.{j}"), &[]))).collect::<Vec<_>>();
+    [pick(m, "wall", &ids, "top", top), pick(m, "wall", &ids, "join_a", joins()), pick(m, "wall", &ids, "join_b", joins())]
+        .into_iter()
+        .flatten()
+        .collect()
+}
+
 /// A 10 x 6 m house for pictures of the bar (`--ui-shot`, `click-demo`): four walls (one higher),
-/// a room and a gabled roof, then `what` selected: roof, walls, mixed (two walls and the room).
+/// a room and a gabled roof, then `what` selected: roof, walls, mixed (two walls and the room),
+/// wall (the front wall, with a level above).
 pub fn demo(ed: &mut Editor, what: &str) -> Result<(), Error> {
     use ddc_model::{LayerSpec, RoofKind, RoofSpec, RoomSpec, WallSpec};
     let (lv, wt) = (ed.level, ed.types.first().map(|t| t.id).ok_or_else(|| Error::Invalid("no wall type".into()))?);
@@ -371,7 +432,13 @@ pub fn demo(ed: &mut Editor, what: &str) -> Result<(), Error> {
         "roof" => vec![Sel::Ext(crate::editor::structx::ROOF_CODE, roof)],
         "walls" => walls.iter().map(|&w| Sel::Wall(w)).collect(),
         "mixed" => vec![Sel::Wall(walls[0]), Sel::Wall(walls[2]), Sel::Room(room)],
-        _ => return Err(Error::Invalid("click-demo roof|walls|mixed".into())),
+        // the wall editor: one wall, a level above for its top
+        "wall" => {
+            ed.model.add_level("Level 2", 3.2)?;
+            ed.reload()?;
+            vec![Sel::Wall(walls[0])]
+        }
+        _ => return Err(Error::Invalid("click-demo roof|walls|mixed|wall".into())),
     };
     Ok(())
 }
