@@ -381,16 +381,6 @@ pub(super) fn dset_window(
 ) -> bool {
     let (mut keep, mut open, mut apply) = (true, true, false);
     d.pen_names = io::pen_sets(&app.ed.model).unwrap_or_default().into_iter().map(|p| p.name).collect();
-    if let Some(mut e) = d.editor.take() {
-        let mut saved = None;
-        if super::pens_ui::pens_window(ctx, app, ru, &mut e, &mut saved) {
-            d.editor = Some(e);
-        }
-        if let Some(name) = saved {
-            d.set_pens(&name);
-            d.pen_names = io::pen_sets(&app.ed.model).unwrap_or_default().into_iter().map(|p| p.name).collect();
-        }
-    }
     d.refresh(&app.ed, app.sh.cat.lang);
     kit::Dialog::new(
         "drawing_set",
@@ -416,6 +406,17 @@ pub(super) fn dset_window(
             }
         });
     });
+    // the editor is shown after the window it opens from, so it stands on top of it
+    if let Some(mut e) = d.editor.take() {
+        let mut saved = None;
+        if super::pens_ui::pens_window(ctx, app, ru, &mut e, &mut saved) {
+            d.editor = Some(e);
+        }
+        if let Some(name) = saved {
+            d.set_pens(&name);
+            d.pen_names = io::pen_sets(&app.ed.model).unwrap_or_default().into_iter().map(|p| p.name).collect();
+        }
+    }
     if apply {
         let marks = marks_to_assign(&app.ed);
         let built = marks.and_then(|k| {
