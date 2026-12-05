@@ -18,6 +18,7 @@
  "cmd.arch.roof_taper": "Izolație cu pantă",
  "roof_edge.done": "Gata",
  "roof_edge.failed": "Nu s-a putut aplica",
+ "roof_edge.preset_same": "Acoperișul are deja această formă",
  "roof_edge.need_roof": "Selectați un acoperiș sau creați unul la acest nivel",
  "roof_edge.need_slab": "Selectați o placă",
  "roof_edge.need_walls": "Selectați pereții în ordine, de-a lungul traseului",

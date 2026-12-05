@@ -18,6 +18,7 @@
  "cmd.arch.roof_taper": "Κωνική μόνωση",
  "roof_edge.done": "Τέλος",
  "roof_edge.failed": "Δεν ήταν δυνατή η εφαρμογή",
+ "roof_edge.preset_same": "Η στέγη έχει ήδη αυτό το σχήμα",
  "roof_edge.need_roof": "Επιλέξτε στέγη ή δημιουργήστε μία σε αυτό το επίπεδο",
  "roof_edge.need_slab": "Επιλέξτε ένα δάπεδο",
  "roof_edge.need_walls": "Επιλέξτε τοίχους με τη σειρά κατά μήκος της διαδρομής",

@@ -18,6 +18,7 @@
  "cmd.arch.roof_taper": "渐变保温层",
  "roof_edge.done": "完成",
  "roof_edge.failed": "无法应用",
+ "roof_edge.preset_same": "屋顶已是此形状",
  "roof_edge.need_roof": "请选择屋顶，或在本标高创建一个屋顶",
  "roof_edge.need_slab": "请选择楼板",
  "roof_edge.need_walls": "请按走向依次选择墙体",

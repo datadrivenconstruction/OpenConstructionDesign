@@ -18,6 +18,7 @@
  "cmd.arch.roof_taper": "Клиновидная изоляция",
  "roof_edge.done": "Готово",
  "roof_edge.failed": "Не удалось применить",
+ "roof_edge.preset_same": "Крыша уже имеет эту форму",
  "roof_edge.need_roof": "Выберите крышу или создайте её на этом уровне",
  "roof_edge.need_slab": "Выберите перекрытие",
  "roof_edge.need_walls": "Выберите стены по порядку вдоль цепочки",

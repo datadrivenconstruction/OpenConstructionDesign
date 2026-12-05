@@ -18,6 +18,7 @@
  "cmd.arch.roof_taper": "勾配断熱材",
  "roof_edge.done": "完了",
  "roof_edge.failed": "適用できませんでした",
+ "roof_edge.preset_same": "屋根はすでにこの形状です",
  "roof_edge.need_roof": "屋根を選択するか、このレベルに作成してください",
  "roof_edge.need_slab": "床を選択してください",
  "roof_edge.need_walls": "走りに沿って順に壁を選択してください",

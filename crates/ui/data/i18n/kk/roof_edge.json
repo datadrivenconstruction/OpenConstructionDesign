@@ -18,6 +18,7 @@
  "cmd.arch.roof_taper": "Конустық оқшаулау",
  "roof_edge.done": "Дайын",
  "roof_edge.failed": "Қолдану мүмкін емес",
+ "roof_edge.preset_same": "Шатыр қазірдің өзінде осындай пішінде",
  "roof_edge.need_roof": "Шатырды таңдаңыз немесе осы деңгейде жасаңыз",
  "roof_edge.need_slab": "Еденді таңдаңыз",
  "roof_edge.need_walls": "Қабырғаларды жүріс бойымен ретімен таңдаңыз",

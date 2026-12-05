@@ -23,6 +23,7 @@ fn fixture() -> Fx {
     let mut ed = Editor::new_in_memory().unwrap();
     let level = ed.level;
     let pts = [(0.0, 0.0), (8.0, 0.0), (8.0, 6.0), (0.0, 6.0)];
+    // a hip at 35 degrees: no preset's default shape, so every preset button changes it
     let walls = (0..4).map(|i| add_wall(&mut ed, level, pts[i], pts[(i + 1) % 4])).collect();
     let st = ed
         .model
@@ -36,7 +37,7 @@ fn fixture() -> Fx {
             offset: 3.0,
             overhang: 0.3,
             fascia: 0.0,
-            kind: ddc_model::RoofKind::Footprint { ring: pts.to_vec(), slopes: vec![Some(30.0); 4], mansard: None },
+            kind: ddc_model::RoofKind::Footprint { ring: pts.to_vec(), slopes: vec![Some(35.0); 4], mansard: None },
         })
         .unwrap();
     ed.reload().unwrap();
@@ -84,6 +85,10 @@ fn roof_presets_match_the_preset_buttons() {
             },
         );
     }
+    // the shape it has already: no empty item, and the UI writes no undo step either
+    let (code, t) = refused("edit_roof", json!({"title": "Same", "action": "preset", "roof": format!("roof:{}", fixture().roof), "preset": "hip", "slope": 35.0}));
+    assert_eq!(code, ErrorCode::NoEffect, "{t}");
+    assert!(t.contains("hip roof with these slopes already"), "{t}");
 }
 
 #[test]

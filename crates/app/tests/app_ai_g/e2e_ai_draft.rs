@@ -14,7 +14,7 @@ use ddc_app::modify_tools::dims::{DimMode, DimOut, DimTool};
 use ddc_geom::v2;
 use ddc_model::{
     AnnoShape, AnnoView, DistMode, Leader, LeaderHead, RegionFill, SpotKind, TagCat, TagHost,
-    Target, TextNote,
+    Target, TextNote, WallSpec,
 };
 use e2e_ai_common::*;
 use e2e_common::{assert_same, dump_except};
@@ -247,7 +247,9 @@ fn distribute_openings_spreads_a_door_like_the_distribute_tool() {
 
     let (mut ed, door) = build();
     let t = refused(&mut ed, "distribute_openings", json!({"title": "x", "opening": format!("door:{door}"), "count": 0}));
-    assert!(t.contains("1..=200"), "{t}");
+    // the schema holds the bound, so the refusal is the contract's: the range and a mended call
+    assert!(t.contains("count: 1..200"), "{t}");
+    assert!(t.contains(r#""suggested_args":{"count":1"#), "{t}");
     let t = refused(&mut ed, "distribute_openings", json!({"title": "x", "opening": format!("door:{door}"), "count": 3, "mode": "pitch"}));
     assert!(t.contains("equal, step"), "{t}");
     let t = refused(&mut ed, "distribute_openings", json!({"title": "x", "opening": "wall:1", "count": 3}));
@@ -260,8 +262,10 @@ fn match_properties_copies_from_the_sample_like_the_ribbon() {
         let mut ed = Editor::new_in_memory().unwrap();
         let level = ed.level;
         let a = add_wall(&mut ed, level, (0.0, 0.0), (5.0, 0.0));
-        let b = add_wall(&mut ed, level, (0.0, 3.0), (5.0, 3.0));
-        ed.model.sql().execute("UPDATE wall SET height=4.5 WHERE id=?1", [b]).unwrap();
+        // through the model, so its quantities match its height
+        let spec = WallSpec { a: (0.0, 3.0), b: (5.0, 3.0), level, base_offset: 0.0, height: 4.5, wall_type: ed.types[0].id, offset0: None };
+        let b = ed.model.add_walls(&[spec]).unwrap()[0];
+        ed.reload().unwrap();
         (ed, a, b)
     };
     let (mut ed, a, b) = build();

@@ -18,6 +18,7 @@
  "cmd.arch.roof_taper": "ٹیپرڈ انسولیشن",
  "roof_edge.done": "مکمل",
  "roof_edge.failed": "لاگو نہیں ہو سکا",
+ "roof_edge.preset_same": "چھت پہلے ہی اسی شکل کی ہے",
  "roof_edge.need_roof": "چھت منتخب کریں یا اس لیول پر بنائیں",
  "roof_edge.need_slab": "فرش منتخب کریں",
  "roof_edge.need_walls": "رن کے ساتھ ترتیب سے دیواریں منتخب کریں",

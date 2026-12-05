@@ -158,6 +158,9 @@ const APPLY_ELSEWHERE: &[(&str, &str)] = &[
     ("distribute_openings", "e2e_ai_draft: distribute_openings_spreads_a_door_like_the_distribute_tool"),
     ("match_properties", "e2e_ai_draft: match_properties_copies_from_the_sample_like_the_ribbon"),
     ("edit_groups", "e2e_ai_draft: groups_are_created_placed_changed_and_refused_like_the_clip_commands"),
+    ("paste_elements", "e2e_ai_draft: paste_elements_puts_a_floor_on_other_levels_in_one_undo_step"),
+    ("cut_geometry", "e2e_ai_draft: cut_geometry_and_demolish_match_the_model_calls"),
+    ("demolish_elements", "e2e_ai_draft: cut_geometry_and_demolish_match_the_model_calls"),
     ("create_terrain", "e2e_ai_levels: create_terrain"),
     // an undo or redo takes back or brings back an existing step; it needs a step applied first
     ("undo_step", "e2e_ai_mcp: an_agent_undo_and_redo_wait_for_the_persons_apply_and_name_the_persons_steps"),

@@ -597,6 +597,10 @@ fn preset(app: &mut EditorApp, p: Preset) {
         return;
     };
     let (slope, upper, brk) = preset_defaults(p);
+    if app.ed.model.roof_preset_is_current(roof, p, slope, upper, brk).unwrap_or(false) {
+        app.ed.say(Severity::Info, t("roof_edge.preset_same"));
+        return;
+    }
     run(&mut app.ed, "roof_edge.done", move |m| {
         m.apply_roof_preset(roof, p, slope, upper, brk)
     });

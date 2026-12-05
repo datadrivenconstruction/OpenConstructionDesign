@@ -18,6 +18,7 @@
  "cmd.arch.roof_taper": "ढलवाँ इन्सुलेशन",
  "roof_edge.done": "पूर्ण",
  "roof_edge.failed": "लागू नहीं हो सका",
+ "roof_edge.preset_same": "छत का आकार पहले से यही है",
  "roof_edge.need_roof": "छत चुनें या इस लेवल पर बनाएँ",
  "roof_edge.need_slab": "फ़्लोर चुनें",
  "roof_edge.need_walls": "रन के अनुसार क्रम से दीवारें चुनें",
