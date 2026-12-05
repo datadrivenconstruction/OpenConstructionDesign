@@ -925,12 +925,12 @@ impl Model {
         for (o, hs) in &c.pieces {
             // a spike saved before they were refused still draws
             let p = ddc_geom::Profile::new_keeping_spikes(o.clone(), hs.clone(), tol)
-                .map_err(|e| Error::Geom(format!("ceiling {id}: {e:?}")))?;
+                .map_err(|e| Error::Geom(format!("ceiling {id}: {e}")))?;
             ms.push(
                 ddc_geom::Solid::extrude(&p, (z1 - z0).max(1e-3), tol)
                     .translated_z(z0)
                     .triangulate()
-                    .map_err(|e| Error::Geom(format!("ceiling {id}: {e:?}")))?,
+                    .map_err(|e| Error::Geom(format!("ceiling {id}: {e}")))?,
             );
         }
         Ok(concat(ms))

@@ -6,3 +6,7 @@
 # 2026-11-30: software rendering on CI runners measures 1.75 to 2.55 against a budget of 2.5 with
 # unchanged code.
 ddc-render headless::tests::frame_with_timeline_costs_at_most_a_tenth_more
+
+# 2026-12-05: wall clock of a 1000-wall mesh export against a 10 s budget on shared CI runners;
+# the linear scaling itself is asserted by ddc-io meshx from_model_*_scale_linearly.
+ddc-io a_thousand_walls_export_as_mesh_in_linear_time

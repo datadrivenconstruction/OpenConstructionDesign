@@ -382,7 +382,7 @@ pub(crate) fn shape_mesh_ex(db: &Connection, id: i64) -> Result<Option<(ShapeMes
     let rings = slab_rings(db, id)?;
     let m0 = s
         .build(&rings)
-        .map_err(|e| Error::Geom(format!("slab {id} shape: {e:?}")))?;
+        .map_err(|e| Error::Geom(format!("slab {id} shape: {e}")))?;
     let Some(cut) = crate::cuts::slab_cut(db, id)? else {
         return Ok(Some((m0, true)));
     };
@@ -628,7 +628,7 @@ impl Model {
                 }
                 let m = SlabShape::default()
                     .build(&cur)
-                    .map_err(|e| Error::Geom(format!("{e:?}")))?;
+                    .map_err(|e| Error::Geom(format!("{e}")))?;
                 Ok((m.volume(t), m.top_area()))
             }
         }
