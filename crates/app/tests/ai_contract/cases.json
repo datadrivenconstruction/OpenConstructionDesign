@@ -1278,6 +1278,23 @@
   "writes": true
  },
  {
+  "id": "set_georef",
+  "base": "house",
+  "calls": [
+   {
+    "tool": "set_georef",
+    "args": {
+     "title": "Site",
+     "eastings": 691000.0,
+     "northings": 5335000.0,
+     "rotation": 20.0,
+     "crs": "EPSG:32632"
+    }
+   }
+  ],
+  "writes": true
+ },
+ {
   "id": "set_material",
   "base": "house",
   "calls": [

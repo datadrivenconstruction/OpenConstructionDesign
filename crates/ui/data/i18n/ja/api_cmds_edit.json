@@ -14,6 +14,7 @@
  "api.cmd.flip_openings": "扉と窓のヒンジ側または向きを反転",
  "api.cmd.create_level": "標高（メートル）でレベルを作成",
  "api.cmd.edit_level": "レベルの名前または立面高さを変更",
+ "api.cmd.set_georef": "ジオリファレンスを設定: 基準点、回転、縮尺、座標系",
  "api.cmd.delete_level": "レベルを削除",
  "api.cmd.place_rooms": "レベル内のすべての閉じた領域に部屋を配置",
  "api.cmd.join_elements": "形状の結合を作成、解除、または切り替え",
