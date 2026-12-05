@@ -1235,7 +1235,7 @@ extrude Marker rect(-Size, -Size, Size, Size) z(0, Size)
             .lines()
             .find(|x| x.contains("IFCBUILDINGELEMENTPROXY(") && x.contains("'broken part'"))
             .expect("the failed solid is still exported");
-        let guid = line.split(''').nth(1).unwrap();
+        let guid = line.split('\'').nth(1).unwrap();
         assert_eq!(guid.len(), 22, "its GUID: {line}");
         assert_eq!(count(&t, "IFCBUILDINGELEMENTPROXY"), 2, "elements in = elements out");
         assert!(t.contains("DDC_GenericSolid") && t.contains("IFCLABEL('oak')"), "its property set");
