@@ -74,11 +74,9 @@ impl RowState {
 
 /// Table names come from the importer's own kinds, never from file text.
 pub(super) fn read_row(db: &Connection, table: &str, id: i64) -> Result<Option<RowState>, Error> {
-    let has_id: i64 = db.query_row(
-        "SELECT count(*) FROM pragma_table_info(?1) WHERE name='id'",
-        [table],
-        |r| r.get(0),
-    )?;
+    let has_id: i64 = db
+        .prepare_cached("SELECT count(*) FROM pragma_table_info(?1) WHERE name='id'")?
+        .query_row([table], |r| r.get(0))?;
     if has_id == 0 {
         return Ok(None);
     }
