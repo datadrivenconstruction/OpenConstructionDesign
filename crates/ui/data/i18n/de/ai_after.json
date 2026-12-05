@@ -1,0 +1,30 @@
+{
+ "ai_after.tip": "Geprüft wurde, was dieses Anwenden geschrieben hat: Kollisionen, Wandenden, Raumtüren, gehostete Elemente und Blattbemaßung. Ein Klick auf einen Befund führt dorthin.",
+ "ai_after.clean": "Nach dem Anwenden geprüft: nichts zu beachten",
+ "ai_after.failed": "Die Prüfung nach dem Anwenden konnte nicht laufen. Im Reiter Prüfungen erneut starten.",
+ "ai_after.found": {
+  "one": "Nach dem Anwenden geprüft: # Punkt zu beachten",
+  "other": "Nach dem Anwenden geprüft: # Punkte zu beachten"
+ },
+ "ai_after.group": "{what}: {n}",
+ "ai_after.more": "{n} weitere im Reiter Prüfungen",
+ "ai_after.group.clash": "Kollisionen",
+ "ai_after.group.wall_end": "Nicht angeschlossene Wände",
+ "ai_after.group.room_door": "Räume ohne Tür",
+ "ai_after.group.hosted": "Nicht auf dem Host",
+ "ai_after.group.sheet_dims": "Blätter ohne Bemaßung",
+ "ai.check.wall_free_end": "Wandenden ohne Anschluss an eine andere Wand: {n}",
+ "ai.check.room_no_door": "Raum {room} hat keine Tür",
+ "ai.check.comp_off_host": "Die Komponente steht von ihrer Wand ab",
+ "ai.check.sheet_no_dims": "Blatt {sheet} zeigt einen Grundriss ohne Bemaßung",
+ "ai.items.group.tip": {
+  "one": "Den # Punkt dieser Gruppe beim Anwenden einschließen oder weglassen",
+  "other": "Alle # Punkte dieser Gruppe beim Anwenden einschließen oder weglassen"
+ },
+ "ai_meter.tokens": "ein {in} · aus {out}",
+ "ai_meter.cache": "Cache {n}",
+ "ai_meter.cost": "{cost}",
+ "ai_meter.step": "#{n} {model}: ein {in} · aus {out} · Cache {cache} · {cost} · {tools}",
+ "ai_meter.left": "vom Projektlimit übrig: {left} von {cap}",
+ "ai_meter.over": "ein Schritt kann bis zu {step} kosten, das Projektlimit lässt {left}"
+}

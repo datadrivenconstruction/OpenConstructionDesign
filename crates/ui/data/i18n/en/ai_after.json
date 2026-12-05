@@ -1,0 +1,30 @@
+{
+ "ai_after.tip": "Checked on what this Apply wrote: clashes, wall ends, room doors, hosted elements and sheet dimensions. Click a finding to go to it.",
+ "ai_after.clean": "Checked after Apply: nothing to look at",
+ "ai_after.failed": "The check after Apply could not run. Open the Checks tab to run it again.",
+ "ai_after.found": {
+  "one": "Checked after Apply: # thing to look at",
+  "other": "Checked after Apply: # things to look at"
+ },
+ "ai_after.group": "{what}: {n}",
+ "ai_after.more": "{n} more in the Checks tab",
+ "ai_after.group.clash": "Clashes",
+ "ai_after.group.wall_end": "Unconnected walls",
+ "ai_after.group.room_door": "Rooms without a door",
+ "ai_after.group.hosted": "Off their host",
+ "ai_after.group.sheet_dims": "Sheets without dimensions",
+ "ai.check.wall_free_end": "Wall ends joined to no other wall: {n}",
+ "ai.check.room_no_door": "Room {room} has no door",
+ "ai.check.comp_off_host": "The component stands away from its wall",
+ "ai.check.sheet_no_dims": "Sheet {sheet} shows a plan without dimensions",
+ "ai.items.group.tip": {
+  "one": "Include or leave out the # item of this group in Apply",
+  "other": "Include or leave out all # items of this group in Apply"
+ },
+ "ai_meter.tokens": "in {in} · out {out}",
+ "ai_meter.cache": "cache {n}",
+ "ai_meter.cost": "{cost}",
+ "ai_meter.step": "#{n} {model}: in {in} · out {out} · cache {cache} · {cost} · {tools}",
+ "ai_meter.left": "left of the project cap: {left} of {cap}",
+ "ai_meter.over": "one step may cost up to {step}, the project cap leaves {left}"
+}

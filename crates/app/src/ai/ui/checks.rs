@@ -6,7 +6,7 @@ use super::kit::{self, space, Button, Tone};
 use super::{Action, Cx, PanelUi};
 use crate::editor::Editor;
 use crate::units::{self, DecimalMark, Units};
-use ddc_model::checks::{run_all, CheckScope, Finding, Severity};
+use ddc_model::checks::{run_with_build, CheckScope, Finding, Severity};
 use ddc_model::{ElKey, Model};
 use ddc_ui::theme::Role;
 use ddc_ui::{Catalog, Lang};
@@ -119,7 +119,7 @@ impl Checks {
 
     /// `run`, and the result counts as the state of the model.
     pub fn run_on(&mut self, ed: &Editor) {
-        match run_all(&ed.model, None, &CheckScope::All, usize::MAX) {
+        match run_with_build(&ed.model, None, &CheckScope::All, usize::MAX) {
             Ok(all) => {
                 keep(Stamp::of(ed), all);
                 self.take_last();
@@ -131,7 +131,7 @@ impl Checks {
     pub fn run(&mut self, m: &Model) {
         self.ran = true;
         // Errors sort first, so cutting the sorted list keeps the most important ones.
-        match run_all(m, None, &CheckScope::All, usize::MAX) {
+        match run_with_build(m, None, &CheckScope::All, usize::MAX) {
             Ok(mut f) => {
                 self.total = f.len();
                 f.truncate(FINDINGS_MAX);
@@ -385,7 +385,7 @@ fn issue_draft(f: &Finding, text: &str) -> crate::issues_ui::Draft {
     }
 }
 
-fn row(
+pub(super) fn row(
     ui: &mut Ui,
     th: &ddc_ui::Theme,
     cat: &Catalog,
