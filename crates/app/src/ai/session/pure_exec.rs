@@ -94,6 +94,17 @@ impl PureRun {
 
 #[cfg(test)]
 impl PureRun {
+    /// The issue drafts the calls so far sent to the window.
+    pub fn issue_drafts(&self) -> Vec<ddc_model::Topic> {
+        self._from
+            .try_iter()
+            .filter_map(|m| match m {
+                super::FromWorker::IssueDraft(t) => Some(*t),
+                _ => None,
+            })
+            .collect()
+    }
+
     pub fn core_mut(&mut self) -> &mut Core {
         &mut self.core
     }

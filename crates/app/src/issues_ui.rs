@@ -1410,4 +1410,64 @@ mod tests {
         assert_eq!(section_of(&v, 0.0, None).0, None, "an open side needs the model bounds");
         assert_eq!(section_of(&Viewpoint::default(), 0.0, Some(model)), (None, 0));
     }
+
+    fn app() -> EditorApp {
+        EditorApp::new(crate::editor::Editor::new_in_memory().unwrap(), None, "test".into())
+    }
+
+    /// What the record is, whoever made it: the ids, times, author and camera differ by path.
+    fn record(a: &EditorApp, id: i64) -> (String, String, String, String, String, String, String, usize) {
+        let t = a.ed.model.topic_get(id).unwrap();
+        (t.title, t.description, t.priority, t.status, t.assignee, t.bcf.due, t.source, t.elements.len())
+    }
+
+    #[test]
+    fn a_draft_of_the_assistant_saved_in_the_window_equals_the_direct_write() {
+        use crate::ai::session::pure_exec::PureRun;
+        let args = serde_json::json!({
+            "title": "Duct clashes with the beam", "description": "Level 2, grid C",
+            "priority": "high", "assignee": "Anna Berg", "due": "2026-12-31", "status": "in_progress"
+        });
+        // the tool's draft goes through the card's Save, the window's own path
+        let mut a = app();
+        let mut run = PureRun::of_editor(&a.ed, "issue_parity");
+        let out = run.call("create_issue", &args);
+        assert!(!out.is_error, "{}", out.text);
+        let drafts = run.issue_drafts();
+        assert_eq!(drafts.len(), 1);
+        let ida = save_draft(&mut a, &drafts[0]).unwrap();
+        // the same issue written directly through the one function
+        let mut b = app();
+        let mut t = Topic::new("Duct clashes with the beam");
+        t.description = "Level 2, grid C".into();
+        t.priority = "high".into();
+        t.assignee = "Anna Berg".into();
+        t.status = "in_progress".into();
+        t.bcf.due = ddc_model::topic_normalize_due("2026-12-31").unwrap();
+        t.source = "ai".into();
+        let idb = remarks::apply(&mut b.ed, Cmd::Add(Box::new(t))).unwrap();
+        assert_eq!(record(&a, ida), record(&b, idb));
+        assert_eq!(record(&a, ida).5, "2026-12-31T00:00:00Z");
+        // both are one undo step and the list sees the same row
+        assert_eq!((a.ed.undo_len(), b.ed.undo_len()), (1, 1));
+        let rows = |x: &EditorApp| x.ed.model.topic_find(&TopicQuery::default()).unwrap();
+        let (ra, rb) = (&rows(&a)[0], &rows(&b)[0]);
+        assert_eq!((&ra.title, &ra.status, &ra.assignee, &ra.due), (&rb.title, &rb.status, &rb.assignee, &rb.due));
+        a.ed.undo();
+        assert!(rows(&a).is_empty(), "one undo takes the saved draft back");
+    }
+
+    #[test]
+    fn the_new_issue_form_and_the_tool_make_the_same_issue() {
+        let mut st = State::default();
+        st.form_title = " Duct clashes with the beam ".into();
+        st.form_assignee = " Anna Berg ".into();
+        st.form_due = "2026-12-31".into();
+        st.form_priority = 2;
+        let t = form_topic(&st);
+        assert_eq!((t.title.as_str(), t.assignee.as_str(), t.priority.as_str()), ("Duct clashes with the beam", "Anna Berg", "high"));
+        assert_eq!(t.bcf.due, "2026-12-31T00:00:00Z", "the date the tool writes for 2026-12-31");
+        st.form_due = "31.12.2026".into();
+        assert_eq!(form_topic(&st).bcf.due, "", "a bad date is never written");
+    }
 }
