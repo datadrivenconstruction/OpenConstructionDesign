@@ -14,8 +14,8 @@ use egui::{pos2, Rect, Sense, Vec2};
 use std::collections::HashMap;
 
 /// Width of a value field, points; a roof edge field is narrower.
-const FIELD_W: f32 = 76.0;
-const EDGE_W: f32 = 44.0;
+const FIELD_W: f32 = 92.0;
+const EDGE_W: f32 = 60.0;
 /// Roof edges shown as fields; a roof with more is edited in the properties panel.
 const EDGES_MAX: usize = 8;
 
@@ -104,7 +104,7 @@ impl Bar {
         for (i, s) in self.edges.iter().flatten().enumerate() {
             let k = format!("edge.{i}");
             if keep.as_deref() != Some(k.as_str()) {
-                self.bufs.insert(k, s.map(|d| crate::units::fmt_num(d, 1)).unwrap_or_default());
+                self.bufs.insert(k, s.map(|d| crate::units::fmt_num(d, if d.fract() == 0.0 { 0 } else { 1 })).unwrap_or_default());
             }
         }
     }
@@ -419,7 +419,8 @@ impl EditorApp {
                     self.click_edges(ui, &mut bar);
                 });
             }
-            if let Some((_, e)) = bar.err.as_ref().filter(|e| e.0 == "type") {
+            // why the last value was refused, under the fields, in full
+            if let Some((_, e)) = &bar.err {
                 let th = &self.sh.theme;
                 ui.label(th.rich(Role::Caption, e).color(th.c("error")));
             }
@@ -492,7 +493,7 @@ impl EditorApp {
 
     /// Numbered marks on the edges of the roof whose slopes the bar shows; the edge under the
     /// pointer or the caret in accent.
-    pub(super) fn click_edge_marks(&self, ctx: &egui::Context) {
+    pub(super) fn click_edge_marks(&self, ctx: &egui::Context, bar_rect: Rect) {
         let bar = &self.chrome.rail.click;
         let (Some(edges), [("roof", id)]) = (bar.edges.as_ref(), bar.items.as_slice()) else { return };
         let Ok(spec) = self.ed.model.roof(*id) else { return };
@@ -515,7 +516,8 @@ impl EditorApp {
             } else {
                 self.plan.screen_of(ddc_geom::v2(mid.0, mid.1))
             };
-            let Some(at) = at else { continue };
+            // a mark under the bar would sit on its fields
+            let Some(at) = at.filter(|p| !bar_rect.expand(10.0).contains(*p)) else { continue };
             let hot = bar.hot_edge == Some(i);
             let fill = if hot { th.c("accent") } else { th.c("bg.canvas_chip") };
             let ink = if hot { th.c("accent.text_on") } else { th.c("text.primary") };

@@ -606,6 +606,10 @@ impl EditorApp {
         } else if self.ui_mode() == UiMode::Minimal {
             bounds.max.y -= k::DOCK_BTN + 2.0 * k::INSET + k::GAP;
         }
+        if self.view3d {
+            // the 3D view's own toolbar row at the top stays free
+            bounds.min.y = (bounds.min.y + k::BUTTON + 2.0 * k::INSET).min(bounds.max.y);
+        }
         let sel = self.selection_screen();
         // the bar's height of the last pass: a two-row bar needs more room above the selection
         let h_key = bar_id.with("h");
@@ -625,7 +629,7 @@ impl EditorApp {
                 });
             });
         ctx.data_mut(|d| d.insert_temp(h_key, shown.response.rect.height()));
-        self.click_edge_marks(ctx);
+        self.click_edge_marks(ctx, shown.response.rect);
         fire.extend(out);
     }
 

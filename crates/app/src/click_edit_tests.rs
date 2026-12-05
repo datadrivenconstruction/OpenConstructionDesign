@@ -346,15 +346,18 @@ fn the_bar_takes_a_typed_height_with_enter_and_esc_takes_a_preview_back() {
     let focus = |app: &mut EditorApp, step: &mut dyn FnMut(&mut EditorApp, Vec<egui::Event>)| {
         ctx.memory_mut(|m| m.request_focus(field_id("height")));
         step(app, vec![]);
+        // the caret may sit anywhere in the old text: clear both sides of it
         for _ in 0..8 {
             step(app, key(egui::Key::Backspace));
+            step(app, key(egui::Key::Delete));
         }
     };
     let undo = app.ed.undo_len();
     focus(&mut app, &mut step);
     step(&mut app, vec![egui::Event::Text("3700".into())]);
     step(&mut app, vec![]);
-    assert!(same(&value(&app.ed.model, "wall", id, "height"), "3.7"), "the preview shows while typing");
+    let h = value(&app.ed.model, "wall", id, "height");
+    assert!(same(&h, "3.7"), "the preview shows while typing: {h}");
     step(&mut app, key(egui::Key::Escape));
     step(&mut app, vec![]);
     assert!(same(&value(&app.ed.model, "wall", id, "height"), "3"), "Esc takes the preview back");
@@ -363,116 +366,9 @@ fn the_bar_takes_a_typed_height_with_enter_and_esc_takes_a_preview_back() {
     step(&mut app, vec![egui::Event::Text("3600".into())]);
     step(&mut app, key(egui::Key::Enter));
     step(&mut app, vec![]);
-    assert!(same(&value(&app.ed.model, "wall", id, "height"), "3.6"), "Enter keeps it");
+    let h = value(&app.ed.model, "wall", id, "height");
+    assert!(same(&h, "3.6"), "Enter keeps it: {h}, selection {:?}", app.ed.selection);
     assert_eq!(app.ed.undo_len(), undo + 1, "one undo step for the change");
     app.ed.undo();
     assert!(same(&value(&app.ed.model, "wall", id, "height"), "3"));
-}
-
-/// Pictures of the bar (`cargo test -p ddc-app --lib click_bar_shots -- --ignored`, into
-/// `$DDC_SHOTS`): a roof with its edges, a group with mixed values, a mixed selection, a refused
-/// value, a live preview, every mode, both themes, en de es ar.
-#[cfg(feature = "gui")]
-#[test]
-#[ignore]
-fn click_bar_shots() {
-    use crate::shell::ui_mode::click_bar::field_id;
-    use crate::shell::EditorApp;
-    use ddc_model::{LayerSpec, RoofSpec, RoomSpec};
-    let (pick, desc) = crate::gfx::choose(&crate::gfx::candidates(None, false), &mut |_| {}).expect("graphics adapter");
-    let rs = crate::shot::render_state(pick).unwrap();
-    let dir = std::env::var("DDC_SHOTS").map_or_else(|_| std::env::temp_dir().join("click_bar_shots"), std::path::PathBuf::from);
-    std::fs::create_dir_all(&dir).unwrap();
-    // a 10 x 6 m house: four walls, a room, a gabled roof
-    let house = || {
-        let mut ed = Editor::new_in_memory().unwrap();
-        let (lv, wt) = (ed.level, ed.types[0].id);
-        let m = &mut ed.model;
-        let mut walls = vec![];
-        for (a, b) in [((0.0, 0.0), (10.0, 0.0)), ((10.0, 0.0), (10.0, 6.0)), ((10.0, 6.0), (0.0, 6.0)), ((0.0, 6.0), (0.0, 0.0))] {
-            walls.push(m.add_wall(&WallSpec { a, b, level: lv, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: None }).unwrap());
-        }
-        api::set(m, "wall", walls[1], "height", "3.6", &TypeScope::Auto).unwrap();
-        let room = m.add_room(&RoomSpec { level: lv, name: "Living".into(), number: "1".into(), point: (5.0, 3.0), height: 2.75 }).unwrap();
-        let st = m.add_slab_type("Roof 250", &[LayerSpec { material: "Concrete".into(), thickness: 0.25 }]).unwrap();
-        let roof = m
-            .add_roof(&RoofSpec {
-                level: lv,
-                slab_type: st,
-                offset: 3.0,
-                overhang: 0.5,
-                fascia: 0.2,
-                kind: RoofKind::Footprint {
-                    ring: vec![(0.0, 0.0), (10.0, 0.0), (10.0, 6.0), (0.0, 6.0)],
-                    slopes: vec![Some(30.0), None, Some(30.0), None],
-                    mansard: None,
-                },
-            })
-            .unwrap();
-        ed.reload().unwrap();
-        ed.set_mode(crate::wall_tool::Mode::Select);
-        (ed, walls, room, roof)
-    };
-    type Pick = fn(&[i64], i64, i64) -> Vec<Sel>;
-    let scenes: [(&str, Pick); 3] = [
-        ("roof", |_, _, r| vec![Sel::Ext(crate::editor::structx::ROOF_CODE, r)]),
-        ("walls", |w, _, _| w.iter().map(|&i| Sel::Wall(i)).collect()),
-        ("mixed", |w, room, _| vec![Sel::Wall(w[0]), Sel::Wall(w[2]), Sel::Room(room)]),
-    ];
-    // (scene, lang, theme, mode, 3D, typed: None | Some(text))
-    let shots: &[(&str, &str, &str, &str, bool, Option<&str>)] = &[
-        ("roof", "en", "light", "ribbon", false, None),
-        ("roof", "de", "dark", "ribbon", false, None),
-        ("roof", "es", "light", "rail", false, None),
-        ("roof", "ar", "dark", "ribbon", false, None),
-        ("roof", "en", "dark", "ribbon", true, None),
-        ("roof", "en", "light", "minimal", false, None),
-        ("walls", "en", "light", "ribbon", false, None),
-        ("walls", "ar", "light", "ribbon", false, None),
-        ("walls", "de", "dark", "ribbon", false, Some("3600")),
-        ("walls", "en", "light", "ribbon", false, Some("abc")),
-        ("mixed", "en", "dark", "ribbon", false, None),
-        ("mixed", "es", "light", "rail", false, None),
-    ];
-    for &(scene, lang, theme, mode, three, typed) in shots {
-        let (mut ed, walls, room, roof) = house();
-        let pick = scenes.iter().find(|s| s.0 == scene).unwrap().1;
-        ed.selection = pick(&walls, room, roof);
-        let l = ddc_ui::i18n::Lang::from_code(lang);
-        crate::set_ui_lang(l);
-        let mut app = EditorApp::new(ed, Some(&rs), desc.clone());
-        app.set_lang(l);
-        app.prefs.theme = theme.into();
-        app.prefs.ui_mode = mode.into();
-        app.prefs.start_screen = false;
-        app.prefs.onboarded = true;
-        if three {
-            app.run("view.3d");
-        }
-        app.plan.fit(&app.ed);
-        let size = (1366, 800);
-        let ctx = egui::Context::default();
-        let key = |k: egui::Key| egui::Event::Key { key: k, physical_key: Some(k), pressed: true, repeat: false, modifiers: egui::Modifiers::NONE };
-        let px = crate::shot::frame_ev(
-            &rs,
-            &ctx,
-            size,
-            1.0,
-            16,
-            |_, i| match (typed, i) {
-                (Some(_), 7) => vec![key(egui::Key::Backspace); 8],
-                (Some(t), 8) => vec![egui::Event::Text(t.into())],
-                _ => vec![],
-            },
-            |c, i| {
-                if typed.is_some() && i == 6 {
-                    c.memory_mut(|m| m.request_focus(field_id("height")));
-                }
-                app.ui(c, Some(&rs));
-            },
-        );
-        let name = format!("{scene}_{lang}_{theme}_{mode}{}{}.png", if three { "_3d" } else { "" }, typed.map_or(String::new(), |t| format!("_typed_{t}")));
-        crate::shot::save_png(&dir.join(name), size, &px).unwrap();
-    }
-    crate::set_ui_lang(ddc_ui::i18n::Lang::En);
 }

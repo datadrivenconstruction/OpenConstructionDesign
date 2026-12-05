@@ -346,6 +346,33 @@ pub fn edges_step(id: i64, slopes: &[Option<f64>]) -> ToolStep {
     }
 }
 
+/// A 10 x 6 m house for pictures of the bar (`--ui-shot`, `click-demo`): four walls (one higher),
+/// a room and a gabled roof, then `what` selected: roof, walls, mixed (two walls and the room).
+pub fn demo(ed: &mut Editor, what: &str) -> Result<(), Error> {
+    use ddc_model::{LayerSpec, RoofKind, RoofSpec, RoomSpec, WallSpec};
+    let (lv, wt) = (ed.level, ed.types.first().map(|t| t.id).ok_or_else(|| Error::Invalid("no wall type".into()))?);
+    let m = &mut ed.model;
+    let mut walls = vec![];
+    for (a, b) in [((0.0, 0.0), (10.0, 0.0)), ((10.0, 0.0), (10.0, 6.0)), ((10.0, 6.0), (0.0, 6.0)), ((0.0, 6.0), (0.0, 0.0))] {
+        walls.push(m.add_wall(&WallSpec { a, b, level: lv, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: None })?);
+    }
+    api::set(m, "wall", walls[1], "height", "3.6", &TypeScope::Auto)?;
+    let room = m.add_room(&RoomSpec { level: lv, name: "Living".into(), number: "1".into(), point: (5.0, 3.0), height: 2.75 })?;
+    let st = m.add_slab_type("Roof 250", &[LayerSpec { material: "Concrete".into(), thickness: 0.25 }])?;
+    let ring = vec![(0.0, 0.0), (10.0, 0.0), (10.0, 6.0), (0.0, 6.0)];
+    let kind = RoofKind::Footprint { ring, slopes: vec![Some(30.0), None, Some(30.0), None], mansard: None };
+    let roof = m.add_roof(&RoofSpec { level: lv, slab_type: st, offset: 3.0, overhang: 0.5, fascia: 0.2, kind })?;
+    ed.reload()?;
+    ed.set_mode(crate::wall_tool::Mode::Select);
+    ed.selection = match what {
+        "roof" => vec![Sel::Ext(crate::editor::structx::ROOF_CODE, roof)],
+        "walls" => walls.iter().map(|&w| Sel::Wall(w)).collect(),
+        "mixed" => vec![Sel::Wall(walls[0]), Sel::Wall(walls[2]), Sel::Room(room)],
+        _ => return Err(Error::Invalid("click-demo roof|walls|mixed".into())),
+    };
+    Ok(())
+}
+
 #[cfg(test)]
 #[path = "click_edit_tests.rs"]
 mod tests;

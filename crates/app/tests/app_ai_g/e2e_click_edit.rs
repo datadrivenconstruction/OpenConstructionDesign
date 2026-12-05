@@ -90,8 +90,8 @@ fn a_roof_the_assistant_built_is_changed_by_hand_moved_deleted_and_undone() {
     // the walls under it run up to it, as a group of two
     let walls: Vec<(&'static str, i64)> = ed.walls.iter().map(|w| ("wall", w.id)).collect();
     assert_eq!(walls.len(), 2);
-    let steps = ce::set_steps(&ed.model, &walls, "top_roof", &id.to_string();
-    change(&mut ed, steps), "walls to the roof");
+    let steps = ce::set_steps(&ed.model, &walls, "top_roof", &id.to_string());
+    change(&mut ed, steps, "walls to the roof");
     for &(_, w) in &walls {
         assert_eq!(ed.model.wall_top_roof(w).unwrap(), Some(id));
     }
