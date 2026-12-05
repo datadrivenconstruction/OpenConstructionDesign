@@ -165,15 +165,20 @@ fn no_refusal_shows_rust_debug_text_or_reads_as_an_editor_failure() {
         ("create_elements", json!({"title": "t", "cat": "floor", "items": [{"outer": [[0, 0], [4, 4], [4, 0], [0, 4]]}]})),
         ("move_elements", json!({"title": "t", "target": {"refs": [wall]}, "by": [1e300, 0]})),
         ("create_schedule", json!({"cat": "ufo"})),
-        ("route_mep", json!({"title": "t", "kind": "cold", "level": lv, "from": {"riser": [0.2, 0.2]}})),
-        ("route_mep", json!({"title": "t", "kind": "cold", "level": lv, "from": {"riser": [0.2]}})),
-        ("route_mep", json!({"title": "t", "kind": "cold", "level": lv, "from": {"riser": [0.2, 0.2]}, "size_mm": -5})),
         ("delete_level", json!({"title": "t", "level": name})),
         ("query_elements", json!({"filter": "category=ufo"})),
     ];
+    // a model without fixtures: nothing to route to
+    let bare = three_walls();
+    let bl = bare.level;
+    let routes = [
+        ("route_mep", json!({"title": "t", "kind": "cold", "level": bl, "from": {"riser": [0.2, 0.2]}})),
+        ("route_mep", json!({"title": "t", "kind": "cold", "level": bl, "from": {"riser": [0.2]}})),
+        ("route_mep", json!({"title": "t", "kind": "cold", "level": bl, "from": {"riser": [0.2, 0.2]}, "size_mm": -5})),
+    ];
     let mut bad = vec![];
-    for (tool, args) in calls {
-        let mut r = PureRun::of_editor(&ed, "probe_debug");
+    for (on, (tool, args)) in calls.into_iter().map(|c| (&ed, c)).chain(routes.into_iter().map(|c| (&bare, c))) {
+        let mut r = PureRun::of_editor(on, "probe_debug");
         let o = r.call(tool, &args);
         let v = reply(&o);
         if let Some(d) = debug_text(&o.text) {
