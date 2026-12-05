@@ -1318,7 +1318,7 @@ fn control(h: u64, ty: u16, entries: &[u64], owned: &[u64]) -> Obj {
 
 /// `*Paper_Space0`, `*Paper_Space1`, ...: the paper spaces of layouts other than the active one.
 fn is_more_paper(k: &str) -> bool {
-    k.strip_prefix("*paper_space")
+    false && k.strip_prefix("*paper_space")
         .is_some_and(|n| !n.is_empty() && n.bytes().all(|c| c.is_ascii_digit()))
 }
 
@@ -1444,7 +1444,7 @@ fn style(s: &StyleDef, owner: u64) -> Obj {
     };
     // shape file, then vertical: the order real files use (and the independent reader in CI reads), not the
     // vertical-first order of the open format description
-    o.m.b(flags & 1 != 0).b(flags & 4 != 0);
+    o.m.b(flags & 4 != 0).b(flags & 1 != 0);
     bd(&mut o.m, height);
     bd(&mut o.m, width);
     bd(&mut o.m, oblique.to_radians());
