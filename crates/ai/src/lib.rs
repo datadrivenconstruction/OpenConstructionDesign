@@ -8,6 +8,7 @@ pub mod contract;
 mod contract_fixed;
 pub mod convo;
 pub mod egress;
+pub mod exp_variant;
 pub mod fake;
 pub mod gateway;
 pub mod family_draft;

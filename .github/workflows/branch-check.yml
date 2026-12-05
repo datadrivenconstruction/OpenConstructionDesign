@@ -235,6 +235,25 @@ jobs:
           if [ "$rc" != 0 ]; then
             { grep -E '^error(\[E[0-9]+\])?:' check_app.log | head -20 || true; echo "[check app] exit $rc"; } >> build_errors.txt
           fi
+      # design-check study (exp branch only): the free bench and the eval binary for the paid pilot
+      - name: design bench and eval binary
+        if: always()
+        shell: bash
+        run: |
+          mkdir -p study
+          rc=0; cargo test -p ddc-app --test app_ai_f --locked e2e_ai_design_bench -- --nocapture > study/design_bench.log 2>&1 || rc=$?
+          echo "[design bench] exit $rc" >> study/design_bench.log
+          cp crates/app/design_bench.jsonl study/ || true
+          rc=0; cargo build -p ddc-app --bin ddc-ai-eval --locked > study/eval_build.log 2>&1 || rc=$?
+          echo "[eval build] exit $rc" >> study/eval_build.log
+          cp target/debug/ddc-ai-eval.exe study/ || true
+          ls -la study
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: study
+          path: study/
+          retention-days: 5
       - name: failures
         if: always()
         shell: bash

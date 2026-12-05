@@ -36,13 +36,25 @@ pub fn may_cycle(done: u8) -> bool {
 }
 
 pub fn is_draft_tool(name: &str) -> bool {
+    use ddc_ai::exp_variant::on;
     DRAFT_TOOLS.contains(&name)
+        || on("i1") && super::design_check::BUILD_TOOLS.contains(&name)
+        || on("i6") && super::design_check::MEP_TOOLS.contains(&name)
+}
+
+/// Review cycles per turn under the study variant: `i7` adds one targeted pass.
+fn cap() -> u8 {
+    max_cycles().saturating_add(u8::from(ddc_ai::exp_variant::on("i7")))
 }
 
 /// One English line per finding; the model reads English whatever the UI language is.
 pub fn task_lines(list: &[Finding], cat: &Catalog) -> Vec<String> {
+    task_lines_all(&list[..list.len().min(MAX_LISTED)], cat)
+}
+
+/// [`task_lines`] without the cut.
+pub fn task_lines_all(list: &[Finding], cat: &Catalog) -> Vec<String> {
     list.iter()
-        .take(MAX_LISTED)
         .map(|f| {
             let args: Vec<String> = f.args.iter().map(|(_, v)| v.clone()).collect();
             let els: Vec<String> = f.elements.iter().map(|e| format!("{}#{}", e.0, e.1)).collect();
@@ -81,7 +93,19 @@ pub fn issue_lines(list: &[PlanIssue], cat: &Catalog) -> Vec<String> {
 
 /// Realism findings and plan checks judged together; `done` cycles already ran this turn.
 pub fn review(realism: &[Finding], checks: &[PlanIssue], done: u8, cap: u8, cat: &Catalog) -> Verdict {
-    let count = realism.len() + checks.len();
+    review_with(realism, checks, vec![], done, cap, cat)
+}
+
+/// [`review`] with the design-check lines of the study variants after the others.
+pub fn review_with(
+    realism: &[Finding],
+    checks: &[PlanIssue],
+    design: Vec<String>,
+    done: u8,
+    cap: u8,
+    cat: &Catalog,
+) -> Verdict {
+    let count = realism.len() + checks.len() + design.len();
     if count == 0 {
         return Verdict::Clean;
     }
@@ -90,6 +114,7 @@ pub fn review(realism: &[Finding], checks: &[PlanIssue], done: u8, cap: u8, cat:
     }
     let mut lines = issue_lines(checks, cat);
     lines.extend(task_lines(realism, cat));
+    lines.extend(design);
     lines.truncate(MAX_LISTED);
     if count > lines.len() {
         lines.push(format!("- and {} more", count - lines.len()));
@@ -98,7 +123,7 @@ pub fn review(realism: &[Finding], checks: &[PlanIssue], done: u8, cap: u8, cat:
 }
 
 /// The text appended to the tool reply, or `None` when the draft is clean or the critic is off.
-pub fn critic_note(c: &mut Core) -> Option<String> {
+pub fn critic_note(c: &mut Core, design: Option<&super::design_check::Report>) -> Option<String> {
     if !flag(c, POLICY_CRITIC) {
         return None;
     }
@@ -112,19 +137,39 @@ pub fn critic_note(c: &mut Core) -> Option<String> {
         c.check_issues()
     };
     let cat = Catalog::new(Lang::En);
-    let v = review(&realism, &checks, c.critic_cycles, max_cycles(), &cat);
+    let mut extra = design.map(super::design_check::lines).unwrap_or_default();
+    if ddc_ai::exp_variant::on("i7") && c.critic_cycles + 1 >= max_cycles() {
+        extra = targeted(extra);
+    }
+    let v = review_with(&realism, &checks, extra, c.critic_cycles, cap(), &cat);
     note(c, v)
+}
+
+/// `i7`: the last pass lists only the rule with the most open findings.
+fn targeted(lines: Vec<String>) -> Vec<String> {
+    let tag = |l: &str| l.split(']').next().unwrap_or("").to_string();
+    let mut counts: std::collections::BTreeMap<String, usize> = Default::default();
+    for l in &lines {
+        *counts.entry(tag(l)).or_default() += 1;
+    }
+    let Some(top) = counts.iter().max_by_key(|e| *e.1).map(|e| e.0.clone()) else { return lines };
+    lines.into_iter().filter(|l| tag(l) == top).collect()
 }
 
 /// The reply with the critic's note: a JSON object reply stays one valid object, the note in its
 /// `critic` field (fields keep their order); any other reply gets the note on a line of its own.
 pub fn with_note(reply: &str, note: &str) -> String {
+    with_field(reply, "critic", note)
+}
+
+/// [`with_note`] under any field name.
+pub fn with_field(reply: &str, field: &str, note: &str) -> String {
     let body = reply.trim_end();
     let is_object = serde_json::from_str::<serde_json::Value>(body).is_ok_and(|v| v.is_object());
     match body.strip_suffix('}') {
         Some(head) if is_object => {
             let sep = if head.trim_end().ends_with('{') { "" } else { "," };
-            format!("{head}{sep}\"critic\":{}}}", serde_json::Value::from(note))
+            format!("{head}{sep}{}:{}}}", serde_json::Value::from(field), serde_json::Value::from(note))
         }
         _ => format!("{reply}\n{note}"),
     }
@@ -150,7 +195,7 @@ fn note(c: &mut Core, v: Verdict) -> Option<String> {
             Some(format!(
                 "critic cycle {cycle}/{}: fix these before you answer
 {}",
-                max_cycles(),
+                cap(),
                 lines.join("
 ")
             ))

@@ -149,6 +149,20 @@ fn open_base(ed: &mut Editor, case: &Case, o: &Opts) -> Result<bool, String> {
     Ok(true)
 }
 
+/// One line per provider call to the file `DDC_COST_LEDGER` names (study runs).
+fn cost_line(case: &str, model: &str, tin: u64, tout: u64, usd: f64, case_usd: f64) {
+    let Ok(path) = std::env::var("DDC_COST_LEDGER") else { return };
+    let ts = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
+    let line = serde_json::json!({
+        "ts": ts, "case": case, "variant": ddc_ai::exp_variant::name(), "model": model,
+        "tokens_in_cum": tin, "tokens_out_cum": tout, "usd": usd, "case_usd": case_usd,
+    });
+    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
+        use std::io::Write;
+        let _ = writeln!(f, "{line}");
+    }
+}
+
 fn cost(o: &Opts, tin: u64, tout: u64) -> f64 {
     (tin as f64 * o.price_in + tout as f64 * o.price_out) / 1e6
 }
@@ -156,7 +170,8 @@ fn cost(o: &Opts, tin: u64, tout: u64) -> f64 {
 /// One case against one provider. `cap_usd` stops the session when its cost reaches it.
 pub fn run_case(case: &Case, made: &Made, o: &Opts, cap_usd: Option<f64>) -> CaseMetrics {
     // eval scenarios drive the generator tools, which the chat offers only when asked for
-    let _on = ddc_ai::toolset::generator_tools_scope(true);
+    // DDC_EVAL_NOGEN=1: the chat's default, generator tools off
+    let _on = ddc_ai::toolset::generator_tools_scope(std::env::var("DDC_EVAL_NOGEN").is_err());
     let t0 = Instant::now();
     let mut m = CaseMetrics::new(&case.id);
     let fail = |mut m: CaseMetrics, status: Status, why: String, t0: Instant| {
@@ -239,9 +254,11 @@ pub fn run_case(case: &Case, made: &Made, o: &Opts, cap_usd: Option<f64>) -> Cas
                     *m.refusals.entry(name).or_default() += 1;
                 }
                 UiEvent::Usage(u) => {
+                    let usd0 = m.usd;
                     m.tokens_in = u.session.input_tokens;
                     m.tokens_out = u.session.output_tokens;
                     m.usd = cost(o, m.tokens_in, m.tokens_out);
+                    cost_line(&case.id, &o.profile.model, m.tokens_in, m.tokens_out, m.usd - usd0, m.usd);
                     if cap_usd.is_some_and(|c| m.usd >= c) {
                         over_budget = true;
                         return false;

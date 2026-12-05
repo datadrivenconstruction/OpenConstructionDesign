@@ -264,5 +264,9 @@ pub fn ordered(mut v: Vec<Case>) -> Vec<Case> {
 
 /// `crates/ai/evals`, next to the sources; the binary and the tests find the data here.
 pub fn evals_dir() -> std::path::PathBuf {
+    // a binary built elsewhere reads the cases from a checkout named here
+    if let Ok(d) = std::env::var("DDC_EVALS_DIR") {
+        return std::path::PathBuf::from(d);
+    }
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../ai/evals")
 }

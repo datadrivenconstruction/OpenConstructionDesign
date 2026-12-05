@@ -33,8 +33,39 @@ fn commit() -> String {
         .unwrap_or_else(|| "unknown".to_string())
 }
 
+/// `ddc-ai-eval design-check FILE...`: the study's design check on saved projects, one JSON
+/// line per file (a copy is opened, the file is not changed).
+fn design_check_files(files: &[String]) {
+    for f in files {
+        let copy = std::env::temp_dir().join(format!("ddc_dc_{}.ddc", std::process::id()));
+        let line = match std::fs::copy(f, &copy).map_err(|e| e.to_string()).and_then(|_| {
+            let mut ed = ddc_app::editor::Editor::new_in_memory().map_err(|e| format!("{e:?}"))?;
+            ed.open_project(&copy).map_err(|e| format!("{e:?}"))?;
+            Ok(ed)
+        }) {
+            Ok(ed) => {
+                let rep = ddc_app::ai::design_check::run(&ed.model, false);
+                let items: Vec<serde_json::Value> = rep
+                    .items
+                    .iter()
+                    .map(|i| serde_json::json!({"group": i.group, "rule": i.rule, "advice": i.advice, "line": i.line}))
+                    .collect();
+                serde_json::json!({"file": f, "pack": rep.pack, "typology": rep.typology, "ran": rep.ran.len(),
+                    "items": items, "scorecard": ddc_app::ai::design_check::scorecard(&rep)})
+            }
+            Err(e) => serde_json::json!({"file": f, "error": e}),
+        };
+        println!("{line}");
+        let _ = std::fs::remove_file(&copy);
+    }
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    if args.first().map(String::as_str) == Some("design-check") {
+        design_check_files(&args[1..]);
+        return;
+    }
     if args.first().map(String::as_str) != Some("run") {
         eprintln!("usage: ddc-ai-eval run [--tier T] [--case ID,ID] [--provider replay|live|judge] [--judge-root DIR] [--budget-usd N] [--record DIR] [--profile FILE] [--jobs N] [--out DIR] [--ledger FILE]");
         std::process::exit(2);

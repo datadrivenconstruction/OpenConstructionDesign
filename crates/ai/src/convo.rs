@@ -23,7 +23,13 @@ const SYSTEM_RAW: &str = include_str!("../data/system.md");
 
 /// The system prompt as the setting `ai.generator_tools` has it.
 fn system_base() -> String {
-    toolset::system_text(SYSTEM_RAW, toolset::generator_tools())
+    let mut s = toolset::system_text(SYSTEM_RAW, toolset::generator_tools());
+    if crate::exp_variant::on("i5") {
+        s.push_str(crate::exp_variant::ORDER_LINE);
+        s.push('
+');
+    }
+    s
 }
 
 /// The system prompt with the person's interface locale it falls back to and names things in.

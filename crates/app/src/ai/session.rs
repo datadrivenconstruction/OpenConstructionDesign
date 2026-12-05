@@ -1550,8 +1550,12 @@ impl Core {
             Ok(Done { reply, mut images }) => {
                 self.flagged += reply.flagged;
                 let mut text = reply.text;
+                let design = super::design_check::for_tool(&self.ed.model, name);
+                if let Some(card) = design.as_ref().and_then(|d| super::design_check::card_for(name, d)) {
+                    text = critic_hook::with_field(&text, "scorecard", &card);
+                }
                 if critic_hook::is_draft_tool(name) {
-                    if let Some(note) = critic_hook::critic_note(self) {
+                    if let Some(note) = critic_hook::critic_note(self, design.as_ref().filter(|_| super::design_check::feeds_back(name))) {
                         text = critic_hook::with_note(&text, &note);
                     }
                     if can_see {
