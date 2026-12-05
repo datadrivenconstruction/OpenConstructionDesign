@@ -338,3 +338,13 @@ fn run_checks_reports_the_wall_end_remark_of_the_build_rules() {
         "the 10 m wall ends in the open: {all}"
     );
 }
+
+/// The clash rule names its two elements `a` and `b`: no language may leave a placeholder open.
+#[test]
+fn the_clash_message_names_both_elements_in_every_language() {
+    use ddc_ui::{Catalog, Lang};
+    for lang in [Lang::En, Lang::De, Lang::Es, Lang::Ar, Lang::Ja] {
+        let t = Catalog::new(lang).tf("ai.check.clash", &[("a", "Wall 7"), ("b", "Beam 9")]);
+        assert!(t.contains("Wall 7") && t.contains("Beam 9") && !t.contains('{'), "{lang:?}: {t}");
+    }
+}

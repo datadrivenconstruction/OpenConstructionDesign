@@ -4,7 +4,7 @@
  "ai.check.wall_warning": "{0}",
  "ai.check.level_top_below_base": "{0}: die Oberkante liegt nicht über der Unterkante",
  "ai.check.level_host_differs": "Das Bauteil liegt auf einem anderen Geschoss als seine Basis ({0})",
- "ai.check.clash": "{0} kollidiert mit {1}",
+ "ai.check.clash": "{a} kollidiert mit {b}",
  "ai.check.opening_no_host": "Die Öffnung hat keine Wand",
  "ai.check.comp_no_host": "Das wandgebundene Bauteil hat keine Wand",
  "ai.check.opening_outside": "Die {0} passt nicht in ihre Wand",
