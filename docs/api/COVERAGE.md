@@ -3,11 +3,11 @@
 Generated from `crates/ai/data/ui_coverage.tsv` by `crates/ai/tests/ui_coverage.rs`;
 edit the table, then run that test with `DDC_BLESS_COVERAGE=1`.
 
-580 commands: 162 with an API tool, 318 UI-only, 100 model edits without an API form yet.
+580 commands: 192 with an API tool, 318 UI-only, 70 model edits without an API form yet.
 
 | Kind | Meaning | Commands |
 |---|---|---|
-| api | an API tool does the same | 162 |
+| api | an API tool does the same | 192 |
 | view | UI-only: changes the view or the display, not the model | 109 |
 | nav | UI-only: moves around the project: views, levels, tabs | 36 |
 | dialog | UI-only: opens a window; its edits are their own commands | 85 |
@@ -15,7 +15,7 @@ edit the table, then run that test with `DDC_BLESS_COVERAGE=1`.
 | file | UI-only: opens, saves or exchanges files on the person's disk | 25 |
 | session | UI-only: drives the editor session: tool state, undo, chat, panels | 46 |
 | clipboard | UI-only: the system clipboard, which the API replaces with copy_elements | 3 |
-| gap | edits the model, no API form yet | 100 |
+| gap | edits the model, no API form yet | 70 |
 
 | Command | Kind | API tool or model call | Note |
 |---|---|---|---|
@@ -91,8 +91,8 @@ edit the table, then run that test with `DDC_BLESS_COVERAGE=1`.
 | `arch.gutter` | api | `edit_roof:gutter` | gutter sweep on roof edges |
 | `arch.level` | api | `create_level` | add/edit level |
 | `arch.opening` | api | `create_elements:opening` | void opening in wall |
-| `arch.railing` | gap | `m.add_railing` | railing by path |
-| `arch.ramp` | gap | `m.add_ramp` | ramp by path |
+| `arch.railing` | api | `add_railing` | railing by path |
+| `arch.ramp` | api | `add_ramp` | ramp by path |
 | `arch.refplane` | gap | `m.add_ref_plane` | reference plane |
 | `arch.roof` | api | `create_elements:roof` | roof by loop |
 | `arch.roof_barrel` | gap | `m.add_barrel_roof` | barrel roof dialog |
@@ -109,7 +109,7 @@ edit the table, then run that test with `DDC_BLESS_COVERAGE=1`.
 | `arch.roof_unjoin` | api | `edit_roof:unjoin` | unjoins roofs |
 | `arch.room` | api | `create_elements:room` | room by point |
 | `arch.room_auto` | api | `place_rooms` | places rooms in all closed loops |
-| `arch.room_sep` | gap | `m.add_room_sep` | room separator line |
+| `arch.room_sep` | api | `add_room_separator` | room separator line |
 | `arch.section` | api | `create_views:section` | section view definition |
 | `arch.shaft` | api | `create_elements:shaft` | shaft by loop |
 | `arch.skylight` | api | `edit_roof:skylight` | skylight on roof |
@@ -133,7 +133,7 @@ edit the table, then run that test with `DDC_BLESS_COVERAGE=1`.
 | `arch.wall_room` | api | `create_elements:wall` | four walls by rectangle |
 | `arch.wall_sweep` | gap | `m.add_sweep` | wall sweep |
 | `arch.window` | api | `create_elements:window` | window on wall click |
-| `arch.zone` | gap | `m.add_zone` | zone from rooms |
+| `arch.zone` | api | `edit_zones` | zone from rooms, its type |
 | `browser.row_delete` | api | `delete_elements` | deletes level/view/element row |
 | `browser.row_open` | nav |  | opens level/view/tab from browser |
 | `browser.row_rename` | gap | `m.update_level` | renames level/view/type row |
@@ -391,8 +391,8 @@ edit the table, then run that test with `DDC_BLESS_COVERAGE=1`.
 | `panel.browser` | dialog |  | alias ui.panel.browser |
 | `panel.issues` | dialog |  | toggle issues panel |
 | `panel.properties` | dialog |  | alias ui.panel.props |
-| `props.param_lock` | gap | `m.set_param_lock/clear_param_lock` | toggle parameter lock |
-| `props.verify_ai` | gap | `m.verify_values` | mark AI-set values verified |
+| `props.param_lock` | api | `lock_param` | toggle parameter lock |
+| `props.verify_ai` | api | `verify_values` | mark AI-set values verified |
 | `sel.connected` | select |  | select connected walls |
 | `sel.invert` | select |  | invert selection |
 | `sel.prev` | select |  | restore previous selection |
