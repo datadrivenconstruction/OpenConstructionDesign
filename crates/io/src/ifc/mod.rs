@@ -8,6 +8,7 @@
 mod big;
 mod export;
 mod import;
+mod laps;
 pub mod patch;
 mod reader;
 mod schema_spec;

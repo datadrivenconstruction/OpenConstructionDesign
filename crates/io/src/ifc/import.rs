@@ -1585,6 +1585,7 @@ pub fn plan(f: &StepFile) -> Result<Plan, ImportError> {
     };
     let mut done: HashSet<u32> = HashSet::new();
     let mut why_native: HashMap<u32, Why> = HashMap::new();
+    crate::ifc::laps::mark("index");
 
     // generic solids of this exporter, before any class-based path reads them natively
     for (id, ty) in f.iter() {
@@ -1639,6 +1640,7 @@ pub fn plan(f: &StepFile) -> Result<Plan, ImportError> {
         el.index = new_pos[el.index];
     }
 
+    crate::ifc::laps::mark("solids_grids");
     // walls
     let mut type_ix: HashMap<(u32, bool), usize> = HashMap::new();
     let mut wall_ix: HashMap<u32, (Vec<usize>, Frame, f64)> = HashMap::new();
@@ -1672,6 +1674,7 @@ pub fn plan(f: &StepFile) -> Result<Plan, ImportError> {
         }
     }
 
+    crate::ifc::laps::mark("walls");
     // curtain walls with their aggregated parts
     let mut parts_of: HashMap<u32, Vec<u32>> = HashMap::new();
     for (&child, &parent) in &aggregated {
@@ -1697,6 +1700,7 @@ pub fn plan(f: &StepFile) -> Result<Plan, ImportError> {
         }
     }
 
+    crate::ifc::laps::mark("curtains");
     // openings; those voiding a slab or roof are cut once the hosts are read
     let mut slab_voids: Vec<(u32, u32)> = vec![];
     for (id, ty) in f.iter() {
@@ -1795,6 +1799,7 @@ pub fn plan(f: &StepFile) -> Result<Plan, ImportError> {
         }
     }
 
+    crate::ifc::laps::mark("openings");
     // slabs, roofs, ceilings, members, spaces, separators
     let mut slab_ix: HashMap<u32, usize> = HashMap::new();
     let mut slab_ent: HashMap<u32, usize> = HashMap::new();
@@ -2011,6 +2016,7 @@ pub fn plan(f: &StepFile) -> Result<Plan, ImportError> {
         }
     }
 
+    crate::ifc::laps::mark("slabs_members");
     // round-trip components and networks
     let mut hosts: HashMap<&str, PCompHost> = HashMap::new();
     for (e, (wis, _, _)) in &wall_ix {
@@ -2117,6 +2123,7 @@ pub fn plan(f: &StepFile) -> Result<Plan, ImportError> {
         &mut why_native,
     );
 
+    crate::ifc::laps::mark("components");
     // every other product with geometry: a type's family instance, else a generic mesh
     let mut type_fams = types::Types::default();
     for (id, ty) in f.iter() {
@@ -2257,6 +2264,7 @@ pub fn plan(f: &StepFile) -> Result<Plan, ImportError> {
             }
         }
     }
+    crate::ifc::laps::mark("meshes");
     let known = mep_links::Known {
         runs: &run_ent,
         comps: &comp_ent,
@@ -2267,6 +2275,7 @@ pub fn plan(f: &StepFile) -> Result<Plan, ImportError> {
     pl.circuits = circuits::read(f, &props, &comp_ent, &mut pl.report.warnings);
     fit_openings(&mut pl);
     pl.etypes = elem_types::collect(f, &typed, &pl.elems);
+    crate::ifc::laps::mark("links_types");
     pl.report.levels = pl.levels.len();
     pl.report.wall_types = pl.types.len();
     pl.report.walls = pl.walls.len();

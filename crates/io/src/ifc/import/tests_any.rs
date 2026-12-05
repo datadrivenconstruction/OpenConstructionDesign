@@ -6,6 +6,8 @@
 use super::*;
 use std::fmt::Write as _;
 
+mod open_time;
+
 const HEAD: &str = "#1=IFCSIUNIT(*,.LENGTHUNIT.,$,.METRE.);
 #2=IFCSIUNIT(*,.PLANEANGLEUNIT.,$,.RADIAN.);
 #3=IFCDIMENSIONALEXPONENTS(0,0,0,0,0,0,0);

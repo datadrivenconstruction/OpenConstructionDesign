@@ -789,6 +789,7 @@ pub(in crate::ifc) fn commit_with_ctl(
         .map(|t| layered_type(db, "slab_type", "slab_type_layer", "stype", t))
         .collect::<Result<Vec<_>, _>>()?;
 
+    crate::ifc::laps::mark("c_setup");
     let mut wl = vec![];
     for (i, w) in pl.walls.iter().enumerate() {
         let top = w.top.as_deref().map(ddc_model::top_profile_text);
@@ -840,6 +841,7 @@ pub(in crate::ifc) fn commit_with_ctl(
         lk.done("wall", i, id)?;
         wl.push(id);
     }
+    crate::ifc::laps::mark("c_walls");
     for (i, o) in pl.openings.iter().enumerate() {
         if o.width <= 0.0 {
             continue;
@@ -1138,6 +1140,7 @@ pub(in crate::ifc) fn commit_with_ctl(
         &mut lk.sync.warnings,
     )?;
 
+    crate::ifc::laps::mark("c_slabs_comps");
     // members
     let mut mtypes: HashMap<(String, String, String), i64> = HashMap::new();
     for (k, m) in pl.members.iter().enumerate() {
@@ -1231,6 +1234,7 @@ pub(in crate::ifc) fn commit_with_ctl(
             Err(e) => lk.sync.warnings.push(format!("{kind} skipped: {e}")),
         }
     }
+    crate::ifc::laps::mark("c_members");
     for (k, r) in pl.roofs.iter().enumerate() {
         let s = ddc_model::RoofSpec {
             level: lv[r.level],
@@ -1342,6 +1346,7 @@ pub(in crate::ifc) fn commit_with_ctl(
             Err(e) => lk.sync.warnings.push(format!("solid skipped: {e}")),
         }
     }
+    crate::ifc::laps::mark("c_roofs_solids");
     for (k, m) in pl.meshes.iter().enumerate() {
         let mut pb = Vec::with_capacity(m.positions.len() * 24);
         for p in &m.positions {
@@ -1373,6 +1378,7 @@ pub(in crate::ifc) fn commit_with_ctl(
         };
         lk.done("mesh", k, id)?;
     }
+    crate::ifc::laps::mark("c_meshes");
     if !pl.project_props.is_empty() {
         lk.snaps.save(db, "prop", "ref", 0)?;
         db.execute("DELETE FROM prop WHERE kind='project' AND ref=0", [])?;
@@ -1386,6 +1392,7 @@ pub(in crate::ifc) fn commit_with_ctl(
     lk.sync.kept_local = lk.merge.stats.kept_local;
     lk.sync.conflicts = lk.merge.stats.conflicts;
     lk.sync.locked = std::mem::take(&mut lk.merge.stats.locked);
+    crate::ifc::laps::mark("c_finish");
     Ok(lk.sync)
 }
 

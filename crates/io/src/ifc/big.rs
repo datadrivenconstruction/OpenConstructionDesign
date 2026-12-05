@@ -73,6 +73,7 @@ pub fn plan_file(path: &Path, ctl: &Arc<Progress>) -> Result<Plan, ImportError> 
         ..Default::default()
     };
     let f = StepFile::open_with(src, &opt, Some(ctl.clone())).map_err(open_err)?;
+    crate::ifc::laps::mark("parse");
     ctl.phase("job.stage.plan", 0.45, 0.9);
     ctl.set_total(f.len() as u64);
     let pl = plan(&f);
@@ -89,6 +90,7 @@ pub fn plan_file(path: &Path, ctl: &Arc<Progress>) -> Result<Plan, ImportError> 
     let mut pl = pl?;
     // identity by content: hashed here, on the worker, not in the commit
     pl.file = super::import::IfcFile::read(path, &|| ctl.is_cancelled());
+    crate::ifc::laps::mark("hash");
     Ok(pl)
 }
 
@@ -134,6 +136,7 @@ fn commit_policy_ctl(
             Ok(sync)
         })
         .map_err(|e| ImportError::Model(e.to_string()))?;
+    crate::ifc::laps::mark("c_tx_undo");
     let mut rep = pl.report.clone();
     sync.fill(&mut rep);
     Ok(rep)
