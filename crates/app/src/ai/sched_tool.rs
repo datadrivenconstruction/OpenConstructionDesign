@@ -121,14 +121,14 @@ pub fn preset_of(en: &Table, ru: &Table, a: &J) -> Result<Preset, String> {
     let subtotals = a["subtotals"].as_bool().unwrap_or(!group.is_empty());
     let word = a["cat"].as_str().unwrap_or_default();
     let cat = super::ui::consent::schedule_cat(word)
-        .ok_or_else(|| format!("no schedule for category: {}", fmt::text(word)))?;
+        .ok_or_else(|| super::ui::consent::no_schedule(word))?;
     Ok(Preset { cat, columns, group, sort, filters, subtotals })
 }
 
 pub fn create_schedule(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
     let word = a["cat"].as_str().ok_or("cat must be text")?;
     let cat = super::ui::consent::schedule_cat(word)
-        .ok_or_else(|| format!("no schedule for category: {}", fmt::text(word)))?;
+        .ok_or_else(|| super::ui::consent::no_schedule(word))?;
     let en = schedule::build_in(&c.ed, cat, false);
     let ru = schedule::build_in(&c.ed, cat, true);
     let preset = preset_of(&en, &ru, a)?;
