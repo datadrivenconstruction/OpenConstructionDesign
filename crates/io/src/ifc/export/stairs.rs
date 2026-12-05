@@ -53,7 +53,7 @@ pub(super) fn material(c: &mut Ctx, kind: &str, id: i64, name: &str, ents: &[u32
 }
 
 /// A size of the stair as the file it came from gave it in `set` (`Pset_StairCommon.`), when
-/// the stair still has it within 2 mm; else the model's own value.
+/// the stair still has it to the 0.1 mm a file states it with; else the model's own value.
 fn as_stored(model: &Model, id: i64, set: &str, key: &str, v: f64) -> f64 {
     let stored: Option<f64> = model
         .sql()
@@ -69,8 +69,8 @@ fn as_stored(model: &Model, id: i64, set: &str, key: &str, v: f64) -> f64 {
             rusqlite::types::Value::Text(t) => t.trim().parse().ok(),
             _ => None,
         });
-    // the model rounds a riser and tread from its own geometry: a 2 mm drift is still the same
-    stored.filter(|x| x.is_finite() && (x - v).abs() <= 2e-3).unwrap_or(v)
+    // files state these to 0.1 mm (RiserHeight 176.5 for a 3 m rise in 17 risers, 176.47)
+    stored.filter(|x| x.is_finite() && (x - v).abs() <= 1e-4).unwrap_or(v)
 }
 
 /// Identity placement of one stair part, relative to the stair's own placement.
