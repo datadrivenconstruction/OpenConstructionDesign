@@ -24,5 +24,9 @@
  "ai.check.rule.count": "Regel {1}: {3} elementen, toegestaan {4}",
  "ai.check.rule.clearance": "Regel {1}: afstand {3} m, minimaal {4} m vereist",
  "ai.check.rule.unsupported": "Regel {1} kon niet worden gecontroleerd: deze categorie wordt niet ondersteund",
- "ai.check.din276_bad": "Parameter {0}: \"{1}\" is geen DIN 276-kostengroep (drie cijfers, 100 tot 899) bij {2} elementen"
+ "ai.check.din276_bad": "Parameter {0}: \"{1}\" is geen DIN 276-kostengroep (drie cijfers, 100 tot 899) bij {2} elementen",
+ "ai.check.off_level_above": "{0} op {1} m ligt op of boven de bovenkant van zijn verdieping {2} ({3} m)",
+ "ai.check.off_level_below": "{0} ligt {1} m onder zijn verdieping {2}",
+ "ai.check.shaft_cuts_nothing": "De schacht vanaf {0} snijdt geen vloer, plafond of dak",
+ "ai.check.stair_outside_shaft": "De trap steekt {0} m buiten {1} uit"
 }

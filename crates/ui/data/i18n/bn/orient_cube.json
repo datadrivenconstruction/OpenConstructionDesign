@@ -56,5 +56,6 @@
  "orient_cube.wp.level_plane": "লেভেল {level}",
  "orient_cube.wp.grid": "গ্রিড {name}",
  "orient_cube.wp.now_named": "নামকরা প্লেন \"{name}\"",
- "snap.work_plane": "ওয়ার্ক প্লেন"
+ "snap.work_plane": "ওয়ার্ক প্লেন",
+ "orient_cube.menu.detail": "ডিটেইল স্তর"
 }

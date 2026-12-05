@@ -24,5 +24,9 @@
  "ai.check.rule.count": "规则 {1}：{3} 个元素，允许 {4}",
  "ai.check.rule.clearance": "规则 {1}：距离 {3} m，至少需要 {4} m",
  "ai.check.rule.unsupported": "无法检查规则 {1}：不支持此类别",
- "ai.check.din276_bad": "参数 {0}：“{1}”不是 DIN 276 成本组（三位数字，100 至 899），涉及 {2} 个构件"
+ "ai.check.din276_bad": "参数 {0}：“{1}”不是 DIN 276 成本组（三位数字，100 至 899），涉及 {2} 个构件",
+ "ai.check.off_level_above": "{0} 位于 {1} m，处于其楼层 {2} 的顶面（{3} m）或高于顶面",
+ "ai.check.off_level_below": "{0} 比其楼层 {2} 低 {1} m",
+ "ai.check.shaft_cuts_nothing": "自 {0} 起的竖井未穿过任何楼板、顶棚或屋顶",
+ "ai.check.stair_outside_shaft": "楼梯超出 {1} 之外 {0} m"
 }

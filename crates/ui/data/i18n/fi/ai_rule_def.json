@@ -24,5 +24,9 @@
  "ai.check.rule.count": "Sääntö {1}: {3} elementtiä, sallittu {4}",
  "ai.check.rule.clearance": "Sääntö {1}: etäisyys {3} m, vaaditaan vähintään {4} m",
  "ai.check.rule.unsupported": "Sääntöä {1} ei voitu tarkistaa: tätä luokkaa ei tueta",
- "ai.check.din276_bad": "Parametri {0}: \"{1}\" ei ole DIN 276 -kustannusryhmä (kolme numeroa, 100–899) {2} elementillä"
+ "ai.check.din276_bad": "Parametri {0}: \"{1}\" ei ole DIN 276 -kustannusryhmä (kolme numeroa, 100–899) {2} elementillä",
+ "ai.check.off_level_above": "{0} korkeudella {1} m on kerroksensa {2} yläpinnan tasolla tai sen yläpuolella ({3} m)",
+ "ai.check.off_level_below": "{0} on {1} m kerroksensa {2} alapuolella",
+ "ai.check.shaft_cuts_nothing": "Kuilu kohdasta {0} ei leikkaa yhtään laattaa, kattoa tai vesikattoa",
+ "ai.check.stair_outside_shaft": "Portaat ulottuvat {0} m kohteen {1} ulkopuolelle"
 }

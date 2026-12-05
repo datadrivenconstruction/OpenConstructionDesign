@@ -323,5 +323,8 @@
  "gen.why.e.plant_surge": "{tag}: {vol} m³ {s} সেকেন্ডের প্রবাহ ধারণ করে",
  "gen.why.e.plant_tank": "{tag}: {vol} m³ {hold} ঘণ্টার প্রবাহ ধারণ করে",
  "gen.why.e.plant_tank_nozzles": "{tag}: {z} m-এ DN {dn}-এর {n}টি নজল এবং {md} m-এর একটি ম্যানওয়ে",
- "gen.why.e.plant_tank_ring": "{tag}: {d} m শেলের নিচে {w} m চওড়া ও {depth} m গভীর রিং ফাউন্ডেশন"
+ "gen.why.e.plant_tank_ring": "{tag}: {d} m শেলের নিচে {w} m চওড়া ও {depth} m গভীর রিং ফাউন্ডেশন",
+ "gen.rule.plant.process.flow.desc": "ব্রিফে কোনো প্রবাহ না থাকলে প্রসেস লাইনের প্রবাহ।",
+ "gen.rule.plant.process.flow.title": "ডিফল্ট প্রবাহ",
+ "gen.why.e.plant_flow": "{tag}: ব্রিফে কোনো প্রবাহ দেওয়া নেই, তাই লাইনটি {q} m3/h নিচ্ছে"
 }

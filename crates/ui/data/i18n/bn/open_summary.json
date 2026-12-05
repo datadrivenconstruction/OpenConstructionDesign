@@ -28,5 +28,6 @@
  "open_summary.cat.railing": "রেলিং",
  "open_summary.cat.ramp": "র‍্যাম্প",
  "open_summary.cat.mep_run": "পাইপ, ডাক্ট ও ক্যাবল",
- "open_summary.cat.comp": "কম্পোনেন্ট"
+ "open_summary.cat.comp": "কম্পোনেন্ট",
+ "open_summary.sec.approx": "আনুমানিক: {n}"
 }

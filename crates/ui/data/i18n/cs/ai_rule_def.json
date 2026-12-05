@@ -24,5 +24,9 @@
  "ai.check.rule.count": "Pravidlo {1}: {3} prvků, povoleno {4}",
  "ai.check.rule.clearance": "Pravidlo {1}: vzdálenost {3} m, vyžadováno nejméně {4} m",
  "ai.check.rule.unsupported": "Pravidlo {1} nelze zkontrolovat: tato kategorie není podporována",
- "ai.check.din276_bad": "Parametr {0}: „{1}“ není nákladová skupina DIN 276 (tři číslice, 100 až 899) u {2} prvků"
+ "ai.check.din276_bad": "Parametr {0}: „{1}“ není nákladová skupina DIN 276 (tři číslice, 100 až 899) u {2} prvků",
+ "ai.check.off_level_above": "{0} ve výšce {1} m je v úrovni horní hrany podlaží {2} ({3} m) nebo nad ní",
+ "ai.check.off_level_below": "{0} leží {1} m pod svým podlažím {2}",
+ "ai.check.shaft_cuts_nothing": "Šachta od {0} neprořezává žádnou desku, strop ani střechu",
+ "ai.check.stair_outside_shaft": "Schodiště přesahuje {0} m mimo {1}"
 }

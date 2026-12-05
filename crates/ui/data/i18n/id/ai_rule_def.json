@@ -24,5 +24,9 @@
  "ai.check.rule.count": "Aturan {1}: {3} elemen, diizinkan {4}",
  "ai.check.rule.clearance": "Aturan {1}: jarak {3} m, minimal {4} m diperlukan",
  "ai.check.rule.unsupported": "Aturan {1} tidak dapat diperiksa: kategori ini tidak didukung",
- "ai.check.din276_bad": "Parameter {0}: \"{1}\" bukan kelompok biaya DIN 276 (tiga digit, 100 hingga 899) pada {2} elemen"
+ "ai.check.din276_bad": "Parameter {0}: \"{1}\" bukan kelompok biaya DIN 276 (tiga digit, 100 hingga 899) pada {2} elemen",
+ "ai.check.off_level_above": "{0} pada {1} m berada di atau di atas sisi atas lantainya {2} ({3} m)",
+ "ai.check.off_level_below": "{0} berada {1} m di bawah lantainya {2}",
+ "ai.check.shaft_cuts_nothing": "Poros dari {0} tidak memotong pelat, plafon, atau atap",
+ "ai.check.stair_outside_shaft": "Tangga keluar {0} m dari {1}"
 }

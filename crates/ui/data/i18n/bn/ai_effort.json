@@ -1,0 +1,8 @@
+{
+ "ai_effort.depth": "চিন্তার গভীরতা",
+ "ai_effort.depth_tip": "উত্তর দেওয়ার আগে মডেল কতক্ষণ ভাবে। গভীর চিন্তায় সময় ও খরচ বেশি লাগে। সেবাটি এটি সমর্থন না করলে সেটিংটির কোনো প্রভাব নেই।",
+ "ai_effort.depth.auto": "স্বয়ংক্রিয়",
+ "ai_effort.depth.low": "কম",
+ "ai_effort.depth.medium": "মাঝারি",
+ "ai_effort.depth.high": "বেশি"
+}

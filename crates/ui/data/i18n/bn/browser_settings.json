@@ -190,5 +190,10 @@
  "unit.size_kb": "{n} KB",
  "unit.size_mb": "{n} MB",
  "settings.mesh_mem_val": "{used} / {cap} MB · {n}",
- "props.type_head": "টাইপ"
+ "props.type_head": "টাইপ",
+ "wall_ext.label": "দেয়ালের পাশ",
+ "wall_ext.exterior": "বাহ্যিক",
+ "wall_ext.interior": "অভ্যন্তরীণ",
+ "wall_ext.auto": "স্বয়ংক্রিয়",
+ "wall_ext.auto_is": "স্বয়ংক্রিয় ({side})"
 }

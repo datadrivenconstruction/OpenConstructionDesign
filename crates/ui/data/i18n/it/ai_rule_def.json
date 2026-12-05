@@ -24,5 +24,9 @@
  "ai.check.rule.count": "Regola {1}: {3} elementi, ammessi {4}",
  "ai.check.rule.clearance": "Regola {1}: distanza {3} m, ne servono almeno {4} m",
  "ai.check.rule.unsupported": "Impossibile controllare la regola {1}: questa categoria non è supportata",
- "ai.check.din276_bad": "Parametro {0}: \"{1}\" non è un gruppo di costo DIN 276 (tre cifre, da 100 a 899) su {2} elementi"
+ "ai.check.din276_bad": "Parametro {0}: \"{1}\" non è un gruppo di costo DIN 276 (tre cifre, da 100 a 899) su {2} elementi",
+ "ai.check.off_level_above": "{0} a {1} m si trova alla quota della sommità del proprio livello {2} ({3} m) o sopra",
+ "ai.check.off_level_below": "{0} si trova {1} m sotto il proprio livello {2}",
+ "ai.check.shaft_cuts_nothing": "Il vano da {0} non taglia nessun solaio, soffitto o tetto",
+ "ai.check.stair_outside_shaft": "La scala esce di {0} m fuori da {1}"
 }

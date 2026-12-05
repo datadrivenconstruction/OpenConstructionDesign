@@ -24,5 +24,9 @@
  "ai.check.rule.count": "Règle {1} : {3} éléments, {4} autorisés",
  "ai.check.rule.clearance": "Règle {1} : distance {3} m, au moins {4} m requis",
  "ai.check.rule.unsupported": "La règle {1} n'a pas pu être vérifiée : cette catégorie n'est pas prise en charge",
- "ai.check.din276_bad": "Paramètre {0} : « {1} » n’est pas un groupe de coûts DIN 276 (trois chiffres, de 100 à 899) sur {2} éléments"
+ "ai.check.din276_bad": "Paramètre {0} : « {1} » n’est pas un groupe de coûts DIN 276 (trois chiffres, de 100 à 899) sur {2} éléments",
+ "ai.check.off_level_above": "{0} à {1} m est au niveau ou au-dessus du haut de son niveau {2} ({3} m)",
+ "ai.check.off_level_below": "{0} se trouve {1} m sous son niveau {2}",
+ "ai.check.shaft_cuts_nothing": "La trémie à partir de {0} ne traverse aucune dalle, aucun plafond ni toit",
+ "ai.check.stair_outside_shaft": "L'escalier dépasse de {0} m à l'extérieur de {1}"
 }

@@ -1,0 +1,18 @@
+{
+ "update_check.card.title": "সংস্করণ {v} পাওয়া যাচ্ছে",
+ "update_check.card.nolines": "নতুন কী আছে দেখতে রিলিজ পেজ খুলুন।",
+ "update_check.card.download": "ডাউনলোড",
+ "update_check.card.download.name": "সংস্করণ {v} ডাউনলোড করুন",
+ "update_check.card.download.tip": "ব্রাউজারে রিলিজ পেজ খোলে। এই এডিটর কিছুই ডাউনলোড বা ইনস্টল করে না।",
+ "update_check.card.hide": "লুকান",
+ "update_check.card.hide.name": "সংস্করণ {v}-এর নোটিশ লুকান",
+ "update_check.card.hide.tip": "নতুন সংস্করণ না আসা পর্যন্ত এই নোটিশ লুকায়। সেটিংসে আপডেট যাচাই বন্ধ করতে পারেন।",
+ "update_check.ask.title": "নতুন সংস্করণ যাচাই করবেন?",
+ "update_check.ask.body": "প্রতিবার শুরুতে এডিটর GitHub-কে জিজ্ঞাসা করে, দিনে সর্বোচ্চ একবার, নতুন রিলিজ আছে কি না। অনুরোধে কোনো সংস্করণ, সিস্টেম বা প্রকল্পের তথ্য থাকে না। আপনি হ্যাঁ না বললে কিছুই পাঠানো হয় না। সেটিংসে যেকোনো সময় এটি বদলাতে পারেন।",
+ "update_check.ask.yes": "হ্যাঁ, প্রতিবার শুরুতে যাচাই করুন",
+ "update_check.ask.yes.tip": "এডিটর শুরু হলে GitHub-কে সর্বশেষ রিলিজ সম্পর্কে জিজ্ঞাসা করে (দিনে সর্বোচ্চ একবার)।",
+ "update_check.ask.no": "না, কখনো নয়",
+ "update_check.ask.no.tip": "কখনো সংযোগ করে না। এখনই যাচাই সেটিংসে থাকে।",
+ "update_check.ask.yes.short": "হ্যাঁ",
+ "update_check.ask.no.short": "না"
+}

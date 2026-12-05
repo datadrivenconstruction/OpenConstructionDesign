@@ -1,0 +1,30 @@
+{
+ "ai.card.collapse": "AI সহকারী গুটিয়ে নিন",
+ "ai.card.expand": "AI সহকারী খুলুন",
+ "ai.card.pin": "পাশে স্থির করুন",
+ "ai.card.unpin": "স্থির করা তুলে ড্রয়িংয়ের উপর ভাসান",
+ "ai.card.menu": "কার্ডের অবস্থান",
+ "ai.card.left": "বাঁয়ে সরান",
+ "ai.card.right": "ডানে সরান",
+ "ai.card.reset": "অবস্থান ও আকার রিসেট করুন",
+ "ai.card.pill": "ধাপ {k}/{n} · {name}",
+ "ai.card.pill_wait": "মডেলের অপেক্ষায়",
+ "ai.card.unread": {
+  "one": "# টি নতুন বার্তা",
+  "other": "# টি নতুন বার্তা"
+ },
+ "ai.card.error": "কিছু ব্যর্থ হয়েছে: কী হয়েছে দেখতে AI সহকারী খুলুন",
+ "ai.card.jump": "সর্বশেষে যান",
+ "ai.card.jump_new": {
+  "one": "# টি নতুন",
+  "other": "# টি নতুন"
+ },
+ "ai.card.tag": "এই এলিমেন্টটি দৃশ্যে আনুন",
+ "ai.card.tag_many": "লুকানো এলিমেন্ট: {n}। তালিকা খুলুন",
+ "ai.card.tag_row": "এলিমেন্ট {n}",
+ "ai.card.new": "নতুন কথোপকথন",
+ "ai.card.previous": "আগের কথোপকথন",
+ "ai.card.leave": "এতে চলমান উত্তর থেমে যাবে এবং অপেক্ষমাণ খসড়া বাদ যাবে। কথোপকথনটি থেকে যাবে।",
+ "ai.card.leave_yes": "চালিয়ে যান",
+ "ai.card.leave_no": "এখানেই থাকুন"
+}

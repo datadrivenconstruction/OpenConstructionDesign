@@ -24,5 +24,9 @@
  "ai.check.rule.count": "Panuntunan {1}: {3} elemento, pinapayagan {4}",
  "ai.check.rule.clearance": "Panuntunan {1}: distansya {3} m, kailangan ng hindi bababa sa {4} m",
  "ai.check.rule.unsupported": "Hindi nasuri ang panuntunang {1}: hindi suportado ang kategoryang ito",
- "ai.check.din276_bad": "Parameter {0}: ang \"{1}\" ay hindi cost group ng DIN 276 (tatlong digit, 100 hanggang 899) sa {2} elemento"
+ "ai.check.din276_bad": "Parameter {0}: ang \"{1}\" ay hindi cost group ng DIN 276 (tatlong digit, 100 hanggang 899) sa {2} elemento",
+ "ai.check.off_level_above": "Ang {0} sa {1} m ay nasa o nasa itaas ng tuktok ng antas nito na {2} ({3} m)",
+ "ai.check.off_level_below": "Ang {0} ay {1} m sa ibaba ng antas nito na {2}",
+ "ai.check.shaft_cuts_nothing": "Ang shaft mula sa {0} ay walang hinihiwang slab, kisame o bubong",
+ "ai.check.stair_outside_shaft": "Ang hagdan ay lumalampas nang {0} m sa labas ng {1}"
 }

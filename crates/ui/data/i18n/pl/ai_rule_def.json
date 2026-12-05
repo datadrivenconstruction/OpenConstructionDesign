@@ -24,5 +24,9 @@
  "ai.check.rule.count": "Reguła {1}: elementów {3}, dozwolone {4}",
  "ai.check.rule.clearance": "Reguła {1}: odległość {3} m, wymagane co najmniej {4} m",
  "ai.check.rule.unsupported": "Nie można sprawdzić reguły {1}: ta kategoria nie jest obsługiwana",
- "ai.check.din276_bad": "Parametr {0}: „{1}” nie jest grupą kosztów DIN 276 (trzy cyfry, od 100 do 899) w {2} elementach"
+ "ai.check.din276_bad": "Parametr {0}: „{1}” nie jest grupą kosztów DIN 276 (trzy cyfry, od 100 do 899) w {2} elementach",
+ "ai.check.off_level_above": "{0} na wysokości {1} m leży na górnej krawędzi swojej kondygnacji {2} ({3} m) lub nad nią",
+ "ai.check.off_level_below": "{0} leży {1} m poniżej swojej kondygnacji {2}",
+ "ai.check.shaft_cuts_nothing": "Szyb od {0} nie przecina żadnego stropu, sufitu ani dachu",
+ "ai.check.stair_outside_shaft": "Schody wystają {0} m poza {1}"
 }

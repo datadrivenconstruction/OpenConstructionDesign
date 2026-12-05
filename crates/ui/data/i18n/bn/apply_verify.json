@@ -12,5 +12,6 @@
  "apply_verify.kind.created": "তৈরি",
  "apply_verify.kind.changed": "বদলানো",
  "apply_verify.kind.deleted": "মোছা",
- "apply_verify.card.type_row": "টাইপ {type} · {n}টি উপাদান পরিবর্তন নেবে"
+ "apply_verify.card.type_row": "টাইপ {type} · {n}টি উপাদান পরিবর্তন নেবে",
+ "apply_verify.diff.beyond": "খসড়ার প্রথম {n}টি সারির পরের একটি পরিবর্তন যা প্রয়োগ হয়েছে তার থেকে আলাদা।"
 }

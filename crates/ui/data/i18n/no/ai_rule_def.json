@@ -24,5 +24,9 @@
  "ai.check.rule.count": "Regel {1}: {3} elementer, tillatt {4}",
  "ai.check.rule.clearance": "Regel {1}: avstand {3} m, minst {4} m kreves",
  "ai.check.rule.unsupported": "Regel {1} kunne ikke kontrolleres: kategorien støttes ikke",
- "ai.check.din276_bad": "Parameter {0}: «{1}» er ikke en DIN 276-kostnadsgruppe (tre sifre, 100 til 899) på {2} elementer"
+ "ai.check.din276_bad": "Parameter {0}: «{1}» er ikke en DIN 276-kostnadsgruppe (tre sifre, 100 til 899) på {2} elementer",
+ "ai.check.off_level_above": "{0} på {1} m ligger på eller over overkanten av sin etasje {2} ({3} m)",
+ "ai.check.off_level_below": "{0} ligger {1} m under sin etasje {2}",
+ "ai.check.shaft_cuts_nothing": "Sjakten fra {0} skjærer ingen etasjeskiller, himling eller tak",
+ "ai.check.stair_outside_shaft": "Trappen stikker {0} m utenfor {1}"
 }
