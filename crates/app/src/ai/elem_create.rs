@@ -119,10 +119,6 @@ pub fn create(c: &mut Core, a: &J, table: &'static str, cx: &CallCx<'_>) -> Resu
     let mut items = vec![];
     for raw in list {
         let J::Object(mut o) = type_alias(raw) else { return Err("an item must be an object".into()) };
-        // the call's level holds for items that name none, as for walls and slabs
-        if o.get("level").map_or(true, J::is_null) && !a["level"].is_null() {
-            o.insert("level".into(), a["level"].clone());
-        }
         let j = J::Object(o.clone());
         o.insert("level".into(), json!(level_of(c, &j, "level", call_level)?));
         if !j["top_level"].is_null() {
