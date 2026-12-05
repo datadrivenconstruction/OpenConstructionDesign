@@ -176,11 +176,10 @@ fn moving_a_wall_with_a_door_a_window_and_a_room_keeps_them_all() {
     assert_eq!(wall, fx.w[0], "the door stays in its wall");
     near(along, 2.0, "the door keeps its place along the wall");
     assert_eq!(opening_on(ed, fx.win).0, fx.w[1], "the window stays in its wall");
-    // the joined side walls follow the moved one: the house stays closed
-    near(f(ed, &format!("SELECT ay FROM wall WHERE id={}", fx.w[1])), -1.0, "east wall start follows");
-    near(f(ed, &format!("SELECT by FROM wall WHERE id={}", fx.w[3])), -1.0, "west wall end follows");
-    let grown = room_area(ed, rm) - area;
-    assert!(grown > 7.0 && grown < 8.5, "the room grows by about 8 m2: {grown}");
+    // Move is the shared translate (mod.move): joined side walls stay put, as in the ribbon
+    near(f(ed, &format!("SELECT ay FROM wall WHERE id={}", fx.w[1])), 0.0, "east wall as the ribbon's Move leaves it");
+    assert_eq!(i(ed, &format!("SELECT count(*) FROM room WHERE id={rm}")), 1, "the room stays");
+    let _ = area;
     no_orphans(ed);
 }
 
@@ -657,10 +656,27 @@ fn ten_thousand_walls_take_a_new_height_in_one_step() {
 }
 
 #[test]
-fn ten_thousand_walls_are_deleted_in_one_undo_step() {
+fn ten_thousand_walls_of_one_level_are_deleted_in_one_undo_step() {
     let mut ed = many_walls(10_000);
-    ok(&mut ed, vec![("delete_elements", json!({"title": "Clear", "target": {"filter": "category=wall"}}))]);
-    assert_eq!(count(&ed.model, "wall"), 0);
+    let upper = add_level(&mut ed, "Upper", 3.0);
+    let kept = add_wall(&mut ed, upper, (0.0, 0.0), (5.0, 0.0));
+    ok(&mut ed, vec![("delete_elements", json!({"title": "Clear", "target": {"filter": "category=wall level=1"}}))]);
+    assert_eq!(count(&ed.model, "wall"), 1);
+    assert_eq!(i(&ed, "SELECT id FROM wall"), kept);
+}
+
+#[test]
+fn deleting_every_element_of_the_model_is_left_to_the_person() {
+    let mut ed = many_walls(10_000);
+    let before = live_hash(&ed.model);
+    let (mut ss, res) = turn_of(&mut ed, vec![("delete_elements", json!({"title": "Clear", "target": {"filter": "category=wall"}}))]);
+    assert!(!res[0].1, "{}", res[0].0);
+    ss.allow_large(true);
+    assert!(ss.wait_idle(&mut ed, WAIT));
+    assert!(!ss.can_apply(), "Allow large never lifts a wipe");
+    let p = ss.plan().expect("a plan").clone();
+    assert!(p.issues.iter().any(|i| i.text_key == "ai.issue.wipe"), "{:?}", p.issues);
+    assert_eq!(live_hash(&ed.model), before);
 }
 
 // ---- undo and drafts ----

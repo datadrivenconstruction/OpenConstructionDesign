@@ -380,6 +380,9 @@ pub fn move_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Strin
     if by.0.hypot(by.1).hypot(by.2) < 1e-9 {
         return Err(bad("by", "a move by zero changes nothing"));
     }
+    if by.0.hypot(by.1).hypot(by.2) > crate::units::MAX_LEN {
+        return Err(bad("by", &format!("a move further than {} m is refused, as typed in a move", crate::units::MAX_LEN)));
+    }
     add(c, a, cx, ModifyAct::Move { by })
 }
 
@@ -400,6 +403,9 @@ pub fn copy_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Strin
         };
         if p.0.hypot(p.1).hypot(p.2) < 1e-9 {
             return Err(bad(&format!("offsets[{i}]"), "a copy in place would overlap"));
+        }
+        if p.0.hypot(p.1).hypot(p.2) > crate::units::MAX_LEN {
+            return Err(bad(&format!("offsets[{i}]"), &format!("a copy further than {} m away is refused", crate::units::MAX_LEN)));
         }
         by.push(p);
     }

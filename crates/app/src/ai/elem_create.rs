@@ -288,14 +288,14 @@ fn rebar_set(m: &Model, o: &J) -> Result<RebarSetSpec, Error> {
         },
         w => return Err(unknown("layout", w, "long, stirrup, area, free")),
     };
-    let mark = Some(text_field(o, "mark")).filter(|t| !t.is_empty());
+    let mark = Some(text_field(o, "mark").map_err(Error::Invalid)?).filter(|t| !t.is_empty());
     Ok(RebarSetSpec { host_kind: host_kind.to_string(), host, rtype, layout, mark })
 }
 
 fn anno(o: &J) -> Result<AnnoShape, Error> {
     let outline = |k: &str| ring(&o[k], k).map_err(Error::Invalid);
     Ok(match word(o, "kind", "text")? {
-        "text" => AnnoShape::Text(TextNote::new(p2(&o["at"], "at").map_err(Error::Invalid)?, &text_field(o, "text"))),
+        "text" => AnnoShape::Text(TextNote::new(p2(&o["at"], "at").map_err(Error::Invalid)?, &super::fmt::text(o["text"].as_str().unwrap_or_default()))),
         "line" => AnnoShape::Line { pts: outline("points")?, closed: o["closed"].as_bool().unwrap_or(false) },
         "region" => {
             let mut all = vec![outline("ring")?];
@@ -315,7 +315,7 @@ fn anno(o: &J) -> Result<AnnoShape, Error> {
             };
             AnnoShape::Region { rings: all, fill, boundary: o["boundary"].as_bool().unwrap_or(true) }
         }
-        "cloud" => AnnoShape::Cloud { ring: outline("ring")?, mark: text_field(o, "mark") },
+        "cloud" => AnnoShape::Cloud { ring: outline("ring")?, mark: text_field(o, "mark").map_err(Error::Invalid)? },
         w => return Err(unknown("kind", w, "text, line, region, cloud")),
     })
 }
@@ -501,11 +501,11 @@ fn place(m: &mut Model, table: &str, o: &J) -> Result<i64, Error> {
                 zjust: Just::Center,
             })
         }
-        "ref_plane" => m.add_ref_plane(&text_field(o, "name"), at2("a")?, at2("b")?),
+        "ref_plane" => m.add_ref_plane(&text_field(o, "name").map_err(Error::Invalid)?, at2("a")?, at2("b")?),
         "room_sep" => m.add_room_sep(&SepSpec { level, a: at2("a")?, b: at2("b")? }),
         "zone" => {
             let rooms = o["rooms"].as_array().map(|v| v.iter().filter_map(J::as_i64).collect()).unwrap_or_default();
-            m.add_zone(&ZoneSpec { name: text_field(o, "name"), rooms })
+            m.add_zone(&ZoneSpec { name: text_field(o, "name").map_err(Error::Invalid)?, rooms })
         }
         "rebar_set" => {
             let s = rebar_set(m, o)?;
