@@ -1,0 +1,21 @@
+{
+ "ux_library.from_file": "Aus Datei laden…",
+ "ux_library.from_file_tip": "Familiendatei (.fam, .ddcf) öffnen, prüfen und zu „Meine Bibliothek“ hinzufügen",
+ "ux_library.from_file_off": "Hier gibt es keinen Bibliotheksordner: Familiendateien lassen sich in der Desktop-App laden",
+ "ux_library.file_filter": "Familiendateien",
+ "ux_library.file_title": "Familiendatei laden",
+ "ux_library.preview": "Vorschau von {file} — Familien: {n}",
+ "ux_library.add": "Zu „Meine Bibliothek“ hinzufügen",
+ "ux_library.add_tip": "Speichert die geprüften Familien in Ihrem Bibliotheksordner; das Projekt bleibt unverändert",
+ "ux_library.cancel": "Abbrechen",
+ "ux_library.cancel_tip": "Vorschau schließen; nichts wird hinzugefügt",
+ "ux_library.added": "Zu „Meine Bibliothek“ hinzugefügt ({n}): {names}",
+ "ux_library.stepped_aside": "Das Bibliotheksfenster ist ausgeblendet, damit der Klick auf dem Plan landet; mit dem Bibliotheksbefehl öffnen Sie es wieder.",
+ "ux_library.err.read": "{file} kann nicht gelesen werden: {why}. Nichts wurde hinzugefügt.",
+ "ux_library.err.too_big": "{file} ist größer als {mb} MB und daher keine Familiendatei. Nichts wurde hinzugefügt.",
+ "ux_library.err.empty": "{file} enthält keine Familie (keine Zeile, die mit „family“ beginnt). Nichts wurde hinzugefügt.",
+ "ux_library.err.bad": "{file} ist keine gültige Familie: {why}. Nichts wurde hinzugefügt.",
+ "ux_library.err.exists": "„Meine Bibliothek“ enthält bereits eine Familie namens {name}. Benennen Sie sie zuerst in der Datei um. Nichts wurde hinzugefügt.",
+ "ux_library.err.write": "In den Bibliotheksordner kann nicht geschrieben werden: {why}. Nichts wurde hinzugefügt.",
+ "ux_library.ai_use_family": "Es gibt keine Familie „{want}“; verwenden Sie {label} aus der Bibliothek (Familie „{name}“)."
+}

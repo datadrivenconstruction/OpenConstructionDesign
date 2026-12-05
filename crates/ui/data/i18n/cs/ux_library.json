@@ -1,0 +1,21 @@
+{
+ "ux_library.from_file": "Načíst ze souboru…",
+ "ux_library.from_file_tip": "Otevřít soubor rodiny (.fam, .ddcf), zkontrolovat jej a přidat do Mé knihovny",
+ "ux_library.from_file_off": "Zde není složka knihovny: soubory rodin se načítají v desktopové aplikaci",
+ "ux_library.file_filter": "Soubory rodin",
+ "ux_library.file_title": "Načíst soubor rodiny",
+ "ux_library.preview": "Náhled {file} — rodiny: {n}",
+ "ux_library.add": "Přidat do Mé knihovny",
+ "ux_library.add_tip": "Uloží zkontrolované rodiny do složky knihovny; projekt se nemění",
+ "ux_library.cancel": "Zrušit",
+ "ux_library.cancel_tip": "Zavřít náhled; nic se nepřidá",
+ "ux_library.added": "Přidáno do Mé knihovny ({n}): {names}",
+ "ux_library.stepped_aside": "Okno knihovny je skryté, aby kliknutí dopadlo na půdorys; znovu je otevřete příkazem knihovny.",
+ "ux_library.err.read": "Soubor {file} nelze přečíst: {why}. Nic nebylo přidáno.",
+ "ux_library.err.too_big": "{file} je větší než {mb} MB, takže to není soubor rodiny. Nic nebylo přidáno.",
+ "ux_library.err.empty": "{file} neobsahuje žádnou rodinu (žádný řádek nezačíná „family“). Nic nebylo přidáno.",
+ "ux_library.err.bad": "{file} není platná rodina: {why}. Nic nebylo přidáno.",
+ "ux_library.err.exists": "Má knihovna už obsahuje rodinu s názvem {name}. Nejprve ji v souboru přejmenujte. Nic nebylo přidáno.",
+ "ux_library.err.write": "Do složky knihovny nelze zapisovat: {why}. Nic nebylo přidáno.",
+ "ux_library.ai_use_family": "Rodina „{want}“ neexistuje; použijte {label} z knihovny (rodina „{name}“)."
+}
