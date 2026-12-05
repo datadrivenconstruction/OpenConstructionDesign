@@ -105,11 +105,11 @@ fn a_run_refuses_a_name_or_type_with_the_tool_that_does_the_job() {
         {"system": "mep_system:1", "dn": 25, "material": "Steel", "points": [[0, 0, 1], [3, 0, 1]]}]}));
     assert!(!o.is_error, "{}", o.text);
     let run = json_of(&o)["created"][0].as_str().unwrap().to_string();
-    let o = r.call("elem_set", &json!({"ref": run, "name": "US_Size", "value": "1in"}));
+    let o = r.call("elem_set", &json!({"title": "t", "ref": run, "name": "US_Size", "value": "1in"}));
     assert!(o.is_error && o.text.contains("dn for a pipe"), "{}", o.text);
-    let o = r.call("elem_set", &json!({"ref": run, "name": "mark", "value": "P1"}));
+    let o = r.call("elem_set", &json!({"title": "t", "ref": run, "name": "mark", "value": "P1"}));
     assert!(o.is_error && o.text.contains("known by its system"), "{}", o.text);
-    let o = r.call("elem_set_type", &json!({"ref": run, "type": "Steel 25"}));
+    let o = r.call("elem_set_type", &json!({"title": "t", "ref": run, "type": "Steel 25"}));
     assert!(o.is_error && o.text.contains("has no types: a run has no type or size name"), "{}", o.text);
 }
 
