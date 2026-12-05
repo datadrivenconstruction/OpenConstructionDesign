@@ -14,5 +14,18 @@
  "cls.bsdd.clear": "bSDD-osztályok eltávolítása",
  "cls.bsdd.online_failed": "Az online keresés sikertelen ({e}). A mellékelt osztályok láthatók.",
  "api.cmd.bsdd_search": "bSDD-osztályok keresése",
- "api.cmd.bsdd_assign": "bSDD-osztály hozzárendelése elemekhez"
+ "api.cmd.bsdd_assign": "bSDD-osztály hozzárendelése elemekhez",
+ "cls.bsdd.searching": "Keresés online...",
+ "cls.bsdd.err.empty_query": "Írjon be egy keresőszót, például fal, ajtó vagy tűz.",
+ "cls.bsdd.err.unknown_dictionary": "Nincs {what} nevű mellékelt szótár. Válasszon az alábbiak közül: {list}. Az online keresés többet talál.",
+ "cls.bsdd.err.no_target": "Először jelöljön ki elemeket.",
+ "cls.bsdd.err.too_many": "{n} elem egyszerre túl sok; egyszerre legfeljebb {max}.",
+ "cls.bsdd.err.unknown_element": "Nincs {what} elem. Jelölje ki újra.",
+ "cls.bsdd.err.unknown_uri": "Egy bSDD-osztálynak sincs {what} címe. Keressen egy osztályt, és válassza ki a listából.",
+ "cls.bsdd.err.unknown_property": "A(z) {class} osztálynak nincs {what} tulajdonsága. Használja valamelyiket: {list}.",
+ "cls.bsdd.err.bad_property": "A(z) {what} nem Set.Név alakban van írva, például Pset_WallCommon.FireRating.",
+ "cls.bsdd.err.bad_value_bool": "A(z) {what} értéke true vagy false lehet, nem {value}.",
+ "cls.bsdd.err.bad_value_number": "A(z) {what} értéke szám lehet, nem {value}.",
+ "cls.bsdd.err.nothing_to_clear": "A kijelölt elemek egyikének sincs bSDD-osztálya.",
+ "cls.bsdd.err.write_failed": "Az osztályt nem sikerült menteni ({e}). Nem változott semmi."
 }

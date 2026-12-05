@@ -14,5 +14,18 @@
  "cls.bsdd.clear": "Remove bSDD classes",
  "cls.bsdd.online_failed": "Online lookup failed ({e}). Showing the bundled classes.",
  "api.cmd.bsdd_search": "Search bSDD classes",
- "api.cmd.bsdd_assign": "Assign a bSDD class to elements"
+ "api.cmd.bsdd_assign": "Assign a bSDD class to elements",
+ "cls.bsdd.searching": "Searching online...",
+ "cls.bsdd.err.empty_query": "Type a word to search for, such as wall, door or fire.",
+ "cls.bsdd.err.unknown_dictionary": "There is no bundled dictionary {what}. Choose one of: {list}. The online lookup reaches more.",
+ "cls.bsdd.err.no_target": "Select the elements first.",
+ "cls.bsdd.err.too_many": "{n} elements at once is too many; at most {max} at a time.",
+ "cls.bsdd.err.unknown_element": "There is no element {what}. Select it again.",
+ "cls.bsdd.err.unknown_uri": "No bSDD class has the address {what}. Search for a class and pick one from the list.",
+ "cls.bsdd.err.unknown_property": "Class {class} has no property {what}. Use one of: {list}.",
+ "cls.bsdd.err.bad_property": "{what} is not written as Set.Name, such as Pset_WallCommon.FireRating.",
+ "cls.bsdd.err.bad_value_bool": "{what} needs true or false, not {value}.",
+ "cls.bsdd.err.bad_value_number": "{what} needs a number, not {value}.",
+ "cls.bsdd.err.nothing_to_clear": "None of the selected elements has a bSDD class.",
+ "cls.bsdd.err.write_failed": "The class could not be saved ({e}). Nothing was changed."
 }

@@ -14,5 +14,18 @@
  "cls.bsdd.clear": "Eliminare clase bSDD",
  "cls.bsdd.online_failed": "Căutarea online a eșuat ({e}). Sunt afișate clasele incluse.",
  "api.cmd.bsdd_search": "Căutare clase bSDD",
- "api.cmd.bsdd_assign": "Atribuire clasă bSDD elementelor"
+ "api.cmd.bsdd_assign": "Atribuire clasă bSDD elementelor",
+ "cls.bsdd.searching": "Se caută online...",
+ "cls.bsdd.err.empty_query": "Introduceți un cuvânt de căutat, de exemplu perete, ușă sau foc.",
+ "cls.bsdd.err.unknown_dictionary": "Nu există un dicționar inclus numit {what}. Alegeți unul dintre: {list}. Căutarea online găsește mai multe.",
+ "cls.bsdd.err.no_target": "Selectați mai întâi elementele.",
+ "cls.bsdd.err.too_many": "{n} elemente deodată sunt prea multe; cel mult {max} odată.",
+ "cls.bsdd.err.unknown_element": "Nu există elementul {what}. Selectați-l din nou.",
+ "cls.bsdd.err.unknown_uri": "Nicio clasă bSDD nu are adresa {what}. Căutați o clasă și alegeți-o din listă.",
+ "cls.bsdd.err.unknown_property": "Clasa {class} nu are proprietatea {what}. Folosiți una dintre: {list}.",
+ "cls.bsdd.err.bad_property": "{what} nu este scris ca Set.Nume, de exemplu Pset_WallCommon.FireRating.",
+ "cls.bsdd.err.bad_value_bool": "{what} cere true sau false, nu {value}.",
+ "cls.bsdd.err.bad_value_number": "{what} cere un număr, nu {value}.",
+ "cls.bsdd.err.nothing_to_clear": "Niciunul dintre elementele selectate nu are o clasă bSDD.",
+ "cls.bsdd.err.write_failed": "Clasa nu a putut fi salvată ({e}). Nu s-a modificat nimic."
 }

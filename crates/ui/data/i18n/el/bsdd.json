@@ -14,5 +14,18 @@
  "cls.bsdd.clear": "Αφαίρεση κλάσεων bSDD",
  "cls.bsdd.online_failed": "Η αναζήτηση online απέτυχε ({e}). Εμφανίζονται οι ενσωματωμένες κλάσεις.",
  "api.cmd.bsdd_search": "Αναζήτηση κλάσεων bSDD",
- "api.cmd.bsdd_assign": "Αντιστοίχιση κλάσης bSDD σε στοιχεία"
+ "api.cmd.bsdd_assign": "Αντιστοίχιση κλάσης bSDD σε στοιχεία",
+ "cls.bsdd.searching": "Αναζήτηση online...",
+ "cls.bsdd.err.empty_query": "Πληκτρολογήστε μια λέξη για αναζήτηση, π.χ. τοίχος, πόρτα ή φωτιά.",
+ "cls.bsdd.err.unknown_dictionary": "Δεν υπάρχει ενσωματωμένο λεξικό {what}. Επιλέξτε ένα από: {list}. Η αναζήτηση online βρίσκει περισσότερα.",
+ "cls.bsdd.err.no_target": "Επιλέξτε πρώτα στοιχεία.",
+ "cls.bsdd.err.too_many": "Τα {n} στοιχεία μαζί είναι πάρα πολλά· το πολύ {max} τη φορά.",
+ "cls.bsdd.err.unknown_element": "Δεν υπάρχει στοιχείο {what}. Επιλέξτε το ξανά.",
+ "cls.bsdd.err.unknown_uri": "Καμία κλάση bSDD δεν έχει τη διεύθυνση {what}. Αναζητήστε μια κλάση και επιλέξτε την από τη λίστα.",
+ "cls.bsdd.err.unknown_property": "Η κλάση {class} δεν έχει ιδιότητα {what}. Χρησιμοποιήστε μία από: {list}.",
+ "cls.bsdd.err.bad_property": "Το {what} δεν είναι γραμμένο ως Set.Όνομα, π.χ. Pset_WallCommon.FireRating.",
+ "cls.bsdd.err.bad_value_bool": "Το {what} χρειάζεται true ή false, όχι {value}.",
+ "cls.bsdd.err.bad_value_number": "Το {what} χρειάζεται αριθμό, όχι {value}.",
+ "cls.bsdd.err.nothing_to_clear": "Κανένα από τα επιλεγμένα στοιχεία δεν έχει κλάση bSDD.",
+ "cls.bsdd.err.write_failed": "Η κλάση δεν μπόρεσε να αποθηκευτεί ({e}). Δεν άλλαξε τίποτα."
 }

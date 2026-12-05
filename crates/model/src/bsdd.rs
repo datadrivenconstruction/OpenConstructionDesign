@@ -233,6 +233,22 @@ pub struct Refusal {
     pub code: &'static str,
     pub message: String,
     pub hint: String,
+    /// The values the worded text of a screen needs, by placeholder name.
+    pub args: Vec<(&'static str, String)>,
+}
+
+impl Refusal {
+    /// The i18n key of the worded text for a screen: `cls.bsdd.err.<code>`, with the kind of
+    /// value for a refused property value.
+    pub fn key(&self) -> String {
+        let kind = self.args.iter().find(|a| a.0 == "kind").map(|a| format!("_{}", a.1));
+        format!("cls.bsdd.err.{}{}", self.code, kind.unwrap_or_default())
+    }
+
+    fn with(mut self, k: &'static str, v: impl Into<String>) -> Self {
+        self.args.push((k, v.into()));
+        self
+    }
 }
 
 impl fmt::Display for Refusal {
@@ -244,13 +260,19 @@ impl fmt::Display for Refusal {
 impl std::error::Error for Refusal {}
 
 fn refuse(code: &'static str, message: impl Into<String>, hint: impl Into<String>) -> Refusal {
-    Refusal { code, message: message.into(), hint: hint.into() }
+    Refusal { code, message: message.into(), hint: hint.into(), args: vec![] }
 }
 
 /// The one entry point: online lookup as the setting and the installed source give it.
 pub fn run(model: &mut Model, op: Op) -> Result<Out, Refusal> {
     let on = online_enabled().then(|| PROVIDER.get().map(|b| b.as_ref())).flatten();
     run_with(model, op, on)
+}
+
+/// A search with the online lookup on or off, for a worker thread: it needs no model.
+pub fn find(text: &str, dictionary: Option<&str>, limit: usize, online: bool) -> Result<Out, Refusal> {
+    let on = online.then(|| PROVIDER.get().map(|b| b.as_ref())).flatten();
+    search(text, dictionary, limit, on)
 }
 
 /// [`run`] with the online source given (tests pass a mock; `None` is offline).
@@ -320,7 +342,9 @@ fn search(text: &str, dictionary: Option<&str>, limit: usize, online: Option<&dy
                     "unknown_dictionary",
                     format!("no bundled dictionary '{d}'"),
                     format!("use one of: {}; the online lookup in Settings reaches more", names()),
-                ))
+                )
+                .with("what", d)
+                .with("list", names()))
             }
         },
     };
@@ -396,11 +420,14 @@ fn exists(model: &Model, targets: &[(String, i64)]) -> Result<(), Refusal> {
         return Err(refuse("no_target", "no element is selected", "name the elements, such as wall:5"));
     }
     if targets.len() > TARGETS_MAX {
-        return Err(refuse("too_many", format!("{} elements at once", targets.len()), format!("at most {TARGETS_MAX} per call")));
+        return Err(refuse("too_many", format!("{} elements at once", targets.len()), format!("at most {TARGETS_MAX} per call"))
+            .with("n", targets.len().to_string())
+            .with("max", TARGETS_MAX.to_string()));
     }
     for (k, id) in targets {
         if !matches!(model.category_of(k, *id), Ok(Some(_))) {
-            return Err(refuse("unknown_element", format!("there is no element {k}:{id}"), "list elements first and pass a reference such as wall:5"));
+            return Err(refuse("unknown_element", format!("there is no element {k}:{id}"), "list elements first and pass a reference such as wall:5")
+                .with("what", format!("{k}:{id}")));
         }
     }
     Ok(())
@@ -457,7 +484,10 @@ fn value_of(p: &PropDef, raw: &str) -> Result<Value, Refusal> {
         Kind::Bool => match t.to_lowercase().as_str() {
             "true" | "yes" | "1" => Ok(Value::Integer(1)),
             "false" | "no" | "0" => Ok(Value::Integer(0)),
-            _ => Err(refuse("bad_value", format!("{} needs true or false, not '{t}'", p.key()), "write true or false")),
+            _ => Err(refuse("bad_value", format!("{} needs true or false, not '{t}'", p.key()), "write true or false")
+                .with("kind", "bool")
+                .with("what", p.key())
+                .with("value", t)),
         },
         Kind::Number => t
             .replace(',', ".")
@@ -465,7 +495,12 @@ fn value_of(p: &PropDef, raw: &str) -> Result<Value, Refusal> {
             .ok()
             .filter(|x| x.is_finite())
             .map(Value::Real)
-            .ok_or_else(|| refuse("bad_value", format!("{} needs a number, not '{t}'", p.key()), "write a plain number such as 0.35")),
+            .ok_or_else(|| {
+                refuse("bad_value", format!("{} needs a number, not '{t}'", p.key()), "write a plain number such as 0.35")
+                    .with("kind", "number")
+                    .with("what", p.key())
+                    .with("value", t)
+            }),
     }
 }
 
@@ -478,7 +513,7 @@ struct Planned {
 fn plan_assign(model: &Model, targets: &[(String, i64)], uri: &str, props: &BTreeMap<String, String>) -> Result<Planned, Refusal> {
     exists(model, targets)?;
     let class = class_of(uri).ok_or_else(|| {
-        refuse("unknown_uri", format!("no bSDD class has the uri '{}'", uri.trim()), unknown_uri_hint(uri))
+        refuse("unknown_uri", format!("no bSDD class has the uri '{}'", uri.trim()), unknown_uri_hint(uri)).with("what", uri.trim())
     })?;
     // values first: a bad one refuses the whole call before anything is written
     let mut values: Vec<(String, Value)> = vec![];
@@ -491,10 +526,13 @@ fn plan_assign(model: &Model, targets: &[(String, i64)], uri: &str, props: &BTre
                 "unknown_property",
                 format!("class {} has no property '{k}'", class.code),
                 format!("use one of: {}", known.join(", ")),
-            ));
+            )
+            .with("class", class.code.clone())
+            .with("what", k)
+            .with("list", known.join(", ")));
         }
         if !k.contains('.') || k.starts_with('.') || k.ends_with('.') {
-            return Err(refuse("bad_property", format!("'{k}' is not Set.Name"), "write the property as Set.Name, such as Pset_WallCommon.FireRating"));
+            return Err(refuse("bad_property", format!("'{k}' is not Set.Name"), "write the property as Set.Name, such as Pset_WallCommon.FireRating").with("what", k));
         }
         let v = match def {
             Some(d) => value_of(d, raw)?,
@@ -517,7 +555,7 @@ fn assign(model: &mut Model, targets: &[(String, i64)], uri: &str, props: &BTree
             writes.push(PropWrite { kind, id: *id, key: k, value: Some((v.clone(), "")) });
         }
     }
-    model.set_props(&writes).map_err(|e| refuse("write_failed", e.to_string(), "nothing was changed"))?;
+    model.set_props(&writes).map_err(|e| refuse("write_failed", e.to_string(), "nothing was changed").with("e", e.to_string()))?;
     Ok(Out::Assigned { elements: targets.len(), props: values.len(), class })
 }
 
@@ -547,7 +585,7 @@ fn plan_clear(model: &Model, targets: &[(String, i64)], dictionary: Option<&str>
 fn clear(model: &mut Model, targets: &[(String, i64)], dictionary: Option<&str>) -> Result<Out, Refusal> {
     let (drop, touched) = plan_clear(model, targets, dictionary)?;
     let writes: Vec<PropWrite<'_>> = drop.iter().map(|(k, id, key)| PropWrite { kind: k, id: *id, key, value: None }).collect();
-    model.set_props(&writes).map_err(|e| refuse("write_failed", e.to_string(), "nothing was changed"))?;
+    model.set_props(&writes).map_err(|e| refuse("write_failed", e.to_string(), "nothing was changed").with("e", e.to_string()))?;
     Ok(Out::Cleared { elements: touched })
 }
 

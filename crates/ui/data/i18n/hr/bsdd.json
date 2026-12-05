@@ -14,5 +14,18 @@
  "cls.bsdd.clear": "Ukloni bSDD klase",
  "cls.bsdd.online_failed": "Pretraga na mreži nije uspjela ({e}). Prikazane su ugrađene klase.",
  "api.cmd.bsdd_search": "Traži bSDD klase",
- "api.cmd.bsdd_assign": "Dodijeli bSDD klasu elementima"
+ "api.cmd.bsdd_assign": "Dodijeli bSDD klasu elementima",
+ "cls.bsdd.searching": "Pretraga na mreži...",
+ "cls.bsdd.err.empty_query": "Upišite riječ za pretragu, na primjer zid, vrata ili požar.",
+ "cls.bsdd.err.unknown_dictionary": "Ne postoji ugrađeni rječnik {what}. Odaberite jedan od: {list}. Pretraga na mreži nalazi više.",
+ "cls.bsdd.err.no_target": "Prvo odaberite elemente.",
+ "cls.bsdd.err.too_many": "{n} elemenata odjednom je previše; najviše {max} odjednom.",
+ "cls.bsdd.err.unknown_element": "Ne postoji element {what}. Odaberite ga ponovno.",
+ "cls.bsdd.err.unknown_uri": "Nijedna bSDD klasa nema adresu {what}. Potražite klasu i odaberite je s popisa.",
+ "cls.bsdd.err.unknown_property": "Klasa {class} nema svojstvo {what}. Upotrijebite jedno od: {list}.",
+ "cls.bsdd.err.bad_property": "{what} nije zapisano kao Set.Naziv, na primjer Pset_WallCommon.FireRating.",
+ "cls.bsdd.err.bad_value_bool": "{what} traži true ili false, a ne {value}.",
+ "cls.bsdd.err.bad_value_number": "{what} traži broj, a ne {value}.",
+ "cls.bsdd.err.nothing_to_clear": "Nijedan od odabranih elemenata nema bSDD klasu.",
+ "cls.bsdd.err.write_failed": "Klasu nije bilo moguće spremiti ({e}). Ništa nije promijenjeno."
 }

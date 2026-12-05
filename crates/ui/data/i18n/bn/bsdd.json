@@ -14,5 +14,18 @@
  "cls.bsdd.clear": "bSDD ক্লাস সরান",
  "cls.bsdd.online_failed": "অনলাইন অনুসন্ধান ব্যর্থ হয়েছে ({e})। সঙ্গে আসা ক্লাস দেখানো হচ্ছে।",
  "api.cmd.bsdd_search": "bSDD ক্লাস খুঁজুন",
- "api.cmd.bsdd_assign": "উপাদানে bSDD ক্লাস নির্ধারণ করুন"
+ "api.cmd.bsdd_assign": "উপাদানে bSDD ক্লাস নির্ধারণ করুন",
+ "cls.bsdd.searching": "অনলাইনে খোঁজা হচ্ছে...",
+ "cls.bsdd.err.empty_query": "খোঁজার জন্য একটি শব্দ লিখুন, যেমন দেয়াল, দরজা বা আগুন।",
+ "cls.bsdd.err.unknown_dictionary": "{what} নামে কোনো সঙ্গে আসা অভিধান নেই। এগুলোর একটি বেছে নিন: {list}। অনলাইনে খুঁজলে আরও মেলে।",
+ "cls.bsdd.err.no_target": "আগে উপাদান নির্বাচন করুন।",
+ "cls.bsdd.err.too_many": "একসঙ্গে {n}টি উপাদান অনেক বেশি; একবারে সর্বোচ্চ {max}টি।",
+ "cls.bsdd.err.unknown_element": "{what} নামে কোনো উপাদান নেই। আবার নির্বাচন করুন।",
+ "cls.bsdd.err.unknown_uri": "কোনো bSDD ক্লাসের ঠিকানা {what} নয়। একটি ক্লাস খুঁজে তালিকা থেকে বেছে নিন।",
+ "cls.bsdd.err.unknown_property": "ক্লাস {class}-এ {what} বৈশিষ্ট্য নেই। এগুলোর একটি ব্যবহার করুন: {list}।",
+ "cls.bsdd.err.bad_property": "{what} Set.Name আকারে লেখা নয়, যেমন Pset_WallCommon.FireRating।",
+ "cls.bsdd.err.bad_value_bool": "{what}-এর জন্য {value} নয়, true বা false দরকার।",
+ "cls.bsdd.err.bad_value_number": "{what}-এর জন্য {value} নয়, একটি সংখ্যা দরকার।",
+ "cls.bsdd.err.nothing_to_clear": "নির্বাচিত উপাদানগুলোর কোনোটিরই bSDD ক্লাস নেই।",
+ "cls.bsdd.err.write_failed": "ক্লাসটি সংরক্ষণ করা যায়নি ({e})। কিছুই বদলায়নি।"
 }

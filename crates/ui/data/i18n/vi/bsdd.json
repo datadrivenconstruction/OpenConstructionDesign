@@ -14,5 +14,18 @@
  "cls.bsdd.clear": "Gỡ lớp bSDD",
  "cls.bsdd.online_failed": "Tìm kiếm trực tuyến thất bại ({e}). Đang hiển thị các lớp đi kèm.",
  "api.cmd.bsdd_search": "Tìm lớp bSDD",
- "api.cmd.bsdd_assign": "Gán lớp bSDD cho phần tử"
+ "api.cmd.bsdd_assign": "Gán lớp bSDD cho phần tử",
+ "cls.bsdd.searching": "Đang tìm trực tuyến...",
+ "cls.bsdd.err.empty_query": "Nhập từ cần tìm, ví dụ tường, cửa hoặc cháy.",
+ "cls.bsdd.err.unknown_dictionary": "Không có từ điển đi kèm tên {what}. Hãy chọn một trong: {list}. Tìm trực tuyến cho nhiều kết quả hơn.",
+ "cls.bsdd.err.no_target": "Hãy chọn phần tử trước.",
+ "cls.bsdd.err.too_many": "{n} phần tử cùng lúc là quá nhiều; tối đa {max} mỗi lần.",
+ "cls.bsdd.err.unknown_element": "Không có phần tử {what}. Hãy chọn lại.",
+ "cls.bsdd.err.unknown_uri": "Không lớp bSDD nào có địa chỉ {what}. Hãy tìm một lớp và chọn từ danh sách.",
+ "cls.bsdd.err.unknown_property": "Lớp {class} không có thuộc tính {what}. Hãy dùng một trong: {list}.",
+ "cls.bsdd.err.bad_property": "{what} không được viết dạng Set.Name, ví dụ Pset_WallCommon.FireRating.",
+ "cls.bsdd.err.bad_value_bool": "{what} cần true hoặc false, không phải {value}.",
+ "cls.bsdd.err.bad_value_number": "{what} cần một số, không phải {value}.",
+ "cls.bsdd.err.nothing_to_clear": "Không phần tử nào được chọn có lớp bSDD.",
+ "cls.bsdd.err.write_failed": "Không thể lưu lớp ({e}). Không có gì thay đổi."
 }

@@ -14,5 +14,18 @@
  "cls.bsdd.clear": "Odebrat třídy bSDD",
  "cls.bsdd.online_failed": "Hledání online selhalo ({e}). Zobrazeny jsou přibalené třídy.",
  "api.cmd.bsdd_search": "Hledat třídy bSDD",
- "api.cmd.bsdd_assign": "Přiřadit prvkům třídu bSDD"
+ "api.cmd.bsdd_assign": "Přiřadit prvkům třídu bSDD",
+ "cls.bsdd.searching": "Hledání online...",
+ "cls.bsdd.err.empty_query": "Zadejte hledané slovo, například stěna, dveře nebo požár.",
+ "cls.bsdd.err.unknown_dictionary": "Přibalený slovník {what} neexistuje. Vyberte některý z: {list}. Hledání online najde víc.",
+ "cls.bsdd.err.no_target": "Nejprve vyberte prvky.",
+ "cls.bsdd.err.too_many": "{n} prvků najednou je příliš; nejvýše {max} najednou.",
+ "cls.bsdd.err.unknown_element": "Prvek {what} neexistuje. Vyberte jej znovu.",
+ "cls.bsdd.err.unknown_uri": "Žádná třída bSDD nemá adresu {what}. Vyhledejte třídu a vyberte ji ze seznamu.",
+ "cls.bsdd.err.unknown_property": "Třída {class} nemá vlastnost {what}. Použijte jednu z: {list}.",
+ "cls.bsdd.err.bad_property": "{what} není zapsáno jako Set.Název, například Pset_WallCommon.FireRating.",
+ "cls.bsdd.err.bad_value_bool": "{what} vyžaduje true nebo false, ne {value}.",
+ "cls.bsdd.err.bad_value_number": "{what} vyžaduje číslo, ne {value}.",
+ "cls.bsdd.err.nothing_to_clear": "Žádný z vybraných prvků nemá třídu bSDD.",
+ "cls.bsdd.err.write_failed": "Třídu se nepodařilo uložit ({e}). Nic se nezměnilo."
 }

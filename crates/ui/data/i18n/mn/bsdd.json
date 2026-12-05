@@ -14,5 +14,18 @@
  "cls.bsdd.clear": "bSDD ангиудыг хасах",
  "cls.bsdd.online_failed": "Онлайн хайлт амжилтгүй боллоо ({e}). Дагалдах ангиудыг харуулж байна.",
  "api.cmd.bsdd_search": "bSDD ангиудыг хайх",
- "api.cmd.bsdd_assign": "Элементүүдэд bSDD анги оноох"
+ "api.cmd.bsdd_assign": "Элементүүдэд bSDD анги оноох",
+ "cls.bsdd.searching": "Онлайнаар хайж байна...",
+ "cls.bsdd.err.empty_query": "Хайх үгээ бичнэ үү, жишээ нь хана, хаалга эсвэл гал.",
+ "cls.bsdd.err.unknown_dictionary": "{what} нэртэй дагалдах толь бичиг алга. Эдгээрийн аль нэгийг сонгоно уу: {list}. Онлайн хайлт илүү олдог.",
+ "cls.bsdd.err.no_target": "Эхлээд элементүүдийг сонгоно уу.",
+ "cls.bsdd.err.too_many": "Нэг дор {n} элемент хэт их; нэг удаад дээд тал нь {max}.",
+ "cls.bsdd.err.unknown_element": "{what} элемент алга. Дахин сонгоно уу.",
+ "cls.bsdd.err.unknown_uri": "{what} хаягтай bSDD анги алга. Анги хайгаад жагсаалтаас сонгоно уу.",
+ "cls.bsdd.err.unknown_property": "{class} ангид {what} шинж чанар алга. Эдгээрийн аль нэгийг ашиглана уу: {list}.",
+ "cls.bsdd.err.bad_property": "{what} нь Set.Name хэлбэрээр бичигдээгүй байна, жишээ нь Pset_WallCommon.FireRating.",
+ "cls.bsdd.err.bad_value_bool": "{what}-д {value} биш, true эсвэл false хэрэгтэй.",
+ "cls.bsdd.err.bad_value_number": "{what}-д {value} биш, тоо хэрэгтэй.",
+ "cls.bsdd.err.nothing_to_clear": "Сонгосон элементүүдийн аль нь ч bSDD ангигүй байна.",
+ "cls.bsdd.err.write_failed": "Ангийг хадгалж чадсангүй ({e}). Юу ч өөрчлөгдөөгүй."
 }

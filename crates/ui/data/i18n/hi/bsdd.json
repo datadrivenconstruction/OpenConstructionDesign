@@ -14,5 +14,18 @@
  "cls.bsdd.clear": "bSDD क्लास हटाएँ",
  "cls.bsdd.online_failed": "ऑनलाइन खोज विफल रही ({e})। साथ आई क्लास दिखाई जा रही हैं।",
  "api.cmd.bsdd_search": "bSDD क्लास खोजें",
- "api.cmd.bsdd_assign": "तत्वों को bSDD क्लास असाइन करें"
+ "api.cmd.bsdd_assign": "तत्वों को bSDD क्लास असाइन करें",
+ "cls.bsdd.searching": "ऑनलाइन खोज जारी है...",
+ "cls.bsdd.err.empty_query": "खोजने के लिए कोई शब्द लिखें, जैसे दीवार, दरवाज़ा या आग।",
+ "cls.bsdd.err.unknown_dictionary": "{what} नाम का कोई साथ आया शब्दकोश नहीं है। इनमें से चुनें: {list}। ऑनलाइन खोज में और मिलते हैं।",
+ "cls.bsdd.err.no_target": "पहले तत्व चुनें।",
+ "cls.bsdd.err.too_many": "एक साथ {n} तत्व बहुत ज़्यादा हैं; एक बार में अधिकतम {max}।",
+ "cls.bsdd.err.unknown_element": "तत्व {what} मौजूद नहीं है। उसे फिर से चुनें।",
+ "cls.bsdd.err.unknown_uri": "किसी bSDD क्लास का पता {what} नहीं है। क्लास खोजें और सूची से चुनें।",
+ "cls.bsdd.err.unknown_property": "क्लास {class} में गुण {what} नहीं है। इनमें से कोई एक उपयोग करें: {list}।",
+ "cls.bsdd.err.bad_property": "{what} Set.Name रूप में नहीं लिखा गया, जैसे Pset_WallCommon.FireRating।",
+ "cls.bsdd.err.bad_value_bool": "{what} के लिए {value} नहीं, true या false चाहिए।",
+ "cls.bsdd.err.bad_value_number": "{what} के लिए {value} नहीं, संख्या चाहिए।",
+ "cls.bsdd.err.nothing_to_clear": "चुने हुए तत्वों में से किसी की भी bSDD क्लास नहीं है।",
+ "cls.bsdd.err.write_failed": "क्लास सहेजी नहीं जा सकी ({e})। कुछ नहीं बदला।"
 }

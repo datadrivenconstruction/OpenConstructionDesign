@@ -219,3 +219,27 @@ fn the_bundled_cache_is_consistent() {
         }
     }
 }
+
+#[test]
+fn a_refusal_names_a_translatable_key_and_the_values_for_its_text() {
+    let (mut m, a, _) = model_with_walls();
+    let go = |m: &mut Model, uri: &str, p: &[(&str, &str)]| {
+        let props = p.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect();
+        run_with(m, Op::Assign { targets: vec![("wall".into(), a)], uri: uri.into(), props }, None).unwrap_err()
+    };
+    let arg = |e: &Refusal, k: &str| e.args.iter().find(|x| x.0 == k).map(|x| x.1.clone());
+    let e = go(&mut m, "https://example.com/none", &[]);
+    assert_eq!((e.key().as_str(), arg(&e, "what").as_deref()), ("cls.bsdd.err.unknown_uri", Some("https://example.com/none")));
+    let e = go(&mut m, WALL_URI, &[("Pset_WallCommon.LoadBearing", "maybe")]);
+    assert_eq!(e.key(), "cls.bsdd.err.bad_value_bool");
+    assert_eq!((arg(&e, "what").as_deref(), arg(&e, "value").as_deref()), (Some("Pset_WallCommon.LoadBearing"), Some("maybe")));
+    let e = go(&mut m, WALL_URI, &[("Pset_WallCommon.ThermalTransmittance", "warm")]);
+    assert_eq!(e.key(), "cls.bsdd.err.bad_value_number");
+    let e = go(&mut m, WALL_URI, &[("Pset_WallCommon.Colour", "red")]);
+    assert_eq!((e.key().as_str(), arg(&e, "class").as_deref()), ("cls.bsdd.err.unknown_property", Some("IfcWall")));
+    assert!(arg(&e, "list").unwrap().contains("Pset_WallCommon.FireRating"));
+    let e = run_with(&mut m, Op::Search { text: " ".into(), dictionary: None, limit: 5 }, None).unwrap_err();
+    assert_eq!(e.key(), "cls.bsdd.err.empty_query");
+    let e = run_with(&mut m, Op::Search { text: "wall".into(), dictionary: Some("Nonesuch".into()), limit: 5 }, None).unwrap_err();
+    assert_eq!((e.key().as_str(), arg(&e, "what").as_deref()), ("cls.bsdd.err.unknown_dictionary", Some("Nonesuch")));
+}

@@ -14,5 +14,18 @@
  "cls.bsdd.clear": "Ta bort bSDD-klasser",
  "cls.bsdd.online_failed": "Onlinesökningen misslyckades ({e}). De medföljande klasserna visas.",
  "api.cmd.bsdd_search": "Sök bSDD-klasser",
- "api.cmd.bsdd_assign": "Tilldela element en bSDD-klass"
+ "api.cmd.bsdd_assign": "Tilldela element en bSDD-klass",
+ "cls.bsdd.searching": "Söker online...",
+ "cls.bsdd.err.empty_query": "Skriv ett sökord, till exempel vägg, dörr eller brand.",
+ "cls.bsdd.err.unknown_dictionary": "Det finns ingen medföljande ordlista {what}. Välj en av: {list}. Onlinesökningen hittar fler.",
+ "cls.bsdd.err.no_target": "Markera först element.",
+ "cls.bsdd.err.too_many": "{n} element på en gång är för många; högst {max} åt gången.",
+ "cls.bsdd.err.unknown_element": "Det finns inget element {what}. Markera det igen.",
+ "cls.bsdd.err.unknown_uri": "Ingen bSDD-klass har adressen {what}. Sök efter en klass och välj den i listan.",
+ "cls.bsdd.err.unknown_property": "Klassen {class} har ingen egenskap {what}. Använd en av: {list}.",
+ "cls.bsdd.err.bad_property": "{what} är inte skrivet som Set.Namn, till exempel Pset_WallCommon.FireRating.",
+ "cls.bsdd.err.bad_value_bool": "{what} kräver true eller false, inte {value}.",
+ "cls.bsdd.err.bad_value_number": "{what} kräver ett tal, inte {value}.",
+ "cls.bsdd.err.nothing_to_clear": "Inget av de markerade elementen har en bSDD-klass.",
+ "cls.bsdd.err.write_failed": "Klassen kunde inte sparas ({e}). Inget ändrades."
 }

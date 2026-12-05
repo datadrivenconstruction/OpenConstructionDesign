@@ -14,5 +14,18 @@
  "cls.bsdd.clear": "bSDD 클래스 제거",
  "cls.bsdd.online_failed": "온라인 검색에 실패했습니다({e}). 내장된 클래스를 표시합니다.",
  "api.cmd.bsdd_search": "bSDD 클래스 검색",
- "api.cmd.bsdd_assign": "요소에 bSDD 클래스 할당"
+ "api.cmd.bsdd_assign": "요소에 bSDD 클래스 할당",
+ "cls.bsdd.searching": "온라인 검색 중...",
+ "cls.bsdd.err.empty_query": "검색할 단어를 입력하세요. 예: 벽, 문, 화재.",
+ "cls.bsdd.err.unknown_dictionary": "{what} 사전은 내장되어 있지 않습니다. 다음 중에서 선택하세요: {list}. 온라인 검색은 더 많이 찾습니다.",
+ "cls.bsdd.err.no_target": "먼저 요소를 선택하세요.",
+ "cls.bsdd.err.too_many": "한 번에 요소 {n}개는 너무 많습니다. 한 번에 최대 {max}개입니다.",
+ "cls.bsdd.err.unknown_element": "요소 {what}이(가) 없습니다. 다시 선택하세요.",
+ "cls.bsdd.err.unknown_uri": "주소가 {what}인 bSDD 클래스가 없습니다. 클래스를 검색해 목록에서 고르세요.",
+ "cls.bsdd.err.unknown_property": "클래스 {class}에 속성 {what}이(가) 없습니다. 다음 중 하나를 사용하세요: {list}.",
+ "cls.bsdd.err.bad_property": "{what}은(는) Set.Name 형식이 아닙니다. 예: Pset_WallCommon.FireRating.",
+ "cls.bsdd.err.bad_value_bool": "{what}에는 {value}이(가) 아니라 true 또는 false가 필요합니다.",
+ "cls.bsdd.err.bad_value_number": "{what}에는 {value}이(가) 아니라 숫자가 필요합니다.",
+ "cls.bsdd.err.nothing_to_clear": "선택한 요소 중 bSDD 클래스가 있는 것이 없습니다.",
+ "cls.bsdd.err.write_failed": "클래스를 저장하지 못했습니다({e}). 아무것도 변경되지 않았습니다."
 }

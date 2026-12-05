@@ -14,5 +14,18 @@
  "cls.bsdd.clear": "הסרת מחלקות bSDD",
  "cls.bsdd.online_failed": "החיפוש באינטרנט נכשל ({e}). מוצגות המחלקות המצורפות.",
  "api.cmd.bsdd_search": "חיפוש מחלקות bSDD",
- "api.cmd.bsdd_assign": "הקצאת מחלקת bSDD לרכיבים"
+ "api.cmd.bsdd_assign": "הקצאת מחלקת bSDD לרכיבים",
+ "cls.bsdd.searching": "מחפש באינטרנט...",
+ "cls.bsdd.err.empty_query": "הקלידו מילה לחיפוש, למשל קיר, דלת או אש.",
+ "cls.bsdd.err.unknown_dictionary": "אין מילון מצורף בשם {what}. בחרו אחד מ: {list}. חיפוש באינטרנט מוצא עוד.",
+ "cls.bsdd.err.no_target": "בחרו קודם רכיבים.",
+ "cls.bsdd.err.too_many": "{n} רכיבים בבת אחת זה יותר מדי; לכל היותר {max} בכל פעם.",
+ "cls.bsdd.err.unknown_element": "אין רכיב {what}. בחרו אותו שוב.",
+ "cls.bsdd.err.unknown_uri": "אין מחלקת bSDD עם הכתובת {what}. חפשו מחלקה ובחרו אותה מהרשימה.",
+ "cls.bsdd.err.unknown_property": "למחלקה {class} אין מאפיין {what}. השתמשו באחד מ: {list}.",
+ "cls.bsdd.err.bad_property": "{what} לא כתוב בצורה Set.Name, למשל Pset_WallCommon.FireRating.",
+ "cls.bsdd.err.bad_value_bool": "{what} דורש true או false, לא {value}.",
+ "cls.bsdd.err.bad_value_number": "{what} דורש מספר, לא {value}.",
+ "cls.bsdd.err.nothing_to_clear": "לאף אחד מהרכיבים שנבחרו אין מחלקת bSDD.",
+ "cls.bsdd.err.write_failed": "לא ניתן היה לשמור את המחלקה ({e}). דבר לא שונה."
 }

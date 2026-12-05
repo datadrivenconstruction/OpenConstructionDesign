@@ -14,5 +14,18 @@
  "cls.bsdd.clear": "Удалить классы bSDD",
  "cls.bsdd.online_failed": "Онлайн-поиск не удался ({e}). Показаны встроенные классы.",
  "api.cmd.bsdd_search": "Поиск классов bSDD",
- "api.cmd.bsdd_assign": "Назначить элементам класс bSDD"
+ "api.cmd.bsdd_assign": "Назначить элементам класс bSDD",
+ "cls.bsdd.searching": "Идёт поиск онлайн...",
+ "cls.bsdd.err.empty_query": "Введите слово для поиска, например стена, дверь или пожар.",
+ "cls.bsdd.err.unknown_dictionary": "Встроенного словаря {what} нет. Выберите один из: {list}. Онлайн-поиск находит больше.",
+ "cls.bsdd.err.no_target": "Сначала выберите элементы.",
+ "cls.bsdd.err.too_many": "{n} элементов за раз слишком много; не больше {max} за раз.",
+ "cls.bsdd.err.unknown_element": "Элемента {what} нет. Выберите его заново.",
+ "cls.bsdd.err.unknown_uri": "Класса bSDD с адресом {what} нет. Найдите класс и выберите его из списка.",
+ "cls.bsdd.err.unknown_property": "У класса {class} нет свойства {what}. Используйте одно из: {list}.",
+ "cls.bsdd.err.bad_property": "{what} записано не в виде Set.Name, например Pset_WallCommon.FireRating.",
+ "cls.bsdd.err.bad_value_bool": "Для {what} нужно true или false, а не {value}.",
+ "cls.bsdd.err.bad_value_number": "Для {what} нужно число, а не {value}.",
+ "cls.bsdd.err.nothing_to_clear": "Ни у одного из выбранных элементов нет класса bSDD.",
+ "cls.bsdd.err.write_failed": "Класс не удалось сохранить ({e}). Ничего не изменено."
 }

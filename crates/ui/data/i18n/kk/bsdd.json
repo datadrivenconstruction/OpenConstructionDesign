@@ -14,5 +14,18 @@
  "cls.bsdd.clear": "bSDD сыныптарын алып тастау",
  "cls.bsdd.online_failed": "Онлайн іздеу сәтсіз аяқталды ({e}). Қоса берілген сыныптар көрсетілуде.",
  "api.cmd.bsdd_search": "bSDD сыныптарын іздеу",
- "api.cmd.bsdd_assign": "Элементтерге bSDD сыныбын тағайындау"
+ "api.cmd.bsdd_assign": "Элементтерге bSDD сыныбын тағайындау",
+ "cls.bsdd.searching": "Онлайн іздеу жүріп жатыр...",
+ "cls.bsdd.err.empty_query": "Іздейтін сөзді енгізіңіз, мысалы қабырға, есік немесе өрт.",
+ "cls.bsdd.err.unknown_dictionary": "{what} атты қоса берілген сөздік жоқ. Мыналардың бірін таңдаңыз: {list}. Онлайн іздеу көбірек табады.",
+ "cls.bsdd.err.no_target": "Алдымен элементтерді таңдаңыз.",
+ "cls.bsdd.err.too_many": "Бірден {n} элемент тым көп; бір мезгілде ең көбі {max}.",
+ "cls.bsdd.err.unknown_element": "{what} элементі жоқ. Оны қайта таңдаңыз.",
+ "cls.bsdd.err.unknown_uri": "Мекенжайы {what} болатын bSDD сыныбы жоқ. Сыныпты іздеп, тізімнен таңдаңыз.",
+ "cls.bsdd.err.unknown_property": "{class} сыныбында {what} сипаты жоқ. Мыналардың бірін қолданыңыз: {list}.",
+ "cls.bsdd.err.bad_property": "{what} Set.Name түрінде жазылмаған, мысалы Pset_WallCommon.FireRating.",
+ "cls.bsdd.err.bad_value_bool": "{what} үшін {value} емес, true немесе false қажет.",
+ "cls.bsdd.err.bad_value_number": "{what} үшін {value} емес, сан қажет.",
+ "cls.bsdd.err.nothing_to_clear": "Таңдалған элементтердің ешқайсысында bSDD сыныбы жоқ.",
+ "cls.bsdd.err.write_failed": "Сыныпты сақтау мүмкін болмады ({e}). Ештеңе өзгертілмеді."
 }
