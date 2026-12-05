@@ -21,7 +21,7 @@ mod zip;
 
 pub use big::{commit_plan, commit_plan_ctl, commit_plan_with, import_ifc_path_ctl, plan_file};
 pub use export::sink::{
-    export_ifc_file, export_ifc_file_with, export_ifc_to, file_sha256, file_sha256_until, verify_ifc_over_source,
+    export_global_ids, export_ifc_file, export_ifc_file_with, export_ifc_to, file_sha256, file_sha256_until, verify_ifc_over_source,
     ExportStats, NotExported,
 };
 pub use export::comp_types::type_class as component_type_class;
