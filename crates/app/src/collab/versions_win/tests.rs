@@ -17,15 +17,25 @@ fn dir(tag: &str) -> PathBuf {
 
 /// A saved project with two kept versions (one level, then two), opened in an app.
 fn opened(d: &Path) -> (EditorApp, PathBuf, Vec<Listed>) {
+    opened_with(d, false)
+}
+
+/// As [`opened`]; with `unkept` the file on disk has a third level no version holds yet.
+fn opened_with(d: &Path, unkept: bool) -> (EditorApp, PathBuf, Vec<Listed>) {
     std::fs::create_dir_all(d).unwrap();
     let p = d.join("house.ddc");
     let mut m = Model::open(":memory:").unwrap();
     m.add_level("L1", 0.0).unwrap();
     m.save_project_to(&p, &mut |_, _| Ok(())).unwrap();
-    versions::record(&p, 1_800_000_000_000, &Keep::default()).unwrap();
+    // within the last day, so thinning keeps both
+    versions::record(&p, now_ms() - 120_000, &Keep::default()).unwrap();
     m.add_level("L2", 3.0).unwrap();
     m.save_project_to(&p, &mut |_, _| Ok(())).unwrap();
-    versions::record(&p, 1_800_000_060_000, &Keep::default()).unwrap();
+    versions::record(&p, now_ms() - 60_000, &Keep::default()).unwrap();
+    if unkept {
+        m.add_level("L3", 6.0).unwrap();
+        m.save_project_to(&p, &mut |_, _| Ok(())).unwrap();
+    }
     let mut a = EditorApp::new(Editor::start_project().unwrap(), None, "test".into());
     a.prefs.autosave_dir = d.join("auto").display().to_string();
     a.ed.open_project(&p).unwrap();
@@ -36,9 +46,10 @@ fn opened(d: &Path) -> (EditorApp, PathBuf, Vec<Listed>) {
 #[test]
 fn restore_keeps_the_open_file_first_and_opens_the_version() {
     let d = dir("restore");
-    let (mut a, p, rows) = opened(&d);
+    let (mut a, p, rows) = opened_with(&d, true);
     assert_eq!(rows.len(), 2);
     let before = versions::file_hash(&p).unwrap();
+    assert!(rows.iter().all(|r| r.version.hash != Some(before)), "the open file is not kept yet");
     let older = rows[1].version.clone();
     assert_eq!(restore_blocked(&a), None);
     let kept = restore_now(&mut a, &older.path).unwrap();
@@ -47,7 +58,8 @@ fn restore_keeps_the_open_file_first_and_opens_the_version() {
     let now = listing(&p).unwrap();
     assert_eq!(now.len(), 3);
     assert_eq!(now[0].version, kept);
-    assert_eq!(now[0].tables, rows[0].tables, "the kept file counts what was open");
+    let levels = now[0].tables.iter().find(|(t, _)| t == "level").map(|(_, n)| *n);
+    assert_eq!(levels, Some(3), "the kept file counts what was open: {:?}", now[0].tables);
     assert!(a.project_ui.busy() || a.project_ui.modal(), "the restored file opens again");
     let _ = std::fs::remove_dir_all(d);
 }

@@ -2,7 +2,7 @@
  {
   "id": "file.versions",
   "dialog": true,
-  "icon": "history",
+  "icon": "compare-version",
   "mnemonic": null,
   "shortcuts": [],
   "tab": "data",
