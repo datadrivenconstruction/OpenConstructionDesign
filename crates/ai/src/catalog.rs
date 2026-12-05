@@ -2495,7 +2495,7 @@ static CATALOG: &[ToolSpec] = &[
     .at_version(3),
     propose(
         "stamp_template",
-        "Plan: an own title block (stamp template): save it with cells of a project or sheet          field, fixed text, the logo or revision rows; delete it; select it on all sheets, the          drawing set or a sheet set instead of the profile's stamp. Refusals name the cell,          what came and what is allowed.",
+        "Plan: an own title block (stamp template): save it with cells of a project or sheet field, fixed text, the logo or revision rows; delete it; select it on all sheets, the drawing set or a sheet set instead of the profile's stamp. Refusals name the cell, what came and what is allowed.",
         stamp_template,
     )
     .with_effect(Effect::Overwrites),
@@ -3479,8 +3479,8 @@ mod tests {
         let reads = catalog().iter().filter(|s| s.access == Access::Read).count();
         let names: HashSet<_> = catalog().iter().map(|s| s.name).collect();
         assert_eq!(names.len(), catalog().len(), "duplicate tool name");
-        assert_eq!((reads, catalog().len() - reads), (65, 78));
-        assert_eq!(catalog().len(), 143);
+        assert_eq!((reads, catalog().len() - reads), (65, 79));
+        assert_eq!(catalog().len(), 144);
     }
 
     #[test]

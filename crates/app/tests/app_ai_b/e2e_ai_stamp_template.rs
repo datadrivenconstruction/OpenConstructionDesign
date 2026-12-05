@@ -5,6 +5,7 @@
 
 use crate::e2e_ai_common;
 
+use ddc_ai::fake::Script;
 use ddc_app::editor::Editor;
 use ddc_app::sheet_view::{apply_stamp, stamp_starter};
 use ddc_io::sheets::{templates, SheetScope, StampEdit, StampTemplate, STAMP_TEMPLATE_FIELD};

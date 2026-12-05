@@ -366,7 +366,7 @@ fn cell_ui(ui: &mut egui::Ui, th: &Theme, d: &mut TplEditor, ru: bool) {
     );
     let kinds: Vec<String> = SOURCES
         .iter()
-        .map(|k| tw(ru, &format!("src.{k}")))
+        .map(|k| msg(ru, &format!("sheets.stamp_tpl.src.{k}"), &[]))
         .collect();
     let refs: Vec<&str> = kinds.iter().map(String::as_str).collect();
     let mut at = match &c.source {
@@ -603,20 +603,14 @@ pub(super) fn stamp_tpl_window(
             ui.label(RichText::new(tw(ru, "preview")).strong());
             preview(ui, &th, &app.ed, d, ru);
             ui.add_space(space::SM);
-            ui.label(RichText::new(tw(ru, "cells")).strong());
-            egui::ScrollArea::vertical()
-                .id_salt("stamp_tpl.cells")
-                .max_height(space::XXXL * 3.0)
-                .show(ui, |ui| {
-                    for (i, c) in d.tpl.cells.iter().enumerate() {
-                        if ui
-                            .selectable_label(d.sel == Some(i), cell_line(i, c, ru))
-                            .clicked()
-                        {
-                            d.sel = Some(i);
-                        }
-                    }
-                });
+            if !d.tpl.cells.is_empty() {
+                let lines: Vec<String> = d.tpl.cells.iter().enumerate().map(|(i, c)| cell_line(i, c, ru)).collect();
+                let refs: Vec<&str> = lines.iter().map(String::as_str).collect();
+                let mut k = d.sel.unwrap_or(0).min(lines.len() - 1);
+                if pick_row(ui, &th, &tw(ru, "cells"), "stamp_tpl.cells", &mut k, &refs, "") || d.sel.is_none() {
+                    d.sel = Some(k);
+                }
+            }
             ui.horizontal_wrapped(|ui| {
                 let full = d.tpl.cells.len() >= io::MAX_CELLS;
                 let max = io::MAX_CELLS.to_string();
@@ -664,7 +658,7 @@ pub(super) fn stamp_tpl_window(
             }
             let scopes: Vec<String> = SCOPES
                 .iter()
-                .map(|k| tw(ru, &format!("scope.{k}")))
+                .map(|k| msg(ru, &format!("sheets.stamp_tpl.scope.{k}"), &[]))
                 .collect();
             let refs: Vec<&str> = scopes.iter().map(String::as_str).collect();
             pick_row(
