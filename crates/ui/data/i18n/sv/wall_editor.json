@@ -1,0 +1,14 @@
+{
+ "click.pick.top": "Överkant",
+ "click.pick.join_a": "Början",
+ "click.pick.join_b": "Slut",
+ "click.tip.top": "Vad överkanten på alla {n} valda hålls till: egen höjd, ett plan ovanför eller ett tak. Ett ångra-steg.",
+ "click.tip.join_a": "Hur början på alla {n} valda möter nästa vägg. Ett ångra-steg.",
+ "click.tip.join_b": "Hur slutet på alla {n} valda möter nästa vägg. Ett ångra-steg.",
+ "click.top.none": "Egen höjd",
+ "click.top.roof": "Tak {n}",
+ "click.join.butt": "Stum",
+ "click.join.miter": "Gering",
+ "click.join.square": "Rät",
+ "click.join.none": "Ej ansluten"
+}
