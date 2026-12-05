@@ -257,7 +257,8 @@ impl Schema {
                     mismatch("boolean")
                 }
             }
-            Schema::Enum(values) => match v.as_str() {
+            // a whole number names its text: scale 100 is the value "100"
+            Schema::Enum(values) => match v.as_str().map(str::to_string).or_else(|| v.as_i64().map(|n| n.to_string())) {
                 Some(s) if values.iter().any(|x| *x == s) => Ok(()),
                 _ => Err(format!("{path}: expected one of {}", values.join(", "))),
             },
@@ -364,6 +365,16 @@ mod tests {
         let err = sample().validate(&J::Object(m)).unwrap_err();
         assert!(err.len() < 200, "{} bytes", err.len());
         assert!(!err.contains('\n'));
+    }
+
+    #[test]
+    fn a_whole_number_passes_for_its_text_in_an_enum() {
+        let s = obj(vec![("scale", enum_(&["50", "100"]))]);
+        assert_eq!(s.validate(&json!({ "scale": 100 })), Ok(()));
+        assert_eq!(s.validate(&json!({ "scale": "100" })), Ok(()));
+        for bad in [json!(150), json!(100.5), json!(true)] {
+            assert_eq!(s.validate(&json!({ "scale": bad })).unwrap_err(), "args.scale: expected one of 50, 100");
+        }
     }
 
     #[test]

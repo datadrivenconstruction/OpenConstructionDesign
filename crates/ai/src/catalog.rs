@@ -789,7 +789,7 @@ fn join_elements() -> Schema {
 }
 
 fn level_ref() -> Schema {
-    desc("level:ID or the exact level name", str_max(80))
+    desc("Level id (2 or level:2) or the exact level name", one_of(vec![int(), str_max(80)]))
 }
 
 fn create_level() -> Schema {
@@ -827,7 +827,8 @@ fn set_value_source() -> Schema {
 }
 
 fn delete_level() -> Schema {
-    obj(vec![("title", title()), ("why", why()), ("level", level_ref())])
+    // a bare number stays refused here: deleting by a guessed index is too costly
+    obj(vec![("title", title()), ("why", why()), ("level", desc("level:ID or the exact level name", str_max(80)))])
 }
 
 fn place_rooms() -> Schema {
@@ -2446,14 +2447,14 @@ static CATALOG: &[ToolSpec] = &[
     propose("flip_openings", "Plan: flip the hinge side or the facing of doors and windows in the target.", flip_openings).plan_item().with_effect(Effect::Overwrites),
     propose("join_elements", "Plan: join, unjoin or switch the geometry joins among two or more elements of the target. Nothing to change: no_effect.", join_elements).plan_item().with_effect(Effect::Overwrites),
     propose("create_level", "Plan: a new level with a unique name at an elevation in metres; the answer names it as level:ID.", create_level).plan_item(),
-    propose("edit_level", "Plan: rename a level or move it to a new elevation in metres.", edit_level).plan_item().with_effect(Effect::Overwrites),
+    propose("edit_level", "Plan: rename a level or move it to a new elevation in metres; wall tops bound to it follow.", edit_level).plan_item().with_effect(Effect::Overwrites).at_version(2),
     propose("delete_level", "Plan: delete a level; the last level is refused.", delete_level).plan_item().with_effect(Effect::Overwrites),
     propose("set_value_source", "Plan: record where a value comes from: link, page, quote, confidence 0..1, attached document; clear removes it. Needs url, quote or attachment. In a family text use the source statement instead.", set_value_source).plan_item().with_effect(Effect::Overwrites),
     propose("author_scene", AUTHOR_SCENE_HELP, author_scene).plan_item(),
-    propose("place_rooms", "Plan: a room in every closed wall region of a level that has no room yet; numbers continue the level's sequence; kind sets the room kind. None free: no_effect.", place_rooms).plan_item().at_version(2),
-    propose("create_room", CREATE_ROOM_HELP, create_room).plan_item(),
+    propose("place_rooms", "Plan: a room in every closed wall region of a level that has no room yet; numbers continue the level's sequence; kind sets the room kind. None free: no_effect.", place_rooms).plan_item().at_version(3),
+    propose("create_room", CREATE_ROOM_HELP, create_room).plan_item().at_version(2),
     propose("annotate_plans", "Plan: dimension and tag floor plans as Auto dimensions and Tag all do: chains along the outer walls with openings, axes and overall sizes (a rerun replaces them), and a tag on every untagged room, door and window, clear of walls, other tags and the dimension figures, with a leader when moved away. Nothing new: no_effect. For printed sheets use create_drawing_set, which places tags again at the sheet scale.", annotate_plans).plan_item(),
-    propose("place_footings", "Plan: a concrete pad footing 1.2 x 1.2 x 0.5 m under every column of a level that has none. None free: no_effect.", place_footings).plan_item(),
+    propose("place_footings", "Plan: a concrete pad footing 1.2 x 1.2 x 0.5 m under every column of a level that has none. None free: no_effect.", place_footings).plan_item().at_version(2),
     propose("set_material", "Plan: set how a material looks in 3D: a library class (look), a colour #RRGGBB, a built-in texture with its tile in metres, and surface values roughness, metallic, opacity and ior. A new name becomes a project material. Assign it to elements by name in layers, create_geometry parts and fields. Already so: no_effect.", set_material).plan_item().with_effect(Effect::Overwrites).at_version(2),
     propose(ELEM_SET, ELEM_SET_HELP, elem_set).plan_item().with_effect(Effect::Overwrites).at_version(3),
     propose(ELEM_SET_TYPE, ELEM_SET_TYPE_HELP, elem_set_type).plan_item().with_effect(Effect::Overwrites),
@@ -2670,8 +2671,18 @@ pub fn schemas_at(ceiling: Tier, images: bool) -> Vec<ToolSchema> {
 }
 
 pub fn validate(s: &ToolSpec, args: &J) -> Result<(), String> {
-    (s.input)().validate(args)
+    (s.input)().validate(args).map_err(|e| match ARG_HINTS.iter().find(|h| h.0 == s.name && e.starts_with(h.1)) {
+        Some(h) => format!("{e}; {}", h.2),
+        None => e,
+    })
 }
+
+/// How to call a tool right when an argument is refused: tool, error prefix, the hint.
+const ARG_HINTS: &[(&str, &str, &str)] = &[(
+    "delete_level",
+    "args.level:",
+    "level must be the level name, e.g. \"Level 2\", or level:ID; call list_levels for them",
+)];
 
 /// Inputs of the three plan tools that edit elements, cut from the derived op schema
 /// (`ddc_ops::schema`): the shapes of `NewEl`, `Targets` and `Field` are never restated here.
@@ -2736,6 +2747,16 @@ mod tests {
 
     fn spec(name: &str) -> &'static ToolSpec {
         find(name).unwrap_or_else(|| panic!("no tool {name}"))
+    }
+
+    #[test]
+    fn a_bare_number_for_the_level_to_delete_is_refused_with_how_to_name_it() {
+        let e = validate(spec("delete_level"), &json!({"title": "x", "level": 2})).unwrap_err();
+        assert!(e.starts_with("args.level: expected string; level must be the level name"), "{e}");
+        assert!(e.contains("list_levels"), "{e}");
+        assert!(validate(spec("delete_level"), &json!({"title": "x", "level": "Level 2"})).is_ok());
+        let e = validate(spec("edit_level"), &json!({"title": "x", "level": true})).unwrap_err();
+        assert!(!e.contains("list_levels"), "{e}");
     }
 
     #[test]
