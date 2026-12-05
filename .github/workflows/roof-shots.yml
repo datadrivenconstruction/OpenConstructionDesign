@@ -1,7 +1,7 @@
 name: roof-shots
 on:
   push:
-    branches: [pick/roof-editor-shots]
+    branches: [pick/roof-editor-shots2]
 permissions:
   contents: read
 env:
