@@ -7,5 +7,7 @@
  "cmd.arch.roof_barrel.short": "かまぼこ",
  "cmd.arch.roof_edges.short": "屋根の端部",
  "cmd.arch.roof_opening.short": "開口",
- "cmd.mass.roof_by_face.short": "面から"
+ "cmd.mass.roof_by_face.short": "面から",
+ "cmd.ctx.roof.attach_walls.short": "壁を屋根へ",
+ "cmd.ctx.roof.sketch.short": "輪郭"
 }

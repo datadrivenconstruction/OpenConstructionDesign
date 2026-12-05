@@ -7,5 +7,7 @@
  "cmd.arch.roof_barrel.short": "Bóveda",
  "cmd.arch.roof_edges.short": "Bordes de cubierta",
  "cmd.arch.roof_opening.short": "Hueco",
- "cmd.mass.roof_by_face.short": "Por cara"
+ "cmd.mass.roof_by_face.short": "Por cara",
+ "cmd.ctx.roof.attach_walls.short": "Muros a cubierta",
+ "cmd.ctx.roof.sketch.short": "Contorno"
 }

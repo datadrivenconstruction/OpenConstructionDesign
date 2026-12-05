@@ -7,5 +7,7 @@
  "cmd.arch.roof_barrel.short": "Tonnendach",
  "cmd.arch.roof_edges.short": "Dachkanten",
  "cmd.arch.roof_opening.short": "Dachöffnung",
- "cmd.mass.roof_by_face.short": "Nach Fläche"
+ "cmd.mass.roof_by_face.short": "Nach Fläche",
+ "cmd.ctx.roof.attach_walls.short": "Wände zum Dach",
+ "cmd.ctx.roof.sketch.short": "Umriss"
 }

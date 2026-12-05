@@ -89,7 +89,7 @@ fn every_command_has_an_icon_in_every_style() {
         }
     }
     assert!(n > 300, "commands with icons: {n}");
-    assert_eq!(names().len(), 444);
+    assert_eq!(names().len(), 446);
     assert!(bad.is_empty(), "{} gaps, first: {:?}", bad.len(), &bad[..bad.len().min(10)]);
 }
 
