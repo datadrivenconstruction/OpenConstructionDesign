@@ -10,5 +10,7 @@
  "click.join.butt": "Sučeljeno",
  "click.join.miter": "Pod kutom",
  "click.join.square": "Pravokutno",
- "click.join.none": "Nije spojeno"
+ "click.join.none": "Nije spojeno",
+ "wall_top.offset": "Pomak vrha",
+ "wall_top.offset_tip": "Visina vrha iznad etaže; negativna završava ispod nje. Jedan korak poništavanja."
 }

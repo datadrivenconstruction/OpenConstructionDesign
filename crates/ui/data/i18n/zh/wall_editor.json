@@ -10,5 +10,7 @@
  "click.join.butt": "对接",
  "click.join.miter": "斜接",
  "click.join.square": "直角",
- "click.join.none": "不连接"
+ "click.join.none": "不连接",
+ "wall_top.offset": "顶部偏移",
+ "wall_top.offset_tip": "顶部高于其标高的高度；负值在其下方结束。一步撤销。"
 }
