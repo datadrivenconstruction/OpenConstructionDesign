@@ -115,7 +115,8 @@ fn a_selection_of_several_kinds_shows_what_they_share_and_narrows_by_kind() {
     assert_eq!(names, ["height"]);
     assert_eq!(fs[0].value, None, "3 m walls and a 2.75 m room");
     assert!(types(&fx.ed.model, &items).is_none(), "no one type pick over two kinds");
-    run(&mut fx.ed, set_steps(&fx.ed.model, &items, "height", "3.2")).unwrap();
+    let steps = set_steps(&fx.ed.model, &items, "height", "3.2");
+    run(&mut fx.ed, steps).unwrap();
     assert!(same(&value(&fx.ed.model, "room", room, "height"), "3.2"));
     assert!(same(&value(&fx.ed.model, "wall", w1, "height"), "3.2"));
     fx.ed.selection = vec![Sel::Wall(wall), Sel::Ext(crate::editor::structx::ROOF_CODE, roof)];
@@ -136,7 +137,8 @@ fn a_type_swap_of_a_group_is_one_step_and_a_dash_while_types_differ() {
     let t = types(&fx.ed.model, &items).expect("walls have types");
     let alt = t.options.iter().find(|o| o.1 == "W e1 alt").expect("the fixture's second type").0;
     assert!(t.current.is_some_and(|c| c != alt));
-    run(&mut fx.ed, type_steps(&fx.ed.model, &items[..1], alt)).unwrap();
+    let steps = type_steps(&fx.ed.model, &items[..1], alt);
+    run(&mut fx.ed, steps).unwrap();
     assert_eq!(types(&fx.ed.model, &items).unwrap().current, None, "two types: a dash");
     let undo = fx.ed.undo_len();
     let steps = type_steps(&fx.ed.model, &items, alt);
@@ -166,7 +168,8 @@ fn a_roof_takes_a_slope_per_edge_and_a_gable_by_an_empty_edge() {
     assert_eq!(slopes(&fx.ed.model, id), new);
     // edges that differ: no single slope
     assert_eq!(fields(&fx.ed.model, &items).iter().find(|f| f.name == "slope").unwrap().value, None);
-    run(&mut fx.ed, set_steps(&fx.ed.model, &items, "slope", "33")).unwrap();
+    let steps = set_steps(&fx.ed.model, &items, "slope", "33");
+    run(&mut fx.ed, steps).unwrap();
     let s = slopes(&fx.ed.model, id);
     assert_eq!(s[1], None, "a gable stays a gable");
     assert!(s.iter().flatten().all(|d| (d - 33.0).abs() < 1e-9));
@@ -233,7 +236,8 @@ fn a_preview_is_replaced_while_typing_and_leaves_one_step_or_none() {
     assert!(same(&value(&fx.ed.model, "wall", id, "height"), "3"));
     assert_eq!(fx.ed.redo_len(), 0, "a dropped preview is not offered as redo");
     // Enter keeps it: the step is the change
-    preview(&mut fx.ed, &mut live, "height", set_steps(&fx.ed.model, &items, "height", "3.6")).unwrap();
+    let steps = set_steps(&fx.ed.model, &items, "height", "3.6");
+    preview(&mut fx.ed, &mut live, "height", steps).unwrap();
     live = None;
     assert_eq!(fx.ed.undo_len(), undo + 1);
     drop_live(&mut fx.ed, &mut live);

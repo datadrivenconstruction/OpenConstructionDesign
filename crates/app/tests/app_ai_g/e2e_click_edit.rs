@@ -67,7 +67,8 @@ fn a_roof_the_assistant_built_is_changed_by_hand_moved_deleted_and_undone() {
     assert_eq!(&names[..2], ["slope", "overhang"], "roofs: slope first");
     assert!((value(&ed, "roof", id, "slope") - 30.0).abs() < 1e-6);
 
-    change(&mut ed, ce::set_steps(&ed.model, &items, "slope", "35"), "slope");
+    let steps = ce::set_steps(&ed.model, &items, "slope", "35");
+    change(&mut ed, steps, "slope");
     assert!(slopes(&ed, id).iter().all(|s| s.is_some_and(|d| (d - 35.0).abs() < 1e-6)));
     // the short edges become gables, the long ones keep 35
     let e = ce::roof_edges(&ed.model, &items).unwrap();
@@ -75,11 +76,13 @@ fn a_roof_the_assistant_built_is_changed_by_hand_moved_deleted_and_undone() {
     let gabled = vec![Some(35.0), None, Some(35.0), None];
     change(&mut ed, vec![ce::edges_step(id, &gabled)], "edges");
     assert_eq!(slopes(&ed, id), gabled);
-    change(&mut ed, ce::set_steps(&ed.model, &items, "overhang", "0.8"), "overhang");
+    let steps = ce::set_steps(&ed.model, &items, "overhang", "0.8");
+    change(&mut ed, steps, "overhang");
     assert!((value(&ed, "roof", id, "overhang") - 0.8).abs() < 1e-6);
     if let Some(t) = ce::types(&ed.model, &items) {
         if let Some(other) = t.options.iter().find(|o| Some(o.0) != t.current) {
-            change(&mut ed, ce::type_steps(&ed.model, &items, other.0), "type");
+            let steps = ce::type_steps(&ed.model, &items, other.0);
+            change(&mut ed, steps, "type");
             assert_eq!(ce::types(&ed.model, &items).unwrap().current, Some(other.0));
         }
     }
@@ -87,7 +90,8 @@ fn a_roof_the_assistant_built_is_changed_by_hand_moved_deleted_and_undone() {
     // the walls under it run up to it, as a group of two
     let walls: Vec<(&'static str, i64)> = ed.walls.iter().map(|w| ("wall", w.id)).collect();
     assert_eq!(walls.len(), 2);
-    change(&mut ed, ce::set_steps(&ed.model, &walls, "top_roof", &id.to_string()), "walls to the roof");
+    let steps = ce::set_steps(&ed.model, &walls, "top_roof", &id.to_string();
+    change(&mut ed, steps), "walls to the roof");
     for &(_, w) in &walls {
         assert_eq!(ed.model.wall_top_roof(w).unwrap(), Some(id));
     }
