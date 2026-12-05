@@ -96,6 +96,8 @@ pub enum ViewCmd {
     ThreeD { fit: bool, section_box: Option<bool> },
     /// The start screen's Open sample (`help::open_sample`): asks first about unsaved edits.
     OpenSample,
+    /// Opens Version history with the question to restore this kept version.
+    AskRestore(std::path::PathBuf),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

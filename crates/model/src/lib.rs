@@ -299,6 +299,7 @@ mod topic_clip;
 mod topics;
 pub mod wall_types;
 pub mod wtime;
+pub mod versions;
 pub use wall_types::{
     read_type_pack, Align, Conflict, ImportFate, ImportReport, LayerFn, TypeLayer, TypeLibStep,
     TypePack, TypeUse,
@@ -369,8 +370,8 @@ pub use reveal_order::{
     Stage as RevealStage, Step as RevealStep,
 };
 pub use compare::{
-    compare_file, prepare_compare, DiffKind, ElementDiff, FieldChange, FieldGroup, Spot,
-    VersionDiff,
+    compare_file, compare_versions, prepare_compare, table_rows, DiffKind, ElementDiff,
+    FieldChange, FieldGroup, Spot, VersionDiff,
 };
 pub use family_inplace::InPlace;
 pub use family_part::{Driven, PartDim, PartDimInfo, PartScope};
