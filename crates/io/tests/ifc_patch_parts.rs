@@ -863,15 +863,24 @@ fn edit_ramp_patched() {
     }
 }
 
-/// Values of the quantities `name` of the flights, in the order of the file.
+/// Values of the quantities `name` in the flight quantity sets, in the order of the file.
 fn flight_volumes(t: &str, name: &str) -> Vec<f64> {
-    t.lines()
-        .filter(|l| l.contains(&format!("=IFCQUANTITYVOLUME('{name}'")))
-        .filter_map(|l| {
-            let v = args_of(l.trim_end_matches(';'))[3].clone();
-            v.trim_end_matches(')').parse::<f64>().ok()
-        })
-        .collect()
+    let mut out = vec![];
+    for set in statements(t).into_iter().filter(|x| {
+        x.contains("=IFCELEMENTQUANTITY(")
+            && (x.contains("'Qto_RampFlightBaseQuantities'")
+                || x.contains("'Qto_StairFlightBaseQuantities'"))
+    }) {
+        let list = &set[set.rfind('(').unwrap()..];
+        for q in refs_in(&format!("={list}")) {
+            let line = stmt_of(t, q);
+            let a = args_of(line.trim_end_matches(';'));
+            if a[0] == format!("'{name}'") && line.contains("=IFCQUANTITYVOLUME(") {
+                out.push(a[3].trim_end_matches(')').parse::<f64>().unwrap());
+            }
+        }
+    }
+    out
 }
 
 #[test]
