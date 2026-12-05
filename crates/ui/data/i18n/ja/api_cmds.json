@@ -85,5 +85,6 @@
  "api.cmd.power_devices": "分電盤から機器に給電する回路を計画",
  "api.cmd.panel_schedule": "分電盤の回路",
  "api.cmd.merge_copy": "同僚のコピーを統合",
- "api.cmd.set_3d_view": "3Dビューをフィットさせる、または断面ボックスをオン/オフ"
+ "api.cmd.set_3d_view": "3Dビューをフィットさせる、または断面ボックスをオン/オフ",
+ "api.cmd.open_sample": "サンプル プロジェクトを開く"
 }

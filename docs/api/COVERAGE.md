@@ -243,7 +243,7 @@ Every interactive command is one row below, with one of these kinds.
 | `help.check_update` | session |  | check for update |
 | `help.licenses` | session |  | licenses window |
 | `help.reference` | session |  | toggle reference dock |
-| `help.sample` | file |  | opens sample project |
+| `help.sample` | api | `open_sample` | opens sample project |
 | `help.shortcuts` | session |  | shortcut sheet |
 | `help.tutorial` | session |  | start tour |
 | `help.whats_new` | session |  | news window |
