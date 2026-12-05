@@ -51,7 +51,7 @@ pub(crate) fn profile(outer: &[(f64, f64)], holes: &[Vec<(f64, f64)>]) -> Result
         holes.iter().map(|h| ring(h)).collect(),
         Tol::default(),
     )
-    .map_err(|e| Error::Geom(format!("slab boundary: {e:?}")))
+    .map_err(|e| Error::Geom(format!("slab boundary: {e}")))
 }
 
 fn rings_v2(rs: &[Vec<(f64, f64)>]) -> Vec<Vec<ddc_geom::V2>> {
@@ -69,7 +69,7 @@ pub(crate) fn saved_profile(
     let mut it = rings_v2(&[outer.to_vec()]).into_iter().chain(rings_v2(holes));
     let o = it.next().unwrap_or_default();
     Profile::new_keeping_spikes(o, it.collect(), Tol::default())
-        .map_err(|e| Error::Geom(format!("slab boundary: {e:?}")))
+        .map_err(|e| Error::Geom(format!("slab boundary: {e}")))
 }
 
 /// A spike: where its tip is (ring, vertex), the tip, and the lengths of its two edges,
@@ -180,7 +180,7 @@ pub(crate) fn profile_keeping(
     let mut it = rs.into_iter();
     let o = it.next().unwrap_or_default();
     Profile::new_keeping_spikes(o, it.collect(), tol)
-        .map_err(|e| Error::Geom(format!("slab boundary: {e:?}")))
+        .map_err(|e| Error::Geom(format!("slab boundary: {e}")))
 }
 
 /// Saved rings without their spikes; None when the outline has none.
@@ -515,7 +515,7 @@ impl Model {
             gy: 0.0,
         });
         ddc_geom::slope::slab_mesh(&p, top, &plane, t, Tol::default())
-            .map_err(|e| Error::Geom(format!("slab {id}: {e:?}")))
+            .map_err(|e| Error::Geom(format!("slab {id}: {e}")))
     }
 }
 
@@ -578,10 +578,10 @@ fn slab_meshes(db: &Connection, id: i64, th: &[f64]) -> Result<Vec<ddc_geom::mes
             for (o, hs) in &cut.pieces {
                 // a spike saved before they were refused still draws
                 let p = Profile::new_keeping_spikes(o.clone(), hs.clone(), Tol::default())
-                    .map_err(|e| Error::Geom(format!("slab {id}: {e:?}")))?;
+                    .map_err(|e| Error::Geom(format!("slab {id}: {e}")))?;
                 ms.push(
                     ddc_geom::slope::slab_mesh(&p, z, &plane, t, Tol::default())
-                        .map_err(|e| Error::Geom(format!("slab {id}: {e:?}")))?,
+                        .map_err(|e| Error::Geom(format!("slab {id}: {e}")))?,
                 );
             }
             out.push(crate::cuts::concat(ms));
