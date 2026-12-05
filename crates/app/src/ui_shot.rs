@@ -23,6 +23,7 @@
 //!   onboard STEP      the first-start wizard on that step (0-based)
 //!   sheet-demo canvas|active|print|props|sets     demo sheets with a title block
 //!   update-demo toast|dialog|news|card|mark|ask|hidden  a newer release announced, or the question
+//!   pens-demo editor|dialog|sheet  the pen set editor, the drawing set window, or a sheet with an own pen set
 //!   open-sheet N      the project's N-th sheet (1-based) in the view area
 //!   error TEXT        an error toast with that text (a literal \n starts its details)
 //!   reset             a fresh editor on the same setup (scenes of one script stay apart)
@@ -73,6 +74,7 @@ const ACTIONS: &[&str] = &[
     "open-sheet",
     "onboard",
     "sheet-demo",
+    "pens-demo",
     "update-demo",
     "reset",
     "level",
@@ -662,6 +664,7 @@ pub fn run(
                 app.open_onboarding(n);
             }
             "sheet-demo" => crate::sheet_view::demo(&mut app, &s.arg)?,
+            "pens-demo" => crate::sheet_view::pens_demo(&mut app, &s.arg)?,
             "open-sheet" => {
                 let n: usize = s.arg.parse().map_err(|_| err("open-sheet N"))?;
                 let all = app.ed.model.sheets().map_err(|e| err(&e.to_string()))?;

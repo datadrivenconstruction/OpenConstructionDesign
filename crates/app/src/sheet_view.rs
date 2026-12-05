@@ -2767,6 +2767,10 @@ pub fn demo_arg(argv: &[String]) -> Option<&str> {
     )
 }
 
+pub(crate) fn pens_demo(app: &mut EditorApp, what: &str) -> Result<(), String> {
+    dset::pens_demo(app, what)
+}
+
 pub fn demo(app: &mut EditorApp, what: &str) -> Result<(), String> {
     let names = crate::create_names::SheetDemoNames::new(&app.sh.cat);
     let (a, set_id, first_vp) = build_demo(&mut app.ed, &names)?;

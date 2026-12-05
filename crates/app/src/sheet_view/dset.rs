@@ -440,3 +440,33 @@ pub(super) fn dset_window(
     }
     keep && open
 }
+
+/// Screenshot scenes `--ui-shot` `pens-demo editor|sheet`: the pen set editor over the drawing
+/// set window, the drawing set window with a pen set picked, or a demo sheet drawn with a heavier pen set than the title block's own.
+pub(crate) fn pens_demo(app: &mut EditorApp, what: &str) -> Result<(), String> {
+    if !matches!(what, "editor" | "dialog" | "sheet") {
+        return Err("pens-demo editor|dialog|sheet".to_string());
+    }
+    if app.ed.levels().is_empty() {
+        op(&mut app.ed, |m| ddc_io::sheets::dset_fixture::build_into(m, 2).map(|_| ()))?;
+    }
+    let ru = app.sh.cat.lang == Lang::Ru;
+    let mut set = ddc_io::sheets::PenSet::from_profile("Presentation", "iso").map_err(|e| e.to_string())?;
+    for r in &mut set.rows {
+        r.w.cut *= 2.0;
+        r.w.outline *= 1.6;
+        r.w.tag *= 1.4;
+    }
+    let (s, name) = (set.clone(), set.name.clone());
+    op(&mut app.ed, move |m| ddc_io::sheets::put_pen_set(m, &s).map(|_| ()).map_err(|e| ddc_model::Error::Invalid(e.0.clone())))?;
+    if what != "sheet" {
+        let mut d = DsetDialog::for_project(&app.ed.model);
+        d.pens = name;
+        d.editor = (what == "editor").then(|| super::pens_ui::PenEditor::of(set));
+        with(|s| s.dset = Some(d));
+        return Ok(());
+    }
+    super::demo(app, "canvas")?;
+    let ids: Vec<i64> = app.ed.model.sheets().map_err(|e| e.to_string())?.into_iter().map(|s| s.0).collect();
+    op(&mut app.ed, move |m| ddc_io::sheets::select_pen_set(m, &ids, &name).map_err(|e| ddc_model::Error::Invalid(e.0.clone())))
+}
