@@ -37,6 +37,8 @@ pub enum Format {
     Svg,
     /// Every sheet as one page of a single PDF.
     Pdf,
+    /// Every sheet as a layout of one DWG (AC1015).
+    Dwg,
     /// Binary glTF of the model-level bodies.
     Glb,
 }
@@ -81,9 +83,10 @@ impl Format {
             "cobie" => Ok(Self::Cobie),
             "svg" => Ok(Self::Svg),
             "pdf" => Ok(Self::Pdf),
+            "dwg" => Ok(Self::Dwg),
             "glb" => Ok(Self::Glb),
             o => Err(format!(
-                "unknown export format '{o}': expected ifc, ifc2x3, ifc4, ifc4x3, xlsx, estimate, cobie, csv, stl, obj, step, step242, 3mf, svg, pdf or glb{}",
+                "unknown export format '{o}': expected ifc, ifc2x3, ifc4, ifc4x3, xlsx, estimate, cobie, csv, stl, obj, step, step242, 3mf, svg, pdf, dwg or glb{}",
                 if cfg!(feature = "dxf-export") { " or dxf" } else { "" }
             )),
         }
@@ -104,6 +107,7 @@ impl Format {
             Self::ThreeMf(_) => "3mf",
             Self::Svg => "svg",
             Self::Pdf => "pdf",
+            Self::Dwg => "dwg",
             Self::Glb => "glb",
         }
     }
@@ -268,9 +272,17 @@ pub fn write_from(
             Format::Svg => svg_sheets(m, out, &tmp, force),
             Format::Pdf => {
                 let (sheets, warns) = compose_sheets(m)?;
-                let pages: Vec<_> = sheets.into_iter().map(|(_, s)| s).collect();
+                let pages: Vec<_> = sheets.iter().map(|(_, s)| s.to_pdf_sheet()).collect();
                 let bytes = ddc_io::pdf::export_pdf(&pages).map_err(|e| e.to_string())?;
                 std::fs::write(&tmp, bytes).map_err(|e| e.to_string())?;
+                Ok(warns)
+            }
+            Format::Dwg => {
+                let (sheets, mut warns) = compose_sheets(m)?;
+                let list: Vec<_> = sheets.iter().map(|(d, s)| (d.number.as_str(), d.name.as_str(), s)).collect();
+                let (bytes, _, log) = ddc_io::sheets::to_dwg(&list)?;
+                std::fs::write(&tmp, bytes).map_err(|e| e.to_string())?;
+                warns.extend(log);
                 Ok(warns)
             }
             Format::Glb => {
@@ -326,7 +338,7 @@ pub fn parse_view(v: &str) -> Result<String, String> {
 }
 
 pub fn is_sheet_format(f: Format) -> bool {
-    matches!(f, Format::Svg | Format::Pdf)
+    matches!(f, Format::Svg | Format::Pdf | Format::Dwg)
 }
 
 /// Adds the plan sheets a sheet export needs to a private copy: the `--view` level, or one
@@ -369,9 +381,9 @@ fn export_sheet_list(m: &Model) -> Result<Vec<(i64, ddc_model::SheetDef)>, Strin
     })
 }
 
-const NO_SHEET: &str = "the model has no sheet to write: svg and pdf export sheets, not views. Pass --auto-sheets (one plan per level) or --view plan:<level>, or add a sheet in the editor, save, and run again";
+const NO_SHEET: &str = "the model has no sheet to write: svg, pdf and dwg export sheets, not views. Pass --auto-sheets (one plan per level) or --view plan:<level>, or add a sheet in the editor, save, and run again";
 
-type Composed = (Vec<(ddc_model::SheetDef, ddc_io::pdf::Sheet)>, Vec<String>);
+type Composed = (Vec<(ddc_model::SheetDef, ddc_io::sheets::SheetDrawing)>, Vec<String>);
 
 /// Every sheet composed to a print sheet, with the compose warnings.
 fn compose_sheets(m: &Model) -> Result<Composed, String> {
@@ -410,7 +422,7 @@ fn compose_sheets(m: &Model) -> Result<Composed, String> {
         };
         let c = ddc_io::sheets::print_composed(m, *id, &ctx).map_err(|e| format!("{}: {e}", def.number))?;
         warns.extend(c.warnings.iter().map(|w| format!("{}: {w}", def.number)));
-        out.push((def.clone(), c.drawing.to_pdf_sheet()));
+        out.push((def.clone(), c.drawing));
     }
     Ok((out, warns))
 }
@@ -432,7 +444,7 @@ fn svg_sheets(m: &Model, out: &Path, first: &Path, force: bool) -> Result<Vec<St
             title: format!("{} {}", def.number, def.name).trim().to_string(),
             ..Default::default()
         };
-        let svg = ddc_io::svg::write(sheet, &o)?;
+        let svg = ddc_io::svg::write(&sheet.to_pdf_sheet(), &o)?;
         if i == 0 {
             std::fs::write(first, svg).map_err(|e| e.to_string())?;
         } else {
