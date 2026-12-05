@@ -3049,8 +3049,7 @@ key {}-ant-api03-abcdefghijklmnopqrstuvwxyz0123456789", "sk"),
         assert_eq!(j.end.as_deref(), Some("failed"));
         let e = j.error.as_deref().unwrap_or_default();
         assert!(e.starts_with("http_500: http status 500: overloaded"), "{e}");
-        assert!(!e.contains("abcdefghijklmnop") && !e.contains('
-'), "{e}");
+        assert!(!e.contains("abcdefghijklmnop") && !e.contains('\n'), "{e}");
         assert_eq!(j.to_json()["error"], e);
         // a turn that ends well has no error
         let p = ScriptedProvider::new(vec![vec![text("ok")]]);
