@@ -10,5 +10,6 @@
  "create_input.ws.err.preset": "Ta nazwa należy do wbudowanego układu",
  "create_input.ws.err.full": "Maksymalnie 24 zapisane układy: najpierw usuń jeden",
  "create_input.seldim.locked": "Odległość {v} zablokowana",
- "create_input.seldim.positive": "Odległość musi być większa od zera"
+ "create_input.seldim.positive": "Odległość musi być większa od zera",
+ "create_input.seldim.not_negative": "Odległość musi wynosić zero lub więcej"
 }

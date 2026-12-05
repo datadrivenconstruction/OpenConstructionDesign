@@ -1459,7 +1459,8 @@ impl PlanView {
         // order: layer elements, then labels, handles and the draft, so a label is never crossed by anything
         crate::tools::paint_layer(&painter, ed, t, &to_s);
         room_labels(&painter, ed, t, &to_s, s, &arrows);
-        if !ed.tool_armed() {
+        // while dimensioning, the selection's handles and temporary values only cover the references
+        if !ed.tool_armed() && self.b.dim.is_none() {
             crate::grips::paint(&painter, ed, &to_s, t);
             crate::constraints_ui::toolbar(ui, ed, rect, &to_s);
         }
@@ -3245,3 +3246,7 @@ fn label_point(r: &ddc_geom::rooms::Region, lo: V2, hi: V2) -> V2 {
         best.1
     }
 }
+
+#[cfg(test)]
+#[path = "plan_view_dim_tests.rs"]
+mod dim_tests;

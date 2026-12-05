@@ -10,5 +10,6 @@
  "create_input.ws.err.preset": "Tämä nimi kuuluu sisäänrakennettuun asetteluun",
  "create_input.ws.err.full": "Enintään 24 tallennettua asettelua: poista ensin yksi",
  "create_input.seldim.locked": "Etäisyys {v} lukittu",
- "create_input.seldim.positive": "Etäisyyden on oltava suurempi kuin nolla"
+ "create_input.seldim.positive": "Etäisyyden on oltava suurempi kuin nolla",
+ "create_input.seldim.not_negative": "Etäisyyden on oltava nolla tai enemmän"
 }
