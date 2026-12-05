@@ -92,5 +92,16 @@
  "sheets.print.err_locked": "the file is open in another program: close it and print again",
  "sheets.print.err_denied": "no permission to write here",
  "sheets.print.err_full": "not enough free disk space",
- "sheets.print.err_missing": "the folder does not exist"
+ "sheets.print.err_missing": "the folder does not exist",
+ "sheets.std.iso.checker": "Checked by",
+ "sheets.std.iso.project": "Project",
+ "sheets.std.iso.project_no": "Project no.",
+ "sheets.std.iso.stage": "Stage",
+ "sheets.paper.door_schedule": "Door schedule",
+ "sheets.paper.window_schedule": "Window schedule",
+ "sheets.paper.col_mark": "Mark",
+ "sheets.paper.col_level": "Level",
+ "sheets.paper.col_width": "Width, mm",
+ "sheets.paper.col_height": "Height, mm",
+ "sheets.paper.col_sill": "Sill, mm"
 }

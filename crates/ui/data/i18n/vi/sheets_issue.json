@@ -122,5 +122,16 @@
  "sheets.std.iso.approver": "Người phê duyệt",
  "sheets.std.gost.chief": "Chủ nhiệm đồ án",
  "sheets.std.gost.doc_no": "Số hiệu TL",
- "sheets.std.iso.document_type": "Loại tài liệu"
+ "sheets.std.iso.document_type": "Loại tài liệu",
+ "sheets.std.iso.checker": "Người kiểm tra",
+ "sheets.std.iso.project": "Dự án",
+ "sheets.std.iso.project_no": "Số dự án",
+ "sheets.std.iso.stage": "Giai đoạn",
+ "sheets.paper.door_schedule": "Bảng thống kê cửa đi",
+ "sheets.paper.window_schedule": "Bảng thống kê cửa sổ",
+ "sheets.paper.col_mark": "Ký hiệu",
+ "sheets.paper.col_level": "Cao độ",
+ "sheets.paper.col_width": "Rộng, mm",
+ "sheets.paper.col_height": "Cao, mm",
+ "sheets.paper.col_sill": "Bậu cửa, mm"
 }

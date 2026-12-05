@@ -122,5 +122,16 @@
  "sheets.std.iso.approver": "אושר על ידי",
  "sheets.std.gost.chief": "מהנדס ראשי",
  "sheets.std.gost.doc_no": "מס' מסמך",
- "sheets.std.iso.document_type": "סוג מסמך"
+ "sheets.std.iso.document_type": "סוג מסמך",
+ "sheets.std.iso.checker": "נבדק על ידי",
+ "sheets.std.iso.project": "פרויקט",
+ "sheets.std.iso.project_no": "מס' פרויקט",
+ "sheets.std.iso.stage": "שלב",
+ "sheets.paper.door_schedule": "טבלת דלתות",
+ "sheets.paper.window_schedule": "טבלת חלונות",
+ "sheets.paper.col_mark": "סימון",
+ "sheets.paper.col_level": "מפלס",
+ "sheets.paper.col_width": "רוחב, mm",
+ "sheets.paper.col_height": "גובה, mm",
+ "sheets.paper.col_sill": "אדן, mm"
 }

@@ -122,5 +122,16 @@
  "sheets.std.iso.approver": "Бекіткен",
  "sheets.std.gost.chief": "Бас инженер",
  "sheets.std.gost.doc_no": "Құжат №",
- "sheets.std.iso.document_type": "Құжат түрі"
+ "sheets.std.iso.document_type": "Құжат түрі",
+ "sheets.std.iso.checker": "Тексерген",
+ "sheets.std.iso.project": "Жоба",
+ "sheets.std.iso.project_no": "Жоба №",
+ "sheets.std.iso.stage": "Кезең",
+ "sheets.paper.door_schedule": "Есіктер ведомосы",
+ "sheets.paper.window_schedule": "Терезелер ведомосы",
+ "sheets.paper.col_mark": "Белгі",
+ "sheets.paper.col_level": "Қабат",
+ "sheets.paper.col_width": "Ені, mm",
+ "sheets.paper.col_height": "Биіктігі, mm",
+ "sheets.paper.col_sill": "Терезе алды, mm"
 }

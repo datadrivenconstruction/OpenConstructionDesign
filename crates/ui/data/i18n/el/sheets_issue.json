@@ -122,5 +122,16 @@
  "sheets.std.iso.approver": "Εγκρίθηκε από",
  "sheets.std.gost.chief": "Προϊστ. μηχανικός",
  "sheets.std.gost.doc_no": "Αρ. εγγρ.",
- "sheets.std.iso.document_type": "Τύπος εγγράφου"
+ "sheets.std.iso.document_type": "Τύπος εγγράφου",
+ "sheets.std.iso.checker": "Έλεγχος",
+ "sheets.std.iso.project": "Έργο",
+ "sheets.std.iso.project_no": "Αρ. έργου",
+ "sheets.std.iso.stage": "Στάδιο",
+ "sheets.paper.door_schedule": "Πίνακας θυρών",
+ "sheets.paper.window_schedule": "Πίνακας παραθύρων",
+ "sheets.paper.col_mark": "Σήμανση",
+ "sheets.paper.col_level": "Στάθμη",
+ "sheets.paper.col_width": "Πλάτος, mm",
+ "sheets.paper.col_height": "Ύψος, mm",
+ "sheets.paper.col_sill": "Ποδιά, mm"
 }

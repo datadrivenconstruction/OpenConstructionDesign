@@ -111,5 +111,7 @@
  "shv.fld.iso.document_type": "Loại tài liệu",
  "shv.fld.iso.status": "Trạng thái tài liệu",
  "shv.fld.iso.revision": "Phiên bản",
- "shv.fld.iso.issue_date": "Ngày phát hành"
+ "shv.fld.iso.issue_date": "Ngày phát hành",
+ "shv.fld.iso.project": "Dự án",
+ "shv.fld.iso.project_no": "Số hiệu dự án"
 }

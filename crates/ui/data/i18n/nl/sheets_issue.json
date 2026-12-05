@@ -122,5 +122,16 @@
  "sheets.std.iso.approver": "Goedgekeurd door",
  "sheets.std.gost.chief": "Hoofdingenieur",
  "sheets.std.gost.doc_no": "Doc.nr.",
- "sheets.std.iso.document_type": "Documenttype"
+ "sheets.std.iso.document_type": "Documenttype",
+ "sheets.std.iso.checker": "Gecontroleerd door",
+ "sheets.std.iso.project": "Project",
+ "sheets.std.iso.project_no": "Projectnr.",
+ "sheets.std.iso.stage": "Fase",
+ "sheets.paper.door_schedule": "Deurenstaat",
+ "sheets.paper.window_schedule": "Kozijnenstaat",
+ "sheets.paper.col_mark": "Merk",
+ "sheets.paper.col_level": "Niveau",
+ "sheets.paper.col_width": "Breedte, mm",
+ "sheets.paper.col_height": "Hoogte, mm",
+ "sheets.paper.col_sill": "Borstwering, mm"
 }

@@ -113,5 +113,7 @@
  "shv.fld.iso.document_type": "Tip document",
  "shv.fld.iso.status": "Starea documentului",
  "shv.fld.iso.revision": "Revizie",
- "shv.fld.iso.issue_date": "Data emiterii"
+ "shv.fld.iso.issue_date": "Data emiterii",
+ "shv.fld.iso.project": "Proiect",
+ "shv.fld.iso.project_no": "Număr proiect"
 }

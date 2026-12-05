@@ -113,5 +113,7 @@
  "shv.fld.iso.document_type": "סוג מסמך",
  "shv.fld.iso.status": "סטטוס מסמך",
  "shv.fld.iso.revision": "גרסה",
- "shv.fld.iso.issue_date": "תאריך הנפקה"
+ "shv.fld.iso.issue_date": "תאריך הנפקה",
+ "shv.fld.iso.project": "פרויקט",
+ "shv.fld.iso.project_no": "מספר פרויקט"
 }

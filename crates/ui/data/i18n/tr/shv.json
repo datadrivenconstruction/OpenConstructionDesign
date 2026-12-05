@@ -111,5 +111,7 @@
  "shv.fld.iso.document_type": "Belge türü",
  "shv.fld.iso.status": "Belge durumu",
  "shv.fld.iso.revision": "Revizyon",
- "shv.fld.iso.issue_date": "Yayın tarihi"
+ "shv.fld.iso.issue_date": "Yayın tarihi",
+ "shv.fld.iso.project": "Proje",
+ "shv.fld.iso.project_no": "Proje numarası"
 }
