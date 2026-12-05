@@ -140,8 +140,17 @@ pub(super) fn seg_hits_box(a: [f64; 2], b: [f64; 2], r: &Rect) -> bool {
 
 /// Head of a door, window or wall tag at `c` (host point `at`), half sizes `hw`, `hh`: the
 /// place itself, further out from the wall, beside it, then the mirror across the wall; the
-/// first clear of the linework `work` and of the texts, else the least bad.
-pub(super) fn free_head(c: [f64; 2], at: [f64; 2], hw: f64, hh: f64, work: &[[[f64; 2]; 2]], texts: &[Rect]) -> [f64; 2] {
+/// first clear of the linework `work` and of the texts, else the least bad. A room tag
+/// (`room`) tries the ring about its place instead.
+pub(super) fn free_head(
+    c: [f64; 2],
+    at: [f64; 2],
+    hw: f64,
+    hh: f64,
+    work: &[[[f64; 2]; 2]],
+    texts: &[Rect],
+    room: bool,
+) -> [f64; 2] {
     let v = [c[0] - at[0], c[1] - at[1]];
     let l = v[0].hypot(v[1]);
     let (v, u) = if l > 1e-6 { (v, [v[0] / l, v[1] / l]) } else { ([0.0, 2.0 * hh], [0.0, 1.0]) };
@@ -149,7 +158,7 @@ pub(super) fn free_head(c: [f64; 2], at: [f64; 2], hw: f64, hh: f64, work: &[[[f
     let s = hh + 0.8;
     let m = [at[0] - v[0], at[1] - v[1]];
     let add = |q: [f64; 2], d: [f64; 2], k: f64| [q[0] + d[0] * k, q[1] + d[1] * k];
-    let cands = [
+    let mut cands = vec![
         c,
         add(c, u, s),
         add(c, u, 2.0 * s),
@@ -160,6 +169,10 @@ pub(super) fn free_head(c: [f64; 2], at: [f64; 2], hw: f64, hh: f64, work: &[[[f
         add(m, u, -2.0 * s),
         add(c, u, 3.0 * s),
     ];
+    if room {
+        // a room tag stays in its room: the ring about its place, nearest first
+        cands = ring(2.0 * hh).into_iter().map(|m| [c[0] + m[0], c[1] + m[1]]).collect();
+    }
     let cost = |q: [f64; 2]| {
         let r = [q[0] - hw, q[1] - hh, q[0] + hw, q[1] + hh];
         LINE_COST * crossings(&r, work) as f64 + texts.iter().map(|t| overlap(&r, t)).sum::<f64>()
@@ -348,6 +361,15 @@ impl Ctx<'_> {
 }
 
 /// Room tag: three centred lines; candidates — shifts up/down/sideways.
+/// Offsets on a grid of `s` (1.5 s across, s up and down) up to 9 s across and 5 s up,
+/// nearest first.
+fn ring(s: f64) -> Vec<[f64; 2]> {
+    let mut v: Vec<[f64; 2]> =
+        (-6..=6).flat_map(|i| (-5..=5).map(move |j| [i as f64 * 1.5 * s, j as f64 * s])).collect();
+    v.sort_by(|a, b| a[0].hypot(a[1]).total_cmp(&b[0].hypot(b[1])));
+    v
+}
+
 pub(super) fn room_tag(c: [f64; 2], lines: &[&str], h: f64, layer: usize) -> Pending {
     let ls = lines
         .iter()
@@ -368,11 +390,7 @@ pub(super) fn room_tag(c: [f64; 2], lines: &[&str], h: f64, layer: usize) -> Pen
         [3.0 * s, 0.0],
     ];
     // then a wider ring, nearest first, for a tag that lies on a stair or a cut line
-    let mut far: Vec<[f64; 2]> = (-4..=4)
-        .flat_map(|i| (-3..=3).map(move |j| [i as f64 * 1.5 * s, j as f64 * s]))
-        .filter(|m| !moves.contains(m))
-        .collect();
-    far.sort_by(|a, b| a[0].hypot(a[1]).total_cmp(&b[0].hypot(b[1])));
+    let far: Vec<[f64; 2]> = ring(s).into_iter().filter(|m| !moves.contains(m)).collect();
     moves.extend(far);
     Pending {
         lines: ls,
