@@ -82,6 +82,9 @@ pub mod foot;
 pub mod fitting_insert;
 pub mod classify_ui;
 pub mod wall_ext_ui;
+#[cfg(test)]
+#[path = "space_loads_tests.rs"]
+mod space_loads_tests;
 pub mod erp_panel;
 #[cfg(feature = "link")]
 pub mod erp_revisions;
