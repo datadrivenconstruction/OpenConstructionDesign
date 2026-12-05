@@ -50,7 +50,7 @@ pub(super) const NATIVE: &[(&str, Category, bool)] = &[
     ("IFCWASTETERMINAL", Category::Plumbing, true),
     ("IFCFIRESUPPRESSIONTERMINAL", Category::Plumbing, true),
     ("IFCLIGHTFIXTURE", Category::Lighting, true),
-    ("IFCLAMP", Category::Lighting, true),
+    ("IFCLAMPS", Category::Lighting, true),
     ("IFCAIRTERMINAL", Category::AirTerminal, true),
     ("IFCPIPEFITTING", Category::PipeFitting, true),
     ("IFCDUCTFITTING", Category::DuctFitting, true),
