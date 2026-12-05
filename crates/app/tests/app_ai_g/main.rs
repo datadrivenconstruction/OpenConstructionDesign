@@ -10,6 +10,7 @@ mod e2e_common;
 
 mod e2e_ai_bulk;
 mod e2e_click_edit;
+mod e2e_roof_editor;
 mod e2e_ai_family;
 mod e2e_ai_free;
 mod e2e_ai_layout;
