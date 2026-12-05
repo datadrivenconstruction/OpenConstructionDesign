@@ -870,7 +870,8 @@ mod tests {
     fn a_level_or_type_name_differing_only_by_case_is_refused_with_the_taken_name() {
         let mut m = Model::open(":memory:").unwrap();
         let l1 = m.add_level("Storey A", 0.0).unwrap();
-        let e = m.add_level("storey a ", 3.0).unwrap_err().to_string();
+        // imports may bring such names: the check is on the names people and the AI give
+        let e = m.refuse_taken_level_or_type("level", "storey a ", 0).unwrap_err().to_string();
         assert_eq!(e, "a level named 'Storey A' already exists (names differ only by case); use it or pick another name");
         let l2 = m.add_level("Storey B", 3.0).unwrap();
         let e = m.update_level(l2, "STOREY A", 3.0).unwrap_err().to_string();
