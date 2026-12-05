@@ -624,10 +624,9 @@ pub fn add_default_views(m: &mut Model) -> Result<usize, SheetError> {
     if !m.view_defs().map_err(me)?.is_empty() {
         return Ok(0);
     }
-    let (plans, bb, body) = level_plans(m)?;
-    if plans.is_empty() {
+    let Some((bb, body)) = view_bounds(m)? else {
         return Ok(0);
-    }
+    };
     let grids = m.grid_axes(None).map_err(me)?;
     let mut specs = sections(m, bb, &grids)?;
     specs.extend(ddc_model::compass_elevations_around(body, ELEVATION_OFF));
@@ -639,6 +638,19 @@ pub fn add_default_views(m: &mut Model) -> Result<usize, SheetError> {
     })
     .map_err(me)?;
     Ok(specs.len())
+}
+
+/// The extents `level_plans` gives (whole plan, model body) without drawing a plan per level:
+/// the cuts and edges of a plan lie within the outlines of the scene solids, which
+/// `plan_bbox` already covers. A model with no solid outline, or no level, takes the plans.
+fn view_bounds(m: &Model) -> Result<Option<([f64; 4], [f64; 4])>, SheetError> {
+    if let Some(all) = m.plan_bbox().map_err(me)? {
+        if !m.level_list().map_err(me)?.is_empty() {
+            return Ok(Some((all, all)));
+        }
+    }
+    let (plans, bb, body) = level_plans(m)?;
+    Ok((!plans.is_empty()).then_some((bb, body)))
 }
 
 /// Section 1-1 along the first flight of the lowest stair, 2-2 across it through the middle of
@@ -1408,4 +1420,81 @@ pub fn compass_keys() -> Vec<String> {
         .iter()
         .map(|c| format!("dset.title.elevation_{}", c.to_lowercase()))
         .collect()
+}
+
+#[cfg(test)]
+mod bounds_tests {
+    use super::*;
+    use crate::sheets::dset_fixture::{building, typical_building};
+    use ddc_model::{LayerSpec, WallSpec};
+
+    fn same(a: [f64; 4], b: [f64; 4], what: &str) {
+        for i in 0..4 {
+            assert!((a[i] - b[i]).abs() < 1e-6, "{what}: {a:?} against {b:?}");
+        }
+    }
+
+    /// The bounds of `add_default_views` are the ones the per-level plans gave.
+    fn assert_as_plans(m: &Model, name: &str) {
+        let (plans, bb, body) = level_plans(m).unwrap();
+        let got = view_bounds(m).unwrap();
+        if plans.is_empty() {
+            assert!(got.is_none(), "{name}: nothing drawn, yet bounds {got:?}");
+            return;
+        }
+        let (gbb, gbody) = got.unwrap_or_else(|| panic!("{name}: no bounds"));
+        same(gbb, bb, &format!("{name} plan"));
+        same(gbody, body, &format!("{name} body"));
+    }
+
+    fn walls(levels: usize, per_level: usize) -> Model {
+        let mut m = Model::open(":memory:").unwrap();
+        let t = m
+            .add_wall_type(
+                "W",
+                &[LayerSpec {
+                    material: "masonry".into(),
+                    thickness: 0.25,
+                }],
+            )
+            .unwrap();
+        for l in 0..levels {
+            let lv = m.add_level(&format!("L{l}"), l as f64 * 3.0).unwrap();
+            for k in 0..per_level {
+                let (x, y) = (-4.0 + k as f64 * 5.5, 2.0 + l as f64 * 1.5);
+                m.add_wall(&WallSpec {
+                    a: (x, y),
+                    b: (x + 5.0, y + k as f64),
+                    level: lv,
+                    base_offset: 0.0,
+                    height: 3.0,
+                    wall_type: t,
+                    offset0: None,
+                })
+                .unwrap();
+            }
+        }
+        m
+    }
+
+    #[test]
+    fn default_view_bounds_equal_those_of_the_level_plans() {
+        assert_as_plans(&Model::open(":memory:").unwrap(), "empty");
+        assert_as_plans(&walls(1, 1), "one wall");
+        assert_as_plans(&walls(3, 4), "walls on three levels");
+        let mut empty_level = walls(2, 3);
+        empty_level.add_level("Roof", 9.0).unwrap();
+        assert_as_plans(&empty_level, "level with nothing");
+        assert_as_plans(&building(1).unwrap().0, "office, one floor");
+        assert_as_plans(&building(3).unwrap().0, "office, three floors");
+        assert_as_plans(&typical_building(4).unwrap().0, "typical office");
+    }
+
+    /// Two sections and four elevations, once.
+    #[test]
+    fn default_views_of_a_model_are_added_from_the_bounds() {
+        let mut m = building(2).unwrap().0;
+        assert_eq!(add_default_views(&mut m).unwrap(), 6);
+        assert_eq!(add_default_views(&mut m).unwrap(), 0, "a model with views is left alone");
+    }
 }

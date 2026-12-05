@@ -514,3 +514,75 @@ pub(super) fn finish(
     note_shared_base(db, &source)?;
     Ok(deleted.len())
 }
+
+#[cfg(test)]
+mod cost_tests {
+    use super::*;
+    use rusqlite::trace::{TraceEvent, TraceEventCodes};
+    use std::cell::RefCell;
+
+    thread_local! {
+        static SQL: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
+    }
+
+    fn on_stmt(e: TraceEvent<'_>) {
+        if let TraceEvent::Stmt(_, sql) = e {
+            SQL.with(|l| l.borrow_mut().push(sql.to_string()));
+        }
+    }
+
+    /// Statements run while `merge_added` registers `n` rows this import inserted.
+    fn merge_n(n: usize) -> Vec<String> {
+        let mut db = Connection::open_in_memory().unwrap();
+        db.execute_batch(
+            "CREATE TABLE wall(id INTEGER PRIMARY KEY, name TEXT, height REAL);
+             CREATE TABLE prop(kind TEXT, ref INTEGER, key TEXT, value, unit TEXT);",
+        )
+        .unwrap();
+        for k in 1..=n {
+            db.execute("INSERT INTO wall(id,name,height) VALUES (?1,'w',3.0)", [k as i64])
+                .unwrap();
+            db.execute(
+                "INSERT INTO prop(kind,ref,key,value,unit) VALUES ('wall',?1,'Mark','m','')",
+                [k as i64],
+            )
+            .unwrap();
+        }
+        let mut merge = Merge::new("src", Default::default());
+        let theirs = vec![("height".to_string(), Sql::Real(3.0), String::new())];
+        db.trace_v2(TraceEventCodes::SQLITE_TRACE_STMT, Some(on_stmt as fn(TraceEvent<'_>)))
+            .unwrap();
+        SQL.with(|l| l.borrow_mut().clear());
+        for k in 1..=n {
+            merge_added(&db, &mut merge, &format!("g{k}"), "wall", k as i64, &theirs).unwrap();
+        }
+        db.trace_v2(TraceEventCodes::empty(), None::<fn(TraceEvent<'_>)>)
+            .unwrap();
+        SQL.with(|l| std::mem::take(&mut *l.borrow_mut()))
+    }
+
+    fn count(log: &[String], what: &str) -> usize {
+        log.iter().filter(|s| s.to_lowercase().contains(what)).count()
+    }
+
+    /// The schema is asked at most a constant number of times however many elements are added,
+    /// the properties of an added row are never read (they are `theirs`), and the rest is one
+    /// row read per element.
+    #[test]
+    fn merge_added_runs_a_constant_number_of_schema_queries() {
+        let (small, big) = (merge_n(20), merge_n(200));
+        let (s_schema, b_schema) = (count(&small, "pragma"), count(&big, "pragma"));
+        assert_eq!(
+            s_schema, b_schema,
+            "schema queries grow with the element count: {s_schema} for 20, {b_schema} for 200"
+        );
+        assert!(b_schema <= 2, "{b_schema} schema queries for 200 added rows");
+        assert_eq!(count(&big, "from prop"), 0, "added rows read their properties");
+        assert!(
+            big.len() <= 200 * 2,
+            "{} statements for 200 added rows (first: {:?})",
+            big.len(),
+            big.first()
+        );
+    }
+}
