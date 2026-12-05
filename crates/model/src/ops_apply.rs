@@ -725,7 +725,7 @@ fn create(m: &mut Model, run: &mut Run, slot: u32, el: &NewEl) -> Result<(), Fai
                 wall_type,
                 offset0: None,
             };
-            let id = if bulge != 0.0 { m.add_arc_wall(&spec, bulge)? } else { m.add_wall(&spec)? };
+            let id = m.add_arc_wall_bound(&spec, bulge)?;
             if let Some(l) = lean {
                 m.set_wall_lean(id, l)?;
             }
