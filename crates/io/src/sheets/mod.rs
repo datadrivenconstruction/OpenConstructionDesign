@@ -765,6 +765,8 @@ pub fn compose_styled(
             sep: &sep,
         };
         let mut pending = vec![];
+        // chain figures go first: they stay on their lines, tags have room to move
+        let mut chain_texts: Vec<annot::Pending> = vec![];
         let mut inner = vec![];
         // an edge twice in the view (two bodies share it) or without length draws once, or not at all
         let mut seen_edges = std::collections::HashSet::new();
@@ -1073,18 +1075,28 @@ pub fn compose_styled(
                     let tg = num(&dim, "text_gap");
                     let mid = [(da[0] + db[0]) / 2.0, (da[1] + db[1]) / 2.0];
                     let tw = text_w(&s, th);
-                    if matches!(side, Side::South | Side::North) {
-                        pen.text([mid[0] - tw / 2.0, mid[1] + tg], th, 0.0, &s, DIMS);
+                    let (at, rot, d) = if matches!(side, Side::South | Side::North) {
+                        ([mid[0] - tw / 2.0, mid[1] + tg], 0.0, [1.0, 0.0])
                     } else {
-                        pen.text([mid[0] - tg, mid[1] - tw / 2.0], th, 90.0, &s, DIMS);
-                    }
+                        ([mid[0] - tg, mid[1] - tw / 2.0], 90.0, [0.0, 1.0])
+                    };
+                    // a figure on an axis bubble or another text slides along its line
+                    let k = tw + 1.0;
+                    chain_texts.push(annot::Pending {
+                        lines: vec![(at, s)],
+                        h: th,
+                        rot,
+                        layer: DIMS,
+                        moves: [0.0, 1.0, -1.0, 2.0, -2.0].map(|f| [d[0] * k * f, d[1] * k * f]).to_vec(),
+                    });
                 }
             }
             if let Some(s) = style {
                 s.restyle(pen.out, first_mark, p, paint, &wt);
             }
         }
-        annot::flush(&mut pen, pending);
+        chain_texts.extend(pending);
+        annot::flush(&mut pen, chain_texts);
         actx.flush_inner(&mut pen, inner);
         if !vp.title.is_empty() {
             let s = format!("{}  1:{}", vp.title, vp.scale);
