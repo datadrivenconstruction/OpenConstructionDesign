@@ -25,5 +25,9 @@
  "api.cmd.measure_save": "計測をビューに保存",
  "api.cmd.edit_mass": "マスに履歴ステップを追加: 押し出し、勾配、シェル、フィレット、面取り、オフセット、分割",
  "api.cmd.mass_to_family": "マスのタイムラインからコンポーネントファミリを作成",
- "api.cmd.edit_type": "タイプを編集: 複製、名前、レイヤー、ラップ、パラメータ、MEP サイズ"
+ "api.cmd.edit_type": "タイプを編集: 複製、名前、レイヤー、ラップ、パラメータ、MEP サイズ",
+ "api.cmd.edit_roof": "屋根の変更: タイプ別勾配、結合、天窓、ドーマー、開口、鼻隠し、雨樋",
+ "api.cmd.place_foundation": "壁の下の布基礎、または輪郭上のべた基礎",
+ "api.cmd.create_views": "立面、断面、レベルごとのシート、シートの複製を作成",
+ "api.cmd.build_state": "屋根、断面・立面ビュー、シートを読み戻す"
 }

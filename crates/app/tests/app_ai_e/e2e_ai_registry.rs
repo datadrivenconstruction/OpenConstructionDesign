@@ -142,6 +142,9 @@ const APPLY_ELSEWHERE: &[(&str, &str)] = &[
     ("create_room", "e2e_ai_room: a_rectangular_room_is_one_undo_step"),
     ("place_footings", "e2e_ai_levels: place_footings"),
     ("room_loads", "e2e_ai_levels: room_loads"),
+    ("edit_roof", "e2e_ai_build: roof_presets_match_the_preset_buttons"),
+    ("place_foundation", "e2e_ai_build: strip_footings_match_the_strip_command_and_are_not_doubled"),
+    ("create_views", "e2e_ai_build: elevations_and_level_sheets_match_the_view_commands"),
     ("create_terrain", "e2e_ai_levels: create_terrain"),
 ];
 /// Edit commands that do not write the model in an undo step: they save a card, an option copy

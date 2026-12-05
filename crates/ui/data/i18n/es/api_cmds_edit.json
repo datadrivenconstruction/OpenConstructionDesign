@@ -25,5 +25,9 @@
  "api.cmd.measure_save": "Guardar una medición en una vista",
  "api.cmd.edit_mass": "Añade un paso de historial a una masa: extrusión, desmoldeo, envolvente, empalme, chaflán, desfase o división",
  "api.cmd.mass_to_family": "Crear una familia de componentes a partir de la cronología de una masa",
- "api.cmd.edit_type": "Editar un tipo: copia, nombre, capas, envoltura, parámetros o tamaños MEP"
+ "api.cmd.edit_type": "Editar un tipo: copia, nombre, capas, envoltura, parámetros o tamaños MEP",
+ "api.cmd.edit_roof": "Cambiar una cubierta: pendientes por tipo, unión, claraboya, buhardilla, hueco, alero, canalón",
+ "api.cmd.place_foundation": "Zapatas corridas bajo muros o una losa de cimentación sobre un contorno",
+ "api.cmd.create_views": "Crear alzados, una sección, láminas por nivel o una copia de lámina",
+ "api.cmd.build_state": "Leer de vuelta cubiertas, secciones y alzados y láminas"
 }

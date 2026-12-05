@@ -25,5 +25,9 @@
  "api.cmd.measure_save": "Messung in einer Ansicht speichern",
  "api.cmd.edit_mass": "Einer Masse einen Verlaufsschritt hinzufügen: Ziehen, Entwurf, Schale, Verrundung, Fase, Versatz oder Teilen",
  "api.cmd.mass_to_family": "Bauteilfamilie aus dem Verlauf einer Masse erstellen",
- "api.cmd.edit_type": "Typ bearbeiten: Kopie, Name, Schichten, Umschlag, Parameter oder TGA-Größen"
+ "api.cmd.edit_type": "Typ bearbeiten: Kopie, Name, Schichten, Umschlag, Parameter oder TGA-Größen",
+ "api.cmd.edit_roof": "Dach ändern: Neigungen nach Typ, Verbinden, Dachfenster, Gaube, Ausschnitt, Ortbrett, Dachrinne",
+ "api.cmd.place_foundation": "Streifenfundamente unter Wänden oder eine Bodenplatte über einer Kontur",
+ "api.cmd.create_views": "Ansichten, einen Schnitt, Pläne je Geschoss oder eine Plankopie anlegen",
+ "api.cmd.build_state": "Dächer, Schnitt- und Ansichtsdefinitionen und Pläne zurücklesen"
 }

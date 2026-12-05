@@ -109,6 +109,7 @@ fn lower_tool(act: &ToolAct) -> Result<Vec<Op>, String> {
             return Err("footings under columns have no v1 form yet".into())
         }
         ToolAct::Terrain(_) => return Err("a terrain has no v1 form yet".into()),
+        ToolAct::Build(_) => return Err("roofs, foundations, views and sheets have no v1 form yet".into()),
         ToolAct::SetMaterial { .. } => return Err("a material look has no v1 form yet".into()),
         ToolAct::SetValueSource { .. } => return Err("a value source has no v1 form yet".into()),
         ToolAct::RoomLoads { .. } => return Err("room loads have no v1 form yet".into()),
