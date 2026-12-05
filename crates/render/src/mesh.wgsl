@@ -426,6 +426,13 @@ fn ground_px_m(px: vec2<f32>, z: f32) -> f32 {
     return max(dx, dy);
 }
 
+// Grid colour of the theme: sRGBA, 6 bits each, packed by `pack_rgba6` (renderer.rs).
+fn grid_rgba(v: f32) -> vec4<f32> {
+    let n = u32(v + 0.5);
+    let c = vec3<f32>(f32((n >> 18u) & 63u), f32((n >> 12u) & 63u), f32((n >> 6u) & 63u)) / 63.0;
+    return vec4<f32>(srgb_to_linear(c), f32(n & 63u) / 63.0);
+}
+
 // Faces, edges and grid of the main pass.
 fn shade(i: VOut) -> vec4<f32> {
     let gx = dpdx(i.uv);
@@ -458,10 +465,12 @@ fn shade(i: VOut) -> vec4<f32> {
         if (i.tag == 0x80000002u) { fade = fade * (1.0 - smoothstep(0.6, 1.25, m)); }
         switch (i.tag) {
             case 0x80000001u: {
+                if (u.tone.z > 0.5) { let g = grid_rgba(u.tone.z); return vec4<f32>(g.rgb, g.a * fade); }
                 let c = mix(vec3<f32>(0.42, 0.45, 0.50), vec3<f32>(0.55, 0.60, 0.68), dark);
                 return vec4<f32>(c, mix(0.14, 0.07, dark) * fade);
             }
             case 0x80000002u: {
+                if (u.tone.w > 0.5) { let g = grid_rgba(u.tone.w); return vec4<f32>(g.rgb, g.a * fade); }
                 let c = mix(vec3<f32>(0.38, 0.41, 0.46), vec3<f32>(0.60, 0.65, 0.74), dark);
                 return vec4<f32>(c, mix(0.28, 0.15, dark) * fade);
             }

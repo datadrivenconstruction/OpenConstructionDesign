@@ -87,7 +87,9 @@ impl Look {
         format!("theme.look.{}.desc", self.id)
     }
     pub fn accent_color(&self) -> Color32 {
-        parse_hex(&self.accent).unwrap_or(Color32::from_rgb(0x22, 0x53, 0xC2))
+        parse_hex(&self.accent)
+            .or_else(|| base_tokens().color(Mode::Light, "accent").ok())
+            .unwrap_or_default()
     }
     pub fn face(&self) -> UiFont {
         UiFont::parse(&self.font).unwrap_or_default()

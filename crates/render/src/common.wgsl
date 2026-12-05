@@ -20,7 +20,7 @@ struct U {
     wind: vec4<f32>,        // x: foliage sway, m at 10 m (0: still), y: time, s, z: 1 no image relief (lite level)
     sky: array<vec4<f32>, 3>, // linear colours: zenith, horizon (w: haze density), ground
     look: vec4<f32>,        // x: edge width in pixels, y: normal-edge weight, z: penumbra, w: edge smoothing on
-    tone: vec4<f32>,        // x: exposure before the tone curve (realistic), yzw: reserved
+    tone: vec4<f32>,        // x: exposure before the tone curve (realistic), y: sun below, zw: grid colours (pack_rgba6)
 };
 @group(0) @binding(0) var<uniform> u: U;
 // whole selection: sorted merged [start, end) element ranges, one per texel, rows of sel_n.y

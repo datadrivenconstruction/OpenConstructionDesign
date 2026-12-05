@@ -77,7 +77,7 @@ pub struct FrameUniforms {
     /// w: edge smoothing on. Set by `Renderer::prepare` from `FrameFx`.
     pub look: [f32; 4],
     /// x: exposure before the tone curve of the realistic style, y > 0.5: the sun is below the
-    /// horizon (`with_sun`); zw: reserved.
+    /// horizon (`with_sun`); z, w: minor and major ground grid colour (`with_grid`, 0: built-in).
     pub tone: [f32; 4],
 }
 
@@ -144,6 +144,13 @@ pub fn fit_light_xy(need_lo: Vec2, need_hi: Vec2, all_lo: Vec2, all_hi: Vec2) ->
     let step = sq / 16.0;
     let o = (lo / step).floor() * step;
     (o, o + Vec2::splat(sq))
+}
+
+/// sRGBA as 6 bits per channel in one integer below 2^24, so the f32 holds it exactly;
+/// `grid_rgba` in mesh.wgsl reads it back.
+pub fn pack_rgba6(c: [u8; 4]) -> f32 {
+    let q = |v: u8| u32::from(v >> 2);
+    ((q(c[0]) << 18) | (q(c[1]) << 12) | (q(c[2]) << 6) | q(c[3])) as f32
 }
 
 /// Default sky: cool zenith, pale horizon, warm ground bounce (linear).
@@ -320,6 +327,12 @@ impl FrameUniforms {
     /// Hover colour from the theme's sRGB colour.
     pub fn with_hover(mut self, rgb: [u8; 3]) -> Self {
         self.hover = srgb_linear(rgb);
+        self
+    }
+    /// Ground grid colours (minor, major) from the theme's sRGB tokens, alpha included.
+    pub fn with_grid(mut self, minor: [u8; 4], major: [u8; 4]) -> Self {
+        self.tone[2] = pack_rgba6(minor);
+        self.tone[3] = pack_rgba6(major);
         self
     }
 }

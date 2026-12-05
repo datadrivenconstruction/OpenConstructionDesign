@@ -97,6 +97,8 @@ pub struct Palette {
     pub plate_border: Color32,
     pub ink: Color32,
     pub ink_dim: Color32,
+    /// 3D ground grid, minor and major lines (translucent).
+    pub grid3d: [Color32; 2],
 }
 
 fn build(t: &DesignTokens, mode: Mode, dark: bool) -> Palette {
@@ -106,8 +108,8 @@ fn build(t: &DesignTokens, mode: Mode, dark: bool) -> Palette {
     };
     Palette {
         dark,
-        selection: c("selection"),
-        selection_fill: c("selection.fill"),
+        selection: c("canvas.select"),
+        selection_fill: c("canvas.select.fill"),
         hover: c("hover"),
         preview: c("preview"),
         snap: c("snap"),
@@ -126,6 +128,7 @@ fn build(t: &DesignTokens, mode: Mode, dark: bool) -> Palette {
         plate_border: c("border.subtle"),
         ink: c("text.primary"),
         ink_dim: c("text.secondary"),
+        grid3d: [c("canvas.grid3d.minor"), c("canvas.grid3d.major")],
     }
 }
 

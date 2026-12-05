@@ -248,6 +248,24 @@ mod tests {
         assert_eq!(std::mem::offset_of!(FrameUniforms, fx), size - 128);
     }
 
+    /// The grid colours survive the f32 slot: the shader's unpacking gives the 6-bit channels back,
+    /// and an unset slot (0) keeps the built-in grid.
+    #[test]
+    fn grid_colours_pack_exactly_into_the_tone_slots() {
+        use crate::renderer::{pack_rgba6, FrameUniforms};
+        let cam = crate::camera::OrbitCamera::default();
+        assert_eq!(FrameUniforms::new(&cam, 1.0, None).tone[2..], [0.0, 0.0]);
+        for c in [[0xAA, 0xB2, 0xBC, 0x24], [255, 255, 255, 255], [0, 0, 4, 0], [0xCB, 0xD3, 0xDF, 0x26]] {
+            let v = pack_rgba6(c);
+            assert!(v < 16_777_216.0 && v.fract() == 0.0, "{c:?}: {v}");
+            let n = (v + 0.5) as u32;
+            let back = [(n >> 18) & 63, (n >> 12) & 63, (n >> 6) & 63, n & 63];
+            assert_eq!(back, c.map(|x| u32::from(x >> 2)), "{c:?}");
+        }
+        let u = FrameUniforms::new(&cam, 1.0, None).with_grid([1, 2, 3, 4], [250, 251, 252, 253]);
+        assert_eq!(u.tone[2..], [pack_rgba6([1, 2, 3, 4]), pack_rgba6([250, 251, 252, 253])]);
+    }
+
     #[test]
     fn uniforms_take_set_bounds_and_count() {
         use crate::renderer::FrameUniforms;
