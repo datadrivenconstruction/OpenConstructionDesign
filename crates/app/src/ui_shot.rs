@@ -18,7 +18,7 @@
 //!   type TEXT         text into the focused field key enter|escape|tab|backspace
 //!   fold SPEC         as `--fold`                 settings PAGE   as `--settings-page`
 //!   ai-mode chat|build|review                     select-room NUMBER
-//!   click-demo roof|walls|mixed  a small house, that selected   focus NAME  the bar's value field
+//!   click-demo roof|walls|mixed|wall  a small house, that selected  focus NAME  the bar's value field
 //!   ui-mode ribbon|rail|minimal  the interface mode (not saved)
 //!   ai-demo chat|build|steps|grow|ask|ask-long|stream|error|empty  a scripted conversation in the AI panel (no network)
 //!   frames N          passes before each shot     shot out.png    write the frame

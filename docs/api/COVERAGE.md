@@ -3,11 +3,11 @@
 Generated from `crates/ai/data/ui_coverage.tsv` by `crates/ai/tests/ui_coverage.rs`;
 edit the table, then run that test with `DDC_BLESS_COVERAGE=1`.
 
-580 commands: 133 with an API tool, 318 UI-only, 129 model edits without an API form yet.
+580 commands: 141 with an API tool, 318 UI-only, 121 model edits without an API form yet.
 
 | Kind | Meaning | Commands |
 |---|---|---|
-| api | an API tool does the same | 133 |
+| api | an API tool does the same | 141 |
 | view | UI-only: changes the view or the display, not the model | 109 |
 | nav | UI-only: moves around the project: views, levels, tabs | 36 |
 | dialog | UI-only: opens a window; its edits are their own commands | 85 |
@@ -15,7 +15,7 @@ edit the table, then run that test with `DDC_BLESS_COVERAGE=1`.
 | file | UI-only: opens, saves or exchanges files on the person's disk | 25 |
 | session | UI-only: drives the editor session: tool state, undo, chat, panels | 46 |
 | clipboard | UI-only: the system clipboard, which the API replaces with copy_elements | 3 |
-| gap | edits the model, no API form yet | 129 |
+| gap | edits the model, no API form yet | 121 |
 
 | Command | Kind | API tool or model call | Note |
 |---|---|---|---|
@@ -127,11 +127,11 @@ edit the table, then run that test with `DDC_BLESS_COVERAGE=1`.
 | `arch.void_sweep` | api | `ops_propose:geometry.void` | sweep void sketch |
 | `arch.void_swept_blend` | api | `ops_propose:geometry.void` | swept blend void sketch |
 | `arch.wall` | api | `create_elements:wall` | wall polyline tool |
-| `arch.wall_cornice` | gap | `m.add_sweep` | wall cornice sweep |
+| `arch.wall_cornice` | api | `elem_set:wall.sweeps` | wall cornice sweep (a sweeps row) |
 | `arch.wall_pick` | gap | `ed.commit_walls` | walls from underlay lines |
-| `arch.wall_reveal` | gap | `m.add_sweep` | wall reveal sweep |
+| `arch.wall_reveal` | api | `elem_set:wall.sweeps` | wall reveal (a sweeps row) |
 | `arch.wall_room` | api | `create_elements:wall` | four walls by rectangle |
-| `arch.wall_sweep` | gap | `m.add_sweep` | wall sweep |
+| `arch.wall_sweep` | api | `elem_set:wall.sweeps` | wall sweep (a sweeps row) |
 | `arch.window` | api | `create_elements:window` | window on wall click |
 | `arch.zone` | gap | `m.add_zone` | zone from rooms |
 | `browser.row_delete` | api | `delete_elements` | deletes level/view/element row |
@@ -145,9 +145,9 @@ edit the table, then run that test with `DDC_BLESS_COVERAGE=1`.
 | `ctx.floor.sketch` | gap | `sketch_mode` | edits slab boundary sketch |
 | `ctx.mep.fitting` | gap |  | no handler registered |
 | `ctx.shaft.clean_outline` | gap | `m.apply_shaft_outline_cleanup` | cleans shaft outline after preview |
-| `ctx.wall.attach` | gap | `m.attach_wall_top` | attaches wall top to roof/level |
-| `ctx.wall.detach` | gap | `m.detach_wall_top` | detaches wall top |
-| `ctx.wall.profile` | gap |  | no handler registered |
+| `ctx.wall.attach` | api | `elem_set:wall.top` | attaches wall top to roof/level (top auto) |
+| `ctx.wall.detach` | api | `elem_set:wall.top` | detaches wall top (top none) |
+| `ctx.wall.profile` | api | `elem_set:wall.profile` | wall elevation profile dialog |
 | `data.check` | api | `run_checks` | runs model checks, shows results |
 | `data.clash` | api | `clash` | opens clash window |
 | `data.clash_report` | dialog |  | opens clash window (report) |
@@ -180,8 +180,8 @@ edit the table, then run that test with `DDC_BLESS_COVERAGE=1`.
 | `data.sync_xlsx` | api | `update_elements` | syncs XLSX book into model |
 | `data.table` | nav |  | switches dock to table layout |
 | `drawing.to_detail` | gap | `m.add_annos_batch` | converts view to detail annotations |
-| `e3d.attach_base` | gap | `m.attach_wall_to_slab` | 3D pick; attaches wall base to a floor |
-| `e3d.attach_top` | gap | `m.attach_wall_top/attach_wall_to_slab` | 3D pick; attaches wall top to a roof or floor |
+| `e3d.attach_base` | api | `elem_set:wall.base` | 3D pick; attaches wall base to a floor |
+| `e3d.attach_top` | api | `elem_set:wall.top` | 3D pick; attaches wall top to a roof or floor |
 | `e3d.beam` | api | `create_elements:beam` | 3D beam creation |
 | `e3d.box` | view |  | 3D box tool |
 | `e3d.column` | api | `create_elements:column` | 3D column creation |
