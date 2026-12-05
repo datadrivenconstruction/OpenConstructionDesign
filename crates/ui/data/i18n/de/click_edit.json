@@ -40,5 +40,12 @@
  "click.mixed": "Ausgewählt: {n}",
  "click.tip.keep": "Nur diese in der Auswahl behalten",
  "click.off": "Für diese Auswahl nicht verfügbar",
- "click.tip.delete": "Die {n} ausgewählten löschen; Strg+Z holt sie zurück"
+ "click.tip.delete": "Die {n} ausgewählten löschen; Strg+Z holt sie zurück",
+ "cmd.ctx.roof.sketch": "Grundriss bearbeiten",
+ "cmd.ctx.roof.sketch.desc": "Bearbeitet den Umriss des gewählten Dachs: Kanten verschieben, hinzufügen oder entfernen; Leertaste auf einer Kante schaltet ihre Neigung ein oder aus. Jede Kante behält ihre Neigung. Ein Rückgängig-Schritt.",
+ "cmd.ctx.roof.attach_walls": "Wände anschließen",
+ "cmd.ctx.roof.attach_walls.desc": "Die Wände unter dem gewählten Dach folgen seiner Unterseite, als ein Rückgängig-Schritt.",
+ "click.status.select_roof": "Zuerst ein Dach wählen",
+ "click.form": "Form",
+ "click.tip.form": "Satteldach, Walmdach, Pultdach, Mansarddach oder Mansardsatteldach über dem eigenen Umriss für alle {n} ausgewählten, als ein Rückgängig-Schritt. Die Neigung bleibt."
 }

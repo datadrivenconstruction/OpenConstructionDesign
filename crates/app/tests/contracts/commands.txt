@@ -427,6 +427,8 @@ str.slab_opening | P R C | - | ? | ? | todo |
 ctx.wall.detach | P R | wall | ? | ? | todo |
 ctx.floor.sketch | P R | floor | ? | ? | todo |
 ctx.floor.shape | P R | floor | ? | ? | todo |
+ctx.roof.sketch | P R C | roof | ? | ? | skip | no roof in the fixture: e2e_roof_editor, sketch_mode an_existing_roof_opens_its_own_outline
+ctx.roof.attach_walls | P R C | roof | ? | ? | skip | no roof in the fixture: e2e_roof_editor the_roof_commands_write_through_the_same_list
 mod.wall_edit | P R C | wall,door,window | 0 | once | run |
 mod.curtain_edit | P R C | curtain | 0 | once | run |
 mod.select_same_cat | P C M | - | 0 | once | run |

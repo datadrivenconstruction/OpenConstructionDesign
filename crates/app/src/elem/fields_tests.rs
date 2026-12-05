@@ -480,3 +480,130 @@ fn a_stair_becomes_a_spiral_and_back() {
     let e = set(m, "stair", id, "spiral_r", "2").unwrap_err().to_string();
     assert!(e.contains("set spiral"), "{e}");
 }
+
+/// A 10 x 6 m ring of 3 m walls under a roof at 3 m: slopes per edge as given. Walls the roof
+/// took by its rule are let go, so each test starts with none attached.
+fn roofed(slopes: Vec<Option<f64>>) -> (Model, i64, Vec<i64>) {
+    let mut m = Model::open(":memory:").unwrap();
+    let l = m.add_level("L0", 0.0).unwrap();
+    let layer = |thickness| ddc_model::LayerSpec { material: "Wood".into(), thickness };
+    let st = m.add_slab_type("Roof", &[layer(0.2)]).unwrap();
+    let wt = m.add_wall_type("W", &[layer(0.2)]).unwrap();
+    let c = [(0.0, 0.0), (10.0, 0.0), (10.0, 6.0), (0.0, 6.0)];
+    let walls: Vec<i64> = (0..4)
+        .map(|k| {
+            let s = WallSpec { a: c[k], b: c[(k + 1) % 4], level: l, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: None };
+            m.add_wall(&s).unwrap()
+        })
+        .collect();
+    let kind = RoofKind::Footprint { ring: c.to_vec(), slopes, mansard: None };
+    let r = m
+        .add_roof(&ddc_model::RoofSpec { level: l, slab_type: st, offset: 3.0, overhang: 0.5, fascia: 0.0, kind })
+        .unwrap();
+    for &w in &walls {
+        if m.wall_top_roof(w).unwrap().is_some() {
+            m.detach_wall_top(w).unwrap();
+        }
+    }
+    (m, r, walls)
+}
+
+/// The same outlines in the same order; each may start at another corner or run the other way.
+fn same_rings(a: &str, b: &str) -> bool {
+    let (a, b): (Vec<Vec<P2>>, Vec<Vec<P2>>) = (read(a).unwrap(), read(b).unwrap());
+    a.len() == b.len() && a.iter().zip(&b).all(|(x, y)| same_ring(x, y))
+}
+
+fn edge_slopes(m: &Model, id: i64) -> Vec<Option<f64>> {
+    match m.roof(id).unwrap().kind {
+        RoofKind::Footprint { slopes, .. } => slopes,
+        k => panic!("outline roof, not {k:?}"),
+    }
+}
+
+#[test]
+fn a_roof_form_is_one_word_that_keeps_its_slope_and_undoes() {
+    let (mut m, r, _) = roofed(vec![Some(35.0); 4]);
+    assert_eq!(val(&m, "roof", r, "form"), "hip");
+    set(&mut m, "roof", r, "form", "gable").unwrap();
+    // the long sides slope at the roof's own 35 degrees, the short ends are gables
+    assert_eq!(edge_slopes(&m, r), [Some(35.0), None, Some(35.0), None]);
+    assert_eq!(val(&m, "roof", r, "form"), "gable");
+    m.undo().unwrap();
+    assert_eq!(edge_slopes(&m, r), [Some(35.0); 4]);
+    set(&mut m, "roof", r, "form", "shed 12").unwrap();
+    assert_eq!(edge_slopes(&m, r).iter().flatten().collect::<Vec<_>>(), [&12.0]);
+    assert_eq!(val(&m, "roof", r, "form"), "shed");
+    set(&mut m, "roof", r, "form", "mansard").unwrap();
+    assert!(matches!(m.roof(r).unwrap().kind, RoofKind::Footprint { mansard: Some(_), .. }));
+    assert_eq!(val(&m, "roof", r, "form"), "mansard");
+    // edges set one by one are a custom roof; the same form again leaves each edge's angle
+    set(&mut m, "roof", r, "slopes", "[30,null,45,null]").unwrap();
+    set(&mut m, "roof", r, "mansard", "none").unwrap();
+    assert_eq!(val(&m, "roof", r, "form"), "gable");
+    let top = m.op_top().unwrap();
+    set(&mut m, "roof", r, "form", "gable").unwrap();
+    assert_eq!((edge_slopes(&m, r), m.op_top().unwrap()), (vec![Some(30.0), None, Some(45.0), None], top));
+    for bad in ["custom", "dome", "gable 95", "gable 30 deg extra"] {
+        let e = set(&mut m, "roof", r, "form", bad).unwrap_err().to_string();
+        assert!(e.contains("gable, hip, shed"), "{bad}: {e}");
+    }
+    assert_eq!(m.op_top().unwrap(), top);
+}
+
+#[test]
+fn a_roof_takes_its_openings_in_one_step_and_one_undo_gives_them_back() {
+    let (mut m, r, _) = roofed(vec![Some(30.0), None, Some(30.0), None]);
+    let area = |m: &Model| m.roof_quantities(r).unwrap().geom.plan_area;
+    let (a0, top) = (area(&m), m.op_top().unwrap());
+    assert_eq!(val(&m, "roof", r, "openings"), "[]");
+    let two = "[[[2,2],[3,2],[3,3],[2,3]],[[6,1.5],[8,1.5],[8,2.5],[6,2.5]]]";
+    set(&mut m, "roof", r, "openings", two).unwrap();
+    assert_eq!(m.host_openings(ddc_model::OpeningHost::Roof(r)).unwrap().len(), 2);
+    assert!((a0 - area(&m) - 3.0).abs() < 1e-6, "plan area {a0} -> {}", area(&m));
+    assert!(same_rings(&val(&m, "roof", r, "openings"), two));
+    // still one roof: stair exits are holes in it, not pieces
+    assert_eq!(m.sql().query_row("SELECT count(*) FROM roof", [], |x| x.get::<_, i64>(0)).unwrap(), 1);
+    m.undo().unwrap();
+    assert_eq!((val(&m, "roof", r, "openings"), m.op_top().unwrap()), ("[]".to_string(), top));
+    assert!((area(&m) - a0).abs() < 1e-9);
+    // a dormer cut is its own list and stays when the openings change
+    set(&mut m, "roof", r, "dormers", "[[[4,0.5],[5,0.5],[5,1.5],[4,1.5]]]").unwrap();
+    set(&mut m, "roof", r, "openings", two).unwrap();
+    set(&mut m, "roof", r, "openings", "[]").unwrap();
+    assert_eq!(val(&m, "roof", r, "openings"), "[]");
+    assert!(same_rings(&val(&m, "roof", r, "dormers"), "[[[4,0.5],[5,0.5],[5,1.5],[4,1.5]]]"));
+    // an outline off the roof is refused by number and nothing is written
+    let top = m.op_top().unwrap();
+    let e = set(&mut m, "roof", r, "openings", "[[[2,2],[3,2],[3,3]],[[20,20],[21,20],[21,21]]]").unwrap_err().to_string();
+    assert!(e.contains("opening 2"), "{e}");
+    let e = set(&mut m, "roof", r, "openings", "[[[2,2],[3,2]]]").unwrap_err().to_string();
+    assert!(e.contains("three points"), "{e}");
+    assert_eq!((val(&m, "roof", r, "openings"), m.op_top().unwrap()), ("[]".to_string(), top));
+}
+
+#[test]
+fn the_walls_under_a_roof_follow_it_in_one_step() {
+    let (mut m, r, walls) = roofed(vec![Some(45.0), None, Some(45.0), None]);
+    assert_eq!(val(&m, "roof", r, "walls"), "[]");
+    let top = m.op_top().unwrap();
+    set(&mut m, "roof", r, "walls", "under").unwrap();
+    for &w in &walls {
+        assert_eq!(m.wall_top_roof(w).unwrap(), Some(r), "wall {w}");
+    }
+    // the gable ends rise to the ridge
+    assert_eq!(m.wall_top_profile(walls[1]).unwrap().map(|p| p.len()), Some(3));
+    m.undo().unwrap();
+    assert_eq!(m.op_top().unwrap(), top);
+    assert!(walls.iter().all(|&w| m.wall_top_roof(w).unwrap().is_none()));
+    set(&mut m, "roof", r, "walls", &format!("[{}]", walls[1])).unwrap();
+    assert_eq!(val(&m, "roof", r, "walls"), format!("[{}]", walls[1]));
+    // `under` adds to what follows the roof; a list is the whole set
+    set(&mut m, "roof", r, "walls", "under").unwrap();
+    set(&mut m, "roof", r, "walls", &format!("[{},{}]", walls[0], walls[2])).unwrap();
+    assert_eq!(val(&m, "roof", r, "walls"), format!("[{},{}]", walls[0], walls[2]));
+    set(&mut m, "roof", r, "walls", "none").unwrap();
+    assert_eq!(val(&m, "roof", r, "walls"), "[]");
+    let e = set(&mut m, "roof", r, "walls", "[999]").unwrap_err().to_string();
+    assert!(e.contains("wall 999"), "{e}");
+}

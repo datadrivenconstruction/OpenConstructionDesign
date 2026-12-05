@@ -348,6 +348,29 @@ pub fn edges_step(id: i64, slopes: &[Option<f64>]) -> ToolStep {
     }
 }
 
+/// Roof forms the bar offers, the words of the element API's `form`.
+pub const FORMS: [&str; 5] = ["gable", "hip", "shed", "mansard", "gambrel"];
+
+/// The form a selection of roofs shares: `Some(None)` while they differ or one is custom,
+/// `None` when the selection is not only outline roofs.
+pub fn roof_form(m: &Model, items: &[(&'static str, i64)]) -> Option<Option<String>> {
+    if items.is_empty() || items.iter().any(|i| i.0 != "roof") {
+        return None;
+    }
+    let ids: Vec<i64> = items.iter().map(|i| i.1).collect();
+    let (_, vals) = api::own_values(m, "roof", &ids, "form")?;
+    let mut common: Option<Option<String>> = None;
+    for v in vals {
+        let v = Some(v?).filter(|v| FORMS.contains(&v.as_str()));
+        common = Some(match common {
+            None => v,
+            Some(c) if c == v => c,
+            Some(_) => None,
+        });
+    }
+    common
+}
+
 /// A 10 x 6 m house for pictures of the bar (`--ui-shot`, `click-demo`): four walls (one higher),
 /// a room and a gabled roof, then `what` selected: roof, walls, mixed (two walls and the room).
 pub fn demo(ed: &mut Editor, what: &str) -> Result<(), Error> {

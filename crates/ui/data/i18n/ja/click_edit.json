@@ -40,5 +40,12 @@
  "click.mixed": "選択: {n}",
  "click.tip.keep": "選択をこれだけに絞る",
  "click.off": "この選択では使用できません",
- "click.tip.delete": "選択した {n} 個を削除します。Ctrl+Z で元に戻せます"
+ "click.tip.delete": "選択した {n} 個を削除します。Ctrl+Z で元に戻せます",
+ "cmd.ctx.roof.sketch": "フットプリントを編集",
+ "cmd.ctx.roof.sketch.desc": "選択した屋根の輪郭を編集します：エッジの移動・追加・削除、エッジ上でSpaceを押すと勾配のオン/オフ。各エッジは自分の勾配を保ちます。元に戻すは1回。",
+ "cmd.ctx.roof.attach_walls": "壁をアタッチ",
+ "cmd.ctx.roof.attach_walls.desc": "選択した屋根の下の壁が屋根の下面に沿います。元に戻すは1回。",
+ "click.status.select_roof": "先に屋根を選択してください",
+ "click.form": "形状",
+ "click.tip.form": "選択した{n}件の屋根を、自身の輪郭のまま切妻・寄棟・片流れ・マンサード・ギャンブレルにします。元に戻すは1回。勾配は保たれます。"
 }

@@ -40,5 +40,12 @@
  "click.mixed": "Selected: {n}",
  "click.tip.keep": "Keep only these in the selection",
  "click.off": "Not available for this selection",
- "click.tip.delete": "Delete the {n} selected; Ctrl+Z brings them back"
+ "click.tip.delete": "Delete the {n} selected; Ctrl+Z brings them back",
+ "cmd.ctx.roof.sketch": "Edit footprint",
+ "cmd.ctx.roof.sketch.desc": "Edits the outline of the selected roof: move, add or remove edges; Space on an edge turns its slope on or off. Each edge keeps its own slope. One undo step.",
+ "cmd.ctx.roof.attach_walls": "Attach walls",
+ "cmd.ctx.roof.attach_walls.desc": "The walls under the selected roof follow its underside, as one undo step.",
+ "click.status.select_roof": "Select a roof first",
+ "click.form": "Form",
+ "click.tip.form": "Gable, hip, shed, mansard or gambrel over the roof's own outline for all {n} selected, as one undo step. The slope stays."
 }

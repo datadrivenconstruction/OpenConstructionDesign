@@ -583,6 +583,178 @@ fn roof_mansard_set(m: &mut Model, id: i64, t: &str) -> Result<(), Error> {
     m.update_roof(id, &s)
 }
 
+/// One undo step: inside the caller's step when one is open (the bar, an AI plan), else its own.
+fn one_step(m: &mut Model, kind: &str, f: impl FnOnce(&mut Model) -> Result<(), Error>) -> Result<(), Error> {
+    if m.sql().is_autocommit() {
+        m.atomic(kind, f)
+    } else {
+        f(m)
+    }
+}
+
+fn outline_roof(m: &Model, id: i64, what: &str) -> Result<(Vec<P2>, Vec<Option<f64>>, Option<(f64, Option<f64>)>), Error> {
+    match m.roof(id)?.kind {
+        RoofKind::Footprint { ring, slopes, mansard } => Ok((ring, slopes, mansard)),
+        _ => bad(format!("{what}: only a roof made from an outline has it; set profile or rise of this one")),
+    }
+}
+
+/// The preset whose sloped edges and break match the roof's own, or "custom".
+pub(crate) fn roof_form_get(m: &Model, id: i64) -> Result<String, Error> {
+    use ddc_geom::roof_shape::{preset, Preset};
+    let (ring, slopes, mansard) = outline_roof(m, id, "form")?;
+    let pts: Vec<ddc_geom::V2> = ring.iter().map(|p| ddc_geom::v2(p.0, p.1)).collect();
+    let deg = slopes.iter().flatten().next().copied().unwrap_or(30.0);
+    let (brk, upper) = mansard.unwrap_or((1.5, Some(25.0)));
+    for p in Preset::ALL {
+        let (s, mn) = preset(&pts, p, deg, upper, brk);
+        if s.len() == slopes.len() && s.iter().zip(&slopes).all(|(a, b)| a.is_some() == b.is_some()) && mn.is_some() == mansard.is_some() {
+            return Ok(p.name().into());
+        }
+    }
+    Ok("custom".into())
+}
+
+const FORMS: &str = "form is gable, hip, shed, mansard or gambrel, with a slope in degrees if wanted: 'gable 35'";
+
+/// A preset over the roof's own outline; the slope stays unless one is given (a break is new: 70/60 degrees).
+fn roof_form_set(m: &mut Model, id: i64, t: &str) -> Result<(), Error> {
+    use ddc_geom::roof_shape::Preset;
+    let t = t.trim().to_lowercase();
+    let mut w = t.split_whitespace();
+    let p = w.next().and_then(Preset::parse).ok_or_else(|| Error::Invalid(FORMS.into()))?;
+    let given: Option<f64> = match w.next() {
+        Some(x) => Some(read(bare(x, &["deg", "\u{b0}"]))?),
+        None => None,
+    };
+    if w.next().is_some() || given.is_some_and(|d| !(d > 0.0 && d < 90.0)) {
+        return bad(format!("{FORMS}; a slope is more than 0 and less than 90 degrees"));
+    }
+    // the same form keeps each edge's own angle
+    if given.is_none() && roof_form_get(m, id)? == p.name() {
+        return Ok(());
+    }
+    let (_, slopes, mansard) = outline_roof(m, id, "form")?;
+    let had = slopes.iter().flatten().next().copied();
+    let broken = matches!(p, Preset::Mansard | Preset::Gambrel);
+    let slope = given.unwrap_or(match (broken, mansard.is_some()) {
+        (true, false) if p == Preset::Mansard => 70.0,
+        (true, false) => 60.0,
+        (false, true) => 30.0,
+        _ => had.unwrap_or(30.0),
+    });
+    let (brk, upper) = mansard.unwrap_or((1.5, Some(25.0)));
+    m.apply_roof_preset(id, p, slope, upper, brk)
+}
+
+fn same_ring(a: &[P2], b: &[P2]) -> bool {
+    a.len() == b.len() && b.iter().all(|q| a.iter().any(|p| (p.0 - q.0).hypot(p.1 - q.1) < 1e-6))
+}
+
+/// Openings (or dormer cuts) of a roof: their outlines, in the order they were made.
+fn roof_openings_get(m: &Model, id: i64, dormer: bool) -> Result<String, Error> {
+    m.roof(id)?;
+    let rings: Vec<Vec<P2>> = m
+        .host_openings(ddc_model::OpeningHost::Roof(id))?
+        .into_iter()
+        .filter(|o| o.dormer == dormer)
+        .map(|o| o.ring)
+        .collect();
+    Ok(rings.text())
+}
+
+/// The roof's openings become exactly `t` (a list of outlines, `[]` none); one undo step.
+fn roof_openings_put(m: &mut Model, id: i64, t: &str, dormer: bool) -> Result<(), Error> {
+    use ddc_geom::sketch::{Sketch, SketchCurve};
+    m.roof(id)?;
+    let want: Vec<Vec<P2>> = match t.trim() {
+        "" | "none" => vec![],
+        t => read(t)?,
+    };
+    if let Some(i) = want.iter().position(|r| r.len() < 3) {
+        return bad(format!("opening {}: an outline is at least three points [[x,y],...]", i + 1));
+    }
+    let host = ddc_model::OpeningHost::Roof(id);
+    let have: Vec<ddc_model::HostOpening> = m.host_openings(host)?.into_iter().filter(|o| o.dormer == dormer).collect();
+    if have.len() == want.len() && have.iter().zip(&want).all(|(o, w)| same_ring(&o.ring, w)) {
+        return Ok(());
+    }
+    one_step(m, "roof_openings", |m| {
+        for o in &have {
+            m.delete_host_opening(o.id)?;
+        }
+        for (i, r) in want.iter().enumerate() {
+            let n = r.len();
+            let curves = (0..n)
+                .map(|k| SketchCurve::Line { a: ddc_geom::v2(r[k].0, r[k].1), b: ddc_geom::v2(r[(k + 1) % n].0, r[(k + 1) % n].1) })
+                .collect();
+            m.add_host_opening(host, &Sketch { curves }, dormer)
+                .map_err(|e| Error::Invalid(format!("opening {}: {e}", i + 1)))?;
+        }
+        Ok(())
+    })
+}
+
+fn roof_walls(m: &Model, id: i64) -> Result<Vec<i64>, Error> {
+    m.roof(id)?;
+    let mut st = m.sql().prepare("SELECT id FROM wall WHERE top_roof=?1 ORDER BY id")?;
+    let v = st.query_map([id], |r| r.get(0))?.collect::<Result<_, _>>()?;
+    Ok(v)
+}
+
+/// Straight walls of the roof's level whose middle lies under the roof.
+fn walls_under(m: &Model, id: i64) -> Result<Vec<i64>, Error> {
+    let s = m.roof(id)?;
+    let g = m.roof_geometry(id)?;
+    let mut st = m.sql().prepare("SELECT id, ax, ay, bx, by FROM wall WHERE level=?1 AND bulge=0 ORDER BY id")?;
+    let rows: Vec<(i64, f64, f64, f64, f64)> =
+        st.query_map([s.level], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)))?.collect::<Result<_, _>>()?;
+    Ok(rows
+        .into_iter()
+        .filter(|w| g.top_at(ddc_geom::v2((w.1 + w.3) / 2.0, (w.2 + w.4) / 2.0)).is_some())
+        .map(|w| w.0)
+        .collect())
+}
+
+/// The walls whose tops follow the roof become exactly `t`: a list of wall ids, `under` (every
+/// wall of the roof's level under it that can reach it) or none; one undo step.
+fn roof_walls_put(m: &mut Model, id: i64, t: &str) -> Result<(), Error> {
+    let under = t.trim().eq_ignore_ascii_case("under");
+    let have = roof_walls(m, id)?;
+    // `under` adds to the walls already following the roof; a list is the whole set
+    let want: Vec<i64> = match t.trim() {
+        _ if under => have.iter().copied().chain(walls_under(m, id)?.into_iter().filter(|w| !have.contains(w))).collect(),
+        "" | "none" => vec![],
+        t => read(t)?,
+    };
+    if under && want.is_empty() {
+        return bad(format!("no wall of the roof's level stands under roof {id}"));
+    }
+    let mut keep: Vec<i64> = want.iter().copied().filter(|w| have.contains(w)).collect();
+    let gone: Vec<i64> = have.iter().copied().filter(|w| !want.contains(w)).collect();
+    let new: Vec<i64> = want.iter().copied().filter(|w| !have.contains(w)).collect();
+    if gone.is_empty() && new.is_empty() {
+        return Ok(());
+    }
+    one_step(m, "roof_walls", |m| {
+        for w in gone {
+            m.detach_wall_top(w)?;
+        }
+        for w in new {
+            match m.attach_wall_top(w, id) {
+                Ok(()) => keep.push(w),
+                // `under` takes the walls that can reach the roof; a named wall must
+                Err(_) if under => {}
+                Err(e) => return Err(Error::Invalid(format!("wall {w}: {e}"))),
+            }
+        }
+        if keep.is_empty() && under {
+            return bad(format!("no wall of the roof's level can reach roof {id}: its walls stand outside it or above its underside"));
+        }
+        Ok(())
+    })
+}
+
 fn stair_first_get(m: &Model, id: i64) -> Result<String, Error> {
     match &m.stair(id)?.shape {
         StairShape::L { first, .. } | StairShape::U { first, .. } => Ok(first.text()),
@@ -776,6 +948,14 @@ pub static FIELDS: &[Field] = &[
         RoofKind::Footprint { slopes, .. } => slopes),
     field!("roof", "mansard", "list", "[height m, upper slope deg or none]", ["mansard_h", "mansard_deg"],
         roof_mansard_get, roof_mansard_set),
+    field!("roof", "form", "text", "gable, hip, shed, mansard or gambrel; 'gable 35' with a slope", [],
+        roof_form_get, roof_form_set),
+    field!("roof", "openings", "rings", "m: outlines cut through the roof (stair exits, shafts); [] none", [],
+        |m, id| roof_openings_get(m, id, false), |m, id, t| roof_openings_put(m, id, t, false)),
+    field!("roof", "dormers", "rings", "m: outlines that cut only the slopes, for dormers; [] none", [],
+        |m, id| roof_openings_get(m, id, true), |m, id, t| roof_openings_put(m, id, t, true)),
+    field!("roof", "walls", "list", "wall ids whose tops follow the roof; under = every wall below it; none", [],
+        |m, id| Ok(roof_walls(m, id)?.text()), roof_walls_put),
     inside!("roof", "a", "point", "m", ["ax", "ay"], Model::roof, Model::update_roof, kind, RoofKind::Extrusion { a, .. } => a),
     inside!("roof", "b", "point", "m", ["bx", "by"], Model::roof, Model::update_roof, kind, RoofKind::Extrusion { b, .. } => b),
     inside!("roof", "profile", "ring", "m", [], Model::roof, Model::update_roof, kind, RoofKind::Extrusion { profile, .. } => profile),

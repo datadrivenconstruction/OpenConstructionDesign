@@ -40,5 +40,12 @@
  "click.mixed": "Seleccionados: {n}",
  "click.tip.keep": "Conservar solo estos en la selección",
  "click.off": "No disponible para esta selección",
- "click.tip.delete": "Eliminar los {n} seleccionados; Ctrl+Z los recupera"
+ "click.tip.delete": "Eliminar los {n} seleccionados; Ctrl+Z los recupera",
+ "cmd.ctx.roof.sketch": "Editar huella",
+ "cmd.ctx.roof.sketch.desc": "Edita el contorno de la cubierta seleccionada: mover, añadir o quitar bordes; Espacio sobre un borde activa o quita su pendiente. Cada borde conserva su pendiente. Un paso de deshacer.",
+ "cmd.ctx.roof.attach_walls": "Unir muros",
+ "cmd.ctx.roof.attach_walls.desc": "Los muros bajo la cubierta seleccionada siguen su cara inferior, en un paso de deshacer.",
+ "click.status.select_roof": "Seleccione primero una cubierta",
+ "click.form": "Forma",
+ "click.tip.form": "A dos aguas, a cuatro aguas, a un agua, mansarda o gambrel sobre el propio contorno para los {n} seleccionados, en un paso de deshacer. La pendiente se mantiene."
 }

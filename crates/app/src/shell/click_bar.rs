@@ -28,6 +28,8 @@ pub struct Bar {
     fields: Vec<Field>,
     types: Option<Types>,
     edges: Option<Vec<Option<f64>>>,
+    /// The form the selected roofs share (`Some(None)`: they differ or one is custom).
+    form: Option<Option<String>>,
     levels: Vec<String>,
     /// Typed text per field name (`edge.N` for a roof edge).
     bufs: HashMap<String, String>,
@@ -84,6 +86,7 @@ impl Bar {
         self.fields = ce::fields(&ed.model, &self.items);
         self.types = ce::types(&ed.model, &self.items);
         self.edges = ce::roof_edges(&ed.model, &self.items);
+        self.form = ce::roof_form(&ed.model, &self.items);
         self.levels = crate::ai::modify_plan::levels(&ed.model).map(|v| v.into_iter().map(|l| l.1).collect()).unwrap_or_default();
         if !same_sel {
             // a preview of the last selection stays as its change: it is never taken back here
@@ -341,6 +344,30 @@ impl EditorApp {
         }
     }
 
+    /// The form of the selected roofs over their own outlines (gable, hip...); a dash while
+    /// they differ or the edges were set one by one.
+    fn click_form(&mut self, ui: &mut egui::Ui, bar: &mut Bar) {
+        let Some(form) = bar.form.clone() else { return };
+        let th = self.sh.theme.clone();
+        let names: Vec<String> = ce::FORMS.iter().map(|f| tr(&format!("cmd.arch.roof_{f}.short"), &[])).collect();
+        let refs: Vec<&str> = names.iter().map(String::as_str).collect();
+        let at = form.as_deref().and_then(|f| ce::FORMS.iter().position(|x| *x == f));
+        let mut sel = at.unwrap_or(usize::MAX);
+        let r = widgets::dropdown_shown(ui, &th, "ddc.clickbar.form", &mut sel, &refs, Some(110.0), None, None, at.is_none().then_some("\u{2014}"));
+        let n = bar.items.len().to_string();
+        let r = widgets::rich_tooltip(r, &th, &tr("click.form", &[]), &tr("click.tip.form", &[("n", n.as_str())]), "");
+        if r.changed() {
+            if let Some(f) = ce::FORMS.get(sel) {
+                let steps = ce::set_steps(&self.ed.model, &bar.items, "form", f);
+                match ce::run(&mut self.ed, steps) {
+                    Ok(_) => self.click_done(),
+                    Err(e) => bar.err = Some(("form".into(), e.to_string())),
+                }
+                bar.key = None;
+            }
+        }
+    }
+
     /// A level field: the project's levels as a list.
     fn click_level(&mut self, ui: &mut egui::Ui, bar: &mut Bar, f: &Field) {
         let th = self.sh.theme.clone();
@@ -403,6 +430,10 @@ impl EditorApp {
                 ui.add_space(k::GAP);
                 self.click_type(ui, &mut bar);
                 ui.add_space(k::GAP);
+                if bar.form.is_some() {
+                    self.click_form(ui, &mut bar);
+                    ui.add_space(k::GAP);
+                }
                 self.click_actions(ui, &bar, cat_key, out);
             });
             let fields = bar.fields.clone();
@@ -440,9 +471,9 @@ impl EditorApp {
         let one_kind = bar.kinds.len() == 1;
         let kind = bar.kinds.first().map_or("", |k| k.0);
         let extra = match kind {
-            "roof" if one_kind => Some("arch.roof_edges"),
-            "wall" if one_kind => Some("ctx.wall.attach"),
-            _ => None,
+            "roof" if one_kind => vec!["arch.roof_opening", "arch.roof_edges"],
+            "wall" if one_kind => vec!["ctx.wall.attach"],
+            _ => vec![],
         };
         for id in extra.into_iter().chain(["mod.select_similar", widgets::ribbon::ASK_AI_CMD]) {
             if !ids.iter().any(|x| x == id) {

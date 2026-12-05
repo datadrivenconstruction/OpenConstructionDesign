@@ -27,6 +27,16 @@ pub fn register(app: &mut EditorApp) {
             crate::sketch_mode::begin(&mut a.ed, SketchHost::Slab(id));
         }
     });
+    app.register_command("ctx.roof.sketch", |a| {
+        if let Some(id) = roofs_sel(a).first().copied() {
+            if matches!(a.ed.model.roof(id).map(|s| s.kind), Ok(RoofKind::Extrusion { .. })) {
+                a.ed.status = Some(a.sh.cat.t("sketch_edit.sk_roof_extrude"));
+                return;
+            }
+            crate::sketch_mode::begin(&mut a.ed, SketchHost::Roof(id));
+        }
+    });
+    app.register_command("ctx.roof.attach_walls", attach_under);
     app.register_command("ctx.floor.shape", |a| {
         if let Some(id) = slab_sel(a) {
             if let Err(e) = crate::shape_edit::begin(&mut a.ed, id) {
@@ -42,11 +52,54 @@ fn opening(a: &mut EditorApp, h: OpeningHost, dormer: bool) {
         Sel::Slab(i) => Some(*i),
         _ => None,
     });
-    let h = match (h, sel) {
-        (OpeningHost::Slab(_), Some(id)) => OpeningHost::Slab(id),
+    let roof = roofs_sel_quiet(a).first().copied();
+    let h = match (h, sel, roof) {
+        (OpeningHost::Slab(_), Some(id), _) => OpeningHost::Slab(id),
+        (OpeningHost::Roof(_), _, Some(id)) => OpeningHost::Roof(id),
         _ => h,
     };
     crate::sketch_mode::begin_opening(&mut a.ed, h, dormer);
+}
+
+fn roofs_sel_quiet(a: &EditorApp) -> Vec<i64> {
+    a.ed.selection
+        .iter()
+        .filter_map(|s| match s {
+            Sel::Ext(c, i) if *c == crate::editor::structx::ROOF_CODE => Some(*i),
+            _ => None,
+        })
+        .collect()
+}
+
+fn roofs_sel(a: &mut EditorApp) -> Vec<i64> {
+    let v = roofs_sel_quiet(a);
+    if v.is_empty() {
+        a.ed.status = Some(a.sh.cat.t("click.status.select_roof"));
+    }
+    v
+}
+
+/// The walls under each selected roof follow it: the roof's `walls` set to `under`, the very
+/// step the AI writes; all roofs in one undo step.
+fn attach_under(a: &mut EditorApp) {
+    let steps: Vec<_> = roofs_sel(a)
+        .into_iter()
+        .map(|id| crate::ai::modify_plan::ToolStep::ElemSet {
+            table: "roof",
+            id,
+            name: "walls".into(),
+            value: "under".into(),
+            scope: ddc_model::TypeScope::Auto,
+        })
+        .collect();
+    if steps.is_empty() {
+        return;
+    }
+    let n = steps.len().to_string();
+    a.ed.status = Some(match crate::click_edit::run(&mut a.ed, steps) {
+        Ok(_) => crate::tr("click.done", &[("n", n.as_str())]),
+        Err(e) => e.to_string(),
+    });
 }
 
 fn slab_sel(a: &mut EditorApp) -> Option<i64> {

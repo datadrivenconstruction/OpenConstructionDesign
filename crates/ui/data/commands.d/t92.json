@@ -115,5 +115,37 @@
   "context": [
    "floor"
   ]
+ },
+ {
+  "id": "ctx.roof.sketch",
+  "icon": "floor-sketch",
+  "mnemonic": null,
+  "shortcuts": [],
+  "tab": null,
+  "surfaces": [
+   "R",
+   "C"
+  ],
+  "stage": "Mx",
+  "group": "profile",
+  "context": [
+   "roof"
+  ]
+ },
+ {
+  "id": "ctx.roof.attach_walls",
+  "icon": "wall-attach",
+  "mnemonic": null,
+  "shortcuts": [],
+  "tab": null,
+  "surfaces": [
+   "R",
+   "C"
+  ],
+  "stage": "Mx",
+  "group": "profile",
+  "context": [
+   "roof"
+  ]
  }
 ]

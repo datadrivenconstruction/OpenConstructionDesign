@@ -582,18 +582,16 @@ pub fn delete_elems(ed: &mut Editor, es: &[Elem]) -> bool {
 
 // ---------------------------------------------------------------- registration
 
+/// The roof's `form`, the very step the AI writes; a roof that has the form already keeps it.
 fn preset(app: &mut EditorApp, p: Preset) {
     let Some(roof) = need_roof(&mut app.ed) else {
         return;
     };
-    let (slope, upper, brk) = match p {
-        Preset::Mansard => (70.0, Some(25.0), 1.5),
-        Preset::Gambrel => (60.0, Some(25.0), 1.5),
-        _ => (30.0, None, 0.0),
-    };
-    run(&mut app.ed, "roof_edge.done", move |m| {
-        m.apply_roof_preset(roof, p, slope, upper, brk)
-    });
+    let steps = crate::click_edit::set_steps(&app.ed.model, &[("roof", roof)], "form", p.name());
+    match crate::click_edit::run(&mut app.ed, steps) {
+        Ok(_) => app.ed.say(Severity::Info, t("roof_edge.done")),
+        Err(e) => app.ed.say(Severity::Error, format!("{}: {e}", t("roof_edge.failed"))),
+    }
 }
 
 fn h_join(app: &mut EditorApp) {

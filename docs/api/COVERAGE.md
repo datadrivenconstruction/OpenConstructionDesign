@@ -3,11 +3,11 @@
 Generated from `crates/ai/data/ui_coverage.tsv` by `crates/ai/tests/ui_coverage.rs`;
 edit the table, then run that test with `DDC_BLESS_COVERAGE=1`.
 
-580 commands: 131 with an API tool, 318 UI-only, 131 model edits without an API form yet.
+582 commands: 140 with an API tool, 318 UI-only, 124 model edits without an API form yet.
 
 | Kind | Meaning | Commands |
 |---|---|---|
-| api | an API tool does the same | 131 |
+| api | an API tool does the same | 140 |
 | view | UI-only: changes the view or the display, not the model | 109 |
 | nav | UI-only: moves around the project: views, levels, tabs | 36 |
 | dialog | UI-only: opens a window; its edits are their own commands | 85 |
@@ -15,7 +15,7 @@ edit the table, then run that test with `DDC_BLESS_COVERAGE=1`.
 | file | UI-only: opens, saves or exchanges files on the person's disk | 25 |
 | session | UI-only: drives the editor session: tool state, undo, chat, panels | 46 |
 | clipboard | UI-only: the system clipboard, which the API replaces with copy_elements | 3 |
-| gap | edits the model, no API form yet | 131 |
+| gap | edits the model, no API form yet | 124 |
 
 | Command | Kind | API tool or model call | Note |
 |---|---|---|---|
@@ -82,7 +82,7 @@ edit the table, then run that test with `DDC_BLESS_COVERAGE=1`.
 | `arch.component` | api | `create_elements:comp` | component placement |
 | `arch.curtain_wall` | api | `create_elements:curtain` | curtain wall by line |
 | `arch.door` | api | `create_elements:door` | door on wall click |
-| `arch.dormer` | gap | `m.add_host_opening` | dormer in roof by sketch |
+| `arch.dormer` | api | `elem_set:roof.dormers` | dormer cut in roof; the roof's dormers list |
 | `arch.fascia` | gap | `m.add_sweep` | fascia sweep on roof edges |
 | `arch.floor` | api | `create_elements:floor` | floor slab by loop |
 | `arch.grid` | api | `create_elements:grid` | grid line by two points |
@@ -98,13 +98,13 @@ edit the table, then run that test with `DDC_BLESS_COVERAGE=1`.
 | `arch.roof_barrel` | gap | `m.add_barrel_roof` | barrel roof dialog |
 | `arch.roof_edges` | dialog |  | roof edge elements list/properties |
 | `arch.roof_extrusion` | gap | `m.add_roof` | roof by extrusion over wall |
-| `arch.roof_gable` | gap | `m.apply_roof_preset` | applies gable preset to roof |
-| `arch.roof_gambrel` | gap | `m.apply_roof_preset` | applies gambrel preset to roof |
-| `arch.roof_hip` | gap | `m.apply_roof_preset` | applies hip preset to roof |
+| `arch.roof_gable` | api | `elem_set:roof.form` | gable over the roof outline; roof form gable |
+| `arch.roof_gambrel` | api | `elem_set:roof.form` | gambrel over the roof outline; roof form gambrel |
+| `arch.roof_hip` | api | `elem_set:roof.form` | hip over the roof outline; roof form hip |
 | `arch.roof_join` | gap | `m.join_roof` | joins roof to target roof |
-| `arch.roof_mansard` | gap | `m.apply_roof_preset` | applies mansard preset to roof |
-| `arch.roof_opening` | gap | `m.add_host_opening` | roof opening by sketch |
-| `arch.roof_shed` | gap | `m.apply_roof_preset` | applies shed preset to roof |
+| `arch.roof_mansard` | api | `elem_set:roof.form` | mansard over the roof outline; roof form mansard |
+| `arch.roof_opening` | api | `elem_set:roof.openings` | roof opening (stair exit, shaft); the roof's openings list |
+| `arch.roof_shed` | api | `elem_set:roof.form` | shed over the roof outline; roof form shed |
 | `arch.roof_taper` | gap | `m.add_taper_on_slab` | tapered insulation on slab |
 | `arch.roof_unjoin` | gap | `m.unjoin_roof` | unjoins roofs |
 | `arch.room` | api | `create_elements:room` | room by point |
@@ -144,6 +144,8 @@ edit the table, then run that test with `DDC_BLESS_COVERAGE=1`.
 | `ctx.floor.shape` | gap | `m.set_slab_shape` | edits slab shape |
 | `ctx.floor.sketch` | gap | `sketch_mode` | edits slab boundary sketch |
 | `ctx.mep.fitting` | gap |  | no handler registered |
+| `ctx.roof.attach_walls` | api | `elem_set:roof.walls` | walls under the roof follow it; roof walls under |
+| `ctx.roof.sketch` | api | `elem_set:roof.ring` | roof footprint sketch; the roof's ring and slopes |
 | `ctx.shaft.clean_outline` | gap | `m.apply_shaft_outline_cleanup` | cleans shaft outline after preview |
 | `ctx.wall.attach` | gap | `m.attach_wall_top` | attaches wall top to roof/level |
 | `ctx.wall.detach` | gap | `m.detach_wall_top` | detaches wall top |

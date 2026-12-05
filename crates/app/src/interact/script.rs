@@ -599,6 +599,15 @@ fn arm_fn(name: &str) -> Option<ArmFn> {
                 }
             }
         }),
+        "ctx.roof.sketch" => Box::new(|ed: &mut Editor| {
+            let roof = ed.selection.iter().find_map(|s| match s {
+                crate::editor::Sel::Ext(c, id) if *c == crate::editor::structx::ROOF_CODE => Some(*id),
+                _ => None,
+            });
+            if let Some(id) = roof {
+                crate::sketch_mode::begin(ed, ddc_model::SketchHost::Roof(id));
+            }
+        }),
         "ctx.floor.sketch" => Box::new(|ed: &mut Editor| {
             if let Some(id) = selected_slab(ed) {
                 crate::sketch_mode::begin(ed, ddc_model::SketchHost::Slab(id));
