@@ -304,3 +304,28 @@ mod tests {
         assert!((area - 2.0 * (6.0 + 8.0 + 12.0)).abs() < 1e-6, "{area}");
     }
 }
+
+#[cfg(test)]
+mod probe_csv_10k {
+    use ddc_model::{LayerSpec, Model, WallSpec};
+    #[test]
+    fn probe_bimd_csv_10k() {
+        let mut m = Model::open(":memory:").unwrap();
+        let lv = m.add_level("L0", 0.0).unwrap();
+        let wt = m.add_wall_type("w", &[LayerSpec { material: "m".into(), thickness: 0.2 }]).unwrap();
+        let specs: Vec<WallSpec> = (0..10_000)
+            .map(|i| {
+                let (x, y) = ((i % 100) as f64 * 6.0, (i / 100) as f64 * 6.0);
+                WallSpec { a: (x, y), b: (x + 5.0, y), level: lv, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: None }
+            })
+            .collect();
+        m.add_walls(&specs).unwrap();
+        let t = web_time::Instant::now();
+        let csv = super::csv_full(&m).unwrap();
+        let c = t.elapsed().as_secs_f64();
+        let t = web_time::Instant::now();
+        let ifc = crate::ifc::export_ifc(&m).unwrap();
+        let x = t.elapsed().as_secs_f64();
+        panic!("PROBE csv_full 10k walls {c:.2} s ({} rows), export_ifc {x:.2} s ({} MB)", csv.lines().count(), ifc.len() / 1_000_000);
+    }
+}
