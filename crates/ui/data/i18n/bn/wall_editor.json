@@ -10,5 +10,7 @@
  "click.join.butt": "বাট",
  "click.join.miter": "মাইটার",
  "click.join.square": "সোজা",
- "click.join.none": "যুক্ত নয়"
+ "click.join.none": "যুক্ত নয়",
+ "wall_top.offset": "উপরিভাগের অফসেট",
+ "wall_top.offset_tip": "লেভেলের উপরে উপরিভাগের উচ্চতা; ঋণাত্মক হলে নিচে শেষ হয়। একটি আনডু ধাপ।"
 }

@@ -10,5 +10,7 @@
  "click.join.butt": "Uchma-uch",
  "click.join.miter": "Qiya",
  "click.join.square": "To'g'ri burchak",
- "click.join.none": "Ulanmagan"
+ "click.join.none": "Ulanmagan",
+ "wall_top.offset": "Yuqori siljish",
+ "wall_top.offset_tip": "Yuqorining o'z sathidan balandligi; manfiy qiymat undan pastda tugaydi. Bitta bekor qilish qadami."
 }
