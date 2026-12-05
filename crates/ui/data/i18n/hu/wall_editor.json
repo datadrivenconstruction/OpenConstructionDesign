@@ -1,0 +1,14 @@
+{
+ "click.pick.top": "Felső él",
+ "click.pick.join_a": "Kezdet",
+ "click.pick.join_b": "Vég",
+ "click.tip.top": "Mihez kötődik mind a(z) {n} kijelölt felső éle: saját magasság, egy felső szint vagy tető. Egy visszavonási lépés.",
+ "click.tip.join_a": "Hogyan csatlakozik mind a(z) {n} kijelölt kezdete a következő falhoz. Egy visszavonási lépés.",
+ "click.tip.join_b": "Hogyan csatlakozik mind a(z) {n} kijelölt vége a következő falhoz. Egy visszavonási lépés.",
+ "click.top.none": "Saját magasság",
+ "click.top.roof": "Tető {n}",
+ "click.join.butt": "Tompa",
+ "click.join.miter": "Gérvágás",
+ "click.join.square": "Derékszögű",
+ "click.join.none": "Nincs csatlakoztatva"
+}

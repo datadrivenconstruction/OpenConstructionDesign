@@ -495,7 +495,23 @@ fn sweep_cmd(ed: &mut Editor, cmd: Cmd, p: &Params) -> bool {
             } else {
                 sp.z
             };
-            (SweepHost::Walls(walls), z, sp.side)
+            // one more row of the first wall's `sweeps`, the very value the AI writes
+            let row = serde_json::json!([
+                if kind == SweepKind::Reveal { "reveal" } else { "sweep" },
+                sp.profile,
+                if sp.side > 0 { "left" } else { "right" },
+                z,
+                sp.dx,
+                sp.dy,
+                walls
+            ]);
+            return run(ed, "roof_edge.done", move |m| {
+                let have = crate::elem::api::own_value(m, "wall", w0, "sweeps").and_then(|r| r.value).unwrap_or_default();
+                let mut list: Vec<serde_json::Value> = serde_json::from_str(&have).unwrap_or_default();
+                list.push(row.clone());
+                let value = serde_json::Value::Array(list).to_string();
+                crate::elem::api::set(m, "wall", w0, "sweeps", &value, &ddc_model::TypeScope::Auto)
+            });
         }
     };
     let s = SweepSpec {
