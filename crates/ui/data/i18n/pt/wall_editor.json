@@ -10,5 +10,7 @@
  "click.join.butt": "Topo a topo",
  "click.join.miter": "Meia-esquadria",
  "click.join.square": "Esquadria",
- "click.join.none": "Sem ligação"
+ "click.join.none": "Sem ligação",
+ "wall_top.offset": "Desvio superior",
+ "wall_top.offset_tip": "Altura do topo acima do seu nível; negativa termina abaixo. Um só passo de anular."
 }

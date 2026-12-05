@@ -10,5 +10,7 @@
  "click.join.butt": "Butt",
  "click.join.miter": "Miter",
  "click.join.square": "Parisukat",
- "click.join.none": "Hindi dugtong"
+ "click.join.none": "Hindi dugtong",
+ "wall_top.offset": "Offset sa itaas",
+ "wall_top.offset_tip": "Taas ng itaas mula sa level nito; ang negatibo ay nagtatapos sa ilalim. Isang hakbang ng undo."
 }

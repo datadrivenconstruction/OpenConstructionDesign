@@ -463,3 +463,42 @@ fn a_selected_roof_takes_a_dragged_corner_or_edge_as_one_undo_step_and_keeps_its
     ed.undo();
     assert_eq!(roof_ring(&ed.model, id).0, ring0, "undo takes the corner back");
 }
+
+#[test]
+fn a_wall_selection_lists_its_top_and_joins_and_a_pick_writes_like_a_typed_value() {
+    let mut ed = Editor::new_in_memory().unwrap();
+    let (level, wt) = (ed.level, ed.types[0].id);
+    let spec = |a, b| WallSpec { a, b, level, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: None };
+    let w = ed.model.add_wall(&spec((0.0, 0.0), (6.0, 0.0))).unwrap();
+    let w2 = ed.model.add_wall(&spec((0.0, 4.0), (6.0, 4.0))).unwrap();
+    let up = ed.model.add_level("Upper", 3.2).unwrap();
+    ed.reload().unwrap();
+    let name = ed.model.sql().query_row("SELECT name FROM level WHERE id=?1", [up], |r| r.get::<_, String>(0)).unwrap();
+    let items = vec![("wall", w), ("wall", w2)];
+    let ps = picks(&ed.model, &items);
+    let names: Vec<&str> = ps.iter().map(|p| p.name).collect();
+    assert_eq!(names, ["top", "join_a", "join_b"]);
+    let top = &ps[0];
+    assert_eq!(top.current.map(|i| top.options[i].0.as_str()), Some("none"));
+    let to = format!("level {name}");
+    assert!(top.options.iter().any(|o| o.0 == to), "{:?}", top.options);
+    assert_eq!(ps[2].options.iter().map(|o| o.0.as_str()).collect::<Vec<_>>(), JOINS);
+    // the option a pick writes is the very value the assistant writes, one undo step for both walls
+    let n = ed.undo_len();
+    run(&mut ed, set_steps(&ed.model, &items, "top", &to)).unwrap();
+    assert_eq!(ed.undo_len(), n + 1);
+    assert_eq!((value(&ed.model, "wall", w, "top"), value(&ed.model, "wall", w2, "top")), (to.clone(), to.clone()));
+    let top = &picks_of(&ed, &items)[0];
+    assert_eq!(top.current.map(|i| top.options[i].0.clone()), Some(to));
+    // walls that differ show no option
+    run(&mut ed, set_steps(&ed.model, &[("wall", w)], "join_b", "none")).unwrap();
+    assert_eq!(picks_of(&ed, &items)[2].current, None);
+    ed.undo();
+    assert_eq!(picks_of(&ed, &items)[2].current.map(|i| JOINS[i]), Some("butt"));
+    // other kinds have none
+    assert!(picks(&ed.model, &[("wall", w), ("room", 1)]).is_empty());
+}
+
+fn picks_of(ed: &Editor, items: &[(&'static str, i64)]) -> Vec<Pick> {
+    picks(&ed.model, items)
+}
