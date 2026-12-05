@@ -83,5 +83,7 @@
  "api.cmd.route_mep": "ソースからターゲットまでの経路網を計画",
  "api.cmd.supply_fixtures": "すべての衛生器具に給水と排水を計画",
  "api.cmd.power_devices": "分電盤から機器に給電する回路を計画",
- "api.cmd.panel_schedule": "分電盤の回路"
+ "api.cmd.panel_schedule": "分電盤の回路",
+ "api.cmd.compute_loads": "室とゾーンごとの暖房・冷房負荷",
+ "api.cmd.list_connectors": "配置済み部品のコネクタ"
 }

@@ -1,0 +1,14 @@
+{
+ "space_loads.title": "Инженерные системы и нагрузки",
+ "space_loads.people": "Люди",
+ "space_loads.lighting": "Освещение",
+ "space_loads.equipment": "Оборудование",
+ "space_loads.heating_set": "Температура отопления",
+ "space_loads.cooling_set": "Температура охлаждения",
+ "space_loads.airflow": "Приточный воздух",
+ "space_loads.heating": "Тепловая нагрузка",
+ "space_loads.cooling": "Холодильная нагрузка",
+ "space_loads.supply": "Приточный воздух",
+ "space_loads.people_total": "Люди",
+ "space_loads.tip": "Число в этих единицах или пусто для значения по нормам. Нагрузки считаются по стенам, окнам и этим значениям."
+}

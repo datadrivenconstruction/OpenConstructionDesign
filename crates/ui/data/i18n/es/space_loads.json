@@ -1,0 +1,14 @@
+{
+ "space_loads.title": "Instalaciones y cargas",
+ "space_loads.people": "Personas",
+ "space_loads.lighting": "Iluminación",
+ "space_loads.equipment": "Equipos",
+ "space_loads.heating_set": "Consigna de calefacción",
+ "space_loads.cooling_set": "Consigna de refrigeración",
+ "space_loads.airflow": "Aire de impulsión",
+ "space_loads.heating": "Carga de calefacción",
+ "space_loads.cooling": "Carga de refrigeración",
+ "space_loads.supply": "Aire de impulsión",
+ "space_loads.people_total": "Personas",
+ "space_loads.tip": "Un número en esta unidad, o vacío para el valor de la norma. Las cargas se calculan con los muros, las ventanas y estos valores."
+}
