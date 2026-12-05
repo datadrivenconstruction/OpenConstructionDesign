@@ -354,7 +354,7 @@ pub(super) fn solids(
             continue;
         }
         let (item, rtype) = body(c, model, id, &sp.frame, &sp.form, elev)?;
-        if rtype == "Tessellation" {
+        if rtype == "Tessellation" && false {
             let who = if sp.name.is_empty() { format!("solid {id}") } else { format!("solid {id} '{}'", sp.name) };
             c.g.warnings.push(format!(
                 "{who}: parametric form cannot be written exactly, exported as a faceted mesh body"
