@@ -107,6 +107,8 @@ struct Opening {
 }
 
 struct Room {
+    /// Index in `rooms` of the call.
+    idx: usize,
     lv: Lv,
     name: String,
     kind: String,
@@ -251,6 +253,68 @@ pub fn inner_point(p: &[P2]) -> P2 {
         }
     }
     best.1
+}
+
+fn seg_dist(q: P2, a: P2, b: P2) -> f64 {
+    let ab = sub(b, a);
+    let l2 = dot(ab, ab);
+    let t = if l2 > 0.0 { (dot(sub(q, a), ab) / l2).clamp(0.0, 1.0) } else { 0.0 };
+    dist(q, (a.0 + ab.0 * t, a.1 + ab.1 * t))
+}
+
+/// Inside the outline and more than `ON_LINE` away from its edges.
+fn strictly_inside(p: &[P2], q: P2) -> bool {
+    let n = p.len();
+    if (0..n).any(|i| seg_dist(q, p[i], p[(i + 1) % n]) < ON_LINE) {
+        return false;
+    }
+    let mut inside = false;
+    for i in 0..n {
+        let (a, b) = (p[i], p[(i + 1) % n]);
+        if (a.1 > q.1) != (b.1 > q.1) && q.0 < a.0 + (q.1 - a.1) / (b.1 - a.1) * (b.0 - a.0) {
+            inside = !inside;
+        }
+    }
+    inside
+}
+
+/// Whether two outlines share area, not only edges or corners: an edge of one crosses an edge
+/// of the other, a corner lies inside the other, or a cell of the grid through both outlines'
+/// corners lies inside both (outlines that run along each other's edges).
+fn overlap(a: &[P2], b: &[P2]) -> bool {
+    let bounds = |p: &[P2]| {
+        p.iter().fold([f64::MAX, f64::MAX, f64::MIN, f64::MIN], |r, q| [r[0].min(q.0), r[1].min(q.1), r[2].max(q.0), r[3].max(q.1)])
+    };
+    let (ba, bb) = (bounds(a), bounds(b));
+    let lo = (ba[0].max(bb[0]), ba[1].max(bb[1]));
+    let hi = (ba[2].min(bb[2]), ba[3].min(bb[3]));
+    if hi.0 - lo.0 < 2.0 * ON_LINE || hi.1 - lo.1 < 2.0 * ON_LINE {
+        return false;
+    }
+    let side = |x: f64| if x > EPS { 1 } else if x < -EPS { -1 } else { 0 };
+    for i in 0..a.len() {
+        let (p, q) = (a[i], a[(i + 1) % a.len()]);
+        for j in 0..b.len() {
+            let (r, s) = (b[j], b[(j + 1) % b.len()]);
+            let (d1, d2) = (side(cross(sub(q, p), sub(r, p))), side(cross(sub(q, p), sub(s, p))));
+            let (d3, d4) = (side(cross(sub(s, r), sub(p, r))), side(cross(sub(s, r), sub(q, r))));
+            if d1 * d2 < 0 && d3 * d4 < 0 {
+                return true;
+            }
+        }
+    }
+    if a.iter().any(|q| strictly_inside(b, *q)) || b.iter().any(|q| strictly_inside(a, *q)) {
+        return true;
+    }
+    let cuts = |along_x: bool, lo: f64, hi: f64| {
+        let k = |q: &P2| if along_x { q.0 } else { q.1 };
+        let mut v: Vec<f64> = a.iter().chain(b).map(k).filter(|x| *x > lo && *x < hi).chain([lo, hi]).collect();
+        v.sort_by(f64::total_cmp);
+        v.dedup_by(|x, y| (*x - *y).abs() < 2.0 * ON_LINE);
+        v.windows(2).map(|w| (w[0] + w[1]) / 2.0).collect::<Vec<f64>>()
+    };
+    let (xs, ys) = (cuts(true, lo.0, hi.0), cuts(false, lo.1, hi.1));
+    xs.iter().any(|x| ys.iter().any(|y| strictly_inside(a, (*x, *y)) && strictly_inside(b, (*x, *y))))
 }
 
 /// One line of walls on a level: direction `u` (canonical sign) and its offset.
@@ -418,6 +482,11 @@ fn opening_list(o: &J, key: &str, kind: &'static str, path: &str, poly: Option<&
 /// Reads and checks the whole description against the model as it stands; every problem is
 /// returned, nothing is written.
 pub fn scene_of(c: &Core, a: &J, slot0: u32) -> Result<Scene, Vec<Problem>> {
+    read_scene(c, a, slot0).map(|r| r.0)
+}
+
+/// The scene and what it still lacks ([`lacks`]), or every problem of the description.
+fn read_scene(c: &Core, a: &J, slot0: u32) -> Result<(Scene, Vec<String>), Vec<Problem>> {
     let m = &c.ed.model;
     let mut p = Problems(vec![]);
     let all = levels(m).map_err(|e| vec![("args".to_string(), e.to_string())])?;
@@ -576,7 +645,18 @@ pub fn scene_of(c: &Core, a: &J, slot0: u32) -> Result<Scene, Vec<Problem>> {
                 p.add(format!("{}.height", o.path), format!("its top at {:.2} m is above the {height:.2} m walls", o.sill + o.height));
             }
         }
-        rooms.push(Room { lv, name, kind, polygon, height, openings });
+        rooms.push(Room { idx: i, lv, name, kind, polygon, height, openings });
+    }
+    for (j, b) in rooms.iter().enumerate() {
+        for a in &rooms[..j] {
+            if a.lv == b.lv && overlap(&a.polygon, &b.polygon) {
+                let why = format!(
+                    "overlaps rooms[{}] on its level: neighbours share an edge and never overlap; move an edge, or split the larger room around the smaller one",
+                    a.idx
+                );
+                p.add(format!("rooms[{}].polygon", b.idx), why);
+            }
+        }
     }
     for (i, w) in list(&a["walls"], "walls", &mut p).iter().enumerate() {
         let path = format!("walls[{i}]");
@@ -611,6 +691,7 @@ pub fn scene_of(c: &Core, a: &J, slot0: u32) -> Result<Scene, Vec<Problem>> {
     }));
     // openings: each on the one wall piece that holds it whole, none overlapping
     let mut placed: Vec<(String, f64, f64, String)> = vec![];
+    let mut doors: Vec<(Lv, P2, P2)> = vec![];
     for r in &rooms {
         let n = r.polygon.len();
         for o in &r.openings {
@@ -650,16 +731,21 @@ pub fn scene_of(c: &Core, a: &J, slot0: u32) -> Result<Scene, Vec<Problem>> {
                 continue;
             }
             placed.push((host, along, along + o.width, o.path.clone()));
+            if o.kind == "door" {
+                doors.push((r.lv, q0, q1));
+            }
             items.push(NewElem::Opening { wall, along, width: o.width, height: o.height, sill: o.sill, kind: o.kind.to_string() });
         }
     }
     // floors
+    let mut floored: Vec<Lv> = vec![];
     for (i, s) in list(&a["slabs"], "slabs", &mut p).iter().enumerate() {
         let path = format!("slabs[{i}]");
         let lv = level_of(s, "level", &path, &mut p);
         let outer = ring(s, "polygon", &path, &mut p);
         let offset = number(s, "offset", &path, &mut p).unwrap_or(0.0);
         if let (Some((lv, _)), Some(outer)) = (lv, outer) {
+            floored.push(lv);
             items.push(NewElem::Slab { level: lv.id(), stype: None, offset, outer, holes: vec![] });
         }
     }
@@ -775,7 +861,7 @@ pub fn scene_of(c: &Core, a: &J, slot0: u32) -> Result<Scene, Vec<Problem>> {
         let fam = f["family"].as_str().unwrap_or_default();
         let ctype = comp_type(m, fam);
         if ctype.is_none() {
-            p.add(format!("{path}.family"), format!("no family or type {fam:?} in the project: find_families lists them"));
+            p.add(format!("{path}.family"), format!("no family or type {fam:?} in the project: family_find lists them"));
         }
         let at = pair(&f["at"]);
         if at.is_none() {
@@ -801,9 +887,129 @@ pub fn scene_of(c: &Core, a: &J, slot0: u32) -> Result<Scene, Vec<Problem>> {
     if !p.0.is_empty() {
         return Err(p.0);
     }
+    let notes = lacks(m, &all, &new_levels, &rooms, &doors, &floored, &replaced);
     let mut replace: Vec<i64> = replaced.into_iter().collect();
     replace.sort_unstable();
-    Ok(Scene { new_levels, replace, slot0, items })
+    Ok((Scene { new_levels, replace, slot0, items }, notes))
+}
+
+/// Most notes one reply lists.
+const LACKS_MOST: usize = 20;
+
+/// What a sound scene still lacks to be a usable building: rooms no door opens into, storeys of
+/// rooms no stair joins, levels of rooms without a floor slab. Notes for the model, not problems.
+fn lacks(
+    m: &Model,
+    all: &[(i64, String, f64)],
+    new_levels: &[(String, f64)],
+    rooms: &[Room],
+    doors: &[(Lv, P2, P2)],
+    floored: &[Lv],
+    replaced: &HashSet<i64>,
+) -> Vec<String> {
+    let level = |lv: Lv| -> (String, f64) {
+        match lv {
+            Lv::New(k) => new_levels[k].clone(),
+            Lv::Old(id) => all.iter().find(|l| l.0 == id).map_or((format!("level:{id}"), 0.0), |l| (l.1.clone(), l.2)),
+        }
+    };
+    let kept = |lv: Lv| match lv {
+        Lv::Old(id) if !replaced.contains(&id) => Some(id),
+        _ => None,
+    };
+    let mut out = vec![];
+    let mut held: HashMap<i64, Vec<(P2, P2)>> = HashMap::new();
+    for r in rooms {
+        let n = r.polygon.len();
+        let on_edge = |a: P2, b: P2| {
+            let mid = ((a.0 + b.0) / 2.0, (a.1 + b.1) / 2.0);
+            (0..n).any(|k| seg_dist(mid, r.polygon[k], r.polygon[(k + 1) % n]) < 0.01)
+        };
+        let mut has = doors.iter().any(|d| d.0 == r.lv && on_edge(d.1, d.2));
+        if let (false, Some(id)) = (has, kept(r.lv)) {
+            has = held.entry(id).or_insert_with(|| old_doors(m, id)).iter().any(|d| on_edge(d.0, d.1));
+        }
+        if !has {
+            let name = if r.name.is_empty() { String::new() } else { format!(" ({})", r.name) };
+            out.push(format!(
+                "rooms[{}]{name} has no door: add doors on an edge it shares with a room that has one, or on the outside",
+                r.idx
+            ));
+        }
+    }
+    let mut storeys: Vec<(f64, String)> = vec![];
+    for r in rooms {
+        let (name, z) = level(r.lv);
+        if !storeys.iter().any(|s| s.1 == name) {
+            storeys.push((z, name));
+        }
+    }
+    storeys.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let q = "SELECT count(*) FROM stair s JOIN level a ON a.id=s.level JOIN level b ON b.id=s.top_level WHERE a.elevation<=?1 AND b.elevation>=?2";
+    for w in storeys.windows(2) {
+        let n: i64 = m.sql().query_row(q, [w[0].0 + 1e-6, w[1].0 - 1e-6], |r| r.get(0)).unwrap_or(0);
+        if n == 0 {
+            out.push(format!(
+                "no stair joins levels {:?} and {:?}: add one with create_elements (cat stair, level, top_level) inside a room, with a shaft or slab opening above it",
+                w[0].1, w[1].1
+            ));
+        }
+    }
+    let mut seen: Vec<Lv> = vec![];
+    for r in rooms {
+        if seen.contains(&r.lv) || floored.contains(&r.lv) {
+            continue;
+        }
+        seen.push(r.lv);
+        let q = "SELECT count(*) FROM slab WHERE level=?1";
+        let has = kept(r.lv).is_some_and(|id| m.sql().query_row(q, [id], |x| x.get::<_, i64>(0)).unwrap_or(0) > 0);
+        if !has {
+            out.push(format!("level {:?} has rooms but no floor slab: add slabs [{{level, polygon}}] under them", level(r.lv).0));
+        }
+    }
+    if out.len() > LACKS_MOST {
+        let more = out.len() - LACKS_MOST;
+        out.truncate(LACKS_MOST);
+        out.push(format!("and {more} more"));
+    }
+    out
+}
+
+/// Doors in the straight walls of a level, as their two ends on the wall axis.
+fn old_doors(m: &Model, level: i64) -> Vec<(P2, P2)> {
+    let q = "SELECT w.ax, w.ay, w.bx, w.by, o.along, o.width FROM opening o JOIN wall w ON w.id=o.wall WHERE w.level=?1 AND lower(o.kind) LIKE '%door%' AND COALESCE(w.bulge, 0)=0";
+    let Ok(mut st) = m.sql().prepare(q) else { return vec![] };
+    let rows = st.query_map([level], |r| {
+        let f = |k: usize| r.get::<_, f64>(k);
+        Ok(((f(0)?, f(1)?), (f(2)?, f(3)?), f(4)?, f(5)?))
+    });
+    let Ok(rows) = rows else { return vec![] };
+    let out: Vec<(P2, P2)> = rows
+        .flatten()
+        .filter_map(|(a, b, along, width)| {
+            let l = dist(a, b);
+            let u = ((b.0 - a.0) / l.max(EPS), (b.1 - a.1) / l.max(EPS));
+            let at = |t: f64| (a.0 + u.0 * t, a.1 + u.1 * t);
+            (l > EPS).then(|| (at(along), at(along + width)))
+        })
+        .collect();
+    out
+}
+
+/// The reply with the notes in its `lacks` field: a JSON object stays one object.
+fn with_lacks(reply: &str, notes: &[String]) -> String {
+    if notes.is_empty() {
+        return reply.to_string();
+    }
+    let body = reply.trim_end();
+    let list = J::from(notes.to_vec());
+    match body.strip_suffix('}') {
+        Some(head) if serde_json::from_str::<J>(body).is_ok_and(|v| v.is_object()) => {
+            let sep = if head.trim_end().ends_with('{') { "" } else { "," };
+            format!("{head}{sep}\"lacks\":{list}}}")
+        }
+        _ => format!("{reply}\nlacks: {}", notes.join("; ")),
+    }
 }
 
 /// The refusal of a description with problems: every one, with its path.
@@ -976,7 +1182,7 @@ pub fn author_scene(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String
     let probe = scene_of(c, a, c.plan.next_slot + 1).map_err(|p| refusal::wire(&refusal_of(&p)))?;
     let item = c.next_item_id();
     let slot0 = c.plan.reserve_slots(probe.items.len() as u32, item);
-    let scene = scene_of(c, a, slot0).map_err(|p| refusal::wire(&refusal_of(&p)))?;
+    let (scene, notes) = read_scene(c, a, slot0).map_err(|p| refusal::wire(&refusal_of(&p)))?;
     let mut created: Vec<String> = (0..scene.new_levels.len()).map(|k| format!("level:new{}", k + 1)).collect();
     created.extend(scene.items.iter().enumerate().map(|(i, e)| format!("{}:n{}", e.cat(), slot0 + i as u32)));
     let r = c.add_item(title_of(a), why_of(a), PlanOp::Tool(ToolAct::AuthorScene(Box::new(scene.clone()))), cx.actor)?;
@@ -990,6 +1196,7 @@ pub fn author_scene(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String
             .detail(format!("not achieved: {}", text.join("; ")));
         done.reply.text = super::achieved::flag(&done.reply.text, &r);
     }
+    done.reply.text = with_lacks(&done.reply.text, &notes);
     Ok(done)
 }
 
