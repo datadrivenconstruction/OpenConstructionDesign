@@ -19,6 +19,7 @@
 //!   fold SPEC         as `--fold`                 settings PAGE   as `--settings-page`
 //!   ai-mode chat|build|review                     select-room NUMBER
 //!   ai-demo chat|build|steps|grow|ask|ask-long|stream|error|empty  a scripted conversation in the AI panel (no network)
+//!   task-demo open|export  a long task in progress: the loading window of an IFC open, or the export card
 //!   frames N          passes before each shot     shot out.png    write the frame
 //!   onboard STEP      the first-start wizard on that step (0-based)
 //!   sheet-demo canvas|active|print|props|sets     demo sheets with a title block
@@ -92,6 +93,7 @@ const ACTIONS: &[&str] = &[
     "settings",
     "ai-mode",
     "ai-demo",
+    "task-demo",
     "select-room",
     "frames",
     "shot",
@@ -694,6 +696,12 @@ pub fn run(
                 crate::ai::ui::modes::enter(&mut app, m);
             }
             "ai-demo" => crate::ai::ui::demo::seed(&mut app, &s.arg).map_err(|e| err(&e))?,
+            // a long task in progress: `open` (the loading window) or `export` (the task card)
+            "task-demo" => match s.arg.as_str() {
+                "open" => crate::open::build::demo_open(&mut app, "tower_final.ifc"),
+                "export" => crate::export_job::demo(&mut app, "tower_final.glb"),
+                _ => return Err(err("task-demo open|export")),
+            },
             "select-room" => {
                 let id = app
                     .ed

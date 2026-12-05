@@ -42,5 +42,7 @@
  "job.dxf.kind.leader": "लीडर",
  "job.dxf.kind.solid": "ठोस",
  "job.dxf.kind.proxy": "प्रॉक्सी ऑब्जेक्ट",
- "job.dxf.kind.others": "अन्य तत्व"
+ "job.dxf.kind.others": "अन्य तत्व",
+ "job.title.export": "निर्यात",
+ "job.stage.ai_tool": "सहायक का टूल चल रहा है"
 }

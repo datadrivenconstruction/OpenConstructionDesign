@@ -42,5 +42,7 @@
  "job.dxf.kind.leader": "henvisninger",
  "job.dxf.kind.solid": "volumener",
  "job.dxf.kind.proxy": "proxy-objekter",
- "job.dxf.kind.others": "andre entiteter"
+ "job.dxf.kind.others": "andre entiteter",
+ "job.title.export": "Eksport",
+ "job.stage.ai_tool": "Kører et assistentværktøj"
 }

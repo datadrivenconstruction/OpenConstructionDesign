@@ -42,5 +42,7 @@
  "job.dxf.kind.leader": "удирлагын шугам",
  "job.dxf.kind.solid": "бие",
  "job.dxf.kind.proxy": "прокси объект",
- "job.dxf.kind.others": "бусад объект"
+ "job.dxf.kind.others": "бусад объект",
+ "job.title.export": "Экспорт",
+ "job.stage.ai_tool": "Туслахын хэрэгсэл ажиллаж байна"
 }

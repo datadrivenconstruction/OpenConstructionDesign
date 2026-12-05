@@ -42,5 +42,7 @@
  "job.dxf.kind.leader": "выноски",
  "job.dxf.kind.solid": "тела",
  "job.dxf.kind.proxy": "прокси-объекты",
- "job.dxf.kind.others": "прочие объекты"
+ "job.dxf.kind.others": "прочие объекты",
+ "job.title.export": "Экспорт",
+ "job.stage.ai_tool": "Выполняется инструмент ассистента"
 }

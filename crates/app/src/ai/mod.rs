@@ -33,6 +33,7 @@ pub mod conflict;
 pub mod replan;
 pub mod create_more;
 pub mod station_tool;
+pub mod tool_progress;
 pub mod critic_hook;
 mod geo_args;
 pub mod geo_shape;

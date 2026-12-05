@@ -42,5 +42,7 @@
  "job.dxf.kind.leader": "mga leader",
  "job.dxf.kind.solid": "mga solid",
  "job.dxf.kind.proxy": "proxy object",
- "job.dxf.kind.others": "ibang entity"
+ "job.dxf.kind.others": "ibang entity",
+ "job.title.export": "I-export",
+ "job.stage.ai_tool": "Pinapatakbo ang tool ng assistant"
 }

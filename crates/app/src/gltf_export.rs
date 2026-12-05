@@ -301,13 +301,18 @@ fn err(e: impl std::fmt::Display) -> String {
 /// The whole model as glTF. Walks the levels on `ed` (as `scene_all` does) and puts level,
 /// selection and revision back, also when a level fails.
 pub fn build(ed: &mut Editor, name: &str) -> Result<Export, String> {
+    build_ctl(ed, name, None)
+}
+
+/// [`build`] that counts levels into `ctl` and stops on its cancel.
+pub fn build_ctl(ed: &mut Editor, name: &str, ctl: Option<&crate::jobs::Progress>) -> Result<Export, String> {
     let (level, sel, rev) = (ed.level, ed.selection.clone(), ed.revision);
     let (under, providers, pads) = (ed.underlay_on, ed.scene_providers, ed.rooms3d_pref);
     ed.underlay_on = false;
     ed.scene_providers = true;
     // the export carries every room, whatever the viewport shows
     ed.rooms3d_pref = true;
-    let out = build_all(ed, name);
+    let out = build_all(ed, name, ctl);
     ed.rooms3d_pref = pads;
     ed.level = level;
     ed.underlay_on = under;
@@ -320,7 +325,7 @@ pub fn build(ed: &mut Editor, name: &str) -> Result<Export, String> {
     Ok(out)
 }
 
-fn build_all(ed: &mut Editor, name: &str) -> Result<Export, String> {
+fn build_all(ed: &mut Editor, name: &str, ctl: Option<&crate::jobs::Progress>) -> Result<Export, String> {
     let mut g = Gltf::new(name);
     let mats = Mats::new(&ed.model);
     let mut issues = vec![];
@@ -334,7 +339,17 @@ fn build_all(ed: &mut Editor, name: &str) -> Result<Export, String> {
         .map(|x| x.0)
         .collect();
 
+    if let Some(c) = ctl {
+        c.set_total(levels.len() as u64);
+    }
     for (i, (id, lname, _)) in levels.iter().enumerate() {
+        if let Some(c) = ctl {
+            if c.is_cancelled() {
+                return Err(crate::jobs::CANCELLED.to_string());
+            }
+            c.set(i as u64);
+            c.set_detail(lname);
+        }
         ed.level = *id;
         ed.reload().map_err(err)?;
         let dz = ed.elevation as f32;

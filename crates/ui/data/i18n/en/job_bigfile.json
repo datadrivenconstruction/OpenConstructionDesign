@@ -24,7 +24,8 @@
  "job.title.form": "Form operation",
  "job.title.view": "Regenerating view",
  "job.stage.kernel": "Computing geometry",
- "job.stale": "The model changed while the job ran: its result was dropped", "job.unsupported": "Format not supported",
+ "job.stale": "The model changed while the job ran: its result was dropped",
+ "job.unsupported": "Format not supported",
  "job.no_module": "No module installed for this format",
  "job.meshes.done": "Meshes: {n}, prototypes: {p}, repeats: {r}",
  "job.loaded": "Meshes loaded",
@@ -41,5 +42,7 @@
  "job.dxf.kind.leader": "leaders",
  "job.dxf.kind.solid": "solids",
  "job.dxf.kind.proxy": "proxy objects",
- "job.dxf.kind.others": "other entities"
+ "job.dxf.kind.others": "other entities",
+ "job.title.export": "Export",
+ "job.stage.ai_tool": "Running an assistant tool"
 }
