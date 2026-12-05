@@ -12,6 +12,8 @@ use ddc_geom::component::meshbody::MeshBody;
 use ddc_geom::component::{Category, Family, Hosting};
 use ddc_geom::math::v3;
 
+use crate::ifc::schema_graph;
+
 use super::{dot, Entity, Frame, Rd, StepFile, Value, Why};
 
 /// Family made from one representation map, shared by every instance of the map.
@@ -35,49 +37,63 @@ pub(super) struct Placed {
     pub rotation: f64,
 }
 
+/// Classes with their own family category (upper case, without the `TYPE` suffix). The flag marks
+/// those whose IFC class goes into the family's spec (`class_name`); the spelling comes from the
+/// schema.
+pub(super) const NATIVE: &[(&str, Category, bool)] = &[
+    ("IFCDOOR", Category::Door, true),
+    ("IFCWINDOW", Category::Window, true),
+    ("IFCFURNITURE", Category::Furniture, true),
+    ("IFCFURNISHINGELEMENT", Category::Furniture, true),
+    ("IFCSYSTEMFURNITUREELEMENT", Category::Furniture, true),
+    ("IFCSANITARYTERMINAL", Category::Plumbing, true),
+    ("IFCWASTETERMINAL", Category::Plumbing, true),
+    ("IFCFIRESUPPRESSIONTERMINAL", Category::Plumbing, true),
+    ("IFCLIGHTFIXTURE", Category::Lighting, true),
+    ("IFCLAMP", Category::Lighting, true),
+    ("IFCAIRTERMINAL", Category::AirTerminal, true),
+    ("IFCPIPEFITTING", Category::PipeFitting, true),
+    ("IFCDUCTFITTING", Category::DuctFitting, true),
+    ("IFCSTAIR", Category::Stairs, true),
+    ("IFCSTAIRFLIGHT", Category::Stairs, true),
+    ("IFCMEMBER", Category::Structural, true),
+    ("IFCBEAM", Category::Structural, true),
+    ("IFCCOLUMN", Category::Structural, true),
+    ("IFCPLATE", Category::Structural, true),
+    ("IFCGEOGRAPHICELEMENT", Category::Planting, true),
+    ("IFCOUTLET", Category::Electrical, true),
+    ("IFCSWITCHINGDEVICE", Category::Electrical, true),
+    ("IFCELECTRICAPPLIANCE", Category::Electrical, true),
+    ("IFCELECTRICDISTRIBUTIONBOARD", Category::Electrical, true),
+    ("IFCCOMMUNICATIONSAPPLIANCE", Category::Electrical, true),
+    ("IFCALARM", Category::Electrical, true),
+    ("IFCSENSOR", Category::Electrical, true),
+    ("IFCUNITARYEQUIPMENT", Category::Equipment, true),
+    ("IFCBOILER", Category::Equipment, false),
+    ("IFCCHILLER", Category::Equipment, false),
+    ("IFCPUMP", Category::Equipment, true),
+    ("IFCFAN", Category::Equipment, true),
+    ("IFCTANK", Category::Equipment, true),
+    ("IFCSPACEHEATER", Category::Equipment, true),
+    ("IFCTRANSPORTELEMENT", Category::Equipment, false),
+    ("IFCAUDIOVISUALAPPLIANCE", Category::Equipment, false),
+    ("IFCBUILDINGELEMENTPROXY", Category::Generic, true),
+];
+
 /// Category by the entity class of the type or the occurrence (upper case, with or without
 /// the `TYPE` suffix).
 pub(super) fn category_of(class: &str) -> Category {
     let c = class.strip_suffix("TYPE").unwrap_or(class);
     let c = c.strip_suffix("STYLE").unwrap_or(c);
-    match c {
-        "IFCDOOR" => Category::Door,
-        "IFCWINDOW" => Category::Window,
-        "IFCFURNITURE" | "IFCFURNISHINGELEMENT" | "IFCSYSTEMFURNITUREELEMENT" => {
-            Category::Furniture
-        }
-        "IFCSANITARYTERMINAL" | "IFCWASTETERMINAL" | "IFCFIRESUPPRESSIONTERMINAL" => {
-            Category::Plumbing
-        }
-        "IFCLIGHTFIXTURE" | "IFCLAMP" => Category::Lighting,
-        "IFCAIRTERMINAL" => Category::AirTerminal,
-        "IFCPIPEFITTING" => Category::PipeFitting,
-        "IFCDUCTFITTING" => Category::DuctFitting,
-        "IFCSTAIR" | "IFCSTAIRFLIGHT" => Category::Stairs,
-        "IFCMEMBER" | "IFCBEAM" | "IFCCOLUMN" | "IFCPLATE" => Category::Structural,
-        "IFCGEOGRAPHICELEMENT" => Category::Planting,
-        "IFCOUTLET" | "IFCSWITCHINGDEVICE" | "IFCELECTRICAPPLIANCE" | "IFCELECTRICDISTRIBUTIONBOARD"
-        | "IFCCOMMUNICATIONSAPPLIANCE" | "IFCALARM" | "IFCSENSOR" => Category::Electrical,
-        "IFCUNITARYEQUIPMENT" | "IFCBOILER" | "IFCCHILLER" | "IFCPUMP" | "IFCFAN" | "IFCTANK"
-        | "IFCSPACEHEATER" | "IFCTRANSPORTELEMENT" | "IFCAUDIOVISUALAPPLIANCE" => {
-            Category::Equipment
-        }
-        _ => Category::Generic,
-    }
+    NATIVE.iter().find(|n| n.0 == c).map_or(Category::Generic, |n| n.1)
 }
 
-/// IFC class in its schema spelling for the classes `category_of` knows.
+/// IFC class in its schema spelling for the classes of [`NATIVE`] that carry it.
 fn class_name(upper: &str) -> Option<&'static str> {
-    const NAMES: [&str; 33] = [
-        "IfcDoor", "IfcWindow", "IfcFurniture", "IfcFurnishingElement", "IfcSystemFurnitureElement",
-        "IfcSanitaryTerminal", "IfcWasteTerminal", "IfcFireSuppressionTerminal", "IfcLightFixture",
-        "IfcLamp", "IfcAirTerminal", "IfcPipeFitting", "IfcDuctFitting", "IfcStair", "IfcStairFlight",
-        "IfcMember", "IfcBeam", "IfcColumn", "IfcPlate", "IfcGeographicElement", "IfcOutlet",
-        "IfcSwitchingDevice", "IfcElectricAppliance", "IfcElectricDistributionBoard",
-        "IfcCommunicationsAppliance", "IfcAlarm", "IfcSensor", "IfcUnitaryEquipment", "IfcPump",
-        "IfcFan", "IfcTank", "IfcSpaceHeater", "IfcBuildingElementProxy",
-    ];
-    NAMES.into_iter().find(|n| n.eq_ignore_ascii_case(upper))
+    NATIVE
+        .iter()
+        .find(|n| n.2 && n.0.eq_ignore_ascii_case(upper))
+        .and_then(|n| schema_graph::spelling(n.0))
 }
 
 fn text_of(v: &Value) -> Option<String> {

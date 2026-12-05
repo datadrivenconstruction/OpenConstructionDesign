@@ -176,6 +176,12 @@ included. For every other rule the field stays empty and links to the official p
 > Source: eCFR, US federal law, public domain (Public domain (US federal law))
 > Files: building/us.json, structure/us.json
 
+## Schema files
+
+| File | Content | Source | Licence |
+|---|---|---|---|
+| `crates/io/data/ifc/IFC4X3_ADD2_DEV_20260526.exp` | EXPRESS schema IFC4X3 ADD2 (dated DEV build of the ADD2 text) | buildingSMART International, `IFC/DEV/IFC4_3/HTML/IFC4X3_ADD2_DEV_20260526.exp` in https://github.com/buildingSMART/Standards-builds, commit 49101e4091ce, fetched 2026-12-05 | CC BY-ND 4.0, copyright buildingSMART International. Unmodified copy; the entity table `crates/io/src/ifc/schema_entities.rs` is generated from it by `tools/gen_ifc_schema_table.py --entities` |
+
 ## Fonts (SIL Open Font License 1.1)
 
 | Files | Font | Copyright | Notes |

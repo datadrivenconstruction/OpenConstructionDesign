@@ -13,6 +13,7 @@ use web_time::{SystemTime, UNIX_EPOCH};
 
 use super::ifc2x3;
 use crate::ifc::reader::{refs_of, StepFile, Value};
+use crate::ifc::schema_graph;
 use crate::ifc::step::{compress_guid, hash128, header, list, r, real, text, TRAILER};
 
 pub use crate::ifc::schema_spec::IfcSchema;
@@ -719,30 +720,25 @@ fn now_iso() -> String {
     )
 }
 
-/// Classes whose last attribute IFC4 does not have (IFC4X3 added it).
-const IFC4X3_LAST: [&str; 3] = [
-    "IFCVIRTUALELEMENT",
-    "IFCCARTESIANPOINTLIST2D",
-    "IFCCARTESIANPOINTLIST3D",
-];
+/// Geographic element classes and the attribute that names a user-defined kind (ObjectType of
+/// the occurrence, ElementType of the type).
+const IFC4X3_ENUM: [(&str, &str); 2] =
+    [("IFCGEOGRAPHICELEMENT", "ObjectType"), ("IFCGEOGRAPHICELEMENTTYPE", "ElementType")];
 
-/// Geographic element classes and the index of the attribute that names a user-defined kind
-/// (ObjectType of the occurrence, ElementType of the type).
-const IFC4X3_ENUM: [(&str, usize); 2] = [("IFCGEOGRAPHICELEMENT", 4), ("IFCGEOGRAPHICELEMENTTYPE", 8)];
-
-/// The builders write the IFC4X3 shape. The entities of [`IFC4X3_LAST`] are written again
-/// without their last attribute; IFC4 has no VEGETATION geographic element, so a plant is
-/// USERDEFINED and names itself `Vegetation`.
+/// The builders write the IFC4X3 shape. The entities of the classes that IFC4X3 gave one more
+/// last attribute (`schema_graph::added_last_attr`) are written again without it. IFC4 has no
+/// VEGETATION geographic element, so a plant is USERDEFINED and names itself `Vegetation`.
 fn ifc4_data(f: &StepFile, data: &str, out: &mut String) {
     let mut by = f.by_class();
-    let cut: HashSet<u32> = IFC4X3_LAST
+    let cut: HashSet<u32> = schema_graph::added_last_attr()
         .iter()
         .flat_map(|c| by.remove(c).unwrap_or_default())
         .collect();
     let veg = |v: Option<&Value>| matches!(v, Some(Value::Enum(e)) if e == "VEGETATION");
     let named: HashMap<u32, usize> = IFC4X3_ENUM
         .iter()
-        .flat_map(|&(c, k)| by.remove(c).unwrap_or_default().into_iter().map(move |id| (id, k)))
+        .filter_map(|&(c, a)| Some((c, schema_graph::attr_index(c, a)?)))
+        .flat_map(|(c, k)| by.remove(c).unwrap_or_default().into_iter().map(move |id| (id, k)))
         .filter(|(id, _)| veg(f.args(*id).last()))
         .collect();
     if cut.is_empty() && named.is_empty() {
