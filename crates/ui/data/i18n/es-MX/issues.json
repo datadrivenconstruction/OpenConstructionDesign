@@ -65,5 +65,14 @@
  "ai.issue.elements": "{n} elementos asociados",
  "ai.issue.show": "Mostrar elementos",
  "ai.issue.save": "Crear incidencia",
- "ai.issue.saved": "La incidencia se ha creado"
+ "ai.issue.saved": "La incidencia se ha creado",
+ "issues.field.due": "Fecha límite",
+ "issues.due.invalid": "Introduzca la fecha como YYYY-MM-DD.",
+ "issues.overdue": "Vencida",
+ "issues.issues.due": "Vence el {date}",
+ "issues.sort.label": "Ordenar por",
+ "issues.sort.modified": "Último cambio",
+ "issues.filter.overdue": "Solo vencidas",
+ "issues.filter.anyone": "Cualquiera",
+ "tool.remark": "Cambio de incidencia"
 }

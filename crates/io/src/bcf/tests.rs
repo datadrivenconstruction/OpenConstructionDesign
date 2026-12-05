@@ -778,3 +778,79 @@ fn a_view_with_a_section_box_and_no_aspect() {
     assert_eq!((bx.min, bx.max), ([0.0, -1.0, 0.5], [4.0, 3.0, 2.5]));
     assert_eq!(got.aspect, write::DEFAULT_ASPECT, "3.0 needs one: the default is written");
 }
+
+// ---- remarks: assignee, due date and status, one undo step ----
+
+fn tracked() -> Vec<(&'static str, &'static str, &'static str, &'static str)> {
+    vec![
+        ("one", "open", "Ann", "2026-12-31T00:00:00Z"),
+        ("two", "in_progress", "Bo Li", "2027-01-15T08:30:00+02:00"),
+        ("three", "resolved", "", ""),
+        ("four", "closed", "Cy", "2025-02-28T23:59:59Z"),
+    ]
+}
+
+#[test]
+fn assignee_due_date_and_status_survive_a_round_trip() {
+    for v in [BcfVersion::V21, BcfVersion::V30] {
+        let (a, _) = model(1);
+        for (title, status, who, due) in tracked() {
+            let mut t = Topic::new(title);
+            t.status = status.into();
+            t.assignee = who.into();
+            t.bcf.due = due.into();
+            a.topic_add(&t).unwrap();
+        }
+        let bytes = export_bytes(&a, None, v).unwrap();
+        let (b, _) = model(1);
+        assert_eq!(import_bytes(&b, &bytes).unwrap().created, 4);
+        for ta in a.topic_all().unwrap() {
+            let id = b.topic_by_guid(&ta.guid).unwrap().expect("same guid");
+            let tb = b.topic_get(id).unwrap();
+            assert_eq!(
+                (&tb.status, &tb.assignee, &tb.bcf.due),
+                (&ta.status, &ta.assignee, &ta.bcf.due),
+                "{:?} {}",
+                v,
+                ta.title
+            );
+        }
+    }
+}
+
+#[test]
+fn a_due_date_and_status_changed_by_edit_are_what_the_file_says() {
+    let (a, _) = model(1);
+    let id = a.topic_add(&Topic::new("edit")).unwrap();
+    let e = ddc_model::TopicEdit {
+        status: Some("in_progress".into()),
+        assignee: Some("Dee".into()),
+        due: Some("2026-06-01".into()),
+        ..Default::default()
+    };
+    a.topic_edit(id, &e).unwrap();
+    let bytes = export_bytes(&a, None, BcfVersion::V30).unwrap();
+    let (b, _) = model(1);
+    import_bytes(&b, &bytes).unwrap();
+    let t = b.topic_all().unwrap().remove(0);
+    assert_eq!((t.status.as_str(), t.assignee.as_str(), t.bcf.due.as_str()), ("in_progress", "Dee", "2026-06-01T00:00:00Z"));
+}
+
+#[test]
+fn importing_a_file_is_one_undo_step() {
+    let (a, _) = model(1);
+    for (title, status, who, due) in tracked() {
+        let mut t = Topic::new(title);
+        t.status = status.into();
+        t.assignee = who.into();
+        t.bcf.due = due.into();
+        a.topic_add(&t).unwrap();
+    }
+    let bytes = export_bytes(&a, None, BcfVersion::V21).unwrap();
+    let (mut b, _) = model(1);
+    let steps = b.journal_len().unwrap();
+    import_bytes(&b, &bytes).unwrap();
+    assert_eq!(b.journal_len().unwrap(), steps + 1);
+    b.undo().unwrap();
+    assert_eq!(b.topic_count().unwrap(), 0);
+}

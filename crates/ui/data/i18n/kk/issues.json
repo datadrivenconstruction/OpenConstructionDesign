@@ -65,5 +65,14 @@
  "ai.issue.elements": "Байланысқан элементтер: {n}",
  "ai.issue.show": "Элементтерді көрсету",
  "ai.issue.save": "Мәселе жасау",
- "ai.issue.saved": "Мәселе жасалды"
+ "ai.issue.saved": "Мәселе жасалды",
+ "issues.field.due": "Мерзімі",
+ "issues.due.invalid": "Күнді YYYY-MM-DD түрінде енгізіңіз.",
+ "issues.overdue": "Мерзімі өткен",
+ "issues.issues.due": "Мерзімі: {date}",
+ "issues.sort.label": "Сұрыптау",
+ "issues.sort.modified": "Соңғы өзгеріс",
+ "issues.filter.overdue": "Тек мерзімі өткендер",
+ "issues.filter.anyone": "Кез келген",
+ "tool.remark": "Мәселені өзгерту"
 }

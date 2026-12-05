@@ -65,5 +65,14 @@
  "ai.issue.elements": "Propojené prvky: {n}",
  "ai.issue.show": "Zobrazit prvky",
  "ai.issue.save": "Vytvořit problém",
- "ai.issue.saved": "Problém byl vytvořen"
+ "ai.issue.saved": "Problém byl vytvořen",
+ "issues.field.due": "Termín",
+ "issues.due.invalid": "Zadejte datum ve tvaru YYYY-MM-DD.",
+ "issues.overdue": "Po termínu",
+ "issues.issues.due": "Termín: {date}",
+ "issues.sort.label": "Řadit podle",
+ "issues.sort.modified": "Poslední změna",
+ "issues.filter.overdue": "Jen po termínu",
+ "issues.filter.anyone": "Kdokoli",
+ "tool.remark": "Změna problému"
 }

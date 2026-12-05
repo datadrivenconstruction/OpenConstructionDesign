@@ -65,5 +65,14 @@
  "ai.issue.elements": "{n} liitettyä elementtiä",
  "ai.issue.show": "Näytä elementit",
  "ai.issue.save": "Luo ongelma",
- "ai.issue.saved": "Ongelma luotiin"
+ "ai.issue.saved": "Ongelma luotiin",
+ "issues.field.due": "Eräpäivä",
+ "issues.due.invalid": "Anna päivämäärä muodossa YYYY-MM-DD.",
+ "issues.overdue": "Myöhässä",
+ "issues.issues.due": "Eräpäivä {date}",
+ "issues.sort.label": "Lajitteluperuste",
+ "issues.sort.modified": "Viimeisin muutos",
+ "issues.filter.overdue": "Vain myöhässä olevat",
+ "issues.filter.anyone": "Kuka tahansa",
+ "tool.remark": "Ongelman muutos"
 }

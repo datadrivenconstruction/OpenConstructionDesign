@@ -65,5 +65,14 @@
  "ai.issue.elements": "{n} phần tử liên kết",
  "ai.issue.show": "Hiện phần tử",
  "ai.issue.save": "Tạo vấn đề",
- "ai.issue.saved": "Đã tạo vấn đề"
+ "ai.issue.saved": "Đã tạo vấn đề",
+ "issues.field.due": "Hạn chót",
+ "issues.due.invalid": "Nhập ngày theo dạng YYYY-MM-DD.",
+ "issues.overdue": "Quá hạn",
+ "issues.issues.due": "Hạn: {date}",
+ "issues.sort.label": "Sắp xếp theo",
+ "issues.sort.modified": "Thay đổi gần nhất",
+ "issues.filter.overdue": "Chỉ mục quá hạn",
+ "issues.filter.anyone": "Bất kỳ ai",
+ "tool.remark": "Thay đổi vấn đề"
 }
