@@ -839,7 +839,7 @@ fn place_rooms() -> Schema {
     ])
 }
 
-const AUTHOR_SCENE_HELP: &str = "Plan: a building or part, one undo step. Levels match by name (existing merges; mode replace clears it); new needs elevation, takes over an empty level there. Series: name with {n}, count, number (first n), height (step); items naming it go on each. Items name a level, default the only one. Room outlines are wall axes; neighbours share a wall. Door/window on room edge i, centre offset from point i (default middle). Checked first; on a problem nothing is written.";
+const AUTHOR_SCENE_HELP: &str = "Plan: a whole building or a part of it in one call, one undo step. Levels match by name: an existing one merges (mode replace clears it first), a new one needs elevation. Items name their level; default the only level given. Room outlines are wall axes; neighbours share one wall. A door or window sits on room edge i (point i to i+1), offset its centre from point i (default the middle). The whole call is checked first: every problem comes back with its path and nothing is written.";
 
 fn author_scene() -> Schema {
     let lv = || opt(str_max(80));
@@ -868,8 +868,6 @@ fn author_scene() -> Schema {
                     ("elevation", opt(num())),
                     ("height", opt(desc("Storey height m", num()))),
                     ("mode", opt(desc("merge, replace", str_max(20)))),
-                    ("count", opt(num())),
-                    ("number", opt(num())),
                 ]),
                 16,
             )),
@@ -2438,7 +2436,7 @@ static CATALOG: &[ToolSpec] = &[
     propose("edit_level", "Plan: rename a level or move it to a new elevation in metres.", edit_level).plan_item().with_effect(Effect::Overwrites),
     propose("delete_level", "Plan: delete a level; the last level is refused.", delete_level).plan_item().with_effect(Effect::Overwrites),
     propose("set_value_source", "Plan: record where a value comes from: link, page, quote, confidence 0..1, attached document; clear removes it. Needs url, quote or attachment. In a family text use the source statement instead.", set_value_source).plan_item().with_effect(Effect::Overwrites),
-    propose("author_scene", AUTHOR_SCENE_HELP, author_scene).plan_item().at_version(2),
+    propose("author_scene", AUTHOR_SCENE_HELP, author_scene).plan_item(),
     propose("place_rooms", "Plan: a room in every closed wall region of a level that has no room yet; numbers continue the level's sequence; kind sets the room kind. None free: no_effect.", place_rooms).plan_item().at_version(2),
     propose("create_room", CREATE_ROOM_HELP, create_room).plan_item(),
     propose("place_footings", "Plan: a concrete pad footing 1.2 x 1.2 x 0.5 m under every column of a level that has none. None free: no_effect.", place_footings).plan_item(),

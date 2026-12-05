@@ -446,11 +446,10 @@ fn matching<'a>(
 
 fn query_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let filter = str_arg(a, "filter")?;
-    let bad = |e: String| CmdError::wire(ErrorCode::InvalidArgs, format!("filter {}: {e}", fmt::text(filter)));
-    query::check_tool_numbers(filter).map_err(bad)?;
-    let q = query::parse(filter).map_err(|e| bad(e.to_string()))?;
+    query::check_tool_numbers(filter)?;
+    let q = query::parse(filter)?;
     if !q.set.is_empty() {
-        return Err(bad("a filter cannot assign values".to_string()));
+        return Err("a filter cannot assign values".to_string());
     }
     let limit = a["limit"].as_u64().map_or(PAGE, |n| (n as usize).min(200));
     let fields = str_list(&a["fields"]);

@@ -973,25 +973,15 @@ fn compile_scene(
     s: &super::scene_cmd::Scene,
     out: &mut Vec<ModelStep>,
 ) -> Result<(), PlanError> {
-    // an empty level at a new level's height (a fresh project's first one) is renamed, not
-    // doubled; all renames go first so that a name they free can be given to a new level
-    let mut renamed = vec![false; s.new_levels.len()];
-    for (k, (name, elevation)) in s.new_levels.iter().enumerate() {
-        if let Some(id) = super::scene_cmd::taken_over(&cx.ed.model, *elevation)? {
-            step(cx, ToolStep::EditLevel { id, name: name.clone(), elevation: *elevation }, out)?;
-            renamed[k] = true;
-        }
-    }
-    for (k, (name, elevation)) in s.new_levels.iter().enumerate() {
-        if !renamed[k] {
-            step(cx, ToolStep::AddLevel { name: name.clone(), elevation: *elevation }, out)?;
-        }
-    }
-    // one read of the levels after all of them are made, not one per level
-    let made: std::collections::HashMap<String, i64> = levels(&cx.ed.model)?.into_iter().map(|l| (l.1, l.0)).collect();
     let mut ids = vec![];
-    for (name, _) in &s.new_levels {
-        ids.push(*made.get(name).ok_or_else(|| PlanError(format!("level {name} was not made")))?);
+    for (name, elevation) in &s.new_levels {
+        step(cx, ToolStep::AddLevel { name: name.clone(), elevation: *elevation }, out)?;
+        let id = levels(&cx.ed.model)?
+            .into_iter()
+            .find(|l| &l.1 == name)
+            .map(|l| l.0)
+            .ok_or_else(|| PlanError(format!("level {name} was not made")))?;
+        ids.push(id);
     }
     let mut keys = vec![];
     for lv in &s.replace {

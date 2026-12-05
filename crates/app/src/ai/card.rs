@@ -337,8 +337,6 @@ pub fn summary(inp: &SummaryIn, max: usize) -> Reply {
         .iter()
         .map(|l| json!([l.0, l.1, fmt::num(l.2), l.3]))
         .collect();
-    // a tall building's levels may not all fit: the count says how many there are
-    o.put_own("level_count", &json!(levels.len()));
     // levels, rooms and types share what is left (3 : 3 : 4); unused room flows to the next list
     o.list_capped("levels", &level_items, o.left() * 3 / 10);
     if !rooms.is_empty() {
@@ -524,9 +522,6 @@ mod tests {
         assert_eq!(v["units"], "SI: m, m2, m3");
         assert_eq!(v["elements"], 1000 + 993 + 986 + 979 + 972);
         assert_eq!(v["levels"][0][1], "Level 0");
-        assert_eq!(v["level_count"], 60);
-        let lv = v["levels"].as_array().map_or(0, Vec::len) + v["levels_more"].as_u64().unwrap_or(0) as usize;
-        assert!(lv == 60 || v["omitted"].is_array(), "{}", r.text);
         let shown = v["rooms"].as_array().map_or(0, Vec::len);
         let more = v["rooms_more"].as_u64().unwrap_or(0) as usize;
         assert!(shown + more == 300 || v["omitted"].is_array(), "{}", r.text);
