@@ -3,6 +3,8 @@
 //! The assistant's side panel. Frames draw from state and push `Action`s; the actions run after the
 //! draw with the whole app in hand, so no widget ever holds the model across a change.
 
+pub mod action_log;
+pub mod after_check;
 pub mod agent_draft_card;
 pub mod asks;
 pub mod attach_ui;
@@ -488,6 +490,8 @@ pub struct PanelUi {
     pub profiles: Vec<Profile>,
     pub profile: usize,
     pub log: Vec<Entry>,
+    /// What the check after each Apply found, by the Apply's undo row; shown under its receipt.
+    pub after: Vec<after_check::Report>,
     pub input: String,
     pub recall: recall::Recall,
     pub focus_input: bool,
@@ -777,6 +781,7 @@ impl PanelUi {
         self.past = past_entries(&rows);
         self.leaving = None;
         self.log = chat_entries(rows);
+        self.after.clear();
         self.chat_loaded = true;
         self.chat_dirty = false;
         self.chat_failed = false;
@@ -1347,6 +1352,7 @@ impl PanelUi {
                 self.expanded.clear();
                 self.values.clear();
                 let head = app.ed.model.ai_option_head().unwrap_or((0, 0));
+                let touched = plan.as_deref().map(after_check::touched).unwrap_or_default();
                 let receipt = plan.and_then(|p| {
                     let checked: Vec<u32> =
                         p.items.iter().filter(|i| i.checked).map(|i| i.id).collect();
@@ -1382,6 +1388,11 @@ impl PanelUi {
                     if let Some(r) = &receipt {
                         receipt::play_build(&r.ids);
                     }
+                }
+                // a reused undo row (after an Undo) belongs to the newer Apply
+                self.after.retain(|a| a.op_seq != op_seq);
+                if has_receipt {
+                    self.after.extend(after_check::run(&app.ed.model, op_seq, touched));
                 }
                 self.log.push(match receipt {
                     Some(r) => Entry::Applied(r),
@@ -1802,7 +1813,7 @@ impl PanelUi {
             Action::OpenSent => self.sent_open = true,
             Action::ToggleJournal => self.journal_open = !self.journal_open,
             Action::ExportJournal => {
-                if let Err(e) = consent::export_journal(app, &self.journal) {
+                if let Err(e) = consent::export_journal(app, &self.journal, &action_log::collect(&self.log, &self.journal, &self.after)) {
                     self.error = Some(AiError::Internal(e));
                 }
             }

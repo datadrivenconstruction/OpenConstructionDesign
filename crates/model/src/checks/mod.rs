@@ -10,6 +10,9 @@ use crate::{ClashFix, Edit, ElKey, Error, Model};
 
 mod fix;
 mod fix_op;
+mod rule_build;
+#[cfg(test)]
+mod rule_build_tests;
 mod rule_def;
 mod rule_dup;
 mod rule_model;
@@ -161,6 +164,45 @@ pub fn rules() -> &'static [&'static dyn CheckRule] {
         &rule_value_src::AiUnverified,
         &rule_din276::Din276,
     ]
+}
+
+/// Rules that judge finished work only, kept out of [`rules`]: the assistant's plan steps and the
+/// model state do not run them; the Checks tab and the check after an Apply do.
+pub fn build_rules() -> &'static [&'static dyn CheckRule] {
+    &[
+        &rule_build::WallFreeEnd,
+        &rule_build::RoomNoDoor,
+        &rule_build::CompOffHost,
+        &rule_build::SheetNoDims,
+    ]
+}
+
+/// What the editor checks after an Apply, in the order the person reads it: clashes, wall ends,
+/// rooms without a door, hosted elements off their host, sheets without dimensions.
+pub const AFTER_BUILD: [&str; 7] = [
+    "clashes",
+    "wall_free_end",
+    "room_no_door",
+    "no_host",
+    "opening_outside",
+    "comp_off_host",
+    "sheet_no_dims",
+];
+
+/// [`rules`] and [`build_rules`] together, the Checks tab's set; `ids` picks as in [`run_all`].
+pub fn run_with_build(
+    m: &Model,
+    ids: Option<&[&str]>,
+    scope: &CheckScope,
+    limit: usize,
+) -> Result<Vec<Finding>, Error> {
+    let all: Vec<&dyn CheckRule> = rules().iter().chain(build_rules()).copied().collect();
+    run_with(&all, m, ids, scope, limit)
+}
+
+/// The check after an Apply: the [`AFTER_BUILD`] rules on `scope` (what the Apply wrote).
+pub fn after_build(m: &Model, scope: &CheckScope, limit: usize) -> Result<Vec<Finding>, Error> {
+    run_with_build(m, Some(&AFTER_BUILD), scope, limit)
 }
 
 /// Selected rules (all when `None`); errors first, and within a severity, rule order.

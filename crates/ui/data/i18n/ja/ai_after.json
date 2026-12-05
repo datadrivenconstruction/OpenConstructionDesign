@@ -1,0 +1,30 @@
+{
+ "ai_after.tip": "この適用で書き込んだ内容を確認しました：干渉、壁の端部、部屋のドア、ホストされた要素、シートの寸法。項目をクリックするとその場所へ移動します。",
+ "ai_after.clean": "適用後の確認：確認すべき点はありません",
+ "ai_after.failed": "適用後の確認を実行できませんでした。チェックタブで再実行してください。",
+ "ai_after.found": {
+  "one": "適用後の確認：確認すべき点 # 件",
+  "other": "適用後の確認：確認すべき点 # 件"
+ },
+ "ai_after.group": "{what}：{n}",
+ "ai_after.more": "ほか {n} 件はチェックタブにあります",
+ "ai_after.group.clash": "干渉",
+ "ai_after.group.wall_end": "接続されていない壁",
+ "ai_after.group.room_door": "ドアのない部屋",
+ "ai_after.group.hosted": "ホストから外れた要素",
+ "ai_after.group.sheet_dims": "寸法のないシート",
+ "ai.check.wall_free_end": "他の壁に接続されていない壁端：{n}",
+ "ai.check.room_no_door": "部屋 {room} にドアがありません",
+ "ai.check.comp_off_host": "コンポーネントが壁から離れています",
+ "ai.check.sheet_no_dims": "シート {sheet} の平面図に寸法がありません",
+ "ai.items.group.tip": {
+  "one": "このグループの # 項目を適用に含める、または除外する",
+  "other": "このグループの # 項目すべてを適用に含める、または除外する"
+ },
+ "ai_meter.tokens": "入力 {in} · 出力 {out}",
+ "ai_meter.cache": "キャッシュ {n}",
+ "ai_meter.cost": "{cost}",
+ "ai_meter.step": "#{n} {model}：入力 {in} · 出力 {out} · キャッシュ {cache} · {cost} · {tools}",
+ "ai_meter.left": "プロジェクト上限の残り：{cap} のうち {left}",
+ "ai_meter.over": "1 ステップで最大 {step} かかる可能性があります。プロジェクト上限の残りは {left} です"
+}

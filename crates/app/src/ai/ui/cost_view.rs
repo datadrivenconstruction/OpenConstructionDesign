@@ -4,7 +4,7 @@
 //! live usage text, the costliest step of a request, and the project's journal of turns with
 //! its CSV and JSON export.
 
-use ddc_ai::{StepRecord, UsageTotals};
+use ddc_ai::{StepRecord, Usage, UsageTotals};
 use ddc_model::Model;
 use ddc_ui::Catalog;
 
@@ -133,6 +133,76 @@ pub fn usage_text(cat: &Catalog, detail: Detail, u: &UsageTotals, live: Live) ->
         }
     }
     Some(UsageText { text: parts.join(" \u{b7} "), diverges })
+}
+
+/// A step's money: the server's charge when it reported one, else the estimate at its prices.
+fn step_money(s: &StepRecord) -> Option<f64> {
+    s.charged.or(s.cost)
+}
+
+/// The turn's meter: the tokens the provider reported, in, out and read from its cache (where it
+/// tells), and the money of the steps so far. It grows with every reported step.
+pub fn meter(cat: &Catalog, turn: &Usage, steps: &[StepRecord]) -> Option<String> {
+    if turn.total() == 0 {
+        return None;
+    }
+    let t = |n: u64| tokens(cat, n);
+    let mut parts =
+        vec![cat.tf("ai_meter.tokens", &[("in", &t(turn.input_tokens)), ("out", &t(turn.output_tokens))])];
+    if turn.cache_read_tokens > 0 {
+        parts.push(cat.tf("ai_meter.cache", &[("n", &t(turn.cache_read_tokens))]));
+    }
+    let cost = steps.iter().filter_map(step_money).fold(None, |a: Option<f64>, c| Some(a.unwrap_or(0.0) + c));
+    if let Some(c) = cost {
+        parts.push(cat.tf("ai_meter.cost", &[("cost", &money(cat, c))]));
+    }
+    Some(parts.join(" \u{b7} "))
+}
+
+/// One line per step of the turn: what the meter adds up.
+pub fn meter_tip(cat: &Catalog, steps: &[StepRecord]) -> String {
+    let t = |n: u64| tokens(cat, n);
+    steps
+        .iter()
+        .map(|s| {
+            let cost = step_money(s).map(|c| money(cat, c)).unwrap_or_else(|| "\u{2013}".into());
+            cat.tf(
+                "ai_meter.step",
+                &[
+                    ("n", &s.n.to_string()),
+                    ("model", &s.model),
+                    ("in", &t(s.tokens_in)),
+                    ("out", &t(s.tokens_out)),
+                    ("cache", &t(s.tokens_cached)),
+                    ("cost", &cost),
+                    ("tools", &s.tools.join(", ")),
+                ],
+            )
+            .trim_end_matches([' ', ':', '\u{b7}'])
+            .to_string()
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// What the project's money cap leaves, and whether one step at most could pass it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct LimitView {
+    pub text: String,
+    pub over: bool,
+}
+
+/// `step_max`: the costliest step at the connection's price table, known before the run.
+/// `spent`: the project's spending so far, the running turn included. No cap, nothing to say.
+pub fn limit_view(cat: &Catalog, step_max: Option<f64>, cap: Option<f64>, spent: f64) -> Option<LimitView> {
+    let cap = cap?;
+    let left = (cap - spent).max(0.0);
+    let over = step_max.is_some_and(|s| s > left);
+    let text = match step_max.filter(|_| over) {
+        Some(s) => cat.tf("ai_meter.over", &[("step", &money(cat, s)), ("left", &money(cat, left))]),
+        None => cat.tf("ai_meter.left", &[("left", &money(cat, left)), ("cap", &money(cat, cap))]),
+    };
+    Some(LimitView { text, over })
 }
 
 /// The display level as a three-way choice; a pick is stored in the project at once.
@@ -428,6 +498,56 @@ mod tests {
         assert!(!near.diverges);
         let none = usage_text(&cat, Detail::Brief, &totals_of(None, None), Live::default()).unwrap();
         assert!(none.text.starts_with("tokens: "));
+    }
+
+    fn rec(n: u32, i: u64, c: u64, o: u64, cost: Option<f64>, charged: Option<f64>) -> StepRecord {
+        StepRecord {
+            n,
+            role: StepRole::Executor,
+            model: "m".into(),
+            tokens_in: i,
+            tokens_cached: c,
+            tokens_out: o,
+            cost,
+            charged,
+            ms: 10,
+            tools: vec!["create_walls".into()],
+        }
+    }
+
+    #[test]
+    fn the_meter_shows_reported_tokens_and_the_steps_money() {
+        let cat = Catalog::new(Lang::En);
+        assert_eq!(meter(&cat, &Usage::default(), &[]), None, "nothing reported, no meter");
+        let steps = [rec(1, 12_000, 9_000, 800, Some(0.05), Some(0.04)), rec(2, 3_000, 0, 200, Some(0.01), None)];
+        let turn = Usage { input_tokens: 15_400, output_tokens: 1_500, cache_read_tokens: 9_200, ..Usage::default() };
+        let m = meter(&cat, &turn, &steps).unwrap();
+        assert!(m.contains("15.4k") && m.contains("1.5k") && m.contains("9.2k"), "{m}");
+        assert!(m.contains("0.05"), "charge 0.04 plus estimate 0.01: {m}");
+        let no_cache = Usage { cache_read_tokens: 0, ..turn };
+        let plain = meter(&cat, &no_cache, &[]).unwrap();
+        assert!(!plain.contains("9.2k") && !plain.contains("0.0"), "no cache, no price: {plain}");
+        let tip = meter_tip(&cat, &steps);
+        assert_eq!(tip.lines().count(), 2);
+        assert!(tip.contains("create_walls") && tip.contains("0.04"), "{tip}");
+        for lang in [Lang::En, Lang::De, Lang::Es, Lang::Ar, Lang::Ja, Lang::Ru] {
+            let c = Catalog::new(lang);
+            for k in ["ai_meter.tokens", "ai_meter.cache", "ai_meter.cost", "ai_meter.step", "ai_meter.left", "ai_meter.over"] {
+                assert_ne!(c.t_in(lang, k), k, "{k} in {lang:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_cap_is_weighed_against_the_costliest_step_before_a_run() {
+        let cat = Catalog::new(Lang::En);
+        assert_eq!(limit_view(&cat, Some(1.0), None, 5.0), None, "no cap");
+        let ok = limit_view(&cat, Some(0.5), Some(10.0), 4.0).unwrap();
+        assert!(!ok.over && ok.text.contains('6') && ok.text.contains("10"), "{}", ok.text);
+        let over = limit_view(&cat, Some(0.5), Some(10.0), 9.8).unwrap();
+        assert!(over.over && over.text.contains("0.5") && over.text.contains("0.2"), "{}", over.text);
+        let spent = limit_view(&cat, None, Some(3.0), 7.0).unwrap();
+        assert!(!spent.over && spent.text.contains('0'), "{}", spent.text);
     }
 
     #[test]

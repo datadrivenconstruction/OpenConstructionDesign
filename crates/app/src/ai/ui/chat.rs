@@ -1397,7 +1397,12 @@ fn log(
             Entry::Note(key) => {
                 kit::caption(ui, th, &cat.t(key));
             }
-            Entry::Applied(r) => super::receipt::card(ui, cx, r, undo_top, acts, hot),
+            Entry::Applied(r) => {
+                super::receipt::card(ui, cx, r, undo_top, acts, hot);
+                if let Some(a) = st.after.iter().find(|a| a.op_seq == r.op_seq).filter(|_| !r.undone) {
+                    super::after_check::view(ui, th, cat, a, acts, hot);
+                }
+            }
             Entry::Redraft(n) => {
                 kit::caption(ui, th, &n.history(cat));
             }
@@ -1908,6 +1913,9 @@ fn status_line(
         buttons + stop_w + spinner_w,
         gap,
     );
+    if detail != super::cost_view::Detail::Off {
+        meter_row(ui, st, cx);
+    }
     if status_text.is_empty() && !row.incomplete && !more {
         return;
     }
@@ -1967,6 +1975,32 @@ fn status_line(
     if st.journal_open && !st.journal.steps.is_empty() {
         step_feed(ui, &st.journal, cx, acts);
     }
+}
+
+/// The turn's tokens and money as the provider reports them, and what the project's cap leaves
+/// against the costliest step. Plain text that changes with each reported step: nothing moves.
+fn meter_row(ui: &mut Ui, st: &PanelUi, cx: &Cx<'_>) {
+    let (th, cat) = (cx.th, cx.cat);
+    let m = &cx.ed.model;
+    let spent = super::connect::spent_of(m) + st.spent_pending;
+    let cap = super::cost_view::limit_view(cat, st.estimate.step_max, super::connect::project_cap_of(m), spent);
+    let meter = super::cost_view::meter(cat, &st.usage.turn, &st.journal.steps);
+    if meter.is_none() && cap.is_none() {
+        return;
+    }
+    kit::row_wrapped(ui, |ui| {
+        if let Some(t) = &meter {
+            let tip = super::cost_view::meter_tip(cat, &st.journal.steps);
+            let r = kit::say(ui, th, t, Role::Numeric, "text.secondary");
+            if !tip.is_empty() {
+                r.on_hover_text(tip);
+            }
+        }
+        if let Some(c) = &cap {
+            let color = if c.over { "warning" } else { "text.secondary" };
+            kit::say(ui, th, &c.text, Role::Caption, color);
+        }
+    });
 }
 
 /// What the last requests used, sent and did.
