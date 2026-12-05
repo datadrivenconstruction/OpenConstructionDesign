@@ -2657,8 +2657,18 @@ pub fn schemas_at(ceiling: Tier, images: bool) -> Vec<ToolSchema> {
 }
 
 pub fn validate(s: &ToolSpec, args: &J) -> Result<(), String> {
-    (s.input)().validate(args)
+    (s.input)().validate(args).map_err(|e| match ARG_HINTS.iter().find(|h| h.0 == s.name && e.starts_with(h.1)) {
+        Some(h) => format!("{e}; {}", h.2),
+        None => e,
+    })
 }
+
+/// How to call a tool right when an argument is refused: tool, error prefix, the hint.
+const ARG_HINTS: &[(&str, &str, &str)] = &[(
+    "delete_level",
+    "args.level:",
+    "level must be the level name, e.g. \"Level 2\", or level:ID; call list_levels for them",
+)];
 
 /// Inputs of the three plan tools that edit elements, cut from the derived op schema
 /// (`ddc_ops::schema`): the shapes of `NewEl`, `Targets` and `Field` are never restated here.
@@ -2723,6 +2733,16 @@ mod tests {
 
     fn spec(name: &str) -> &'static ToolSpec {
         find(name).unwrap_or_else(|| panic!("no tool {name}"))
+    }
+
+    #[test]
+    fn a_bare_number_for_the_level_to_delete_is_refused_with_how_to_name_it() {
+        let e = validate(spec("delete_level"), &json!({"title": "x", "level": 2})).unwrap_err();
+        assert!(e.starts_with("args.level: expected string; level must be the level name"), "{e}");
+        assert!(e.contains("list_levels"), "{e}");
+        assert!(validate(spec("delete_level"), &json!({"title": "x", "level": "Level 2"})).is_ok());
+        let e = validate(spec("edit_level"), &json!({"title": "x", "level": true})).unwrap_err();
+        assert!(!e.contains("list_levels"), "{e}");
     }
 
     #[test]
