@@ -14,6 +14,9 @@ pub const DSET_FIELD: &str = "dset";
 /// Sheet field of a typical floor plan: the ids of the levels it stands for, comma separated;
 /// their floor levels are marked on the plan.
 pub const DSET_LEVELS: &str = "dset_levels";
+/// Sheet field naming the pen set the sheet draws with; empty or missing: its title block's own.
+/// A drawing set run never carries it over from the old sheet: the run's choice stands.
+pub const PENS_FIELD: &str = "pens";
 /// Token in a schedule key, replaced by the id of the drawing set's sheet set.
 pub const DSET_SET: &str = "{set}";
 
@@ -154,7 +157,7 @@ fn apply(m: &mut Model, p: &DsetPlan) -> Result<DsetApplied, Error> {
         let id = match prev {
             Some((id, s)) => {
                 // a stamp value typed by hand on the sheet stays where the plan has none
-                for (k, v) in s.fields.iter().filter(|(k, _)| *k != DSET_LEVELS) {
+                for (k, v) in s.fields.iter().filter(|(k, _)| *k != DSET_LEVELS && *k != PENS_FIELD) {
                     let e = def.fields.entry(k.clone()).or_default();
                     if e.is_empty() {
                         e.clone_from(v);
