@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Checks of a composed drawing set, for tests and for the reply to the person: every view and
-//! schedule inside its sheet frame and clear of the title block and of each other, and no tag
-//! text on top of another tag or any other text of a view (dimensions, axes, levels, titles).
+//! schedule inside its sheet frame and clear of the title block and of each other, no tag
+//! text on top of another tag or any other text of a view, and no two texts of one view on
+//! each other at all (dimension figures, axes, levels, room words, titles).
 
 use ddc_model::Model;
 
@@ -23,6 +24,11 @@ pub struct DsetReport {
     pub tag_overlaps: usize,
     /// «sheet: a / b» for the first overlapping tag pairs, to find them.
     pub tag_pairs: Vec<String>,
+    /// Pairs of any two texts of one view that overlap: dimension figures, axis and level
+    /// marks, room words, titles and tags alike.
+    pub text_overlaps: usize,
+    /// «sheet: a / b» for the first overlapping text pairs.
+    pub text_pairs: Vec<String>,
     /// Text drawn on the sheets, for the page text check.
     pub texts: Vec<String>,
     /// Level mark texts (+3.300 and the level name) on sections and elevations.
@@ -33,6 +39,13 @@ pub struct DsetReport {
 
 fn hit(a: [f64; 4], b: [f64; 4], shrink: f64) -> bool {
     a[0] + shrink < b[2] && b[0] + shrink < a[2] && a[1] + shrink < b[3] && b[1] + shrink < a[3]
+}
+
+fn quad_box(q: &[[f64; 2]; 4]) -> [f64; 4] {
+    q.iter().fold(
+        [f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY],
+        |b, p| [b[0].min(p[0]), b[1].min(p[1]), b[2].max(p[0]), b[3].max(p[1])],
+    )
 }
 
 /// Separating axes of two convex quads: true when they overlap by more than `eps`.
@@ -136,6 +149,7 @@ pub fn check_set(m: &Model, ids: &[i64], ctx: &Ctx) -> Result<DsetReport, SheetE
         }
         let mut tags = vec![];
         let mut others = vec![];
+        let mut every: Vec<(usize, [[f64; 2]; 4], String)> = vec![];
         for (v, mk) in &comp.drawing.marks {
             match mk {
                 Mark::Line { layer, .. } | Mark::Fill { layer, .. } if *layer == HATCH => {
@@ -154,12 +168,14 @@ pub fn check_set(m: &Model, ids: &[i64], ctx: &Ctx) -> Result<DsetReport, SheetE
             {
                 rep.texts.push(t.clone());
                 let q = text_corners(*pos, *h, *rot, t);
+                if let Some(v) = v {
+                    every.push((*v, q, t.clone()));
+                }
                 if *layer == TAGS {
                     tags.push((q, t.clone()));
                 } else if v.is_some() {
                     others.push((q, t.clone()));
                 }
-                eprintln!("PROBE_T {} {t:?} L{layer} vp{v:?} h{h:.2} r{rot:.0} p[{:.2},{:.2}]", s.number, pos[0], pos[1]);
             }
         }
         let mut note = |rep: &mut DsetReport, a: &([[f64; 2]; 4], String), b: &String| {
@@ -178,8 +194,22 @@ pub fn check_set(m: &Model, ids: &[i64], ctx: &Ctx) -> Result<DsetReport, SheetE
             }
             for d in &others {
                 if quads_hit(&tags[i].0, &d.0, 0.05) {
-                    eprintln!("PROBE_HIT {} {:?} {:?} / {:?} {:?}", s.number, tags[i].1, tags[i].0, d.1, d.0);
                     note(&mut rep, &tags[i], &d.1);
+                }
+            }
+        }
+        let bb: Vec<[f64; 4]> = every.iter().map(|e| quad_box(&e.1)).collect();
+        for i in 0..every.len() {
+            for j in i + 1..every.len() {
+                let (a, b) = (&every[i], &every[j]);
+                if a.0 != b.0 || !hit(bb[i], bb[j], 0.05) || !quads_hit(&a.1, &b.1, 0.05) {
+                    continue;
+                }
+                rep.text_overlaps += 1;
+                if rep.text_pairs.len() < 24 {
+                    let at = a.1[0].map(|v| (v * 10.0).round() / 10.0);
+                    rep.text_pairs
+                        .push(format!("{}: {} / {} at {at:?}", s.number, a.2, b.2));
                 }
             }
         }
