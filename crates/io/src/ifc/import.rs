@@ -14,6 +14,7 @@ mod host_voids;
 mod matdef;
 mod mep_links;
 mod project;
+mod routes;
 mod props;
 mod segments;
 mod source;
@@ -22,6 +23,7 @@ mod stairs;
 mod surf;
 mod tess;
 mod types;
+pub use routes::{product_route_report, route_of, Route};
 pub use types::{type_drafts, TypeDraft};
 pub(crate) use types::item_parts;
 mod uparams;
@@ -1183,30 +1185,31 @@ fn unit_factor(f: &StepFile, u: u32) -> Result<f64, ImportError> {
     }
 }
 
+/// Geometry and property resources that are never placed products (`IFCREL*` besides).
+pub(super) const RESOURCES: &[&str] = &[
+    "IFCCARTESIANPOINT",
+    "IFCDIRECTION",
+    "IFCPOLYLINE",
+    "IFCPOLYLOOP",
+    "IFCFACE",
+    "IFCFACEOUTERBOUND",
+    "IFCFACEBOUND",
+    "IFCCARTESIANPOINTLIST3D",
+    "IFCTRIANGULATEDFACESET",
+    "IFCPOLYGONALFACESET",
+    "IFCINDEXEDPOLYGONALFACE",
+    "IFCAXIS2PLACEMENT3D",
+    "IFCAXIS2PLACEMENT2D",
+    "IFCLOCALPLACEMENT",
+    "IFCSHAPEREPRESENTATION",
+    "IFCPRODUCTDEFINITIONSHAPE",
+    "IFCPROPERTYSINGLEVALUE",
+    "IFCPROPERTYSET",
+];
+
 /// Geometry/relationship resources that are never placed products (skips typing them).
 fn is_resource(t: &str) -> bool {
-    t.starts_with("IFCREL")
-        || matches!(
-            t,
-            "IFCCARTESIANPOINT"
-                | "IFCDIRECTION"
-                | "IFCPOLYLINE"
-                | "IFCPOLYLOOP"
-                | "IFCFACE"
-                | "IFCFACEOUTERBOUND"
-                | "IFCFACEBOUND"
-                | "IFCCARTESIANPOINTLIST3D"
-                | "IFCTRIANGULATEDFACESET"
-                | "IFCPOLYGONALFACESET"
-                | "IFCINDEXEDPOLYGONALFACE"
-                | "IFCAXIS2PLACEMENT3D"
-                | "IFCAXIS2PLACEMENT2D"
-                | "IFCLOCALPLACEMENT"
-                | "IFCSHAPEREPRESENTATION"
-                | "IFCPRODUCTDEFINITIONSHAPE"
-                | "IFCPROPERTYSINGLEVALUE"
-                | "IFCPROPERTYSET"
-        )
+    t.starts_with("IFCREL") || RESOURCES.contains(&t)
 }
 
 fn is_wall(t: &str) -> bool {
@@ -1226,36 +1229,53 @@ fn fill_kind(t: &str) -> Option<&'static str> {
     }
 }
 
+/// Products that never become meshes (besides openings and the `IFCALIGNMENT*` and
+/// `IFCSTRUCTURAL*` families): spaces, spatial structure, annotation, ports.
+pub(super) const NEVER_MESH: &[&str] = &[
+    "IFCSPACE",
+    "IFCVIRTUALELEMENT",
+    "IFCGRID",
+    "IFCANNOTATION",
+    "IFCPROJECT",
+    "IFCBUILDING",
+    "IFCBUILDINGSTOREY",
+    "IFCDISTRIBUTIONPORT",
+    "IFCSPATIALZONE",
+    "IFCEXTERNALSPATIALELEMENT",
+    "IFCFACILITY",
+    "IFCFACILITYPART",
+    "IFCFACILITYPARTCOMMON",
+    "IFCBRIDGE",
+    "IFCBRIDGEPART",
+    "IFCROAD",
+    "IFCROADPART",
+    "IFCRAILWAY",
+    "IFCRAILWAYPART",
+    "IFCMARINEFACILITY",
+    "IFCMARINEPART",
+];
+
 /// Products that never become meshes: voids, spaces, spatial structure, annotation, ports.
 fn never_mesh(t: &str) -> bool {
     is_opening(t)
         || t.starts_with("IFCALIGNMENT")
         || t.starts_with("IFCSTRUCTURAL")
-        || matches!(
-            t,
-            "IFCSPACE"
-                | "IFCVIRTUALELEMENT"
-                | "IFCGRID"
-                | "IFCANNOTATION"
-                | "IFCPROJECT"
-                | "IFCBUILDING"
-                | "IFCBUILDINGSTOREY"
-                | "IFCDISTRIBUTIONPORT"
-                | "IFCSPATIALZONE"
-                | "IFCEXTERNALSPATIALELEMENT"
-                | "IFCFACILITY"
-                | "IFCFACILITYPART"
-                | "IFCFACILITYPARTCOMMON"
-                | "IFCBRIDGE"
-                | "IFCBRIDGEPART"
-                | "IFCROAD"
-                | "IFCROADPART"
-                | "IFCRAILWAY"
-                | "IFCRAILWAYPART"
-                | "IFCMARINEFACILITY"
-                | "IFCMARINEPART"
-        )
+        || NEVER_MESH.contains(&t)
 }
+
+/// Classes with a native category in the model beside walls, slabs, doors, windows, columns
+/// and beams.
+pub(super) const NATIVE_OTHER: &[&str] = &[
+    "IFCROOF",
+    "IFCCOVERING",
+    "IFCCURTAINWALL",
+    "IFCSTAIR",
+    "IFCSTAIRFLIGHT",
+    "IFCRAMP",
+    "IFCRAMPFLIGHT",
+    "IFCRAILING",
+    "IFCFOOTING",
+];
 
 /// Classes with a native category in the model: as a mesh they are listed with a reason.
 fn has_native(t: &str) -> bool {
@@ -1263,18 +1283,7 @@ fn has_native(t: &str) -> bool {
         || is_slab(t)
         || fill_kind(t).is_some()
         || member_kind(t).is_some()
-        || matches!(
-            t,
-            "IFCROOF"
-                | "IFCCOVERING"
-                | "IFCCURTAINWALL"
-                | "IFCSTAIR"
-                | "IFCSTAIRFLIGHT"
-                | "IFCRAMP"
-                | "IFCRAMPFLIGHT"
-                | "IFCRAILING"
-                | "IFCFOOTING"
-        )
+        || NATIVE_OTHER.contains(&t)
 }
 
 /// Column (true) or beam-like member (false).
