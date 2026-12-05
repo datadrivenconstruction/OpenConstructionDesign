@@ -763,14 +763,16 @@ fn own_plan_sheets_of_ten_storeys_keep_dimensions_and_tags_apart() {
     use ddc_model::{SheetDef, TagCat};
     let (mut m, made) = building(10).unwrap();
     let cats = [TagCat::Room, TagCat::Door, TagCat::Window];
-    for &lv in &made.levels {
+    // the top level is the roof line, with no walls to dimension
+    let plans = &made.levels[..10];
+    for &lv in plans {
         assert!(!m.auto_dimension(lv).unwrap().is_empty());
         assert!(!m.tag_all(lv, &cats, true).unwrap().is_empty());
     }
     let mut tpl = SheetDef::new("A-101", "Plan");
     tpl.paper = "A1".into();
     let (_, ids) = m
-        .add_plan_sheet_set("Plans", &tpl, &made.levels, 100.0, (380.0, 330.0))
+        .add_plan_sheet_set("Plans", &tpl, plans, 100.0, (380.0, 330.0))
         .unwrap();
     assert_eq!(ids.len(), 10);
     let cat = catalog("en");
