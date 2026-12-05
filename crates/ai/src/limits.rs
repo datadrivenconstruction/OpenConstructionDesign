@@ -242,6 +242,8 @@ limits! {
         tools: [], doc: "", src: ["app/src/ai/card.rs::CARD_MAX"];
     CARD_PART = "card_part", 80, Chars, G, "one card field is a summary",
         tools: [], doc: "", src: ["app/src/ai/card.rs::PART_MAX"];
+    VERSION_DIFF = "version_diff", 200, Count, G, "one reply stays small enough to read; the total counts every change",
+        tools: [], doc: "", src: ["app/src/ai/version_tools.rs::MAX_ELEMENTS"];
     MEP_SYSTEMS = "mep_systems", 50, Count, G, "one call makes a few systems, not a flood of them",
         tools: [], doc: "", src: ["app/src/ai/mep_net_tools.rs::MAX_SYSTEMS"];
     CHECKPOINTS = "checkpoints", 32, Count, G, "undo points kept per chat",
@@ -639,6 +641,7 @@ mod tests {
         "app/src/ai/ui/result_tabs.rs::BODY_MAX", // layout height of an open tab
         "app/src/ai/ui/result_tabs.rs::AUTO_MAX", // size up to which a result is checked without asking
         "app/src/ai/ui/result_tabs.rs::MAX_NEWER", // undo depth after which a result counts as history
+        "ai/src/catalog.rs::VERSION_ID_MAX", // schema bound of a version id (a time in ms), not a cap
     ];
 
     #[test]
