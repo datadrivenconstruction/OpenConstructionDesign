@@ -64,7 +64,7 @@ fn equally_near_walls_or_none_near_are_named_and_a_given_host_wins() {
 #[test]
 fn a_wc_placed_by_the_tool_is_hosted_on_its_wall() {
     let (ed, wx, _) = corner();
-    let mut r = crate::ai::session::PureRun::of_editor(&ed, "fixture_host");
+    let mut r = crate::ai::session::pure_exec::PureRun::of_editor(&ed, "fixture_host");
     let o = r.call(
         "place_fixtures",
         &json!({"title": "t", "items": [{"family": "WC", "at": [2.0, 0.3]}, {"family": "Socket Outlet", "at": [4.0, 0.1], "host": format!("wall:{wx}")}]}),
