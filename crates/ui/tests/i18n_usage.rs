@@ -22,6 +22,7 @@ const OPEN: &str = "no literal use found; dynamic use not ruled out, confirm bef
 
 /// Key prefixes (whole key or followed by a dot) allowed to look unused, with the reason.
 const UNUSED_OK: &[(&str, &str)] = &[
+    ("mcp.copied", "label for the copy button of the MCP settings; only a presence test used it"),
     ("ai_opt_merge.left", DOC),
     ("ai_opt_merge.merged", DOC),
     ("ai_opt_merge.note", DOC),
@@ -395,7 +396,7 @@ fn defect(en: &serde_json::Value, v: &serde_json::Value) -> Option<&'static str>
     use serde_json::Value::{Object, String};
     let blank = |x: &serde_json::Value| matches!(x, String(s) if s.trim().is_empty());
     match (en, v) {
-        (String(_), String(s)) if s.trim().is_empty() => return Some("empty"),
+        (String(e), String(s)) if s.trim().is_empty() && !e.trim().is_empty() => return Some("empty"),
         (Object(_), Object(m)) if m.is_empty() || m.values().any(blank) => return Some("empty plural form"),
         (String(_), String(_)) | (Object(_), Object(_)) => {}
         _ => return Some("not the same kind of value as English"),
