@@ -1205,9 +1205,9 @@ pub fn duplicate(ed: &mut Editor, d: &mut TypeDraft, ru: bool) -> Option<i64> {
     let (id, nm) = (d.id, name.clone());
     // the same path as the AI tool `edit_type`
     let t = crate::elem::type_edit::Target::Type(ddc_model::TypeRef::new(kind, id));
-    let ed = crate::elem::type_edit::TypeEdit { duplicate_as: Some(nm), ..Default::default() };
+    let edit = crate::elem::type_edit::TypeEdit { duplicate_as: Some(nm), ..Default::default() };
     let f = OpFn(Arc::new(move |m: &mut Model| {
-        let c = crate::elem::type_edit::check(m, t, &ed).map_err(ddc_model::Error::Invalid)?;
+        let c = crate::elem::type_edit::check(m, t, &edit).map_err(ddc_model::Error::Invalid)?;
         crate::elem::type_edit::apply(m, &c).map(|_| ())
     }));
     match ed.run_op(f) {
