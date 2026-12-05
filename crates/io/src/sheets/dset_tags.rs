@@ -9,8 +9,8 @@
 use ddc_model::{PlanView, SectionSpec, TagCat, TagSpec, ViewPrim};
 
 use super::dset::mark_box;
-use super::set::{area_unit, clip_seg, extent_with_labels, Ctx, PlanMarks};
-use super::{data, tag_half, tag_lines, text, weights, Mark, SheetError, CUT, DIMS, GRID, TAGS};
+use super::set::{area_unit, clip_seg, extent_with_pens, Ctx, PlanMarks};
+use super::{data, tag_half, tag_lines, text, pen_weights, Mark, SheetError, CUT, DIMS, GRID, TAGS};
 
 /// Gap a tag keeps from other texts and marks, mm.
 const CLEAR: f64 = 0.4;
@@ -189,6 +189,7 @@ pub(super) fn settle_tags(
     d: &PlanView,
     scale: f64,
     standard: &str,
+    pens: Option<&super::PenSet>,
     ctx: &Ctx,
     title: &str,
     views: &[SectionSpec],
@@ -199,7 +200,7 @@ pub(super) fn settle_tags(
     super::dset_area::localize_finish(&mut shown, ctx.text);
     let d = &shown;
     let mut bare = d.clone();
-    bare.bbox = extent_with_labels(d, scale, standard);
+    bare.bbox = extent_with_pens(d, scale, standard, pens);
     let mut tags: Vec<&ddc_model::Tag> = d
         .prims
         .iter()
@@ -214,7 +215,7 @@ pub(super) fn settle_tags(
     }
     // rooms first: their tags hold the middle of the room, doors and windows fit about them
     tags.sort_by_key(|t| (t.cat != TagCat::Room, t.id));
-    let (dr, _) = super::dset::lone_view(&bare, scale, standard, ctx, title, views, marks)?;
+    let (dr, _) = super::dset::lone_view(&bare, scale, standard, pens, ctx, title, views, marks)?;
     let sh = sheet_of(&dr.marks);
     let (sc, mc, s) = dr.transforms[0];
     let tf = |p: (f64, f64)| [sc[0] + (p.0 - mc[0]) / s, sc[1] + (p.1 - mc[1]) / s];
@@ -224,7 +225,7 @@ pub(super) fn settle_tags(
             eprintln!("PROBE_ST {t:?} L{layer} vp{v:?} h{h:.2} r{rot:.0} p[{:.2},{:.2}]", pos[0], pos[1]);
         }
     }
-    let th = weights(standard, scale)?.tag;
+    let th = pen_weights(pens, standard, scale)?.tag;
     let st = &data()["standards"][standard];
     let (unit, sep) = (area_unit(ctx), text(st, "decimal"));
     let mut placed: Vec<Box4> = vec![];

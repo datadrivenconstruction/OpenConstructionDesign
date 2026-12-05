@@ -20,7 +20,7 @@ use super::dset_country::{within, Limits};
 use super::dset_rooms::{room_note, room_numbers, show_rooms, typical_rooms, Numbers};
 use super::dset_tags::settle_tags;
 use super::set::{
-    area_unit, extent_with_labels, plan_annotations, title_rect, view_drawing, view_title, Ctx, PlanMarks,
+    area_unit, extent_with_pens, plan_annotations, title_rect, view_drawing, view_title, Ctx, PlanMarks,
     PAD,
 };
 use super::table::{continued_title, Layout, Table};
@@ -62,6 +62,10 @@ pub struct DsetOptions {
     /// Project fields (`name`, `number`, `author`, ...) the sheets' title blocks take instead of
     /// the project information, for the keys given; the others stay as the project has them.
     pub stamp: BTreeMap<String, String>,
+    /// Pen set the sheets draw with (sheet field `pens`); empty: their title block's own.
+    pub pens: String,
+    /// A pen set saved before the sheets are drawn, replacing one of its name; `pens` names it.
+    pub pen_set: Option<super::PenSet>,
 }
 
 impl Default for DsetOptions {
@@ -75,6 +79,8 @@ impl Default for DsetOptions {
             paper: None,
             standard: "gost".into(),
             stamp: BTreeMap::new(),
+            pens: String::new(),
+            pen_set: None,
         }
     }
 }
@@ -251,10 +257,12 @@ pub fn text_corners(pos: [f64; 2], h: f64, rot: f64, s: &str) -> [[f64; 2]; 4] {
 
 /// View `d` alone at 1:`scale` in the middle of an A0 sheet as viewport 0, with its title,
 /// the marks of `views` and the plan `marks`; also the viewport rectangle.
+#[allow(clippy::too_many_arguments)]
 pub(super) fn lone_view(
     d: &PlanView,
     scale: f64,
     standard: &str,
+    pens: Option<&super::PenSet>,
     ctx: &Ctx,
     title: &str,
     views: &[SectionSpec],
@@ -273,6 +281,7 @@ pub(super) fn lone_view(
         paper: "A0".into(),
         landscape: true,
         standard: standard.into(),
+        pens,
         fields: BTreeMap::new(),
         viewports: vec![Viewport {
             view: d,
@@ -286,7 +295,7 @@ pub(super) fn lone_view(
         words: Some(ctx.text),
     };
     let mut dr = compose_styled(&spec, &[])?;
-    super::output::plan_view_marks(&mut dr, 0, standard, scale, views)?;
+    super::output::plan_view_marks(&mut dr, 0, standard, pens, scale, views)?;
     let below = title_rect(&dr.marks, 0, rect);
     let mut pen = Pen {
         out: &mut dr.marks,
@@ -300,18 +309,20 @@ pub(super) fn lone_view(
 /// Paper extent of view `d` at 1:`scale` with its title, measured by drawing it once; `views`
 /// are the sections and elevations a plan marks, `marks` the floor levels and the room
 /// number note a plan shows beside its title.
+#[allow(clippy::too_many_arguments)]
 pub fn footprint(
     d: &PlanView,
     scale: f64,
     standard: &str,
+    pens: Option<&super::PenSet>,
     ctx: &Ctx,
     title: &str,
     views: &[SectionSpec],
     marks: &PlanMarks,
 ) -> Result<Foot, SheetError> {
     let mut d = d.clone();
-    d.bbox = extent_with_labels(&d, scale, standard);
-    let (dr, rect) = lone_view(&d, scale, standard, ctx, title, views, marks)?;
+    d.bbox = extent_with_pens(&d, scale, standard, pens);
+    let (dr, rect) = lone_view(&d, scale, standard, pens, ctx, title, views, marks)?;
     let c = [rect[0] + rect[2] / 2.0, rect[1] + rect[3] / 2.0];
     let mut bb = [rect[0], rect[1], rect[0] + rect[2], rect[1] + rect[3]];
     for (vp, m) in &dr.marks {
@@ -702,12 +713,12 @@ struct Item {
     marks: PlanMarks,
 }
 
-fn foot(i: &Item, scale: f64, std: &str, ctx: &Ctx) -> Result<Foot, SheetError> {
-    footprint(&i.draw, scale, std, ctx, &i.title, &i.shows, &i.marks)
+fn foot(i: &Item, scale: f64, std: &str, pens: Option<&super::PenSet>, ctx: &Ctx) -> Result<Foot, SheetError> {
+    footprint(&i.draw, scale, std, pens, ctx, &i.title, &i.shows, &i.marks)
 }
 
-fn feet(items: &[&Item], scale: f64, std: &str, ctx: &Ctx) -> Result<Vec<Foot>, SheetError> {
-    items.iter().map(|i| foot(i, scale, std, ctx)).collect()
+fn feet(items: &[&Item], scale: f64, std: &str, pens: Option<&super::PenSet>, ctx: &Ctx) -> Result<Vec<Foot>, SheetError> {
+    items.iter().map(|i| foot(i, scale, std, pens, ctx)).collect()
 }
 
 /// A level's plan: id, name, elevation, drawing.
@@ -728,6 +739,8 @@ struct Fit {
 pub fn plan_drawing_set(m: &Model, opt: &DsetOptions, ctx: &Ctx) -> Result<Planned, SheetError> {
     let text = ctx.text;
     let mut warnings = vec![];
+    super::check_pens_name(m, &opt.pens, opt.pen_set.as_ref())?;
+    let pens = layout_pens(m, opt)?;
     let grids = m.grid_axes(None).map_err(me)?;
     let (plans, bb, body) = level_plans(m)?;
     if plans.is_empty() {
@@ -759,23 +772,23 @@ pub fn plan_drawing_set(m: &Model, opt: &DsetOptions, ctx: &Ctx) -> Result<Plann
     };
     let view_limit = limits.views(!sec_items.is_empty(), !elev_items.is_empty());
     let fit = match limits.any() {
-        true => fit_country(opt, ctx, &plan_refs, &view_refs, limits.plan, view_limit)?,
+        true => fit_country(opt, pens.as_ref(), ctx, &plan_refs, &view_refs, limits.plan, view_limit)?,
         false => None,
     };
     let fit = match fit {
         Some(f) => f,
         None => {
-            let f = choose_fit(opt, ctx, &plan_refs, &view_refs, &mut warnings)?;
+            let f = choose_fit(opt, pens.as_ref(), ctx, &plan_refs, &view_refs, &mut warnings)?;
             warnings.extend(country_warning(&f, &limits, &plan_items, view_limit, text));
             f
         }
     };
     let reg = Region::of(&opt.standard, &fit.paper)?;
-    let mut view_sheets = plan_sheets(&plan_items, fit.plan_scale, &reg, opt, ctx)?;
+    let mut view_sheets = plan_sheets(&plan_items, fit.plan_scale, &reg, opt, pens.as_ref(), ctx)?;
     let names: Vec<&str> = secs.iter().map(|s| s.name.as_str()).collect();
     let (vs, std) = (fit.view_scale, &opt.standard);
     view_sheets.extend(packed_sheets(
-        &sec_items, "sections", &names, vs, &reg, std, ctx,
+        &sec_items, "sections", &names, vs, &reg, std, pens.as_ref(), ctx,
     )?);
     view_sheets.extend(packed_sheets(
         &elev_items,
@@ -784,11 +797,12 @@ pub fn plan_drawing_set(m: &Model, opt: &DsetOptions, ctx: &Ctx) -> Result<Plann
         vs,
         &reg,
         std,
+        pens.as_ref(),
         ctx,
     )?);
     let mut project = m.project_fields().map_err(me)?;
     project.extend(opt.stamp.iter().filter(|(_, v)| !v.trim().is_empty()).map(|(k, v)| (k.clone(), v.trim().to_string())));
-    let fields = stamp_from_project(&opt.standard, &project);
+    let fields = with_pens(stamp_from_project(&opt.standard, &project), &opt.pens);
     let def = |number: String, name: String| SheetDef {
         number,
         name,
@@ -801,7 +815,7 @@ pub fn plan_drawing_set(m: &Model, opt: &DsetOptions, ctx: &Ctx) -> Result<Plann
     let mut tags = vec![];
     for (i, _) in &plan_items {
         let (sc, std) = (fit.plan_scale, &opt.standard);
-        tags.extend(settle_tags(&i.draw, sc, std, ctx, &i.title, &i.shows, &i.marks)?);
+        tags.extend(settle_tags(&i.draw, sc, std, pens.as_ref(), ctx, &i.title, &i.shows, &i.marks)?);
     }
     Ok(Planned {
         plan: DsetPlan {
@@ -815,6 +829,30 @@ pub fn plan_drawing_set(m: &Model, opt: &DsetOptions, ctx: &Ctx) -> Result<Plann
         paper: fit.paper,
         warnings,
     })
+}
+
+/// The pen set the sheets will draw with, for the layout to measure with: a set given with the
+/// options, else one of the project, else a built-in profile; None: the title block's own.
+fn layout_pens(m: &Model, opt: &DsetOptions) -> Result<Option<super::PenSet>, SheetError> {
+    let name = opt.pens.trim();
+    if name.is_empty() {
+        return Ok(None);
+    }
+    if let Some(p) = opt.pen_set.as_ref().filter(|p| p.name.trim() == name) {
+        return Ok(Some(p.clone()));
+    }
+    if super::standards().iter().any(|b| b == name) {
+        return Ok(Some(super::PenSet::from_profile(name, name)?));
+    }
+    super::pen_set(m, name)
+}
+
+/// Sheet fields naming the set's pen set; an empty name leaves the title block's own weights.
+fn with_pens(mut fields: BTreeMap<String, String>, pens: &str) -> BTreeMap<String, String> {
+    if !pens.trim().is_empty() {
+        fields.insert(ddc_model::PENS_FIELD.into(), pens.trim().to_string());
+    }
+    fields
 }
 
 /// Plans of the levels that draw any model element (walls, forms, components, slabs...), in
@@ -973,6 +1011,7 @@ fn view_items(
 /// which each fits that paper. A view that fits nowhere adds the `too_big` warning once.
 fn choose_fit(
     opt: &DsetOptions,
+    pens: Option<&super::PenSet>,
     ctx: &Ctx,
     plans: &[&Item],
     views: &[&Item],
@@ -989,7 +1028,7 @@ fn choose_fit(
     let lead = if plans.is_empty() { views } else { plans };
     let mut chosen = None;
     'find: for &s in &scales {
-        let f = feet(lead, s, &opt.standard, ctx)?;
+        let f = feet(lead, s, &opt.standard, pens, ctx)?;
         for p in &papers {
             let reg = Region::of(&opt.standard, p)?;
             if f.iter().all(|f| reg.fits(f)) {
@@ -1011,7 +1050,7 @@ fn choose_fit(
     let coarser = SCALES.iter().copied().filter(|&s| s > plan_scale);
     let mut view_scale = None;
     for s in std::iter::once(plan_scale).chain(coarser) {
-        if feet(views, s, &opt.standard, ctx)?
+        if feet(views, s, &opt.standard, pens, ctx)?
             .iter()
             .all(|f| reg.fits(f))
         {
@@ -1036,6 +1075,7 @@ fn choose_fit(
 /// None: the views fit no paper so.
 fn fit_country(
     opt: &DsetOptions,
+    pens: Option<&super::PenSet>,
     ctx: &Ctx,
     plans: &[&Item],
     views: &[&Item],
@@ -1048,11 +1088,11 @@ fn fit_country(
     };
     let lead = if plans.is_empty() { view_limit } else { plan_limit };
     for s in within(SCALES.to_vec(), lead) {
-        let f = feet(plans, s, &opt.standard, ctx)?;
+        let f = feet(plans, s, &opt.standard, pens, ctx)?;
         let coarser = SCALES.iter().copied().filter(|&x| x > s);
         let mut tries = vec![];
         for v in within(std::iter::once(s).chain(coarser).collect(), view_limit) {
-            tries.push((v, feet(views, v, &opt.standard, ctx)?));
+            tries.push((v, feet(views, v, &opt.standard, pens, ctx)?));
         }
         for p in &papers {
             let reg = Region::of(&opt.standard, p)?;
@@ -1097,11 +1137,12 @@ fn plan_sheets(
     scale: f64,
     reg: &Region,
     opt: &DsetOptions,
+    pens: Option<&super::PenSet>,
     ctx: &Ctx,
 ) -> Result<Vec<ViewSheet>, SheetError> {
     let mut out = vec![];
     for (i, lvs) in items {
-        let f = feet(&[i], scale, &opt.standard, ctx)?;
+        let f = feet(&[i], scale, &opt.standard, pens, ctx)?;
         let c = pack_views(&f, reg)[0][0].1;
         let typical = (lvs.len() > 1).then(|| {
             let ids: Vec<String> = lvs.iter().map(|l| l.to_string()).collect();
@@ -1122,10 +1163,11 @@ fn packed_sheets(
     scale: f64,
     reg: &Region,
     standard: &str,
+    pens: Option<&super::PenSet>,
     ctx: &Ctx,
 ) -> Result<Vec<ViewSheet>, SheetError> {
     let refs: Vec<&Item> = items.iter().collect();
-    let f = feet(&refs, scale, standard, ctx)?;
+    let f = feet(&refs, scale, standard, pens, ctx)?;
     let mut out = vec![];
     for (k, page) in pack_views(&f, reg).into_iter().enumerate() {
         let vps: Vec<DsetViewport> = page
