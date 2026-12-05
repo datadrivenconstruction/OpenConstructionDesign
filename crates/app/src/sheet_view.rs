@@ -39,6 +39,7 @@ mod print;
 mod print_job;
 mod print_view;
 mod props;
+mod stamp_tpl;
 #[cfg(test)]
 mod ux56c_tests;
 
@@ -49,6 +50,7 @@ use print::print_window;
 pub use print::{print_to, Print, PrintDone, PrintRun};
 use props::props_window;
 pub use props::Props;
+pub use stamp_tpl::{apply_stamp, starter as stamp_starter, TplEditor};
 
 /// What is dragged from the browser onto a sheet.
 #[derive(Clone, Debug, PartialEq)]
@@ -112,6 +114,8 @@ pub struct Sheets {
     stamp: Option<issue::StampEdit>,
     issue: Option<issue::Issue>,
     pub dset: Option<DsetDialog>,
+    /// Own title block editor, opened from the drawing set window.
+    pub stamp_tpl: Option<TplEditor>,
     /// Open the project info window: the only editor of these fields.
     open_project: bool,
     split_buf: Option<(i64, ddc_model::ScheduleSplit)>,
@@ -2742,6 +2746,11 @@ pub fn windows(ctx: &egui::Context, app: &mut EditorApp) {
     if let Some(mut d) = with(|s| s.dset.take()) {
         if dset::dset_window(ctx, app, ru, &mut d) {
             with(|s| s.dset = Some(d));
+        }
+    }
+    if let Some(mut d) = with(|s| s.stamp_tpl.take()) {
+        if stamp_tpl::stamp_tpl_window(ctx, app, ru, &mut d) {
+            with(|s| s.stamp_tpl = Some(d));
         }
     }
     if with(|s| std::mem::take(&mut s.open_project)) && !app.run("mgr.project_info") {

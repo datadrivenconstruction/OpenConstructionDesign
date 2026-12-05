@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! `create_drawing_set`: one plan item that tags the model and lays out the whole drawing set.
 //! It compiles on the scratch copy at once, so the reply lists the sheets as they will be.
+//! `stamp_template`: an own title block saved, deleted or selected on the sheets.
 use super::fmt::{self, Out};
 use super::plan::PlanOp;
 use super::session::{Core, Done};
@@ -111,6 +112,59 @@ pub fn create_drawing_set(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, 
         .map(|(n, t, _)| json!(format!("{} {}", fmt::text(n), fmt::text(t))))
         .collect();
     o.put("list", &J::Array(list));
+    Ok(o.finish().into())
+}
+
+/// The edit a `stamp_template` call asks for; the shape only, `plan_stamp_edit` judges it.
+pub fn stamp_edit_of(a: &J) -> Result<ddc_io::sheets::StampEdit, String> {
+    use ddc_ai::registry::{CmdError, ErrorCode};
+    use ddc_io::sheets::{SheetScope, StampEdit, StampTemplate};
+    let bad = |k: &str, why: &str| CmdError::wire(ErrorCode::InvalidArgs, format!("args.{k}: {why}"));
+    let name = match &a["name"] {
+        J::String(s) if !s.trim().is_empty() => s.trim().to_string(),
+        _ => return Err(bad("name", "needs the template name, or iso / gost for the profile's own stamp")),
+    };
+    let template = match &a["template"] {
+        J::Null => None,
+        v => Some(StampTemplate::from_json(v).map_err(|e| {
+            CmdError::wire(ErrorCode::InvalidArgs, format!("args.template: {}", ddc_io::sheets::issues_text(&e, None)))
+        })?),
+    };
+    let delete = match &a["delete"] {
+        J::Null => false,
+        v => v.as_bool().ok_or_else(|| bad("delete", "needs true or false"))?,
+    };
+    let select = match &a["select"] {
+        J::Null => None,
+        J::String(s) => Some(match s.trim() {
+            "all" => SheetScope::All,
+            "drawing_set" => SheetScope::DrawingSet,
+            "" => return Err(bad("select", "needs all, drawing_set or a sheet set name")),
+            set => SheetScope::Set(set.to_string()),
+        }),
+        _ => return Err(bad("select", "needs all, drawing_set or a sheet set name")),
+    };
+    Ok(StampEdit { name, template, delete, select })
+}
+
+/// `stamp_template`: saves, deletes or selects an own title block through the function the
+/// editor window calls; refusals name the cell, what came and what is allowed.
+pub fn stamp_template(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
+    use ddc_ai::registry::{CmdError, ErrorCode};
+    let e = stamp_edit_of(a)?;
+    let change = ddc_io::sheets::plan_stamp_edit(&c.ed.model, &e).map_err(|f| {
+        let code = if f.is_no_effect() { ErrorCode::NoEffect } else { ErrorCode::InvalidArgs };
+        CmdError::wire(code, f.text(None))
+    })?;
+    let title = fmt::text(a["title"].as_str().unwrap_or_default());
+    let op = PlanOp::Tool(super::modify_plan::ToolAct::Stamp(e.clone()));
+    let added = c.add_item(title, why_of(a), op, cx.actor)?;
+    let mut o = Out::new(c.max_chars);
+    o.put("item", &json!(added.0));
+    o.put("template", &json!(fmt::text(&e.name)));
+    o.put("saved", &json!(change.saved));
+    o.put("deleted", &json!(change.deleted));
+    o.put("sheets", &json!(change.sheets.len()));
     Ok(o.finish().into())
 }
 

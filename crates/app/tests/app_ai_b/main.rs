@@ -17,3 +17,4 @@ mod e2e_ai_h01_tower;
 mod e2e_ai_h02_hospital;
 mod e2e_ai_h14_tower_platform;
 mod e2e_ai_mcp;
+mod e2e_ai_stamp_template;

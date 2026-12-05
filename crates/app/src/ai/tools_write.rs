@@ -83,6 +83,7 @@ pub const HANDLERS: [(&str, Handler); 63] = [
     ("redo_step", super::history::redo_step),
     ("load_requirements", load_requirements),
     ("create_drawing_set", super::dset_tool::create_drawing_set),
+    ("stamp_template", super::dset_tool::stamp_template),
     ("deliver_project", super::deliver_tool::deliver_project),
 ];
 
