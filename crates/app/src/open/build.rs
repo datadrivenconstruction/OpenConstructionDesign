@@ -315,6 +315,8 @@ pub(crate) fn build_ifc(
     drop(pl);
     check(c)?;
     let level = tidy(&mut model, seeded);
+    #[cfg(test)]
+    pause(c);
     c.phase("job.stage.meshes", 0.95, 0.97);
     mesh_stage(c, &mut model)?;
     c.phase("job.stage.prepare", 0.97, 1.0);
@@ -485,12 +487,16 @@ pub fn start(a: &mut EditorApp, path: PathBuf) -> bool {
     let shared = a.open.early.path.clone();
     let p = path.clone();
     let (job, stages) = match kind {
-        Kind::Ifc => (
-            Job::spawn("job.title.import", move |c: &Arc<Progress>| {
+        Kind::Ifc => {
+            #[cfg(test)]
+            let held = HOLD.with(|h| h.borrow_mut().take());
+            let job = Job::spawn("job.title.import", move |c: &Arc<Progress>| {
+                #[cfg(test)]
+                PAUSE.with(|h| *h.borrow_mut() = held);
                 build_ifc(p, shared, c)
-            }),
-            STAGES_IFC,
-        ),
+            });
+            (job, STAGES_IFC)
+        }
         Kind::Mesh => (
             Job::spawn("job.title.import", move |c: &Arc<Progress>| {
                 build_mesh(p, shared, c)
@@ -553,6 +559,54 @@ pub fn start_underlay(
     a.big
         .set_open(Task::Underlay(Box::new(UnderlayTask { job, files })), name);
     a.big.set_size(Some(size));
+}
+
+/// Pictures (`task-demo open` of ui-shot): an IFC open that reads its elements at a steady pace
+/// and stops only on Cancel, with the stages, counts and times of a real one.
+pub fn demo_open(a: &mut EditorApp, file: &str) {
+    let job = Job::spawn("job.title.import", move |c: &Arc<Progress>| {
+        c.phase("job.stage.read", 0.0, 0.3);
+        c.set_bytes(true);
+        c.set_total(186 << 20);
+        c.set(186 << 20);
+        c.phase("job.stage.plan", 0.3, 0.9);
+        c.set_detail("job.kind.wall");
+        c.set_total(100_000);
+        let mut done = 12_400;
+        while !c.is_cancelled() {
+            c.set(done.min(99_000));
+            done += 150;
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+        Err(crate::jobs::CANCELLED.to_string())
+    });
+    a.big.set_open(
+        Task::Build(Box::new(BuildTask { job, stages: STAGES_IFC })),
+        Some(file.to_string()),
+    );
+    a.big.set_size(Some(186 << 20));
+}
+
+/// Test-only: (reached, go). The next IFC open of this thread stops on its worker after the
+/// commit, sets `reached`, and goes on when `go` is set or the job is cancelled.
+#[cfg(test)]
+type Hold = Option<(Arc<std::sync::atomic::AtomicBool>, Arc<std::sync::atomic::AtomicBool>)>;
+
+#[cfg(test)]
+thread_local! {
+    pub(crate) static HOLD: std::cell::RefCell<Hold> = const { std::cell::RefCell::new(None) };
+    static PAUSE: std::cell::RefCell<Hold> = const { std::cell::RefCell::new(None) };
+}
+
+#[cfg(test)]
+fn pause(c: &Progress) {
+    use std::sync::atomic::Ordering::Relaxed;
+    if let Some((reached, go)) = PAUSE.with(|h| h.borrow_mut().take()) {
+        reached.store(true, Relaxed);
+        while !go.load(Relaxed) && !c.is_cancelled() {
+            std::thread::sleep(std::time::Duration::from_millis(2));
+        }
+    }
 }
 
 /// A build that waits for `release`, for tests of the busy rules.
@@ -714,6 +768,67 @@ mod tests {
             .unwrap();
         assert_eq!(walls, 5);
         drop(b);
+        let _ = std::fs::remove_file(&p);
+    }
+
+    /// The share a person sees only rises while the worker walks the stages.
+    #[test]
+    fn an_ifc_build_reports_a_share_that_only_rises() {
+        use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
+        let p = ifc_file("rises");
+        let c = Progress::new();
+        let (seen, stop) = (Arc::new(Mutex::new(vec![])), Arc::new(AtomicBool::new(false)));
+        let (s2, st2, c2) = (seen.clone(), stop.clone(), c.clone());
+        let sampler = std::thread::spawn(move || {
+            while !st2.load(Relaxed) {
+                s2.lock().unwrap().push(c2.fraction());
+                std::thread::yield_now();
+            }
+        });
+        let b = build_ifc(p.clone(), Arc::new(Mutex::new(None)), &c).unwrap();
+        stop.store(true, Relaxed);
+        sampler.join().unwrap();
+        let seen = seen.lock().unwrap();
+        assert!(seen.windows(2).all(|w| w[1] >= w[0]), "the bar went back");
+        assert_eq!(c.trail(), STAGES_IFC.to_vec());
+        drop(b);
+        let _ = std::fs::remove_file(&p);
+    }
+
+    /// Open returns at once; Cancel after the worker wrote its copy leaves the open project as it
+    /// was: same content, same history, nothing to undo.
+    #[test]
+    fn a_cancelled_ifc_open_leaves_the_open_project_as_it_was() {
+        use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
+        use std::time::{Duration, Instant};
+        crate::layout_contract::own_folder();
+        let p = ifc_file("cancel-mid");
+        let mut a = crate::layout_contract::app_in(ddc_ui::Lang::En);
+        a.ed.commit_walls(vec![(ddc_geom::v2(0.0, 0.0), ddc_geom::v2(4.0, 0.0))]);
+        let before = a.ed.model.content_hash().unwrap();
+        let (head, undo) = (a.ed.model.change_head(), a.ed.undo_len());
+        let (reached, go) = (Arc::new(AtomicBool::new(false)), Arc::new(AtomicBool::new(false)));
+        HOLD.with(|h| *h.borrow_mut() = Some((reached.clone(), go.clone())));
+        let t = Instant::now();
+        assert!(start(&mut a, p.clone()));
+        assert!(t.elapsed() < Duration::from_millis(500), "the UI thread waited {:?}", t.elapsed());
+        while !reached.load(Relaxed) {
+            assert!(t.elapsed() < Duration::from_secs(60), "the build never got past its commit");
+            std::thread::sleep(Duration::from_millis(2));
+        }
+        let v = crate::shell::tasks_ui::current(&a).expect("the open shows");
+        assert_eq!(v.stage, "job.stage.commit");
+        crate::shell::tasks_ui::cancel(&mut a);
+        go.store(true, Relaxed);
+        let ctx = egui::Context::default();
+        while a.big.busy() {
+            assert!(t.elapsed() < Duration::from_secs(60), "the cancel never ended");
+            let _ = ctx.run(egui::RawInput::default(), |c| crate::bigfile::frame(&mut a, c));
+            std::thread::sleep(Duration::from_millis(2));
+        }
+        assert_eq!(a.ed.status.as_deref(), Some(a.sh.cat.t("job.cancelled").as_str()));
+        assert_eq!(a.ed.model.content_hash().unwrap(), before);
+        assert_eq!((a.ed.model.change_head(), a.ed.undo_len()), (head, undo));
         let _ = std::fs::remove_file(&p);
     }
 

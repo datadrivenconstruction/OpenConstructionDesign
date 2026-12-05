@@ -42,5 +42,7 @@
  "job.dxf.kind.leader": "garis pemimpin",
  "job.dxf.kind.solid": "solid",
  "job.dxf.kind.proxy": "objek proxy",
- "job.dxf.kind.others": "entitas lain"
+ "job.dxf.kind.others": "entitas lain",
+ "job.title.export": "Ekspor",
+ "job.stage.ai_tool": "Menjalankan alat asisten"
 }

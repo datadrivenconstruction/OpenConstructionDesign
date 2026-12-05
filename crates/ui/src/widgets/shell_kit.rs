@@ -52,10 +52,12 @@ pub fn paint_bar(ui: &Ui, th: &Theme, rect: Rect, fraction: Option<f32>) {
     let r = rect.height() / 2.0;
     p.rect_filled(rect, r, th.c("bg.sunken"));
     let fill = match fraction {
-        Some(f) => Rect::from_min_size(
-            rect.min,
-            Vec2::new(rect.width() * f.clamp(0.0, 1.0), rect.height()),
-        ),
+        Some(f) => {
+            let w = rect.width() * f.clamp(0.0, 1.0);
+            // right-to-left interfaces fill from the right, as they read
+            let x = if crate::i18n::rtl() { rect.width() - w } else { 0.0 };
+            Rect::from_min_size(rect.min + Vec2::new(x, 0.0), Vec2::new(w, rect.height()))
+        }
         None => {
             let w = rect.width() * 0.3;
             let x = if th.reduced_motion {

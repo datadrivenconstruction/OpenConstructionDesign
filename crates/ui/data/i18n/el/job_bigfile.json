@@ -42,5 +42,7 @@
  "job.dxf.kind.leader": "γραμμές υπόδειξης",
  "job.dxf.kind.solid": "στερεά",
  "job.dxf.kind.proxy": "αντικείμενα proxy",
- "job.dxf.kind.others": "άλλες οντότητες"
+ "job.dxf.kind.others": "άλλες οντότητες",
+ "job.title.export": "Εξαγωγή",
+ "job.stage.ai_tool": "Εκτελείται εργαλείο του βοηθού"
 }

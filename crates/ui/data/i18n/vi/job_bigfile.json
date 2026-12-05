@@ -42,5 +42,7 @@
  "job.dxf.kind.leader": "đường dẫn chú thích",
  "job.dxf.kind.solid": "khối đặc",
  "job.dxf.kind.proxy": "đối tượng proxy",
- "job.dxf.kind.others": "các thực thể khác"
+ "job.dxf.kind.others": "các thực thể khác",
+ "job.title.export": "Xuất",
+ "job.stage.ai_tool": "Đang chạy công cụ của trợ lý"
 }

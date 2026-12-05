@@ -42,5 +42,7 @@
  "job.dxf.kind.leader": "водачи",
  "job.dxf.kind.solid": "тела",
  "job.dxf.kind.proxy": "прокси обекти",
- "job.dxf.kind.others": "други обекти"
+ "job.dxf.kind.others": "други обекти",
+ "job.title.export": "Експорт",
+ "job.stage.ai_tool": "Изпълнява се инструмент на асистента"
 }

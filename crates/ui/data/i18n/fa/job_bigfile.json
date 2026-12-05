@@ -42,5 +42,7 @@
  "job.dxf.kind.leader": "خط راهنما",
  "job.dxf.kind.solid": "اجسام",
  "job.dxf.kind.proxy": "اشیای پراکسی",
- "job.dxf.kind.others": "سایر موجودیت‌ها"
+ "job.dxf.kind.others": "سایر موجودیت‌ها",
+ "job.title.export": "برون‌بری",
+ "job.stage.ai_tool": "در حال اجرای ابزار دستیار"
 }

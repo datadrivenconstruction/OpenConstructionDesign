@@ -42,5 +42,7 @@
  "job.dxf.kind.leader": "지시선",
  "job.dxf.kind.solid": "솔리드",
  "job.dxf.kind.proxy": "프록시 객체",
- "job.dxf.kind.others": "기타 개체"
+ "job.dxf.kind.others": "기타 개체",
+ "job.title.export": "내보내기",
+ "job.stage.ai_tool": "어시스턴트 도구 실행 중"
 }
