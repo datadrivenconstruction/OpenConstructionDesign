@@ -560,7 +560,7 @@ fn dset_fields() -> Vec<(&'static str, Schema)> {
             opt(desc(
                 "Line weights of the sheets: a pen set of the project or of pen_set, or iso, or gost; \
                  empty: the title block's own; default pen_set's name, else the title block's own",
-                str_max(PEN_NAME_MAX),
+                str_max(64),
             )),
         ),
         (
@@ -591,8 +591,6 @@ fn dset_fields() -> Vec<(&'static str, Schema)> {
     ]
 }
 
-const PEN_NAME_MAX: usize = 64;
-
 /// An own pen set: rows from fine to coarse scales, weights and text heights in paper mm.
 fn pen_set_schema() -> Schema {
     let w = |d: &'static str| desc(d, num());
@@ -615,7 +613,7 @@ fn pen_set_schema() -> Schema {
         ("grid_text", w("Grid bubble text height, paper mm 1..20")),
     ]);
     obj(vec![
-        ("name", desc("Name of the set, not iso or gost", str_max(PEN_NAME_MAX))),
+        ("name", desc("Name of the set, not iso or gost", str_max(64))),
         ("base", desc("Built-in profile the set starts from", enum_(&["gost", "iso"]))),
         ("rows", desc("Scale rows from fine to coarse, max ascending", arr_max(row, 12))),
     ])
