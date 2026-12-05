@@ -79,7 +79,9 @@ fn shown(d: &diff::IfcDiff) -> String {
 /// Second export of `first` (an export of this exporter) equals it.
 fn assert_lossless(name: &str, first: &str, schema: IfcSchema) {
     let second = reexport(first, schema);
-    let d = diff::compare(first, &second).unwrap();
+    // the re-export notes the file it came from: a stamp of the round trip, not model data
+    let o = diff::DiffOptions { ignore_sets: vec!["DDC_Provenance".into()], ..Default::default() };
+    let d = diff::compare_with(first, &second, &o).unwrap();
     assert!(d.objects_a > 5, "{name}: too few objects");
     assert!(d.lossless(), "{name}: second export differs from the first
 {}", shown(&d));

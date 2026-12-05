@@ -10,6 +10,7 @@ use std::fmt;
 
 use serde_json::{json, Value as J};
 
+use super::import::{file_units, Units};
 use super::reader::{StepFile, Value};
 use super::step::is_global_id;
 
@@ -72,19 +73,21 @@ pub struct IfcDiff {
 }
 
 /// Tolerances of [`compare_with`].
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub struct DiffOptions {
-    /// Placement origins, in the length unit of the files.
+    /// Placement origins, in metres (lengths, areas, volumes and angles are compared in SI).
     pub place_tol: f64,
     /// Placement axes (unit vectors).
     pub axis_tol: f64,
     /// Significant digits of real values in attributes and properties.
     pub digits: usize,
+    /// Property and quantity sets left out of the comparison (by set name).
+    pub ignore_sets: Vec<String>,
 }
 
 impl Default for DiffOptions {
     fn default() -> Self {
-        DiffOptions { place_tol: 1e-3, axis_tol: 1e-4, digits: 6 }
+        DiffOptions { place_tol: 1e-3, axis_tol: 1e-4, digits: 6, ignore_sets: vec![] }
     }
 }
 
@@ -173,7 +176,7 @@ pub fn compare(a: &str, b: &str) -> Result<IfcDiff, String> {
 pub fn compare_with(a: &str, b: &str, o: &DiffOptions) -> Result<IfcDiff, String> {
     let fa = StepFile::parse_tolerant(a.as_bytes()).map_err(|e| format!("a: {e}"))?;
     let fb = StepFile::parse_tolerant(b.as_bytes()).map_err(|e| format!("b: {e}"))?;
-    let (na, nb) = (Norm::of(&fa, o), Norm::of(&fb, o));
+    let (na, nb) = (Norm::of(&fa, o)?, Norm::of(&fb, o)?);
     let mut d = IfcDiff { objects_a: na.len(), objects_b: nb.len(), ..Default::default() };
     for (g, x) in &na {
         match nb.get(g) {
@@ -283,6 +286,8 @@ struct Norm<'a> {
     o: &'a DiffOptions,
     /// entity -> GlobalId for compared objects
     rooted: BTreeMap<u32, String>,
+    /// factors of the file units to SI
+    u: Units,
 }
 
 /// Classes compared as part of the objects they are attached to, not by their own GlobalId.
@@ -294,8 +299,9 @@ fn attached(class: &str) -> bool {
 }
 
 impl<'a> Norm<'a> {
-    fn of(f: &'a StepFile, o: &'a DiffOptions) -> BTreeMap<String, Obj> {
-        let mut n = Norm { f, o, rooted: BTreeMap::new() };
+    fn of(f: &'a StepFile, o: &'a DiffOptions) -> Result<BTreeMap<String, Obj>, String> {
+        let u = file_units(f).map_err(|e| e.to_string())?;
+        let mut n = Norm { f, o, rooted: BTreeMap::new(), u };
         let mut objs: BTreeMap<String, Obj> = BTreeMap::new();
         let mut rels = vec![];
         for (id, class) in f.iter() {
@@ -312,7 +318,7 @@ impl<'a> Norm<'a> {
         for r in rels {
             n.relation(r, &mut objs);
         }
-        objs
+        Ok(objs)
     }
 
     fn object(&self, id: u32) -> Obj {
@@ -387,7 +393,10 @@ impl<'a> Norm<'a> {
             return None;
         }
         let a = f.args(lp);
-        let local = self.axis(a.get(1)?.as_ref()?)?;
+        let mut local = self.axis(a.get(1)?.as_ref()?)?;
+        for v in &mut local[..3] {
+            *v *= self.u.length;
+        }
         let Some(parent) = a.first().and_then(Value::as_ref) else { return Some(local) };
         let p = self.placement(parent, depth + 1)?;
         let (o, x, z) = ([p[0], p[1], p[2]], [p[3], p[4], p[5]], [p[6], p[7], p[8]]);
@@ -433,6 +442,9 @@ impl<'a> Norm<'a> {
         let f = self.f;
         let a = f.args(r);
         let name = a.get(2).and_then(Value::as_str).unwrap_or("").to_string();
+        if self.o.ignore_sets.contains(&name) {
+            return;
+        }
         match f.type_of(r) {
             Some("IFCPROPERTYSET") => {
                 for p in a.get(4).map(Value::refs).unwrap_or_default() {
@@ -440,11 +452,10 @@ impl<'a> Norm<'a> {
                     let pn = pa.first().and_then(Value::as_str).unwrap_or("");
                     let v = match f.type_of(p) {
                         Some("IFCPROPERTYSINGLEVALUE") => {
-                            let mut s = pa.get(2).map(|v| self.canon(v, 2)).unwrap_or_default();
-                            if let Some(u) = pa.get(3).filter(|u| !matches!(u, Value::Null)) {
-                                s = format!("{s} [{}]", self.canon(u, 2));
+                            match pa.get(3).filter(|u| !matches!(u, Value::Null)) {
+                                Some(u) => format!("{} [{}]", pa.get(2).map(|v| self.canon(v, 2)).unwrap_or_default(), self.canon(u, 2)),
+                                None => pa.get(2).map(|v| self.measure(v)).unwrap_or_default(),
                             }
-                            s
                         }
                         _ => self.canon_args(p, 1, 3),
                     };
@@ -456,7 +467,16 @@ impl<'a> Norm<'a> {
                     let qa = f.args(q);
                     let qn = qa.first().and_then(Value::as_str).unwrap_or("");
                     let kind = f.type_of(q).unwrap_or("").trim_start_matches("IFCQUANTITY");
-                    let v = qa.get(3).map(|v| self.canon(v, 1)).unwrap_or_default();
+                    let k = match kind {
+                        "LENGTH" => Some(self.u.length),
+                        "AREA" => Some(self.u.area),
+                        "VOLUME" => Some(self.u.volume),
+                        _ => None,
+                    };
+                    let v = match (k, qa.get(3).and_then(Value::as_f64)) {
+                        (Some(k), Some(x)) if qa.get(2).is_none_or(|u| matches!(u, Value::Null)) => real(x * k, self.o.digits),
+                        _ => qa.get(3).map(|v| self.canon(v, 1)).unwrap_or_default(),
+                    };
                     x.qtos.insert(format!("{name}.{qn}"), format!("{kind} {v}"));
                 }
             }
@@ -551,6 +571,25 @@ impl<'a> Norm<'a> {
             Some(_) => format!("{}={}", t(3), self.canon_args(c, 0, 2)),
             None => String::new(),
         }
+    }
+
+    /// A property value without its own unit: measures of the project units in SI.
+    fn measure(&self, v: &Value) -> String {
+        if let Value::Typed(t, l) = v {
+            let k = match t.as_str() {
+                "IFCLENGTHMEASURE" | "IFCPOSITIVELENGTHMEASURE" | "IFCNONNEGATIVELENGTHMEASURE" => self.u.length,
+                "IFCAREAMEASURE" => self.u.area,
+                "IFCVOLUMEMEASURE" => self.u.volume,
+                "IFCPLANEANGLEMEASURE" | "IFCPOSITIVEPLANEANGLEMEASURE" => self.u.angle,
+                _ => 1.0,
+            };
+            if let [x] = l.as_slice() {
+                if let Some(x) = x.as_f64().filter(|_| k != 1.0) {
+                    return format!("{t}({})", real(x * k, self.o.digits));
+                }
+            }
+        }
+        self.canon(v, 2)
     }
 
     fn canon_args(&self, id: u32, from: usize, depth: usize) -> String {
