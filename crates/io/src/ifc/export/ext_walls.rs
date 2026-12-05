@@ -17,9 +17,73 @@ const EPS: f64 = 0.02;
 
 pub(super) const KEY: &str = ddc_model::WALL_IS_EXTERNAL_KEY;
 
+/// The wall regions of a level on a uniform grid: a probe point only meets the few regions whose
+/// box covers its cell, so a level of N walls costs N probes of a handful of regions each.
+pub(super) struct RegionIndex<'a> {
+    regions: &'a [Region],
+    boxes: Vec<[f64; 4]>,
+    origin: V2,
+    cell: V2,
+    side: (usize, usize),
+    cells: Vec<Vec<u32>>,
+}
+
+impl<'a> RegionIndex<'a> {
+    pub(super) fn new(regions: &'a [Region]) -> Self {
+        let boxes: Vec<[f64; 4]> = regions
+            .iter()
+            .map(|g| {
+                g.outer.iter().fold([f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY], |b, p| {
+                    [b[0].min(p.x), b[1].min(p.y), b[2].max(p.x), b[3].max(p.y)]
+                })
+            })
+            .collect();
+        let all = boxes.iter().fold([f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY], |b, x| {
+            [b[0].min(x[0]), b[1].min(x[1]), b[2].max(x[2]), b[3].max(x[3])]
+        });
+        let g = ((regions.len() as f64).sqrt().ceil() as usize).clamp(1, 512);
+        let live = all.iter().all(|v| v.is_finite());
+        let origin = if live { v2(all[0], all[1]) } else { v2(0.0, 0.0) };
+        let span = |lo: f64, hi: f64| if live { ((hi - lo) / g as f64).max(1e-6) } else { 1.0 };
+        let mut ix = RegionIndex {
+            regions,
+            boxes,
+            origin,
+            cell: v2(span(all[0], all[2]), span(all[1], all[3])),
+            side: (g, g),
+            cells: vec![vec![]; g * g],
+        };
+        for k in 0..regions.len() {
+            let b = ix.boxes[k];
+            let (x0, y0) = ix.cell_of(v2(b[0], b[1]));
+            let (x1, y1) = ix.cell_of(v2(b[2], b[3]));
+            for y in y0..=y1 {
+                for x in x0..=x1 {
+                    ix.cells[y * g + x].push(k as u32);
+                }
+            }
+        }
+        ix
+    }
+
+    fn cell_of(&self, p: V2) -> (usize, usize) {
+        let at = |v: f64, o: f64, c: f64, n: usize| (((v - o) / c).floor().max(0.0) as usize).min(n - 1);
+        (at(p.x, self.origin.x, self.cell.x, self.side.0), at(p.y, self.origin.y, self.cell.y, self.side.1))
+    }
+
+    /// Whether `p` lies strictly inside one of the regions.
+    pub(super) fn contains(&self, p: V2) -> bool {
+        let (x, y) = self.cell_of(p);
+        self.cells[y * self.side.0 + x].iter().any(|&k| {
+            let b = self.boxes[k as usize];
+            p.x >= b[0] && p.x <= b[2] && p.y >= b[1] && p.y <= b[3] && self.regions[k as usize].contains(p)
+        })
+    }
+}
+
 /// Wall axis `a`-`b` (with `bulge`), layers spanning `offset0 .. offset0 + total` to the left.
 pub(super) fn is_external(
-    regions: &[Region],
+    regions: &RegionIndex,
     a: V2,
     b: V2,
     bulge: f64,
@@ -35,7 +99,7 @@ pub(super) fn is_external(
     let mid = edge_mid(a, b, bulge);
     [offset0 + total + EPS, offset0 - EPS].iter().any(|y| {
         let p = v2(mid.x + n.x * y, mid.y + n.y * y);
-        !regions.iter().any(|g| g.contains(p))
+        !regions.contains(p)
     })
 }
 
@@ -71,11 +135,12 @@ pub(super) type WallGeom = (i64, V2, V2, f64, f64, f64);
 
 /// Final flag per wall id: explicit value, else computed.
 pub(super) fn resolve(model: &Model, regions: &[Region], walls: &[WallGeom]) -> BTreeMap<i64, bool> {
+    let regions = RegionIndex::new(regions);
     walls
         .iter()
         .map(|(id, a, b, bulge, o0, total)| {
             let v = explicit(model, *id)
-                .unwrap_or_else(|| is_external(regions, *a, *b, *bulge, *o0, *total));
+                .unwrap_or_else(|| is_external(&regions, *a, *b, *bulge, *o0, *total));
             (*id, v)
         })
         .collect()
@@ -165,6 +230,53 @@ mod tests {
         }
         assert_eq!(super::wall_flag_in(&m, up, walls[0], &[]), None);
         assert_eq!(super::wall_flag_in(&m, lv, -1, &[]), None);
+    }
+
+    /// A grid of `n` x `n+1` cells of walls on each of `levels` levels.
+    fn grid_model(levels: usize, n: usize) -> (Model, usize) {
+        let mut m = Model::open(":memory:").unwrap();
+        let t = m.add_wall_type("w", &[LayerSpec { material: "brick".into(), thickness: 0.2 }]).unwrap();
+        let mut ws = vec![];
+        for l in 0..levels {
+            let level = m.add_level(&format!("L{l}"), 3.0 * l as f64).unwrap();
+            let wall = |a: (f64, f64), b: (f64, f64)| WallSpec { a, b, level, base_offset: 0.0, height: 3.0, wall_type: t, offset0: None };
+            for j in 0..=n + 1 {
+                for i in 0..n {
+                    ws.push(wall((4.0 * i as f64, 4.0 * j as f64), (4.0 * (i + 1) as f64, 4.0 * j as f64)));
+                }
+            }
+            for i in 0..=n {
+                for j in 0..=n {
+                    ws.push(wall((4.0 * i as f64, 4.0 * j as f64), (4.0 * i as f64, 4.0 * (j + 1) as f64)));
+                }
+            }
+        }
+        let count = ws.len();
+        m.add_walls(&ws).unwrap();
+        (m, count)
+    }
+
+    /// `wall_flags` as the assistant's reads call it must grow in step with the model: ten
+    /// thousand walls on one level take about three times as long as a third of them.
+    #[test]
+    fn wall_flags_grow_in_step_with_the_walls() {
+        let time = |levels, n| {
+            let (m, count) = grid_model(levels, n);
+            let t = std::time::Instant::now();
+            let all = super::wall_flags(&m).unwrap();
+            let took = t.elapsed();
+            assert_eq!(all.len(), count);
+            // the outer ring of the grid is exterior, every inner wall is interior
+            let outside = all.values().filter(|v| **v).count();
+            assert_eq!(outside, levels * 4 * n + levels * 2, "{n} cells wide");
+            eprintln!("WALLFLAGS {levels} levels x {count} walls: {took:?}");
+            took.as_secs_f64()
+        };
+        let small = time(1, 40);
+        let big = time(1, 70);
+        let spread = time(10, 22);
+        assert!(big < 20.0 && spread < 20.0, "10 000 walls took {big} s on one level, {spread} s on 10 levels");
+        assert!(big < small * 6.0 + 0.05, "3 times the walls took {:.1} times as long: {small} s, {big} s", big / small);
     }
 
     /// 6 x 4 box of 0.2 m walls, ids in order bottom, right, top, left; one room inside.
