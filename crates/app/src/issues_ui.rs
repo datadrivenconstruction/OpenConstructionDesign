@@ -1285,11 +1285,11 @@ pub fn demo(app: &mut EditorApp, what: &str) -> Result<(), String> {
     }
     let mut first = 0;
     for (i, (title, status, who, due, prio)) in [
-        ("Fire door swings into the corridor", "open", "Anna Berg", "2020-03-15", "critical"),
         ("Column grid B/4 differs from the structure", "in_progress", "Omar Haddad", "2099-06-30", "high"),
         ("Missing sleeve for the supply duct", "open", "Anna Berg", "2099-01-15", "normal"),
         ("Stair handrail height", "resolved", "Mei Tanaka", "2020-01-10", "normal"),
         ("Room 2.04 has no ceiling", "open", "", "", "low"),
+        ("Fire door swings into the corridor", "open", "Anna Berg", "2020-03-15", "critical"),
     ]
     .into_iter()
     .enumerate()
@@ -1301,7 +1301,7 @@ pub fn demo(app: &mut EditorApp, what: &str) -> Result<(), String> {
         t.bcf.due = if due.is_empty() { String::new() } else { format!("{due}T00:00:00Z") };
         t.author = "Anna Berg".to_string();
         let id = remarks::apply(&mut app.ed, Cmd::Add(Box::new(t)))?;
-        if i == 0 {
+        if i == 4 {
             first = id;
         }
     }
