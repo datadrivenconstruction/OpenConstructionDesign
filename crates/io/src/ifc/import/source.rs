@@ -81,7 +81,7 @@ pub(super) fn read_row(db: &Connection, table: &str, id: i64) -> Result<Option<R
 /// `pragma_table_info` query prepares its PRAGMA anew on every call (once per imported element).
 fn has_id(db: &Connection, table: &str) -> Result<bool, Error> {
     if let Ok(st) = db.prepare_cached(&format!("SELECT * FROM {table} LIMIT 0")) {
-        return Ok(st.column_names().contains(&"id"));
+        return Ok(st.column_names().any(|c| c == "id"));
     }
     let n: i64 = db.query_row(
         "SELECT count(*) FROM pragma_table_info(?1) WHERE name='id'",
