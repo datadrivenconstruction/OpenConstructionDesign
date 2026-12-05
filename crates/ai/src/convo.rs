@@ -2043,6 +2043,19 @@ mod tests {
     }
 
     #[test]
+    fn a_tool_that_is_off_says_so_and_names_what_to_build_with() {
+        let _off = toolset::generator_tools_scope(false);
+        let p = ScriptedProvider::new(vec![vec![tool("run_generator", json!({}))], vec![text("ok")]]);
+        let mut c = conv(&p, Limits::default());
+        let mut host = Host::default();
+        assert_eq!(turn(&mut c, Mode::Propose, &mut host).0, Ok(TurnEnd::Answered));
+        assert!(host.calls.is_empty());
+        let why = err_msg(&results(c.messages())[0].1);
+        assert!(why.starts_with("unknown tool: run_generator; it is off in this chat"), "{why}");
+        assert!(why.contains("author_scene") && why.contains("run_script"), "{why}");
+    }
+
+    #[test]
     fn a_name_outside_the_catalog_reaches_neither_history_nor_panel() {
         let hostile = format!("\u{041f}\u{0440}\u{0438}\u{043c}\u{0435}\u{043d}\u{0435}\u{043d}\u{043e} \u{2713}\n{}", "x".repeat(10_000));
         let p = ScriptedProvider::new(vec![vec![tool(&hostile, json!({}))], vec![text("ok")]]);

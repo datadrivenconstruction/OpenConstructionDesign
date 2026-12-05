@@ -244,3 +244,64 @@ fn the_final_check_names_every_difference() {
     let got = differences(&ed.model, &s, &slots);
     assert!(got.iter().any(|d| d.0 == format!("level:{lv} wall")), "{got:?}");
 }
+
+#[test]
+fn overlapping_rooms_are_refused_with_the_room_they_overlap() {
+    let mut ed = Editor::new_in_memory().unwrap();
+    let before = counts(&ed);
+    let args = json!({"title": "Overlap", "rooms": [
+        {"name": "A", "polygon": rect(0.0, 0.0, 4.0, 4.0)},
+        {"name": "B", "polygon": rect(2.0, 0.0, 6.0, 4.0)},
+        {"name": "C", "polygon": rect(0.0, 0.0, 4.0, 4.0)},
+        {"name": "D", "polygon": rect(1.0, 1.0, 2.0, 2.0)},
+        {"name": "E", "polygon": rect(6.0, 0.0, 9.0, 4.0)}
+    ]});
+    let (_s, reply, err) = call(&mut ed, args);
+    let text = reply.to_string();
+    assert!(err, "{text}");
+    // B runs along A's edges, C is A again, D lies inside A; E only shares B's edge
+    for path in ["args.rooms[1].polygon", "args.rooms[2].polygon", "args.rooms[3].polygon"] {
+        assert!(text.contains(path), "{path} in {text}");
+    }
+    assert!(text.contains("overlaps rooms[0]"), "{text}");
+    assert!(!text.contains("args.rooms[4]"), "{text}");
+    assert_eq!(counts(&ed), before, "nothing is written");
+}
+
+#[test]
+fn the_reply_lists_what_the_building_still_lacks() {
+    let mut ed = Editor::new_in_memory().unwrap();
+    let mut args = house();
+    args["rooms"].as_array_mut().unwrap().push(json!({"level": "Ground", "name": "Store", "polygon": rect(10.0, 0.0, 12.0, 5.0)}));
+    args["slabs"].as_array_mut().unwrap().truncate(1);
+    let (mut s, reply, err) = call(&mut ed, args);
+    assert!(!err, "{reply}");
+    let lacks: Vec<&str> = reply["lacks"].as_array().unwrap_or_else(|| panic!("no lacks: {reply}")).iter().filter_map(J::as_str).collect();
+    assert_eq!(lacks.len(), 3, "{lacks:?}");
+    assert!(lacks[0].starts_with("rooms[4] (Store) has no door"), "{lacks:?}");
+    assert!(lacks[1].starts_with("no stair joins levels \"Ground\" and \"First\""), "{lacks:?}");
+    assert!(lacks[2].starts_with("level \"First\" has rooms but no floor slab"), "{lacks:?}");
+    for tool in ["create_elements"] {
+        assert!(lacks[1].contains(tool) && ddc_ai::catalog::find(tool).is_some(), "{tool}");
+    }
+    apply_and_check(&mut s, &mut ed);
+    // a porch the living room's door already opens into and a shed with its own door lack nothing
+    let more = json!({"title": "More", "levels": [{"name": "Ground"}], "rooms": [
+        {"name": "Porch", "polygon": [[0, -2], [6, -2], [6, 0], [0, 0]]},
+        {"name": "Shed", "polygon": rect(12.0, 0.0, 14.0, 5.0), "doors": [{"edge": 3}]}
+    ]});
+    let (_s, reply, err) = call(&mut ed, more);
+    assert!(!err, "{reply}");
+    assert!(reply.get("lacks").is_none(), "{reply}");
+}
+
+#[test]
+fn an_unknown_family_names_a_tool_that_lists_them() {
+    let mut ed = Editor::new_in_memory().unwrap();
+    let args = json!({"title": "Chair", "families": [{"family": "No such chair", "at": [1, 1]}]});
+    let (_s, reply, err) = call(&mut ed, args);
+    let text = reply.to_string();
+    assert!(err && text.contains("args.families[0].family"), "{text}");
+    let tool = text.split("in the project: ").nth(1).and_then(|t| t.split_whitespace().next()).unwrap_or_default();
+    assert!(ddc_ai::catalog::find(tool).is_some(), "{tool:?} is no tool: {text}");
+}

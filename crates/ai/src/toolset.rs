@@ -1185,6 +1185,37 @@ mod tests {
     }
 
     #[test]
+    fn a_note_naming_tools_that_are_off_says_so_and_what_to_build_with() {
+        let ask = || {
+            let r = meta_call(HELP, Some(&json!({"topic": "lattice_frame"})), Mode::Propose, true, &mut BTreeSet::new());
+            assert!(!r.is_error, "{}", r.text);
+            serde_json::from_str::<J>(&r.text).unwrap()
+        };
+        let off = generator_tools_scope(false);
+        let v = ask();
+        assert!(v["off"].as_array().is_some_and(|a| a.iter().any(|x| x == "run_generator")), "{v}");
+        let instead = v["instead"].as_str().unwrap_or_default();
+        for t in ["author_scene", "run_script", "create_elements"] {
+            assert!(instead.contains(t) && catalog::find(t).is_some_and(|s| tool_on(s.name)), "{t}: {v}");
+        }
+        drop(off);
+        let _on = generator_tools_scope(true);
+        let v = ask();
+        assert!(v.get("off").is_none() && v.get("instead").is_none(), "{v}");
+    }
+
+    #[test]
+    fn without_generators_the_prompt_builds_storeys_with_author_scene() {
+        let sys = system_text(include_str!("../data/system.md"), false);
+        let line = sys.lines().find(|l| l.contains("`author_scene`")).expect("the prompt never names author_scene");
+        assert_eq!(group_of("author_scene"), Some("scene"));
+        assert!(line.contains("`load_tools` scene"), "{line}");
+        for t in ["author_scene", "create_elements", "copy_elements"] {
+            assert!(catalog::find(t).is_some_and(|s| tool_on(s.name)), "{t}");
+        }
+    }
+
+    #[test]
     fn the_default_catalog_has_no_generator_tool_and_no_word_of_it() {
         assert!(!generator_tools());
         let all: BTreeSet<String> = active_groups().iter().map(|g| g.name.clone()).collect();
