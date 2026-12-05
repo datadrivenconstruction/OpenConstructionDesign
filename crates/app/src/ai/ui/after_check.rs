@@ -15,7 +15,7 @@ use egui::Ui;
 use std::collections::HashSet;
 
 /// Findings kept per Apply; the Checks tab has the rest.
-const LIMIT: usize = 200;
+const LIMIT: usize = ddc_ai::limits::APPLY_FINDINGS.us();
 /// Rows a group shows in the dialog before it names how many more there are.
 const ROWS_PER_GROUP: usize = 5;
 
