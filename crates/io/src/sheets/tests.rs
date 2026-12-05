@@ -717,6 +717,7 @@ fn sheet_dwg_has_the_entities_of_the_dxf_export() {
     let doc = a3_gost(&plan()).to_dxf();
     let (bytes, wrep) = crate::dwg::write_bytes(&doc).unwrap();
     assert!(wrep.unsupported.is_empty(), "{:?}", wrep.unsupported);
+    assert_eq!(crate::dwg::tests_write::external_sample("sheet", &doc), bytes);
     let (dwg, rep) = crate::dwg::read_bytes_report(&bytes).unwrap();
     assert_eq!((rep.failed, rep.crc_mismatches), (0, 0), "{rep:?}");
     let dxf = crate::dxf::read_str(&crate::dxf::write_string(&doc)).unwrap();
@@ -752,4 +753,49 @@ fn sheet_dwg_has_the_entities_of_the_dxf_export() {
     assert_eq!(texts(&paper(&dwg)), texts(&paper(&dxf)));
     assert_eq!(rep.objects, wrep.objects);
     assert_eq!(rep.layouts, ["Model", "Layout1"]);
+}
+
+#[test]
+fn sheets_dwg_has_a_layout_per_sheet() {
+    use crate::dxf::Entity;
+    let a = a3_gost(&plan());
+    let b = a3_gost(&plan());
+    let (bytes, wrep, log) =
+        super::to_dwg(&[("A-101", "Plan", &a), ("A-101", "Plan", &b), ("A-102", "Roof: top/side", &b)]).unwrap();
+    assert!(wrep.unsupported.is_empty(), "{:?}", wrep.unsupported);
+    assert_eq!(log, ["model space left empty: 3 sheets, each in its own layout"]);
+    let (dwg, rep) = crate::dwg::read_bytes_report(&bytes).unwrap();
+    assert_eq!((rep.failed, rep.crc_mismatches), (0, 0), "{rep:?}");
+    let mut names = rep.layouts.clone();
+    names.sort();
+    assert_eq!(names, ["A-101 Plan", "A-101 Plan (2)", "A-102 Roof_ top_side", "Model"]);
+    assert!(dwg.entities.is_empty());
+    let n = |name: &str| -> usize {
+        dwg.blocks
+            .iter()
+            .filter(|b| b.name.eq_ignore_ascii_case(name))
+            .map(|b| b.entities.len())
+            .sum()
+    };
+    let one = a.to_dxf().blocks[0].entities.len();
+    assert!(one > 10);
+    assert_eq!((n("*Paper_Space"), n("*Paper_Space0"), n("*Paper_Space1")), (one, one, one));
+    // one sheet is the sheet's own document: views stay in model space
+    let (single, _, log) = super::to_dwg(&[("A-101", "Plan", &a)]).unwrap();
+    assert!(log.is_empty(), "{log:?}");
+    let (doc, rep) = crate::dwg::read_bytes_report(&single).unwrap();
+    assert_eq!(rep.layouts, ["Model", "A-101 Plan"]);
+    assert_eq!(doc.entities.len(), a.to_dxf().entities.len());
+    assert!(doc.entities.iter().any(|e| matches!(e, Entity::Line(_) | Entity::LwPolyline(_))));
+    assert!(super::to_dwg(&[]).is_err());
+}
+
+#[test]
+fn sheet_layout_names_are_valid_and_unique() {
+    let taken = vec!["A-1 Plan".to_string()];
+    assert_eq!(super::layout_name("A-1", "plan", &taken), "A-1 plan (2)");
+    assert_eq!(super::layout_name(" ", " ", &[]), "Sheet");
+    assert_eq!(super::layout_name("", "Model", &[]), "Sheet Model");
+    assert_eq!(super::layout_name("1", "a<b>|c", &[]), "1 a_b__c");
+    assert_eq!(super::layout_name("1", &"x".repeat(400), &[]).chars().count(), 240);
 }
