@@ -22,6 +22,7 @@ fn run(app: &mut EditorApp, act: Act) {
     match act {
         Act::Op(f) => app.ed.run_op(f).unwrap(),
         Act::Url(u) => panic!("opens {u}"),
+        Act::RoomLoads => panic!("the room loads run is not a value edit"),
     }
 }
 
