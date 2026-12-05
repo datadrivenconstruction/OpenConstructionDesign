@@ -163,6 +163,13 @@ impl Ctx {
     fn rel(&mut self, name: &str, kind: &str, id: i64, rest: &[String]) -> u32 {
         self.rooted(name, kind, id, "", rest)
     }
+    /// A rooted part of the entity `parent` (see `Guids::get_child`).
+    fn child(&mut self, name: &str, kind: &str, id: i64, parent: (&str, i64), label: &str, rest: &[String]) -> u32 {
+        let g = self.g.get_child(kind, id, parent, name);
+        let mut a = vec![g, NONE.into(), text(label), NONE.into()];
+        a.extend_from_slice(rest);
+        self.s.add(name, &a)
+    }
 }
 
 type Quad = ([(f64, f64); 2], [(f64, f64); 2]);
@@ -335,6 +342,8 @@ pub struct IfcDraft {
     salt: String,
     /// The project's length unit, for a finish without an asked one.
     unit: Option<LengthUnit>,
+    /// Types the imported elements had in their file.
+    kept: post::Kept,
 }
 
 /// Writes the model's entities; the model is not needed after this.
@@ -342,13 +351,13 @@ pub fn export_ifc_draft(model: &Model, opts: &IfcOptions) -> Result<IfcDraft, St
     let ((text, mut warnings), note) = adv::with_options(opts, || export_ifc_with_warnings(model))?;
     warnings.extend(note);
     let unit = units::with_project_unit(opts, model).length_unit;
-    Ok(IfcDraft { text, warnings, salt: post::project_salt(model), unit })
+    Ok(IfcDraft { text, warnings, salt: post::project_salt(model), unit, kept: post::kept_types(model) })
 }
 
 /// The second half: the schema pass and the file check.
 pub fn finish_ifc_draft(d: IfcDraft, opts: &IfcOptions) -> Result<(String, Vec<String>), String> {
     let opts = &IfcOptions { length_unit: opts.length_unit.or(d.unit), ..opts.clone() };
-    let (out, more) = post::apply(&d.text, opts, "model.ifc", &d.salt)?;
+    let (out, more) = post::apply_kept(&d.text, opts, "model.ifc", &d.salt, &d.kept)?;
     crate::ifc::check_step(&out)?;
     let mut warnings = d.warnings;
     warnings.extend(more);
