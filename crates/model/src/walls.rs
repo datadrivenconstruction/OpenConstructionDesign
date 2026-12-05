@@ -109,7 +109,6 @@ impl Model {
             return invalid("level elevation must be finite");
         }
         self.op("level_add", |db| {
-            crate::types::refuse_name_like(db, "level", "level", name, 0)?;
             db.execute(
                 "INSERT INTO level(name, elevation) VALUES (?1,?2)",
                 params![name, elevation],
