@@ -1308,6 +1308,31 @@ pub fn unasked_keys(ed: &Editor, text: &str) -> Vec<Key> {
         .collect()
 }
 
+/// How many valid keys a refused filter names.
+const KEYS_SHOWN: usize = 60;
+
+/// A filter comparing a key that no element of the model carries would match nothing without a
+/// word: it is refused, naming the keys a filter can read here.
+pub fn check_filter_keys(ed: &Editor, e: &query::Expr) -> Result<(), String> {
+    let mut asked = vec![];
+    query::compared_keys(e, &mut asked);
+    if asked.is_empty() {
+        return Ok(());
+    }
+    let known = query::known_keys(&rows::listed(ed));
+    let bad: Vec<String> = asked.into_iter().filter(|k| !known.contains(k)).collect();
+    if bad.is_empty() {
+        return Ok(());
+    }
+    let more = known.len().saturating_sub(KEYS_SHOWN);
+    let shown = known[..known.len().min(KEYS_SHOWN)].join(", ");
+    let tail = if more > 0 { format!(" and {more} more") } else { String::new() };
+    Err(format!(
+        "unknown filter key {}: no element of this model has it, so the filter would match nothing. Valid keys: {shown}{tail}",
+        bad.iter().map(|k| super::fmt::text(k)).collect::<Vec<_>>().join(", ")
+    ))
+}
+
 pub fn filter_keys(ed: &Editor, text: &str) -> Result<Vec<Key>, PlanError> {
     let bad = |e: String| {
         PlanError(ddc_ai::registry::CmdError::wire(
@@ -1320,6 +1345,7 @@ pub fn filter_keys(ed: &Editor, text: &str) -> Result<Vec<Key>, PlanError> {
     if !q.set.is_empty() {
         return Err(bad("a filter cannot assign values".into()));
     }
+    check_filter_keys(ed, &q.expr).map_err(PlanError)?;
     let env = query::Env::tool(ed);
     let f = query::Filter::new(&q.expr, &env);
     let keys: Vec<Key> = rows::listed(ed)

@@ -138,6 +138,30 @@ pub fn curtain_counts(p: &GProject) -> (usize, usize) {
     (with, p.storeys.iter().map(|t| t.curtains.len()).sum())
 }
 
+/// Storeys with a balcony or loggia, and balconies and loggias in all: the fixtures the facade
+/// placed, not the design setting, which places none where no habitable room has a wide outer bay.
+pub fn balcony_counts(p: &GProject) -> (usize, usize) {
+    let n = |t: &super::PStorey| t.layout.fixtures.iter().filter(|f| matches!(f.family, "Balcony" | "Loggia")).count();
+    (p.storeys.iter().filter(|t| n(t) > 0).count(), p.storeys.iter().map(n).sum())
+}
+
+fn balcony_need(asked: Balconies, s: &ProjectSpec, p: &GProject) -> Need {
+    let (key, name) = if asked == Balconies::Loggia { (Balconies::Loggia, "loggia") } else { (Balconies::Balcony, "balcony") };
+    let set = if key == Balconies::Loggia { s.design.balconies == Balconies::Loggia } else { s.design.balconies != Balconies::None };
+    if !set {
+        return Need::Missing(json!({"design": {"balconies": name}}));
+    }
+    if balcony_counts(p).1 > 0 {
+        return Need::Met;
+    }
+    if s.floors < 2 {
+        return Need::Missing(json!({"floors": 2}));
+    }
+    Need::Unsupported(
+        "the setting placed none: balconies go on upper storeys, one per habitable room on its widest outer bay without a door, and no room has one wide enough",
+    )
+}
+
 fn judge(f: &str, s: &ProjectSpec, p: &GProject) -> Need {
     let d = &s.design;
     let roof = |k: RoofKind, name: &str| {
@@ -170,10 +194,8 @@ fn judge(f: &str, s: &ProjectSpec, p: &GProject) -> Need {
         "courtyard" if d.massing == Massing::U => Need::Approx("a U around an open court"),
         "courtyard" => massing(Massing::Courtyard, s),
         "podium" | "tower_podium" => massing(Massing::TowerPodium, s),
-        "balcony" | "balconies" if d.balconies != Balconies::None => Need::Met,
-        "balcony" | "balconies" => Need::Missing(json!({"design": {"balconies": "balcony"}})),
-        "loggia" if d.balconies == Balconies::Loggia => Need::Met,
-        "loggia" => Need::Missing(json!({"design": {"balconies": "loggia"}})),
+        "balcony" | "balconies" => balcony_need(Balconies::Balcony, s, p),
+        "loggia" => balcony_need(Balconies::Loggia, s, p),
         "setback" if d.setback > 0.0 => Need::Met,
         "setback" if d.massing.wings() > 0 => {
             Need::Conflict("a setback steps a bar or tower_podium, not wings")
@@ -434,6 +456,11 @@ pub fn check(s: &ProjectSpec, p: &GProject) -> BriefCheck {
     if cw > 0 || s.design.facade == FacadeSystem::Curtain {
         let spandrels = p.storeys.iter().flat_map(|t| &t.curtains).filter(|c| c.spandrel > 0.0).count();
         report["curtain_walls"] = json!({"count": cw, "storeys": cs, "with_spandrel": spandrels});
+    }
+    if s.design.balconies != Balconies::None {
+        let (storeys, n) = balcony_counts(p);
+        report["balconies"] = json!({"count": n, "storeys": storeys,
+            "as": "components of the Balcony or Loggia family on the outer wall face (category comp)"});
     }
     if !s.notes.is_empty() {
         report["notes"] = json!(s.notes);
