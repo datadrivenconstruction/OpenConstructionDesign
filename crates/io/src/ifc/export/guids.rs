@@ -121,7 +121,24 @@ pub(super) struct Guids {
     /// parts written so far per (parent kind, parent row, class): the next part key's number
     part_no: HashMap<(String, i64, String), usize>,
     used: HashSet<String>,
+    /// (table, row) -> generation of a row created under an id a deleted row had (`gid_gen`)
+    gens: HashMap<(String, i64), i64>,
     pub warnings: Vec<String>,
+}
+
+/// Table of the row an entity is keyed by: an element (its `ext_ref` kind) and the property
+/// and quantity sets written for that element alone. None: keyed otherwise.
+fn row_table(kind: &str) -> Option<&'static str> {
+    let own = match kind.split_once('-') {
+        Some(("uprop" | "uparam", rest)) => rest.split('-').next().unwrap_or_default(),
+        Some(("qto", "fill")) => "door",
+        _ => kind,
+    };
+    match ext_kind(own)? {
+        "opening_fill" => Some("opening"),
+        "room_sep" | "site" | "building" | "project" => None,
+        t => Some(t),
+    }
 }
 
 impl Guids {
@@ -214,6 +231,17 @@ impl Guids {
                 }
             }
         }
+        let mut gens = HashMap::new();
+        // a store from before generations has no such table
+        if let Ok(mut st) = sql.prepare("SELECT tbl, id, gen FROM gid_gen WHERE gen>0") {
+            let it = st
+                .query_map([], |r| Ok(((r.get(0)?, r.get(1)?), r.get::<_, i64>(2)?)))
+                .map_err(e)?;
+            for r in it {
+                let (k, g): ((String, i64), i64) = r.map_err(e)?;
+                gens.insert(k, g);
+            }
+        }
         let owner = Self::owners(model, &ext);
         let mut reserved = reserved;
         if let Some(p) = &project {
@@ -234,6 +262,7 @@ impl Guids {
             parts,
             part_no: HashMap::new(),
             used: HashSet::new(),
+            gens,
             warnings: vec![],
         })
     }
@@ -297,6 +326,10 @@ impl Guids {
             } else {
                 format!("{}|{kind}:{id}", self.seed)
             };
+            // a row under an id a deleted element had: never the deleted element's id
+            if let Some(g) = row_table(kind).and_then(|t| self.gens.get(&(t.to_string(), id))) {
+                key.push_str(&format!("~g{g}"));
+            }
             if salt > 0 {
                 key.push_str(&format!("|#{salt}"));
             }
@@ -691,5 +724,43 @@ mod tests {
         assert!(is_global_id(&g));
         assert_eq!(g, rvt_global_id("some-id").unwrap());
         assert!(rvt_global_id(" ").is_none());
+    }
+
+    #[test]
+    fn a_new_wall_under_a_deleted_walls_id_never_gets_its_global_id() {
+        let mut m = Model::open(":memory:").unwrap();
+        let lv = m.add_level("L1", 0.0).unwrap();
+        let layer = ddc_model::LayerSpec {
+            material: "brick".into(),
+            thickness: 0.2,
+        };
+        let t = m.add_wall_type("ext", &[layer]).unwrap();
+        let spec = |x: f64| WallSpec {
+            a: (x, 0.0),
+            b: (x + 4.0, 0.0),
+            level: lv,
+            base_offset: 0.0,
+            height: 3.0,
+            wall_type: t,
+            offset0: None,
+        };
+        let w = m.add_wall(&spec(0.0)).unwrap();
+        // the one wall's GlobalId
+        let wall_id = |m: &Model| {
+            let text = export_ifc(m).unwrap();
+            let line = text.lines().find(|l| l.contains("=IFCWALL(")).unwrap().to_string();
+            global_ids(&line)[0].clone()
+        };
+        let old = wall_id(&m);
+        m.delete_wall(w).unwrap();
+        m.undo().unwrap();
+        assert_eq!(wall_id(&m), old, "undo brings back the same element");
+        m.delete_wall(w).unwrap();
+        let again = m.add_wall(&spec(10.0)).unwrap();
+        assert_eq!(again, w, "the id of the deleted last row is reused");
+        let new = wall_id(&m);
+        assert_ne!(new, old, "a new element must not take the deleted one's GlobalId");
+        assert!(!export_ifc(&m).unwrap().contains(&old));
+        assert_eq!(wall_id(&m), new, "stable across exports");
     }
 }
