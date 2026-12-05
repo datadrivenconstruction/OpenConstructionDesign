@@ -197,7 +197,9 @@ pub(super) fn free_head(
         // and a room tag does not leave its room: no wall between its place and the new one
         let walls = if room { work.iter().filter(|w| segs_cross(c, q, w[0], w[1])).count() } else { 0 };
         // leaving the room is worse than a step, better than a line through the text
-        LINE_COST * ((crossings(&r, work) + on.len()) as f64 + 0.5 * walls as f64) + on.iter().sum::<f64>()
+        // a leader to a moved tag does not cut through other texts
+        let cut = if room || q == c { 0 } else { texts.iter().filter(|t| seg_hits_box(q, at, t)).count() };
+        LINE_COST * ((crossings(&r, work) + on.len() + cut) as f64 + 0.5 * walls as f64) + on.iter().sum::<f64>()
     };
     let mut best = (f64::INFINITY, c);
     for q in cands {
