@@ -150,6 +150,70 @@ impl CheckRule for LevelMismatch {
     }
 }
 
+/// Least clear height over a stair's flights and landings, m.
+const STAIR_HEADROOM: f64 = 2.0;
+/// A stair point is taken this far in towards the stair's middle before it is tested: a flight
+/// along the edge of its floor hole stays in the hole.
+const STAIR_INSET: f64 = 0.03;
+
+/// Stairs that a floor above runs into: a point of the stair less than [`STAIR_HEADROOM`] under
+/// the underside of a floor slab that is not cut away there (by a hole, an opening or a shaft).
+/// One finding per stair and slab: (stair, slab, point, clear height there).
+fn stair_hits(m: &Model, w: &Within) -> Result<Vec<(i64, i64, [f64; 3], f64)>, Error> {
+    use ddc_geom::predicates::point_in_ring;
+    use ddc_geom::{poly, v2, V2};
+    let stairs = super::util::ids(m, &format!("SELECT id FROM stair WHERE 1=1{} ORDER BY id", w.level_sql("level")))?;
+    if stairs.is_empty() {
+        return Ok(vec![]);
+    }
+    let slabs = super::util::ids(m, "SELECT id FROM slab ORDER BY id")?;
+    let mut floors = vec![];
+    for id in slabs {
+        let (top, t) = crate::sketch::slab_top_t(&m.db, id)?;
+        let mut rings: Vec<Vec<V2>> =
+            crate::slabs::rings(&m.db, id)?.iter().map(|r| r.iter().map(|p| v2(p.0, p.1)).collect()).collect();
+        let mut cuts: Vec<Vec<V2>> = crate::shafts::shaft_rings(&m.db, "slab", top - t, top)?.into_iter().map(|x| x.1).collect();
+        cuts.extend(crate::cuts::openings_of(&m.db, "slab", id)?.iter().map(|o| o.ring.iter().map(|p| v2(p.0, p.1)).collect()));
+        if rings.is_empty() {
+            continue;
+        }
+        rings.retain(|r| r.len() >= 3);
+        floors.push((id, top - t, rings, cuts));
+    }
+    let mut out = vec![];
+    for id in stairs {
+        if !w.has("stair", id) {
+            continue;
+        }
+        // a stair that cannot be laid out shows up in the integrity check
+        let Ok(meshes) = m.stair_meshes(id) else { continue };
+        let pts: Vec<ddc_geom::V3> = meshes.iter().flat_map(|x| x.positions.iter().copied()).collect();
+        if pts.is_empty() {
+            continue;
+        }
+        let n = pts.len() as f64;
+        let mid = v2(pts.iter().map(|p| p.x).sum::<f64>() / n, pts.iter().map(|p| p.y).sum::<f64>() / n);
+        for (slab, under, rings, cuts) in &floors {
+            let hit = pts.iter().find_map(|p| {
+                let clear = under - p.z;
+                if clear <= 1e-6 || clear >= STAIR_HEADROOM {
+                    return None;
+                }
+                let d = mid - v2(p.x, p.y);
+                let len = d.x.hypot(d.y);
+                let q = if len > STAIR_INSET { v2(p.x, p.y) + d * (STAIR_INSET / len) } else { mid };
+                let cut = cuts.iter().any(|c| point_in_ring(q, c) >= 0);
+                (poly::contains(rings, q) && !rings.iter().skip(1).any(|h| point_in_ring(q, h) >= 0) && !cut)
+                    .then_some(([q.x, q.y, p.z], clear))
+            });
+            if let Some((at, clear)) = hit {
+                out.push((id, *slab, at, clear));
+            }
+        }
+    }
+    Ok(out)
+}
+
 /// How many clash fixes to compute: each is a trace, and only the first few get looked at.
 const CLASH_FIXES: usize = 100;
 const CLASH_GAP: f64 = 0.05;
@@ -193,6 +257,17 @@ impl CheckRule for Clashes {
                 vec![("a", h.a.0.clone()), ("b", h.b.0.clone())],
                 Fix::None,
                 Measure::new(h.volume, 0.0, "m3"),
+            );
+        }
+        for (stair, slab, at, clear) in stair_hits(m, &w)? {
+            s.add(
+                Severity::Warning,
+                vec![key("stair", stair), key("slab", slab)],
+                Some(at),
+                "ai.check.clash",
+                vec![("a", "stair".to_string()), ("b", "slab".to_string())],
+                Fix::None,
+                Measure::new(clear, STAIR_HEADROOM, "m"),
             );
         }
         let any: bool =
