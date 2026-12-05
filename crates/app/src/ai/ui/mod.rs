@@ -2004,10 +2004,17 @@ impl PanelUi {
             }
             Action::FoundView(cmd) => self.view(app, &cmd),
             Action::ApplyAgentDraft { actor, rev } => {
+                let touched = with_session(|s| {
+                    s.as_ref().and_then(|u| u.agent_draft(&actor)).map(|d| after_check::touched(&d.plan))
+                })
+                .unwrap_or_default();
                 let ed = &mut app.ed;
                 let r = with_session(|s| s.as_mut().map(|u| u.apply_agent_draft(ed, &actor, rev)));
                 match r {
-                    Some(Ok(_)) => {
+                    Some(Ok(op_seq)) => {
+                        self.after.retain(|a| a.op_seq != op_seq);
+                        self.after.extend(after_check::run(&app.ed.model, op_seq, touched));
+                        self.chat_dirty = true;
                         let text = app.sh.cat.t("agent_draft.applied");
                         app.sh.toasts.push(Level::Success, text, None);
                     }
