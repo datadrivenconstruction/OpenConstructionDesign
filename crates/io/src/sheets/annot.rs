@@ -114,6 +114,14 @@ fn crossings(r: &Rect, work: &[[[f64; 2]; 2]]) -> usize {
     work.iter().filter(|s| seg_hits_box(s[0], s[1], &r)).count()
 }
 
+/// The segments `a`-`b` and `p`-`q` cross.
+fn segs_cross(a: [f64; 2], b: [f64; 2], p: [f64; 2], q: [f64; 2]) -> bool {
+    let cr = |o: [f64; 2], u: [f64; 2], v: [f64; 2]| (u[0] - o[0]) * (v[1] - o[1]) - (u[1] - o[1]) * (v[0] - o[0]);
+    let (d1, d2) = (cr(p, q, a), cr(p, q, b));
+    let (d3, d4) = (cr(a, b, p), cr(a, b, q));
+    d1 * d2 < 0.0 && d3 * d4 < 0.0
+}
+
 /// Liang-Barsky: the segment `a`-`b` passes through the box `r`.
 pub(super) fn seg_hits_box(a: [f64; 2], b: [f64; 2], r: &Rect) -> bool {
     let d = [b[0] - a[0], b[1] - a[1]];
@@ -150,6 +158,7 @@ pub(super) fn free_head(
     work: &[[[f64; 2]; 2]],
     texts: &[Rect],
     room: bool,
+    th: f64,
 ) -> [f64; 2] {
     let v = [c[0] - at[0], c[1] - at[1]];
     let l = v[0].hypot(v[1]);
@@ -177,13 +186,15 @@ pub(super) fn free_head(
     ];
     if room {
         // a room tag stays in its room: the ring about its place, nearest first
-        cands = ring(2.0 * hh).into_iter().map(|m| [c[0] + m[0], c[1] + m[1]]).collect();
+        cands = ring(th * 1.6).into_iter().map(|m| [c[0] + m[0], c[1] + m[1]]).collect();
     }
     let cost = |q: [f64; 2]| {
         let r = [q[0] - hw, q[1] - hh, q[0] + hw, q[1] + hh];
         // a text under the tag weighs as much as a line through it
         let on: Vec<f64> = texts.iter().map(|t| overlap(&r, t)).filter(|a| *a > 0.0).collect();
-        LINE_COST * (crossings(&r, work) + on.len()) as f64 + on.iter().sum::<f64>()
+        // and a room tag does not leave its room: no wall between its place and the new one
+        let walls = if room { work.iter().filter(|w| segs_cross(c, q, w[0], w[1])).count() } else { 0 };
+        LINE_COST * (crossings(&r, work) + on.len() + walls) as f64 + on.iter().sum::<f64>()
     };
     let mut best = (f64::INFINITY, c);
     for q in cands {
@@ -218,7 +229,11 @@ pub(super) fn flush(pen: &mut Pen, items: Vec<Pending>, keep: &[Rect], work: &[[
         let mut best: Option<(f64, [f64; 2])> = None;
         for m in &p.moves {
             let r = label::shifted(&rect, *m);
-            let c = LINE_COST * crossings(&r, lines) as f64 + placed.iter().map(|q| overlap(&r, q)).sum::<f64>();
+            // a tag does not cross a wall to its new place
+            let o = [(rect[0] + rect[2]) / 2.0, (rect[1] + rect[3]) / 2.0];
+            let to = [o[0] + m[0], o[1] + m[1]];
+            let walls = lines.iter().filter(|w| segs_cross(o, to, w[0], w[1])).count();
+            let c = LINE_COST * (crossings(&r, lines) + walls) as f64 + placed.iter().map(|q| overlap(&r, q)).sum::<f64>();
             if best.is_none_or(|b| c < b.0) {
                 best = Some((c, *m));
             }

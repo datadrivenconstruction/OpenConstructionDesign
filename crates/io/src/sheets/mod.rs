@@ -1188,7 +1188,7 @@ pub fn compose_styled(
             let (c, at) = (tf(tag.head), tf(tag.anchor));
             let (hw, hh) = tag_half(&lines, wt.tag);
             let texts: Vec<[f64; 4]> = text_boxes(&pen).into_iter().chain(taken.iter().copied()).collect();
-            let c2 = annot::free_head(c, at, hw, hh, &work, &texts, tag.cat == TagCat::Room);
+            let c2 = annot::free_head(c, at, hw, hh, &work, &texts, tag.cat == TagCat::Room, wt.tag);
             taken.push([c2[0] - hw, c2[1] - hh, c2[0] + hw, c2[1] + hh]);
             draw_tag(&mut pen, tag, &lines, c2, at, &wt, c2 != c);
         }
