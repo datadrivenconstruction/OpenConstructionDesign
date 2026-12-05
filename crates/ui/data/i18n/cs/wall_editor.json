@@ -10,5 +10,7 @@
  "click.join.butt": "Tupý",
  "click.join.miter": "Pokos",
  "click.join.square": "Pravoúhlý",
- "click.join.none": "Nenapojeno"
+ "click.join.none": "Nenapojeno",
+ "wall_top.offset": "Odsazení horní hrany",
+ "wall_top.offset_tip": "Výška horní hrany nad podlažím; záporná končí pod ním. Jeden krok zpět."
 }

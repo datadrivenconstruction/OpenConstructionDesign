@@ -10,5 +10,7 @@
  "click.join.butt": "Челно",
  "click.join.miter": "Под ъгъл",
  "click.join.square": "Право",
- "click.join.none": "Без връзка"
+ "click.join.none": "Без връзка",
+ "wall_top.offset": "Отместване горе",
+ "wall_top.offset_tip": "Височина на горния ръб над нивото; отрицателна завършва под него. Една стъпка за отмяна."
 }

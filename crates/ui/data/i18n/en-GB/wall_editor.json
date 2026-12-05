@@ -10,5 +10,7 @@
  "click.join.butt": "Butt",
  "click.join.miter": "Mitre",
  "click.join.square": "Square",
- "click.join.none": "Not joined"
+ "click.join.none": "Not joined",
+ "wall_top.offset": "Top offset",
+ "wall_top.offset_tip": "Height of the top above its level; negative ends below it. One undo step."
 }
