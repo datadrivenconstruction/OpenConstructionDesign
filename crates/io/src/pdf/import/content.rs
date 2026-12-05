@@ -8,7 +8,7 @@ use std::rc::Rc;
 
 use super::lexer::{Dict, Obj, Parser, Tok};
 use super::objects::Document;
-use super::{PageDrawing, PathSeg, Shape, SubPath, TextRun, P};
+use super::{PageDrawing, PageImage, PathSeg, Shape, SubPath, TextRun, P};
 
 pub type M = [f64; 6];
 pub const ID: M = [1.0, 0.0, 0.0, 1.0, 0.0, 0.0];
@@ -416,6 +416,8 @@ pub fn text_of(b: &[u8]) -> String {
 pub struct Interp<'d> {
     doc: &'d Document,
     pub out: PageDrawing,
+    /// Placed pictures, collected only when `Some`.
+    pub images: Option<Vec<PageImage>>,
     layer_ix: HashMap<String, usize>,
     ops: usize,
     points: usize,
@@ -438,6 +440,7 @@ impl<'d> Interp<'d> {
         Self {
             doc,
             out,
+            images: None,
             layer_ix: HashMap::new(),
             ops: 0,
             points: 0,
@@ -921,6 +924,25 @@ impl<'d> Interp<'d> {
             return;
         };
         let Obj::Stream(d, raw) = &*o else { return };
+        if self.doc.get_in(d, b"Subtype").name() == Some(b"Image") {
+            if let Some(list) = self.images.as_mut() {
+                if let Some((w, h, pixels)) = super::image::read(self.doc, d, raw) {
+                    // the picture fills the unit square of its matrix: row 0 at y = 1
+                    let m = &gs.ctm;
+                    let corners = [apply(m, 0.0, 0.0), apply(m, 1.0, 0.0), apply(m, 0.0, 1.0), apply(m, 1.0, 1.0)];
+                    let lo = |k: usize| corners.iter().map(|c| c[k]).fold(f64::INFINITY, f64::min);
+                    let hi = |k: usize| corners.iter().map(|c| c[k]).fold(f64::NEG_INFINITY, f64::max);
+                    list.push(PageImage {
+                        width: w,
+                        height: h,
+                        pixels,
+                        size_mm: (vec_len(m, 1.0, 0.0), vec_len(m, 0.0, 1.0)),
+                        rect_mm: [lo(0), lo(1), hi(0), hi(1)],
+                    });
+                }
+            }
+            return;
+        }
         if self.doc.get_in(d, b"Subtype").name() != Some(b"Form") {
             return;
         }

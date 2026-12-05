@@ -797,3 +797,68 @@ fn bdc_overflow_ignores_matching_emc() {
     let ents = page.entities(&CurveOptions::default(), true);
     assert_eq!(page.layers[ents[0].layer], "Walls");
 }
+
+#[test]
+fn a_placed_picture_comes_back_with_its_pixels_and_sheet_size() {
+    // 4 x 2 pixels: black, white, mid grey, red / then white
+    let mut rgba = vec![255u8; 4 * 2 * 4];
+    rgba[..4].copy_from_slice(&[0, 0, 0, 255]);
+    rgba[8..12].copy_from_slice(&[128, 128, 128, 255]);
+    rgba[12..16].copy_from_slice(&[255, 0, 0, 255]);
+    let image = std::sync::Arc::new(crate::pdf::PdfImage { width: 4, height: 2, rgba });
+    let sheet = Sheet {
+        width_mm: 210.0,
+        height_mm: 297.0,
+        layers: vec![SheetLayer { name: "0".into(), visible: true }],
+        items: vec![Item::Image { rect: [10.0, 20.0, 80.0, 40.0], image, layer: 0 }],
+    };
+    let f = PdfFile::parse(&export_pdf(&[sheet]).unwrap()).unwrap();
+    assert!(f.page(0).unwrap().shapes.is_empty());
+    let (_, imgs) = f.page_with_images(0).unwrap();
+    assert_eq!(imgs.len(), 1);
+    let m = &imgs[0];
+    assert_eq!((m.width, m.height), (4, 2));
+    near(m.size_mm.0, 80.0 * WRITER_K, 1e-3);
+    near(m.size_mm.1, 40.0 * WRITER_K, 1e-3);
+    near(m.rect_mm[0], 10.0 * WRITER_K, 1e-3);
+    near(m.px_per_mm(), 4.0 / (80.0 * WRITER_K), 1e-6);
+    let ImagePixels::Gray(px) = &m.pixels else { panic!("{:?}", m.pixels) };
+    assert_eq!(&px[..4], &[0, 255, 128, 76]);
+    assert!(px[4..].iter().all(|&v| v == 255));
+}
+
+#[test]
+fn scanned_pictures_in_one_bit_indexed_and_jpeg_form() {
+    // a 1-bit image mask (0 paints), a 1-bit grey scan with Decode [1 0], a 2-colour indexed
+    // picture, and a JPEG kept as stored; an unknown colour space is left out
+    let content = b"q 100 0 0 50 0 0 cm /M Do Q q 10 0 0 10 0 0 cm /S Do Q q 10 0 0 10 0 0 cm /I Do Q \
+                    q 10 0 0 10 0 0 cm /J Do Q q 10 0 0 10 0 0 cm /U Do Q";
+    let jpeg = [0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3];
+    let mut j = format!("<< /Subtype /Image /Width 1 /Height 1 /ColorSpace /DeviceGray /BitsPerComponent 8 /Filter /DCTDecode /Length {} >>\nstream\n", jpeg.len()).into_bytes();
+    j.extend_from_slice(&jpeg);
+    j.extend_from_slice(b"\nendstream");
+    let more = vec![
+        stream("/Subtype /Image /Width 10 /Height 2 /ImageMask true", &[0b0110_0000, 0x3F, 0xFF, 0xFF]),
+        stream("/Subtype /Image /Width 3 /Height 1 /ColorSpace /DeviceGray /BitsPerComponent 1 /Decode [1 0]", &[0b1010_0000]),
+        stream("/Subtype /Image /Width 2 /Height 1 /ColorSpace [/Indexed /DeviceRGB 1 <000000FFFFFF>] /BitsPerComponent 8", &[1, 0]),
+        j,
+        stream("/Subtype /Image /Width 1 /Height 1 /ColorSpace /Pattern /BitsPerComponent 8", &[0]),
+    ];
+    let res = "<< /XObject << /M 5 0 R /S 6 0 R /I 7 0 R /J 8 0 R /U 9 0 R >> >>";
+    let f = PdfFile::parse(&one_page(content, res, "", &more)).unwrap();
+    let (_, imgs) = f.page_with_images(0).unwrap();
+    assert_eq!(imgs.len(), 4, "{imgs:?}");
+    let gray = |m: &PageImage| match &m.pixels {
+        ImagePixels::Gray(p) => p.clone(),
+        o => panic!("{o:?}"),
+    };
+    // largest first: the 10 x 2 mask, 3 x 1 scan, 2 x 1 indexed, 1 x 1 JPEG
+    assert_eq!(gray(&imgs[0])[..10], [0, 255, 255, 0, 0, 0, 0, 0, 0, 0]);
+    assert!(gray(&imgs[0])[10..].iter().all(|&v| v == 255));
+    near(imgs[0].size_mm.0, 100.0 * K, 1e-9);
+    assert_eq!(gray(&imgs[1]), vec![0, 255, 0]);
+    assert_eq!(gray(&imgs[2]), vec![255, 0]);
+    assert_eq!(imgs[3].pixels, ImagePixels::Jpeg(jpeg.to_vec()));
+    // the drawing read without pictures stays as it was
+    assert_eq!(f.page(0).unwrap(), f.page_with_images(0).unwrap().0);
+}
