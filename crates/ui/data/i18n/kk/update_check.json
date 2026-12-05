@@ -1,7 +1,6 @@
 {
  "cmd.help.check_update": "Жаңартуларды тексеру",
  "update_check.title": "Жаңартуды тексеру",
- "update_check.desc": "Әдепкі бойынша өшірулі. Серверге тек нұсқаны, ОЖ мен архитектураны және орнату түрін жібереді. Ештеңе жүктемейді және орнатпайды.",
  "update_check.freq.startup": "Іске қосылғанда",
  "update_check.freq.daily": "Күн сайын",
  "update_check.freq.weekly": "Апта сайын",

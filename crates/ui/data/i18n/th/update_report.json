@@ -1,6 +1,5 @@
 {
  "update_check.up.idle.title": "ตรวจหาการอัปเดต",
- "update_check.up.idle.body": "ตรวจว่ามีเวอร์ชันใหม่หรือไม่ การตรวจส่งเพียงเวอร์ชัน ระบบ และประเภทการติดตั้ง",
  "update_check.up.checking.title": "กำลังตรวจหาการอัปเดต",
  "update_check.up.checking.body": "ใช้เวลาไม่กี่วินาที",
  "update_check.up.current.title": "คุณใช้เวอร์ชันล่าสุดแล้ว ({v})",

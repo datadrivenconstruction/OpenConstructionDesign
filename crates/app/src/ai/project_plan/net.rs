@@ -81,6 +81,58 @@ struct Part<'a> {
     over: &'a [Held],
     made: &'a [usize],
     circuits: &'a [usize],
+    above: i64,
+}
+
+/// How the note on a replaced run begins: it is listed before, and beyond the limit of, the rest.
+pub(in crate::ai) const REPLACED: &str = "replaced by the revision with another number";
+
+/// Edits made by hand on a run that its row does not show. The builder writes none of them.
+fn hand_edits(m: &Model, id: i64) -> Result<Vec<String>, PlanError> {
+    let mut out: Vec<String> = vec![];
+    for (table, sql) in [
+        (
+            "prop",
+            "SELECT key || ' = ' || COALESCE(CAST(value AS TEXT),'') || unit FROM prop \
+             WHERE kind='mep_run' AND ref=?1 AND substr(key,1,13)<>'DDC_Identity.' ORDER BY key",
+        ),
+        (
+            "pparam_val",
+            "SELECT p.name || ' = ' || COALESCE(CAST(v.value AS TEXT),'') FROM pparam_val v \
+             JOIN pparam p ON p.id=v.param WHERE v.kind='mep_run' AND v.ref=?1 ORDER BY p.name",
+        ),
+        ("el_pin", "SELECT 'pin' FROM el_pin WHERE kind='mep_run' AND ref=?1"),
+        ("param_lock", "SELECT 'lock on ' || name FROM param_lock WHERE tbl='mep_run' AND id=?1 ORDER BY name"),
+        ("option_member", "SELECT 'design option' FROM option_member WHERE kind='mep_run' AND ref=?1"),
+        ("group_member", "SELECT 'group' FROM group_member WHERE kind='mep_run' AND ref=?1"),
+        ("value_source", "SELECT 'source of ' || name FROM value_source WHERE tbl='mep_run' AND id=?1 ORDER BY name"),
+        (
+            "elem_phase",
+            "SELECT 'demolished' FROM elem_phase WHERE kind='mep_run' AND ref=?1 AND demolished IS NOT NULL",
+        ),
+    ] {
+        let has = "SELECT count(*) FROM sqlite_master WHERE type='table' AND name=?1";
+        if m.sql().prepare_cached(has)?.query_row([table], |r| r.get::<_, i64>(0))? == 0 {
+            continue;
+        }
+        let mut st = m.sql().prepare_cached(sql)?;
+        for x in st.query_map([id], |r| r.get::<_, String>(0))? {
+            out.push(x?);
+        }
+    }
+    Ok(out)
+}
+
+/// Deletes a stored run or circuit; a run edited by hand is named with what it carried.
+fn drop_run(cx: &mut CompileCx<'_>, out: &mut Vec<ModelStep>, r: &Rec) -> Result<(), PlanError> {
+    let notes = if r.table == "mep_run" { hand_edits(&cx.ed.model, r.id)? } else { vec![] };
+    delete(cx, out, r)?;
+    if !notes.is_empty() {
+        let why = format!("{REPLACED} or removed; its edits made by hand go with it: {}", notes.join(", "));
+        let skip = Skip { cat: r.table.clone(), id: r.id, why };
+        cx.skips.insert(0, skip);
+    }
+    Ok(())
 }
 
 impl Part<'_> {
@@ -96,6 +148,8 @@ impl Part<'_> {
             sleeves: self.build.sleeves.clone(),
             holes: self.build.holes.clone(),
             circuits: self.circuits.iter().map(|&i| self.build.circuits[i].clone()).collect(),
+            retype: self.build.retype.clone(),
+            above: self.above,
             ..MepBuild::default()
         };
         for (j, _, r) in self.over {
@@ -117,13 +171,41 @@ impl Part<'_> {
     }
 }
 
+/// Planned systems whose name is taken by one of another kind: the project may change the kind
+/// only of a system it made and nobody changed, all its runs the project's and its colour as made.
+fn retypes(cx: &CompileCx<'_>, sy: &Sync, build: &MepBuild, what: &str) -> Result<BTreeSet<String>, PlanError> {
+    let mine: HashSet<i64> = sy.prev.recs.values().filter(|r| r.table == "mep_run").map(|r| r.id).collect();
+    let have = cx.ed.model.mep_systems()?;
+    let mut out = BTreeSet::new();
+    for (name, kind) in &build.systems {
+        let Some(s) = have.iter().find(|s| &s.name == name && s.kind != *kind) else { continue };
+        let runs: Vec<i64> = {
+            let mut st = cx.ed.model.sql().prepare("SELECT id FROM mep_run WHERE system=?1").map_err(|e| PlanError(e.to_string()))?;
+            let ids = st.query_map([s.id], |r| r.get(0)).map_err(|e| PlanError(e.to_string()))?;
+            ids.collect::<Result<_, _>>().map_err(|e| PlanError(e.to_string()))?
+        };
+        let made = ddc_model::material_look::service_rgb(name, s.kind) == s.color;
+        if made && !runs.is_empty() && runs.iter().all(|id| mine.contains(id)) {
+            out.insert(name.clone());
+        } else {
+            return Err(PlanError(format!(
+                "system {name} was made or changed by hand and is {}; the revised {what} need it as {}. Rename that system, then revise again",
+                s.kind.name(),
+                kind.name()
+            )));
+        }
+    }
+    Ok(out)
+}
+
 pub(super) fn sync(
     cx: &mut CompileCx<'_>,
     out: &mut Vec<ModelStep>,
     sy: &mut Sync,
     net: Net,
 ) -> Result<(), PlanError> {
-    let Net { at, circuits, build, what, whole } = net;
+    let Net { at, circuits, mut build, what, whole } = net;
+    build.retype = retypes(cx, sy, &build, what)?;
     let full = || PlanError(format!("the {what} are larger than their slot block"));
     if build.runs.len() > at.len() || build.circuits.len() > circuits.len() {
         return Err(full());
@@ -135,9 +217,13 @@ pub(super) fn sync(
     let intents: Vec<u64> =
         build.runs.iter().map(|r| whole.unwrap_or_else(|| fnv(&format!("{r:?}")))).collect();
     let circ_intents: Vec<u64> = build.circuits.iter().map(|c| fnv(&format!("{c:?}"))).collect();
+    // a run of a system that changes its kind is not the stored one, however alike
+    let retyped = |r: SysRef| {
+        matches!(r, SysRef::New(k) if build.systems.get(k).is_some_and(|s| build.retype.contains(&s.0)))
+    };
     let mut by: HashMap<u64, VecDeque<usize>> = HashMap::new();
     if whole.is_none() {
-        for (j, i) in intents.iter().enumerate() {
+        for (j, i) in intents.iter().enumerate().filter(|(j, _)| !retyped(build.runs[*j].0)) {
             by.entry(*i).or_default().push_back(j);
         }
     }
@@ -242,22 +328,11 @@ pub(super) fn sync(
         let busy: HashSet<u64> = kept.iter().filter_map(|(_, j)| whats[*j].and_then(|w| w.1)).collect();
         same::pair(&old, &new, &busy)
     };
-    let mut to: Vec<Option<usize>> = of.into_iter().map(|i| i.map(|i| known[i])).collect();
-    // what main gave the rest: the stored runs it deleted and the new ones it built, in plan
-    // order, from the id after the highest that stays; a stored id given out again is that run
-    let doomed: HashMap<i64, usize> = left.iter().enumerate().map(|(i, x)| (x.1.id, i)).collect();
+    let to: Vec<Option<usize>> = of.into_iter().map(|i| i.map(|i| known[i])).collect();
+    // a number of this project that goes is not given to another run of the same revision
     let all = cx.ed.model.mep_runs(None)?;
-    let top = all.iter().rev().find(|id| !doomed.contains_key(id)).copied().unwrap_or(0);
-    let mut claimed: HashSet<usize> = to.iter().flatten().copied().collect();
-    for (k, t) in to.iter_mut().enumerate() {
-        if t.is_none() {
-            let again = doomed.get(&(top + 1 + k as i64)).copied().filter(|i| !claimed.contains(i));
-            if let Some(i) = again {
-                claimed.insert(i);
-                *t = Some(i);
-            }
-        }
-    }
+    let ours = sy.prev.recs.values().filter(|r| r.table == "mep_run").map(|r| r.id);
+    let above = all.into_iter().chain(ours).max().unwrap_or(0);
     let (mut over, mut pinned): (Vec<Held>, Vec<Held>) = (vec![], vec![]);
     let mut made: Vec<usize> = vec![];
     let mut paired: HashSet<usize> = HashSet::new();
@@ -276,7 +351,8 @@ pub(super) fn sync(
         sy.given.insert(r.id);
         let now = Rec { intent: intents[j], what: whats[j], ..r.clone() };
         let equal = was == RunSpec { system: was.system, ..specs[j].clone() }
-            && names.get(&was.system).is_some_and(|n| *n == name_of(build.runs[j].0));
+            && names.get(&was.system).is_some_and(|n| *n == name_of(build.runs[j].0))
+            && !retyped(build.runs[j].0);
         if equal {
             sy.recs.insert(rel, now);
         } else if cx.ed.model.is_pinned(&r.table, r.id)? {
@@ -296,7 +372,7 @@ pub(super) fn sync(
                 skip(cx, &r.table, r.id, &why);
                 sy.recs.entry(rel).or_insert(r);
             }
-            Some(_) => delete(cx, out, &r)?,
+            Some(_) => drop_run(cx, out, &r)?,
         }
     }
     if open.is_empty() && circs.is_empty() {
@@ -309,16 +385,16 @@ pub(super) fn sync(
             sy.prev.recs.values().filter(|r| r.table == "comp").map(|r| r.id).collect();
         links.retain(|l| !stood.contains(&l.0));
     }
-    let part = Part { build: &build, links: &links, over: &over, made: &made, circuits: &circs };
+    let part = Part { build: &build, links: &links, over: &over, made: &made, circuits: &circs, above };
     let mut res = part.write(cx, out);
     if res.is_err() && !(over.is_empty() && pinned.is_empty()) {
         // refused in place: deleted and built anew
         for (j, _, r) in over.drain(..).chain(pinned.drain(..)) {
-            delete(cx, out, &r)?;
+            drop_run(cx, out, &r)?;
             made.push(j);
         }
         made.sort_unstable();
-        let part = Part { build: &build, links: &links, over: &over, made: &made, circuits: &circs };
+        let part = Part { build: &build, links: &links, over: &over, made: &made, circuits: &circs, above };
         res = part.write(cx, out);
     }
     let expect = res?;

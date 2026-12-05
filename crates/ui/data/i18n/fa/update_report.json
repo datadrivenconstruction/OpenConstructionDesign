@@ -1,6 +1,5 @@
 {
  "update_check.up.idle.title": "بررسی به‌روزرسانی",
- "update_check.up.idle.body": "ببینید نسخه جدیدتری هست یا نه. بررسی فقط نسخه، سیستم و نوع نصب را ارسال می‌کند.",
  "update_check.up.checking.title": "در حال بررسی به‌روزرسانی",
  "update_check.up.checking.body": "چند ثانیه طول می‌کشد.",
  "update_check.up.current.title": "نسخه شما به‌روز است ({v})",

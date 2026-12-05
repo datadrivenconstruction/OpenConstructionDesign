@@ -112,5 +112,8 @@
  "e3d.done.join": "Geometrie verbunden",
  "e3d.done.unjoin": "Geometrie getrennt",
  "e3d.done.cut": "Geometrie ausgeschnitten",
- "cmd.e3d.roof.short": "Dach 3D"
+ "cmd.e3d.roof.short": "Dach 3D",
+ "e3d.grip.mep_stretch": "Ziehen, um die Leitung entlang ihres letzten Stücks zu verlängern oder zu kürzen. Eine Zahl gibt die Länge des Stücks vor.",
+ "e3d.grip.mep_vertex": "Ziehen, um diesen Punkt zu verschieben. Strg hebt ihn an, eine Zahl legt den Abstand fest.",
+ "e3d.grip.mep_move": "Ziehen, um die ganze Leitung zu verschieben."
 }

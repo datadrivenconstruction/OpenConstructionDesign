@@ -622,6 +622,7 @@ mod tests {
         "app/src/ai/ui/modes_view.rs::CARD_MAX",  // layout width
         "app/src/ai/apply_verify_tests.rs::LIMIT", // test fixture
         "ai/src/limits.rs::NOT_LIMITS",
+        "app/src/ai/history.rs::DEFAULT_LIMIT", // default page size of history_recent, not a cap
     ];
 
     #[test]

@@ -1,7 +1,6 @@
 {
  "cmd.help.check_update": "Sök efter uppdateringar",
  "update_check.title": "Sök efter uppdatering",
- "update_check.desc": "Av som standard. Skickar bara versionen, operativsystemet och arkitekturen samt installationstypen till vår server. Laddar aldrig ner eller installerar något.",
  "update_check.freq.startup": "Vid start",
  "update_check.freq.daily": "Dagligen",
  "update_check.freq.weekly": "Veckovis",

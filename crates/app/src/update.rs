@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! Notify-only update check. One GET to our own endpoint carrying three facts (version, OS and
-//! architecture, install kind). It never downloads or installs anything and has no telemetry:
-//! the answer is a version, a date, a summary and a release page the user opens on request.
-//! Off by default; the Help command works whatever the frequency is.
+//! Notify-only update check. One anonymous GET to GitHub's "latest release" endpoint of this
+//! project: no version, system or install kind is sent, the user agent is a bare product name.
+//! It never downloads or installs anything and has no telemetry. Of the answer only the tag, the
+//! release page (on github.com/<repo>/releases/) and the lines under "What is new" are used.
+//! Off until the user says yes; the Help command works whatever the setting is.
 use crate::shell::EditorApp;
 use crate::ui_kit as kit;
 use ddc_ui::notify::{Level, ToastAction};
@@ -17,12 +18,17 @@ use std::io::Read;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-pub const ENDPOINT: &str = "https://updates.datadrivenconstruction.io/ddc-editor/v1/latest";
-/// Query keys, in order: the only things a request says about the user.
-pub const PARAMS: [&str; 3] = ["v", "os", "kind"];
+pub const ENDPOINT: &str =
+    "https://api.github.com/repos/datadrivenconstruction/OpenConstructionDesign/releases/latest";
+/// Every release page this build opens starts with this.
+pub const RELEASES: &str = "https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/";
+/// Administrators set this (1, true, yes, on) to keep every build of an image off the network.
+pub const DISABLE_ENV: &str = "DDC_DISABLE_UPDATE_CHECK";
+/// GitHub refuses a request without a user agent; this one carries no version or machine name.
+const USER_AGENT: &str = "OpenConstructionDesign";
 const DAY: u64 = 86_400;
-const TIMEOUT: Duration = Duration::from_secs(8);
-const MAX_BODY: u64 = 64 * 1024;
+const TIMEOUT: Duration = Duration::from_secs(5);
+const MAX_BODY: u64 = 256 * 1024;
 const MAX_TEXT: usize = 600;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -163,7 +169,7 @@ pub fn release_parse(s: &str) -> Option<Release> {
         version,
         date: clean(text("date")).chars().take(32).collect(),
         summary: clean(text("summary")),
-        url: safe_release_url(text("url"), ENDPOINT).unwrap_or_default(),
+        url: safe_release_url(text("url")).unwrap_or_default(),
     })
 }
 
@@ -173,76 +179,16 @@ fn load_release() -> Option<Release> {
         .and_then(|s| release_parse(&s))
 }
 
+fn clear_release() {
+    if let Some(p) = release_path() {
+        let _ = std::fs::remove_file(p);
+    }
+}
+
 fn save_release(r: &Release) {
     if let Some(p) = release_path() {
         let _ = crate::safe_file::write_atomic_mkdir(&p, release_text(r).as_bytes());
     }
-}
-
-/// The three facts a request carries.
-#[derive(Clone, Debug, PartialEq)]
-pub struct Facts {
-    pub version: String,
-    pub os_arch: String,
-    pub kind: String,
-}
-
-impl Facts {
-    pub fn current() -> Self {
-        let exe = std::env::current_exe().unwrap_or_default();
-        let roots: Vec<String> = ["ProgramFiles", "ProgramFiles(x86)"]
-            .iter()
-            .filter_map(|k| std::env::var(k).ok())
-            .collect();
-        Facts {
-            version: env!("CARGO_PKG_VERSION").to_string(),
-            os_arch: format!("{}-{}", std::env::consts::OS, std::env::consts::ARCH),
-            kind: install_kind(&exe, &roots).to_string(),
-        }
-    }
-
-    pub fn pairs(&self) -> [(&'static str, &str); 3] {
-        [
-            (PARAMS[0], &self.version),
-            (PARAMS[1], &self.os_arch),
-            (PARAMS[2], &self.kind),
-        ]
-    }
-
-    pub fn url(&self, base: &str) -> String {
-        let q: Vec<String> = self
-            .pairs()
-            .iter()
-            .map(|(k, v)| format!("{k}={}", pct(v)))
-            .collect();
-        format!("{base}?{}", q.join("&"))
-    }
-}
-
-/// "installed" under a program-files root, otherwise "portable".
-pub fn install_kind(exe: &std::path::Path, roots: &[String]) -> &'static str {
-    let e = exe.to_string_lossy().to_lowercase().replace('\\', "/");
-    let under = roots.iter().any(|r| {
-        let r = r.to_lowercase().replace('\\', "/");
-        !r.is_empty() && e.starts_with(r.trim_end_matches('/'))
-    });
-    if under {
-        "installed"
-    } else {
-        "portable"
-    }
-}
-
-fn pct(s: &str) -> String {
-    let mut o = String::new();
-    for b in s.bytes() {
-        if b.is_ascii_alphanumeric() || matches!(b, b'-' | b'.' | b'_') {
-            o.push(b as char);
-        } else {
-            o.push_str(&format!("%{b:02X}"));
-        }
-    }
-    o
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -276,111 +222,437 @@ fn unknown(why: &str) -> Outcome {
     }
 }
 
-/// Numeric dotted version; a `-suffix` is ignored.
-fn parse_ver(v: &str) -> Option<Vec<u64>> {
-    let core = v.trim().trim_start_matches('v').split('-').next()?;
-    let parts: Option<Vec<u64>> = core.split('.').map(|p| p.parse().ok()).collect();
-    parts.filter(|p| !p.is_empty())
+struct Ver {
+    nums: Vec<u64>,
+    pre: Option<String>,
 }
 
+/// `v1.2.3`, `1.2.3-beta.1`, `1.2.3+build`: up to four numeric parts, an optional pre-release.
+fn parse_full(v: &str) -> Option<Ver> {
+    let t = v.trim().trim_start_matches(['v', 'V']);
+    let t = t.split('+').next()?;
+    let (core, pre) = match t.split_once('-') {
+        Some((c, p)) => (c, Some(p.to_string())),
+        None => (t, None),
+    };
+    if pre.as_deref().is_some_and(str::is_empty) {
+        return None;
+    }
+    let nums: Option<Vec<u64>> = core
+        .split('.')
+        .map(|p| {
+            (!p.is_empty() && p.len() <= 9 && p.bytes().all(|b| b.is_ascii_digit()))
+                .then(|| p.parse().ok())
+                .flatten()
+        })
+        .collect();
+    let nums = nums.filter(|n| !n.is_empty() && n.len() <= 4)?;
+    Some(Ver { nums, pre })
+}
+
+/// Numeric dotted version; a `-suffix` is ignored.
+fn parse_ver(v: &str) -> Option<Vec<u64>> {
+    parse_full(v).map(|v| v.nums)
+}
+
+/// Pre-release identifiers by the usual rule: numbers before words, numbers by value, a
+/// shorter list before a longer one that starts the same.
+fn cmp_pre(a: &str, b: &str) -> Ordering {
+    let (x, y): (Vec<&str>, Vec<&str>) = (a.split('.').collect(), b.split('.').collect());
+    for (p, q) in x.iter().zip(&y) {
+        let o = match (p.parse::<u64>(), q.parse::<u64>()) {
+            (Ok(m), Ok(n)) => m.cmp(&n),
+            (Ok(_), Err(_)) => Ordering::Less,
+            (Err(_), Ok(_)) => Ordering::Greater,
+            _ => p.cmp(q),
+        };
+        if o != Ordering::Equal {
+            return o;
+        }
+    }
+    x.len().cmp(&y.len())
+}
+
+/// Compares two versions; `1.7.0-beta.1` is older than `1.7.0`.
 pub fn cmp_ver(a: &str, b: &str) -> Option<Ordering> {
-    let (mut x, mut y) = (parse_ver(a)?, parse_ver(b)?);
-    let n = x.len().max(y.len());
-    x.resize(n, 0);
-    y.resize(n, 0);
-    Some(x.cmp(&y))
+    let (x, y) = (parse_full(a)?, parse_full(b)?);
+    let n = x.nums.len().max(y.nums.len());
+    let (mut p, mut q) = (x.nums.clone(), y.nums.clone());
+    p.resize(n, 0);
+    q.resize(n, 0);
+    Some(p.cmp(&q).then_with(|| match (&x.pre, &y.pre) {
+        (None, None) => Ordering::Equal,
+        (None, Some(_)) => Ordering::Greater,
+        (Some(_), None) => Ordering::Less,
+        (Some(m), Some(n)) => cmp_pre(m, n),
+    }))
+}
+
+fn bidi(c: char) -> bool {
+    matches!(c, '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}' | '\u{feff}')
 }
 
 fn clean(s: &str) -> String {
     s.chars()
-        .filter(|c| !c.is_control() || *c == '\n')
+        .filter(|c| (!c.is_control() || *c == '\n') && !bidi(*c))
         .take(MAX_TEXT)
         .collect()
 }
 
-fn host(u: &str) -> Option<&str> {
-    let r = u.strip_prefix("https://")?;
-    let h = r.split(['/', '?', '#']).next()?;
-    (!h.is_empty() && !h.contains('@')).then_some(h)
-}
-
-/// A release page is opened only when it is https on the endpoint's own host.
-pub fn safe_release_url(u: &str, base: &str) -> Option<String> {
-    let ok = !u.chars().any(|c| c.is_whitespace() || c.is_control())
-        && host(u)?.eq_ignore_ascii_case(host(base)?);
+/// A release page is opened only when it is an https page under this project's releases.
+pub fn safe_release_url(u: &str) -> Option<String> {
+    let ok = u.len() <= 300
+        && u.starts_with(RELEASES)
+        && !u.chars().any(|c| c.is_whitespace() || c.is_control());
     ok.then(|| u.to_string())
 }
 
-/// Reads the reply: `{version, date, summary, url, unfit_below}`.
-pub fn evaluate(current: &str, base: &str, body: &str) -> Outcome {
+/// The day of GitHub's `published_at` (`2026-12-03T15:00:46Z`), read strictly; empty otherwise.
+fn release_day(s: &str) -> String {
+    let b = s.as_bytes();
+    let shape = b.len() == 20
+        && b[4] == b'-'
+        && b[7] == b'-'
+        && b[10] == b'T'
+        && b[13] == b':'
+        && b[16] == b':'
+        && b[19] == b'Z'
+        && b.iter().enumerate().all(|(i, c)| matches!(i, 4 | 7 | 10 | 13 | 16 | 19) || c.is_ascii_digit());
+    if !shape {
+        return String::new();
+    }
+    let n = |a: usize, z: usize| s[a..z].parse::<u32>().unwrap_or(99);
+    let (y, m, d, hh, mm, ss) = (n(0, 4), n(5, 7), n(8, 10), n(11, 13), n(14, 16), n(17, 19));
+    let days = match m {
+        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+        4 | 6 | 9 | 11 => 30,
+        2 if y % 4 == 0 && (y % 100 != 0 || y % 400 == 0) => 29,
+        2 => 28,
+        _ => 0,
+    };
+    if (2000..=2999).contains(&y) && (1..=days).contains(&d) && hh < 24 && mm < 60 && ss < 61 {
+        s[..10].to_string()
+    } else {
+        String::new()
+    }
+}
+
+const NEWS_LINES: usize = 8;
+const NEWS_LINE_MAX: usize = 160;
+
+/// A heading `## What is new` (or `What's new`), any case.
+fn is_news_heading(t: &str) -> bool {
+    if !t.starts_with("##") {
+        return false;
+    }
+    let h = t.trim_start_matches('#').trim().to_lowercase().replace('\u{2019}', "'");
+    matches!(h.as_str(), "what is new" | "what's new")
+}
+
+/// One line of release notes as plain text: no tags, no link targets, no web addresses.
+fn plain_line(line: &str) -> String {
+    let mut s = String::new();
+    let mut in_tag = false;
+    for c in plain_md(line).chars() {
+        match c {
+            '<' => in_tag = true,
+            '>' if in_tag => in_tag = false,
+            _ if in_tag => {}
+            '>' => {}
+            _ if c.is_control() || bidi(c) => {}
+            _ => s.push(c),
+        }
+    }
+    let words: Vec<&str> = s
+        .split_whitespace()
+        .filter(|w| !(w.starts_with("http://") || w.starts_with("https://") || w.starts_with("www.")))
+        .collect();
+    let text = words.join(" ");
+    if text.chars().count() > NEWS_LINE_MAX {
+        let cut: String = text.chars().take(NEWS_LINE_MAX - 1).collect();
+        format!("{}\u{2026}", cut.trim_end())
+    } else {
+        text
+    }
+}
+
+/// The lines under the "What is new" heading of the release text, as plain bullets, up to the
+/// next heading of its level. Empty when the text has no such heading.
+pub fn whats_new(body: &str) -> String {
+    let mut out: Vec<String> = vec![];
+    let mut on = false;
+    for l in body.lines() {
+        let t = l.trim();
+        if !on {
+            on = is_news_heading(t);
+            continue;
+        }
+        // a sub-heading (###) stays inside the section; a heading of its own level ends it
+        if t.starts_with("###") {
+            continue;
+        }
+        if t.starts_with('#') || out.len() >= NEWS_LINES {
+            break;
+        }
+        let t = ["- ", "* ", "+ ", "\u{2022} "]
+            .iter()
+            .find_map(|m| t.strip_prefix(m))
+            .unwrap_or(t);
+        let p = plain_line(t);
+        if !p.is_empty() {
+            out.push(format!("- {p}"));
+        }
+    }
+    clean(&out.join("\n"))
+}
+
+/// Reads GitHub's answer (`tag_name`, `html_url`, `body`; `draft` and `prerelease` refuse).
+pub fn evaluate(current: &str, body: &str) -> Outcome {
     let Ok(v) = serde_json::from_str::<serde_json::Value>(body) else {
         return unknown("malformed reply");
     };
-    let text = |k: &str| v.get(k).and_then(|x| x.as_str());
-    let Some(latest) = text("version") else {
+    let flag = |k: &str| v.get(k).and_then(|x| x.as_bool()).unwrap_or(false);
+    if flag("draft") || flag("prerelease") {
+        return unknown("no stable release");
+    }
+    let Some(tag) = v.get("tag_name").and_then(|x| x.as_str()) else {
         return unknown("malformed reply");
     };
-    let Some(ord) = cmp_ver(latest, current) else {
+    // a tag such as v1.6.2-web.1 belongs to another build and never counts
+    let Some(ver) = parse_full(tag).filter(|p| p.pre.is_none()) else {
+        return unknown("not a desktop release");
+    };
+    let latest = ver.nums.iter().map(u64::to_string).collect::<Vec<_>>().join(".");
+    let Some(ord) = cmp_ver(&latest, current) else {
         return unknown("unreadable version");
     };
-    let unfit_below = text("unfit_below")
-        .filter(|f| cmp_ver(current, f) == Some(Ordering::Less))
-        .map(clean);
     let status = if ord == Ordering::Greater {
         Status::Newer(Release {
-            version: clean(latest),
-            date: clean(text("date").unwrap_or("")).chars().take(32).collect(),
-            summary: clean(text("summary").unwrap_or("")),
-            url: text("url")
-                .and_then(|u| safe_release_url(u, base))
+            version: latest,
+            date: v
+                .get("published_at")
+                .and_then(|x| x.as_str())
+                .map(release_day)
                 .unwrap_or_default(),
+            summary: v
+                .get("body")
+                .and_then(|x| x.as_str())
+                .map(whats_new)
+                .unwrap_or_default(),
+            url: v
+                .get("html_url")
+                .and_then(|x| x.as_str())
+                .and_then(safe_release_url)
+                .unwrap_or_else(|| format!("{RELEASES}latest")),
         })
     } else {
         Status::Current
     };
     Outcome {
         status,
-        unfit_below,
+        unfit_below: None,
     }
 }
 
-pub type Fetch<'a> = &'a dyn Fn(&str) -> Result<String, String>;
+/// What the server said to one request.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Reply {
+    Fresh { body: String, etag: String },
+    NotModified,
+}
 
-/// One request; any failure is `Unknown`, never `Current`.
-pub fn check(fetch: Fetch, base: &str, facts: &Facts) -> Outcome {
-    match fetch(&facts.url(base)) {
-        Ok(body) => evaluate(&facts.version, base, &body),
-        Err(e) => unknown(&clean(&e)),
+/// url, ETag of the stored answer (empty: none) -> reply.
+pub type Fetch<'a> = &'a dyn Fn(&str, &str) -> Result<Reply, String>;
+
+/// The stored newer release read again against this build: a `304` repeats the old answer.
+fn from_cache(current: &str, cached: Option<&Release>) -> Outcome {
+    let status = match cached {
+        Some(r) if cmp_ver(&r.version, current) == Some(Ordering::Greater) => Status::Newer(r.clone()),
+        _ => Status::Current,
+    };
+    Outcome {
+        status,
+        unfit_below: None,
     }
+}
+
+/// One request; any failure is `Unknown`, never `Current`. Also the answer's new ETag, if any.
+pub fn check(
+    fetch: Fetch,
+    current: &str,
+    memo: &Memo,
+    cached: Option<&Release>,
+) -> (Outcome, Option<String>) {
+    // an ETag is sent only while the stored answer can be rebuilt from what is on disk
+    let etag = if cached.is_some() || memo.current { memo.etag.as_str() } else { "" };
+    match fetch(ENDPOINT, etag) {
+        Ok(Reply::Fresh { body, etag }) => (evaluate(current, &body), Some(etag)),
+        Ok(Reply::NotModified) => (from_cache(current, cached), None),
+        Err(e) => (unknown(&clean(&e)), None),
+    }
+}
+
+/// What the network layer remembers between runs (`update_net.txt`): the ETag of the last
+/// answer, when it was last asked and how many asks in a row failed.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Memo {
+    pub etag: String,
+    pub tried: u64,
+    pub fails: u32,
+    /// The last answer was "nothing newer".
+    pub current: bool,
+}
+
+impl Memo {
+    pub fn parse(s: &str) -> Self {
+        let mut m = Memo::default();
+        for line in s.lines() {
+            let Some((k, v)) = line.split_once('=') else {
+                continue;
+            };
+            let v = v.trim();
+            match k.trim() {
+                "etag" if v.len() <= 120 && v.bytes().all(|b| (0x20..0x7f).contains(&b)) => {
+                    m.etag = v.to_string()
+                }
+                "tried" => m.tried = v.parse().unwrap_or(0),
+                "fails" => m.fails = v.parse().unwrap_or(0),
+                "current" => m.current = v == "1",
+                _ => {}
+            }
+        }
+        m
+    }
+
+    pub fn text(&self) -> String {
+        format!(
+            "etag={}\ntried={}\nfails={}\ncurrent={}\n",
+            self.etag.replace(['\n', '\r'], ""),
+            self.tried,
+            self.fails,
+            u8::from(self.current)
+        )
+    }
+
+    /// Seconds to leave the server alone: a day after an answer; after failures an hour, doubling
+    /// up to a day.
+    pub fn wait(&self) -> u64 {
+        match self.fails {
+            0 => DAY,
+            n => (3_600u64 << (n - 1).min(5)).min(DAY),
+        }
+    }
+
+    /// An automatic check may go out: never asked, the clock stepped back, or the wait is over.
+    pub fn due(&self, now: u64) -> bool {
+        self.tried == 0 || now < self.tried || now - self.tried >= self.wait()
+    }
+
+    /// Notes one finished request.
+    pub fn done(&mut self, o: &Outcome, etag: Option<String>, now: u64) {
+        self.tried = now;
+        match &o.status {
+            Status::Unknown(_) => self.fails = self.fails.saturating_add(1),
+            s => {
+                self.fails = 0;
+                self.current = matches!(s, Status::Current);
+                if let Some(e) = etag {
+                    self.etag = e;
+                }
+            }
+        }
+    }
+}
+
+fn memo_path() -> Option<std::path::PathBuf> {
+    crate::gfx::data_dir().map(|d| d.join("update_net.txt"))
+}
+
+fn load_memo() -> Memo {
+    memo_path()
+        .and_then(|p| std::fs::read_to_string(p).ok())
+        .map(|s| Memo::parse(&s))
+        .unwrap_or_default()
+}
+
+fn save_memo(m: &Memo) {
+    if let Some(p) = memo_path() {
+        let _ = crate::safe_file::write_atomic_mkdir(&p, m.text().as_bytes());
+    }
+}
+
+/// The user answered the question (any answer, also a choice made in Settings).
+fn asked_path() -> Option<std::path::PathBuf> {
+    crate::gfx::data_dir().map(|d| d.join("update_ask.txt"))
+}
+
+fn load_asked() -> bool {
+    asked_path().is_some_and(|p| p.exists())
+}
+
+fn save_asked() {
+    if let Some(p) = asked_path() {
+        let _ = crate::safe_file::write_atomic_mkdir(&p, b"1\n");
+    }
+}
+
+fn env_flag_on(raw: &str) -> bool {
+    matches!(raw.trim().to_ascii_lowercase().as_str(), "1" | "true" | "yes" | "on")
+}
+
+/// Whether this build may use the network for updates at all: not in the browser, not in a
+/// scripted run, not when an administrator switched it off.
+#[cfg(target_arch = "wasm32")]
+pub fn enabled() -> bool {
+    false
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+pub fn enabled() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| {
+        let off = std::env::var(DISABLE_ENV).is_ok_and(|v| env_flag_on(&v));
+        let argv: Vec<String> = std::env::args().collect();
+        !off && !crate::headless_file::no_recovery(&argv)
+    })
 }
 
 #[cfg(target_arch = "wasm32")]
-fn http_get(_url: &str) -> Result<String, String> {
+fn http_get(_url: &str, _etag: &str) -> Result<Reply, String> {
     // the browser build is updated with the ERP, never by itself
     Err("no update check in the browser".into())
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-fn http_get(url: &str) -> Result<String, String> {
+fn http_get(url: &str, etag: &str) -> Result<Reply, String> {
     let tls = native_tls::TlsConnector::new().map_err(|e| format!("tls: {e}"))?;
     let agent = ureq::AgentBuilder::new()
         .tls_connector(Arc::new(tls))
         .redirects(0)
+        .timeout(TIMEOUT)
         .timeout_connect(TIMEOUT)
-        .timeout_read(TIMEOUT)
-        .timeout_write(TIMEOUT)
         .https_only(true)
-        .user_agent("ddc-editor")
+        .user_agent(USER_AGENT)
         .build();
-    match agent.get(url).call() {
+    let mut req = agent.get(url).set("Accept", "application/vnd.github+json");
+    if !etag.is_empty() {
+        req = req.set("If-None-Match", etag);
+    }
+    match req.call() {
+        Ok(r) if r.status() == 304 => Ok(Reply::NotModified),
         Ok(r) => {
-            let mut s = String::new();
+            let etag = r.header("etag").unwrap_or("").to_string();
+            let mut body = String::new();
             r.into_reader()
-                .take(MAX_BODY)
-                .read_to_string(&mut s)
+                .take(MAX_BODY + 1)
+                .read_to_string(&mut body)
                 .map_err(|e| e.to_string())?;
-            Ok(s)
+            if body.len() as u64 > MAX_BODY {
+                return Err("answer too large".into());
+            }
+            Ok(Reply::Fresh { body, etag })
         }
+        Err(ureq::Error::Status(304, _)) => Ok(Reply::NotModified),
         Err(ureq::Error::Status(c, _)) => Err(format!("HTTP {c}")),
         Err(e) => Err(e.to_string()),
     }
@@ -535,7 +807,7 @@ pub fn open_url(url: &str) -> std::io::Result<()> {
         .map(|_| ())
 }
 
-type Slot = Arc<Mutex<Option<Outcome>>>;
+type Slot = Arc<Mutex<Option<(Outcome, Option<String>)>>>;
 
 struct State {
     settings: Option<Settings>,
@@ -552,6 +824,19 @@ struct State {
     floor: Option<String>,
     /// The after-update "What's new" dialog of this run.
     news: Option<Release>,
+    booted: bool,
+    memo: Option<Memo>,
+    /// The user answered the question (or chose a frequency) at some time.
+    asked: Option<bool>,
+    /// A check was asked for now, outside the usual schedule (the user just said yes).
+    want_auto: bool,
+    /// A tool is running: the editor mark stays away.
+    quiet: bool,
+    /// A manual check found a newer version although checking is off.
+    fresh: bool,
+    /// Screenshot scenes: show the notice whatever the settings say.
+    forced: bool,
+    ask_forced: bool,
 }
 
 static ST: Mutex<State> = Mutex::new(State {
@@ -566,6 +851,14 @@ static ST: Mutex<State> = Mutex::new(State {
     release: None,
     floor: None,
     news: None,
+    booted: false,
+    memo: None,
+    asked: None,
+    want_auto: false,
+    quiet: false,
+    fresh: false,
+    forced: false,
+    ask_forced: false,
 });
 
 fn with<R>(f: impl FnOnce(&mut State) -> R) -> R {
@@ -588,7 +881,42 @@ pub fn set_freq(f: Freq) {
             c.freq = f;
             save_settings(c);
         }
+        mark_asked(s);
     });
+}
+
+fn mark_asked(st: &mut State) {
+    if st.asked != Some(true) {
+        st.asked = Some(true);
+        save_asked();
+    }
+}
+
+fn memo(st: &mut State) -> &mut Memo {
+    st.memo.get_or_insert_with(load_memo)
+}
+
+/// The question "Check for new versions?" was answered here or a frequency was chosen.
+fn answered(st: &mut State) -> bool {
+    let asked = *st.asked.get_or_insert_with(load_asked);
+    asked || settings(st).freq != Freq::Never
+}
+
+pub fn is_answered() -> bool {
+    with(answered)
+}
+
+/// Whether the one question is still open: shown on the start screen of a build that can ask.
+pub fn ask_due() -> bool {
+    with(|st| (st.ask_forced || enabled()) && (st.ask_forced || !answered(st)))
+}
+
+/// Yes: check at every start (at most once a day); No: never. Nothing goes out before a yes.
+pub fn answer(yes: bool) {
+    set_freq(if yes { Freq::Startup } else { Freq::Never });
+    if yes {
+        with(|st| st.want_auto = true);
+    }
 }
 
 /// The Help command: works on every frequency, including "never".
@@ -621,11 +949,48 @@ fn skip_version(st: &mut State, v: &str) {
     st.dialog = false;
 }
 
-/// The pill's version, if any.
-pub fn pending_version() -> Option<String> {
-    with(|st| {
+/// The newer release to tell about, from this run's answer or the stored one: not hidden,
+/// not for a user who said no, not where the check is off.
+fn notice_in(st: &mut State) -> Option<Release> {
+    if !st.forced && !enabled() {
+        return None;
+    }
+    if !st.booted {
+        boot(st);
+    }
+    let (freq, skip) = {
         let s = settings(st);
-        pending(&s.seen, &s.skip, env!("CARGO_PKG_VERSION"))
+        (s.freq, s.skip.clone())
+    };
+    if freq == Freq::Never && !st.fresh && !st.forced {
+        return None;
+    }
+    let hidden = |v: &str| !skip.is_empty() && cmp_ver(v, &skip) != Some(Ordering::Greater);
+    st.release
+        .clone()
+        .filter(|r| cmp_ver(&r.version, env!("CARGO_PKG_VERSION")) == Some(Ordering::Greater))
+        .filter(|r| !hidden(&r.version))
+}
+
+pub fn notice() -> Option<Release> {
+    with(notice_in)
+}
+
+/// The version the editor mark and the start card offer, if any.
+pub fn pending_version() -> Option<String> {
+    notice().map(|r| r.version)
+}
+
+/// A tool is running: the mark keeps its place but stays empty.
+pub fn quiet() -> bool {
+    with(|st| st.quiet && !st.forced)
+}
+
+/// The release page of the notice, falling back to the project's releases.
+fn notice_url() -> String {
+    with(|st| {
+        let u = notice_in(st).map(|r| r.url).unwrap_or_default();
+        if u.is_empty() { format!("{RELEASES}latest") } else { u }
     })
 }
 
@@ -705,7 +1070,12 @@ pub fn badge(ui: &mut egui::Ui, th: &Theme, cat: &Catalog) -> bool {
     let g = ui
         .painter()
         .layout_no_wrap(text.clone(), th.font(Role::Label), egui::Color32::PLACEHOLDER);
-    let (r, resp) = ui.allocate_exact_size(egui::vec2(pill::width(g.size().x), pill::H), egui::Sense::click());
+    let quiet = quiet();
+    let sense = if quiet { egui::Sense::hover() } else { egui::Sense::click() };
+    let (r, resp) = ui.allocate_exact_size(egui::vec2(pill::width(g.size().x), pill::H), sense);
+    if quiet {
+        return false;
+    }
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, &text));
     // eases over the theme's 120 ms, which is zero with reduced motion
     let t = ui.ctx().animate_bool_with_time(
@@ -736,6 +1106,171 @@ pub fn badge(ui: &mut egui::Ui, th: &Theme, cat: &Catalog) -> bool {
     clicked
 }
 
+/// Lines the start card shows of the release notes, and the longest of them.
+pub const CARD_LINES: usize = 4;
+const CARD_LINE_MAX: usize = 110;
+
+fn cut(s: &str, max: usize) -> String {
+    if s.chars().count() > max {
+        let c: String = s.chars().take(max - 1).collect();
+        format!("{}\u{2026}", c.trim_end())
+    } else {
+        s.to_string()
+    }
+}
+
+/// Up to [`CARD_LINES`] plain lines of the notes, one idea each, long ones ending in an ellipsis.
+pub fn card_lines(summary: &str) -> Vec<String> {
+    summary
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty() && !l.starts_with('#'))
+        .map(|l| {
+            ["- ", "* ", "+ ", "\u{2022} "]
+                .iter()
+                .find_map(|m| l.strip_prefix(m))
+                .unwrap_or(l)
+        })
+        .map(plain_line)
+        .filter(|l| !l.is_empty())
+        .take(CARD_LINES)
+        .map(|l| cut(&l, CARD_LINE_MAX))
+        .collect()
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum CardAct {
+    Download,
+    Hide,
+}
+
+/// A row that starts at the reading side of the current language.
+fn row_layout() -> egui::Layout {
+    if ddc_ui::i18n::rtl() {
+        egui::Layout::right_to_left(egui::Align::Min)
+    } else {
+        egui::Layout::left_to_right(egui::Align::Min)
+    }
+}
+
+fn card_frame(ui: &egui::Ui, th: &Theme) -> egui::Frame {
+    egui::Frame::new()
+        .fill(th.c("accent.subtle"))
+        .stroke(egui::Stroke::new(hairline(ui.ctx()), th.c("border.subtle")))
+        .corner_radius(th.radius("lg"))
+        .inner_margin(egui::Margin::same(space::MD as i8))
+}
+
+fn card_icon(ui: &mut egui::Ui, th: &Theme) {
+    let (r, _) = ui.allocate_exact_size(egui::Vec2::splat(icon_size::LG), egui::Sense::hover());
+    let col = th.c("accent");
+    let ctx = ui.ctx().clone();
+    with_icons(&ctx, |ic| ic.paint(ui, "level-info", icon_size::LG as u32, r, col));
+    ui.add_space(space::SM);
+}
+
+fn card_text(ui: &mut egui::Ui, th: &Theme, role: Role, color: &str, text: &str) {
+    ui.add(egui::Label::new(RichText::new(text).font(th.font(role)).color(th.c(color))).wrap());
+}
+
+/// The start-window card of a newer version: what it is, what is new in up to four plain
+/// lines, Download and Hide. Quiet: it takes its room when the window opens and moves nothing
+/// later. Draws nothing when there is no notice.
+pub fn card(ui: &mut egui::Ui, th: &Theme, cat: &Catalog) -> Option<CardAct> {
+    let r = notice()?;
+    let mut act = None;
+    let align = ddc_ui::i18n::text_align();
+    let lines = card_lines(&r.summary);
+    card_frame(ui, th).show(ui, |ui| {
+        ui.set_width(ui.available_width());
+        ui.with_layout(row_layout(), |ui| {
+            card_icon(ui, th);
+            ui.with_layout(egui::Layout::top_down(align), |ui| {
+                ui.set_width(ui.available_width());
+                let title = cat.tf("update_check.card.title", &[("v", r.version.as_str())]);
+                card_text(ui, th, Role::BodyStrong, "text.primary", &title);
+                if lines.is_empty() {
+                    card_text(ui, th, Role::Body, "text.secondary", &cat.t("update_check.card.nolines"));
+                }
+                for l in &lines {
+                    ui.with_layout(row_layout(), |ui| {
+                        let (dot, _) = ui.allocate_exact_size(egui::vec2(10.0, 16.0), egui::Sense::hover());
+                        ui.painter().circle_filled(dot.center(), 2.0, th.c("accent"));
+                        card_text(ui, th, Role::Body, "text.primary", l);
+                    });
+                }
+                ui.add_space(space::SM);
+                ui.with_layout(ddc_ui::i18n::layout_dir().with_main_wrap(true), |ui| {
+                    let dl = cat.t("update_check.card.download");
+                    let name = cat.tf("update_check.card.download.name", &[("v", r.version.as_str())]);
+                    let resp = Button::primary(&dl).show(ui, th);
+                    resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, &name));
+                    if resp.on_hover_text(cat.t("update_check.card.download.tip")).clicked() {
+                        act = Some(CardAct::Download);
+                    }
+                    let hide = cat.t("update_check.card.hide");
+                    let name = cat.tf("update_check.card.hide.name", &[("v", r.version.as_str())]);
+                    let resp = Button::secondary(&hide).show(ui, th);
+                    resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, &name));
+                    if resp.on_hover_text(cat.t("update_check.card.hide.tip")).clicked() {
+                        act = Some(CardAct::Hide);
+                    }
+                });
+            });
+        });
+    });
+    act
+}
+
+/// Carries out a card button: Download opens the release page, Hide hides this version until a
+/// newer one comes out.
+pub fn run_card(app: &mut EditorApp, a: CardAct) {
+    match a {
+        CardAct::Download => {
+            if open_url(&notice_url()).is_err() {
+                let msg = app.sh.cat.t("update_check.open_failed");
+                app.sh.toasts.push(Level::Warning, msg, None);
+            }
+        }
+        CardAct::Hide => with(|st| {
+            let v = st.release.as_ref().map(|r| r.version.clone());
+            if let Some(v) = v {
+                skip_version(st, &v);
+            }
+        }),
+    }
+}
+
+/// The one question, as a calm card in the start window: Yes checks at every start (at most
+/// once a day), No never. Some(answer) when a button was pressed.
+pub fn ask_card(ui: &mut egui::Ui, th: &Theme, cat: &Catalog) -> Option<bool> {
+    let mut ans = None;
+    let align = ddc_ui::i18n::text_align();
+    card_frame(ui, th).show(ui, |ui| {
+        ui.set_width(ui.available_width());
+        ui.with_layout(row_layout(), |ui| {
+            card_icon(ui, th);
+            ui.with_layout(egui::Layout::top_down(align), |ui| {
+                ui.set_width(ui.available_width());
+                card_text(ui, th, Role::BodyStrong, "text.primary", &cat.t("update_check.ask.title"));
+                card_text(ui, th, Role::Body, "text.secondary", &cat.t("update_check.ask.body"));
+                ui.add_space(space::SM);
+                ui.with_layout(ddc_ui::i18n::layout_dir().with_main_wrap(true), |ui| {
+                    let yes = Button::primary(&cat.t("update_check.ask.yes")).show(ui, th);
+                    if yes.on_hover_text(cat.t("update_check.ask.yes.tip")).clicked() {
+                        ans = Some(true);
+                    }
+                    let no = Button::secondary(&cat.t("update_check.ask.no")).show(ui, th);
+                    if no.on_hover_text(cat.t("update_check.ask.no.tip")).clicked() {
+                        ans = Some(false);
+                    }
+                });
+            });
+        });
+    });
+    ans
+}
+
 fn start(st: &mut State, ctx: &egui::Context, manual: bool) {
     if st.job.is_some() {
         st.dialog |= manual;
@@ -745,7 +1280,15 @@ fn start(st: &mut State, ctx: &egui::Context, manual: bool) {
         st.dialog = true;
         st.result = None;
     }
+    if !enabled() {
+        // switched off for this build: nothing goes out, the dialog says why
+        if manual {
+            st.result = Some(unknown("update checks are switched off for this installation"));
+        }
+        return;
+    }
     st.job_manual = manual;
+    let (memo_now, cached) = (memo(st).clone(), st.release.clone());
     let slot: Slot = Arc::new(Mutex::new(None));
     st.job = Some(slot.clone());
     let ctx = ctx.clone();
@@ -753,17 +1296,17 @@ fn start(st: &mut State, ctx: &egui::Context, manual: bool) {
     let spawned = crate::jobs::spawn_guarded(
         "ri12-update",
         move || {
-            let o = check(&http_get, ENDPOINT, &Facts::current());
-            *slot_w.lock().unwrap_or_else(|e| e.into_inner()) = Some(o);
+            let r = check(&http_get, env!("CARGO_PKG_VERSION"), &memo_now, cached.as_ref());
+            *slot_w.lock().unwrap_or_else(|e| e.into_inner()) = Some(r);
             ctx.request_repaint();
         },
         move |msg| {
-            *slot_p.lock().unwrap_or_else(|e| e.into_inner()) = Some(unknown(&msg));
+            *slot_p.lock().unwrap_or_else(|e| e.into_inner()) = Some((unknown(&msg), None));
             ctx_p.request_repaint();
         },
     );
     if spawned.is_err() {
-        *slot.lock().unwrap_or_else(|e| e.into_inner()) = Some(unknown("no worker thread"));
+        *slot.lock().unwrap_or_else(|e| e.into_inner()) = Some((unknown("no worker thread"), None));
     }
 }
 
@@ -893,6 +1436,7 @@ fn state_row(ui: &mut egui::Ui, th: &Theme, p: Phase, title: &str, body: &str) {
 
 /// First pass of a run: picks the after-update notes and remembers this version.
 fn boot(st: &mut State) {
+    st.booted = true;
     let cur = env!("CARGO_PKG_VERSION");
     let cached = load_release();
     let ran = settings(st).ran.clone();
@@ -930,38 +1474,59 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context) {
         .duration_since(web_time::UNIX_EPOCH)
         .map_or(0, |d| d.as_secs());
     let cur = env!("CARGO_PKG_VERSION");
+    // a drawing tool is armed or a command runs: the mark in the editor stays away
+    let quiet = {
+        let select_on = !app.ed.tool_armed() && !app.ed.opening_mode;
+        !(select_on && app.active_command().is_none())
+    };
     let mut said: Vec<Note> = vec![];
-    let mut known: Option<Release> = None;
     let (view, news) = with(|st| {
-        if !st.started {
+        if !st.booted {
             boot(st);
         }
+        st.quiet = quiet;
         let (freq, last) = {
             let s = settings(st);
             (s.freq, s.last)
         };
         let (auto, manual) = decide(freq, last, now, st.started, st.want_manual);
+        let asked_now = st.want_auto && freq != Freq::Never;
         st.started = true;
         st.want_manual = false;
-        if auto || manual {
+        st.want_auto = false;
+        // an automatic check also waits for its day (or its back-off after a failure)
+        let go = (auto || asked_now) && enabled() && memo(st).due(now);
+        if go || manual {
             start(st, ctx, manual);
         }
         let done = st
             .job
             .as_ref()
             .and_then(|j| j.lock().unwrap_or_else(|e| e.into_inner()).take());
-        if let Some(o) = done {
+        if let Some((o, etag)) = done {
             st.job = None;
+            let m = memo(st);
+            m.done(&o, etag, now);
+            save_memo(m);
             if !matches!(o.status, Status::Unknown(_)) {
                 settings(st).last = now;
                 st.floor = o.unfit_below.clone();
             }
-            if let Status::Newer(r) = &o.status {
-                save_release(r);
-                st.release = Some(r.clone());
+            match &o.status {
+                Status::Newer(r) => {
+                    save_release(r);
+                    st.release = Some(r.clone());
+                    st.fresh |= st.job_manual;
+                }
+                Status::Current => {
+                    // nothing newer any more: an older stored answer must not keep talking
+                    st.release = None;
+                    clear_release();
+                }
+                Status::Unknown(_) => {}
             }
             if st.job_manual {
-                // the dialog announced it: the pill stays, no toast repeats it
+                // the dialog announced it: the mark stays
                 if let Status::Newer(r) = &o.status {
                     settings(st).seen = r.version.clone();
                 }
@@ -981,32 +1546,19 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context) {
             }
             save_settings(settings(st));
         }
-        known = st.release.clone();
         (
             st.dialog.then(|| (st.job.is_some(), st.result.clone())),
             st.news.clone(),
         )
     });
+    // the card and the mark tell about a newer version: no toast repeats it
     for n in said {
-        match n {
-            Note::Newer(v) => {
-                let c = &app.sh.cat;
-                let title = c.tf("update_check.toast.title", &[("v", v.as_str())]);
-                let line = known
-                    .as_ref()
-                    .filter(|r| r.version == v)
-                    .map(|r| highlight(&r.summary))
-                    .filter(|l| !l.is_empty());
-                let acts = toast_actions(c);
-                app.sh.toasts.push_choice(Level::Info, title, line, acts);
-            }
-            Note::Unfit { version, floor } => {
-                let msg = app.sh.cat.tf(
-                    "update_check.toast.unfit",
-                    &[("v", version.as_str()), ("f", floor.as_str())],
-                );
-                app.sh.toasts.push(Level::Warning, msg, None);
-            }
+        if let Note::Unfit { version, floor } = n {
+            let msg = app.sh.cat.tf(
+                "update_check.toast.unfit",
+                &[("v", version.as_str()), ("f", floor.as_str())],
+            );
+            app.sh.toasts.push(Level::Warning, msg, None);
         }
     }
     if let Some(r) = news {
@@ -1193,20 +1745,31 @@ pub(crate) fn news_layout_frame(app: &mut EditorApp, ctx: &egui::Context) {
     news_dialog(app, ctx, &demo_release());
 }
 
-/// Screenshot scene of a newer release: `toast`, `dialog` or `news` (ui-shot `update-demo`).
+/// Screenshot scene of a newer release: `toast`, `dialog`, `news`, `card` (start card and
+/// `mark` (the editor corner), `ask` (the question card) or `hidden` (after Hide); ui-shot
+/// `update-demo`; card, ask and hidden open the start window.
 pub fn demo(app: &mut EditorApp, scene: &str) -> Result<(), String> {
-    if !["toast", "dialog", "news"].contains(&scene) {
-        return Err("update-demo toast|dialog|news".into());
+    if !["toast", "dialog", "news", "card", "mark", "ask", "hidden"].contains(&scene) {
+        return Err("update-demo toast|dialog|news|card|mark|ask|hidden".into());
     }
     let rel = demo_release();
     with(|st| {
         st.started = true;
-        st.settings = Some(Settings { seen: "9.0.0".into(), ..Settings::default() });
-        st.release = Some(rel.clone());
+        st.booted = true;
+        st.forced = scene != "ask";
+        st.ask_forced = scene == "ask";
+        let skip = if scene == "hidden" { "9.0.0" } else { "" };
+        st.settings = Some(Settings { seen: "9.0.0".into(), skip: skip.into(), ..Settings::default() });
+        st.release = (scene != "ask").then(|| rel.clone());
         st.dialog = scene == "dialog";
         st.result = Some(Outcome { status: Status::Newer(rel.clone()), unfit_below: Some("2.0.0".into()) });
         st.news = (scene == "news").then(|| rel.clone());
     });
+    // card, ask and hidden are the start window; mark is the editor corner
+    if ["card", "ask", "hidden"].contains(&scene) {
+        app.prefs.onboarded = true;
+        app.open_start();
+    }
     if scene == "toast" {
         let c = &app.sh.cat;
         let title = c.tf("update_check.toast.title", &[("v", "9.0.0")]);
@@ -1220,6 +1783,7 @@ pub fn demo(app: &mut EditorApp, scene: &str) -> Result<(), String> {
 pub fn demo_reset() {
     with(|st| {
         (st.dialog, st.result, st.news, st.release) = (false, None, None, None);
+        (st.forced, st.ask_forced) = (false, false);
     });
 }
 
@@ -1228,83 +1792,182 @@ mod tests {
     use super::*;
     use std::cell::RefCell;
 
-    const BASE: &str = "https://updates.example.test/v1/latest";
-
-    fn facts() -> Facts {
-        Facts {
-            version: "1.2.3".into(),
-            os_arch: "windows-x86_64".into(),
-            kind: "portable".into(),
-        }
+    /// A GitHub "latest release" answer.
+    fn gh(tag: &str, notes: &str) -> String {
+        serde_json::json!({
+            "tag_name": tag,
+            "html_url": format!("{RELEASES}tag/{tag}"),
+            "body": notes,
+            "published_at": "2026-11-01T09:30:00Z",
+            "draft": false,
+            "prerelease": false,
+        })
+        .to_string()
     }
 
     #[test]
     fn unreachable_is_unknown_not_current() {
-        let down = |_: &str| Err::<String, String>("connection refused".into());
-        let o = check(&down, BASE, &facts());
+        let down = |_: &str, _: &str| Err::<Reply, String>("connection refused".into());
+        let (o, etag) = check(&down, "1.2.3", &Memo::default(), None);
         assert!(matches!(o.status, Status::Unknown(_)));
         assert_ne!(o.status, Status::Current);
-        for body in ["", "not json", "{}", r#"{"version":"x.y"}"#] {
-            let o = evaluate("1.2.3", BASE, body);
+        assert_eq!(etag, None);
+        let web = gh("v1.6.2-web.1", "");
+        for body in ["", "not json", "{}", r#"{"tag_name":"x.y"}"#, web.as_str()] {
+            let o = evaluate("1.2.3", body);
             assert!(matches!(o.status, Status::Unknown(_)), "{body}");
         }
     }
 
     #[test]
-    fn unfit_floor_warns() {
-        let body = |v: &str, f: &str| format!(r#"{{"version":"{v}","unfit_below":"{f}"}}"#);
-        let o = evaluate("1.2.3", BASE, &body("1.2.3", "1.3.0"));
-        assert_eq!(o.status, Status::Current);
-        assert_eq!(o.unfit_below.as_deref(), Some("1.3.0"));
-        assert!(evaluate("1.2.3", BASE, &body("2.0.0", "1.3.0")).unfit_below.is_some());
-        assert!(evaluate("1.3.0", BASE, &body("2.0.0", "1.3.0")).unfit_below.is_none());
-        assert!(evaluate("1.2.3", BASE, r#"{"version":"1.2.3"}"#).unfit_below.is_none());
-        let n = notes(&evaluate("1.2.3", BASE, &body("1.2.3", "1.3.0")), "", false, "1.2.3", "");
+    fn a_floor_in_an_outcome_still_warns() {
+        let o = Outcome { status: Status::Current, unfit_below: Some("1.3.0".into()) };
+        let n = notes(&o, "", false, "1.2.3", "");
         assert!(matches!(n.as_slice(), [Note::Unfit { .. }]));
+        assert!(evaluate("1.2.3", &gh("v2.0.0", "")).unfit_below.is_none(), "GitHub names no floor");
     }
 
     #[test]
-    fn request_carries_three_facts_only() {
-        let seen = RefCell::new(String::new());
-        let f = |u: &str| {
-            *seen.borrow_mut() = u.to_string();
-            Err::<String, String>("x".into())
+    fn request_names_nothing_but_the_project() {
+        let seen = RefCell::new(vec![]);
+        let f = |u: &str, e: &str| {
+            seen.borrow_mut().push((u.to_string(), e.to_string()));
+            Err::<Reply, String>("x".into())
         };
-        check(&f, BASE, &facts());
-        let url = seen.borrow().clone();
-        let (path, q) = url.split_once('?').unwrap();
-        assert_eq!(path, BASE);
-        let keys: Vec<&str> = q.split('&').map(|p| p.split('=').next().unwrap()).collect();
-        assert_eq!(keys, PARAMS);
-        assert_eq!(q, "v=1.2.3&os=windows-x86_64&kind=portable");
-        assert_eq!(facts().pairs().len(), 3);
-        assert_eq!(pct("a b&c"), "a%20b%26c");
+        let memo = Memo { etag: "W/\"abc\"".into(), current: true, ..Memo::default() };
+        check(&f, "1.2.3", &memo, None);
+        check(&f, "1.2.3", &Memo { etag: "W/\"abc\"".into(), ..Memo::default() }, None);
+        let seen = seen.borrow();
+        assert_eq!(seen[0].0, ENDPOINT);
+        assert!(!ENDPOINT.contains('?'), "no query: no version, system or install kind");
+        assert!(ENDPOINT.starts_with("https://api.github.com/repos/datadrivenconstruction/OpenConstructionDesign/"));
+        assert_eq!(seen[0].1, "W/\"abc\"", "the stored answer is asked about again");
+        assert_eq!(seen[1].1, "", "no ETag without an answer to repeat");
+        assert!(!USER_AGENT.chars().any(|c| c.is_ascii_digit()), "bare agent: no version");
+    }
+
+    #[test]
+    fn not_modified_repeats_the_stored_answer() {
+        let r = Release { version: "1.3.0".into(), date: String::new(), summary: "- a".into(), url: String::new() };
+        let f = |_: &str, _: &str| Ok::<Reply, String>(Reply::NotModified);
+        assert_eq!(check(&f, "1.2.3", &Memo::default(), Some(&r)).0.status, Status::Newer(r.clone()));
+        assert_eq!(check(&f, "1.3.0", &Memo::default(), Some(&r)).0.status, Status::Current);
+        assert_eq!(check(&f, "1.2.3", &Memo::default(), None).0.status, Status::Current);
     }
 
     #[test]
     fn newer_reply_has_release_details() {
-        let b = r#"{"version":"1.3.0","date":"2026-11-01","summary":"Fixes","url":"https://updates.example.test/r/1.3.0"}"#;
-        let Status::Newer(r) = evaluate("1.2.3", BASE, b).status else {
+        let b = gh("v1.3.0", "# Release\n## What is new\n- Faster **drawings**\n- [Fixes](https://evil.test/x) in <b>IFC</b>\n## Downloads\n- not this");
+        let Status::Newer(r) = evaluate("1.2.3", &b).status else {
             panic!("expected newer");
         };
         assert_eq!((r.version.as_str(), r.date.as_str()), ("1.3.0", "2026-11-01"));
-        assert_eq!(r.url, "https://updates.example.test/r/1.3.0");
-        assert_eq!(evaluate("1.3.0", BASE, b).status, Status::Current);
-        assert_eq!(evaluate("1.10.0", BASE, b).status, Status::Current);
+        assert_eq!(r.url, format!("{RELEASES}tag/v1.3.0"));
+        assert_eq!(r.summary, "- Faster drawings\n- Fixes in IFC");
+        assert_eq!(evaluate("1.3.0", &b).status, Status::Current, "same version shows nothing");
+        assert_eq!(evaluate("1.10.0", &b).status, Status::Current, "downgrade never offered");
+        assert!(matches!(evaluate("1.2.3", &gh("1.3.0", "")).status, Status::Newer(r) if r.version == "1.3.0"));
     }
 
     #[test]
-    fn release_page_stays_on_our_host() {
+    fn only_stable_desktop_releases_count() {
+        for (tag, extra) in [
+            ("v1.6.2-web.1", ""),
+            ("v1.7.0-beta.1", ""),
+            ("nightly", ""),
+            ("v1.7.0", r#","draft":true"#),
+            ("v1.7.0", r#","prerelease":true"#),
+        ] {
+            let b = format!(r#"{{"tag_name":"{tag}"{extra}}}"#);
+            assert!(matches!(evaluate("1.6.2", &b).status, Status::Unknown(_)), "{tag}{extra}");
+        }
+        // a build that is itself a pre-release is offered the final release of its line
+        assert!(matches!(evaluate("1.7.0-beta.1", &gh("v1.7.0", "")).status, Status::Newer(_)));
+        assert_eq!(evaluate("1.7.0", &gh("v1.7.0", "")).status, Status::Current);
+    }
+
+    #[test]
+    fn versions_compare_with_pre_release_rules() {
+        use Ordering::*;
+        for (a, b, o) in [
+            ("1.7.0", "1.7.0-beta.1", Greater),
+            ("1.7.0-beta.2", "1.7.0-beta.10", Less),
+            ("1.7.0-beta", "1.7.0-beta.1", Less),
+            ("1.7.0-1", "1.7.0-beta", Less),
+            ("1.7.0+x", "1.7.0", Equal),
+            ("v1.7", "1.7.0", Equal),
+            ("1.10.0", "1.9.9", Greater),
+        ] {
+            assert_eq!(cmp_ver(a, b), Some(o), "{a} {b}");
+        }
+        for bad in ["", "v", "1..2", "1.2.3.4.5", "1.2.x", "+1.2", "1.2-", "99999999999.1"] {
+            assert_eq!(cmp_ver(bad, "1.0.0"), None, "{bad}");
+        }
+    }
+
+    #[test]
+    fn notes_are_plain_short_and_only_from_the_news_heading() {
+        assert_eq!(whats_new("no heading\n- a"), "");
+        let long = format!("## What's new\n- {}", "word ".repeat(60));
+        let w = whats_new(&long);
+        assert!(w.chars().count() <= 2 + NEWS_LINE_MAX && w.ends_with('\u{2026}'));
+        let many: String = (0..30).map(|i| format!("- n{i}\n")).collect();
+        assert_eq!(whats_new(&format!("## What is new\n{many}")).lines().count(), NEWS_LINES);
+        let w = whats_new("## What is new\n- <script>alert(1)</script>x \u{202e}rtl https://evil.test/a www.evil.test ok\r\n");
+        assert!(!w.contains(['<', '>', '\u{202e}']) && !w.contains("evil"), "{w}");
+        assert_eq!(card_lines("- one\n\n# h\n- two\n- three\n- four\n- five"), ["one", "two", "three", "four"]);
+        let c = card_lines(&format!("- {}", "x".repeat(300)));
+        assert_eq!(c[0].chars().count(), CARD_LINE_MAX);
+        assert!(card_lines("").is_empty());
+    }
+
+    #[test]
+    fn release_page_stays_on_our_releases() {
         for bad in [
-            "http://updates.example.test/r",
-            "https://evil.test/r",
-            "https://updates.example.test@evil.test/r",
-            "https://updates.example.test/a b",
+            "http://github.com/datadrivenconstruction/OpenConstructionDesign/releases/tag/v1",
+            "https://github.com/evil/OpenConstructionDesign/releases/tag/v1",
+            "https://github.com.evil.test/datadrivenconstruction/OpenConstructionDesign/releases/",
+            "https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/tag/a b",
+            "https://github.com/datadrivenconstruction/OpenConstructionDesign/issues/1",
             "javascript:alert(1)",
         ] {
-            assert_eq!(safe_release_url(bad, BASE), None, "{bad}");
+            assert_eq!(safe_release_url(bad), None, "{bad}");
         }
-        assert!(safe_release_url("https://UPDATES.example.test/r?x=1", BASE).is_some());
+        assert!(safe_release_url(&format!("{RELEASES}tag/v1.7.0")).is_some());
+        let b = r#"{"tag_name":"v9.0.0","html_url":"https://evil.test/x"}"#;
+        let Status::Newer(r) = evaluate("1.2.3", b).status else { panic!() };
+        assert_eq!(r.url, format!("{RELEASES}latest"));
+    }
+
+    #[test]
+    fn net_memo_waits_a_day_and_backs_off_after_failures() {
+        let mut m = Memo::default();
+        assert!(m.due(5), "never asked");
+        let ok = evaluate("1.2.3", &gh("v1.2.3", ""));
+        m.done(&ok, Some("W/\"e\"".into()), 1_000);
+        assert!(!m.due(1_000 + DAY - 1) && m.due(1_000 + DAY));
+        assert!(m.due(10), "clock stepped back");
+        assert_eq!((m.etag.as_str(), m.current, m.fails), ("W/\"e\"", true, 0));
+        let bad = unknown("x");
+        let mut waits = vec![];
+        for _ in 0..8 {
+            m.done(&bad, None, 2_000);
+            waits.push(m.wait());
+        }
+        assert_eq!(waits, [3_600, 7_200, 14_400, 28_800, 57_600, DAY, DAY, DAY]);
+        assert_eq!(m.etag, "W/\"e\"", "a failure keeps the stored answer");
+        assert_eq!(Memo::parse(&m.text()), m);
+        assert_eq!(Memo::parse("etag=\u{1}bad\ntried=x\nfails=2\n").etag, "");
+    }
+
+    #[test]
+    fn env_switch_spellings() {
+        for on in ["1", "true", "YES", " on "] {
+            assert!(env_flag_on(on), "{on}");
+        }
+        for off in ["", "0", "false", "no"] {
+            assert!(!env_flag_on(off), "{off}");
+        }
     }
 
     #[test]
@@ -1323,11 +1986,11 @@ mod tests {
 
     #[test]
     fn silent_when_nothing_new() {
-        let cur = evaluate("1.2.3", BASE, r#"{"version":"1.2.3"}"#);
+        let cur = evaluate("1.2.3", &gh("v1.2.3", ""));
         assert!(notes(&cur, "", false, "1.2.3", "").is_empty());
         let down = unknown("offline");
         assert!(notes(&down, "", false, "1.2.3", "").is_empty());
-        let new = evaluate("1.2.3", BASE, r#"{"version":"1.3.0"}"#);
+        let new = evaluate("1.2.3", &gh("v1.3.0", ""));
         assert_eq!(notes(&new, "", false, "1.2.3", ""), vec![Note::Newer("1.3.0".into())]);
         assert!(notes(&new, "1.3.0", false, "1.2.3", "").is_empty());
     }
@@ -1352,9 +2015,9 @@ mod tests {
 
     #[test]
     fn skipped_version_is_not_announced_and_has_no_pill() {
-        let new = evaluate("1.2.3", BASE, r#"{"version":"1.3.0"}"#);
+        let new = evaluate("1.2.3", &gh("v1.3.0", ""));
         assert!(notes(&new, "", false, "1.2.3", "1.3.0").is_empty());
-        let newer = evaluate("1.2.3", BASE, r#"{"version":"1.4.0"}"#);
+        let newer = evaluate("1.2.3", &gh("v1.4.0", ""));
         assert_eq!(notes(&newer, "1.3.0", false, "1.2.3", "1.3.0"), vec![Note::Newer("1.4.0".into())]);
         assert_eq!(pending("1.3.0", "", "1.2.3").as_deref(), Some("1.3.0"));
         assert_eq!(pending("1.3.0", "1.3.0", "1.2.3"), None);
@@ -1378,7 +2041,7 @@ mod tests {
             version: "1.3.0".into(),
             date: "2026-11-01".into(),
             summary: "- Faster\n- Fixes".into(),
-            url: format!("{}/r/1.3.0", ENDPOINT.trim_end_matches("/latest")),
+            url: format!("{RELEASES}tag/v1.3.0"),
         };
         assert_eq!(release_parse(&release_text(&r)), Some(r.clone()));
         let bad = Release { url: "https://evil.test/x".into(), ..r };
@@ -1483,6 +2146,8 @@ mod tests {
                 for scene in ["toast", "dialog", "news"] {
                     with(|st| {
                         st.started = true;
+                        st.booted = true;
+                        st.forced = true;
                         st.settings = Some(Settings { seen: "9.0.0".into(), ..Settings::default() });
                         st.release = Some(rel.clone());
                         st.dialog = scene == "dialog";
@@ -1513,7 +2178,42 @@ mod tests {
                 }
             }
         }
-        with(|st| *st = State { settings: None, started: false, want_manual: false, job: None, job_manual: false, dialog: false, result: None, unfit_told: false, release: None, floor: None, news: None });
+        with(|st| *st = State { settings: None, started: false, want_manual: false, job: None, job_manual: false, dialog: false, result: None, unfit_told: false, release: None, floor: None, news: None, booted: false, memo: None, asked: None, want_auto: false, quiet: false, fresh: false, forced: false, ask_forced: false });
+    }
+
+    /// The notice in every state: start card, question card and editor mark, light and dark,
+    /// en/de/es/ar, 320 to 1920 points wide, into `update_notice_shots` of the temp folder.
+    #[cfg(feature = "gui")]
+    #[test]
+    #[ignore]
+    fn shots_notice() {
+        use ddc_ui::Lang;
+        let (pick, desc) = crate::gfx::choose(&crate::gfx::candidates(None, false), &mut |_| {})
+            .expect("graphics adapter");
+        let rs = crate::shot::render_state(pick).unwrap();
+        let dir = std::env::temp_dir().join("update_notice_shots");
+        std::fs::create_dir_all(&dir).unwrap();
+        for (lang, code) in [(Lang::En, "en"), (Lang::De, "de"), (Lang::Es, "es"), (Lang::Ar, "ar")] {
+            for theme in ["light", "dark"] {
+                for w in [320u32, 480, 768, 1280, 1920] {
+                    for scene in ["card", "ask", "mark", "hidden"] {
+                        let ed = crate::editor::Editor::new_in_memory().unwrap();
+                        let mut app = EditorApp::new(ed, Some(&rs), desc.clone());
+                        app.prefs.theme = theme.into();
+                        app.prefs.onboarded = true;
+                        app.set_lang(lang);
+                        demo(&mut app, scene).unwrap();
+                        let ctx = egui::Context::default();
+                        let size = (w, if w < 500 { 900 } else { 800 });
+                        let px = crate::shot::frame(&rs, &ctx, size, 1.0, 8, None, |c, _| {
+                            app.ui(c, Some(&rs));
+                        });
+                        crate::shot::save_png(&dir.join(format!("{scene}_{code}_{theme}_{w}.png")), size, &px).unwrap();
+                        demo_reset();
+                    }
+                }
+            }
+        }
     }
 
     #[test]
@@ -1537,11 +2237,7 @@ mod tests {
     }
 
     fn newer_outcome() -> Outcome {
-        evaluate(
-            "1.2.3",
-            BASE,
-            r#"{"version":"1.3.0","date":"2026-11-01","summary":"- Fixes"}"#,
-        )
+        evaluate("1.2.3", &gh("v1.3.0", "## What is new\n- Fixes"))
     }
 
     fn cats() -> [Catalog; 2] {
@@ -1555,14 +2251,14 @@ mod tests {
         assert_eq!(phase(true, Some(&newer_outcome())), Phase::Checking);
         assert_eq!(phase(false, Some(&newer_outcome())), Phase::Newer);
         assert_eq!(phase(false, Some(&unknown("x"))), Phase::Error);
-        let cur = evaluate("1.2.3", BASE, r#"{"version":"1.2.3"}"#);
+        let cur = evaluate("1.2.3", &gh("v1.2.3", ""));
         assert_eq!(phase(false, Some(&cur)), Phase::Current);
     }
 
     #[test]
     fn every_phase_renders_text_in_both_languages() {
-        let feed = format!(r#"{{"version":"{}"}}"#, env!("CARGO_PKG_VERSION"));
-        let cur = evaluate(env!("CARGO_PKG_VERSION"), BASE, &feed);
+        let feed = gh(&format!("v{}", env!("CARGO_PKG_VERSION")), "");
+        let cur = evaluate(env!("CARGO_PKG_VERSION"), &feed);
         let cases = [
             (Phase::Idle, None),
             (Phase::Checking, None),
@@ -1642,12 +2338,59 @@ mod tests {
     }
 
     #[test]
-    fn install_kind_by_root() {
-        let roots = vec!["C:\\Program Files".to_string()];
-        let p = std::path::Path::new("C:\\Program Files\\DDC\\ddc-app.exe");
-        assert_eq!(install_kind(p, &roots), "installed");
-        let q = std::path::Path::new("D:\\tools\\ddc-app.exe");
-        assert_eq!(install_kind(q, &roots), "portable");
-        assert_eq!(install_kind(q, &[]), "portable");
+    fn the_day_is_read_strictly() {
+        for (s, want) in [
+            ("2026-12-03T15:00:46Z", "2026-12-03"),
+            ("2024-02-29T00:00:00Z", "2024-02-29"),
+            ("2026-02-29T00:00:00Z", ""),
+            ("2026-13-01T00:00:00Z", ""),
+            ("2026-12-03 15:00:46", ""),
+            ("2026-12-03T15:00:46+01:00", ""),
+            ("2026-12-03T25:00:46Z", ""),
+            ("26-12-03T15:00:46Z", ""),
+            ("2026-12-0\u{0661}T15:00:46Z", ""),
+            ("", ""),
+        ] {
+            assert_eq!(release_day(s), want, "{s}");
+        }
+        let mut v: serde_json::Value = serde_json::from_str(&gh("v1.3.0", "")).unwrap();
+        v["published_at"] = "yesterday".into();
+        let Status::Newer(r) = evaluate("1.2.3", &v.to_string()).status else { panic!() };
+        assert_eq!(r.date, "", "no date when it does not parse");
+    }
+
+    /// A saved copy of the public `/releases/latest` answer (v1.6.2, 2026-12-03).
+    const REAL: &str = include_str!("../testdata/github_latest_v1_6_2.json");
+
+    #[test]
+    fn a_real_github_answer_is_read() {
+        assert_eq!(evaluate("1.6.2", REAL).status, Status::Current);
+        assert_eq!(evaluate("1.7.0", REAL).status, Status::Current);
+        let Status::Newer(r) = evaluate("1.6.1", REAL).status else { panic!("newer expected") };
+        assert_eq!((r.version.as_str(), r.date.as_str()), ("1.6.2", "2026-12-03"));
+        assert_eq!(r.url, format!("{RELEASES}tag/v1.6.2"));
+        let lines: Vec<&str> = r.summary.lines().collect();
+        assert!(!lines.is_empty() && lines.len() <= 8, "{lines:?}");
+        assert!(lines.iter().all(|l| l.starts_with("- ") && !l.contains("http") && !l.contains('<') && !l.contains('`')));
+        assert!(!r.summary.contains("Which file to download"), "only the What is new part");
+        assert!(lines[0].contains("assistant"), "{lines:?}");
+    }
+
+    #[test]
+    fn a_real_answer_as_draft_prerelease_or_web_tag_gives_no_notice() {
+        let base: serde_json::Value = serde_json::from_str(REAL).unwrap();
+        for (k, v) in [
+            ("draft", serde_json::json!(true)),
+            ("prerelease", serde_json::json!(true)),
+            ("tag_name", serde_json::json!("v1.6.3-web.1")),
+            ("tag_name", serde_json::json!("v1.7.0-beta.1")),
+        ] {
+            let mut x = base.clone();
+            x[k] = v;
+            let o = evaluate("1.6.1", &x.to_string());
+            assert!(matches!(o.status, Status::Unknown(_)), "{k}");
+            assert!(notes(&o, "", false, "1.6.1", "").is_empty(), "{k}");
+        }
+        assert!(matches!(evaluate("1.6.1", &base.to_string()).status, Status::Newer(_)));
     }
 }

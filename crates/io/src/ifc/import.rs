@@ -15,6 +15,7 @@ mod matdef;
 mod mep_links;
 mod project;
 mod props;
+mod segments;
 mod source;
 mod elem_types;
 mod stairs;
@@ -173,6 +174,8 @@ pub struct PLevel {
 pub struct PType {
     pub name: String,
     pub layers: Vec<(String, f64)>,
+    /// Function of each layer stated by the file (IfcMaterialLayer Category, IsVentilated), by position.
+    pub roles: Vec<Option<ddc_model::LayerFn>>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -1378,6 +1381,7 @@ pub fn plan(f: &StepFile) -> Result<Plan, ImportError> {
     let mut material: HashMap<u32, u32> = HashMap::new();
     let mut typed: HashMap<u32, u32> = HashMap::new();
     let mut aggregated: HashMap<u32, u32> = HashMap::new();
+    let mut grouped: HashMap<u32, u32> = HashMap::new();
     let mut props: HashMap<u32, Vec<u32>> = HashMap::new();
     let mut classif: HashMap<u32, Vec<u32>> = HashMap::new();
     let mut bounds: Vec<(Option<u32>, Option<u32>)> = vec![];
@@ -1422,6 +1426,13 @@ pub fn plan(f: &StepFile) -> Result<Plan, ImportError> {
                 };
                 for x in many {
                     props.entry(x).or_default().extend(qs.iter().copied());
+                }
+            }
+            "IFCRELASSIGNSTOGROUP" => {
+                if let Some(g) = Rd::at(e, 6).as_ref() {
+                    for x in many {
+                        grouped.insert(x, g);
+                    }
                 }
             }
             "IFCRELDEFINESBYTYPE" => {
@@ -2057,6 +2068,39 @@ pub fn plan(f: &StepFile) -> Result<Plan, ImportError> {
         }
     }
 
+    // network segments of other tools: native runs in the system they are grouped under
+    for (id, ty) in f.iter() {
+        if done.contains(&id) || !ty.ends_with("SEGMENT") {
+            continue;
+        }
+        let Some(e) = f.get(id) else { continue };
+        let Some(domain) = segments::domain_of(ty, e) else { continue };
+        let (name, predefined) = grouped
+            .get(&id)
+            .and_then(|g| f.get(*g))
+            .map(|g| {
+                let n = Rd::arg(g, 2).as_str().unwrap_or_default().trim().to_string();
+                let p = Rd::arg(g, 6).as_enum().unwrap_or_default().to_string();
+                (n, p)
+            })
+            .unwrap_or_default();
+        let kind = segments::kind_of(domain, &predefined, &name);
+        let name = if name.is_empty() { format!("{} (imported)", kind.name()) } else { name };
+        let st = storey_of(id);
+        match segments::read(&mut rd, e, domain, &name, kind, |z| level_for(&mut pl, st, z)) {
+            Ok(m) => {
+                let n = pl.meps.len();
+                pl.meps.push(m);
+                run_ent.insert(id, n);
+                link(&mut pl, "mep_run", n, id, guid_of(id));
+                done.insert(id);
+            }
+            Err(why) => {
+                why_native.insert(id, why);
+            }
+        }
+    }
+
     stairs::read(
         &mut rd,
         &mut pl,
@@ -2462,6 +2506,7 @@ fn layer_set(
     };
     let se = rd.ent(set, &["IFCMATERIALLAYERSET"])?;
     let mut layers = vec![];
+    let mut roles = vec![];
     for l in Rd::refs(se, 0) {
         let le = rd.ent(l, &["IFCMATERIALLAYER"])?;
         let t = Rd::arg(le, 1).as_f64().ok_or("bad layer")? * rd.scale;
@@ -2479,14 +2524,44 @@ fn layer_set(
             .filter(|s| !s.is_empty())
             .unwrap_or("Material");
         layers.push((name.to_string(), t));
+        roles.push(layer_role(le));
     }
     if layers.is_empty() {
         return Err("zero thickness");
     }
-    Ok((set, sense_neg0, off, layers))
+    Ok((set, sense_neg0, off, layers, roles))
 }
 
-type LayerSet = (u32, bool, Option<f64>, Vec<(String, f64)>);
+type LayerSet = (u32, bool, Option<f64>, Vec<(String, f64)>, Vec<Option<ddc_model::LayerFn>>);
+
+/// Function of a layer the file states: IFC4 Category (then Name), else IsVentilated as air.
+fn layer_role(le: &Entity) -> Option<ddc_model::LayerFn> {
+    use ddc_model::LayerFn;
+    for i in [5usize, 3] {
+        let Some(t) = Rd::arg(le, i).as_str().map(|t| t.trim().to_lowercase()) else { continue };
+        if t.is_empty() {
+            continue;
+        }
+        if let Some(r) = LayerFn::parse(&t) {
+            return Some(r);
+        }
+        let has = |k: &[&str]| k.iter().any(|k| t.contains(k));
+        if has(&["insul", "thermal", "daemm"]) {
+            return Some(LayerFn::Insulation);
+        } else if has(&["struct", "core", "bearing", "load"]) {
+            return Some(LayerFn::Structure);
+        } else if has(&["membrane", "vapo", "barrier"]) {
+            return Some(LayerFn::Membrane);
+        } else if has(&["substrate", "backing"]) {
+            return Some(LayerFn::Substrate);
+        } else if has(&["air", "cavity", "ventil"]) {
+            return Some(LayerFn::Air);
+        } else if has(&["finish", "plaster", "cladding"]) {
+            return Some(LayerFn::Finish1);
+        }
+    }
+    matches!(Rd::arg(le, 2).as_enum(), Some("T")).then_some(LayerFn::Air)
+}
 
 /// Storey of a product: its spatial container, else the nearest storey at or below `z`,
 /// else the first storey, else a new "Level 1".
@@ -2927,10 +3002,11 @@ fn wall(
     let base_offset = snap(zmin - pl.levels[level].elevation);
 
     let (wt, offset0) = match layer_set(rd, ctx.material, ctx.typed, id) {
-        Ok((set, sense_neg0, off, mut layers)) => {
+        Ok((set, sense_neg0, off, mut layers, mut roles)) => {
             let se = f.get(set).ok_or("missing entity")?;
             if sense_neg0 {
                 layers.reverse();
+                roles.reverse();
             }
             let total: f64 = layers.iter().map(|l| l.1).sum();
             // The layer offset runs along the frame's local Y; when that is the right-hand
@@ -2941,6 +3017,7 @@ fn wall(
             let sense_neg = sense_neg0 ^ flip;
             if flip {
                 layers.reverse();
+                roles.reverse();
             }
             let offset0 = off
                 .map(|o| if sense_neg0 { o - total } else { o })
@@ -2959,7 +3036,7 @@ fn wall(
                     } else {
                         base
                     };
-                    pl.types.push(PType { name, layers });
+                    pl.types.push(PType { name, layers, roles });
                     type_ix.insert(key, pl.types.len() - 1);
                     pl.types.len() - 1
                 }
@@ -2992,7 +3069,7 @@ fn wall(
             {
                 Some(t) => t,
                 None => {
-                    pl.types.push(PType { name, layers });
+                    pl.types.push(PType { name, layers, roles: vec![] });
                     pl.types.len() - 1
                 }
             };
@@ -3055,7 +3132,7 @@ fn slab_type_of(
     what: &str,
 ) -> usize {
     let (set, layers) = match layer_set(rd, ctx.material, ctx.typed, id) {
-        Ok((set, neg, _, mut layers)) => {
+        Ok((set, neg, _, mut layers, _)) => {
             // positive sense: the first layer is at the reference (bottom) side
             if !neg {
                 layers.reverse();
@@ -3089,7 +3166,7 @@ fn slab_type_of(
     {
         Some(t) => t,
         None => {
-            pl.slab_types.push(PType { name, layers });
+            pl.slab_types.push(PType { name, layers, roles: vec![] });
             pl.slab_types.len() - 1
         }
     };
@@ -4502,6 +4579,9 @@ mod tests_storey;
 
 #[cfg(test)]
 mod tests_children;
+
+#[cfg(test)]
+mod tests_foreign_mep;
 
 #[cfg(test)]
 pub(crate) mod tests {
