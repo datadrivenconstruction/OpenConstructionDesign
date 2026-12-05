@@ -818,6 +818,35 @@ mod tests {
     }
 
     #[test]
+    fn a_level_or_type_name_differing_only_by_case_is_refused_with_the_taken_name() {
+        let mut m = Model::open(":memory:").unwrap();
+        let l1 = m.add_level("Storey A", 0.0).unwrap();
+        // imports may bring such names: the check is on the names people and the AI give
+        let e = m.refuse_taken_level_or_type("level", "storey a ", 0).unwrap_err().to_string();
+        assert_eq!(e, "a level named 'Storey A' already exists (names differ only by case); use it or pick another name");
+        let l2 = m.add_level("Storey B", 3.0).unwrap();
+        let e = m.update_level(l2, "STOREY A", 3.0).unwrap_err().to_string();
+        assert!(e.contains("'Storey A'") && e.contains("differ only by case"), "{e}");
+        m.update_level(l1, "STOREY A", 0.0).unwrap();
+
+        let rc = TypeRef::new(TypeKind::Slab, m.add_slab_type("RC slab 220", &ls(&[("Concrete", 0.22)])).unwrap());
+        let other = TypeRef::new(TypeKind::Slab, m.add_slab_type("RC slab 250", &ls(&[("Concrete", 0.25)])).unwrap());
+        let e = m.rename_type(other, "rc slab 220").unwrap_err().to_string();
+        assert_eq!(e, "a type named 'RC slab 220' already exists (names differ only by case); use it or pick another name");
+        let e = m.duplicate_type_ref(rc, "Rc Slab 220").unwrap_err().to_string();
+        assert!(e.contains("differ only by case"), "{e}");
+        m.rename_type(rc, "RC Slab 220").unwrap();
+        let e = m.refuse_taken_level_or_type("slab_type", " rc SLAB 220", 0).unwrap_err().to_string();
+        assert!(e.contains("'RC Slab 220'"), "{e}");
+
+        m.add_wall_type("Brick 250", &ls(&[("Brick", 0.25)])).unwrap();
+        let w2 = m.add_wall_type("Brick 380", &ls(&[("Brick", 0.38)])).unwrap();
+        let e = m.rename_wall_type(w2, "brick 250").unwrap_err().to_string();
+        assert!(e.contains("wall type named 'Brick 250'") && e.contains("differ only by case"), "{e}");
+        m.rename_wall_type(w2, "BRICK 380").unwrap();
+    }
+
+    #[test]
     fn duplicate_member_and_wall_type() {
         let mut m = Model::open(":memory:").unwrap();
         let w = m.add_wall_type("Wall-test", &ls(&[("Brick", 0.25)])).unwrap();
