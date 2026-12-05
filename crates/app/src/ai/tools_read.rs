@@ -585,8 +585,15 @@ fn cost_estimate(c: &mut Core, wanted: &std::collections::HashSet<(&'static str,
     }
     o.put("layers", &json!(layers.len()));
     o.put("priced_layers", &json!(est.lines.len()));
-    o.list_capped("without_rate", &missing, COST_MATERIALS);
-    o.list_capped("by_material", &priced, COST_MATERIALS);
+    let room = o.left() / 3;
+    let (shown, rest) = missing.split_at(missing.len().min(COST_MATERIALS));
+    if o.list_capped("without_rate", shown, room) < shown.len() || !rest.is_empty() {
+        o.put("without_rate_total", &json!(missing.len()));
+    }
+    let (shown, rest) = priced.split_at(priced.len().min(COST_MATERIALS));
+    if o.list_capped("by_material", shown, room) < shown.len() || !rest.is_empty() {
+        o.put("by_material_total", &json!(priced.len()));
+    }
     o.put("note", &json!("an offline estimate of layer quantities times material rates, as the estimate export writes it; the ERP stays the source of prices"));
     Ok(o.finish().into())
 }

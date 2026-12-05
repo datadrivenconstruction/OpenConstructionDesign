@@ -170,7 +170,7 @@ fn edits_kept(edited: &[String]) -> J {
         "count": edited.len(),
         "by_category": by,
         "elements": edited.iter().take(EDITS_NAMED).collect::<Vec<_>>(),
-        "note": "elements changed since the last Apply stay as they are, but for a run kept_hand_edits names as replaced. Elements it adds (a new storey, its doors) get the generator's defaults, not these edits: tell the person, and offer to make the same change on the new elements with modify",
+        "note": "new elements (a new storey, its doors) get the generator's defaults, not these edits: offer to repeat with modify",
     })
 }
 
