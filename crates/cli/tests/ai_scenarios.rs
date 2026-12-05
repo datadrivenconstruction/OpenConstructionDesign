@@ -410,3 +410,29 @@ fn a_scene_family_that_is_missing_points_to_a_tool_that_exists() {
     let t = text(&v);
     assert!(t.contains("family_find") && !t.contains("find_families"), "{v}");
 }
+
+#[test]
+fn towers_of_3_30_and_100_storeys_are_one_call_each_from_a_typical_floor_series() {
+    let d = std::env::temp_dir().join(format!("ddc-scen-{}-tower", std::process::id()));
+    let _ = std::fs::remove_dir_all(&d);
+    std::fs::create_dir_all(&d).unwrap();
+    for (n, budget) in [(3_i64, 20.0), (30, 40.0), (100, 120.0)] {
+        let typical: Vec<Value> = (0..4)
+            .map(|i| json!({"level": "Level {n}", "use": "living", "polygon": rect(f64::from(i) * 5.0, 0.0, 5.0, 8.0),
+                "doors": [{"edge": 0}], "windows": [{"edge": 2}]}))
+            .collect();
+        let args = json!({"title": "Tower", "levels": [{"name": "Ground", "elevation": 0, "height": 4.2},
+                {"name": "Level {n}", "elevation": 4.2, "height": 3.6, "count": n - 1}],
+            "rooms": typical, "slabs": [{"level": "Level {n}", "polygon": rect(0.0, 0.0, 20.0, 8.0)}]});
+        let t = Instant::now();
+        let (v, saved) = call(&d, &format!("tower{n}"), "author_scene", args, None);
+        let took = t.elapsed().as_secs_f64();
+        let saved = saved.unwrap_or_else(|| panic!("{n}: {v}"));
+        let p = saved.to_string_lossy().into_owned();
+        let (s, _) = ddc(&["tool", "model_summary", "{}", "--project", &p]);
+        let levels = s["result"]["levels"].as_array().map_or(0, Vec::len) as i64;
+        eprintln!("TOWER n={n} levels={levels} took={took:.2}s");
+        assert_eq!(levels, n, "{s}");
+        assert!(took < budget, "{n} storeys took {took:.2} s");
+    }
+}

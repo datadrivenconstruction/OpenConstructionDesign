@@ -839,7 +839,7 @@ fn place_rooms() -> Schema {
     ])
 }
 
-const AUTHOR_SCENE_HELP: &str = "Plan: a whole building or a part of it in one call, one undo step. Levels match by name: an existing one merges (mode replace clears it first), a new one needs elevation. Items name their level; default the only level given. Room outlines are wall axes; neighbours share one wall. A door or window sits on room edge i (point i to i+1), offset its centre from point i (default the middle). The whole call is checked first: every problem comes back with its path and nothing is written.";
+const AUTHOR_SCENE_HELP: &str = "Plan: a building or part, one undo step. Levels match by name (existing merges; mode replace clears it); new needs elevation, takes over an empty level there. Series: name with {n}, count, number (first n), height (step); items naming it go on each. Items name a level, default the only one. Room outlines are wall axes; neighbours share a wall. Door/window on room edge i, centre offset from point i (default middle). Checked first; on a problem nothing is written.";
 
 fn author_scene() -> Schema {
     let lv = || opt(str_max(80));
@@ -868,6 +868,8 @@ fn author_scene() -> Schema {
                     ("elevation", opt(num())),
                     ("height", opt(desc("Storey height m", num()))),
                     ("mode", opt(desc("merge, replace", str_max(20)))),
+                    ("count", opt(num())),
+                    ("number", opt(num())),
                 ]),
                 16,
             )),

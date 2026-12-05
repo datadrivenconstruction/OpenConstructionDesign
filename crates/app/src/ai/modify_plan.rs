@@ -973,26 +973,18 @@ fn compile_scene(
     s: &super::scene_cmd::Scene,
     out: &mut Vec<ModelStep>,
 ) -> Result<(), PlanError> {
-    let mut ids = vec![];
     for (name, elevation) in &s.new_levels {
-        // a fresh project's one empty level at that height becomes the first level of the scene
-        let lone = levels(&cx.ed.model)?;
-        let reuse = ids.is_empty()
-            && matches!(lone.as_slice(), [l] if l.1 != *name
-                && (l.2 - elevation).abs() < 1e-6
-                && super::scene_cmd::level_is_empty(&cx.ed.model, l.0));
-        if reuse {
-            let id = lone[0].0;
-            step(cx, ToolStep::EditLevel { id, name: name.clone(), elevation: *elevation }, out)?;
-        } else {
-            step(cx, ToolStep::AddLevel { name: name.clone(), elevation: *elevation }, out)?;
+        // an empty level at that height (a fresh project's first one) is renamed, not doubled
+        match super::scene_cmd::taken_over(&cx.ed.model, *elevation)? {
+            Some(id) => step(cx, ToolStep::EditLevel { id, name: name.clone(), elevation: *elevation }, out)?,
+            None => step(cx, ToolStep::AddLevel { name: name.clone(), elevation: *elevation }, out)?,
         }
-        let id = levels(&cx.ed.model)?
-            .into_iter()
-            .find(|l| &l.1 == name)
-            .map(|l| l.0)
-            .ok_or_else(|| PlanError(format!("level {name} was not made")))?;
-        ids.push(id);
+    }
+    // one read of the levels after all of them are made, not one per level
+    let made: std::collections::HashMap<String, i64> = levels(&cx.ed.model)?.into_iter().map(|l| (l.1, l.0)).collect();
+    let mut ids = vec![];
+    for (name, _) in &s.new_levels {
+        ids.push(*made.get(name).ok_or_else(|| PlanError(format!("level {name} was not made")))?);
     }
     let mut keys = vec![];
     for lv in &s.replace {
