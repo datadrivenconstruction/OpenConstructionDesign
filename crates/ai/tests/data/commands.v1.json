@@ -13577,9 +13577,16 @@
             "type": "number"
           },
           "level": {
-            "description": "level:ID or the exact level name",
-            "maxLength": 80,
-            "type": "string"
+            "description": "Level id (2 or level:2) or the exact level name",
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "maxLength": 80,
+                "type": "string"
+              }
+            ]
           },
           "name": {
             "description": "New name; default unchanged",
@@ -13699,10 +13706,10 @@
           }
         ]
       },
-      "summary": "Plan: rename a level or move it to a new elevation in metres.",
+      "summary": "Plan: rename a level or move it to a new elevation in metres; wall tops bound to it follow.",
       "surface": "all",
       "text": "api.cmd.edit_level",
-      "version": 1
+      "version": 2
     },
     {
       "destructive": true,
@@ -13711,9 +13718,16 @@
         "additionalProperties": false,
         "properties": {
           "level": {
-            "description": "level:ID or the exact level name",
-            "maxLength": 80,
-            "type": "string"
+            "description": "Level id (2 or level:2) or the exact level name",
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "maxLength": 80,
+                "type": "string"
+              }
+            ]
           },
           "title": {
             "description": "Item title, shown to the person",
@@ -13831,7 +13845,7 @@
       "summary": "Plan: delete a level; the last level is refused.",
       "surface": "all",
       "text": "api.cmd.delete_level",
-      "version": 1
+      "version": 2
     },
     {
       "destructive": true,
@@ -14508,9 +14522,16 @@
             "type": "string"
           },
           "level": {
-            "description": "level:ID or the exact level name",
-            "maxLength": 80,
-            "type": "string"
+            "description": "Level id (2 or level:2) or the exact level name",
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "maxLength": 80,
+                "type": "string"
+              }
+            ]
           },
           "name": {
             "description": "Name of every room; default the room word and its number",
@@ -14633,7 +14654,7 @@
       "summary": "Plan: a room in every closed wall region of a level that has no room yet; numbers continue the level's sequence; kind sets the room kind. None free: no_effect.",
       "surface": "all",
       "text": "api.cmd.place_rooms",
-      "version": 2
+      "version": 3
     },
     {
       "destructive": false,
@@ -14687,9 +14708,16 @@
             "type": "number"
           },
           "level": {
-            "description": "level:ID or the exact level name",
-            "maxLength": 80,
-            "type": "string"
+            "description": "Level id (2 or level:2) or the exact level name",
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "maxLength": 80,
+                "type": "string"
+              }
+            ]
           },
           "name": {
             "description": "Room name; default the room word and its number",
@@ -14879,7 +14907,7 @@
       "summary": "Plan: one whole room as one undo step: boundary walls joined at the corners (an edge an existing wall of the level already covers reuses that wall), the floor slab, the room and its doors and windows from presets, centred on their edge unless offset is given and kept clear of the corners. Give polygon or rect.",
       "surface": "all",
       "text": "api.cmd.create_room",
-      "version": 1
+      "version": 2
     },
     {
       "destructive": false,
@@ -14888,9 +14916,16 @@
         "additionalProperties": false,
         "properties": {
           "level": {
-            "description": "level:ID or the exact level name",
-            "maxLength": 80,
-            "type": "string"
+            "description": "Level id (2 or level:2) or the exact level name",
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "maxLength": 80,
+                "type": "string"
+              }
+            ]
           },
           "title": {
             "description": "Item title, shown to the person",
@@ -15008,7 +15043,7 @@
       "summary": "Plan: a concrete pad footing 1.2 x 1.2 x 0.5 m under every column of a level that has none. None free: no_effect.",
       "surface": "all",
       "text": "api.cmd.place_footings",
-      "version": 1
+      "version": 2
     },
     {
       "destructive": true,
