@@ -965,10 +965,10 @@ fn same_attached(db: &Connection) -> Result<bool, Error> {
     Ok(true)
 }
 
-/// Journal, derived tables and quantities, caches, service tables.
+/// Journal, derived tables and quantities, caches, service tables (gid_gen: id generations).
 fn skipped(t: &str) -> bool {
     // value_src: the Apply records it after the writes the card showed
-    matches!(t, "op" | "mesh_proto" | "mesh_geo" | "comp_thumb" | "value_src")
+    matches!(t, "op" | "mesh_proto" | "mesh_geo" | "comp_thumb" | "value_src" | "gid_gen")
         || DERIVED.contains(&t)
         || t.ends_with("_qty")
         || t.starts_with("ai_")
