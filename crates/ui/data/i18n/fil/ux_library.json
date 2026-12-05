@@ -1,0 +1,21 @@
+{
+ "ux_library.from_file": "I-load mula sa file…",
+ "ux_library.from_file_tip": "Buksan ang isang family file (.fam, .ddcf), suriin ito at idagdag sa Aking library",
+ "ux_library.from_file_off": "Walang library folder dito: nilo-load ang mga family file sa desktop app",
+ "ux_library.file_filter": "Mga family file",
+ "ux_library.file_title": "I-load ang isang family file",
+ "ux_library.preview": "Preview ng {file} — mga family: {n}",
+ "ux_library.add": "Idagdag sa Aking library",
+ "ux_library.add_tip": "Sine-save ang mga nasuring family sa iyong library folder; hindi nagbabago ang proyekto",
+ "ux_library.cancel": "Kanselahin",
+ "ux_library.cancel_tip": "Isara ang preview; walang idinadagdag",
+ "ux_library.added": "Naidagdag sa Aking library ({n}): {names}",
+ "ux_library.stepped_aside": "Itinago ang window ng library para tumama ang click sa plano; buksan itong muli gamit ang command ng library.",
+ "ux_library.err.read": "Hindi mabasa ang {file}: {why}. Walang naidagdag.",
+ "ux_library.err.too_big": "Lampas sa {mb} MB ang {file}, kaya hindi ito family file. Walang naidagdag.",
+ "ux_library.err.empty": "Walang family sa {file} (walang linyang nagsisimula sa “family”). Walang naidagdag.",
+ "ux_library.err.bad": "Hindi wastong family ang {file}: {why}. Walang naidagdag.",
+ "ux_library.err.exists": "May family na nang pangalang {name} sa Aking library. Palitan muna ang pangalan nito sa file. Walang naidagdag.",
+ "ux_library.err.write": "Hindi maisulat sa library folder: {why}. Walang naidagdag.",
+ "ux_library.ai_use_family": "Walang family na “{want}”; gamitin ang {label} mula sa library (family “{name}”)."
+}

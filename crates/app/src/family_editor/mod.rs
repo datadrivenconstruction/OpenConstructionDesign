@@ -10,7 +10,7 @@ pub mod ai_draft;
 mod canvas;
 pub mod catalog_import;
 mod chrome;
-mod load_set;
+pub(crate) mod load_set;
 mod overwrite;
 mod profile_sketch;
 mod tab_strip;

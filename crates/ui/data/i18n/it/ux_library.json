@@ -1,0 +1,21 @@
+{
+ "ux_library.from_file": "Carica da file…",
+ "ux_library.from_file_tip": "Apri un file di famiglia (.fam, .ddcf), verificalo e aggiungilo a La mia libreria",
+ "ux_library.from_file_off": "Qui non c’è una cartella della libreria: i file di famiglia si caricano nell’app desktop",
+ "ux_library.file_filter": "File di famiglia",
+ "ux_library.file_title": "Carica un file di famiglia",
+ "ux_library.preview": "Anteprima di {file} — famiglie: {n}",
+ "ux_library.add": "Aggiungi a La mia libreria",
+ "ux_library.add_tip": "Salva le famiglie verificate nella cartella della libreria; il progetto non cambia",
+ "ux_library.cancel": "Annulla",
+ "ux_library.cancel_tip": "Chiudi l’anteprima; non viene aggiunto nulla",
+ "ux_library.added": "Aggiunto a La mia libreria ({n}): {names}",
+ "ux_library.stepped_aside": "La finestra della libreria è nascosta così il clic arriva sulla pianta; riaprila con il comando della libreria.",
+ "ux_library.err.read": "Impossibile leggere {file}: {why}. Non è stato aggiunto nulla.",
+ "ux_library.err.too_big": "{file} supera {mb} MB, quindi non è un file di famiglia. Non è stato aggiunto nulla.",
+ "ux_library.err.empty": "{file} non contiene famiglie (nessuna riga inizia con «family»). Non è stato aggiunto nulla.",
+ "ux_library.err.bad": "{file} non è una famiglia valida: {why}. Non è stato aggiunto nulla.",
+ "ux_library.err.exists": "La mia libreria ha già una famiglia chiamata {name}. Rinominala prima nel file. Non è stato aggiunto nulla.",
+ "ux_library.err.write": "Impossibile scrivere nella cartella della libreria: {why}. Non è stato aggiunto nulla.",
+ "ux_library.ai_use_family": "La famiglia «{want}» non esiste; usa {label} dalla libreria (famiglia «{name}»)."
+}

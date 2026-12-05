@@ -234,3 +234,68 @@ fn an_exact_request_needs_no_model() {
     // a draft until Apply
     assert_eq!(ed.model.family_id("Desk").unwrap(), None);
 }
+
+/// A comp type of the plan as its text form gives it back: the family by name, no text.
+fn plan_type(ed: &mut Editor, family: &str) -> Result<(), String> {
+    use crate::ai::plan::{compile_one, CompileCx, NewType, PlanOp};
+    let op = PlanOp::NewType(NewType {
+        slot: 1,
+        cat: "comp".into(),
+        name: "Long".into(),
+        layers: vec![],
+        shape: None,
+        material: String::new(),
+        family: Some(family.into()),
+        values: vec![],
+        def: None,
+    });
+    let (mut slots, sets) = (Default::default(), crate::ai::sets::Sets::default());
+    let mut cx = CompileCx {
+        ed,
+        slots: &mut slots,
+        sets: &sets,
+        gens: &[],
+        rules: &[],
+        declared: Default::default(),
+        skips: vec![],
+    };
+    compile_one(&mut cx, &op).map(|_| ()).map_err(|e| e.0)
+}
+
+#[test]
+fn a_family_is_named_in_any_language_and_by_a_phrase() {
+    let all = known(&model(), None);
+    for q in ["kitchen counter", "Küchenzeile", "キッチンカウンター", "Plan de cuisine", "kitchen unit", "worktop"] {
+        match named(&all, q) {
+            Named::Is(k) => assert_eq!(k.fam.name, "Kitchen Counter", "{q}"),
+            other => panic!("{q}: {other:?}"),
+        }
+    }
+    assert!(matches!(named(&all, "kitchen block"), Named::Near(k) if k.fam.name == "Kitchen Counter"));
+    assert!(matches!(named(&all, "zqxwvk"), Named::Unknown));
+    assert!(matches!(named(&all, "  "), Named::Unknown));
+}
+
+#[test]
+fn a_plan_type_of_a_library_family_needs_no_family_text() {
+    for name in ["kitchen counter", "Küchenzeile"] {
+        let mut ed = editor();
+        assert_eq!(ed.model.family_id("Kitchen Counter").unwrap(), None);
+        plan_type(&mut ed, name).unwrap_or_else(|e| panic!("{name}: {e}"));
+        let fam = ed.model.family_id("Kitchen Counter").unwrap().expect("loaded from the library");
+        assert!(ed.model.comp_type_id(fam, "Long").unwrap().is_some(), "{name}: the new type");
+    }
+}
+
+#[test]
+fn a_near_family_name_is_refused_with_the_family_to_use() {
+    // the plan card reads this form and says it in the interface language
+    let e = plan_type(&mut editor(), "kitchen block").unwrap_err();
+    assert_eq!(e, "no family kitchen block; closest in the library: Kitchen Counter");
+    let all = known(&model(), None);
+    let Named::Near(k) = named(&all, "kitchen block") else { panic!("near") };
+    let said = use_instead("kitchen block", k);
+    assert!(said.contains("Kitchen Counter") && !said.contains("ux_library."), "{said}");
+    let e = plan_type(&mut editor(), "zqxwvk").unwrap_err();
+    assert!(e.contains("no family"), "{e}");
+}

@@ -1,0 +1,21 @@
+{
+ "ux_library.from_file": "تحميل من ملف…",
+ "ux_library.from_file_tip": "افتح ملف عائلة (.fam، .ddcf) وافحصه وأضفه إلى مكتبتي",
+ "ux_library.from_file_off": "لا يوجد مجلد مكتبة هنا: تُحمَّل ملفات العائلات في تطبيق سطح المكتب",
+ "ux_library.file_filter": "ملفات العائلات",
+ "ux_library.file_title": "تحميل ملف عائلة",
+ "ux_library.preview": "معاينة {file} — العائلات: {n}",
+ "ux_library.add": "إضافة إلى مكتبتي",
+ "ux_library.add_tip": "يحفظ العائلات المفحوصة في مجلد مكتبتك؛ لا يتغير المشروع",
+ "ux_library.cancel": "إلغاء",
+ "ux_library.cancel_tip": "إغلاق المعاينة؛ لا يُضاف شيء",
+ "ux_library.added": "أُضيف إلى مكتبتي ({n}): {names}",
+ "ux_library.stepped_aside": "أُخفيت نافذة المكتبة لتقع النقرة على المخطط؛ افتحها مجددًا بأمر المكتبة.",
+ "ux_library.err.read": "تعذّرت قراءة {file}: {why}. لم يُضف شيء.",
+ "ux_library.err.too_big": "حجم {file} أكبر من {mb} ميغابايت، لذا ليس ملف عائلة. لم يُضف شيء.",
+ "ux_library.err.empty": "لا يحتوي {file} على أي عائلة (لا يوجد سطر يبدأ بـ “family”). لم يُضف شيء.",
+ "ux_library.err.bad": "{file} ليس عائلة صالحة: {why}. لم يُضف شيء.",
+ "ux_library.err.exists": "تحتوي مكتبتي بالفعل على عائلة باسم {name}. غيّر اسمها في الملف أولًا. لم يُضف شيء.",
+ "ux_library.err.write": "تتعذّر الكتابة في مجلد المكتبة: {why}. لم يُضف شيء.",
+ "ux_library.ai_use_family": "لا توجد عائلة “{want}”؛ استخدم {label} من المكتبة (العائلة “{name}”)."
+}

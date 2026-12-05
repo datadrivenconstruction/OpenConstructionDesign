@@ -1,0 +1,21 @@
+{
+ "ux_library.from_file": "Cargar desde archivo…",
+ "ux_library.from_file_tip": "Abrir un archivo de familia (.fam, .ddcf), comprobarlo y añadirlo a Mi biblioteca",
+ "ux_library.from_file_off": "Aquí no hay carpeta de biblioteca: los archivos de familia se cargan en la aplicación de escritorio",
+ "ux_library.file_filter": "Archivos de familia",
+ "ux_library.file_title": "Cargar un archivo de familia",
+ "ux_library.preview": "Vista previa de {file} — familias: {n}",
+ "ux_library.add": "Añadir a Mi biblioteca",
+ "ux_library.add_tip": "Guarda las familias comprobadas en su carpeta de biblioteca; el proyecto no cambia",
+ "ux_library.cancel": "Cancelar",
+ "ux_library.cancel_tip": "Cerrar la vista previa; no se añade nada",
+ "ux_library.added": "Añadido a Mi biblioteca ({n}): {names}",
+ "ux_library.stepped_aside": "La ventana de la biblioteca se ha ocultado para que el clic llegue al plano; vuelva a abrirla con el comando de biblioteca.",
+ "ux_library.err.read": "No se puede leer {file}: {why}. No se ha añadido nada.",
+ "ux_library.err.too_big": "{file} supera los {mb} MB, así que no es un archivo de familia. No se ha añadido nada.",
+ "ux_library.err.empty": "{file} no contiene ninguna familia (ninguna línea empieza por «family»). No se ha añadido nada.",
+ "ux_library.err.bad": "{file} no es una familia válida: {why}. No se ha añadido nada.",
+ "ux_library.err.exists": "Mi biblioteca ya tiene una familia llamada {name}. Cámbiele antes el nombre en el archivo. No se ha añadido nada.",
+ "ux_library.err.write": "No se puede escribir en la carpeta de biblioteca: {why}. No se ha añadido nada.",
+ "ux_library.ai_use_family": "No existe la familia «{want}»; use {label} de la biblioteca (familia «{name}»)."
+}

@@ -1,0 +1,21 @@
+{
+ "ux_library.from_file": "ファイルから読み込む…",
+ "ux_library.from_file_tip": "ファミリファイル（.fam、.ddcf）を開いて検証し、マイライブラリに追加します",
+ "ux_library.from_file_off": "ここにはライブラリフォルダーがありません。ファミリファイルはデスクトップアプリで読み込めます",
+ "ux_library.file_filter": "ファミリファイル",
+ "ux_library.file_title": "ファミリファイルを読み込む",
+ "ux_library.preview": "{file} のプレビュー — ファミリ数: {n}",
+ "ux_library.add": "マイライブラリに追加",
+ "ux_library.add_tip": "検証済みのファミリをライブラリフォルダーに保存します。プロジェクトは変更されません",
+ "ux_library.cancel": "キャンセル",
+ "ux_library.cancel_tip": "プレビューを閉じます。何も追加されません",
+ "ux_library.added": "マイライブラリに追加しました（{n}）: {names}",
+ "ux_library.stepped_aside": "クリックが図面に届くよう、ライブラリウィンドウを非表示にしました。ライブラリコマンドで再び開けます。",
+ "ux_library.err.read": "{file} を読み込めません: {why}。何も追加されていません。",
+ "ux_library.err.too_big": "{file} は {mb} MB を超えているため、ファミリファイルではありません。何も追加されていません。",
+ "ux_library.err.empty": "{file} にはファミリがありません（「family」で始まる行がありません）。何も追加されていません。",
+ "ux_library.err.bad": "{file} は有効なファミリではありません: {why}。何も追加されていません。",
+ "ux_library.err.exists": "マイライブラリには既に {name} という名前のファミリがあります。先にファイル内で名前を変更してください。何も追加されていません。",
+ "ux_library.err.write": "ライブラリフォルダーに書き込めません: {why}。何も追加されていません。",
+ "ux_library.ai_use_family": "ファミリ「{want}」はありません。ライブラリの {label}（ファミリ「{name}」）を使用してください。"
+}
