@@ -532,7 +532,7 @@ fn generic_props(
         if is_depth(kind, &p.key) {
             continue;
         }
-        if super::uparams::is_param(&p.key) && super::uparams::held(db, kind, id, p)? {
+        if super::uparams::is_param(db, &p.key)? && super::uparams::held(db, kind, id, p)? {
             continue;
         }
         out.push((p.key.clone(), sql_value(&p.value), p.unit.clone()));
@@ -581,7 +581,10 @@ fn write_params(
 ) -> Result<(), Error> {
     // the file's depth is taken as it is: a depth is the run's mark, not a hand edit to merge
     write_depth(db, snaps, kind, id, props)?;
-    for p in props.iter().filter(|p| super::uparams::is_param(&p.key)) {
+    for p in props {
+        if !super::uparams::is_param(db, &p.key)? {
+            continue;
+        }
         // false: not held as a parameter value; merged as a generic property (`generic_props`)
         super::uparams::merge(db, snaps, merge, guid, kind, id, p)?;
     }
