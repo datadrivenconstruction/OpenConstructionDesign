@@ -118,7 +118,7 @@
  },
  {
   "id": "ctx.roof.sketch",
-  "icon": "floor-sketch",
+  "icon": "roof-footprint",
   "mnemonic": null,
   "shortcuts": [],
   "tab": null,
@@ -134,7 +134,7 @@
  },
  {
   "id": "ctx.roof.attach_walls",
-  "icon": "wall-attach",
+  "icon": "roof-walls",
   "mnemonic": null,
   "shortcuts": [],
   "tab": null,

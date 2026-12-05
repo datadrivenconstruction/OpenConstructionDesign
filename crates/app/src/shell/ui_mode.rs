@@ -574,7 +574,8 @@ impl EditorApp {
     /// the canvas less the rail or the dock; fades in and out.
     fn context_bar(&mut self, ctx: &egui::Context, area: Rect, fire: &mut Vec<String>) {
         let th = self.sh.theme.clone();
-        let now = self.sh.ribbon.context.clone().filter(|_| !self.ed.selection.is_empty());
+        // a sketch (a roof's footprint) owns the canvas and its hint corner until it ends
+        let now = self.sh.ribbon.context.clone().filter(|_| !self.ed.selection.is_empty() && self.ed.sketch.is_none());
         let live = now.is_some();
         if live {
             self.chrome.rail.ctx_shown = now;

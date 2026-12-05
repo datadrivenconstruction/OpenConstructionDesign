@@ -348,6 +348,16 @@ def roof_opening(g):
             ("L", g.p(("M", 4.75, 16.25), ("V", 20.25))), ("L", g.p(("M", 19.25, 16.25), ("V", 20.25)))]
 
 
+icon("roof-footprint", "Roof footprint")(badged(roof_hip, "pencil"))
+
+
+@icon("roof-walls", "Roof walls")
+def roof_walls(g):
+    return [seg(g, (2.75, 10.25), (12, 2.75)), seg(g, (12, 2.75), (21.25, 10.25)),
+            ("S", g.poly([(6.75, 20.25), (6.75, 9.5), (12, 5.25), (17.25, 9.5), (17.25, 20.25)], True)),
+            vl(g, 12, 19.25, 11.25, "D"), ("D", g.poly([(10, 13.25), (12, 11.25), (14, 13.25)]))]
+
+
 def roof_band_low(g):
     return band(g, 2.75, 17.25, 21.25, 8, 3)
 

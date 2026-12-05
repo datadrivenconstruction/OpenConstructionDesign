@@ -37,6 +37,10 @@ fn house() -> (Editor, i64) {
     (ed, id)
 }
 
+fn form(ed: &Editor, id: i64) -> String {
+    api::own_value(&ed.model, "roof", id, "form").and_then(|r| r.value).unwrap_or_default()
+}
+
 /// What the edits decide: edge slopes, opening outlines (as the API reads them) and the walls.
 fn state(ed: &Editor, id: i64) -> (Vec<Option<f64>>, String, String) {
     let slopes = match ed.model.roof(id).unwrap().kind {
@@ -58,7 +62,7 @@ fn the_bar_and_the_assistant_edit_a_roof_the_same_way_in_one_step() {
     // by hand: the form pick, an opening for the stair exit and the walls up to it, one step
     ed.selection = vec![Sel::Ext(ROOF_CODE, id)];
     let items = ce::items(&ed.selection);
-    assert_eq!(ce::roof_form(&ed.model, &items), Some(Some("hip".into())));
+    assert_eq!(form(&ed, id), "hip");
     let mut steps = ce::set_steps(&ed.model, &items, "form", "gable");
     steps.extend(ce::set_steps(&ed.model, &items, "openings", EXIT));
     steps.extend(ce::set_steps(&ed.model, &items, "walls", "under"));
@@ -71,7 +75,7 @@ fn the_bar_and_the_assistant_edit_a_roof_the_same_way_in_one_step() {
     let walls: Vec<i64> = ed.walls.iter().map(|w| w.id).collect();
     assert_eq!(walls.len(), 4);
     assert!(walls.iter().all(|&w| ed.model.wall_top_roof(w).unwrap() == Some(id)));
-    assert_eq!(ce::roof_form(&ed.model, &items), Some(Some("gable".into())));
+    assert_eq!(form(&ed, id), "gable");
     ed.undo();
     assert_eq!(state(&ed, id), start, "one undo gives the roof back");
 
@@ -98,9 +102,8 @@ fn the_roof_commands_write_through_the_same_list_and_undo_in_one_step() {
     assert!(app.ed.status.is_some(), "a refusal says what to do");
 
     app.ed.selection = vec![Sel::Ext(ROOF_CODE, id)];
-    let bar = ddc_app::shell::ui_mode::ctx_cmds(&app.sh.reg, "roof");
     for c in ["ctx.roof.sketch", "ctx.roof.attach_walls"] {
-        assert!(bar.iter().any(|x| x == c), "{c} on the bar of a roof: {bar:?}");
+        assert!(app.sh.reg.get(c).is_some_and(|x| x.context.iter().any(|k| k == "roof")), "{c}");
     }
     assert!(app.run("ctx.roof.attach_walls"));
     assert_eq!(app.ed.undo_len(), n + 1);

@@ -50,6 +50,9 @@ fn sel_hash(sel: &[crate::editor::Sel]) -> u64 {
 }
 
 /// Id of the value field `name`: fixed, so a test or a script can focus it.
+/// The roof editor on the bar of one kind of roof: footprint, openings, walls up to it, edges.
+pub const ROOF_CMDS: [&str; 4] = ["ctx.roof.sketch", "arch.roof_opening", "ctx.roof.attach_walls", "arch.roof_edges"];
+
 pub fn field_id(name: &str) -> egui::Id {
     egui::Id::new(("ddc.clickbar.field", name))
 }
@@ -471,7 +474,7 @@ impl EditorApp {
         let one_kind = bar.kinds.len() == 1;
         let kind = bar.kinds.first().map_or("", |k| k.0);
         let extra = match kind {
-            "roof" if one_kind => vec!["arch.roof_opening", "arch.roof_edges"],
+            "roof" if one_kind => ROOF_CMDS.to_vec(),
             "wall" if one_kind => vec!["ctx.wall.attach"],
             _ => vec![],
         };
