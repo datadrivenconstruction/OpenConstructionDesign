@@ -272,7 +272,14 @@ fn body(ui: &mut egui::Ui, a: &EditorApp, w: &mut VersionsWin) -> Acts {
                     let mut on = w.marked.contains(&id);
                     let when = time_text(id);
                     let when = if i == 0 { c.tf("versions.newest", &[("time", &when)]) } else { when };
-                    let mark = ddc_ui::widgets::checkbox(ui, &a.sh.theme, &mut on, &when)
+                    // the whole time: a grid cell is as wide as last frame's, which would cut it
+                    let th = &a.sh.theme;
+                    let cw = ddc_ui::widgets::checkbox_width(ui, th, &when);
+                    let size = egui::vec2(cw, ui.spacing().interact_size.y);
+                    let lay = egui::Layout::left_to_right(egui::Align::Center);
+                    let mark = ui
+                        .allocate_ui_with_layout(size, lay, |ui| ddc_ui::widgets::checkbox(ui, th, &mut on, &when))
+                        .inner
                         .on_hover_text(c.t("versions.hint.mark"));
                     if mark.changed() {
                         w.marked.retain(|m| *m != id);

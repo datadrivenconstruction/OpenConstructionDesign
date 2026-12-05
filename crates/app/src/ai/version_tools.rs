@@ -23,7 +23,7 @@ pub const HANDLERS: &[(&str, Handler)] = &[
 ];
 
 /// Longest list of changed elements in one answer.
-const MAX_ELEMENTS: usize = 200;
+const MAX_ELEMENTS: usize = ddc_ai::limits::VERSION_DIFF.us();
 
 fn project(c: &Core) -> Result<PathBuf, String> {
     c.view.project.clone().ok_or_else(|| {
