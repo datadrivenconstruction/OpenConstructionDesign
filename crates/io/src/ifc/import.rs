@@ -133,6 +133,8 @@ pub struct ImportReport {
     pub as_mesh: BTreeMap<String, usize>,
     /// "TYPE" or "TYPE: reason" → count. Nothing is dropped without an entry here.
     pub skipped: BTreeMap<String, usize>,
+    /// One line per product that took the mesh fallback or was skipped, naming it.
+    pub fallback_log: Vec<String>,
 }
 
 impl ImportReport {
@@ -2169,6 +2171,7 @@ pub fn plan(f: &StepFile) -> Result<Plan, ImportError> {
             continue;
         }
         let mut listed = false;
+        let mut native_err: Option<String> = None;
         match type_fams.instance(&mut rd, e, ty, typed.get(&id).copied()) {
             Some(Ok(t)) => {
                 let level = level_for(&mut pl, storey_of(id), t.at[2]);
@@ -2192,6 +2195,7 @@ pub fn plan(f: &StepFile) -> Result<Plan, ImportError> {
             Some(Err(why)) => {
                 *pl.report.as_mesh.entry(format!("{ty}: {why}")).or_default() += 1;
                 listed = true;
+                native_err = Some(why.to_string());
             }
             None => {}
         }
@@ -2220,6 +2224,7 @@ pub fn plan(f: &StepFile) -> Result<Plan, ImportError> {
                 if let Some(w) = w {
                     *pl.report.as_mesh.entry(format!("{ty}: {w}")).or_default() += 1;
                 }
+                let w = w.map(str::to_string).or(native_err);
                 let name = [2usize, 4]
                     .iter()
                     .find_map(|&i| Rd::arg(e, i).as_str().filter(|s| !s.is_empty()))
@@ -2232,6 +2237,11 @@ pub fn plan(f: &StepFile) -> Result<Plan, ImportError> {
                             .map(str::to_string)
                     })
                     .unwrap_or_else(|| category(ty));
+                if let Some(w) = w {
+                    pl.report.fallback_log.push(format!(
+                        "{ty} #{id} '{name}': imported as a mesh element ({w})"
+                    ));
+                }
                 let zmin = m.bbox().map_or(0.0, |b| b.0[2]);
                 let level = level_for(&mut pl, storey_of(id), zmin);
                 let n = pl.meshes.len();
@@ -2254,6 +2264,13 @@ pub fn plan(f: &StepFile) -> Result<Plan, ImportError> {
                     _ => w.unwrap_or(why),
                 };
                 pl.report.skip(ty, why);
+                let name = Rd::arg(e, 2)
+                    .as_str()
+                    .map(str::to_string)
+                    .unwrap_or_default();
+                pl.report
+                    .fallback_log
+                    .push(format!("{ty} #{id} '{name}': skipped, no usable body ({why})"));
             }
         }
     }

@@ -336,7 +336,9 @@ pub(super) fn solids(
     let mut mats: BTreeMap<String, Vec<u32>> = BTreeMap::new();
     for (id, sp) in rows {
         let Some(q) = model.solid_quantities(id).map_err(|e| e.to_string())? else {
-            continue; // a body with a geometry error is not exported
+            let who = if sp.name.is_empty() { format!("solid {id}") } else { format!("solid {id} '{}'", sp.name) };
+            c.g.warnings.push(format!("{who}: geometry error, no body to write, not exported"));
+            continue;
         };
         let hosts: Vec<(String, i64)> = if sp.void {
             model
@@ -352,6 +354,12 @@ pub(super) fn solids(
             continue;
         }
         let (item, rtype) = body(c, model, id, &sp.frame, &sp.form, elev)?;
+        if rtype == "Tessellation" {
+            let who = if sp.name.is_empty() { format!("solid {id}") } else { format!("solid {id} '{}'", sp.name) };
+            c.g.warnings.push(format!(
+                "{who}: parametric form cannot be written exactly, exported as a faceted mesh body"
+            ));
+        }
         let rep = c.s.add(
             "IFCSHAPEREPRESENTATION",
             &[r(g.body_ctx), text("Body"), text(rtype), list(&[item])],
@@ -1093,6 +1101,55 @@ extrude Marker rect(-Size, -Size, Size, Size) z(0, Size)
         bar.twist = Law::Linear(0.0, PI / 2.0);
         smooth_solid(&mut m, l, SolidSection::polygon(rect(-0.1, -0.05, 0.1, 0.05)), bar);
         m
+    }
+
+    /// A twisted bar has no exact IFC form: it goes out as a faceted mesh body, the log names
+    /// it, and an import brings back one mesh element of the same volume and extent.
+    #[test]
+    fn an_unsupported_solid_falls_back_to_a_named_mesh_that_round_trips() {
+        let mut m = Model::open(":memory:").unwrap();
+        let l = m.add_level("L1", 0.0).unwrap();
+        let mut bar = Smooth::new(v3(0.0, 10.0, 1.0), vec![Seg::Line { to: v3(5.0, 10.0, 1.0) }]);
+        bar.twist = Law::Linear(0.0, PI / 2.0);
+        let id = smooth_solid(&mut m, l, SolidSection::polygon(rect(-0.1, -0.05, 0.1, 0.05)), bar);
+        m.add_solid(&SolidSpec {
+            level: l,
+            name: "plain".into(),
+            void: false,
+            material: "steel".into(),
+            ifc: None,
+            frame: SolidFrame::default(),
+            form: SolidForm::Extrusion { profile: SolidSection::polygon(rect(0.0, 0.0, 1.0, 1.0)), start: 0.0, end: 2.0 },
+        })
+        .unwrap();
+        let q = m.solid_quantities(id).unwrap().expect("the bar has a body");
+        let (t, warnings) = super::super::export_ifc_with_warnings(&m).unwrap();
+        let named: Vec<_> = warnings.iter().filter(|w| w.contains("faceted mesh body")).collect();
+        assert_eq!(named.len(), 1, "{warnings:?}");
+        assert!(named[0].contains(&format!("solid {id}")), "{named:?}");
+        assert!(!warnings.iter().any(|w| w.contains("plain")), "the exact solid is not a fallback");
+        assert_eq!(count(&t, "IFCBUILDINGELEMENTPROXY"), 2);
+        let mut back = Model::open(":memory:").unwrap();
+        let rep = crate::ifc::import_ifc(&mut back, t.as_bytes()).unwrap();
+        // elements in = elements out: the exact solid and the bar both come back
+        let imported = back.imported_meshes(None).unwrap();
+        assert_eq!(imported.len() + back.solids(None).unwrap().len(), 2, "{rep:?}");
+        assert!(rep.skipped.is_empty(), "{:?}", rep.skipped);
+        let bar_mesh = imported
+            .iter()
+            .find(|x| (x.mesh.volume().abs() - q.volume).abs() < 1e-6 * q.volume.max(1.0))
+            .unwrap_or_else(|| panic!("no mesh of volume {}: {:?}", q.volume, imported.iter().map(|x| x.mesh.volume()).collect::<Vec<_>>()));
+        let (mut lo, mut hi) = ([f64::MAX; 3], [f64::MIN; 3]);
+        for p in &bar_mesh.mesh.positions {
+            for (k, v) in [p.x, p.y, p.z].into_iter().enumerate() {
+                lo[k] = lo[k].min(v);
+                hi[k] = hi[k].max(v);
+            }
+        }
+        for k in 0..3 {
+            assert!((lo[k] - q.bbox[k]).abs() < 1e-6, "min {k}: {lo:?} vs {:?}", q.bbox);
+            assert!((hi[k] - q.bbox[k + 3]).abs() < 1e-6, "max {k}: {hi:?} vs {:?}", q.bbox);
+        }
     }
 
     #[test]

@@ -2617,6 +2617,23 @@ fn tessellated_slab_prism_is_a_slab_and_a_stepped_one_a_listed_mesh() {
 }
 
 #[test]
+fn a_mesh_fallback_is_logged_with_the_element_name() {
+    let mut b = B::new();
+    let x = boxes(&mut b, &[([0.0, 0.0, -0.2], [6.0, 4.0, 0.0])]);
+    b.body("IFCSLAB", "flat", [0.0; 3], &[x], ",$,.FLOOR.");
+    let x = boxes(
+        &mut b,
+        &[([10.0, 0.0, -0.4], [12.0, 2.0, -0.2]), ([10.0, 0.0, -0.2], [11.0, 1.0, 0.0])],
+    );
+    b.body("IFCSLAB", "stepped", [0.0; 3], &[x], ",$,.FLOOR.");
+    let p = plan_of(&b.finish("IFC4"));
+    let log = &p.report.fallback_log;
+    assert_eq!(log.len(), 1, "{log:?}");
+    assert!(log[0].contains("IFCSLAB") && log[0].contains("'stepped'") && log[0].contains("mesh"), "{log:?}");
+    assert_eq!(p.slabs.len() + p.meshes.len(), 2, "every product is kept");
+}
+
+#[test]
 fn tessellated_and_sideways_spaces_are_rooms() {
     let mut b = B::new();
     let x = boxes(&mut b, &[([0.0, 0.0, 0.0], [4.0, 3.0, 2.7])]);

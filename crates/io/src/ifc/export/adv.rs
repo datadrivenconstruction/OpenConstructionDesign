@@ -281,10 +281,12 @@ pub(super) fn masses(
             continue;
         }
         let Ok(body) = model.mass_body(id) else {
-            continue; // a form with a geometry error is not exported
+            c.g.warnings.push(format!("mass {id} '{}': geometry error, not exported", sp.name));
+            continue;
         };
         let (pos, rings) = body.polygon_rings(1e-7);
         if rings.is_empty() {
+            c.g.warnings.push(format!("mass {id} '{}': empty body, not exported", sp.name));
             continue;
         }
         let pts = point_list(c, &pos, elev);
