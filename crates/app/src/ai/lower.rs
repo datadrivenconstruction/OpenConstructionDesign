@@ -1162,7 +1162,7 @@ fn lift_type_ref(
                 id: IdOrNew::Id(*id),
             })
         }
-        other => Err(format!("{} is not a type", other.label())),
+        other => Err(format!("{} is not a type: give a type ref such as wall_type:3 (list_types lists them)", other.label())),
     }
 }
 
@@ -1225,7 +1225,7 @@ fn lift_level(r: &Ref) -> Result<i64, String> {
             cat: Cat::Level,
             id,
         } => Ok(*id),
-        other => Err(format!("{} is not a level id", other.label())),
+        other => Err(format!("{} is not a level id: give level:<id> (list_levels lists ids and names)", other.label())),
     }
 }
 
