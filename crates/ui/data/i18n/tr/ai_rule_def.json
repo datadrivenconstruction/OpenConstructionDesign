@@ -4,7 +4,7 @@
  "ai.check.wall_warning": "{0}",
  "ai.check.level_top_below_base": "{0}: üst, tabanın üstünde değil",
  "ai.check.level_host_differs": "Bileşen, ana elemanından ({0}) farklı bir katta",
- "ai.check.clash": "{0}, {1} ile çakışıyor",
+ "ai.check.clash": "Çakışma: {0} ve {1}",
  "ai.check.opening_no_host": "Açıklığın duvarı yok",
  "ai.check.comp_no_host": "Duvara bağlı bileşenin duvarı yok",
  "ai.check.opening_outside": "{0} duvarına sığmıyor",

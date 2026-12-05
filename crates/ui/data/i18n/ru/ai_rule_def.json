@@ -4,7 +4,7 @@
  "ai.check.wall_warning": "{0}",
  "ai.check.level_top_below_base": "{0}: верх не выше низа",
  "ai.check.level_host_differs": "Компонент стоит на другом уровне, чем его основа ({0})",
- "ai.check.clash": "{0} пересекается с {1}",
+ "ai.check.clash": "Коллизия: {0} и {1}",
  "ai.check.opening_no_host": "У проёма нет стены",
  "ai.check.comp_no_host": "У компонента на стене нет стены",
  "ai.check.opening_outside": "Проём ({0}) не помещается в стену",
