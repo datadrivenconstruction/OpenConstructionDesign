@@ -188,7 +188,8 @@ fn editing_a_stair_moves_the_well_it_has_and_one_it_never_had_stays_shut() {
     let first = m.cut_stair_well(stair, 0.05).unwrap();
     assert_eq!(first.len(), 1);
     let full = area(&m, slab);
-    let spec = StairSpec::straight(l1, l2, (5.0, 1.0), 0.0);
+    // turned to run along y, so the whole cut stays inside the slab
+    let spec = StairSpec::straight(l1, l2, (5.0, 1.0), std::f64::consts::FRAC_PI_2);
     m.update_stair(stair, &spec).unwrap();
     let now = m.shaft_ids().unwrap();
     assert_eq!(now.len(), 1, "the old opening is gone, one new opening stands: {now:?}");
