@@ -87,8 +87,30 @@ fn h05_tower_through_the_tools_meets_every_oracle() {
     let top = gp.storeys.last().unwrap();
     assert_eq!(gp.fire.stair_heads.len(), top.layout.stairs.len(), "a head over every top flight: {:?}", gp.fire.head_issues);
     assert!(gp.fire.head_issues.is_empty(), "{:?}", gp.fire.head_issues);
-    assert_eq!(e2e_common::count(&ed.model, "roof"), 1 + gp.extra_roofs.len() as i64, "the roof parted round the heads");
-    assert!(!gp.extra_roofs.is_empty(), "the roof opens over the heads");
+    // one roof, as drawn by hand: an opening over every head, edited in one action
+    assert_eq!(e2e_common::count(&ed.model, "roof"), 1, "one roof element");
+    assert!(gp.extra_roofs.is_empty(), "the roof is not parted round the heads");
+    let roof: i64 = ed.model.sql().query_row("SELECT id FROM roof", [], |r| r.get(0)).unwrap();
+    let area = |r: &[(f64, f64)]| (0..r.len()).map(|i| r[i].0 * r[(i + 1) % r.len()].1 - r[(i + 1) % r.len()].0 * r[i].1).sum::<f64>().abs() / 2.0;
+    let open: f64 = gp.fire.stair_heads.iter().map(|h| area(&h.ring)).sum();
+    let (cuts, cut): (i64, f64) = ed
+        .model
+        .sql()
+        .query_row("SELECT count(*), coalesce(sum(area), 0) FROM shaft_cut WHERE kind='roof' AND ref=?1", [roof], |r| Ok((r.get(0)?, r.get(1)?)))
+        .unwrap();
+    assert_eq!(cuts as usize, gp.fire.stair_heads.len(), "an opening over every stair exit");
+    assert!((cut - open).abs() < 0.01 * open, "openings {cut} m2, heads {open} m2");
+    let outline: Vec<(f64, f64)> = ed
+        .model
+        .sql()
+        .prepare("SELECT x, y FROM roof_vertex WHERE roof=?1 ORDER BY idx")
+        .unwrap()
+        .query_map([roof], |r| Ok((r.get(0)?, r.get(1)?)))
+        .unwrap()
+        .map(|r| r.unwrap())
+        .collect();
+    let whole = area(&gp.roof.ring);
+    assert!((area(&outline) - whole).abs() < 0.01 * whole, "the roof keeps the whole footprint: {} of {whole} m2", area(&outline));
     let walls: i64 = gp.fire.stair_heads.iter().map(|h| h.ring.len() as i64).sum();
     let (held, low): (i64, f64) = ed
         .model
