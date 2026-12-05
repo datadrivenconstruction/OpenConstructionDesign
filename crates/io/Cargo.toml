@@ -56,6 +56,8 @@ parquet = { version = "60.1.0", default-features = false, features = ["snap", "z
 windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_Security", "Win32_Security_Authorization", "Win32_Storage_FileSystem", "Win32_System_SystemInformation", "Win32_System_Threading"] }
 
 [dev-dependencies]
+# statement trace for the cost tests (ifc/import/source.rs)
+rusqlite = { workspace = true, features = ["trace"] }
 ddc-io = { path = ".", features = ["dxf-write"] }
 # sample floors for the plan-from-image bench (tests/plan_image_bench.rs)
 ddc-gen = { path = "../gen" }
