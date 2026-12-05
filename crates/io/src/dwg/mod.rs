@@ -17,7 +17,7 @@ mod tests;
 #[cfg(test)]
 mod tests_roundtrip;
 #[cfg(test)]
-mod tests_write;
+pub(crate) mod tests_write;
 mod write;
 
 use std::collections::BTreeMap;
@@ -25,7 +25,7 @@ use std::fmt;
 use std::path::Path;
 
 use crate::dxf::DxfDocument;
-pub use write::{write_bytes, DwgWriteReport};
+pub use write::{write_bytes, write_bytes_named, DwgWriteReport};
 
 /// What a [`DwgError`] reports.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
