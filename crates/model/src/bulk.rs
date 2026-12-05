@@ -300,6 +300,7 @@ impl Model {
             let mut marks: Vec<(String, u32, i64)> = vec![];
             let mut defs: Option<Vec<crate::ParamDef>> = None;
             let (mut gone_walls, mut gone_slabs) = (vec![], vec![]);
+            let mut edited_walls = vec![];
             inv = park_renamed(db, inv, &mut seen, edits)?;
             for e0 in edits {
                 let resolved = resolve_levels(e0, &marks)?;
@@ -391,6 +392,7 @@ impl Model {
                         )
                         .map_err(|e| taken(e, "level", name))?;
                         changed(n, "level", *id)?;
+                        inv = inv.then(crate::constraints::propagate_levels(db, *id)?);
                     }
                     Edit::NewLevel { name, elevation } => {
                         exec(
@@ -475,6 +477,7 @@ impl Model {
                             ],
                         )?;
                         changed(n, "wall", *id)?;
+                        edited_walls.push(*id);
                     }
                     Edit::NewWall { spec: w, bulge } => {
                         check_bulge(w.a, w.b, *bulge)?;
@@ -724,6 +727,7 @@ impl Model {
                     }
                 }
             }
+            inv = crate::constraints::retop_walls(db, inv, &edited_walls)?;
             inv = crate::roof_edge::drop_hosts(db, inv, "wall", &gone_walls)?;
             inv = crate::roof_edge::drop_hosts(db, inv, "slab", &gone_slabs)?;
             // wall tops under a roof are recomputed once, and only if the edit affects them
