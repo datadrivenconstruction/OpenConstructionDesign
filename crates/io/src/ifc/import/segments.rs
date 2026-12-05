@@ -93,6 +93,7 @@ pub(super) fn read(
     let spec = ddc_model::RunSpec::new(0, 0, section, vec![p(a), p(b)]);
     Ok(PMep {
         system: system.to_string(),
+        system_guid: String::new(),
         kind,
         level: level_of(a[2].min(b[2])),
         spec,
