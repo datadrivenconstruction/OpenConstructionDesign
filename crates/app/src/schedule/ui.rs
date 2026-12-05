@@ -47,6 +47,14 @@ enum Editing {
 pub enum Action {
     /// New plan/3D selection (rows that have elements).
     Select(Vec<Sel>),
+    /// Select these elements and bring them into the view (double click on a read-only cell).
+    Show(Vec<Sel>),
+    /// Store this tab's layout as a new schedule view of the project.
+    SaveView,
+    /// Write this tab's layout into the open schedule view.
+    UpdateView(String),
+    /// Hide the table.
+    Close,
     Edit(usize, usize, String),
     Export(std::path::PathBuf),
     Copy,
@@ -77,9 +85,14 @@ pub struct View {
     pub cat: Cat,
     tabs: Vec<TabState>,
     pub table: Option<Table>,
-    key: Option<((u64, u64), Cat, Units, (usize, usize), bool)>,
-    /// Language of the shared columns (phases, parameters): set by the shell before `sync`.
-    pub ru: bool,
+    key: Option<((u64, u64), Cat, Units, (usize, usize), ddc_ui::i18n::Lang)>,
+    /// Language of the headers and shared columns: the interface's, set by the shell before `sync`.
+    pub lang: ddc_ui::i18n::Lang,
+    /// The schedule view the table shows (opened from the project browser): its sheet key and
+    /// category. Another tab leaves it.
+    pub open_view: Option<(String, Cat)>,
+    /// The open view's name and whether this tab differs from it: set by the shell each frame.
+    pub view_head: Option<(String, bool)>,
     /// Visible rows (indices into `table.rows`) in display order.
     pub ord: Vec<u32>,
     /// Display rows with groups; empty means no grouping (row = position in `ord`).
@@ -137,7 +150,9 @@ impl Default for View {
             tabs: vec![TabState::default(); Cat::ALL.len()],
             table: None,
             key: None,
-            ru: crate::start_lang() == ddc_ui::i18n::Lang::Ru,
+            lang: crate::start_lang(),
+            open_view: None,
+            view_head: None,
             ord: vec![],
             lines: vec![],
             tot: vec![],
@@ -172,7 +187,7 @@ impl View {
     /// Rebuild the table if the model, category, units or precision changed.
     pub fn sync(&mut self, ed: &Editor) {
         let rk = ed.cache_key();
-        let key = (rk, self.cat, ed.tool.units, precision(), self.ru);
+        let key = (rk, self.cat, ed.tool.units, precision(), self.lang);
         if self.key == Some(key) {
             return;
         }
@@ -180,7 +195,7 @@ impl View {
             self.counts = Cat::ALL.iter().map(|c| count(ed, *c)).collect();
         }
         self.key = Some(key);
-        self.set_table(super::build_in(ed, self.cat, self.ru), ed.tool.units);
+        self.set_table(super::build_in(ed, self.cat, self.lang), ed.tool.units);
     }
 
     pub fn set_table(&mut self, mut tb: Table, u: Units) {
@@ -436,11 +451,24 @@ impl View {
         self.note_selection(sel, rh);
         let (sec, pri, acc) = (th.c("text.secondary"), th.c("text.primary"), th.c("accent"));
 
-        // tabs and actions
-        let new_cat = self.tabs_row(ui, th);
+        // tabs, the schedule view and the close button; then the actions
+        let row = egui::vec2(ui.available_width(), ddc_ui::theme::control::TAB_H);
+        let new_cat = ui
+            .allocate_ui_with_layout(row, egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                self.view_bar(ui, th, sel, &mut acts);
+                ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                    self.tabs_row(ui, th)
+                })
+                .inner
+            })
+            .inner;
         self.toolbar(ui, th, u, &mut acts);
         if let Some(c) = new_cat {
             self.cat = c;
+            // another category is not the open view any more
+            if self.open_view.as_ref().map(|v| v.1) != Some(c) {
+                self.open_view = None;
+            }
             self.key = None;
             self.editing = None;
             self.anchor = None;
@@ -462,6 +490,7 @@ impl View {
         let mut resort = None;
         let mut refilter = false;
         let mut clicked: Option<(usize, egui::Modifiers)> = None;
+        let mut show_row: Option<Vec<Sel>> = None;
         let mut start_edit = None;
         let mut new_active = None;
         let mut commit = None;
@@ -668,8 +697,11 @@ impl View {
                             new_active = col_at.map(|k| (ri, cols[k]));
                         }
                         if resp.double_clicked() {
-                            if let Some(k) = col_at.filter(|&k| tb.cols[cols[k]].edit != Edit::No) {
-                                start_edit = Some((ri, cols[k]));
+                            match col_at {
+                                Some(k) if tb.cols[cols[k]].edit != Edit::No => {
+                                    start_edit = Some((ri, cols[k]));
+                                }
+                                _ => show_row = row.sel.map(|s| vec![s]),
                             }
                         } else if resp.clicked() {
                             clicked = Some((pos, ui.input(|i| i.modifiers)));
@@ -823,6 +855,10 @@ impl View {
             if let Some(s) = self.click(pos, m, sel) {
                 acts.push(Action::Select(s));
             }
+        }
+        if let Some(s) = show_row {
+            self.own_select = true;
+            acts.push(Action::Show(s));
         }
         if let Some((j, w)) = edge.width {
             self.set_col_width(j, w);

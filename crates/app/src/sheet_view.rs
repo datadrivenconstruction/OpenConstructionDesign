@@ -315,6 +315,9 @@ pub fn schedule_key(c: Cat) -> String {
 /// Model schedule for a sheet: the same columns and format as the schedule window, words in the
 /// document language; rooms, doors and windows of the whole building ([`schedule::build_building`]).
 pub fn schedule_table(ed: &Editor, key: &str) -> Option<io::Table> {
+    if schedule::views::is_key(key) {
+        return schedule::views::sheet_table(ed, key, doc_lang(&ed.model));
+    }
     let c = Cat::ALL.into_iter().find(|c| schedule_key(*c) == key)?;
     let (u, lang) = (ed.tool.units, doc_lang(&ed.model));
     let tb = schedule::build_building_in(ed, c, lang);
@@ -566,6 +569,23 @@ pub fn place(
             };
             op(ed, move |m| m.add_viewport(&v).map(|_| ()))
         }
+        Payload::Schedule(key) if schedule::views::is_key(key) => {
+            // a view without a number gets one with its placement: one undo step
+            let Some((key, defs)) = schedule::views::place_key(ed, key) else {
+                return Err(crate::tr("schv.gone", &[]));
+            };
+            let s = SchedulePlace {
+                sheet,
+                schedule: key,
+                pos: at,
+            };
+            op(ed, move |m| {
+                if let Some(t) = &defs {
+                    m.set_schedule_defs(t)?;
+                }
+                m.add_schedule_place(&s).map(|_| ())
+            })
+        }
         Payload::Schedule(key) => {
             let s = SchedulePlace {
                 sheet,
@@ -606,8 +626,13 @@ pub fn place_items(ed: &Editor, ru: bool) -> Vec<(Payload, String, String)> {
         let label = crate::editor::sec::display_name(spec);
         out.push((Payload::View(v, label.clone()), label, on(v)));
     }
+    // the project's schedule views first: they are what a sheet usually carries
+    for d in schedule::views::list(ed) {
+        let key = schedule::views::key(&d);
+        out.push((Payload::Schedule(key), d.name.clone(), String::new()));
+    }
     for c in Cat::ALL {
-        let label = format!("{}: {}", tr(ru, "shv.schedule"), c.title_in(ru));
+        let label = format!("{}: {}", tr(ru, "shv.schedule"), c.title_in(crate::flag_lang(ru)));
         out.push((Payload::Schedule(schedule_key(c)), label, String::new()));
     }
     let keys = std::iter::once(io::SHEET_LIST.to_string())
@@ -628,8 +653,12 @@ pub fn place_items(ed: &Editor, ru: bool) -> Vec<(Payload, String, String)> {
 
 /// Name of a placeable table: schedule, sheet list or legend.
 pub fn item_title(ed: &Editor, key: &str, ru: bool) -> String {
+    if schedule::views::is_key(key) {
+        return schedule::views::title(ed, key)
+            .unwrap_or_else(|| msg(ru, "schv.missing", &[]));
+    }
     if let Some(c) = Cat::ALL.into_iter().find(|c| schedule_key(*c) == key) {
-        return c.title_in(ru);
+        return c.title_in(crate::flag_lang(ru));
     }
     let list = msg(ru, "sheets.item.sheet_list", &[]);
     if key == io::SHEET_LIST {

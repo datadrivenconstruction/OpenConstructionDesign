@@ -4,6 +4,7 @@
 //! and folded state live in prefs. A click on an automatic rail opens the panel just for now.
 use super::{fold, EditorApp};
 use crate::ui_kit::{self, Tokens};
+use ddc_ui::notify::Level;
 use egui::{self, panel::Side};
 
 pub const RAIL_W: f32 = fold::RAIL_W;
@@ -381,6 +382,163 @@ fn h_data_layout(app: &mut EditorApp) {
             t.text = text.clone();
         }
     }
+}
+
+fn shows_table(w: &ddc_ui::workspace::Workspace) -> bool {
+    use ddc_ui::workspace::{PanelId, Side as WSide, ViewArrangement};
+    w.docks.iter().any(|d| d.panel == PanelId::DataTable && d.side != WSide::Hidden)
+        || matches!(w.views, ViewArrangement::ModelTable { .. })
+}
+
+impl EditorApp {
+    /// The schedule table is on screen: a dock of the layout or the model + table arrangement.
+    pub(crate) fn table_shown(&self) -> bool {
+        shows_table(&self.workspace())
+    }
+
+    /// Hides the table: back to the layout before it, or the classic one when that one shows
+    /// the table too. The table's height stays saved for the next time.
+    pub(crate) fn close_table(&mut self) {
+        let back = self
+            .layout_prev
+            .clone()
+            .filter(|p| p != &self.layout)
+            .filter(|p| {
+                let w = self.layouts.iter().find(|w| &w.id == p).cloned();
+                w.or_else(|| ddc_ui::workspace::preset(p)).is_some_and(|w| !shows_table(&w))
+            })
+            .unwrap_or_else(|| "classic".to_string());
+        self.set_layout(&back);
+    }
+
+    /// Shows the table if it is hidden.
+    fn open_table(&mut self) {
+        if !self.table_shown() {
+            self.set_layout("data");
+        }
+    }
+
+    /// Selects `sel` and frames it in the view; rows without an element select nothing.
+    pub(crate) fn show_rows(&mut self, sel: Vec<crate::editor::Sel>) {
+        if sel.is_empty() {
+            return;
+        }
+        self.ed.selection = sel;
+        self.run("view.zoom_sel");
+    }
+
+    /// Opens schedule view `key`: one category in the table as the view lays it out, several
+    /// (or formula columns) in the project schedules window.
+    pub(crate) fn open_schedule_view(&mut self, key: &str) {
+        use crate::schedule::views;
+        let Some(def) = views::find(&self.ed, key) else {
+            crate::quick::toast(self, Level::Warning, "schv.gone", &[]);
+            return;
+        };
+        match views::preset_of_def(&def) {
+            Some(p) => {
+                self.table.lang = self.sh.cat.lang;
+                self.table.apply_preset(&self.ed, &p);
+                self.table.open_view = Some((views::key(&def), p.cat));
+                self.open_table();
+            }
+            None => crate::schedule::multi_ui::open_at(key),
+        }
+    }
+
+    /// The table's current tab as a new schedule view of the project, opened at once.
+    pub(crate) fn save_table_view(&mut self) {
+        use crate::schedule::views;
+        self.table.lang = self.sh.cat.lang;
+        self.table.sync(&self.ed);
+        let name = views::default_name(self.table.cat, self.sh.cat.lang);
+        let Some(def) = self.table.tab_def(&name) else {
+            crate::quick::toast(self, Level::Warning, "sched_toolbar.need_table", &[]);
+            return;
+        };
+        match views::create(&mut self.ed, def) {
+            Ok(d) => {
+                self.table.open_view = Some((views::key(&d), self.table.cat));
+                crate::quick::toast(self, Level::Info, "schv.saved", &[("name", &d.name)]);
+            }
+            Err(e) => crate::quick::toast(self, Level::Warning, "schv.not_saved", &[("e", &e)]),
+        }
+    }
+
+    /// A laid-out schedule (the assistant's card) as a view of the project, opened in the table.
+    /// The same layout opened again is the same view, not a second one.
+    pub(crate) fn open_preset_view(&mut self, p: &crate::schedule::ui::preset::Preset, name: &str) {
+        use crate::schedule::views;
+        let tb = crate::schedule::build_in(&self.ed, p.cat, self.sh.cat.lang);
+        let def = views::def_of_preset(p, &tb, name);
+        let same = views::list(&self.ed).into_iter().find(|d| !differs(&def, d));
+        let made = match same {
+            Some(d) => Ok(d),
+            None => views::create(&mut self.ed, def),
+        };
+        match made {
+            Ok(d) => {
+                let k = views::key(&d);
+                self.open_schedule_view(&k);
+                crate::quick::toast(self, Level::Info, "schv.saved", &[("name", &d.name)]);
+            }
+            Err(e) => crate::quick::toast(self, Level::Warning, "schv.not_saved", &[("e", &e)]),
+        }
+    }
+
+    /// Writes the table's tab into the open view `key`.
+    pub(crate) fn update_table_view(&mut self, key: &str) {
+        use crate::schedule::views;
+        let Some(def) = self.table.tab_def("") else { return };
+        match views::update(&mut self.ed, key, &def) {
+            Ok((k, _)) => {
+                let name = views::title(&self.ed, &k).unwrap_or_default();
+                self.table.open_view = Some((k, self.table.cat));
+                crate::quick::toast(self, Level::Info, "schv.updated", &[("name", &name)]);
+            }
+            Err(e) => {
+                self.table.open_view = None;
+                crate::quick::toast(self, Level::Warning, "schv.not_saved", &[("e", &e)]);
+            }
+        }
+    }
+
+    /// Deletes view `key` with its placements on sheets (one undo step).
+    pub(crate) fn delete_schedule_view(&mut self, key: &str) {
+        match crate::schedule::views::remove(&mut self.ed, key) {
+            Ok(name) => {
+                if self.table.open_view.as_ref().is_some_and(|v| v.0 == key) {
+                    self.table.open_view = None;
+                }
+                crate::quick::toast(self, Level::Info, "schv.removed", &[("name", &name)]);
+            }
+            Err(e) => crate::quick::toast(self, Level::Warning, "schv.not_saved", &[("e", &e)]),
+        }
+    }
+
+    /// Name and changed flag of the view open in the table, for its bar; a deleted or undone
+    /// view closes.
+    pub(crate) fn table_view_head(&mut self) {
+        use crate::schedule::views;
+        let Some((key, _)) = self.table.open_view.clone() else {
+            self.table.view_head = None;
+            return;
+        };
+        let Some(stored) = views::find(&self.ed, &key) else {
+            self.table.open_view = None;
+            self.table.view_head = None;
+            return;
+        };
+        let now = self.table.tab_def(&stored.name);
+        let changed = now.is_some_and(|d| differs(&d, &stored));
+        self.table.view_head = Some((stored.name, changed));
+    }
+}
+
+/// A tab differs from its stored view by layout only: the number and name are the view's own.
+fn differs(tab: &crate::schedule::multi::MultiDef, stored: &crate::schedule::multi::MultiDef) -> bool {
+    let tab = crate::schedule::multi::MultiDef { id: stored.id, name: stored.name.clone(), ..tab.clone() };
+    tab != *stored
 }
 
 pub fn register(app: &mut EditorApp) {
