@@ -205,7 +205,8 @@ impl<'a> Linker<'a> {
             return Ok(());
         }
         self.seen.insert(guid.to_string());
-        self.db.execute(
+        exec(
+            self.db,
             "INSERT OR REPLACE INTO ext_ref(source,guid,kind,ref) VALUES (?1,?2,?3,?4)",
             params![self.source, guid, kind, id],
         )?;
@@ -295,7 +296,8 @@ impl<'a> Linker<'a> {
         if parent.is_empty() {
             return Ok(());
         }
-        self.db.execute(
+        exec(
+            self.db,
             "DELETE FROM ext_part WHERE source=?1 AND parent=?2",
             params![self.source, parent],
         )?;
@@ -303,7 +305,8 @@ impl<'a> Linker<'a> {
             if self.guids.contains(g.as_str()) {
                 continue;
             }
-            self.db.execute(
+            exec(
+                self.db,
                 "INSERT OR REPLACE INTO ext_part(source,parent,part,guid) VALUES (?1,?2,?3,?4)",
                 params![self.source, parent, key, g],
             )?;
@@ -378,7 +381,8 @@ impl<'a> Linker<'a> {
                         return Ok(());
                     }
                 }
-                db.execute(
+                exec(
+                    db,
                     "DELETE FROM prop WHERE kind=?1 AND ref=?2",
                     params![kind, id],
                 )?;
@@ -400,7 +404,8 @@ impl<'a> Linker<'a> {
                     }
                     _ => {
                         if !guid.is_empty() {
-                            db.execute(
+                            exec(
+                                db,
                                 "INSERT OR REPLACE INTO ext_ref(source,guid,kind,ref) VALUES (?1,?2,?3,?4)",
                                 params![self.source, guid, kind, id],
                             )?;
@@ -435,7 +440,8 @@ impl<'a> Linker<'a> {
                 .execute(&format!("DELETE FROM {table} WHERE {col}=?1"), [id])?;
             for row in before.get(i + 1).into_iter().flatten() {
                 let ph: Vec<String> = (1..=row.len()).map(|n| format!("?{n}")).collect();
-                self.db.execute(
+                exec(
+                    self.db,
                     &format!("INSERT INTO {table} VALUES ({})", ph.join(",")),
                     rusqlite::params_from_iter(row.iter()),
                 )?;
@@ -454,28 +460,37 @@ impl<'a> Linker<'a> {
                 // and no link left that a later row with the same id could be mistaken for
                 for (table, host) in [("opening", "wall"), ("comp", "host_wall")] {
                     let ids = format!("SELECT id FROM {table} WHERE {host}=?1");
-                    db.execute(
+                    exec(
+                        db,
                         &format!("DELETE FROM prop WHERE kind='{table}' AND ref IN ({ids})"),
                         [id],
                     )?;
-                    db.execute(
+                    exec(
+                        db,
                         &format!("DELETE FROM ext_ref WHERE source=?2 AND kind='{table}' AND ref IN ({ids})"),
                         params![id, self.source],
                     )?;
-                    db.execute(&format!("DELETE FROM {table} WHERE {host}=?1"), [id])?;
+                    exec(db, &format!("DELETE FROM {table} WHERE {host}=?1"), [id])?;
                 }
             }
             for (table, col) in children(kind) {
-                db.execute(&format!("DELETE FROM {table} WHERE {col}=?1"), [id])?;
+                exec(db, &format!("DELETE FROM {table} WHERE {col}=?1"), [id])?;
             }
-            db.execute(
+            exec(
+                db,
                 "DELETE FROM prop WHERE kind=?1 AND ref=?2",
                 params![kind, id],
             )?;
-            db.execute(&format!("DELETE FROM {kind} WHERE id=?1"), [id])?;
+            exec(db, &format!("DELETE FROM {kind} WHERE id=?1"), [id])?;
         }
         Ok(())
     }
+}
+
+/// `db.execute` through the statement cache: the import runs the same few statements once or
+/// more per element, and preparing each anew was most of the time of a big commit.
+fn exec<P: rusqlite::Params>(db: &Connection, sql: &str, p: P) -> rusqlite::Result<usize> {
+    db.prepare_cached(sql)?.execute(p)
 }
 
 fn sql_value(v: &PVal) -> SqlValue {
@@ -614,10 +629,11 @@ fn layered_type(
         }
     }
     let n = unique(db, table, &t.name)?;
-    db.execute(&format!("INSERT INTO {table}(name) VALUES (?1)"), [n])?;
+    exec(db, &format!("INSERT INTO {table}(name) VALUES (?1)"), [n])?;
     let id = db.last_insert_rowid();
     for (pos, (m, th)) in t.layers.iter().enumerate() {
-        db.execute(
+        exec(
+            db,
             &format!("INSERT INTO {layer_table} VALUES (?1,?2,?3,?4)"),
             params![id, pos as i64, m, th],
         )?;
@@ -635,7 +651,8 @@ fn rings(
     outer: &[(f64, f64)],
     holes: &[Vec<(f64, f64)>],
 ) -> Result<(), Error> {
-    db.execute(
+    exec(
+        db,
         &format!("DELETE FROM {table} WHERE {}=?1", &table[..table.len() - 7]),
         [id],
     )?;
@@ -664,7 +681,8 @@ fn add_materials(db: &Connection, snaps: &mut Snapshots, pl: &Plan) -> Result<()
             continue;
         }
         snaps.watermark(db, "material")?;
-        db.execute(
+        exec(
+            db,
             "INSERT INTO material(name,color,hatch,density,conductivity,specific_heat,note) \
              VALUES (?1,?2,?3,?4,?5,?6,'')",
             params![
@@ -753,7 +771,8 @@ pub(in crate::ifc) fn commit_with_ctl(
             Some(i) => i,
             None => {
                 let n = unique(db, "level", &l.name)?;
-                db.execute(
+                exec(
+                    db,
                     "INSERT INTO level(name, elevation) VALUES (?1,?2)",
                     params![n, l.elevation],
                 )?;
@@ -772,7 +791,8 @@ pub(in crate::ifc) fn commit_with_ctl(
     ] {
         if !g.is_empty() {
             lk.seen.insert(g.clone());
-            db.execute(
+            exec(
+                db,
                 "INSERT OR REPLACE INTO ext_ref(source,guid,kind,ref) VALUES (?1,?2,?3,0)",
                 params![lk.source, g, kind],
             )?;
@@ -795,7 +815,8 @@ pub(in crate::ifc) fn commit_with_ctl(
         let top = w.top.as_deref().map(ddc_model::top_profile_text);
         let id = match lk.existing("wall", i)? {
             Some(id) => {
-                db.execute(
+                exec(
+                    db,
                     "UPDATE wall SET level=?2,wtype=?3,ax=?4,ay=?5,bx=?6,by=?7,base_offset=?8,height=?9,\
                      offset0=?10,axis_kind=?11,bulge=?12,top_profile=?13 WHERE id=?1",
                     params![
@@ -817,7 +838,8 @@ pub(in crate::ifc) fn commit_with_ctl(
                 id
             }
             None => {
-                db.execute(
+                exec(
+                    db,
                     "INSERT INTO wall(level,wtype,ax,ay,bx,by,base_offset,height,offset0,axis_kind,bulge,top_profile) \
                      VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12)",
                     params![
@@ -850,7 +872,8 @@ pub(in crate::ifc) fn commit_with_ctl(
             params![wl[o.wall], o.along, o.width, o.sill, o.height, o.kind, o.swing.0, o.swing.1];
         let id = match lk.existing("opening", i)? {
             Some(id) => {
-                db.execute(
+                exec(
+                    db,
                     "UPDATE opening SET wall=?1,along=?2,width=?3,sill=?4,height=?5,kind=?6,swing_side=?7,\
                      swing_hinge=?8 WHERE id=?9",
                     params![wl[o.wall], o.along, o.width, o.sill, o.height, o.kind, o.swing.0, o.swing.1, id],
@@ -858,7 +881,8 @@ pub(in crate::ifc) fn commit_with_ctl(
                 id
             }
             None => {
-                db.execute(
+                exec(
+                    db,
                     "INSERT INTO opening(wall,along,width,sill,height,kind,swing_side,swing_hinge) \
                      VALUES (?1,?2,?3,?4,?5,?6,?7,?8)",
                     p,
@@ -887,16 +911,18 @@ pub(in crate::ifc) fn commit_with_ctl(
         ];
         let id = match lk.existing("curtain_wall", k)? {
             Some(id) => {
-                db.execute(
+                exec(
+                    db,
                     "UPDATE curtain_wall SET level=?1,name=?2,ax=?3,ay=?4,bx=?5,by=?6,bulge=?7,base_offset=?8,\
                      height=?9,ugrid=?10,vgrid=?11,mullion_in=?12,mullion_border=?13 WHERE id=?14",
                     rusqlite::params_from_iter(vals.iter().copied().chain([&id as &dyn rusqlite::ToSql])),
                 )?;
-                db.execute("DELETE FROM curtain_panel WHERE cw=?1", [id])?;
+                exec(db, "DELETE FROM curtain_panel WHERE cw=?1", [id])?;
                 id
             }
             None => {
-                db.execute(
+                exec(
+                    db,
                     "INSERT INTO curtain_wall(level,name,ax,ay,bx,by,bulge,base_offset,height,ugrid,vgrid,\
                      mullion_in,mullion_border) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13)",
                     vals,
@@ -908,7 +934,8 @@ pub(in crate::ifc) fn commit_with_ctl(
         let mut filled = HashSet::new();
         for (i, j, kind, name, side, hinge) in &c.panels {
             filled.insert((*i, *j));
-            db.execute(
+            exec(
+                db,
                 "INSERT INTO curtain_panel(cw,i,j,kind,name,swing_side,swing_hinge) \
                  VALUES (?1,?2,?3,?4,?5,?6,?7)",
                 params![id, *i as i64, *j as i64, kind, name, side, hinge],
@@ -917,7 +944,8 @@ pub(in crate::ifc) fn commit_with_ctl(
         for i in 0..nu {
             for j in 0..nv {
                 if !filled.contains(&(i, j)) {
-                    db.execute(
+                    exec(
+                        db,
                         "INSERT INTO curtain_panel(cw,i,j,kind,name,swing_side,swing_hinge) \
                          VALUES (?1,?2,?3,'empty','',0,0)",
                         params![id, i as i64, j as i64],
@@ -934,14 +962,16 @@ pub(in crate::ifc) fn commit_with_ctl(
             .map(|(p, g)| format!("{} {} {} {}", p.0, p.1, g.0, g.1));
         let id = match lk.existing("slab", k)? {
             Some(id) => {
-                db.execute(
+                exec(
+                    db,
                     "UPDATE slab SET level=?2, stype=?3, offset=?4, slope=?5 WHERE id=?1",
                     params![id, lv[s.level], sty[s.slab_type], s.offset, slope],
                 )?;
                 id
             }
             None => {
-                db.execute(
+                exec(
+                    db,
                     "INSERT INTO slab(level, stype, offset, slope) VALUES (?1,?2,?3,?4)",
                     params![lv[s.level], sty[s.slab_type], s.offset, slope],
                 )?;
@@ -956,14 +986,16 @@ pub(in crate::ifc) fn commit_with_ctl(
         let id =
             match lk.existing("room", k)? {
                 Some(id) => {
-                    db.execute(
+                    exec(
+                    db,
                     "UPDATE room SET level=?2,name=?3,number=?4,px=?5,py=?6,height=?7 WHERE id=?1",
                     params![id, lv[r.level], r.name, r.number, r.point.0, r.point.1, r.height],
                 )?;
                     id
                 }
                 None => {
-                    db.execute(
+                    exec(
+                    db,
                     "INSERT INTO room(level,name,number,px,py,height) VALUES (?1,?2,?3,?4,?5,?6)",
                     params![lv[r.level], r.name, r.number, r.point.0, r.point.1, r.height],
                 )?;
@@ -998,7 +1030,8 @@ pub(in crate::ifc) fn commit_with_ctl(
         ];
         let id = match ex {
             Some(id) => {
-                db.execute(
+                exec(
+                    db,
                     "UPDATE grid SET name=?1,ax=?2,ay=?3,bx=?4,by=?5,bulge=?6,base_level=?7,top_level=?8,\
                      bubbles=?9 WHERE id=?10",
                     rusqlite::params_from_iter(vals.iter().copied().chain([&id as &dyn rusqlite::ToSql])),
@@ -1006,7 +1039,8 @@ pub(in crate::ifc) fn commit_with_ctl(
                 id
             }
             None => {
-                db.execute(
+                exec(
+                    db,
                     "INSERT INTO grid(name,ax,ay,bx,by,bulge,base_level,top_level,bubbles) \
                      VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9)",
                     vals,
@@ -1019,14 +1053,16 @@ pub(in crate::ifc) fn commit_with_ctl(
     for (k, x) in pl.seps.iter().enumerate() {
         let id = match lk.existing("room_sep", k)? {
             Some(id) => {
-                db.execute(
+                exec(
+                    db,
                     "UPDATE room_sep SET level=?2,ax=?3,ay=?4,bx=?5,by=?6 WHERE id=?1",
                     params![id, lv[x.level], x.a.0, x.a.1, x.b.0, x.b.1],
                 )?;
                 id
             }
             None => {
-                db.execute(
+                exec(
+                    db,
                     "INSERT INTO room_sep(level,ax,ay,bx,by) VALUES (?1,?2,?3,?4,?5)",
                     params![lv[x.level], x.a.0, x.a.1, x.b.0, x.b.1],
                 )?;
@@ -1051,7 +1087,8 @@ pub(in crate::ifc) fn commit_with_ctl(
         };
         let id = match lk.existing("comp", k)? {
             Some(id) => {
-                db.execute(
+                exec(
+                    db,
                     "UPDATE comp SET level=?2,ctype=?3,x=?4,y=?5,z=?6,rotation=?7,mirror=?8,host_wall=?9,\
                      host_slab=?10,vals=?11 WHERE id=?1",
                     params![id, lv[c.level], cty, x, y, z, r, m as i64, wall, slab, c.vals],
@@ -1059,7 +1096,8 @@ pub(in crate::ifc) fn commit_with_ctl(
                 id
             }
             None => {
-                db.execute(
+                exec(
+                    db,
                     "INSERT INTO comp(level,ctype,x,y,z,rotation,mirror,host_wall,host_slab,vals) \
                      VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10)",
                     params![lv[c.level], cty, x, y, z, r, m as i64, wall, slab, c.vals],
@@ -1092,7 +1130,8 @@ pub(in crate::ifc) fn commit_with_ctl(
                     None => {
                         let n = unique(db, "mep_system", &m.system)?;
                         let c = m.kind.color();
-                        db.execute(
+                        exec(
+                            db,
                             "INSERT INTO mep_system(name,kind,color) VALUES (?1,?2,?3)",
                             params![
                                 n,
@@ -1160,7 +1199,8 @@ pub(in crate::ifc) fn commit_with_ctl(
                     Some(t) => t,
                     None => {
                         let n = unique(db, "member_type", &m.type_name)?;
-                        db.execute(
+                        exec(
+                            db,
                             "INSERT INTO member_type(name, shape, material) VALUES (?1,?2,?3)",
                             params![n, shape, m.material],
                         )?;
@@ -1362,14 +1402,16 @@ pub(in crate::ifc) fn commit_with_ctl(
         }
         let id = match lk.existing("mesh", k)? {
             Some(id) => {
-                db.execute(
+                exec(
+                    db,
                     "UPDATE mesh SET level=?2,category=?3,name=?4,positions=?5,indices=?6 WHERE id=?1",
                     params![id, lv[m.level], m.category, m.name, pb, ib],
                 )?;
                 id
             }
             None => {
-                db.execute(
+                exec(
+                    db,
                     "INSERT INTO mesh(level,category,name,positions,indices) VALUES (?1,?2,?3,?4,?5)",
                     params![lv[m.level], m.category, m.name, pb, ib],
                 )?;
@@ -1381,7 +1423,7 @@ pub(in crate::ifc) fn commit_with_ctl(
     crate::ifc::laps::mark("c_meshes");
     if !pl.project_props.is_empty() {
         lk.snaps.save(db, "prop", "ref", 0)?;
-        db.execute("DELETE FROM prop WHERE kind='project' AND ref=0", [])?;
+        exec(db, "DELETE FROM prop WHERE kind='project' AND ref=0", [])?;
         write_props(db, &mut *lk.snaps, "project", 0, &pl.project_props)?;
         lk.sync.properties += pl.project_props.len();
     }
@@ -1414,7 +1456,8 @@ fn put_footing(db: &Connection, s: &ddc_model::FootingSpec, id: Option<i64>) -> 
         .map(|t| format!("{} {} {}", t.w, t.l, t.h))
         .collect::<Vec<_>>()
         .join(";");
-    db.execute(
+    exec(
+        db,
         "INSERT OR REPLACE INTO iso_footing(id,level,col,x,y,ex,ey,rotation,round,steps,top_offset,\
          material,frot,ftop) VALUES (?1,?2,NULL,?3,?4,0,0,?5,?6,?7,?8,?9,?5,?8)",
         params![
@@ -1445,7 +1488,8 @@ fn put_strip(
             "strip footing: width, depth and length must be positive".into(),
         ));
     }
-    db.execute(
+    exec(
+        db,
         "INSERT OR REPLACE INTO strip_footing(id,level,wall,ax,ay,bx,by,bulge,width,depth,ecc,\
          top_offset,material,ftop) VALUES (?1,?2,NULL,?3,?4,?5,?6,0,?7,?8,0,?9,?10,?9)",
         params![
@@ -1509,7 +1553,8 @@ fn close_rooms(
                 if !seen.insert((ka.min(kb), ka.max(kb))) {
                     continue;
                 }
-                db.execute(
+                exec(
+                    db,
                     "INSERT INTO room_sep(level,ax,ay,bx,by) VALUES (?1,?2,?3,?4,?5)",
                     params![lv[level], a.0, a.1, b.0, b.1],
                 )?;
