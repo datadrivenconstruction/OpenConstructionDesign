@@ -648,6 +648,11 @@ fn write_type(
             name.trim()
         )));
     }
+    let was: String = db.query_row("SELECT name FROM wall_type WHERE id=?1", [id], |r| r.get(0))?;
+    // only a changed name is checked: imported models may already hold names that differ by case
+    if was.trim() != name.trim() {
+        crate::types::refuse_name_like(db, "wall_type", "wall type", name, id)?;
+    }
     let old = read_layers(db, id)?;
     let mut inv = Inv::default()
         .delete("wall_type_layer", "wtype", id)
@@ -829,6 +834,7 @@ impl Model {
                     "a wall type named '{name}' already exists"
                 )));
             }
+            crate::types::refuse_name_like(db, "wall_type", "wall type", &name, id)?;
             let inv = Inv::default().restore(db, "wall_type", "id", id)?;
             if db.execute("UPDATE wall_type SET name=?2 WHERE id=?1", params![id, name])? == 0 {
                 return bad("no such wall type");
@@ -848,6 +854,7 @@ impl Model {
                     "a wall type named '{name}' already exists"
                 )));
             }
+            crate::types::refuse_name_like(db, "wall_type", "wall type", &name, 0)?;
             let (new, inv) = insert_type(db, &name, &layers)?;
             let inv = crate::types::copy_type_data_inv(db, "wall_type", id, new, inv)?;
             Ok((new, new, inv))
