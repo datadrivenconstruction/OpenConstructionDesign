@@ -12,9 +12,10 @@ use ddc_model::{
 };
 
 use super::output::{builtin_table, section_marks, stamp_from_project};
+use super::stamp_tpl::{is_profile, sheet_template, CellSource, OwnStamp, StampTemplate, STAMP_TEMPLATE_FIELD};
 use super::table::{draw_split, Layout, Room, Table};
 use super::{
-    arc_pts, compose_styled, data, err, num, pdf, text_w, weights, LengthUnits, Mark, Pen, SheetDrawing,
+    arc_pts, compose_stamped, data, err, num, pdf, text_w, weights, LengthUnits, Mark, Pen, SheetDrawing,
     SheetError, SheetSpec, ViewStyle, Viewport, LEVELS, SCHED, STAMP, TITLES,
 };
 
@@ -728,6 +729,42 @@ impl DrawArea {
         let stamp = [frame[2] - sw, frame[1], frame[2], frame[1] + sh];
         DrawArea { frame, stamp }
     }
+
+    /// The area beside a stamp template instead of the profile's title block.
+    fn own(mut self, t: Option<&StampTemplate>) -> Self {
+        if let Some(t) = t {
+            let f = self.frame;
+            self.stamp = [f[2] - t.w, f[1], f[2], f[1] + t.h];
+        }
+        self
+    }
+}
+
+/// Sheet values a stamp template may show beyond those of the sheet's profile: the sheet count,
+/// the sheet number and the date of the latest revision, whatever the profile.
+fn template_fields(
+    m: &Model,
+    s: &SheetDef,
+    revs: &[ddc_model::Revision],
+    ctx: &Ctx,
+    f: &mut BTreeMap<String, String>,
+) -> Result<(), SheetError> {
+    let total = match ctx.index {
+        Some((_, n)) => n,
+        None => m.sheets().map_err(me)?.len(),
+    };
+    let date = revs.last().map(|r| r.date.clone()).unwrap_or_default();
+    for (k, v) in [
+        ("sheets", total.to_string()),
+        ("identification", s.number.clone()),
+        ("date", date.clone()),
+        ("issue_date", date),
+    ] {
+        if !v.is_empty() {
+            f.entry(k.to_string()).or_insert(v);
+        }
+    }
+    Ok(())
 }
 
 /// The least shift, mm, that keeps the marks of viewport `k` (view, dimensions, tags, title)
@@ -798,6 +835,13 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
     let mut views = vec![];
     let mut notes = vec![];
     let mut warnings = vec![];
+    let revs = m.revisions(id).map_err(me)?;
+    let tpl = sheet_template(m, &s)?;
+    if let (None, Some(n)) = (&tpl, s.fields.get(STAMP_TEMPLATE_FIELD)) {
+        if !n.trim().is_empty() && !is_profile(n) {
+            warnings.push((ctx.text)("sheets.stamp_tpl.missing").replace("{name}", n.trim()));
+        }
+    }
     for (_, v) in &vps {
         let mut d = view_drawing(m, v)?;
         d.bbox = v.crop.unwrap_or_else(|| extent_with_labels(&d, v.scale, &s.standard));
@@ -824,11 +868,15 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
         .zip(&views)
         .map(|((_, v), d)| rect_of(v, d.bbox))
         .collect();
+    let mut fields = auto_fields(m, id, &s, &vps, ctx)?;
+    if tpl.is_some() {
+        template_fields(m, &s, &revs, ctx, &mut fields)?;
+    }
     let spec = SheetSpec {
         paper: s.paper.clone(),
         landscape: s.landscape,
         standard: s.standard.clone(),
-        fields: auto_fields(m, id, &s, &vps, ctx)?,
+        fields,
         viewports: views
             .iter()
             .zip(&vps)
@@ -850,7 +898,11 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
         .map(|(_, v)| ViewStyle::of(m, &v.view).map(|s| Some(s.with_scale(v.scale))))
         .collect::<Result<_, _>>()
         .map_err(me)?;
-    let mut dr = compose_styled(&spec, &styles)?;
+    let own_stamp = tpl.as_ref().map(|t| OwnStamp {
+        template: t,
+        revisions: &revs,
+    });
+    let mut dr = compose_stamped(&spec, &styles, own_stamp.as_ref())?;
     let mut placed = vec![];
     let own;
     let refs = match ctx.refs {
@@ -870,7 +922,7 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
         false => None,
     };
     let details = m.viewport_details(id).map_err(me)?;
-    let area = DrawArea::of(&s.standard, dr.width, dr.height);
+    let area = DrawArea::of(&s.standard, dr.width, dr.height).own(tpl.as_ref());
     for (k, ((vid, v), d)) in vps.iter().zip(&views).enumerate() {
         // marks go before cropping: whatever does not fit the viewport is clipped together with the view
         section_marks(
@@ -917,17 +969,26 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
             scale: v.scale,
         });
     }
-    let revs = m.revisions(id).map_err(me)?;
     let d = data();
     let st = &d["standards"][s.standard.as_str()];
     let fr = &st["frame"];
     // a schedule does not overlap the title block and the revision table above it
     let (frame_left, frame_bottom) = (num(fr, "left"), num(fr, "bottom"));
     let right = dr.width - num(fr, "right");
-    let stamp_top = frame_bottom + num(&st["stamp"], "h");
+    let (sw, sh) = match &tpl {
+        Some(t) => (t.w, t.h),
+        None => (num(&st["stamp"], "w"), num(&st["stamp"], "h")),
+    };
+    let stamp_top = frame_bottom + sh;
     let mut room_top = stamp_top;
-    let mut stamp_left = right - num(&st["stamp"], "w");
-    if !revs.is_empty() {
+    let mut stamp_left = right - sw;
+    // a template with revision rows shows them itself
+    let rows_in_stamp = tpl.as_ref().is_some_and(|t| {
+        t.cells
+            .iter()
+            .any(|c| matches!(c.source, CellSource::Revisions(_)))
+    });
+    if !revs.is_empty() && !rows_in_stamp {
         let t = Table {
             title: (ctx.text)("sheets.paper.revisions"),
             header: ["rev_mark", "rev_date", "rev_desc", "rev_by"]

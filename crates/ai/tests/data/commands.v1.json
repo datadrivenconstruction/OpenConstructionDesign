@@ -16853,6 +16853,195 @@
       "version": 3
     },
     {
+      "destructive": true,
+      "id": "stamp_template",
+      "input": {
+        "additionalProperties": false,
+        "properties": {
+          "delete": {
+            "description": "true deletes the saved template; its sheets get the profile's stamp",
+            "type": "boolean"
+          },
+          "name": {
+            "description": "Template name; iso or gost with select goes back to the profile's stamp",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "select": {
+            "description": "Sheets that draw it: all, drawing_set or a sheet set name",
+            "maxLength": 80,
+            "type": "string"
+          },
+          "template": {
+            "additionalProperties": false,
+            "description": "The template to save under name (replaces a saved one)",
+            "properties": {
+              "cells": {
+                "description": "Cells inside the stamp, not overlapping; one source each",
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "field": {
+                      "description": "Project or sheet value shown: name, number, client, organization, author, checker, approver, stage, status, title, sheet, sheets, scale, revision, identification, date, issue_date",
+                      "maxLength": 60,
+                      "type": "string"
+                    },
+                    "h": {
+                      "description": "Height, mm",
+                      "type": "number"
+                    },
+                    "label": {
+                      "description": "Caption at the top of the cell",
+                      "maxLength": 200,
+                      "type": "string"
+                    },
+                    "logo": {
+                      "description": "true shows the project logo",
+                      "type": "boolean"
+                    },
+                    "revisions": {
+                      "description": "Rows of the latest revisions, newest first, under a header row",
+                      "type": "integer"
+                    },
+                    "text": {
+                      "description": "Fixed text shown",
+                      "maxLength": 200,
+                      "type": "string"
+                    },
+                    "value_h": {
+                      "description": "Value text height, mm",
+                      "type": "number"
+                    },
+                    "w": {
+                      "description": "Width, mm",
+                      "type": "number"
+                    },
+                    "x": {
+                      "description": "Left edge from the stamp's lower-left corner, mm",
+                      "type": "number"
+                    },
+                    "y": {
+                      "description": "Bottom edge from the stamp's lower-left corner, mm",
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "x",
+                    "y",
+                    "w",
+                    "h"
+                  ],
+                  "type": "object"
+                },
+                "maxItems": 120,
+                "type": "array"
+              },
+              "format": {
+                "maxLength": 40,
+                "type": "string"
+              },
+              "h": {
+                "description": "Stamp height, mm",
+                "type": "number"
+              },
+              "name": {
+                "maxLength": 80,
+                "type": "string"
+              },
+              "version": {
+                "type": "integer"
+              },
+              "w": {
+                "description": "Stamp width, mm",
+                "type": "number"
+              }
+            },
+            "required": [
+              "w",
+              "h",
+              "cells"
+            ],
+            "type": "object"
+          },
+          "title": {
+            "description": "Item title, shown to the person",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "why": {
+            "description": "One-sentence reason, for the history",
+            "maxLength": 300,
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "name"
+        ],
+        "type": "object"
+      },
+      "kind": "edit",
+      "read_only": false,
+      "result": {
+        "oneOf": [
+          {
+            "properties": {
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "code": {
+                "enum": [
+                  "unknown_command",
+                  "invalid_args",
+                  "not_allowed",
+                  "not_found",
+                  "no_effect",
+                  "conflict",
+                  "limit",
+                  "cancelled",
+                  "busy",
+                  "failed"
+                ]
+              },
+              "error": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              },
+              "refs": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "untrusted": {
+                "const": "data"
+              }
+            },
+            "required": [
+              "untrusted",
+              "error",
+              "code"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "summary": "Plan: an own title block (stamp template): save it with cells of a project or sheet field, fixed text, the logo or revision rows; delete it; select it on all sheets, the drawing set or a sheet set instead of the profile's stamp. Refusals name the cell, what came and what is allowed.",
+      "surface": "all",
+      "text": "api.cmd.stamp_template",
+      "version": 1
+    },
+    {
       "destructive": false,
       "id": "deliver_project",
       "input": {
