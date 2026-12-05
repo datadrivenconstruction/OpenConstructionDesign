@@ -1,0 +1,14 @@
+{
+ "click.pick.top": "Oberkante",
+ "click.pick.join_a": "Anfang",
+ "click.pick.join_b": "Ende",
+ "click.tip.top": "Woran die Oberkante aller {n} ausgewählten hängt: eigene Höhe, ein Geschoss darüber oder ein Dach. Ein Rückgängig-Schritt.",
+ "click.tip.join_a": "Wie der Anfang aller {n} ausgewählten an die nächste Wand anschließt. Ein Rückgängig-Schritt.",
+ "click.tip.join_b": "Wie das Ende aller {n} ausgewählten an die nächste Wand anschließt. Ein Rückgängig-Schritt.",
+ "click.top.none": "Eigene Höhe",
+ "click.top.roof": "Dach {n}",
+ "click.join.butt": "Stumpf",
+ "click.join.miter": "Gehrung",
+ "click.join.square": "Rechtwinklig",
+ "click.join.none": "Nicht verbunden"
+}

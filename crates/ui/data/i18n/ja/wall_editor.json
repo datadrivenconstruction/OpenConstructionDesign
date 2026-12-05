@@ -1,0 +1,14 @@
+{
+ "click.pick.top": "上端",
+ "click.pick.join_a": "始端",
+ "click.pick.join_b": "終端",
+ "click.tip.top": "選択した {n} 件の上端の拘束先: 自身の高さ、上のレベル、または屋根。元に戻す 1 回分。",
+ "click.tip.join_a": "選択した {n} 件の始端が次の壁とどう結合するか。元に戻す 1 回分。",
+ "click.tip.join_b": "選択した {n} 件の終端が次の壁とどう結合するか。元に戻す 1 回分。",
+ "click.top.none": "自身の高さ",
+ "click.top.roof": "屋根 {n}",
+ "click.join.butt": "突き付け",
+ "click.join.miter": "留め",
+ "click.join.square": "直角",
+ "click.join.none": "結合しない"
+}

@@ -1,0 +1,14 @@
+{
+ "click.pick.top": "Vrh",
+ "click.pick.join_a": "Početak",
+ "click.pick.join_b": "Kraj",
+ "click.tip.top": "Za što se veže vrh svih {n} odabranih: vlastita visina, viša etaža ili krov. Jedan korak poništavanja.",
+ "click.tip.join_a": "Kako se početak svih {n} odabranih spaja sa sljedećim zidom. Jedan korak poništavanja.",
+ "click.tip.join_b": "Kako se kraj svih {n} odabranih spaja sa sljedećim zidom. Jedan korak poništavanja.",
+ "click.top.none": "Vlastita visina",
+ "click.top.roof": "Krov {n}",
+ "click.join.butt": "Sučeljeno",
+ "click.join.miter": "Pod kutom",
+ "click.join.square": "Pravokutno",
+ "click.join.none": "Nije spojeno"
+}

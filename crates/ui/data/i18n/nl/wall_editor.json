@@ -1,0 +1,14 @@
+{
+ "click.pick.top": "Bovenkant",
+ "click.pick.join_a": "Begin",
+ "click.pick.join_b": "Eind",
+ "click.tip.top": "Waaraan de bovenkant van alle {n} geselecteerde vastzit: eigen hoogte, een hoger niveau of een dak. Eén stap ongedaan maken.",
+ "click.tip.join_a": "Hoe het begin van alle {n} geselecteerde aansluit op de volgende wand. Eén stap ongedaan maken.",
+ "click.tip.join_b": "Hoe het eind van alle {n} geselecteerde aansluit op de volgende wand. Eén stap ongedaan maken.",
+ "click.top.none": "Eigen hoogte",
+ "click.top.roof": "Dak {n}",
+ "click.join.butt": "Stomp",
+ "click.join.miter": "Verstek",
+ "click.join.square": "Haaks",
+ "click.join.none": "Niet verbonden"
+}

@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! The body of the bar over a selection, in every interface mode: what is selected (one chip per
 //! kind narrows the selection), the type, the key values typed in place with a live preview,
-//! a roof's slope per edge, then the kind's actions, Ask AI and delete. Values and types are
+//! a roof's slope per edge, a wall's top and end joins as lists, then the kind's actions, Ask AI and delete. Values and types are
 //! written by `click_edit` as the assistant's own steps, one undo step per change.
 
 use super::{btn_reason, k, ctx_cmds, DELETE_CMD};
@@ -28,6 +28,8 @@ pub struct Bar {
     fields: Vec<Field>,
     types: Option<Types>,
     edges: Option<Vec<Option<f64>>>,
+    /// Lists of a wall selection: what the top holds to, how each end joins.
+    picks: Vec<ce::Pick>,
     levels: Vec<String>,
     /// Typed text per field name (`edge.N` for a roof edge).
     bufs: HashMap<String, String>,
@@ -84,6 +86,7 @@ impl Bar {
         self.fields = ce::fields(&ed.model, &self.items);
         self.types = ce::types(&ed.model, &self.items);
         self.edges = ce::roof_edges(&ed.model, &self.items);
+        self.picks = ce::picks(&ed.model, &self.items);
         self.levels = crate::ai::modify_plan::levels(&ed.model).map(|v| v.into_iter().map(|l| l.1).collect()).unwrap_or_default();
         if !same_sel {
             // a preview of the last selection stays as its change: it is never taken back here
@@ -360,6 +363,25 @@ impl EditorApp {
         }
     }
 
+    /// A list of the element API (`ce::picks`): its caption, the options, the written value
+    /// through the same steps as a typed one; a mixed or unlisted value shows a dash.
+    fn click_pick(&mut self, ui: &mut egui::Ui, bar: &mut Bar, p: &ce::Pick) {
+        let th = self.sh.theme.clone();
+        let label = tr(&format!("click.pick.{}", p.name), &[]);
+        ui.label(th.rich(Role::Caption, &label).color(th.c("text.secondary")));
+        let names: Vec<&str> = p.options.iter().map(|o| o.1.as_str()).collect();
+        let mut sel = p.current.unwrap_or(usize::MAX);
+        let r = widgets::dropdown_shown(ui, &th, ("ddc.clickbar.pick", p.name), &mut sel, &names, Some(110.0), None, None, p.current.is_none().then_some("\u{2014}"));
+        let n = bar.items.len().to_string();
+        let r = widgets::rich_tooltip(r, &th, &label, &tr(&format!("click.tip.{}", p.name), &[("n", n.as_str())]), "");
+        if r.changed() {
+            if let Some((value, _)) = p.options.get(sel) {
+                let steps = ce::set_steps(&self.ed.model, &bar.items, p.name, value);
+                self.click_commit(bar, p.name, Some(Ok(steps)));
+            }
+        }
+    }
+
     /// A chip per kind of a mixed selection: a click keeps only that kind.
     fn click_kinds(&mut self, ui: &mut egui::Ui, bar: &Bar) {
         let th = self.sh.theme.clone();
@@ -420,6 +442,18 @@ impl EditorApp {
                     }
                 });
             }
+            // a wall's top and end joins: lists, on their own row
+            let picks = bar.picks.clone();
+            if !picks.is_empty() {
+                ui.allocate_ui_with_layout(row_h(ui), row(rtl), |ui| {
+                    ui.spacing_mut().item_spacing.x = k::INSET;
+                    ui.add_space(k::INSET);
+                    for p in &picks {
+                        self.click_pick(ui, &mut bar, p);
+                        ui.add_space(k::INSET);
+                    }
+                });
+            }
             // a roof's edges get their own row: with the level picker one row outgrows a narrow canvas
             if bar.edges.is_some() {
                 ui.allocate_ui_with_layout(row_h(ui), row(rtl), |ui| {
@@ -446,12 +480,12 @@ impl EditorApp {
         let mut ids = ctx_cmds(&self.sh.reg, cat_key);
         let one_kind = bar.kinds.len() == 1;
         let kind = bar.kinds.first().map_or("", |k| k.0);
-        let extra = match kind {
-            "roof" if one_kind => Some("arch.roof_edges"),
-            "wall" if one_kind => Some("ctx.wall.attach"),
-            _ => None,
+        let extra: &[&str] = match kind {
+            "roof" if one_kind => &["arch.roof_edges"],
+            "wall" if one_kind => &["ctx.wall.attach", "ctx.wall.profile"],
+            _ => &[],
         };
-        for id in extra.into_iter().chain(["mod.select_similar", widgets::ribbon::ASK_AI_CMD]) {
+        for id in extra.iter().copied().chain(["mod.select_similar", widgets::ribbon::ASK_AI_CMD]) {
             if !ids.iter().any(|x| x == id) {
                 ids.push(id.to_string());
             }
