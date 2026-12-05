@@ -122,5 +122,16 @@
  "sheets.std.iso.approver": "批准人",
  "sheets.std.gost.chief": "总工程师",
  "sheets.std.gost.doc_no": "文档编号",
- "sheets.std.iso.document_type": "文档类型"
+ "sheets.std.iso.document_type": "文档类型",
+ "sheets.std.iso.checker": "审核",
+ "sheets.std.iso.project": "项目",
+ "sheets.std.iso.project_no": "项目编号",
+ "sheets.std.iso.stage": "阶段",
+ "sheets.paper.door_schedule": "门表",
+ "sheets.paper.window_schedule": "窗表",
+ "sheets.paper.col_mark": "编号",
+ "sheets.paper.col_level": "标高",
+ "sheets.paper.col_width": "宽度, mm",
+ "sheets.paper.col_height": "高度, mm",
+ "sheets.paper.col_sill": "窗台, mm"
 }

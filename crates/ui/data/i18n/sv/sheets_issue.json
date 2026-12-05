@@ -122,5 +122,16 @@
  "sheets.std.iso.approver": "Godkänd av",
  "sheets.std.gost.chief": "Huvudkonstr.",
  "sheets.std.gost.doc_no": "Dok.nr",
- "sheets.std.iso.document_type": "Dokumenttyp"
+ "sheets.std.iso.document_type": "Dokumenttyp",
+ "sheets.std.iso.checker": "Granskad av",
+ "sheets.std.iso.project": "Projekt",
+ "sheets.std.iso.project_no": "Projektnr",
+ "sheets.std.iso.stage": "Skede",
+ "sheets.paper.door_schedule": "Dörrförteckning",
+ "sheets.paper.window_schedule": "Fönsterförteckning",
+ "sheets.paper.col_mark": "Märkning",
+ "sheets.paper.col_level": "Plan",
+ "sheets.paper.col_width": "Bredd, mm",
+ "sheets.paper.col_height": "Höjd, mm",
+ "sheets.paper.col_sill": "Bröstning, mm"
 }

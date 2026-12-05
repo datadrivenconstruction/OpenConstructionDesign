@@ -122,5 +122,16 @@
  "sheets.std.iso.approver": "Баталсан",
  "sheets.std.gost.chief": "Ерөнхий инженер",
  "sheets.std.gost.doc_no": "Баримт №",
- "sheets.std.iso.document_type": "Баримтын төрөл"
+ "sheets.std.iso.document_type": "Баримтын төрөл",
+ "sheets.std.iso.checker": "Хянасан",
+ "sheets.std.iso.project": "Төсөл",
+ "sheets.std.iso.project_no": "Төслийн №",
+ "sheets.std.iso.stage": "Үе шат",
+ "sheets.paper.door_schedule": "Хаалганы жагсаалт",
+ "sheets.paper.window_schedule": "Цонхны жагсаалт",
+ "sheets.paper.col_mark": "Тэмдэг",
+ "sheets.paper.col_level": "Давхар",
+ "sheets.paper.col_width": "Өргөн, mm",
+ "sheets.paper.col_height": "Өндөр, mm",
+ "sheets.paper.col_sill": "Цонхны тавцан, mm"
 }

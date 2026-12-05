@@ -111,5 +111,7 @@
  "shv.fld.iso.document_type": "دستاویز کی قسم",
  "shv.fld.iso.status": "دستاویز کی حیثیت",
  "shv.fld.iso.revision": "ریویژن",
- "shv.fld.iso.issue_date": "اجرا کی تاریخ"
+ "shv.fld.iso.issue_date": "اجرا کی تاریخ",
+ "shv.fld.iso.project": "منصوبہ",
+ "shv.fld.iso.project_no": "منصوبہ نمبر"
 }

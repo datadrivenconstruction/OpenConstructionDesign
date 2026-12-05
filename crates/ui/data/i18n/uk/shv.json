@@ -115,5 +115,7 @@
  "shv.fld.iso.document_type": "Тип документа",
  "shv.fld.iso.status": "Статус документа",
  "shv.fld.iso.revision": "Редакція",
- "shv.fld.iso.issue_date": "Дата випуску"
+ "shv.fld.iso.issue_date": "Дата випуску",
+ "shv.fld.iso.project": "Проєкт",
+ "shv.fld.iso.project_no": "Номер проєкту"
 }

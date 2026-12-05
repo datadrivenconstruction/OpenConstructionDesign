@@ -122,5 +122,16 @@
  "sheets.std.iso.approver": "Inaprubahan ni",
  "sheets.std.gost.chief": "Punong inhinyero",
  "sheets.std.gost.doc_no": "Blg. ng dok.",
- "sheets.std.iso.document_type": "Uri ng dokumento"
+ "sheets.std.iso.document_type": "Uri ng dokumento",
+ "sheets.std.iso.checker": "Sinuri ni",
+ "sheets.std.iso.project": "Proyekto",
+ "sheets.std.iso.project_no": "Blg. ng proyekto",
+ "sheets.std.iso.stage": "Yugto",
+ "sheets.paper.door_schedule": "Talaan ng mga pinto",
+ "sheets.paper.window_schedule": "Talaan ng mga bintana",
+ "sheets.paper.col_mark": "Marka",
+ "sheets.paper.col_level": "Antas",
+ "sheets.paper.col_width": "Lapad, mm",
+ "sheets.paper.col_height": "Taas, mm",
+ "sheets.paper.col_sill": "Pasamano, mm"
 }

@@ -111,5 +111,7 @@
  "shv.fld.iso.document_type": "Rodzaj dokumentu",
  "shv.fld.iso.status": "Status dokumentu",
  "shv.fld.iso.revision": "Rewizja",
- "shv.fld.iso.issue_date": "Data wydania"
+ "shv.fld.iso.issue_date": "Data wydania",
+ "shv.fld.iso.project": "Projekt",
+ "shv.fld.iso.project_no": "Numer projektu"
 }

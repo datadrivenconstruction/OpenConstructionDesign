@@ -122,5 +122,16 @@
  "sheets.std.iso.approver": "অনুমোদনকারী",
  "sheets.std.gost.chief": "প্রধান প্রকৌশলী",
  "sheets.std.gost.doc_no": "নথি নং",
- "sheets.std.iso.document_type": "নথির ধরন"
+ "sheets.std.iso.document_type": "নথির ধরন",
+ "sheets.std.iso.checker": "পরীক্ষক",
+ "sheets.std.iso.project": "প্রকল্প",
+ "sheets.std.iso.project_no": "প্রকল্প নং",
+ "sheets.std.iso.stage": "পর্যায়",
+ "sheets.paper.door_schedule": "দরজার তালিকা",
+ "sheets.paper.window_schedule": "জানালার তালিকা",
+ "sheets.paper.col_mark": "চিহ্ন",
+ "sheets.paper.col_level": "তল",
+ "sheets.paper.col_width": "প্রস্থ, mm",
+ "sheets.paper.col_height": "উচ্চতা, mm",
+ "sheets.paper.col_sill": "সিল, mm"
 }

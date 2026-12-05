@@ -111,5 +111,7 @@
  "shv.fld.iso.document_type": "Dokumentumtípus",
  "shv.fld.iso.status": "Dokumentum állapota",
  "shv.fld.iso.revision": "Felülvizsgálat",
- "shv.fld.iso.issue_date": "Kiadás dátuma"
+ "shv.fld.iso.issue_date": "Kiadás dátuma",
+ "shv.fld.iso.project": "Projekt",
+ "shv.fld.iso.project_no": "Projektszám"
 }

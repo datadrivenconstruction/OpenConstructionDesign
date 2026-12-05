@@ -122,5 +122,16 @@
  "sheets.std.iso.approver": "Godkjent av",
  "sheets.std.gost.chief": "Fagansvarlig",
  "sheets.std.gost.doc_no": "Dok.nr.",
- "sheets.std.iso.document_type": "Dokumenttype"
+ "sheets.std.iso.document_type": "Dokumenttype",
+ "sheets.std.iso.checker": "Kontrollert av",
+ "sheets.std.iso.project": "Prosjekt",
+ "sheets.std.iso.project_no": "Prosjektnr.",
+ "sheets.std.iso.stage": "Fase",
+ "sheets.paper.door_schedule": "Dørliste",
+ "sheets.paper.window_schedule": "Vindusliste",
+ "sheets.paper.col_mark": "Merke",
+ "sheets.paper.col_level": "Etasje",
+ "sheets.paper.col_width": "Bredde, mm",
+ "sheets.paper.col_height": "Høyde, mm",
+ "sheets.paper.col_sill": "Brystning, mm"
 }

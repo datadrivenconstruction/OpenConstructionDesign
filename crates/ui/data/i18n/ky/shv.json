@@ -111,5 +111,7 @@
  "shv.fld.iso.document_type": "Документтин түрү",
  "shv.fld.iso.status": "Документтин статусу",
  "shv.fld.iso.revision": "Ревизия",
- "shv.fld.iso.issue_date": "Чыгарылган күнү"
+ "shv.fld.iso.issue_date": "Чыгарылган күнү",
+ "shv.fld.iso.project": "Долбоор",
+ "shv.fld.iso.project_no": "Долбоордун номери"
 }

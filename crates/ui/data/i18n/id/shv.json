@@ -111,5 +111,7 @@
  "shv.fld.iso.document_type": "Jenis dokumen",
  "shv.fld.iso.status": "Status dokumen",
  "shv.fld.iso.revision": "Revisi",
- "shv.fld.iso.issue_date": "Tanggal terbit"
+ "shv.fld.iso.issue_date": "Tanggal terbit",
+ "shv.fld.iso.project": "Proyek",
+ "shv.fld.iso.project_no": "Nomor proyek"
 }

@@ -122,5 +122,16 @@
  "sheets.std.iso.approver": "Schválil",
  "sheets.std.gost.chief": "Hlavní inženýr",
  "sheets.std.gost.doc_no": "Č. dok.",
- "sheets.std.iso.document_type": "Typ dokumentu"
+ "sheets.std.iso.document_type": "Typ dokumentu",
+ "sheets.std.iso.checker": "Kontroloval",
+ "sheets.std.iso.project": "Projekt",
+ "sheets.std.iso.project_no": "Č. projektu",
+ "sheets.std.iso.stage": "Stupeň",
+ "sheets.paper.door_schedule": "Výpis dveří",
+ "sheets.paper.window_schedule": "Výpis oken",
+ "sheets.paper.col_mark": "Značka",
+ "sheets.paper.col_level": "Podlaží",
+ "sheets.paper.col_width": "Šířka, mm",
+ "sheets.paper.col_height": "Výška, mm",
+ "sheets.paper.col_sill": "Parapet, mm"
 }

@@ -122,5 +122,16 @@
  "sheets.std.iso.approver": "Godkendt af",
  "sheets.std.gost.chief": "Chefingeniør",
  "sheets.std.gost.doc_no": "Dok.nr.",
- "sheets.std.iso.document_type": "Dokumenttype"
+ "sheets.std.iso.document_type": "Dokumenttype",
+ "sheets.std.iso.checker": "Kontrolleret af",
+ "sheets.std.iso.project": "Projekt",
+ "sheets.std.iso.project_no": "Projektnr.",
+ "sheets.std.iso.stage": "Fase",
+ "sheets.paper.door_schedule": "Dørliste",
+ "sheets.paper.window_schedule": "Vinduesliste",
+ "sheets.paper.col_mark": "Mærke",
+ "sheets.paper.col_level": "Etage",
+ "sheets.paper.col_width": "Bredde, mm",
+ "sheets.paper.col_height": "Højde, mm",
+ "sheets.paper.col_sill": "Brystning, mm"
 }

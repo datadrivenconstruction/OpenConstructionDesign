@@ -122,5 +122,16 @@
  "sheets.std.iso.approver": "Tasdiqlagan",
  "sheets.std.gost.chief": "Bosh muhandis",
  "sheets.std.gost.doc_no": "Hujjat №",
- "sheets.std.iso.document_type": "Hujjat turi"
+ "sheets.std.iso.document_type": "Hujjat turi",
+ "sheets.std.iso.checker": "Tekshirdi",
+ "sheets.std.iso.project": "Loyiha",
+ "sheets.std.iso.project_no": "Loyiha №",
+ "sheets.std.iso.stage": "Bosqich",
+ "sheets.paper.door_schedule": "Eshiklar jadvali",
+ "sheets.paper.window_schedule": "Derazalar jadvali",
+ "sheets.paper.col_mark": "Belgi",
+ "sheets.paper.col_level": "Qavat",
+ "sheets.paper.col_width": "Kenglik, mm",
+ "sheets.paper.col_height": "Balandlik, mm",
+ "sheets.paper.col_sill": "Deraza tokchasi, mm"
 }

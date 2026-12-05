@@ -122,5 +122,16 @@
  "sheets.std.iso.approver": "अनुमोदनकर्ता",
  "sheets.std.gost.chief": "मुख्य अभियंता",
  "sheets.std.gost.doc_no": "दस्तावेज़ सं.",
- "sheets.std.iso.document_type": "दस्तावेज़ प्रकार"
+ "sheets.std.iso.document_type": "दस्तावेज़ प्रकार",
+ "sheets.std.iso.checker": "जाँचकर्ता",
+ "sheets.std.iso.project": "परियोजना",
+ "sheets.std.iso.project_no": "परियोजना सं.",
+ "sheets.std.iso.stage": "चरण",
+ "sheets.paper.door_schedule": "दरवाज़ों की सूची",
+ "sheets.paper.window_schedule": "खिड़कियों की सूची",
+ "sheets.paper.col_mark": "चिह्न",
+ "sheets.paper.col_level": "तल",
+ "sheets.paper.col_width": "चौड़ाई, mm",
+ "sheets.paper.col_height": "ऊँचाई, mm",
+ "sheets.paper.col_sill": "सिल, mm"
 }

@@ -111,5 +111,7 @@
  "shv.fld.iso.document_type": "दस्तावेज़ का प्रकार",
  "shv.fld.iso.status": "दस्तावेज़ की स्थिति",
  "shv.fld.iso.revision": "संशोधन",
- "shv.fld.iso.issue_date": "जारी करने की तिथि"
+ "shv.fld.iso.issue_date": "जारी करने की तिथि",
+ "shv.fld.iso.project": "परियोजना",
+ "shv.fld.iso.project_no": "परियोजना संख्या"
 }

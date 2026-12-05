@@ -122,5 +122,16 @@
  "sheets.std.iso.approver": "Затвердив",
  "sheets.std.gost.chief": "ГІП",
  "sheets.std.gost.doc_no": "№ док.",
- "sheets.std.iso.document_type": "Тип документа"
+ "sheets.std.iso.document_type": "Тип документа",
+ "sheets.std.iso.checker": "Перевірив",
+ "sheets.std.iso.project": "Проєкт",
+ "sheets.std.iso.project_no": "№ проєкту",
+ "sheets.std.iso.stage": "Стадія",
+ "sheets.paper.door_schedule": "Відомість дверей",
+ "sheets.paper.window_schedule": "Відомість вікон",
+ "sheets.paper.col_mark": "Марка",
+ "sheets.paper.col_level": "Рівень",
+ "sheets.paper.col_width": "Ширина, mm",
+ "sheets.paper.col_height": "Висота, mm",
+ "sheets.paper.col_sill": "Підвіконня, mm"
 }

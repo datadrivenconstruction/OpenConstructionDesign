@@ -122,5 +122,16 @@
  "sheets.std.iso.approver": "Kinnitaja",
  "sheets.std.gost.chief": "Peainsener",
  "sheets.std.gost.doc_no": "Dok. nr",
- "sheets.std.iso.document_type": "Dokumendi liik"
+ "sheets.std.iso.document_type": "Dokumendi liik",
+ "sheets.std.iso.checker": "Kontrollis",
+ "sheets.std.iso.project": "Projekt",
+ "sheets.std.iso.project_no": "Projekti nr",
+ "sheets.std.iso.stage": "Staadium",
+ "sheets.paper.door_schedule": "Uste spetsifikatsioon",
+ "sheets.paper.window_schedule": "Akende spetsifikatsioon",
+ "sheets.paper.col_mark": "Tähis",
+ "sheets.paper.col_level": "Korrus",
+ "sheets.paper.col_width": "Laius, mm",
+ "sheets.paper.col_height": "Kõrgus, mm",
+ "sheets.paper.col_sill": "Aknalaud, mm"
 }
