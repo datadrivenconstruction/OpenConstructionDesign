@@ -404,6 +404,12 @@ fn parse_rel_ref(a: &J) -> Result<(&'static str, &'static str, i64), String> {
         .copied()
         .find(|r| *r == rel)
         .ok_or_else(|| format!("rel must be one of {}", RELS.join(", ")))?;
+    if matches!(cat, "mep" | "mep_run" | "duct" | "pipe" | "tray" | "conduit") {
+        return Err(format!(
+            "query_relations does not cover MEP runs ({}): list_connectors names what a device connects to, clash what a run hits, elem_describe mep:N its system, size and flow",
+            fmt::text(s)
+        ));
+    }
     let cat = [
         "wall", "door", "window", "opening", "comp", "floor", "ceiling", "room", "grid", "level",
     ]

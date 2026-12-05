@@ -1564,6 +1564,16 @@ impl Model {
         Ok(out)
     }
 
+    /// The refusal for a connector `name` that `comp` does not have, naming the ones it has.
+    pub fn no_connector(&self, comp: i64, name: &str) -> Error {
+        let have: Vec<String> =
+            self.component_ports(Some(comp)).unwrap_or_default().into_iter().map(|p| p.name).collect();
+        Error::Invalid(match have.is_empty() {
+            true => format!("component {comp} has no connectors"),
+            false => format!("component {comp} has no connector {name}; it has {}", have.join(", ")),
+        })
+    }
+
     /// Connects a component to the nearest run of the system: a stub from the connection point
     /// along its direction, then vertical and horizontal legs to the run (a tap is a tee).
     pub fn mep_connect(&mut self, comp: i64, connector: &str, system: i64) -> Result<i64, Error> {
@@ -1571,9 +1581,7 @@ impl Model {
             .component_ports(Some(comp))?
             .into_iter()
             .find(|p| p.name == connector)
-            .ok_or_else(|| {
-                Error::Invalid(format!("component {comp} has no connector {connector}"))
-            })?;
+            .ok_or_else(|| self.no_connector(comp, connector))?;
         let mut best: Option<(V3, f64, RunSpec)> = None;
         let p = v3(port.at.0, port.at.1, port.at.2);
         let d = v3(port.dir.0, port.dir.1, port.dir.2).normalized();

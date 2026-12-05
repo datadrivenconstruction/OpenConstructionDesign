@@ -83,5 +83,7 @@
  "api.cmd.route_mep": "تخطيط شبكة مسارات من مصدر إلى أهداف",
  "api.cmd.supply_fixtures": "تخطيط المياه والصرف لكل تركيبة صحية",
  "api.cmd.power_devices": "تخطيط دوائر تغذي الأجهزة من لوحة",
- "api.cmd.panel_schedule": "دوائر لوحة توزيع"
+ "api.cmd.panel_schedule": "دوائر لوحة توزيع",
+ "api.cmd.compute_loads": "أحمال التدفئة والتبريد لكل حيز ومنطقة",
+ "api.cmd.list_connectors": "موصلات المكونات الموضوعة"
 }

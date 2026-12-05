@@ -1,0 +1,14 @@
+{
+ "space_loads.title": "Services and loads",
+ "space_loads.people": "People",
+ "space_loads.lighting": "Lighting",
+ "space_loads.equipment": "Equipment",
+ "space_loads.heating_set": "Heating set point",
+ "space_loads.cooling_set": "Cooling set point",
+ "space_loads.airflow": "Supply air",
+ "space_loads.heating": "Heating load",
+ "space_loads.cooling": "Cooling load",
+ "space_loads.supply": "Supply air",
+ "space_loads.people_total": "People",
+ "space_loads.tip": "A number in this unit, or empty for the value of the norms. Loads are computed from the walls, windows and these values."
+}
