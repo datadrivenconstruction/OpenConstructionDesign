@@ -477,6 +477,7 @@ fn handler(name: &str) -> Option<Handler> {
         .chain(tools_write::HANDLERS.iter())
         .chain(super::view_tools::HANDLERS.iter())
         .chain(super::mep_tools::HANDLERS.iter())
+        .chain(super::cover_cmds::HANDLERS.iter())
         .chain(super::conn_tools::HANDLERS.iter())
         .chain(super::project_tools::HANDLERS.iter())
         .chain(super::gen_tools::HANDLERS.iter())
@@ -2040,6 +2041,13 @@ impl ToolHost for Core {
 
     fn take_side_steps(&mut self) -> Vec<ddc_ai::family_quick::SideStep> {
         std::mem::take(&mut self.side)
+    }
+
+    fn erp_read(&mut self, args: &J) -> ToolOutcome {
+        match super::erp_read::answer(args) {
+            Ok(text) => ToolOutcome::ok(text),
+            Err(e) => ToolOutcome::error(e),
+        }
     }
 
     fn undo_last(&mut self) -> ToolOutcome {

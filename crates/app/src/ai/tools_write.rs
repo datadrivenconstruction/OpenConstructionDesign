@@ -20,7 +20,7 @@ use serde_json::{json, Value as J};
 const DEFAULT_VARIANTS: u64 = 3;
 const STOREY: f64 = 3.0;
 
-pub const HANDLERS: [(&str, Handler); 62] = [
+pub const HANDLERS: [(&str, Handler); 77] = [
     ("define_family", define_family),
     ("create_geometry", create_geometry),
     ("run_script", super::script_tools::run_script),
@@ -39,6 +39,15 @@ pub const HANDLERS: [(&str, Handler); 62] = [
     ("extend_line", super::modify_cmds::extend_line),
     ("align_line", super::modify_cmds::align_line),
     ("pin_elements", super::modify_cmds::pin_elements),
+    ("add_dims", super::draft_cmds::add_dims),
+    ("tag_elements", super::draft_cmds::tag_elements),
+    ("add_annotation", super::draft_cmds::add_annotation),
+    ("distribute_openings", super::draft_cmds::distribute_openings),
+    ("match_properties", super::draft_cmds::match_properties),
+    ("edit_groups", super::draft_cmds::edit_groups),
+    ("paste_elements", super::draft_cmds::paste_elements),
+    ("cut_geometry", super::draft_cmds::cut_geometry),
+    ("demolish_elements", super::draft_cmds::demolish_elements),
     ("flip_openings", super::modify_cmds::flip_openings),
     ("join_elements", super::modify_cmds::join_elements),
     ("create_level", super::modify_cmds::create_level),
@@ -49,10 +58,15 @@ pub const HANDLERS: [(&str, Handler); 62] = [
     ("author_scene", super::scene_cmd::author_scene),
     ("create_room", super::room_cmd::create_room),
     ("place_footings", super::modify_cmds::place_footings),
+    ("room_loads", super::modify_cmds::room_loads),
+    ("edit_roof", super::build_tools::edit_roof),
+    ("place_foundation", super::build_tools::place_foundation),
+    ("create_views", super::build_tools::create_views),
     ("create_terrain", super::modify_cmds::create_terrain),
     ("set_material", super::modify_cmds::set_material),
     (ddc_ai::catalog::ELEM_SET, super::elem_tools::elem_set),
     (ddc_ai::catalog::ELEM_SET_TYPE, super::elem_tools::elem_set_type),
+    (ddc_ai::catalog::EDIT_TYPE, super::elem_tools::edit_type),
     (ddc_ai::catalog::MEASURE_SAVE, super::form_cmds::measure_save),
     (ddc_ai::catalog::SCOPE_SET_INTENT, super::scope_tools::scope_set_intent),
     (ddc_ai::catalog::SCOPE_SET_FACT, super::scope_tools::scope_set_fact),
@@ -65,6 +79,7 @@ pub const HANDLERS: [(&str, Handler); 62] = [
     ("replace_type", replace_type),
     ("create_elements", create_elements),
     (ddc_ai::catalog::UNDERLAY_TRACE, super::attach::underlay_trace),
+    (ddc_ai::catalog::WALLS_FROM_UNDERLAY, super::underlay_walls::walls_from_underlay),
     (ddc_ai::catalog::PLAN_FROM_IMAGE, super::plan_read::plan_from_image),
     ("delete_elements", delete_elements),
     ("create_type", create_type),
@@ -102,7 +117,7 @@ pub fn target_of(c: &Core, a: &J) -> Result<Targets, String> {
     if let Some(s) = a["set"].as_str() {
         return parse_set(s)
             .map(Targets::Set)
-            .ok_or_else(|| format!("bad set: {}", fmt::text(s)));
+            .ok_or_else(|| format!("bad set: {}; give the set name a result returned, such as s3", fmt::text(s)));
     }
     if let Some(list) = a["refs"].as_array() {
         let mut out = Vec::with_capacity(list.len());
@@ -170,7 +185,7 @@ fn assign_of(
     let val = match v {
         // a length takes metres as a JSON number; a text value stays in project units
         J::Number(n) if query::is_length(&k) => {
-            query::Val::Metres(n.as_f64().ok_or("bad number")?)
+            query::Val::Metres(n.as_f64().ok_or_else(|| format!("bad number for {}: {}; give a finite number of metres", fmt::text(key), n))?)
         }
         J::String(s) => {
             let s = fmt::visible(s);
@@ -465,6 +480,36 @@ fn stair_shape(o: &J) -> Result<ddc_model::StairShape, String> {
     })
 }
 
+/// A per-edge list of numbers or nulls (`edges` degrees, `edge_overhangs` metres); absent is empty.
+fn slope_list(v: &J, name: &str, unit: &str) -> Result<Vec<Option<f64>>, String> {
+    match v {
+        J::Null => Ok(vec![]),
+        J::Array(a) => a
+            .iter()
+            .map(|x| match x {
+                J::Null => Ok(None),
+                x => x.as_f64().filter(|d| d.is_finite()).map(Some).ok_or_else(|| format!("{name} holds {unit} or null")),
+            })
+            .collect(),
+        _ => Err(format!("{name} is a list with one entry per ring edge: {unit} or null")),
+    }
+}
+
+/// A new slab's `slope`: `[x, y, rise per m in x, rise per m in y]` (what `update_elements` sets
+/// on a floor), none or null for flat. The model refuses what it refuses for the slope field.
+fn slab_slope(v: &J) -> Result<Option<[f64; 4]>, String> {
+    if v.is_null() {
+        return Ok(None);
+    }
+    let bad = || "slope must be [x, y, rise per m in x, rise per m in y]".to_string();
+    let a = v.as_array().filter(|a| a.len() == 4).ok_or_else(bad)?;
+    let mut out = [0.0; 4];
+    for (k, x) in a.iter().enumerate() {
+        out[k] = x.as_f64().filter(|n| n.is_finite()).ok_or_else(bad)?;
+    }
+    Ok(Some(out))
+}
+
 fn new_elem(c: &Core, cat: &str, o: &J) -> Result<NewElem, String> {
     let dl = c.view.level;
     let level = level_of(c, o, "level", dl)?;
@@ -493,6 +538,7 @@ fn new_elem(c: &Core, cat: &str, o: &J) -> Result<NewElem, String> {
             offset: f(o, "offset", 0.0)?,
             outer: ring(&o["outer"], "outer")?,
             holes: rings(&o["holes"])?,
+            slope: slab_slope(&o["slope"])?,
         },
         "room" => NewElem::Room {
             level,
@@ -532,19 +578,40 @@ fn new_elem(c: &Core, cat: &str, o: &J) -> Result<NewElem, String> {
             a: p3(&o["a"], "a")?,
             b: p3(&o["b"], "b")?,
         },
-        "comp" => NewElem::Comp {
-            level,
-            ctype: type_ref(c, o, "comp_type")?.ok_or("type must name a family type")?,
-            at: p3(&o["at"], "at")?,
-            // degrees, as place, rotate_elements and elem_set take them
-            rotation: f(o, "rotation", 0.0)?.to_radians(),
-            host: match o["host"].as_str() {
+        "comp" => {
+            let host = match o["host"].as_str() {
                 Some(s) => Some(ElRef::parse(s).map_err(|e| e.0)?),
                 None => None,
-            },
-            scale: f(o, "scale", 1.0)?,
-            min_clear: f(o, "min_clear", 0.0)?,
-        },
+            };
+            let mut at = p3(&o["at"], "at")?;
+            // degrees, as place, rotate_elements and elem_set take them
+            let mut rotation = f(o, "rotation", 0.0)?.to_radians();
+            // the face of the host wall, as the hand tool sets it: the back to the wall
+            if !o["side"].is_null() {
+                let right = match o["side"].as_str() {
+                    Some("left") => false,
+                    Some("right") => true,
+                    _ => return Err("side is left or right: the face of the wall seen along it, from its first point to its second".into()),
+                };
+                let wall = match &host {
+                    Some(ElRef { cat, id: plan::IdOrNew::Id(w) }) if cat == "wall" => *w,
+                    _ => return Err("side needs host \"wall:<id>\" of a wall that is already in the model (create the wall first, then place)".into()),
+                };
+                let (y, rot) = crate::tools::component::wall_face(&c.ed, wall, right)
+                    .ok_or_else(|| format!("no wall {wall} on this level to take a side of"))?;
+                at.1 += y;
+                rotation += rot;
+            }
+            NewElem::Comp {
+                level,
+                ctype: type_ref(c, o, "comp_type")?.ok_or("type must name a family type")?,
+                at,
+                rotation,
+                host,
+                scale: f(o, "scale", 1.0)?,
+                min_clear: f(o, "min_clear", 0.0)?,
+            }
+        }
         "ceiling" => NewElem::Ceiling {
             level,
             stype: type_ref(c, o, "slab_type")?,
@@ -566,7 +633,8 @@ fn new_elem(c: &Core, cat: &str, o: &J) -> Result<NewElem, String> {
                         .ok_or("slope must be a number")?,
                 ),
             },
-            edges: vec![],
+            edges: slope_list(&o["edges"], "edges", "degrees")?,
+            edge_overhangs: slope_list(&o["edge_overhangs"], "edge_overhangs", "metres")?,
             vault: match &o["vault"] {
                 J::Null => None,
                 v => Some(super::lower::lift_vault(v)?),
@@ -779,7 +847,7 @@ pub(super) fn steel_params(v: &J) -> Result<String, String> {
         let s = match v {
             J::String(s) => s.clone(),
             J::Number(_) | J::Bool(_) => v.to_string(),
-            _ => return Err(format!("bad value for {}", fmt::text(k))),
+            _ => return Err(format!("bad value for {}: give a text, number or true/false, not a list or object", fmt::text(k))),
         };
         p.set(k, &s)?;
     }

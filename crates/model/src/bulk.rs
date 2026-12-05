@@ -119,6 +119,11 @@ pub enum Edit {
         holes: Vec<Vec<(f64, f64)>>,
     },
     NewSlab(SlabSpec),
+    /// Top slope of a slab: `Model::set_slab_slope`, same rule; None or flat clears it.
+    SlabSlope {
+        id: i64,
+        slope: Option<ddc_geom::slope::Plane>,
+    },
     /// Properties without geometry: the grid and panels are untouched.
     CurtainProps {
         id: i64,
@@ -209,7 +214,7 @@ impl Edit {
             Edit::Opening { id, .. } | Edit::OpeningSwing { id, .. } => ("opening", *id, false),
             Edit::Room { id, .. } => ("room", *id, false),
             Edit::DeleteRoom(id) => ("room", *id, true),
-            Edit::Slab { id, .. } | Edit::SlabBoundary { id, .. } => ("slab", *id, false),
+            Edit::Slab { id, .. } | Edit::SlabBoundary { id, .. } | Edit::SlabSlope { id, .. } => ("slab", *id, false),
             Edit::Column { id, .. } => ("col", *id, false),
             Edit::DeleteColumn(id) => ("col", *id, true),
             Edit::Beam { id, .. } => ("beam", *id, false),
@@ -667,6 +672,12 @@ impl Model {
                         )?;
                         changed(n, "slab", *id)?;
                     }
+                    Edit::SlabSlope { id, slope } => {
+                        let text = crate::slabs::checked_slope(*slope)?;
+                        inv = snap(db, inv, &mut seen, "slab", "id", *id)?;
+                        let n = exec(db, "UPDATE slab SET slope=?2 WHERE id=?1", params![id, text])?;
+                        changed(n, "slab", *id)?;
+                    }
                     Edit::Column { id, spec } => {
                         check_column(db, spec)?;
                         inv = snap(db, inv, &mut seen, "col", "id", *id)?;
@@ -710,7 +721,7 @@ impl Model {
                             params![id, offset, overhang, fascia],
                         )?;
                         changed(n, "roof", *id)?;
-                        crate::roofs::geometry(db, &crate::roofs::load(db, *id)?)?;
+                        crate::roofs::geometry_of(db, *id, &crate::roofs::load(db, *id)?)?;
                         let walls: Vec<i64> = {
                             let mut st = db.prepare("SELECT id FROM wall WHERE top_roof=?1")?;
                             let r = st.query_map([id], |r| r.get(0))?;

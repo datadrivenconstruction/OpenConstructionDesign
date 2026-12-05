@@ -463,7 +463,8 @@ impl Front {
 fn normalize(
     ring: &[V2],
     slopes: &[Option<f64>],
-) -> Result<(Vec<V2>, Vec<Option<f64>>), RoofError> {
+    over: &[Option<f64>],
+) -> Result<(Vec<V2>, Vec<Option<f64>>, Vec<Option<f64>>), RoofError> {
     if ring.len() < 3 || slopes.len() != ring.len() {
         return Err(RoofError::TooFewPoints);
     }
@@ -475,14 +476,17 @@ fn normalize(
         }
     }
     let n = ring.len();
-    let (mut r, mut sl): (Vec<V2>, Vec<Option<f64>>) = if poly::area(ring) < 0.0 {
+    // per-edge overhangs: none given = none of the edges has its own
+    let over: Vec<Option<f64>> = if over.len() == n { over.to_vec() } else { vec![None; n] };
+    let (mut r, mut sl, mut ov): (Vec<V2>, Vec<Option<f64>>, Vec<Option<f64>>) = if poly::area(ring) < 0.0 {
         // reversal: new edge j is old edge n−2−j
         (
             (0..n).map(|j| ring[n - 1 - j]).collect(),
             (0..n).map(|j| slopes[(2 * n - 2 - j) % n]).collect(),
+            (0..n).map(|j| over[(2 * n - 2 - j) % n]).collect(),
         )
     } else {
-        (ring.to_vec(), slopes.to_vec())
+        (ring.to_vec(), slopes.to_vec(), over)
     };
     let scale = r.iter().map(|p| p.len()).fold(1.0, f64::max);
     loop {
@@ -516,6 +520,7 @@ fn normalize(
             Some((i, _)) => {
                 r.remove(i);
                 sl.remove(i);
+                ov.remove(i);
             }
             None => break,
         }
@@ -532,7 +537,26 @@ fn normalize(
             }
         }
     }
-    Ok((r, sl))
+    Ok((r, sl, ov))
+}
+
+/// The part of a planar 3D polygon with `nrm · p.xy >= c` (Sutherland–Hodgman).
+fn clip_half(pts: &[V3], nrm: V2, c: f64, eps: f64) -> Vec<V3> {
+    let dist = |p: V3| nrm.x * p.x + nrm.y * p.y - c;
+    let mut out: Vec<V3> = vec![];
+    for i in 0..pts.len() {
+        let (a, b) = (pts[i], pts[(i + 1) % pts.len()]);
+        let (da, db) = (dist(a), dist(b));
+        let (ia, ib) = (da >= -eps, db >= -eps);
+        if ia {
+            out.push(a);
+        }
+        if ia != ib {
+            let t = da / (da - db);
+            out.push(v3(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t));
+        }
+    }
+    out
 }
 
 fn chain3(segs: &[(V3, V3)], eps: f64) -> Vec<Vec<V3>> {
@@ -601,7 +625,19 @@ fn simplify(p: Vec<V3>, eps: f64) -> Vec<V3> {
 
 impl Footprint {
     pub fn build(&self) -> Result<Roof, RoofError> {
-        let (ring, slopes) = normalize(&self.ring, &self.slopes)?;
+        self.build_edges(&[])
+    }
+
+    /// As `build`, with a horizontal overhang of its own for edge i (`over[i]`; none = the
+    /// default of the outline). Each sloped edge keeps its plane: an overhang only moves where
+    /// the plane ends, so the eaves of edges with different overhangs sit at different heights.
+    /// A mansard roof takes one overhang only.
+    pub fn build_edges(&self, over: &[Option<f64>]) -> Result<Roof, RoofError> {
+        let over: &[Option<f64>] = if self.mansard.is_some() { &[] } else { over };
+        if over.iter().flatten().any(|o| !o.is_finite() || *o < 0.0) {
+            return Err(RoofError::BadSlope { edge: 0 });
+        }
+        let (ring, slopes, over) = normalize(&self.ring, &self.slopes, over)?;
         let n = ring.len();
         let speed = |deg: Option<f64>| deg.map_or(0.0, |d| 1.0 / d.to_radians().tan());
         let s0: Vec<f64> = slopes.iter().map(|s| speed(*s)).collect();
@@ -612,7 +648,23 @@ impl Footprint {
         let scale = ring.iter().map(|p| p.len()).fold(1.0, f64::max);
         let eps = 1e-9 * scale;
         // overhang: edge lines are offset outward by time T (gables by `overhang`)
-        let tt = self.overhang.max(0.0) / smax;
+        let tt0 = self.overhang.max(0.0) / smax;
+        // horizontal overhang of each edge: its own, else the outline default (steeper edges
+        // get proportionally less, as one overhang for the whole outline always did)
+        let own = over.iter().any(Option::is_some);
+        let oh = |i: usize| -> f64 {
+            match over[i] {
+                Some(o) => o,
+                None if s0[i] > 0.0 => s0[i] * tt0,
+                None => self.overhang.max(0.0),
+            }
+        };
+        // every plane is built out to the deepest eave, then cut back at the overhang of its edge
+        let tt = if own {
+            (0..n).filter(|&i| s0[i] > 0.0).map(|i| oh(i) / s0[i]).fold(tt0, f64::max)
+        } else {
+            tt0
+        };
         let mut edges = vec![];
         let mut s0x = s0.clone();
         for i in 0..n {
@@ -636,6 +688,8 @@ impl Footprint {
             }
             let shift = if s0[i] > 0.0 {
                 s0[i] * tt
+            } else if own {
+                oh(i)
             } else {
                 self.overhang.max(0.0)
             };
@@ -765,6 +819,39 @@ impl Footprint {
             }
         }
         faces.extend(extra);
+        if own {
+            // cut each face back to the offset line of its edge and of the neighbours that meet it
+            // at a convex corner: the part beyond is eave of a neighbour that overhangs less
+            let dir = |i: usize| {
+                let (p, q) = (ring[i], ring[(i + 1) % n]);
+                (q - p) * (1.0 / (q - p).len())
+            };
+            let mut cuts: Vec<(V2, f64, Vec<usize>)> = vec![];
+            for i in 0..n {
+                if s0[i] <= 0.0 {
+                    continue;
+                }
+                let d = dir(i);
+                let nrm = v2(-d.y, d.x);
+                let (prev, next) = ((i + n - 1) % n, (i + 1) % n);
+                let mut who = vec![i];
+                if dir(prev).cross(d) > 1e-12 {
+                    who.push(prev);
+                }
+                if d.cross(dir(next)) > 1e-12 {
+                    who.push(next);
+                }
+                cuts.push((nrm, nrm.dot(ring[i]) - oh(i), who));
+            }
+            for f in faces.iter_mut() {
+                for (nrm, c, who) in &cuts {
+                    if f.edge < n && who.contains(&f.edge) {
+                        f.pts = clip_half(&f.pts, *nrm, *c, eps);
+                    }
+                }
+            }
+            faces.retain(|f| f.pts.len() >= 3 && newell(&f.pts).len() > eps * eps);
+        }
         let lines = classify(&faces, z0, eps * 100.0);
         Ok(Roof {
             faces,
@@ -1286,6 +1373,57 @@ mod tests {
         near(q.volume_under, 0.5 * 6.0 * 3.0 * t30 * 10.0, "volume");
         near(q.hip, 0.0, "hip");
         near(q.rake, 4.0 * 3.0 / 30f64.to_radians().cos(), "rake");
+    }
+
+    fn hip45(over: &[Option<f64>], overhang: f64) -> Roof {
+        Footprint {
+            ring: rect(10.0, 6.0),
+            slopes: vec![Some(45.0); 4],
+            base_z: 3.0,
+            overhang,
+            mansard: None,
+        }
+        .build_edges(over)
+        .unwrap()
+    }
+
+    #[test]
+    fn each_edge_has_its_own_overhang_and_eave_height() {
+        // south 1.0, east 0.25, north 0.5, west 0.25: the plan is the outline grown by each
+        let r = hip45(&[Some(1.0), Some(0.25), Some(0.5), Some(0.25)], 0.0);
+        near(r.quantities().plan_area, 10.5 * 7.5, "plan area");
+        near(r.eave_z, 2.0, "lowest eave");
+        near(r.top_at(v2(5.0, -0.5)).unwrap(), 2.5, "south plane out to its eave");
+        near(r.top_at(v2(5.0, 6.25)).unwrap(), 2.75, "north plane");
+        assert!(r.top_at(v2(5.0, -1.2)).is_none(), "nothing past the south eave");
+        assert!(r.top_at(v2(5.0, 6.7)).is_none(), "nothing past the north eave");
+        assert!(r.top_at(v2(10.4, 3.0)).is_none() && r.top_at(v2(10.2, 3.0)).is_some());
+    }
+
+    #[test]
+    fn the_same_overhang_on_every_edge_is_the_uniform_roof() {
+        let one = hip45(&[], 0.5);
+        let all = hip45(&[Some(0.5); 4], 0.0);
+        near(all.quantities().plan_area, one.quantities().plan_area, "plan area");
+        near(all.quantities().area, one.quantities().area, "area");
+        near(all.eave_z, one.eave_z, "eave z");
+        // an edge left out takes the default of the outline
+        let part = hip45(&[Some(0.5), None, None, None], 0.5);
+        near(part.quantities().plan_area, one.quantities().plan_area, "default overhang");
+    }
+
+    #[test]
+    fn a_gable_end_overhangs_by_its_own_value_and_the_eaves_by_theirs() {
+        let r = Footprint {
+            ring: rect(10.0, 6.0),
+            slopes: vec![Some(30.0), None, Some(30.0), None],
+            base_z: 0.0,
+            overhang: 0.0,
+            mansard: None,
+        }
+        .build_edges(&[Some(0.6), Some(0.2), Some(0.6), Some(0.2)])
+        .unwrap();
+        near(r.quantities().plan_area, 10.4 * 7.2, "plan area");
     }
 
     #[test]

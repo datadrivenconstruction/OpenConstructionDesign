@@ -27,7 +27,7 @@ class WebEntry(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         out = subprocess.run(["node", str(WEB / "entry_harness.mjs"), str(WEB / "entry.js")],
-                             capture_output=True, text=True, timeout=120, check=True).stdout
+                             capture_output=True, text=True, timeout=300, check=True).stdout
         cls.runs = {r["name"]: r for r in json.loads(out)}
 
     def types(self, name):
@@ -107,6 +107,76 @@ class WebEntry(unittest.TestCase):
         self.assertIn("Apply", after["text"])
         self.assertEqual(self.runs["edit"]["asks"], 1, "the tool result does not ask the ERP again")
 
+    def test_a_browser_without_webgl2_gets_a_clear_note_and_no_wasm(self):
+        out = subprocess.run(["node", str(WEB / "entry_harness.mjs"), str(WEB / "entry.js"), "nogl"],
+                             capture_output=True, text=True, timeout=60, check=True).stdout
+        r = json.loads(out)
+        self.assertIn("WebGL2", r["error"])
+        self.assertEqual(r["notes"], [r["error"]])
+        self.assertEqual(r["calls"], [], "the wasm module is not started")
+
+    def test_an_erp_with_chat_gets_the_whole_envelope_and_its_answer_comes_back_as_it_is(self):
+        r = self.runs["chat_erp"]
+        self.assertEqual(r["actions"], ["chat", "chat", "models", "chat"], "the 2 MB envelope is not sent")
+        self.assertEqual(r["sent"], 1)
+        self.assertEqual((r["ask"]["action"], r["ask"]["request"]), ("chat", r["envelope"]), "tools and messages unchanged")
+        self.assertNotIn("text", r["ask"])
+        self.assertEqual(r["reply"], r["toolReply"], "tool calls and usage reach the panel as they are")
+        self.assertEqual(r["auth"]["error"]["kind"], "auth")
+        self.assertEqual(r["modelList"]["models"], ["vendor/model-x"])
+        self.assertEqual((r["failed"]["error"]["kind"], r["failed"]["error"]["message"]), ("network", "the ERP is down"))
+        self.assertEqual(r["huge"]["error"]["kind"], "blocked")
+        self.assertEqual(self.calls("chat_erp", "set_ai_info")[0], [True, True, "vendor/model-x"], "the chat names the model")
+        self.assertNotIn("brief_from_text", [m.get("action") for m in r["posted"]])
+        for m in r["posted"]:
+            self.assertEqual(errors(m), [], m)
+
+    def test_an_older_erp_keeps_the_brief_path(self):
+        self.assertEqual(self.calls("edit", "set_ai_info")[0], [True, False, ""])
+        self.assertEqual([m["action"] for m in self.runs["edit"]["posted"] if m["type"] == "ai_request"], ["brief_from_text"])
+
+    def test_without_an_ai_in_the_erp_nothing_is_asked_and_the_setup_is_offered(self):
+        r = self.runs["chat_none"]
+        self.assertEqual(r["asks"], 0)
+        self.assertEqual(r["reply"]["error"]["kind"], "blocked")
+        self.assertEqual(r["setups"], 1)
+        self.assertEqual(self.calls("chat_none", "set_ai_info")[0], [False, True, ""])
+
+    def test_the_erp_prices_the_saved_draft_after_the_chat_is_used(self):
+        r = self.runs["erp_g2"]
+        self.assertEqual(r["firstQuery"]["topics"], ["estimate", "rules", "revision"], "the first estimate at open")
+        self.assertEqual(r["firstQuery"]["draft_revision_id"], "5b0c7e21-9d3f-4a8e-b6c1-2f4d8a9e0c13")
+        self.assertEqual(r["beforeChat"], 1, "a save before the chat is used asks nothing")
+        self.assertEqual(r["afterChat"], 2, "the first save after a chat request asks once more")
+        self.assertEqual(r["lastQuery"]["topics"], ["estimate", "rules", "revision"])
+        states = [json.loads(c[0]) for c in self.calls("erp_g2", "set_erp_state")]
+        self.assertEqual([s["estimate"]["total"] for s in states], [1000, 1300])
+        self.assertEqual(json.loads(self.calls("erp_g2", "set_erp")[0][0]), {"read": ["estimate", "rules", "revision"], "create_revision": True})
+
+    def test_a_revision_is_made_from_a_saved_draft_and_attachments_come_from_the_page(self):
+        r = self.runs["erp_g2"]
+        self.assertEqual(len(r["revisions"]), 1)
+        self.assertEqual(r["revisions"][0].get("draft_revision_id"), "5b0c7e21-9d3f-4a8e-b6c1-2f4d8a9e0c13")
+        self.assertTrue(r["orderOk"], "the waiting edit is saved before the revision is asked for")
+        self.assertEqual(self.calls("erp_g2", "attach_file"), [["plan.pdf", 5]], "the file over 50 MB is never read")
+        self.assertTrue(r["clicked"])
+        self.assertIn(".pdf", r["accept"])
+        self.assertEqual(len(self.calls("erp_g2", "clear_erp_state")), 2, "the first open and another project both start clean")
+
+    def test_an_older_erp_is_never_asked_for_an_estimate(self):
+        self.assertEqual(self.runs["erp_none"]["queries"], 0)
+        self.assertEqual(self.calls("erp_none", "set_erp")[0], ["{}"])
+
+    def test_the_chat_envelope_needs_its_request_and_the_brief_its_text(self):
+        base = {"bridge": 1, "type": "ai_request", "request_id": "a-1"}
+        self.assertEqual(errors({**base, "action": "chat", "request": {"op": "chat"}}), [])
+        self.assertEqual(errors({**base, "action": "models"}), [])
+        self.assertEqual(errors({**base, "action": "brief_from_text", "text": "x"}), [])
+        self.assertNotEqual(errors({**base, "action": "chat"}), [])
+        self.assertNotEqual(errors({**base, "action": "brief_from_text"}), [])
+        self.assertEqual(errors({"bridge": 1, "type": "ai_setup"}), [])
+        self.assertEqual(errors({"bridge": 1, "type": "ai_result", "request_id": "a-1", "status": "confirmed", "reply": {"bridge": "ddc-web-bridge/1"}}), [])
+
     def test_refused_shows_the_note_and_ignores_open(self):
         r = self.runs["refused"]
         self.assertEqual(self.types("refused"), ["ready"])
@@ -152,6 +222,215 @@ class WebEntry(unittest.TestCase):
     def test_on_demand_files_are_added_only_when_the_manifest_vouches(self):
         added = [c[1:] for c in self.runs["assets"]["calls"] if c[0] == "add_asset"]
         self.assertEqual(added, [["i18n/de.json", 9]], "altered font and unlisted files are dropped")
+
+    def test_a_touch_page_lists_the_selection_with_its_remark_in_hit_targets_of_44_px(self):
+        r = self.runs["touch_edit"]["shown"]
+        self.assertEqual([f["label"] for f in r["fields"]], ["Pset_WallCommon.FireRating", "Pset_WallCommon.Width (mm)", "IFC.Class", "Bemerkung"])
+        self.assertEqual([f["value"] for f in r["fields"]], ["EI 60", "", "IfcWall", "check the lintel"])
+        self.assertEqual(r["fields"][1]["placeholder"], "unterschiedlich", "a value that differs between the elements says so")
+        self.assertEqual([f["readonly"] for f in r["fields"]], [False, False, True, False])
+        self.assertEqual(r["fields"][2]["title"], "Diese Eigenschaft lässt sich nicht ändern", "the reason is the hover hint")
+        for ctl in r["fields"] + r["buttons"]:
+            self.assertGreaterEqual(ctl["height"], 44, ctl)
+        self.assertTrue(all(f["font"] == "16" for f in r["fields"]), "16 px text: a phone does not zoom into the field")
+        self.assertEqual([b["text"] for b in r["buttons"]], ["2 ausgewählt ▾", "×", "Bemerkung speichern"])
+        self.assertEqual((r["label"], r["dir"], r["expanded"]), ("Eigenschaften", "ltr", "true"))
+
+    def test_a_touch_edit_goes_through_the_sheet_only_and_is_saved_as_a_draft(self):
+        r = self.runs["touch_edit"]
+        self.assertTrue(r["viewOnly"], "the editor itself stays view only")
+        self.assertTrue(r["allowed"], "and the sheet may write")
+        self.assertEqual(r["wrote"], [["touch_set", "Pset_WallCommon.FireRating", "EI 90"]])
+        self.assertEqual(r["saved"], ["dirty", "save"], "the draft goes to the ERP like any edit")
+        self.assertEqual(r["remarks"], [["touch_remark", "  new remark "]])
+        self.assertEqual(r["sayRemark"], "Gespeichert")
+
+    def test_a_refused_value_says_why_goes_back_and_saves_nothing(self):
+        r = self.runs["touch_edit"]["refused"]
+        self.assertEqual(r["say"], "Text 'x' is not a number")
+        self.assertEqual((r["back"], r["dirty"]), ("", 0))
+
+    def test_the_sheet_folds_and_closes_with_the_selection(self):
+        r = self.runs["touch_edit"]
+        self.assertEqual((r["folded"]["fields"], r["folded"]["expanded"], r["folded"]["buttons"][0]["title"]), ([], "false", "Eigenschaften zeigen"))
+        self.assertEqual(r["closed"], {"sheet": False, "selectKeys": "[]", "told": []})
+        self.assertTrue(r["goneAfter"])
+
+    def test_a_project_open_for_viewing_shows_its_properties_but_writes_nothing(self):
+        r = self.runs["touch_view"]
+        self.assertTrue(all(f["readonly"] for f in r["shown"]["fields"]))
+        self.assertEqual(r["shown"]["notes"], ["Nur lesen: Dieses Projekt ist zum Ansehen geöffnet."])
+        self.assertEqual([b["text"] for b in r["shown"]["buttons"]], ["1 ausgewählt ▾", "×"], "no save button")
+        self.assertFalse(r["allowed"])
+        self.assertEqual((r["wrote"], r["saves"], r["back"]), (0, 0, "EI 60"))
+
+    def test_a_wide_screen_has_no_touch_sheet(self):
+        r = self.runs["touch_wide"]
+        self.assertEqual((r["shown"], r["allowed"]), (False, False))
+
+    def test_the_touch_sheet_speaks_the_page_language(self):
+        want = {
+            "en": ("Properties", "3 selected ▾", "Remark", "varies", "Save remark"),
+            "de": ("Eigenschaften", "3 ausgewählt ▾", "Bemerkung", "unterschiedlich", "Bemerkung speichern"),
+            "es": ("Propiedades", "3 seleccionados ▾", "Observación", "varía", "Guardar observación"),
+            "ar": ("الخصائص", "3 محدد ▾", "ملاحظة", "تختلف", "حفظ الملاحظة"),
+            "ja": ("プロパティ", "3 件を選択中 ▾", "コメント", "異なる値", "コメントを保存"),
+            "ru": ("Свойства", "Выбрано: 3 ▾", "Замечание", "различаются", "Сохранить замечание"),
+            "xx": ("Properties", "3 selected ▾", "Remark", "varies", "Save remark"),
+        }
+        for loc, (title, count, remark, varies, save) in want.items():
+            r = self.runs["touch_lang_" + loc]["shown"]
+            self.assertEqual((r["label"], r["buttons"][0]["text"], r["fields"][-1]["label"], r["fields"][0]["placeholder"], r["buttons"][-1]["text"]), (title, count, remark, varies, save), loc)
+            self.assertEqual(r["dir"], "rtl" if loc == "ar" else "ltr", loc)
+
+    def test_a_long_press_opens_the_context_menu_and_the_lift_after_it_is_not_a_second_tap(self):
+        r = self.runs["touch_long_press"]
+        self.assertEqual([(e["type"], e.get("pointerType"), e["button"]) for e in r["sent"]],
+                         [("pointerup", "touch", 0), ("pointerdown", "mouse", 2), ("pointerup", "mouse", 2), ("contextmenu", None, 2)])
+        self.assertEqual({(e["x"], e["y"]) for e in r["sent"]}, {(100, 120)}, "at the finger")
+        self.assertFalse(r["up"], "the real lift is the page's")
+        self.assertTrue(r["tap"], "the next, ordinary tap goes through")
+        self.assertIn("touch-action:none", r["canvasStyle"], "the browser does not scroll or zoom the page under the fingers")
+
+    def test_a_drag_or_a_mouse_is_no_long_press(self):
+        self.assertEqual(self.runs["touch_drag_is_no_press"]["sent"], [])
+        self.assertEqual(self.runs["touch_drag_is_no_press"]["reached"], ["pointerdown:1", "pointermove:1", "pointerup:1"])
+        m = self.runs["touch_mouse_untouched"]
+        self.assertEqual((m["a"], m["b"], m["sent"]), (True, True, []))
+
+    def test_two_fingers_pinch_and_pan_without_the_editor_seeing_them(self):
+        r = self.runs["touch_pinch_pan"]
+        self.assertTrue(r["one"], "the first finger goes to the editor")
+        self.assertEqual(r["cancelled"], ["pointercancel:1"], "and is called off when the second comes")
+        self.assertFalse(r["two"] or r["spread"] or r["lastUp"], "the gesture's events are the page's")
+        self.assertTrue(r["swallowedTouch"])
+        wheels = [e for e in r["all"] if e["type"] == "wheel"]
+        self.assertTrue(all(e["mode"] == 0 for e in wheels), "pixel units: the editor reads them as a touchpad")
+        zoom = [e for e in wheels if e["ctrl"]]
+        pan = [e for e in wheels if not e["ctrl"]]
+        self.assertAlmostEqual(zoom[0]["dy"], -200 * 0.6931471805599453, places=6, msg="spreading is a zoom in (negative, as on a touchpad)")
+        self.assertGreater(zoom[-1]["dy"], 0, "pinching in zooms out")
+        self.assertEqual((pan[0]["dx"], pan[0]["dy"]), (-50, 0), "content follows the fingers")
+        self.assertEqual(pan[1]["dy"], -25)
+        self.assertEqual(r["reached"], ["pointerdown:1", "pointerdown:3", "pointerup:3"], "after the gesture a finger is the editor's again")
+    def test_a_big_package_is_checked_in_a_worker_while_the_page_keeps_ticking(self):
+        r = self.runs["worker_save"]
+        self.assertEqual(r["workers"], 1, "the check ran in a Web Worker")
+        self.assertEqual(r["bytes"], r["size"], "the package comes back from the worker whole")
+        self.assertEqual(r["sent"], r["want"], "and its digest is the real SHA-256")
+        self.assertLess(r["gap"], 250, "no page stall longer than a quarter second")
+        self.assertIn("Paket wird erstellt …", r["labels"])
+        pct = [x for x in r["labels"] if x.startswith("Paket wird geprüft")]
+        self.assertGreater(len(pct), 10, "progress moves in steps")
+        self.assertIsNone(r["cardAfter"], "the card goes when the save is out")
+
+    def test_without_a_worker_the_same_check_runs_in_slices_with_the_same_digest(self):
+        r = self.runs["inline_digests"]
+        self.assertEqual(r["workers"], 0)
+        self.assertEqual(len(r["sums"]), 7, "sizes around the 64-byte block edges")
+        self.assertGreater(r["checked"], 0, "the card shows the step while it runs")
+        for s in r["sums"]:
+            self.assertEqual(s["sent"], s["want"], s["size"])
+
+    def test_cancel_while_the_package_is_checked_sends_nothing_and_the_next_edit_saves(self):
+        for name, workers in [("worker_cancel", 1), ("inline_cancel", 0)]:
+            r = self.runs[name]
+            self.assertTrue(r["started"], name)
+            self.assertEqual(r["workers"], workers, name)
+            self.assertEqual(r["during"]["cancel"], "Abbrechen")
+            self.assertEqual(r["during"]["locked"], "false", "this step can be stopped")
+            self.assertIn("44px", r["during"]["minHeight"], "a hit target of at least 44 px")
+            self.assertEqual(r["sent"], 0, name)
+            self.assertEqual(r["told"], "Das Speichern wurde abgebrochen. Die Änderungen bleiben auf diesem Bildschirm und werden mit der nächsten Änderung gespeichert.")
+            self.assertFalse(r["cardLeft"], name)
+            self.assertTrue(r["again"], name + ": editing goes on and saves")
+
+    def test_the_progress_card_and_cancel_speak_the_page_language(self):
+        want = {
+            "en": ("Reading files (1 of 3): model.ddc", "Cancel", "Opening was cancelled. Reload the page to open the project."),
+            "de": ("Dateien werden gelesen (1 von 3): model.ddc", "Abbrechen", "Das Öffnen wurde abgebrochen. Seite neu laden, um das Projekt zu öffnen."),
+            "es": ("Leyendo archivos (1 de 3): model.ddc", "Cancelar", "Se canceló la apertura. Recargue la página para abrir el proyecto."),
+            "ar": ("جارٍ قراءة الملفات (1 من 3): model.ddc", "إلغاء", "أُلغي فتح المشروع. أعد تحميل الصفحة لفتحه."),
+            "ja": ("ファイルを読み込み中（1/3）：model.ddc", "キャンセル", "プロジェクトを開く操作をキャンセルしました。ページを再読み込みして開き直してください。"),
+            "ru": ("Чтение файлов (1 из 3): model.ddc", "Отмена", "Открытие отменено. Перезагрузите страницу, чтобы открыть проект."),
+            "xx": ("Reading files (1 of 3): model.ddc", "Cancel", "Opening was cancelled. Reload the page to open the project."),
+        }
+        for loc, (label, cancel, told) in want.items():
+            r = self.runs["open_cancel_" + loc]
+            self.assertEqual((r["shown"]["label"], r["shown"]["cancel"], r["told"]), (label, cancel, told), loc)
+            self.assertEqual(r["shown"]["title"], cancel, "a hover hint on the button")
+            self.assertEqual(r["shown"]["dir"], "rtl" if loc == "ar" else "ltr", loc)
+
+    def test_cancel_while_opening_loads_nothing_and_never_saves_over_the_stored_model(self):
+        for loc in ["en", "de", "ar"]:
+            r = self.runs["open_cancel_" + loc]
+            self.assertEqual(r["loads"], 0, "the late answers of the ERP change nothing")
+            self.assertFalse(r["cardLeft"])
+            self.assertTrue(r["viewLast"], "view only")
+            self.assertEqual(r["saves"], 0, "an edit after the cancel is not saved")
+
+    def test_opening_walks_through_the_files_and_the_load_step_cannot_be_stopped(self):
+        r = self.runs["open_steps"]
+        labels = [x["label"] for x in r["states"]]
+        self.assertEqual(labels, ["Dateien werden gelesen (1 von 3): model.ddc", "Dateien werden gelesen (2 von 3): elements.parquet",
+                                  "Dateien werden gelesen (3 von 3): draft.ddcrev", "Modell wird geladen …"])
+        self.assertEqual([x["value"] for x in r["states"]], ["0", "33", "67", None], "the last step has no percent")
+        load = r["states"][-1]
+        self.assertEqual(load["locked"], "true")
+        self.assertEqual(load["title"], "Dieser Schritt lässt sich nicht stoppen; er endet gleich.", "the reason is the hover hint")
+        self.assertEqual(r["loads"], 1)
+        self.assertFalse(r["left"], "the card goes when the model is in")
+
+    def test_a_quick_step_shows_no_card_but_a_long_one_does(self):
+        self.assertEqual(self.runs["quick_no_card"]["seen"], 0)
+        self.assertTrue(self.runs["quick_no_card"]["shownWithoutDelay"], "and does show once the delay is off")
+    def test_unsaved_work_gets_a_local_copy_before_the_save_and_loses_it_when_the_erp_has_it(self):
+        r = self.runs["local_copy"]
+        self.assertEqual(r["during"], {"v": 1, "draft": "5b0c7e21-9d3f-4a8e-b6c1-2f4d8a9e0c13", "parent": "9c1d2e3f-4a5b-4c6d-8e7f-0a1b2c3d4e5f", "bytes": 100, "recent": True})
+        self.assertFalse(r["after"], "saved: the copy goes")
+        self.assertTrue(self.runs["local_copy_kept"]["kept"], "the ERP did not take it: the copy stays")
+
+    def test_a_package_over_the_local_limit_leaves_no_copy_and_still_goes_to_the_erp(self):
+        r = self.runs["local_copy_cap"]
+        self.assertTrue(r["saved"])
+        self.assertFalse(r["left"], "the older copy is dropped too")
+
+    def test_the_tab_closing_keeps_the_last_edits(self):
+        self.assertEqual(self.runs["pagehide"]["bytes"], 100)
+
+    def test_a_copy_is_offered_in_the_page_language_and_nothing_is_applied_unasked(self):
+        title = {"ar": "استعادة العمل غير المحفوظ؟", "de": "Nicht gespeicherte Arbeit wiederherstellen?", "en": "Restore unsaved work?",
+                 "es": "¿Restaurar el trabajo sin guardar?", "ja": "未保存の作業を復元しますか？", "ru": "Восстановить несохранённую работу?", "xx": "Restore unsaved work?"}
+        for loc, want in title.items():
+            shown = self.runs["offer_" + loc]["shown"]
+            self.assertEqual(shown["title"], want, loc)
+            self.assertEqual(len(shown["buttons"]), 2)
+            self.assertNotIn("{time}", shown["body"])
+            self.assertTrue(shown["focused"], "keyboard: the first button has focus")
+            self.assertTrue(shown["viewOnlyWhileAsking"], "no edit before the person chose")
+            self.assertEqual(shown["dir"], "rtl" if loc == "ar" else "ltr")
+        self.assertEqual(self.runs["offer_de"]["shown"]["buttons"], ["Wiederherstellen", "Verwerfen"])
+
+    def test_no_offer_in_view_mode_or_for_a_stale_expired_or_foreign_copy(self):
+        for name in ["offer_none", "offer_view", "offer_stale", "offer_old_layout", "offer_expired"]:
+            self.assertFalse(self.runs[name].get("shown"), name)
+
+    def test_restore_loads_the_copy_and_saves_it_on_the_same_draft_discard_forgets_it(self):
+        yes, no = self.runs["answer_restore"], self.runs["answer_discard"]
+        self.assertEqual(yes["loaded"], [30, 77], "the draft, then the copy")
+        self.assertEqual(yes["dirty"], [True])
+        self.assertEqual(yes["sent"], ["5b0c7e21-9d3f-4a8e-b6c1-2f4d8a9e0c13"])
+        self.assertFalse(yes["views"], "editable again")
+        self.assertTrue(yes["gone"] and no["gone"])
+        self.assertEqual(no["loaded"], [30], "the copy is not loaded")
+        self.assertFalse(no["left"], "and is gone")
+        self.assertFalse(no["views"])
+
+    def test_a_copy_that_cannot_be_restored_is_reported_and_kept(self):
+        r = self.runs["answer_broken"]
+        self.assertEqual(r["told"], ["Die gesicherte Kopie konnte nicht wiederhergestellt werden."])
+        self.assertTrue(r["kept"])
+        self.assertEqual(r["dirty"], 0)
 
     def test_the_vendored_bridge_schema_is_the_contract_one(self):
         contract = Path(__file__).resolve().parents[1] / "crates" / "io" / "contract" / "schemas" / "web-bridge.schema.json"

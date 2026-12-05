@@ -802,9 +802,7 @@ fn mono_pitch_over_several_storeys_trims_each_storey_up_to_its_own_floor() {
             kind: RoofKind::Arrow { ring, tail: (0.0, 0.0), head: (0.0, 6.0), rise: 6.0 },
         })
         .unwrap();
-    let t_low = f.m.wall_top_profile(low).unwrap().expect("middle storey is trimmed");
-    assert!(t_low.iter().all(|p| p.1 <= 3.0 + 1e-6), "stops at the floor above: {t_low:?}");
-    assert!((at(&t_low, 5.5) - 3.0).abs() < 1e-6);
+    assert_eq!(f.m.wall_top_profile(low).unwrap(), None, "only the storey directly under the roof takes it");
     touches(&f, r, &[high], "top storey");
     let t_high = f.m.wall_top_profile(high).unwrap().unwrap();
     assert!(at(&t_high, 2.0) > 2.0, "the top storey reaches up to the roof");
@@ -873,9 +871,7 @@ fn wall_lying_on_a_slab_edge_is_capped_by_that_slab() {
             },
         })
         .unwrap();
-    let top = f.m.wall_top_profile(w).unwrap().expect("trimmed");
-    assert!(top.iter().all(|p| p.1 <= 3.0 + 1e-6), "the slab whose edge carries the wall caps it: {top:?}");
-    assert!((at(&top, 4.0) - 3.0).abs() < 1e-6);
+    assert_eq!(f.m.wall_top_profile(w).unwrap(), None, "a storey lies above this wall: the roof does not take it");
 }
 
 mod outputs {

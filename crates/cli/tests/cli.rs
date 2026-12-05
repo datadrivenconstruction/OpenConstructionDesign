@@ -183,6 +183,26 @@ fn open_exports_the_estimate_workbook() {
 }
 
 #[test]
+fn the_estimate_export_warns_that_a_layer_has_no_rate() {
+    let d = tmp("estimate-gap");
+    let (ddc_file, _) = fixture(&d);
+    let out = d.join("est.xlsx");
+    let o = ddc(&["open", s(&ddc_file), "--export", "estimate", s(&out), "--json"]);
+    assert_eq!(o.status.code(), Some(0), "{}", String::from_utf8_lossy(&o.stderr));
+    let v = json(&o);
+    let step = v["steps"].as_array().unwrap().iter().find(|x| x["step"] == "export:estimate").unwrap();
+    let w = step["warnings"].as_array().unwrap();
+    assert_eq!(w.len(), 1, "{step}");
+    let w = w[0].as_str().unwrap();
+    assert!(w.contains("INCOMPLETE") && w.contains("masonry"), "{w}");
+    // without --json the same warning is printed under the step
+    let out2 = d.join("est2.xlsx");
+    let o = ddc(&["open", s(&ddc_file), "--export", "estimate", s(&out2)]);
+    let t = String::from_utf8_lossy(&o.stdout);
+    assert!(t.contains("warning: INCOMPLETE") && t.contains("masonry"), "{t}");
+}
+
+#[test]
 fn open_exports_the_cobie_workbook() {
     let d = tmp("cobie");
     let (ddc_file, _) = fixture(&d);

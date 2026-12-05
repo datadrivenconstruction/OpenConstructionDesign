@@ -184,6 +184,7 @@ mod roof_edge;
 mod roof_xf;
 mod roofs;
 mod rooms;
+pub mod room_loads;
 mod saved_filters;
 mod schedule_defs;
 mod schema;
@@ -224,6 +225,7 @@ mod area_std;
 mod finishes;
 mod wall_edit;
 mod zones;
+mod keynotes;
 pub use wall_edit::{put_layer_roles, WallChange};
 pub mod value_src;
 pub mod value_source;
@@ -580,7 +582,8 @@ pub use walls::{
     Lean, OpeningSpec, Swing, WallSpec,
 };
 pub use wall_spline::{SplineLayerQty, SplineWallSpec, MAX_PIECES, SPLINE_TOL, SPLINE_TOL_RANGE};
-pub use zones::ZoneSpec;
+pub use keynotes::{KEYNOTE_TABLES, MAX_CODE as KEYNOTE_MAX_CODE, MAX_TEXT as KEYNOTE_MAX_TEXT};
+pub use zones::{ZoneSpec, ZONE_KINDS};
 
 pub type ElementId = i64;
 

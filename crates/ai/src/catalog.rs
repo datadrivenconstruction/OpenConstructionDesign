@@ -759,6 +759,126 @@ fn align_line() -> Schema {
     ])
 }
 
+fn level_field() -> Schema {
+    opt(desc("Level id (level:3) or exact name; default the current level", str_max(80)))
+}
+
+fn add_dims() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("mode", desc("linear: a chain through refs; angular: between two wall axes; radial: radius of an arc wall; auto: every wall of the level, or only the given walls; chain: exterior chain along the given walls", enum_(&["linear", "angular", "radial", "auto", "chain"]))),
+        ("level", level_field()),
+        ("refs", opt(desc("linear: 2 to 50 references in order, each [x, y] in metres or {wall: wall:3, end: start|end, face: axis|left|right (default axis)}", arr_max(one_of(vec![arr_max(num(), 2), map()]), 50)))),
+        ("at", opt(xy("linear: [x, y] in metres the dimension line passes through; its side and distance follow from it"))),
+        ("walls", opt(desc("angular: 2 walls; radial: 1 arc wall; chain: 1 or more; auto: optional, wall:3 each", arr_max(str_max(80), 500)))),
+    ])
+}
+
+fn tag_elements() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("mode", desc("tag: tag the target; tag_all: tag every untagged element of the categories on the level; number: give the targets marks text, text+1, text+2 in order", enum_(&["tag", "tag_all", "number"]))),
+        ("level", level_field()),
+        ("target", opt(target())),
+        ("categories", opt(desc("tag_all: door, window, room, wall, comp", arr_max(str_max(10), 5)))),
+        ("leader", opt(desc("Draw a leader line from the tag to its element (default false)", bool_()))),
+        ("text", opt(desc("number: the first mark, such as D1 or 101; numbers go on doors, windows and rooms, up to 20 characters", str_max(20)))),
+    ])
+}
+
+fn add_annotation() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("kind", desc("text: a note; leader: a note with a line to a point; region: a filled area; spot_elevation or spot_coordinate: a mark at a point with its label elsewhere", enum_(&["text", "leader", "region", "spot_elevation", "spot_coordinate"]))),
+        ("level", level_field()),
+        ("text", opt(desc("text, leader: the note, up to 2000 characters; lines split at \\n", str_max(2000)))),
+        ("at", opt(xy("text, leader: where the note stands [x, y] metres; spot: the measured point"))),
+        ("to", opt(xy("leader: the point the line ends on [x, y] metres"))),
+        ("elbow", opt(xy("leader: optional bend [x, y] metres"))),
+        ("label_at", opt(xy("spot: where the label stands [x, y] metres"))),
+        ("head", opt(desc("text, leader: end of the leader line", enum_(&["arrow", "dot", "tick", "none"])))),
+        ("align", opt(desc("text, leader: alignment at the point", enum_(&["left", "center", "right"])))),
+        ("rotation", opt(desc("text, leader: degrees counter-clockwise", num()))),
+        ("ring", opt(desc("region: 3 or more corners [x, y] in metres", arr_max(arr_max(num(), 2), 500)))),
+        ("fill", opt(desc("region: fill (default solid)", enum_(&["solid", "mask", "hatch"])))),
+        ("gray", opt(desc("region solid: 0 black to 255 white (default 128)", int_range(0, 255)))),
+        ("angle", opt(desc("region hatch: degrees (default 45)", num()))),
+        ("spacing_mm", opt(desc("region hatch: distance between lines, millimetres on the sheet (default 2)", num()))),
+        ("boundary", opt(desc("region: draw its outline (default true)", bool_()))),
+    ])
+}
+
+fn distribute_openings() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("opening", desc("The door or window to spread, door:5; if it is part of a linked distribution, that one is changed", str_max(80))),
+        ("count", desc("Openings on the wall, 1 to 200", int_range(1, 200))),
+        ("mode", opt(desc("equal: equal pitch across the wall; step: fixed pitch between centres (default equal)", enum_(&["equal", "step"])))),
+        ("margin", opt(desc("Metres from the wall start (and end for equal) to the outermost opening edge, 0 or more (default 0.6)", num()))),
+        ("step", opt(desc("step mode: metres between centres, above zero (default 1.5)", num()))),
+        ("link", opt(desc("Keep the openings linked so that a change of the wall length re-spreads them (default true)", bool_()))),
+    ])
+}
+
+fn match_properties() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("sample", desc("The element whose type and parameters are copied, wall:3", str_max(80))),
+        ("target", target()),
+    ])
+}
+
+fn edit_groups() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("action", desc("create: the target becomes a group (its first instance); place: a new instance; update: take elements into or out of an instance, all instances follow; delete: remove a definition that has no instances", enum_(&["create", "place", "update", "delete"]))),
+        ("name", opt(desc("create: the group's name, 1 to 80 characters", str_max(80)))),
+        ("target", opt(target())),
+        ("group", opt(desc("place, delete: group:ID or its name", str_max(80)))),
+        ("level", level_field()),
+        ("at", opt(xy("place: [x, y] in metres where the group's centre goes"))),
+        ("instance", opt(desc("update: the instance, group_inst:4 as create and place list it", str_max(40)))),
+        ("add", opt(desc("update: elements to take into the group", target()))),
+        ("remove", opt(desc("update: elements to take out of the group", target()))),
+    ])
+}
+
+fn paste_elements() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("target", target()),
+        ("level", level_field()),
+        ("levels", opt(desc("Paste onto these levels in the same position (level:3 or names); the source level is left out. A floor onto the levels above it", arr_max(str_max(80), 200)))),
+        ("by", opt(xy("Offset [dx, dy] in metres on the source level; omit both levels and by to paste in the same position"))),
+    ])
+}
+
+fn cut_geometry() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("cutter", desc("The element that cuts, usually a void mass, mass:3", str_max(80))),
+        ("target", desc("The element that is cut, wall:5", str_max(80))),
+    ])
+}
+
+fn demolish_elements() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("target", target()),
+        ("phase", opt(desc("Phase name that demolishes them (default the phase of the level's plan view)", str_max(80)))),
+        ("level", level_field()),
+    ])
+}
+
 fn pin_elements() -> Schema {
     obj(vec![
         ("title", title()),
@@ -950,8 +1070,81 @@ fn plan_semantics() -> Schema {
     obj(vec![("title", opt(title()))])
 }
 
+fn room_loads() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("rooms", opt(desc("Room ids; default: every room", arr_max(int(), 2000)))),
+    ])
+}
+
 fn place_footings() -> Schema {
     obj(vec![("title", title()), ("why", why()), ("level", level_ref())])
+}
+
+const EDIT_ROOF_HELP: &str = "Plan: change a roof as the roof commands do. action preset sets the slopes of a footprint roof in degrees (gable, hip, shed, mansard, gambrel); join makes the far end of an extrusion roof follow the top of target, unjoin lets it go; skylight puts a box (width, length, curb in metres) on the roof at a point; dormer or opening cuts the roof by an outline inside it; fascia and gutter run a profile along the eaves. Errors name the allowed values. Read the result with build_state roofs.";
+
+fn edit_roof() -> Schema {
+    let ring = || arr_max(arr_max(num(), 2), 64);
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("action", desc("preset: slopes of a footprint roof; join: the far end follows the top of target; unjoin; skylight; dormer: a cut on the slope that carries a dormer; opening: a plain cut; fascia, gutter: a profile along the eaves", enum_(&["preset", "join", "unjoin", "skylight", "dormer", "opening", "fascia", "gutter"]))),
+        ("roof", desc("roof:ID of an existing roof (query_elements with cat roof, or build_state roofs)", str_max(40))),
+        ("preset", opt(desc("preset only: gable, hip, shed, mansard (two slopes, broken above the eaves) or gambrel", enum_(&["gable", "hip", "shed", "mansard", "gambrel"])))),
+        ("slope", opt(desc("preset only: slope of the eave edges in degrees, above 0 up to 85; default 30, mansard 70, gambrel 60", num()))),
+        ("upper_slope", opt(desc("mansard and gambrel: slope above the break in degrees, default 25", num()))),
+        ("break_height", opt(desc("mansard and gambrel: height of the break above the eaves in metres, default 1.5", num()))),
+        ("target", opt(desc("join only: roof:ID of the roof the far end follows", str_max(40)))),
+        ("at", opt(xy("skylight only: centre [x, y] in metres, on the roof"))),
+        ("width", opt(desc("skylight only: across the slope, metres, default 0.78", num()))),
+        ("length", opt(desc("skylight only: along the slope, metres, default 1.18", num()))),
+        ("curb", opt(desc("skylight only: height of the box above the roof, metres, default 0.15", num()))),
+        ("ring", opt(desc("dormer and opening: outline of three or more [x, y] points in metres, inside the roof", ring()))),
+        ("profile", opt(desc("fascia and gutter: sweep profile name; default fascia_200 or gutter_half_round_150; a wrong name lists the allowed ones", str_max(80)))),
+        ("rakes", opt(desc("fascia and gutter: also along the gable ends; default true for fascia, false for gutter", bool_()))),
+        ("z", opt(desc("fascia and gutter: height shift of the path in metres, default 0", num()))),
+        ("dx", opt(desc("fascia and gutter: shift of the profile outward in metres, default 0", num()))),
+        ("dy", opt(desc("fascia and gutter: shift of the profile upward in metres, default 0", num()))),
+    ])
+}
+
+fn place_foundation() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("kind", desc("strip: a strip footing under walls; raft: a foundation slab over an outline. Pads under columns: place_footings", enum_(&["strip", "raft"]))),
+        ("level", level_ref()),
+        ("walls", opt(desc("strip only: all (default), exterior (walls whose WallRole property is exterior) or a list of wall:ID of that level; walls with a strip footing are left out", one_of(vec![enum_(&["all", "exterior"]), arr_max(one_of(vec![int(), str_max(40)]), 2000)])))),
+        ("width", opt(desc("strip only: metres, default 0.6", num()))),
+        ("depth", opt(desc("strip only: height of the strip in metres, default 0.5", num()))),
+        ("ring", opt(desc("raft only: outline of three or more [x, y] points in metres", arr_max(arr_max(num(), 2), 256)))),
+        ("thickness", opt(desc("raft only: metres, default 0.3", num()))),
+        ("edge_width", opt(desc("raft only: width of the edge beam in metres, 0 for none (default)", num()))),
+        ("edge_depth", opt(desc("raft only: depth of the edge beam in metres, 0 for none (default)", num()))),
+        ("top_offset", opt(desc("raft only: top above the level in metres, default 0, negative to sink it", num()))),
+    ])
+}
+
+fn create_views() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("kind", desc("elevations: the four compass sides missing; section: a section line; level_sheets: a sheet with the plan of every level that has none; sheet_duplicate: a copy of a sheet", enum_(&["elevations", "section", "level_sheets", "sheet_duplicate"]))),
+        ("margin", opt(desc("elevations only: distance of the view line from the model in metres, default 3", num()))),
+        ("name", opt(desc("section only: view name, default the next free Section N", str_max(80)))),
+        ("a", opt(xy("section only: start [x, y] in metres"))),
+        ("b", opt(xy("section only: end [x, y] in metres, at least 1 mm from a"))),
+        ("side", opt(desc("section only: the view looks to the left (default) or right of a to b", enum_(&["left", "right"])))),
+        ("depth", opt(desc("section only: view depth in metres, at least 0.3, default 4", num()))),
+        ("levels", opt(desc("level_sheets only: only these levels (level:ID or name); default every level with no plan on a sheet", arr_max(level_ref(), 200)))),
+        ("sheet", opt(desc("sheet_duplicate only: sheet id, number such as A-101, or name; default the only sheet", one_of(vec![int(), str_()])))),
+        ("with_views", opt(desc("sheet_duplicate only: copy the views too (default true); false copies the title block and schedules only", bool_()))),
+    ])
+}
+
+fn build_state() -> Schema {
+    obj(vec![("what", desc("roofs: slopes in degrees, joins, skylights, fascias and gutters per roof; views: sections and elevations; sheets: number, name, paper and the plans on them", enum_(&["roofs", "views", "sheets"])))])
 }
 
 fn set_material() -> Schema {
@@ -1066,6 +1259,48 @@ const ELEM_SET_HELP: &str = "Plan: set one parameter of one element of any kind,
 const MATE_CONNECTORS_HELP: &str = "Plan: join two components at their connectors. Component b moves and turns so its connector meets a's with the axes opposed (a pump's Discharge to a valve's Inlet), and a rigid assembly joint ties them. Connector kind, system and size must match; a size mismatch is refused with the types of b's family that fit.";
 const ELEM_SET_TYPE_HELP: &str = "Plan: give one element another type of its kind (type: name or id from elem_describe), or with new_type_name a copy of its current type that only this element uses. A kind without types is refused.";
 
+pub const EDIT_TYPE: &str = "edit_type";
+const EDIT_TYPE_HELP: &str = "Plan: edit a system type as the type dialog does, in one undo step: duplicate_as (edit a copy, instances keep the original), name, the whole layer list (material, thickness_mm, function and wrap; walls, floors, roofs, ceilings), wrap at inserts and ends (walls), type parameters, or route sizes of an MEP system. Every instance of the edited type changes. Thicknesses and sizes in millimetres. A pinned instance stops a layer change unless allow_pinned is true or duplicate_as is set. Refusals name the allowed values.";
+
+fn edit_type() -> Schema {
+    let layer = obj(vec![
+        ("material", desc("Material name (list_materials)", str_max(128))),
+        ("thickness_mm", desc("Millimetres, 0.1 to 5000", num())),
+        ("function", opt(desc("Wall layers only; omitted: guessed from the material", enum_(LAYER_FUNCTIONS)))),
+        ("wrap", opt(desc("Wall layers only: the layer wraps at inserts and ends", bool_()))),
+    ]);
+    let param = obj(vec![
+        ("name", desc("Type parameter name", str_max(128))),
+        ("value", desc("Value as text; a number is stored as a number; empty removes it", str_max(1000))),
+    ]);
+    let size = obj(vec![
+        ("domain", desc("Route domain as the system lists it, such as duct or pipe", str_max(40))),
+        ("shape", desc("round or rect", enum_(&["round", "rect"]))),
+        ("from", desc("Current section in millimetres: 200 (round) or 300x200", str_max(40))),
+        ("to", desc("New section in millimetres, same form", str_max(40))),
+    ]);
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        (
+            "type",
+            opt(desc(
+                "wall_type:N, slab_type:N, member_type:N, stair_type:N, railing_type:N, curtain_type:N or mep_system:N",
+                str_max(80),
+            )),
+        ),
+        ("ref", opt(desc("Instead of type: an element such as wall:12 whose type is edited", str_max(80)))),
+        ("duplicate_as", opt(desc("Edit a copy of the type under this name (1 to 128 characters)", str_max(128)))),
+        ("name", opt(desc("New name of the edited type (1 to 128 characters, any script)", str_max(128)))),
+        ("layers", opt(desc("The whole layer list, exterior or top first, 1 to 32", arr_max(layer, 32)))),
+        ("wrap_inserts", opt(desc("Wall types: layers wrap at doors and windows", enum_(&["none", "ext", "int", "both"])))),
+        ("wrap_ends", opt(desc("Wall types: layers wrap at free ends", enum_(&["none", "ext", "int", "both"])))),
+        ("params", opt(desc("Type parameters to set, up to 50", arr_max(param, 50)))),
+        ("sizes", opt(desc("mep_system only: route sizes to change, up to 50", arr_max(size, 50)))),
+        ("allow_pinned", opt(desc("Let pinned instances change with their type", bool_()))),
+    ])
+}
+
 fn elem_ref() -> Schema {
     desc("Element reference such as wall:12, door:5 or comp:n3 (new in the plan)", str_max(80))
 }
@@ -1139,6 +1374,25 @@ fn underlay_trace() -> Schema {
         ("level", opt(desc("Level id; the current level when left out", int()))),
         ("offset", opt(desc("[x, y] shift in metres", arr_max(num(), 2)))),
         ("min_confidence", opt(desc("Skip walls traced with less confidence, 0..1 (default 0.5)", num()))),
+    ])
+}
+
+pub const WALLS_FROM_UNDERLAY: &str = "walls_from_underlay";
+
+const WALLS_FROM_UNDERLAY_HELP: &str = "Plan: walls on the lines of the drawings placed under a level (the wall-from-line tool, by points instead of clicks). Each point in `at` picks the nearest drawing line within `radius`; `chain` takes the whole connected run of lines from it. The wall axis lies on the line, or with `face` the wall face lies on it, on the side of the point. Lines already under a wall are refused with the wall's id. Draft only: nothing reaches the model before Apply. Metres.";
+
+fn walls_from_underlay() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("id", opt(desc("Attached dxf, dwg or pdf to take the lines from (attachments_list); left out: the drawings placed under the level", int()))),
+        ("at", desc("Points [x, y] near the lines to use, one pick each", arr_max(arr_max(num(), 2), 200))),
+        ("level", opt(desc("Level id; the current level when left out", int()))),
+        ("chain", opt(desc("Take the connected chain of lines from each pick (default false)", bool_()))),
+        ("face", opt(desc("Put the wall face on the line, on the side of the point, instead of the axis (default false)", bool_()))),
+        ("type", opt(desc("Wall type, a reference wall_type:N or a name; the first type when left out", str_max(MAX_TEXT_CHARS)))),
+        ("height", opt(desc("Wall height, m (default one storey)", num()))),
+        ("radius", opt(desc("How far from a point a line still counts, m (default 0.3)", num()))),
     ])
 }
 
@@ -2363,6 +2617,7 @@ static CATALOG: &[ToolSpec] = &[
     propose("replace_type", "Plan: change the type of a target.", replace_type).plan_item().with_effect(Effect::Overwrites),
     propose("create_elements", "Plan: create elements of one category. Call describe_category first.", create_elements).plan_item().at_version(3),
     propose(UNDERLAY_TRACE, UNDERLAY_TRACE_HELP, underlay_trace).plan_item(),
+    propose(WALLS_FROM_UNDERLAY, WALLS_FROM_UNDERLAY_HELP, walls_from_underlay).plan_item(),
     propose(PLAN_FROM_IMAGE, PLAN_FROM_IMAGE_HELP, plan_from_image).plan_item().at_version(2),
     propose("delete_elements", "Plan: delete a target.", delete_elements).plan_item().with_effect(Effect::Overwrites),
     propose("create_type", "Plan: add a type to a category with a name and optional fields. Check list_types first so a copy is not made.", create_type).plan_item().at_version(2),
@@ -2429,6 +2684,15 @@ static CATALOG: &[ToolSpec] = &[
     propose("trim_lines", "Plan: trim or extend two walls or line elements (the kinds of offset_wall) to their corner; the part at each point stays.", trim_lines).plan_item().with_effect(Effect::Overwrites),
     propose("extend_line", "Plan: trim or extend one wall or line element (the kinds of offset_wall) to a boundary; a boundary that crosses it keeps the part at the point.", extend_line).plan_item().with_effect(Effect::Overwrites),
     propose("align_line", "Plan: move one wall or line element (the kinds of offset_wall) across so that it lies on a parallel line.", align_line).plan_item().with_effect(Effect::Overwrites),
+    propose("add_dims", "Plan: dimensions as the dimension tools make them: linear through wall ends or points, angular between two walls, radial on an arc wall, chains and automatic dimensions. `dims` in the answer reads the values back (metres, degrees for angular).", add_dims).plan_item(),
+    propose("tag_elements", "Plan: tag elements (door, window, room, wall, component), tag every untagged element of some categories, or number doors, windows and rooms. The answer reads the tags or marks back.", tag_elements).plan_item().with_effect(Effect::Overwrites),
+    propose("add_annotation", "Plan: a text note, leader, filled region or spot elevation or coordinate on a level's plan. The answer lists the notes.", add_annotation).plan_item(),
+    propose("distribute_openings", "Plan: spread a door or window over its wall, equally or at a pitch; conflicting slots are skipped. `created` lists the new openings.", distribute_openings).plan_item().with_effect(Effect::Overwrites),
+    propose("match_properties", "Plan: copy the type and parameters of a sample onto targets of the same category; locked values stay.", match_properties).plan_item().with_effect(Effect::Overwrites),
+    propose("edit_groups", "Plan: make a group from elements, place another instance, take elements into or out of an instance (all instances follow), or delete a definition. The answer lists the groups.", edit_groups).plan_item().with_effect(Effect::Overwrites),
+    propose("paste_elements", "Plan: copy elements and paste them in the same position, offset, or onto other levels with their dependents; what cannot be placed is listed under skipped. `created` lists the copies.", paste_elements).plan_item(),
+    propose("cut_geometry", "Plan: a cutter (usually a void mass) cuts the geometry of a target.", cut_geometry).plan_item().with_effect(Effect::Overwrites),
+    propose("demolish_elements", "Plan: demolish elements in a phase; they stay in the model, with what is built into them.", demolish_elements).plan_item().with_effect(Effect::Overwrites),
     propose("pin_elements", "Plan: pin or unpin a target; any element kind the model can pin, a level too (refs level:3, ids from list_levels: a pinned level keeps its elevation and cannot be deleted). Elements already in that state are left out; all of them: no_effect.", pin_elements).plan_item().with_effect(Effect::Overwrites),
     propose("flip_openings", "Plan: flip the hinge side or the facing of doors and windows in the target.", flip_openings).plan_item().with_effect(Effect::Overwrites),
     propose("join_elements", "Plan: join, unjoin or switch the geometry joins among two or more elements of the target. Nothing to change: no_effect.", join_elements).plan_item().with_effect(Effect::Overwrites),
@@ -2439,10 +2703,16 @@ static CATALOG: &[ToolSpec] = &[
     propose("author_scene", AUTHOR_SCENE_HELP, author_scene).plan_item(),
     propose("place_rooms", "Plan: a room in every closed wall region of a level that has no room yet; numbers continue the level's sequence; kind sets the room kind. None free: no_effect.", place_rooms).plan_item().at_version(2),
     propose("create_room", CREATE_ROOM_HELP, create_room).plan_item(),
+    propose("room_loads", "Plan: heating and cooling load of every room (or the listed ones) from its walls, windows by orientation, roof, ground, outdoor air and people, at the project's design temperatures; written as room parameters Heating load, Cooling load, Heating load per area, Outdoor air. Missing outdoor temperatures: no_effect.", room_loads).plan_item(),
     propose("place_footings", "Plan: a concrete pad footing 1.2 x 1.2 x 0.5 m under every column of a level that has none. None free: no_effect.", place_footings).plan_item(),
+    propose("edit_roof", EDIT_ROOF_HELP, edit_roof).plan_item().with_effect(Effect::Overwrites),
+    propose("place_foundation", "Plan: strip footings under the walls of a level (all, exterior or listed; each with width and depth in metres) or a raft over an outline, as the foundation tools make them. Walls that have a strip footing are left out; none left: no_effect. Read the concrete volume with quantities.", place_foundation).plan_item(),
+    propose("create_views", "Plan: the four compass elevations, a section line, a sheet with the plan of every level that has none, or a copy of a sheet. Sizes in metres. Elevations or sheets that exist are not made again: no_effect. Read them back with build_state.", create_views).plan_item(),
+    read("build_state", "Roofs (edge slopes in degrees, joins, skylights, fascias, gutters), the section and elevation views, or the sheets with their plans: what edit_roof and create_views made.", build_state),
     propose("set_material", "Plan: set how a material looks in 3D: a library class (look), a colour #RRGGBB, a built-in texture with its tile in metres, and surface values roughness, metallic, opacity and ior. A new name becomes a project material. Assign it to elements by name in layers, create_geometry parts and fields. Already so: no_effect.", set_material).plan_item().with_effect(Effect::Overwrites).at_version(2),
     propose(ELEM_SET, ELEM_SET_HELP, elem_set).plan_item().with_effect(Effect::Overwrites).at_version(3),
     propose(ELEM_SET_TYPE, ELEM_SET_TYPE_HELP, elem_set_type).plan_item().with_effect(Effect::Overwrites),
+    propose(EDIT_TYPE, EDIT_TYPE_HELP, edit_type).plan_item().with_effect(Effect::Overwrites),
     propose("create_terrain", "Plan: a terrain (toposolid) through survey points, or a plane over an outline at a height with a slope; the answer names it as toposolid:ID. generate_project with site.terrain \"model\" then sets the building on it.", create_terrain).plan_item().at_version(3),
     propose(MEASURE_SAVE, MEASURE_SAVE_HELP, measure_save).plan_item(),
     propose(SCOPE_SET_INTENT, SCOPE_SET_INTENT_HELP, scope_set_intent).plan_item().with_effect(Effect::Overwrites),
@@ -2479,6 +2749,14 @@ static CATALOG: &[ToolSpec] = &[
     read("suggest_connections", "Typed connections for members (any material: steel, timber, concrete, mixed), the selection or a level: topology (base, embedded, bearing, end_to_face, hanger, end_to_end, crossing, bracing), the family and params connect_members takes, and the reason. Monolithic concrete nodes come with type null and say why.", suggest_connections),
     read("check_connections", "Rule findings of placed connections (ids, a level or all) or of one proposed connection (type, members, params): bolt and fastener spacing, end and edge distances (EN 1993-1-8, EN 1995-1-1, concrete minimums), plate thickness against fastener size and clashes, each with rule, severity, part and a hint to fix it. Geometry only, no force check.", check_connections),
     propose("mate_connectors", MATE_CONNECTORS_HELP, mate_connectors).plan_item().with_effect(Effect::Overwrites),
+    propose("add_room_separator", "Plan: a room separator, a line that closes a room where there is no wall; coordinates in metres on a level. The answer lists the level's separators.", add_room_separator).plan_item(),
+    propose("edit_zones", "Plan: a zone of rooms: create (rooms, name, kind), update (name, rooms, kind) or delete; kind is fire, climate, acoustic, security or other. A room is in one zone. The answer reads the zone back.", edit_zones).plan_item().with_effect(Effect::Overwrites),
+    propose("lock_param", "Plan: lock or unlock one project parameter's value on elements; an assistant edit, import or mass edit of a locked value is refused and says so. Already so: no_effect.", lock_param).plan_item().with_effect(Effect::Overwrites),
+    propose("verify_values", "Plan: mark the values the assistant wrote as checked by a person, on given elements (and their types) or all with all: true. None unverified: no_effect.", verify_values).plan_item().with_effect(Effect::Overwrites),
+    propose("add_railing", "Plan: a railing along a path of points in metres (z above the level), or on a stair's edge (stair, side left, right or both); height in metres, default 0.9.", add_railing).plan_item(),
+    propose("add_ramp", "Plan: a ramp along an axis of points in metres, up to a top level or a rise in metres, with its slope in percent (default 8.33, 1:12). The answer says whether it builds and names the problem.", add_ramp).plan_item(),
+    propose("edit_keynotes", "Plan: the keynote table (define, remove), the code on elements (assign, clear) and its tag on the plan (tag). An unknown code names the table's codes.", edit_keynotes).plan_item().with_effect(Effect::Overwrites),
+    propose("edit_phases", "Plan: add or rename a phase, or set the phase of building and of demolition of elements; demolished none clears it. Unknown phase names the phases.", edit_phases).plan_item().with_effect(Effect::Overwrites),
     read("panel_schedule", "Circuits of a panel: devices, load, current, breaker, cable, length, voltage drop and findings, with totals and a table in the person's language.", panel_schedule).at_version(2),
     read("family_find", "Look here first: known families and parameters.", family_find),
     read("family_read", "Text of a project family, to edit as a draft.", family_name_only),
@@ -2714,6 +2992,103 @@ pub fn op_tool_schemas() -> Vec<ToolSchema> {
     ]
 }
 
+fn add_room_separator() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("from", desc("Start [x, y] in metres", arr_max(num(), 2))),
+        ("to", desc("End [x, y] in metres, at least 0.01 m from the start", arr_max(num(), 2))),
+        ("level", opt(desc("level:ID or the exact name; default the current level", str_max(80)))),
+    ])
+}
+
+fn edit_zones() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("action", desc("create, update or delete", enum_(&["create", "update", "delete"]))),
+        ("zone", opt(desc("update, delete: zone:ID or the zone's name", str_max(80)))),
+        ("name", opt(desc("Zone name; create default Zone N", str_max(80)))),
+        ("rooms", opt(desc("Rooms of the zone, room:ID, at most 500; a room is in one zone; update replaces the list", arr_max(str_max(40), 500)))),
+        ("kind", opt(desc("Zone type: fire, climate, acoustic, security, other; none clears it", str_max(20)))),
+    ])
+}
+
+fn lock_param() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("refs", desc("Elements, such as wall:5, at most 200", arr_max(str_max(40), 200))),
+        ("param", desc("The project parameter's exact name", str_max(80))),
+        ("lock", opt(desc("true locks (default), false unlocks", bool_()))),
+    ])
+}
+
+fn verify_values() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("refs", opt(desc("Elements, such as wall:5, and their types; their unverified assistant values are marked checked", arr_max(str_max(40), 200)))),
+        ("all", opt(desc("true marks every unverified assistant value of the project when refs is absent", bool_()))),
+        ("param", opt(desc("Only this parameter", str_max(80)))),
+    ])
+}
+
+fn add_railing() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("path", opt(desc("Points [x, y] or [x, y, z] in metres, 2 to 500; z is above the level", arr_max(arr_max(num(), 3), 500)))),
+        ("stair", opt(desc("Instead of a path: stair:ID, the railing follows its edge", str_max(40)))),
+        ("side", opt(desc("With stair: left, right or both (default both), as seen going up", str_max(10)))),
+        ("level", opt(desc("With path: level:ID or the exact name; default the current level", str_max(80)))),
+        ("height_m", opt(desc("Rail height in metres, above 0 to 3; default 0.9", num()))),
+    ])
+}
+
+fn add_ramp() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("path", desc("Axis from the bottom to the top, [x, y] points in metres, 2 to 500", arr_max(arr_max(num(), 2), 500))),
+        ("level", opt(desc("Bottom level: level:ID or the exact name; default the current level", str_max(80)))),
+        ("top_level", opt(desc("Top level, level:ID or name; give this or rise_m", str_max(80)))),
+        ("rise_m", opt(desc("Height above the bottom in metres; give this or top_level", num()))),
+        ("slope_pct", opt(desc("Slope in percent, above 0 to 100; default 8.33 (1:12)", num()))),
+        ("width_m", opt(desc("Width in metres; default 1.2", num()))),
+        ("thickness_m", opt(desc("Slab thickness in metres; default 0.2", num()))),
+        ("landing_m", opt(desc("Landing length in metres; default 1.5", num()))),
+        ("max_run_m", opt(desc("Longest run between landings in metres; default 9", num()))),
+        ("base_offset_m", opt(desc("Bottom offset from the level in metres; default 0", num()))),
+    ])
+}
+
+fn edit_keynotes() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("action", desc("define: add or change a table row; remove: delete it and clear it from elements; assign: put a code on elements; clear: take the code off; tag: put a keynote tag on the plan", enum_(&["define", "remove", "assign", "clear", "tag"]))),
+        ("code", opt(desc("Keynote code, 1 to 20 characters, such as 09.21; define, remove, assign", str_max(20)))),
+        ("text", opt(desc("Note text, 1 to 300 characters; define", str_max(300)))),
+        ("refs", opt(desc("Elements, at most 500: wall, door, window, floor, roof, ceiling, column, beam, comp; tag takes wall, door, window, comp", arr_max(str_max(40), 500)))),
+        ("leader", opt(desc("tag: draw a leader line; default false", bool_()))),
+    ])
+}
+
+fn edit_phases() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("action", desc("add a phase, rename one, or set the phase of elements", enum_(&["add", "rename", "set"]))),
+        ("name", opt(desc("add, rename: the phase name, at most 80 characters", str_max(80)))),
+        ("after", opt(desc("add: the phase it follows, name or phase:ID; default last", str_max(80)))),
+        ("phase", opt(desc("rename: the phase, name or phase:ID", str_max(80)))),
+        ("refs", opt(desc("set: elements, such as wall:5, at most 500", arr_max(str_max(40), 500)))),
+        ("created", opt(desc("set: the phase in which they are built, name or phase:ID", str_max(80)))),
+        ("demolished", opt(desc("set: the phase in which they are demolished, name or phase:ID; none clears it", str_max(80)))),
+    ])
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2804,17 +3179,26 @@ mod tests {
             "trim_lines",
             "extend_line",
             "align_line",
+            "tag_elements",
+            "distribute_openings",
+            "match_properties",
+            "edit_groups",
+            "cut_geometry",
+            "demolish_elements",
             "pin_elements",
             "flip_openings",
             "join_elements",
             "edit_level",
             "delete_level",
             "set_value_source",
+            // a roof preset replaces the slopes the roof had
+            "edit_roof",
             // a material change replaces the look of what is there
             "set_material",
             // a parameter or type change replaces the value that was there
             "elem_set",
             "elem_set_type",
+            "edit_type",
             // a place may lose its own setting; a fact replaces the one before
             "scope_set_intent",
             "scope_set_fact",
@@ -2824,6 +3208,11 @@ mod tests {
             "make_family",
             // the second component is moved onto the first
             "mate_connectors",
+            "edit_zones",
+            "lock_param",
+            "verify_values",
+            "edit_keynotes",
+            "edit_phases",
         ];
         let marked: Vec<&str> =
             catalog().iter().filter(|s| s.destructive()).map(|s| s.name).collect();
@@ -2916,6 +3305,7 @@ mod tests {
             "query_spatial",
             "measure",
             "measure_list",
+            "build_state",
             "measure_eval",
             "scope_get",
             "get_reference",
@@ -2950,6 +3340,7 @@ mod tests {
             "replace_type",
             "create_elements",
             "underlay_trace",
+            "walls_from_underlay",
             "plan_from_image",
             "delete_elements",
             "create_type",
@@ -2993,6 +3384,15 @@ mod tests {
             "trim_lines",
             "extend_line",
             "align_line",
+            "distribute_openings",
+            "match_properties",
+            "edit_groups",
+            "cut_geometry",
+            "demolish_elements",
+            "tag_elements",
+            "add_dims",
+            "add_annotation",
+            "paste_elements",
             "pin_elements",
             "flip_openings",
             "join_elements",
@@ -3004,10 +3404,15 @@ mod tests {
             "author_scene",
             "create_room",
             "place_footings",
+            "room_loads",
+            "edit_roof",
+            "place_foundation",
+            "create_views",
             "create_terrain",
             "set_material",
             "elem_set",
             "elem_set_type",
+            "edit_type",
             "measure_save",
             "scope_set_intent",
             "scope_set_fact",
@@ -3022,6 +3427,14 @@ mod tests {
             "supply_fixtures",
             "power_devices",
             "mate_connectors",
+            "add_room_separator",
+            "edit_zones",
+            "lock_param",
+            "verify_values",
+            "add_railing",
+            "add_ramp",
+            "edit_keynotes",
+            "edit_phases",
         ];
         for n in reads {
             assert_eq!(spec(n).access, Access::Read, "{n}");
@@ -3280,6 +3693,9 @@ mod tests {
         ok("elem_set", json!({ "title": "t", "ref": "wall:2", "name": "Fire", "value": "EI60", "scope": "new_type", "new_type_name": "W EI60" }));
         ok("elem_set_type", json!({ "title": "t", "ref": "col:7", "type": "C 400x400" }));
         ok("elem_set_type", json!({ "title": "t", "ref": "col:7", "new_type_name": "C 400x400 b" }));
+        ok("edit_type", json!({ "title": "t", "type": "wall_type:3", "duplicate_as": "W 300", "layers": [{ "material": "concrete", "thickness_mm": 200, "function": "structure" }, { "material": "insulation", "thickness_mm": 100, "wrap": true }], "wrap_inserts": "both" }));
+        ok("edit_type", json!({ "title": "t", "type": "mep_system:2", "sizes": [{ "domain": "duct", "shape": "rect", "from": "300x200", "to": "400x200" }] }));
+        ok("edit_type", json!({ "title": "t", "ref": "stair:4", "name": "St 180", "params": [{ "name": "Riser max", "value": "180" }] }));
         ok("discard_option", json!({ "id": 3 }));
     }
 
@@ -3291,6 +3707,8 @@ mod tests {
         bad("elem_set", json!({ "title": "t", "ref": "wall:2", "name": "Fire" }));
         bad("elem_set", json!({ "title": "t", "ref": "wall:2", "name": "Fire", "value": "x", "scope": "some" }));
         bad("elem_set_type", json!({ "title": "t", "type": "A" }));
+        bad("edit_type", json!({ "title": "t", "type": "wall_type:3", "layers": [{ "material": "x", "thickness_mm": 10, "function": "bearing" }] }));
+        bad("edit_type", json!({ "title": "t", "type": "wall_type:3", "wrap_ends": "all" }));
         bad("discard_option", json!({}));
         bad("load_requirements", json!({ "text": "t", "rows": [{ "category": "door" }] }));
         bad("requirements_report", json!({ "limit": 500 }));
@@ -3439,8 +3857,8 @@ mod tests {
         let reads = catalog().iter().filter(|s| s.access == Access::Read).count();
         let names: HashSet<_> = catalog().iter().map(|s| s.name).collect();
         assert_eq!(names.len(), catalog().len(), "duplicate tool name");
-        assert_eq!((reads, catalog().len() - reads), (65, 78));
-        assert_eq!(catalog().len(), 143);
+        assert_eq!((reads, catalog().len() - reads), (66, 101));
+        assert_eq!(catalog().len(), 167);
     }
 
     #[test]

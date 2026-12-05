@@ -2,7 +2,8 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! The estimate workbook: one file an estimator opens without the ERP. Sheets `Summary`,
 //! `Quantities` (material by storey) and `Layers` (one row per layer). Quantities and costs are
-//! written as numbers; empty cells stay empty. The model is only read.
+//! written as numbers; empty cells stay empty. A layer without a usable rate shows "no rate" in
+//! its rate and cost cells and the total is marked incomplete. The model is only read.
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -43,6 +44,9 @@ fn header(ws: &mut Worksheet, cols: &[&str]) -> Result<(), String> {
 pub fn write_estimate_xlsx(m: &Model, path: &Path) -> Result<Estimate, String> {
     let layers: Vec<LayerRow> = collect_layers_ro(m)?.into_iter().map(|x| x.1).collect();
     let est = estimate(m, &layers)?;
+    let lang = crate::words::model_lang(m, "en");
+    let w = |k: &str| crate::words::text(&lang, k);
+    let no_rate = w("io.w.est_no_rate");
     let priced: BTreeMap<(&str, i64), (f64, &str, f64, f64)> =
         est.lines.iter().map(|l| ((l.layer.element_key.as_str(), l.layer.layer_index), (l.rate, l.unit.as_str(), l.qty, l.cost))).collect();
 
@@ -52,13 +56,16 @@ pub fn write_estimate_xlsx(m: &Model, path: &Path) -> Result<Estimate, String> {
     ws.set_name("Summary").map_err(err)?;
     header(ws, &["Item", "Value"])?;
     let elements: std::collections::BTreeSet<&str> = layers.iter().map(|l| l.element_key.as_str()).collect();
-    let rows: [(&str, Option<f64>, String); 6] = [
-        ("Layered elements", Some(elements.len() as f64), String::new()),
-        ("Layers", Some(layers.len() as f64), String::new()),
-        ("Priced layers", Some(est.lines.len() as f64), String::new()),
-        ("Total cost", Some(est.total), String::new()),
-        ("Materials without a usable rate", None, est.unpriced.join(", ")),
-        ("Layer format", None, LAYERS_FORMAT.to_string()),
+    let status = est.note(&lang).unwrap_or_else(|| w("io.w.est_complete"));
+    let rows: [(String, Option<f64>, String); 8] = [
+        ("Layered elements".into(), Some(elements.len() as f64), String::new()),
+        ("Layers".into(), Some(layers.len() as f64), String::new()),
+        ("Priced layers".into(), Some(est.lines.len() as f64), String::new()),
+        ("Total cost".into(), Some(est.total), String::new()),
+        ("Materials without a usable rate".into(), None, est.unpriced.join(", ")),
+        ("Layer format".into(), None, LAYERS_FORMAT.to_string()),
+        (w("io.w.est_status"), None, status.clone()),
+        (w("io.w.est_priced_pct"), Some(est.priced_percent().floor()), String::new()),
     ];
     for (k, (label, n, t)) in rows.iter().enumerate() {
         let r = k as u32 + 1;
@@ -66,28 +73,45 @@ pub fn write_estimate_xlsx(m: &Model, path: &Path) -> Result<Estimate, String> {
         num(ws, r, 1, *n)?;
         text(ws, r, 1, t)?;
     }
+    if !est.complete() {
+        // the total sits next to its warning, so a copied figure carries it
+        text(ws, 4, 2, &status)?;
+    }
     ws.set_column_width(0, 34).map_err(err)?;
 
     // material by storey
-    let mut agg: BTreeMap<(String, String), [f64; 4]> = BTreeMap::new();
+    // [area, volume, mass, cost, layers without a rate, layers]
+    let mut agg: BTreeMap<(String, String), [f64; 6]> = BTreeMap::new();
     for l in &layers {
         let a = agg.entry((l.storey.clone().unwrap_or_default(), l.material.clone())).or_default();
         a[0] += l.area_net_m2;
         a[1] += l.volume_m3;
         a[2] += l.mass_kg.unwrap_or(0.0);
-        if let Some(p) = priced.get(&(l.element_key.as_str(), l.layer_index)) {
-            a[3] += p.3;
+        a[5] += 1.0;
+        match priced.get(&(l.element_key.as_str(), l.layer_index)) {
+            Some(p) => a[3] += p.3,
+            None => a[4] += 1.0,
         }
     }
     let ws = wb.add_worksheet();
     ws.set_name("Quantities").map_err(err)?;
-    header(ws, &["Storey", "Material", "Net area m2", "Volume m3", "Mass kg", "Cost"])?;
+    header(ws, &["Storey", "Material", "Net area m2", "Volume m3", "Mass kg", "Cost", "Note"])?;
     for (k, ((storey, material), a)) in agg.iter().enumerate() {
         let r = k as u32 + 1;
         text(ws, r, 0, storey)?;
         text(ws, r, 1, material)?;
-        for (j, v) in a.iter().enumerate() {
+        for (j, v) in a[..3].iter().enumerate() {
             num(ws, r, 2 + j as u16, Some(*v))?;
+        }
+        if a[4] == a[5] {
+            text(ws, r, 5, &no_rate)?;
+        } else {
+            num(ws, r, 5, Some(a[3]))?;
+            if a[4] > 0.0 {
+                let n = format!("{}", a[4] as u64);
+                let of = format!("{}", a[5] as u64);
+                text(ws, r, 6, &crate::words::text_with(&lang, "io.w.est_part_unpriced", &[("n", &n), ("of", &of)]))?;
+            }
         }
     }
     ws.set_column_width(1, 24).map_err(err)?;
@@ -124,6 +148,9 @@ pub fn write_estimate_xlsx(m: &Model, path: &Path) -> Result<Estimate, String> {
             num(ws, r, 15, Some(*rate))?;
             text(ws, r, 16, unit)?;
             num(ws, r, 17, Some(*cost))?;
+        } else {
+            text(ws, r, 15, &no_rate)?;
+            text(ws, r, 17, &no_rate)?;
         }
     }
     ws.set_column_width(5, 20).map_err(err)?;

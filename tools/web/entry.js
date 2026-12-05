@@ -15,6 +15,9 @@ const retryMs = () => globalThis.__DDC_RETRY_MS ?? 10000;
 const replyMs = () => globalThis.__DDC_REPLY_MS ?? 120000; // a save or a file that gets no answer
 const longestMs = () => globalThis.__DDC_LONGEST_MS ?? 10000; // steady editing is saved at least this often
 const MAX_PACKAGE = 64 * 1024 * 1024;
+const ERP_GAP_MS = () => globalThis.__DDC_ERP_GAP_MS ?? 4000; // the ERP prices the draft at most this often
+const MAX_ATTACH = 50 * 1024 * 1024; // the editor's own limit for one attachment
+const ATTACH_TYPES = ".pdf,.png,.jpg,.jpeg,.dxf,.dwg,.ifc,.xlsx,.xlsm,.csv,.txt,.md,.docx";
 const NARROW_PX = 900;
 // the editor's AI panel speaks this wire to its provider; the ERP answers it with brief_from_text
 const AI_WIRE = "ddc-web-bridge/1";
@@ -22,10 +25,334 @@ const AI_WIRE = "ddc-web-bridge/1";
 const CALL_PREFIX = "erp-brief-";
 const FINAL = new Set(["no_permission", "too_large", "rejected", "integrity", "version"]);
 
+// local copy of unsaved work: one record per project in this browser (IndexedDB), written before
+// each save goes out and dropped when the ERP has it. A record of another layout or an older one is ignored.
+const SNAP_DB = "ddc-editor-autosave";
+const SNAP_STORE = "snapshots";
+const SNAP_VERSION = 1;
+const SNAP_MAX_AGE_MS = 30 * 24 * 3600 * 1000;
+const snapMax = () => globalThis.__DDC_SNAP_MAX ?? 32 * 1024 * 1024; // the ERP takes 64 MiB; one copy per project
+
+const RESTORE_TEXT = {
+  ar: { title: "استعادة العمل غير المحفوظ؟", body: "يحتفظ هذا المتصفح بتعديلات من {time} لم تُحفظ في نظام ERP.", restore: "استعادة", discard: "تجاهل", failed: "تعذّرت استعادة النسخة المحفوظة." },
+  de: { title: "Nicht gespeicherte Arbeit wiederherstellen?", body: "Dieser Browser enthält Änderungen vom {time}, die nicht im ERP gespeichert wurden.", restore: "Wiederherstellen", discard: "Verwerfen", failed: "Die gesicherte Kopie konnte nicht wiederhergestellt werden." },
+  en: { title: "Restore unsaved work?", body: "This browser holds edits from {time} that were not saved to the ERP.", restore: "Restore", discard: "Discard", failed: "The saved copy could not be restored." },
+  es: { title: "¿Restaurar el trabajo sin guardar?", body: "Este navegador conserva cambios del {time} que no se guardaron en el ERP.", restore: "Restaurar", discard: "Descartar", failed: "No se pudo restaurar la copia guardada." },
+  ja: { title: "未保存の作業を復元しますか？", body: "このブラウザには、ERP に保存されていない {time} の編集内容があります。", restore: "復元", discard: "破棄", failed: "保存されたコピーを復元できませんでした。" },
+  ru: { title: "Восстановить несохранённую работу?", body: "В этом браузере есть правки от {time}, не сохранённые в ERP.", restore: "Восстановить", discard: "Удалить", failed: "Не удалось восстановить сохранённую копию." },
+};
+const RTL = new Set(["ar", "he", "fa", "ur"]);
+const restoreText = (locale) => RESTORE_TEXT[String(locale || "en").toLowerCase().split(/[-_]/)[0]] || RESTORE_TEXT.en;
+
+/** The browser database, or null where there is none (private mode, blocked): then nothing is kept locally. */
+function snapDb() {
+  return new Promise((resolve) => {
+    try {
+      const req = globalThis.indexedDB?.open(SNAP_DB, SNAP_VERSION);
+      if (!req) return resolve(null);
+      req.onupgradeneeded = () => req.result.createObjectStore(SNAP_STORE, { keyPath: "project" });
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = req.onblocked = () => resolve(null);
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
+/** One request in one transaction: its result once the transaction has completed, null on any failure. */
+async function snapRun(mode, op) {
+  const db = await snapDb();
+  if (!db) return null;
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(SNAP_STORE, mode);
+      const req = op(tx.objectStore(SNAP_STORE));
+      tx.oncomplete = () => {
+        db.close();
+        resolve(req?.result ?? true);
+      };
+      tx.onerror = tx.onabort = () => {
+        db.close();
+        resolve(null);
+      };
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
+const snapPut = (rec) => snapRun("readwrite", (s) => s.put(rec));
+const snapDel = (project) => snapRun("readwrite", (s) => s.delete(project));
+
+async function snapGet(project) {
+  const rec = await snapRun("readonly", (s) => s.get(project));
+  if (!rec || rec === true) return null;
+  const ok = rec.v === SNAP_VERSION && rec.project === project && rec.bytes?.length > 0 && Number.isFinite(rec.at) && Date.now() - rec.at < SNAP_MAX_AGE_MS;
+  if (!ok) {
+    await snapDel(project);
+    return null;
+  }
+  return rec;
+}
+
 const NOTE_CSS = "position:absolute;inset:auto 16px 16px 16px;padding:12px;background:#fff;color:#222;border:1px solid #c33;font:14px sans-serif";
+
+// Touch: two fingers pinch and pan, a long press opens the context menu (the editor reads these as a
+// touchpad pinch, a two-finger scroll and a right click, so the page turns the fingers into those);
+// the properties and the remark of the selection are a sheet of the page, not of the canvas.
+const LONG_PRESS_PX = 10; // a finger that moves more is a drag, not a press
+const longPressMs = () => globalThis.__DDC_LONGPRESS_MS ?? 500;
+const TARGET_PX = 44;
+
+const TOUCH_TEXT = {
+  ar: { count: "{n} محدد", show: "إظهار الخصائص", hide: "إخفاء الخصائص", close: "إغلاق وإلغاء التحديد", props: "الخصائص", none: "لا توجد خصائص مخزنة لهذا التحديد.", varies: "تختلف", locked: "لا يمكن تعديل هذه الخاصية", remark: "ملاحظة", remarkHint: "اكتب ملاحظة للعناصر المحددة", saveRemark: "حفظ الملاحظة", saved: "تم الحفظ", readOnly: "للقراءة فقط: هذا المشروع مفتوح للعرض." },
+  de: { count: "{n} ausgewählt", show: "Eigenschaften zeigen", hide: "Eigenschaften ausblenden", close: "Schließen und Auswahl aufheben", props: "Eigenschaften", none: "Für diese Auswahl sind keine Eigenschaften gespeichert.", varies: "unterschiedlich", locked: "Diese Eigenschaft lässt sich nicht ändern", remark: "Bemerkung", remarkHint: "Bemerkung zu den gewählten Elementen schreiben", saveRemark: "Bemerkung speichern", saved: "Gespeichert", readOnly: "Nur lesen: Dieses Projekt ist zum Ansehen geöffnet." },
+  en: { count: "{n} selected", show: "Show properties", hide: "Hide properties", close: "Close and clear the selection", props: "Properties", none: "No properties are stored for this selection.", varies: "varies", locked: "This property cannot be edited", remark: "Remark", remarkHint: "Write a remark for the selected elements", saveRemark: "Save remark", saved: "Saved", readOnly: "Read only: this project is open for viewing." },
+  es: { count: "{n} seleccionados", show: "Mostrar propiedades", hide: "Ocultar propiedades", close: "Cerrar y borrar la selección", props: "Propiedades", none: "No hay propiedades guardadas para esta selección.", varies: "varía", locked: "Esta propiedad no se puede editar", remark: "Observación", remarkHint: "Escriba una observación para los elementos seleccionados", saveRemark: "Guardar observación", saved: "Guardado", readOnly: "Solo lectura: este proyecto está abierto para ver." },
+  ja: { count: "{n} 件を選択中", show: "プロパティを表示", hide: "プロパティを隠す", close: "閉じて選択を解除", props: "プロパティ", none: "この選択に保存されたプロパティはありません。", varies: "異なる値", locked: "このプロパティは編集できません", remark: "コメント", remarkHint: "選択した要素へのコメントを書く", saveRemark: "コメントを保存", saved: "保存しました", readOnly: "読み取り専用：このプロジェクトは閲覧用に開かれています。" },
+  ru: { count: "Выбрано: {n}", show: "Показать свойства", hide: "Скрыть свойства", close: "Закрыть и снять выбор", props: "Свойства", none: "Для этого выбора свойства не сохранены.", varies: "различаются", locked: "Это свойство нельзя изменить", remark: "Замечание", remarkHint: "Напишите замечание к выбранным элементам", saveRemark: "Сохранить замечание", saved: "Сохранено", readOnly: "Только чтение: проект открыт для просмотра." },
+};
+const touchText = (locale) => TOUCH_TEXT[String(locale || "en").toLowerCase().split(/[-_]/)[0]] || TOUCH_TEXT.en;
+
+/** Fingers on `target` (the editor's wrapper) for the canvas under it. One finger passes through
+ * (tap selects, drag draws); a finger held still opens the context menu; two fingers become a
+ * pinch and a pan that the editor reads as a touchpad (ctrl + wheel, pixel wheel), and the editor
+ * itself sees neither finger. Returns the function that takes the listeners off. */
+function attachTouch(target, canvas) {
+  const fingers = new Map(); // pointerId -> {x, y}
+  let pressed = null; // the single finger that may become a long press: {id, x, y, timer}
+  let spent = false; // this touch became a long press or a two-finger gesture: the rest of it is ours
+  let last = null; // centroid and spread at the previous move of a gesture
+
+  const make = (Kind, type, init) => {
+    const ev = new (globalThis[Kind] || globalThis.MouseEvent)(type, { bubbles: true, cancelable: true, composed: true, ...init });
+    ev.ddcTouch = true; // ours: the listeners below let it pass
+    return ev;
+  };
+  const send = (Kind, type, init) => canvas.dispatchEvent(make(Kind, type, init));
+  const spread = () => {
+    const [a, b] = [...fingers.values()];
+    return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) || 1 };
+  };
+
+  function longPress() {
+    const p = pressed;
+    pressed = null;
+    if (!p || fingers.size !== 1) return;
+    spent = true;
+    const at = { clientX: p.x, clientY: p.y, screenX: p.x, screenY: p.y };
+    // the finger lifts as a tap (selects what is under it), then the secondary button clicks there
+    send("PointerEvent", "pointerup", { ...at, pointerId: p.id, pointerType: "touch", isPrimary: true, button: 0, buttons: 0 });
+    send("PointerEvent", "pointerdown", { ...at, pointerId: p.id + 1000, pointerType: "mouse", isPrimary: true, button: 2, buttons: 2 });
+    send("PointerEvent", "pointerup", { ...at, pointerId: p.id + 1000, pointerType: "mouse", isPrimary: true, button: 2, buttons: 0 });
+    send("MouseEvent", "contextmenu", { ...at, button: 2, buttons: 0 });
+    globalThis.navigator?.vibrate?.(15);
+  }
+
+  const ours = (e) => e.ddcTouch || e.pointerType !== "touch";
+  const take = (e) => {
+    e.stopImmediatePropagation();
+    e.preventDefault?.();
+  };
+
+  const down = (e) => {
+    if (ours(e)) return;
+    fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (fingers.size === 1) {
+      spent = false;
+      clearTimeout(pressed?.timer);
+      pressed = { id: e.pointerId, x: e.clientX, y: e.clientY, timer: setTimeout(longPress, longPressMs()) };
+      return;
+    }
+    // a second finger: the first one's press, already with the editor, is called off
+    if (fingers.size === 2) {
+      clearTimeout(pressed?.timer);
+      pressed = null;
+      if (!spent) {
+        const [id, f] = [...fingers.entries()][0];
+        send("PointerEvent", "pointercancel", { pointerId: id, pointerType: "touch", isPrimary: true, clientX: f.x, clientY: f.y });
+      }
+      spent = true;
+      last = spread();
+    }
+    take(e);
+  };
+  const move = (e) => {
+    if (ours(e) || !fingers.has(e.pointerId)) return;
+    const f = fingers.get(e.pointerId);
+    f.x = e.clientX;
+    f.y = e.clientY;
+    if (pressed && Math.hypot(f.x - pressed.x, f.y - pressed.y) > LONG_PRESS_PX) {
+      clearTimeout(pressed.timer);
+      pressed = null;
+    }
+    if (!spent) return;
+    take(e);
+    if (fingers.size !== 2 || !last) return;
+    const now = spread();
+    const at = { clientX: now.x, clientY: now.y, screenX: now.x, screenY: now.y, deltaMode: 0 };
+    // content follows the fingers: a pixel wheel the other way, and a pinch as ctrl + wheel (out is negative)
+    if (now.x !== last.x || now.y !== last.y) send("WheelEvent", "wheel", { ...at, deltaX: last.x - now.x, deltaY: last.y - now.y });
+    if (now.d !== last.d) send("WheelEvent", "wheel", { ...at, ctrlKey: true, deltaX: 0, deltaY: -200 * Math.log(now.d / last.d) });
+    last = now;
+  };
+  const up = (e) => {
+    if (ours(e) || !fingers.has(e.pointerId)) return;
+    fingers.delete(e.pointerId);
+    clearTimeout(pressed?.timer);
+    pressed = null;
+    const mine = spent;
+    if (fingers.size === 0) {
+      spent = false;
+      last = null;
+    }
+    if (mine) take(e);
+  };
+  // touch events of a gesture would reach the editor's own touch reading as well: not those either
+  const touch = (e) => {
+    if (!e.ddcTouch && (spent || fingers.size > 1)) take(e);
+  };
+  const opts = { capture: true, passive: false };
+  const on = [["pointerdown", down], ["pointermove", move], ["pointerup", up], ["pointercancel", up], ["touchstart", touch], ["touchmove", touch], ["touchend", touch], ["touchcancel", touch]];
+  for (const [t, f] of on) target.addEventListener(t, f, opts);
+  return () => {
+    clearTimeout(pressed?.timer);
+    for (const [t, f] of on) target.removeEventListener(t, f, opts);
+  };
+}
+// Long steps (reading the project, building and checking a package) show progress and can be
+// cancelled. The package check runs in a Web Worker so the page keeps drawing; where a worker cannot
+// start (no Worker, a blob: script blocked) the same code runs on the page in short slices.
+const WORKER_SLICE = 2 * 1024 * 1024;
+const BIG_BYTES = 4 * 1024 * 1024; // above this the progress card shows at once, not after the delay
+const workerSlice = () => globalThis.__DDC_WORKER_SLICE ?? WORKER_SLICE;
+const workerMin = () => globalThis.__DDC_WORKER_MIN ?? 1024 * 1024; // smaller packages are hashed in place
+const busyMs = () => globalThis.__DDC_BUSY_MS ?? 400; // a step shorter than this shows no card
+const CANCELLED = { cancelled: true };
+const GONE = { gone: true };
+
+const BUSY_TEXT = {
+  ar: { open: "جارٍ قراءة الملفات ({n} من {total}): {name}", load: "جارٍ تحميل النموذج…", build: "جارٍ إنشاء الحزمة…", check: "جارٍ فحص الحزمة… {pct}%", send: "جارٍ الإرسال إلى ERP…",
+    cancel: "إلغاء", wait: "لا يمكن إيقاف هذه الخطوة؛ ستنتهي بعد لحظات.", cancelledOpen: "أُلغي فتح المشروع. أعد تحميل الصفحة لفتحه.", cancelledSave: "أُلغي الحفظ. تبقى التعديلات على هذه الشاشة وتُحفظ مع التعديل التالي." },
+  de: { open: "Dateien werden gelesen ({n} von {total}): {name}", load: "Modell wird geladen …", build: "Paket wird erstellt …", check: "Paket wird geprüft … {pct} %", send: "Senden an das ERP …",
+    cancel: "Abbrechen", wait: "Dieser Schritt lässt sich nicht stoppen; er endet gleich.", cancelledOpen: "Das Öffnen wurde abgebrochen. Seite neu laden, um das Projekt zu öffnen.", cancelledSave: "Das Speichern wurde abgebrochen. Die Änderungen bleiben auf diesem Bildschirm und werden mit der nächsten Änderung gespeichert." },
+  en: { open: "Reading files ({n} of {total}): {name}", load: "Loading the model…", build: "Building the package…", check: "Checking the package… {pct}%", send: "Sending to the ERP…",
+    cancel: "Cancel", wait: "This step cannot be stopped; it ends in a moment.", cancelledOpen: "Opening was cancelled. Reload the page to open the project.", cancelledSave: "Saving was cancelled. The edits stay on this screen and are saved with the next change." },
+  es: { open: "Leyendo archivos ({n} de {total}): {name}", load: "Cargando el modelo…", build: "Creando el paquete…", check: "Comprobando el paquete… {pct} %", send: "Enviando al ERP…",
+    cancel: "Cancelar", wait: "Este paso no se puede detener; termina en un momento.", cancelledOpen: "Se canceló la apertura. Recargue la página para abrir el proyecto.", cancelledSave: "Se canceló el guardado. Los cambios siguen en esta pantalla y se guardan con el próximo cambio." },
+  ja: { open: "ファイルを読み込み中（{n}/{total}）：{name}", load: "モデルを読み込み中…", build: "パッケージを作成中…", check: "パッケージを確認中… {pct}%", send: "ERP に送信中…",
+    cancel: "キャンセル", wait: "この手順は止められません。まもなく終わります。", cancelledOpen: "プロジェクトを開く操作をキャンセルしました。ページを再読み込みして開き直してください。", cancelledSave: "保存をキャンセルしました。編集内容はこの画面に残り、次の変更時に保存されます。" },
+  ru: { open: "Чтение файлов ({n} из {total}): {name}", load: "Загрузка модели…", build: "Сборка пакета…", check: "Проверка пакета… {pct} %", send: "Отправка в ERP…",
+    cancel: "Отмена", wait: "Этот шаг нельзя остановить; он закончится через миг.", cancelledOpen: "Открытие отменено. Перезагрузите страницу, чтобы открыть проект.", cancelledSave: "Сохранение отменено. Правки остаются на экране и сохранятся при следующем изменении." },
+};
+const busyText = (locale) => BUSY_TEXT[String(locale || "en").toLowerCase().split(/[-_]/)[0]] || BUSY_TEXT.en;
+const isRtl = (locale) => ["ar", "he", "fa", "ur"].includes(String(locale || "").toLowerCase().split(/[-_]/)[0]);
+
+/** SHA-256 over slices (the Web Crypto call takes the whole buffer in one go: no progress, no stop).
+ * Self-contained: its source also goes into the worker. */
+function makeSha() {
+  const K = new Uint32Array(64);
+  const H0 = new Uint32Array(8);
+  for (let p = 2, n = 0; n < 64; p++) {
+    let prime = true;
+    for (let q = 2; q * q <= p; q++) if (p % q === 0) prime = false;
+    if (!prime) continue;
+    if (n < 8) H0[n] = (Math.sqrt(p) % 1) * 4294967296;
+    K[n++] = (Math.cbrt(p) % 1) * 4294967296;
+  }
+  return class Sha256 {
+    constructor() {
+      this.h = H0.slice();
+      this.buf = new Uint8Array(64);
+      this.fill = 0;
+      this.len = 0;
+      this.w = new Uint32Array(64);
+    }
+    block(b, o) {
+      const w = this.w;
+      const h = this.h;
+      for (let i = 0; i < 16; i++, o += 4) w[i] = (b[o] << 24) | (b[o + 1] << 16) | (b[o + 2] << 8) | b[o + 3];
+      for (let i = 16; i < 64; i++) {
+        const x = w[i - 15];
+        const y = w[i - 2];
+        w[i] = (w[i - 16] + (((x >>> 7) | (x << 25)) ^ ((x >>> 18) | (x << 14)) ^ (x >>> 3)) + w[i - 7] + (((y >>> 17) | (y << 15)) ^ ((y >>> 19) | (y << 13)) ^ (y >>> 10))) | 0;
+      }
+      let a = h[0], b1 = h[1], c = h[2], d = h[3], e = h[4], f = h[5], g = h[6], k = h[7];
+      for (let i = 0; i < 64; i++) {
+        const t1 = (k + (((e >>> 6) | (e << 26)) ^ ((e >>> 11) | (e << 21)) ^ ((e >>> 25) | (e << 7))) + ((e & f) ^ (~e & g)) + K[i] + w[i]) | 0;
+        const t2 = ((((a >>> 2) | (a << 30)) ^ ((a >>> 13) | (a << 19)) ^ ((a >>> 22) | (a << 10))) + ((a & b1) ^ (a & c) ^ (b1 & c))) | 0;
+        k = g; g = f; f = e; e = (d + t1) | 0; d = c; c = b1; b1 = a; a = (t1 + t2) | 0;
+      }
+      h[0] += a; h[1] += b1; h[2] += c; h[3] += d; h[4] += e; h[5] += f; h[6] += g; h[7] += k;
+    }
+    update(d) {
+      this.len += d.length;
+      let i = 0;
+      if (this.fill) {
+        const take = Math.min(64 - this.fill, d.length);
+        this.buf.set(d.subarray(0, take), this.fill);
+        this.fill += take;
+        i = take;
+        if (this.fill < 64) return;
+        this.block(this.buf, 0);
+        this.fill = 0;
+      }
+      for (; i + 64 <= d.length; i += 64) this.block(d, i);
+      if (i < d.length) {
+        this.buf.set(d.subarray(i), 0);
+        this.fill = d.length - i;
+      }
+    }
+    hex() {
+      const len = this.len;
+      const pad = new Uint8Array((this.fill < 56 ? 56 : 120) - this.fill + 8);
+      pad[0] = 0x80;
+      const v = new DataView(pad.buffer);
+      v.setUint32(pad.length - 8, Math.floor(len / 0x20000000));
+      v.setUint32(pad.length - 4, (len << 3) >>> 0);
+      this.update(pad);
+      return [...this.h].map((x) => x.toString(16).padStart(8, "0")).join("");
+    }
+  };
+}
+
+/** The worker: hashes a transferred buffer slice by slice (reporting progress, listening for a stop
+ * in between) and hands the buffer back. Its source is this function's text. */
+function workerBody() {
+  const Sha256 = makeSha();
+  const stopped = new Set();
+  self.onmessage = async (e) => {
+    const m = e.data;
+    if (m.ping) return self.postMessage({ pong: true });
+    if (m.cancel != null) return void stopped.add(m.cancel);
+    const { id, bytes, slice } = m;
+    const sha = new Sha256();
+    for (let at = 0; at < bytes.length; at += slice) {
+      if (stopped.delete(id)) return self.postMessage({ id, cancelled: true, bytes }, [bytes.buffer]);
+      const to = Math.min(bytes.length, at + slice);
+      sha.update(bytes.subarray(at, to));
+      self.postMessage({ id, progress: to / bytes.length });
+      await new Promise((r) => setTimeout(r, 0)); // lets a stop message in
+    }
+    self.postMessage({ id, hex: sha.hex(), bytes }, [bytes.buffer]);
+  };
+}
+const WORKER_SRC = `${makeSha.toString()}\n(${workerBody.toString()})();`;
 
 let wasmReady = null;
 let seq = 0;
+
+const NO_WEBGL2 = "This browser cannot draw the 3D view: WebGL2 is off or not available. Turn on hardware acceleration in the browser settings, update the browser or the graphics driver, or open the project in the desktop editor.";
+
+/** True only when the browser answers that it has no WebGL2 (a stand-in page that cannot tell passes). */
+function noWebgl2() {
+  try {
+    const c = document.createElement("canvas");
+    return typeof c.getContext === "function" && !c.getContext("webgl2");
+  } catch {
+    return false;
+  }
+}
 
 function bytesOf(b) {
   if (b instanceof Uint8Array) return b;
@@ -55,6 +382,8 @@ function smallDevice() {
   const coarse = typeof matchMedia === "function" && !matchMedia("(pointer: fine)").matches;
   return window.innerWidth < NARROW_PX || coarse;
 }
+
+const isRtlLocale = (locale) => ["ar", "he", "fa", "ur"].includes(String(locale || "").toLowerCase().split(/[-_]/)[0]);
 
 function lastUserText(req) {
   for (let i = (req.messages || []).length - 1; i >= 0; i--) {
@@ -95,16 +424,36 @@ function aiReply(m, call, tools) {
   }
 }
 
+const MAX_REQUEST = 2 * 1024 * 1024; // the contract's limit for the envelope sent to the ERP
+
+/** What the ERP answers for a chat or models request -> the AI panel's provider reply. The host's own
+ * reply (`ai_result.reply`) goes through as it is: tool calls, usage, and its `auth` or `rate_limited` errors. */
+function hostReply(r) {
+  if (r?.reply && typeof r.reply === "object") return r.reply;
+  if (r?.status === "unavailable") return aiReply({ status: "unavailable" });
+  const code = r?.error?.code;
+  const kind = code === "no_permission" ? "auth" : code === "too_large" ? "blocked" : "network";
+  return { bridge: AI_WIRE, error: { kind, message: r?.error?.message || "the ERP could not run the request" } };
+}
+
 export async function mount(element, host) {
   const post = (msg, transfer) => host.post({ bridge: BRIDGE, ...msg }, transfer);
   // first message, before the wasm loads: the host may refuse at once
   post({ type: "ready", versions: [BRIDGE], editor: { name: NAME, version: VERSION } });
+  if (noWebgl2()) {
+    const note = document.createElement("div");
+    note.setAttribute("role", "alert");
+    note.style.cssText = NOTE_CSS;
+    note.textContent = NO_WEBGL2;
+    element.appendChild(note);
+    throw new Error(NO_WEBGL2);
+  }
   wasmReady ??= init({ module_or_path: new URL("./ddc_web_editor_bg.wasm", import.meta.url) });
   await wasmReady;
 
   const canvas = document.createElement("canvas");
   canvas.id = `ddc-editor-${++seq}`;
-  canvas.style.cssText = "display:block;width:100%;height:100%;outline:none";
+  canvas.style.cssText = "display:block;width:100%;height:100%;outline:none;touch-action:none"; // fingers are read by the page, not scrolled
   element.appendChild(canvas);
   const ed = new WebEditor();
   await ed.start(canvas.id, false, false);
@@ -114,6 +463,12 @@ export async function mount(element, host) {
     open: null,
     refused: false,
     gone: false,
+    loc: "en", // page language and theme, for the touch sheet
+    dark: false,
+    sheet: null, // the touch sheet: {box, ...} while shown
+    sheetOpen: true, // its rows are unfolded
+    say: "", // the sheet's last answer (saved, or why a value was refused)
+    picked: 0, // how many elements the editor has selected
     loading: 0, // generation of the model load in progress; edits during a load are not the person's
     dirty: false,
     dirtyAt: 0,
@@ -125,6 +480,15 @@ export async function mount(element, host) {
     timer: 0,
     req: 0,
     waiting: new Map(), // request_id -> resolve
+    loc: "en", // page language and theme, for the progress card
+    dark: false,
+    op: null, // the long step in progress (progress card, Cancel)
+    bigPkg: false, // the last package was big: the next save shows its card at once
+    stored: false, // the ERP holds the draft with st.draftId (opened with it, or saved)
+    chatUsed: false, // the person has used the chat: only then does a save ask the ERP for the estimate
+    erpWant: new Set(), // topics to ask for at the next erp_query
+    erpTimer: 0,
+    erpLast: 0,
   };
 
   const ask = (msg, transfer, limit = 0) =>
@@ -153,7 +517,319 @@ export async function mount(element, host) {
     st.alert = note;
   }
 
-  const editable = () => !!st.open && !st.refused && !st.broken && st.open.mode === "edit" && !!st.open.permissions?.can_edit && !smallDevice();
+  /** The touch sheet: the selection's properties, one value edited at a time, and a remark. It exists
+   * only on small screens and touch devices, where the editor itself is view only; the page writes
+   * through `touch_set` and `touch_remark`, which refuse everything else. */
+  function drawSheet() {
+    const want = st.picked > 0 && !!st.open && !st.refused && !st.broken && smallDevice();
+    if (!want) {
+      st.sheet?.box.remove();
+      st.sheet = null;
+      return;
+    }
+    const t = touchText(st.loc);
+    const can = touchMode();
+    let data;
+    try {
+      data = JSON.parse(ed.touch_sheet());
+    } catch (e) {
+      console.warn("ddc editor: the touch sheet has no rows", e);
+      data = { n: st.picked, remark: null, rows: [] };
+    }
+    if (st.sheet?.focused) return; // never rebuild under the finger that is typing
+    st.sheet?.box.remove();
+    const dark = st.dark;
+    const box = document.createElement("section");
+    box.setAttribute("role", "region");
+    box.setAttribute("aria-label", t.props);
+    box.setAttribute("dir", isRtlLocale(st.loc) ? "rtl" : "ltr");
+    box.style.cssText = `position:absolute;inset:auto 0 0 0;max-height:55%;overflow:auto;box-sizing:border-box;padding:8px 16px 16px;background:${dark ? "#262626" : "#fff"};color:${dark ? "#eee" : "#222"};border-top:1px solid ${dark ? "#888" : "#555"};font:16px sans-serif`;
+    const sheet = { box, focused: false };
+    box.addEventListener("focusin", () => (sheet.focused = true));
+    box.addEventListener("focusout", () => (sheet.focused = false));
+    const btn = (label, hint, fn) => {
+      const b = document.createElement("button");
+      b.setAttribute("type", "button");
+      b.setAttribute("title", hint);
+      b.setAttribute("aria-label", hint);
+      b.style.cssText = `min-width:${TARGET_PX}px;min-height:${TARGET_PX}px;padding:6px 14px;font:inherit;cursor:pointer`;
+      b.textContent = label;
+      b.addEventListener("click", fn);
+      return b;
+    };
+    const head = document.createElement("div");
+    head.style.cssText = "display:flex;align-items:center;gap:8px;justify-content:space-between";
+    const fold = btn(`${t.count.replace("{n}", String(data.n))} ${st.sheetOpen ? "▾" : "▴"}`, st.sheetOpen ? t.hide : t.show, () => {
+      st.sheetOpen = !st.sheetOpen;
+      drawSheet();
+    });
+    fold.setAttribute("aria-expanded", String(st.sheetOpen));
+    fold.style.flex = "1";
+    fold.style.textAlign = "start";
+    head.append(fold, btn("×", t.close, () => {
+      ed.select_keys("[]"); // not echoed back: the sheet goes with it
+      st.picked = 0;
+      drawSheet();
+      post({ type: "select", elements: [] });
+    }));
+    box.appendChild(head);
+    const say = document.createElement("div");
+    say.setAttribute("role", "status");
+    say.setAttribute("aria-live", "polite");
+    say.style.cssText = "min-height:20px;font-size:14px";
+    say.textContent = st.say;
+    const write = (fn, ok) => {
+      const why = touchWrite(fn);
+      st.say = why || ok;
+      say.textContent = st.say;
+      return why;
+    };
+    if (st.sheetOpen) {
+      if (!can) {
+        const ro = document.createElement("div");
+        ro.style.cssText = "font-size:14px;margin:4px 0";
+        ro.textContent = t.readOnly;
+        box.appendChild(ro);
+      }
+      const field = (label, el) => {
+        const row = document.createElement("label");
+        row.style.cssText = "display:flex;flex-direction:column;gap:2px;margin:8px 0";
+        const cap = document.createElement("span");
+        cap.style.cssText = "font-size:14px;overflow-wrap:anywhere";
+        cap.textContent = label;
+        row.append(cap, el);
+        return row;
+      };
+      const input = (tag, value) => {
+        const el = document.createElement(tag);
+        el.style.cssText = `min-height:${TARGET_PX}px;box-sizing:border-box;width:100%;padding:6px 10px;font:16px sans-serif`; // 16 px: no zoom on focus
+        el.setAttribute("dir", "auto");
+        el.value = value;
+        return el;
+      };
+      if (!data.rows.length) {
+        const none = document.createElement("div");
+        none.style.cssText = "margin:8px 0";
+        none.textContent = t.none;
+        box.appendChild(none);
+      }
+      for (const r of data.rows) {
+        const el = input("input", r.value ?? "");
+        el.setAttribute("type", "text");
+        el.setAttribute("autocomplete", "off");
+        if (r.value == null) el.setAttribute("placeholder", t.varies);
+        const mine = can && r.editable;
+        if (!mine) {
+          el.setAttribute("readonly", "");
+          el.setAttribute("title", can ? t.locked : t.readOnly);
+        }
+        el.addEventListener("change", () => {
+          if (el.value === (r.value ?? "")) return;
+          if (write(() => ed.touch_set(r.key, el.value), t.saved)) el.value = r.value ?? "";
+          else {
+            r.value = el.value;
+            drawSheet();
+          }
+        });
+        box.appendChild(field(r.unit ? `${r.key} (${r.unit})` : r.key, el));
+      }
+      const note = input("textarea", data.remark ?? "");
+      note.style.minHeight = `${2 * TARGET_PX}px`;
+      note.setAttribute("placeholder", t.remarkHint);
+      if (!can) note.setAttribute("readonly", "");
+      box.appendChild(field(t.remark, note));
+      if (can) {
+        const save = btn(t.saveRemark, t.saveRemark, () => {
+          if (!write(() => ed.touch_remark(note.value), t.saved)) {
+            data.remark = note.value.trim() || null;
+          }
+        });
+        box.appendChild(save);
+      }
+    }
+    box.appendChild(say);
+    element.appendChild(box);
+    st.sheet = sheet;
+  }
+
+  /** The touch sheet wrote a value or a remark: it is a draft edit like any other. */
+  function touchWrite(fn) {
+    if (!touchMode()) return touchText(st.loc).readOnly;
+    let why = "";
+    try {
+      why = fn();
+    } catch (e) {
+      why = String(e?.message ?? e).slice(0, 300);
+    }
+    if (!why) {
+      setDirty(true);
+      schedule(Math.max(0, Math.min(AUTOSAVE_MS, st.dirtyAt + longestMs() - Date.now())));
+    }
+    return why;
+  }
+
+  const canWrite = () => !st.asking && !!st.open && !st.refused && !st.broken && st.open.mode === "edit" && !!st.open.permissions?.can_edit;
+  const editable = () => canWrite() && !smallDevice(); // the whole editor
+  const touchMode = () => canWrite() && smallDevice(); // the touch sheet writes properties and remarks, nothing else does
+  const frame = () => new Promise((r) => setTimeout(r, 16)); // lets the card paint before a step that holds the page
+
+  /** A long step: a card with the step, a progress bar and Cancel (also Esc). It shows only when the
+   * step outlasts a moment, or at once when `immediate`. `cancelled` is set by Cancel; `race` gives
+   * way to it; a step that cannot be stopped is `locked` and says why. */
+  function beginOp(immediate) {
+    const t = () => busyText(st.loc);
+    const op = { cancelled: false, locked: false, ended: false, ui: null, label: "", frac: null, onCancel: null, shown: false };
+    let wake;
+    const woken = new Promise((r) => (wake = r));
+    op.race = (p) => Promise.race([p, woken.then(() => Promise.reject(CANCELLED))]);
+    op.cancel = () => {
+      if (op.ended || op.locked || op.cancelled) return;
+      op.cancelled = true;
+      wake();
+      op.onCancel?.();
+    };
+    op.paint = () => {
+      if (!op.ui) return;
+      op.ui.label.textContent = op.label;
+      if (op.frac == null) op.ui.bar.removeAttribute?.("value");
+      else op.ui.bar.setAttribute("value", String(Math.round(op.frac * 100)));
+      op.ui.cancel.setAttribute("aria-disabled", String(op.locked));
+      op.ui.cancel.setAttribute("title", op.locked ? t().wait : t().cancel);
+      op.ui.cancel.style.opacity = op.locked ? "0.55" : "1";
+    };
+    op.show = () => {
+      if (op.ui || op.ended || st.gone) return;
+      st.op?.ui?.box.remove();
+      const dark = st.dark;
+      const box = document.createElement("div");
+      box.setAttribute("role", "status");
+      box.setAttribute("aria-live", "polite");
+      box.setAttribute("dir", isRtl(st.loc) ? "rtl" : "ltr");
+      box.style.cssText = `position:absolute;inset:16px 16px auto 16px;max-width:560px;margin:0 auto;padding:12px 16px;box-sizing:border-box;background:${dark ? "#262626" : "#fff"};color:${dark ? "#eee" : "#222"};border:1px solid ${dark ? "#888" : "#555"};font:14px sans-serif;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center`;
+      const label = document.createElement("div");
+      label.style.cssText = "flex:1 1 100%;overflow-wrap:anywhere";
+      const bar = document.createElement("progress");
+      bar.setAttribute("max", "100");
+      bar.style.cssText = "flex:1 1 200px;min-width:120px;height:12px";
+      const cancel = document.createElement("button");
+      cancel.setAttribute("type", "button");
+      cancel.textContent = t().cancel;
+      cancel.style.cssText = "min-width:44px;min-height:44px;padding:6px 16px;font:inherit;cursor:pointer";
+      cancel.addEventListener("click", () => op.cancel());
+      box.append(label, bar, cancel);
+      element.appendChild(box);
+      op.ui = { box, label, bar, cancel };
+      op.shown = true;
+      st.op = op;
+      op.paint();
+    };
+    /** `key` is a BUSY_TEXT entry; `locked` steps cannot be stopped. */
+    op.step = (key, params = {}, frac = null, locked = false) => {
+      op.label = Object.entries(params).reduce((s, [k, v]) => s.replace(`{${k}}`, v), t()[key]);
+      op.frac = frac;
+      op.locked = locked;
+      op.paint();
+    };
+    op.end = () => {
+      op.ended = true;
+      clearTimeout(op.timer);
+      op.ui?.box.remove();
+      if (st.op === op) st.op = null;
+    };
+    st.op = op;
+    if (immediate || busyMs() <= 0) op.show();
+    else op.timer = setTimeout(op.show, busyMs());
+    return op;
+  }
+  const onKey = (e) => e?.key === "Escape" && st.op?.cancel();
+  window.addEventListener("keydown", onKey);
+
+  // the package check: a worker (checked once with a ping), else the same code on the page in slices
+  const hashing = {
+    Sha: null,
+    worker: undefined, // undefined: not tried; null: not available; a promise of the worker otherwise
+    jobs: new Map(),
+    next: 0,
+    start() {
+      this.worker ??= new Promise((resolve) => {
+        let w;
+        try {
+          const url = URL.createObjectURL(new Blob([WORKER_SRC], { type: "text/javascript" }));
+          w = new Worker(url);
+          w.url = url;
+        } catch {
+          return resolve(null);
+        }
+        const give = setTimeout(() => this.drop(w, resolve), 3000);
+        w.onerror = () => {
+          clearTimeout(give);
+          this.drop(w, resolve);
+          for (const j of this.jobs.values()) j.reject(new Error("the check worker stopped"));
+          this.jobs.clear();
+        };
+        w.onmessage = (e) => {
+          const m = e.data;
+          if (m.pong) {
+            clearTimeout(give);
+            return resolve(w);
+          }
+          const job = this.jobs.get(m.id);
+          if (!job) return;
+          if (m.progress != null) return job.op.step("check", { pct: Math.floor(m.progress * 100) }, m.progress);
+          this.jobs.delete(m.id);
+          if (m.cancelled) job.reject(CANCELLED);
+          else job.resolve({ hex: m.hex, bytes: m.bytes });
+        };
+        w.postMessage({ ping: 1 });
+      });
+      return this.worker;
+    },
+    drop(w, resolve) {
+      try {
+        w.terminate();
+        URL.revokeObjectURL(w.url);
+      } catch {
+        // nothing to stop
+      }
+      this.worker = Promise.resolve(null);
+      resolve(null);
+    },
+    /** {hex, bytes} of `bytes` (the buffer may come back as another one); throws CANCELLED or GONE. */
+    async run(bytes, op) {
+      if (bytes.length < workerMin()) return { hex: await sha256Hex(bytes), bytes };
+      op.step("check", { pct: 0 }, 0);
+      const w = await this.start();
+      if (st.gone) throw GONE;
+      if (w) {
+        return new Promise((resolve, reject) => {
+          const id = ++this.next;
+          this.jobs.set(id, { op, resolve, reject });
+          op.onCancel = () => w.postMessage({ cancel: id });
+          w.postMessage({ id, bytes, slice: workerSlice() }, [bytes.buffer]);
+        });
+      }
+      this.Sha ??= makeSha();
+      const sha = new this.Sha();
+      for (let at = 0, step = workerSlice(); at < bytes.length; at += step) {
+        if (op.cancelled) throw CANCELLED;
+        if (st.gone) throw GONE;
+        const to = Math.min(bytes.length, at + step);
+        sha.update(bytes.subarray(at, to));
+        op.step("check", { pct: Math.floor((to / bytes.length) * 100) }, to / bytes.length);
+        await new Promise((r) => setTimeout(r, 0)); // the page draws and takes the Cancel click
+      }
+      return { hex: sha.hex(), bytes };
+    },
+    close() {
+      for (const j of this.jobs.values()) j.reject(GONE);
+      this.jobs.clear();
+      this.worker?.then((w) => {
+        w?.terminate();
+        w && URL.revokeObjectURL(w.url);
+      });
+    },
+  };
+
 
   // locale catalogs and script fonts come from this bundle when the language needs them; each is
   // checked against the bundle's manifest. A file that does not arrive leaves English / Latin faces.
@@ -187,11 +863,117 @@ export async function mount(element, host) {
     st.timer = setTimeout(save, ms);
   }
 
+  /** The local copy of what is about to be sent; too big a package leaves no copy (and drops the old one). */
+  async function keepLocally(o, draft, pkg) {
+    const project = o.project.id;
+    if (pkg.length > snapMax()) {
+      console.warn(`ddc editor: draft of ${pkg.length} bytes is over the local copy limit; it is kept in the ERP only`);
+      await snapDel(project);
+      return;
+    }
+    const at = Date.now();
+    if (!(await snapPut({ v: SNAP_VERSION, project, draft, parent: o.revision?.revision_id ?? null, at, bytes: pkg.slice() }))) {
+      console.warn("ddc editor: no local copy of the unsaved work (storage unavailable or full)");
+    }
+  }
+
+  /** The tab is going away: the last edits get their copy at once (the write may still finish). */
+  function onPageHide() {
+    if (st.gone || !st.dirty || st.saving || !editable()) return;
+    try {
+      const o = st.open;
+      const pkg = ed.save_package(o.project.id, o.project.name || "draft", st.draftId, o.brief?.depth_level ?? undefined);
+      st.quiet = ed.revision();
+      if (pkg.length <= snapMax()) snapPut({ v: SNAP_VERSION, project: o.project.id, draft: st.draftId, parent: o.revision?.revision_id ?? null, at: Date.now(), bytes: pkg.slice() });
+    } catch {
+      // the copy of the last save stays
+    }
+  }
+
+  /** After a load: unsaved work of this project from an earlier session is offered back, never applied unasked. */
+  async function offerRestore(m, gen) {
+    if (!editable()) return;
+    const rec = await snapGet(m.project.id);
+    if (!rec || gen !== st.opens || st.gone) return;
+    // the ERP has a newer draft than the copy: the copy is what that save replaced
+    const saved = Date.parse(m.draft?.updated_at ?? "");
+    if (Number.isFinite(saved) && saved >= rec.at) {
+      await snapDel(m.project.id);
+      return;
+    }
+    const lang = String(m.locale || "en").toLowerCase().split(/[-_]/)[0];
+    const t = restoreText(m.locale);
+    const dark = m.theme === "dark";
+    const box = document.createElement("div");
+    box.setAttribute("role", "alertdialog");
+    box.setAttribute("aria-label", t.title);
+    box.setAttribute("dir", RTL.has(lang) ? "rtl" : "ltr");
+    box.style.cssText = `position:absolute;inset:auto 16px 16px 16px;max-width:640px;padding:12px 16px;background:${dark ? "#262626" : "#fff"};color:${dark ? "#eee" : "#222"};border:1px solid ${dark ? "#888" : "#555"};font:14px sans-serif;box-sizing:border-box`;
+    const head = document.createElement("div");
+    head.style.cssText = "font-weight:600;margin-bottom:4px";
+    head.textContent = t.title;
+    const body = document.createElement("div");
+    let when;
+    try {
+      when = new Date(rec.at).toLocaleString(m.locale || "en");
+    } catch {
+      when = new Date(rec.at).toLocaleString();
+    }
+    body.textContent = t.body.replace("{time}", when);
+    const row = document.createElement("div");
+    row.style.cssText = "display:flex;gap:8px;margin-top:10px;flex-wrap:wrap";
+    const button = (act, label) => {
+      const b = document.createElement("button");
+      b.setAttribute("type", "button");
+      b.setAttribute("data-act", act);
+      b.style.cssText = "padding:6px 14px;font:inherit;cursor:pointer;min-height:32px";
+      b.textContent = label;
+      return b;
+    };
+    const yes = button("restore", t.restore);
+    const no = button("discard", t.discard);
+    row.append(yes, no);
+    box.append(head, body, row);
+    element.appendChild(box);
+    st.asking = box;
+    applyMode(); // no edit lands on the model before the person has chosen
+    yes.focus?.();
+    const close = () => {
+      box.remove();
+      st.asking = null;
+      applyMode();
+    };
+    no.addEventListener("click", async () => {
+      close();
+      await snapDel(m.project.id);
+    });
+    yes.addEventListener("click", () => {
+      close();
+      try {
+        ed.load_package(bytesOf(rec.bytes));
+      } catch (e) {
+        console.error("ddc editor: the local copy was not restored", e);
+        tell(t.failed);
+        return;
+      }
+      st.draftId = rec.draft || st.draftId;
+      st.quiet = ed.revision();
+      setDirty(true);
+      schedule(AUTOSAVE_MS); // goes to the ERP; the local copy goes with the next save
+    });
+  }
+
   async function save() {
-    if (st.gone || !st.dirty || !editable()) return;
+    if (st.gone || !st.dirty || !canWrite()) return;
     if (st.saving) return schedule(AUTOSAVE_MS);
     st.saving = true;
+    const op = beginOp(st.bigPkg);
     try {
+      if (op.shown) {
+        op.step("build", {}, null, true);
+        await frame(); // the card is drawn before the package build holds the page
+        if (st.gone || !st.dirty || !editable()) return;
+      }
       const o = st.open;
       const id = st.draftId;
       const rev = ed.revision();
@@ -209,17 +991,37 @@ export async function mount(element, host) {
         tell("Not saved: the draft is over 64 MiB.");
         return;
       }
-      const package_sha256 = await sha256Hex(pkg);
+      st.bigPkg = pkg.length >= BIG_BYTES;
+      let package_sha256;
+      try {
+        ({ hex: package_sha256, bytes: pkg } = await hashing.run(pkg, op));
+      } catch (e) {
+        if (e === GONE || st.gone) return;
+        if (e === CANCELLED) {
+          tell(busyText(st.loc).cancelledSave); // dirty stays; the next edit schedules the save again
+          return;
+        }
+        console.error("ddc editor: the package was not checked", e);
+        tell(`Not saved: ${String(e?.message ?? e).slice(0, 300)}`);
+        schedule(retryMs());
+        return;
+      }
+      op.step("send", {}, null, true);
+      await keepLocally(o, id, pkg);
       const r = await ask({ type: "save", package: pkg, package_bytes: pkg.length, package_sha256 }, [pkg.buffer], replyMs());
       if (st.gone) return;
       if (r.ok) {
         tell("");
         ed.mark_saved?.();
+        st.stored = true;
+        if (st.chatUsed) queueErp(["estimate", "rules", "revision"]);
         // the project may have been opened on a new revision meanwhile: its draft keeps its own id
         if (r.draft?.revision_id && st.draftId === id) st.draftId = r.draft.revision_id;
         // an edit while the save was out keeps it dirty and saves again
-        if (ed.revision() === rev || ed.revision() === st.quiet) setDirty(false);
-        else {
+        if (ed.revision() === rev || ed.revision() === st.quiet) {
+          setDirty(false);
+          await snapDel(o.project.id);
+        } else {
           st.dirtyAt = Date.now();
           schedule(AUTOSAVE_MS);
         }
@@ -230,6 +1032,7 @@ export async function mount(element, host) {
         tell(`Not saved: ${String(r.error?.message || r.error?.code).slice(0, 300)}`);
       }
     } finally {
+      op.end();
       st.saving = false;
     }
   }
@@ -242,6 +1045,7 @@ export async function mount(element, host) {
 
   function applyMode() {
     const view = !editable();
+    ed.allow_touch_edit?.(touchMode());
     if (view !== ed.view_only()) ed.set_view_only(view); // switching clears the selection
   }
 
@@ -267,33 +1071,128 @@ export async function mount(element, host) {
         console.error("ddc editor: the new revision was not read", e);
         st.broken = true;
         st.open = m;
+        showAi(m);
         tell("Not saved: the new revision could not be read. The latest edits are only on this screen.");
         return applyMode();
       }
       st.draftId = newId();
+      st.stored = false;
     }
     st.open = m;
+    showAi(m);
     ed.set_locale(m.locale || "en");
     ed.set_theme(m.theme === "dark" ? "dark" : "light");
     applyMode();
     schedule(AUTOSAVE_MS);
   }
 
+  /** The chat names the ERP's model, or offers the way to set the AI up there (no key, only a name). */
+  const showAi = (m) => {
+    ed.set_ai_info(!!m.ai?.available, m.ai?.chat === true, String(m.ai?.model || ""));
+    ed.set_erp(JSON.stringify(m.erp || {}));
+  };
+  ed.on_ai_setup(() => post({ type: "ai_setup" }));
+
+  /** The last file is in: the load that follows holds the page, so Cancel is off and the card is drawn first. */
+  async function loadStep(op, gen) {
+    if (op.cancelled) throw CANCELLED;
+    op.step("load", {}, null, true);
+    if (op.shown) await frame();
+  }
+  // what the ERP holds about the project (estimate, rule findings, revision status): asked for after
+  // a save once the chat is in use, at most every ERP_GAP_MS; the AI reads it, the chat shows it
+  const offered = () => (st.open?.erp?.read || []).filter((t) => t === "estimate" || t === "rules" || t === "revision");
+  function queueErp(topics) {
+    for (const t of topics) st.erpWant.add(t);
+    if (st.erpTimer || st.gone) return;
+    st.erpTimer = setTimeout(runErp, Math.max(0, st.erpLast + ERP_GAP_MS() - Date.now()));
+  }
+  async function runErp() {
+    st.erpTimer = 0;
+    const open = st.open;
+    const topics = offered().filter((t) => st.erpWant.has(t));
+    st.erpWant.clear();
+    if (st.gone || !open || !topics.length) return;
+    st.erpLast = Date.now();
+    const msg = { type: "erp_query", topics };
+    if (st.stored && st.draftId) msg.draft_revision_id = st.draftId;
+    const r = await ask(msg, undefined, replyMs());
+    // an answer for another project, or a failed one, tells nothing
+    if (st.gone || st.open?.project.id !== open.project.id || !r.ok) return;
+    ed.set_erp_state(JSON.stringify({ estimate: r.estimate, rules: r.rules, revision: r.revision }));
+  }
+
+  /** Save what waits, so the ERP sees the same model the person does. */
+  async function flush() {
+    for (let i = 0; i < 4 && st.dirty && editable() && !st.gone; i++) {
+      clearTimeout(st.timer);
+      if (st.saving) await new Promise((r) => setTimeout(r, 50));
+      else await save();
+    }
+    return !st.dirty;
+  }
+  ed.on_revision(async () => {
+    if (!(await flush())) return tell("The draft is not saved yet, so no revision was started. Try again in a moment.");
+    const msg = { type: "create_revision" };
+    if (st.stored && st.draftId) msg.draft_revision_id = st.draftId;
+    post(msg);
+  });
+
+  // the browser has no file dialog: the chat's Attach opens the page's own and hands the bytes over
+  ed.on_attach(() => {
+    const input = document.createElement("input");
+    input.type = "file";
+    input.multiple = true;
+    input.accept = ATTACH_TYPES;
+    input.onchange = async () => {
+      for (const f of [...(input.files || [])]) {
+        if (st.gone) return;
+        if (f.size > MAX_ATTACH) {
+          tell(`${String(f.name).slice(0, 80)} is over 50 MB and was not attached.`);
+          continue;
+        }
+        try {
+          ed.attach_file(String(f.name), new Uint8Array(await f.arrayBuffer()));
+        } catch (e) {
+          console.error("ddc editor: the file was not read", e);
+        }
+      }
+    };
+    input.click();
+  });
+
   async function onOpen(m) {
     if (st.open?.project.id === m.project.id && st.dirty && !st.broken && !st.loading) return keepEdits(m);
+    if (st.open?.project.id !== m.project.id) {
+      ed.clear_erp_state();
+      st.chatUsed = false;
+    }
     st.opens++;
+    st.asking?.remove();
+    st.asking = null;
     st.open = m;
+    showAi(m);
     st.broken = false;
     tell("");
     const gen = (st.loading = st.opens);
     clearTimeout(st.timer);
     ed.set_locale(m.locale || "en");
     ed.set_theme(m.theme === "dark" ? "dark" : "light");
+    st.loc = m.locale || "en";
+    st.dark = m.theme === "dark";
     ed.set_view_only(true);
+    const op = beginOp((m.revision?.files || []).reduce((n, f) => n + (f.bytes || 0), 0) >= BIG_BYTES);
     try {
       const tip = m.revision;
       const source = tip?.files?.find((f) => f.role === "source") || tip?.files?.find((f) => f.path.endsWith(".ddc"));
-      const tipModel = source ? await readFile(source.path) : null;
+      const total = (source ? 1 : 0) + (tip?.files?.some((f) => f.role === "elements" || f.path === "elements.parquet") ? 1 : 0) + (m.draft ? 1 : 0);
+      let read = 0;
+      // each file is a step of its own; Cancel gives way at once, also while the ERP is slow to answer
+      const get = (path) => {
+        op.step("open", { n: ++read, total, name: path }, (read - 1) / total);
+        return op.race(readFile(path));
+      };
+      const tipModel = source ? await get(source.path) : null;
       if (gen !== st.loading || st.gone) return;
       // the draft diffs against the chain tip, and the selection carries its classes and types (view
       // mode too): rows from its elements.parquet (zstd or snappy), else from its model (no parquet, or
@@ -303,11 +1202,12 @@ export async function mount(element, host) {
       let rowsRead = false;
       if (tip && rows) {
         try {
-          const parquet = await readFile(rows.path);
+          const parquet = await get(rows.path);
           if (gen !== st.loading || st.gone) return;
           ed.set_parent_rows(tip.revision_id, parquet);
           rowsRead = true;
         } catch (e) {
+          if (e === CANCELLED) throw e;
           console.warn(`ddc editor: ${rows.path} not read, the tip model gives the rows`, e);
         }
       }
@@ -319,28 +1219,48 @@ export async function mount(element, host) {
         }
       }
       if (m.draft) {
-        const pkg = await readFile(DRAFT_FILE);
+        const pkg = await get(DRAFT_FILE);
+        if (gen !== st.loading || st.gone) return;
+        await loadStep(op, gen);
         if (gen !== st.loading || st.gone) return;
         ed.load_package(pkg);
         st.draftId = m.draft.revision_id;
       } else {
-        if (tipModel) ed.load_model(tipModel);
+        if (tipModel) {
+          await loadStep(op, gen);
+          if (gen !== st.loading || st.gone) return;
+          ed.load_model(tipModel);
+        }
         st.draftId = newId();
       }
       // a load resets the project: its name comes back with every open, also after a reload
       ed.set_project_name(m.project.name || "");
     } catch (e) {
+      if (e === CANCELLED) {
+        // nothing was loaded over the stored model: it stays as it is, and nothing may be saved from here
+        if (gen === st.loading && !st.gone) {
+          st.broken = true;
+          tell(busyText(st.loc).cancelledOpen);
+        }
+        return;
+      }
       console.error("ddc editor: the model was not loaded", e);
       if (gen === st.loading && !st.gone) {
         st.broken = true;
         tell("The model was not loaded, so editing is off and the stored draft is untouched. Reload the page.");
       }
     } finally {
+      op.end();
       if (gen === st.loading && !st.gone) {
         st.quiet = ed.revision();
         st.loading = 0;
         st.dirty = false;
+        st.stored = !!m.draft && !st.broken;
         applyMode();
+        drawSheet();
+        if (!st.broken) offerRestore(m, gen).catch((e) => console.warn("ddc editor: no restore offer", e));
+        // the first estimate: what the model is worth before the chat changes it
+        if (!st.broken) queueErp(["estimate", "rules", "revision"]);
       }
     }
   }
@@ -350,10 +1270,29 @@ export async function mount(element, host) {
     setDirty(true);
     schedule(Math.max(0, Math.min(AUTOSAVE_MS, st.dirtyAt + longestMs() - Date.now())));
   });
-  ed.on_select((json) => post({ type: "select", elements: JSON.parse(json).slice(0, 5000) }));
+  ed.on_select((json) => {
+    const list = JSON.parse(json);
+    st.picked = list.length;
+    st.say = "";
+    drawSheet();
+    post({ type: "select", elements: list.slice(0, 5000) });
+  });
+  const stopTouch = attachTouch(element, canvas);
   // the AI panel's provider: the ERP runs brief_from_text and asks the person; no AI service is called here
   ed.set_ai_host(async (reqText) => {
     const req = JSON.parse(reqText);
+    // an ERP that runs chat requests itself (open.ai.chat): the whole envelope goes there, tools included
+    if (st.open?.ai?.chat === true) {
+      if (!st.open.ai.available) return JSON.stringify(aiReply({ status: "unavailable" }));
+      if (req.op === "models") return JSON.stringify(hostReply(await ask({ type: "ai_request", action: "models" }, undefined, replyMs())));
+      if (req.op === "chat") {
+        st.chatUsed = true;
+        if (JSON.stringify(req).length > MAX_REQUEST) {
+          return JSON.stringify({ bridge: AI_WIRE, error: { kind: "blocked", message: "The conversation is too long for the ERP: start a new one." } });
+        }
+        return JSON.stringify(hostReply(await ask({ type: "ai_request", action: "chat", request: req }, undefined, replyMs())));
+      }
+    }
     if (req.op === "models") return JSON.stringify({ bridge: AI_WIRE, models: ["erp"] });
     const done = draftResult(req);
     if (done) {
@@ -374,7 +1313,12 @@ export async function mount(element, host) {
     }
     return JSON.stringify(aiReply(r, call, new Set((req.tools || []).map((t) => t.name))));
   });
-  const onResize = () => st.open && !st.loading && applyMode();
+  const onResize = () => {
+    if (st.open && !st.loading) applyMode();
+    drawSheet();
+  };
+  const onHide = () => onPageHide();
+  window.addEventListener("pagehide", onHide);
   window.addEventListener("resize", onResize);
 
   function refuse(supported) {
@@ -400,14 +1344,19 @@ export async function mount(element, host) {
           refuse(msg.supported);
           break;
         case "settings":
+          st.loc = msg.locale || "en";
+          st.dark = msg.theme === "dark";
+          drawSheet();
           ed.set_locale(msg.locale || "en");
           ed.set_theme(msg.theme === "dark" ? "dark" : "light");
           break;
         case "select":
-          ed.select_keys(JSON.stringify((msg.elements || []).map((e) => e.element_key)));
+          st.picked = ed.select_keys(JSON.stringify((msg.elements || []).map((e) => e.element_key)));
+          drawSheet();
           break;
         case "file":
         case "save_result":
+        case "erp_result":
         case "ai_result": {
           const resolve = st.waiting.get(msg.request_id);
           st.waiting.delete(msg.request_id);
@@ -421,7 +1370,15 @@ export async function mount(element, host) {
     unmount() {
       st.gone = true;
       clearTimeout(st.timer);
+      clearTimeout(st.erpTimer);
       window.removeEventListener("resize", onResize);
+      stopTouch();
+      st.sheet?.box.remove();
+      window.removeEventListener("keydown", onKey);
+      st.op?.end();
+      hashing.close();
+      window.removeEventListener("pagehide", onHide);
+      st.asking?.remove();
       for (const resolve of st.waiting.values()) resolve({ ok: false, status: "failed", error: { code: "other", message: "unmounted" } });
       st.waiting.clear();
       ed.destroy();

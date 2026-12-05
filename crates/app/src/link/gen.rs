@@ -397,6 +397,19 @@ fn budget_verdict(brief: &Value, m: &mut ddc_model::Model) -> Option<Value> {
         "estimated": est.total,
         "priced_lines": est.lines.len(),
         "unpriced_materials": est.unpriced,
+        "unpriced": est.gaps.iter().map(|g| json!({
+            "material": g.material,
+            "reason": match &g.reason {
+                ddc_io::takeoff::GapReason::NoRate => "no rate".to_string(),
+                ddc_io::takeoff::GapReason::UnitNotAvailable(u) => format!("rate per {u} needs a quantity the layers do not have"),
+            },
+            "layers": g.layers,
+            "area_m2": g.area_m2,
+            "volume_m3": g.volume_m3,
+        })).collect::<Vec<_>>(),
+        "complete": est.complete(),
+        "priced_percent": est.priced_percent().floor(),
+        "note": est.note(&ddc_io::words::model_lang(m, "en")),
         "within": within,
     }))
 }
@@ -589,9 +602,17 @@ mod tests {
         let v = budget_verdict(&brief(), &mut m).unwrap();
         assert_eq!(v["within"], Value::Null);
         assert_eq!(v["unpriced_materials"], json!(["brick"]));
+        // the AI is told what is missing: the quantity of each material, that the total is partial, and a sentence
+        assert_eq!(v["complete"], json!(false));
+        assert_eq!(v["priced_percent"], json!(0.0));
+        assert_eq!(v["unpriced"][0]["material"], "brick");
+        assert!((v["unpriced"][0]["volume_m3"].as_f64().unwrap() - 3.0).abs() < 1e-6, "{v}");
+        assert!(v["note"].as_str().unwrap().contains("brick"), "{v}");
         m.set_material_rate("brick", Some(&MaterialRate { value: 100.0, unit: "m3".into() })).unwrap();
         let v = budget_verdict(&brief(), &mut m).unwrap();
         assert_eq!(v["within"], json!(true), "3 m3 at 100 against 1000: {v}");
+        assert_eq!(v["complete"], json!(true));
+        assert!(v["note"].is_null(), "{v}");
         m.set_material_rate("brick", Some(&MaterialRate { value: 1000.0, unit: "m3".into() })).unwrap();
         assert_eq!(budget_verdict(&brief(), &mut m).unwrap()["within"], json!(false));
         assert!(budget_verdict(&json!({"schema": "ddc-brief/1"}), &mut m).is_none());

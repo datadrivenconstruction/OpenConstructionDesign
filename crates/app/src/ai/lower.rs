@@ -109,8 +109,10 @@ fn lower_tool(act: &ToolAct) -> Result<Vec<Op>, String> {
             return Err("footings under columns have no v1 form yet".into())
         }
         ToolAct::Terrain(_) => return Err("a terrain has no v1 form yet".into()),
+        ToolAct::Build(_) => return Err("roofs, foundations, views and sheets have no v1 form yet".into()),
         ToolAct::SetMaterial { .. } => return Err("a material look has no v1 form yet".into()),
         ToolAct::SetValueSource { .. } => return Err("a value source has no v1 form yet".into()),
+        ToolAct::RoomLoads { .. } => return Err("room loads have no v1 form yet".into()),
         ToolAct::Measure { .. } => return Err("a saved measurement has no v1 form yet".into()),
         ToolAct::Scope(_) => return Err("work wanted has no v1 form yet".into()),
         ToolAct::MassEdit { .. } => return Err("a mass history step has no v1 form yet".into()),
@@ -118,9 +120,12 @@ fn lower_tool(act: &ToolAct) -> Result<Vec<Op>, String> {
         ToolAct::ElemCreate { .. } => return Err("these elements have no v1 form yet".into()),
         ToolAct::ElemSet { .. } => return Err("an element parameter edit has no v1 form yet".into()),
         ToolAct::ElemType { .. } => return Err("an element type change has no v1 form yet".into()),
+        ToolAct::TypeEdit { .. } => return Err("a type edit has no v1 form yet".into()),
         ToolAct::AddSystems(_) => return Err("a new MEP system has no v1 form yet".into()),
         ToolAct::SizeSystem { .. } => return Err("sizing a network has no v1 form yet".into()),
         ToolAct::Mate { .. } => return Err("a connector mate has no v1 form yet".into()),
+        ToolAct::Draft(_) => return Err("drafting and editing tools have no v1 form yet".into()),
+        ToolAct::Cover(_) => return Err("room, lock, railing, keynote and phase tools have no v1 form yet".into()),
         ToolAct::FamilyPart { .. } => return Err("a family part size has no v1 form yet".into()),
     })
 }
@@ -526,12 +531,19 @@ fn lower_elem(slot: u32, e: &NewElem) -> Result<Op, String> {
             offset,
             outer,
             holes,
+            slope,
         } => NewEl::Slab {
             level: level(*l),
             boundary: outer.iter().map(|p| at2(*p)).collect(),
             offset: Len::m(*offset),
             ty: opt_ty(stype)?,
-            fields: vec![coords("holes", rings_json(holes))],
+            fields: {
+                let mut f = vec![coords("holes", rings_json(holes))];
+                if let Some(s) = slope {
+                    f.push(Field::new("slope", Value::plain(json!(s))));
+                }
+                f
+            },
         },
         NewElem::Ceiling {
             level: l,
@@ -656,6 +668,7 @@ fn lower_elem(slot: u32, e: &NewElem) -> Result<Op, String> {
             ring,
             slope,
             edges,
+            edge_overhangs,
             vault,
             eave,
         } => NewEl::Generic {
@@ -674,6 +687,9 @@ fn lower_elem(slot: u32, e: &NewElem) -> Result<Op, String> {
                 ];
                 if !edges.is_empty() {
                     v.push(plain("edge_slopes", json!(edges)));
+                }
+                if !edge_overhangs.is_empty() {
+                    v.push(plain("edge_overhangs", json!(edge_overhangs)));
                 }
                 if let Some(vt) = vault {
                     let pts: Vec<[f64; 2]> = vt.profile.iter().map(|p| [p.0, p.1]).collect();
@@ -1308,6 +1324,15 @@ impl<'a> Fs<'a> {
             .as_i64()
             .ok_or_else(|| format!("field {n} is not an integer"))
     }
+    fn slab_slope(&self) -> Result<Option<[f64; 4]>, String> {
+        let Some(f) = self.find("slope").filter(|f| !f.v.is_null()) else {
+            return Ok(None);
+        };
+        let bad = || "field slope is [x, y, rise per m in x, rise per m in y]".to_string();
+        let a = f.v.as_array().ok_or_else(bad)?;
+        let n: Vec<f64> = a.iter().filter_map(J::as_f64).collect();
+        <[f64; 4]>::try_from(n).ok().filter(|_| a.len() == 4).map(Some).ok_or_else(bad)
+    }
     fn opt_int(&self, n: &str) -> Result<Option<i64>, String> {
         match self.find(n) {
             None => Ok(None),
@@ -1483,6 +1508,7 @@ fn lift_elem(op: &Op, slots: &HashMap<u32, String>) -> Result<(u32, NewElem), St
             offset: offset.to_m(),
             outer: ring(boundary)?,
             holes: Fs(fields).rings("holes")?,
+            slope: Fs(fields).slab_slope()?,
         },
         NewEl::Ceiling {
             level,
@@ -1537,9 +1563,9 @@ fn lift_elem(op: &Op, slots: &HashMap<u32, String>) -> Result<(u32, NewElem), St
             let section = match Fs(fields).find("domain").is_some() {
                 true => {
                     let d = Fs(fields).text("domain")?;
-                    let h: f64 = Fs(fields).text("height_mm")?.parse().map_err(|_| "bad height")?;
+                    let h = run_height_mm(&Fs(fields).text("height_mm")?)?;
                     Some(super::plan::RunSection {
-                        domain: ddc_model::MepDomain::parse(&d).ok_or("bad domain")?,
+                        domain: run_domain(&d)?,
                         w: size.to_m(),
                         h: h / 1000.0,
                     })
@@ -1686,6 +1712,19 @@ fn lift_generic(
                         .map(|x| match x {
                             J::Null => Ok(None),
                             x => x.as_f64().filter(|d| d.is_finite()).map(Some).ok_or("edge_slopes holds degrees or null"),
+                        })
+                        .collect::<Result<_, _>>()?,
+                },
+                edge_overhangs: match f.find("edge_overhangs") {
+                    None => vec![],
+                    Some(v) => v
+                        .v
+                        .as_array()
+                        .ok_or("field edge_overhangs is a list of metres or null")?
+                        .iter()
+                        .map(|x| match x {
+                            J::Null => Ok(None),
+                            x => x.as_f64().filter(|d| d.is_finite()).map(Some).ok_or("edge_overhangs holds metres or null"),
                         })
                         .collect::<Result<_, _>>()?,
                 },
@@ -1878,6 +1917,21 @@ fn lift_param(
         group: group.clone().unwrap_or_default(),
         guid: None,
         categories,
+    })
+}
+
+/// Section height of a run in millimetres: a positive finite number.
+fn run_height_mm(s: &str) -> Result<f64, String> {
+    match s.trim().parse::<f64>() {
+        Ok(h) if h.is_finite() && h > 0.0 => Ok(h),
+        _ => Err(format!("bad height_mm: {}; give a positive number of millimetres, such as 200", super::fmt::text(s))),
+    }
+}
+
+fn run_domain(s: &str) -> Result<ddc_model::MepDomain, String> {
+    ddc_model::MepDomain::parse(s.trim()).ok_or_else(|| {
+        let all: Vec<&str> = ddc_model::MepDomain::ALL.iter().map(|d| d.name()).collect();
+        format!("bad domain: {}; use one of {}", super::fmt::text(s), all.join(", "))
     })
 }
 

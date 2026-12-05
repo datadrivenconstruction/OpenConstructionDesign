@@ -349,5 +349,19 @@
  "ai.ask.start": "ابدأ واختر عني",
  "ai.ask.start_msg": "ابدأ. اختر ما لم يُحسم بعد وأخبرني بما افترضته.",
  "ai.plan.show_build": "عرض خطوة بخطوة",
- "ai.ask.best": "موصى به"
+ "ai.ask.best": "موصى به",
+ "ai.erp.from": "الذكاء الاصطناعي من ERP: {model}",
+ "ai.erp.from_plain": "الذكاء الاصطناعي من ERP",
+ "ai.erp.setup": "الإعداد في ERP",
+ "ai.erp.setup_tip": "يفتح إعدادات الذكاء الاصطناعي في ERP. يبقى المفتاح هناك.",
+ "ai.erp.estimate": "التقدير: {total} {cur}",
+ "ai.erp.estimate_delta": "التقدير: {total} {cur} ({change})",
+ "ai.erp.estimate_tip": "ما يقدّره نظام ERP للنموذج وما غيّرته الإجابة الأخيرة. يُحسب المسودة المحفوظة.",
+ "ai.erp.turn": "هذه الإجابة: {n} رمزًا",
+ "ai.erp.turn_cost": "هذه الإجابة: {n} رمزًا، {cost}",
+ "ai.erp.revision": "إنشاء مراجعة",
+ "ai.erp.revision_tip": "يحفظ المسودة ويفتح خطوة المراجعة في ERP: التدقيق والقبول والتقدير.",
+ "ai.erp.revision_busy": "انتظر حتى تنتهي الإجابة.",
+ "ai.erp.revision_none": "لا شيء لتسليمه بعد: لم يغيّر المساعد النموذج.",
+ "ai.tool.erp_read": "قراءة التقدير والفحوصات في ERP"
 }
