@@ -4,6 +4,7 @@
 //! The text writer is test-fixture support only (`dxf-write`): the product never writes DXF.
 
 pub(crate) mod annot;
+mod bin;
 mod bridge;
 pub(crate) mod codepage;
 #[cfg(any(test, feature = "dxf-write"))]
