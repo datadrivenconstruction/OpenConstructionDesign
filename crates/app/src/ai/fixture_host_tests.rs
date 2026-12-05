@@ -67,7 +67,7 @@ fn a_wc_placed_by_the_tool_is_hosted_on_its_wall() {
     let mut r = crate::ai::session::pure_exec::PureRun::of_editor(&ed, "fixture_host");
     let o = r.call(
         "place_fixtures",
-        &json!({"title": "t", "items": [{"family": "WC", "at": [2.0, 0.3]}, {"family": "Socket Outlet", "at": [4.0, 0.1], "host": format!("wall:{wx}")}]}),
+        &json!({"title": "t", "items": [{"family": "WC", "type": "Wall-hung 540", "at": [2.0, 0.3]}, {"family": "Socket Outlet", "type": "Single", "at": [4.0, 0.1], "host": format!("wall:{wx}")}]}),
     );
     assert!(!o.is_error, "{}", o.text);
     let m = &r.core_mut().ed.model;
