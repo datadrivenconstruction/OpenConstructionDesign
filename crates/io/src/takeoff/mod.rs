@@ -16,7 +16,7 @@ mod workbook_words_tests;
 
 pub use cost_map::{quantity_for_unit, CostItem, CostMatch, CostTable, MatchBy};
 pub use workbook::write_estimate_xlsx;
-pub use estimate::{estimate, Estimate, EstimateLine};
+pub use estimate::{estimate, Estimate, EstimateGap, EstimateLine, GapReason};
 pub use layers::{
     collect_layers, collect_layers_ro, layer_function, layers_json, CostSuggestion, LayerRow, LAYERS_FORMAT, LAYERS_PROP,
 };

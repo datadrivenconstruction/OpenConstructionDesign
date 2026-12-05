@@ -458,42 +458,40 @@ impl SketchMode {
         let (links, release) = (self.links.clone(), self.release.clone());
         let plane = self.arrow.and_then(|(t, h)| Plane::arrow(t, h, self.rise));
         if let Some(ns) = self.new_slab.clone() {
-            let ring = regions[0].outer.ring(SKETCH_SAG);
-            let pairs = |r: &[V2]| r.iter().map(|p| (p.x, p.y)).collect::<Vec<_>>();
-            let outer = pairs(&ring);
-            let holes: Vec<Vec<(f64, f64)>> = regions[0]
-                .holes
-                .iter()
-                .map(|h| pairs(&h.ring(SKETCH_SAG)))
-                .collect();
+            // an island inside a hole is a slab of its own, the largest region first
+            let parts = slab_parts(&sk, &regions, &links, &[]);
+            let ring = regions[parts[0].region].outer.ring(SKETCH_SAG);
             let slope = plane.or(ns
                 .slope
                 .and_then(|(gx, gy)| Plane::lowest_on(&ring, gx, gy)));
             return Ok(Rec::new("slab", move |m| {
                 let (slab_type, n) = crate::tools::ensure_slab_type(m, &ns.type_name)?;
-                let spec = ddc_model::SlabSpec {
-                    level: ns.level,
-                    slab_type,
-                    offset: ns.offset,
-                    outer: outer.clone(),
-                    holes: holes.clone(),
-                };
-                let id = match m.add_slab(&spec) {
-                    Ok(id) => id,
-                    Err(e) => {
-                        for _ in 0..n {
-                            m.undo()?;
+                let mut k = n;
+                for p in &parts {
+                    let spec = ddc_model::SlabSpec {
+                        level: ns.level,
+                        slab_type,
+                        offset: ns.offset,
+                        outer: p.outer.clone(),
+                        holes: p.holes.clone(),
+                    };
+                    let id = match m.add_slab(&spec) {
+                        Ok(id) => id,
+                        Err(e) => {
+                            for _ in 0..k {
+                                m.undo()?;
+                            }
+                            return Err(e);
                         }
-                        return Err(e);
+                    };
+                    k = all_or_nothing(m, k + 1, |m| {
+                        m.finish_sketch_links(SketchHost::Slab(id), &p.sketch, &p.links, &[]).map(|_| ())
+                    })?;
+                    if let Some(pl) = slope {
+                        k = all_or_nothing(m, k, |m| m.set_slab_slope(id, Some(pl)))?;
                     }
-                };
-                let k = all_or_nothing(m, n + 1, |m| {
-                    m.finish_sketch_links(SketchHost::Slab(id), &sk, &links, &[]).map(|_| ())
-                })?;
-                match slope {
-                    Some(pl) => all_or_nothing(m, k, |m| m.set_slab_slope(id, Some(pl))),
-                    None => Ok(k),
                 }
+                Ok(k)
             }));
         }
         if let Some((oh, dormer)) = self.new_opening {
@@ -510,6 +508,46 @@ impl SketchMode {
             }));
         }
         match host {
+            SketchHost::Slab(id) if regions.len() > 1 => {
+                // the slab keeps its largest region; every island becomes a slab like it
+                let parts = slab_parts(&sk, &regions, &links, &release);
+                let like: (i64, i64, f64) = ed
+                    .model
+                    .sql()
+                    .query_row("SELECT level, stype, offset FROM slab WHERE id = ?1", [id], |r| {
+                        Ok((r.get(0)?, r.get(1)?, r.get(2)?))
+                    })
+                    .map_err(|e| e.to_string())?;
+                Ok(Rec::new("slab sketch", move |m| {
+                    let (first, rest) = parts.split_first().expect("two regions or more");
+                    m.finish_sketch_links(host, &first.sketch, &first.links, &first.release)?;
+                    let mut k = match plane {
+                        Some(pl) => all_or_nothing(m, 1, |m| m.set_slab_slope(id, Some(pl)))?,
+                        None => 1,
+                    };
+                    for p in rest {
+                        let spec = ddc_model::SlabSpec {
+                            level: like.0,
+                            slab_type: like.1,
+                            offset: like.2,
+                            outer: p.outer.clone(),
+                            holes: p.holes.clone(),
+                        };
+                        let mut new = 0;
+                        k = all_or_nothing(m, k, |m| {
+                            new = m.add_slab(&spec)?;
+                            Ok(())
+                        })?;
+                        k = all_or_nothing(m, k, |m| {
+                            m.finish_sketch_links(SketchHost::Slab(new), &p.sketch, &p.links, &[]).map(|_| ())
+                        })?;
+                        if let Some(pl) = plane {
+                            k = all_or_nothing(m, k, |m| m.set_slab_slope(new, Some(pl)))?;
+                        }
+                    }
+                    Ok(k)
+                }))
+            }
             SketchHost::Slab(id) => Ok(Rec::new("slab sketch", move |m| {
                 m.finish_sketch_links(host, &sk, &links, &release)?;
                 match plane {
@@ -564,6 +602,54 @@ impl SketchMode {
             })),
         }
     }
+}
+
+/// One region of a slab sketch as a sketch of its own: its curves, the links and released
+/// edges renumbered to them, and its outline and holes.
+pub(crate) struct SlabPart {
+    pub region: usize,
+    pub sketch: Sketch,
+    pub links: Vec<ddc_model::EdgeLink>,
+    pub release: Vec<usize>,
+    pub outer: Vec<(f64, f64)>,
+    pub holes: Vec<Vec<(f64, f64)>>,
+}
+
+/// The regions of `sk`, largest net area first (equal areas keep sketch order).
+pub(crate) fn slab_parts(
+    sk: &Sketch,
+    regions: &[ddc_geom::sketch::Region],
+    links: &[ddc_model::EdgeLink],
+    release: &[usize],
+) -> Vec<SlabPart> {
+    let pairs = |r: &[V2]| r.iter().map(|p| (p.x, p.y)).collect::<Vec<_>>();
+    let mut order: Vec<usize> = (0..regions.len()).collect();
+    order.sort_by(|&a, &b| regions[b].area().abs().total_cmp(&regions[a].area().abs()));
+    order
+        .into_iter()
+        .map(|i| {
+            let r = &regions[i];
+            let mut own: Vec<usize> =
+                r.outer.source.iter().chain(r.holes.iter().flat_map(|h| h.source.iter())).copied().collect();
+            own.sort_unstable();
+            own.dedup();
+            let new = |old: usize| own.binary_search(&old).ok();
+            let sketch = Sketch { curves: own.iter().map(|&c| sk.curves[c].clone()).collect() };
+            let links = links
+                .iter()
+                .filter_map(|l| new(l.edge).map(|edge| ddc_model::EdgeLink { edge, ..*l }))
+                .collect();
+            let release = release.iter().filter_map(|&e| new(e)).collect();
+            SlabPart {
+                region: i,
+                sketch,
+                links,
+                release,
+                outer: pairs(&r.outer.ring(SKETCH_SAG)),
+                holes: r.holes.iter().map(|h| pairs(&h.ring(SKETCH_SAG))).collect(),
+            }
+        })
+        .collect()
 }
 
 /// "Done" is atomic: `done` operations are already written; if the next one fails they
@@ -1348,6 +1434,90 @@ mod tests {
             .query_row("SELECT COUNT(*) FROM slab", [], |r| r.get(0))
             .unwrap();
         assert_eq!(n, 1);
+    }
+
+    /// A 10 x 10 m square, a 6 x 6 m hole in it and a 2 x 2 m island in the hole.
+    fn square_hole_island() -> Sketch {
+        let sq = |x0: f64, y0: f64, x1: f64, y1: f64| {
+            let p = [v2(x0, y0), v2(x1, y0), v2(x1, y1), v2(x0, y1)];
+            (0..4).map(move |i| SketchCurve::Line { a: p[i], b: p[(i + 1) % 4] })
+        };
+        Sketch { curves: sq(0.0, 0.0, 10.0, 10.0).chain(sq(2.0, 2.0, 8.0, 8.0)).chain(sq(4.0, 4.0, 6.0, 6.0)).collect() }
+    }
+
+    fn slab_areas(ed: &Editor) -> Vec<f64> {
+        let ids: Vec<i64> = {
+            let mut st = ed.model.sql().prepare("SELECT id FROM slab ORDER BY id").unwrap();
+            st.query_map([], |r| r.get(0)).unwrap().map(Result::unwrap).collect()
+        };
+        ids.iter().map(|&id| ed.model.slab_shape_quantities(id).unwrap().0 / 0.2).collect()
+    }
+
+    fn close(a: &[f64], b: &[f64]) -> bool {
+        a.len() == b.len() && a.iter().zip(b).all(|(x, y)| (x - y).abs() < 1e-9)
+    }
+
+    #[test]
+    fn island_in_a_new_slab_outline_is_a_slab_of_its_own() {
+        let mut ed = Editor::new_as_app().unwrap();
+        ed.model.add_slab_type("s", &[ddc_model::LayerSpec { material: "c".into(), thickness: 0.2 }]).unwrap();
+        ed.reload().unwrap();
+        let lvl = ed.level;
+        begin_slab(&mut ed, NewSlab { level: lvl, type_name: "s".into(), offset: 0.0, slope: None });
+        ed.sketch.as_mut().unwrap().sketch = square_hole_island();
+        let steps = ed.undo_entries().0;
+        finish_now(&mut ed);
+        assert!(ed.sketch.is_none(), "{:?} {:?}", ed.status, ed.sketch.as_ref().and_then(|m| m.error.clone()));
+        // the ring 100 - 36 and the island 4, each with its own one-region sketch
+        assert!(close(&slab_areas(&ed), &[64.0, 4.0]), "{:?}", slab_areas(&ed));
+        let sketches: i64 = ed.model.sql().query_row("SELECT COUNT(*) FROM sketch WHERE host_kind = 'slab'", [], |r| r.get(0)).unwrap();
+        assert_eq!(sketches, 2);
+        assert_eq!(ed.undo_entries().0, steps + 1, "one undo step");
+        ed.undo();
+        assert!(slab_areas(&ed).is_empty());
+    }
+
+    #[test]
+    fn island_drawn_into_a_slab_sketch_becomes_a_new_slab() {
+        let mut ed = Editor::new_as_app().unwrap();
+        let st = ed.model.add_slab_type("s", &[ddc_model::LayerSpec { material: "c".into(), thickness: 0.2 }]).unwrap();
+        let s = ed
+            .model
+            .add_slab(&ddc_model::SlabSpec {
+                level: ed.level,
+                slab_type: st,
+                offset: 0.3,
+                outer: vec![(0.0, 0.0), (10.0, 0.0), (10.0, 10.0), (0.0, 10.0)],
+                holes: vec![],
+            })
+            .unwrap();
+        ed.reload().unwrap();
+        ed.sketch = Some(SketchMode::new(SketchHost::Slab(s), None));
+        ed.sketch.as_mut().unwrap().sketch = square_hole_island();
+        let steps = ed.undo_entries().0;
+        finish_now(&mut ed);
+        assert!(ed.sketch.is_none(), "{:?} {:?}", ed.status, ed.sketch.as_ref().and_then(|m| m.error.clone()));
+        assert!(close(&slab_areas(&ed), &[64.0, 4.0]), "{:?}", slab_areas(&ed));
+        let like: (i64, f64) = ed.model.sql().query_row("SELECT stype, offset FROM slab WHERE id <> ?1", [s], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
+        assert_eq!(like, (st, 0.3), "the island is a slab like the edited one");
+        assert_eq!(ed.undo_entries().0, steps + 1, "one undo step");
+        ed.undo();
+        assert!(close(&slab_areas(&ed), &[100.0]), "{:?}", slab_areas(&ed));
+    }
+
+    #[test]
+    fn slab_parts_renumber_links_to_their_own_curves() {
+        let sk = square_hole_island();
+        let regions = sk.validate().unwrap();
+        let link = |edge| ddc_model::EdgeLink { edge, wall: 7, face: ddc_model::LinkFace::Axis, offset: 0.0 };
+        let parts = slab_parts(&sk, &regions, &[link(1), link(9)], &[10]);
+        assert_eq!(parts.len(), 2);
+        assert_eq!(parts[0].sketch.curves.len(), 8);
+        assert_eq!(parts[0].links.iter().map(|l| l.edge).collect::<Vec<_>>(), vec![1]);
+        // the island's curves 8..12 are its 0..4
+        assert_eq!(parts[1].links.iter().map(|l| l.edge).collect::<Vec<_>>(), vec![1]);
+        assert_eq!(parts[1].release, vec![2]);
+        assert_eq!(parts[1].sketch.validate().unwrap().len(), 1);
     }
 
     #[test]

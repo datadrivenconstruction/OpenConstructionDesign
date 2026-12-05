@@ -114,6 +114,14 @@ fn an_edit_is_a_draft_and_apply_is_one_undo_step() {
 /// Edit commands whose Apply is proved in another suite, with the test that proves it.
 const APPLY_ELSEWHERE: &[(&str, &str)] = &[
     ("run_generator", "e2e_ai_create: generate"),
+    ("add_room_separator", "e2e_ai_cover_rooms"),
+    ("edit_zones", "e2e_ai_cover_rooms"),
+    ("lock_param", "e2e_ai_cover_rooms"),
+    ("verify_values", "e2e_ai_cover_rooms"),
+    ("add_railing", "e2e_ai_cover_rooms"),
+    ("add_ramp", "e2e_ai_cover_rooms"),
+    ("edit_keynotes", "e2e_ai_cover_rooms"),
+    ("edit_phases", "e2e_ai_cover_rooms"),
     ("apply_fix", "e2e_ai_flow: Cap::Check"),
     ("define_rule", "e2e_ai_checks"),
     ("ops_propose", "e2e_ai_mcp"),
@@ -128,6 +136,7 @@ const APPLY_ELSEWHERE: &[(&str, &str)] = &[
     ("design_plant", "e2e_ai_plant: a_boiler_house_is_applied_in_one_step_with_every_port_joined"),
     ("underlay_trace", "e2e_ai_attach: walls_are_traced_from_a_dxf_underlay_and_applied"),
     ("plan_from_image", "e2e_ai_scenarios: house_from_plan_image"),
+    ("walls_from_underlay", "e2e_ai_attach: walls_from_underlay_follow_the_picked_line_and_its_chain"),
     ("create_drawing_set", "e2e_ai_drawing_set: drawing_set_is_previewed_applied_and_regenerated_in_place"),
     ("deliver_project", "e2e_ai_deliver: one_call_drafts_the_building_and_its_sheets_then_writes_the_files"),
     ("set_rule", "e2e_ai_rules: rules_are_set_locked_explained_and_applied_in_one_step"),
@@ -141,6 +150,10 @@ const APPLY_ELSEWHERE: &[(&str, &str)] = &[
     ("author_scene", "e2e_ai_scene: a_two_storey_house_is_one_call_and_one_undo_step"),
     ("create_room", "e2e_ai_room: a_rectangular_room_is_one_undo_step"),
     ("place_footings", "e2e_ai_levels: place_footings"),
+    ("room_loads", "e2e_ai_levels: room_loads"),
+    ("edit_roof", "e2e_ai_build: roof_presets_match_the_preset_buttons"),
+    ("place_foundation", "e2e_ai_build: strip_footings_match_the_strip_command_and_are_not_doubled"),
+    ("create_views", "e2e_ai_build: elevations_and_level_sheets_match_the_view_commands"),
     ("create_terrain", "e2e_ai_levels: create_terrain"),
     // an undo or redo takes back or brings back an existing step; it needs a step applied first
     ("undo_step", "e2e_ai_mcp: an_agent_undo_and_redo_wait_for_the_persons_apply_and_name_the_persons_steps"),
@@ -299,6 +312,11 @@ fn scenario(id: &str, ed: &Editor, panel: i64) -> Vec<Script> {
         "elem_set_type" => vec![tool(
             id,
             json!({"title": "Own type", "ref": format!("wall:{wall}"), "new_type_name": "Wall own"}),
+        )],
+        "edit_type" => vec![tool(
+            id,
+            json!({"title": "Thicker type", "ref": format!("wall:{wall}"),
+                "layers": [{"material": "concrete", "thickness_mm": 250.0, "function": "structure"}]}),
         )],
         _ => modify_scenario(id, wall, ed.level),
     }

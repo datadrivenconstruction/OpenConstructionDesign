@@ -231,7 +231,17 @@
       "can_accept": false
     },
     "ai": {
-      "available": true
+      "available": true,
+      "chat": true,
+      "model": "vendor/model-x"
+    },
+    "erp": {
+      "read": [
+        "estimate",
+        "rules",
+        "revision"
+      ],
+      "create_revision": true
     }
   },
   {
@@ -303,6 +313,126 @@
     "confirmed": [
       "/massing/floors_above"
     ]
+  },
+  {
+    "bridge": 1,
+    "type": "ai_request",
+    "request_id": "a-2",
+    "action": "chat",
+    "request": {
+      "bridge": "ddc-web-bridge/1",
+      "op": "chat",
+      "messages": [
+        {
+          "role": "user",
+          "parts": [
+            {
+              "type": "text",
+              "text": "Build a canopy 6 by 6 m on 4 posts next to the house"
+            }
+          ]
+        }
+      ],
+      "tools": [
+        {
+          "name": "author_scene",
+          "description": "Build or change elements",
+          "schema": {
+            "type": "object"
+          }
+        }
+      ],
+      "max_output_tokens": 4000
+    }
+  },
+  {
+    "bridge": 1,
+    "type": "ai_result",
+    "request_id": "a-2",
+    "status": "confirmed",
+    "reply": {
+      "bridge": "ddc-web-bridge/1",
+      "text": "Adding four posts and a roof.",
+      "tool_calls": [
+        {
+          "id": "c1",
+          "name": "author_scene",
+          "args": {}
+        }
+      ],
+      "usage": {
+        "input_tokens": 812,
+        "output_tokens": 96
+      },
+      "finish": "tool_calls"
+    }
+  },
+  {
+    "bridge": 1,
+    "type": "ai_request",
+    "request_id": "a-3",
+    "action": "models"
+  },
+  {
+    "bridge": 1,
+    "type": "ai_setup"
+  },
+  {
+    "bridge": 1,
+    "type": "erp_query",
+    "request_id": "e-1",
+    "topics": [
+      "estimate",
+      "rules",
+      "revision"
+    ],
+    "draft_revision_id": "5b0c7e21-9d3f-4a8e-b6c1-2f4d8a9e0c13"
+  },
+  {
+    "bridge": 1,
+    "type": "erp_result",
+    "request_id": "e-1",
+    "ok": true,
+    "estimate": {
+      "currency": "EUR",
+      "total": 184250.5,
+      "draft_revision_id": "5b0c7e21-9d3f-4a8e-b6c1-2f4d8a9e0c13",
+      "positions": [
+        {
+          "code": "03.10",
+          "name": "Brick wall 365 mm",
+          "unit": "m2",
+          "qty": 212.4,
+          "rate": 78.0,
+          "amount": 16567.2,
+          "elements": [
+            "wall:12",
+            "wall:13"
+          ]
+        }
+      ]
+    },
+    "rules": [
+      {
+        "id": "R-DOOR-1",
+        "title": "Door clear width under 0.80 m",
+        "severity": "error",
+        "status": "open",
+        "elements": [
+          "door:4"
+        ]
+      }
+    ],
+    "revision": {
+      "number": 3,
+      "status": "accepted",
+      "approval": "none pending"
+    }
+  },
+  {
+    "bridge": 1,
+    "type": "create_revision",
+    "draft_revision_id": "5b0c7e21-9d3f-4a8e-b6c1-2f4d8a9e0c13"
   },
   {
     "bridge": 1,

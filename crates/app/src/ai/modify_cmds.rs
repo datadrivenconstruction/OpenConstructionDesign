@@ -37,7 +37,7 @@ pub(super) fn pair(v: &J) -> Option<P2> {
     }
 }
 
-fn point(a: &J, k: &str) -> Result<P2, String> {
+pub(super) fn point(a: &J, k: &str) -> Result<P2, String> {
     pair(&a[k]).ok_or_else(|| bad(k, "needs [x, y] in metres"))
 }
 
@@ -45,7 +45,7 @@ pub(super) fn number(a: &J, k: &str, unit: &str) -> Result<f64, String> {
     finite(&a[k]).ok_or_else(|| bad(k, &format!("needs a number in {unit}")))
 }
 
-fn flag(a: &J, k: &str, default: bool) -> Result<bool, String> {
+pub(super) fn flag(a: &J, k: &str, default: bool) -> Result<bool, String> {
     match &a[k] {
         J::Null => Ok(default),
         v => v.as_bool().ok_or_else(|| bad(k, "needs true or false")),
@@ -93,7 +93,7 @@ fn add(c: &mut Core, a: &J, cx: &CallCx<'_>, act: ModifyAct) -> Result<Done, Str
 }
 
 /// The JSON answer `text` with one more field at its end.
-fn with_field(text: &str, key: &str, value: &str) -> String {
+pub(super) fn with_field(text: &str, key: &str, value: &str) -> String {
     match text.trim_end().strip_suffix('}') {
         Some(head) => format!("{head},\"{key}\":{}}}", J::from(value)),
         None => text.to_string(),
@@ -229,6 +229,25 @@ pub fn place_rooms(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
     let name = name_arg(a, "name")?.unwrap_or_default();
     let kind = super::gen_import::kind_arg(a, "kind")?;
     add_op(c, a, cx, PlanOp::Tool(ToolAct::PlaceRooms { level, height, name, kind }))
+}
+
+/// Heating and cooling loads of the listed rooms, or of every room, as room parameters.
+pub fn room_loads(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
+    let rooms = match &a["rooms"] {
+        J::Null => None,
+        v => {
+            let ids: Option<Vec<i64>> = v.as_array().and_then(|r| r.iter().map(|x| x.as_i64()).collect());
+            let ids = ids.filter(|r| !r.is_empty()).ok_or_else(|| bad("rooms", "needs room ids"))?;
+            for id in &ids {
+                let n: i64 = c.ed.model.sql().query_row("SELECT COUNT(*) FROM room WHERE id = ?1", [id], |r| r.get(0)).unwrap_or(0);
+                if n == 0 {
+                    return Err(bad("rooms", &format!("no room {id}")));
+                }
+            }
+            Some(ids)
+        }
+    };
+    add_op(c, a, cx, PlanOp::Tool(ToolAct::RoomLoads { rooms }))
 }
 
 pub fn place_footings(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {

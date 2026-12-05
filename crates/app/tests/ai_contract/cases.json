@@ -1633,6 +1633,22 @@
   ]
  },
  {
+  "id": "room_loads_without_climate",
+  "base": "house",
+  "calls": [
+   {
+    "tool": "room_loads",
+    "args": {
+     "title": "Room loads"
+    }
+   }
+  ],
+  "writes": false,
+  "refused": [
+   "no_effect"
+  ]
+  },
+ {
   "id": "family_part_asks_all_or_one",
   "base": "shelf",
   "calls": [

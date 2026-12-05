@@ -483,7 +483,7 @@ pub(crate) fn err_text(ru: bool, e: &ddc_model::Error) -> String {
 fn dup_op(ed: &mut Editor, ru: bool, src: i64, with_views: bool) -> Result<i64, String> {
     let out = Arc::new(std::sync::atomic::AtomicI64::new(0));
     let o = out.clone();
-    let copy = msg(ru, "sheets.dup.copy", &[]);
+    let copy = sheet_copy_word(ru);
     op_in(ed, ru, move |m| {
         o.store(
             m.duplicate_sheet(src, with_views, &copy)?,
@@ -2439,14 +2439,23 @@ fn browser_in(
     }
 }
 
-/// "Sheets per level": a sheet for each level that has no plan on any sheet, modelled on the open sheet.
-fn sheets_for_levels(app: &mut EditorApp) {
-    let ru = app.sh.cat.lang == Lang::Ru;
-    let ed = &mut app.ed;
-    let levels: Vec<i64> = ed
-        .levels()
+/// What "sheets per level" makes: the levels, the sheet modelled on `active` (format, stamp),
+/// the scale that fits every plan and the set's name. The ribbon command and the assistant's
+/// `create_views` both take it from here.
+pub(crate) struct LevelSheets {
+    pub levels: Vec<i64>,
+    pub tpl: SheetDef,
+    pub scale: f64,
+    pub center: (f64, f64),
+    pub set_name: String,
+}
+
+/// Levels with no plan on any sheet, lowest first; `only` narrows them to those named.
+pub(crate) fn levels_without_sheet(ed: &Editor, only: Option<&[i64]>) -> Vec<i64> {
+    ed.levels()
         .into_iter()
         .map(|l| l.0)
+        .filter(|l| only.is_none_or(|o| o.contains(l)))
         .filter(|l| {
             ed.model
                 .placements(ViewRef::Plan {
@@ -2456,13 +2465,12 @@ fn sheets_for_levels(app: &mut EditorApp) {
                 .map(|p| p.is_empty())
                 .unwrap_or(true)
         })
-        .collect();
-    if levels.is_empty() {
-        let m = tr(ru, "shv.every_level_plan_is_already_on_a_s");
-        app.sh.toasts.push(Level::Info, m, None);
-        return;
-    }
-    let mut tpl = Props::new_with(ed, ru, active()).def;
+        .collect()
+}
+
+/// The sheet set for `levels` (not empty), modelled on sheet `active`.
+pub(crate) fn level_sheets(ed: &Editor, ru: bool, active: Option<i64>, levels: Vec<i64>) -> LevelSheets {
+    let mut tpl = Props::new_with(ed, ru, active).def;
     tpl.name = tr(ru, "shv.plan").into();
     let paper = io::paper_size(&tpl.paper, tpl.landscape).unwrap_or((420.0, 297.0));
     let scale = levels
@@ -2479,6 +2487,25 @@ fn sheets_for_levels(app: &mut EditorApp) {
         })
         .fold(0.0, f64::max);
     let center = free_center(paper.0, paper.1);
+    LevelSheets { levels, tpl, scale, center, set_name: msg(ru, "sheets.levels_set", &[]) }
+}
+
+/// The copy's name suffix of a duplicated sheet.
+pub(crate) fn sheet_copy_word(ru: bool) -> String {
+    msg(ru, "sheets.dup.copy", &[])
+}
+
+/// "Sheets per level": a sheet for each level that has no plan on any sheet, modelled on the open sheet.
+fn sheets_for_levels(app: &mut EditorApp) {
+    let ru = app.sh.cat.lang == Lang::Ru;
+    let ed = &mut app.ed;
+    let levels = levels_without_sheet(ed, None);
+    if levels.is_empty() {
+        let m = tr(ru, "shv.every_level_plan_is_already_on_a_s");
+        app.sh.toasts.push(Level::Info, m, None);
+        return;
+    }
+    let LevelSheets { levels, tpl, scale, center, set_name } = level_sheets(ed, ru, active(), levels);
     let n = levels.len();
     let before: Vec<i64> = ed
         .model
@@ -2487,7 +2514,6 @@ fn sheets_for_levels(app: &mut EditorApp) {
         .into_iter()
         .map(|s| s.0)
         .collect();
-    let set_name = msg(ru, "sheets.levels_set", &[]);
     match op_in(ed, ru, move |m| {
         m.add_plan_sheet_set(&set_name, &tpl, &levels, scale, center)
             .map(|_| ())

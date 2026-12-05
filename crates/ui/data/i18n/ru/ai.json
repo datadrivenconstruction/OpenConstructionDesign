@@ -352,5 +352,19 @@
  "ai.ask.start": "Начать, выберите за меня",
  "ai.ask.start_msg": "Начинайте. Выберите сами, что ещё не решено, и скажите, что вы предположили.",
  "ai.plan.show_build": "Показать по шагам",
- "ai.ask.best": "Рекомендуем"
+ "ai.ask.best": "Рекомендуем",
+ "ai.erp.from": "ИИ из ERP: {model}",
+ "ai.erp.from_plain": "ИИ из ERP",
+ "ai.erp.setup": "Настроить в ERP",
+ "ai.erp.setup_tip": "Открывает настройки ИИ в ERP. Ключ остаётся там.",
+ "ai.erp.estimate": "Смета: {total} {cur}",
+ "ai.erp.estimate_delta": "Смета: {total} {cur} ({change})",
+ "ai.erp.estimate_tip": "Во сколько ERP оценивает модель и что изменил последний ответ. Считается сохранённый черновик.",
+ "ai.erp.turn": "Этот ответ: {n} токенов",
+ "ai.erp.turn_cost": "Этот ответ: {n} токенов, {cost}",
+ "ai.erp.revision": "Создать ревизию",
+ "ai.erp.revision_tip": "Сохраняет черновик и открывает в ERP шаг ревизии: проверка, приёмка, смета.",
+ "ai.erp.revision_busy": "Подождите, пока ответ закончится.",
+ "ai.erp.revision_none": "Пока нечего передавать: ИИ-помощник не менял модель.",
+ "ai.tool.erp_read": "Читаю смету и проверки в ERP"
 }

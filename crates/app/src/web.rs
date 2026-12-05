@@ -27,6 +27,8 @@ struct Host {
     /// `host.ai(request_json) -> Promise<reply_json>`, wire `ddc-web-bridge/1`.
     ai: Option<js_sys::Function>,
     view_only: bool,
+    /// The page may write properties and remarks while the rest stays view only (touch, narrow screens).
+    touch_edit: bool,
     seen: u64,
     first_frame_ms: Option<f64>,
     /// To wake a frame after a call from the page (the runner does not hand it out).
@@ -44,6 +46,12 @@ struct Host {
     saving: Option<crate::project::SaveMark>,
     /// `cb(paths_json)`: bundle files the UI needs now (locale catalogs, script fonts).
     on_assets: Option<js_sys::Function>,
+    /// `cb()` when the person asks to set the AI up in the ERP.
+    on_ai_setup: Option<js_sys::Function>,
+    /// `cb()` when the person asks for a revision of the work in the chat.
+    on_revision: Option<js_sys::Function>,
+    /// `cb()` when the chat wants a file and the browser has to ask for it.
+    on_attach: Option<js_sys::Function>,
 }
 
 static AI_MAILBOX: OnceLock<Arc<Mailbox>> = OnceLock::new();
@@ -142,10 +150,16 @@ impl eframe::App for WebApp {
             h.seen = rev;
             h.on_change.clone()
         });
+        let setup = crate::ai::ui::erp_ai::take_setup().then(|| h.on_ai_setup.clone()).flatten();
+        let erp = crate::ai::ui::erp_ai::take_revision().then(|| h.on_revision.clone()).flatten();
+        let attach = crate::ai::ui::erp_ai::take_attach_ask().then(|| h.on_attach.clone()).flatten();
         // kept queued until the page listens
         let assets = h.on_assets.clone().map(|f| (f, take_asset_asks())).filter(|(_, p)| !p.is_empty());
         // the callbacks may call back into the editor: no borrow held
         drop(h);
+        for f in [setup, erp, attach].into_iter().flatten() {
+            let _ = f.call0(&JsValue::NULL);
+        }
         if let Some((f, paths)) = assets {
             let _ = f.call1(&JsValue::NULL, &JsValue::from_str(&serde_json::json!(paths).to_string()));
         }
@@ -271,6 +285,56 @@ impl WebEditor {
         self.host.borrow().view_only
     }
 
+    /// On: the touch sheet (`touch_set`, `touch_remark`) may write although the editor is view only.
+    /// The host turns it on only for a person who may edit the project.
+    pub fn allow_touch_edit(&self, on: bool) {
+        self.host.borrow_mut().touch_edit = on;
+    }
+
+    /// Properties of the selection for the touch sheet, JSON `{n, remark, rows: [{key, value, unit, editable, ty}]}`.
+    pub fn touch_sheet(&self) -> Result<String, JsValue> {
+        self.with(|a| crate::link::touch::sheet(&a.ed).to_string())
+    }
+
+    /// Writes one property of the selection; "" when done, else the reason it was refused.
+    pub fn touch_set(&self, key: &str, text: &str) -> Result<String, JsValue> {
+        self.touch_write(|ed| crate::link::touch::set_prop(ed, key, text))
+    }
+
+    /// Sets the remark of the selection (empty text removes it); "" when done, else the reason.
+    pub fn touch_remark(&self, text: &str) -> Result<String, JsValue> {
+        self.touch_write(|ed| crate::link::touch::set_remark(ed, text))
+    }
+
+    /// A write of the touch sheet (and the package of what it wrote): allowed in view-only mode only
+    /// after `allow_touch_edit`, and only for the length of the call; every other write of a
+    /// view-only editor stays refused by the database.
+    fn unlocked<R>(&self, f: impl FnOnce(&mut EditorApp) -> R) -> Result<R, JsValue> {
+        let (view, allowed) = {
+            let h = self.host.borrow();
+            (h.view_only, h.touch_edit)
+        };
+        if view && !allowed {
+            return Err(err("view only: edit in the editor on a computer"));
+        }
+        self.with(|a| {
+            let locked = a.ed.model.query_only();
+            if locked {
+                a.ed.model.set_query_only(false).map_err(|e| e.to_string())?;
+            }
+            let r = f(a);
+            if locked {
+                let _ = a.ed.model.set_query_only(true);
+            }
+            Ok(r)
+        })?
+        .map_err(|e: String| err(e))
+    }
+
+    fn touch_write(&self, f: impl FnOnce(&mut Editor) -> Result<(), String>) -> Result<String, JsValue> {
+        Ok(self.unlocked(|a| f(&mut a.ed))?.err().unwrap_or_default())
+    }
+
     /// Replaces the model with a `.ddc` file (bytes from the host); history and selection reset.
     pub fn load_model(&self, bytes: &[u8]) -> Result<(), JsValue> {
         let m = Model::from_bytes(bytes).map_err(err)?;
@@ -384,6 +448,58 @@ impl WebEditor {
     pub fn set_ai_host(&self, cb: js_sys::Function) {
         self.host.borrow_mut().ai = Some(cb);
         // a frame to post what waits (before `start` there is none to wake)
+        let _ = self.with(|_| ());
+    }
+
+    /// What the ERP says about its AI (bridge `open.ai`): the chat names the model, or offers the
+    /// way to set it up. `model` is a name for display, never a key.
+    pub fn set_ai_info(&self, available: bool, chat: bool, model: &str) {
+        let model = model.chars().take(80).collect();
+        crate::ai::ui::erp_ai::set(Some(crate::ai::ui::erp_ai::Info { available, chat, model }));
+        let _ = self.with(|_| ());
+    }
+
+    /// `cb()` when the person presses "Set up in ERP" in the chat.
+    pub fn on_ai_setup(&self, cb: js_sys::Function) {
+        self.host.borrow_mut().on_ai_setup = Some(cb);
+    }
+
+    /// What the ERP can do for this project (bridge `open.erp`): the AI may read its estimate,
+    /// rule findings and revision status, and the chat may offer to create a revision.
+    pub fn set_erp(&self, json: &str) {
+        let v: serde_json::Value = serde_json::from_str(json).unwrap_or_default();
+        crate::ai::erp_read::set_caps(&v);
+        ddc_ai::toolset::set_erp_read(crate::ai::erp_read::with(|s| !s.caps.read.is_empty()));
+        let _ = self.with(|_| ());
+    }
+
+    /// The ERP's answer to a query (`erp_result`): estimate, rules, revision.
+    pub fn set_erp_state(&self, json: &str) {
+        if let Ok(v) = serde_json::from_str::<serde_json::Value>(json) {
+            crate::ai::erp_read::apply(&v);
+        }
+        let _ = self.with(|_| ());
+    }
+
+    /// A new project: what the last one told is gone.
+    pub fn clear_erp_state(&self) {
+        crate::ai::erp_read::clear();
+        let _ = self.with(|_| ());
+    }
+
+    /// `cb()` when the person presses "Create revision" in the chat.
+    pub fn on_revision(&self, cb: js_sys::Function) {
+        self.host.borrow_mut().on_revision = Some(cb);
+    }
+
+    /// `cb()` when the chat's Attach asks for a file; the page answers with `attach_file`.
+    pub fn on_attach(&self, cb: js_sys::Function) {
+        self.host.borrow_mut().on_attach = Some(cb);
+    }
+
+    /// A file the person picked in the page, for the chat (plans as PDF, pictures, sheets).
+    pub fn attach_file(&self, name: &str, bytes: &[u8]) {
+        crate::ai::ui::erp_ai::push_attached(name, bytes.to_vec());
         let _ = self.with(|_| ());
     }
 
@@ -507,7 +623,9 @@ impl WebEditor {
     /// The open model as the draft `.ddcrev` for the host to store (`save`). `draft_id` keeps the
     /// draft's revision id across saves; minted element keys go into the package only.
     pub fn save_package(&self, project_id: &str, name: &str, draft_id: Option<String>, depth: Option<String>) -> Result<Vec<u8>, JsValue> {
-        self.editable()?;
+        if !self.host.borrow().touch_edit {
+            self.editable()?;
+        }
         let parent = self.host.borrow().parent.clone();
         let d = crate::link::publish::DraftArgs {
             project_id: project_id.into(),
@@ -517,7 +635,7 @@ impl WebEditor {
             depth,
             author: None,
         };
-        let (built, mark) = self.with(|a| (crate::link::publish::package_draft(&mut a.ed, d), a.ed.save_mark()))?;
+        let (built, mark) = self.unlocked(|a| (crate::link::publish::package_draft(&mut a.ed, d), a.ed.save_mark()))?;
         self.host.borrow_mut().saving = Some(mark);
         let (zip, rows) = built.map_err(|e| {
             let more = e.details.map(|d| format!(": {d}")).unwrap_or_default();

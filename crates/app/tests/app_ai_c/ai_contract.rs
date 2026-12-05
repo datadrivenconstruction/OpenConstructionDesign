@@ -17,6 +17,14 @@ const CASES: &str = include_str!("../ai_contract/cases.json");
 /// script host that the two fixture projects do not carry.
 const ELSEWHERE: &[(&str, &str)] = &[
     ("generate_project", "e2e_ai_project"),
+    ("add_room_separator", "e2e_ai_cover_rooms"),
+    ("edit_zones", "e2e_ai_cover_rooms"),
+    ("lock_param", "e2e_ai_cover_rooms"),
+    ("verify_values", "e2e_ai_cover_rooms"),
+    ("add_railing", "e2e_ai_cover_rooms"),
+    ("add_ramp", "e2e_ai_cover_rooms"),
+    ("edit_keynotes", "e2e_ai_cover_rooms"),
+    ("edit_phases", "e2e_ai_cover_rooms"),
     ("revise_project", "e2e_ai_project"),
     ("generate_block", "e2e_ai_block"),
     ("run_generator", "e2e_ai_create"),
@@ -45,6 +53,7 @@ const ELSEWHERE: &[(&str, &str)] = &[
     ("plan_from_image", "e2e_ai_scenarios: needs an attached picture of the chat"),
     ("undo_step", "e2e_ai_mcp: needs an applied step of the chat"),
     ("redo_step", "e2e_ai_mcp: needs an undone step of the chat"),
+    ("walls_from_underlay", "e2e_ai_attach: walls_from_underlay_follow_the_picked_line_and_its_chain"),
 ];
 
 struct Case {

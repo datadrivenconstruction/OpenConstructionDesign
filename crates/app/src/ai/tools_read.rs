@@ -35,6 +35,7 @@ pub const HANDLERS: &[(&str, Handler)] = &[
     ("mark_checkpoint", mark_checkpoint),
     ("measure", super::measure_tool::measure),
     ("measure_list", super::measure_tool::measure_list),
+    ("build_state", super::build_tools::build_state),
     ("measure_eval", super::measure_tool::measure_eval),
     (catalog::SCOPE_GET, super::scope_tools::scope_get),
     ("get_reference", super::reference::get_reference),
@@ -246,16 +247,63 @@ fn list_materials(c: &mut Core, _a: &J, _cx: &CallCx<'_>) -> Result<Done, String
     Ok(o.finish().into())
 }
 
+/// Where the origin of a family lies on its body (the point `at` places) and how it is hosted.
+fn insertion_text(m: &ddc_model::Model, ctype: i64) -> Option<String> {
+    use ddc_geom::component::{Hosting, Lod};
+    let family: i64 = m.sql().query_row("SELECT family FROM comp_type WHERE id=?1", [ctype], |r| r.get(0)).ok()?;
+    let f = m.family(family).ok()?;
+    let r = f.resolve(&m.comp_type_values(ctype).ok()?, &[]).ok()?;
+    let (b, _) = f.build_lenient(&r, Lod::Medium).ok()?;
+    let (lo, hi) = (b.bbox[0], b.bbox[1]);
+    let pick = |lo: f64, hi: f64, low: &str, mid: &str, high: &str| {
+        let w = (hi - lo).abs().max(1e-6);
+        if (lo.abs() < 0.02 * w + 1e-3) && hi > 0.0 {
+            low.to_string()
+        } else if (hi.abs() < 0.02 * w + 1e-3) && lo < 0.0 {
+            high.to_string()
+        } else if ((lo + hi) / 2.0).abs() < 0.05 * w + 1e-3 {
+            mid.to_string()
+        } else {
+            "inside the body".to_string()
+        }
+    };
+    let host = match f.hosting {
+        Hosting::Wall => "wall-hosted: at [along the wall, 0, height]; y 0 is the wall, +y off its face",
+        Hosting::Floor => "floor-hosted: at [x, y, 0]",
+        Hosting::Ceiling => "ceiling-hosted: at [x, y, drop]",
+        _ => "free-standing: at [x, y, z]",
+    };
+    Some(format!(
+        "{host}; origin at the {} in x, the {} in y; body x {:.2}..{:.2}, y {:.2}..{:.2}, z {:.2}..{:.2} m",
+        pick(lo.x, hi.x, "left end", "centre", "right end"),
+        pick(lo.y, hi.y, if f.hosting == Hosting::Wall { "wall side" } else { "front edge" }, "centre", "back edge"),
+        lo.x, hi.x, lo.y, hi.y, lo.z, hi.z
+    ))
+}
+
 fn types_of(c: &Core, table: &str) -> Vec<J> {
     if table == "comp_type" {
-        return rows::sql_rows(
+        let mut items = rows::sql_rows(
             &c.ed.model,
             "SELECT t.id, f.name, t.name FROM comp_type t JOIN comp_family f ON f.id=t.family ORDER BY f.name, t.name",
             |r| {
                 let id: i64 = r.get(0)?;
-                Ok(json!({"ref": format!("comp_type:{id}"), "family": r.get::<_, String>(1)?, "name": r.get::<_, String>(2)?}))
+                Ok(json!({"ref": format!("comp_type:{id}"), "family": r.get::<_, String>(1)?, "name": r.get::<_, String>(2)?, "id": id}))
             },
         );
+        // one line per family says where its origin lies, so a position is given for the right point
+        let mut seen: HashMap<String, Option<String>> = HashMap::new();
+        for it in items.iter_mut() {
+            let (fam, id) = (it["family"].as_str().unwrap_or("").to_string(), it["id"].as_i64().unwrap_or(0));
+            let text = seen.entry(fam).or_insert_with(|| insertion_text(&c.ed.model, id)).clone();
+            if let (Some(t), Some(o)) = (text, it.as_object_mut()) {
+                o.insert("insertion".into(), json!(t));
+            }
+            if let Some(o) = it.as_object_mut() {
+                o.remove("id");
+            }
+        }
+        return items;
     }
     rows::sql_rows(
         &c.ed.model,
@@ -314,13 +362,13 @@ pub(super) fn category_fields(cat: &str) -> Option<J> {
     Some(match cat {
         "wall" => json!({"create": ["a [x,y]", "b [x,y]", level, "height (3.0)", "base_offset (0)", "type wall_type ref or name"], "edit": ["type", "level", "height", "offset", "name", "lean (degrees toward the wall's left, straight flat-topped walls)", "top_scale (top/base thickness ratio)"]}),
         "door" | "window" => json!({"create": ["wall ref, may be wall:nK", "along: from the wall start", "width", "height", "sill"], "edit": ["width", "height", "sill"], "note": "doors and windows in walls have no types: change sizes or a parameter"}),
-        "floor" => json!({"create": ["outer [[x,y],...]", "holes", level, "offset", "type slab_type ref or name"], "edit": ["type", "level", "offset", "outer [[x,y],...] keeps the id and the holes", "holes", "slope"]}),
-        "room" => json!({"create": ["point [x,y] inside the room", "name", "number", "height", "kind (office, living, corridor, stair, wc, technical, ...)", level], "edit": ["name", "mark", "height"]}),
+        "floor" => json!({"create": ["outer [[x,y],...]", "holes", level, "offset", "type slab_type ref or name", "slope [x,y,rise per m in x,rise per m in y] (x,y: a point at the offset height; at most 10:1)"], "edit": ["type", "level", "offset", "outer [[x,y],...] keeps the id and the holes", "holes", "slope"]}),
+        "room" => json!({"create": ["point [x,y] inside the room", "name", "number", "height", "kind (office, living, corridor, stair, wc, technical, ...)", level], "edit": ["name", "mark", "height", "label (point [x,y] where the label stays, null for the automatic place; it does not move the room)"]}),
         "column" => json!({"create": ["at [x,y]", "type member_type ref or name", level, "top_level", "base_offset", "top_offset", "rotation in degrees, counter-clockwise", "structural", "top_at [x,y] top point of a slanted (V, raked) column"], "edit": ["parameters, replace_type, own fields: level, top_level, rotation, top_at"]}),
         "beam" => json!({"create": ["a [x,y,z]", "b [x,y,z]", "type member_type ref or name", level], "edit": ["parameters, replace_type, own fields: level, a, b, bulge, join_start, join_end"]}),
-        "comp" => json!({"create": ["type comp_type ref", "at [x,y,z]", "rotation in degrees, counter-clockwise", "host wall/floor/ceiling ref", level], "edit": ["parameters, replace_type, own fields: level, at, rotation, mirror"]}),
+        "comp" => json!({"create": ["type comp_type ref", "at [x,y,z]", "rotation in degrees, counter-clockwise", "host wall/floor/ceiling ref", "side left/right of the host wall seen along it (the back to the wall; at is [along, 0, z])", "insertion point: the family's own origin, see its description", level], "edit": ["parameters, replace_type, own fields: level, at, rotation, mirror"]}),
         "ceiling" => json!({"create": ["outer", "holes", "height above the level", "type slab_type ref or name", level], "edit": ["parameters, replace_type, own fields: level, outer, holes, height"]}),
-        "roof" => json!({"create": ["ring [[x,y],...]", "slope degrees for all edges, none for flat", "overhang", "offset", "type slab_type ref or name", level], "edit": ["parameters, replace_type, own fields: slope in degrees, slopes per edge, ring, overhang, offset, fascia, level"]}),
+        "roof" => json!({"create": ["ring [[x,y],...]", "slope degrees for all edges, none for flat", "overhang", "edges (degrees per ring edge, none a gable)", "edge_overhangs (metres per ring edge, none takes overhang: each edge keeps its plane and ends at its own eave)", "offset", "type slab_type ref or name", level], "edit": ["parameters, replace_type, own fields: slope in degrees, slopes per edge, edge_overhangs, ring, overhang, offset, fascia, level"]}),
         "stair" => json!({"create": ["origin [x,y]", "angle in deg", "shape straight|l|u|spiral (l, u: left, first; u: gap; spiral: radius and core in m, turn in deg)", level, "top_level"], "edit": ["parameters, own fields: material, level, top_level, origin, angle in deg, width, tread, max_riser, stair_shape"]}),
         "mep" => json!({"create": ["system mep_system ref", "points [[x,y,z],...] absolute", "domain pipe|duct|tray|conduit (default pipe)", "pipe: dn, material", "duct/tray: width and height, or diameter for a round duct", "conduit: diameter", level], "edit": ["parameters, own fields: slope in percent, points, dn, material, system"], "system": "mep_system: make one with create_elements cat mep_system; elem_describe mep_system:ID reads flow, speed and findings; describe_category mep_system tells more", "prefer": "route_mep, supply_fixtures and power_devices route whole networks: state the intent, never hand-place points"}),
         "curtain" => json!({"create": ["a [x,y]", "b [x,y]", "height", "name", "spacing [u,v]", "mullion [w,d]", level], "edit": ["level", "name", "offset"]}),
@@ -497,8 +545,13 @@ fn query_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
     .into())
 }
 
+fn bad_cursor(s: &str) -> String {
+    format!("bad cursor: {}; give the cursor text a page result returned, such as s3@50 (set, @, offset)", fmt::text(s))
+}
+
 fn page(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
-    let (id, at) = parse_cursor(str_arg(a, "cursor")?).ok_or("bad cursor")?;
+    let cur = str_arg(a, "cursor")?;
+    let (id, at) = parse_cursor(cur).ok_or_else(|| bad_cursor(cur))?;
     if parse_set(str_arg(a, "set")?) != Some(id) {
         return Err("cursor belongs to another set".to_string());
     }
@@ -2043,5 +2096,25 @@ mod type_help_tests {
             assert!(how.contains(&format!("cat {cat}")) && how.contains(&format!("cat {table}")), "{how}");
         }
         assert!(norm_cat("wall_type").is_none(), "a table word is not a category for create_type");
+    }
+}
+
+#[cfg(test)]
+mod insertion_tests {
+    use super::*;
+
+    fn text_of(family: &str) -> String {
+        let mut ed = crate::editor::Editor::new_in_memory().unwrap();
+        let f = ed.model.load_library_family(family).unwrap();
+        let t = ed.model.comp_types(f).unwrap()[0].0;
+        insertion_text(&ed.model, t).unwrap()
+    }
+
+    #[test]
+    fn a_type_says_where_its_origin_lies_and_how_it_is_hosted() {
+        let counter = text_of("Kitchen Counter");
+        assert!(counter.contains("floor-hosted") && counter.contains("left end") && counter.contains("front edge"), "{counter}");
+        let wc = text_of("WC");
+        assert!(wc.contains("wall-hosted") && wc.contains("centre in x") && wc.contains("wall side"), "{wc}");
     }
 }

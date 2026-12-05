@@ -175,7 +175,10 @@ fn host_info(cx: &mut Ctx, h: TagHost) -> Result<Option<HostInfo>, Error> {
                 along: d,
                 outward: exterior_side(cx, level, wall)?,
                 text: TagText {
-                    mark: mark_of(db, id)?,
+                    mark: match mark_of(db, id)? {
+                        m if m.is_empty() => crate::keynotes::keynote_code(db, "opening", id)?.unwrap_or_default(),
+                        m => m,
+                    },
                     ..Default::default()
                 },
             })
@@ -202,7 +205,7 @@ fn host_info(cx: &mut Ctx, h: TagHost) -> Result<Option<HostInfo>, Error> {
                 along: d,
                 outward: 0.0,
                 text: TagText {
-                    mark: name,
+                    mark: crate::keynotes::keynote_code(db, "wall", id)?.unwrap_or(name),
                     ..Default::default()
                 },
             })
@@ -249,6 +252,7 @@ fn host_info(cx: &mut Ctx, h: TagHost) -> Result<Option<HostInfo>, Error> {
                     Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?))
                 })
                 .optional()?;
+            let key = crate::keynotes::keynote_code(db, "comp", id)?;
             row.map(|(level, name, x, y, wx, wy)| HostInfo {
                 cat: TagCat::Comp,
                 level,
@@ -257,7 +261,7 @@ fn host_info(cx: &mut Ctx, h: TagHost) -> Result<Option<HostInfo>, Error> {
                 outward: 0.0,
                 along: v2(1.0, 0.0),
                 text: TagText {
-                    mark: name,
+                    mark: key.unwrap_or(name),
                     ..Default::default()
                 },
             })
