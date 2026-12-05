@@ -80,6 +80,7 @@ fn site() -> SiteProps {
         crs_code: "EPSG:32632".into(),
         crs_name: "WGS 84 / UTM zone 32N".into(),
         crs_vertical: String::new(),
+        scale: 1.0,
     }
 }
 
@@ -1244,4 +1245,93 @@ fn model_types_of_stairs_railings_ceilings_and_roofs_become_type_objects_and_joi
         assert_eq!(count(&t, "IFCRELCONNECTSPATHELEMENTS"), 4, "{name}");
         assert!(t.contains(".ATEND.,.ATSTART.") || t.contains(".ATSTART.,.ATEND."), "{name}");
     }
+
+fn georef_of(m: &Model) -> (SiteProps, (f64, f64)) {
+    let s = m.site().unwrap();
+    let axis = s.x_axis();
+    (s, axis)
+}
+
+#[test]
+fn georeference_survives_open_save_reopen() {
+    let mut m = house();
+    m.set_site(&SiteProps {
+        scale: 0.9996,
+        north_deg: 33.5,
+        base: (691_234.567, 5_335_432.1, 519.25),
+        crs_vertical: "EPSG:5783".into(),
+        ..site()
+    })
+    .unwrap();
+    let (want, want_axis) = georef_of(&m);
+    let first = exported(&m);
+    let mut opened = Model::open(":memory:").unwrap();
+    import_ifc(&mut opened, first.as_bytes()).unwrap();
+    // two more generations: save, reopen, save, reopen
+    let second = exported(&opened);
+    let mut reopened = Model::open(":memory:").unwrap();
+    import_ifc(&mut reopened, second.as_bytes()).unwrap();
+    for (what, back) in [("opened", &opened), ("reopened", &reopened)] {
+        let (got, axis) = georef_of(back);
+        let near = |a: f64, b: f64, tol: f64| assert!((a - b).abs() <= tol, "{what}: {a} != {b}");
+        near(got.base.0, want.base.0, 1e-6);
+        near(got.base.1, want.base.1, 1e-6);
+        near(got.base.2, want.base.2, 1e-6);
+        near(axis.0, want_axis.0, 1e-12);
+        near(axis.1, want_axis.1, 1e-12);
+        assert_eq!(got.scale, want.scale, "{what}: scale");
+        assert_eq!(got.crs_code, want.crs_code, "{what}: CRS name");
+        assert_eq!(got.crs_name, want.crs_name, "{what}: CRS description");
+        assert_eq!(got.crs_vertical, want.crs_vertical, "{what}: vertical datum");
+    }
+    // the attributes of the file itself: eastings, northings, height, abscissa, ordinate, scale
+    let (a, b) = (attrs(&first, "IFCMAPCONVERSION"), attrs(&second, "IFCMAPCONVERSION"));
+    assert_eq!(a.len(), 8, "{a:?}");
+    for i in 2..8 {
+        let (x, y) = (a[i].parse::<f64>().unwrap(), b[i].parse::<f64>().unwrap());
+        assert!((x - y).abs() <= 1e-9, "attribute {i}: {} vs {}", a[i], b[i]);
+    }
+    for (i, v) in [(2, 691_234.567), (3, 5_335_432.1), (4, 519.25)] {
+        assert!((a[i].parse::<f64>().unwrap() - v).abs() <= 1e-6, "attribute {i}: {}", a[i]);
+    }
+    assert_eq!(a[7].parse::<f64>().unwrap(), 0.9996);
+}
+
+#[test]
+fn a_crs_name_that_is_not_a_code_is_kept_and_written_back() {
+    let mut m = house();
+    m.set_site(&SiteProps {
+        crs_code: String::new(),
+        crs_name: "Gauss-Krueger zone 3".into(),
+        ..site()
+    })
+    .unwrap();
+    let t = exported(&m);
+    assert!(t.contains("IFCPROJECTEDCRS('Gauss-Krueger zone 3',$,"), "{t}");
+    let mut back = Model::open(":memory:").unwrap();
+    import_ifc(&mut back, t.as_bytes()).unwrap();
+    let s = back.site().unwrap();
+    assert_eq!((s.crs_code.as_str(), s.crs_name.as_str()), ("", "Gauss-Krueger zone 3"));
+    assert!((s.base.0 - 691_000.0).abs() < 1e-3 && (s.north_deg - 20.0).abs() < 1e-6);
+    assert!(exported(&back).contains("IFCPROJECTEDCRS('Gauss-Krueger zone 3',$,"));
+}
+
+#[test]
+fn a_file_without_a_georeference_stays_without_one() {
+    let mut m = house();
+    m.set_site(&SiteProps {
+        crs_code: String::new(),
+        crs_name: String::new(),
+        ..site()
+    })
+    .unwrap();
+    let t = exported(&m);
+    assert_eq!((count(&t, "IFCMAPCONVERSION"), count(&t, "IFCPROJECTEDCRS")), (0, 0));
+    let mut back = Model::open(":memory:").unwrap();
+    import_ifc(&mut back, t.as_bytes()).unwrap();
+    let s = back.site().unwrap();
+    assert_eq!((s.crs_code.as_str(), s.crs_name.as_str(), s.crs_vertical.as_str()), ("", "", ""));
+    assert_eq!((s.base, s.north_deg, s.scale), ((0.0, 0.0, 0.0), 0.0, 1.0));
+    let again = exported(&back);
+    assert_eq!((count(&again, "IFCMAPCONVERSION"), count(&again, "IFCPROJECTEDCRS")), (0, 0));
 }

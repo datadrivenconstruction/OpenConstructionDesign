@@ -499,13 +499,20 @@ fn ent_of<'a>(f: &'a StepFile, ty: &str) -> Option<&'a Entity> {
 }
 
 /// Coordinate system of the file: IfcProjectedCRS name (code) and description, vertical datum,
-/// and the map conversion base point (project length unit -> metres) with true north. `None`:
-/// no map conversion or a CRS without a usable `AUTHORITY:CODE` name.
+/// and the map conversion base point (project length unit -> metres) with true north and scale.
+/// `None`: no map conversion or a CRS without a name.
 pub fn site_crs(f: &StepFile, u: &Units) -> Option<ddc_model::SiteProps> {
     let m = ent_of(f, "IFCMAPCONVERSION")?;
     let crs = Rd::arg(m, 1).as_ref().and_then(|c| f.get(c))?;
     let text = |i: usize| Rd::arg(crs, i).as_str().map(|t| t.trim().to_string());
-    let code = text(0).filter(|c| ddc_model::crs_code_valid(c) && !c.is_empty())?;
+    let raw = text(0).filter(|c| !c.is_empty())?;
+    let short = |t: String| t.chars().take(200).collect::<String>();
+    // a name that is not AUTHORITY:CODE is kept as the readable name, with no code
+    let (code, name) = if ddc_model::crs_code_valid(&raw) {
+        (raw, text(1).map(short).unwrap_or_default())
+    } else {
+        (String::new(), short(raw))
+    };
     let map_unit = Rd::arg(crs, 6)
         .as_ref()
         .and_then(|x| unit_k(f, x, "METRE", 1, 0))
@@ -517,11 +524,14 @@ pub fn site_crs(f: &StepFile, u: &Units) -> Option<ddc_model::SiteProps> {
         _ => 0.0,
     };
     let vertical = text(3).filter(|v| ddc_model::crs_code_valid(v)).unwrap_or_default();
+    // an absent or unusable scale is 1
+    let scale = at(7).filter(|v| *v > 0.0 && *v <= 1e6).unwrap_or(1.0);
     Some(ddc_model::SiteProps {
+        scale,
         north_deg: north,
         base: (e * map_unit, n * map_unit, h * map_unit),
         crs_code: code,
-        crs_name: text(1).unwrap_or_default(),
+        crs_name: name,
         crs_vertical: vertical,
         ..Default::default()
     })

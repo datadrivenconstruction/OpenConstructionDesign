@@ -99,6 +99,8 @@ impl ModifyAct {
 #[derive(Clone, Debug, PartialEq)]
 pub enum ToolAct {
     AddLevel { name: String, elevation: f64 },
+    /// The georeference (`Model::edit_georef`); a value left out stays.
+    Georef(ddc_model::GeoEdit),
     /// `None` keeps the current value.
     EditLevel { id: i64, name: Option<String>, elevation: Option<f64> },
     DeleteLevel { id: i64 },
@@ -165,6 +167,7 @@ pub enum ToolStep {
     /// `rows`: the targets' (table, id), for pins and flips.
     Act { targets: Vec<Target>, rows: Vec<(&'static str, i64)>, act: ModifyAct },
     AddLevel { name: String, elevation: f64 },
+    Georef(ddc_model::GeoEdit),
     EditLevel { id: i64, name: String, elevation: f64 },
     DeleteLevel(i64),
     /// The rooms, and the kind word each takes as its `RoomKind` property (empty: none).
@@ -518,6 +521,10 @@ pub fn run(m: &mut Model, s: &ToolStep) -> Result<Made, Error> {
         }
         ToolStep::MassForm { mass, edit } => {
             m.edit_mass_form(*mass, |b| edit.form(b))?;
+            Ok(vec![])
+        }
+        ToolStep::Georef(e) => {
+            m.edit_georef(e)?;
             Ok(vec![])
         }
         ToolStep::SetValueSource { table, id, name, src } => {
@@ -981,6 +988,7 @@ pub fn compile_tool(
             cx.declared.insert((table.to_string(), *id));
             ToolStep::ElemType { table: *table, id: *id, to: *to, new_name: new_name.clone() }
         }
+        ToolAct::Georef(e) => ToolStep::Georef(e.clone()),
         ToolAct::AddSystems(list) => ToolStep::AddSystems(list.clone()),
         ToolAct::SizeSystem { system, limit } => {
             let sizes = cx.ed.model.mep_plan_sizes(*system, *limit)?;
