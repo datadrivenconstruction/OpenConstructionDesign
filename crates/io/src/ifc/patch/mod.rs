@@ -194,6 +194,8 @@ struct Out {
     pub retried: Vec<String>,
     /// Elements of the file whose shape changed, so their measured quantities no longer hold.
     pub stale: HashSet<u32>,
+    /// Kept parts whose quantity lines were measured again: their sets stay.
+    pub remeasured: HashSet<u32>,
     pub by_kind: BTreeMap<String, u64>,
     pub edited: u64,
     pub added: u64,
@@ -239,6 +241,7 @@ impl Out {
             pending_links: vec![],
             retried: vec![],
             stale: HashSet::new(),
+            remeasured: HashSet::new(),
             by_kind: BTreeMap::new(),
             edited: 0,
             added: 0,
