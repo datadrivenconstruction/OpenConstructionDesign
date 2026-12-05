@@ -344,6 +344,46 @@ pub fn comp_props(ui: &mut egui::Ui, ed: &mut Editor) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Every `mep.err.*` key the model and geometry crates raise, read from their sources.
+    fn raised_keys() -> std::collections::BTreeSet<String> {
+        fn walk(d: &std::path::Path, out: &mut std::collections::BTreeSet<String>) {
+            for e in std::fs::read_dir(d).unwrap().flatten() {
+                let p = e.path();
+                if p.is_dir() {
+                    walk(&p, out);
+                } else if p.extension().is_some_and(|x| x == "rs") {
+                    let s = std::fs::read_to_string(&p).unwrap();
+                    for (i, _) in s.match_indices("\"mep.err.") {
+                        let k: String = s[i + 1..].chars().take_while(|c| *c == '.' || *c == '_' || c.is_ascii_alphanumeric()).collect();
+                        out.insert(k.trim_end_matches('.').to_string());
+                    }
+                }
+            }
+        }
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+        let mut out = std::collections::BTreeSet::new();
+        walk(&root.join("model/src"), &mut out);
+        walk(&root.join("geom/src"), &mut out);
+        out
+    }
+
+    #[test]
+    fn every_raised_mep_error_reads_as_a_sentence_in_six_languages() {
+        let keys = raised_keys();
+        assert!(keys.contains("mep.err.plenum_low") && keys.len() > 10, "{keys:?}");
+        let cat = ddc_ui::Catalog::new(ddc_ui::Lang::En);
+        for code in ["en", "de", "es", "ar", "ja", "ru"] {
+            let lang = ddc_ui::Lang::from_code(code);
+            let missing: Vec<&String> = keys.iter().filter(|k| !cat.table(lang).contains_key(k.as_str())).collect();
+            assert!(missing.is_empty(), "{code}: no text for {missing:?}");
+        }
+    }
+    use crate::editor::OpFn;
+    use crate::geom_props::tests::fixture;
+    use ddc_model::{RunSpec, SystemKind};
+    use std::sync::Arc;
+
     use crate::editor::OpFn;
     use crate::geom_props::tests::fixture;
     use ddc_model::{RunSpec, SystemKind};

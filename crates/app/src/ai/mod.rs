@@ -62,6 +62,12 @@ pub mod mep_plan;
 pub mod conn_tools;
 pub mod mep_net_tools;
 pub mod mep_tools;
+#[cfg(test)]
+#[path = "fixture_host_tests.rs"]
+mod fixture_host_tests;
+#[cfg(test)]
+#[path = "loads_tool_tests.rs"]
+mod loads_tool_tests;
 pub mod opt_merge;
 pub mod option_exec;
 pub mod option_freeze;
