@@ -2,10 +2,12 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Interface mode, chosen on the first start and in Settings: Ribbon (the default), Rail (a
 //! floating rail with section flyouts over the canvas) or Minimal (a dock of creation tools).
-//! Rail and Minimal add the context bar over a selection, and Ctrl+K works in every mode. One
+//! Every mode has the bar over a selection (`click_bar`), and Ctrl+K works in every mode. One
 //! registry feeds every surface: rail buttons are surface T, the context bar surface C, flyout
 //! tiles the ribbon groups (`rgroup.*`) of each section's tabs.
 use super::EditorApp;
+#[path = "click_bar.rs"]
+pub mod click_bar;
 use ddc_ui::widgets::{self, ribbon};
 use ddc_ui::{theme::Role, Registry};
 use egui::{pos2, vec2, Align2, Rect, Sense, Stroke, StrokeKind, Vec2};
@@ -139,6 +141,8 @@ pub struct RailState {
     /// What the flyout and the context bar showed last, so they can fade out.
     pub fly_shown: Option<usize>,
     pub ctx_shown: Option<(String, String)>,
+    /// What the bar over the selection read from it, and the edit in progress.
+    pub click: click_bar::Bar,
 }
 
 /// Opacity of a floating surface: `motion.duration_ms.fast` in and out from wherever it is,
@@ -158,6 +162,11 @@ fn fade(ctx: &egui::Context, th: &ddc_ui::Theme, id: egui::Id, on: bool) -> f32 
 /// The context bar's anchor and pivot: centred just above the selection's screen box, below it
 /// when the room above is short, top centre without a box. `bounds` is where it may go.
 pub fn ctxbar_anchor(sel: Option<Rect>, bounds: Rect) -> (egui::Pos2, Align2) {
+    ctxbar_anchor_h(sel, bounds, k::CTXBAR_H)
+}
+
+/// [`ctxbar_anchor`] for a bar `h` points tall.
+pub fn ctxbar_anchor_h(sel: Option<Rect>, bounds: Rect, h: f32) -> (egui::Pos2, Align2) {
     let top = (pos2(bounds.center().x, bounds.top()), Align2::CENTER_TOP);
     let Some(s) = sel.filter(|s| s.is_finite() && s.intersects(bounds)) else {
         return top;
@@ -165,9 +174,9 @@ pub fn ctxbar_anchor(sel: Option<Rect>, bounds: Rect) -> (egui::Pos2, Align2) {
     let x = s.center().x.clamp(bounds.left(), bounds.right());
     let above = s.top() - k::CTXBAR_OFFSET;
     let below = s.bottom() + k::CTXBAR_OFFSET;
-    if above - k::CTXBAR_H >= bounds.top() {
+    if above - h >= bounds.top() {
         (pos2(x, above.min(bounds.bottom())), Align2::CENTER_BOTTOM)
-    } else if below + k::CTXBAR_H <= bounds.bottom() {
+    } else if below + h <= bounds.bottom() {
         (pos2(x, below), Align2::CENTER_TOP)
     } else {
         // the box fills the view: the top edge, over it
@@ -207,6 +216,30 @@ fn btn(
     let ic = Rect::from_center_size(pos2(r.left() + k::BUTTON / 2.0, r.center().y), Vec2::splat(k::ICON));
     app.sh.icons.paint(ui, &name, k::ICON as u32, ic, ink);
     widgets::rich_tooltip(resp, th, label, "", keys).clicked() && enabled
+}
+
+/// As [`btn`], with the reason a disabled button gives in its tooltip.
+#[allow(clippy::too_many_arguments)]
+fn btn_reason(
+    ui: &mut egui::Ui,
+    app: &mut EditorApp,
+    r: Rect,
+    id: egui::Id,
+    icon: &str,
+    label: &str,
+    keys: &str,
+    enabled: bool,
+    reason: &str,
+) -> bool {
+    let resp = ui.interact(r, id, if enabled { Sense::click() } else { Sense::hover() });
+    let l = label.to_string();
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, enabled, &l));
+    let th = &app.sh.theme;
+    let fg = widgets::paint_state(ui, th, r, &resp, false);
+    let ink = if enabled { fg } else { ddc_ui::icons::tint(th, ddc_ui::icons::Tint::Disabled) };
+    let ic = Rect::from_center_size(r.center(), Vec2::splat(k::ICON));
+    app.sh.icons.paint(ui, icon, k::ICON as u32, ic, ink);
+    widgets::rich_tooltip_reason(resp, th, label, "", keys, reason).clicked() && enabled
 }
 
 /// `p` on the physical pixel grid, so 1 px outlines stay crisp at 1x, 1.25x, 1.5x and 2x.
@@ -265,21 +298,25 @@ impl EditorApp {
         }
     }
 
-    /// The Rail or Minimal surfaces over the canvas `area`; nothing in Ribbon mode.
+    /// The Rail or Minimal surfaces over the canvas `area`, and in every mode the bar over the
+    /// selection.
     pub(super) fn mode_surfaces(&mut self, ctx: &egui::Context, area: Rect, fire: &mut Vec<String>) {
         let mode = self.ui_mode();
-        if mode == UiMode::Ribbon || !area.is_positive() || self.chrome_clean() {
+        if !area.is_positive() || self.chrome_clean() {
             return;
         }
         // the surfaces float over the canvas, under the view tab strip
         let mut area = area;
         area.min.y = (area.min.y + super::panels::view_tabs_h()).min(area.max.y);
         match mode {
+            UiMode::Ribbon => {}
             UiMode::Rail => self.rail(ctx, area, fire),
-            _ => self.dock(ctx, area, fire),
+            UiMode::Minimal => self.dock(ctx, area, fire),
         }
         self.context_bar(ctx, area, fire);
-        self.mode_badge(ctx, area);
+        if mode != UiMode::Ribbon {
+            self.mode_badge(ctx, area);
+        }
     }
 
     /// The update pill at the canvas' top end corner, opposite the rail.
@@ -532,8 +569,9 @@ impl EditorApp {
         fire.extend(out);
     }
 
-    /// Over a selection: its category's first commands, Ask AI, then delete after a rule.
-    /// Placed by `ctxbar_anchor` in the canvas less the rail or the dock; fades in and out.
+    /// Over a selection: what it is, its key values typed in place, its category's first
+    /// commands, Ask AI, then delete after a rule (`click_bar`). Placed by `ctxbar_anchor_h` in
+    /// the canvas less the rail or the dock; fades in and out.
     fn context_bar(&mut self, ctx: &egui::Context, area: Rect, fire: &mut Vec<String>) {
         let th = self.sh.theme.clone();
         let now = self.sh.ribbon.context.clone().filter(|_| !self.ed.selection.is_empty());
@@ -541,14 +579,19 @@ impl EditorApp {
         if live {
             self.chrome.rail.ctx_shown = now;
         }
-        let bar_id = egui::Id::new("ddc.ctxbar");
+        let bar_id = egui::Id::new(crate::click_edit::BAR_AREA);
         let t = fade(ctx, &th, bar_id, live);
         if t <= 0.0 {
             self.chrome.rail.ctx_shown = None;
         }
-        let Some((cat_key, cat_label)) = self.chrome.rail.ctx_shown.clone() else {
+        let Some((cat_key, _)) = self.chrome.rail.ctx_shown.clone() else {
             return;
         };
+        if !live {
+            // the selection is gone: nothing left to show or edit
+            self.chrome.rail.click = click_bar::Bar::default();
+            return;
+        }
         let mut bounds = area.shrink(k::EDGE);
         if self.ui_mode() == UiMode::Rail {
             // the rail, and the flyout beside it while one is shown
@@ -560,59 +603,34 @@ impl EditorApp {
             } else {
                 bounds.min.x += w;
             }
-        } else {
+        } else if self.ui_mode() == UiMode::Minimal {
             bounds.max.y -= k::DOCK_BTN + 2.0 * k::INSET + k::GAP;
         }
-        // while fading out it stays where it was
-        let sel_key = bar_id.with("sel");
-        let sel = if live { self.selection_screen() } else { ctx.data(|d| d.get_temp(sel_key)).flatten() };
-        ctx.data_mut(|d| d.insert_temp(sel_key, sel));
-        let (at, pivot) = ctxbar_anchor(sel, bounds);
-        let mut ids = ctx_cmds(&self.sh.reg, &cat_key);
-        ids.push(ribbon::ASK_AI_CMD.to_string());
+        if self.view3d {
+            // the 3D view's own toolbar row at the top stays free
+            bounds.min.y = (bounds.min.y + k::BUTTON + 2.0 * k::INSET).min(bounds.max.y);
+        }
+        let sel = self.selection_screen();
+        // the bar's height of the last pass: a two-row bar needs more room above the selection
+        let h_key = bar_id.with("h");
+        let h = ctx.data(|d| d.get_temp::<f32>(h_key)).unwrap_or(k::CTXBAR_H);
+        let (at, pivot) = ctxbar_anchor_h(sel, bounds, h);
         let mut out = None;
-        egui::Area::new(bar_id)
+        let shown = egui::Area::new(bar_id)
             .order(egui::Order::Middle)
-            .interactable(live)
             .pivot(pivot)
             .constrain_to(bounds)
             .fixed_pos(snap(ctx, at))
             .show(ctx, |ui| {
                 ui.set_opacity(t);
                 capsule(&th).show(ui, |ui| {
-                    ui.set_height(k::CTXBAR_H - 2.0 * k::INSET);
-                    ui.horizontal_centered(|ui| {
-                        ui.spacing_mut().item_spacing.x = k::INSET;
-                        ui.add_space(k::INSET);
-                        ui.label(th.rich(Role::BodyStrong, &cat_label).color(th.c("text.primary")));
-                        ui.add_space(k::GAP);
-                        for id in &ids {
-                            let (r, _) = ui.allocate_exact_size(Vec2::splat(k::BUTTON), Sense::hover());
-                            let (icon, label, keys) = self.cmd_text(id);
-                            let en = self.cmd_enabled(id);
-                            if btn(ui, self, r, egui::Id::new(("ctxbar", id.as_str())), &icon, &label, &keys, false, en) {
-                                out = Some(id.clone());
-                            }
-                        }
-                        if self.sh.reg.get(DELETE_CMD).is_some() {
-                            ui.separator();
-                            let (r, resp) = ui.allocate_exact_size(Vec2::splat(k::BUTTON), Sense::click());
-                            let label = self.sh.cat.t("cmd.mod.delete");
-                            let l = label.clone();
-                            resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, &l));
-                            let ths = &self.sh.theme;
-                            widgets::paint_state(ui, ths, r, &resp, false);
-                            let icon = self.sh.reg.get(DELETE_CMD).map(|c| c.icon.clone()).unwrap_or_default();
-                            let ic = Rect::from_center_size(r.center(), Vec2::splat(k::ICON));
-                            self.sh.icons.paint(ui, &icon, k::ICON as u32, ic, ths.c("error"));
-                            if widgets::rich_tooltip(resp, ths, &label, "", "Del").clicked() {
-                                out = Some(DELETE_CMD.to_string());
-                            }
-                        }
-                    });
+                    ui.set_min_height(k::CTXBAR_H - 2.0 * k::INSET);
+                    self.click_bar_body(ui, &cat_key, &mut out);
                 });
             });
-        fire.extend(out.filter(|_| live));
+        ctx.data_mut(|d| d.insert_temp(h_key, shown.response.rect.height()));
+        self.click_edge_marks(ctx, shown.response.rect);
+        fire.extend(out);
     }
 
     /// Screen box of the selection in the view it is drawn in: plan, or 3D when that is shown.

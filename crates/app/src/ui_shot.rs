@@ -19,6 +19,8 @@
 //!   type TEXT         text into the focused field key enter|escape|tab|backspace
 //!   fold SPEC         as `--fold`                 settings PAGE   as `--settings-page`
 //!   ai-mode chat|build|review                     select-room NUMBER
+//!   click-demo roof|walls|mixed  a small house, that selected   focus NAME  the bar's value field
+//!   ui-mode ribbon|rail|minimal  the interface mode (not saved)
 //!   ai-demo chat|build|steps|grow|ask|ask-long|stream|error|empty  a scripted conversation in the AI panel (no network)
 //!   ai-state after-clean|after-error|after-remarks|meter|details  a state of the finished demo turn (after `ai-apply` for after-*)
 //!   task-demo open|export  a long task in progress: the loading window of an IFC open, or the export card
@@ -102,6 +104,9 @@ const ACTIONS: &[&str] = &[
     "ai-state",
     "task-demo",
     "select-room",
+    "click-demo",
+    "focus",
+    "ui-mode",
     "frames",
     "shot",
     "wait",
@@ -721,6 +726,12 @@ pub fn run(
                 "export" => crate::export_job::demo(&mut app, "tower_final.glb"),
                 _ => return Err(err("task-demo open|export")),
             },
+            "click-demo" => {
+                crate::click_edit::demo(&mut app.ed, &s.arg).map_err(|e| err(&e.to_string()))?;
+                app.plan.fit(&app.ed);
+            }
+            "ui-mode" => app.prefs.ui_mode = s.arg.clone(),
+            "focus" => r.ctx.memory_mut(|m| m.request_focus(crate::shell::ui_mode::click_bar::field_id(&s.arg))),
             "select-room" => {
                 let id = app
                     .ed

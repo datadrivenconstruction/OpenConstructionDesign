@@ -1,0 +1,380 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+//! Click and change: the few values that matter most for the selected kind, read over the whole
+//! selection (one value, or none when they differ), and written as the assistant's own steps
+//! (`ai::modify_plan::ToolStep`, run by `modify_plan::run`) in one model op: one undo step.
+//! The bar over the selection (`shell/click_bar.rs`) draws what this module reads.
+
+use crate::ai::modify_plan::{self, ModifyAct, ToolStep};
+use crate::editor::{Editor, OpFn, Sel};
+use crate::elem::{api, by_table, Cap};
+use ddc_model::{Error, Model, ParamOrigin, Target, TypeScope};
+use std::sync::Arc;
+
+/// Above this many elements a typed value is written on Enter only, not while typing.
+pub const LIVE_MAX: usize = 300;
+/// Id of the context bar's area: other canvas bars keep out of it.
+pub const BAR_AREA: &str = "ddc.ctxbar";
+/// Value fields the bar shows at most.
+pub const FIELDS_MAX: usize = 5;
+
+/// The values each kind offers first, most used first (names of the element API list). A level
+/// is offered only where the element API sets it (slab); others move level in the panel.
+const KEYS: &[(&str, &[&str])] = &[
+    ("roof", &["slope", "overhang", "offset"]),
+    ("wall", &["height", "base_offset"]),
+    ("opening", &["width", "height", "sill", "along"]),
+    ("slab", &["offset", "level"]),
+    ("stair", &["width", "base_offset", "top_offset", "tread", "max_riser"]),
+    ("mep_run", &["width", "height", "dn", "insulation"]),
+    ("room", &["name", "number", "height"]),
+    ("col", &["base_offset", "top_offset", "rotation"]),
+    ("beam", &["z_start", "z_end", "rotation"]),
+    ("ceiling", &["height"]),
+    ("curtain_wall", &["height", "base_offset", "grid_u", "grid_v"]),
+    ("railing", &["height", "post_spacing"]),
+    ("solid", &["height"]),
+    ("mass", &["height"]),
+    ("mesh", &["height"]),
+    ("toposolid", &["thickness"]),
+];
+
+/// Field kinds the bar edits in place; others stay in the properties panel.
+const INLINE: &[&str] = &["length", "angle", "number", "int", "text", "level"];
+
+/// The key value names of `table`.
+pub fn keys(table: &str) -> &'static [&'static str] {
+    KEYS.iter().find(|k| k.0 == table).map_or(&[], |k| k.1)
+}
+
+/// One value over the selection.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Field {
+    pub name: &'static str,
+    /// Element API kind: length, angle, number, int, text, level.
+    pub kind: &'static str,
+    /// The text every element holds (SI units, angles in degrees); `None` when they differ.
+    pub value: Option<String>,
+}
+
+/// The selected elements as (table, id), each once, in selection order.
+pub fn items(sel: &[Sel]) -> Vec<(&'static str, i64)> {
+    let mut out: Vec<(&'static str, i64)> = Vec::with_capacity(sel.len());
+    let mut seen = std::collections::HashSet::with_capacity(sel.len());
+    for s in sel {
+        let Some((t, id)) = crate::clip_tools::sel_item(*s) else { continue };
+        let Some(f) = by_table(&t) else { continue };
+        if seen.insert((f.table, id)) {
+            out.push((f.table, id));
+        }
+    }
+    out
+}
+
+/// Each kind in the selection with its count, first seen first.
+pub fn kinds(items: &[(&'static str, i64)]) -> Vec<(&'static str, usize)> {
+    let mut out: Vec<(&'static str, usize)> = vec![];
+    for (t, _) in items {
+        match out.iter_mut().find(|k| k.0 == *t) {
+            Some(k) => k.1 += 1,
+            None => out.push((t, 1)),
+        }
+    }
+    out
+}
+
+/// The key values every selected element has, in the order of the first kind; a mixed
+/// selection keeps the names every kind lists (level, height...).
+pub fn fields(m: &Model, items: &[(&'static str, i64)]) -> Vec<Field> {
+    let ks = kinds(items);
+    let Some(first) = ks.first() else { return vec![] };
+    let names: Vec<&'static str> =
+        keys(first.0).iter().copied().filter(|n| ks.iter().all(|k| keys(k.0).contains(n))).collect();
+    let by_kind: Vec<(&'static str, Vec<i64>)> =
+        ks.iter().map(|k| (k.0, items.iter().filter(|i| i.0 == k.0).map(|i| i.1).collect())).collect();
+    let mut out = vec![];
+    'name: for name in names {
+        let mut kind = None;
+        let mut common: Option<Option<String>> = None;
+        for (t, ids) in &by_kind {
+            let Some((k, vals)) = api::own_values(m, t, ids, name) else { continue 'name };
+            if !INLINE.contains(&k) {
+                continue 'name;
+            }
+            kind.get_or_insert(k);
+            for v in vals {
+                // an element without the value leaves the field out; a roof whose sloped edges
+                // differ reads "varies": no one value
+                let Some(v) = v else { continue 'name };
+                let v = Some(v).filter(|v| v != "varies");
+                common = Some(match common {
+                    None => v,
+                    Some(c) if c == v => c,
+                    Some(_) => None,
+                });
+            }
+        }
+        if let (Some(kind), Some(value)) = (kind, common) {
+            out.push(Field { name, kind, value });
+        }
+        if out.len() == FIELDS_MAX {
+            break;
+        }
+    }
+    out
+}
+
+/// Types the selection can take and the one they share (`None`: they differ).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Types {
+    pub options: Vec<(i64, String)>,
+    pub current: Option<i64>,
+}
+
+fn current_type(m: &Model, table: &str, id: i64) -> Option<i64> {
+    let row = crate::geom_props::rows()
+        .into_iter()
+        .find(|r| r.kind == table && matches!(r.unit, crate::geom_props::Unit::Type(_)));
+    if let Some(r) = row {
+        return (r.get)(m, id).ok().map(|v| v as i64);
+    }
+    let name = m.elem_params(table, id).ok()?.into_iter().find(|p| p.origin == ParamOrigin::Type)?.value?;
+    m.elem_type_options(table, id).ok()?.into_iter().find(|t| t.name == name).map(|t| t.r.id)
+}
+
+/// The type pick of a selection of one kind whose family has types; the options every element
+/// can take (doors and windows of one selection share none).
+pub fn types(m: &Model, items: &[(&'static str, i64)]) -> Option<Types> {
+    let ks = kinds(items);
+    let [(table, _)] = ks.as_slice() else { return None };
+    let Cap::Yes(_) = by_table(table)?.set_type else { return None };
+    let mut options: Option<Vec<(i64, String)>> = None;
+    let mut current: Option<Option<i64>> = None;
+    for &(t, id) in items {
+        let o: Vec<(i64, String)> = m.elem_type_options(t, id).ok()?.into_iter().map(|x| (x.r.id, x.name)).collect();
+        options = Some(match options {
+            None => o,
+            Some(prev) => prev.into_iter().filter(|p| o.iter().any(|x| x.0 == p.0)).collect(),
+        });
+        let c = current_type(m, t, id);
+        current = Some(match current {
+            None => c,
+            Some(prev) if prev == c => prev,
+            Some(_) => None,
+        });
+    }
+    let options = options?;
+    (!options.is_empty()).then(|| Types { options, current: current.flatten() })
+}
+
+/// The ElemSet steps that write `value` (SI text) to `name` of every element that holds
+/// another value: the very step the assistant's `elem_set` compiles to.
+pub fn set_steps(m: &Model, items: &[(&'static str, i64)], name: &str, value: &str) -> Vec<ToolStep> {
+    let mut held: std::collections::HashMap<(&str, i64), Option<String>> = std::collections::HashMap::new();
+    for (t, _) in kinds(items) {
+        let ids: Vec<i64> = items.iter().filter(|i| i.0 == t).map(|i| i.1).collect();
+        let vals = api::own_values(m, t, &ids, name).map_or_else(|| vec![None; ids.len()], |v| v.1);
+        held.extend(ids.into_iter().zip(vals).map(|(id, v)| ((t, id), v)));
+    }
+    items
+        .iter()
+        .filter(|&&(t, id)| held.get(&(t, id)).and_then(Option::as_deref) != Some(value))
+        .map(|&(table, id)| ToolStep::ElemSet {
+            table,
+            id,
+            name: name.to_string(),
+            value: value.to_string(),
+            scope: TypeScope::Auto,
+        })
+        .collect()
+}
+
+/// The ElemType steps that give every element of another type type `to`.
+pub fn type_steps(m: &Model, items: &[(&'static str, i64)], to: i64) -> Vec<ToolStep> {
+    items
+        .iter()
+        .filter(|(t, id)| current_type(m, t, *id) != Some(to))
+        .map(|&(table, id)| ToolStep::ElemType { table, id, to: Some(to), new_name: None })
+        .collect()
+}
+
+/// The flip of the doors and windows of the selection: hinge side (`hand`) or facing.
+pub fn flip_step(items: &[(&'static str, i64)], hand: bool) -> Option<ToolStep> {
+    let rows: Vec<(&'static str, i64)> = items.iter().copied().filter(|r| r.0 == "opening").collect();
+    if rows.is_empty() {
+        return None;
+    }
+    let targets = rows.iter().map(|r| Target::Opening(r.1)).collect();
+    Some(ToolStep::Act { targets, rows, act: ModifyAct::Flip { hand } })
+}
+
+/// A move, copy, rotate... of the whole selection as the assistant's modify step; elements the
+/// modify tools do not take are left out.
+pub fn act_step(items: &[(&'static str, i64)], act: ModifyAct) -> Option<ToolStep> {
+    let mut targets = vec![];
+    let mut rows = vec![];
+    for &(t, id) in items {
+        let key = crate::ai::sets::Key { cat: modify_plan::cat_of_table(t), id };
+        if let Some(tg) = modify_plan::target_of(&key) {
+            targets.push(tg);
+            rows.push((t, id));
+        }
+    }
+    (!targets.is_empty()).then_some(ToolStep::Act { targets, rows, act })
+}
+
+/// Runs the steps as one model op (one undo step); nothing is written when any step refuses.
+/// Returns how many steps ran.
+pub fn run(ed: &mut Editor, steps: Vec<ToolStep>) -> Result<usize, Error> {
+    let n = steps.len();
+    if n == 0 {
+        return Ok(0);
+    }
+    let steps = Arc::new(steps);
+    ed.run_op(OpFn(Arc::new(move |m: &mut Model| {
+        m.atomic("click_edit", |m| {
+            for s in steps.iter() {
+                modify_plan::run(m, s)?;
+            }
+            Ok(())
+        })
+    })))?;
+    Ok(n)
+}
+
+/// A preview written while the person types: the undo entry it made, taken back before the
+/// next one, kept by Enter, dropped by Esc.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Live {
+    pub field: String,
+    pub entry: Option<u64>,
+}
+
+/// Takes the preview back when it is still the last step; the status line stays as it was.
+pub fn drop_live(ed: &mut Editor, live: &mut Option<Live>) {
+    if let Some(l) = live.take() {
+        if l.entry.is_some() && ed.top_entry() == l.entry {
+            let status = ed.status.clone();
+            ed.drop_last_step();
+            ed.status = status;
+        }
+    }
+}
+
+/// Writes `steps` as the preview of `field`, replacing an earlier preview of it.
+pub fn preview(ed: &mut Editor, live: &mut Option<Live>, field: &str, steps: Vec<ToolStep>) -> Result<(), Error> {
+    drop_live(ed, live);
+    if steps.is_empty() {
+        return Ok(());
+    }
+    let before = ed.top_entry();
+    run(ed, steps)?;
+    let entry = ed.top_entry().filter(|e| Some(*e) != before);
+    *live = Some(Live { field: field.to_string(), entry });
+    Ok(())
+}
+
+/// The selection narrowed to the elements of `table`.
+pub fn keep_kind(ed: &mut Editor, table: &str) {
+    ed.selection.retain(|s| crate::clip_tools::sel_item(*s).is_some_and(|(t, _)| t == table));
+}
+
+/// The text of a typed value in the units the element API reads: lengths in metres from the
+/// project units, angles in degrees, numbers with the locale mark; text and levels as typed.
+pub fn to_si(kind: &str, text: &str, u: crate::units::Units) -> Result<String, String> {
+    let t = text.trim();
+    if t.is_empty() {
+        return Err(crate::tr("click.err.empty", &[]));
+    }
+    let num = |t: &str| {
+        crate::units::parse_locale_number(t, crate::units::ui_decimal_mark())
+            .ok()
+            .filter(|v| v.is_finite())
+            .ok_or_else(|| crate::tr("click.err.number", &[]))
+    };
+    match kind {
+        "length" => crate::units::parse_edit_length(t, u)
+            .filter(|v| v.is_finite())
+            .map(fmt_si)
+            .ok_or_else(|| crate::tr("units.err.parse", &[])),
+        "angle" => num(t.trim_end_matches('\u{b0}').trim()).map(fmt_si),
+        "int" => num(t).map(|v| format!("{}", v.round() as i64)),
+        "number" => num(t).map(fmt_si),
+        _ => Ok(t.to_string()),
+    }
+}
+
+/// Shortest text that reads back to the same metres (no float noise such as 3.2000000000000002).
+fn fmt_si(v: f64) -> String {
+    let r = (v * 1e9).round() / 1e9;
+    let s = format!("{r}");
+    if s == "-0" {
+        "0".into()
+    } else {
+        s
+    }
+}
+
+/// The SI text of a value shown for editing: lengths in the project units, the rest as stored.
+pub fn shown(kind: &str, value: &str, u: crate::units::Units) -> String {
+    match kind {
+        "length" => ddc_model::num_text::parse_stored(value)
+            .map_or_else(|| value.to_string(), |v| crate::units::edit_length(v, u)),
+        _ => value.to_string(),
+    }
+}
+
+/// The per-edge slopes of a single footprint roof, degrees; `None` marks a gable edge.
+pub fn roof_edges(m: &Model, items: &[(&'static str, i64)]) -> Option<Vec<Option<f64>>> {
+    let [("roof", id)] = items else { return None };
+    match m.roof(*id).ok()?.kind {
+        ddc_model::RoofKind::Footprint { slopes, .. } => Some(slopes),
+        _ => None,
+    }
+}
+
+/// The ElemSet step of the per-edge slopes of one roof (the `slopes` list of the element API).
+pub fn edges_step(id: i64, slopes: &[Option<f64>]) -> ToolStep {
+    let list: Vec<serde_json::Value> = slopes
+        .iter()
+        .map(|s| s.map_or(serde_json::Value::Null, |d| serde_json::json!((d * 1e6).round() / 1e6)))
+        .collect();
+    ToolStep::ElemSet {
+        table: "roof",
+        id,
+        name: "slopes".into(),
+        value: serde_json::Value::Array(list).to_string(),
+        scope: TypeScope::Auto,
+    }
+}
+
+/// A 10 x 6 m house for pictures of the bar (`--ui-shot`, `click-demo`): four walls (one higher),
+/// a room and a gabled roof, then `what` selected: roof, walls, mixed (two walls and the room).
+pub fn demo(ed: &mut Editor, what: &str) -> Result<(), Error> {
+    use ddc_model::{LayerSpec, RoofKind, RoofSpec, RoomSpec, WallSpec};
+    let (lv, wt) = (ed.level, ed.types.first().map(|t| t.id).ok_or_else(|| Error::Invalid("no wall type".into()))?);
+    let m = &mut ed.model;
+    let mut walls = vec![];
+    for (a, b) in [((0.0, 0.0), (10.0, 0.0)), ((10.0, 0.0), (10.0, 6.0)), ((10.0, 6.0), (0.0, 6.0)), ((0.0, 6.0), (0.0, 0.0))] {
+        walls.push(m.add_wall(&WallSpec { a, b, level: lv, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: None })?);
+    }
+    api::set(m, "wall", walls[1], "height", "3.6", &TypeScope::Auto)?;
+    let room = m.add_room(&RoomSpec { level: lv, name: "Living".into(), number: "1".into(), point: (5.0, 3.0), height: 2.75 })?;
+    let st = m.add_slab_type("Roof 250", &[LayerSpec { material: "Concrete".into(), thickness: 0.25 }])?;
+    let ring = vec![(0.0, 0.0), (10.0, 0.0), (10.0, 6.0), (0.0, 6.0)];
+    let kind = RoofKind::Footprint { ring, slopes: vec![Some(30.0), None, Some(30.0), None], mansard: None };
+    let roof = m.add_roof(&RoofSpec { level: lv, slab_type: st, offset: 3.0, overhang: 0.5, fascia: 0.2, kind })?;
+    ed.reload()?;
+    ed.set_mode(crate::wall_tool::Mode::Select);
+    ed.selection = match what {
+        "roof" => vec![Sel::Ext(crate::editor::structx::ROOF_CODE, roof)],
+        "walls" => walls.iter().map(|&w| Sel::Wall(w)).collect(),
+        "mixed" => vec![Sel::Wall(walls[0]), Sel::Wall(walls[2]), Sel::Room(room)],
+        _ => return Err(Error::Invalid("click-demo roof|walls|mixed".into())),
+    };
+    Ok(())
+}
+
+#[cfg(test)]
+#[path = "click_edit_tests.rs"]
+mod tests;
