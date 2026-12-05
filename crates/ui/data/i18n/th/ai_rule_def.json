@@ -4,7 +4,7 @@
  "ai.check.wall_warning": "{0}",
  "ai.check.level_top_below_base": "{0}: ด้านบนไม่สูงกว่าฐาน",
  "ai.check.level_host_differs": "ส่วนประกอบอยู่คนละระดับกับโฮสต์ ({0})",
- "ai.check.clash": "{0} ชนกับ {1}",
+ "ai.check.clash": "{a} ชนกับ {b}",
  "ai.check.opening_no_host": "ช่องเปิดไม่มีผนัง",
  "ai.check.comp_no_host": "ส่วนประกอบที่ติดกับผนังไม่มีผนัง",
  "ai.check.opening_outside": "{0} ไม่พอดีกับผนัง",
