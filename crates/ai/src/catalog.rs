@@ -840,7 +840,7 @@ fn place_rooms() -> Schema {
     ])
 }
 
-const AUTHOR_SCENE_HELP: &str = "Plan: a whole building or a part of it in one call, one undo step. Levels match by name: an existing one merges (mode replace clears it first), a new one needs elevation. Items name their level; default the only level given. Room outlines are wall axes; neighbours share one wall. A door or window sits on room edge i (point i to i+1), offset its centre from point i (default the middle). The whole call is checked first: every problem comes back with its path and nothing is written.";
+const AUTHOR_SCENE_HELP: &str = "Plan: a whole building or part of one in one call, one undo step. Levels match by name: an existing one merges (mode replace clears it first), a new one needs elevation. Items name their level; default the only level given. Room outlines are wall axes; neighbours share one wall. A door or window sits on room edge i (point i to i+1), offset its centre from point i (default the middle). The call is checked first; each problem returns with its path and nothing is written.";
 
 fn author_scene() -> Schema {
     let lv = || opt(str_max(80));
@@ -915,7 +915,7 @@ fn author_scene() -> Schema {
         (
             "families",
             opt(arr_max(
-                obj(vec![("family", str_max(80)), ("level", lv()), ("at", at()), ("rotation", opt(desc("Degrees about z, counter-clockwise", num())))]),
+                obj(vec![("family", str_max(80)), ("level", lv()), ("at", at()), ("rotation", opt(desc("deg ccw", num())))]),
                 400,
             )),
         ),
@@ -1647,7 +1647,7 @@ fn design() -> Schema {
         ("from", int()),
         ("setback", num_in("Inset, m", &fpd::LEVEL_SETBACK)),
         ("offset", opt(desc(format!("[dx, dy] m {}", fpd::LEVEL_OFFSET.range()), arr_max(num(), 2)))),
-        ("rotation", opt(desc("Turn of this level, degrees counter-clockwise", num()))),
+        ("rotation", opt(desc("deg ccw", num()))),
     ]);
     obj(vec![
         ("twist", num_in("Footprint: deg per storey", &fpd::TWIST)),

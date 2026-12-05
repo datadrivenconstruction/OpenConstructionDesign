@@ -207,6 +207,8 @@ limits! {
         tools: [], doc: "", src: [];
     AUTO_CONTINUES = "auto_continues", 5, Count, G, "turns that go on by themselves after a limit stop, until the person writes again",
         tools: [], doc: "", src: ["app/src/ai/ui/mod.rs::MAX_AUTO_CONTINUES"];
+    READ_OUTLINE_POINTS = "read_outline_points", 64, Count, G, "outline points one read row carries for a floor, ceiling or room; a longer outline says where it was cut",
+        tools: [], doc: "", src: ["app/src/ai/read_geom.rs::OUTLINE_MAX"];
     GLOW_BOXES = "glow_boxes", 200, Count, G, "elements an Apply outlines in the view; past it the outline would cost more than it shows",
         tools: [], doc: "", src: ["app/src/ai/applied_glow.rs::MAX_BOXES"];
     EVAL_RUN_CALLS = "eval_run_calls", 120, Count, G, "a scripted eval run of 40 turns stays within one test budget",
