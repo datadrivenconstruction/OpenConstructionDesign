@@ -1,0 +1,47 @@
+name: remarks-shots
+on:
+  push:
+    branches: [pick/remarks-shots5]
+permissions:
+  contents: read
+env:
+  CARGO_INCREMENTAL: "0"
+  CARGO_PROFILE_DEV_DEBUG: "0"
+  RUST_TOOLCHAIN: "1.95.0"
+jobs:
+  shots:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+      - shell: bash
+        run: rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal && rustup default "$RUST_TOOLCHAIN"
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: ai-chat-shots
+          save-always: true
+      - shell: bash
+        run: cargo build -p ddc-app --locked 2>&1 | tail -40; test -f target/debug/ddc-app.exe
+      - shell: bash
+        run: |
+          mkdir -p shots
+          scene() {
+            for l in en de es ar; do
+              for t in light dark; do
+                f="shots/$1-$l-$t.txt"
+                printf 'size 1366x800\nscale 1\nlang %s\ntheme %s\nframes 10\nissues-demo %s\nquiet\nshot %s-%s-%s.png\n' "$l" "$t" "$2" "$1" "$l" "$t" > "$f"
+                timeout 240 target/debug/ddc-app.exe --ui-shot "$f" --no-recovery > "shots/$1-$l-$t.log" 2>&1 || echo "failed $1 $l $t"
+              done
+            done
+          }
+          scene list list
+          scene detail detail
+          scene form form
+          scene bad bad
+          ls shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shots
+          path: shots/
