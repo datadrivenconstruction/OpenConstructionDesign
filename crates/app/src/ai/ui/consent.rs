@@ -365,17 +365,39 @@ fn destination(app: &EditorApp, rel: Option<&str>, title: &str) -> Result<Option
 
 /// The last request's task journal as a JSON file the person names. `Ok(false)`: the dialog
 /// was closed. No request text beyond the task head, no tool arguments or results.
-pub fn export_journal(app: &EditorApp, j: &ddc_ai::TaskJournal) -> Result<bool, String> {
+/// The journal and the dialog's action log: JSON keeps both, CSV is the action log alone.
+pub fn export_journal(
+    app: &EditorApp,
+    j: &ddc_ai::TaskJournal,
+    acts: &[super::action_log::Act],
+) -> Result<bool, String> {
     let name = format!("{}.json", app.sh.cat.t("ai.journal.file"));
     let Some(path) = crate::file_pick::Dlg::new()
         .add_filter("JSON", &["json"])
+        .add_filter("CSV", &["csv"])
         .set_file_name(name)
         .save_file()
     else {
         return Ok(false);
     };
-    write_journal(j, &path)?;
+    write_log(j, acts, &path)?;
     Ok(true)
+}
+
+fn write_log(j: &ddc_ai::TaskJournal, acts: &[super::action_log::Act], path: &std::path::Path) -> Result<(), String> {
+    let csv = path.extension().is_some_and(|e| e.eq_ignore_ascii_case("csv"));
+    if csv {
+        return std::fs::write(path, super::action_log::to_csv(acts)).map_err(|e| e.to_string());
+    }
+    if acts.is_empty() {
+        return write_journal(j, path);
+    }
+    let mut v = j.to_json();
+    if let Some(o) = v.as_object_mut() {
+        o.insert("actions".into(), super::action_log::to_json(acts));
+    }
+    let text = serde_json::to_string_pretty(&v).map_err(|e| e.to_string())?;
+    std::fs::write(path, text).map_err(|e| e.to_string())
 }
 
 fn write_journal(j: &ddc_ai::TaskJournal, path: &std::path::Path) -> Result<(), String> {
@@ -412,7 +434,17 @@ mod tests {
         assert_eq!(back, j.to_json());
         assert_eq!(back["steps"][0]["tools"][0], "create_geometry");
         assert_eq!(back["totals"]["tokens_cached"], 9000);
+        let acts = super::super::action_log::collect(&[], &j, &[]);
+        write_log(&j, &acts, &path).unwrap();
+        let back: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        assert_eq!(back["steps"], j.to_json()["steps"]);
+        assert_eq!(back["actions"][0]["tokens_out"], 2100, "the action log goes with the journal");
+        let csv = dir.join("actions.CSV");
+        write_log(&j, &acts, &csv).unwrap();
+        assert!(std::fs::read_to_string(&csv).unwrap().starts_with("n,kind,name,ok,ms,"));
         let _ = std::fs::remove_file(&path);
+        let _ = std::fs::remove_file(&csv);
     }
 
     #[test]

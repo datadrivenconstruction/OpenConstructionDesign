@@ -173,6 +173,7 @@ fn start_requested(
 
 /// Switches the numbering of the shown scene (packed while a show plays) and rebuilds it.
 fn set_pack(a: &mut crate::shell::EditorApp, map: Option<BTreeMap<u32, u32>>) {
+    set_unpack(map.as_ref());
     a.reveal_pack = map;
     a.scene_rev = a.ed.revision.wrapping_add(1);
 }
@@ -835,6 +836,21 @@ pub fn pack_map(scene: &ddc_render::Scene) -> BTreeMap<u32, u32> {
     ids.sort_unstable();
     ids.dedup();
     ids.iter().enumerate().map(|(i, e)| (*e, i as u32 + 1)).collect()
+}
+
+thread_local! {
+    /// Packed number back to the editor's one while a show plays (the 3D pick reads it).
+    static UNPACK: std::cell::RefCell<Option<std::collections::HashMap<u32, u32>>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Makes `unpack` invert `map`; `None` when no show plays.
+pub fn set_unpack(map: Option<&BTreeMap<u32, u32>>) {
+    UNPACK.with(|u| *u.borrow_mut() = map.map(|m| m.iter().map(|(a, b)| (*b, *a)).collect()));
+}
+
+/// The editor's element number of a scene element: packed numbers of a playing show map back.
+pub fn unpack(e: u32) -> u32 {
+    UNPACK.with(|u| u.borrow().as_ref().and_then(|m| m.get(&e).copied()).unwrap_or(e))
 }
 
 /// Meshes with their element numbers through `map` (numbers it does not know keep theirs).

@@ -113,7 +113,7 @@ pub(super) fn new_elem(c: &Core, cat: &str, o: &J, level: i64) -> Result<NewElem
             NewElem::Shaft { level, top_level, base_offset, top_offset, ring: r }
         }
         "grid" => {
-            let name = text_field(o, "name");
+            let name = text_field(o, "name")?;
             if name.trim().is_empty() {
                 return Err("a grid line needs a name".into());
             }

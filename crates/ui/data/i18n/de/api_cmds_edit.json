@@ -18,6 +18,7 @@
  "api.cmd.place_rooms": "In jedem geschlossenen Bereich eines Geschosses einen Raum setzen",
  "api.cmd.join_elements": "Geometrien verbinden, trennen oder Verbindungen umschalten",
  "api.cmd.place_footings": "Unter jeder Stütze eines Geschosses ein Fundament setzen",
+ "api.cmd.annotate_plans": "Grundrisse bemaßen und beschriften",
  "api.cmd.create_terrain": "Gelände aus Vermessungspunkten oder einer geneigten Ebene erstellen",
  "api.cmd.set_material": "Darstellung eines Materials in 3D festlegen",
  "api.cmd.script_recipes": "Bausteine und Rezepte freier Konstruktionen aus Skripten lesen",

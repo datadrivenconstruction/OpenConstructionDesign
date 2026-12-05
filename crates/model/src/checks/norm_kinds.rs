@@ -249,7 +249,9 @@ pub const ROOM_FIELDS: [&str; 5] = ["area", "height", "width", "window_area", "s
 /// Fields a stair offers.
 /// `headroom`: least clear height above the pitch line to the underside of a floor slab over it;
 /// a stair with no slab over its flights has none and is not judged by a headroom rule.
-pub const STAIR_FIELDS: [&str; 6] = ["riser", "tread", "risers", "width", "landing", "headroom"];
+/// `flight_rise`: the highest flight between floor and landing (the whole stair when it has no
+/// flights, as a spiral); a stair whose layout fails has none.
+pub const STAIR_FIELDS: [&str; 7] = ["riser", "tread", "risers", "width", "landing", "headroom", "flight_rise"];
 /// Fields a door offers (leaf opening, m).
 pub const DOOR_FIELDS: [&str; 2] = ["width", "height"];
 /// Fields a railing (guard) offers.
@@ -440,26 +442,23 @@ impl PlanFacts {
     }
 }
 
-/// Slabs as (underside z, outer ring, holes), absolute elevations.
+/// Slabs as (underside z, outer ring, holes), absolute elevations: the plan left after shafts and
+/// openings (a stairwell cut by a shaft or an opening is open), one entry per piece.
 fn slab_undersides(db: &rusqlite::Connection) -> Result<Vec<(f64, Vec<(f64, f64)>, Vec<Vec<(f64, f64)>>)>, Error> {
     let mut st = db.prepare(
-        "SELECT s.id, l.elevation + s.offset - COALESCE((SELECT SUM(thickness) FROM slab_type_layer \
-         WHERE stype=s.stype), 0) FROM slab s JOIN level l ON l.id=s.level ORDER BY s.id",
+        "SELECT s.id, l.elevation + s.offset - COALESCE((SELECT SUM(thickness) FROM slab_type_layer          WHERE stype=s.stype), 0) FROM slab s JOIN level l ON l.id=s.level ORDER BY s.id",
     )?;
     let slabs = st
         .query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, f64>(1)?)))?
         .collect::<Result<Vec<_>, _>>()?;
-    let mut vs = db.prepare("SELECT ring, x, y FROM slab_vertex WHERE slab=?1 ORDER BY ring, idx")?;
+    let tup = |r: &[ddc_geom::V2]| r.iter().map(|p| (p.x, p.y)).collect::<Vec<_>>();
     let mut out = vec![];
     for (id, z) in slabs {
-        let mut rings: BTreeMap<i64, Vec<(f64, f64)>> = BTreeMap::new();
-        for row in vs.query_map([id], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, f64>(1)?, r.get::<_, f64>(2)?)))? {
-            let (ring, x, y) = row?;
-            rings.entry(ring).or_default().push((x, y));
-        }
-        let outer = rings.remove(&0).unwrap_or_default();
-        if outer.len() >= 3 {
-            out.push((z, outer, rings.into_values().collect()));
+        let Some(cut) = crate::cuts::slab_cut(db, id)? else { continue };
+        for (outer, holes) in &cut.pieces {
+            if outer.len() >= 3 {
+                out.push((z, tup(outer), holes.iter().map(|h| tup(h)).collect()));
+            }
         }
     }
     Ok(out)
@@ -668,6 +667,12 @@ impl PlanFacts {
             })?
             .collect::<Result<Vec<_>, _>>()?;
         f.stairs = stairs;
+        for s in &mut f.stairs {
+            if let Ok(l) = m.stair_layout(s.key.1) {
+                let rise = l.flights.iter().map(|f| f.risers as f64 * l.riser).fold(0.0, f64::max);
+                s.vals.insert("flight_rise".into(), if l.flights.is_empty() { l.z.1 - l.z.0 } else { rise });
+            }
+        }
         let slabs = slab_undersides(db)?;
         if !slabs.is_empty() {
             for s in &mut f.stairs {
@@ -951,10 +956,10 @@ pub fn eval_kind(k: &NormKind, f: &PlanFacts, pack: &NormPack, room_kind: &[Stri
         NormKind::Formula { cat, expr, min, max } => {
             let mut vars = vec![];
             expr.vars(&mut vars);
-            let optional = vars.iter().any(|v| v == "headroom");
+            let optional: Vec<&String> = vars.iter().filter(|v| *v == "headroom" || *v == "flight_rise").collect();
             let subjects: Vec<(ElKey, Box<dyn Fn(&str) -> Option<f64> + '_>)> = if let Some(els) = f.els(cat) {
                 els.iter()
-                    .filter(|s| !optional || s.vals.contains_key("headroom"))
+                    .filter(|s| optional.iter().all(|v| s.vals.contains_key(v.as_str())))
                     .map(|s| (s.key.clone(), Box::new(move |n: &str| s.vals.get(n).copied()) as Box<dyn Fn(&str) -> Option<f64>>))
                     .collect()
             } else {

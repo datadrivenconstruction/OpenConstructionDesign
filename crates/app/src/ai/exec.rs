@@ -271,7 +271,12 @@ fn add_one(m: &mut Model, e: &NewResolved) -> Result<i64, Error> {
         NewResolved::Room(s) => m.add_room(s),
         NewResolved::Ceiling(s) => m.add_ceiling(s),
         NewResolved::Roof(s) => m.add_roof(s),
-        NewResolved::Stair(s) => m.add_stair(s),
+        NewResolved::Stair(s) => {
+            let id = m.add_stair(s)?;
+            // the same well as the hand tool cuts (tools/stair.rs WELL_MARGIN)
+            let _ = m.cut_stair_well(id, 0.05);
+            Ok(id)
+        }
         NewResolved::Mep(s) => m.add_mep_run(s),
         NewResolved::Curtain(s, spandrel) => {
             let ids = m.add_curtain_walls(std::slice::from_ref(s))?;
@@ -956,6 +961,27 @@ mod tests {
         assert_eq!(ed.pushes, pushes + 1, "one Apply, one undo step");
         assert!(committed(bad(), top, ed.pushes != pushes), "the pushed step decides");
         assert!(committed(ed.model.op_top(), top, false), "a good read decides");
+    }
+
+    /// The stair the AI makes opens the floor over it, as the hand tool does, and editing it
+    /// moves the opening.
+    #[test]
+    fn an_ai_stair_cuts_its_well_and_an_edit_moves_it() {
+        use ddc_model::{LayerSpec, SlabSpec, StairSpec};
+        let mut m = Model::open(":memory:").unwrap();
+        let l1 = m.add_level("L1", 0.0).unwrap();
+        let l2 = m.add_level("L2", 3.0).unwrap();
+        let t = m.add_slab_type("S200", &[LayerSpec { material: "Concrete".into(), thickness: 0.2 }]).unwrap();
+        let ring = vec![(-1.0, -1.0), (9.0, -1.0), (9.0, 9.0), (-1.0, 9.0)];
+        m.add_slab(&SlabSpec { level: l2, slab_type: t, offset: 0.0, outer: ring, holes: vec![] }).unwrap();
+        let e = NewResolved::Stair(StairSpec::straight(l1, l2, (1.0, 1.0), 0.0));
+        let id = add_one(&mut m, &e).unwrap();
+        assert_eq!(m.shaft_ids().unwrap().len(), 1, "the floor over the stair is open");
+        let moved = NewResolved::Stair(StairSpec::straight(l1, l2, (5.0, 1.0), 0.0));
+        m.update_stair(id, match &moved { NewResolved::Stair(s) => s, _ => unreachable!() }).unwrap();
+        let now = m.shaft_ids().unwrap();
+        assert_eq!(now.len(), 1);
+        assert!(m.shaft_ring(now[0]).unwrap().iter().all(|p| p.0 > 4.0));
     }
 
     fn box_form(w: f64, z0: f64, z1: f64) -> serde_json::Value {

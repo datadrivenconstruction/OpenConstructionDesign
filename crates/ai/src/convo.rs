@@ -1587,9 +1587,14 @@ impl Conversation {
             .take(registry::MAX_SHOWN_ID)
             .collect();
         let offered: Vec<String> = self.schemas(mode).0.into_iter().map(|t| t.name).collect();
+        let off = if catalog::find(name).is_some() && !toolset::tool_on(name) {
+            format!("; it is off in this chat, {}", toolset::OFF_INSTEAD)
+        } else {
+            String::new()
+        };
         CmdError::new(
             ErrorCode::UnknownCommand,
-            format!("unknown tool: {shown}; the tools are: {}", offered.join(", ")),
+            format!("unknown tool: {shown}{off}; the tools are: {}", offered.join(", ")),
         )
         .outcome()
     }
@@ -2040,6 +2045,19 @@ mod tests {
         let why = err_msg(&results(c.messages())[0].1);
         assert!(why.starts_with("unknown tool: execute_sql; the tools are: "), "{why}");
         assert!(why.contains("get_context") && why.contains("load_tools"), "{why}");
+    }
+
+    #[test]
+    fn a_tool_that_is_off_says_so_and_names_what_to_build_with() {
+        let _off = toolset::generator_tools_scope(false);
+        let p = ScriptedProvider::new(vec![vec![tool("run_generator", json!({}))], vec![text("ok")]]);
+        let mut c = conv(&p, Limits::default());
+        let mut host = Host::default();
+        assert_eq!(turn(&mut c, Mode::Propose, &mut host).0, Ok(TurnEnd::Answered));
+        assert!(host.calls.is_empty());
+        let why = err_msg(&results(c.messages())[0].1);
+        assert!(why.starts_with("unknown tool: run_generator; it is off in this chat"), "{why}");
+        assert!(why.contains("author_scene") && why.contains("run_script"), "{why}");
     }
 
     #[test]

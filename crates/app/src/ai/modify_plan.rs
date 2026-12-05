@@ -111,6 +111,9 @@ pub enum ToolAct {
     CreateRoom(super::room_cmd::RoomArgs),
     /// The default footing under every column of the level that has none.
     FootingsUnderColumns { level: i64 },
+    /// Auto dimensions (`dims`) and tags of categories `cats` on each level, as the Annotate
+    /// tab makes them.
+    Annotate { levels: Vec<i64>, dims: bool, cats: Vec<ddc_model::TagCat>, leader: bool },
     /// A toposolid through survey points, as the terrain tool makes it.
     Terrain(TopoSpec),
     /// A saved measurement; the pins resolve on the copy.
@@ -152,6 +155,8 @@ pub enum ToolAct {
         scope: ddc_model::PartScope,
         driven: ddc_model::Driven,
     },
+    /// A type's new name; its instances stay on it.
+    RenameType { kind: ddc_model::TypeKind, id: i64, name: String },
 }
 
 /// A resolved step: every value fixed on the copy, so Apply replays exactly the preview.
@@ -166,6 +171,7 @@ pub enum ToolStep {
     AddRooms(Vec<RoomSpec>, String),
     Room(super::room_cmd::RoomBuild),
     Footings { columns: Vec<i64>, spec: FootingSpec },
+    Annotate { levels: Vec<i64>, dims: bool, cats: Vec<ddc_model::TagCat>, leader: bool },
     AddTerrain(TopoSpec),
     AddMeasure(MeasureSpec),
     Scope(super::scope_tools::ScopeEdit),
@@ -192,6 +198,7 @@ pub enum ToolStep {
         scope: ddc_model::PartScope,
         driven: ddc_model::Driven,
     },
+    RenameType { kind: ddc_model::TypeKind, id: i64, name: String },
 }
 
 /// The model target of a plan key; `None` for a category the modify tools do not change.
@@ -488,6 +495,19 @@ pub fn run(m: &mut Model, s: &ToolStep) -> Result<Made, Error> {
             .into_iter()
             .map(|id| ("iso_footing", id))
             .collect()),
+        ToolStep::Annotate { levels, dims, cats, leader } => {
+            let mut made = vec![];
+            // dimensions first: the tags then keep clear of their figures
+            for &lv in levels {
+                if *dims {
+                    made.extend(m.auto_dimension(lv)?.into_iter().map(|id| ("dim", id)));
+                }
+                if !cats.is_empty() {
+                    made.extend(m.tag_all(lv, cats, *leader)?.into_iter().map(|id| ("dim", id)));
+                }
+            }
+            Ok(made)
+        }
         ToolStep::AddTerrain(spec) => Ok(vec![("toposolid", m.add_toposolid(spec)?)]),
         ToolStep::AddMeasure(spec) => {
             Ok(m.add_measures(std::slice::from_ref(spec))?.into_iter().map(|id| ("measure", id)).collect())
@@ -502,6 +522,10 @@ pub fn run(m: &mut Model, s: &ToolStep) -> Result<Made, Error> {
         }
         ToolStep::SetValueSource { table, id, name, src } => {
             m.set_value_source(table, *id, name, src.as_ref())?;
+            Ok(vec![])
+        }
+        ToolStep::RenameType { kind, id, name } => {
+            m.rename_type(ddc_model::TypeRef::new(*kind, *id), name)?;
             Ok(vec![])
         }
         ToolStep::TimelineFamily { mass, name } => {
@@ -903,6 +927,18 @@ pub fn compile_tool(
             }
             ToolStep::Footings { columns, spec }
         }
+        ToolAct::Annotate { levels: lvs, dims, cats, leader } => {
+            for lv in lvs {
+                level(*lv)?;
+            }
+            let untagged: usize =
+                lvs.iter().map(|lv| cx.ed.model.untagged(*lv, cats).map_or(0, |v| v.len())).sum();
+            if !*dims && untagged == 0 {
+                let why = "nothing to add: every element of those kinds has its tag already";
+                return Err(PlanError(CmdError::wire(ErrorCode::NoEffect, why)));
+            }
+            ToolStep::Annotate { levels: lvs.clone(), dims: *dims, cats: cats.clone(), leader: *leader }
+        }
         // the model checks the surface on the copy: a refusal leaves the plan item out
         ToolAct::Terrain(spec) => ToolStep::AddTerrain(spec.clone()),
         ToolAct::Measure { kind, view, anchors, label } => {
@@ -926,6 +962,10 @@ pub fn compile_tool(
         }
         ToolAct::SetValueSource { table, id, name, src } => {
             source_step(&cx.ed.model, table, *id, name, src.as_ref())?
+        }
+        ToolAct::RenameType { kind, id, name } => {
+            cx.declared.insert((kind.table().to_string(), *id));
+            ToolStep::RenameType { kind: *kind, id: *id, name: name.clone() }
         }
         ToolAct::SetMaterial { name, look, color, texture, surface } => {
             material_step(&cx.ed.model, name, look.as_deref(), *color, texture.as_ref(), surface)?

@@ -140,6 +140,23 @@ pub fn tool_on(name: &str) -> bool {
     generator_tools() || !GENERATOR_TOOLS.contains(&name)
 }
 
+/// What to build with when a note or a call names a tool that is off in this chat.
+pub const OFF_INSTEAD: &str = "these tools are off in this chat: build the same parts with author_scene (storeys, rooms, doors, windows, slabs, roofs, frame), run_script with the script blocks the note names (frames, lattices, shells, tiers), create_elements and create_geometry";
+
+/// The tools of `text` that are off under the current setting, each named once.
+pub fn off_tools(text: &str) -> Vec<&'static str> {
+    if generator_tools() {
+        return vec![];
+    }
+    let edge = |c: Option<char>| c.is_none_or(|c| !(c.is_alphanumeric() || c == '_'));
+    GENERATOR_TOOLS
+        .iter()
+        .copied()
+        .filter(|t| t.contains('_'))
+        .filter(|t| text.match_indices(t).any(|(i, _)| edge(text[..i].chars().next_back()) && edge(text[i + t.len()..].chars().next())))
+        .collect()
+}
+
 /// Every group, whatever the setting.
 pub fn groups() -> &'static [Group] {
     &data().groups
@@ -415,7 +432,13 @@ fn close_to(topic: &str) -> Vec<&'static Topic> {
 
 fn topic_answer(t: &str) -> Option<ToolOutcome> {
     if let Some(r) = recipe(t) {
-        return Some(ToolOutcome::ok(json!({"recipe": t, "kind": "note", "text": r}).to_string()));
+        let mut out = json!({"recipe": t, "kind": "note", "text": r});
+        let off = off_tools(r);
+        if !off.is_empty() {
+            out["off"] = json!(off);
+            out["instead"] = json!(OFF_INSTEAD);
+        }
+        return Some(ToolOutcome::ok(out.to_string()));
     }
     if let Some(sc) = ddc_script::recipes::recipe(t) {
         let out = json!({
@@ -1181,6 +1204,37 @@ mod tests {
         }
         for b in ["tower", "space_frame", "bridge", "arch"] {
             assert!(d.contains(b), "{b}");
+        }
+    }
+
+    #[test]
+    fn a_note_naming_tools_that_are_off_says_so_and_what_to_build_with() {
+        let ask = || {
+            let r = meta_call(HELP, Some(&json!({"topic": "lattice_frame"})), Mode::Propose, true, &mut BTreeSet::new());
+            assert!(!r.is_error, "{}", r.text);
+            serde_json::from_str::<J>(&r.text).unwrap()
+        };
+        let off = generator_tools_scope(false);
+        let v = ask();
+        assert!(v["off"].as_array().is_some_and(|a| a.iter().any(|x| x == "run_generator")), "{v}");
+        let instead = v["instead"].as_str().unwrap_or_default();
+        for t in ["author_scene", "run_script", "create_elements"] {
+            assert!(instead.contains(t) && catalog::find(t).is_some_and(|s| tool_on(s.name)), "{t}: {v}");
+        }
+        drop(off);
+        let _on = generator_tools_scope(true);
+        let v = ask();
+        assert!(v.get("off").is_none() && v.get("instead").is_none(), "{v}");
+    }
+
+    #[test]
+    fn without_generators_the_prompt_builds_storeys_with_author_scene() {
+        let sys = system_text(include_str!("../data/system.md"), false);
+        let line = sys.lines().find(|l| l.contains("`author_scene`")).expect("the prompt never names author_scene");
+        assert_eq!(group_of("author_scene"), Some("scene"));
+        assert!(line.contains("`load_tools` scene"), "{line}");
+        for t in ["author_scene", "create_elements", "copy_elements"] {
+            assert!(catalog::find(t).is_some_and(|s| tool_on(s.name)), "{t}");
         }
     }
 

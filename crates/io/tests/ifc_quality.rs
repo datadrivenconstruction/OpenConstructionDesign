@@ -1032,3 +1032,216 @@ fn a_stored_set_takes_the_missing_common_properties_instead_of_blocking_them() {
         }
     }
 }
+
+fn quantity(t: &str, class: &str, name: &str) -> Vec<f64> {
+    t.lines()
+        .filter(|l| l.contains(&format!("{class}('{name}'")))
+        .filter_map(|l| l.split(',').nth(3)?.trim_end_matches(';').trim_end_matches(')').parse::<f64>().ok())
+        .collect()
+}
+
+fn model_with_roof_stair_ceiling_and_mep() -> Model {
+    use ddc_model::{CeilingSpec, MepDomain, MepSection, MepShape, RunSpec, SystemKind};
+    let mut m = Model::open(":memory:").unwrap();
+    let l1 = m.add_level("Ground", 0.0).unwrap();
+    let l2 = m.add_level("First", 3.2).unwrap();
+    let st = m.add_slab_type("Slab 250", &[lay("concrete", 0.25)]).unwrap();
+    m.add_roof(&RoofSpec {
+        level: l2,
+        slab_type: st,
+        offset: 3.0,
+        overhang: 0.4,
+        fascia: 0.0,
+        kind: RoofKind::Footprint {
+            ring: vec![(0.0, 0.0), (8.0, 0.0), (8.0, 6.0), (0.0, 6.0)],
+            slopes: vec![Some(30.0), None, Some(30.0), None],
+            mansard: None,
+        },
+    })
+    .unwrap();
+    m.add_stair(&StairSpec::straight(l1, l2, (5.0, 1.0), 0.0)).unwrap();
+    m.add_ceiling(&CeilingSpec {
+        level: l1,
+        slab_type: st,
+        height: 2.7,
+        outer: vec![(0.0, 0.0), (4.0, 0.0), (4.0, 3.0), (0.0, 3.0)],
+        holes: vec![],
+    })
+    .unwrap();
+    slab(&mut m, l1, st, 8.0, 6.0);
+    // 0.6 m of rise at 1:12 over 7.2 m of run
+    let mut ramp = ddc_model::RampSpec::new(l1, None, vec![(20.0, 5.0), (27.2, 5.0)]);
+    ramp.top_offset = 0.6;
+    m.add_ramp(&ramp).unwrap();
+    let cw = m.add_mep_system("CW-1", SystemKind::ColdWater).unwrap();
+    m.add_mep_run(
+        &RunSpec::pipe(
+            cw,
+            l1,
+            ddc_model::PipeMaterial::Copper,
+            25,
+            vec![(0.0, 2.0, 0.5), (8.0, 2.0, 0.5)],
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    let sa = m.add_mep_system("SA-1", SystemKind::SupplyAir).unwrap();
+    m.add_mep_run(&RunSpec::new(
+        sa,
+        l1,
+        MepSection::new(MepDomain::Duct, MepShape::Rect { w: 0.4, h: 0.2 }),
+        vec![(0.0, 0.0, 2.7), (5.0, 0.0, 2.7)],
+    ))
+    .unwrap();
+    m
+}
+
+#[test]
+fn roofs_stairs_ceilings_and_mep_segments_carry_base_quantities() {
+    let m = model_with_roof_stair_ceiling_and_mep();
+    for (schema, name) in [
+        (IfcSchema::Ifc4, "IFC4"),
+        (IfcSchema::Ifc4x3, "IFC4X3"),
+        (IfcSchema::Ifc2x3, "IFC2X3"),
+    ] {
+        let (t, _) = export_ifc_with(&m, &opts(schema)).unwrap();
+        assert_clean(&t, name);
+        for set in [
+            "Qto_RoofBaseQuantities",
+            "Qto_StairFlightBaseQuantities",
+            "Qto_CoveringBaseQuantities",
+            "Qto_DuctSegmentBaseQuantities",
+        ] {
+            assert!(t.contains(&format!("'{set}'")), "{name}: {set}");
+        }
+        let flights = count(&t, "IFCSTAIRFLIGHT");
+        assert!(flights > 0, "{name}: the stair has flights");
+        assert_eq!(t.matches("'Qto_StairFlightBaseQuantities'").count(), flights, "{name}");
+        assert!(quantity(&t, "IFCQUANTITYVOLUME", "NetVolume").iter().all(|v| *v > 0.0));
+        let plan = quantity(&t, "IFCQUANTITYAREA", "ProjectedArea");
+        assert_eq!(plan.len(), 1, "{name}");
+        assert!(plan[0] > 47.0 && plan[0] < 61.0, "{name}: roof plan area {}", plan[0]);
+        let gross = quantity(&t, "IFCQUANTITYAREA", "GrossArea");
+        assert!(gross.iter().any(|a| (a - 12.0).abs() < 1e-6), "{name}: ceiling 4 x 3 m");
+        assert!(gross.iter().any(|a| *a > plan[0] * 1.05), "{name}: sloped roof is larger than its plan");
+        let len = quantity(&t, "IFCQUANTITYLENGTH", "Length");
+        assert!(len.iter().any(|l| (l - 5.0).abs() < 1e-9), "{name}: duct length");
+        let section = quantity(&t, "IFCQUANTITYAREA", "GrossCrossSectionArea");
+        assert!(section.iter().any(|a| (a - 0.08).abs() < 1e-9), "{name}: duct 0.4 x 0.2");
+    }
+}
+
+fn line_of_class<'a>(t: &'a str, class: &str) -> &'a str {
+    t.lines().find(|l| l.contains(&format!("={class}("))).unwrap_or_default()
+}
+
+fn property_metres(t: &str, name: &str) -> Vec<f64> {
+    t.lines()
+        .filter(|l| l.contains(&format!("IFCPROPERTYSINGLEVALUE('{name}',$,IFCPOSITIVELENGTHMEASURE(")))
+        .filter_map(|l| l.split("MEASURE(").nth(1)?.split(')').next()?.parse::<f64>().ok())
+        .collect()
+}
+
+#[test]
+fn names_predefined_types_types_styles_and_standard_psets_of_the_export() {
+    let m = model_with_roof_stair_ceiling_and_mep();
+    for (schema, name) in [
+        (IfcSchema::Ifc4, "IFC4"),
+        (IfcSchema::Ifc4x3, "IFC4X3"),
+        (IfcSchema::Ifc2x3, "IFC2X3"),
+    ] {
+        let (t, _) = export_ifc_with(&m, &opts(schema)).unwrap();
+        assert_clean(&t, name);
+        // names carry the type, the slab on the lowest level lies on the ground
+        let floor: Vec<&str> = t
+            .lines()
+            .filter(|l| l.contains("=IFCSLAB(") && l.contains("'Floor:Slab 250:"))
+            .collect();
+        assert_eq!(floor.len(), 1, "{name}");
+        assert!(floor[0].contains(".BASESLAB."), "{name}: {}", floor[0]);
+        assert!(line_of_class(&t, "IFCROOF").contains("'Roof:Slab 250:"), "{name}");
+        assert!(line_of_class(&t, "IFCCOVERING").contains("'Ceiling:Slab 250:"), "{name}");
+        assert!(line_of_class(&t, "IFCROOF").contains(".GABLE_ROOF."), "{name}: two sloped sides");
+        // ramp flights and pipes
+        let flights = count(&t, "IFCRAMPFLIGHT");
+        assert!(flights > 0, "{name}");
+        assert_eq!(t.matches("'Qto_RampFlightBaseQuantities'").count(), flights, "{name}");
+        let outer = property_metres(&t, "OuterDiameter");
+        let inner = property_metres(&t, "InnerDiameter");
+        assert_eq!((outer.len(), inner.len()), (1, 1), "{name}");
+        assert!(outer[0] > 0.01 && outer[0] < 0.1 && inner[0] < outer[0], "{name}: {outer:?} {inner:?}");
+        assert_eq!(property_metres(&t, "NominalDiameter"), vec![0.025], "{name}");
+        assert_eq!(t.matches("'Pset_DistributionSystemCommon'").count(), 2, "{name}");
+        // segment types
+        let typed = if schema == IfcSchema::Ifc2x3 { 0 } else { 1 };
+        assert_eq!(count(&t, "IFCDUCTSEGMENTTYPE"), typed, "{name}");
+        assert_eq!(count(&t, "IFCPIPESEGMENTTYPE"), typed, "{name}");
+        // display colours on the bodies of the segments, which have no material
+        let styled = t.lines().filter(|l| l.contains("=IFCSTYLEDITEM(#")).count();
+        assert_eq!(styled, if typed == 1 { 2 } else { 0 }, "{name}");
+    }
+}
+
+fn type_of_class(t: &str, class: &str) -> Vec<String> {
+    t.lines()
+        .filter(|l| l.contains(&format!("={class}(")))
+        .filter_map(|l| l.split('\'').nth(3).map(str::to_string))
+        .collect()
+}
+
+#[test]
+fn model_types_of_stairs_railings_ceilings_and_roofs_become_type_objects_and_joins_are_linked() {
+    use ddc_model::{CeilingSpec, RailingHost, RailingSpec};
+    let mut m = Model::open(":memory:").unwrap();
+    let l1 = m.add_level("Ground", 0.0).unwrap();
+    let l2 = m.add_level("First", 3.2).unwrap();
+    let wt = m.add_wall_type("Brick 300", &[lay("brick", 0.3)]).unwrap();
+    let st = m.add_slab_type("Slab 250", &[lay("concrete", 0.25)]).unwrap();
+    let w = walls(&mut m, l1, wt, 8.0, 6.0, 3.0);
+    let typed = m.elem_type_add("stair", "Main stair").unwrap();
+    let s1 = m.add_stair(&StairSpec::straight(l1, l2, (12.0, 1.0), 0.0)).unwrap();
+    m.set_elem_type("stair", s1, Some(typed)).unwrap();
+    // a stair without a type gets no type object
+    m.add_stair(&StairSpec::straight(l1, l2, (20.0, 1.0), 0.0)).unwrap();
+    let glass = m.elem_type_add("railing", "Glass 1100").unwrap();
+    let r1 = m
+        .add_railing(&RailingSpec::new(l1, RailingHost::Path(vec![(0.0, 10.0, 0.0), (4.0, 10.0, 0.0)])))
+        .unwrap();
+    m.set_elem_type("railing", r1, Some(glass)).unwrap();
+    m.add_ceiling(&CeilingSpec {
+        level: l1,
+        slab_type: st,
+        height: 2.7,
+        outer: vec![(0.0, 0.0), (4.0, 0.0), (4.0, 3.0), (0.0, 3.0)],
+        holes: vec![],
+    })
+    .unwrap();
+    m.add_roof(&RoofSpec {
+        level: l2,
+        slab_type: st,
+        offset: 3.0,
+        overhang: 0.4,
+        fascia: 0.0,
+        kind: RoofKind::Footprint {
+            ring: vec![(0.0, 0.0), (8.0, 0.0), (8.0, 6.0), (0.0, 6.0)],
+            slopes: vec![Some(30.0); 4],
+            mansard: None,
+        },
+    })
+    .unwrap();
+    assert_eq!(w.len(), 4);
+    for (schema, name) in [(IfcSchema::Ifc4, "IFC4"), (IfcSchema::Ifc4x3, "IFC4X3"), (IfcSchema::Ifc2x3, "IFC2X3")] {
+        let (t, _) = export_ifc_with(&m, &opts(schema)).unwrap();
+        assert_clean(&t, name);
+        let legacy = schema == IfcSchema::Ifc2x3;
+        assert_eq!(type_of_class(&t, "IFCCOVERINGTYPE"), vec!["Slab 250"], "{name}");
+        assert_eq!(type_of_class(&t, "IFCRAILINGTYPE"), vec!["Glass 1100"], "{name}");
+        if !legacy {
+            assert_eq!(type_of_class(&t, "IFCSTAIRTYPE"), vec!["Main stair"], "{name}: one type for the typed stair only");
+            assert_eq!(type_of_class(&t, "IFCROOFTYPE"), vec!["Slab 250"], "{name}");
+        }
+        // four walls of a closed box meet at four corners
+        assert_eq!(count(&t, "IFCRELCONNECTSPATHELEMENTS"), 4, "{name}");
+        assert!(t.contains(".ATEND.,.ATSTART.") || t.contains(".ATSTART.,.ATEND."), "{name}");
+    }
+}

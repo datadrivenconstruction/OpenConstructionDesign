@@ -3,11 +3,11 @@
 Generated from `crates/ai/data/ui_coverage.tsv` by `crates/ai/tests/ui_coverage.rs`;
 edit the table, then run that test with `DDC_BLESS_COVERAGE=1`.
 
-580 commands: 131 with an API tool, 318 UI-only, 131 model edits without an API form yet.
+580 commands: 133 with an API tool, 318 UI-only, 129 model edits without an API form yet.
 
 | Kind | Meaning | Commands |
 |---|---|---|
-| api | an API tool does the same | 131 |
+| api | an API tool does the same | 133 |
 | view | UI-only: changes the view or the display, not the model | 109 |
 | nav | UI-only: moves around the project: views, levels, tabs | 36 |
 | dialog | UI-only: opens a window; its edits are their own commands | 85 |
@@ -15,7 +15,7 @@ edit the table, then run that test with `DDC_BLESS_COVERAGE=1`.
 | file | UI-only: opens, saves or exchanges files on the person's disk | 25 |
 | session | UI-only: drives the editor session: tool state, undo, chat, panels | 46 |
 | clipboard | UI-only: the system clipboard, which the API replaces with copy_elements | 3 |
-| gap | edits the model, no API form yet | 131 |
+| gap | edits the model, no API form yet | 129 |
 
 | Command | Kind | API tool or model call | Note |
 |---|---|---|---|
@@ -48,7 +48,7 @@ edit the table, then run that test with `DDC_BLESS_COVERAGE=1`.
 | `ann.detail_line` | gap | `m.add_anno` | detail line annotation |
 | `ann.dim` | gap | `m.add_dims` | linear dimension tool |
 | `ann.dim_angular` | gap | `m.add_dims` | angular dimension tool |
-| `ann.dim_auto` | gap | `m.add_dims` | auto dimensions for walls |
+| `ann.dim_auto` | api | `annotate_plans` | auto dimensions for walls |
 | `ann.dim_chain` | gap | `m.add_dims` | dimension chain from walls |
 | `ann.dim_radial` | gap | `m.add_dims` | radial dimension tool |
 | `ann.leader` | gap | `m.add_anno` | leader annotation |
@@ -62,7 +62,7 @@ edit the table, then run that test with `DDC_BLESS_COVERAGE=1`.
 | `ann.spot_coord` | gap | `m.add_anno` | spot coordinate annotation |
 | `ann.spot_elev` | gap | `m.add_anno` | spot elevation annotation |
 | `ann.tag` | gap | `m.tag_element` | tags element |
-| `ann.tag_all` | gap | `m.tag_all` | tags all elements by category |
+| `ann.tag_all` | api | `annotate_plans` | tags all elements by category |
 | `ann.text` | gap | `m.add_anno` | text note annotation |
 | `app.ctx_tips` | session |  | toggles contextual tips |
 | `app.find` | dialog |  | opens find bar |
