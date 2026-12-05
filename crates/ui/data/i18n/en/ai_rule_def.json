@@ -24,5 +24,9 @@
  "ai.check.rule.count": "Rule {1}: {3} elements, allowed {4}",
  "ai.check.rule.clearance": "Rule {1}: distance {3} m, at least {4} m is required",
  "ai.check.rule.unsupported": "Rule {1} could not be checked: this category is not supported",
- "ai.check.din276_bad": "Parameter {0}: \"{1}\" is not a DIN 276 cost group (three digits, 100 to 899) on {2} elements"
+ "ai.check.din276_bad": "Parameter {0}: \"{1}\" is not a DIN 276 cost group (three digits, 100 to 899) on {2} elements",
+ "ai.check.off_level_above": "{0} at {1} m is at or above the top of its level {2} ({3} m)",
+ "ai.check.off_level_below": "{0} lies {1} m below its level {2}",
+ "ai.check.shaft_cuts_nothing": "The shaft from {0} cuts no slab, ceiling or roof",
+ "ai.check.stair_outside_shaft": "The stair runs {0} m outside {1}"
 }

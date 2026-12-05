@@ -327,7 +327,7 @@ pub(super) fn category_fields(cat: &str) -> Option<J> {
         "railing" => json!({"create": [], "edit": ["parameters, own fields: material, path, height"]}),
         "imported" => json!({"create": [], "edit": ["parameters only"]}),
         "solid" | "mass" => json!({"create": ["run_script: Lua part{} and blocks"], "edit": ["run_script"], "note": "type is the material name"}),
-        "shaft" => json!({"create": ["ring [[x,y],...] outline of the opening", level, "top_level", "top_offset (0)"], "edit": ["ring", "level", "top_level", "base_offset", "top_offset"], "note": "cuts every slab, ceiling and roof between its levels"}),
+        "shaft" => json!({"create": ["ring [[x,y],...] outline of the opening", level, "top_level", "base_offset (0)", "top_offset (0)"], "edit": ["ring", "level", "top_level", "base_offset", "top_offset"], "note": "cuts every slab, ceiling and roof between its levels"}),
         "grid" => json!({"create": ["name", "a [x,y]", "b [x,y]"], "edit": ["name", "a", "b", "move with the grid tools"], "prefer": "create_grids makes a whole set from count, spacing, angle and labels"}),
         "steel_conn" => json!({"create": ["type connection key or auto", "members column/beam refs", "params key=value;...", level], "edit": ["parameters only"], "prefer": "connect_members: members alone for every typed node among them (any material), or omit members for every free steel node; suggest_connections first, check_connections after"}),
         _ => return None,

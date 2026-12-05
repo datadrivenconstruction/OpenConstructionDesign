@@ -114,13 +114,15 @@ pub fn create(c: &mut Core, a: &J, table: &'static str, cx: &CallCx<'_>) -> Resu
     if list.is_empty() {
         return Err("items is empty".to_string());
     }
+    // an item without its own level takes the call's, as every other category does
+    let call_level = level_of(c, a, "level", c.view.level)?;
     let mut items = vec![];
     for raw in list {
         let J::Object(mut o) = type_alias(raw) else { return Err("an item must be an object".into()) };
         let j = J::Object(o.clone());
-        o.insert("level".into(), json!(level_of(c, &j, "level", c.view.level)?));
+        o.insert("level".into(), json!(level_of(c, &j, "level", call_level)?));
         if !j["top_level"].is_null() {
-            o.insert("top_level".into(), json!(level_of(c, &j, "top_level", c.view.level)?));
+            o.insert("top_level".into(), json!(level_of(c, &j, "top_level", call_level)?));
         }
         items.push(o);
     }

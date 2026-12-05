@@ -186,6 +186,56 @@ pub(crate) fn ceiling_rings(db: &Connection, id: i64) -> Result<Vec<Vec<(f64, f6
     Ok(out)
 }
 
+/// Shafts: (id, counter-clockwise outline, bottom, top).
+pub(crate) fn outlines(db: &Connection) -> Result<Vec<(i64, Vec<V2>, f64, f64)>, Error> {
+    Ok(shafts(db)?.into_iter().map(|(id, ring, _, z0, z1)| (id, ring, z0, z1)).collect())
+}
+
+/// Shafts that cut at least one slab, ceiling or roof now, worked out from the geometry
+/// (`shaft_cut` waits for the recompute of an Apply).
+pub(crate) fn cutting(db: &Connection) -> Result<std::collections::HashSet<i64>, Error> {
+    let mut out = std::collections::HashSet::new();
+    if !has_shafts(db)? {
+        return Ok(out);
+    }
+    for (id, stype, bottom) in ceilings(db)? {
+        let t: f64 = layers(db, stype)?.iter().map(|l| l.1).sum();
+        let rs = ceiling_rings(db, id)?;
+        out.extend(cut_areas(db, "ceiling", &rs, bottom, bottom + t)?.into_iter().map(|c| c.0));
+    }
+    let slabs: Vec<(i64, i64, f64)> = {
+        let mut st = db.prepare(
+            "SELECT s.id, s.stype, l.elevation + s.offset FROM slab s JOIN level l ON l.id=s.level ORDER BY s.id",
+        )?;
+        let v = st
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
+            .collect::<Result<_, _>>()?;
+        v
+    };
+    for (id, stype, top) in slabs {
+        let t: f64 = layers(db, stype)?.iter().map(|l| l.1).sum();
+        let rs = crate::slabs::rings(db, id)?;
+        out.extend(cut_areas(db, "slab", &rs, top - t, top)?.into_iter().map(|c| c.0));
+    }
+    let roofs: Vec<i64> = {
+        let mut st = db.prepare("SELECT id FROM roof ORDER BY id")?;
+        let v = st.query_map([], |r| r.get(0))?.collect::<Result<_, _>>()?;
+        v
+    };
+    let all = shafts(db)?;
+    for id in roofs {
+        let s = crate::roofs::load(db, id)?;
+        let g = crate::roofs::open_geometry(db, id, &s)?;
+        let t: f64 = layers(db, s.slab_type)?.iter().map(|l| l.1).sum();
+        for (sid, _, pieces, z0, z1) in &all {
+            if crate::roofs::shaft_hits(&g, pieces, t, *z0, *z1) {
+                out.insert(*sid);
+            }
+        }
+    }
+    Ok(out)
+}
+
 /// Ceilings: (id, stype, bottom).
 pub(crate) fn ceilings(db: &Connection) -> Result<Vec<(i64, i64, f64)>, Error> {
     let mut st = db.prepare(

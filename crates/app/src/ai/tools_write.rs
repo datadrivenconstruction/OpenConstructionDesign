@@ -681,7 +681,45 @@ pub(super) fn create_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Do
     let (slot0, added) = create_raw(c, a, cx)?;
     let n = a["items"].as_array().map_or(0, Vec::len) as u32;
     let done = reply(c, &added);
-    Ok(read_back(c, done, a, slot0..slot0 + n))
+    let done = read_back(c, done, a, slot0..slot0 + n);
+    let table = match norm_cat(word) {
+        Some("stair") => "stair",
+        Some("comp") => "comp",
+        _ => return Ok(done),
+    };
+    let made: Vec<(String, i64)> =
+        (slot0..slot0 + n).filter_map(|s| c.plan.slots.get(&s).map(|id| (table.to_string(), *id))).collect();
+    Ok(with_warnings(done, &placement_warnings(&c.ed.model, made)))
+}
+
+/// Placement findings on new elements, one English line each: a stair running out of its
+/// shaft, an element off the storey of its level.
+pub(super) fn placement_warnings(m: &ddc_model::Model, made: Vec<(String, i64)>) -> Vec<String> {
+    if made.is_empty() {
+        return vec![];
+    }
+    let scope = ddc_model::checks::CheckScope::Elements(made);
+    let rules = ["off_level", "stair_outside_shaft"];
+    let found = ddc_model::checks::run_all(m, Some(&rules), &scope, 20).unwrap_or_default();
+    super::critic_hook::task_lines(&found, &ddc_ui::Catalog::new(ddc_ui::Lang::En))
+}
+
+/// The reply with a `warnings` list: a JSON object reply stays one object, fields in order.
+pub(super) fn with_warnings(mut done: Done, lines: &[String]) -> Done {
+    if lines.is_empty() {
+        return done;
+    }
+    let list = json!(lines).to_string();
+    let body = done.reply.text.trim_end().to_string();
+    let is_object = serde_json::from_str::<J>(&body).is_ok_and(|v| v.is_object());
+    done.reply.text = match body.strip_suffix('}') {
+        Some(head) if is_object => {
+            let sep = if head.trim_end().ends_with('{') { "" } else { "," };
+            format!("{head}{sep}\"warnings\":{list}}}")
+        }
+        _ => format!("{}\nwarnings: {list}", done.reply.text),
+    };
+    done
 }
 
 /// How the calls of this session are read back.

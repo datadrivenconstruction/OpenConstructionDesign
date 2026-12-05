@@ -170,6 +170,7 @@ pub fn layout_items(l: &GLayout, level: i64, slot0: u32, b: &Bound) -> Vec<NewEl
             out.push(NewElem::Shaft {
                 level,
                 top_level: top,
+                base_offset: 0.0,
                 top_offset,
                 ring: s.ring.clone(),
             });

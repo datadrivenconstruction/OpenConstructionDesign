@@ -264,17 +264,13 @@ fn place_fixtures(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
         let n = |i: usize| at.get(i).and_then(J::as_f64).filter(|v| v.is_finite());
         let (x, y) = (n(0).ok_or("at: x")?, n(1).ok_or("at: y")?);
         let level = o["level"].as_i64().unwrap_or(dl);
-        let elev = c
-            .ed
-            .model
-            .level_list()
-            .map_err(|e| e.to_string())?
-            .into_iter()
-            .find(|l| l.0 == level)
-            .ok_or_else(|| format!("no level {level}"))?
-            .2;
+        let levels = c.ed.model.level_list().map_err(|e| e.to_string())?;
+        if !levels.iter().any(|l| l.0 == level) {
+            return Err(format!("no level {level}"));
+        }
         let mut place = CompSpec::at(level, 0, x, y);
-        place.at.2 = n(2).unwrap_or(elev);
+        // z is above the level: the level's elevation is added when the fixture is placed
+        place.at.2 = n(2).unwrap_or(0.0);
         place.rotation = o["rotation_deg"].as_f64().unwrap_or(0.0).to_radians();
         let system = match o["system"].as_str() {
             None => None,
@@ -295,11 +291,13 @@ fn place_fixtures(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
     let mut o = added(c, a, title_of(a, "Place fixtures"), MepOp::Place(specs), cx)?;
     let after: i64 = max_comp(&c.ed.model)?;
     o["created"] = json!(((before + 1)..=after).map(|i| format!("comp:{i}")).collect::<Vec<_>>());
+    let made: Vec<(String, i64)> = ((before + 1)..=after).map(|i| ("comp".to_string(), i)).collect();
+    let warn = super::tools_write::placement_warnings(&c.ed.model, made);
     let mut out = Out::new(c.max_chars);
     for (k, v) in o.as_object().into_iter().flatten() {
         out.put(k, v);
     }
-    Ok(out.finish().into())
+    Ok(super::tools_write::with_warnings(out.finish().into(), &warn))
 }
 
 const NEAR_SHOWN: usize = 8;
@@ -372,6 +370,19 @@ fn from_of(a: &J) -> Result<RouteFrom, String> {
     Err("from needs one of port, riser, run".into())
 }
 
+/// A route of `level` that climbs to the level above or higher: the words that say so.
+fn past_storey(m: &Model, level: i64, z_max: Option<f64>) -> Result<Option<String>, String> {
+    let Some(z) = z_max.filter(|z| z.is_finite()) else { return Ok(None) };
+    let (_, top) = m.storey_band(level).map_err(|e| e.to_string())?;
+    Ok((z > top + 0.01).then(|| {
+        format!(
+            "the route climbs to {} m, past the level above at {} m: a target sits too high (place_fixtures z is above the level, default 0); run_checks off_level lists it",
+            fmt::num(z),
+            fmt::num(top)
+        )
+    }))
+}
+
 fn route_mep(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let kind = kind_of(a["kind"].as_str().ok_or("kind must be text")?)?;
     let level = level_of(c, a)?;
@@ -437,6 +448,7 @@ fn route_mep(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
             .unwrap_or(0),
     };
     req.variant = pick;
+    let high = past_storey(&c.ed.model, level, variants.get(pick).map(|v| v.metrics.z_max))?;
     let list: Vec<J> = variants.iter().map(metrics_json).collect();
     let title = title_of(a, &format!("Route {name}"));
     let o = added(c, a, title, MepOp::Route { reqs: vec![req], named: !a["to"].is_null() }, cx)?;
@@ -444,6 +456,9 @@ fn route_mep(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     out.put("item", &o["item"]);
     out.put("changes", &o["changes"]);
     out.put("chosen", &json!(pick));
+    if let Some(w) = high {
+        out.put_text("warning", &w);
+    }
     out.put("rules", &rules_json(&c.ed.model, &[kind]));
     out.put(
         "criteria",

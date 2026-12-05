@@ -197,6 +197,7 @@ fn every_elem() -> Vec<NewElem> {
         NewElem::Shaft {
             level: 1,
             top_level: 2,
+            base_offset: 0.25,
             top_offset: 0.0,
             ring: vec![(9.0, 9.0), (10.0, 9.0), (10.0, 10.0)],
         },

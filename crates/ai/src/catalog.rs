@@ -2125,7 +2125,7 @@ fn place_fixtures() -> Schema {
         (
             "items",
             desc(
-                "Library family and type, at [x, y] or [x, y, z] in metres (z default the level), rotation_deg, optional system ref mep_system:3 to connect to, optional flow",
+                "Library family and type, at [x, y] or [x, y, z] in metres (z above the level, default 0), rotation_deg, optional system ref mep_system:3 to connect to, optional flow",
                 arr_max(map(), 200),
             ),
         ),

@@ -18,6 +18,9 @@ mod rule_mep;
 mod rule_mep_tests;
 mod rule_opening;
 mod rule_param;
+mod rule_place;
+#[cfg(test)]
+mod rule_place_tests;
 mod rule_req;
 #[cfg(test)]
 mod rule_req_tests;
@@ -145,6 +148,9 @@ pub fn rules() -> &'static [&'static dyn CheckRule] {
         &rule_model::Integrity,
         &rule_model::WallWarnings,
         &rule_model::LevelMismatch,
+        &rule_place::OffLevel,
+        &rule_place::ShaftCutsNothing,
+        &rule_place::StairOutsideShaft,
         &rule_opening::NoHost,
         &rule_opening::OutsideWall,
         &rule_opening::OpeningOverlap,
