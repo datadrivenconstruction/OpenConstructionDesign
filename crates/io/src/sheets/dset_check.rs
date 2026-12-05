@@ -36,7 +36,7 @@ pub struct DsetReport {
     /// Dimension line pieces that run through an axis bubble of their view.
     pub dim_bubble_hits: usize,
     /// Tag texts (rooms, doors, windows) lying on the linework of their view: walls, cuts,
-    /// openings, stairs and edges in projection.
+    /// openings, stairs, edges in projection and axis lines.
     pub tag_line_hits: usize,
     /// «sheet: text at [x, y]» for the first of them.
     pub tag_line_pairs: Vec<String>,
@@ -214,7 +214,7 @@ pub fn check_set(m: &Model, ids: &[i64], ctx: &Ctx) -> Result<DsetReport, SheetE
             if let (Some(v), Mark::Line { pts, closed, layer, .. }) = (v, mk) {
                 let to = if *layer == DIMS {
                     Some(&mut dim_segs)
-                } else if [CUT, OPEN, PROJ, BEYOND].contains(layer) {
+                } else if [CUT, OPEN, PROJ, BEYOND].contains(layer) || (*layer == GRID && !closed) {
                     Some(&mut work)
                 } else {
                     None
