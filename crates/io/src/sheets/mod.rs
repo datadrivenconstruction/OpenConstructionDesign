@@ -1178,7 +1178,9 @@ pub fn compose_styled(
             }
         }
         clip_at_bubbles(pen.out, vp_first, DIMS, &bubbles_at);
-        let work = linework(&pen.out[vp_first..], pen.vp);
+        let mut work = linework(&pen.out[vp_first..], pen.vp);
+        // the sheet draws section lines over a plan later: tags keep off them now
+        work.extend(style.into_iter().flat_map(|s| s.marks()).map(|l| [tf(l[0]), tf(l[1])]));
         // dimension figures first: they keep their lines, tags then keep off them
         annot::flush(&mut pen, std::mem::take(&mut chain_texts), &bubbles_at, &work);
         let show = st["tag_finish_max_scale"].as_f64().is_some_and(|m| vp.scale <= m);
