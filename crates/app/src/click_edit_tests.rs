@@ -112,8 +112,9 @@ fn a_selection_of_several_kinds_shows_what_they_share_and_narrows_by_kind() {
     assert_eq!(kinds(&items), vec![("wall", 2), ("room", 1)]);
     let fs = fields(&fx.ed.model, &items);
     let names: Vec<&str> = fs.iter().map(|f| f.name).collect();
-    assert_eq!(names, ["height"]);
+    assert_eq!(names, ["height", "level"], "what walls and a room share, the level picker last");
     assert_eq!(fs[0].value, None, "3 m walls and a 2.75 m room");
+    assert!(fs[1].value.is_some(), "all on one level");
     assert!(types(&fx.ed.model, &items).is_none(), "no one type pick over two kinds");
     let steps = set_steps(&fx.ed.model, &items, "height", "3.2");
     run(&mut fx.ed, steps).unwrap();
@@ -371,4 +372,94 @@ fn the_bar_takes_a_typed_height_with_enter_and_esc_takes_a_preview_back() {
     assert_eq!(app.ed.undo_len(), undo + 1, "one undo step for the change");
     app.ed.undo();
     assert!(same(&value(&app.ed.model, "wall", id, "height"), "3"));
+}
+
+/// Kinds whose bar offers the level picker; an opening follows its wall, a railing its path.
+const LEVELLED: &[&str] = &["roof", "wall", "slab", "stair", "mep_run", "room", "col", "beam", "ceiling", "curtain_wall"];
+
+#[test]
+fn every_kind_with_a_level_offers_the_level_picker_and_a_move_is_one_undo_step() {
+    let mut fx = fixture();
+    let to = fx.ed.model.add_level("Click below", -3.0).unwrap();
+    for &t in LEVELLED {
+        let id = fx.ids[t];
+        let items = vec![(by_table(t).unwrap().table, id)];
+        let fs = fields(&fx.ed.model, &items);
+        let f = fs.iter().find(|f| f.name == "level").unwrap_or_else(|| panic!("{t}: no level picker in {fs:?}"));
+        assert_eq!(f.kind, "level", "{t}");
+        let before = f.value.clone().unwrap_or_else(|| panic!("{t}: one element is on one level"));
+        assert!(fs.iter().filter(|f| f.kind != "level").count() <= FIELDS_MAX, "{t}");
+        let steps = set_steps(&fx.ed.model, &items, "level", "Click below");
+        let undo = fx.ed.undo_len();
+        assert_eq!(run(&mut fx.ed, steps).unwrap_or_else(|e| panic!("{t} to the level below: {e}")), 1);
+        assert_eq!(fx.ed.undo_len(), undo + 1, "{t}: one undo step");
+        assert_eq!(value(&fx.ed.model, t, id, "level"), "Click below", "{t} not moved");
+        fx.ed.undo();
+        assert_eq!(value(&fx.ed.model, t, id, "level"), before, "{t}: undo puts it back");
+    }
+    // a group on two levels shows a dash; one pick moves both in one step
+    let ws = walls(&fx.ed);
+    let items: Vec<(&'static str, i64)> = ws[..2].iter().map(|&w| ("wall", w)).collect();
+    let steps = set_steps(&fx.ed.model, &items[..1], "level", &to.to_string());
+    run(&mut fx.ed, steps).unwrap();
+    let lv = |fx: &crate::geom_props::tests::Fx| fields(&fx.ed.model, &items).into_iter().find(|f| f.name == "level").unwrap().value;
+    assert_eq!(lv(&fx), None, "walls on two levels");
+    let undo = fx.ed.undo_len();
+    let steps = set_steps(&fx.ed.model, &items, "level", "Click below");
+    assert_eq!(steps.len(), 1, "only the wall still on the other level gets a step");
+    run(&mut fx.ed, steps).unwrap();
+    assert_eq!(fx.ed.undo_len(), undo + 1);
+    assert_eq!(lv(&fx).as_deref(), Some("Click below"));
+}
+
+fn roof_ring(m: &Model, id: i64) -> (Vec<(f64, f64)>, Vec<Option<f64>>) {
+    match m.roof(id).unwrap().kind {
+        RoofKind::Footprint { ring, slopes, .. } => (ring, slopes),
+        k => panic!("not a footprint roof: {k:?}"),
+    }
+}
+
+/// Drags grip `role` of the selected roof by `by` with the pointer: press, move, release.
+fn drag_roof(ed: &mut Editor, id: i64, role: crate::grips::Role, by: (f64, f64)) {
+    let g = crate::grips::visible(ed)
+        .into_iter()
+        .find(|g| g.kind == crate::grips::Kind::Roof && g.id == id && g.role == role)
+        .unwrap_or_else(|| panic!("the selected roof shows no {role:?} grip"));
+    let to = ddc_geom::v2(g.pos.x + by.0, g.pos.y + by.1);
+    use crate::wall_tool::Event;
+    assert!(crate::grips::handle(ed, Event::Press(g.pos)), "{role:?}: the press takes the grip");
+    crate::grips::handle(ed, Event::Move(to));
+    crate::grips::handle(ed, Event::Release(to));
+}
+
+#[test]
+fn a_selected_roof_takes_a_dragged_corner_or_edge_as_one_undo_step_and_keeps_its_slopes() {
+    use crate::grips::Role;
+    let mut ed = Editor::new_in_memory().unwrap();
+    demo(&mut ed, "roof").unwrap();
+    let id = items_of(&ed).iter().find(|i| i.0 == "roof").map(|i| i.1).expect("the demo selects its roof");
+    ed.tool.no_snap = true;
+    let (ring0, slopes0) = roof_ring(&ed.model, id);
+    // a corner
+    let undo = ed.undo_len();
+    drag_roof(&mut ed, id, Role::Vertex(0), (-1.0, -0.5));
+    assert_eq!(ed.undo_len(), undo + 1, "one undo step per drag");
+    let (ring, slopes) = roof_ring(&ed.model, id);
+    assert!((ring[0].0 - (ring0[0].0 - 1.0)).abs() < 1e-6 && (ring[0].1 - (ring0[0].1 - 0.5)).abs() < 1e-6, "{ring:?}");
+    assert_eq!(ring[1..], ring0[1..], "the other corners stay");
+    assert_eq!(slopes, slopes0, "slopes and gables per edge stay");
+    // an edge moves along its normal: both its corners
+    drag_roof(&mut ed, id, Role::Edge(1), (1.5, 0.0));
+    assert_eq!(ed.undo_len(), undo + 2);
+    let (ring2, slopes2) = roof_ring(&ed.model, id);
+    assert_eq!(ring2.len(), ring0.len());
+    for k in [1usize, 2] {
+        assert!((ring2[k].0 - ring[k].0).abs() > 0.5, "edge 1 moved corner {k}: {ring2:?}");
+    }
+    assert_eq!(ring2[3], ring[3]);
+    assert_eq!(slopes2, slopes0);
+    ed.undo();
+    assert_eq!(roof_ring(&ed.model, id).0, ring, "undo takes the edge back");
+    ed.undo();
+    assert_eq!(roof_ring(&ed.model, id).0, ring0, "undo takes the corner back");
 }
