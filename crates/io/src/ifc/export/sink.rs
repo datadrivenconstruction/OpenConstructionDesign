@@ -325,11 +325,36 @@ pub(in crate::ifc) fn export_rows(
 }
 
 /// GlobalId every exported row gets, by `ext_ref` kind and row id, without writing a file: the
-/// ids an IFC export of the same model writes (derived from the project tag and the row id).
+/// ids an IFC export of the same model writes (the same assignment, without geometry).
 pub fn export_global_ids(model: &Model) -> Result<HashMap<(String, i64), String>, String> {
-    let step = Step::streaming(Sink::new(Box::new(std::io::sink()), "model.ifc", None));
-    let (step, g) = run(model, step)?;
-    step.alive()?;
+    // exported entity kinds of whole rows; a door or window takes its opening's kind
+    const KINDS: [&str; 17] = [
+        "wall", "slab", "comp", "space", "curtain", "separator", "ceiling", "roof", "mesh",
+        "col", "beam", "opening", "storey", "mep-run", "stair", "railing", "ramp",
+    ];
+    let mut g = Guids::load(model)?;
+    let sql = model.sql();
+    let ids = |q: &str| -> Vec<(String, i64)> {
+        // a table the store does not have exports nothing
+        let Ok(mut st) = sql.prepare(q) else {
+            return vec![];
+        };
+        st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))
+            .map(|it| it.filter_map(Result::ok).collect())
+            .unwrap_or_default()
+    };
+    for kind in KINDS {
+        let Some(table) = ext_kind(kind) else {
+            continue;
+        };
+        for (_, id) in ids(&format!("SELECT '', id FROM {table} ORDER BY id")) {
+            g.get(kind, id);
+        }
+    }
+    let fills = "SELECT kind, id FROM opening WHERE kind IN ('door','window') ORDER BY id";
+    for (kind, id) in ids(fills) {
+        g.get(&kind, id);
+    }
     let row = |(k, i, u): (&str, i64, &str)| Some(((ext_kind(k)?.to_string(), i), u.to_string()));
     Ok(g.issued().filter_map(row).collect())
 }

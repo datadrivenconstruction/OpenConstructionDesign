@@ -91,21 +91,21 @@ pub(crate) fn settle(db: &Connection, mut inv: Inv) -> Result<Inv, Error> {
             inv.sql("DELETE FROM gid_gen WHERE tbl=?1 AND id=?2", key.clone())
                 .restore_where(db, "gid_gen", "tbl=?1 AND id=?2", &key)
         };
-        let live = alive(db, &t, id)?;
+        // one key lookup for a plain new row; whether a row holds the id only when it matters
         match have {
-            Some((-1, top)) if new && live => {
+            Some((-1, top)) if new && alive(db, &t, id)? => {
                 inv = back(inv)?;
                 db.prepare_cached(
                     "UPDATE gid_gen SET gen=?3, top=?3, ext_upto=?4 WHERE tbl=?1 AND id=?2",
                 )?
                 .execute(params![t, id, top + 1, ext_upto(db, &t, id)?])?;
             }
-            Some((g, _)) if g >= 0 && deleted && !live => {
+            Some((g, _)) if g >= 0 && deleted && !alive(db, &t, id)? => {
                 inv = back(inv)?;
                 db.prepare_cached("UPDATE gid_gen SET gen=-1 WHERE tbl=?1 AND id=?2")?
                     .execute(params![t, id])?;
             }
-            None if deleted && !live => {
+            None if deleted && !alive(db, &t, id)? => {
                 inv = back(inv)?;
                 db.prepare_cached("INSERT INTO gid_gen(tbl, id, gen, top) VALUES (?1,?2,-1,0)")?
                     .execute(params![t, id])?;
@@ -168,5 +168,25 @@ mod tests {
         assert_eq!(gen(&m, w), Some((-1, 1)));
         let third = wall(&mut m, lv, t, 20.0);
         assert_eq!((third, gen(&m, w)), (w, Some((2, 2))));
+    }
+
+    #[test]
+    fn a_generation_never_forces_a_full_regeneration() {
+        let mut m = Model::open(":memory:").unwrap();
+        let lv = m.add_level("L1", 0.0).unwrap();
+        let layer = LayerSpec {
+            material: "brick".into(),
+            thickness: 0.2,
+        };
+        let t = m.add_wall_type("ext", &[layer]).unwrap();
+        wall(&mut m, lv, t, 0.0);
+        let w = wall(&mut m, lv, t, 10.0);
+        let full = crate::regen::stats().1;
+        m.delete_wall(w).unwrap();
+        assert_eq!(wall(&mut m, lv, t, 20.0), w);
+        assert_eq!(gen(&m, w), Some((1, 1)));
+        m.undo().unwrap();
+        m.undo().unwrap();
+        assert_eq!(crate::regen::stats().1, full, "id generations are read by no regeneration");
     }
 }
