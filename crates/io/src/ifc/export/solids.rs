@@ -575,7 +575,7 @@ fn plane_text(f: &SolidFrame) -> String {
 mod tests {
     use super::super::export_ifc;
     use ddc_geom::{v2, V2};
-    use ddc_model::{LayerSpec, Model, SolidForm, SolidFrame, SolidSection, SolidSpec, WallSpec};
+    use ddc_model::{form_json, LayerSpec, Model, SolidForm, SolidFrame, SolidSection, SolidSpec, WallSpec};
 
     fn rect(x0: f64, y0: f64, x1: f64, y1: f64) -> Vec<V2> {
         vec![v2(x0, y0), v2(x1, y0), v2(x1, y1), v2(x0, y1)]
@@ -1185,22 +1185,32 @@ extrude Marker rect(-Size, -Size, Size, Size) z(0, Size)
         let rep = crate::ifc::import_ifc(&mut back, t.as_bytes()).unwrap();
         // elements in = elements out: the exact solid and the bar both come back
         let imported = back.imported_meshes(None).unwrap();
-        assert_eq!(imported.len() + back.solids(None).unwrap().len(), 2, "{rep:?}");
+        let solids = back.solids(None).unwrap();
+        assert_eq!(imported.len() + solids.len(), 2, "{rep:?}");
         assert!(rep.skipped.is_empty(), "{:?}", rep.skipped);
-        let bar_mesh = imported
-            .iter()
-            .find(|x| (x.mesh.volume().abs() - q.volume).abs() < 1e-6 * q.volume.max(1.0))
-            .unwrap_or_else(|| panic!("no mesh of volume {}: {:?}", q.volume, imported.iter().map(|x| x.mesh.volume()).collect::<Vec<_>>()));
-        let (mut lo, mut hi) = ([f64::MAX; 3], [f64::MIN; 3]);
-        for p in &bar_mesh.mesh.positions {
-            for (k, v) in [p.x, p.y, p.z].into_iter().enumerate() {
-                lo[k] = lo[k].min(v);
-                hi[k] = hi[k].max(v);
+        // volume and extent of each element that came back, as a mesh or as a re-read solid
+        let mut back_qty: Vec<(f64, [f64; 6])> = vec![];
+        for x in &imported {
+            let (mut lo, mut hi) = ([f64::MAX; 3], [f64::MIN; 3]);
+            for p in &x.mesh.positions {
+                for (k, v) in [p.x, p.y, p.z].into_iter().enumerate() {
+                    lo[k] = lo[k].min(v);
+                    hi[k] = hi[k].max(v);
+                }
+            }
+            back_qty.push((x.mesh.volume().abs(), [lo[0], lo[1], lo[2], hi[0], hi[1], hi[2]]));
+        }
+        for (sid, _) in &solids {
+            if let Some(b) = back.solid_quantities(*sid).unwrap() {
+                back_qty.push((b.volume, b.bbox));
             }
         }
-        for k in 0..3 {
-            assert!((lo[k] - q.bbox[k]).abs() < 1e-6, "min {k}: {lo:?} vs {:?}", q.bbox);
-            assert!((hi[k] - q.bbox[k + 3]).abs() < 1e-6, "max {k}: {hi:?} vs {:?}", q.bbox);
+        let (_, bb) = back_qty
+            .iter()
+            .find(|(v, _)| (v - q.volume).abs() < 1e-6 * q.volume.max(1.0))
+            .unwrap_or_else(|| panic!("no element of volume {}: {back_qty:?}", q.volume));
+        for k in 0..6 {
+            assert!((bb[k] - q.bbox[k]).abs() < 1e-6, "extent {k}: {bb:?} vs {:?}", q.bbox);
         }
     }
 
@@ -1265,9 +1275,18 @@ extrude Marker rect(-Size, -Size, Size, Size) z(0, Size)
     /// With no mesh left, the extent of the form goes out, flagged in a property set.
     #[test]
     fn a_solid_without_any_mesh_gets_a_flagged_bounding_box() {
-        let (m, bad) = broken_pair(vec![v2(3.0, 0.0), v2(4.0, 0.0), v2(5.0, 0.0)]);
-        let kind = if m.solid_mesh(bad).is_ok() { "LastMesh" } else { "BoundingBox" };
-        fallback_round_trip(&m, bad, kind);
+        let (m, bad) = broken_pair(rect(3.0, 0.0, 4.0, 1.0));
+        // the stored definition decays to a profile without area: the form no longer builds
+        let flat = SolidForm::Extrusion {
+            profile: SolidSection::polygon(vec![v2(3.0, 0.0), v2(4.0, 0.0), v2(5.0, 0.0)]),
+            start: 0.0,
+            end: 2.0,
+        };
+        m.sql()
+            .execute("UPDATE solid SET def=?1 WHERE id=?2", rusqlite::params![form_json(&flat).to_string(), bad])
+            .unwrap();
+        assert!(m.solid_mesh(bad).is_err(), "no mesh is left");
+        fallback_round_trip(&m, bad, "BoundingBox");
     }
 
     #[test]
