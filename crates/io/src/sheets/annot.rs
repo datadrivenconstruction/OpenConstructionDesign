@@ -97,7 +97,7 @@ impl Pending {
 }
 
 /// Lays out the view's labels and emits them; obstacles are the texts of this view already emitted.
-/// `keep` — paper boxes besides the texts that no label may cover (axis bubbles).
+/// `keep`: paper boxes besides the texts that no label may cover (axis bubbles).
 pub(super) fn flush(pen: &mut Pen, items: Vec<Pending>, keep: &[Rect]) {
     let mut obstacles: Vec<Rect> = pen
         .out
