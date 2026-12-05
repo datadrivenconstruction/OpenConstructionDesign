@@ -181,6 +181,11 @@ fn scenario(id: &str, ed: &Editor, panel: i64) -> Vec<Script> {
         )
     };
     match id {
+        "stamp_template" => vec![tool(
+            "stamp_template",
+            json!({"title": "Stamp", "name": "Office",
+                "template": ddc_app::sheet_view::stamp_starter("Office").to_json()}),
+        )],
         "create_elements" => vec![tool(
             "create_elements",
             json!({"title": "Wall", "cat": "wall", "items": [{"a": [0, 8], "b": [5, 8]}]}),

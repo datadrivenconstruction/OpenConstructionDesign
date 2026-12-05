@@ -28,6 +28,8 @@ pub mod dset_fixture;
 mod dset_tests;
 mod output;
 mod set;
+#[cfg(test)]
+mod stamp_tpl_tests;
 mod table;
 #[cfg(test)]
 mod tests;
