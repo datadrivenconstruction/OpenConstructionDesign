@@ -7,7 +7,7 @@
 //! `tools/tags.rs`, `tools/distribute.rs`, `annot_text.rs`, `clip_tools.rs`, `phase_ui.rs`), so
 //! the tool and the hand cannot drift apart. Lengths are metres, angles degrees.
 
-use super::modify_cmds::{add_op, bad, flag, level_arg, number, pair, point, with_field};
+use super::modify_cmds::{add_op, bad, flag, level_arg, number, pair, point};
 use super::modify_plan::{ToolAct, P2};
 use super::plan::{resolve_change, CompileCx, ElRef, PlanError, PlanOp, Targets};
 use super::session::{Core, Done};
@@ -142,7 +142,11 @@ fn word<'a>(a: &'a J, k: &str, allowed: &[&'a str], default: Option<&'a str>) ->
 fn done_with(c: &Core, done: Done, key: &str, value: J) -> Done {
     let mut done = done;
     let _ = c;
-    done.reply.text = with_field(&done.reply.text, key, &value.to_string());
+    // the list goes in as JSON, not as a string of JSON
+    if let Ok(J::Object(mut o)) = serde_json::from_str::<J>(&done.reply.text) {
+        o.insert(key.to_string(), value);
+        done.reply.text = J::Object(o).to_string();
+    }
     done
 }
 
