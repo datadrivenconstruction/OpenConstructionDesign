@@ -1680,7 +1680,7 @@ mod check;
 mod edit;
 mod follow;
 mod ends;
-pub use follow::{take_follow_problems, FollowGhost};
+pub use follow::{take_follow_problems, with_held_runs, FollowGhost};
 mod manual;
 mod resize;
 pub use resize::{MepLimit, MepSize};

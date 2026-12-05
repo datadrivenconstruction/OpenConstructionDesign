@@ -33,6 +33,22 @@ struct Planned {
 thread_local! {
     static FOLLOWED: Cell<bool> = const { Cell::new(false) };
     static PROBLEMS: RefCell<Vec<(i64, MepIssue)>> = const { RefCell::new(Vec::new()) };
+    static HELD: RefCell<Vec<i64>> = const { RefCell::new(Vec::new()) };
+}
+
+/// Runs `f` while runs `held` never follow a moved end: a locked storey keeps its runs in place
+/// and the moved run parts from them.
+pub fn with_held_runs<R>(held: Vec<i64>, f: impl FnOnce() -> R) -> R {
+    let prev = HELD.with(|h| h.replace(held));
+    struct Restore(Vec<i64>);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            let prev = std::mem::take(&mut self.0);
+            HELD.with(|h| *h.borrow_mut() = prev);
+        }
+    }
+    let _restore = Restore(prev);
+    f()
 }
 
 /// Network problems the last follow introduced (system, finding); empty when none. Taking
@@ -335,7 +351,7 @@ impl Model {
         let mut ports: Option<Vec<WorldPort>> = None;
         let mut kinds: Option<Vec<(i64, SystemKind)>> = None;
         for id in self.mep_runs(None)? {
-            if skip.contains(&id) {
+            if skip.contains(&id) || HELD.with(|h| h.borrow().contains(&id)) {
                 continue;
             }
             let mut s = read_run(&self.db, id)?;

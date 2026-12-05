@@ -2840,7 +2840,7 @@ impl UiSession {
         let top = ed.model.op_top()?;
         let pushes = ed.pushes;
         let locked = super::storey_lock::before(&ed.model, None)?;
-        let run = ed.run_ops(env);
+        let run = ddc_model::with_held_runs(locked.runs(), || ed.run_ops(env));
         if ed.pushes == pushes {
             // no undo step: the executor wrote nothing or rolled its write back
             run?;

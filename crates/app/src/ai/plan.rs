@@ -979,7 +979,9 @@ pub fn compile_one(cx: &mut CompileCx<'_>, op: &PlanOp) -> Result<Vec<ModelStep>
     let locked = super::storey_lock::before(&cx.ed.model, own)?;
     // derived tables once per item, as the Apply recomputes them once (`exec::exec_all`)
     cx.ed.model.hold_derived();
-    let run = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| compile(cx, op)));
+    let run = ddc_model::with_held_runs(locked.runs(), || {
+        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| compile(cx, op)))
+    });
     let settled = cx.ed.model.settle_derived();
     let res = match run {
         Ok(r) => r.and_then(|steps| settled.map(|()| steps).map_err(PlanError::from)),
