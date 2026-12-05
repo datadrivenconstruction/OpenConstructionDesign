@@ -229,6 +229,13 @@ pub(super) fn reply(c: &Core, a: &Added) -> Done {
         "changes",
         &json!({"created": a.counts.0, "changed": a.counts.1, "deleted": a.counts.2}),
     );
+    // levels are not elements: their own count, so "created 0" is never the whole answer
+    let levels = a.created.iter().filter(|r| r.starts_with("level:")).count();
+    if levels > 0 {
+        o.put("levels_created", &json!(levels));
+        let s = |n: usize, w: &str| format!("{n} {w}{}", if n == 1 { "" } else { "s" });
+        o.put("summary", &json!(format!("created {}, {}", s(a.counts.0, "element"), s(levels, "level"))));
+    }
     o.put("created", &J::from(abbreviate_refs(&a.created)));
     if !a.skipped.is_empty() {
         o.put("skipped", &J::from(a.skipped.clone()));

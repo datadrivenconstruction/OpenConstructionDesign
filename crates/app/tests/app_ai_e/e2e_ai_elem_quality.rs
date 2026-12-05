@@ -123,7 +123,15 @@ fn check(ed: &mut Editor, c: Case) -> Vec<i64> {
     }
     let last = parsed(&results.last().expect("a create call").0);
     assert!(last.get("refused").is_none(), "{name}: the read-back flags the made elements: {last}");
-    let said = last["changes"]["created"].as_u64().unwrap_or(0) as usize;
+    // a level is not an element: the answer counts it apart and says so in words
+    let said = if c.table == "level" {
+        let words = last["summary"].as_str().unwrap_or("");
+        assert!(words.contains(&format!("{} level", c.n)), "{name}: the answer does not say the levels made: {last}");
+        last["levels_created"].as_u64()
+    } else {
+        last["changes"]["created"].as_u64()
+    }
+    .unwrap_or(0) as usize;
     assert!(said >= c.n, "{name}: the answer says {said} created, {} asked: {last}", c.n);
 
     let plan = plan_of(&s);
@@ -646,4 +654,23 @@ fn rooms_zones_grids_levels_and_notes() {
             qty: None,
         },
     );
+}
+
+/// A scene that makes levels says how many beside its element count.
+#[test]
+fn a_scene_counts_the_levels_it_makes() {
+    let mut f = fx();
+    let scene = json!({
+        "title": "Annex",
+        "levels": [{"name": "Annex", "elevation": 9, "height": 3}, {"name": "Annex top", "elevation": 12}],
+        "slabs": [{"level": "Annex", "polygon": rect(30.0, 0.0, 36.0, 5.0)}]
+    });
+    let (_s, p) = run(&mut f.ed, vec![tool("author_scene", scene)]);
+    let results = tool_results(&p);
+    let (text, err) = &results[0];
+    assert!(!err, "{text}");
+    let last = parsed(text);
+    assert_eq!(last["levels_created"], 2, "{last}");
+    assert_eq!(last["changes"]["created"], 1, "the element count stays elements only: {last}");
+    assert_eq!(last["summary"], "created 1 element, 2 levels", "{last}");
 }
