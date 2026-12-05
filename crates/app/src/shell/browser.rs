@@ -25,6 +25,10 @@ pub struct LaneC {
     pub type_dlg: Option<TypeDraft>,
     pub params: Option<Draft>,
     pub library: Option<Library>,
+    /// The library after «Place»: off the canvas until the library command opens it again.
+    parked: Option<Library>,
+    /// A family file read by the file dialog, for the window's preview.
+    import_in: Option<library_win::Import>,
     pub query: String,
     /// Multi-selection category in properties.
     pub multi_cat: Option<&'static str>,
@@ -171,16 +175,31 @@ pub fn windows(ctx: &egui::Context, app: &mut EditorApp) {
             with(|s| s.type_dlg = Some(d));
         }
     }
-    if let Some(mut lib) = with(|s| s.library.take()) {
+    if let Some(mut lib) = with(unpark) {
         let entries = library_entries(&app.ed);
         let mut edit = None;
         let keep = library_win::show(ctx, &app.sh.theme, &app.sh.cat, &entries, &mut lib, &mut edit);
         if let Some((name, def)) = lib.load.take() {
             load_family_def(&mut app.ed, &name, def, &app.sh.cat);
         }
+        if let Some(i) = with(|s| s.import_in.take()) {
+            lib.import = Some(i);
+        }
+        let mut park = false;
         if let Some(p) = lib.place.take() {
             crate::tools::component::arm_with(&mut app.ed, &p, app.sh.cat.lang);
-            app.ed.status = Some(app.sh.cat.tf("complib.armed", &[("name", p.label().as_str())]));
+            let armed = app.sh.cat.tf("complib.armed", &[("name", p.label().as_str())]);
+            app.ed.status = Some(format!("{armed} {}", app.sh.cat.t("ux_library.stepped_aside")));
+            // the placing click must land on the plan, not on the window
+            park = keep;
+        }
+        if std::mem::take(&mut lib.from_file) {
+            pick_family_file(app);
+        }
+        if std::mem::take(&mut lib.import_ok) {
+            if let Some(imp) = lib.import.take() {
+                add_family_file(app, &mut lib, imp);
+            }
         }
         if std::mem::take(&mut lib.open_dir) {
             if let Some(d) = crate::complib::user_dir() {
@@ -192,7 +211,9 @@ pub fn windows(ctx: &egui::Context, app: &mut EditorApp) {
         }
         let cmd = lib.cmd.take();
         with(|s| {
-            if keep {
+            if park {
+                s.parked = Some(lib);
+            } else if keep {
                 s.library = Some(lib);
             }
             if edit.is_some() {
@@ -212,6 +233,66 @@ pub fn windows(ctx: &egui::Context, app: &mut EditorApp) {
                 }
             }
             Some(param_editor::Outcome::Cancel) => {}
+        }
+    }
+}
+
+/// The library window to draw: a parked one comes back (with the search the command set)
+/// once the library command opened the window again.
+fn unpark(s: &mut LaneC) -> Option<Library> {
+    let open = s.library.take()?;
+    Some(match s.parked.take() {
+        Some(mut old) => {
+            old.query = open.query;
+            old
+        }
+        None => open,
+    })
+}
+
+/// «Load from file…»: the file dialog; the picked file is read and checked into the preview.
+fn pick_family_file(app: &mut EditorApp) {
+    let c = &app.sh.cat;
+    let mut d = crate::file_pick::Dlg::new()
+        .add_filter(c.t("ux_library.file_filter"), &["fam", "ddcf"])
+        .set_title(c.t("ux_library.file_title"));
+    if let Some(dir) = crate::complib::user_dir() {
+        d = d.set_directory(dir);
+    }
+    d.pick_file_then(app, |app, path| {
+        let Some(path) = path else { return };
+        let got = crate::complib::read_family_file(&path);
+        let file = path.file_name().map_or_else(|| path.display().to_string(), |n| n.to_string_lossy().into_owned());
+        let got = got.map_err(|r| library_win::refusal_text(&app.sh.cat, &file, &r));
+        if let Err(why) = &got {
+            app.ed.status = Some(why.clone());
+        }
+        with(|s| s.import_in = Some(library_win::Import { file, got }));
+    });
+}
+
+/// «Add to My library» of the preview: the checked families as files of the library folder.
+fn add_family_file(app: &mut EditorApp, lib: &mut Library, imp: library_win::Import) {
+    let c = &app.sh.cat;
+    let (Ok(fams), Some(dir)) = (&imp.got, crate::complib::user_dir()) else {
+        return;
+    };
+    match crate::complib::import_into_user_dir(&dir, fams) {
+        Ok(_) => {
+            let names: Vec<String> = fams.iter().map(|e| library_win::family_label(c, &e.fam.name)).collect();
+            let n = names.len().to_string();
+            app.ed.status = Some(c.tf("ux_library.added", &[("n", &n), ("names", &names.join(", "))]));
+            lib.source = crate::complib::Source::User;
+            lib.category = None;
+            lib.query.clear();
+            lib.pick = fams.first().map(|e| e.fam.name.clone());
+            lib.ty = None;
+            with(|s| s.lib_memo = None);
+        }
+        Err(r) => {
+            let why = library_win::refusal_text(c, &imp.file, &r);
+            app.ed.status = Some(why.clone());
+            lib.import = Some(library_win::Import { file: imp.file, got: Err(why) });
         }
     }
 }
@@ -1619,6 +1700,39 @@ mod tests {
         assert!(save_drafts(&mut e, &c));
         assert!(wall_type_names_for_test(&e.model).contains(&"Zz Type".to_string()));
         assert_eq!(drafts(&e.model), (None, None));
+    }
+
+    /// Whether the library window is drawn after three frames of the browser windows.
+    fn library_drawn(a: &mut EditorApp, ctx: &egui::Context, th: &mut Theme) -> bool {
+        let id = egui::Id::new(("ddc.dialog", "component_library"));
+        let mut on = false;
+        for _ in 0..3 {
+            let p = crate::layout_contract::pass(ctx, th, id, vec![], &mut |ctx: &egui::Context| windows(ctx, a));
+            on = p.inner.is_some();
+        }
+        on
+    }
+
+    #[test]
+    fn place_takes_the_library_off_the_plan_until_it_is_opened_again() {
+        let mut a = crate::layout_contract::app_in(Lang::En);
+        let (ctx, mut th) = crate::layout_contract::driven_ctx();
+        assert!(a.run("mgr.library"));
+        assert!(library_drawn(&mut a, &ctx, &mut th));
+        let es = crate::complib::gather(&a.ed.model, None).0;
+        let pick = library_win::pick_of(&es[0], None).expect("a type");
+        with(|s| {
+            let l = s.library.as_mut().expect("open");
+            l.pick = Some(es[0].fam.name.clone());
+            l.place = Some(pick);
+        });
+        assert!(!library_drawn(&mut a, &ctx, &mut th), "the placing click must reach the plan");
+        assert_eq!(a.ed.model_tool().map(|t| t.kind), Some(crate::tools::Kind::Component));
+        let st = a.ed.status.clone().unwrap_or_default();
+        assert!(st.contains(&a.sh.cat.t("ux_library.stepped_aside")) && !st.contains("ux_library."), "{st}");
+        assert!(a.run("mgr.library"));
+        assert!(library_drawn(&mut a, &ctx, &mut th), "the command brings it back");
+        assert_eq!(with(|s| s.library.as_ref().and_then(|l| l.pick.clone())), Some(es[0].fam.name.clone()));
     }
 
     #[test]

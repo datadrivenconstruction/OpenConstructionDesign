@@ -1,0 +1,21 @@
+{
+ "ux_library.from_file": "Încarcă din fișier…",
+ "ux_library.from_file_tip": "Deschide un fișier de familie (.fam, .ddcf), verifică-l și adaugă-l în Biblioteca mea",
+ "ux_library.from_file_off": "Aici nu există folder de bibliotecă: fișierele de familie se încarcă în aplicația desktop",
+ "ux_library.file_filter": "Fișiere de familie",
+ "ux_library.file_title": "Încarcă un fișier de familie",
+ "ux_library.preview": "Previzualizare {file} — familii: {n}",
+ "ux_library.add": "Adaugă în Biblioteca mea",
+ "ux_library.add_tip": "Salvează familiile verificate în folderul bibliotecii; proiectul nu se schimbă",
+ "ux_library.cancel": "Anulează",
+ "ux_library.cancel_tip": "Închide previzualizarea; nu se adaugă nimic",
+ "ux_library.added": "Adăugat în Biblioteca mea ({n}): {names}",
+ "ux_library.stepped_aside": "Fereastra bibliotecii a fost ascunsă ca clicul să ajungă pe plan; redeschide-o cu comanda bibliotecii.",
+ "ux_library.err.read": "{file} nu poate fi citit: {why}. Nu s-a adăugat nimic.",
+ "ux_library.err.too_big": "{file} depășește {mb} MB, deci nu este un fișier de familie. Nu s-a adăugat nimic.",
+ "ux_library.err.empty": "{file} nu conține nicio familie (niciun rând nu începe cu „family”). Nu s-a adăugat nimic.",
+ "ux_library.err.bad": "{file} nu este o familie validă: {why}. Nu s-a adăugat nimic.",
+ "ux_library.err.exists": "Biblioteca mea are deja o familie numită {name}. Redenumește-o mai întâi în fișier. Nu s-a adăugat nimic.",
+ "ux_library.err.write": "Nu se poate scrie în folderul bibliotecii: {why}. Nu s-a adăugat nimic.",
+ "ux_library.ai_use_family": "Nu există familia „{want}”; folosește {label} din bibliotecă (familia „{name}”)."
+}
