@@ -97,7 +97,7 @@ fn a_window_only_tool_is_refused_with_its_reason_not_as_unknown() {
     assert!(e.starts_with("render_sheet: ") && e.contains("chat only") && !e.contains("the tools are"), "{e}");
     let (t, code) = show("render_sheet", false);
     assert_eq!(code, EXIT_FAILED);
-    assert!(t.contains("chat only") && t.contains("--auto-sheets"), "{t}");
+    assert!(t.contains("chat only") && t.contains("--auto-sheets") && !t.contains("the tools are"), "{t}");
 }
 
 #[test]
