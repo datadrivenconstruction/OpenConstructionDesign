@@ -998,7 +998,8 @@ fn set_value_source() -> Schema {
 }
 
 fn delete_level() -> Schema {
-    obj(vec![("title", title()), ("why", why()), ("level", level_ref())])
+    // a bare number stays refused here: deleting by a guessed index is too costly
+    obj(vec![("title", title()), ("why", why()), ("level", desc("level:ID or the exact level name", str_max(80)))])
 }
 
 fn place_rooms() -> Schema {
@@ -2850,7 +2851,7 @@ static CATALOG: &[ToolSpec] = &[
     propose("repeat_storey", "Plan: copy one storey onto count new levels.", repeat_storey).plan_item(),
     propose("create_level", "Plan: a new level with a unique name at an elevation in metres; the answer names it as level:ID.", create_level).plan_item(),
     propose("edit_level", "Plan: rename a level or move it to a new elevation in metres; wall tops bound to it follow.", edit_level).plan_item().with_effect(Effect::Overwrites).at_version(2),
-    propose("delete_level", "Plan: delete a level; the last level is refused.", delete_level).plan_item().with_effect(Effect::Overwrites).at_version(2),
+    propose("delete_level", "Plan: delete a level; the last level is refused.", delete_level).plan_item().with_effect(Effect::Overwrites),
     propose("set_view_props", "Plan: change a view's drawing scale, detail level, plan view range, section far clip or view template, as the Properties panel does with nothing selected. Fields a template controls are refused until it is unlinked.", set_view_props).plan_item().with_effect(Effect::Overwrites),
     propose("create_section", "Plan: a section view along a line on the current level, looking to its left (flip: right), with a view depth in metres; the answer names it as view_def:ID, which set_view_props takes as its view.", create_section).plan_item(),
     propose("clean_outline", "Plan: drop the spikes from the outline of a slab, ceiling or shaft. No spike: no_effect.", clean_outline).plan_item().with_effect(Effect::Overwrites),
