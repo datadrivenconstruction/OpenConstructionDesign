@@ -18,23 +18,23 @@ pub const BAR_AREA: &str = "ddc.ctxbar";
 /// Value fields the bar shows at most.
 pub const FIELDS_MAX: usize = 5;
 
-/// The values each kind offers first, most used first (names of the element API list). A level
-/// is offered only where the element API sets it (slab); others move level in the panel.
+/// The values each kind offers first, most used first (names of the element API list), then the
+/// level where the element API moves it (an opening follows its wall, a railing its path).
 const KEYS: &[(&str, &[&str])] = &[
-    ("roof", &["slope", "overhang", "offset"]),
-    ("wall", &["height", "base_offset"]),
+    ("roof", &["slope", "overhang", "offset", "level"]),
+    ("wall", &["height", "base_offset", "level"]),
     ("opening", &["width", "height", "sill", "along"]),
     ("slab", &["offset", "level"]),
-    ("stair", &["width", "base_offset", "top_offset", "tread", "max_riser"]),
-    ("mep_run", &["width", "height", "dn", "insulation"]),
-    ("room", &["name", "number", "height"]),
-    ("col", &["base_offset", "top_offset", "rotation"]),
-    ("beam", &["z_start", "z_end", "rotation"]),
-    ("ceiling", &["height"]),
-    ("curtain_wall", &["height", "base_offset", "grid_u", "grid_v"]),
+    ("stair", &["width", "base_offset", "top_offset", "tread", "max_riser", "level"]),
+    ("mep_run", &["width", "height", "dn", "insulation", "level"]),
+    ("room", &["name", "number", "height", "level"]),
+    ("col", &["base_offset", "top_offset", "rotation", "level"]),
+    ("beam", &["z_start", "z_end", "rotation", "level"]),
+    ("ceiling", &["height", "level"]),
+    ("curtain_wall", &["height", "base_offset", "grid_u", "grid_v", "level"]),
     ("railing", &["height", "post_spacing"]),
-    ("solid", &["height"]),
-    ("mass", &["height"]),
+    ("solid", &["height", "level"]),
+    ("mass", &["height", "level"]),
     ("mesh", &["height"]),
     ("toposolid", &["thickness"]),
 ];
@@ -94,6 +94,10 @@ pub fn fields(m: &Model, items: &[(&'static str, i64)]) -> Vec<Field> {
         ks.iter().map(|k| (k.0, items.iter().filter(|i| i.0 == k.0).map(|i| i.1).collect())).collect();
     let mut out = vec![];
     'name: for name in names {
+        // the level picker comes on top of the most used values
+        if name != "level" && out.iter().filter(|f: &&Field| f.kind != "level").count() == FIELDS_MAX {
+            continue;
+        }
         let mut kind = None;
         let mut common: Option<Option<String>> = None;
         for (t, ids) in &by_kind {
@@ -116,9 +120,6 @@ pub fn fields(m: &Model, items: &[(&'static str, i64)]) -> Vec<Field> {
         }
         if let (Some(kind), Some(value)) = (kind, common) {
             out.push(Field { name, kind, value });
-        }
-        if out.len() == FIELDS_MAX {
-            break;
         }
     }
     out
