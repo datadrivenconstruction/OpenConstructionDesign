@@ -30,17 +30,7 @@ jobs:
             for l in en de ar; do
               for t in light dark; do
                 f="shots/$1-$l-$t.txt"
-                printf 'size 1366x800
-scale 1
-lang %s
-theme %s
-ui-mode ribbon
-frames 8
-wait 4
-pens-demo %s
-wait 6
-shot %s-%s-%s.png
-' "$l" "$t" "$2" "$1" "$l" "$t" > "$f"
+                printf 'size 1366x800\nscale 1\nlang %s\ntheme %s\nui-mode ribbon\nframes 8\nwait 4\npens-demo %s\nwait 6\nshot %s-%s-%s.png\n' "$l" "$t" "$2" "$1" "$l" "$t" > "$f"
                 timeout 240 target/debug/ddc-app.exe --ui-shot "$f" --no-recovery > "shots/$1-$l-$t.log" 2>&1 || echo "failed $1 $l $t"
               done
             done
