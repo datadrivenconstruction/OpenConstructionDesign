@@ -1,0 +1,14 @@
+{
+ "click.pick.top": "ראש",
+ "click.pick.join_a": "התחלה",
+ "click.pick.join_b": "סוף",
+ "click.tip.top": "למה מוצמד ראש כל {n} הנבחרים: גובה עצמי, מפלס עליון או גג. צעד ביטול אחד.",
+ "click.tip.join_a": "כיצד התחלת כל {n} הנבחרים מתחברת לקיר הבא. צעד ביטול אחד.",
+ "click.tip.join_b": "כיצד סוף כל {n} הנבחרים מתחבר לקיר הבא. צעד ביטול אחד.",
+ "click.top.none": "גובה עצמי",
+ "click.top.roof": "גג {n}",
+ "click.join.butt": "קת",
+ "click.join.miter": "מיתר",
+ "click.join.square": "ישר",
+ "click.join.none": "לא מחובר"
+}

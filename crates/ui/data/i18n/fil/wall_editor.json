@@ -1,0 +1,14 @@
+{
+ "click.pick.top": "Itaas",
+ "click.pick.join_a": "Simula",
+ "click.pick.join_b": "Dulo",
+ "click.tip.top": "Saan nakakabit ang itaas ng lahat ng {n} napili: sariling taas, level sa itaas o bubong. Isang hakbang ng undo.",
+ "click.tip.join_a": "Paano dumudugtong ang simula ng lahat ng {n} napili sa kasunod na pader. Isang hakbang ng undo.",
+ "click.tip.join_b": "Paano dumudugtong ang dulo ng lahat ng {n} napili sa kasunod na pader. Isang hakbang ng undo.",
+ "click.top.none": "Sariling taas",
+ "click.top.roof": "Bubong {n}",
+ "click.join.butt": "Butt",
+ "click.join.miter": "Miter",
+ "click.join.square": "Parisukat",
+ "click.join.none": "Hindi dugtong"
+}
