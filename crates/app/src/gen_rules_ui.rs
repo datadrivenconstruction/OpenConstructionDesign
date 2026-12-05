@@ -476,8 +476,13 @@ fn conflicts_tab(ui: &mut egui::Ui, w: &mut Win, cur: &Cur, cat: &Catalog) {
                 };
                 ui.push_id(("gen_rules.fix", i), |ui| {
                     ui.horizontal_wrapped(|ui| {
-                        let what = format!("{} → {}", rule_title(cat, rule), value_text(d, value, cat));
-                        ui.label(egui::RichText::new(&what).strong());
+                        let what = format!(
+                            "{} {} {}",
+                            rule_title(cat, rule),
+                            ddc_ui::i18n::flow_arrow(),
+                            value_text(d, value, cat)
+                        );
+                        ui.label(egui::RichText::new(ddc_ui::rtl::display(&what).into_owned()).strong());
                         if kit::secondary_button(ui, cat.t("gen.fix.use")).clicked() && take_fix(&mut w.edits, rule, value).is_ok() {
                             w.conflict = None;
                             w.tab = 0;

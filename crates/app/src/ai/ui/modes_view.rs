@@ -443,10 +443,18 @@ fn build(
 }
 
 /// Draft, review and Apply, drawings, files: done steps ticked, the current one in the accent.
+/// Read from the right in a right-to-left language; names go through the normal shaping path.
 fn stepper(ui: &mut Ui, cx: &Cx<'_>, step: BuildStep) {
+    stepper_in(ui, cx, step, ddc_ui::i18n::rtl());
+}
+
+/// The strip in one reading direction; returns the rectangle of each step's name, in step order.
+fn stepper_in(ui: &mut Ui, cx: &Cx<'_>, step: BuildStep, rtl: bool) -> Vec<egui::Rect> {
     let (th, cat) = (cx.th, cx.cat);
     let at = BuildStep::ALL.iter().position(|s| *s == step).unwrap_or(0);
-    ui.horizontal_wrapped(|ui| {
+    let arrow = if rtl { "\u{2190}" } else { "\u{2192}" };
+    let mut names = Vec::new();
+    let strip = |ui: &mut Ui| {
         for (i, s) in BuildStep::ALL.iter().enumerate() {
             let (mark, color) = if i < at {
                 ("\u{2713}".to_string(), th.c("success"))
@@ -459,12 +467,24 @@ fn stepper(ui: &mut Ui, cx: &Cx<'_>, step: BuildStep) {
             // whole words: a wrapped row moves a step down, it never splits its number or name
             let keep = |ui: &mut Ui, t: RichText| ui.add(egui::Label::new(t).extend());
             keep(ui, RichText::new(mark).font(th.font(Role::BodyStrong)).color(color));
-            keep(ui, RichText::new(cat.t(s.key())).font(th.font(Role::Label)).color(text_color));
+            let name = ddc_ui::rtl::display_for(&cat.t(s.key()), rtl).into_owned();
+            let r = keep(ui, RichText::new(name).font(th.font(Role::Label)).color(text_color));
+            names.push(r.rect);
             if i + 1 < BuildStep::ALL.len() {
-                keep(ui, RichText::new("\u{2192}").color(th.c("text.disabled")));
+                keep(ui, RichText::new(arrow).color(th.c("text.disabled")));
             }
         }
-    });
+    };
+    if rtl {
+        // one line high, like `horizontal_wrapped`; the rows grow downward when the strip wraps
+        let line = egui::vec2(ui.available_width(), ui.spacing().interact_size.y);
+        let at_top = egui::Rect::from_min_size(ui.cursor().min, line);
+        let dir = egui::Layout::right_to_left(egui::Align::Center).with_main_wrap(true);
+        ui.scope_builder(UiBuilder::new().max_rect(at_top).layout(dir), strip);
+    } else {
+        ui.horizontal_wrapped(strip);
+    }
+    names
 }
 
 /// The brief: description, type, floors, floor height, the files to make (when the delivery
@@ -865,5 +885,70 @@ fn preview_bar(
     if draft {
         ui.add_space(space::SM);
         kit::badge(&mut ui, th, &cat.t("ai_modes.preview.untouched"), Tone::Accent);
+    }
+}
+
+#[cfg(test)]
+mod rtl_tests {
+    use super::*;
+    use ddc_ui::{Catalog, Density, Lang, Theme};
+
+    /// Rectangles of the four step names and the text the frame drew, for one language.
+    fn strip(lang: Lang, rtl: bool, width: f32) -> (Vec<egui::Rect>, Vec<String>) {
+        let ctx = crate::layout_contract::font_ctx();
+        let mut th = Theme::new(ddc_ui::Mode::Dark, Density::Compact);
+        let _ = th.apply(&ctx);
+        let cat = Catalog::new(lang);
+        let ed = crate::editor::Editor::new_in_memory().unwrap();
+        let cx = Cx { th: &th, cat: &cat, ed: &ed, view3d: false, palette_open: false };
+        let mut names = Vec::new();
+        let raw = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(width, 300.0))),
+            ..Default::default()
+        };
+        let out = ctx.run(raw, |ctx| {
+            egui::CentralPanel::default().show(ctx, |ui| {
+                names = stepper_in(ui, &cx, BuildStep::Review, rtl);
+            });
+        });
+        let mut drawn = Vec::new();
+        for s in &out.shapes {
+            if let egui::epaint::Shape::Text(t) = &s.shape {
+                drawn.push(t.galley.text().to_string());
+            }
+        }
+        (names, drawn)
+    }
+
+    #[test]
+    fn arabic_strip_reads_from_the_right_in_shaped_text() {
+        let (names, drawn) = strip(Lang::Ar, true, 900.0);
+        assert_eq!(names.len(), 4);
+        for w in names.windows(2) {
+            assert!(w[0].min.x > w[1].max.x, "step order not mirrored: {w:?}");
+        }
+        let joined = drawn.join("");
+        assert!(joined.contains('\u{2190}') && !joined.contains('\u{2192}'), "arrow must point left: {joined}");
+        // every Arabic letter drawn is a joined presentation form, none a bare code point
+        assert!(!joined.chars().any(|c| ('\u{0621}'..='\u{064A}').contains(&c)), "unshaped letters: {joined}");
+        assert!(joined.chars().any(|c| ('\u{FE70}'..='\u{FEFF}').contains(&c)), "no shaped letters: {joined}");
+    }
+
+    #[test]
+    fn english_strip_reads_from_the_left() {
+        let (names, drawn) = strip(Lang::En, false, 900.0);
+        for w in names.windows(2) {
+            assert!(w[0].max.x < w[1].min.x, "step order broken: {w:?}");
+        }
+        let joined = drawn.join("");
+        assert!(joined.contains('\u{2192}') && !joined.contains('\u{2190}'), "{joined}");
+    }
+
+    #[test]
+    fn narrow_arabic_strip_wraps_without_splitting_names() {
+        let (names, _) = strip(Lang::Ar, true, 160.0);
+        assert_eq!(names.len(), 4);
+        assert!(names.iter().all(|r| r.width() > 8.0), "{names:?}");
+        assert!(names.iter().all(|r| r.max.x <= 160.0 && r.min.x >= 0.0), "{names:?}");
     }
 }
