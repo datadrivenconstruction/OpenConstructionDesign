@@ -259,42 +259,62 @@ fn export_gltf(a: &mut EditorApp) {
         };
         glb_path(p)
     };
-    let title = if name.is_empty() {
-        stem.as_str()
-    } else {
-        name.as_str()
-    };
-    let e = match crate::gltf_export::build(&mut a.ed, title) {
-        Ok(e) => e,
-        Err(e) => return status(a, "data_export.gltf.failed", &[("error", &e)]),
-    };
-    if e.gltf.nodes.is_empty() {
-        return status(a, "data_export.gltf.empty", &[]);
+    let title = if name.is_empty() { stem.clone() } else { name };
+    if web {
+        let e = match crate::gltf_export::build(&mut a.ed, &title) {
+            Ok(e) => e,
+            Err(e) => return status(a, "data_export.gltf.failed", &[("error", &e)]),
+        };
+        let shown = path.display().to_string();
+        let done = if e.gltf.nodes.is_empty() {
+            Err(String::new())
+        } else {
+            ddc_io::gltf::write_glb(&e.gltf).and_then(|b| crate::web_files::download(&shown, &b))
+        };
+        return gltf_done(a, &path, done.map(|()| e));
     }
-    for i in &e.issues {
-        eprintln!("glTF: {i}");
-    }
+    // every level's bodies are built on a worker: the window stays live, Esc stops it
+    let file = path.file_name().map(|n| n.to_string_lossy().into_owned());
+    let to = path.clone();
+    crate::export_job::start(
+        a,
+        file,
+        move |ed, c| {
+            let e = crate::gltf_export::build_ctl(ed, &title, Some(c))?;
+            if e.gltf.nodes.is_empty() {
+                return Err(String::new());
+            }
+            c.phase("save.stage.write", 0.85, 1.0);
+            ddc_io::gltf::write_glb_file(&e.gltf, &to)?;
+            Ok(e)
+        },
+        move |a, done| gltf_done(a, &path, done),
+    );
+}
+
+/// The status line of a finished glTF export; an empty error is a model with nothing to export.
+fn gltf_done(a: &mut EditorApp, path: &std::path::Path, done: Result<crate::gltf_export::Export, String>) {
     let shown = path.display().to_string();
-    let done = if web {
-        ddc_io::gltf::write_glb(&e.gltf).and_then(|b| crate::web_files::download(&shown, &b))
-    } else {
-        ddc_io::gltf::write_glb_file(&e.gltf, &path)
-    };
     match done {
-        Ok(()) if e.issues.is_empty() => status(
-            a,
-            "data_export.gltf.saved",
-            &[
-                ("path", &shown),
-                ("nodes", &e.gltf.nodes.len().to_string()),
-                ("meshes", &e.gltf.meshes.len().to_string()),
-            ],
-        ),
-        Ok(()) => status(
-            a,
-            "data_export.gltf.partial",
-            &[("path", &shown), ("n", &e.issues.len().to_string())],
-        ),
+        Ok(e) => {
+            for i in &e.issues {
+                eprintln!("glTF: {i}");
+            }
+            if e.issues.is_empty() {
+                status(
+                    a,
+                    "data_export.gltf.saved",
+                    &[
+                        ("path", &shown),
+                        ("nodes", &e.gltf.nodes.len().to_string()),
+                        ("meshes", &e.gltf.meshes.len().to_string()),
+                    ],
+                )
+            } else {
+                status(a, "data_export.gltf.partial", &[("path", &shown), ("n", &e.issues.len().to_string())])
+            }
+        }
+        Err(e) if e.is_empty() => status(a, "data_export.gltf.empty", &[]),
         Err(err) => status(a, "data_export.gltf.failed", &[("error", &err)]),
     }
 }

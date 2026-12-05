@@ -98,7 +98,17 @@ pub fn mesh_set(
     title: &str,
     only: Option<&HashSet<String>>,
 ) -> Result<(MeshSet, Vec<String>), String> {
-    let x = crate::gltf_export::build(ed, title)?;
+    mesh_set_ctl(ed, title, only, None)
+}
+
+/// [`mesh_set`] that counts levels into `ctl` and stops on its cancel.
+fn mesh_set_ctl(
+    ed: &mut Editor,
+    title: &str,
+    only: Option<&HashSet<String>>,
+    ctl: Option<&Progress>,
+) -> Result<(MeshSet, Vec<String>), String> {
+    let x = crate::gltf_export::build_ctl(ed, title, ctl)?;
     let set = MeshSet::from_gltf(&x.gltf);
     let set = match only {
         Some(k) => set.only(k),
@@ -129,7 +139,28 @@ pub fn write_with(
     only: Option<&HashSet<String>>,
     x: Extra,
 ) -> Result<Report, String> {
-    let (set, mut issues) = mesh_set(ed, title, only)?;
+    write_ctl(ed, title, path, fmt, units, only, x, None)
+}
+
+/// [`write_with`] reporting into `ctl`: levels while the bodies are built, then the write.
+#[allow(clippy::too_many_arguments)]
+pub fn write_ctl(
+    ed: &mut Editor,
+    title: &str,
+    path: &Path,
+    fmt: Fmt,
+    units: Units,
+    only: Option<&HashSet<String>>,
+    x: Extra,
+    ctl: Option<&Progress>,
+) -> Result<Report, String> {
+    let (set, mut issues) = mesh_set_ctl(ed, title, only, ctl)?;
+    if let Some(c) = ctl {
+        if c.is_cancelled() {
+            return Err(crate::jobs::CANCELLED.to_string());
+        }
+        c.phase("save.stage.write", 0.85, 1.0);
+    }
     let (mut exact, mut faceted) = (0, vec![]);
     if set.parts.is_empty() {
         return Err(match only {
@@ -392,15 +423,28 @@ fn save(a: &mut EditorApp, d: &Dlg) {
     let units = if d.mm { Units::Millimetre } else { Units::Metre };
     let title = if name.is_empty() { stem.clone() } else { name };
     let fmt = d.fmt.label();
-    let done = if web {
-        bytes_with(&mut a.ed, &title, &stem, d.fmt, units, only.as_ref(), d.extra).and_then(|(file, b, r)| {
+    if web {
+        let done = bytes_with(&mut a.ed, &title, &stem, d.fmt, units, only.as_ref(), d.extra).and_then(|(file, b, r)| {
             crate::web_files::download(&file, &b)?;
             path = file.into();
             Ok(r)
-        })
-    } else {
-        write_with(&mut a.ed, &title, &path, d.fmt, units, only.as_ref(), d.extra)
-    };
+        });
+        return report(a, fmt, &path, done);
+    }
+    // the bodies of the whole model are built on a worker: the window stays live, Esc stops it
+    let (kind, extra) = (d.fmt, d.extra);
+    let file = path.file_name().map(|n| n.to_string_lossy().into_owned());
+    let to = path.clone();
+    crate::export_job::start(
+        a,
+        file,
+        move |ed, c| write_ctl(ed, &title, &to, kind, units, only.as_ref(), extra, Some(c)),
+        move |a, done| report(a, fmt, &path, done),
+    );
+}
+
+/// The status line of a finished export.
+fn report(a: &mut EditorApp, fmt: &str, path: &Path, done: Result<Report, String>) {
     match done {
         Ok(r) => {
             for i in r.issues.iter().chain(&r.faceted) {

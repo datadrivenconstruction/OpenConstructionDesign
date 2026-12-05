@@ -756,6 +756,10 @@ fn exec_all(m: &mut Model, steps: &[ModelStep]) -> Result<(), Error> {
     let (r, rows) = ddc_model::with_row_progress(APPLY_PART, sink, || {
         m.with_derived_held(|m| {
             for (i, s) in steps.iter().enumerate() {
+                // a Cancel on the progress card: the journal entry takes back the steps written
+                if ddc_geom::cancel::requested() {
+                    return Err(Error::Cancelled);
+                }
                 step.set(i + 1);
                 exec(m, s)?;
             }

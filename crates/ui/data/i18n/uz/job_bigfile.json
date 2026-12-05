@@ -42,5 +42,7 @@
  "job.dxf.kind.leader": "yetakchilar",
  "job.dxf.kind.solid": "jismlar",
  "job.dxf.kind.proxy": "proxy obyektlar",
- "job.dxf.kind.others": "boshqa obyektlar"
+ "job.dxf.kind.others": "boshqa obyektlar",
+ "job.title.export": "Eksport",
+ "job.stage.ai_tool": "Yordamchi vositasi ishlamoqda"
 }
