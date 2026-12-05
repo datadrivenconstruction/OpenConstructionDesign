@@ -182,6 +182,49 @@ fn place_footings_matches_the_footings_under_columns_command() {
     assert_eq!(e.code, ErrorCode::NoEffect);
 }
 
+/// The fixture's room placed, at -10 / 20 degC winter and 32 / 24 degC summer.
+fn climate_room(ed: &mut Editor, ground: i64) {
+    for (k, v) in [
+        ("outdoor.heating_temp", -10.0),
+        ("indoor.heating_temp", 20.0),
+        ("outdoor.cooling_temp", 32.0),
+        ("indoor.cooling_temp", 24.0),
+    ] {
+        ed.model.set_hvac_value(k, Some(v)).unwrap();
+    }
+    ed.level = ground;
+    ddc_app::tools::room::place_all(ed).unwrap();
+    ed.reload().unwrap();
+}
+
+/// The assistant's room loads are the command's: same parameters, same values, one undo step.
+#[test]
+fn room_loads_match_the_room_loads_command() {
+    let mut fx = fixture();
+    // no outdoor design temperature yet: a coded refusal that names where to enter it
+    let (_s, provider) = run(&mut fx.ed, vec![tool("room_loads", json!({"title": "Loads"}))]);
+    assert_eq!(error_of(&tool_results(&provider)[0].0).code, ErrorCode::NoEffect);
+    climate_room(&mut fx.ed, fx.ground);
+    let before = live_hash(&fx.ed.model);
+    let (mut s, provider) = run(&mut fx.ed, vec![tool("room_loads", json!({"title": "Loads"}))]);
+    let results = tool_results(&provider);
+    assert!(!results[0].1, "{}", results[0].0);
+    assert_eq!(live_hash(&fx.ed.model), before, "a draft never touches the model");
+    apply_and_check(&mut s, &mut fx.ed);
+    let mut twin = fixture();
+    climate_room(&mut twin.ed, twin.ground);
+    let w = ddc_app::room_loads::run(&mut twin.ed, None).unwrap();
+    assert_eq!(w.rooms.len(), 1);
+    assert!(w.rooms[0].heating() > 500.0, "an 8 x 6 m room at 30 K: {}", w.rooms[0].heating());
+    let (a, b) = (dump_except(&fx.ed.model, NOT_MODEL), dump_except(&twin.ed.model, NOT_MODEL));
+    assert_same(&a, &b, "room_loads");
+    let n: i64 = fx.ed.model.sql().query_row("SELECT COUNT(*) FROM pparam", [], |r| r.get(0)).unwrap();
+    assert!(n >= 4, "four load parameters, {n}");
+    // a room id that is not a room is named
+    let (_s, provider) = run(&mut fx.ed, vec![tool("room_loads", json!({"title": "x", "rooms": [999999]}))]);
+    assert_eq!(error_of(&tool_results(&provider)[0].0).code, ErrorCode::InvalidArgs);
+}
+
 /// The terrain the terrain tool makes from the same points: earth, its thickness, its name.
 fn ui_terrain(t: &mut Fx, points: Vec<(f64, f64, f64)>, boundary: Vec<(f64, f64)>) {
     let n = t.ed.model.toposolids().unwrap().len() + 1;
