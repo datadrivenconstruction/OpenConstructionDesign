@@ -49,7 +49,7 @@ fn change(ed: &mut Editor, steps: Vec<ddc_app::ai::modify_plan::ToolStep>, what:
 fn a_roof_the_assistant_built_is_changed_by_hand_moved_deleted_and_undone() {
     let mut ed = walls();
     let call = json!({"title": "Roof", "cat": "roof",
-        "items": [{"ring": [[0, 0], [10, 0], [10, 6], [0, 6]], "slope": 30, "overhang": 0.5}]});
+        "items": [{"ring": [[0, 0], [10, 0], [10, 6], [0, 6]], "slope": 30, "overhang": 0.5, "offset": 3}]});
     let (mut s, provider) = run(&mut ed, vec![tool("create_elements", call)]);
     let results = tool_results(&provider);
     assert!(!results[0].1, "create_elements: {}", results[0].0);

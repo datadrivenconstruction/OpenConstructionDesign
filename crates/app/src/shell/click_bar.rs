@@ -422,7 +422,10 @@ impl EditorApp {
             // why the last value was refused, under the fields, in full
             if let Some((_, e)) = &bar.err {
                 let th = &self.sh.theme;
-                ui.label(th.rich(Role::Caption, e).color(th.c("error")));
+                // one line: a wrapped label in a bar sized by its content grows into a column
+                let short: String = if e.chars().count() > 110 { e.chars().take(109).chain(['\u{2026}']).collect() } else { e.clone() };
+                let l = egui::Label::new(th.rich(Role::Caption, &short).color(th.c("error"))).wrap_mode(egui::TextWrapMode::Extend);
+                ui.add(l).on_hover_text(e.as_str());
             }
         });
         self.chrome.rail.click = bar;
