@@ -608,7 +608,7 @@ pub fn edit_keynotes(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Strin
             let leader = flag(a, "leader", false)?;
             let mut hosts = vec![];
             for (t, id) in &items {
-                let host = match *t {
+                let host = match t.as_str() {
                     "wall" => TagHost::Wall(*id),
                     "opening" => TagHost::Opening(*id),
                     "comp" => TagHost::Comp(*id),
