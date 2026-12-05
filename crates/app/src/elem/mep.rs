@@ -356,7 +356,10 @@ mod tests {
                     let s = std::fs::read_to_string(&p).unwrap();
                     for (i, _) in s.match_indices("\"mep.err.") {
                         let k: String = s[i + 1..].chars().take_while(|c| *c == '.' || *c == '_' || c.is_ascii_alphanumeric()).collect();
-                        out.insert(k.trim_end_matches('.').to_string());
+                        // a bare "mep.err." prefix (a test's text check) names no key
+                        if !k.ends_with('.') {
+                            out.insert(k);
+                        }
                     }
                 }
             }
