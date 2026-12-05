@@ -1344,7 +1344,6 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
         }
     }
     userprops::write(&mut c, model, [len_u, area_u, vol_u, ang_u], &wall_ext)?;
-    bsdd::write(&mut c, model)?;
     provenance::write(&mut c, model);
     Ok((c.s, c.g))
 }
