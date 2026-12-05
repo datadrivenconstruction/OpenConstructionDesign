@@ -1468,7 +1468,7 @@ impl EditorApp {
         self.ed.axes_pref = self.prefs.full_axes;
         let (view, ed) = (&mut self.view, &self.ed);
         // a clash or a picked face comes first; otherwise the whole selection, cached
-        // while a show plays the scene has packed numbers: no selection highlight
+        // while a show plays the scene has packed numbers: no clash or mass highlight
         match self
             .clash
             .highlight()
@@ -1478,14 +1478,27 @@ impl EditorApp {
             Some(r) => view.highlight_one(Some(r)),
             None => {
                 let set = view.sel_cache.ranges(ed);
-                view.highlight_set(ed.highlight(), set);
+                match &self.reveal_pack {
+                    // a playing show numbers the scene packed: the selection is highlighted in those numbers
+                    Some(map) => {
+                        let first = ed.highlight().and_then(|r| crate::reveal::packed_range(map, r));
+                        let set: Vec<(u32, u32)> =
+                            set.iter().filter_map(|r| crate::reveal::packed_range(map, *r)).collect();
+                        view.highlight_set(first, set.into());
+                    }
+                    None => view.highlight_set(ed.highlight(), set),
+                }
             }
         }
-        let packed = self.reveal_pack.is_some();
-        view.hover_range = view.hovered.filter(|_| !packed).and_then(|e| {
-            crate::mass_tools::hover_range(e)
-                .or_else(|| ed.sel_of_element(e).and_then(|s| ed.element_range(s)))
-        });
+        let pack = self.reveal_pack.as_ref();
+        view.hover_range = view
+            .hovered
+            .map(crate::reveal::unpack)
+            .and_then(|e| {
+                crate::mass_tools::hover_range(e)
+                    .or_else(|| ed.sel_of_element(e).and_then(|s| ed.element_range(s)))
+            })
+            .and_then(|r| pack.map_or(Some(r), |m| crate::reveal::packed_range(m, r)));
         view.accent = [t.accent.r(), t.accent.g(), t.accent.b()];
         view.reveal = self.reveal.as_mut().map(|p| p.current());
         view.follow = self.reveal.as_ref().and_then(|p| p.follow_data());

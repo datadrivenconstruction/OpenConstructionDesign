@@ -699,6 +699,44 @@ pub fn hide_into(vis: &mut isolate::Vis) {
     }
 }
 
+/// The changed element whose draft shell the ray (scene frame at the active elevation `dz`) meets
+/// first, with the ray parameter: its live version is hidden in 3D, so the shell stands for it.
+/// The element is the one whose draft box holds the hit point (the smallest when boxes nest).
+pub fn changed_at(r: &ddc_render::Ray, dz: f32) -> Option<(f32, ElKey)> {
+    if before_mode() {
+        return None;
+    }
+    let p = shown()?;
+    let ra = ddc_render::Ray {
+        origin: r.origin + Vec3::Z * dz,
+        dir: r.dir,
+    };
+    let mut best: Option<f32> = None;
+    for m in p.meshes.iter().filter(|m| m.kind == RowKind::Changed) {
+        let at = |i: u32| m.positions.get(i as usize).map(|q| Vec3::from(*q));
+        for tri in &m.triangles {
+            let (Some(a), Some(b), Some(c)) = (at(tri[0]), at(tri[1]), at(tri[2])) else {
+                continue;
+            };
+            if let Some(t) = ddc_render::pick::ray_triangle(&ra, a, b, c) {
+                if best.is_none_or(|x| t < x) {
+                    best = Some(t);
+                }
+            }
+        }
+    }
+    let t = best?;
+    let hit = ra.at(t);
+    let e = Vec3::splat(1e-3);
+    let vol = |b: &Aabb| (b.max - b.min).max(Vec3::ZERO).to_array().iter().product::<f32>();
+    p.boxes
+        .iter()
+        .filter(|(k, _)| p.kinds.get(*k) == Some(&RowKind::Changed))
+        .filter(|(_, b)| hit.cmpge(b.min - e).all() && hit.cmple(b.max + e).all())
+        .min_by(|a, b| vol(a.1).total_cmp(&vol(b.1)).then_with(|| a.0.cmp(b.0)))
+        .map(|(k, _)| (t, k.clone()))
+}
+
 /// Puts the translucent shells on the base scene, always after dropping the previous ones: the
 /// base may already carry them.
 pub fn apply(ed: &Editor, meshes: &mut Vec<Arc<SceneMesh>>) {
@@ -1345,6 +1383,48 @@ mod tests {
         assert!(vis.hidden.contains(&Sel::Wall(5)));
         assert!(vis.hidden_parts.contains(&(Kind::Roof, 9)));
         publish(None, false);
+    }
+
+    /// A wall the draft changes is hidden in 3D: its shell stands for it, a new roof shell does not.
+    #[test]
+    fn the_shell_of_a_changed_wall_names_that_wall() {
+        let mut set = PreviewSet {
+            rev: next_rev(),
+            ..PreviewSet::default()
+        };
+        let wall: ElKey = ("wall".into(), 7);
+        let roof: ElKey = ("roof".into(), 8);
+        // the changed wall: a vertical sheet x 0..4 at y 0, z 0..3 (absolute)
+        set.meshes.push(PreviewMesh {
+            kind: RowKind::Changed,
+            level: 1,
+            positions: vec![[0.0, 0.0, 0.0], [4.0, 0.0, 0.0], [4.0, 0.0, 3.0], [0.0, 0.0, 3.0]],
+            triangles: vec![[0, 1, 2], [0, 2, 3]],
+        });
+        set.boxes.insert(wall.clone(), Aabb { min: Vec3::new(0.0, -0.1, 0.0), max: Vec3::new(4.0, 0.1, 3.0) });
+        set.kinds.insert(wall.clone(), RowKind::Changed);
+        // a created roof in front of it: not a live element, never picked through the shell
+        set.meshes.push(PreviewMesh {
+            kind: RowKind::Created,
+            level: 1,
+            positions: vec![[0.0, -2.0, 0.0], [4.0, -2.0, 0.0], [4.0, -2.0, 3.0]],
+            triangles: vec![[0, 1, 2]],
+        });
+        set.boxes.insert(roof.clone(), Aabb { min: Vec3::new(0.0, -2.0, 0.0), max: Vec3::new(4.0, -2.0, 3.0) });
+        set.kinds.insert(roof, RowKind::Created);
+        publish(Some(Arc::new(set)), false);
+        // the active level at 2 m: the scene frame is 2 m lower than the model
+        let r = ddc_render::Ray { origin: Vec3::new(3.0, -10.0, -0.5), dir: Vec3::Y };
+        let (t, key) = changed_at(&r, 2.0).expect("the changed wall's shell");
+        assert_eq!(key, wall);
+        assert!((t - 10.0).abs() < 1e-4, "{t}");
+        let miss = ddc_render::Ray { origin: Vec3::new(3.0, -10.0, 1.5), dir: Vec3::Y };
+        assert!(changed_at(&miss, 2.0).is_none(), "above the wall top");
+        set_before(true);
+        assert!(changed_at(&r, 2.0).is_none(), "Before shows the live wall itself");
+        set_before(false);
+        publish(None, false);
+        assert!(changed_at(&r, 2.0).is_none());
     }
 
     fn draft_with_wall(id: i64) -> PreviewSet {

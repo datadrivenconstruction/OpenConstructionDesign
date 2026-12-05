@@ -657,7 +657,8 @@ impl Bodies {
             .collect();
         let mut by_el: BTreeMap<u32, Vec<usize>> = BTreeMap::new();
         for (i, m) in scene.meshes.iter().enumerate() {
-            by_el.entry(m.element).or_default().push(i);
+            // a playing show packs the numbers: the pick works in the editor's own
+            by_el.entry(crate::reveal::unpack(m.element)).or_default().push(i);
         }
         let placed: usize = scene.instanced.iter().map(|g| g.inst.len()).sum();
         let mut out = Bodies {
@@ -1278,6 +1279,25 @@ mod tests {
         assert!(b.other_level_point(&sc, &r, &ALL).is_none(), "a click on the draft is no level switch");
         let beside = Ray { origin: Vec3::new(2.0, 1.5, 20.0), dir: -Vec3::Z };
         assert!(b.other_level_point(&sc, &beside, &ALL).is_none());
+    }
+
+    /// "Show the build" packs the scene numbers while it plays: the pick maps them back.
+    #[test]
+    fn a_playing_show_keeps_the_pick_on_the_right_wall() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        crate::modify_tools::tests::walls(&mut ed, &[((0.0, 0.0), (4.0, 0.0)), ((0.0, 3.0), (4.0, 3.0))]);
+        let (sc, ts) = super::super::scene3d::compose(&mut ed);
+        let map = crate::reveal::pack_map(&sc);
+        let mut meshes = sc.meshes.clone();
+        crate::reveal::repack(&mut meshes, &map);
+        let packed = Scene::shared(meshes);
+        crate::reveal::set_unpack(Some(&map));
+        let b = Bodies::build_with(&ed, &packed, &ts);
+        crate::reveal::set_unpack(None);
+        let wall = |i: usize| Target::from_sel(Sel::Wall(ed.walls[i].id));
+        let at = |y: f32| Ray { origin: Vec3::new(2.0, y, 20.0), dir: -Vec3::Z };
+        assert_eq!(b.hits(&packed, &at(0.0)).first().map(|h| h.target), wall(0));
+        assert_eq!(b.hits(&packed, &at(3.0)).first().map(|h| h.target), wall(1));
     }
 
     #[test]
