@@ -18,6 +18,8 @@
 //!   type TEXT         text into the focused field key enter|escape|tab|backspace
 //!   fold SPEC         as `--fold`                 settings PAGE   as `--settings-page`
 //!   ai-mode chat|build|review                     select-room NUMBER
+//!   click-demo roof|walls|mixed  a small house, that selected   focus NAME  the bar's value field
+//!   ui-mode ribbon|rail|minimal  the interface mode (not saved)
 //!   ai-demo chat|build|steps|grow|ask|ask-long|stream|error|empty  a scripted conversation in the AI panel (no network)
 //!   frames N          passes before each shot     shot out.png    write the frame
 //!   onboard STEP      the first-start wizard on that step (0-based)
@@ -93,6 +95,9 @@ const ACTIONS: &[&str] = &[
     "ai-mode",
     "ai-demo",
     "select-room",
+    "click-demo",
+    "focus",
+    "ui-mode",
     "frames",
     "shot",
     "wait",
@@ -694,6 +699,12 @@ pub fn run(
                 crate::ai::ui::modes::enter(&mut app, m);
             }
             "ai-demo" => crate::ai::ui::demo::seed(&mut app, &s.arg).map_err(|e| err(&e))?,
+            "click-demo" => {
+                crate::click_edit::demo(&mut app.ed, &s.arg).map_err(|e| err(&e.to_string()))?;
+                app.plan.fit(&app.ed);
+            }
+            "ui-mode" => app.prefs.ui_mode = s.arg.clone(),
+            "focus" => r.ctx.memory_mut(|m| m.request_focus(crate::shell::ui_mode::click_bar::field_id(&s.arg))),
             "select-room" => {
                 let id = app
                     .ed
