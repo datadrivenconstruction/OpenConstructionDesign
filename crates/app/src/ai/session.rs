@@ -1100,6 +1100,11 @@ impl Core {
         issues
     }
 
+    /// Rows the draft changed on the copy (this session's plan items).
+    pub fn draft_changes(&self) -> ddc_model::Changes {
+        self.ed.model.changes_since(self.copy_head)
+    }
+
     /// The plan checks on the copy as it stands after a draft step; empty before a baseline.
     pub fn check_issues(&self) -> Vec<PlanIssue> {
         let Some(b) = self.baseline.as_ref().filter(|_| !self.broken) else {
@@ -1538,13 +1543,13 @@ impl Core {
             Ok(Done { reply, mut images }) => {
                 self.flagged += reply.flagged;
                 let mut text = reply.text;
-                if critic_hook::is_draft_tool(name) {
+                if critic_hook::is_checked_tool(name) {
                     if let Some(note) = critic_hook::critic_note(self) {
                         text = critic_hook::with_note(&text, &note);
                     }
-                    if can_see {
-                        images.extend(critic_hook::snapshots(self));
-                    }
+                }
+                if critic_hook::is_draft_tool(name) && can_see {
+                    images.extend(critic_hook::snapshots(self));
                 }
                 ToolOutcome {
                     text,

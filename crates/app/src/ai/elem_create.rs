@@ -51,6 +51,11 @@ const REFS: [&str; 3] = ["stair", "column", "wall"];
 const STEEL: &str = "IPE 200";
 const CONCRETE: &str = "Concrete";
 
+/// The words `create_elements` takes here.
+pub fn kinds() -> impl Iterator<Item = &'static str> {
+    KINDS.iter().map(|k| k.0)
+}
+
 /// The table of a word `create_elements` takes here.
 pub fn kind(word: &str) -> Option<&'static str> {
     KINDS.iter().map(|k| k.0).find(|t| *t == word.trim())
@@ -112,7 +117,7 @@ pub fn fields(word: &str) -> Option<J> {
 pub fn create(c: &mut Core, a: &J, table: &'static str, cx: &CallCx<'_>) -> Result<Done, String> {
     let list = a["items"].as_array().ok_or("items must be a list")?;
     if list.is_empty() {
-        return Err("items is empty".to_string());
+        return Err(super::create_more::EMPTY_ITEMS.to_string());
     }
     let mut items = vec![];
     for raw in list {

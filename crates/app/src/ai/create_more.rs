@@ -97,6 +97,24 @@ pub(super) fn level_named(c: &Core, s: &str) -> Result<i64, String> {
         })
 }
 
+/// An empty `items` list: what to put in it.
+pub(super) const EMPTY_ITEMS: &str = "items is empty: give one object per element; describe_category <cat> lists its fields";
+
+/// The refusal of a category word `create_elements` reads but does not make, with the way on.
+pub(super) fn not_creatable(word: &str) -> String {
+    let route = match word {
+        "level" => "make levels with create_level".to_string(),
+        "solid" | "mass" => "make solids and masses with create_geometry".to_string(),
+        "opening" => "give cat door or window".to_string(),
+        _ => {
+            let mut all: Vec<&str> = ddc_ai::catalog::CREATE_CATS.to_vec();
+            all.extend(super::elem_create::kinds());
+            format!("cat is one of {}", all.join(", "))
+        }
+    };
+    format!("{word} cannot be created by create_elements: {route}")
+}
+
 /// Shaft, grid line and steel connection items of `create_elements`.
 pub(super) fn new_elem(c: &Core, cat: &str, o: &J, level: i64) -> Result<NewElem, String> {
     Ok(match cat {
@@ -123,7 +141,7 @@ pub(super) fn new_elem(c: &Core, cat: &str, o: &J, level: i64) -> Result<NewElem
             NewElem::Grid { name, a, b }
         }
         "steel_conn" => steel_conn(c, o)?,
-        other => return Err(format!("{other} cannot be created here")),
+        other => return Err(not_creatable(other)),
     })
 }
 
@@ -167,7 +185,7 @@ fn steel_conn(c: &Core, o: &J) -> Result<NewElem, String> {
 pub(super) fn create_types(c: &mut Core, a: &J, table: &str, cx: &CallCx<'_>) -> Result<Done, String> {
     let list = a["items"].as_array().ok_or("items must be a list")?;
     if list.is_empty() {
-        return Err("items is empty".to_string());
+        return Err(EMPTY_ITEMS.to_string());
     }
     if list.len() > MAX_TYPES_PER_CALL {
         return Err(format!("at most {MAX_TYPES_PER_CALL} types per call"));
