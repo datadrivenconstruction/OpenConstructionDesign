@@ -3,7 +3,7 @@
 //! Model walls -> IFC4X3_ADD2. Walls are placed in their own frame (origin = axis start,
 //! x along the axis, y to the left), so the layer-set usage direction is the local +Y.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::Path;
 
 use ddc_geom::arc::{edge_mid, ArcAxis, BulgeRing, CHORD_SAG};
@@ -88,6 +88,10 @@ struct Ctx {
     mat_ent: BTreeMap<String, u32>,
     /// Context of the material style representations.
     mat_ctx: u32,
+    /// Quantity set entity -> its name, and (product, set name) of every set written, so the
+    /// sets a file brought are not written twice beside the computed ones.
+    qto_name: HashMap<u32, String>,
+    qto_done: HashSet<(u32, String)>,
 }
 
 impl Ctx {
@@ -133,6 +137,17 @@ impl Ctx {
         let mut a = vec![g, NONE.into(), text(label), NONE.into()];
         a.extend_from_slice(rest);
         let ent = self.s.add(name, &a);
+        if name == "IFCELEMENTQUANTITY" {
+            self.qto_name.insert(ent, label.to_string());
+        } else if name == "IFCRELDEFINESBYPROPERTIES" {
+            let set = rest.get(1).and_then(|x| x.strip_prefix('#')?.parse::<u32>().ok());
+            if let Some(q) = set.and_then(|q| self.qto_name.get(&q)).cloned() {
+                let owners = rest.first().map_or("", |x| x.trim_matches(|ch| ch == '(' || ch == ')'));
+                for o in owners.split(',').filter_map(|x| x.trim().strip_prefix('#')?.parse::<u32>().ok()) {
+                    self.qto_done.insert((o, q.clone()));
+                }
+            }
+        }
         let product = !name.starts_with("IFCREL")
             && !matches!(name, "IFCPROPERTYSET" | "IFCELEMENTQUANTITY");
         // grid rows are axes, the IfcGrid is per level: no 1:1 link
@@ -330,6 +345,8 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
         mat_look: matdef::looks(model)?,
         mat_ent: BTreeMap::new(),
         mat_ctx: 0,
+        qto_name: HashMap::new(),
+        qto_done: HashSet::new(),
     };
 
     // --- context, units, project
